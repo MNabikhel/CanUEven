@@ -7,7 +7,7 @@
 // It is on exactly while the top line says so, and goes off by itself. Sound and text are held in
 // this page's memory only and forgotten when the tool closes.
 import { cut, wrap, widthOf, cutDots, pixelsOf, clock, inLanguage, LINE_WIDTH, LINES } from './text.js';
-import { makePhrases, BYTES_A_SECOND } from './phrases.js';
+import { makePhrases, BYTES_A_SECOND, PAUSE } from './phrases.js';
 import { canPaint } from './pick.js';
 import { askedScene, askedParts, askedLines } from './scenes.js';
 
@@ -24,6 +24,9 @@ const NEW_LINE = 2000;                     // a pause of this many ms starts a n
 const SHOWN = 2 * MINUTE;                  // what a tap brought up leaves the display by itself
 const ASK_AGAIN = MINUTE;                  // off for longer than this: other people may be there, so the first screen comes again
 const TRIES = 3, TRY_AGAIN = 1500, SOUND_WAIT = 30000, WORDS_WAIT = 90000, PING_EVERY = 15000, PING_WAIT = 8000;
+const GONE = 12000;                        // ms: a connection that is away for less (another Wi-Fi point, a lift) ends nothing
+/** Did the words not get there or back (app.html)? Anything else is the computer's own no: waiting does not change that. */
+const onTheWay = (e) => /^(?:Can't reach the computer|The computer took too long|The connection to the computer was lost)/.test(e?.message ?? '');
 const TEXT_LINES = LINES - 2;              // between the top line and the one that says what a tap does
 const NAME_DOTS = 414;                     // a paper's name with its page, in dots of the ordinary text: as wide as the drawn line has room for
 
@@ -104,6 +107,7 @@ export default {
     let seen = phoneClock(), added = 0;
     const now = () => { const t = phoneClock(); if (t < seen) added += seen - t; seen = t; return t + added; };
     let s = null;                          // everything about the captions that are open; null when closed
+    let several = false;                   // can the people speak in more than one language? Then each phrase is heard by itself
     let round = 0;                         // goes up whenever the microphone starts or stops: an answer from before is dropped
     const w = () => inLanguage(WORDS, s?.lang);
 
@@ -111,16 +115,19 @@ export default {
     const later = (ms) => new Promise((go) => { waits.push({ at: now() + ms, go }); });
     const goOn = (all = false) => { const due = waits.filter((x) => all || now() >= x.at); waits = waits.filter((x) => !due.includes(x)); for (const x of due) x.go(); };
     const forget = () => { round++; s?.panel?.off?.abort(); s = null; goOn(true); };
-    const fresh = () => ({ stage: 'on', view: '', phrases: makePhrases(), said: [], early: null, held: [], ring: [], ringBytes: 0, began: now(), soundAt: now(), spokeTo: 0,
-      sending: false, again: null, tries: 0, waitTo: 0, took: 0, contactAt: now(), pinging: false, up: 0, left: 0, panel: null, spoken: '' });
+    const fresh = () => ({ stage: 'on', view: '', phrases: makePhrases({ apart: several }), said: [], early: null, held: [], ring: [], ringBytes: 0, began: now(), soundAt: now(), spokeTo: -NEW_LINE,
+      sending: false, again: null, tries: 0, failedAt: 0, waitTo: 0, took: 0, contactAt: now(), pinging: false, up: 0, left: 0, panel: null, spoken: '' });
 
     async function start() {
       const mine = ++round, { lang, listen } = s;
-      s = { lang, listen, stage: 'starting' };
+      // starting again within the minute: what was said is still there to read back. Its last sentence, cut off, stays as it is
+      const said = s.stage === 'off' ? [...s.said, ...(s.early ? [{ ...s.early, text: unfinished(s.early.text) }] : [])] : [];
+      s = { lang, listen, stage: 'starting', said };
       const on = await Promise.resolve(hear((pcm) => { if (mine === round && s?.stage === 'on') sound(pcm); })).catch(() => false);
       if (mine !== round) return;          // closed, or stopped, while it was starting
       if (!on) return stop('mic');
-      s = { lang, listen, ...fresh() };
+      s = { lang, listen, ...fresh(), said: s.said };
+      forgetOld();
       redraw();
     }
     /** The microphone goes off and the screen says so and why. What was said stays readable for a while. */
@@ -142,7 +149,7 @@ export default {
       s.ringBytes += pcm.length;
       while (s.ringBytes - s.ring[0].length >= KEEP_SOUND * BYTES_A_SECOND) s.ringBytes -= s.ring.shift().length;
     }
-    /** Sends the next phrase, one at a time. A phrase that did not get through is tried again; then the microphone goes off. */
+    /** Sends the next phrase, one at a time. A phrase that did not get through is tried again, and when that goes on the microphone goes off. */
     async function send() {
       if (s.sending || now() < s.waitTo) return;
       if (!s.again && s.phrases.lost) s.left = now();
@@ -161,16 +168,22 @@ export default {
         redraw();
       } catch (e) {
         if (mine !== round) return;
-        Object.assign(s, { sending: false, again: piece.done ? piece : null, tries: s.tries + 1, waitTo: now() + TRY_AGAIN });
-        if (s.tries >= TRIES) stop('lost', String(e?.message ?? ''));
-        else redraw();
+        Object.assign(s, { sending: false, again: piece.done ? piece : null, waitTo: now() + TRY_AGAIN });
+        if (onTheWay(e)) s.contactAt = now() - PING_EVERY + 2000;          // ask soon, also when nobody speaks on
+        failed(e, String(e?.message ?? ''));
       }
     }
+    /** The computer did not answer. The top line says so; when it stays away the microphone goes off. */
+    function failed(e, words) {
+      if (!s.tries++) s.failedAt = now();
+      if (s.tries >= TRIES && (!onTheWay(e) || now() - s.failedAt >= GONE)) stop('lost', words); else redraw();
+    }
+    const unfinished = (text) => `${text.replace(/[.。…]+$/u, '')}...`;
     const enough = (text) => (/[\u2e80-\u9fff]/.test(text) ? [...text].length >= 5 : text.trim().split(/\s+/).length >= 3);
     function write(piece, { text = '', held = [] }) {
       const before = s.up ? lines().length : 0;
       if (!piece.done) {                   // a word or two are mostly a wrong guess, and vanish again
-        if (enough(text)) s.early = { id: piece.id, text, gap: piece.from - s.spokeTo };
+        if (enough(text)) s.early = { id: piece.id, text, gap: piece.from - s.spokeTo, at: now() };
       } else {
         const early = s.early;
         if (early && early.id <= piece.id) s.early = null;
@@ -196,7 +209,7 @@ export default {
     /** Everything said, as lines: phrases run on in one line until somebody pauses for longer. */
     function lines() {
       const parts = [];
-      for (const p of [...s.said, ...(s.early ? [{ ...s.early, text: `${s.early.text.replace(/[.。…]+$/u, '')}...` }] : [])]) {
+      for (const p of [...s.said, ...(s.early ? [{ ...s.early, text: unfinished(s.early.text) }] : [])]) {
         if (parts.length && p.gap < NEW_LINE && parts.at(-1).length < 300) parts[parts.length - 1] += (/[\u2e80-\u9fff\uff00-\uffef]$/.test(parts.at(-1)) ? '' : ' ') + p.text;
         else parts.push(p.text);
       }
@@ -346,7 +359,7 @@ export default {
       while (said.length) {
         const group = [said.pop()], most = (panel.pieces.length ? NEXT_PIECE : FIRST_PIECE) * BYTES_A_SECOND;
         let size = group[0].sound.length;
-        while (said.length && size + said.at(-1).sound.length <= most && group[0].from - said.at(-1).to < APART) { group.unshift(said.pop()); size += group[0].sound.length; }
+        while (said.length && size + said.at(-1).sound.length <= most && group[0].from - said.at(-1).to < (several ? PAUSE : APART)) { group.unshift(said.pop()); size += group[0].sound.length; }
         const pcm = new Uint8Array(size);
         let to = 0;
         for (const p of group) { pcm.set(p.sound, to); to += p.sound.length; }
@@ -373,18 +386,19 @@ export default {
 
     /** While nobody speaks nothing is sent, so a lost connection would go unnoticed, with the microphone on. */
     async function ping() {
-      const mine = round;
+      const mine = round, from = now();
       s.pinging = true;
-      const ok = await get('captions', PING_WAIT).then(() => true, () => false);
+      const no = await get('captions', PING_WAIT).then(() => null, (e) => e ?? new Error(''));
       if (mine !== round) return;
       s.pinging = false;
-      if (ok) { s.contactAt = now(); if (!s.again) s.tries = 0; return; }
-      s.tries++; s.contactAt = now() - PING_EVERY + 2000;                  // ask again soon
-      if (s.tries >= TRIES) stop('lost');
+      if (!no) { s.contactAt = now(); if (!s.again) s.tries = 0; return; }
+      if (s.contactAt > from) return;                                      // a phrase got through meanwhile
+      s.contactAt = now() - PING_EVERY + 2000;                             // ask again soon
+      failed(no);
     }
 
     return {
-      take(tool) { forget(); s = { lang: tool.lang, listen: Boolean(tool.listen), stage: 'ask' }; return open(); },
+      take(tool) { forget(); several = Boolean(tool.several); s = { lang: tool.lang, listen: Boolean(tool.listen), stage: 'ask' }; return open(); },
       screen() {
         const t = w();
         if (!s) return '';

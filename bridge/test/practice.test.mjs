@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import practice, { practiceRequest, otherPerson, readLine, howItWent, hedges, isBetter, without, roleRules } from '../features/practice.mjs';
+import { held, utf16 } from './helpers.mjs';
 import cards, { cardsRequest, readCards, enoughCards, cardStore, whichSet, dayOf } from '../features/cards.mjs';
 import basics, { toolRequest, readQuiz, enough } from '../features/basics.mjs';
 import { featureFor } from '../features/index.mjs';
@@ -181,6 +182,12 @@ test('the computer: the other person answers in their role, with an answer ready
   for (const bad of [null, {}, { talk: 'x' }, { talk: [{ them: 'a' }] }]) await assert.rejects(reply(ctx, { body: bad }), /Say something/);
   assert.match(roleRules({ about: 'a', role: 'b', last: true }), /last reply/); assert.match(roleRules({ about: 'a', role: 'b', hard: true }), /hard to convince/);
 });
+test('the computer: a thank-you or a goodbye is an answer; silence, and what is made up for it, is none', async () => {
+  const loud = Buffer.alloc(32000); for (let i = 8000; i < 24000; i += 2) loud.writeInt16LE(Math.round(9000 * Math.sin(i / 5)), i);
+  const heard = async (text, body = loud) => (await practice.phone['POST practice-hear'](context([], { hear: async () => ({ text, language: 'en', ahead: 1 }) }), { body })).heard;
+  for (const text of ['Thank you.', 'Thank you very much.', 'Thanks.', 'Bye.', 'Bye-bye.', 'Bye, bye.', '谢谢。', 'I want a raise.']) { assert.equal(await heard(text), text); assert.equal(await heard(text, Buffer.alloc(32000)), '', 'nobody spoke'); }
+  for (const text of ['you', 'You.', 'you you you', 'Thanks for watching!', '谢谢观看', '[BLANK_AUDIO]', 'Thank you. Thank you. Thank you.']) assert.equal(await heard(text), '', text);
+});
 test('the computer: how it went needs the model for one sentence only, and does without it', async () => {
   const end = practice.phone['POST practice-end'], lines = ['Maybe I could get a raise, sorry, maybe.', 'I did the work of two people because Tom left.'];
   assert.equal((await end(context(['I would like a raise.']), { body: { lines } })).say, 'I would like a raise.');
@@ -203,6 +210,29 @@ test('the computer: cards are kept only when that is chosen, and never while Wor
   await assert.rejects(cards.pc['POST cards-save'](ctx, { body: { title: 'x', text: 'nothing here' } }), /at least one card/);
   assert.deepEqual((await cards.pc['POST cards-delete'](ctx, { body: { all: true } })).sets, []);
   assert.match((await cards.run({ do: 'open', name: '' }, ctx)).reply, /No cards are kept/);
+  fs.rmSync(folder, { recursive: true });
+});
+
+test('kept cards: a file from a Windows editor is read, and one that cannot be read is shown, left alone and can be deleted', async (t) => {
+  const folder = temp(), ctx = context([], { folder }), dir = path.join(folder, 'cards'), shown = async () => (await cards.pc['GET cards'](ctx)).sets;
+  const id = cardStore(folder).save({ title: 'Spanish', cards: [['gato', 'cat'], ['perro', 'dog']] }), file = path.join(dir, `${id}.json`), good = fs.readFileSync(file, 'utf8');
+  for (const as of [Buffer.from(`\ufeff${good}`), utf16(good)]) { fs.writeFileSync(file, as); assert.equal((await cards.run({ do: 'open', name: 'Spanish' }, ctx)).tool?.cards.length, 2); }
+  for (const bad of ['', Buffer.alloc(40), good.slice(0, 60), 'null', '{"title":"Spanish"}']) {
+    fs.writeFileSync(file, bad); const [set] = await shown();
+    assert.deepEqual([set?.id, set?.damaged, set?.due, set?.cards], [id, true, 0, []], JSON.stringify(String(bad)));
+    assert.match((await cards.run({ do: 'open', name: 'Spanish' }, ctx)).reply, /cannot be read.*My things/); assert.match(cards.held(ctx).en, /1 set /);
+    assert.throws(() => cardStore(folder).save({ id, title: 'x', cards: [['a', 'b']] }), /damaged/); assert.throws(() => cardStore(folder).mark(id, 'gato', true), /damaged/);
+    assert.deepEqual(fs.readFileSync(file), Buffer.from(bad), 'nothing is written over it');
+  }
+  assert.equal(await cards.match('Practise my French cards', ctx) === null, false); assert.equal(await cards.match('What is the capital of France?', ctx), null, 'other questions go on');
+  assert.deepEqual((await cards.pc['POST cards-delete'](ctx, { body: { id } })).sets, []); assert.deepEqual(fs.readdirSync(dir), []);
+  // one that another program holds is not called damaged
+  fs.writeFileSync(file, good); const free = held(t, file); const [busy] = await shown(); assert.match(busy.title, /cannot be opened/);
+  assert.throws(() => cardStore(folder).mark(id, 'gato', true), (e) => e.status === 500 && /cannot be opened/.test(e.message)); free();
+  assert.equal((await shown())[0].cards.length, 2); assert.equal(fs.readFileSync(file, 'utf8'), good);
+  // what a person wrote by hand and is no card stays in the file
+  fs.writeFileSync(file, JSON.stringify({ title: 'Years', cards: [{ front: 'a', back: 'b' }, { front: 1912, back: 'Titanic' }] }));
+  cardStore(folder).mark(id, 'a', true); assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')).cards.at(-1), { front: 1912, back: 'Titanic' });
   fs.rmSync(folder, { recursive: true });
 });
 
@@ -362,7 +392,7 @@ test('cards: turn over, know or miss, and what was missed comes back until it is
   const seen = []; for (let i = 0; i < 5; i++) { seen.push(g.screen.split('\n')[2]); g.tools.tap(); g.tools.up(); }
   assert.deepEqual(seen, ['perro', 'pez', 'sol', 'gato', 'pan']);
   assert.match(g.screen, /Done! 4 of 5[\s\S]*> The missed ones again \(1\)[\s\S]*Keep these cards/); assert.equal(g.posts.length, 0, 'nothing is kept by itself');
-  for (let i = 0; i < 3; i++) g.tools.down(); g.tools.tap(); await settle();
+  assert.doesNotMatch(g.screen, /All of them/, 'four lines at most'); for (let i = 0; i < 2; i++) g.tools.down(); g.tools.tap(); await settle();
   assert.deepEqual([g.posts[0][0], g.posts[0][1].missed], ['cards-keep', ['gato']]); assert.match(g.screen, /Kept on the computer/); assert.doesNotMatch(g.screen, /Keep these/);
   g.tools.tap(); assert.match(g.screen, /0\/1 known\n\ngato/);
   g.tools.tap(); g.tools.up(); g.tools.tap(); assert.match(g.screen, /\n\ncat\n/, 'the other way round');

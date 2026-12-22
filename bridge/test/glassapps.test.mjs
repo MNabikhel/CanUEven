@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import { openBox, LIMITS } from '../glassapps/box.mjs';
 import { layout, seen, linesOf } from '../glassapps/screen.mjs';
@@ -65,7 +65,7 @@ test('code that does not end is stopped, and cannot catch that', async () => {
     box('for (;;);'),
     box(`app({ start(g) { /^(a+)+$/.test('a'.repeat(40) + 'b'); } });`),
   ]);
-  for (const r of [loop, jobs, regex]) { assert.ok(r.late >= 1); assert.equal(r.ended, ''); }
+  for (const [name, r] of Object.entries({ loop, jobs, regex })) { assert.ok(r.late >= 1, `${name}: ${JSON.stringify(r)}`); assert.equal(r.ended, '', name); }
   assert.equal(load.ready.ok, false);
 });
 
@@ -372,20 +372,46 @@ test('on the phone: no to "Delete this app?" says that it stays', () => {
 // ---- drawn screens -----------------------------------------------------------------------------------------------
 const PIC = `{ shapes: [{ circle: [288, 126, 100], line: 3 }, false, [{ text: 'A\\u200b🙂 b', at: [288, 126], size: 40 }], { icon: 'heart', at: [20, 20] }], bottom: 'Tap: more', words: 'A ring' }`;
 test('a drawn screen: the shapes reach the phone, tidied, with the same screen in words', async () => {
-  const { page } = await opened(`app({ start(g) { g.draw(${PIC}); }, down(g) { g.show('text again'); } });`);
+  const { page } = await opened(`app({ start(g) { g.draw(${PIC}); }, down(g) { g.show('text again'); }, up(g) { g.show('A long text. '.repeat(20)); } });`);
   await page.shows(/A ring/);
   const { picture, lines } = page.view;
   assert.deepEqual(picture, { shapes: [{ circle: [288, 126, 100], line: 3 }, { at: [288, 126], size: 40, text: 'A b' }, { at: [20, 20], icon: 'heart' }], bottom: 'Tap: more', words: 'A ring' });
   assert.equal(lines.at(-1), 'Tap: more');
-  await page.touch('down'); assert.match(page.text(), /text again/); assert.equal(page.view.picture, undefined);
+  await page.touch('down'); assert.match(page.text(), /text again/); assert.equal(page.view.picture.shapes[0].text, 'text again', 'a few words in an app that draws are drawn too');
+  await page.touch('up'); assert.match(page.text(), /A long text/); assert.equal(page.view.picture, undefined, 'a longer text stays text, with its pages');
+});
+test('a few words from an app that draws become a picture; a list, a long text and an app that never draws stay text', async () => {
+  const { fewWords } = await import('../glassapps/picture.mjs'), few = (body, top = null) => fewWords({ top, body });
+  assert.deepEqual(few(['I did not hear anything.', '', 'Tap to try again.'], 'Stock').map((s) => s.text), ['Stock', 'I did not hear anything.', 'Tap to try again.']);
+  for (const s of few(['The computer did not answer. Is it on, and is LM Studio open?', '没有听到，再说一次'], 'Name')) assert.ok(s.at[1] > 20 && s.at[1] < 240, JSON.stringify(s));
+  for (const body of [[''], ['> Tea', '  Coffee'], ['word '.repeat(60)], ['1', '2', '3', '4', '5']]) assert.equal(few(body), null, body[0]);
+  assert.equal((await box(`app({ start(g) { g.show('Hello'); } });`)).show.at(-1).shapes, undefined);
 });
 
 test('a drawn screen has limits, and what is wrong in it is told', async () => {
   const at = async (shapes, more = '') => (await box(`app({ start(g) { try { g.draw({ shapes: ${shapes}, words: 'x'${more} }); } catch (e) { g.show(e.code + ' ' + e.message); } } });`)).show.at(-1);
-  for (const much of ['Array.from({ length: 601 }, () => ({ circle: [1, 2, 3] }))', '[{ path: Array(8100).fill(1) }]', 'Array.from({ length: 500 }, () => ({ text: "word ".repeat(60), at: [1, 2] }))', '[{ group: [{ group: [{ group: [{ group: [{ group: [{ group: [{ group: [{ circle: [1, 2, 3] }] }] }] }] }] }] }] }]']) assert.match((await at(much)).body.join(), /^limit /, much);
+  for (const much of ['Array.from({ length: 601 }, () => ({ circle: [1, 2, 3] }))', '[{ path: Array(8100).fill(1) }]', 'Array.from({ length: 500 }, () => ({ text: "word ".repeat(60), at: [1, 2] }))', '[{ group: [{ group: [{ group: [{ group: [{ group: [{ group: [{ group: [{ circle: [1, 2, 3] }] }] }] }] }] }] }] }]']) assert.match((await at(much)).words, /^limit /, much);
   const odd = await at(`[{ circle: [1, NaN, 3], __proto__: { x: 1 }, onclick: 'x' }, { rect: [1, 2, 3, 4] }, { icon: 'rocket', at: [1, 2] }, { box: [1, 2] }]`);
   assert.deepEqual(odd.shapes, [{ circle: [1, 0, 3] }]); assert.equal(odd.odd.length, 4);
   assert.deepEqual((await box(`app({ start(g) { g.draw({ shapes: 'x' }); } });`)).show[0].shapes, []);
+});
+
+test('g.parts takes apart what was said: numbers, a length of time, times of day, the other words, and whether it corrects', async () => {
+  const { parts } = await import('../glassapps/spoken.mjs'), now = new Date(2026, 11, 23, 9, 40).getTime();
+  const clock = (t) => { const d = new Date(t); return `${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
+  for (const [said, numbers, words, more = {}] of [
+    ['twenty five', [25], ''], ['one hundred and five', [105], ''], ['a hundred', [100], ''], ['twelve thousand three hundred', [12300], ''], ['1,200 words', [1200], 'words'], ['4,50', [4.5], ''], ['12k', [12000], ''],
+    ['two and a half', [2.5], ''], ['half a dozen eggs', [6], 'eggs'], ['minus five', [-5], ''], ['two point five', [2.5], ''], ['three sets of five at 60', [3, 5, 60], 'sets'], ['twenty twenty', [20, 20], '', { times: ['23 20:20'] }],
+    ['Um this jacket is one hundred and forty nine', [149], 'this jacket'], ['20 dollars for a cap', [20], 'cap'], ['$4.50 shampoo', [4.5], 'shampoo'], ['No, twelve euros fifty for lunch', [12.5], 'lunch', { instead: true }], ['no, six hundred', [600], '', { instead: true }], ['Actually make it 30', [30], '', { instead: true }],
+    ['no milk', [], 'no milk'], ['no one came', [], 'no one came'], ['my brother in law Christopher', [], 'my brother in law Christopher'], ['fourteenth of February', [], 'fourteenth of February'], ['June 5 dentist', [], 'June 5 dentist'],
+    ['an hour and a half', [1.5], '', { minutes: 90 }], ['1 hour 20', [1, 20], '', { minutes: 80 }], ['half an hour', [0.5], '', { minutes: 30 }], ['ninety seconds', [90], '', { minutes: 1.5 }], ['Friday three hours', [3], 'Friday', { minutes: 180 }],
+    ['the train goes at 7:40 and I need fifteen minutes', [15], 'train goes and I need', { minutes: 15, times: ['23 19:40'] }], ['quarter to nine in the evening', [], '', { times: ['23 20:45'] }], ['tomorrow at 8', [8], 'tomorrow', { times: ['24 8:00'] }], ['from 10 to 11:30', [], '', { times: ['23 10:00', '23 11:30'] }], ['from 2 to 4 pm', [], '', { times: ['23 14:00', '23 16:00'] }], ['ten to twelve people', [10, 12], 'people'],
+    ['八百', [800], ''], ['一共一万二', [12000], '一共'], ['两百五', [250], ''], ['一百零五', [105], ''], ['3千2百', [3200], ''], ['螺丝三箱二十个', [3, 20], '螺丝'], ['一打', [12], ''], ['不对，是三百', [300], '', { instead: true }], ['改成五百', [500], '', { instead: true }], ['一起吃饭花了三十五块五', [35.5], '一起吃饭花了'], ['小王欠我五十', [50], '小王欠我'], ['一点都不好', [], '一点都不好'], ['五月三号', [], '五月三号'],
+    ['三点五', [3.5], ''], ['一个半小时', [1.5], '', { minutes: 90 }], ['周三三个小时', [3], '周三', { minutes: 180 }], ['下午三点半', [], '', { times: ['23 15:30'] }], ['下午三点到四点半 大会议室', [], '大会议室', { times: ['23 15:00', '23 16:30'] }], ['明天早上八点', [], '明天', { times: ['24 8:00'] }], ['', [], ''], [null, [], ''],
+  ]) { const { units, money, ...p } = parts(said, now); assert.equal(units.length, numbers.length); assert.ok(money === null || typeof money === 'number'); assert.deepEqual({ ...p, times: p.times.map(clock) }, { numbers, minutes: null, times: [], words, instead: false, ...more }, String(said)); }
+  for (const s of ['7 '.repeat(300), 'one '.repeat(200), '一'.repeat(600), '点'.repeat(600), 'from '.repeat(150), 'half '.repeat(150)]) { const t = performance.now(); parts(s, now); assert.ok(performance.now() - t < 300, `${s.slice(0, 9)}: ${performance.now() - t} ms`); }
+  const { page } = await opened(`app({ start(g) { const p = g.parts('coffee at noon, two cups'); g.show([p.words, p.numbers[0], p.times[0] > g.now(), p.times[0].getHours()].join('/')); } });`);
+  await page.shows(/coffee.*\/2\/true\/12/);
 });
 
 test('the trial answers the shapes and the words, and names what a model gets wrong in a picture', async () => {
@@ -399,7 +425,7 @@ test('the trial answers the shapes and the words, and names what a model gets wr
 test('a picture says "Sample", and a question before a change is never a picture', async () => {
   const connectors = standInConnectors(), uses = [{ connector: 'todos', tools: ['todos', 'finish_todo'] }];
   const { page } = await opened(`app({ async start(g) { g.show('wait'); await g.use('todos', 'todos'); g.draw({ shapes: [{ circle: [1, 2, 3] }], bottom: 'Tap: tick', words: 'Two to-dos' }); }, async tap(g) { await g.use('todos', 'finish_todo', { id: 't1' }).catch(() => {}); } });`, { connectors, uses });
-  await page.shows(/wants to look/); assert.equal(page.view.picture.shapes[0].icon, 'list', 'before a look it is drawn, with all its words'); await page.touch('tap'); await page.shows(/Two to-dos/);
+  await page.shows(/wants to look/); assert.equal(page.view.picture.shapes.find((s) => s.icon).icon, 'list', 'before a look it is drawn, with all its words'); await page.touch('tap'); await page.shows(/Two to-dos/);
   assert.equal(page.view.picture.bottom, 'Sample   Tap: tick'); assert.match(page.view.picture.words, /^Sample\. Two/);
   await page.touch('tap'); await page.shows(/tick this off in your to-do list/); assert.equal(page.view.picture, undefined);
 });
@@ -573,8 +599,8 @@ test('the question before the first look is drawn, with every word of it; what d
   connectors.connected.push({ id: 'club', name: 'Chess club', kind: 'calendar', made: 1 });
   const { page } = await opened(code, { connectors, uses }); await page.shows(/wants to look/);
   const { shapes, bottom, words } = page.view.picture, texts = shapes.filter((s) => s.text), said = texts.map((s) => s.text).join(' ');
-  assert.equal(shapes[0].icon, 'calendar'); assert.equal(said, 'My App wants to look at your calendar Why: to show how full your next seven days are. Calendar: Chess club. It may look from now on and keep what it finds on this computer.');
-  assert.ok(texts[0].size >= 26 && texts[0].bold, 'the question itself is large'); assert.equal(bottom, "Tap: allow   Double tap: don't"); assert.match(words, /^My App wants to look at your calendar .*this computer\.$/);
+  assert.equal(shapes.find((s) => s.icon).icon, 'calendar'); assert.equal(said, 'My App wants to look at your calendar Why: to show how full your next seven days are. Calendar: Chess club. It may look from now on and keep what it finds on this computer.');
+  assert.ok(texts[0].size >= 24 && texts[0].bold, 'the question itself is large'); assert.equal(bottom, "Tap: allow   Double tap: don't"); assert.match(words, /^My App wants to look at your calendar .*this computer\.$/);
   await page.touch('tap'); await page.shows(/read/); assert.ok(!page.view.picture);
   // every line as it stands: nothing is left to the painter to cut
   for (const why of ['to show it '.repeat(9), '用来显示接下来的会议和待办'.repeat(4)]) { const d = questionShapes({ icon: 'calendar', head: '“日程”想查看你的日历', body: [`Why: ${why}`, 'Calendar: Home.', 'It may look from now on.'] }); for (const s of d ?? []) if (s.text) assert.ok(pixelsOf(s.text) * s.size / 17.4 <= 530 && s.at[1] < 252, s.text); }
@@ -659,6 +685,71 @@ test('files that are damaged: the rule for cloud models stays, nothing half is p
   assert.throws(() => store.undo(id), /stays as it is/); assert.equal(store.code(id), 'two');
   fs.writeFileSync(path.join(dir, id, 'data.json'), '{"a":'); store.kept(id); store.keep(id, { b: 1 }); assert.equal(fs.readFileSync(path.join(dir, id, 'data.damaged.json'), 'utf8'), '{"a":');
   fs.writeFileSync(path.join(dir, id, 'about.json'), ''); assert.equal(store.list()[0].broken, true); store.remove(id); assert.equal(store.list().length, 0);
+});
+// ---- files another program holds, and damaged ones -----------------------------------------------------------------
+/** While fn runs, files like this are there but cannot be opened, as when a virus scanner holds them. times: only that often. */
+async function heldWhile(which, fn, times = Infinity) {
+  const real = { readFileSync: fs.readFileSync, readdirSync: fs.readdirSync }; let n = 0;
+  for (const [name, f] of Object.entries(real)) fs[name] = (file, ...more) => { if (which.test(String(file)) && n++ < times) throw Object.assign(new Error('EBUSY: resource busy or locked'), { code: 'EBUSY' }); return f(file, ...more); };
+  try { return await fn(); } finally { Object.assign(fs, real); }
+}
+const LISTS = `app({ start(g) { this.all = g.load('all', []); g.show('has ' + this.all.length); }, tap(g) { this.all.push('new'); g.save('all', this.all); g.show('has ' + this.all.length); } });`;
+test('what an app kept is not written over when its file cannot be opened: it says so, and that is no mistake of the app', async () => {
+  const dir = folder(), before = makeGlassStore(dir, { included: folder() }), id = before.save('', { name: 'My App', stays: false }, LISTS), file = path.join(dir, id, 'data.json');
+  const all = Array.from({ length: 50 }, (_, i) => `entry ${i}`); before.keep(id, { all, second: 1 });
+  let o;
+  await heldWhile(/data\.json$/, async () => {
+    o = await opened(LISTS, { dir, id });
+    assert.match(o.page.text(), /could not be opened/); await o.page.touch('tap'); assert.match(o.page.text(), /could not be opened/, 'a tap tries again');
+    assert.equal(o.runner.fault(id), null, 'nobody is offered a repair');
+  });
+  o.runner.flush(); assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { all, second: 1 });
+  await o.page.touch('tap'); await o.page.shows(/has 50/); await o.page.touch('tap'); await o.page.shows(/has 51/); o.runner.close(o.page.view.id);
+  assert.equal(before.kept(id).all.length, 51); assert.equal(before.kept(id).second, 1);
+  await heldWhile(/data\.json$/, () => assert.equal(makeGlassStore(dir).kept(id).all.length, 51), 0);
+});
+test('a yes, the mark, the versions and the apps put away outlast files that cannot be opened for a moment', async () => {
+  const dir = folder(), included = folder(), store = makeGlassStore(dir, { included }), id = store.save('', { name: 'A', stays: true }, 'one');
+  for (const n of ['tea', 'pot']) { fs.mkdirSync(path.join(included, n)); fs.writeFileSync(path.join(included, n, 'about.json'), `{"kind":"glasses","name":"${n}"}`); fs.writeFileSync(path.join(included, n, 'app.js'), 'x'); }
+  store.save(id, { name: 'A2', stays: false }, 'two'); store.allow(id, { looked: true, yes: [{ connector: 'c', tools: ['t'] }] }); store.remove('tea'); store.keep('pot', { a: 1 });
+  const was = store.get(id), held = (e) => e.code === 'held' && /could not be opened/.test(e.message);
+  await heldWhile(/hidden\.json$/, () => { assert.throws(() => store.remove('pot'), held); assert.deepEqual(store.list().map((a) => a.id), [id, 'pot'], 'the one put away stays away'); });
+  assert.deepEqual([store.putAway(), store.kept('pot')], [['tea'], { a: 1 }], 'nothing was done by half');
+  await heldWhile(/allowed\.json$/, () => { assert.throws(() => store.allowed(id), held); assert.deepEqual(store.mayUse(id), []); });
+  assert.equal(store.allowed(id).yes.length, 1);
+  await heldWhile(/about\.json$/, () => {
+    assert.throws(() => store.save(id, { name: 'B', stays: false }, 'three'), held); assert.throws(() => store.stays(id), held); assert.throws(() => store.remove(id), held); assert.throws(() => store.undo(id), held);
+    const [a] = store.list(); assert.deepEqual([a.id, a.broken], [id, true]); assert.doesNotMatch(`${a.name} ${a.about}`, /damaged|deleted/);
+  });
+  await heldWhile(/before$/, () => { assert.throws(() => store.save(id, { name: 'B', stays: false }, 'three'), held); });
+  assert.deepEqual(store.get(id), was); assert.equal(store.code(id), 'two'); assert.equal(store.stays(id), true); assert.equal(fs.readdirSync(path.join(dir, id, 'before')).length, 1);
+  assert.deepEqual(fs.readdirSync(path.join(dir, id)).filter((n) => /new$/.test(n)), []);
+});
+test('an app that uses a connector while its list of yeses cannot be opened: no yes is lost, and it is no mistake of the app', async () => {
+  const uses = [{ connector: 'example', tools: ['events'] }], { page, runner, store, id } = await opened(`app({ start(g) { g.show('hi'); }, async tap(g) { g.show('got ' + (await g.use('example', 'events')).events.length); } });`, { connectors: standInConnectors(), uses });
+  await page.touch('tap'); await page.shows(/wants to look at/); await page.touch('tap'); await page.shows(/got \d/); const yes = store.allowed(id).yes; assert.equal(yes.length, 1);
+  await heldWhile(/allowed\.json$/, async () => { await page.touch('tap'); await page.shows(/could not be opened/); });
+  assert.equal(runner.fault(id), null); assert.deepEqual(store.allowed(id).yes, yes);
+  await page.touch('tap'); await page.touch('tap'); await page.shows(/got \d/);
+});
+test('damaged files of an app: every copy of what it kept that may be of use stays, and a mark at the start of a file is no damage', () => {
+  const dir = folder(), store = makeGlassStore(dir, { included: folder() }), id = store.save('', { name: 'A' }, 'one'), at = (f) => path.join(dir, id, f), data = (text) => { fs.writeFileSync(at('data.json'), text); return store.kept(id); };
+  assert.deepEqual(data('\uFEFF{"a":1}'), { a: 1 });
+  assert.deepEqual(data('{"all":["fifty entries"'), {}); assert.deepEqual(data('{"b'), {}); assert.deepEqual(data('["c"]'), {});
+  assert.equal(fs.readFileSync(at('data.damaged.json'), 'utf8'), '{"all":["fifty entries"', 'the first copy is not written over'); assert.equal(fs.readFileSync(at('data.damaged.2.json'), 'utf8'), '["c"]', 'and a list by mistake is not thrown away');
+  store.forgetKept(id); assert.deepEqual(fs.readdirSync(path.join(dir, id)).filter((n) => /data/.test(n)), []);
+  fs.writeFileSync(at('allowed.json'), '[]'); assert.equal(store.allowed(id).looked, true);
+  store.save(id, { name: 'B' }, 'two'); for (const f of ['about.json', 'before/000001/about.json']) fs.writeFileSync(at(f), `\uFEFF${fs.readFileSync(at(f), 'utf8')}`);
+  assert.equal(store.get(id).name, 'B'); store.undo(id); assert.equal(store.get(id).name, 'A');
+  for (const text of ['{}', '[]', 'null', '{"kind":"glasses"}']) { fs.writeFileSync(at('about.json'), text); assert.equal(store.list()[0]?.broken, true, text); }
+});
+test('an app with a damaged about.json comes back from its earlier version, with what it kept, and stays with the model on this computer', () => {
+  const dir = folder(), store = makeGlassStore(dir, { included: folder() }), id = store.save('', { name: 'A', stays: false }, 'one'), about = path.join(dir, id, 'about.json');
+  fs.writeFileSync(about, '{"ki'); assert.deepEqual([store.list()[0].canUndo, store.list()[0].about], [false, 'Its files cannot be read. It can only be deleted.']); assert.throws(() => store.undo(id), /no earlier version/);
+  fs.writeFileSync(about, JSON.stringify({ kind: 'glasses', name: 'A', stays: false })); store.save(id, { name: 'B', stays: false }, 'two'); store.keep(id, { a: 1 });
+  fs.writeFileSync(about, '{"ki'); const [a] = store.list(); assert.deepEqual([a.broken, a.canUndo], [true, true]); assert.doesNotMatch(a.about, /only be deleted/);
+  store.keep(id, { a: 2 });
+  store.undo(id); assert.deepEqual([store.get(id).name, store.code(id), store.kept(id), store.stays(id)], ['A', 'one', { a: 2 }, true]);
 });
 test('names: short ones have to fit, deleting takes no near miss, two of one name are asked about', () => {
   const apps = ['Water', 'Talking', 'Notes', 'Tea Notes', 'The Tea-Notes'].map((name, i) => ({ id: String(i), name }));
@@ -813,12 +904,53 @@ test('on the phone: the list, a reminder over an app, and deleting', async () =>
   p.tools.tick(); p.wait(70000); p.tools.tick(); await p.shows(/Tea is ready/); p.wait(1000); p.tools.tap(); await p.shows(/hi/);
   p.tools.take({ kind: 'app', do: 'ready', app: { id, name: 'My App', about: 'two' } }); assert.match(p.shown, /"My App" is ready/); p.wait(1000); p.tools.tap(); await p.shows(/hi/);
 });
+test('on the phone: a reminder comes also when the app that set it closed itself, or was closed at once', async () => {
+  const { runner, ctx, id } = await opened(`app({ start(g) { g.show('hi'); }, tap(g) { g.remind(g.now() + 60000, 'Tea is ready'); g.close(); }, down(g) { g.remind(g.now() + 60000, 'Tea is cold'); } });`);
+  for (const [touch, says] of [['tap', /Tea is ready/], ['down', /Tea is cold/]]) {
+    const p = phone(runner, ctx); p.tools.tick(); p.tools.take({ kind: 'app', do: 'run', ...await runner.open(id, { lang: 'en', ctx }) }); await p.shows(/hi/); await sleep(30);
+    p.tools[touch](); if (touch === 'down') { await sleep(5); p.tools.close(); }           // the touch is on its way, its answer is not here yet
+    await until(() => runner.reminders().length === 1); await p.shows(/HOME/); await until(() => runner.openNow().every((o) => o.session === 'none' || o.app !== id) || runner.openNow().length === 1); await sleep(50);
+    p.wait(70000); p.tools.tick(); await p.shows(says); p.wait(1000); p.tools.tap(); runner.forgetReminders();
+  }
+});
 test('the list on the glasses: the ones for fun have a heading of their own', async () => {
   const { runner, ctx } = await opened("app({ start(g) { g.show('hi'); } });"), p = phone(runner, ctx);
   for (const [lang, work, fun] of [['en', /^Your apps/, /^With friends, and for fun/], ['zh', /^你的应用/, /^和朋友一起玩/], ['zh-Hant', /^你的應用/, /^和朋友一起玩/]]) {
     p.tools.take({ kind: 'app', do: 'list', lang, apps: [{ id: 'two-hour-plan', name: 'Time Plan', about: 'one' }, { id: 'score', name: 'Score', about: 'two', fun: true }] });
     assert.match(p.shown, work); p.tools.down(); assert.match(p.shown, fun); assert.match(p.shown, /> Score/);
   }
+});
+test('the list on the glasses: nineteen apps in two steps, at most six touches to any, and the last used at once', async () => {
+  const { runner, ctx } = await opened("app({ start(g) { g.show('hi'); } });"), p = phone(runner, ctx);
+  const ids = ['two-hour-plan', 'work-bars', 'my-week', 'fair-talk', 'next-meeting', 'meeting-pilot', 'day-board', 'promises', 'focus-tree', 'habits', 'last-time', 'ready-together', 'friend-sky', 'score', 'spin-it', 'draw-this', 'three-cards', 'mind-reader', 'look-up'];
+  const apps = ids.map((id, i) => ({ id, name: `App ${i + 1}`, about: `about ${i + 1}`, ...(i >= 12 ? { fun: true } : {}) }));
+  const list = (more = {}, l = apps) => p.tools.take({ kind: 'app', do: 'list', apps: l, ...more });
+  const chosen = () => p.shown.split('\n').find((x) => x.startsWith('> '))?.slice(2);
+  list(); assert.match(p.shown, /^Your apps\n> Work\n {4}Your day\n {4}Friends and fun\n/); assert.match(p.shown, /App 1, App 2[^]*Tap: open {3}Swipe: move {3}Double tap: close$/);
+  // every app is reached, and counted: the fewest swipes to the group and in it, and two taps
+  const reach = new Map();
+  for (const group of [0, 1, 2]) {
+    for (let k = 0; k < 7; k++) for (const [way, n] of [['down', k], ['up', k]]) {
+      list(); for (let g = 0; g < group; g++) p.tools.down(); p.tools.tap(); for (let i = 0; i < n; i++) p.tools[way]();
+      const name = chosen(), touches = Math.min(group, 3 - group) + 1 + n + 1;
+      if (!reach.has(name) || reach.get(name) > touches) reach.set(name, touches);
+    }
+  }
+  assert.deepEqual([1, 6, 13, 19].map((i) => reach.get(`App ${i}`)), [2, 3, 3, 4]); assert.equal(reach.size, 19); assert.ok(Math.max(...reach.values()) <= 6);
+  // one step back from a group is the front, on the group one came from; a second one closes
+  list(); p.tools.down(); p.tools.tap(); assert.match(p.shown, /^Your apps: Your day {3}1\/6\n> App 7\n/); assert.match(p.shown, /Double tap: back$/);
+  p.tools.close(); assert.equal(chosen(), 'Your day'); p.tools.close(); assert.equal(p.shown, 'HOME');
+  // the last used stand in front, the one before them under them; the person's own group comes first
+  const mine = [{ id: 'aaaaaaaaaaaa', name: 'Mine', about: 'm', own: true }, { id: 'bbbbbbbbbbbb', name: 'Mine too', about: 'm', own: true }, ...apps.map((a, i) => ({ ...a, ...(i === 12 ? { used: 1 } : i === 1 ? { used: 2 } : {}) }))];
+  list({}, mine); assert.match(p.shown, /^Your apps {3}1\/6\n> App 13\n {4}App 2\n {4}Yours\n {4}Work\n {4}Your day\n {4}Friends and fun\n/);
+  p.tools.down(); p.tools.down(); p.tools.tap(); assert.match(p.shown, /> Mine\n {4}Mine too/);
+  for (const [lang, says] of [['zh', /> 工作[^]*日常[^]*朋友和娱乐[^]*点两下：关闭/], ['zh-Hant', /> 工作[^]*日常[^]*朋友和娛樂[^]*點兩下：關閉/]]) { list({ lang }); assert.match(p.shown, says); }
+  // one app, two, and sixty of which most are the person's own: the chosen one is always in sight, and nine lines are the most
+  list({}, apps.slice(0, 1)); assert.equal(p.shown, 'Your apps\n> App 1\nabout 1\nTap: open   Double tap: close');
+  list({}, apps.slice(0, 2)); assert.match(p.shown, /> App 1\n {4}App 2\nabout 1\nTap: open {3}Swipe: move/);
+  const many = [...Array.from({ length: 41 }, (_, i) => ({ id: `own${i}`, name: `一个名字很长很长很长很长的应用 ${i + 1}`, about: '很长的说明'.repeat(30), own: true })), ...apps];
+  list({ lang: 'zh' }, many); p.tools.tap();
+  for (let i = 0; i < 41; i++) { const lines = p.shown.split('\n'); assert.ok(lines.length <= LINES && lines.every((l) => widthOf(l) <= LINE_WIDTH), p.shown); assert.match(chosen(), new RegExp(`${i + 1}$|\\.\\.\\.$`)); p.tools.down(); }
 });
 test('"only over an encrypted connection" holds for what an app kept: not shown on plain Wi-Fi, also not in a reminder', async () => {
   const stand = standInConnectors(); let only = false;
@@ -855,4 +987,56 @@ test('boxes that come and go do not stop CanUEven: the part of Node.js that can 
   let said = ''; child.stdout.on('data', (d) => { said += d; });
   const timer = setTimeout(() => child.kill('SIGKILL'), 100000), [end] = await once(child, 'exit'); clearTimeout(timer);
   assert.equal(said.trim(), 'all of them', 'see the top of glassapps/box.mjs'); assert.equal(end, 0);
+});
+
+test('g.parts: what each number counts, and the price among them', async () => {
+  const { parts } = await import('../glassapps/spoken.mjs');
+  for (const [said, numbers, units, money] of [
+    ['Taxi twenty two fifty', [22, 50], ['', ''], 22.5], ['Lunch, 12 euros 50', [12.5], ['money'], 12.5], ['lunch twelve euros fifty', [12.5], ['money'], 12.5], ['2 coffees for 6 euros', [2, 6], ['coffees', 'money'], 6], ['2 coffees 6', [2, 6], ['coffees', ''], 6],
+    ['$5 for 3 apples', [5, 3], ['money', 'apples'], 5], ['squat 100 kilos 5 reps', [100, 5], ['kg', 'reps'], 5], ['3 sets of 5 at 100 kilos', [3, 5, 100], ['sets', '', 'kg'], 100], ['deadlift one hundred and forty for three', [140, 3], ['', ''], 3], ['ran 5 km', [5], ['km'], 5],
+    ['午饭三十五块五', [35.5], ['money'], 35.5], ['减五', [-5], [''], -5], ['一百二十加三十', [120, 30], ['', ''], 30], ['深蹲八十公斤', [80], ['kg'], 80], ['no, 14 not 40', [14], [''], 14], ['nothing', [], [], null],
+    // digits straight after Chinese words, as speech is often written down
+    ['花了35块', [35], ['money'], 35], ['花了35元', [35], ['money'], 35], ['记体重70公斤', [70], ['kg'], 70], ['跑了3.5公里', [3.5], ['km'], 3.5], ['午饭花了12块5', [12.5], ['money'], 12.5], ['午饭35', [35], [''], 35], ['第3页', [], [], null], ['型号A4', [], [], null],
+  ]) { const p = parts(said, Date.now()); assert.deepEqual([p.numbers, p.units, p.money], [numbers, units, money], said); }
+});
+
+// An app's yes can be taken back under Apps: what it kept still goes with the connection.
+test('Disconnect also takes what an app kept whose yes was taken back before', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'promise-apps-')), store = makeGlassStore(dir), list = [{ id: 'mine', name: 'Mine', kind: 'calendar', made: 1 }]; let removed = null;
+  const connectors = { list: () => list, find: () => list, tools: async () => [{ name: 'events', reads: true, on: true }], call: async () => ({ data: 'Kranichfeld' }), onRemoved(f) { removed = f; } };
+  const runner = makeRunner({ store, connectors: () => connectors }), ctx = { cfg: {}, script: async (x) => x, encrypted: true, mark: '' }; t.after(() => { runner.end(); fs.rmSync(dir, { recursive: true, force: true }); });
+  const id = store.save('', { name: 'Probe', uses: [{ connector: 'calendar', tools: ['events'] }], stays: false }, "app({ async start(g) { g.show('wait'); g.save('k', await g.use('calendar', 'events')); g.show('read'); } });");
+  await runner.watchSources(); let { view } = await runner.open(id, { ctx });
+  const till = async (re) => { for (const end = Date.now() + 15000; !re.test(view.lines.join('\n')); view = await runner.look(view.id, -1, ctx)) { assert.ok(Date.now() < end, view.lines.join('\n')); await new Promise((r) => { setTimeout(r, 20); }); } };
+  await till(/wants to look/); view = await runner.touch(view.id, { what: 'tap', n: view.n, seen: 5000 }, ctx); await till(/read/); runner.close(view.id); assert.deepEqual(store.kept(id), { k: 'Kranichfeld' });
+  store.allow(id, { ...store.allowed(id), yes: [] });                              // what "Stop it using Mine" does
+  list.length = 0; removed({ id: 'mine', made: 1 }); assert.deepEqual(store.kept(id), {});
+});
+test('what an app kept in a file that is damaged counts as kept', () => {
+  const dir = folder(), store = makeGlassStore(dir), id = store.save('', { name: 'Probe', uses: [], stays: false }, "app({ start(g) {} });");
+  fs.writeFileSync(path.join(dir, id, 'data.json'), '{"half'); assert.deepEqual(store.kept(id), {}); assert.equal(store.keptSize(id), 6);
+  store.forgetKept(id); assert.equal(store.keptSize(id), 0);
+});
+
+test('a yes written before `from` was: taken back, and Disconnect still takes what the app kept', () => {
+  const dir = folder(), code = `const [{ makeGlassStore }, { default: feature }, fs] = await Promise.all([import(${JSON.stringify(new URL('../glassapps/store.mjs', import.meta.url).href)}), import(${JSON.stringify(new URL('../features/glassapps.mjs', import.meta.url).href)}), import('node:fs')]);
+    const dir = ${JSON.stringify(dir)}, store = makeGlassStore(dir), id = store.save('', { name: 'Probe', uses: [{ connector: 'calendar', tools: ['events'] }], stays: false }, "app({ start(g) {} });");
+    fs.writeFileSync(dir + '/' + id + '/allowed.json', JSON.stringify({ yes: [{ connector: 'mine', made: 1, name: 'Mine', tools: ['events'] }] }));
+    await feature.pc['POST glassapp-deny']({ appsFolder: dir, folder: dir + '/kept' }, { body: { id, connector: 'mine' } });
+    console.log(JSON.stringify(store.allowed(id).from)); process.exit(0);`;
+  const ran = spawnSync(process.execPath, ['--input-type=module', '-e', code], { encoding: 'utf8' });
+  assert.equal(ran.stdout.trim(), '[{"connector":"mine","made":1}]', ran.stderr);
+});
+
+test('the list the computer sends says which apps the person made and which were used last', () => {
+  const dir = folder(), code = `const [{ makeGlassStore }, { default: feature }] = await Promise.all([import(${JSON.stringify(new URL('../glassapps/store.mjs', import.meta.url).href)}), import(${JSON.stringify(new URL('../features/glassapps.mjs', import.meta.url).href)})]);
+    const dir = ${JSON.stringify(dir)}, id = makeGlassStore(dir).save('', { name: 'Probe', stays: false }, "app({ start(g) { g.show('hi'); } });");
+    const ctx = { appsFolder: dir, folder: dir + '/kept', lang: 'en', later() { return this; } };
+    const list = async () => (await feature.run({ do: 'list' }, ctx)).tool.apps;
+    const first = await list();
+    for (const open of ['score', 'habits', id]) await feature.phone['POST app-open'](ctx, { body: { id: open, lang: 'en' } });
+    const then = await list(); feature.forget('everything'); const after = await list();
+    console.log(JSON.stringify([first.filter((a) => a.own).map((a) => a.name), first.filter((a) => a.used).length, then.filter((a) => a.used).sort((a, b) => a.used - b.used).map((a) => a.name), after.filter((a) => a.used).length])); process.exit(0);`;
+  const ran = spawnSync(process.execPath, ['--input-type=module', '-e', code], { encoding: 'utf8' });
+  assert.equal(ran.stdout.trim().split('\n').at(-1), '[["Probe"],0,["Probe","My Habits","Score"],0]', ran.stderr);
 });

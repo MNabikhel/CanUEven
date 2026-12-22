@@ -99,8 +99,14 @@ export function worthHolding(text) {
 // ---- sound to text ----------------------------------------------------------------------
 /** The same few words over and over are the speech model's way of filling noise. */
 export function looped(text) {
-  const words = isChinese(text) ? [...text.replace(/[\s\p{P}]/gu, '')] : text.toLowerCase().replace(/[^\p{L}\p{N}\s']/gu, '').split(/\s+/).filter(Boolean);
-  if (words.length < 9) return false;
+  if (isChinese(text)) return overAndOver([...text.replace(/[\s\p{P}]/gu, '')], 9);
+  const words = (between) => text.toLowerCase().replace(/[^\p{L}\p{N}\s']/gu, between).split(/\s+/).filter(Boolean);
+  // "4-4-4-4-..." is one word when the hyphens go, and many when they part. It takes more of those: people laugh
+  // "ha-ha-ha", and the longest telephone number, read out one by one, has 15
+  return overAndOver(words(''), 9) || overAndOver(words(' '), 16);
+}
+function overAndOver(words, least) {
+  if (words.length < least) return false;
   for (let size = 1; size <= Math.min(12, Math.floor(words.length / 3)); size++) {
     let same = 0;
     for (let i = size; i < words.length; i++) if (words[i] === words[i - size]) same++;
@@ -278,7 +284,7 @@ export default {
     const say = (words) => words[ctx.zh ? 'zh' : 'en'];
     if (want === 'stop') return { reply: say(REPLY.stop) };
     if (speechGoesOut(ctx.cfg)) return { reply: say(NO_SPEECH) };
-    return { reply: say(REPLY[want]), tool: { kind: 'captions', do: 'start', listen: want === 'listen' } };
+    return { reply: say(REPLY[want]), tool: { kind: 'captions', do: 'start', listen: want === 'listen', several: ctx.cfg.languages?.length !== 1 } };    // none named: any language
   },
   phone: {
     /** A sign that the computer is still there, while nobody speaks. */

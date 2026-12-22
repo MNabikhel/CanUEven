@@ -145,7 +145,7 @@ const put = (g, { top, body, bottom }, shapes) => (g.draw ? g.draw({ shapes, bot
 const FACES = [
   (l) => [{ icon: 'gift', at: [0, 0], size: 62, light: l }],
   (l) => [...[-26, 0, 26].map((y) => ({ path: [-14, y, 26, y], line: l, width: 4 })), ...[-26, 0, 26].map((y) => ({ circle: [-27, y, 4], fill: l }))],
-  (l) => [{ path: [-30, 8, -20, 2, -8, 28, 6, -26, 34, -26], line: l, width: 4 }, T('3', -22, -18, 24, { align: 'center', light: l, bold: true }), T('?', 20, 4, 40, { align: 'center', light: l, bold: true })],
+  (l) => [{ path: [-30, 8, -20, 2, -8, 28, 6, -26, 34, -26], line: l, width: 4 }, T('3', -22, -18, 24, { align: 'center', light: l, bold: true }), T('?', 20, 4, 36, { align: 'center', light: l, bold: true })],
   (l) => [-1, 0, 1].flatMap((d) => [{ path: [d * 15, -30, d * 15, 30], line: l, width: 2 }, { path: [-30, d * 15, 30, d * 15], line: l, width: 2 }]).concat({ box: [-30, -30, 60, 60], round: 4, line: l, width: 3 }),
 ];
 const card = (l, more = {}) => ({ box: [-46, -64, 92, 128], round: 12, line: l, width: l > 9 ? 3 : 2, fill: 0, ...more });
@@ -157,19 +157,19 @@ function picture() {
     const fan = w.names.map((_, i) => i).sort((a, b) => (a === at) - (b === at)).map((i) => ({ group: [card(i === at ? 15 : 5), ...FACES[i](i === at ? 15 : 5)], at: [288 + (i - 1.5) * 104, (i === at ? 92 : 122) + Math.abs(i - 1.5) * 7], turn: (i - 1.5) * 7, scale: i === at ? 1.15 : 1 }));
     return [...fan, T(w.names[at], 288, 226, 36, { align: 'center', bold: true })];
   }
-  if (view === 'how') return [{ group: [card(15), ...FACES[at](15)], at: [70, 126], turn: -6, scale: 1.05 }, T(w.names[at], 148, 28, 30, { bold: true, room: 420 }), T(w.how[at].filter(Boolean).join(zh ? '' : ' '), 148, 146, 23, { light: 12, room: 412, lines: 7 })];
-  if (result.bad) return [{ icon: 'speech', at: [60, 74], size: 72, light: 8 }, T(result.bad, 116, 74, 28, { bold: true, room: 440, lines: 3 }), T(result.text ? say(w.heard, { t: result.text.slice(0, 80) }) : w.hints[at], 28, 188, 22, { light: 8, room: 520, lines: 2 })];
+  if (view === 'how') return [{ group: [card(15), ...FACES[at](15)], at: [70, 126], turn: -6, scale: 1.05 }, T(w.names[at], 148, 28, 24, { bold: true, room: 420 }), T(w.how[at].filter(Boolean).join(zh ? '' : ' '), 148, 146, 24, { light: 15, room: 412, lines: 7 })];
+  if (result.bad) return [{ icon: 'speech', at: [60, 74], size: 72, light: 8 }, T(result.bad, 116, 74, 24, { bold: true, room: 440, lines: 3 }), T(result.text ? say(w.heard, { t: result.text.slice(0, 80) }) : w.hints[at], 28, 188, 20, { light: 4, room: 520, lines: 2 })];
   if (result.things) {
     const n = result.things.length, single = n <= 5, left = single ? n : Math.ceil(n / 2), high = Math.min(40, 212 / left);
-    return [T(result.top, 288, 18, 20, { align: 'center', light: 7, room: 560 }), ...result.things.flatMap((t, i) => { const x = i < left ? 16 : 296, y = 40 + ((i % left) + 0.5) * high; return [{ box: [x, y - high / 2 + 2, single ? 544 : 264, high - 4], round: 8, line: 3, width: 1 }, T(i + 1, x + 24, y, Math.min(24, high - 8), { align: 'center', light: 7 }), T(t, x + 48, y, !single && wide(t) > 15 ? 18 : Math.min(28, high - 6), { bold: single || wide(t) <= 20, room: single ? 484 : 212, lines: !single && wide(t) > 21 && high > 36 ? 2 : 1 })]; })];
+    return [T(result.top, 288, 18, 20, { align: 'center', light: 4, room: 560 }), ...result.things.flatMap((t, i) => { const x = i < left ? 16 : 296, y = 40 + ((i % left) + 0.5) * high; return [{ box: [x, y - high / 2 + 2, single ? 544 : 264, high - 4], round: 8, line: 3, width: 1 }, T(i + 1, x + 24, y, Math.min(24, high - 8), { align: 'center', light: 4 }), T(t, x + 48, y, !single && wide(t) > 15 ? 18 : Math.min(28, high - 6), { bold: single || wide(t) <= 20, room: single ? 484 : 212, lines: !single && wide(t) > 21 && high > 36 ? 2 : 1 })]; })];
   }
   if (result.square) {
     const lines = result.square.flatMap((row, y) => row.map((v, x) => T(v, 54 + x * 66, 34 + y * 62, 36, { align: 'center', bold: true })));
     return [...[0, 1, 2, 3, 4].flatMap((d) => [{ path: [21 + d * 66, 4, 21 + d * 66, 252], line: d % 4 ? 4 : 10, width: 2 }, { path: [21, 4 + d * 62, 285, 4 + d * 62], line: d % 4 ? 4 : 10, width: 2 }]), ...lines,
-      T('=', 326, 88, 48, { align: 'center', light: 7 }), T(result.n, 440, 88, 110, { align: 'center', bold: true }), T(result.body.at(-1), 440, 196, 22, { align: 'center', light: 9, room: 240, lines: 3 })];
+      T('=', 326, 88, 48, { align: 'center', light: 4 }), T(result.n, 440, 88, 110, { align: 'center', bold: true }), T(result.body.at(-1), 440, 196, 20, { align: 'center', light: 4, room: 240, lines: 3 })];
   }
   const [, , , ...facts] = result.body, under = at === 0 ? facts.join('  ·  ') : w.rootTell;
-  return [T(result.top, 288, 22, 28, { align: 'center', light: 10 }), held([T(result.hero, 0, 0, at === 0 ? 64 : 112, { align: 'center', bold: true, room: 330 })], at === 0 ? 400 : 230), T(under, 288, 230, 20, { align: 'center', light: 8, room: 556 })];
+  return [T(result.top, 288, 22, 24, { align: 'center', light: 4 }), held([T(result.hero, 0, 0, at === 0 ? 64 : 112, { align: 'center', bold: true, room: 330 })], at === 0 ? 400 : 230), T(under, 288, 230, 20, { align: 'center', light: 4, room: 556 })];
 }
 function draw(g) {
   if (view === 'menu') return put(g, { top: w.title, body: w.names.map((n, i) => `${i === at ? '> ' : '   '}${n}`), bottom: w.keysMenu }, picture());
@@ -179,7 +179,7 @@ function draw(g) {
 }
 
 app({
-  start(g) { zh = g.lang !== 'en'; w = g.lang === 'en' ? WORDS.en : WORDS.zh; at = g.load('trick', 0); draw(g); },
+  start(g) { zh = g.lang !== 'en'; w = g.lang === 'en' ? WORDS.en : WORDS.zh; at = g.load('trick', 0); if (![0, 1, 2, 3].includes(at)) at = 0; draw(g); },
   async tap(g) {
     if (busy) return;
     if (view === 'menu') { view = 'how'; g.save('trick', at); return draw(g); }

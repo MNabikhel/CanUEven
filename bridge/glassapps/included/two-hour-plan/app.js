@@ -2,19 +2,19 @@
 // share what is left, again after every change. A tap brings a block forward, words take one off. All is worked out from
 // kept moments: the plan goes on while the app is closed.
 const EN = {
-  ask: 'What do you\nwant to do?', like: 'Like: "email 20 minutes, then a walk, then write the report"', ended: 'Your last plan ended at {t}.', older: 'Your last plan was on another day.', waited: 'Your last plan was not started.',
+  plan: 'Plan', unit: 'min', ask: 'What do you\nwant to do?', like: 'Like: "email 20 minutes, then a walk, then write the report"', ended: 'Your last plan ended at {t}.', older: 'Your last plan was on another day.', waited: 'Your last plan was not started.',
   hint: 'What do you want to do? Like:\n"emails 20 minutes, then a walk"', hintMore: 'Say what to add, "walk 40 minutes",\nor "skip the walk"', nothing: 'I heard nothing. Tap to try again.', failed: 'That did not work. Tap to try again.', what: 'I heard no activity. Tap to try again.', full: '{n} blocks are the most. The rest is left out.',
   start: 'Start', goOn: 'Go on', more: 'Say more', anew: 'Start over', next: 'Your next two hours', ends: 'Until {t}', stays: '{t} left', free: '{t} free at the end', over: '{a} in all: {t} more than two hours',
-  now: 'NOW', left: 'left', until: 'until {t}', then: 'until {t}, then {b}', last: 'until {t}, the last block', done: 'All done', up: 'Time is up', upSay: 'That was the last block.', freeUntil: 'Free until {t}',
+  now: 'NOW', left: 'left', until: 'until {t}', then: 'until {t}, then {b}', last: 'until {t}, the last block', thenOnly: 'then {b}', lastOnly: 'the last block', done: 'All done', up: 'Time is up', upSay: 'That was the last block.', freeUntil: 'Free until {t}',
   keysAsk: 'Tap: talk', keysAskAgain: 'Tap: talk   Up: last plan again', keysStart: 'Tap: start   Swipe: change', keysGoOn: 'Tap: go on   Swipe: change', keysNow: 'Tap: do this now   Swipe: move', keysFirst: 'Tap: do this first   Swipe: move', keysMove: 'Swipe: move', keysMore: 'Tap: talk   Swipe: move', keysAnew: 'Tap: start over   Swipe: move',
   keysRun: 'Tap: done   Up: 5 min more   Down: plan', keysNew: 'Tap: done   Up: back   Down: plan', keysSoon: 'Up: back   Down: plan', keysDone: 'Tap: new plan   Up: back', keysOver: 'Up: back',
   home: '{b} until {t}', remind: 'Now: {b}, {t}', remindDone: 'Time is up: that was your last block', min: '{m} min', hour: '{h} h', both: '{h} h {m}', comma: ', ',
 };
 const ZH = {
-  ask: '接下来两小时\n想做什么？', like: '比如：“回邮件20分钟，然后散步，再写报告”', ended: '上一个计划在{t}结束了。', older: '上一个计划不是今天的。', waited: '上一个计划还没有开始。',
+  plan: '计划', unit: '分钟', thenOnly: '然后{b}', ask: '接下来两小时\n想做什么？', like: '比如：“回邮件20分钟，然后散步，再写报告”', ended: '上一个计划在{t}结束了。', older: '上一个计划不是今天的。', waited: '上一个计划还没有开始。',
   hint: '你想做什么？比如：\n“回邮件20分钟，然后散步”', hintMore: '说要加什么，“散步40分钟”，\n或者“去掉散步”', nothing: '没有听到。轻点再试。', failed: '没有成功。轻点再试。', what: '没听出要做什么。轻点再试。', full: '最多{n}段，其余的没有加进去。',
   start: '开始', goOn: '继续', more: '再加', anew: '重来', next: '接下来的两小时', ends: '到{t}', stays: '剩{t}', free: '最后还空{t}', over: '一共{a}，比两小时多{t}',
-  now: '现在', left: '剩余', until: '到{t}', then: '到{t}，接着：{b}', last: '到{t}，最后一段', done: '都做完了', up: '时间到了', upSay: '这是最后一段。', freeUntil: '{t}之前都有空',
+  now: '现在', left: '剩余', until: '到{t}', then: '到{t}，接着：{b}', last: '到{t}，最后一段', lastOnly: '最后一段', done: '都做完了', up: '时间到了', upSay: '这是最后一段。', freeUntil: '{t}之前都有空',
   keysAsk: '轻点：说话', keysAskAgain: '轻点：说话   上滑：再用上次的', keysStart: '轻点：开始   滑动：修改', keysGoOn: '轻点：继续   滑动：修改', keysNow: '轻点：现在做这个   滑动：移动', keysFirst: '轻点：先做这个   滑动：移动', keysMove: '滑动：移动', keysMore: '轻点：说话   滑动：移动', keysAnew: '轻点：重来   滑动：移动',
   keysRun: '轻点：做完   上滑：加5分   下滑：计划', keysNew: '轻点：做完   上滑：返回   下滑：计划', keysSoon: '上滑：返回   下滑：计划', keysDone: '轻点：新计划   上滑：返回', keysOver: '上滑：返回',
   home: '{b}，到{t}', remind: '现在：{b}，{t}', remindDone: '时间到了，这是最后一段', min: '{m}分钟', hour: '{h}小时', both: '{h}小时{m}分', comma: '，',
@@ -207,35 +207,66 @@ function remind(g) {
 }
 
 // ---- drawing
-const LEFT = 30, WIDE = 516;
+// ---- The numbers every screen of CanUEven is drawn with (glassapps/api.md, "One set of numbers"). The same lines stand in each app for work.
+const D = (() => {
+  const T = (text, x, y, size = 24, more = {}) => ({ text: String(text), at: [x, y], size, ...(size > 24 ? { bold: true } : {}), ...more }), quiet = (text, x, y, size, more) => T(text, x, y, size, { light: 4, ...more });
+  /** About how wide bold words are: an app cannot measure them. */
+  const thin = 1.05;                                                          // words that are not bold are a little narrower
+  const wide = (t, size) => [...String(t)].reduce((n, c) => n + (c > '\u2e7f' ? 1 : /[mwMW%&@…]/.test(c) ? 0.95 : /[ ijlI]/.test(c) ? 0.27 : /[.,;:'!()|trf1-]/.test(c) ? 0.41 : /[A-Z]/.test(c) ? 0.74 : c > '\u024f' ? 0.75 : 0.62), 0) * size;
+  const parts = (t) => String(t).match(/[\u2e80-\uffef]|\s+|[^\s\u2e80-\uffef]+/g) ?? [];
+  const rows = (t, size, room) => { let n = 1, at = 0; for (const p of parts(t)) { const w = wide(p, size); if (at && p.trim() && at + w > room) { n += 1; at = 0; } if (at || p.trim()) at += w; } return n; };
+  /** The largest of the sizes [size, lines] the words fit in. */
+  const fit = (t, room, sizes) => { const [size, lines] = sizes.find(([s, n]) => rows(t, s, room) <= n && parts(t).every((p) => wide(p, s) <= room)) ?? sizes.at(-1); return { size, lines, rows: Math.min(lines, rows(t, size, room)) }; };
+  const ring = (share, [x, y, r] = [108, 138, 88], lit = true) => [{ circle: [x, y, r], line: 1, width: 8 }, ...(share >= 1 ? [{ circle: [x, y, r], line: lit ? 15 : 4, width: 8 }] : share > 0 ? [{ arc: [x, y, r, 0, Math.round(share * 3600) / 10], line: lit ? 15 : 4, width: 8 }] : [])];
+  const bar = (share, y, { x = 16, room = 544, lit = true } = {}) => [{ path: [x + 4, y, x + room - 4, y], line: 1, width: 8 }, ...(share > 0 ? [{ path: [x + 4, y, x + 4 + Math.max(1, 2 * Math.round((room - 8) * Math.min(1, share) / 2)), y], line: lit ? 15 : 4, width: 8 }] : [])];
+  const top = (title, clock = '') => [quiet(title, 16, 18, 20, { room: clock ? 430 : 544 }), ...(clock ? [quiet(clock, 560, 18, 20, { align: 'right' })] : [])];
+  /** Words below each other from x on, as a block around the row middle: a title, then quieter lines ({ text, lit, most }). What does not fit any more is left out from the end. */
+  const beside = (title, lines = [], x = 232, middle = 138) => {
+    const room = 560 - x, all = lines.filter((l) => l && (l.text ?? l)).map((l) => (l.text ? l : { text: l })).map((l) => { const f = fit(l.text, room * thin, [[24, 1], [20, l.most ?? 2]]); return { ...l, ...f, high: 32 + (f.rows - 1) * f.size * 1.22 }; });
+    const name = fit(title, room, all.length > 2 ? [[36, 1], [24, 2], [20, 3]] : [[36, 2], [24, 3], [20, 4]]), high = name.rows * (name.size > 24 ? 44 : name.size * 1.22) + (name.size > 24 ? 0 : 8);
+    while (high + all.reduce((n, l) => n + l.high, 0) > 208) all.pop();
+    let y = middle - (high + all.reduce((n, l) => n + l.high, 0)) / 2;
+    const out = [T(title, x, y + high / 2, name.size, { bold: true, room, lines: name.lines })]; y += high + 18;
+    for (const l of all) { out.push((l.lit ? T : quiet)(l.text, x, y + (l.rows - 1) * l.size * 0.61, l.size, { room, lines: l.lines })); y += l.high; }
+    return out;
+  };
+  const middle = (number, unit) => [T(number, 108, unit ? 128 : 140, [60, 36, 24].find((s) => wide(number, s) <= 150) ?? 24, { bold: true, align: 'center', room: 150 }), ...(unit ? [quiet(unit, 108, 172, 20, { align: 'center', room: 130 })] : [])];
+  /** An icon in a thin ring, what it is about beside it, and quieter lines from there on: a question, or what is wrong. */
+  const sign = (icon, title, text = '', lit = false) => {
+    const name = fit(title, 442, [[36, 2], [24, 3]]), about = fit(text, 432 * thin, [[24, 3], [20, 5]]), y = name.rows > 1 ? name.rows * name.size * 0.61 + 74 : 88, from = y + (name.rows * name.size * 1.22) / 2 + 30;
+    return [{ circle: [60, 88, 40], line: lit ? 15 : 1, width: 3 }, { icon, at: [60, 88], size: 44, width: 3 }, T(title, 128, y, name.size, { bold: true, room: 440, lines: name.lines }), ...(text ? [quiet(text, 128, from + (about.rows - 1) * about.size * 0.61, about.size, { room: 432, lines: about.lines })] : [])];
+  };
+  /** Lines to choose from, up to eight: the chosen one is bright, with a full dot. */
+  const choice = (list, at, y = 62) => {
+    const high = Math.min(40, (232 - y) / Math.max(1, list.length - 1)), size = high < 32 ? 20 : 24;
+    return list.flatMap((t, i) => { const on = i === at; return [{ circle: [28, y + i * high, 8], line: on ? 15 : 4, width: 3, ...(on ? { fill: 15 } : {}) }, (on ? T : quiet)(t, 64, y + i * high, size, { bold: on, room: 496 })]; });
+  };
+  return { T, quiet, wide, rows, fit, ring, bar, top, beside, middle, sign, choice };
+})();
+// ----
 let clock = String;                                                         // g.time, the way the phone writes it
 const long = (m) => fill(m < 60 ? w.min : m % 60 ? w.both : w.hour, { h: Math.floor(m / 60), m: w === EN && m > 59 ? String(m % 60).padStart(2, '0') : m % 60 });
-const text = (t, x, y, size, more) => ({ text: t, at: [x, y], size, room: WIDE, ...more });
 const width = (s) => [...s].reduce((n, c) => n + (c > '\u2e7f' ? 1 : 0.56), 0);
 const short = (s, most) => { let n = 0; const kept = [...s].filter((c) => (n += c > '\u2e7f' ? 1 : 0.56) <= most).join(''); return kept === s ? s : `${kept.trim()}...`; };
-/** The two hours as a bar, longer when more was said. */
+const head_ = (g, count = '') => D.top(`${w.plan}${count ? `   ${count}` : ''}`, clock(ms(g)));
+/** The two hours as a bar in parts, longer when more was said: the chosen part is bright, what is over is hardly seen. */
 function bar(g, chosen, running) {
-  const { blocks } = plan, now = minute(g), from = running ? plan.begin : now, until = running ? plan.until : from + SPAN * MIN, to = Math.max(until, blocks.length ? end(blocks.at(-1)) : 0), x = (t) => LEFT + WIDE * Math.max(0, Math.min(1, (t - from) / (to - from)));
-  const shapes = [{ box: [LEFT, 190, WIDE, 28], round: 5, line: 3, width: 2 }];
-  if (!blocks.length) for (const q of [1, 2, 3]) shapes.push({ path: [LEFT + (WIDE * q) / 4, 196, LEFT + (WIDE * q) / 4, 212], line: 4, width: 2 });
+  const { blocks } = plan, now = minute(g), from = running ? plan.begin : now, until = running ? plan.until : from + SPAN * MIN, to = Math.max(until, end(blocks.at(-1))), x = (t) => Math.round(20 + 536 * Math.max(0, Math.min(1, (t - from) / (to - from))));
+  const line = (a, b, light) => ({ path: [a, 206, Math.max(a + 1, b), 206], line: light, width: 8 }), shapes = [];
   blocks.forEach((b, i) => {
-    const l = x(b.from) + 1, wide = x(end(b)) - l - 1, on = i === chosen, old = running && end(b) <= now, gone = running ? Math.min(wide, x(now) - l) : 0;
-    if (wide < 3) return;
-    shapes.push({ box: [l, 190, wide, 28], round: 5, fill: 0, line: on ? 15 : old ? 3 : 7, width: on ? 3 : 2 });
-    if (gone > 6) shapes.push({ box: [l + 4, 194, gone - 5, 20], round: 3, fill: on ? 5 : 2 });
-    if (wide > 24) shapes.push(text(String(i + 1), l + wide / 2, 204, 18, { align: 'center', bold: on, light: on ? 15 : old ? 5 : 9, room: 30 }));
+    const l = x(b.from) + (i ? 7 : 0), far = x(end(b)) - (i < blocks.length - 1 || end(b) < to ? 7 : 0), gone = running ? Math.min(far, x(now)) : 0;
+    if (gone > l) shapes.push(line(l, gone, 1));
+    if (far > gone) shapes.push(line(Math.max(l, gone), far, i === chosen ? 15 : 4));
   });
   if (to > until) { // here the two hours end
-    const at = x(until);
-    shapes.push({ path: [at, 180, at, 188], line: 14, width: 3 }, { path: [at, 220, at, 228], line: 14, width: 3 });
-    if (at > 140 && at < 440) shapes.push(text(clock(until), at, 238, 18, { light: 14, align: 'center', room: 90 }));
-  }
-  shapes.push(text(clock(from), LEFT, 238, 18, { light: 9, room: 90 }), text(clock(to), LEFT + WIDE, 238, 18, { light: 9, align: 'right', room: 90 }));
-  return shapes;
+    const at = x(until); shapes.push({ path: [at, 192, at, 220], line: 15, width: 3 });
+    if (at > 150 && at < 430) shapes.push(D.T(clock(until), at, 234, 20, { align: 'center' }));
+  } else if (end(blocks.at(-1)) < to) shapes.push(line(x(end(blocks.at(-1))) + 7, 556, 1));
+  return [...shapes, D.quiet(clock(from), 16, 234, 20), D.quiet(clock(to), 560, 234, 20, { align: 'right' })];
 }
 function askScreen(g) {
   const { last } = plan, old = !last ? '' : last.waited ? w.waited : !last.ended || last.ended > ms(g) ? '' : new Date(last.ended).toDateString() === g.now().toDateString() ? fill(w.ended, { t: clock(last.ended) }) : w.older;
-  const shapes = [{ icon: 'speech', at: [78, 72], size: 86, width: 5 }, ...w.ask.split('\n').map((l, i) => text(l, 144, 48 + i * 48, 40, { bold: true, room: 402 })), text(note || old || w.like, LEFT, 152, 21, { light: note ? 14 : 10, lines: 2 }), ...bar(g, -1, false)];
+  const shapes = [...head_(g), ...D.sign('speech', w.ask.replace('\n', w === EN ? ' ' : ''), note || old || w.like)];
   return { shapes, bottom: last?.items.length ? w.keysAskAgain : w.keysAsk, words: `${w.ask.replace('\n', w === EN ? ' ' : '，')}\n${note || old || w.like}` };
 }
 const stays = (g, b) => Math.max(1, Math.min(b.min, Math.ceil((end(b) - ms(g)) / MIN)));
@@ -249,20 +280,14 @@ const frame = (r) => { pick = r.is === 'block' ? plan.blocks[r.i] : r.is; };
 function listScreen(g, running) {
   const all = rows(g, running), on = framed(all), it = plan.blocks[on.i], blocks = all.filter((r) => r.is === 'block'), from = running ? plan.begin : minute(g);
   const sum = Math.round((end(plan.blocks.at(-1)) - from) / MIN), spare = SPAN - sum, head = note || (running ? fill(w.ends, { t: clock(end(plan.blocks.at(-1))) }) : spare < 0 ? fill(w.over, { a: long(sum), t: long(-spare) }) : spare ? fill(w.free, { t: long(spare) }) : w.next);
-  const shapes = [];
-  let x = LEFT;
-  for (const { is } of all.filter((r) => r.is !== 'block')) {
-    const chosen = on.is === is, name = is === 'go' ? (running ? w.goOn : w.start) : w[is], wide = is === 'go' ? 180 : 156;
-    shapes.push({ box: [x, 12, wide, 36], round: 10, line: chosen ? 15 : 4, width: chosen ? 4 : 2 }, { icon: { go: 'play', more: 'speech', anew: 'left' }[is], at: [x + 24, 30], size: 20, light: chosen ? 15 : 7 }, text(name, x + 44, 30, is === 'go' ? 26 : 20, { bold: chosen, light: chosen ? 15 : 8, room: wide - 50 }));
-    x += wide + 12;
-  }
-  shapes.push(text(head, LEFT, 68, 20, { light: note || (spare < 0 && !running) ? 14 : 9 }));
-  const two = blocks.length > 4, size = two ? 20 : 22, wide = two ? 242 : WIDE, high = 25, now = running ? plan.blocks[nowAt(g)] : null, much = (b) => { const m = b === now ? stays(g, b) : b.min, t = two ? fill(w.min, { m }) : long(m); return b === now ? fill(w.stays, { t }) : t; };
-  if (it && !note && width(it.title) * size > (two ? 135 : 370)) shapes.at(-1).text = it.title; // a name that is cut in the list
+  const loud = note || (spare < 0 && !running), dot = (on, x, y) => ({ circle: [x, y, 8], line: on ? 15 : 4, width: 3, ...(on ? { fill: 15 } : {}) });
+  const two = blocks.length > 4, wide = two ? 264 : 544, now = running ? plan.blocks[nowAt(g)] : null, much = (b) => { const m = b === now ? stays(g, b) : b.min, t = two ? fill(w.min, { m }) : long(m); return b === now ? fill(w.stays, { t }) : t; };
+  const roomFor = (b) => Math.round(wide - 40 - D.wide(much(b), 20)), cut = it && !note && D.wide(it.title, 20) > roomFor(it);        // a name that is cut in the list stands whole at the top
+  const shapes = [cut || !loud ? D.quiet(cut ? it.title : head, 16, 18, 20, { room: 430 }) : D.T(head, 16, 18, 20, { room: 430 }), D.quiet(clock(ms(g)), 560, 18, 20, { align: 'right' })];
+  all.filter((r) => r.is !== 'block').forEach(({ is }, i) => { const chosen = on.is === is, x = 16 + i * 188, name = is === 'go' ? (running ? w.goOn : w.start) : w[is]; shapes.push(dot(chosen, x + 12, 58), (chosen ? D.T : D.quiet)(name, x + 32, 58, 24, { bold: chosen, room: 148 })); });
   blocks.forEach((r, k) => {
-    const b = plan.blocks[r.i], x0 = LEFT + (k > 3 ? 274 : 0), y = 96 + (k % 4) * high, chosen = r === on, light = chosen ? 15 : 12, room = b === now ? (two ? 116 : 160) : two ? 74 : 110;
-    if (chosen) shapes.push({ box: [x0 - 6, y - 12, wide + 12, 25], round: 6, line: 15, width: 2 });
-    shapes.push(text(String(r.i + 1), x0, y, size, { light: chosen ? 15 : 7, bold: chosen, room: 24 }), text(b.title, x0 + 26, y, size, { light, bold: chosen, room: wide - 30 - room }), text(much(b), x0 + wide, y, size, { light, align: 'right', room }));
+    const b = plan.blocks[r.i], x = 16 + (k > 3 ? 280 : 0), y = 98 + (k % 4) * 27, chosen = r === on, make = chosen ? D.T : D.quiet;
+    shapes.push(dot(chosen, x + 12, y), make(b.title, x + 32, y, 20, { bold: chosen, room: roomFor(b) }), make(much(b), x + wide, y, 20, { bold: chosen, align: 'right' }));
   });
   shapes.push(...bar(g, it ? on.i : running ? nowAt(g) : -1, running));
   const bottom = { go: running ? w.keysGoOn : w.keysStart, block: running ? (it === now ? w.keysGoOn : w.keysNow) : on.i ? w.keysFirst : w.keysMove, more: w.keysMore, anew: w.keysAnew }[on.is];
@@ -272,21 +297,22 @@ function listScreen(g, running) {
 const isNew = (g) => { const i = nowAt(g); return i > 0 && ms(g) - plan.blocks[i].from < 1.5 * MIN && !plan.blocks[i].seen; };
 /** Just after a block ended by itself: a "done" that comes now was meant for that one. */
 const justOver = (g, b) => Boolean(b) && !b.was && ms(g) >= end(b) && ms(g) - end(b) < 3000;
+/** The large ring is how much of this block is left. A block that has just begun has a bell in it. */
 function runScreen(g) {
-  const i = nowAt(g), b = plan.blocks[i], next = plan.blocks[i + 1], left = long(stays(g, b)), many = width(b.title), lasts = `${long(b.min)}${w.comma}${fill(w.until, { t: clock(end(b)) })}`, big = w === EN ? `${left} ${w.left}` : `${w.left}${left}`;
+  const i = nowAt(g), b = plan.blocks[i], next = plan.blocks[i + 1], m = stays(g, b), left = long(m), ends = fill(w.until, { t: clock(end(b)) }), lasts = `${long(b.min)}${w.comma}${ends}`, big = w === EN ? `${left} ${w.left}` : `${w.left}${left}`, count = `${i + 1}/${plan.blocks.length}`;
   if (isNew(g)) return {
-    shapes: [{ icon: 'bell', at: [44, 32], size: 28 }, text(w.now, 68, 32, 24, { bold: true }), text(b.title, LEFT, 94, many > 17 ? 34 : 54, { bold: true, lines: many > 9 ? 2 : 1 }), text(lasts, LEFT, 160, 26, { light: 12 }), ...bar(g, i, true)],
+    shapes: [...head_(g, count), ...D.ring(1), { icon: 'bell', at: [108, 138], size: 88, width: 6 }, ...D.beside(b.title, [lasts])],
     bottom: justOver(g, plan.blocks[i - 1]) ? w.keysSoon : w.keysNew, words: `${w.now}: ${short(b.title, 15)}\n${lasts}`,
   };
   const small = fill(next ? w.then : w.last, { t: clock(end(b)), b: next?.title });
   return {
-    shapes: [text(b.title, LEFT, 34, many > 15 ? 22 : 32, { light: 13, lines: many > 21 ? 2 : 1 }), text(big, LEFT, 110, w === EN && left.length < 7 ? 80 : 66, { bold: true }), text(small, LEFT, 167, 21, { light: 10 }), ...bar(g, i, true)],
+    shapes: [...head_(g, count), ...D.ring(m / b.min), ...D.middle(m < 60 ? m : left, m < 60 ? w.unit : w.left), ...D.beside(b.title, [ends, next ? { text: fill(w.thenOnly, { b: next.title }), most: 3 } : w.lastOnly])],
     bottom: w.keysRun, words: `${big}\n${b.title}\n${short(small, 40)}`,
   };
 }
 function doneScreen(g) {
   const early = plan.blocks.at(-1).was, head = early ? w.done : w.up, more = note || (plan.until > ms(g) + MIN ? fill(w.freeUntil, { t: clock(plan.until) }) : early ? '' : w.upSay);
-  return { shapes: [{ circle: [96, 96, 58], line: 9, width: 5 }, { icon: early ? 'check' : 'bell', at: [96, 96], size: 72, width: 6 }, text(head, 186, 78, 56, { bold: true, room: 372 }), ...(more ? [text(more, 186, 134, 24, { light: 12, room: 372, lines: 2 })] : []), ...bar(g, -1, true)], bottom: justOver(g, plan.blocks.at(-1)) ? w.keysOver : w.keysDone, words: more ? `${head}\n${more}` : head };
+  return { shapes: [...head_(g), ...D.ring(1), { icon: early ? 'check' : 'bell', at: [108, 138], size: 88, width: 6 }, ...D.beside(head, [more])], bottom: justOver(g, plan.blocks.at(-1)) ? w.keysOver : w.keysDone, words: more ? `${head}\n${more}` : head };
 }
 /** Draws when the picture is another one than before, so that tick may ask for it every second. */
 function draw(g) {

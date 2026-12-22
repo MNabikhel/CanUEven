@@ -5,7 +5,7 @@ import crypto from 'node:crypto';
 import { wishFor, offerFor, changeFor, answerKind, stopFor, stopsNamed, deletes, whereFor } from '../builder/wish.mjs';
 import glassapps, { glassApps } from './glassapps.mjs';
 import { connectorsFor } from '../connectors/index.mjs';
-import { IDEAS } from '../builder/ideas.mjs';
+import { ideasFor } from '../builder/ideas.mjs';
 import { isChinese } from '../lib.mjs';
 
 const WORDS = {
@@ -13,19 +13,19 @@ const WORDS = {
     building: (cloud) => `Building your app. It takes ${cloud ? 'a minute or two' : 'a few minutes'}, and the glasses say when it is ready.`, changing: (n) => `Changing "${n}". The glasses say when it is ready.`,
     going: 'Thank you. Building it now.', what: (n) => `What should change in "${n}"? Say it like this: change ${n} so that ...`, undone: (n) => `"${n}" is as it was before the last change. Say "redo that" to put the change back.`, redone: (n) => `"${n}" has the change again.`, copy: (n) => `Making your own version of "${n}". The one that came with CanUEven stays.`, stopped: 'Stopped. No app is built.', kept: (n) => `Stopped. ${n} is as it was.`, nothing: 'No app is being built right now.',
     offer: 'Build this as an app?', which: (n) => `Which app? Say its name, like: delete ${n}.`,
-    here: 'It was made or changed while Work IQ was on, so the model on this computer does it.', stays: (n) => `"${n}" was made or changed while Work IQ was on. Only a model on this computer may change it. Choose LM Studio on the screen Apps.`,
+    here: 'It was made or changed while Work IQ was on, so the model on this computer does it.', stays: (n) => `"${n}" was made or changed while Work IQ was on. Only a model on this computer may change it. Choose "On this computer" on the screen Apps.`,
   },
   zh: {
     building: (cloud) => `正在制作应用。需要${cloud ? '一两分钟' : '几分钟'}，做好后眼镜会告诉你。`, changing: (n) => `正在修改“${n}”。改好后眼镜会告诉你。`,
     going: '谢谢，现在开始制作。', what: (n) => `“${n}”要改什么？可以说：把${n}改成……`, undone: (n) => `“${n}”已恢复到上次修改之前。说“恢复修改”可以改回来。`, redone: (n) => `“${n}”又改回来了。`, copy: (n) => `正在为你另做一个“${n}”。原来的那个不变。`, stopped: '已停止，没有制作应用。', kept: (n) => `已停止，“${n}”没有改动。`, nothing: '现在没有正在制作的应用。',
     offer: '要做成应用吗？', which: (n) => `哪个应用？请说出名字，例如：删掉${n}。`,
-    here: '它是在 Work IQ 开着时制作或修改的，所以由这台电脑上的模型来改。', stays: (n) => `“${n}”是在 Work IQ 开着时制作或修改的，只能由这台电脑上的模型来改。请在“应用”页面选择 LM Studio。`,
+    here: '它是在 Work IQ 开着时制作或修改的，所以由这台电脑上的模型来改。', stays: (n) => `“${n}”是在 Work IQ 开着时制作或修改的，只能由这台电脑上的模型来改。请在“应用”页面选择“在这台电脑上”。`,
   },
   'zh-Hant': {
     building: (cloud) => `正在製作應用。需要${cloud ? '一兩分鐘' : '幾分鐘'}，做好後眼鏡會告訴你。`, changing: (n) => `正在修改「${n}」。改好後眼鏡會告訴你。`,
     going: '謝謝，現在開始製作。', what: (n) => `「${n}」要改什麼？可以說：把${n}改成……`, undone: (n) => `「${n}」已恢復到上次修改之前。說「恢復修改」可以改回來。`, redone: (n) => `「${n}」又改回來了。`, copy: (n) => `正在為你另做一個「${n}」。原來的那個不變。`, stopped: '已停止，沒有製作應用。', kept: (n) => `已停止，「${n}」沒有改動。`, nothing: '現在沒有正在製作的應用。',
     offer: '要做成應用嗎？', which: (n) => `哪個應用？請說出名字，例如：刪掉${n}。`,
-    here: '它是在 Work IQ 開著時製作或修改的，所以由這台電腦上的模型來改。', stays: (n) => `「${n}」是在 Work IQ 開著時製作或修改的，只能由這台電腦上的模型來改。請在「應用」頁面選擇 LM Studio。`,
+    here: '它是在 Work IQ 開著時製作或修改的，所以由這台電腦上的模型來改。', stays: (n) => `「${n}」是在 Work IQ 開著時製作或修改的，只能由這台電腦上的模型來改。請在「應用」頁面選擇「在這台電腦上」。`,
   },
 };
 const languageOf = (text, ctx) => (!isChinese(String(text ?? '')) ? 'en' : ctx.cfg.chinese === 'traditional' ? 'zh-Hant' : 'zh');
@@ -111,7 +111,7 @@ export default {
         return { reply: w.going, tool: watch(asked.id) };
       }
       if (asked.do === 'build') {
-        const job = maker.begin(asked.wish, { lang: ctx.lang, unclear: asked.unclear, from: 'glasses' });
+        const job = maker.begin(asked.wish, { lang: ctx.lang, unclear: asked.unclear, from: 'glasses', then: ctx.cameBuilder });
         if (job.state === 'asking') maker.expect(job.id);
         return { reply: job.question || w.building(ctx.cfg.builder?.provider.cloud), tool: watch(job.id) };
       }
@@ -122,16 +122,15 @@ export default {
         return { reply: text, tool: { kind: 'builder', do: 'changed', id: asked.id, name: called, text } };
       }
       if (asked.unclear) return { reply: w.what(name) };
-      const job = maker.begin(asked.change, { id: asked.id, lang: ctx.lang, from: 'glasses' });
+      const job = maker.begin(asked.change, { id: asked.id, lang: ctx.lang, from: 'glasses', then: ctx.cameBuilder });
       const said = w[job.id === asked.id ? 'changing' : 'copy'](name);
       return { reply: job.stays && ctx.cfg.builder?.provider.cloud ? `${said} ${w.here}` : said, tool: watch(job.id) };
     } catch (e) { if (e.code === 'stays') return { reply: w.stays(maker.names().find((a) => a.id === asked.id)?.name || maker.job(asked.id)?.wish || '') }; if (e.status) return { reply: e.message }; throw e; }
   },
   /** The screen Apps on the computer. */
   pc: {
-    'GET own-apps': (ctx) => ({ apps: ctx.maker.list(), jobs: ctx.maker.jobs(), putAway: glassApps(ctx).store.putAway().length, builder: ctx.builderView(), ideas: IDEAS,
-      connectors: connectorsFor(ctx.folder).list().map(({ id, name }) => ({ id, name })),
-      has: ['calendar', 'todos'].filter((kind) => connectorsFor(ctx.folder).find(kind).length) }),
+    'GET own-apps': (ctx) => { const has = ['calendar', 'todos'].filter((kind) => connectorsFor(ctx.folder).find(kind).length); return { apps: ctx.maker.list(), jobs: ctx.maker.jobs(), putAway: glassApps(ctx).store.putAway().length, builder: ctx.builderView(), ideas: ideasFor(has),
+      connectors: connectorsFor(ctx.folder).list().map(({ id, name }) => ({ id, name })), has }; },
     /** How the apps that came with CanUEven look, by id. They do not change, so the screen asks once. */
     'GET own-apps-samples': (ctx) => { const { store } = glassApps(ctx); return { samples: Object.fromEntries(store.list().filter((a) => a.included).map(({ id }) => [id, store.sample(id)])) }; },
     'POST own-apps-build': (ctx, { body }) => {

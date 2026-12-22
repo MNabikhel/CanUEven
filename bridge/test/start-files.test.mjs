@@ -21,7 +21,7 @@ test('Windows: a Node.js that is still too old after a failed fetch stops the st
   const gates = lines.map((l, i) => [l.match(/^call node -e "([^"]+)" >nul 2>nul$/)?.[1], i]).filter(([g]) => g);
   const install = lines.findIndex((l) => /^call node app\\fetch-parts\.mjs start %DEPS%$/.test(l));
   assert.ok(install > 0, 'the file still downloads the app parts');
-  assert.ok(!lines.some((l) => /^call node --version\b/.test(l)), 'any Node.js at all is no longer enough to go on');
+  assert.deepEqual(lines.filter((l) => /node --version\b/.test(l)), ['call node --version >nul 2>nul && set "SEEN=1"'], 'any Node.js at all is no longer enough to go on: it only chooses the words');
   assert.equal(gates.length, 2, 'the version is checked before and again after the fetch');
   assert.equal(gates[0][0], gates[1][0], 'both checks ask for the same version');
   const fetch = lines.findIndex((l) => /nodejs\.org\/dist/.test(l));
@@ -155,6 +155,10 @@ const CHECKS_FILE = [
   '        if: ${{ matrix.start }}',
   '        working-directory: bridge',
   '        run: node test/real-start.mjs',
+  '      - name: Live a day with the app',
+  '        if: ${{ matrix.start }}',
+  '        working-directory: bridge',
+  '        run: node test/real-day.mjs',
   '  all:',
   '    name: All checks passed',
   '    if: ${{ always() }}',
@@ -238,10 +242,10 @@ test('The checks on GitHub can only read the repository, are handed none of the 
   for (const step of borrowed) assert.match(step, /^\s+uses: actions\/[\w.-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+$/, `"${step.trim()}" must be one of GitHub's own steps, named by its full commit id, with the version beside it`);
   assert.doesNotMatch(text, /^\s+(container|services):|docker:/m, 'and no other program is fetched to run the checks in');
 
-  assert.deepEqual(lines.filter((l) => /\brun:/.test(l)).map((l) => l.trim()), ['run: npm ci', 'run: npm test', 'run: node test/real-start.mjs', 'run: |'],
-    'the commands are "npm ci", "npm test", the program that uses the start file, and the few lines that say whether every run passed');
+  assert.deepEqual(lines.filter((l) => /\brun:/.test(l)).map((l) => l.trim()), ['run: npm ci', 'run: npm test', 'run: node test/real-start.mjs', 'run: node test/real-day.mjs', 'run: |'],
+    'the commands are "npm ci", "npm test", the program that uses the start file, the one that lives a day with the app, and the few lines that say whether every run passed');
   assert.doesNotMatch(text, /continue-on-error|\bshell:|\bdefaults:/, 'a step that fails is not passed over, and every command runs in the shell GitHub gives it');
-  assert.deepEqual(lines.filter((l) => /\bif:/.test(l)), ['        if: ${{ matrix.start }}', '    if: ${{ always() }}'], 'only two things have a condition: the start file step, and the job that sums up, which always runs');
+  assert.deepEqual(lines.filter((l) => /\bif:/.test(l)), ['        if: ${{ matrix.start }}', '        if: ${{ matrix.start }}', '    if: ${{ always() }}'], 'only three things have a condition: the start file step, the day with the app, and the job that sums up, which always runs');
   const summing = under('        run: |').map((l) => l.trim());
   for (const line of summing) assert.match(line, /^(if \[ "\$RESULT" != "success" \]; then|echo "[^"$`]*"|exit 1|fi)$/, `the lines that sum up only compare, say and stop: "${line}"`);
   assert.deepEqual([summing[0], summing[2], summing[3]], ['if [ "$RESULT" != "success" ]; then', 'exit 1', 'fi'], 'and they stop with an error unless every run passed');
@@ -262,7 +266,7 @@ test('The checks on GitHub can only read the repository, are handed none of the 
 // parts in package-lock.json without a raised DEPS never reaches a computer that already has
 // parts. The fingerprint leaves out the app's own version, as partsNeeded in update.mjs does,
 // so raising the version alone changes nothing here.
-const PARTS = { deps: '4', lock: '8f120ebdaf5f9ed910836bb5dcfbbf957e7d07d3e17e4b5a68f297850cf59f97' };
+const PARTS = { deps: '5', lock: '35065250e862bcc33250f4539a006369a2f7884a3f430021206159019bb95371' };
 test('A change to the app parts in package-lock.json comes with a raised DEPS', () => {
   const deps = read('mac-start.command').match(/^DEPS=(\d+)/m)?.[1];
   const lock = JSON.parse(read('bridge/package-lock.json'));

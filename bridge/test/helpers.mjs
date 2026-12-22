@@ -24,7 +24,7 @@ export function stillRunning(pid) {
  *  the checks (WORK_IQ=1, a PROVIDER, a DATA_DIR) cannot change what is checked. A check in
  *  settings.test.mjs keeps this list complete. */
 export const SETTING_NAMES = [
-  'ALLOWED_HOSTS', 'ALLOW_REMOTE', 'ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_BASE_URL', 'APP_WINDOW',
+  'ALLOWED_HOSTS', 'ALLOW_REMOTE', 'ANSWER_MOST_MS', 'ANSWER_MS', 'ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_BASE_URL', 'APP_WINDOW',
   'BETTER_HEARING', 'BRIDGE_TOKEN', 'CANUEVEN_UPDATED', 'DATA_DIR', 'FORGET_AFTER_MIN', 'G2_NO_CONFIRM', 'HOST', 'LLM_API_KEY',
   'LLM_CONTEXT', 'LLM_MODEL', 'BUILD_PROVIDER', 'BUILD_MODEL', 'LLM_URL', 'LM_FETCH_EVERY_MS', 'LOG_TEXT', 'MAX_TOKENS', 'OPENAI_API_KEY',
   'OPENAI_BASE_URL', 'OPEN_BROWSER', 'OWN_WINDOW', 'PORT', 'PROVIDER', 'REMOTE_URL', 'SDK_PATH', 'SEND_AFTER_PAUSE', 'SETTINGS_FILE',
@@ -57,3 +57,19 @@ export async function stopped(child) {
   if (child.exitCode !== null || child.signalCode !== null) return;
   const gone = new Promise((r) => { child.once('exit', r); }); child.kill(); await gone;
 }
+
+/** Until restored, this file cannot be opened: what a virus scanner, a backup or an editor that holds it does on Windows. (Taking away
+ *  the right to read it does nothing there, nor for an administrator elsewhere.) times: only so often, then it is free again. */
+export function held(t, file, { times = Infinity, code = 'EACCES' } = {}) {
+  const read = fs.readFileSync, open = fs.openSync, refuse = (p) => { if (String(p) === file && times-- > 0) throw Object.assign(new Error(`${code}: held, open`), { code, syscall: 'open' }); };
+  const mocks = [t.mock.method(fs, 'readFileSync', function (p, ...rest) { refuse(p); return read.call(this, p, ...rest); }), t.mock.method(fs, 'openSync', function (p, ...rest) { refuse(p); return open.call(this, p, ...rest); })];
+  return () => mocks.forEach((m) => m.mock.restore());
+}
+/** Until restored, the disk is full: a file is begun and nothing fits in it. */
+export function fullDisk(t, code = 'ENOSPC') {
+  const write = fs.writeFileSync;
+  const m = t.mock.method(fs, 'writeFileSync', (file, data, ...rest) => { write(file, '', ...rest); throw Object.assign(new Error(`${code}: no space left on device, write`), { code, syscall: 'write' }); });
+  return () => m.mock.restore();
+}
+/** What Windows calls "Unicode": UTF-16 with its mark. */
+export const utf16 = (text) => Buffer.from(`\ufeff${text}`, 'utf16le');

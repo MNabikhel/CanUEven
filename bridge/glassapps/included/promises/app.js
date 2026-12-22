@@ -23,17 +23,22 @@ const key = (d) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate(
 const dayOf = (k) => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
 const plus = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 const between = (a, b) => Math.round((Date.UTC(b.getFullYear(), b.getMonth(), b.getDate()) - Date.UTC(a.getFullYear(), a.getMonth(), a.getDate())) / 86400000);
+const UNITS = 'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' '), TENS = 'twenty thirty forty fifty sixty seventy eighty ninety'.split(' ');
 const count = (s) => {
   if (/^\d+$/.test(s)) return Number(s);
-  const en = 'zero one two three four five six seven eight nine ten eleven twelve'.split(' ').indexOf(s.toLowerCase());
-  if (en > 0) return en;
   if (/^an?$/i.test(s)) return 1;
-  const [tens, ones] = s.includes('十') ? s.split('十') : ['0', s], digit = (c) => '一二三四五六七八九'.indexOf(c.replace(/[两兩]/, '二')) + 1;
-  return (tens === '0' ? 0 : tens ? digit(tens) * 10 : 10) + (ones ? digit(ones) : 0);
+  const [first, second = ''] = s.toLowerCase().split(/[ -]/), unit = (x) => Math.max(0, UNITS.indexOf(x)), ten = TENS.indexOf(first);
+  if (ten >= 0) return (ten + 2) * 10 + unit(second);
+  if (unit(first)) return unit(first);
+  const digit = (c) => '一二三四五六七八九'.indexOf(c.replace(/[两兩]/, '二')) + 1, [, hundreds, low] = /^(?:(.?)百零?)?(.*)$/.exec(s.replace('廿', '二十').replace('卅', '三十'));
+  const [tens, ones] = low.includes('十') ? low.split('十') : ['0', low];
+  return (hundreds === undefined ? 0 : (hundreds ? digit(hundreds) : 1) * 100) + (tens === '0' ? 0 : tens ? digit(tens) * 10 : 10) + (ones ? digit(ones) : 0);
 };
-const NUM = '(\\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)', ZN = '(\\d{1,2}|[一二两兩三四五六七八九]?十[一二三四五六七八九]?|[一二两兩三四五六七八九])';
+// A number is read whole or not at all: "两三天" is not three days, "十几天" not some days, "1000天" not no days.
+const NUM = `(\\d+|an?|(?:${TENS.join('|')})(?:[ -](?:${UNITS.slice(1, 10).join('|')}))?|${UNITS.slice(1).reverse().join('|')})`;
+const ZN = '(?<![\\d零〇一二两兩三四五六七八九十廿卅百几幾])(\\d{1,3}|[一二两兩三四五六七八九]?百(?:零[一二三四五六七八九]|[一二三四五六七八九]?十[一二三四五六七八九]?)?|廿[一二三四五六七八九]?|卅一?|[一二两兩三四五六七八九]?十[一二三四五六七八九]?|[一二两兩三四五六七八九])';
 const D = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'], M = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
-const DAY = '((?:sun|mon|tues|wednes|thurs|fri|satur)day)', MONTH = '(january|february|march|april|may|june|july|august|september|october|november|december)', PART = '(?: (morning|afternoon|evening|night))?';
+const DAY = '((?:sun|mon|tues|wednes|thurs|fri|satur)day)', MONTH = '(january|february|march|april|may|june|july|august|september|october|november|december)', PART = '(?: (morning|afternoon|evening|night))?', YEAR = '(?:,? (20\\d\\d)\\b)?';
 /** The days people say, the longest phrase first: [what it looks like, the day it means]. */
 const DAYS = [
   [`(?:the )?end of next (week|month)`, (now, [k]) => (/week/i.test(k) ? inWeek(now, 5, 1) : endOfMonth(now, 1))], [`(?:the )?end of (?:the |this )?(day|week|month|year)`, (now, [k]) => (/day/i.test(k) ? now : /week/i.test(k) ? (now.getDay() === 5 ? now : ahead(now, 5)) : /year/i.test(k) ? new Date(now.getFullYear(), 11, 31) : endOfMonth(now, 0))],
@@ -41,16 +46,22 @@ const DAYS = [
   [`${DAY} next week`, (now, [d]) => inWeek(now, at3(D, d), 1)], [`next week (?:on )?${DAY}`, (now, [d]) => inWeek(now, at3(D, d), 1)], [`next ${DAY}${PART}`, (now, [d]) => inWeek(now, at3(D, d), 1)],
   [`this ${DAY}${PART}`, (now, [d]) => (at3(D, d) === now.getDay() ? now : ahead(now, at3(D, d)))], [`${DAY}${PART}`, (now, [d]) => ahead(now, at3(D, d))], ['next weekend', (now) => inWeek(now, 6, 1)], ['(?:this |the )weekend', (now) => (now.getDay() === 6 ? now : ahead(now, 6))],
   ['next week', (now) => inWeek(now, 5, 1)], [`(?:the )?(\\d{1,2})(?:st|nd|rd|th)? of next month`, (now, [d]) => ofMonth(now, Number(d), now.getMonth() + 1)], ['next month', (now) => endOfMonth(now, 1)],
-  [`(?:the )?(\\d{1,2})(?:st|nd|rd|th)?(?: of)? ${MONTH}`, (now, [d, m]) => ofMonth(now, Number(d), at3(M, m), true)], [`${MONTH}(?: the)? (\\d{1,2})(?:st|nd|rd|th)?`, (now, [m, d]) => ofMonth(now, Number(d), at3(M, m), true)], ['the (\\d{1,2})(?:st|nd|rd|th)', (now, [d]) => ofMonth(now, Number(d))],
+  [`(?:the )?(\\d{1,2})(?:st|nd|rd|th)?(?: of)? ${MONTH}${YEAR}`, (now, [d, m, y]) => ofMonth(now, Number(d), at3(M, m), true, y)], [`${MONTH}(?: the)? (\\d{1,2})(?:st|nd|rd|th)?${YEAR}`, (now, [m, d, y]) => ofMonth(now, Number(d), at3(M, m), true, y)], ['the (\\d{1,2})(?:st|nd|rd|th)', (now, [d]) => ofMonth(now, Number(d))],
 ];
 const at3 = (names, s) => names.indexOf(s.slice(0, 3).toLowerCase());
 const ahead = (now, n) => plus(now, (n - now.getDay() + 7) % 7 || 7);
 /** Day n (0 is Sunday, the last of its week) of this week or of a later one. */
 const inWeek = (now, n, weeks) => plus(now, (n + 6) % 7 - (now.getDay() + 6) % 7 + 7 * weeks);
 const endOfMonth = (now, months) => new Date(now.getFullYear(), now.getMonth() + months + 1, 0);
-function ofMonth(now, d, m, yearly) {
+/** The day some months on, on the last of that month when it has no such day. */
+const monthsOn = (now, n) => new Date(now.getFullYear(), now.getMonth() + n, Math.min(now.getDate(), endOfMonth(now, n).getDate()));
+function ofMonth(now, d, m, yearly, year) {
+  if (yearly) {                                                                  // the next year that has this day, unless a year was said
+    for (let y = year ? Number(year) : now.getFullYear(), last = year ? y : y + 8; y <= last; y += 1) { const x = new Date(y, m, d); if (x.getDate() === d && (year || between(now, x) >= 0)) return x; }
+    return null;
+  }
   let x = new Date(now.getFullYear(), m ?? now.getMonth(), d); if (x.getDate() !== d) return null;
-  if (between(now, x) < 0) x = yearly ? new Date(now.getFullYear() + 1, m, d) : new Date(now.getFullYear(), now.getMonth() + 1, d);
+  if (between(now, x) < 0) x = new Date(now.getFullYear(), now.getMonth() + 1, d);
   return x.getDate() === d ? x : null;
 }
 /** Takes the day out of what was said: [the rest, the day or '', the part of the day]. A day with "by" or "on"
@@ -65,20 +76,25 @@ function dayIn(text, now) {
       const part = / (morning|afternoon|evening|night)$/i.exec(m[0].trim())?.[1] ?? '';
       return [without(m), key(/^before/i.test(m[1]) && between(now, x) > 0 ? plus(x, -1) : x), part.toLowerCase()];
     }
-    if (make === tries[0]) { const m = new RegExp(`\\b(?:in|within) ${NUM} (day|week|month)s?\\b(?: time)?`, 'i').exec(text); if (m) { const n = count(m[1]); return [without(m), key(/month/i.test(m[2]) ? new Date(now.getFullYear(), now.getMonth() + n, Math.min(now.getDate(), endOfMonth(now, n).getDate())) : plus(now, /week/i.test(m[2]) ? n * 7 : n)), '']; } }
+    if (make === tries[0]) { const m = new RegExp(`\\b(?:in|within) ${NUM} (day|week|month|year)s?\\b(?:['’]? time\\b)?`, 'i').exec(text); if (m) { const n = count(m[1]); return [without(m), key(/month|year/i.test(m[2]) ? monthsOn(now, /year/i.test(m[2]) ? n * 12 : n) : plus(now, /week/i.test(m[2]) ? n * 7 : n)), '']; } }
   }
   return [text, '', ''];
 }
-const WEEK = '(?:周|週|星期|礼拜|禮拜)', NEXT = '(下个?|下個|这个?|這個?|本)?', wd = (c) => '日一二三四五六'.indexOf(c.replace('天', '日'));
+const WEEK = '(?:周|週|星期|礼拜|禮拜)', NEXT = '(下下[个個]?|下[个個]?|这[个個]?|這[个個]?|本)?', wd = (c) => '日一二三四五六'.indexOf(c.replace('天', '日'));
+const on = (n) => (/下下/.test(n ?? '') ? 2 : /下/.test(n ?? '') ? 1 : 0);             // this week or month, the next, the one after
+const AFTER = '(?:之内|之內|以内|以內|内|內|之后|之後|以后|以後|后|後)';
 const ZH_DAYS = [
   ['(今天|今晚|明天|明晚|大后天|大後天|后天|後天)(?:早上|上午|中午|下午|晚上)?', (now, [d]) => plus(now, /今/.test(d) ? 0 : /明/.test(d) ? 1 : /大/.test(d) ? 3 : 2)],
-  [`${NEXT}(?:周|週)末`, (now, [n]) => (/下/.test(n ?? '') ? inWeek(now, 6, 1) : now.getDay() === 6 ? now : ahead(now, 6))], [`${NEXT}${WEEK}([一二三四五六日天])(?:早上|上午|中午|下午|晚上)?`, (now, [n, d]) => (/下/.test(n ?? '') ? inWeek(now, wd(d), 1) : ahead(now, wd(d)))],
-  [`下个?${WEEK}|下個${WEEK}`, (now) => inWeek(now, 5, 1)], ['(下个?月|下個月|这个?月|這個月|本月)?月?底', (now, [n]) => endOfMonth(now, /下/.test(n ?? '') ? 1 : 0)], ['年底', (now) => new Date(now.getFullYear(), 11, 31)],
-  [`(?:下个?月|下個月)${ZN}[号號日]`, (now, [d]) => ofMonth(now, count(d), now.getMonth() + 1)], [`${ZN}月${ZN}[号號日]`, (now, [m, d]) => ofMonth(now, count(d), count(m) - 1, true)], [`${ZN}[号號]`, (now, [d]) => ofMonth(now, count(d))],
-  [`${ZN}\\s*(天|周|週|个星期|個星期|个月|個月)(?:之内|之內|以内|以內|内|內|之后|之後|以后|以後|后|後)`, (now, [n, k]) => (/月/.test(k) ? new Date(now.getFullYear(), now.getMonth() + count(n), now.getDate()) : plus(now, count(n) * (/天/.test(k) ? 1 : 7)))],
+  [`${NEXT}(?:周|週)末`, (now, [n]) => (on(n) ? inWeek(now, 6, on(n)) : now.getDay() === 6 ? now : ahead(now, 6))],
+  [`${NEXT}${WEEK}([一二三四五六日天])(?:早上|上午|中午|下午|晚上)?`, (now, [n, d]) => (on(n) ? inWeek(now, wd(d), on(n)) : n && wd(d) === now.getDay() ? now : ahead(now, wd(d)))],
+  [`(下下?)[个個]?${WEEK}`, (now, [n]) => inWeek(now, 5, n.length)], ['(下下?[个個]?月|这个?月|這個月|本月)?月?底', (now, [n]) => endOfMonth(now, on(n))], ['年底', (now) => new Date(now.getFullYear(), 11, 31)],
+  [`(下下?)[个個]?月${ZN}[号號日]`, (now, [n, d]) => ofMonth(now, count(d), now.getMonth() + n.length)], [`(20\\d\\d)年${ZN}月${ZN}[号號日]`, (now, [y, m, d]) => ofMonth(now, count(d), count(m) - 1, true, y)],
+  [`${ZN}月${ZN}[号號日]`, (now, [m, d]) => ofMonth(now, count(d), count(m) - 1, true)], [`${ZN}[号號]`, (now, [d]) => ofMonth(now, count(d))],
+  [`半(个月|個月|年)${AFTER}`, (now, [k]) => (/月/.test(k) ? plus(now, 15) : monthsOn(now, 6))],
+  [`${ZN}\\s*(天|周|週|[个個]?星期|[个個]?礼拜|[个個]?禮拜|个月|個月|年)${AFTER}`, (now, [n, k]) => (/月|年/.test(k) ? monthsOn(now, count(n) * (/年/.test(k) ? 12 : 1)) : plus(now, count(n) * (/天/.test(k) ? 1 : 7)))],
 ];
 function zhDayIn(text, now) {
-  const NOT = '(?![的楼樓线線床桌店院馆館程门門车車房室台臺]|会议|會議)';
+  const NOT = '(?![的楼樓线線床桌店院馆館程门門车車房室台臺]|会议|會議|电池|電池|电梯|電梯)';
   for (const make of [(d) => `${d}(?:之前|以前|前)`, (d) => `${d}${NOT}`]) for (const [say1, day] of ZH_DAYS) {
     const m = new RegExp(`(?:最晚|最迟|最遲|在)?(?:${make(`(?:${say1})`)})`).exec(text), x = m && day(now, m.slice(1));
     if (x) return [`${text.slice(0, m.index)}${text.slice(m.index + m[0].length)}`, key(x), /早上|上午|中午|下午|晚上|晚/.exec(m[0].replace(/最晚/, ''))?.[0] ?? ''];
@@ -156,41 +172,41 @@ const put = (g, { top, body, bottom }, shapes) => (g.draw ? g.draw({ shapes, bot
 function leaf(due, x, y, l = 15) {
   const d = due && dayOf(due), box = { box: [-44, -52, 88, 104], round: 10, line: l, width: 2, fill: 0 };
   if (!d) return { group: [{ ...box, dash: [5, 7] }, T('?', 0, 4, 52, { align: 'center', light: l, bold: true })], at: [x, y] };
-  return { group: [box, { area: [-43, -26, 43, -26, 43, -46, 38, -51, -38, -51, -43, -46], fill: Math.max(3, l - 5) }, T(zh ? `${d.getMonth() + 1}月` : w.months[d.getMonth()], 0, -38, 20, { align: 'center', light: 0, bold: true }), T(d.getDate(), 0, 3, 46, { align: 'center', bold: true, light: l }), T(w.week[d.getDay()], 0, 37, 18, { align: 'center', light: Math.max(4, l - 5) })], at: [x, y] };
+  return { group: [box, { area: [-43, -26, 43, -26, 43, -46, 38, -51, -38, -51, -43, -46], fill: Math.max(3, l - 5) }, T(zh ? `${d.getMonth() + 1}月` : w.months[d.getMonth()], 0, -38, 20, { align: 'center', light: 0, bold: true }), T(d.getDate(), 0, 3, 36, { align: 'center', bold: true, light: l }), T(w.week[d.getDay()], 0, 37, 20, { align: 'center', light: Math.max(4, l - 5) })], at: [x, y] };
 }
 /** The promise as a card with its calendar leaf. */
-const paper = (i, y, high, now, when = '') => { const wide = [...i.text].reduce((n, c) => n + (c > '\u2e7f' ? 2 : 1), 0), [size, lines] = wide <= 44 ? [32, 2] : wide <= 84 ? [24, 3] : [20, high < 150 ? 3 : 5]; return [{ box: [10, y - high / 2, 556, high], round: 18, line: 12, width: 2, fill: 0 }, leaf(i.due, 72, y), T(i.text, 138, y - 18, size, { bold: true, room: 416, lines }), T(when || dueText(i.due, now), 138, y + (lines > 2 ? high / 2 - 18 : Math.min(50, high / 2 - 24)) - (when ? 5 : 0), when ? 26 : 22, { light: when ? 15 : 9, room: 412 })]; };
-const stamp = (text, x, y, l = 15, scale = 1) => ({ group: [{ box: [-88, -30, 176, 60], round: 10, line: l, width: 4, fill: 0 }, { box: [-81, -23, 162, 46], round: 6, line: l, width: 1 }, T(text, 0, 1, 34, { align: 'center', bold: true, light: l, room: 150 })], at: [x, y], turn: -9, scale });
+const paper = (i, y, high, now, when = '') => { const wide = [...i.text].reduce((n, c) => n + (c > '\u2e7f' ? 2 : 1), 0), [size, lines] = wide <= 44 ? [32, 2] : wide <= 84 ? [24, 3] : [20, high < 150 ? 3 : 5]; return [{ box: [10, y - high / 2, 556, high], round: 18, line: 12, width: 2, fill: 0 }, leaf(i.due, 72, y), T(i.text, 138, y - 18, size, { bold: true, room: 416, lines }), T(when || dueText(i.due, now), 138, y + (lines > 2 ? high / 2 - 18 : Math.min(50, high / 2 - 24)) - (when ? 5 : 0), when ? 26 : 22, { light: when ? 15 : 4, room: 412 })]; };
+const stamp = (text, x, y, l = 15, scale = 1) => ({ group: [{ box: [-88, -30, 176, 60], round: 10, line: l, width: 4, fill: 0 }, { box: [-81, -23, 162, 46], round: 6, line: l, width: 1 }, T(text, 0, 1, 36, { align: 'center', bold: true, light: l, room: 150 })], at: [x, y], turn: -9, scale });
 function draw(g) {
   const now = g.now();
-  if (view === 'check') return put(g, { top: w.check, body: [cut(one.text, 160), '', one.due ? say(w.by, { d: dueText(one.due, now) }) : w.noDay], bottom: w.keysCheck }, [T(w.check, 288, 26, 28, { align: 'center', light: 10 }), ...paper(one, 146, 190, now), { icon: 'up', at: [72, 74], size: 26, light: 8 }, { icon: 'down', at: [72, 218], size: 26, light: 8 }]);
+  if (view === 'check') return put(g, { top: w.check, body: [cut(one.text, 160), '', one.due ? say(w.by, { d: dueText(one.due, now) }) : w.noDay], bottom: w.keysCheck }, [T(w.check, 288, 26, 24, { align: 'center', light: 4 }), ...paper(one, 146, 190, now), { icon: 'up', at: [72, 74], size: 26, light: 8 }, { icon: 'down', at: [72, 218], size: 26, light: 8 }]);
   if (view === 'more') {
     const all = choices(), icons = { done: 'check', day: 'calendar', list: 'plus', drop: 'cross', back: 'left' };
-    return put(g, { top: cut(one.text), body: all.map((n, i) => `${i === pick ? '> ' : '   '}${w.menu[n]}`), bottom: w.keysMore }, [T(one.text, 288, 22, 22, { align: 'center', light: 9, room: 540 }), ...all.flatMap((n, i) => { const y = 62 + i * 43, on = i === pick; return [{ box: [60, y - 19, 456, 38], round: 13, line: on ? 15 : 4, width: 2, fill: on ? 1 : 0 }, { icon: icons[n], at: [92, y], size: 24, light: on ? 15 : 6 }, T(w.menu[n], 126, y, 25, { bold: on, light: on ? 15 : 7, room: 380 })]; })]);
+    return put(g, { top: cut(one.text), body: all.map((n, i) => `${i === pick ? '> ' : '   '}${w.menu[n]}`), bottom: w.keysMore }, [T(one.text, 288, 22, 20, { align: 'center', light: 4, room: 540 }), ...all.flatMap((n, i) => { const y = 62 + i * 43, on = i === pick; return [{ box: [60, y - 19, 456, 38], round: 13, line: on ? 15 : 4, width: 2, fill: on ? 1 : 0 }, { icon: icons[n], at: [92, y], size: 24, light: on ? 15 : 6 }, T(w.menu[n], 126, y, 24, { bold: on, light: on ? 15 : 4, room: 380 })]; })]);
   }
-  if (view === 'gone') return put(g, { top: w.gone, body: [cut(one.text, 160)], bottom: w.keysGone }, [T(w.gone, 288, 36, 34, { align: 'center', bold: true }), ...paper(one, 154, 160, now).map((s) => (s.text ? { ...s, light: 6 } : s.box ? { ...s, line: 4 } : s))]);
+  if (view === 'gone') return put(g, { top: w.gone, body: [cut(one.text, 160)], bottom: w.keysGone }, [T(w.gone, 288, 36, 36, { align: 'center', bold: true }), ...paper(one, 154, 160, now).map((s) => (s.text ? { ...s, light: 6 } : s.box ? { ...s, line: 4 } : s))]);
   if (view === 'done') return put(g, { top: w.done, body: [cut(one.text, 160)], bottom: w.keysDone }, [...paper(one, 162, 180, now).map((s) => (s.text ? { ...s, light: 6 } : s.box ? { ...s, line: 4 } : s)), stamp(w.stampDone, 420, 38, 15, 0.85), ...[[532, 30, 26], [556, 62, 18], [310, 32, 20]].map(([x, y, size]) => ({ icon: 'star', at: [x, y], size, light: 11 }))]);
-  if (view === 'message') return put(g, { top: w.title, body: message === w.deaf ? [message, '', w.hello[2]] : message, bottom: message === w.deaf ? w.keysDeaf : w.keysBack }, [{ icon: message === w.deaf ? 'mic' : 'speech', at: [288, 66], size: 84, light: 13 }, T(message, 288, message === w.deaf ? 158 : 176, 28, { align: 'center', bold: true, room: 550, lines: 4 }), ...(message === w.deaf ? [T(w.hello[2], 288, 224, 22, { align: 'center', light: 9, room: 550 })] : [])]);
-  if (!items.length) return put(g, { top: w.title, body: w.hello, bottom: w.keysHello }, [{ group: [{ box: [-128, -60, 256, 120], round: 16, line: 5, width: 2 }], at: [430, 96], turn: 5 }, { group: [{ box: [-128, -60, 256, 120], round: 16, line: 14, width: 2, fill: 0 }, ...[-24, 0].map((y, i) => ({ path: [-40, y, 100 - i * 30, y], line: 6, width: 4 })), { box: [-108, -34, 50, 60], round: 6, line: 10, width: 2 }], at: [420, 98], turn: -3 }, stamp(w.stampKept, 470, 148), T(w.hello[0], 20, 90, 32, { bold: true, room: 235, lines: 4 }), T(w.hello[2], 288, 226, 22, { align: 'center', light: 9, room: 540 })]);
+  if (view === 'message') return put(g, { top: w.title, body: message === w.deaf ? [message, '', w.hello[2]] : message, bottom: message === w.deaf ? w.keysDeaf : w.keysBack }, [{ icon: message === w.deaf ? 'mic' : 'speech', at: [288, 66], size: 84, light: 13 }, T(message, 288, message === w.deaf ? 158 : 176, 24, { align: 'center', bold: true, room: 550, lines: 4 }), ...(message === w.deaf ? [T(w.hello[2], 288, 224, 20, { align: 'center', light: 4, room: 550 })] : [])]);
+  if (!items.length) return put(g, { top: w.title, body: w.hello, bottom: w.keysHello }, [{ group: [{ box: [-128, -60, 256, 120], round: 16, line: 5, width: 2 }], at: [430, 96], turn: 5 }, { group: [{ box: [-128, -60, 256, 120], round: 16, line: 14, width: 2, fill: 0 }, ...[-24, 0].map((y, i) => ({ path: [-40, y, 100 - i * 30, y], line: 6, width: 4 })), { box: [-108, -34, 50, 60], round: 6, line: 10, width: 2 }], at: [420, 98], turn: -3 }, stamp(w.stampKept, 470, 148), T(w.hello[0], 20, 90, 36, { bold: true, room: 235, lines: 4 }), T(w.hello[2], 288, 226, 20, { align: 'center', light: 4, room: 540 })]);
   const due = at ? [] : pressing(now);
   if (due.length) {                                                                        // what cannot wait stands under the row for a new one
     const [first, ...rest] = due, n = between(dayOf(first.due), now), when = n > 1 ? say(w.lateBy, { n }) : n ? w.lateOne : w.today, late = rest.filter((i) => i.due < key(now)).length;
     const others = [late && say(w.moreLate, { n: late }), rest.length > late && say(w.moreToday, { n: rest.length - late })].filter(Boolean).join(w.and);
-    return put(g, { top: `${w.title}   ${items.length}`, body: [`> + ${w.make}`, `   ${cut(first.text)}`, `      ${when}`, ...(others ? [`   ${others}`] : [])], bottom: w.keysDue }, [{ box: [10, 6, 556, 46], round: 14, line: 15, width: 2, fill: 1 }, { icon: 'plus', at: [40, 29], size: 26 }, T(w.make, 66, 29, 25, { bold: true, room: 480 }),
-      ...paper(first, others ? 134 : 146, 140, now, when), ...(others ? [T(others, 288, 232, 22, { align: 'center', light: 9, room: 540 })] : [])]);
+    return put(g, { top: `${w.title}   ${items.length}`, body: [`> + ${w.make}`, `   ${cut(first.text)}`, `      ${when}`, ...(others ? [`   ${others}`] : [])], bottom: w.keysDue }, [{ box: [10, 6, 556, 46], round: 14, line: 15, width: 2, fill: 1 }, { icon: 'plus', at: [40, 29], size: 26 }, T(w.make, 66, 29, 24, { bold: true, room: 480 }),
+      ...paper(first, others ? 134 : 146, 140, now, when), ...(others ? [T(others, 288, 232, 20, { align: 'center', light: 4, room: 540 })] : [])]);
   }
   const from = Math.max(0, Math.min(at - 2, items.length - 4));
   const body = [w.make, ...items.map((i) => cut(i.text))].slice(from, from + 5).flatMap((t, i) => (from + i !== at ? [`   ${t}`] : at ? [`> ${t}`, `      ${dueText(items[at - 1].due, now)}`] : [`> ${t}`]));
   // the chosen card in front, the ones before and after it peeping out
-  const peep = (n, y) => (n < 0 || n > items.length ? [] : [{ box: [38, y - 21, 500, 42], round: 12, line: 4, width: 2 }, T(n ? items[n - 1].text : w.make, 288, y, 20, { align: 'center', light: 6, room: 470 })]);
+  const peep = (n, y) => (n < 0 || n > items.length ? [] : [{ box: [38, y - 21, 500, 42], round: 12, line: 4, width: 2 }, T(n ? items[n - 1].text : w.make, 288, y, 20, { align: 'center', light: 4, room: 470 })]);
   const mine = at ? paper(items[at - 1], 128, 142, now) : [{ box: [10, 57, 556, 142], round: 18, line: 12, width: 2, fill: 0 }, { icon: 'plus', at: [76, 128], size: 64 }, T(w.make, 138, 128, 36, { bold: true, room: 400 })];
-  const it = items[at - 1], marks = flash && flash.one === it ? [stamp(flash.text, 456, 62, 15, 0.8)] : it?.sent ? [{ icon: 'check', at: [548, 180], size: 20, light: 9 }, T(w.inList, 534, 180, 18, { light: 8, align: 'right', room: 180 })] : [];
+  const it = items[at - 1], marks = flash && flash.one === it ? [stamp(flash.text, 456, 62, 15, 0.8)] : it?.sent ? [{ icon: 'check', at: [548, 180], size: 20, light: 9 }, T(w.inList, 534, 180, 20, { light: 4, align: 'right', room: 180 })] : [];
   if (it) body.push(...(flash?.one === it ? [flash.text] : it.sent ? [w.inList] : []));
   return put(g, { top: `${w.title}   ${items.length}`, body, bottom: at ? w.keysItem : w.keysNew }, [...peep(at - 1, 28), ...peep(at + 1, 228), ...mine, ...marks]);
 }
 async function toList(g) {
   busy = true; const it = one;
-  put(g, { top: w.title, body: [w.sending], bottom: '' }, [{ icon: 'right', at: [288, 80], size: 72, light: 9 }, T(w.sending, 288, 170, 28, { align: 'center' })]);
+  put(g, { top: w.title, body: [w.sending], bottom: '' }, [{ icon: 'right', at: [288, 80], size: 72, light: 9 }, T(w.sending, 288, 170, 24, { align: 'center' })]);
   try {
     await g.use('todos', 'add_todo', { text: it.text, ...(it.due ? { due: it.due } : {}) });
     it.sent = true; busy = false; g.save('items', items); return front(g, w.stampSent);

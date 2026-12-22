@@ -3,7 +3,7 @@
 //
 // The words that recommend one of the strongest models stand here once and are shown wherever it is offered.
 import { makeProvider } from '../providers.mjs';
-import { isLocalUrl, isLoopbackAddress } from '../lib.mjs';
+import { isLocalUrl, isLoopbackAddress, oddKey, oddKeyWords } from '../lib.mjs';
 import { SERVICES, serviceOf } from '../settings.mjs';
 
 /** What the services ask for each million tokens in and out, in US dollars, from their published pages. */
@@ -81,6 +81,7 @@ export function buildChanges(input, env) {
   const service = SERVICES[provider], changes = { BUILD_PROVIDER: provider, BUILD_MODEL: provider ? word(input.model, 200, 'The model name') : '' };
   if (!service?.cloud) return changes;
   const key = word(input.apiKey, 400, 'The API key');
+  if (oddKey(key)) fail(oddKeyWords());                                    // see lib.mjs
   if (key) changes[service.keyName] = key;
   else if (!env[service.keyName]) fail(`Paste your ${service.company} API key first.`);
   // descriptions leave this computer from now on: asked for in so many words
@@ -109,6 +110,13 @@ export function makeBuilder(env, questions, { workIq = false } = {}) {
   catch (e) { return { ...same, problem: `${e.message} Until then, apps are built by the model that answers questions.` }; }
 }
 
+/** A wish goes where it would have gone when it was made (then: the builder of that moment), or stays
+ *  nearer: never to a company that was chosen since, while it waited for the builds before it. */
+export function sameBuilder(then, who) {
+  if (who.provider.cloud && !(then.provider.cloud && then.service === who.service)) throw new Error('The settings were just changed. Ask again.');
+  return who;
+}
+
 /** What the screen Apps shows about it. No key, only whether one is saved. */
 export function builderView(env, builder) {
   const services = Object.fromEntries(['anthropic', 'openai'].map((id) => [id, {
@@ -117,6 +125,6 @@ export function builderView(env, builder) {
   // the model really in use: with none chosen, the one the service gives for questions
   const cloud = builder.provider.cloud, model = builder.own ? env.BUILD_MODEL || usualBuilder(builder.service) : env.LLM_MODEL || (cloud ? SERVICES[builder.service]?.usual ?? '' : '');
   const best = cloud ? usualBuilder(builder.service) : '', price = (m) => priceOf(builder.service, m, ONE_APP.high) ?? Infinity;
-  return { workIq: builder.workIq === true, chosen: chosen(env), own: builder.own, model, name: cloud ? nameOf(model) : model, better: best && best !== model && price(model) <= price(best) ? nameOf(best) : '', service: builder.service, company: SERVICES[builder.service]?.company ?? '', cloud, questionsCloud: SERVICES[serviceOf(env)]?.cloud === true,
+  return { workIq: builder.workIq === true, here: isHere(env.LLM_URL), chosen: chosen(env), own: builder.own, model, name: cloud ? nameOf(model) : model, better: best && best !== model && price(model) <= price(best) ? nameOf(best) : '', service: builder.service, company: SERVICES[builder.service]?.company ?? '', cloud, questionsCloud: SERVICES[serviceOf(env)]?.cloud === true,
     cost: roughCost(builder.service, model), problem: builder.problem, services, pricedOn: PRICED_ON, advice: ADVICE };
 }

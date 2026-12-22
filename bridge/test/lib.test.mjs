@@ -16,6 +16,7 @@ import {
   speechModelProblem, retryLater, oneAtATime, sttServerError, sttCommandError, isBatchFile, tidyForGlasses,
   speechPartMessage, claudePartMessage, plainSaveError, savedKey,
 } from '../lib.mjs';
+import { held, utf16 } from './helpers.mjs';
 
 // "npm test" names every check file by hand (a pattern would also run the stand-ins in
 // test/fixtures, and Node.js 20 does not expand one), so a new file left out never runs.
@@ -273,6 +274,14 @@ test('the glasses get fractions with their grouping kept, so the value does not 
   for (const text of [...fractions.map(([before]) => before), ...kept]) {
     assert.equal(tidyForGlasses(tidyForGlasses(text)), tidyForGlasses(text), `tidying twice changes nothing: ${text}`);
   }
+});
+
+test('powers written with two stars keep them, and bold text still loses its marks', () => {
+  for (const text of ['2**8 is 256 and 2**10 is 1024.', '2**3**2 is 512', 'x**2 + y**2 = z**2', '(a+b)**2 = a**2 + 2ab + b**2', '2 ** 8 is 256, 2 ** 10 is 1024', '2**8 is 256\nand 2**10 is 1024', '**2**8 = 256**']) {
+    assert.equal(tidyForGlasses(text), text, text);
+  }
+  for (const [before, after] of [['**Note: **hi', 'Note: hi'], ['**Note:**hi', 'Note:hi'], ['这是**巴黎**的', '这是巴黎的'], ['(**a**)', '(a)'], ['Note:**a**', 'Note:a'], ['**a** and **b**, **c**', 'a and b, c'],
+    ['2**8 is **256**', '2**8 is 256'], ['**2**8** is 256', '**2**8** is 256'], ['**two\nlines**', 'two\nlines'], ['***both***', 'both']]) assert.equal(tidyForGlasses(before), after, before);
 });
 
 test('the glasses show words, brackets and small spaces in a formula without their markup', () => {
@@ -644,6 +653,7 @@ test('a file that could not be saved is told in plain words: a full disk, a lock
   }
   assert.equal(plainSaveError({ code: 'EEXIST', message: 'EEXIST: file already exists, mkdir' }, folder), `CanUEven cannot use ${folder} as its folder, because a file is in the way. Move or rename that file, then start CanUEven again.`);
   assert.equal(plainSaveError(new Error('something else'), folder), 'something else');
+  for (const [code, words] of [['EBUSY', /^Another program is using the file\./], ['EDQUOT', /^There is no more room.*Free some space/], ['EIO', /^The file could not be saved \(EIO\)\. Try again\./]]) assert.match(plainSaveError(Object.assign(new Error(`${code}: x, rename '/a' -> '/b'`), { code, syscall: 'rename' }), folder), words);
 });
 
 test('a file that holds no bridge key counts as none', () => {
@@ -651,6 +661,15 @@ test('a file that holds no bridge key counts as none', () => {
   try {
     assert.equal(savedKey(file), '');
     for (const [holds, is] of [[`${key}\n`, key], [`\uFEFF${key}\r\n`, key], [Buffer.alloc(33), ''], ['', ''], ['two\nlines of something', ''], ['<html>', ''], [`${key.slice(0, 20)}\0\0`, '']]) { fs.writeFileSync(file, holds); assert.equal(savedKey(file), is); }
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('a bridge key that another program holds is waited for, and never taken for none', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-held-key-')), file = path.join(dir, 'key'), key = newToken(); fs.writeFileSync(file, `${key}\n`);
+  try {
+    const free = held(t, file); assert.throws(() => savedKey(file), (e) => /cannot be opened: .*Close other programs that use it, then start CanUEven again\.$/.test(e.message) && !e.message.includes(key)); free();
+    const soon = held(t, file, { times: 2, code: 'EBUSY' }); assert.equal(savedKey(file), key); soon();
+    fs.writeFileSync(file, utf16(`${key}\r\n`)); assert.equal(savedKey(file), key);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 

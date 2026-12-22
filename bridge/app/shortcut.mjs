@@ -131,13 +131,20 @@ function look(o, file) {
     return link?.about === MARK ? { ours: true, here: link.folder.toLowerCase() === o.project.toLowerCase(), to: link.folder } : { ours: false };
   } catch { return { ours: false }; }
 }
+/** Is the start file the other shortcut leads to still there? Then this is a second copy, not a folder that moved. */
+function stillThere(o, to) {
+  const file = o.platform === 'win32' ? path.join(to, START.win32)
+    : o.platform === 'darwin' ? /^exec \/usr\/bin\/open '(.*)'$/m.exec(to)?.[1].replace(/'\\''/g, "'")
+      : /^Exec=\/bin\/bash "(.*)"$/.exec(to)?.[1].replace(/%%/g, '%').replace(/\\\\/g, '\\').replace(/\\(.)/g, '$1');
+  return Boolean(file) && fs.existsSync(file);
+}
 const found = (o) => { for (const file of places(o)) { const at = look(o, file); if (at?.ours) return { file, ...at }; } return null; };
 
 /** { state: 'none' | 'here' | 'elsewhere', ask: 'make' | 'point' | '' }. ask: what Home may ask the person. */
 export function shortcutState(o) {
   const at = found(o), note = readNote(o);
   if (!at) return { state: 'none', ask: note.said ? '' : 'make' };
-  return at.here ? { state: 'here', ask: '' } : { state: 'elsewhere', ask: note.leave === at.to ? '' : 'point' };
+  return at.here ? { state: 'here', ask: '' } : { state: 'elsewhere', ask: note.leave === at.to ? '' : 'point', ...(stillThere(o, at.to) ? { copy: true } : {}) };
 }
 
 const remove = (thing) => fs.rmSync(thing, { recursive: true, force: true });

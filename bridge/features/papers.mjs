@@ -12,7 +12,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { isChinese, languageNote, plainSaveError } from '../lib.mjs';
+import { isChinese, languageNote, plainSaveError, asText, readText, writeText } from '../lib.mjs';
 import { readApart } from '../papers/read.mjs';
 import { withoutStepwise } from './said.mjs';
 import { numbersAgree } from '../papers/numbers.mjs';
@@ -40,7 +40,10 @@ const heads = new Map();                   // file -> { at, size, head }: the fi
 /** What there is: [{ id, name, kind, pages, note, added, chars }], the newest first. */
 export function listPapers(ctx) {
   let names = [];
-  try { names = fs.readdirSync(dirOf(ctx)); } catch { return []; }       // nothing was ever added
+  try { names = fs.readdirSync(dirOf(ctx)); } catch (e) {
+    if (e.code === 'ENOENT') return [];                                    // nothing was ever added
+    throw Object.assign(new Error(`The folder with your papers cannot be opened: ${dirOf(ctx)}. Close other programs that use it, then try again.`), { status: 500 });
+  }
   const out = [];
   for (const name of names) {
     const id = name.match(/^([a-f0-9]{12})\.txt$/)?.[1];
@@ -52,18 +55,24 @@ export function listPapers(ctx) {
       if (known?.at !== mtimeMs || known.size !== size) {
         const fd = fs.openSync(file, 'r'), part = Buffer.alloc(4096);
         let n; try { n = fs.readSync(fd, part, 0, part.length, 0); } finally { fs.closeSync(fd); }
-        known = { at: mtimeMs, size, head: headOf(part.toString('utf8', 0, n)) };
+        known = { at: mtimeMs, size, head: headOf(asText(part.subarray(0, n))) };
         heads.set(file, known);
       }
       const { name: called, title, kind, pages, note, added, chars } = known.head;
       out.push({ id, name: String(called), title, kind, pages, note, added, chars });
-    } catch { /* not one of ours, or deleted this moment */ }
+    } catch (e) {                                                          // ENOENT: deleted this moment
+      if (e.code !== 'ENOENT') out.push({ id, name: 'A paper that cannot be opened now', kind: 'damaged', pages: 0, note: `The file cannot be opened: ${file}. Close other programs that use it, then open this page again.`, added: 0, chars: 0 });
+    }
   }
   return out.sort((a, b) => b.added - a.added);
 }
 function textOf(ctx, id) {
+  const file = fileOf(ctx, id);
   let all;
-  try { all = fs.readFileSync(fileOf(ctx, id), 'utf8'); } catch (e) { throw e.status ? e : Object.assign(new Error('That paper is not here any more.'), { status: 404 }); }
+  try { all = readText(file, 0); } catch (e) {
+    if (e.code === 'ENOENT') throw Object.assign(new Error('That paper is not here any more.'), { status: 404 });
+    throw Object.assign(new Error(`The file with this paper cannot be opened: ${file}. Close other programs that use it, then try again.`), { status: 500 });
+  }
   return headOf(all).kind === 'damaged' ? all : all.slice(all.indexOf('\n') + 1);
 }
 // the papers taken apart for finding; a deleted one leaves memory with the next look
@@ -109,15 +118,8 @@ function nameFor(name, list) {
   return { called, unique };
 }
 function write(ctx, file, head, text) {
-  const temp = `${file}.new`;
-  try {
-    fs.mkdirSync(dirOf(ctx), { recursive: true, mode: 0o700 });
-    fs.writeFileSync(temp, `${JSON.stringify(head)}\n${text}`, { mode: 0o600 });
-    fs.renameSync(temp, file);
-  } catch (e) {
-    try { fs.rmSync(temp, { force: true }); } catch { /* nothing more can be done */ }
-    throw Object.assign(new Error(plainSaveError(e, dirOf(ctx))), { status: 500 });
-  }
+  try { writeText(file, `${JSON.stringify(head)}\n${text}`); }
+  catch (e) { throw Object.assign(new Error(plainSaveError(e, dirOf(ctx))), { status: 500 }); }
 }
 function rename(ctx, id, name) {
   const text = textOf(ctx, id), list = listPapers(ctx), paper = list.find((p) => p.id === id);
@@ -133,7 +135,7 @@ function keep(ctx, name, got) {
   const list = listPapers(ctx), fail = (text) => { throw Object.assign(new Error(text), { status: 400 }); };
   if (list.length >= MOST_PAPERS) fail(`There are ${MOST_PAPERS} papers here already. Delete one you no longer need first.`);
   if (list.reduce((n, p) => n + (p.chars || 0), 0) + got.text.length > MOST_IN_ALL) fail('There is no room for more papers: all together they are longer than about 3,000 pages. Delete one you no longer need first.');
-  const same = list.find((p) => p.chars === got.text.length && textOf(ctx, p.id) === got.text);
+  const same = list.find((p) => { try { return p.chars === got.text.length && textOf(ctx, p.id) === got.text; } catch { return false; } });   // one that cannot be opened stops no other
   if (same) return { paper: same, already: true };
   const { called, unique } = nameFor(name, list);
   const id = crypto.randomBytes(6).toString('hex'), head = { name: unique, title: titleOf(got.text), kind: got.kind, pages: got.pages, note: got.note, added: Date.now(), chars: got.text.length };
@@ -386,7 +388,7 @@ export async function bestPlaces(ctx, question) {
 
 /** What a sentence wants from the papers, also one that asks for it step by step; null when it is not for them. */
 export async function papersWant(text, ctx) {
-  let list = []; try { list = listPapers(ctx); } catch { /* no folder: none were added */ }
+  let list = []; try { list = listPapers(ctx); } catch { /* the folder cannot be opened: said when the question is for the papers (run) */ }
   if (/[\u3400-\u9fff]/.test(text)) await loadSimple();
   const want = papersRequest(withoutStepwise(text) || text, list);
   // "how much space is in my documents" is a question for the model, unless the papers speak of it
@@ -418,6 +420,8 @@ export default {
     }
     const { places, loose } = await look(ctx, want.question, want.only);
     shown = { until: Date.now() + SHOWN_MS, only: want.only };
+    const unread = places.length ? 0 : listPapers(ctx).filter((p) => p.kind === 'damaged').length;
+    if (unread && !want.only) return { reply: `${t.nothing(list.length)}\n${ctx.zh ? `有 ${unread} 份文件无法读取：请看电脑上的“我的内容”。` : `${unread === 1 ? '1 paper' : `${unread} papers`} could not be read: look under My things on the computer.`}` };
     if (!places.length) return { reply: want.only?.length === 1 ? t.nothingIn(list.find((p) => p.id === want.only[0])?.name ?? '') : t.nothing(want.only?.length ?? list.length) };
     // A passage never goes into the conversation: the next question could take it to a cloud service or a Work IQ look-up.
     const [first, ...others] = places, quote = (p) => (ctx.zh ? `“${p.key}”\n（${placeOf(p, true)}）` : `“${p.key}”\n(${placeOf(p, false)})`);
@@ -426,7 +430,7 @@ export default {
   },
   quiet: true,                             // what is asked about a paper stays out of the log, also with LOG_TEXT=1
   held(ctx) {
-    const n = listPapers(ctx).length;
+    let n; try { n = listPapers(ctx).length; } catch { return { en: 'Papers you added. Their folder cannot be opened: see My things.', zh: '你添加的文件。文件夹无法打开，请看“我的内容”。' }; }
     return n ? { en: `${n} ${n === 1 ? 'paper' : 'papers'} you added. See and delete them on My things.`, zh: `你添加的 ${n} 份文件。可在“我的内容”里查看和删除。`, few: { en: `${n} ${n === 1 ? 'paper' : 'papers'}`, zh: `${n} 份文件`, at: 'My things' } } : null;
   },
   passed() { shown = null; },

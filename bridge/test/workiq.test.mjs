@@ -566,7 +566,7 @@ test('Settings, two saves at once: the window whose change was not saved shows t
     let pressed;
     Object.assign(page, {
       form: { addEventListener: (kind, f) => { pressed = f; }, elements: {} }, $: (id) => (fields[id] ??= { value: '', checked: false }),
-      chosen: () => 'lmstudio', SERVICES: {}, windowSaved: '', asSaved: '', drawWindow() {}, drawLines() {}, drawUnsaved() {}, filledIn: () => ({ provider: 'lmstudio' }), setTimeout() {},
+      chosen: () => 'lmstudio', SERVICES: {}, windowSaved: '', asSaved: '', drawWindow() {}, drawLines() {}, drawUnsaved() {}, lacking: () => [], filledIn: () => ({ provider: 'lmstudio' }), setTimeout() {},
       post: async () => { if (typeMore) { page.dirty = true; page.edits += 1; } return outcome(); },
     });
     vm.runInContext(`${part}; ${submit}`, page);
@@ -694,7 +694,7 @@ test('the program\'s own screen says where questions and speech really go', asyn
     assert.match(say(h({ outside: ['Todoist'] }, cloud)), /can go to Todoist\./);
   }
   // before the program has answered, nothing is promised
-  const html = fs.readFileSync(new URL('../panel.html', import.meta.url), 'utf8'); assert.match(html, /id="privacy"><b>Checking\.\.\./); assert.doesNotMatch(html, /stay on this computer\.<\/div>/);
+  const html = fs.readFileSync(new URL('../panel.html', import.meta.url), 'utf8'); assert.match(html, /id="privacy" hidden><summary id="privacy-short"><\/summary><div class="in" id="privacy-all"><\/div>/); assert.doesNotMatch(html, /stay on this computer\.<\/div>/);
   // and the program tells it
   const b = await startBridge({ LLM_URL: 'https://llm.example.com/v1', ALLOW_REMOTE: '1' }), near = await startBridge({ LLM_URL: 'http://192.168.1.50:1234/v1' });
   assert.deepEqual([(await request(b.port, 'GET', 'health')).json.llm.at, (await request(near.port, 'GET', 'health')).json.llm.at], ['llm.example.com', 'network']);
@@ -718,4 +718,18 @@ test('without LM Studio on this computer it says that no AI is chosen, not to pr
   assert.equal(await ask('Why is the sky blue?'), words); assert.match(await ask('天空为什么是蓝色的？'), /^还没有选择 AI。/);
   fs.mkdirSync(path.join(home, '.lmstudio'));                                                       // installed meanwhile
   assert.match((await request(b.port, 'GET', 'health')).json.llm.error, /Press Start LM Studio's server/);
+});
+
+test('with LOG_TEXT=1: a question asked while Work IQ was on is not printed, also when it is switched off before the answer is finished', async () => {
+  reset();
+  const b = await startBridge({ WORK_IQ: '1', LOG_TEXT: '1' });
+  lm.slow = 800;                                                            // the answer stops half-way for a moment
+  const asked = ask(b.port, 'when is my secret merger meeting');
+  for (let i = 0; i < 100 && !lm.chats.length; i++) await sleep(20);
+  assert.equal(lm.chats.length, 1, 'the question is with the model');
+  const off = await request(b.port, 'POST', 'settings', { headers: json, body: JSON.stringify({ provider: 'lmstudio', workIq: false }) });
+  assert.equal(off.json.workIq.on, false);
+  await asked;
+  await sleep(100);
+  assert.doesNotMatch(b.log, /secret merger|Budget review/);
 });
