@@ -6,16 +6,16 @@ const WORDS = {
     name: 'Big Climb', example: 'EXAMPLE', exUnit: 'essays', say: ['Say: “31 essays', 'by Thursday”'], newOne: 'A new climb', newSay: ['Say: “40 emails', 'by Friday”'],
     hint: 'How many of what, and by when? Like:\n"31 essays by Thursday"', deaf: 'I heard nothing.', noNumber: 'I heard no number.', again: 'Tap to try again.',
     toGo: '{u} to go', sub: 'How many, by when?', by: 'by {d}', late: 'was due {d}', noDay: 'no day given', tonight: 'tonight', tomorrow: 'tomorrow', ghost: 'tonight', ghostLate: 'due', you: 'you',
-    more: '{n} more today', done: 'Today’s part done', ahead: '{n} ahead of today', fresh: 'Right? Then climb.', summit: 'Summit!', all: 'All {n} {u} done', early: '{n} days early', early1: 'A day early', onDay: 'Right on time', after: 'You got there',
-    keysExample: 'Tap: say your pile   Double tap: close', keysAsk: 'Tap: say it   Swipe: back', keys: 'Tap: one done   Up: new   Down: undo', keysFresh: 'Tap: one done   Swipe: say again', keysFreshOld: 'Tap: one done   Up: again   Down: old one', keysSummit: 'Tap: a new climb   Swipe: undo one',
+    more: '{n} more today', done: 'Today’s part done', ahead: '{n} ahead of today', fresh: 'Right? Then climb.', instead: 'In place of {n} {u}', over: 'You said {n}. Only {m} left.', summit: 'Summit!', all: 'All {n} {u} done', early: '{n} days early', early1: 'A day early', onDay: 'Right on time', after: 'You got there',
+    keysExample: 'Tap: say your pile   Double tap: close', keysAsk: 'Tap: say it   Swipe: back', keys: 'Tap: one done   Up: new   Down: undo', keysFresh: 'Tap: yes, start   Swipe: say again', keysFreshOld: 'Tap: yes, start   Up: again   Down: old one', keysSummit: 'Tap: a new climb   Swipe: undo one',
     week: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], months: 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' '), things: 'things', home: '{n} {u} to go', words: '{n} {u} to go, {d}. {s}',
   },
   zh: {
     name: '爬大山', example: '示例', exUnit: '篇作文', say: ['说：“周四前', '31篇作文”'], newOne: '再爬一座', newSay: ['说：“周五前', '40封邮件”'],
     hint: '多少什么，什么时候前？比如：\n“周四前31篇作文”', deaf: '什么也没听到。', noNumber: '没听到数字。', again: '轻点再试一次。',
     toGo: '{u}待完成', sub: '说多少，什么时候前', by: '{d}前', late: '本该{d}完成', noDay: '没说哪天', tonight: '今晚', tomorrow: '明天', ghost: '今晚', ghostLate: '到期', you: '你',
-    more: '今天再做{n}{m}', done: '今天的份做完了', ahead: '比今天多做{n}{m}', fresh: '听对了就出发', summit: '登顶！', all: '{n}{u}全部完成', early: '提前{n}天', early1: '提前一天', onDay: '按时完成', after: '终于到了',
-    keysExample: '轻点：说说你的活儿   点两下：关闭', keysAsk: '轻点：说话   滑动：返回', keys: '轻点：做完一个   上滑：新的   下滑：撤回', keysFresh: '轻点：做完一个   滑动：重说', keysFreshOld: '轻点：做完一个   上滑：重说   下滑：旧的', keysSummit: '轻点：再爬一座   滑动：撤回一个',
+    more: '今天再做{n}{m}', done: '今天的份做完了', ahead: '比今天多做{n}{m}', fresh: '听对了就出发', instead: '换掉原来的{n}{u}', over: '你说了{n}，只剩{m}{u}', summit: '登顶！', all: '{n}{u}全部完成', early: '提前{n}天', early1: '提前一天', onDay: '按时完成', after: '终于到了',
+    keysExample: '轻点：说说你的活儿   点两下：关闭', keysAsk: '轻点：说话   滑动：返回', keys: '轻点：做完一个   上滑：新的   下滑：撤回', keysFresh: '轻点：出发   滑动：重说', keysFreshOld: '轻点：出发   上滑：重说   下滑：旧的', keysSummit: '轻点：再爬一座   滑动：撤回一个',
     week: ['周日', '周一', '周二', '周三', '周四', '周五', '周六'], months: null, things: '件事', home: '还剩{n}{u}', words: '还剩{n}{u}，{d}。{s}',
   },
 };
@@ -145,6 +145,7 @@ function sound(c) {
     unit: typeof c.unit === 'string' && c.unit.trim() ? c.unit.trim().slice(0, 18) : WORDS.en.things,
     due: Number.isFinite(c.due) && Math.abs(c.due) < 8e15 ? c.due : null,
     finished: Number.isFinite(c.finished) && Math.abs(c.finished) < 8e15 ? c.finished : null,
+    fresh: c.fresh === true && !c.done,                                    // heard, and not yet said yes to
   };
 }
 /** How many should be done by tonight, one even share for each day; null without a deadline. */
@@ -247,12 +248,17 @@ const T = (text, y, size, more = {}) => ({ text: String(text), at: [16, y], size
 app({
   start(g) { this.load(g); this.view = 'climb'; this.draw(g); },
   load(g) {
-    this.climb = sound(g.load('climb', null));
+    // the climb stands under one of two names, see move()
+    const next = g.load('next', null);
+    this.slot = next ? 'next' : 'climb';
+    this.climb = sound(next ?? g.load('climb', null));
     this.old = sound(g.load('old', null));
-    this.note = '';
+    this.note = ''; this.instead = ''; this.over = '';
   },
   keep(g) {
-    g.save('climb', this.climb); g.save('old', this.old);
+    const other = this.slot === 'climb' ? 'next' : 'climb';
+    g.save(this.slot, this.climb); g.save('old', this.old);
+    if (g.load(other, null) !== null) g.save(other, null);
     const c = this.climb, w = WORDS[langOf(g)], left = c ? c.total - c.done : 0;
     const line = left ? say(w.home, { n: left, u: counted(c.unit, left) }) : '';
     if (!left) g.home(null);
@@ -261,11 +267,15 @@ app({
       if (wide <= 40) g.home(line, c.due !== null && c.due > g.now().getTime() ? c.due : null); else g.home(null);
     }
   },
+  /** For a sentence that would take a climb away or finish more than is left: the climb moves to its other name. CanUEven
+   *  sees that something kept is gone, so it asks for a tap before anything is changed, and can put it back afterwards. */
+  move() { this.slot = this.slot === 'climb' ? 'next' : 'climb'; },
   draw(g, spark = 0, quiet = false) {
     const lang = langOf(g), w = WORDS[lang], now = g.now().getTime(), c = this.climb;
     this.day = dayStart(now);
     // the first line of the words is one line on the glasses
-    const fits = (line) => ([...line].reduce((n, ch) => n + (ch > '\u2e7f' ? 2 : 1), 0) <= 44 ? line : line.replace(/^(.*?[.。])\s*/, '$1\n').replace(/^(.{20}).{3,}(?=\n)|^(.{20})[^\n]{3,}$/, '$1$2..'));
+    const short = (line) => ([...line].reduce((n, ch) => n + (ch > '\u2e7f' ? 2 : 1), 0) <= 44 ? line : line.replace(/^(.*?[.。])\s*/, '$1\n').replace(/^(.{20}).{3,}(?=\n)|^(.{20})[^\n]{3,}$/, '$1$2..'));
+    const fits = (words) => { const [first, ...rest] = words.split('\n'); return [short(first), ...rest].join('\n'); };
     const put = (shapes, bottom, words) => g.draw(quiet ? { shapes, words: fits(words) } : { shapes, bottom, words: fits(words) });
     if (!c) {
       const shapes = [...mountain({ share: 0.3, ghost: 0.62, ghostWord: w.ghost, you: w.you, steps: 31 }), T(w.example, 24, 20, { light: 7 }), T(22, 80, 96, { bold: true }), T(say(w.toGo, { u: w.exUnit }), 140, 24, { room: 230 }),
@@ -282,29 +292,31 @@ app({
       const when = early === null || early < 0 ? w.after : early === 0 ? w.onDay : early === 1 ? w.early1 : say(w.early, { n: early });
       const all = say(w.all, { n: c.total, u: counted(c.unit, c.total) });
       const bursts = [...burst(300, 62, 20 + spark * 8, 15), ...burst(522, 46, 26 - spark * 5, 13), ...burst(268, 170, 12 + spark * 5, 11)];
-      const shapes = [...mountain({ share: 1, summit: true }), ...flag(TOP, 36, 32, 15), ...climber(TOP - 17, 57, 15, true), ...bursts, T(w.summit, 62, 60, { bold: true }), T(all, 122, 24, { room: 230, lines: 2 }), T(when, 172, 20, { light: 11 })];
-      return put(shapes, w.keysSummit, `${w.summit} ${all}\n${when}`);
+      const shapes = [...mountain({ share: 1, summit: true }), ...flag(TOP, 36, 32, 15), ...climber(TOP - 17, 57, 15, true), ...bursts, T(w.summit, 62, 60, { bold: true }), T(all, 122, 24, { room: 230, lines: 2 }), T(this.over || when, 172, 20, { light: 11, room: 250 })];
+      return put(shapes, w.keysSummit, `${w.summit} ${all}\n${this.over || when}`);
     }
     const goal = target(c, now), late = c.due !== null && now > c.due;
     const by = c.due === null ? w.noDay : say(late ? w.late : w.by, { d: dayName(c.due, now, w) });
     const m = /^[个個篇封箱页頁份本道张張件条條章节節首套]/.exec(c.unit)?.[0] ?? '个';
     const status = goal === null ? '' : goal > c.done ? say(w.more, { n: goal - c.done, m }) : goal < c.done ? say(w.ahead, { n: c.done - goal, m }) : w.done;
-    const fresh = !c.done;
+    const fresh = c.fresh;
     const shapes = [...mountain({ share: c.done / c.total, ghost: goal === null ? null : goal / c.total, ghostWord: late ? w.ghostLate : w.ghost, you: w.you, steps: c.total }),
       T(left, 66, 96, { bold: true, room: 250 }), T(say(w.toGo, { u: unit }), 126, 24, { room: 236 }), T(by, 156, 20, { light: 8, room: 232 }), T(status, 192, 20, { bold: true, room: 216 }),
-      ...(fresh ? [T(w.fresh, 220, 20, { light: 8, room: 200 })] : [])];
-    put(shapes, fresh ? (this.old ? w.keysFreshOld : w.keysFresh) : w.keys, say(w.words, { n: left, u: unit, d: by, s: status }));
+      ...(this.instead || fresh ? [T(this.instead || w.fresh, 220, 20, { light: 8, room: 232 })] : [])];
+    put(shapes, fresh ? (this.old ? w.keysFreshOld : w.keysFresh) : w.keys, `${say(w.words, { n: left, u: unit, d: by, s: status })}${this.instead ? `\n${this.instead}` : ''}`);
   },
   /** A new pile. The one it replaces is kept to go back to; a finished one never pushes out an unfinished one. */
-  begin(g, heard) {
+  begin(g, heard, replaced = null) {
     const c = this.climb;
-    if (c && c.done > 0 && (c.done < c.total || !this.old || this.old.done === this.old.total)) this.old = c;
-    this.climb = { total: heard.total, done: 0, unit: heard.unit, due: heard.due, start: g.now().getTime(), finished: null };
+    if (replaced) this.old = replaced;
+    else if (c && c.done > 0 && (c.done < c.total || !this.old || this.old.done === this.old.total)) this.old = c;
+    this.climb = { total: heard.total, done: 0, unit: heard.unit, due: heard.due, start: g.now().getTime(), finished: null, fresh: true };
     this.view = 'climb'; this.note = ''; this.keep(g);
   },
   step(g, by) {
     const c = this.climb, was = c.done;
     c.done = Math.min(c.total, Math.max(0, c.done + by));
+    c.fresh = false;
     c.finished = c.done === c.total ? (was === c.total ? c.finished : g.now().getTime()) : null;
     this.keep(g);
   },
@@ -312,6 +324,8 @@ app({
     if (this.busy) return;
     const c = this.climb;
     if (this.view === 'climb' && c) {
+      // the first tap only says yes to what was heard
+      if (c.fresh) { c.fresh = false; this.keep(g); return this.draw(g); }
       if (c.done < c.total) {
         this.step(g, 1); this.draw(g);
         if (c.done === c.total) this.cheer(g);
@@ -358,11 +372,15 @@ app({
       const heard = understand(words, g.now().getTime(), langOf(g));
       const pile = heard && heard.due !== null && heard.total >= 5 && ![WORDS.en.things, WORDS.zh.things].includes(heard.unit);
       if (!heard || !(/climb|爬/.test(found.say) || pile)) return false;
-      this.begin(g, heard);
+      const going = c && c.done < c.total ? c : null, left = going && going.total - going.done;
+      if (going) { const w = WORDS[langOf(g)]; this.move(); this.instead = say(w.instead, { n: left, u: counted(going.unit, left) }).replace(/(\d)(?=[a-z])/i, '$1 '); }
+      this.begin(g, heard, going);
     } else {
       if (!c || c.done === c.total || !this.mine(text, c)) return false;
       const n = found.number ?? 1;
       if (!(n >= 1 && Number.isInteger(n))) return false;
+      const left = c.total - c.done;
+      if (n > left) { this.move(); this.over = say(WORDS[langOf(g)].over, { n, m: left, u: counted(c.unit, left) }); }
       this.step(g, n);
     }
     this.draw(g, 0, true);

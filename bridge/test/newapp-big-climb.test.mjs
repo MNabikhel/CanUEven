@@ -24,7 +24,7 @@ test('the example is marked and never saved; a tap says the pile, a tap climbs, 
   await a.tap(); assert.match(a.text, /heard nothing/); assert.deepEqual(a.kept, {});
   await a.tap(); assert.match(a.text, /31 essays to go, by Thursday\. 11 more today/); assert.match(a.screen.bottom, /say again/);
   assert.ok(a.screen.shapes.some((s) => s.text === '31' && s.size === 96)); assert.ok(a.hints.at(-1).includes('"31 essays by Thursday"'));
-  await a.many('tap', 3); assert.equal(a.kept.climb.done, 3); assert.equal(a.home.text, '28 essays to go');
+  await a.many('tap', 4); assert.equal(a.kept.climb.done, 3); assert.equal(a.home.text, '28 essays to go');
   await a.down(); assert.equal(a.kept.climb.done, 2);
   await a.many('tap', 29); assert.match(a.text, /Summit!/); assert.match(a.text, /2 days early/); assert.equal(a.home, null);
   const still = JSON.stringify(a.screen.shapes); await a.wait(1); assert.notEqual(JSON.stringify(a.screen.shapes), still, 'the fireworks move');
@@ -35,6 +35,7 @@ test('the climber steps up with each tap, and tonight is an even share of the da
   const a = app({ says: ['31 essays by Thursday', '40 emails by Friday'] });
   await a.start(); await a.tap();
   const lit = () => a.screen.shapes.filter((s) => s.circle?.[2] === 5 && s.fill === 15).at(-1).circle[1];
+  await a.tap();
   let height = lit(); for (let i = 0; i < 5; i += 1) { await a.tap(); assert.ok(lit() <= height); height = lit(); }
   assert.ok(height < 218);
   assert.equal(a.inside.target(a.kept.climb, +at), 11);
@@ -102,7 +103,7 @@ test('you are named, and where to be tonight is a dashed ghost, not a second cli
 });
 
 test('the climber goes up from the first step, and the words stay left of the mountain', async () => {
-  const a = app({ says: ['31 essays by Thursday'] }); await a.start(); await a.tap();
+  const a = app({ says: ['31 essays by Thursday'] }); await a.start(); await a.tap(); await a.tap();
   let y = head(a)[1]; for (let i = 0; i < 4; i += 1) { await a.tap(); assert.ok(y - head(a)[1] >= 5, `step ${i + 1}: ${y} to ${head(a)[1]}`); y = head(a)[1]; }
   // the ridge at a height, and no word on the left reaching it
   const edge = (shapes, at) => { const p = shapes.find((s) => s.path && s.width === 3 && s.path.length === 24).path; let x = 560; for (let i = 0; i + 3 < p.length; i += 2) { const [ax, ay, bx, by] = p.slice(i, i + 4); if ((ay - at) * (by - at) <= 0 && ay !== by) x = Math.min(x, ax + ((bx - ax) * (at - ay)) / (by - ay)); } return x; };
@@ -118,7 +119,44 @@ test('the climber goes up from the first step, and the words stay left of the mo
 
 test('from the summit one tap asks for the next pile, and a swipe still comes back', async () => {
   const a = app({ says: ['2 essays by Thursday', '', '40 emails by Friday'] });
-  await a.start(); await a.tap(); await a.many('tap', 2); assert.match(a.text, /Summit!/);
+  await a.start(); await a.tap(); await a.many('tap', 3); assert.match(a.text, /Summit!/);
   await a.tap(); assert.match(a.text, /heard nothing/); await a.down(); assert.match(a.text, /Summit!/);
   await a.tap(); assert.match(a.text, /40 emails to go/); await a.down(); assert.match(a.text, /Summit!/);
+});
+
+// ---- what a wearer found
+test('the tap that says yes to what was heard counts nothing', async () => {
+  for (const lang of ['en', 'zh']) {
+    const a = app({ lang, says: [lang === 'en' ? '30 essays by Thursday' : '周四前30篇作文'] }); await a.start(); await a.tap();
+    await a.tap(); assert.equal(a.kept.climb.done, 0, lang); assert.doesNotMatch(a.screen.bottom, /say again|重说/);
+    await a.tap(); assert.equal(a.kept.climb.done, 1, lang);
+  }
+});
+
+/** A sentence as CanUEven takes it: asks for a tap first when something kept would be gone (runner.say, "less"). */
+function hear(kept, words, found) {
+  const before = structuredClone(kept), after = structuredClone(kept), picture = said(after, words, found);
+  const asks = Object.keys(before).some((k) => before[k] !== null && after[k] === null);
+  return { picture, asks, after };
+}
+const start = '(big|new) climb {text}', mark = 'I [have] to (grade|mark|write|answer|pack|read) {text}';
+const going = (done = 6, more = {}) => ({ climb: { total: 30, done, unit: 'essays', due: +new Date(2026, 11, 24, 23, 59), start: +at, finished: null, ...more } });
+
+test('an unfinished climb is replaced only after a tap, and is kept to go back to', async () => {
+  for (const done of [6, 0]) for (const [words, found] of [['I to mark 12 essays by tomorrow', { say: mark, text: '12 essays by tomorrow' }], ['新的爬山四十封邮件周五之前', { say: '(开始爬山|爬大山|新的爬山){text}', text: '四十封邮件周五之前' }]]) {
+    const first = hear(going(done), words, found);
+    assert.ok(first.asks, `${done}: ${words}`); assert.match(first.picture.words, new RegExp(`(In place of |换掉原来的)${30 - done}`));
+    const a = app({ kept: first.after }); await a.start(); await a.down(); assert.match(a.text, new RegExp(`${30 - done} essays to go`));
+    // and the one after that is asked about too
+    assert.ok(hear(first.after, 'big climb 5 boxes', { say: start, text: '5 boxes' }).asks);
+  }
+});
+
+test('more than is left is asked about; up to what is left is simply counted', () => {
+  for (const [words, say, n] of [['I graded one hundred essays', 'I graded {number} essays', 100], ['我改完了一百篇作文', '我改完了{number}篇作文', 100]]) {
+    const r = hear(going(6, /篇/.test(words) ? { unit: '篇作文' } : {}), words, { say, number: n });
+    assert.ok(r.asks, words); assert.match(r.picture.words, /You said 100\. Only 24 left|你说了100，只剩24/);
+  }
+  const r = hear(going(), 'I graded 24 essays', { say: 'I graded {number} essays', number: 24 });
+  assert.equal(r.asks, false); assert.match(r.picture.words, /Summit!/);
 });

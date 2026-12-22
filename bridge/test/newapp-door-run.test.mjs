@@ -1,7 +1,9 @@
 // Door Run: the times it understands, the minutes it works out, and what a touch does.
 import test from 'node:test';
+import fs from 'node:fs';
+import vm from 'node:vm';
 import assert from 'node:assert/strict';
-import { open } from './fixtures/glassapp.mjs';
+import { open, codeOf, INCLUDED } from './fixtures/glassapp.mjs';
 import { pixelsOf } from '../glasses/text.js';
 
 const at = new Date(2026, 11, 22, 7, 25);
@@ -94,4 +96,25 @@ test('finishing a step jumps: a longer way, with an arc that goes again', async 
   const [x0] = circles(a, 14)[0].circle; await a.tap(); const [x1] = circles(a, 14)[0].circle;
   assert.ok(x1 - x0 >= 50, `moved only ${x1 - x0}`); assert.ok(arc(), 'the jump is drawn');
   await a.wait(0.1); assert.equal(arc(), undefined);
+});
+
+test('a long time is said in hours and minutes, and Chinese keeps to the 24-hour clock', async () => {
+  for (const lang of ['en', 'zh']) {
+    const a = open('door-run', { lang, hour12: true, at: new Date(2026, 11, 22, 22, 0), says: [lang === 'en' ? 'eight tomorrow' : '明天早上八点'] });
+    await a.start(); await a.tap();
+    assert.match(a.text, lang === 'en' ? /9 h 20 min to spare/ : /9小时20分富余/);
+    assert.doesNotMatch(a.text, /\d:\d\d (hours|小时)|小时富余/);
+    if (lang === 'zh') { assert.match(a.text, /8:00出门/); assert.doesNotMatch(a.text + a.home.text, /[AP]M/); }
+  }
+  const sample = JSON.parse(fs.readFileSync(new URL('door-run/sample.json', INCLUDED), 'utf8'));
+  assert.doesNotMatch(JSON.stringify(sample.zh), /[AP]M/);
+});
+
+test('the spoken answer says hours and minutes too', () => {
+  for (const [lang, want] of [['en', 'Leaving at 8:00: 9 h 20 min to spare'], ['zh', '8:00出门，还富余9小时20分']]) {
+    let app; const now = new Date(2026, 11, 22, 22, 0);
+    vm.runInContext(codeOf('door-run'), vm.createContext({ app: (a) => { app = a; }, Date }));
+    const g = { lang, now: () => new Date(now), time: (t) => `${new Date(t).getHours()}:00`, load: () => null, save() {}, home() {}, remind() {}, draw() {} };
+    assert.equal(app.said(g, 'leave', { ask: false, text: lang === 'en' ? 'eight tomorrow' : '明天早上八点' }), want);
+  }
 });
