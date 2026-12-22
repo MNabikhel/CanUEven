@@ -46,6 +46,14 @@ test('a comma or colon before or inside a gap is a space, and "now" stays where 
   ]) { const f = await whatFits(said, a, { script: same }); assert.ok(f, said); const { say, ask, ...found } = f.found; assert.deepEqual(found, gaps, said); }
   for (const no of ['Plan the report. Then the email', 'Plan the report; then the email', 'point for Anna, Ben and Cleo']) assert.equal(await whatFits(no, a), null, no);
 });
+test('a plan, a request or a second order is not noted as done', async () => {
+  const real = (id) => ({ ...JSON.parse(fs.readFileSync(new URL(`../glassapps/included/${id}/about.json`, import.meta.url), 'utf8')), included: true });
+  const [last, work, sky, promises] = ['last-time', 'work-bars', 'friend-sky', 'promises'].map(real);
+  for (const [app, no] of [[last, '我要吃药了'], [last, '我想吃药了'], [last, '可以吃药了'], [last, '要吃药了'], [last, '该吃药了'], [last, '我要喂猫了'], [last, '我要浇了花'], [last, '我想我喂了猫'], [last, '帮我喂了猫'], [last, '请帮我浇了花'],
+    [work, '我想停止工作'], [work, '我要停止工作了'], [sky, '我想给妈妈打电话了'], [sky, '我想见了小明'],
+    [promises, 'I promised Anna to call her, remind me at five'], [promises, 'I promised Tom a story, tell me one'], [promises, 'I promised Tom to tell him a joke, give me one'], [promises, 'I promised Anna a call: and then set a timer'], [promises, '我答应了安娜给她打电话，提醒我五点']]) assert.equal(await whatFits(no, app, { script: same }), null, no);
+  for (const [app, yes] of [[work, '请开始做报告'], [work, '帮我停止工作'], [promises, 'I promised Anna to tell me the truth'], [promises, 'I promised Anna the report, by Friday']]) assert.ok(await whatFits(yes, app, { script: same }), yes);
+});
 test('a sentence as speech really writes it: fillers, "I\'ve", a left-out "I", marks, digits and words', async () => {
   const a = app({ en: ['I [just] (watered|fed|took|gave|saw) {text}', 'I promised {text}', { say: 'when did I last {text}', ask: true }, 'one point for {name}', 'I called {name}'], zh: ['我[刚](浇|喂)了{text}', { say: '我上次{text}是什么时候', ask: true }, '{name}得一分', '开始做{text}'] });
   for (const [said, words] of [
@@ -232,7 +240,7 @@ test('a sentence that takes something away is written only after a tap, and aske
 test('two apps fit: nothing is done before the tap on one of them, and then once', async () => {
   const ctx = ctxOf(), { store } = glassApps(ctx), ids = ['One', 'Two'].map((name) => store.save('', { name, stays: false, hears: HEARS, recipe: 'daily' }, EATS));
   const { tool } = await feature.run(await feature.match('I ate bread', ctx), ctx);
-  assert.equal(tool.do, 'list'); assert.equal(tool.note, 'Which one?'); assert.deepEqual(tool.apps.map((a) => a.name).sort(), ['One', 'Two']); for (const id of ids) assert.deepEqual(store.kept(id), {});
+  assert.equal(tool.do, 'list'); assert.equal(tool.note, 'Which one?'); for (const a of tool.apps) assert.doesNotMatch(a.about, /Eaten|bread/, 'what the app is for, not what would be noted'); assert.deepEqual(tool.apps.map((a) => a.name).sort(), ['One', 'Two']); for (const id of ids) assert.deepEqual(store.kept(id), {});
   const pick = feature.phone['POST app-said'], one = tool.apps.find((a) => a.name === 'One'), body = { ticket: one.ticket };
   const [a, b] = await Promise.all([pick(ctx, { body }), pick(ctx, { body })]);
   assert.equal(a, b); assert.equal(a.tool.do, 'visit'); assert.deepEqual(store.kept(one.id), { list: ['bread'] }); assert.deepEqual(store.kept(ids.find((i) => i !== one.id)), {});

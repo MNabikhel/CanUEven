@@ -208,6 +208,7 @@ test('two apps fit: a tap has it done there, once; then the visit, and what was 
   await p.pass(1); p.tools.down(); p.tools.tap(); p.tools.tap(); p.tools.up(); await settle();
   assert.deepEqual(p.posts, [['app-said', { ticket: 'B', lang: 'en' }]]); assert.match(p.shown, /> Last Time[^]*One moment\.\.\.$/);
   go(); await settle(); assert.match(p.shown, /Plants: now/); await p.pass(4); assert.equal(p.shown, 'open last-time'); assert.deepEqual(p.sent('app-close'), []);
+  const q = setUp(); await q.ask(WHICH); assert.match(q.shown, /Tap: choose {3}Swipe: move/);
 });
 test('two apps fit: too late is told; closed meanwhile it is shown all the same, as it is done', async () => {
   const p = setUp({ answers: { 'app-said': () => ({ reply: 'That took too long. Say it again.' }) } });

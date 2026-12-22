@@ -138,6 +138,10 @@ const ANSWER = new RegExp([
   "\\b(?:i|i'm|still|and|now) (?:now |still )?(?:feel|feeling|hurts?|sick|dizzy|can't|cannot|don't|doesn't)\\b", "\\band now (?:i|it|he|she|they|we|my|the)\\b",
   '(?<!(?:教|告诉|看看|问|想|商量).{0,4})怎么|咋办|什么(?:好|$)|为什么|为啥|什么意思|有什么|应该|该不该|能不能|可不可以|可以吗|是不是|会不会|要不要|有没有|多少|错|太多|但|可是|结果(?=我|他|她|它|还|却|没)|还是|不舒服|难受|[疼痛](?![药风])',
 ].join('|'), 'iu');
+/** "I promised Anna to call her, remind me at five": the part after the comma is an order of its own, which a note would lose. */
+const AND_ORDER = /[,:;，、：；]\s*(?:(?:and|then|so|also|please)\s+)*(?:(?:remind|tell|give|show|read|wake|send|text) (?:me|us)\b|set (?:a|an) (?:timer|alarm|reminder)\b)|[，、：；,]\s*(?:然后|然後|再|请|請)?(?:提醒我|告诉我|告訴我|帮我|幫我|给我|給我|定个|定個|设个|設個)/iu;
+// Before an order to an app, "please" and "for me" say nothing more: "帮我停止工作". Before anything else they make it a request.
+const ZH_ASKING = /^(?:(?:请|請|麻烦|麻煩)[\s，,]*)?(?:(?:帮我|幫我|给我|給我)[\s，,]*)?(?=开始|開始|继续|繼續|接着|接著|停|结束|結束|收工|切换|切換|换到|換到)/u;
 /** What a wearer says about it all the same, in the words lines are written in: "I've already fed the cat, by the way" is "I fed the cat". */
 const PAST = { taken: 'took', given: 'gave', seen: 'saw', done: 'did', eaten: 'ate', drunk: 'drank', gone: 'went', written: 'wrote', spoken: 'spoke', swum: 'swam' };
 function plainly(text) {
@@ -154,11 +158,13 @@ export async function whatFits(text, app, { script = async (t) => t, named = fal
   if (!lines.length || typeof text !== 'string' || !text.trim() || text.length > MOST_SAID) return null;
   const zh = HAN.test(text);
   if (zh) await loadSimple();
-  const clean = plainly(text), asks = QUESTION.test(text) || ANSWER.test(zh ? [...clean].map(simplify).join('') : clean);
+  const clean = plainly(text), asks = QUESTION.test(text) || ANSWER.test(zh ? [...clean].map(simplify).join('') : clean) || AND_ORDER.test(clean);
   // as it was said first ("point for me"), then without the polite words around it, and without "just" for a line that has none
-  const ways = [...new Set([clean, plainly(zh ? bareZh(clean).said : bare(clean)), clean.replace(/^I just /, 'I ').replace(/^我[刚剛]{1,2}/u, '我')])];
+  // In Chinese those words may be what makes it a wish or a request ("我想…", "可以…了"): only a line that looks takes them all off.
+  const polite = plainly(zh ? bareZh(clean).said : bare(clean)), ordered = zh ? clean.replace(ZH_ASKING, '') : polite;
+  const ways = [...new Set([clean, ordered, polite, clean.replace(/^I just /, 'I ').replace(/^我[刚剛]{1,2}/u, '我')])];
   for (const words of ways) for (const l of lines) {
-    if ((l.lang === 'zh') !== zh || (asks && !l.ask)) continue;
+    if ((l.lang === 'zh') !== zh || (asks && !l.ask) || (zh && !l.ask && words === polite && words !== clean && words !== ordered)) continue;
     const said = { text: words, all: pieces(words.replace(/[\s?？]+$/u, '')) }, at = said.all.length ? fit(partsKept(l.say), 0, said, 0, { left: 20000 }) : null;
     if (!at) continue;
     const found = { ask: l.ask, say: l.say };

@@ -73,7 +73,7 @@ export default {
   async run({ waits }, ctx) {
     if (waits.length === 1) return visit(waits[0], ctx);
     const note = await ctx.script(SAY[ctx.zh ? 'zh' : 'en'].which);
-    const apps = waits.map((w) => ({ id: w.app, name: w.it.app.name, about: w.it.view.picture?.words ?? w.about.about, ticket: hold(w, WAIT_MS) }));
+    const apps = waits.map((w) => ({ id: w.app, name: w.it.app.name, about: w.it.app.about, ticket: hold(w, WAIT_MS) }));
     return { reply: `${note}\n${apps.map((a) => a.name).join('\n')}`, tool: { kind: 'app', do: 'list', note, apps } };
   },
   forget(why) { if (why !== 'idle') for (const t of [...held.keys()]) drop(t); },

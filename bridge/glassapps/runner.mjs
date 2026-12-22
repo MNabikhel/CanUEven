@@ -518,7 +518,7 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
       try { info = store.get(app); } catch { return null; }
       if (!mayHear(info, { named })) return null;
       const s = { app, lang, hour12: typeof hour12 === 'boolean' ? hour12 : undefined, ctx, closed: true, sample: samples(app), lines: null, lookers: new Set(), ...await wordsFor(app, lang, ctx) }, w = s.words;
-      const looks = found?.ask === true, it = { app: { id: app, name: s.about.name }, looks };
+      const looks = found?.ask === true, it = { app: { id: app, name: s.about.name, about: s.about.about }, looks };
       if (await hidden(app, ctx.encrypted)) return { ...it, changes: false, less: false, said: '', sealed: true, view: { lines: layout({ top: s.about.name, body: `${looks ? '' : `${w.notDone} `}${w.sealed}`, bottom: null }, { more: w.more, close: w.close }).lines }, commit: async () => ({ ok: false }), undo: async () => ({ ok: false }) };
       const before = { kept: keptNow(app), data: Object.fromEntries(dataOf(app).map), any: store.keptSize(app) > 0 || dataOf(app).map.size > 0, reminders: reminders.filter((r) => r.app === app), home: homes.get(app) };
       const out = await hearOut(s, words, found).catch(() => null);
