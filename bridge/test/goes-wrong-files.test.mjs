@@ -79,3 +79,25 @@ test('a half written settings file or key, left when CanUEven was stopped, is go
   assert.match(log, /CanUEven is running/);
   assert.deepEqual(left.filter((f) => fs.existsSync(path.join(dir, f))), []);
 });
+
+test('an earlier version that cannot be looked at for a moment is not written over by the next change', (t) => {
+  const dir = folder(t), store = makeGlassStore(dir, { included: folder(t) }), id = store.save('', { name: 'A' }, 'one');
+  store.save(id, { name: 'B' }, 'two');
+  const about = path.join(dir, id, 'before', '000001', 'about.json'), { existsSync, statSync } = fs;
+  t.mock.method(fs, 'existsSync', (f) => f !== about && existsSync(f));                              // a virus scanner has it
+  t.mock.method(fs, 'statSync', (f, o) => { if (f === about) throw Object.assign(new Error('held'), { code: 'EPERM' }); return statSync(f, o); });
+  assert.throws(() => store.save(id, { name: 'C' }, 'three'), /could not be opened/);
+  t.mock.restoreAll();
+  assert.equal(fs.readFileSync(path.join(dir, id, 'before', '000001', 'app.js'), 'utf8').trim(), 'one');
+});
+
+test('the undone version could only be deleted in part: the next \'undo\' goes on to the one before', (t) => {
+  const dir = folder(t), store = makeGlassStore(dir, { included: folder(t) }), id = store.save('', { name: 'A' }, 'one');
+  store.save(id, { name: 'B' }, 'two'); store.save(id, { name: 'C' }, 'three');
+  const used = path.join(dir, id, 'before', '000002'), real = fs.rmSync;
+  t.mock.method(fs, 'rmSync', (f, o) => { if (f !== used) return real(f, o); real(path.join(used, 'app.js')); throw Object.assign(new Error('held'), { code: 'EBUSY' }); });
+  assert.throws(() => store.undo(id));
+  t.mock.restoreAll();
+  store.undo(id);
+  assert.deepEqual([store.get(id).name, store.code(id).trim()], ['A', 'one']);
+});

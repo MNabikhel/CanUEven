@@ -64,12 +64,13 @@ export function makeGlassStore(dir, { included = INCLUDED } = {}) {
   }
   /** Windows may hold a file for a moment (a virus scanner): tried a few times. */
   function away(what) { try { fs.rmSync(what, { recursive: true, force: true, maxRetries: 8, retryDelay: 100 }); } catch (e) { throw plain(plainSaveError(e, dir), 500); } }
+  const awayVersion = (at) => { away(path.join(at, 'about.json')); away(at); };
   const isObject = (x) => Boolean(x) && typeof x === 'object' && !Array.isArray(x);
   const parsed = (text) => { try { return JSON.parse(text ?? ''); } catch { return null; } };
   /** An own app that is there and whose about.json is damaged: it can still be deleted. One that is gone or held by another program is an error. */
   const broken = (id) => { try { get(id); return false; } catch (e) { if (e.status === 404 || e.code === 'held') throw e; return true; } };
   // what is about to be written needs them for sure; a screen does without for a moment
-  const versionsForSure = (id) => (readOrNone(() => fs.readdirSync(path.join(folder(id), 'before'))) ?? []).filter((n) => /^\d{6}$/.test(n) && fs.existsSync(path.join(folder(id), 'before', n, 'about.json'))).sort();   // about.json comes last: without it, a save was cut off
+  const versionsForSure = (id) => (readOrNone(() => fs.readdirSync(path.join(folder(id), 'before'))) ?? []).filter((n) => /^\d{6}$/.test(n) && readOrNone(() => fs.statSync(path.join(folder(id), 'before', n, 'about.json'))) !== null).sort();   // about.json is written last and goes first: without it, a save or a removal was cut off
   const versions = (id) => { try { return versionsForSure(id); } catch { return []; } };
   let lastHidden = [];
   const setAside = new Set();                // whose kept file was damaged and put aside, and nobody was told yet
@@ -110,7 +111,7 @@ export function makeGlassStore(dir, { included = INCLUDED } = {}) {
       if (before) {
         const last = versionsForSure(id), next = String(Number(last.at(-1) ?? 0) + 1).padStart(6, '0'), to = path.join(at, 'before', next);
         for (const [f, text] of [['app.js', readKept(path.join(at, 'app.js'))], ['about.json', was]]) { if (text === null) throw gone(); write(path.join(to, f), text); }
-        for (const old of [...last, next].slice(0, -MOST_VERSIONS)) away(path.join(at, 'before', old));
+        for (const old of [...last, next].slice(0, -MOST_VERSIONS)) awayVersion(path.join(at, 'before', old));
       }
       // hears and recipe (see hears.mjs) go with the code they were made for: a new version has them only when it brings them
       const stays = before || was !== null ? joined(before?.stays, about.stays) : about.stays;      // damaged: not known
@@ -131,7 +132,7 @@ export function makeGlassStore(dir, { included = INCLUDED } = {}) {
       // what was made while Work IQ was on may have gone into what the app kept or was called: the mark stays
       const old = JSON.parse(files[1][1]); files[1][1] = `${JSON.stringify({ ...old, name: named(old.name), stays: joined(old.stays, stays) }, null, 1)}\n`;
       for (const [f, text] of files) write(path.join(folder(id), f), text);
-      away(from);
+      awayVersion(from);
     },
     /** For good, with what it kept. One that comes with CanUEven is only put away. */
     remove(id) {
