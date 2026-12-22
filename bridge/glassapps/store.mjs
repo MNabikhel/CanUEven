@@ -141,6 +141,7 @@ export function makeGlassStore(dir, { included = INCLUDED } = {}) {
       // what it kept goes first: if something cannot be deleted, the app is still listed and can be deleted again
       for (const kept of ['data.json', 'data.damaged.json', 'data.damaged.2.json', 'allowed.json']) away(path.join(folder(id), kept));
       away(folder(id));
+      setAside.delete(id);
       if (!isOwn(id)) write(path.join(dir, 'hidden.json'), JSON.stringify([...new Set([...others, id])]));
     },
     /** Only the model on this computer may see its words and code. Not known counts as yes; those that come with CanUEven are public. */
@@ -167,7 +168,7 @@ export function makeGlassStore(dir, { included = INCLUDED } = {}) {
     keepNothing(id) { away(path.join(folder(id), 'data.json')); },
     /** Of everything it kept, also what was set aside as damaged: that is kept too. */
     keptSize(id) { return ['data.json', 'data.damaged.json', 'data.damaged.2.json'].reduce((n, f) => { try { return n + fs.statSync(path.join(folder(id), f)).size; } catch { return n; } }, 0); },
-    forgetKept(id) { for (const f of ['data.json', 'data.damaged.json', 'data.damaged.2.json', 'workiq.json']) away(path.join(folder(id), f)); },
+    forgetKept(id) { setAside.delete(id); for (const f of ['data.json', 'data.damaged.json', 'data.damaged.2.json', 'workiq.json']) away(path.join(folder(id), f)); },
     allowed(id) {
       const text = readKept(path.join(folder(id), 'allowed.json')), a = parsed(text);
       if (!isObject(a)) return { looked: text !== null, damaged: text !== null, yes: [], from: [] };   // damaged: it may have looked, so the rule for cloud models stays

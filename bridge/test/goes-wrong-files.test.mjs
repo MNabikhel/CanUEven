@@ -101,3 +101,13 @@ test('the undone version could only be deleted in part: the next \'undo\' goes o
   store.undo(id);
   assert.deepEqual([store.get(id).name, store.code(id).trim()], ['A', 'one']);
 });
+
+test('deleted before anyone was told it was damaged: nobody is told that it is kept aside', (t) => {
+  const dir = folder(t), store = makeGlassStore(dir, { included: folder(t) }), id = store.save('', { name: 'A' }, 'one');
+  for (const gone of [() => store.forgetKept(id), () => store.remove(id)]) {
+    fs.writeFileSync(path.join(dir, id, 'data.json'), 'cut off');
+    store.kept(id);                                                       // a spoken sentence looked, and showed nothing of it
+    gone();
+    assert.equal(store.toldAside(id), false);
+  }
+});
