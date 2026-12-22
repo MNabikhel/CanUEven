@@ -32,9 +32,13 @@ async function waysOf(part, ctx, may, before = {}, how = {}) {
   const app = named.length ? named : await byApp(part, c, opts), service = app.length ? null : await byService(part, c, may);
   // "add milk to my to-do list" is for the connected one; an app that listens for the whole sentence comes before a guess of ours
   const all = [...app.filter((a) => a.named), ...(service ? [service] : []), ...(own ? [own] : []), ...app.filter((a) => !a.named)];
-  if (all.length || !before.about || !THEM.test(part)) return all;
-  return waysOf(part.replace(THEM, before.about), ctx, may);
+  if (all.length) return all;
+  if (before.about && THEM.test(part)) return waysOf(part.replace(THEM, before.about), ctx, may, { app: before.app });
+  return before.app && FOR_IT.test(plain(part)) ? [cannotYet(before.app, plain(part), ctx)] : [];
 }
+/** "Open Water and add one", and Water has no line for it: it opens, and says how it can learn it. */
+const FOR_IT = /^(?:add|log|count|note|mark|set|put|start|reset|take|write)\b|^(?:加|记|記|开始|開始|标|標|放|写|寫)/iu;
+const cannotYet = (app, part, ctx) => ({ of: { id: `app:${app.id}`, kind: 'app', name: app.name, zh: app.zh?.name ?? '' }, go: async () => ({ reply: words(ctx).cannotYet(part, (ctx.zh && app.zh?.name) || app.name) }) });
 const aboutOf = (way) => way?.about ?? '';
 /** The parts of a sentence, each with the ways to do it; null when one of them is no order. */
 async function together(parts, ctx, may, how) {

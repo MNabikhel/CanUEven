@@ -96,3 +96,9 @@ test('"what do I have about ...?" looks everywhere, and the model gets no tools 
 test('ordinary questions do not reach the model step', async () => {
   for (const q of ['How do I boil an egg?', 'What is the capital of France and why?', 'Who wrote Hamlet?', 'Write me a poem about my cat', '为什么天是蓝的？']) { assert.equal(await say(q), null, q); assert.equal(asked.length, 0, q); }
 });
+test('an older app that hears nothing opens and says how it can learn it', async () => {
+  const id = store.save('', { name: 'Tea Log', stays: false }, `app({ start(g) { g.show('tea'); } });`);
+  const r = await say('Open Tea Log and add one cup'); assert.equal(r.tool.open.app.id, id); assert.match(r.reply, /change Tea Log so that it hears "add one cup"/); assert.equal(asked.length, 0);
+  assert.notEqual((await say('Open Tea Log and tell me a joke'))?.by, 'assistant');
+  store.remove(id);
+});
