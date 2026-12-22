@@ -16,7 +16,7 @@ const WORDS = {
     hint: '谁欠你什么？比如：\n“小王周四前要给我预算”', deaf: '什么也没听到。', again: '轻点再试一次。', unclear: '没听出是谁欠什么。', like: '比如：“小王欠我一份预算”', heard: '听到的是：“{t}”', keysAgain: '轻点：再说一次   滑动：返回',
     chase: '先催{n}', keysHand: '轻点：放新风筝   滑动：挑一只', keysKite: '轻点：收到了   滑动：下一只', more: '还有{n}只',
     reeling: '收线中……', arrived: '收到啦！', flew: '飞了{n}天', flewOne: '飞了1天', flewNone: '当天就到了', left: '还有{n}只在飞', clear: '天上没有风筝了', keysIn: '轻点：看天空   下滑：放回去',
-    fresh: '新风筝', already: '已经在飞了', keysNew: '轻点：看天空   下滑：撤销', nothing: '没有这只风筝', full: '天上已有20只风筝。', fullMore: '请先收回一只。', keysBack: '轻点：看天空',
+    fresh: '新风筝', already: '已经在飞了', keysNew: '轻点：看天空   下滑：撤回', nothing: '没有这只风筝', full: '天上已有20只风筝。', fullMore: '请先收回一只。', keysBack: '轻点：看天空',
     late: '晚了{n}天', lateOne: '晚了1天', today: '今天到期', tomorrow: '明天到期', due: '{d}到期', since: '等了{n}天', sinceOne: '等了1天', sinceNone: '今天记下',
     week: ['周日', '周一', '周二', '周三', '周四', '周五', '周六'], months: [], colon: '：', remind: '{n}欠你：{t}', others: '（还有{m}件）',
     demo: [['小王', '预算'], ['小李', '照片'], ['阿强', '钥匙'], ['妈妈', '菜谱']],

@@ -6,7 +6,7 @@ const WORDS = {
     example: 'Example', iou: (n) => (n === 1 ? 'IOU' : 'IOUs'), payment: (n) => (n === 1 ? 'payment' : 'payments'), was: (a, b) => `${a} IOUs, now ${b}`,
     square: 'All square', add: 'Say a cost', back: 'Take back', paid: 'Paid', fresh: 'New here', colon: ': ', shares: 'share new costs', alone: ['Add someone to share with first.', 'Say "add Priya", then the cost again.'], added: (n) => `Added ${n}`, gone: (n) => `${n} left`,
     hint: 'Who paid what? Like:\n"Sam paid 12 for milk"\nA new person: "add Priya"',
-    first: 'Tap, then say: "Sam paid 12 for milk"', keysArrow: 'Tap: paid   Swipe: next', keysAdd: 'Tap: talk   Swipe: next', keysBack: 'Tap: take it back   Swipe: next', keysSaid: 'Tap: OK   Down: take it back', keysPaid: 'Tap: OK   Down: not paid', keysNo: 'Tap: try again   Swipe: back', keysWait: 'Tap: skip',
+    first: 'Tap, then say: "Sam paid 12 for milk"', keysArrow: 'Tap: paid   Swipe: next', keysAdd: 'Tap: talk   Swipe: next', keysBack: 'Tap: undo   Swipe: next', keysSaid: 'Tap: OK   Down: take it back', keysPaid: 'Tap: OK   Down: not paid', keysNo: 'Tap: try again   Swipe: back', keysWait: 'Tap: skip',
     deaf: ['I did not hear anything.', 'Tap to try again.'], lost: 'Say who paid, how much, and for what:', like: '"Sam paid 12 for milk"', full: ['The table is full.', 'Eight people, or 100 costs, at most.'], tied: (n) => [`${n} paid for something.`, 'Take that cost back first.'], nobody: ['Nobody by that name', 'is on the table.'], mixed: (c) => [`This table counts in ${c}.`, 'Say the amount in that money.'],
   },
   zh: {
