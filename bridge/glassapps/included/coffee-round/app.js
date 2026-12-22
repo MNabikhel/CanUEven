@@ -8,8 +8,9 @@ const WORDS = {
     got: 'Got it', left: 'Left the table', made: 'Round made!', thanks: (n) => `Thank you, ${n}`, next: 'Next up', rounds: (n) => (n === 1 ? '1 round made' : `${n} rounds made`), count: (a, b) => `${a} of ${b} here`,
     drinks: { tea: 'Tea', green: 'Green tea', herbal: 'Herbal tea', coffee: 'Coffee', espresso: 'Espresso', latte: 'Latte', cappuccino: 'Cappuccino', flatwhite: 'Flat white', americano: 'Americano', chocolate: 'Hot chocolate', water: 'Water', juice: 'Juice' },
     milks: { milk: 'with milk', oat: 'with oat milk', soy: 'with soy milk', almond: 'with almond milk', no: 'no milk' }, sugar: (n) => (!n ? 'no sugar' : n === 1 ? '1 sugar' : `${n} sugars`),
-    keys: { empty: 'Tap: talk', turn: (n) => `Tap: ${n} made it   Swipe: seats`, back: (n) => `Tap: ${n} is back   Swipe: seats`, add: 'Tap: talk   Swipe: seats', who: 'Tap: choose   Swipe: seats', toggle: (away) => `Tap: ${away ? 'here' : 'away'}   Swipe: move`, done: 'Tap: done   Swipe: move', made: 'Tap: done   Down: undo', got: 'Tap: next person   Down: undo', deaf: 'Tap: talk again   Swipe: back' },
-    words: { turn: (n) => `${n}'s turn to make`, ex: 'Coffee Round, an example' },
+    keys: { empty: 'Tap: talk', turn: (n) => `Tap: ${n} made it   Swipe: seats`, back: (n) => `Tap: ${n} ${n === 'you' ? 'are' : 'is'} back   Swipe: seats`, add: 'Tap: talk   Swipe: seats', who: 'Tap: choose   Swipe: seats', toggle: (away) => `Tap: ${away ? 'here' : 'away'}   Swipe: move`, done: 'Tap: done   Swipe: move', made: 'Tap: done   Down: undo', got: 'Tap: next person   Down: undo', deaf: 'Tap: talk again   Swipe: back' },
+    words: { turn: (n) => (n === 'You' ? 'Your turn to make' : `${n}'s turn to make`), ex: 'Coffee Round, an example' },
+    you: 'You', yours: 'you', initial: 'Y', thankYou: 'Thank you!',
   },
   zh: {
     turn: '这一轮谁来泡', order: '口味', example: '示例', sayWho: '说出谁喝什么：', sample: ['“小李，茶，', '加奶，两块糖”'],
@@ -20,6 +21,7 @@ const WORDS = {
     milks: { milk: '加牛奶', oat: '加燕麦奶', soy: '加豆奶', almond: '加杏仁奶', no: '不加奶' }, sugar: (n) => (n ? `${n}块糖` : '不加糖'),
     keys: { empty: '轻点：说话', turn: (n) => `轻点：${n}泡好了   滑动：换座`, back: (n) => `轻点：${n}回来了   滑动：换座`, add: '轻点：说话   滑动：换座', who: '轻点：选人   滑动：换座', toggle: (away) => `轻点：${away ? '在' : '不在'}   滑动：移动`, done: '轻点：完成   滑动：移动', made: '轻点：好的   下滑：撤回', got: '轻点：下一个人   下滑：撤回', deaf: '轻点：再说一次   滑动：返回' },
     words: { turn: (n) => `这一轮${n}来泡`, ex: '轮流泡茶，示例' },
+    you: '你', yours: '你', initial: '你', thankYou: '谢谢你',
   },
 };
 
@@ -34,6 +36,10 @@ const NUMBERS = { no: 0, zero: 0, a: 1, an: 1, one: 1, two: 2, three: 3, four: 4
 const SUGAR = /\b(?:(\d+|no|zero|an?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve) )?(?:lumps? of |spoons? of |spoonfuls? of |teaspoons? of )?(?:sugars?|lumps?)\b|\bunsweetened\b|(?:不加|不放|不要|无|無)糖|(?:[加放要])?(?:([零一二两兩三四五六七八九十]|\d+)(?:块|塊|勺|匙|颗|顆|个|個|份)?)?(?:方)?糖/i;
 const MILK = [['oat', /oat ?milk|\boat\b|燕麦奶|燕麥奶/i], ['soy', /so(?:y|ya)(?: milk)?\b|豆奶|豆乳/i], ['almond', /almond(?: milk)?|杏仁奶/i], ['no', /\b(?:no|without) milk\b|\bblack\b|(?:不加|不放|不要)(?:牛)?奶|黑咖啡/i], ['milk', /\b(?:milk|white)\b|牛奶|奶(?!茶)|鲜奶/i]];
 const PRONOUN = /^(?:i|he|she|it|we|you|they|someone|somebody|everyone|nobody|who|that|this|my|the|a|他|她|它|我们|我們|你|你们|大家|谁|誰|有人|今天|刚才|剛才)$/i;
+/** The wearer, however they call themselves: the screens say "you", in the grammar that goes with it. */
+const SELF = /^(?:me|myself|我|我自己)$/i;
+const called = (w, name) => (SELF.test(name) ? w.you : name);
+const thanks = (w, name) => (SELF.test(name) ? w.thankYou : w.thanks(name));
 const clean = (s) => String(s ?? '').replace(/["“”]/g, '').replace(/\s+/g, ' ').replace(/[\s.!?。！？]+$/u, '').trim();
 /** A name as it was said, without the words around it; '' when this is no name. */
 function nameOf(text) {
@@ -96,13 +102,13 @@ function maker(g, t) {
   const seat = (i) => (i - last - 1 + 2 * n) % n;
   return t.people.map((p, i) => i).filter((i) => !isAway(g, t.people[i])).sort((a, b) => t.people[a].made - t.people[b].made || t.people[a].last - t.people[b].last || seat(a) - seat(b))[0] ?? -1;
 }
-const find = (t, name) => t.people.findIndex((p) => p.name.toLowerCase() === String(name).toLowerCase());
+const find = (t, name) => t.people.findIndex((p) => (SELF.test(name) ? SELF.test(p.name) : p.name.toLowerCase() === String(name).toLowerCase()));
 /** Does what was said to the table. Answers { kind, i } or null when it is not understood. */
 function change(g, t, text) {
   for (const [kind, form] of DEEDS) {
     const m = form.exec(clean(text));
     if (!m) continue;
-    const i = find(t, nameOf(m.slice(1).find(Boolean)));
+    const who = m.slice(1).find(Boolean), i = find(t, /^i$/i.test(who) ? 'me' : nameOf(who));
     if (i < 0) continue;
     const p = t.people[i];
     if (kind === 'remove') t.people.splice(i, 1);
@@ -135,39 +141,43 @@ const milky = (p) => ['milk', 'oat', 'soy', 'almond'].includes(p.milk);
 const surface = (p) => (milky(p) ? (p.drink === 'tea' || p.drink === 'green' ? 11 : 9) : { tea: 5, green: 4, herbal: 4, chocolate: 6, water: 1, juice: 8 }[p.drink] ?? 2);
 const crown = (x, y, light = 15) => [{ area: [x - 17, y + 8, x - 19, y - 10, x - 8, y - 2, x, y - 13, x + 8, y - 2, x + 19, y - 10, x + 17, y + 8].map(r1), fill: light }];
 const wisp = (x, y, light) => ({ path: [x, y, x - 4, y - 5, x + 3, y - 11, x - 1, y - 17].map(r1), smooth: true, line: light, width: 3 });
-function mug(p, x, y, i, n, { away, chosen, crowned, filling }) {
+function mug(w, p, x, y, i, n, { away, chosen, crowned, filling }) {
   const a = (i / n) * 2 * Math.PI, out = [];
-  const initial = /[\u2e80-\u9fff]/.test(p.name) ? [...p.name].at(-1) : [...p.name][0].toUpperCase();
-  if (away) return [{ circle: [x, y, 22], line: chosen ? 15 : 4, width: chosen ? 4 : 3, dash: [5, 8] }, T(initial, x, y, 20, { align: 'center', light: 4, bold: true })];
-  const fill = surface(p);
-  out.push({ circle: [r1(x + 26 * Math.sin(a)), r1(y - 26 * Math.cos(a)), 8], line: chosen ? 15 : 8, width: 5 });
-  out.push({ circle: [x, y, 23], fill: 0, line: chosen ? 15 : 9, width: chosen ? 6 : 4 });
-  out.push({ circle: [x, y, filling ? 10 : 17], fill });
-  if (milky(p) && !filling) out.push({ arc: [x, y, 13, 205, 300], line: 15, width: 3 }, { arc: [x, y, 13, 25, 120], line: 15, width: 3 });
-  if (p.drink === 'water') out.push({ circle: [x, y, 12], line: 5, width: 2 });
-  out.push(T(initial, x, y + 1, 20, { align: 'center', bold: true, light: fill >= 8 && !filling ? 0 : 15 }));
+  const initial = SELF.test(p.name) ? w.initial : /[\u2e80-\u9fff]/.test(p.name) ? [...p.name].at(-1) : [...p.name][0].toUpperCase();
+  if (away) return [{ circle: [x, y, 22], line: chosen ? 15 : 5, width: chosen ? 5 : 3, dash: [5, 8] }, T(initial, x, y, 24, { align: 'center', light: chosen ? 15 : 7, bold: true })];
+  // the one in hand is a solid bright mug with a dark letter; the others are dark with a bright letter and their drink as a ring
+  const fill = surface(p), lit = chosen && !filling, r = chosen ? 26 : 22, handle = r + 3;
+  // at the foot of the table the handle turns aside, off the lumps; at the head it takes the place of the steam
+  const ha = Math.cos(a) < -0.7 ? Math.PI / 2 : a;
+  out.push({ circle: [r1(x + handle * Math.sin(ha)), r1(y - handle * Math.cos(ha)), 8], line: chosen ? 15 : 7, width: chosen ? 7 : 4 });
+  out.push({ circle: [x, y, r], fill: lit ? 15 : 0, line: chosen ? 15 : 8, width: chosen ? 4 : 3 });
+  if (filling) out.push({ circle: [x, y, 8], fill });
+  else if (!lit) out.push({ circle: [x, y, 17], line: Math.max(3, fill), width: 2 });
+  if (!filling) out.push(T(initial, x, y + 1, chosen ? 30 : 24, { align: 'center', bold: true, light: lit ? 0 : 15 }));
   // a full table has less room round each mug: smaller lumps and one wisp
   const full = n > 6, side = full ? 5 : 8, step = full ? 7 : 11;
-  for (let k = 0, lumps = Math.min(p.sugar, 5); k < lumps; k += 1) out.push({ box: [r1(x - (lumps * step - step + side) / 2 + k * step), y + 27, side, side], round: 1, fill: chosen ? 15 : 9 });
-  if (!crowned) out.push(...(full ? [wisp(x, y - 26, chosen ? 9 : 5)] : [wisp(x - 6, y - 27, chosen ? 9 : 5), wisp(x + 7, y - 29, chosen ? 9 : 5)]));
+  for (let k = 0, lumps = Math.min(p.sugar, 5); k < lumps; k += 1) out.push({ box: [r1(x - (lumps * step - step + side) / 2 + k * step), y + (chosen ? 31 : 27), side, side], round: 1, fill: chosen ? 15 : 9 });
+  const up = chosen ? 30 : 26;
+  if (!crowned && !(chosen && Math.cos(a) > 0.7)) out.push(...(full ? [wisp(x, y - up, chosen ? 9 : 5)] : [wisp(x - 6, y - up - 1, chosen ? 9 : 5), wisp(x + 7, y - up - 3, chosen ? 9 : 5)]));
   return out;
 }
 /** The pot in the middle: its spout points at whose turn it is. */
 const pot = (turn) => ({ at: [CX, CY], turn: r1(turn), group: [{ area: [-10, -14, -4, -40, 4, -40, 10, -14], fill: 13 }, { circle: [0, 23, 9], line: 9, width: 6 }, { circle: [0, 0, 21], fill: 4, line: 13, width: 3 }, { circle: [0, 0, 11], line: 8, width: 2 }, { circle: [0, 0, 5], fill: 13 }] });
 /** The table with everybody round it. seats: how many places are drawn; plus: an empty one for someone new. */
-function table(t, away, { chosen = -1, crowned = -1, filling = false, plus = false, flight = null } = {}) {
+function table(w, t, away, { chosen = -1, crowned = -1, filling = false, plus = false, flight = null } = {}) {
   const n = Math.max(1, t.people.length + (plus ? 1 : 0)), out = [{ circle: [CX, CY, 116], fill: 1, line: 4, width: 3 }, { circle: [CX, CY, 108], line: 2, width: 1 }];
   if (crowned >= 0) out.push(pot((crowned / n) * 360)); else out.push(pot(0));
   t.people.forEach((p, i) => {
     const [x, y] = spot(i, n);
-    out.push(...mug(p, x, y, i, n, { away: away(p), chosen: i === chosen, crowned: i === crowned, filling }));
+    // with nobody in hand, whoever wears the crown is the one that stands out
+    out.push(...mug(w, p, x, y, i, n, { away: away(p), chosen: i === (chosen < 0 && !plus ? crowned : chosen), crowned: i === crowned, filling }));
   });
   if (plus) { const [x, y] = spot(n - 1, n); out.push({ circle: [x, y, 23], line: 15, width: 3, dash: [6, 9] }, { icon: 'plus', at: [x, y], size: 28 }); }
   if (flight) {
     // the crown on its way from the one who made to the next
     const [a, b] = flight.map((i) => spot(i, n)), mid = [r1((a[0] + b[0]) / 2 + ((a[0] + b[0]) / 2 - CX) * 0.4), r1(Math.max(20, (a[1] + b[1]) / 2 - 36))];
     out.push({ path: [a[0], a[1] - 34, ...mid, b[0], b[1] - 34].map((v, k) => (k % 2 ? Math.max(6, v) : v)), smooth: true, dash: [3, 9], line: 11, width: 3 }, ...crown(...mid));
-  } else if (crowned >= 0) { const [x, y] = spot(crowned, n); out.push(...crown(x, y - 34)); }
+  } else if (crowned >= 0) { const [x, y] = spot(crowned, n); out.push(...crown(x, y - 36)); }
   return out;
 }
 /** A sugar lump, seen a little from the side. */
@@ -175,10 +185,10 @@ const cube = (x, y) => [{ area: [x, y - 8, x + 14, y - 15, x + 28, y - 8, x + 14
 const X = 290, ROOM = 270;
 const wide = (s) => [...s].reduce((n, c) => n + (c > '\u2e7f' ? 1.7 : 1), 0);
 /** A person's name, large, with the drink, the milk and the lumps. */
-function card(w, p, head, foot) {
+function card(w, p, head, foot, nameRoom = ROOM) {
   const milk = p.milk || (['tea', 'coffee', 'americano'].includes(p.drink) ? 'no' : '');
   const lumps = Math.min(p.sugar, 5), plain = ['water', 'juice'].includes(p.drink) && !p.sugar;
-  return [T(head, X, 22, 20, { light: 9, room: ROOM }), T(p.name, X, 60, 36, { bold: true, room: ROOM }), { path: [X, 86, 556, 86], line: 3, width: 2 },
+  return [T(head, X, 22, 20, { light: 9, room: ROOM }), T(called(w, p.name), X, 60, 36, { bold: true, room: nameRoom }), { path: [X, 86, 556, 86], line: 3, width: 2 },
     T(w.drinks[p.drink], X, 114, wide(w.drinks[p.drink]) > 12 ? 24 : 36, { bold: true, room: ROOM }), ...(milk ? [T(w.milks[milk], X, 149, 24, { light: 10, room: ROOM })] : []),
     ...Array.from({ length: lumps }, (_, k) => cube(X + k * 34, 182)).flat(), ...(plain ? [] : [T(w.sugar(p.sugar), lumps ? X + lumps * 34 + 8 : X, 186, lumps > 3 ? 20 : 24, { light: p.sugar ? 15 : 10, room: 556 - X - (lumps ? lumps * 34 + 8 : 0) })]),
     T(foot, X, 232, 20, { light: 6, room: ROOM })];
@@ -202,47 +212,50 @@ const sample = (lang) => ({ by: '', people: SAMPLE[lang].map(([name, drink, milk
 function paint(g, t, view) {
   const lang = g.lang === 'en' ? 'en' : 'zh', w = WORDS[lang], away = (p) => isAway(g, p), n = t.people.length;
   const put = (shapes, [top, ...body], bottom) => (g.draw ? g.draw({ shapes, bottom, words: [top, ...body].join('\n') }) : g.show({ top, body, bottom }));
-  const line = (p) => `${p.name}: ${[w.drinks[p.drink], p.milk ? w.milks[p.milk] : '', w.sugar(p.sugar)].filter(Boolean).join(lang === 'en' ? ', ' : '，')}`;
+  const line = (p) => `${called(w, p.name)}: ${[w.drinks[p.drink], p.milk ? w.milks[p.milk] : '', w.sugar(p.sugar)].filter(Boolean).join(lang === 'en' ? ', ' : '，')}`;
   if (view.name === 'deaf' || view.name === 'unsure') {
     const top = view.name === 'deaf' ? w.deaf : view.heard ? `"${short(view.heard, 30)}"` : w.full;
     const sub = view.name === 'deaf' ? [w.again, ...w.sample] : view.heard ? [w.unsure, ...w.sample] : [w.fullHint];
-    const shapes = n ? table(t, away) : table(sample(lang), away);
-    return put([...shapes, ...say(top, sub, view.name === 'unsure' && view.heard ? w.heard : '')], [view.name === 'deaf' ? `${w.deaf} ${w.again}` : top, ...sub], w.keys.deaf);
+    const shapes = n ? table(w, t, away) : table(w, sample(lang), away);
+    // what was heard is set smaller, so that the whole example stays on the screen under it
+    const words = view.name === 'unsure' && view.heard ? [T(w.heard, X, 20, 20, { light: 9, room: ROOM }), T(top, X, 62, 24, { bold: true, room: ROOM, lines: 2 }),
+      T(w.unsure, X, 128, 24, { light: 10, room: ROOM, lines: 2 }), { path: [X, 164, 556, 164], line: 3, width: 2 }, ...w.sample.map((s, i) => T(s, X, 192 + i * 32, 24, { room: ROOM }))] : say(top, sub);
+    return put([...shapes, ...words], [view.name === 'deaf' ? `${w.deaf} ${w.again}` : top, ...sub], w.keys.deaf);
   }
   if (!n) {
-    const shapes = [...table(sample(lang), away, { chosen: 0, crowned: 0 }), T(w.example, 556, 22, 20, { align: 'right', light: 6 }), T(w.sayWho, X, 58, 24, { light: 10, room: ROOM }), ...w.sample.map((s, i) => T(s, X, 106 + i * 34, 24, { bold: true, room: ROOM })), ...cube(X, 190), ...cube(X + 36, 190), { icon: 'mic', at: [532, 196], size: 44, light: 10 }];
+    const shapes = [...table(w, sample(lang), away, { chosen: 0, crowned: 0 }), T(w.example, 556, 22, 20, { align: 'right', light: 6 }), T(w.sayWho, X, 58, 24, { light: 10, room: ROOM }), ...w.sample.map((s, i) => T(s, X, 106 + i * 34, 24, { bold: true, room: ROOM })), ...cube(X, 190), ...cube(X + 36, 190), { icon: 'mic', at: [532, 196], size: 44, light: 10 }];
     return put(shapes, [w.words.ex, w.sayWho, ...w.sample], w.keys.empty);
   }
   const turn = maker(g, t);
   if (view.name === 'made') {
     const by = t.people[view.by], next = t.people[turn];
-    const shapes = [...table(t, away, { crowned: view.flying ? -1 : turn, filling: view.flying, flight: view.flying && turn >= 0 ? [view.by, turn] : null }),
-      T(w.made, X, 40, 36, { bold: true, room: ROOM }), { icon: 'check', at: [X + 12, 85], size: 26, width: 4 }, T(w.thanks(by.name), X + 34, 85, 24, { light: 10, room: ROOM - 34 }), { path: [X, 116, 556, 116], line: 3, width: 2 },
-      ...(next ? [T(w.next, X, 144, 20, { light: 9 }), ...crown(X + 20, 188), T(next.name, X + 50, 186, 36, { bold: true, room: ROOM - 50 })] : []), T(w.rounds(by.made), X, 232, 20, { light: 6 })];
-    return put(shapes, [w.made, w.thanks(by.name), ...(next ? [w.words.turn(next.name)] : [])], w.keys.made);
+    const shapes = [...table(w, t, away, { crowned: view.flying ? -1 : turn, filling: view.flying, flight: view.flying && turn >= 0 ? [view.by, turn] : null }),
+      T(w.made, X, 40, 36, { bold: true, room: ROOM }), { icon: 'check', at: [X + 12, 85], size: 26, width: 4 }, T(thanks(w, by.name), X + 34, 85, 24, { light: 10, room: ROOM - 34 }), { path: [X, 116, 556, 116], line: 3, width: 2 },
+      ...(next ? [T(w.next, X, 144, 20, { light: 9 }), ...crown(X + 20, 188), T(called(w, next.name), X + 50, 186, 36, { bold: true, room: ROOM - 50 })] : []), T(w.rounds(by.made), X, 232, 20, { light: 6 })];
+    return put(shapes, [w.made, thanks(w, by.name), ...(next ? [w.words.turn(called(w, next.name))] : [])], w.keys.made);
   }
   if (view.name === 'got') {
     const p = t.people[view.i];
-    if (!p) return put([...table(t, away, { crowned: turn }), ...say(view.who, [], w.left)], [w.left, view.who], w.keys.got);
-    return put([...table(t, away, { chosen: view.i, crowned: turn }), ...card(w, p, w.got, away(p) ? w.away : turn >= 0 ? w.words.turn(t.people[turn].name) : w.nobody)], [w.got, line(p), ...(away(p) ? [w.away] : [])], w.keys.got);
+    if (!p) return put([...table(w, t, away, { crowned: turn }), ...say(called(w, view.who), [], w.left)], [w.left, called(w, view.who)], w.keys.got);
+    return put([...table(w, t, away, { chosen: view.i, crowned: turn }), ...card(w, p, w.got, away(p) ? w.away : turn >= 0 ? w.words.turn(called(w, t.people[turn].name)) : w.nobody)], [w.got, line(p), ...(away(p) ? [w.away] : [])], w.keys.got);
   }
   if (view.name === 'who') {
     const p = t.people[view.at], here = t.people.filter((x) => !away(x)).length;
-    if (!p) return put([...table(t, away, { crowned: turn }), ...say(w.done, [w.count(here, n)]), { icon: 'check', at: [X + 130, 100], size: 48 }], [w.done, w.count(here, n)], w.keys.done);
+    if (!p) return put([...table(w, t, away, { crowned: turn }), ...say(w.done, [w.count(here, n)]), { icon: 'check', at: [X + 130, 100], size: 48 }], [w.done, w.count(here, n)], w.keys.done);
     const out = away(p);
-    return put([...table(t, away, { chosen: view.at, crowned: turn }), T(w.who, X, 30, 24, { light: 10 }), T(p.name, X, 90, 36, { bold: true, room: ROOM }), { icon: out ? 'cross' : 'check', at: [X + 22, 148], size: 44, width: 5, light: out ? 8 : 15 }, T(out ? w.away : w.here, X + 56, 148, 36, { light: out ? 8 : 15, room: ROOM - 56 }), T(w.count(here, n), X, 232, 20, { light: 6 })],
-      [w.who, `${p.name}: ${out ? w.away : w.here}`, w.count(here, n)], w.keys.toggle(out));
+    return put([...table(w, t, away, { chosen: view.at, crowned: turn }), T(w.who, X, 30, 24, { light: 10 }), T(called(w, p.name), X, 90, 36, { bold: true, room: ROOM }), { icon: out ? 'cross' : 'check', at: [X + 22, 148], size: 44, width: 5, light: out ? 8 : 15 }, T(out ? w.away : w.here, X + 56, 148, 36, { light: out ? 8 : 15, room: ROOM - 56 }), T(w.count(here, n), X, 232, 20, { light: 6 })],
+      [w.who, `${called(w, p.name)}: ${out ? w.away : w.here}`, w.count(here, n)], w.keys.toggle(out));
   }
   const at = view.at;
   if (at === n) {
     const full = n >= SEATS;
-    return put([...table(t, away, { plus: !full, crowned: turn >= 0 && !full ? turn : -1 }), ...say(full ? w.full : w.add, full ? [w.fullHint] : [w.addHint, ...w.sample])], [full ? w.full : w.add, ...(full ? [w.fullHint] : w.sample)], w.keys.add);
+    return put([...table(w, t, away, { plus: !full, crowned: turn >= 0 && !full ? turn : -1 }), ...say(full ? w.full : w.add, full ? [w.fullHint] : [w.addHint, ...w.sample])], [full ? w.full : w.add, ...(full ? [w.fullHint] : w.sample)], w.keys.add);
   }
-  if (at > n) return put([...table(t, away, { crowned: turn }), ...say(w.who, [w.whoHint, w.count(t.people.filter((x) => !away(x)).length, n)])], [w.who, w.whoHint], w.keys.who);
+  if (at > n) return put([...table(w, t, away, { crowned: turn }), ...say(w.who, [w.whoHint, w.count(t.people.filter((x) => !away(x)).length, n)])], [w.who, w.whoHint], w.keys.who);
   const p = t.people[at], out = away(p);
   const head = at === turn ? w.turn : out ? w.away : w.order;
-  const shapes = [...table(t, away, { chosen: at, crowned: turn }), ...card(w, p, head, turn < 0 ? w.nobody : at === turn ? w.rounds(p.made) : w.words.turn(t.people[turn].name)), ...(at === turn ? crown(532, 58) : [])];
-  return put(shapes, [at === turn ? w.words.turn(p.name) : head, line(p), ...(at === turn || turn < 0 ? [] : [w.words.turn(t.people[turn].name)])], out ? w.keys.back(short(p.name, 10)) : w.keys.turn(short(p.name, 10)));
+  const shapes = [...table(w, t, away, { chosen: at, crowned: turn }), ...card(w, p, head, turn < 0 ? w.nobody : at === turn ? w.rounds(p.made) : w.words.turn(called(w, t.people[turn].name)), at === turn ? 214 : ROOM), ...(at === turn ? crown(532, 58) : [])];
+  return put(shapes, [at === turn ? w.words.turn(called(w, p.name)) : head, line(p), ...(at === turn || turn < 0 ? [] : [w.words.turn(called(w, t.people[turn].name))])], (out ? w.keys.back : w.keys.turn)(SELF.test(p.name) ? w.yours : short(p.name, 10)));
 }
 
 app({
@@ -320,7 +333,7 @@ app({
       const turn = maker(g, t);
       if (turn < 0) return false;
       paint(g, t, { name: 'seat', at: turn });
-      return w.words.turn(t.people[turn].name);
+      return w.words.turn(called(w, t.people[turn].name));
     }
     // only an order in so many words, or something about one who already sits at the table
     const before = found.text === undefined ? t.people.length : -1;
@@ -335,9 +348,9 @@ app({
     if (did.kind === 'made') {
       const turn = maker(g, t);
       paint(g, t, { name: 'made', by: did.i, flying: false });
-      return `${w.thanks(did.name)}. ${turn < 0 ? '' : w.words.turn(t.people[turn].name)}`.trim();
+      return `${thanks(w, did.name).replace(/!$/, '')}. ${turn < 0 ? '' : w.words.turn(called(w, t.people[turn].name))}`.trim();
     }
     paint(g, t, { name: 'got', i: did.kind === 'remove' ? -1 : did.i, who: did.name });
-    return `${did.kind === 'remove' ? w.left : did.kind === 'away' ? w.away : w.got}: ${did.name}`;
+    return `${did.kind === 'remove' ? w.left : did.kind === 'away' ? w.away : w.got}: ${called(w, did.name)}`;
   },
 });

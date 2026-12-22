@@ -97,3 +97,30 @@ test('kept things that are not words do not stop it', async () => {
     const a = open('coffee-round', { kept: table({ ...P('Sam'), ...bad }, P('Alex')) }); await a.start(); assert.ok(a.screen.shapes.length > 5);
   }
 });
+
+test('"me" is "you" on every screen, with the grammar to go with it, in both languages', async () => {
+  const a = open('coffee-round', { says: ['me, black coffee'] });
+  await a.start(); await a.tap(); assert.match(a.text, /You: Coffee[\s\S]*/); assert.doesNotMatch(a.text, /\bMe\b/);
+  await a.tap(); assert.equal(a.hints.length, 2);
+  const b = open('coffee-round', { kept: table(P('Sam', 0), P('Me', 0, 1)) });
+  await b.start(); await b.tap(); assert.match(b.text, /Thank you, Sam\nYour turn to make/); await b.tap();
+  assert.match(b.text, /Your turn to make/); assert.equal(b.screen.bottom, 'Tap: you made it   Swipe: seats');
+  await b.tap(); assert.match(b.text, /Thank you!/); assert.doesNotMatch(b.text, /Me's|You's|, You/);
+  const z = open('coffee-round', { lang: 'zh', kept: table(P('我'), P('小李', 1)) });
+  await z.start(); assert.match(z.text, /这一轮你来泡/); assert.equal(z.screen.bottom, '轻点：你泡好了   滑动：换座'); await z.tap(); assert.match(z.text, /谢谢你\n/);
+  const c = closed(table(P('Me'), P('Sam', 1)));
+  assert.equal(c.said('who makes the tea', { ask: true }), 'Your turn to make');
+});
+
+test('what was heard and not understood leaves the whole example on the screen', async () => {
+  for (const [lang, said] of [['en', 'Priya takes a note latte please and thank you very much'], ['zh', '嗯那个就是随便什么都可以吧你看着办好了真的']]) {
+    const a = open('coffee-round', { lang, says: ['Sam, tea', said], kept: {} }); await a.start(); await a.tap(); await a.tap();
+    for (const s of a.screen.shapes.filter((x) => x.text !== undefined)) assert.ok(s.at[1] + (s.size * 1.22 * (s.lines ?? 1)) / 2 <= 250, `${s.text} reaches below the screen`);
+  }
+});
+
+test('the one in hand is a solid bright mug, and initials are large', async () => {
+  const a = open('coffee-round', { kept: table(P('Sam'), P('Alex'), P('Jo')) }); await a.start(); await a.down();
+  const solid = a.screen.shapes.filter((s) => s.circle?.[2] === 26 && s.fill === 15), initials = a.screen.shapes.filter((s) => ['S', 'A', 'J'].includes(s.text));
+  assert.equal(solid.length, 1); assert.ok(initials.every((s) => s.size >= 24)); assert.equal(initials.find((s) => s.text === 'A').light, 0);
+});

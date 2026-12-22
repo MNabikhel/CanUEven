@@ -3,17 +3,17 @@
 const EN = {
   example: 'EXAMPLE', say: 'Say what you put in, like:\n"tomato sauce"', tapSay: 'Tap, then say', like: '"tomato sauce"',
   hint: 'What went in? Like:\n"tomato sauce" or "rice, 2 days"', deaf: 'I did not hear anything. Tap to try again.', what: 'I did not catch a food. Tap to try again.',
-  add: 'Put food in', first: 'USE FIRST', added: 'NEW', gone: 'EATEN', one: 'day left', many: 'days left', today: 'today', last: 'last guessed day', past: 'past', over1: '1 day over', over: '{n} days over', check: 'check it first', empty: 'The fridge is empty', full: 'The list is full', things: '{n} things',
-  keys: 'Tap: eaten   Swipe: pick', keysAdd: 'Tap: talk   Swipe: pick', keysExample: 'Tap: talk', keysNew: 'Tap: keep   Swipe: days', keysOne: 'Tap: keep   Up: days   Down: take out', keysGone: 'Tap: go on   Swipe: put it back',
-  home: 'Use first: {x}', inside: '{x}: in the fridge, {n} days. Check it first.', insideOne: '{x}: in the fridge, 1 day. Check it first.', ate: '{x}: taken out of the fridge.',
-  food: ['Soup', 'Rice', 'Milk', 'Tomato sauce', 'Curry', 'Yoghurt', 'Pesto'],
+  add: 'Put food in', first: 'USE FIRST', added: 'NEW', gone: 'TAKEN OUT', one: 'day left', many: 'days left', today: 'today', last: 'last guessed day', past: 'past', over1: '1 day over', over: '{n} days over', check: 'check it first', done: 'Done', more: 'One day more', less: 'One day less', out: 'Take out', empty: 'The fridge is empty', full: 'The list is full', things: '{n} things',
+  keys: 'Tap: open   Swipe: pick', keysAdd: 'Tap: talk   Swipe: pick', keysExample: 'Tap: talk', keysNew: 'Tap: keep   Swipe: days', keysNext: 'Tap: next   Swipe: days', keysItem: 'Tap: choose   Swipe: move', keysGone: 'Tap: go on   Swipe: put it back',
+  home: 'Use first: {x}', inside: '{x}: in the fridge, {n} days.', insideOne: '{x}: in the fridge, 1 day.', insideMixed: '{x}: in the fridge.', careful: ' Check it first.', ate: '{x}: taken out of the fridge.',
+  food: ['Soup', 'Rice', 'Milk', 'Salsa', 'Curry', 'Yoghurt', 'Pesto'],
 };
 const ZH = {
   example: '示例', say: '说说放进了什么，比如：\n“番茄酱”', tapSay: '轻点后说', like: '“番茄酱”',
   hint: '放进了什么？比如：\n“番茄酱”或“米饭两天”', deaf: '什么也没听到。轻点再试一次。', what: '没听出是什么吃的。轻点再试一次。',
-  add: '放点东西', first: '先吃这个', added: '新放入', gone: '吃掉了', one: '天', many: '天', today: '今天', last: '估计的最后一天', past: '过了', over1: '过了1天', over: '过了{n}天', check: '先检查一下', empty: '冰箱是空的', full: '放不下了', things: '{n}样',
-  keys: '轻点：吃掉了   滑动：挑选', keysAdd: '轻点：说话   滑动：挑选', keysExample: '轻点：说话', keysNew: '轻点：好   滑动：改天数', keysOne: '轻点：好   上滑：加天   下滑：拿出', keysGone: '轻点：继续   滑动：放回去',
-  home: '先吃：{x}', inside: '{x}：已放进冰箱，{n}天。先检查一下。', insideOne: '{x}：已放进冰箱，1天。先检查一下。', ate: '{x}：已从冰箱拿出。',
+  add: '放点东西', first: '先吃这个', added: '新放入', gone: '拿出来了', one: '天', many: '天', today: '今天', last: '估计的最后一天', past: '过了', over1: '过了1天', over: '过了{n}天', check: '先检查一下', done: '好了', more: '加一天', less: '减一天', out: '拿出来', empty: '冰箱是空的', full: '放不下了', things: '{n}样',
+  keys: '轻点：打开   滑动：挑选', keysAdd: '轻点：说话   滑动：挑选', keysExample: '轻点：说话', keysNew: '轻点：好   滑动：改天数', keysNext: '轻点：下一个   滑动：改天数', keysItem: '轻点：选定   滑动：移动', keysGone: '轻点：继续   滑动：放回去',
+  home: '先吃：{x}', inside: '{x}：已放进冰箱，{n}天。', insideOne: '{x}：已放进冰箱，1天。', insideMixed: '{x}：已放进冰箱。', careful: '先检查一下。', ate: '{x}：已从冰箱拿出。',
   food: ['剩汤', '米饭', '牛奶', '番茄酱', '咖喱', '酸奶', '青酱'],
 };
 const NEW_DAYS = 3, FULL = 5, MOST = 24, PAGE = 9, DAY = 86400000;
@@ -48,7 +48,7 @@ const DAYS_ZH = /(?:大概|大约)?(?:还?能放|可以放|放)?\s*(\d+|[二两�
 /** How old a thing is, which is not how long it still has: "two day old", "three days ago", "放了三天了". */
 const AGE = new RegExp(`\\b(?:\\d+|an?|${WORDS.slice(1).join('|')})[ -](?:day|week)s?[ -](?:old|ago)\\b|(?:放了|已经)\\s*[\\d一二两兩三四五六七八九十]+\\s*[个個]?(?:天|周|週|星期|礼拜)了?|[\\d一二两兩三四五六七八九十]+\\s*[个個]?(?:天|周|週|星期|礼拜)(?:之)?前的?`, 'gi');
 /** Words that answer the question but name no food. */
-const NO_FOOD = /^(?:nothing|it|that|this|these|those|them|one|something|stuff|things?|东西|什么|它们?|这个?|那个?|这些|那些)(?: (?:back|all|away|there))?$|^(?:never ?mind|cancel|stop|no|yes|okay|ok|thanks|thank you|no thanks|forget it|算|算了|取消|好|好的|谢谢)?$/i;
+const NO_FOOD = /^(?:nothing|it|that|this|these|those|them|one|something|stuff|things?|东西|什么|它们?|这个?|那个?|这些|那些)(?: (?:back|all|away|there))?$|^that(?:'s| is) (?:it|all)$|^(?:never ?mind|cancel|stop|no|yes|okay|ok|thanks|thank you|no thanks|forget it|算|算了|取消|好|好的|谢谢)?$/i;
 /** One part of a sentence: the food's name (maybe none) and the days that were said (maybe none). */
 function part(text) {
   let t = ` ${String(text).replace(AGE, ' ').replace(/\byesterday\b|昨天/gi, ' ')} `, days = null;
@@ -67,10 +67,13 @@ function part(text) {
   } while (t !== was);
   return { name: [...t].slice(0, 40).join('').replace(/^[a-z]/, (c) => c.toUpperCase()), days };
 }
+/** Two words for one food: their "and" does not split. A space that does not break stands in; part() makes it a space again. */
+const ONE = /\b(?:(?:mac|macaroni) (?:and|&|n) cheese|fish (?:and|&) chips|sweet (?:and|&) sour|salt (?:and|&) (?:pepper|vinegar)|rice (?:and|&) (?:beans|peas)|peanut butter (?:and|&) (?:jelly|jam)|half (?:and|&) half|bread (?:and|&) butter|sausages? (?:and|&) mash|(?:ham (?:and|&) cheese|chicken (?:and|&) mushroom|tomato (?:and|&) basil|leek (?:and|&) potato|carrot (?:and|&) coriander) (?:soup|pie|sandwich|toastie|quiche|pizza)|and a half)\b/gi;
+const BETWEEN = /[,，、;；]|\. |。|(?:^| )(?:and then|and|plus|&)(?= |$)|(?<![温暖])和(?![牛果菓风風面])|还有|還有|以及|跟/i;
 /** The foods in a sentence. Days said on their own ("rice, 2 days") go with the food before. */
 function foods(text) {
   const out = [];
-  for (const piece of String(text).split(/[,，、;；]|\band then\b|\. /i)) {
+  for (const piece of String(text).replace(ONE, (m) => m.replace(/ /g, '\u00a0')).split(BETWEEN)) {
     const p = part(piece);
     if (NO_FOOD.test(p.name)) { if (p.days && out.length) out.at(-1).days = p.days; } else out.push(p);
   }
@@ -78,7 +81,9 @@ function foods(text) {
 }
 const same = (a, b) => { const bare = (s) => s.toLowerCase().replace(/\b(?:the|my|some|a|an)\b|[\s.]/g, '').replace(/(?<=[a-z]{3})s$/, ''); return bare(a) === bare(b); };
 const ATE = /^(?:(?:okay|so|and)[\s,]+)?(?:(?:i|we)(?:'ve| have)?(?: just)? (?:ate|eaten|drank|drunk|finished|used up|threw (?:out|away)|took out)|remove|take out)\s+|\s+(?:is|are) (?:all )?(?:gone|finished|eaten)$|(?:吃了|吃掉了|吃完了|喝了|喝完了|扔了|扔掉了)$|^(?:我们|我們|我)?(?:刚刚|刚)?(?:吃了|吃掉了|喝了|扔了)/i;
-const eatenName = (text) => part(String(text).replace(/[\s.!。！]+$/, '').replace(ATE, ' ').replace(/\bfrom (?:the |my )?fridge\b/i, ' ').replace(/^\s*(?:我们|我們|我)?(?:刚刚|刚)?把?(?:冰箱(?:里面|裡面|里|裡)?的)?/, '').replace(ATE, ' ').replace(/(?<=.)(?:我们|我們|我)\s*$/, '')).name;
+const eatenWords = (text) => String(text).replace(/[\s.!。！]+$/, '').replace(ATE, ' ').replace(/\bfrom (?:the |my )?fridge\b/i, ' ').replace(/^\s*(?:我们|我們|我)?(?:刚刚|刚)?把?(?:冰箱(?:里面|裡面|里|裡)?的)?/, '').replace(ATE, ' ').replace(/(?<=.)(?:我们|我們|我)\s*$/, '');
+/** What is on the shelf of the foods that were eaten: "the milk and the rice" is two. */
+const onShelf = (items, text) => [...new Set(foods(eatenWords(text)).map((f) => items?.find((x) => same(x.n, f.name))).filter(Boolean))];
 
 // ---- the picture
 const T = (text, x, y, size, more = {}) => ({ text: String(text), at: [x, y], size, ...more });
@@ -107,7 +112,8 @@ function fridge(items, sel, { fresh = [], hole = -1, plus = true } = {}) {
     if (i === hole) out.push({ box: [x - 34, y - 40, 68, 40], round: 8, line: 6, width: 3, dash: [6, 8] });
     else if (items[i]) {
       const it = items[i], light = i === 0 || fresh.includes(it) ? 0 : it.days <= 2 ? 1 : 2;
-      out.push({ group: thing(kindOf(it.n), it.days, light), at: [x, y] }, T(cut(it.n, 12), x, y + 14, 18, { align: 'center', light: i === sel ? 15 : 8 }));
+      // the name is narrowed to its own place, so it never crosses the fridge or its neighbour
+      out.push({ group: thing(kindOf(it.n), it.days, light), at: [x, y] }, T(cut(it.n, 12), x, y + 14, 18, { align: 'center', light: i === sel ? 15 : 8, room: 98 }));
     } else if (plus && i === items.length) out.push({ box: [x - 30, y - 40, 60, 38], round: 10, line: i === sel ? 15 : 4, width: 3, dash: [6, 8] }, { icon: 'plus', at: [x, y - 21], size: 26, light: i === sel ? 15 : 4 });
     if (i === sel && i !== hole) out.push({ box: [x - 48, y - 56, 96, 80], round: 12, line: 15, width: 3 });
   }
@@ -133,28 +139,40 @@ app({
     const out = [T(head, x, 14, 18, { align: 'center', light: 9, room: 180 }), T(cut(it.n, 28), x, 58, 24, { align: 'center', bold: true, room: 176, lines: 2 })];
     if (it.days >= 1) out.push(T(it.days, x, 128, 60, { align: 'center', bold: true }), T(it.days === 1 ? w.one : w.many, x, 172, 18, { align: 'center', light: 9 }));
     else out.push(T(it.days === 0 ? w.today : w.past, x, 128, 60, { align: 'center', bold: true, room: 176 }), T(it.days === 0 ? w.last : it.days === -1 ? w.over1 : fill(w.over, { n: -it.days }), x, 172, 18, { align: 'center', light: 9, room: 180 }));
-    out.push(T(w.check, x, 228, 24, { align: 'center', room: 180 }));
+    if (it.days <= 1) out.push(T(w.check, x, 228, 24, { align: 'center', bold: true, room: 168 }));
     return out;
   },
+  /** How long it has, in a few words. */
+  left(it) { const w = this.w; return it.days >= 1 ? `${it.days} ${it.days === 1 ? w.one : w.many}` : it.days === 0 ? w.today : it.days === -1 ? w.over1 : fill(w.over, { n: -it.days }); },
+  choices() { const w = this.w; return [w.done, w.more, w.less, w.out]; },
   draw(g) {
     const w = this.w, items = this.shelf(g), x = 476;
     let shapes, bottom, words;
-    const line = (it) => `${cut(it.n, 24)}: ${it.days >= 1 ? `${it.days} ${it.days === 1 ? w.one : w.many}` : it.days === 0 ? w.today : it.days === -1 ? w.over1 : fill(w.over, { n: -it.days })}`;
+    const line = (it) => `${cut(it.n, 24)}: ${this.left(it)}`;
+    const checked = (it) => (it.days <= 1 ? `\n${w.check}` : '');
     if (this.view === 'gone') {
-      const it = this.eaten;
-      shapes = [...fridge(items, this.sel, { hole: this.sel, plus: false }),
+      const out = this.eaten, it = out[0], many = out.length > 1, name = many ? fill(w.things, { n: out.length }) : cut(it.n, 28);
+      // the place it stood in stays empty, and the others keep theirs
+      shapes = [...(many ? fridge(items, -1, { plus: false }) : fridge([...items.slice(0, this.sel), it, ...items.slice(this.sel)], this.sel, { hole: this.sel, plus: false })),
         T(w.gone, x, 14, 18, { align: 'center', light: 9 }),
         // it flies out of the fridge, with the lines of its way behind it
         { path: [386, 176, 412, 130, 440, 112], smooth: true, line: 8, width: 3, dash: [4, 10] }, { path: [392, 196, 428, 168], line: 5, width: 3 }, { group: thing(kindOf(it.n), 0, 0), at: [482, 130], turn: 24, scale: 1.3 },
-        { icon: 'check', at: [538, 62], size: 36, width: 5 }, T(cut(it.n, 28), x, 208, 24, { align: 'center', bold: true, room: 176, lines: 2 })];
-      bottom = w.keysGone; words = `${w.gone}: ${cut(it.n, 24)}`;
+        { icon: 'check', at: [538, 62], size: 36, width: 5 }, T(name, x, 208, 24, { align: 'center', bold: true, room: 168, lines: 2 })];
+      bottom = w.keysGone; words = `${w.gone}: ${many ? out.map((o) => cut(o.n, 12)).join(', ') : cut(it.n, 24)}`;
     } else if (this.view === 'new') {
-      const first = items.indexOf(this.fresh[0]), it = this.fresh[0], [px, py] = spot(first);
-      shapes = [...fridge(items, first, { fresh: this.fresh }),
+      const it = this.fresh[this.at], here = items.indexOf(it), [px, py] = spot(here), many = this.fresh.length;
+      const head = many > 1 ? `${w.added} ${this.at + 1}/${many}` : w.added;
+      shapes = [...fridge(items, here, { fresh: this.fresh }),
         // it has just dropped in
         ...[-43, 43].map((d) => ({ path: [px + d, py - 46, px + d, py - 22], line: 15, width: 3, dash: [6, 7] })),
-        ...this.panel(this.fresh.length > 1 ? { n: fill(w.things, { n: this.fresh.length }), days: it.days } : it, w.added)];
-      bottom = it.days === 1 ? w.keysOne : w.keysNew; words = `${w.added}: ${this.fresh.length > 1 ? fill(w.things, { n: this.fresh.length }) : line(it)}\n${w.check}`;
+        ...this.panel(it, head)];
+      bottom = this.at < many - 1 ? w.keysNext : w.keysNew; words = `${head}: ${line(it)}${checked(it)}`;
+    } else if (this.view === 'item') {
+      const it = this.pick, here = items.indexOf(it), list = this.choices();
+      shapes = [...fridge(items, here), T(cut(it.n, 28), x, 30, 24, { align: 'center', bold: true, room: 168, lines: 2 }),
+        T(this.left(it), x, 64, 20, { align: 'center', light: 10, room: 168 }), ...(it.days <= 1 ? [T(w.check, x, 85, 18, { align: 'center', room: 168 })] : []),
+        ...list.flatMap((c, i) => { const y = 114 + i * 37, on = i === this.choice; return [{ box: [394, y - 16, 164, 32], round: 10, ...(on ? { fill: 15 } : { line: 5, width: 2 }) }, T(c, x, y, 20, { align: 'center', bold: on, light: on ? 0 : 10, room: 156 })]; })];
+      bottom = w.keysItem; words = `${line(it)}${checked(it)}\n${list.map((c, i) => (i === this.choice ? `> ${c}` : c)).join('\n')}`;
     } else if (!this.items) {
       shapes = [...fridge(items, -1, { plus: false }), T(w.example, x, 14, 18, { align: 'center', light: 9 }), { icon: 'mic', at: [x, 74], size: 56, width: 4 },
         T(w.tapSay, x, 138, 24, { align: 'center', room: 180, lines: 2 }), T(w.like, x, 188, 24, { align: 'center', bold: true, room: 180, lines: 2 })];
@@ -166,7 +184,7 @@ app({
       else if (it) shapes.push(...this.panel(it, this.sel === 0 ? w.first : `${this.sel + 1} / ${items.length}`));
       else shapes.push(T(items.length ? w.add : w.empty, x, 38, 24, { align: 'center', bold: true, room: 180, lines: 2 }), { icon: 'mic', at: [x, 100], size: 48, width: 4 }, T(w.tapSay, x, 154, 18, { align: 'center', light: 9 }), T(w.like, x, 192, 24, { align: 'center', room: 180, lines: 2 }));
       bottom = it && !this.note ? w.keys : w.keysAdd;
-      words = this.note || (it ? `${line(it)}\n${w.check}\n${items.filter((o) => o !== it).slice(0, 3).map(line).join('\n')}` : `${items.length ? w.add : w.empty}\n${w.say}`);
+      words = this.note || (it ? `${line(it)}${checked(it)}\n${items.filter((o) => o !== it).slice(0, 3).map(line).join('\n')}` : `${items.length ? w.add : w.empty}\n${w.say}`);
     }
     const [top, ...body] = words.split('\n');
     return g.draw ? g.draw({ shapes, bottom, words }) : g.show({ top, body, bottom });
@@ -179,23 +197,24 @@ app({
       const item = { n: f.name, by: now + (f.days ?? NEW_DAYS), days: f.days ?? NEW_DAYS };
       items.push(item); fresh.push(item);
     }
-    this.items = order(items); keep(g, this.w, this.items.map(({ n, by }) => ({ n, by })));
+    this.items = items; this.store(g); this.at = 0;
     return fresh;
   },
-  takeOut(g, item) {
-    this.sel = this.items.indexOf(item); this.eaten = item;
-    this.items.splice(this.sel, 1); keep(g, this.w, this.items.map(({ n, by }) => ({ n, by })));
+  takeOut(g, out) {
+    this.sel = Math.min(...out.map((x) => this.items.indexOf(x))); this.eaten = out;
+    this.items = this.items.filter((x) => !out.includes(x)); this.store(g);
     this.view = 'gone';
   },
+  store(g) { keep(g, this.w, order(this.items).map(({ n, by }) => ({ n, by }))); },
   async speak(g) {
     this.busy = true;
     let text = '';
     try { text = String(await g.listen(this.w.hint) ?? '').trim(); } catch (error) { this.busy = false; this.note = error.message; this.items ??= []; this.sel = this.items.length; this.draw(g); return; }
     this.busy = false; this.since = +g.now(); this.note = ''; this.view = 'list';
-    const ate = ATE.test(text.replace(/[\s.!。！]+$/, '')), found = ate && this.items?.find((x) => same(x.n, eatenName(text)));
+    const ate = ATE.test(text.replace(/[\s.!。！]+$/, '')), found = ate ? onShelf(this.items, text) : [];
     const asks = /[?？吗嗎]\s*$|^(?:what|is|are|do|did|can|should|how)\b|什么|甚麼|什麼/i.test(text);
     const list = !ate && !asks && !/\b(?:not|didn't|don't|never)\b|[没沒不]/i.test(text) ? foods(text) : [];
-    if (found) { this.shelf(g); this.takeOut(g, found); }
+    if (found.length) { this.shelf(g); this.takeOut(g, found); }
     else if (list.length && (this.items?.length ?? 0) + list.length > MOST) { this.note = this.w.full; this.sel = this.items.length; }
     else if (list.length) { this.fresh = this.put(g, list); this.view = 'new'; }
     else if (asks) this.sel = 0;
@@ -207,26 +226,36 @@ app({
     if (this.busy) return undefined;
     this.since = +g.now();
     const items = this.shelf(g);
-    if (this.view === 'new') { this.sel = items.indexOf(this.fresh[0]); this.view = 'list'; }
-    else if (this.view === 'gone') { this.view = 'list'; this.sel = 0; }
+    if (this.view === 'new') {
+      if (this.at < this.fresh.length - 1) this.at += 1;
+      else { this.sel = items.indexOf(this.fresh[this.at]); this.view = 'list'; }
+    } else if (this.view === 'item') {
+      const it = this.pick;
+      if (this.choice === 0) { this.sel = items.indexOf(it); this.view = 'list'; }
+      else if (this.choice === 3) this.takeOut(g, [it]);
+      else this.change(g, it, this.choice === 1 ? 1 : -1);
+    } else if (this.view === 'gone') { this.view = 'list'; this.sel = 0; }
     else if (!this.items || this.note || !items[this.sel]) return this.speak(g);
-    else this.takeOut(g, items[this.sel]);
+    else { this.pick = items[this.sel]; this.choice = 0; this.view = 'item'; }
     return this.draw(g);
   },
   up(g) { this.swipe(g, 1); },
   down(g) { this.swipe(g, -1); },
-  /** by: 1 is a swipe up. It gives a new thing a day more, puts back an eaten one, or picks the one before. */
+  /** A day more or less for one thing. It stops at today and at two weeks: no number of days takes it out. */
+  change(g, it, by) {
+    const days = by > 0 ? Math.max(it.days, Math.min(14, it.days + 1)) : Math.min(it.days, Math.max(this.view === 'new' ? 1 : 0, it.days - 1));
+    it.by += days - it.days; it.days = days; this.store(g);
+  },
+  /** by: 1 is a swipe up. It moves along the shelf or the choices, gives a new thing a day more, or puts back what was taken out. */
   swipe(g, by) {
     if (this.busy) return;
     this.since = +g.now();
     this.shelf(g);
     if (this.view === 'gone') {
-      this.items.splice(this.sel, 0, this.eaten); this.view = 'list'; keep(g, this.w, this.items.map(({ n, by: last }) => ({ n, by: last })));
-    } else if (this.view === 'new') {
-      if (by < 0 && this.fresh[0].days <= 1) { this.items = this.items.filter((x) => !this.fresh.includes(x)); this.view = 'list'; this.sel = 0; }
-      else for (const f of this.fresh) { const days = Math.max(1, Math.min(14, f.days + by)); f.by += days - f.days; f.days = days; }
-      order(this.items); keep(g, this.w, this.items.map(({ n, by: last }) => ({ n, by: last })));
-    } else if (this.items) {
+      this.items.push(...this.eaten); this.store(g); this.sel = this.items.indexOf(this.eaten[0]); this.view = 'list';
+    } else if (this.view === 'new') this.change(g, this.fresh[this.at], by);
+    else if (this.view === 'item') { const n = this.choices().length; this.choice = (this.choice - by + n) % n; }
+    else if (this.items) {
       this.note = '';
       const places = this.items.length + 1;
       this.sel = (this.sel - by + places) % places;
@@ -236,7 +265,8 @@ app({
   tick(g) {
     if (this.busy) return;
     const idle = +g.now() - this.since > 60000, turned = this.day !== today(g);
-    if (idle && this.view !== 'list') { this.view = 'list'; this.sel = 0; this.draw(g); }
+    // what was taken out stays on screen until the wearer moves on: that is the way back
+    if (idle && this.view !== 'list' && this.view !== 'gone') { this.view = 'list'; this.sel = 0; this.draw(g); }
     else if (turned) { this.draw(g); }
     this.day = today(g);
   },
@@ -246,16 +276,17 @@ app({
     this.items = loadItems(g); this.sel = 0; this.view = 'list'; this.note = ''; this.since = +g.now();
     if (found.ask) { this.draw(g); return true; }
     if (/(?:ate|finished)|吃|喝/i.test(found.say)) {
-      const item = this.items?.find((x) => same(x.n, eatenName(found.text ?? '')));
-      if (!item) return false;
-      this.shelf(g); this.takeOut(g, item); this.draw(g);
-      return fill(this.w.ate, { x: item.n });
+      const out = onShelf(this.items, found.text ?? '');
+      if (!out.length) return false;
+      this.shelf(g); this.takeOut(g, out); this.draw(g);
+      return fill(this.w.ate, { x: out.map((f) => f.n).join(g.lang === 'en' ? ', ' : '、') });
     }
     const list = foods(found.text ?? '');
     // nothing is left out without a word, and a list of another kind is another app's
     if (!list.length || (this.items?.length ?? 0) + list.length > MOST || list.some((f) => /\blist\b|清单|清單/i.test(f.name))) return false;
     this.fresh = this.put(g, list); this.view = 'new'; this.draw(g);
-    const days = this.fresh[0].days;
-    return fill(days === 1 ? this.w.insideOne : this.w.inside, { x: cut(this.fresh.map((f) => f.n).join(g.lang === 'en' ? ', ' : '、'), 120), n: days });
+    const days = this.fresh[0].days, same = this.fresh.every((f) => f.days === days);
+    const said = fill(!same ? this.w.insideMixed : days === 1 ? this.w.insideOne : this.w.inside, { x: cut(this.fresh.map((f) => f.n).join(g.lang === 'en' ? ', ' : '、'), 120), n: days });
+    return this.fresh.some((f) => f.days <= 1) ? said + this.w.careful : said;
   },
 });
