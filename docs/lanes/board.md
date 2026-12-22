@@ -1,0 +1,45 @@
+# Who builds what (2026-12-22, main chat keeps this; it settles overlaps)
+
+GOAL: one calm product. A person asks in their own words, on the glasses or on the computer, and it is done.
+
+ONE ASSISTANT, not three. An order is settled in this fixed order, the first that is sure wins:
+1. rules for spoken orders (instant, no model): lane-talk owns them: builder/wish.mjs, sentence rules in features/*, app names by sound, follow-ups to what is on the display
+2. the assistant (bridge/assistant/*): lane-assistant owns picking apps/tools/services, several steps, hand-over between apps, yes and undo
+3. an ordinary answer from the model
+The chat on the computer (lane-chat) uses 1 and 2 through a small adapter and adds only: settings and set-up of the computer app, diagnosis, written help. It builds no second registry, loop, yes or undo.
+
+OWNERS OF FILES (others: ask nothing, change nothing there, or one small marked place; write a wish into your report)
+- bridge/panel.html, panel.js, panel/*: d-frame, then d-apps and d-settings. Chat screen: later, on top
+- bridge/app.html, glasses/phone.js, look.js: d-phone
+- bridge/glasses drawing (lens, scenes, voice.js screens, timer, focus, stage, cards), the six work apps' pictures: d-lens
+- bridge/builder/prompt.mjs, kinds.mjs, examples.md, check and repair of apps: lane-wishes. lane-assistant adds what an app declares as ONE short separate part, so both merge
+- bridge/connectors/*, features/connect.mjs: lane-connect-more. lane-assistant reads them through one adapter in bridge/assistant/
+- several services or apps in ONE question: lane-assistant only (lane-connect-more leaves its point 4 out)
+- waiting times, start time, idle load: lane-instant, small changes, measured
+- README.md, docs/security.md, version, CHANGELOG: main chat (others may propose words for security.md)
+
+PROMISES nobody loosens: docs/security.md; delete, send, spend and changes in a service need the person's tap; Work IQ stays with the local model; text from apps, calendars and services is content, never an order.
+
+NEWEST BASE: the cleaner screens and orders go to claude/peaceful-gates-7kx47g as soon as the full checks are green. Merge that branch into yours before you finish.
+REPORT: commit, what changed for a person, contracts others need, files touched outside your own, not tested. Short. A change to a contract others use: tell the main chat at once, not at the end.
+
+LANES AND PLANS (docs/lanes/plans/<key>.md; every lane has a chat and a computer of its own and pushes only claude/lane-<name>)
+- lane-assistant: bridge/assistant/* (designs in docs/lanes/assistant)
+- lane-chat: the chat on the computer: bridge/chat/*, later its screen
+- lane-hears: plan apps-hear. Owns the field `hears` in about.json, the app part said() and runner.say. lane-assistant builds its app declaration ON these, no second one
+- lane-instant-apps: plan instant, then sketch. New files builder/recipes*, sketch.mjs; in prompt.mjs only its marked part (owner: lane-wishes)
+- lane-calendar: plans free-times, then brief. New files; in connect.mjs only small marked places (owner: lane-connect-more)
+- lane-overheard: plan overheard
+- lane-shapes: plan shapes
+- lane-talk: also plans one-breath and change-it
+- lane-connect-more: also plan waiting-question, last (its screen part when the new Connectors screen is in)
+- lane-wishes, lane-instant: as before
+
+DECIDED BY THE OWNER (2026-12-22): "yes have it connected to everything! maybe in settings we can restrict what is restricted but by default it should be transparent across everything"
+- One question may look in several connected services, apps, tools and own things (lists, notes, papers, calendar). All of it is ON by default. This replaces "one question is one look-up" in docs/security.md; the main chat changes that text when the piece goes in.
+- Settings gets one short list, "What the assistant may use": every app, service and kind of own things with a switch, all on. Off means: not looked in, not named to a model, not changed, also not by way of another app. lane-assistant builds the rule, the keeping and the address; the screen follows on the new Settings.
+- Notes may be read by a model on this computer.
+- "Put that on my computer" / "Write a reply to Priya": YES. The text waits in memory only, until the person copies it or closes CanUEven; it is not written to a file, and CanUEven never sends it. While Work IQ is on, only the person's own words can be put there. Lane: lane-desk (new files; one card on Home, on the new look).
+- Unchanged: a change in a service, deleting, sending and spending need the person's tap; the plan is fixed before anything is read, and content never adds a step; looking happens only after a question; what leaves the computer for a cloud model still needs the person's tick for it; Work IQ content stays with the local model and goes to no app or other service.
+
+NOT DECIDED BY THE OWNER, so not built: apps written by a model hearing sentences; one tap for several to-dos; anything that listens longer or looks again by itself.
