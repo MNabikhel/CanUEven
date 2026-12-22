@@ -151,15 +151,22 @@ export function makeGlassStore(dir, { included = INCLUDED } = {}) {
       return {};
     },
     keep(id, data) { broken(id); write(path.join(folder(id), 'data.json'), JSON.stringify(data)); },
-    keptSize(id) { try { return fs.statSync(path.join(folder(id), 'data.json')).size; } catch { return 0; } },
+    /** Of everything it kept, also what was set aside as damaged: that is kept too. */
+    keptSize(id) { return ['data.json', 'data.damaged.json', 'data.damaged.2.json'].reduce((n, f) => { try { return n + fs.statSync(path.join(folder(id), f)).size; } catch { return n; } }, 0); },
     forgetKept(id) { for (const f of ['data.json', 'data.damaged.json', 'data.damaged.2.json', 'workiq.json']) away(path.join(folder(id), f)); },
     allowed(id) {
       const text = readKept(path.join(folder(id), 'allowed.json')), a = parsed(text);
       if (!isObject(a)) return { looked: text !== null, yes: [] };                  // damaged: it may have looked, so the rule for cloud models stays
-      return { looked: a.looked === true, yes: (Array.isArray(a.yes) ? a.yes : []).filter((y) => y && typeof y.connector === 'string' && Array.isArray(y.tools)) };
+      return { looked: a.looked === true, yes: (Array.isArray(a.yes) ? a.yes : []).filter((y) => y && typeof y.connector === 'string' && Array.isArray(y.tools)),
+        from: (Array.isArray(a.from) ? a.from : []).filter((y) => y && typeof y.connector === 'string') };
     },
     /** What it may use, for the screens: they do without for a moment when the file cannot be opened. */
     mayUse(id) { try { return this.allowed(id).yes.map(({ connector, name }) => ({ connector, name })); } catch { return []; } },
-    allow(id, allowed) { broken(id); write(path.join(folder(id), 'allowed.json'), JSON.stringify(allowed, null, 1)); },
+    /** from: what it may have something of. A yes that is taken back stays here until the connection itself goes. */
+    allow(id, allowed) {
+      broken(id);
+      const from = new Map([...(allowed.from ?? []), ...(allowed.yes ?? [])].map(({ connector, made }) => [JSON.stringify([connector, made]), { connector, made }]));
+      write(path.join(folder(id), 'allowed.json'), JSON.stringify({ ...allowed, from: [...from.values()] }, null, 1));
+    },
   };
 }

@@ -277,9 +277,9 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
   function sourceGone(isGone) {
     for (const { id: app } of store.list()) {
       try {
-        const a = store.allowed(app), yes = a.yes.filter((y) => !isGone(y));
-        if (yes.length === a.yes.length) continue;
-        dropApp(app); store.forgetKept(app); store.allow(app, { ...a, yes });
+        const a = store.allowed(app), here = (y) => !isGone(y), yes = a.yes.filter(here), from = (a.from ?? []).filter(here);
+        if (yes.length === a.yes.length && from.length === (a.from ?? []).length) continue;
+        dropApp(app); store.forgetKept(app); store.allow(app, { ...a, yes, from });
       } catch (e) { log(`what an app kept of a connection could not be cleared: ${e.message}`); }                  // the yes stays written, so the next start tries again
     }
   }

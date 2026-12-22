@@ -930,3 +930,21 @@ test('boxes that come and go do not stop CanUEven: the part of Node.js that can 
   const timer = setTimeout(() => child.kill('SIGKILL'), 100000), [end] = await once(child, 'exit'); clearTimeout(timer);
   assert.equal(said.trim(), 'all of them', 'see the top of glassapps/box.mjs'); assert.equal(end, 0);
 });
+
+// An app's yes can be taken back under Apps: what it kept still goes with the connection.
+test('Disconnect also takes what an app kept whose yes was taken back before', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'promise-apps-')), store = makeGlassStore(dir), list = [{ id: 'mine', name: 'Mine', kind: 'calendar', made: 1 }]; let removed = null;
+  const connectors = { list: () => list, find: () => list, tools: async () => [{ name: 'events', reads: true, on: true }], call: async () => ({ data: 'Kranichfeld' }), onRemoved(f) { removed = f; } };
+  const runner = makeRunner({ store, connectors: () => connectors }), ctx = { cfg: {}, script: async (x) => x, encrypted: true, mark: '' }; t.after(() => { runner.end(); fs.rmSync(dir, { recursive: true, force: true }); });
+  const id = store.save('', { name: 'Probe', uses: [{ connector: 'calendar', tools: ['events'] }], stays: false }, "app({ async start(g) { g.show('wait'); g.save('k', await g.use('calendar', 'events')); g.show('read'); } });");
+  await runner.watchSources(); let { view } = await runner.open(id, { ctx });
+  const till = async (re) => { for (const end = Date.now() + 15000; !re.test(view.lines.join('\n')); view = await runner.look(view.id, -1, ctx)) { assert.ok(Date.now() < end, view.lines.join('\n')); await new Promise((r) => { setTimeout(r, 20); }); } };
+  await till(/wants to look/); view = await runner.touch(view.id, { what: 'tap', n: view.n, seen: 5000 }, ctx); await till(/read/); runner.close(view.id); assert.deepEqual(store.kept(id), { k: 'Kranichfeld' });
+  store.allow(id, { ...store.allowed(id), yes: [] });                              // what "Stop it using Mine" does
+  list.length = 0; removed({ id: 'mine', made: 1 }); assert.deepEqual(store.kept(id), {});
+});
+test('what an app kept in a file that is damaged counts as kept', () => {
+  const dir = folder(), store = makeGlassStore(dir), id = store.save('', { name: 'Probe', uses: [], stays: false }, "app({ start(g) {} });");
+  fs.writeFileSync(path.join(dir, id, 'data.json'), '{"half'); assert.deepEqual(store.kept(id), {}); assert.equal(store.keptSize(id), 6);
+  store.forgetKept(id); assert.equal(store.keptSize(id), 0);
+});
