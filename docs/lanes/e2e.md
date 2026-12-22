@@ -4,7 +4,8 @@
 
 `cd bridge && node test/real-day.mjs`: one program, run by hand, that starts the app as the start
 files do and lives a day with it, with stand-ins for LM Studio, a cloud service, a calendar, a
-service and the speech model. About 1½ minutes with a browser, 10 seconds without. It needs `npm ci`
+service and the speech model. About 1 to 2 minutes with a browser, 10 seconds without. Without a browser it says at
+the end that the screens were not tried. It needs `npm ci`
 and no internet, keys or LM Studio. A line for each step; `FAULT` lines say what a person did not
 see; it ends with a failure when there is one.
 
@@ -18,8 +19,17 @@ taken unchanged) sees every file written and every connection for the whole day.
 
 ## Tried
 
-Linux only. All of it passed on the development branch and on claude/lane-joined up to ed961d4.
-The full `npm test`: 1742 checks, 1739 passed, 3 skipped, none failed.
+Linux only. All of it passed with the development branch at 3f8bce8 merged in, and on
+claude/lane-joined at 7be2e45. The full `npm test` with that merge: 1795 checks, 1792 passed, 3
+skipped, none failed.
+
+Reviewed by a helper who built none of it. It broke the app on purpose and found checks that passed
+whatever happened; those are closed. Tried again with the app broken on purpose: forgetting that
+keeps the conversation, a model that is not told it, and a button that does nothing are each
+reported, and it runs through a linked path.
+
+Still weaker than it looks: at most 60 buttons a screen, a button's name is pressed once a screen, and
+what a button does is only "something a person can notice", not the right thing.
 
 ## Not tried
 
