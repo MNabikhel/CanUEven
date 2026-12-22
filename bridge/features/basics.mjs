@@ -222,6 +222,7 @@ export default {
   async run(asked, ctx) {
     const done = (tool) => ({ reply: toolText(tool, ctx.zh), tool });
     if (asked.do === 'unnamed') return { reply: ctx.zh ? '请说出要加什么，例如“把牛奶加到清单里”。' : 'Name what to add, for example "add milk to the list".' };
+    if (asked.do === 'clock') return { reply: toolText(asked, ctx.zh) };      // only words: the glasses have nothing to open
     if (asked.do !== 'make') return done(asked);
     // about the picture in use: it goes along, and what comes out says that it can be misread
     const write = async (p) => (asked.picture ? withPicture(ctx, (it) => ctx.write({ ...p, ...it })) : { raw: await ctx.write(p) });

@@ -66,6 +66,19 @@ test('while a step is on the display, short words move, and anything else is a q
   assert.equal(await wants('when is my next meeting', { about, cfg: { workIq: {} } }), null, 'with Work IQ on, a question about work is looked up as always');
 });
 
+test('a reminder is a timer in whatever order it is said, and a time of day is answered in plain words', async () => {
+  for (const [said, seconds, label] of [['提醒我十分钟后关火', 600, '关火'], ['提醒我十分鐘後關火', 600, '關火'], ['十分钟后提醒我关火', 600, '关火'], ['提醒我十分钟后给妈妈打电话', 600, '给妈妈打电话'], ['二十分钟后叫醒我', 1200, ''],
+    ['In ten minutes, remind me to turn off the oven', 600, 'turn off the oven'], ['Wake me up in 20 minutes', 1200, 'Wake up'], ['定时十分钟', 600, ''], ['设个闹钟，十分钟', 600, ''], ['Pasta timer eight minutes', 480, 'Pasta']]) assert.deepEqual(timerRequest(said), T('start', { seconds, label }), said);
+  const basics = FEATURES.find((f) => f.name === 'basics');
+  for (const [said, zh] of [['Set an alarm for 7 am'], ['wake me up at half past seven'], ['Remind me at five to call Ann'], ['remind me to call Ann at 5 pm'], ['明天早上七点叫醒我', true], ['設一個七點的鬧鐘', true]]) {
+    assert.deepEqual(timerRequest(said), T('clock'), said);
+    const got = await basics.run(basics.match(said), { zh, text: said }); assert.equal(got.tool, undefined); assert.match(got.reply, zh ? /没有闹钟/ : /no alarm clock/);
+  }
+  for (const said of ['in 20 minutes what can I cook', 'remind me what happened at 5 pm', 'How long is a pasta timer eight minutes', 'I sleep in 20 minutes', 'why does the egg timer say 5 minutes', '他叫我十分钟后来', '三点提醒了我什么']) assert.equal(timerRequest(said), null, said);
+  for (const [said, more] of [['forget the timer', {}], ['forget my pasta timer', { name: 'pasta' }], ['忘掉计时器', {}], ['忘掉煮面的计时器', { name: '煮面' }], ['忘了那个计时器', {}]]) assert.deepEqual(timerRequest(said), T('stop', more), said);
+  for (const said of ['忘了设计时器', 'forget what I said about the timer', '忘掉关于计时器']) assert.equal(timerRequest(said), null, said);
+});
+
 // ---- what the model writes ---------------------------------------------------------------
 test("the steps come out of a model's reply however it marks them", () => {
   const texts = (s) => readSteps(s).steps.map((x) => x.text);
@@ -477,6 +490,20 @@ test('a command for the step on the display is not taken by something kept', asy
 test('"go to the last step" is the last one; "go back to the last step" the one before', async () => {
   for (const text of ['Go to the last step', 'Show me the last step', 'the last step']) assert.equal((await ask(text, TYRE)).tool.to, 'last', text);
   for (const text of ['Go back to the last step', 'previous step', 'Go to the previous step']) assert.equal((await ask(text, TYRE)).tool.by, -1, text);
+});
+
+test('a misheard timer: the right one takes its place, and "that is not what I said" stops it', async () => {
+  for (const [wrong, right] of [['Set a timer for fifteen minutes', 'No, I said fifty minutes'], ['设一个十五分钟的计时器', '不对，我说的是五十分钟']]) {
+    await reset(); assert.equal((await ask(wrong, null)).tool.instead, undefined);
+    const { tool } = await ask(right, null);
+    assert.deepEqual([tool.do, tool.seconds, tool.instead], ['start', 3000, [{ seconds: 900, label: '' }]], right);
+    const { tool: other } = await ask('set a timer for five minutes', null); assert.equal(other.instead, undefined, 'a second timer is one of its own');
+  }
+  await ask('Set a timer for 13 minutes for the pasta', null);
+  const no = await ask("That's not what I said", null);
+  assert.deepEqual([no.tool.kind, no.tool.do, no.tool.name], ['timer', 'stop', 'pasta']); assert.match(no.reply, /say it again/);
+  assert.equal((await ask("That's not what I said", null)).tool, undefined, 'only once');
+  await ask('show my timers', null); assert.equal((await ask("That's not what I said", null)).tool, undefined, 'nothing was started');
 });
 
 test('what is over is said to be over, not sent to the model', async () => {

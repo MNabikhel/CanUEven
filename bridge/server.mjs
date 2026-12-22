@@ -155,7 +155,7 @@ let history = [], lastUsed = 0;
 // Every question has a name of its own (turn), which its entries in the conversation carry. The
 // page sends it back to have that answer changed, or that question replaced. lastAsked is the last
 // question, answered by the model or not, for "No, I said ...": in memory only, like the rest.
-let lastAsked = null;                      // { turn, text }
+let lastAsked = null;                      // { turn, text, timers }: timers: the ones it has started, [{ seconds, label }]
 /** The idle time counts from now: something was asked that did not go to the model as a question. */
 const idleFromNow = () => { lastUsed = Date.now(); idleFrom(cfg.forgetAfterMs); };
 const newTurn = () => crypto.randomBytes(6).toString('hex');
@@ -1340,7 +1340,8 @@ async function api(req, res, route, query) {
       ({ pcm: body, text: known } = all);
     }
     let again = '', turn = newTurn();
-    const instead = (query.get('instead') || '').slice(0, 40);            // the misheard question this one takes the place of
+    const misheard = (query.get('instead') || '').slice(0, 40);           // the misheard question this one takes the place of
+    let instead = null;                                                   // ... and the timers that one has started
     if (route === 'ask-text') {
       try { text = String(JSON.parse(body.toString() || '{}').text ?? '').trim().slice(0, 4000); } catch { /* bad JSON */ }
       if (!text) return json(res, 400, { error: 'Type a question first.' });
@@ -1383,11 +1384,13 @@ async function api(req, res, route, query) {
       if (onStep(tools.about) && AGAIN.includes(said)) said = null;        // "continue", "shorter": for the step on the display (aboutStep), not an older answer
       if (said === 'wrong') {
         if (last) await dropTurn(last.turn);
+        const started = last?.timers;                                     // it must not ring for something that was never said
         lastAsked = null;
         aside = true;
         const reply = await inChosenScript(isChinese(text) ? '好的，请再说一遍。' : 'Sorry. Please say it again.', cfg.chinese);
         log(`${route === 'ask-text' ? 'typed' : how} -> misheard`);
-        return finish({ heard: text, reply, ...(page ? { forget: true, lang: about(text).lang } : {}) });
+        const one = started?.length === 1 && started[0], wrong = one ? { tool: { kind: 'timer', do: 'stop', ...(one.label ? { name: one.label } : { length: one.seconds }), lang: featureContext({ text }).lang } } : {};
+        return finish({ heard: text, reply, ...(page ? { forget: true, lang: about(text).lang } : {}), ...(tools.tools ? wrong : {}) });
       }
       if (said && said !== 'new' && !(Date.now() - lastUsed <= cfg.forgetAfterMs && history.length) && !pictureHeld()) {   // "shorter", with no answer to shorten
         log(`${route === 'ask-text' ? 'typed' : how} -> ${said}: no answer yet`);
@@ -1396,8 +1399,8 @@ async function api(req, res, route, query) {
       if (said && said !== 'new' && last && answerOf(last.turn)) { again = said; turn = last.turn; }
       else {
         const meant = correction(text, last?.text);                       // "No, I said Australia"
-        if (meant) { await dropTurn(last.turn); text = await inChosenScript(meant, cfg.chinese); }
-        if (instead) await dropTurn(instead);
+        if (meant) { instead = last.timers; await dropTurn(last.turn); text = await inChosenScript(meant, cfg.chinese); }
+        if (misheard) { if (lastAsked?.turn === misheard) instead = lastAsked.timers; await dropTurn(misheard); }
         lastAsked = { turn, text };
       }
     }
@@ -1431,6 +1434,10 @@ async function api(req, res, route, query) {
       aside = true;                                                       // unless it goes into the conversation (keepInTalk)
       const { reply, tool, still } = await wanted.feature.run(wanted.asked, ctx).finally(idleFromNow).catch(fromQuestion);
       if (still) aside = ctx.aside;
+      if (tool?.kind === 'timer' && tool.do === 'start') {
+        if (instead) tool.instead = instead;                              // the page takes those away (glasses/timer.js)
+        if (lastAsked?.turn === turn) lastAsked.timers = (tool.timers ?? [tool]).map(({ seconds, label }) => ({ seconds, label }));
+      }
       log(`${route === 'ask-text' ? 'typed' : how} -> ${wanted.feature.name}`, wanted.feature.quiet ? '' : `| "${text}"`);
       return finish({ heard: text, reply: await ctx.script(reply), ...(tool ? { tool: { ...tool, lang: tool.lang ?? ctx.lang } } : {}), ...(ctx.kept() ? about(text) : {}) });
     }

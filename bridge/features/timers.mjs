@@ -6,6 +6,9 @@
 //   { kind: 'timer', do: 'start', seconds, label }            one timer
 //   { kind: 'timer', do: 'start', timers: [{ seconds, label }] }   two or more, said in one sentence
 //   { kind: 'timer', do: 'tooLong' }
+//   { kind: 'timer', do: 'clock' }                            asked for a time of day: only lengths of time work
+// A start can have instead: [{ seconds, label }], the timers of a misheard request that it takes the
+// place of (server.mjs adds it).
 //   { kind: 'timer', do: 'show' | 'stop' | 'pause' | 'resume' | 'restart' | 'add', ... } with
 //       name: 'pasta', length: 300 or order: 1 (which one), all: true (every one), seconds (add: how much)
 import { isChinese } from '../lib.mjs';
@@ -73,6 +76,12 @@ function which(words) {
 // "the timer", "my pasta timer", "all timers": at most five words
 const THE = `((?:[\\w'&-]+ ){0,5}?)${TIMER}(?: (?:for|called|named) (?:the |my )?([\\w'&-]+(?: [\\w'&-]+){0,2}))?`;
 const meantIn = (got) => (got?.[2] ? { name: short(got[2], LONGEST_NAME) } : which(got?.[1]));      // "the timer for the pasta", or what stands before it
+const HOUR = '(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)';
+const CLOCK = `(?:(?:half past|(?:a )?quarter (?:past|to)|\\w+ (?:past|to)) (?:\\d{1,2}|${HOUR})|\\d{1,2}(?:[:.]\\d\\d)?|${HOUR}(?: (?:oh |o' ?)?(?:ten|fifteen|twenty|thirty|forty|fifty|five|forty-five))?|noon|midday|midnight)`
+  + "(?: ?(?:[ap]\\.? ?m\\.?|o'? ?clock))?(?: (?:in the (?:morning|afternoon|evening)|at night|today|tonight|tomorrow(?: morning)?))?";
+/** "Set an alarm for 7 am", "remind me at five to call": a time of day, which nothing here keeps. */
+const CLOCKS = [`^${VERB}${A}(?:alarms?|timers?)(?: clock)? (?:for|at|to) ${CLOCK}(?: to .+)?$`, `^${VERB}${A}${CLOCK} alarm$`, `^wake me(?: up)? (?:tomorrow |tonight )?at ${CLOCK}$`,
+  `^remind me (?:today |tonight |tomorrow )?at ${CLOCK}(?: (?:to|about|that) .+)?$`, `^remind me to .+ at ${CLOCK}$`].map((r) => new RegExp(r, 'i'));
 const DOES = [
   ['stop', '(?:stop|cancel|end|clear|delete|remove|turn off|switch off|shut off|kill)'],
   ['pause', '(?:pause|hold|freeze)'],
@@ -96,10 +105,15 @@ function enTimer(text) {
   // "two more minutes"; "timers for five and ten minutes"
   const { m, times } = masked(s.replace(/\bmore (?=(?:hour|minute|second)s?\b)/i, '')
     .replace(/^(.*\btimers\b.*?)\b([\w-]+)(?:,? and) ([\w-]+) (minutes|hours|seconds)$/i, (all, head, a, b, unit) => (lengthOfTime(`${a} ${unit}`) && lengthOfTime(`${b} ${unit}`) ? `${head}${a} ${unit} and ${b} ${unit}` : all)));
-  if (!times.length) return null;
+  if (!times.length) return CLOCKS.some((r) => r.test(s)) ? { kind: 'timer', do: 'clock' } : null;
   if (times.length === 1) {
-    const remind = m.match(/^(?:remind me|tell me(?= (?:in ~ )?to\b)) (?:in ~\s*(?:to|about|that)?\s*(.*)|(?:to|about)\s+(.+?)\s+in ~)$/i);
+    const remind = m.match(/^(?:remind me|tell me(?= (?:in ~ )?to\b)) (?:in ~\s*(?:to|about|that)?\s*(.*)|(?:to|about)\s+(.+?)\s+in ~)$/i)
+      ?? m.match(/^in ~\s*,?\s*(?:please )?(?:remind me|tell me(?= to\b))\s*(?:to|about|that)?\s*(.*)$/i);
     if (remind) return start([one(times[0], remind[1] ?? remind[2])]);
+    if (/^(?:wake me(?: up)? in ~|in ~\s*,?\s*(?:please )?wake me(?: up)?)$/i.test(m)) return start([one(times[0], 'Wake up')]);
+    // "pasta timer, eight minutes"
+    const bareName = m.match(new RegExp(`^(?!(?:how|what|why|when|where|which|who|is|are|was|does|do|did|can|my|the|a|an|this|that|no|not|stop|cancel|end|pause|hold|use|check|show|extend|give|clear|delete|remove|restart|reset|resume)\\b)([\\w'&-]+(?: (?!is\\b|was\\b|for\\b)[\\w'&-]+)?) timer\\s*,?\\s*(?:for |of |at )?~$`, 'i'));
+    if (bareName && enOne(m) === null) return start([one(times[0], bareName[1])]);
     if (/^count down(?: from)? ~$/i.test(m)) return start([one(times[0])]);
     const add = m.match(new RegExp(`^(?:add|put) (?:another |an extra )?~(?: more)?(?: (?:to|on) ${THE})?$`, 'i')) ?? m.match(new RegExp(`^(?:give|extend) ${THE} (?:by |another )?~(?: more)?$`, 'i'));
     if (add) return { kind: 'timer', do: 'add', seconds: times[0], ...meantIn(add) };
@@ -127,6 +141,8 @@ function enTimer(text) {
 const ZH_TIMER = '(?:计时器|倒计时|倒数计时|定时器|闹钟|计时)';
 const ZH_WHICH = '((?:所有|全部|我|那个|这个|[^~，,、。]{1,12}?)?)的?';
 const ZH_DOES = [['stop', '(?:停止|取消|关掉|关闭|停掉|结束|删除|删掉)'], ['pause', '暂停'], ['resume', '(?:继续|恢复)'], ['restart', '(?:重置|重新开始)'], ['show', '(?:看看?|显示|打开|查看)']];
+const ZH_CLOCK = '(?:今天|今晚|明天|明早|明晚)?(?:早上|早晨|上午|中午|下午|晚上|凌晨)?(?:\\d{1,2}(?:[:：]\\d\\d|点)|[一二两三四五六七八九十]{1,3}点)(?:半|整|钟|一刻|三刻|[\\d一二三四五六七八九十]{1,3}分?)?';
+const ZH_CLOCKS = [`^(?:设定|设置?|定|开|来)?(?:一)?(?:个)?${ZH_CLOCK}的?闹钟$`, `^(?:设定|设置?|定|开|来)?(?:一)?(?:个)?闹钟[，, ]*(?:到)?${ZH_CLOCK}$`, `^(?:在)?${ZH_CLOCK}(?:提醒|叫醒|叫)我.*$`, `^(?:提醒|叫醒|叫)我(?:在)?${ZH_CLOCK}.*$`].map((r) => new RegExp(r, 'u'));
 const zhWhich = (words) => (/^(?:所有|全部)/u.test(words) ? { all: true } : /^(?:我|那个|这个)?$/u.test(words) ? {} : which(words.replace(/^(?:我的|那个|这个)/u, '')));
 function zhTimer(text) {
   const { s, said } = bareZh(text);
@@ -147,7 +163,7 @@ function zhTimer(text) {
   let at = 0;
   for (let t = lengthOfTime(s); t; t = lengthOfTime(s.slice(at))) { parts.push([at, at + t.from]); times.push(t.seconds); at += t.to; }
   parts.push([at, s.length]);
-  if (!times.length) return null;
+  if (!times.length) return ZH_CLOCKS.some((r) => r.test(s)) ? { kind: 'timer', do: 'clock' } : null;
   const m = parts.map(([a, b]) => s.slice(a, b)).join('~');
   if (times.length === 1) {
     const cut = (got, n) => {                                              // a piece of m, as it was said
@@ -155,12 +171,13 @@ function zhTimer(text) {
       const [a, b] = got.indices[n], tilde = m.indexOf('~'), move = a > tilde ? parts[1][0] - tilde - 1 : 0;
       return said.slice(a + move, b + move);
     };
-    const remind = m.match(/^(?:再?过)?~\s*(?:后|之后|以后)?\s*(?:提醒|叫)我?\s*(.*)$/du);
+    const remind = m.match(/^(?:再?过)?~\s*(?:后|之后|以后)?\s*(?:提醒|叫醒|叫)我?\s*(.*)$/du) ?? m.match(/^(?:提醒|叫醒|叫)我(?:在)?~\s*(?:后|之后|以后)\s*(.*)$/du);
+    if (/^定时\s*~$/u.test(m)) return start([one(times[0])]);
     if (remind) return start([one(times[0], cut(remind, 1))]);
     const add = m.match(new RegExp(`^(?:给|把|在)?${ZH_WHICH}(?:${ZH_TIMER})?(?:上)?(?:再|多)?加(?:上)?~$`, 'du'));
     if (add && (/^[再多]?$/u.test(add[1]) || new RegExp(ZH_TIMER, 'u').test(m))) return { kind: 'timer', do: 'add', seconds: times[0], ...zhWhich(cut(add, 1).replace(/^[再多]$/u, '')) };
     const SET = '(?:设定|设置?|开始|定|来|启动|开|做|加)?(?:一)?(?:个)?\\s*';
-    for (const shape of [`^${SET}~\\s*的?([^~，,。]{0,10}?)的?${ZH_TIMER}$`, `^${SET}([^~，,。]{0,10}?)的?${ZH_TIMER}\\s*~$`]) {
+    for (const shape of [`^${SET}~\\s*的?([^~，,。]{0,10}?)的?${ZH_TIMER}$`, `^${SET}([^~，,。]{0,10}?)的?${ZH_TIMER}\\s*[，,:：]?\\s*~$`]) {
       const got = m.match(new RegExp(shape, 'du'));
       if (got && !/[?？吗能会是几什怎]/u.test(got[1])) return start([one(times[0], tidy(cut(got, 1)).replace(/^钟$/u, ''))]);
     }
@@ -178,6 +195,7 @@ function zhTimer(text) {
 const clock = (s) => (s >= 3600 ? `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}` : String(Math.floor(s / 60))) + `:${String(s % 60).padStart(2, '0')}`;
 export function timerText(tool, zh, onGlasses) {
   if (tool.do === 'tooLong') return zh ? '计时最长 24 小时。' : 'A timer can run for 24 hours at most.';
+  if (tool.do === 'clock') return zh ? '这里没有闹钟，只能按时长计时。可以说“二十分钟后提醒我关火”。' : 'There is no alarm clock here, only timers for a length of time. Say, for example, "remind me in 20 minutes to turn off the oven".';
   if (tool.do !== 'start') return onGlasses;
   return `${(tool.timers ?? [tool]).map((t) => `${zh ? '计时' : 'Timer'} ${clock(t.seconds)}${t.label ? `\n${t.label}` : ''}`).join('\n')}\n${onGlasses}`;
 }
