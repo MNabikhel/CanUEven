@@ -46,6 +46,9 @@ The microphone stops by itself after 30 seconds. A talk, captions and listening 
 run longer, only after a tap, and the display says so all the while. Taking the glasses off
 stops a recording. The glasses have no speaker, so nothing makes a sound.
 
+When something you ask needs a calendar or a service that is not connected, a plug shows. Tap to have
+the button for it opened on the computer; after connecting, tap again to have your question answered.
+
 ## Reading and changing an answer
 
 Your question appears at the top as soon as it was heard, so you see at once if it was
