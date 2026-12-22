@@ -40,7 +40,7 @@ const NOT_LOADED = /(?:fail(?:ed)?|unable|could ?n[o']t|cannot|can't|error)[^.\n
 /** Marks an error that says so. said: the server's own words. */
 const mark = (error, said) => (TOO_LONG.test(String(said ?? '')) && !NOT_LOADED.test(String(said ?? '')) ? Object.assign(error, { tooLong: true }) : error);
 
-// How long one answer may take. ANSWER_MS: a model that has gone quiet is stopped then. One that is still writing
+// How long one answer may take (the time to load a model is not counted). ANSWER_MS: a model that has gone quiet is stopped then. One that is still writing
 // goes on, while no pause is longer than a sixth of that, and never past MOST_MS: the phone waits 330 seconds, up
 // to 60 of which can go on turning speech into text.
 const ANSWER_MS = 180000, MOST_MS = 260000;
@@ -116,7 +116,7 @@ function creditAware(company, check, ask, isOut) {
   let out = false;
   return {
     model: async (opts) => {
-      if (out) throw new Error(`The ${company} account is out of credit. Add credit at ${company}, or choose LM Studio in Settings. After adding credit, ask a question, so that CanUEven tries again.`);
+      if (out) throw Object.assign(new Error(`The ${company} account is out of credit. Add credit at ${company}, or choose LM Studio in Settings. After adding credit, ask a question, so that CanUEven tries again.`), { code: 'no credit' });
       return check(opts);
     },
     ask: async (question) => {

@@ -635,7 +635,7 @@ function ticketFor(id) {
  *  again: also when it is in memory already, to give it that room. Nothing to do for a cloud service. */
 let loading = '';                          // the model LM Studio is loading for us right now
 let loadFailed = false;                    // the last load did not work: until one does, or the model is in memory anyway
-const NOT_LOADED = 'LM Studio could not load the model. Choose a smaller one in CanUEven on the computer, or close some other programs.';
+const NOT_LOADED = 'LM Studio could not load the model. Choose a smaller one in CanUEven on the computer, or close some other programs. Then ask again.';
 export async function loadModel({ again = false } = {}) {
   const { provider } = cfg;
   if (provider.cloud) return provider.load();
@@ -644,7 +644,7 @@ export async function loadModel({ again = false } = {}) {
   const m = await provider.model().catch(() => null);
   if (m && (again || m.loaded !== true)) loading = m.id;
   try { const got = await pending; loadFailed = false; return got; }
-  catch (e) { loadFailed = true; throw e; }
+  catch (e) { if (e.code !== 'unreachable') loadFailed = true; throw e; }   // LM Studio quit meanwhile: the load did not fail
   finally { if (m && loading === m.id) loading = ''; }
 }
 
@@ -1569,6 +1569,7 @@ async function api(req, res, route, query) {
     if (!local && !refused && !h.llm.cloud && (h.llm.ok || h.llm.code === 'not loaded') && h.llm.loaded === false && !h.llm.loading && Date.now() - autoLoadFailedAt >= AUTO_LOAD_PAUSE_MS) {
       h.llm.loading = true;
       loadModel().then(() => { autoLoadFailedAt = 0; }, (e) => {
+        if (e.code === 'unreachable') return;                              // tried again as soon as it is back
         if (!autoLoadFailedAt) log(`LM Studio could not load the model (${e.message}); trying again in 5 minutes or at the next question`);
         autoLoadFailedAt = Date.now();
       });

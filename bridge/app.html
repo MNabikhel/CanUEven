@@ -635,13 +635,16 @@ setInterval(() => {
 const LOADING = 'The model is loading. You can ask already; the first answer takes longer.';
 const NOTHING_RECORDED = { en: 'Nothing was recorded.', zh: '没有录音。', 'zh-Hant': '沒有錄音。' };
 /** Nothing can answer: a question would only be recorded to be lost. A model that is loading answers, late;
- *  and while LM Studio is starting, the computer itself answers "ask again in a moment". */
-const cannotAnswer = () => Boolean(health && ((!health.ok && !health.llm.starting) || health.workIq?.needsEncryption));
+ *  while LM Studio is starting, the computer itself answers "ask again in a moment"; and after a load that
+ *  failed, or an account with no credit, a question is what tries again. */
+const cannotAnswer = () => Boolean(!health || (!health.ok && !health.llm.starting && !(health.stt.ok && ['not loaded', 'no credit'].includes(health.llm.code))) || health.workIq?.needsEncryption);
+/** Not ready, and not only because a model is loading: then the swipe down does not open the apps. */
+const inTheWay = () => notReady() !== '' && notReady() !== LOADING;
 const notReady = (lang = 'en') => (health?.ok && !health.workIq?.needsEncryption ? (health.llm.loading ? LOADING : '') : health?.ok ? 'Work IQ is on, and this connection is not encrypted. In CanUEven on the computer, open Home and scan the code again.'
   : lang !== 'en' && health?.llm.none?.[lang] ? health.llm.none[lang]
     : `Not ready: ${!health ? "Can't reach the computer." : !health.llm.ok ? health.llm.error : health.stt.error}`);
 /** Is the first screen there, with nothing in the way? Then a swipe down that no line on it is meant by opens the apps. */
-const offersApps = () => isHome() && !notReady() && !first.guides && !busy && !micWanted() && !closed;
+const offersApps = () => isHome() && !inTheWay() && !first.guides && !busy && !micWanted() && !closed;
 /** Back to the first screen: from an answer or a message, with a double tap. It never says "ready" when it is not. */
 function goHome() {
   toolText = null; finishing = null;
@@ -1483,7 +1486,7 @@ if (glasses) {
     else if (type === OsEventTypeList.CLICK_EVENT) { tappedAt = performance.now(); tools.clicked(); if (closed) openAgain(); else if (!tapTooLate() && !toolDoes('tap')) toggle(); }
     else if (type === OsEventTypeList.DOUBLE_CLICK_EVENT) { left++; if (busy || micWanted()) cancel(); else if (toolDoes('close')) { /* back to what it covered */ } else if (closed || !started || isHome()) exitApp(); else goHome(); }
     else if (type === OsEventTypeList.SCROLL_TOP_EVENT) { if (!tools.open && micWanted()) return; if (answerHas() || (!tools.open && upIsAnswer) || !toolDoes('up')) swipe(-1); }
-    else if (type === OsEventTypeList.SCROLL_BOTTOM_EVENT) { if (!tools.open && (micWanted() || (isHome() && notReady()))) return; if (answerHas() || !toolDoes('down')) { if (offersApps()) menu('apps'); else swipe(1); } }
+    else if (type === OsEventTypeList.SCROLL_BOTTOM_EVENT) { if (!tools.open && (micWanted() || (isHome() && inTheWay()))) return; if (answerHas() || !toolDoes('down')) { if (offersApps()) menu('apps'); else swipe(1); } }
     else if (type === OsEventTypeList.SYSTEM_EXIT_EVENT || type === OsEventTypeList.ABNORMAL_EXIT_EVENT) { left++; inFront = false; held = 0; const on = onSound; endTool(); if (on) drawTool(homeText(), true, homeDrawn(), null, true); dropRecording(); }
     // Away from the app (the phone locked, another app on the glasses), the page keeps running:
     // a recording is stopped and thrown away rather than sent when the time is up.

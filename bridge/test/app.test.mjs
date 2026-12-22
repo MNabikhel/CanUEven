@@ -2227,3 +2227,33 @@ test('glasses: an answer the display never took is drawn when the glasses are co
   } });
   assert.ok(mic(r).at(-1) === false);
 });
+
+test('glasses: with the computer out of reach a tap records nothing and says so', async () => {
+  const r = await runPage({ health: [{ down: true }], steps: async (page) => {
+    await page.until('not ready', () => page.drawn().at(-1).startsWith('Not ready: '));
+    page.tap(); await page.until('told', () => page.drawn().at(-1).endsWith('Nothing was recorded.'));
+  } });
+  assert.ok(!mic(r).includes(true));
+});
+
+test('glasses: after a load that failed, and with no credit, a tap records: the question is what tries again', async () => {
+  for (const code of ['not loaded', 'no credit']) {
+    const say = { ok: false, llm: { ok: false, code, error: 'Made up.' }, stt: { ok: true }, workIq: { on: false } };
+    const r = await runPage({ health: [{ say }], recheckMs: 60000, steps: async (page) => {
+      await page.until('not ready', () => page.drawn().at(-1).startsWith('Not ready: '));
+      page.tap(); await page.until('listening', () => page.drawn().at(-1).startsWith('Listening'));
+      page.doubleTap(); await page.wait(100);
+    } });
+    assert.ok(mic(r).includes(true), code);
+  }
+});
+
+test('glasses: a swipe down opens the apps also while the model is loading', async () => {
+  const say = { ok: true, llm: { ok: true, model: 'stand-in', loading: true }, stt: { ok: true }, workIq: { on: false } };
+  const r = await runPage({ health: [{ say }], recheckMs: 60000, steps: async (page) => {
+    await page.until('loading', () => page.drawn().at(-1).startsWith('The model is loading.'));
+    const before = page.drawn().length; page.swipeDown();
+    await page.until('the apps', () => page.drawn().length > before && !page.drawn().at(-1).startsWith('The model is loading.'));
+  } });
+  assert.ok(drawn(r).length > 1);
+});

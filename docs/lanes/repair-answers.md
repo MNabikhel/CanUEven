@@ -24,10 +24,16 @@ while it was being turned into text; captions with two languages fell about a mi
 computer (phrases are now joined when more than 20 s is waiting, so two languages can share a piece then); a
 failed model load was called a question too long; "Connecting" counted as the glasses being back.
 
+A second reviewer read the newest commits; repaired since: no credit no longer blocks every later tap; LM
+Studio quitting during a load is not called a failed load; after a failed load a tap tries again; a tap with
+the computer out of reach records nothing; a swipe down opens the apps while a model loads. The join's two
+faults are repaired too (a spoken app wish, and a page on the same name with another port).
+
 Choices the main chat may want to change:
 - A tool that Claude declines (practice) shows an error, not a stock line.
 - While LM Studio is only starting, a tap still records: the computer answers "ask again in a moment".
 - While a model is loading a tap records too; the answer is only later.
+- The first tap after the connection is back can still be refused until the check it starts has answered.
 
 ## Left
 
@@ -37,6 +43,8 @@ Choices the main chat may want to change:
 - The interpreter's unlooped() leaves "4-4-4-4" alone.
 - "Too long" is recognised by the wording of the server's refusal, taken from memory for some services.
 - A proxy that rewrites Host without X-Forwarded-Host, over plain http, would get 403 for the phone page.
+- The 260 s limit for an answer does not count the time to load a model, so a load, speech and a very long
+  answer together can pass the phone's 330 s (from reading only).
 - The hunts with fresh eyes (long talks, two phones, stopping at every moment) were not run.
 
 ## Not tried

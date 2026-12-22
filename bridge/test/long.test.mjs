@@ -12,6 +12,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { cleanEnv, stopped } from './helpers.mjs';
 import { freePort } from './fixtures/port.mjs';
+import { watched } from './fixtures/watch.mjs';
 
 const KEY = 'test-key-0123456789abcdefghijklmn';
 const SOFT = 3000, MOST = 6000;            // the usual time, and the longest
@@ -211,4 +212,24 @@ test('an answer about a picture that stops coming stays on the glasses', async (
   const r = await local.ask('What does this say?');
   assert.match(r.reply ?? '', /^A water bill for\.\.\./, JSON.stringify(r));
   await local.post('do/photo-done', {});
+});
+
+test('LM Studio that quits while the model loads: it is not said that the model could not be loaded, and it is tried again once it is back', async (t) => {
+  let mode = 'hang';
+  const handler = (req, res) => { req.resume(); req.on('end', () => {
+    const out = (o) => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(o)); };
+    if (req.url === '/api/v1/models') return out({ models: [{ type: 'llm', key: 'm', loaded_instances: mode === 'loaded' ? [{ id: 'm' }] : [] }] });
+    if (mode === 'hang') return;                                             // loading
+    mode = 'loaded'; out({ output: [] });
+  }); };
+  const listen = (port = 0) => new Promise((r) => { const s = http.createServer(handler); s.listen(port, '127.0.0.1', () => r(s)); });
+  let lm = await listen(); const { port } = lm.address();
+  t.after(() => { lm.closeAllConnections(); lm.close(); });
+  const w = await watched(t, { env: { LLM_URL: `http://127.0.0.1:${port}/v1` } });
+  const health = async () => (await w.get('health')).json;
+  assert.equal((await health()).llm.loading, true);                          // the phone asks, and the load starts
+  lm.closeAllConnections(); lm.close();
+  for (const end = Date.now() + 15000; (await health()).llm.code !== 'unreachable';) { assert.ok(Date.now() < end, 'it is seen to be gone'); await new Promise((r) => setTimeout(r, 50)); }
+  mode = 'ready'; lm = await listen(port);
+  for (const end = Date.now() + 15000; mode !== 'loaded';) { assert.ok(Date.now() < end, 'loaded without waiting five minutes'); const h = await health(); assert.notEqual(h.llm.code, 'not loaded'); await new Promise((r) => setTimeout(r, 100)); }
 });
