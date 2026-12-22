@@ -241,10 +241,10 @@ const lang = (ctx, body) => body?.lang === 'zh' || body?.lang === 'zh-Hant';
 const changed = async (ctx, body, zh) => { const text = settingsChanged(ctx, body?.since, zh); return text && ctx.script(text); };
 export default {
   name: 'practice',
-  group: 'talk',
+  group: 'people',
   says: [
-    { en: 'Let me practise asking for a raise', zh: '我想练习面试', command: true, about: { en: 'The AI plays the other person, and you try your words.', zh: 'AI 扮演对方，你来练习怎么说。' } },
-    { en: 'Help me decide about the job offer', zh: '帮我决定要不要换工作', command: true, about: { en: 'It asks you short questions. You decide.', zh: '它问你几个简短的问题，由你来决定。' } },
+    { en: 'Let me practise asking for a raise', zh: '陪我练习跟老板谈加薪', command: true, about: { en: 'The AI plays the other person, and you try your words.', zh: 'AI 扮演对方，你来练习怎么说。' } },
+    { group: 'ask', en: 'Help me decide about the job offer', zh: '帮我决定要不要换工作', command: true, about: { en: 'It asks you short questions. You decide.', zh: '它问你几个简短的问题，由你来决定。' } },
   ],
   match: (text) => practiceRequest(text),
   async run(asked, ctx) {

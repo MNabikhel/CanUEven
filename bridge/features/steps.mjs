@@ -268,7 +268,7 @@ const onGlasses = (zh) => (zh ? '（在眼镜上打开）' : '(Opens on the glas
 export default {
   name: 'steps',
   says: [
-    { group: 'do', en: 'Walk me through changing a tyre', zh: '一步一步教我换轮胎', command: true, about: { en: 'One step at a time. Swipe to move, tap to ask about a step.', zh: '一次一步。滑动前后移动，轻点就这一步提问。' } },
+    { group: 'learn', en: 'Walk me through changing a tyre', zh: '一步一步教我换轮胎', command: true, about: { en: 'One step at a time. Swipe to move, tap to ask about a step.', zh: '一次一步。滑动前后移动，轻点就这一步提问。' } },
     { group: 'time', en: 'Start a focus session', zh: '开始专注', command: true, about: { en: '25 minutes of work, 5 of rest, and again.', zh: '专注 25 分钟，休息 5 分钟，然后重复。' } },
     { group: 'time', en: 'Start a breathing exercise', zh: '开始呼吸练习', command: true, about: { en: 'Breathe with a hill that rises and sinks, for about two minutes.', zh: '跟着起伏的小山呼吸，大约两分钟。' } },
   ],

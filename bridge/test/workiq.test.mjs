@@ -677,6 +677,11 @@ test('the program\'s own screen says where questions and speech really go', asyn
   for (const at of ['network', 'llm.example.com']) assert.doesNotMatch(says({ at }), /Private|this computer/);
   assert.match(says({ at: 'here' }, 'speech.example.com'), /^Speech goes to the internet: .*speech\.example\.com/); assert.match(says({ at: 'here' }, 'network'), /another computer in your network/);
   assert.match(says({ cloud: true, provider: 'OpenAI' }), /sent to OpenAI/); assert.match(says(null), /Not running/); assert.match(says({ at: 'here' }, 'here', true), /^Work IQ is on/);
+  // a wish for an app that goes to a company is added to it, unless that company gets the questions anyway
+  const wish = (llm, to) => { page.h = { llm: { cloud: false, provider: 'LM Studio', at: 'here', ...llm }, stt: { at: 'here' } }; page.to = to; const { title, text } = vm.runInContext('privacyOf(h, to)', page); return `${title}: ${text}`; };
+  assert.equal(wish({}, 'Anthropic'), 'Private questions: Questions and answers stay on this computer. App wishes go to Anthropic.');
+  assert.match(wish({ at: 'network' }, 'OpenAI'), /in your network\. App wishes go to OpenAI\.$/);
+  assert.doesNotMatch(wish({ cloud: true, provider: 'OpenAI' }, 'OpenAI'), /App wishes/);
   // before the program has answered, nothing is promised
   const html = fs.readFileSync(new URL('../panel.html', import.meta.url), 'utf8'); assert.match(html, /id="privacy"><b>Checking\.\.\./); assert.doesNotMatch(html, /stay on this computer\.<\/div>/);
   // and the program tells it

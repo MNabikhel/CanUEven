@@ -7,14 +7,14 @@ const LONG_MS = 90000;                                      // nothing after thi
 
 /** The steps: [{ title, state: 'ok' | 'bad' | 'busy' | '', detail }]. Only the first one that is not
  *  done has a detail; those after it wait. */
-export function setupSteps({ health, pc, setup, openFor = 0, now = Date.now() }) {
+export function setupSteps({ health, pc, setup, nowhere = false, openFor = 0, now = Date.now() }) {
   const seenAt = pc?.phoneSeenAt || 0, here = seenAt > 0 && now - seenAt < HERE_MS;
   const recent = (at) => at > seenAt && now - at < 2 * 60000;
   const glasses = setup?.glasses || '', asked = setup?.asked || '', steps = [];
   const step = (title, ok, state, detail) => steps.push(ok ? { title, state: 'ok', detail: '' } : { title, state, detail });
 
   const loading = Boolean(health && !health.ok && (health.stt?.loading || health.llm?.starting));
-  step('This computer is ready', Boolean(health?.ok), loading ? 'busy' : 'bad', loading ? 'Almost: this takes a minute and needs nothing from you.' : 'Something is missing. "What is running" on this screen says what, and what to do.');
+  step('This computer is ready', Boolean(health?.ok), loading ? 'busy' : nowhere ? '' : 'bad', nowhere ? 'Choose above where the answers come from.' : loading ? 'Almost: this takes a minute and needs nothing from you.' : 'Something is missing. "What is running" on this screen says what, and what to do.');
 
   const wifi = pc?.targets?.some((t) => t.kind === 'wifi');
   if (pc?.localOnly && !pc.targets?.length) step('The phone opened CanUEven', here, 'bad', 'CanUEven listens only to this computer, so the phone cannot reach it. Next to the code it says what you can do.');

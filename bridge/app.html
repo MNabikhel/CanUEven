@@ -50,6 +50,10 @@
   #cloud { margin: 16px 0 0; padding: 12px 16px; border-radius: 12px; background: var(--care); color: var(--on-care); font-size: 15px; }
   #st { margin: 18px 4px 14px; min-height: 1.45em; }
   body:has(#checks .bad) #st { font-weight: 600; }
+  #langs { display: flex; gap: 4px; margin: 0 -10px 4px; }
+  #langs button { min-height: 44px; padding: 0 10px; background: none; color: var(--lens); font-size: 14px; }
+  #langs button[aria-pressed="true"] { font-weight: 700; text-decoration: underline; text-underline-offset: 5px; }
+  #st-zh { margin: 18px 4px 14px; min-height: 1.45em; }
   .row { display: flex; gap: 10px; margin: 0 0 12px; }
   #b { flex: 1; min-height: 76px; padding: 12px 24px; border-radius: 38px; background: var(--press); color: var(--on-press); font-size: 19px; font-weight: 650; }
   /* a microphone, drawn here so that nothing is loaded */
@@ -84,6 +88,7 @@
   /* ---- what can be said, what a touch does, what is running ---- */
   section { padding: 0 24px; margin-top: 30px; }
   #sayings ul { list-style: none; margin: 0; padding: 0; }
+  #sayings summary { min-height: 48px; padding: 12px 0; font-size: 16px; font-weight: 650; color: var(--soft); cursor: pointer; }
   #sayings li + li { border-top: 1px solid var(--line); }
   .saying { display: block; position: relative; width: 100%; padding: 13px 34px 13px 0; background: none; color: var(--ink); text-align: left; font-size: 20px; line-height: 1.25; font-weight: 600; letter-spacing: -.01em; }
   .saying span { display: block; margin-top: 3px; font-size: 15px; font-weight: 400; letter-spacing: 0; color: var(--soft); }
@@ -119,6 +124,7 @@
 <main>
 <div class="display">
   <h1 id="title">CanUEven</h1>
+  <div id="langs" role="group" aria-label="Language of this page"><button id="lang-en" aria-pressed="true" lang="en">English</button><button id="lang-zh" aria-pressed="false" lang="zh">中文</button></div>
   <small id="hint">What the glasses show:</small>
   <canvas id="lens-drawn" width="576" height="288" aria-hidden="true" hidden></canvas>
   <pre id="lens"></pre>
@@ -139,7 +145,7 @@
 <!-- filled by glasses/look.js from glasses/sayings.js -->
 <section id="sayings" hidden>
   <h2 id="sayings-head">Tap one, or say it</h2>
-  <ul id="sayings-list" aria-labelledby="sayings-head"></ul>
+  <div id="sayings-list" role="group" aria-labelledby="sayings-head"></div>
 </section>
 
 <section id="touch">
@@ -164,6 +170,7 @@
 </main>
 <p id="say" role="status" aria-live="polite" class="sr-only"></p>
 <script type="module" async src="glasses/look.js"></script>
+<script type="module" async src="glasses/phone.js"></script>
 <script type="module">
 import { waitForEvenAppBridge, AudioInputSource, OsEventTypeList, StartUpPageCreateResult, ImageRawDataUpdateResult, DeviceConnectType, pickLoose } from './sdk.js';
 import { makeTools, makeFirst, makeSheet } from './glasses/index.js';

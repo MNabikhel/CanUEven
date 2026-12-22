@@ -201,6 +201,7 @@ function easyTodo(want) {
 // ---- words ----------------------------------------------------------------------------------
 const SAY = {
   en: {
+    noTodos: 'No to-do list is connected yet.\n\nOn the computer, open CanUEven, go to Connectors and add one.',
     none: 'No calendar is connected yet.\n\nOn the computer, open CanUEven, go to Connectors and add your calendar. It takes a minute.',
     free: (d) => `Nothing in your calendar ${d}.`, onlyLook: 'CanUEven can only look at your calendar, not change it. Nothing was done.', which: 'Which day? Say it like "on my calendar on Friday" or "on my calendar on December 24th".', elsewhen: 'The rest of that day:', online: 'Online', broken: (m) => `Your calendar could not be read. ${m}`, slow: 'It is slow to answer. Ask again in a moment.', then: 'After that:', more: (n) => `and ${n} more`, allDay: 'All day', now: 'now', until: (t) => `until ${t}`, inMin: (n) => `in ${n} min`, old: (n) => `(as of ${n} min ago)`,
     noNext: 'Nothing in your calendar in the next two months.',
@@ -210,6 +211,7 @@ const SAY = {
     sample: 'Sample: this is made up.', todos: (n) => `${n} more on the list`, clear: 'Nothing is due by then.',
   },
   zh: {
+    noTodos: '还没有连接待办清单。\n\n请在电脑上打开 CanUEven，进入 Connectors 添加一个。',
     none: '还没有连接日历。\n\n请在电脑上打开 CanUEven，进入 Connectors 添加你的日历，一分钟就好。',
     free: (d) => `${d}日历上没有安排。`, onlyLook: 'CanUEven 只能查看你的日历，不能修改。没有做任何更改。', which: '哪一天？可以说“星期五日历上有什么”或“12月24日有什么安排”。', elsewhen: '当天其他时间：', online: '线上', broken: (m) => `无法读取你的日历。${m}`, slow: '它回答得很慢，请稍后再问。', then: '之后：', more: (n) => `还有 ${n} 项`, allDay: '全天', now: '正在进行', until: (t) => `到 ${t}`, inMin: (n) => `${n} 分钟后`, old: (n) => `（${n} 分钟前的数据）`,
     noNext: '接下来两个月日历上没有安排。', notSafe: '你连接的内容只在加密连接下显示，而现在的连接没有加密。请在电脑上的 CanUEven 里打开 Home，扫描“From anywhere”的二维码。',
@@ -391,9 +393,10 @@ const screen = (fn) => async (ctx, req) => { try { return { ok: true, ...(await 
 const cloudOf = (ctx) => (ctx.cfg.provider.cloud ? ctx.cfg.provider.name : '');
 
 /** The one to-do list that "my to-do list" means, or null: the owner's own; with none of those, the made-up one. */
+const lists = (c) => [...c.find('todos').filter((x) => x.kind !== 'example'), ...c.list().filter((x) => TASKS.includes(x.id.replace(/-\d+$/, '')))];
 function theList(c) {
-  const own = c.find('todos'), lists = [...own.filter((x) => x.kind !== 'example'), ...c.list().filter((x) => TASKS.includes(x.id.replace(/-\d+$/, '')))];
-  return lists.length === 1 ? lists[0] : lists.length ? null : own[0] ?? null;
+  const all = lists(c);
+  return all.length === 1 ? all[0] : all.length ? null : c.find('todos')[0] ?? null;
 }
 async function wanted(text, ctx) {
   let c, all;
@@ -413,8 +416,10 @@ async function wanted(text, ctx) {
     catch (e) { return cal.surely && !ctx.cancel?.aborted ? { do: 'broken', code: e.code, why: e.status ? e.message : '' } : null; }
   }
   if (cal) return calendars(c).length ? cal : cal.sure ? { do: 'none' } : null;
-  const one = theList(c), todo = one && todoRequest(text);
-  return todo ? { do: 'service', id: one.id, ...todo } : null;
+  const one = theList(c), todo = todoRequest(text);
+  if (todo && one) return { do: 'service', id: one.id, ...todo };
+  // Without a list a model would make one up. "What do I have to do today?" names no list: that stays a question.
+  return todo && !lists(c).length && /\bmy\b|\btasks?\b|待办|待辦|任务|任務/i.test(text) ? { do: 'no-todos' } : null;
 }
 
 /** Asked before the timers and checklists: with a to-do list connected, "add milk to my to-do list" means that one. */
@@ -430,8 +435,10 @@ export const connectedTodos = {
 const connect = {
   name: 'connect',
   quiet: true,                             // its sentences stay out of the log, also with LOG_TEXT=1
-  group: 'connect',
-  /** Only what is connected can be asked. With nothing connected, "About CanUEven" in help says how to. */
+  group: 'mine',
+  /** What of the examples cannot be asked before something is connected: ids of glasses/sayings.js. */
+  lacks(ctx) { try { const c = connectorsFor(ctx.folder); return [calendars(c).length ? '' : 'calendar', theList(c) ? '' : 'todos'].filter(Boolean); } catch { return []; } },
+  /** Only what is connected can be asked. With nothing connected, "Help and privacy" says how to. */
   says(ctx) {
     try {
       const c = connectorsFor(ctx.folder), all = c.list(), other = all.find((x) => x.kind !== 'calendar' && x.kind !== 'example' && x.id !== theList(c)?.id);
@@ -461,6 +468,7 @@ const connect = {
   async run(asked, ctx) {
     const say = words(ctx), c = connectorsFor(ctx.folder);
     if (asked.do === 'none') return { reply: say.none };
+    if (asked.do === 'no-todos') return { reply: say.noTodos };
     if (asked.do === 'alter') return { reply: say.onlyLook };
     if (asked.do === 'which') return { reply: say.which };
     if (asked.do === 'broken') return { reply: say.broken(asked.code === 'stopped' ? say.slow : asked.why) };

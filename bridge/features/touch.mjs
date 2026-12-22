@@ -79,20 +79,17 @@ const farAway = ({ provider, llmUrl }) => (provider.cloud ? provider.name : host
 const many = (n, one, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
 
 const MOST_EACH = 3;                                        // sentences listed for one feature, so that a group stays short
-/** What can be said, in the groups help shows: [{ id, title, items: [{ say, about, lines?, heading? }] }], the best first and
+/** What can be said, in the groups help shows: [{ id, icon, title, about, items: [{ say, about, lines?, heading? }] }], the best first and
  *  only what these settings allow. An example with lines is not asked by a tap: the lines are shown
  *  instead. Other features add theirs with says and group (index.mjs). */
 export function helpGroups(ctx, features = ctx.features ?? []) {
   const zh = inChinese(ctx), { cfg } = ctx, { languages = [] } = cfg, far = farAway(cfg), groups = new Map(GROUPS.map((g) => [g.id, []]));
-  const add = (id, ...items) => (groups.get(id) ?? groups.get('other')).push(...items);
-  add('make', { say: zh ? '给我做一个应用，……' : 'Make me an app that ...', about: zh ? '说出你想要的，就能做成眼镜上的应用。' : 'Say what you wish for, and get an app on your glasses.',
-    lines: zh ? ['说“给我做一个应用”，再用自己的话说它要做什么，比如“记我的俯卧撑”。', '做好了眼镜会告诉你。']
-      : ['Say "make me an app that", and in your own words what it should do, like "counts my push-ups".', 'The glasses say when it is ready.'] });
+  const add = (id, ...items) => (groups.get(id) ?? groups.get('ask')).push(...items);
   add('ask', { say: zh ? '天空为什么是蓝色的？' : 'Why is the sky blue?',
     about: far ? (zh ? `什么都可以问。${far} 通过互联网回答。` : `Ask anything. ${far} answers, over the internet.`)
       : isHere(cfg.llmUrl) ? (zh ? '什么都可以问，由你电脑上的模型回答。' : 'Ask anything. The model on your computer answers.')
         : (zh ? '什么都可以问，由你网络里的模型回答。' : 'Ask anything. The model on your own network answers.') });
-  if (cfg.workIq) add('ask', { say: zh ? '我的下一个会议是什么时候？' : 'When is my next meeting?', about: zh ? '在 Microsoft 365 里查找。' : 'Looked up in Microsoft 365 with Work IQ.' });
+  if (cfg.workIq) add('mine', { say: zh ? '我的下一个会议是什么时候？' : 'When is my next meeting?', about: zh ? '在 Microsoft 365 里查找。' : 'Looked up in Microsoft 365 with Work IQ.' });
   if (!zh && (!languages.length || languages.includes('zh'))) add('ask', { say: '法国的首都是哪里？', about: 'Mandarin works too. Just speak it.' });
   if (zh && (!languages.length || languages.includes('en'))) add('ask', { say: 'What is the capital of France?', about: '也可以说英语，直接说就行。' });
   add('about', { say: zh ? '触摸板怎么用' : 'How to use the touchpad', about: zh ? '点、按住、滑动。' : 'Tap, hold and swipe.', heading: true,
@@ -109,11 +106,14 @@ export function helpGroups(ctx, features = ctx.features ?? []) {
         : { say, about: more || (zh ? '用你自己的话说完。' : 'Finish it in your own words.'), lines: [...(more ? [more] : []), zh ? '轻点开始说话，用你自己的话把这句说完。' : 'Say this with your own words in it: tap, speak, tap.'] });
     }
   }
+  add('apps', { say: zh ? '给我做一个应用，……' : 'Make me an app that ...', about: zh ? '说出你想要的，就能做成眼镜上的应用。' : 'Say what you wish for, and get an app on your glasses.',
+    lines: zh ? ['说“给我做一个应用”，再用自己的话说它要做什么，比如“记我的俯卧撑”。', '做好了眼镜会告诉你。']
+      : ['Say "make me an app that", and in your own words what it should do, like "counts my push-ups".', 'The glasses say when it is ready.'] });
   add('about', { say: zh ? '你知道我什么？' : 'What do you know about me?', about: zh ? '现在有什么在内存或磁盘里。' : 'What is in memory or saved right now.' },
   // not by a tap: it is the last in the list, and one tap too many would wipe everything
     { say: zh ? '忘掉一切' : 'Forget everything', about: zh ? '清除对话、计时和清单。' : 'Clears the conversation, timers and lists.',
       lines: zh ? ['说出“忘掉一切”，对话、计时和清单马上清除。', '只想换个话题？说“新对话”。'] : ['Say "forget everything", and the conversation, the timer and the list are gone at once.', 'Only a new subject? Say "new conversation".'] });
-  return GROUPS.map(({ id, words }) => ({ id, title: words[zh ? 'zh' : 'en'], items: groups.get(id) })).filter((g) => g.items.length);
+  return GROUPS.map(({ id, icon, words }) => { const [title, about] = words[zh ? 'zh' : 'en']; return { id, icon, title, about, items: groups.get(id) }; }).filter((g) => g.items.length);
 }
 /** The same without the groups. */
 export const helpItems = (ctx, features) => helpGroups(ctx, features).flatMap((g) => g.items);

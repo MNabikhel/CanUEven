@@ -15,7 +15,8 @@
 //                     ("Remember that ..."). about: { en, zh }, one line on what it does. Leave out what
 //                     these settings can't do. lines: { en: [], zh: [] }, what a tap shows instead of asking. May be left out.
 //   group             under which heading of help they stand: an id of GROUPS in glasses/sayings.js. One sentence
-//                     can have a group of its own. Without one: "More"
+//                     can have a group of its own. Without one: with the questions
+//   lacks(ctx)        the ids of its examples in glasses/sayings.js that cannot be used yet, such as with nothing connected
 //   ready(ctx)        false while these settings switch it off: then "help" leaves its sentences out
 //   claims(text, ctx) true when a sentence that touch.mjs would answer is meant for this feature after all
 //   onDisplay(text, ctx)  true when a sentence is a command for what is on the display now ("continue" on a step):

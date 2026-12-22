@@ -76,7 +76,7 @@
      part that scrolls, and in a narrow window below the whole menu, which was then out of sight. With
      this much room asked for above it, the scroll ends at the very top. */
   .screen { max-width: 940px; scroll-margin-top: 100vh; }
-  #settings, #things, #apps, #connectors { max-width: 720px; }
+  #settings, #things, #connectors { max-width: 720px; }
   h1 { font: 650 34px/1.12 var(--display); margin: 0 0 8px; letter-spacing: -.022em; text-wrap: balance; }
   h1.bad { color: var(--stop); }
   .lead { color: var(--soft); font-size: 17px; margin: 0 0 28px; max-width: 58ch; overflow-wrap: anywhere; }
@@ -108,7 +108,7 @@
   button.plain { background: var(--calm); color: var(--ink); }
   button.plain:hover { background: var(--calm-over); }
   /* while something on Home needs putting right, the button that does it is the only dark one */
-  #home:has(.checks .bad) .buttons .act { background: var(--calm); color: var(--ink); }
+  #home:has(.checks .bad, #where-from:not([hidden])) .cols .buttons .act { background: var(--calm); color: var(--ink); }
   button:active { transform: translateY(1px); }
   button:disabled { opacity: .5; cursor: default; transform: none; }
   button.link { font: inherit; cursor: pointer; padding: 0; border: 0; background: none; color: var(--go); text-decoration: underline; }
@@ -180,7 +180,10 @@
   .langs { display: flex; gap: 8px; margin: -10px 0 26px; }
   .langs button[aria-pressed="true"] { background: var(--press); color: var(--on-press); }
   .kind { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 5fr); gap: 6px 36px; padding: 24px 0; border-top: 1px solid var(--line); }
-  .kind h2 { margin: 7px 0 4px; }
+  .kind h3 { margin: 7px 0 4px; font-size: 17px; }
+  h2.group { font: 650 26px/1.2 var(--display); letter-spacing: -.015em; margin: 44px 0 14px; }
+  #sayings-list > h2.group:first-child { margin-top: 0; }
+  .kind > .link { justify-self: start; }
   .kind .help { margin: 0; }
   .kind ul { list-style: none; margin: 0; padding: 0; }
   .kind li { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 6px 0; }
@@ -200,22 +203,57 @@
   .apps .failed .detail, .apps .detail.bad { color: var(--stop); }
   .apps .row-buttons { grid-column: 2; grid-row: 1 / span 2; display: flex; gap: 8px; }
   button.small { min-height: 36px; padding: 5px 14px; font-size: 14px; }
-  .own-field, .own-preview { grid-column: 1 / -1; margin: 10px 0 0; }
+  .own-field { grid-column: 1 / -1; margin: 10px 0 0; }
   .own-field label.field { margin-top: 0; }
-  .own-shots { display: flex; flex-wrap: wrap; gap: 10px; }
-  .own-picture { width: min(100%, 320px); height: auto; aspect-ratio: 2; border-radius: 16px; background: #000; color: var(--lens); }
+  /* a card: how it looks on the glasses, its name, one line, and what can be done with it */
+  .cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 232px), 1fr)); gap: 28px 20px; }
+  .cards:empty { display: none; }
+  h3.part { font-size: 17px; margin: 34px 0 14px; }
+  .cards li { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+  .cards .title { font-weight: 650; overflow-wrap: anywhere; margin-top: 6px; }
+  .cards .detail { color: var(--soft); font-size: 14px; overflow-wrap: anywhere; }
+  .cards .detail.bad { color: var(--stop); }
+  .cards .need { font-size: 13px; color: var(--soft); }
+  .cards .row-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 6px; }
+  .cards .quiet { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 14px; padding-top: 2px; }
+  .cards .quiet button { min-height: 28px; }
+  /* a card in which something is asked or written takes the whole row */
+  .cards li.wide { grid-column: 1 / -1; }
+  .cards .own-field { width: 100%; }
+  .now-list { margin-top: 18px; grid-template-columns: minmax(0, 1fr); padding: 18px; border-radius: 14px; background: var(--paper); }
+  .own-shots { display: flex; flex-wrap: wrap; gap: 10px; width: 100%; }
+  /* black around the drawing, as on Try it: on the glasses nothing stands at an edge. The drawing itself stays two to one */
+  .own-picture { --rim: 12px; box-sizing: content-box; width: calc(100% - 2 * var(--rim)); height: auto; aspect-ratio: 2; padding: var(--rim); border-radius: 16px; background: #000; color: var(--lens); }
+  .own-shots .own-lens { width: min(100%, 344px); }
+  .own-shots .own-picture { width: min(100% - 2 * var(--rim), 320px); }
   .display.drawn #lens { position: absolute; width: 1px; height: 1px; min-height: 0; overflow: hidden; clip-path: inset(50%); }
   #lens-picture { display: block; width: min(100%, 576px); height: auto; aspect-ratio: 2; margin: 0 auto; color: var(--lens); }
   #lens-picture[hidden] { display: none; }
-  .own-lens { margin: 0; width: fit-content; min-width: min(100%, 320px); max-width: 100%; padding: 12px 18px; border-radius: 16px; background: #000; color: var(--lens); font: 15px/1.4 var(--ui); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .own-lens { margin: 0; width: 100%; padding: 12px 18px; border-radius: 16px; background: #000; color: var(--lens); font: 15px/1.4 var(--ui); white-space: pre-wrap; overflow-wrap: anywhere; }
   .ideas { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 8px; }
   .ideas button { text-align: left; }
+  /* Home: the wish for an app, and how some look */
+  #home-build { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 16px 28px; align-items: center; margin-bottom: 28px; }
+  #home-build h2 { margin-bottom: 10px; }
+  .home-apps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .home-apps:empty { display: none; }
+  .home-apps button { all: unset; cursor: pointer; display: block; font-size: 13px; font-weight: 600; text-align: center; }
+  .home-apps button:focus-visible { outline: 3px solid var(--ring); outline-offset: 3px; border-radius: 12px; }
+  .home-apps .own-picture { --rim: 7px; display: block; border-radius: 12px; margin-bottom: 4px; }
+  .use { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; margin-top: 16px; }
+  .use .own-picture { --rim: 7px; width: 162px; border-radius: 12px; }
+  .use .buttons { margin: 0; }
+  #things-parts .buttons .help { margin: 0; align-self: center; }
+  #build-line { max-width: none; }
+  #where-from { margin-bottom: 28px; }
+  .ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 28px 40px; }
+  .ways .steps { margin: 12px 0 0; }
+  details.more { margin-top: 4px; border-top: 0; padding-top: 0; }
   .facts { margin: 14px 0 0; }
   .facts dt { font-weight: 600; }
   .facts dd { margin: 0 0 10px; color: var(--soft); font-size: 14px; max-width: 64ch; }
   .player-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
   .player-head h2 { margin: 0; overflow-wrap: anywhere; }
-  #apps:has(#player:not([hidden])) { max-width: 940px; }
   #frame-holder iframe { display: block; width: 100%; aspect-ratio: 16 / 10; max-height: 68vh; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
   .ask.wide { max-width: none; }
   .ask button { flex: none; white-space: nowrap; }
@@ -234,7 +272,7 @@
     .rail button.go[aria-current="page"]:focus-visible, .langs button[aria-pressed="true"]:focus-visible { outline: 4px solid CanvasText; outline-offset: 2px; }
   }
 
-  @media (max-width: 980px) { .cols { grid-template-columns: 1fr; gap: 28px; } }
+  @media (max-width: 980px) { .cols, #home-build { grid-template-columns: 1fr; } .cols { gap: 28px; } }
   @media (max-width: 760px) {
     body { grid-template-columns: 1fr; }
     .rail { min-height: 0; flex-direction: row; flex-wrap: wrap; align-items: center; padding: 14px 16px 12px; border-right: 0; border-bottom: 1px solid var(--line); overflow: visible; }
@@ -281,7 +319,7 @@
 <body>
 <nav class="rail" aria-label="Menu">
   <div class="name">CanUEven</div>
-  <div class="what">Answers for Even G2 glasses</div>
+  <div class="what">Answers and your own apps for Even G2 glasses</div>
   <button class="go" data-go="home" aria-current="page">Home<span class="dot" id="dot-home" role="img" aria-label="checking"></span></button>
   <button class="go" data-go="sayings">What to say</button>
   <button class="go" data-go="try">Try it<span class="news" id="try-news" hidden>new</span></button>
@@ -297,7 +335,30 @@
   <!-- ================= Home: is it ready, and the code for the phone ================= -->
   <section class="screen" id="home">
     <h1 id="headline" aria-live="polite">Starting...</h1>
-    <p class="lead" id="lead">Checking the model and speech-to-text.</p>
+    <p class="lead" id="lead">Checking the model and the hearing.</p>
+    <!-- LM Studio is nowhere on this computer: where the answers come from is a choice, not a fault -->
+    <div class="box" id="where-from" hidden>
+      <div class="ways">
+        <div>
+          <h2>Free and private</h2>
+          <p class="now">The AI runs on this computer, in a free program called LM Studio. Nothing you ask leaves it.</p>
+          <ol class="steps"><li><span>Get it from <a href="https://lmstudio.ai/" target="_blank" rel="noopener">lmstudio.ai</a> and install it.</span></li><li><span>Open it once.</span></li><li><span>Come back here. This screen notices it, and says what is next.</span></li></ol>
+        </div>
+        <div>
+          <h2>Claude or ChatGPT, with your own key</h2>
+          <p class="now">Works at once and needs no strong computer. Your questions go to Anthropic or OpenAI, and the company charges your account for each one.</p>
+          <div class="buttons"><button class="plain" id="use-cloud">Use Claude or ChatGPT</button></div>
+        </div>
+      </div>
+    </div>
+    <div class="box" id="home-build" hidden>
+      <div>
+        <h2><label for="home-want">What app do you want on your glasses?</label></h2>
+        <div class="ask wide" style="margin-top:0"><input type="text" id="home-want" maxlength="600" placeholder="An app that counts my push-ups" autocomplete="off"><button class="act" id="home-build-go">Build it</button></div>
+        <p class="help"><button class="link" id="home-connect" data-go="connectors">Connect your calendar or to-do list</button></p>
+      </div>
+      <div class="home-apps" id="home-apps"></div>
+    </div>
     <div class="cols">
       <div>
         <div class="box">
@@ -307,7 +368,7 @@
               <span class="fix" id="fix-llm" hidden><button class="plain" id="start-lm">Start LM Studio's server</button></span>
               <span class="fix" id="fix-model" hidden><button class="act" id="get-model"></button>
                 <span class="help" id="get-model-help" style="display:block; margin-top:8px"></span></span></li>
-            <li id="c-stt"><span class="mark"></span><span class="title">Speech-to-text</span><span class="detail">Checking...</span></li>
+            <li id="c-stt"><span class="mark"></span><span class="title">Hearing</span><span class="detail">Checking...</span></li>
             <li id="c-workiq" hidden><span class="mark"></span><span class="title">Work IQ</span><span class="detail"></span></li>
             <li id="c-phone"><span class="mark"></span><span class="title">Phone</span><span class="detail">Not connected yet. Scan the code with the Even app.</span></li>
           </ul>
@@ -361,7 +422,7 @@
     </div>
     <div id="sayings-list"></div>
     <div class="kind">
-      <h2>With the touchpad</h2>
+      <h3>With the touchpad</h3>
       <dl class="touch">
         <dt>Tap</dt><dd>Talk. Tap again to send.</dd>
         <dt>Swipe</dt><dd>Move in a list or a quiz. "Up" and "Down" on the glasses mean a swipe that way.</dd>
@@ -401,8 +462,8 @@
   <!-- ================= Apps: small apps and games the AI builds ================= -->
   <section class="screen" id="apps" hidden>
     <h1 tabindex="-1">Apps</h1>
-    <p class="lead">Say what you want, and the AI builds an app for your glasses. You can also say it to the glasses:
-      <q>make me an app that counts my push-ups</q>.</p>
+    <p class="lead">Say what you want, and the AI builds an app for your glasses. You can also say it to the glasses: “Make me an app that counts my push-ups”.</p>
+    <div class="langs" role="group" aria-label="Language of this screen"><button class="plain small" id="apps-en" aria-pressed="true" lang="en">English</button><button class="plain small" id="apps-zh" aria-pressed="false" lang="zh">中文</button></div>
 
     <div class="box" id="player" hidden>
       <div class="player-head">
@@ -419,56 +480,31 @@
         <button class="plain" id="app-change-go">Change it</button>
       </div>
       <div class="buttons" id="player-undo-row" hidden><button class="plain small" id="player-undo">Undo the last change</button></div>
-      <p class="help">Click inside the app before using the keyboard. It runs in a locked box: it can't use the internet, and can't see
-        your files, your settings or anything else on this computer.</p>
-    </div>
-
-    <div class="box">
-      <h2>Build something new</h2>
-      <div class="ask wide" style="margin-top:0">
-        <input type="text" id="app-want" maxlength="600" placeholder="An app that counts my push-ups" autocomplete="off" aria-label="What to build">
-      </div>
-      <div class="buttons" style="margin-top:12px">
-        <button class="act" id="app-build-glasses">Build it for the glasses</button>
-        <button class="plain" id="app-build">Build it as a page here</button>
-      </div>
-      <p class="help">A page here is for games that move, drawing, and anything that needs a keyboard or a big screen.</p>
-      <p class="help" id="app-help"></p>
-      <p class="help" id="build-hint" hidden>For the best apps, use a frontier model from Anthropic or OpenAI. <button class="plain small" type="button" id="build-hint-go">What it costs, and what leaves this computer</button></p>
-      <p class="note" id="app-note" hidden></p>
-      <details id="app-ideas-box"><summary>Ideas to start from</summary><ul class="ideas" id="app-ideas"></ul></details>
-    </div>
-
-    <div class="box">
-      <h2>Apps on your glasses</h2>
-      <ul class="apps" id="own-list"></ul>
-      <p class="help" id="own-none" style="margin:0">Nothing has been built yet.</p>
-      <div class="buttons" id="own-back" hidden><button class="plain small">Bring back the apps that came with CanUEven</button></div>
-    </div>
-
-    <div class="box">
-      <h2>Pages on this computer</h2>
-      <ul class="apps" id="app-list"></ul>
-      <p class="help" id="app-none" style="margin:0">Nothing has been built yet.</p>
+      <p class="help">Click inside the app before using the keyboard. It runs in a locked box: it can't use the internet, and can't see your files, your settings or anything else on this computer.</p>
     </div>
 
     <div class="box" id="build-box">
-      <h2>The model that builds</h2>
-      <p style="margin:0" id="build-now"></p>
-      <p class="warn" id="build-problem" hidden></p>
-      <div id="build-advice">
-        <h3 id="build-title"></h3>
-        <p style="margin:0" id="build-why"></p>
-        <dl class="facts" id="build-points"></dl>
-        <p class="help" id="build-local"></p>
+      <h2>Build something new</h2>
+      <div class="warn" id="build-none" style="margin-bottom:14px" hidden>
+        <b>No model is running, so nothing can be built yet.</b>
+        <div class="buttons"><button class="plain small" type="button" id="build-start">Start LM Studio's server</button><button class="plain small" type="button" id="build-get" hidden>Get LM Studio</button><button class="plain small" type="button" id="build-use-cloud">Use Claude or GPT</button></div>
+        <p class="note bad" id="build-start-note" hidden></p>
       </div>
-      <div class="buttons"><button class="plain" id="build-choose">Choose the model that builds</button></div>
+      <div class="ask wide" style="margin-top:0">
+        <input type="text" id="app-want" maxlength="600" placeholder="An app that counts my push-ups" autocomplete="off" aria-label="What to build">
+        <button class="act" id="app-build-glasses">Build it</button>
+      </div>
+      <p class="help"><button class="link" id="app-build">I want it on this computer instead</button></p>
+      <p class="help" id="build-line"><span id="build-now"></span> <span id="build-hint"></span> <button class="link" type="button" id="build-choose" aria-expanded="false" aria-controls="build-form">Choose</button></p>
+      <p class="warn" id="build-problem" hidden></p>
       <div id="build-form" hidden>
+        <dl class="facts" id="build-short"><dt>What it costs</dt><dd id="build-costs"></dd><dt>What leaves this computer</dt><dd id="build-leaves"></dd></dl>
+        <details><summary>More</summary><dl class="facts" id="build-points"></dl></details>
         <div class="choices" role="radiogroup" aria-label="The model that builds" style="margin-top:16px">
           <label class="choice"><input type="radio" name="build" value=""><b>The model that answers my questions</b><span>Whatever is chosen in Settings.</span></label>
           <label class="choice"><input type="radio" name="build" value="lmstudio"><b>LM Studio on this computer</b><span>Private and at no charge. Best for simple apps.</span></label>
-          <label class="choice cloud"><input type="radio" name="build" value="anthropic"><b>Claude (Anthropic)</b><span>A frontier model. Needs your own Anthropic API key.</span></label>
-          <label class="choice cloud"><input type="radio" name="build" value="openai"><b>GPT (OpenAI)</b><span>A frontier model. Needs your own OpenAI API key.</span></label>
+          <label class="choice cloud"><input type="radio" name="build" value="anthropic"><b>Claude (Anthropic)</b><span>One of the strongest models. Needs your own Anthropic API key.</span></label>
+          <label class="choice cloud"><input type="radio" name="build" value="openai"><b>GPT (OpenAI)</b><span>One of the strongest models. Needs your own OpenAI API key.</span></label>
         </div>
         <div id="build-cloud" hidden>
           <label class="field" for="build-key">API key</label>
@@ -483,6 +519,29 @@
         <p class="note" id="build-note" role="status" hidden></p>
         <div class="buttons"><button class="act" id="build-save">Save</button><button class="plain" id="build-cancel">Cancel</button></div>
       </div>
+      <p class="note" id="app-note" hidden></p>
+      <ul class="cards now-list" id="app-now"></ul>
+      <details id="app-ideas-box"><summary>Ideas to start from</summary><ul class="ideas" id="app-ideas"></ul></details>
+    </div>
+
+    <div class="box" id="own-box" hidden>
+      <h2>Made by you</h2>
+      <ul class="cards" id="own-list"></ul>
+    </div>
+
+    <div class="box">
+      <h2>Came with CanUEven</h2>
+      <ul class="cards" id="came-list"></ul>
+      <h3 class="part" id="fun-head" hidden>With friends, and for fun</h3>
+      <ul class="cards" id="fun-list"></ul>
+      <div class="buttons" id="own-back" hidden><button class="plain small">Bring back the ones you put away</button></div>
+    </div>
+
+    <div class="box">
+      <h2>Games and apps for this computer</h2>
+      <p class="help" style="margin:0 0 12px">For games that move, drawing, and anything that needs a keyboard or a big screen.</p>
+      <ul class="apps" id="app-list"></ul>
+      <p class="help" id="app-none" style="margin:0">Nothing has been built yet.</p>
     </div>
   </section>
 
@@ -523,7 +582,7 @@
           <ul class="checks" id="lm-checks" aria-labelledby="lm-head">
             <li id="lm-server"><span class="mark"></span><span class="title">Server</span><span class="detail">Checking...</span>
               <span class="fix" id="lm-server-fix" hidden><button class="plain small" type="button" id="lm-start">Start LM Studio's server</button></span></li>
-            <li id="lm-key"><span class="mark"></span><span class="title">API token</span><span class="detail">Checking...</span></li>
+            <li id="lm-key" hidden><span class="mark"></span><span class="title">API token</span><span class="detail">Checking...</span></li>
             <li id="lm-model"><span class="mark"></span><span class="title">Model in memory</span><span class="detail">Checking...</span>
               <span class="fix" id="lm-model-fix" hidden><button class="plain small" type="button" id="lm-do"></button></span></li>
           </ul>
@@ -552,6 +611,12 @@
           <input type="text" id="model-name" spellcheck="false" aria-label="The model's name" placeholder="The model's name, as the service writes it" hidden>
           <p class="help" id="cloud-model-help"></p>
         </div>
+      </div>
+
+      <div class="box">
+        <h2>The model that builds apps</h2>
+        <p class="now" id="settings-build"></p>
+        <div class="buttons"><button class="plain" type="button" id="settings-build-go">Choose the model that builds apps</button></div>
       </div>
 
       <div class="box" id="workiq-box">
@@ -614,10 +679,12 @@ npx -y @microsoft/workiq ask -q "When is my next meeting?"</pre>
         </div>
         <label class="tick" style="margin-top:16px"><input type="checkbox" id="better-hearing" aria-describedby="better-note">
           <span>Hears better (new)
-            <span class="help" style="display:block">Makes fewer mistakes, above all in Mandarin and where it is noisy, and has the text ready sooner. Your words also show on the glasses while you speak: for that, the sound goes to this computer as you speak, not only when you send the question. It hears English, Mandarin, Cantonese, Japanese and Korean.</span></span></label>
-        <p class="help">When you save this, about 243 MB are downloaded once from huggingface.co. Until that is done, CanUEven goes on hearing as before. Untick it to go back.
-          The speech model is SenseVoice Small, made by FunAudioLLM (Alibaba Group) and prepared by istupakov. It has <a href="https://github.com/modelscope/FunASR/blob/main/MODEL_LICENSE" target="_blank" rel="noopener">its own licence</a>, which says that it is "for reference and learning purposes only". Read it before you choose this for work.
-          <a href="https://huggingface.co/FunAudioLLM/SenseVoiceSmall" target="_blank" rel="noopener">About the model</a>, <a href="https://huggingface.co/istupakov/sensevoice-small-onnx" target="_blank" rel="noopener">the files that are downloaded</a>.</p>
+            <span class="help" style="display:block">Makes fewer mistakes, above all in Mandarin and where it is noisy, and has the text ready sooner. Your words show on the glasses while you speak.</span></span></label>
+        <p class="help">Saving this downloads about 243 MB, once. The speech model has a licence of its own: for learning only. Read it before you use this for work.</p>
+        <details class="more"><summary>More about this</summary>
+          <p class="help">Your words also show on the glasses while you speak: for that, the sound goes to this computer as you speak, not only when you send the question. It hears English, Mandarin, Cantonese, Japanese and Korean. Until the download is done, CanUEven goes on hearing as before. Untick the box to go back.</p>
+          <p class="help">The speech model is SenseVoice Small, made by FunAudioLLM (Alibaba Group) and prepared by istupakov. It has <a href="https://github.com/modelscope/FunASR/blob/main/MODEL_LICENSE" target="_blank" rel="noopener">its own licence</a>, which says that it is "for reference and learning purposes only". It is downloaded from huggingface.co.
+            <a href="https://huggingface.co/FunAudioLLM/SenseVoiceSmall" target="_blank" rel="noopener">About the model</a>, <a href="https://huggingface.co/istupakov/sensevoice-small-onnx" target="_blank" rel="noopener">the files that are downloaded</a>.</p></details>
         <p class="note" id="better-note" role="status" hidden></p>
         <label class="tick" style="margin-top:16px"><input type="checkbox" id="after-pause" aria-describedby="after-pause-note">
           <span>Send the question by itself when I stop speaking

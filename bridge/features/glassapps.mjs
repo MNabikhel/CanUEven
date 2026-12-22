@@ -91,7 +91,7 @@ export function appWish(text, apps, { heard = false } = {}) {
 // ---- answers --------------------------------------------------------------------------------------
 const deletions = new Map();               // ticket -> { id, until }: a tap on "Delete ...?" is the yes for that one
 const opened = new Map();                  // id -> when, since CanUEven started: the last used comes first in the list
-const listed = async (apps, ctx) => (await Promise.all(apps.filter((a) => !a.broken).map((a) => inWords(a, ctx.lang, ctx.script)))).sort((a, b) => (opened.get(b.id) ?? 0) - (opened.get(a.id) ?? 0)).map(({ id, name, about }) => ({ id, name, about }));
+const listed = async (apps, ctx) => (await Promise.all(apps.filter((a) => !a.broken).map((a) => inWords(a, ctx.lang, ctx.script)))).sort((a, b) => Boolean(a.fun) - Boolean(b.fun) || (opened.get(b.id) ?? 0) - (opened.get(a.id) ?? 0)).map(({ id, name, about }) => ({ id, name, about }));
 const need = (body) => (body && typeof body === 'object' && !Buffer.isBuffer(body) ? body : {});
 const langOf = (v) => (['zh', 'zh-Hant'].includes(v) ? v : 'en');
 /** What an app works with stays when the request that opened it is over, and has the settings as they are now. */

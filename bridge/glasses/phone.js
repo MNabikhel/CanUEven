@@ -1,0 +1,82 @@
+// The phone page in Chinese, and the choice between the two languages. The page's own script writes English and
+// reads some of it back, so its status line stays as it is, out of sight, and its Chinese stands beside it. What
+// the glasses show is not touched: that is in the language of the question.
+import { wordsIn, pageLanguage, keepLanguage, inPlace } from './language.js';
+
+const NO_COMPUTER = "Can't reach the computer. Is the app running there, and is the phone on the same Wi-Fi?";
+export const ZH = {
+  'What the glasses show:': '眼镜上显示的内容：', 'The answer appears here, as it would on the glasses:': '答案会显示在这里，和眼镜上一样：',
+  'CanUEven (cloud AI)': 'CanUEven（云端 AI）', 'CanUEven (local AI)': 'CanUEven（本机 AI）', 'CanUEven (local AI with Work IQ)': 'CanUEven（本机 AI 加 Work IQ）',
+  // the buttons
+  More: '更多', Shorter: '短一点', 'Explain simply': '说简单点', 'In Mandarin': '用中文', 'In English': '用英文', "That's not what I said": '我说的不是这个', 'New conversation': '新对话',
+  'The answer': '答案', 'The tool on the glasses': '眼镜上的工具', 'Language of this page': '这个页面的语言',
+  'Swipe up': '上滑', Tap: '轻点', 'Swipe down': '下滑', 'Double tap': '点两下',
+  'Talk (tap again to send)': '说话（再轻点一下发送）', 'Listening. Tap to send': '正在听。轻点发送', Stop: '停止',
+  'Type a question': '输入问题', 'Your question': '你的问题', Ask: '提问',
+  'Take or choose a picture': '拍照或选图片', 'Another picture': '换一张图片', 'Forget this picture': '不再用这张图片', 'The picture your questions are about': '你的提问所指的图片',
+  // the touchpad
+  "On the glasses' touchpad": '眼镜的触控板', 'Talk. Tap again to send.': '说话。再轻点一下发送。', Hold: '按住', 'Talk while you hold. Let go to send.': '按住说话，松开发送。',
+  Swipe: '滑动', 'Turn the page of an answer. On its last page: hear more. Move in a list or a quiz.': '翻页。在最后一页：听更多。在列表或测验里移动。',
+  'Turn the page of an answer. On its last page: hear more. Move in a list or a quiz. "Up" and "Down" on the glasses mean a swipe that way.': '翻页。在最后一页：听更多。在列表或测验里移动。眼镜上写的“上滑”和“下滑”，就是往那个方向滑。',
+  'Tap, then hold': '轻点，再按住', 'The menu: make the answer shorter, simpler or Mandarin.': '菜单：让答案短一点、简单一点，或者用中文。', 'Close what is open, or leave the app.': '关闭打开的内容，或离开应用。',
+  // what is running
+  'What is running': '运行情况', 'Model: checking...': '模型：正在检查……', 'Speech-to-text: checking...': '听写：正在检查……', 'Glasses: checking...': '眼镜：正在检查……',
+  'Speech-to-text: ready': '听写：已就绪', 'Speech-to-text: unknown': '听写：不清楚', 'Glasses: connected': '眼镜：已连接',
+  'Glasses: the Even app is open, but the glasses did not take the page. Check in the Even app that the glasses are connected, then scan the code again.': '眼镜：Even 应用开着，但眼镜没有显示这个页面。请在 Even 应用里确认眼镜已连接，再扫一次二维码。',
+  'Glasses: not connected. This is an ordinary browser, which is fine for a test. For the glasses, scan the QR code that the app on the computer shows, with the Even app.': '眼镜：未连接。这是普通浏览器，用来试一试没问题。要用眼镜，请用 Even 应用扫描电脑上显示的二维码。',
+  'Work IQ is on. Answers can hold company information from Microsoft 365. Each one ends with "(from Work IQ)" or "(not from Work IQ)".': 'Work IQ 已打开。答案里可能有来自 Microsoft 365 的公司内容。每个答案的结尾都会注明是否来自 Work IQ。',
+  // the line that says how it goes
+  'Starting...': '正在启动……', 'Ready.': '已就绪。', 'Listening.': '正在听。', 'Listening. Tap again to send.': '正在听。再轻点一下发送。', 'Listening. Let go to send.': '正在听。松开发送。',
+  'Sending your question...': '正在发送你的问题……', 'Asking the model...': '正在问模型……', 'Answered.': '已回答。', 'Closed.': '已关闭。', 'New conversation.': '新对话。', 'Stopped.': '已停止。',
+  'Local AI ready.': '本机 AI 已就绪。', 'Cloud AI ready.': '云端 AI 已就绪。', 'Local AI with Work IQ ready.': '本机 AI 和 Work IQ 已就绪。',
+  'The glasses are not being worn. Tap once more to talk anyway.': '眼镜没有戴上。再轻点一下仍然可以说话。', 'You can ask your typed question now.': '现在可以提交你输入的问题了。',
+  'The microphone went off because the time for speaking was up. What it heard was not sent. Tap to talk again.': '说话时间到了，麦克风已关闭。听到的内容没有发送。轻点重新说。',
+  'That was too short. Hold the touchpad, speak, then let go.': '时间太短了。请按住触控板，说完再松开。', 'Voice needs the glasses or the simulator. Type a question instead.': '说话需要眼镜或模拟器。请改为输入问题。',
+  "The microphone didn't start. Check the microphone permission in the Even app, then tap to try again.": '麦克风没有打开。请在 Even 应用里检查麦克风权限，再轻点一下重试。',
+  'The glasses did not show that the microphone was on, so it was switched off. Nothing was sent. Tap to try again.': '眼镜没有显示麦克风已打开，所以已把它关闭。什么都没有发送。轻点重试。',
+  'Wait a moment, then try again.': '请稍等，然后再试。', 'The microphone is on. Tap "Listening. Tap to send" or the glasses to send what you said first, then ask your typed question.': '麦克风开着。请先点“正在听。轻点发送”或眼镜，把说的话发出去，再提交输入的问题。',
+  'The microphone is starting. Wait until the button says Listening, speak, then tap it to send; ask your typed question after that.': '麦克风正在打开。等按钮显示“正在听”后再说话，轻点发送，然后再提交输入的问题。',
+  'Put your question right, then press Ask.': '请改好问题，再按“提问”。', 'Recording stopped. Tap to talk.': '录音已停止。轻点说话。',
+  'The glasses are out of reach, so the recording was stopped and thrown away.': '眼镜离得太远，录音已停止并丢弃。', 'The glasses were taken off, so the recording was stopped and thrown away.': '眼镜已摘下，录音已停止并丢弃。',
+  // what can be wrong
+  [NO_COMPUTER]: '连不上电脑。CanUEven 在电脑上开着吗？手机连的是同一个 Wi-Fi 吗？', "Can't reach the computer.": '连不上电脑。', 'The bridge key is wrong or old. Scan the QR code again.': '密钥不对或已过期。请再扫一次二维码。',
+  'The computer took too long to answer. It may still be loading the model.': '电脑太久没有回答。它可能还在载入模型。', 'The connection to the computer was lost. Try again.': '和电脑的连接断开了。请再试一次。',
+  'Work IQ is on, and this connection is not encrypted. In CanUEven on the computer, open Home and scan the code again.': 'Work IQ 开着，但这个连接没有加密。请在电脑上的 CanUEven 里打开 Home，再扫一次二维码。',
+  "LM Studio's server isn't answering on the computer. Press Start LM Studio's server on CanUEven's Home screen, or open LM Studio and switch the server on in its Developer tab.": '电脑上的 LM Studio 服务器没有回应。请在 CanUEven 的 Home 页按 Start LM Studio’s server，或者打开 LM Studio，在 Developer 页里打开服务器。',
+};
+/** Lines that come with something in them already. */
+export const FORMS = {
+  'Model: {m} (cloud: {c})': '模型：{m}（云端：{c}）', 'Model: {m}': '模型：{m}', 'Speech-to-text: {m}': '听写：{m}', 'Not ready: {why}': '还没有就绪：{why}', 'The bridge answered {n}.': '电脑回答了 {n}。请再试一次。',
+  "Cloud model in use. Every question and answer is sent to {c} over the internet. Don't use it for company or confidential information unless that is approved. Speech is still turned into text on the computer.": '正在使用云端模型。每个问题和答案都会通过互联网发送给 {c}。未经批准，请不要用于公司或机密内容。语音仍在这台电脑上转成文字。',
+};
+
+/** The parts of the page whose words are the page's own. Not the lens, what is typed, or the examples (look.js). */
+const PARTS = ['title', 'hint', 'cloud', 'answer-row', 'tool-row', 'talk-row', 'q', 's', 'photo-row', 'photo-small', 'touch', 'running', 'langs'];
+function start() {
+  const $ = (id) => document.getElementById(id), shown = document.createElement('p');
+  let t = (text) => text, lang = 'en';
+  shown.id = 'st-zh'; shown.hidden = true; $('st').after(shown);
+  const status = () => { const zh = lang !== 'en'; $('st').hidden = zh; shown.hidden = !zh; if (zh) shown.textContent = t($('st').textContent); };
+  function draw() {
+    lang = pageLanguage(); t = wordsIn(lang, ZH, FORMS);
+    document.documentElement.lang = lang === 'zh' ? 'zh-Hans' : lang;
+    for (const id of PARTS) inPlace($(id), t);
+    $('lang-en').setAttribute('aria-pressed', String(lang === 'en')); $('lang-zh').setAttribute('aria-pressed', String(lang !== 'en'));
+    status(); dispatchEvent(new Event('page-language'));
+  }
+  // what the page's script writes later is put in Chinese as it comes
+  const later = new MutationObserver((seen) => {
+    if (lang === 'en') return;
+    for (const m of seen) for (const n of m.type === 'attributes' ? [] : m.addedNodes.length ? m.addedNodes : [m.target]) {
+      if (n.nodeType === 3) inPlace(n, t);
+    }
+    inPlace($('q'), t);
+  });
+  for (const id of PARTS) later.observe($(id), { childList: true, subtree: true, attributes: true, attributeFilter: ['placeholder', 'aria-label'] });
+  new MutationObserver(status).observe($('st'), { childList: true });
+  new MutationObserver(() => { if (lang !== 'en' && Object.hasOwn(ZH, $('say').textContent)) $('say').textContent = t($('say').textContent); }).observe($('say'), { childList: true });
+  $('lang-en').onclick = () => { keepLanguage('en'); draw(); };
+  $('lang-zh').onclick = () => { keepLanguage('zh'); draw(); };
+  draw();
+}
+if (globalThis.document?.getElementById('lang-zh')) start();

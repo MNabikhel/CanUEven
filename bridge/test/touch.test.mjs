@@ -98,15 +98,17 @@ test('help is short enough to swipe through: the best first, nothing called "Mor
     for (const text of ['help', '帮助']) {
       const ctx = Object.assign(context(text), { folder }), ids = () => helpGroups(ctx).map((g) => g.id);
       fs.writeFileSync(path.join(folder, 'remembered.json'), JSON.stringify({ on: true, items: [] }));
-      assert.deepEqual(ids().slice(0, 2), ['apps', 'make']); assert.ok(ids().length <= 11 && !ids().includes('other'), ids().join());
-      for (const g of helpGroups(ctx)) assert.ok(g.items.length <= 7, `${g.id}: ${g.items.length}`);
+      assert.deepEqual(ids(), ['apps', 'mine', 'ask', 'time', 'learn', 'people', 'about']);
+      for (const g of helpGroups(ctx)) assert.ok(g.items.length <= 8, `${g.id}: ${g.items.length}`);
       // nothing is connected: how to do it, and no question that can not be answered yet
-      assert.ok(!ids().includes('connect')); assert.match(JSON.stringify(helpGroups(ctx).at(-1)), /Connectors/);
+      const mine = () => helpGroups(ctx)[1].items, has = () => mine().filter((i) => /calendar|to-do|我明天|待办/.test(i.say));
+      assert.equal(has().length, 0); assert.match(JSON.stringify(helpGroups(ctx).at(-1)), /Connectors/);
+      fs.writeFileSync(path.join(folder, 'remembered.json'), JSON.stringify({ on: false, items: [] })); assert.ok(!ids().includes('mine'), 'nothing of their own yet: no such group');
       const c = connectorsFor(folder), id = await c.addExample();
-      assert.equal(ids()[2], 'connect', 'then it comes right after the apps'); assert.doesNotMatch(JSON.stringify(helpGroups(ctx)), /Connectors/);
-      const asks = helpGroups(ctx)[2].items; assert.equal(asks.length, 2);
+      assert.equal(ids()[1], 'mine', 'then it comes right after the apps'); assert.doesNotMatch(JSON.stringify(helpGroups(ctx)), /Connectors/);
+      const asks = has(); assert.equal(asks.length, 2);
       for (const i of asks) assert.equal((await featureFor(i.say, { ...ctx, text: i.say }))?.feature.name, 'connect', i.say);
-      assert.ok(!helpGroups({ ...ctx, cfg: cfg({ workIq: {} }) }).some((g) => g.id === 'connect'), 'with Work IQ on, the calendar is a question for Work IQ');
+      assert.ok(!helpGroups({ ...ctx, cfg: cfg({ workIq: {} }) }).flatMap((g) => g.items).some((i) => /my calendar|我明天/.test(i.say)), 'with Work IQ on, the calendar is a question for Work IQ');
       c.remove(id);
     }
   } finally { fs.rmSync(folder, { recursive: true, force: true }); }

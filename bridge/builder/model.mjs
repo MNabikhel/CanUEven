@@ -1,7 +1,7 @@
 // The model that builds apps: a choice of its own, apart from the one that answers questions. Off
 // until the owner chooses: then apps are built by the model that answers questions, as always.
 //
-// The words that recommend a frontier model stand here once and are shown wherever it is offered.
+// The words that recommend one of the strongest models stand here once and are shown wherever it is offered.
 import { makeProvider } from '../providers.mjs';
 import { isLocalUrl, isLoopbackAddress } from '../lib.mjs';
 import { SERVICES, serviceOf } from '../settings.mjs';
@@ -19,6 +19,11 @@ const PRICES = {
 /** The one to start with, by each service's own published advice; the others are its next best for code.
  *  Only a name that is on the service's list for this key is offered. */
 const BEST = { anthropic: ['claude-opus-5-6', 'claude-opus-5-5', 'claude-sonnet-5-6'], openai: ['gpt-6.3-astra', 'gpt-6.2-sol'] };
+/** "claude-opus-5-6" as people know it: "Claude Opus 5.6". A name nobody here knows stays as it is. */
+export const nameOf = (model) => {
+  const claude = String(model ?? '').match(/^claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?:-\d{8})?$/), gpt = String(model ?? '').match(/^gpt-([\d.]+)(?:-([a-z]+))?$/), big = (w) => w[0].toUpperCase() + w.slice(1);
+  return claude ? `Claude ${big(claude[1])} ${claude[2]}${claude[3] ? `.${claude[3]}` : ''}` : gpt ? `GPT-${gpt[1]}${gpt[2] ? ` ${big(gpt[2])}` : ''}` : String(model ?? '');
+};
 export const usualBuilder = (service) => BEST[service]?.[0] ?? '';
 export const bestOf = (service, ids) => BEST[service]?.find((id) => ids.includes(id)) ?? '';
 
@@ -40,17 +45,24 @@ export function roughCost(service, model) {
   return low === null ? '' : high < 1 ? `${Math.max(1, Math.round(low * 100))} to ${Math.round(high * 100)} cents` : `${money(low)} to ${money(high)}`;
 }
 
-/** The recommendation: the same words wherever it is offered. */
+/** The recommendation: the same words wherever it is offered. Two short lines, and the rest under "More". */
+const SHOWN = (service) => `${roughCost(service, usualBuilder(service))} with ${nameOf(usualBuilder(service))}`;
+const cents = (service, model) => { const usd = ['low', 'high'].map((x) => priceOf(service, model, ONE_APP[x])); return usd.map((x) => Math.round(x * 100)); };
+const RANGE = ['anthropic', 'openai'].map((s) => cents(s, usualBuilder(s)));
+const LEAST = Math.min(...RANGE.map((r) => r[0])), MOST = Math.max(...RANGE.map((r) => r[1])), RANGE_TEXT = `${LEAST} to ${MOST} cents`;
 export const ADVICE = {
-  title: 'For the best apps, use a frontier model',
-  why: 'Claude from Anthropic and the GPT models from OpenAI write better code than a model that fits on most computers, so more apps work the first time.',
+  /** The least and the most an app costs with the two models that are recommended. */
+  range: RANGE_TEXT,
+  costs: `Roughly ${RANGE_TEXT} for each app and each change. The company charges your own API account.`,
+  leaves: "Your description of the app, its code, what went wrong when it was tried with made-up data, and what your connectors can do. Never what is in your calendar, mail or notes.",
   points: [
-    ['What leaves this computer', 'Your description of the app, the app\'s code, what went wrong in a trial run with made-up data, and the names and descriptions of what your connectors can do. Never what is in your calendar, mail or notes: the finished app runs here.'],
-    ['What it costs', `The company charges your own API account for each app and each change: roughly ${roughCost('anthropic', usualBuilder('anthropic'))} with ${usualBuilder('anthropic')}, or ${roughCost('openai', usualBuilder('openai'))} with ${usualBuilder('openai')}, by the prices of ${new Date(`${PRICED_ON}T12:00:00`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}. A ChatGPT or Claude subscription does not cover it.`],
-    ['What stays the same', 'The model that answers your questions does not change. If that is LM Studio on this computer, your questions stay on this computer.'],
+    ['Why', 'Claude from Anthropic and the GPT models from OpenAI write better code than a model that fits on most computers, so more apps work the first time.'],
+    ['Everything that leaves this computer', "Your description of the app, the app's code, what went wrong in a trial run with made-up data, and the names and descriptions of what your connectors can do. The finished app runs here."],
+    ['What it costs', `${SHOWN('anthropic')[0].toUpperCase()}${SHOWN('anthropic').slice(1)}, ${SHOWN('openai')}, by the prices of ${new Date(`${PRICED_ON}T12:00:00`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}. A ChatGPT or Claude subscription does not cover it.`],
+    ['Your questions', 'The model that answers your questions does not change. If that is LM Studio on this computer, your questions stay on this computer.'],
     ['What the company keeps', 'Anthropic and OpenAI both say they delete what an API account sends within about 30 days, with some exceptions, such as when the law requires them to keep it.'],
+    ['Or keep it all here', 'The model in LM Studio builds apps too, at no charge. It is slower on most computers, and simple apps work best.'],
   ],
-  local: 'You can also keep it all here: the model in LM Studio builds apps too, at no charge. It is slower on most computers, and simple apps work best.',
 };
 
 const fail = (message) => { throw Object.assign(new Error(message), { status: 400 }); };
@@ -100,9 +112,11 @@ export function makeBuilder(env, questions, { workIq = false } = {}) {
 /** What the screen Apps shows about it. No key, only whether one is saved. */
 export function builderView(env, builder) {
   const services = Object.fromEntries(['anthropic', 'openai'].map((id) => [id, {
-    company: SERVICES[id].company, usual: usualBuilder(id), key: Boolean(env[SERVICES[id].keyName]), cost: roughCost(id, usualBuilder(id)), costs: Object.fromEntries(Object.keys(PRICES[id]).map((m) => [m, roughCost(id, m)])), prices: PRICE_PAGES[id],
+    company: SERVICES[id].company, usual: usualBuilder(id), names: Object.fromEntries(Object.keys(PRICES[id]).map((m) => [m, nameOf(m)])), key: Boolean(env[SERVICES[id].keyName]), cost: roughCost(id, usualBuilder(id)), costs: Object.fromEntries(Object.keys(PRICES[id]).map((m) => [m, roughCost(id, m)])), prices: PRICE_PAGES[id],
   }]));
-  const model = builder.own ? env.BUILD_MODEL || usualBuilder(builder.service) : env.LLM_MODEL || '';
-  return { workIq: builder.workIq === true, chosen: chosen(env), own: builder.own, model, service: builder.service, company: SERVICES[builder.service]?.company ?? '', cloud: builder.provider.cloud,
+  // the model really in use: with none chosen, the one the service gives for questions
+  const cloud = builder.provider.cloud, model = builder.own ? env.BUILD_MODEL || usualBuilder(builder.service) : env.LLM_MODEL || (cloud ? SERVICES[builder.service]?.usual ?? '' : '');
+  const best = cloud ? usualBuilder(builder.service) : '', price = (m) => priceOf(builder.service, m, ONE_APP.high) ?? Infinity;
+  return { workIq: builder.workIq === true, chosen: chosen(env), own: builder.own, model, name: cloud ? nameOf(model) : model, better: best && best !== model && price(model) <= price(best) ? nameOf(best) : '', service: builder.service, company: SERVICES[builder.service]?.company ?? '', cloud, questionsCloud: SERVICES[serviceOf(env)]?.cloud === true,
     cost: roughCost(builder.service, model), problem: builder.problem, services, pricedOn: PRICED_ON, advice: ADVICE };
 }

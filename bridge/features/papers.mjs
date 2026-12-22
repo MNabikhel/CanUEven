@@ -383,7 +383,7 @@ export async function papersWant(text, ctx) {
 
 export default {
   name: 'papers',
-  group: 'kept',
+  group: 'mine',
   says: [
     { en: 'In my papers, when is the rent due?', zh: '在我的文件里，通知期是多久？', about: { en: 'Shows the sentence from the papers you added on My things.', zh: '显示你在 My things 里添加的文件中的原句。' } },
     { en: 'What papers do I have?', zh: '我有哪些文件？', command: true, about: { en: 'Lists the papers you added.', zh: '列出你添加的文件。' } },

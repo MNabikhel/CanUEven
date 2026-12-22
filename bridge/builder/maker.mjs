@@ -6,9 +6,10 @@
 import crypto from 'node:crypto';
 import { instructions, firstMessage, fixMessage, readReply, MAX_CODE } from './prompt.mjs';
 import { checkApp } from './check.mjs';
-import { costOf } from './model.mjs';
+import { costOf, nameOf } from './model.mjs';
 import { whoBuilds } from './stays.mjs';
 import { MAX_REQUEST } from '../apps.mjs';
+import { SERVICES } from '../settings.mjs';
 
 const CORRECTIONS = 3;                     // times the model may correct an app that does not work
 const MOST_JOBS = 3;                       // apps being made at the same time; they are made one after the other
@@ -18,6 +19,8 @@ const ANSWER_WITHIN = 90000;               // the glasses say every half minute 
 /** The same complaints as before, whatever numbers are in them, and none fewer. */
 const heads = (problems) => problems.map((p) => p.replace(/ Touches before it:.*$/s, '').replace(/\d+/g, ''));
 const same = (now, before) => Boolean(before) && now.length > 0 && now.length >= before.length && heads(now).every((h) => heads(before).includes(h));
+/** Nothing is wrong with the wish: no model is there to build it. */
+const NO_MODEL = new Set(['unreachable', 'token', 'no model', 'model gone']);
 const flat = (s) => String(s).replace(/\s+/g, ' ');
 const newId = () => crypto.randomBytes(6).toString('hex');
 const fail = (message, status = 400) => Object.assign(new Error(message), { status });
@@ -65,12 +68,14 @@ export function makeMaker({ store, runner, connected = async () => [], builder, 
     const job = { id: mine ? id : newId(), base: id, wish, lang, from, change: Boolean(mine), name: was?.name ?? '', state: 'building', step: 'waiting', round: 0, written: 0, thinking: 0,
       question: '', asked: null, error: '', cannot: false, startedAt: now(), began: 0, stop: new AbortController(), here: null,
       stays: stays === true || (id !== '' && store.stays(id)) };               // it goes to no cloud service (stays.mjs)
-    whoBuilds(job, builder());                                             // refuses when it has to stay here and there is no model here
+    goesTo(job, whoBuilds(job, builder()));                                // refuses when it has to stay here and there is no model here
     jobs.set(job.id, job); done.delete(job.id);
     if (unclear) { job.state = 'asking'; job.question = OPEN_QUESTION[lang] ?? OPEN_QUESTION.en; job.open = true; } else queue(job);
     return job;
   }
 
+  /** The company the wish is sent to, or '' while it stays here: said wherever it shows how far it is. */
+  function goesTo(job, who) { job.to = who.provider.cloud ? SERVICES[who.service]?.company ?? 'a cloud service' : ''; return who; }
   function queue(job) {
     job.state = 'building'; job.step = 'waiting';
     inTurn(() => make(job)).catch((e) => { failed(job, e); });
@@ -78,7 +83,7 @@ export function makeMaker({ store, runner, connected = async () => [], builder, 
   /** Why goes to the person. The log gets it only when questions are printed too: a service's error can quote the wish. */
   function failed(job, e) {
     if (job.stop.signal.aborted) return;
-    job.state = 'failed'; job.error = String(told(e));
+    job.state = 'failed'; job.error = String(told(e)); job.noModel = NO_MODEL.has(e.code);
     logOf(job, `glasses app not ${job.change ? 'changed' : 'built'}`, `| ${flat(job.error)}`);
   }
 
@@ -116,7 +121,7 @@ export function makeMaker({ store, runner, connected = async () => [], builder, 
     if (why === 'everything') { for (const id of [...jobs.keys()]) drop(id); done.clear(); undone.clear(); }
     if (why === 'everything' || why === 'new') waiting = { id: '', until: 0 };
   }
-  const modelFor = (job) => whoBuilds(job, builder());
+  const modelFor = (job) => goesTo(job, whoBuilds(job, builder()));
   /** What is printed only when questions are printed too: never of an app that stays here. */
   const logOf = (job, line, text) => (job.stays ? log(line) : log(line, text));
 
@@ -195,7 +200,7 @@ export function makeMaker({ store, runner, connected = async () => [], builder, 
 
   // why, not error: the pages take an answer with "error" in it for a request that failed
   const view = (job) => ({ id: job.id, name: job.name || job.wish, request: job.wish, state: job.state, step: job.step, round: job.round, written: job.written, thinking: job.thinking, change: job.change,
-    question: job.question, open: Boolean(job.open), why: job.error, cannot: job.cannot, began: job.began, startedAt: job.startedAt, lang: job.lang, stays: job.stays });
+    question: job.question, open: Boolean(job.open), why: job.error, cannot: job.cannot, began: job.began, startedAt: job.startedAt, lang: job.lang, stays: job.stays, to: job.to ?? '', noModel: job.noModel === true });
 
   return {
     begin, answer, expect, answering, look, drop, forget, current: currentApp,
@@ -221,8 +226,8 @@ export function makeMaker({ store, runner, connected = async () => [], builder, 
       return changed(id);
     },
     /** The apps for the screen, newest first. */
-    list: () => store.list().map(({ id, name, about, uses, included, request, asked, model, cost, preview, lang, updated, canUndo, broken }) => ({
-      id, name, about, uses, included, request, asked, model, cost, preview, lang, updated, canUndo, canRedo: undone.has(id), broken, stays: !broken && store.stays(id), kept: store.keptSize(id), fault: Boolean(runner.fault(id)), allowed: store.allowed(id).yes.map(({ connector, name }) => ({ connector, name })) })),
+    list: () => store.list().map(({ id, name, about, zh, uses, included, fun, request, asked, model, cost, preview, lang, updated, canUndo, broken }) => ({ modelName: nameOf(model),
+      id, name, about, zh, uses, included, fun, request, asked, model, cost, preview, lang, updated, canUndo, canRedo: undone.has(id), broken, stays: !broken && store.stays(id), kept: store.keptSize(id), fault: Boolean(runner.fault(id)), allowed: store.allowed(id).yes.map(({ connector, name }) => ({ connector, name })) })),
     /** It stopped with a mistake while it was really used. The model hears where and what kind, never the
      *  message: that can quote what a connector sent. */
     repair(id, lang = store.get(id).lang ?? 'en') {
