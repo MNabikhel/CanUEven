@@ -202,6 +202,11 @@
   button.small { min-height: 36px; padding: 5px 14px; font-size: 14px; }
   .own-field, .own-preview { grid-column: 1 / -1; margin: 10px 0 0; }
   .own-field label.field { margin-top: 0; }
+  .own-shots { display: flex; flex-wrap: wrap; gap: 10px; }
+  .own-picture { width: min(100%, 320px); height: auto; aspect-ratio: 2; border-radius: 16px; background: #000; color: var(--lens); }
+  .display.drawn #lens { position: absolute; width: 1px; height: 1px; min-height: 0; overflow: hidden; clip-path: inset(50%); }
+  #lens-picture { display: block; width: min(100%, 576px); height: auto; aspect-ratio: 2; margin: 0 auto; color: var(--lens); }
+  #lens-picture[hidden] { display: none; }
   .own-lens { margin: 0; width: fit-content; min-width: min(100%, 320px); max-width: 100%; padding: 12px 18px; border-radius: 16px; background: #000; color: var(--lens); font: 15px/1.4 var(--ui); white-space: pre-wrap; overflow-wrap: anywhere; }
   .ideas { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 8px; }
   .ideas button { text-align: left; }
@@ -370,7 +375,7 @@
     <h1>Try it without the glasses</h1>
     <p class="lead">Type a question. The black box shows what the glasses would show.
       <button class="link" data-go="sayings">What can I say?</button></p>
-    <div class="display"><pre id="lens" role="region" aria-label="What the glasses show" aria-live="polite" tabindex="0"></pre></div>
+    <div class="display"><pre id="lens" role="region" aria-label="What the glasses show" aria-live="polite" tabindex="0"></pre><canvas id="lens-picture" width="576" height="288" aria-hidden="true" hidden></canvas></div>
     <div id="tool-row" hidden>
       <span class="help">On the glasses you swipe and tap for this:</span>
       <div class="toolbuttons" role="group" aria-label="The tool on the glasses">

@@ -42,7 +42,7 @@ export default {
       const kind = answerKind(text);
       if (kind === 'stop') return { do: 'stop', id: asking };
       // "what time is it", "set a timer": the question stays, and comes back on the display
-      if (kind === 'answer' && (maker.job(asking).open || !await others(['touch', 'basics', 'glassapps']))) return { do: 'answer', id: asking, text };
+      if (kind === 'answer' && (maker.job(asking).open || !await others(['touch', 'basics', 'app']))) return { do: 'answer', id: asking, text };
     }
     const names = maker.names(), named = changeFor(text, { names });
     if (named) return { do: 'change', ...named };

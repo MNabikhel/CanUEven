@@ -2,6 +2,7 @@
 // timer, a list, a quiz) on Try it, run by the same code as on the glasses (glasses/index.js).
 import { SAYINGS, sayingsLanguage } from '../glasses/sayings.js';
 import { makeTools } from '../glasses/index.js';
+import { paintOn } from './picture.js';
 import { keepKeyboard, mostlyChinese } from '../glasses/keyboard.js';
 
 const HOME = 'The answer appears here.';
@@ -10,8 +11,13 @@ const make = (tag, cls = '', text = '') => Object.assign(document.createElement(
 /** $: an element by its id. draw(text): into the black box. say(text): read out. busy(): is a
  *  question on its way. tryIt(text): ask it on Try it. build(text, examples): fill it in on Apps,
  *  unless something other than one of the examples is written there. */
-export function makeLook({ $, draw, say, busy, call, post, tryIt, build }) {
+export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build }) {
   keepKeyboard();
+  /** An app that draws is painted; its words stay in the box for a screen reader. */
+  const draw = (text, now, picture) => {
+    write(text);
+    if (picture && paintOn($('lens-picture'), picture)) { $('lens-picture').hidden = false; $('lens').parentElement.classList.add('drawn'); }
+  };
   for (const id of ['lens', 'say']) {
     new MutationObserver(() => {
       const el = $(id), zh = mostlyChinese(el.textContent);

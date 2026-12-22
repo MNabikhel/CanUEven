@@ -74,10 +74,11 @@ import connect, { connectedTodos } from './connect.mjs';
 import kept from './kept.mjs';
 import photo from './photo.mjs';
 import speech from './speech.mjs';
-import glassapps from './glassapps.mjs';
+import glassapps, { byName } from './glassapps.mjs';
 
 export const FEATURES = [
   builder,                                 // first: it may be waiting for the answer to its question
+  byName,                                  // "open Tea Timer" is the app of that name, not the timer
   touch,
   steps,
   connectedTodos,                          // before basics: "add milk to my to-do list" is for the list the owner connected, when there is one

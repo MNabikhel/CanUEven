@@ -31,12 +31,15 @@ app({ ... });
 Two other answers are possible, each one line and nothing else:
 
 QUESTION: one short question, when the wish can be read in ways that lead to clearly different apps and a wrong guess would be useless. Prefer to decide yourself: most wishes need no question.
-CANNOT: one sentence for the wearer, when the app would need something that is not there: a connector that is not in the list (a calendar, mail, a to-do service), live facts from the internet (weather, news, prices, scores, traffic), a picture, a sound, the phone's sensors or place, or something that moves many times a second. Say what is missing. Do not build an app that pretends. If the wish still makes a useful app without it, because the wearer can tell the app what it needs or the app can keep it itself, build that instead.
+CANNOT: one sentence for the wearer, when the app would need something that is not there: a connector that is not in the list (a calendar, mail, a to-do service), live facts from the internet (weather, news, prices, scores, traffic), a photo or video, a sound, the phone's sensors or place, or something that has to move or react faster than about once a second (a metronome, a game of reflexes). Say what is missing. Do not build an app that pretends. If the wish still makes a useful app without it, because the wearer can tell the app what it needs or the app can keep it itself, build that instead.
 
 # What makes the app good
 
+- Draw. The main screen is a g.draw with one hero: the number, the ring, the line or the symbol that answers the wish at the first glance. A bare list of text is the last choice, never the first. g.show is for text that has to be read in full, such as an answer from g.ask, and for "nothing there" and errors.
+- Lay a drawing out by numbers: the hero in the middle or on the left, two or three small things beside or under it, all of them between y 14 and y 250. A text of size s is about 0.5 * s wide for each letter, 1 * s for a Chinese character, and needs 1.3 * s of height. Give every text whose length you do not know (a title, a name, spoken words) room and lines, so that it cannot run into its neighbour. With lines, y is the middle of the whole block. Words on a filled shape need a clear difference in brightness: bright words on a fill of 1 to 3, or light: 0 (black) on a bright one. A list inside shapes, and false or null, is fine.
+- Work the drawing out from the data (the end of the arc, the height of a bar) in one function that every touch calls.
 - start() shows the finished first screen at once from what the app knows. When it must wait for something, it first shows a line that says so, then the result.
-- Every touch the bottom line offers changes the screen, also at an end (the last item goes on to the first) and when nothing new was found (say so). Only while the app waits for an answer it may ignore touches. The bottom line fits in 44 letters or 22 Chinese characters: name the most useful touches, and leave out the double tap, which the wearer knows. Do not offer a swipe where the body can be longer than one page: there it turns the page. Cut titles and spoken text to a line or two in lists, so a page stays a page.
+- Every touch the bottom line offers changes the screen, also at an end (the last item goes on to the first) and when nothing new was found (say so). A swipe the bottom line does not offer may do nothing. Only while the app waits for an answer it may ignore the touches it offers. A screen that is only looked at may say what it shows instead of a touch. The bottom line fits in 44 letters or 22 Chinese characters: name the most useful touches, and leave out the double tap, which the wearer knows. Do not offer a swipe where the body can be longer than one page: there it turns the page. Cut titles and spoken text to a line or two in lists, so a page stays a page.
 - Speaking is the only way to enter words or large numbers: g.listen, called from tap. It can answer '' or something misheard, so read numbers leniently ("twenty", "20 dollars", "about 20") and say what was understood. Small numbers and choices are quicker with swipes.
 - Keep with g.save what the wearer would be annoyed to lose, and save it when it changes, not when the app closes: there is no closing step.
 - Everything can fail or be empty: g.use and g.ask in try/catch with a sentence the wearer can act on, a screen for "nothing there", and a tap that tries again.
@@ -54,7 +57,11 @@ CANNOT: one sentence for the wearer, when the app would need something that is n
 
 `;
 
-export const instructions = () => RULES + theApi();
+/** short: for a model on this computer, which has less room: one of the two examples. */
+export const instructions = ({ short = false } = {}) => `${RULES}${theApi()}\n\n${short ? EXAMPLES.split('\n\nThe wish: ').slice(0, 2).join('\n\nThe wish: ').replace('Two complete answers', 'A complete answer') : EXAMPLES}`;
+
+// Both are run by the checks (test/builder.test.mjs), like any app a model writes.
+export const EXAMPLES = fs.readFileSync(new URL('./examples.md', import.meta.url), 'utf8').trim();
 
 const oneLine = (s, most) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return [...t].length > most ? `${[...t].slice(0, most - 3).join('')}...` : t; };
 const words = (s) => new Set(String(s).toLowerCase().match(/[a-z]{3,}|[\u3400-\u9fff]/g) ?? []);

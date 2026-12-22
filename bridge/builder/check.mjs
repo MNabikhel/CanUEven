@@ -7,6 +7,8 @@ import { tryApp } from '../glassapps/trial.mjs';
 import { exampleDriver } from '../connectors/example.mjs';
 import { checkArgs } from '../connectors/rules.mjs';
 import { MAX_CODE } from './prompt.mjs';
+import { drawingProblems } from './drawing.mjs';
+import { wordsIn } from '../glassapps/picture.mjs';
 
 const quoted = (s, most = 160) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > most ? `${t.slice(0, most - 3)}...` : t; };
 const lineOf = (code, n) => (n > 0 ? quoted(code.split('\n')[n - 1]) : '');
@@ -63,7 +65,7 @@ const TOLD = { en: 'Here is a short answer.\nIt has two lines, 12 and 7.', zh: '
 // ---- what is on the screen ----
 const GARBAGE = /\bundefined\b|\bNaN\b|\[object \w+\]|\bInvalid Date\b|\bInfinity\b|\$\{|(?:^|[\s:(])null(?:$|[\s.,)])/;
 const EMOJI = /(?![#*\d\u00a9\u00ae\u2122\u2194-\u21aa\u25a0-\u25ff\u2600-\u2606\u2713-\u2718\u2764])\p{Extended_Pictographic}/u;
-const textOf = (screen) => (screen?.lines ?? []).join('\n');
+const textOf = (screen) => (screen?.shapes ? [screen.words, ...wordsIn(screen.shapes), screen.bottom] : screen?.lines ?? []).join('\n');
 
 function screenProblems(screens, how) {
   const out = [], once = (kind, text) => { if (!out.some((p) => p.kind === kind)) out.push({ kind, text }); };
@@ -74,6 +76,7 @@ function screenProblems(screens, how) {
     const emoji = text.match(EMOJI)?.[0];
     if (emoji) once('emoji', `The screen has the emoji ${emoji}, which the glasses cannot draw. Use words.`);
     if (/\*\*\S|^#{1,4} \S|<\/?[a-z]+>/m.test(text)) once('marks', `The screen shows Markdown or HTML marks ${at}: ${quoted(text)}. It is plain text.`);
+    if (s.shapes) for (const [kind, said] of Object.entries(drawingProblems(s.shapes))) once(kind, `${said} (The picture ${at}.)`);
   }
   return out.map((p) => p.text);
 }
@@ -110,9 +113,18 @@ function wander(seed, steps, words) {
 const NORMAL = ['tick', { wait: 1500 }, 'tick', 'tap', { wait: 1500 }, 'tick', 'tap', { wait: 1000 }, 'down', { wait: 500 }, 'down', 'up', { wait: 500 }, 'tap', { wait: 1500 }, 'up', 'tick', 'tick'];
 const SHORT = ['tick', { wait: 1500 }, 'tap', { wait: 1500 }, 'down', 'tap', { wait: 1500 }, 'up', 'tick'];
 
+const MOST_PREVIEW = 16000;                                               // characters of one picture: more is shown in words
+/** What the screen Apps shows of a new app: how it opens, and up to two more screens that look different. */
+function previewOf(opens, later) {
+  const looks = (s) => (s.shapes ? s.shapes.map((x) => Object.keys(x)[0]).join() : s.lines[0]), seen = new Set([looks(opens)]), out = [opens];
+  for (const s of later) if (out.length < 3 && s.shapes && !seen.has(looks(s))) { seen.add(looks(s)); out.push(s); }
+  return out.map((s) => (s.shapes && JSON.stringify(s.shapes).length <= MOST_PREVIEW ? { shapes: s.shapes, bottom: s.bottom, words: s.words } : { lines: s.lines }));
+}
+
 /** Read it and run it. -> { problems: [], broken, preview }. broken: it cannot be used as it is; problems
- *  without that are faults someone could live with. preview: its first finished screen, made-up data and all. */
-export async function checkApp({ code, about, lang = 'en', connected = [], run = tryApp }) {
+ *  without that are faults someone could live with. preview: its first finished screen and up to two more, made-up data and all:
+ *  [{ shapes, bottom, words } or { lines }]. draws: an app that only shows text is told to draw. */
+export async function checkApp({ code, about, lang = 'en', connected = [], draws = false, run = tryApp }) {
   connected = kindsOf(connected).all;
   const read = readProblems(code, about, connected);
   if (read.length) return { problems: read, broken: true, preview: null };
@@ -129,14 +141,17 @@ export async function checkApp({ code, about, lang = 'en', connected = [], run =
   const good = await goes(steps(NORMAL, said), { ask: async () => told, use: madeUp(connected) });
   if (!good.ok) return { problems: [failed(good, '')], broken: true, preview: null };
   const first = good.screens.filter((s) => textOf(s).trim());
-  if (!first.length) return { problems: ['Nothing was shown: start() has to call g.show at once.'], broken: true, preview: null };
+  if (!first.length) return { problems: ['Nothing was shown: start() has to call g.draw or g.show at once.'], broken: true, preview: null };
   // The preview: the last screen before the first touch, when what it waited for has arrived
   const touched = good.screens.findIndex((s) => ['tap', 'up', 'down'].includes(s.after));
-  const preview = (touched > 0 ? good.screens.slice(0, touched) : good.screens).filter((s) => textOf(s).trim()).at(-1)?.lines ?? first[0].lines;
+  const opens = (touched > 0 ? good.screens.slice(0, touched) : good.screens).filter((s) => textOf(s).trim()).at(-1) ?? first[0];
+  const preview = previewOf(opens, good.screens.slice(good.screens.indexOf(opens) + 1));
   const problems = [...screenProblems(good.screens, ''), ...(good.warnings ?? [])];
+  if (draws && !good.screens.some((s) => s.shapes) && !/\bshapes\b/.test(code)) problems.push('The app only shows text. Draw its main screen with g.draw: one large number, ring, line or symbol that is understood at the first glance.');
   const walks = [];
   for (const seed of [7, 4242, 99, 31337, 5]) {
     const r = await goes(wander(seed, 80, speaks ? [...said, '7', '30', '4 May', '112', 'blue', '9.50', '18:30'] : null), { ask: async () => told, use: madeUp(connected) });
+    if (!r.ok && /too often/.test(r.error)) { walks.push(r); continue; }     // these touches are quicker than anyone's
     if (!r.ok) { problems.push(failed(r, ' after a number of taps and swipes')); break; }
     walks.push(r); problems.push(...screenProblems(r.screens, ' and a number of taps and swipes'));
   }
@@ -167,5 +182,6 @@ export async function checkApp({ code, about, lang = 'en', connected = [], run =
     const did = (early.calls ?? []).find((c) => c.op === 'use' && changes.has(`${c.connector} ${c.tool}`));
     if (did) problems.push(`The app called "${did.tool}", which changes something, before the wearer touched anything. Call it only from a tap that says so.`);
   }
-  return { problems: [...new Set(problems)].slice(0, 6), broken: false, preview };
+  const heads = new Set(), once = problems.filter((p) => { const h = p.split(' (The picture ')[0]; return !heads.has(h) && heads.add(h); });
+  return { problems: once.slice(0, 6), broken: false, preview };
 }

@@ -124,7 +124,7 @@ export function makeMaker({ store, runner, connected = async () => [], builder, 
         let got;
         try {
           ({ provider, service } = modelFor(job));                              // Work IQ switched on meanwhile: nothing more goes to a cloud service
-          got = await provider.ask({ system: instructions(), history: talk, cancel: job.stop.signal,
+          got = await provider.ask({ system: instructions({ short: !provider.cloud }), history: talk, cancel: job.stop.signal,
             onProgress: ({ thinking, answer: a }) => { job.thinking = thinking?.length || 0; job.written = a?.length || 0; },
             most: provider.cloud ? 32000 : 8000, timeoutMs: 15 * 60000, effort: 'medium', count: true });
           model = got.model;
@@ -140,7 +140,7 @@ export function makeMaker({ store, runner, connected = async () => [], builder, 
         if (!best && read.cannot) { job.state = 'failed'; job.cannot = true; job.error = read.cannot; log(`no app: the model said it cannot be done (${now() - t0} ms)`); return; }
         if (!best && read.question && !job.asked) { job.state = 'asking'; job.question = read.question; log('the model asks one question first'); return; }
         job.step = 'trying';
-        const seen = read.code ? await check({ code: read.code, about: read.about, lang: job.lang, connected: there })
+        const seen = read.code ? await check({ code: read.code, about: read.about, lang: job.lang, connected: there, draws: provider.cloud && !job.change && !job.round })
           : { problems: [read.question ? 'No more questions: decide yourself, and answer with the finished app.' : read.problem ?? 'That was not an app. Answer with the finished app.'], broken: true, nothing: true };
         if (job.stop.signal.aborted) return;
         // Faults that can be lived with are kept only when nothing better comes; a later try can be worse.

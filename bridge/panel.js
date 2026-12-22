@@ -318,7 +318,7 @@ function note(id, text, kind = '', quiet = false) {
   el.hidden = !text; el.textContent = text; el.className = `note ${kind}`.trim();
   if (text && changed && !quiet && !el.hasAttribute('role')) $('say').textContent = text;
 }
-const lens = (text) => mirror($('lens'), text);
+const lens = (text) => { $('lens-picture').hidden = true; $('lens').parentElement.classList.remove('drawn'); mirror($('lens'), text); };
 
 // The examples of "What to say", and the tools (a timer, a list, a quiz) in the black box:
 // both in panel/look.js. If that file fails, a tool is shown as the plain text it comes with.

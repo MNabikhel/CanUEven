@@ -22,7 +22,7 @@ import { cleanEnv } from './helpers.mjs';
 
 const COUNTER = `app({
   start(g) { this.n = g.load('n') || 0; this.draw(g); },
-  draw(g) { g.show({ top: 'Water today', body: 'Glasses: ' + this.n, bottom: 'Tap: one more' }); },
+  draw(g) { g.draw({ shapes: [{ text: String(this.n), at: [288, 120], size: 120, align: 'center' }], words: 'Glasses: ' + this.n, bottom: 'Tap: one more' }); },
   tap(g) { this.n++; g.save('n', this.n); this.draw(g); },
 });`;
 const reply = (name = 'Water Count', code = COUNTER, uses = '') => `NAME: ${name}\nABOUT: Counts glasses of water\n${uses}\`\`\`js\n${code}\n\`\`\``;
@@ -35,6 +35,7 @@ test('a wish for an app is one, for the glasses or for the computer; a question 
   for (const [said, where] of [['Make me an app that shows my next two meetings', 'glasses'], ['Can you build an app that counts my push-ups?', 'glasses'], ['create a ping pong game', 'computer'], ['给我做一个记俯卧撑的应用', 'glasses'], ['Make a ping pong game on my glasses', 'glasses'], ['build a drawing app', 'computer']]) assert.equal(wishFor(said)?.where, where, said);
   for (const said of ['How do I make an app?', 'make a cake', 'What is the best app for running?', 'Make a packing list for a weekend at the beach', 'Set a timer for ten minutes', '怎么做应用？']) assert.equal(wishFor(said), null, said);
   assert.equal(wishFor('make me an app')?.unclear, true);
+  for (const said of ['Make me an app that\'s a tea timer', 'make an app that’s for counting laps', 'I want an app that\'s a tea timer']) assert.equal(wishFor(said)?.where, 'glasses', said);
   for (const i of IDEAS) for (const lang of ['en', 'zh', 'zh-Hant']) assert.ok(i[lang], 'every idea in three scripts');
   assert.equal(IDEAS.length, 12);
 });
@@ -72,7 +73,7 @@ const about = (uses = []) => ({ kind: 'glasses', name: 'Try', about: '', uses })
 test('an app that works passes, and its first screen is the preview', async () => {
   const r = await checkApp({ code: COUNTER, about: about() });
   assert.deepEqual([r.problems, r.broken], [[], false]);
-  assert.ok(r.preview.join('\n').includes('Glasses: 0'));
+  assert.ok(r.preview[0].words === 'Glasses: 0' && r.preview[0].shapes[0].text === '0');
 });
 test('faults are found: broken code, an endless loop, a missing value, a dead touch, the internet, a change nobody asked for', async () => {
   const use = [{ connector: 'example', tools: ['events'], why: '' }], both = [{ connector: 'example', tools: ['events', 'add_event'], why: '' }];
@@ -131,7 +132,7 @@ test('a change is a new version that can be undone, what the app kept stays, and
   const { id } = w.maker.begin('count my water'); await w.settled(id); w.store.keep(id, { n: 3 });
   assert.equal(w.maker.current().id, id, 'the app just built is the one "make it shorter" is about');
   w.maker.begin('shorter', { id }); assert.equal((await w.settled(id)).change, true);
-  assert.match(w.asked[1][0].content, /Water today/); assert.doesNotMatch(JSON.stringify(w.asked), /"n":3/);
+  assert.match(w.asked[1][0].content, /Glasses: /); assert.doesNotMatch(JSON.stringify(w.asked), /"n":3/);
   assert.match(w.store.code(id), /Tap: more/); assert.deepEqual(w.store.kept(id), { n: 3 });
   w.maker.undo(id); assert.equal(w.store.code(id), COUNTER);
 });
@@ -233,7 +234,7 @@ before(async () => {
 after(() => { bridge?.kill(); server?.close(); fs.rmSync(dir, { recursive: true, force: true }); });
 
 test('said to the glasses: built here, opened by name, changed with "make the text shorter", undone', async () => {
-  answers = [reply(), reply('Water Count', COUNTER.replace('Water today', 'Water'))];
+  answers = [reply(), reply('Water Count', COUNTER.replace("'Glasses: '", "'Now '"))];
   const r = await page('ask-text', { text: 'Make me an app that counts glasses of water' });
   assert.deepEqual([r.tool.kind, r.tool.do], ['builder', 'watch']);
   const ready = () => until(async () => { const n = await page(`do/builder-news?id=${r.tool.id}`); assert.notEqual(n.state, 'failed', n.why); return n.state === 'ready' && n; });
@@ -241,8 +242,8 @@ test('said to the glasses: built here, opened by name, changed with "make the te
   const open = await page('ask-text', { text: 'open Water Count' }); assert.match(open.reply, /Glasses: 0/);
   await page('do/app-close', { s: open.tool.view.id });
   assert.equal((await page('ask-text', { text: 'make the text shorter' })).tool.id, r.tool.id); assert.equal((await ready()).change, true);
-  assert.match((await page('ask-text', { text: 'open Water Count' })).reply, /^Water\n/);
-  assert.match((await page('ask-text', { text: 'undo that' })).reply, /as it was/); assert.match((await page('ask-text', { text: 'open Water Count' })).reply, /^Water today\n/);
+  assert.match((await page('ask-text', { text: 'open Water Count' })).reply, /Now 0/);
+  assert.match((await page('ask-text', { text: 'undo that' })).reply, /as it was/); assert.match((await page('ask-text', { text: 'open Water Count' })).reply, /Glasses: 0/);
   assert.ok(seen.every((s) => s.who === 'local'), 'nothing went to a cloud service');
 });
 test('the next thing said answers the question; a game that moves is still a page on the computer', async () => {
@@ -355,4 +356,61 @@ test('through the bridge: "never mind" ends the question, a question stays a que
   // a change of an app that came with CanUEven becomes a new one, and that is the one to watch
   answers = [reply('Mind Reader')]; const c = await page('ask-text', { text: 'change the Mind Reader app so that it is shorter' }); assert.match(c.tool.id, /^[0-9a-f]{12}$/);
   await until(async () => (await page(`do/builder-news?id=${c.tool.id}`)).state === 'ready');
+});
+
+test('"open Tea Timer" opens the app of that name, not the timer; without such an app nothing changes', async () => {
+  const { FEATURES, featureFor } = await import('../features/index.mjs'), { byName } = await import('../features/glassapps.mjs');
+  const { makeGlassStore: store } = await import('../glassapps/store.mjs'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'names-'));
+  store(dir).save('', { kind: 'glasses', name: 'Tea Timer', about: '', uses: [] }, COUNTER); store(dir).save('', { kind: 'glasses', name: 'Geo Quiz', about: '', uses: [] }, COUNTER); store(dir).save('', { kind: 'glasses', name: '泡茶計時器', about: '', uses: [] }, COUNTER); store(dir).save('', { kind: 'glasses', name: 'Timer', about: '', uses: [] }, COUNTER);
+  const ctx = { appsFolder: dir, typed: true, cfg: {}, script: async (t) => t.replace('計時', '计时'), features: FEATURES }, order = FEATURES.filter((f) => ['app', 'basics'].includes(f.name));
+  assert.ok(order.indexOf(byName) < order.findIndex((f) => f.name === 'basics'));
+  for (const said of ['open Tea Timer', 'Open tea timer.', '打开 Geo Quiz', 'open the tea timer please', 'can you open Tea Timer', 'show Tea Timer', 'open my Tea Timer app', '打开泡茶計時器', '请打开泡茶计时器', 'open Timer']) { const { feature, asked } = await featureFor(said, ctx, order); assert.equal(feature, byName, said); assert.equal(asked.do, 'open'); }
+  for (const said of ['show the timer', 'open the kitchen timer', 'start a quiz about birds', 'how long is the timer?']) assert.equal(await byName.match(said, ctx), null, said);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+test('drawn screens: the two examples the model gets run as they are, and what cannot be read is found', async () => {
+  const { EXAMPLES, instructions } = await import('../builder/prompt.mjs'), { drawingProblems } = await import('../builder/drawing.mjs');
+  const parts = EXAMPLES.split(/The wish: /).slice(1);
+  assert.equal(parts.length, 2); assert.ok(instructions().endsWith(EXAMPLES)); assert.match(instructions({ short: true }), /# A complete answer\n\nThe wish: "a tea timer[\s\S]*\n```$/);
+  const example = [{ id: 'x', name: 'Example', kind: 'example', tools: (await (await import('../connectors/example.mjs')).exampleDriver({ now: Date.now }).tools()).map((t) => ({ name: t.name, about: t.description, reads: t.name === 'events', on: true, args: Object.entries(t.inputSchema.properties ?? {}).map(([name, a]) => ({ name, type: a.type, needed: Boolean(t.inputSchema.required?.includes(name)), about: '' })) })) }];
+  for (const part of parts) {
+    const r = readReply(part), seen = await checkApp({ code: r.code, about: r.about, connected: example, draws: true });
+    assert.deepEqual(seen.problems, [], r.about.name); assert.ok(seen.preview[0].shapes.length > 2 && seen.preview[0].words && seen.preview[0].bottom);
+  }
+  const t = (text, at, more) => ({ text, at, size: 30, ...more });
+  assert.match(drawingProblems([t('Coffee with Priya', [20, 100]), t('In 24 minutes', [40, 104])]).over, /over each other/);
+  assert.deepEqual(drawingProblems([t('Coffee with Priya', [20, 100]), { box: [0, 60, 400, 80], fill: 0 }, t('In 24 minutes', [40, 104])]), {}, 'cleared in between');
+  assert.match(drawingProblems([t('A title that is far too long for one line of it', [200, 100])]).off, /right edge/);
+  assert.deepEqual(drawingProblems([t('A title that is far too long for one line of it', [200, 100], { room: 340, lines: 2 })]), {});
+  assert.match(drawingProblems([t('tiny', [20, 100], { size: 12 })]).small, /18 or more/);
+  assert.match(drawingProblems([{ group: [t('tiny', [0, 0], { size: 20 })], at: [90, 90], scale: 0.5 }]).small, /size 10/);
+  assert.match(drawingProblems([{ box: [0, 0, 500, 200], fill: 15 }]).bright, /dazzles/);
+});
+test('an app that only shows text is told to draw by a cloud model, not by a small one, and a touch on a drawing is watched', async () => {
+  const about = { kind: 'glasses', name: 'X', about: 'x', uses: [] }, text = "app({ start(g) { g.show('one'); } });";
+  assert.match((await checkApp({ code: text, about, draws: true })).problems.join(), /Draw its main screen/); assert.deepEqual((await checkApp({ code: text, about })).problems, []);
+  const dead = "app({ start(g) { g.draw({ shapes: [{ text: '1', at: [90, 90], size: 60 }], bottom: 'Tap: next', words: 'one' }); } });";
+  assert.match((await checkApp({ code: dead, about })).problems.join(), /a tap changed nothing/);
+});
+test('what is no fault is not sent back: a line that ends in dots, an answer that comes with the next second, touches quicker than anyone\'s', async () => {
+  const about = { kind: 'glasses', name: 'X', about: 'x', uses: [] }, say = (t, b) => `g.draw({ shapes: [{ text: String(${t}), at: [90, 90], size: 60 }], bottom: ${b}, words: String(${t}) })`;
+  const code = `app({ start(g) { this.n = g.load('n', 0); ${say('this.n', "'Tap: next'")}; }, tap(g) { this.wait = true; g.remind(g.now() + 9e5, 'x'); g.save('n', ++this.n); ${say("'One moment'", "'Looking...'")}; }, tick(g) { if (this.wait) { this.wait = false; ${say('this.n', "'Tap: next'")}; } } });`;
+  assert.deepEqual((await checkApp({ code, about, draws: true })).problems, []);
+  assert.match((await checkApp({ code: code.replace('tick(g)', 'never(g)'), about })).problems.join(), /still says that the app is busy/);
+});
+test('drawing: what is covered, unreadable, below the floor or dazzling is found; what only looks like it is not', async () => {
+  const { drawingProblems: bad } = await import('../builder/drawing.mjs'), { checkShapes } = await import('../glassapps/picture.mjs');
+  const of = (shapes) => Object.keys(bad(shapes)).join(), t = (text, at, more) => ({ text, at, size: 40, ...more });
+  assert.equal(of([{ box: [0, 0, 200, 100], fill: 9 }, t('Hi', [20, 50], { light: 9 })]), 'hidden');
+  assert.equal(of([t('Hi', [20, 50]), { box: [0, 0, 200, 100], fill: 2 }]), 'hidden');
+  assert.equal(of([{ box: [0, 0, 200, 100], fill: 2 }, t('Hi', [20, 50])]), '');
+  assert.equal(of([{ box: [0, 0, 100, 100], fill: 15 }, t('Hi', [20, 50], { light: 0 })]), '');
+  assert.equal(of([t('88', [20, 240], { size: 90 })]), 'off');
+  assert.equal(of([{ group: [t('88', [20, 30], { size: 60 })], at: [0, 220] }]), 'off');
+  assert.equal(of([{ area: [0, 0, 576, 0, 576, 250, 0, 250] }]), 'bright');
+  assert.equal(of([{ arc: [288, 128, 120, 0, 360], fill: 15 }]), 'bright');
+  assert.equal(of([{ arc: [288, 128, 120, 0, 40], fill: 15 }]), '');
+  assert.equal(of([t('Old', [20, 50]), { area: [0, 0, 300, 0, 300, 100, 0, 100], fill: 0 }, t('New', [20, 50])]), '');
+  assert.equal(of([t('Same', [20, 50], { light: 4 }), t('Same', [22, 52])]), '');
+  assert.match(checkShapes([{ text: '🎉', at: [9, 9] }]).odd.join(), /cannot draw, such as emoji/);
 });

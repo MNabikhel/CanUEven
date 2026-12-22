@@ -92,7 +92,7 @@ const langOf = (v) => (['zh', 'zh-Hant'].includes(v) ? v : 'en');
 /** What an app works with stays when the request that opened it is over, and has the settings as they are now. */
 const lasting = (ctx, lang) => ctx.later({ text: lang === 'en' ? 'open' : '打开', typed: true });
 
-export default {
+const glassapps = {
   name: 'app',
   says: (ctx) => {
     const app = glassApps(ctx).store.list()[0];
@@ -181,4 +181,19 @@ export default {
     },
     'POST glassapps-back': async (ctx) => { glassApps(ctx).store.bringBack(); return {}; },
   },
+};
+
+export default glassapps;
+
+/** The name of an app is said in full: asked before the features that would take the word "timer" in "open the Tea Timer"
+ *  for theirs. A name of one plain word ("Timer") wins only after "open", so that "show the timer" stays the timer. */
+export const byName = {
+  name: 'app',
+  async match(text, ctx) {
+    const asked = await glassapps.match(text, { ...ctx, typed: true });      // typed: to the letter, no near names
+    if (asked?.do !== 'open' && !(asked?.do === 'several' && asked.what === 'open')) return null;
+    const { name } = asked.app ?? asked.apps[0], one = !/\p{Script=Han}/u.test(name) && !/[\s-]/.test(name.trim());
+    return one && !/\b(?:open|launch|app)\b/i.test(text) ? null : asked;
+  },
+  run: (asked, ctx) => glassapps.run(asked, ctx),
 };
