@@ -509,6 +509,8 @@ async function chatFeature(method, name, body) {
 /** The glasses' own rules for a typed sentence: they only match here, and the chat decides whether to run. */
 async function chatRules(text, at = {}) {
   const ctx = featureContext({ text, typed: true, tools: true, here: true, encrypted: true, cancel: at.signal ?? null, zone: at.zone ?? '', turn: newTurn() });
+  // an English screen is answered in English, also when speech is set to Mandarin only
+  if (!ctx.zh && at.language === 'en') ctx.cfg = { ...ctx.cfg, languages: ['en'] };
   const wanted = await featureFor(text, ctx).catch(fromQuestion);
   if (!wanted) return null;
   // What is switched off under "What the assistant may use" is left alone when typed here too.

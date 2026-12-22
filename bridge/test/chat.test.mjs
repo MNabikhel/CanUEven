@@ -394,3 +394,22 @@ test('a question changes nothing; "can you ...?" is an order', async () => {
   for (const q of ['thinking on?', 'work iq off?', '关闭思考？', '打开思考?']) assert.equal(rulesFor(q, {}), null, q);
   for (const q of ['can you turn on thinking?', 'turn on thinking', '关闭思考']) assert.equal(rulesFor(q, {})?.action, 'answers.think', q);
 });
+
+test('the starter about the glasses is answered from the written help, not with a long list', async () => {
+  const { rulesFor } = await import('../chat/understand.mjs');
+  for (const q of ['What can my glasses do?', '我的眼镜能做什么']) assert.deepEqual(rulesFor(q, {}), { help: 'what-can-glasses' }, q);
+  for (const q of ['what can you do', '你能做什么']) assert.deepEqual(rulesFor(q, {}), { help: 'what-can-you-do' }, q);
+});
+
+test('a wish about letter size with no app open is answered plainly, and no model says it was done', async () => {
+  const s = standIn();
+  for (const text of ['make the letters bigger', '把字调大一点']) assert.match((await s.engine.say({ text, language: 'en' }, {})).text, /^The size of the letters/);
+  assert.deepEqual(s.did.written, []);
+});
+
+test('an English screen is answered in English, also when speech is set to Mandarin only', async (t) => {
+  const w = await watched(t, { env: { STT_LANGUAGE: 'zh' } });
+  const got = await w.post('chat/say', { text: 'what do you hold?', language: 'en' }, { from: 'computer', headers: { 'Content-Type': 'application/json', Origin: `http://localhost:${w.port}` } });
+  const line = JSON.parse(got.text.trim().split('\n').at(-1)).line;
+  assert.doesNotMatch(line.text, /[\u4e00-\u9fff]/, line.text);
+});

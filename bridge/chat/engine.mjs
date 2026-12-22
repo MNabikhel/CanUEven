@@ -33,6 +33,7 @@ export const FIXED = {
   noBack: say('There is nothing here to take back.', '这里没有可以撤回的。'),
   noYes: say('Nothing is waiting for a yes.', '现在没有等你确认的事。'),
   pressIt: say('Press its button to go ahead.', '请按那个按钮继续。'),
+  letters: say('The size of the letters on the glasses cannot be changed here. An app can be changed: open it, then say what should be bigger.', '这里不能改眼镜上字的大小。应用可以改：先打开它，再说哪里要大一点。'),
   notBetter: say('That needs "Hears better" first. Switch it on in Settings.', '要先打开“听得更准”。请在设置里打开。'),
 };
 const FALLBACK = { ...WRONG, 'not-yet': FIXED.notYet, 'not-better': FIXED.notBetter };
@@ -50,6 +51,9 @@ const BACK = /^(?:never ?mind[,. ]+)?(?:(?:change|put|set|switch|turn) (?:it|tha
 const YES = /^(?:yes|yeah|yep|ok|okay|sure|do it|go ahead|好|好的|好啊|是|是的|确认|確認)(?: please)?[\s.!。！]*$/i;
 /** The value a button would set, in words: "Do you mean this?" has to say it. */
 const VALUE = { yes: say('on', '开'), no: say('off', '关'), 'en,zh': say('English and Chinese', '中文和英文'), en: say('English', '英文'), zh: say('Chinese', '中文'), simplified: say('simplified', '简体'), traditional: say('traditional', '繁体') };
+
+/** A wish about the size of the letters, with no app open: nothing here changes it, and no model says it did. */
+const LETTERS = /^(?:(?:can|could) you )?(?:make (?:the )?(?:letters|text|font|writing) (?:a bit )?(?:bigger|larger|smaller)|(?:bigger|larger|smaller) (?:letters|text|font))(?: please)?[\s.?!]*$|^(?:请|請)?(?:把)?字(?:体|體)?(?:调|調|放|弄|改|变|變)?(?:得)?(?:大|小)(?:一)?(?:点|點|些)[\s。！？?]*$/i;
 
 const NO_WISH = /^(?:yes|yeah|no|nope|ok|okay|sure|thanks|thank you|stop|cancel|never ?mind|help|是的?|不|不要|好的?|谢谢|謝謝|算了|帮助|幫助)[\s.!?。！？]*$/i;
 
@@ -185,6 +189,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       return keep(line);
     }
 
+    if (!at.app && LETTERS.test(text)) return add({ said: text, text: pick(language, FIXED.letters) });
     // "undo" or "yes" with nothing waiting for it: said here, and no model claims to have done something
     if (BACK.test(text)) return add({ said: text, text: pick(language, FIXED.noBack) });
     if (YES.test(text)) { const last = lines.at(-1); return add({ said: text, text: pick(language, last?.choose || last?.press ? FIXED.pressIt : FIXED.noYes) }); }
