@@ -273,7 +273,7 @@ test('speaking: silence, a computer that is gone, and a microphone that does not
   const hears = [{ heard: '' }, new Error("Can't reach the computer."), { heard: 'I want a raise' }], replies = [new Error('LM Studio is not running.'), { reply: 'Why?' }];
   const g = setUp({ 'practice-hear': () => hears.shift(), 'practice-reply': () => replies.shift() });
   g.tools.take(SCENE);
-  await g.say(); assert.match(g.screen, /didn't hear anything/);
+  await g.say(); assert.match(g.screen, /I heard nothing\./);
   await g.say(); assert.match(g.screen, /Can't reach the computer[\s\S]*send again/); assert.equal(g.mic, false);
   g.tools.tap(); await settle(); await settle(); assert.match(g.screen, /LM Studio is not running[\s\S]*try again/);
   assert.equal(g.posts[1][1], g.posts[2][1], 'the same recording was sent again');
@@ -286,6 +286,7 @@ test('speaking: the microphone goes off after 30 seconds, on a double tap, in th
     const g = setUp({ 'practice-hear': new Promise(() => {}) });
     g.tools.take(tool); g.tools.tap(); await settle(); g.sound(new Uint8Array(320)); assert.equal(g.mic, true);
     what(g); await settle();
+    if (how === 'double tap') { assert.equal(g.tools.open, tool.kind, 'it ends what is being said, not the tool'); assert.equal(g.mic, false); g.tools.close(); assert.equal(g.tools.open, ''); }
     assert.equal(g.mic, false, how); if (how !== 'question') assert.doesNotMatch(g.home ? '' : g.screen, /Listening/, how);
     assert.equal(g.posts.length, how === 'time' ? 1 : 0, how);
     if (how === 'background') { assert.equal(g.tools.open, tool.kind); assert.match(g.screen, /Recording stopped/); }

@@ -248,7 +248,7 @@ function chat(text, options = {}) {
 }
 async function answer(text, { onProgress = null, cancel = null, encrypted = false, cameIn = forgotten, zone = '', turn = '' }) {
   if (cancel?.aborted) throw new Error('The question was cancelled.');
-  const { provider, system, nameLanguage, chinese, forgetAfterMs, workIq, think, showThinking } = cfg;   // the settings as they are when the question starts
+  const { provider, system, nameLanguage, chinese, forgetAfterMs, workIq, think } = cfg;   // the settings as they are when the question starts
   // Work IQ may have been switched on while this question waited its turn: the rule that
   // another device gets answers only over an encrypted connection holds now, too.
   // A caller that does not say how the question came in counts as not encrypted.
@@ -273,10 +273,9 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
     const progress = onProgress && ((p) => { sofar = p.answer && !opening(p.answer) ? scriptNow(straight(p.answer), chinese) : ''; onProgress({ ...p, answer: sofar }); });
     // a look-up in Work IQ is left to the model's own way of working; a plain question skips the thinking unless it is wanted
     const { message, model, tools, canThinkLess } = await provider.ask({ system, history: asked, onProgress: progress, cancel, ...(workIq ? { workIq, lookUp: lookUpFor(workIq) } : { think }) });
-    // a note about a model that only thought names a box only where unticking it would help:
-    // only LM Studio without Work IQ reads the box, and only for a model that can think less
-    const untick = canThinkLess && think ? (showThinking ? 'shown' : 'think') : '';
-    let reply = scriptNow(straight(cleanReply(message, { question: text, script: chinese, untick })), chinese);
+    // a note about a model that only thought names "Thinking" only where switching it off would help:
+    // only LM Studio without Work IQ reads that choice, and only for a model that can think less
+    let reply = scriptNow(straight(cleanReply(message, { question: text, script: chinese, lessHelps: Boolean(canThinkLess && think) })), chinese);
     // cut off by the length limit: shown as unfinished, not as the whole answer ("...", as the
     // glasses already mark text cut to fit their display)
     if (message?.stopped === 'length' && splitReply(message.content, message.reasoning_content || message.reasoning).answer) reply += '...';
@@ -1613,7 +1612,7 @@ async function api(req, res, route, query) {
       try {
         startBuild(want);
         reply = isChinese(text)
-          ? await inChosenScript('好的，正在制作。几分钟后，在电脑上的 CanUEven 里打开 Apps 页就能用。', cfg.chinese)
+          ? await inChosenScript('好的，正在制作。几分钟后，在电脑上的 CanUEven 里打开“应用”就能用。', cfg.chinese)
           : `Building it now. In a few minutes it will be under Apps in CanUEven on the computer.`;
       } catch (e) { reply = e.message; }
       idleFromNow();

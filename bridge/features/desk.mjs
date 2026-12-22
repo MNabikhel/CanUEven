@@ -216,13 +216,13 @@ async function write(ctx, asked, id = newId()) {
 export default {
   name: 'desk',
   quiet: true,                             // its sentences stay out of the log, also with LOG_TEXT=1
-  group: 'ask',
+  group: 'mine',
   says: (ctx) => [
     ...(ctx.cfg?.workIq ? [] : [
-    { en: 'Write a reply to Priya: ...', zh: '给小李写个回复：……', about: { en: 'Read it here, then copy it on your computer. It is not sent.', zh: '先在这里看，再到电脑上复制，不会发送。' } },
+    { en: 'Write a reply to Priya: ...', zh: '给小李写个回复：……', about: { en: 'Read it here, then copy it on your computer. It is not sent.', zh: '先在这里看，再到电脑上复制，不会发送。' }, like: { en: 'yes, but only from March', zh: '可以，但要从三月开始' } },
     { en: 'Put that on my computer', zh: '放到我的电脑上', command: true, about: { en: 'The last answer, ready to copy there.', zh: '把上一个回答放到电脑上，方便复制。' } },
     ]),
-    { en: 'Put on my computer: ...', zh: '放到我的电脑上：……', about: { en: 'Your own words, ready to copy there.', zh: '把你自己的话放到电脑上，方便复制。' } },
+    { en: 'Put on my computer: ...', zh: '放到我的电脑上：……', about: { en: 'Your own words, ready to copy there.', zh: '把你自己的话放到电脑上，方便复制。' }, like: { en: 'call the plumber at nine', zh: '九点给水管工打电话' } },
   ],
   /** On the display a draft comes first: "shorter" is about it, not about an older answer. */
   onDisplay: (text, ctx) => onDraft(ctx?.about) && (Boolean(draftChange(text)) || deskRequest(text)?.do === 'that'),

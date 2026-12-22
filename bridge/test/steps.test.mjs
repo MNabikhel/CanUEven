@@ -70,9 +70,14 @@ test('a reminder is a timer in whatever order it is said, and a time of day is a
   for (const [said, seconds, label] of [['提醒我十分钟后关火', 600, '关火'], ['提醒我十分鐘後關火', 600, '關火'], ['十分钟后提醒我关火', 600, '关火'], ['提醒我十分钟后给妈妈打电话', 600, '给妈妈打电话'], ['二十分钟后叫醒我', 1200, ''],
     ['In ten minutes, remind me to turn off the oven', 600, 'turn off the oven'], ['Wake me up in 20 minutes', 1200, 'Wake up'], ['定时十分钟', 600, ''], ['设个闹钟，十分钟', 600, ''], ['Pasta timer eight minutes', 480, 'Pasta']]) assert.deepEqual(timerRequest(said), T('start', { seconds, label }), said);
   const basics = FEATURES.find((f) => f.name === 'basics');
-  for (const [said, zh] of [['Set an alarm for 7 am'], ['wake me up at half past seven'], ['Remind me at five to call Ann'], ['remind me to call Ann at 5 pm'], ['明天早上七点叫醒我', true], ['設一個七點的鬧鐘', true]]) {
-    assert.deepEqual(timerRequest(said), T('clock'), said);
-    const got = await basics.run(basics.match(said), { zh, text: said }); assert.equal(got.tool, undefined); assert.match(got.reply, zh ? /没有闹钟/ : /no alarm clock/);
+  const C = (h, m, half, label, day = '') => T('clock', { h, m, half, day, label });
+  for (const [said, want, zh] of [['Set an alarm for 7 am', 'alarm'], ['設一個七點的鬧鐘', 'alarm', true], ['wake me up at half past seven', 'wake'], ['明天早上七点叫醒我', 'wake', true]]) {
+    assert.deepEqual(timerRequest(said), T(want), said);
+    const got = await basics.run(basics.match(said), { zh, text: said }); assert.equal(got.tool, undefined); assert.match(got.reply, zh ? /没有声音/ : /make no sound/);
+  }
+  for (const [said, want] of [['Remind me at five to call Ann', C(5, 0, '', 'call Ann')], ['remind me to call Ann at 5 pm', C(5, 0, 'pm', 'call Ann')]]) {
+    assert.deepEqual(timerRequest(said), want, said);
+    const got = await basics.run(basics.match(said), { text: said, zone: 'UTC' }); if (got.tool) assert.ok(got.tool.at > Date.now() && got.tool.seconds <= 12 * 3600); else assert.match(got.reply, /too far ahead/);
   }
   for (const said of ['in 20 minutes what can I cook', 'remind me what happened at 5 pm', 'How long is a pasta timer eight minutes', 'I sleep in 20 minutes', 'why does the egg timer say 5 minutes', '他叫我十分钟后来', '三点提醒了我什么']) assert.equal(timerRequest(said), null, said);
   // a verb before "timer" is not its name, and the time cannot be set or made less this way
@@ -80,10 +85,11 @@ test('a reminder is a timer in whatever order it is said, and a time of day is a
   for (const [said, more] of [['Increase timer five minutes', {}], ['increase the timer by five minutes', {}], ['Increase pasta timer five minutes', { name: 'pasta' }], ['Lengthen the pasta timer by five minutes', { name: 'pasta' }], ['Prolong the timer five minutes', {}]]) assert.deepEqual(timerRequest(said), T('add', { seconds: 300, ...more }), said);
   // only the unit was left out: not a time of day
   for (const said of ['Set a timer for 5', 'Set a timer for ten', 'start a timer for one', 'set a timer for 45', 'set a timer for twenty', 'set a timer to 5']) assert.equal(timerRequest(said), null, said);
-  for (const said of ['Set a timer for 5 pm', "set a timer for ten o'clock", 'set a timer for half past five', 'set a timer for noon', 'set a timer for 7:30', 'Set an alarm for 5', 'set an alarm for ten']) assert.deepEqual(timerRequest(said), T('clock'), said);
+  for (const [said, want] of [['Set a timer for 5 pm', C(5, 0, 'pm', '')], ["set a timer for ten o'clock", C(10, 0, '', '')], ['set a timer for half past five', C(5, 30, '', '')], ['set a timer for noon', C(12, 0, 'exact', '')], ['set a timer for 7:30', C(7, 30, '', '')], ['Set an alarm for 5', T('alarm')], ['set an alarm for ten', T('alarm')]]) assert.deepEqual(timerRequest(said), want, said);
   // 一点 is also "a bit", 三点 "three points", and a question about a time is not a request
   for (const said of ['提醒我一点事情', '提醒我一點事情', '提醒我一点小事', '提醒我一点', '一点叫我生气的事', '十点叫我起床的人是谁', '七点叫我的人是誰', '一点提醒我都没有', '提醒我三点注意事项', '提醒我两点建议', '提醒我一点一滴']) assert.equal(timerRequest(said), null, said);
-  for (const said of ['提醒我一点钟开会', '提醒我下午一点开会', '提醒我一点开会', '提醒我一點開會', '提醒我一点半吃药', '提醒我在一点打电话', '一点提醒我关火', '一点叫我起床', '提醒我十一点睡觉', '叫我七点起床', '三点提醒我给妈妈打电话', '七点提醒我拿我的药']) assert.deepEqual(timerRequest(said), T('clock'), said);
+  for (const [said, want] of [['提醒我一点钟开会', C(1, 0, '', '开会')], ['提醒我下午一点开会', C(1, 0, 'pm', '开会')], ['提醒我一点开会', C(1, 0, '', '开会')], ['提醒我一點開會', C(1, 0, '', '開會')], ['提醒我一点半吃药', C(1, 30, '', '吃药')], ['提醒我在一点打电话', C(1, 0, '', '打电话')], ['一点提醒我关火', C(1, 0, '', '关火')],
+    ['一点叫我起床', T('wake')], ['提醒我十一点睡觉', C(11, 0, '', '睡觉')], ['叫我七点起床', T('wake')], ['三点提醒我给妈妈打电话', C(3, 0, '', '给妈妈打电话')], ['七点提醒我拿我的药', C(7, 0, '', '拿我的药')]]) assert.deepEqual(timerRequest(said), want, said);
   for (const [said, more] of [['forget the timer', {}], ['forget my pasta timer', { name: 'pasta' }], ['忘掉计时器', {}], ['忘掉煮面的计时器', { name: '煮面' }], ['忘了那个计时器', {}]]) assert.deepEqual(timerRequest(said), T('stop', more), said);
   for (const said of ['忘了设计时器', 'forget what I said about the timer', '忘掉关于计时器']) assert.equal(timerRequest(said), null, said);
 });
@@ -179,7 +185,7 @@ test('steps: left halfway they are mentioned, asked for again, and gone to by nu
   const g = setUp();
   g.tools.take({ kind: 'steps', do: 'show', lang: 'en' }); assert.match(g.screen, /There are no steps yet/);
   g.tools.take(PANCAKES); g.tools.down(); g.tools.down(); g.tools.close();
-  assert.match(g.tools.note, /^Down: back to step 2 \(Pancakes\)/);
+  assert.match(g.tools.note, /^Pancakes: step 2$/);
   g.tools.take({ kind: 'steps', do: 'show', lang: 'en' }); assert.match(g.screen, /^2 of 3/);
   g.tools.take({ kind: 'steps', do: 'go', to: 'last', lang: 'en' }); assert.match(g.screen, /^3 of 3/);
   g.tools.take({ kind: 'steps', do: 'go', to: 9, lang: 'en' }); assert.match(g.screen, /There is no step 9/);
@@ -370,6 +376,12 @@ test('on a step, "start over" and "the first step" are about the steps, not the 
 });
 
 // ---- what a wearer ran into --------------------------------------------------------------------
+test('a timer that came over something else says "back", not "back to the steps"', () => {
+  const g = setUp();
+  g.tools.take({ kind: 'list', do: 'start', title: 'Shopping', items: ['Milk', 'Eggs'], lang: 'en' });
+  g.tools.away(); g.tools.take(timer(300, 'tea'));
+  assert.match(g.screen, /Tap: back   Up: \+1 min/); assert.doesNotMatch(g.screen, /the steps/);
+});
 test('a timer looked at from the steps: a tap goes back and does not stop it', () => {
   const g = setUp();
   g.tools.take(PANCAKES); g.tools.down(); g.tools.away(); g.tools.take(timer(300, 'tea'));

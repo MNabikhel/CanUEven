@@ -347,6 +347,10 @@ const ASKS_THEM = /(?:^|[.,:;!?]\s+|\b(?:and|but|or|so) )(?:who|what|where|when|
  *    { do: 'that' }                       the answer that is there
  *    { do: 'own', text }                  the person's own words, as they were said, or '' */
 export function deskRequest(text) {
+  const asked = requestIn(text);
+  return asked?.do === 'write' && asked.form === 'note' && !asked.say ? null : asked;              // "write a note to my boss" and no more: a note can be anything, the AI asks or writes one
+}
+function requestIn(text) {
   const whole = String(text ?? '').trim().replace(SPOKEN, (m, before, mark, zhMark) => `${before}${/colon|冒/i.test(mark ?? zhMark) ? ':' : ','}`);
   if (!whole) return null;
   const zh = plain(whole.slice(0, HEAD));

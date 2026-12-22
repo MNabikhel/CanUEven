@@ -29,7 +29,7 @@ test('a reply, message, text, email or note to somebody, in English', () => take
   // nothing said yet: the glasses ask
   ['Write a reply to Priya', write('reply', 'Priya')], ['write a reply to priya', write('reply', 'priya')], ['Write a reply to Priya:', write('reply', 'Priya')],
   ['Please write a reply to Priya.', write('reply', 'Priya')], ['Can you write a reply to Priya, please?', write('reply', 'Priya')], ['Write a reply', write('reply', '')], ['Write an email', write('email', '')],
-  ['Write a note to my landlord', write('note', 'my landlord')], ['Write a note to Priya.', write('note', 'Priya')], ['Write a message to Priya and send it', write('message', 'Priya')],
+  ['Write a message to Priya and send it', write('message', 'Priya')],
   ['Help me write a reply to my boss', write('reply', 'my boss')], ['Write a text to Mom', write('text', 'Mom')], ['Compose an email to the landlord', write('email', 'the landlord')],
   // "saying", "that says", "telling her", "to say", "about"
   ['Write a message to Priya saying dinner is at eight', write('message', 'Priya', 'dinner is at eight')], ['Write a message to Priya that says dinner is at eight', write('message', 'Priya', 'dinner is at eight')],

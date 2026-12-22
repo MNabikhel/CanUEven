@@ -2,6 +2,8 @@
 // of them: each has to stay an ordinary question, or go to the feature it is really for.
 export const EN = `
 Write a poem
+Write a note to my boss
+Write a note to Priya.
 Write a poem to my wife
 Write a poem about Priya: she likes the sea
 Write a letter to my landlord about the boiler

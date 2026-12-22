@@ -9,17 +9,17 @@ const WORDS = {
   en: {
     work: 'Focus, round {n}', left: '{n} min left', soon: 'Less than a minute left', paused: 'Focus, paused', keys: 'Tap: pause', pausedKeys: 'Tap: go on', hide: 'Double tap: close, it runs on', end: 'Double tap: end the session',
     rested: 'Round {n} is done. Time to rest.', restKeys: 'Tap: put this away', ready: 'The rest is over.', next: 'Tap: start round {n}',
-    none: 'No focus session is running.\nSay "start a focus session".', off: 'The focus session has ended. Rounds done: {n}', noteWork: 'Focus until {t}', noteRest: 'Rest until {t}', noteReady: 'The rest is over. Say "show my focus session".', min: 'min', until: 'until {t}', restNow: 'Time to rest', doneRound: 'Round {n} is done.', readyShort: 'The rest is over', closeEnd: 'Double tap: end',
+    none: 'No focus session is running.\nSay "start a focus session".', off: 'The focus session has ended. Rounds done: {n}', noteWork: 'Focus until {t}', noteRest: 'Rest until {t}', noteReady: 'The rest is over', min: 'min', until: 'until {t}', restNow: 'Time to rest', doneRound: 'Round {n} is done.', readyShort: 'The rest is over', closeEnd: 'Double tap: end',
   },
   zh: {
     work: '专注，第 {n} 轮', left: '还剩 {n} 分钟', soon: '还剩不到一分钟', paused: '专注，已暂停', keys: '轻点：暂停', pausedKeys: '轻点：继续', hide: '点两下：关闭，继续计时', end: '点两下：结束',
     rested: '第 {n} 轮完成，休息一下。', restKeys: '轻点：收起', ready: '休息结束。', next: '轻点：开始第 {n} 轮',
-    none: '现在没有专注时段。\n可以说“开始专注”。', off: '专注结束，完成了 {n} 轮。', noteWork: '专注到 {t}', noteRest: '休息到 {t}', noteReady: '休息结束。说“查看专注”继续。', min: '分钟', until: '到 {t}', restNow: '休息一下', doneRound: '第 {n} 轮完成。', readyShort: '休息结束', closeEnd: '点两下：结束',
+    none: '现在没有专注时段。\n可以说“开始专注”。', off: '专注结束，完成了 {n} 轮。', noteWork: '专注到 {t}', noteRest: '休息到 {t}', noteReady: '休息结束', min: '分钟', until: '到 {t}', restNow: '休息一下', doneRound: '第 {n} 轮完成。', readyShort: '休息结束', closeEnd: '点两下：结束',
   },
   'zh-Hant': {
     work: '專注，第 {n} 輪', left: '還剩 {n} 分鐘', soon: '還剩不到一分鐘', paused: '專注，已暫停', keys: '輕點：暫停', pausedKeys: '輕點：繼續', hide: '點兩下：關閉，繼續計時', end: '點兩下：結束',
     rested: '第 {n} 輪完成，休息一下。', restKeys: '輕點：收起', ready: '休息結束。', next: '輕點：開始第 {n} 輪',
-    none: '現在沒有專注時段。\n可以說「開始專注」。', off: '專注結束，完成了 {n} 輪。', noteWork: '專注到 {t}', noteRest: '休息到 {t}', noteReady: '休息結束。說「查看專注」繼續。', min: '分鐘', until: '到 {t}', restNow: '休息一下', doneRound: '第 {n} 輪完成。', readyShort: '休息結束', closeEnd: '點兩下：結束',
+    none: '現在沒有專注時段。\n可以說「開始專注」。', off: '專注結束，完成了 {n} 輪。', noteWork: '專注到 {t}', noteRest: '休息到 {t}', noteReady: '休息結束', min: '分鐘', until: '到 {t}', restNow: '休息一下', doneRound: '第 {n} 輪完成。', readyShort: '休息結束', closeEnd: '點兩下：結束',
   },
 };
 const fill = (s, values) => s.replace(/\{(\w)\}/g, (all, name) => values[name] ?? all);
@@ -76,6 +76,7 @@ export default {
       },
       untap() { it = before; },
       close() { if (it.phase === 'ready' || it.pausedAt) it = null; },
+      swipes: () => Boolean(it),
       note() {
         if (!it) return '';
         const t = w();

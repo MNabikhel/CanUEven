@@ -721,43 +721,38 @@ export function noAnswer(message) {
 }
 
 // Shown in place of an answer that did not come. They name what the wearer can change in
-// Settings on the computer (the boxes are only labelled in English there, so the Chinese notes
-// name them in English too), and come in Chinese when the question was asked in Chinese.
-// A box is named only where unticking it would have the model think less (see cleanReply);
+// Settings on the computer, and come in Chinese when the question was asked in Chinese.
+// "Thinking" is named only where switching it off would have the model think less (see cleanReply);
 // otherwise the only thing that helps is another model.
 const NO_ANSWER = {
   english: {
-    thought: '(The model used all its room for thinking and gave no answer. On the computer, in Settings, turn off "Let the model think", or choose another model.)',
-    thoughtShown: '(The model used all its room for thinking and gave no answer. On the computer, in Settings, turn off "Show the model\'s thinking" and "Let the model think", or choose another model.)',
+    thought: '(The model used all its room for thinking and gave no answer. On the computer, in Settings, set "Thinking" to "Off", or choose another model.)',
     thoughtModel: '(The model used all its room for thinking and gave no answer. On the computer, in Settings, choose another model.)',
     empty: '(The model gave no answer. Ask again.)',
   },
   simplified: {
-    thought: '（模型把篇幅都用在思考上，没有给出回答。请在电脑上的设置里关闭“Let the model think”，或换一个模型。）',
-    thoughtShown: '（模型把篇幅都用在思考上，没有给出回答。请在电脑上的设置里关闭“Show the model\'s thinking”和“Let the model think”，或换一个模型。）',
-    thoughtModel: '（模型把篇幅都用在思考上，没有给出回答。请在电脑上的设置里换一个模型。）',
+    thought: '（模型把篇幅都用在思考上，没有给出回答。请在电脑上的“设置”里把“思考”设为“关”，或换一个模型。）',
+    thoughtModel: '（模型把篇幅都用在思考上，没有给出回答。请在电脑上的“设置”里换一个模型。）',
     empty: '（模型没有回答，请再问一次。）',
   },
   traditional: {
-    thought: '（模型把篇幅都用在思考上，沒有給出回答。請在電腦上的設定裡關閉「Let the model think」，或換一個模型。）',
-    thoughtShown: '（模型把篇幅都用在思考上，沒有給出回答。請在電腦上的設定裡關閉「Show the model\'s thinking」和「Let the model think」，或換一個模型。）',
-    thoughtModel: '（模型把篇幅都用在思考上，沒有給出回答。請在電腦上的設定裡換一個模型。）',
+    thought: '（模型把篇幅都用在思考上，沒有給出回答。請在電腦上的「設定」裡把「思考」設為「關」，或換一個模型。）',
+    thoughtModel: '（模型把篇幅都用在思考上，沒有給出回答。請在電腦上的「設定」裡換一個模型。）',
     empty: '（模型沒有回答，請再問一次。）',
   },
 };
 
 /** Turn a chat-completion message into the text to show: the answer without the thinking.
  *  question and script ('simplified' or 'traditional') choose the language of the note shown
- *  when no answer came. untick says which box in Settings made the model think, when unticking
- *  it would have this model think less: 'think' ("Let the model think"), 'shown' ("Show the
- *  model's thinking", which ticks the other one too), or '' (none would help: a cloud service,
- *  Work IQ, a model that always thinks, or the boxes are already off). */
-export function cleanReply(message, { question = '', script = 'simplified', untick = '' } = {}) {
+ *  when no answer came. lessHelps: "Thinking" in Settings made the model think, and switching it off
+ *  would have this model think less. Not so for a cloud service, Work IQ, a model that always
+ *  thinks, or when it is off already. */
+export function cleanReply(message, { question = '', script = 'simplified', lessHelps = false } = {}) {
   const { answer, thinking } = replyParts(message);
   if (answer) return answer;
   const notes = NO_ANSWER[isChinese(question) ? (script === 'traditional' ? 'traditional' : 'simplified') : 'english'];
   if (!thinking) return notes.empty;
-  return untick === 'think' ? notes.thought : untick === 'shown' ? notes.thoughtShown : notes.thoughtModel;
+  return lessHelps ? notes.thought : notes.thoughtModel;
 }
 
 /** Read a streamed chat completion (server-sent events) and report progress.

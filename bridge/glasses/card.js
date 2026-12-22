@@ -7,10 +7,13 @@
 // differ a little, so a line is counted as full a bit early, and a page is one line shorter
 // than the room there is: text that does not fit makes the glasses scroll it, and a swipe then
 // never reaches the page.
+import { TOUCH } from './menu.js';
+
 export const PAGE_WIDTH = 540;
 export const PAGE_LINES = 7;               // lines of an answer on one page
 export const ROOM_LINES = 8;               // lines that fit between the top and the bottom line
 export const MAX_BYTES = 990;              // a text container takes 999 bytes
+export const TIP_LINES = 6;                // an answer no longer than this has room for a dim line under it
 
 const WIDTHS = {
   4: "!':`l|", 5: ' ,./;Iij\\‘’·', 6: '"()tł', 7: '1[]fr°', 8: "*{}J²“”", 9: 'Lk_z•√', 10: '+-<=>^EFTces…×÷', 11: 'Cabdghnpquvxyoπ2S',
@@ -81,39 +84,38 @@ export const isChinese = (text) => {
 
 export const WORDS = {
   en: {
-    voice: { listening: 'Listening', thinking: 'Thinking', send: 'Tap: send', pause: 'Pause or tap: send', letGo: 'Let go: send', cancel: 'Double tap: cancel', still: 'still working, {s} s', starting: 'Starting...',
-      ready: ['Local AI ready.', 'Cloud AI ready.', 'Local AI with Work IQ ready.'], hear: 'Listening...', tapSend: 'Tap to send.', pauseSend: 'Pause to send, or tap.', goSend: 'Let go to send.', cancelLine: 'Double tap: cancel',
-      stopped: 'Recording stopped.\nTap to talk.', short: 'That was too short.\nHold the touchpad, speak, then let go.\nOr tap, speak, and tap again.' },
-    goBack: 'Tap: back',
-    stop: 'Tap: stop', next: 'Swipe: turn the page', more: 'Swipe: more', thinking: 'Thinking...', stopped: 'Stopped', cut: 'Cut off', back: 'Up: last answer', source: '(source not known yet)',
-    again: 'Say it again.\nTap to send.', noAnswer: 'There is no answer yet.\nTap to talk.', fresh: 'New conversation.\nTap to talk.', problem: 'Up: back to the answer', stoppedAll: 'Stopped.\nTap to talk.',
-    talk: 'Tap to talk.', silent: "I didn't hear anything.\nTap to try again.", gone: 'That conversation has been forgotten. Ask the question again.',
+    voice: { listening: 'Listening', thinking: 'Thinking', translating: 'Translating', ...TOUCH.en, still: 'still working, {s} s', starting: 'Starting...',
+      ready: ['Local AI ready.', 'Cloud AI ready.', 'Local AI with Work IQ ready.'], hear: 'Listening...', tapSend: 'Tap to send.', pauseSend: 'Pause to send, or tap.', goSend: 'Let go to send.',
+      stopped: 'Recording stopped.\nTap to talk.', nothing: 'I heard nothing', short: 'Hold, speak, then let go', noAnswer: 'No answer yet' },
+    thinking: 'Thinking...', stopped: 'Stopped', cut: 'Cut off', source: '(source not known yet)',
+    again: 'Say it again.\nTap to send.', fresh: 'New conversation.\nTap to talk.', problem: 'Up: back to the answer', stoppedAll: 'Stopped.\nTap to talk.',
+    talk: 'Tap to talk.', retry: 'Tap to try again.', gone: 'That conversation has been forgotten. Ask the question again.',
     notThis: "The menu can't change this screen.\nAsk for it in your own words.",
     menu: ['Shorter', 'Explain simply', 'In Mandarin', "That's not what I said", 'New conversation', 'Help', 'In English', 'Close this', 'My apps', 'Close this app'],
   },
   zh: {
-    voice: { listening: '正在听', thinking: '正在想', send: '轻点：发送', pause: '停顿或轻点：发送', letGo: '松开：发送', cancel: '点两下：取消', still: '还在想，{s} 秒', starting: '正在启动……',
-      ready: ['本地 AI 已就绪。', '云端 AI 已就绪。', '本地 AI 和 Work IQ 已就绪。'], hear: '正在听……', tapSend: '轻点发送。', pauseSend: '停顿就发送，也可以轻点。', goSend: '松开就发送。', cancelLine: '点两下：取消',
-      stopped: '录音已停止。\n轻点说话。', short: '时间太短了。\n按住触摸板说话，然后松开。\n也可以轻点，说话，再轻点一下。' },
-    goBack: '轻点：返回',
-    stop: '轻点：停止', next: '滑动：翻页', more: '滑动：再多讲些', thinking: '正在想...', stopped: '已停止', cut: '没有说完', back: '上滑：上一个回答', source: '（来源还不清楚）',
-    again: '请再说一遍。\n轻点发送。', noAnswer: '还没有回答。\n轻点说话。', fresh: '新的对话。\n轻点说话。', problem: '上滑：回到回答', stoppedAll: '已停止。\n轻点说话。',
-    talk: '轻点说话。', silent: '没有听到声音。\n轻点再试一次。', gone: '这段对话已经忘记了，请再问一次。',
+    voice: { listening: '正在听', thinking: '正在想', translating: '正在翻译', ...TOUCH.zh, still: '还在想，{s} 秒', starting: '正在启动……',
+      ready: ['本地 AI 已就绪。', '云端 AI 已就绪。', '本地 AI 和 Work IQ 已就绪。'], hear: '正在听……', tapSend: '轻点发送。', pauseSend: '停顿就发送，也可以轻点。', goSend: '松开就发送。',
+      stopped: '录音已停止。\n轻点说话。', nothing: '没有听到声音', short: '按住，说话，再松开', noAnswer: '还没有回答' },
+    thinking: '正在想...', stopped: '已停止', cut: '没有说完', source: '（来源还不清楚）',
+    again: '请再说一遍。\n轻点发送。', fresh: '新的对话。\n轻点说话。', problem: '上滑：回到回答', stoppedAll: '已停止。\n轻点说话。',
+    talk: '轻点说话。', retry: '轻点再试一次。', gone: '这段对话已经忘记了，请再问一次。',
     notThis: '菜单不能修改这个画面。\n请直接说出你想要的。',
     menu: ['短一点', '简单解释', '用中文说', '我不是这么说的', '新的对话', '帮助', '用英文说', '关闭这个', '我的应用', '关闭这个应用'],
   },
   'zh-Hant': {
-    voice: { listening: '正在聽', thinking: '正在想', send: '輕點：傳送', pause: '停頓或輕點：傳送', letGo: '放開：傳送', cancel: '點兩下：取消', still: '還在想，{s} 秒', starting: '正在啟動……',
-      ready: ['本地 AI 已就緒。', '雲端 AI 已就緒。', '本地 AI 和 Work IQ 已就緒。'], hear: '正在聽……', tapSend: '輕點傳送。', pauseSend: '停頓就傳送，也可以輕點。', goSend: '放開就傳送。', cancelLine: '點兩下：取消',
-      stopped: '錄音已停止。\n輕點說話。', short: '時間太短了。\n按住觸控板說話，然後放開。\n也可以輕點，說話，再輕點一下。' },
-    goBack: '輕點：返回',
-    stop: '輕點：停止', next: '滑動：翻頁', more: '滑動：再多講些', thinking: '正在想...', stopped: '已停止', cut: '沒有說完', back: '上滑：上一個回答', source: '（來源還不清楚）',
-    again: '請再說一遍。\n輕點發送。', noAnswer: '還沒有回答。\n輕點說話。', fresh: '新的對話。\n輕點說話。', problem: '上滑：回到回答', stoppedAll: '已停止。\n輕點說話。',
-    talk: '輕點說話。', silent: '沒有聽到聲音。\n輕點再試一次。', gone: '這段對話已經忘記了，請再問一次。',
+    voice: { listening: '正在聽', thinking: '正在想', translating: '正在翻譯', ...TOUCH['zh-Hant'], still: '還在想，{s} 秒', starting: '正在啟動……',
+      ready: ['本地 AI 已就緒。', '雲端 AI 已就緒。', '本地 AI 和 Work IQ 已就緒。'], hear: '正在聽……', tapSend: '輕點傳送。', pauseSend: '停頓就傳送，也可以輕點。', goSend: '放開就傳送。',
+      stopped: '錄音已停止。\n輕點說話。', nothing: '沒有聽到聲音', short: '按住，說話，再放開', noAnswer: '還沒有回答' },
+    thinking: '正在想...', stopped: '已停止', cut: '沒有說完', source: '（來源還不清楚）',
+    again: '請再說一遍。\n輕點傳送。', fresh: '新的對話。\n輕點說話。', problem: '上滑：回到回答', stoppedAll: '已停止。\n輕點說話。',
+    talk: '輕點說話。', retry: '輕點再試一次。', gone: '這段對話已經忘記了，請再問一次。',
     notThis: '選單不能修改這個畫面。\n請直接說出你想要的。',
     menu: ['短一點', '簡單解釋', '用中文說', '我不是這麼說的', '新的對話', '幫助', '用英文說', '關閉這個', '我的應用', '關閉這個應用'],
   },
 };
+/** The short messages where nothing is painted: "I heard nothing." and what a tap does. which: 'nothing', 'short' or 'noAnswer'. */
+export function shortText(lang, which) { const w = wordsFor(lang), said = w.voice[which]; return `${said}${/[a-z]$/.test(said) ? '.' : '。'}\n${which === 'noAnswer' ? w.talk : w.retry}`; }
 export const wordsFor = (lang) => WORDS[lang] ?? WORDS.en;
 const DOES = ['shorter', 'simply', 'mandarin', 'wrong', 'new', 'help', 'english', 'close', 'apps', 'close'];
 /** What an item of the glasses' own menu asks for. */
@@ -154,16 +156,18 @@ export function cardText(card) {
   if (!all) return card.thinking ? `Thinking...\n${card.thinking}` : `Q: ${card.q}\n\n${w.thinking}`;
   return `Q: ${card.q}\n\n${all}${card.mark ? `\n${card.mark}` : ''}${card.tip ? `\n\n${card.tip}` : ''}`;
 }
-const spaced = (parts) => { const line = parts.join('   '); return widthOf(line) <= PAGE_WIDTH ? line : oneLine(line); };
-/** What the glasses show: { top, main, bottom }. back: a tap goes back to what the question was asked
+const line = (parts) => parts.filter(Boolean).join('   ');
+/** What the glasses show: { top, main, tip, bottom }. back: a tap goes back to what the question was asked
  *  over; wait: how long it has taken, for the time before the first word. */
 export function cardScreen(card, { back = false, wait = '' } = {}) {
-  const w = wordsFor(card.lang), pages = cardPages(card), last = pages.length - 1, at = Math.max(0, Math.min(card.at, last));
-  const does = card.writing ? w.stop : at < last ? (at === 0 ? w.next : '') : card.turn && !card.ended ? w.more : '';
-  const tipped = card.tip && at === last ? `${pages[at]}\n\n${card.tip}` : '';
+  const w = wordsFor(card.lang), t = w.voice, pages = cardPages(card), last = pages.length - 1, at = Math.max(0, Math.min(card.at, last)), ends = at === last;
+  const does = card.writing ? [t.stop] : !ends ? [back ? t.goBack : '', t.move] : [back ? t.goBack : t.talk, card.turn && !card.ended ? t.more : ''];
+  const parts = [last > 0 ? `${at + 1}/${last + 1}` : '', card.mark, ends || card.writing ? card.note : '', !pages.length ? wait : ''], bottom = line([...parts, ...does]);
   return {
     top: oneLine(card.q),
-    main: tipped && linesOf(tipped).length <= ROOM_LINES ? tipped : pages.length ? pages[at] : card.thinking ? `${w.thinking}\n${card.thinking}` : w.thinking,
-    bottom: spaced([last > 0 ? `${at + 1}/${last + 1}` : '', card.mark, at === last || card.writing ? card.note : '', !pages.length ? wait : '', does, back && !card.writing ? w.goBack : ''].filter(Boolean)),
+    main: pages.length ? pages[at] : card.thinking ? `${w.thinking}\n${card.thinking}` : w.thinking,
+    tip: card.tip && ends && linesOf(pages[at] ?? '').length <= TIP_LINES ? oneLine(card.tip) : '',
+    // where an answer came from and what became of it are never cut: what a tap always does gives way first
+    bottom: widthOf(bottom) <= PAGE_WIDTH ? bottom : oneLine(line([...parts, does.at(-1) || does[0]])),
   };
 }
