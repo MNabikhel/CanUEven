@@ -89,7 +89,8 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS, slow
     catch (e) {
       if (e.code === 'sign-in' && store.find(c.id)?.made === c.made) {
         const o = open.get(c.id); if (o && e.challenge) o.again = e.challenge;
-        if (!c.needs) change(c.id, (x) => { x.needs = 'sign-in'; });
+        // read again: the mark in hand can be one that was taken off a moment ago
+        if (!store.find(c.id).needs) change(c.id, (x) => { x.needs = 'sign-in'; });
       }
       e.message = hider(store.find(c.id))(hider(c)(e.message));
       // the owner knows it by its name: "Todoist did not answer", not the address behind it
@@ -117,11 +118,16 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS, slow
       throw Object.assign(ours(), e.sent === false ? { sent: false } : {});
     } finally { clearTimeout(limit); clearTimeout(slow); }
   }
-  const rawTools = (c, { signal = null, fresh = false, onSlow = null } = {}) => at(c, async (o) => {
-    if (!o.tools || fresh) o.tools = listed(await within(c, signal, onSlow, (s) => o.driver.tools({ signal: s, fresh })));
+  const rawTools = async (c, { signal = null, fresh = false, onSlow = null } = {}) => {
+    const o = driverOf(c);
+    // only a list that was really asked for says that the way is open: not the one kept here, nor a calendar's, which asks nothing
+    if (!o.tools || fresh) {
+      const ask = async () => listed(await within(c, signal, onSlow, (s) => o.driver.tools({ signal: s, fresh })));
+      o.tools = c.kind === 'calendar' ? await ask() : await at(c, ask);
+    }
     const first = hider(c, false), now = hider(store.find(c.id), false), hide = (s) => now(first(s));
     return o.tools.filter((t) => hide(t.name) === t.name).map((t) => clean(t, hide));
-  });
+  };
   const known = (c, tool) => Object.hasOwn(c.seen, tool.via ?? tool.name);
   /** Only looks: it says so, its name does not say otherwise, and it said so already when the owner connected it. */
   const readsNow = (c, tool) => onlyReads(tool) && c.seen[tool.via ?? tool.name] !== 'changes';
