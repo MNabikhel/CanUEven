@@ -48,7 +48,7 @@ my apps".
 
 | App | What it does |
 | --- | --- |
-| **Speaking Time** | Who has talked how long. It knows no voices: you swipe to whoever speaks. |
+| **Speaking Time** | Who has talked how long. You swipe to whoever speaks: it knows no voices. |
 | **Next Meeting** | Your next twelve hours as a clock face, and how long until the next meeting. For ten minutes after a meeting, a tap adds a line about it, also when the next one is running. You see it before the next meeting with that name. Once opened, it leaves today's next meeting on the first screen of the glasses. |
 | **Meeting Pilot** | A small plane flies round a ring that shows the time left. Without a meeting in your calendar you set the time: up is longer, down is shorter. Tick off your points with a tap, and see how long each took. |
 

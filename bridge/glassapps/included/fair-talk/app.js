@@ -2,28 +2,26 @@
 // whoever speaks. The speaker moves to the top of the list, like the newest chat on a phone. So the one who spoke before is
 // always one swipe down, also with eight people, and whoever was quiet longest is one swipe up.
 const EN = {
-  who: 'Who is in\nthe meeting?', say: 'Tap and say the first names.', sayMore: 'Say all the names, or "and Dora" for one more.', voices: 'It does not recognise voices: swipe to the speaker.', hint: 'First names, like: Anna, Ben and Carla',
+  who: 'Who is in\nthe meeting?', say: 'Tap and say the first names.', sayMore: 'Say all the names, or "and Dora" for one more.', voices: 'Swipe to whoever speaks. It knows no voices.', hint: 'First names, like: Anna, Ben and Carla',
   keysWho: 'Tap: say the names   Swipe: only a number', keysOther: 'Tap: talk   Up: back   Down: a number', keysKeep: 'Tap: talk   Swipe: keep these names',
   again: 'The same\npeople?', keysAgain: 'Tap: yes   Swipe: other people', people: 'people', person: 'Person {n}', keysCount: 'Tap: go on   Up: more   Down: fewer',
   nothing: 'I heard nothing. Tap to try again.', failed: 'That did not work. Tap to try again.', one: 'I only heard {n}. Say at least two names.', full: 'Only the first 8 fit.', most: 'Eight people are the most. To change the list, say all the names.', range: 'It works for 2 to 8 people.', gone: 'The names are deleted.',
   first: 'Who speaks\nfirst?', keysFirst: 'Tap: this one   Up: change   Down: next', now: 'speaks now', stay: 'stay here to count', fair: 'fair share {t}', later: ', came later: {t}', less: 'less', keysRun: 'Tap: pause   Swipe: who speaks now',
   paused: 'Paused', nobody: 'Nobody is counted.', closed: 'Not counted while it was closed.', away: 'Not counted while you were away.', until: 'How long did\n{n}\ngo on?', untilYou: 'How long did\nyou go on?', hour: 'An hour went by without a touch.', ends: 'until {t}', keysUntil: 'Tap: yes   Up: longer   Down: shorter', keysPause: 'Tap: go on   Up: more   Down: other name',
-  little: 'little time so far', much: 'a lot so far', even: 'All near the\nfair share', early: 'Too early\nto compare', minutes: '{n} min', and: ' and ', others: '{n} and {o} others', comma: ', ', you: 'You',
-  littleSay: '{n} had little time so far', muchSay: '{n} had a lot so far', has: ' has', have: ' have',
+  little: 'little so far', littleSay: '{n}: little so far', gap: ' ', minutes: '{n} min', and: ' and ', others: '{n} and {o} others', comma: ', ', you: 'You',
   joins: 'Someone joins', finish: 'Finish the meeting', takeOut: 'Take someone out', back: 'Back', keysMore: 'Tap: choose   Swipe: move',
   right: 'Is this right?', keysSure: 'Tap: yes   Swipe: say it again', keysSplit: 'Tap: yes   Up: say it again   Down: separate', keysTogether: 'Tap: yes   Up: say it again   Down: together', there: '{n} is already here. For a second one say "another {n}".', whom: 'Take out\nwhom?', keysOut: 'Tap: take out   Swipe: move', keysBack: 'Tap: back   Swipe: move', out: '{n} is taken out.',
   came: 'Who has\njoined?', sayOne: 'Tap and say the first name.', fromNow: 'Their share counts from now on.', keysJoin: 'Tap: talk   Up: back   Down: no name', hintJoin: 'The first name, like: Dora', here: '{n} joined. Counted from now.', noName: 'I heard no name. Tap to try again.',
   sum: 'talked in all', sumLittle: '{n} had little time today. Maybe first next time?', sumMost: '{n} talked most, and nobody had very little time.', sumEven: 'Everybody was near the fair share.', sumEarly: 'Too short to compare.', keysSum: 'Tap: new meeting   Swipe: go on',
 };
 const ZH = {
-  who: '会上有谁？', say: '轻点，然后说出名字。', sayMore: '重新说所有名字，或者说“还有小周”，在上次的人里加一位。', voices: '它分不出谁的声音：谁在说，你就滑到谁。', hint: '说名字，比如：小李、小王和老张',
+  who: '会上有谁？', say: '轻点，然后说出名字。', sayMore: '重新说所有名字，或者说“还有小周”，在上次的人里加一位。', voices: '谁说话就滑到谁。它听不出是谁。', hint: '说名字，比如：小李、小王和老张',
   keysWho: '轻点：说名字   滑动：只选人数', keysOther: '轻点：说话   上滑：返回   下滑：选人数', keysKeep: '轻点：说话   滑动：保留这些名字',
   again: '还是这些人？', keysAgain: '轻点：是   滑动：换人', people: '人', person: '{n}号', keysCount: '轻点：继续   上滑：多一人   下滑：少一人',
   nothing: '没有听到。轻点再试。', failed: '没有成功。轻点再试。', one: '只听到{n}。请至少说两个名字。', full: '只能放下前8位。', most: '最多8个人。要换人，请重新说所有名字。', range: '适合2到8个人。', gone: '名字已经删掉。',
   first: '谁先说？', keysFirst: '轻点：就是这位   上滑：改名单   下滑：下一位', now: '正在说', stay: '停在这里就开始计时', fair: '人均 {t}', later: '，晚到的{t}', less: '更少', keysRun: '轻点：暂停   滑动：换到正在说的人',
   paused: '暂停中', nobody: '现在不计时。', closed: '关着的时候没有计时。', away: '你离开的时候没有计时。', until: '{n}后来\n又说了多久？', untilYou: '你自己后来\n又说了多久？', hour: '有一个小时没有操作。', ends: '到{t}', keysUntil: '轻点：对   上滑：加长   下滑：缩短', keysPause: '轻点：继续   上滑：更多   下滑：换人',
-  little: '目前说得还不多', much: '目前说得比较多', even: '大家都\n差不多', early: '刚开始，\n还看不出来', minutes: '{n}分钟', and: '和', others: '{n}等{c}人', comma: '、', you: '你',
-  littleSay: '{n}目前说得还不多', muchSay: '{n}目前说得比较多', has: '', have: '',
+  little: '还很少', littleSay: '{n}：还很少', gap: '', minutes: '{n}分钟', and: '和', others: '{n}等{c}人', comma: '、', you: '你',
   joins: '有人加入', finish: '结束会议', takeOut: '移除一位', back: '返回', keysMore: '轻点：选择   滑动：移动',
   right: '听对了吗？', keysSure: '轻点：对   滑动：重新说', keysSplit: '轻点：对   上滑：重新说   下滑：分开', keysTogether: '轻点：对   上滑：重新说   下滑：合起来', there: '{n}已经在了。要是另一位，请说“另一个{n}”。', whom: '移除谁？', keysOut: '轻点：移除   滑动：移动', keysBack: '轻点：返回   滑动：移动', out: '{n}已移除。',
   came: '谁来了？', sayOne: '轻点，然后说出名字。', fromNow: '人均时间从现在开始算。', keysJoin: '轻点：说话   上滑：返回   下滑：不用名字', hintJoin: '说名字，比如：小周', here: '{n}加入了，从现在算起。', noName: '没有听到名字。轻点再试。',
@@ -216,14 +214,8 @@ function shares(now) {
 // ---- pictures
 const T = (text, x, y, size, more = {}) => ({ text, at: [x, y], size, ...more });
 const title = (t, x, y, room, size = 34) => t.split('\n').map((l, i, all) => T(l, x, y + (i - (all.length - 1) / 2) * size * 1.2, size, { bold: true, room }));
-/** "Ben and Dora", or "Ben +3" when there are more, or no room for two. */
-const list = (who, room = 16) => {
-  const both = who.map(nameOf).join(w.and);
-  return who.length === 2 && wide(both) <= room ? both : short(nameOf(who[0]), who.length > 1 ? room - 4 : room) + (who.length > 1 ? ` +${who.length - 1}` : '');
-};
-/** The same for a sentence: "Carla and 2 others". */
+/** "Ben and Dora", or "Carla and 2 others". */
 const listed = (who) => (who.length > 2 ? say(w.others, { n: short(nameOf(who[0]), 20), o: who.length - 1, c: who.length }) : who.map((i) => short(nameOf(i), 20)).join(w.and));
-const verb = (who) => (who.length > 1 || nameOf(who[0]) === w.you ? w.have : w.has);
 
 /** Everybody as a bar beside the dashed line of the fair share, which is further left for somebody who came late. A dashed bar is time somebody could still have. */
 function bars(s, order, chosen, bright) {
@@ -251,16 +243,11 @@ function board(g) {
   if (m.on) shapes.push(T(name, 16, 34, wide(name) > 10 ? 26 : 36, { bold: true, room: 196, lines: wide(name) > 13 ? 2 : 1 }), ...(walk ? [] : [{ icon: 'speech', at: [27, 80], size: 24 }]), T(state, walk ? 16 : 46, 80, 20, { light: 11, room: walk ? 196 : 164 }));
   else shapes.push({ icon: 'pause', at: [32, 34], size: 32, width: 5 }, T(w.paused, 58, 35, 34, { bold: true, room: 156 }), T(note || w.nobody, 16, 84, 20, { light: 11, room: 196, lines: 2 }));
   shapes.push({ path: [16, 114, 200, 114], line: 3, width: 2 });
-  // while the wearer swipes, only what holds for the name under the frame; else the others before the one who speaks
-  const own = walk && (s.little.includes(i) ? w.little : s.much.includes(i) ? w.much : ''), others = (who) => [...who].sort((a, b) => (a === i) - (b === i));
-  const parts = walk ? [] : [[others(s.little), w.little, 15], [others(s.much), w.much, 10]].filter(([who]) => who.length);
-  if (own) shapes.push(T(own, 16, 146, 20, { light: 12, room: 196 }));
-  parts.forEach(([who, label, light], n) => { const y = parts.length > 1 ? 140 + n * 64 : 160; shapes.push(T(list(who), 16, y, 24, { bold: true, light, room: 196 }), T(label, 16, y + 27, 20, { light: light - 3, room: 196 })); });
-  if (!parts.length && !walk) shapes.push(...title(s.early ? w.early : w.even, 16, 176, 196, 24).map((t) => ({ ...t, light: s.early ? 8 : 13, bold: !s.early })));
+  // one line at most: who had the least so far, unless that is the one who speaks now
+  const least = s.little.find((x) => walk || !m.on || x !== i);
+  if (least >= 0) shapes.push(T(nameOf(least), 16, 158, 26, { bold: true, room: 196 }), T(w.little, 16, 188, 22, { light: 12, room: 196 }));
   const words = [m.on ? `${short(name, 20)}: ${state}` : `${w.paused}\n${note || w.nobody}`];
-  if (own) words.push(own);
-  for (const [who, label] of parts) words.push(say(label === w.little ? w.littleSay : w.muchSay, { n: listed(who) + verb(who) }));
-  if (!parts.length && !walk) words.push((s.early ? w.early : w.even).replace('\n', w.has ? ' ' : ''));
+  if (least >= 0) words.push(say(w.littleSay, { n: short(nameOf(least), 20) }));
   return { shapes, bottom: m.on ? w.keysRun : w.keysPause, words: words.join('\n') };
 }
 /** The end: in the order the names were said, not from most to least. */
@@ -276,7 +263,7 @@ const choices = () => ['finish', ...(m.people.length < MOST ? ['joins'] : []), .
 function until(g) {
   const now = ms(g), you = nameOf(m.who) === w.you;
   const long = lengths(now).at(row), end = new Date(m.asks + long * MIN), time = say(w.ends, { t: g.time(end) }), q = say(you ? w.untilYou : w.until, { n: short(nameOf(m.who), 12) }), n = say(w.minutes, { n: long });
-  return { shapes: [T(n, 20, 100, long < 100 ? 64 : 48, { bold: true, room: 230 }), T(time, 20, 160, 26, { light: 11, room: 230 }), ...title(q, 270, 90, 296, 32), T(w.hour, 270, 186, 20, { light: 10, room: 290, lines: 2 })], bottom: w.keysUntil, words: `${q.replaceAll('\n', w.has ? ' ' : '')}\n${n}, ${time}\n${w.hour}` };
+  return { shapes: [T(n, 20, 100, long < 100 ? 64 : 48, { bold: true, room: 230 }), T(time, 20, 160, 26, { light: 11, room: 230 }), ...title(q, 270, 90, 296, 32), T(w.hour, 270, 186, 20, { light: 10, room: 290, lines: 2 })], bottom: w.keysUntil, words: `${q.replaceAll('\n', w.gap)}\n${n}, ${time}\n${w.hour}` };
 }
 const more = () => ({ shapes: [{ icon: 'pause', at: [80, 126], size: 72, width: 8, light: 9 }, ...framed(choices().map((c) => w[c]), 160, 390, 28)], bottom: w.keysMore, words: choices().map((c, i) => (i === row ? '> ' : '') + w[c]).join('\n') });
 /** Whom to take out: the newest first, because that is the one just heard wrongly. */
@@ -294,15 +281,15 @@ const joining = () => ({ shapes: [{ icon: 'person', at: [104, 118], size: 120, w
 function again() {
   const names = people.names, high = Math.min(38, 224 / names.length), top = 128 - (high * names.length) / 2;
   const right = names[0] ? names.map((n, i) => T(n, 330, top + high * (i + 0.5), high < 30 ? 22 : 26, { room: 236, light: 12 })) : crowd(names.length);
-  return { shapes: [{ icon: 'people', at: [58, 48], size: 72, light: 11 }, ...title(w.again, 22, 124, 290, 36), T(w.voices, 22, 204, 20, { light: 9, room: 280, lines: 3 }), ...right], bottom: w.keysAgain, words: `${w.again.replace('\n', ' ')}\n${names[0] ? names.slice(0, 3).map((n) => short(n, 10)).join(w.comma) + (names.length > 3 ? ` +${names.length - 3}` : '') : `${names.length} ${w.people}`}\n${w.voices}` };
+  return { shapes: [{ icon: 'people', at: [58, 48], size: 72, light: 11 }, ...title(w.again, 22, 124, 290, 36), ...right], bottom: w.keysAgain, words: `${w.again.replace('\n', ' ')}\n${names[0] ? names.slice(0, 3).map((n) => short(n, 10)).join(w.comma) + (names.length > 3 ? ` +${names.length - 3}` : '') : `${names.length} ${w.people}`}` };
 }
 function who() {
   const small = people?.names[0] && !note ? w.sayMore : note || w.say;
-  return { shapes: [{ icon: 'speech', at: [116, 122], size: 130, width: 4 }, ...title(w.who, 224, 62, 340, 36), T(small, 224, 142, 22, { light: 13, room: 338, lines: 3 }), T(w.voices, 224, 212, 20, { light: 9, room: 338, lines: 2 })], bottom: m ? w.keysKeep : people ? w.keysOther : w.keysWho, words: `${w.who.replace('\n', ' ')}\n${small}\n${w.voices}` };
+  return { shapes: [{ icon: 'speech', at: [116, 122], size: 130, width: 4 }, ...title(w.who, 224, 62, 340, 36), T(small, 224, 142, 22, { light: 13, room: 338, lines: 3 })], bottom: m ? w.keysKeep : people ? w.keysOther : w.keysWho, words: `${w.who.replace('\n', ' ')}\n${small}` };
 }
 /** Small people round a table. */
 const crowd = (n) => [{ circle: [440, 106, 38], line: 4, width: 2 }, ...Array.from({ length: n }, (_, i) => { const a = (i / n) * 2 * Math.PI; return { icon: 'person', at: [440 + Math.sin(a) * 78, 106 - Math.cos(a) * 78], size: 40, light: 13 }; })];
-const howMany = () => ({ shapes: [T(String(number), 130, 88, 130, { bold: true, align: 'center' }), T(w.people, 130, 170, 26, { align: 'center', light: 11 }), ...crowd(number), T(w.voices, 288, 232, 20, { align: 'center', light: 9, room: 556 })], bottom: w.keysCount, words: `${number} ${w.people}\n${w.voices}` });
+const howMany = () => ({ shapes: [T(String(number), 130, 88, 130, { bold: true, align: 'center' }), T(w.people, 130, 170, 26, { align: 'center', light: 11 }), ...crowd(number)], bottom: w.keysCount, words: `${number} ${w.people}` });
 
 /** A tick paints only what has changed. */
 function draw(g, always = true) {

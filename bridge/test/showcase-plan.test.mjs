@@ -453,10 +453,10 @@ const rows = (a) => a.screen.shapes.filter((s) => s.text && s.at[0] === 232).map
 /** Said, seen and agreed to: the board with everybody at 0. */
 const meeting = async (names, o = {}) => { const a = open({ says: [names], ...o }); await a.start(); await a.tap(); await a.tap(); return a; };
 
-test('the first screen asks who is there, and says that it does not recognise voices', async () => {
-  for (const [lang, asks, voices] of [['en', /Who is in/, /does not recognise voices/], ['zh', /会上有谁/, /分不出谁的声音/], ['zh-Hant', /會上有誰/, /分不出誰的聲音/]]) {
-    const a = open({ lang }); await a.start(); assert.match(painted(a), asks); assert.match(painted(a), voices); assert.match(a.text, voices);
-    await a.down(); assert.match(painted(a), voices); await a.tap(); assert.match(painted(a), voices);
+test('the first screen asks who is there; that it knows no voices stands where the first speaker is chosen, and only there', async () => {
+  for (const [lang, asks, voices] of [['en', /Who is in/, /Swipe to whoever speaks\. It knows no voices\./], ['zh', /会上有谁/, /谁说话就滑到谁。它听不出是谁。/], ['zh-Hant', /會上有誰/, /誰說話就滑到誰。它聽不出是誰。/]]) {
+    const a = open({ lang }); await a.start(); assert.match(painted(a), asks); assert.doesNotMatch(painted(a) + a.text, voices);
+    await a.down(); assert.doesNotMatch(painted(a), voices); await a.tap(); assert.match(painted(a), voices); assert.match(a.text, voices); await a.tap(); assert.doesNotMatch(painted(a), voices);
   }
 });
 test('it hears names, with commas or without, and tells two Bens apart', () => {
@@ -524,19 +524,19 @@ test('from the pause a swipe down goes straight to another speaker, and a tap go
   await a.sec(30); await a.down(); await a.sec(10); await a.tap(); assert.deepEqual(kept(a), { Anna: 20, Ben: 10, Carla: 0 });
 });
 test('who has had little and who a lot, against the fair share, and not in the first two minutes', async () => {
-  const a = await meeting('Anna, Ben and Carla'); await a.tap(); await a.sec(100); assert.match(a.text, /Too early to compare/); assert.doesNotMatch(a.text, /little/);
-  await a.sec(80); await a.up(); await a.sec(90); assert.match(a.text, /^Carla: speaks now\nBen has had little time so far\nAnna has had a lot so far/);
+  const a = await meeting('Anna, Ben and Carla'); await a.tap(); await a.sec(100); assert.equal(a.text.split('\n').length, 2, a.text);
+  await a.sec(80); await a.up(); await a.sec(90); assert.match(a.text, /^Carla: speaks now\nBen: little so far\nTap/);
   assert.match(painted(a), /fair share 1:30/); assert.match(painted(a), /Anna \| 3:00/); assert.match(painted(a), /Carla \| 1:30/);
-  await a.up(); await a.sec(90); assert.match(a.text, /Anna has had a lot/); assert.doesNotMatch(a.text, /little/);
-  const b = await meeting('Ben and me'); await b.tap(); await b.sec(200); assert.match(b.text, /You have had little time so far\nBen has had a lot/);
-  const c = await meeting('Anna and Ben'); await c.tap(); await c.sec(90); await c.down(); await c.sec(90); assert.match(c.text, /near the fair share/);
+  await a.up(); await a.sec(90); assert.doesNotMatch(a.text, /little|a lot/);
+  const b = await meeting('Ben and me'); await b.tap(); await b.sec(200); assert.match(b.text, /\nYou: little so far\nTap/);
+  const c = await meeting('Anna and Ben'); await c.tap(); await c.sec(90); await c.down(); await c.sec(90); assert.doesNotMatch(c.text, /little|fair share/, 'nothing to say about');
 });
 
 test('no fair share is drawn while it is too early to compare', async () => {
   const a = await meeting('Anna, Ben and Carla'); await a.tap(); await a.wait(1);
   const words = () => a.screen.shapes.map((s) => s.text ?? '').join(' '), line = () => a.screen.shapes.some((s) => s.dash);
-  assert.match(words(), /Too early/); assert.doesNotMatch(words(), /fair share/); assert.equal(line(), false);
-  for (let i = 0; i < 6; i++) { await a.wait(0.5); await a.down(); } assert.doesNotMatch(words(), /Too early/); assert.match(words(), /fair share/); assert.equal(line(), true);
+  assert.doesNotMatch(words(), /fair share|early/); assert.equal(line(), false);
+  for (let i = 0; i < 6; i++) { await a.wait(0.5); await a.down(); } assert.match(words(), /fair share/); assert.equal(line(), true);
 });
 test('closed in the middle: paused, and the time it was closed is nobody\'s', async () => {
   const a = await meeting('Anna, Ben and Carla'); await a.tap(); await a.sec(60);
@@ -603,12 +603,12 @@ test('somebody comes late: nobody loses time, and the fair share counts from whe
   assert.match(a.text, /^Is this right\?\nDora/); assert.deepEqual(kept(a), { Anna: 300, Ben: 300 }, 'not before the yes'); await a.tap();
   assert.match(a.text, /^Paused\nDora joined/); assert.deepEqual(kept(a), { Anna: 300, Ben: 300, Dora: 0 }); assert.equal(a.kept.meeting.on, false);
   await a.sec(30); assert.doesNotMatch(a.text, /little/, 'she has only just come');
-  await a.tap(); await a.sec(110); assert.doesNotMatch(a.text, /little/, 'less than two minutes since she came'); assert.match(a.text, /near the fair share/);
+  await a.tap(); await a.sec(110); assert.doesNotMatch(a.text, /little/, 'less than two minutes since she came');
   await a.up(); await a.sec(50); await a.tap(); assert.deepEqual(kept(a), { Anna: 300, Ben: 410, Dora: 50 }); assert.doesNotMatch(a.text, /Dora has/, '50 seconds of the 160 since she came are a fair share');
 });
-test('a latecomer who says nothing has little time; one who talks a lot has a lot', async () => {
-  const a = await late(['Dora']); await joins(a); await a.tap(); await a.tap(); await a.sec(120); assert.match(a.text, /Dora has had little time so far/); assert.doesNotMatch(a.text, /Anna has/);
-  await a.up(); await a.sec(180); assert.match(a.text, /Dora has had a lot so far/, '3:00 is much of the 5:00 since she came, though little of 15:00');
+test('a latecomer who says nothing has little time; one who talks has not', async () => {
+  const a = await late(['Dora']); await joins(a); await a.tap(); await a.tap(); await a.sec(120); assert.match(a.text, /Dora: little so far/); assert.doesNotMatch(a.text, /Anna: little/);
+  await a.up(); await a.sec(180); assert.doesNotMatch(a.text, /little/, '3:00 is much of the 5:00 since she came, though little of 15:00');
   assert.match(painted(a), /fair share 6:40, came later: 1:40/, 'both lines say what they are');
   const lines = a.screen.shapes.filter((s) => s.dash).map((s) => Math.round(s.path[0])); assert.equal(lines.length, 3); assert.equal(new Set(lines).size, 2, 'her line stands further left'); assert.ok(lines[0] < lines[1]);
   const { fairOf } = (() => { const b = openApp(ID, { inside: ['fairOf'], kept: plain(a.kept), at: new Date(a.now) }); b.start(); return b.inside; })();
@@ -645,9 +645,9 @@ test('somebody added wrongly can be taken out, with their time, and the shares a
   await b.up(); await b.down(); await b.tap(); assert.deepEqual(rows(b), ['Person 1', 'Person 3', 'Person 4']);
 });
 test('while the wearer swipes, only what holds for the name under the frame; a sentence says "and 2 others"', async () => {
-  const a = await meeting('Anna, Ben, Carla and Dora'); await a.tap(); await a.sec(200); assert.match(a.text, /Ben and 2 others have had little time so far\nAnna has had a lot/);
-  await a.down(); assert.equal(a.text.split('\n').slice(0, 2).join('|'), 'Ben: stay here to count|little time so far'); assert.doesNotMatch(painted(a), /\+2|a lot/);
-  await a.sec(5); assert.match(a.text, /Carla and 2 others have/, 'the one who speaks is not the first to ask'); await a.tap(); await a.up(); await a.tap(); assert.match(a.text, /(Ben|Carla|Dora) and 2 others had little time today/); assert.doesNotMatch(a.text, /\+2/);
+  const a = await meeting('Anna, Ben, Carla and Dora'); await a.tap(); await a.sec(200); assert.match(a.text, /^Anna: speaks now\nBen: little so far\nTap/);
+  await a.down(); assert.equal(a.text.split('\n').slice(0, 2).join('|'), 'Ben: stay here to count|Ben: little so far'); assert.doesNotMatch(painted(a), /\+2|a lot/);
+  await a.sec(5); assert.match(a.text, /\nCarla: little so far\nTap/, 'the one who speaks is not asked for'); await a.tap(); await a.up(); await a.tap(); assert.match(a.text, /(Ben|Carla|Dora) and 2 others had little time today/); assert.doesNotMatch(a.text, /\+2/);
 });
 test('a tick paints only when something changed', async () => {
   const a = await meeting('Anna and Ben'); await a.tap(); await a.sec(70); const n = a.drawn.length; await a.sec(60); assert.ok(a.drawn.length - n <= 8, `${a.drawn.length - n}`);
@@ -715,7 +715,7 @@ test('in the real locked box, in three languages', async () => {
   const names = { en: 'Anna, Ben, Carla and Ben', zh: '小李、小王、老张和小李', 'zh-Hant': '小李、小王、老張和小李' };
   for (const lang of Object.keys(names)) {
     const r = await tryApp({ code: codeOf(ID), about: aboutOf(ID), lang, steps: [{ say: '' }, 'tap', { say: names[lang] }, 'tap', 'tap', 'tap', ...Array(130).fill('tick'), 'down', 'down', 'tick', 'tick', 'tap', 'up', 'down', 'tap', { say: names[lang].slice(0, 2) }, 'tap', { say: lang === 'en' ? 'Dora' : '小周' }, 'tap', 'tap', 'up', 'up', 'up', 'tap', 'tap', 'up', 'tap', 'down', 'up', 'tap', 'tap'] });
-    assert.deepEqual([r.error, r.warnings], ['', []], lang); assert.ok(r.screens.every((s) => s.shapes)); assert.ok(r.screens.some((s) => /little time so far|说得还不多|說得還不多/.test(s.words)), lang);
+    assert.deepEqual([r.error, r.warnings], ['', []], lang); assert.ok(r.screens.every((s) => s.shapes)); assert.ok(r.screens.some((s) => /little so far|还很少|還很少/.test(s.words)), lang);
   }
 });
 }
