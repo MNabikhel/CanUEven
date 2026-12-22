@@ -7,17 +7,17 @@ import { canPaint } from './pick.js';
 
 const WORDS = {
   en: {
-    work: 'Focus, round {n}', left: '{n} min left', soon: 'Less than a minute left', paused: 'Focus, paused', keys: 'Tap: pause', pausedKeys: 'Tap: go on', hide: 'Double tap: close, it runs on', end: 'Double tap: end the session',
+    focus: 'Focus', round: 'Round {n}', stands: 'Paused', work: 'Focus, round {n}', left: '{n} min left', soon: 'Less than a minute left', paused: 'Focus, paused', keys: 'Tap: pause', pausedKeys: 'Tap: go on', hide: 'Double tap: close, it runs on', end: 'Double tap: end the session',
     rested: 'Round {n} is done. Time to rest.', restKeys: 'Tap: put this away', ready: 'The rest is over.', next: 'Tap: start round {n}',
     none: 'No focus session is running.\nSay "start a focus session".', off: 'The focus session has ended. Rounds done: {n}', noteWork: 'Focus until {t}', noteRest: 'Rest until {t}', noteReady: 'The rest is over', min: 'min', until: 'until {t}', restNow: 'Time to rest', doneRound: 'Round {n} is done.', readyShort: 'The rest is over', closeEnd: 'Double tap: end',
   },
   zh: {
-    work: '专注，第 {n} 轮', left: '还剩 {n} 分钟', soon: '还剩不到一分钟', paused: '专注，已暂停', keys: '轻点：暂停', pausedKeys: '轻点：继续', hide: '点两下：关闭，继续计时', end: '点两下：结束',
+    focus: '专注', round: '第 {n} 轮', stands: '已暂停', work: '专注，第 {n} 轮', left: '还剩 {n} 分钟', soon: '还剩不到一分钟', paused: '专注，已暂停', keys: '轻点：暂停', pausedKeys: '轻点：继续', hide: '点两下：关闭，继续计时', end: '点两下：结束',
     rested: '第 {n} 轮完成，休息一下。', restKeys: '轻点：收起', ready: '休息结束。', next: '轻点：开始第 {n} 轮',
     none: '现在没有专注时段。\n可以说“开始专注”。', off: '专注结束，完成了 {n} 轮。', noteWork: '专注到 {t}', noteRest: '休息到 {t}', noteReady: '休息结束', min: '分钟', until: '到 {t}', restNow: '休息一下', doneRound: '第 {n} 轮完成。', readyShort: '休息结束', closeEnd: '点两下：结束',
   },
   'zh-Hant': {
-    work: '專注，第 {n} 輪', left: '還剩 {n} 分鐘', soon: '還剩不到一分鐘', paused: '專注，已暫停', keys: '輕點：暫停', pausedKeys: '輕點：繼續', hide: '點兩下：關閉，繼續計時', end: '點兩下：結束',
+    focus: '專注', round: '第 {n} 輪', stands: '已暫停', work: '專注，第 {n} 輪', left: '還剩 {n} 分鐘', soon: '還剩不到一分鐘', paused: '專注，已暫停', keys: '輕點：暫停', pausedKeys: '輕點：繼續', hide: '點兩下：關閉，繼續計時', end: '點兩下：結束',
     rested: '第 {n} 輪完成，休息一下。', restKeys: '輕點：收起', ready: '休息結束。', next: '輕點：開始第 {n} 輪',
     none: '現在沒有專注時段。\n可以說「開始專注」。', off: '專注結束，完成了 {n} 輪。', noteWork: '專注到 {t}', noteRest: '休息到 {t}', noteReady: '休息結束', min: '分鐘', until: '到 {t}', restNow: '休息一下', doneRound: '第 {n} 輪完成。', readyShort: '休息結束', closeEnd: '點兩下：結束',
   },
@@ -35,7 +35,8 @@ export default {
     const begin = (phase, minutes) => { it.phase = phase; it.end = now() + minutes * 60000; it.since = now(); it.pausedAt = 0; };
     const pause = () => { if (it.phase === 'work') it.pausedAt ||= now(); };
     const goOn = () => { if (it.pausedAt) it.end += now() - it.pausedAt; it.pausedAt = 0; };
-    const blink = () => { const s = Math.floor((now() - it.since) / 1000); return s < BLINKS && s % 2 ? '\u3000'.repeat(3) : '█'.repeat(3); };
+    const dark = () => { const s = Math.floor((now() - it.since) / 1000); return s < BLINKS && s % 2 === 1; };   // the ring blinks as a whole; without pictures a bar does
+    const blink = () => (dark() ? '\u3000'.repeat(3) : '█'.repeat(3));
     return {
       empty: () => !it,
       keeps() { return this.note(); },
@@ -56,19 +57,19 @@ export default {
         return () => { if (what === 'stop') it ??= was; else if (it === was && was.phase === 'work') Object.assign(was, { end, pausedAt }); };
       },
       screen() {
-        const t = w(), n = it.round, joined = (...keys) => keys.join('   '), paint = canPaint();
+        const t = w(), n = it.round, joined = (...keys) => keys.join('   '), paint = canPaint(), top = { title: t.focus, clock: timeText(now()) };
         if (it.phase === 'ready') {
           const keys = joined(fill(t.next, { n: n + 1 }), t.closeEnd), words = page([fill(t.work, { n }), '', `${blink()}  ${t.ready}`], [keys]);
-          return paint ? ringScene({ share: 0, icon: 'flag', title: t.readyShort, lines: [fill(t.doneRound, { n }), blink()], keys, words, page: 'ready' }) : words;
+          return paint ? ringScene({ ...top, share: 1, icon: 'flag', blank: dark(), name: t.readyShort, lines: [fill(t.doneRound, { n })], keys, words, page: 'ready' }) : words;
         }
         if (it.phase === 'rest') {
           const time = clock(Math.ceil(Math.max(0, left()) / 5) * 5), words = page([fill(t.work, { n }), '', `${blink()}  ${fill(t.rested, { n })}`, '', time], [t.restKeys]);
-          return paint ? ringScene({ share: left() > 0 ? Math.ceil(left() / 60) / it.rest : 0, icon: 'cup', title: t.restNow, lines: [fill(t.doneRound, { n }), time, blink()], keys: t.restKeys, words, page: 'rest' }) : words;
+          return paint ? ringScene({ ...top, share: left() > 0 ? Math.ceil(left() / 60) / it.rest : 0, icon: 'cup', blank: dark(), name: t.restNow, lines: [{ text: time, lit: true }, fill(t.doneRound, { n })], keys: t.restKeys, words, page: 'rest' }) : words;
         }
         const minutes = Math.ceil(left() / 60), off = Boolean(it.pausedAt), keys = off ? joined(t.pausedKeys, t.closeEnd) : joined(t.keys, t.hide), title = off ? t.paused : fill(t.work, { n });
         const words = page([title, '', '', minutes > 1 || off ? fill(t.left, { n: minutes }) : t.soon], [keys]);
         // once a minute the ring and the number change, and nothing else does
-        return paint ? ringScene({ share: minutes / it.work, big: String(minutes), small: t.min, title, lines: off ? [] : [fill(t.until, { t: timeText(it.end) })], dim: off, keys, words, page: 'work' }) : words;
+        return paint ? ringScene({ ...top, share: minutes / it.work, number: String(minutes), unit: t.min, name: off ? t.stands : fill(t.round, { n }), lines: off ? [] : [fill(t.until, { t: timeText(it.end) })], dim: off, keys, words, page: 'work' }) : words;
       },
       words() {
         const t = w(), n = it.round;

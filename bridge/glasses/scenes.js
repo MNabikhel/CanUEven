@@ -1,136 +1,200 @@
-// The drawn screens of the list, the steps, the quiz and a talk. The words are ordinary text, there
-// at once; the small pictures (a tick, a number, a large line) follow and lie over them. Each scene
-// answers a drawn screen (draw.js) and says in words what the picture says. Where nothing can be
-// painted (canPaint in pick.js) a tool shows those words instead.
-import { cutDots, wrapDots } from './text.js';
+// The drawn screens of the tools, all with the numbers of lens.js. A scene answers a drawn screen (draw.js):
+// the top line and the line with the touches are ordinary text, there at once; between them stands one picture in
+// four pieces, of which only those that changed are sent. The words of the picture lie under it as ordinary
+// text, so that a new page says something before its pictures are there. Where nothing can be painted
+// (canPaint in pick.js) a tool shows its words instead.
+import { L, T, quiet, ring, sign, bar, mark as spot, lineOf, SIGN, RING } from './lens.js';
+import { cutDots, wrapDots, pixelsOf } from './text.js';
 import { LINE } from './draw.js';
-import { picture, dotShapes, linesOfBold } from './pick.js';
+import { region, linesOfBold, wideOf } from './pick.js';
 
-const EDGE = 256;                          // the line that says what the touches do
-const text = (x, y, w, lines, dim = false) => ({ x, y, w, h: lines.length * LINE + 2, text: lines.join('\n'), dim });
-const large = (words, x, y, size, room, lines = 1, more = {}) => ({ text: words, at: [x, y], size, bold: true, room, lines, ...more });
-/** The largest of the sizes in which the words fit on so many lines, or 0. */
-export function sizeFor(words, room, sizes) {
-  return sizes.find(([size, lines]) => linesOfBold(words, size, room) <= lines) ?? [0, 0];
+const Z = L.size, WIDE = L.right - L.left + 8, BODY = 38;                      // BODY: where the picture begins, under the top line
+const text = (x, y, w, lines, more = {}) => ({ x, y, w, h: lines.length * LINE + 2, text: lines.join('\n'), dim: true, ...more });
+/** One word can be wider than the room: it would be squeezed. */
+const longest = (words, size) => Math.max(0, ...(String(words).match(/[^\s\u2e80-\u9fff\uff00-\uffef]+/g) ?? []).map((w) => wideOf(w, size)));
+/** The largest of the sizes [size, lines] in which all the words fit into so many lines; the last one when none does. rows: the lines they take. */
+export function fitted(words, room, sizes) {
+  const found = sizes.find(([size, lines]) => linesOfBold(words, size, room) <= lines && longest(words, size) <= room), [size, lines] = found ?? sizes.at(-1);
+  return { size, lines, fits: Boolean(found), rows: Math.min(linesOfBold(words, size, room), lines) };
 }
-const ring = (x, y, r, on, line = 7) => ({ circle: [x, y, r], ...(on ? { fill: 5 } : {}), line, width: 2 });
-const tick = (x, y, k, light) => ({ path: [x - 6 * k, y + k, x - 2 * k, y + 5 * k, x + 7 * k, y - 5 * k], line: light, width: 3 * k });
+/** Words that were fitted, from a first line on: y is the middle of that line. */
+const from = (make, words, x, y, f, room, more = {}) => make(words, x, y + ((f.rows - 1) * lineOf(f.size)) / 2, f.size, { room, lines: f.lines, ...more });
 
-/** The list: the chosen line large between the one before it and those after it. more: "and 2 more". */
-export function listScene({ title, count, before, chosen, after, more, mark, keys, words }) {
-  const rowOf = (i) => (i ? cutDots(i.text, 490) : ' '), [size, lines] = sizeFor(chosen.text, 490, [[30, 1], [21, 2]]);
+const CLOCK = 84;
+/** Where one is, and on a screen that stays open the time of day, which ends at the right edge. */
+export function topLine(title, clock = '') {
+  if (!clock) return [text(L.left, 4, WIDE, [cutDots(title)])];
+  const free = CLOCK - 8 - pixelsOf(clock);
+  return [text(L.left, 4, WIDE - CLOCK - 8, [cutDots(title, WIDE - CLOCK - 16)]), text(L.right - CLOCK + 8, 4, CLOCK, [`${' '.repeat(Math.max(0, Math.round(free / 5)))}${clock}`])];
+}
+/** "Shopping list   1/5": the count is never cut. */
+const counted = (title, count, room) => (count ? `${cutDots(title, room - pixelsOf(`   ${count}`))}   ${count}` : title);
+/** foot: one line or more, the last one with the touches. under: [x, y, lines], the words of the picture. ask: ordinary text above
+ *  the picture, which then begins further down (from). */
+function scene({ title = '', count = '', clock = '', shapes, from: top = BODY, under = null, ask = null, foot, words, page, pictures }) {
+  const y = L.foot - (foot.length - 1) * LINE, high = Math.min(L.last, y - 2) - top;
   return {
-    words,
-    texts: [text(8, 4, 420, [cutDots(title, 410)], true), text(436, 4, 132, [count], true), text(64, 40, 504, [rowOf(before)], true),
-      text(64, 88, 504, [cutDots(chosen.text, 490)]), text(64, 134, 504, [0, 1, 2].map((n) => rowOf(after[n])), true),
-      text(8, EDGE - LINE, 560, [[more, mark].filter(Boolean).join('   ') || ' ', keys], true)],
-    pictures: [
-      picture(0, 72, 576, 56, [{ box: [2, 2, 572, 52], round: 14, line: 6, width: 2 }, ring(34, 28, 15, chosen.done, 15), ...(chosen.done ? [tick(34, 28, 1.4, 15)] : []),
-        large(chosen.text, 66, 29, size || 21, 490, lines || 2, { light: chosen.done ? 9 : 15 })]),
-      picture(16, 38, 36, 32, before ? [ring(18, 16, 11, before.done), ...(before.done ? [tick(18, 16, 1, 9)] : [])] : []),
-      picture(16, 134, 36, LINE * 3, after.slice(0, 3).flatMap((i, n) => [ring(18, 14 + n * LINE, 11, i.done), ...(i.done ? [tick(18, 14 + n * LINE, 1, 9)] : [])])),
-    ],
+    words, ...(page === undefined ? {} : { page }),
+    texts: [...topLine(counted(title, count, clock ? WIDE - CLOCK - 16 : WIDE - 12), clock), ...(ask ? [ask] : []), ...(under ? [text(under[0], under[1], L.right - under[0] + 8, under[2], { dim: false, under: true })] : []), text(L.left, y, WIDE, foot)],
+    pictures: pictures ?? [region(0, top, 576, high - (high % 2), shapes)],
   };
 }
 
-const SIDE = 96, BESIDE = 120, WIDE = 448;
-/** One step: its number large, its words large where they fit, a dot for each step. null: too long for this, show the words. */
-export function stepScene({ at, of, title, step, foot, words }) {
-  const room = EDGE + LINE - 40 - foot.length * LINE, lines = wrapDots(step, WIDE - 8, 99), high = Math.min(144, room);
-  if (lines.length * LINE > room) return null;
-  const [size, most] = sizeFor(step, WIDE - 12, [[36, 2], [30, 3], [26, 4]]), tall = size && size * 1.22 * most <= high;
-  return {
-    words, page: at,                       // a page of its own for each step: its text is there before the picture
-    texts: [text(8, 4, 340, [cutDots(title, 330)], true), text(BESIDE, 40, WIDE, lines), text(8, EDGE - (foot.length - 1) * LINE, 560, foot, true)],
-    pictures: [picture(8, 40, SIDE, SIDE, [{ circle: [48, 48, 45], line: 8, width: 3 }, { text: String(at), at: [48, 50], size: at > 9 ? 48 : 60, bold: true, align: 'center' }]),
-      ...(tall ? [picture(BESIDE, 40, 456, high, [large(step, 0, Math.min(high / 2, 48 + ((most - 1) * size) / 3), size, WIDE - 12, most)])] : []),
-      ...(of > 1 ? [picture(352, 6, 216, 20, dotShapes(at - 1, of, 216))] : [])],
-  };
+/** A title and up to a few quieter lines beside the large ring, in the middle of it. lines: words, or { text, lit }. room: down to where. */
+function beside(title, lines) {
+  const room = L.right - L.ring, { size, rows, lines: most } = fitted(title, room, lines.length > 2 ? [[Z.title, 1], [Z.text, 2], [Z.small, 3]] : [[Z.title, 2], [Z.text, 3], [Z.small, 4]]), high = size === Z.title ? rows * 44 : rows * lineOf(size) + 8;
+  const all = lines.filter(Boolean).map((l) => (typeof l === 'string' ? { text: l } : l)).map((l) => { const f = fitted(l.text, room, l.most ? [[Z.text, l.most], [Z.small, l.most + 1]] : [[Z.text, 1], [Z.small, 1]]); return { ...l, ...f, high: 32 + (f.rows - 1) * lineOf(f.size) }; });
+  let y = L.middle - (high + all.reduce((n, l) => n + l.high, 0)) / 2;
+  const out = [T(title, L.ring, y + high / 2, size, { bold: true, room, lines: most })];
+  y += high + 18;
+  for (const l of all) { out.push(from(l.lit ? T : quiet, l.text, L.ring, y, l, room)); y += l.high; }
+  return out;
+}
+const inRing = (number, unit, make = T) => [make(number, RING.x, unit ? 128 : 140, [...number].length > 5 ? Z.title : Z.number, { bold: true, align: 'center', room: 150 }), ...(unit ? [quiet(unit, RING.x, 172, Z.small, { align: 'center', room: 130 })] : [])];
+
+/** The large ring as two pieces: a change of the number, or of most of the ring, is one of them. */
+const ringed = (shapes) => [region(14, 46, 188, 144, shapes), region(14, 190, 188, 42, shapes)];
+/** Time, or a part of it, in the large ring: number and unit inside, or an icon. blank: the dark half of a blink. dim: it stands still. */
+export function ringScene({ title, clock, share, number = '', unit = '', icon = '', name, lines = [], blank = false, dim = false, keys, words, page = 'ring' }) {
+  const within = blank ? [] : [...ring(share, RING, !dim), ...(icon ? [{ icon, at: [RING.x, RING.y], size: L.icon.ring, width: L.bell, light: L.on }] : inRing(number, unit, dim ? quiet : T))];
+  const said = beside(name, lines), top = Math.min(...said.map((s) => s.at[1] - ((s.lines ?? 1) * lineOf(s.size)) / 2)), few = top >= 68;      // little enough for one row of pieces
+  return scene({ title, clock, words, page, foot: [keys], under: [L.ring, 110, [cutDots(name, 318), ...lines.slice(0, 2).map((l) => cutDots(l.text ?? l, 318))]],
+    ...(few ? { pictures: [...ringed(within), region(224, 66, 352, 144, said)] } : { shapes: [...within, ...said] }) });
 }
 
-/** A question: each answer a line of its own, with its letter in a circle; the chosen one is lit. */
-export function questionScene({ head, ask, choices, at, keys, page, words }) {
-  const lines = wrapDots(ask, 552, 3), top = 40 + lines.length * LINE + 8, high = Math.min(40, Math.floor((EDGE - 4 - top) / choices.length), Math.floor(144 / choices.length)), r = Math.min(15, high / 2 - 1);
-  return {
-    words, page,
-    texts: [text(8, 4, 560, [cutDots(head)], true), text(8, 36, 560, lines), ...choices.map((c, i) => text(64, top + Math.round(i * high + (high - LINE) / 2), 504, [cutDots(c, 490)])), text(8, EDGE, 560, [keys], true)],
-    pictures: [picture(8, top, 48, high * choices.length, choices.flatMap((c, i) => {
-      const y = high * i + high / 2, on = i === at;
-      return [{ circle: [24, y, r], line: on ? 15 : 6, width: 2, ...(on ? { fill: 15 } : {}) }, { text: 'ABCD'[i], at: [24, y + 1], size: 20, bold: true, align: 'center', light: on ? 0 : 9 }];
-    }))],
-  };
+/** A timer that runs: digits as large as they can be, a bar for what is left, its name and when it is up. The digits are
+ *  one picture, the bar with its two words another: only pieces that changed are sent. */
+export function timerScene({ title, clock, time, share, name, up, dim = false, foot, words }) {
+  const make = dim ? quiet : T;
+  return scene({ title, clock, words, foot, page: 'timer', under: null, pictures: [
+    region(0, 50, 576, 112, [make(time, L.left - L.ink.timer, 108, Z.timer, { room: 556 })]),
+    region(0, 176, 576, 64, [...bar(share, 184, { lit: !dim }), T(name, L.left, 222, Z.text, { room: L.wide - 24 - wideOf(up, Z.text) }), quiet(up, L.right, 222, Z.text, { align: 'right' })]),
+  ] });
 }
-/** Right or wrong: the question stays, dim; the right answer is the largest thing, beside a tick or a cross. yours: "You said: Saturn", or ''. */
-export function answerScene({ head, ask, right, said, answer, yours, keys, page, words }) {
-  const asked = wrapDots(ask, 552, 2), [size, lines] = sizeFor(answer, 456, [[46, 1], [34, 2], [27, 3]]), top = 96;
-  return {
-    words, page,
-    texts: [text(8, 4, 560, [cutDots(head), ...asked], true), text(112, top, 456, [said]), text(112, top + 30, 456, wrapDots(answer, 446, 3)), ...(yours ? [text(112, top + 126, 456, [cutDots(yours, 446)], true)] : []), text(8, EDGE, 560, [keys], true)],
-    pictures: [picture(16, top + 36, 80, 72, [{ circle: [40, 36, 32], line: right ? 15 : 7, width: 3 }, { icon: right ? 'check' : 'cross', at: [40, 36], size: 44, width: 5, light: right ? 15 : 11 }]),
-      picture(112, top + 28, 456, 92, [large(answer, 2, 46, size || 27, 452, lines || 3)])],
-  };
+/** A time of day, like the one on the first screen, with what it is under it. */
+export function clockScene({ title, clock = '', time, lines = [], foot, words }) {
+  const [digits, half] = time.split(' '), step = lines.length > 2 ? 28 : 32, y = lines.length > 2 ? 178 : 184;      // "AM" beside it, quiet
+  return scene({ title, clock, words, foot, page: 'clock', under: [L.left, 168, lines.map((l) => cutDots(l.text ?? l))], shapes: [T(digits, L.left - L.ink.hero, 96, Z.hero, { room: 420 }), ...(half ? [quiet(half, L.right, 118, Z.title, { align: 'right' })] : []), ...lines.map((l, i) => (l.lit ? T : quiet)(l.text ?? l, L.left, y + i * step, Z.text, { room: L.wide }))] });
 }
-/** The end of a quiz: the score in a ring that is as full as the score, beside what can be done next. */
+
+/** The list: the chosen line large between the one before it and those after it. A line has a ring to tick (done), or a lead before
+ *  it: what a timer still has. more(n): "and 2 more". note: words that have to be there. */
+export function listScene({ title, count, clock, before, chosen, after, more, note, keys, words }) {
+  const x = chosen.lead ? L.sign : L.mark, room = L.right - x, lead = (i, y, more) => (i.lead ? (more.lit ? T : quiet)(i.lead, L.left, y, Z.text, { bold: Boolean(more.lit), room: 104 }) : spot(y, { done: i.done, ...more }));
+  const now = fitted(chosen.text, room, [[Z.title, 1], [Z.text, 2], [Z.small, 2]]), rest = after.length > 3 ? [...after.slice(0, 2), { more: more(after.length - 2) }] : after;
+  const cut = (i) => cutDots(i.text ?? i.more, room - 16), row = (i, y) => [...(i.more ? [] : [lead(i, y, {})]), quiet(i.text ?? i.more, x, y, Z.text, { room })];
+  return scene({
+    title, count: [count, note].filter(Boolean).join('   '), clock, words, foot: [keys], under: [x, 44, [before ? cut(before) : ' ', cut(chosen), ...rest.map(cut)]],
+    shapes: [...(before ? row(before, 58) : []), lead(chosen, 106, { lit: true }), T(chosen.text, x, 106, now.size, { bold: true, room, lines: now.lines }), ...rest.flatMap((i, n) => row(i, 154 + n * 36))],
+  });
+}
+
+/** One step: how far it is in the small ring, its words large where they fit. of: 0 while nobody knows how many there will be. null: too long for this, show the words. */
+export function stepScene({ at, of, title, clock, step, foot, words }) {
+  const room = L.right - L.sign, end = L.foot - (foot.length - 1) * LINE - 6;
+  const sizes = [Z.title, Z.text, Z.small].map((size) => [size, Math.min(size === Z.title ? 3 : 12, Math.floor((end - 70 + lineOf(size) / 2 - size / 2) / lineOf(size)))]).filter(([, n]) => n > 0), now = sizes.length ? fitted(step, room, sizes) : { fits: false };
+  if (!now.fits) return null;
+  const y = Math.max(BODY + 4 + now.size / 2, now.rows > 5 ? 0 : L.row - (now.size === Z.title ? 0 : 12));
+  if (y + (now.rows - 1) * lineOf(now.size) + now.size / 2 > end) return null;
+  return scene({
+    title, clock, words, foot, page: at, under: [L.sign, 70, wrapDots(step, room - 10, Math.floor((end - 72) / LINE))],      // a page of its own for each step: its text is there before the picture
+    shapes: [...ring(of ? at / of : 0, SIGN), T(of ? `${at}/${of}` : at, SIGN.x, SIGN.y + 1, [...`${at}${of}`].length > 3 ? Z.small : Z.text, { bold: true, align: 'center' }), from(T, step, L.sign, y, now, room)],
+  });
+}
+
+/** A question: each answer a line with a ring before it; the chosen one is full and bright. */
+export function questionScene({ title, count, ask, choices, at, keys, page, words }) {
+  const lines = wrapDots(ask, 540, 3), top = BODY + lines.length * LINE + 6, room = 496, free = L.last - top, [size, most] = [[Z.text, 1], [Z.small, 1], [Z.small, 2]].find(([z, n]) => choices.every((c) => linesOfBold(c, z, room) <= n) && choices.length * lineOf(z) * n <= free) ?? [Z.small, 1];
+  const step = Math.min(most > 1 ? 54 : 40, free / choices.length);
+  return scene({ title, count, words, page, from: top, foot: [keys], ask: text(L.left, BODY - 2, WIDE, lines, { dim: false }), shapes: choices.flatMap((c, i) => { const y = Math.round(top + step * (i + 0.5)); return [spot(y, { full: i === at, lit: i === at }), (i === at ? T : quiet)(c, L.mark, y, size, { bold: i === at, room, lines: most })]; }),
+    under: [L.mark, top, choices.map((c) => cutDots(c, 480))] });
+}
+/** Right or wrong: the question stays, quiet; the right answer is the largest thing, beside a tick or a cross. yours: "You said: Saturn", or ''. */
+export function answerScene({ title, count, ask, right, said, answer, yours, keys, page, words }) {
+  const room = L.right - L.sign, asked = wrapDots(ask, 540, 2), now = fitted(answer, room, [[Z.title, 2], [Z.text, 3], [Z.small, 3]]), y = now.rows > 2 ? 142 : 148, top = 96;
+  return scene({ title, count, words, page, from: top, foot: [keys], ask: text(L.left, BODY - 2, WIDE, asked), under: [L.sign, 100, [said, cutDots(answer, 420), ...(yours ? [cutDots(yours, 420)] : [])]], shapes: [
+    ...sign(right ? 'check' : 'cross', right, L.on, { ...SIGN, y }), quiet(said, L.sign, 112, Z.text, { room }), from(T, answer, L.sign, y, now, room),
+    ...(yours ? [from(quiet, yours, L.sign, y + (now.rows - 1) * lineOf(now.size) + 38, fitted(yours, room, [[Z.text, 1], [Z.small, 2]]), room)] : [])] });
+}
+/** The end of a quiz or a round of cards: the score in a ring that is as full as the score, beside what can be done next. */
 export function scoreScene({ title, score, of, lines, keys, words }) {
-  const S = 136, c = S / 2;
-  return {
-    words, page: 'end',
-    texts: [text(8, 4, 560, [cutDots(title)], true), text(168, 44, 400, lines.slice(0, 7)), text(8, EDGE, 560, [keys], true)],
-    pictures: [picture(16, 56, S, S, [{ circle: [c, c, 60], line: 3, width: 8 }, ...(score ? [score === of ? { circle: [c, c, 60], line: 15, width: 8 } : { arc: [c, c, 60, 0, (360 * score) / of], line: 15, width: 8 }] : []),
-      { text: `${score}/${of}`, at: [c, c + 2], size: 44, bold: true, align: 'center' }])],
-  };
+  return scene({ title, words, page: 'end', foot: [keys], ask: text(L.ring, 46, L.right - L.ring + 8, lines.slice(0, 7), { dim: false }), pictures: ringed([...ring(score / of), ...inRing(`${score}/${of}`, '')]) });
 }
 
-/** A talk under way: the time that is left large, the next point large under it, those after it small. */
+/** A talk under way: the time that is left, the next point large, those after it quiet. mic: whether the microphone is on, always there. */
 export function talkScene({ time, late, count, now, done, next, mic, keys, words }) {
-  const [size, lines] = sizeFor(now, 548, [[34, 1], [28, 2]]);
-  return {
-    words,
-    texts: [text(300, 14, 268, [cutDots(count, 258)], true), text(8, 14, 288, [time]), text(8, 84, 560, wrapDots(now, 548, 2)), text(8, 160, 560, [0, 1].map((n) => (next[n] ? cutDots(next[n], 548) : ' ')), true),
-      text(8, EDGE - LINE, 560, [cutDots(mic, 548), keys], true)],
-    pictures: [picture(0, 4, 288, 64, [large(time, 8, 34, sizeFor(time, 272, [[46, 1], [36, 1], [28, 1]])[0] || 24, 272, 1, { light: late ? 15 : 12 })]),
-      picture(0, 76, 576, 72, [large(now, 8, 37, size || 28, 548, lines || 2, { light: done ? 8 : 15 })])],
-  };
+  const { size, lines, rows } = fitted(now, L.wide, [[Z.title, 2], [Z.text, 3]]);
+  return scene({ title: `${count}   ${mic}`, words, foot: [keys], under: [L.left, 96, wrapDots(now, 540, 2)], ask: text(L.left, 188, WIDE, [0, 1].map((n) => (next[n] ? cutDots(next[n]) : ' '))), pictures: [region(16, 40, 288, 40, [(late ? T : quiet)(time, L.left, 60, fitted(time, 270, [[Z.title, 1], [Z.text, 1]]).size, { bold: true, room: 280 })]),
+    region(0, 88, 576, 96, [(done ? quiet : T)(now, L.left, 88 + 8 + (rows * lineOf(size)) / 2, size, { bold: true, room: L.wide, lines })])] });
 }
 
-/** A stretch of time as a ring that empties: share is what is left of it, 0 to 1. big and small stand inside, title large beside it, lines under that. */
-export function ringScene({ share, big = '', small = '', icon = '', title, lines = [], dim = false, keys, words, page = 'ring' }) {
-  const S = 208, c = S / 2, [size, most] = sizeFor(title, 328, [[36, 1], [32, 2], [26, 3]]), part = Math.max(0, Math.min(1, share)), light = dim ? 7 : 15;
-  return {
-    words, page,
-    texts: [text(240, 50, 328, wrapDots(title, 318, 3)), ...(lines.length ? [text(240, 150, 328, lines.slice(0, 3).map((l) => cutDots(l, 318)), true)] : []), text(8, EDGE, 560, [keys], true)],
-    pictures: [picture(12, 24, S, S, [{ circle: [c, c, 90], line: 3, width: 12 }, ...(part >= 1 ? [{ circle: [c, c, 90], line: light, width: 12 }] : part ? [{ arc: [c, c, 90, 360 * (1 - part), 360], line: light, width: 12 }] : []),
-      ...(icon ? [{ icon, at: [c, c], size: 84, width: 5, light: 13 }] : [{ text: big, at: [c, c - (small ? 12 : 0)], size: big.length > 3 ? 48 : 72, bold: true, align: 'center', room: 156, light: dim ? 9 : 15 }, ...(small ? [{ text: small, at: [c, c + 42], size: 24, align: 'center', light: 11, room: 120 }] : [])])]),
-    picture(240, 44, 328, 104, [large(title, 2, 52, size || 26, 322, most || 3)])],
-  };
+/** Something the wearer said, was told or is asked, large, beside a sign. top: a quiet line over it, note: one under it. null: too long for this, show the words. */
+export function saidScene({ icon, lit = true, top, said, note = '', keys, page, words }) {
+  if (/\n/.test(said)) return null;
+  const room = L.right - L.sign, now = fitted(said, room, [[Z.title, 2], [Z.text, note ? 4 : 5], [Z.small, note ? 5 : 7]]), under = note ? fitted(note, room, [[Z.text, 1], [Z.small, 2]]) : null;
+  if (!now.fits || (under && !under.fits)) return null;
+  const y = now.rows > 3 ? 64 : L.row, end = y + (now.rows - 1) * lineOf(now.size);
+  return scene({
+    title: top, words, page, foot: [keys], under: [L.sign, 74, wrapDots(said, room - 10, 5)],
+    shapes: [...sign(icon, lit, L.on), from(T, said, L.sign, y, now, room), ...(note ? [from(quiet, note, L.sign, end + now.size / 2 + 28, under, room)] : [])],
+  });
 }
 
-/** Something the wearer said or was told, large, beside a sign. top: a dim line over it, note: one under it. null: too long for this, show the words. */
-export function saidScene({ icon, light = 15, top, said, note = '', keys, page, words }) {
-  const [size, lines] = sizeFor(said, 448, [[36, 1], [32, 2], [28, 3], [24, 4]]), plain = wrapDots(said, 440, 99);
-  if (!size || plain.length > 4 || /\n/.test(said)) return null;
-  return {
-    words, page,
-    texts: [text(8, 4, 560, [cutDots(top)], true), text(112, 66, 456, plain), ...(note ? [text(112, 196, 456, wrapDots(note, 446, 2), true)] : []), text(8, EDGE, 560, [keys], true)],
-    pictures: [picture(16, 76, 80, 80, [{ circle: [40, 40, 36], line: light > 10 ? 9 : 5, width: 3 }, { icon, at: [40, 40], size: 46, width: 4, light }]), picture(112, 56, 456, 130, [large(said, 2, 65, size, 452, lines)])],
-  };
+/** A flash card. asked: its front, alone and as large as it goes, or small and quiet over its answer. note: a quiet line at the bottom. null: too long for this, show the words. */
+export function cardScene({ title, count, asked, answer = '', note = '', keys, page, words }) {
+  if (/\n/.test(asked + answer) || Math.max(asked.length, answer.length) > 380) return null;
+  const Q = fitted(asked, L.wide, answer ? [[Z.text, 2], [Z.small, 3]] : [[Z.number, 2], [Z.title, 4], [Z.text, 6], [Z.small, 7]]), under = note ? fitted(note, L.wide, [[Z.small, 1]]) : null;
+  const top = answer ? 60 : 72, y = top + (Q.size - Z.small) / 2, end = y + (Q.rows - 1) * lineOf(Q.size), bottom = note ? 220 : L.last;
+  if (!Q.fits || (under && !under.fits)) return null;
+  const shapes = [from(answer ? quiet : T, asked, L.left, y, Q, L.wide)];
+  let low = end + Q.size * 0.65;
+  if (answer) {
+    const begin = low + 14, A = fitted(answer, L.wide, [Z.number, Z.title, Z.text, Z.small].map((size) => [size, Math.floor((bottom - begin) / lineOf(size))]).filter(([, n]) => n > 0));
+    if (!A.fits) return null;
+    const first = Math.max(begin + A.size * 0.6, A.rows === 1 ? 140 : 0); low = first + (A.rows - 1) * lineOf(A.size) + A.size * 0.65;
+    shapes.push(from(T, answer, L.left, first, A, L.wide));
+  }
+  if (low > bottom) return null;
+  return scene({ title, count, words, page, foot: [keys], under: [L.left, 44, [...wrapDots(asked, 540, answer ? 3 : 7), ...(answer ? wrapDots(answer, 540, 4) : [])]], shapes: [...shapes, ...(note ? [quiet(note, L.left, 236, Z.small, { room: L.wide })] : [])] });
 }
 
-const ROW = 48, ROWS_FROM = 20, LIGHT = { done: 15, back: 6, not: 11 };
+/** "Do this?": what a service is asked to change. Every word that will be sent is in it, and in the text under it, which is
+ *  there before the picture: all = the same as lines of text. head: what is done, or the thing itself; fields: [name, value].
+ *  null: not all of it fits, show the pages of words. */
+export function yesScene({ icon, title, head, note = '', fields = [], all, foot, page, words }) {
+  const room = L.right - L.sign, values = [head, note, ...fields.flat()];
+  if (values.some((v) => /[\n\r]/.test(v) || v.length > 380) || pixelsOf(title) > WIDE - 12) return null;
+  const now = fitted(head, room, [[Z.title, 2], [Z.text, 3], [Z.small, 4]]), said = note ? fitted(note, room, [[Z.text, 1], [Z.small, 1]]) : null;
+  if (!now.fits || (said && !said.fits)) return null;
+  const first = now.rows > 1 ? 72 : L.row, end = first + (now.rows - 1) * lineOf(now.size) + now.size / 2;
+  const shapes = [...sign(icon, false, L.on), from(T, head, L.sign, first, now, room, { bold: true }), ...(note ? [quiet(note, L.sign, end + 22, said.size, { room })] : [])];
+  let y = Math.max(L.row + SIGN.r + 14, end + (note ? 50 : 16));
+  const bottom = Math.min(L.last, L.foot - (foot.length - 1) * LINE - 4);
+  for (const [name, value] of fields) {
+    const n = fitted(name, L.sign - L.left - 10, [[Z.small, 1]]), v = fitted(value, room, [[Z.small, 9]]);
+    if (!n.fits || !v.fits) return null;
+    shapes.push(quiet(name, L.left, y, Z.small, { room: L.sign - L.left - 10 }), from(T, value, L.sign, y, v, room));
+    y += v.rows * lineOf(Z.small);
+  }
+  return y - lineOf(Z.small) / 2 - 2 > bottom ? null : scene({ title, words, page, foot, under: [L.left, 36, all], shapes });
+}
+
+const ROW = 48, ROWS_FROM = 20;
 /** The picture of what became of several orders (the `did` card of the assistant): a row for each, at most four,
  *  { icon, words, state: 'done' | 'back' | 'not' | 'asks' | 'asking' | 'opens' }. at: the row that is chosen, -1 for none.
  *  The glasses take four pictures on a page: the signs stand in one narrow column at each side, the words between
  *  them are text. */
 export function severalScene({ rows, at = -1, keys, words }) {
-  const high = rows.length * ROW, mid = (i) => i * ROW + ROW / 2;
+  const high = rows.length * ROW, mid = (i) => ROWS_FROM + i * ROW + ROW / 2;
+  const light = (r) => (r.state === 'done' ? L.on : L.quiet);
   return {
     words,
-    texts: [...rows.map((r, i) => text(64, ROWS_FROM + mid(i) - 14, 448, [cutDots(r.words, 440)], at >= 0 && i !== at)), text(8, EDGE, 560, [keys], true)],
+    texts: [...rows.map((r, i) => text(L.mark, mid(i) - 14, 448, [cutDots(r.words, 440)], { dim: at >= 0 && i !== at })), text(L.left, L.foot, WIDE, [keys])],
     pictures: [
-      picture(4, ROWS_FROM, 56, high, rows.flatMap((r, i) => [...(i === at ? [{ box: [2, i * ROW + 3, 52, ROW - 6], round: 12, line: 6, width: 2 }] : []),
-        ...(r.icon ? [{ icon: r.icon, at: [28, mid(i)], size: 26, light: LIGHT[r.state] ?? 11 }] : [{ circle: [28, mid(i), 5], fill: 13 }])])),
-      picture(520, ROWS_FROM, 48, high, rows.map((r, i) => (r.state === 'done' ? tick(24, mid(i), 1.5, 15) : r.state === 'not' ? { icon: 'cross', at: [24, mid(i)], size: 24, light: 11 }
-        : { box: [13, mid(i) - 11, 22, 22], round: 5, line: 6, width: 2 }))),
+      region(4, ROWS_FROM, 56, high, rows.flatMap((r, i) => [...(i === at ? [{ box: [6, mid(i) - ROW / 2 + 3, 52, ROW - 6], round: 12, line: L.on, width: L.line }] : []),
+        ...(r.icon ? [{ icon: r.icon, at: [32, mid(i)], size: L.icon.mark, width: L.line, light: light(r) }] : [{ circle: [32, mid(i), 8], line: light(r), width: L.line, fill: light(r) }])])),
+      region(520, ROWS_FROM, 48, high, rows.map((r, i) => (r.state === 'done' || r.state === 'not' ? { icon: r.state === 'done' ? 'check' : 'cross', at: [544, mid(i)], size: L.icon.mark, width: L.line, light: light(r) }
+        : { box: [533, mid(i) - 11, 22, 22], round: 5, line: L.quiet, width: L.line }))),
     ],
   };
 }

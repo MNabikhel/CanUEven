@@ -391,6 +391,25 @@ export async function papersWant(text, ctx) {
   return want && (!want.maybe || find(await openPapers(ctx, want.only), want.question, { simple: simple.of }).length > 0) ? want : null;
 }
 
+/** Chinese in Simplified characters, for comparing: a function (text) -> text. */
+export async function toSimple() { await loadSimple(); return simple.of; }
+/** The sentences of all papers that hold a word, word for word and without a model (features/brief.mjs): [{ id, name, page, text }], at most
+ *  `most`, those of the newest paper first. word: one word (or a Chinese name); holds(text) has the last say. */
+export async function sentencesWith(ctx, word, holds, most = 3) {
+  await loadSimple();
+  const [key] = wordsOf(simple.of(word)), out = [];
+  if (!key) return out;
+  for (const p of await openPapers(ctx)) {
+    const at = new Set([...p.where].flatMap(([w, list]) => (w === key || (w[0] === key[0] && w.length > 3 && near(w, key, 1)) ? list : [])));
+    for (const n of [...at].sort((a, b) => a - b)) {
+      const text = p.all[n].heading ? keyOf(p, n) : p.all[n].text;
+      if (holds(simple.of(p.all[n].text))) out.push({ id: p.id, name: p.name, page: p.all[n].page, text });
+      if (out.length >= most) return out;
+    }
+  }
+  return out;
+}
+
 export default {
   name: 'papers',
   group: 'mine',

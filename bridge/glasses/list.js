@@ -1,7 +1,7 @@
 // A checklist: swipe to move, tap to tick. It is kept until the page closes.
 import { listScene } from './scenes.js';
 import { canPaint } from './pick.js';
-import { cut, wrap, widthOf, inLanguage, LINE_WIDTH, LINES } from './text.js';
+import { cut, wrap, widthOf, inLanguage, timeText, LINE_WIDTH, LINES } from './text.js';
 
 const WORDS = {
   en: {
@@ -123,9 +123,8 @@ export default {
           return second ? [`${mark}${first}`, `          ${second}`] : [`${mark}${first}`];
         }), list.mark || '', t.listKeys];
         if (!canPaint()) return words;
-        const rest = all - list.at - 4;
-        return listScene({ title: line ? line.text : done === all ? t.allDone : top, count: `${done}/${all}`, before: list.items[list.at - 1], chosen: list.items[list.at], after: list.items.slice(list.at + 1, list.at + 4),
-          more: rest > 0 ? t.more.replace('{n}', rest) : '', mark: list.mark, keys: t.listKeys, words });
+        return listScene({ title: line ? line.text : list.title || t.list, count: `${done}/${all}`, note: line ? '' : list.mark || (done === all ? t.allDone : ''), clock: timeText(now()), before: list.items[list.at - 1], chosen: list.items[list.at],
+          after: list.items.slice(list.at + 1), more: (n) => t.more.replace('{n}', n), keys: t.listKeys, words });
       },
       tap() {
         const item = list.items[list.at];

@@ -184,7 +184,7 @@ test('keep: a timer that rings over it gives it back, and a second tap meant for
   const g = setUp();
   g.tools.take({ kind: 'timer', do: 'start', seconds: 5, label: '', lang: 'en' }); g.tools.close(); g.tools.take(offer);
   for (let i = 0; i < 6; i++) { g.t += 1000; g.tools.tick(); }
-  assert.match(g.screen, /Time's up!/); g.tools.tick(); g.tools.tap(); assert.match(g.screen, /^Keep this/); g.tools.tap(); await g.later(0); assert.deepEqual(g.sent, []);
+  assert.match(g.screen, /Time's up/); g.tools.tick(); g.tools.tap(); assert.match(g.screen, /^Keep this/); g.tools.tap(); await g.later(0); assert.deepEqual(g.sent, []);
   await g.later(); g.tools.tap(); await g.later(); assert.deepEqual(g.sent.map(([n]) => n), ['kept-yes']);
 });
 

@@ -73,7 +73,7 @@ test('the painted first screen: a long first line keeps its end, which says when
   const size = (text) => homePicture({ lang: 'en', time: '1', notes: [{ text, opens: true }], words: '' }).shapes.find((s) => s.text === text).size;
   // 514 dots are there; the letters of the glasses are measured at about 21 dots
   for (const text of ['Tea: up at 14:05', 'The very long roast in the...: up at 10:59 PM', '西红柿炖牛腩小火慢炖一个...：14:05 到时']) assert.ok((pixelsOf(text) * size(text)) / 21.5 <= 514, `${text} ${size(text)}`);
-  assert.equal(size('Tea: up at 14:05'), 26);
+  assert.equal(size('Tea: up at 14:05'), 24);
 });
 
 test('glasses: the first screen in words changes with what runs, so that a swipe down does what it names', async () => {
@@ -205,11 +205,11 @@ const OWN = {
   did: 'Tap: go on | Up: take back | Down: read on | Up: back | 轻点：继续 | 上滑：撤回 | 下滑：继续看 | 上滑：返回 | 輕點：繼續 | 上滑：撤回 | 下滑：繼續看',
   app: "Tap: delete | Double tap: don't | Tap: put away | Tap: OK | 轻点：删除 | 点两下：不删 | 轻点：收起 | 点两下：不收 | 轻点：知道了 | 輕點：刪除 | 點兩下：不刪 | 輕點：收起 | 點兩下：不收 | 輕點：知道了",
   breathe: 'Tap: pause | Tap: go on | Tap: close | Down: once more | 轻点：暂停 | 轻点：继续 | 轻点：关闭 | 下滑：再来一次 | 輕點：暫停 | 輕點：繼續 | 輕點：關閉 | 下滑：再來一次',
-  builder: 'Tap: build it | Double tap: just answer | 轻点：开始制作 | 点两下：直接回答 | 輕點：開始製作 | 點兩下：直接回答 | Double tap: hide | Double tap: later | Tap: answer | Double tap: you decide | Double tap: never mind | Tap: say it again | 点两下：隐藏 | 点两下：以后 | 轻点：回答 | 点两下：你来决定 | 点两下：算了 | 轻点：再说一次 | 點兩下：隱藏 | 點兩下：以後 | 輕點：回答 | 點兩下：你來決定 | 點兩下：算了 | 輕點：再說一次',
+  builder: 'Tap: build it | Double tap: just answer | 轻点：开始制作 | 点两下：直接回答 | 輕點：開始製作 | 點兩下：直接回答 | Double tap: hide | Double tap: later | Tap: answer | Double tap: you decide | Double tap: never mind | Tap: say it again | Tap: say it more simply | 轻点：说简单一点 | 輕點：說簡單一點 | 点两下：隐藏 | 点两下：以后 | 轻点：回答 | 点两下：你来决定 | 点两下：算了 | 轻点：再说一次 | 點兩下：隱藏 | 點兩下：以後 | 輕點：回答 | 點兩下：你來決定 | 點兩下：算了 | 輕點：再說一次',
   captions: 'Tap: start | Tap: what did I miss? | Down: back to now | Tap: last 30 seconds | Tap: what was I asked? | Down: back | Tap: start again | 轻点：开始 | 轻点：我错过了什么？ | 下滑：回到现在 | 轻点：看最近 30 秒 | 轻点：问了我什么？ | 下滑：返回 | 轻点：重新开始 | 輕點：開始 | 輕點：我錯過了什麼？ | 下滑：回到現在 | 輕點：看最近 30 秒 | 輕點：問了我什麼？ | 輕點：重新開始',
   card: 'Up: back to the answer | 上滑：回到回答',
-  cards: 'Tap: turn over | Up: I knew it | Down: not yet | 轻点：翻面 | 上滑：我会 | 下滑：还不会 | 輕點：翻面 | 上滑：我會 | 下滑：還不會',
-  connect: "Tap: do it | Double tap: don't | Down: read on | 轻点：执行 | 点两下：不要 | 下滑：继续看 | 輕點：執行 | 點兩下：不要 | 下滑：繼續看",
+  cards: 'Tap: turn over | Up: I knew it | Down: not yet | 轻点：翻面 | 上滑：我知道 | 下滑：还不会 | 輕點：翻面 | 上滑：我知道 | 下滑：還不會',
+  connect: "Tap: do it | Tap: add it | Tap: yes | Double tap: don't | Down: read on | 轻点：添加 | 轻点：是 | 輕點：新增 | 輕點：是 | 轻点：执行 | 点两下：不要 | 下滑：继续看 | 輕點：執行 | 點兩下：不要 | 下滑：繼續看",
   decide: 'Down: skip | Up: back | Tap: see your reasons | Up: say it again | Tap: matters most | Down: next | Down: sum up | 下滑：跳过 | 上滑：返回 | 轻点：看你的理由 | 上滑：重说 | 轻点：最重要 | 下滑：下一条 | 下滑：小结 | 下滑：跳過 | 輕點：看你的理由 | 上滑：重說 | 輕點：最重要 | 下滑：下一條 | 下滑：小結',
   focus: 'Tap: pause | Tap: go on | Double tap: close, it runs on | Double tap: end the session | Tap: put this away | Tap: start round {n} | 轻点：暂停 | 轻点：继续 | 点两下：关闭，继续计时 | 轻点：收起 | 轻点：开始第 {n} 轮 | 輕點：暫停 | 輕點：繼續 | 點兩下：關閉，繼續計時 | 輕點：收起 | 輕點：開始第 {n} 輪',
   interpreter: "Up: I spoke | Up: they spoke | Tap: yes, go on | Double tap: don't | Tap: hear an answer | 上滑：是我说的 | 上滑：是对方说的 | 轻点：同意 | 点两下：不同意 | 轻点：听对方回答 | Up: send again | 上滑：再发一次 | 上滑：再傳一次 | 上滑：是我說的 | 上滑：是對方說的 | 輕點：同意 | 點兩下：不同意 | 輕點：聽對方回答",
@@ -219,9 +219,9 @@ const OWN = {
   practice: 'Up: say it again | Down: finish | Tap: how did it go? | Tap: next | 上滑：重说 | 下滑：结束 | 轻点：看看表现如何 | 轻点：继续 | 上滑：重說 | 下滑：結束 | 輕點：看看表現如何 | 輕點：繼續',
   quiz: 'Tap: answer | Tap: next | 轻点：回答 | 轻点：下一题 | 輕點：回答 | 輕點：下一題',
   speak: 'Tap: send again | Up: say it again | 轻点：再发一次 | 上滑：重说 | 輕點：再傳一次 | 上滑：重說',
-  stage: 'Tap: start | Tap: tick | Swipe: more | Swipe: turn the page | 轻点：开始 | 轻点：打勾 | 滑动：更多 | 滑动：翻页 | 輕點：開始 | 輕點：打勾 | 滑動：更多 | 滑動：翻頁',
+  stage: 'Double tap: pause | 点两下：暂停 | 點兩下：暫停 | Tap or swipe: move | 轻点或滑动：移动 | 輕點或滑動：移動 | Tap: start | Tap: tick | Swipe: more | Swipe: turn the page | 轻点：开始 | 轻点：打勾 | 滑动：更多 | 滑动：翻页 | 輕點：開始 | 輕點：打勾 | 滑動：更多 | 滑動：翻頁',
   steps: 'Down: next | Down: finish | Down: {t} timer | Up: back | Down: start | Tap: yes | Down: no, next step | Tap: close | Tap: back to step {n} | Tap: back to the steps | Swipe: page {n} of {k} | 下滑：下一步 | 下滑：完成 | 下滑：{t}计时 | 上滑：上一步 | 下滑：开始 | 轻点：开始 | 下滑：不用，下一步 | 轻点：关闭 | 上滑：返回 | 轻点：回到第 {n} 步 | 轻点：回到步骤 | 滑动：第 {n}/{k} 页 | 下滑：{t}計時 | 下滑：開始 | 輕點：開始 | 輕點：關閉 | 輕點：回到第 {n} 步 | 輕點：回到步驟 | 滑動：第 {n}/{k} 頁',
-  timer: 'Tap: pause | Up: +1 min | Tap: go on | Double tap: remove | Double tap: close, it runs on | Down: all {n} | Double tap: close, all run on | Tap: back to the steps | Down: pause the timer | Down: go on | Down: all {n} timers | Double tap: back to the steps | 轻点：暂停 | 上滑：加1分钟 | 轻点：继续 | 点两下：删除 | 点两下：关闭，继续计时 | 下滑：全部 {n} 个 | 轻点：回到步骤 | 下滑：暂停 | 下滑：继续 | 下滑：全部 {n} 个计时 | 点两下：回到步骤 | 輕點：暫停 | 上滑：加1分鐘 | 輕點：繼續 | 點兩下：刪除 | 點兩下：關閉，繼續計時 | 下滑：全部 {n} 個 | 輕點：回到步驟 | 下滑：暫停 | 下滑：繼續 | 下滑：全部 {n} 個計時 | 點兩下：回到步驟',
+  timer: 'Tap: pause | Tap: go on | Swipe: 1 min more or less | Up: +1 min | Double tap: remove | Down: all {n} | Down: pause | Down: go on | Tap: back to the steps | 轻点：暂停 | 轻点：继续 | 上下滑：加减1分钟 | 上滑：加1分钟 | 点两下：删除 | 下滑：全部{n}个 | 下滑：暂停 | 下滑：继续 | 轻点：回到步骤 | 輕點：暫停 | 輕點：繼續 | 上下滑：加減1分鐘 | 上滑：加1分鐘 | 點兩下：刪除 | 下滑：全部{n}個 | 下滑：暫停 | 下滑：繼續 | 輕點：回到步驟',
   write: 'Tap: stroke by stroke | Tap: next stroke | Tap: next character | Tap: back to the word | Up: one stroke back | Down: next character | 轻点：看笔顺 | 轻点：下一笔 | 轻点：下一个字 | 轻点：回到整个词 | 上滑：退回一笔 | 下滑：下一个字 | 輕點：看筆順 | 輕點：下一筆 | 輕點：下一個字 | 輕點：回到整個詞 | 上滑：退回一筆 | 下滑：下一個字',
 };
 const PART = /^(?:Tap|Swipe|Up|Down|Double tap|Let go|轻点|輕點|滑动|滑動|上滑|下滑|点两下|點兩下|松开|放開)(?:: |：)\S/u;

@@ -26,7 +26,7 @@ export function pageScript() {
   assert.equal(scripts.length, 1, 'app.html should have one <script type="module">');
   let src = scripts[0][1];
   src = replaceOnce(src, "from './sdk.js'", `from ${JSON.stringify(pathToFileURL(sdkFile).href)}`);
-  for (const file of ['index.js', 'card.js', 'display.js', 'blocks.js', 'live.js', 'tiles.js', 'voice.js', 'text.js', 'privacy.js', 'menu.js', 'language.js', 'phone.js']) src = replaceOnce(src, `from './glasses/${file}'`, `from ${JSON.stringify(pathToFileURL(path.join(here, '..', 'glasses', file)).href)}`);
+  for (const file of ['index.js', 'card.js', 'display.js', 'blocks.js', 'live.js', 'tiles.js', 'voice.js', 'text.js', 'privacy.js', 'menu.js', 'lens.js', 'language.js', 'phone.js']) src = replaceOnce(src, `from './glasses/${file}'`, `from ${JSON.stringify(pathToFileURL(path.join(here, '..', 'glasses', file)).href)}`);
   // the 30 seconds the microphone may stay on, shortened by the scenario that waits for it
   src = replaceOnce(src, 'const MAX_LISTEN_MS = 30000', 'const MAX_LISTEN_MS = globalThis.testListenMs');
   // how often the page asks again until the computer is ready, shortened in the same way
@@ -35,6 +35,9 @@ export function pageScript() {
   src = replaceOnce(src, 'const HEAR_START_MS = 10000', 'const HEAR_START_MS = globalThis.testHearMs');
   // and how long it waits for the display to take a screen
   src = replaceOnce(src, 'const DRAW_MS = 3000', 'const DRAW_MS = globalThis.testDrawMs');
+  // how often it then stops trying, and how often the page's sign of life goes out
+  src = replaceOnce(src, 'DRAW_GIVE_UP = 40;', 'DRAW_GIVE_UP = globalThis.testGiveUp;');
+  src = replaceOnce(src, 'const BEAT_MS = 30000', 'const BEAT_MS = globalThis.testBeatMs');
   // how long a tap counts as meant for the screen before: only the scenarios about such a tap (lateTaps)
   // run with the real times, in the others the person taps as soon as a screen is there
   src = replaceOnce(src, 'const LATE_MS = 400, LATE_LONG_MS = 1200, LATE_MOST_MS = 10000', 'const [LATE_MS, LATE_LONG_MS, LATE_MOST_MS] = globalThis.testLateMs');
@@ -85,6 +88,8 @@ globalThis.testAskMs = opts.askMs ?? 330000;
 globalThis.testRecheckMs = opts.recheckMs ?? 9000;
 globalThis.testHearMs = opts.hearMs ?? 10000;
 globalThis.testDrawMs = opts.drawMs ?? 3000;
+globalThis.testGiveUp = opts.giveUp ?? 40;
+globalThis.testBeatMs = opts.beatMs ?? 30000;
 globalThis.testLateMs = opts.lateTaps ? [400, 1200, 10000] : [0, 0, 0];
 globalThis.location = { hostname: opts.host ?? '192.168.1.20' };
 if (opts.simulator) window.__TAURI__ = {};                 // Even's simulator is a Tauri program
@@ -172,6 +177,15 @@ globalThis.fetch = async (route, init = {}) => {
   const body = init.body instanceof Uint8Array ? [...init.body] : init.body ?? null;
   record.fetches.push({ route, method: init.method || 'GET', body });
   if (route === 'health') {
+    // (health: what becomes of each check in order, the last one stays: { after } ms, then { down } or { notRunning } or ready)
+    if (opts.health) {
+      const h = opts.health[Math.min(record.fetches.filter((f) => f.route === 'health').length, opts.health.length) - 1];
+      if (h.after) await wait(h.after);
+      if (h.down) throw new TypeError('Failed to fetch');
+      if (h.say) return json(h.say);
+      if (h.notRunning) return json({ ok: false, llm: { ok: false, error: 'LM Studio is not running.' }, stt: { ok: true }, workIq: { on: false } });
+      return json({ ok: true, llm: { ok: true, model: 'stand-in', cloud: false }, stt: { ok: true }, workIq: { on: false } });
+    }
     if (opts.holdHealth) await healthGate.shut;            // the first answer can take seconds (the speech model loads)
     else if (opts.healthDelayMs) await wait(opts.healthDelayMs);
     if (opts.healthBroken) return json({ ok: false, llm: { ok: false, error: 'LM Studio is not running.' }, stt: { ok: true }, workIq: { on: false } });
@@ -247,6 +261,7 @@ console.log = (...args) => { if (args[0] === '[app]' || String(args[0]).startsWi
 const evenApp = (type, jsonData) => window._listenEvenAppMessage({ type: 'listen_even_app_data', method: 'evenHubEvent', data: { type, jsonData } });
 const page = {
   calls: (method) => record.calls.filter((c) => c.method === method),
+  all: record.calls,
   fetched: (route) => record.fetches.some((f) => f.route.startsWith(route)),
   drawn: () => framesOf(record.calls),
   // what can be read now: a drawn screen (a timer, say) sends pictures, and its words stand on the phone

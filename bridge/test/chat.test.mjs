@@ -148,6 +148,15 @@ test('6: Take back leaves alone what was changed since', async () => {
   assert.equal(s.did.saved.length, 1);
 });
 
+test('6: taking it back in words does what the button does; "never mind" alone takes nothing back', async () => {
+  const s = standIn();
+  await s.engine.act({ action: 'answers.think', values: { on: 'yes' } });
+  await s.engine.say({ text: 'never mind', language: 'en' }, {});
+  assert.deepEqual(s.did.saved, [{ think: true }]);
+  assert.match((await s.engine.say({ text: 'never mind, change it back', language: 'en' }, {})).text, /^Taken back/);
+  assert.deepEqual(s.did.saved.at(-1), { think: false });
+});
+
 test('6: a save that forgets the conversation keeps the line of the chat that made it', async () => {
   const s = standIn();
   const save = s.hands.save;

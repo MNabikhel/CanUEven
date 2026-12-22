@@ -6,6 +6,7 @@ import kept from './kept.js';
 import { wrap, clock, inLanguage, timeText, page as paged, LINE_WIDTH, LINES, PASS, STAY } from './text.js';
 import { canPaint, picture } from './pick.js';
 import { saidScene } from './scenes.js';
+import { L, MARK } from './lens.js';
 import { LINE } from './draw.js';
 import { keys as touches } from './menu.js';
 
@@ -48,7 +49,7 @@ function linesOf(rows, width, colon) {
 }
 /** Each row with its sign (a tick: done; a cross: not done; a dot: something to read), and a little room between a few of them. The glasses take 8 texts on a
  *  page and two are the page's own, so 6 at most (Even's simulator 0.9.5 refuses a ninth). */
-const sign = (g, y) => (g.no ? { icon: 'cross', at: [18, y], size: 20, width: 3, light: 9 } : g.done ? { path: [10, y + 1, 15, y + 6, 27, y - 6], line: 15, width: 3 } : { circle: [18, y, 5], fill: 13 });
+const sign = (g, y) => (g.no ? { icon: 'cross', at: [MARK, y], size: L.icon.mark, width: L.line, light: L.quiet } : g.done ? { icon: 'check', at: [MARK, y], size: L.icon.mark, width: L.line, light: L.on } : { circle: [MARK, y, 8], line: L.on, width: L.line, fill: L.on });
 function rowsScene({ lines, more, keys, words, page }) {
   const groups = [];
   for (const l of lines) if (l.first || !groups.length) groups.push({ ...l, lines: [l.text] }); else groups.at(-1).lines.push(l.text);
@@ -59,7 +60,7 @@ function rowsScene({ lines, more, keys, words, page }) {
   return {
     words, page,
     texts: [...(loose ? signs.map((g) => text(SIDE, g.y, WIDE, g.lines)) : [text(SIDE, TOP, WIDE, lines.map((l) => l.text))]), ...(more ? [text(SIDE, EDGE - LINE - 6, WIDE, [more], true)] : []), text(8, EDGE, 560, [keys], true)],
-    pictures: [picture(12, TOP, 36, 2 * Math.ceil((y - TOP) / 2), signs.filter((g) => g.first).map((g) => sign(g, g.y - TOP + 14)))],
+    pictures: [picture(12, TOP, 36, 2 * Math.ceil((y - TOP) / 2), [{ group: signs.filter((g) => g.first).map((g) => sign(g, g.y - TOP + 14)), at: [-12, 0] }])],
   };
 }
 
@@ -207,7 +208,7 @@ export default {
         const keys = `${it.next.length ? t.go : touches(it.lang, it.open ? 'open' : 'talk')}${can() && !at ? `   ${t.undo}` : ''}`, more = many ? `${at + 1}/${all.length}   ${at < all.length - 1 ? t.more : t.up}` : '';
         const words = paged([...lines.map((l) => l.text), ...(more ? [more] : [])], [keys]);
         if (!canPaint()) return words;
-        const large = only.length === 1 && !many && saidScene({ icon: only[0].no ? 'cross' : can() || it.rec.over ? 'check' : 'speech', light: only[0].no ? 9 : 15, top: only[0].from || ' ', said: only[0].text, keys, page: 'one', words });
+        const large = only.length === 1 && !many && saidScene({ icon: only[0].no ? 'cross' : can() || it.rec.over ? 'check' : 'speech', lit: !only[0].no, top: only[0].from || ' ', said: only[0].text, keys, page: 'one', words });
         return large || rowsScene({ lines, more, keys, words, page: `card ${at}` });
       },
       shown() {
