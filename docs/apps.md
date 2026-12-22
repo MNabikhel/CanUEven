@@ -1,0 +1,164 @@
+# Apps on your glasses
+
+CanUEven comes with 15 small apps, and the AI can build more. An app draws its own screens:
+a ring that empties, a tree that grows, one large number.
+
+- [Using an app](#using-an-app)
+- [The 15 apps that are included](#the-15-apps-that-are-included)
+- [Have your own app built](#have-your-own-app-built)
+- [Which AI should build it?](#which-ai-should-build-it)
+- [What an app can and cannot do](#what-an-app-can-and-cannot-do)
+- [Pages on the computer](#pages-on-the-computer)
+
+## Using an app
+
+| To | Do this |
+| --- | --- |
+| Open one | Say "open" and its name: "open Look Up" |
+| See them all | Say "show my apps", swipe to one and tap |
+| Close it | Double tap |
+| Delete your own | Say "delete" and its name, then tap; or use **Delete** on the screen **Apps** |
+| Try it without glasses | On the computer, open **Apps** and press **Try it** |
+| Put an included one out of sight | **Put away** on the screen **Apps**. A button there brings them all back |
+
+What a touch does is on the bottom line of each screen. If a name is not understood, use "show
+my apps".
+
+## The 15 apps that are included
+
+![All 15 included apps, one screen each. Simulated pictures with made-up names and dates](glasses-apps-all.png)
+
+*Simulated pictures, painted from the apps' own drawing code. Not photographs of real glasses.*
+
+**For your day**
+
+| App | What it does |
+| --- | --- |
+| **Day Board** | Your to-dos as cards. Swipe up for now, down for later, tap for not today. Then you see only the one for now. No list connected? Say your tasks with "next" between them. |
+| **Focus Tree** | Choose 15, 25, 45 or 60 minutes. A tree grows while you work, also while the app is closed, and joins your forest of the week. |
+| **My Habits** | Up to six small habits. A tap closes today's ring and lights a star. A missed day takes nothing away. |
+| **Last Time** | "When did I last do that?" Say "I just watered the plants". It gives no medical advice. |
+| **Promises** | Say "send Priya the budget by Friday". It works out the day and shows it before it keeps anything. One more tap adds it to your to-do list, if you connected one. |
+| **Ready Together** | Say "chicken 75 minutes, potatoes 40, beans 8, eat at half past six". It says when to start each dish. |
+
+**For meetings**
+
+| App | What it does |
+| --- | --- |
+| **Next Meeting** | Your next twelve hours as a clock face, and how long until the next meeting. Say one line afterwards, and you see it before the next meeting with that name. |
+| **Meeting Pilot** | A small plane flies round a ring that shows the time left. Tick off your points with a tap, and see how long each took. |
+
+**With other people**
+
+| App | What it does |
+| --- | --- |
+| **Friend Sky** | Your people as stars that fade when you have not been in touch. Say "Anna from work" or "I called Grandma yesterday". |
+| **Spin It** | A wheel that decides: who starts, a question for everyone, what to eat, a small dare, or your own names. |
+| **Draw This** | You see a secret picture and describe it without naming it. A friend draws it before the time is up. |
+| **Score** | Table tennis, tennis, padel or badminton. Swipe up for your point, down for theirs. It knows who serves. |
+| **Mind Reader** | Four party tricks: the weekday of any birthday, a perfect memory, an impossible root, a magic square. Tell people afterwards that your glasses listened. |
+| **Three Cards** | Turn three drawn cards for yesterday, today and tomorrow. The AI makes a short story of them. Just for fun. |
+
+**Outside**
+
+| App | What it does |
+| --- | --- |
+| **Look Up** | The planets, stars and constellations over your city tonight, and where to look. It cannot see clouds. |
+
+Next Meeting and Meeting Pilot use your calendar, Day Board and Promises your to-do list, if you
+connected one and say yes on the glasses. Next Meeting shows made-up meetings marked SAMPLE until
+then. See [connect.md](connect.md). Fourteen of the 15 never ask the AI: what you
+say becomes text, and the app's own code does the rest. Only **Three Cards** has the AI write its
+short story. It sends the three cards and their texts, nothing you said. With a cloud service chosen for
+questions, they go there.
+
+## Have your own app built
+
+Say to the glasses: **"Make me an app that counts my push-ups"** (给我做一个记俯卧撑的应用).
+You can go on asking other things. After a minute or a few, or much longer with a model on
+a slow computer, the display says that it is ready. Tap to open it.
+
+On the computer, the screen **Apps** does the same with the keyboard: type what you want and press
+**Build it for the glasses**. It has a dozen ideas to start from and shows the first screens of
+each new app.
+
+**A good wish** says what you want to see and what a touch should do:
+
+- "An app that shows my next two meetings and counts down to them"
+- "Interval training: eight rounds of 40 seconds work and 20 seconds rest"
+- "My to-do list, where a tap ticks something off"
+
+| Then | Do this |
+| --- | --- |
+| Change it | While it is open, hold the touchpad and say "make the text shorter". What the app has kept stays. One change at a time works best. |
+| Undo a change | Say "undo that", or press **Undo** on the screen Apps |
+| Answer a question back | If your wish can mean different things, the glasses ask one short question. Tap and answer, or double tap for "you decide". |
+| Change an included app | Press **Make it my own** on the screen Apps. The included one stays as it is. |
+
+Before you get an app, CanUEven tries it out with made-up data and has the model correct what
+fails. That cannot tell whether the app is pleasant or its facts are right. Check those yourself.
+
+**Some wishes cannot be met.** The glasses have no camera. An app has no internet, so no live
+weather, news or prices, and it draws about once a second. Then you are told so. Fast games
+are built as [pages on the computer](#pages-on-the-computer).
+
+## Which AI should build it?
+
+Writing an app is much harder than answering a question, and an app is only as good as the model
+that writes it. **For the best apps, we recommend a strong model from Anthropic or OpenAI.** On the
+screen **Apps**, under **The model that builds**, press **Choose the model that builds**. The
+list marks one to start with.
+
+Know this before you choose it:
+
+- **What goes to that company:** your wish, the app's code, what went wrong in the trial with
+  made-up data, and the names and descriptions of what your connectors can do. Never what is in
+  your calendar, to-dos or notes, and never what an app has kept.
+- **It costs money.** You need an API key, and the company charges your account for every app and
+  every change. A ChatGPT or Claude subscription does not cover it. The screen shows a rough
+  figure: at the prices of December 22, 2026, some cents to under a dollar for one app. Prices
+  change, and nobody has measured a real one here. Look at the company's price page and set a
+  limit in your account there.
+- **Your questions do not go there.** They stay with the model you chose in Settings.
+- **Apps made with Work IQ on never go there.** While Work IQ is on, only the model on your
+  computer builds. An app made or changed then may hold company words, so it is never sent to a
+  cloud service later either, also not after Work IQ is switched off. An app that was only used
+  with Work IQ on asks only the model on your computer, until you delete what it has kept.
+
+**Or keep it all at home.** The model in LM Studio builds apps too, at no charge and without the
+internet. Choose one made for writing code, about 7B or larger. It manages simple apps and fails
+more often: in a try, 3 of 8 simple wishes gave a usable app the first time. Models of 1B to 2B
+usually produce something broken. Without a graphics chip a build can take ten minutes or more.
+
+## What an app can and cannot do
+
+- **It runs in a locked box on your computer.** It cannot use the internet, open your files, or see
+  your settings, keys or conversation.
+- **It gets nothing unless you say yes.** To look at your calendar, it asks once, on the glasses. To
+  change something, it asks every time and shows what will be sent.
+- **It hears you only after your tap**, while the display says "Listening".
+- **It can remind you** when it is closed, as long as CanUEven runs on the computer and is open on the
+  phone. When CanUEven closes, the reminders are gone.
+- **It can keep things**, 64 KB at most, in a plain file on your computer. An app that may look at your
+  calendar can keep what it saw there. The screen Apps shows how much each has kept and deletes it.
+- **If it hangs or fails, it is stopped**, and the glasses say so. **Have it repaired** gives the mistake
+  to the model that builds.
+
+The box was checked by the people who wrote it. Nobody else has tried to break out of it. So use
+apps you had built yourself, and do not put in code from strangers.
+
+More about this is in [security.md](security.md). For developers,
+[`bridge/glassapps/api.md`](../bridge/glassapps/api.md) describes what an app is made of.
+
+## Pages on the computer
+
+Games that move, drawing, and anything that needs a keyboard are built as a page instead. Press
+**Build it as a page here**, or say "create a ping pong game". It opens on the screen Apps, not on
+the glasses.
+
+- **Change it** changes one thing at a time, **Undo the last change** takes it back, and **Ask the AI
+  to fix it** appears when it fails.
+- Click inside the page before you use the keyboard. Esc leaves it.
+- It is in a locked box as well: no internet, no files, no settings.
+- Expect small flaws from a model on your own computer. Our ping pong game from a 7B model
+  forgot the score after each point.
