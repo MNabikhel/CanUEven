@@ -27,7 +27,7 @@ calendar, never change it.
 | Another one | Look in its settings for "iCal", "ICS" or "subscribe" |
 
 **That address works like a key.** Whoever has it can read the calendar. The Outlook.com and iCloud
-ones make a link that anyone who has it can open. **If it leaks**, on the screen, says how to end each one. A
+ones make a link that anyone who has it can open. The screen says how to end each one if somebody else gets it. A
 change in your calendar can take a while to arrive, perhaps hours.
 
 Then ask: "What is on my calendar today?", "When is my next appointment?", "What do I have on Friday?",

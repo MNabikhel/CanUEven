@@ -295,7 +295,7 @@ Object.assign(ZH, {
 Object.assign(ZH, {
   'Let the glasses look at your calendar, to-dos and notes.': '让眼镜可以查看你的日历、待办和笔记。',
   'What you give the glasses. It stays on this computer.': '你给眼镜的内容，只留在这台电脑上。', 'What you ask it to remember is kept in a file on this computer.': '你让它记住的内容保存在这台电脑的一个文件里。',
-  'I understand. Switch notes on.': '我明白，开启记事。', 'Write a talk': '写讲稿', 'A text to read on the glasses': '要在眼镜上读的文字',
+  'I understand. Switch notes on.': '我明白，开启记事。', 'Write cards': '写卡片', 'Write a talk': '写讲稿', 'A text to read on the glasses': '要在眼镜上读的文字',
   'Delete this set of cards?': '删除这组卡片？', 'Delete all cards?': '删除所有卡片？', 'Remove all of them?': '全部移除吗？',
 });
 // short ones, which would also fit the beginning or the end of a longer line: after all the others
