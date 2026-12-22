@@ -7,17 +7,17 @@ const WORDS = {
   en: {
     apps: 'Your apps', open: 'Tap: open   Swipe: choose', opening: 'Opening...', gone: 'The computer does not answer.', again: 'Tap: try again   Double tap: close',
     remove: 'Delete this app?', removeAll: 'Everything it kept goes too. This cannot be undone.', removeKeys: "Tap: delete   Double tap: don't", removed: '"{n}" is deleted.', putAway: 'Put this app away?', putAwayAll: 'What it kept is deleted. The app came with CanUEven and can be brought back on the computer.', putAwayKeys: "Tap: put away   Double tap: don't", isAway: '"{n}" is put away.', stays: '"{n}" stays.', late: 'That took too long. Say it again.',
-    ready: '"{n}" is ready.', readyKeys: 'Tap: open   Double tap: close', remindKeys: 'Tap: OK', busy: 'One moment...', holds: 'the app "{n}"',
+    ready: '"{n}" is ready.', readyKeys: 'Tap: open   Double tap: close', remindKeys: 'Tap: OK', reminder: 'Reminder', busy: 'One moment...', holds: 'the app "{n}"',
   },
   zh: {
     apps: '你的应用', open: '点一下：打开   滑动：选择', opening: '正在打开……', gone: '电脑没有回复。', again: '点一下：再试   点两下：关闭',
     remove: '要删除这个应用吗？', removeAll: '它保存的内容也会删除，不能恢复。', removeKeys: '点一下：删除   点两下：不删', removed: '“{n}”已删除。', putAway: '要收起这个应用吗？', putAwayAll: '它保存的内容会删除。这是 CanUEven 自带的应用，可以在电脑上恢复。', putAwayKeys: '点一下：收起   点两下：不收', isAway: '“{n}”已收起。', stays: '“{n}”还留着。', late: '时间过了，请再说一次。',
-    ready: '“{n}”做好了。', readyKeys: '点一下：打开   点两下：关闭', remindKeys: '点一下：知道了', busy: '请稍等……', holds: '应用“{n}”',
+    ready: '“{n}”做好了。', readyKeys: '点一下：打开   点两下：关闭', remindKeys: '点一下：知道了', reminder: '提醒', busy: '请稍等……', holds: '应用“{n}”',
   },
   'zh-Hant': {
     apps: '你的應用程式', open: '點一下：開啟   滑動：選擇', opening: '正在開啟……', gone: '電腦沒有回覆。', again: '點一下：再試   點兩下：關閉',
     remove: '要刪除這個應用程式嗎？', removeAll: '它儲存的內容也會刪除，不能復原。', removeKeys: '點一下：刪除   點兩下：不刪', removed: '「{n}」已刪除。', putAway: '要收起這個應用程式嗎？', putAwayAll: '它儲存的內容會刪除。這是 CanUEven 內建的應用程式，可以在電腦上恢復。', putAwayKeys: '點一下：收起   點兩下：不收', isAway: '「{n}」已收起。', stays: '「{n}」還留著。', late: '時間過了，請再說一次。',
-    ready: '「{n}」做好了。', readyKeys: '點一下：開啟   點兩下：關閉', remindKeys: '點一下：知道了', busy: '請稍等……', holds: '應用程式「{n}」',
+    ready: '「{n}」做好了。', readyKeys: '點一下：開啟   點兩下：關閉', remindKeys: '點一下：知道了', reminder: '提醒', busy: '請稍等……', holds: '應用程式「{n}」',
   },
 };
 const EARLY_MS = 800;                      // a tap this soon was meant for what was on the display before
@@ -124,11 +124,11 @@ export default {
     }
     const sound = (run, body) => { Promise.resolve().then(() => post('app-sound', { s: run.view?.id, lang: run.lang, ...body })).then((v) => arrived(run, v), () => { if (!run.over) run.unsent = body; failed(run); }); };   // lost on the way: sent again
     /** done: what was heard is sent; or else it is thrown away. */
-    function stopHearing(run, done, tellThere = done) {
+    function stopHearing(run, done, tellThere = done, why = 'covered') {
       const h = run.hearing;
       if (!h) return;
       run.hearing = null; clearTimeout(h.timer); deaf();
-      if (tellThere) sound(run, done && h.bytes ? { hear: h.id, sound: asText(h.chunks) } : { hear: h.id, why: 'no' });
+      if (tellThere) sound(run, done && h.bytes ? { hear: h.id, sound: asText(h.chunks) } : { hear: h.id, why: done ? 'no' : why });
     }
 
     function remind() {
@@ -167,13 +167,13 @@ export default {
           return it.view ? it.view.lines : [cut(it.app.name), '', t.opening];
         }
         if (it.mode === 'list') {
-          const rows = LINES - 3 - (it.note ? 1 : 0), from = Math.max(0, Math.min(it.at - 2, it.apps.length - rows)), chosen = it.apps[it.at];
+          const rows = LINES - 4 - (it.note ? 1 : 0), from = Math.max(0, Math.min(it.at - 2, it.apps.length - rows)), chosen = it.apps[it.at];
           return [`${t.apps}${it.apps.length > rows ? `   ${it.at + 1}/${it.apps.length}` : ''}`, ...(it.note ? [cut(it.note)] : []),
-            ...it.apps.slice(from, from + rows).map((a) => cut(`${a === chosen ? '> ' : '   '}${a.name}`)), cut(chosen.about) || ' ', t.open];
+            ...it.apps.slice(from, from + rows).map((a) => cut(`${a === chosen ? '> ' : '   '}${a.name}`)), ...wrap(chosen.about || ' ', LINE_WIDTH, 2), t.open];
         }
         if (it.mode === 'ready') return [name(t.ready, it.app.name), '', ...wrap(it.app.about, LINE_WIDTH, 4), '', t.readyKeys];
         if (it.mode === 'delete') return [it.back ? t.putAway : t.remove, '', cut(it.name), '', ...wrap(it.back ? t.putAwayAll : t.removeAll, LINE_WIDTH, 3), '', it.step === 'ask' ? (it.back ? t.putAwayKeys : t.removeKeys) : t.busy];
-        return [cut(it.reminder.name), '', ...wrap(it.reminder.text, LINE_WIDTH, 4), '', t.remindKeys];
+        return [`${cut(it.reminder.name, 28)}   ${t.reminder}`, '', ...wrap(it.reminder.text, LINE_WIDTH, 4), '', t.remindKeys];
       },
       picture: () => (it?.mode === 'run' && !(it.fails >= 2) ? it.view?.picture ?? null : null),
       shown() { if (it?.mode === 'run' && it.view) seenNow(it); },
@@ -196,15 +196,16 @@ export default {
           (e) => { if (it === was && isOpen()) { it = null; tell(e.message); } });
         return undefined;
       },
-      up() { if (it.mode === 'run') touch(it, 'up'); else if (it.mode === 'list') it.at = Math.max(0, it.at - 1); },
-      down() { if (it.mode === 'run') touch(it, 'down'); else if (it.mode === 'list') it.at = Math.min(it.apps.length - 1, it.at + 1); },
+      up() { if (it.mode === 'run') touch(it, 'up'); else if (it.mode === 'list') it.at = (it.at || it.apps.length) - 1; },
+      down() { if (it.mode === 'run') touch(it, 'down'); else if (it.mode === 'list') it.at = (it.at + 1) % it.apps.length; },
       /** A double tap closes the app; on a question by CanUEven it is "no". */
       close() {
         if (it?.mode === 'run') {
-          if (it.hearing) { stopHearing(it, false, true); return STAY; }
+          if (it.hearing) { stopHearing(it, false, true, 'no'); return STAY; }
           if (it.view?.asks && !it.fails && !(it.queued && now() - it.waitsFrom > STUCK_MS)) { touch(it, 'no'); return STAY; }
           drop(it);
         }
+        if (it?.mode === 'delete' && it.step === 'ask') { const said = name(w().stays, it.name); it = null; tell(said); return STAY; }
         if (it?.mode === 'remind' && under) { it = under; under = null; it.shownAt = now(); look(it); return STAY; }
         it = null;
         return undefined;

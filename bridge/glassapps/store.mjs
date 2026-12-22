@@ -30,9 +30,17 @@ export function checkAbout(about) {
     if (!/^[\w.:-]{1,100}$/.test(connector)) throw plain('Each entry in "uses" needs the id of a connector.');
     if (!tools.length) throw plain(`"uses" has to name the tools of "${connector}" that the app needs.`);
     const before = uses.get(connector);
-    uses.set(connector, { connector, tools: [...new Set([...(before?.tools ?? []), ...tools])], why: before?.why || oneLine(typeof u.why === 'string' ? u.why : '', 120) });
+    uses.set(connector, { connector, tools: [...new Set([...(before?.tools ?? []), ...tools])], why: before?.why || oneLine(typeof u.why === 'string' ? u.why : '', 120), whyZh: before?.whyZh || oneLine(typeof u.whyZh === 'string' ? u.whyZh : '', 120) || undefined });
   }
-  return { kind: 'glasses', name, about: oneLine(typeof about.about === 'string' ? about.about : '', 160), uses: [...uses.values()] };
+  const zh = about.zh && typeof about.zh === 'object' ? { name: oneLine(typeof about.zh.name === 'string' ? about.zh.name : '', 40), about: oneLine(typeof about.zh.about === 'string' ? about.zh.about : '', 160) } : null;
+  return { ...(zh?.name ? { zh } : {}), kind: 'glasses', name, about: oneLine(typeof about.about === 'string' ? about.about : '', 160), uses: [...uses.values()] };
+}
+
+/** The same app as somebody who reads Chinese sees it: its Chinese name, sentence and reasons, where it has them. */
+export async function inWords(app, lang, script = async (t) => t) {
+  if (lang === 'en' || !app) return app;
+  const uses = await Promise.all((app.uses ?? []).map(async (u) => ({ ...u, why: u.whyZh ? await script(u.whyZh) : u.why })));
+  return app.zh ? { ...app, name: await script(app.zh.name), about: app.zh.about ? await script(app.zh.about) : app.about, uses } : { ...app, uses };
 }
 
 export function makeGlassStore(dir, { included = INCLUDED } = {}) {

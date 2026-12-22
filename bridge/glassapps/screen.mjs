@@ -69,8 +69,8 @@ export function layout({ top, body, bottom }, { page = 0, name = '', close = 'Do
   if (marked) page = on[0];
   page = Math.max(0, Math.min(page, pages.length - 1));
   const here = [...pages[page], ...(mark ? [oneLine(mark)] : [])], count = pages.length > 1 ? `${page + 1}/${pages.length}   ` : '';
-  const said = top === null || top === undefined ? '' : keysLine(top);
-  const under = keysLine(bottom ?? '') || (count ? `${more}   ${close}` : close);
+  const said = top === null || top === undefined ? '' : cut(keysLine(top), LINE_WIDTH);      // "Look Up   0:51" keeps its gap
+  const under = keysLine(bottom ?? '') || (count && (page < pages.length - 1 || !page) ? `${more}   ${close}` : close);
   // empty lines set the body apart while there is room for them
   const spare = LINES - 2 - here.length;
   return {

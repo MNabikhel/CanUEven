@@ -156,11 +156,13 @@ stopped, and the glasses say so.
       "kind": "glasses",
       "name": "Next Up",
       "about": "Your next two meetings, with a countdown",
-      "uses": [{ "connector": "calendar", "tools": ["events"], "why": "to show your next meetings" }]
+      "uses": [{ "connector": "calendar", "tools": ["events"], "why": "to show your next meetings", "whyZh": "用来显示接下来的会议" }],
+      "zh": { "name": "接下来", "about": "接下来的两个会议和倒计时" }
     }
 
 - `name`: two or three plain words that are easy to say and to hear: "open Next Up". 40 characters at most.
 - `about`: one sentence, for the list of apps.
+- `zh`: the same name and sentence in Chinese, and `whyZh` the reason. The app then opens by either name. May be left out.
 - `uses`: `[]` when the app needs no connector. `why` finishes the sentence "Next Up wants to look at your calendar ...".
 
 ## A good app
