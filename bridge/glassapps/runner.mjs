@@ -49,7 +49,7 @@ const WORDS = {
     speak: '轻点：说话   点两下：跳过', hearing: '正在听……   轻点：说完   点两下：跳过', moment: '请稍等……', listens: '“{app}”想听你说话', typing: '请在下面的框里输入。', typingKeys: '点两下：跳过', said: '你没有同意。', sample: '示例', which: '“{app}”可以查看哪一个？', pick: '轻点：选择   滑动：移动',
     notConnected: '“{app}”需要“{what}”，但还没有连接。请在电脑上的 CanUEven 里打开“连接”。', cloud: '“{app}”看过你连接的内容，而现在用的 AI 是云服务。请先在电脑上的 CanUEven 的“连接”里允许。', stays: '“{app}”是在 Work IQ 开着时制作、修改或用过的，只能问这台电脑上的 AI，而现在用的 AI 不在这台电脑上。', noModel: 'AI 没有回答。', mic: '麦克风没有打开。',
     sealed: '这个应用看过你连接的内容。这些内容只在加密连接下显示，而现在的连接没有加密。请在电脑上的 CanUEven 里打开“主页”，扫描“在任何地方”的二维码。', sealedNote: '提醒的内容只在加密连接下显示。请使用“主页”里“在任何地方”的二维码。',
-    visit: '轻点：打开   上滑：撤销', visitLook: '轻点：打开', takenBack: '已撤销', notDone: '什么也没有记下。',
+    visit: '轻点：打开   上滑：撤回', visitLook: '轻点：打开', takenBack: '已撤回', notDone: '什么也没有记下。',
   },
 };
 const fill = (s, values) => s.replace(/\{(\w+)\}/g, (_, k) => values[k] ?? '');
@@ -470,7 +470,7 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
   }
   /** Its screen as the page gets it, with a bottom line that is CanUEven's. */
   function visitView(s, screen, bottom) {
-    const w = s.words, tag = samples(s.app) ? w.sample : '', more = { name: s.about.name, close: w.close, more: w.more, tag };
+    const w = s.words, tag = s.sample ? w.sample : '', more = { name: s.about.name, close: w.close, more: w.more, tag };
     if (!screen?.shapes) return { lines: layout({ ...screen, bottom }, more).lines };
     return {
       lines: layout({ top: null, body: screen.words || s.about.name, bottom }, more).lines,
@@ -517,14 +517,14 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
       let info;
       try { info = store.get(app); } catch { return null; }
       if (!mayHear(info, { named })) return null;
-      const s = { app, lang, hour12: typeof hour12 === 'boolean' ? hour12 : undefined, ctx, closed: true, lines: null, lookers: new Set(), ...await wordsFor(app, lang, ctx) }, w = s.words;
+      const s = { app, lang, hour12: typeof hour12 === 'boolean' ? hour12 : undefined, ctx, closed: true, sample: samples(app), lines: null, lookers: new Set(), ...await wordsFor(app, lang, ctx) }, w = s.words;
       const looks = found?.ask === true, it = { app: { id: app, name: s.about.name }, looks };
       if (await hidden(app, ctx.encrypted)) return { ...it, changes: false, less: false, said: '', sealed: true, view: { lines: layout({ top: s.about.name, body: `${looks ? '' : `${w.notDone} `}${w.sealed}`, bottom: null }, { more: w.more, close: w.close }).lines }, commit: async () => ({ ok: false }), undo: async () => ({ ok: false }) };
       const before = { kept: keptNow(app), data: Object.fromEntries(dataOf(app).map), any: store.keptSize(app) > 0 || dataOf(app).map.size > 0, reminders: reminders.filter((r) => r.app === app), home: homes.get(app) };
       const out = await hearOut(s, words, found).catch(() => null);
       letGo(app);
       if (!out) return null;
-      const changes = !looks && Boolean(out.saves.size || out.asked.length), less = !looks && [...out.saves].some(([k, v]) => isLess(before.data[k], JSON.parse(v))), view = visitView(s, out.screen, looks ? w.visitLook : w.visit);
+      const changes = !looks && Boolean(out.saves.size || out.asked.length), less = !looks && [...out.saves].some(([k, v]) => isLess(before.data[k], JSON.parse(v))), view = visitView(s, out.screen, changes ? w.visit : w.visitLook);
       const sameAs = (kept) => { try { store.get(app); return keptNow(app) === kept; } catch { return false; } finally { letGo(app); } };
       let done = null, undone = null, after = '', until = 0;
       /** Writes at once and says when that fails: "noted" is only said of what is on the disk. */

@@ -85,7 +85,7 @@ test('every example of what to say does what it is listed under, in every langua
       assert.ok(words?.title && typeof words.about === 'string' && words.say.length, `${s.id}: words in ${lang}`);
       for (const text of words.say) {
         assert.equal(Boolean(appRequest(text)), s.by === 'apps', `${text}: an app`);
-        const got = await featureFor(text, { text, zh: lang !== 'en', lang, typed: true, folder, appsFolder, script: (t) => (lang === 'zh-Hant' ? convert(t) : t), cfg: { workIq: s.needs === 'workiq' } });
+        const got = await featureFor(text, { text, zh: lang !== 'en', lang, typed: true, later() { return this; }, folder, appsFolder, script: (t) => (lang === 'zh-Hant' ? convert(t) : t), cfg: { workIq: s.needs === 'workiq' } });
         assert.equal(got?.feature.name ?? '', s.by === 'apps' ? '' : s.by, `${text}: which feature takes it`);
         if (s.by === 'basics') assert.equal(got.asked.kind, s.id, `${text}: which tool`);
       }

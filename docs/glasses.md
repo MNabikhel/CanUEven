@@ -80,6 +80,7 @@ CanUEven itself.
 | Captions | "Start captions", "Listen along" | 开始字幕, 旁听 | Only "What did I miss?" |
 | Speak without notes | "Open my talk", "Rehearse my talk" | 打开我的演讲 | No |
 | Remember that | "Remember that I parked on level 3, row F", "Where did I park?" | 记住我把车停在三楼F排 | No |
+| Something you did, for an app that is closed | "I just watered the plants", "When did I last water the plants?" ([more](apps.md#say-it-without-opening-the-app)) | 我刚浇了花 | No |
 | Ask my papers | "In my papers, how long is the notice period?" | 在我的文件里，通知期是多久？ | One line, marked "AI:" |
 | Look at this | Send a picture from the phone, then ask | | Yes |
 | Write it large, compare | "How do you write thank you in Chinese?", "Compare calories of rice and bread", "Show the clock" | 谢谢怎么写？ | Translations and numbers you did not say |

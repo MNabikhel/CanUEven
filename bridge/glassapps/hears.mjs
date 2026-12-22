@@ -133,7 +133,7 @@ const CLOSING = /(?:[\s,，.。!！…;；]+|[\s,，]+(?:by the way|thanks?(?: y
 const ANSWER = new RegExp([
   "\\b(?:what|how|why|where|when|which|who) (?:now|next|else|about|to do|should|do|does|did|can|could|is|are|was|were|will|would)\\b", "\\b(?:should|can|could|may|must|am|do|did|will|shall) i\\b", "\\b(?:is|was) (?:it|that|this)\\b",
   "\\bany (?:tips|ideas|advice|suggestions|thoughts|recommendations|good)\\b", "\\b(?:help(?: me)?|why|hurts?)$", "\\bwhat happen", "\\b(?:can|could|would) you\\b", "\\b(?:wrong|too (?:much|many)|but|because|did not|by (?:mistake|accident)|accidentally)\\b",
-  "\\b(?:i|i'm|still|and|now) (?:now |still )?(?:feel|feeling|hurts?|sick|dizzy|can't|cannot|don't|doesn't)\\b",
+  "\\b(?:i|i'm|still|and|now) (?:now |still )?(?:feel|feeling|hurts?|sick|dizzy|can't|cannot|don't|doesn't)\\b", "\\band now (?:i|it|he|she|they|we|my|the)\\b",
   '(?<!(?:教|告诉|看看|问|想|商量).{0,4})怎么|咋办|什么(?:好|$)|为什么|为啥|什么意思|有什么|应该|该不该|能不能|可不可以|可以吗|是不是|会不会|要不要|有没有|多少|错|太多|但|可是|结果(?=我|他|她|它|还|却|没)|还是|不舒服|难受|[疼痛](?![药风])',
 ].join('|'), 'iu');
 /** What a wearer says about it all the same, in the words lines are written in: "I've already fed the cat, by the way" is "I fed the cat". */

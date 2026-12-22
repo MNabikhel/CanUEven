@@ -115,6 +115,75 @@ function understand(text, now) {
   return { text: name && part ? (chinese ? `${name}（${part}）` : `${name} (${part})`) : name, due };
 }
 
+// ---- a sentence with the app not open: "I promised Anna the report by Friday", "what did I promise Anna"
+const HEARD = {
+  en: { kept: 'Kept.', none: 'No promises left to keep.', noneFor: 'No promise with "{n}" in it.', yours: 'Your promises', more: 'and {n} more', full: 'Not noted: there are 40 promises already. Finish one first.' },
+  zh: { kept: '记下了。', none: '没有还没做到的承诺。', noneFor: '没有提到“{n}”的承诺。', yours: '你的承诺', more: '还有{n}件', full: '没有记下：已有40个承诺，请先完成一个。' },
+};
+/** Whom it was promised to, when that says nothing in a list. */
+const NOBODY = /^(?:him|her|them|myself|他|她|他们|他們|她们|她們|自己|我自己)$/i;
+/** "I promised Anna the report", "the kids a trip": somebody, and then a thing. */
+const GIVES = /^I promised (him|her|them|myself|(?:my|our|the|a|an) [\p{L}'-]+(?: [\p{L}'-]+)?(?= (?:the|a|an|my|our|his|her|some|two|three)\b)|(?!I\b|The\b|That\b|A\b|It\b)\p{Lu}[\p{L}'-]*(?: \p{Lu}[\p{L}'-]*)?(?: and \p{Lu}[\p{L}'-]*)?) ((?!to\b|that\b|I\b|and\b|about\b|he\b|she\b|they\b|we\b|it\b)(?!.*\b(?:is|are|was|were|would|will|could|can|has|had|did)\b).+)$/u;
+/** "I promised my mum I'd call her": somebody, and then something to do. */
+const DOES = /^I promised (?:((?!to\b|that\b|i\b)[\p{L}\d'-]+(?: (?!to\b|that\b|i\b)[\p{L}\d'-]+){0,2}) )?(?:that )?(?:i'll|i'd|i will|i would|to) (\p{L}{2}.*)$/iu;
+/** What a Chinese promise begins with. */
+const ZH_DO = '(?:给|給|帮|幫|替|陪|跟|和|为|為|把|去|还(?!有)|還(?!有)|买|買|做|送|写|寫|寄|交|修|接|带|帶|借|打|发|發|教(?![授练練])|参加|參加|完成|准备|準備|整理|提交|告诉|告訴|联系|聯繫|安排)';
+const ZH_DOES = new RegExp(`^我答应了(?:我?(?:会|會|要)?(?=${ZH_DO})|((?!${ZH_DO}|会|會|要|在|明|后|後|下|周|今)(?:[\\u4e00-\\u9fff]{1,5}?|[a-z][a-z'-]*(?: [a-z][a-z'-]*)?))\\s?(?:我|一起)?(?:会|會|要)?)((?:${ZH_DO}|一[份顿頓个個本次张張束杯件]).+)$`, 'i');
+/** No promise to keep, or already another matter: "I promised Anna but I forgot". */
+const NO_PROMISE = /\b(?:you|your|not|never|nothing|too much|yesterday|ago|last (?:week|month|year|night)|but|because|although|though|forgot|broke|already|regret|and now|and i|how (?:do|can|should|would)|what|why|should i|can i|help me)\b|n't\b|[你您咱]|不|没|沒|什么|什麼|怎么|怎麼|但|可是|忘|后悔|後悔|昨天|上周|上週|的(?:邀请|邀請|要求|请求|請求|求婚|条件|條件|建议|建議|提议|提議|申请|申請)/i;
+/** The promise in a whole sentence, { text, due } as the list keeps it, or null when it does not say what was promised. */
+function promiseIn(words, now) {
+  const text = words.replace(/’/g, "'").replace(/^I(?:'ve| have)?(?: just)? promised /i, 'I promised ').replace(/^我(?:刚刚|剛剛|刚才|剛才|刚|剛)?(?:答应|答應)[了过過]?/, '我答应了').replace(/(?<=[\u4e00-\u9fff])了$/, '');
+  if (NO_PROMISE.test(text)) return null;
+  const chinese = /[\u4e00-\u9fff]/.test(text), [left, due, part] = (chinese ? zhDayIn : dayIn)(figures(text), new Date(now.getFullYear(), now.getMonth(), now.getDate())), rest = left.replace(/\s+/g, ' ').replace(/[\s.!]+$/, '');
+  const does = (chinese ? ZH_DOES : DOES).exec(rest), [, who = '', what] = does ?? GIVES.exec(rest) ?? [];
+  // a good intention without a day would only lie in the list
+  if (!what || (/^(?:myself|自己|我自己)$/i.test(who) && !due)) return null;
+  let made = what;
+  if (who && !NOBODY.test(who)) {
+    if (chinese) made = /他|她/.test(what) ? what.replace(/(?:他|她)[们們]?/, who) : `${what}（${who}）`;
+    else made = does ? promisedTo(`I promised Qwho to ${what}`).replaceAll('Qwho', who) : `${what} (${who})`;
+  }
+  made = tidy(made);
+  return made ? { text: part ? (chinese ? `${made}（${part}）` : `${made} (${part})`) : made, due } : null;
+}
+/** The promises somebody is named in. */
+function withName(name) {
+  const plain = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), there = /[\u4e00-\u9fff]/.test(name) ? new RegExp(plain) : new RegExp(`(?<!\\p{L})${plain}(?!\\p{L})`, 'iu');
+  return items.filter((i) => there.test(i.text));
+}
+/** One promise as its card, with the stamp when it was just kept. */
+const drawOne = (g, i, kept) => put(g, { top: kept ? HEARD[zh ? 'zh' : 'en'].kept : w.title, body: [cut(i.text, 160), '', dueText(i.due, g.now())] }, kept ? [...paper(i, 162, 180, g.now()), stamp(w.stampKept, 456, 38, 15, 0.85)] : paper(i, 128, 190, g.now()));
+const drawNote = (g, text) => put(g, { top: w.title, body: text }, [{ icon: 'speech', at: [288, 66], size: 84, light: 13 }, T(text, 288, 176, 28, { align: 'center', bold: true, room: 550, lines: 4 })]);
+/** What was asked for: one promise as its card, several as rows, the next one first. */
+function drawAnswer(g, list, none) {
+  if (!list.length) return drawNote(g, none);
+  if (list.length === 1) return drawOne(g, list[0]);
+  const t = HEARD[zh ? 'zh' : 'en'], now = g.now(), most = list.length > 4 ? 3 : 4, top = `${t.yours}   ${list.length}`, more = list.length > most ? say(t.more, { n: list.length - most }) : '', shown = list.slice(0, most);
+  return put(g, { top, body: [...shown.map((i) => `${cut(i.text, 26)} (${dueText(i.due, now)})`), more] }, [T(top, 20, 24, 24, { light: 9 }),
+    ...shown.flatMap((i, n) => { const y = 72 + n * 52; return [{ box: [10, y - 23, 556, 46], round: 12, line: n ? 5 : 12, width: 2 }, T(i.text, 26, y, 22, { bold: true, room: 280, lines: 1, light: n ? 12 : 15 }), T(dueText(i.due, now), 552, y, 18, { align: 'right', light: 9, room: 236, lines: 1 })]; }),
+    ...(more ? [T(more, 288, 230, 20, { align: 'center', light: 8 })] : [])]);
+}
+function heard(g, words, found) {
+  zh = g.lang !== 'en'; w = zh ? WORDS.zh : WORDS.en; items = g.load('items', []); order();
+  const t = HEARD[zh ? 'zh' : 'en'];
+  if (/^what|什么|哪些/.test(found.say)) {
+    if (g.load('items', null) === null) return false;                       // never used: a question like any other
+    if (found.name === undefined) return drawAnswer(g, items, t.none);
+    const name = found.name.replace(/^(?:to|my) /i, ''), list = withName(name);
+    // "what did I promise last week" names nobody
+    if (!list.length && !/^(?!I\b)\p{Lu}|^\p{Script=Han}{1,4}$/u.test(name)) return false;
+    return drawAnswer(g, list, say(t.noneFor, { n: name }));
+  }
+  const made = promiseIn(words, g.now()), there = made && items.find((i) => i.text === made.text && i.due === made.due);
+  if (!made) return false;
+  if (found.ask) return drawAnswer(g, there ? [there] : items, t.none);     // after an undo
+  if (there) return drawOne(g, there, true);
+  if (items.length >= 40) return drawNote(g, t.full);
+  items.push(made); drawOne(g, made, true);
+  return keep(g);
+}
+
 // ---- the screens
 const dayText = (d) => (zh ? `${d.getMonth() + 1}月${d.getDate()}日${w.week[d.getDay()]}` : `${w.week[d.getDay()]} ${d.getDate()} ${w.months[d.getMonth()]}`);
 function dueText(due, now) {
@@ -224,6 +293,7 @@ app({
     if (made.text) { one = made; view = 'check'; }
     return draw(g);
   },
+  said(g, words, found) { return heard(g, words, found); },
   up(g) {
     if (busy) return undefined;
     if (view === 'more') { pick = (pick || choices().length) - 1; return draw(g); }
