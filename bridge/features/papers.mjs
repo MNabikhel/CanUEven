@@ -89,10 +89,11 @@ const simple = { convert: null, of: (t) => (simple.convert && /[\u3400-\u9fff]/.
 let loadingSimple = null;
 const loadSimple = () => (loadingSimple ??= import('opencc-js').then((o) => { simple.convert = o.Converter({ from: 'tw', to: 'cn' }); }).catch(() => {}));
 
-/** Files that were being written when the computer stopped hold text and are on no list. */
+/** Files that were being written when the computer stopped hold text and are on no list.
+ *  age 0: all of them (a file's time can be a little ahead of the clock on Windows). */
 function sweep(ctx, age = 60000) {
   let names = []; try { names = fs.readdirSync(dirOf(ctx)); } catch { return; }
-  for (const n of names) if (/^[a-f0-9]{12}\.txt\.new$/.test(n)) try { const f = path.join(dirOf(ctx), n); if (Date.now() - fs.statSync(f).mtimeMs >= age) fs.rmSync(f, { force: true }); } catch { /* in use */ }
+  for (const n of names) if (/^[a-f0-9]{12}\.txt\.new$/.test(n)) try { const f = path.join(dirOf(ctx), n); if (!age || Date.now() - fs.statSync(f).mtimeMs >= age) fs.rmSync(f, { force: true }); } catch { /* in use */ }
 }
 /** The name as it was given, tidied, and with a number when another paper has it. */
 function nameFor(name, list) {

@@ -73,7 +73,7 @@ export function wordsOf(text) {
 // sound: STARTS holds the first character of each syllable in that order, and SOUNDS its spelling,
 // without tones and with the pairs that are easily mixed up made one (zh and z, ing and in).
 // Checked against a pronouncing dictionary: right for 99 of 100 of the 6763 most used characters.
-const STARTS = '吖哎安肮凹丷挀扳邦勹卑奔伻屄边灬憋汃冫癶峬嚓偲参仓撡冊嵾曽叉拆辿伥抄车抻阷吃充抽出揣巛刅吹旾逴呲匆凑粗汆崔邨搓咑呆丹当刀嘚灯氐敁刁爹丁丟东吺厾耑垖吨多妸奀儿发帆匚飞分丰仏紑夫旮侅甘冈皋戈根刯工勾估瓜乖关光归丨呙哈咍佄夯茠诃黒拫亨叿齁乎花怀欢巟灰昏吙丌加戋江艽阶巾坕冂丩凥姢噘军咔开刊忼尻匼肎劥空抠扝夸蒯宽匡亏坤扩垃来兰啷捞仂雷崚哩奁良撩毟拎伶溜龙瞜噜驴娈掠抡啰妈埋嫚牤猫嚒枚椚擝咪宀喵乜民名摸哞毪拏腉囡囔孬疒娞恁妮拈娘鸟捏囜宁妞农羺奴女疟喔讴妑拍眅乓抛呸喷匉丕囨剽氕姘乒钋娝仆七掐千呛悄苆亲靑卭丘区奍炔夋呥穣娆惹人扔日戎厹邚堧婑瞤捼仨毢三桒掻閪森杀筛山伤弰奢申升尸収书刷衰闩双脽吮说厶忪凁苏狻夊孙唆他囼坍汤夲忑熥剔天旫帖厅囲偷凸湍推吞乇屲歪弯尢危昷翁挝乌夕呷仙乡灱些心星凶休吁吅削坃丫恹央幺倻一囙应哟佣优込囦曰晕帀災兂匨傮则贼怎囎扎夈枬张佋蜇贞凧之中州朱抓专妆隹宒拙乲宗邹租钻厜尊嘬';
+const STARTS = '阿哎安肮凹丷挀扳邦勹卑奔伻屄边灬憋汃冫癶峬嚓偲参仓撡冊嵾曽叉拆辿伥抄车抻阷吃充抽出揣巛刅吹旾逴呲匆凑粗汆崔邨搓咑呆丹当刀嘚灯氐敁刁爹丁丟东吺厾耑垖吨多妸奀儿发帆匚飞分丰仏紑夫旮侅甘冈皋戈根刯工勾估瓜乖关光归丨呙哈咍佄夯茠诃黒拫亨叿齁乎花怀欢巟灰昏吙丌加戋江艽阶巾坕冂丩凥姢噘军咔开刊忼尻匼肎劥空抠扝夸蒯宽匡亏坤扩垃来兰啷捞仂雷崚哩奁良撩毟拎伶溜龙瞜噜驴娈掠抡啰妈埋嫚牤猫嚒枚椚擝咪宀喵乜民名摸哞毪拏腉囡囔孬疒娞恁妮拈娘鸟捏囜宁妞农羺奴女疟喔讴妑拍眅乓抛呸喷匉丕囨剽氕姘乒钋娝仆七掐千呛悄苆亲靑卭丘区奍缺夋呥穣娆惹人扔日戎厹邚堧婑瞤捼仨毢三桒掻閪森杀筛山伤弰奢申升尸収书刷衰闩双脽吮说厶忪凁苏狻夊孙唆他囼坍汤夲忑熥剔天旫帖厅囲偷凸湍推吞乇屲歪弯汪危昷翁挝乌夕虾仙乡灱些心星凶休吁吅削坃丫恹央幺倻一囙应哟佣优込囦曰晕帀災兂匨傮则贼怎囎扎夈枬张佋蜇贞凧之中州朱抓专妆隹宒拙乲宗邹租钻厜尊昨';
 const SOUNDS = ('a ai an ang ao ba bai ban bang bao bei ben beng bi bian biao bie bin bing bo bu ca cai can cang cao ce cen ceng cha chai chan chang chao che chen '
   + 'cheng chi chong chou chu chuai chuan chuang chui chun chuo ci cong cou cu cuan cui cun cuo da dai dan dang dao de deng di dian diao die ding diu dong '
   + 'dou du duan dui dun duo e en er fa fan fang fei fen feng fo fou fu ga gai gan gang gao ge gen geng gong gou gu gua guai guan guang gui gun guo ha hai '
