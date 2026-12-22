@@ -57,10 +57,10 @@ const WORDS = {
     whatAlong: 'This display stays almost empty. Only the last minute is held.', begin: 'Tap: start   Double tap: close',
     starting: 'Starting the microphone...', on: '● MIC ON', waiting: 'Listening. What people say appears here. Swipe up to read back.',
     keys: 'Tap: what did I miss?   Double tap: end', older: 'Down: back to now', behind: 'some words left out', ends: 'ends in {t}', reaching: 'computer not answering',
-    alongKeys: 'Tap: what was I asked?   Double tap: end', writing: 'Writing out the last 30 seconds...', nothing: 'No speech was heard in the last minute.', move: 'Swipe: move   Tap: back', moveRetry: 'Swipe: move   Tap: try again',
+    alongKeys: 'Tap: what was I asked?   Double tap: end', writing: 'Writing out the last 30 seconds...', nothing: 'No speech was heard in the last minute.', move: 'Tap: back   Swipe: move', moveRetry: 'Tap: try again   Swipe: move',
     missed: 'What you missed', thinking: 'Looking for what mattered...', lastSaid: 'The last things said:', needsModel: '(Summing up needs a model on this computer.)', back: 'Tap: back', byAi: '(AI, can be wrong)',
     asked: 'What you were asked', noSummary: '(No summary this time.)', heard: 'heard: ', askedIt: 'Asked: ', noWords: 'Nothing has been said yet.',
-    allWords: 'Tap: back   Swipe up: all words', upWords: 'Up: all words', upMissed: 'Up: what you missed', upPart: 'Up: the part before', upFirst: 'Up: first paper', upMore: 'Up: more',
+    upWords: 'Up: all words', upMissed: 'Up: what you missed', upPart: 'Up: the part before', upFirst: 'Up: first paper', upMore: 'Up: more',
     downRest: 'Down: the rest', downOther: 'Down: other paper', downAsked: 'Down: the question', downSentence: 'Down: the sentence', page: ', page {n}', also: 'Also in: ', colon: ': ',
     noAnswer: 'The computer did not answer.', retry: 'Tap: try again   Down: back', olderLost: '(What was said before this is missing.)',
     off: 'Microphone off', again: 'Tap: start again   Double tap: close',
@@ -72,10 +72,10 @@ const WORDS = {
     ask: '请先问问身边的人是否同意。', what: '他们说的话会变成文字显示在这里。CanUEven 不会保存。', whatAlong: '屏幕几乎是空的，只保留最近一分钟。', begin: '轻点：开始   点两下：关闭',
     starting: '正在打开麦克风……', on: '● 麦克风已开', waiting: '正在听。别人说的话会显示在这里。上滑可以看前面说过的。',
     keys: '轻点：我错过了什么？   点两下：结束', older: '下滑：回到现在', behind: '漏了几句', ends: '{t} 后结束', reaching: '电脑没有回应',
-    alongKeys: '轻点：问了我什么？   点两下：结束', writing: '正在写出最近 30 秒……', nothing: '最近一分钟没有听到有人说话。', move: '滑动：移动   轻点：返回', moveRetry: '滑动：移动   轻点：再试一次',
+    alongKeys: '轻点：问了我什么？   点两下：结束', writing: '正在写出最近 30 秒……', nothing: '最近一分钟没有听到有人说话。', move: '轻点：返回   滑动：移动', moveRetry: '轻点：再试一次   滑动：移动',
     missed: '刚才错过了什么', thinking: '正在找重点……', lastSaid: '刚才说的话：', needsModel: '（总结需要本机上的模型。）', back: '轻点：返回', byAi: '（AI 写的，可能有错）',
     asked: '别人问了你什么', noSummary: '（这次没有总结。）', heard: '听到：', askedIt: '有人问：', noWords: '还没有人说话。',
-    allWords: '轻点：返回   上滑：所有原话', upWords: '上滑：所有原话', upMissed: '上滑：错过的内容', upPart: '上滑：前一段', upFirst: '上滑：第一份', upMore: '上滑：更多',
+    upWords: '上滑：所有原话', upMissed: '上滑：错过的内容', upPart: '上滑：前一段', upFirst: '上滑：第一份', upMore: '上滑：更多',
     downRest: '下滑：后面的话', downOther: '下滑：另一份', downAsked: '下滑：看问题', downSentence: '下滑：看原句', page: '，第 {n} 页', also: '另见：', colon: '：',
     noAnswer: '电脑没有回答。', retry: '轻点：再试一次   下滑：返回', olderLost: '（再前面的话没有写出来。）',
     off: '麦克风已关', again: '轻点：重新开始   点两下：关闭',
@@ -86,10 +86,10 @@ const WORDS = {
     ask: '請先問問身邊的人是否同意。', what: '他們說的話會變成文字顯示在這裡。CanUEven 不會儲存。', whatAlong: '螢幕幾乎是空的，只保留最近一分鐘。', begin: '輕點：開始   點兩下：關閉',
     starting: '正在打開麥克風……', on: '● 麥克風已開', waiting: '正在聽。別人說的話會顯示在這裡。上滑可以看前面說過的。',
     keys: '輕點：我錯過了什麼？   點兩下：結束', older: '下滑：回到現在', behind: '漏了幾句', ends: '{t} 後結束', reaching: '電腦沒有回應',
-    alongKeys: '輕點：問了我什麼？   點兩下：結束', writing: '正在寫出最近 30 秒……', nothing: '最近一分鐘沒有聽到有人說話。', move: '滑動：移動   輕點：返回', moveRetry: '滑動：移動   輕點：再試一次',
+    alongKeys: '輕點：問了我什麼？   點兩下：結束', writing: '正在寫出最近 30 秒……', nothing: '最近一分鐘沒有聽到有人說話。', move: '輕點：返回   滑動：移動', moveRetry: '輕點：再試一次   滑動：移動',
     missed: '剛才錯過了什麼', thinking: '正在找重點……', lastSaid: '剛才說的話：', needsModel: '（總結需要本機上的模型。）', back: '輕點：返回', byAi: '（AI 寫的，可能有錯）',
     asked: '別人問了你什麼', noSummary: '（這次沒有總結。）', heard: '聽到：', askedIt: '有人問：', noWords: '還沒有人說話。',
-    allWords: '輕點：返回   上滑：所有原話', upWords: '上滑：所有原話', upMissed: '上滑：錯過的內容', upPart: '上滑：前一段', upFirst: '上滑：第一份', upMore: '上滑：更多',
+    upWords: '上滑：所有原話', upMissed: '上滑：錯過的內容', upPart: '上滑：前一段', upFirst: '上滑：第一份', upMore: '上滑：更多',
     downRest: '下滑：後面的話', downOther: '下滑：另一份', downAsked: '下滑：看問題', downSentence: '下滑：看原句', page: '，第 {n} 頁', also: '另見：', colon: '：',
     noAnswer: '電腦沒有回答。', retry: '輕點：再試一次   下滑：返回', olderLost: '（再前面的話沒有寫出來。）',
     off: '麥克風已關', again: '輕點：重新開始   點兩下：關閉',
@@ -242,7 +242,7 @@ export default {
       if (q.screens[p.stop]) return q.screens[p.stop];                     // the lines are broken once, not every second
       const at = q.stops[p.stop], before = q.stops[p.stop - 1], next = q.stops[p.stop + 1], title = titled(t.asked), after = q.waiting ? '' : q.after;
       const up = before ? (before.n === at.n ? t.upPart : t.upFirst) : s.view === 'missed' ? t.upMissed : t.upWords, down = next && (next.n === at.n ? t.downRest : t.downOther);
-      const keys = !down && up === t.upWords ? t.allWords : [t.back, up, ...(down ? [down] : [])].join('   ');
+      const keys = [t.back, up, ...(down ? [down] : [])].join('   ');
       const source = at ? named(q.places[at.n]) : '', other = at && q.places[1 - at.n], also = other ? named(other, t.also) : '';
       const all = wrap(q.words, LINE_WIDTH, Infinity), most = after ? 5 : TEXT_LINES;
       const over = at || q.late ? askedLines(q.words) : all.length > most ? ['...', ...all.slice(1 - most)] : all;

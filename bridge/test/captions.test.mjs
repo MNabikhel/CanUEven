@@ -271,7 +271,7 @@ test('listening along sends nothing until a tap; then the last half minute is wr
   assert.match(g.screen, /Tap: what was I asked\?/); g.tools.tap(); assert.match(g.screen, /Writing out/); await settle(); assert.match(g.screen, ON); assert.ok(g.micOn);
   const words = g.drawn.findIndex((d) => /Can you come at five/.test(d)); assert.match(g.drawn[words], /Tap: back$/, 'the words come first'); assert.ok(g.drawn.length > words + 1, 'and the question after them');
   const sent = g.posts.filter((p) => p.body.length).reduce((n, p) => n + p.body.length, 0) / BYTES_A_SECOND; assert.ok(sent < 10, `${sent} s: only speech, only the last minute`);
-  assert.match(g.screen, /What you were asked\nCan you come at five\?\n/); assert.match(g.screen, /Tap: back   Swipe up: all words$/); assert.equal(g.posts.filter((p) => p.name === 'captions-asked').length, 1);
+  assert.match(g.screen, /What you were asked\nCan you come at five\?\n/); assert.match(g.screen, /Tap: back   Up: all words$/); assert.equal(g.posts.filter((p) => p.name === 'captions-asked').length, 1);
   g.tools.tap(); assert.match(g.screen, /Tap: what was I asked/); assert.ok(g.micOn);
   await g.hear(70000, ROOM); g.posts.length = 0; g.tools.tap(); await settle(); assert.equal(g.posts.length, 0); assert.match(g.screen, /No speech was heard/);
 });
@@ -457,9 +457,9 @@ test('every touch in every state of listening along does what the table in capti
     ['no speech', 'Tap: back', EMPTY, SAME, SAME],
     ['words', 'Tap: back', EMPTY, SAME, SAME],
     ['question failed', 'Tap: try again   Down: back', SAME, SAME, EMPTY],
-    ['question alone', 'Tap: back   Swipe up: all words', EMPTY, /Listen along[^]*on the\s+office\?\nTap: back   Down: the question$/, SAME],
+    ['question alone', 'Tap: back   Up: all words', EMPTY, /Listen along[^]*on the\s+office\?\nTap: back   Down: the question$/, SAME],
     ['words over a question', 'Tap: back   Down: the question', EMPTY, SAME, /What you were asked/],
-    ['one sentence', 'Tap: back   Swipe up: all words', EMPTY, /Down: the question$/, SAME],
+    ['one sentence', 'Tap: back   Up: all words', EMPTY, /Down: the question$/, SAME],
     ['long sentence', 'Tap: back   Up: all words   Down: the rest', EMPTY, /Down: the question$/, /\n\.\.\.[^]*Office lease, page 4\nAlso in: Lease 2023, page 2\nTap: back   Up: the part before/],
     ['its rest', /^Tap: back   Up: the part before   Down: /, EMPTY, /Either party[^]*\.\.\.\n[^]*Down: the rest$/, /./],
     ['two papers', 'Tap: back   Up: all words   Down: other paper', EMPTY, /Down: the question$/, /three months\.\nLease 2023, page 2\nAlso in: Office lease, page 4/],
@@ -482,7 +482,7 @@ test('a long sentence is shown whole over the swipes down, then the other paper,
 });
 test('all words are read page by page, and down at their end leads back to the question', async () => {
   const said = Array.from({ length: 6 }, (_, i) => `Sentence number ${i} is long enough to fill more than one single line on the display of the glasses, and then it goes on for another line or two.`), g = await tapped({ words: 'Is that so?', after: '', places: [LEASE] }, { said });
-  g.tools.up(); assert.match(g.text, /number 5/); assert.equal(foot(g), 'Tap: back   Up: more   Down: the question'); g.tools.up(); assert.equal(foot(g), 'Swipe: move   Tap: back'); for (let i = 0; i < 9; i++) g.tools.up(); assert.match(g.text, /^Sentence number [0-3]/);
+  g.tools.up(); assert.match(g.text, /number 5/); assert.equal(foot(g), 'Tap: back   Up: more   Down: the question'); g.tools.up(); assert.equal(foot(g), 'Tap: back   Swipe: move'); for (let i = 0; i < 9; i++) g.tools.up(); assert.match(g.text, /^Sentence number [0-3]/);
   let n = 0; while (/Listen along/.test(g.screen) && n++ < 9) g.tools.down(); assert.ok(n > 1 && n < 9); assert.match(flat(g), /Is that so\?.*six months/);
 });
 test('older pieces: a first or a later question is put in place, an earlier one never is, and only what can help is asked again', async () => {
@@ -505,7 +505,7 @@ test('a slow search: the question stands there alone, the place is asked for onc
   let open; const g = await tapped({ words: Q, after: 'By Friday.', places: [], late: true }, { more: { 'captions-places': () => new Promise((r) => { open = r; }) } });
   assert.equal(flat(g), Q); const line = g.screen.split('\n').slice(0, 3).join('\n'); await g.hear(3000, ROOM); assert.deepEqual(g.posts.filter((p) => p.name === 'captions-places').map((p) => p.body), [{ words: Q }]);
   open({ places: [LEASE] }); await settle(); assert.equal(g.screen.split('\n').slice(0, 3).join('\n'), line); assert.match(flat(g), /six months of notice\. Office lease, page 4$/);
-  for (const answer of [{ places: [] }, () => { throw new Error('no'); }]) { const n = await tapped({ words: Q, after: 'By Friday.', places: [], late: true }, { more: { 'captions-places': answer } }); assert.equal(flat(n), `${Q} By Friday.`); assert.equal(foot(n), 'Tap: back   Swipe up: all words'); assert.equal(n.posts.filter((p) => p.name === 'captions-places').length, 1); }
+  for (const answer of [{ places: [] }, () => { throw new Error('no'); }]) { const n = await tapped({ words: Q, after: 'By Friday.', places: [], late: true }, { more: { 'captions-places': answer } }); assert.equal(flat(n), `${Q} By Friday.`); assert.equal(foot(n), 'Tap: back   Up: all words'); assert.equal(n.posts.filter((p) => p.name === 'captions-places').length, 1); }
 });
 test('closing it calls off what is under way and asks for nothing more, and nothing of it is left', async () => {
   for (const [name, late] of [['captions-asked', false], ['captions-places', true]]) for (const how of [(g) => g.tools.tap(), (g) => g.tools.rest(), (g) => g.tools.close(), (g) => g.hear(125000, ROOM)]) {
