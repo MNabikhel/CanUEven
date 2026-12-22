@@ -50,6 +50,14 @@ export const SAYINGS = [
     },
   },
   {
+    id: 'talk', by: 'stage',
+    words: {
+      en: { title: 'Speak without notes', about: 'Write your points or a script on My things on your computer. Points tick themselves off as you say them.', say: ['Open my talk', 'Rehearse my talk'] },
+      zh: { title: '不用稿子演讲', about: '先在电脑上的 My things 里写好要点或讲稿。说到的要点会自动打勾。', say: ['打开我的演讲', '排练我的演讲'] },
+      'zh-Hant': { title: '不用稿子演講', about: '先在電腦上的 My things 裡寫好要點或講稿。說到的要點會自動打勾。', say: ['打開我的演講', '排練我的演講'] },
+    },
+  },
+  {
     id: 'apps', by: 'apps',
     words: {
       en: { title: 'Have an app built', about: 'It takes a few minutes and is then on the screen Apps on your computer.', say: ['Create a ping pong game'] },
