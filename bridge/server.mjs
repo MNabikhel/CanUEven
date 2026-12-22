@@ -897,7 +897,7 @@ async function whisper(name, force, started) {
   // A model named in STT_MODEL is theirs: nothing of it is judged or deleted. But a Whisper model that was saved
   // without generation_config.json is asked for it once more; without an answer it is used as it is, as before.
   const theirs = path.join(paths.models, ...name.split('/')), without = () => fs.existsSync(path.join(theirs, 'config.json')) && !fs.existsSync(path.join(theirs, 'generation_config.json'));
-  if (!standard && asr.model.config?.model_type === 'whisper' && without()) {
+  if (!standard && (asr.model.config?.model_type ?? 'whisper') === 'whisper' && without()) {
     tf.env.allowRemoteModels = true;
     try { asr = await load(); } catch { /* as before */ } finally { tf.env.allowRemoteModels = false; }
     if (without()) console.log(`The speech model ${name} has no file generation_config.json on this computer, so what it writes may be wrong. To try to fetch it: connect to the internet, then close CanUEven and start it again.`);
