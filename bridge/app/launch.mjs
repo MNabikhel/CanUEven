@@ -84,6 +84,12 @@ if (process.env.CANUEVEN_UPDATED !== '1') {
     const again = spawnSync(process.execPath, [fileURLToPath(import.meta.url)], { stdio: 'inherit', env: { ...process.env, CANUEVEN_UPDATED: '1' } });
     process.exit(again.status ?? 1);
   }
+  if (done.half) {                                 // some files are new and some old: that is not started
+    console.log(`  Update:      version ${done.version} is only partly installed: ${done.error}.`);
+    console.log(`${' '.repeat(15)}CanUEven is not started like this. Close other programs that may use its folder`);
+    console.log(`${' '.repeat(15)}(if the disk is full, free some space), then start CanUEven again.`);
+    process.exit(1);
+  }
   if (done.error) {
     console.log(`  Update:      the downloaded version was not installed: ${done.error}.`);
     console.log(`${' '.repeat(15)}Nothing was changed. CanUEven starts as it was; Settings can download it again.`);

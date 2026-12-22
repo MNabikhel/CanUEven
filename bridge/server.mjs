@@ -511,11 +511,13 @@ const glass = glassApps({ appsFolder: paths.apps, folder: paths.kept });
 const maker = makeMaker({
   store: glass.store, runner: glass.runner, inTurn: buildInTurn, before: (provider) => roomForBuilding(provider), log: (...said) => log(...said), builder: () => cfg.builder,
   told: (e) => (SAVE_FAILED.has(e.code) ? plainSaveError(e, paths.apps) : e.message),
-  looksUp: () => connectorsFor(paths.kept).list().some((c) => !['calendar', 'example'].includes(c.kind)),
+  looksUp: () => { try { return connectorsFor(paths.kept).list().some((c) => !['calendar', 'example'].includes(c.kind)); } catch { return false; } },
   // what is connected, by name only: nothing in a connector is read for this
   async connected() {
     const all = connectorsFor(paths.kept), there = [];
-    for (const c of all.list()) {
+    let list = [];
+    try { list = all.list(); } catch (e) { log('the connections could not be read, so the app is built without them', `| ${e.message}`); }
+    for (const c of list) {
       try { there.push({ id: c.id, name: c.name, tools: (await all.tools(c.id)).filter((t) => t.on) }); }
       catch (e) { log(`the connector "${c.name}" does not answer, so the app is built without it`, `| ${e.message}`); }
     }
@@ -1171,6 +1173,17 @@ function removeLeftRecordings() {
   try { names = fs.readdirSync(paths.temp); } catch { return; }           // no folder: nothing was left
   for (const name of names) {
     if (/^g2-[0-9a-f]{16}\.wav$/.test(name)) try { fs.rmSync(path.join(paths.temp, name), { force: true }); } catch { /* in use: next time */ }
+  }
+}
+
+/** A file half written when CanUEven was stopped can hold a key or a person's words, and no "delete" knows it. */
+function removeLeftHalves(dir) {
+  let entries = [];
+  try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+  for (const e of entries) {
+    const at = path.join(dir, e.name);
+    if (e.isDirectory()) removeLeftHalves(at);
+    else if (/\.(?:json|txt|html)(?:\.\d+)?\.(?:new|tmp|part)$/.test(e.name)) try { fs.rmSync(at, { force: true }); } catch { /* in use: next time */ }
   }
 }
 
@@ -1917,6 +1930,7 @@ export const ready = new Promise((resolve) => {
   server.listen(PORT, HOST, async () => {
     saveNewKey();
     removeLeftRecordings();             // only now: a second copy that cannot get the port must not touch this one's recordings
+    removeLeftHalves(paths.kept); removeLeftHalves(paths.apps);
     answerSecondStart();                // a note left behind by a stopped second start is cleared here
     setInterval(answerSecondStart, 1000).unref();
     const ways = await targets();
