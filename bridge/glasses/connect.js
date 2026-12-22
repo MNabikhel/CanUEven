@@ -64,6 +64,9 @@ export default {
         if (now() - it.at < EARLY_MS || !last()) return undefined;         // meant for what was there before; or not everything was seen
         return yes();
       },
+      // a finger that stays on the touchpad while it is asked is no "no": a double tap is
+      hold() { return it.step === 'ask' || it.waits ? undefined : PASS; },
+      letGo() {},
       untap() { if (it?.waits) { it.waits = null; it.step = 'ask'; } },
       up() { if (it.step === 'ask' && it.page) it.page--; },
       down() { if (it.step === 'ask' && !last()) { it.page++; it.at = now(); } },
