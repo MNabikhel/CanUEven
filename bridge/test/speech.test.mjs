@@ -1,5 +1,5 @@
-// Whisper, the built-in speech-to-text for languages the standard one does not hear (for that one,
-// see hearing.test.mjs): starts the real bridge with a stand-in
+// Whisper, the built-in speech-to-text most people use ("Hears better" is in
+// hearing.test.mjs): starts the real bridge with a stand-in
 // for the speech library (test/fixtures/fake-transformers.mjs) and checks what the bridge asks
 // of it. The real library and real Whisper models are not exercised here.
 import test, { after } from 'node:test';
@@ -19,7 +19,7 @@ const hook = pathToFileURL(path.join(here, 'fixtures', 'fake-transformers-hook.m
 const KEY = 'test-key-0123456789abcdefghijklmn';
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-speech-test-'));
 const cleanEnv = withoutShellSettings({
-  SETTINGS_FILE: path.join(tmp, 'settings.env'), DATA_DIR: tmp, STT_CHINESE: '', STT_LANGUAGE: 'en,zh,de', STT_MODEL: '', PROVIDER: '',
+  SETTINGS_FILE: path.join(tmp, 'settings.env'), DATA_DIR: tmp, STT_CHINESE: '', STT_LANGUAGE: '', STT_MODEL: '', PROVIDER: '',
   OPENAI_API_KEY: '', OPENAI_BASE_URL: '', ANTHROPIC_API_KEY: '', LLM_MODEL: '', LLM_API_KEY: '', MAX_TOKENS: '', SYSTEM: '', REMOTE_URL: '',
   SHOW_THINKING: '', ALLOWED_HOSTS: '', ALLOW_REMOTE: '', LOG_TEXT: '', STT_URL: '', STT_CMD: '', HOST: '127.0.0.1', BRIDGE_TOKEN: KEY,
   FAKE_ASR_LANG: '', FAKE_ASR_FAIL: '', FAKE_ASR_DELAY_MS: '', FAKE_ASR_DOWNLOAD_MS: '',
@@ -166,10 +166,10 @@ test('built-in speech: the language heard is passed on, so Chinese is not read a
 });
 
 test('built-in speech: with one language set, it is used without asking the model', async () => {
-  const b = await startBridge({ STT_LANGUAGE: 'de', FAKE_ASR_LANG: 'zh' });
+  const b = await startBridge({ STT_LANGUAGE: 'en', FAKE_ASR_LANG: 'zh' });
   const r = await request(b.port, 'POST', k('ask-audio'), { body: tone });
   assert.equal(r.json.heard, 'hello', b.log);
   const calls = b.calls();
   assert.equal(calls.filter((c) => c.call === 'model').length, 0);
-  assert.equal(calls.filter((c) => c.call === 'asr').at(-1).options.language, 'de');
+  assert.equal(calls.filter((c) => c.call === 'asr').at(-1).options.language, 'en');
 });

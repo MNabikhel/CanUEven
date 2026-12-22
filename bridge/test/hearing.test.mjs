@@ -1,4 +1,4 @@
-// Hearing: the standard speech model (speech.mjs), listening while the person speaks
+// Hearing: the speech model of "Hears better" (speech.mjs), listening while the person speaks
 // (listening.mjs, glasses/live.js), sending after a pause, and "My words". The bridge that is
 // started here is the real one, with a made-up model and a stand-in for the program that runs it
 // (fixtures/fake-speech-hook.mjs). How well the real model hears is not checked here:
@@ -266,13 +266,15 @@ test('the person has finished after a pause, later when the sentence is not', ()
 });
 
 /** The page's side, with a computer that is a function. */
-async function livePage(answer, pieces = 4) {
-  const posts = [], said = [];
-  const live = makeLive({ gapMs: 5, onHeard: (r) => said.push(r), post: async (route, body) => { posts.push({ route, body: Buffer.from(body) }); return answer(posts.length, new URLSearchParams(route.split('?')[1]), body); } });
+async function livePage(answer, pieces = 4, first = () => ({ got: 0 })) {
+  const posts = [], said = [], asked = [];
+  const live = makeLive({ gapMs: 5, onHeard: (r) => said.push(r), post: async (route, body) => {
+    if (!body.length && route.startsWith('hear?')) { asked.push(route); return first(); }          // before any sound: does the computer listen along?
+    posts.push({ route, body: Buffer.from(body) }); return answer(posts.length, new URLSearchParams(route.split('?')[1]), body); } });
   live.start();
   const all = sound(1);
   for (let i = 0; i < pieces; i++) { live.sound(new Uint8Array(all.subarray((i * all.length) / pieces, ((i + 1) * all.length) / pieces))); await sleep(25); }
-  return { live, posts, said, all };
+  return { live, posts, said, all, asked };
 }
 test('page: the sound is sent as it comes, and at the end only what is missing', async () => {
   let have = 0;
@@ -286,12 +288,14 @@ test('page: the sound is sent as it comes, and at the end only what is missing',
   const n = posts.length; await sleep(30); assert.equal(posts.length, n, 'nothing is sent after the end');
 });
 test('page: when the computer does not listen along or cannot be reached, the display is told that a pause sends nothing, and the question goes whole', async () => {
-  const off = await livePage(() => ({ off: true }));
-  assert.equal(off.posts.length, 1, 'asked once');
-  const gone = await livePage(() => { throw new Error('no'); }, 8);
+  const off = await livePage(() => assert.fail(), 4, () => ({ off: true }));
+  const gone = await livePage(() => assert.fail(), 8, () => { throw new Error('no'); });
+  assert.equal(off.asked.length, 1, 'asked once');
+  assert.deepEqual([off.posts, gone.posts], [[], []], 'and no sound was sent');
+  const lost = await livePage(() => { throw new Error('no'); }, 8);
   const restarted = await livePage((n) => ({ got: n === 1 ? 8000 : 0, text: '' }), 2);
-  for (const { said } of [off, gone]) assert.deepEqual(said, [{ text: '', auto: false }]);
-  for (const { live, all } of [off, gone, restarted]) {
+  for (const { said } of [off, gone, lost]) assert.deepEqual(said, [{ text: '', auto: false }]);
+  for (const { live, all } of [off, gone, lost, restarted]) {
     const { query, rest } = live.stop();
     assert.equal(query, ''); assert.deepEqual(Buffer.from(rest), all);
   }
@@ -301,6 +305,7 @@ test('page: after a moment without a connection, and after the computer threw th
   assert.equal(back.said.at(-1).text, 'back'); back.live.stop();
   const ids = new Set();
   const saved = await livePage((n, q, b) => { ids.add(q.get('id')); return n === 2 ? { over: true } : { got: Number(q.get('from')) + b.length, text: `${n}` }; }, 8);
+  assert.equal(saved.asked.length, 2, 'asked again before the whole of it is sent');
   assert.equal(ids.size, 2, 'a new recording for the computer, once');
   assert.equal(new URLSearchParams(saved.posts[2].route.split('?')[1]).get('from'), '0', 'from the beginning');
   assert.match(saved.live.stop().query, new RegExp([...ids][1]));
@@ -308,7 +313,7 @@ test('page: after a moment without a connection, and after the computer threw th
 test('page: "the person has finished" does not count when they went on speaking meanwhile', async () => {
   for (const [more, done] of [[sound(0.3), false], [Buffer.alloc(9600), true]]) {
     const said = []; let answer;
-    const live = makeLive({ gapMs: 5, onHeard: (r) => said.push(r), post: () => new Promise((r) => { answer = r; }) });
+    const live = makeLive({ gapMs: 5, onHeard: (r) => said.push(r), post: (route, body) => (body.length ? new Promise((r) => { answer = r; }) : Promise.resolve({ got: 0 })) });
     live.start(); live.sound(new Uint8Array(sound(1))); await sleep(30);
     live.sound(new Uint8Array(more)); answer({ got: 32000, text: 'a b', auto: true, done: true }); await sleep(5);
     assert.equal(Boolean(said[0].done), done); live.stop();
@@ -343,7 +348,7 @@ async function bridge(env = {}, { model = true, whisper = false } = {}) {
   const hook = (name) => ['--import', pathToFileURL(path.join(here, 'fixtures', name)).href];
   const child = spawn(process.execPath, [...hook('fake-speech-hook.mjs'), ...hook('fake-transformers-hook.mjs'), path.join(here, '..', 'server.mjs')], {
     env: cleanEnv({ SETTINGS_FILE: path.join(dir, '.env'), DATA_DIR: dir, HOST: '127.0.0.1', PORT: String(port), BRIDGE_TOKEN: KEY, LLM_URL: `http://127.0.0.1:${lm.address().port}/v1`,
-      FAKE_SPEECH_FROM: FROM, FAKE_SPEECH_LOG: looks, ...env }),
+      BETTER_HEARING: '1', FAKE_SPEECH_FROM: FROM, FAKE_SPEECH_LOG: looks, ...env }),
   });
   const b = { port, dir, log: '', looks: () => { try { return fs.readFileSync(looks, 'utf8').trim().split('\n'); } catch { return []; } } };
   for (const s of [child.stdout, child.stderr]) s.on('data', (d) => { b.log += d; });
@@ -433,13 +438,59 @@ test('bridge: with Work IQ on, no sound is taken over an unencrypted connection'
   assert.equal(own.json.got, 32000, 'on this computer itself it works');
 });
 
-test('bridge: the interpreter hears with the standard model where that knows both languages, and with Whisper where it does not', async () => {
+test('bridge: the interpreter hears with the better model where that knows both languages, and with Whisper where it does not', async () => {
   const b = await bridge({ FAKE_SPEECH: 'what is' }), looks = b.looks().length;
   const zh = (await b.call('POST', 'do/interpret-hear?mine=en&them=zh', sound(1))).json;
   assert.deepEqual(zh, { heard: 'what is', side: 'me' });
   assert.equal(b.looks().length, looks + 1, 'one look says the words and the language');
   assert.equal((await b.call('POST', 'do/interpret-hear?mine=en&them=de', sound(1))).json.heard, 'hello', 'the stand-in for Whisper');
   assert.equal(b.looks().length, looks + 1);
+});
+
+const ready = async (b, what) => { for (let i = 0; i < 150; i++) { if (what((await b.call('GET', 'health')).json.stt)) return; await sleep(20); } assert.fail(`${JSON.stringify((await b.call('GET', 'health')).json.stt)}\n${b.log}`); };
+test('bridge: without the choice in Settings nothing of the other model is fetched and no sound is taken early; chosen and taken back, it works both ways', async () => {
+  const asked = files.asked.length, b = await bridge({ BETTER_HEARING: '', SEND_AFTER_PAUSE: '1' }, { model: false, whisper: true });
+  assert.equal((await b.call('GET', 'settings')).json.betterHearing, false);
+  const before = (await b.call('GET', 'health')).json.stt;
+  assert.deepEqual([before.ok, before.model, before.sendAfterPause, before.note], [true, 'Xenova/whisper-base', false, undefined]);
+  assert.deepEqual((await b.call('POST', `hear?id=${ID}&from=0`, Buffer.alloc(0))).json, { off: true });
+  assert.equal((await b.call('POST', 'ask-audio', sound(1))).json.heard, 'hello');
+  assert.equal(files.asked.length, asked, 'nothing was fetched');
+  assert.equal((await b.call('POST', 'settings', { betterHearing: true })).json.betterHearing, true);
+  await ready(b, (stt) => stt.ok && !stt.note);
+  assert.ok(files.asked.length > asked);
+  assert.deepEqual((await b.call('POST', `hear?id=${ID}&from=0`, Buffer.alloc(0))).json, { got: 0 }, 'asked first, it says yes');
+  assert.equal((await b.call('POST', `hear?id=${OTHER}&from=0`, sound(1))).json.auto, true);
+  await b.call('POST', 'settings', { betterHearing: false });
+  const looks = b.looks().length;
+  assert.deepEqual((await b.call('POST', `hear?id=${ID}&from=0`, Buffer.alloc(0))).json, { off: true });
+  assert.equal((await b.call('POST', 'ask-audio', sound(1))).json.heard, 'hello');
+  assert.equal(b.looks().length, looks, 'the standard model hears again');
+  assert.doesNotMatch(fs.readFileSync(path.join(b.dir, '.env'), 'utf8'), /BETTER_HEARING/);
+});
+
+test('bridge: a choice that is taken back stops its download, and can be made again', async () => {
+  files.way = 'slow';
+  const b = await bridge({ BETTER_HEARING: '' }, { model: false, whisper: true });
+  await b.call('POST', 'settings', { betterHearing: true });
+  await ready(b, (stt) => /is being downloaded/.test(stt.note));
+  await b.call('POST', 'settings', { betterHearing: false });
+  for (let i = 0; i < 100 && !/was stopped/.test(b.log); i++) await sleep(30);
+  assert.match(b.log, /The download of the speech model was stopped/); assert.doesNotMatch(b.log, /NOT READY/);
+  assert.ok(FILES.some((f) => !fs.existsSync(path.join(b.dir, 'models', 'sensevoice-small', f.name))), 'not all of it is here');
+  files.way = '';
+  await b.call('POST', 'settings', { betterHearing: true });
+  await ready(b, (stt) => stt.ok && !stt.note);
+});
+
+test('bridge: Whisper is told My words before an English question, and only then', async () => {
+  const b = await bridge({ BETTER_HEARING: '', FAKE_ASR_LOG: path.join(tmp, 'told.jsonl') }), calls = () => fs.readFileSync(path.join(tmp, 'told.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((c) => c.call === 'generate');
+  assert.equal((await b.call('POST', 'ask-audio', sound(1))).json.heard, 'hello'); assert.equal(calls().length, 0, 'no words: as before');
+  for (const add of ['Priya', '杨幼萍', 'Siobhan', ...Array.from({ length: 30 }, (_, i) => `Name number ${i}`)]) await b.call('POST', 'pc/words', { add });
+  assert.equal((await b.call('POST', 'ask-audio', sound(1))).json.heard, 'hello Priya');
+  assert.match(calls()[0].told, /^ Priya, Siobhan, Name number 0,/); assert.ok(calls()[0].told.length <= 100, 'a long list is cut');
+  await b.call('POST', 'settings', { language: 'zh' });
+  assert.equal((await b.call('POST', 'ask-audio', sound(1))).json.heard, 'hello'); assert.equal(calls().length, 1);
 });
 
 test('bridge: a damaged model is downloaded again by itself', async () => {
@@ -449,7 +500,7 @@ test('bridge: a damaged model is downloaded again by itself', async () => {
   assert.match(b.log, /could not be opened[\s\S]*Downloading the speech model/);
 });
 
-test('bridge: the model is downloaded once; meanwhile the status says so, or the earlier model does the work', async () => {
+test('bridge: the model is downloaded once; meanwhile the status says so, or the standard model does the work', async () => {
   files.way = 'slow';
   const [fresh, older] = await Promise.all([bridge({}, { model: false }), bridge({}, { model: false, whisper: true })]);
   const h = (await fresh.call('GET', 'health')).json.stt;
@@ -459,9 +510,9 @@ test('bridge: the model is downloaded once; meanwhile the status says so, or the
   assert.deepEqual((await fresh.call('POST', `hear?id=${ID}&from=0`, sound(1))).json, { off: true }, 'nobody waits for a download while speaking');
   const o = (await older.call('GET', 'health')).json.stt;
   assert.equal(o.ok, true, JSON.stringify(o));
-  assert.match(o.note, /is being downloaded \(once, about 243 MB.*Until it is here, the earlier one is used/);
+  assert.match(o.note, /is being downloaded \(once, about 243 MB.*Until it is here, the standard one is used/);
   assert.equal((await older.call('POST', 'ask-audio', sound(1))).json.heard, 'hello');
-  assert.deepEqual(older.looks(), [], 'the earlier model heard it');
+  assert.deepEqual(older.looks(), [], 'the standard model heard it');
   for (const b of [fresh, older]) for (let i = 0; i < 100 && !/Speech-to-text: ready/.test(b.log); i++) await sleep(50);
   assert.equal((await older.call('GET', 'health')).json.stt.note, undefined);
   assert.equal((await older.call('POST', 'ask-audio', sound(1))).json.heard, 'hello');
@@ -478,7 +529,7 @@ test('bridge: a download that is refused is said in plain words, and a missing p
   await refused.call('GET', 'health');
   assert.equal(files.asked.length, asked, 'not tried at every look');
   const o = (await older.call('GET', 'health')).json.stt;
-  assert.equal(o.ok, true, JSON.stringify(o)); assert.match(o.note, /^The earlier speech model is used\. .*refused/);
+  assert.equal(o.ok, true, JSON.stringify(o)); assert.match(o.note, /^The standard speech model is used\. .*refused/);
   assert.equal((await older.call('POST', 'ask-audio', sound(1))).json.heard, 'hello');
   assert.match((await missing.call('GET', 'health')).json.stt.error, /^The speech-to-text part of CanUEven is missing/);
   files.way = '';

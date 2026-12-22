@@ -104,6 +104,7 @@ function drawStatus() {
     else check('c-workiq', 'ok', `On. Questions about your work are looked up in Microsoft 365, through ${h.workIq.via === 'program' ? "Microsoft's Work IQ program" : 'LM Studio'}. Every answer ends with "(from Work IQ)" or "(not from Work IQ)".`);
   }
   // speech
+  if (settings) drawHearing();
   if (!h) check('c-stt', '', 'Unknown.');
   else if (!h.stt.ok) check('c-stt', h.stt.loading ? 'busy' : 'bad', h.stt.error);
   else check('c-stt', 'ok', `${h.stt.mode === 'built-in' ? `Listens for ${spoken(h.stt.languages)}` : 'Ready'}. Runs on this computer.${h.stt.note ? ` ${h.stt.note}` : ''}`);
@@ -765,7 +766,9 @@ function drawSettings() {
   drawProviderPart();
   drawLanguage();
   $('chinese').value = settings.chinese;
-  $('after-pause').checked = settings.sendAfterPause;
+  $('better-hearing').checked = settings.betterHearing;
+  pauseWanted = settings.sendAfterPause;
+  drawHearing();
   $('thinking').checked = settings.showThinking;
   thinkOwn = Boolean(settings.think);
   drawThink();
@@ -792,6 +795,24 @@ function drawLanguage() {
 function drawChinesePart() {
   const v = $('language').value;
   $('chinese-part').hidden = !(v === 'auto' || v.split(',').includes('zh'));
+}
+
+// Sending after a pause needs the speech model that hears better: without it, that box cannot be
+// ticked, and what was chosen there comes back with it.
+let pauseWanted = false;
+const BETTER_HEARS = ['en', 'zh', 'yue', 'ja', 'ko'];                 // as in speech.mjs
+function drawHearing() {
+  const own = settings.ownSpeech, language = $('language').value.split(','), box = $('better-hearing'), note = $('better-note');
+  const other = !language.every((code) => BETTER_HEARS.includes(code));
+  box.disabled = Boolean(own);
+  $('after-pause').disabled = Boolean(own) || other || !box.checked;
+  $('after-pause').checked = pauseWanted && !$('after-pause').disabled;
+  const stt = health?.stt, saved = settings.betterHearing && box.checked;
+  const text = own ? `The settings file names another speech model (${own}), so this cannot be chosen here.`
+    : box.checked && other ? 'It does not hear every language chosen above, so the standard speech model goes on doing the work.'
+      : saved && stt ? (stt.note || (stt.ok ? 'In use.' : stt.error)) : '';
+  if (note.textContent !== text) note.textContent = text;                 // a screen reader says it only when it changes
+  note.hidden = !text;
 }
 
 // Showing the thinking needs the thinking: while that box is ticked, this one is too.
@@ -862,14 +883,16 @@ for (const radio of form.elements.workiqVia) radio.addEventListener('change', ()
 $('think').addEventListener('change', () => { thinkOwn = $('think').checked; });
 $('thinking').addEventListener('change', drawThink);
 $('own-window').addEventListener('change', () => { windowSaved = ''; drawWindow(); });
-$('language').addEventListener('change', drawChinesePart);
+$('language').addEventListener('change', () => { drawChinesePart(); drawHearing(); });
+$('better-hearing').addEventListener('change', drawHearing);
+$('after-pause').addEventListener('change', () => { pauseWanted = $('after-pause').checked; });
 
 form.addEventListener('submit', async (e) => {
   e.preventDefault();
   const p = chosen(), cloud = Boolean(SERVICES[p]);
   const data = {
     provider: p, model: cloud ? modelWanted() : $('model-pick').value,
-    language: $('language').value, chinese: $('chinese').value, sendAfterPause: $('after-pause').checked,
+    language: $('language').value, chinese: $('chinese').value, betterHearing: $('better-hearing').checked, sendAfterPause: pauseWanted,
     showThinking: $('thinking').checked, think: thinkOwn, ownWindow: $('own-window').checked, remoteUrl: $('remote').value.trim(),
     ...(cloud ? { apiKey: $('api-key').value.trim(), cloudOk: $('cloud-ok').checked, workIq: false }
       : { lmToken: $('lm-token').value.trim(), workIq: $('workiq').checked, workIqOk: $('workiq-ok').checked,

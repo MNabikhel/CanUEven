@@ -66,9 +66,11 @@ const MAX_AUDIO_BODY = 32000 * 31;         // 30 s of 16 kHz 16-bit sound, the p
 const LM_FETCH_EVERY_MS = Number(env.LM_FETCH_EVERY_MS) || 2000;   // how often a model download is looked at
 const sdkPath = env.SDK_PATH || path.join(here, 'node_modules/@evenrealities/even_hub_sdk/dist/index.js');
 const VERSION = JSON.parse(fs.readFileSync(path.join(here, 'package.json'), 'utf8')).version;
-const WHISPER = 'Xenova/whisper-base';                                    // the built-in speech model for languages the standard one (speech.mjs) cannot hear
-/** The built-in speech model for these languages; STT_MODEL names another Whisper model instead. */
-const speechModelFor = (languages, chosen = '') => chosen || (hearsAll(languages) ? MODEL.name : WHISPER);
+const WHISPER = 'Xenova/whisper-base';                                    // the standard built-in speech model, and the only one for languages the other (speech.mjs) cannot hear
+/** The built-in speech model for these languages. better: the person chose "Hears better" in Settings,
+ *  a model with a licence of its own: without that choice nothing of it is ever downloaded.
+ *  STT_MODEL names another Whisper model instead. */
+const speechModelFor = (languages, better, chosen = '') => chosen || (better && hearsAll(languages) ? MODEL.name : WHISPER);
 const megabytes = (name) => ({ [MODEL.name]: MODEL.mb, [WHISPER]: 77 }[name] ?? 0);
 
 // ---- everything the Settings screen can change while the bridge runs -------------------
@@ -112,7 +114,7 @@ function readConfig(env) {
     provider, llmUrl, sttUrl, sttCmd, sttMode, allowedHosts, remoteUrl, workIq,
     system: env.SYSTEM || DEFAULT_SYSTEM,
     nameLanguage: !env.SYSTEM,                                           // with our own instruction, a Chinese question asks for a Chinese answer
-    sttModel: sttMode === 'server' ? env.STT_MODEL || 'whisper-1' : speechModelFor(languages, env.STT_MODEL),
+    sttModel: sttMode === 'server' ? env.STT_MODEL || 'whisper-1' : speechModelFor(languages, env.BETTER_HEARING === '1', env.STT_MODEL),
     sttApiKey: env.STT_API_KEY || '',
     languages,
     sendAfterPause: env.SEND_AFTER_PAUSE === '1',                        // a question goes out by itself when the person stops speaking
@@ -524,7 +526,7 @@ function builtInAsr(name = cfg.sttModel, { force = false } = {}) {
   if (speechModels.has(name)) return speechModels.get(name);
   let started;
   downloadStarts.set(name, new Promise((r) => { started = r; }));
-  const ready = (name === MODEL.name ? standardSpeech : whisper)(name, force, started).finally(() => downloading.delete(name));
+  const ready = (name === MODEL.name ? betterSpeech : whisper)(name, force, started).finally(() => downloading.delete(name));
   speechModels.set(name, ready);
   ready.catch(() => speechModels.delete(name));                           // try again next time
   return ready;
@@ -539,6 +541,7 @@ async function fetchSpeech(name, force, started, get) {
   started();
   try { return await get(); } catch (e) {
     downloading.delete(name);
+    if (name === MODEL.name && cfg.sttModel !== name) { console.log('The download of the speech model was stopped: it is no longer chosen in Settings.'); throw e; }
     // the library's own words ("fetch failed") say nothing to a person: they go to this window only
     console.log(`The speech model download failed: ${String(e?.message ?? e).split('\n')[0]}`);
     const plain = new Error(speechModelProblem([e?.message, e?.code, e?.cause?.code].filter(Boolean).join(' '), name, { mb, isDefault: Boolean(mb) }));
@@ -547,22 +550,42 @@ async function fetchSpeech(name, force, started, get) {
     throw plain;
   }
 }
-async function standardSpeech(name, force, started) {
+async function betterSpeech(name, force, started) {
   let ort;
   try { ort = await import('onnxruntime-node'); ort = ort.default ?? ort; } catch (e) { throw new Error(speechPartMessage(e)); }
   const folder = path.join(paths.models, MODEL.folder);
+  const wanted = () => { if (cfg.sttModel !== name) throw new Error('the choice was taken back'); };
   const fetched = !modelHere(folder, MODEL);
-  if (fetched) await fetchSpeech(name, force, started, () => fetchModel(folder, { model: MODEL, progress: (part) => { if (downloading.has(name)) downloading.set(name, part); } }));
+  if (fetched) await fetchSpeech(name, force, started, () => fetchModel(folder, { model: MODEL, progress: (part) => { wanted(); if (downloading.has(name)) downloading.set(name, part); } }));
   let speech;
   try { speech = await openModel(folder, ort); } catch (e) {
     console.log(`The speech model could not be opened: ${String(e?.message ?? e).split('\n')[0]}`);
-    if (!fetched && await removeDamaged(folder)) return standardSpeech(name, force, started);   // its files were damaged: once more from the start
+    if (!fetched && await removeDamaged(folder)) return betterSpeech(name, force, started);   // its files were damaged: once more from the start
     throw new Error('The speech model could not be opened on this computer. Close CanUEven and start it again; if that does not help, restart the computer.');
   }
   await speech.hear(new Float32Array(16000));                             // warm up so the first question is not slow
   speechRetry.clear(name);
   if (fetched) console.log('Speech-to-text: ready.');
   return { hear: speech.hear, live: true };
+}
+// "My words" for Whisper: it is told the names as if they had just been said, and then hears them
+// more often. In English that helps; in Mandarin the other words got a little worse, and other
+// languages were not measured (docs/lanes/speech.md).
+const NAMES_HELP = ['en'], MOST_NAME_TOKENS = 100;                         // Whisper takes 223 at most, and a long list distracts it
+async function withNames(asr, audio, language, words) {
+  const { tokenizer } = asr, id = (mark) => tokenizer.convert_tokens_to_ids([mark])[0];
+  const names = [];
+  for (const { word } of words) {
+    if (/\p{Script=Han}/u.test(word)) continue;                           // written in Chinese: not for an English question
+    const more = tokenizer.encode(`${names.length ? ',' : ''} ${word}`, { add_special_tokens: false });
+    if (names.length + more.length > MOST_NAME_TOKENS) break;
+    names.push(...more);
+  }
+  if (!names.length) return '';
+  const start = [id('<|startofprev|>'), ...names, ...['<|startoftranscript|>', `<|${language}|>`, '<|transcribe|>', '<|notimestamps|>'].map(id)];
+  const { input_features } = await asr.processor(audio);
+  const out = await asr.model.generate({ inputs: input_features, decoder_input_ids: start, max_new_tokens: 224 });
+  return tokenizer.decode(out.tolist()[0].slice(start.length).map(Number), { skip_special_tokens: true }).trim();
 }
 async function whisper(name, force, started) {
   let tf;
@@ -587,16 +610,18 @@ async function whisper(name, force, started) {
   if (fetched) console.log('Speech-to-text: ready.');
   return {
     live: false,                                                          // it takes a second or more for each look at the sound
-    async hear(audio, { languages = [] } = {}) {
+    async hear(audio, { languages = [], words = [] } = {}) {
       const { language, ahead } = await languageGuess({ tf, asr }, audio, languages);
+      const told = NAMES_HELP.includes(language) && audio.length <= 30 * 16000 ? await withNames(asr, audio, language, words) : '';
+      if (told) return { text: told, until: 0, language, ahead };
       const out = await asr(audio, { chunk_length_s: 30, ...(language ? { language } : {}) });
       return { text: out.text ?? '', until: 0, language, ahead };
     },
   };
 }
-/** The speech model to use for a question now. A copy of CanUEven that had the earlier model
- *  goes on hearing with it while the standard one is on its way, or cannot be fetched. */
-const earlierHere = () => fs.existsSync(path.join(paths.models, ...WHISPER.split('/'), 'onnx', 'decoder_model_merged_quantized.onnx'));
+/** Is the standard model here? It goes on hearing while the one that was chosen instead is on its
+ *  way, or cannot be fetched. */
+const standardHere = () => fs.existsSync(path.join(paths.models, ...WHISPER.split('/'), 'onnx', 'decoder_model_merged_quantized.onnx'));
 /** What is said while a speech model is on its way. */
 function gettingReady(name) {
   const part = downloading.get(name), mb = megabytes(name);
@@ -611,10 +636,10 @@ async function readyAtOnce(name) {
 }
 async function speechNow(name) {
   if (name !== MODEL.name) return builtInAsr(name, { force: true });       // a question may try a failed download again at once
-  if (!earlierHere()) return readyAtOnce(name);
-  const standard = builtInAsr(name).catch(() => null);
-  await Promise.race([standard, downloadStarts.get(name)]);
-  return (downloading.has(name) ? null : await standard) ?? builtInAsr(WHISPER);
+  if (!standardHere()) return readyAtOnce(name);
+  const better = builtInAsr(name).catch(() => null);
+  await Promise.race([better, downloadStarts.get(name)]);
+  return (downloading.has(name) ? null : await better) ?? builtInAsr(WHISPER);
 }
 
 /** Which of the allowed languages a recording is in. Whisper is asked once for its first
@@ -698,7 +723,7 @@ function hearIn(pcm, languages) {
     // only Chinese is put in the chosen characters: Japanese uses some of them too
     const chinese = (language) => (!language || language === 'zh' ? now.chinese : 'as it is');
     if (now.sttMode !== 'built-in') return { language: only, ahead: 0, text: await transcribeNow(pcm, { ...now, languages, chinese: chinese(only) }) };
-    // the standard model hears five languages: for any other one Whisper does it, downloaded when it is first needed
+    // the one that hears better knows five languages: for any other one Whisper does it, downloaded when it is first needed
     const other = now.sttModel === MODEL.name && !hearsAll(languages), words = readWords(paths.kept);
     const out = await (await (other ? readyAtOnce(WHISPER) : speechNow(now.sttModel))).hear(pcmToFloat32(pcm), { languages, words });
     const language = only ?? out.language ?? null;
@@ -802,19 +827,19 @@ async function health() {
     if (sttMode === 'built-in') {
       const speech = builtInAsr(sttModel);
       await Promise.race([speech.catch(() => {}), downloadStarts.get(sttModel)]);   // a load from disk is waited for; a download is not
-      const earlier = sttModel === MODEL.name && earlierHere();           // from before this version: it does the work meanwhile
+      const standard = sttModel === MODEL.name && standardHere();         // it does the work meanwhile
       if (downloading.has(sttModel)) {
         const part = downloading.get(sttModel), done = part ? `, ${Math.floor(part * 100)}% done` : '', mb = megabytes(sttModel);
-        if (earlier) out.stt.note = `A quicker speech model that makes fewer mistakes is being downloaded (once, about ${mb} MB${done}). Until it is here, the earlier one is used.`;
+        if (standard) out.stt.note = `The speech model that hears better is being downloaded (once, about ${mb} MB${done}). Until it is here, the standard one is used.`;
         else {
           out.stt.loading = true;
           throw new Error(gettingReady(sttModel));
         }
       } else {
         try { await speech; } catch (e) {
-          if (!earlier) throw e;
+          if (!standard) throw e;
           await builtInAsr(WHISPER);
-          out.stt.note = `The earlier speech model is used. ${e.message}`;
+          out.stt.note = `The standard speech model is used. ${e.message}`;
         }
       }
     } else if (sttMode === 'server') {
@@ -940,6 +965,11 @@ async function applySettingsNow(input, overtaken) {
   // Work IQ is on: a phone that was let in over plain Wi-Fi until now gets no more answers. Home
   // says so at once, not only after the phone's next sign of life, up to half a minute later.
   if (cfg.workIq && phoneSeenAt > phoneSeenSafelyAt) { phoneRefusedAt = phoneSeenAt; phoneSeenAt = phoneSeenSafelyAt; }
+  if (cfg.sttModel !== MODEL.name) {                                      // taken back: out of memory, and chosen again it is tried at once
+    if (!downloading.has(MODEL.name)) speechModels.delete(MODEL.name);    // a download stops by itself (betterSpeech); there is never a second one next to it
+    speechRetry.clear(MODEL.name);
+  }
+  else if (cfg.sttMode === 'built-in') builtInAsr(MODEL.name).catch(() => {});   // chosen: the download starts now, not at the first question
   listening.clear();                                                      // a recording under way is sent whole, under the settings as they are now
   if (otherWorkIq) forgetAll();                                           // answers from Work IQ are not carried over, either way
   if (otherModel) {
@@ -1280,6 +1310,7 @@ async function hearPiece(req, route, query, refused) {
   const piece = await readBody(req, MAX_AUDIO_BODY, 'That recording is longer than 30 seconds. Ask a shorter question.');
   if (route === 'hear/forget') { listening.drop(id); return {}; }
   if (refused || !(await liveSpeech())) { listening.drop(id); return { off: true }; }
+  if (!piece.length) return { got: 0 };                                   // the page asks first, before it sends any sound
   const { got, text, pause, quiet, over } = await listening.more(id, from, piece);
   if (over) return { over: true };
   return { got, text: steady(text, pause) ? text : '', ...(cfg.sendAfterPause ? { auto: true, ...(finished(text, pause, quiet) ? { done: true } : {}) } : {}) };

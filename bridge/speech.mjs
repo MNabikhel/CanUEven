@@ -1,4 +1,5 @@
-// The standard speech-to-text: SenseVoice Small, a model that hears English, Mandarin,
+// The speech model of "Hears better" in Settings, used only when the person chose it (it has a
+// licence of its own; the standard one is Whisper, in server.mjs): SenseVoice Small, a model that hears English, Mandarin,
 // Cantonese, Japanese and Korean, run on this computer by the same runtime the Whisper models
 // use. It reads a whole recording in one go instead of writing it word by word, so it is quick
 // enough to listen along while the person is still speaking. docs/lanes/speech.md has the

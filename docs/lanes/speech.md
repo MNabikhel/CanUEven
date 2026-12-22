@@ -1,49 +1,41 @@
 # Lane "speech": hearing better and sooner
 
-## Two things for the owner to decide before this is released
+## What the starting chat passed on from the owner
 
-1. **One sentence in the README changes.** It says that a recording ended by a double tap or by
-   leaving the app is "stopped and not sent". Now the sound goes to your own computer while you
-   speak, before you tap. A recording that is called off is still never answered, never kept and
-   never goes to the AI model, but the computer has had it in memory for a moment. On ordinary
-   Wi-Fi it travels as a question always did: not encrypted, unless you use the encrypted address.
-2. **The licence of the new speech model.** SenseVoice Small comes under the "FunASR Model Open
-   Source License Agreement 1.1" of Alibaba Group, not a standard licence such as MIT. It lets
-   people "use, copy, modify, and share" the model when the source, the author and the model's name
-   are given. It also says that the model "is provided for reference and learning purposes only"
-   (in the part about who is liable). CanUEven does not contain the model: each computer downloads
-   it. This is a reading by a developer, not legal advice. Without this model, `STT_MODEL=Xenova/whisper-base`
-   gives the earlier one; the words while speaking and sending after a pause then do not work.
+- Because of its licence, **the new model is a choice in Settings ("Hears better"), and Whisper base stays the standard**, for new
+  and for upgraded copies. Without the choice nothing of it is downloaded.
+- "My words" may be kept on the computer.
+
+The licence: SenseVoice Small comes under the "FunASR Model Open Source License Agreement 1.1" of Alibaba Group. It lets people "use,
+copy, modify, and share" the model when the source, the author and the model's name are given. It also says that the model "is provided for
+reference and learning purposes only" (in the part about who is liable). CanUEven does not contain the model: a computer downloads
+it after the choice. This is a reading by a developer, not legal advice.
 
 ## For the README
 
-**How you talk to it.** Tap and speak. Your words appear on the glasses while you are speaking, so you
-can see that you are understood. Tap again to send: the text is ready at that moment.
+**Hears better (new).** In Settings, under Speech, you can choose a second speech model. It makes fewer mistakes, above all in Mandarin
+and where it is noisy, and has the text ready sooner. It hears English, Mandarin, Cantonese, Japanese and Korean. It is downloaded once
+(about 243 MB) after you save the choice, and CanUEven goes on hearing as before until it is there. Untick it to go back; the
+downloaded files stay in `bridge/models/sensevoice-small`, and you can delete that folder. The model is SenseVoice Small by FunAudioLLM
+(Alibaba Group). It has its own licence, which says "for reference and learning purposes only": read it before you use it for work.
 
-**Send by itself.** In Settings, under Speech, tick "Send the question by itself when I stop speaking".
-After about two seconds of quiet the question goes out without a tap. It is off at first. If you like to
-stop and think in the middle of a question, leave it off, because it can send half of one. The display says
-"Pause to send, or tap." when it is on. A lone "Hello" or "Um" is not sent by itself.
+With it, two more things work:
+
+- **Your words show on the glasses while you speak.** For that, the sound goes to your computer as you speak. A recording that you
+  call off is not answered, and your computer forgets it.
+- **Send by itself**, off at first. After about two seconds of quiet the question goes out without a tap. If you like to stop and think in the
+  middle of a question, leave it off, because it can send half of one. The display says "Pause to send, or tap." when it is on. A lone
+  "Hello" or "Um" is not sent by itself.
 
 **My words.** On My things, add the names and words the glasses should hear correctly: people, places,
 products. If one still comes out wrong, write next to it what the glasses showed instead. The list stays on
 your computer, and you can remove one word or all of them.
 
-**The speech model.** The first start downloads it once, about 243 MB (it was 77 MB). It hears English,
-Mandarin, Cantonese, Japanese and Korean. If you had an earlier version, that one goes on working while the
-new one is downloaded. For any other language, CanUEven uses the earlier model (Whisper).
+It helps most in English and with "Hears better". With the standard model, Mandarin names are only put right when you have written next to
+them what the glasses showed instead.
 
-Lines to change:
-
-| Where | New text |
-| --- | --- |
-| Picture and table of the parts | "SenseVoice Small, on this computer" in place of Whisper |
-| What the start file does, "The speech model" | Downloads it once (about 243 MB) |
-| Double tap | "... A recording under way is stopped, not answered, and forgotten by your computer. ..." |
-| Leaving the app | "a question you were still speaking then is stopped, not answered, and forgotten." |
-| `STT_LANGUAGE` | English, Mandarin, Cantonese, Japanese and Korean (`en,zh,yue,ja,ko`) use the standard model. Any other language, or `auto`, uses Whisper. |
-| `STT_MODEL` | Empty: the standard model. `Xenova/whisper-base` or `Xenova/whisper-small`: Whisper instead. |
-| new: `SEND_AFTER_PAUSE` | `0`. With `1`, a question is sent by itself after a pause. |
+Lines to change: "stopped and not sent" stays true as it is with the standard model; add "(with Hears better: not answered, and
+forgotten by your computer)". New settings: `BETTER_HEARING` (`1`: the choice above) and `SEND_AFTER_PAUSE` (`1`: works only with it).
 
 Credit, which the licence asks for: "Speech is turned into text by SenseVoice Small, by FunAudioLLM (Alibaba
 Group), <https://huggingface.co/FunAudioLLM/SenseVoiceSmall>, in the form prepared by istupakov,
@@ -52,7 +44,9 @@ Group), <https://huggingface.co/FunAudioLLM/SenseVoiceSmall>, in the form prepar
 
 ## For the security notes
 
-- **Sound.** While the microphone is on, the page sends the sound to the computer about four times a second.
+- **Sound, with the standard speech model**: as before. Nothing leaves the page until the question is sent. At each recording the page first
+  asks the computer, without any sound, whether it listens along; the answer is no.
+- **Sound, with "Hears better"**: while the microphone is on, the page sends the sound to the computer about four times a second.
   It is held in memory only, never written to disk and never logged. It goes when the question is asked, when
   the recording is called off, when settings are saved, at "New conversation", or 20 seconds after the last
   piece. At most four recordings of 30 seconds are held. The microphone stays on no longer than before.
@@ -61,7 +55,7 @@ Group), <https://huggingface.co/FunAudioLLM/SenseVoiceSmall>, in the form prepar
 - **My words** is one plain file, `kept/my-words.txt`, written only when the person presses Add, and readable
   only by them on Linux and a Mac. The phone cannot read or change the list. It is never logged and is not
   sent to a speech server set with `STT_URL`.
-- **The model** comes from one fixed version on huggingface.co. Its size and SHA-256 are written in the code. A file
+- **The model of "Hears better"** is downloaded only after that choice. Taking the choice back stops a download under way. It comes from one fixed version on huggingface.co. Its size and SHA-256 are written in the code. A file
   that is not exactly the same is thrown away. A file damaged later, that no longer opens, is downloaded again.
 - **No new package.** `onnxruntime-node`, which runs the model, was already installed as a part of the speech library.
 
@@ -70,7 +64,7 @@ Group), <https://huggingface.co/FunAudioLLM/SenseVoiceSmall>, in the form prepar
 **The model.** The same first 40 real recordings of each set, on 4 cores of an ordinary server. "Mistakes" is
 the share of words (English) or characters (Mandarin) that came out wrong.
 
-| Recordings | Earlier: Whisper base | Moonshine base (English only) | Moonshine streaming small (English only) | **Now: SenseVoice Small** |
+| Recordings | Standard: Whisper base | Moonshine base (English only) | Moonshine streaming small (English only) | **"Hears better": SenseVoice Small** |
 | --- | --- | --- | --- | --- |
 | English, commands at home (SLURP) | 40% | 41% | 35% | **24%** |
 | the same with street and room noise | 61% | 53% | 56% | **35%** |
@@ -93,15 +87,25 @@ That is when the person has stopped speaking a moment before; a tap on the last 
 recordings of half a minute had 48% mistakes; in parts, 7.5%.
 
 **My words.** 220 recordings with 15 or 20 names on the list: a name was put right in 12 of them, and none was put where it was
-not said. A reviewer saw one wrong insertion with computer voices.
+not said. A reviewer saw one wrong insertion with computer voices. That is with "Hears better".
+
+With Whisper, the names are given to the model before the question. Real recordings, with 13 to 15 names on the list:
+
+| | Without | With the names |
+| --- | --- | --- |
+| English, 31 commands with one of the names in them | 41% | **33%** |
+| English, 28 commands without any of them | 39% | 40% |
+| Mandarin, 45 sentences, 5 names, four of them spoken | 15.6% | 17.1% |
+
+So Whisper is told the names for English only. A list longer than about 100 of Whisper's word pieces (some 30 names) is cut there: the first
+ones count. The spellings under "What the glasses showed instead" work for every name and language.
 
 **Sending after a pause**: 2 seconds without a word, 3.5 after a word such as "the" or "is", 2 more where it is not
 quiet. A tap in the first 1.2 seconds of an answer that went out by itself is ignored: it was meant for the question.
 
 **Where it meets the other lanes** (merged and checked with 6b24963): while the touchpad is held, only letting go sends, never
-a pause. The interpreter hears English, Mandarin, Cantonese, Japanese and Korean with the new model; for any other language Whisper base
-is downloaded when it is first needed (77 MB), and the wearer is told so. The hearing figures in `docs/lanes/interpreter.md` for
-English and Mandarin were measured with Whisper. `transcribe(pcm)` answers as before. It is about nine times quicker, so captions can use it more often.
+a pause. With "Hears better" the interpreter hears English, Mandarin, Cantonese, Japanese and Korean with that model, and any other language with
+Whisper. The hearing figures in `docs/lanes/interpreter.md` were measured with Whisper. `transcribe(pcm)` answers as before. With "Hears better" it is about nine times quicker, so captions can use it more often.
 
 ## What was tried, with what, and what was not
 
@@ -114,6 +118,10 @@ English and Mandarin were measured with Whisper. `transcribe(pcm)` answers as be
   this lane was fixed, apart from the list below; the fixes were not given back to them.
 - After the merge: `npm test` (664 checks), and again the simulator (both languages, by a pause) and the screens in Chromium.
   The interpreter with the real new model was not tried, only with stand-ins.
+- After it became a choice: `npm test` (668 checks). In Chromium, with the real download: chosen, progress shown, "In use.", and taken back.
+  In the simulator, an English recording with each model: the words came while speaking with "Hears better", and nothing before the tap with
+  Whisper. My words with the real Whisper over the bridge. The real start file on Linux once more (it downloads Whisper only).
+  The two reviewers did not see this last change.
 
 Not tried: real glasses and a real phone, Windows and a Mac (the model was not run there), a slow or old computer, Cantonese, Japanese
 and Korean, one person speaking freely for half a minute (long questions were joined recordings), a full disk. Nobody who speaks

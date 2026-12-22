@@ -160,7 +160,8 @@ globalThis.fetch = async (route, init = {}) => {
   if (opts.askError !== undefined) return new Response(JSON.stringify({ error: opts.askError }), { status: 500, headers: { 'content-type': 'application/json' } });
   // listening along: what the computer answers to each piece of sound, in order; the last one stays (hear)
   if (route.startsWith('hear?') && opts.hear) {
-    const n = record.fetches.filter((f) => f.route.startsWith('hear?')).length, from = Number(new URLSearchParams(route.split('?')[1]).get('from'));
+    if (!init.body.length) return json(opts.hear[0].off ? { off: true } : { got: 0 });   // the page asks before it sends sound
+    const n = record.fetches.filter((f) => f.route.startsWith('hear?') && f.body.length).length, from = Number(new URLSearchParams(route.split('?')[1]).get('from'));
     return json({ got: from + init.body.length, ...(opts.hear[n - 1] ?? opts.hear.at(-1)) });
   }
   if (route.startsWith('ask-audio') && opts.again && route.includes('id=')) return json({ again: true });
@@ -1669,4 +1670,13 @@ test('sending after a pause: while the touchpad is held, only letting go sends',
     await page.wait(500);
   } });
   assert.equal(r.fetches.filter((f) => f.route.startsWith('ask-audio')).length, 0);
+});
+
+test('listening along: with the standard speech model no sound leaves the page before the question is sent', async () => {
+  const r = await runPage({ hear: [{ off: true }], steps: async (page) => {
+    page.tap(); await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.'));
+    page.audio([1, 2, 3, 4]); await page.wait(700);
+    page.foregroundExit(); await page.wait(50);
+  } });
+  assert.deepEqual(r.fetches.filter((f) => /^(hear|ask-audio)/.test(f.route)).map((f) => f.body), [[]], 'asked once, without any sound');
 });

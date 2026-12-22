@@ -218,7 +218,7 @@ const onlyEnglish = ({ sttMode, sttModel }) => sttMode === 'built-in' && /\.en$|
 /** What the page needs to know about a language, with a warning where one is due. */
 function described(code, ctx, small = false) {
   const l = languageOf(code), zh = ctx.zh, { sttMode, sttModel } = ctx.cfg;
-  // the standard speech model hears a few languages well; Whisper base does the others
+  // the one that hears better knows a few languages; Whisper base does the others
   const usual = sttMode === 'built-in' && (/whisper-base$/.test(sttModel ?? '') || (sttModel === MODEL.name && !hearsAll([code])));
   let note = '';
   if (onlyEnglish(ctx.cfg)) {
