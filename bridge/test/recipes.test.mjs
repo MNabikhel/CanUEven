@@ -32,7 +32,7 @@ test('every wish that was written down beforehand gives its kind and fields', ()
 });
 
 test('nearly such a wish, but with something more or something else: none of them', () => {
-  for (const w of ['', '-2', '-3'].flatMap((n) => sentences(`instant-near${n}`))) assert.deepEqual([w.say, recipeFor(w.say, w.lang, NOW)], [w.say, null]);
+  for (const w of ['', '-2', '-3', '-4'].flatMap((n) => sentences(`instant-near${n}`))) assert.deepEqual([w.say, recipeFor(w.say, w.lang, NOW)], [w.say, null]);
 });
 
 test('other ways to say it, numbers in words, and names', () => {

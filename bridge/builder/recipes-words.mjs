@@ -96,8 +96,8 @@ export const zhOccasion = (name) => ZH_EVENT.test(name);
 // ---- own words ----
 // Where the sentence itself shows that a slot is a line of a list or one of several choices, the person's own words may
 // stand there, except the ones that say something about the app, about people, or about how to choose.
-const NOT_A_LINE = /\b(?:rewards?|badges?|levels?|points?|voice|input|check ?box(?:es)?|sub ?tasks?|items?|lines?|categor\w+|custom|friends?|kids?|wife|husband|couples?|beginners?|nurses?|students?|family|team|everyone|shared?|charts?|graphs?|empty|things?|stuff|steps?|habits?|tasks?|exercises|etc|others?|anything|something|everything|whatever|so on|either|or|pick|choose|one of|in turn|rotat\w+|alternat\w+|random\w*|progress|score|timer|reminder|sound|colou?r|my|me|i|we|us|you)\b/i;
-const NOT_A_ZH_LINE = /朋友|选|我|老婆|老公|全家|学生|孩子|轮流|比赛|奖励|积分|徽章|语音|自定义|分类|子任务|空|几|等|其他|什么|一起|分享|共享|提醒|图|声|颜色|应用|功能|项目|事情|习惯|任务|大家|同事/u;
+const NOT_A_LINE = /\b(?:rewards?|badges?|levels?|points?|voice|input|check ?box(?:es)?|sub ?tasks?|items?|lines?|categor\w+|custom|friends?|kids?|wife|husband|couples?|beginners?|nurses?|students?|family|team|everyone|shared?|charts?|graphs?|empty|things?|stuff|steps?|habits?|tasks?|exercises|etc|others?|anything|something|everything|whatever|so on|either|or|pick|choose|one of|in turn|rotat\w+|alternat\w+|random\w*|progress|score|timer|on the|first|second|third|fortnight\w*|alternate|once|reminder|sound|colou?r|my|me|i|we|us|you)\b/i;
+const NOT_A_ZH_LINE = /朋友|选|我|老婆|老公|全家|学生|孩子|轮流|比赛|奖励|积分|徽章|语音|自定义|分类|子任务|空|几|等|其他|什么|一起|分享|共享|提醒|隔|周|月|号|次|图|声|颜色|应用|功能|项目|事情|习惯|任务|大家|同事/u;
 export const ownLine = (line) => !NOT_A_LINE.test(line.replace(/\b(?:my|me) /gi, '')) && !/^\p{Lu}[\p{Ll}'-]+$/u.test(line);
 export const zhOwnLine = (line) => !NOT_A_ZH_LINE.test(line);
 const NOT_A_CHOICE = /\b(?:etc|others?|anything|something|everything|whatever|else|so on|best|worst|most|least|more|less|\w{3,}est|better|cheaper|healthier|letters?|digits?|symbols?|numbers?|words?|roles?|shirts?|trousers|shoes|socks|pairs?|couples?|teams?|groups?|order|all|none|each|every|both|two|three|breakfast|lunch|dinner|random\w*)\b/i;
