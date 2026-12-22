@@ -19,15 +19,23 @@ notes: [connect.md](connect.md).
 
 | Touch | What it does |
 | --- | --- |
-| Tap | Starts listening. Tap again to send. While an answer is being written, a tap stops it. Inside a tool or an app, the bottom line says what a tap does. |
+| Tap | Talk. Tap again to send. While an answer is being written, a tap stops it. Inside a tool or an app, the bottom line says what a tap does. |
 | Hold | Listens for as long as you hold; let go to send. In a practice, a decision and the interpreter, holding speaks there. |
-| Swipe down | The next page of an answer, or the next thing in a tool. On the last page of an answer: tell me more. |
+| Swipe down | On the first screen: opens the first line shown there, such as a running timer. When there is none, your apps. In an answer: the next page, and on the last one, tell me more. In a tool: the next thing. |
 | Swipe up | The page before. When something else covers your last answer: back to that answer. |
-| Double tap | One step back. It cancels a recording or an answer, goes from a sentence in Help back to its group, and closes a tool or an app. Only from the first screen does it leave CanUEven; the glasses ask first. |
+| Double tap | One step back. It cancels a recording or an answer, goes from a sentence in Help back to its group, and closes a tool or an app. In a practice and a decision it first ends only what is being said. Only from the first screen does it leave CanUEven; the glasses ask first. |
 | Tap, then hold | Even's own menu. What is in it depends on what is open. In an app: close it, or see your apps. On an answer: **Shorter**, **Explain simply**, **In Mandarin**, **That's not what I said**, **New conversation** and **Help**. |
 
-**Ask "What can you do?"** and Help shows up to seven groups. Swipe to one and tap. A tap on a sentence
-asks it, or explains it if you have to put in words of your own. What is switched off or not
+The bottom line names the touches that work at that moment, and no others. At the top of the
+first screen are the time, and up to two lines about what is still going on: a timer, a focus
+session, a paused talk, steps you left halfway.
+
+**While the microphone is on, the display shows a microphone and "Listening"**, the same in a
+question, a practice, a decision and the interpreter.
+
+**Ask "What can you do?"** and Help shows up to seven groups. Swipe to one and tap. A tap on a
+sentence asks it. A sentence that ends in "..." is yours to finish: a tap starts listening and shows
+how it begins, with an example. Say the whole sentence, or only the rest. What is switched off or not
 connected is left out.
 
 The first screen, listening, lists, steps, a quiz, Help and your apps are drawn as pictures. Where the
@@ -60,7 +68,7 @@ CanUEven itself.
 | Tool | Say, for example | In Mandarin | By the AI? |
 | --- | --- | --- | --- |
 | Sums, tips, units, dates, time zones | "What is 15 percent of 80?", "What time is it in Tokyo?", "How many days until Christmas?", "Flip a coin" | 十五乘以八等于多少 | No |
-| Timers, up to eight | "Set a timer for ten minutes", "Start a ten minute pasta timer", "Increase the pasta timer by five minutes", "Wake me up in 20 minutes" | 十分钟计时 | No |
+| Timers, up to eight | "Set a timer for ten minutes", "Start a ten minute pasta timer", "Increase the pasta timer by five minutes", "Remind me at three to call home" | 十分钟计时, 三点提醒我打电话回家 | No |
 | Step by step | "Walk me through changing a tyre", "How do I make pancakes, step by step" | 一步一步教我换轮胎 | Yes |
 | Focus, breathing | "Start a focus session", "Start a breathing exercise" | 开始专注 | No |
 | Checklist | "Shopping list with milk, eggs and bread", "Make a packing list for a weekend at the beach" | 购物清单，牛奶、鸡蛋和面包 | Only if it makes up the lines |
@@ -76,16 +84,26 @@ CanUEven itself.
 | Ask my papers | "In my papers, how long is the notice period?" | 在我的文件里，通知期是多久？ | One line, marked "AI:" |
 | Look at this | Send a picture from the phone, then ask | | Yes |
 | Write it large, compare | "How do you write thank you in Chinese?", "Compare calories of rice and bread", "Show the clock" | 谢谢怎么写？ | Translations and numbers you did not say |
-| Your calendar and to-dos | "What is on my calendar today?", "Add milk to my to-do list" | 我今天有什么安排？ | No |
-| Your apps | "Show my apps", "Open Look Up", "Make me an app that counts my push-ups" | 给我做一个记俯卧撑的应用 | Yes, for apps it builds |
+| Your calendar and to-dos | "What is on my calendar today?", "Am I free at 3?", "Add milk to my to-do list" | 我今天有什么安排？, 我三点有空吗？ | No |
+| Your apps | "Show my apps", "Open Look Up", "Make me an app that counts my push-ups", "Change this: bigger numbers", "Delete this app" | 给我做一个记俯卧撑的应用 | Yes, for apps it builds |
 | About CanUEven | "What do you know about me?", "Which model is this?", "Forget everything" | 你知道我什么？ | No |
 
 ## More about some of them
 
 **Timers.** A timer runs on while you do other things, takes the display when time is up, and
-blinks. Heard wrong? Say "No, I said fifty minutes" and the right one takes its place. There
-are only timers for a length of time, no alarm for a time of day. The phone has to stay unlocked
-with the page open, so do not rely on a timer for anything that matters.
+blinks. Heard wrong? Say "No, I said fifty minutes" and the right one takes its place. "Remind
+me at three to call home" is a timer too: it is up the next time your phone's clock shows three,
+at most twelve hours ahead. The glasses make no sound, so they cannot wake you: use an alarm on your
+phone. The phone has to stay unlocked with the page open, so do not rely on a timer or a reminder
+for anything that matters.
+
+**Your calendar.** Once it is connected on the computer, also ask "What is my day like?", "What is
+next?" or "Am I free at 3?". Events that last all day are named, but do not count as busy.
+
+**Your apps.** "Build me a habit tracker" is asked first: a tap builds it, a double tap sends the
+sentence to the AI as a question. While an app is being built, say "Stop building the app". To change
+an app of yours, open it and say how: "I want it to start at 20", "bigger numbers", or "Change this:"
+and what you want. "Delete this app" is about the one you looked at last, and asks first.
 
 **Steps.** Tap to ask about the step you are on, such as "what can I use instead of milk?".
 When a step has a time in it, a timer is offered. Do not rely on the steps where a mistake
@@ -109,9 +127,9 @@ Points tick themselves off as you say them; a script moves along with your voice
 tap pauses, so you cannot lose your notes. **Rehearse** gives a short report at the end. The
 microphone is on for two hours at most, and the display says "Mic on".
 
-**Remember that.** Off until you tick **Keep what I ask it to keep** on **My things**. The
+**Remember that.** Off until you press **Switch on** beside **Notes** on **My things** and tick **Keep what I ask it to keep**. The
 display shows the words, and only a tap keeps them. "Forget that" removes the last one. It
-keeps, it does not remind. No model sees what is kept.
+keeps, it does not remind: for that, say "Remind me at three to ...". No model sees what is kept.
 
 **Ask my papers.** Add PDF, Word (.docx), Markdown or text files on **My things**. You see the
 sentence that answers, word for word, with the paper's name and page. Scans (photographed
@@ -153,9 +171,9 @@ It is on the computer only. The phone cannot open it.
 
 | Part | What it is for |
 | --- | --- |
-| My papers | Add papers and try a question |
-| What you asked it to keep | Switch it on, search, change and delete |
-| Talks | Points or a script for speaking without notes |
 | Send to glasses | Paste any text; it opens on the glasses as pages. It is not saved |
-| My flash cards | See, write and delete cards |
-| My words | Names and words the glasses should hear correctly. Helps most in English and with **Hears better** |
+| Papers | Add papers and try a question |
+| Notes | What you asked it to remember: switch it on, search, change and delete |
+| Talks | Points or a script for speaking without notes |
+| Flash cards | See, write and delete cards |
+| Names | Names and words the glasses should hear correctly. Helps most in English and with **Hears better** |

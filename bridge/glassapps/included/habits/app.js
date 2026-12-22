@@ -1,26 +1,26 @@
 // My Habits: each habit is a ring for today and a sky of stars for the last five weeks. A tap closes the ring and
-// lights today's star; another tap takes it back. A day without a star is only a small dot: nothing is ever lost.
+// lights today's star, and the next open one comes by itself; swiped back to it, a tap takes it back. A day without a star is only a small dot: nothing is ever lost.
 // A habit that was let go keeps its stars: it waits behind "A new habit", and comes back when it is said again.
 const WORDS = {
   en: {
     open: 'Today is open', done: 'Done today', first: 'Your first star is waiting', row: '{n} days in a row', stars: '{n} stars in five weeks', star: '1 star in five weeks', days: ['M', 'T', 'W', 'T', 'F', 'S', 'S'],
-    sky: 'Today', skyAll: 'All done today', of: '{n} of {m} done', hello: 'One small habit', helloMore: 'Each day you do it lights a star', hint: 'Say one habit, like: read ten pages', more: 'A new habit', moreText: 'Room for {n} more', moreOne: 'Room for one more', idea: 'How about this one?', keep: 'Is this right?', silent: 'I did not hear that', twice: 'You have this one',
+    sky: 'Today', skyAll: 'All done today', of: '{n} of {m} done', hello: 'One small habit', helloMore: 'Each day you do it lights a star', hint: 'Say one habit, like: read ten pages', hintOne: 'A new one, like: read ten pages. Or say: let it go', more: 'A new habit', moreText: 'Room for {n} more', moreOne: 'Room for one more', idea: 'How about this one?', keep: 'Is this right?', silent: 'I did not hear that', twice: 'You have this one',
     rest: 'Let a habit go', restText: 'Room for something new', restAsk: 'Let this one go?', gone: 'Gone for now', goneMore: 'Its {n} stars are kept for you', goneNone: 'You can bring it back', old: 'It still has {n} stars', oldNone: 'You had this one before',
-    keysOpen: 'Tap: done   Swipe: next', keysDone: 'Tap: undo   Swipe: next', keysSky: 'Tap: go to an open one   Swipe: next', keysSkyAll: 'Swipe: see each one', keysHello: 'Tap: say yours   Swipe: ideas', keysIdea: 'Tap: take it   Swipe: another idea', keysAdd: 'Tap: say it   Swipe: next', keysKeep: 'Tap: keep it   Swipe: no, leave it', keysRest: 'Tap: choose one   Swipe: next', keysPick: 'Tap: let it go   Up: keep   Down: next', keysGone: 'Tap: bring it back   Swipe: go on', keysOld: 'Tap: bring it back   Swipe: next', keysClosing: 'Swipe: next', hearing: 'Listening', keysHear: 'Speak now',
+    keysOpen: 'Tap: done   Swipe: next', keysDone: 'Tap: undo   Swipe: next', keysSky: 'Tap: go to an open one   Swipe: next', keysSkyAll: 'Swipe: see each one', keysHello: 'Tap: say yours   Swipe: ideas', keysIdea: 'Tap: take it   Swipe: another idea', keysAdd: 'Tap: say it   Swipe: next', keysKeep: 'Tap: keep it   Swipe: no, leave it', keysRest: 'Tap: choose one   Swipe: next', keysPick: 'Tap: let it go   Up: keep   Down: next', keysPickOne: 'Tap: let it go   Swipe: keep it', keysGone: 'Tap: bring it back   Swipe: go on', keysOld: 'Tap: bring it back   Swipe: next', keysClosing: 'Swipe: next', hearing: 'Listening', keysHear: 'Speak now',
     ideas: ['Drink a glass of water', 'Read ten pages', 'Go for a walk', 'Call someone I like', 'Tidy for five minutes', 'Play some music'],
   },
   zh: {
     open: '今天还没做', done: '今天完成了', first: '第一颗星在等你', row: '连续 {n} 天', stars: '五周里有 {n} 颗星', star: '五周里有 1 颗星', days: ['一', '二', '三', '四', '五', '六', '日'],
-    sky: '今天', skyAll: '今天全部完成', of: '完成 {n} / {m}', hello: '一个小习惯', helloMore: '每做一天，就点亮一颗星', hint: '说一个习惯，比如：读十页书', more: '新习惯', moreText: '还能加 {n} 个', moreOne: '还能加一个', idea: '这个怎么样？', keep: '是这个吗？', silent: '没听清', twice: '已经有这个了',
+    sky: '今天', skyAll: '今天全部完成', of: '完成 {n} / {m}', hello: '一个小习惯', helloMore: '每做一天，就点亮一颗星', hint: '说一个习惯，比如：读十页书', hintOne: '说一个新的，比如：读十页书。或者说：放下它', more: '新习惯', moreText: '还能加 {n} 个', moreOne: '还能加一个', idea: '这个怎么样？', keep: '是这个吗？', silent: '没听清', twice: '已经有这个了',
     rest: '放下一个习惯', restText: '给新的留点地方', restAsk: '放下这个吗？', gone: '先放下了', goneMore: '它的 {n} 颗星为你留着', goneNone: '随时可以找回来', old: '它还有 {n} 颗星', oldNone: '以前有过的习惯',
-    keysOpen: '轻点：完成   滑动：下一个', keysDone: '轻点：撤回   滑动：下一个', keysSky: '轻点：去做下一个   滑动：看每一个', keysSkyAll: '滑动：看每一个', keysHello: '轻点：说出来   滑动：看点子', keysIdea: '轻点：就它   滑动：换一个', keysAdd: '轻点：说出来   滑动：下一个', keysKeep: '轻点：留下   滑动：不要', keysRest: '轻点：选一个   滑动：下一个', keysPick: '轻点：放下   上滑：留着   下滑：下一个', keysGone: '轻点：找回来   滑动：继续', keysOld: '轻点：找回来   滑动：下一个', keysClosing: '滑动：下一个', hearing: '正在听', keysHear: '请说',
+    keysOpen: '轻点：完成   滑动：下一个', keysDone: '轻点：撤回   滑动：下一个', keysSky: '轻点：去做下一个   滑动：看每一个', keysSkyAll: '滑动：看每一个', keysHello: '轻点：说出来   滑动：看点子', keysIdea: '轻点：就它   滑动：换一个', keysAdd: '轻点：说出来   滑动：下一个', keysKeep: '轻点：留下   滑动：不要', keysRest: '轻点：选一个   滑动：下一个', keysPick: '轻点：放下   上滑：留着   下滑：下一个', keysPickOne: '轻点：放下   滑动：留着', keysGone: '轻点：找回来   滑动：继续', keysOld: '轻点：找回来   滑动：下一个', keysClosing: '滑动：下一个', hearing: '正在听', keysHear: '请说',
     ideas: ['喝一杯水', '读十页书', '散散步', '给喜欢的人打电话', '收拾五分钟', '听听音乐'],
   },
   'zh-Hant': {
     open: '今天還沒做', done: '今天完成了', first: '第一顆星在等你', row: '連續 {n} 天', stars: '五週裡有 {n} 顆星', star: '五週裡有 1 顆星', days: ['一', '二', '三', '四', '五', '六', '日'],
-    sky: '今天', skyAll: '今天全部完成', of: '完成 {n} / {m}', hello: '一個小習慣', helloMore: '每做一天，就點亮一顆星', hint: '說一個習慣，比如：讀十頁書', more: '新習慣', moreText: '還能加 {n} 個', moreOne: '還能加一個', idea: '這個怎麼樣？', keep: '是這個嗎？', silent: '沒聽清', twice: '已經有這個了',
+    sky: '今天', skyAll: '今天全部完成', of: '完成 {n} / {m}', hello: '一個小習慣', helloMore: '每做一天，就點亮一顆星', hint: '說一個習慣，比如：讀十頁書', hintOne: '說一個新的，比如：讀十頁書。或者說：放下它', more: '新習慣', moreText: '還能加 {n} 個', moreOne: '還能加一個', idea: '這個怎麼樣？', keep: '是這個嗎？', silent: '沒聽清', twice: '已經有這個了',
     rest: '放下一個習慣', restText: '給新的留點地方', restAsk: '放下這個嗎？', gone: '先放下了', goneMore: '它的 {n} 顆星為你留著', goneNone: '隨時可以找回來', old: '它還有 {n} 顆星', oldNone: '以前有過的習慣',
-    keysOpen: '輕點：完成   滑動：下一個', keysDone: '輕點：撤回   滑動：下一個', keysSky: '輕點：去做下一個   滑動：看每一個', keysSkyAll: '滑動：看每一個', keysHello: '輕點：說出來   滑動：看點子', keysIdea: '輕點：就它   滑動：換一個', keysAdd: '輕點：說出來   滑動：下一個', keysKeep: '輕點：留下   滑動：不要', keysRest: '輕點：選一個   滑動：下一個', keysPick: '輕點：放下   上滑：留著   下滑：下一個', keysGone: '輕點：找回來   滑動：繼續', keysOld: '輕點：找回來   滑動：下一個', keysClosing: '滑動：下一個', hearing: '正在聽', keysHear: '請說',
+    keysOpen: '輕點：完成   滑動：下一個', keysDone: '輕點：撤回   滑動：下一個', keysSky: '輕點：去做下一個   滑動：看每一個', keysSkyAll: '滑動：看每一個', keysHello: '輕點：說出來   滑動：看點子', keysIdea: '輕點：就它   滑動：換一個', keysAdd: '輕點：說出來   滑動：下一個', keysKeep: '輕點：留下   滑動：不要', keysRest: '輕點：選一個   滑動：下一個', keysPick: '輕點：放下   上滑：留著   下滑：下一個', keysPickOne: '輕點：放下   滑動：留著', keysGone: '輕點：找回來   滑動：繼續', keysOld: '輕點：找回來   滑動：下一個', keysClosing: '滑動：下一個', hearing: '正在聽', keysHear: '請說',
     ideas: ['喝一杯水', '讀十頁書', '散散步', '給喜歡的人打電話', '收拾五分鐘', '聽聽音樂'],
   },
 };
@@ -45,14 +45,16 @@ const inLines = (words) => {
   const kept = out.map((l) => l.trim()).filter(Boolean); if (kept.length > 7) kept.splice(6, kept.length, '...');
   return kept.join('\n');
 };
-let w, habits, away, today, view, page, idea, offer, note, gone, busy, steps, closing = false;     // habits: [{ n: name, i: picture, d: [days done] }]; away: the same, let go
+let w, habits, away, today, view, page, idea, offer, note, gone, busy, steps, closing = false, came = 0;     // came: when a habit came up by itself, for a tap that was meant for the one before
+// habits: [{ n: name, i: picture, d: [days done] }]; away: the same, let go
 const did = (h, day = today) => h.d.includes(day);
 function keep(g) { while (JSON.stringify(away).length > 30000) away.pop(); g.save('habits', habits); g.save('away', away); }      // room for years of twenty of them
 const same = (a, b) => a.n.toLowerCase() === b.n.toLowerCase(), OLD = 6;
 /** What can be taken without saying it, on the first screen: the ones let go, then the ideas. */
 const ideas = () => [...away.slice(0, OLD), ...w.ideas.map((n) => ({ n }))];
 const oldLine = (h) => (h.d.length > 1 ? fillIn(w.old, h.d.length) : w.oldNone);
-const pages = () => ['sky', ...habits.map((_, i) => i), ...(habits.length < MOST ? ['add', ...away.slice(0, OLD).map((_, i) => `old ${i}`)] : []), 'rest'];
+const pages = () => ['sky', ...habits.map((_, i) => i), ...(habits.length < MOST ? ['add', ...away.slice(0, OLD).map((_, i) => `old ${i}`)] : []), ...(habits.length > 1 ? ['rest'] : [])];
+const hint = () => (habits.length === 1 ? w.hintOne : w.hint);      // with a single one there is no page to let it go: it is said
 const openOne = () => habits.findIndex((h) => !did(h));
 const pictureOf = (name) => PICTURES.find(([, words]) => words.test(name))?.[0] ?? SPARE.find((s) => !habits.some((h) => h.i === s)) ?? 'star';
 /** Days in a row up to today, or up to yesterday while today is still open. */
@@ -102,7 +104,7 @@ const wide = (text) => [...text].reduce((n, c) => n + (c > '\u2e80' ? 2 : 1), 0)
 const title = (big, small) => (wide(big) > 22                               // a long name gets two lines
   ? [{ text: big, at: [304, 30], size: 22, bold: true, room: 262, lines: 2 }, { text: small, at: [304, 74], size: 18, light: 10, room: 256 }]
   : [{ text: big, at: [304, 30], size: wide(big) > 17 ? 23 : 28, bold: true, room: 262 }, { text: small, at: [304, 64], size: 20, light: 10, room: 256 }]);
-const side = (big, small) => [{ text: big, at: [304, 98], size: 32, bold: true, room: 256, lines: 2 }, { text: small, at: [304, 174], size: 22, light: 10, room: 250, lines: 2 }];
+const side = (big, small) => [{ text: big, at: [304, 98], size: 32, bold: true, room: 256, lines: 2 }, { text: small, at: [304, 174], size: 22, light: 10, room: 250, lines: 3 }];
 
 // ---- the screens ----
 function habit(g, i, part, rays) {
@@ -135,9 +137,9 @@ const SCREENS = {
   idea(g) { const h = ideas()[idea]; if (h.d) return SCREENS.old(g, h); g.draw({ shapes: [...dust(4, 40), ...ring(pictureOf(h.n), 0), ...side(h.n, w.idea)], bottom: w.keysIdea, words: inLines(`${w.idea} ${h.n}`) }); return undefined; },
   /** One that was let go: its sky is still there. */
   old(g, h) { const line = oldLine(h); g.draw({ shapes: [...dust(8, 40), ...ring(h.i, 0), ...title(h.n, line), ...sky(h, 77), ...(view === 'pages' ? dots() : [])], bottom: w.keysOld, words: inLines(`${h.n}. ${line}`) }); },
-  hearing(g) { const [x, y] = RING; g.draw({ shapes: [30, 56, 82].map((r, i) => ({ circle: [x, y, r + 14], line: 9 - i * 3, width: 3 })).concat(picture('speech', x, y, 48, 15), side(w.hearing, w.hint)), bottom: w.keysHear, words: inLines(w.hint) }); },
+  hearing(g) { const [x, y] = RING; g.draw({ shapes: [30, 56, 82].map((r, i) => ({ circle: [x, y, r + 14], line: 9 - i * 3, width: 3 })).concat(picture('speech', x, y, 48, 15), side(w.hearing, hint())), bottom: w.keysHear, words: inLines(hint()) }); },
   offer(g) { g.draw({ shapes: [...dust(5, 40), ...ring(offer.i, 0), ...side(offer.n, w.keep)], bottom: w.keysKeep, words: inLines(`${offer.n}. ${w.keep}`) }); },
-  pick(g) { const h = habits[page]; g.draw({ shapes: [...ring(h.i, 0), ...side(h.n, w.restAsk)], bottom: w.keysPick, words: inLines(`${h.n}. ${w.restAsk}`) }); },
+  pick(g) { const h = habits[page]; g.draw({ shapes: [...ring(h.i, 0), ...side(h.n, w.restAsk)], bottom: habits.length > 1 ? w.keysPick : w.keysPickOne, words: inLines(`${h.n}. ${w.restAsk}`) }); },
   gone(g) {
     const n = gone.h.d.length, more = n > 1 ? fillIn(w.goneMore, n) : w.goneNone, s = picture(gone.h.i, RING[0], RING[1], 76, 7);      // its stars drift away
     for (let i = 0; i < Math.min(40, Math.max(8, n)); i++) { const a = chance(3, i) * 7, r = 62 + chance(4, i) * 60; s.push(i % 4 ? { circle: [round(RING[0] + r * Math.sin(a)), round(RING[1] + r * Math.cos(a)), 2.4], fill: 9 } : star(RING[0] + r * Math.sin(a), RING[1] + r * Math.cos(a), 8, 13)); }
@@ -154,22 +156,31 @@ const SCREENS = {
   },
 };
 function draw(g) { clearTimeout(steps); closing = false; SCREENS[view](g); }
-/** The ring closes in a few steps and throws light; any touch ends it at the full ring. */
-function celebrate(g, i) {
-  clearTimeout(steps); closing = true;
-  const pictures = [[0.4, 0], [0.8, 0], [1, 10], [1, 16], [1, 8]], next = (k) => { closing = k < pictures.length - 1; habit(g, i, ...pictures[k]); if (k < pictures.length - 1) steps = setTimeout(() => next(k + 1), 250); };
-  next(0);
+/** The ring closes in a few steps and throws light, stands for a second, and the next open habit comes. A tap meanwhile only shows the full ring. */
+function celebrate(g, i, from = 0) {
+  const pictures = [[0.4, 0], [0.8, 0], [1, 10], [1, 16], [1, 8]], next = (k) => { habit(g, i, ...pictures[k]); steps = setTimeout(() => (k < pictures.length - 1 ? next(k + 1) : goOn(g)), k < pictures.length - 1 ? 250 : 1000); };
+  clearTimeout(steps); closing = true; next(from);
+}
+function goOn(g) {
+  if (!newDay(g)) { const n = habits.length, at = habits.map((_, k) => (page + 1 + k) % n).find((k) => !did(habits[k])); page = at ?? 'sky'; came = g.now().getTime(); }
+  draw(g);
 }
 /** Midnight, also while the app was open: a new day has new rings. */
 function newDay(g) { const day = dayOf(g.now()); if (day === today) return false; today = day; return true; }
 
+/** Which habit is to be let go: "let it go", "let go of reading", 放下读书. undefined: that was not what was said. */
+function letGo(said) {
+  const bare = (s) => s.toLowerCase().replace(/^(?:the|my) (?!habit$)/, '').replace(/([^aeiou\W])\1ing\b|ing\b/g, '$1'), m = /^let (.+) go$|^let go(?: of (.+))?$|^(?:remove|delete) (.+)$|^(?:放下|删掉|刪掉)(.*)$/i.exec(said), name = bare(m?.slice(1).find(Boolean) ?? '');
+  return !m ? undefined : /^(?:it|this|that|this one|(?:the|this|a|my) habit|它|[这這][个個](?:习惯|習慣)?|)$/.test(name) ? habits[0] : habits.find((h) => bare(h.n).includes(name) || name.includes(bare(h.n)));
+}
 async function hear(g) {
   const from = view; view = 'hearing'; busy = true; note = ''; draw(g);
   let said = '';
-  try { said = await g.listen(w.hint); } catch { /* the same as nothing heard */ }
+  try { said = await g.listen(hint()); } catch { /* the same as nothing heard */ }
   busy = false; newDay(g);
   const heard = said.replace(/\s+/g, ' ').replace(/^\s*(?:(?:and|so|um+|uh+|please|every day|each day|每天)[\s,，]+|(?:i want to|i would like to|i'd like to|i will|i'll|my (?:new )?habit is(?: to)?|to)\s+|我(?:每天)?(?:想要?|要)(?!求)|每天(?:要|都要)?(?=[\u4e00-\u9fff]{2}))*/i, '').replace(/^[\s"']+|[\s.。!！?？"',，]+$/g, '');
   const name = heard.length > 40 ? heard.slice(0, 41).replace(/\s\S*$/, '') : heard;       // a very long one ends after a whole word
+  const goes = letGo(heard); if (goes) { view = 'pick'; page = habits.indexOf(goes); return draw(g); }      // it asks first
   if (!name) { note = w.silent; view = from; return draw(g); }
   if (habits.some((h) => h.n.toLowerCase() === name.toLowerCase())) { note = w.twice; view = from; return draw(g); }
   const n = name[0].toUpperCase() + name.slice(1); offer = { n, i: pictureOf(n) }; view = 'offer'; draw(g);
@@ -189,7 +200,7 @@ function swipe(g, by) {
   if (view === 'hello') { view = 'idea'; idea = by > 0 ? 0 : ideas().length - 1; }
   else if (view === 'idea') { idea += by; if (idea < 0 || idea >= ideas().length) view = 'hello'; }
   else if (view === 'offer') { offer = null; view = habits.length ? 'pages' : 'hello'; }
-  else if (view === 'pick') { if (by < 0) { view = 'pages'; page = 'rest'; } else page = (page + 1) % habits.length; }
+  else if (view === 'pick') { if (by < 0 || habits.length < 2) { view = 'pages'; page = habits.length < 2 ? 0 : 'rest'; } else page = (page + 1) % habits.length; }
   else if (view === 'gone') { gone = null; page = 'sky'; view = habits.length ? 'pages' : 'hello'; }
   else { const all = pages(); page = all[(all.indexOf(page) + by + all.length) % all.length]; }
   draw(g);
@@ -256,6 +267,7 @@ app({
   tap(g) {
     if (busy) return undefined;
     if (newDay(g) && view === 'pages') return draw(g);                      // the screen still showed yesterday
+    if (g.now().getTime() - came < 500) return undefined;                   // it came just now: the tap was for the one before
     if (view === 'hello' || (view === 'pages' && page === 'add')) return hear(g);
     if (view === 'idea') { const { n, i } = ideas()[idea]; add(g, n, i ?? pictureOf(n)); }
     else if (view === 'offer') add(g, offer.n, offer.i);
@@ -264,7 +276,7 @@ app({
     else if (`${page}`.startsWith('old')) { const { n, i } = away[Number(page.slice(4))]; add(g, n, i); }
     else if (page === 'rest') { view = 'pick'; page = 0; }
     else if (page === 'sky') page = openOne() < 0 ? 0 : openOne();
-    else if (closing) return draw(g);                                       // a tap to hurry it shows the full ring, and takes nothing back
+    else if (closing) return celebrate(g, page, 4);                         // a tap to hurry it shows the full ring, and takes nothing back
     else return toggle(g);
     return draw(g);
   },

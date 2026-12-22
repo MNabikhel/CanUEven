@@ -42,7 +42,7 @@ export default {
   name: 'hears', group: 'apps', quiet: true,
   // the examples are for Last Time, which can be put away
   says: (ctx) => (glassApps(ctx).store.list().some((a) => a.id === 'last-time' && mayHear(a) && a.hears) ? [
-    { en: 'I just watered the plants', zh: '我刚浇了花', command: true, about: { en: 'An app notes it without being opened. Swipe up to undo.', zh: '不用打开应用，它会记下来。上滑可以撤销。' } },
+    { en: 'I just watered the plants', zh: '我刚浇了花', command: true, about: { en: 'An app notes it without being opened. Swipe up to undo.', zh: '不用打开应用，它会记下来。上滑可以撤回。' } },
     { en: 'When did I last water the plants?', zh: '我上次浇花是什么时候？', command: true, about: { en: 'The app shows it for a moment. Nothing is changed.', zh: '应用会显示一会儿，不会改动什么。' } },
   ] : []),
   async match(text, ctx) {

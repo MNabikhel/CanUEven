@@ -3,43 +3,43 @@
 // Only the moment of the start is kept, so the clock goes on while the app is closed. After three hours without a touch
 // it asks until when you worked, and nothing of that stretch is counted before the answer. Midnight splits the days.
 const EN = {
-  min: '{m} min', hours: '{h} h', both: '{h} h {m}', now: 'now', yesterday: 'yesterday', today: 'Today', Yesterday: 'Yesterday',
-  counting: 'Counting since {t}', midnight: 'Counting since midnight', stopped: 'STOPPED', stoppedAt: 'STOPPED at {t}',
+  min: '{m} min', hours: '{h} h', both: '{h} h {m}', now: 'now', yesterday: 'yesterday', Yesterday: 'Yesterday',
+  counting: 'since {t}', midnight: 'since midnight', total: 'today {d}', stopped: 'STOPPED', stoppedAt: 'STOPPED at {t}',
   hello: 'What are you\nworking on?', helloSay: 'Say one project, or several: website, tax return, garden.', hint: 'Say a project, like: website', hintRight: 'Say the right name', heardNothing: 'I heard nothing. Tap and say it again.', renameTitle: 'What is the\nright name?', another: 'Which project?', anotherSay: 'One from your list, or a new one.',
   known: 'From your list?', fresh: 'A new project?', several: '{n} new projects?', rightNameAsk: 'The right name?', again: 'Something else?', againSay: 'Say it once more', ownSay: 'Say it yourself', ideas: ['Meetings', 'Mail', 'Planning', 'Writing'], full: 'Six projects are the most. Take one off first.', cut: 'Only {n} more fit on your list.', twice: 'That one is on your list already.',
   more: ['Another project', 'Earlier days', 'Rename: {p}', 'Take off: {p}', 'Back to the bars'],
   off: 'Take it off\nyour list?', offSay: 'Its time stays in Earlier days for four weeks. Say its name to bring it back.', nothing: 'Nothing was counted', others: 'Others',
   late: 'Did you work on {p}', until: 'until {t}?', length: 'That is {d}', from: 'from {t}', home: '{p} since {t}', remind: '{p} has been counting for three hours. Still at it?',
   keysRun: 'Tap: stop   Up: more   Down: next project', keysStop: 'Tap: start   Up: more   Down: next project', keysRunOne: 'Tap: stop   Swipe: more', keysStopOne: 'Tap: start   Swipe: more', keysHello: 'Tap: talk   Swipe: ready names', keysSay: 'Tap: talk   Swipe: back',
-  keysPick: 'Tap: start it   Swipe: no', keysName: 'Tap: yes   Swipe: no', keysAgain: 'Tap: talk   Swipe: next', keysMore: 'Tap: choose   Swipe: next', keysOff: 'Tap: take it off   Swipe: keep it', keysLate: 'Tap: yes   Up: later   Down: earlier', keysDay: 'Tap: back   Up: later   Down: earlier', keysFirst: 'Tap: back   Down: earlier', keysLast: 'Tap: back   Up: later',
+  keysPick: 'Tap: start it   Swipe: no', keysName: 'Tap: yes   Swipe: no', keysAgain: 'Tap: talk   Swipe: next', keysMore: 'Tap: choose   Swipe: next', keysOff: 'Tap: take it off   Swipe: keep it', keysLate: 'Tap: yes   Up: later   Down: earlier', keysDay: 'Tap: back   Up: later   Down: earlier', keysFirst: 'Tap: back   Down: earlier', keysLast: 'Tap: back   Up: later', keysOnly: 'Tap: back',
 };
 const ZH = {
-  min: '{m}分钟', hours: '{h}小时', both: '{h}小时{m}分', now: '现在', yesterday: '昨天', today: '今天', Yesterday: '昨天',
-  counting: '{t} 开始计时', midnight: '从零点开始计时', stopped: '已停止', stoppedAt: '{t} 停止',
+  min: '{m}分钟', hours: '{h}小时', both: '{h}小时{m}分', now: '现在', yesterday: '昨天', Yesterday: '昨天',
+  counting: '{t}开始', midnight: '零点开始', total: '今天{d}', stopped: '已停止', stoppedAt: '{t}停止',
   hello: '你在做\n什么项目？', helloSay: '说一个或几个项目，比如：网站，报税，花园。', hint: '说一个项目，比如：网站', hintRight: '说出正确的名字', heardNothing: '没有听到。轻点再说一遍。', renameTitle: '正确的\n名字是？', another: '哪个项目？', anotherSay: '说列表里的，或者说一个新的。',
   known: '是列表里的这个？', fresh: '新项目？', several: '{n}个新项目？', rightNameAsk: '改成这个名字？', again: '都不是？', againSay: '再说一遍', ownSay: '自己说一个', ideas: ['开会', '邮件', '计划', '写作'], full: '最多六个项目，请先移除一个。', cut: '列表里只能再放{n}个。', twice: '列表里已经有这个了。',
   more: ['换一个项目', '历史记录', '改名：{p}', '移除：{p}', '回到时间条'],
   off: '从列表里\n移除？', offSay: '已记下的时间在“历史记录”里保留四周。说出名字就能找回来。', nothing: '没有记录', others: '其他',
   late: '{p}这个项目', until: '做到{t}？', length: '一共{d}', from: '{t}开始', home: '{p}，{t} 开始', remind: '{p}已经计时三个小时，还在做吗？',
   keysRun: '轻点：停止   上滑：更多   下滑：换项目', keysStop: '轻点：开始   上滑：更多   下滑：换项目', keysRunOne: '轻点：停止   滑动：更多', keysStopOne: '轻点：开始   滑动：更多', keysHello: '轻点：说话   滑动：现成的名字', keysSay: '轻点：说话   滑动：返回',
-  keysPick: '轻点：开始   滑动：不是', keysName: '轻点：对   滑动：不对', keysAgain: '轻点：说话   滑动：下一个', keysMore: '轻点：选这个   滑动：下一个', keysOff: '轻点：移除   滑动：留着', keysLate: '轻点：对   上滑：晚一点   下滑：早一点', keysDay: '轻点：返回   上滑：后一天   下滑：前一天', keysFirst: '轻点：返回   下滑：前一天', keysLast: '轻点：返回   上滑：后一天',
+  keysPick: '轻点：开始   滑动：不是', keysName: '轻点：对   滑动：不对', keysAgain: '轻点：说话   滑动：下一个', keysMore: '轻点：选这个   滑动：下一个', keysOff: '轻点：移除   滑动：留着', keysLate: '轻点：对   上滑：晚一点   下滑：早一点', keysDay: '轻点：返回   上滑：后一天   下滑：前一天', keysFirst: '轻点：返回   下滑：前一天', keysLast: '轻点：返回   上滑：后一天', keysOnly: '轻点：返回',
 };
 const HANT = {
   ...ZH, min: '{m}分鐘', hours: '{h}小時', both: '{h}小時{m}分', now: '現在',
-  counting: '{t} 開始計時', midnight: '從零點開始計時',
+  counting: '{t}開始', midnight: '零點開始',
   hello: '你在做\n什麼專案？', helloSay: '說一個或幾個專案，比如：網站，報稅，花園。', hint: '說一個專案，比如：網站', hintRight: '說出正確的名字', heardNothing: '沒有聽到。輕點再說一遍。', renameTitle: '正確的\n名字是？', another: '哪個專案？', anotherSay: '說清單裡的，或者說一個新的。',
   known: '是清單裡的這個？', fresh: '新專案？', several: '{n}個新專案？', rightNameAsk: '改成這個名字？', again: '都不是？', againSay: '再說一遍', ownSay: '自己說一個', ideas: ['開會', '郵件', '計畫', '寫作'], full: '最多六個專案，請先移除一個。', cut: '清單裡只能再放{n}個。', twice: '清單裡已經有這個了。',
   more: ['換一個專案', '歷史記錄', '改名：{p}', '移除：{p}', '回到時間條'],
   off: '從清單裡\n移除？', offSay: '已記下的時間在「歷史記錄」裡保留四週。說出名字就能找回來。', nothing: '沒有記錄',
   late: '{p}這個專案', until: '做到{t}？', length: '一共{d}', from: '{t}開始', home: '{p}，{t} 開始', remind: '{p}已經計時三個小時，還在做嗎？',
   keysRun: '輕點：停止   上滑：更多   下滑：換專案', keysStop: '輕點：開始   上滑：更多   下滑：換專案', keysRunOne: '輕點：停止   滑動：更多', keysStopOne: '輕點：開始   滑動：更多', keysHello: '輕點：說話   滑動：現成的名字', keysSay: '輕點：說話   滑動：返回',
-  keysPick: '輕點：開始   滑動：不是', keysName: '輕點：對   滑動：不對', keysAgain: '輕點：說話   滑動：下一個', keysMore: '輕點：選這個   滑動：下一個', keysOff: '輕點：移除   滑動：留著', keysLate: '輕點：對   上滑：晚一點   下滑：早一點', keysDay: '輕點：返回   上滑：後一天   下滑：前一天', keysFirst: '輕點：返回   下滑：前一天', keysLast: '輕點：返回   上滑：後一天',
+  keysPick: '輕點：開始   滑動：不是', keysName: '輕點：對   滑動：不對', keysAgain: '輕點：說話   滑動：下一個', keysMore: '輕點：選這個   滑動：下一個', keysOff: '輕點：移除   滑動：留著', keysLate: '輕點：對   上滑：晚一點   下滑：早一點', keysDay: '輕點：返回   上滑：後一天   下滑：前一天', keysFirst: '輕點：返回   下滑：前一天', keysLast: '輕點：返回   上滑：後一天', keysOnly: '輕點：返回',
 };
 const MIN = 60000, HOUR = 60 * MIN, MOST = 6, DAYS = 28;
 const LONG = 3 * HOUR, NIGHT = 8 * HOUR, CAP = 12 * HOUR;   // without a touch: when it asks, when "until now" is no longer the first guess, and the most it ever offers
 const LEFT = 16, WIDE = 544, BAR = 426;                      // where every bar begins, how wide a row is, and how long a bar can get: the times stand beside it
 
-let w, lang, screen = 'bars', busy = false, shown = '', note = '', row = 0, options = [], naming = false, ends = [], at = 0, moved = false;
+let w, lang, screen = 'bars', busy = false, shown = '', note = '', row = 0, rows = 0, options = [], naming = false, ends = [], at = 0, moved = false;
 // k, all that is kept. projects: [{ id, name, off }]; sel: the id the clock is for; since: when it began to count, 0 while it
 // stands; seen: the last touch; last: the latest time read while it counts;
 // stopped: when it stopped; days: { '2026-12-22': { id: milliseconds } }
@@ -219,22 +219,27 @@ function barsScreen(g) {
   const now = ms(g), list = listed(), me = chosen(), times = list.map((p) => Math.floor(had(p.id, now, now) / MIN) * MIN),   // by the minute: the picture stays still in between
      all = scale(Math.max(...times)), on = k.since > 0;
   const gap = 6, high = Math.min(38, Math.floor(126 / Math.max(1, list.length - 1)) - gap), big = 240 - (list.length - 1) * (high + gap), shapes = [];
-  const state = on ? (k.since < midnight(now) ? w.midnight : say(w.counting, { t: clock(k.since) })) : k.stopped && dayOf(k.stopped) === dayOf(now) ? say(w.stoppedAt, { t: clock(k.stopped) }) : w.stopped;
+  const at = (words, t) => say(words, { t: clock(t) }).replace(/M(?=[^\sM])/, 'M ');        // 3:20 PM needs its space before Chinese
+  const state = on ? (k.since < midnight(now) ? w.midnight : at(w.counting, k.since)) : k.stopped && dayOf(k.stopped) === dayOf(now) ? at(w.stoppedAt, k.stopped) : w.stopped;
+  // what all of them together have today: with one of them it is the large number already
+  const sum = k.projects.reduce((n, p) => n + Math.floor(had(p.id, now, now) / MIN) * MIN, 0), total = sum > times[list.indexOf(me)] ? say(w.total, { d: long(sum) }) : '';
   let y = 10;
   list.forEach((p, i) => {
     if (p !== me) { shapes.push(...lane(p.name, times[i], all, y, high)); y += high + gap; return; }
     // the one the clock is for: name, time and what the clock does over a thick bar
-    const roomy = big > 150, t = long(times[i]), thick = roomy ? 30 : 24, size = roomy ? 60 : 46, used = Math.min(300, width(t, size, true)), room = Math.floor(WIDE - used - 26);
+    const roomy = big > 150, t = long(times[i]), thick = roomy ? 30 : 24, beside = (s) => 26 + width(state, s, !on) + 16 + (total ? width(total, s) : 0), roomFor = (s) => Math.floor(WIDE - Math.min(300, width(t, s, true)) - 26);
+    const size = (roomy ? [60, 48, 42] : [46, 40]).find((s) => beside(18) <= roomFor(s)) ?? (roomy ? 42 : 40), room = roomFor(size), small = [roomy && !on ? 24 : 20, 20, 18].find((s) => beside(s) <= room) ?? 18;      // the number gives way to the line below the name
     const title = roomy ? 34 : 28, wide = width(p.name, title, true) > room, low = wide && !roomy ? 9 : 0, top = y + (big - gap - (roomy ? 118 : 88) - low) / 2, line = top + (roomy ? 64 : 47) + low, light = on ? 15 : 9;
     shapes.push(text(p.name, LEFT, top + (roomy ? 20 : 16) + low / 2, wide ? (roomy ? 25 : 20) : title, { bold: true, light, room, lines: wide ? 2 : 1 }));
-    shapes.push({ icon: on ? 'play' : 'pause', at: [LEFT + 9, line], size: 20, light: 15 }, text(state, LEFT + 26, line, roomy && !on ? 24 : 20, { bold: !on, light: on ? 11 : 15, room: room - 26, lines: 1 }));
+    shapes.push({ icon: on ? 'play' : 'pause', at: [LEFT + 9, line], size: 20, light: 15 }, text(state, LEFT + 26, line, small, { bold: !on, light: on ? 11 : 15, room: room - 26, lines: 1 }));
+    if (total && beside(small) <= room) shapes.push(text(total, LEFT + beside(small) - width(total, small), line, small, { light: 11 }));
     shapes.push(text(t, LEFT + WIDE, top + (roomy ? 36 : 28), size, { bold: true, light, align: 'right', room: 310 }));
     const base = top + (roomy ? 86 : 62) + low;
     shapes.push({ path: [LEFT, base + thick, LEFT + WIDE, base + thick], line: 4, width: 2 }, ...bar(times[i], all, base, thick, on ? 'run' : 'stop'));
     y += big;
   });
   const one = list.length < 2;
-  return { shapes, bottom: on ? (one ? w.keysRunOne : w.keysRun) : one ? w.keysStopOne : w.keysStop, words: inLines([`${short(me.name, 24)}: ${long(times[list.indexOf(me)])}`, state, ...list.flatMap((p, i) => (p === me ? [] : [`${short(p.name, 26)}: ${long(times[i])}`]))]) };
+  return { shapes, bottom: on ? (one ? w.keysRunOne : w.keysRun) : one ? w.keysStopOne : w.keysStop, words: inLines([`${short(me.name, 24)}: ${long(times[list.indexOf(me)])}`, total ? `${state}   ${total}` : state, ...list.flatMap((p, i) => (p === me ? [] : [`${short(p.name, 26)}: ${long(times[i])}`]))]) };
 }
 /** Large words at the left, and a sentence below. */
 const words = (big, small, light = 11) => [...big.split('\n').map((l, i) => text(l, 24, 66 + i * 44, 36, { bold: true, room: 330 })), text(small, 24, 176, 22, { light, room: 330, lines: 3 })];
@@ -250,9 +255,13 @@ function pickScreen() {
   if (o.cut) shapes.push(text(say(w.cut, { n: o.cut }), 288, 238, 20, { light: 11, align: 'center', room: 540 }));
   return { shapes, bottom: o.again ? w.keysAgain : o.rename ? w.keysName : w.keysPick, words: inLines([label, ...list]) };
 }
-const moreItems = () => w.more.map((t) => say(t, { p: chosen().name }));
-function moreScreen() {
-  const items = moreItems(), icons = ['speech', 'calendar', 'right', 'cross', 'left'], shapes = [{ box: [16, 11 + row * 47, 544, 45], round: 10, line: 14, width: 2.5 }];
+/** [number in w.more, its words]: Earlier days only when there are some. */
+const moreItems = (now) => w.more.map((t, i) => [i, say(t, { p: chosen().name })]).filter(([i]) => i !== 1 || past(now).length);
+function moreScreen(g) {
+  const some = moreItems(ms(g)), items = some.map(([, t]) => t);
+  if (row) row += items.length - rows;                       // midnight took Earlier days away, or brought it: the frame stays on its words
+  rows = items.length;
+  const icons = some.map(([i]) => ['speech', 'calendar', 'right', 'cross', 'left'][i]), shapes = [{ box: [16, 11 + row * 47, 544, 45], round: 10, line: 14, width: 2.5 }];
   items.forEach((t, i) => shapes.push({ icon: icons[i], at: [44, 33.5 + i * 47], size: 24, light: i === row ? 15 : 8 }, text(t, 74, 33.5 + i * 47, 26, { bold: i === row, light: i === row ? 15 : 9, room: 470, lines: 1 })));
   return { shapes, bottom: w.keysMore, words: inLines(items.map((t, i) => (i === row ? `> ${t}` : t))) };
 }
@@ -265,19 +274,20 @@ function lateScreen(g) {
   shapes.push({ path: [round(x(end)), 138, round(x(end)), 178], line: 15, width: 4 }, text(say(w.from, { t: moment(from, now) }), 40, 206, 22, { light: 9 }), text(say(w.length, { d: long(end - from) }), 536, 206, 26, { bold: true, align: 'right' }));
   return { shapes, bottom: w.keysLate, words: inLines([say(w.late, { p: short(chosen().name, 20) }), until, say(w.length, { d: long(end - from) })]) };
 }
-/** Today, yesterday, and the days before that have something. */
-const past = (now) => [midnight(now), midnight(now, -1), ...Array.from({ length: DAYS - 1 }, (_, i) => midnight(now, -2 - i)).filter((t) => k.days[dayOf(t)])];
+/** The days before today that have something, the last one first. */
+const past = (now) => Array.from({ length: DAYS }, (_, i) => midnight(now, -1 - i)).filter((t) => k.projects.some((p) => had(p.id, t, now) >= MIN));
 function dayScreen(g) {
-  const now = ms(g), days = past(now), day = days[at = Math.min(at, days.length - 1)], d = new Date(day), name = at === 0 ? w.today : at === 1 ? w.Yesterday : `${weekday(day)} ${lang === 'en' ? d.getDate() : `${d.getMonth() + 1}月${d.getDate()}日`}`;
+  const now = ms(g), days = past(now), day = days[at = Math.min(at, days.length - 1)], d = new Date(day), name = day === midnight(now, -1) ? w.Yesterday : `${weekday(day)} ${lang === 'en' ? d.getDate() : `${d.getMonth() + 1}月${d.getDate()}日`}`;
   let list = k.projects.map((p) => ({ name: p.name, time: had(p.id, day, now) })).filter((p) => p.time >= MIN).sort((a, b) => b.time - a.time);
   const sum = list.reduce((n, p) => n + p.time, 0);
   if (list.length > MOST) list = [...list.slice(0, MOST - 1), { name: w.others, time: list.slice(MOST - 1).reduce((n, p) => n + p.time, 0) }];
   const all = scale(Math.max(0, ...list.map((p) => p.time))), high = Math.min(36, Math.floor(186 / Math.max(1, list.length)) - 6), shapes = [text(name, LEFT, 34, 34, { bold: true })];
   if (list.length) shapes.push(text(long(sum), LEFT + WIDE, 34, 40, { bold: true, align: 'right' })); else shapes.push(text(w.nothing, 288, 140, 30, { light: 10, align: 'center' }));
   list.forEach((p, i) => shapes.push(...lane(p.name, p.time, all, 66 + i * (high + 6), high)));
-  return { shapes, bottom: at === 0 ? w.keysFirst : at === days.length - 1 ? w.keysLast : w.keysDay, words: inLines([`${name}: ${list.length ? long(sum) : w.nothing}`, ...list.map((p) => `${short(p.name, 26)}: ${long(p.time)}`)]) };
+  return { shapes, bottom: days.length < 2 ? w.keysOnly : at === 0 ? w.keysFirst : at === days.length - 1 ? w.keysLast : w.keysDay, words: inLines([`${name}: ${list.length ? long(sum) : w.nothing}`, ...list.map((p) => `${short(p.name, 26)}: ${long(p.time)}`)]) };
 }
 function draw(g) {
+  if (screen === 'day' && !past(ms(g)).length) screen = 'bars';            // midnight: the only earlier day is too old now
   const picture = { bars: barsScreen, say: sayScreen, pick: pickScreen, more: moreScreen, off: offScreen, late: lateScreen, day: dayScreen }[screen](g), key = JSON.stringify(picture);
   if (key !== shown) { shown = key; g.draw(picture); }       // most seconds change nothing
 }
@@ -341,7 +351,7 @@ function swipe(g, by) {
       const next = list[(list.indexOf(chosen()) + 1) % list.length].id, on = k.since > 0;
       stop(on ? now : 0); k.sel = next; if (on) start(now);
     }
-  } else if (screen === 'more') row = (row + by + w.more.length) % w.more.length;
+  } else if (screen === 'more') { const n = moreItems(now).length; row = (row + by + n) % n; }
   else if (screen === 'pick') at = (at + 1) % options.length;
   else if (screen === 'day') at = Math.min(past(now).length - 1, Math.max(0, at + by));
   else if (list.length) screen = 'bars';
@@ -379,9 +389,9 @@ app({
       if (o.id) return switchTo(g, o.id);
       chosen().name = o.rename; screen = 'bars';
     } else if (screen === 'more') {
-      naming = row === 2;
-      if (row === 0 || row === 2) return hear(g);
-      screen = ['', 'day', '', 'off', 'bars'][row]; at = 1;
+      const [what] = moreItems(now)[row] ?? [4]; naming = what === 2;
+      if (what === 0 || what === 2) return hear(g);
+      screen = ['', 'day', '', 'off', 'bars'][what]; at = 0;
     } else if (screen === 'off') {
       const list = listed(), me = chosen(), next = list[(list.indexOf(me) + 1) % list.length];
       stop(now); me.off = true; k.sel = next === me ? '' : next.id; screen = listed().length ? 'bars' : 'say'; naming = false; note = '';

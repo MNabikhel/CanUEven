@@ -50,6 +50,7 @@ async function once({ code, about = { name: 'App' }, lang = 'en', steps = STEPS,
       wrong(`The app calls g.use(${JSON.stringify(args.connector)}, ${JSON.stringify(args.tool)}), but "uses" in about.json does not name that tool. It names: ${tidy.uses.map((u) => `${u.connector} (${u.tools.join(', ')})`).join('; ') || 'nothing'}.`);
       return box.refuse(id, 'This app may not use that.', 'not-allowed');
     }
+    if (op === 'has') return box.answer(id, Boolean(use));
     try {
       const value = op === 'listen' ? said.shift() ?? answers.listen ?? 'hello' : op === 'ask' ? await (answers.ask?.(args.text) ?? 'A short answer.') : await (answers.use?.(args.connector, args.tool, args.args) ?? {});
       return box.answer(id, value ?? null);

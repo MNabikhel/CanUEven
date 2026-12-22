@@ -141,7 +141,7 @@ const glassapps = {
       return { reply: zh ? `“${asked.app.name}”已关闭。` : `${asked.app.name} is closed.` };
     }
     if (asked.do === 'several') {
-      const note = asked.what === 'delete' ? (zh ? '有几个应用同名。请在电脑上的 Apps 里删除。' : 'Two have that name. Delete under Apps.') : asked.what === 'near' ? (zh ? '是这个吗？' : 'Did you mean this?') : (zh ? '有几个应用同名：' : 'Which one?');
+      const note = asked.what === 'delete' ? (zh ? '有几个应用同名。请在电脑上的“应用”里删除。' : 'Two have that name. Delete under Apps.') : asked.what === 'near' ? (zh ? '是这个吗？' : 'Did you mean this?') : (zh ? '有几个应用同名：' : 'Which one?');
       return { reply: note, tool: { kind: 'app', do: 'list', note, apps: await listed(asked.apps, ctx) } };
     }
     const all = await listed(apps.list(), ctx), none = asked.do === 'none' ? (zh ? `没有叫“${asked.said}”的应用。` : `There is no app called "${asked.said}".`) : '';
@@ -150,7 +150,7 @@ const glassapps = {
   },
   held: (ctx) => {
     const { store: apps, runner: run } = glassApps(ctx), n = apps.list().filter((a) => apps.keptSize(a.id)).length, r = run.reminders().length;
-    return n || r ? { en: [n ? `What ${n} of your apps ${n === 1 ? 'has' : 'have'} kept. On the computer: Apps.` : '', r ? `${r} ${r === 1 ? 'reminder' : 'reminders'} from your apps.` : ''].filter(Boolean).join(' '), zh: [n ? `你的 ${n} 个应用保存的内容。在电脑上的 Apps 里查看。` : '', r ? `应用设的 ${r} 个提醒。` : ''].join(''),
+    return n || r ? { en: [n ? `What ${n} of your apps ${n === 1 ? 'has' : 'have'} kept. On the computer: Apps.` : '', r ? `${r} ${r === 1 ? 'reminder' : 'reminders'} from your apps.` : ''].filter(Boolean).join(' '), zh: [n ? `你的 ${n} 个应用保存的内容。在电脑上的“应用”里查看。` : '', r ? `应用设的 ${r} 个提醒。` : ''].join(''),
       ...(n ? { few: { en: `what ${n} ${n === 1 ? 'app has' : 'apps have'} kept`, zh: `${n} 个应用保存的内容`, at: 'Apps' } } : {}) } : null;
   },
 

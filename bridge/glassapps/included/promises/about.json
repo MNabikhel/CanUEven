@@ -1,10 +1,10 @@
 {
   "kind": "glasses",
   "name": "Promises",
-  "about": "What you said you would do, with the day worked out, and one tap to your to-do list",
+  "about": "What you said you would do, with the day worked out, and what is late on top",
   "zh": {
     "name": "承诺",
-    "about": "你答应要做的事，自动算好日期，轻点就加到待办清单"
+    "about": "你答应要做的事，自动算好日期，晚了的排在最前"
   },
   "uses": [
     {

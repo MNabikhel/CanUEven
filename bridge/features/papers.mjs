@@ -351,7 +351,7 @@ async function lineOf(ctx, question, paper, at, signal) {
 const placeOf = (p, zh) => `${p.name}${p.page ? (zh ? `，第 ${p.page} 页` : `, page ${p.page}`) : ''}`;
 const HOW = {
   en: { none: 'There are no papers yet. On the computer, open My things in CanUEven and add a file or paste text.', how: 'Ask about your papers like this: "In my papers, how long is the notice period?"', nothing: (n) => `Nothing about that in ${n === 1 ? 'your paper' : `your ${n} papers`}. It may have been heard wrong: say it again, or use a word that stands in the paper.`, nothingIn: (name) => `Nothing about that in ${name}. It may have been heard wrong: say it again, or use a word that stands in the paper.` },
-  zh: { none: '还没有文件。请在电脑上打开 CanUEven 的 My things，添加文件或粘贴文字。', how: '可以这样问：“在我的文件里，通知期是多久？”', nothing: (n) => `你的 ${n} 份文件里没有提到这个。也可能是听错了：请再说一遍，或换一个文件里有的词。`, nothingIn: (name) => `《${name}》里没有提到这个。也可能是听错了：请再说一遍，或换一个文件里有的词。` },
+  zh: { none: '还没有文件。请在电脑上打开 CanUEven 的“我的内容”，添加文件或粘贴文字。', how: '可以这样问：“在我的文件里，通知期是多久？”', nothing: (n) => `你的 ${n} 份文件里没有提到这个。也可能是听错了：请再说一遍，或换一个文件里有的词。`, nothingIn: (name) => `《${name}》里没有提到这个。也可能是听错了：请再说一遍，或换一个文件里有的词。` },
 };
 
 /** Look for a question: { places, loose }. loose: found only with other words the model suggested. */
@@ -385,7 +385,7 @@ export default {
   name: 'papers',
   group: 'mine',
   says: [
-    { en: 'In my papers, when is the rent due?', zh: '在我的文件里，通知期是多久？', about: { en: 'Shows the sentence from the papers you added on My things.', zh: '显示你在 My things 里添加的文件中的原句。' } },
+    { en: 'In my papers, when is the rent due?', zh: '在我的文件里，通知期是多久？', about: { en: 'Shows the sentence from the papers you added on My things.', zh: '显示你在“我的内容”里添加的文件中的原句。' } },
     { en: 'What papers do I have?', zh: '我有哪些文件？', command: true, about: { en: 'Lists the papers you added.', zh: '列出你添加的文件。' } },
   ],
   ready(ctx) { try { return listPapers(ctx).length > 0; } catch { return false; } },
@@ -415,7 +415,7 @@ export default {
   quiet: true,                             // what is asked about a paper stays out of the log, also with LOG_TEXT=1
   held(ctx) {
     const n = listPapers(ctx).length;
-    return n ? { en: `${n} ${n === 1 ? 'paper' : 'papers'} you added. See and delete them on My things.`, zh: `你添加的 ${n} 份文件。可在 My things 里查看和删除。`, few: { en: `${n} ${n === 1 ? 'paper' : 'papers'}`, zh: `${n} 份文件`, at: 'My things' } } : null;
+    return n ? { en: `${n} ${n === 1 ? 'paper' : 'papers'} you added. See and delete them on My things.`, zh: `你添加的 ${n} 份文件。可在“我的内容”里查看和删除。`, few: { en: `${n} ${n === 1 ? 'paper' : 'papers'}`, zh: `${n} 份文件`, at: 'My things' } } : null;
   },
   passed() { shown = null; },
   forget() { shown = null; },

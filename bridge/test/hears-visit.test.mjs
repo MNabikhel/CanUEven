@@ -118,7 +118,7 @@ test('up: sent once, the time waits for the answer, "Taken back" for two seconds
   p.see(); p.tools.up(); await p.pass(1); assert.equal(p.tools.open, 'app'); await p.pass(1); assert.equal(p.shown, 'HOME'); assert.equal(p.sent('app-undo').length, 1);
 });
 test('no yes from the computer: it says so in each language, and never "Taken back"', async () => {
-  for (const [lang, text] of [['en', 'Not taken back. Open the app to see.'], ['zh', '没有撤销。请打开应用看看。'], ['zh-Hant', '沒有撤銷。請打開應用看看。']]) {
+  for (const [lang, text] of [['en', 'Not taken back. Open the app to see.'], ['zh', '没有撤回。请打开应用看看。'], ['zh-Hant', '沒有撤回。請打開應用看看。']]) {
     for (const answer of [() => ({ ok: false }), () => { throw new Error("Can't reach the computer."); }]) {
       const p = setUp({ answers: { 'app-undo': answer } }); await p.ask(visit({ lang })); await p.pass(1); p.tools.up(); await settle();
       assert.ok(p.shown.includes(text), p.shown); assert.equal(p.picture, null);
@@ -230,9 +230,9 @@ test('on the real page: that goes to the computer with the question', async () =
 
 // ---- the words version, and the real page ----------------------------------------------------------------------------------------
 test('without a picture: the lines, in traditional characters too', async () => {
-  const p = setUp({ answers: { 'app-undo': () => ({ ok: true, view: { lines: ['上一次', '', '已撤銷'] } }) } }), go = p.hold('app-undo');
-  await p.ask(visit({ lang: 'zh-Hant', view: { lines: ['花：剛剛', '', '輕點：打開   上滑：撤銷'] } })); assert.equal(p.shown, '花：剛剛\n\n輕點：打開   上滑：撤銷'); assert.equal(p.picture, null);
-  await p.pass(1); p.tools.up(); await settle(); assert.equal(p.shown, '花：剛剛\n\n請稍等……'); go(); await settle(); assert.equal(p.shown, '上一次\n\n已撤銷');
+  const p = setUp({ answers: { 'app-undo': () => ({ ok: true, view: { lines: ['上一次', '', '已撤回'] } }) } }), go = p.hold('app-undo');
+  await p.ask(visit({ lang: 'zh-Hant', view: { lines: ['花：剛剛', '', '輕點：打開   上滑：撤回'] } })); assert.equal(p.shown, '花：剛剛\n\n輕點：打開   上滑：撤回'); assert.equal(p.picture, null);
+  await p.pass(1); p.tools.up(); await settle(); assert.equal(p.shown, '花：剛剛\n\n請稍等……'); go(); await settle(); assert.equal(p.shown, '上一次\n\n已撤回');
 });
 const NEW = menuFor('en', false, '').menuItems.find((m) => m.itemName === 'New conversation').itemID;
 const ANSWER = [[{ done: true, reply: 'Paris, of course.', heard: 'x', lang: 'en', turn: '1' }, 0]];

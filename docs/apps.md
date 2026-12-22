@@ -51,23 +51,23 @@ that one sentence and no other, and no AI is asked. Apps that an AI wrote do not
 
 | App | What it does |
 | --- | --- |
-| **Time Plan** | Say "email 20 minutes, then a walk, then write the report". Your next two hours become blocks, with the time left in each. |
+| **Time Plan** | Say "email 20 minutes, then a walk, then write the report". Your next two hours become blocks, with the time left in each. In the plan, a tap does another block first. To take one off, say "skip the walk". |
 | **Work Time** | Counts how long you work on each project today, and shows it as bars. A tap starts and stops. |
 | **My Week** | The next seven days as columns. The busier the day, the higher. A tap shows what is on it. |
-| **Day Board** | Your to-dos as cards. Swipe up for now, down for later, tap for not today. Then you see only the one for now. No list connected? Say your tasks with "next" between them. |
+| **Day Board** | Your to-dos, already sorted: what is late or due today lies under Now, the rest under Later. One tap, and you see only the first one. Swipe up to sort them yourself; what you put under Now or Later stays there the next day. No list connected? Say your tasks with "next" between them. |
 | **Focus Tree** | Choose 15, 25, 45 or 60 minutes. A tree grows while you work, also while the app is closed, and joins your forest of the week. |
-| **My Habits** | Up to six small habits. A tap closes today's ring and lights a star. A missed day takes nothing away. |
+| **My Habits** | Up to six small habits. A tap closes today's ring and lights a star, and the next open one comes by itself. A missed day takes nothing away. |
 | **Last Time** | "When did I last do that?" Say "I just watered the plants". It gives no medical advice. |
-| **Promises** | Say "send Priya the budget by Friday". It works out the day and shows it before it keeps anything. One more tap adds it to your to-do list, if you connected one. |
+| **Promises** | Say "send Priya the budget by Friday". It works out the day and shows it before it keeps anything. What is late or due today stands on its first screen. A tap on a promise ends, moves or deletes it, or adds it to your to-do list, if you connected one. |
 | **Ready Together** | Say "chicken 75 minutes, potatoes 40, beans 8, eat at half past six". It says when to start each dish. |
 
 **For meetings**
 
 | App | What it does |
 | --- | --- |
-| **Speaking Time** | Who has talked how long. It knows no voices: you swipe to whoever speaks. |
-| **Next Meeting** | Your next twelve hours as a clock face, and how long until the next meeting. Say one line afterwards, and you see it before the next meeting with that name. |
-| **Meeting Pilot** | A small plane flies round a ring that shows the time left. Tick off your points with a tap, and see how long each took. |
+| **Speaking Time** | Who has talked how long. You swipe to whoever speaks: it knows no voices. |
+| **Next Meeting** | Your next twelve hours as a clock face, and how long until the next meeting. For ten minutes after a meeting, a tap adds a line about it, also when the next one is running. You see it before the next meeting with that name. Once opened, it leaves today's next meeting on the first screen of the glasses. |
+| **Meeting Pilot** | A small plane flies round a ring that shows the time left. Without a meeting in your calendar you set the time: up is longer, down is shorter. Tick off your points with a tap, and see how long each took. |
 
 **With other people**
 
@@ -88,8 +88,7 @@ that one sentence and no other, and no AI is asked. Apps that an AI wrote do not
 
 Next Meeting, Meeting Pilot and My Week use your calendar, Day Board and Promises your to-do list, if you
 connected one and say yes on the glasses. What the ones for work keep, and for how long, is in
-[security.md](security.md#what-the-apps-for-work-keep). Next Meeting shows made-up meetings marked SAMPLE until
-then. See [connect.md](connect.md). Eighteen of the 19 never ask the AI: what you
+[security.md](security.md#what-the-apps-for-work-keep). See [connect.md](connect.md). Eighteen of the 19 never ask the AI: what you
 say becomes text, and the app's own code does the rest. Only **Three Cards** has the AI write its
 short story. It sends the three cards and their texts, nothing you said. With a cloud service chosen for
 questions, they go there.

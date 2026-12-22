@@ -3,11 +3,12 @@
 // then, a swipe away, what stands around the sentence, and the next place. A tap asks a new question.
 import { cut, wrap, widthOf, inLanguage, LINE_WIDTH, LINES } from './text.js';
 import { PASS } from './index.js';
+import { keys } from './menu.js';
 
 const WORDS = {
-  en: { page: ', page {n}', first: 'Tap: ask   Down: more', more: 'Tap: ask   Swipe: turn the page', last: 'Tap: ask   Up: back', only: 'Tap: ask   Double tap: close', around: 'More of it:', loose: 'The closest I found:', ai: 'AI: ', writing: 'AI: ...', unsure: 'AI: this may not answer it.', open: '“', close: '”' },
-  zh: { page: '，第{n}页', first: '轻点：提问   下滑：更多', more: '轻点：提问   滑动：翻页', last: '轻点：提问   上滑：返回', only: '轻点：提问   点两下：关闭', around: '前后文：', loose: '最接近的内容：', ai: 'AI：', writing: 'AI：……', unsure: 'AI：这段可能没有回答。', open: '“', close: '”' },
-  'zh-Hant': { page: '，第{n}頁', first: '輕點：提問   下滑：更多', more: '輕點：提問   滑動：翻頁', last: '輕點：提問   上滑：返回', only: '輕點：提問   點兩下：關閉', around: '前後文：', loose: '最接近的內容：', ai: 'AI：', writing: 'AI：……', unsure: 'AI：這段可能沒有回答。', open: '「', close: '」' },
+  en: { page: ', page {n}', around: 'More of it:', loose: 'The closest I found:', ai: 'AI: ', writing: 'AI: ...', unsure: 'AI: this may not answer it.', open: '“', close: '”' },
+  zh: { page: '，第{n}页', around: '前后文：', loose: '最接近的内容：', ai: 'AI：', writing: 'AI：……', unsure: 'AI：这段可能没有回答。', open: '“', close: '”' },
+  'zh-Hant': { page: '，第{n}頁', around: '前後文：', loose: '最接近的內容：', ai: 'AI：', writing: 'AI：……', unsure: 'AI：這段可能沒有回答。', open: '「', close: '」' },
 };
 
 const ROOM = LINES - 2;                    // lines between the name on top and what a touch does at the bottom
@@ -64,7 +65,7 @@ export default {
         write(now.place);
         const page = p.page ? t().page.replace('{n}', p.page) : '', body = [...now.lines];
         while (body.length < ROOM) body.push('');
-        return [`${cut(p.name, LINE_WIDTH - widthOf(page + count))}${page}${count}`, ...body, all.length === 1 ? t().only : !got.at ? t().first : got.at === all.length - 1 ? t().last : t().more];
+        return [`${cut(p.name, LINE_WIDTH - widthOf(page + count))}${page}${count}`, ...body, keys(got.lang, 'ask', all.length === 1 ? 'close' : 'move')];
       },
       tap: () => PASS,
       up() { got.at = Math.max(0, got.at - 1); },
