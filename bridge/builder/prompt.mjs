@@ -99,7 +99,7 @@ export function connectorText(connected, wish = '', most = 24000) {
   const all = connected.map((c) => ({ ...c, tools: c.tools.filter((t) => t.on !== false) })).filter((c) => c.tools.length);
   if (!all.length) return 'Connectors: none is connected. The app cannot use g.use.';
   const wanted = words(wish), close = (c, t) => [...words(`${c.name} ${t.name} ${t.title} ${t.about}`)].filter((w) => wanted.has(w)).length;
-  const field = (a) => `${a.name}${a.needed ? '' : '?'}: ${a.choices?.length ? a.choices.map((x) => JSON.stringify(x)).join(' | ') : a.type}${a.least === undefined ? '' : ` from ${a.least}`}${a.most === undefined ? '' : ` up to ${a.most}`}${a.about ? ` (${oneLine(a.about, 200)})` : ''}`;
+  const field = (a) => `${a.name}${a.needed ? '' : '?'}: ${a.unnamed ? `one of ${a.choices.length} choices (get them with g.choices(connector, tool, "${a.unnamed}"))` : a.choices?.length ? a.choices.map((x) => JSON.stringify(x)).join(' | ') : a.type}${a.least === undefined ? '' : ` from ${a.least}`}${a.most === undefined ? '' : ` up to ${a.most}`}${a.about ? ` (${oneLine(a.about, 200)})` : ''}`;
   const blocks = all.flatMap((c) => c.tools.map((t) => ({ c, near: close(c, t),
     text: `- ${c.id} | ${t.name}: ${oneLine(t.about || t.title, 500)} ${t.reads ? 'Only looks.' : 'Changes something.'}\n  arguments: ${t.args?.length ? t.args.map(field).join('; ') : 'none'}` })));
   // Too many for the room there is: the ones that sound like the wish first, and the order kept
@@ -109,6 +109,15 @@ export function connectorText(connected, wish = '', most = 24000) {
   return ['Connectors that are there (id | tool: what it does):',
     ...all.flatMap((c) => { const mine = blocks.filter((b) => b.c === c && kept.has(b)); return mine.length ? [`${c.id} is called "${oneLine(c.name, 60)}"`, ...mine.map((b) => b.text)] : []; }),
     ...(left ? [`(${left} more tools are left out here.)`] : [])].join('\n');
+}
+
+/** For a model in the cloud: the choices of a field can be the person's own names (their projects, their lists). It gets
+ *  made-up ones in their place, also in the trial run, and the app asks for the real ones when it runs. */
+export function withoutNames(connected) {
+  const args = (list, at) => list.map((a) => ({ ...a,
+    ...(a.choices?.some((x) => typeof x === 'string') ? { choices: a.choices.map((_, i) => `choice ${i + 1}`), unnamed: `${at}${a.name}` } : {}),
+    ...(a.fields ? { fields: args(a.fields, `${at}${a.name}.`) } : {}) }));
+  return connected.map((c) => ({ ...c, tools: c.tools.map((t) => (t.args ? { ...t, args: args(t.args, '') } : t)) }));
 }
 
 const LANGUAGE = { en: 'English', zh: 'Simplified Chinese', 'zh-Hant': 'Traditional Chinese' };
