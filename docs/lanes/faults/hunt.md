@@ -73,7 +73,7 @@ Spoken orders that still reach the chat model, which says "Done." (Sample to-do 
 "clear my to-do list"; "the first one" then "tick it off"; "remove milk from my shopping list".
 "add that task to my to-do list" offers "That task". `features/connect.mjs`.
 
-Connectors (repeated; sent to lane-connect-more):
+Connectors (repeated; lane-connect-more is repairing them):
 - A second "Another service" or program gets the same name as the first; "in Tasks, find milk"
   only reaches the first. `connectors/index.mjs`, `add()` and `rename()`.
 - After one 403 a calendar's row keeps saying to disconnect it, though it works again.
