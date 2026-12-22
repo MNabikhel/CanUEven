@@ -44,10 +44,11 @@ const EDGE = 256, TOP = 12, SIDE = 60, WIDE = 508, NARROW = 39;   // beside the 
 /** Rows [{ from, text, no }] as lines [{ text, no, first }], with nothing cut off: a word longer than a line goes on on the next. */
 function linesOf(rows, width, colon) {
   const long = new RegExp(`[^\\s\\u2e80-\\ua4cf\\uac00-\\ud7a3\\uf900-\\ufaff\\uff00-\\uff60]{${Math.floor(width * 0.7)}}(?=\\S)`, 'gu');
-  return rows.flatMap((r) => `${r.from ? `${r.from}${colon}` : ''}${r.text}`.replace(long, '$& ').split('\n').flatMap((part) => wrap(part, width, Infinity)).map((text, i) => ({ text, no: Boolean(r.no), first: !i })));
+  return rows.flatMap((r) => `${r.from ? `${r.from}${colon}` : ''}${r.text}`.replace(long, '$& ').split('\n').flatMap((part) => wrap(part, width, Infinity)).map((text, i) => ({ text, no: Boolean(r.no), done: Boolean(r.done), first: !i })));
 }
-/** Each row with its sign, a dot or a cross, and a little room between a few of them. The glasses take 8 texts on a
+/** Each row with its sign (a tick: done; a cross: not done; a dot: something to read), and a little room between a few of them. The glasses take 8 texts on a
  *  page and two are the page's own, so 6 at most (Even's simulator 0.9.5 refuses a ninth). */
+const sign = (g, y) => (g.no ? { icon: 'cross', at: [18, y], size: 20, width: 3, light: 9 } : g.done ? { path: [10, y + 1, 15, y + 6, 27, y - 6], line: 15, width: 3 } : { circle: [18, y, 5], fill: 13 });
 function rowsScene({ lines, more, keys, words, page }) {
   const groups = [];
   for (const l of lines) if (l.first || !groups.length) groups.push({ ...l, lines: [l.text] }); else groups.at(-1).lines.push(l.text);
@@ -58,7 +59,7 @@ function rowsScene({ lines, more, keys, words, page }) {
   return {
     words, page,
     texts: [...(loose ? signs.map((g) => text(SIDE, g.y, WIDE, g.lines)) : [text(SIDE, TOP, WIDE, lines.map((l) => l.text))]), ...(more ? [text(SIDE, EDGE - LINE - 6, WIDE, [more], true)] : []), text(8, EDGE, 560, [keys], true)],
-    pictures: [picture(12, TOP, 36, 2 * Math.ceil((y - TOP) / 2), signs.filter((g) => g.first).map((g) => (g.no ? { icon: 'cross', at: [18, g.y - TOP + 14], size: 20, width: 3, light: 9 } : { circle: [18, g.y - TOP + 14, 5], fill: 13 })))],
+    pictures: [picture(12, TOP, 36, 2 * Math.ceil((y - TOP) / 2), signs.filter((g) => g.first).map((g) => sign(g, g.y - TOP + 14)))],
   };
 }
 
@@ -108,13 +109,13 @@ export default {
       return { rows: [{ text: t.cannot, no: true }] };
     }
     function begin(tool, lang) {
-      const t = w(lang), main = (tool.lines ?? []).map((l) => ({ from: l.from ?? '', text: String(l.text ?? '').replace(OPENS, ''), no: l.no })).filter((l) => l.text), parts = [], also = tool.also ?? [], timers = [];
+      const t = w(lang), main = (tool.lines ?? []).map((l) => ({ from: l.from ?? '', text: String(l.text ?? '').replace(OPENS, ''), no: l.no, done: l.done })).filter((l) => l.text), parts = [], also = tool.also ?? [], timers = [];
       for (const each of also) {
         const did = quiet(each, t, lang), first = each.timers?.[0] ?? each;
         // the computer's own line for it, which cannot know whether the timer started: this one takes its place
         const mine = main.filter((l) => !l.own && !l.no && PLACES[each.kind]?.includes(l.from));
         const line = mine.find((l) => (each.kind === 'list' ? each.items?.every((i) => l.text.includes(i)) : first.seconds && l.text.includes(clock(first.seconds)))) ?? mine.find((l) => (each.kind === 'list' ? /^- /m : /\d:\d\d/).test(l.text));
-        main.splice(line ? main.indexOf(line) : main.length, line ? 1 : 0, ...did.rows.map((r) => ({ from: '', own: true, ...r })));
+        main.splice(line ? main.indexOf(line) : main.length, line ? 1 : 0, ...did.rows.map((r) => ({ from: '', own: true, done: !r.no, ...r })));
         if (did.undo) parts.push(did.undo);
         timers.push(...(did.made ?? []));
       }
@@ -164,7 +165,7 @@ export default {
     /** What became of a question stands on the card; then the next one, or the card again. */
     function settle(q, how, why = '', draw = true) {
       const { card, ask } = q, { rec } = card, t = w(card.lang), x = ask.connector ? `${ask.connector}${t.colon}${ask.title}` : ask.text ?? '';
-      const row = { from: '', text: `${fill(t[how], { x }).trimEnd()}${why ? `\n${why}` : ''}`, no: how !== 'yes' };
+      const row = { from: '', text: `${fill(t[how], { x }).trimEnd()}${why ? `\n${why}` : ''}`, no: how !== 'yes', done: how === 'yes' };
       if (q.row) Object.assign(q.row, row); else { rec.results.push(q.row = row); const i = rec.main.findIndex((l) => l.from === ask.connector && l.text === t.waits); if (i >= 0) rec.main.splice(i, 1); }
       if (it !== card) return;
       if (card.q === q || !card.q && !q.tool) {

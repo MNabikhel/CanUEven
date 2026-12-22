@@ -78,7 +78,7 @@ export async function carryOut(planned, ctx) {
     else if (r.tool?.kind === 'kept' && r.tool.do === 'keep') { out.next.push(r.tool); continue; }
     else if (r.tool && !['kept', 'papers', 'sure'].includes(r.tool.kind)) opens(r);
     if (r.material) { const line = { from, text: r.shown, of: r.of, way: r.way }; out.lines.push(line); if (mayTell(line, ctx)) tell.push({ line, text: r.material }); continue; }
-    out.lines.push({ from: r.of.id === 'own:sums' ? '' : from, text: cut(r.reply ?? '', 600), of: r.of, way: r.way });
+    out.lines.push({ from: r.of.id === 'own:sums' ? '' : from, text: cut(r.reply ?? '', 600), of: r.of, way: r.way, ...(r.commit && !r.less ? { done: true } : {}) });
   }
   // more than one finding for an open question, or one that is no text for a person: into words. What was told goes, but for
   // notes: those are the person's own words. What the model may not be told, and what went wrong, stays as code shows it.

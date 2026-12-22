@@ -146,7 +146,7 @@ export async function run(plan, ctx) {
   if (plan.nothing) got.lines.push({ from: '', text: say.everywhere(plan.nothing), no: true });       // under the places that could not be looked in
   const own = got.also.length > 0;                                         // timers and lines the page itself takes back
   if (got.undos.length || own) { for (const [k, v] of done) if (v.until < Date.now()) done.delete(k); done.set(id, { own, undos: got.undos, until: Date.now() + UNDO_MS, undone: null }); }
-  const lines = await Promise.all(got.lines.map(async (l) => ({ from: l.from, text: await ctx.script(l.text), ...(l.no ? { no: true } : {}) })));
+  const lines = await Promise.all(got.lines.map(async (l) => ({ from: l.from, text: await ctx.script(l.text), ...(l.no ? { no: true } : {}), ...(l.done ? { done: true } : {}) })));
   const reply = lines.map((l) => (l.from ? `${l.from}: ${l.text}` : l.text)).join('\n');
   const only = !lines.length && !got.also.length && got.next.length + Boolean(got.open) === 1 ? got.next[0] ?? got.open : null;
   const result = { reply: reply || (got.next.length || !got.open ? say.tap : got.opened || got.open.app?.name || ''), lines, next: got.next, tool: only ?? { kind: 'did', id, lines, also: got.also, next: got.next, open: got.open, undo: got.undos.length > 0 || got.also.length > 0 } };
