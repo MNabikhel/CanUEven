@@ -12,7 +12,8 @@ import { serviceClient } from '../connectors/service.mjs';
 import { readCalendar } from '../connectors/ics.mjs';
 import connect, { daysOf } from '../features/connect.mjs';
 import { dayText } from '../connectors/events.mjs';
-import { aboutShown } from '../features/connect-service.mjs';
+import { aboutShown, shownLines } from '../features/connect-service.mjs';
+import { digest } from '../connectors/digest.mjs';
 import { fakeService, fakeCalendar, TOOLS } from './fixtures/connect-servers.mjs';
 
 const running = [];
@@ -215,4 +216,24 @@ test('review: after a list, an ordinary question with "it" stays one, and everyd
   assert.equal(aboutShown('delete the second one', ctx), null);
   for (const q of ['what is a good name for my close friend', 'add honey to my granola']) assert.equal(await connect.match(q, ctx), null, q);
   assert.ok(await connect.match('what is in my Close', ctx));
+});
+
+test('review: a long run of empty lines in an answer is read in a moment', () => {
+  const t = Date.now();
+  digest({ text: `a${'\n'.repeat(200000)}b`, data: null }, Date.now());
+  digest({ text: 'x', data: { items: [{ note: `a${'\n'.repeat(400000)}b` }] } }, Date.now());
+  assert.ok(Date.now() - t < 3000, `${Date.now() - t} ms`);
+});
+
+test('review: a program\'s key is hidden also when its "no" looks like a success', async () => {
+  const driver = () => ({ async tools() { return [{ name: 'add-thing', annotations: { readOnlyHint: false }, inputSchema: { type: 'object', properties: {} } }]; }, async call() { return { text: '', data: { success: false, message: 'bad --token=MADEUPSECRET123' } }; }, stop() {} });
+  const c = makeConnectors(folder(), { drivers: { program: driver } });
+  const { id } = await c.addProgram({ command: 'srv --token=MADEUPSECRET123', agreed: true });
+  await assert.rejects(c.call(id, 'add-thing', {}, { confirm: async () => true }), (e) => { assert.doesNotMatch(e.message, /MADEUPSECRET/); assert.match(e.message, /hidden/); return true; });
+});
+
+test('review: "Do this?" says what is added and what is removed', () => {
+  const lines = shownLines(['add / labels: urgent', 'remove / assignees: Priya'], null, {});
+  assert.match(lines.join('\n'), /remove \/ assignees: Priya/);
+  assert.match(lines.join('\n'), /add \/ labels: urgent/);
 });

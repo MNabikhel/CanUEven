@@ -63,9 +63,10 @@ export function sayMoment(m, now = Date.now()) {
   return `${near}${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}${d.getFullYear() === new Date(now).getFullYear() ? '' : ` ${d.getFullYear()}`}${m.time ? ` ${m.time}` : ''}`;
 }
 
+const MOST_READ = 200000;
 /** Text as a person reads it: no tags, no addresses, no marks for headings and bold; of a mail not what it answers to, nor what is made not to be seen. */
 export function readable(s) {
-  let t = String(s ?? '');
+  let t = String(s ?? '').slice(0, MOST_READ);
   const own = t.replace(/<blockquote\b[^<>]*(?:type="?cite|class="?gmail_quote)[^]*$/i, '').replace(/(?:^|\n)On [^\n]{5,150}\bwrote:\s*\n[^]*$/, '');
   if (own.replace(/<[^<>]*>/g, '').trim().length > 1) t = own;
   t = t.replace(/<(\w+)\b[^<>]*style="[^"<>]*(?:display:\s*none|visibility:\s*hidden|font-size:\s*[01](?:px|pt)?\b)[^"<>]*"[^<>]*>[^]*?<\/\1>/gi, ' ');
@@ -236,9 +237,9 @@ export function digest({ data = null, text = '' } = {}, now = Date.now(), unit =
   return { things: [], list: false, words: readable(inLines(text)) };
 }
 /** The names in a list that has names and no numbers: "- names: Hall lamp". */
-export const namesIn = (words) => [...String(words).matchAll(/^\s*- names?: ['"]?([^|\n]{1,100}?)['"]?\s*(?:\||$)/gm)].map((m) => m[1].trim());
+export const namesIn = (words) => [...String(words).matchAll(/^[ \t]*- names?: ['"]?([^|\n]{1,100}?)['"]?\s*(?:\||$)/gm)].map((m) => m[1].trim());
 /** A list as Home Assistant and others write it (YAML): each thing in one line, so that a lamp keeps its state. */
-const inLines = (s) => (/^\s*- [\w ]+:/m.test(s) ? s.replace(/\r/g, '').replace(/\n[ \t]+(?=[^\s-])/g, ' | ').replace(/: \| /g, ': ') : s);
+const inLines = (s) => (/^[ \t]*- [\w ]+:/m.test(s) ? s.replace(/\r/g, '').replace(/\n[ \t]+(?=[^\s-])/g, ' | ').replace(/: \| /g, ': ') : s);
 
 const STOP = new Set('the and for with what who when where which how was were are did does has have had about from this that they them his her its our your you any all can could would should there their into show find search tell list get give look last next new open today more read first second third please'.split(' '));
 /** The words of a question that say what it is about. */

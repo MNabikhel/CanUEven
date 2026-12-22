@@ -252,9 +252,11 @@ function asList(found, when, open, { daysOf, dayName, clock, say, zh, now }) {
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 /** The lines of "Do this?", easier to read: which thing it is first, a weekday beside a date, hours beside seconds. Nothing that will be sent is left out or changed. */
+// a part of a name that says what happens with it: "remove / assignees" is not "assignees"
+const SAYS_WHICH = /^(?:add|added|remove|removed|delete|from|to|filter|exclude|include|without|old|new|clear|unset)$/i;
 export function shownLines(lines, thing, say, unit = '') {
   // "pages / 1 / properties / title" with only one page: "title"
-  const names = lines.map((l) => l.match(/^([^:\n]{1,120}): /)?.[1] ?? ''), last = (k) => k.split(' / ').at(-1), many = names.some((k) => / \/ 2(?: \/|$)/.test(k)), clear = !many && new Set(names.filter(Boolean).map(last)).size === names.filter(Boolean).length;
+  const names = lines.map((l) => l.match(/^([^:\n]{1,120}): /)?.[1] ?? ''), last = (k) => k.split(' / ').at(-1), many = names.some((k) => / \/ 2(?: \/|$)/.test(k)), clear = !many && !names.some((k) => k.split(' / ').slice(0, -1).some((x) => SAYS_WHICH.test(x))) && new Set(names.filter(Boolean).map(last)).size === names.filter(Boolean).length;
   const named = lines.map((l) => l.replace(/^([^:\n]{1,120}): /, (all, k) => `${(clear && !/^\d+$/.test(last(k)) ? last(k) : k).replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()}: `).replace(/: (\d{4}-\d{2}-\d{2})((?:T| )\d{2}:\d{2}\S*)?$/, (all, d) => { const x = new Date(`${d}T12:00`); return Number.isNaN(x.getTime()) ? all : `${all} (${WEEKDAYS[x.getDay()]})`; })
     .replace(/^((?:[^:\n]* )?(?:time|duration|estimate|spent)): (\d+)$/, (all, k, v) => { const t = Number(v) < 1e10 ? sayLength(v, unit) : ''; return t ? `${all} (${t})` : all; }));
   return thing ? [`${say.which}: ${thing.title}`, ...named] : named;

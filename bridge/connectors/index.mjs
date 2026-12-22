@@ -218,14 +218,14 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS } = {
         throw e;
       }
       if (store.find(c.id)?.made !== c.made) throw plain('This was disconnected meanwhile.', 'not-connected', 409);
-      const secretsIn = (v) => { const now = store.find(c.id); return hider(now, Boolean(r?.failed))(hider(c, Boolean(r?.failed))(v)); };
+      const secretsIn = (v, all = Boolean(r?.failed)) => { const now = store.find(c.id); return hider(now, all)(hider(c, all)(v)); };
       const text = secretsIn(seen(r?.text)), long = text.length > MOST_TEXT;
       // some say "no" in an answer that looks like a yes
       const no = reads || r?.failed ? null : notDone(r?.data);
-      if (no?.partly) throw plain(`${c.name} did it only in part. Not done for: ${oneLine(secretsIn(seen(no.partly)), 200)}.`, 'failed', 502);
-      if (no && !no.later) throw plain(`${c.name} did not do that.${no.why ? ` It said: ${oneLine(secretsIn(seen(no.why)), 300)}` : ` Look in ${c.name}.`}`, 'failed', 502);
+      if (no?.partly) throw plain(`${c.name} did it only in part. Not done for: ${oneLine(secretsIn(seen(no.partly), true), 200)}.`, 'failed', 502);
+      if (no && !no.later) throw plain(`${c.name} did not do that.${no.why ? ` It said: ${oneLine(secretsIn(seen(no.why), true), 300)}` : ` Look in ${c.name}.`}`, 'failed', 502);
       if (r?.failed) throw plain(`${c.name} could not do that. It said: ${whyNot(seenAll(r.data ?? null, secretsIn), text) || 'nothing'}`, 'failed', 502);
-      return { text: long ? `${text.slice(0, MOST_TEXT)}\n[The rest was cut off.]` : text, data: r?.data === undefined || long ? null : seenAll(r.data, secretsIn) };
+      return { text: long ? `${text.slice(0, MOST_TEXT)}\n[The rest was cut off.]` : text, data: r?.data === undefined || long ? null : seenAll(r.data, (x) => secretsIn(x)) };
     },
 
     /** What a tool that changes something would do, without doing it: the same plan confirm() is given. */
