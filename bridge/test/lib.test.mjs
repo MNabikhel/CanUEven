@@ -614,6 +614,10 @@ test('speechModelProblem says in plain words why the speech model could not be d
   assert.doesNotMatch(say('Could not locate file: "http://x"', 'Xenova/whisper-tiny'), /Connect to the internet/, 'a wrong name is not fixed by the internet');
   assert.match(say('ENOSPC: no space left on device, write'), /the disk is full\. Free some space on the disk/);
   assert.match(say('Internal server error error occurred while trying to load file: "x"'), /did not work: Internal server error error occurred while trying to load file: "x"\./, 'an unknown reason is kept');
+  for (const place of ['/Users/sam/CanUEven/bridge/models/a.onnx', 'C:\\Users\\sam\\models\\a.onnx', 'C:/Users/sam/a.onnx', '\\\\server\\sam\\a.onnx', 'file:///home/sam/a.onnx']) {
+    const out = say(`Load model from ${place} failed:Protobuf parsing failed.`);
+    assert.match(out, /did not work: the speech model could not be opened\./); assert.doesNotMatch(out, /sam/, 'a folder of this computer is not named');
+  }
   const long = say('x'.repeat(300) + '\nsecond line');
   assert.ok(long.includes('x'.repeat(160)) && !long.includes('x'.repeat(161)) && !long.includes('second line'), 'kept to one short line');
   assert.match(say('fetch failed'), /\(about 77 MB\)/);
@@ -650,6 +654,15 @@ test('a missing speech or Claude part is told with a step a person can take, and
     assert.doesNotMatch(out, /Intel/);
     assert.match(out, /Typed questions on Try it still work\..*delete the folder node_modules inside the bridge folder/);
   }
+  // a file that was cut short, or one file that is gone, is repaired by the next start; a program file is not
+  const at = '/x/bridge/node_modules/y/';
+  for (const e of [new SyntaxError('Unexpected end of input'), new Error(`Cannot find module '${at}dist/a.js' imported from ${at}b.js`), new Error("Cannot find module 'C:\\\\x\\\\a.js'"), new Error("Cannot find module './a.js'")]) {
+    for (const out of [speechPartMessage(e, 'win32', 'x64'), claudePartMessage(e)]) {
+      assert.match(out, /is damaged\..*close CanUEven and start it again while connected to the internet/);
+      assert.doesNotMatch(out, /node_modules/);
+    }
+  }
+  for (const e of [new Error(`Cannot find module '${at}bin/onnxruntime_binding.node'`), new Error('libonnxruntime.so.1: cannot open shared object file'), new Error("Cannot find module '@img/sharp-linux-x64'")]) assert.match(speechPartMessage(e, 'linux', 'x64'), /delete the folder node_modules/);
   const claude = claudePartMessage();
   assert.match(claude, /Choose another model service in Settings/);
   for (const out of [onIntel, speechPartMessage(missing, 'darwin', 'arm64'), claude]) assert.doesNotMatch(out, /npm install/);

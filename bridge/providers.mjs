@@ -475,8 +475,8 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkM
 
   async function start() {
     if (client) return;
-    try { sdk = (await import('@anthropic-ai/sdk')).default; } catch {
-      throw new Error(claudePartMessage());
+    try { sdk = (await import('@anthropic-ai/sdk')).default; } catch (e) {
+      throw new Error(claudePartMessage(e));
     }
     // Signs in with the API key from the settings. Without one, the SDK looks for an
     // "ant auth login" sign-in on this PC.

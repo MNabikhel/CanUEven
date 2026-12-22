@@ -237,6 +237,13 @@ google/gemma-4-e2b), Even's simulator 0.9.5 and SDK 0.0.16:
   stand-in for GitHub and was a scratch copy of this project with a higher number.
   Nobody double-clicked anything, no question was asked, and LM Studio was not there.
   GitHub now does this on both for every change that is proposed.
+- **Repairs at a start (Dec 22).** On Linux, for real: one of the app's parts was cut short
+  between two starts, and the next start fetched the parts again and opened the screen, in 37
+  seconds. Looking at all 8,419 files took about 0.1 seconds. The standard speech model was cut
+  short too: it was fetched again from huggingface.co and was ready. A program file that is gone,
+  too little room, a failed download and another program on the port were tried with stand-ins
+  only. The time the look takes on Windows and a Mac is printed by `bridge/test/real-start.mjs`.
+  Nobody has seen a real security tool take a file away.
 - **More questions to the simulated glasses (Dec 21).** On Linux, with the real
   speech-to-text and a very small real model (Qwen2.5 0.5B) at LM Studio's address:
   a computer voice with chatter and rumble mixed in, at two strengths, was heard word for

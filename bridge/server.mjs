@@ -31,7 +31,7 @@ import {
   parseCommand, isLocalUrl, hostAllowed, isLoopbackAddress, newToken, tokenOk, wavFromPcm,
   hostOnInternet, hasSpeech, pcmToFloat32, cleanTranscript, cleanReply, noAnswer, phoneTargets, onlyEncrypted, onlyFromAnywhere, isLocalOnlyHost, qrSvg, isLocalHost, speechLanguages,
   likeliest, lanInterfaces, languageNote, nowNote, isChinese, forgetAfterMs, makeForgetting, cameOverVpn, splitReply,
-  speechModelProblem, retryLater, oneAtATime, sttServerError, sttCommandError, isBatchFile, speechPartMessage,
+  speechModelProblem, retryLater, oneAtATime, sttServerError, sttCommandError, isBatchFile, speechPartMessage, withoutPaths,
   openInBrowser, plainSaveError,
 } from './lib.mjs';
 import { workIqConfig, withSource, programLookUp, NEEDS_ENCRYPTION } from './workiq.mjs';
@@ -40,6 +40,7 @@ import { makeProvider } from './providers.mjs';
 import { dataPaths, loadSettings, withoutSecrets, saveSettings, readSettings, settingsView, settingsChanges, keyRemoval, keyToTry, chineseOf, DEFAULT_SYSTEM, SERVICES } from './settings.mjs';
 import { startLmStudio, lmStudioStarting, lmStudioHere, suggestModel, memoryHere, wantedContext } from './lmstudio.mjs';
 import { NOTE_NAME, programOnDisk, windowChoice, windowView, windowNodeProblem, noted, noteReason, forgetNoWindow } from './app/window.mjs';
+import { runningCopyAnswers, againNote, AGAIN_FRESH_MS } from './app/again.mjs';
 import { checkForUpdate, downloadUpdate, updateState, forgetUpdate, isCheckout, updateSource } from './update.mjs';
 import {
   APP_RULES, BUILDER, MAX_REQUEST, appRequest, appName, buildMessages, extractHtml, codeProblem, appProblem, withReporter, makeStore, newAppId,
@@ -76,12 +77,16 @@ const MAX_AUDIO_BODY = 32000 * 31;         // 30 s of 16 kHz 16-bit sound, the p
 const LM_FETCH_EVERY_MS = Number(env.LM_FETCH_EVERY_MS) || 2000;   // how often a model download is looked at
 const sdkPath = env.SDK_PATH || path.join(here, 'node_modules/@evenrealities/even_hub_sdk/dist/index.js');
 const VERSION = JSON.parse(fs.readFileSync(path.join(here, 'package.json'), 'utf8')).version;
-const WHISPER = 'Xenova/whisper-base';                                    // the standard built-in speech model, and the only one for languages the other (speech.mjs) cannot hear
+// The standard built-in speech model, and the only one for languages the other (speech.mjs) cannot
+// hear. Its name, its download in MB and the sizes of its files belong together: change them together.
+const WHISPER = 'Xenova/whisper-base', WHISPER_MB = 77;
+const WHISPER_BYTES = { 'onnx/encoder_model_quantized.onnx': 23200850, 'onnx/decoder_model_merged_quantized.onnx': 53707539 };
+const WHISPER_JSON = ['config.json', 'generation_config.json', 'preprocessor_config.json', 'tokenizer.json', 'tokenizer_config.json'];
 /** The built-in speech model for these languages. better: the person chose "Hears better" in Settings,
  *  a model with a licence of its own: without that choice nothing of it is ever downloaded.
  *  STT_MODEL names another Whisper model instead. */
 const speechModelFor = (languages, better, chosen = '') => chosen || (better && hearsAll(languages) ? MODEL.name : WHISPER);
-const megabytes = (name) => ({ [MODEL.name]: MODEL.mb, [WHISPER]: 77 }[name] ?? 0);
+const megabytes = (name) => ({ [MODEL.name]: MODEL.mb, [WHISPER]: WHISPER_MB }[name] ?? 0);
 
 // ---- everything the Settings screen can change while the bridge runs -------------------
 /** Work out the configuration from the settings. Throws a sentence a person can act on,
@@ -704,12 +709,18 @@ async function fetchSpeech(name, force, started, get) {
     downloading.delete(name);
     if (name === MODEL.name && cfg.sttModel !== name) { console.log('The download of the speech model was stopped: it is no longer chosen in Settings.'); throw e; }
     // the library's own words ("fetch failed") say nothing to a person: they go to this window only
-    console.log(`The speech model download failed: ${String(e?.message ?? e).split('\n')[0]}`);
-    const plain = new Error(speechModelProblem([e?.message, e?.code, e?.cause?.code].filter(Boolean).join(' '), name, { mb, isDefault: Boolean(mb) }));
+    if (!e?.notOpened) console.log(`The speech model download failed: ${withoutPaths(e?.message ?? e)}`);
+    const plain = e?.notOpened ? e : new Error(speechModelProblem([e?.message, e?.code, e?.cause?.code].filter(Boolean).join(' '), name, { mb, isDefault: Boolean(mb) }));
     speechRetry.failed(name, plain);
     console.log(`Speech-to-text: NOT READY. ${plain.message}`);
     throw plain;
   }
+}
+/** The model's files are right, but it does not open (too little memory, for example): another
+ *  download would not help. e: the library's own error, for this window only. */
+function notOpened(e) {
+  console.log(`The speech model could not be opened: ${withoutPaths(e?.message ?? e, 'the reason given names a folder of this computer, so it is left out here')}`);
+  return Object.assign(new Error('The speech model could not be opened on this computer. Close CanUEven and start it again; if that does not help, restart the computer.'), { notOpened: true });
 }
 async function betterSpeech(name, force, started) {
   let ort;
@@ -720,9 +731,9 @@ async function betterSpeech(name, force, started) {
   if (fetched) await fetchSpeech(name, force, started, () => fetchModel(folder, { model: MODEL, progress: (part) => { wanted(); if (downloading.has(name)) downloading.set(name, part); } }));
   let speech;
   try { speech = await openModel(folder, ort); } catch (e) {
-    console.log(`The speech model could not be opened: ${String(e?.message ?? e).split('\n')[0]}`);
+    const plain = notOpened(e);
     if (!fetched && await removeDamaged(folder)) return betterSpeech(name, force, started);   // its files were damaged: once more from the start
-    throw new Error('The speech model could not be opened on this computer. Close CanUEven and start it again; if that does not help, restart the computer.');
+    throw plain;
   }
   await speech.hear(new Float32Array(16000));                             // warm up so the first question is not slow
   speechRetry.clear(name);
@@ -748,25 +759,62 @@ async function withNames(asr, audio, language, words) {
   const out = await asr.model.generate({ inputs: input_features, decoder_input_ids: start, max_new_tokens: 224 });
   return tokenizer.decode(out.tolist()[0].slice(start.length).map(Number), { skip_special_tokens: true }).trim();
 }
+const whisperFolder = path.join(paths.models, ...WHISPER.split('/'));
+/** The standard model's files, by facts and not by the library's words: 'damaged', 'missing' (some are not here yet) or 'right'. */
+function whisperFiles() {
+  let missing = false;
+  const damaged = (names, right) => names.some((name) => {
+    try { return !right(path.join(whisperFolder, name), name); } catch (e) {
+      if (e.code === 'ENOENT') missing = true;
+      return e instanceof SyntaxError || e.code === 'EIO';                // a file that another program holds for a moment is not damaged
+    }
+  });
+  if (damaged(Object.keys(WHISPER_BYTES), (file, name) => fs.statSync(file).size === WHISPER_BYTES[name])) return 'damaged';
+  if (damaged(WHISPER_JSON, (file) => JSON.parse(fs.readFileSync(file, 'utf8')))) return 'damaged';
+  return missing ? 'missing' : 'right';
+}
+/** Parts of a download that was cut off: the library writes into such files and never comes back to them. */
+function clearHalfDownloads() {
+  for (const dir of [whisperFolder, path.join(whisperFolder, 'onnx')]) {
+    try { for (const name of fs.readdirSync(dir)) if (/\.tmp\./.test(name)) fs.rmSync(path.join(dir, name), { force: true }); } catch { /* no folder yet, or in use: it only takes up room */ }
+  }
+}
+let whisperRepaired = false;                                              // once per start
 async function whisper(name, force, started) {
+  const before = force ? null : speechRetry.blocked(name);
+  if (before?.notOpened) throw before;                                    // 77 MB are not read again on every status check
+  const cannot = (e) => { const plain = notOpened(e); speechRetry.failed(name, plain); return plain; };
   let tf;
   try { tf = await import('@huggingface/transformers'); } catch (e) { throw new Error(speechPartMessage(e)); }
   tf.env.cacheDir = paths.models;
   const load = () => tf.pipeline('automatic-speech-recognition', name, { dtype: 'q8' });
   tf.env.allowRemoteModels = false;                                       // use the copy on disk: no network at all
+  const standard = name === WHISPER && !env.STT_MODEL;                    // a model somebody named in STT_MODEL is theirs: never judged or deleted
   let asr, fetched = false;
-  try { asr = await load(); } catch {
+  try { asr = await load(); } catch (e) {
+    if (standard) {
+      if (whisperFiles() === 'damaged' && !whisperRepaired) {
+        whisperRepaired = true;
+        console.log('The speech model on this computer is damaged. Fetching it again...');
+        try { fs.rmSync(whisperFolder, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 }); } catch { /* a file is in use: said below */ }
+      }
+      if (whisperFiles() !== 'missing') throw cannot(e);                  // a download changes nothing: the library opens the files that are here
+      clearHalfDownloads();
+    }
     asr = await fetchSpeech(name, force, started, async () => {
       tf.env.allowRemoteModels = true;
-      try { return await load(); } finally { tf.env.allowRemoteModels = false; }
+      try { return await load(); } catch (e) {
+        throw standard && whisperFiles() === 'right' ? notOpened(e) : e;   // it arrived whole
+      } finally { tf.env.allowRemoteModels = false; }
     });
     fetched = true;
   }
   speechRetry.clear(name);
   // warm up so the first question is not slow (a model for many languages is told which, or it says it assumes English)
   try { await asr(new Float32Array(16000), asr.model.generation_config?.lang_to_id ? { language: 'en' } : {}); } catch (e) {
-    if (fetched) console.log(`Speech-to-text: NOT READY. ${e?.message ?? e}`);   // this window said it would tell
-    throw e;
+    const plain = cannot(e);
+    if (fetched) console.log(`Speech-to-text: NOT READY. ${plain.message}`);   // this window said it would tell
+    throw plain;
   }
   if (fetched) console.log('Speech-to-text: ready.');
   return {
@@ -1610,7 +1658,7 @@ server.on('error', async (e) => {
   // goes through CanUEven's own data folder, not the network: whatever holds the port is sent
   // nothing, so a program that is not CanUEven never sees the bridge key.
   const wantsScreen = !inOwnWindow && env.OPEN_BROWSER !== '0';          // OPEN_BROWSER=0: the person chose no browser
-  if (await runningCopyAnswers(wantsScreen ? 'show' : 'here')) {
+  if (await runningCopyAnswers(paths.local, PORT, wantsScreen ? 'show' : 'here')) {
     if (inOwnWindow) {                                                     // the window's start screen recognises these words
       console.error(`CanUEven is already running, so port ${PORT} is already in use.`);
       process.exit(1);
@@ -1630,33 +1678,14 @@ server.on('error', async (e) => {
   process.exit(1);
 });
 
-// A second start asks the running copy through a note in the data folder, named after the
-// port. The note holds no secret, only what is asked: "show" (open the screen) or "here" (only
-// say you are running). The running copy answers by removing it.
-const againNote = path.join(paths.local, `started-again-${PORT}`);
-const AGAIN_WAIT_MS = 4000;                                              // the running copy looks every second
-const AGAIN_FRESH_MS = 10_000;                                           // older: left by a second start that was stopped
-
-/** True when a CanUEven running from this data folder on PORT took the note in time. */
-async function runningCopyAnswers(ask) {
-  try {
-    fs.mkdirSync(paths.local, { recursive: true });
-    fs.writeFileSync(againNote, ask + '\n');
-  } catch { return false; }                                               // cannot ask: not taken for CanUEven
-  for (let waited = 0; waited < AGAIN_WAIT_MS; waited += 200) {
-    await new Promise((r) => setTimeout(r, 200));
-    if (!fs.existsSync(againNote)) return true;
-  }
-  try { fs.unlinkSync(againNote); return false; }                        // taken back: nobody answered
-  catch (e) { return e.code === 'ENOENT'; }                               // taken at the last moment
-}
+const ownNote = againNote(paths.local, PORT);                              // how a second start asks this copy (app/again.mjs)
 
 /** In the running copy: answer a second start, and show the screen when asked and allowed
  *  (the same rule as at start: in a start window, not in the app's own, not with OPEN_BROWSER=0). */
 function answerSecondStart() {
   let ask, age;
-  try { age = Date.now() - fs.statSync(againNote).mtimeMs; ask = fs.readFileSync(againNote, 'utf8').trim(); } catch { return; }
-  try { fs.rmSync(againNote, { force: true }); } catch { return; }
+  try { age = Date.now() - fs.statSync(ownNote).mtimeMs; ask = fs.readFileSync(ownNote, 'utf8').trim(); } catch { return; }
+  try { fs.rmSync(ownNote, { force: true }); } catch { return; }
   if (age > AGAIN_FRESH_MS) return;                                        // nobody is waiting for it any more
   const opened = ask === 'show' && !inOwnWindow && openInBrowser(startPage, env);
   log(opened ? 'CanUEven was started again, so its screen opens again in the web browser.' : 'CanUEven was started again while it is running here.');

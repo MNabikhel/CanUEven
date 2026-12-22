@@ -6,6 +6,7 @@
 //   1. a fresh copy, in a folder with a space and brackets in its name, on a computer without
 //      Node.js: the start file fetches what it needs and the app's screen answers
 //   2. a second start downloads nothing
+//   2b. one of the parts is cut short: the next start fetches the parts again and the screen answers
 //   3. a new version is downloaded from Settings while the app runs, and the next start
 //      installs it, although that replaces the start file itself
 //   4. the start after that is an ordinary one again, on the new version
@@ -23,6 +24,7 @@ import assert from 'node:assert/strict';
 import { spawn, spawnSync, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { REPO } from '../update.mjs';
+import { compareParts } from '../app/parts.mjs';
 import { cleanEnv } from './helpers.mjs';
 import { freePort } from './fixtures/port.mjs';
 
@@ -193,6 +195,21 @@ try {
   await screenIsUp(app, version);
   assert.equal((await ask(app, 'settings')).language, 'zh', 'the setting was kept');
   say(`2. second start: nothing was downloaded, up in ${app.seconds} s`);
+
+  await close();
+  const looking = performance.now(), list = JSON.parse(fs.readFileSync(inCopy('bridge/.local/parts.json'), 'utf8'));
+  assert.deepEqual(compareParts(inCopy('bridge/node_modules'), list, { mostMs: Infinity }), { damaged: [], gone: [] }, 'the parts are whole');
+  const looked = Math.round(performance.now() - looking);
+  const part = inCopy('bridge/node_modules/qrcode-generator/package.json');   // nothing of the app starts without this one
+  const whole = fs.statSync(part).size;
+  fs.truncateSync(part, 100);
+  app = await start(12);
+  assert.match(app.output, /one file is damaged or gone\.[\s\S]*App parts: +repaired\./, 'the start window says so');
+  assert.equal(fs.statSync(part).size, whole, 'the part is whole again');
+  assert.ok(!fs.existsSync(inCopy('bridge/.local/parts-before')), 'and the damaged ones are gone');
+  assert.ok(!fs.existsSync(inCopy('bridge/node_modules/electron')), "the window's program was not fetched");
+  await screenIsUp(app, version);
+  say(`2b. a damaged part: repaired by the next start, up in ${app.seconds} s (looking at all ${Object.keys(list.files).length} files takes ${looked} ms here)`);
 
   const found = await ask(app, 'update/check', {});
   assert.deepEqual([found.latest, found.newer], [next, true], 'the new version is found');

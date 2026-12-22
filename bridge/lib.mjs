@@ -191,9 +191,16 @@ export function makeForgetting(forget) {
   };
 }
 
+/** The first line of a library's own words for the start window or a screen. A line that names a
+ *  folder of this computer is not passed on: it often holds the name of the person. */
+export function withoutPaths(message, instead = 'the speech model could not be opened') {
+  const said = String(message ?? '').split(/\r?\n/).map((l) => l.trim()).find(Boolean) || 'no reason was given';
+  return /[\\/]/.test(said.replace(/\bhttps?:\/\/[^\s"'`]+/g, '')) ? instead : said;
+}
+
 /** One plain sentence, with what to do next, for a speech model that could not be downloaded.
  *  message: the speech library's own error, such as "fetch failed", which says nothing to a
- *  person. Anything not recognised is kept (on one line), so nothing is lost. */
+ *  person. Anything not recognised is kept (on one line), so nothing is lost, unless it names a folder. */
 export function speechModelProblem(message, model, { isDefault = false, mb = 77 } = {}) {
   const text = String(message ?? '');
   const full = /ENOSPC/.test(text);
@@ -202,7 +209,7 @@ export function speechModelProblem(message, model, { isDefault = false, mb = 77 
       : /Could not locate file/.test(text) ? (isDefault ? 'the speech model was not found there' : `the speech model named in STT_MODEL (${model}) was not found there`)
         : /fetch failed|ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|ENETUNREACH|EHOSTUNREACH|socket hang up|CERT_|certificate/i.test(text)
           ? 'huggingface.co could not be reached from this computer'
-          : (text.split(/\r?\n/).map((l) => l.trim()).find(Boolean) || 'no reason was given').replace(/^\w*Error:\s*/, '').slice(0, 160).replace(/\.$/, '');
+          : withoutPaths(text).replace(/^\w*Error:\s*/, '').slice(0, 160).replace(/\.$/, '');
   const wrongName = !isDefault && /Could not locate file/.test(text) && !full;
   const next = full ? 'Free some space on the disk, and CanUEven tries again in a few minutes or when you ask a spoken question. '
     : wrongName ? 'Check the name in STT_MODEL in bridge/.env, or remove that line to use the standard speech model, then start CanUEven again. '
@@ -213,25 +220,38 @@ export function speechModelProblem(message, model, { isDefault = false, mb = 77 
 }
 
 // Deleting bridge/node_modules makes the start files fetch the parts again on the next start:
-// they skip that step only while node_modules/.package-lock.json is there.
+// they skip that step only while node_modules/.package-lock.json is there. That advice is for
+// what a start leaves alone: a program file a security tool may have taken away, or an optional
+// part that never arrived. Ordinary files that are damaged are repaired by a start (app/parts.mjs).
 const FETCH_AGAIN = 'close CanUEven, delete the folder node_modules inside the bridge folder, and start CanUEven again '
   + 'while connected to the internet (this takes a few minutes).';
+const START_AGAIN = 'close CanUEven and start it again while connected to the internet (this can take a few minutes).';
+
+/** Is this error one that the next start repairs: a file of a part that is here, but cut short or gone? */
+function nextStartRepairs(error) {
+  const text = String(error?.message ?? '').split('\n')[0];
+  if (/\.(node|dll|dylib|exe|so)\b/i.test(text)) return false;             // a program file
+  if (error instanceof SyntaxError || error?.code === 'ERR_INVALID_PACKAGE_CONFIG') return true;
+  return /Cannot find (module|package) '(\.|\/|[a-z]:|file:)/i.test(text);          // one file, by its place; a whole part goes by its name
+}
 
 /** What to tell a person when the built-in speech library could not be loaded. Its runtime
  *  ships no part for Intel Macs, so there the library installs but can never load, and
  *  fetching it again would not help. Elsewhere the part is missing, most likely because an
- *  optional download was skipped or blocked when CanUEven was set up. */
+ *  optional download was skipped or blocked when CanUEven was set up, or damaged. */
 export function speechPartMessage(error, platform = process.platform, arch = process.arch) {
   if (platform === 'darwin' && arch === 'x64') {
     return "Spoken questions can't be turned into text on a Mac with an Intel chip: the speech part CanUEven uses "
       + 'works only on Macs with Apple silicon. Typed questions on Try it still work.';
   }
+  if (nextStartRepairs(error)) return `The speech-to-text part of CanUEven is damaged. Typed questions on Try it still work. To repair it: ${START_AGAIN}`;
   return 'The speech-to-text part of CanUEven is missing; its download may have been blocked when CanUEven was set up. '
     + `Typed questions on Try it still work. To fetch it again: ${FETCH_AGAIN} On a company computer, ask IT if it is blocked again.`;
 }
 
 /** What to tell a person when the part for Claude (Anthropic's software) could not be loaded. */
-export function claudePartMessage() {
+export function claudePartMessage(error) {
+  if (nextStartRepairs(error)) return `The part CanUEven needs to talk to Claude is damaged. Choose another model service in Settings, or repair it: ${START_AGAIN}`;
   return 'The part CanUEven needs to talk to Claude is missing; its download may have been blocked when CanUEven was set up. '
     + `Choose another model service in Settings, or fetch it again: ${FETCH_AGAIN}`;
 }

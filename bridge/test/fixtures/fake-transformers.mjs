@@ -8,13 +8,31 @@
 //   FAKE_ASR_FAIL      "always": loading the model fails; "offline": it fails while downloads
 //                      are not allowed (as when no copy is on disk yet); "no-internet": no copy on
 //                      disk, and the download fails as it does with no connection ("fetch failed");
-//                      "missing": the library cannot be loaded at all, as when it was not installed
+//                      "missing": the library cannot be loaded at all, as when it was not installed;
+//                      "files": it opens the files in the models folder, and only a download brings
+//                      the ones that are not there; "memory": its files are right, but there is no room for them
 //   FAKE_ASR_DELAY_MS  loading the model takes this long
 //   FAKE_ASR_DOWNLOAD_MS  a download (a load while downloads are allowed) takes this long
 import fs from 'node:fs';
+import path from 'node:path';
 
 if (process.env.FAKE_ASR_FAIL === 'missing') {
   throw Object.assign(new Error("Cannot find package '@huggingface/transformers'"), { code: 'ERR_MODULE_NOT_FOUND' });
+}
+
+// the standard model's files, with their real sizes (empty inside)
+const BYTES = { 'onnx/encoder_model_quantized.onnx': 23200850, 'onnx/decoder_model_merged_quantized.onnx': 53707539 };
+const JSONS = ['config.json', 'generation_config.json', 'preprocessor_config.json', 'tokenizer.json', 'tokenizer_config.json'];
+function openFiles(folder, download) {
+  for (const name of [...Object.keys(BYTES), ...JSONS]) {
+    const file = path.join(folder, name);
+    if (download && !fs.existsSync(file)) {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, '{}');
+      if (BYTES[name]) fs.truncateSync(file, BYTES[name]);
+    }
+    if (BYTES[name] ? fs.statSync(file).size !== BYTES[name] : !JSON.parse(fs.readFileSync(file, 'utf8'))) throw new Error(`Load model from ${file} failed:Protobuf parsing failed.`);
+  }
 }
 
 const LANGS = { '<|en|>': 1, '<|zh|>': 2, '<|de|>': 3 };
@@ -37,6 +55,8 @@ export async function pipeline(task, name, opts) {
   if (fetching && env.allowRemoteModels) await new Promise((r) => setTimeout(r, fetching));
   const fail = process.env.FAKE_ASR_FAIL;
   if (fail === 'always' || ((fail === 'offline' || fail === 'no-internet') && !env.allowRemoteModels)) throw new Error(`could not load ${name}`);
+  if (fail === 'files') openFiles(path.join(env.cacheDir, name), env.allowRemoteModels);
+  if (fail === 'memory') throw new Error(`Load model from ${path.join(env.cacheDir, name, 'onnx')} failed:bad allocation`);
   if (fail === 'no-internet') throw new TypeError('fetch failed');
 
   const asr = async (audio, options) => {

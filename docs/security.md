@@ -376,7 +376,8 @@ service only for building. That takes your own key and a tick. Your questions do
   versions are pinned in `bridge/package-lock.json`), a speech model from
   huggingface.co (a second one only if you choose "Hears better"), and, if the computer
   has no Node.js, a copy from nodejs.org that is checked against Node.js's official checksum before it is used. All of it is kept
-  inside the project folder. Two more downloads happen only when their owner asks for
+  inside the project folder. When parts or the standard speech model are found damaged at a later start, they are downloaded again from the same
+  two places, the npm registry and huggingface.co; a program file that is gone is not, because a security tool may have removed it. Two more downloads happen only when their owner asks for
   them in the app: the program that draws a window of its own (Electron, from GitHub),
   and a first chat model, which LM Studio fetches from its own catalogue.
 - **Updates.** CanUEven looks for a new version only when its owner presses the button
