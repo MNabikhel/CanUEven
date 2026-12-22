@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { SAYINGS, GROUPS, sayingsFor, sayingsOff, sayingsLanguage } from '../glasses/sayings.js';
 import { mostlyChinese } from '../glasses/keyboard.js';
 import { makeTools } from '../glasses/index.js';
+import { makeSheet } from '../glasses/sheet.js';
 import { buttonsFor, saidTwice, sentences } from '../glasses/phone.js';
 import { makeLook } from '../panel/look.js';
 import { featureFor } from '../features/index.mjs';
@@ -270,10 +271,22 @@ test('Try it on the computer: a closed timer shows when it is up, and one that r
 test('the large letters cover the whole phone: the margins of the page around them do not count', () => {
   assert.doesNotMatch(read('app.html').match(/<style>([^]*?)<\/style>/)[1], /(?:^|[\s,}])section\b/, 'no rule of the page is for every section');
   assert.match(read('glasses/sheet.js'), /\n#sheet \{[^}]*inset: 0;[^}]*margin: 0; padding: 0;/);
+  // two columns of buttons are for a phone on its side: an upright one with the keyboard up is as low, and narrow
+  assert.match(read('glasses/sheet.js'), /@media \(max-height: 460px\) and \(min-width: 560px\) \{ #sheet-foot/);
 });
 
 test('Apps: an example does not write over a description the person was typing', () => {
   assert.match(read('panel.js'), /if \(own\) note\('app-note'[^\n]*else want\.value = text;/);
   // and the examples and tools exist once, however fast the menu is pressed
   assert.match(read('panel.js'), /looking \?\?= import\('\.\/panel\/look\.js'\)/);
+});
+
+test('behind the large letters nothing can be reached with the keyboard', () => {
+  const node = (id = '') => ({ id, hidden: false, inert: false, children: [], style: {}, classList: { toggle() {}, remove() {}, contains: () => false }, value: '', textContent: '', dir: '', lang: '',
+    setAttribute() {}, addEventListener() {}, focus() {}, append(...all) { this.children.push(...all); }, scrollHeight: 0, clientHeight: 0, scrollWidth: 0, clientWidth: 0 });
+  const main = node('main'), said = node('say'), body = node('body'); body.children.push(main, said);
+  const sheet = makeSheet({ tap() {}, typed: () => false, win: { addEventListener() {} }, doc: { head: node(), body, activeElement: null, createElement: () => node() } });
+  sheet({ language: 'fr', text: 'Bonjour', labels: {} });
+  assert.deepEqual([main.inert, said.inert], [true, false], 'the status line is still read out');
+  sheet(null); assert.equal(main.inert, false);
 });
