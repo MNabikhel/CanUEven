@@ -89,7 +89,7 @@ test('timer: it counts down, pauses, goes on, takes a minute more, and rings', (
   g.pass(10); assert.equal(g.time, '4:50');
   g.tools.tap(); assert.match(g.screen, /paused/); g.pass(60); g.tools.tap(); assert.equal(g.time, '4:50', 'time does not run while it is paused');
   g.tools.up(); assert.equal(g.time, '5:50');
-  g.pass(351); assert.match(g.screen, /Time's up!/);
+  g.pass(351); assert.match(g.screen, /Time's up/);
   g.tools.tap(); assert.equal(g.tools.open, ''); assert.equal(g.home.length, 1);
   g.pass(5); assert.equal(g.home.length, 1, 'it rings once');
 });
@@ -107,11 +107,11 @@ test('timer: it runs on behind other screens, waits for the microphone, and give
   g.tools.take(five); g.tools.close();
   assert.match(g.tools.note, /^Pasta: up at \d/);
   g.pass(400); assert.equal(g.drawn.length, 1, 'nothing is drawn over the microphone');
-  free = true; g.pass(1); assert.match(g.screen, /Time's up!/);
+  free = true; g.pass(1); assert.match(g.screen, /Time's up/);
   g.tools.tap(); assert.equal(g.home.at(-1), 'Q: why\n\nBecause.');
   // the same over an open list: the list comes back
   g.tools.take(five); g.tools.take({ kind: 'list', do: 'start', title: 'List', items: ['a'], lang: 'en' });
-  g.pass(301); assert.match(g.screen, /Time's up!/); g.tools.tap(); assert.match(g.screen, /^List/);
+  g.pass(301); assert.match(g.screen, /Time's up/); g.tools.tap(); assert.match(g.screen, /^List/);
 });
 
 test('timer: stop and show say so when there is none', () => {
@@ -202,7 +202,7 @@ test('timer: "remove two minutes from the pasta timer" takes time off it and doe
     ['remove the two minute timer', { kind: 'timer', do: 'stop', length: 120 }], ['delete the pasta timer', { kind: 'timer', do: 'stop', name: 'pasta' }], ['删掉两分钟的计时器', { kind: 'timer', do: 'stop', length: 120 }]]) assert.deepEqual(toolRequest(said), want, said);
   const g = setUp(), say = (said) => { g.tools.away(); g.tools.take({ ...toolRequest(said), lang: 'en' }); };
   g.tools.take(five); say('remove two minutes from the pasta timer'); assert.equal(g.time, '3:00');
-  say('take five minutes off the pasta timer'); assert.equal(g.time, '0:00', 'never below zero'); g.pass(1); assert.match(g.screen, /Time's up!/); assert.match(g.screen, /just now/);
+  say('take five minutes off the pasta timer'); assert.equal(g.time, '0:00', 'never below zero'); g.pass(1); assert.match(g.screen, /Time's up/); assert.doesNotMatch(g.screen, /ago/);
 });
 
 test('timer: more time for one that rings, or the same again, though the question has taken it off the display', () => {

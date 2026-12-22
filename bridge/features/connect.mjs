@@ -416,15 +416,27 @@ async function choose(c, id, want, changes, ctx) {
   return { tool: search, args, plan: await c.plan(id, search.name, args) };
 }
 
+/** A to-do to add or to tick off can be asked as a sentence: only when its own words, and a day, are all that is sent. What is
+ *  ticked off is sent as a number, so that is shown too. */
+async function asTodo(c, conn, tool, args, ctx) {
+  if (!c.find('todos').some((x) => x.id === conn.id)) return {};
+  const only = (...names) => Object.keys(args).every((k) => names.includes(k)), oneLine = (s) => typeof s === 'string' && s.trim() && !/[\r\n]/.test(s);
+  if (tool === 'add_todo' && only('text', 'due') && oneLine(args.text) && Object.keys(args)[0] === 'text') return { todo: { do: 'add', text: args.text } };
+  if (tool !== 'finish_todo' || !only('id')) return {};
+  const { todos = [] } = (await c.call(conn.id, 'todos', {}, { signal: ctx.cancel, encrypted: ctx.encrypted }).catch(() => ({}))).data ?? {}, one = todos.find((t) => t.id === args.id);
+  return oneLine(one?.text) ? { todo: { do: 'tick', text: one.text } } : {};
+}
+
 const offers = new Map();                  // id -> { conn, made, tool, args, mark, until, doing }
 const fresh = (o) => (o && o.until > Date.now() ? o : null);
-function offer(conn, tool, args, plan) {
+/** more: what the question on the glasses says in words of its own (glasses/connect.js). What is sent stays in lines, whole. */
+function offer(conn, tool, args, plan, more = {}) {
   for (const [k, o] of offers) if (!fresh(o)) offers.delete(k);
   while (offers.size >= 10) offers.delete(offers.keys().next().value);
   const id = crypto.randomBytes(8).toString('hex');
   offers.set(id, { conn: conn.id, made: conn.made, tool, args, mark: plan.mark, until: Date.now() + WAITS_MS });
   setTimeout(() => { if (!fresh(offers.get(id))) offers.delete(id); }, WAITS_MS + 1000).unref();
-  return { kind: 'connect', id, connector: plan.connector, title: plan.title, lines: plan.lines, removes: plan.removes };
+  return { kind: 'connect', id, connector: plan.connector, title: plan.title, lines: plan.lines, removes: plan.removes, ...(conn.kind === 'example' ? { sample: true } : {}), ...more };
 }
 
 /** The to-do list, by code: no model sees it. when: only what is due by then, with what is late. */
@@ -443,7 +455,7 @@ async function serviceAnswer(c, conn, asked, ctx) {
   const picked = await choose(c, conn.id, asked.want, asked.changes, ctx);
   if (picked.none) return { reply: say.noReads(conn.name) };
   if (!picked.tool) return { reply: say.unsure(conn.name) };
-  if (!picked.tool.reads) return { reply: say.offer(picked.plan), tool: offer(conn, picked.tool.name, picked.args, picked.plan) };
+  if (!picked.tool.reads) return { reply: say.offer(picked.plan), tool: offer(conn, picked.tool.name, picked.args, picked.plan, await asTodo(c, conn, picked.tool.name, picked.args, ctx)) };
   const { text, data } = await c.call(conn.id, picked.tool.name, picked.args, { signal: ctx.cancel, encrypted: ctx.encrypted }), found = data ? JSON.stringify(data) : text;
   if (!found.trim() || /^(?:\[\]|\{\}|null)$/.test(found.trim())) return { reply: say.nothing(conn.name) };
   const mark = crypto.randomBytes(4).toString('hex');
@@ -553,7 +565,7 @@ const connect = {
       const easy = asked.plain || asked.task ? asked : (c.find('todos').some((x) => x.id === conn.id) && easyTodo(asked.want)) || {};
       const shared = easy.plain || easy.task ? (await c.tools(conn.id, { signal: ctx.cancel })).filter((t) => t.on).map((t) => t.name) : [];
       if (easy.plain && shared.includes('todos')) return { reply: await todosPlain(c, conn, easy.when, ctx) };
-      if (easy.task && shared.includes('add_todo')) { const args = { text: easy.task.replace(/^./u, (x) => x.toUpperCase()) }, plan = await c.plan(conn.id, 'add_todo', args); return { reply: say.offer(plan), tool: offer(conn, 'add_todo', args, plan) }; }
+      if (easy.task && shared.includes('add_todo')) { const args = { text: easy.task.replace(/^./u, (x) => x.toUpperCase()) }, plan = await c.plan(conn.id, 'add_todo', args); return { reply: say.offer(plan), tool: offer(conn, 'add_todo', args, plan, await asTodo(c, conn, 'add_todo', args, ctx)) }; }
       return await serviceAnswer(c, conn, asked, ctx);
     } catch (e) {
       // the model's own trouble. Its server can repeat what it was given, so only the plain cases keep their words.

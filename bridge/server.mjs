@@ -1202,6 +1202,7 @@ function applySettings(input) {
 async function applySettingsNow(input, overtaken) {
   const tooLate = () => Object.assign(new Error(OVERTAKEN), { status: 409 });
   if (overtaken.aborted) throw tooLate();
+  if (input.mark !== undefined && input.mark !== markOf(settingsView(env))) throw tooLate();      // another window saved since this page was filled in
   // A check is waited for only until a newer save comes in.
   const called = new Promise((_, no) => overtaken.addEventListener('abort', () => no(tooLate()), { once: true }));
   called.catch(() => {});
@@ -1269,11 +1270,13 @@ async function applySettingsNow(input, overtaken) {
   log(`settings changed: ${Object.keys(changes).filter((n) => !/KEY/.test(n)).join(', ')}`);
 }
 
+/** What is saved, as a short mark: a page sends it back with its save. Not the keys, and not the model that builds apps: those are saved apart. */
+const markOf = ({ keys, usual, ...saved }) => crypto.createHash('sha256').update(JSON.stringify([saved, windowNow().on])).digest('hex').slice(0, 16);
 const settingsNow = async () => {
   let models, asked;
   do { asked = cfg; models = await asked.provider.list(); } while (asked !== cfg);   // a save finished meanwhile: the list of the service now in use
   const view = settingsView(env), { cloud, name, company } = builderView(env, cfg.builder);
-  return { ...view, names: Object.fromEntries([view.model, ...Object.values(view.usual)].filter(Boolean).map((id) => [id, nameOf(id)])), builds: { cloud, name, company }, window: windowNow(), models, saving: savesUnderWay > 0 };
+  return { ...view, mark: markOf(view), names: Object.fromEntries([view.model, ...Object.values(view.usual)].filter(Boolean).map((id) => [id, nameOf(id)])), builds: { cloud, name, company }, window: windowNow(), models, saving: savesUnderWay > 0 };
 };
 
 /** For the Settings screen: try an API key and list the models it can use, so the model is
@@ -1346,6 +1349,8 @@ const OLD_CODE = '<!doctype html><meta charset="utf-8"><meta name="viewport" con
 const opensPage = (req, pathname) => req.method === 'GET' && /^\/k(\/[^/]*\/?)?$/.test(pathname) && /\btext\/html\b/.test(req.headers.accept || '');
 const page = (res, file, extra = {}) => send(res, 200, 'text/html; charset=utf-8', fs.readFileSync(path.join(here, file)), extra);
 // The app's own screen loads nothing from anywhere but this bridge.
+/** The mark, a U filled to a level line, for the tab: the same as in the menu of panel.html, and light on a dark computer. */
+const MARK = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="#16181a" stroke-width="2"><style>@media (prefers-color-scheme:dark){svg{stroke:#eceeef}}</style><path d="M2 2v6a6 6 0 0 0 12 0V2M5 7h6"/></svg>';
 const PANEL_RULES = { 'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" };
 
 function readBody(req, max = MAX_BODY, tooLong = 'That recording is too long.') {
@@ -1415,6 +1420,7 @@ function fromOwnScreen(req) {
 async function pcOnly(req, res, route, query) {
   if (req.method === 'GET') {
     if (route === 'panel') return page(res, 'panel.html', PANEL_RULES);
+    if (route === 'mark.svg') return send(res, 200, 'image/svg+xml', MARK);
     if (route === 'panel.js') return send(res, 200, 'text/javascript; charset=utf-8', fs.readFileSync(path.join(here, 'panel.js')));
     const thing = route.match(/^panel\/([a-z][a-z-]*\.js)$/);             // the parts of My things, one file each
     if (thing && fs.existsSync(path.join(here, 'panel', thing[1]))) return send(res, 200, 'text/javascript; charset=utf-8', fs.readFileSync(path.join(here, 'panel', thing[1])));

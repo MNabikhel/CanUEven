@@ -285,8 +285,9 @@ test('when CanUEven has stopped, its screen says how to start it again', async (
   assert.match(js, /CanUEven has stopped\. Double-click the start file again and leave its window open\./);
   assert.match(js, /Something went wrong \(code \$\{r\.status\}\)\. Close this page and use the one the start file opens\./);
   // the start files the screen names are the ones a person has
-  for (const name of ['mac-start.command', 'windows-start.bat']) {
-    assert.match(js, new RegExp(name.replace('.', '\\.')));
+  const setup = fs.readFileSync(path.join(here, '..', 'panel', 'setup.js'), 'utf8');
+  for (const name of ['mac-start.command', 'windows-start.bat', 'linux-start.sh']) {
+    assert.match(setup, new RegExp(name.replace('.', '\\.')));
     assert.ok(fs.existsSync(path.join(here, '..', '..', name)), name);
   }
   assert.doesNotMatch(fs.readFileSync(path.join(here, '..', 'panel.html'), 'utf8'), /key to this bridge/);
@@ -361,7 +362,7 @@ test("a screen reader hears the screen's notes once, when they change", () => {
   assert.equal(page.say.textContent, '');
   assert.equal(page['app-note'].hidden, true);
   // the headline is a live region: it is written only when its words change
-  assert.match(panel, /of \[\[\$\('headline'\), head\], \[\$\('lead'\), lead\]\]\) \{\s+news\(el, now\.textContent\)/);
+  assert.match(panel, /of \[\[\$\('headline'\), now\.title\], \[\$\('lead'\), now\.lead\]\]\) news\(el, text\)/);
   const news = new Function(`${part}; return news;`)(); let writes = 0; const headline = { set textContent(v) { writes++; } };
   for (const words of ['Starting...', 'Starting...', 'Ready.', 'Ready.']) news(headline, words);
   assert.equal(writes, 2, 'the same words are not written again');
@@ -398,17 +399,15 @@ test("Home's standing notes are shown without being read out each time the scree
 });
 
 test('the line a screen reader hears from cannot stretch the screen into an empty page', () => {
-  // It is taken out of the flow of the page. Left to the whole window, it sits as far down as the end of the
-  // longest screen (Settings), and the window can then be scrolled past the whole app to an empty page. The
-  // part of the screen that scrolls has to hold it. Seen in Chromium; no browser runs in these checks, so
+  // It is taken out of the flow of the page. Left to the whole window, it can sit below everything, and the
+  // window can then be scrolled past the whole app to an empty page. The part with the screens has to hold it. Seen in Chromium; no browser runs in these checks, so
   // this reads the rule itself.
   const html = fs.readFileSync(path.join(here, '..', 'panel.html'), 'utf8').replace(/\/\*[^]*?\*\//g, '');
   const main = html.match(/\n\s*main \{([^}]*)\}/);
-  assert.ok(main, 'the rule for the part of the screen that scrolls');
-  assert.match(main[1], /overflow:\s*auto/);
-  assert.match(main[1], /position:\s*relative/, 'the scrolling part holds the lines that are taken out of the flow');
+  assert.ok(main, 'the rule for the part with the screens');
+  assert.match(main[1], /position:\s*relative/, 'this part holds the lines that are taken out of the flow');
   const inMain = html.slice(html.indexOf('<main'), html.indexOf('</main>'));
-  assert.match(inMain, /class="sr-only"/, 'the line is inside the part that scrolls');
+  assert.match(inMain, /class="sr-only"/, 'the line is inside that part');
 });
 
 test('opening or reloading a screen by its name in the address leaves the menu in sight', () => {
@@ -420,12 +419,12 @@ test('opening or reloading a screen by its name in the address leaves the menu i
   assert.ok(screen, 'the rule for every screen');
   assert.match(screen[1], /scroll-margin-top:\s*100vh/);
   const names = [...html.matchAll(/<section class="screen" id="([a-z]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(names, ['home', 'sayings', 'try', 'apps', 'things', 'connectors', 'settings'], 'the names the address can end in are the screens themselves');
+  assert.deepEqual(names, ['home', 'try', 'apps', 'things', 'connectors', 'settings'], 'the names the address can end in are the screens themselves');
 });
 
 test("the room kept clear for Settings' Save bar is kept only on Settings, so Try it opens at its top", () => {
   const html = fs.readFileSync(path.join(here, '..', 'panel.html'), 'utf8').replace(/\/\*[^]*?\*\//g, '');
-  const rules = [...html.matchAll(/([^{}]*)\{[^}]*scroll-padding[\w-]*\s*:/g)].map((m) => m[1].trim().split(/\s*,\s*/));
+  const rules = [...html.matchAll(/([^{}]*)\{[^{}]*scroll-padding[\w-]*\s*:/g)].map((m) => m[1].trim().split(/\s*,\s*/));
   assert.match(html, /scroll-padding-bottom:\s*[1-9]\d*px/, 'Settings keeps a field reached with Tab clear of its Save bar');
   for (const selectors of rules) {
     for (const s of selectors) assert.match(s, /^(main|html):has\(#settings:not\(\[hidden\]\)\)$/, s);
@@ -437,7 +436,8 @@ test('the screen links to the guides it names and promises only what CanUEven do
   const js = fs.readFileSync(path.join(here, '..', 'panel.js'), 'utf8');
   // A guide is opened with one click, not hunted for by its file name.
   const hrefs = [...html.matchAll(/href="([^"]*)"/g)].map((m) => m[1]);
-  for (const h of hrefs) assert.match(h, /^https:\/\/(github\.com\/MNabikhel\/CanUEven\/|hub\.evenrealities\.com|lmstudio\.ai\/$|github\.com\/modelscope\/FunASR\/blob\/main\/MODEL_LICENSE$|huggingface\.co\/(FunAudioLLM|istupakov)\/)/, h);
+  assert.ok(hrefs.includes('mark.svg'), 'the sign in the tab, from this computer');
+  for (const h of hrefs.filter((x) => x !== 'mark.svg')) assert.match(h, /^https:\/\/(github\.com\/MNabikhel\/CanUEven\/|hub\.evenrealities\.com|lmstudio\.ai\/$|github\.com\/modelscope\/FunASR\/blob\/main\/MODEL_LICENSE$|huggingface\.co\/(FunAudioLLM|istupakov)\/)/, h);
   assert.ok(hrefs.includes('https://github.com/MNabikhel/CanUEven/blob/HEAD/README.md#from-anywhere'));
   assert.ok(hrefs.includes('https://github.com/MNabikhel/CanUEven/blob/HEAD/docs/work-iq.md'));
   assert.match(fs.readFileSync(path.join(here, '..', '..', 'README.md'), 'utf8'), /^### From anywhere$/m, 'the link lands on a heading');

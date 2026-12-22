@@ -103,8 +103,15 @@ export function appWish(text, apps, { heard = false } = {}) {
 
 // ---- answers --------------------------------------------------------------------------------------
 const deletions = new Map();               // ticket -> { id, until }: a tap on "Delete ...?" is the yes for that one
-const opened = new Map();                  // id -> when, since CanUEven started: the last used comes first in the list
-const listed = async (apps, ctx) => (await Promise.all(apps.filter((a) => !a.broken).map((a) => inWords(a, ctx.lang, ctx.script)))).sort((a, b) => Boolean(a.fun) - Boolean(b.fun) || (opened.get(b.id) ?? 0) - (opened.get(a.id) ?? 0)).map(({ id, name, about, fun }) => ({ id, name, about, ...(fun ? { fun: true } : {}) }));
+const opened = new Map();                  // id -> its turn, since CanUEven started (never written to disk): the last used comes first in the list
+let turns = 0;
+const used = (id) => opened.set(id, ++turns);
+/** The apps for the list on the glasses. used: 1 for the one opened last, then 2, 3 ... ; own: made by the person. */
+async function listed(apps, ctx) {
+  const all = (await Promise.all(apps.filter((a) => !a.broken).map((a) => inWords(a, ctx.lang, ctx.script)))).sort((a, b) => Boolean(a.fun) - Boolean(b.fun) || (opened.get(b.id) ?? 0) - (opened.get(a.id) ?? 0));
+  const last = all.filter((a) => opened.has(a.id)).map((a) => a.id).sort((a, b) => opened.get(b) - opened.get(a));
+  return all.map(({ id, name, about, fun, included }) => ({ id, name, about, ...(fun ? { fun: true } : {}), ...(included === false ? { own: true } : {}), ...(last.includes(id) ? { used: last.indexOf(id) + 1 } : {}) }));
+}
 const need = (body) => (body && typeof body === 'object' && !Buffer.isBuffer(body) ? body : {});
 const langOf = (v) => (['zh', 'zh-Hant'].includes(v) ? v : 'en');
 /** What an app works with stays when the request that opened it is over, and has the settings as they are now. */
@@ -133,7 +140,7 @@ const glassapps = {
     const { store: apps, runner: run } = glassApps(ctx), zh = ctx.zh;
     if (asked.app) asked = { ...asked, app: await inWords(asked.app, ctx.lang, ctx.script) };
     if (asked.do === 'open') {
-      opened.set(asked.app.id, Date.now());
+      used(asked.app.id);
       const { app, view } = await run.open(asked.app.id, { lang: ctx.lang, hour12: ctx.hour12, ctx: lasting(ctx, ctx.lang) });
       return { reply: view.closed ? asked.app.name : view.lines.join('\n'), tool: { kind: 'app', do: 'run', app, view } };
     }
@@ -162,12 +169,12 @@ const glassapps = {
   },
 
   /** The page asks for this too, but only after the answer, and that can get lost. */
-  forget(why) { if (why === 'everything') runner?.forgetReminders(); },
+  forget(why) { if (why === 'everything') { opened.clear(); runner?.forgetReminders(); } },
 
   phone: {
     'POST app-open': async (ctx, { body }) => {
       const { runner: run } = glassApps(ctx), { id, lang, hour12 } = need(body), l = langOf(lang);
-      opened.set(String(id), Date.now());
+      used(String(id));
       return run.open(String(id), { lang: l, hour12, ctx: lasting(ctx, l) });
     },
     'GET app-look': async (ctx, { query }) => glassApps(ctx).runner.look(query.get('s'), query.get('n'), lasting(ctx, langOf(query.get('lang'))), ctx.cancel),
