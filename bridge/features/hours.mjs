@@ -17,7 +17,7 @@ export function clockOf(g) {
 }
 
 /** The same in Chinese, in simplified characters, for zhClockOf. */
-export const ZH_HOUR = '(?<part>早上|早晨|上午|中午|下午|傍晚|晚上|夜里|凌晨)?(?<h>\\d{1,2}|[一二两三四五六七八九十]{1,3})(?:[:：](?<min>\\d\\d)|点(?<rest>半|整|钟|[一三]刻|[\\d一二三四五六七八九十]{1,3}分?)?)';
+export const ZH_HOUR = '(?<part>早上|早晨|上午|中午|下午|傍晚|晚上|夜里|凌晨)?(?<h>\\d{1,2}|零|[一二两三四五六七八九十]{1,3})(?:[:：](?<min>\\d\\d)|点(?<rest>半|整|钟|[一三]刻|[\\d一二三四五六七八九十]{1,3}分?)?)';
 /** day: what was said before it, for 今晚. */
 export function zhClockOf({ part = '', h: hour, min, rest = '' }, day = '') {
   const h = zhNumber(hour), m = min ? Number(min) : rest === '半' ? 30 : /刻/.test(rest) ? (rest[0] === '一' ? 15 : 45) : /^[整钟]?$/u.test(rest) ? 0 : zhNumber(rest.replace('分', ''));

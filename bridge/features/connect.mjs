@@ -117,11 +117,12 @@ const ZH = [
   [/^(?:我的?)(.{1,12}?)(预约|会议?|课)?(?:是|在)?(?:什么时候|几点)$/u, 'find'],
 ];
 // "Am I free at three?" says an hour; clockOf reads it
-const FREE = new RegExp(`^(?:am i|will i be) (?:free|busy|available)(?: (?<before>${WHEN}))? (?:at|by|around) ${T}(?: (?<after>${WHEN}))?$`, 'i'), FREE_NOW = /^am i (?:free|busy|available)(?: right)? now$/i;
-const ZH_FREE = new RegExp(`^(?:我)?(?<before>${ZH_WHEN})?(?:我)?${ZH_HOUR}(?:的时候|钟)?(?:我)?(?:有没有空|有空吗|有时间吗|有没有时间|忙吗|忙不忙|空闲吗)$`, 'u');
+const FREE = new RegExp(`^(?:(?:am i|will i be) (?:free|busy|available)|do i have (?:any )?time)(?: (?<before>${WHEN}))? (?:at|by|around|from|between) ${T}(?: (?:to|and|until|till) (?<end>.+?))?(?: (?<after>${WHEN}))?(?: for .+)?$`, 'i'), FREE_NOW = /^am i (?:free|busy|available)(?:(?: right)? now)?$/i;
+const END = new RegExp(`^${T}$`, 'i'), ZH_END = new RegExp(`^${ZH_HOUR}$`, 'u');
+const ZH_FREE = new RegExp(`^(?:我)?(?<before>${ZH_WHEN})?(?:我)?${ZH_HOUR}(?:到(?<end>[^有忙空]{2,8}))?(?:的时候|钟)?(?:我)?(?:有没有空|有空吗|有时间吗|有没有时间|忙吗|忙不忙|空闲吗)$`, 'u');
 /** To connect something is done on the computer, whether it is connected already or not. */
-const LINK = new RegExp(`^(?:connect|link|hook up|set up)(?: to)? (?:(?:my|the) )?(?:own )?(?:(?:(?:google|outlook|apple|icloud|work|family) )?(?:calendars?|to-?\\s?do(?: list)?s?)|google calendar|outlook(?:\\.com)?|${SERVICES.map((x) => x.name.replace('.', '[. ]?')).join('|')})(?: (?:account|app))?$`, 'i');
-const ZH_LINK = new RegExp(`^(?:连接|连上|绑定|接入|关联)(?:一下)?(?:我的?)?(?:谷歌|google|outlook|苹果|icloud)?(?:日历|待办(?:清单|事项)?|${SERVICES.map((x) => x.name.replace('.', '[. ]?').replace(/ /g, '')).join('|')})$`, 'iu');
+const LINK = new RegExp(`^(?:how (?:do|can) i |i want to )?(?:connect|link|hook up|set up|sync)(?: to)? (?:(?:my|the) )?(?:own )?(?:(?:(?:google|outlook|apple|icloud|work|family) )?(?:calendars?|to-?\\s?do(?: list)?s?)|google calendar|outlook(?:\\.com)?|${SERVICES.map((x) => x.name.replace('.', '[. ]?')).join('|')})(?: (?:account|app))?$`, 'i');
+const ZH_LINK = new RegExp(`^(?:怎么|如何)?(?:连接|连上|绑定|接入|关联)(?:一下)?(?:我的?)?(?:谷歌|google|outlook|苹果|icloud)?(?:日历|待办(?:清单|事项)?|${SERVICES.map((x) => x.name.replace('.', '[. ]?').replace(/ /g, '')).join('|')})$`, 'iu');
 /** To change the calendar itself: it can only be looked at, and an order must not be answered with a list as if it was done. */
 const ALTER = new RegExp(`^(?:add|put|create|make|save|note|schedule|book|delete|remove|cancel|move|change|update|write) .*\\b(?:to|in|into|on|onto|from|out of) my ${CAL}\\b|^(?:in|on|from) my ${CAL} (?:please )?(?:add|put|create|make|save|note|schedule|book|delete|remove|cancel|move|change|update|write)\\b`, 'i');
 const ZH_ALTER = /(?:加到|加进|添加到|放到|写进|写到|记到|记在|存到).*日历|日历(?:里|上|中)?(?:添加|加上|加|新建|删除|删掉|取消|记下|改)|^(?:从|把).*日历.*(?:删|取消|改|移)/u;
@@ -132,11 +133,13 @@ const plainZh = (s) => [...s].map((c) => ({ 曆: '历', 會: '会', 議: '议', 
 export function calendarRequest(text) {
   const said = String(text ?? '').trim().replace(/[.!?。！？\s]+$/u, '').replace(/[’‘]/g, "'");
   if (!said || said.length > 200) return null;
-  const zh = isChinese(said), s = zh ? plainZh(said).replace(/^(?:请问?|帮我|给我|告诉我|[，, ])+/u, '').replace(/\s+/g, '') : said.replace(POLITE, '').replace(/,/g, '').replace(/(?: please| then)+$/i, '').replace(/\bcal[ae]nd[ae]rs?\b/gi, 'calendar').replace(/ {2,}/g, ' ');
+  const zh = isChinese(said), s = zh ? plainZh(said).replace(/^(?:请问?|帮我|给我|告诉我|[，, ])+/u, '').replace(/\s+/g, '').replace(/^(我)?(?=(?:早上|上午|中午|下午|晚上)(?:我)?有空吗$)/u, '$1今天') : said.replace(POLITE, '').replace(/,/g, '').replace(/^whats\b/i, "what's").replace(/(?: please| then)+$/i, '').replace(/\bcal[ae]nd[ae]rs?\b/gi, 'calendar').replace(/ {2,}/g, ' ');
   if ((zh ? ZH_ALTER : ALTER).test(s)) return { do: 'alter', sure: true };
   if ((zh ? ZH_LINK : LINK).test(s)) return { do: 'link', sure: true };
-  const free = s.match(zh ? ZH_FREE : FREE), at = free && (zh ? zhClockOf : clockOf)(free.groups);
-  if (at) return { do: 'free', when: free.groups.before ?? free.groups.after ?? '', at, sure: true };
+  // "from three to four" is not four o'clock less three minutes
+  const free = (zh ? s : s.replace(/\bfrom ((?:(?:a )?quarter to )?.+?) to /i, 'from $1 till ')).match(zh ? ZH_FREE : FREE), at = free && (zh ? zhClockOf : clockOf)(free.groups);
+  const till = free?.groups.end, ends = till?.match(zh ? ZH_END : END), end = ends && (zh ? zhClockOf : clockOf)(ends.groups);
+  if (at && !(till && !end)) return { do: 'free', when: free.groups.before ?? free.groups.after ?? '', at, ...(end ? { end } : {}), sure: true };
   if (FREE_NOW.test(s) || /^我?现在(?:有空吗|有没有空|忙吗|有时间吗)$/u.test(s)) return { do: 'free', when: '', at: null, sure: true };
   // "what is on in town" is not about the wearer, and one word is not a question
   if (zh && ((/活动/.test(s) && !/我|日历|日程/.test(s)) || /^(?:安排|行程)$/.test(s) || /怎么(?!样)/.test(s))) return null;
@@ -289,12 +292,19 @@ export function askedMoment({ at, when }, now = Date.now()) {
   // past three, "at three" is tomorrow's; "at nine this morning" stays this morning's
   return hours.map((h) => on(h)).find((t) => t + 60000 > now) ?? on(hours[0], when ? 0 : 1);
 }
+/** "From three to four": the first time after the start that a clock shows it, or the start itself. */
+function endMoment(end, at) {
+  const d = new Date(at), hours = !end ? [] : end.half ? [end.half === 'am' ? end.h % 12 : end.half === 'pm' ? (end.h % 12) + 12 : end.h] : [end.h % 12, (end.h % 12) + 12];
+  return hours.map((h) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, end.m).getTime()).find((t) => t > at) ?? at;
+}
 async function freeAnswer(c, asked, ctx, tail) {
   const say = words(ctx), now = Date.now(), at = askedMoment(asked, now), day = dayText(at), got = await eventsFrom(c, { from: day, days: 1 }, ctx);
   const timed = got.events.filter((e) => !allDayLong(e)), whole = got.events.filter((e) => allDayLong(e) && e.start <= at && e.end > at), busy = [];
   // back to back: free only when the last of them is over
   for (let t = at, e; (e = timed.find((x) => x.start <= t && x.end > t && !busy.includes(x))) && busy.length < 3; t = e.end) busy.push(e);
-  const next = timed.find((e) => e.start > at), name = (e) => cut(e.title, 60);
+  const next = timed.find((e) => e.start > at);
+  if (!busy.length && next?.start < endMoment(asked.end, at)) busy.push(next);
+  const name = (e) => cut(e.title, 60);
   return [...(day === dayText(now) ? [] : [`${dayName(day, ctx.zh)}${ctx.zh ? ' ' : ', '}${phoneTime(at, { hour12: Boolean(ctx.hour12) })}`]),
     busy.length ? say.isBusy(busy.map((e) => [name(e), e.till ?? e.until])) : next ? say.isFree(next.at ?? next.time, name(next)) : say.restFree,
     ...(whole.length ? [say.wholeDay(whole.map(name).join(', '))] : []), ...tail(got)].join('\n');

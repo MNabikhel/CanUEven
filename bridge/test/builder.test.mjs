@@ -290,6 +290,8 @@ test('"build me a habit tracker" is asked first: nothing goes to a model before 
   assert.equal((await page('do/builder-start', { ticket: no.ticket })).late, true); assert.equal(building(), 1);
   assert.equal((await page('ask-text', { text: 'Build me a mood tracker' })).tool.do, 'offer', 'said once more, it is offered once more');
   assert.match((await page('ask-text', { text: '做一个喝水记录器' })).reply, /^要做成应用吗？\n/);
+  // what was said before the settings were changed goes to no model by itself: it can be from the time Work IQ was on
+  assert.equal((await page('do/builder-ask', { ticket: 'not-there-any-more', text: 'Build me a mood tracker' })).late, true); assert.equal((await page('ask-text', { text: 'Build me a mood tracker' })).tool.do, 'offer');
 });
 test('"delete this app" asks, "stop" ends what is being made, and a reminder never reaches the AI', async () => {
   const open = await page('ask-text', { text: 'open Habit Tracker' });
@@ -298,6 +300,7 @@ test('"delete this app" asks, "stop" ends what is being made, and a reminder nev
   assert.match((await page('ask-text', { text: 'Delete this app' })).reply, /^Which app\? Say its name, like: delete .+\.$/, 'another answer came between: no app is looked at');
   const asking = async (text) => { answers = ['QUESTION: Which one?']; const { tool } = await page('ask-text', { text }); await until(async () => (await page(`do/builder-news?id=${tool.id}`)).state === 'asking'); return tool.id; };
   await asking('make me an app that keeps score'); assert.equal((await page('ask-text', { text: 'stop building the app' })).reply, 'Stopped. No app is built.');
+  await asking('make me an app that keeps score'); assert.equal((await page('ask-text', { text: 'stop building the score app' })).reply, 'Stopped. No app is built.', 'by what it is about');
   assert.equal((await page('ask-text', { text: 'stop building the app' })).reply, 'No app is being built right now.');
   await page('ask-text', { text: 'open Habit Tracker' }); await asking('change Habit Tracker so that it counts by two'); assert.equal((await page('ask-text', { text: 'Stop changing the app' })).reply, 'Stopped. Habit Tracker is as it was.');
   seen.length = 0;
@@ -600,6 +603,10 @@ test('while an app is made and when it is ready, the glasses show pictures that 
   const { preview } = await checkApp({ code: COUNTER, about: { kind: 'glasses', name: 'X', about: 'x', uses: [] } });
   const ready = readyPicture({ text: '"A Rather Long Name For An App" is ready.', first: preview[0], bottom: 'Tap: open' }); assert.deepEqual(checkShapes(ready.shapes).odd, []);
   assert.deepEqual(Object.keys(drawingProblems(ready.shapes)).filter((k) => k !== 'small'), []);          // the small display is a picture of the app, not to be read
+  for (const text of ['"Morning And Evening Habit Tracker For Ann" is ready.', '“每天早晚两次的健康习惯记录器给妈妈”做好了。']) {
+    const long = readyPicture({ text, first: preview[0], bottom: 'Tap: open', hint: 'To change it, just say how' }); assert.equal(long.shapes.find((x) => x.text === text).lines, 4, 'the last word is the news: a long name must not push it out');
+    assert.deepEqual(Object.keys(drawingProblems(long.shapes)).filter((k) => k !== 'small'), []);
+  }
 });
 
 test('a drawn app is changed by saying what to draw where, while it is open', () => {

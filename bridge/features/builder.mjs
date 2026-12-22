@@ -2,7 +2,7 @@
 // voice. The work is done in builder/maker.mjs, in the background; the tool "builder" on the
 // glasses (glasses/builder.js) asks how it goes and says when the app is ready.
 import crypto from 'node:crypto';
-import { wishFor, offerFor, changeFor, answerKind, stopFor, deletes, whereFor } from '../builder/wish.mjs';
+import { wishFor, offerFor, changeFor, answerKind, stopFor, stopsNamed, deletes, whereFor } from '../builder/wish.mjs';
 import glassapps, { glassApps } from './glassapps.mjs';
 import { connectorsFor } from '../connectors/index.mjs';
 import { IDEAS } from '../builder/ideas.mjs';
@@ -57,6 +57,9 @@ export default {
       if (job) return { do: 'stop', id: job.id, name: job.name === job.request ? '' : job.name };
       if (stop.building) return { do: 'idle' };
     }
+    const said = (under.length ? stopsNamed(text) : '').split(/[^\p{L}\p{N}]+/u).filter((x) => x && !/^(?:apps?|new|that|this)$/.test(x));
+    const meant = said.length ? under.filter((j) => said.every((x) => `${j.name} ${j.request}`.toLowerCase().includes(x))).at(-1) : null;
+    if (meant) return { do: 'stop', id: meant.id, name: meant.name === meant.request ? '' : meant.name };
     if (asking) {
       const kind = answerKind(text);
       if (kind === 'stop') return { do: 'stop', id: asking, name: '' };
@@ -157,7 +160,11 @@ export default {
       try { return { id: ctx.maker.begin(o.wish, { lang: o.lang, from: 'glasses' }).id }; } catch (e) { if (e.status) return { why: e.message }; throw e; }
     },
     /** "Just answer": the same sentence comes once more, for the AI this time. */
-    'POST builder-ask': (ctx, { body }) => { offers.delete(String(body?.ticket ?? '')); passOn = String(body?.text ?? ''); return { ok: true }; },
+    'POST builder-ask': (ctx, { body }) => {
+      // gone from here: the settings were changed since, and what was said while Work IQ was on goes to no other model by itself
+      if (!offers.delete(String(body?.ticket ?? ''))) return { late: true };
+      passOn = String(body?.text ?? ''); return { ok: true };
+    },
     /** The question is on the display: the next thing said is its answer. off: it is not any more. */
     'POST builder-asked': (ctx, { body }) => ctx.maker.expect(String(body?.id), body?.off !== true),
     /** "You decide", from a double tap on the question. */

@@ -113,7 +113,7 @@ const words = (s) => { const t = tidy(s).replace(/[\s,]+(?:please|okay|ok|thanks
 
 function enRequest(said) {
   const asked = /\?\s*$/.test(said), s = said.replace(/[.!?\s]+$/u, '').replace(/,\s*(?:ok|okay|alright|all right|please|thanks|thank you|will you|got it)$/i, '').replace(/[’‘]/g, "'").replace(POLITE, '');
-  if (/^(?:(?:make|take|write|add|create|start)(?: me)?(?: down)? (?:a|an?other)(?: new| quick| little)? note|(?:a )?new note|take note)$/i.test(s)) return { do: 'empty' };
+  if (/^(?:(?:make|take|write|add|create|start)(?: me)?(?: down)? (?:a|an?other)(?: new| quick| little)? note|(?:a )?new note|take note|note to self)(?: for me)?(?: please)?$/i.test(s)) return { do: 'empty' };
   if (/^(?:make|take|keep|write)(?: down)? a note of (?:that|this|it)$/i.test(s)) return { do: 'keepLast' };
   if (new RegExp(`^(?:keep|save|store|remember|note|write(?: down)?|memori[sz]e) (?:${THAT_ANSWER}|(?:that|this) one|what you (?:just )?said)(?: down| in mind| (?:to|in|with) my (?:notes|things))?(?: for (?:me|later))?(?:,? please)?$`, 'i').test(s)) return { do: 'keepLast' };
   if (/^(?:forget|delete|remove|erase|scrap)(?: about)? (?:that|this|it|(?:that|this|the last) (?:one|note)|what i (?:just )?said)(?:,? please)?$/i.test(s)
@@ -123,7 +123,9 @@ function enRequest(said) {
   if ((!asked || ASKS_YOU.test(said) || /[,?.]\s*(?:ok|okay|alright)\s*\?$/i.test(said)) && !AND_THEN.test(s)) {
     const statement = (t, strict) => !/^(?:you|your|you're)\b/i.test(t) && !FOR_THE_MODEL.test(t) && !(A_MEMORY.test(t) && !(!strict && /^the /i.test(t) ? VERB : STATES).test(t));
     let m = s.match(/^(?:remember|memori[sz]e|remind me(?= that\b)|save(?= that\b)|keep in mind|keep this in mind|note(?: to self)?|note down|(?:don't|do not)(?: let me)? forget|write (?:this |that )?down|jot (?:this |that )?down|(?:save|keep) (?=this\b)|take note|(?:make|take|keep|save|write|add)(?: me)?(?: down)? a (?:quick |little )?note|(?:a )?new note)(?: for me)?\s*(?:this\s*(?:down\s*)?(?:for (?:me|later)\s*)?[:,.]\s*|[:,.]\s*(?:that\s+)?|that(?: says?| saying)?\s+)(.+)$/is)
-      ?? s.match(/^(?:make|take) a note (?:at|says?|saying)\s+(.+)$/is);       // "that" is often heard as "at"
+      ?? s.match(/^(?:make|take) a note (?:at|says?|saying)\s+(.+)$/is)
+      // the comma is often not heard: "take a note buy ink". Not "a note for my boss", nor "a note card"
+      ?? s.match(/^(?:(?:make|take|add)(?: me)?(?: down)? a (?:new |quick |little )?note|(?:a )?new note|note down)\s+(?!(?:for|to|on|of|from|in|about|with|by|at|and|or|that|this|it|what|how|why|when|where|who|explaining|telling|saying|thanking|asking|inviting|cards?|pads?|books?|taking|takers?|tak\w*|apps?|template|please)\b)(.+)$/is);       // "that" is often heard as "at"
     if (m && statement(m[1], false) && !(/^write|^jot/i.test(s) && /^(?:\w+ (?:ideas|ways|tips|reasons|names|examples)|step by step|how|what|why)\b/i.test(m[1]))) return { do: 'keep', text: words(m[1]) };
     m = s.match(/^note to self\s+(.+)$/is) ?? s.match(/^(?:make|take|keep|save|add)(?: me)?(?: down)? a (?:quick |little )?note (?:of|about)\s+(.+)$/is)
       ?? s.match(/^(?:make|take|keep|save|add)(?: me)?(?: down)? a (?:quick |little )?note to\s+(?!(?:my|the|him|her|them|our|mum|mom|dad|everyone)\b)(.+)$/isu)
@@ -182,7 +184,7 @@ function zhRequest(said) {
   const lead = s.match(ZH_POLITE)?.[0].length ?? 0;
   own = own.slice(lead); s = s.slice(lead);
   if (!/吗$/u.test(s)) { const end = s.match(/(?:一下)?(?:吧|啊|哦|好吗|谢谢)$/u)?.[0].length ?? 0; if (end) { own = own.slice(0, -end); s = s.slice(0, -end); } }
-  if (/^(?:记一下|记个笔记|做个笔记|写个笔记|新(?:建)?笔记|记录一下)$/u.test(s) || /^记一下$/u.test(plainZh(said).replace(/[.!?。！？\s]+$/u, '').replace(ZH_POLITE, ''))) return { do: 'empty' };
+  if (/^(?:记一下|记个笔记|做个笔记|写个笔记|新(?:建)?笔记|记录一下|记笔记)$/u.test(s) || /^记一下$/u.test(plainZh(said).replace(/[.!?。！？\s]+$/u, '').replace(ZH_POLITE, ''))) return { do: 'empty' };
   if (new RegExp(`^(?:记住|记下|保存|留下|存下)(?:来)?${ZH_THIS}$|^把${ZH_THIS}(?:记住|记下来?|保存(?:下来|起来)?|存(?:下来|起来)|留下来?)$|^(?:记下来|保存下来|存下来|留下来)$`, 'u').test(s)) return { do: 'keepLast' };
   if (new RegExp(`^(?:忘掉|忘了|忘记|删掉|删除|去掉)${ZH_THIS}$|^把${ZH_THIS}(?:忘掉|忘了|忘记|删掉|删除|去掉)$|^(?:别|不要)(?:记|记住|保存)${ZH_THIS}$`, 'u').test(s)) return { do: 'forgetLast' };
   const after = s.match(/^(.{4,}?)[，,。 ]\s*(?:请|你|麻烦|帮我|给我)*(?:记住|记一下|记下来?|别忘了|不要忘了)(?:这个|它)?$/u);

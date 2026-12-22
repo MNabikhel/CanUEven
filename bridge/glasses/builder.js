@@ -52,16 +52,18 @@ export function waitPicture({ title, wish = '', doing, step, time, written = 0, 
 export const offerPicture = ({ title, wish, bottom }) => ({ bottom, shapes: [
   { icon: 'plus', at: [50, 52], size: 48 },
   { text: title, at: [92, 50], size: 38, bold: true, room: 470 },
-  { text: wish, at: [28, 126], size: 27, light: 11, room: 520, lines: 3 },
+  { text: wish, at: [28, 144], size: 27, light: 11, room: 520, lines: 3 },
 ] });
 /** Its name and, in a small display beside it, how it opens. first: { shapes, bottom }, with made-up data. */
 export function readyPicture({ text, first, bottom, hint = '' }) {
   const small = 0.5, x = 274, y = 50;
+  // a long name is written smaller, for "ready" comes after it
+  const long = [...text].reduce((n, c) => n + (c > '\u2e80' ? 2 : 1), 0) > 38;
   return { bottom, shapes: [
     { box: [x - 6, y - 6, 576 * small + 8, 288 * small + 12], line: 6, width: 2, round: 14 },
     { group: [...first.shapes, { text: first.bottom ?? '', at: [8, 271], size: 20, light: 9, room: 560 }], at: [x, y], scale: small },
     { icon: 'check', at: [44, 62], size: 48 },
-    { text, at: [20, hint ? 142 : 152], size: hint ? 28 : 32, bold: true, room: 236, lines: 3 },
+    { text, at: [20, long ? 146 : hint ? 142 : 152], size: long ? 22 : hint ? 28 : 32, bold: true, room: 236, lines: long ? 4 : 3 },
     ...(hint ? [{ text: hint, at: [20, 222], size: 20, light: 8, room: 548 }] : []),
   ] };
 }
@@ -70,6 +72,7 @@ export default {
   kind: 'builder',
   create({ now, open, leave, tell, takeOver, isOpen, redraw, get, post, ask, other, sure = () => true }) {
     const watched = new Map();             // id -> { lang, since }: apps to hear about
+    let startedAt = -Infinity;             // when a tap on the offer began a build
     let shown = null;                      // what this tool shows: { id, lang, state, ... }
     const waiting = [];                    // news that found the display taken
     let askedAt = 0, asking = false, saidAt = -Infinity;
@@ -88,7 +91,8 @@ export default {
       try { got = await post('builder-start', { ticket: was.ticket }); } catch (e) { got = { why: e.message }; }
       if (got.id) { watched.set(got.id, { lang: was.lang, since: now(), seenAt: now() }); askedAt = 0; look(); }
       if (shown !== was) return;                                           // something else is on the display: it says when it is ready
-      shown = got.id ? { id: got.id, lang: was.lang, state: 'building', step: 'writing', since: now(), request: was.wish } : { lang: was.lang, state: 'failed', why: got.late ? w().late : got.why };
+      startedAt = now();
+      shown = got.id ? { id: got.id, lang: was.lang, state: 'building', step: 'writing', since: now(), request: was.wish } : { lang: was.lang, state: 'failed', late: got.late, why: got.late ? w().late : got.why };
       redraw();
     }
 
@@ -145,6 +149,7 @@ export default {
         if (s.state === 'building') return [s.change ? t.changing : t.making, '', ...(s.request ? wrap(s.request, LINE_WIDTH, 3) : []), '', cut(`${doing(s)}  ${since(s)}`), ...(s.to ? [cut(t.sent.replace('{c}', s.to))] : []), keys(s)];
         if (s.state === 'asking') return [t.question, '', ...wrap(s.question, LINE_WIDTH, room), '', s.open ? t.openAskKeys : t.askKeys];
         if (s.state === 'ready') return [...wrap(s.text ?? (s.change ? t.changed : t.ready).replace('{n}', s.name), LINE_WIDTH, 4), ...(s.hint ? ['', t.change] : []), '', t.openKeys];
+        if (s.late) return [...wrap(s.why, LINE_WIDTH, room), '', t.failKeys];
         return [s.change ? t.notChanged : s.cannot ? t.cannot : t.failed, '', ...wrap(s.why, LINE_WIDTH, room - 1), ...(s.change ? [t.asItWas] : []), '', s.change ? t.backKeys : t.failKeys];
       },
       /** The same as shapes, while it is made and when it is ready. A question and bad news are read, so they stay text. */
@@ -159,7 +164,7 @@ export default {
         const s = shown;
         if (!s || s.state === 'gone' || s.state === 'stopped') return PASS;
         if (s.state === 'offer') { if (s.step === 'ask' && now() - s.at >= EARLY_MS) start(); return undefined; }
-        if (s.state === 'building') return PASS;                           // "stop"
+        if (s.state === 'building') return now() - startedAt < EARLY_MS ? undefined : PASS;      // "stop"; not the second of two quick taps on the offer
         if (s.state === 'ready' || (s.state === 'failed' && s.change)) { shown = null; other('app').take({ kind: 'app', do: 'run', app: { id: s.id, name: s.name }, lang: s.lang }); return undefined; }      // by its id: a name nobody has any more would become a question
         return PASS;                                                       // the microphone: the answer, or the wish once more
       },
@@ -167,8 +172,11 @@ export default {
         const s = shown;
         if (s?.state === 'offer' && s.step === 'ask') {                    // the same sentence, for the AI this time
           s.step = 'busy';
-          const gone = () => { if (shown === s && isOpen()) leave(); };
-          post('builder-ask', { ticket: s.ticket, text: s.ask }).then(() => { if (shown === s && isOpen()) ask(s.ask); }).catch(gone);
+          // no connection: asking says so, in the words it always has
+          post('builder-ask', { ticket: s.ticket, text: s.ask }).catch(() => ({})).then((got) => {
+            if (shown !== s || !isOpen()) return;
+            if (got.late) { shown = { lang: s.lang, state: 'failed', late: true, why: w().late }; redraw(); } else ask(s.ask);
+          });
           return STAY;
         }
         shown = null;
