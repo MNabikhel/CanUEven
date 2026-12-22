@@ -71,7 +71,8 @@ export function homeState({ health: h, pc, setup, lm = null, getting = '', platf
   if (!llm.ok && own && llm.code === 'unreachable') return is('fault', 'LM Studio is not answering', lm?.startWhy || (llm.at && llm.at !== 'here' ? llm.error : 'Its server is off. The glasses wait until it is back.'));
   if (!llm.ok) return is('fault', llm.code === 'token' && own ? 'LM Studio asks for a token' : 'The AI is not answering', llm.error);
   if (llm.loading) return is('loading', 'Almost ready', 'The model is loading. That takes a minute and needs nothing from you.');
-  if (!stt.ok) return stt.loading ? is('loading', 'Almost ready', stt.error) : is('fault', 'The hearing is not ready', stt.error);
+  if (!stt.ok) return stt.loading ? is('loading', 'Almost ready', stt.error)
+    : { ...is('fault', 'The hearing is not ready', stt.error), code: Boolean(pc?.targets?.length && !pc.phoneSeenAt && !before) };   // typed questions work: the phone can still come
   if (!pc) return is('starting', 'Starting...', 'Checking the phone and the glasses.');
 
   const [, phone, glasses, asked] = setupSteps({ health: { ok: true }, pc, setup, openFor, now });

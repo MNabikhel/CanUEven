@@ -143,7 +143,7 @@ function drawStatus() {
   // the parts of this state, and nothing else. What a person is typing in is not taken away under their hands
   const parts = HOME_PARTS[state], opens = ['glasses', 'question', 'daily'].includes(state);
   if (state !== shownState) { if (!opens) codeOpen = false; shownState = state; $('home').dataset.state = state; }
-  for (const id of new Set(Object.values(HOME_PARTS).flat())) $(id).hidden = !(parts.includes(id) || (id === 'connect' && opens && codeOpen) || (id !== 'where-from' && !$(id).hidden && using($(id))));
+  for (const id of new Set(Object.values(HOME_PARTS).flat())) $(id).hidden = !(parts.includes(id) || (id === 'connect' && (now.code || (opens && codeOpen))) || (id !== 'where-from' && !$(id).hidden && using($(id))));
   $('connect').classList.toggle('near', opens); $('connect').classList.toggle('gap', !opens);
   for (const b of document.querySelectorAll('.show-code')) { news(b, codeOpen ? 'Hide the code' : 'Show the code for the phone'); b.setAttribute('aria-expanded', String(codeOpen)); }
   $('works-code').hidden = state !== 'daily';

@@ -58,7 +58,7 @@ export const ZH = {
   'Put the phone on the same Wi-Fi as this computer.': '让手机和这台电脑连接同一个 Wi-Fi。', 'In the Even app, open': '在 Even 应用里打开 ', 'Even Hub': 'Even Hub', 'and tap': '，点 ', '.': '。', 'Scan QR': 'Scan QR', 'Scan this code.': '扫描这个二维码。',
   'Give the phone an internet connection (and switch on the VPN, if this address needs one).': '让手机连上互联网（如果这个地址需要 VPN，也请打开）。', 'Switch on the VPN (for example Tailscale) on the phone. Any internet connection will do.': '在手机上打开 VPN（例如 Tailscale）。用任何网络都可以。',
   "QR code with this computer's address, for the Even app to scan": '这台电脑地址的二维码，用 Even 应用扫描', 'How the phone reaches this computer': '手机怎样连上这台电脑', 'Keep this code to yourself. Whoever scans it can ask questions here.': '不要把二维码给别人看：扫描它的人都能在这里提问。',
-  'It does not connect': '连不上？', No: '在 Even 应用里找不到 ', 'button? Sign in once at': ' 按钮？请先在这里登录一次：', 'with your Even account, then close the Even app fully and open it again.': '，用你的 Even 账号。然后完全关闭 Even 应用，再重新打开。',
+  'It does not connect': '连不上？', 'Is there no': '在 Even 应用里找不到 ', 'button? Sign in once at': ' 按钮？请先在这里登录一次：', 'with your Even account, then close the Even app fully and open it again.': '，用你的 Even 账号。然后完全关闭 Even 应用，再重新打开。',
   // Home: how far the phone and the glasses got, and what is stuck
   'This computer is ready': '这台电脑已就绪', 'The phone opened CanUEven': '手机打开了 CanUEven', 'The glasses show it': '眼镜上显示了', 'Your first question was answered': '第一个问题得到了回答',
   'CanUEven listens only to this computer, so the phone cannot reach it.': 'CanUEven 只接受这台电脑的连接，所以手机连不上。', 'It came over plain Wi-Fi. While Work IQ is on it needs an encrypted connection. Choose that way under the steps, then scan the code again.': '它用的是普通 Wi-Fi。Work IQ 开着时需要加密连接，请在步骤下面选择那种方式，再重新扫描二维码。',

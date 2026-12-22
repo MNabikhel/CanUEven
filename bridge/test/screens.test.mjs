@@ -740,3 +740,17 @@ test('a key pasted with a quote mark before it is told what is wrong, not that i
   h.type('“sk-proj-made-up'); assert.match(h.page.$('home-key-note').textContent, /character in it that no key has/);
   h.type('hello'); assert.match(h.page.$('home-key-note').textContent, /does not recognise this key/);
 });
+
+test('“No Scan QR button?” keeps its own Chinese beside the button that says No', () => {
+  const t = wordsIn('zh', screens.ZH, screens.FORMS), line = seenIn(/<p>[^<]*<b>Scan QR<\/b> button\?[\s\S]*?<\/p>/.exec(read('panel.html'))[0]);
+  assert.match(t(line[0].trim()), /找不到/, line[0]);
+  assert.equal(t('No'), '不用');
+});
+
+test('hearing that does not work hides no way to the phone: the code is there as long as no phone has come', () => {
+  const health = { llm: { ok: true }, stt: { ok: false, error: 'No speech-to-text here.' } }, pc = { targets: [{}] };
+  assert.equal(setup.homeState({ health, pc }).code, true);
+  assert.ok(!setup.homeState({ health, pc: { targets: [{}], phoneSeenAt: 1 } }).code);
+  assert.ok(!setup.homeState({ health, pc: { targets: [] } }).code);
+  assert.match(read('panel.js'), /id === 'connect' && \(now\.code/);
+});
