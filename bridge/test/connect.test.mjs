@@ -208,6 +208,7 @@ test('"Do this?": a finger that stays on the touchpad is no "no"', async () => {
   assert.deepEqual(sent, []); assert.equal(shown, asked);
   now += 700; tools.tap(); await tick(); assert.deepEqual(sent, [['connect-yes', 'a']]); assert.match(shown, /^Done\./);
   assert.equal(tools.hold(), false, 'once it is done, holding talks again');
+  now += 5900; tools.tick(); assert.equal(tools.open, 'connect', 'a long to-do takes a while to read'); now += 100; tools.tick(); assert.equal(tools.open, '');
 });
 
 test('the screen is told of problems in words, and never an address, a key or a sign-in', async (t) => {

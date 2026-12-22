@@ -6,7 +6,7 @@ import { pagesOf } from './kept.js';
 import { yesScene, saidScene } from './scenes.js';
 import { canPaint } from './pick.js';
 
-const STAY = 'stay', EARLY_MS = 600, SLOW_MS = 25000, SHOWS_MS = 3000;
+const STAY = 'stay', EARLY_MS = 600, SLOW_MS = 25000, SHOWS_MS = 6000;
 const WORDS = {
   en: { ask: 'Do this?', add: 'Add to your to-do list?', tick: 'Tick this off?', yesAdd: "Tap: add it   Double tap: don't", yesTick: "Tap: yes   Double tap: don't", added: '{t} is on your list', ticked: '{t} is ticked off', sample: 'Sample', yes: "Tap: do it   Double tap: don't", read: "Down: read on   Double tap: don't", removes: 'This can not be undone here.', busy: 'One moment...', done: 'Done.', no: 'Not done.', slow: 'No answer yet. It may have been done: look before you say it again.', talk: 'Tap: talk   Double tap: close' },
   zh: { ask: '要这样做吗？', add: '加到待办清单？', tick: '勾掉这一项？', yesAdd: '轻点：添加   点两下：不要', yesTick: '轻点：是   点两下：不要', added: '“{t}”已加到清单', ticked: '“{t}”已勾掉', sample: '示例', yes: '轻点：执行   点两下：不要', read: '下滑：继续看   点两下：不要', removes: '这里无法撤销。', busy: '请稍等……', done: '完成了。', no: '没有执行。', slow: '还没有回应，可能已经执行。再说一次之前请先看看。', talk: '轻点：说话   点两下：关闭' },
