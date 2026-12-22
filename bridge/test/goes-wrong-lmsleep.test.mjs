@@ -74,11 +74,11 @@ test('a model put away or crashed in the middle is said in plain words', async (
 
 /** The glasses page's tools, with a computer that can be asleep and a clock that is moved by hand. */
 function page() {
-  const it = { shown: '', clock: Date.now(), awake: true };
+  const it = { shown: '', clock: Date.now(), awake: true, asks: 0 };
   const due = it.clock + 60000, wire = async (answer) => { if (!it.awake) throw new Error("Can't reach the computer."); return answer; };
   const tools = makeTools({
     draw: (t) => { it.shown = t; }, home: (t) => { it.shown = t || 'HOME'; }, current: () => it.shown, now: () => it.clock, free: () => true,
-    get: () => wire({ reminders: [{ id: 'r', at: due }] }), post: () => wire({ name: 'Tea', text: 'Tea is ready', lang: 'en' }),
+    get: () => { it.asks++; return wire({ reminders: [{ id: 'r', at: due }] }); }, post: () => wire({ name: 'Tea', text: 'Tea is ready', lang: 'en' }),
   });
   it.pass = async (minutes) => { for (let i = 0; i < minutes * 4; i++) { it.clock += 15000; tools.tick(); await new Promise((r) => setImmediate(r)); } };
   return it;
@@ -98,6 +98,16 @@ test('a page opened while the computer sleeps asks for the reminders again when 
   p.awake = false; await p.pass(3);
   p.awake = true; await p.pass(2);
   assert.match(p.shown, /Tea is ready/);
+});
+
+test('once the reminders were fetched, they are not asked for every second', async () => {
+  const p = page();
+  await p.pass(5);
+  assert.equal(p.asks, 1);
+  const q = page();
+  q.awake = false; await q.pass(2);
+  q.awake = true; await q.pass(5);
+  assert.ok(q.asks <= 6, `asked ${q.asks} times`);
 });
 
 test('a reminder that comes late says when it was due', async (t) => {
