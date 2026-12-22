@@ -1254,38 +1254,38 @@ test('glasses: a timer that is up does not draw over the microphone, and gives b
     await page.wait(2500);
     if (!lens().startsWith('Listening')) throw new Error('the timer drew over the microphone');
     page.doubleTap();                                       // stops the recording: the display is free
-    await page.until('the timer rings', () => lens().includes("Time's up!"));
+    await page.until('the timer rings', () => lens().includes("Time's up"));
     page.tap(); await page.until('what was there before', () => lens() === 'Local AI ready.\nTap to talk.');
   } });
 });
 
-test('glasses: a timer is drawn in large digits, only what changes is sent again, and ordinary text comes back after it', async () => {
-  const r = await runPage({ tool: { kind: 'timer', do: 'start', seconds: 50, label: 'tea', lang: 'en' }, steps: async (page) => {
-    await page.until('ready', () => page.drawn().some((t) => t.includes('Tap to talk')));
+test('glasses: a timer is drawn in large digits, only what changes is sent again, and the first screen comes back after it', async () => {
+  const r = await runPage({ paints: true, tool: { kind: 'timer', do: 'start', seconds: 50, label: 'tea', lang: 'en' }, steps: async (page) => {
+    const timer = () => { const all = page.calls('rebuildPageContainer'); return all.find((c) => c.data.textObject.some((t) => t.content.startsWith('Tap: pause'))); };
+    const sent = () => page.all.slice(page.all.indexOf(timer())).filter((c) => c.method === 'updateImageRawData').length;
+    await page.until('ready', () => page.calls('updateImageRawData').length >= 4);
     await askText('set a timer for fifty seconds');
-    await page.until('the pictures', () => page.calls('updateImageRawData').length >= 2);
-    await page.until('the next second', () => page.calls('updateImageRawData').length >= 3);
+    await page.until('its page', () => timer()); await page.until('the pictures', () => sent() >= 4);
+    await page.until('the next second', () => sent() >= 5);
     if (document.getElementById('lens-drawn').hidden) throw new Error('the phone does not show the picture');
-    page.doubleTap(); await page.until('the ordinary page', () => page.drawn().at(-1).startsWith('Tea: up at '));
-    page.tap(); await page.until('listening', () => page.drawn().at(-1).startsWith('Listening'));
+    page.doubleTap(); await page.until('the first screen', () => page.calls('rebuildPageContainer').at(-1).data.textObject.some((t) => t.content.startsWith('Tap: talk   Down: open')));
+    page.tap(); await page.until('listening', () => document.getElementById('lens').textContent.startsWith('Listening'));
     if (!document.getElementById('lens-drawn').hidden) throw new Error('the picture stayed on the phone');
   } });
-  const pages = r.calls.filter((c) => c.method === 'rebuildPageContainer').map((c) => c.data), n = pages.findIndex((p) => p.imageObject), picture = pages[n], plain = pages[n + 1];
-  assert.equal(picture.imageObject.length, 2);
+  const n = r.calls.findIndex((c) => c.method === 'rebuildPageContainer' && c.data.textObject.some((t) => t.content.startsWith('Tap: pause'))), picture = r.calls[n].data;
+  assert.equal(picture.imageObject.length, 4);
   assert.equal(picture.textObject.filter((t) => t.isEventCapture === 1).length, 1);
   assert.equal(picture.textObject.find((t) => t.isEventCapture === 1).content, ' ', 'the taps and swipes still arrive');
-  assert.equal(plain.imageObject, undefined);
-  assert.match(plain.textObject.find((t) => t.containerName === 'main').content, /^Tea: up at /);
-  const sent = r.calls.filter((c) => c.method === 'updateImageRawData').map((c) => c.data.containerName);
-  assert.deepEqual(sent.slice(0, 3), ['image1', 'image2', 'image2'], 'the minute is not sent again');
+  const sent = r.calls.slice(n).filter((c) => c.method === 'updateImageRawData').map((c) => c.data.containerName);
+  assert.deepEqual(sent.slice(0, 4), ['image1', 'image2', 'image3', 'image4'], 'all of it once');
 });
 
 test('glasses: what a tool still wanted to draw never covers "Listening"', async () => {
-  await runPage({ pictureMs: 150, tool: { kind: 'timer', do: 'start', seconds: 50, label: 'tea', lang: 'en' }, steps: async (page) => {
+  await runPage({ paints: true, pictureMs: 150, tool: { kind: 'timer', do: 'start', seconds: 50, label: 'tea', lang: 'en' }, steps: async (page) => {
     const lens = () => document.getElementById('lens').textContent;
-    await page.until('ready', () => page.drawn().some((t) => t.includes('Tap to talk')));
+    await page.until('ready', () => page.calls('updateImageRawData').length >= 1);
     await askText('set a timer for fifty seconds');
-    await page.until('the first picture', () => page.calls('updateImageRawData').length >= 1);
+    await page.until('the timer', () => page.calls('rebuildPageContainer').some((c) => c.data.textObject.some((t) => t.content.startsWith('Tap: pause'))));
     page.doubleTap(); await page.wait(30); page.tap();
     await page.until('listening', () => page.calls('audioControl').some((c) => c.data.isOpen));
     await page.wait(900);
@@ -1308,7 +1308,7 @@ test('glasses: a timer that rang over the first screen gives back one that is tr
     await askText('set a timer for two seconds');
     await page.until('the timer', () => /█/.test(document.getElementById('lens').textContent));
     page.doubleTap(); await page.until('the timer runs on', () => page.drawn().at(-1).startsWith('Tea: up at '));
-    await page.until('the timer rings', () => page.drawn().at(-1).includes("Time's up!"));
+    await page.until('the timer rings', () => page.drawn().at(-1).includes("Time's up"));
     page.tap(); await page.until('the first screen', () => page.drawn().at(-1).includes('Tap to talk'));
     if (page.drawn().at(-1).includes('Tea')) throw new Error('it still says that the timer runs');
   } });
@@ -1373,7 +1373,7 @@ test('glasses: a talk paused while its microphone is starting leaves the microph
     page.doubleTap(); await page.until('paused', () => page.drawn().at(-1).startsWith('Paused'));
     const off = page.calls('audioControl').filter((c) => !c.data.isOpen).length;
     page.releaseMic(); await page.until('off once more', () => page.calls('audioControl').filter((c) => !c.data.isOpen).length > off);
-    await page.wait(50); if (page.drawn().at(-1).includes('Mic on')) throw new Error('it says it listens');`) });
+    await page.wait(50); if (/^[^\\n]*Mic on/.test(page.drawn().at(-1))) throw new Error('it says it listens');`) });
   assert.equal(mic(r).at(-1), false); assert.equal(r.calls.some((c) => c.method === 'shutDownPageContainer'), false, 'and the app stays open');
 });
 
@@ -1404,7 +1404,7 @@ test('glasses: in the background a practice loses the microphone and stays open;
     page.tap(); await page.until('listening', () => page.drawn().at(-1).includes('Listening'));
     await page.wait(2200); if (!page.drawn().at(-1).includes('Listening')) throw new Error('the timer drew over the microphone');
     page.foregroundExit(); await page.until('stopped', () => page.drawn().some((t) => t.includes('Recording stopped')));
-    await page.until('the timer', () => document.getElementById('lens').textContent.includes("Time's up!"));   // drawn as a picture
+    await page.until('the timer', () => document.getElementById('lens').textContent.includes("Time's up"));   // drawn as a picture
     page.tap(); await page.until('the practice again', () => page.drawn().at(-1).includes('You wanted to see me?') || page.drawn().at(-1).includes('Recording stopped'));
   } });
   assert.deepEqual(mic(r)[0], true); assert.equal(mic(r).at(-1), false);

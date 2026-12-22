@@ -362,7 +362,7 @@ test('cards: turn over, know or miss, and what was missed comes back until it is
   const seen = []; for (let i = 0; i < 5; i++) { seen.push(g.screen.split('\n')[2]); g.tools.tap(); g.tools.up(); }
   assert.deepEqual(seen, ['perro', 'pez', 'sol', 'gato', 'pan']);
   assert.match(g.screen, /Done! 4 of 5[\s\S]*> The missed ones again \(1\)[\s\S]*Keep these cards/); assert.equal(g.posts.length, 0, 'nothing is kept by itself');
-  for (let i = 0; i < 3; i++) g.tools.down(); g.tools.tap(); await settle();
+  assert.doesNotMatch(g.screen, /All of them/, 'four lines at most'); for (let i = 0; i < 2; i++) g.tools.down(); g.tools.tap(); await settle();
   assert.deepEqual([g.posts[0][0], g.posts[0][1].missed], ['cards-keep', ['gato']]); assert.match(g.screen, /Kept on the computer/); assert.doesNotMatch(g.screen, /Keep these/);
   g.tools.tap(); assert.match(g.screen, /0\/1 known\n\ngato/);
   g.tools.tap(); g.tools.up(); g.tools.tap(); assert.match(g.screen, /\n\ncat\n/, 'the other way round');

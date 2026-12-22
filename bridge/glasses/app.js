@@ -5,7 +5,7 @@ import { cut, wrap, inLanguage, atTheEnd, twelve, LINE_WIDTH, LINES, STAY, nextL
 import { listenShapes, thinkShapes, voiceWords } from './voice.js';
 import { canPaint, pickOne } from './pick.js';
 
-// The signs of the apps that came with CanUEven; any other shows its first letter.
+// The signs of the apps that came with CanUEven; any other gets a star.
 const SIGNS = { 'day-board': 'sun', 'draw-this': 'pencil', 'focus-tree': 'leaf', 'friend-sky': 'people', habits: 'check', 'last-time': 'drop', 'look-up': 'person', 'meeting-pilot': 'flag', 'mind-reader': 'star', 'next-meeting': 'calendar', promises: 'heart', 'ready-together': 'cup', score: 'plus', 'two-hour-plan': 'list', 'my-week': 'calendar', 'fair-talk': 'speech', 'work-bars': 'clock', 'spin-it': 'bolt', 'three-cards': 'moon' };
 
 const WORDS = {
@@ -184,7 +184,7 @@ export default {
         }
         if (it.mode === 'list') {
           const one = it.apps[it.at], head = one.fun ? t.fun : t.apps;                  // those for work come first; the others say what they are for
-          if (canPaint()) return pickOne({ top: it.note || `${head}   ${it.at + 1}/${it.apps.length}`, icon: SIGNS[one.id], letter: [...one.name][0], name: one.name, about: one.about, at: it.at, of: it.apps.length, bottom: t.open, words: [`${one.name}. ${one.about}`, t.open] });
+          if (canPaint()) return pickOne({ title: it.note || head, count: `${it.at + 1}/${it.apps.length}`, icon: SIGNS[one.id], name: one.name, about: one.about, bottom: t.open, words: [`${one.name}. ${one.about}`, t.open] });
           const rows = LINES - 4 - (it.note ? 1 : 0), from = Math.max(0, Math.min(it.at - 2, it.apps.length - rows)), chosen = it.apps[it.at];
           return [`${head}${it.apps.length > rows ? `   ${it.at + 1}/${it.apps.length}` : ''}`, ...(it.note ? [cut(it.note)] : []),
             ...it.apps.slice(from, from + rows).map((a) => cut(`${a === chosen ? '> ' : '   '}${a.name}`)), ...wrap(chosen.about || ' ', LINE_WIDTH, 2), t.open];

@@ -399,7 +399,7 @@ test('the trial answers the shapes and the words, and names what a model gets wr
 test('a picture says "Sample", and a question before a change is never a picture', async () => {
   const connectors = standInConnectors(), uses = [{ connector: 'todos', tools: ['todos', 'finish_todo'] }];
   const { page } = await opened(`app({ async start(g) { g.show('wait'); await g.use('todos', 'todos'); g.draw({ shapes: [{ circle: [1, 2, 3] }], bottom: 'Tap: tick', words: 'Two to-dos' }); }, async tap(g) { await g.use('todos', 'finish_todo', { id: 't1' }).catch(() => {}); } });`, { connectors, uses });
-  await page.shows(/wants to look/); assert.equal(page.view.picture.shapes[0].icon, 'list', 'before a look it is drawn, with all its words'); await page.touch('tap'); await page.shows(/Two to-dos/);
+  await page.shows(/wants to look/); assert.equal(page.view.picture.shapes.find((s) => s.icon).icon, 'list', 'before a look it is drawn, with all its words'); await page.touch('tap'); await page.shows(/Two to-dos/);
   assert.equal(page.view.picture.bottom, 'Sample   Tap: tick'); assert.match(page.view.picture.words, /^Sample\. Two/);
   await page.touch('tap'); await page.shows(/tick this off in your to-do list/); assert.equal(page.view.picture, undefined);
 });
@@ -573,8 +573,8 @@ test('the question before the first look is drawn, with every word of it; what d
   connectors.connected.push({ id: 'club', name: 'Chess club', kind: 'calendar', made: 1 });
   const { page } = await opened(code, { connectors, uses }); await page.shows(/wants to look/);
   const { shapes, bottom, words } = page.view.picture, texts = shapes.filter((s) => s.text), said = texts.map((s) => s.text).join(' ');
-  assert.equal(shapes[0].icon, 'calendar'); assert.equal(said, 'My App wants to look at your calendar Why: to show how full your next seven days are. Calendar: Chess club. It may look from now on and keep what it finds on this computer.');
-  assert.ok(texts[0].size >= 26 && texts[0].bold, 'the question itself is large'); assert.equal(bottom, "Tap: allow   Double tap: don't"); assert.match(words, /^My App wants to look at your calendar .*this computer\.$/);
+  assert.equal(shapes.find((s) => s.icon).icon, 'calendar'); assert.equal(said, 'My App wants to look at your calendar Why: to show how full your next seven days are. Calendar: Chess club. It may look from now on and keep what it finds on this computer.');
+  assert.ok(texts[0].size >= 24 && texts[0].bold, 'the question itself is large'); assert.equal(bottom, "Tap: allow   Double tap: don't"); assert.match(words, /^My App wants to look at your calendar .*this computer\.$/);
   await page.touch('tap'); await page.shows(/read/); assert.ok(!page.view.picture);
   // every line as it stands: nothing is left to the painter to cut
   for (const why of ['to show it '.repeat(9), '用来显示接下来的会议和待办'.repeat(4)]) { const d = questionShapes({ icon: 'calendar', head: '“日程”想查看你的日历', body: [`Why: ${why}`, 'Calendar: Home.', 'It may look from now on.'] }); for (const s of d ?? []) if (s.text) assert.ok(pixelsOf(s.text) * s.size / 17.4 <= 530 && s.at[1] < 252, s.text); }

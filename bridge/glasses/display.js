@@ -45,7 +45,7 @@ export function makePictures({ bridge, page, longestMs = 6000, restMs = 60000 })
       layout = '';
       const ok = await within(bridge().rebuildPageContainer({
         ...plain, containerTotalNum: plain.textObject.length + texts.length + images.length,
-        textObject: [...plain.textObject, ...texts.map((t) => ({ ...box(t), content: t.text || ' ', isEventCapture: 0, ...(t.dim ? { textColor: 2 } : {}) }))],
+        textObject: [...plain.textObject, ...texts.map((t) => ({ ...box(t), content: t.text || ' ', isEventCapture: 0, ...(t.dim ? { textColor: 1 } : {}) }))],
         imageObject: images.map(box),
       }));
       if (!ok) return false;
@@ -53,7 +53,7 @@ export function makePictures({ bridge, page, longestMs = 6000, restMs = 60000 })
     }
     said = String(screen.words);
     for (const [i, t] of texts.entries()) {
-      if (t.text === shown[i]) continue;
+      if (t.text === shown[i] || t.under) continue;
       if (!await within(bridge().textContainerUpgrade({ containerID: t.containerID, containerName: t.containerName, content: t.text || ' ' }))) return false;
       shown[i] = t.text;
     }

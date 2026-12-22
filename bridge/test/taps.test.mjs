@@ -106,8 +106,8 @@ test("tools: what else a tap did is taken back for Even's menu: a tick, a quiz a
 test('glasses: a timer that rings while the app is away stays on the display, and what it covered does not say "Listening"', async () => {
   const r = await runPage({ tool: TIMER(2), steps: opened(async (page, { last }) => {
     page.doubleTap(); await page.until('the first screen', () => last().endsWith('Tap to talk.')); page.tap(); await page.until('listening', () => last().startsWith('Listening'));
-    page.foregroundExit(); await page.until('the alarm', () => last().includes("Time's up!")); page.foregroundEnter(); await page.wait(100);
-    if (!last().includes("Time's up!")) throw new Error('covered by: ' + last());
+    page.foregroundExit(); await page.until('the alarm', () => last().includes("Time's up")); page.foregroundEnter(); await page.wait(100);
+    if (!last().includes("Time's up")) throw new Error('covered by: ' + last());
     page.tap(); await page.until('what was there before', () => last() === 'Recording stopped.\nTap to talk.');
   }) });
   assert.equal(r.elements.st.textContent, 'Recording stopped. Tap to talk.');
@@ -228,8 +228,8 @@ test("glasses: a timer that rings while the microphone is going off is not cover
     ['page.doubleTap()', '', 'Local AI ready.']]) {
     const steps = opened(`async (page, { last }) => {
       page.doubleTap(); await page.until('the first screen', () => last().endsWith('Tap to talk.')); await page.wait(1000); page.tap(); await page.until('listening', () => last().startsWith('Listening'));
-      ${away}; await page.until('the alarm', () => last().includes("Time's up!")); await page.wait(1800);
-      if (!last().includes("Time's up!")) throw new Error('covered by: ' + last());
+      ${away}; await page.until('the alarm', () => last().includes("Time's up")); await page.wait(1800);
+      if (!last().includes("Time's up")) throw new Error('covered by: ' + last());
       if (!document.getElementById('st').textContent.includes(${JSON.stringify(says)})) throw new Error('the phone says: ' + document.getElementById('st').textContent);
       page.tap(); await page.until('what was there before', () => last() === '${back}\\nTap to talk.');
     }`);
@@ -239,8 +239,8 @@ test("glasses: a timer that rings while the microphone is going off is not cover
   for (const [ends, says] of [['page.foregroundEnter()', 'Recording stopped'], ['page.letGo()', 'too short']]) {
     pages.push(runPage({ tool: TIMER(2), offDelayMs: 2500, steps: opened(`async (page, { last }) => {
       page.doubleTap(); await page.until('the first screen', () => last().endsWith('Tap to talk.')); await page.wait(1000); page.hold(); await page.until('listening', () => last().startsWith('Listening'));
-      ${ends}; await page.until('the alarm', () => last().includes("Time's up!")); await page.wait(1800);
-      if (!last().includes("Time's up!")) throw new Error('covered by: ' + last());
+      ${ends}; await page.until('the alarm', () => last().includes("Time's up")); await page.wait(1800);
+      if (!last().includes("Time's up")) throw new Error('covered by: ' + last());
       if (!document.getElementById('st').textContent.includes('${says}')) throw new Error('the phone says: ' + document.getElementById('st').textContent);
     }`) }));
   }
@@ -392,8 +392,8 @@ test('tools: a hold answers the question of a decision; under the finished list 
 test('glasses: an alarm whose screen was lost is not drawn again over the answer once it was stopped', async () => {
   const r = await runPage({ tool: TIMER(2), steps: scene(`async (page, { last, asks, says }) => {
     await asks(null); await says('Paris is it.'); let lose = 1;
-    page.draw = async (c) => { if (c.includes("Time's up!") && lose-- > 0) { await page.wait(400); return false; } return true; };
-    await says("Time's up!"); await page.wait(150); page.tap(); await page.wait(1500);
+    page.draw = async (c) => { if (c.includes("Time's up") && lose-- > 0) { await page.wait(400); return false; } return true; };
+    await says("Time's up"); await page.wait(150); page.tap(); await page.wait(1500);
   }`) });
   assert.match(drawn(r).at(-1), /Paris is it\./);
 });
@@ -473,8 +473,8 @@ test('glasses: "Shorter" over a running timer, an alarm or breathing: the messag
   await Promise.all([
     runPage({ tool: BREATHE, steps: stays('Breathe in', 2700, 4500, /breaths left/, 2500) }),
     runPage({ tool: TIMER(50), steps: stays('Tea', 2700, 4500, /^Tea/) }),
-    runPage({ tool: TIMER(1), steps: stays("Time's up!", 2700, 4500, /Time's up!/) }),
-    runPage({ tool: TIMER(1), steps: stays('Tea', 0, 2500, /Time's up!/) }),
+    runPage({ tool: TIMER(1), steps: stays("Time's up", 2700, 4500, /Time's up/) }),
+    runPage({ tool: TIMER(1), steps: stays('Tea', 0, 2500, /Time's up/) }),
   ]);
 });
 

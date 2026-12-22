@@ -103,7 +103,13 @@ test('to-dos: read by code; adding one waits for a tap, and is done once', async
   const { reply, tool } = await say('Add call mum to my to-do list', ctx);
   assert.match(reply, /^Do this\?\nSample: Add to the to-do list\ntext: Call mum/);
   assert.deepEqual([tool.kind, tool.connector, tool.lines], ['connect', 'Sample', ['text: Call mum']]);
+  assert.deepEqual([tool.todo, tool.sample], [{ do: 'add', text: 'Call mum' }, true], 'only its words are sent, so the glasses can ask it as a sentence');
   assert.ok(!(await all()).includes('Call mum'));
+  // ticking one off sends its number: the name is looked up for the sentence, and the number is shown with it
+  const list = (await c.call('example', 'todos')).data.todos, off = (await say('In Sample, tick off the oat milk', request(d, { replies: [`finish_todo\nid: ${list[0].id}`] }))).tool;
+  assert.deepEqual([off.todo, off.lines], [{ do: 'tick', text: list[0].text }, [`id: ${list[0].id}`]]); feature.phone['POST connect-no'](ctx, { body: { id: off.id } });
+  // an appointment is no to-do: the general question, with every field
+  const other = (await say('In Sample, book dinner at seven', request(d, { replies: ['add_event\ntitle: Dinner\nstart: 2026-12-24T19:00'] }))).tool; assert.equal(other?.todo, undefined); assert.ok(other.lines.length >= 2);
   const tap = (id) => feature.phone['POST connect-yes'](ctx, { body: { id } });
   assert.deepEqual(await Promise.all([tap(tool.id), tap(tool.id)]), [{ ok: true }, { ok: true }]);
   assert.equal((await all()).filter((x) => x === 'Call mum').length, 1);

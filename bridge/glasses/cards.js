@@ -1,20 +1,22 @@
 // Flash cards: tap to turn one over, then swipe up if it was known and down if not. A card that
 // was missed comes back a few cards later, until it is known. They are forgotten with the page
 // unless the wearer picks "Keep these cards" (features/cards.mjs).
-import { cut, wrap, inLanguage, LINE_WIDTH } from './text.js';
+import { cut, wrap, wrapDots, inLanguage, LINE_WIDTH, LINES } from './text.js';
+import { cardScene, scoreScene } from './scenes.js';
+import { canPaint } from './pick.js';
 import { makeMenu, MENU_KEYS, spaced } from './menu.js';
 
 const WORDS = {
   en: {
-    known: 'known', turn: 'Tap: turn over', keys: 'Up: I knew it   Down: not yet', done: 'Done! {n} of {all} at the first go.', missed: 'The missed ones again', all: 'All of them again', swap: 'The other way round', keep: 'Keep these cards', close: 'Close',
+    known: 'known', turn: 'Tap: turn over   Double tap: close', keys: 'Up: I knew it   Down: not yet', done: 'Done! {n} of {all} at the first go.', missed: 'The missed ones again', all: 'All of them again', swap: 'The other way round', keep: 'Keep these cards', close: 'Close',
     kept: 'Kept on the computer. Say "practise my cards".', early: 'Nothing is due today. A round for fun:', fewer: 'The AI wrote {n} good ones out of {all}.', keeping: 'Keeping them...', ai: 'The AI wrote these and can be wrong.',
   },
   zh: {
-    known: '已会', turn: '轻点：翻面', keys: '上滑：我会   下滑：还不会', done: '完成！{all} 张里一次答对 {n} 张。', missed: '再练没答对的', all: '全部再来一遍', swap: '反过来练', keep: '保存这些卡片', close: '关闭',
+    known: '已会', turn: '轻点：翻面   点两下：关闭', keys: '上滑：我知道   下滑：还不会', done: '完成！{all} 张里一次答对 {n} 张。', missed: '再练没答对的', all: '全部再来一遍', swap: '反过来练', keep: '保存这些卡片', close: '关闭',
     kept: '已保存在电脑上。可以说“复习我的卡片”。', early: '今天没有到期的卡片，随便练练：', fewer: 'AI 写出了 {n} 张，共要 {all} 张。', keeping: '正在保存……', ai: '内容由 AI 编写，可能有错。',
   },
   'zh-Hant': {
-    known: '已會', turn: '輕點：翻面', keys: '上滑：我會   下滑：還不會', done: '完成！{all} 張裡一次答對 {n} 張。', missed: '再練沒答對的', all: '全部再來一遍', swap: '反過來練', keep: '儲存這些卡片', close: '關閉',
+    known: '已會', turn: '輕點：翻面   點兩下：關閉', keys: '上滑：我知道   下滑：還不會', done: '完成！{all} 張裡一次答對 {n} 張。', missed: '再練沒答對的', all: '全部再來一遍', swap: '反過來練', keep: '儲存這些卡片', close: '關閉',
     kept: '已儲存在電腦上。可以說「複習我的卡片」。', early: '今天沒有到期的卡片，隨便練練：', fewer: 'AI 寫出了 {n} 張，共要 {all} 張。', keeping: '正在儲存……', ai: '內容由 AI 編寫，可能有錯。',
   },
 };
@@ -35,7 +37,7 @@ export default {
       c.first ??= missed.map((i) => c.cards[i][0]);
       c.menu = makeMenu([
         missed.length ? { text: `${t.missed} (${missed.length})`, do: () => round(missed) } : null,
-        { text: t.swap, do: () => round(every, { swapped: !c.swapped }) }, { text: t.all, do: () => round(every) },
+        { text: t.swap, do: () => round(every, { swapped: !c.swapped }) }, missed.length && c.keep && !c.id ? null : { text: t.all, do: () => round(every) },      // four lines at most
         c.keep && !c.id ? { text: t.keep, do: keep } : null, { text: t.close, do: () => { c = null; leave(); } },
       ]);
     }
@@ -72,11 +74,19 @@ export default {
     const drop = () => { c = null; };
     function screen() {
       const t = w();
-      if (c.menu) return [cut(t.done.replace('{n}', c.score).replace('{all}', c.all)), ...(c.say ? wrap(c.say, LINE_WIDTH, 2) : c.keep && !c.id ? [t.ai] : []), ...c.menu.lines(), inLanguage(MENU_KEYS, c.lang)];
+      const paint = canPaint();
+      if (c.menu) {
+        const done = t.done.replace('{n}', c.score).replace('{all}', c.all), more = c.say || (c.keep && !c.id ? t.ai : '');
+        const words = [cut(done), ...(more ? wrap(more, LINE_WIDTH, 2) : []), ...c.menu.lines(), inLanguage(MENU_KEYS, c.lang)];
+        return paint ? scoreScene({ title: c.title, score: c.score, of: c.all, keys: words.at(-1), words, lines: [...wrapDots(more || done, 318, 2), '', ...c.menu.lines()] }) : words;
+      }
       const count = `   ${c.known}/${c.all} ${t.known}`, card = c.cards[c.queue[0]], [front, back] = c.swapped ? [card[1], card[0]] : card;
       const head = cut(c.title, LINE_WIDTH - count.length - (c.lang === 'en' ? 0 : 2)) + count;
-      if (!c.turned) return [head, ...(c.note && !c.known && !c.missed.length ? [cut(c.note)] : []), '', ...wrap(front, LINE_WIDTH, 3), '', t.turn];
-      return [head, ...(c.mark ? [] : ['']), ...wrap(front, LINE_WIDTH, 2), '', ...wrap(back, LINE_WIDTH, 3), ...(c.mark ? [c.mark] : []), t.keys];
+      const note = c.note && !c.known && !c.missed.length ? c.note : '', drawn = (more, words) => (paint && cardScene({ title: c.title, count: `${c.known}/${c.all}`, asked: front, words: spaced(words), ...more })) || words;
+      if (!c.turned) return drawn({ note: c.mark || note, keys: t.turn, page: 'front' }, [head, ...(note ? [cut(note)] : []), '', ...wrap(front, LINE_WIDTH, 3), '', t.turn]);
+      // all of the answer: the empty lines are the first to go
+      const asked = wrap(front, LINE_WIDTH, 2), room = LINES - 2 - asked.length - (c.mark ? 1 : 0), said = wrap(back, LINE_WIDTH, room), free = room - said.length;
+      return drawn({ answer: back, note: c.mark, keys: t.keys, page: 'back' }, [head, ...(free > 1 ? [''] : []), ...asked, ...(free ? [''] : []), ...said, ...(c.mark ? [c.mark] : []), t.keys]);
     }
     return {
       take(tool) {
@@ -84,7 +94,7 @@ export default {
         round(c.cards.map((_, i) => i));
         return open();
       },
-      screen: () => spaced(screen()),
+      screen: () => { const s = screen(); return Array.isArray(s) ? spaced(s) : s; },
       tap() { turnedIn = null; if (c.menu) c.menu.tap(); else { c.turned = !c.turned; turnedIn = c; } },
       untap() { if (c && turnedIn === c) c.turned = !c.turned; },
       up() { if (c.menu) c.menu.up(); else answered(true); },

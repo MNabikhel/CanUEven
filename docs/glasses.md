@@ -42,6 +42,11 @@ The first screen, listening, lists, steps, a quiz, Help and your apps are drawn 
 glasses take no pictures, the same comes in words. Times are written the way your phone writes them,
 with 12 or 24 hours.
 
+Every drawn screen is made of the same few parts: one large thing, a line or two in a quiet green, and the
+touches in the lowest line. A ring or a bar is how much is left or done, never decoration. Bright is what
+counts now. There are only three steps of light, and nobody has tried them on real glasses yet: in Even's
+simulator the quiet words were easy to read, and the empty part of a ring could just be seen, as it should.
+
 The microphone stops by itself after 30 seconds. A talk, captions and listening along
 run longer, only after a tap, and the display says so all the while. Taking the glasses off
 stops a recording. The glasses have no speaker, so nothing makes a sound.
@@ -90,7 +95,8 @@ CanUEven itself.
 ## More about some of them
 
 **Timers.** A timer runs on while you do other things, takes the display when time is up, and
-blinks. Heard wrong? Say "No, I said fifty minutes" and the right one takes its place. "Remind
+its ring blinks. A swipe up puts a minute on; with one timer a swipe down takes one off, with several it
+shows them all. Heard wrong? Say "No, I said fifty minutes" and the right one takes its place. "Remind
 me at three to call home" is a timer too: it is up the next time your phone's clock shows three,
 at most twelve hours ahead. The glasses make no sound, so they cannot wake you: use an alarm on your
 phone. The phone has to stay unlocked with the page open, so do not rely on a timer or a reminder
@@ -123,7 +129,9 @@ several voices at once come out badly. What others say is never sent to a cloud 
 
 **Speak without notes.** Write points or a whole script on **My things**, under **Talks**.
 Points tick themselves off as you say them; a script moves along with your voice. A double
-tap pauses, so you cannot lose your notes. **Rehearse** gives a short report at the end. The
+tap pauses, so you cannot lose your notes; a second one, a moment later, leaves, and the talk waits on the
+first screen. Going on is a tap on **Go on (Mic on)** or **Go on (Mic off)**, and only that tap switches the
+microphone on again. **Rehearse** gives a short report at the end. The
 microphone is on for two hours at most, and the display says "Mic on".
 
 **Remember that.** Off until you press **Switch on** beside **Notes** on **My things** and tick **Keep what I ask it to keep**. The
