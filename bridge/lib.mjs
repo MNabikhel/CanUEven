@@ -824,7 +824,7 @@ export function cleanReply(message, { question = '', script = 'simplified', less
  *  called as text arrives. Resolves to a message object like a non-streamed reply. */
 export async function readChatStream(body, onProgress) {
   const decoder = new TextDecoder();
-  let buffer = '', content = '', reasoning = '', finish = '', errorNext = false, usage = null;
+  let buffer = '', content = '', reasoning = '', finish = '', done = false, errorNext = false, usage = null;
   const calls = [];                          // tool requests, which arrive in pieces: [{ id, name, arguments }]
   // An error the server sends in place of the rest of the reply: thrown, so that half an
   // answer is not shown as if it were the whole of it. said is the server's own words.
@@ -836,6 +836,7 @@ export async function readChatStream(body, onProgress) {
     if (/^event:\s*error\s*$/.test(l)) { errorNext = true; return; }
     if (!l.startsWith('data:')) return;
     const data = l.slice(5).trim();
+    done ||= data === '[DONE]';
     if (!data || data === '[DONE]') return;
     let parsed;
     try { parsed = JSON.parse(data); } catch {
@@ -870,7 +871,7 @@ export async function readChatStream(body, onProgress) {
   }
   line(buffer.trimEnd());
   const asked = calls.filter((c) => c?.name);
-  return { content, reasoning_content: reasoning, ...(asked.length ? { tool_calls: asked } : {}), ...(finish === 'length' ? { stopped: 'length' } : {}), ...(usage ? { usage } : {}) };
+  return { content, reasoning_content: reasoning, ...(asked.length ? { tool_calls: asked } : {}), ...(finish === 'length' ? { stopped: 'length' } : {}), ...(!done && !finish && (content || reasoning) ? { cut: true } : {}), ...(usage ? { usage } : {}) };
 }
 
 /** This PC's addresses on its networks, with the name and hardware address (mac) of each connection. */

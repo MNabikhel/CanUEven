@@ -84,3 +84,8 @@ test('an error page or "too many" from OpenAI: its words are not the page or the
     assert.doesNotMatch(await said(makeProvider(env('openai')).ask(question)), TECHNICAL, how);
   }
 });
+
+test('an answer that ends without saying it is finished is not shown as the whole answer', async () => {
+  service = 'asked:cut';
+  assert.match(await said(makeProvider(env('openai')).ask({ ...question, onProgress: () => {} })), /stopped in the middle/);
+});
