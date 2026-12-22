@@ -67,3 +67,55 @@ remember with "Remember what I say" stays too; "delete my memory" or My things d
 In the table of files: `bridge/kept/memory/` | What you said, while "Remember what I say" is on | My things.
 In "What was tested, and what was not": the memory was checked with stand-ins for the model and speech; no real model,
 glasses or speech.
+
+## State when the work stopped (2026-12-22, about 22:40 UTC)
+
+The main chat stopped all lanes because the weekly limit was reached. The lane is **not finished**.
+
+### Done and pushed
+
+The store, finding, asking and forgetting, the switch, the addresses for the computer's screens, the screen under
+My things, memory for apps, English, Chinese and Traditional wording (commits up to 05ca83d). One helper lived a made-up
+week with it; the thirteen faults that found are fixed. `builder/check.mjs` `readProblems` has one added line, so that
+the builder accepts an app that asks for `memory` (it is CanUEven's own, not a connected service).
+
+### Tried
+
+With stand-ins, in groups of test files that passed at the time: the memory tests, kept, touch, server, assistant,
+screens, voice, glassapps, builder, apps and start-files. A question with 20,000 remembered lines took about 52 ms.
+
+### Not tried
+
+The full `npm test`; the merge with `claude/lane-assistant`; GitHub's runs; a real model, real services, speech,
+glasses, the simulator, a phone, Windows, a Mac.
+
+### Open
+
+1. **Merge `claude/lane-assistant` (which has the development branch).** Not done. It conflicts in `builder/prompt.mjs`,
+   `glassapps/runner.mjs`, `glassapps/store.mjs`, `glasses/traditional.js`, `panel/settings-words.js`, `server.mjs`.
+   Keep both sides: `MEMORY_PART` after `HEARS_PART`; the runner's new `visitAsk` and `box` argument beside the memory
+   words; a memory permission is never dropped as a gone source; `allowed()` keeps `memory: true`; the newer import
+   from `features/speech.mjs`; make `traditional.js` again with `node test/make-traditional.mjs`.
+2. **The leak review was stopped before it reported.** Nobody has finished trying to get something out of the memory.
+3. **Faults found by lane-promises** (its checks: `bridge/test/promises-memory.test.mjs` on `claude/lane-promises`,
+   d27c814; 8 are marked todo). Reported by that lane, not confirmed here. Worst first:
+   - Secrets that are written down: "the wifi key is X", "the wifi is BlueHorse99", "my pwd is X", "the alarm is 4471",
+     "the key safe is 4471", "my unlock pattern is 2580", a code or card number spoken as words or written with dots,
+     a social security number, tokens, recovery words, and Chinese forms (暗码, 开门按, 取款的数字, 保险柜, 解锁图案,
+     卡背面三个数字).
+   - Notes from "Remember that ..." reach a cloud model when a question fits and the cloud tick is set, secrets
+     included.
+   - A deleted line stays inside the stored answer of a later line that quoted it.
+   - "Delete all" while a question is being answered: that line is written afterwards.
+   - A question asked while memory was off is kept if the yes comes before the answer ends.
+   - "Don't save this, ...", "This is off the record, ...", "Don't remember that ..." are kept.
+   - "Forget about X", "Erase everything you know about me", "Delete all my data", 忘掉关于厨房的事, 别记了 are kept as
+     lines and delete nothing.
+   - With only unreadable lines left, "delete my memory" says nothing is remembered and the text stays on disk.
+4. **Other known gaps.** An app is kept from storing only whole remembered lines, not parts or rewordings. Lines an app
+   shows are not held back on a connection that is not encrypted. The `own:memory` tick under "What the assistant may
+   use" has no screen. lane-promises saw no screen calling `pc/memory-ask`; the Home card is on `claude/lane-firstday`
+   (`panel/memory-ask.js`), so it appears only once the two are joined.
+
+Until 3 is fixed, the words above for `docs/security.md` promise more than the code does, above all about passwords,
+codes and card numbers.
