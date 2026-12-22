@@ -6,7 +6,7 @@ const WORDS = {
     hint: 'Who owes you what? Like:\n"Sam owes me the budget by Thursday"', deaf: 'I did not hear anything.', again: 'Tap to try again.', unclear: 'I could not tell who owes what.', like: 'Like: "Sam owes me the budget"', heard: 'Heard: "{t}"', keysAgain: 'Tap: talk again   Swipe: back',
     chase: 'Chase {n}', keysHand: 'Tap: new kite   Swipe: pick one', keysKite: 'Tap: it arrived   Swipe: next', more: '+{n} more',
     reeling: 'Reeling in...', arrived: 'Arrived!', flew: 'flew {n} days', flewOne: 'flew 1 day', flewNone: 'here the same day', left: '{n} still flying', clear: 'The sky is clear', keysIn: 'Tap: the sky   Down: fly it again',
-    fresh: 'New kite', already: 'Already flying', keysNew: 'Tap: the sky   Down: take it back', nothing: 'No kite for that', full: '20 kites fill the sky.', fullMore: 'Reel one in first.', keysBack: 'Tap: the sky',
+    fresh: 'New kite', already: 'Already flying', moved: 'New day', keysNew: 'Tap: the sky   Down: take it back', nothing: 'No kite for that', full: '20 kites fill the sky.', fullMore: 'Reel one in first.', keysBack: 'Tap: the sky',
     late: '{n} days late', lateOne: '1 day late', today: 'due today', tomorrow: 'due tomorrow', due: 'due {d}', since: 'waiting {n} days', sinceOne: 'waiting 1 day', sinceNone: 'since today',
     week: 'Sun Mon Tue Wed Thu Fri Sat'.split(' '), months: 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' '), colon: ': ', remind: '{n} owes you: {t}', others: ' (and {m} more)',
     demo: [['Sam', 'budget'], ['Priya', 'photos'], ['Leo', 'keys'], ['Mum', 'recipe']],
@@ -16,7 +16,7 @@ const WORDS = {
     hint: '谁欠你什么？比如：\n“小王周四前要给我预算”', deaf: '什么也没听到。', again: '轻点再试一次。', unclear: '没听出是谁欠什么。', like: '比如：“小王欠我一份预算”', heard: '听到的是：“{t}”', keysAgain: '轻点：再说一次   滑动：返回',
     chase: '先催{n}', keysHand: '轻点：放新风筝   滑动：挑一只', keysKite: '轻点：收到了   滑动：下一只', more: '还有{n}只',
     reeling: '收线中……', arrived: '收到啦！', flew: '飞了{n}天', flewOne: '飞了1天', flewNone: '当天就到了', left: '还有{n}只在飞', clear: '天上没有风筝了', keysIn: '轻点：看天空   下滑：放回去',
-    fresh: '新风筝', already: '已经在飞了', keysNew: '轻点：看天空   下滑：撤回', nothing: '没有这只风筝', full: '天上已有20只风筝。', fullMore: '请先收回一只。', keysBack: '轻点：看天空',
+    fresh: '新风筝', already: '已经在飞了', moved: '改了日期', keysNew: '轻点：看天空   下滑：撤回', nothing: '没有这只风筝', full: '天上已有20只风筝。', fullMore: '请先收回一只。', keysBack: '轻点：看天空',
     late: '晚了{n}天', lateOne: '晚了1天', today: '今天到期', tomorrow: '明天到期', due: '{d}到期', since: '等了{n}天', sinceOne: '等了1天', sinceNone: '今天记下',
     week: ['周日', '周一', '周二', '周三', '周四', '周五', '周六'], months: [], colon: '：', remind: '{n}欠你：{t}', others: '（还有{m}件）',
     demo: [['小王', '预算'], ['小李', '照片'], ['阿强', '钥匙'], ['妈妈', '菜谱']],
@@ -219,14 +219,16 @@ function kite(look, x, y, scale, tilt, line, fill) {
   ][look];
   return { group: [...tails, { area: HULLS[look], fill, line, width: 3 }, ...sticks], at: [round(x), round(y)], turn: tilt, scale: Math.round(scale * SIZES[look] * 100) / 100 };
 }
-/** A string that climbs steeply and then runs out to its kite, clear of the words below; a late one has knots. */
+/** A string that runs out low, above the words, and climbs to its kite from below: names stand above the kites, so no
+ *  string crosses one. A late one has knots. */
 function string(x, y, line, knots, width = 2) {
-  const mx = HX + (x - HX) * 0.3, my = y + (HY - y) * 0.3;
-  const out = [{ path: [HX, HY, round(mx), round(my), round(x), round(y)], smooth: true, line, width }];
-  if (knots) { const kx = mx, ky = my; out.push({ path: [kx - 16, ky + 4, kx + 8, ky - 12, kx + 10, ky + 8, kx - 8, ky - 9, kx + 18, ky - 2].map(round), smooth: true, line: 15, width: 2 }); }
+  const at = (t, a, b, c, d) => (1 - t) ** 3 * a + 3 * (1 - t) ** 2 * t * b + 3 * (1 - t) * t ** 2 * c + t ** 3 * d;
+  const point = (t) => [at(t, HX, HX + (x - HX) * 0.15, x, x), at(t, HY, 165, 170, y)];
+  const out = [{ path: Array.from({ length: 21 }, (_, i) => point(i / 20)).flat().map(round), line, width }];
+  if (knots) { const [kx, ky] = point(0.35); out.push({ path: [kx - 16, ky + 4, kx + 8, ky - 12, kx + 10, ky + 8, kx - 8, ky - 9, kx + 18, ky - 2].map(round), smooth: true, line: 15, width: 2 }); }
   return out;
 }
-const sparks = (x, y) => [[-36, -30, -28, -22], [-42, -6, -32, -6], [30, -34, 36, -42], [36, -16, 46, -20]].map(([a, b, c, d]) => ({ path: [x + a, y + b, x + c, y + d].map(round), line: 15, width: 3 }));
+const sparks = (x, y) => [[-36, -10, -28, -8], [-42, 8, -32, 8], [30, -10, 38, -14], [34, 8, 44, 8]].map(([a, b, c, d]) => ({ path: [x + a, y + b, x + c, y + d].map(round), line: 15, width: 3 }));
 /** The hand that holds them all: a spool on a stick, in a fist. */
 const hand = (l) => [{ path: [16, 250, 30, 241], line: 8, width: 12 }, { circle: [HX, HY, 15], line: l, width: 3, fill: 0 }, { circle: [HX, HY, 6], line: l, width: 2, fill: 3 }, { path: [HX - 17, HY - 12, HX + 17, HY + 12], line: l, width: 3 }];
 const wind = [[[150, 20, 186, 14, 222, 20], 0], [[16, 96, 46, 90, 70, 96], 1], [[492, 168, 524, 162, 556, 168], 2]].map(([p]) => ({ path: p, smooth: true, line: 4, width: 2 }));
@@ -242,7 +244,7 @@ function places(list, now) {
   // kites waited for equally long hang in steps, the oldest highest: nothing comes lower than the words allow
   const up = (k) => {
     const same = list.filter((o) => height(o, now) === height(k, now)).sort((a, b) => a.made - b.made), gap = Math.min(22, 62 / Math.max(1, same.length - 1));
-    const y = 112 - (64 * height(k, now)) / top, from = Math.min(112 - gap * (same.length - 1), Math.max(48, y - (gap * (same.length - 1)) / 2));
+    const y = 136 - (60 * height(k, now)) / top, from = Math.min(136 - gap * (same.length - 1), Math.max(76, y - (gap * (same.length - 1)) / 2));
     return from + gap * same.indexOf(k);
   };
   return new Map(row.map((k, i) => [k, [row.length > 1 ? 306 - (step * (row.length - 1)) / 2 + step * i : 350, up(k)]]));
@@ -250,17 +252,17 @@ function places(list, now) {
 /** The whole sky. chosen: the kite in the hand, or null. dim: the one that is shown elsewhere. */
 function sky(list, chosen, now, skip = null) {
   const first = list.slice(0, SHOWN), shown = chosen && !first.includes(chosen) ? [...first.slice(0, SHOWN - 1), chosen] : first, place = places(shown, now);
-  const order = [...shown].sort((a, b) => (a === chosen) - (b === chosen)), shapes = [...wind];
+  const order = [...shown].sort((a, b) => (a === chosen) - (b === chosen)), shapes = [...wind], tags = [];
   for (const k of order) if (k !== skip) { const [x, y] = place.get(k); shapes.push(...string(x, y, k === chosen ? 15 : 5, lateBy(k, now) > 0, k === chosen ? 3 : 2)); }
   for (const k of order) {
     if (k === skip) continue;
-    const [x, y] = place.get(k), late = lateBy(k, now) > 0, mine = k === chosen, name = cut(k.name, mine ? 11 : shown.length > 4 ? 6 : 8), wideTag = Math.min(128, wide(name) * 11 + 14);
+    const [x, y] = place.get(k), late = lateBy(k, now) > 0, mine = k === chosen, name = cut(k.name, mine ? 11 : shown.length > 4 ? 6 : 8), wideTag = Math.min(150, wide(name) * 12 + 18);
     shapes.push(kite(k.look, x, y, mine ? 1.2 : 0.9, late ? -28 : 16, mine ? 15 : late ? 13 : 8, mine ? 4 : late ? 2 : 1));
     if (late) shapes.push(...sparks(x, y));
-    const ty = round(y + (mine ? 52 : 44));
-    shapes.push({ box: [round(x - wideTag / 2), ty - 13, wideTag, 26], round: 8, fill: mine ? 3 : 0, line: mine ? 15 : 4, width: 2 }, T(name, round(x), ty, 20, { align: 'center', light: mine || late ? 15 : 9, bold: mine }));
+    const ty = round(y - (mine ? 57 : 46));
+    tags.push({ box: [round(x - wideTag / 2), ty - 13, wideTag, 26], round: 8, fill: mine ? 3 : 0, line: mine ? 15 : 4, width: 2 }, T(name, round(x), ty, 20, { align: 'center', light: mine || late ? 15 : 9, bold: mine }));
   }
-  return { shapes: [...shapes, ...hand(chosen ? 15 : 11)], place };
+  return { shapes: [...shapes, ...tags, ...hand(chosen ? 15 : 11)], place };       // names last: no kite covers one
 }
 function put(g, { words, bottom }, shapes) {
   const [first, ...body] = words.split('\n'), top = cut(first, 40); // one line, however long the name
@@ -282,7 +284,7 @@ function draw(g) {
     return put(g, { words: [head, sub, extra].filter(Boolean).join('\n'), bottom: w.keysAgain }, [...wind, { path: [HX, HY, 120, 236, 196, 214, 262, 226], smooth: true, line: 8, width: 2 }, kite(0, 306, 208, 1, 108, 8, 1), ...hand(12),
       T(head, 288, 52, 36, { align: 'center', bold: true, room: 544, lines: 2 }), T(sub, 288, 118, 24, { align: 'center', room: 544, lines: 2 }), ...(extra ? [T(extra, 288, 158, 20, { align: 'center', light: 8, room: 544 })] : [])]);
   }
-  if (view === 'new') return put(g, { words: `${note}\n${line(one, now)}`, bottom: w.keysNew }, card(one, one.name, one.what, when(one, now), note));
+  if (view === 'new') return put(g, { words: `${note}\n${line(one, now)}`, bottom: note === w.fresh ? w.keysNew : w.keysBack }, card(one, one.name, one.what, when(one, now), note));
   if (view === 'in') {
     const a = age(one, now), flew = a > 1 ? say(w.flew, { n: a }) : a ? w.flewOne : w.flewNone, rest = kites.length ? say(w.left, { n: kites.length }) : w.clear;
     if (frame === 0) {                                                                       // on its way down the string
@@ -296,7 +298,7 @@ function draw(g) {
   if (!kites.length) {
     const demo = w.demo.map(([name, what], i) => ({ name, what, look: i, made: plus(now, [-3, -1, -5, 0][i]), due: i ? 0 : plus(now, -1) }));
     const { shapes } = sky(demo, null, now);
-    return put(g, { words: `${w.title}\n${w.sayLike}\n${w.eg}`, bottom: w.keysEmpty }, [...shapes, T(w.example, 560, 22, 20, { align: 'right', light: 9, bold: true }), T(w.sayLike, 560, 206, 24, { align: 'right', bold: true }), T(w.eg, 560, 236, 20, { align: 'right', light: 11, room: 470 })]);
+    return put(g, { words: `${w.title}\n${w.sayLike}\n${w.eg}`, bottom: w.keysEmpty }, [...shapes, T(w.example, 82, 236, 20, { light: 9, bold: true }), T(w.sayLike, 560, 206, 24, { align: 'right', bold: true }), T(w.eg, 560, 236, 20, { align: 'right', light: 11, room: 470 })]);
   }
   const chosen = at >= 0 ? list[at] : null, lead = chosen ?? list[0], { shapes } = sky(list, chosen, now), hidden = kites.length - Math.min(kites.length, SHOWN);
   const head = chosen ? chosen.name : say(w.chase, { n: list[0].name }), told = `${cut(lead.what, 22)}, ${when(lead, now)}`;
@@ -312,7 +314,12 @@ function take(g, said) {
     if (!had) return false;
     one = had; kites = kites.filter((k) => k !== had); view = 'in'; frame = 1; since = now; keep(g); return true;
   }
-  if (had) { one = had; if (said.due) had.due = said.due; note = w.already; } else {
+  // already up: nothing is written unless the day changed, so no way back is offered for nothing
+  if (had) {
+    one = had; view = 'new';
+    if (!said.due || said.due === had.due) note = w.already; else { had.due = said.due; note = w.moved; keep(g); }
+    return true;
+  } else {
     if (kites.length >= MOST) { tell(w.full, w.fullMore); return true; }
     const made = said.since ? now - days(said.since, now) * DAY_MS : now;
     one = { name: said.name, what: said.what, made, due: said.due, look: freeLook() }; kites.push(one); note = w.fresh;

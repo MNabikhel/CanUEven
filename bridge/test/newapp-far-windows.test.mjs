@@ -101,3 +101,22 @@ test('when they cannot talk it says large who is asleep, with no zero before the
   }
   await everyScreen((a, which) => assert.ok(!a.screen.shapes.some((s) => /\b0\d ?m/.test(s.text ?? '')), which));
 });
+
+test('no screen, reply or words are left with a gap unfilled', async () => {
+  for (const lang of ['en', 'zh']) for (const city of ['Tokyo', 'London', 'Sydney', 'San Francisco']) for (const at of HOURS) {
+    const words = [];
+    const a = open('far-windows', { lang, at: new Date(at), kept: { city } }); await a.start(); words.push(a.text);
+    await a.many('up', 7); words.push(a.text); await a.many('down', 14); words.push(a.text);
+    let app; new Function('app', codeOf('far-windows'))((x) => { app = x; });
+    words.push(app.said({ lang, now: () => new Date(at), time: (t) => `${t.getHours()}:00`, load: (k, o) => o, draw() {} }, '', { ask: true, text: lang === 'en' ? city : '东京' }));
+    for (const t of words) assert.doesNotMatch(t, /\{\w*\}/, `${lang} ${city} ${at}`);
+  }
+  // 7:28 in Tokyo, asked from New York
+  const a = open('far-windows', { at: new Date('2026-12-22T22:28:00Z'), kept: { city: 'Tokyo' } }); await a.start();
+  assert.match(a.text, /They're asleep\. Both awake in/);
+});
+
+test('every line it listens for can arrive: the time of a city is answered by the clock before it', () => {
+  const { hears } = aboutOf('far-windows');
+  for (const { say } of [...hears.en, ...hears.zh]) assert.doesNotMatch(say, /time|几点/, say);
+});

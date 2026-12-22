@@ -113,7 +113,7 @@ test('the words have their own room: no name tag and no string reaches into them
       const a = open('paper-kites', { at, kept }); await a.start(); for (let i = 0; i < swipes; i += 1) await a.down();
       for (const [, y, , h] of tagsOf(a)) assert.ok(y + h <= 190, `a tag down to ${y + h}`);
       // a string is down to the words' height only near the hand
-      for (const s of a.screen.shapes.filter((x) => x.path?.length === 6 && x.path[0] === 46)) assert.ok(s.path[2] < 200 && s.path[3] <= 165, String(s.path));
+      for (const s of a.screen.shapes.filter((x) => x.path && x.path[0] === 46 && x.path[1] === 230)) s.path.forEach((v, i) => { if (i % 2 && v > 186) assert.ok(s.path[i - 1] < 220, String(s.path)); });
     }
   }
 });
@@ -124,4 +124,43 @@ test('on the first day the kites are told apart by shape, size and height', asyn
   const kites = a.screen.shapes.filter((s) => s.group);
   assert.equal(new Set(kites.map((k) => JSON.stringify(k.group))).size, 3); assert.equal(new Set(kites.map((k) => k.scale)).size, 3);
   const ys = kites.map((k) => k.at[1]).sort((x, y) => x - y); assert.ok(ys[1] - ys[0] >= 12 && ys[2] - ys[1] >= 12, String(ys));
+});
+
+test('a kite that is already up: nothing is written, so there is nothing to undo or take back', async () => {
+  const kept = { kites: some() }, saves = [];
+  let read;
+  vm.runInNewContext(codeOf('paper-kites'), { app: (x) => { read = x; }, setTimeout, Date });
+  const g = { lang: 'en', now: () => new Date(at), save: (k) => saves.push(k), load: (k, o) => structuredClone(kept[k] ?? o), draw() {}, remind: () => saves.push('remind') };
+  assert.equal(read.said(g, 'Sam owes me the budget', { ask: false }), true); assert.deepEqual(saves, []);
+  for (const [lang, words, shown, bottom] of [['en', 'Sam owes me the budget', /Already flying/, 'Tap: the sky'], ['zh', '小王欠我预算', /已经在飞/, '轻点：看天空']]) {
+    const a = open('paper-kites', { lang, at, says: [words], kept: { kites: [kite(lang === 'en' ? 'Sam' : '小王', lang === 'en' ? 'budget' : '预算', 2)] } });
+    await a.start(); await a.tap(); assert.match(a.text, shown); assert.equal(a.screen.bottom, bottom);
+  }
+});
+
+test('a new day for a kite that is up is said as that', async () => {
+  const a = open('paper-kites', { at, says: ['Sam owes me the budget by Friday'], kept: { kites: [kite('Sam', 'budget', 2)] } });
+  await a.start(); await a.tap(); assert.match(a.text, /New day[\s\S]*Sam: budget, due Fri/); assert.equal(a.kept.kites.length, 1); assert.equal(a.screen.bottom, 'Tap: the sky');
+});
+
+/** Does the line from a to b touch the box? */
+function touches([ax, ay], [bx, by], [x, y, w, h]) {
+  for (let i = 0; i <= 200; i += 1) { const px = ax + ((bx - ax) * i) / 200, py = ay + ((by - ay) * i) / 200; if (px >= x && px <= x + w && py >= y && py <= y + h) return true; }
+  return false;
+}
+test('no string crosses a name, and no kite covers one, however many kites', async () => {
+  const many = (n) => Array.from({ length: n }, (_, i) => kite(['Sam', 'Priya', 'Grandmother', 'Leo'][i % 4] + (i > 3 ? i : ''), `thing ${i}`, (i * 7) % 11, i % 3 ? 0 : day(2026, 12, 18 + (i % 9))));
+  for (const kept of [{}, ...[1, 2, 3, 4, 5, 6, 7, 12, 20].map((n) => ({ kites: many(n) })), { kites: [kite('Sam', 'a', 0), kite('Priya', 'b', 9), kite('Tom', 'c', 1), kite('Ana', 'd', 30)] }]) {
+    for (let swipes = 0; swipes < 8; swipes += 1) {
+      const a = open('paper-kites', { at, kept: structuredClone(kept) }); await a.start(); await a.many('down', swipes);
+      // the faint arcs are wind, far behind the names
+      const lines = a.screen.shapes.filter((s) => s.path?.[0] === 46 && s.path[1] === 230);
+      const last = a.screen.shapes.findLastIndex((s) => s.group);
+      assert.ok(a.screen.shapes.every((s, i) => !s.box || i > last));
+      for (const box of tagsOf(a)) {
+        assert.ok(box[1] >= 0);
+        for (const s of lines) for (let i = 0; i + 3 < s.path.length; i += 2) assert.ok(!touches(s.path.slice(i, i + 2), s.path.slice(i + 2, i + 4), box), `${kept.kites?.length ?? 0} kites, ${swipes}: ${s.path} over ${box}`);
+      }
+    }
+  }
 });

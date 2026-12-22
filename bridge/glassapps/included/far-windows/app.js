@@ -189,7 +189,7 @@ function span(zone, at) {
 }
 
 // ---- the picture
-const fill = (s, o) => s.replace(/\{(\w)\}/g, (_, k) => o[k]);
+const fill = (s, o) => s.replace(/\{(\w+)\}/g, (_, k) => o[k]);
 let w = EN, there = CITIES[13], example = true, slid = 0, note = '', busy = false, shown = '';
 const long = (min) => fill(min < 60 ? w.min : min % 60 ? w.part : w.hour, { h: Math.floor(min / 60), m: min % 60 });
 const nameOf = (c) => (w === EN ? c.en : c.zh.replace(/市$/, '') || c.zh);
