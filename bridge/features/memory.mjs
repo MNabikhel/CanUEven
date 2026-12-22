@@ -69,7 +69,9 @@ function describes(said, name) {
   return new RegExp(`\\b${n}(?:'s\\b|\\s+(?:is|was|works|lives|has)\\b)|\\b(?:my|our) (?:[\\p{L}-]+,? ){1,2}${n}\\b|\\b${n}, my\\b`, 'iu').test(said);
 }
 const unreadable = (folder) => { try { return damaged(folder); } catch { return 0; } };
-const usable = (ctx) => settings(ctx.folder).on && mayUse(ctx.folder)('own:memory');
+// "off means off": switched off for the assistant, nothing here reads the memory or quotes it. Taking away still works.
+const allowed = (ctx) => mayUse(ctx.folder)('own:memory');
+const usable = (ctx) => settings(ctx.folder).on && allowed(ctx);
 
 function shownTool(lines) {
   return { kind: 'kept', do: 'show', items: lines.map((l) => ({ id: l.id.startsWith('note:') ? l.id.slice(5) : `mem:${l.id}`, at: l.at, text: l.said })) };
@@ -83,9 +85,9 @@ function answerWith(lines, ctx, head = []) {
 async function ask(ctx, lines, what) {
   const say = wordsFor(ctx.zh);
   const head = what.all ? say.forgetAll(what.count) : say.forgetHead(lines.length);
-  const list = what.all ? [] : lines.slice(0, 5).map((l) => lineText(l, ctx));
+  const list = what.all || !allowed(ctx) ? [] : lines.slice(0, 5).map((l) => lineText(l, ctx));
   const id = offerForget(what);
-  const text = await ctx.script(what.all ? head : [...list, ...(lines.length > 5 ? [say.more(lines.length - 5)] : [])].join('\n'));
+  const text = await ctx.script(what.all ? head : list.length ? [...list, ...(lines.length > 5 ? [say.more(lines.length - 5)] : [])].join('\n') : head);
   return { reply: [head, ...list, say.tap].join('\n\n'), tool: { kind: 'kept', do: 'forget', items: [{ id, at: lines.at(-1)?.at ?? Date.now(), text }] } };
 }
 
@@ -157,6 +159,7 @@ export default {
       if (asked.loose && !search(together(ctx.folder), { about: asked.about }).length) return null;
       return on || any ? asked : null;
     }
+    if (!allowed(ctx) && (asked.do === 'count' || (asked.do !== 'who' && asked.sure))) return any ? { do: 'shut' } : null;
     if (asked.do === 'count') return on ? asked : any ? { do: 'off' } : null;
     if (asked.do !== 'who' && asked.sure && any && (ctx.cfg.workIq || !on)) return { do: ctx.cfg.workIq ? 'workiq' : 'off' };
     if (!on || ctx.cfg.workIq) return null;
@@ -180,6 +183,7 @@ export default {
     if (asked.do === 'start') return done({ reply: say.start });
     if (asked.do === 'stop') { setSettings(folder, { on: false }); return done({ reply: say.stopped }); }
     if (asked.do === 'off') return done({ reply: say.offNow });
+    if (asked.do === 'shut') return done({ reply: say.off });
     if (asked.do === 'workiq') return done({ reply: say.workIq });
     // with Work IQ on nothing remembered is shown, also not to ask what to forget
     if (ctx.cfg.workIq && (asked.do === 'forgetLast' || asked.do === 'forget')) return done({ reply: say.workIq });
@@ -194,7 +198,7 @@ export default {
       if (kept.length) dropKept(folder, kept);
       clearShown();
       ctx.clearTalk?.();
-      return done({ reply: say.gone(short(meant[0].said, 60)) });
+      return done({ reply: say.gone(allowed(ctx) ? short(meant[0].said, 60) : '...') });
     }
     if (asked.do === 'forgetAll') {
       const count = linesOf(folder).length + unreadable(folder);     // a damaged line holds words too

@@ -17,7 +17,7 @@ export function mayTellModel(cfg, folder) {
   return modelHere(cfg) || (Boolean(cfg.provider.cloud) && cloudMemory(folder) === cfg.provider.name);
 }
 /** Is anything being remembered now? */
-export const remembering = (cfg, folder) => !cfg?.workIq && settings(folder).on;
+export const remembering = (cfg, folder) => !cfg?.workIq && settings(folder).on && mayUse(folder)('own:memory');      // off under "What the assistant may use" means off
 
 const AGAIN_MS = 2 * 60000;
 

@@ -12,6 +12,9 @@
 - My things: search, see by day, delete a line, a day or everything, keep for 30 days, a year (usual) or until deleted.
 - An app can ask for lines about the subjects its about.json names, after a tap (`glassapps/api.md`).
 
+- With Memory switched off under "What the assistant may use", nothing said or typed adds to it, reads it or quotes it;
+  "forget ..." still works.
+
 ## Design
 
 - `bridge/kept/memory/` (`settings.json`, `lines-YYYY-MM.jsonl`), code in `bridge/memory/`. Notes ("remember that ...")
@@ -107,3 +110,10 @@ against a model that obeys it.
 
 One line outside this lane's files matters to the joiner: `builder/check.mjs` `readProblems` lets an app ask for
 `memory`, which is CanUEven's own and not a connected service.
+
+### Checks that depend on the clock
+
+After "off means off" the full `npm test` was run with `TZ=Asia/Tokyo`: 2795 passed, 2 failed. Those two
+(`showcase.test.mjs`: "Look Up: by day ..." and "The evening of the wearer ...") pass here in UTC. Near midnight UTC,
+`builder.test.mjs` "drawn screens: the four examples ..." and `connectors.test.mjs` "nothing is connected ..." fail
+with or without the memory's changes, and pass in the Tokyo run. None of the four is in the memory's code.

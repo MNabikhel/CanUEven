@@ -220,3 +220,17 @@ test('an ordinary question is not noticeably slower with 20,000 lines, and a yea
   t.diagnostic(`${ms.toFixed(0)} ms for a question`);
   assert.ok(ms < 500, `${ms} ms`);
 });
+
+test('switched off under "What the assistant may use": nothing said reads it, adds to it or names it; forgetting still works', async (t) => {
+  const { setUse } = await import('../assistant/allowed.mjs');
+  const w = await watched(t, { marks: ['Ginsterweg'], before: (dir) => { const k = path.join(dir, 'kept'); store.setSettings(k, { on: true }); store.add(k, { said: 'My shoes are 43, the Ginsterweg pair' }); setUse(k, 'own:memory', false); } });
+  const onDisk = () => store.all(path.join(w.dir, 'kept')).map((l) => l.said);
+  await w.ask('My boat is called Heidekraut');
+  assert.equal(onDisk().length, 1, 'nothing added');
+  for (const s of ['What did I say about my shoes?', 'What do you remember?', 'What size should I buy?']) assert.equal(String((await w.ask(s)).reply).includes('Ginsterweg'), false, s);
+  assert.equal(w.model.got('Ginsterweg'), false);
+  const offer = await w.ask('Forget what I said about shoes');
+  assert.equal(JSON.stringify(offer).includes('Ginsterweg'), false, offer.reply);
+  assert.equal((await w.post('do/kept-forget', { id: offer.tool.items[0].id }, { headers: { 'Content-Type': 'application/json' } })).status, 200);
+  assert.deepEqual(onDisk(), []);
+});
