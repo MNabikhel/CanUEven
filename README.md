@@ -16,7 +16,8 @@ Mandarin.
 | "Make me an app that counts my push-ups" | The AI writes the app, and it draws its own screens |
 | "I just watered the plants", later "When did I last water the plants?" | The app Last Time notes it, with no model |
 | "Start captions", "Interpret Spanish" | What people say, as text, or a talk in two languages. Ask them first |
-| "What is on my calendar today?" | After you connect your calendar |
+| "What is on my calendar today?", "When can we meet?" | After you [connect your calendar](docs/connect.md) |
+| "Brief me on Priya" | The next date, to-dos, notes and papers with that name, word for word, without the AI |
 
 Ask **"What can you do?"** for the rest, or read [everything the glasses can do](docs/glasses.md).
 The AI can be wrong, a small model more often. Do not rely on it for medicine, contracts or an emergency.
