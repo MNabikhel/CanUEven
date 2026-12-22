@@ -3,12 +3,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { makeTools } from '../glasses/index.js';
 import { calendarDriver } from '../connectors/calendar.mjs';
 import { makeConnectors } from '../connectors/index.mjs';
 import { fakeCalendar } from './fixtures/connect-servers.mjs';
+import { openAiCompatible } from '../providers.mjs';
 
 const HOUR = 3600000;
 /** The tools of the glasses with a clock that can be moved. */
@@ -73,4 +75,18 @@ test('a clock set back does not lock an app out of a connector for as long as th
   await assert.rejects(ask(), { code: 'too-many' });
   now -= HOUR;
   await ask();
+});
+
+test('a clock set back: a status of the model service is asked again, not repeated for as long as the jump', async (t) => {
+  let works = false, now = Date.UTC(2027, 0, 15, 12);
+  const web = http.createServer((req, res) => { res.writeHead(works ? 200 : 500, { 'Content-Type': 'application/json' }); res.end(works ? '{"id":"m"}' : '{}'); });
+  await new Promise((ok) => web.listen(0, '127.0.0.1', ok));
+  t.after(() => { web.closeAllConnections(); web.close(); });
+  t.mock.method(Date, 'now', () => now);
+  const service = openAiCompatible({ name: 'Service', cloud: true, url: `http://127.0.0.1:${web.address().port}/v1`, apiKey: 'made-up', wanted: 'm', maxTokens: 100 });
+  await assert.rejects(service.model());
+  works = true;
+  await assert.rejects(service.model(), 'a failure is remembered for a moment');
+  now -= HOUR;
+  assert.equal((await service.model()).id, 'm');
 });

@@ -75,8 +75,9 @@ async function asFits({ history, needs = 0, onProgress, plain }, ask) {
 function remembered(check, { okMs = MINUTE, failMs = 30000 } = {}) {
   let value = null, error = null, at = 0, pending = null;
   return async ({ retry = false } = {}) => {
-    if (value && Date.now() - at < okMs) return value;
-    if (!retry && error && Date.now() - at < failMs) throw error;
+    const age = Math.abs(Date.now() - at);                                 // the computer's clock can be set back
+    if (value && age < okMs) return value;
+    if (!retry && error && age < failMs) throw error;
     pending ??= (async () => {
       try { value = await check(); error = null; return value; }
       catch (e) { value = null; error = e; throw e; }
