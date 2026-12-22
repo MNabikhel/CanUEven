@@ -139,7 +139,7 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
   function pictureOf(a, later, cls = 'shot') {
     const s = a.included ? sampleOf(a.id) : a.preview?.[0], lines = typeof s === 'string' ? a.preview : s?.lines;     // as they were kept before there were pictures: the lines of one screen
     const chinese = a.included ? zh() : a.lang?.startsWith('zh');
-    if (!s?.shapes) { const pre = make('pre', { className: `${cls} words`.trim(), textContent: lines?.join('\n') ?? '' }); if (chinese) pre.lang = 'zh'; return pre; }
+    if (!s?.shapes) { const pre = make('pre', { className: `${cls} words${!cls && lines?.length <= 4 ? ' few' : ''}`.trim(), textContent: lines?.join('\n') ?? '' }); if (chinese) pre.lang = 'zh'; return pre; }
     const canvas = make('canvas', { className: cls }); if (chinese) canvas.lang = a.included ? lang : 'zh';
     later.push(() => paintOn(canvas, { shapes: s.shapes, bottom: cls ? '' : s.bottom }, { asSeen: true }));
     return canvas;

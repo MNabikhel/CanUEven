@@ -224,7 +224,9 @@
   #app-now .stage { margin: 0; } #app-ideas { margin: 8px 0 -4px; } :is(#app-now, #app-one) h2, :is(#app-now, #app-one) h3, .card .title b, #app-name, #player-name { overflow-wrap: anywhere; }
   .job h3 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
   .shot.words { margin: 0; font: 400 clamp(9px, 1.1vw, 14px)/1.45 var(--font); white-space: pre-wrap; overflow: hidden; padding: 6% 7%; overflow-wrap: anywhere; }
-  .lens .shot.words { height: 100%; font-size: 18px; border-radius: 0; }
+  .lens .words { margin: 0; height: 100%; padding: 24px 28px; font: 400 20px/30px var(--display); white-space: pre-wrap; overflow: hidden; overflow-wrap: anywhere; }
+  .lens .words.few { font-size: 28px; line-height: 40px; }      /* a few lines stand as large as in the design */
+  @media (max-width: 800px) { .lens .words.few { font-size: 20px; line-height: 30px; } .lens .words { padding: 16px 20px; } }
   #app-back-row { margin: -32px 0 0; }
   #app-end { margin-top: 20px; display: grid; gap: 12px; justify-items: start; } #app-end .facts { display: block; } #app-end .in > * + * { margin-top: 8px; }
   #app-display .field, #app-display #try-home { display: none; } #app-display.words #glasses .field, #app-part .field { display: flex; }

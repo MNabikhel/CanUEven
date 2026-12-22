@@ -470,6 +470,14 @@ test('a game for this computer that CanUEven was closed during is said to have s
   assert.equal(notes['app-note'], 'CanUEven was closed meanwhile, so the build stopped. Your wish is in the field again.');
 });
 
+test('an app that is ready and draws nothing shows its words inside the display, not against its edge', () => ownScreen(async ({ own, pc, $, words }) => {
+  await own.refresh(); await own.build('count my laps');
+  pc.jobs = []; pc.apps = [{ id: 'push', name: 'Laps', about: 'Counts', uses: [], allowed: [], preview: [{ lines: ['Laps', '12'] }] }]; await own.refresh();
+  const all = (e) => [e, ...(e.kids ?? []).flatMap((k) => (typeof k === 'string' ? [] : all(k)))], lens = all($('app-now')).find((e) => e.className === 'lens');
+  assert.match(words($('app-now')), /Laps is ready/); assert.equal(lens.kids[0].className, 'words few');
+  assert.match(panel, /\.lens \.words \{[^}]*padding: 24px 28px;/);
+}));
+
 test('a second failure of the same build is drawn anew: what is said is why it failed now', () => ownScreen(async ({ own, pc, $, words }) => {
   const failed = (kind, why) => [{ id: 'push', name: 'push-ups', request: 'push-ups', state: 'failed', kind, why }];
   pc.jobs = failed('cannot', 'No camera.'); await own.refresh(); assert.match(words($('app-now')), /This app cannot be built\.[\s\S]*No camera\./);
