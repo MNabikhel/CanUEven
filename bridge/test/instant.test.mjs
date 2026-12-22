@@ -124,3 +124,9 @@ test('on the computer the same: there at once, marked as made without AI; a chan
   assert.equal((await page('pc/own-apps-change', { id: r.id, request: 'add Mia' })).made, true);
   assert.doesNotMatch(out, /push-ups|Anna|Mia|俯卧撑/);
 });
+
+test('"undo that" stays in an app made at once', async () => {
+  const r = await page('ask-text', { text: 'make me an app that counts my squats' }); await page('ask-text', { text: 'goal 30' });
+  const u = await page('ask-text', { text: 'undo that' }); assert.deepEqual([u.tool?.do, u.tool?.app.id], ['run', r.tool.app.id], u.reply); assert.match(u.reply, /as it was/);
+  assert.equal(r.tool.said, 'counts my squats');
+});

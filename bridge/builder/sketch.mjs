@@ -43,7 +43,9 @@ const LONGEST = 2000, MOST_LINES = 40;      // letters in a line; lines looked a
 const BEFORE = 20000;                       // letters that may stand before the block: after that none comes
 const BEGINS = /^[\s*#>-]*SKETCH[\s*]*[:：][\s*]*$/i, ENDS = /^[\s*#>-]*END[\s*.]*$/i;
 /** The code begins: nothing after it is a sketch. The marks of a code block can be taken off already (tidyForGlasses). */
-const CODE = /^\s*(?:```[ \t]*(?:js|javascript|jsx|mjs)\b|app\s*\(|(?:const|let|var|function|class|async function)\s)/;
+const CODE = /^\s*(?:```[ \t]*(?:js|javascript|jsx|mjs)\b|app\s*\(|(?:const|let|var)\s+(?:[\w$]+\s*=|[[{])|(?:async\s+)?function\b[^(]*\(|class\s+[\w$]+[^\n]*\{)/;
+/** The marks that open the code, with the sketch behind them: the two change places. */
+const INSIDE = /^([ \t]*```[ \t]*(?:js|javascript|jsx|mjs)[ \t]*\r?\n)(\s*SKETCH[ \t]*[:：][ \t]*\r?\n(?:[ \t]*[{\[].*\r?\n)*[ \t]*END[ \t]*\r?\n)/m;
 
 const leaves = (shapes) => shapes.reduce((n, s) => n + (s.group ? leaves(s.group) : 1), 0);
 /** The shape on one line, cleaned, or null. */
@@ -67,7 +69,7 @@ function joined(shapes, one) {
 /** A whole reply without its sketch, for the reader of the app: marks of a code block around the sketch would be taken for
  *  those of the code. Only lines that can be nothing else go, and none from where the code begins. */
 export function withoutSketch(reply) {
-  const lines = reply.split('\n'), from = lines.findIndex((l) => l.length < LONGEST && (BEGINS.test(l) || CODE.test(l)));
+  const lines = reply.replace(INSIDE, '$2$1').split('\n'), from = lines.findIndex((l) => l.length < LONGEST && (BEGINS.test(l) || CODE.test(l)));
   if (from < 0 || CODE.test(lines[from])) return reply;
   const marks = (l) => /^\s*```[ \t]*(?:json\w*)?\s*$/i.test(l ?? ''), shape = (l) => l !== undefined && /^\s*(?:$|[{}[\]"])/.test(l), around = marks(lines[from - 1]);
   let to = from + 1, open = around;

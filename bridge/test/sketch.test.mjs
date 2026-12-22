@@ -237,3 +237,22 @@ test('the screen Apps asks for the shapes only when their number has changed', a
     jobs = [{ ...jobs[0], sketch: 0, step: 'waiting' }]; await own.refresh(); await wait(); assert.equal(box().hidden, true);
   } finally { globalThis.document = was; globalThis.getComputedStyle = style; }
 });
+
+test('a sketch written inside the marks of the code is taken out, and words that start like code are not code', () => {
+  const plain = readReply(`${HEAD}USES: a | b | to see\n${FENCED}`);
+  assert.deepEqual(readReply(`${HEAD}USES: a | b | to see\n\`\`\`js\n${block()}${CODE}\n\`\`\``), plain);
+  assert.equal(sketchFrom(`${HEAD}let me draw it first:\nclass of tea: green\n${block()}${FENCED}`).length, 3);
+});
+
+test('a change said while an app was made is gone after ten minutes and with a new conversation; "$&" in it stays as said', async () => {
+  let t = 1e6; const make = async () => { const w = workshop([[HALF, whole()]], { now: () => t }), { id } = w.maker.begin('a tea timer'); await w.writes(); w.maker.later(id, 'make it $& blue', 'en'); await w.next(); await w.settled(id); return { w, id }; };
+  const a = await make(); assert.equal(a.w.maker.news(a.id).then, 'make it $& blue'); t += 11 * 60000; assert.equal(a.w.maker.news(a.id).then, ''); assert.equal(a.w.maker.waits(), 0); assert.throws(() => a.w.maker.goOn(a.id));
+  const b = await make(); b.w.maker.forget('idle'); assert.equal(b.w.maker.waits(), 1, 'only time ran out'); b.w.maker.forget('new'); assert.equal(b.w.maker.waits(), 0);
+  const clock = { now: 1e6 }, c = workshop([[HALF, whole()]], { now: () => clock.now }), g = glasses(c, clock); await g.say('make me an app that times my tea'); await c.writes(); await g.pass(4);
+  const cid = c.maker.jobs()[0].id; c.maker.later(cid, 'make it $& blue', 'en'); await c.next(); await c.settled(cid); await g.pass(6); assert.ok(wordsOf(g.shows()).includes('Then: make it $& blue'));
+});
+
+test('"what do you know about me?" names a waiting change also while another app is made', async () => {
+  const w = workshop([[HALF, whole()], [HEAD, whole()]]), { id } = w.maker.begin('a tea timer'); await w.writes(); w.maker.later(id, 'make it blue', 'en'); await w.next(); await w.settled(id);
+  w.maker.begin('a book list'); await w.writes(); assert.match(builder.held({ maker: w.maker }).en, /being built[^]*a change you asked for/);
+});

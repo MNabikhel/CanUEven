@@ -191,7 +191,7 @@ export default {
       asking = false;
     }
     /** The change that was said while it was made: for a moment then, and as long as the ready app waits for a tap. */
-    const noted = (s) => (s.then && (s.state === 'ready' || now() - s.thenAt < NOTED) ? w(s.lang).then.replace('{t}', s.then) : '');
+    const noted = (s) => (s.then && (s.state === 'ready' || now() - s.thenAt < NOTED) ? w(s.lang).then.replace('{t}', () => s.then) : '');
     const readyKeys = (s, t) => (s.then ? t.thenKeys : s.hint && s.first?.shapes ? t.hintKeys : t.openKeys);
     const unsaid = (s) => { if (s.then) post('builder-then', { id: s.id, off: true }).catch(() => {}); };
     return {

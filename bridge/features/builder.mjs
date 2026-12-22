@@ -37,10 +37,13 @@ const FIRST_FEW = 3;                       // own apps that are ready with "To c
 const offers = new Map();                  // ticket -> { wish, lang, until }: nothing is built before the tap
 let passOn = '';                           // a sentence the wearer sends on to the AI: it is not offered a second time
 const words = (ctx) => WORDS[ctx.lang] ?? WORDS.en;
+// what stands on the app's first picture: what it should do, without "make me an app that", which would push the end off
+const ASKING = /^(?:please )?(?:(?:make|build|create)(?: me)? )?(?:an? )?(?:(?:small |little |simple )?app(?: that| which| to)? )?|^(?:请|帮我|给我)?做一?个(?:小)?/i;
+const heard = (said) => (String(said).replace(ASKING, '').trim() || String(said)).slice(0, 120);
 /** An app that needed no model opens at once. said: the wearer's words, for a moment on its first picture. */
 async function opened(made, ctx, said) {
   const { tool } = await glassapps.run({ do: 'open', app: { id: made.id, name: made.name } }, ctx);
-  return { reply: words(ctx)[made.change ? 'changedAtOnce' : 'atOnce'](made.name), tool: { ...tool, said: String(said).slice(0, 120) } };
+  return { reply: words(ctx)[made.change ? 'changedAtOnce' : 'atOnce'](made.name), tool: { ...tool, said: heard(said) } };
 }
 
 export default {
@@ -96,8 +99,9 @@ export default {
   held({ maker }, why) {
     const jobs = maker?.jobs() ?? [], all = jobs.length, n = (state) => jobs.filter((j) => j.state === state).length, asks = n('asking'), builds = n('building'), failed = n('failed');
     if (!all) return maker?.waits?.() ? { en: 'In memory: a change you asked for, for an app that is ready.', zh: '内存里：你想对一个做好的应用做的修改。', memory: true } : null;
-    const en = [asks && `${asks} waiting for your answer`, builds && `${builds} being built`, failed && `${failed} that did not work`].filter(Boolean).join(', ');
-    const zh = [asks && `${asks} 个在等你回答`, builds && `${builds} 个正在制作`, failed && `${failed} 个没有做成`].filter(Boolean).join('，');
+    const waits = maker.waits?.() ?? 0;
+    const en = [asks && `${asks} waiting for your answer`, builds && `${builds} being built`, failed && `${failed} that did not work`, waits && 'and a change you asked for'].filter(Boolean).join(', ');
+    const zh = [asks && `${asks} 个在等你回答`, builds && `${builds} 个正在制作`, failed && `${failed} 个没有做成`, waits && '还有你想做的一处修改'].filter(Boolean).join('，');
     return { en: `In memory: what you asked for in ${all === 1 ? 'an app' : `${all} apps`} (${en}).`, zh: `内存里：你想要的 ${all} 个应用（${zh}）。`, memory: true,
       ...(why === 'everything' ? { gone: { en: builds ? 'The app being built is stopped, and what you asked for is gone.' : 'What you asked for in an app that is not finished is gone.', zh: builds ? '正在制作的应用已停止，你的要求也清除了。' : '没有做完的应用，你的要求也清除了。' } } : {}) };
   },
@@ -135,6 +139,7 @@ export default {
       if (asked.undo || asked.redo) {
         maker[asked.undo ? 'undo' : 'redo'](asked.id);
         const called = maker.names().find((a) => a.id === asked.id)?.name ?? name, text = w[asked.undo ? 'undone' : 'redone'](called);     // the change may have given it another name
+        if (glassApps(ctx).store.get(asked.id).recipe) return { reply: text, tool: (await glassapps.run({ do: 'open', app: { id: asked.id, name: called } }, ctx)).tool };   // there at once: stay in the app
         return { reply: text, tool: { kind: 'builder', do: 'changed', id: asked.id, name: called, text } };
       }
       if (asked.unclear) return { reply: w.what(name) };

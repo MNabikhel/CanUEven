@@ -42,7 +42,6 @@ app({
     if (left === 0) shapes.push({ text: w.today, at: [16, 84], size: 96, bold: true, light: 15, room: 420 }, { icon: 'flag', at: [508, 84], size: 96, light: 15, width: 6 });
     else shapes.push({ text: count, at: [16, 84], size: 96, bold: true, light: 15 }, { text: unit, at: [beside, 102], size: 36, light: 15, room: 560 - beside });
     shapes.push({ text: name, at: [16, 160], size: large ? 36 : 24, bold: true, light: 15, room: ROOM, lines: large ? 1 : 2 });
-    shapes.push({ text: date, at: [16, 199], size: 24, light: 4, room: ROOM });
 
     const weeks = Math.floor(left / 7), days = left % 7, way = left > 0 && weeks <= MOST_WEEKS;
     if (way) {
@@ -50,6 +49,9 @@ app({
       for (let i = 0; i < weeks + days; i++) { const x = 526 - i * 8.7, tall = i < weeks; shapes.push({ path: [x, tall ? 226 : 238, x, 246], line: 4, width: 3 }); }
     }
     const inWeeks = way && weeks ? [many(w.weeks, weeks), ...(days ? [many(w.days, days)] : [])].join(w.and) : '';
+    // the strokes are said in words too, beside the date
+    const under = inWeeks && lengthOf(`${date}   ${inWeeks}`, 24) <= ROOM ? `${date}   ${inWeeks}` : date;
+    shapes.push({ text: under, at: [16, 199], size: 24, light: 4, room: ROOM });
     g.draw({ shapes, words: `${name}: ${left === 0 ? w.today : `${count}${w.week ? '' : ' '}${unit}`}\n${date}${inWeeks ? `, ${inWeeks}` : ''}` });
   },
 });

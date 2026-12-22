@@ -172,6 +172,7 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
    *  undone changes. Finished apps stay. A new conversation: what is said next is no answer to a question from before. */
   function forget(why) {
     if (why === 'everything') { for (const id of [...jobs.keys()]) drop(id); done.clear(); undone.clear(); }
+    else if (why !== 'idle') for (const d of done.values()) d.then = null;
     if (why === 'everything' || why === 'new') waiting = { id: '', until: 0 };
   }
   const modelFor = (job) => goesTo(job, whoBuilds(job, builder()));
@@ -263,13 +264,16 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
   }
   /** yes: that change is started now. Otherwise it is forgotten. */
   function goOn(id, yes = true) {
-    const d = done.get(id), then = d?.then;
+    const d = done.get(id), then = changeOf(d);
     if (!yes) { if (d) d.then = null; return null; }
     if (!then) throw fail('There is no change waiting for this app.', 409);
     return begin(then.text, { id, lang: then.lang, from: 'glasses' });
   }
 
   // why, not error: the pages take an answer with "error" in it for a request that failed
+  const WAITS = 10 * 60000;                // docs/security.md: what waits for a tap waits ten minutes
+  /** The change that waits for this ready app, or null. */
+  const changeOf = (d) => { if (d?.then && now() - d.at > WAITS) d.then = null; return d?.then ?? null; };
   const view = (job) => ({ id: job.id, name: job.name || job.wish, request: job.wish, state: job.state, step: job.step, round: job.round, written: job.written, thinking: job.thinking, change: job.change,
     question: job.question, open: Boolean(job.open), why: job.error, cannot: job.cannot, began: job.began, startedAt: job.startedAt, lang: job.lang, stays: job.stays, to: job.to ?? '', noModel: job.noModel === true,
     sketch: sketchOf(job)?.n ?? 0, then: job.then?.text ?? '' });
@@ -317,11 +321,11 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
       const job = jobs.get(id), drawn = sketchOf(job);
       if (job) return { ...view(job), ...(drawn && drawn.n !== sketch ? { drawn } : {}) };      // its shapes only when they are other ones
       const d = done.get(id);
-      return d ? { id, state: 'ready', name: d.name, change: d.change, note: d.note, first: d.first, then: d.then?.text ?? '' } : { id, state: stopped.has(id) ? 'stopped' : 'gone' };
+      return d ? { id, state: 'ready', name: d.name, change: d.change, note: d.note, first: d.first, then: changeOf(d)?.text ?? '' } : { id, state: stopped.has(id) ? 'stopped' : 'gone' };
     },
     sketch: (id) => sketchOf(jobs.get(id)),
     later, goOn,
     /** Changes that wait for a yes, of apps that are ready. */
-    waits: () => [...done.values()].filter((d) => d.then).length,
+    waits: () => [...done.values()].filter((d) => changeOf(d)).length,
   };
 }
