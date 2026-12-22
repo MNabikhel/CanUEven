@@ -14,7 +14,7 @@ questions or for building; a real account at any connected service; LM Studio's 
 hand on a Mac or a Windows PC; a Microsoft sign-in; a real Tailscale network; other people's voices around
 real glasses. No native speaker has read the Mandarin screens or the interpreter's other languages.
 
-**The checks.** `npm test` in `bridge` runs about 1,490 of them, with stand-ins for LM Studio, the cloud
+**The checks.** `npm test` in `bridge` runs about 1,500 of them, with stand-ins for LM Studio, the cloud
 services, GitHub, Work IQ, the Even app, the connected services and the window program. For most faults
 that were found, a check was shown to fail before the fix and to pass after it. GitHub runs them on Linux,
 Windows and a Mac for every proposed change; a few are left out on Windows, and the report of a run says why.

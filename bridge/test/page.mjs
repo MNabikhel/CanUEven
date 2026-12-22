@@ -147,6 +147,8 @@ const evenAppSide = {
     return true;
   },
 };
+// Node.js 20 has no navigator; every phone does.
+if (!globalThis.navigator) Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { language: 'en-US' } });
 // the Even app's side of the bridge can appear a moment after the page has started
 if (opts.phoneLang) Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { language: opts.phoneLang } });
 if (opts.evenApp && opts.evenAppLateMs) nativeSetTimeout(() => { window.flutter_inappwebview = evenAppSide; }, opts.evenAppLateMs);

@@ -40,9 +40,9 @@ export function homeShapes({ time, status, notes = [], idea = '' }) {
 }
 
 const HOME = {
-  en: { status: ['Local AI', 'Cloud AI', 'Local AI with Work IQ'], ideas: ['Say: Set a timer for five minutes', 'Say: Walk me through changing a tyre', 'Say: What can you do?', 'Say: Show my apps', 'Say: Quiz me on capitals'], talk: 'Tap: talk', leave: 'Double tap: leave' },
-  zh: { status: ['本地 AI', '云端 AI', '本地 AI 和 Work IQ'], ideas: ['可以说：五分钟计时', '可以说：一步一步教我换轮胎', '可以说：你能做什么', '可以说：我的应用', '可以说：考考我各国首都'], talk: '轻点：说话', leave: '点两下：离开' },
-  'zh-Hant': { status: ['本地 AI', '雲端 AI', '本地 AI 和 Work IQ'], ideas: ['可以說：五分鐘計時', '可以說：一步一步教我換輪胎', '可以說：你能做什麼', '可以說：我的應用', '可以說：考考我各國首都'], talk: '輕點：說話', leave: '點兩下：離開' },
+  en: { status: ['Local AI', 'Cloud AI', 'Local AI with Work IQ'], ideas: ['Say: Open Time Plan', 'Say: Make me an app that tracks my time', 'Say: What can you do?', 'Say: Set a timer for ten minutes', 'Say: Show my apps', 'Say: Shopping list with milk and eggs'], talk: 'Tap: talk', leave: 'Double tap: leave' },
+  zh: { status: ['本地 AI', '云端 AI', '本地 AI 和 Work IQ'], ideas: ['可以说：打开两小时计划', '可以说：给我做一个记录时间的应用', '可以说：你能做什么', '可以说：十分钟计时', '可以说：我的应用', '可以说：购物清单，牛奶和鸡蛋'], talk: '轻点：说话', leave: '点两下：离开' },
+  'zh-Hant': { status: ['本地 AI', '雲端 AI', '本地 AI 和 Work IQ'], ideas: ['可以說：打開兩小時計劃', '可以說：給我做一個記錄時間的應用', '可以說：你能做什麼', '可以說：十分鐘計時', '可以說：我的應用', '可以說：購物清單，牛奶和雞蛋'], talk: '輕點：說話', leave: '點兩下：離開' },
 };
 /** kind: 0 on this computer, 1 a cloud service, 2 with Work IQ. nth: which idea. back: the line about the last answer, or ''. */
 export function homePicture({ lang, kind = 0, time, notes = [], nth = 0, back = '', words }) {
