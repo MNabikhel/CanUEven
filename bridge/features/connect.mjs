@@ -511,7 +511,7 @@ const connect = {
   },
   /** For "what do you know about me?" */
   held(ctx) {
-    const n = connectorsFor(ctx.folder).list().filter((c) => c.kind !== 'example').length;
+    let n; try { n = connectorsFor(ctx.folder).list().filter((c) => c.kind !== 'example').length; } catch { return { en: 'On the computer: how to reach the services you connected. The file cannot be read: see Connectors.', zh: '电脑上：你连接的服务的连接方式。文件无法读取，请看“连接”。' }; }
     return n ? { en: `On the computer: how to reach ${n === 1 ? 'the service' : `the ${n} services`} you connected (under Connectors). What they answer is not saved.`, zh: `电脑上：你连接的 ${n} 个服务的连接方式（在“连接”里）。它们的回答不会保存。`, few: { en: `how to reach ${n === 1 ? '1 service' : `${n} services`}`, zh: `${n} 个服务的连接方式`, at: 'Connectors' } } : null;
   },
   passed() { followable = 0; },

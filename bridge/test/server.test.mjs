@@ -997,6 +997,20 @@ test('a damaged key file gives a new key; a second start gives the address of th
   }
 });
 
+test('a key file that cannot be opened stops the start with a plain sentence, and the key in it stays', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-held-key-')), file = path.join(dir, '.bridge-token'), key = 'made-up-key-of-the-phone-1234567';
+  const env = { ...cleanEnv, DATA_DIR: dir, SETTINGS_FILE: path.join(dir, 'settings.env'), BRIDGE_TOKEN: '', PORT: String(await freePort()), HOST: '127.0.0.1', LLM_URL: 'http://127.0.0.1:9/v1', STT_URL: '', STT_CMD: 'x', OPEN_BROWSER: '0' };
+  fs.writeFileSync(file, `${key}\n`);
+  const hold = "import fs from 'node:fs'; const read = fs.readFileSync; fs.readFileSync = (file, ...rest) => { if (String(file).endsWith('.bridge-token')) throw Object.assign(new Error('EBUSY'), { code: 'EBUSY' }); return read(file, ...rest); };";
+  try {
+    const c = spawn(process.execPath, ['--import', `data:text/javascript,${encodeURIComponent(hold)}`, serverFile], { env }); let said = '';
+    for (const s of [c.stdout, c.stderr]) s.on('data', (d) => { said += d; if (/App screen:/.test(said)) c.kill(); });
+    const code = await new Promise((r) => { c.on('close', r); });
+    assert.equal(fs.readFileSync(file, 'utf8'), `${key}\n`, 'every phone that was connected still is');
+    assert.equal(code, 1, said); assert.match(said, /Refusing to start: The file with the key to CanUEven cannot be opened: .*Close other programs that use it, then start CanUEven again\./); assert.ok(!said.includes(key));
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
 test('a request to show the screen that a stopped second start left behind is cleared without opening anything', async () => {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-left-request-'));
   const p2 = await freePort();

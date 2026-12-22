@@ -12,7 +12,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { settingsChanges, settingsView, saveSettings, readSettings, loadSettings, withoutSecrets, DEFAULT_SYSTEM, keyRemoval } from '../settings.mjs';
 import { KEYS_AT } from '../panel/keys.js';
-import { cleanEnv, SETTING_NAMES } from './helpers.mjs';
+import { cleanEnv, SETTING_NAMES, held, fullDisk, utf16 } from './helpers.mjs';
 import { freePort } from './fixtures/port.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -550,6 +550,36 @@ test('the settings file: one saved with a byte-order mark (Windows Notepad) lose
   assert.equal(text.startsWith('\uFEFF'), false, 'the next save writes a clean file');
   assert.deepEqual(readSettings(f), { [name]: 'from-file', PROVIDER: 'openai', OWN_WINDOW: '1', LLM_MODEL: 'x' });
   fs.rmSync(f);
+});
+
+test('the settings file: UTF-16 is read and written back clean, zero bytes are said, and a damaged or held one is said and left alone', (t) => {
+  const f = path.join(os.tmpdir(), `g2-settings-kinds-${process.pid}.env`), name = `CANUEVEN_TEST_KINDS_${process.pid}`, lines = [];
+  const log = t.mock.method(console, 'log', (...said) => lines.push(said.join(' '))), said = (file) => { lines.length = 0; loadSettings(file); loadSettings(file); return lines.join('\n'); };
+  try {
+    fs.writeFileSync(f, utf16(`${name}=from-file\r\nOPENAI_API_KEY=made-up-key-1234\r\n`));
+    assert.equal(said(f), ''); assert.equal(process.env[name], 'from-file');
+    saveSettings(f, { SHOW_THINKING: '1' }); assert.equal(fs.readFileSync(f, 'utf8'), `${name}=from-file\nOPENAI_API_KEY=made-up-key-1234\nSHOW_THINKING=1\n`);
+    const held1 = held(t, f), closed = said(f); held1(); assert.equal(closed, `The settings file cannot be opened, so CanUEven uses its usual settings now: ${f}`, 'once, and nothing of what is in it');
+    const soon = held(t, f, { times: 2, code: 'EBUSY' }); assert.equal(readSettings(f).SHOW_THINKING, '1', 'busy for a moment only'); soon();
+    const empty = `${f}.empty`, half = `${f}.half`;
+    try {
+      fs.writeFileSync(empty, Buffer.alloc(50)); assert.match(said(empty), /^The settings file is empty, so [^\n]*$/); saveSettings(empty, { SHOW_THINKING: '1' }); assert.equal(fs.readFileSync(empty, 'utf8'), 'SHOW_THINKING=1\n');
+      const cut = 'OPENAI_API_KEY=made-up-key-1234\n\0\0\0'; fs.writeFileSync(half, cut); assert.match(said(half), /^The settings file is damaged, so [^\n]*$/); assert.doesNotMatch(lines.join(), /made-up/);
+      assert.throws(() => saveSettings(half, { SHOW_THINKING: '1' }), (e) => e.status === 500 && /is damaged, so nothing was changed/.test(e.message)); assert.equal(fs.readFileSync(half, 'utf8'), cut);
+    } finally { for (const x of [empty, half]) fs.rmSync(x, { force: true }); }
+  } finally { log.mock.restore(); for (const n of [name]) delete process.env[n]; delete process.env.OPENAI_API_KEY; fs.rmSync(f, { force: true }); }
+});
+
+test('the settings file: a save that does not work leaves the key in no file, and one that is busy for a moment works', (t) => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-settings-busy-')), f = path.join(folder, '.env'), rename = fs.renameSync, key = { OPENAI_API_KEY: 'made-up-key-1234567890' };
+  let times = Infinity; fs.writeFileSync(f, 'THINK=1\n');
+  const m = t.mock.method(fs, 'renameSync', (...a) => { if (times-- > 0) throw Object.assign(new Error('EBUSY: resource busy or locked, rename'), { code: 'EBUSY', syscall: 'rename' }); return rename(...a); });
+  try {
+    assert.throws(() => saveSettings(f, key), { code: 'EBUSY' }); assert.deepEqual(fs.readdirSync(folder), ['.env']); assert.equal(fs.readFileSync(f, 'utf8'), 'THINK=1\n');
+    const free = fullDisk(t); assert.throws(() => saveSettings(f, key), { code: 'ENOSPC' }); free(); assert.deepEqual(fs.readdirSync(folder), ['.env']);
+    times = 2; saveSettings(f, key); assert.equal(readSettings(f).OPENAI_API_KEY, key.OPENAI_API_KEY); assert.deepEqual(fs.readdirSync(folder), ['.env']);
+    if (process.platform !== 'win32') assert.equal(fs.statSync(f).mode & 0o777, 0o600);
+  } finally { m.mock.restore(); fs.rmSync(folder, { recursive: true, force: true }); }
 });
 
 test('the settings file: a setting written twice by hand is changed or removed everywhere', () => {
