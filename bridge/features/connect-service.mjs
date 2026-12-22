@@ -5,6 +5,7 @@
 // for one sentence, and nothing is called after it. An order that names a thing ("move the offer to
 // Friday") may need that one look-up to learn the thing's number: the thing is then found by its title, by
 // the code here and not by a model, and is shown with the change. Only the tap sends it.
+import { isChinese } from '../lib.mjs';
 import { dayText, timeText } from '../connectors/events.mjs';
 import { onlyPrepares, searchWords } from '../connectors/known.mjs';
 import { digest, momentOf, materialOf, isCalled, isFrom, namesIn, sayLength, telling, FINISHED } from '../connectors/digest.mjs';
@@ -188,6 +189,15 @@ const THINGS = '(?:tasks?|issue|ticket|card|meeting|event|note|page|conversation
 
 let held = null;                           // { folder, conn, made, tool, things: [{ id, title, ids, who }], shown, at, order }: numbers and titles of the last look-up, in memory only
 export const forgetThings = () => { held = null; };
+/** The to-do list as code showed it, without a model: "read me the second one", "finish the first one", "tick off the oat milk". */
+export const holdList = (ctx, conn, todos) => { held = todos.length ? { folder: ctx.folder, conn: conn.id, made: conn.made, tool: 'todos', things: todos.map((t) => ({ id: t.id, title: String(t.text), due: t.due })), shown: true, at: Date.now(), order: '', plain: true } : null; };
+const LIST_DO = /^(?:(?:please|now|ok|okay)[\s,]+)*(finish|complete|tick off|check off|read(?: me)?|open|show(?: me)?|tell me(?: more)? about|delete|remove|move|change|rename)\s+(?:the\s+)?(.+?)[.!?]*$/i;
+/** By its name: "tick off the oat milk" means the one thing on the list that has those words, or none. */
+function called(text, list) {
+  const m = String(text).trim().match(LIST_DO) ?? String(text).trim().match(/^(?:把)?(完成|划掉)(.+?)[。！？]*$/u);
+  const words = m?.[2].toLowerCase().trim(), some = words && words.length > 1 ? list.filter((t) => ` ${t.title.toLowerCase()} `.includes(isChinese(words) ? words : ` ${words} `)) : [];
+  return some.length === 1 ? some[0] : null;
+}
 const things = (folder) => (held && held.folder === folder && Date.now() - held.at < HELD_MS ? held : null);
 const hold = (ctx, conn, found, { shown = false, order = '', tool = '' } = {}) => {
   // some have no numbers: there the name is all there is (Home Assistant)
@@ -197,6 +207,12 @@ const hold = (ctx, conn, found, { shown = false, order = '', tool = '' } = {}) =
 /** A sentence about something that was just shown: what connect.mjs hands to serviceAnswer, or null. */
 export function aboutShown(text, ctx) {
   const h = things(ctx.folder), p = h && pointed(text, h.order);
+  if (h?.plain) {
+    const thing = p ? (p.at === 'it' ? (h.things.length === 1 ? h.things[0] : null) : p.at === 'last' ? h.things.at(-1) : h.things[p.at]) : called(text, h.things);
+    if (!thing && !p) return null;
+    if (!thing && p.at === 'it' && !p.changes && !/^(?:read|show|open|tell)/i.test(String(text).trim())) return null;
+    return { do: 'service', id: h.conn, want: String(text).trim(), made: h.made, thing, of: 'list', ...(thing ? {} : { which: true }) };
+  }
   if (!p || (p.alone && !h.order)) return null;
   const base = { do: 'service', id: h.conn, want: p.want, changes: p.alone ? true : p.changes };
   // numbers count only when the display showed them, and "it" only when there is one

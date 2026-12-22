@@ -237,3 +237,24 @@ test('review: "Do this?" says what is added and what is removed', () => {
   assert.match(lines.join('\n'), /remove \/ assignees: Priya/);
   assert.match(lines.join('\n'), /add \/ labels: urgent/);
 });
+
+// ---- found by trying it as a wearer ---------------------------------------------------------
+test('wearer: after the to-do list, "read me the second one" and "finish the first one" are about that list', async () => {
+  const dir = folder(), ctx = asks(dir); await connectorsFor(dir).addExample();
+  const list = (await say(ctx, 'what is on my to-do list')).reply.split('\n').filter((l) => l.startsWith('- ')).map((l) => l.slice(2).replace(/ \(.*/, ''));
+  assert.ok(list.length > 1);
+  assert.match((await say(ctx, 'read me the second one')).reply, new RegExp(list[1]));
+  await say(ctx, 'what is on my to-do list');
+  const done = await say(ctx, 'finish the first one');
+  assert.match(done.reply, /Do this\?/); assert.match(done.reply, new RegExp(list[0])); assert.ok(done.tool);
+  await say(ctx, 'what is on my to-do list');
+  const word = list.at(-1).split(' ').slice(-1)[0];
+  assert.match((await say(ctx, `tick off the ${word.toLowerCase()}`)).reply, new RegExp(list.at(-1)));
+  assert.equal(await connect.match('what does it mean', ctx), null);
+});
+
+test('wearer: a connected service that does not answer is named by its name', async () => {
+  const s = await service(), c = makeConnectors(folder()), { id } = await c.addService({ address: s.address, name: 'Todoist' });
+  s.close();
+  await assert.rejects(c.call(id, 'find-tasks', { query: 'x' }), (e) => { assert.match(e.message, /^Todoist did not answer/); return true; });
+});

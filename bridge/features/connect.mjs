@@ -17,7 +17,7 @@ import { CALENDARS, SERVICES } from '../connectors/catalog.mjs';
 import { dayText } from '../connectors/events.mjs';
 import { notDone } from '../connectors/known.mjs';
 import { timeText as phoneTime } from '../glasses/text.js';
-import { serviceAnswer, aboutShown, forgetThings, readChoice, ORDERS } from './connect-service.mjs';
+import { serviceAnswer, aboutShown, forgetThings, holdList, readChoice, ORDERS } from './connect-service.mjs';
 export { readChoice };
 import { T, ZH_HOUR, clockOf, zhClockOf } from './hours.mjs';
 
@@ -394,7 +394,21 @@ async function todosPlain(c, conn, when, ctx) {
   if (when) { const { from, days } = daysOf(when), d = new Date(`${from || dayText(Date.now())}T12:00`); d.setDate(d.getDate() + days - 1); by = dayText(d); }
   const some = by ? all.filter((t) => t.due && t.due <= by) : all, shown = some.slice(0, 12);
   const lines = shown.map((t) => `- ${t.text}${t.due ? ` (${say.due} ${dayName(t.due, ctx.zh).split(/, |，/)[0]})` : ''}`);
+  holdList(ctx, conn, shown);
   return [...(lines.length ? lines : [by ? say.clear : say.empty]), ...(all.length > shown.length ? [say.todos(all.length - shown.length)] : []), ...(conn.kind === 'example' ? [say.sample] : [])].join('\n');
+}
+
+/** An order or a question about something on the list todosPlain showed: done in code, so no model can claim what did not happen. */
+async function aboutList(c, conn, asked, ctx) {
+  const say = words(ctx), t = asked.thing;
+  if (asked.which || asked.made !== conn.made) return { reply: say.whichOne };
+  if (/^(?:(?:please|now|ok|okay)[\s,]+)*(?:finish|complete|tick|check off|mark .*(?:done|complete))|完成|划掉|做完/iu.test(asked.want)) {
+    if (!(await c.tools(conn.id, { signal: ctx.cancel })).some((x) => x.on && x.name === 'finish_todo')) return { reply: say.cannot(conn.name) };
+    const args = { id: t.id }, plan = await c.plan(conn.id, 'finish_todo', args), lines = [`${say.which}: ${t.title}`, ...plan.lines];
+    return { reply: say.offer({ text: [`${conn.name}: ${plan.title}`, ...lines].join('\n') }), tool: { ...offer(conn, 'finish_todo', args, plan), lines } };
+  }
+  if (/^(?:(?:please|now|ok|okay)[\s,]+)*(?:delete|remove|move|change|rename|update|set)\b|删|移|改/iu.test(asked.want)) return { reply: say.cannot(conn.name) };
+  return { reply: [t.title, ...(t.due ? [`${say.due} ${dayName(t.due, ctx.zh)}`] : []), ...(conn.kind === 'example' ? [say.sample] : [])].join('\n') };
 }
 
 /** The days a sentence names, counted here: small models are bad at that. "Friday is 2026-12-25". */
@@ -507,6 +521,7 @@ const connect = {
       if (asked.do !== 'service') { const reply = await calendarAnswer(c, asked, ctx); followable = Date.now(); return { reply }; }
       const conn = c.list().find((x) => x.id === asked.id);
       if (!conn) return { reply: say.none };
+      if (asked.of === 'list') return await aboutList(c, conn, asked, ctx);
       if (conn.kind === 'calendar') { forgetThings(); const reply = await calendarAnswer(c, { ...asked, do: 'day' }, ctx); followable = Date.now(); return { reply }; }
       const easy = asked.plain || asked.task ? asked : (c.find('todos').some((x) => x.id === conn.id) && easyTodo(asked.want)) || {};
       const shared = easy.plain || easy.task ? (await c.tools(conn.id, { signal: ctx.cancel })).filter((t) => t.on).map((t) => t.name) : [];

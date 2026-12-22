@@ -199,9 +199,9 @@ export function mountConnect(box, { get, post, say, tryIt, openApp = () => {}, w
   function addServices() {
     for (const s of all.services) {
       const go = (row, body) => { noteIn(row.li); return signIn('connect-service', { service: s.id, ...body }, { name: s.name, service: s.id }, row.li); };
-      if (!s.typed) { rows.set(s.id, addRow({ id: `connect-to-${s.id}`, name: s.name, about: s.about, label: 'Connect', spoken: s.name, press: (row) => go(row) })); continue; }
+      if (!s.typed) { rows.set(s.id, addRow({ id: `connect-to-${s.id}`, name: s.name, mine: true, about: s.about, label: 'Connect', spoken: s.name, press: (row) => go(row) })); continue; }
       const where = make('input', { type: 'text', value: s.typed, spellcheck: false }); where.setAttribute('aria-label', 'Its address');
-      const row = addRow({ id: `connect-to-${s.id}`, name: s.name, about: s.about, label: 'Connect', spoken: s.name, inside: make('div', {}, make('ol', { className: 'steps' }, ...s.steps.map((x) => make('li', {}, make('span', { textContent: x })))), make('div', { className: 'key-row' }, where, button('Connect', 'act', () => go(row, { address: where.value })))) });
+      const row = addRow({ id: `connect-to-${s.id}`, name: s.name, mine: true, about: s.about, label: 'Connect', spoken: s.name, inside: make('div', {}, make('ol', { className: 'steps' }, ...s.steps.map((x) => make('li', {}, make('span', { textContent: x })))), make('div', { className: 'key-row' }, where, button('Connect', 'act', () => go(row, { address: where.value })))) });
       rows.set(s.id, row);
     }
     const url = field('connect-address', 'Its connector address', { placeholder: 'https://mcp.example.com/mcp' }), title = field('connect-name', 'A name to say to the glasses, such as "Linear"', { maxLength: 40 }), key = field('connect-key', 'Its key, only if the service gave you one', { type: 'password', autocomplete: 'new-password' });

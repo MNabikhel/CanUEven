@@ -89,6 +89,8 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS } = {
         if (!c.needs) change(c.id, (x) => { x.needs = 'sign-in'; });
       }
       e.message = hider(store.find(c.id))(hider(c)(e.message));
+      // the owner knows it by its name: "Todoist did not answer", not the address behind it
+      if (c.kind === 'web' && ['slow', 'unreachable'].includes(e.code) && c.secret?.address) e.message = e.message.replaceAll(new URL(c.secret.address).host, c.name);
       throw e;
     }
   }
