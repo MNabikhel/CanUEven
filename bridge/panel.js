@@ -1133,7 +1133,7 @@ form.addEventListener('submit', async (e) => {
   const data = filledIn(), p = data.provider, cloud = Boolean(SERVICES[p]);
   const viaProgram = data.workIq && data.workIqVia === 'program';
   const sent = edits;
-  $('save').disabled = true;
+  $('save').disabled = $('undo').disabled = true;           // Undo could not call this save back
   note('saved', cloud ? `Checking with ${SERVICES[p].company}...` : viaProgram ? 'Starting the Work IQ program. The first time it is downloaded, which can take a few minutes...'
     : data.workIq ? 'Checking with LM Studio, which can take a minute if the model is not loaded...' : 'Saving...');
   try {
@@ -1156,10 +1156,10 @@ form.addEventListener('submit', async (e) => {
     waysKey = '';
     await Promise.all([refreshHealth(), refreshPc(), refreshLm()]);
   } catch (err) {
-    if (err.status === 409) { $('save').disabled = false; await showOtherSave(sent).catch((e) => note('saved', e.message, 'bad')); return; }
+    if (err.status === 409) { $('save').disabled = $('undo').disabled = false; await showOtherSave(sent).catch((e) => note('saved', e.message, 'bad')); return; }
     note('saved', err.message, 'bad');
   }
-  $('save').disabled = false;
+  $('save').disabled = $('undo').disabled = false;
   drawUnsaved();
 });
 

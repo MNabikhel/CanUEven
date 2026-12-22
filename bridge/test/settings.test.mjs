@@ -693,6 +693,23 @@ test('Save says what is still missing, and waits for the key and the yes', () =>
   const js = fs.readFileSync(path.join(here, '..', 'panel.js'), 'utf8'); assert.match(js.slice(js.indexOf("form.addEventListener('submit'")), /const \[missing\] = lacking\(\);\s+if \(missing\) \{[^\n]*\$\(missing\)\.focus\(\); return; \}/, 'pressed all the same, it goes to what is missing');
 });
 
+test('while a save is under way, Undo cannot be pressed: it could not call the save back', async () => {
+  const js = fs.readFileSync(path.join(here, '..', 'panel.js'), 'utf8'), from = js.indexOf("form.addEventListener('submit'"), code = js.slice(from, js.indexOf('\n// ---- Settings: updates', from));
+  for (const fails of [false, true]) {
+    const s = savePart(), { page, $ } = s; let submit, answer, refuse;
+    Object.assign(page, { sleep: () => null, showOtherSave: async () => {}, windowSaved: '', waysKey: '', drawSettings: () => { page.dirty = false; }, drawWindow() {}, setTimeout() {}, refreshHealth() {}, refreshPc() {}, refreshLm() {},
+      post: () => new Promise((ok, no) => { answer = ok; refuse = no; }) });
+    page.form.addEventListener = (name, f) => { submit = f; };
+    page.settings = { workIq: { on: false }, window: { on: false }, remoteUrl: '' }; $('language').value = 'en'; s.run('saved()'); $('language').value = 'zh'; s.run('changed()');
+    s.run(code);
+    const done = submit({ preventDefault() {} });
+    assert.deepEqual([$('save').disabled, $('undo').disabled], [true, true]);
+    if (fails) refuse(new Error('CanUEven has stopped.')); else answer({ window: { on: false }, remoteUrl: '', workIq: { on: false } });
+    await done;
+    assert.deepEqual([$('save').disabled, $('undo').disabled], [false, false], fails ? 'after a failure both work again' : 'and after a save');
+  }
+});
+
 test('a window that was open while another one saved does not put the old settings back', async () => {
   const port = await startBridge({ ...unset, SETTINGS_FILE: `${settingsFile}.two` }), at = (await request(port, 'GET', 'settings')).json;
   const form = { provider: 'lmstudio', model: '', language: 'en,zh', chinese: 'simplified', think: false, showThinking: false, workIq: false, remoteUrl: '' };
