@@ -103,3 +103,16 @@ test('both pages: the language buttons work where the browser keeps nothing (sto
   store({ getItem: () => held, setItem: (k, v) => { held = v; } });               // and keeps again
   keepLanguage('zh'); held = 'en'; assert.equal(pageLanguage(), 'en', 'what another window chose counts');
 });
+
+test('the computer\'s screens: a CanUEven that is busy (a long load of the speech model) is not said to be frozen', async () => {
+  const src = `let away = false, health = null, askedHealth = false, lm = null;
+    ${cut('async function call(', 'const post = ')}${cut('let silent = false;', '// ---- LM Studio: what')}
+    return { refreshHealth, now: () => ({ health, silent, askedHealth }) };`;
+  // the question how it is doing waits for the model; everything else is answered
+  const fetch = (route, init) => (route !== 'health' ? Promise.resolve(new Response('{}'))
+    : new Promise((_, no) => { init?.signal?.addEventListener('abort', () => no(init.signal.reason)); }));
+  const none = () => {}, quick = { timeout: () => AbortSignal.timeout(20) };
+  const s = new Function('fetch', 'AbortSignal', '$', 'document', 'wrote', 'showSayings', 'refreshLm', 'drawStatus', src)(fetch, quick, () => ({ hidden: true }), {}, new WeakMap(), none, async () => {}, none);
+  await s.refreshHealth();
+  assert.deepEqual(s.now(), { health: null, silent: false, askedHealth: false }, 'the screen stays as it was: "Starting..."');
+});

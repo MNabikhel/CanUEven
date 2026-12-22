@@ -339,7 +339,11 @@ let silent = false;                                            // it takes the q
 const FROZEN = 'Look at its start window. If text is marked there, press Enter in it. If nothing changes, close that window and double-click the start file again.';
 async function refreshHealth() {
   const patience = AbortSignal.timeout(45000);
-  try { health = await call('health', { signal: patience }); } catch { health = null; }
+  try { health = await call('health', { signal: patience }); } catch {
+    // busy, not frozen (a long load of the speech model): what needs no waiting is still answered, and the screen stays
+    if (patience.aborted && await call('update', { signal: AbortSignal.timeout(5000) }).then(() => true, () => false)) return;
+    health = null;
+  }
   if (!health?.llm) health = null;
   silent = !health && patience.aborted;
   askedHealth = true;
