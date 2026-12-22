@@ -220,7 +220,8 @@
   :is(#things, #connectors) :is(.title, .kept-text, p, b, small, span) { overflow-wrap: anywhere; }
   :is(#things, #connectors) .note { font-size: 14px; line-height: 20px; color: var(--soft); } :is(#things, #connectors) .note.bad { color: var(--stop); }
   :is(#things, #connectors) .note:empty { display: none; }
-  #things-send .field { margin-top: 16px; } #things-send > p { margin-top: 12px; }
+  #things-send .field textarea::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #things-send .field { margin-top: 12px; } #things-send > p { margin-top: 12px; }
   .field textarea { flex: 1; width: 100%; min-width: 0; min-height: 54px; padding: 13px 0; border: 0; background: none; color: inherit; outline: none; resize: none; font: 400 20px/28px var(--display); letter-spacing: -.01em; }
   .field.tall { align-items: flex-end; } .field.tall > .btn { margin-bottom: 6px; }
   .field.plain.tall textarea { resize: vertical; font-size: 16px; line-height: 24px; }
@@ -229,6 +230,9 @@
   .things { margin-top: 8px; } .things > li { padding: 8px 0; } .things > li > * { display: block; } .things .buttons { display: flex; margin-top: 8px; }
   .things > li.one { display: flex; justify-content: space-between; align-items: center; gap: 12px; } .things > li.one > * { display: inline; } .things > li.one .line { display: block; }
   .ask-first > * + * { margin-top: 12px; }
+  #things .in .field + .over { margin-top: 20px; }
+  #things .in .field + p { margin-top: 12px; }
+  #line-may p + :is(.option, div) { margin-top: 12px; }
   .kept-text { white-space: pre-wrap; }
   .drop.over { outline: 2px dashed var(--ink); outline-offset: 8px; }
   blockquote { margin-top: 12px; padding-left: 16px; } blockquote p { white-space: pre-wrap; }
@@ -238,6 +242,7 @@
   .mine .buttons { justify-content: flex-end; }
   .mine .under { grid-column: 2 / -1; padding: 4px 0 20px; } .mine .under > * + * { margin-top: 12px; } .mine .under h3 { margin-top: 20px; }
   #connect-done h2 + p { margin-top: 4px; } #connect-done .buttons { margin-top: 20px; }
+  .pair > div > h2 + .small { margin-top: 4px; }
   .calendar .numbers { margin: 20px 0; } .calendar > * + .field ~ * { margin-top: 12px; }
   #connect-seen .in > p { max-width: 34em; } #connect-seen .care { margin-top: 16px; } #connect-seen .care .option { margin-top: 8px; }
   #connectors .care[role=status] { margin-top: 12px; } #connectors .care[role=status] > * + * { margin-top: 8px; }
@@ -268,6 +273,7 @@
     .cards .title { display: block; } .cards .title small { display: block; } .cards p { display: none; }
     summary { grid-template-columns: minmax(0, 1fr) auto; min-height: 52px; } details > .in { margin-left: 0; }
     .touches { grid-template-columns: 1fr 1fr; }
+    #things-send textarea { font-size: 16px; }
     #things summary { grid-template-columns: minmax(0, 1fr) auto; } #things summary > .title { grid-column: 1; } #things summary .about { display: none; }
     .mine > li { grid-template-columns: minmax(0, 1fr) auto; } .mine .about { grid-column: 1 / -1; grid-row: 2; } .mine .under { grid-column: 1 / -1; }
   }

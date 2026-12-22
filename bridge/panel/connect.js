@@ -131,6 +131,7 @@ export function mountConnect(box, { get, post, say, tryIt, openApp = () => {}, w
   }
 
   // ---- a calendar: open it, copy one address, paste it ----
+  const TABS = { google: 'Google', icloud: 'iCloud', other: 'Other' };      // short on the tabs, which stand in one row
   const choice = make('div', { className: 'tabs' }), steps = make('ol', { className: 'numbers tight' }), warns = help(''), leak = make('details', { className: 'short' }, make('summary', {}, make('span', { textContent: 'If it leaks' }), chevron()), make('p', { className: 'in small' }));
   choice.setAttribute('role', 'group'); choice.setAttribute('aria-label', 'Which calendar');
   const address = make('input', { type: 'password', id: 'calendar-address', autocomplete: 'off', spellcheck: false, placeholder: 'https://' });
@@ -161,7 +162,7 @@ export function mountConnect(box, { get, post, say, tryIt, openApp = () => {}, w
     // one is connected: the way to another is one line
     if (has !== calendar.contains(oneMore)) { if (has) { moreBody.append(calendarIn); calendar.replaceChildren(oneMore); oneMore.open = false; } else { firstBody.append(calendarIn); calendar.replaceChildren(first); } }
     sample.hidden = all.list.length > 0;
-    choice.replaceChildren(...all.calendars.map((x) => { const b = make('button', { type: 'button', textContent: x.name }); b.addEventListener('click', () => { which = x.id; if (note.parentElement === calendarSays) tell(''); drawCalendars(); choice.querySelector('[aria-pressed=true]').focus(); }); b.setAttribute('aria-pressed', String(x === c)); return b; }));
+    choice.replaceChildren(...all.calendars.map((x) => { const b = make('button', { type: 'button', textContent: TABS[x.id] ?? x.name }); b.addEventListener('click', () => { which = x.id; if (note.parentElement === calendarSays) tell(''); drawCalendars(); choice.querySelector('[aria-pressed=true]').focus(); }); b.setAttribute('aria-pressed', String(x === c)); return b; }));
     steps.replaceChildren(...[...(c.open ? [link(c.open, c.link)] : []), ...c.steps.map((s) => make('span', { textContent: s }))].map((s) => { if (s.tag === 'a' || s.tagName === 'A') s.className = 'text'; return make('li', {}, make('span', {}, s)); }));
     warns.textContent = c.note; warns.hidden = !c.note; leak.hidden = !c.leak; leak.lastChild.textContent = c.leak;
   }
