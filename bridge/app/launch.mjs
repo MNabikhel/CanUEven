@@ -98,6 +98,9 @@ if (process.env.CANUEVEN_UPDATED !== '1') {
     console.log(`  Update:      version ${done.version} is only partly installed: ${done.error}.`);
     console.log(`${' '.repeat(15)}CanUEven is not started like this. Close other programs that may use its folder`);
     console.log(`${' '.repeat(15)}(if the disk is full, free some space), then start CanUEven again.`);
+    console.log(`${' '.repeat(15)}If this comes again: download CanUEven's ZIP from its project page and unzip it`);
+    console.log(`${' '.repeat(15)}next to this folder, not over it. README.md, "Updating CanUEven", says which of`);
+    console.log(`${' '.repeat(15)}your things to copy across. Keep this folder until the new one works.`);
     process.exit(1);
   }
   if (done.error) {

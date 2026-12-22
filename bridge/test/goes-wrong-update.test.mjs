@@ -59,6 +59,36 @@ test('cut off, damaged, and a file cannot be put back: not called undone, and tr
   assert.ok(fs.existsSync(path.join(copy.local, 'update', 'ready.json')));
 });
 
+test('cut off, the download damaged, but the new version is already whole: it is not put back', () => {
+  const copy = cutOff();
+  for (const [p, data] of Object.entries(NEW)) copy.write(p, data);      // all written, or a ZIP of it unzipped over the folder
+  fs.rmSync(path.join(copy.local, 'update', 'staged', 'bridge', 'server.mjs'));
+  const r = applyStaged({ projectDir: copy.dir, localDir: copy.local, log() {} });
+  assert.ok(!r.half);
+  assert.ok(!r.error, r.error);
+  for (const [p, data] of Object.entries(NEW)) assert.equal(copy.read(p), data, p);
+  assert.equal(JSON.parse(copy.read('bridge/.local/previous/previous.json')).finished, true);
+  assert.equal(copy.read('bridge/.local/update/ready.json'), null);
+});
+
+test('put back after a damaged download: the record of the cut-off install is closed', () => {
+  const copy = cutOff();
+  fs.rmSync(path.join(copy.local, 'update', 'staged', 'bridge', 'server.mjs'));
+  applyStaged({ projectDir: copy.dir, localDir: copy.local, log() {} });
+  assert.equal(JSON.parse(copy.read('bridge/.local/previous/previous.json')).finished, true);   // or a later start takes it for half done
+});
+
+test('cut off, damaged, and a kept file is gone too: not started, and the window says how to get out without losing anything', async () => {
+  const copy = cutOff();
+  withLauncher(copy);
+  fs.rmSync(path.join(copy.local, 'update', 'staged', 'bridge', 'server.mjs'));
+  fs.rmSync(path.join(copy.local, 'previous', 'files', 'bridge', 'a.mjs'));
+  const r = await launchWithPortTaken(copy);
+  assert.equal(r.status, 1);
+  assert.match(r.stdout, /only partly installed/);
+  assert.match(r.stdout, /ZIP[\s\S]*next to this folder[\s\S]*Keep this folder/);
+});
+
 /** The real launcher in the copy, with stand-ins for what it loads afterwards. */
 function withLauncher(copy) {
   for (const p of ['app/launch.mjs', 'app/again.mjs', 'update.mjs', 'lib.mjs', 'settings.mjs']) copy.write(`bridge/${p}`, fs.readFileSync(path.join(bridgeDir, ...p.split('/'))));

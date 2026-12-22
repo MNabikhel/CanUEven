@@ -373,10 +373,10 @@ export function applyStaged({ projectDir, localDir, installParts = npmInstall, l
     let whole = true;
     for (const p of kept) {
       try { fs.rmSync(`${live(p)}.updating`, { force: true }); } catch { /* best effort */ }
-      const from = path.join(previous, 'files', ...p.split('/'));
-      if (sha256OfFile(live(p)) === sha256OfFile(from)) continue;        // never replaced: not written over, a full disk would empty it
+      const from = path.join(previous, 'files', ...p.split('/')), was = sha256OfFile(from);
+      if (was && sha256OfFile(live(p)) === was) continue;                // never replaced: not written over, a full disk would empty it
       try { fs.copyFileSync(from, live(p)); } catch { /* looked at below */ }
-      if (sha256OfFile(live(p)) !== sha256OfFile(from)) whole = false;
+      if (!was || sha256OfFile(live(p)) !== was) whole = false;          // no kept copy to go by: not called put back
     }
     return whole;
   };
@@ -409,7 +409,23 @@ export function applyStaged({ projectDir, localDir, installParts = npmInstall, l
     const why = 'the downloaded version was changed or damaged after it was checked';
     // An install of it that was cut off has left some files new: those go back first.
     const halfway = prev?.replacedBy === version && prev.finished !== true && Array.isArray(prev.files) && [prev.version, version].includes(liveVersion);
-    if (halfway && !putBack(usable(prev.files), usable(prev.added))) return { applied: false, half: true, error: why, version };
+    if (!halfway) return giveUp(why);
+    const closeRecord = () => { try { writeJson(path.join(previous, 'previous.json'), { ...prev, finished: true }); } catch { /* best effort */ } };
+    // Every file of the new version is here already (all were written before the cut, or its ZIP was unzipped
+    // over the folder): it needs the download no more, and is not taken back.
+    const here = ready.files.every((f) => { try { return !isProtected(safePath(f.path)) && sha256OfFile(live(f.path)) === f.sha256; } catch { return false; } });
+    if (here) {
+      try {
+        writeJson(path.join(localDir, 'installed.json'), { version, sha: ready.sha, files: ready.files.map((f) => f.path) });
+        closeRecord();
+        fs.rmSync(dir, { recursive: true, force: true });
+        fs.rmSync(path.join(localDir, 'update-failed.json'), { force: true });
+      } catch { /* looked at again at the next start */ }
+      log(`  Update:      version ${version} is here whole, so its download was not needed any more.`);
+      return { applied: false };
+    }
+    if (!putBack(usable(prev.files), usable(prev.added))) return { applied: false, half: true, error: why, version };
+    closeRecord();
     return giveUp(why);
   }
 
