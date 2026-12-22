@@ -118,6 +118,37 @@ test('the page on the phone: a status stands in the display or above the buttons
   for (const status of ['Sending your question...', 'Asking the model...']) { assert.ok(saidTwice(status, 'Thinking...'), status); assert.ok(!saidTwice(status, 'Local AI ready.', undefined, true), status); }
 });
 
+test('the page on the phone: a question on its way is not said both in the display and above the buttons', async () => {
+  // phone.js on a page of stand-ins: only what it reads and writes
+  const elements = new Map(), watchers = [], element = () => ({
+    hidden: false, textContent: '', className: '', dataset: {}, attributes: {}, childNodes: [], children: [], style: { setProperty() {} }, firstElementChild: {}, scrollHeight: 0, clientHeight: 0,
+    getAttribute(name) { return this.attributes[name] ?? null; }, setAttribute(name, value) { this.attributes[name] = String(value); }, removeAttribute(name) { delete this.attributes[name]; },
+    getClientRects: () => [], contains: () => false, after() {}, before() {}, prepend() {}, append() {}, focus() {},
+  });
+  const $ = (id) => { if (!elements.has(id)) elements.set(id, element()); return elements.get(id); };
+  const had = { document: globalThis.document, MutationObserver: globalThis.MutationObserver, add: globalThis.addEventListener, dispatch: globalThis.dispatchEvent };
+  globalThis.document = { getElementById: $, createElement: element, body: element(), documentElement: element(), activeElement: null };
+  globalThis.MutationObserver = class { constructor(does) { this.does = does; } observe(el) { watchers.push([el, this.does]); } };
+  globalThis.addEventListener = () => {}; globalThis.dispatchEvent = () => true;
+  try {
+    let shown;                                    // the Chinese of the line stands beside it
+    $('st').after = (el) => { shown = el; };
+    const above = () => !($('st').hidden && shown.hidden);
+    $('lens').textContent = 'Local AI ready.';
+    $('tool-row').hidden = $('answer-row').hidden = true;
+    await import('../glasses/phone.js?as-a-page');
+    const changed = (id) => { for (const [el, does] of watchers) if (el === $(id)) does([]); };
+    // one press: the display is marked busy, the line says so, and the display has the question, all before the page looks
+    $('lens').setAttribute('aria-busy', 'true'); $('st').textContent = 'Asking the model...'; $('lens').textContent = 'Q: x\n\nThinking...';
+    changed('lens'); changed('st');
+    assert.equal(above(), false, 'the display says it');
+    // while the display still shows what stood there before, the line is what says that it is on its way
+    $('lens').removeAttribute('aria-busy'); $('lens').textContent = 'Four.'; changed('lens');
+    $('lens').setAttribute('aria-busy', 'true'); $('st').textContent = 'Asking the model...'; changed('lens'); changed('st');
+    assert.equal(above(), true);
+  } finally { globalThis.document = had.document; globalThis.MutationObserver = had.MutationObserver; globalThis.addEventListener = had.add; globalThis.dispatchEvent = had.dispatch; }
+});
+
 test('the page on the phone: four sentences first, and none twice', () => {
   for (const lang of ['en', 'zh', 'zh-Hant']) for (const health of [{}, { off: ['kept', 'todos'] }, { off: SAYINGS.map((s) => s.by) }]) {
     const { first, more } = sentences(health, lang), all = [...first, ...more.flatMap(([, list]) => list)].map(([, text]) => text);

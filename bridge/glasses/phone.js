@@ -106,7 +106,7 @@ const PARTS = ['next', 'title', 'hint', 'cloud', 'photo-off', 'photo-small', 'ph
 export let toType = () => {};
 function start() {
   const $ = (id) => document.getElementById(id), shown = document.createElement('p'), low = $('low'), middle = $('middle'), page = document.body, lens = $('lens');
-  let t = (text) => text, lang = 'en', types = false, asking = false, before = null, newest = 0;   // before: what the display showed when the question went out
+  let t = (text) => text, lang = 'en', types = false, asking = false, before = null, last = $('lens').textContent, newest = 0;   // before: what the display showed when the question went out
   shown.id = 'st-zh'; shown.className = 'small soft'; shown.hidden = true; $('st').after(shown);
   const status = () => {
     const zh = lang !== 'en', text = $('st').textContent, twice = saidTwice(text, lens.textContent, t, lens.textContent === before);
@@ -117,7 +117,8 @@ function start() {
   function layout() {
     const busy = lens.getAttribute('aria-busy') === 'true', hears = $('b').getAttribute('aria-pressed') === 'true', where = low.dataset.glasses, open = !$('tool-row').hidden, tool = open && !busy && !hears;
     if (!open) asking = false;
-    if (!busy) before = null; else before ??= lens.textContent;
+    // the display can be marked busy and get the question in one go: what it showed before is what was seen last
+    if (!busy) { before = null; last = lens.textContent; } else before ??= last;
     const show = buttonsFor({ where, tool, asking, types, words: $('typed').dataset.for === 'tool' || $('tool-row').dataset.tool === 'photo', busy, hears, picture: !$('photo-take').hidden }), mic = where !== 'browser' && where !== 'refused';
     const was = page.dataset.view, view = tool ? 'tool' : !$('answer-row').hidden ? 'answer' : (busy || hears) && was !== 'rest' ? 'wait' : 'rest';
     const at = document.activeElement;
@@ -164,7 +165,7 @@ function start() {
     }
   }
   const watch = (el, does, what) => new MutationObserver(does).observe(el, what);
-  watch(lens, () => { dress(); status(); layout(); }, { childList: true, attributes: true, attributeFilter: ['aria-busy', 'class'] });
+  watch(lens, () => { dress(); layout(); status(); }, { childList: true, attributes: true, attributeFilter: ['aria-busy', 'class'] });
   for (const id of ['tool-row', 'answer-row', 'talk-row', 'photo-take']) watch($(id), () => { layout(); if (id === 'tool-row') dress(); }, { attributes: true, attributeFilter: ['hidden', 'data-tool'] });
   watch($('b'), layout, { attributes: true, attributeFilter: ['aria-pressed'] }); watch($('typed'), layout, { attributes: true, attributeFilter: ['data-for'] }); watch(low, layout, { attributes: true, attributeFilter: ['data-glasses'] });
   watch($('checks'), checks, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
