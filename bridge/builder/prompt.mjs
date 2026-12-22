@@ -58,10 +58,10 @@ CANNOT: one sentence for the wearer, when the app would need something that is n
 
 `;
 
-/** short: for a model on this computer, which has less room: one of the two examples. */
-export const instructions = ({ short = false } = {}) => `${RULES}${theApi()}\n\n${short ? EXAMPLES.split('\n\nThe wish: ').slice(0, 2).join('\n\nThe wish: ').replace('Two complete answers', 'A complete answer') : EXAMPLES}`;
+/** short: for a model on this computer, which has less room: one of the examples. */
+export const instructions = ({ short = false } = {}) => `${RULES}${theApi()}\n\n${short ? EXAMPLES.split('\n\nThe wish: ').slice(0, 2).join('\n\nThe wish: ').replace('Three complete answers', 'A complete answer') : EXAMPLES}`;
 
-// Both are run by the checks (test/builder.test.mjs), like any app a model writes.
+// All are run by the checks (test/builder.test.mjs), like any app a model writes.
 export const EXAMPLES = fs.readFileSync(new URL('./examples.md', import.meta.url), 'utf8').trim();
 
 const oneLine = (s, most) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return [...t].length > most ? `${[...t].slice(0, most - 3).join('')}...` : t; };

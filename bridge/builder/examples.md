@@ -1,4 +1,4 @@
-# Two complete answers
+# Three complete answers
 
 The wish: "a tea timer, I choose the minutes"
 
@@ -119,5 +119,48 @@ app({
     if (g.now() - this.looked > 5 * MIN) await this.look(g);
     else if (this.drawn !== g.now().getMinutes()) { this.drawn = g.now().getMinutes(); this.draw(g); }
   },
+});
+```
+
+The wish: "count the books I read this year, I want to read twelve"
+
+NAME: Book Shelf
+ABOUT: Every book you finish stands on the shelf, twelve for the year
+```js
+const GOAL = 12, TALL = [96, 118, 88, 110, 124, 92, 114, 100, 120, 90, 106, 116], WIDE = [30, 24, 34, 26, 30, 36, 24, 32, 28, 34, 26, 30];
+app({
+  start(g) { this.fall = 0; this.look(g); this.draw(g); },
+  look(g) {                                     // each year has its own shelf, also when the year changes while it is open
+    const year = g.now().getFullYear();
+    if (year !== this.year) { this.year = year; this.read = g.load(`read ${year}`, 0); }
+  },
+  book(i) {                                     // an outline with a thin band: filled books would glare
+    const x = 36 + (i % GOAL) * 42 + (38 - WIDE[i % GOAL]) / 2, lift = i === this.read - 1 ? this.fall : 0, y = 226 - TALL[i % GOAL] - lift, w = WIDE[i % GOAL];
+    return [{ box: [x, y, w, TALL[i % GOAL]], round: 3, line: lift ? 15 : 11, width: 2, fill: 1 }, { path: [x + 5, y + 18, x + w - 5, y + 18], line: lift ? 15 : 6, width: 3 }];
+  },
+  draw(g) {
+    const n = this.read, shelf = n ? n - Math.floor((n - 1) / GOAL) * GOAL : 0, first = n - shelf;      // more than twelve: a new shelf
+    g.draw({
+      shapes: [
+        { text: String(n), at: [30, 52], size: 68, bold: true },
+        { text: n < GOAL ? `of ${GOAL} books in ${this.year}` : `books in ${this.year}. Goal reached!`, at: [n > 9 ? 124 : 84, 58], size: 26, light: 11, room: 420 },
+        { path: [24, 229, 552, 229], line: 13, width: 5 },
+        Array.from({ length: shelf }, (_, i) => this.book(first + i)),
+      ],
+      bottom: n ? 'Tap: one more book   Swipe: take one off' : 'Tap: one more book',
+      words: `${n} of ${GOAL} books in ${this.year}`,
+    });
+  },
+  add(g, by) {
+    this.look(g);
+    if (this.read + by < 0) return;
+    this.read += by; g.save(`read ${this.year}`, this.read);
+    this.fall = by > 0 ? 24 : 0;                // the new book is still in the air: tick() puts it down
+    this.draw(g);
+  },
+  tap(g) { this.add(g, 1); },
+  up(g) { this.add(g, -1); },
+  down(g) { this.add(g, -1); },
+  tick(g) { if (this.fall) { this.fall = 0; this.draw(g); } },
 });
 ```

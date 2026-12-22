@@ -77,7 +77,17 @@ company, and it charges you for each app (the screen shows roughly how much).
   everything is refused. Errors, unreadable text, touches that do nothing, code that is never reached, and changes
   made before the first touch go back to the model, three times at most. The best version is kept. The app is saved as soon as it passes; Apps then shows up to
   three painted screens, and Undo is there for one that does not please.
-- **Drawn screens.** A cloud model gets two complete drawn examples, and is asked once more for a drawing when the
+- **The wait is drawn.** A ring in three parts (writing, trying out, correcting) with the time in it, the wish, and lines
+  that grow with the code; a new picture at most once a second. "Is ready" shows the app's first screen beside it, with
+  made-up data. A question and bad news stay text, and so does everything where the glasses take no pictures.
+- **A touch that seems dead is tried again slowly.** The taps of a trial are quicker than a person's, so an app that rightly
+  ignores a second quick tap was sent back for nothing. Now the same screen is reached again, with three seconds
+  between the touches. What the model is told is in words: the screen, its bottom line, and the touches that led there.
+- **No complaint is sent twice the same way.** If the app works and only the same small fault is left, the build ends; if
+  the app is broken, the model is told that its correction changed nothing and to write that part anew.
+- **A drawn app is changed by saying what goes where** ("put a little fish in the glass when it is full"), only while the
+  app is open. Tried by voice on the simulated glasses with a stand-in for the model, which wrote what I had prepared.
+- **Drawn screens.** A cloud model gets three complete drawn examples, and is asked once more for a drawing when the
   first try is only text. A model on this computer gets one example and is never sent back for that. The check works
   out what the model cannot see: text too small, over an edge, covered, too close in brightness or too dim, and large bright
   areas. It measures letters roughly, so it misses some of these.

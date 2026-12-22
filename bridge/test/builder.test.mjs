@@ -368,10 +368,10 @@ test('"open Tea Timer" opens the app of that name, not the timer; without such a
   for (const said of ['show the timer', 'open the kitchen timer', 'start a quiz about birds', 'how long is the timer?']) assert.equal(await byName.match(said, ctx), null, said);
   fs.rmSync(dir, { recursive: true, force: true });
 });
-test('drawn screens: the two examples the model gets run as they are, and what cannot be read is found', async () => {
+test('drawn screens: the three examples the model gets run as they are, and what cannot be read is found', async () => {
   const { EXAMPLES, instructions } = await import('../builder/prompt.mjs'), { drawingProblems } = await import('../builder/drawing.mjs');
   const parts = EXAMPLES.split(/The wish: /).slice(1);
-  assert.equal(parts.length, 2); assert.ok(instructions().endsWith(EXAMPLES)); assert.match(instructions({ short: true }), /# A complete answer\n\nThe wish: "a tea timer[\s\S]*\n```$/);
+  assert.equal(parts.length, 3); assert.ok(instructions().endsWith(EXAMPLES)); assert.match(instructions({ short: true }), /# A complete answer\n\nThe wish: "a tea timer[\s\S]*\n```$/);
   const example = [{ id: 'x', name: 'Example', kind: 'example', tools: (await (await import('../connectors/example.mjs')).exampleDriver({ now: Date.now }).tools()).map((t) => ({ name: t.name, about: t.description, reads: t.name === 'events', on: true, args: Object.entries(t.inputSchema.properties ?? {}).map(([name, a]) => ({ name, type: a.type, needed: Boolean(t.inputSchema.required?.includes(name)), about: '' })) })) }];
   for (const part of parts) {
     const r = readReply(part), seen = await checkApp({ code: r.code, about: r.about, connected: example, draws: true });

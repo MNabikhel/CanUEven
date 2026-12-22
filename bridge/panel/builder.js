@@ -57,7 +57,7 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, tryIt, typedEn
   const size = (n) => (n < 1024 ? `${n} bytes` : `${Math.ceil(n / 1024)} KB`);
   const sentence = (t) => (!t || /[.!?。！？]$/.test(t) ? t : `${t}.`);
   const about = (a) => [a.fault ? 'It stopped with a mistake the last time it was used.' : '', sentence(a.about), usesOf(a), a.kept ? `It has kept ${size(a.kept)} here.` : '',
-    a.included ? 'Came with CanUEven.' : a.model ? `Built by ${a.model}${a.cost ? ` for ${a.cost}` : ''}.` : '', a.stays ? 'It was made or changed while Work IQ was on, or that is not known: only a model on this computer changes it.' : ''].filter(Boolean).join(' ');
+    a.included ? 'Came with CanUEven.' : a.model ? `Built by ${a.model}${a.cost ? ` for ${a.cost}` : ''}.` : '', a.stays ? 'Only a model on this computer changes it, because it may hold company words from Work IQ.' : ''].filter(Boolean).join(' ');
   const button = (text, kind, id, act, press, label = '') => {
     const b = make('button', { type: 'button', className: `${kind} small`, textContent: text, onclick: press });
     b.dataset.app = id; b.dataset.act = act; if (label) b.setAttribute('aria-label', label);

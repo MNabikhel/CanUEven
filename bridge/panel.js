@@ -443,7 +443,7 @@ function appStatus(a) {
   }
   if (a.state === 'failed') return `Could not be built. ${a.error}`;
   if (a.error) return `The change did not work, so the app is as it was. ${a.error}`;
-  const stays = a.stays ? ' It was made or changed while Work IQ was on, or that is not known: only a model on this computer changes it.' : '';
+  const stays = a.stays ? ' Only a model on this computer changes it, because it may hold company words from Work IQ.' : '';
   return (a.name.toLowerCase() === a.request.toLowerCase() ? `Built by ${a.model}.` : `"${a.request}". Built by ${a.model}.`) + stays;
 }
 
