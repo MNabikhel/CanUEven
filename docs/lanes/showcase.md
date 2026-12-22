@@ -48,13 +48,13 @@ Reminders from these apps come only while CanUEven runs on the computer and its 
 
 ## The drawn screens
 
-- Every screen of all seven is a picture (`g.draw`), and says the same in words for a screen reader. Where there is no
-  `g.draw`, the words are shown as before. **`g.draw` was not in the box yet when this was written:** the pictures were
-  painted with `bridge/glasses/paint.js` in Chromium and looked at one by one, not yet on the simulated glasses.
+- Every screen of all seven is a picture (`g.draw`), and says the same in words for a screen reader and for glasses
+  that take no pictures. The frame's own questions ("wants to change something", "Listening...") stay text.
+- Looked at twice: painted with `bridge/glasses/paint.js` in Chromium, and on the simulated glasses. There filled areas are
+  brighter than in Chromium, so cards are outlines now, and several spaces in a drawn text become one, so parts are set apart with a dot.
 - Look Up holds 327 stars and the lines of the constellations from d3-celestial (BSD licence, its text is in
   `look-up/LICENSE-d3-celestial.txt`). For a city far from the computer's own clock it says "in 6:08 h", not a time of day.
-- Next Meeting writes its made-up meetings with a SAMPLE mark in the picture. For an example calendar that was
-  connected, the frame has to put the mark on pictures too (`s.sample` in `runner.mjs` does it for text).
+- Next Meeting marks its own made-up meetings SAMPLE in the picture. Data of an example connector gets "Sample" from the frame.
 - `paint.js` can begin a line with a Chinese full stop; the text painter should keep it on the line before.
 
 ## How they were chosen
@@ -89,6 +89,12 @@ These people are made up; nobody real was asked.
   taken as now, "two and a quarter hours" became two minutes, "I promised my mum I'd call her" lost the mum, and a kept
   promise could not be moved or deleted. Those spoken sentences were checked again as text, not by voice.
 - Left as it is: two swipes in Score within 0.7 seconds count as one, because one swipe can arrive twice.
+
+- Spoken "Chicago" in Look Up, also without the second tap: the microphone then stays on for its 30 seconds. The words were thrown away
+  as silence, because one word in half a minute was too rare. `hasSpeech` in `lib.mjs` now looks at three seconds at a time, which
+  helps every question where the second tap is forgotten.
+- On the simulated glasses, drawn and by voice: all seven opened; a dinner, a city, the dog's tablet, a birthday, a promise to a mum, and the
+  example calendar and to-do list.
 
 **Not tried:** real glasses (nobody has), a real person's voice, a noisy kitchen or sports hall, a real calendar
 or to-do list, spoken Mandarin (only typed), a real night sky, and reminders over a whole dinner in real time.
