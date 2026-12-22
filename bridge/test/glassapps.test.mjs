@@ -307,7 +307,7 @@ test('Traditional characters for who reads them, on the screen and in a reminder
   const id = store.save('', { name: 'My App' }, `app({ start(g) { g.show({ body: ['简体'] }); g.remind(g.now() + 1000, '简体'); } });`), ctx = { cfg: {}, script: async (t) => t.replaceAll('简体', '簡體') };
   const { view } = await runner.open(id, { lang: 'zh-Hant', ctx });
   await until(async () => /簡體/.test(((await runner.look(view.id, -1, ctx)).lines ?? []).join()));
-  assert.match(runner.due((await until(() => runner.reminders()[0])).id).text, /簡體/);
+  assert.match((await runner.due((await until(() => runner.reminders()[0])).id)).text, /簡體/);
 });
 
 // ---- what wearing it showed ---------------------------------------------------------------------------------------
@@ -528,8 +528,8 @@ test('reminders: ten at most, called off, and gone with the app', async () => {
   const { runner, id } = await opened(`app({ start(g) { for (let i = 0; i < 40; i++) g.remind(g.now() + i * 3600000 + 60000, 'r' + i); g.remind(g.now() + 60500, 'instead'); g.show('ok'); } });`);
   const list = runner.reminders();
   assert.equal(list.length, 10);
-  const texts = list.map((r) => runner.due(r.id).text); assert.ok(texts.includes('instead') && !texts.includes('r0'));
-  assert.equal(runner.due(list[0].id).text, texts[0], 'the page may ask again when the answer was lost'); assert.equal(runner.reminders().length, 0);
+  const texts = (await Promise.all(list.map((r) => runner.due(r.id)))).map((r) => r.text); assert.ok(texts.includes('instead') && !texts.includes('r0'));
+  assert.equal((await runner.due(list[0].id)).text, texts[0], 'the page may ask again when the answer was lost'); assert.equal(runner.reminders().length, 0);
   const other = await opened(`app({ start(g) { g.remind(g.now() + 90000, 'x'); g.show('ok'); }, tap(g) { g.remind(null); } });`);
   assert.equal(other.runner.reminders().length, 1); await other.page.touch('tap'); assert.equal(other.runner.reminders().length, 0);
   runner.drop(id); assert.equal(runner.reminders().length, 0);
@@ -703,7 +703,7 @@ test('the names of the apps that come with CanUEven, as the speech recognition w
 function phone(runner, ctx, { mic = true } = {}) {
   const it = { shown: '', mic: null, clock: 0, online: true };
   const route = {
-    'app-open': (b) => runner.open(b.id, { lang: 'en', ctx }), 'app-touch': (b) => runner.touch(b.s, b, ctx), 'app-close': async (b) => { runner.close(b.s); return {}; }, 'app-due': async (b) => runner.due(b.id),
+    'app-open': (b) => runner.open(b.id, { lang: 'en', ctx }), 'app-touch': (b) => runner.touch(b.s, b, ctx), 'app-close': async (b) => { runner.close(b.s); return {}; }, 'app-due': async (b) => runner.due(b.id, ctx),
     'app-sound': (b) => runner.sound(b.s, { hear: b.hear, why: b.why, sound: b.sound ? Buffer.from(b.sound, 'base64') : null }, ctx),
   };
   const wire = async (fn) => { if (!it.online) throw new Error("Can't reach the computer."); return structuredClone(await fn()); };
@@ -753,4 +753,26 @@ test('on the phone: the list, a reminder over an app, and deleting', async () =>
   assert.match(p.shown, /> Other[^]*one/); p.tools.down(); assert.match(p.shown, /> My App[^]*two/); p.tools.tap(); await p.shows(/hi/);
   p.tools.tick(); p.wait(70000); p.tools.tick(); await p.shows(/Tea is ready/); p.wait(1000); p.tools.tap(); await p.shows(/hi/);
   p.tools.take({ kind: 'app', do: 'ready', app: { id, name: 'My App', about: 'two' } }); assert.match(p.shown, /"My App" is ready/); p.wait(1000); p.tools.tap(); await p.shows(/hi/);
+});
+test('"only over an encrypted connection" holds for what an app kept: not shown on plain Wi-Fi, also not in a reminder', async () => {
+  const stand = standInConnectors(); let only = false;
+  const connectors = { ...stand, list: stand.list, mayShow({ encrypted }) { if (only && !encrypted) throw Object.assign(new Error('only encrypted'), { code: 'not-encrypted' }); } };
+  const uses = [{ connector: 'example', tools: ['events'] }];
+  const code = `app({ async start(g) { const had = g.load('d'); if (had) { g.show('kept ' + had); return; } g.show('wait'); const d = (await g.use('example', 'events')).events[0].title; g.save('d', d); g.remind(g.now() + 60000, d); g.show(d); }, tap(g) { g.show('tap ' + g.load('d')); } });`;
+  const { page, runner, ctx, id } = await opened(code, { connectors, uses });
+  await page.shows(/wants to look/); await page.touch('tap'); await page.shows(/Coffee with Priya/);
+  only = true; await page.look(); assert.match(page.text(), /Coffee/, 'an encrypted one goes on');
+  ctx.encrypted = false;                                                         // the same phone, now over plain Wi-Fi
+  const sealed = () => { assert.match(page.text(), /only over an encrypted/); assert.doesNotMatch(JSON.stringify(page.view), /Coffee/); assert.ok(page.view.lines.length <= LINES); };
+  await page.look(); sealed(); await page.touch('tap'); sealed();
+  for (const lang of ['en', 'zh']) { const { view } = await runner.open(id, { lang, ctx }); assert.doesNotMatch(view.lines.join(), /Coffee/); assert.match(view.lines.join(' '), lang === 'en' ? /From anywhere/ : /加密/); assert.ok(view.lines.every((l) => widthOf(l) <= LINE_WIDTH)); }
+  const due = runner.reminders()[0]; assert.doesNotMatch((await runner.due(due.id, ctx)).text, /Coffee/);
+  assert.match((await runner.due(due.id, { ...ctx, encrypted: true })).text, /Coffee/);
+  ctx.encrypted = true; await page.shows(/kept Coffee/);                         // back on an encrypted one: it opens again
+  ctx.encrypted = false; only = false; await page.look(); assert.match(page.text(), /Coffee/, 'without the tick it is shown anywhere');
+  // an app that has looked at nothing is shown, and a first look that was refused does not mark it
+  only = true;
+  const other = await opened(`app({ async start(g) { g.show('wait'); try { await g.use('example', 'events'); } catch (e) { g.show('no: ' + e.code); } } });`, { connectors, uses }); other.ctx.encrypted = false;
+  await other.page.shows(/wants to look/); await other.page.touch('tap'); await other.page.shows(/no: /);
+  assert.ok(!other.store.allowed(other.id).looked); assert.match(other.page.text(), /no: /);
 });

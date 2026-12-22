@@ -29,7 +29,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import {
   parseCommand, isLocalUrl, hostAllowed, isLoopbackAddress, newToken, tokenOk, wavFromPcm,
-  hasSpeech, pcmToFloat32, cleanTranscript, cleanReply, noAnswer, phoneTargets, onlyEncrypted, onlyFromAnywhere, isLocalOnlyHost, qrSvg, isLocalHost, speechLanguages,
+  hostOnInternet, hasSpeech, pcmToFloat32, cleanTranscript, cleanReply, noAnswer, phoneTargets, onlyEncrypted, onlyFromAnywhere, isLocalOnlyHost, qrSvg, isLocalHost, speechLanguages,
   likeliest, lanInterfaces, languageNote, nowNote, isChinese, forgetAfterMs, makeForgetting, cameOverVpn, splitReply,
   speechModelProblem, retryLater, oneAtATime, sttServerError, sttCommandError, isBatchFile, speechPartMessage,
   openInBrowser, plainSaveError,
@@ -52,6 +52,7 @@ import { makeBuilder, buildChanges, builderView, bestOf } from './builder/model.
 import { wishFor, answerKind, changeFor } from './builder/wish.mjs';
 import { noMoreOf, pictureAgain, pictureHeld } from './features/photo.mjs';
 import { onStep } from './features/steps.mjs';
+import { whereIs } from './features/said.mjs';
 import { FEATURES, featureFor, featureRoute, forgetFeatures } from './features/index.mjs';
 import { readWords, putRight } from './features/speech.mjs';
 import { MODEL, hearsAll, modelHere, fetchModel, removeDamaged, openModel } from './speech.mjs';
@@ -118,6 +119,9 @@ function readConfig(env) {
 
   const languages = speechLanguages(env.STT_LANGUAGE);                   // what speech may be in; [] = any language
   const workIq = workIqConfig(env, { cloud: provider.cloud, llmUrl });      // null, or { via, tools, server or command }
+  if (workIq && hostOnInternet(sttUrl)) {
+    throw new Error(`Work IQ is on, so speech must be turned into text on this computer or in your own network.\nSTT_URL (${hostOnInternet(sttUrl)}) is on the internet. Open the settings file (bridge/.env) and take out the line that starts with STT_URL, or leave Work IQ off (the line WORK_IQ=1).`);
+  }
 
   return {
     provider, builder: makeBuilder(env, provider, { workIq: Boolean(workIq) }), llmUrl, sttUrl, sttCmd, sttMode, allowedHosts, remoteUrl, workIq,
@@ -180,6 +184,11 @@ const forgetting = makeForgetting(() => forgetAll('idle'));
 // running does not write Work IQ's error back afterwards (the conversation it writes to is
 // the old list already, and the idle timer it starts again only forgets once more).
 let forgotten = 0;
+// A random mark that is new at every start and whenever the model, the service or Work IQ is changed. What a
+// tool on the page holds (a practice talk, steps, a quiz) comes back with the mark it was made under, and with
+// an old one it goes to no model: it can be from the time Work IQ was on (settingsChanged in features/said.mjs).
+let since = crypto.randomUUID();
+const COMES_BACK = ['practice', 'steps', 'quiz'];                       // the tools whose words the page sends back for a model
 // Timers stand still while the computer sleeps, so the clock is looked at too, when a request comes
 // in (forgetAt; 0 while something is being answered). heldUntil: a picture waits at least so long for
 // its question. answering: how many answers are being written; the idle time starts after the last.
@@ -196,7 +205,7 @@ function goOnTo(when) {
 }
 const forgetIfOld = () => { if (forgetAt && Date.now() > forgetAt) forgetAll('idle'); };
 /** why: 'idle' (the time ran out), 'new' (a new conversation), 'everything' (asked for) or 'settings' (another model, Work IQ). */
-function forgetAll(why) { forgetAt = 0; dueThen = 0; heldUntil = 0; history = []; lastAsked = null; workIqError = ''; forgotten++; forgetting.stop(); forgetFeatures(why); }
+function forgetAll(why) { forgetAt = 0; dueThen = 0; heldUntil = 0; history = []; lastAsked = null; workIqError = ''; forgotten++; forgetting.stop(); if (why === 'settings') since = crypto.randomUUID(); forgetFeatures(why); maker.forget(why); }
 
 // Work IQ through Microsoft's own program (WORK_IQ_VIA=program): started when first needed,
 // kept running between questions, and stopped when it is no longer wanted.
@@ -342,7 +351,7 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
   let kept = false;                                                        // did the feature make its answer part of the conversation
   const now = cfg, zh = isChinese(text), chinese = now.chinese;            // the settings as they are when the question starts
   return {
-    text, zh, typed, tools, about, encrypted, here, cancel, zone, aside, cfg: now, features: FEATURES,
+    text, zh, typed, tools, about, encrypted, here, cancel, zone, aside, cfg: now, since, features: FEATURES,
     lang: zh ? (chinese === 'traditional' ? 'zh-Hant' : 'zh') : 'en',
     mark: now.workIq ? withSource(zh ? '字' : 'x', null, true).split('\n').at(-1) : '',
     script: (t) => inChosenScript(t, chinese),
@@ -962,8 +971,8 @@ async function health() {
     ok: false, showThinking,
     off: FEATURES.filter((f) => f.ready && !f.ready(featureContext())).map((f) => f.name),      // for the examples of what to say (glasses/sayings.js)
     workIq: workIq ? { on: true, via: workIq.via, ...(workIq.server ? { server: workIq.server } : {}), ...(workIqError ? { error: workIqError } : {}) } : { on: false },
-    llm: { provider: provider.name, cloud: provider.cloud, ...(provider.cloud ? {} : { url: llmUrl }), ok: false },
-    stt: { mode: sttMode, model: sttMode === 'command' ? undefined : sttModel, languages, chinese, sendAfterPause: false, ok: false },
+    llm: { provider: provider.name, cloud: provider.cloud, ...(provider.cloud ? {} : { url: llmUrl, at: whereIs(llmUrl) }), ok: false },
+    stt: { mode: sttMode, at: sttMode === 'server' ? whereIs(sttUrl) : 'here', model: sttMode === 'command' ? undefined : sttModel, languages, chinese, sendAfterPause: false, ok: false },
   };
   try {
     const m = await provider.model();
@@ -1496,7 +1505,7 @@ async function api(req, res, route, query) {
         if (lastAsked?.turn === turn) lastAsked.timers = (tool.timers ?? [tool]).map(({ seconds, label }) => ({ seconds, label }));
       }
       log(`${route === 'ask-text' ? 'typed' : how} -> ${wanted.feature.name}`, secret ? '' : `| "${text}"`);
-      return finish({ heard: text, reply: await ctx.script(reply), ...(tool ? { tool: { ...tool, lang: tool.lang ?? ctx.lang } } : {}), ...(ctx.kept() ? about(text) : {}) });
+      return finish({ heard: text, reply: await ctx.script(reply), ...(tool ? { tool: { ...tool, lang: tool.lang ?? ctx.lang, ...(COMES_BACK.includes(tool.kind) ? { since: ctx.since } : {}) } } : {}), ...(ctx.kept() ? about(text) : {}) });
     }
     if (spokenAgain(text) === 'new') {                                    // the ways to say it that touch.mjs does not know
       forgetAll('new');

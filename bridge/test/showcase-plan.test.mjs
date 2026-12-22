@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { tryApp } from '../glassapps/trial.mjs';
-import { open, aboutOf, codeOf, open as openApp } from './fixtures/glassapp.mjs';
+import { open, aboutOf, codeOf, clocksOf, open as openApp } from './fixtures/glassapp.mjs';
 import { under } from '../glassapps/screen.mjs';
 import { exampleDriver } from '../connectors/example.mjs';
 import { eventsAnswer } from '../connectors/events.mjs';
@@ -107,9 +107,9 @@ test('opened again: a running plan goes on, an old one is put aside and offered'
 test('over midnight, and when the clock changes', async () => {
   const a = await running('report, mails, call Sam', { at: at(23, 10) }); assert.match(painted(a), /23:10 1:10/); await a.wait(60); assert.equal(hero(a), '20 min left'); assert.match(painted(a), /until 0:30/);
   // the hour that is left out in Berlin, 28 March 2027: two hours stay two hours
-  const zone = process.env.TZ; process.env.TZ = 'Europe/Berlin';
+  const back = clocksOf('Europe/Berlin');
   try { const b = await running('report, mails', { at: new Date(2027, 2, 28, 1, 30) }); assert.match(painted(b), /until 3:30.*1:30 4:30/); await b.wait(59); assert.equal(hero(b), '1 min left'); await b.wait(3); assert.equal(hero(b), '58 min left'); }
-  finally { if (zone === undefined) delete process.env.TZ; else process.env.TZ = zone; }
+  finally { back(); }
 });
 test('any touch in any order: every touch that is offered changes the picture, and nothing runs over', async () => {
   let seed = 5; const random = (n) => { seed = (seed * 48271) % 2147483647; return seed % n; };
@@ -280,6 +280,8 @@ const day = (d, h = 0, m = 0) => new Date(2026, 11, d, h, m);              // 22
 const event = (title, start, minutes) => ({ title, start: +start, end: +start + minutes * MIN, allDay: false, where: '' });
 const whole = (title, from, to) => ({ title, start: +from, end: +to, allDay: true, where: '' });
 const texts = (s) => s.shapes.filter((x) => x.text).map((x) => x.text), head = (s) => texts(s)[0];
+/** These words are on the display; if not, the check says what is. */
+const sees = (a, ...words) => { for (const v of words) assert.ok(texts(a.screen).includes(v), `no "${v}" in: ${texts(a.screen).join(' | ')}`); };
 /** The filled columns of the week: { day: height }, and the one that is bright. */
 const columns = (s) => Object.fromEntries(s.shapes.filter((x) => x.box?.[2] === 46 && x.fill).map((x) => [(x.box[0] - 92) / 67, x.box[3]]));
 const bright = (s) => s.shapes.filter((x) => x.box?.[2] === 46 && x.fill > 10).map((x) => (x.box[0] - 92) / 67);
@@ -307,8 +309,8 @@ test('a swipe chooses a day, also round the end; a tap opens it and another goes
   const a = await start(WEEK);
   assert.equal(head(await a.down()), 'Saturday: free'); await a.down(); assert.equal(head(await a.down()), 'Monday: 45 min busy');
   assert.equal(head(await a.down()), 'Today: free'); assert.equal(head(await a.up()), 'Monday: 45 min busy'); assert.deepEqual(bright(a.screen), [6]);
-  await a.tap(); assert.ok(texts(a.screen).includes('Dentist') && texts(a.screen).includes('16:00-16:45')); assert.match(a.screen.bottom, /^Tap: the week {3}Swipe: next day$/);
-  await a.up(); assert.ok(texts(a.screen).includes('Nothing planned on this day.')); assert.equal(head(a.screen), 'Sunday: free');
+  await a.tap(); sees(a, 'Dentist', '16:00-16:45'); assert.match(a.screen.bottom, /^Tap: the week {3}Swipe: next day$/);
+  await a.up(); sees(a, 'Nothing planned on this day.'); assert.equal(head(a.screen), 'Sunday: free');
   assert.match((await a.tap()).bottom, /^Tap: this day/); assert.equal(head(a.screen), 'Sunday: free');
 });
 test('today counts what is still to come, and says so', async () => {
@@ -319,22 +321,22 @@ test('today counts what is still to come, and says so', async () => {
 });
 test('whole days are marked, and fill nothing', async () => {
   const a = await start([whole('Fair', day(23), day(25)), event('Lunch', day(26, 12), 60)]);
-  assert.deepEqual(Object.keys(columns(a.screen)), ['4']); assert.deepEqual(a.screen.shapes.filter((x) => x.circle).map((x) => (x.circle[0] - 115) / 67), [1, 2]); assert.ok(texts(a.screen).includes('all day'));
+  assert.deepEqual(Object.keys(columns(a.screen)), ['4']); assert.deepEqual(a.screen.shapes.filter((x) => x.circle).map((x) => (x.circle[0] - 115) / 67), [1, 2]); sees(a, 'all day');
   const only = await start([whole('Fair', day(23), day(25))]); assert.equal(head(only.screen), 'No busy hours ahead'); assert.match((await only.tap()).text, /all day Fair/);
 });
 test('over midnight counts on both days', async () => {
   const a = await start([event('Night train', day(24, 22), 480)]);
   assert.equal(head(a.screen), 'Friday is the fullest: 6 h'); assert.equal(head(await a.up()), 'Thursday: 2 h busy');
-  await a.tap(); assert.ok(texts(a.screen).includes('22:00-6:00')); await a.down(); assert.ok(texts(a.screen).includes('until 6:00'));
+  await a.tap(); sees(a, '22:00-6:00'); await a.down(); sees(a, 'until 6:00');
   // one that began before the app looked
   assert.equal(head((await start([event('Night shift', day(21, 22), 600)], { at: day(22, 5) })).screen), 'Today is the fullest: 3 h');
 });
 test('the night the clocks go forward is an hour shorter', async () => {
-  const zone = process.env.TZ; process.env.TZ = 'Europe/Berlin';
+  const back = clocksOf('Europe/Berlin');
   try {
   const a = await start([event('Night shift', new Date(2027, 2, 27, 22), 480), event('Lunch', new Date(2027, 2, 29, 12), 60)], { at: new Date(2027, 2, 26, 9) });
-  assert.equal(head(a.screen), 'Sunday is the fullest: 6 h'); await a.tap(); assert.ok(texts(a.screen).includes('until 7:00')); await a.down(); assert.ok(texts(a.screen).includes('Lunch'));
-  } finally { if (zone === undefined) delete process.env.TZ; else process.env.TZ = zone; }
+  assert.equal(head(a.screen), 'Sunday is the fullest: 6 h'); await a.tap(); sees(a, 'until 7:00'); await a.down(); sees(a, 'Lunch');
+  } finally { back(); }
 });
 test('more events than one answer holds: every day is asked for, and a day that is still cut says so', async () => {
   const many = Array.from({ length: 140 }, (_, i) => event(`Visit ${i}`, day(22 + (i % 7), 8, Math.floor(i / 7) * 30), i % 7 === 6 ? 30 : 20));
@@ -361,7 +363,7 @@ test('no calendar, a no, and one that does not answer each say what to do', asyn
 });
 test('a calendar that fails later: the last picture stays, with its age, until it answers', async () => {
   const a = await start(WEEK), before = columns(a.screen); a.home.fail = 'failed';
-  await a.wait(6); assert.equal(head(a.screen), 'Friday is the fullest: 6 h 15'); assert.deepEqual(columns(a.screen), before); assert.ok(texts(a.screen).includes('The calendar does not answer. As it was 6 min ago.'));
+  await a.wait(6); assert.equal(head(a.screen), 'Friday is the fullest: 6 h 15'); assert.deepEqual(columns(a.screen), before); sees(a, 'The calendar does not answer. As it was 6 min ago.');
   await a.wait(1); assert.match(a.text, /7\smin ago/); a.home.fail = ''; await a.wait(2); assert.doesNotMatch(a.text, /ago/);
   a.home.fail = 'not-connected'; await a.wait(6); assert.match(a.text, /No calendar connected/); assert.doesNotMatch(a.text, /Friday/);
 });
@@ -370,7 +372,7 @@ test('it looks again every five minutes, not every second', async () => {
 });
 test('midnight and a long pause: the days move on, also when the calendar is silent', async () => {
   const a = await start(WEEK, { at: day(22, 23, 58) }); await a.up(); await a.up(); await a.up(); await a.tap(); assert.equal(head(a.screen), 'Today: free');
-  await a.wait(3); assert.equal(head(a.screen), 'Friday is the fullest: 6 h 15'); assert.ok(texts(a.screen).includes('Tue')); assert.deepEqual(bright(a.screen), [2]);
+  await a.wait(3); assert.equal(head(a.screen), 'Friday is the fullest: 6 h 15'); sees(a, 'Tue'); assert.deepEqual(bright(a.screen), [2]);
   a.home.fail = 'failed'; await a.wait(2 * 1440); assert.equal(head(a.screen), 'Today is the fullest: 6 h 15'); assert.equal(texts(a.screen).filter((t) => t === '?').length, 2, 'two days it knows nothing of');
   await a.up(); assert.match(head(a.screen), /not known yet/); await a.wait(9 * 1440); assert.match(a.text, /Still no answer/); assert.doesNotMatch(a.text, /Today/);
 });
@@ -394,7 +396,7 @@ test('in the real locked box, with the example calendar, in three languages', as
   await Promise.all(['en', 'zh', 'zh-Hant'].map(async (lang) => {
     const example = exampleDriver(), r = await tryApp({ code: codeOf(ID), about: aboutOf(ID), lang, steps: ['tap', 'tap', 'down', 'tap', 'up', { wait: 400000 }], answers: { use: async (c, tool, args) => (await example.call(tool, args)).data } });
     assert.deepEqual([r.error, r.warnings], ['', []], lang); assert.equal(r.screens.length > 6, true); assert.ok(r.screens.every((s) => s.shapes));
-    assert.match(r.screens[1].words, { en: /fullest/, zh: /最满/, 'zh-Hant': /最滿/ }[lang]);
+    assert.match(r.screens[1].words, { en: /fullest|equally full/i, zh: /最满|一样满/, 'zh-Hant': /最滿|一樣滿/ }[lang]);            // just before midnight two days are equally full
   }));
 });
 test('a clock that is put back: it looks again at once, not hours later', async () => {
@@ -803,11 +805,11 @@ test('a name is put right, and a project taken off keeps its time and comes back
   for (let i = 0; i < 3; i += 1) { await a.up(); await a.many('down', 3); await a.tap(); await a.tap(); } assert.match(a.text, /What are you working on/);
 });
 test('the night the clocks change counts real minutes', async () => {
-  const zone = process.env.TZ; process.env.TZ = 'Europe/Berlin';
+  const back = clocksOf('Europe/Berlin');
   try {                                                                    // from 23:30 to 3:25, and the hour from 2 to 3 does not exist
     const a = open(ID, { at: new Date(Date.UTC(2027, 2, 27, 22, 30)), kept: three() }); await a.start(); await a.tap(); await a.wait(175); await a.tap();
     assert.match(a.text, /STOPPED at 3:25/); assert.deepEqual([minutes(a, '2027-03-27'), minutes(a, '2027-03-28')], [{ Website: 30 }, { Website: 145 }]);
-  } finally { if (zone === undefined) delete process.env.TZ; else process.env.TZ = zone; }
+  } finally { back(); }
 });
 test('any touch in any order, in three languages: the line fits, no picture is too bright, and no time is made up', async () => {
   let seed = 5; const random = (n) => { seed = (seed * 48271) % 2147483647; return seed % n; };

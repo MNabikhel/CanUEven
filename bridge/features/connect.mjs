@@ -212,7 +212,7 @@ const SAY = {
   zh: {
     none: '还没有连接日历。\n\n请在电脑上打开 CanUEven，进入 Connectors 添加你的日历，一分钟就好。',
     free: (d) => `${d}日历上没有安排。`, onlyLook: 'CanUEven 只能查看你的日历，不能修改。没有做任何更改。', which: '哪一天？可以说“星期五日历上有什么”或“12月24日有什么安排”。', elsewhen: '当天其他时间：', online: '线上', broken: (m) => `无法读取你的日历。${m}`, slow: '它回答得很慢，请稍后再问。', then: '之后：', more: (n) => `还有 ${n} 项`, allDay: '全天', now: '正在进行', until: (t) => `到 ${t}`, inMin: (n) => `${n} 分钟后`, old: (n) => `（${n} 分钟前的数据）`,
-    noNext: '接下来两个月日历上没有安排。',
+    noNext: '接下来两个月日历上没有安排。', notSafe: '你连接的内容只在加密连接下显示，而现在的连接没有加密。请在电脑上的 CanUEven 里打开 Home，扫描“From anywhere”的二维码。',
     cloud: (c, p) => `要用 ${c} 回答，查到的内容会发送给 ${p}。如果你同意，请在电脑上的 CanUEven 里打开 Connectors 勾选。`,
     unsure: (c) => `我不确定要向 ${c} 查什么。请换个说法，例如“在 ${c} 里找……”。`, noReads: (c) => `${c} 里能回答这个问题的功能都已关闭。`,
     source: (c) => `来自 ${c}`, nothing: (c) => `${c} 没有找到内容。`, offer: (p) => `要这样做吗？\n${p.text}\n（轻点才会执行。）`, late: '没有执行：时间太久了，请再说一次。', done: '完成了。', failed: '没有成功，请再试一次。', empty: '清单上没有内容。', due: '截止',
@@ -478,7 +478,7 @@ const connect = {
     } catch (e) {
       // the model's own trouble. Its server can repeat what it was given, so only the plain cases keep their words.
       if (!e.status) throw ctx.cancel?.aborted || ['unreachable', 'token'].includes(e.code) ? e : Object.assign(new Error('The AI could not answer that. Try again, or ask it in fewer words.'), { code: e.code });
-      return { reply: e.message };
+      return { reply: (e.code === 'not-encrypted' && say.notSafe) || e.message };
     }
   },
 

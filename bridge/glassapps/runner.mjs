@@ -33,6 +33,7 @@ const WORDS = {
     passes: 'What it finds there can be sent on to {others}, and the other way round.', allow: "Tap: allow   Double tap: don't", change: '{app} wants to change something in {where}:', removes: '{app} wants to DELETE something in {where}:', does: "Tap: do it   Double tap: don't", rest: "Tap: read on   Double tap: don't",
     speak: 'Tap: talk   Double tap: skip', hearing: 'Listening...   Tap: done   Double tap: skip', moment: 'One moment...', listens: '{app} wants to listen', said: 'You said no to that.', sample: 'Sample', which: 'Which one may {app} look at?', pick: 'Tap: choose   Swipe: move',
     notConnected: '{app} needs "{what}", and that is not connected. Open Connectors in CanUEven on the computer.', cloud: '{app} has looked at what you connected, and the AI in use is a cloud service. Allow that first, under Connectors in CanUEven on the computer.', stays: '{app} was made, changed or used while Work IQ was on, so it asks only an AI on this computer, and the AI in use is somewhere else.', noModel: 'The AI did not answer.', mic: 'The microphone did not start.',
+    sealed: 'This app has looked at what you connected. That is shown only over an encrypted connection, and this one is not. In CanUEven on the computer, open Home and scan the code for "From anywhere".', sealedNote: 'What it says is shown only over an encrypted connection. Use the code for "From anywhere" on Home.',
   },
   zh: {
     close: '点两下：关闭', more: '滑动：更多', opening: '正在打开……', nothing: '（还没有内容）', slow: '运行太久，已停止。', bug: '这个应用有错误，已停止。', slip: '没有成功，这个应用有错误。',
@@ -40,6 +41,7 @@ const WORDS = {
     passes: '它在那里看到的内容可能会发送到 {others}，反过来也一样。', allow: '轻点：允许   点两下：不允许', change: '“{app}”想改动 {where} 里的内容：', removes: '“{app}”想删除 {where} 里的内容：', does: '轻点：执行   点两下：不要', rest: '轻点：继续看   点两下：不要',
     speak: '轻点：说话   点两下：跳过', hearing: '正在听……   轻点：说完   点两下：跳过', moment: '请稍等……', listens: '“{app}”想听你说话', said: '你没有同意。', sample: '示例', which: '“{app}”可以查看哪一个？', pick: '轻点：选择   滑动：移动',
     notConnected: '“{app}”需要“{what}”，但还没有连接。请在电脑上的 CanUEven 里打开 Connectors。', cloud: '“{app}”看过你连接的内容，而现在用的 AI 是云服务。请先在电脑上的 CanUEven 里的 Connectors 允许。', stays: '“{app}”是在 Work IQ 开着时制作、修改或用过的，只能问这台电脑上的 AI，而现在用的 AI 不在这台电脑上。', noModel: 'AI 没有回答。', mic: '麦克风没有打开。',
+    sealed: '这个应用看过你连接的内容。这些内容只在加密连接下显示，而现在的连接没有加密。请在电脑上的 CanUEven 里打开 Home，扫描“From anywhere”的二维码。', sealedNote: '提醒的内容只在加密连接下显示。请使用 Home 里“From anywhere”的二维码。',
   },
 };
 const fill = (s, values) => s.replace(/\{(\w+)\}/g, (_, k) => values[k] ?? '');
@@ -78,6 +80,7 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
   function compose(s) {
     const w = s.words, name = s.about.name, d = s.dialogs[0];
     s.picture = null;
+    if (s.sealed) return layout({ top: name, body: w.sealed, bottom: null }, { more: w.more, close: w.close }).lines;
     if (d) {
       if (d.kind === 'yes') {
         const last = d.page === d.pages.length - 1, count = d.pages.length > 1 ? `${d.page + 1}/${d.pages.length}   ` : '';
@@ -120,6 +123,26 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
     const wait = s.closed || at_once ? 0 : (s.picture ? DRAW_GAP_MS : GAP_MS) - (now() - s.sentAt);
     if (wait <= 0) go(); else { s.bell = setTimeout(go, wait); s.bell.unref?.(); }
   }
+
+  /** Must this stay off a connection that is not encrypted? So the owner ticked it (Connectors), for all that can come from
+   *  something connected, and an app that has looked there can have kept it. A file that cannot be read counts as a yes. */
+  async function hidden(app, encrypted) {
+    let looked = true;
+    try { looked = store.allowed(app).looked; } catch { /* then rather too much */ }
+    if (!looked) return false;
+    try { (await connectors())?.mayShow?.({ encrypted: Boolean(encrypted) }); return false; } catch { return true; }
+  }
+  /** Looked at with every request: the tick and the connection can change while an app is open. A sealed app does not run. */
+  async function seal(s) {
+    const now = await hidden(s.app, s.ctx.encrypted);
+    if (s.closed || now === s.sealed) return now;
+    s.sealed = now;
+    if (now) { stopBox(s); s.problem = null; draw(s); } else { await Promise.race([begin(s), sleep(2500)]); draw(s); }
+    return now;
+  }
+  const begin = (s) => start(s).catch((e) => { log(`an app could not be opened: ${e.message}`); trouble(s, { text: s.words.bug, message: e.message, what: 'start' }); });
+  /** The screen, for the page. */
+  const answer = async (s) => { await seal(s); return sent(s); };
 
   // ---- questions to the wearer -----------------------------------------------------------------------------
   function put(s, d) {
@@ -200,6 +223,7 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
       if (!yes) s.noAt = now();
       return yes === true;
     };
+    all.mayShow?.({ encrypted: Boolean(s.ctx.encrypted) });                      // refused before it counts as having looked
     const a = store.allowed(s.app);
     if (!a.looked) store.allow(s.app, { ...a, looked: true });                   // from here on it can know something from a connector
     if (c.kind === 'example') s.sample = true;                                   // from here on every screen says that this is made up
@@ -384,20 +408,20 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
       while (sessions.size >= SESSIONS) close([...sessions.values()].sort((a, b) => a.seenAt - b.seenAt)[0].id);
       const s = {
         id: newId(), app, about, lang, words, ctx, n: 0, key: '', lines: null, sentAt: 0, seenAt: now(), lookers: new Set(), bell: null, dialogs: [],
-        touchAt: 0, tapAt: 0, touchUsed: true, noAt: 0, fresh: false, closed: false, stop: new AbortController(), asks: new AbortController(), box: null,
+        touchAt: 0, tapAt: 0, touchUsed: true, noAt: 0, fresh: false, closed: false, sealed: false, stop: new AbortController(), asks: new AbortController(), box: null,
       };
       sessions.set(s.id, s);
-      const begun = start(s).catch((e) => { log(`an app could not be opened: ${e.message}`); trouble(s, { text: words.bug, message: e.message, what: 'start' }); });
-      await Promise.race([begun, sleep(2500)]);
+      if (!await seal(s)) await Promise.race([begin(s), sleep(2500)]);
       draw(s);
-      return { app: { id: app, name: about.name }, view: sent(s) };
+      return { app: { id: app, name: about.name }, view: await answer(s) };
     },
     /** The newest screen: at once when the page has not seen it (n), or else as soon as there is one. */
     async look(id, n, ctx, cancel = null) {
       const s = there(id);
       if (!s) return { id, gone: true };
       contact(s, ctx);
-      if (s.n === Number(n)) {
+      await seal(s);
+      if (s.n === Number(n) && !s.closed) {
         await new Promise((resolve) => {
           const done = () => { clearTimeout(timer); s.lookers.delete(done); cancel?.removeEventListener('abort', done); resolve(); };
           const timer = setTimeout(done, LOOK_MS);
@@ -407,13 +431,14 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
         });
         if (!cancel?.aborted) s.seenAt = now();
       }
-      return sent(s);
+      return answer(s);
     },
     /** what: tap, up, down, or no (a double tap on a question). n: the screen it was meant for; seen: for how many ms that one was there. */
     async touch(id, { what, n, seen: shownFor }, ctx) {
       const s = there(id);
       if (!s) return { id, gone: true };
       contact(s, ctx);
+      if (await seal(s) || s.closed) return sent(s);
       const d = s.dialogs[0], onThis = Number(n) === s.n;
       if (d) {
         if (what === 'no') { if (onThis) { s.noAt = now(); d.done(d.kind === 'hear' || d.kind === 'busy' ? {} : false); } }
@@ -424,17 +449,17 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
         else if (what === 'tap' && onThis && ((d.kind === 'speak' && Number(shownFor) >= SPEAK_MS) || (d.kind === 'yes' && Number(shownFor) >= YES_MS && d.page === d.pages.length - 1))) d.done(true);
         else if (d.kind === 'yes' && onThis) { d.page = Math.max(0, Math.min(d.pages.length - 1, d.page + (what === 'up' ? -1 : 1))); draw(s); }
         await sleep(20);
-        return sent(s);
+        return answer(s);
       }
-      if (!['tap', 'up', 'down'].includes(what)) return sent(s);
+      if (!['tap', 'up', 'down'].includes(what)) return answer(s);
       if (s.problem) {
         if (what === 'tap' && s.problem.soft) { s.problem = null; draw(s); }
         else if (what === 'tap') { s.problem = null; await Promise.race([start(s).catch((e) => trouble(s, { text: s.words.bug, message: e.message })), sleep(2500)]); draw(s); }
-        return sent(s);
+        return answer(s);
       }
-      if (what !== 'tap' && s.pages > 1 && !s.marked && !(what === 'up' ? s.page === 0 : s.page === s.pages - 1)) { s.page += what === 'up' ? -1 : 1; draw(s); return sent(s); }
-      if (s.waits.size && !s.startDone) return sent(s);                       // still waiting for what start(g) asked for: the app is not ready for a touch
-      if (!s.box || !s.started || !s.has.includes(what) || s.box.waiting >= 5) return sent(s);
+      if (what !== 'tap' && s.pages > 1 && !s.marked && !(what === 'up' ? s.page === 0 : s.page === s.pages - 1)) { s.page += what === 'up' ? -1 : 1; draw(s); return answer(s); }
+      if (s.waits.size && !s.startDone) return answer(s);                       // still waiting for what start(g) asked for: the app is not ready for a touch
+      if (!s.box || !s.started || !s.has.includes(what) || s.box.waiting >= 5) return answer(s);
       s.fresh = true; s.touchAt = now();
       if (what === 'tap') { s.tapAt = now(); s.touchUsed = false; }
       const box = s.box;
@@ -442,19 +467,20 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
       const over = box.event(what), slow = setTimeout(() => { if (s.box === box) { s.stuck = true; draw(s); } }, STUCK_MS);
       over.finally(() => { clearTimeout(slow); if (s.stuck) { s.stuck = false; draw(s); } });
       await Promise.race([over, sleep(600)]);
-      return sent(s);
+      return answer(s);
     },
     /** What the microphone heard for the question with this id: sound, or why there is none: 'no', 'mic' (it did not start), or 'covered' (something else took the display). */
     async sound(id, { hear, sound = null, why = '' }, ctx) {
       const s = there(id);
       if (!s) return { id, gone: true };
       contact(s, ctx);
+      if (await seal(s) || s.closed) return sent(s);
       const d = s.dialogs.find((x) => x.id === hear && x.kind === 'hear');
-      if (!d) return sent(s);
-      if (!sound) { if (why !== 'mic') s.noAt = now(); if (why === 'covered') s.problem = { text: s.words.stopped, soft: true }; d.done(why === 'mic' ? { problem: s.words.mic } : {}); await sleep(20); return sent(s); }
+      if (!d) return answer(s);
+      if (!sound) { if (why !== 'mic') s.noAt = now(); if (why === 'covered') s.problem = { text: s.words.stopped, soft: true }; d.done(why === 'mic' ? { problem: s.words.mic } : {}); await sleep(20); return answer(s); }
       d.kind = 'busy'; draw(s);
       ctx.hears(sound).then((words) => d.done({ words }), (e) => d.done({ problem: e.message }));
-      return sent(s);
+      return answer(s);
     },
     close: (id) => close(String(id)),
     /** Nothing of this app runs, and nothing of it is still to come (before it is deleted). */
@@ -469,11 +495,13 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
     },
     reminders: () => reminders.filter((r) => !r.given).map(({ id, at }) => ({ id, at })),
     /** The reminder that is due, once: { name, text }, or {} when it was called off. */
-    due(id) {
+    async due(id, ctx) {
       const r = reminders.find((x) => x.id === id);
       // It stays for a while, in case the answer gets lost on the way and the page asks again.
       if (r && !r.given) { r.given = true; setTimeout(() => { reminders = reminders.filter((x) => x !== r); }, 60000).unref?.(); }
-      return r ? { name: r.name, text: r.text, lang: r.lang } : {};
+      if (!r) return {};
+      const own = r.lang === 'en' ? WORDS.en : WORDS.zh, text = !await hidden(r.app, ctx?.encrypted) ? r.text : r.lang === 'zh-Hant' && ctx?.script ? await ctx.script(own.sealedNote) : own.sealedNote;
+      return { name: r.name, text, lang: r.lang };
     },
     /** Of one app, or all of them. */
     forgetReminders(app) { reminders = app === undefined ? [] : reminders.filter((r) => r.app !== app); },

@@ -781,10 +781,11 @@ test('"set a timer" and the like come back as a tool for the glasses, with the s
 test('practice on the glasses: the computer answers in the role, and neither words nor cards reach the log or the disk', async () => {
   const phone = async (name, body) => request(port, 'POST', k(`do/${name}`), { headers: { ...asPhone(port), 'Content-Type': 'application/json' }, body: typeof body === 'string' ? body : JSON.stringify(body) });
   lm.stream = null; lm.requests.length = 0; lm.reply = { content: 'Boss: Why now?' };
+  const { since } = (await request(port, 'POST', k('ask-text'), { headers: { ...asPhone(port), 'Content-Type': 'application/json' }, body: JSON.stringify({ text: 'Let me practise ordering a coffee' }) })).json.tool; lm.requests.length = 0;   // the mark the talk came with
   const talk = [{ them: 'You wanted to see me?', me: 'SECRETWORD I want a raise' }];
-  assert.deepEqual((await phone('practice-reply', { about: 'Asking for a raise', role: 'the boss', talk, lang: 'en' })).json, { reply: 'Why now?' });
+  assert.deepEqual((await phone('practice-reply', { about: 'Asking for a raise', role: 'the boss', talk, lang: 'en', since })).json, { reply: 'Why now?' });
   assert.match(JSON.stringify(lm.requests), /SECRETWORD/);
-  lm.refuse = true; assert.equal((await phone('practice-reply', { about: 'SECRETWORD', talk })).status, 500); lm.refuse = false;
+  lm.refuse = true; assert.equal((await phone('practice-reply', { about: 'SECRETWORD', talk, since })).status, 500); lm.refuse = false;
   const broken = await phone('practice-reply', '{"about": SECRETWORD'); assert.equal(broken.status, 400); assert.doesNotMatch(JSON.stringify(broken.json), /SECRETWORD/);
   // a recording: silence is nothing, one that is too long is refused; the page's own screens on the computer are not for the phone
   const sound = (n) => request(port, 'POST', k('do/practice-hear'), { headers: { ...asPhone(port), 'Content-Type': 'application/octet-stream' }, body: Buffer.alloc(n) });
@@ -794,7 +795,7 @@ test('practice on the glasses: the computer answers in the role, and neither wor
   // the model is told to stop when the phone goes away
   lm.stream = Array.from({ length: 200 }, () => [{ content: 'word ' }, 20]); lm.aborted = false;
   const leaving = http.request({ port, method: 'POST', path: k('do/practice-reply'), headers: { ...asPhone(port), 'Content-Type': 'application/json' } });
-  leaving.on('error', () => {}); leaving.end(JSON.stringify({ about: 'x', talk }));
+  leaving.on('error', () => {}); leaving.end(JSON.stringify({ about: 'x', talk, since }));
   await new Promise((r) => setTimeout(r, 300)); leaving.destroy();
   for (let i = 0; i < 50 && !lm.aborted; i++) await new Promise((r) => setTimeout(r, 20));
   assert.equal(lm.aborted, true); lm.stream = null;

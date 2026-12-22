@@ -141,6 +141,32 @@ test('"what do you hold?" says what is true, and nothing that is not', async () 
   assert.ok(lines.includes('On disk: 3 notes. Delete them on My things.')); assert.ok(!lines.some((l) => /nothing you said/.test(l)));
 });
 
+test('every kind of file that is kept has its line in "what do you hold?", in both languages', async () => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-kinds-')), id = 'a'.repeat(12), here = path.dirname(fileURLToPath(import.meta.url));
+  const put = (name, text) => { fs.mkdirSync(path.dirname(path.join(folder, name)), { recursive: true }); fs.writeFileSync(path.join(folder, name), text); };
+  const KINDS = [
+    ['remembered.json', JSON.stringify({ on: true, items: [{ id: 'a1', text: 'ZORB', at: 1 }] }), /1 thing you asked it to keep/, /让它记住的 1 条/],
+    [`cards/${id}.json`, JSON.stringify({ title: 'ZORB', cards: [{ front: 'ZORB', back: 'b', box: 0, due: '2026-12-22' }] }), /1 set of flash cards/, /1 组记忆卡片/],
+    ['my-words.txt', 'ZORB\n', /1 name or word you added/, /1 个名字或词语/],
+    [`talks/${id}.txt`, 'Title: ZORB\nKind: points\nMinutes: 1\n\nZORB\n', /1 talk on disk/, /1 份演讲/],
+    [`papers/${id}.txt`, `${JSON.stringify({ name: 'ZORB', kind: 'text', pages: 1, note: '', added: 1, chars: 4 })}\nZORB`, /1 paper you added/, /1 份文件/],
+    ['connectors.json', JSON.stringify({ list: [{ id: 'cal', kind: 'ics', name: 'ZORB', url: 'https://example.com/x.ics' }] }), /how to reach the service you connected/, /你连接的 1 个服务/],
+  ];
+  try {
+    for (const [name, text, en, zh] of KINDS) {
+      put(name, text);
+      for (const [asks, want] of [['what do you hold', en], ['你保存了什么', zh]]) {
+        const said = (await heldLines(Object.assign(context(asks), { folder }))).join('\n');
+        assert.match(said, want, name); assert.doesNotMatch(said, /nothing you said|ZORB/, name);
+      }
+      fs.rmSync(path.join(folder, name));
+    }
+  } finally { fs.rmSync(folder, { recursive: true, force: true }); }
+  // a new feature that keeps files needs a line, and an entry above
+  const writes = fs.readdirSync(path.join(here, '../features')).filter((f) => f.endsWith('.mjs') && f !== 'index.mjs' && /writeFileSync/.test(fs.readFileSync(path.join(here, '../features', f), 'utf8')));
+  assert.deepEqual(writes.sort(), ['cards.mjs', 'kept.mjs', 'papers.mjs', 'speech.mjs', 'stage.mjs']);
+  for (const f of writes) assert.equal(typeof (await import(`../features/${f}`)).default.held, 'function', f);
+});
 test('"forget everything" forgets at once, says what went and what stays; a new conversation leaves the tools alone', async () => {
   const talk = [{ role: 'user', content: 'a' }, { role: 'assistant', content: 'b' }, { role: 'user', content: 'c' }, { role: 'assistant', content: 'd' }];
   const ctx = context('forget everything', { talk, apps: 1 }), r = await touch.run({ do: 'forget' }, ctx, [{ held: () => ({ en: '3 notes', zh: '3 条笔记' }) }]);

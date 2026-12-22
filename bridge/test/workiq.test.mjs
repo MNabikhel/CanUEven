@@ -657,3 +657,29 @@ for (const form of ['part', 'whole']) {
     assert.doesNotMatch(b.log, /Unhandled|unhandled|TypeError/, b.log);
   });
 }
+test('Work IQ and a speech server on the internet: refused at the start and when Settings are saved; one in the own network is fine', async () => {
+  const both = refusesToStart({ WORK_IQ: '1', STT_CMD: '', STT_URL: 'https://speech.example.com/v1', ALLOW_REMOTE: '1' });
+  assert.equal(both.status, 1); assert.match(both.stderr, /Refusing to start.*Work IQ is on.*STT_URL \(speech\.example\.com\) is on the internet.*bridge\/\.env.*starts with STT_URL.*WORK_IQ=1/s);   // Settings cannot be opened then, so the lines are named
+  const b = await startBridge({ STT_CMD: '', STT_URL: 'https://speech.example.com/v1', ALLOW_REMOTE: '1' });
+  const { json: now } = await request(b.port, 'GET', 'settings');
+  const r = await request(b.port, 'POST', 'settings', { headers: json, body: JSON.stringify(wholeForm(now, { workIq: true, workIqVia: 'lmstudio', workIqServer: 'workiq', workIqOk: true })) });
+  assert.equal(r.status, 400); assert.match(r.json.error, /speech must be turned into text/);
+  assert.equal((await request(b.port, 'GET', 'health')).json.workIq.on, false); assert.equal(readSettings(b.settingsFile).WORK_IQ, undefined);
+  assert.equal((await startBridge({ WORK_IQ: '1', STT_CMD: '', STT_URL: 'http://192.168.1.50:9000/v1' })).child.exitCode, null);
+});
+
+test('the program\'s own screen says where questions and speech really go', async () => {
+  const panel = fs.readFileSync(new URL('../panel.js', import.meta.url), 'utf8'), page = vm.createContext({});
+  vm.runInContext(panel.slice(panel.indexOf('/** Where speech is turned into text, for'), panel.indexOf('let askedHealth')), page);
+  const says = (llm, stt = 'here', workIq = false) => { page.h = llm && { llm: { cloud: false, provider: 'LM Studio', ...llm }, stt: { mode: 'x', at: stt }, workIq: { on: workIq } }; const { title, text } = vm.runInContext('privacyOf(h)', page); return `${title}: ${text}`; };
+  assert.equal(says({ at: 'here' }), 'Private: Questions and answers stay on this computer.');
+  assert.match(says({ at: 'network' }), /another computer in your network/); assert.match(says({ at: 'llm.example.com' }), /over the internet to llm\.example\.com/);
+  for (const at of ['network', 'llm.example.com']) assert.doesNotMatch(says({ at }), /Private|this computer/);
+  assert.match(says({ at: 'here' }, 'speech.example.com'), /^Speech goes to the internet: .*speech\.example\.com/); assert.match(says({ at: 'here' }, 'network'), /another computer in your network/);
+  assert.match(says({ cloud: true, provider: 'OpenAI' }), /sent to OpenAI/); assert.match(says(null), /Not running/); assert.match(says({ at: 'here' }, 'here', true), /^Work IQ is on/);
+  // before the program has answered, nothing is promised
+  const html = fs.readFileSync(new URL('../panel.html', import.meta.url), 'utf8'); assert.match(html, /id="privacy"><b>Checking\.\.\./); assert.doesNotMatch(html, /stay on this computer\.<\/div>/);
+  // and the program tells it
+  const b = await startBridge({ LLM_URL: 'https://llm.example.com/v1', ALLOW_REMOTE: '1' }), near = await startBridge({ LLM_URL: 'http://192.168.1.50:1234/v1' });
+  assert.deepEqual([(await request(b.port, 'GET', 'health')).json.llm.at, (await request(near.port, 'GET', 'health')).json.llm.at], ['llm.example.com', 'network']);
+});

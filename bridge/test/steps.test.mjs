@@ -425,6 +425,8 @@ after(async () => {
 });
 const ask = async (text, about) => (await fetch(`http://127.0.0.1:${port}/k/${KEY}/ask-text`, { method: 'POST', body: JSON.stringify({ text }),
   headers: { 'Content-Type': 'application/json', ...(about === undefined ? {} : { 'X-Tools': Buffer.from(JSON.stringify({ about })).toString('base64') }) } })).json();
+/** The mark steps on the page came with; the program answers questions about them only with the one it has now. */
+const mark = async () => (await ask('next', { kind: 'steps', title: 'x', need: [], steps: ['a', 'b'], at: 1 })).tool.since;
 const fetchMore = async (id) => (await fetch(`http://127.0.0.1:${port}/k/${KEY}/do/steps-more?id=${id}`)).json();
 
 test('the first step is there before the model has written the others; the page fetches those', async () => {
@@ -443,12 +445,12 @@ test('the first step is there before the model has written the others; the page 
 
 test('a question about a step goes to the model with that step, and nothing of it is logged or kept', async () => {
   Object.assign(lm, { lines: ['**Medium** heat.'], pause: 0 });
-  const about = { kind: 'steps', title: 'Pancakes', need: ['flour'], steps: ['Mix.', 'Cook it.'], at: 2, before: { q: 'why', a: 'because' } };
+  const about = { kind: 'steps', title: 'Pancakes', need: ['flour'], steps: ['Mix.', 'Cook it.'], at: 2, before: { q: 'why', a: 'because' }, since: await mark() };
   const got = await ask('How hot should the pan be?', about);
-  assert.deepEqual(got.tool, { kind: 'steps', do: 'answer', ask: 'How hot should the pan be?', answer: 'Medium heat.', mark: '', lang: 'en' });
+  assert.deepEqual(got.tool, { kind: 'steps', do: 'answer', ask: 'How hot should the pan be?', answer: 'Medium heat.', mark: '', lang: 'en', since: about.since });
   const sent = lm.requests.at(-1).messages;
   assert.match(sent[0].content, /The task: Pancakes[\s\S]*2\. Cook it\. {3}<- they are on this step/); assert.deepEqual(sent.slice(1, 3).map((m) => m.content), ['why', 'because']);
-  assert.deepEqual((await ask('next', about)).tool, { kind: 'steps', do: 'go', by: 1, lang: 'en' });
+  assert.deepEqual((await ask('next', about)).tool, { kind: 'steps', do: 'go', by: 1, lang: 'en', since: about.since });
   await ask('why is the sky blue'); assert.doesNotMatch(JSON.stringify(lm.requests.at(-1)), /Pancakes|pan be/);
   assert.doesNotMatch(log, /Pancakes|pan be|Cook it/); assert.deepEqual(fs.readdirSync(dir).filter((f) => f === 'kept'), []);
   // a header that is not ours is an ordinary question
@@ -469,13 +471,13 @@ const reset = () => fetch(`http://127.0.0.1:${port}/k/${KEY}/reset`, { method: '
 
 test('"continue" and "go on" go to the next step, whatever was asked before; "shorter" is about the step', async () => {
   Object.assign(lm, { lines: ['Use the jack.'], pause: 0 });
-  const next = { kind: 'steps', do: 'go', by: 1 };
+  const since = await mark(), tyre = { ...TYRE, since }, next = { kind: 'steps', do: 'go', by: 1, since };
   await reset();
   for (const before of ['', 'why is the sky blue']) {
     if (before) await ask(before, null);
     for (const text of ['Continue.', 'Go on', '继续']) { const { tool } = await ask(text, TYRE); assert.deepEqual({ ...tool, lang: undefined }, { ...next, lang: undefined }, `${text} after "${before}"`); }
     for (const text of ['Shorter', 'Explain that more simply', 'Tell me more', 'Say it in English', '用英语说']) {
-      const got = await ask(text, { ...TYRE, before: { q: 'how do I lift it', a: 'With care.' } });
+      const got = await ask(text, { ...tyre, before: { q: 'how do I lift it', a: 'With care.' } });
       assert.equal(got.tool?.do, 'answer', `${text} after "${before}"`); assert.equal(got.tool.answer, 'Use the jack.');
       const sent = lm.requests.at(-1).messages; assert.match(sent[0].content, /Changing a tyre/); assert.equal(sent[2].content, 'With care.');
       if (text === '用英语说') assert.equal(sent.at(-1).content, text, 'no "answer in Chinese" with it');

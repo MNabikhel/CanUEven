@@ -1,156 +1,344 @@
 # Privacy and security
 
-What happens to a question asked on the glasses, what this project guarantees, what it
-cannot guarantee, and what must be in place before any company data is involved.
+Where your words go, what CanUEven promises, what it cannot promise, and what must be in
+place before any company information is involved.
 
-## Where a question goes
+## In two minutes
+
+"This computer" is the one CanUEven runs on. The middle column is how CanUEven works until you
+change something. The right column says what you would have to choose first.
+
+| What | Where it goes | What changes that |
+| --- | --- | --- |
+| **Your voice** | From the glasses to the phone, then to CanUEven on this computer, which turns it into text here. | A speech server or speech program of your own, set by hand. |
+| **A question, and its answer** | To the model in LM Studio on this computer. | Choosing ChatGPT or Claude in Settings: then questions go to OpenAI or Anthropic. |
+| **A question about your work** | Like any other question. Nothing is looked up. | Switching on Work IQ: then a look-up goes to Microsoft. The answer is written on this computer and never goes to a cloud AI service. |
+| **A wish for an app** ("make me an app that ...") | To the model that answers your questions. | Choosing a cloud service under "The model that builds": then wishes and the apps' code go there, and your questions do not. While Work IQ is on, they stay here. |
+| **A picture** | To the model on this computer. It is never saved. | Only an LM Studio on another computer in your own network. Pictures never go to a cloud service. |
+| **A paper you added** | Its text stays on this computer. A model reads parts of it only when it runs on this computer too. | Nothing. |
+| **A calendar entry** | From your calendar's address to this computer, then to the glasses. No AI is needed for "What is on my calendar today?". | An app you allowed to look at your calendar can keep what it saw, on this computer. With a cloud service, that app can pass it on only after you tick that under Connectors. |
+| **Notes, flash cards, talks, your own words** | In files on this computer, and only if you asked for it. | Nothing. No model gets the files. |
+
+Three more things to know:
+
+- **Plain Wi-Fi is not encrypted.** Between phone and computer, everything can be read by someone
+  who can listen in on your Wi-Fi. "From anywhere" encrypts it.
+- **LM Studio keeps its own log files.** Questions, and sometimes answers, are in them until you
+  delete them.
+- **Nobody has tried on purpose to break out of the locked box** that apps run in. See
+  [Apps the AI builds](#apps-the-ai-builds).
+
+## What travels where
 
 | Step | What travels | From, to | Protection |
 | --- | --- | --- | --- |
-| 1 | Your voice, as audio | Glasses to the Even app on the phone, over Bluetooth | Even's own; outside this project |
-| 2 | The audio | Phone to CanUEven on the computer | The bridge key. Encrypted only on the "from anywhere" route |
-| 3 | The audio | Bridge to the speech model | Never leaves the computer |
-| 4 | The question as text | Bridge to LM Studio | Never leaves the computer |
-| 5 | The answer as text | Back to the phone, then to the glasses | As steps 2 and 1 |
+| 1 | Your voice, as sound | Glasses to the Even app on the phone, over Bluetooth | Even's own; outside this project |
+| 2 | The sound | Phone to CanUEven on the computer | The bridge key. Encrypted only on the "From anywhere" route |
+| 3 | The sound | CanUEven to the speech model | Stays on the computer |
+| 4 | The question as text | CanUEven to LM Studio | Stays on the computer |
+| 5 | The answer as text or a drawing | Back to the phone, then to the glasses | As steps 2 and 1 |
 
-With the cloud option (off unless chosen in Settings), step 4 changes: the
-question's text, the last few questions and answers of the conversation, and the
-instruction to answer briefly go to OpenAI or Anthropic over an encrypted connection,
-using your API key. Audio still never leaves the computer. While CanUEven runs with a
-cloud service chosen, it also asks that service, about once a minute while its screen or
-the phone page is open, whether the chosen model is available. That check sends the API
-key and the model's name, not a question or an answer.
+**The sound (step 3).** The built-in speech model runs on this computer. "Hears better" in
+Settings is a second one that you can choose; it runs here too. With it, the sound goes to your
+computer while you speak, not only when you send the question. If you call the recording off, it
+is not answered, and the computer forgets what it already had, after about 20 seconds at the
+latest. Two settings, made only by hand in the settings file, change where the sound goes:
 
-With Work IQ (off unless switched on in Settings, and never together with the cloud
-option), step 4 gains a side trip: when the model decides a question is about the
-wearer's work, a look-up goes to Microsoft's Work IQ service, and the model writes its
-answer from what comes back. The look-up is sent either by Microsoft's own Work IQ
-program, which CanUEven starts on the computer, or by LM Studio; whichever sends it
-holds the Microsoft sign-in. Step 5 then carries company information, so CanUEven sends
-it to another device only over an encrypted connection. Details and setup:
+- With a speech server of your own (`STT_URL`), the sound goes to that server. A server on the
+  internet is refused unless you also set `ALLOW_REMOTE=1`, and refused always while Work IQ is on.
+- With a speech program of your own (`STT_CMD`), each piece of sound is a temporary file on this
+  computer while the program reads it, a minute at most, and is then deleted. CanUEven cannot
+  know what the program does with it.
+
+**The question (step 4).** If you point CanUEven at an LM Studio on another computer
+(`LLM_URL`), questions go there. An address on the internet is refused unless you also set
+`ALLOW_REMOTE=1`. The box at the side of the computer's screen says where questions and sound
+go now.
+
+**With a cloud service** (off unless you choose it in Settings), step 4 goes to OpenAI or
+Anthropic over an encrypted connection, with your API key. They get:
+
+- the question, the last few questions and answers, and the instruction to answer briefly;
+- the date and time, when the question is about "today" or "now";
+- what you say in a practice talk, your steps when you ask about one of them, and the subject of
+  a quiz, a list or flash cards that it writes;
+- what an app asks the AI;
+- what you and the other person say through the interpreter, but only after your yes on the glasses;
+- what your connected services answer, but only after a tick under Connectors.
+
+The sound does not go to them. While its screen or the phone page is open, CanUEven also asks
+the service about once a minute whether the model is available. That sends the key and the
+model's name, not a question.
+
+**With Work IQ** (off unless you switch it on, and never together with a cloud service for
+questions), the model can have something about your work looked up at Microsoft, and writes its
+answer from what comes back. The look-up is sent by Microsoft's own program, which CanUEven
+starts, or by LM Studio. Whichever sends it holds the Microsoft sign-in. Setup and details:
 [work-iq.md](work-iq.md).
 
 ## What CanUEven guarantees
 
-Each of these is checked by an automated test (`npm test` in `bridge`).
+The automated checks (`npm test` in `bridge`) test these rules, with stand-ins for LM Studio, the
+cloud services, Microsoft's program and connected services.
 
-- **No access without the key.** Every address the bridge serves starts with
-  `/k/<bridge key>/`. The key is 32 random characters, made on first start and kept in
-  `bridge/.bridge-token` on the computer. Without it every request gets "not found",
-  including requests from the computer itself, so a tunnel or proxy on the computer
-  cannot open a side door. When CanUEven is started a second time, it asks the copy
-  already running through a short note in its own data folder, which holds no secret:
-  whatever holds the port is sent nothing, so a program that is not CanUEven does not
-  receive the key.
-- **No look-alike addresses.** Requests that name the computer by anything other than
-  its network address, `localhost`, or a name you allowed are refused. This stops a web
-  page elsewhere from reaching the bridge through the phone's or computer's browser.
-- **No other website can call it.** The bridge sends no cross-site permission headers.
-- **Home and Settings only on the computer itself.** The app's screens, the code for the
-  phone, the settings, and the buttons that start LM Studio's server or the simulator
-  are served only to the computer CanUEven runs on. A phone or another computer that
-  has the key still gets "not found" for them. Changes are accepted only from the
-  app's own screen: a request sent by another web page is refused, including a page
-  that another program serves on this computer.
-- **The app's screen can't be turned against you.** It may load scripts and pictures
-  only from the bridge itself, nothing from the internet. In the app's window, pages
-  get no access to files or programs on the computer, the window can't be steered to
-  another website (links open in the normal browser) or to a file on the computer other
-  than its own start page, and requests for the camera, microphone or location are
-  refused.
-- **Nothing leaves the computer by accident.** With LM Studio, the bridge refuses to
-  start if the model or speech address is on the internet. Switching to a cloud model
-  needs three things in Settings: choosing it, ticking the box that says questions will
-  leave the computer, and a key that the service accepts. It refuses any cloud address
-  that isn't encrypted. A model server, a cloud service or a speech server that tries to
-  pass a question or a recording on to another address is refused: nothing is sent
-  there, the key included.
-- **Nothing is kept unless you ask for it.** Questions, answers and sound live in memory
-  only. They are not written to disk or to the log. The exceptions are the things you ask
-  CanUEven to keep: see the next point, and apps you ask the AI to build (the app and its
-  description are saved in `bridge/apps/` until you delete it). The log line for a question holds its length and
-  timing, not its words; when a question fails, the line says only that, with a code.
-  The conversation is forgotten after 10 idle minutes, even if no other question comes,
-  and when the app closes.
-- **What you ask it to keep stays on your computer.** "Remember that ..." (off until you
-  switch it on under My things) writes only after a tap on the words it shows. Flash cards
-  are written when you choose "Keep these cards", and talks and cards when you write them on
-  My things. They are plain files in `bridge/kept/` (on a Mac or Linux readable only by your
-  user account), and you can see and delete them on My things. Kept things and talks are
-  never sent to a model, and none of it is in the log. While Work IQ is on, neither an answer
-  nor cards made on the glasses can be kept.
-- **Papers you add are read on your computer only.** Under My things you can add your own files
-  for "Ask my papers". Their text is kept, not the file, until you delete it there; only the
-  computer itself can add, list or delete papers. The glasses get the sentences that answer a
-  question. A passage is given to a model only when that model runs on this same computer,
-  never to a cloud service or a model on another computer.
-- **API keys stay put.** A cloud API key is saved only in `bridge/.env` on the computer
-  (on a Mac or Linux, readable only by your user account). The app never shows it
-  again, only its last four characters. It is never sent to the phone and never written
-  to the log. Microsoft's Work IQ program, the simulator, a speech command, LM Studio's
-  `lms` and the web browser CanUEven opens are started without it. Git ignores the file.
-- **Tools on the glasses run no code from the model.** The timer, the checklist and the
-  quiz are CanUEven's own code. The model only writes the words of a list or a quiz, which
-  are shown as plain text. A list or a timer lives in the memory of the page on the phone
-  and is gone when the page closes.
-- **Apps the AI builds are boxed in.** An app is code the model wrote, so it is treated
-  as untrusted. It is shown only on the computer CanUEven runs on, inside a frame that
-  may run scripts and nothing else. The browser enforces that it cannot open any
-  connection (no web requests, no pictures or scripts from elsewhere, no pop-ups, no
-  leaving for another website), cannot read files, cookies or saved data, and cannot see
-  or touch the screen around it. Before any of the app's own code runs, a script that
-  CanUEven adds also takes WebRTC (a way for pages to connect directly to other
-  machines) away from it and removes any frame it adds; the app cannot switch that
-  script off. Its address is a throwaway ticket, not the bridge key, so the key is never
-  within its reach. Apps cannot be listed, built, opened or deleted from the phone or
-  the network.
-- **Work IQ stays inside its rules.** It is off unless switched on with a tick that
-  says the company allows it. It cannot be on together with a cloud service, or with an
-  LM Studio on another computer. The model is offered only the tool that asks; the Work
-  IQ tools that create, change, delete or send cannot be offered, and neither can the
-  one that accepts Microsoft's licence terms. A request for any tool that is not on the
-  list is refused (with Microsoft's program) or stops the question (through LM Studio).
-  With Microsoft's program, only the question is handed over, at most two look-ups are
-  made for one question, and the program is started without CanUEven's own keys. While
-  Work IQ is on, a device on plain Wi-Fi gets no answers, Home, `npm run qr` and
-  `npm run url` offer only the encrypted ways in, questions and answers are never
-  printed (even with `LOG_TEXT=1`), and apps the AI builds never use it. Through LM
-  Studio, LM Studio is also told not to store the conversation. CanUEven holds no
-  Microsoft password, token or ID at any point.
-- **A talk listens longer than a question, and only after your tap.** With "Open my talk" the
-  glasses follow what you say for as long as you speak, two hours at most. The display says
-  "Mic on" all that time. A double tap, the glasses' own menu, another app, a locked phone or
-  five minutes of silence switch it off, and only another tap switches it on again. The sound
-  goes to your speech-to-text in pieces of a few seconds and is written nowhere. The words are
-  compared with your talk on the phone and forgotten; no model gets them. It hears the people
-  near you too: tell them.
-- **Captions and listening along hear the people around you, and only after your tap.** Each
-  starts with a tap on a screen that says to ask the others first. The top line says "MIC ON"
-  while the microphone is on: 30 minutes at most, and five without speech. A double tap, leaving
-  the app or taking the glasses off switches it off. Captions send the parts with speech to your
-  speech-to-text; the phone holds the text of the last ten minutes. Listening along sends nothing
-  until you tap; until then the phone holds only the last 60 seconds of sound, in memory.
-  CanUEven writes none of it to disk or to its log, and what others say never goes to a cloud
-  model or a speech service on the internet. After a tap on "what did I miss?" your own model
-  gets the text, and LM Studio keeps requests in its own log files.
-- **Limits.** The recording of a question stops after 30 seconds (the bridge refuses longer
-  ones), uploads
-  over 2 MB are refused, and a question whose phone has gone away is cancelled at the
-  model.
+### Who can reach it
 
-Also checked, by tracing every network connection the bridge opened while it answered
-typed and spoken questions with LM Studio: it connected only to LM Studio on the same
-machine. (At start it also asks the operating system which of the computer's addresses
-faces the network, to build the phone's address. That lookup sends nothing.) The checks
-(`npm test`) repeat this for typed and spoken questions and the app's screens, with
-stand-ins for LM Studio and speech.
+- **No access without the key.** Every address starts with `/k/<bridge key>/`. The key is 32
+  random characters, made at the first start and kept in `bridge/.bridge-token`. Without it,
+  every request gets "not found", also one from the computer itself. A second start of CanUEven
+  does not send the key to whatever program holds its address.
+- **No look-alike addresses.** Requests that name the computer by anything other than its
+  network address, `localhost`, or a name you allowed are refused. This stops a web page
+  elsewhere from reaching CanUEven through your browser. No other website may call it.
+- **The computer's screens open only on the computer.** Home, Settings, Connectors, Apps and My
+  things, with everything that can be set or deleted there, are served only to the computer
+  itself. A phone that has the key still gets "not found". A request sent by another web page
+  or another program's page is refused.
+- **The app's screen can't be turned against you.** It loads scripts and pictures only from
+  CanUEven itself. In the app's own window, pages get no access to files or programs, cannot be
+  steered to another website, and get no camera, microphone or location.
+
+### What leaves the computer
+
+- **Nothing by accident.** With LM Studio, CanUEven refuses to start if the model or speech
+  address is on the internet, unless you allowed that by hand (`ALLOW_REMOTE=1`). Switching to a cloud service for questions needs three things:
+  choosing it, ticking the box that says questions will leave the computer, and a key that the
+  service accepts. A cloud address that isn't encrypted is refused. A server that tries to pass
+  a question or a recording on to another address is refused, and nothing is sent there.
+- **API keys stay put.** A cloud service's key is saved only in `bridge/.env` (on a Mac or Linux
+  readable only by your user account). The app shows only its last four characters. It is never
+  sent to the phone and never logged. The programs CanUEven starts, such as Microsoft's or a
+  speech program, are started without it.
+- **A switch starts afresh.** When you choose another model or service, or switch Work IQ on or
+  off, the conversation and the picture are forgotten. The phone can still have a practice talk,
+  steps or a quiz open from before. The next answer in the talk, a question about a step, or "more
+  questions" is then refused before anything goes to a model, and you start again. The same
+  happens after CanUEven was started again.
+
+### What is kept
+
+- **Nothing, unless you ask for it.** Questions, answers and sound are held in memory only. They
+  are not written to disk or to the log. The conversation is forgotten after 10 idle minutes,
+  when you say "new conversation", and when CanUEven closes. The log line for a question holds its length and timing, not its
+  words. Two settings made by hand change this: `FORGET_AFTER_MIN` sets another time, and
+  `LOG_TEXT=1` prints questions and answers in CanUEven's window. While Work IQ is on, `LOG_TEXT`
+  is ignored. What waits for your tap ("Keep this?", "Do this?"), and steps that are still being
+  written, have a short time of their own, ten minutes at most.
+- **What you ask it to keep stays on your computer.** The table shows every file with something of
+  yours in it. None of it is in the log. Git and the updater leave these files alone. On a Mac or Linux only your
+  user account can read them; on Windows the rights of the folder apply.
+
+| File, in `bridge/` | What is in it | Written when | Where to delete it |
+| --- | --- | --- | --- |
+| `kept/remembered.json` | What you asked it to remember | You tap on the words it shows, after switching this on under My things | My things |
+| `kept/cards/` | Flash cards | You choose "Keep these cards", or write them on My things | My things |
+| `kept/talks/` | Your talks | You save one on My things | My things |
+| `kept/papers/` | The text of papers you added, not the files | You add one on My things | My things |
+| `kept/my-words.txt` | Names and words it should hear correctly | You press Add on My things | My things |
+| `kept/connectors.json` | Addresses, keys and sign-ins of connected services | You connect a service | Connectors, **Disconnect** |
+| `apps/` | Apps, the words you asked for them in, and earlier versions. Also what an app keeps, which can include things from your calendar | You ask for an app, or use one | Apps |
+| `.env` | Your settings and the cloud services' keys | You save Settings | By hand |
+| `.bridge-token` | The bridge key | The first start | By hand; the next start makes a new one |
+
+- **No model gets the notes, cards, talks and own words that you kept.** CanUEven's own code
+  finds them. Papers are different in one point: a passage that answers your question is given
+  to a model, but only when that model runs on this same computer.
+- **While Work IQ is on, less can be kept.** No answer, and no cards made on the glasses. Your own
+  words after "remember that ..." still can.
+- **"What do you know about me?"** names what is in memory and on the disk. **"Forget
+  everything"** clears the conversation, the picture, the timers, lists and steps, and reminders
+  from apps. It also stops an app for the glasses that is being built or waits for your answer, and
+  drops your wish for it. A page for the computer that is being built is still finished and saved.
+  It deletes no files, and says which are still there. It cannot clear LM Studio's log files or
+  what a cloud service already got.
+
+### When the microphone is on
+
+The display says so for as long as it is on. No sound is saved. The one exception is the
+temporary file for a speech program of your own (see above).
+
+| What | How it starts | How long at most |
+| --- | --- | --- |
+| A question, an answer in a practice talk or in the interpreter, or speaking to an app | A tap, or holding the touchpad | 30 seconds |
+| Your talk ("Mic on") | A tap on "Start, with the microphone" or "Rehearse" | Two hours, or five minutes of silence |
+| Captions and listening along ("MIC ON") | A tap on a screen that says to ask the others first | 30 minutes, or five without speech |
+
+- **These two listen longer than 30 seconds, and only after your tap.** A double tap, another app
+  in front or a locked phone switches them off. Going on takes another tap. They hear the
+  people near you too: tell them.
+- **A talk** is sent to your speech-to-text in pieces of a few seconds. The words are compared
+  with your talk on the phone and forgotten. No model gets them.
+- **Captions** send the parts with speech to your speech-to-text. The phone holds the text of the
+  last ten minutes. **Listening along** sends nothing until you tap; until then the phone holds
+  only the last 60 seconds of sound. What others say never goes to a cloud model or to a speech
+  service on the internet. After a tap on "what did I miss?" your own model gets the text, and
+  LM Studio may write it to its log files.
+- **The interpreter** can use a cloud service, because the other person's words have to be
+  translated. The glasses first say where the words would go. Nothing is sent until you say
+  yes, and it asks again each time you start it. The phone tells the other person.
+
+### Pictures
+
+One picture at a time is held in the computer's memory. It is never written to disk or to the
+log. It goes when you are done with it, with the conversation, or when CanUEven closes. The
+place and time that a camera writes into a picture are not sent along. "Tell me more" sends the
+picture to your own model once more. With a cloud service chosen, no picture is taken.
+
+### Work IQ stays inside its rules
+
+- It is off unless you switch it on, with a tick that says the company allows it. It cannot be on
+  together with a cloud service for questions, an LM Studio on another computer, or a speech
+  service on the internet.
+- It only reads. The model is offered only the tool that asks. The tools that create, change,
+  delete or send cannot be offered, and neither can the one that accepts Microsoft's licence
+  terms. With Microsoft's program, only the question is handed over, with at most two look-ups
+  for one question.
+- **Answers travel only over an encrypted connection.** A device on plain Wi-Fi gets no answers
+  at all while it is on. Home, `npm run qr` and `npm run url` offer only the encrypted ways in.
+- Questions and answers are never printed, even with `LOG_TEXT=1`. Through LM Studio, LM Studio
+  is also told not to store the conversation. CanUEven holds no Microsoft password, token or ID.
+- No app and no connected service reaches Work IQ. **Apps made or changed while it is on never go
+  to a cloud service**, also not later: see [Apps the AI builds](#apps-the-ai-builds).
+
+### Limits
+
+The recording of a question stops after 30 seconds, and the computer refuses longer ones. Most
+uploads over 2 MB are refused; only the papers you add on the computer may be bigger. A question
+whose phone has gone away is cancelled at the model.
+
+An earlier version was also checked by tracing every network connection it opened while it
+answered questions with LM Studio: it connected only to LM Studio on the same computer. That was
+before connected services and apps on the glasses. The automated checks repeat it for questions
+and the app's screens, with stand-ins. CanUEven also asks the operating system which of the
+computer's addresses faces the network; that sends nothing.
+
+## Connected services: calendar, to-dos, notes, home
+
+Under **Connectors** on the computer you can connect your own calendar and other services.
+Nothing is connected until you do it, one at a time.
+
+**What goes where**
+
+- **To the service:** the words needed for a look-up, such as "wifi note", or what is to be added.
+  They leave the computer. A calendar's address is only read; nothing can be changed through it.
+- **To the glasses:** the answer. On plain Wi-Fi it is not encrypted, like every answer. Tick
+  **Show it only over an encrypted connection** to refuse it there. An app that has looked at a
+  connected service then does not open on plain Wi-Fi either, and its reminder says only that there
+  is one.
+- **To a model:** calendars and plain questions about a to-do list need no model. For other
+  questions, the model that answers your questions picks what to look up, from your words alone,
+  and then reads what was found. If that is a cloud service, nothing goes to it until you tick
+  that under Connectors; the tick counts for that one cloud service, and for everything you
+  connected. If it is an LM Studio on another computer of yours, it goes there.
+- **To the disk:** nothing of what the service answers, from CanUEven. A calendar is held in
+  memory for up to a day. It does not become part of the conversation or the log. LM Studio may
+  write what its model read into its own log files. An app that you allowed can keep what it saw.
+
+**After whose yes**
+
+- Connecting is done by you, on the computer. You sign in at the service itself, in your browser.
+- Looking something up needs your question.
+- Adding, changing, sending or deleting needs a tap for each single time, on a screen that shows
+  exactly what will be sent. If the service changed anything meanwhile, nothing is sent.
+- For each service there is a list of what it can do, with a switch for each. What a service
+  adds later stays off until you switch it on.
+
+**Where keys are kept**
+
+- In `bridge/kept/connectors.json` on your computer. It is not encrypted. They are never sent to
+  the phone, shown again, logged, or given to an app or a model.
+- A calendar's private address works like a key: whoever has it can read the calendar. The screen
+  says how to end it at Google, Microsoft or Apple.
+- **Disconnect** forgets the key or sign-in, and tells the service, if the service offers that. What
+  apps had kept after looking at it is deleted too.
+
+**What to be careful with**
+
+- A service's answer can hold text written by strangers. It is treated as material, not as an
+  order: one question is one look-up, and nothing is called after it.
+- CanUEven believes a service that says "this only looks", unless the name of the tool says
+  otherwise. If a service later does something else under the same name, CanUEven cannot notice.
+  Connect only services you trust.
+- A program you connect on this computer can do everything you can do there. You see the whole
+  command and tick a box before it is started.
+- With Work IQ on, "my calendar" means the one from work. If you name a connected service in a
+  question, your words go to that service. Leave company matters out of such a question.
+- An account from work is your company's to allow.
+
+No real account at any of these services has been tried yet, only stand-ins and made-up data.
+
+## Apps the AI builds
+
+An app is code that a model wrote, so CanUEven does not trust it. There are two kinds.
+
+### Apps on the glasses
+
+They run on your computer, in a locked box: a small engine of its own, cut off from everything
+else. The box is made so that:
+
+| An app can | An app cannot |
+| --- | --- |
+| show words and drawings on the glasses | reach the internet |
+| hear you after your tap, 30 seconds at most, while the display says "Listening" | open files, start programs or change settings |
+| keep up to 64 KB on this computer | see the bridge key, your API keys, or your services' keys and sign-ins |
+| remind you of something, while CanUEven runs here and is open on the phone | see your conversation, what you kept, or another app's things |
+| ask the model that answers your questions | use Work IQ |
+| look at a connected service, **after your yes** | change anything there without a tap for each time |
+
+- **The yes is asked by CanUEven, not by the app.** Only a tap counts, and only on the page that
+  ends the question. A yes to looking holds for that app and that service until you take it back
+  under Apps. An app with a yes for two services can pass things from one to the other; the
+  question says so.
+- **What an app hears or finds, it can use.** It can keep it, show it, ask the model about it, or
+  use it in a look-up at a service you allowed. If a cloud service answers your questions, an app
+  that uses connected services may ask it only after the tick under Connectors.
+- **An app that hangs or uses too much is stopped.** Nothing apps show, hear or ask is in the log.
+- **Nobody has tried on purpose to break out of the box.** The checks were written by the maker of
+  the box: endless loops, too much memory, floods of calls, and names an app must not see. An
+  attack by somebody else has not been done. So use the apps that come with CanUEven and those
+  you had built yourself, and none from strangers.
+
+### Apps that open on the computer
+
+Games that move, for example, are pages. You can ask for one from the glasses, but it opens only
+on the computer, inside a frame in the browser. The browser refuses it every connection, file,
+pop-up and look at the screen around it. A script that CanUEven adds first also takes away WebRTC,
+a way for pages to connect directly to other computers. The page's address is a throwaway
+ticket, not the bridge key. Such a page keeps nothing and cannot use connected services. If it
+fails and you ask for a repair, the error message goes to the model that builds.
+
+### What the model that builds gets
+
+By default it is the model that answers your questions. On the screen Apps you can choose a cloud
+service only for building. That takes your own key and a tick. Your questions do not go there.
+
+| It gets | It does not get |
+| --- | --- |
+| your wish, your changes, and your answer to its question | your questions and the conversation |
+| the code of the app it changes | what the app has kept |
+| what went wrong in a trial run with made-up data | anything from your calendar, mail or notes |
+| the names and descriptions of what your connected services can do | their answers, addresses, keys and sign-ins |
+| after a mistake of an app on the glasses: the kind of mistake and the line of code | the words of the error, which could quote your data |
+
+**Apps made with Work IQ on never go to a cloud service.**
+
+- While Work IQ is on, only a model on this computer builds. If you switch it on during a build,
+  nothing more is sent.
+- An app that was made or changed in that time is marked, for good. Only a model on this
+  computer may change or repair it, also after Work IQ is off.
+- A marked app asks only a model on this computer. The same holds for an app you only used in
+  that time, until you delete what it kept.
+- For an app on the glasses where nobody knows, it counts as marked. One gap: a page from an
+  older version, with no trace of Work IQ left in the settings, cannot be told apart and is not
+  marked.
+- The mark cannot see company words that you say yourself in a new wish after Work IQ is off.
 
 ## What it cannot guarantee
 
 - **The same-Wi-Fi route is not encrypted.** Phone and computer talk over plain HTTP, which is
   what Even's QR code mode is built for. Someone on the same Wi-Fi who can capture
   traffic could read questions and answers, and could copy the bridge key. Use a
-  network you trust, or the "from anywhere" route, where the private network (Tailscale
+  network you trust, or the "From anywhere" route, where the private network (Tailscale
   or a VPN) encrypts everything.
 - **The Even app.** Audio and text pass through Even's app on the phone. Even's
   developer documentation does not say what the app itself records or sends to Even
@@ -158,12 +346,13 @@ stand-ins for LM Studio and speech.
 - **The glasses' screen.** People nearby cannot read the display, but a phone screen
   showing the app page can be read over a shoulder.
 - **The computer.** Anyone who can use your account on the computer can read
-  `bridge/.env` and `bridge/.bridge-token`, and can use LM Studio. Lock the computer,
-  and use disk encryption.
+  `bridge/.env`, `bridge/.bridge-token` and everything in `bridge/kept/` and `bridge/apps/`,
+  the sign-ins of connected services included, and can use LM Studio. Lock the computer, and
+  use disk encryption.
 - **Downloads.** The first start downloads the app's parts from the npm registry (the
   versions are pinned in `bridge/package-lock.json`), a speech model from
-  huggingface.co, and, if the computer has no Node.js, a copy from nodejs.org that is
-  checked against Node.js's official checksum before it is used. All of it is kept
+  huggingface.co (a second one only if you choose "Hears better"), and, if the computer
+  has no Node.js, a copy from nodejs.org that is checked against Node.js's official checksum before it is used. All of it is kept
   inside the project folder. Two more downloads happen only when their owner asks for
   them in the app: the program that draws a window of its own (Electron, from GitHub),
   and a first chat model, which LM Studio fetches from its own catalogue.
@@ -175,19 +364,23 @@ stand-ins for LM Studio and speech.
   of that version, fetched separately. No address in a reply is followed. This is the
   trust of downloading the ZIP from the project page by hand: it rests on GitHub and on
   the project's account there, and it is not a signature. A downloaded version is put
-  in place at the next start, never over the settings, keys, built apps, models or
+  in place at the next start, never over the settings, keys, built apps, what you kept, models or
   downloaded parts, and the replaced files are put back if anything fails. Only the
   app's own screen on the computer itself can start a check or a download.
-- **What you kept, if someone has the bridge key.** Whoever holds the key can ask for what you
-  kept, open your talks and ask about your papers, as they can ask any question. On plain Wi-Fi these travel
-  unencrypted, like every answer. The files are not encrypted on the disk: that is the job of
-  the computer's own disk encryption, and a backup can still hold what you deleted.
-- **What a built app does inside its box.** The box stops an app from reaching anything
-  outside itself. It does not make the app correct: a model can write an app that
-  miscalculates or misleads. Don't rely on a built app for anything that matters
-  without checking it.
-- **A cloud service, if you choose one.** What OpenAI or Anthropic do with questions is
-  set by their terms for API customers, not by this project.
+- **Someone who has the bridge key.** They can do what your phone can: ask questions, ask what you
+  kept and delete a thing they were shown, open your talks, ask about your papers and connected
+  services, open and delete apps on the glasses, ask for new ones, and give the yes that the
+  glasses ask for. They cannot open the computer's screens or read keys. If a code got into the
+  wrong hands, delete `bridge/.bridge-token` and start CanUEven again.
+- **Deleted is not always gone.** The files are not encrypted by CanUEven. That is the job of the
+  computer's own disk encryption. A backup can still hold what you deleted.
+- **What a built app does inside its box.** The box is there to keep an app away from everything
+  else. It does not make the app correct: a model can write an app that miscalculates or
+  misleads. Don't rely on one for anything that matters without checking it.
+- **A cloud service, if you choose one.** What OpenAI or Anthropic do with questions, wishes and
+  code is set by their terms for API customers, not by this project. What they already got
+  cannot be deleted from here.
+- **A connected service.** What it does with a look-up is set by its own terms.
 - **LM Studio's own records.** LM Studio is a separate program. It writes the requests
   it receives to log files on the computer (the `server-logs` folder inside its
   `.lmstudio` folder): during testing, questions were found there in plain text, and
@@ -203,15 +396,15 @@ stand-ins for LM Studio and speech.
   project. CanUEven hands it the question, reads back the answer, and stops it when
   CanUEven itself quits.
 - **What a model makes of Work IQ.** A model can answer a work question without looking
-  it up, or misreport what came back. While Work IQ is on, every answer ends with
+  it up, or misreport what came back. While Work IQ is on, every answer to a question ends with
   `(from Work IQ)` or `(not from Work IQ)`. The first says a look-up happened, not that
   the summary is right; the second says the answer is the model's own and, for a work
-  question, a guess.
+  question, a guess. An answer from a connected service names that service instead.
 
 ## Before any company data is involved
 
-Without Work IQ, the bridge only passes along what the wearer says and what a general
-model answers. Switching Work IQ on brings company data into the answers. The app
+Without Work IQ or a connected work account, the bridge only passes along what the
+wearer says and what a general model answers. Switching Work IQ on brings company data into the answers. The app
 enforces some of the conditions for that itself; the rest have to be arranged.
 
 Enforced by the app while Work IQ is on:
@@ -220,7 +413,8 @@ Enforced by the app while Work IQ is on:
    `https://` address or a private VPN such as Tailscale. No plain Wi-Fi. A VPN is
    recognised by the name of its connection, not by its address, and the phone's own
    address must not be on one of the computer's ordinary networks.
-2. **A local model only.** The cloud option and Work IQ cannot be on together.
+2. **On this computer only.** Questions are not answered by a cloud service, apps are not built
+   by one, and speech does not go to a service on the internet.
 3. **Read-only.** Only the tool that asks is offered to the model.
 4. **No logging by CanUEven**, whatever `LOG_TEXT` says.
 
@@ -245,9 +439,11 @@ To arrange before switching it on:
    who reaches that bridge ask about that person's mail, files and meetings. Until the
    bridge has its own sign-in for each person, run a separate bridge per person, each
    with its own bridge key and its own Microsoft sign-in.
-5. **The computer itself**: disk encryption and a screen lock. No public tunnel
+5. **Connected services and old apps.** Disconnect what company words should not reach. An app
+   that you allowed to use a service can send it what you say to the app.
+6. **The computer itself**: disk encryption and a screen lock. No public tunnel
    services in front of the bridge.
-6. **A way to shut it off.** Unticking Work IQ in Settings stops it at once. Deleting
+7. **A way to shut it off.** Unticking Work IQ in Settings stops it at once. Deleting
    `bridge/.bridge-token` and starting again invalidates every code handed out so far.
 
 ## A shared, hosted computer (the later goal)
@@ -272,3 +468,9 @@ over the internet. What that needs beyond the lists above:
 
 If you find a way around any of the guarantees above, stop using CanUEven with
 anything sensitive and tell the person who set it up.
+
+## What was not tried
+
+These rules were checked with automated tests and stand-ins, and by reading the code. Nobody has
+tried them by hand with real glasses, a paid AI service, LM Studio's own window, a real Microsoft
+sign-in, a real connected account, or on Windows or a Mac.

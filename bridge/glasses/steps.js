@@ -86,14 +86,14 @@ export default {
       take(tool) {
         const words = inLanguage(WORDS, tool.lang);
         if (tool.do === 'start') {
-          it = { lang: tool.lang, mark: tool.mark || '', title: tool.title, urgent: tool.urgent, need: tool.need ?? [], steps: tool.steps, id: tool.id, writing: Boolean(tool.id), broken: Boolean(tool.broken), misses: 0,
+          it = { lang: tool.lang, since: tool.since, mark: tool.mark || '', title: tool.title, urgent: tool.urgent, need: tool.need ?? [], steps: tool.steps, id: tool.id, writing: Boolean(tool.id), broken: Boolean(tool.broken), misses: 0,
             at: 0, offer: false, answer: null, timers: {}, asked: null, used: now() };
           it.at = first();
           return open();
         }
         if (!it) return tell(words.none);
         it.used = now();
-        if (tool.do === 'stop') { it = null; return tell(words.off); }
+        if (tool.do === 'stop') { it = null; return tell(tool.text || words.off); }
         if (tool.do === 'answer') { it.answer = { ask: tool.ask, pages: pagesOf(tool.answer), at: 0, mark: tool.mark || '' }; it.asked = { q: String(tool.ask).slice(0, 100), a: String(tool.answer).slice(0, 150) }; return open(); }
         it.lang = tool.lang ?? it.lang;
         it.answer = null;
@@ -155,7 +155,7 @@ export default {
       close() { it.answer = null; it.offer = false; if (it.at > it.steps.length && !it.writing) it = null; },
       comesBack: () => Boolean(it),
       // it travels in a header, so it is kept under 8,000 letters
-      about: () => (it && (it.at <= it.steps.length || it.writing) ? { kind: 'steps', title: String(it.title).slice(0, 60), need: [it.need.join(', ').slice(0, 100)].filter(Boolean), steps: it.steps.map((s) => s.text), at: Math.min(it.at, it.steps.length), before: it.asked } : null),
+      about: () => (it && (it.at <= it.steps.length || it.writing) ? { kind: 'steps', since: it.since, title: String(it.title).slice(0, 60), need: [it.need.join(', ').slice(0, 100)].filter(Boolean), steps: it.steps.map((s) => s.text), at: Math.min(it.at, it.steps.length), before: it.asked } : null),
       note: () => (it && now() - it.used < NOTE_FOR ? cut(fill(w().note, { n: cut(it.title, 18), k: Math.max(1, it.at) }), LINE_WIDTH + 4) : ''),
       swipes: () => Boolean(it),
       keeps: () => (it ? `${it.title} (${it.steps.length})` : ''),

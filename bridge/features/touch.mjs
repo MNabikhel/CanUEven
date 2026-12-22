@@ -1,7 +1,8 @@
 // The first hour and every day: "help" and "what can you do", "what do you hold?" and "forget
 // everything", answered at once from facts, without the model. So they work while the model is
 // not ready too. How far the phone got is kept here as well, for the steps on Home.
-import { hostOnInternet, isLoopbackAddress } from '../lib.mjs';
+import { hostOnInternet } from '../lib.mjs';
+import { isHere } from './said.mjs';
 import { GROUPS, SAYINGS } from '../glasses/sayings.js';
 import { askedBefore, pictureHeld } from './photo.mjs';
 
@@ -72,7 +73,6 @@ export function touchRequest(text, talking = false, spoken = false, picture = fa
 const chineseOnly = (cfg) => cfg.languages?.length === 1 && cfg.languages[0] === 'zh';
 const inChinese = (ctx) => ctx.zh || chineseOnly(ctx.cfg);
 const langOf = (ctx) => (!inChinese(ctx) ? 'en' : ctx.cfg.chinese === 'traditional' ? 'zh-Hant' : 'zh');
-const isHere = (url) => { try { const h = new URL(url).hostname; return h === 'localhost' || isLoopbackAddress(h.replace(/^\[|\]$/g, '')); } catch { return false; } };
 const who = (ctx, zh) => (isHere(ctx.cfg.llmUrl) ? (zh ? '你自己的电脑上' : 'on your own computer') : (zh ? '你自己的网络里' : 'on your own network'));
 /** Who answers over the internet: the cloud service, or a model server there (ALLOW_REMOTE). '' when it is nearer. */
 const farAway = ({ provider, llmUrl }) => (provider.cloud ? provider.name : hostOnInternet(llmUrl));
@@ -120,9 +120,9 @@ export const helpItems = (ctx, features) => helpGroups(ctx, features).flatMap((g
 
 /** What other features hold: lines: one for each. disk: only those about what stays on the computer because the
  *  person asked. gone: what to say once those in memory are forgotten. questions: how many are held outside the conversation. */
-async function heldBy(ctx, features) {
+async function heldBy(ctx, features, why = '') {
   const all = [], say = (v) => (inChinese(ctx) ? v?.zh : v?.en);
-  for (const feature of features) { const held = await (async () => feature.held?.(ctx))().catch(() => null); if (say(held)) all.push(held); }
+  for (const feature of features) { const held = await (async () => feature.held?.(ctx, why))().catch(() => null); if (say(held)) all.push(held); }
   return { lines: all.map(say), disk: all.filter((h) => !h.memory).map(say), gone: all.map((h) => say(h.gone)).filter(Boolean), questions: all.reduce((n, h) => n + (h.questions ?? 0), 0) };
 }
 const questions = (ctx) => ctx.talk().filter((m) => m.role === 'user').length;
@@ -214,7 +214,7 @@ export default {
         : zh ? '点两下触摸板，眼镜会先问你是否退出。' : 'Double tap the touchpad. The glasses ask first.';
       return done(text, { do: 'tell', text });
     }
-    const { gone, questions: more } = await heldBy(ctx, features), n = questions(ctx) + more, all = asked.do === 'forget';   // asked before it is gone
+    const { gone, questions: more } = await heldBy(ctx, features, asked.do === 'forget' ? 'everything' : 'new'), n = questions(ctx) + more, all = asked.do === 'forget';   // asked before it is gone
     ctx.forget(all ? 'everything' : 'new');
     if (!all) {
       const lines = zh ? ['之前的问题都忘掉了。', ...gone, '如果有计时或清单，它们还在。'] : ['Earlier questions are forgotten.', ...gone, 'A timer or a list stays, if you had one.'];

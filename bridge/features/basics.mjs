@@ -6,7 +6,7 @@
 // fills in words, such as the lines of a list; nothing it writes is ever run. What is asked for
 // is recognised here by its wording, so a timer starts at once and needs no model at all.
 import { isChinese } from '../lib.mjs';
-import { lengthOfTime, NUMBER, number, zhNumber, POLITE, ZH_POLITE, tidy, short } from './said.mjs';
+import { lengthOfTime, NUMBER, number, zhNumber, POLITE, ZH_POLITE, tidy, short, settingsChanged } from './said.mjs';
 import { timerRequest, timerText } from './timers.mjs';
 import { pictureHeld, pointsAt, pointsAtPicture, withPicture } from './photo.mjs';
 export { lengthOfTime, NUMBER, number, zhNumber };
@@ -206,6 +206,8 @@ export default {
     /** "Five new questions" at the end of a quiz. not: what was asked already. */
     'POST quiz-more': async (ctx, { body }) => {
       const zh = /^zh/.test(body?.lang), not = (Array.isArray(body?.not) ? body.not : []).slice(-15).map((q) => text(q, 200)).filter(Boolean);
+      const old = settingsChanged(ctx, body?.since, zh);                  // its subject and questions can be from the time Work IQ was on
+      if (old) return { over: await ctx.script(old) };
       const questions = await writeQuiz(ctx, { about: text(body?.about, 200) || (zh ? '常识' : 'general knowledge'), level: text(body?.level, 10), not, zh });
       if (!questions.length) throw new Error(zh ? '模型没有写出新题目。' : 'The model did not come up with new questions.');
       return { questions };

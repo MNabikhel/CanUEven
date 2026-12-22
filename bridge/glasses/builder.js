@@ -141,7 +141,7 @@ export default {
       comesUp() { if (shown?.state === 'asking' && watched.get(shown.id)?.told === shown.question) here(); },
       away() { shown = null; },
       note() { const last = [...watched.values()].at(-1)?.last; return last?.state === 'building' ? w(last.lang).note.replace('{t}', `${doing(last)}  ${since(last)}`) : ''; },
-      forget() { waiting.length = 0; },
+      forget() { waiting.length = 0; watched.clear(); shown = null; },
       tick() { if (isOpen() && shown?.state === 'building') redraw(); if (isOpen() && shown?.state === 'asking' && now() - saidAt >= STILL_HERE) here(); tellNext(); if (watched.size && !asking && now() - askedAt >= ASK_EVERY) look(); },
     };
   },

@@ -1,5 +1,17 @@
 // How people say things, for the features that recognise a request by its wording: numbers and
 // lengths of time in English and Chinese, and the polite words around a request.
+import { isLoopbackAddress, isLocalUrl, hostOnInternet } from '../lib.mjs';
+
+/** '' when what the page sends back (since: the mark it came with) is from the settings as they are now. Otherwise
+ *  what to tell the wearer, and nothing of it may go to a model: it can be from the time Work IQ was on. Looked at
+ *  here and not on the page, for a page can be old. */
+export const settingsChanged = (ctx, since, zh = ctx.zh) => (since === ctx.since ? ''
+  : zh ? 'CanUEven 的设置改了，或者重新启动过。请重新开始。' : 'The settings were changed, or CanUEven was started again. Start this again.');
+
+/** Where a server is: 'here' (this computer), 'network' (another one in the own network) or its name on the internet. */
+export const isHere = (url) => { try { const h = new URL(url).hostname; return h === 'localhost' || isLoopbackAddress(h.replace(/^\[|\]$/g, '')); } catch { return false; } };
+export const whereIs = (url) => (isHere(url) ? 'here' : isLocalUrl(url) ? 'network' : hostOnInternet(url) || 'network');
+
 const LONGEST_ITEM = 80;                   // characters in one line
 
 // ---- numbers and times as people say them ---------------------------------------------

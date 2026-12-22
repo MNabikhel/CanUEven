@@ -379,9 +379,9 @@ test('square and round brackets side by side keep both factors, and a real link 
   }
 });
 
-// How far the care for paths goes, which README ("What was tested, and what was not") says in words: the
+// How far the care for paths goes, which docs/tested.md says in words: the
 // formula rules leave a path alone from a drive letter or \\server up to the first space. A change that makes
-// one of these lines fail changes what the README has to say.
+// one of these lines fail changes what that page has to say.
 test('the formula rules keep a Windows path as written from its drive letter or network name up to its first space, and no further', () => {
   const kept = ['C:\\Users\\Jane\\pi\\notes.txt', '\\\\server\\share\\ge\\q3.xlsx',
     // a folder or file whose name starts with a bracket, and shares named with a dollar sign
