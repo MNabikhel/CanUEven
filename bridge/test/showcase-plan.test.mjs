@@ -396,7 +396,7 @@ test('in the real locked box, with the example calendar, in three languages', as
   await Promise.all(['en', 'zh', 'zh-Hant'].map(async (lang) => {
     const example = exampleDriver(), r = await tryApp({ code: codeOf(ID), about: aboutOf(ID), lang, steps: ['tap', 'tap', 'down', 'tap', 'up', { wait: 400000 }], answers: { use: async (c, tool, args) => (await example.call(tool, args)).data } });
     assert.deepEqual([r.error, r.warnings], ['', []], lang); assert.equal(r.screens.length > 6, true); assert.ok(r.screens.every((s) => s.shapes));
-    assert.match(r.screens[1].words, { en: /fullest/, zh: /最满/, 'zh-Hant': /最滿/ }[lang]);
+    assert.match(r.screens[1].words, { en: /fullest|equally full/i, zh: /最满|一样满/, 'zh-Hant': /最滿|一樣滿/ }[lang]);            // just before midnight two days are equally full
   }));
 });
 test('a clock that is put back: it looks again at once, not hours later', async () => {
