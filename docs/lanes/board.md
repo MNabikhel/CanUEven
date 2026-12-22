@@ -43,6 +43,14 @@ LANES AND PLANS (docs/lanes/plans/<key>.md; every lane has a chat and a computer
 - lane-stepbystep: own instructions step by step out of papers; world clocks
 - faults of the others: docs/lanes/faults/talk.md, wishes.md, connect-more.md; computer-later.md waits for the new look
 
+SETTLED BY THE MAIN CHAT (21:10 UTC), for everyone who joins or goes on:
+- Several orders in one sentence: lane-assistant decides, carries out and takes back; `{ kind: 'did', ... }` is the one shape. lane-talk keeps the rules that understand each single order (the assistant calls them) and the "order plus an ordinary question" case (twoWishes). lane-talk's drawing glasses/several.js becomes the picture of `did`; there is no second kind.
+- twoWishes never asks `hears` about half a sentence: its match() runs an app's code.
+- Fault for lane-talk: "Start captions and set a timer for ten minutes" starts a timer called "captions and set a".
+- lane-overheard: bestPlaces() in features/papers.mjs asks mayUse(folder)('own:papers') of assistant/allowed.mjs as soon as lane-assistant is in.
+- Bottom lines on the glasses follow test/voice.test.mjs and test/first-screen.test.mjs: lane-overheard (glasses/captions.js) and lane-hears ("轻点：打开   上滑：撤销" in glassapps/runner.mjs) put their words right.
+- The switches are at pc/assistant-may, on the computer only.
+
 EVERY LANE CHANGED HANDS at about 21:10 UTC: a new chat goes on from the same branch. Its task: docs/lanes/tasks/<lane>.md. Where it stood: docs/lanes/<lane>-handover.md on its own branch.
 Helpers: use only the model and the effort (medium) that the main chat gave you, always named when you start one, and only as many as really have separate work.
 
