@@ -62,3 +62,14 @@ meant: 72 of 215, about one in three (stand-in model and speech).
 
 Even's simulator (cook, appointments): nothing clipped, no touch ignored, text redrawn in 0.2 s and a timer in under
 1 s (picture transfer over Bluetooth is not simulated). Tip lines and footers are faint.
+
+## The number: round 1's moments, scored by a script
+`REPO=<tree> node bridge/test/people-score.mjs` (bridge/test/people-moments.json, 426 moments; about 6 minutes).
+Stand-in model: a general question counts once it reaches the model; an order left to the model counts as wrong.
+
+| | right |
+|---|---|
+| lane-joined d668ade (what round 1 walked) | 123 / 426 = 29% |
+| lane-assistant 9b38dc0 (has lane-talk 59dbd5e) | 161 / 426 = 38% |
+
+Missed orders without "Nothing was done": 104 (docs/lanes/people-tools/guard.md). Plain requests with it by mistake: 1.
