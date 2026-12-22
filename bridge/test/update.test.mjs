@@ -538,6 +538,25 @@ test('installing: a file that cannot be replaced is explained in plain words', a
   await failing('EBUSY', /another program had it open .*close other CanUEven windows first.*\[EBUSY\]/);
 });
 
+test('installing: on a full disk the new files go before the old ones come back, which need their room', async (t) => {
+  reset(version('0.5.0', { 'bridge/a-new-file.mjs': '// takes room\n', 'bridge/b-new-file.mjs': '// takes the last of it\n' }));
+  const copy = installed();
+  await download(copy);
+  const { renameSync, copyFileSync } = fs;
+  const full = () => Object.assign(new Error('ENOSPC: no space left'), { code: 'ENOSPC' });
+  t.mock.method(fs, 'renameSync', (from, to) => { if (String(from).endsWith('b-new-file.mjs.updating')) throw full(); return renameSync(from, to); });
+  t.mock.method(fs, 'copyFileSync', (from, to) => {
+    const takesRoom = fs.readdirSync(copy.dir, { recursive: true }).some((n) => /a-new-file\.mjs$|\.updating$/.test(n) && !String(n).includes('.local'));
+    if (String(from).includes(path.join('previous', 'files')) && takesRoom) { fs.writeFileSync(to, ''); throw full(); }   // as a copy on a full disk ends
+    return copyFileSync(from, to);
+  });
+  const done = applyStaged({ projectDir: copy.dir, localDir: copy.local, installParts: noParts });
+  t.mock.restoreAll();
+  assert.equal(done.applied, false);
+  for (const [p, data] of version('0.4.0')) assert.equal(read(copy.dir, p), (isBat(p) ? crlf(data) : data).toString(), `${p} is back`);
+  assert.equal(read(copy.dir, 'bridge/a-new-file.mjs'), null);
+});
+
 test('installing: other parts are fetched only when the version needs other parts', async () => {
   const lock = (v, part) => JSON.stringify({ name: 'canueven', version: v, packages: { '': { name: 'canueven', version: v }, 'node_modules/part': { version: part } } });
   // only the app's own version number changed in the lock file: nothing to fetch

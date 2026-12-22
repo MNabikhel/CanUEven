@@ -156,7 +156,7 @@ function drawStatus() {
   // worked out first and written only when it changes: the headline is a live region, and this
   // runs every few seconds, so rewriting the same words would have a screen reader repeat them
   const head = { textContent: '', className: '' }, lead = { textContent: '' };
-  if (!h) { head.textContent = 'CanUEven has stopped'; head.className = 'bad'; lead.textContent = 'Double-click the start file again (mac-start.command on a Mac, windows-start.bat on Windows) and leave its window open. This screen notices by itself when it is back.'; }
+  if (!h) { head.textContent = 'CanUEven has stopped'; head.className = 'bad'; lead.textContent = 'Double-click the start file again (mac-start.command on a Mac, windows-start.bat on Windows, linux-start.sh on Linux) and leave its window open. This screen notices by itself when it is back.'; }
   else if ((noModel || tooBig) && fetching()) { head.textContent = 'Getting a model'; lead.textContent = 'Nothing else needs doing: it is used as soon as it is here.'; }
   else if (nowhere && lm.get?.can === false) { head.textContent = 'Choose where the answers come from'; lead.textContent = 'CanUEven needs an AI model for its answers. On this computer that is Claude or ChatGPT, with your own key.'; }
   else if (nowhere) { head.textContent = 'Choose where the answers come from'; lead.textContent = 'CanUEven needs an AI model for its answers. There are two ways, and you can change your mind later in Settings.'; }

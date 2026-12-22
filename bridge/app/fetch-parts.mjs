@@ -1,0 +1,302 @@
+// Fetches the app's parts (node_modules) with npm, and says in plain words how far it is and
+// what went wrong. Both start files run it at every start, and npmInstall in update.mjs runs it
+// for an update, a repair and the window.
+//
+// How it works, and why:
+//   * npm never works on the parts that are in use. The new ones are put together in a folder of
+//     their own (.local/parts-<process>) and take the place of the old ones only when they are
+//     whole. So a start that breaks off at any moment leaves the old parts, or none, and never
+//     half of them, and an update without internet takes nothing away.
+//   * One start fetches at a time; a second one waits for it and then uses the same parts.
+//
+// Uses only what Node.js has itself, because it runs before any part is here.
+//
+// An update runs this file as the NEW version has it, called by the version BEFORE. So these
+// two ways to call it must keep working:
+//   node app/fetch-parts.mjs start <DEPS>                     a start file; answers 0 to go on
+//   node app/fetch-parts.mjs fetch <folder> [with-window]     npmInstall; answers 0 when the parts are here
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const windows = process.platform === 'win32', computer = `${process.platform}-${process.arch}`;
+const again = process.platform === 'linux' ? 'start this file again' : 'double-click this file again';
+const LINE = '  App parts:   ';
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const read = (file) => { try { return fs.readFileSync(file, 'utf8'); } catch { return ''; } };
+const names = (dir) => { try { return fs.readdirSync(dir); } catch { return []; } };
+const remove = (dir) => fs.promises.rm(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 }).catch(() => { /* in use: it only takes up room */ });
+const alive = (pid) => { try { return Boolean(process.kill(pid, 0)); } catch (e) { return e.code === 'EPERM'; } };   // 0: only asks whether it is there
+
+// ---- what went wrong -------------------------------------------------------------------------
+const FULL = ['The disk is full.', `Free about 1 GB, then ${again}.`];
+const OFFLINE = ['This computer could not find the internet.', `Connect to Wi-Fi, then ${again}.`];
+const NOT_REACHED = ['registry.npmjs.org, where the app parts come from, could not be reached, or the download was cut off.', 'Try again. On a company computer, ask IT whether registry.npmjs.org is allowed.'];
+const REFUSED = ['The download was refused.', 'On a company computer, ask IT whether registry.npmjs.org is allowed.'];
+const NOT_SAVED = ['CanUEven may not save in this folder.', 'Move the CanUEven folder to Documents, then start it there.'];
+const HELD = ['Another program is holding a file.', 'Wait a minute, then start again.'];
+const CHECKED = ['A security check on this network stands in between, so the download was not used.', 'On a company computer, ask IT whether registry.npmjs.org is allowed.'];
+const REASONS = {
+  ENOSPC: FULL, EDQUOT: FULL, ENOTFOUND: OFFLINE, EAI_AGAIN: OFFLINE,
+  ECONNREFUSED: NOT_REACHED, ECONNRESET: NOT_REACHED, ETIMEDOUT: NOT_REACHED, ERR_SOCKET_TIMEOUT: NOT_REACHED, ENETUNREACH: NOT_REACHED, EHOSTUNREACH: NOT_REACHED,
+  E401: REFUSED, E403: REFUSED, E407: REFUSED, EACCES: NOT_SAVED, EROFS: NOT_SAVED, EPERM: HELD, EBUSY: HELD,
+};
+/** npm's short code for a failure, as two sentences: what happened, and what to do. */
+export function reason(code) {
+  return REASONS[code] ?? (/CERT|SELF_SIGNED|UNABLE_TO_VERIFY/.test(code) ? CHECKED
+    : ['The download did not finish.', `Check the internet connection and that about 1.5 GB of disk space is free, then ${again}.${code ? ` (code ${code})` : ''}`]);
+}
+/** The code in what npm printed. A full disk is only a warning to npm, and without internet npm
+ *  can stop without naming a code: its own record of the run has it. Nothing else of npm's text
+ *  is ever shown, because it holds names of folders. */
+export function codeFrom(text) {
+  if (/\bENOSPC\b/.test(text)) return 'ENOSPC';
+  const named = (t, form) => [...t.matchAll(form)].at(-1)?.[1] ?? '';
+  return named(text, /^npm (?:error|ERR!) code ([A-Z][A-Z0-9_]{2,40})\s*$/gm)
+    || named(read(text.match(/log of this run can be found in: (.+?)\s*$/m)?.[1] ?? ''), /\bfailed with ([A-Z][A-Z0-9_]{2,40})\b/g);
+}
+
+/** A folder of CanUEven's own. When it cannot be made, the place is to blame: Windows says EPERM
+ *  where nobody may save, which elsewhere means a file that is held; a read-only disk can say ENOENT. */
+function makeFolder(dir) {
+  try { fs.mkdirSync(dir, { recursive: true }); } catch (e) { throw notSaved(e); }
+}
+const notSaved = (e) => (['EPERM', 'ENOENT'].includes(e.code) ? Object.assign(e, { code: 'EACCES' }) : e);
+
+// ---- which parts are here ----------------------------------------------------------------------
+const whole = (modules) => fs.existsSync(path.join(modules, '.package-lock.json'));   // npm writes it last
+const hasWindow = (modules) => fs.existsSync(path.join(modules, 'electron', 'package.json'));
+/** A note inside the parts, so that it moves with them: for which computer and which list. */
+const NOTE = '.canueven-fetched';
+const noteFor = (base, window) => `${computer} ${window ? 'window' : 'no-window'} ${crypto.createHash('sha256').update(read(path.join(base, 'package-lock.json'))).digest('hex')}`;
+
+/** Parts for another kind of computer: a folder copied from there, or a Mac with Apple's chip
+ *  that used a Node.js for Intel until now. npm's own record says for what each part is made. */
+export function forOtherComputer(modules) {
+  const note = read(path.join(modules, NOTE));
+  if (note) return !note.startsWith(`${computer} `);
+  const fits = (list, mine) => { const all = [list ?? []].flat(), wanted = all.filter((v) => !v.startsWith('!')); return !all.includes(`!${mine}`) && (!wanted.length || wanted.includes(mine)); };
+  try { return Object.values(JSON.parse(read(path.join(modules, '.package-lock.json'))).packages).some((p) => !fits(p.os, process.platform) || !fits(p.cpu, process.arch)); } catch { return false; }
+}
+
+// ---- one at a time -----------------------------------------------------------------------------
+/** Waits until no other start is fetching, and answers with what ends one's own turn. The turn is
+ *  a file that its owner touches every second. A start that broke off leaves it behind: then its
+ *  process is gone, or (the number was given to another program) nobody touches it any more. */
+async function myTurn(local, say) {
+  const file = path.join(local, 'parts-busy'), mine = String(process.pid);
+  let last = '', still = 0, said = false, refused = 0;
+  // Windows also says EPERM for a moment, while the file of the turn before is being removed.
+  const onceMore = async (e) => { if (!(windows && e.code === 'EPERM') || ++refused > 10) throw notSaved(e); await sleep(200); };
+  for (;;) {
+    try {
+      fs.writeFileSync(file, mine, { flag: 'wx' });
+      await sleep(150);                                                   // two that found an old one at once: only one of them is still in it
+      if (read(file) === mine) break;
+    } catch (e) { if (e.code !== 'EEXIST') { await onceMore(e); continue; } }
+    let now = '';
+    try { now = `${read(file)} ${fs.statSync(file).mtimeMs}`; } catch { await sleep(50); continue; }   // just ended
+    still = now === last ? still + 1 : 0;
+    last = now;
+    if (still >= 15 || (Number.parseInt(now, 10) && !alive(Number.parseInt(now, 10)))) {
+      try { fs.rmSync(file, { force: true }); } catch (e) { await onceMore(e); }
+      continue;
+    }
+    if (!said) say(`${LINE}another start is fetching them. Waiting for it...`);
+    said = true;
+    await sleep(1000);
+  }
+  const touch = setInterval(() => { try { fs.utimesSync(file, new Date(), new Date()); } catch { /* the next one */ } }, 1000);
+  return () => { clearInterval(touch); if (read(file) === mine) fs.rmSync(file, { force: true }); };
+}
+
+// ---- npm ---------------------------------------------------------------------------------------
+async function sizeOf(dir) {
+  let sum = 0;
+  for (const e of await fs.promises.readdir(dir, { withFileTypes: true }).catch(() => [])) {
+    if (e.isDirectory()) sum += await sizeOf(path.join(dir, e.name));
+    else if (e.isFile()) sum += (await fs.promises.stat(path.join(dir, e.name)).catch(() => null))?.size ?? 0;
+  }
+  return sum;
+}
+
+let npm = null;
+/** Runs npm in that folder. Answers with '' when all went well, else with a code ('?' for none). */
+async function runNpm(place, window) {
+  const args = ['install', '--no-audit', '--no-fund', ...(window ? [] : ['--omit=dev'])];
+  const env = { ...process.env };
+  // Linux: without 270 MB for graphics cards, which are not used and come from yet another site
+  if (process.platform === 'linux') env.ONNXRUNTIME_NODE_INSTALL ??= 'skip';
+  npm = windows ? spawn(`npm ${args.join(' ')}`, { cwd: place, env, shell: true, stdio: ['ignore', 'pipe', 'pipe'] })
+    : spawn('npm', args, { cwd: place, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  let text = '', ended = false, most = 0;
+  for (const s of [npm.stdout, npm.stderr]) s.setEncoding('utf8').on('data', (t) => { text = (text + t).slice(-200000); });
+  const end = new Promise((r) => { npm.once('error', (e) => r(e.code)); npm.once('close', (code) => r(code === 0 ? '' : '?')); }).finally(() => { ended = true; });
+  if (process.stdout.isTTY) (async () => {
+    // npm's copies of downloads count too, when they are kept in this folder (the start files see to that)
+    const cache = /[\\/]\.local[\\/]npm-cache$/.test(env.npm_config_cache ?? '') ? env.npm_config_cache : path.join(place, 'none'), before = await sizeOf(cache);
+    while (!ended) {
+      most = Math.max(most, await sizeOf(place) + await sizeOf(cache) - before);
+      if (!ended) process.stdout.write(`\r${LINE}${Math.round(most / 1e6)} MB so far `);
+      await Promise.race([sleep(2500), end]);
+    }
+  })();
+  const failed = await end;
+  npm = null;
+  if (process.stdout.isTTY) process.stdout.write(`\r${' '.repeat(40)}\r`);
+  const code = codeFrom(text);
+  return failed || code === 'ENOSPC' ? code || failed : '';               // with a full disk npm can say that all went well
+}
+
+// ---- putting the new parts in place --------------------------------------------------------------
+/** Windows does not move a folder while a virus scanner still reads the new files in it. */
+async function move(from, to) {
+  for (let tries = 0; ; tries++) {
+    try { return fs.renameSync(from, to); } catch (e) {
+      if (tries >= 10 || !['EPERM', 'EBUSY', 'EACCES'].includes(e.code)) throw e;
+      await sleep(1000);
+    }
+  }
+}
+/** The new parts are here: the old ones go. The window's program (about 100 MB) is no part that
+ *  npm brings, so it moves over when it belongs to the same version. Broken off at any moment, this
+ *  is done once more at the next start: path.txt, which names the program, always goes last. */
+export async function letGo(before, modules) {
+  const [old, now] = [before, modules].map((dir) => path.join(dir, 'electron'));
+  const version = (dir) => { try { return JSON.parse(read(path.join(dir, 'package.json'))).version; } catch { return ''; } };
+  try {
+    if (version(now) && version(now) === version(old) && fs.existsSync(path.join(old, 'path.txt')) && !fs.existsSync(path.join(now, 'path.txt'))) {
+      if (fs.existsSync(path.join(old, 'dist'))) {
+        await remove(path.join(now, 'dist'));
+        await move(path.join(old, 'dist'), path.join(now, 'dist'));
+      }
+      if (fs.existsSync(path.join(now, 'dist'))) await move(path.join(old, 'path.txt'), path.join(now, 'path.txt'));
+    }
+  } catch { /* the window is fetched again when it is wanted */ }
+  await remove(path.join(old, 'path.txt'));                               // half a program is never moved over
+  await remove(before);
+}
+async function swap(fresh, modules, before) {
+  await remove(before);
+  if (fs.existsSync(modules)) await move(modules, before);
+  try { await move(fresh, modules); } catch (e) {
+    if (!['EPERM', 'EBUSY', 'EACCES'].includes(e.code)) { if (fs.existsSync(before)) await move(before, modules); throw e; }
+    // still held after all that waiting: copied, with npm's own record last, because it says "whole"
+    const record = path.join(fresh, '.package-lock.json');
+    try {
+      await fs.promises.cp(fresh, modules, { recursive: true, verbatimSymlinks: true, filter: (from) => from !== record });
+      fs.copyFileSync(record, path.join(modules, '.package-lock.json'));
+    } catch (e2) { await remove(modules); if (fs.existsSync(before)) await move(before, modules); throw e2; }
+  }
+  await letGo(before, modules);
+}
+/** CanUEven up to 0.5.0 let npm work on the parts in use. npm sets those it replaces aside as
+ *  ".name-AbCd1234"; cut off, it leaves them there, and every later npm of that version fails.
+ *  Each goes back to its name when it is the one npm's record asks for, and away otherwise. */
+export function putBackSetAside(modules) {
+  const json = (file) => { try { return JSON.parse(read(file)); } catch { return {}; } };
+  const recorded = json(path.join(modules, '.package-lock.json')).packages ?? {};
+  const version = (dir) => json(path.join(dir, 'package.json')).version;
+  for (const scope of ['', ...names(modules).filter((n) => n.startsWith('@')).map((n) => `${n}/`)]) {
+    for (const name of names(path.join(modules, scope))) {
+      const was = name.match(/^\.(.+)-[A-Za-z0-9]{8}$/)?.[1], aside = path.join(modules, scope, name), place = path.join(modules, scope, was ?? '');
+      if (!was || !fs.statSync(aside, { throwIfNoEntry: false })?.isDirectory()) continue;
+      const wanted = recorded[`node_modules/${scope}${was}`]?.version;
+      try {
+        if (wanted && version(aside) === wanted && version(place) !== wanted) {
+          fs.rmSync(place, { recursive: true, force: true });
+          fs.renameSync(aside, place);
+        } else fs.rmSync(aside, { recursive: true, force: true });
+      } catch { /* in use: it stays as it is */ }
+    }
+  }
+}
+
+/** One fetch, from an empty folder to parts in their place. Answers like runNpm. */
+async function fetchParts(base, window, meanwhile = () => false) {
+  const local = path.join(base, '.local'), modules = path.join(base, 'node_modules'), place = path.join(local, `parts-${process.pid}`), fresh = path.join(place, 'node_modules');
+  try {
+    await remove(place);
+    makeFolder(place);
+    for (const name of ['package.json', 'package-lock.json', '.npmrc']) if (fs.existsSync(path.join(base, name))) fs.copyFileSync(path.join(base, name), path.join(place, name));
+    const failed = await runNpm(place, window);
+    if (failed) return failed;
+    if (!whole(fresh)) return '?';
+    if (!window) for (const scope of ['@electron', '@electron-internal']) try { fs.rmdirSync(path.join(fresh, scope)); } catch { /* npm leaves these two behind, empty */ }
+    if (meanwhile()) return '';
+    fs.writeFileSync(path.join(fresh, NOTE), noteFor(base, window));
+    await swap(fresh, modules, path.join(local, 'parts-before'));
+    return '';
+  } catch (e) { return e.code || '?'; } finally { await remove(place); }
+}
+
+/** The whole step. deps: the number from a start file, or '' when npmInstall asks. True: go on. */
+async function run({ base, deps = '', window }) {
+  const say = console.log, start = deps !== '';
+  const local = path.join(base, '.local'), modules = path.join(base, 'node_modules'), before = path.join(local, 'parts-before'), marker = path.join(local, `deps-${deps}`);
+  const marked = () => start && whole(modules) && fs.existsSync(marker);
+  const noted = (w) => whole(modules) && read(path.join(modules, NOTE)) === noteFor(base, w) && (!w || hasWindow(modules));
+  const here = () => (marked() && !forOtherComputer(modules)) || noted(start ? hasWindow(modules) : window);
+  const mark = () => {
+    if (!start || fs.existsSync(marker)) return;
+    try {
+      for (const name of names(local)) if (/^deps-\d+$/.test(name)) fs.rmSync(path.join(local, name), { force: true });   // they named the parts from before
+      fs.writeFileSync(marker, '');
+    } catch { /* the note inside the parts says the same */ }
+  };
+  // Folders of a start that broke off. Nothing is cleared while another start still works on parts.
+  const places = () => names(local).filter((name) => /^parts-\d+$/.test(name)), ended = (name) => !alive(Number(name.slice(6)));
+  const leftOver = () => places().every(ended) && (places().length > 0 || fs.existsSync(before));
+  // what a start file's own download of Node.js left behind when it was cut off: not a new one, which may still be running
+  for (const name of names(local)) if (name.startsWith('node-')) try { if (Date.now() - fs.statSync(path.join(local, name)).mtimeMs > 3600e3) await remove(path.join(local, name)); } catch { /* gone */ }
+
+  putBackSetAside(modules);                                               // first: during an update, a repair at the end would look like damage
+  let failed = '', waited = false;
+  if (!here() || leftOver()) {
+    let done = () => {};
+    try {
+      makeFolder(local);
+      done = await myTurn(local, (text) => { waited = true; say(text); });
+      process.once('exit', done);
+      for (const name of places().filter(ended)) await remove(path.join(local, name));
+      if (fs.existsSync(before)) {                                        // broke off at the very end, between two moves
+        if (whole(modules)) await letGo(before, modules);
+        else { await remove(modules); await move(before, modules); }
+      }
+      if (!here()) {
+        if (start) say(`${LINE}${marked() ? 'made for another kind of computer, downloading them again' : 'not here yet, downloading them into this folder'} (one time, can take a few minutes)...`);
+        failed = await fetchParts(base, start ? hasWindow(modules) : window, marked() ? undefined : marked);
+        if (!failed) say(`${LINE}downloaded.`);
+        waited = true;
+      }
+    } catch (e) { failed = here() ? '' : e.code || '?'; }                   // only clearing up did not work: the next start tries again
+    // npm's copies of downloads only take up room now; after another failure they save the next try
+    // time. Microsoft's Work IQ program, if it was chosen, is in the same folder (_npx) and stays.
+    if (!failed || reason(failed) === FULL) await remove(path.join(local, 'npm-cache', fs.existsSync(path.join(local, 'npm-cache', '_npx')) ? '_cacache' : ''));
+    done();
+  }
+  if (!failed) { mark(); if (start && !waited) say(`${LINE}already here, nothing to download`); return true; }
+
+  const [what, todo] = reason(failed === '?' ? '' : failed);
+  if (!start) {                                                           // the caller says how it goes on
+    say(`${LINE}${what}${what === FULL[0] ? ' This needs about 1 GB of free space.' : ''}`);
+    return false;
+  }
+  if (whole(modules) && (marked() || fs.existsSync(path.join(local, 'update', 'ready.json')))) {
+    // Parts from before are here. With an update that was cut off, the app puts the version before back.
+    say(`${LINE}${what}\n${' '.repeat(LINE.length)}CanUEven goes on with the parts that are here.`);
+    return true;
+  }
+  say(`\n${what} ${todo}`);
+  return false;
+}
+
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) {
+  // the window was closed, or Ctrl+C: npm stops too
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => { npm?.kill(); process.exit(1); });
+  const [, , how, what, window] = process.argv;
+  const ok = await run(how === 'start' ? { base: path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), deps: what } : { base: path.resolve(what), window: window === 'with-window' });
+  process.exit(ok ? 0 : 1);
+}

@@ -1,71 +1,99 @@
 #!/bin/bash
-# Double-click this file to start CanUEven on a Mac.
+# Double-click this file to start CanUEven on a Mac. On Linux, linux-start.sh runs it.
 # The first time, macOS may ask for permission: see "First start on a Mac" in README.md.
 #
 # Everything this downloads or saves stays inside this project folder.
 # Each start first checks what is already here, and downloads only what is missing.
-cd "$(dirname "$0")/bridge" || exit 1
-printf '\033]0;CanUEven\007'
-
 NODE_VERSION=v22.24.0
 DEPS=4                                   # raised whenever the parts the app needs change
+
+again="double-click this file again"
+if [ "$(uname -s)" = Linux ]; then again="start this file again"; fi
+stop() { echo; if [ -n "$1" ]; then echo "$1"; fi; read -r -p "Press Return to close this window. " _; exit 1; }
+
+cd "$(dirname "$0")/bridge" 2>/dev/null && [ -f package.json ] || stop "This file was started without the rest of CanUEven.
+If you opened the ZIP: unpack all of it, and start the file in the new folder.
+If you moved or copied this file: put it back in the CanUEven folder and start it there."
+printf '\033]0;CanUEven\007'
 export npm_config_cache="$PWD/.local/npm-cache"
 export npm_config_update_notifier=false
 
-stop() { echo; read -r -p "$1 Press Return to close this window. " _; exit 1; }
-node_ok() { node -e 'const [a,b]=process.versions.node.split(".").map(Number);process.exit(a>20||(a===20&&b>=17)?0:1)' >/dev/null 2>&1; }
+# Node.js runs the app, and npm, which comes with it, fetches the app's parts. On a Mac with
+# Apple's chip it has to be made for that chip: spoken questions do not work with one for Intel.
+apple_chip() { [ "$(uname -s)" = Darwin ] && [ "$(sysctl -n hw.optional.arm64 2>/dev/null)" = 1 ]; }
+node_ok() {
+  command -v npm >/dev/null 2>&1 || return 1
+  if apple_chip && [ "$(node -p process.arch 2>/dev/null)" != arm64 ]; then return 1; fi
+  node -e 'const [a,b]=process.versions.node.split(".").map(Number);process.exit(a>20||(a===20&&b>=17)?0:1)' >/dev/null 2>&1
+}
 
-# Node.js runs the app. Use the one on this Mac if it is new enough; otherwise keep a
-# private copy inside this folder, so nothing has to be installed.
+# Downloads $2 to the file $1. Without curl, wget does it, and its codes are turned into curl's.
+download() {
+  if command -v curl >/dev/null 2>&1; then curl -fL --progress-bar -o "$1" "$2"; return; fi
+  command -v wget >/dev/null 2>&1 || return 127
+  wget -O "$1" "$2"
+  case $? in 0) return 0 ;; 3) return 23 ;; 4) return 7 ;; 5) return 60 ;; 8) return 22 ;; *) return 1 ;; esac
+}
+
+# Why the download of Node.js failed, from curl's code
+why() {
+  case $1 in
+    6) echo "This computer could not find the internet. Connect to Wi-Fi, then $again." ;;
+    7|18|28|56) echo "nodejs.org could not be reached, or the download was cut off. Try again. On a company computer, ask IT whether nodejs.org is allowed." ;;
+    22) echo "The download was refused. On a company computer, ask IT whether nodejs.org is allowed." ;;
+    23) echo "The file could not be saved. The disk may be full, or CanUEven may not save in this folder. Free about 1 GB, or move the CanUEven folder to Documents, then start it there." ;;
+    35|60|77) echo "A security check on this network stands in between, so the download was not used. On a company computer, ask IT whether nodejs.org is allowed." ;;
+    127) echo "This computer has neither curl nor wget to download with. Install one of them, then $again." ;;
+    *) echo "Could not fetch Node.js. Check the internet connection and try again, or install the LTS version from https://nodejs.org. (code $1)" ;;
+  esac
+}
+
+# A private copy of Node.js inside this folder, so nothing has to be installed. It is put
+# together in a folder of its own ($new) and gets its name only when it is whole, so a start that
+# breaks off does no harm. One that does not work goes away first, so that at the end only a
+# second start can have put one there: that one is whole, may be in use by now, and stays.
 get_node() {
-  case "$(uname -s)-$(uname -m)" in
+  case "$PWD" in *:*) stop "The name of the CanUEven folder, or of a folder around it, has a \"/\" or a \":\" in it. Rename that folder without it, then $again." ;; esac
+  machine=$(uname -m); if apple_chip; then machine=arm64; fi
+  case "$(uname -s)-$machine" in
     Darwin-arm64)  file="node-$NODE_VERSION-darwin-arm64.tar.gz"; sum=3c50870c74752340f1413be9b5005f1b1d71dbbe8e1a890a9425568614a75b5b ;;
     Darwin-x86_64) file="node-$NODE_VERSION-darwin-x64.tar.gz";   sum=c31d8e8e0312aa534472f9bbc08745cc00df11ec32038a29a52c34a486478741 ;;
     Linux-x86_64)  file="node-$NODE_VERSION-linux-x64.tar.gz";    sum=041b90ba23e6cdf953295aa9eb437e4eba1e161eb492d52b63c1860ae428a463 ;;
-    *) return 1 ;;
+    Linux-aarch64) file="node-$NODE_VERSION-linux-arm64.tar.gz";  sum=c43161714546e5d65752727747aa2cec49248b03429bc26d406a8c1b097cee85 ;;
+    *) stop "CanUEven has no copy of Node.js for this kind of computer. Install the LTS version from https://nodejs.org, then $again." ;;
   esac
   echo "  Node.js:     not on this computer, fetching a private copy into this folder (about 50 MB, one time)..."
-  mkdir -p .local || return 1
-  curl -fL --progress-bar -o ".local/$file" "https://nodejs.org/dist/$NODE_VERSION/$file" || return 1
-  if command -v shasum >/dev/null 2>&1; then got=$(shasum -a 256 ".local/$file" | cut -d' ' -f1); else got=$(sha256sum ".local/$file" | cut -d' ' -f1); fi
-  if [ "$got" != "$sum" ]; then
-    echo "The download does not match Node.js's official checksum, so it was not used."
-    rm -f ".local/$file"; return 1
-  fi
-  rm -rf .local/node; mkdir -p .local/node
-  tar -xzf ".local/$file" -C .local/node --strip-components 1 || return 1
-  rm -f ".local/$file"
+  new=".local/node-new-$$"
+  trap 'rm -rf "$new"' EXIT
+  mkdir -p "$new/node" 2>/dev/null || stop "$(why 23)"
+  if [ -n "$old" ]; then mv .local/node "$new/old" 2>/dev/null; fi
+  download "$new/$file" "https://nodejs.org/dist/$NODE_VERSION/$file"; code=$?
+  if [ $code != 0 ]; then stop "$(why $code)"; fi
+  if command -v shasum >/dev/null 2>&1; then got=$(shasum -a 256 "$new/$file" | cut -d' ' -f1); else got=$(sha256sum "$new/$file" | cut -d' ' -f1); fi
+  if [ "$got" != "$sum" ]; then stop "The download does not match Node.js's official checksum, so it was not used. Try again. On a company computer, ask IT whether nodejs.org is allowed."; fi
+  tar -xzf "$new/$file" -C "$new/node" --strip-components 1 2>/dev/null || stop "Node.js could not be unpacked. The disk may be full: free about 1 GB, then $again."
+  [ -d .local/node ] || mv "$new/node" .local/node || stop "$(why 23)"
+  rm -rf "$new"
   export PATH="$PWD/.local/node/bin:$PATH"
   echo
 }
 
-# Node.js is not always on the path of a double-clicked file
+# Use the Node.js on this computer if it is new enough. It is not always on the path of a
+# double-clicked file.
 export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
 if [ -s "$HOME/.nvm/nvm.sh" ]; then . "$HOME/.nvm/nvm.sh" >/dev/null 2>&1; fi
+old=""; if [ -d .local/node ]; then old=1; fi
 if [ -x ".local/node/bin/node" ]; then export PATH="$PWD/.local/node/bin:$PATH"; fi
 echo "Checking what is already on this computer..."
 if node_ok; then
   echo "  Node.js:     already here ($(node --version)), nothing to download"
 else
-  get_node && node_ok || stop "Could not fetch Node.js. Check the internet connection and try again, or install the LTS version from https://nodejs.org."
+  get_node
+  node_ok || stop "Node.js was fetched, but it does not run on this computer. On a company computer, ask IT. Otherwise install the LTS version from https://nodejs.org, then $again."
 fi
 
-# The parts the app needs (node_modules). The marker is written only after a complete download.
-if [ -f ".local/deps-$DEPS" ] && [ -f "node_modules/.package-lock.json" ]; then
-  echo "  App parts:   already here, nothing to download"
-else
-  echo "  App parts:   not here yet, downloading them into this folder (one time, can take a few minutes)..."
-  echo
-  # The app's own window (Electron) is not among them. It is fetched only when the window is
-  # switched on in Settings; where it is here already, it is kept.
-  window_parts="--omit=dev"
-  if [ -d node_modules/electron ]; then window_parts=""; fi
-  npm install --no-audit --no-fund $window_parts || stop "The download did not finish. Check the internet connection and double-click this file again."
-  rmdir "node_modules/@electron" "node_modules/@electron-internal" 2>/dev/null || true   # npm leaves these two folders behind, empty
-  rm -rf .local/npm-cache
-  mkdir -p .local && : > ".local/deps-$DEPS"
-  echo
-fi
+# The parts the app needs (node_modules). It says itself what is missing or went wrong.
+node app/fetch-parts.mjs start "$DEPS" || stop ""
 
 # The last step is one block: the shell reads all of it before the app starts, so an update
 # that replaces this file while the app is running cannot confuse it.

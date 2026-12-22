@@ -31,6 +31,7 @@ export const SETTING_NAMES = [
   'SHOW_THINKING', 'SIMULATOR_ARGS', 'SSH_CONNECTION', 'START_LM_STUDIO', 'STT_API_KEY', 'STT_CHINESE', 'STT_CMD', 'STT_LANGUAGE',
   'STT_MODEL', 'STT_URL', 'SYSTEM', 'THINK', 'UPDATE_TEST_SOURCE', 'WORK_IQ', 'WORK_IQ_CMD', 'WORK_IQ_SERVER',
   'WORK_IQ_TOOLS', 'WORK_IQ_VIA',
+  'ONNXRUNTIME_NODE_INSTALL',
 ];
 
 /** A copy of this process's environment without any of SETTING_NAMES, and without the names

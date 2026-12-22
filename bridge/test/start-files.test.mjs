@@ -1,5 +1,5 @@
-// The two start files people double-click. Neither runs here as it would for a person (no
-// Windows, no Mac): they are read as text, and the Mac file is also run with stand-ins.
+// The start files people double-click, read as text; the Mac file is also run with a stand-in
+// for its download. start-runs.test.mjs runs the one of this computer through what can go wrong.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -19,14 +19,14 @@ const bash = fs.existsSync('/bin/bash') ? '/bin/bash' : 'bash';
 test('Windows: a Node.js that is still too old after a failed fetch stops the start before the app parts are downloaded', () => {
   const lines = read('windows-start.bat').split(/\r?\n/);
   const gates = lines.map((l, i) => [l.match(/^call node -e "([^"]+)" >nul 2>nul$/)?.[1], i]).filter(([g]) => g);
-  const install = lines.findIndex((l) => /\bnpm install\b/.test(l));
+  const install = lines.findIndex((l) => /^call node app\\fetch-parts\.mjs start %DEPS%$/.test(l));
   assert.ok(install > 0, 'the file still downloads the app parts');
   assert.ok(!lines.some((l) => /^call node --version\b/.test(l)), 'any Node.js at all is no longer enough to go on');
   assert.equal(gates.length, 2, 'the version is checked before and again after the fetch');
   assert.equal(gates[0][0], gates[1][0], 'both checks ask for the same version');
   const fetch = lines.findIndex((l) => /nodejs\.org\/dist/.test(l));
   assert.ok(gates[0][1] < fetch && fetch < gates[1][1] && gates[1][1] < install, 'the second check comes after the fetch and before the download of the app parts');
-  assert.match(lines[gates[1][1] + 1], /^if errorlevel 1 \($/, 'a failed second check stops the start');
+  assert.deepEqual(lines.slice(gates[1][1] + 1, gates[1][1] + 3), ['if errorlevel 1 goto not_running', 'if not errorlevel 0 goto not_running'], 'a failed second check stops the start, also a Node.js that crashes (a negative code)');
 
   // The check itself: run its expression against made-up Node.js versions.
   const passes = (version) => {
@@ -62,7 +62,7 @@ test('Both start files ask for the same Node.js version and the same app parts, 
   assert.equal(macSums.length, macFiles, 'the Mac file has a checksum for each of its downloads');
   assert.equal(batSums.length, batFiles, 'the Windows file has a checksum for each of its downloads');
   for (const s of [...macSums, ...batSums]) assert.match(s, /^[0-9a-f]{64}$/, 'a checksum is 64 lowercase hex characters');
-  for (const f of ['darwin-arm64', 'darwin-x64']) assert.ok(mac.includes(`node-$NODE_VERSION-${f}.tar.gz`), `the Mac file fetches ${f}`);
+  for (const f of ['darwin-arm64', 'darwin-x64', 'linux-x64', 'linux-arm64']) assert.ok(mac.includes(`node-$NODE_VERSION-${f}.tar.gz`), `the Mac file fetches ${f}`);
   for (const f of ['win-x64', 'win-arm64']) assert.ok(bat.includes(`node-%NODE_VERSION%-${f}`), `the Windows file fetches ${f}`);
 });
 
@@ -126,7 +126,7 @@ const CHECKS_FILE = [
   '      matrix:',
   '        include:',
   "          - { system: Linux,   machine: ubuntu-latest,  node: '20.17.0', called: '20.17.0 (the oldest the app accepts)' }",
-  "          - { system: Linux,   machine: ubuntu-latest,  node: '22.24.0', called: '22.24.0 (what the start files fetch)' }",
+  "          - { system: Linux,   machine: ubuntu-latest,  node: '22.24.0', called: '22.24.0 (what the start files fetch)', start: true }",
   "          - { system: Linux,   machine: ubuntu-latest,  node: 'lts/*',   called: 'newest long-term version' }",
   "          - { system: Windows, machine: windows-latest, node: '22.24.0', called: '22.24.0 (what the start files fetch)', start: true }",
   "          - { system: Windows, machine: windows-latest, node: 'lts/*',   called: 'newest long-term version' }",
@@ -151,7 +151,7 @@ const CHECKS_FILE = [
   '      - name: Run the checks (npm test)',
   '        working-directory: bridge',
   '        run: npm test',
-  '      - name: Start it, start it again, update it (Windows and macOS)',
+  '      - name: Use the start file (first start, cut off, twice at once, update)',
   '        if: ${{ matrix.start }}',
   '        working-directory: bridge',
   '        run: node test/real-start.mjs',
@@ -254,7 +254,7 @@ test('The checks on GitHub can only read the repository, are handed none of the 
     assert.ok(tries(machine, fetched), `${machine} must try Node.js ${fetched}, which the start files fetch`);
     assert.ok(tries(machine, 'lts/*'), `${machine} must try the newest long-term Node.js, which README.md tells people to install`);
   }
-  for (const machine of ['windows-latest', 'macos-latest']) assert.ok(lines.some((l) => l.includes(`machine: ${machine},`) && l.endsWith(', start: true }')), `the start file is used on ${machine}`);
+  for (const machine of ['ubuntu-latest', 'windows-latest', 'macos-latest']) assert.ok(lines.some((l) => l.includes(`machine: ${machine},`) && l.endsWith(', start: true }')), `the start file is used on ${machine}`);
   assert.ok(tries('ubuntu-latest', oldest), `Node.js ${oldest}, the oldest that bridge/package.json accepts, must be tried`);
 });
 
@@ -323,15 +323,26 @@ test('Mac start file: a bash script that macOS\'s own bash 3.2 and BSD tools can
   assert.equal(syntax.status, 0, `bash finds no syntax error in mac-start.command:\n${syntax.stderr}`);
 });
 
+test('Linux start file: may be run, has Unix line ends, and hands over to the Mac file, where the steps are', (t) => {
+  const text = read('linux-start.sh');
+  assert.ok(text.startsWith('#!/bin/bash\n') && !text.includes('\r'));
+  assert.match(text, /exec bash "\$folder\/mac-start\.command" "\$@"/);
+  assert.match(read('.gitattributes'), /^\*\.sh +text eol=lf$/m);
+  for (const [, message] of text.matchAll(/^echo "([^"]+)"/gm)) assert.ok(read('mac-start.command').includes(message), 'both say the same when they stand alone');
+  const listed = spawnSync('git', ['ls-files', '-s', 'linux-start.sh', 'mac-start.command'], { cwd: root, encoding: 'utf8' });
+  if (listed.status !== 0 || !listed.stdout) return t.skip('not a Git checkout');
+  for (const line of listed.stdout.trim().split('\n')) assert.match(line, /^100755 /, `Git keeps that it may be run: ${line}`);
+});
+
 // The Mac file is run here, by this computer's own bash and tools, through the branch of the
 // file that fits this computer: a Mac's, or the Linux x64 one, which fetches Node.js the way
 // the Mac branches do. Stand-ins replace curl, npm and an old Node.js, so nothing is
-// downloaded. The Windows file has no cmd.exe here and is only checked as text above.
-const macBranch = { 'darwin-arm64': 'Darwin-arm64', 'darwin-x64': 'Darwin-x86_64', 'linux-x64': 'Linux-x86_64' }[`${process.platform}-${process.arch}`];
+// downloaded; tar and the checksum are the real ones.
+const macBranch = { 'darwin-arm64': 'Darwin-arm64', 'darwin-x64': 'Darwin-x86_64', 'linux-x64': 'Linux-x86_64', 'linux-arm64': 'Linux-aarch64' }[`${process.platform}-${process.arch}`];
 const canRunMac = Boolean(macBranch) && spawnSync(bash, ['--version']).status === 0;
 test(canRunMac
-  ? 'Mac start file run with stand-ins (Windows file only checked as text): fetches once, fetches again after a broken or wrong download, stops when offline'
-  : 'Mac start file run with stand-ins: only on a Mac or on Linux x64, with bash', { skip: !canRunMac && 'this computer is neither a Mac nor Linux x64, or it has no bash' }, async () => {
+  ? 'Mac start file run with stand-ins: fetches once, fetches again after a broken or wrong download, stops when offline'
+  : 'Mac start file run with stand-ins: only on a Mac or on Linux, with bash', { skip: !canRunMac && 'this computer is neither a Mac nor Linux, or it has no bash' }, async () => {
   const tmp = await fsp.mkdtemp(path.join(os.tmpdir(), 'canueven-start-'));
   try {
     // A folder name with a space, brackets, an accent, an ampersand, a quote and a "!".
@@ -342,6 +353,7 @@ test(canRunMac
     fs.mkdirSync(path.join(bridge, 'app'), { recursive: true });
     fs.mkdirSync(stubs);
     fs.writeFileSync(path.join(bridge, 'app', 'launch.mjs'), '');
+    for (const f of ['app/fetch-parts.mjs', 'package.json', 'package-lock.json']) fs.copyFileSync(path.join(root, 'bridge', f), path.join(bridge, f));
     const sh = (name, body) => fs.writeFileSync(path.join(stubs, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
 
     // The "download": a Node.js folder whose node writes down what it ran and hands over to this one.
@@ -401,7 +413,6 @@ test(canRunMac
     r = run({ WRONG: '1' });
     assert.equal(r.code, 1, `a download that does not match the checksum stops:\n${r.out}`);
     assert.equal(r.npm, 0);
-    assert.equal(fs.existsSync(path.join(bridge, '.local', 'node')), false, 'the wrong download was not unpacked');
     assert.deepEqual(fs.readdirSync(path.join(bridge, '.local')), [], 'and it was deleted');
 
     r = run();
@@ -416,9 +427,10 @@ test(canRunMac
     assert.deepEqual([r.curl, r.npm, r.launched], [0, 0, true], 'a second start downloads nothing and starts the app');
 
     fs.rmSync(marker);
+    fs.rmSync(path.join(bridge, 'node_modules', '.canueven-fetched'));
     r = run();
     assert.equal(r.code, 0, r.out);
-    assert.deepEqual([r.curl, r.npm, r.launched], [0, 1, true], 'without the marker the app parts are downloaded again');
+    assert.deepEqual([r.curl, r.npm, r.launched], [0, 1, true], 'without the marker and the note in the parts, they are downloaded again');
   } finally {
     await fsp.rm(tmp, { recursive: true, force: true });
   }

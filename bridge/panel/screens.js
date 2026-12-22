@@ -26,7 +26,7 @@ export const ZH = {
   'LM Studio is starting its server on the computer. This can take a minute, and there is nothing to press.': 'LM Studio 正在电脑上启动服务器。可能要一分钟，不用按什么。', 'Runs on another computer in your network.': '在你网络里的另一台电脑上运行。', 'Runs on this computer.': '在这台电脑上运行。', "Microsoft's Work IQ program": 'Microsoft 的 Work IQ 程序',
   // Home: the headline
   'Starting...': '正在启动……', 'Checking the model and the hearing.': '正在检查模型和听写。', 'CanUEven has stopped': 'CanUEven 已停止',
-  'Double-click the start file again (mac-start.command on a Mac, windows-start.bat on Windows) and leave its window open. This screen notices by itself when it is back.': '请再双击启动文件（Mac 上是 mac-start.command，Windows 上是 windows-start.bat），并让它的窗口开着。恢复后这个页面会自动更新。',
+  'Double-click the start file again (mac-start.command on a Mac, windows-start.bat on Windows, linux-start.sh on Linux) and leave its window open. This screen notices by itself when it is back.': '请再双击启动文件（Mac 上是 mac-start.command，Windows 上是 windows-start.bat，Linux 上是 linux-start.sh），并让它的窗口开着。恢复后这个页面会自动更新。',
   'Getting a model': '正在下载模型', 'Nothing else needs doing: it is used as soon as it is here.': '不需要做别的：下载好就会用上。', 'Choose where the answers come from': '请选择由谁来回答',
   'CanUEven needs an AI model for its answers. There are two ways, and you can change your mind later in Settings.': 'CanUEven 需要一个 AI 模型来回答。有两种方式，以后可以在 Settings 里更改。',
   'Not ready: the model': '还没有就绪：模型', 'Under Model, below, it says why and what to do.': '下面的“模型”里写着原因和做法。', 'Getting the speech model': '正在下载听写模型', 'Nothing else needs doing. Under Hearing, below, it says how far it is.': '不需要做别的。下面的“听写”里写着进度。',

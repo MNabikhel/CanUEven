@@ -50,8 +50,8 @@ computer voice is not understood at all, so most Mandarin screens were tried by 
 | Screens on the computer and the phone | Chromium on Linux, light and dark, wide and narrow, with the keyboard. Saving and removing a cloud key: with a made-up key and a stand-in for the company | Safari, Firefox, a real phone, a screen reader |
 | The first model, from Home | Stand-ins for LM Studio, its command `lms`, OpenAI and Anthropic, with made-up keys; Chromium on Linux: nothing installed, installed but not opened, a Mac with an Intel chip, a nearly full disk, a model too big for the computer | A real LM Studio's first opening; real keys; LM Studio's download links from a real Mac or PC; whether an Intel program on a newer Mac is recognised there |
 | The way to the phone: which connection comes first, the card on the phone's page, what Home says when no Even app follows | Made-up lists of connections for Windows, Mac and Linux; the page and Home in Chromium on Linux at phone and computer size, in English and Chinese | A real work VPN, Tailscale or virtual machine; the Even app itself and the steps on the card; the iPhone's switch for the local network; the firewall and sleep settings of a real Windows PC or Mac |
-| Start files | On Linux, and by a program on GitHub's Windows machine and Mac: first start, second start, an update | Double-clicking them on a person's own Mac or PC |
 | A start window that stands still | On Linux, in a made terminal held with Ctrl+S: questions were answered, and closing it left no program behind | The click in a real Windows console that holds it; a Mac's own Terminal |
+| Start files | On Linux, and by a program on GitHub's Windows machine and Mac: first start, second start, an update. On Linux also, for real: a first start ended outright while the parts were arriving, two starts at once, and updates from 0.5.0 broken off at several moments, with and without internet. Every reason a download can fail: stand-ins only | Double-clicking them on a person's own Mac or PC, also inside a ZIP; Linux on an ARM chip; a Mac with Apple's chip and a Node.js for Intel; Smart App Control; a virus scanner that holds files |
 
 **Hearing, measured.** The share of words (English) or characters (Mandarin) that came out wrong, with the
 same 40 recordings of people for each line:
@@ -262,6 +262,17 @@ google/gemma-4-e2b), Even's simulator 0.9.5 and SDK 0.0.16:
   too, each with one sentence that says what to do. A disk or a security tool that refuses the file was tried
   with a stand-in. Two first starts at the same moment were tried 12 times: the key in the file was the one of the copy that ran. That Windows keeps ports for itself, and an Apple silicon Mac with a Node.js for Intel
   chips, were not tried on a real computer: only the sentences were checked.
+- **The start files, made to withstand more (Dec 22).** On Linux, for real, by
+  `bridge/test/real-start.mjs`: in a folder with an awkward name and without Node.js, a first start
+  was ended outright a few seconds into the parts. The file was then started twice within a second,
+  and the parts were fetched whole, and once. They came without the graphics-card files, and the
+  speech part turned a recording of a person into the right words. A real 0.5.0 was updated to
+  this version and ended outright 0.3 to 5 seconds into its parts, with and without internet
+  before and after: each next start opened the new version or the one before, never none. The
+  Windows start file and its step for the parts ran in a Windows command emulator (Wine 9) with
+  stand-ins for curl, tar and npm. The emulator does not pass on some exit codes and lacks part
+  of `findstr`, so a few lines were replaced for that. The Mac steps also ran with bash 3.2. The same
+  `real-start.mjs` is written for Windows and the Mac, but had not run there when this was written.
 - **More questions to the simulated glasses (Dec 21).** On Linux, with the real
   speech-to-text and a very small real model (Qwen2.5 0.5B) at LM Studio's address:
   a computer voice with chatter and rumble mixed in, at two strengths, was heard word for

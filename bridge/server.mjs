@@ -1745,7 +1745,10 @@ server.on('error', async (e) => {
       console.error(`CanUEven is already running, so port ${PORT} is already in use.`);
       process.exit(1);
     }
-    if (env.CANUEVEN_UPDATED === '1') {                                   // installed at this start, but the copy that answered was started before
+    // A new version was installed at this start, but the copy that answered may be the old one. It
+    // took the note, so it is CanUEven and may be asked. Opened twice at once, it is the new one.
+    const itsVersion = () => fetch(new URL('update', startPage.replace('localhost', '127.0.0.1')), { signal: AbortSignal.timeout(3000) }).then((r) => r.json()).then((v) => v.version, () => '');
+    if (env.CANUEVEN_UPDATED === '1' && await itsVersion() !== VERSION) {
       console.error('The new version is installed, but the copy that is running is still the old one. Close CanUEven (its start window too), then start it again.');
       process.exit(1);
     }
