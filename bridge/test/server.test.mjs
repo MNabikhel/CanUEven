@@ -885,6 +885,8 @@ test('started a second time, it asks the copy already running to show its screen
   assert.ok(again.out.includes(`http://localhost:${port}/k/${KEY}/panel`));
   assert.match(bridgeLog.slice(seen), /CanUEven was started again/, 'the running copy was asked');
   assert.equal(fs.existsSync(ownRequest), false);
+  // a key of the person's own is given as it is, whatever is in it
+  assert.ok((await run({ PORT: String(port), BRIDGE_TOKEN: 'made$$up$&key' })).out.includes('/k/made$$up$&key/panel'));
   // with OPEN_BROWSER=0 no browser is promised: only the address
   const noBrowser = await run({ PORT: String(port), BRIDGE_TOKEN: KEY, OPEN_BROWSER: '0' });
   assert.equal(noBrowser.code, 0, noBrowser.out);
@@ -903,18 +905,23 @@ test('started a second time, it asks the copy already running to show its screen
   answersAll.on('connection', () => heard.push('connection'));
   await Promise.all([silent, answersAll].map((s) => new Promise((r) => s.listen(0, '127.0.0.1', r))));
   const otherFolder = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-again-test-'));
+  const chosen = (p) => { const SETTINGS_FILE = path.join(otherFolder, `settings-${p}.env`); fs.writeFileSync(SETTINGS_FILE, `PORT=${p}\n`); return { SETTINGS_FILE, PORT: undefined, BRIDGE_TOKEN: KEY }; };
   try {
     // three at once: each waits a few seconds for an answer that does not come
     const [taken, other, elsewhere] = await Promise.all([
-      run({ PORT: String(silent.address().port), BRIDGE_TOKEN: KEY }),
-      run({ PORT: String(answersAll.address().port), BRIDGE_TOKEN: KEY }),
-      run({ PORT: String(port), BRIDGE_TOKEN: KEY, DATA_DIR: otherFolder }),     // the same port, a CanUEven in another folder
+      run(chosen(silent.address().port)),
+      run(chosen(answersAll.address().port)),
+      run({ ...chosen(port), DATA_DIR: otherFolder }),     // the same port, a CanUEven in another folder
     ]);
     for (const r of [taken, other, elsewhere]) {
       assert.equal(r.code, 1, r.out);
       // said plainly, in words the app's window recognises (app/main.cjs)
       assert.match(r.out, /Another program on this computer is using the address CanUEven needs \(port \d+\)/);
-      assert.match(r.out, /Close that program, or set PORT to another number in the settings file\./);
+      // the likeliest cause, and the file and the line for the other way: Settings cannot be opened here
+      assert.match(r.out, /It may be a CanUEven that was started from another folder: close its start window/);
+      const at = Number(/\(port (\d+)\)/.exec(r.out)[1]);
+      assert.ok(r.out.includes(path.join(otherFolder, `settings-${at}.env`)), r.out);
+      assert.match(r.out, new RegExp(`Or keep both: .*change the line that starts with PORT to PORT=${at + 1}, save, and start CanUEven again\\. Then scan the new code on Home`));
       assert.ok(r.out.split('\n').some((l) => /Refusing to start|already in use|needs Node/.test(l)));
       assert.doesNotMatch(r.out, /CanUEven is already running/);
     }
@@ -923,6 +930,70 @@ test('started a second time, it asks the copy already running to show its screen
   } finally {
     await Promise.all([silent, answersAll].map((s) => new Promise((r) => s.close(r))));
     fs.rmSync(otherFolder, { recursive: true, force: true });
+  }
+});
+
+// ---- a start that cannot go on, in one sentence with the file and the line to change --------------------
+const startOnce = (env, args = []) => spawnSync(process.execPath, [...args, serverFile], { env: { ...cleanEnv, HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_URL: 'http://127.0.0.1:9/v1', STT_URL: '', STT_CMD: 'x', OPEN_BROWSER: '0', ...env }, encoding: 'utf8', timeout: 20000 });
+test('a PORT that is no port, a HOST that is not here, and a port this computer keeps for itself are told in plain words', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-refused-')), file = path.join(dir, 'settings.env');
+  const say = (settings, env = {}, args) => {
+    fs.writeFileSync(file, settings);
+    const r = startOnce({ DATA_DIR: dir, SETTINGS_FILE: file, PORT: undefined, HOST: undefined, REMOTE_URL: undefined, ...env }, args), said = r.stderr.trim();
+    assert.equal(r.status, 1, r.stdout + said); assert.match(said, /^Refusing to start: /); assert.equal(said.split('\n').length, 1, said); assert.ok(said.includes(file), said);
+    return said;
+  };
+  try {
+    for (const wrong of ['abc', '99999', '8787.5', '-1']) assert.match(say(`PORT=${wrong}\n`), new RegExp(`PORT is "${wrong}", and it has to be a number from 1 to 65535\\. Correct the line that starts with PORT in `));
+    assert.match(say('PORT=0\nHOST=192.0.2.7\n'), /HOST is "192\.0\.2\.7", and that is not an address of this computer now\. Correct the line that starts with HOST in /);
+    // a stand-in for the refusal: what Windows answers for a number it keeps
+    const kept = `data:text/javascript,${encodeURIComponent("import net from 'node:net'; net.Server.prototype.listen = function () { process.nextTick(() => this.emit('error', Object.assign(new Error('listen EACCES: permission denied 0.0.0.0:8787'), { code: 'EACCES' }))); return this; };")}`;
+    assert.match(say('', {}, ['--import', kept]), /does not let CanUEven use its address \(port 8787\)\..*add the line PORT=18787, save, and start CanUEven again\. Then scan the new code/);
+    assert.match(say('PORT=18787\nREMOTE_URL=https://glasses.example.com\n', {}, ['--import', kept]), /change the line that starts with PORT to PORT=28787,.*REMOTE_URL\) has to lead to the new number too/);
+    // Windows, where no settings file is there yet: Notepad would make it .env.txt
+    const onWindows = `data:text/javascript,${encodeURIComponent("Object.defineProperty(process, 'platform', { value: 'win32' });")}`;
+    fs.rmSync(file);
+    const none = startOnce({ DATA_DIR: dir, SETTINGS_FILE: file, PORT: undefined }, ['--import', kept, '--import', onWindows]).stderr;
+    assert.match(none, /make the text file .* with the line PORT=18787 in it \(in Notepad, choose "All files" when you save it, or its name gets \.txt at the end\), save, and start/);
+    // typed before the start, or set on this computer: the settings file is not where to look
+    fs.writeFileSync(file, 'PORT=8787\n');
+    const outside = (env, args) => { const r = startOnce({ DATA_DIR: dir, SETTINGS_FILE: file, ...env }, args); assert.equal(r.status, 1, r.stdout + r.stderr); assert.ok(!r.stderr.includes(file), r.stderr); return r.stderr; };
+    assert.match(outside({ PORT: 'abc' }), /PORT is "abc", .*from an environment variable of this computer, with the name PORT\. Remove that variable, then start/);
+    assert.match(outside({ PORT: '0', HOST: '192.0.2.7' }), /HOST is "192\.0\.2\.7", .*with the name HOST\. Remove that variable, then start/);
+    assert.match(outside({ PORT: '18000' }, ['--import', kept]), /change the environment variable PORT of this computer to 18787, and start CanUEven again\. Then scan/);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('a damaged key file gives a new key; a second start gives the address of the copy that runs, and never saves a key of its own', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-damaged-key-')), file = path.join(dir, '.bridge-token'), p = await freePort();
+  const env = { ...cleanEnv, DATA_DIR: dir, SETTINGS_FILE: path.join(dir, 'settings.env'), BRIDGE_TOKEN: '', PORT: String(p), HOST: '127.0.0.1', LLM_URL: 'http://127.0.0.1:9/v1', STT_URL: '', STT_CMD: 'x', OPEN_BROWSER: '0' };
+  fs.writeFileSync(file, Buffer.alloc(33));
+  let out = '';
+  const running = spawn(process.execPath, [serverFile], { env });
+  for (const s of [running.stdout, running.stderr]) s.on('data', (d) => { out += d; });
+  const again = (args = []) => new Promise((resolve) => {
+    const c = spawn(process.execPath, [...args, serverFile], { env });
+    let said = '';
+    for (const s of [c.stdout, c.stderr]) s.on('data', (d) => { said += d; });
+    c.on('close', (code) => resolve({ code, said }));
+  });
+  try {
+    for (let i = 0; i < 200 && !/App screen: .*\n/.test(out); i++) await new Promise((r) => setTimeout(r, 100));
+    const key = fs.readFileSync(file, 'utf8').trim();
+    assert.match(key, /^[\w-]{32}$/); assert.ok(out.includes(`http://localhost:${p}/k/${key}/panel`), out);
+    assert.match(out, /was damaged, so there is a new key\. If a phone was connected before, scan the new code on Home\./);
+    fs.rmSync(file);
+    const gone = await again();
+    assert.equal(gone.code, 1, gone.said); assert.match(gone.said, /already running, and the file with its key \(\.bridge-token\) is gone\. For a new key, close CanUEven/);
+    assert.equal(fs.existsSync(file), false, 'only a copy that runs saves a key'); assert.doesNotMatch(gone.said, /\/k\//);
+    // it looked before the running copy had saved its key: its first look finds none, the next one does
+    fs.writeFileSync(file, key + '\n');
+    const tooEarly = "import fs from 'node:fs'; const read = fs.readFileSync; let looked = false; fs.readFileSync = (file, ...rest) => { if (!looked && String(file).endsWith('.bridge-token')) { looked = true; throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' }); } return read(file, ...rest); };";
+    const { code, said } = await again(['--import', `data:text/javascript,${encodeURIComponent(tooEarly)}`]);
+    assert.equal(code, 0, said); assert.ok(said.includes(`/k/${key}/panel`), said);
+  } finally {
+    const ended = new Promise((r) => running.once('exit', r)); running.kill(); await ended;
+    fs.rmSync(dir, { recursive: true, force: true });
   }
 });
 

@@ -2,6 +2,7 @@
 import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
 import dgram from 'node:dgram';
+import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import qrcode from 'qrcode-generator';
@@ -67,6 +68,10 @@ export function isLoopbackAddress(addr) {
 
 export function newToken() {
   return crypto.randomBytes(24).toString('base64url'); // 192 bits, URL-safe
+}
+/** The bridge key in this file, or '': there is none yet, or the file holds something else (a power cut can leave zero bytes). */
+export function savedKey(file) {
+  try { const key = fs.readFileSync(file, 'utf8').trim(); return /^[\w-]{16,}$/.test(key) ? key : ''; } catch { return ''; }
 }
 
 /** Constant-time comparison, so response timing gives no hint about the key. */
@@ -203,15 +208,19 @@ export function withoutPaths(message, instead = 'the speech model could not be o
  *  person. Anything not recognised is kept (on one line), so nothing is lost, unless it names a folder. */
 export function speechModelProblem(message, model, { isDefault = false, mb = 77 } = {}) {
   const text = String(message ?? '');
-  const full = /ENOSPC/.test(text);
+  const full = /ENOSPC|EDQUOT/.test(text);
+  const noWay = /fetch failed|ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|ENETUNREACH|EHOSTUNREACH|socket hang up|CERT_|certificate/i.test(text);
+  const refused = !noWay && /\b(?:EACCES|EPERM|EROFS)\b/.test(text);          // the folder, or a program that guards it; not a connection a firewall refused
   const reason = full ? 'the disk is full'
+    : refused ? 'this computer did not let CanUEven save it in its folder'
     : /Forbidden access|Unauthorized access|\b40[13]\b/.test(text) ? 'the download was refused (a company network may block it)'
       : /Could not locate file/.test(text) ? (isDefault ? 'the speech model was not found there' : `the speech model named in STT_MODEL (${model}) was not found there`)
-        : /fetch failed|ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|ENETUNREACH|EHOSTUNREACH|socket hang up|CERT_|certificate/i.test(text)
+        : noWay
           ? 'huggingface.co could not be reached from this computer'
           : withoutPaths(text).replace(/^\w*Error:\s*/, '').slice(0, 160).replace(/\.$/, '');
   const wrongName = !isDefault && /Could not locate file/.test(text) && !full;
   const next = full ? 'Free some space on the disk, and CanUEven tries again in a few minutes or when you ask a spoken question. '
+    : refused ? 'Move the CanUEven folder somewhere you can save files, such as Documents, then start CanUEven again. On a company computer, ask IT whether a security tool stopped it. '
     : wrongName ? 'Check the name in STT_MODEL in bridge/.env, or remove that line to use the standard speech model, then start CanUEven again. '
       : 'Connect to the internet, and CanUEven tries again in a few minutes or when you ask a spoken question. '
         + 'On a company computer, ask IT whether huggingface.co is allowed. ';
@@ -235,12 +244,18 @@ function nextStartRepairs(error) {
   return /Cannot find (module|package) '(\.|\/|[a-z]:|file:)/i.test(text);          // one file, by its place; a whole part goes by its name
 }
 
+const TRANSLATED = "Spoken questions can't be turned into text yet: this Mac has Apple silicon, but the Node.js that runs CanUEven is one for Intel chips. "
+  + 'Typed questions on Try it still work. To put it right: install the LTS version of Node.js from https://nodejs.org, then ' + FETCH_AGAIN
+  + ' If this message comes back: in Finder, select Terminal (Applications, Utilities), press Command-I, untick "Open using Rosetta" and start CanUEven again.';
+
 /** What to tell a person when the built-in speech library could not be loaded. Its runtime
  *  ships no part for Intel Macs, so there the library installs but can never load, and
  *  fetching it again would not help. Elsewhere the part is missing, most likely because an
- *  optional download was skipped or blocked when CanUEven was set up, or damaged. */
-export function speechPartMessage(error, platform = process.platform, arch = process.arch) {
+ *  optional download was skipped or blocked when CanUEven was set up, or damaged.
+ *  translated: this Mac has an Apple chip, and only the Node.js is one for Intel chips (lmstudio.mjs, isTranslated). */
+export function speechPartMessage(error, platform = process.platform, arch = process.arch, translated = false) {
   if (platform === 'darwin' && arch === 'x64') {
+    if (translated) return TRANSLATED;
     return "Spoken questions can't be turned into text on a Mac with an Intel chip: the speech part CanUEven uses "
       + 'works only on Macs with Apple silicon. Typed questions on Try it still work.';
   }

@@ -110,7 +110,8 @@ Step 3, open **Settings**, choose the service and paste the key. See
 On [this project's GitHub page](https://github.com/MNabikhel/CanUEven) choose the green
 **Code** button, then **Download ZIP**, and unzip it where you want to keep it, for
 example in Downloads. The download is about 4 MB: it holds the app only, no model.
-Everything CanUEven downloads or saves later stays inside that folder.
+Everything CanUEven downloads or saves later stays inside that folder, except the shortcut if you
+ask for one.
 
 ### Step 3. Start CanUEven
 
@@ -294,6 +295,14 @@ Then ask the glasses **"What can you do?"**, or go on with [Use it on the glasse
 Double-click the start file and scan the code. LM Studio does not have to be opened
 first: CanUEven starts its server and loads the model. Leave the start window open
 while the glasses are in use; closing it stops the answers.
+
+**Without looking for the folder.** Once the computer is ready, Home offers a button that puts
+CanUEven on the desktop (Windows), in Applications in your home folder (Mac) or in the app menu
+(Linux). It is made only when you press it, and the button **Remove it** in **Settings** takes it away.
+If you move the CanUEven folder, start CanUEven from the folder once: Home then asks whether the
+shortcut should point to the new place. On Windows you can also make one by hand: right-click
+`windows-start.bat`, choose **Send to**, then **Desktop (create shortcut)** (on Windows 11 under **Show more options**).
+If a company computer does not allow the shortcut, start CanUEven from its folder as before.
 
 The computer must not go to sleep while you use the glasses: a sleeping computer does not
 answer. On Windows, look in **Settings**, **System**, **Power** (on a laptop **Power & battery**)
@@ -743,9 +752,18 @@ sequenceDiagram
 
 ## Where everything is kept
 
-Everything CanUEven downloads or saves stays inside the project folder. To remove CanUEven
-completely, disconnect your services on the screen **Connectors** first (that tells them to end the
-sign-in, where they allow it), then delete that folder.
+Everything CanUEven downloads or saves stays inside the project folder, except the shortcut if you
+ask for one. To remove CanUEven completely, disconnect your services on the screen **Connectors** first
+(that tells them to end the sign-in, where they allow it), press **Remove it** in **Settings** if you made
+a shortcut, then delete that folder.
+
+**The shortcut**, only if you pressed its button. If the folder is gone already, delete it by hand:
+
+| Computer | What it is |
+| --- | --- |
+| Windows | `CanUEven.lnk` on your desktop (Windows shows it as **CanUEven**) |
+| Mac | `CanUEven.app` in `Applications` in your home folder, not the one all users share |
+| Linux | `~/.local/share/applications/canueven.desktop` (or `applications/canueven.desktop` in the folder that `XDG_DATA_HOME` names) |
 
 **Your own things.** Updates never touch them, and they are never part of the project on GitHub.
 Don't share them.
@@ -771,7 +789,7 @@ them, so keep no passwords or card numbers there.
 | --- | --- |
 | `bridge/node_modules/` | The app's parts, and the program that draws the window if you switched that on |
 | `bridge/models/` | The speech model. With **Hears better** also `sensevoice-small/`; untick it in Settings before you delete that folder |
-| `bridge/.local/` | The private copy of Node.js, if one was needed (`node/`). A downloaded update that waits for the next start (`update/`), the files the last update replaced (`previous/`), and small notes about both. A list of the app's parts with their sizes (`parts.json`), to notice damaged ones, and while they are repaired the new ones (`parts-...`). npm's own copies of downloads, and Microsoft's Work IQ program if you chose it (`npm-cache/`). The window's own data. With a speech command of your own (`STT_CMD`), each recording for as long as the command reads it (`tmp/`) |
+| `bridge/.local/` | The private copy of Node.js, if one was needed (`node/`). A downloaded update that waits for the next start (`update/`), the files the last update replaced (`previous/`), and small notes about both. A list of the app's parts with their sizes (`parts.json`), to notice damaged ones, and while they are repaired the new ones (`parts-...`). What you answered about the shortcut, and where it is (`shortcut.json`). npm's own copies of downloads, and Microsoft's Work IQ program if you chose it (`npm-cache/`). The window's own data. With a speech command of your own (`STT_CMD`), each recording for as long as the command reads it (`tmp/`) |
 | `bridge/window-not-available.txt` | Only where the window of its own was switched on and the computer did not allow it: the reason, and what stops another try at every start |
 
 **On the phone**, the page keeps a small note of which first steps and tips it has shown. It holds
@@ -803,14 +821,16 @@ Outside the folder, and not under CanUEven's control:
 | Home: LM Studio has no chat model | Press **Download ...** under it: LM Studio fetches a model that suits the computer, and CanUEven loads it. Or download any chat model in LM Studio's Discover tab. |
 | Home or Settings: `LM Studio asks for an API token` | **Require Authentication** is switched on in LM Studio. Switch it off there (Developer tab, Server Settings), or create a token there (**Manage Tokens**) and paste it in Settings. Only a person can create a token, so CanUEven cannot do that part. |
 | The download of a model stops with `LM Studio's catalogue has no ... any more` or `This LM Studio is too old ...` | Download any chat model in LM Studio's Discover tab; CanUEven uses it. Updating LM Studio brings the download button back. |
-| Home: speech-to-text is not ready | The first start needs internet once, for the speech model. Home says why it could not be fetched. Connect to the internet, and CanUEven tries again in a few minutes or when you ask a spoken question. Typed questions on **Try it** work meanwhile. If a file of the standard speech model was damaged, CanUEven notices that and fetches the model again by itself. |
+| Home: speech-to-text is not ready | The first start needs internet once, for the speech model. Home says why it could not be fetched, a full disk for example, and what to do. Connect to the internet, and CanUEven tries again in a few minutes or when you ask a spoken question. Typed questions on **Try it** work meanwhile. If a file of the standard speech model was damaged, CanUEven notices that and fetches the model again by itself. |
 | The start window says files `are damaged or gone` | Nothing to do: CanUEven fetches its parts again, once, and then opens. It needs the internet and about 1 GB of free room for that. If it did not work, connect to the internet and start CanUEven again. |
 | The start window says files `that were just repaired are damaged or gone again` | A security tool, or a program that synchronises the folder, may be changing them, so CanUEven does not fetch them at every start. On a company computer, ask IT. On your own computer, keep the folder out of the synchronised ones; then close CanUEven, delete the folder `bridge/node_modules` and start again. |
 | The start window says `A program file of CanUEven is gone` | A security tool may have removed it, so CanUEven does not fetch it again by itself. On a company computer, ask IT. On your own computer, once you know why it went: close CanUEven, delete the folder `bridge/node_modules` and start again. |
-| `CanUEven couldn't start` | It says why. Another copy running: close it, then press **Try again**. Another program using the address CanUEven needs: close that program, or set `PORT` to another number in `bridge/.env`, then press **Try again**. |
+| `CanUEven couldn't start` | It says why. Another copy running: close it, then press **Try again**. Another program using the address CanUEven needs: that can be a CanUEven started from another folder. Close it, or set `PORT` to another number in `bridge/.env`, then press **Try again**. |
 | The start window says `CanUEven is already running` | It was still running from before, and nothing is wrong. Its screen comes back by itself; if it does not, copy the address shown below that line into a web browser on this computer. |
 | The start window says `Another program on this computer is using port 8787` | Nothing to do on the computer: CanUEven took the next free number and keeps it. If a phone was connected before, scan the new code on Home. On a company computer, tell IT the new number. If CanUEven is still open in another window, close that one. |
-| The start window says `Another program on this computer is using the address CanUEven needs` | CanUEven keeps to a number that was chosen before (the line `PORT` in `bridge/.env`), or that your own address (`REMOTE_URL`) leads to. Close the other program and start CanUEven again. Or change the line to another number, such as `PORT=8790`, start again, and scan the new code on Home with the phone. |
+| The start window says `Another program on this computer is using the address CanUEven needs` | CanUEven keeps to a number that was chosen before (the line `PORT` in `bridge/.env`), or that your own address (`REMOTE_URL`) leads to. The other program can be a CanUEven that you started from another folder. Close it and start CanUEven again. Or change the line to another number, such as `PORT=8790`, start again, and scan the new code on Home with the phone. |
+| The start window says `This computer does not let CanUEven use its address` | No program holds the number, but the computer keeps it for itself, as Windows can. Do what the line says: it names the file and the line to change. Start CanUEven again, and scan the new code on Home with the phone. On a company computer, tell IT the new number. |
+| The start window says the file with the key `was damaged` or `is gone` | Damaged: CanUEven made a new key; scan the new code on Home with the phone. Gone, while CanUEven is running: close it (its start window too) and start it again for a new key. |
 | The start window says the download did not finish | Check the internet connection and double-click the start file again. It carries on with what is missing. |
 | A security prompt or a block that names **Electron** | That is the program for the window of its own. From 0.5.0 it is fetched and started only when the box in **Settings**, **Where CanUEven opens** is ticked. Untick it, save and start again. |
 | The window of its own is switched on, but the app opens in the web browser | The program could not be fetched or started on this computer. Settings says why under **Where CanUEven opens**; tick the box and save to try once more. The browser shows the same screens. |
@@ -946,6 +966,7 @@ into it (`test/feeder.py`). `test/try-glasses.sh` tries things there step by ste
 | `mac-start.command`, `windows-start.bat` | The start files |
 | `bridge/app/` | `launch.mjs` opens the app in the browser or, when the window is switched on, finds or fetches Electron; `window.mjs` holds those rules; `main.cjs` is the window, `splash.html` its starting screen, and `preload.cjs` passes that starting screen its lines (and nothing to the bridge's own screens); `parts.mjs` looks for damaged parts at a start and fetches them again; `again.mjs` asks a CanUEven that is running already to show itself |
 | `bridge/start.mjs` | Starts LM Studio's server and the bridge |
+| `bridge/app/shortcut.mjs` | The shortcut on the desktop, in Applications or in the app menu: making it, finding it again, removing it |
 | `bridge/app/print.mjs` | What the start window says, and the small helper that prints it, so that a window that stands still does not hold up the answers |
 | `bridge/server.mjs` | The bridge |
 | `bridge/panel.html`, `bridge/panel.js` | The app's screens |
@@ -966,7 +987,7 @@ into it (`test/feeder.py`). `test/try-glasses.sh` tries things there step by ste
 | `bridge/update.mjs` | Updates from inside the app: the check, the download and its comparison with GitHub, and putting a version in place at the next start |
 | `CHANGELOG.md` | What changed in each version |
 | `docs/` | The guides: `glasses.md`, `apps.md`, `connect.md`, `security.md`, `work-iq.md`, `tested.md`, `licences.md`, and the pictures |
-| `bridge/test/` | The automated checks. `real-start.mjs` is not one of them: it uses the start file for real, downloads included, and is run with `node test/real-start.mjs` |
+| `bridge/test/` | The automated checks. `real-start.mjs` is not one of them: it uses the start file for real, downloads included, and is run with `node test/real-start.mjs`. `real-shortcut.mjs` does the same for the shortcut |
 | `.github/workflows/checks.yml` | Has GitHub run the automated checks on its own Linux, Windows and macOS machines, and use the start file for real on Windows and a Mac: for every pull request, a draft one too, and for every push to the default branch. A pull request that is in conflict with the branch it asks to go into gets no run until that is settled. Those runs can only read the repository and are handed none of the owner's keys or secrets. Their results are on the repository's **Actions** page |
 
 To publish a new version: raise `version` in `bridge/package.json` and

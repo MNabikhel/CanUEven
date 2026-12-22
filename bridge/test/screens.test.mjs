@@ -22,6 +22,7 @@ import { named } from '../features/glassapps.mjs';
 import { waitPicture } from '../glasses/builder.js';
 import { lmStudioHere, NOT_OPENED } from '../lmstudio.mjs';
 import { NO_LOCAL } from '../builder/stays.mjs';
+import { speechModelProblem, speechPartMessage } from '../lib.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 const panel = read('panel.html'), screen = (id) => panel.slice(panel.indexOf(`<section class="screen" id="${id}"`), panel.indexOf('</section>', panel.indexOf(`<section class="screen" id="${id}"`)));
@@ -70,6 +71,11 @@ test('everything in the menu, on Home and on Try it has its Chinese words', () =
   for (const [en, zh] of [...Object.entries(privacy), ...Object.entries(screens.FORMS)]) assert.deepEqual([...zh.matchAll(/\{\w+\}/g)].map(String).sort(), [...en.matchAll(/\{\w+\}/g)].map(String).sort(), en);
   // where questions go is put together from sentences, each with its Chinese words
   const { text, title } = privacyOf({ llm: { cloud: true, provider: 'OpenAI' }, stt: { at: 'here' }, services: { outside: ['Todoist'], told: false } }, 'Anthropic', wordsIn('zh', { ...screens.ZH, ...privacy })); assert.doesNotMatch(title + text, /[a-z]{3,} [a-z]{2,}/); assert.match(text, /OpenAI[^]*Todoist[^]*Anthropic/);
+});
+
+test('why there is no hearing has its Chinese words where a person can put it right: a full or guarded disk, a Node.js for the other chip', () => {
+  const t = wordsIn('zh', screens.ZH, screens.FORMS);
+  for (const x of [...['ENOSPC', 'EACCES'].map((code) => speechModelProblem(code, 'm', { isDefault: true })), speechPartMessage(null, 'darwin', 'x64', true)]) assert.ok(chinese(t(x)), x);
 });
 
 test('everything the phone page says itself has its Chinese words', () => {

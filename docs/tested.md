@@ -77,6 +77,14 @@ in wrongly; with a computer voice that happened once.
 drawing code, with made-up names, dates and meetings. The screens are from Chromium with a stand-in for the
 model, and the simulator picture is Even's simulator on Linux. None shows real glasses.
 
+**The shortcut (desktop, Applications, app menu).** On Linux the entry of the app menu was made and opened
+with `gio` in a terminal on a virtual screen, and the app came up; again after its folder got another name with
+odd letters in it (`bridge/test/real-shortcut.mjs`, with `linux-start.sh`). The box was used in Chromium in English and in Simplified and Traditional Chinese, with
+made-up answers for Windows and the Mac. **Nobody has tried it on Windows or on a Mac:** there the checks use a
+stand-in for PowerShell and look at the files. When `npm test` runs on Windows, Windows itself writes the shortcut into a made-up
+desktop; on a Mac, `plutil` looks at the app. Opening it there is what `real-shortcut.mjs` is for. No real
+app menu of a Linux desktop has shown it either.
+
 ## Older detail, up to December 21, 2026
 
 This is the record up to version 0.5.0 and the days after it, as it was written then. Numbers of checks,
@@ -247,6 +255,13 @@ google/gemma-4-e2b), Even's simulator 0.9.5 and SDK 0.0.16:
   too little room, a failed download, a window closed halfway and another program on the port were tried with stand-ins
   only. The time the look takes on Windows and a Mac is printed by `bridge/test/real-start.mjs`.
   Nobody has seen a real security tool take a file away.
+- **A start that goes wrong (Dec 22).** On Linux, for real: on a disk of 3 MB the download of the
+  speech model from huggingface.co filled the disk; CanUEven went on running and said so on Home, in
+  English and in Chinese (before, it ended with a program error). A port the system did not
+  give, a wrong `PORT`, a `HOST` that is not there, a damaged key file and a second start were tried
+  too, each with one sentence that says what to do. A disk or a security tool that refuses the file was tried
+  with a stand-in. Two first starts at the same moment were tried 12 times: the key in the file was the one of the copy that ran. That Windows keeps ports for itself, and an Apple silicon Mac with a Node.js for Intel
+  chips, were not tried on a real computer: only the sentences were checked.
 - **More questions to the simulated glasses (Dec 21).** On Linux, with the real
   speech-to-text and a very small real model (Qwen2.5 0.5B) at LM Studio's address:
   a computer voice with chatter and rumble mixed in, at two strengths, was heard word for

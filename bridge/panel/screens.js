@@ -46,6 +46,10 @@ export const ZH = {
   'The phone reached this computer over plain Wi-Fi. With Work IQ on, it needs an encrypted connection: scan the code below again.': '手机通过普通 Wi-Fi 连上了这台电脑。Work IQ 开着时需要加密连接：请重新扫描下面的二维码。', 'The phone reached this computer over plain Wi-Fi. With Work IQ on, it needs an encrypted connection: none is set up yet. See below.': '手机通过普通 Wi-Fi 连上了这台电脑。Work IQ 开着时需要加密连接，但还没有设置，见下面。',
   'Get it from': '从这里下载：', "Start LM Studio's server": '启动 LM Studio 的服务器', 'Uses the command you set up.': '用你设置的命令。',
   'No AI is chosen yet. Open Home and choose where the answers come from.': '还没有选择 AI。请打开 Home，选择由谁来回答。', 'The answer was cut off. Try again.': '回答中断了。请再试一次。',
+  // Home: why there is no hearing
+  "Spoken questions can't be turned into text yet: this Mac has Apple silicon, but the Node.js that runs CanUEven is one for Intel chips. Typed questions on Try it still work. To put it right: install the LTS version of Node.js from https://nodejs.org, then close CanUEven, delete the folder node_modules inside the bridge folder, and start CanUEven again while connected to the internet (this takes a few minutes). If this message comes back: in Finder, select Terminal (Applications, Utilities), press Command-I, untick \"Open using Rosetta\" and start CanUEven again.": '现在还不能把说的话变成文字：这台 Mac 用的是 Apple 芯片，但运行 CanUEven 的 Node.js 是给 Intel 芯片用的。在 Try it 里打字提问仍然可以。解决方法：从 https://nodejs.org 安装 Node.js 的 LTS 版本，然后关闭 CanUEven，删除 bridge 文件夹里的 node_modules 文件夹，连上互联网，再启动 CanUEven（需要几分钟）。如果又看到这条消息：在 Finder 里选中“终端”（应用程序，实用工具），按 Command-I，取消勾选“使用 Rosetta 打开”，再启动 CanUEven。',
+  'The speech model (about 77 MB) is downloaded once from huggingface.co, and that did not work: the disk is full. Free some space on the disk, and CanUEven tries again in a few minutes or when you ask a spoken question. Typed questions on Try it still work.': '听写模型（约 77 MB）只需从 huggingface.co 下载一次，但没有成功：磁盘已满。请先腾出一些空间，CanUEven 会在几分钟后或你说话提问时再试一次。在 Try it 里打字提问仍然可以。',
+  'The speech model (about 77 MB) is downloaded once from huggingface.co, and that did not work: this computer did not let CanUEven save it in its folder. Move the CanUEven folder somewhere you can save files, such as Documents, then start CanUEven again. On a company computer, ask IT whether a security tool stopped it. Typed questions on Try it still work.': '听写模型（约 77 MB）只需从 huggingface.co 下载一次，但没有成功：这台电脑不让 CanUEven 把它保存在自己的文件夹里。请把 CanUEven 文件夹移到可以保存文件的地方，比如“文稿”或“文档”，然后再启动 CanUEven。如果是公司的电脑，请问 IT 是不是安全软件拦住了它。在 Try it 里打字提问仍然可以。',
   // Home: the code
   'Connect the phone and glasses': '连接手机和眼镜', 'Put the phone on the same Wi-Fi as this computer.': '让手机和这台电脑连同一个 Wi-Fi。', 'In the Even app, open the': '在 Even 应用里，打开 ', 'Even Hub': 'Even Hub', 'tab and tap': ' 页，然后轻点右上角的 ', 'Scan QR': 'Scan QR', 'at the top right.': '。', 'Give the phone an internet connection (and switch on the VPN, if this address needs one).': '让手机连上互联网（如果这个地址需要 VPN，也请打开）。', 'Switch on the VPN (for example Tailscale) on the phone. Any internet connection will do.': '在手机上打开 VPN（例如 Tailscale）。用任何网络都可以。',
   'Scan this code. The glasses show': '扫描这个二维码。眼镜上会显示', 'Local AI ready.': '“本机 AI 已就绪。”', 'Cloud AI ready.': '“云端 AI 已就绪。”', 'Local AI with Work IQ ready.': '“本机 AI 和 Work IQ 已就绪。”', 'what is not ready yet': '还有什么没就绪', 'and what to do next.': '和下一步该做什么。',
@@ -122,6 +126,26 @@ Object.assign(FORMS, {
   "Phone can't open the page? This computer's firewall may be stopping it. CanUEven listens on port {p}. When Windows asks about Node.js or Electron (the programs CanUEven runs in), allow it for Private networks, and set the Wi-Fi to Private. If you pressed Cancel when Windows asked, it does not ask again: open Windows Security, Firewall & network protection, Allow an app through firewall, and tick Private for Node.js or Electron. On a company computer, IT may need to allow it.": '手机打不开页面？可能是这台电脑的防火墙挡住了。CanUEven 使用端口 {p}。Windows 询问 Node.js 或 Electron（CanUEven 用它们运行）时，请允许用于专用网络，并把 Wi-Fi 设为专用。如果当时按了“取消”，Windows 不会再问：请打开“Windows 安全中心”“防火墙和网络保护”“允许应用通过防火墙”，在 Node.js 或 Electron 那一行勾选“专用”。公司电脑可能需要 IT 来允许。',
   // after the longer ones, which begin with the same words
   "Phone can't open the page? This computer's firewall may be stopping it. CanUEven listens on port {p}.": '手机打不开页面？可能是这台电脑的防火墙挡住了。CanUEven 使用端口 {p}。',
+});
+
+// Home: a shortcut to CanUEven (panel/shortcut.js)
+Object.assign(ZH, {
+  'Start it more easily next time': '下次更方便地启动', 'No, thanks': '不用了', 'Remove it': '移除', 'Point it to this folder': '改为指向这个文件夹',
+  'Put CanUEven on this desktop': '把 CanUEven 放到桌面上', 'Put CanUEven in Applications': '把 CanUEven 放进“应用程序”', 'Put CanUEven in the app menu': '把 CanUEven 放进应用菜单',
+  'This saves one small file outside the CanUEven folder: the shortcut CanUEven on your desktop. You can remove it here at any time.': '这会在 CanUEven 文件夹之外保存一个小文件：桌面上的快捷方式 CanUEven。你随时可以在这里移除它。',
+  'This saves one small file outside the CanUEven folder: CanUEven in Applications in your home folder. You can remove it here at any time.': '这会在 CanUEven 文件夹之外保存一个小文件：个人文件夹里“应用程序”中的 CanUEven。你随时可以在这里移除它。',
+  'This saves one small file outside the CanUEven folder: canueven.desktop in the folder of your app menu. You can remove it here at any time.': '这会在 CanUEven 文件夹之外保存一个小文件：应用菜单文件夹里的 canueven.desktop。你随时可以在这里移除它。',
+  'Done. Next time, double-click CanUEven on the desktop.': '好了。下次请双击桌面上的 CanUEven。',
+  'Done. Next time, open CanUEven from Applications in your home folder, or search for it with Spotlight.': '好了。下次请从个人文件夹里的“应用程序”打开 CanUEven，或者用“聚焦”搜索它。',
+  'Done. Next time, look for CanUEven in the app menu.': '好了。下次请在应用菜单里找 CanUEven。',
+  'The CanUEven shortcut points to another folder. Point it to this one?': 'CanUEven 的快捷方式指向另一个文件夹。要改为指向这个文件夹吗？',
+  'This computer did not allow the shortcut. Nothing was changed. Start CanUEven from its folder, as before.': '这台电脑不允许创建快捷方式。什么都没有改变。请像以前一样从 CanUEven 的文件夹启动。',
+  'There is already something called CanUEven there. Nothing was changed. Start CanUEven from its folder, as before.': '那里已经有一个叫 CanUEven 的东西。什么都没有改变。请像以前一样从 CanUEven 的文件夹启动。',
+  'Removed. The CanUEven folder is as it was.': '已移除。CanUEven 文件夹和原来一样。', 'You can still do this in Settings.': '以后还可以在 Settings 里这样做。',
+  'This computer did not allow that, so the shortcut is still there. You can delete CanUEven from the desktop yourself.': '这台电脑不允许这样做，所以快捷方式还在。你可以自己从桌面上删除 CanUEven。',
+  'This computer did not allow that, so the shortcut is still there. You can move CanUEven from Applications in your home folder to the Trash yourself.': '这台电脑不允许这样做，所以快捷方式还在。你可以自己把个人文件夹里“应用程序”中的 CanUEven 移到废纸篓。',
+  'This computer did not allow that, so the shortcut is still there. You can delete the file canueven.desktop from the folder of your app menu yourself.': '这台电脑不允许这样做，所以快捷方式还在。你可以自己从应用菜单文件夹里删除 canueven.desktop 文件。',
+  'This copy of CanUEven cannot make a shortcut.': '这份 CanUEven 不能创建快捷方式。',
 });
 
 /** Starts it: the two buttons in the menu, and the words. $: an element by its id. t: the words for what the page's

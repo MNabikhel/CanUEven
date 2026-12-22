@@ -1,7 +1,7 @@
 // Whisper, the built-in speech-to-text most people use ("Hears better" is in
 // hearing.test.mjs): starts the real bridge with a stand-in
 // for the speech library (test/fixtures/fake-transformers.mjs) and checks what the bridge asks
-// of it. The real library and real Whisper models are not exercised here.
+// of it. The real library runs in one check only, about a full disk; real Whisper models are not exercised here.
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -63,12 +63,12 @@ for (let i = 0; i < 32000; i++) tone.writeInt16LE(Math.floor(i / 8000) % 2 ? 0 :
 const started = [];
 /** Starts a bridge that uses the built-in speech-to-text with the stand-in library.
  *  calls() gives what the stand-in was asked, in order. */
-async function startBridge(env) {
+async function startBridge(env, load = hook) {
   await fakeReady;
   const port = await freePort();
   const callLog = path.join(tmp, `calls-${port}.jsonl`);
   const out = { port, log: '', calls: () => fs.readFileSync(callLog, 'utf8').trim().split('\n').map((l) => JSON.parse(l)) };
-  out.child = spawn(process.execPath, ['--import', hook, serverFile], {
+  out.child = spawn(process.execPath, ['--import', load, serverFile], {
     env: { ...cleanEnv, PORT: String(port), LLM_URL: `http://127.0.0.1:${fake.address().port}/v1`, FAKE_ASR_LOG: callLog, ...env },
   });
   out.child.stdout.on('data', (d) => { out.log += d; });
@@ -138,6 +138,27 @@ test('built-in speech: with no internet, the screens say so in plain words, and 
   // a spoken question tries again at once
   await request(b.port, 'POST', k('ask-audio'), { body: tone });
   assert.equal(downloads(b).length, 2);
+});
+
+test('built-in speech: a disk that is full, or that refuses the files, does not end CanUEven (the real speech library)', { skip: process.platform === 'darwin' && process.arch === 'x64' && 'the speech library does not load on a Mac with an Intel chip' }, async () => {
+  // just enough of a model for the library to ask for its large files
+  const small = { 'config.json': { model_type: 'whisper', architectures: ['WhisperForConditionalGeneration'] }, 'generation_config.json': {}, 'preprocessor_config.json': { feature_extractor_type: 'WhisperFeatureExtractor' }, 'tokenizer_config.json': { tokenizer_class: 'WhisperTokenizer' }, 'tokenizer.json': { model: { type: 'BPE', vocab: { a: 0 }, merges: [] }, added_tokens: [] } };
+  const files = http.createServer((req, res) => {
+    const name = Object.keys(small).find((n) => req.url.endsWith(`/${n}`));
+    if (name) return res.end(JSON.stringify(small[name]));
+    if (/\.onnx$/.test(req.url)) return res.end(Buffer.alloc(200000));
+    res.writeHead(404); res.end();
+  });
+  await new Promise((r) => files.listen(0, '127.0.0.1', r));
+  const from = pathToFileURL(path.join(here, 'fixtures', 'real-speech-hook.mjs')).href;
+  try {
+    await Promise.all([['full', /the disk is full\. Free some space on the disk, and CanUEven tries again/], ['refused', /this computer did not let CanUEven save it in its folder\. Move the CanUEven folder/]].map(async ([DISK, says]) => {
+      const b = await startBridge({ DATA_DIR: fs.mkdtempSync(path.join(tmp, 'disk-')), DISK, SPEECH_FROM: `http://127.0.0.1:${files.address().port}` }, from);
+      await until('the failed download', () => b.log.includes('Speech-to-text: NOT READY') || b.child.exitCode !== null, 30000);
+      const stt = await sttOf(b).catch((e) => ({ error: `it has ended (${e.message}):\n${b.log}` }));
+      assert.match(stt.error, says); assert.match(stt.error, /Typed questions on Try it still work\.$/); noPlace(b.log);
+    }));
+  } finally { files.closeAllConnections(); files.close(); }
 });
 
 test('built-in speech: when the speech part is missing, the screens say how to fetch it again, not a command to run', async () => {
