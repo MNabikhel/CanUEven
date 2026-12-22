@@ -70,14 +70,14 @@ CanUEven is running.
   Model server:   http://127.0.0.1:1234/v1: OK, will use "qwen" (loaded)
   Speech-to-text: built-in (small): OK
   Privacy:        questions and replies are not logged or saved.
-                  Keep the addresses above private: they hold the key to this bridge.
+                  Keep the addresses above private: they hold the key to CanUEven.
 
 `);
   const full = (extra) => text({ opened: false, ...extra });
   assert.match(full({ ways: [], localOnly: true }), /For the phone: {2}none\. CanUEven listens only to this computer/);
   assert.match(full({ ways: [], workIq: program }), /no encrypted connection is set up[^]*WORK IQ: +on\./);
-  assert.match(full({ ways: [] }), /no network connection found on this PC/);
-  assert.match(full({ provider: { cloud: true, name: 'OpenAI' } }), /Model: {10}OpenAI \(cloud\): OK[^]*CLOUD:[^]*not logged or saved on this PC/);
+  assert.match(full({ ways: [] }), /no network connection found on this computer/);
+  assert.match(full({ provider: { cloud: true, name: 'OpenAI' } }), /Model: {10}OpenAI \(cloud\): OK[^]*CLOUD:[^]*not logged or saved on this computer/);
   assert.match(full({ health: noModel }), /NOT READY\. No model is there\./);
   assert.match(full({ health: fetching, logText: true }), /being downloaded[^]*PRINTED BELOW/);
 });

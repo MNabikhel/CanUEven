@@ -104,7 +104,7 @@ export function runningText({ opened, screen, ways = [], localOnly, workIq, lang
     '                  (on this computer only; it shows the QR code for the phone and the settings)',
     ...ways.map((w, i) => `  ${i ? '               ' : 'For the phone: '} ${w.url}   [${w.label.split(':')[0]}]`),
     ...(ways.length ? [] : [localOnly ? '  For the phone:  none. CanUEven listens only to this computer (HOST in the settings file), so the phone cannot reach it.'
-      : workIq ? '  For the phone:  no encrypted connection is set up, and Work IQ needs one (see "From anywhere" in README.md)' : '  For the phone:  no network connection found on this PC'])].join('\n');
+      : workIq ? '  For the phone:  no encrypted connection is set up, and Work IQ needs one (see "From anywhere" in README.md)' : '  For the phone:  no network connection found on this computer'])].join('\n');
 }
 
 /** Said before Windows asks, on the first start only: a person who did not expect that window presses Cancel, and
@@ -129,7 +129,7 @@ export function stateText({ opened, provider, llmUrl, lmComing, health: h, sttMo
     ...(provider.cloud ? [
       `  CLOUD:          every question and answer is sent to ${provider.name} over the internet.`,
       '                  Do not use it for company or confidential information unless that is approved.',
-      '                  Speech is still turned into text on this PC; no audio is sent.',
+      '                  Speech is still turned into text on this computer; no audio is sent.',
     ] : []),
     ...(workIq ? [
       `  WORK IQ:        on. Questions can use company information from Microsoft 365, through ${workIq.via === 'program'
@@ -137,10 +137,10 @@ export function stateText({ opened, provider, llmUrl, lmComing, health: h, sttMo
       '                  Answers go to the phone only over an encrypted connection, and are never printed here.',
     ] : []),
   ];
-  const privacy = `  Privacy:        questions and replies are ${logText ? 'PRINTED BELOW because LOG_TEXT=1' : provider.cloud ? 'not logged or saved on this PC' : 'not logged or saved'}.`;
+  const privacy = `  Privacy:        questions and replies are ${logText ? 'PRINTED BELOW because LOG_TEXT=1' : provider.cloud ? 'not logged or saved on this computer' : 'not logged or saved'}.`;
   if (opened) {
     const more = [...(h.llm.ok ? [] : [model]), ...(h.stt.ok ? [] : [speech]), ...notes, ...(logText ? [privacy] : [])];
     return more.length ? [...more, ''].join('\n') : '';
   }
-  return ['', model, speech, ...notes, privacy, '                  Keep the addresses above private: they hold the key to this bridge.', ''].join('\n');
+  return ['', model, speech, ...notes, privacy, '                  Keep the addresses above private: they hold the key to CanUEven.', ''].join('\n');
 }
