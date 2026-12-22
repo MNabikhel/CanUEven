@@ -271,6 +271,8 @@ test('Try it on the computer: a closed timer shows when it is up, and one that r
 test('the large letters cover the whole phone: the margins of the page around them do not count', () => {
   assert.doesNotMatch(read('app.html').match(/<style>([^]*?)<\/style>/)[1], /(?:^|[\s,}])section\b/, 'no rule of the page is for every section');
   assert.match(read('glasses/sheet.js'), /\n#sheet \{[^}]*inset: 0;[^}]*margin: 0; padding: 0;/);
+  // two columns of buttons are for a phone on its side: an upright one with the keyboard up is as low, and narrow
+  assert.match(read('glasses/sheet.js'), /@media \(max-height: 460px\) and \(min-width: 560px\) \{ #sheet-foot/);
 });
 
 test('Apps: an example does not write over a description the person was typing', () => {

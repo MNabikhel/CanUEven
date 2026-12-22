@@ -17,7 +17,7 @@ const STYLE = `
 #sheet #sheet-talk { flex: 2; font-weight: 600; color: #fff; background: #0a5c2b; border-color: #0a5c2b; }
 #sheet input { flex: 2; min-width: 0; min-height: 48px; box-sizing: border-box; padding: 6px 10px; font: 16px system-ui, sans-serif; color: #000; background: #fff; border: 1px solid #666; border-radius: 8px; }
 #sheet button:focus-visible, #sheet input:focus-visible { outline: 3px solid #06c; outline-offset: 1px; }
-@media (max-height: 460px) { #sheet-foot { grid-template-columns: repeat(2, minmax(0, 1fr)); } }`;
+@media (max-height: 460px) and (min-width: 560px) { #sheet-foot { grid-template-columns: repeat(2, minmax(0, 1fr)); } }`;
 const LARGEST = 160, SMALLEST = 22;        // pixels
 
 /** makeSheet({ tap, typed }) -> sheet(what). what: { language, text, sound, quiet, on, talk, type, labels }
