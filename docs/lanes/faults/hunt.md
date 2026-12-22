@@ -91,7 +91,7 @@ Unsaved work on the computer's screen (being repeated):
 - "Change" at another card set throws half-typed new cards away without a question. `panel/cards.js`.
 - A talk being written is lost on reload, with no warning. `panel/stage.js`.
 
-The chat on the computer, on claude/lane-chat (being repeated):
+The chat on the computer, on claude/lane-chat (repeated; told the main chat):
 - "use deepseek" with a long model name saves a name cut to 40 characters; then no AI.
   `chat/state.mjs`.
 - "Do you mean this?" does not say which value a yes would set. `chat/engine.mjs`.
