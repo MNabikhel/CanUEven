@@ -32,12 +32,14 @@ Branch: claude/lane-repair-answers, from 3afe1a6. The base branch has moved on s
   stay (question 1, More 3, other changes 1, write() 1; app builders pass nothing). `left` comes back and
   server.mjs drops that many. Nothing is asked again once answer text arrived. Red: all 5 new checks in
   providers.test.mjs (from "when the conversation is too long for the model" to "with Work IQ, too"). The
-  cause was not looked into: it can be the code or the checks. The new checks were not run on the old code.
+  first two stop with "Cannot read properties of undefined (reading 'slice')", the others in an assertion; not
+  looked into further: it can be the code or the checks. The new checks were not run on the old code.
   Doubtful in them: a `.catch` that swallows 404 in the second, an unanswered request in the "stopped" one.
   An error that quotes a question containing "context window" would be taken for "too long". The
   refusal wordings are from memory, not from a real LM Studio.
 - photo.test.mjs 51, "a model that cannot see is named before anything is sent", is red too. It passed before
-  the lane. Cause not looked into.
+  the lane. Cause: it expects the server's own words ("5000 tokens"), and answers-1 now shows its plain sentence
+  instead. Decide which is better for a picture, then change the check or the code.
 
 ## Not started
 
