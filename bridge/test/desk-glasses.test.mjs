@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeTools } from '../glasses/index.js';
-import { widthOf, parted, LINE_WIDTH, LINES } from '../glasses/text.js';
+import { widthOf, parted, pixelsOf, LINE_WIDTH, LINES } from '../glasses/text.js';
 import { convert } from './make-traditional.mjs';
 
 const settle = async () => { for (let i = 0; i < 4; i++) await new Promise((r) => setImmediate(r)); };
@@ -30,15 +30,15 @@ const HEARD = { 'practice-hear': { heard: 'yes, but only from March' } };
 
 test('what should it say: spoken, written by the computer, and shown as a draft that is not sent', async () => {
   const wait = later(), g = setUp({ ...HEARD, 'desk-write': () => wait.promise }).take(ASK);
-  assert.match(g.screen, /^What should it say to Priya\?\n\nFor example: "[^"]+"\nYou read it first\. Nothing is sent\.\n\nTap: talk {3}Double tap: close$/);
+  assert.match(g.screen, /^What should it say to Priya\?\n\nFor example: "[^"]+"\nYou read it first\. Nothing is sent\.\n+Tap: talk {3}Double tap: close$/);
   assert.equal(g.mic, false); assert.equal(g.tools.listens, true); assert.equal(g.tools.wantsWords, true);
   g.tools.tap(); await settle(); assert.equal(g.mic, true); assert.match(g.screen, /Priya\?[^]*Listening\.\.\. Tap when/);
   g.sound(new Uint8Array(3200)); g.tools.tap(); await settle(); g.t += 1000;
-  assert.match(g.screen, /^Writing the draft\. Nothing is sent\.\n\nYou said: yes, but only from March\n\nThis can take[^]*Double tap: stop$/);
+  assert.match(g.screen, /^Writing the draft\. Nothing is sent\.\n\nYou said: yes, but only from March\n\nThis can take[^]*Double tap: cancel$/);
   assert.deepEqual(g.posts.at(-1), ['desk-write', { id: 'd1', text: 'yes, but only from March' }]);
   g.tools.tap(); g.tools.hold(); assert.equal(g.tools.typed('more'), false); await settle(); assert.deepEqual(g.names(), ['practice-hear', 'desk-write'], 'once, whatever is touched meanwhile'); assert.equal(g.mic, false);
   wait.yes({ tool: DRAFT }); await settle();
-  assert.equal(g.screen, 'Draft for Priya. Not sent.\n\nYes, but only from March.\n\nTo change it, hold and say "shorter".\n\nTap: put on computer   Hold: change   Double tap: drop');
+  assert.equal(g.screen, 'Draft for Priya. Not sent.\n\nYes, but only from March.\n\nTo change it, hold and say "shorter".\n\n\n\nTap: put on computer   Hold: change   Double tap: drop');
   assert.equal(g.tools.wantsWords, false); assert.equal(g.tools.keeps, undefined);
 });
 
@@ -55,7 +55,7 @@ test('what should it say: holding talks too, and never says "send"; typing works
 test('not written: the sentence is shown, and there is a way on', async () => {
   const g = setUp({ 'desk-write': { reply: 'The model did not write a message. Say it another way and try again.' } }).take(ASK);
   g.tools.typed('hm'); await settle(); g.t += 1000;
-  assert.match(g.screen, /to Priya\?\n\nThe model did not write[^]*CanUEven sent nothing to anyone\.\n\nTap: talk/);
+  assert.match(g.screen, /to Priya\?\n\nThe model did not write[^]*CanUEven sent nothing to anyone\.\n+Tap: talk/);
   await g.do('tap'); assert.equal(g.mic, true, 'other words'); await g.do('close');
   // no connection: the same words again, or others
   const h = setUp({ 'desk-write': new Error("Can't reach the computer. Is the app running there, is it awake, and is the phone on the same Wi-Fi?") }).take(ASK);
@@ -80,7 +80,7 @@ test('a tap puts the draft on the computer, once; a swipe takes it off, and it c
   g.t += 200; g.tools.tap(); g.tools.tap(); await settle(); assert.match(g.screen, /Yes, but only[^]*One moment\.\.\.$/); g.tools.tap(); await settle();
   assert.deepEqual(g.posts, [['desk-put', { id: 'd1' }]]);
   wait.yes({ ok: true }); await settle();
-  assert.equal(g.screen, 'On your computer. Nothing was sent.\n\nYes, but only from March.\n\nTo copy it, open Home in CanUEven there.\nTo change it, swipe down first.\n\nTap: talk   Down: take it off   Double tap: close');
+  assert.equal(g.screen, 'On your computer. Nothing was sent.\n\nYes, but only from March.\n\nTo copy it, open Home in CanUEven there.\nTo change it, swipe down first.\n\n\nTap: talk   Down: take it off   Double tap: close');
   g.tools.down(); await settle(); assert.equal(g.posts.length, 1, 'a swipe that was on its way takes nothing off'); g.t += 1000;
   g.tools.down(); g.tools.down(); await settle(); assert.deepEqual(g.names(), ['desk-put', 'desk-off']);
   assert.match(g.screen, /^Taken off the computer\. Not sent\.\n\nYes, but only/); g.t += 1000;
@@ -124,7 +124,7 @@ test('a double tap drops the draft and says so; on the question it only closes',
 test('refused: "5 texts wait already" does not lose the draft; what was copied or is too old is over', async () => {
   const full = { ok: false, why: 'full', en: 'Not done: 5 texts wait on the computer already. Copy or remove one there first.', zh: '没有放上去' };
   const g = setUp({ 'desk-put': full }).take(DRAFT); await g.do('tap');
-  assert.match(g.screen, /^Not done: 5 texts[^]*CanUEven sent nothing to anyone\.\n\nTap: back to the draft$/);
+  assert.match(g.screen, /^Not done: 5 texts[^]*CanUEven sent nothing to anyone\.\n+Tap: back$/);
   for (const touch of ['tap', 'close']) { await g.do(touch); assert.match(g.screen, /^Draft for Priya/, touch); assert.ok(!g.names().includes('desk-drop')); await g.do('tap'); assert.match(g.screen, /^Not done/); }
   g.tools.away(); assert.equal(g.tools.about.id, 'd1'); assert.equal(g.tools.goBack(), true);
   g.replies['desk-put'] = { ok: true }; g.t += 1000; await g.do('tap', 'tap'); assert.match(g.screen, /^On your computer/);
@@ -134,7 +134,7 @@ test('refused: "5 texts wait already" does not lose the draft; what was copied o
 
 test('no connection: said, tried again with a tap, and the draft stays', async () => {
   const g = setUp({ 'desk-put': new Error("Can't reach the computer."), 'desk-off': new Error("Can't reach the computer.") }).take(DRAFT); await g.do('tap');
-  assert.match(g.screen, /^Can't reach the computer\.\n\nCanUEven sent nothing to anyone\.\n\nTap: try again {3}Double tap: back to the draft$/);
+  assert.match(g.screen, /^Can't reach the computer\.\n\nCanUEven sent nothing to anyone\.\n+Tap: try again {3}Double tap: back$/);
   await g.do('close'); assert.match(g.screen, /^Draft for Priya/); await g.do('tap'); g.replies['desk-put'] = { ok: true }; await g.do('tap'); assert.match(g.screen, /^On your computer/);
   await g.do('down'); assert.match(g.screen, /^Can't reach[^]*Tap: try again {3}Double tap: close/); g.replies['desk-off'] = { ok: true }; await g.do('tap'); assert.match(g.screen, /^Taken off/);
   assert.deepEqual(g.names(), ['desk-put', 'desk-put', 'desk-put', 'desk-off', 'desk-off']);
@@ -223,4 +223,19 @@ test('the Traditional words say the same as the Simplified ones, screen by scree
   const run = async (lang) => { const g = setUp({ 'desk-write': new Error('x') }).take({ ...ASK, to: '', lang }); g.tools.typed('x'); await settle(); g.take({ ...DRAFT, to: '', text: 'x', lang }); await g.do('tap', 'down', 'close', 'close'); return g.drawn; };
   const zh = await run('zh'), tw = await run('zh-Hant'); assert.equal(zh.length, tw.length);
   for (const s of tw) assert.doesNotMatch(s, /[发脑写给轻点两说开]/, s);
+});
+
+test('where the glasses take pictures: a sign beside what was done or not, the same words for the phone, and nothing left out', async (t) => {
+  const pen = { font: '', measureText: (s) => ({ width: (pixelsOf(s) * parseFloat(pen.font.match(/([\d.]+)px/)[1])) / 17 }) };
+  globalThis.document = { createElement: () => ({ getContext: () => pen }) };
+  t.after(() => { delete globalThis.document; });
+  const g = setUp(), scenes = [];
+  const g2 = setUp({}, { draw: (text, full, picture, scene) => scenes.push({ text, scene: scene ?? undefined }) });
+  const now = () => scenes.at(-1), all = () => now().scene.texts.map((x) => x.text).join('\n');
+  g2.take(DRAFT); assert.match(all(), /^Draft for Priya\. Not sent\./); assert.match(all(), /Tap: put on computer {3}Hold: change {3}Double tap: drop$/);
+  await g2.do('tap'); assert.match(all(), /^On your computer\. Nothing was sent\.[^]*Down: take it off/); assert.match(now().text, /To copy it[^]*To change it, swipe down first/);
+  await g2.do('down', 'close'); assert.match(all(), /^Draft dropped\. Nothing was sent\./);
+  g2.take({ ...DRAFT, check: 'Check this, you did not say it: 3' }); assert.equal(now().scene, undefined, 'what to check stays words'); assert.match(now().text, /Check this/);
+  g2.take({ ...DRAFT, text: LONG }); assert.equal(now().scene, undefined, 'pages stay words');
+  assert.equal(g.drawn.length, 0);
 });

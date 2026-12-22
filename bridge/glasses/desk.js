@@ -5,49 +5,58 @@
 // off. What the model may have made up stands on every page, where that tap is made.
 // On the computer a draft is not changed any more: "Down: take it off" makes it one again, then "shorter"
 // is about it. So there are never two versions, and the display never shows another text than the one there.
-import { wrap, cut, widthOf, inLanguage, LINE_WIDTH, LINES, PASS, STAY } from './text.js';
+import { wrap, cut, widthOf, inLanguage, page as atFoot, LINE_WIDTH, LINES, PASS, STAY } from './text.js';
 import { pagesOf } from './kept.js';
 import { makeSpeaker, SPEAK } from './speak.js';
+import { saidScene } from './scenes.js';
+import { canPaint } from './pick.js';
+import { keys as touches } from './menu.js';
 
 const EARLY_MS = 600;                      // a tap this soon was meant for what was on the display before
 const SLOW_MS = 10000;                     // no answer from the computer for this long is said
 const WRITE_MS = 240000;                   // the model may have to be loaded first, and may write it twice
 const WORDS = {
   en: {
-    ask: 'What should it say?', askTo: 'What should it say to {to}?', eg: 'For example: "yes, but only from March"', first: 'You read it first. Nothing is sent.', askKeys: 'Tap: talk   Double tap: close', askTyped: 'Type it in the box   Double tap: close',
-    letGo: 'Listening... Let go when you are done.', retry: 'Tap: try again   Up: say it again   Double tap: close', you: 'You said: ', writing: 'Writing the draft. Nothing is sent.', wait: 'This can take a minute or two.', stop: 'Double tap: stop', tooLong: 'The computer took too long to write it.', nothing: 'No draft came back.',
+    typeIt: 'Type it in the box', sayAgain: 'Up: say it again', putIt: 'Tap: put on computer', change: 'Hold: change', drop: 'Double tap: drop', takeIt: 'Down: take it off',
+    ask: 'What should it say?', askTo: 'What should it say to {to}?', eg: 'For example: "yes, but only from March"', first: 'You read it first. Nothing is sent.',
+    letGo: 'Listening... Let go when you are done.', you: 'You said: ', writing: 'Writing the draft. Nothing is sent.', wait: 'This can take a minute or two.', tooLong: 'The computer took too long to write it.', nothing: 'No draft came back.',
     draft: 'Draft. Not sent.', draftTo: 'Draft for {to}. Not sent.', unsent: 'Not sent. Draft.', unsentTo: 'Not sent. Draft for {to}.', changed: 'Changed. Not sent.', changedTo: 'Changed, for {to}. Not sent.', off: 'Taken off the computer. Not sent.', page: '{n}/{k}', more: '{n}/{k}, swipe',
-    keys: 'Tap: put on computer   Hold: change   Double tap: drop', keysTyped: 'Tap: put on computer   Double tap: drop', hint: 'To change it, hold and say "shorter".', hintTyped: 'To change it, type "shorter" in the box.', busy: 'One moment...',
-    there: 'On your computer. Nothing was sent.', copy: 'To copy it, open Home in CanUEven there.', changeThere: 'To change it, swipe down first.', thereKeys: 'Tap: talk   Down: take it off   Double tap: close', gone: 'Taken off the computer. Nothing was sent.', dropped: 'Draft dropped. Nothing was sent.', talk: 'Tap: talk   Double tap: close',
-    slowPut: 'The computer does not answer, so it may not be there yet.', slowOff: 'The computer does not answer, so it may still be there.', none: 'CanUEven sent nothing to anyone.', back: 'Tap: back to the draft', againBack: 'Tap: try again   Double tap: back to the draft', again: 'Tap: try again   Double tap: close',
+    hint: 'To change it, hold and say "shorter".', hintTyped: 'To change it, type "shorter" in the box.', busy: 'One moment...',
+    there: 'On your computer. Nothing was sent.', copy: 'To copy it, open Home in CanUEven there.', changeThere: 'To change it, swipe down first.', gone: 'Taken off the computer. Nothing was sent.', dropped: 'Draft dropped. Nothing was sent.',
+    slowPut: 'The computer does not answer, so it may not be there yet.', slowOff: 'The computer does not answer, so it may still be there.', none: 'CanUEven sent nothing to anyone.',
     keeps: 'a draft', keepsTo: 'a draft for {to}',
   },
   zh: {
-    ask: '想说什么？', askTo: '想对{to}说什么？', eg: '例如：“可以，但要从三月开始”', first: '写好后你先看，不会发送。', askKeys: '轻点：说话   点两下：关闭', askTyped: '在框里输入   点两下：关闭',
-    letGo: '正在听……说完就松开。', retry: '轻点：再试一次   上滑：重说   点两下：关闭', you: '你说的是：', writing: '正在写草稿，不会发送。', wait: '可能需要一两分钟。', stop: '点两下：停止', tooLong: '电脑写得太久了，没有写完。', nothing: '没有收到草稿。',
+    typeIt: '在框里输入', sayAgain: '上滑：重说', putIt: '轻点：放到电脑', change: '按住：修改', drop: '点两下：丢弃', takeIt: '下滑：拿掉',
+    ask: '想说什么？', askTo: '想对{to}说什么？', eg: '例如：“可以，但要从三月开始”', first: '写好后你先看，不会发送。',
+    letGo: '正在听……说完就松开。', you: '你说的是：', writing: '正在写草稿，不会发送。', wait: '可能需要一两分钟。', tooLong: '电脑写得太久了，没有写完。', nothing: '没有收到草稿。',
     draft: '草稿，没有发送。', draftTo: '给{to}的草稿，没有发送。', unsent: '没有发送。草稿。', unsentTo: '没有发送。给{to}的草稿。', changed: '改好了，没有发送。', changedTo: '给{to}的改好了，没有发送。', off: '已从电脑上拿掉，没有发送。', page: '{n}/{k}', more: '{n}/{k}，滑动',
-    keys: '轻点：放到电脑   按住：修改   点两下：丢弃', keysTyped: '轻点：放到电脑   点两下：丢弃', hint: '想修改，就按住说“短一点”。', hintTyped: '想修改，就在框里输入“短一点”。', busy: '请稍等……',
-    there: '已放到你的电脑上，没有发送。', copy: '复制：在电脑上的 CanUEven 打开“主页”。', changeThere: '想修改，先下滑拿掉。', thereKeys: '轻点：说话   下滑：拿掉   点两下：关闭', gone: '已从电脑上拿掉，没有发送。', dropped: '草稿已丢弃，没有发送。', talk: '轻点：说话   点两下：关闭',
-    slowPut: '电脑没有回复，可能还没有放上去。', slowOff: '电脑没有回复，可能还没有拿掉。', none: 'CanUEven 没有发送给任何人。', back: '轻点：回到草稿', againBack: '轻点：再试一次   点两下：回到草稿', again: '轻点：再试一次   点两下：关闭',
+    hint: '想修改，就按住说“短一点”。', hintTyped: '想修改，就在框里输入“短一点”。', busy: '请稍等……',
+    there: '已放到你的电脑上，没有发送。', copy: '复制：在电脑上的 CanUEven 打开“主页”。', changeThere: '想修改，先下滑拿掉。', gone: '已从电脑上拿掉，没有发送。', dropped: '草稿已丢弃，没有发送。',
+    slowPut: '电脑没有回复，可能还没有放上去。', slowOff: '电脑没有回复，可能还没有拿掉。', none: 'CanUEven 没有发送给任何人。',
     keeps: '一份草稿', keepsTo: '给{to}的草稿',
   },
   'zh-Hant': {
-    ask: '想說什麼？', askTo: '想對{to}說什麼？', eg: '例如：「可以，但要從三月開始」', first: '寫好後你先看，不會傳送。', askKeys: '輕點：說話   點兩下：關閉', askTyped: '在框裡輸入   點兩下：關閉',
-    letGo: '正在聽……說完就放開。', retry: '輕點：再試一次   上滑：重說   點兩下：關閉', you: '你說的是：', writing: '正在寫草稿，不會傳送。', wait: '可能需要一兩分鐘。', stop: '點兩下：停止', tooLong: '電腦寫得太久了，沒有寫完。', nothing: '沒有收到草稿。',
+    typeIt: '在框裡輸入', sayAgain: '上滑：重說', putIt: '輕點：放到電腦', change: '按住：修改', drop: '點兩下：丟棄', takeIt: '下滑：拿掉',
+    ask: '想說什麼？', askTo: '想對{to}說什麼？', eg: '例如：「可以，但要從三月開始」', first: '寫好後你先看，不會傳送。',
+    letGo: '正在聽……說完就放開。', you: '你說的是：', writing: '正在寫草稿，不會傳送。', wait: '可能需要一兩分鐘。', tooLong: '電腦寫得太久了，沒有寫完。', nothing: '沒有收到草稿。',
     draft: '草稿，沒有傳送。', draftTo: '給{to}的草稿，沒有傳送。', unsent: '沒有傳送。草稿。', unsentTo: '沒有傳送。給{to}的草稿。', changed: '改好了，沒有傳送。', changedTo: '給{to}的改好了，沒有傳送。', off: '已從電腦上拿掉，沒有傳送。', page: '{n}/{k}', more: '{n}/{k}，滑動',
-    keys: '輕點：放到電腦   按住：修改   點兩下：丟棄', keysTyped: '輕點：放到電腦   點兩下：丟棄', hint: '想修改，就按住說「短一點」。', hintTyped: '想修改，就在框裡輸入「短一點」。', busy: '請稍等……',
-    there: '已放到你的電腦上，沒有傳送。', copy: '複製：在電腦上的 CanUEven 打開「主頁」。', changeThere: '想修改，先下滑拿掉。', thereKeys: '輕點：說話   下滑：拿掉   點兩下：關閉', gone: '已從電腦上拿掉，沒有傳送。', dropped: '草稿已丟棄，沒有傳送。', talk: '輕點：說話   點兩下：關閉',
-    slowPut: '電腦沒有回覆，可能還沒有放上去。', slowOff: '電腦沒有回覆，可能還沒有拿掉。', none: 'CanUEven 沒有傳送給任何人。', back: '輕點：回到草稿', againBack: '輕點：再試一次   點兩下：回到草稿', again: '輕點：再試一次   點兩下：關閉',
+    hint: '想修改，就按住說「短一點」。', hintTyped: '想修改，就在框裡輸入「短一點」。', busy: '請稍等……',
+    there: '已放到你的電腦上，沒有傳送。', copy: '複製：在電腦上的 CanUEven 打開「主頁」。', changeThere: '想修改，先下滑拿掉。', gone: '已從電腦上拿掉，沒有傳送。', dropped: '草稿已丟棄，沒有傳送。',
+    slowPut: '電腦沒有回覆，可能還沒有放上去。', slowOff: '電腦沒有回覆，可能還沒有拿掉。', none: 'CanUEven 沒有傳送給任何人。',
     keeps: '一份草稿', keepsTo: '給{to}的草稿',
   },
 };
 const fill = (s, values) => s.replace(/\{(\w+)\}/g, (all, name) => values[name] ?? all);
 /** Groups of lines under each other, with an empty line between them for as long as there is room for one. */
-function laid(...groups) {
+function spaced(most, ...groups) {
   const some = groups.filter((g) => g.length);
-  let free = LINES - some.flat().length;
+  let free = most - some.flat().length;
   return some.flatMap((g, i) => (i && free-- > 0 ? ['', ...g] : g));
 }
+/** The same with the last group, what the touches do, at the lower edge. */
+const laid = (...groups) => { const foot = groups.pop(); return atFoot(spaced(LINES - foot.length, ...groups), foot); };
+const joined = (...words) => words.join('   ');
 
 export default {
   kind: 'desk',
@@ -135,24 +144,43 @@ export default {
       take(tool) { set(tool); return open(); },
       empty: () => !it,
       comesUp() { if (it) it.at = now(); },
+      /** A sign beside the words where the other tools have one and all of them fit; else the lines. */
       screen() {
+        const words = this.lines(), t = w(), keys = words.filter(Boolean).at(-1);
+        if (!canPaint()) return words;
+        const drawn = (more) => saidScene({ keys, words, ...more }) ?? words;
+        // what the model may have made up is never left to a picture, which comes a moment after the words
+        if ((it.step === 'draft' || it.step === 'putting') && it.pages.length === 1 && !it.check) {
+          const hint = words.includes(t.hint) ? t.hint : words.includes(t.hintTyped) ? t.hintTyped : '';
+          return drawn({ icon: 'speech', top: title(), said: it.text, note: it.step === 'draft' ? hint : '', page: `draft ${it.id} ${it.text}` });
+        }
+        if (it.step === 'there' || it.step === 'taking') return drawn({ icon: 'check', top: t.there, said: it.text, note: [t.copy, ...(it.draft ? [t.changeThere] : [])].join(it.lang === 'en' ? ' ' : ''), page: `there ${it.id}` });
+        if (it.step === 'gone' || it.step === 'dropped') return drawn({ icon: 'cross', lit: false, top: t[it.step], said: it.text, page: it.step });
+        if (['refused', 'failed', 'over'].includes(it.step)) return drawn({ icon: 'cross', lit: false, top: t.none, said: it.why, page: it.step });
+        return words;
+      },
+      /** The same in lines: for a screen reader, for the phone, and where nothing can be painted. */
+      lines() {
         const t = w(), line = (s, most = 2) => wrap(s, LINE_WIDTH, most);
+        const close = touches(it.lang, 'close'), talk = touches(it.lang, 'talk', 'close');
         it.news = false;
         if (it.step === 'ask') {
           const s = inLanguage(SPEAK, it.lang), ask = line(named('ask')), note = speaker.note || it.note;
-          if (speaker.state !== 'ready') return laid(ask, line(speaker.words === s.letGo ? t.letGo : speaker.words, 3));
-          if (note) return laid(ask, line(note, 4), [t.none], [speaker.canRetry || it.words ? t.retry : speaker.byHand ? t.askTyped : t.askKeys]);
-          return laid(ask, [t.eg, t.first], [speaker.byHand ? t.askTyped : t.askKeys]);
+          if (speaker.state !== 'ready') return spaced(LINES, ask, line(speaker.words === s.letGo ? t.letGo : speaker.words, 3));
+          const usual = speaker.byHand ? joined(t.typeIt, close) : talk;
+          if (note) return laid(ask, line(note, 4), [t.none], [speaker.canRetry || it.words ? joined(touches(it.lang, 'again'), t.sayAgain, close) : usual]);
+          return laid(ask, [t.eg, t.first], [usual]);
         }
-        if (it.step === 'writing') return laid([t.writing], line(t.you + it.words, 4), [t.wait], [t.stop]);
+        if (it.step === 'writing') return laid([t.writing], line(t.you + it.words, 4), [t.wait], [touches(it.lang, 'cancel')]);
         if (it.step === 'draft' || it.step === 'putting') {
-          const typed = !voice(), hint = it.step === 'draft' ? [typed ? t.hintTyped : t.hint] : [], keys = [it.step === 'putting' ? t.busy : typed ? t.keysTyped : t.keys];
+          const typed = !voice(), hint = it.step === 'draft' ? [typed ? t.hintTyped : t.hint] : [], keys = [it.step === 'putting' ? t.busy : joined(t.putIt, ...(typed ? [] : [t.change]), t.drop)];
           const lines = [[title()], it.pages[it.page], it.checks], room = LINES - lines.flat().length - keys.length;
           return laid(...lines, room > 2 && it.pages.length === 1 ? hint : [], keys);
         }
-        if (it.step === 'there' || it.step === 'taking') return laid([t.there], line(it.text, 2), [t.copy, ...(it.draft ? [t.changeThere] : [])], [it.step === 'taking' ? t.busy : t.thereKeys]);
-        if (it.step === 'gone' || it.step === 'dropped') return laid([t[it.step]], line(it.text, 3), [t.talk]);
-        return laid(line(it.why, 6), [t.none], [it.step === 'refused' ? t.back : it.step === 'over' ? t.talk : redoesPut() ? t.againBack : t.again]);
+        if (it.step === 'there' || it.step === 'taking') return laid([t.there], line(it.text, 2), [t.copy, ...(it.draft ? [t.changeThere] : [])], [it.step === 'taking' ? t.busy : joined(touches(it.lang, 'talk'), t.takeIt, close)]);
+        if (it.step === 'gone' || it.step === 'dropped') return laid([t[it.step]], line(it.text, 3), [talk]);
+        const keys = it.step === 'refused' ? touches(it.lang, 'goBack') : it.step === 'over' ? talk : touches(it.lang, 'again', redoesPut() ? 'back' : 'close');
+        return laid(line(it.why, 6), [t.none], [keys]);
       },
       tap() {
         if (['writing', 'putting', 'taking'].includes(it.step)) return undefined;
