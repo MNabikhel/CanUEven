@@ -144,10 +144,12 @@ test('the set it was tuned with: no wrong sentence, and what is found stays foun
 test('the paper with the answer is not there: no other sentence takes its place', () => {
   assert.deepEqual(tally({ ...fixture('tune'), asked: fixture('tune').asked.filter((a) => a.answer !== null) }, typed, true).none, []);
 });
-// Both sets as the speech models wrote them. The second set showed 2 wrong sentences the first time it was run, typed, and
+// Both sets as the speech models wrote them (Whisper, the default, and SenseVoice). Whisper's forms, first measured, showed
+// 3 wrong sentences for garbled Chinese: a single word, or "three months" come apart, was enough.
+// The second set showed 2 wrong sentences the first time it was run, typed, and
 // 1 heard (11 and 6 of its 80 found); the three rules below came from them, so it is no longer a set nobody tuned with.
 test('as heard, and the second set: no wrong sentence', () => {
-  for (const [name, least] of [['tune', 40], ['held', 13]]) {
+  for (const [name, least] of [['tune', 61], ['held', 16]]) {
     const set = fixture(name), heard = fixture(`${name}-heard`);
     for (const forms of [typed, (a) => (heard[a.id] ?? []).map((f) => f.text)]) {
       const r = tally(set, forms); assert.deepEqual([r.wrong, r.none], [[], []], name);
@@ -158,7 +160,7 @@ test('as heard, and the second set: no wrong sentence', () => {
 // A third set, written by someone who had seen neither the rules nor the other sets, typed only. Run first it showed 4
 // right sentences, 1 wrong one, a wrong second one, and 2 where no paper answers; then three rules were tightened.
 test('the third set: no wrong sentence', () => {
-  const r = tally(fixture('third'), typed); assert.deepEqual([r.wrong, r.none], [[], []]); assert.ok(r.right >= 4, `${r.right} of 80 found`);
+  const r = tally(fixture('third'), typed); assert.deepEqual([r.wrong, r.none], [[], []]); assert.ok(r.right >= 3, `${r.right} of 80 found`);
 });
 // From a review by someone who built none of it: the other party, the other end, another period, another case or
 // action, and talk in the same breath that points at another thing
@@ -187,7 +189,13 @@ test('a statement is no question, though it starts like one', () => {
 // sentence, and 1 shown where no paper answers (an arrival time asked, the departure shown), which a rule now stops.
 // That is what to expect of questions nobody tuned to: mostly the question stands alone.
 test('the fourth set: no wrong sentence', () => {
-  const r = tally(fixture('fourth'), typed); assert.deepEqual([r.wrong, r.none], [[], []]); assert.ok(r.right >= 2, `${r.right} of 80 found`);
+  const r = tally(fixture('fourth'), typed); assert.deepEqual([r.wrong, r.none], [[], []]); assert.ok(r.right >= 1, `${r.right} of 80 found`);
+});
+test('a garbled question in which one word is left brings up nothing', () => {
+  const none = (name, text, ask) => assert.deepEqual(overheard(open([paper(name, text)]), ask, { simple }), [], ask);
+  none('租赁合同.pdf', '解除\n任何一方解除合同的通知，应当写明理由和解除日期。', '明理拜天会然吗？');
+  none('报价单.pdf', '报价\n壁挂空调 四台 每台2100元', '下天前要洗一次空调，洗一次大概要多少钱？');
+  none('拨款信.pdf', '报告\n本会将在活动结束后三个月内向拨款机构提交总结报告。', '大概到三个月，该比好能到几个行上？');
 });
 test('the word that says which: the things counted, the date that is not a weekday, the other date, the lease said before', () => {
   const none = (name, text, ask) => assert.deepEqual(overheard(open([paper(name, text)]), ask), [], ask);

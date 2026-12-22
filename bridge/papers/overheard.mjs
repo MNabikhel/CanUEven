@@ -177,7 +177,7 @@ const OPPOSITES = [[/\bbefore\b|之前|以前|[点點日天]前|前(?=[\d一二�
   [/\bpart[- ]?time\b|兼职|非全日/i, /\bfull[- ]?time\b|全职|全日制/i], [/(?<!un)\bopened\b|(?<![未没不])(?:开封|拆封|开过)/i, /\bunopened\b|[未没不](?:开封|拆封|开过)/i], [/(?<![未没不])使用过|\bused\b/i, /[未没不]使用|\bunused\b/i]];
 const opposed = (asked, key) => OPPOSITES.some(([a, b]) => [[a, b], [b, a]].some(([mine, theirs]) => mine.test(asked) && !mine.test(key) && theirs.test(key)));
 // what is asked to be done has to be what the sentence does: the day an invoice is paid is not the day it is made out
-const ACTIONS = [[/到达|抵达|降落|(?:几点|什么时候)\s*(?:能|可以|会)?\s*到(?!期)|\barriv|\blands?\b/i, /到达|抵达|降落|到(?![期底时])|\barriv|\blands?\b/i], [/\bback\b(?!-)/i, /\bback\b(?!-)|\breturn|\brefund|\brepa/i], [/\b(?:ends?|finish(?:es|ed)?)\b/i, /\bends?\b|\bfinish|\buntil\b|\bclos|\bto \d|[–—]|\d ?- ?\d/i], [/到账|到帳|退款/, /到账|到帳|退款|退还[^，。]{0,8}[款金]|返还/], [/(?:什么时候|几点|何时)开(?![始具票])/, /开(?![具票发])|启|供/],
+const ACTIONS = [[/洗|\bclean(?:ed|ing)?\b/i, /洗|清(?:洁|潔|理)|保洁|保潔|\bclean|\bwash/i], [/到达|抵达|降落|(?:几点|什么时候)\s*(?:能|可以|会)?\s*到(?!期)|\barriv|\blands?\b/i, /到达|抵达|降落|到(?![期底时])|\barriv|\blands?\b/i], [/\bback\b(?!-)/i, /\bback\b(?!-)|\breturn|\brefund|\brepa/i], [/\b(?:ends?|finish(?:es|ed)?)\b/i, /\bends?\b|\bfinish|\buntil\b|\bclos|\bto \d|[–—]|\d ?- ?\d/i], [/到账|到帳|退款/, /到账|到帳|退款|退还[^，。]{0,8}[款金]|返还/], [/(?:什么时候|几点|何时)开(?![始具票])/, /开(?![具票发])|启|供/],
   [/\bpa(?:y|ys|id|ying)\b|支付|缴|[付交]/i, /\bpa(?:y|ys|id|ying|yable|yments?)\b|\bdue\b|支付|缴|[付交]/i], [/\breturn(?:ed)?\b|\brefund|退|归还|返还/i, /\breturn|\brefund|\brepa|\bback\b|退|还/i],
   [/\bissu(?:e|ed|ing)\b|开(?:具|票|出)|发票.{0,12}开(?![始封门])/i, /\bissu|\bsen[dt]\b|\braise|开(?:具|票|出)|出具/i], [/\bship(?:ped|ping)?\b|\bdispatch|发货/i, /\bship|\bdispatch|\bsen[dt]\b|\bdeliver|发货|发出|寄/i]];
 const actionMissing = (asked, key) => ACTIONS.some(([asks, does]) => asks.test(asked) && !does.test(key));
@@ -208,13 +208,15 @@ function cutOff(said, core) {
 }
 // talk that points at something else: another deal, another place, "that one"
 const ELSEWHERE = /\b(?:another|other|separate|their own|that was|that's|talking about|contract|agreement|policy|subscription|membership|warehouse|branch|flat|gym|phone|printer|cleaners|rented|storage)\b|另外|另一|那边|那個|那个|说的是|合同|租约|租的|仓库|宿舍|分公司|分店|健身房|手机|打印机/i;
+// "three months" is in every paper's clauses and says nothing about which one is meant (in Chinese it comes apart: 三个, 个月)
+const AMOUNT = /^(?:[\d一二两兩三四五六七八九十百千万几幾半]+(?:个|個)?(?:月|年|天|周|次|元)?|(?:个|個)(?:月|星期|小时|小時))$/u;
 function answerTo(papers, core, { simple, bar = BAR, told, cut = '' }) {
   const kind = kindOf(core), wants = inPaperWords(core);
   if (kind && !kind[1]) return [];
   const asked1 = simple ? simple(core) : core, asked = wordsOf(simple ? simple(wants) : wants);
   const sized = find(papers, wants, { simple, more, why: true, enough: 0.15, most: 12 }).filter((p) => answers(kind, p.key)).map((p) => {
     const words = p.why.words.filter((w) => !EMPTY.has(w.word) && !(kind && ASKING.has(w.word))), all = words.reduce((n, w) => n + w.counts, 0) || 1, share = (of) => words.reduce((n, w) => n + of(w) * w.counts, 0) / all;
-    const own = share((w) => w.own), has = share((w) => Math.max(w.own, w.head * 0.9, w.name, w.beside * 0.5)), telling = words.filter((w) => w.weight >= 0.5 && Math.max(w.own, w.head, w.name) >= 0.5);
+    const own = share((w) => w.own), has = share((w) => Math.max(w.own, w.head * 0.9, w.name, w.beside * 0.5)), telling = words.filter((w) => w.weight >= 0.5 && !AMOUNT.test(w.word) && Math.max(w.own, w.head, w.name) >= 0.5);
     // "the building insurance" is not the "liability insurance": the word before a word that is there says which one is meant
     const other = p.why.words.some((w, i, all) => i + 1 < all.length && w.weight >= 1 && !ASKING.has(w.word) && !EMPTY.has(w.word) && Math.max(w.own, w.head, w.name) < 0.5 && all[i + 1].own >= 0.5 && inARow(asked, w.word, all[i + 1].word));
     // what the question is most about has to be there itself: the rarest of its words
@@ -231,7 +233,7 @@ function answerTo(papers, core, { simple, bar = BAR, told, cut = '' }) {
   if (twin) sized.unshift(...sized.splice(sized.indexOf(twin), 1));
   const aside = wordsOf(inPaperWords(cut)).filter((w) => !EMPTY.has(w) && !TALKING.has(w));
   const elsewhere = ELSEWHERE.test(cut), named = (p) => { if (!elsewhere) return true; const its = new Set(wordsOf(`${p.plain} ${papers.find((x) => x.id === p.id).name}`)); return aside.every((w) => its.has(w)); };
-  const side = firstOf(asked1), sure = (p) => named(p) && !twisted(asked1, p.plain) && !rateDiffers(asked1, p.plain) && !leftOut(asked1, p.plain) && !opposed(asked1, p.plain) && !actionMissing(asked1, p.plain) && !otherPeriod(asked1, p.plain) && !otherCase(asked1, p.plain) && !otherOne(asked1, p.plain) && !p.uncounted && (side < 0 || side === firstOf(p.plain)) && p.whole && p.about && !p.other && p.has >= (!kind ? bar.plain : p.strange ? bar.strange : bar.kind) && p.own >= (kind ? bar.own : bar.plainOwn) && p.telling.some((w) => Math.max(w.own, w.head) >= 0.5 && !PEOPLE.has(w.word)) && (p.telling.length >= 2 && !(BEFORE.test(core) && p.telling.filter((w) => Math.max(w.own, w.head) >= 0.5).length < 2) || (p.telling.length === 1 && p.telling[0].df <= 2 && !BEFORE.test(core)));
+  const side = firstOf(asked1), sure = (p) => named(p) && !twisted(asked1, p.plain) && !rateDiffers(asked1, p.plain) && !leftOut(asked1, p.plain) && !opposed(asked1, p.plain) && !actionMissing(asked1, p.plain) && !otherPeriod(asked1, p.plain) && !otherCase(asked1, p.plain) && !otherOne(asked1, p.plain) && !p.uncounted && (side < 0 || side === firstOf(p.plain)) && p.whole && p.about && !p.other && p.has >= (!kind ? bar.plain : p.strange ? bar.strange : bar.kind) && p.own >= (kind ? bar.own : bar.plainOwn) && p.telling.some((w) => Math.max(w.own, w.head) >= 0.5 && !PEOPLE.has(w.word)) && (p.telling.length >= 2 && !(BEFORE.test(core) && p.telling.filter((w) => Math.max(w.own, w.head) >= 0.5).length < 2) || (p.telling.length === 1 && !(HAN.test(core) && !kind) && p.telling[0].df <= 2 && !BEFORE.test(core)));
   const [best] = sized, rival = best && sized.find((p) => p !== best && p.id === best.id);
   told?.({ core, wants, kind: Boolean(kind), sized });
   if (!best || !sure(best) || (rival && best.total - rival.total < bar.ahead)) return [];

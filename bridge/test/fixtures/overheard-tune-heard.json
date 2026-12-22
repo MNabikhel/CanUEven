@@ -11,6 +11,18 @@
    "sound": "room",
    "text": "Do you remember how much notice we have to give on the office.",
    "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "Do you remember how much notice we have to give on the office?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "Do you remember how much notice we have to give on these all for us?",
+   "lang": "en"
   }
  ],
  "t002": [
@@ -24,6 +36,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "So the numbers for next year are nearly dull. remind me. What are we paying for this place per year. I only have the monthly figure here.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "So the numbers for next year are nearly done. Remind me, what are we paying for this place per year? I only have the monthly figure here.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "7 numbers for next year and only the dark. I'm minding what are we paying for this place for you? I think we have the monthly figure here.",
    "lang": "en"
   }
  ],
@@ -39,6 +63,18 @@
    "sound": "room",
    "text": "U, when does our contract on this floor actually run out,.",
    "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "Um, when does our contract on this floor actually run out?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "when does our contract on this floor actually run out?",
+   "lang": "en"
   }
  ],
  "t004": [
@@ -52,6 +88,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "I was talking to the landlord this morning. Do you happen to know how big a deposit was put down Phil the officeies.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "I was talking to the landlord this morning. Do you happen to know how big a deposit we put down for the office?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "I was talking to the landlord this morning. He happened to know how big a deposit seems to be down to the office.",
    "lang": "en"
   }
  ],
@@ -67,6 +115,18 @@
    "sound": "room",
    "text": "And if we move out, how long can they sit on our deposits before we get it bad.",
    "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "And if we move out, how long can they sit on our deposit before we get back?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "And if we knew about how long we can make sure that we're not a puzzle, we get that.",
+   "lang": "en"
   }
  ],
  "t006": [
@@ -80,6 +140,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "Okay, soph wants to bring her spaniel. Are we even allowed dogs in this building.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "Okay, so pretty once to bring our spaniel in. Are we even allowed dogs in this building?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "Okay, so we want to bring the Spaniards. Are we even allowed dogs in this building?",
    "lang": "en"
   }
  ],
@@ -95,6 +167,18 @@
    "sound": "room",
    "text": "Hey, Marcus, how many cars can we parked in the yard, was it 3 or4.",
    "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "Hey Marcus, how many cars can we park in the yard? Was it 304?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "Hey Marcus, how many cars can we park in the yard? Was it three or four?",
+   "lang": "en"
   }
  ],
  "t008": [
@@ -108,6 +192,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "I'd like to come this weekend and finish the samples. What time does the front door open on Saturdays.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "I'd like to come in this weekend and finish the samples. What time does the front door open on Saturdays?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "I'd like to come in this weekend and finish the samples. Your time is at the front door open on Saturdays.",
    "lang": "en"
   }
  ],
@@ -123,6 +219,18 @@
    "sound": "room",
    "text": "Wet, who has to fix the roof of at least, I saw the landlord. the sustain of us three.",
    "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "Wait, who has to fix the roof if it leaks our saw the landlord, as a stain above the printer?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "Wait, who has to fix the roof if it leaks, I'll saw the landlord as a stain but a printer.",
+   "lang": "en"
   }
  ],
  "t010": [
@@ -136,6 +244,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "Do we need permission to put up a partition wall in here.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "Do we need permission to put up a partition wall in here?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "Do we need permission to put up a partition wall in here?",
    "lang": "en"
   }
  ],
@@ -151,6 +271,18 @@
    "sound": "room",
    "text": "We sent them the drawings last week. How long does the landlord have to say yes or no the building world.",
    "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "We sent them the drawings last week. How long does the landlord have to say yes or no to building work?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "We sent them the drawings last week. How long does the landlord have to say yes or no to build any work?",
+   "lang": "en"
   }
  ],
  "t012": [
@@ -164,6 +296,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "Right back to the budget. Is there a cap on service charge, Do you know.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "Right back to the budget. Is there a cap on the service charge? Do you know?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "right back to the budget. Is there a cap on the service charge? Do you know?",
    "lang": "en"
   }
  ],
@@ -179,6 +323,18 @@
    "sound": "room",
    "text": "Sorry, quick one. What does it cost if I lose my access card for the building, asking for a friend.",
    "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "Sorry, quick one. What does it cost if I lose my access card for the building? Usking for a friend.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "Sorry, quick one. What is it for us to find this my ex? How could I feel then? I'm asking for a friend.",
+   "lang": "en"
   }
  ],
  "t014": [
@@ -192,6 +348,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "Could we rent out a part of our floor to another company.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "Could we run out a part of our floor to another company?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "But we ran out of part of our floor through another company.",
    "lang": "en"
   }
  ],
@@ -207,6 +375,18 @@
    "sound": "room",
    "text": "It was freezing in here on Monday. When do they turn the heating in any idea.",
    "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "It was freezing in here on Monday. When do they turn the heating on in autumn? Any idea?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "It was freezing in here on Monday. When do they turn the heating on and welcome any idea?",
+   "lang": "en"
   }
  ],
  "t016": [
@@ -220,6 +400,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "Do we have to pay the walls before we leave, or was that just as the last place.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "Do we have to paint the walls before we leave? Or was that just the last place?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "We have to pay the war before we leave, or the just the last day.",
    "lang": "en"
   }
  ],
@@ -235,6 +427,18 @@
    "sound": "room",
    "text": "The livers stuck again, by the way, How fast do they have to get it running.",
    "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "The lifts stuck again by the way. How fast do they have to get it running?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "The list is stuck again by the way. How fast do they have to get it running?",
+   "lang": "en"
   }
  ],
  "t018": [
@@ -248,6 +452,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "Can the landlord just walk in whenever he wants, or does he have the tell us first.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "Can the landlord just walk in whenever he wants or does he have to tell us first?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "And then, just walking on every once, what does he have to tell us first?",
    "lang": "en"
   }
  ],
@@ -263,6 +479,18 @@
    "sound": "room",
    "text": "How big Kenau signed by the entrance B, leaders got a designer on it.",
    "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "How they can our sign by the entrance be? Leaigner has got a designer on it.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "How they can always sign by the interest of leaders got a designer on it.",
+   "lang": "en"
   }
  ],
  "t020": [
@@ -276,6 +504,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "Somebody left four banks in the kitchen. Which day do they pick up the rubbish. Is it Tuesday.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "Somebody left four bags in the kitchen, which they do they pick up the rubbish is at Tuesday.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "somebody left for a buy-up in the kitchen, which they do pick up the rubbish is it used as?",
    "lang": "en"
   }
  ],
@@ -291,6 +531,18 @@
    "sound": "room",
    "text": "If we pay it to rent light, what interest do they charge us.",
    "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "If we pay the rent late, what interests do they charge us?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "If we pay the rent, what interest do they charge us?",
+   "lang": "en"
   }
  ],
  "t022": [
@@ -304,6 +556,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "They want to put the rent out apparently. What's the most they can raise it by a they mean.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "They want to put the run up apparently. What's the most they can raise it by at the review?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "They want to put the rent out, apparently. What's the most taken place if I had to be reviewed?",
    "lang": "en"
   }
  ],
@@ -319,6 +583,18 @@
    "sound": "room",
    "text": "Tom, can we just email the landlord to cancel or does that not count.",
    "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "Tom, can we just email the landlord to cancel or does that not count?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "Tom, can we just email the landlord to cancel or does that not count?",
+   "lang": "en"
   }
  ],
  "t024": [
@@ -332,6 +608,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "I've got the pal of land coming on third one. And so what time when they got off palets in the yard.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "I've got a pallet of lamps coming on Thursday. Until what time can they drop off pallets in the yard?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "I've got a pilot to plan for coming over here to work until my time can make up for pilots in the yard.",
    "lang": "en"
   }
  ],
@@ -347,6 +635,18 @@
    "sound": "room",
    "text": "How many days off do we get a year count bank holidays.",
    "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "How many days off do we get a year not counting bank holidays?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "How many days also do we get here? I'm kind of thankful of this.",
+   "lang": "en"
   }
  ],
  "t026": [
@@ -360,6 +660,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "I've still got loads of holiday left. How many days can I take over into January.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "I've still got loads of holiday left. How many days can I take over into January?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "I'm still a bathroom, so all day long. How many days can I take over into January?",
    "lang": "en"
   }
  ],
@@ -375,6 +687,18 @@
    "sound": "room",
    "text": "Do you know from which A, I need a doctor's note. I've got this awful call.",
    "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "Do you know from which, A, I need a doctor's note? I've got this awful cold.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "Do you know from which air the doctor's nose? I've got the doctor's nose.",
+   "lang": "en"
   }
  ],
  "t028": [
@@ -388,6 +712,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "So how long is probation for the new guy.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "So how long is probation for the new guy?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "So how long is masturbation to the new guy?",
    "lang": "en"
   }
  ],
@@ -403,6 +739,18 @@
    "sound": "room",
    "text": "Paers thinking about leaving between you and me. walk the notice period for staff once sur past probation answered.",
    "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "Paners thinking about leaving between you and me. What's the notice period for staff? Once your past probation?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "Paners thinking about leaving between you and me. What's the notice period for staff? What's your past probation?",
+   "lang": "en"
   }
  ],
  "t030": [
@@ -416,6 +764,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "How many days a week Simply will come home now.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "How many days a week can we work from home now?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "How many days a week can we hold down?",
    "lang": "en"
   }
  ],
@@ -431,6 +791,18 @@
    "sound": "room",
    "text": "I want to do two weeks for my sister's place in Portugal. How many days a year are we allowed to work from another country.",
    "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "I want to do two weeks for my sister's place in Portugal. How many days a year are we allowed to work from another country?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "I want to do two weeks of my sister's place with what she got. How many days a year are we allowed to work from another country?",
+   "lang": "en"
   }
  ],
  "t032": [
@@ -444,6 +816,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "Wait, by when do I have to add in my trade seat. Stay.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "Wait, by when do I have to hand in my train receipts?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "Wait, but what do I have to do in my trade receipts?",
    "lang": "en"
   }
  ],
@@ -459,6 +843,18 @@
    "sound": "room",
    "text": "Un'm booking leads for the trade faire. What's the limit or a hotel room again. The cheap one is full.",
    "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "I'm booking leads for the trade fair. What's the limit for a hotel room again? The cheek one is full.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "and believe we praise the fair, what's the limit, or until we begin, the cheap one is full.",
+   "lang": "en"
   }
  ],
  "t034": [
@@ -472,6 +868,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "Hey, I might take my own part of the company. What do I get for my my sister.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "Hey, if I take my own card of the customer, what do I get per mile?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "Hey, if I take my own cards, it would be difficult. What do I get for miles?",
    "lang": "en"
   }
  ],
@@ -487,6 +895,18 @@
    "sound": "room",
    "text": "My friend, Joe would be perfect for that job. So I get anything if they hire someone I recommended.",
    "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "My friend Joe would be perfect for that job. Do I get anything if they hire someone I recommended?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "My friend Joe would be perfect for that job. It's like it's in the field of higher someone I recommend.",
+   "lang": "en"
   }
  ],
  "t036": [
@@ -500,6 +920,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "Once we get paid this month, do know the best, he says.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "Want to be paid this month? Do you know the date?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "What do we get paid this much? Do you know the day?",
    "lang": "en"
   }
  ],
@@ -515,6 +947,18 @@
    "sound": "room",
    "text": "How much does the company put into our pension.",
    "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "How much does the company put into our pension?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "How much does the company put into a pension?",
+   "lang": "en"
   }
  ],
  "t038": [
@@ -528,6 +972,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "Oh, no. I think I left my laps on the train. How quickly do I have to report that, said.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "Oh no, I think I left my laptop on the train. How quickly do I have to report that?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "Oh no, I think I left my laptop on the train. How pretty do I have to record that for once?",
    "lang": "en"
   }
  ],
@@ -543,6 +999,18 @@
    "sound": "room",
    "text": "There's a design course in the spring. How much money do we each get the train there, It's not cheap.",
    "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "There's a design course in the spring. How much money do we each get for training? It's not cheap.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "There's design crossing, springs, how much money do you get for training? It's not cheap.",
+   "lang": "en"
   }
  ],
  "t040": [
@@ -556,6 +1024,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "Remind me, how long do my passwords have to me these days.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "Remind me how long do my passwords have to be these days?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "remind me how long do my past protects me these days.",
    "lang": "en"
   }
  ],
@@ -571,6 +1051,18 @@
    "sound": "room",
    "text": "A supplier sent me a really fancy bottle of whisk. Amm I allowed to be present like that.",
    "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "A supplier sent me a really fancy bottle of whiskey. Am I allowed to keep a present like that?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "I'm not asking questions like that.",
+   "lang": "en"
   }
  ],
  "t042": [
@@ -584,6 +1076,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "If I stay late all week, do we get money for the extra hours or time off.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "If I stay late all week do we get money for the extra hours or time off?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "If I stay late, do we get money for the extra hours of time now?",
    "lang": "en"
   }
  ],
@@ -599,6 +1103,18 @@
    "sound": "room",
    "text": "Congratulations to Nadir, by the way. How long do you parents get off on full pay.",
    "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "Congratulations to Narger by the way. How long do new parents get off on full pay?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "Congratulations to Narger by the way. How does long-dune new parents get off on a full page?",
+   "lang": "en"
   }
  ],
  "t044": [
@@ -612,6 +1128,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "What are the hours when everybody has to be reasonable. I keep getting it wrong,.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "What are the hours when everybody has to be reachable? I keep getting it wrong.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "What are the hours when everybody has let me leave? I keep getting it wrong.",
    "lang": "en"
   }
  ],
@@ -627,6 +1155,18 @@
    "sound": "room",
    "text": "The alarm was off tomorrow. just so you know, where do we all meet outside when that happens at.",
    "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "The alarm goes off tomorrow just so you know. Where do we all meet outside when that happens?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "The alarm goes off tomorrow just so you know where do we all meet up, so I wouldn't happen to you.",
+   "lang": "en"
   }
  ],
  "t046": [
@@ -640,6 +1180,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "Ben's grandmother passed away. on, how many days can he tastes.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "Ben's grandmother passed away on how many days can he take?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "Ben's grandmother passed away on how many days it took.",
    "lang": "en"
   }
  ],
@@ -655,6 +1207,18 @@
    "sound": "room",
    "text": "I've got the quote for the meeting with peer. What was the total again, without the 18.",
    "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "I've got the quote for the meeting rooms here. What was the total again without the AT?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "I've got to pull it for the meaning of it. But what's the total again? Without the 80s.",
+   "lang": "en"
   }
  ],
  "t048": [
@@ -668,6 +1232,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "Until when can we still accept that offer for the screens.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "until one can we still accept that offer for the screens.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "until once we still accept that offer for the screams",
    "lang": "en"
   }
  ],
@@ -683,6 +1259,18 @@
    "sound": "room",
    "text": "If we order the springs today, how long until they turn up the.",
    "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "If we order the screens today, how long until they turn up?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "If we ordered a spring today, how long till they turn out?",
+   "lang": "en"
   }
  ],
  "t050": [
@@ -696,6 +1284,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "I need to block the meaning room. How many days will the finished D.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "I need to block the meeting rooms. How many days will the fitters be in here?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "I need to block the meeting. How many days will the bidders be in here?",
    "lang": "en"
   }
  ],
@@ -711,6 +1311,18 @@
    "sound": "room",
    "text": "How much do we have to pay balance from them.",
    "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "How much of it do we have to pay Velmar up front?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "How much of a deal do you have to pay for a lot of funds?",
+   "lang": "en"
   }
  ],
  "t052": [
@@ -724,6 +1336,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "Do you happen to know how long would guarantee on the new screen source.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "Do you happen to know how long the guarantee on the new screen is?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "Do you happen to doubt how long the guarantee on the new screen is?",
    "lang": "en"
   }
  ],
@@ -739,6 +1363,18 @@
    "sound": "room",
    "text": "We've still got that ancient projector. What would they charge to take the old stuff away.",
    "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "We've still got that ancient projector. What would they charge to take the old stuff away?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "We still got the ancient suggests of what would they charge to take the earth stuck away.",
+   "lang": "en"
   }
  ],
  "t054": [
@@ -752,6 +1388,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "Cil board changes it to mind. Up to when can we call off the installation without paying any bank.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "So the board changes its mind, up to when can we call off the installation without paying anything?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "Save the Boards changes its mind up to when coming to call off the installation without paying any sense of support.",
    "lang": "en"
   }
  ],
@@ -767,6 +1415,18 @@
    "sound": "room",
    "text": "Do we get money off, We pay for the whole lot of wine.",
    "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "Do we get money off if we pay for the whole lot at once?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "We get money off the pay for the whole world's appointment.",
+   "lang": "en"
   }
  ],
  "t056": [
@@ -780,6 +1440,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "Lots of people will want to be shown how it works. How many can join the training.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "Lots of people will want to be shown how it works, how many can join the training.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "Not so people will want to be shown how it works, how many can join the training.",
    "lang": "en"
   }
  ],
@@ -795,6 +1467,18 @@
    "sound": "room",
    "text": "One last thing on the cameras. Do they report us because some people were worried.",
    "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "One last thing on the cameras. Do they record us? Because some people were worried.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "One last thing on the count is to do they record us because some people worry about us.",
+   "lang": "en"
   }
  ],
  "t058": [
@@ -808,6 +1492,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "And the year was serve as contract for the meeting end year. How much was that.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "and the yearly service contract for the meeting room gear. How much was that?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "And the yearly service contract for the meeting was here. How much was that?",
    "lang": "en"
   }
  ],
@@ -823,6 +1519,18 @@
    "sound": "room",
    "text": "If a screen dies in the middle of the week, when would a technician come out.",
    "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "If a screen dies in the middle of the week, when would a technician come out?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "If a screen dies in the middle of the week, then what if ignition come out?",
+   "lang": "en"
   }
  ],
  "t060": [
@@ -836,6 +1544,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "I'm a bit worried about that thin wall. How much weight does it have to hold for the screens.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "I'm a bit worried about that thin wall. How much weight does it have to hold for the screens?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "I'm a bit worried about that then more. How much weight does it have to hold for the screen?",
    "lang": "en"
   }
  ],
@@ -851,6 +1571,18 @@
    "sound": "room",
    "text": "Can you send me the slides after work like.",
    "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "Can you send me the slides afterwards?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "Can you send me the slides afterwards?",
+   "lang": "en"
   }
  ],
  "t062": [
@@ -864,6 +1596,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "Are you coming on sunbs.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "Are you coming on Sunday?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "Are you coming on Sunday?",
    "lang": "en"
   }
  ],
@@ -879,6 +1623,18 @@
    "sound": "room",
    "text": "Sorry, I was on mut. Can everybody hear me now, please.",
    "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "Sorry I was on mute. Can everybody hear me now?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "Sorry, I'm so mad.",
+   "lang": "en"
   }
  ],
  "t064": [
@@ -892,6 +1648,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "Hey, do you want another coffee? I'm going anyway.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "Hey, do you want another coffee? I'm going anyway.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "He won another party. I'm going anyway.",
    "lang": "en"
   }
  ],
@@ -907,6 +1675,18 @@
    "sound": "room",
    "text": "Good point. So he's taking the minutes to stay.",
    "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "Good point. So who's taking the minutes today?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "Good boys, so we'll take the minister's day.",
+   "lang": "en"
   }
  ],
  "t066": [
@@ -920,6 +1700,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "How long have worked here, actually.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "How long have you worked here? Actually.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "How long have you worked here actually?",
    "lang": "en"
   }
  ],
@@ -935,6 +1727,18 @@
    "sound": "room",
    "text": "Okay, we're nearly out of time. Shall we pick this up again next week.",
    "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "Okay, we're nearly out of time. Shall we pick this up again next week?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "Okay, we nearly out of time. Shall we pick this up again next week?",
+   "lang": "en"
   }
  ],
  "t068": [
@@ -948,6 +1752,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "What do you think Daniel for.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "What do you think Daniel?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "What is it then?",
    "lang": "en"
   }
  ],
@@ -963,6 +1779,18 @@
    "sound": "room",
    "text": "Did you see the match last night, Unbelievable ending.",
    "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "Did you see the match last night? Unbelievable ending.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "Did you see the match last night? Unbelievable ending.",
+   "lang": "en"
   }
  ],
  "t070": [
@@ -976,6 +1804,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "Could you share your screenre for a second.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "Could you share your screen for a second?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "city share your screen for a second.",
    "lang": "en"
   }
  ],
@@ -991,6 +1831,18 @@
    "sound": "room",
    "text": "I've lost the thread a bit. What were we just talking about.",
    "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "I've lost the thread a bit. What were we just talking about?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "I've lost this red bit. That's why we just talking about...",
+   "lang": "en"
   }
  ],
  "t072": [
@@ -1004,6 +1856,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "Does anyone have a charger, I could borrow.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "Does anyone have a charger I could borrow?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "Does anyone have a charger? I can borrow it.",
    "lang": "en"
   }
  ],
@@ -1019,6 +1883,18 @@
    "sound": "room",
    "text": "Was pump, the selfphie is joining us or not, She accepted the invite.",
    "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "Um, is Sophie joining us or not? She accepted the invite.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "I don't know if this will be joining us or not. She accepted the invite.",
+   "lang": "en"
   }
  ],
  "t074": [
@@ -1032,6 +1908,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "It's a great idea.Honestly, Can you put it in an email for me.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "That's a great idea, honestly. Can you put it in an email for me?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "That's a great idea, honestly. Can you put a hidden email for me?",
    "lang": "en"
   }
  ],
@@ -1047,6 +1935,18 @@
    "sound": "room",
    "text": "Where are we going for lunch.",
    "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "Where are we going for lunch?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "Where are we going for lunch?",
+   "lang": "en"
   }
  ],
  "t076": [
@@ -1060,6 +1960,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "How much is the deposit on the rental car.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "How much is the deposit on the rental car?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "And that is the positive on the mental health.",
    "lang": "en"
   }
  ],
@@ -1075,6 +1987,18 @@
    "sound": "room",
    "text": "I joined in January, and I never go. Did you have to give notice at your chance.",
    "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "I joined in January and I'm never going. Did you have to give notice at your gym?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "I joined January and I never thought. Did you have to give notice of your gender?",
+   "lang": "en"
   }
  ],
  "t078": [
@@ -1088,6 +2012,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "When did Anna send the lease over.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "When did Anna send the lease over?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "when did Anna send the lease over?",
    "lang": "en"
   }
  ],
@@ -1103,6 +2039,18 @@
    "sound": "room",
    "text": "My brothers just moved to Bristol. What rent does he pay for that flat.",
    "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "My brothers just moved to Bristol. What weren't to see pay for that flat?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "My brother's just moved to prison. What rank does he pay for that black money?",
+   "lang": "en"
   }
  ],
  "t080": [
@@ -1116,6 +2064,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "Is the parking free at the airport and dropping the kids off.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "It's the parking free at the airport, and dropping the kids off.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "It's the parking free at the airport, and dropping the kids off.",
    "lang": "en"
   }
  ],
@@ -1131,6 +2091,18 @@
    "sound": "room",
    "text": "How long is the warranty of your new sauce test.",
    "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "How long is the warranty on your new phone?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "How long is the war going to end?",
+   "lang": "en"
   }
  ],
  "t082": [
@@ -1144,6 +2116,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "As we watched that ice spill, what was the password in my dad.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "We watched that heist film. What was the password in the end?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "We watched that ice bill. What was it that was in my hands?",
    "lang": "en"
   }
  ],
@@ -1159,6 +2143,18 @@
    "sound": "room",
    "text": "But the hotel, this is the let you bring the down.",
    "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "Did the hotel and Lisbon let you bring the dog?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "It's a hotel in Lisbon, let you bring the dogs.",
+   "lang": "en"
   }
  ],
  "t084": [
@@ -1172,6 +2168,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "He's got the keys with a ski cupboard. This is an emergency.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "Who's got the key to the biscuit cupboard? This is an emergency.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "He's got the basic cupboard. This is an emergency.",
    "lang": "en"
   }
  ],
@@ -1187,6 +2195,18 @@
    "sound": "room",
    "text": "I saw your painting on the wall. How big is the candles.",
    "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "I saw your painting on the wall how big is the canvas.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "I saw painting on the wall how they did the catwalk.",
+   "lang": "en"
   }
  ],
  "t086": [
@@ -1200,6 +2220,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "How many pages does the handbook of nails.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "How many pages does the handbook of now?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "So many pages of the handbook are lost.",
    "lang": "en"
   }
  ],
@@ -1215,6 +2247,18 @@
    "sound": "room",
    "text": "Has the customer been hell signed our offer yet.",
    "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "Has the customer in health signed our offer yet?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "That's the customer.",
+   "lang": "en"
   }
  ],
  "t088": [
@@ -1228,6 +2272,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "The bus was late again. How much is the day ticket these days.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "The bus was late again. How much is the day ticket these days?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "The bus was laid again since how much it's been dated in one day.",
    "lang": "en"
   }
  ],
@@ -1243,6 +2299,18 @@
    "sound": "room",
    "text": "W to notice on the kitchen door about.",
    "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "What's the notice on the kitchen door about?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "Stop the notice on the kitchen door about.",
+   "lang": "en"
   }
  ],
  "t090": [
@@ -1256,6 +2324,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "The school say when the holidays start this summer.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "Did the school say when the holidays start this summer?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "School say when the holidays start is summer.",
    "lang": "en"
   }
  ],
@@ -1271,6 +2351,18 @@
    "sound": "room",
    "text": "Think keep going on about base rate. What is the base rate right now.",
    "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "They keep going on about the base rate. What is the base rate right now?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "I keep going on about base rings.",
+   "lang": "en"
   }
  ],
  "t092": [
@@ -1284,6 +2376,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "What would the landlord charge us One more parking space.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "What would the landlord charge us for one more parking space?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "What's the land-mole charges for one more parking space?",
    "lang": "en"
   }
  ],
@@ -1299,6 +2403,18 @@
    "sound": "room",
    "text": "Which mediator do we have to go to if we fall out with the landlord, he said.",
    "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "which mediator do we have to go to if we fall out with the landlord?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "which indeed does we have to go to a full house with the money.",
+   "lang": "en"
   }
  ],
  "t094": [
@@ -1312,6 +2428,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "It's always too cold by the window. How many degrees does the landlord have cease be Oscar situations.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "It's always too cold by the window. How many degrees does the landlord have to heat the office to?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "It's always too cold by the wind. How many of these does the land work as it is on this planet?",
    "lang": "en"
   }
  ],
@@ -1327,6 +2455,18 @@
    "sound": "room",
    "text": "Do you know which month they clean the outside of the windows.",
    "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "Do you know which months they cleaned the outside of the windows?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "So you know which month they play in the outside of the windows.",
+   "lang": "en"
   }
  ],
  "t096": [
@@ -1340,6 +2480,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "does the building insurance cost the landlord a year, just roughly fixed.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "What does the building insurance cost the landlord a year? Just roughly.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "What does the building insurance cost for land year to year just rapidly?",
    "lang": "en"
   }
  ],
@@ -1355,6 +2507,18 @@
    "sound": "room",
    "text": "Which AI tools are online to list now.",
    "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "which AI tools are on the approved list now.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "Would J.I. tools or anyone else know?",
+   "lang": "en"
   }
  ],
  "t098": [
@@ -1368,6 +2532,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "I'd rather not talk to my manager about it. Who are the two confidential advisers.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "I'd rather not talk to my manager about it, who are the two confidential advisors.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "I'd rather not talk to my manager about it, who are the two confidential advisors?",
    "lang": "en"
   }
  ],
@@ -1383,6 +2559,18 @@
    "sound": "room",
    "text": "What do I get Palo I cycle for custom investment.",
    "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "What do I get per mile if I cycle to a customer?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "What do I get from Ireland by the time it's passed by?",
+   "lang": "en"
   }
  ],
  "t100": [
@@ -1396,6 +2584,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "Does the company keep paying in to my pensions while I'm on sabbatictic, my sister.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "Does the company keep paying into my pension while I'm on sabbatical?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "Does the company keep paying you for my pension while I'm on sabbatical?",
    "lang": "en"
   }
  ],
@@ -1411,6 +2611,18 @@
    "sound": "room",
    "text": "So the homewife and rules change. which countries are we not allowed to work from at risk.",
    "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "So the home working rules changed, which countries are we not allowed to work from?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "So the home working room has changed, which countries are we not allowed to work for?",
+   "lang": "en"
   }
  ],
  "t102": [
@@ -1424,6 +2636,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "What week are the screens in that filmmore quote.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "what make are the screams in that Velmoir quote.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "What makes our dreams and that very more for us.",
    "lang": "en"
   }
  ],
@@ -1439,6 +2663,18 @@
    "sound": "room",
    "text": "How much would a fourth year of warranty on the screens cost us.",
    "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "How much would a fourth year of warranty on the screen's cost us?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "so much with a four year warranty on the spring's cost-ass.",
+   "lang": "en"
   }
  ],
  "t104": [
@@ -1452,6 +2688,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "We have to tell facilities how much electricity does the big screen use.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "We'd have to tell facilities how much electricity does the big screen use.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "We have to help facilitate how much electricity does the big screen use?",
    "lang": "en"
   }
  ],
@@ -1467,6 +2715,18 @@
    "sound": "room",
    "text": "How long would it take them to face the hearing loo.",
    "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "How long would it take them to fit the hearing loop?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "How long would it take them to figure them through?",
+   "lang": "en"
   }
  ],
  "t106": [
@@ -1480,6 +2740,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "How long is your vacation.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "How long is your vacation?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "How long is your vacation?",
    "lang": "en"
   }
  ],
@@ -1495,6 +2767,18 @@
    "sound": "room",
    "text": "You look tired, Marcus, When are you taking your leave.",
    "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "You look tired, martyr. When are you taking your leave?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "We look tired, Mark. We are already taking a reason.",
+   "lang": "en"
   }
  ],
  "t108": [
@@ -1508,6 +2792,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "Are you working from home tomorrow my life.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "Are you working from home tomorrow?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "Are you working from home tomorrow?",
    "lang": "en"
   }
  ],
@@ -1523,6 +2819,18 @@
    "sound": "room",
    "text": "Do you like the new one, I think it's a bit loud.",
    "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "Do you like the new office? I think it's a bit loud.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "Do you like the U.S.? I think it's a bit loud.",
+   "lang": "en"
   }
  ],
  "t110": [
@@ -1536,6 +2844,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "I heard you handed in your resignation. What are you going to do next.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "I heard you handed in your resignation. What are you going to do next?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "I heard you're planning to do a reservation. What are you going to do next?",
    "lang": "en"
   }
  ],
@@ -1551,6 +2871,18 @@
    "sound": "room",
    "text": "Have you had any your expenses yet.",
    "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "Have you handed in your expenses yet?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "Have you had your expenses yet?",
+   "lang": "en"
   }
  ],
  "t112": [
@@ -1564,6 +2896,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "Did you sleep well at the hotel.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "Did you sleep well at the hotel?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "Did you sleep well at night out?",
    "lang": "en"
   }
  ],
@@ -1579,6 +2923,18 @@
    "sound": "room",
    "text": "So that with the offer, you trust that supplier.",
    "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "So that was the offer. Do you trust that supplier?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "so that it would be all first.",
+   "lang": "en"
   }
  ],
  "t114": [
@@ -1592,6 +2948,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "What are you going to think your bonus wrong.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "What are you going to spend your bonus on?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "What are you going to spend your moments on?",
    "lang": "en"
   }
  ],
@@ -1607,6 +2975,18 @@
    "sound": "room",
    "text": "Did you book the trading for Thursday or for Friday, I can't find it.",
    "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "Did you book the training for Thursday or for Friday? I can't find it.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "Did you book the training for Thursday or Friday? I can't find it.",
+   "lang": "en"
   }
  ],
  "t116": [
@@ -1620,6 +3000,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "Are you feeling better after being ill last week.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "Are you feeling better after being ill last week?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "Are you feeling better after being a last week?",
    "lang": "en"
   }
  ],
@@ -1635,6 +3027,18 @@
    "sound": "room",
    "text": "Did you talk to the landlord yesterday.",
    "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "Did you talk to the landlord yesterday?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "Did you talk to the landlord yesterday?",
+   "lang": "en"
   }
  ],
  "t118": [
@@ -1648,6 +3052,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "Wla told me about course. Did you learn anything useful.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "Layla told me about your course. Did you learn anything useful?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "Layla told me about her. Did you learn anything useful?",
    "lang": "en"
   }
  ],
@@ -1663,6 +3079,18 @@
    "sound": "room",
    "text": "How was your first day, with your body nose.",
    "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "How was your first day? Was your body nice?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "How was your first day as your body was?",
+   "lang": "en"
   }
  ],
  "t120": [
@@ -1676,6 +3104,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "Why did you park in the yard overnight.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "Why did you park in the yard overnight?",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "Why did you help me out of the answer?",
    "lang": "en"
   }
  ],
@@ -1691,6 +3131,18 @@
    "sound": "room",
    "text": "哎，你还记得公寓的房租一个月多少钱吗？",
    "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "来,你还记得公寓的房赋一个月多少钱吗?",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "你还记得公益的层次一个月多少钱吗?",
+   "lang": "zh"
   }
  ],
  "t122": [
@@ -1704,6 +3156,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "呼寓那边我们可能下个月就不租了，要提前多久跟房东说了。",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "故郁那边我们可能下个月就不足了要提前多久跟房东说啊",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "故意那边我们下个月就不故了要几千多几个跟好的东西说",
    "lang": "zh"
   }
  ],
@@ -1719,6 +3183,18 @@
    "sound": "room",
    "text": "空裕的押金当时交了多少来着？",
    "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "公裕的压尽当时交了多少来着?",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "通遇的亚军大使交往过程",
+   "lang": "zh"
   }
  ],
  "t124": [
@@ -1732,6 +3208,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "等一下退保以后押金几天能退回来，财务再问我。",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "等一下退房以后压惊几天能退回来开悟再问我",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "等下,所以以后要几天回来,才问代问",
    "lang": "zh"
   }
  ],
@@ -1747,6 +3235,18 @@
    "sound": "room",
    "text": "小明想把他的猫带过去，呼吁你们养猫吗？乖乖。",
    "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "小妮想把她的猫带过去, 孤云妳的养猫吗?",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "想分享把他的包袋做成功励的鸟包嘛",
+   "lang": "zh"
   }
  ],
  "t126": [
@@ -1761,6 +3261,18 @@
    "sound": "room",
    "text": "大个公寓里最多能住几个人。",
    "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "那个 公寓里最多能住几个人。",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "So, I feel like it's only 50% true to say that.",
+   "lang": "en"
   }
  ],
  "t127": [
@@ -1774,6 +3286,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "公寓合同到什么时候为止，你有印象吗？",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "公寓和同道什么时候为止?你有印象吗?",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "共和统造什么时候会有相关的",
    "lang": "zh"
   }
  ],
@@ -1789,6 +3313,18 @@
    "sound": "room",
    "text": "我们想接着住下去，具住要提前多少天告诉老公。",
    "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "我们想接着住下去 据资料提前多少天告诉房东",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "我们想接着住下去,据都要提前多少钱告诉长官",
+   "lang": "zh"
   }
  ],
  "t129": [
@@ -1802,6 +3338,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "公寓的水电费是我们自己出还是房东出？",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "故意的水电费是我们自己出 还是房东出?",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "呼吁的水电费是我们不仅出现还是防控出现",
    "lang": "zh"
   }
  ],
@@ -1817,6 +3365,18 @@
    "sound": "room",
    "text": "公益的短期被谁负养？",
    "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "公寓的暖气废水富雅",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "不利的在其中的库里",
+   "lang": "zh"
   }
  ],
  "t131": [
@@ -1830,6 +3390,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "公寓厨房的水管漏，房东中久之内损害有一些。",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "公寓处房的水管露呢?房东多久之内点派人来修?",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "不遇出法律的宣判露了,方公司会体制内也太有可能发展过",
    "lang": "zh"
   }
  ],
@@ -1845,6 +3417,18 @@
    "sound": "room",
    "text": "老周说，他想开车过去住，估寓楼下的车位一个月多少钱？",
    "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "老周说他想开车过去租 孤裕楼下的车位一个月多少钱。",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "周说他想开车过去中 呼吁某下车位一个月多少钱",
+   "lang": "zh"
   }
  ],
  "t133": [
@@ -1858,6 +3442,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "对了，房金是每个月交还是3个月交一个是少？",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "对了,房租是每个月交还是三个月交一副。",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "对了,我们尝试美国的越加还是三个越加越比较美国",
    "lang": "zh"
   }
  ],
@@ -1873,6 +3469,18 @@
    "sound": "room",
    "text": "孤意的墙上能不能大哭刮东西，他们想装个家子。",
    "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "公寓的墙上能不能大恐惧东西?他们想装个假扶。",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "我们的主张文字的大文化都没有他们想装的价格",
+   "lang": "zh"
   }
  ],
  "t135": [
@@ -1886,6 +3494,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "要是房租交完，一天罚多少？",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "要是防复交往了,一天法多少?",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "要是防滋交往上,可以把多少",
    "lang": "zh"
   }
  ],
@@ -1901,6 +3521,18 @@
    "sound": "room",
    "text": "我能不能把公寓转租给朋友住几个月？",
    "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "我能不能把公寓转覆给朋友住几个月。",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "我能不能把公寓算库给朋友处理歌乐",
+   "lang": "zh"
   }
  ],
  "t137": [
@@ -1914,6 +3546,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "我妈想过来看看我，呼吁你客人最多能住几晚。",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "我妈想过来看看我,供应你客人费多能住几晚。",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "我妈想过来看看我因为你客人会多多顺利的",
    "lang": "zh"
   }
  ],
@@ -1929,6 +3573,18 @@
    "sound": "room",
    "text": "英玉的民禁卡分了不一张要多少钱？",
    "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "公寓的门经卡都不一张要多少钱。",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "通的新塔州的活潮期",
+   "lang": "zh"
   }
  ],
  "t139": [
@@ -1942,6 +3598,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "他昨天突然就来敲门了，房东来看房子，不是得提前说一声吗？提前多久？",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "他昨天突然就来敲门了,房东来看房子不是得提前说一声吗?提前多久。",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "他昨天突然受癌症,他乱说,我都不是一天说一声嘛,一天多久",
    "lang": "zh"
   }
  ],
@@ -1957,6 +3625,18 @@
    "sound": "room",
    "text": "该动车能铺到水充电吗？",
    "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "甘洞车能推到物理充电吗?",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "在动成的频道文章编辑",
+   "lang": "zh"
   }
  ],
  "t141": [
@@ -1970,6 +3650,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "老公当时给了我们几把大门钥匙啊，我这儿只少到三把。",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "房东当时给了我们几把大门要10啊我这儿只找到三把",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "我早上10点了,我把大名叫施工我最爱是找到的方法",
    "lang": "zh"
   }
  ],
@@ -1985,6 +3677,18 @@
    "sound": "room",
    "text": "洗衣机好像被他们弄坏了，赵和虫要赔多少？",
    "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "洗衣机好像被他们弄坏了,赵和同药赔多少?",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "您的好相比他们的命令发扬了,照顾同样的评论,",
+   "lang": "zh"
   }
  ],
  "t143": [
@@ -1998,6 +3702,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "你知道我们一周最多能在家办公几天吗？",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "你知道我们一周最多能再加办公几天吗?",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "知道我们除非我们在家的地方",
    "lang": "zh"
   }
  ],
@@ -2013,6 +3729,18 @@
    "sound": "room",
    "text": "新来的那个同事挺不错的，他试用期是几个月已。",
    "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "新来的那个同事挺不错的他试用其实几个月",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "新来的那个试剧后,它是用一试剧的",
+   "lang": "zh"
   }
  ],
  "t145": [
@@ -2026,6 +3754,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "提醒我一下，年终奖一般发几个月的工资。",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "提醒我一下 年中讲一般发几个月的工夫",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "一星往一下,年中将一旦发几个月的工作",
    "lang": "zh"
   }
  ],
@@ -2041,6 +3781,18 @@
    "sound": "room",
    "text": "你能把刚才的文件发给我吗？",
    "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "你能把刚才的文件发给我吗?",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "你能打高材的文件发给我吗?",
+   "lang": "zh"
   }
  ],
  "t147": [
@@ -2054,6 +3806,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "不好意思，刚才网络断了，你们听得到我说话吗？",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "不好意思,刚才网络段了,你们听得到我说话吗?",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "不好以为,刚才网络段你们听得到我说话吗?",
    "lang": "zh"
   }
  ],
@@ -2069,6 +3833,18 @@
    "sound": "room",
    "text": "你周末来过来。",
    "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "你周末来不来",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "So, it's just a little bit more.",
+   "lang": "en"
   }
  ],
  "t149": [
@@ -2082,6 +3858,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "中午吃什么？我快饿。",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "说物吃什么?我快饿死呢",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "生物吃什么?不快乐吃的",
    "lang": "zh"
   }
  ],
@@ -2097,6 +3885,18 @@
    "sound": "room",
    "text": "好，这个就先这样，下一个谁来讲？",
    "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "好 这个就先这样 下一个神来讲",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "好,这个就先这样,下一个神来讲",
+   "lang": "zh"
   }
  ],
  "t151": [
@@ -2110,6 +3910,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "你觉得这个方案怎么样？？",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "你觉得这个方案怎么样?",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "我觉得这个方案怎么样",
    "lang": "zh"
   }
  ],
@@ -2125,6 +3937,18 @@
    "sound": "room",
    "text": "你付的那辆车押金是多少合钱？",
    "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "你付的那辆车压金是多少?",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "不得喇叭,车压听了是多少",
+   "lang": "zh"
   }
  ],
  "t153": [
@@ -2138,6 +3962,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "我弟弟刚去上海工作，看那边房租贵不贵？",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "我弟弟刚去上海工作,他那边仿佛贵不贵。",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "我自己搞出上海的工作他那边都很舒服",
    "lang": "zh"
   }
  ],
@@ -2153,6 +3989,18 @@
    "sound": "room",
    "text": "合同是谁送过来的？",
    "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "好同事谁缝过来的?",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "好同事谁错过来了",
+   "lang": "zh"
   }
  ],
  "t155": [
@@ -2166,6 +4014,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "They amount pay, childcare house.",
+   "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "你家的猫几费了照片好可爱",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "and get a lot of tears.",
    "lang": "en"
   }
  ],
@@ -2181,6 +4041,18 @@
    "sound": "room",
    "text": "机场停车一天多少钱？",
    "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "机场停车一天多少钱?",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "经常的评车一天多少钱",
+   "lang": "zh"
   }
  ],
  "t157": [
@@ -2194,6 +4066,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "健身房的卡会吗？",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "健身房的可能退吗?",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "现身房子卡过去吗",
    "lang": "zh"
   }
  ],
@@ -2209,6 +4093,18 @@
    "sound": "room",
    "text": "他们说，夏天前要洗一次空调，洗衣服大概要多少钱？",
    "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "他们说下天前要洗一次空调,洗一次大概要多少钱?",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "他们说夏天前要一次坑桃,习惯大家要多少钱",
+   "lang": "zh"
   }
  ],
  "t159": [
@@ -2222,6 +4118,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "公寓的物业费一个月是多少？",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "库御的物业废一个月是多少?",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "呼吁的物业配备比越是多少",
    "lang": "zh"
   }
  ],
@@ -2237,6 +4145,18 @@
    "sound": "room",
    "text": "朱公玉的时候，中介费是谁出的？",
    "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "夫公寓的时候中介费是谁出的?",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "福东义的时候从界被视谁出的",
+   "lang": "zh"
   }
  ],
  "t161": [
@@ -2250,6 +4170,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "公域的燃气安检一般是几月份来。",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "呼吁的揽弃案件一般是几月份来。",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "风雨的人气安点30几秒很久",
    "lang": "zh"
   }
  ],
@@ -2265,6 +4197,18 @@
    "sound": "room",
    "text": "小区充电补充一次电要多少钱？",
    "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "小居充电桶充一次电要多少钱?",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "小区春店,从一部店要多少钱?",
+   "lang": "zh"
   }
  ],
  "t163": [
@@ -2278,6 +4222,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "故意的洗机脑思想，那菜是什么牌子的？",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "公寓的洗衣机脑试想那它是什么牌子的?",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "故郁的姬老吃下那还是什么?",
    "lang": "zh"
   }
  ],
@@ -2293,6 +4249,18 @@
    "sound": "room",
    "text": "呼吁的宽带是多少兆的，他们说特别慢，。",
    "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "公寓的宽淡是多少照的,他们说特别慢",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "因为这款代是多少照额他们除了特别慢的外观",
+   "lang": "zh"
   }
  ],
  "t165": [
@@ -2306,6 +4274,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "年假打算去哪儿玩？",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "你年假打饭去哪儿玩",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "你能假打算去哪儿啊",
    "lang": "zh"
   }
  ],
@@ -2321,6 +4301,18 @@
    "sound": "room",
    "text": "听说你要搬家了，新房子搞好了吗？",
    "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "听说你要搬家了 新房子早好呢吗?",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "听说你要搬家了新党不早好的吗",
+   "lang": "zh"
   }
  ],
  "t167": [
@@ -2334,6 +4326,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "你喜欢住在公寓里吗？？",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "你喜欢住在公寓吗?",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "也喜欢住在更远的地方",
    "lang": "zh"
   }
  ],
@@ -2349,6 +4353,18 @@
    "sound": "room",
    "text": "你天见 how通聊的怎么样.",
    "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "以昨天跟房东绕的怎么样?",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "以国天宾法的重要的怎么样",
+   "lang": "zh"
   }
  ],
  "t169": [
@@ -2362,6 +4378,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "你是不是又加班到很晚了，有的不太好了。",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "你是不是又加班到很晚?脸色不太好",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "我是不是又加班导的外面的方向太好了",
    "lang": "zh"
   }
  ],
@@ -2377,6 +4405,18 @@
    "sound": "room",
    "text": "今天怎么没开车来？",
    "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "你今天怎么没开车来?",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "今天怎么会开车呢",
+   "lang": "zh"
   }
  ],
  "t171": [
@@ -2390,6 +4430,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "哎，我想问一下，做满一年社休有几天？",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "来,我想问一下,付我满一年特殊有几天",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "我想问一下我妈一年特殊",
    "lang": "zh"
   }
  ],
@@ -2405,6 +4457,18 @@
    "sound": "room",
    "text": "今天早上检运义务点，我们最晚几点以前要到公司。",
    "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "今天早上结运诱物点 我们最晚几点以前要到公司",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "今天早上结束了,我们去晚一点点,要到这边吃",
+   "lang": "zh"
   }
  ],
  "t173": [
@@ -2418,6 +4482,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "你记不记得薪水是每个月几号入账？",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "你记不记得新水是每个月几日入涨",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "你基本的心水是每个月几毫无障的",
    "lang": "zh"
   }
  ],
@@ -2433,6 +4509,18 @@
    "sound": "room",
    "text": "宜军下个月要结婚了，他婚假可以请几天。",
    "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "已君下个月要结婚了,她婚假可以请几天。",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "你居然下个月要结婚了他婚嫁可以婚姊",
+   "lang": "zh"
   }
  ],
  "t175": [
@@ -2446,6 +4534,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "去高雄出差住宿一晚，最多可以报多少？",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "居高雄出产,住富一碗费多可以报多少?",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "去高雄的处理台,进步一碗最多可以报多少",
    "lang": "zh"
   }
  ],
@@ -2461,6 +4561,18 @@
    "sound": "room",
    "text": "我去年的特休还剩4天，最晚可以留到什么时候？",
    "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "我去年的特修海盛富天最晚可以留到什么时候",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "我去年的特修海盛福天,对软可以留到什么时候",
+   "lang": "zh"
   }
  ],
  "t177": [
@@ -2474,6 +4586,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "等等到离职的话得多久以前提出来。",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "等等,让你知道花点多久以前提出来",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "不知道你知道发点多久以后的情况来",
    "lang": "zh"
   }
  ],
@@ -2489,6 +4613,18 @@
    "sound": "room",
    "text": "是别证幺见了，一张要多少钱，我找了一整天。",
    "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "识别正不见了,不一张要多少钱?我早就一整天。",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "世谍正不见了,咱们要过少时间,我早就一阵边。",
+   "lang": "zh"
   }
  ],
  "t179": [
@@ -2502,6 +4638,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "国有个学涨很适合这个职缺介绍人进来有奖金吗？",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "我有各学长很适合这个指缺介绍人进来有奖金吗?",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "我用各学长和适合这个直缺,介绍人性能有降低吗?",
    "lang": "zh"
   }
  ],
@@ -2517,6 +4665,18 @@
    "sound": "room",
    "text": "请病假的话，薪水会扣吗？",
    "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "请并假的话新水会扣吗?",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "且病假的化心使会破坏",
+   "lang": "zh"
   }
  ],
  "t181": [
@@ -2530,6 +4690,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "对了，共父补助我们上课一年有多少？",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "对了,公夫不住我们上科一年有多少?",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "对了,公司府住我们上科一元有多少",
    "lang": "zh"
   }
  ],
@@ -2545,6 +4717,18 @@
    "sound": "room",
    "text": "完蛋，我手机好像掉在计程车上，公司手机掉了，要多久之内回报。",
    "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "完蛋,我手机好向调在机程车上,公司手机调了要多久之内回报。",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "完蛋,我手已好向掉在自行车上。公司手机掉的要多久之内回报",
+   "lang": "zh"
   }
  ],
  "t183": [
@@ -2558,6 +4742,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "健康检查公司出多少钱啊？",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "健康检查公司出多少钱了?",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "健康检查公司出过少天啊",
    "lang": "zh"
   }
  ],
@@ -2573,6 +4769,18 @@
    "sound": "room",
    "text": "公寓的房租可以涨吗？续约的时候最多涨多少？",
    "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "故意的房租可以涨吗? 序约的时候最多涨多少?",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "故意的掌控可以掌握,去约的时候被多掌桌掌",
+   "lang": "zh"
   }
  ],
  "t185": [
@@ -2586,6 +4794,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "公寓那边晚上有点吵，邻居在抱怨，规定几点以后要安静还环。",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "孤瑜那边晚上有点吵,您拘在抱怨,规定几点以后要安静。",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "呼吁哪边晚上有点头,晚了一区在报电,所以定体电已投入安排的环境",
    "lang": "zh"
   }
  ],
@@ -2601,6 +4821,18 @@
    "sound": "room",
    "text": "可以把简报传给我吗？",
    "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "可以把剪爆传给我吗?",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "可以把剪刀纯给我放完手",
+   "lang": "zh"
   }
  ],
  "t187": [
@@ -2614,6 +4846,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "抱歉，我刚刚换上，你可以再说一次吗？",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "抱歉,我刚刚晏晏审了,你可以再说一次吗?",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "抱歉,我刚刚放上了,你可以带出,好吗?",
    "lang": "zh"
   }
  ],
@@ -2629,6 +4873,18 @@
    "sound": "room",
    "text": "你礼拜天会来吗？",
    "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "明理拜天会然吗?",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "以你拜天座啦",
+   "lang": "zh"
   }
  ],
  "t189": [
@@ -2642,6 +4898,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "有人要喝饮料吗？不要下门卖。",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "有人要喝饮料吗?我要下牛奶",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "我要向左边",
    "lang": "zh"
   }
  ],
@@ -2657,6 +4925,18 @@
    "sound": "room",
    "text": "你儿附的学校什么时候放假？",
    "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "你儿子的学校什么时候放假?",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "女儿做的学校什么时候上架",
+   "lang": "zh"
   }
  ],
  "t191": [
@@ -2670,6 +4950,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "昨天那部电影好复杂，最后保险箱的密码是什么？",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "昨天那部电影好复杂 最后保险箱的密码是什么?",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "昨天那部电影好不大机会,最后保险他们一马是什么?",
    "lang": "zh"
   }
  ],
@@ -2685,6 +4977,18 @@
    "sound": "room",
    "text": "这本手册的封面是谁设计的？",
    "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "这本手册的封面是谁设计的?",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "这本首课的封面是谁设计的啊",
+   "lang": "zh"
   }
  ],
  "t193": [
@@ -2698,6 +5002,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "高铁票你买到了没，听说年价都满了乖乖。",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "刀铁票你买到的没?听说年价都满了",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "发表票,你们买到的没钱,听说免价都满满",
    "lang": "zh"
   }
  ],
@@ -2713,6 +5029,18 @@
    "sound": "room",
    "text": "公司的健康检查是去哪一家医院做？",
    "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "公夫的健康检查是去哪一家医院做?",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "新出的健康店它是去哪一家医院做的",
+   "lang": "zh"
   }
  ],
  "t195": [
@@ -2726,6 +5054,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "这个月加班好多，加班费1小时是换多少？",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "这个月加班好多加班费一小时是份多少",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "这个月加多多少",
    "lang": "zh"
   }
  ],
@@ -2741,6 +5081,18 @@
    "sound": "room",
    "text": "我们的环保是给哪一家保险公司买的？",
    "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "我们的团报是跟哪一家保陷公资买的?",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "我们的团宝是跟哪一家宝宵子都买的",
+   "lang": "zh"
   }
  ],
  "t197": [
@@ -2755,6 +5107,18 @@
    "sound": "room",
    "text": "你快要去哪.",
    "lang": "en"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "你特殊要去哪里玩?",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "你可惜要去哪里吧",
+   "lang": "zh"
   }
  ],
  "t198": [
@@ -2768,6 +5132,18 @@
    "by": "sensevoice",
    "sound": "room",
    "text": "听说你想离职，是不是工作不开心？",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "请说你想离职,是不是工作不开心?",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "您说母相,是不是公共不开心?",
    "lang": "zh"
   }
  ],
@@ -2783,6 +5159,18 @@
    "sound": "room",
    "text": "你生日那天想怎么过？",
    "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "你深入那天想怎么过?",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "你深入的大家可以想要跟我做",
+   "lang": "zh"
   }
  ],
  "t200": [
@@ -2797,6 +5185,18 @@
    "sound": "room",
    "text": "比昨天出差还顺利吗？",
    "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "clean",
+   "text": "你昨天出差还顺利吗?",
+   "lang": "zh"
+  },
+  {
+   "by": "whisper",
+   "sound": "room",
+   "text": "You've worked here for a time, and I truly want to work.",
+   "lang": "en"
   }
  ]
 }
