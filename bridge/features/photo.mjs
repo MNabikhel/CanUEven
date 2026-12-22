@@ -19,7 +19,7 @@ const WORDS = {
     blind: 'The model on the computer could not take the picture. It needs a model marked Vision in LM Studio. The picture was forgotten.',
     odd: 'That picture could not be used. Take it again.', gone: 'The conversation ended while the picture was on its way. Send it again.',
     take: 'The glasses have no camera. On the phone, press "Take or choose a picture". Then tap and ask.',
-    done: 'The picture is forgotten.', noPicture: 'There is no picture to forget.', empty: '(The model gave no answer about the picture. Ask again.)',
+    done: 'The picture is forgotten.', noMore: 'The picture is forgotten, so there is no more to tell. Take it again to ask about it.', noPicture: 'There is no picture to forget.', empty: '(The model gave no answer about the picture. Ask again.)',
     stillHeld: 'That was not forgotten, and the picture is still in use.\nTo forget it, say "forget the picture".\nTo clear your questions, the timer and the list too, say "forget everything".',
     what: 'What is in this picture?', check: '(Can be misread. Check what matters.)', checkIq: '(Can be misread. Not from Work IQ.)', from: '(A picture is in use. It can be misread.)', risk: '(Do not rely on this for allergies or medicine. Read the paper itself, or ask.)', leave: 'Double tap: forget the picture',
   },
@@ -30,7 +30,7 @@ const WORDS = {
     blind: '电脑上的模型看不了这张图片。需要一个在 LM Studio 里标有 Vision 的模型。图片已忘掉。',
     odd: '这张图片用不了，请再拍一次。', gone: '图片还在发送时，对话已经结束。请再发一次。',
     take: '眼镜没有摄像头。请在手机上按“拍照或选择图片”，然后点一下提问。',
-    done: '图片已忘掉。', noPicture: '现在没有图片。', empty: '（模型没有回答关于图片的问题，请再问一次。）',
+    done: '图片已忘掉。', noMore: '图片已经忘掉，不能再多讲了。想继续问，请再拍一次。', noPicture: '现在没有图片。', empty: '（模型没有回答关于图片的问题，请再问一次。）',
     stillHeld: '这个没有忘掉，图片也还在使用。\n要忘掉图片，请说“忘掉这张图片”。\n要把问题、计时和清单也清除，请说“忘掉一切”。',
     what: '这张图片里有什么？', check: '（可能看错，重要的请自己核对。）', checkIq: '（可能看错。未使用 Work IQ。）', from: '（正在使用图片，可能看错。）', risk: '（过敏和用药不要只靠这个回答。请看原件，或者问人。）', leave: '点两下：忘掉图片',
   },
@@ -179,7 +179,16 @@ export async function withPicture(ctx, ask) {
 }
 /** While Work IQ is on, the conversation goes along with questions that may look things up at
  *  Microsoft: what was read in a picture stays out of it. */
-const keepInTalk = (ctx, q, a) => { if (!ctx.cfg.workIq) ctx.keepInTalk(q, a); };
+const keepInTalk = (ctx, q, a, now, note) => { if (!ctx.cfg.workIq) ctx.keepInTalk(q, a, { id: now.id, turn: now.turns.at(-1), note }); };
+/** For "tell me more" after an answer from a picture: that picture and the questions about it up to this one, or
+ *  null when it is not in use any more. seen: what keepInTalk noted: { id, turn, note }. */
+export function pictureAgain(seen) {
+  if (!held || held.id !== seen?.id) return null;
+  held.asked.abort();
+  const upTo = held.turns.slice(0, held.turns.indexOf(seen.turn) + 1), turns = (upTo.length ? upTo : [seen.turn]).slice(-TURNS);
+  return { rules: PHOTO_RULES, picture: held.picture, gone: held.gone.signal, history: turns.flatMap(({ q, a }) => [{ role: 'user', content: q }, { role: 'assistant', content: a }]) };
+}
+export const noMoreOf = (zh) => words(zh).noMore;
 const LOOKS = new Set();                   // how the first look asks: the wearer has asked nothing by that
 /** Has the wearer asked something already? The first look at the picture in use is in the conversation too, and does not count. */
 export const askedBefore = (talk) => talk.some((m) => m.role === 'user' && !(held && LOOKS.has(m.content)));
@@ -224,7 +233,7 @@ const phone = {
     now.turns.push({ q: words(zh).what, a: lines.join('\n') });
     const what = await ctx.script(words(zh).what);
     LOOKS.add(what);
-    keepInTalk(ctx, what, lines.join('\n'));
+    keepInTalk(ctx, what, lines.join('\n'), now, words(zh).check);
     ctx.stay(AT_LEAST_MS);
     return { lines, check: await ctx.script(words(zh).check), mark: ctx.cfg.workIq ? withSource(zh ? '字' : 'x', null, true).split('\n').at(-1) : '' };
   }),
@@ -254,12 +263,12 @@ export default {
     const { reply: not, raw, now } = await withPicture(ctx, (it) => ctx.write({ system: PHOTO_RULES, want: ctx.text, most: 1024, show: true, ...it,
       history: held.turns.slice(-TURNS).flatMap(({ q, a }) => [{ role: 'user', content: q }, { role: 'assistant', content: a }]) }));
     if (not) return { reply: not };
-    const reply = tidyForGlasses(raw).trim();
+    const reply = tidyForGlasses(raw).trim(), note = RISK.test(ctx.text) ? t.risk : t.from;
     if (reply && held === now) {                                           // not after Reset: what it forgot stays forgotten
       now.turns.push({ q: ctx.text, a: reply });
-      keepInTalk(ctx, ctx.text, reply);
+      keepInTalk(ctx, ctx.text, reply, now, note);
     }
-    return { reply: `${reply ? `${reply}\n${RISK.test(ctx.text) ? t.risk : t.from}\n${t.leave}` : t.empty}${ctx.mark ? `\n${ctx.mark}` : ''}` };
+    return { reply: `${reply ? `${reply}\n${note}\n${t.leave}` : t.empty}${ctx.mark ? `\n${ctx.mark}` : ''}` };
   },
   phone,
 };

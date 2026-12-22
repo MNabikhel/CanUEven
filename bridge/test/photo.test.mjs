@@ -436,6 +436,29 @@ test('bridge: "forget the picture" does that with a step on the display, too', a
   assert.match((await onStep('Take a picture')).reply, /no camera/);
   await b.send(); assert.equal((await onStep('How do I lift it?')).tool.kind, 'steps', 'a question is about the step'); await b.ask('forget the picture');
 });
+test('bridge: "tell me more" about a picture looks at it again, and every version says that it can be misread', async () => {
+  const again = async (how, turn) => (await b.call('POST', 'ask-again?stream=live', { how, turn })).text.trim().split('\n').map((l) => JSON.parse(l)).at(-1);
+  await b.call('POST', 'reset', {}); await b.send();
+  lm.pieces = ['A bill for 86.40.']; await b.ask('What is this?');
+  lm.pieces = ['It is due on 28 March.']; const more = await b.ask('Tell me more');
+  assert.deepEqual(pictures(lm.requests.at(-1)), [['user', PICTURE]]); assert.match(more.reply, /^It is due on 28 March\.\n\(A picture is in use\. It can be misread\.\)$/);
+  assert.match(lm.requests.at(-1).messages[0].content, /Answer from the picture/); assert.equal(lm.requests.at(-1).messages.length, 4);
+  lm.pieces = ['A bill.']; assert.match((await b.ask('Shorter')).reply, /^A bill\.\n\(A picture is in use/); assert.deepEqual(pictures(lm.requests.at(-1)), [], 'the words are enough for that');
+  // from the menu, which names the answer by its turn; the first question about it goes along as it reads now
+  lm.pieces = ['Yes.']; const live = (await b.call('POST', 'ask-text?stream=live', { text: 'Is it mine?' })).text.trim().split('\n').map((l) => JSON.parse(l)).at(-1);
+  lm.pieces = ['The name on it is yours.']; await again('more', live.turn);
+  assert.deepEqual(pictures(lm.requests.at(-1)), [['user', PICTURE]]); assert.deepEqual(lm.requests.at(-1).messages.slice(2, 5).map((m) => m.content), ['A bill.', 'Is it mine?', 'Yes.']);
+  // the picture alone is gone: nothing is made up about it
+  await b.ask('forget the picture'); const n = lm.requests.length;
+  assert.match((await again('more', live.turn)).reply, /picture is forgotten/); assert.equal(lm.requests.length, n);
+  await b.call('POST', 'reset', {});
+});
+test('bridge: a picture forgotten while more is being written ends that, in plain words', async () => {
+  await b.send(); lm.pieces = ['A bill.']; await b.ask('What is this?');
+  Object.assign(lm, { pieces: Array.from({ length: 60 }, (_, i) => `row ${i} `), pause: 50 });
+  const more = b.ask('Tell me more'); await new Promise((r) => setTimeout(r, 300)); await b.call('POST', 'do/photo-done', {});
+  assert.match((await more).reply, /picture is forgotten/); Object.assign(lm, { pieces: ['Four.'], pause: 0 }); await b.call('POST', 'reset', {});
+});
 test('bridge: what was forgotten while it waited for its turn is not sent any more', async () => {
   Object.assign(lm, { slow: 400, pieces: ['Four.'] }); lm.requests.length = 0;
   const first = b.ask('what comes after three'); await new Promise((r) => setTimeout(r, 100));

@@ -44,6 +44,7 @@ import { checkForUpdate, downloadUpdate, updateState, forgetUpdate, isCheckout, 
 import {
   APP_RULES, BUILDER, MAX_REQUEST, appRequest, appName, buildMessages, extractHtml, codeProblem, appProblem, withReporter, makeStore, newAppId,
 } from './apps.mjs';
+import { noMoreOf, pictureAgain, pictureHeld } from './features/photo.mjs';
 import { onStep } from './features/steps.mjs';
 import { FEATURES, featureFor, featureRoute, forgetFeatures } from './features/index.mjs';
 import { readWords, putRight } from './features/speech.mjs';
@@ -278,6 +279,10 @@ function changeAnswer(how, turn, { onProgress = null, cancel = null, encrypted =
     if (Date.now() - lastUsed > forgetAfterMs) history = [];
     const talk = history, old = answerOf(turn), at = talk.indexOf(old), question = talk[at - 1]?.content ?? '';
     if (!old) return { gone: true, reply: '', model: '' };
+    // an answer from a picture: more of it comes from the picture, and every version says that it can be misread
+    const seen = old.seen, again = seen && how === 'more' && !provider.cloud && isLocalUrl(cfg.llmUrl) ? pictureAgain(seen) : null;
+    const noMore = () => ({ nothing: true, reply: scriptNow(noMoreOf(isChinese(question)), chinese), model: '', question });
+    if (seen && how === 'more' && !again) { await loadScripts(); idleFromNow(); return noMore(); }
     startAnswer();
     lastUsed = Date.now();
     const { system: rules, want } = askAgain(how, { question, answer: old.content });
@@ -287,10 +292,11 @@ function changeAnswer(how, turn, { onProgress = null, cancel = null, encrypted =
       await loadScripts();
       const said = (words, partial) => { const s = scriptNow(straight(words), chinese); return more ? onlyNew(old.content, s, partial) : s; };
       const progress = (p) => { sofar = p.answer && !opening(p.answer) ? said(p.answer, true) : ''; onProgress?.({ ...p, answer: sofar }); };
+      const before = !more ? [] : again ? again.history.map((m, i) => (i ? m : { ...m, content: [{ type: 'image_url', image_url: { url: again.picture } }, { type: 'text', text: m.content }] })) : forModel(talk.slice(0, at + 1));
       const send = (extra = '') => provider.ask({
-        system: more ? system : rules,
-        history: [...(more ? forModel(talk.slice(0, at + 1)) : []), { role: 'user', content: want + extra }],
-        onProgress: progress, cancel, ...(more && workIq ? { workIq, lookUp: lookUpFor(workIq) } : { think: more && think }),
+        system: again?.rules ?? (more ? system : rules),
+        history: [...before, { role: 'user', content: want + extra }],
+        onProgress: progress, cancel: again ? AbortSignal.any([cancel, again.gone].filter(Boolean)) : cancel, ...(more && workIq ? { workIq, lookUp: lookUpFor(workIq) } : { think: more && think }),
       });
       let { message, model, tools } = await send();
       let text = splitReply(message?.content, message?.reasoning_content || message?.reasoning).answer;
@@ -306,9 +312,11 @@ function changeAnswer(how, turn, { onProgress = null, cancel = null, encrypted =
       const looked = Boolean(tools?.used?.length) || Boolean(old.workIq);
       old.content = more ? `${old.content}\n\n${reply}` : reply;
       old.workIq = looked;
+      if (seen) seen.turn.a = old.content;
       aside = history.findLast((m) => m.role === 'assistant') !== old;     // "keep that": this one, when it is the last
-      return { reply: scriptNow(withSource(reply, looked ? { used: ['earlier'] } : null, Boolean(workIq)), chinese), model, question, usedWorkIq: looked };
+      return { reply: scriptNow(withSource(seen ? `${reply}\n${seen.note}` : reply, looked ? { used: ['earlier'] } : null, Boolean(workIq)), chinese), model, question, usedWorkIq: looked };
     } catch (e) {
+      if (again?.gone.aborted && !cancel?.aborted) return noMore();
       if (more && cancel?.aborted && sofar) { old.content = `${old.content}\n\n${sofar}...`; old.workIq ||= Boolean(workIq); }   // stopped: what was read counts, and it may hold company information
       throw e;
     } finally {
@@ -338,12 +346,12 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
     model: async () => (await now.provider.model()).id,
     // in turn, so that it does not land between another question and its answer; not when the conversation
     // was forgotten after the question came in (cameIn)
-    keepInTalk(q, a) {
+    keepInTalk(q, a, seen = null) {
       kept = true;
       aside = false;
       inTurn(async () => {
         if (cameIn !== forgotten) return;
-        history.push({ role: 'user', content: q, turn }, { role: 'assistant', content: a, turn });
+        history.push({ role: 'user', content: q, turn }, { role: 'assistant', content: a, turn, seen });
         while (history.length > 10) history.shift();
         lastUsed = Date.now(); idleFrom(now.forgetAfterMs);
       });
@@ -1381,7 +1389,7 @@ async function api(req, res, route, query) {
         log(`${route === 'ask-text' ? 'typed' : how} -> misheard`);
         return finish({ heard: text, reply, ...(page ? { forget: true, lang: about(text).lang } : {}) });
       }
-      if (said && said !== 'new' && !(Date.now() - lastUsed <= cfg.forgetAfterMs && history.length)) {   // "shorter", with no answer to shorten
+      if (said && said !== 'new' && !(Date.now() - lastUsed <= cfg.forgetAfterMs && history.length) && !pictureHeld()) {   // "shorter", with no answer to shorten
         log(`${route === 'ask-text' ? 'typed' : how} -> ${said}: no answer yet`);
         return finish({ heard: text, reply: await inChosenScript(isChinese(text) ? '还没有回答。' : 'There is no answer yet.', cfg.chinese), ...(page ? { forget: true, lang: about(text).lang } : {}) });
       }

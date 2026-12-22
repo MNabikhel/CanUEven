@@ -53,7 +53,8 @@
 //                     ("es", "en"): { text, language, ahead }; language is null when it cannot be told
 //   script(text)      Chinese text in the characters chosen in Settings
 //   talk()            the conversation so far, a copy: [{ role, content }]
-//   keepInTalk(q, a)  makes a question and its answer part of the conversation, unless that was forgotten since
+//   keepInTalk(q, a, seen)  makes a question and its answer part of the conversation, unless that was forgotten since.
+//                     seen: { id, turn, note } of an answer from a picture (photo.mjs), so that "tell me more" looks again
 //   aside             true when the last thing answered is not in the conversation (a list, a timer)
 //   features          FEATURES, for the one that lists what can be said
 //   forget(), apps()  forget the conversation; how many apps are under Apps, those being built too
