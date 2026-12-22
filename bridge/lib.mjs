@@ -259,7 +259,7 @@ export function withoutPaths(message, instead = 'the speech model could not be o
 
 /** Is this a web page, where something else was asked for? A hotel or company network answers every address with its
  *  sign-in page until the person has signed in. No model file and no calendar begins like this. */
-export const isWebPage = (text) => /^\uFEFF?\s*<(?:!doctype\s+html|html\b|head\b|meta\b|!--)/i.test(String(text).slice(0, 500));
+export const isWebPage = (text) => /^\uFEFF?\s*<(?:!doctype\s+html|html\b|head\b|body\b|title\b|script\b|meta\b|\?xml|!--)/i.test(String(text).slice(0, 500));
 
 /** One plain sentence, with what to do next, for a speech model that could not be downloaded.
  *  message: the speech library's own error, such as "fetch failed", which says nothing to a
