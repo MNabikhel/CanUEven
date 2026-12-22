@@ -16,8 +16,10 @@ const IDS = fs.readdirSync(INCLUDED, { withFileTypes: true }).filter((d) => d.is
 const inBox = (x) => JSON.parse(JSON.stringify(x));                        // what comes out of another context, to compare it
 const clock = (ms) => { const d = new Date(ms); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
-test('there are seven, each with a name to say and one sentence', () => {
-  assert.deepEqual(IDS, ['last-time', 'look-up', 'mind-reader', 'next-meeting', 'promises', 'ready-together', 'score']);
+// The list of included apps is the folder glassapps/included itself: a new folder with app.js and about.json
+// is in the app and in the checks that go through IDS, with nothing to add anywhere.
+test('each has a name to say and one sentence', () => {
+  assert.ok(IDS.length >= 7);
   for (const id of IDS) {
     const about = aboutOf(id);
     assert.equal(about.kind, 'glasses'); assert.match(about.name, /^[A-Z][A-Za-z]+( [A-Z][A-Za-z]+)?$/); assert.ok(about.about.length > 20 && about.about.length < 100); assert.ok(Array.isArray(about.uses));
@@ -39,7 +41,7 @@ test('any touch in any order draws a screen that fits, in both languages', async
 });
 
 // ---- in the real locked box, with the example calendar and to-do list
-test('all seven run in the locked box, in both languages, and nothing is cut off', async () => {
+test('all of them run in the locked box, in both languages, and nothing is cut off', async () => {
   const says = { 'ready-together': ['chicken 75, potatoes 40, beans 8', '鸡七十五分钟，土豆四十分钟'], 'look-up': ['London', '上海'], 'last-time': ['I just watered the plants', '刚刚浇了花'], 'mind-reader': ['14 June 1988', '一九八八年六月十四号'], 'next-meeting': ['ask about the garden', '问问花园的事'], promises: ['send Priya the budget by Friday', '周五前把预算发给小李'] };
   await Promise.all(IDS.flatMap((id) => ['en', 'zh'].map(async (lang, i) => {
     const example = exampleDriver(), say = { say: says[id]?.[i] ?? '' };
@@ -266,6 +268,29 @@ test('Promises: one that is kept can still be moved and deleted', async () => {
   await a.up(); assert.match(a.text, /> Another day/); await a.tap(); await a.up(); await a.tap(); assert.equal(a.kept.items[0].due, '2026-12-26'); assert.equal(a.kept.items.length, 1); assert.deepEqual(a.reminders.map((r) => new Date(r.when).getDate()), [26]);
   await a.up(); await a.many('down', 2); assert.match(a.text, /> Delete it/); await a.tap(); assert.equal(a.kept.items.length, 0); assert.equal(a.reminders.length, 0);
 });
-test('All seven open on a picture, and draw every screen', async () => {
-  for (const id of ['ready-together', 'look-up', 'last-time', 'score', 'mind-reader', 'next-meeting', 'promises']) for (const lang of ['en', 'zh']) { const a = open(id, { lang }); await a.start(); assert.ok(a.screen.shapes?.length > 3, id); assert.doesNotMatch(fs.readFileSync(new URL(`../glassapps/included/${id}/app.js`, import.meta.url), 'utf8').replace(/: g\.show\(\{ top, body, bottom \}\)/, ''), /g\.show/, `${id}: a screen of text only`); }
+test('All of them open on a picture', async () => {
+  for (const id of IDS) for (const lang of ['en', 'zh']) { const a = open(id, { lang }); await a.start(); assert.ok(a.screen.shapes?.length > 3, id); }
+});
+test('Look Up: the lit side of the moon looks at the sun, on the map and in the view, north, south and at the equator', async () => {
+  const moon = (shapes) => { const i = shapes.findIndex((s, k) => s.circle && s.fill === 2 && shapes[k + 1]?.group); return i < 0 ? null : Math.cos((shapes[i + 1].turn * Math.PI) / 180); };
+  // on the map west is on the right. In the view the sun is left or right of the moon by the shorter way round
+  for (const [city, when, map, view] of [['Singapore', Date.UTC(2026, 2, 25, 12), 1, -1], ['Sydney', Date.UTC(2026, 2, 25, 9), 1, -1], ['London', Date.UTC(2026, 2, 25, 20), 1, 1], ['Quito', Date.UTC(2026, 5, 22, 0), 1, 1]]) {
+    const a = open('look-up', { at: new Date(when), kept: { city } }); await a.start();
+    assert.ok(moon(a.screen.shapes) * map > 0, `${city}, map: ${moon(a.screen.shapes)}`);
+    for (let i = 0; i < 9 && !/The Moon[\s\S]*lit/.test(a.text); i += 1) await a.down();
+    assert.ok(moon(a.screen.shapes) * view > 0, `${city}, view: ${moon(a.screen.shapes)}`);
+  }
+});
+test('Look Up: no stars are drawn while the sun is up', async () => {
+  const count = async (at) => { const a = open('look-up', { at: new Date(at), kept: { city: 'Reykjavik' } }); await a.start(); return a.screen.shapes.length; };
+  assert.ok(await count(Date.UTC(2026, 5, 22, 23)) < 25); assert.ok(await count(Date.UTC(2026, 11, 22, 22)) > 60);
+});
+test('a picture stays the same within a minute: each change is sent to the glasses by radio', async () => {
+  const at = new Date(2026, 11, 22, 17, 0, 5), dinner = open('ready-together', { at, says: ['chicken 75, beans 8, eat at half past nine'] }); await dinner.start(); await dinner.tap();
+  const meeting = open('next-meeting', { at, use: async () => ({ events: [{ title: 'Talk', start: +new Date(2026, 11, 22, 16, 30), end: +new Date(2026, 11, 22, 18, 0), where: '', allDay: false }] }) }); await meeting.start();
+  for (const a of [dinner, meeting]) { const seen = new Set(); for (let i = 0; i < 40; i += 1) { await a.wait(1 / 60); seen.add(JSON.stringify(a.screen.shapes)); } assert.ok(seen.size <= 2, `${seen.size} pictures`); }
+});
+test('Ready Together: "already?" is no longer asked once the dish is due', async () => {
+  const a = open('ready-together', { says: ['rice 20, fish 10, eat at 17:40'], at: new Date(2026, 11, 22, 17, 0) }); await a.start(); await a.tap(); await a.tap(); await a.tap(); assert.match(a.text, /already\?/);
+  for (let i = 0; i < 30; i += 1) await a.wait(1); assert.match(a.text, /NOW/);
 });

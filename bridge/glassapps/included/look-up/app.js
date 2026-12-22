@@ -172,7 +172,7 @@ function build(t) {
   const miss = wanted && !up.some((b) => b.id === wanted) ? first(when, (x) => look(wanted, x, place).high > 4) : 0;
   if (miss) intro.splice(chosen ? 1 : 0, 0, say(w.notUp, { n: w.names[wanted], t: clock(miss) }));
   const later = when > t ? ` ${say(w.at, { t: clock(when) })}` : '';
-  seenAt = when; sight = { up, stars: s.stars, all: mapAt(when) };
+  seenAt = when; sight = { up, stars: s.stars, sun: look('sun', when, place), all: mapAt(when) };
   cards = [{ body: intro }, ...[...up, ...s.stars].map((b) => {
     const close = s.bodies.filter((o) => o.id !== b.id && o.high > 0 && (o.id !== 'moon' || s.moon) && b.id !== 'star' && apart(o, b) < 7)[0];
     const about = b.id === 'moon' ? `${w.phase[phaseOf(b.young)]}${zh ? '，' : ', '}${say(w.lit, { n: b.lit })}` : b.id === 'star' ? (zh ? b.zh : b.en) : w.tell[b.id];
@@ -184,6 +184,7 @@ const T = (text, x, y, size = 22, more = {}) => ({ text: String(text), at: [x, y
 const put = (g, { top, body, bottom }, shapes) => (g.draw ? g.draw({ shapes, bottom, words: [top, ...[body].flat()].filter((l) => l.trim()).join('\n') }) : g.show({ top, body, bottom }));
 /** Every star of the map and every line, as height and direction at this moment. */
 function mapAt(t) {
+  if (look('sun', t, place).high > -5) return { stars: [], figures: [] };   // too light for them
   const shift = 0.0000128 * daysAt(t) * 1.2, put1 = ([ra, dec]) => seen({ ra: ra + shift, dec }, t, place);
   return { stars: MAP.map(([ra, dec, mag]) => ({ ...put1([ra, dec]), mag })), figures: FIGURES.map((f) => ({ ...f, lines: f.lines.map((l) => l.map(put1)) })) };
 }
@@ -194,13 +195,16 @@ function strokes(lines, at, line = 4) {
   for (const l of lines) { let run = []; for (const p of [...l, null]) { const xy = p && at(p); if (xy) run.push(...xy.map((n) => Math.round(n))); else { if (run.length >= 4) out.push({ path: run, line, width: 1.5 }); run = []; } } }
   return out;
 }
-function body(b, x, y, big = 1) {
+/** A direction in the sky as an arrow: east, north, up. */
+const arrow = (p) => [cos(p.high) * sin(p.wind), cos(p.high) * cos(p.wind), sin(p.high)];
+function body(b, x, y, big = 1, at = null) {
   if (b.id === 'moon') {
-    // the lit side as it is: growing on the right, seen from the north
-    const r = 11 * big, k = Math.cos(b.young * R), grows = (b.young < 180) === (place.lat >= 0), edge = [];
-    for (let a = 0; a <= 180; a += 15) edge.push(x + (grows ? 1 : -1) * r * sin(a), y - r * cos(a));
-    for (let a = 180; a >= 0; a -= 15) edge.push(x + (grows ? 1 : -1) * r * k * sin(a), y - r * cos(a));
-    return [{ circle: [x, y, r], fill: 2, line: 6, width: 1 }, { area: edge.map((n) => Math.round(n * 10) / 10), fill: 15 }];
+    // the lit side looks at the sun, wherever that is in this picture
+    const r = 11 * big, k = Math.cos(b.young * R), edge = [], m = arrow(b), s = arrow(sight.sun), along = m[0] * s[0] + m[1] * s[1] + m[2] * s[2], step = m.map((n, i) => n + 0.02 * (s[i] - along * n) / Math.sqrt(1 - along * along || 1)), size = Math.hypot(...step);
+    const to = at?.({ high: Math.asin(step[2] / size) / R, wind: turn(atan2(step[0], step[1])) }) ?? [x + 1, y];
+    for (let a = 0; a <= 180; a += 15) edge.push(r * sin(a), -r * cos(a));
+    for (let a = 180; a >= 0; a -= 15) edge.push(r * k * sin(a), -r * cos(a));
+    return [{ circle: [x, y, r], fill: 2, line: 6, width: 1 }, { group: [{ area: edge.map((n) => Math.round(n * 10) / 10), fill: 15 }], at: [x, y], turn: Math.round(atan2(to[1] - y, to[0] - x)) }];
   }
   const r = (b.mag < -3 ? 6 : b.mag < -1 ? 5 : 4) * big;
   return [...(b.id === 'saturn' ? [{ path: [x - r * 2, y + r * 0.8, x + r * 2, y - r * 0.8], line: 12, width: 2 }] : []), { circle: [x, y, r], fill: 15 }, ...(b.mag < -1 ? [0, 90, 180, 270].map((a) => ({ path: [x + sin(a) * (r + 3), y + cos(a) * (r + 3), x + sin(a) * (r + 8), y + cos(a) * (r + 8)], line: 9, width: 2 })) : [])];
@@ -211,7 +215,8 @@ function dome() {
   const [n, e, s1, w1] = zh ? ['北', '东', '南', '西'] : ['N', 'E', 'S', 'W'], out = [{ circle: [cx, cy, r], line: 7, width: 2 }];
   for (const f of sight.all.figures) out.push(...strokes(f.lines, at, 3));
   for (const p of sight.all.stars) { const xy = at(p); if (xy && p.mag < 3.2) out.push(dot(...xy, p.mag, 13)); }
-  for (const b of sight.up) { const [x, y] = at(b); out.push(...body(b, x, y, 0.85)); }
+  if (sight.sun.high > 0) { const [x, y] = at(sight.sun).map(Math.round); out.push({ circle: [x, y, 15], fill: 0 }, { icon: 'sun', at: [x, y], size: 26 }); }
+  for (const b of sight.up) { const [x, y] = at(b); out.push(...body(b, x, y, 0.85, at)); }
   [[n, cx, cy - r], [e, cx - r, cy], [s1, cx, cy + r], [w1, cx + r, cy]].forEach(([t, x, y]) => out.push({ circle: [x, y, 13], fill: 0 }, T(t, x, y, 20, { align: 'center', bold: true, light: 11 })));
   return out;
 }
@@ -242,9 +247,9 @@ function view(b) {
     taken.push(...line.map(([x, y]) => [x, y + 10, 26, 14])); out.push({ area: [...ground, ground.at(-2), 420, ground[0], 420], fill: 1 }, { path: ground, line: 9, width: 2 });
     (zh ? ['北', '东北', '东', '东南', '南', '西南', '西', '西北'] : ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']).forEach((t, i) => { const xy = at({ wind: i * 45, high: 0 }); if (xy && xy[0] > 16 && xy[0] < 560 && xy[1] < high - 24) out.push(T(t, Math.round(xy[0]), Math.round(xy[1]) + 13, 18, { align: 'center', bold: true, light: 12 })); });
   }
-  for (const o of sight.up) if (o.id !== b.id) { const xy = at(o); if (xy && xy[1] < high) { out.push(...body(o, ...xy, 0.9)); taken.push([...xy, 10, 8]); names.unshift([nameOf(o), xy[0], xy[1] - 22, 11]); } }
+  for (const o of sight.up) if (o.id !== b.id) { const xy = at(o); if (xy && xy[1] < high) { out.push(...body(o, ...xy, 0.9, at)); taken.push([...xy, 10, 8]); names.unshift([nameOf(o), xy[0], xy[1] - 22, 11]); } }
   for (const [text, x, y, l = 6] of names) name(text, x, y, l);
-  if (b.id !== 'star') out.push(...body(b, x0, y0, 1.3)); else out.push({ circle: [x0, y0, 5.5], fill: 15 });
+  if (b.id !== 'star') out.push(...body(b, x0, y0, 1.3, at)); else out.push({ circle: [x0, y0, 5.5], fill: 15 });
   out.push(...[45, 135, 225, 315].map((a) => ({ arc: [x0, y0, 27, a - 24, a + 24], line: 15, width: 2 })));
   return [...out, { box: [-2, high, 580, 260], fill: 0 }];
 }
@@ -257,7 +262,7 @@ function picture() {
     return [{ path: [20, 232, 250, 232], line: 9, width: 2 }, ...[[204, 14], [148, 9], [92, 5]].flatMap(([y, l], i) => [fist(y, l), ...folds(y, l), T(`${(i + 1) * 10}°`, 212, y, 22, { light: l })]), { icon: 'star', at: [134, 34], size: 30 }, T(c.body[0], 292, 50, 24, { bold: true, room: 276, lines: 2 }), T(w.fist, 292, 124, 22, { light: 12, room: 276, lines: 3 }), T(w.clouds, 292, 208, 20, { light: 8, room: 276, lines: 3 })];
   }
   const [head, ...rest] = c.body.filter(Boolean);
-  return [...dome(), T(abroad() ? (seenAt - seenNow < MIN ? w.nowWord : clock(seenAt)) : hour(seenAt), 270, 40, abroad() ? 34 : 52, { bold: true, room: 190 }), T(zh ? place.cn : place.en, 566, 46, 22, { align: 'right', light: 9, room: 150 }), T(chosen ? rest[0] ?? head : head, 270, 116, 24, { bold: true, room: 296, lines: 3 }), T((chosen ? rest.slice(1) : rest).join(' '), 270, 200, 20, { light: 9, room: 296, lines: 4 })];
+  return [...dome(), T(abroad() ? (seenAt - seenNow < MIN ? w.nowWord : clock(seenAt)) : hour(seenAt), 270, 40, abroad() ? (zh ? 25 : 34) : 52, { bold: true, room: 190 }), T(zh ? place.cn : place.en, 566, 46, 22, { align: 'right', light: 9, room: 150 }), T(chosen ? rest[0] ?? head : head, 270, 116, 24, { bold: true, room: 296, lines: 3 }), T((chosen ? rest.slice(1) : rest).map((l) => (/[.。！!]$/.test(l) ? l : `${l}${zh ? '。' : '.'}`)).join(zh ? '' : ' '), 270, 200, 20, { light: 9, room: 296, lines: 4 })];
 }
 const dark1 = () => [...[[60, 40, 3], [150, 90, 2], [250, 34, 4], [356, 70, 2], [446, 30, 3], [530, 84, 2], [98, 118, 2], [488, 128, 3]].map(([x, y, r]) => ({ circle: [x, y, r], fill: 9 })), { path: [150, 90, 250, 34, 356, 70, 446, 30], line: 4, width: 1.5 }, { icon: 'moon', at: [288, 92], size: 72, light: 13 }];
 function draw(g) {
