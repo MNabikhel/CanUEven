@@ -783,6 +783,11 @@ test('midnight splits the day, and yesterday can be looked at', async () => {
   await choose(a, /Earlier/); assert.match(a.text, /^Yesterday: 40 min\nWebsite: 40 min/); assert.equal(a.screen.bottom, 'Tap: back'); await a.tap(); assert.match(a.text, /STOPPED at 0:30/);
   const b = open(ID, { at: day(25, 9), kept: a.kept }); await b.start(); assert.match(b.text, /^Website: 0 min\nSTOPPED\n/); await choose(b, /Earlier/); assert.match(b.text, /^Wed 23: 30 min/, 'the last day with time in it, not an empty yesterday'); assert.equal(b.screen.bottom, 'Tap: back   Down: earlier'); await b.down(); assert.match(b.text, /^Tue 22: 40 min/); assert.doesNotMatch(b.screen.bottom, /Down/);
 });
+test('midnight takes the only earlier day away while it is looked at: back to the bars, and in the menu the frame stays on a row', async () => {
+  const kept = () => { const k = three(); k.work.days = { '2026-11-24': { p1: 40 * MIN } }; return k; };
+  const a = open(ID, { at: day(22, 23, 59), kept: kept() }); await a.start(); await choose(a, /Earlier/); assert.match(a.text, /40 min/); await a.wait(2); assert.match(a.text, /^Website: 0 min/); await a.up(); assert.doesNotMatch(a.text, /Earlier/);
+  const b = open(ID, { at: day(22, 23, 59), kept: kept() }); await b.start(); await b.up(); await b.up(); assert.match(b.text, /> Back/); await b.wait(2); assert.match(b.text, /> Back/); assert.doesNotMatch(b.text, /Earlier/);
+});
 test('after three hours without a touch it asks, and counts only what the answer says', async () => {
   const begin = async () => { const a = open(ID, { at: day(22, 9), kept: three() }); await a.start(); await a.tap(); return a.kept; };
   const a = open(ID, { at: day(22, 11, 50), kept: await begin() }); await a.start(); assert.match(a.text, /^Website: 2 h 50/, 'not yet');

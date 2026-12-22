@@ -14,7 +14,7 @@ const WORDS = {
     full: '已有40个承诺，请先完成一个。', remind: '今天：{t}', others: '，还有{n}件', week: ['周日', '周一', '周二', '周三', '周四', '周五', '周六'], months: [], stampKept: '已记下', stampSent: '已加入', stampDone: '做到了',
   },
 };
-let w, zh, items = [], at = 0, view = 'list', one = null, pick = 0, moving = false, message = '', busy = false, connected = false, flash = null;      // connected: there is a to-do list. flash: { one, text }, the stamp on a card for two seconds
+let w, zh, items = [], at = 0, view = 'list', one = null, pick = 0, moving = false, message = '', busy = false, ended = 0, connected = false, flash = null;      // connected: there is a to-do list. flash: { one, text }, the stamp on a card for two seconds
 const say = (s, o) => s.replace(/\{(\w)\}/g, (_, k) => o[k]);
 const two = (n) => String(n).padStart(2, '0');
 
@@ -209,9 +209,10 @@ app({
       if (what === 'list') return toList(g);
       if (what === 'back') toRows();
       if (what === 'day') { moving = true; view = 'check'; }
-      if (what === 'done' || what === 'drop') { items = items.filter((i) => i !== one); view = what === 'done' ? 'done' : 'gone'; draw(g); return keep(g); }
+      if (what === 'done' || what === 'drop') { items = items.filter((i) => i !== one); view = what === 'done' ? 'done' : 'gone'; ended = +g.now(); draw(g); return keep(g); }
       return draw(g);
     }
+    if ((view === 'done' || view === 'gone') && Math.abs(g.now() - ended) < 700) return draw(g);      // one tap too many: the way back stays
     if (view === 'done' || view === 'gone' || (view === 'message' && message !== w.deaf)) { toRows(); return draw(g); }
     if (at && view === 'list') { one = items[at - 1]; view = 'more'; pick = 0; flash = null; askList(g); return draw(g); }
     if (items.length >= 40) { message = w.full; view = 'message'; return draw(g); }

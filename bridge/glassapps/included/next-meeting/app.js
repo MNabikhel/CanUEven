@@ -181,7 +181,7 @@ async function hear(g, e) {
   try { text = String(await g.listen(w.hint + (last ? w.hintGone : '')) ?? '').trim().replace(/[.。]$/, '').slice(0, 160); } catch (error) { failed = error; } finally { busy = false; }
   if (failed && !pending) throw failed;
   if (!text) deaf = pending ? '' : w.deaf;                                 // what was heard before is still there
-  else if (/^(forget (it|that)|delete (it|that)|忘掉|删掉|刪掉)[!！]?$/i.test(text)) { pending = last ? { e, text: last.text, gone: true } : null; deaf = last ? '' : w.noNote; } else { pending = { e, text }; deaf = ''; }
+  else if (/^((forget|delete|remove|erase)( (it|that|(this|the|that) note))?|(把(它|这一?句|這一?句))?(忘掉|删掉|刪掉|删除|刪除)(它|这一?句|這一?句)?)[!！]?$/i.test(text)) { pending = last ? { e, text: last.text, gone: true } : null; deaf = last ? '' : w.noNote; } else { pending = { e, text }; deaf = ''; }
   return draw(g);
 }
 /** A swipe on what was heard: say it again, or leave the note that was to be deleted. */

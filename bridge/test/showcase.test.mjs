@@ -266,6 +266,10 @@ test('Next Meeting: a second note stays beside the first, a third lets the oldes
   await a.tap(); assert.match(a.hints.at(-1), /or "delete it"/); assert.match(a.text, /delete this note\?\n"three"\nTap: delete {3}Swipe: leave it/); await a.down(); assert.deepEqual(said(a), [['three', 'two']]); await a.tap(); await a.tap(); assert.deepEqual(said(a), [['two']]);
   const [key] = Object.keys(a.kept.notes), old = open('next-meeting', { use, kept: { notes: { [key]: { text: 'Tom waits', on: T(9), about: 'x' } } }, says: ['ask Tom'] }); await old.start(); assert.match(old.text, /LAST TIME: "Tom waits"/); await old.tap(); await old.tap(); assert.deepEqual(said(old), [['ask Tom', 'Tom waits']]);
   const none = open('next-meeting', { use, says: ['delete it'] }); await none.start(); await none.tap(); assert.match(none.text, /There is no note/); await none.down(); assert.match(none.text, /Budget/);
+  for (const [lang, words] of [['en', ['Delete.', 'Remove it', 'delete the note', 'Delete this note!']], ['zh', ['删除', '删除它。', '把它删掉', '删掉这一句']], ['zh-Hant', ['刪除', '刪掉它']]]) for (const word of words) {
+    const b = open('next-meeting', { lang, use, kept: { notes: { [key]: [{ text: 'Tom waits', on: T(9), about: 'x' }] } }, says: [word] }); await b.start(); await b.tap(); assert.match(b.text, /\?|？/, word); assert.match(b.text, /"Tom waits"/, word);
+  }
+  const line = open('next-meeting', { use, kept: a.kept, says: ['delete the old slides'] }); await line.start(); await line.tap(); assert.match(line.text, /"delete the old slides"\nTap: keep/, 'a note that only begins like it');
 });
 test('Next Meeting leaves the meetings of today on the first screen, each until it starts, and looks nothing up for it', async () => {
   const a = open('next-meeting', { hour12: true, use: asCalendar([event('Team lunch', T(16), T(18)), event('Coffee with Priya', T(18, 30), T(19)), event('A dinner with a name that is much too long for a line', T(20), T(21)), event('Dentist', T(33), T(34))]) });
@@ -356,6 +360,13 @@ test('Promises: one that is kept can still be moved and deleted, and what was de
   const had = structuredClone(a.kept.items); await a.tap(); await a.many('up', 2); assert.match(a.text, /> Delete it/); await a.tap(); assert.equal(a.kept.items.length, 0); assert.equal(a.reminders.length, 0); assert.match(a.text, /^Deleted\nSend the budget\nTap: my list {3}Down: bring it back/);
   await a.down(); assert.deepEqual(a.kept.items, had); assert.equal(a.reminders.length, 1); assert.match(a.text, /> Send the budget/);
   await a.tap(); await a.up(); assert.match(a.text, /> Back/); await a.tap(); assert.match(a.text, /> Send the budget/); assert.deepEqual(a.kept.items, had);
+});
+test('Promises: one tap too many right after "Done" or "Deleted" does not take the way back away', async () => {
+  for (const [ups, words] of [[0, /Done/], [2, /Deleted/]]) {
+    const a = open('promises', { says: ['send the budget by Friday'] }); await a.start(); await a.tap(); await a.tap(); await a.wait(1); await a.tap(); await a.many('up', ups);
+    await a.tap(); await a.tap(); assert.match(a.text, words); assert.match(a.text, /Down: /); await a.down(); assert.equal(a.kept.items.length, 1); assert.match(a.text, /> Send the budget/);
+    await a.tap(); await a.many('up', ups); await a.tap(); await a.wait(1 / 60); await a.tap(); assert.doesNotMatch(a.text, /Down: (bring|not)/, 'a tap a second later goes on');
+  }
 });
 test('Look Up: the lit side of the moon looks at the sun, on the map and in the view, north, south and at the equator', async () => {
   const moon = (shapes) => { const i = shapes.findIndex((s, k) => s.circle && s.fill === 2 && shapes[k + 1]?.group); return i < 0 ? null : Math.cos((shapes[i + 1].turn * Math.PI) / 180); };

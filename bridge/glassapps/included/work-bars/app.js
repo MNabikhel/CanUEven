@@ -39,7 +39,7 @@ const MIN = 60000, HOUR = 60 * MIN, MOST = 6, DAYS = 28;
 const LONG = 3 * HOUR, NIGHT = 8 * HOUR, CAP = 12 * HOUR;   // without a touch: when it asks, when "until now" is no longer the first guess, and the most it ever offers
 const LEFT = 16, WIDE = 544, BAR = 426;                      // where every bar begins, how wide a row is, and how long a bar can get: the times stand beside it
 
-let w, lang, screen = 'bars', busy = false, shown = '', note = '', row = 0, options = [], naming = false, ends = [], at = 0, moved = false;
+let w, lang, screen = 'bars', busy = false, shown = '', note = '', row = 0, rows = 0, options = [], naming = false, ends = [], at = 0, moved = false;
 // k, all that is kept. projects: [{ id, name, off }]; sel: the id the clock is for; since: when it began to count, 0 while it
 // stands; seen: the last touch; last: the latest time read while it counts;
 // stopped: when it stopped; days: { '2026-12-22': { id: milliseconds } }
@@ -258,7 +258,10 @@ function pickScreen() {
 /** [number in w.more, its words]: Earlier days only when there are some. */
 const moreItems = (now) => w.more.map((t, i) => [i, say(t, { p: chosen().name })]).filter(([i]) => i !== 1 || past(now).length);
 function moreScreen(g) {
-  const some = moreItems(ms(g)), items = some.map(([, t]) => t), icons = some.map(([i]) => ['speech', 'calendar', 'right', 'cross', 'left'][i]), shapes = [{ box: [16, 11 + row * 47, 544, 45], round: 10, line: 14, width: 2.5 }];
+  const some = moreItems(ms(g)), items = some.map(([, t]) => t);
+  if (row) row += items.length - rows;                       // midnight took Earlier days away, or brought it: the frame stays on its words
+  rows = items.length;
+  const icons = some.map(([i]) => ['speech', 'calendar', 'right', 'cross', 'left'][i]), shapes = [{ box: [16, 11 + row * 47, 544, 45], round: 10, line: 14, width: 2.5 }];
   items.forEach((t, i) => shapes.push({ icon: icons[i], at: [44, 33.5 + i * 47], size: 24, light: i === row ? 15 : 8 }, text(t, 74, 33.5 + i * 47, 26, { bold: i === row, light: i === row ? 15 : 9, room: 470, lines: 1 })));
   return { shapes, bottom: w.keysMore, words: inLines(items.map((t, i) => (i === row ? `> ${t}` : t))) };
 }
@@ -284,6 +287,7 @@ function dayScreen(g) {
   return { shapes, bottom: days.length < 2 ? w.keysOnly : at === 0 ? w.keysFirst : at === days.length - 1 ? w.keysLast : w.keysDay, words: inLines([`${name}: ${list.length ? long(sum) : w.nothing}`, ...list.map((p) => `${short(p.name, 26)}: ${long(p.time)}`)]) };
 }
 function draw(g) {
+  if (screen === 'day' && !past(ms(g)).length) screen = 'bars';            // midnight: the only earlier day is too old now
   const picture = { bars: barsScreen, say: sayScreen, pick: pickScreen, more: moreScreen, off: offScreen, late: lateScreen, day: dayScreen }[screen](g), key = JSON.stringify(picture);
   if (key !== shown) { shown = key; g.draw(picture); }       // most seconds change nothing
 }
