@@ -169,6 +169,14 @@ export const SAYINGS = [
     },
   },
   {
+    id: 'shape', group: 'learn', by: 'shape', needs: 'no workiq',
+    words: {
+      en: { title: 'See how something works', about: 'A picture that grows: how it works, its stages, its history. The AI writes it and can be wrong.', say: ['How does rain form?', 'What are the stages of buying a house?', 'The life cycle of a butterfly'] },
+      zh: { title: '看懂一件事', about: '一张会长大的图：怎么工作、有哪些阶段、有什么历史。由 AI 编写，可能有错。', say: ['雨是怎么形成的？', '买房有哪些步骤？', '柏林的历史'] },
+      'zh-Hant': { title: '看懂一件事', about: '一張會長大的圖：怎麼工作、有哪些階段、有什麼歷史。由 AI 編寫，可能有錯。', say: ['雨是怎麼形成的？', '買房有哪些步驟？', '柏林的歷史'] },
+    },
+  },
+  {
     id: 'drawn', group: 'learn', by: 'drawn',
     words: {
       en: { title: 'See it large, or as bars', about: 'Chinese characters stroke by stroke, numbers side by side, a big clock.', say: ['How do you write thank you in Chinese?', 'Compare calories of rice and bread', 'Show the clock'] },

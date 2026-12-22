@@ -32,6 +32,8 @@
 //                     "do/name". fn(ctx, { query, body }) answers an object, sent as JSON.
 //   pc                the same, only for CanUEven's own screens on this computer. fn.most: how many
 //                     bytes it takes, when that is more than 2 MB (a file the owner adds)
+//   comesNext(text, about)  a new question has come in, before anything is done with it (text can be '', about: what is
+//                     on the display): what still writes for an earlier one ends. May be left out.
 //   forget(why)       the conversation is forgotten: forget what the feature holds in memory about it. why: 'idle' (its
 //                     time ran out, at once with FORGET_AFTER_MIN=0), 'new' (a new conversation), 'everything' or
 //                     'settings' (another model, Work IQ). What the page is about to fetch, or a tap is to confirm,
@@ -54,7 +56,8 @@
 //                     the idle time again, which keepInTalk and stay do;
 //                     answers its text. enough(sofar): true stops it early, a small model rambles on.
 //                     picture: a data: address that goes with the first message, never to a cloud
-//                     service. show: true lets the phone show the answer while it is written.
+//                     service. show: true lets the phone show the answer while it is written;
+//                     show(sofar) says which words of it, '' for none yet.
 //                     unless: an AbortSignal that calls it off, also while it waits for its turn
 //                     asIs: true leaves out the note "answer in Chinese" and keeps the characters as written
 //                     whole: true answers '' when the length limit cut the reply off, not half of it
@@ -63,6 +66,7 @@
 //   script(text)      Chinese text in the characters chosen in Settings
 //   talk()            the conversation so far, a copy: [{ role, content }]
 //   keepInTalk(q, a, seen)  makes a question and its answer part of the conversation, unless that was forgotten since.
+//                     Answers a function that puts more words in the answer's place while it is still being written
 //                     seen: { id, turn, note } of an answer from a picture (photo.mjs), so that "tell me more" looks again
 //   aside             true when the last thing answered is not in the conversation (a list, a timer)
 //   features          FEATURES, for the one that lists what can be said
@@ -79,6 +83,7 @@ import builder from './builder.mjs';
 import touch from './touch.mjs';
 import basics from './basics.mjs';
 import drawn from './drawn.mjs';
+import shape, { aboutShape } from './shape.mjs';
 import captions from './captions.mjs';
 import steps, { aboutStep } from './steps.mjs';
 import stage from './stage.mjs';
@@ -104,6 +109,7 @@ export const FEATURES = [
   connectedTodos,                          // before basics: "add milk to my to-do list" is for the list the owner connected, when there is one
   basics,
   drawn,
+  shape,                                   // "how does rain form" as a picture; with a tool on the display it is a question about that
   glassapps,
   captions,
   stage,
@@ -117,6 +123,7 @@ export const FEATURES = [
   hears,                                   // after kept: only what none of the others wants goes to an app that listens for it
   lostReminder,                            // after kept, which has "remind me that ..."; before the AI, which would say that it is done
   aboutStep,                               // after all of them: whatever else is asked while a step is on the display
+  aboutShape,
   photo,                                   // it says last: true, with a picture held it wants every question
   speech,
   shortcut,                                // no sentences: a button on Home and in Settings

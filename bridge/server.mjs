@@ -213,7 +213,7 @@ let forgotten = 0;
 // tool on the page holds (a practice talk, steps, a quiz) comes back with the mark it was made under, and with
 // an old one it goes to no model: it can be from the time Work IQ was on (settingsChanged in features/said.mjs).
 let since = crypto.randomUUID();
-const COMES_BACK = ['practice', 'steps', 'quiz'];                       // the tools whose words the page sends back for a model
+const COMES_BACK = ['practice', 'steps', 'quiz', 'shape'];              // the tools whose words the page sends back for a model
 // Timers stand still while the computer sleeps, so the clock is looked at too, when a request comes
 // in (forgetAt; 0 while something is being answered). heldUntil: a picture waits at least so long for
 // its question. answering: how many answers are being written; the idle time starts after the last.
@@ -416,19 +416,21 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
     keepInTalk(q, a, seen = null) {
       kept = true;
       aside = false;
+      const answered = { role: 'assistant', content: a, turn, seen };
       inTurn(async () => {
         if (cameIn !== forgotten) return;
-        history.push({ role: 'user', content: q, turn }, { role: 'assistant', content: a, turn, seen });
+        history.push({ role: 'user', content: q, turn }, answered);
         while (history.length > 10) history.shift();
         lastUsed = Date.now(); idleFrom(now.forgetAfterMs);
       });
+      return (a2) => { answered.content = a2; };                            // the rest of an answer that is still being written
     },
     stay(atLeast = 0) { lastUsed = Date.now(); heldUntil = Math.max(heldUntil, Date.now() + atLeast); idleFrom(now.forgetAfterMs); },
     folder: paths.kept, appsFolder: paths.apps,
     hear: (pcm, languages) => hearIn(pcm, languages, cancel),
     later: (more = {}) => featureContext({ text, typed, encrypted, here, hour12, ...more }),       // the same, with the settings as they are then, and not over when this request is
     hears: async (pcm) => (hasSpeech(pcm).speech ? cleanTranscript(await transcribe(pcm)) : ''),
-    write: ({ system, want, enough = () => false, most = 2000, history: before = [], picture = '', show = false, unless = null, asIs = false, whole = false }) => inTurn(async () => {
+    write: ({ system, want, enough = () => false, most = 2000, history: before = [], picture = '', show = false, unless = null, asIs = false, whole = false, ranOut = null }) => inTurn(async () => {
       // the settings can have changed while it waited: nothing goes to a service on the internet that is no longer chosen.
       // The model of now takes over when it is nearer; what was asked of a near one never moves to the internet.
       notElsewhere(cameWith, zh);
@@ -448,7 +450,7 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
         ({ message, refused } = await use.provider.ask({
           system, history: messages, think: false, most, needs: 1,
           cancel: AbortSignal.any([off, stop.signal]),
-          onProgress: ({ answer }) => { sofar = answer || ''; if (enough(sofar)) stop.abort(); else if (show && sofar) progress?.({ thinking: '', answer: scriptNow(sofar, chinese) }); },
+          onProgress: ({ answer }) => { sofar = answer || ''; if (enough(sofar)) stop.abort(); else { const seen = typeof show === 'function' ? show(sofar) : show ? sofar : ''; if (seen) progress?.({ thinking: '', answer: scriptNow(seen, chinese) }); } },
         }));
         if (refused) throw new Error('Claude declined to answer that.');   // the note about it is no list, translation or line of a talk
         stopped = message?.stopped;
@@ -458,6 +460,7 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
         if (!cut && (!stop.signal.aborted || off.aborted)) throw e;   // stopped here on purpose: everything needed has arrived
         content = cut ? `${sofar}...` : sofar.slice(0, sofar.lastIndexOf('\n') + 1);           // without the line it was in the middle of
       } finally { endAnswer(); }
+      if (stopped === 'length') ranOut?.();                              // the longest length allowed: the end is missing
       if (whole && stopped === 'length') return '';
       const { answer: said } = splitReply(content, '', { tidy: false });
       return asIs ? said : inChosenScript(said, chinese);
@@ -1620,12 +1623,13 @@ async function api(req, res, route, query) {
     if (gone.signal.aborted) return res.end();                           // stopped before the words were known: nothing is started
     notElsewhere(cameWith, isChinese(text));
     const tools = fromTools(req.headers['x-tools']);
+    for (const f of FEATURES) f.comesNext?.(text ?? '', route === 'ask-again' || misheard ? null : tools.about);   // what still writes for an earlier question makes way
     // "shorter" said to an open app, or "no, about birds" as the answer to its question, is for the app and not for the last answer
     const forApp = route !== 'ask-again' && ((maker.answering() && answerKind(text) !== 'other') || Boolean(changeFor(text, { names: maker.names(), current: maker.current().id, open: maker.current().open })));
     if (route !== 'ask-again' && !forApp) {
       const last = Date.now() - lastUsed <= cfg.forgetAfterMs ? lastAsked : null;
       let said = spokenAgain(text);
-      if (onStep(tools.about) && AGAIN.includes(said)) said = null;        // "continue", "shorter": for the step on the display (aboutStep), not an older answer
+      if ((onStep(tools.about) || tools.about?.kind === 'shape') && AGAIN.includes(said)) said = null;        // "continue", "shorter": for the step or the picture on the display (aboutStep, aboutShape), not an older answer
       if (said === 'wrong') {
         if (last) await dropTurn(last.turn);
         const started = last?.timers;                                     // it must not ring for something that was never said
