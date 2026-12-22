@@ -145,7 +145,7 @@ test('any touch in any order: every touch that is offered changes the picture, a
 });
 test('it stays still between two minutes, and runs in the real box in three languages', async () => {
   const a = await running('report, mails'), n = a.drawn.length; await a.many('tick', 50); assert.ok(a.drawn.length - n <= 1, 'one picture a minute');
-  assert.ok(codeOf(ID).length < 40000);
+  assert.ok(codeOf(ID).length < 47000);                                  // the box takes 60,000; the numbers all apps for work share are 5,000 of them
   for (const [lang, said] of [['en', 'write the report, answer mails and call Sam'], ['zh', '写报告，回邮件，再给小李打电话'], ['zh-Hant', '寫報告，回郵件，再給小李打電話']]) {
     const r = await tryApp({ code: codeOf(ID), about: aboutOf(ID), lang, steps: [{ say: said }, 'tap', 'down', 'down', 'tap', 'up', 'up', 'tap', { wait: 3000 }, 'up', 'tap', 'up', 'down', 'down', 'up', 'up', 'tap', 'up', 'tap', 'tap', 'tap'], answers: { listen: '' } });
     assert.deepEqual([r.error, r.warnings], ['', []], lang); assert.ok(r.screens.length > 12 && r.screens.every((s) => s.shapes && s.pages === 1));
