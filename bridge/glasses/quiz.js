@@ -25,7 +25,7 @@ const mixed = (questions) => shuffle(questions).map((q) => { const order = shuff
 export default {
   kind: 'quiz',
   create({ open, leave, post, redraw }) {
-    let quiz = null;
+    let quiz = null, before = null;         // before: as it was when it was last tapped
     const w = () => inLanguage(WORDS, quiz.lang);
     const over = () => quiz.n >= quiz.questions.length;
     const begin = (questions) => Object.assign(quiz, { questions, n: 0, at: 0, answered: false, score: 0, missed: [], menu: null, note: '' });
@@ -68,12 +68,14 @@ export default {
       },
       screen: () => spaced(screen()),
       tap() {
+        before = { ...quiz, missed: [...quiz.missed] };
         if (quiz.busy) return;
         if (quiz.menu) { quiz.menu.tap(); return; }
         if (!quiz.answered) { quiz.answered = true; if (quiz.at === quiz.questions[quiz.n].right) quiz.score++; else quiz.missed.push(quiz.questions[quiz.n]); return; }
         quiz.n++; quiz.at = 0; quiz.answered = false;
         if (over()) end();
       },
+      untap() { quiz = before; open(); },
       up: () => move(-1),
       down: () => move(1),
       keeps: () => (quiz ? quiz.title : ''),

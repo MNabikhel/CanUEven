@@ -507,14 +507,22 @@ const tools = makeTools({
   free: (by) => started && !listening && !starting && !busy && !closed && (!onSound || (by === 'timer' && tools.open === 'captions')),
   get: (name, limit) => call(`do/${name}`, {}, limit), post: (name, body, signal, limit) => call(`do/${name}`, { method: 'POST', signal, ...(body instanceof Uint8Array ? { headers: { 'Content-Type': 'application/octet-stream' }, body }
     : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}) }) }, limit),
-  ask: (text) => askText(text), hear, deaf, voice: () => glasses, sheet: (what) => sheet(what),
-  again: () => glasses && first.again(), forgot: () => { $('q').value = ''; },
+  ask: (text) => askText(text), hear, deaf, voice: () => glasses, sheet: (what) => { sheet(what); typeBox(what?.page); },
+  again: () => glasses && first.again(), forgot: () => { $('q').value = ''; }, sure,
   photo: ({ note = '', url = '', held = Boolean(url), busy: sending = false }) => {   // what the phone shows about the picture (glasses/photo.js)
+    pictured = held;
     $('photo-note').textContent = note; markChinese($('photo-note'), note); $('photo-note').hidden = !note;
     $('photo-small').src = url || 'data:,'; $('photo-small').hidden = !url; $('photo-done').hidden = !held;
     $('photo-take').disabled = sending; $('photo-take').textContent = held ? 'Another picture' : 'Take or choose a picture';
   },
 });
+let pictured = false;                      // the computer holds a picture: questions are about it
+// The box says what typing does: while the interpreter is open it is translated, not asked.
+function typeBox([box, send] = ['Type a question', 'Ask']) {
+  $('q').placeholder = box; $('s').textContent = send;
+  $('q').setAttribute('aria-label', box === 'Type a question' ? 'Your question' : box);
+  markChinese($('q'), box); markChinese($('s'), send);
+}
 // Large letters to hold out to somebody (the interpreter).
 const sheet = makeSheet({ tap: () => toolDoes('tap'), typed: (text, side) => tools.typed(text, side) });
 $('photo-take').onclick = () => $('photo').click();
@@ -530,7 +538,7 @@ let onSound = null, hearGen = 0;
 let inFront = true;                        // false: another app or Even's menu has the glasses, so a tool must not start to listen
 const HEAR_START_MS = 10000;               // a start that has not answered by then is called off
 async function hear(gets) {
-  if (!glasses || listening || starting || closed || !inFront || offHead) return false;
+  if (!glasses || listening || starting || closed || !inFront || (offHead && !toldOff())) return false;
   const gen = ++hearGen;
   onSound = gets;
   const start = bridge.audioControl(true, AudioInputSource.Glasses).catch(() => false);
@@ -544,15 +552,20 @@ async function hear(gets) {
   const on = await Promise.race([start, new Promise((r) => { giveUp = setTimeout(() => r(null), HEAR_START_MS); })]);
   clearTimeout(giveUp);
   if (gen !== hearGen) return false;       // called off while it was starting
-  if (!on) deaf();                         // refused, or never answered: it may be on all the same
+  if (!on) deaf(); else st('Listening.', 'listening');   // refused, or never answered: it may be on all the same
   return Boolean(on);
 }
 function deaf() {
   if (!onSound) return;
   onSound = null; hearGen++;
+  if ($('st').textContent === 'Listening.') st('Ready.', 'ready');   // a reason that was just given stays
   if (!micWanted()) micOff();
 }
-const toolDoes = (what) => { touched = true; const done = tools[what](); toolButtons(); return done; };
+const toolDoes = (what) => {
+  touched = true;
+  if (['tap', 'hold', 'talk'].includes(what) && tools.listens && notWorn()) return true;
+  const done = tools[what](); toolButtons(); return done;
+};
 setInterval(() => { tools.tick(); toolButtons(); }, 1000);
 for (const what of ['up', 'tap', 'down', 'close']) $(`t-${what}`).onclick = () => { if (!toolDoes(what) && what === 'tap') toggle(); };   // a tap the tool leaves to the page asks
 
@@ -641,7 +654,7 @@ async function turn(route, init, { question = '', again = '', spoken = false, wh
     if (closed || openTool(r)) { /* closed, or a tool opened: it has drawn itself */ }
     else if (r.card || r.shown) {
       // one line for someone new, under a short answer; for the eyes only: a screen reader hears the answer
-      if (spoken && r.card && !r.again && !health?.workIq?.on) { const text = cardText(card), more = first.answered(text, { heard: r.heard, zh: mostlyChinese(r.heard), byHold }); card.tip = more.slice(text.length).trim(); }
+      if (spoken && r.card && !r.again && !health?.workIq?.on) { const text = cardText(card), more = first.answered(text, { heard: r.heard, zh: mostlyChinese(r.heard), byHold, picture: pictured }); card.tip = more.slice(text.length).trim(); }
       await showCard({ same: false });
       say(r.shown || typedIt || again ? r.reply : `Q: ${r.heard}\n\n${r.reply}`);
     } else {
@@ -667,6 +680,16 @@ function stopAsking() { next = ''; if (busy) asking?.abort(); }
 let next = '';
 
 let offHead = false, toldOffAt = -Infinity;   // the glasses said that nobody wears them; when the person was told
+const toldOff = () => performance.now() - toldOffAt <= 10000;
+/** Asked before a touch switches the microphone on: true when the person was told instead that the
+ *  glasses are not worn. Said once, then done: the glasses can be wrong about it. */
+function notWorn() {
+  if (!offHead || toldOff()) return false;
+  toldOffAt = performance.now();
+  const text = 'The glasses are not being worn. Tap once more to talk anyway.';
+  drawTool(text.replace('. ', '.\n')); st(text, 'not worn'); sheet.note(text);
+  return true;
+}
 const MAX_LISTEN_MS = 30000;               // the microphone never stays on longer than this
 const MAX_AUDIO_BYTES = 32000 * 30;        // 16 kHz, 16-bit, mono
 let listening = false, busy = false, bytes = 0, listenTimer = null;
@@ -760,24 +783,33 @@ const timeUp = async () => {
 // Even's own menu opens with a tap and then a hold. So a hold shortly after a tap never starts the
 // microphone, and it drops a recording that the tap began: the menu covers "Listening...".
 const MENU_MS = 1500, SHORT_MS = 400;
-let held = 0, holds = 0, letGoAt = 0, tappedAt = -Infinity, heldFrom = 0, byHold = false;
+let held = 0, holds = 0, letGoAt = 0, tappedAt = -Infinity, heldFrom = 0, byHold = false, menus = 0;
+/** What a tap does and cannot be taken back (words sent, a note deleted) waits here until that hold
+ *  can no longer follow. False when it did. A touch on the phone does not wait. */
+function sure() {
+  const before = menus, left = MENU_MS - (performance.now() - tappedAt);
+  return left <= 0 || sleep(left).then(() => before === menus);
+}
 async function holdStart() {
-  if (performance.now() - tappedAt < MENU_MS) { if (listening || starting) dropRecording().then(stopped); return; }
+  // what the tap did on a tool is taken back, and the tool does not listen under the menu
+  if (performance.now() - tappedAt < MENU_MS) { menus++; if (onSound) tools.rest(); tools.untap(); toolButtons(); }
+  if (performance.now() - tappedAt < MENU_MS) { if (listening || starting) { dropRecording(); stopped(); } return; }
   if (busy || listening || starting || onSound) return;   // a finger resting on the touchpad does not end a talk
   const mine = held = ++holds;
   if (closed) { closed = false; st('Ready.', 'ready'); }
+  if (toolDoes('hold')) { held = 0; return; }  // the interpreter: a turn there, not a question
   await toggle();
   if (!listening && held === mine) held = 0;   // it did not start, or was let go or stopped meanwhile
 }
 async function holdEnd() {
   letGoAt = performance.now();
-  if (!held) return;
+  if (!held) { if (onSound) { tools.letGo(); toolButtons(); } return; }
   held = 0;
   if (listening && performance.now() - heldFrom >= SHORT_MS) { first.used('hold'); return toggle(); }
   // let go before the microphone was on, or straight after: no words fit in that, so nothing is sent
   if (!starting && !listening) return;
-  await dropRecording();
-  if (listening || busy) return;
+  dropRecording();                         // not waited for, see stopped()
+  if (busy) return;
   await show('That was too short.\nHold the touchpad, speak, then let go.\nOr tap, speak, and tap again.'); st('That was too short. Hold the touchpad, speak, then let go.', 'let go too soon');
 }
 
@@ -787,11 +819,7 @@ async function toggle() {
   if (starting) return;
   if (!glasses) return st('Voice needs the glasses or the simulator. Type a question instead.');
   if (!listening) {
-    if (offHead && performance.now() - toldOffAt > 10000) {      // said once, then done: the glasses can be wrong about it
-      toldOffAt = performance.now();
-      await show('The glasses are not being worn.\nTap once more to talk anyway.');
-      return st('The glasses are not being worn. Tap once more to talk anyway.', 'not worn');
-    }
+    if (notWorn()) return;
     endTool();
     bytes = 0; words = '';
     const gen = micGen, askedAt = Date.now(), askedTick = performance.now();
@@ -969,6 +997,12 @@ function answerButtons() {
 }
 for (const [id, does] of [['a-more', () => 'more'], ['a-shorter', () => 'shorter'], ['a-simply', () => 'simply'], ['a-other', () => (menuChinese ? 'english' : 'mandarin')], ['a-wrong', () => 'wrong'], ['a-new', () => 'new']]) $(id).onclick = () => menu(does());
 
+/** An example from the list on the phone: always a question, so it ends the interpreter first. */
+function tryIt(text) {
+  if (!busy && !micWanted()) { endTool(); }
+  return askText(text);
+}
+
 // A double tap leaves the app, as in any app for the glasses. The glasses ask "exit?" first
 // and close the app on yes. Even's simulator has no such question and no menu to go back
 // to: its display goes blank and it stops passing taps on, though the app is still running.
@@ -977,12 +1011,13 @@ for (const [id, does] of [['a-more', () => 'more'], ['a-shorter', () => 'shorter
 let closed = false;
 async function exitApp() {
   touched = true; held = 0; left++;
-  const was = await dropRecording();
+  const was = listening || starting, off = dropRecording();
   if (!glasses) return;
   first.used('leave');
   // Said before the system asks "exit?", and not drawn over that question: if the person
   // stays, the glasses say what the next tap does instead of still saying "Listening...".
   if (was) await show('Recording stopped.\nTap to talk.');
+  await off;
   const r = await bridge.shutDownPageContainer(1).catch(() => false);     // 1 = the system's own exit dialog
   console.log('[app] double tap: asked to leave', r);
   if (!inSimulator) return;
@@ -999,13 +1034,13 @@ async function openAgain() {
   await show(readyScreen()); st('Ready.', 'ready');
 }
 
-$('b').onclick = toggle;
+$('b').onclick = () => { if (!toolDoes('talk')) toggle(); };
 $('s').onclick = () => askText($('q').value);
 // The Enter that picks characters in a Chinese (or other) input method is not a send:
 // browsers mark it isComposing, and Safari sends it with keyCode 229 just after.
 const typedEnter = (e) => e.key === 'Enter' && !e.isComposing && e.keyCode !== 229;
 $('q').onkeydown = (e) => { if (typedEnter(e)) askText($('q').value); };
-window.askText = askText; window.toggleMic = toggle;
+window.askText = askText; window.tryIt = tryIt; window.toggleMic = toggle;
 // The page is closed or loaded again: the microphone of the glasses must not stay on without it.
 window.addEventListener('pagehide', () => { if (onSound || micWanted()) micOff(); });
 
@@ -1045,10 +1080,11 @@ else {
   else $('c-glasses').textContent = 'Glasses: not connected. This is an ordinary browser, which is fine for a test. For the glasses, scan the QR code that the app on the computer shows, with the Even app.';
 }
 
-const stopped = () => show('Recording stopped.\nTap to talk.');
+/** Drawn at once, before the microphone has answered: a timer can ring in that moment, and stays on top. */
+const stopped = () => { st('Recording stopped. Tap to talk.', 'recording stopped'); return show('Recording stopped.\nTap to talk.'); };
 let dropped = false;                       // a recording was thrown away while the app was in the background
 function back() {
-  const tell = dropped && !listening && !starting && !busy;
+  const tell = dropped && !listening && !starting && !busy && !tools.open;   // not over a timer that rang meanwhile
   dropped = false;
   if (tell) stopped();
 }
@@ -1088,14 +1124,14 @@ if (glasses) {
     else if (type === OsEventTypeList.SYSTEM_EXIT_EVENT || type === OsEventTypeList.ABNORMAL_EXIT_EVENT) { left++; inFront = false; held = 0; const on = onSound; tools.away(); toolButtons(); if (on) drawTool(homeText()); dropRecording(); }
     // Away from the app (the phone locked, another app on the glasses), the page keeps running:
     // a recording is stopped and thrown away rather than sent when the time is up.
-    else if (type === OsEventTypeList.FOREGROUND_EXIT_EVENT) { menuShut?.(); inFront = false; held = 0; if (onSound) { tools.rest(); toolButtons(); } if (listening || starting) { dropped = true; dropRecording(); } }
+    else if (type === OsEventTypeList.FOREGROUND_EXIT_EVENT) { menuShut?.(); inFront = false; held = 0; if (onSound) { tools.rest(); toolButtons(); } if (listening || starting) { dropped = true; dropRecording(); stopped(); } }
     else if (type === OsEventTypeList.FOREGROUND_ENTER_EVENT) {
       menuShut?.(); held = 0;
       inFront = !tools.open;               // with a tool open, a touch has to say that it is the app that is back
       // The glasses' own menu has opened over a recording (the simulator sends "enter" then): the
       // display no longer says that the microphone is on, so it goes off.
       if (onSound) { tools.rest(); toolButtons(); }
-      if (listening || starting) { dropped = true; dropRecording().then(back); } else { tools.wake(); back(); }
+      if (listening || starting) { dropRecording(); stopped(); } else { tools.wake(); back(); }
     }
   });
 }
@@ -1127,14 +1163,14 @@ if (glasses) {
     near = !away;
     if (!offHead) toldOffAt = -Infinity;
     if (!stop) return;
+    const why = `${away ? 'The glasses are out of reach' : 'The glasses were taken off'}, so the recording was stopped and thrown away.`;
+    if (onSound) st(why, 'recording stopped: glasses off');
     held = 0;
     if (onSound) { tools.rest(away ? 'sound' : 'worn'); toolButtons(); }
     if (!listening && !starting) return;
-    dropRecording().then(() => {
-      if (listening || starting || busy) return;
-      stopped();
-      st(away ? 'The glasses are out of reach, so the recording was stopped and thrown away.' : 'The glasses were taken off, so the recording was stopped and thrown away.', 'recording stopped: glasses off');
-    });
+    dropRecording();
+    if (busy) return;
+    stopped(); st(why, 'recording stopped: glasses off');
   });
 }
 
