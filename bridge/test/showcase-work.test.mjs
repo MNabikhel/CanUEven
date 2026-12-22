@@ -194,11 +194,19 @@ test('Meeting Pilot with a calendar: finds the meeting that runs, also over midn
   const b = open('meeting-pilot', { use, kept: a.kept, at: new Date(a.now) }); await b.start(); assert.match(b.text, /15 min left[^]*Secret merger/); await b.wait(16); await b.tap(); await b.tap(); assert.match(b.text, /39 min to go: Early call/); await b.wait(40); assert.match(b.text, /Early call/); assert.match(b.text, /min left, until 1:30/);
 });
 
-test('Meeting Pilot: above 59 minutes it counts hours, and says so', async () => {
+test('Meeting Pilot: above 59 minutes it counts hours, and never writes a length like a time of day', async () => {
   const at = async (minutes, lang = 'en') => { const a = open('meeting-pilot', { lang, kept: { meeting: { start: +day(22, 17), end: +day(22, 17) + minutes * MIN, plan: +day(22, 17) + minutes * MIN, from: +day(22, 17), points: ['Budget'], ticks: [], steps: [], key: '', ended: 0 } } }); await a.start(); return a; };
-  for (const [minutes, says] of [[59, '59 min left'], [60, '1:00 hours left'], [61, '1:01 hours left'], [90, '1:30 hours left'], [120, '2:00 hours left']]) { const a = await at(minutes); assert.ok(a.text.includes(`${says},`), a.text); assert.ok(painted(a).startsWith(says), painted(a)); }
-  assert.match((await at(120, 'zh')).text, /2:00 剩余小时/); assert.match((await at(45, 'zh')).text, /45 剩余分钟/);
-  const a = await at(120); await a.wait(20); assert.match(a.text, /1:40 hours left/); await a.wait(41); assert.match(a.text, /59 min left/); await a.wait(134); assert.match(a.text, /75 min over/); await a.tap(); await a.tap(); assert.match(a.text, /3:15 hours, 75 min over\nBudget: 195 min/);
+  for (const [minutes, says] of [[59, '59 min left'], [60, '1 h left'], [61, '1 h 01 left'], [90, '1 h 30 left'], [120, '2 h left']]) { const a = await at(minutes); assert.ok(a.text.includes(`${says},`), a.text); assert.ok(painted(a).startsWith(says), painted(a)); }
+  assert.match((await at(120, 'zh')).text, /2小时 剩余/); assert.match((await at(75, 'zh-Hant')).text, /1小時15分 剩餘/); assert.match((await at(45, 'zh')).text, /45 剩余分钟/);
+  const a = await at(120); await a.wait(20); assert.match(a.text, /1 h 40 left/); await a.wait(41); assert.match(a.text, /59 min left/); await a.wait(134); assert.match(a.text, /75 min over/); await a.tap(); await a.tap(); assert.match(a.text, /3 h 15 in all, 75 min\s+over\nBudget: 3 h 15/);
+});
+test('Meeting Pilot: on the dial up is longer and down is shorter, and past the shortest are the meetings again', async () => {
+  const dial = (a) => Number(/meeting\? (\d+) min/.exec(a.text)?.[1]), a = open('meeting-pilot'); await a.start(); assert.equal(dial(a), 30); assert.match(a.text, /Tap: start   Up: longer   Down: shorter/);
+  await a.up(); assert.equal(dial(a), 40); await a.many('up', 20); assert.equal(dial(a), 120, 'it stops at the longest'); assert.match(a.text, /Tap: start   Down: shorter/); await a.many('down', 20); assert.equal(dial(a), 5, 'and at the shortest'); assert.match(a.text, /Tap: start   Up: longer$/m);
+  const use = asCalendar([event('Budget', day(22, 17, 20), day(22, 18)), event('Review', day(22, 20), day(22, 22, 20))]), b = open('meeting-pilot', { use }); await b.start(); assert.match(b.text, /20 min to go: Budget[^]*Tap: start now   Swipe: another/);
+  await b.down(); assert.match(b.text, /3 h to go: Review/); assert.doesNotMatch(b.text, /Tap: start/, 'too early to start'); await b.tap(); assert.match(b.text, /to go: Review/); assert.equal(b.kept.meeting, undefined);
+  await b.down(); assert.equal(dial(b), 30, 'the dial opens at 30, not at 5'); await b.many('down', 5); assert.equal(dial(b), 5); assert.match(b.text, /Down: meetings/); await b.down(); assert.match(b.text, /Budget/); await b.up(); assert.equal(dial(b), 30);
+  await b.many('down', 7); assert.match(b.text, /Review/); await b.wait(20); await b.down(); await b.tap(); assert.match(b.text, /What will you/);
 });
 const asCalendar = (events) => async (tool, args, now) => eventsAnswer(events, args, { now });       // as a real one: it leaves out what is over
 test('Meeting Pilot: with meetings back to back the next one is not missed', async () => {
