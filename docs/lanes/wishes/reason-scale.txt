@@ -1,0 +1,199 @@
+NAME: Reason Scale
+ABOUT: Say two options and the reasons for each, and a scale tips to the side that weighs more
+```js
+const MOST = 8;                                   // reasons on one side
+const COUNTS = ['', 'Counts a little', 'Counts normally', 'Counts a lot'];
+const HIGH = [0, 12, 20, 30];
+
+const clean = (said) => {
+  const t = String(said || '').replace(/\s+/g, ' ').trim().replace(/^[\s,.;:]+|[\s,.;:!?]+$/g, '').slice(0, 120);
+  return t ? t[0].toUpperCase() + t.slice(1) : '';
+};
+
+app({
+  start(g) {
+    const kept = g.load('scale', null) || {};
+    this.names = Array.isArray(kept.names) ? kept.names : [];
+    this.reasons = Array.isArray(kept.reasons) ? kept.reasons : [];
+    this.focus = 'left';
+    this.note = '';
+    this.weighing = false;                        // the newest reason still gets its weight
+    this.reading = false;
+    this.busy = false;
+    this.tilt = this.target();
+    this.draw(g);
+  },
+  keep(g) { g.save('scale', { names: this.names, reasons: this.reasons }); },
+  on(side) { return this.reasons.filter((r) => r.side === side); },
+  sum(side) { return this.on(side).reduce((all, r) => all + r.weight, 0); },
+  target() { return 12 * Math.tanh((this.sum(1) - this.sum(0)) / 3); },
+  settle() {                                      // one step of the beam towards where it belongs
+    const to = this.target(), gap = to - this.tilt;
+    this.tilt = Math.abs(gap) < 2 ? to : this.tilt + gap * 0.6;
+  },
+  choices() { return this.reasons.length ? ['left', 'right', 'undo', 'read', 'new'] : ['left', 'right', 'new']; },
+  side() { return this.focus === 'left' ? 0 : this.focus === 'right' ? 1 : -1; },
+
+  verdict() {
+    if (!this.reasons.length) return 'What speaks for each side?';
+    const d = this.sum(1) - this.sum(0);
+    if (!d) return 'Both sides weigh the same';
+    return `${Math.abs(d) < 3 ? 'A little more' : 'Clearly more'} for: ${this.names[d > 0 ? 1 : 0]}`;
+  },
+  lines() {                                       // the line on top and the line at the bottom
+    const last = this.reasons[this.reasons.length - 1];
+    if (!this.names.length) return ['Which two options?', 'Tap: say both, like "tea or coffee"'];
+    if (this.names.length < 2) return ['And the other option?', 'Tap: say the second   Swipe: start over'];
+    if (this.weighing && last) return [`${COUNTS[last.weight]}: ${last.text}`, 'Tap: done   Swipe: heavier or lighter'];
+    if (this.focus === 'undo' && last) return [`Take back: ${last.text}`, 'Tap: take it off   Swipe: more'];
+    if (this.focus === 'read') return ['Read all your reasons', 'Tap: read them   Swipe: more'];
+    if (this.focus === 'new') return ['Clear the scale for a new decision?', 'Tap: clear it   Swipe: back'];
+    if (this.on(this.side()).length >= MOST) return [this.verdict(), 'This side is full   Swipe: more'];
+    return [this.verdict(), this.focus === 'left' ? 'Tap: say a reason   Swipe down: other side' : 'Tap: say a reason   Swipe: more'];
+  },
+
+  pan(side, x, y) {
+    const lit = this.names.length === 2 && this.side() === side, mine = this.on(side), newest = this.reasons[this.reasons.length - 1];
+    const floor = y + 50, from = x - (mine.length * 15) / 2;
+    return [
+      { path: [x - 60, floor, x, y, x + 60, floor], line: 5, width: 2 },
+      mine.map((r, i) => ({
+        box: [from + i * 15 + 1, floor - HIGH[r.weight], 13, HIGH[r.weight]], round: 2,
+        line: this.weighing && r === newest ? 15 : 10, width: 2, fill: this.weighing && r === newest ? 5 : 2,
+      })),
+      { path: [x - 66, floor, x - 40, floor + 10, x, floor + 13, x + 40, floor + 10, x + 66, floor], smooth: true, line: lit ? 15 : 8, width: 3 },
+      { path: [x - 66, floor, x + 66, floor], line: lit ? 15 : 8, width: 3 },
+      { circle: [x, y, 4], fill: 12 },
+    ];
+  },
+  label(side, x) {
+    const name = this.names[side], ready = this.names.length === 2, lit = ready && this.side() === side, mine = this.on(side);
+    return [
+      { text: name || (side ? 'Second option' : 'First option'), at: [x, 205], size: 26, bold: lit, align: 'center', light: lit ? 15 : name ? 9 : 5, room: 250, lines: 1 },
+      ready && { text: mine.length ? mine[mine.length - 1].text : 'No reasons yet', at: [x, 236], size: 20, align: 'center', light: mine.length ? (lit ? 11 : 7) : 5, room: 250, lines: 1 },
+    ];
+  },
+  draw(g) {
+    if (this.reading) { this.list(g); return; }
+    const [head, bottom] = this.lines(), top = this.note || head;
+    const a = (this.tilt * Math.PI) / 180, dx = 150 * Math.cos(a), dy = 150 * Math.sin(a);
+    g.draw({
+      shapes: [
+        { text: top, at: [288, 32], size: 26, bold: true, align: 'center', room: 540, lines: 1 },
+        { path: [288, 84, 288, 180], line: 6, width: 5 },
+        { path: [256, 182, 320, 182], line: 6, width: 5 },
+        { path: [288 - dx, 84 - dy, 288 + dx, 84 + dy], line: 14, width: 6 },
+        { circle: [288, 84, 9], line: 14, width: 3, fill: 1 },
+        this.pan(0, 288 - dx, 84 - dy),
+        this.pan(1, 288 + dx, 84 + dy),
+        this.label(0, 138),
+        this.label(1, 438),
+      ],
+      bottom,
+      words: this.names.length === 2 ? `${top}\n${this.names[0]} ${this.sum(0)}, ${this.names[1]} ${this.sum(1)}` : top,
+    });
+  },
+  list(g) {
+    const body = [];
+    for (const side of [0, 1]) {
+      body.push(`${this.names[side]}:`);
+      const mine = this.on(side);
+      if (!mine.length) body.push('No reasons yet');
+      for (const r of mine) body.push(`- ${r.text} (${COUNTS[r.weight].toLowerCase()})`);
+    }
+    g.show({ top: 'Your reasons', body, bottom: 'Tap: back to the scale' });
+  },
+
+  async hear(g, hint) {                           // what was said, or '' with a line that says why
+    this.busy = true;
+    let said = '';
+    try {
+      said = clean(await g.listen(hint));
+      this.note = said ? '' : 'I heard nothing. Please try again';
+    } catch (error) { this.note = 'I could not listen. Please try again'; }
+    this.busy = false;
+    return said;
+  },
+  async askNames(g) {
+    const first = this.names[0];
+    const said = await this.hear(g, first ? 'Say the other option' : 'Say both options, like: tea or coffee');
+    if (said) {
+      const bare = said.replace(/^(should i|shall i|either|whether to|or)\s+/i, '');
+      const parts = bare.split(/[\s,]+(?:or|versus|vs\.?)\s+/i).map(clean).filter(Boolean);
+      if (parts.length > 1) this.names = [parts[0], clean(parts.slice(1).join(' or '))];
+      else if (!parts.length) this.note = 'I did not get that. Please try again';
+      else if (first) this.names = [first, parts[0]];
+      else this.names = [parts[0]];
+      this.focus = 'left';
+      this.keep(g);
+    }
+    this.draw(g);
+  },
+  async askReason(g, side) {
+    const said = await this.hear(g, `Say one reason for: ${this.names[side].slice(0, 40)}`);
+    const text = clean(said.replace(/^because\s+/i, ''));
+    if (text) {
+      this.reasons.push({ side, text, weight: 2 });
+      this.weighing = true;
+      this.keep(g);
+      this.settle();
+    }
+    this.draw(g);
+  },
+  clear(g) {
+    this.names = [];
+    this.reasons = [];
+    this.focus = 'left';
+    this.weighing = false;
+    this.keep(g);
+    this.settle();
+    this.draw(g);
+  },
+
+  async tap(g) {
+    if (this.busy) return;
+    this.note = '';
+    if (this.reading) { this.reading = false; this.focus = 'left'; this.draw(g); return; }
+    if (this.names.length < 2) { await this.askNames(g); return; }
+    if (this.weighing) { this.weighing = false; this.draw(g); return; }
+    if (this.focus === 'new') { this.clear(g); return; }
+    if (this.focus === 'read') { this.reading = true; this.draw(g); return; }
+    if (this.focus === 'undo') {
+      this.reasons.pop();
+      if (!this.reasons.length) this.focus = 'left';
+      this.keep(g);
+      this.settle();
+      this.draw(g);
+      return;
+    }
+    const side = this.side();
+    if (this.on(side).length >= MOST) { this.draw(g); return; }
+    await this.askReason(g, side);
+  },
+  swipe(g, by) {
+    if (this.busy || this.reading) return;
+    this.note = '';
+    if (this.names.length < 2) {
+      if (this.names.length) this.clear(g);
+      return;
+    }
+    if (this.weighing) {                          // up is heavier, down is lighter, and round again
+      const last = this.reasons[this.reasons.length - 1];
+      last.weight = ((last.weight - 1 - by + 3) % 3) + 1;
+      this.keep(g);
+      this.settle();
+    } else {
+      const all = this.choices(), at = Math.max(0, all.indexOf(this.focus));
+      this.focus = all[(at + by + all.length) % all.length];
+    }
+    this.draw(g);
+  },
+  up(g) { this.swipe(g, -1); },
+  down(g) { this.swipe(g, 1); },
+  tick(g) {
+    if (this.busy || this.reading || this.tilt === this.target()) return;
+    this.settle();
+    this.draw(g);
+  },
+});
+```

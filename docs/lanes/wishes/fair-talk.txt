@@ -1,0 +1,246 @@
+NAME: Fair Talk
+ABOUT: Shows how long each person has talked next to a fair share, when you swipe to whoever is speaking
+```js
+const MIN = 60000, MOST = 8;
+const NUMBERS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
+
+function clock(ms) {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+// "four", "4 people", "there are four of us": a number. Anything else: null
+function readNumber(said) {
+  const words = said.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/)
+    .filter((w) => w && !['people', 'persons', 'person', 'of', 'us', 'we', 'are', 'there', 'about', 'just', 'only'].includes(w));
+  if (words.length !== 1) return null;
+  if (/^\d+$/.test(words[0])) return Number(words[0]);
+  const n = NUMBERS.indexOf(words[0]);
+  return n < 0 ? null : n;
+}
+
+function readNames(said) {
+  const text = said.replace(/[.!?]/g, ' ').trim()
+    .replace(/^(we are|we have|there are|there is|the names are|it is|it's|with)\s+/i, '');
+  const parts = /[,;]/.test(text) ? text.split(/[,;&]|\band\b/i) : text.replace(/&|\band\b/gi, ' ').split(/\s+/);
+  return parts.map((p) => p.trim()).filter(Boolean).map((p) => p[0].toUpperCase() + p.slice(1, 24));
+}
+
+app({
+  start(g) {
+    this.note = '';
+    this.last = g.load('names', null);
+    const old = g.load('meeting', null);
+    if (old && old.names && old.names.length > 1 && g.now().getTime() - old.seen < 180 * MIN) {
+      this.names = old.names;
+      this.times = old.times;
+      this.who = Math.min(old.who, old.names.length - 1);
+      if (old.running) this.times[this.who] += Math.max(0, old.seen - old.since);
+      this.mode = 'paused';
+    } else this.setup();
+    this.draw(g);
+  },
+
+  // ---- who is there ----
+  setup(pick) {
+    this.mode = 'setup';
+    this.options = [...(this.last ? ['last'] : []), 'names', 2, 3, 4, 5, 6, 7, 8];
+    this.at = pick ? this.options.indexOf(pick) : 0;
+  },
+  begin(names) {
+    this.names = names;
+    this.times = names.map(() => 0);
+    this.who = 0;
+  },
+  run(g) {
+    this.mode = 'running';
+    this.since = g.now().getTime();
+    this.keep(g);
+  },
+  async hear(g) {
+    this.busy = true;
+    this.note = '';
+    let said = '';
+    try { said = String(await g.listen('Say the first names, like: Anna, Ben and Carla') || ''); }
+    catch (error) { this.note = error.message || 'That did not work. Please try again.'; }
+    this.busy = false;
+    const number = readNumber(said), names = number === null ? readNames(said) : [];
+    if (number !== null) {
+      if (number >= 2 && number <= MOST) this.at = this.options.indexOf(number);
+      else this.note = `I heard ${number}. It works for 2 to ${MOST} people.`;
+    } else if (names.length > 1) {
+      if (names.length > MOST) this.note = `Only the first ${MOST} fit`;
+      this.begin(names.slice(0, MOST));
+      this.mode = 'ready';
+    } else if (!this.note) {
+      this.note = names.length ? `I only heard ${names[0]}. Say at least two names.` : 'I heard nothing. Please try again.';
+    }
+    this.draw(g);
+  },
+
+  // ---- the times ----
+  keep(g) {
+    this.saved = g.now().getTime();
+    g.save('meeting', {
+      names: this.names, times: this.times, who: Math.min(this.who, this.names.length - 1),
+      running: this.mode === 'running', since: this.since || 0, seen: this.saved,
+    });
+  },
+  count(g) {
+    const now = g.now().getTime();
+    this.times[this.who] += Math.max(0, now - this.since);
+    this.since = now;
+  },
+
+  // ---- touches ----
+  async tap(g) {
+    if (this.busy) return;
+    if (this.mode === 'setup') {
+      const pick = this.options[this.at];
+      if (pick === 'names') { await this.hear(g); return; }
+      this.note = '';
+      this.begin(pick === 'last' ? this.last.slice() : Array.from({ length: pick }, (_, i) => `Person ${i + 1}`));
+      this.run(g);
+    } else if (this.mode === 'ready') {
+      this.note = '';
+      this.last = this.names.slice();
+      g.save('names', this.last);
+      this.run(g);
+    } else if (this.mode === 'running') {
+      this.count(g);
+      this.mode = 'paused';
+      this.keep(g);
+    } else if (this.who === this.names.length) {      // "new meeting" was chosen
+      g.save('meeting', null);
+      this.setup();
+    } else this.run(g);
+    this.draw(g);
+  },
+  move(g, by) {
+    if (this.busy) return;
+    if (this.mode === 'setup') {
+      this.note = '';
+      this.at = (this.at - by + this.options.length) % this.options.length;   // up is more
+    } else if (this.mode === 'ready') {
+      this.note = '';
+      this.setup('names');
+    } else if (this.mode === 'running') {
+      // someone only swiped past gets no time: it goes to the one the wearer stops at
+      if (g.now().getTime() - this.since >= 1500) this.count(g);
+      this.who = (this.who + by + this.names.length) % this.names.length;
+      this.keep(g);
+    } else {
+      const all = this.names.length + 1;              // the people, then "new meeting"
+      this.who = (this.who + by + all) % all;
+    }
+    this.draw(g);
+  },
+  up(g) { this.move(g, -1); },
+  down(g) { this.move(g, 1); },
+  tick(g) {
+    if (this.busy || this.mode !== 'running') return;
+    if (g.now().getTime() - this.saved > 10000) this.keep(g);
+    this.draw(g);
+  },
+
+  // ---- pictures ----
+  draw(g) {
+    if (this.mode === 'setup') this.drawSetup(g);
+    else this.drawMeeting(g);
+  },
+  drawSetup(g) {
+    const pick = this.options[this.at];
+    const note = this.note && { text: this.note, at: [288, 226], size: 20, light: 12, align: 'center', room: 530, lines: 2 };
+    if (pick === 'names' || pick === 'last') {
+      const last = pick === 'last';
+      const title = last ? 'Same people as last time?' : 'Who is in the meeting?';
+      const small = last ? this.last.join(', ') : 'Say the first names, one after the other';
+      g.draw({
+        shapes: [
+          { icon: last ? 'people' : 'speech', at: [130, 110], size: 120 },
+          { text: title, at: [236, 80], size: 34, bold: true, room: 316, lines: 2 },
+          { text: small, at: [236, 158], size: 20, light: 9, room: 316, lines: 2 },
+          note,
+        ],
+        bottom: last ? 'Tap: start   Swipe: other people' : 'Tap: say the names   Swipe: only a number',
+        words: this.note || `${title} ${small}`,
+      });
+      return;
+    }
+    const wide = Math.min(4, pick);
+    g.draw({
+      shapes: [
+        { text: String(pick), at: [130, 100], size: 120, bold: true, align: 'center' },
+        { text: 'people', at: [130, 190], size: 28, light: 10, align: 'center' },
+        Array.from({ length: pick }, (_, i) => ({ icon: 'person', at: [410 + (i % 4 - (wide - 1) / 2) * 72, pick > 4 ? 84 + Math.floor(i / 4) * 80 : 124], size: 56, light: 9 })),
+        note,
+      ],
+      bottom: 'Tap: start   Swipe: how many',
+      words: `${pick} people in the meeting`,
+    });
+  },
+  drawMeeting(g) {
+    const n = this.names.length, running = this.mode === 'running', ready = this.mode === 'ready', fresh = this.who === n;
+    const now = g.now().getTime();
+    const times = this.times.map((t, i) => t + (running && i === this.who ? Math.max(0, now - this.since) : 0));
+    const total = times.reduce((a, b) => a + b, 0), fair = total / n || 1, scale = Math.max(fair * 2, ...times);
+    const enough = total >= MIN;                      // before that, shares say nothing
+
+    // right side: a bar for everyone, and the fair share as a dashed line
+    const left = 334, width = 150, high = Math.min(44, 212 / n), top = 38 + (212 - n * high) / 2, fairX = left + width * fair / scale;
+    const rows = this.names.map((name, i) => {
+      const y = top + high * (i + 0.5), on = i === this.who && !ready;
+      return [
+        { text: name, at: [226, y], size: 20, light: on ? 15 : 9, room: 102 },
+        { path: [left, y, left + width, y], line: 2, width: 2 },
+        times[i] > 0 && { box: [left, y - 6, Math.max(3, width * times[i] / scale), 12], round: 3, fill: on ? 13 : 5 },
+        { text: clock(times[i]), at: [558, y], size: 20, light: on ? 15 : 9, align: 'right' },
+      ];
+    });
+    const line = [
+      { path: [fairX, top, fairX, top + n * high], line: 10, width: 2, dash: [4, 5] },
+      { text: 'fair share', at: [fairX, top - 14], size: 20, light: 10, align: 'center' },
+    ];
+
+    // left side: who is speaking, how long, and who should come next
+    let side, bottom, words;
+    if (ready) {
+      side = [
+        { icon: 'people', at: [104, 70], size: 72 },
+        { text: `${n} people`, at: [104, 138], size: 28, bold: true, align: 'center' },
+        { text: this.note || 'Are the names right?', at: [104, 192], size: 20, light: 10, align: 'center', room: 184, lines: 2 },
+      ];
+      bottom = 'Tap: start   Swipe: change the people';
+      words = `${this.names.join(', ')}. Are the names right?`;
+    } else if (fresh) {
+      side = [
+        { icon: 'plus', at: [104, 62], size: 60 },
+        { text: 'New meeting?', at: [104, 128], size: 28, bold: true, align: 'center', room: 196, lines: 2 },
+        { text: `Clears these times, ${clock(total)} in all`, at: [104, 194], size: 20, light: 10, align: 'center', room: 184, lines: 2 },
+      ];
+      bottom = 'Tap: new meeting   Swipe: back';
+      words = 'Start a new meeting? This clears the times.';
+    } else {
+      const mine = times[this.who], over = enough && mine > fair * 1.2;
+      let next = -1;
+      times.forEach((t, i) => { if (i !== this.who && (next < 0 || t < times[next])) next = i; });
+      const ask = enough && times[next] < fair * 0.8;
+      const state = !running ? 'paused' : over ? 'over fair share' : 'speaking';
+      side = [
+        { icon: running ? 'speech' : 'pause', at: [34, 38], size: 28, light: running ? 15 : 9 },
+        { text: this.names[this.who], at: [58, 38], size: 28, room: 156 },
+        { text: clock(mine), at: [20, 96], size: 52, bold: true },
+        { text: state, at: [20, 144], size: 20, light: over && running ? 15 : 9, room: 196 },
+        ask && [
+          { path: [20, 172, 196, 172], line: 3, width: 2 },
+          { text: 'Ask next', at: [20, 194], size: 20, light: 9 },
+          { text: this.names[next], at: [20, 226], size: 28, room: 196 },
+        ],
+      ];
+      bottom = running ? 'Swipe: next speaker   Tap: pause' : 'Tap: go on   Swipe: speaker or new meeting';
+      words = `${this.names[this.who]} ${clock(mine)}, ${state}${ask ? `. Ask next: ${this.names[next]}` : ''}`;
+    }
+    g.draw({ shapes: [side, rows, line], bottom, words });
+  },
+});
+```

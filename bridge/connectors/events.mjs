@@ -5,11 +5,11 @@ import { plain } from './store.mjs';
 export const EVENTS_TOOL = {
   name: 'events', title: 'Read the calendar',
   description: 'What is in the calendar, the earliest first. Answers { events: [{ title, start, end, allDay, day, time, until, where }], more }. '
-    + 'start and end are milliseconds, as Date.now(); day is like 2026-12-24, time and until like 15:30 (empty for a whole day), all in the owner\'s own time; more is how many were left out.',
+    + 'start and end are milliseconds, as Date.now(); day is like 2026-12-24, time and until like 15:30 (empty for a whole day, whose end is the midnight after it), all in the owner\'s own time; more is how many were left out.',
   annotations: { readOnlyHint: true, openWorldHint: false },
   inputSchema: { type: 'object', additionalProperties: false, properties: {
     from: { type: 'string', description: 'The first day, such as 2026-12-24, or a time such as 2026-12-24T15:30. Left out: from now on, with what is still going on' },
-    days: { type: 'integer', minimum: 1, maximum: 366, description: 'How many days, 7 when left out' },
+    days: { type: 'integer', minimum: 1, maximum: 366, description: 'How many days, the first one counted: 1 is only today. 7 when left out' },
     search: { type: 'string', description: 'Only events with these words in the title or the place' },
     most: { type: 'integer', minimum: 1, maximum: 100, description: 'The most events to answer, 20 when left out' },
   } },

@@ -30,7 +30,8 @@ export function readProblems(code, about, connected = []) {
     if (!named.has(`${connector} ${tool}`) && !out.some((p) => p.includes(`"${connector}"`) || p.includes(`"${tool}"`))) out.push(`The code calls g.use('${connector}', '${tool}'), but no USES line names it.`);
   }
   const bare = code.replace(/'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`|\/\/.*$/gm, '""');       // "Open the window." is not code
-  const outside = bare.match(/\b(fetch|XMLHttpRequest|localStorage|require|document|window)\s*[.(]/)?.[1];
+  // this.fetch() and a method "fetch(g) {" are the app's own
+  const NAMES = '(fetch|XMLHttpRequest|localStorage|require|document|window)', outside = bare.replace(new RegExp(`\\b${NAMES}\\s*\\([^()]*\\)\\s*\\{`, 'g'), '{').match(new RegExp(`(?<![\\w$.])${NAMES}\\s*[.(]`))?.[1];
   if (outside && !new RegExp(`(?:function|const|let|var)\\s+${outside}\\b`).test(code)) out.push(`The code uses ${outside}, which does not exist here. Only g reaches outside the app.`);
   return [...new Set(out)];
 }

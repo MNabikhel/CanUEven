@@ -1,0 +1,166 @@
+NAME: Day Glance
+ABOUT: Counts down to your next meeting and shows three things from your to-do list beside it
+USES: calendar | events | to count down to your next meeting
+USES: todos | todos | to show three things you have to do
+```js
+const MIN = 60000, DAY = 24 * 60 * MIN;
+app({
+  async start(g) {
+    this.page = 0;
+    this.note = '';
+    this.calendarProblem = '';
+    this.todoProblem = '';
+    await this.look(g, true);
+  },
+
+  // ---- looking things up, one after the other ----
+  async look(g, byHand) {
+    if (this.busy) return;
+    this.busy = true;
+    this.byHand = byHand;
+    this.note = '';
+    const before = JSON.stringify([this.events, this.todos]);
+    const again = Boolean(this.events || this.todos || this.calendarProblem || this.todoProblem);
+    let failed = false;
+    this.draw(g);
+    // by itself the app only asks again for what worked before
+    if (byHand || this.events) {
+      try {
+        const answer = await g.use('calendar', 'events', { days: 7, most: 50 });
+        if (!answer || !Array.isArray(answer.events)) throw new Error('Your calendar gave no clear answer.');
+        this.events = answer.events.filter((e) => e && !e.allDay && Number(e.start) > 0);
+        this.calendarProblem = '';
+      } catch (error) {
+        failed = true;
+        this.calendarProblem = error.message || 'Your calendar does not answer.';
+      }
+      this.draw(g);
+    }
+    if (byHand || this.todos) {
+      try {
+        const answer = await g.use('todos', 'todos', {});
+        if (!answer || !Array.isArray(answer.todos)) throw new Error('Your to-do list gave no clear answer.');
+        this.todos = answer.todos.filter((t) => t && !t.done && t.text);
+        this.todoProblem = '';
+      } catch (error) {
+        failed = true;
+        this.todoProblem = error.message || 'Your to-do list does not answer.';
+      }
+    }
+    this.looked = g.now().getTime();
+    this.busy = false;
+    if (byHand && again) {
+      this.note = failed ? 'That did not work' : before === JSON.stringify([this.events, this.todos]) ? 'Nothing new' : 'Updated';
+      this.noteAt = this.looked;
+    }
+    this.draw(g);
+  },
+
+  // ---- working things out ----
+  next(g) {                                  // a meeting that has just begun stays for five minutes
+    const now = g.now().getTime();
+    return (this.events || [])
+      .filter((e) => e.start > now - 5 * MIN && (e.start > now || e.end > now))
+      .sort((a, b) => a.start - b.start)[0];
+  },
+  days(g, e) {
+    return Math.round((new Date(e.start).setHours(0, 0, 0, 0) - new Date(g.now().getTime()).setHours(0, 0, 0, 0)) / DAY);
+  },
+  countdown(g, e) {
+    const min = Math.ceil((e.start - g.now().getTime()) / MIN), days = this.days(g, e);
+    if (min <= 0) return { big: 'Now', unit: '' };
+    if (min < 60) return { big: String(min), unit: min === 1 ? 'minute' : 'minutes' };
+    if (days < 2) return { big: `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')}`, unit: 'hours' };
+    return { big: String(days), unit: 'days' };
+  },
+  when(g, e) {
+    const d = new Date(e.start), days = this.days(g, e);
+    const day = days <= 0 ? 'Today' : days === 1 ? 'Tomorrow' : d.toLocaleDateString('en', { weekday: 'short' });
+    return `${day} ${d.toLocaleTimeString('en', { hour: 'numeric', minute: '2-digit' })}`;
+  },
+  pages() { return Math.max(1, Math.ceil((this.todos || []).length / 3)); },
+
+  // ---- the picture ----
+  meeting(g, e) {
+    const ring = { circle: [130, 114, 92], line: 3, width: 10 };
+    if (!e) {
+      const waiting = !this.events && (this.busy || !this.calendarProblem);
+      const text = waiting ? 'Looking in your calendar...' : !this.events ? this.calendarProblem : 'No meetings in the next days';
+      return [
+        ring,
+        { icon: 'calendar', at: [130, 114], size: 76, light: waiting ? 4 : 11 },
+        { text, at: [262, 66], size: 22, light: 12, room: 290, lines: 3 },
+      ];
+    }
+    const { big, unit } = this.countdown(g, e);
+    const part = Math.max(0, Math.min(1, (e.start - g.now().getTime()) / (60 * MIN)));   // the last hour empties the ring
+    return [
+      ring,
+      part > 0 && { arc: [130, 114, 92, 0, 360 * part], line: 15, width: 10 },
+      { text: big, at: [130, unit ? 104 : 114], size: 54, bold: true, align: 'center' },
+      unit && { text: unit, at: [130, 150], size: 22, light: 10, align: 'center' },
+      { text: this.when(g, e), at: [130, 234], size: 22, light: 12, align: 'center', room: 240 },
+      { text: e.title || 'Meeting', at: [262, e.where ? 52 : 66], size: 28, bold: true, room: 290, lines: 2 },
+      e.where && { text: String(e.where), at: [262, 106], size: 22, light: 8, room: 290 },
+    ];
+  },
+  list() {
+    if (!this.todos) {
+      const waiting = this.busy || !this.todoProblem;
+      return [{ text: waiting ? 'Looking at your to-dos...' : this.todoProblem, at: [262, 190], size: 22, light: waiting ? 6 : 12, room: 290, lines: 3 }];
+    }
+    if (!this.todos.length) {
+      return [{ icon: 'check', at: [280, 188], size: 36 }, { text: 'Nothing left to do', at: [310, 188], size: 22, light: 12, room: 242 }];
+    }
+    return this.todos.slice(this.page * 3, this.page * 3 + 3).map((t, i) => [
+      { circle: [272, 154 + i * 36, 8], line: 9, width: 2 },
+      { text: String(t.text), at: [294, 154 + i * 36], size: 22, light: 13, room: 258 },
+    ]);
+  },
+  bottom() {
+    if (this.busy && this.byHand) return 'One moment...';
+    const tap = (this.calendarProblem || this.todoProblem) ? 'Tap: try again' : 'Tap: look again';
+    if (this.note) return `${this.note}   ${tap}`;
+    return this.pages() > 1 ? `${tap}   Swipe: more to-dos` : tap;
+  },
+  draw(g) {
+    this.page = Math.min(this.page, this.pages() - 1);
+    this.minute = g.now().getMinutes();
+    const e = this.next(g), shown = (this.todos || []).slice(this.page * 3, this.page * 3 + 3).map((t) => t.text);
+    let first = this.events ? 'No meetings in the next days' : this.calendarProblem || 'Looking in your calendar';
+    if (e) {
+      const { big, unit } = this.countdown(g, e);
+      first = `${e.title || 'Meeting'}, ${unit ? `in ${big} ${unit}` : 'now'}`;
+    }
+    const second = shown.length ? `To do: ${shown.join(', ')}` : this.todos ? 'Nothing left to do' : this.todoProblem || 'Looking at your to-dos';
+    g.draw({
+      shapes: [
+        this.meeting(g, e),
+        { path: [262, 130, 552, 130], line: 4, width: 2 },
+        this.list(),
+      ],
+      bottom: this.bottom(),
+      words: `${first}\n${second}`,
+    });
+  },
+
+  // ---- touches ----
+  async tap(g) { await this.look(g, true); },
+  move(g, by) {
+    const pages = this.pages();
+    if (pages < 2) return;
+    this.page = (this.page + by + pages) % pages;
+    this.note = '';
+    this.draw(g);
+  },
+  up(g) { this.move(g, -1); },
+  down(g) { this.move(g, 1); },
+  async tick(g) {
+    const now = g.now();
+    if (!this.busy && (this.events || this.todos) && now - this.looked > 5 * MIN) { await this.look(g, false); return; }
+    const old = this.note && now - this.noteAt > 4000;
+    if (old) this.note = '';
+    if (old || this.minute !== now.getMinutes()) this.draw(g);
+  },
+});
+```

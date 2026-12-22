@@ -1,0 +1,277 @@
+NAME: Two Hour Plan
+ABOUT: Say what you want to do, with or without minutes, and your next two hours become blocks on a line
+```js
+const MIN = 60000, SPAN = 120, MOST = 8, LEFT = 30, WIDE = 516;
+const VALUE = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, ninety: 90 };
+const NUM = '\\b(\\d+(?:\\.\\d+)?|(?:twenty|thirty|forty|fifty)[ -](?:one|two|three|four|five|six|seven|eight|nine)|' + Object.keys(VALUE).join('|') + ')';
+const HOUR = '[ -]?(?:hours?|hrs?)\\b', MINUTE = '[ -]?(?:minutes?|mins?)\\b';
+const num = (w) => /^\d/.test(w) ? parseFloat(w) : w.toLowerCase().split(/[ -]/).reduce((sum, p) => sum + (VALUE[p] || 0), 0);
+const mark = (n) => ` <${Math.max(5, Math.min(SPAN, Math.round(n)))}> `;
+const rule = (text) => new RegExp(text, 'gi');
+
+// every length of time in the spoken words becomes <minutes>
+function markTimes(text) {
+  return text.replace(/[’‘]/g, "'")
+    .replace(/\b(?:(?:in|for|over|during|within)\s+)?(?:the|my)\s+(?:next|coming)\s+(?:two|2)\s+hours\b/gi, ' ')
+    .replace(rule(NUM + HOUR + ' and a half\\b'), (_, h) => mark(num(h) * 60 + 30))
+    .replace(rule(NUM + ' and a half' + HOUR), (_, h) => mark(num(h) * 60 + 30))
+    .replace(/\bthree[ -]quarters of an hour\b/gi, mark(45))
+    .replace(/\b(?:(?:a|one) )?quarter(?: of)?(?: an)? hour\b/gi, mark(15))
+    .replace(/\b(?:(?:a|one) )?half(?: of)?(?: an?)?[ -]hour\b/gi, mark(30))
+    .replace(rule(NUM + HOUR + '(?: and)? ' + NUM + MINUTE), (_, h, m) => mark(num(h) * 60 + num(m)))
+    .replace(rule(NUM + HOUR), (_, h) => mark(num(h) * 60))
+    .replace(rule(NUM + MINUTE), (_, m) => mark(num(m)));
+}
+
+function clean(part) {
+  let t = part.replace(/(?:\b(?:for|about|around|maybe|roughly|spend|spending)\s+)*<\d+>(?:\s*(?:each|of|on)\b)?/gi, ' ').replace(/[<>"]/g, ' ').replace(/\s+/g, ' ').trim(), before;
+  do {
+    before = t;
+    t = t.replace(/^(?:i|i'd|i'll|i'm|we|want to|wanna|would like to|like to|need to|have to|going to|gonna|will|first of all|first|then|and|so|well|ok|okay|um|uh|please|let me|let's|maybe|to|for|of|on|about|spend)(?:\s+|$)/i, '')
+      .replace(/(?:^|\s+)(?:for|about|around|of|takes?|and|please)$/i, '').trim();
+  } while (t !== before);
+  t = t.slice(0, 70);
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+
+function toItems(parts) {
+  const items = [];
+  let waiting = 0, each = 0;
+  for (const part of parts) {
+    const times = [...part.matchAll(/<(\d+)>/g)].map((m) => Number(m[1])), title = clean(part);
+    const min = times.length ? Math.min(SPAN, times.reduce((a, b) => a + b, 0)) : 0;
+    if (/<\d+>\s*each\b/i.test(part)) each = min;
+    if (title) { items.push({ title, min: min || waiting }); waiting = 0; }
+    else if (min && items.length && !items[items.length - 1].min) items[items.length - 1].min = min;
+    else if (min) waiting = min;
+  }
+  if (each) for (const item of items) item.min = item.min || each;
+  return items;
+}
+
+const split = (text) => toItems(markTimes(text).split(/[,;!?\n]+|\.(?!\d)|\b(?:and after that|after that|and then|then|afterwards|followed by|and finally|finally|and also|and|plus)\b/i));
+const mainWords = (items) => items.map((i) => i.title.toLowerCase()).join(' ').split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 3).sort().join(' ');
+const allMinutes = (items) => items.reduce((sum, i) => sum + i.min, 0);
+
+// what has no minutes shares the time that is left
+function layOut(items, start) {
+  const open = items.filter((i) => !i.min).length, fixed = allMinutes(items), room = SPAN - open * 5;
+  const short = fixed > room, mins = items.map((i) => i.min);
+  if (short) {
+    items.forEach((i, k) => { if (i.min) mins[k] = Math.max(5, Math.floor(i.min * room / fixed)); });
+    const big = mins.indexOf(Math.max(...mins));
+    mins[big] += room - mins.reduce((a, b) => a + b, 0);
+  }
+  let rest = SPAN - mins.reduce((a, b) => a + b, 0), todo = open;
+  items.forEach((i, k) => {
+    if (i.min) return;
+    const share = todo === 1 ? rest : Math.max(5, Math.ceil(rest / todo / 5) * 5);
+    mins[k] = Math.min(share, rest - (todo - 1) * 5);
+    rest -= mins[k];
+    todo -= 1;
+  });
+  let t = start;
+  const blocks = items.map((i, k) => { const b = { title: i.title, item: k, min: mins[k], from: t, to: t + mins[k] * MIN }; t = b.to; return b; });
+  if (rest > 0) blocks.push({ title: 'Free time', item: -1, min: rest, from: t, to: t + rest * MIN });
+  return { blocks, short, free: rest };
+}
+
+app({
+  start(g) {
+    const kept = g.load('plan', null) || {};
+    this.items = Array.isArray(kept.items) ? kept.items : [];
+    this.begin = kept.begin || 0;                       // 0: still planning
+    if (this.begin && g.now() - this.begin > (SPAN + 30) * MIN) { this.begin = 0; this.items = []; }
+    this.note = '';
+    this.pick = -1;
+    this.draw(g);
+  },
+  keep(g) { g.save('plan', { items: this.items, begin: this.begin }); },
+  minute(g) { return Math.floor(g.now().getTime() / MIN) * MIN; },
+  over(g) { return this.begin > 0 && g.now().getTime() >= this.begin + SPAN * MIN; },
+  clock(g, t) { return new Date(t).toLocaleTimeString(g.lang, { hour: 'numeric', minute: '2-digit' }); },
+
+  bar(g, blocks, start, chosen, running) {
+    const now = g.now().getTime(), x = (t) => LEFT + WIDE * Math.max(0, Math.min(1, (t - start) / (SPAN * MIN)));
+    return [
+      blocks.map((b, i) => {
+        const left = x(b.from) + 1, w = x(b.to) - x(b.from) - 2, gone = running ? Math.max(0, Math.min(w, x(now) - left)) : 0;
+        return [
+          { box: [left, 192, w, 32], round: 5, fill: 1 },
+          gone > 1 && { box: [left, 192, gone, 32], round: 4, fill: 4 },
+          { box: [left, 192, w, 32], round: 5, line: i === chosen ? 15 : b.item < 0 ? 3 : 8, width: i === chosen ? 4 : 2 },
+          b.item >= 0 && { text: String(b.item + 1), at: [left + w / 2, 208], size: 18, bold: true, align: 'center', light: i === chosen ? 15 : 11 },
+        ];
+      }),
+      running && { path: [x(now), 187, x(now), 226], line: 15, width: 3 },
+      { text: this.clock(g, start), at: [LEFT, 238], size: 18, light: 9 },
+      { text: this.clock(g, start + SPAN * MIN), at: [LEFT + WIDE, 238], size: 18, light: 9, align: 'right' },
+    ];
+  },
+
+  draw(g) {
+    this.drawn = this.minute(g);
+    if (this.over(g)) this.drawOver(g);
+    else if (this.begin) this.drawRunning(g);
+    else if (this.items.length) this.drawPlan(g);
+    else this.drawEmpty(g);
+  },
+  drawEmpty(g) {
+    const start = this.minute(g), say = this.note || 'What do you want to do?';
+    g.draw({
+      shapes: [
+        { icon: 'speech', at: [74, 72], size: 80, light: this.busy ? 6 : 15 },
+        { text: say, at: [140, 72], size: 32, bold: true, room: 406, lines: 2 },
+        { text: 'Like: "Email 20 minutes, then a walk, then read"', at: [LEFT, 148], size: 20, light: 9, room: WIDE, lines: 2 },
+        { box: [LEFT, 192, WIDE, 32], round: 5, line: 5, width: 2 },
+        [1, 2, 3].map((q) => ({ path: [LEFT + WIDE * q / 4, 196, LEFT + WIDE * q / 4, 220], line: 4, width: 2, dash: [4, 5] })),
+        this.bar(g, [], start, -1, false),
+      ],
+      bottom: this.busy ? 'One moment' : 'Tap: say what you want to do',
+      words: `${say} Your next two hours are empty.`,
+    });
+  },
+  drawPlan(g) {
+    const start = this.minute(g), { blocks, short, free } = layOut(this.items, start), n = this.items.length;
+    const head = this.note || (short ? 'Shortened to fit into two hours' : free ? `Your two hours, ${free} min still free` : 'Your next two hours');
+    const two = n > 4, size = two ? 18 : 22, width = two ? 248 : WIDE;
+    g.draw({
+      shapes: [
+        { text: head, at: [LEFT, 30], size: 24, bold: true, room: WIDE },
+        blocks.filter((b) => b.item >= 0).map((b, i) => {
+          const x = LEFT + (i > 3 ? 268 : 0), y = 66 + (i % 4) * 30, light = i === n - 1 ? 15 : 11;
+          return [
+            { text: String(i + 1), at: [x, y], size, light: 7 },
+            { text: b.title, at: [x + 24, y], size, light, room: width - 24 - (two ? 78 : 104) },
+            { text: `${b.min} min`, at: [x + width, y], size, light, align: 'right' },
+          ];
+        }),
+        this.bar(g, blocks, start, n - 1, false),
+      ],
+      bottom: this.busy ? 'One moment' : n < MOST ? 'Tap: add   Up: take off   Down: start' : 'Swipe up: take off   Swipe down: start',
+      words: `${head}: ${blocks.map((b) => `${b.title} ${b.min} min`).join(', ')}`.slice(0, 160),
+    });
+  },
+  drawRunning(g) {
+    const now = g.now().getTime(), { blocks } = layOut(this.items, this.begin);
+    const current = Math.max(0, blocks.findIndex((b) => b.to > now)), at = this.pick >= 0 && this.pick < blocks.length ? this.pick : current, b = blocks[at];
+    const hero = b.to <= now ? 'Done' : b.from > now ? `in ${Math.ceil((b.from - now) / MIN)} min` : `${Math.ceil((b.to - now) / MIN)} min left`;
+    g.draw({
+      shapes: [
+        { text: hero, at: [LEFT, 50], size: 56, bold: true, room: WIDE },
+        { text: b.title, at: [LEFT, 124], size: 28, light: 13, room: WIDE, lines: 2 },
+        { text: `${this.clock(g, b.from)} to ${this.clock(g, b.to)}`, at: [LEFT, 173], size: 19, light: 9, room: WIDE },
+        this.bar(g, blocks, this.begin, at, true),
+      ],
+      bottom: blocks.length > 1 ? 'Tap: change plan   Swipe: other blocks' : 'Tap: change plan',
+      words: `${b.title}, ${hero}`,
+    });
+  },
+  drawOver(g) {
+    const n = this.items.length;
+    g.draw({
+      shapes: [
+        { circle: [288, 94, 66], line: 5, width: 6 },
+        { icon: 'check', at: [288, 94], size: 84 },
+        { text: 'Your two hours are over', at: [288, 194], size: 34, bold: true, align: 'center', room: WIDE },
+        { text: n === 1 ? '1 block' : `${n} blocks`, at: [288, 232], size: 22, light: 9, align: 'center' },
+      ],
+      bottom: 'Tap: new plan',
+      words: 'Your two hours are over',
+    });
+  },
+
+  async read(g, text) {
+    const plain = split(text);
+    const unsure = /[^,;.]\s+and\s+(?!then\b|after\b|finally\b|also\b)/i.test(text) || (plain.length === 1 && plain[0].title.split(' ').length > 5);
+    if (!unsure || !plain.length) return plain;
+    this.note = 'Sorting your blocks...';
+    this.draw(g);
+    try {
+      const answer = await g.ask(`Someone said what they want to do. Write each separate activity on its own line. Keep their exact words, also the words for how long it takes. Keep things that belong to one activity together ("call mum and dad" is one line). Add nothing, no numbers in front, no explanation.\n\nThey said: ${text.slice(0, 1500)}`);
+      const lines = String(answer).split('\n').map((l) => l.replace(/^\s*(?:[-*•]+|\d+[.)])\s*/, '').replace(/[.,;]+\s*$/, '')).filter((l) => l.trim());
+      const better = toItems(lines.map(markTimes));
+      // taken only when no word and no minute was lost or made up
+      if (better.length && mainWords(better) === mainWords(plain) && allMinutes(better) === allMinutes(plain)) return better;
+    } catch (error) { /* the plain way is good enough */ }
+    return plain;
+  },
+  async speak(g) {
+    this.busy = true;
+    let note = '';
+    try {
+      const text = String(await g.listen('Say what you want to do') || '').trim();
+      const found = text ? await this.read(g, text) : [];
+      if (!text) note = 'I heard nothing, please try again';
+      else if (!found.length) note = 'I heard no activity, please try again';
+      else {
+        if (this.items.length + found.length > MOST) note = 'Full: eight blocks are the most';
+        this.items = this.items.concat(found).slice(0, MOST);
+        this.keep(g);
+      }
+    } catch (error) { note = error.message || 'That did not work, please try again'; }
+    this.note = note;
+    this.busy = false;
+    this.draw(g);
+  },
+  async tap(g) {
+    if (this.busy) return;
+    if (this.over(g)) {
+      this.items = []; this.begin = 0; this.pick = -1; this.note = '';
+      this.keep(g);
+      this.draw(g);
+      await this.speak(g);
+    } else if (this.begin) this.change(g);
+    else if (this.items.length < MOST) await this.speak(g);
+  },
+  change(g) {                                            // back to planning, with what is not finished yet
+    const now = g.now().getTime(), { blocks } = layOut(this.items, this.begin);
+    this.items = blocks.filter((b) => b.item >= 0 && b.to > now).map((b) => ({
+      title: b.title,
+      min: this.items[b.item].min ? Math.max(5, Math.min(b.min, Math.ceil((b.to - now) / MIN))) : 0,
+    }));
+    this.begin = 0; this.pick = -1; this.note = '';
+    g.remind(null);
+    this.keep(g);
+    this.draw(g);
+  },
+  go(g) {
+    this.begin = this.minute(g); this.pick = -1; this.note = '';
+    this.keep(g);
+    this.draw(g);
+    try {
+      g.remind(null);
+      const { blocks } = layOut(this.items, this.begin);
+      blocks.slice(1).forEach((b) => g.remind(b.from, `Now: ${b.title}, ${b.min} min`));
+      g.remind(this.begin + SPAN * MIN, 'Your two hours are over');
+    } catch (error) { /* the plan on the screen still runs */ }
+  },
+  look(g, by) {
+    const now = g.now().getTime(), { blocks } = layOut(this.items, this.begin);
+    const at = this.pick >= 0 ? this.pick : Math.max(0, blocks.findIndex((b) => b.to > now));
+    this.pick = (at + by + blocks.length) % blocks.length;
+    this.picked = now;
+    this.draw(g);
+  },
+  up(g) {
+    if (this.busy || this.over(g)) return;
+    if (this.begin) { this.look(g, -1); return; }
+    if (!this.items.length) return;
+    this.items.pop();
+    this.note = '';
+    this.keep(g);
+    this.draw(g);
+  },
+  down(g) {
+    if (this.busy || this.over(g)) return;
+    if (this.begin) this.look(g, 1);
+    else if (this.items.length) this.go(g);
+  },
+  tick(g) {
+    if (this.busy) return;
+    const back = this.pick >= 0 && g.now() - this.picked > 15000;      // after a look around, back to the block of now
+    if (back) this.pick = -1;
+    if (back || this.drawn !== this.minute(g)) this.draw(g);
+  },
+});
+```

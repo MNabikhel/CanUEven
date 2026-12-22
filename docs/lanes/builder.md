@@ -150,9 +150,16 @@ where the wish cannot be met.
 | 4: 24 new wishes, drawn screens | 17 | six of the seven others were faults of the check, corrected since; run again: 23 |
 | 5: 12 new wishes, drawn screens | 12 | nothing adjusted in between |
 | 8 changes to apps that exist | 8 | |
+| 8: 10 new wishes for work, drawn screens | 10 | one of them only after a false alarm of the check was corrected (an app may have a function of its own called fetch). Two showed their answer badly, one hid its bars in a corner: these three were written anew with changed instructions, 3 of 3 |
 
 The check cannot tell whether an app is pleasant or its facts are right (star positions and grams of protein came
 from the helpers' memory). The painted screens of rounds 4 and 5 were looked at.
+
+**Round 8 was judged as a busy person who looks for two seconds.** New in the instructions: the screen after opening
+answers the wish without a touch, one thing is the largest and brightest, a length of time is one text ("1 h 30"),
+bars and blocks that are the answer are not dim, and more than three things to do become choices with a frame. The
+calendar's description now says that 1 day is only today and when a whole day ends. The calendar was a made-up full
+working week. No repair round was played.
 
 **A real small model.** Qwen2.5-Coder 7B, on this computer's processor: 3 of 8 simple wishes gave a usable app the
 first time. That was before the drawn screens; it was not tried with them.
