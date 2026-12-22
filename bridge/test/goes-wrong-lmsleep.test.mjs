@@ -78,7 +78,7 @@ function page() {
   const due = it.clock + 60000, wire = async (answer) => { if (!it.awake) throw new Error("Can't reach the computer."); return answer; };
   const tools = makeTools({
     draw: (t) => { it.shown = t; }, home: (t) => { it.shown = t || 'HOME'; }, current: () => it.shown, now: () => it.clock, free: () => true,
-    get: () => { it.asks++; return wire({ reminders: [{ id: 'r', at: due }] }); }, post: () => wire({ name: 'Tea', text: 'Tea is ready', lang: 'en' }),
+    get: (name) => { if (name === 'app-reminders') it.asks++; return wire({ reminders: [{ id: 'r', at: due }] }); }, post: () => wire({ name: 'Tea', text: 'Tea is ready', lang: 'en' }),
   });
   it.pass = async (minutes) => { for (let i = 0; i < minutes * 4; i++) { it.clock += 15000; tools.tick(); await new Promise((r) => setImmediate(r)); } };
   return it;
