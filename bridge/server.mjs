@@ -48,7 +48,7 @@ import {
 } from './apps.mjs';
 import { glassApps } from './features/glassapps.mjs';
 import { connectorsFor } from './connectors/index.mjs';
-import { makeMaker } from './builder/maker.mjs';
+import { makeMaker, DECLINED } from './builder/maker.mjs';
 import { whoBuilds } from './builder/stays.mjs';
 import { makeBuilder, buildChanges, chosen as chosenBuilder, builderView, bestOf, nameOf } from './builder/model.mjs';
 import { wishFor, answerKind, changeFor } from './builder/wish.mjs';
@@ -474,7 +474,7 @@ function buildInTurn(fn) { const mine = buildQueue.then(fn); buildQueue = mine.c
 // Apps that run on the glasses themselves (builder/ makes them, glassapps/ runs them)
 const glass = glassApps({ appsFolder: paths.apps, folder: paths.kept });
 const maker = makeMaker({
-  store: glass.store, runner: glass.runner, inTurn: buildInTurn, before: () => roomForBuilding(), log: (...said) => log(...said), builder: () => cfg.builder,
+  store: glass.store, runner: glass.runner, inTurn: buildInTurn, before: (provider) => roomForBuilding(provider), log: (...said) => log(...said), builder: () => cfg.builder,
   told: (e) => (SAVE_FAILED.has(e.code) ? plainSaveError(e, paths.apps) : e.message),
   looksUp: () => connectorsFor(paths.kept).list().some((c) => !['calendar', 'example'].includes(c.kind)),
   // what is connected, by name only: nothing in a connector is read for this
@@ -522,7 +522,7 @@ function startBuild(request, id = '', { stays = false } = {}) {
     job.waiting = false; job.began = Date.now();                          // its turn: until now it waited for the builds before it
     const t0 = Date.now();
     try {
-      await roomForBuilding();
+      await roomForBuilding(provider);
       const current = before ? appStore.html(job.id) : '';
       // asked again each time: with Work IQ switched on meanwhile, nothing more goes to a cloud service
       const write = async (messages) => (provider = whoBuilds(job, cfg.builder).provider).ask({
@@ -531,7 +531,8 @@ function startBuild(request, id = '', { stays = false } = {}) {
         onProgress: ({ thinking, answer }) => { job.thinking = thinking?.length || 0; job.written = answer?.length || 0; },
         most: provider.cloud ? 16000 : 8000, timeoutMs: 15 * 60000, effort: 'medium',
       });
-      const { message, model } = await write(buildMessages({ request: want, current })), local = !provider.cloud;
+      const { message, model, refused } = await write(buildMessages({ request: want, current })), local = !provider.cloud;
+      if (refused) throw new Error(DECLINED);
       if (message?.stopped === 'length') throw new Error(RAN_OUT);
       let html = extractHtml(message?.content, { local });
       const slip = codeProblem(html) || appProblem(html);
@@ -617,8 +618,8 @@ export async function loadModel({ again = false } = {}) {
  *  again with that room first. Once per model: where the computer cannot give the room, apps
  *  are built with what there is. LLM_CONTEXT=0 leaves the room to LM Studio altogether. */
 const roomTried = new Set();
-async function roomForBuilding() {
-  const { provider, own } = cfg.builder, want = wantedContext(env);
+async function roomForBuilding(provider) {                                // the one that does this job: not always the one in the settings
+  const own = provider !== cfg.provider, want = wantedContext(env);
   if (provider.cloud || !provider.look || !want) return;
   const m = (await provider.look().catch(() => null))?.model;
   if (!m || m.loaded !== true || !m.context) return;

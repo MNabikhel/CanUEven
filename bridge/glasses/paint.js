@@ -99,8 +99,10 @@ const KINDS = {
     c.font = `${s.bold ? 700 : s.thin ? 300 : 500} ${size}px ${FONT}`; c.fillStyle = grey(s.light); c.textBaseline = 'middle'; c.textAlign = ['left', 'center', 'right'].includes(s.align) ? s.align : 'left';
     const room = num(s.room, 0, 0, 2000);                             // the most it may be wide: broken into lines, or made narrower
     if (!room) { c.fillText(words, x || 0, y || 0); return; }
-    const lines = linesThatFit(words, (t) => c.measureText(t).width <= room);
-    const most = Math.round(num(s.lines, 1, 1, 12)), shown = lines.slice(0, most), high = size * 1.22;
+    const most = Math.round(num(s.lines, 1, 1, 12)); let own = size, lines = linesThatFit(words, (t) => c.measureText(t).width <= room);
+    // a little smaller rather than cut: a name nobody could foresee ("Printer cartridges black") is then read in full
+    while (lines.length > most && own * 0.93 >= Math.max(18, size * 0.74)) { own *= 0.93; c.font = c.font.replace(/[\d.]+px/, `${own}px`); lines = linesThatFit(words, (t) => c.measureText(t).width <= room); }
+    const shown = lines.slice(0, most), high = own * 1.22;
     if (lines.length > most) shown[most - 1] = `${shown[most - 1].replace(/[\s,.;:]+$/, '')}…`;
     shown.forEach((l, i) => c.fillText(l, x || 0, (y || 0) + (i - (shown.length - 1) / 2) * high, room));
   },
