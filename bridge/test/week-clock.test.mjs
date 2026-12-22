@@ -6,6 +6,10 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { cleanEnv, stopped } from './helpers.mjs';
+import { freePort } from './fixtures/port.mjs';
 import { makeTools } from '../glasses/index.js';
 import { calendarDriver } from '../connectors/calendar.mjs';
 import { makeConnectors } from '../connectors/index.mjs';
@@ -165,4 +169,36 @@ test("a clock set back after a quiet while does not delay an app's own timer by 
   worker.postMessage({ t: 'event', name: 'tick', turn: 2, id: 2 });       // sets a timer of 5 s; 3 s are left of the first
   await after(3);
   assert.deepEqual(logs, ['quiet', 'first', 'second']);
+});
+
+test('a clock set back does not keep the conversation past its idle time', async (t) => {
+  const sent = [];
+  const model = http.createServer(async (req, res) => {
+    const parts = []; for await (const c of req) parts.push(c);
+    const json = (o) => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(o)); };
+    if (req.url.endsWith('/models')) return json({ data: [{ id: 'm' }] });
+    if (!req.url.endsWith('/chat/completions')) { res.statusCode = 404; return res.end('{}'); }
+    const ask = JSON.parse(Buffer.concat(parts));
+    sent.push(JSON.stringify(ask.messages));
+    if (!ask.stream) return json({ choices: [{ message: { role: 'assistant', content: 'Hola.' }, finish_reason: 'stop' }] });
+    res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+    res.end('data: {"choices":[{"delta":{"content":"Hola."}}]}\n\ndata: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n');
+  });
+  await new Promise((ok) => model.listen(0, '127.0.0.1', ok));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'week-clock-')), moved = path.join(dir, 'set-back'), port = await freePort();
+  const clock = `import fs from 'node:fs'; const now = Date.now; Date.now = () => now() - (fs.existsSync(${JSON.stringify(moved)}) ? ${HOUR} : 0);`;
+  const child = spawn(process.execPath, ['--import', `data:text/javascript,${encodeURIComponent(clock)}`, fileURLToPath(new URL('../server.mjs', import.meta.url))], { env: cleanEnv({
+    SETTINGS_FILE: path.join(dir, 'none.env'), DATA_DIR: dir, PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: 'week-clock-key-0123456789abcdef', LLM_URL: `http://127.0.0.1:${model.address().port}/v1`, STT_CMD: 'no-such-program', FORGET_AFTER_MIN: '0.07' }) });
+  let out = '';
+  child.stdout.on('data', (d) => { out += d; }); child.stderr.on('data', (d) => { out += d; });
+  t.after(async () => { await stopped(child); model.closeAllConnections(); model.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+  for (let i = 0; i < 300 && !out.includes('Privacy:'); i++) await new Promise((r) => setTimeout(r, 100));
+  const post = async (route, body) => (await fetch(`http://127.0.0.1:${port}/k/week-clock-key-0123456789abcdef/${route}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json();
+  await post('ask-text', { text: 'My dog is called Rex.' });
+  fs.writeFileSync(moved, '');
+  assert.equal((await post('do/interpret-say', { from: 'en', to: 'es', text: 'Hello.' })).text, 'Hola.');   // not part of the conversation
+  await new Promise((r) => setTimeout(r, 6000));                           // more than the idle time of 4 seconds
+  await post('ask-text', { text: 'What is my dog called?' });
+  assert.match(sent.at(-1), /dog called\?/);
+  assert.doesNotMatch(sent.at(-1), /Rex/);
 });
