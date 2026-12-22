@@ -643,7 +643,7 @@ const homeDrawn = () => {
 let homeKey = '';                          // what the first screen shows: drawn again when the minute, a line or the language changes it
 const homeKeyOf = (picture) => (picture ? JSON.stringify(picture) : homeText());
 const showHome = (options = {}) => { const picture = homeDrawn(); homeKey = homeKeyOf(picture); return show(homeText(), { talks: true, ...(picture ? { picture } : {}), ...options }); };
-const isHome = () => !cardShown && !tools.open && (/^(?:Not ready: |还没有选择 AI|還沒有選擇 AI|Work IQ is on, )/.test($('lens').textContent) || saysReady($('lens').textContent));
+const isHome = () => !cardShown && !tools.open && (/^(?:Not ready: |还没有就绪：|還沒有就緒：|还没有选择 AI|還沒有選擇 AI|Work IQ is on, )/.test($('lens').textContent) || saysReady($('lens').textContent));
 setInterval(() => {
   if (!homeKey || !isHome() || busy || micWanted() || closed || leaving || toolLoop) return;
   const picture = homeDrawn();
@@ -652,7 +652,7 @@ setInterval(() => {
 /** What is in the way of an answer, or '' when there is nothing. For the glasses in their language, where it has words in it. */
 const notReady = (lang = 'en') => (health?.ok && !health.workIq?.needsEncryption ? '' : health?.ok ? 'Work IQ is on, and this connection is not encrypted. In CanUEven on the computer, open Home and scan the code again.'
   : lang !== 'en' && health?.llm.none?.[lang] ? health.llm.none[lang]
-    : `Not ready: ${!health ? "Can't reach the computer." : !health.llm.ok ? health.llm.error : health.stt.error}`);
+    : wordsIn(lang, ZH, FORMS)(`Not ready: ${!health ? "Can't reach the computer." : !health.llm.ok ? health.llm.error : health.stt.error}`));
 /** Is the first screen there, with nothing in the way? Then a swipe down that no line on it is meant by opens the apps. */
 const offersApps = () => isHome() && !notReady() && !first.guides && !busy && !micWanted() && !closed;
 /** Back to the first screen: from an answer or a message, with a double tap. It never says "ready" when it is not. */
@@ -1568,7 +1568,7 @@ setInterval(async () => {
   // longer starting, "ready" takes its place, or why it is not ready (the start can fail, and
   // "Ask again in a moment" would then be the wrong thing to say)
   const askedTooSoon = was.startsWith('LM Studio is starting its server') && !now?.llm?.starting;
-  if (!/^(?:Not ready: |还没有选择 AI|還沒有選擇 AI)/.test(was) && !askedTooSoon) return;  // an answer or a problem from a question stays in view
+  if (!/^(?:Not ready: |还没有就绪：|還沒有就緒：|还没有选择 AI|還沒有選擇 AI)/.test(was) && !askedTooSoon) return;  // an answer or a problem from a question stays in view
   const why = !now ? "Can't reach the computer." : now.ok ? 'Work IQ is on, and this connection is not encrypted. In CanUEven on the computer, open Home and scan the code again.'
     : !now.llm.ok ? now.llm.error : now.stt.error;
   const text = ready ? readyScreen() : now?.ok ? why : notReady(menuLang);
