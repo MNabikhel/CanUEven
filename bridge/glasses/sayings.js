@@ -57,6 +57,14 @@ export const SAYINGS = [
     },
   },
   {
+    id: 'free', group: 'mine', by: 'connect', needs: 'no workiq',
+    words: {
+      en: { title: 'Find a time to meet', about: 'Three free times out of your calendar. Then narrow it: "not on Friday", "only mornings".', say: ['Find an hour this week', 'When am I free tomorrow?', 'When can we meet next week?'] },
+      zh: { title: '找见面的时间', about: '从你的日历里找出三个空档。还可以接着说：“不要周五”“只要上午”。', say: ['这周哪里能空出一小时？', '我明天什么时候有空？', '我们下周什么时候能见面？'] },
+      'zh-Hant': { title: '找見面的時間', about: '從你的日曆裡找出三個空檔。還可以接著說：「不要週五」「只要上午」。', say: ['這週哪裡能空出一小時？', '我明天什麼時候有空？', '我們下週什麼時候能見面？'] },
+    },
+  },
+  {
     id: 'workiq', group: 'mine', by: '', needs: 'workiq',
     words: {
       en: { title: 'Ask about your work', about: 'Looked up in your Microsoft 365. Each answer says whether it came from there.', say: ['When is my next meeting?'] },
