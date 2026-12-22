@@ -14,7 +14,7 @@ questions or for building; a real account at any connected service; LM Studio's 
 hand on a Mac or a Windows PC; a Microsoft sign-in; a real Tailscale network; other people's voices around
 real glasses. No native speaker has read the Mandarin screens or the interpreter's other languages.
 
-**The checks.** `npm test` in `bridge` runs about 1,500 of them, with stand-ins for LM Studio, the cloud
+**The checks.** `npm test` in `bridge` runs about 2,100 of them, with stand-ins for LM Studio, the cloud
 services, GitHub, Work IQ, the Even app, the connected services and the window program. For most faults
 that were found, a check was shown to fail before the fix and to pass after it. GitHub runs them on Linux,
 Windows and a Mac for every proposed change; a few are left out on Windows, and the report of a run says why.
@@ -43,7 +43,7 @@ computer voice is not understood at all, so most Mandarin screens were tried by 
 | The 19 included apps | Own checks, thousands of random touches, the real locked box, painted pictures. The first seven by voice in the simulator. Look Up was compared with an astronomy program at 2,000 moments | The other twelve in the simulator, except Spin It and My Week, which were opened there by typing. A real night sky; a dinner in real time |
 | Building apps | Helper AIs in the place of a paid model: they got what it would get, one attempt each. In the last round of 12 new wishes, all 12 passed the check. A real 7B model: 3 of 8 simple wishes, before the drawn screens | Real cost and waiting time. Whether an app is pleasant or its facts are right is not something a check can tell |
 | The locked box | Checks by its author: endless loops, too much memory, floods of messages, names an app must not see | Nobody has tried to break out on purpose. Have somebody else do that before apps from strangers are allowed |
-| Connectors | Stand-ins for the services and the sign-in, services that lie included; the made-up calendar in the simulator | Every real service. How well a small real model picks the right look-up |
+| Connectors | Stand-ins for the services and the sign-in, services that lie included; the made-up calendar in the simulator. For each of the 17 listed services 15 or more everyday sentences, with the model's part played by the check. A small real model (Qwen3 4B, in another program) chose the look-up for a sample: [what came out](lanes/connect-more.md#what-was-tried-and-with-what) | Every real service: what many of them send is guessed. Their answers on real glasses. The sample is far too small to say how often a small model picks right |
 | Changing the model or Work IQ with a tool open, forgetting, the encrypted-only tick, a speech server on the internet | Stand-ins for the AI, the speech server and the services. The box that says where words go was also seen in Chromium | A real cloud service or speech server |
 | Drawn screens: the first screen, lists, steps, a quiz, Help in groups, the list of apps | Painted from the glasses' drawing code and looked at; a stand-in for the Even app; the simulator with a made-up model: the first screen, a list, a quiz answer, focus, and an app's question for a yes, in English | The Chinese ones, a rest after focus, "keep that" and a quiz still being written were only painted; how fast such pictures reach real glasses |
 | The Chinese words | Checks for left-out words, and for one word for each touch | Nobody who grew up with Chinese has read them |
