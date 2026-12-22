@@ -478,10 +478,11 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
     };
   }
   /** Would there be less than before: something kept is empty now, or a list in it is shorter or a part of it gone? Looked at here, for an app can be wrong about it. */
-  function isLess(was, now) {
+  function isLess(was, now, counts) {
     const empty = (v) => v === null || v === undefined || v === '' || (typeof v === 'object' && !Object.keys(v).length);
     if (empty(was)) return false;
     if (empty(now)) return true;
+    if (counts && typeof was === 'number' && was > 0 && now === 0) return true;          // a count that is kept by itself, in an app a model wrote, goes back to nothing
     if (typeof was !== 'object') return false;
     if (typeof now !== 'object' || Array.isArray(was) !== Array.isArray(now)) return true;
     if (Array.isArray(was)) return now.length < was.length || was.some((v, i) => typeof v === 'object' && isLess(v, now[i]));
@@ -524,7 +525,7 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
       const out = await hearOut(s, words, found).catch(() => null);
       letGo(app);
       if (!out) return null;
-      const changes = !looks && Boolean(out.saves.size || out.asked.length), less = !looks && [...out.saves].some(([k, v]) => isLess(before.data[k], JSON.parse(v))), view = visitView(s, out.screen, changes ? w.visit : w.visitLook);
+      const changes = !looks && Boolean(out.saves.size || out.asked.length), less = !looks && [...out.saves].some(([k, v]) => isLess(before.data[k], JSON.parse(v), !store.get(app).included)), view = visitView(s, out.screen, changes ? w.visit : w.visitLook);
       const sameAs = (kept) => { try { store.get(app); return keptNow(app) === kept; } catch { return false; } finally { letGo(app); } };
       let done = null, undone = null, after = '', until = 0;
       /** Writes at once and says when that fails: "noted" is only said of what is on the disk. */

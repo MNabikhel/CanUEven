@@ -28,10 +28,18 @@ export function namedIn(part, apps) {
   for (const [i, shape] of shapes.entries()) {
     const m = shape.exec(s);
     if (!m) continue;
-    const app = isNamed(i ? m[2] : m[1], apps), rest = i ? m[1] : m[2];
-    if (app) return { app, rest: rest.trim() };
+    const said = i ? m[2] : m[1], app = isNamed(said, apps), rest = i ? m[1] : m[2];
+    if (app) return { app, rest: rest.trim(), sure: unmistakable(s, said, !i) };
   }
   return null;
+}
+/** A name that is also an everyday word ("Water", "Today", 水, 茶) is said of an app only when the sentence shows it:
+ *  "my Water app", "tell Water to ...", "in Water, ...". Else "I had aspirin with water" would hand that app the sentence. */
+function unmistakable(s, said, leads) {
+  const at = s.indexOf(said), around = s.slice(Math.max(0, at - 4), at + said.length + 4);
+  if (HAN.test(said)) return [...said].length > 2 || /应用|應用|[“”"「」]/u.test(around) || (leads && /^(?:在|用)/u.test(s) && /^(?:里|裡|中)[，,]/u.test(s.slice(at + said.length)));
+  if (/[\s-]/.test(said.trim()) || /\bapp\b|[“”"]/i.test(around) || /\bmy\s+$/i.test(s.slice(0, at))) return true;
+  return leads && (/^(?:tell|ask)\b/i.test(s) || /^\s*[,:]/.test(s.slice(at + said.length)));
 }
 const loose = (n) => soundOf(n).replace(/s$/, '');
 export const isNamed = (said, apps) => apps.find((a) => [a.name, a.zh?.name].filter(Boolean).some((n) => loose(n) && loose(n) === loose(said))) ?? null;
@@ -43,7 +51,7 @@ export function namedApps(parts, apps) {
   if (!apps.length) return ids;
   for (const part of parts) {
     const s = plain(part);
-    const at = namedIn(s, apps); if (at) ids.add(at.app.id);
+    const at = namedIn(s, apps); if (at?.sure) ids.add(at.app.id);
     take(/^(?:open|launch|start|show|打开|打開|启动|啟動)\s*(?:the |my |我的)?(.{1,40}?)(?:\s+app|应用|應用)?$/iu.exec(s)?.[1]);
     for (const m of s.matchAll(/[“"「『]([^“”"「」『』]{1,40})[”"」』]/gu)) take(m[1]);
     for (const m of s.matchAll(/([^,.;:!?，。；：！？]{1,60}?)(?:\s+app\b|应用|應用)/giu)) {

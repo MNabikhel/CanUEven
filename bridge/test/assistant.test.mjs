@@ -175,3 +175,25 @@ test('when the model fails at choosing, the answer says that nothing was done', 
     model = () => { throw new Error('down'); }; assert.equal(await say(`${q}?`), null);
   } finally { model = () => 'NONE'; }
 });
+
+test('加鸡蛋到清单 is an order for the list, and a question without a question mark stays one', async () => {
+  const r = await say('开始专注，再加鸡蛋到清单'); assert.equal(r.by, 'assistant'); assert.deepEqual(r.tool.also.map((t) => t.kind).at(-1), 'list');
+  try { model = () => { throw new Error('down'); }; for (const q of ['what goes on my list', '清单里能放什么']) assert.doesNotMatch((await say(q))?.reply ?? '', /nothing was|什么都没有/); } finally { model = () => 'NONE'; }
+});
+
+test('a part that spends or sends and is picked by nobody is said to be not done', async () => {
+  try {
+    model = (q) => `USE ${/^(\d+)\. .*add.*list/im.exec(q.want)?.[1] ?? 1}\ntext: eggs`;
+    const r = await say('stick an entry on my list: eggs, and order a pizza'); assert.match(r.reply, /eggs/); assert.match(r.reply, /Not done: order a pizza/);
+  } finally { model = () => 'NONE'; }
+});
+test('an app whose name is an everyday word gets a sentence only when the sentence shows that the app is meant', async () => {
+  const code = `app({ start(g) { g.show('x'); }, said(g, words, found) { g.save('last', words); g.show('ok'); } });`;
+  const made = [['Water', '水', ['I (had|drank) {text}', 'add {text}', 'put {text}', 'the plant stands {text}'], ['花放{text}', '放{text}']], ['Today', '今天', ['what is on {text}'], ['{text}开会']], ['Tea', '茶', ['I want {text}'], ['{text}放糖']]]
+    .map(([name, zh, en, z]) => store.save('', { name, stays: false, zh: { name: zh }, hears: { en, zh: z } }, code));
+  try {
+    for (const q of ['I had aspirin with water', 'the plant stands in water', 'put the flowers in water', '今天上午开会', '花放在水里', '茶里放糖', 'what is on today']) await say(q);
+    for (const id of made) assert.deepEqual(store.kept(id), {}, id);
+    await say('tell Water to add ice'); assert.ok(store.kept(made[0]).last);
+  } finally { for (const id of made) { runner.drop(id); store.remove(id); } }
+});

@@ -106,7 +106,7 @@ export function mayTell(line, ctx) {
 }
 /** "Done, I deleted it": nothing was, for the model has no tools here. Such a reply is not shown. "The offer was sent on Monday" is an answer. */
 const DID = '(?:deleted|removed|erased|cleared|cancell?ed|added|created|changed|updated|moved|sent|booked|ordered|paid|bought|saved|scheduled|marked|finished)', ZH_DID = '(?:删|刪|清空|取消|添加|加入|加上|创建|創建|更改|更新|移动|移動|发送|發送|预订|預訂|付款|购买|購買|保存)';
-const CLAIMS = new RegExp(`^\\W*(?:(?:ok|okay|sure|yes)[\\s,.!]+)?(?:done\\b|all set\\b|${DID}\\b)|\\bI(?:'ve|’ve| have)?(?: (?:now|also|already|just|successfully))* ${DID}\\b|^[\\s好的，。,!！]*(?:完成了|搞定|(?:已经?|已經)(?:成功|全部|都)*${ZH_DID})|我(?:已经?|已經)?(?:帮你|幫你|为你|為你|替你)?(?:把.{1,20}?)?${ZH_DID}`, 'iu');
+const CLAIMS = new RegExp(`\\b(?:has|have) (?:now |already |just |successfully )*been ${DID}\\b|\\bgone ahead\\b|\\bit(?:'s|’s| is) (?:all )?done\\b|(?:邮件|郵件|消息|订单|訂單)(?:已经?|已經)(?:成功)?(?:发送|發送)|^\\W*(?:(?:ok|okay|sure|yes)[\\s,.!]+)?(?:done\\b|all set\\b|${DID}\\b)|\\bI(?:'ve|’ve| have)?(?: (?:now|also|already|just|successfully))* ${DID}\\b|^[\\s好的，。,!！]*(?:完成了|搞定|(?:已经?|已經)(?:成功|全部|都)*${ZH_DID})|我(?:已经?|已經)?(?:帮你|幫你|为你|為你|替你)?(?:把.{1,20}?)?${ZH_DID}`, 'iu');
 async function inWords(all, question, ctx) {
   const mark = crypto.randomBytes(4).toString('hex'), each = Math.floor(MOST_MATERIAL / all.length);
   let claims = false;

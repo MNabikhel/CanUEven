@@ -7,7 +7,7 @@ import crypto from 'node:crypto';
 import { ways } from './split.mjs';
 import { plain, fits } from './phrases.mjs';
 import { mayUse, near } from './allowed.mjs';
-import { byRule, deeds as ownDeeds } from './own.mjs';
+import { byRule, deeds as ownDeeds, HOLD_ON } from './own.mjs';
 import { byApp, usable, isNamed, namedApps, deeds as appDeeds } from './apps.mjs';
 import { byService, everywhere, deeds as serviceDeeds } from './services.mjs';
 import { ownThings } from './things.mjs';
@@ -20,7 +20,11 @@ const UNDO_MS = 10 * 60000, AGAIN_MS = 2 * 60000;
 const EVERYWHERE = { en: ['what do (I|we) have (about|on) {text}', 'what do (I|we) know about {text}', '(find|search|look for) {text} everywhere', '(find|look up) everything (about|on) {text}', '(look|search) everywhere for {text}', 'where did I (write|note|put) [something] about {text}'],
   zh: ['我有(什么|哪些)(关于|有关){text}的(东西|内容|信息|资料)', '(到处|全部|在所有地方)(找|查|搜索)[一下]{text}', '(找|查)[一下](所有|全部)(关于|有关){text}的(东西|内容|信息|资料)'] };
 const THEM = /\b(?:her|him|them|it|that|this one)\b|[她他它]们?/iu;
-const ASKED = /[?？]\s*$|[吗嗎呢][。.]?\s*$/u;
+// asked for, not ordered: a question keeps its ordinary answer also when the model could not be used to choose
+const ASKED = /[?？]\s*$|[吗嗎呢][。.]?\s*$|什么|什麼|怎么|怎麼|多少|哪|几[个點点分]|幾|^(?:what|who|when|where|why|how|which)\b/iu;
+const VERBS = 'order|buy|pay|send|email|message|delete|book|cancel', VERBS_ZH = '订|訂|买|買|付|发送|發送|发邮件|删|刪|预订|預訂|取消';
+const MORE = new RegExp(`(?:[,;] *|[ ](?:and|then|also|plus) +)(?:(?:and|then|also|please) +)*(${VERBS})\\b[^,.;]*|(?:然后|然後|并且|並且|并|並|再|，|,)\\s*(${VERBS_ZH})[^，,。；]*`, 'giu');
+const JOINT = /^(?:[,;，]\s*|\s*(?:and|then|also|plus|然后|然後|并且|並且|并|並|再)\s*)+/iu;
 const done = new Map();                    // id -> { undos, until, undone }
 let last = null;                           // the order before, until the page says that its result was seen: { text, until, result, seen }
 
@@ -104,7 +108,8 @@ export async function planWide(text, ctx) {
   const lang = ctx.zh ? 'zh' : 'en', wide = await fits(text, EVERYWHERE[lang], lang, ctx.script);
   if (!wide) return null;
   const about = wide.values.text, steps = await lookEverywhere(about, ctx, mayUse(ctx.folder)), all = /everywhere|everything|到处|到處|所有|全部/iu.test(text);
-  if (steps.some((s) => s.found && (all || s.ways[0].of.id !== 'own:notes'))) return { text, steps: Object.assign(steps, { wording: true }) };
+  const theirs = async () => (await byRule(text, { ...ctx, text }, mayUse(ctx.folder)))?.of.id === 'own:notes';      // the notes know this sentence
+  if (steps.some((s) => s.found && (all || s.ways[0].of.id !== 'own:notes')) || (steps.some((s) => s.found) && !await theirs())) return { text, steps: Object.assign(steps, { wording: true }) };
   if (!all) return null;
   return steps.length ? { text, steps, nothing: about } : { text, nothing: about };
 }
@@ -113,6 +118,7 @@ export async function planLate(text, ctx) {
   const may = mayUse(ctx.folder);
   const named = namedBy(text, ctx, may), one = await together([text], ctx, may, named, { whole: true });
   if (one) return { text, steps: one };
+  if (HOLD_ON.test(plain(text))) return null;                             // nothing for the model to choose
   const menu = await likely(text, [...ownDeeds().filter((d) => may(d.of.id)), ...appDeeds(ctx, may, named), ...serviceDeeds(ctx, may)]);
   if (!menu.length) return null;
   ctx.asks?.();                                                            // for measuring: the model is asked now
@@ -131,7 +137,13 @@ export async function planLate(text, ctx) {
     if (!got.length || (got.every((w) => w.app) && !await tryApps(step))) return { text, unclear: true };
     steps.push(step);
   }
-  return steps.length ? { text, steps } : null;
+  return steps.length ? { text, steps, left: leftOut(text, steps) } : null;
+}
+/** "Add milk to my list and order a pizza", and only the milk was picked: what spends, sends or deletes and is in no
+ *  step is said, so that nobody takes it for done. */
+function leftOut(text, steps) {
+  const done = steps.map((s) => s.part).join(' ').toLowerCase();
+  return [...plain(text).matchAll(MORE)].filter((m) => !done.includes((m[1] ?? m[2]).toLowerCase())).map((m) => m[0].replace(JOINT, '').trim())[0] ?? '';
 }
 
 /** Does a plan: { reply, tool?, lines, next }. */
@@ -143,6 +155,7 @@ export async function run(plan, ctx) {
   if (plan.nothing && !plan.steps) return { reply: say.everywhere(plan.nothing), lines: [], next: [] };
   Object.assign(plan.steps, { question: plan.text });
   const got = await carryOut(plan.steps, ctx), id = crypto.randomBytes(8).toString('hex');
+  if (plan.left) got.lines.push({ from: '', text: say.left(plan.left), no: true });
   if (plan.nothing) got.lines.push({ from: '', text: say.everywhere(plan.nothing), no: true });       // under the places that could not be looked in
   const own = got.also.length > 0;                                         // timers and lines the page itself takes back
   if (got.undos.length || own) { for (const [k, v] of done) if (v.until < Date.now()) done.delete(k); done.set(id, { own, undos: got.undos, until: Date.now() + UNDO_MS, undone: null }); }

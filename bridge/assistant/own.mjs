@@ -91,14 +91,14 @@ export const PHRASES = [
     ...goTo('(timers|timer|countdown)', 'show my timers'), ...goTo('{text} timer', 'show the {text} timer')],
   zh: [['停止我的计时', '停止计时'], ['我的(计时器|计时|定时器)', '显示计时器'], ...zhGoTo('(计时器|计时|定时器|倒计时)', '显示计时器'), ...zhGoTo('{text}计时器', '显示{text}计时器')] },
   // every timer is what runs by itself; what is on the display ends when something else takes it
-  { of: TIMERS, near: /everything|all of|一切|所有|全部|都停/, en: [['(stop|cancel|end) everything', 'stop all timers'], ['turn everything off', 'stop all timers'], ['turn off everything', 'stop all timers'], ['(stop|cancel) all of (it|them)', 'stop all timers'], ['pause everything', 'pause all timers']],
-    zh: [['(停止|停掉|取消|结束|关掉)(一切|所有|全部)', '停止所有计时'], ['[把](所有|全部)[都](停止|停掉|取消|关掉)', '停止所有计时'], ['都(停下|停掉|停止)', '停止所有计时'], ['暂停(一切|所有|全部)', '暂停所有计时']] },
+  { of: TIMERS, near: /everything|all of|一切|所有|全部|都停/, en: [['(stop|cancel|end) everything', 'stop all timers'], ['turn everything off', 'stop all timers'], ['turn off everything', 'stop all timers'], ['pause everything', 'pause all timers']],
+    zh: [['(停止|停掉|取消|结束|关掉)(一切|所有|全部)', '停止所有计时'], ['[把](所有|全部)[都](停止|停掉|取消|关掉)', '停止所有计时'], ['都(停掉|停止)', '停止所有计时'], ['暂停(一切|所有|全部)', '暂停所有计时']] },
   { of: TIMERS, near: /focus|专注|番茄/, menu: true, en: [['start (focusing|focussing)', 'start a focus session'], ['(help me|let me) focus', 'start a focus session'], ['focus', 'start a focus session'], ...goTo('(focus session|focus)', 'show my focus session')],
     zh: [['(我要|我想|让我|进入)专注[模式|时段]', '开始专注'], ...zhGoTo('(专注|番茄钟)', '显示专注')] },
   { of: LISTS, near: /list|grocer|shopping|清单/, menu: true,
     en: [['(put|add|write|note|jot|stick|throw) {text} [down] (on|onto|in|into|to) (my|the) [shopping|grocery|packing|check] list', 'add {text} to my list'], ['add {text} to (my|the) (groceries|shopping)', 'add {text} to my shopping list'],
       ['{text} (goes|belongs|should go) on (my|the) [shopping|grocery|packing] list', 'add {text} to my list'], ['(I need|I want|get) {text} on (my|the) [shopping|grocery|packing] list', 'add {text} to my list']],
-    zh: [['把{text}(放进|写到|写进|写在|记到|记在|记进|加进|加在|列入|列到)[我的]' + ZH_NAMED + '清单[里面|里|上]', '把{text}加到清单'], ['(在|往|给)[我的]' + ZH_NAMED + '清单(里|上)(加上|加|添上|添|写上|写|放){text}', '把{text}加到清单'], [ZH_NAMED + '清单[里|上](加上|再加|加){text}', '把{text}加到清单']] },
+    zh: [['(加|添加){text}(到|进)[我的]' + ZH_NAMED + '清单[里面|里|上]', '把{text}加到清单'], ['把{text}(放进|写到|写进|写在|记到|记在|记进|加进|加在|列入|列到)[我的]' + ZH_NAMED + '清单[里面|里|上]', '把{text}加到清单'], ['(在|往|给)[我的]' + ZH_NAMED + '清单(里|上)(加上|加|添上|添|写上|写|放){text}', '把{text}加到清单'], [ZH_NAMED + '清单[里|上](加上|再加|加){text}', '把{text}加到清单']] },
   { of: LISTS, near: /list|清单/, menu: true, en: [[`my ${NAMED} list`, 'show my list'], [`(what is|what's) [still|left] on my ${NAMED} list`, 'show my list'], [`(pull up|look at|check) my ${NAMED} list`, 'show my list'], ...goTo(`${NAMED} list`, 'show my list')],
     zh: [[`我的${ZH_NAMED}清单`, '显示清单'], [`[我的]${ZH_NAMED}清单[里|上](有什么|还有什么|有哪些|还剩什么)`, '显示清单'], ...zhGoTo(`${ZH_NAMED}清单`, '显示清单')] },
   { of: CARDS, near: /card|practi[cs]e|卡片|练习/, menu: true, en: [['start my (practice|practise|cards)', 'practise my flash cards'], ['start my flash cards', 'practise my flash cards'], ['my [flash] cards', 'practise my flash cards'], ...goTo('[flash] cards', 'practise my flash cards')],
@@ -108,7 +108,7 @@ export const PHRASES = [
   { of: PAPERS, near: /papers|文件/, looks: true, menu: true, en: [['[open|see|check] my papers', 'show my papers'], ['(look at|pull up) my papers', 'show my papers'], ...goTo('papers', 'show my papers')], zh: [['[打开|看看|显示]我的文件', MY_PAPERS], ...zhGoTo('文件', MY_PAPERS)] },
 ];
 
-const HOLD_ON = /^给我一分钟$/u;                  // "hang on", as people say it: not a timer
+export const HOLD_ON = /^(?:给我一分钟|give me a minute)$/u;     // "hang on", as people say it: not a timer
 const IT = /^(?:it|that|this|them|these|those|这个|那个|它)$/iu, NOW = /\s+(?:please|(?:starting |right |from )?now)$/i, ASKED = /[?？]\s*$/;
 /** The sentences for a feature that these words are another way to say. before: what the part before it was about, for a bare "it". */
 async function otherWays(part, ctx, before = '') {
