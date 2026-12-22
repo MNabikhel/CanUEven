@@ -3,7 +3,8 @@
 // app; what the app does with it: said() in its code (glassapps/api.md, "hears"). No model has a part in it.
 //
 // match() only looks which apps would take it. Nothing is written before run(), or, when two apps fit, before
-// the tap on one of them. What waits for a tap, and what can still be taken back, is in memory only.
+// the tap on one of them. A sentence that takes something away (less, runner.say) is written only after a tap,
+// as it is inside a longer order. What waits for a tap, and what can still be taken back, is in memory only.
 import crypto from 'node:crypto';
 import { glassApps, lasting } from './glassapps.mjs';
 import { mayHear, whatFits } from '../glassapps/hears.mjs';
@@ -24,15 +25,28 @@ export function dropHeard(app) { for (const [t, h] of held) if (h.app === app) d
 const need = (body) => (body && typeof body === 'object' && !Buffer.isBuffer(body) ? body : {});
 const langOf = (v) => (['zh', 'zh-Hant'].includes(v) ? v : 'en');
 const SAY = {
-  en: { which: 'Which one?', late: 'That took too long. Say it again.', failed: '{app} did not note that. Say it again.' },
-  zh: { which: '是哪一个？', late: '时间过了，请再说一次。', failed: '“{app}”没有记下来。请再说一次。' },
+  en: { which: 'Which one?', ask: '{app}: this takes something away, so nothing is changed yet. Tap to do it.', late: 'That took too long. Say it again.', failed: '{app} did not note that. Say it again.' },
+  zh: { which: '是哪一个？', ask: '“{app}”：这会删掉一些内容，所以还没有改动。轻点才执行。', late: '时间过了，请再说一次。', failed: '“{app}”没有记下来。请再说一次。' },
 };
 
-/** Does what waits: { reply, tool }, the visit for the page. The app may have kept something else in between: then it is asked once more. */
-async function visit(waits, ctx) {
+/** Shows what would be, and does it at the tap. That tap covers only what was shown. */
+async function ask(waits, it, ctx) {
+  const ticket = hold({ it, app: it.app.id, again: waits.again, shown: { ...waits, it } }, WAIT_MS);
+  return { reply: await ctx.script(SAY[ctx.lang === 'en' ? 'en' : 'zh'].ask.replace('{app}', it.app.name)), tool: { kind: 'app', do: 'visit', lang: ctx.lang, app: it.app, view: it.view, ticket, asks: true } };
+}
+
+/** Does what waits: { reply, tool }, the visit for the page. The app may have kept something else in between: then it is asked once more.
+ *  yes: the person has tapped on what it would do. */
+async function visit(waits, ctx, yes = false) {
   const zh = ctx.lang !== 'en', t = SAY[zh ? 'zh' : 'en'];
-  let { it } = waits, done = it.sealed ? null : await it.commit(ctx);
-  if (done && !done.ok) { it = await waits.again(); done = it && !it.sealed ? await it.commit(ctx) : null; }
+  let { it } = waits, done = null;
+  if (it.less && !yes) return ask(waits, it, ctx);
+  if (!it.sealed) done = await it.commit(ctx);
+  if (done && !done.ok) {
+    it = await waits.again();
+    if (it?.less) return ask(waits, it, ctx);                              // it is not what was shown any more
+    done = it && !it.sealed ? await it.commit(ctx) : null;
+  }
   if (!it || (done ? !done.ok : !it.sealed)) return { reply: await ctx.script(t.failed.replace('{app}', waits.it.app.name)) };
   const view = done?.view ?? it.view, ticket = it.changes ? hold({ it, app: it.app.id }, UNDO_MS) : '';
   return { reply: it.said || (view.picture?.words ?? view.lines.slice(0, -1).filter(Boolean).join('\n')), tool: { kind: 'app', do: 'visit', lang: ctx.lang, app: it.app, view, ticket } };
@@ -68,7 +82,7 @@ export default {
     'POST app-said': async (ctx, { body }) => {
       const { ticket, lang } = need(body), h = held.get(ticket), l = langOf(lang), c = lasting(ctx, l);
       if (!h?.again) return { reply: await c.script(SAY[l === 'en' ? 'en' : 'zh'].late) };
-      return h.visit ??= visit(h, { ...c, lang: l });
+      return h.visit ??= visit(h.shown ?? h, { ...c, lang: l }, Boolean(h.shown));
     },
     /** "Up: undo" under the picture: { ok, view }. Asked twice: done once, and answered the same. */
     'POST app-undo': async (ctx, { body }) => { const h = held.get(need(body).ticket); return h && !h.again ? h.it.undo(lasting(ctx, langOf(need(body).lang))) : { ok: false }; },

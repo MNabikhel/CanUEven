@@ -39,7 +39,7 @@ const WORDS = {
     speak: 'Tap: talk   Double tap: skip', hearing: 'Listening...   Tap: done   Double tap: skip', moment: 'One moment...', listens: '{app} wants to listen', typing: 'Type it in the box below.', typingKeys: 'Double tap: skip', said: 'You said no to that.', sample: 'Sample', which: 'Which one may {app} look at?', pick: 'Tap: choose   Swipe: move',
     notConnected: '{app} needs "{what}", and that is not connected. Open Connectors in CanUEven on the computer.', cloud: '{app} has looked at what you connected, and the AI in use is a cloud service. Allow that first, under Connectors in CanUEven on the computer.', stays: '{app} was made, changed or used while Work IQ was on, so it asks only an AI on this computer, and the AI in use is somewhere else.', noModel: 'The AI did not answer.', mic: 'The microphone did not start.',
     sealed: 'This app has looked at what you connected. That is shown only over an encrypted connection, and this one is not. In CanUEven on the computer, open Home and scan the code for "From anywhere".', sealedNote: 'What it says is shown only over an encrypted connection. Use the code for "From anywhere" on Home.',
-    visit: 'Tap: open   Up: undo', visitLook: 'Tap: open', takenBack: 'Taken back', notDone: 'Nothing was noted.',
+    visit: 'Tap: open   Up: undo', visitAsk: "Tap: do it   Double tap: don't", visitLook: 'Tap: open', takenBack: 'Taken back', notDone: 'Nothing was noted.',
   },
   zh: {
     close: '点两下：关闭', more: '滑动：更多', opening: '正在打开……', nothing: '（还没有内容）', slow: '运行太久，已停止。', bug: '这个应用有错误，已停止。', slip: '没有成功，这个应用有错误。',
@@ -49,7 +49,7 @@ const WORDS = {
     speak: '轻点：说话   点两下：跳过', hearing: '正在听……   轻点：说完   点两下：跳过', moment: '请稍等……', listens: '“{app}”想听你说话', typing: '请在下面的框里输入。', typingKeys: '点两下：跳过', said: '你没有同意。', sample: '示例', which: '“{app}”可以查看哪一个？', pick: '轻点：选择   滑动：移动',
     notConnected: '“{app}”需要“{what}”，但还没有连接。请在电脑上的 CanUEven 里打开“连接”。', cloud: '“{app}”看过你连接的内容，而现在用的 AI 是云服务。请先在电脑上的 CanUEven 的“连接”里允许。', stays: '“{app}”是在 Work IQ 开着时制作、修改或用过的，只能问这台电脑上的 AI，而现在用的 AI 不在这台电脑上。', noModel: 'AI 没有回答。', mic: '麦克风没有打开。',
     sealed: '这个应用看过你连接的内容。这些内容只在加密连接下显示，而现在的连接没有加密。请在电脑上的 CanUEven 里打开“主页”，扫描“在任何地方”的二维码。', sealedNote: '提醒的内容只在加密连接下显示。请使用“主页”里“在任何地方”的二维码。',
-    visit: '轻点：打开   上滑：撤回', visitLook: '轻点：打开', takenBack: '已撤回', notDone: '什么也没有记下。',
+    visit: '轻点：打开   上滑：撤回', visitAsk: '轻点：执行   点两下：不要', visitLook: '轻点：打开', takenBack: '已撤回', notDone: '什么也没有记下。',
   },
 };
 const fill = (s, values) => s.replace(/\{(\w+)\}/g, (_, k) => values[k] ?? '');
@@ -524,7 +524,8 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
       const out = await hearOut(s, words, found).catch(() => null);
       letGo(app);
       if (!out) return null;
-      const changes = !looks && Boolean(out.saves.size || out.asked.length), less = !looks && [...out.saves].some(([k, v]) => isLess(before.data[k], JSON.parse(v))), view = visitView(s, out.screen, changes ? w.visit : w.visitLook);
+      const changes = !looks && Boolean(out.saves.size || out.asked.length), less = !looks && [...out.saves].some(([k, v]) => isLess(before.data[k], JSON.parse(v))), view = visitView(s, out.screen, less ? w.visitAsk : changes ? w.visit : w.visitLook);
+      const noted = less ? visitView(s, out.screen, w.visit) : view;   // after the tap the question is gone
       const sameAs = (kept) => { try { store.get(app); return keptNow(app) === kept; } catch { return false; } finally { letGo(app); } };
       let done = null, undone = null, after = '', until = 0;
       /** Writes at once and says when that fails: "noted" is only said of what is on the disk. */
@@ -541,7 +542,7 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
         if (out.saves.size) put({ ...before.data, ...Object.fromEntries([...out.saves].map(([k, v]) => [k, JSON.parse(v)])) });
         for (const [what, x] of out.asked) if (what === 'remind') remind(s, x); else leaveLine(s, x);
         after = keptNow(app); letGo(app); until = now() + UNDO_MS;
-        return { ok: true, view: { ...view, ...news(s) } };
+        return { ok: true, view: { ...noted, ...news(s) } };
       };
       const undo = async (over = ctx) => {
         if (!(await done)?.ok || !changes || now() > until || !sameAs(after)) return { ok: false };

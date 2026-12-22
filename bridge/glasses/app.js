@@ -28,6 +28,7 @@ const WORDS = {
 };
 const EARLY_MS = 800;                      // a tap this soon was meant for what was on the display before
 const VISIT_MS = 4000, BACK_MS = 2000;     // how long a visit stays, and its picture after "undo", from when they are seen
+const ASK_MS = 20000;                      // one that asks before it takes something away stays longer; unanswered, nothing is done
 const SHUT_MS = 10000;                     // the computer closes an app behind a question to write for it; the visit that says so comes within this time
 const PASS_MS = 60000;                     // a visit nobody saw for longer brings no answer back: the conversation may be forgotten by then
 const HEAR_MS = 30000, HEAR_BYTES = 32000 * 30;
@@ -125,13 +126,13 @@ export default {
     }
     /** Closed on the computer: a new one takes its place, which is opened when it is on the display again. */
     function anew(run) { run.over = 'there'; return newRun(run.app, run.lang); }
-    function visit({ app, view, ticket = '', lang = 'en' }) {
+    function visit({ app, view, ticket = '', lang = 'en', asks = false }) {
       const run = behind([app.id]);
-      under = run && run.app.id === app.id && (ticket || run.shut) ? anew(run) : run;
+      under = run && run.app.id === app.id && ((ticket && !asks) || run.shut) ? anew(run) : run;
       if (under) under.drawn = '';
       if (!passing) passingAt = now();
       passing = true;
-      it = { mode: 'visit', lang, app, view, ticket, seenAt: 0, stays: VISIT_MS, busy: false, undoing: null };
+      it = { mode: 'visit', lang, app, view, ticket, asks, seenAt: 0, stays: asks ? ASK_MS : VISIT_MS, busy: false, undoing: null };
       homeOf(app.id, view); remindersOf(view);
     }
     const early = () => !it.seenAt || now() - it.seenAt < EARLY_MS;        // meant for what was there before
@@ -141,7 +142,7 @@ export default {
       it = under; under = null;
     }
     function undo(v) {
-      if (!v.ticket || v.undoing || early()) return;
+      if (!v.ticket || v.asks || v.undoing || early()) return;
       const from = since;
       v.busy = true;
       v.undoing = Promise.resolve().then(() => post('app-undo', { ticket: v.ticket, lang: v.lang }, soon(TOUCH_WAIT))).then((r) => (r?.ok && r.view ? r.view : null), () => null).then((view) => {
@@ -151,9 +152,9 @@ export default {
         if (it === v && isOpen()) open();
       });
     }
-    /** "Which one?": the app that was tapped does it. */
+    /** "Which one?": the app that was tapped does it. Also the yes to what a visit asks. */
     function choose(list, app) {
-      if (list.busy || now() - list.shownAt < EARLY_MS) return;
+      if (list.busy || (list.mode === 'list' && now() - list.shownAt < EARLY_MS)) return;
       const from = since, mine = () => it === list && isOpen();
       const told = (text) => { if (mine()) { it = under; under = null; passing = false; tell(text); } else list.busy = false; };
       list.busy = true;
@@ -292,7 +293,14 @@ export default {
           touch(run, 'tap');
           return undefined;
         }
-        if (it.mode === 'visit') { if (!early()) { begin(it.app, it.lang, null, it.undoing); open(); } return undefined; }
+        if (it.mode === 'visit') {
+          const v = it;
+          if (early() || (v.asks && v.busy)) return undefined;
+          // a yes to a question waits, as everywhere, until no hold can follow the tap
+          if (v.asks) { Promise.resolve(sure()).then((ok) => { if (ok && it === v) choose(v, v); else if (it === v) redraw(); }); return undefined; }
+          begin(v.app, v.lang, null, v.undoing); open();
+          return undefined;
+        }
         if (now() - it.shownAt < EARLY_MS && it.mode !== 'list') return undefined;
         if (it.mode === 'list') { const a = it.apps[it.at]; if (a.ticket) choose(it, a); else runApp(a, it.lang); return undefined; }
         if (it.mode === 'ready') { runApp(it.app, it.lang); return undefined; }

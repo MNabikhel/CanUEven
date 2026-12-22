@@ -149,6 +149,19 @@ test('the app is deleted meanwhile: the reason of the computer is shown', async 
   await p.ask(visit()); await p.pass(1); p.tools.tap(); await settle(); assert.match(p.shown, /not here any more/);
 });
 
+// ---- it takes something away: it asks first ------------------------------------------------------------------------------------
+const ASKS = visit({ asks: true, view: { ...seen('Plants: now', "Tap: do it   Double tap: don't"), home: null, reminders: [] } });
+test('one that takes something away waits for the tap: nothing by itself, nothing by "up", a double tap is no', async () => {
+  const p = setUp({ answers: { 'app-said': () => ({ tool: visit() }) } });
+  await p.ask(ASKS); await p.pass(1); assert.match(p.shown, /Tap: do it/); p.tools.up(); await p.pass(8); assert.match(p.shown, /Tap: do it/, 'longer than a visit that only tells'); assert.deepEqual(p.posts, []);
+  p.tools.close(); await settle(); assert.equal(p.shown, 'HOME'); assert.deepEqual(p.posts, []);
+  const q = setUp(); await q.openApp(OTHER); await q.ask(ASKS); await q.pass(25); assert.equal(q.shown, 'old habits', 'unanswered, it goes'); assert.deepEqual(q.sent('app-said'), []);
+  const r = setUp({ answers: { 'app-said': () => ({ tool: visit() }) } }), go = r.hold('app-said');
+  await r.openApp(PLANTS); await r.ask(ASKS); r.tools.tap(); await settle(); assert.deepEqual(r.sent('app-said'), [], 'too early a tap');
+  await r.pass(1); r.tools.tap(); await settle(); r.tools.tap(); await settle(); assert.deepEqual(r.sent('app-said'), [{ ticket: 'T', lang: 'en' }]);
+  go(); await settle(); assert.match(r.shown, /Tap: open {3}Up: undo/); await r.pass(4); assert.equal(r.shown, 'open last-time');
+});
+
 // ---- what else can happen meanwhile ---------------------------------------------------------------------------------------
 test('the line on the first screen and the reminders are taken over, also after "undo"', async () => {
   const home = { app: 'last-time', name: 'Last Time', text: 'plants: now', lang: 'en', until: 9e9 }, p = setUp();

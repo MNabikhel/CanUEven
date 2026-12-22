@@ -203,6 +203,23 @@ test('one app: done at run and not at match; a tap on undo that arrives twice is
   const look = await feature.run(await feature.match('what did I eat', ctx), ctx); assert.equal(look.tool.ticket, '');
   store.remove(id);
 });
+test('a sentence that takes something away is written only after a tap, and asked again when what is kept changed', async () => {
+  const ctx = ctxOf(), { store, runner } = glassApps(ctx); runners.push(runner);
+  const id = store.save('', { name: 'Eats', stays: false, hears: { en: ['I ate {text}'] }, recipe: 'daily' }, `app({ start(g) { g.show('start'); }, said(g, words, found) { g.save('list', g.load('list', []).filter((x) => x !== found.text)); g.show('Left: ' + g.load('list', []).join(' ')); return true; } });`);
+  store.keep(id, { list: ['bread', 'jam'] });
+  const said = () => feature.match('I ate bread', ctx).then((m) => feature.run(m, ctx)), pick = feature.phone['POST app-said'];
+  const { tool, reply } = await said();
+  assert.equal(tool.do, 'visit'); assert.equal(tool.asks, true); assert.match(tool.view.lines.at(-1), /^Tap: do it {3}Double tap: don't$/); assert.match(reply, /nothing is changed yet/); assert.deepEqual(store.kept(id), { list: ['bread', 'jam'] });
+  assert.deepEqual(await feature.phone['POST app-undo'](ctx, { body: { ticket: tool.ticket } }), { ok: false });
+  const [a, b] = await Promise.all([1, 2].map(() => pick(ctx, { body: { ticket: tool.ticket } })));
+  assert.equal(a, b); assert.equal(a.tool.asks, undefined); assert.match(a.tool.view.lines.at(-1), /^Tap: open {3}Up: undo$/); assert.deepEqual(store.kept(id), { list: ['jam'] });
+  assert.ok((await feature.phone['POST app-undo'](ctx, { body: { ticket: a.tool.ticket } })).ok); assert.deepEqual(store.kept(id), { list: ['bread', 'jam'] });
+  const again = (await said()).tool; store.keep(id, { list: ['bread', 'jam', 'tea'] });
+  const fresh = await pick(ctx, { body: { ticket: again.ticket } });
+  assert.equal(fresh.tool.asks, true, 'the tap was for what was shown'); assert.deepEqual(store.kept(id), { list: ['bread', 'jam', 'tea'] });
+  await pick(ctx, { body: { ticket: fresh.tool.ticket } }); assert.deepEqual(store.kept(id), { list: ['jam', 'tea'] });
+  store.remove(id);
+});
 test('two apps fit: nothing is done before the tap on one of them, and then once', async () => {
   const ctx = ctxOf(), { store } = glassApps(ctx), ids = ['One', 'Two'].map((name) => store.save('', { name, stays: false, hears: HEARS, recipe: 'daily' }, EATS));
   const { tool } = await feature.run(await feature.match('I ate bread', ctx), ctx);
