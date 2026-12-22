@@ -2,7 +2,7 @@
 // to-do list. The real one is the lane connect's.
 const plain = (message, code) => Object.assign(new Error(message), { code });
 export function standInConnectors({ now = Date.now, cloudOk = false } = {}) {
-  const calls = [], todos = [{ id: 't1', text: 'Buy oat milk' }, { id: 't2', text: 'Post the parcel' }];
+  const calls = [], gone = [], todos = [{ id: 't1', text: 'Buy oat milk' }, { id: 't2', text: 'Post the parcel' }];
   const tools = [
     { name: 'events', title: 'Read the calendar', reads: true, on: true, args: [] }, { name: 'todos', title: 'Read the to-do list', reads: true, on: true, args: [] },
     { name: 'finish_todo', title: 'Tick off a to-do', reads: false, on: true, args: [] }, { name: 'drop_todo', title: 'Delete a to-do', reads: false, removes: true, on: true, args: [] },
@@ -10,6 +10,9 @@ export function standInConnectors({ now = Date.now, cloudOk = false } = {}) {
   const it = {
     calls, connected: [{ id: 'example', name: 'Example calendar and to-dos', kind: 'example', made: 1 }],
     list: () => it.connected.map((c) => ({ ...c })),
+    find: (name) => { const own = it.list().filter((c) => c.kind !== 'example'), made = it.list().filter((c) => c.kind === 'example'); return name === 'calendar' || name === 'todos' ? [...own, ...made] : it.list().filter((c) => c.id === name); },
+    onRemoved: (fn) => { gone.push(fn); },
+    remove(id) { const c = it.connected.find((x) => x.id === id); it.connected = it.connected.filter((x) => x !== c); for (const fn of gone) fn({ id, made: c.made }); },
     tools: async () => tools,
     async call(id, name, args = {}, { by = null, confirm = null, signal = null, encrypted = false } = {}) {
       const c = it.connected.find((x) => x.id === id), tool = tools.find((t) => t.name === name);

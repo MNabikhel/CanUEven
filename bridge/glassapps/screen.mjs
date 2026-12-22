@@ -58,8 +58,11 @@ export function pagesOf(lines, room) {
   return pages.length ? pages : [[]];
 }
 
-/** One screen: { lines, page, pages }. mark: a line that has to stand under the body, or ''. */
-export function layout({ top, body, bottom }, { page = 0, name = '', close = 'Double tap: close', more = 'Swipe: more', mark = '', follow = false } = {}) {
+/** The line with the touches alone, as it stands under a picture. tag: a word that has to be in it, or ''. */
+export const under = (bottom, close, tag = '') => light(cut([tag, keysLine(bottom ?? '') || close].filter(Boolean).join('   '), LINE_WIDTH));
+
+/** One screen: { lines, page, pages }. tag: a word that has to stand at the end of the top line ("Sample"), or ''. mark: a line that has to stand under the body, or ''. */
+export function layout({ top, body, bottom }, { page = 0, name = '', close = 'Double tap: close', more = 'Swipe: more', mark = '', follow = false, tag = '' } = {}) {
   const pages = pagesOf(linesOf(body), LINES - 2 - (mark ? 1 : 0));
   // a list with a mark on the chosen line: the page is the one with that line
   const on = pages.flatMap((p, i) => p.filter((l) => /^\s*[>▶►→]\s*\S/.test(l)).map(() => i)), marked = follow && on.length === 1;
@@ -72,6 +75,6 @@ export function layout({ top, body, bottom }, { page = 0, name = '', close = 'Do
   const spare = LINES - 2 - here.length;
   return {
     page, pages: pages.length, marked,
-    lines: [light(said || oneLine(name)), ...(spare >= 1 ? [''] : []), ...here, ...(spare >= 2 ? [''] : []), light(`${count}${cut(under, LINE_WIDTH - widthOf(count))}`)],
+    lines: [light(tag ? `${cut(said || oneLine(name), LINE_WIDTH - widthOf(tag) - 3)}   ${tag}` : said || oneLine(name)), ...(spare >= 1 ? [''] : []), ...here, ...(spare >= 2 ? [''] : []), light(`${count}${cut(under, LINE_WIDTH - widthOf(count))}`)],
   };
 }

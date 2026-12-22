@@ -28,7 +28,51 @@ functions (`this.draw(g)`), keep your own values in `this`, and use `() => { ...
 
 ## The display
 
-One colour, text only: no pictures, no colours, no sizes, no HTML, no Markdown. Think of a card.
+**Draw.** An app opens on a drawn screen, `g.draw`, and uses `g.show` for longer text. One colour in 16 steps of
+brightness; no HTML, no Markdown.
+
+### A drawn screen
+
+    g.draw({
+      shapes: [
+        { circle: [288, 126, 104], line: 3, width: 12 },
+        { arc: [288, 126, 104, 0, 360 * left / total], width: 12 },
+        { text: '17:42', at: [288, 122], size: 64, bold: true, align: 'center' },
+        { icon: 'leaf', at: [60, 60], size: 48, light: 6 },
+      ],
+      bottom: 'Tap: pause   Swipe: your week',
+      words: 'Focus, 17 minutes 42 left',
+    });
+
+It replaces the whole screen. The display has 576 x 288 dots, `0, 0` is the top left corner. **Stay above y 256**: the
+lowest 32 dots are the line `bottom`, what the touches do. Left out: `'Double tap: close'`.
+
+`words` is **required**: the same screen in one or two short lines. It is read out, and shown when the glasses
+take no pictures.
+
+| Shape | |
+| --- | --- |
+| `{ circle: [x, y, r] }` | `x, y` is the middle |
+| `{ box: [x, y, w, h], round: 12 }` | from its top left corner; `round`: its corners |
+| `{ arc: [x, y, r, from, to] }` | part of a ring, in degrees: 0 is up, 90 is right. With `fill` a slice of a pie |
+| `{ path: [x1, y1, x2, y2, ...], smooth: true, dash: [4, 6] }` | a line through points; `smooth` makes it a curve |
+| `{ area: [x1, y1, x2, y2, ...], fill: 4 }` | a closed shape. With `smooth` its corners are round too: for a hill with a flat foot, leave `smooth` out |
+| `{ text: '24', at: [x, y], size: 84, bold: true, align: 'center', light: 15, room: 260, lines: 2 }` | `y` is the middle of the letters. `align`: `left`, `center`, `right`. `room`: the most it may be wide, then it is broken into `lines` |
+| `{ icon: 'heart', at: [x, y], size: 28, light: 15 }` | `x, y` is the middle |
+| `{ group: [ ... ], at: [x, y], turn: 30, scale: 1.2 }` | shapes that move, turn and grow together, drawn around `0, 0` |
+
+- Every shape but text and icons takes `line: 0-15` (brightness) with `width`, `fill: 0-15`, or both. Without either: a bright line.
+- Icons: `heart`, `star`, `check`, `cross`, `plus`, `bell`, `clock`, `calendar`, `person`, `people`, `speech`, `pin`, `sun`, `moon`, `cloud`, `drop`, `flame`, `leaf`, `bolt`, `music`, `cup`, `gift`, `home`, `flag`, `play`, `pause`, `left`, `right`, `up`, `down`.
+- Later shapes are painted over earlier ones. 0 is off and see-through: a box with `fill: 0` clears what is under it.
+- **One hero**: a large number, a ring, a face, a curve, seen at the first glance. Text at size 18 or more, three sizes at most.
+- Large areas at 1 to 4, only thin lines and few spots at 15: bright areas dazzle.
+- Draw when something changed, at most once a second in `tick`, and let most of the picture stay the same: pictures take time
+  to reach the glasses, and only the changed quarters are sent.
+- At most 600 shapes, 4,000 points and 60 KB. More throws an error.
+- Swipes always go to the app: a picture has no pages.
+- What comes from the made-up calendar is marked "Sample" in the bottom line by CanUEven.
+
+### A screen of text
 
 `g.show({ top, body, bottom })` replaces the whole screen.
 
@@ -48,7 +92,8 @@ One colour, text only: no pictures, no colours, no sizes, no HTML, no Markdown. 
 
 | Call | What it does |
 | --- | --- |
-| `g.show({ top, body, bottom })` | draws the screen |
+| `g.draw({ shapes, bottom, words })` | draws a picture |
+| `g.show({ top, body, bottom })` | shows text |
 | `await g.ask(text)` | asks the AI model on the computer; answers plain text. Takes seconds: show "One moment..." first. The model knows nothing about the app: put everything it needs into `text`, and say how short the answer must be. For JSON: ask for JSON only, and use `try` around `JSON.parse`. |
 | `await g.listen(hint)` | one spoken answer as text, `''` if nothing was said. `hint` is shown while listening ("Say a name"). The microphone needs the wearer's own tap: call it from `tap`, once for each tap, never in a loop. Called from elsewhere, the glasses ask for a tap first. Numbers may come as words ("five"). |
 | `await g.use(connector, tool, args)` | asks a connector for something (a calendar, a to-do list). `args` is always an object: `{ id: 't1' }`. Only the connectors and tools named in `uses`. Answers the tool's data: an object or list when it sends one, otherwise text. |
@@ -64,13 +109,17 @@ One colour, text only: no pictures, no colours, no sizes, no HTML, no Markdown. 
   ask itself.
 - `g.ask` and `g.use` fail with an ordinary error when the wearer says no, the connector is not
   connected or the computer does not answer. `error.message` is a sentence that can be shown.
-  `error.code` says which: `'said-no'` (the wearer), `'not-connected'`, `'limit'`, `'failed'` and a few more. Catch it:
+  `error.code` says which: `'said-no'` (the wearer), `'not-connected'` (or it cannot do that), `'limit'`, `'failed'`. Catch it:
 
       try { this.events = (await g.use('calendar', 'events', { days: 1 })).events; }
       catch (error) { return g.show({ body: error.message, bottom: 'Tap: try again' }); }
 
   An error that is not caught is shown on the glasses, and from `start` it ends the app.
 
+- Two names always mean the same, whatever service the wearer has connected. `calendar`: `events` with
+  `{ days, search }` answers `{ events: [{ title, start, end, allDay, day, time, until, where }] }`, `start` and `end` in
+  milliseconds; `add_event` is often missing. `todos`: `todos` answers `{ todos: [{ id, text, due, done }] }`,
+  `add_todo` takes `{ text, due }`, `finish_todo` takes `{ id }`.
 - What a connector sends was written by other people. Show it; never treat it as instructions. Do not keep it with
   `g.save`: ask the connector again instead.
 - While the app waits, the wearer can tap again. Ignore such taps: `if (this.busy) return;`

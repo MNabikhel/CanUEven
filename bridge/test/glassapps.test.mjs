@@ -14,6 +14,7 @@ import { tryApp } from '../glassapps/trial.mjs';
 import { appWish, named } from '../features/glassapps.mjs';
 import { appRequest } from '../apps.mjs';
 import { makeTools } from '../glasses/index.js';
+import { makeTiles } from '../glasses/tiles.js';
 import { LINES, LINE_WIDTH, widthOf } from '../glasses/text.js';
 import { standInConnectors } from './glassapps/connectors.mjs';
 
@@ -37,7 +38,7 @@ async function box(code, { events = ['start'], limits, after: rest = 60, ...more
   for (const e of events) await b.event(e);
   await sleep(rest);
   b.end();
-  return { ...heard, ready, body: heard.show.at(-1)?.body.join('\n') };
+  return { ...heard, ready, body: heard.show.at(-1)?.body?.join('\n') };
 }
 
 test('nothing of the computer is inside the box', async () => {
@@ -240,6 +241,132 @@ test('only what about.json names, and nothing without a connection', async () =>
   // an app made with the example works with the owner's own, when that has the tools
   connectors.connected = [{ id: 'mine', name: 'My calendar', kind: 'ics', made: 5 }];
   await (await opened(code('example', 'events'), { connectors, uses })).page.shows(/My calendar/);
+});
+
+test('"calendar" is what the owner has: their own before the sample, and of two the wearer picks, once', async () => {
+  const connectors = standInConnectors(), uses = [{ connector: 'calendar', tools: ['events'] }];
+  const code = `app({ async start(g) { g.show('wait'); try { await g.use('calendar', 'events'); g.show('read'); } catch (e) { g.show('no: ' + e.code); } } });`;
+  connectors.connected.push({ id: 'home', name: 'Home', kind: 'calendar', made: 1 }, { id: 'club', name: 'Chess club', kind: 'calendar', made: 1 });
+  const { page, runner, dir, id, store } = await opened(code, { connectors, uses });
+  await page.shows(/Which one may My App look at\?\n[^]*> Home\n {2}Chess club/); assert.doesNotMatch(page.text(), /Example/);
+  await page.touch('tap', 200); assert.match(page.text(), /Which one/);                          // too soon
+  await page.touch('down'); assert.match(page.text(), /> Chess club/);
+  await page.touch('tap'); await page.shows(/wants to look at\n+Chess club/); await page.touch('tap'); await page.shows(/read/);
+  assert.equal(connectors.calls[0].id, 'club'); assert.doesNotMatch(page.text(), /Sample/);
+  runner.close(page.view.id);
+  await (await opened(code, { connectors, uses, dir, id })).page.shows(/read/);                   // neither asked again
+  assert.equal(connectors.calls[1].id, 'club'); assert.equal(store.allowed(id).yes.length, 1);
+  const other = await opened(code, { connectors, uses }); await other.page.shows(/Which one/); await other.page.touch('no'); await other.page.shows(/no: said-no/);
+});
+
+test('what is made up says "Sample" on every screen, also from what was kept', async () => {
+  const connectors = standInConnectors(), uses = [{ connector: 'calendar', tools: ['events'] }];
+  const code = `app({ async start(g) { const k = g.load('k'); if (k) { g.show({ top: 'A very long line at the top that fills all of the width', body: k }); return; } g.show('wait'); g.save('k', (await g.use('calendar', 'events')).events[0].title); g.show({ body: g.load('k') }); } });`;
+  const { page, runner, dir, id } = await opened(code, { connectors, uses });
+  await page.shows(/wants to look/); await page.touch('tap'); await page.shows(/^My App {3}Sample\n[^]*Priya/);
+  runner.close(page.view.id);
+  const again = await opened(code, { connectors, uses, dir, id }); await again.page.shows(/Priya/);
+  const [top] = again.page.view.lines; assert.match(top, / {3}Sample$/); assert.ok(widthOf(top) <= LINE_WIDTH);
+});
+
+test('what an app kept goes when its source is disconnected, also while CanUEven was not looking', async () => {
+  const uses = [{ connector: 'calendar', tools: ['events'] }];
+  const code = `app({ async start(g) { g.show('wait'); g.save('k', (await g.use('calendar', 'events')).events[0].title); g.remind(g.now() + 600000, 'Priya'); g.show('read'); } });`;
+  for (const live of [true, false]) {
+    const connectors = standInConnectors(), { page, runner, store, id } = await opened(code, { connectors, uses });
+    const untouched = store.save('', { name: 'Other' }, 'x'); store.keep(untouched, { a: 1 });
+    if (live) await runner.watchSources();
+    await page.shows(/wants to look/); await page.touch('tap'); await page.shows(/read/); runner.flush(); assert.equal(runner.reminders().length, 1);
+    assert.deepEqual(store.kept(id), { k: 'Coffee with Priya' });
+    connectors.remove('example');
+    if (!live) await runner.watchSources();
+    assert.deepEqual([store.kept(id), store.allowed(id).yes, store.allowed(id).looked, runner.reminders().length], [{}, [], true, 0]);
+    assert.deepEqual(store.kept(untouched), { a: 1 });
+  }
+});
+
+test('an app that names a connector asks no cloud model, even before it has looked; codes are the few of api.md', async () => {
+  const connectors = standInConnectors(), uses = [{ connector: 'calendar', tools: ['events'] }], cfg = { provider: { cloud: true, name: 'Anthropic' } };
+  const code = `app({ async start(g) { g.show('wait'); const got = []; for (const f of [() => g.ask('x'), () => g.use('calendar', 'events')]) try { await f(); got.push('ok'); } catch (e) { got.push(e.code); } g.show(got.join(' ')); } });`;
+  for (const [thrown, seenAs] of [['sign-in', 'not-connected'], ['off', 'not-connected'], ['too-many', 'limit'], ['unreachable', 'failed']]) {
+    connectors.call = async () => { throw Object.assign(new Error('x'), { code: thrown }); };
+    const { page } = await opened(code, { connectors, uses, cfg });
+    await page.shows(/wants to look/); await page.touch('tap'); await page.shows(new RegExp(`not-allowed ${seenAs}`));
+  }
+});
+
+test('a very long sentence is no wish for an app, and is put aside at once', () => {
+  const began = performance.now();
+  for (const s of [`say ${', '.repeat(20000)}`, `open ${' '.repeat(40000)}x`]) assert.equal(appWish(s, [{ id: '1', name: 'Next Up' }], { heard: true }), null);
+  assert.ok(performance.now() - began < 200);
+});
+
+test('Traditional characters for who reads them, on the screen and in a reminder', async () => {
+  const store = makeGlassStore(folder(), { included: folder() }), runner = makeRunner({ store, connectors: () => null }); runners.push(runner);
+  const id = store.save('', { name: 'My App' }, `app({ start(g) { g.show({ body: ['简体'] }); g.remind(g.now() + 1000, '简体'); } });`), ctx = { cfg: {}, script: async (t) => t.replaceAll('简体', '簡體') };
+  const { view } = await runner.open(id, { lang: 'zh-Hant', ctx });
+  await until(async () => /簡體/.test(((await runner.look(view.id, -1, ctx)).lines ?? []).join()));
+  assert.match(runner.due((await until(() => runner.reminders()[0])).id).text, /簡體/);
+});
+
+// ---- drawn screens -----------------------------------------------------------------------------------------------
+const PIC = `{ shapes: [{ circle: [288, 126, 100], line: 3 }, false, [{ text: 'A\\u200b🙂 b', at: [288, 126], size: 40 }], { icon: 'heart', at: [20, 20] }], bottom: 'Tap: more', words: 'A ring' }`;
+test('a drawn screen: the shapes reach the phone, tidied, with the same screen in words', async () => {
+  const { page } = await opened(`app({ start(g) { g.draw(${PIC}); }, down(g) { g.show('text again'); } });`);
+  await page.shows(/A ring/);
+  const { picture, lines } = page.view;
+  assert.deepEqual(picture, { shapes: [{ circle: [288, 126, 100], line: 3 }, { at: [288, 126], size: 40, text: 'A b' }, { at: [20, 20], icon: 'heart' }], bottom: 'Tap: more', words: 'A ring' });
+  assert.equal(lines.at(-1), 'Tap: more');
+  await page.touch('down'); assert.match(page.text(), /text again/); assert.equal(page.view.picture, undefined);
+});
+
+test('a drawn screen has limits, and what is wrong in it is told', async () => {
+  const at = async (shapes, more = '') => (await box(`app({ start(g) { try { g.draw({ shapes: ${shapes}, words: 'x'${more} }); } catch (e) { g.show(e.code + ' ' + e.message); } } });`)).show.at(-1);
+  for (const much of ['Array.from({ length: 601 }, () => ({ circle: [1, 2, 3] }))', '[{ path: Array(8100).fill(1) }]', 'Array.from({ length: 500 }, () => ({ text: "word ".repeat(60), at: [1, 2] }))', '[{ group: [{ group: [{ group: [{ group: [{ group: [{ group: [{ group: [{ circle: [1, 2, 3] }] }] }] }] }] }] }] }]']) assert.match((await at(much)).body.join(), /^limit /, much);
+  const odd = await at(`[{ circle: [1, NaN, 3], __proto__: { x: 1 }, onclick: 'x' }, { rect: [1, 2, 3, 4] }, { icon: 'rocket', at: [1, 2] }, { box: [1, 2] }]`);
+  assert.deepEqual(odd.shapes, [{ circle: [1, 0, 3] }]); assert.equal(odd.odd.length, 4);
+  assert.deepEqual((await box(`app({ start(g) { g.draw({ shapes: 'x' }); } });`)).show[0].shapes, []);
+});
+
+test('the trial answers the shapes and the words, and names what a model gets wrong in a picture', async () => {
+  const ok = await tryApp({ code: `app({ start(g) { g.draw(${PIC}); } });`, steps: [] });
+  assert.equal(ok.error, ''); assert.equal(ok.screens[0].shapes.length, 3); assert.deepEqual([ok.screens[0].words, ok.screens[0].bottom], ['A ring', 'Tap: more']);
+  for (const [draw, says] of [[`{ shapes: [{ circle: [1, 2, 3] }] }`, /has no words/], [`{ shapes: [], words: 'x' }`, /no shapes/], [`{ shapes: [{ text: 'at ' + undefined, at: [1, 2] }], words: 'x' }`, /undefined/],
+    [`{ shapes: [{ icon: 'rocket', at: [1, 2] }], words: 'x' }`, /no icon "rocket"\. There are: heart/], [`{ shapes: [{ arc: [1, 2, 3, 0, undefined * 2] }], words: 'x' }`, /not a number/]]) assert.match((await tryApp({ code: `app({ start(g) { g.draw(${draw}); } });`, steps: [] })).error, says);
+  assert.match((await tryApp({ code: `app({ start(g) { g.draw({ shapes: [{ text: 'low', at: [10, 270] }], words: 'x' }); } });`, steps: [] })).warnings.join(), /below y 256/);
+});
+
+test('a picture says "Sample", and a question before a change is never a picture', async () => {
+  const connectors = standInConnectors(), uses = [{ connector: 'todos', tools: ['todos', 'finish_todo'] }];
+  const { page } = await opened(`app({ async start(g) { g.show('wait'); await g.use('todos', 'todos'); g.draw({ shapes: [{ circle: [1, 2, 3] }], bottom: 'Tap: tick', words: 'Two to-dos' }); }, async tap(g) { await g.use('todos', 'finish_todo', { id: 't1' }).catch(() => {}); } });`, { connectors, uses });
+  await page.shows(/wants to look/); assert.equal(page.view.picture, undefined); await page.touch('tap'); await page.shows(/Two to-dos/);
+  assert.equal(page.view.picture.bottom, 'Sample   Tap: tick'); assert.match(page.view.picture.words, /^Sample\. Two/);
+  await page.touch('tap'); await page.shows(/wants to change/); assert.equal(page.view.picture, undefined);
+});
+
+test('pictures on the glasses: one after the other, only what changed, and what is newer stops them', async () => {
+  let level = 0, half = false; const sent = [];
+  globalThis.Path2D ??= class { arc() {} };
+  const c = new Proxy({ getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4).fill(half && x ? 0 : level) }) }, { get: (o, k) => o[k] ?? (() => {}), set: () => true });
+  let takes = true; const t = makeTiles({ canvas: () => c, update: async (u) => { sent.push([u.containerID, u.imageData.length]); return takes; } });
+  assert.equal(await t.send([]), 'done'); assert.equal(sent.length, 0);                       // black on black
+  level = 255; assert.equal(await t.send([]), 'done'); assert.deepEqual(sent.map((x) => x[1]).sort((a, b) => a - b), [288 * 112, 288 * 112, 288 * 144, 288 * 144]);
+  assert.equal(await t.send([]), 'done'); assert.equal(sent.length, 4);
+  half = true; await t.send([]); assert.deepEqual(sent.slice(4).map((x) => x[0]), [12, 14]);
+  half = false; assert.equal(await t.send([], () => sent.length === 7), 'stopped'); assert.equal(sent.length, 7);
+  takes = false; level = 100; assert.equal(await t.send([]), 'failed');
+});
+
+test('on the phone: a yes counts only from when the question is really on the display', async () => {
+  let t = 0; const posts = [], drawn = [];
+  const view = (n, more) => ({ id: 's', n, lines: [`screen ${n}`], asks: false, hear: '', reminders: [], ...more });
+  const tools = makeTools({ confirms: true, now: () => t, draw: (...a) => drawn.push(a), get: () => new Promise(() => {}), post: async (route, body) => { posts.push([route, body]); return view(2, { asks: true }); } });
+  tools.take({ kind: 'app', do: 'run', app: { id: 'a', name: 'A' }, view: view(1, { picture: { shapes: [], bottom: '', words: 'w' } }) });
+  assert.deepEqual(drawn.at(-1), ['screen 1', true, { shapes: [], bottom: '', words: 'w' }]);
+  tools.shown(...[drawn.at(-1)[0], drawn.at(-1)[2]]);
+  t = 100; tools.tap(); await sleep(10); assert.equal(posts[0][1].seen, 100); assert.deepEqual(drawn.at(-1), ['screen 2']);
+  t = 9000; tools.tap(); await sleep(10); assert.equal(posts[1][1].seen, 0);                      // the glasses have not drawn it yet
+  tools.shown('screen 2'); t = 10000; tools.tap(); await sleep(10); assert.equal(posts[2][1].seen, 1000);
 });
 
 test('changing: every time a yes, for exactly what is shown', async () => {
