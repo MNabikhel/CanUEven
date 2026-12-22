@@ -3,14 +3,15 @@
 // started and nothing is written: every call is only noted in `seen`, for the check to read.
 const { EventEmitter } = require('node:events');
 
-const seen = { paths: [], windows: [], loaded: [], opened: [], forks: [], permissionHandler: null };
+const seen = { paths: [], windows: [], loaded: [], opened: [], forks: [], permissionHandler: null, order: [] };
 
 const app = Object.assign(new EventEmitter(), {
   setName() {},
+  commandLine: { appendSwitch(name) { seen.order.push(`switch ${name}`); } },
   setPath(name, value) { seen.paths.push(value); },
   setAppLogsPath(value) { seen.paths.push(value); },
   requestSingleInstanceLock: () => true,
-  whenReady: () => Promise.resolve(),
+  whenReady: () => { seen.order.push('ready'); return Promise.resolve(); },
   quit() {},
 });
 
@@ -22,7 +23,7 @@ class BrowserWindow extends EventEmitter {
       setWindowOpenHandler: (handler) => { this.openHandler = handler; },
       send() {},
     });
-    seen.windows.push(this);
+    seen.windows.push(this); seen.order.push('window');
   }
   loadFile(file) { seen.loaded.push(`file:${file}`); }
   loadURL(url) { seen.loaded.push(url); }
@@ -38,7 +39,10 @@ module.exports = {
   Menu: { setApplicationMenu() {}, buildFromTemplate: (template) => template },
   dialog: { showMessageBoxSync: () => 1 },
   ipcMain: { handle() {}, on() {} },
-  session: { defaultSession: { setPermissionRequestHandler(handler) { seen.permissionHandler = handler; } } },
+  session: { defaultSession: {
+    setPermissionRequestHandler(handler) { seen.permissionHandler = handler; },
+    setSpellCheckerLanguages(list) { seen.order.push(`spelling ${JSON.stringify(list)}`); },
+  } },
   shell: { openExternal(url) { seen.opened.push(url); return Promise.resolve(); } },
   utilityProcess: {
     fork(file, args, options) {

@@ -179,7 +179,7 @@ function draw(g) {
 }
 
 app({
-  start(g) { zh = g.lang !== 'en'; w = g.lang === 'en' ? WORDS.en : WORDS.zh; at = g.load('trick', 0); draw(g); },
+  start(g) { zh = g.lang !== 'en'; w = g.lang === 'en' ? WORDS.en : WORDS.zh; at = g.load('trick', 0); if (![0, 1, 2, 3].includes(at)) at = 0; draw(g); },
   async tap(g) {
     if (busy) return;
     if (view === 'menu') { view = 'how'; g.save('trick', at); return draw(g); }

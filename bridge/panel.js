@@ -599,6 +599,7 @@ function appStatus(a) {
   }
   if (a.state === 'failed') return t('Could not be built. ') + t(a.error ?? '');
   if (a.error) return t('The change did not work, so the app is as it was. ') + t(a.error);
+  if (a.broken) return t(a.about);                 // its files are damaged or held by another program (apps.mjs)
   const stays = a.stays ? ` ${t('Only a model on this computer changes it, because it may hold company words from Work IQ.')}` : '';
   return (a.name.toLowerCase() === a.request.toLowerCase() ? '' : `"${a.request}". `) + t('Built by {m}.', { m: a.model }) + stays;
 }
@@ -628,7 +629,7 @@ function drawApps() {
   if (askingDelete && !apps.some((a) => a.id === askingDelete && a.state === 'ready')) askingDelete = '';
   // The rows and their buttons are rebuilt only when these change. The counters the bridge sends
   // move on every few seconds while a build runs, so they are not part of it.
-  const key = JSON.stringify([t('Open'), apps.map((a) => [a.id, a.name, a.state, Boolean(a.error)]), openApp?.id ?? '', askingDelete]);
+  const key = JSON.stringify([t('Open'), apps.map((a) => [a.id, a.name, a.state, Boolean(a.error), Boolean(a.broken && a.canUndo)]), openApp?.id ?? '', askingDelete]);
   const texts = apps.map((a) => askingDelete === a.id ? t("Delete it for good? It can't be brought back.") : appStatus(a));
   // only the status lines moved on (characters written, minutes): change their words in place,
   // so the buttons and the keyboard stay where they are and a screen reader is not interrupted
@@ -654,7 +655,8 @@ function drawApps() {
       button(t('Delete'), 'plain', 'delete-yes', () => removeApp(a));
       button(t('Keep it'), 'act', 'keep', () => { askingDelete = ''; drawApps(); appButton(a.id, 'delete')?.focus(); });
     } else {
-      if (a.state === 'ready' || a.state === 'changing') button(t(openApp?.id === a.id ? 'Open again' : 'Open'), 'act', 'open', () => showApp(a.id));
+      if (a.broken && a.canUndo) button(t('Bring back the version before'), 'act', 'back', () => bringBack(a));
+      if (!a.broken && (a.state === 'ready' || a.state === 'changing')) button(t(openApp?.id === a.id ? 'Open again' : 'Open'), 'act', 'open', () => showApp(a.id));
       if (a.state === 'failed') button(t('Try again'), 'act', 'retry', () => build(a.request, a.id, a.stays));
       // an app that took minutes to build is deleted only after a yes; a failed one goes at once
       if (a.state === 'failed') button(t('Remove'), 'plain', 'delete', () => removeApp(a));
@@ -798,6 +800,13 @@ $('player-undo').onclick = async () => {
   } catch (e) { note('player-note', t(e.message), 'bad'); }
   $('player-undo').disabled = false;
 };
+
+/** A damaged app: its version from before the last change. */
+async function bringBack(a) {
+  try { await post(`apps/${a.id}/undo`); note('app-note', t('The version before is back.'), 'good'); } catch (e) { note('app-note', t(e.message), 'bad'); }
+  await refreshApps();
+  appButton(a.id, 'open')?.focus();
+}
 
 async function removeApp(a) {
   let gone = false;

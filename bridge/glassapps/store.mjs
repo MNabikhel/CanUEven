@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { newAppId } from '../apps.mjs';
+import { newAppId, readKept, readOrNone, unreadable, damaged } from '../apps.mjs';
 import { plainSaveError } from '../lib.mjs';
 import { replaceFile } from '../update.mjs';
 import { oneLine } from './screen.mjs';
@@ -60,7 +60,6 @@ export function makeGlassStore(dir, { included = INCLUDED } = {}) {
   const isOwn = (id) => OWN.test(String(id));
   const folder = (id) => { if (!isOwn(id) && !COMES_WITH.test(String(id))) throw gone(); return path.join(dir, String(id)); };
   const home = (id) => (isOwn(id) ? folder(id) : path.join(included, path.basename(folder(id))));   // where the app itself stands
-  const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
   function write(file, text) {
     const fresh = `${file}.${process.pid}.new`;
     try {
@@ -71,15 +70,20 @@ export function makeGlassStore(dir, { included = INCLUDED } = {}) {
   }
   /** Windows may hold a file for a moment (a virus scanner): tried a few times. */
   function away(what) { try { fs.rmSync(what, { recursive: true, force: true, maxRetries: 8, retryDelay: 100 }); } catch (e) { throw plain(plainSaveError(e, dir), 500); } }
-  /** An own app whose about.json cannot be read: it can still be deleted. */
-  const broken = (id) => { if (!isOwn(id) || !fs.existsSync(path.join(folder(id), 'app.js'))) return false; try { return readJson(path.join(folder(id), 'about.json')) === null; } catch { return true; } };
-  const versions = (id) => { try { return fs.readdirSync(path.join(folder(id), 'before')).filter((n) => /^\d{6}$/.test(n)).sort(); } catch { return []; } };
-  const hidden = () => { try { const h = readJson(path.join(dir, 'hidden.json')); return Array.isArray(h) ? h.filter((x) => typeof x === 'string') : []; } catch { return []; } };
+  const isObject = (x) => Boolean(x) && typeof x === 'object' && !Array.isArray(x);
+  const parsed = (text) => { try { return JSON.parse(text ?? ''); } catch { return null; } };
+  /** An own app that is there and whose about.json is damaged: it can still be deleted. One that is gone or held by another program is an error. */
+  const broken = (id) => { try { get(id); return false; } catch (e) { if (e.status === 404 || e.code === 'held') throw e; return true; } };
+  // what is about to be written needs them for sure; a screen does without for a moment
+  const versionsForSure = (id) => (readOrNone(() => fs.readdirSync(path.join(folder(id), 'before'))) ?? []).filter((n) => /^\d{6}$/.test(n)).sort();
+  const versions = (id) => { try { return versionsForSure(id); } catch { return []; } };
+  let lastHidden = [];
+  const hiddenForSure = () => { const h = parsed(readKept(path.join(dir, 'hidden.json'))); return (lastHidden = Array.isArray(h) ? h.filter((x) => typeof x === 'string') : []); };
+  const hidden = () => { try { return hiddenForSure(); } catch { return lastHidden; } };
   function get(id) {
-    let raw;
     if (!isOwn(id) && hidden().includes(id)) throw gone();
-    try { raw = readJson(path.join(home(id), 'about.json')); } catch { throw gone(); }
-    if (raw?.kind !== 'glasses') throw gone();
+    const text = readKept(path.join(home(id), 'about.json')), raw = parsed(text);
+    if (raw?.kind !== 'glasses') throw isOwn(id) && (text !== null || fs.existsSync(path.join(home(id), 'app.js'))) ? damaged() : gone();
     return { ...raw, hears: undefined, recipe: undefined, ...checkAbout(raw), id, included: !isOwn(id), fun: !isOwn(id) && FUN.includes(id), canUndo: isOwn(id) && versions(id).length > 0 };
   }
   const names = (where, good) => { try { return fs.readdirSync(where, { withFileTypes: true }).filter((e) => e.isDirectory() && good.test(e.name)).map((e) => e.name); } catch { return []; } };
@@ -87,15 +91,17 @@ export function makeGlassStore(dir, { included = INCLUDED } = {}) {
     get,
     /** The owner's own, newest first, then the ones that came with CanUEven, those for work first. fun: one to play with friends. */
     list() {
-      const all = [...names(dir, OWN), ...names(included, COMES_WITH)].map((id) => { try { return get(id); } catch { return broken(id) ? { id, name: 'A damaged app', about: 'Its files cannot be read. It can only be deleted.', uses: [], included: false, canUndo: false, broken: true } : null; } }).filter(Boolean);
+      const all = [...names(dir, OWN), ...names(included, COMES_WITH)].map((id) => { try { return get(id); } catch (e) { return e.status === 404 || (!isOwn(id) && e.code !== 'held') ? null : { ...unreadable(id, e, isOwn(id) && versions(id).length > 0), uses: [], included: !isOwn(id) }; } }).filter(Boolean);
       return all.sort((a, b) => a.included - b.included || (b.updated || 0) - (a.updated || 0) || (a.included ? place(a.id) - place(b.id) : 0) || a.name.localeCompare(b.name));
     },
     code(id) {
       get(id);
-      try { return fs.readFileSync(path.join(home(id), 'app.js'), 'utf8'); } catch { throw gone(); }
+      const code = readKept(path.join(home(id), 'app.js'));
+      if (code === null) throw gone();
+      return code;
     },
     /** One screen of an app that comes with CanUEven, with made-up data (test/make-samples.mjs): { en, zh }, each { shapes, words, bottom }; or null. */
-    sample(id) { try { return isOwn(id) ? null : readJson(path.join(home(id), 'sample.json')); } catch { return null; } },
+    sample(id) { try { return isOwn(id) ? null : JSON.parse(readKept(path.join(home(id), 'sample.json'))); } catch { return null; } },
     /** A new app (id left out) or a new version of one. Answers the id. What else about holds is kept as it is. */
     save(id, about, code) {
       code = tidyCode(code);
@@ -103,58 +109,72 @@ export function makeGlassStore(dir, { included = INCLUDED } = {}) {
       id ||= newAppId();
       if (!isOwn(id)) throw plain('An app that comes with CanUEven cannot be changed. Save it as one of your own.');
       const at = folder(id), now = Date.now(), tidy = checkAbout(about);
-      let before = null;
-      try { before = readJson(path.join(at, 'about.json')); } catch { /* a new one */ }
+      const was = readKept(path.join(at, 'about.json')), before = isObject(parsed(was)) ? parsed(was) : null;      // null: a new one, or damaged
       if (before) {
-        const last = versions(id), next = String(Number(last.at(-1) ?? 0) + 1).padStart(6, '0'), to = path.join(at, 'before', next);
-        for (const f of ['app.js', 'about.json']) write(path.join(to, f), fs.readFileSync(path.join(at, f), 'utf8'));
+        const last = versionsForSure(id), next = String(Number(last.at(-1) ?? 0) + 1).padStart(6, '0'), to = path.join(at, 'before', next);
+        for (const [f, text] of [['app.js', readKept(path.join(at, 'app.js'))], ['about.json', was]]) { if (text === null) throw gone(); write(path.join(to, f), text); }
         for (const old of [...last, next].slice(0, -MOST_VERSIONS)) away(path.join(at, 'before', old));
       }
-      const stays = before ? joined(before.stays, about.stays) : about.stays;
+      const stays = before || was !== null ? joined(before?.stays, about.stays) : about.stays;      // damaged: not known
       // the mark first: if the rest cannot be written, new code never stands beside an old "free"
       if (before && before.stays !== stays) write(path.join(at, 'about.json'), `${JSON.stringify({ ...before, stays }, null, 1)}\n`);
       write(path.join(at, 'app.js'), code);
       write(path.join(at, 'about.json'), `${JSON.stringify({ ...before, ...about, ...tidy, hears: tidy.hears, recipe: tidy.recipe, id: undefined, included: undefined, fun: undefined, canUndo: undefined, stays, created: before?.created ?? now, updated: now }, null, 1)}\n`);
       return id;
     },
-    /** Back to the version before the last change. */
-    undo(id) {
-      const last = versions(id).at(-1);
-      if (!isOwn(id) || !last) throw plain('There is no earlier version to go back to.', 409);
+    /** Back to the version before the last change. named: gives the name it comes back with, since another app can have its old one now. */
+    undo(id, named = (name) => name) {
+      const last = isOwn(id) && versionsForSure(id).at(-1), stays = broken(id) || get(id).stays;      // damaged: its mark is not known, so it stays here
+      if (!last) throw plain('There is no earlier version to go back to.', 409);
       const from = path.join(folder(id), 'before', last);
-      let files;
-      try { files = ['app.js', 'about.json'].map((f) => [f, fs.readFileSync(path.join(from, f), 'utf8')]); checkAbout(JSON.parse(files[1][1])); }
+      const files = ['app.js', 'about.json'].map((f) => [f, readKept(path.join(from, f))]);
+      try { if (files[0][1] === null) throw gone(); checkAbout(JSON.parse(files[1][1])); }
       catch { throw plain('The earlier version is damaged, so the app stays as it is.', 409); }
       // what was made while Work IQ was on may have gone into what the app kept or was called: the mark stays
-      const old = JSON.parse(files[1][1]); files[1][1] = `${JSON.stringify({ ...old, stays: joined(old.stays, get(id).stays) }, null, 1)}\n`;
+      const old = JSON.parse(files[1][1]); files[1][1] = `${JSON.stringify({ ...old, name: named(old.name), stays: joined(old.stays, stays) }, null, 1)}\n`;
       for (const [f, text] of files) write(path.join(folder(id), f), text);
       away(from);
     },
     /** For good, with what it kept. One that comes with CanUEven is only put away. */
     remove(id) {
-      if (!broken(id)) get(id);
+      broken(id);                                                          // gone, or held by another program: said before anything is deleted
+      const others = isOwn(id) ? [] : hiddenForSure();
       away(folder(id));
-      if (!isOwn(id)) write(path.join(dir, 'hidden.json'), JSON.stringify([...new Set([...hidden(), id])]));
+      if (!isOwn(id)) write(path.join(dir, 'hidden.json'), JSON.stringify([...new Set([...others, id])]));
     },
     /** Only the model on this computer may see its words and code. Not known counts as yes; those that come with CanUEven are public. */
     stays: (id) => isOwn(id) && get(id).stays !== false,
     /** Something was said into it, or a model answered it, while Work IQ was on. What it knows since then goes to no cloud service. */
-    heardWork(id) { get(id); const f = path.join(folder(id), 'workiq.json'); if (!fs.existsSync(f)) write(f, '{}'); },
-    knowsWork: (id) => fs.existsSync(path.join(folder(id), 'workiq.json')),
+    heardWork(id) { broken(id); const f = path.join(folder(id), 'workiq.json'); if (!fs.existsSync(f)) write(f, '{}'); },
+    knowsWork(id) { const f = path.join(folder(id), 'workiq.json'); try { fs.statSync(f); return true; } catch (e) { return e.code !== 'ENOENT'; } },
     putAway: hidden,
-    bringBack() { fs.rmSync(path.join(dir, 'hidden.json'), { force: true }); },
+    bringBack() { away(path.join(dir, 'hidden.json')); },
 
     // what it kept, and what it may do
-    kept(id) { const at = folder(id); try { const d = readJson(path.join(at, 'data.json')); return d && typeof d === 'object' && !Array.isArray(d) ? d : {}; }
-      catch (e) { if (e instanceof SyntaxError) try { replaceFile(path.join(at, 'data.json'), path.join(at, 'data.damaged.json')); } catch { /* then the next save takes its place */ } return {}; } },
-    keep(id, data) { get(id); write(path.join(folder(id), 'data.json'), JSON.stringify(data)); },
-    keptSize(id) { try { return fs.statSync(path.join(folder(id), 'data.json')).size; } catch { return 0; } },
-    forgetKept(id) { for (const f of ['data.json', 'data.damaged.json', 'workiq.json']) away(path.join(folder(id), f)); },
-    allowed(id) {
-      const at = folder(id);
-      try { const a = readJson(path.join(at, 'allowed.json')); return { looked: a.looked === true, yes: (Array.isArray(a.yes) ? a.yes : []).filter((y) => y && typeof y.connector === 'string' && Array.isArray(y.tools)) }; }
-      catch (e) { return { looked: e.code !== 'ENOENT', yes: [] }; }                // damaged: it may have looked, so the rule for cloud models stays
+    /** Damaged: put aside, so that the next save does not write over it. The first copy stays (it may hold the most), and the newest. */
+    kept(id) {
+      const at = folder(id), file = path.join(at, 'data.json'), text = readKept(file), d = parsed(text), first = path.join(at, 'data.damaged.json');
+      if (text === null || isObject(d)) return d ?? {};
+      try { replaceFile(file, fs.existsSync(first) ? path.join(at, 'data.damaged.2.json') : first); } catch (e) { throw Object.assign(plain(plainSaveError(e, dir), 500), { code: 'held' }); }
+      return {};
     },
-    allow(id, allowed) { get(id); write(path.join(folder(id), 'allowed.json'), JSON.stringify(allowed, null, 1)); },
+    keep(id, data) { broken(id); write(path.join(folder(id), 'data.json'), JSON.stringify(data)); },
+    /** Of everything it kept, also what was set aside as damaged: that is kept too. */
+    keptSize(id) { return ['data.json', 'data.damaged.json', 'data.damaged.2.json'].reduce((n, f) => { try { return n + fs.statSync(path.join(folder(id), f)).size; } catch { return n; } }, 0); },
+    forgetKept(id) { for (const f of ['data.json', 'data.damaged.json', 'data.damaged.2.json', 'workiq.json']) away(path.join(folder(id), f)); },
+    allowed(id) {
+      const text = readKept(path.join(folder(id), 'allowed.json')), a = parsed(text);
+      if (!isObject(a)) return { looked: text !== null, yes: [] };                  // damaged: it may have looked, so the rule for cloud models stays
+      return { looked: a.looked === true, yes: (Array.isArray(a.yes) ? a.yes : []).filter((y) => y && typeof y.connector === 'string' && Array.isArray(y.tools)),
+        from: (Array.isArray(a.from) ? a.from : []).filter((y) => y && typeof y.connector === 'string') };
+    },
+    /** What it may use, for the screens: they do without for a moment when the file cannot be opened. */
+    mayUse(id) { try { return this.allowed(id).yes.map(({ connector, name }) => ({ connector, name })); } catch { return []; } },
+    /** from: what it may have something of. A yes that is taken back stays here until the connection itself goes. */
+    allow(id, allowed) {
+      broken(id);
+      const from = new Map([...(allowed.from ?? []), ...(allowed.yes ?? [])].map(({ connector, made }) => [JSON.stringify([connector, made]), { connector, made }]));
+      write(path.join(folder(id), 'allowed.json'), JSON.stringify({ ...allowed, from: [...from.values()] }, null, 1));
+    },
   };
 }

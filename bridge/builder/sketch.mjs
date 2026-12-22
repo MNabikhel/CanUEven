@@ -33,6 +33,10 @@ const SKETCHES = {
 {"box":[40,130,30,96],"round":3,"line":11,"width":2}
 {"box":[85,108,24,118],"round":3,"line":11,"width":2}
 {"box":[122,138,34,88],"round":3,"line":11,"width":2}`,
+  'Wine Points': `{"text":"The best first","at":[30,32],"size":24,"light":8}
+{"text":"Rioja","at":[30,78],"size":24}
+{"box":[330,69,112,18],"round":4,"fill":15}
+{"text":"16","at":[546,78],"size":26,"bold":true,"align":"right"}`,
 };
 /** The examples with their sketches, each between the lines NAME, ABOUT and USES and the code. */
 export const withSketches = (examples) => examples.replace(/^NAME: (.+)\n(?:(?:ABOUT|USES): .*\n)*(?=```js\n)/gm, (head, name) => (Object.hasOwn(SKETCHES, name) ? `${head}SKETCH:\n${SKETCHES[name]}\nEND\n` : head));
