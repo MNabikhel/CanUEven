@@ -131,7 +131,7 @@ async function get(url, { accept = '', max = 2e6, timeoutMs = 20000 } = {}) {
     await r.body?.cancel().catch(() => {});
     throw new Error(SIGN_IN_PAGE);
   }
-  if (r.status === 403 || r.status === 429) throw new Error('GitHub is not answering this network right now: too many requests came from it, or the network blocks GitHub. Try again in an hour, or on another network.');
+  if (r.status === 403 || r.status === 429) throw new Error('GitHub is not answering this network right now: too many requests came from it, or the network blocks GitHub. Try again in an hour. If it stays like this, ask whoever looks after the network.');
   if (r.status === 404) throw new Error('GitHub does not have what was asked for. The project may have moved.');
   if (!r.ok) throw new Error(`GitHub answered ${r.status}. Try again later.`);
   const tooBig = () => new Error('The download is larger than a CanUEven version can be, so it was not used.');
