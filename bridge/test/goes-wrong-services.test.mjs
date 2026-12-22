@@ -179,3 +179,15 @@ test('one of two is slow past the short wait of a search: it is said to be slow,
   assert.match(reply, /\nNot all is here: "Work" could not be read\. It is slow to answer\. Ask again in a moment\.$/);
   c.stop();
 });
+
+test('a calendar answered with 403, as a company filter does: not said that the address has ended', async () => {
+  const cal = await calendar(gives('Dentist')), dir = folder(), c = connectorsFor(dir);
+  await c.addCalendar({ address: cal.address });
+  cal.give = () => [403, { 'Content-Type': 'text/html' }, '<h1>Blocked by your company</h1>']; c.stop();
+  const { reply } = await say('What is on my calendar tomorrow?', ctxOf(dir));
+  assert.match(reply, /will not give the calendar \(it answers 403\)\. A company network may block it: ask the IT department\./);
+  assert.doesNotMatch(reply, /does not work any more/);
+  assert.equal(c.list()[0].state, 'ready', 'Connectors does not ask for it to be disconnected');
+  assert.match((await say('我明天有什么安排？', ctxOf(dir, [], { zh: true }))).reply, /公司网络/);
+  await assert.rejects(c.addCalendar({ address: `${cal.origin}/other.ics` }), /company network may block it/);
+});

@@ -31,7 +31,9 @@ export function calendarDriver({ connection, now = Date.now }) {
       // sent on to an address that may not be used, as a network's sign-in page does: the same as its page
       .catch((e) => { throw e.redirected && !checking ? Object.assign(e, { portal: true, message: `${home.host} sent a web page instead of your calendar. If this network has a sign-in page, sign in there, then ask again. If not, copy the calendar's address again and connect it anew.` }) : e; });
     if (r.status === 304 && had) return keep(had);
-    if ([401, 403, 404, 410].includes(r.status)) throw plain(`The calendar's address does not work any more (${home.host} answers ${r.status}). Copy the address again and connect it anew.`, 'sign-in', 502);
+    // a company's web filter answers 403 too: then the address is good, and disconnecting it would be for nothing
+    if (r.status === 403) throw Object.assign(plain(`${home.host} will not give the calendar (it answers 403). A company network may block it: ask the IT department. If not, copy the calendar's address again and connect it anew.`, 'refused', 502), { forbidden: true });
+    if ([401, 404, 410].includes(r.status)) throw plain(`The calendar's address does not work any more (${home.host} answers ${r.status}). Copy the address again and connect it anew.`, 'sign-in', 502);
     if (r.status !== 200) throw plain(`${home.host} did not give the calendar (it answers ${r.status}). Try again later.`, 'unreachable', 502);
     // read once already, so the address was right: a web page now is something in between, often a network's sign-in
     if (!checking && /^\uFEFF?\s*</.test(r.text)) throw Object.assign(plain(`${home.host} sent a web page instead of your calendar. If this network has a sign-in page, sign in there, then ask again. If not, copy the calendar's address again and connect it anew.`, 'not-calendar', 502), { portal: true });
@@ -71,9 +73,10 @@ export function calendarDriver({ connection, now = Date.now }) {
       letGo();
       checking = true;
       const { calendar: c } = await calendar(null).finally(() => { checking = false; }).catch((e) => {
-        if (e.code !== 'sign-in') throw e;
-        const at = new URL(address);
-        throw plain(/\/public\/basic\.ics$/.test(at.pathname) ? `That is the public address, which works only for a calendar everyone may see. Copy the one below it, "Secret address in iCal format".` : `${at.host} has no calendar at this address. Copy the whole address once more and paste it.`, 'failed');
+        if (e.code !== 'sign-in' && !e.forbidden) throw e;
+        const at = new URL(address), open = /\/public\/basic\.ics$/.test(at.pathname);
+        if (e.forbidden && !open) throw e;
+        throw plain(open ? `That is the public address, which works only for a calendar everyone may see. Copy the one below it, "Secret address in iCal format".` : `${at.host} has no calendar at this address. Copy the whole address once more and paste it.`, 'failed');
       });
       return { name: c.name, count: c.count }; },
     stop() { letGo(); },
