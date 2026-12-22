@@ -119,7 +119,7 @@ const ZH = [
 // "Am I free at three?" says an hour; clockOf reads it
 const FREE = new RegExp(`^(?:(?:am i|will i be) (?:free|busy|available)|do i have (?:any )?time)(?: (?<before>${WHEN}))? (?:at|by|around|from|between) ${T}(?: (?:to|and|until|till) (?<end>.+?))?(?: (?<after>${WHEN}))?(?: for .+)?$`, 'i'), FREE_NOW = /^am i (?:free|busy|available)(?:(?: right)? now)?$/i;
 const END = new RegExp(`^${T}$`, 'i'), ZH_END = new RegExp(`^${ZH_HOUR}$`, 'u');
-const ZH_FREE = new RegExp(`^(?:我)?(?<before>${ZH_WHEN})?(?:我)?${ZH_HOUR}(?:到(?<end>[^有忙空]{2,8}))?(?:的时候|钟)?(?:我)?(?:有没有空|有空吗|有时间吗|有没有时间|忙吗|忙不忙|空闲吗)$`, 'u');
+const ZH_FREE = new RegExp(`^(?:我)?(?<before>${ZH_WHEN})?(?:我)?${ZH_HOUR}(?:到(?<end>[^我有忙空]{2,8}?))?(?:的时候|钟)?(?:我)?(?:有没有空|有空吗|有时间吗|有没有时间|忙吗|忙不忙|空闲吗)$`, 'u');
 /** To connect something is done on the computer, whether it is connected already or not. */
 const LINK = new RegExp(`^(?:how (?:do|can) i |i want to )?(?:connect|link|hook up|set up|sync)(?: to)? (?:(?:my|the) )?(?:own )?(?:(?:(?:google|outlook|apple|icloud|work|family) )?(?:calendars?|to-?\\s?do(?: list)?s?)|google calendar|outlook(?:\\.com)?|${SERVICES.map((x) => x.name.replace('.', '[. ]?')).join('|')})(?: (?:account|app))?$`, 'i');
 const ZH_LINK = new RegExp(`^(?:怎么|如何)?(?:连接|连上|绑定|接入|关联)(?:一下)?(?:我的?)?(?:谷歌|google|outlook|苹果|icloud)?(?:日历|待办(?:清单|事项)?|${SERVICES.map((x) => x.name.replace('.', '[. ]?').replace(/ /g, '')).join('|')})$`, 'iu');
