@@ -5,7 +5,7 @@
 // CanUEven may put the word Sample before it.
 const EN = {
   meeting: 'Meeting', wait: 'Looking for your meeting...',
-  min: 'min', sec: 'sec', left: 'min left', leftSec: 'sec left', over: 'min over', until: 'until {t}', soon: 'min to go', soonHours: 'hours to go',
+  min: 'min', sec: 'sec', left: 'min left', leftHours: 'hours left', hours: 'hours', begun: '{t} has begun', leftSec: 'sec left', over: 'min over', until: 'until {t}', soon: 'min to go', soonHours: 'hours to go',
   own: 'How long is\nyour meeting?', ownSay: 'Ends at {t}', keysPick: 'Tap: start   Swipe: longer, shorter', keysNext: 'Tap: start now   Swipe: another',
   ask: 'What will you\ntalk about?', askSay: 'Say the points, with "next" between them. They become marks on the ring.', keysAsk: 'Tap: speak   Down: skip   Up: back', keysAskAgain: 'Tap: speak   Swipe: keep them', hint: 'Say "next" between them: budget, next, hiring', hintOne: 'Say it again, or say "delete"', fix: 'Which one?', anew: 'All of them again', back: 'All is right', keysFix: 'Tap: say it again   Swipe: next', keysAnew: 'Tap: speak   Swipe: next', keysBack: 'Tap: go on   Swipe: next', nothing: 'I heard nothing. Tap to try again.',
   then: 'Then: {t}', last: 'The last point', all: 'All points done', allSay: 'You could finish early.', quiet: '5 minutes left', wrap: 'Time to wrap up', up: 'Time is up', few: 'Last minute',
@@ -15,18 +15,18 @@ const EN = {
 };
 const ZH = {
   meeting: '会议', wait: '正在找你的会议……',
-  min: '分钟', sec: '秒', left: '剩余分钟', leftSec: '秒', over: '超出分钟', until: '到{t}', soon: '分钟后开始', soonHours: '小时后开始',
+  min: '分钟', sec: '秒', left: '剩余分钟', leftHours: '剩余小时', hours: '小时', begun: '{t} 已经开始', leftSec: '秒', over: '超出分钟', until: '到{t}', soon: '分钟后开始', soonHours: '小时后开始',
   own: '会议开\n多久？', ownSay: '{t}结束', keysPick: '轻点：开始   滑动：调长短', keysNext: '轻点：现在开始   滑动：换一个',
-  ask: '要谈\n哪几点？', askSay: '中间说“下一个”，它们会变成圆环上的记号。', keysAsk: '轻点：请说   下滑：跳过   上滑：返回', keysAskAgain: '轻点：重新说   滑动：保留', hint: '中间说“下一个”：预算，下一个，招聘', hintOne: '重新说一遍，或者说“删掉”', fix: '改哪一点？', anew: '全部重新说', back: '都对了', keysFix: '轻点：重新说   滑动：下一点', keysAnew: '轻点：说出来   滑动：下一点', keysBack: '轻点：继续   滑动：下一点', nothing: '没有听到。点一下再试。',
+  ask: '要谈\n哪几点？', askSay: '中间说“下一个”，它们会变成圆环上的记号。', keysAsk: '轻点：请说   下滑：跳过   上滑：返回', keysAskAgain: '轻点：重新说   滑动：保留', hint: '中间说“下一个”：预算，下一个，招聘', hintOne: '重新说一遍，或者说“删掉”', fix: '改哪一点？', anew: '全部重新说', back: '都对了', keysFix: '轻点：重新说   滑动：下一点', keysAnew: '轻点：说出来   滑动：下一点', keysBack: '轻点：继续   滑动：下一点', nothing: '没有听到。轻点再试。',
   then: '接着：{t}', last: '最后一点', all: '都谈完了', allSay: '可以提前结束。', quiet: '还剩5分钟', wrap: '该收尾了', up: '时间到了', few: '最后一分钟',
   keysTick: '轻点：谈完   上滑：撤回   下滑：更多', keysFirst: '轻点：谈完   上滑：修改   下滑：更多', keysUndo: '轻点：要点   上滑：撤回   下滑：更多', keysNone: '轻点：加上要点   滑动：更多', keysEnd: '轻点：结束   上滑：撤回   下滑：更多', keysOver: '轻点：结束   滑动：更多',
   more: '接下来？', finish: '轻点：结束会议', add: '下滑：再加5分钟', again: '上滑：返回', keysMore: '轻点：结束   下滑：加5分   上滑：返回',
   sum: '时间花在哪里', early: '提前{n}分钟', late: '超出{n}分钟', exact: '准时结束', rest: '其余', notDone: '没谈到', well: '飞得漂亮。', keysSum: '轻点：下一个会议   滑动：继续', remind: '你的会议还剩5分钟', short: '< 1', silent: '日历没有回应', silence: '没有听到',
 };
 const HANT = {
-  ...ZH, meeting: '會議', wait: '正在找你的會議……', min: '分鐘', left: '剩餘分鐘', over: '超出分鐘', soon: '分鐘後開始', soonHours: '小時後開始',
+  ...ZH, meeting: '會議', wait: '正在找你的會議……', min: '分鐘', left: '剩餘分鐘', leftHours: '剩餘小時', hours: '小時', begun: '{t} 已經開始', over: '超出分鐘', soon: '分鐘後開始', soonHours: '小時後開始',
   own: '會議開\n多久？', ownSay: '{t}結束', keysPick: '輕點：開始   滑動：調長短', keysNext: '輕點：現在開始   滑動：換一個',
-  ask: '要談\n哪幾點？', askSay: '中間說「下一個」，它們會變成圓環上的記號。', keysAsk: '輕點：請說   下滑：跳過   上滑：返回', keysAskAgain: '輕點：重新說   滑動：保留', hint: '中間說「下一個」：預算，下一個，招聘', hintOne: '重新說一遍，或者說「刪掉」', fix: '改哪一點？', anew: '全部重新說', back: '都對了', keysFix: '輕點：重新說   滑動：下一點', keysAnew: '輕點：說出來   滑動：下一點', keysBack: '輕點：繼續   滑動：下一點', nothing: '沒有聽到。點一下再試。',
+  ask: '要談\n哪幾點？', askSay: '中間說「下一個」，它們會變成圓環上的記號。', keysAsk: '輕點：請說   下滑：跳過   上滑：返回', keysAskAgain: '輕點：重新說   滑動：保留', hint: '中間說「下一個」：預算，下一個，招聘', hintOne: '重新說一遍，或者說「刪掉」', fix: '改哪一點？', anew: '全部重新說', back: '都對了', keysFix: '輕點：重新說   滑動：下一點', keysAnew: '輕點：說出來   滑動：下一點', keysBack: '輕點：繼續   滑動：下一點', nothing: '沒有聽到。輕點再試。',
   then: '接著：{t}', last: '最後一點', all: '都談完了', allSay: '可以提前結束。', quiet: '還剩5分鐘', wrap: '該收尾了', up: '時間到了', few: '最後一分鐘',
   keysTick: '輕點：談完   上滑：撤回   下滑：更多', keysFirst: '輕點：談完   上滑：修改   下滑：更多', keysUndo: '輕點：要點   上滑：撤回   下滑：更多', keysNone: '輕點：加上要點   滑動：更多', keysEnd: '輕點：結束   上滑：撤回   下滑：更多', keysOver: '輕點：結束   滑動：更多',
   more: '接下來？', finish: '輕點：結束會議', add: '下滑：再加5分鐘', keysMore: '輕點：結束   下滑：加5分   上滑：返回',
@@ -42,7 +42,7 @@ const inLines = (words) => {
   return kept.join('\n');
 };
 let w, screen = 'wait', events = [], picks = [], at = 0, over = [], m = null, busy = false, fresh = false, note = '', shown = '', film = 0, row = 0;
-// m, the meeting that runs: { start, end, plan, from (when the first point began), points: [said], ticks: [times], key, title, ended, before (the end, before 5 minutes were added) }
+// m, the meeting that runs: { start, end, plan, from (when the first point began), points: [said], ticks: [times], key, title, ended, steps: [what a swipe up takes back: 0 for a tick, or the end before 5 minutes were added] }
 
 const ms = (g) => g.now().getTime();
 const say = (s, o) => s.replace(/\{(\w)\}/g, (_, k) => o[k]);
@@ -59,18 +59,21 @@ function remind(g) {
 
 async function look(g) {
   busy = true; screen = 'wait'; draw(g);
+  const kept = m ?? g.load('meeting', null); let known = [];
   try {
-    const answer = await g.use('calendar', 'events', { days: 2, most: 30 }), now = ms(g);
-    events = (Array.isArray(answer?.events) ? answer.events : []).filter((e) => e && !e.allDay).map((e) => ({ title: clean(e.title) || w.meeting, where: clean(e.where), start: new Date(e.start).getTime(), end: new Date(e.end).getTime() }))
-      .filter((e) => e.end > now + MIN && e.end > e.start && e.start < now + 12 * 60 * MIN).map((e) => ({ ...e, key: mark(`${e.start} ${e.title}`) })).sort((a, b) => a.start - b.start);
+    // a calendar leaves out what is over: the meeting that was kept is asked for from its start, for its name
+    const since = !m && kept?.key && kept.end > ms(g) - 60 * MIN && kept.start < ms(g) ? new Date(kept.start) : null, two = (n) => String(n).padStart(2, '0');
+    const answer = await g.use('calendar', 'events', since ? { from: `${since.getFullYear()}-${two(since.getMonth() + 1)}-${two(since.getDate())}T${two(since.getHours())}:${two(since.getMinutes())}`, days: 3, most: 50 } : { days: 2, most: 30 }), now = ms(g);
+    known = (Array.isArray(answer?.events) ? answer.events : []).filter((e) => e && !e.allDay).map((e) => ({ title: clean(e.title) || w.meeting, where: clean(e.where), start: new Date(e.start).getTime(), end: new Date(e.end).getTime() }))
+      .map((e) => ({ ...e, key: mark(`${e.start} ${e.title}`) })).sort((a, b) => a.start - b.start);
+    events = known.filter((e) => e.end > now + MIN && e.end > e.start && e.start < now + 12 * 60 * MIN);
   } catch (error) { events = []; note = ['said-no', 'not-connected'].includes(error.code) ? '' : w.silent; }                                                // without a calendar: a swipe sets the time
   busy = false;
   if (m?.ended) g.save('meeting', { key: m.key, seen: true });                    // its summary was read
-  const kept = m ?? g.load('meeting', null), now = ms(g);
-  const live = events.filter((e) => e.start <= now + MIN && !over.includes(e.key) && e.key !== kept?.key).at(-1);
-  if (live && kept && !m && now > kept.end + 5 * MIN) return begin(g, live);              // the one before was never finished
+  const now = ms(g), live = events.filter((e) => e.start <= now + MIN && !over.includes(e.key) && e.key !== kept?.key).at(-1);
+  if (live && kept && !m && now > kept.end + (kept.points?.length ? 5 * MIN : 0)) return begin(g, live);              // the one before was never finished
   if (kept?.end && !m && now < kept.end + 60 * MIN && (!kept.ended || now - kept.ended < 10 * MIN)) {   // opened again during or just after a meeting
-    m = { ...kept, title: events.find((e) => e.key === kept.key)?.title ?? w.meeting }; screen = m.ended ? 'sum' : 'run'; return draw(g);
+    m = { ...kept, steps: kept.steps ?? [], title: known.find((e) => e.key === kept.key)?.title ?? w.meeting }; screen = m.ended ? 'sum' : 'run'; return draw(g);
   }
   if (live) return begin(g, live);
   return choose(g);
@@ -83,9 +86,12 @@ function choose(g) {
 function begin(g, e) {
   const now = ms(g), early = !e.length && e.start > now + MIN;
   const start = e.length || early ? now : e.start, end = e.length ? now + e.length * MIN : early ? now + e.end - e.start : e.end;
-  m = { start, end, plan: end, from: now, points: [], ticks: [], key: e.key ?? '', title: e.title ?? w.meeting, ended: 0, before: 0 };
+  m = { start, end, plan: end, from: now, points: [], ticks: [], key: e.key ?? '', title: e.title ?? w.meeting, ended: 0, steps: [] };
   screen = e.length || early ? 'ask' : 'run'; fresh = screen === 'ask'; note = ''; keep(g); remind(g); draw(g);
 }
+
+/** Another meeting of the calendar that has begun, once the planned end of this one is over. */
+const waiting = (g) => (m && !m.ended && ms(g) >= m.plan ? events.filter((e) => e.key !== m.key && !over.includes(e.key) && e.start <= ms(g) && e.end > ms(g) + MIN).at(-1) : undefined);
 
 // ---- drawing
 const text = (words, x, y, size, more) => ({ text: words, at: [x, y], size, ...more });
@@ -95,6 +101,7 @@ const middle = (n, unit, light = 15) => [text(String(n), X, Y - 10, String(n).le
 const lines = (words, x, y, size, room = 278, more = {}) => words.split('\n').map((l, i) => text(l, x, y + i * size * 1.18, size, { bold: true, room, ...more }));
 /** Large words at the right: smaller when there are many. */
 const title = (t, y) => { let wide = 0; for (const c of t) wide += c > '\u2e7f' ? 1.8 : 1; return text(t, 284, y, wide > 30 ? 28 : 34, { bold: true, room: 276, lines: 2 }); };
+/** 90 minutes are 1:30, and then the word below says hours. */
 const list = (n) => (n > 59 ? `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}` : String(n));
 
 function pickScreen(g) {
@@ -153,18 +160,21 @@ function ring(p, pop) {
     out.push({ circle: [x, y, now ? 16 : 13], fill: done ? 15 : 0, line: 15, width: now ? 5 : 3 });
     if (done) out.push({ group: [{ path: [-6, 0, -1.5, 5, 6, -5], line: 0, width: 4 }], at: [x, y] }); else if (now) out.push({ circle: [x, y, 5], fill: 15 });
   }
-  return [...out, plane(gone), ...middle(list(p.n), w.left)];
+  return [...out, plane(gone), ...middle(list(p.n), p.n > 59 ? w.leftHours : w.left)];
 }
+/** A name that leaves room for the words after it. */
+const short = (t) => { let room = 28; const kept = [...t].filter((c) => (room -= c > '\u2e7f' ? 2 : 1) >= 0).join(''); return kept === t ? t : `${kept.trim()}...`; };
 function runScreen(g, pop) {
-  const p = phase(g), shapes = ring(p, pop), points = m.points.length, k = m.ticks.length, ends = say(w.until, { t: clock(m.end) }), late = p.kind === 'over';
-  const quiet = late ? w.up : p.kind === 'last' ? w.few : p.kind === 'five' ? (p.n === 5 ? w.quiet : w.wrap) : '';
+  const p = phase(g), shapes = ring(p, pop), points = m.points.length, k = m.ticks.length, ends = say(w.until, { t: clock(m.end) }), late = p.kind === 'over', next = waiting(g);
+  const quiet = next ? say(w.begun, { t: short(next.title) }) : late ? w.up : p.kind === 'last' ? w.few : p.kind === 'five' ? (p.n === 5 ? w.quiet : w.wrap) : '';
   const big = points ? (k < points ? m.points[k] : w.all) : m.title, small = points ? (k < points - 1 ? say(w.then, { t: m.points[k + 1] }) : k < points ? w.last : p.kind === 'long' ? w.allSay : '') : '';
   shapes.push(text(points ? `${ends}, ${m.title}` : ends, 284, 44, 20, { light: 9, room: 276 }), title(big, 107));
   if (small) shapes.push(text(small, 284, 168, 21, { light: 9, room: 276 }));
-  if (quiet) shapes.push({ icon: late ? 'flag' : 'bell', at: [296, points ? 206 : 176], size: 26 }, text(quiet, 318, points ? 206 : 176, 22, { light: 14, room: 240 }));
+  const y = !points ? 176 : next ? 214 : 206;
+  if (quiet) shapes.push({ icon: late && !next ? 'flag' : 'bell', at: [296, y], size: 26 }, text(quiet, 318, y, 22, { light: 14, room: 240, lines: 2 }));
   else for (let i = 0; i < points; i++) shapes.push({ box: [284 + i * 34, 206, 26, 7], round: 3, fill: i < k ? 13 : i === k ? 6 : 2 });
-  const bottom = points ? (k === points ? w.keysEnd : k || m.before ? w.keysTick : w.keysFirst) : late ? w.keysOver : m.before ? w.keysUndo : w.keysNone;
-  const time = late ? `${p.n} ${w.over}` : p.kind === 'last' ? `${p.n} ${w.leftSec}` : `${list(p.n)} ${w.left}`;
+  const bottom = late && next ? w.keysOver : points ? (k === points ? w.keysEnd : m.steps.length ? w.keysTick : w.keysFirst) : late ? w.keysOver : m.steps.length ? w.keysUndo : w.keysNone;
+  const time = late ? `${p.n} ${w.over}` : p.kind === 'last' ? `${p.n} ${w.leftSec}` : `${list(p.n)} ${p.n > 59 ? w.leftHours : w.left}`;
   return { shapes, bottom, words: `${quiet ? `${quiet}. ` : ''}${time}, ${ends}\n${[big, small].filter(Boolean).join('. ')}` };
 }
 /** Which point to say again, beside the ring. */
@@ -183,7 +193,7 @@ function moreScreen(g) {
   [['up', w.again], ['check', w.finish], ['plus', w.add]].forEach(([icon, t], i) => shapes.push({ circle: [306, 104 + i * 54, 20], line: i === 1 ? 15 : 7 }, { icon, at: [306, 104 + i * 54], size: 24, light: i === 1 ? 15 : 10 }, text(t.split(/: |：/)[1], 338, 104 + i * 54, 22, { light: i === 1 ? 15 : 11, room: 222 })));
   return { shapes, bottom: w.keysMore, words: `${w.more}\n${w.finish}. ${w.add}. ${w.again}` };
 }
-/** The whole meeting as a ring of parts, one for each point, brighter for the longer ones. */
+/** The whole meeting as a ring of parts, one for each point: the longest is bright, and a bar behind each name shows how long it was. */
 function sumScreen() {
   const all = m.ended - m.start, parts = [], shapes = [], much = (t) => (t < 30000 ? w.short : String(Math.round(t / MIN)));
   let t = m.from - m.start > 2 * MIN && m.points.length ? m.from : m.start;
@@ -191,20 +201,20 @@ function sumScreen() {
   m.ticks.forEach((x, i) => { parts.push({ name: m.points[i], from: t, time: x - t }); t = x; });
   if (m.ticks.length < m.points.length) { parts.push({ name: m.points[m.ticks.length], from: t, time: m.ended - t }); for (const name of m.points.slice(m.ticks.length + 1)) parts.push({ name, from: 0, time: 0, none: true }); }
   else if (m.points.length && m.ended - t > MIN) parts.push({ name: w.rest, from: t, time: m.ended - t });
-  const order = [...parts].sort((a, b) => b.time - a.time), light = (q) => Math.max(5, 15 - order.indexOf(q) * 3), angle = (x) => ((x - m.start) / Math.max(1, all)) * 360;
-  shapes.push({ circle: [X, Y, R], line: 1, width: 16 });
-  if (!parts.length) shapes.push({ circle: [X, Y, R], line: 12, width: 16 }); else if (before > 0) shapes.push({ arc: [X, Y, R, 0, angle(m.from)], line: 3, width: 16, blunt: true });
-  for (const q of parts) { const a = angle(q.from) + 1.5, b = angle(q.from + q.time) - 1.5; if (q.time && b > a) shapes.push({ arc: [X, Y, R, a, b], line: light(q), width: 16, blunt: true }); }
+  const most = Math.max(1, ...parts.map((q) => q.time)), longest = parts.find((q) => q.time === most), light = (q) => (q === longest ? 15 : 4), angle = (x) => ((x - m.start) / Math.max(1, all)) * 360;
+  if (!parts.length) shapes.push({ circle: [X, Y, R], line: 12, width: 8 }); else if (before > 0) shapes.push({ arc: [X, Y, R, 0, angle(m.from)], line: 2, width: 3, dash: [1, 8] });
+  for (const q of parts) { const a = angle(q.from) + 3, b = Math.max(a + 2, angle(q.from + q.time) - 3); if (q.time) shapes.push({ arc: [X, Y, R, a, b], line: light(q), width: q === longest ? 12 : 8, blunt: true }); }
   shapes.push(plane(0));                                                                  // back where it took off
   const off = Math.round((m.ended - m.plan) / MIN), verdict = off > 0 ? say(w.late, { n: off }) : off < 0 ? say(w.early, { n: -off }) : w.exact;
-  shapes.push(...middle(list(Math.max(1, Math.round(all / MIN))), w.min));
+  const long = Math.max(1, Math.round(all / MIN)), unit = long > 59 ? w.hours : w.min;
+  shapes.push(...middle(list(long), unit));
   if (!parts.length) shapes.push(title(m.title, 86), { icon: off > 0 ? 'clock' : 'star', at: [297, 150], size: 28 }, text(verdict, 322, 150, 24, { room: 236 }), text(`${clock(m.start)} - ${clock(m.ended)}`, 284, 194, 21, { light: 9 }));
   else {
-    const high = parts.length > 5 ? 26 : 33, top = 84 + (parts.length < 5 ? 10 : 0);
+    const high = parts.length > 5 ? 26 : parts.length > 4 ? 33 : 42, top = high > 26 ? 88 : 84, bar = high > 33 ? 17 : 13;
     shapes.push(text(verdict, 284, 36, 26, { bold: true, room: 274 }), { path: [284, 60, 558, 60], line: 3 });
-    parts.forEach((q, i) => { const y = top + i * high, none = q.none; shapes.push({ circle: [292, y, 7], ...(none ? { line: 6, width: 2 } : { fill: light(q) }) }, text(q.name, 310, y, 20, { light: none ? 8 : 13, room: none ? 134 : 172 }), text(none ? w.notDone : `${much(q.time)} ${w.min}`, 558, y, none ? 18 : 20, { align: 'right', bold: !none, light: none ? 8 : 15, room: 108 })); });
+    parts.forEach((q, i) => { const y = top + i * high, none = q.none; if (!none) shapes.push({ path: [286, y + bar, 286 + Math.max(3, 270 * (q.time / most)), y + bar], line: light(q), width: high > 33 ? 5 : 3 }); shapes.push(text(q.name, 284, y, 20, { bold: q === longest, light: none ? 8 : 13, room: none ? 160 : 196 }), text(none ? w.notDone : `${much(q.time)} ${w.min}`, 558, y, none ? 18 : 20, { align: 'right', bold: !none, light: none ? 8 : 15, room: 108 })); });
   }
-  return { shapes, bottom: w.keysSum, words: `${w.sum}: ${list(Math.max(1, Math.round(all / MIN)))} ${w.min}, ${verdict}\n${parts.map((q) => `${q.name}: ${!q.none ? `${much(q.time)} ${w.min}` : w.notDone}`).join(', ') || w.well}` };
+  return { shapes, bottom: w.keysSum, words: `${w.sum}: ${list(long)} ${unit}, ${verdict}\n${parts.map((q) => `${q.name}: ${!q.none ? `${much(q.time)} ${w.min}` : w.notDone}`).join(', ') || w.well}` };
 }
 function waitScreen() {
   const shapes = [{ circle: [288, 112, 74], line: 1, width: 10 }];
@@ -214,7 +224,7 @@ function waitScreen() {
 const show = (g, picture) => g.draw({ ...picture, words: inLines(picture.words) });
 function draw(g) { film++; shown = sign(g); show(g, { wait: waitScreen, pick: pickScreen, ask: askScreen, run: runScreen, fix: fixScreen, more: moreScreen, sum: sumScreen }[screen](g)); }
 /** What the picture depends on: a tick draws only when this has changed. */
-const sign = (g) => (['run', 'more', 'fix'].includes(screen) ? JSON.stringify([screen, phase(g)]) : screen === 'pick' ? `pick ${at} ${clock(ms(g))}` : screen);
+const sign = (g) => (['run', 'more', 'fix'].includes(screen) ? JSON.stringify([screen, phase(g), waiting(g)?.key]) : screen === 'pick' ? `pick ${at} ${clock(ms(g))}` : screen);
 
 // ---- points
 const NUMBERS = { five: 5, ten: 10, fifteen: 15, twenty: 20, 'twenty-five': 25, 'twenty five': 25, thirty: 30, forty: 40, 'forty-five': 45, 'forty five': 45, fifty: 50, sixty: 60, ninety: 90, 五: 5, 十: 10, 十五: 15, 二十: 20, 三十: 30, 四十: 40, 四十五: 45, 五十: 50, 六十: 60, 九十: 90 };
@@ -256,8 +266,8 @@ async function hear(g) {
   try { got = understand(await g.listen(w.hint)); } catch { /* the same as nothing heard */ } finally { busy = false; }
   if (!got.points.length && !got.length) { screen = 'ask'; note = w.nothing; return draw(g); }
   const now = ms(g); note = '';
-  if (got.length && !m.key) m.end = m.plan = m.start + Math.max(1, got.length) * MIN;
-  fresh = false; if (got.points.length) { m.points = got.points; m.ticks = []; } m.from = now - m.start < 2 * MIN ? m.start : now; screen = 'run'; keep(g); remind(g);
+  if (got.length && !m.key) { m.end = m.plan = m.start + Math.max(1, got.length) * MIN; m.steps = []; }
+  fresh = false; if (got.points.length) { m.points = got.points; m.ticks = []; m.steps = m.steps.filter(Boolean); } m.from = now - m.start < 2 * MIN ? m.start : now; screen = 'run'; keep(g); remind(g);
   if (m.end - now <= 5 * MIN || !m.points.length) return draw(g);
   film++; const mine = film; shown = sign(g); show(g, runScreen(g, 0));                    // the marks appear one by one
   for (let i = 1; i <= m.points.length; i++) setTimeout(() => { if (film === mine) show(g, runScreen(g, i)); }, i * 350);
@@ -277,7 +287,8 @@ app({
     if (screen === 'more') return finish(g);
     if (screen === 'fix') return row < m.points.length ? change(g) : go(g, row > m.points.length ? 'run' : 'ask');
     if (screen === 'sum') return look(g);
-    if (m.ticks.length < m.points.length) { m.ticks.push(ms(g)); m.before = 0; keep(g); return draw(g); }
+    if (waiting(g) && m.end <= ms(g)) return finish(g);                                       // the next one has begun: this one ends, and a swipe goes on with it
+    if (m.ticks.length < m.points.length) { m.ticks.push(ms(g)); m.steps.push(0); keep(g); return draw(g); }
     if (m.points.length || m.end <= ms(g)) return finish(g);
     return hear(g);
   },
@@ -288,7 +299,7 @@ app({
     if (screen === 'fix') return this.pick(g, -1);
     if (screen === 'ask' && fresh) { fresh = false; g.save('meeting', null); g.remind(null); return choose(g); }   // started by a stray tap
     if (screen !== 'run') return go(g, 'run');
-    if (m.before) { m.end = m.before; m.before = 0; remind(g); } else if (m.ticks.length) m.ticks.pop(); else { row = 0; return go(g, m.points.length ? 'fix' : 'more'); }
+    if (m.steps.length) { const end = m.steps.pop(); if (end) { m.end = end; remind(g); } else m.ticks.pop(); } else { row = 0; return go(g, m.points.length ? 'fix' : 'more'); }
     keep(g); return draw(g);
   },
   down(g) {
@@ -297,7 +308,7 @@ app({
     if (screen === 'sum') return this.on(g);
     if (screen === 'fix') return this.pick(g, 1);
     if (screen === 'run') return go(g, 'more');
-    if (screen === 'more') { m.before = m.end; m.end = Math.max(m.end, ms(g)) + 5 * MIN; keep(g); remind(g); }
+    if (screen === 'more') { m.steps.push(m.end); m.end = Math.max(m.end, ms(g)) + 5 * MIN; keep(g); remind(g); }
     return go(g, 'run');
   },
   /** The meeting was not over after all. */
@@ -308,6 +319,7 @@ app({
     if (busy || screen === 'wait') return undefined;
     const now = ms(g);
     if (screen === 'pick' && !picks[at].length && picks[at].start <= now) return begin(g, picks[at]);   // it starts: so does the ring
+    if (screen === 'run' && !m.points.length && m.end <= now && waiting(g)) return begin(g, waiting(g));      // nothing was said for this one: the next takes over
     if (m && !m.ended && m.end - now <= 5 * MIN + 3000 && m.end - now > 5 * MIN) g.remind(null);   // this screen says it itself
     return sign(g) !== shown ? draw(g) : undefined;
   },

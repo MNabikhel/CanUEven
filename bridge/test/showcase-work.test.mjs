@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { tryApp } from '../glassapps/trial.mjs';
 import { under } from '../glassapps/screen.mjs';
 import { exampleDriver } from '../connectors/example.mjs';
+import { eventsAnswer } from '../connectors/events.mjs';
 import { open, aboutOf, codeOf } from './fixtures/glassapp.mjs';
 
 const IDS = ['day-board', 'focus-tree', 'habits', 'meeting-pilot'], MIN = 60000;
@@ -14,6 +15,28 @@ const all = (shapes) => shapes.flatMap((s) => [s, ...(s.group ? all(s.group) : [
 const no = (code) => async () => { throw Object.assign(new Error('It did not work.'), { code }); };
 
 // ---- on the glasses
+/** How much light a picture gives, in dots at full brightness: areas, and lines by their length and width. What is too much has a name. */
+function tooBright(shapes) {
+  let light = 0, wrong = '';
+  const far = (p) => { let l = 0; for (let i = 2; i < p.length; i += 2) l += Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]); return l; }, surface = (p) => { let n = 0; for (let i = 0; i < p.length; i += 2) { const j = (i + 2) % p.length; n += p[i] * p[j + 1] - p[j] * p[i + 1]; } return Math.abs(n) / 2; };
+  const add = (list, scale) => { for (const x of list) {
+    if (x.group) { add(x.group, scale * (x.scale ?? 1)); continue; }
+    const area = x.box ? x.box[2] * x.box[3] : x.circle ? 3.14 * x.circle[2] ** 2 : x.area ? surface(x.area) : 0;
+    const long = x.box ? 2 * (x.box[2] + x.box[3]) : x.circle ? 6.28 * x.circle[2] : x.arc ? 0.01745 * x.arc[2] * Math.min(360, Math.max(0, x.arc[4] - x.arc[3])) : far(x.path ?? x.area ?? []);
+    const line = x.line ?? (x.fill === undefined && !x.text && !x.icon ? 15 : 0), dots = area * scale ** 2, drawn = long * scale * (x.width ?? 2) * (x.dash ? x.dash[0] / (x.dash[0] + x.dash[1]) : 1);
+    if ((x.fill ?? 0) > 1 && !(dots < 9000 || (x.fill <= 2 && dots < 14000))) wrong = `a large bright area ${JSON.stringify(x)}`;
+    if (line > 4 && long * scale > 60 && (x.width ?? 2) * scale > 18) wrong = `a line too thick ${JSON.stringify(x)}`;
+    light += (dots * (x.fill ?? 0) + drawn * line) / 15;
+  } };
+  add(shapes, 1); return [wrong || (light > 18000 ? 'too much light in all' : ''), light];
+}
+test('the measure of brightness sees thick rings, many of them, and large areas', () => {
+  const ring = (width, line = 15, r = 100) => ({ circle: [140, 128, r], line, width });
+  assert.equal(tooBright([ring(12)])[0], ''); assert.match(tooBright([ring(40)])[0], /too thick/); assert.match(tooBright([{ arc: [140, 124, 82, 0, 360], line: 15, width: 60 }])[0], /too thick/); assert.match(tooBright([{ group: [ring(10, 15, 50)], at: [0, 0], scale: 2 }])[0], /too thick/);
+  assert.match(tooBright([100, 85, 70, 55].map((r) => ring(16, 15, r)))[0], /in all/); assert.match(tooBright([{ box: [0, 0, 200, 100], fill: 9 }])[0], /large bright area/); assert.equal(tooBright([ring(30, 2)])[0], '');
+});
+/** Every word that is painted, in the order it is painted. */
+const painted = (a) => all(a.screen.shapes).filter((x) => x.text).map((x) => x.text).join(' ').replace(/- (?=[a-z])/g, '');
 const SAID = ['call Mum next buy milk next book the dentist for the very long appointment about the wisdom teeth', 'budget, hiring, dates, office, party, next steps, holidays', '30 minutes: budget next hiring', 'read ten pages', 'delete', '', '给妈妈打电话 买牛奶', '预算下一个招聘', '删掉', 'one, two, three, four, five, six, seven, eight, nine, ten, eleven, twelve, thirteen, fourteen'];
 test('any touch in any order: the line below has room for the word Sample, and no large area is bright', async () => {
   let seed = 11; const random = (n) => { seed = (seed * 48271) % 2147483647; return seed % n; };
@@ -25,10 +48,7 @@ test('any touch in any order: the line below has room for the word Sample, and n
     for (const s of a.drawn) {
       assert.ok(!under(s.bottom, '', aboutOf(id).uses.length ? sample : '').endsWith('...'), `${id} ${lang}: ${s.bottom}`);
       assert.doesNotMatch(JSON.stringify([s.shapes, s.text]), /sample|示例/i, 'CanUEven says it');
-      for (const x of all(s.shapes)) if ((x.fill ?? 0) > 1) {
-        const p = x.box ? x.box[2] * x.box[3] : x.circle ? 3.1 * x.circle[2] ** 2 : x.area ? (Math.max(...x.area.filter((_, k) => k % 2 === 0)) - Math.min(...x.area.filter((_, k) => k % 2 === 0))) * (Math.max(...x.area.filter((_, k) => k % 2)) - Math.min(...x.area.filter((_, k) => k % 2))) : 0;
-        assert.ok(p < 9000 || x.fill <= 2 && p < 14000, `${id}: a large bright area ${JSON.stringify(x)}`);
-      }
+      const [name, much] = tooBright(s.shapes); assert.equal(name, '', `${id}: ${name}, ${Math.round(much)}`);
     }
   }
 });
@@ -80,23 +100,44 @@ const TODOS = [{ id: 'a7', text: 'Buy oat milk', due: '2026-12-22', done: false 
 const listWith = (todos, finish = async (id) => { todos.find((t) => t.id === id).done = true; return {}; }) => async (tool, args) => (tool === 'todos' ? { todos: todos.map((t) => ({ ...t })) } : finish(args.id));
 test('Day Board with a to-do list: ticks off there, and writes none of its words down', async () => {
   const todos = structuredClone(TODOS), a = open('day-board', { use: listWith(todos) });
-  await a.start(); assert.match(a.text, /Card 1 of 2: Buy oat milk, due today/); await a.up(); assert.match(a.text, /was due 20\s+Dec/); await a.down(); await a.tap(); await a.tap();
+  await a.start(); assert.match(a.text, /Card 1 of 2: Renew the passport, was due 20\s+Dec/); await a.down(); assert.match(a.text, /Buy oat milk, due today/); await a.up(); await a.tap(); await a.tap();
   assert.deepEqual(plain(a.used.at(-1)), { connector: 'todos', tool: 'finish_todo', args: { id: 'a7' } }); assert.ok(todos[0].done); assert.doesNotMatch(JSON.stringify(a.kept), /milk|passport|a7|b8/i);
-  const b = open('day-board', { kept: a.kept, use: listWith(todos), at: new Date(a.now) }); await b.start(); assert.match(b.text, /NOW: Renew the passport/, 'where it lay is known again'); await b.up(); await b.down(); assert.match(b.text, /Card 1 of 1/);
-});
+  const b = open('day-board', { kept: a.kept, use: listWith(todos), at: new Date(a.now) }); await b.start(); assert.match(b.text, /NOW: Renew the passport/, 'where it lay is known again'); });
 test('Day Board: a no or a list that fails ticks nothing off', async () => {
   for (const [code, says] of [['said-no', /Still here/], ['failed', /Not ticked off/]]) {
-    const a = open('day-board', { use: listWith(structuredClone(TODOS), no(code)) }); await a.start(); await a.up(); await a.up(); await a.tap(); await a.tap(); assert.match(a.text, /NOW: Buy oat milk/); assert.match(a.text, says); assert.equal(a.kept.piles.done, 0);
+    const a = open('day-board', { use: listWith(structuredClone(TODOS), no(code)) }); await a.start(); await a.up(); await a.up(); await a.tap(); await a.tap(); assert.match(a.text, /NOW: Renew the passport/); assert.match(a.text, says); assert.equal(a.kept.piles.done, 0);
   }
   const b = open('day-board', { use: no('failed') }); await b.start(); assert.match(b.text, /did not answer/); await b.down(); assert.match(b.text, /No cards yet/);
 });
 test('Day Board: cards said here are not lost when a list is connected later', async () => {
   const a = open('day-board', { says: ['feed the cat'] }); await a.start(); await a.tap(); await a.tap(); await a.up();
-  const todos = structuredClone(TODOS), b = open('day-board', { kept: a.kept, use: listWith(todos), at: new Date(a.now) }); await b.start(); assert.match(b.text, /Card 2 of 3: Buy oat milk/); await b.tap(); await b.tap();
+  const todos = structuredClone(TODOS), b = open('day-board', { kept: a.kept, use: listWith(todos), at: new Date(a.now) }); await b.start(); assert.match(b.text, /Card 2 of 3: Renew the passport/); await b.tap(); await b.tap();
   assert.match(b.text, /Now: Feed the cat/); await b.tap(); await b.tap(); assert.ok(b.used.every((u) => u.tool === 'todos'), 'the list knows nothing of it'); assert.deepEqual(pilesOf(b), ['Feed the cat:done']);
 });
 test('Day Board: more than twelve say so', async () => {
   const a = open('day-board', { says: [Array.from({ length: 14 }, (_, i) => `task ${i + 1}`).join(', ')] }); await a.start(); await a.tap(); assert.match(a.text, /^12 cards\n2 did not fit/);
+});
+
+test('Day Board: one swipe too many on the board wipes nothing, and a card can be added beside a list', async () => {
+  const a = open('day-board', { use: listWith(structuredClone(TODOS)), says: ['feed the cat'] }); await a.start(); await a.down(); await a.down(); const before = a.text; assert.match(before, /Later: Renew the passport, Buy oat milk/);
+  await a.down(); assert.match(a.text, /Swipe: back/); await a.down(); assert.equal(a.text, before); await a.down(); await a.tap(); await a.tap(); assert.match(a.text, /Card 3 of 3: Feed the cat/); await a.up(); assert.match(a.text, /^Now: Feed the cat\nLater: Renew/);
+});
+const someday = (n) => Array.from({ length: n }, (_, i) => ({ id: `s${i}`, text: `Someday ${i + 1}`, due: '', done: false }));
+test('Day Board: what is due comes before the cut to twelve, and nothing slides in while cards are open', async () => {
+  const todos = [...someday(12), { id: 'f', text: 'Fix the lamp', due: '2026-12-30', done: false }, { id: 'r', text: 'Pay the rent', due: '2026-12-22', done: false }, { id: 'o', text: 'Call the bank', due: '2026-12-19', done: false }];
+  const again = async (a) => { const b = open('day-board', { kept: a.kept, use: listWith(todos), at: new Date(a.now) }); await b.start(); return b; };
+  let a = open('day-board', { use: listWith(todos) }); await a.start(); assert.match(a.text, /Card 1 of 12: Call the bank/); assert.match(painted(a), /3 more on your list/); await a.up(); assert.match(a.text, /Pay the rent/); await a.up(); assert.match(a.text, /Fix the lamp/);
+  a = await again(a); assert.match(a.text, /Card 3 of 12: Fix the lamp/, 'closed halfway'); await a.many('up', 10); assert.match(a.text, /3 more on your list/); await a.tap(); await a.tap(); assert.ok(todos.at(-1).done);
+  a = await again(a); assert.match(a.text, /NOW: Pay the rent/, 'no thirteenth card'); assert.doesNotMatch(JSON.stringify(a.kept), /rent|someday/i);
+  todos.push({ id: 'n', text: 'New today', due: '', done: false }); a = await again(a); assert.match(a.text, /Card 12 of 12: New today/, 'written down just now'); await a.down(); await a.tap(); for (let i = 0; i < 24; i += 1) await a.tap();
+  assert.match(a.text, /13 done[^]*3 more on your list/); a = await again(a); assert.match(a.text, /13 done[^]*3 more/, 'the pile of the day stays'); await a.tap(); assert.match(a.text, /Card 1 of 3: Someday/);
+});
+test('Day Board: a long task can be read in full on its card, and a long word is broken, not squeezed', async () => {
+  const long = "Prepare the quarterly financial report and slides for Friday's board meeting", word = 'Donaudampfschifffahrtsgesellschaft', chinese = '准备下周五董事会要用的季度财务报告和幻灯片，还要请小李核对所有数字';
+  for (const [lang, t] of [['en', long], ['en', word], ['zh', chinese]]) {
+    const a = open('day-board', { lang, use: listWith([{ id: '1', text: t, due: '2026-12-22', done: false }, { id: '2', text: `${word} anrufen`, due: '', done: false }]) }), flat = (x) => x.replace(/ /g, ''); await a.start(); assert.ok(flat(painted(a)).includes(flat(t)), painted(a));
+    await a.up(); await a.up(); await a.tap(); assert.ok(flat(painted(a)).includes(flat(t)), painted(a)); assert.match(painted(a), /(Then|接着): Donaudampf\S+…/);
+  }
 });
 
 // ---- Meeting Pilot
@@ -130,6 +171,31 @@ test('Meeting Pilot with a calendar: finds the meeting that runs, also over midn
   const b = open('meeting-pilot', { use, kept: a.kept, at: new Date(a.now) }); await b.start(); assert.match(b.text, /15 min left[^]*Secret merger/); await b.wait(16); await b.tap(); await b.tap(); assert.match(b.text, /39 min to go: Early call/); await b.wait(40); assert.match(b.text, /Early call/); assert.match(b.text, /min left, until 1:30/);
 });
 
+test('Meeting Pilot: above 59 minutes it counts hours, and says so', async () => {
+  const at = async (minutes, lang = 'en') => { const a = open('meeting-pilot', { lang, kept: { meeting: { start: +day(22, 17), end: +day(22, 17) + minutes * MIN, plan: +day(22, 17) + minutes * MIN, from: +day(22, 17), points: ['Budget'], ticks: [], steps: [], key: '', ended: 0 } } }); await a.start(); return a; };
+  for (const [minutes, says] of [[59, '59 min left'], [60, '1:00 hours left'], [61, '1:01 hours left'], [90, '1:30 hours left'], [120, '2:00 hours left']]) { const a = await at(minutes); assert.ok(a.text.includes(`${says},`), a.text); assert.ok(painted(a).startsWith(says), painted(a)); }
+  assert.match((await at(120, 'zh')).text, /2:00 剩余小时/); assert.match((await at(45, 'zh')).text, /45 剩余分钟/);
+  const a = await at(120); await a.wait(20); assert.match(a.text, /1:40 hours left/); await a.wait(41); assert.match(a.text, /59 min left/); await a.wait(134); assert.match(a.text, /75 min over/); await a.tap(); await a.tap(); assert.match(a.text, /3:15 hours, 75 min over\nBudget: 195 min/);
+});
+const asCalendar = (events) => async (tool, args, now) => eventsAnswer(events, args, { now });       // as a real one: it leaves out what is over
+test('Meeting Pilot: with meetings back to back the next one is not missed', async () => {
+  const use = asCalendar([event('Budget review', day(22, 10), day(22, 10, 30)), event('Stand-up', day(22, 10, 30), day(22, 10, 45))]);
+  const quiet = open('meeting-pilot', { use, at: day(22, 10, 5) }); await quiet.start(); await quiet.wait(24); assert.match(quiet.text, /Budget review/); await quiet.wait(1); assert.match(quiet.text, /until 10:45\nStand-up/, 'nothing was said: it goes on by itself'); assert.equal(quiet.reminders[0].when, +day(22, 10, 40));
+  const late = open('meeting-pilot', { use, at: day(22, 10, 5) }); await late.start(); const back = open('meeting-pilot', { use, kept: late.kept, at: day(22, 10, 34) }); await back.start(); assert.match(back.text, /11 min left, until 10:45\nStand-up/);
+  const a = open('meeting-pilot', { use, at: day(22, 10, 5), says: ['money next people'] }); await a.start(); await a.tap(); await a.wait(26); assert.match(a.text, /Stand-up has begun. 1 min over[^]*Tap: finish/); assert.match(painted(a), /Stand-up has begun/);
+  const again = open('meeting-pilot', { use, kept: a.kept, at: day(22, 10, 34) }); await again.start(); assert.match(again.text, /Stand-up has begun. 4 min over/); assert.match(painted(again), /Budget review/, 'it still knows its name'); assert.doesNotMatch(JSON.stringify(again.kept), /budget|stand/i);
+  await again.tap(); assert.match(again.text, /Money: 29 min[^]*Tap: next meeting/, 'where the time went is not lost'); await again.down(); assert.match(again.text, /4 min over/); await again.tap(); await again.tap(); assert.match(again.text, /11 min left, until 10:45\nStand-up/);
+});
+test('Meeting Pilot: undo goes back step by step, in the order it was done', async () => {
+  const a = open('meeting-pilot', { says: ['money next people'] }); await a.start(); await a.tap(); await a.tap(); await a.wait(2); await a.tap(); for (let i = 0; i < 2; i += 1) { await a.down(); await a.down(); } assert.match(a.text, /until 17:40\nPeople/);
+  await a.up(); assert.match(a.text, /until 17:35\nPeople/); await a.up(); assert.match(a.text, /until 17:30\nPeople/); await a.up(); assert.match(a.text, /until 17:30\nMoney/); assert.match(a.text, /Up: change/);
+});
+test('Meeting Pilot: the summary marks the longest point alone, and a bar shows each length', async () => {
+  const s = +day(22, 16, 30), a = open('meeting-pilot', { kept: { meeting: { start: s, end: s + 30 * MIN, plan: s + 30 * MIN, from: s, points: ['Budget', 'Hiring', 'Dates'], ticks: [s + 17 * MIN, s + 26 * MIN], steps: [0, 0], key: '', ended: s + 30 * MIN } } }); await a.start();
+  const arcs = a.screen.shapes.filter((x) => x.arc), bars = a.screen.shapes.filter((x) => x.path && x.path[0] === 286); assert.deepEqual(arcs.map((x) => x.line), [15, 4, 4]); assert.ok(arcs.every((x, i) => x.width <= 12 && (!i || x.arc[3] - arcs[i - 1].arc[4] >= 5)));
+  assert.deepEqual(bars.map((x) => Math.round(((x.path[2] - 286) / 270) * 17)), [17, 9, 4]);
+});
+
 // ---- My Habits
 const today = (d) => Math.round(Date.UTC(2026, 11, d) / 86400000);
 test('My Habits: a habit in the wearer\'s words, with its picture', async () => {
@@ -140,15 +206,23 @@ test('My Habits: a habit in the wearer\'s words, with its picture', async () => 
 });
 test('My Habits: a tap closes the ring, another opens it, and midnight brings a new one', async () => {
   const d = [today(20), today(21)], a = open('habits', { at: day(22, 23, 58), kept: { habits: [{ n: 'Read', i: 'book', d: [...d] }] } }); await a.start(); assert.match(a.text, /Read. Today is open. 2 days in a row/);
-  await a.tap(); assert.deepEqual(a.kept.habits[0].d, [...d, today(22)]); await a.tap(); assert.deepEqual(a.kept.habits[0].d, d); assert.match(a.text, /Today is open/); await a.tap();
+  await a.tap(); assert.deepEqual(a.kept.habits[0].d, [...d, today(22)]); await a.tap(); assert.deepEqual(a.kept.habits[0].d, [...d, today(22)], 'a tap to hurry the ring takes nothing back'); assert.match(a.text, /Done today[^]*Tap: take it back/); await a.tap(); assert.deepEqual(a.kept.habits[0].d, d); assert.match(a.text, /Today is open/); await a.tap();
   await a.wait(5); assert.match(a.text, /Today is open. 3 days in a row/); await a.tap(); assert.equal(a.kept.habits[0].d.at(-1), today(23));
-  const b = open('habits', { at: day(22, 23, 59), kept: { habits: [{ n: 'Read', i: 'book', d: [] }] } }); await b.start(); await b.tap(); await b.tap(); const late = open('habits', { at: day(23, 0, 1), kept: b.kept }); await late.start(); await late.tap(); assert.deepEqual(late.kept.habits[0].d, [today(23)]);
+  const b = open('habits', { at: day(22, 23, 59), kept: { habits: [{ n: 'Read', i: 'book', d: [] }] } }); await b.start(); await b.many('tap', 3); const late = open('habits', { at: day(23, 0, 1), kept: b.kept }); await late.start(); await late.tap(); assert.deepEqual(late.kept.habits[0].d, [today(23)]);
   const gap = open('habits', { at: day(26, 9), kept: { habits: [{ n: 'Read', i: 'book', d }] } }); await gap.start(); assert.match(gap.text, /2 stars in five weeks/, 'a missed day takes no star away');
 });
 test('My Habits: one that was let go comes back with all its stars, and there is room for six', async () => {
   const habits = Array.from({ length: 6 }, (_, i) => ({ n: `Habit ${i + 1}`, i: 'star', d: [today(20) - i] })), a = open('habits', { kept: { habits: structuredClone(habits) } }); await a.start();
-  await a.up(); assert.match(a.text, /^Today. 0 of 6 done/); await a.up(); assert.match(a.text, /Let a habit go/); await a.tap(); await a.down(); assert.match(a.text, /Habit 2. Let this one go/); await a.tap(); assert.equal(a.kept.habits.length, 5); await a.tap(); assert.deepEqual(a.kept.habits, habits, 'the same place, the same stars');
+  await a.up(); assert.match(a.text, /^Today. 0 of 6 done/); await a.up(); assert.match(a.text, /Let a habit go/); await a.tap(); await a.down(); assert.match(a.text, /Habit 2. Let this one go/); await a.tap(); assert.equal(a.kept.habits.length, 5); assert.equal(a.kept.away.length, 1); await a.tap(); assert.deepEqual(a.kept.habits, habits, 'the same place, the same stars'); assert.deepEqual(a.kept.away, []);
   const again = open('habits', { kept: a.kept }); await again.start(); await again.many('down', 6); assert.doesNotMatch(again.text, /new habit/i);
+});
+test('My Habits: let go, closed and opened again, a habit still has its stars', async () => {
+  const d = Array.from({ length: 28 }, (_, i) => today(21) - i), read = { n: 'Read ten pages', i: 'book', d }, water = { n: 'Drink water', i: 'drop', d: [] };
+  const letGo = async (habits, lang = 'en') => { const a = open('habits', { lang, kept: { habits: structuredClone(habits) } }); await a.start(); await a.many('up', habits.length + (habits.length > 1 ? 1 : 0)); while (!/Let a habit go|放下一个/.test(a.text)) await a.down(); await a.tap(); await a.tap(); assert.match(a.text, /28 stars\s+are kept|28 颗星为/); await a.down(); return a.kept; };
+  const again = async (kept, says = []) => { const a = open('habits', { kept, says }); await a.start(); return a; };
+  let a = await again(await letGo([read, water]), ['read ten pages']); assert.deepEqual(a.kept.habits, [water]); while (!/A new habit/.test(a.text)) await a.down(); await a.tap(); await a.tap(); assert.deepEqual(a.kept.habits, [water, read], 'said again'); assert.match(a.text, /28 days in a\s+row/); assert.deepEqual(a.kept.away, []);
+  a = await again(await letGo([read, water])); while (!/A new habit/.test(a.text)) await a.down(); await a.down(); assert.match(a.text, /Read ten pages. It still has 28 stars[^]*bring it back/); await a.tap(); assert.deepEqual(a.kept.habits, [water, read], 'picked');
+  a = await again(await letGo([read])); assert.match(a.text, /One small habit/); await a.down(); assert.match(a.text, /It still has 28 stars/); await a.tap(); assert.deepEqual(a.kept.habits, [read]); await letGo([read], 'zh');
 });
 
 // ---- Focus Tree
@@ -165,6 +239,13 @@ test('Focus Tree: a pause does not count, stopping can be taken back, and a stra
 });
 test('Focus Tree: the forest is of this week, over midnight and into Monday', async () => {
   const at = (d, h) => +day(d, h), kept = { forest: { all: 9, next: 102, list: [{ t: at(20, 12), m: 25, s: 100 }, { t: at(21, 9), m: 45, s: 101 }, { t: at(27, 9), m: 25, s: 103 }] } }, a = open('focus-tree', { kept, at: day(27, 23, 59) });
-  await a.start(); await a.down(); assert.match(a.text, /2 trees. This week, 1 h 10 min/); await a.tap(); assert.match(a.text, /25 minutes. Sun 9:00/); await a.wait(2); assert.match(a.text, /Your forest starts here/, 'Monday'); await a.tap(); await a.up(); assert.match(a.text, /Tap: plant/);
+  await a.start(); await a.down(); assert.match(a.text, /2 trees. This week, 1 h 10 min/); await a.tap(); assert.match(a.text, /25 minutes. Sun 9:00/); await a.wait(2); assert.match(a.text, /A new week. Last week: 2 trees/, 'Monday'); await a.tap(); await a.up(); assert.match(a.text, /Tap: plant/);
   const b = open('focus-tree', { at: day(22, 23, 50) }); await b.start(); await b.tap(); await b.wait(25); assert.match(b.text, /Fully grown/); assert.equal(new Date(b.kept.forest.list[0].t).getDate(), 23);
+});
+test('Focus Tree: the forests of earlier weeks can be visited', async () => {
+  const list = [[1, 12], [8, 9], [9, 9], [14, 9], [15, 9], [16, 9]].map(([d, h], i) => ({ t: +day(d, h), m: 25, s: 100 + i })), a = open('focus-tree', { kept: { forest: { all: 57, next: 102, list } }, at: day(28, 9) });
+  await a.start(); await a.down(); assert.match(a.text, /A new week. 57 in all/); assert.match(a.text, /Down: week before/); await a.down(); assert.match(a.text, /3 trees. 2 weeks ago/, 'a week without a tree is left out'); await a.tap(); assert.match(a.text, /25 minutes. Wed 9:00/);
+  await a.down(); assert.match(a.text, /2 trees. 3 weeks ago/); await a.down(); assert.match(a.text, /1 tree. 4 weeks ago[^]*Swipe: back/); await a.down(); assert.match(a.text, /Tap: plant/); await a.down(); await a.down(); await a.up(); assert.match(a.text, /Tap: plant/);
+  await a.tap(); await a.wait(26); assert.equal(a.kept.forest.list.length, 7, 'a new tree drives no old one out');
+  const first = open('focus-tree'); await first.start(); await first.down(); assert.match(first.text, /Your forest starts here/); assert.doesNotMatch(first.text, /week before/);
 });

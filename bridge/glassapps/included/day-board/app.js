@@ -10,28 +10,28 @@ const EN = {
   clear: 'All clear', clearSay: 'Nothing on your list. Lovely.', keysClear: 'Tap: look again   Swipe: your own',
   trouble: 'Your list did not answer', keysTrouble: 'Tap: try again   Swipe: your own',
   now: 'Now', later: 'Later', no: 'Not today', keysSort: 'Swipe: now, later   Tap: not today', sortWords: 'Card {a} of {b}: {t}',
-  board: 'Your day', keysGo: 'Tap: start', keysBack: 'Up: undo', keysAdd: 'Down: add', keysSortAgain: 'Down: reset', keysFinish: 'Tap: end',
+  board: 'Your day', keysGo: 'Tap: start', keysBack: 'Up: undo', keysAdd: 'Down: add', keysFinish: 'Tap: end',
   hero: 'NOW', stamp: 'DONE', next: 'Then', last: 'The last one', keysNow: 'Tap: done   Down: later   Up: board', asking: 'Ticking it off...', left: 'Still here, as it was', failed: 'Not ticked off. Tap to try again.', only: 'It is the only card left', keysWait: 'One moment',
   ends: 'done', endLine: 'Look at that pile.', endOne: 'And it counts.', endNone: 'A free day', endNoneLine: 'Nothing has to happen today.', rest: '{n} waiting for another day', more: '{n} more on your list', keysEndOwn: 'Tap: add a card', keysEnd: 'Tap: look for new ones',
   today: 'due today', tomorrow: 'due tomorrow', due: 'due {d}', late: 'was due {d}', months: 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' '),
 };
 const ZH = {
   name: '今日卡片', wait: '正在取你的卡片……',
-  hello: '今天想做\n什么？', helloSay: '说几件事，中间说“下一个”。', keysHello: '轻点：说出任务', keysReturn: '滑动：返回', helloWords: '还没有卡片。点一下，说出想做的事。', nothing: '没有听到。点一下再试。',
+  hello: '今天想做\n什么？', helloSay: '说几件事，中间说“下一个”。', keysHello: '轻点：说出任务', keysReturn: '滑动：返回', helloWords: '还没有卡片。轻点，说出想做的事。', nothing: '没有听到。轻点再试。',
   hint: '中间说“下一个”：给妈妈打电话，下一个，买牛奶', hintOne: '重新说一遍，或者说“删掉”', heard: '张卡片', heardOne: '张卡片', wrong: '不对？滑到那张，重新说。', keysHeard: '轻点：开始分   滑动：改一张', keysChange: '轻点：重新说   滑动：下一张', over: '还有{n}件放不下', full: '一天有这些就够了。',
   clear: '全部完成', clearSay: '清单上没有事了，真好。', keysClear: '轻点：再看一次   滑动：自己说',
   trouble: '清单没有回应', keysTrouble: '轻点：再试   滑动：自己说',
   now: '现在', later: '稍后', no: '今天不做', keysSort: '滑动：现在、稍后   轻点：今天不做', sortWords: '第{a}张，共{b}张：{t}',
-  board: '你的一天', keysGo: '轻点：开始', keysBack: '上滑：撤回', keysAdd: '下滑：添加', keysSortAgain: '下滑：重分', keysFinish: '轻点：结束',
-  hero: '现在', stamp: '完成', next: '接着', last: '最后一张', keysNow: '轻点：完成   下滑：稍后   上滑：总览', asking: '正在勾掉……', left: '还在这里，没有改动', failed: '没有勾掉。点一下再试。', only: '只剩这一张了', keysWait: '请稍等',
+  board: '你的一天', keysGo: '轻点：开始', keysBack: '上滑：撤回', keysAdd: '下滑：添加', keysFinish: '轻点：结束',
+  hero: '现在', stamp: '完成', next: '接着', last: '最后一张', keysNow: '轻点：完成   下滑：稍后   上滑：总览', asking: '正在勾掉……', left: '还在这里，没有改动', failed: '没有勾掉。轻点再试。', only: '只剩这一张了', keysWait: '请稍等',
   ends: '张完成', endLine: '看看这一叠。', endOne: '一张也算数。', endNone: '自由的一天', endNoneLine: '今天没有非做不可的事。', rest: '{n}张留到以后', more: '清单上还有{n}件', keysEndOwn: '轻点：添加卡片', keysEnd: '轻点：看看有没有新的',
   today: '今天到期', tomorrow: '明天到期', due: '{d}到期', late: '原定{d}',
 };
 const HANT = {
-  ...ZH, hello: '今天想做\n什麼？', helloSay: '說幾件事，中間說「下一個」。', keysHello: '輕點：說出任務', keysReturn: '滑動：返回', helloWords: '還沒有卡片。點一下，說出想做的事。', nothing: '沒有聽到。點一下再試。',
+  ...ZH, hello: '今天想做\n什麼？', helloSay: '說幾件事，中間說「下一個」。', keysHello: '輕點：說出任務', keysReturn: '滑動：返回', helloWords: '還沒有卡片。輕點，說出想做的事。', nothing: '沒有聽到。輕點再試。',
   hint: '中間說「下一個」：給媽媽打電話，下一個，買牛奶', hintOne: '重新說一遍，或者說「刪掉」', heard: '張卡片', heardOne: '張卡片', wrong: '不對？滑到那張，重新說。', keysHeard: '輕點：開始分   滑動：改一張', keysChange: '輕點：重新說   滑動：下一張', over: '還有{n}件放不下', full: '一天有這些就夠了。', clearSay: '清單上沒有事了，真好。', keysClear: '輕點：再看一次   滑動：自己說', trouble: '清單沒有回應', keysTrouble: '輕點：再試   滑動：自己說',
-  now: '現在', later: '稍後', no: '今天不做', keysSort: '滑動：現在、稍後   輕點：今天不做', sortWords: '第{a}張，共{b}張：{t}', keysGo: '輕點：開始', keysAdd: '下滑：新增', keysSortAgain: '下滑：重分', keysFinish: '輕點：結束',
-  hero: '現在', next: '接著', last: '最後一張', keysNow: '輕點：完成   下滑：稍後   上滑：總覽', asking: '正在勾掉……', left: '還在這裡，沒有改動', failed: '沒有勾掉。點一下再試。', only: '只剩這一張了', keysWait: '請稍等',
+  now: '現在', later: '稍後', no: '今天不做', keysSort: '滑動：現在、稍後   輕點：今天不做', sortWords: '第{a}張，共{b}張：{t}', keysGo: '輕點：開始', keysAdd: '下滑：新增', keysFinish: '輕點：結束',
+  hero: '現在', next: '接著', last: '最後一張', keysNow: '輕點：完成   下滑：稍後   上滑：總覽', asking: '正在勾掉……', left: '還在這裡，沒有改動', failed: '沒有勾掉。輕點再試。', only: '只剩這一張了', keysWait: '請稍等',
   ends: '張完成', endLine: '看看這一疊。', endOne: '一張也算數。', endNoneLine: '今天沒有非做不可的事。', rest: '{n}張留到以後', more: '清單上還有{n}件', keysEndOwn: '輕點：新增卡片', keysEnd: '輕點：看看有沒有新的', today: '今天到期', tomorrow: '明天到期', due: '{d}到期',
 };
 const MOST = 12, STEP = 350;
@@ -42,9 +42,10 @@ const inLines = (words) => {
   const kept = out.map((l) => l.trim()).filter(Boolean); if (kept.length > 7) kept.splice(6, kept.length, '...');
   return kept.join('\n');
 };
-let w, zh, screen = 'wait', own = false, more = 0, cards = [], past = [], busy = false, stamping = false, note = '', message = '', day = '', film = 0, heard = [], at = -1;
+let w, zh, screen = 'wait', own = false, more = 0, cards = [], past = [], busy = false, stamping = false, note = '', message = '', day = '', film = 0, heard = [], at = -1, waits = [];
 // a card: { id, text, due, mine: said here, pile: '' | 'now' | 'later' | 'no' | 'done' }; own: there is no list, only cards said here;
-// past: what a swipe up on the board takes back; heard: the ids of the cards just said, at: the one to change
+// past: what a swipe up on the board takes back; heard: the ids of the cards just said, at: the one to change;
+// waits: numbers of the to-dos of the list beyond the twelve, so that they are not taken for new ones
 
 const say = (s, o) => s.replace(/\{(\w)\}/g, (_, k) => o[k]);
 const pile = (name) => cards.filter((c) => c.pile === name);
@@ -69,7 +70,7 @@ function keep(g) {
   week[`${day} own`] = done(mine); if (!own) week[`${day} list`] = done(cards) - done(mine);
   g.save('week', Object.fromEntries(Object.entries(week).sort().slice(-14)));
   g.save('own', { day, cards: mine.map(({ id, text, pile: p }) => ({ id, text, pile: p })) });
-  if (!own) g.save('piles', { day, at: cards.filter((c) => !c.mine && c.pile && c.pile !== 'done').map((c) => [mark(c.id), c.pile]), done: done(cards) - done(mine) });
+  if (!own) g.save('piles', { day, at: cards.filter((c) => !c.mine && c.pile !== 'done').map((c) => [mark(c.id), c.pile]), waits, done: done(cards) - done(mine) });
 }
 /** The cards said here; on a new day all of them are to be sorted again, and the finished ones are gone. */
 function ownCards(g) {
@@ -78,20 +79,24 @@ function ownCards(g) {
 }
 function openOwn(g) { own = true; more = 0; past = []; cards = ownCards(g); settle(); }
 /** Which screen fits the cards. */
-function settle() { screen = cards.some((c) => !c.pile) ? 'sort' : queue().length ? 'now' : cards.length ? 'end' : own ? 'hello' : 'clear'; }
+function settle() { screen = cards.some((c) => !c.pile) ? 'sort' : queue().length ? 'now' : cards.length || more ? 'end' : own ? 'hello' : 'clear'; }
 
-async function look(g) {
+/** The cards of the day. Before the cut to twelve: what is due first, then what has a day, then the rest. During the day
+ * only something new on the list comes in by itself; what waited beyond the twelve comes with the wearer's tap (more_). */
+async function look(g, more_ = false) {
   busy = true; day = dayText(g.now()); screen = 'wait'; note = ''; past = []; draw(g);
   try {
     const answer = await g.use('todos', 'todos', {});
     if (!Array.isArray(answer?.todos)) throw new Error('');
-    const kept = g.load('piles', null), same = kept?.day === day ? kept : { at: [], done: 0 }, at = new Map(same.at), order = [...at.keys()];
+    const kept = g.load('piles', null), same = kept?.day === day ? kept : null, at = new Map(same?.at ?? []), order = [...at.keys()], waited = new Set(same?.waits ?? []), date = (t) => (/^\d{4}-\d{2}-\d{2}$/.test(t.due) ? t.due : '9999');
     const all = answer.todos.filter((t) => t && !t.done && clean(t.text ?? t.title)).map((t) => ({ id: String(t.id), text: clean(t.text ?? t.title), due: String(t.due ?? '') }));
-    own = false; more = Math.max(0, all.length - MOST);
-    cards = all.slice(0, MOST).map((c) => ({ ...c, pile: at.get(mark(c.id)) || '' }));
-    cards.sort((a, b) => order.indexOf(mark(a.id)) - order.indexOf(mark(b.id)));
-    for (let i = 0; i < Math.min(MOST, same.done); i++) cards.push({ id: `done ${i}`, text: '', due: '', pile: 'done' });
-    if (!all.length && !same.done && ownCards(g).some((c) => c.pile !== 'done')) openOwn(g); else { cards.push(...ownCards(g)); settle(); }
+    const known = all.filter((c) => at.has(mark(c.id))).sort((a, b) => order.indexOf(mark(a.id)) - order.indexOf(mark(b.id)));
+    const fresh = all.filter((c) => !at.has(mark(c.id))).sort((a, b) => date(a).localeCompare(date(b))), may = fresh.filter((c) => !same || more_ || (waited.size < 400 && !waited.has(mark(c.id))));
+    const dealt = may.slice(0, Math.max(0, MOST - known.filter((c) => at.get(mark(c.id)) !== 'no').length)), rest = fresh.filter((c) => !dealt.includes(c));
+    own = false; more = rest.length; waits = rest.slice(0, 400).map((c) => mark(c.id));
+    cards = [...known, ...dealt].map((c) => ({ ...c, pile: at.get(mark(c.id)) || '' }));
+    for (let i = 0; i < Math.min(60, same?.done ?? 0); i++) cards.push({ id: `done ${i}`, text: '', due: '', pile: 'done' });
+    if (!all.length && !same?.done && ownCards(g).some((c) => c.pile !== 'done')) openOwn(g); else { cards.push(...ownCards(g)); settle(); }
   } catch (error) {
     if (error.code === 'not-connected' || error.code === 'said-no') openOwn(g); else { screen = 'trouble'; message = clean(error.message); }
   } finally { busy = false; }
@@ -102,12 +107,27 @@ async function look(g) {
 const text = (words, x, y, size, more_) => ({ text: words, at: [x, y], size, ...more_ });
 /** A card around 0,0: an outline, since filled areas are bright on the glasses. */
 const card = (wide, high, line, fill = 0, inside = []) => [{ box: [-wide / 2, -high / 2, wide, high], round: Math.min(16, high / 5), fill: 0 }, { box: [-wide / 2, -high / 2, wide, high], round: Math.min(16, high / 5), fill, line, width: line > 9 ? 3 : 2 }, ...inside];
-/** Words on a card from x on, larger when they are few. */
+/** About how wide words are, in letters as high as they are wide. */
+const broad = (v) => [...v].reduce((n, c) => n + (c > '\u2e7f' ? 1 : /[ilj.,:;'!|]/.test(c) ? 0.34 : /[mwMW@]/.test(c) ? 0.95 : /[A-Z]/.test(c) ? 0.72 : /[frt \-]/.test(c) ? 0.44 : 0.62), 0);
+/** The same words, cut inside a word where the room ends. */
+function cut(t, size, room) { if (broad(t) * size <= room) return t; const out = [...t]; while (out.length > 1 && (broad(out.join('')) + 1) * size > room) out.pop(); return `${out.join('').trim()}…`; }
+/** Words in lines of a width; a word longer than a line is broken with a hyphen, never squeezed. */
+function broken(t, size, room) {
+  const out = [''], fits = (v) => broad(v.trimEnd()) * size <= room;
+  for (let piece of t.match(/[\u2e80-\uffef][，。、！？：；）」”]*|\s+|[^\s\u2e80-\uffef]+/g) ?? []) {
+    if (fits(out.at(-1) + piece)) { out[out.length - 1] += piece; continue; }
+    while (!fits(piece)) { const part = [...piece]; while (part.length > 2 && !fits(`${part.join('')}-`)) part.pop(); if (out.at(-1).trim()) out.push(''); out[out.length - 1] = `${part.join('')}-`; piece = piece.slice(part.join('').length); }
+    if (out.at(-1).trim()) out.push('');
+    out[out.length - 1] = piece.trimStart();
+  }
+  return out.map((l) => l.trim()).filter(Boolean);
+}
+/** Words on a card from x on: the first of the sizes [how high, most lines] in which all of them fit. */
 function words(t, x, y, room, sizes, more_) {
-  const broad = (v) => [...v].reduce((n, c) => n + (c > '\u2e7f' ? 1 : 0.58), 0), rows = (v) => (v === sizes[0] ? 2 : 3);
-  const longest = Math.max(...t.split(/[\s\u2e80-\uffef]+/).map(broad));
-  const size = sizes.find((v) => broad(t) * v <= room * 0.82 * rows(v) && longest * v <= room) ?? sizes.at(-1);
-  return text(t, x, y, size, { bold: true, room, lines: rows(size), ...more_ });
+  const long = (size) => t.split(/[\s\u2e80-\uffef]+/).some((v) => broad(v) * size > room), last = sizes.at(-1);
+  const [size, most] = sizes.find(([v, n]) => broken(t, v, room).length <= n && !long(v)) ?? sizes.find(([v, n]) => broken(t, v, room).length <= n) ?? last;
+  const all = broken(t, size, room), shown = all.slice(0, most); if (all.length > most) shown[most - 1] = cut(`${shown[most - 1]} ${all[most]}`, size, room);
+  return shown.map((l, i) => text(l, x, y + (i - (shown.length - 1) / 2) * size * 1.2, size, { bold: true, room: room + 12, ...more_ }));
 }
 // A small picture for each task, found by its words, on a square of 24 x 24; a box to tick when nothing fits.
 const PICTURES = {
@@ -152,32 +172,34 @@ function places(hot) {
 }
 /** The stack to sort; with `flying` the card that was just put away is on its way. */
 function sortScreen(g, flying) {
-  const open = cards.filter((c) => !c.pile), first = open[0], n = cards.filter((c) => c.pile !== 'done').length, shapes = [], due = first && dueText(g, first.due);
+  const open = cards.filter((c) => !c.pile), first = open[0], n = cards.filter((c) => c.pile !== 'done').length, shapes = [], due = first && dueText(g, first.due), CARD = [[34, 2], [28, 3], [24, 4]];
   if (!first) return boardScreen(g);
+  const roomy = CARD.some(([v, n]) => broken(first.text, v, 172).length <= n && !/-$/m.test(broken(first.text, v, 172).slice(0, -1).join('\n')));      // a long one gets the whole card, without a picture
   for (let i = Math.min(3, open.length - 1); i > 0; i--) shapes.push({ group: card(300, 158, 7 - i), at: [190 + i * 7, 128 + i * 9], turn: i * 2.2 });
-  shapes.push({ group: card(300, 158, 15, 0, [text(`${n - open.length + 1} / ${n}`, -134, -58, 18, { light: 8 }), ...(due ? [text(due, 134, -58, 18, { align: 'right', light: 11, room: 180 })] : []), picture(first.text, -91, 14, 72), words(first.text, -36, 14, 172, [34, 28, 24])]), at: [190, 122] });
+  shapes.push({ group: card(300, 158, 15, 0, [text(`${n - open.length + 1} / ${n}`, -134, -58, 18, { light: 8 }), ...(due ? [text(due, 134, -58, 18, { align: 'right', light: 11, room: 180 })] : []), ...(roomy ? [picture(first.text, -91, 14, 72), ...words(first.text, -36, 14, 172, CARD)] : words(first.text, -134, 15, 268, [[24, 4], [21, 4], [19, 5]]))]), at: [190, 122] });
+  if (more) shapes.push(text(say(w.more, { n: more }), 40, 20, 18, { light: 9, room: 300 }));
   shapes.push(...places(flying?.pile));
   if (flying) { const y = { now: 70, no: 137, later: 202 }[flying.pile]; shapes.push({ group: card(300, 158, 13, 0, [picture(flying.text, 0, 0, 104)]), at: [358, y], turn: { now: -14, no: 6, later: 16 }[flying.pile], scale: 0.42 }); }
   return { shapes, bottom: w.keysSort, words: say(w.sortWords, { a: n - open.length + 1, b: n, t: first.text }) + (due ? `, ${due}` : '') };
 }
 /** All cards in three columns, before the first one is started. */
 function boardScreen() {
-  const shapes = [text(w.board, 18, 24, 24, { bold: true })], columns = [['now', w.now, 15], ['later', w.later, 10], ['no', w.no, 7]];
+  const shapes = [text(w.board, 18, 24, 24, { bold: true }), ...(more ? [text(say(w.more, { n: more }), 150, 25, 18, { light: 9, room: 300 })] : [])], columns = [['now', w.now, 15], ['later', w.later, 10], ['no', w.no, 7]];
   const most = Math.max(...columns.map(([name]) => pile(name).length)), tall = most < 3, high = tall ? 68 : 46;      // few cards may be large
   columns.forEach(([name, label, light], i) => {
     const x = 18 + i * 184, list = pile(name), shown = list.slice(0, 3), more_ = Math.min(2, list.length - shown.length);
     shapes.push(text(label, x + 4, 62, 20, { light: Math.max(9, light), room: 120 }), text(String(list.length), x + 166, 62, 20, { light: Math.max(9, light), align: 'right', bold: true }), { path: [x, 80, x + 172, 80], line: Math.max(3, light - 4) });
-    shown.forEach((c, k) => { const hot = name === 'now' && k === 0; shapes.push({ box: [x, 90 + k * (high + 6), 172, high], round: 10, fill: hot ? 1 : 0, line: hot ? 15 : Math.max(4, light - 5) }, picture(c.text, x + 22, 90 + high / 2 + k * (high + 6), tall ? 26 : 20, hot ? 15 : Math.max(8, light - 3)), text(c.text, x + 42, 91 + high / 2 + k * (high + 6), 18, { lines: 2, light: hot ? 15 : Math.max(9, light - 2), room: 124 })); });
+    shown.forEach((c, k) => { const hot = name === 'now' && k === 0; shapes.push({ box: [x, 90 + k * (high + 6), 172, high], round: 10, fill: hot ? 1 : 0, line: hot ? 15 : Math.max(4, light - 5) }, picture(c.text, x + 22, 90 + high / 2 + k * (high + 6), tall ? 26 : 20, hot ? 15 : Math.max(8, light - 3)), ...words(c.text, x + 42, 91 + high / 2 + k * (high + 6), 136, [[18, 2]], { bold: false, room: 128, light: hot ? 15 : Math.max(9, light - 2) })); });
     for (let k = 1; k <= more_; k++) shapes.push({ path: [x + 6 + k * 5, 240 + k * 5, x + 166 - k * 5, 240 + k * 5], line: 8 - k * 2 });   // the edges of the cards below
     if (!list.length) shapes.push({ box: [x, 90, 172, high], round: 10, line: 3, dash: [5, 7] });
   });
   if (pile('done').length) shapes.push({ icon: 'check', at: [520, 24], size: 24 }, text(String(pile('done').length), 538, 24, 22, { bold: true }));
-  return { shapes, bottom: [queue().length ? w.keysGo : w.keysFinish, past.length ? w.keysBack : '', own ? w.keysAdd : w.keysSortAgain].filter(Boolean).join('   '), words: columns.map(([name, label]) => `${label}: ${pile(name).map((c) => c.text).join(', ') || '-'}`).join('\n') };
+  return { shapes, bottom: [queue().length ? w.keysGo : w.keysFinish, past.length ? w.keysBack : '', w.keysAdd].filter(Boolean).join('   '), words: columns.map(([name, label]) => `${label}: ${pile(name).map((c) => c.text).join(', ') || '-'}`).join('\n') + (more ? `\n${say(w.more, { n: more })}` : '') };
 }
 /** The small row under the card for now: stamped ones, this one, the ones to come. */
 function row() {
-  const done = pile('done').length, all = done + queue().length, step = Math.min(30, 500 / all), from = 288 - ((all - 1) * step) / 2, out = [];
-  for (let i = 0; i < all; i++) { const x = from + i * step; out.push({ box: [x - 10, 233, 20, 14], round: 3, fill: i < done ? 4 : i === done ? 15 : 0, line: i < done ? 10 : i === done ? 15 : 6, width: 1.5 }); }
+  const done = pile('done').length, all = done + queue().length, step = Math.min(30, 500 / all), wide = Math.min(20, Math.max(3, step - 4)), from = 288 - ((all - 1) * step) / 2, out = [];
+  for (let i = 0; i < all; i++) { const x = from + i * step; out.push({ box: [x - wide / 2, 233, wide, 14], round: 3, fill: i < done ? 4 : i === done ? 15 : 0, line: i < done ? 10 : i === done ? 15 : 6, width: 1.5 }); }
   return out;
 }
 /** The one card. part: '' as it is, 'wait' the stamp above it, 'stamp' stamped, 'fly' the stamped card on its way with the next below. */
@@ -185,8 +207,8 @@ function nowScreen(g, part = '', gone = null) {
   const list = queue(), first = part === 'stamp' ? gone : list[0], after = part === 'stamp' ? list[0] : list[1], shapes = [];
   if (!first) return endScreen(g, gone);
   if (after) shapes.push({ group: card(456, 172, 5), at: [296, 124], turn: 2.4 });
-  const due = dueText(g, first.due), foot = note || (after ? `${w.next}: ${after.text}` : w.last);
-  const inside = [...(part && part !== 'fly' ? [] : [text(w.hero, -210, -66, 20, { bold: true, light: 15 })]), ...(due ? [text(due, 210, -66, 19, { align: 'right', light: 10 })] : []), words(first.text, -74, 2, 288, [40, 34, 28]), text(foot, note ? -74 : 210, 68, 20, { align: note ? 'left' : 'right', light: note ? 13 : 8, room: 284 })];
+  const due = dueText(g, first.due), foot = note || (after ? cut(`${w.next}: ${after.text}`, 20, 284) : w.last);
+  const inside = [...(part && part !== 'fly' ? [] : [text(w.hero, -210, -66, 20, { bold: true, light: 15 })]), ...(due ? [text(due, 210, -66, 19, { align: 'right', light: 10 })] : []), ...words(first.text, -74, -2, 284, [[40, 2], [34, 2], [28, 3], [21, 4], [18, 5]]), text(foot, note ? -74 : 210, 68, 20, { align: note ? 'left' : 'right', light: note ? 13 : 8, room: 284 })];
   // the stamp comes down on the picture, never on the words
   if (part === 'stamp') inside.push({ group: [...RAYS, stamp(15, 1.15)], at: [-146, 10] });
   else inside.push({ circle: [-146, 10, 55], line: 4, width: 2 }, picture(first.text, -146, 10, 74, part === 'wait' ? 4 : 15));
@@ -213,7 +235,7 @@ function endScreen(g, flying) {
   shapes.push({ path: [40, 236, 284, 236], line: 4 });
   for (let i = 0; i < top; i++) {
     const c = done[n - top + i], up = flying && i === top - 1, [x, y, t] = lie[i];
-    shapes.push({ group: card(196, 84, 7 + Math.round((i / top) * 8), 0, [...(c.text && i === top - 1 ? [picture(c.text, -62, 0, 48), text(c.text, -26, 0, 20, { room: 76, lines: 2 })] : []), ...(i === top - 1 ? [{ icon: 'check', at: [70, 0], size: 36, width: 5 }] : [])]), at: [x, y - (up ? 40 : 0)], turn: up ? t + 14 : t });
+    shapes.push({ group: card(196, 84, 7 + Math.round((i / top) * 8), 0, [...(c.text && i === top - 1 ? [picture(c.text, -62, 0, 48), ...words(c.text, -26, 0, 90, [[18, 2]], { bold: false, room: 80 })] : []), ...(i === top - 1 ? [{ icon: 'check', at: [70, 0], size: 36, width: 5 }] : [])]), at: [x, y - (up ? 40 : 0)], turn: up ? t + 14 : t });
   }
   if (!n) shapes.push({ icon: 'sun', at: [160, 134], size: 170, width: 5 });
   const x = 326, few = !n, lines = [...(wait ? [say(w.rest, { n: wait })] : []), ...(more ? [say(w.more, { n: more })] : [])];
@@ -297,7 +319,7 @@ function split(said) {
 }
 const DROP = /^(?:delete|remove|drop|cancel|skip|take|forget)(?: (?:it|this|that|one|off|out|away|card|please))*$|^(?:删掉|刪掉|删除|刪除|去掉|不要|取消)(?:它|这个|這個|这张|這張|了|吧)*$/i, NO = /^(?:no|sorry|i said|i meant|it's|不是|不对|不對|我说的是|我說的是)[,，\s]+/i;
 const make = (g, list) => list.map((t, i) => ({ id: `${g.now().getTime()}-${cards.length}-${i}`, text: t, due: '', mine: true, pile: '' }));
-const room = () => Math.max(0, MOST - cards.filter((c) => c.pile !== 'done').length);
+const room = () => Math.max(0, MOST - cards.filter((c) => c.pile !== 'done' && (own || c.mine)).length);
 async function hear(g, hint) { busy = true; try { return clean(await g.listen(hint)); } catch { return ''; } finally { busy = false; } }      // an error is the same as nothing heard
 async function add(g) {
   const said = split(await hear(g, w.hint)), free = room();
@@ -318,7 +340,7 @@ function heardScreen() {
   const n = heard.length, from = Math.max(0, Math.min(n - 5, at - 2)), shown = heard.slice(from, from + 5).map((id) => cards.find((c) => c.id === id)), top = 128 - (shown.length - 1) * 23, shapes = [];
   shown.forEach((c, k) => {
     const i = from + k, y = top + k * 46, on = i === at;
-    shapes.push({ box: [16, y - 20, 352, 40], round: 9, fill: 0, line: on ? 15 : 4, width: on ? 3 : 2 }, picture(c.text, 40, y, 24, on || at < 0 ? 15 : 9), text(c.text, 64, y + 1, 21, { room: 294, lines: 1, bold: on, light: on || at < 0 ? 15 : 9 }));
+    shapes.push({ box: [16, y - 20, 352, 40], round: 9, fill: 0, line: on ? 15 : 4, width: on ? 3 : 2 }, picture(c.text, 40, y, 24, on || at < 0 ? 15 : 9), text(cut(c.text, 21, 290), 64, y + 1, 21, { room: 294, bold: on, light: on || at < 0 ? 15 : 9 }));
   });
   if (from + 5 < n) shapes.push({ icon: 'down', at: [192, 248], size: 18, light: 9 });
   if (from > 0) shapes.push({ icon: 'up', at: [192, 8], size: 18, light: 9 });
@@ -337,7 +359,7 @@ app({
     if (stamping) return draw(g);
     if (screen === 'now') return done(g);
     if (screen === 'hello' || (screen === 'end' && own)) return add(g);
-    return look(g);
+    return look(g, screen !== 'trouble');
   },
   up(g) {
     if (busy) return undefined;
@@ -355,8 +377,7 @@ app({
     if (screen === 'sort') return sort(g, 'later');
     if (screen === 'now') return putOff(g);
     if (screen === 'board') {
-      if (own) { screen = 'hello'; note = ''; } else { for (const c of cards) if (c.pile !== 'done') c.pile = ''; past = []; settle(); keep(g); }
-      return draw(g);
+      screen = 'hello'; note = ''; return draw(g);                                         // one swipe too many changes nothing
     }
     return this.other(g);
   },
@@ -367,7 +388,7 @@ app({
     if (screen === 'clear' || screen === 'trouble') { openOwn(g); return draw(g); }
     if (screen === 'hello' && cards.length) { screen = cards.every((c) => c.pile === 'done') ? 'end' : 'board'; note = ''; return draw(g); }
     if (screen === 'end' && cards.some((c) => c.pile !== 'done')) { screen = 'board'; return draw(g); }
-    if (screen === 'end' && !own) return look(g);
+    if (screen === 'end' && !own) return look(g, true);
     if (screen === 'end') { screen = 'hello'; note = ''; return draw(g); }
     if (screen === 'hello') note = note ? '' : w.helloWords;
     return draw(g);
