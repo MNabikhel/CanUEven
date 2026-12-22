@@ -15,5 +15,36 @@
       "why": "to show your next meetings",
       "whyZh": "显示你接下来的会议"
     }
-  ]
+  ],
+  "hears": {
+    "en": [
+      {
+        "say": "what (did I note|have I noted|is noted) for my next meeting",
+        "ask": true
+      },
+      {
+        "say": "(what is|what's|what are) my (note|notes) for my next meeting",
+        "ask": true
+      },
+      {
+        "say": "read [me] my (note|notes) for my next meeting",
+        "ask": true
+      },
+      "[make|take|add] [a] note for my next meeting [to|that] {text}",
+      "for my next meeting [please] note [that] {text}",
+      "(note|note down|write down) {text} for my next meeting"
+    ],
+    "zh": [
+      {
+        "say": "[我][给|为]下(个|次|一个|一次)(会议|会)[我](记了什么|记了些什么|记下了什么|有什么备注)",
+        "ask": true
+      },
+      {
+        "say": "我(记了什么|记了些什么)给下(个|次|一个|一次)(会议|会)",
+        "ask": true
+      },
+      "[给|为][我的]下(个|次|一个|一次)(会议|会)[帮我](记一下|记下|加个备注|备注){text}",
+      "(记一下|记下)下(个|次|一个|一次)(会议|会)[要]{text}"
+    ]
+  }
 }
