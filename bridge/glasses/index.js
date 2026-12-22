@@ -72,6 +72,7 @@ import interpreter from './interpreter.js';
 import connect from './connect.js';
 import kept from './kept.js';
 import photo from './photo.js';
+import builder from './builder.js';
 import touch from './touch.js';
 import stage from './stage.js';
 import app from './app.js';
@@ -82,7 +83,7 @@ import face from './clock.js';
 import { PASS, STAY } from './text.js';
 
 export { makeFirst } from './touch.js';
-const TOOLS = [timer, list, quiz, steps, focus, breathe, captions, practice, cards, decide, interpreter, connect, kept, photo, touch, stage, papers, app, write, bars, words, face];
+const TOOLS = [timer, list, quiz, steps, focus, breathe, captions, practice, cards, decide, interpreter, connect, kept, photo, touch, stage, papers, app, write, bars, words, face, builder];
 export { PASS, STAY };
 export { makeSheet } from './sheet.js';      // words in large letters over the whole phone
 
