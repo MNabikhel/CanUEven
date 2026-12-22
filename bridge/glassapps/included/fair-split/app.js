@@ -7,7 +7,7 @@ const WORDS = {
     square: 'All square', add: 'Say a cost', back: 'Take back', paid: 'Paid', fresh: 'New here', colon: ': ', shares: 'shares every cost', added: (n) => `Added ${n}`, gone: (n) => `${n} left`,
     hint: 'Who paid what? Like:\n"Sam paid 12 for milk"\nA new person: "add Priya"',
     first: 'Tap, then say: "Sam paid 12 for milk"', keysArrow: 'Tap: paid   Swipe: next', keysAdd: 'Tap: talk   Swipe: next', keysBack: 'Tap: take it back   Swipe: next', keysSaid: 'Tap: OK   Down: take it back', keysPaid: 'Tap: OK   Down: not paid', keysNo: 'Tap: try again   Swipe: back', keysWait: 'Tap: skip',
-    deaf: ['I did not hear anything.', 'Tap to try again.'], lost: 'Say who paid, how much, and for what:', like: '"Sam paid 12 for milk"', full: ['The table is full.', 'Eight people, or 100 costs, at most.'], tied: (n) => [`${n} paid for something.`, 'Take that cost back first.'], nobody: ['Nobody by that name', 'is on the table.'],
+    deaf: ['I did not hear anything.', 'Tap to try again.'], lost: 'Say who paid, how much, and for what:', like: '"Sam paid 12 for milk"', full: ['The table is full.', 'Eight people, or 100 costs, at most.'], tied: (n) => [`${n} paid for something.`, 'Take that cost back first.'], nobody: ['Nobody by that name', 'is on the table.'], mixed: (c) => [`This table counts in ${c}.`, 'Say the amount in that money.'],
   },
   zh: {
     me: '我', pays: (n) => `${n}付`, youPay: '我付', to: (n) => `给${n}`, toYou: '给我', paidBy: (n) => `${n}付了`, youPaid: '我付了',
@@ -15,7 +15,7 @@ const WORDS = {
     square: '两清了', add: '说一笔花销', back: '撤回', paid: '已付清', fresh: '新加入', colon: '：', shares: '平摊每一笔', added: (n) => `加上${n}`, gone: (n) => `${n}退出了`,
     hint: '谁付了什么？比如：\n“小李花了12块买牛奶”\n加人：“加上小王”',
     first: '轻点后说：“小李花了12块买牛奶”', keysArrow: '轻点：付清了   滑动：下一笔', keysAdd: '轻点：说话   滑动：下一个', keysBack: '轻点：撤回它   滑动：下一个', keysSaid: '轻点：好   下滑：撤回', keysPaid: '轻点：好   下滑：其实没付', keysNo: '轻点：再说一次   滑动：返回', keysWait: '轻点：跳过',
-    deaf: ['什么也没听到。', '轻点再试一次。'], lost: '请说谁付了多少钱、买什么：', like: '“小李花了12块买牛奶”', full: ['桌子坐满了。', '最多8个人、100笔花销。'], tied: (n) => [`${n}付过一笔。`, '请先撤回那笔花销。'], nobody: ['桌上没有', '叫这个名字的人。'],
+    deaf: ['什么也没听到。', '轻点再试一次。'], lost: '请说谁付了多少钱、买什么：', like: '“小李花了12块买牛奶”', full: ['桌子坐满了。', '最多8个人、100笔花销。'], tied: (n) => [`${n}付过一笔。`, '请先撤回那笔花销。'], nobody: ['桌上没有', '叫这个名字的人。'], mixed: (c) => [`这桌账用的是${c}。`, '请用同一种钱说金额。'],
   },
 };
 const ME = '*';
@@ -127,12 +127,12 @@ function chinese(s) {
 }
 const CUR = [[/^(\$|dollars?|bucks?)$/i, '$'], [/^(£|pounds?|quid)$/i, '£'], [/^(€|euros?)$/i, '€'], [/^(块钱?|塊錢?|元|¥)$/, '元'], [/^(美元)$/, '$'], [/^(英镑|英鎊)$/, '£'], [/^(欧元|歐元)$/, '€']];
 const curOf = (s) => CUR.find(([re]) => re.test(s ?? ''))?.[1] ?? '';
-const NOBODY = /^(he|she|they|we|you|it|who|someone|somebody|nobody|everyone|everybody|that|this|what|how|and|my|the|a|an|our|his|her|their|have|has|had|if|did|do)$/i;
+const NOBODY = /^(never|not|also|already|yesterday|today|still|only|then|no|just|he|she|they|we|you|it|who|someone|somebody|nobody|everyone|everybody|that|this|what|how|and|my|the|a|an|our|his|her|their|have|has|had|if|did|do)$/i;
 /** The person meant: ME, a name as written on the table, a new name, or null when it is no name. */
 function person(s) {
   const t = String(s ?? '').trim().replace(/\s+/g, ' ');
   if (/^(i|me|myself|我)$/i.test(t)) return ME;
-  if (/[\u3400-\u9fff]/.test(t)) return /^[\u3400-\u9fff]{1,5}$/.test(t) && !/[他她它你我们們的了谁誰买買]|大家|有人/.test(t) ? t : null;
+  if (/[\u3400-\u9fff]/.test(t)) return /^[\u3400-\u9fff]{1,5}$/.test(t) && !/[他她它你我们們的了谁誰买買]|大家|有人|.[和跟]./.test(t) ? t : null;
   const words = t.split(' ');
   if (!t || t.length > 12 || words.length > 2 || words.some((x) => NOBODY.test(x) || !/^\p{L}[\p{L}'-]*$/u.test(x))) return null;
   return data.people.find((n) => n.toLowerCase() === t.toLowerCase()) ?? words.map((x) => x[0].toUpperCase() + x.slice(1)).join(' ');
@@ -151,7 +151,7 @@ function understand(text) {
     // "小王买菜花了80" first: else "小王买菜" would pass for a name
     m = t.match(new RegExp(`^(.+?)(?:买了|買了|买|買)(.+?)(?:花了|付了|用了)\\s*${N}\\s*${C}(?:钱|錢)?$`));
     if (m) { [, p, f, n, c] = m; n = chinese(n); } else {
-      m = t.match(new RegExp(`^(.+?)(?:付了|花了|垫了|墊了|出了|付|花)\\s*${N}\\s*${C}([一二三四五六七八九\\d](?![\\u3400-\\u9fff]{0,1}个))?\\s*(?:钱|錢)?(?:(?:买了|買了|买|買|的)(.*)|$)`));
+      m = t.match(new RegExp(`^(.+?)(?:付了|花了|垫了|墊了|出了|付|花)\\s*${N}\\s*${C}(?:([一二三四五六七八九\\d])(?![\\u3400-\\u9fff]{0,1}个)[毛角]?)?\\s*(?:钱|錢)?(?:(?:买了|買了|买|買|的)(.*)|$)`));
       if (!m) return null;
       [, p, n, c] = m; f = m[5]; n = chinese(n) + (m[4] ? (ZN[m[4]] ?? Number(m[4])) / 10 : 0);
     }
@@ -166,7 +166,8 @@ function understand(text) {
   const payer = person(p), a = Math.round(n * 100);
   f = thing(f);
   // "for me" and "for Ben" are not for everyone, so they are not taken for a shared cost
-  if (!payer || !whole(a) || /^(me|him|her|them|us|you|我|他|她)$/i.test(f) || data.people.some((x) => x.toLowerCase() === f.toLowerCase())) return null;
+  // two costs in one sentence: taking one would lose the other
+  if (!payer || !whole(a) || /\b(?:paid|pays|spent)\b|付了|花了/i.test(f) || /^(me|him|her|them|us|you|我|他|她)$/i.test(f) || data.people.some((x) => x.toLowerCase() === f.toLowerCase())) return null;
   return { p: payer, a, f, cur: curOf(c) };
 }
 /** Puts what was said on the table. Sets view and note; true when something changed. */
@@ -182,6 +183,8 @@ function act(said) {
     last = { what: w.gone(said.drop), before }; view = 'main'; at = 0;
     return true;
   }
+  // one kind of money for the table: a second one would only rename the first amounts
+  if (said.cur && data.cur && said.cur !== data.cur && (data.costs.length || data.paid.length)) return no(w.mixed(data.cur));
   for (const n of said.add ?? [said.p]) seat(n);
   if (data.people.length > 7 || (!said.add && data.costs.length >= 100)) return no(w.full);
   if (said.add) {

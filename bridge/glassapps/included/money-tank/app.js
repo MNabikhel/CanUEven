@@ -55,11 +55,20 @@ function english(t) {
     const a = one(i);
     if (!a) { i += 1; continue; }
     let { n, to } = a, cur = CUR[p[i - 1]] ?? '';
+    // "three hours" and "two weeks" are no money
+    if (/^(?:hours?|hrs?|minutes?|mins?|days?|weeks?|months?|years?|dozen)$/.test(p[to] ?? '')) { i = to + 1; continue; }
+    const big = { grand: 1000, million: 1e6, billion: 1e9 }[p[to]];
+    if (big) { n *= big; to += 1; }
+    if (p[to] === 'and' && p[to + 1] === 'a' && p[to + 2] === 'half') { if (n >= 100) { i = to + 3; continue; } n += 0.5; to += 3; }
+    if (/^(?:cents?|pence|p)$/.test(p[to] ?? '')) { out.push({ n: n / 100, from: i, to: to + 1, cur }); i = to + 1; continue; }
     if (CUR[p[to]]) { cur = CUR[p[to]]; to += 1; }
+    // "eight oh five"
+    if (p[to] === 'oh' && Number.isInteger(n)) { const c = one(to + 1); if (c && Number.isInteger(c.n) && c.n >= 1 && c.n < 10) { n += c.n / 100; to = c.to; } }
     // "eight fifty", "eight pounds fifty", "eight euros and twenty cents"
     const and = p[to] === 'and' ? to + 1 : to, b = one(and);
     let pair = false;
-    if (b && Number.isInteger(n) && Number.isInteger(b.n) && b.n >= 10 && b.n < 100 && (cur || (and === to && n < 100))) { pair = !cur; const cents = b.n; to = b.to; if (p[to] === 'cents' || p[to] === 'pence') to += 1; out.push({ n: n + cents / 100, big: n * 100 + cents, pair, from: i, to, cur }); } else out.push({ n, from: i, to, cur });
+    const inCents = b && /^(?:cents?|pence)$/.test(p[b.to] ?? '');
+    if (b && Number.isInteger(n) && Number.isInteger(b.n) && b.n >= (inCents && cur ? 1 : 10) && b.n < 100 && (cur || (and === to && n < 100))) { pair = !cur; const cents = b.n; to = b.to; if (p[to] === 'cents' || p[to] === 'pence') to += 1; out.push({ n: n + cents / 100, big: n * 100 + cents, pair, from: i, to, cur }); } else out.push({ n, from: i, to, cur });
     i = to;
   }
   return { p, out };
@@ -103,11 +112,14 @@ function understand(text, hasBudget) {
     // a week's day, "a bit" and counted things are not money
     const s = t.replace(/(?:周|週|星期|礼拜|禮拜)[一二三四五六日天]|一共|一下|一点儿|一點兒|每一?[个個]?[月周週]|[一1][个個]?(?:月|周|週|星期|礼拜|禮拜)/g, ' ')
       .replace(new RegExp(`(?:${ZN})\\s*(?:个|個|杯|份|次|张|張|件|本|斤|瓶|顿|頓|天|小时|小時|分钟|分鐘|点钟|點鐘|碗|只|隻)`, 'g'), ' ');
-    const money = `(${ZN})\\s*(?:(块钱|塊錢|块|塊|元|美元|美金|欧元|歐元|英镑|英鎊)(?:([一二三四五六七八九\\d])(?![十百千\\d])[毛角]?)?)?`;
+    // "几十块", "三十多块": no amount to go by
+    if (/[几幾数數]\s*[十百千万萬块塊元]|[十百千万萬]\s*[几幾]|[\d零一二两兩三四五六七八九十百千万萬块塊元]\s*多(?!少)/.test(s)) return null;
+    const money = `(${ZN})\\s*(?:(块钱|塊錢|块|塊|元|美元|美金|欧元|歐元|英镑|英鎊)(半|[一二三四五六七八九]十[一二三四五六七八九]?[分]?|\\d\\d(?!\\d)|([一二三四五六七八九\\d])(?![十百千\\d])[毛角]?)?|(毛(?:钱|錢)?|角|分钱|分錢)([一二三四五六七八九\\d](?![十百千\\d]))?)?`;
     const all = [...s.matchAll(new RegExp(money, 'g'))];
-    const found = all.find((m) => m[2]) ?? all.find((m) => /(?:花了?|用了|付了|给了)\s*$/.test(s.slice(0, m.index))) ?? (all.length === 1 ? all[0] : null);
+    const found = all.find((m) => m[2] || m[5]) ?? all.find((m) => /(?:花了?|用了|付了|给了)\s*$/.test(s.slice(0, m.index))) ?? (all.length === 1 ? all[0] : null);
     if (!found) return null;
-    n = chinese(found[1]) + (found[3] ? (ZD[found[3]] ?? Number(found[3])) / 10 : 0); cur = zhCur(t);
+    const tail = found[3] === '半' ? 0.5 : found[4] ? (ZD[found[4]] ?? Number(found[4])) / 10 : found[3] ? chinese(found[3].replace('分', '')) / 100 : 0;
+    n = chinese(found[1]) / (!found[5] ? 1 : /分/.test(found[5]) ? 100 : 10) + tail + (found[6] ? (ZD[found[6]] ?? Number(found[6])) / 100 : 0); cur = zhCur(t);
     const rest = `${s.slice(0, found.index)} ${s.slice(found.index + found[0].length)}`;
     budget = budgetish && !rest.replace(/我的?|预算|預算|每|一|个|個|月|周|週|星期|礼拜|禮拜|是|设|設|为|為|改成|定|只有|有|大概|这|這|本|可以|能|花|现在|把|成|[\s,，。.!！]/g, '');
     what = tidy(rest.replace(/人民币|人民幣|我|刚刚|刚|剛剛|剛|今天|花了|花费|花|用了|付了|给了|了/g, ' ').replace(/^\s*(?:在|买|買)(?=\s*\S)/, ''));
@@ -115,17 +127,26 @@ function understand(text, hasBudget) {
   n = Math.round(n * 100) / 100;
   if (!(n > 0 && n <= MOST)) return null;
   // with no budget yet, a bare amount is one
-  if (budget || (!hasBudget && !what)) return { budget: true, n, cur, per: period };
+  if (budget || (!hasBudget && !what && !/\b(?:spent|paid|cost)\b|花了|花费|花費|用了|付了/i.test(t))) return { budget: true, n, cur, per: period };
   return { n, cur, what };
 }
 
 // ---- what is kept, and what follows from it
 const amountOk = (n) => typeof n === 'number' && Number.isFinite(n) && n > 0 && n <= MOST;
+/** At most KEPT spends. What no screen counts any more goes first; after that the two oldest become one, so no money is lost. */
+function fit(spends, now) {
+  if (spends.length <= KEPT) return spends;
+  const today = dayNo(now), from = Math.min(today - (now.getDay() + 6) % 7, today - now.getDate() + 1, today - 6);
+  let out = [...spends];
+  for (let i = 0; i < out.length && out.length > KEPT;) if (dayNo(new Date(out[i].at)) < from) out.splice(i, 1); else i += 1;
+  while (out.length > KEPT) out.splice(0, 2, { n: Math.round((out[0].n + out[1].n) * 100) / 100, what: '', at: out[1].at });
+  return out;
+}
 function sound(kept, now) {
   const k = kept && typeof kept === 'object' ? kept : {};
-  const spends = (Array.isArray(k.spends) ? k.spends.slice(-KEPT) : []).filter((s) => s && amountOk(s.n) && Number.isFinite(s.at) && s.at <= +now + DAY && s.at >= +now - 62 * DAY)
+  const spends = (Array.isArray(k.spends) ? k.spends : []).filter((s) => s && amountOk(s.n) && Number.isFinite(s.at) && s.at <= +now + DAY && s.at >= +now - 62 * DAY)
     .map((s) => ({ n: s.n, what: typeof s.what === 'string' ? tidy(s.what) : '', at: s.at }));
-  return { budget: amountOk(k.budget) ? k.budget : 0, per: k.per === 'week' ? 'week' : 'month', cur: ['$', '€', '£', '¥'].includes(k.cur) ? k.cur : '', spends };
+  return { budget: amountOk(k.budget) ? k.budget : 0, per: k.per === 'week' ? 'week' : 'month', cur: ['$', '€', '£', '¥'].includes(k.cur) ? k.cur : '', spends: fit(spends, now) };
 }
 const dayNo = (d) => Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY);
 function state(tank, now) {
@@ -172,7 +193,7 @@ app({
   start(g) {
     this.w = g.lang === 'en' ? WORDS.en : WORDS.zh;
     this.tank = sound(g.load('tank', null), g.now());
-    this.view = 'tank'; this.note = ''; this.splash = null; this.undone = null; this.was = null; this.busy = false;
+    this.view = 'tank'; this.note = ''; this.splash = null; this.undone = []; this.was = null; this.busy = false;
     this.draw(g);
   },
   money(n) { return `${this.tank.cur}${num(n)}`; },
@@ -210,7 +231,7 @@ app({
     const foot = this.note || say(w.of, { n: say(w.per[s.per], { n: this.money(s.budget) }) });
     shapes.push(T(daily, 264, 156, 24, { room: 296 }), { icon: gap < 0 ? 'down' : gap > 0 ? 'up' : 'check', at: [276, 194], size: 26 }, T(line, 298, 194, 24, { bold: true, room: 262 }),
       T(foot, 264, 232, this.note ? 24 : 20, { light: this.note ? 15 : 4, room: 296 }));
-    return this.put(g, shapes, this.undone ? w.keysUndone : w.keys, [w.title, `${figure} ${head}`, daily, line, this.note]);
+    return this.put(g, shapes, this.undone.length ? w.keysUndone : w.keys, [w.title, `${figure} ${head}`, daily, line, this.note]);
   },
   /** Seven days as seven columns of water, with the even share a day as a line across. */
   week(g, real, s) {
@@ -232,14 +253,15 @@ app({
     shapes.push({ path: [16, ey, 560, ey], line: 15, width: 2, dash: [10, 9] });
     return this.put(g, shapes, w.keysWeek, [w.title, real ? total : `${w.example} · ${total}`, even]);
   },
-  keep(g) { this.tank.spends = this.tank.spends.slice(-KEPT); g.save('tank', this.tank); },
+  keep(g) { this.tank.spends = fit(this.tank.spends, g.now()); g.save('tank', this.tank); },
   /** One thing understood: a budget, or a spend. The water moves from where it was. */
   take(g, got, move = true) {
     const before = this.tank.budget ? state(this.tank, g.now()) : null;
-    this.undone = null; this.view = 'tank';
+    this.undone = []; this.view = 'tank';
+    const was = { budget: this.tank.budget, per: this.tank.per, cur: this.tank.cur, at: this.tank.spends.length };
     if (got.cur) this.tank.cur = got.cur;
     if (got.budget) {
-      this.was = { budget: this.tank.budget, per: this.tank.per, cur: this.tank.cur, at: this.tank.spends.length };
+      this.was = was;
       this.tank.budget = got.n; this.tank.per = got.per;
       this.note = say(this.w.set, { n: say(this.w.per[got.per], { n: this.money(got.n) }) });
     } else {
@@ -259,14 +281,14 @@ app({
     try { heard = String(await g.listen(this.tank.budget ? w.hint : w.hintBudget) ?? '').trim(); } finally { this.busy = false; }
     const got = heard ? understand(heard, this.tank.budget > 0) : null;
     if (got && (got.budget || this.tank.budget)) this.take(g, got);
-    else { this.view = 'message'; this.note = !heard ? w.deaf : got ? w.first : w.lost; this.undone = null; }
+    else { this.view = 'message'; this.note = !heard ? w.deaf : got ? w.first : w.lost; this.undone = []; }
     return this.draw(g);
   },
   up(g) {
     if (this.busy) return;
     this.splash = null;
-    if (this.view !== 'tank') { this.view = 'tank'; this.note = ''; } else if (this.undone) {
-      const s = this.undone; this.undone = null; this.tank.spends.push(s); this.note = say(this.w.back, { n: this.money(s.n) }); this.keep(g);
+    if (this.view !== 'tank') { this.view = 'tank'; this.note = ''; } else if (this.undone.length) {
+      const s = this.undone.pop(); this.tank.spends.push(s); this.note = say(this.w.back, { n: this.money(s.n) }); this.keep(g);
     } else { this.view = 'week'; this.note = ''; }
     return this.draw(g);
   },
@@ -280,7 +302,7 @@ app({
       // only what counts in this week or month can be taken back
       const s = state(this.tank, g.now()), last = this.tank.spends.at(-1);
       if (last && dayNo(new Date(last.at)) >= s.first) {
-        this.tank.spends.pop(); this.undone = last; this.note = say(this.w.takenBack, { n: last.what ? `${this.money(last.n)} ${last.what}` : this.money(last.n) });
+        this.tank.spends.pop(); this.undone.push(last); this.note = say(this.w.takenBack, { n: last.what ? `${this.money(last.n)} ${last.what}` : this.money(last.n) });
         this.splash = { from: Math.max(0, Math.min(1, s.left / s.budget)), at: +g.now(), out: false, label: `+${this.money(last.n)}` };
         this.keep(g);
       } else this.note = this.w.nothing;
@@ -299,12 +321,13 @@ app({
   said(g, words, found) {
     this.w = g.lang === 'en' ? WORDS.en : WORDS.zh;
     this.tank = sound(g.load('tank', null), g.now());
-    this.view = 'tank'; this.note = ''; this.splash = null; this.undone = null; this.was = null;
+    this.view = 'tank'; this.note = ''; this.splash = null; this.undone = []; this.was = null;
     const budget = /budget|预算|預算/i.test(found.say);
     if (found.ask) { if (!this.tank.budget) return false; } else {
       if (!amountOk(found.number) || (!budget && !this.tank.budget)) return false;
       const n = Math.round(found.number * 100) / 100, cur = zhCur(words) || (CUR[/[$€£¥]|\b(?:dollars?|bucks|euros?|pounds?|yuan)\b/i.exec(words)?.[0].toLowerCase()] ?? '');
-      if (!(n > 0)) return false;
+      // the app's own reading has to agree: "fifty cents" is not 50, and "8块50" is not 8
+      if (!(n > 0) || understand(words, true)?.n !== n) return false;
       this.take(g, budget ? { budget, n, cur, per: /week|周|週/i.test(words) ? 'week' : 'month' } : { n, cur, what: tidy(String(found.text ?? '').replace(/\b(?:today|just now)\b/gi, '')) }, false);
     }
     const s = state(this.tank, g.now()), head = (s.left < 0 ? this.w.over : this.w.head)[s.per];

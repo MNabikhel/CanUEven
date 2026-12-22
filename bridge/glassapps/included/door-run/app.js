@@ -53,7 +53,9 @@ function readTime(text) {
   if (zh) {
     note(/明天|明早|明晚/g, (x) => { tomorrow = true; if (x === '明早') half = 'am'; if (x === '明晚') half = 'pm'; });
     note(/凌晨|早上|早晨|上午/g, () => { half = 'am'; });
-    note(/下午|傍晚|晚上|今晚|夜里|夜裡/g, () => { half = 'pm'; });
+    let night = false;
+    note(/晚上|今晚|夜里|夜裡/g, () => { half = 'pm'; night = true; });
+    note(/下午|傍晚/g, () => { half = 'pm'; });
     note(/中午/g, () => { half = 'noon'; });
     note(/我们|我們|我|咱们|咱們|今天|需要|打算|准备|準備|必须|必須|大概|得|要|就|在|的|吧|了|去|送|[，,。！!]+/g, () => {});
     s = s.replace(/\s+/g, '');
@@ -67,14 +69,18 @@ function readTime(text) {
     else if ((m = s.match(new RegExp(`^${N}[点點](?:(半)|(一刻)|(三刻)|(?:过|過)?${N}分?|钟|鐘|整)?$`)))) { h = zhNumber(m[1]); min = m[2] ? 30 : m[3] ? 15 : m[4] ? 45 : m[5] ? zhNumber(m[5]) : 0; }
     else return null;
     if (h === -1) h = 23;
-    if (half === 'noon') half = h < 3 ? 'pm' : '';
+    else if (h === 0 && /差/.test(s)) h = 12; // 差一刻一点 is a quarter to one
     if (half === 'pm' && h === 12) h = 0;
+    if (half === 'noon') half = h < 3 || h === 12 ? 'pm' : '';
+    if (night && h >= 1 && h <= 4) half = 'am'; // 夜里两点
     return h >= 0 && h < 24 && min >= 0 && min < 60 ? { h, m: min, half, tomorrow } : null;
   }
   s = digits(s);
   note(/\btomorrow\b/g, () => { tomorrow = true; });
   note(/\b(?:in the )?morning\b|\ba\.?m\.?(?![a-z])/g, () => { half = 'am'; });
-  note(/\b(?:in the )?(?:afternoon|evening)\b|\bat night\b|\btonight\b|\bp\.?m\.?(?![a-z])/g, () => { half = 'pm'; });
+  let night = false;
+  note(/\bat night\b|\btonight\b/g, () => { half = 'pm'; night = true; });
+  note(/\b(?:in the )?(?:afternoon|evening)\b|\bp\.?m\.?(?![a-z])/g, () => { half = 'pm'; });
   note(/\b(?:today|sharp|exactly|about|around|for the|for|o'? ?clock)\b|[,!?]|\.$/g, () => {});
   s = s.replace(/\s+/g, ' ').trim();
   if ((m = s.match(/^in (\d{1,3}) ?(?:minutes?|mins?)(?: time)?$/))) return { in: +m[1] };
@@ -92,6 +98,8 @@ function readTime(text) {
   else if (s === 'noon' || s === 'midday') { h = 12; min = 0; half = 'pm'; }
   else if (s === 'midnight') { h = 0; min = 0; }
   else return null;
+  if (night && h === 12) h = 0; // "twelve tonight" is midnight, "two at night" is before dawn
+  else if (night && h >= 1 && h <= 4) half = 'am';
   return h < 24 && min < 60 ? { h, m: min, half, tomorrow } : null;
 }
 /** The moment meant: the next one that fits. A few minutes ago still counts as today: then you are late. */
@@ -99,7 +107,7 @@ function moment(t, now) {
   if (t.in !== undefined) return t.in > 0 && t.in <= 600 ? Math.floor(now / MIN) * MIN + t.in * MIN : null;
   const hours = t.h > 12 || t.h === 0 ? [t.h] : t.half === 'am' ? [t.h % 12] : t.half === 'pm' ? [(t.h % 12) + 12] : [t.h % 12, (t.h % 12) + 12];
   const on = (h, days) => { const d = new Date(now); d.setDate(d.getDate() + days); d.setHours(h, t.m, 0, 0); return d.getTime(); };
-  if (t.tomorrow) return on(hours[0], 1);
+  if (t.tomorrow) return on(t.h === 12 && !t.half ? 12 : hours[0], 1);
   return Math.min(...hours.map((h) => (on(h, 0) < now - GRACE ? on(h, 1) : on(h, 0))));
 }
 
@@ -109,9 +117,9 @@ const which = (n) => (Number.isInteger(n) && n >= 0 && n < MINUTES.length ? n : 
 /** Only what is sound of what was kept. */
 function kept(g) {
   const s = g.load('state', {}) || {}, now = ms(g), r = s.run, l = s.last;
-  const run = r && Number.isFinite(r.leave) && Number.isFinite(r.from) && r.leave < now + 2 * DAY && r.from <= now + 5 * MIN && Array.isArray(r.taps) && r.taps.length <= MINUTES[which(r.set)].length && r.taps.every((t) => Number.isFinite(t) && t <= now + 5 * MIN && t > now - 3 * DAY)
+  const run = r && Number.isFinite(r.leave) && Number.isFinite(r.from) && r.leave < now + 2 * DAY && r.leave > now - 3 * DAY && r.from <= now + 5 * MIN && Array.isArray(r.taps) && r.taps.length <= MINUTES[which(r.set)].length && r.taps.every((t) => Number.isFinite(t) && t <= now + 5 * MIN && t > now - 3 * DAY)
     ? { set: which(r.set), leave: floor(r.leave), from: r.from, taps: [...r.taps] } : null;
-  const last = l && Number.isInteger(l.at) && l.at >= 0 && l.at < 1440 ? { at: l.at, day: String(l.day) } : null;
+  const last = l && Number.isInteger(l.at) && l.at >= 0 && l.at < 1440 ? { at: l.at, day: typeof l.day === 'string' ? l.day : '' } : null;
   const state = { set: which(s.set), run, last };
   // a run long over is put away: a finished one after an hour, a forgotten one after three
   if (run) { const out = run.taps.length === MINUTES[run.set].length; if (out ? now > run.taps.at(-1) + SHOWN : now > run.leave + OLD) state.run = null; }

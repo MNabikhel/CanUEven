@@ -44,10 +44,14 @@ function keep(g, w, items) {
 const WORDS = 'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen'.split(' ');
 const zhNum = (s) => { if (/^\d/.test(s)) return Number(s); const d = (c) => '一二三四五六七八九'.indexOf(c === '两' || c === '兩' ? '二' : c) + 1, at = s.indexOf('十'); return at < 0 ? d(s) : (at ? d(s[0]) : 1) * 10 + (s[at + 1] ? d(s[at + 1]) : 0); };
 const DAYS_EN = new RegExp(`(?:\\b(?:(?:it )?(?:keeps?|is good|good) )?(?:for |about )*)\\b(\\d+|an?|${WORDS.slice(1).join('|')}) (?:more )?(day|week)s?\\b(?: left)?`, 'i');
-const DAYS_ZH = /(?:大概|大约)?(?:还?能放|可以放|放)?\s*(\d+|十[一二三四]?|[一二两兩三四五六七八九])\s*[个個]?(天|周|週|星期|礼拜)/;
+const DAYS_ZH = /(?:大概|大约)?(?:还?能放|可以放|放)?\s*(\d+|[二两兩三]?十[一二三四五六七八九]?|[一二两兩三四五六七八九])\s*[个個]?(天|周|週|星期|礼拜)/;
+/** How old a thing is, which is not how long it still has: "two day old", "three days ago", "放了三天了". */
+const AGE = new RegExp(`\\b(?:\\d+|an?|${WORDS.slice(1).join('|')})[ -](?:day|week)s?[ -](?:old|ago)\\b|(?:放了|已经)\\s*[\\d一二两兩三四五六七八九十]+\\s*[个個]?(?:天|周|週|星期|礼拜)了?|[\\d一二两兩三四五六七八九十]+\\s*[个個]?(?:天|周|週|星期|礼拜)(?:之)?前的?`, 'gi');
+/** Words that answer the question but name no food. */
+const NO_FOOD = /^(?:nothing|it|that|this|these|those|them|one|something|stuff|things?|东西|什么|它们?|这个?|那个?|这些|那些)(?: (?:back|all|away|there))?$|^(?:never ?mind|cancel|stop|no|yes|okay|ok|thanks|thank you|no thanks|forget it|算|算了|取消|好|好的|谢谢)?$/i;
 /** One part of a sentence: the food's name (maybe none) and the days that were said (maybe none). */
 function part(text) {
-  let t = ` ${text} `, days = null;
+  let t = ` ${String(text).replace(AGE, ' ').replace(/\byesterday\b|昨天/gi, ' ')} `, days = null;
   const en = DAYS_EN.exec(t), zh = DAYS_ZH.exec(t), m = en ?? zh;
   if (m) {
     const n = en ? (/^an?$/i.test(m[1]) ? 1 : /^\d/.test(m[1]) ? Number(m[1]) : WORDS.indexOf(m[1].toLowerCase())) : zhNum(m[1]);
@@ -59,7 +63,7 @@ function part(text) {
   do {
     was = t;
     t = t.replace(/^(?:um+|uh+|okay|ok|so|and|also|now|today|just|please|i've|i have|i|we've|we|there's|there is|put|stuck|added|add|made|cooked|got|bought|have|some|the|a|an|my|our)(?:\s+|$)/i, '').replace(/\s+(?:in|too|as well|today|please|now|just now)$/i, '')
-      .replace(/^(?:还有|還有|然后|然後|我们|我們|我|刚刚|剛剛|刚|剛|今天|把|做了|煮了|买了|買了|放了|放进|放進|有|一些|一点|一[个個盒罐瓶碗包份])/, '').replace(/(?:放进去|放进去了|了)$/, '').replace(/^[\s.!?。！？"“”]+|[\s.!?。！？"“”]+$/g, '');
+      .replace(/^(?:还有|還有|然后|然後|我们|我們|我|刚刚|剛剛|刚|剛|今天|的|把|做了|煮了|买了|買了|放了|放进|放進|有|一些|一点|一[个個盒罐瓶碗包份])/, '').replace(/(?:放进去|放进去了|了)$/, '').replace(/^[\s.!?。！？"“”]+|[\s.!?。！？"“”]+$/g, '');
   } while (t !== was);
   return { name: [...t].slice(0, 40).join('').replace(/^[a-z]/, (c) => c.toUpperCase()), days };
 }
@@ -68,13 +72,13 @@ function foods(text) {
   const out = [];
   for (const piece of String(text).split(/[,，、;；]|\band then\b|\. /i)) {
     const p = part(piece);
-    if (/^(?:nothing|it|that|this|them|something|stuff|things?|东西|什么|它)?$/i.test(p.name)) { if (p.days && out.length) out.at(-1).days = p.days; } else out.push(p);
+    if (NO_FOOD.test(p.name)) { if (p.days && out.length) out.at(-1).days = p.days; } else out.push(p);
   }
   return out;
 }
 const same = (a, b) => { const bare = (s) => s.toLowerCase().replace(/\b(?:the|my|some|a|an)\b|[\s.]/g, '').replace(/(?<=[a-z]{3})s$/, ''); return bare(a) === bare(b); };
-const ATE = /^(?:(?:okay|so|and)[\s,]+)?(?:i|we)(?:'ve| have)?(?: just)? (?:ate|eaten|finished|used up|threw out)\s+|(?:吃了|吃掉了|吃完了|喝了|喝完了|扔了)$|^(?:我们|我們|我)?(?:刚刚|刚)?(?:吃了|吃掉了|喝了|扔了)/i;
-const eatenName = (text) => part(String(text).replace(/[\s.!。！]+$/, '').replace(ATE, ' ').replace(/\bfrom (?:the |my )?fridge\b/i, ' ').replace(/^\s*(?:我们|我們|我)?(?:刚刚|刚)?把?(?:冰箱(?:里面|裡面|里|裡)?的)?/, '').replace(ATE, ' ')).name;
+const ATE = /^(?:(?:okay|so|and)[\s,]+)?(?:(?:i|we)(?:'ve| have)?(?: just)? (?:ate|eaten|drank|drunk|finished|used up|threw (?:out|away)|took out)|remove|take out)\s+|\s+(?:is|are) (?:all )?(?:gone|finished|eaten)$|(?:吃了|吃掉了|吃完了|喝了|喝完了|扔了|扔掉了)$|^(?:我们|我們|我)?(?:刚刚|刚)?(?:吃了|吃掉了|喝了|扔了)/i;
+const eatenName = (text) => part(String(text).replace(/[\s.!。！]+$/, '').replace(ATE, ' ').replace(/\bfrom (?:the |my )?fridge\b/i, ' ').replace(/^\s*(?:我们|我們|我)?(?:刚刚|刚)?把?(?:冰箱(?:里面|裡面|里|裡)?的)?/, '').replace(ATE, ' ').replace(/(?<=.)(?:我们|我們|我)\s*$/, '')).name;
 
 // ---- the picture
 const T = (text, x, y, size, more = {}) => ({ text: String(text), at: [x, y], size, ...more });
@@ -143,7 +147,7 @@ app({
         // it flies out of the fridge, with the lines of its way behind it
         { path: [386, 176, 412, 130, 440, 112], smooth: true, line: 8, width: 3, dash: [4, 10] }, { path: [392, 196, 428, 168], line: 5, width: 3 }, { group: thing(kindOf(it.n), 0, 0), at: [482, 130], turn: 24, scale: 1.3 },
         { icon: 'check', at: [538, 62], size: 36, width: 5 }, T(cut(it.n, 28), x, 208, 24, { align: 'center', bold: true, room: 176, lines: 2 })];
-      bottom = w.keysGone; words = `${w.gone}: ${it.n}`;
+      bottom = w.keysGone; words = `${w.gone}: ${cut(it.n, 24)}`;
     } else if (this.view === 'new') {
       const first = items.indexOf(this.fresh[0]), it = this.fresh[0], [px, py] = spot(first);
       shapes = [...fridge(items, first, { fresh: this.fresh }),
@@ -192,7 +196,7 @@ app({
     const asks = /[?？吗嗎]\s*$|^(?:what|is|are|do|did|can|should|how)\b|什么|甚麼|什麼/i.test(text);
     const list = !ate && !asks && !/\b(?:not|didn't|don't|never)\b|[没沒不]/i.test(text) ? foods(text) : [];
     if (found) { this.shelf(g); this.takeOut(g, found); }
-    else if (list.length && (this.items?.length ?? 0) >= MOST) { this.note = this.w.full; this.sel = this.items.length; }
+    else if (list.length && (this.items?.length ?? 0) + list.length > MOST) { this.note = this.w.full; this.sel = this.items.length; }
     else if (list.length) { this.fresh = this.put(g, list); this.view = 'new'; }
     else if (asks) this.sel = 0;
     else if (this.items) { this.note = text ? this.w.what : this.w.deaf; this.sel = this.items.length; }
@@ -248,9 +252,10 @@ app({
       return fill(this.w.ate, { x: item.n });
     }
     const list = foods(found.text ?? '');
-    if (!list.length || (this.items?.length ?? 0) >= MOST) return false;
+    // nothing is left out without a word, and a list of another kind is another app's
+    if (!list.length || (this.items?.length ?? 0) + list.length > MOST || list.some((f) => /\blist\b|清单|清單/i.test(f.name))) return false;
     this.fresh = this.put(g, list); this.view = 'new'; this.draw(g);
     const days = this.fresh[0].days;
-    return fill(days === 1 ? this.w.insideOne : this.w.inside, { x: this.fresh.map((f) => f.n).join(g.lang === 'en' ? ', ' : '、'), n: days });
+    return fill(days === 1 ? this.w.insideOne : this.w.inside, { x: cut(this.fresh.map((f) => f.n).join(g.lang === 'en' ? ', ' : '、'), 120), n: days });
   },
 });

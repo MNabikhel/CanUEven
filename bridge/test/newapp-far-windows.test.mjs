@@ -66,3 +66,10 @@ test('in the locked box, where the zones come from the computer', async () => {
   assert.ok(r.screens.at(-1).shapes.some((s) => s.text === 'Tokyo'));
   assert.ok(fs.existsSync(new URL('../glassapps/included/far-windows/sample.json', import.meta.url)));
 });
+
+test('a place of the same name elsewhere, or the city that was turned down, is not taken', async () => {
+  for (const [said, kept] of [['Paris, Texas', 'Cairo'], ['London Ontario', 'Cairo'], ['Washington State', 'Cairo'], ['not Paris, London', 'London'], ['Berlin, not London', 'Berlin'], ['不是伦敦，巴黎', 'Paris']]) {
+    const a = open('far-windows', { says: [said], kept: { city: 'Cairo' }, lang: /[a-z]/i.test(said) ? 'en' : 'zh' }); await a.start(); await a.tap();
+    assert.equal(a.kept.city, kept, said);
+  }
+});

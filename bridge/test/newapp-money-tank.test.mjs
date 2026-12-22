@@ -78,3 +78,30 @@ test('said with no app open: a spend, a budget, a look, and not ours without a b
   assert.equal(set.answer, 'Budget: 100 a week. 100 left this week'); assert.equal(set.kept.tank.per, 'week');
   assert.equal(say(tank([[10, 3]]), '还剩多少钱', { say: aboutOf('money-tank').hears.zh[5].say, ask: true }, 'zh').answer, '本月还剩300');
 });
+
+test('cents, big words and vague amounts are not read as whole ones', () => {
+  const { understand } = open('money-tank', { inside: ['understand'] }).inside;
+  for (const [said, n] of [['spent fifty cents on gum', 0.5], ['spent 50p on gum', 0.5], ['spent 5 dollars and 5 cents', 5.05], ['two grand on a car', 2000], ['spent 2 million on a house', 2000000], ['spent eight oh five', 8.05], ['spent eight and a half on lunch', 8.5],
+    ['花了五毛', 0.5], ['花了8毛5', 0.85], ['花了8块50', 8.5], ['花了八块五十', 8.5], ['花了八块半', 8.5], ['花了五分钱', 0.05]]) assert.equal(understand(said, true)?.n, n, said);
+  for (const said of ['spent 3 hours on homework', 'spent a hundred and a half', '花了几十块', '花了十几块', '花了三十多块']) assert.equal(understand(said, true), null, said);
+  assert.ok(!understand('spent 8', false).budget && !understand('花了八块', false).budget, 'a spend is never made the budget');
+});
+
+test('every swipe down can be put back, and a budget taken back brings its currency', async () => {
+  const a = open('money-tank', { at, kept: tank([[10, 3], [20, 4]], { cur: '€' }), says: ['five hundred dollars a month'] }); await a.start();
+  await a.down(); await a.down(); await a.up(); await a.up(); assert.deepEqual(a.kept.tank.spends.map((s) => s.n), [10, 20]);
+  await a.tap(); assert.equal(a.kept.tank.cur, '$'); await a.down(); assert.equal(a.kept.tank.cur, '€'); assert.equal(a.kept.tank.budget, 310);
+});
+
+test('a full list loses no money of this month', async () => {
+  const a = open('money-tank', { at, kept: tank(Array.from({ length: 300 }, () => [1, 3]), { budget: 1000 }), says: ['spent ten on lunch'] });
+  await a.start(); assert.match(a.text, /700 left/); await a.tap(); assert.match(a.text, /690 left/);
+  assert.equal(a.kept.tank.spends.length, 300);
+});
+
+test('a sentence whose number is read two ways is left alone', () => {
+  let app; vm.runInNewContext(codeOf('money-tank'), { app: (x) => { app = x; }, Date });
+  const kept = tank(), g = { lang: 'en', now: () => new Date(at), load: () => structuredClone(kept.tank), save: () => assert.fail('saved'), draw() {} };
+  const line = aboutOf('money-tank').hears.en[0];
+  assert.equal(app.said(g, 'spent fifty cents on gum', { say: line, ask: false, number: 50, text: 'gum' }), false);
+});

@@ -75,3 +75,25 @@ test('the sample picture is made of what the app draws', () => {
   for (const lang of ['en', 'zh']) assert.ok(sample[lang].shapes.length > 20 && sample[lang].words && sample[lang].bottom);
   assert.equal(aboutOf('coffee-round').name, 'Coffee Round');
 });
+
+test('part of a sentence is never taken for a name, and an ordinary remark seats no one', () => {
+  for (const [name, text] of [['我', '茶'], ['医生说要', '水'], ['记得', '水'], ['多', '水'], ['妈妈', '了两杯茶'], ['小李', '了两瓶水']]) {
+    const a = closed({}, 'zh'); assert.equal(a.said(`${name}喝${text}`, { ask: false, name, text }), false, name + text); assert.deepEqual(a.kept, {});
+  }
+});
+
+test('words around a name stay out of it, and too much sugar is not guessed at', async () => {
+  for (const [said, name] of [['Sam, iced tea', 'Sam'], ['Sam wants a cup of tea', 'Sam'], ['小李，半糖奶茶', '小李']]) {
+    const a = open('coffee-round', { says: [said] }); await a.start(); await a.tap(); assert.deepEqual(people(a).map((p) => p.name), [name], said);
+  }
+  const seven = open('coffee-round', { says: ['Sam, coffee with seven sugars'] }); await seven.start(); await seven.tap(); assert.equal(people(seven)[0].sugar, 7);
+  for (const said of ["Sam doesn't drink coffee", 'Sam hates tea', 'Sam, tea, 12 sugars', '小李，十块糖的茶', '小李和小王喝茶']) {
+    const a = open('coffee-round', { says: [said] }); await a.start(); await a.tap(); assert.deepEqual(a.kept, {}, said);
+  }
+});
+
+test('kept things that are not words do not stop it', async () => {
+  for (const bad of [{ drink: { toString: 1 } }, { milk: { toString: 1 } }]) {
+    const a = open('coffee-round', { kept: table({ ...P('Sam'), ...bad }, P('Alex')) }); await a.start(); assert.ok(a.screen.shapes.length > 5);
+  }
+});

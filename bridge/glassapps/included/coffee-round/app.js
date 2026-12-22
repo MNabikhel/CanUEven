@@ -30,8 +30,8 @@ const DRINKS = [
   ['flatwhite', /flat ?white|澳白|馥芮白/i], ['cappuccino', /cappuccino|卡布奇诺|卡布奇諾|卡布基诺/i], ['latte', /latte|拿铁|拿鐵/i], ['americano', /americano|美式(?:咖啡)?/i], ['espresso', /espresso|浓缩(?:咖啡)?|濃縮(?:咖啡)?/i],
   ['coffee', /black coffee|coffee|黑咖啡|咖啡/i], ['tea', /(?:black |english breakfast |earl grey )tea|\btea\b|\bcuppa\b|奶茶|红茶|紅茶|茶/i], ['water', /(?:hot |sparkling )?water|热水|熱水|白开水|白開水|开水|開水|温水|水/i], ['juice', /(?:orange |apple )?juice|果汁|橙汁/i],
 ];
-const NUMBERS = { no: 0, zero: 0, a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, 零: 0, 一: 1, 二: 2, 两: 2, 兩: 2, 三: 3, 四: 4, 五: 5, 六: 6 };
-const SUGAR = /\b(?:(\d|no|zero|an?|one|two|three|four|five|six) )?(?:lumps? of |spoons? of |spoonfuls? of |teaspoons? of )?(?:sugars?|lumps?)\b|\bunsweetened\b|(?:不加|不放|不要|无|無)糖|(?:[加放要])?(?:([零一二两兩三四五六]|\d)(?:块|塊|勺|匙|颗|顆|个|個|份)?)?(?:方)?糖/i;
+const NUMBERS = { no: 0, zero: 0, a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, 零: 0, 一: 1, 二: 2, 两: 2, 兩: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 };
+const SUGAR = /\b(?:(\d+|no|zero|an?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve) )?(?:lumps? of |spoons? of |spoonfuls? of |teaspoons? of )?(?:sugars?|lumps?)\b|\bunsweetened\b|(?:不加|不放|不要|无|無)糖|(?:[加放要])?(?:([零一二两兩三四五六七八九十]|\d+)(?:块|塊|勺|匙|颗|顆|个|個|份)?)?(?:方)?糖/i;
 const MILK = [['oat', /oat ?milk|\boat\b|燕麦奶|燕麥奶/i], ['soy', /so(?:y|ya)(?: milk)?\b|豆奶|豆乳/i], ['almond', /almond(?: milk)?|杏仁奶/i], ['no', /\b(?:no|without) milk\b|\bblack\b|(?:不加|不放|不要)(?:牛)?奶|黑咖啡/i], ['milk', /\b(?:milk|white)\b|牛奶|奶(?!茶)|鲜奶/i]];
 const PRONOUN = /^(?:i|he|she|it|we|you|they|someone|somebody|everyone|nobody|who|that|this|my|the|a|他|她|它|我们|我們|你|你们|大家|谁|誰|有人|今天|刚才|剛才)$/i;
 const clean = (s) => String(s ?? '').replace(/["“”]/g, '').replace(/\s+/g, ' ').replace(/[\s.!?。！？]+$/u, '').trim();
@@ -40,10 +40,13 @@ function nameOf(text) {
   let n = clean(text).replace(/[,，、:：]+/g, ' ').replace(/\s+/g, ' ').trim(), was;
   do {
     was = n;
-    n = n.replace(/^(?:um|uh|okay|ok|so|and|add|new|for|please|change) /i, '').replace(/ (?:takes|take|likes|like|has|have|drinks|drink|wants|want|would like|is having|'?d like|will have|a|an|his|her|the|with|and|now)$/i, '').replace(/’/g, "'").replace(/'(?:s|d|ll)$/i, '').trim()
+    n = n.replace(/^(?:um|uh|okay|ok|so|and|add|new|for|please|change) /i, '').replace(/ (?:takes|take|likes|like|has|have|drinks|drink|wants|want|would like|is having|'?d like|will have|a|an|his|her|the|with|and|now|cup|mug|of|iced|hot|half|decaf|strong|weak|large|small)$/i, '').replace(/’/g, "'").replace(/'(?:s|d|ll)$/i, '').trim()
+      .replace(/([ 喝要])(?:冰|半|大杯|小杯|去冰)$/, '$1').trim()
       .replace(/^(?:请|請|帮|幫|给|給|添加|加上|新增|加)/, '').replace(/(?:爱喝|愛喝|想喝|要喝|喜欢喝|喜歡喝|喜欢|喜歡|想要|喝|要|的是|是|来一杯|一杯|杯|热|熱|加)$/, '').trim();
   } while (n !== was);
   if (!n || n.length > 16 || n.split(' ').length > 3 || PRONOUN.test(n) || /\d|\bmade\b|什么|什麼|[吗嗎呢不没沒别別]/.test(n)) return '';
+  // part of a sentence is no name: "Sam doesn't", "医生说", "妈妈了两", "记得", "多", two people at once
+  if (/\b(?:not|never|no|hates?|does|is)\b|n't\b|[了说說]|记得|記得|记住|应该|應該|需要|可以|喜欢|喜歡|每天|昨天|明天|^[多少常该該再快去先还還]|.[和跟]./i.test(n) || / (?:one|two|three|four|five|six|seven|eight|nine|ten)$/i.test(n)) return '';
   return n.replace(/^[a-z]/, (c) => c.toUpperCase());
 }
 /** "Sam, tea with milk and two sugars" -> { name, drink, milk, sugar, rest }. rest: words after the name that mean nothing here. */
@@ -55,7 +58,7 @@ function order(text) {
   const s = SUGAR.exec(rest);
   if (s) {
     const n = s[1] ?? s[2];
-    sugar = /unsweetened|不|无|無/i.test(s[0]) ? 0 : n === undefined ? 1 : /^\d$/.test(n) ? Number(n) : NUMBERS[n.toLowerCase()];
+    sugar = /unsweetened|不|无|無/i.test(s[0]) ? 0 : n === undefined ? 1 : /^\d+$/.test(n) ? Number(n) : NUMBERS[n.toLowerCase()];
     first = Math.min(first, s.index); rest = `${rest.slice(0, s.index)}|${rest.slice(s.index + s[0].length)}`;
   }
   let milk = '';
@@ -78,11 +81,11 @@ const whole = (n, most) => (Number.isInteger(n) && n >= 0 ? Math.min(n, most) : 
 function sound(kept) {
   const out = [], seen = new Set();
   for (const p of Array.isArray(kept?.people) ? kept.people.slice(0, 40) : []) {
-    if (!p || typeof p.name !== 'string' || !clean(p.name) || !Object.hasOwn(WORDS.en.drinks, p.drink)) continue;
+    if (!p || typeof p.name !== 'string' || !clean(p.name) || typeof p.drink !== 'string' || !Object.hasOwn(WORDS.en.drinks, p.drink)) continue;
     const name = clean(p.name).slice(0, 16);
     if (seen.has(name.toLowerCase()) || out.length >= SEATS) continue;
     seen.add(name.toLowerCase());
-    out.push({ name, drink: p.drink, milk: Object.hasOwn(WORDS.en.milks, p.milk) ? p.milk : '', sugar: whole(p.sugar, 9), made: whole(p.made, 9999), last: Number.isFinite(p.last) && p.last > 0 ? p.last : 0, away: typeof p.away === 'string' ? p.away.slice(0, 20) : '' });
+    out.push({ name, drink: p.drink, milk: typeof p.milk === 'string' && Object.hasOwn(WORDS.en.milks, p.milk) ? p.milk : '', sugar: whole(p.sugar, 9), made: whole(p.made, 9999), last: Number.isFinite(p.last) && p.last > 0 ? p.last : 0, away: typeof p.away === 'string' ? p.away.slice(0, 20) : '' });
   }
   return { people: out, by: typeof kept?.by === 'string' ? kept.by : '' };
 }
@@ -107,7 +110,7 @@ function change(g, t, text) {
     return { kind, i, name: p.name };
   }
   const o = order(text), i = o.name ? find(t, o.name) : -1;
-  if (!o.name || (!o.drink && (i < 0 || (o.sugar === null && !o.milk)))) return null;
+  if (!o.name || o.sugar > 9 || (!o.drink && (i < 0 || (o.sugar === null && !o.milk)))) return null;
   if (i < 0 && t.people.length >= SEATS) return { kind: 'full' };
   const milky = ['latte', 'cappuccino', 'flatwhite'].includes(o.drink);
   if (i >= 0) {
@@ -323,7 +326,8 @@ app({
     const before = found.text === undefined ? t.people.length : -1;
     if (found.text !== undefined) {
       const o = order(found.name === undefined ? found.text : `${found.name}, ${found.text}`);
-      if (!o.name || !o.drink || o.rest) return false;
+      // "I love tea" said to nobody in particular seats no one
+      if (!o.name || !o.drink || o.rest || (o.name === '我' && find(t, o.name) < 0)) return false;
     }
     const did = change(g, t, found.name !== undefined && found.text !== undefined ? `${found.name}, ${found.text}` : found.text ?? words);
     if (!did || did.kind === 'full' || t.people.length > before && before >= 0) return false;

@@ -37,18 +37,27 @@ function zhNumber(s) {
   }
   return all + one;
 }
+/** A clock time, a stretch of time and the number of a year or chapter are not how many there are. */
+const NOT_A_COUNT = /\b\d{1,2}(?:[:.]\d\d)? ?(?:a\.?m\b\.?|p\.?m\b\.?|o'? ?clock\b)|\b\d{1,2}:\d\d\b|\bat \d{1,2}\b|\b(?:\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten) (?:more )?(?:day|week|hour|minute|month|year)s?\b|\b(?:year|chapter|class|room|page number) \d+\b/g;
+/** Words and figures that leave the count open: better none than a made-up one. */
+const VAGUE = /\d\.\d|\b(?:few|several|couple|some|many|half)\b[a-z ]{0,8}\b(?:hundred|thousand|dozen|million)|\b(?:million|billion)\b|\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten) (?:or|to) (?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)\b/;
 /** The first number in an English sentence, in digits or words: [value, where it ends], or null. */
 function enNumber(text) {
   const words = [...text.matchAll(/\d[\d,]*|[a-z]+/g)];
   for (let i = 0; i < words.length; i += 1) {
-    if (/^\d/.test(words[i][0])) return [Number(words[i][0].replace(/,/g, '')), words[i].index + words[i][0].length];
+    if (/^\d/.test(words[i][0])) {
+      const value = Number(words[i][0].replace(/,/g, '')), stop = words[i].index + words[i][0].length, more = /^ ?(k|thousand|hundred|dozen)\b/.exec(text.slice(stop));
+      return more ? [value * { k: 1000, thousand: 1000, hundred: 100, dozen: 12 }[more[1]], stop + more[0].length] : [value, stop];
+    }
     let all = 0, part = 0, end = 0;
     for (let j = i; j < words.length; j += 1) {
       const w = words[j][0];
-      if (ONES.includes(w)) part += ONES.indexOf(w);
-      else if (TENS.includes(w)) part += TENS.indexOf(w) * 10;
+      // "twenty twenty" and "one two" are two numbers, not their sum
+      if (ONES.includes(w)) { if (end && (part % 100 >= 20 ? part % 10 !== 0 || ONES.indexOf(w) > 9 : part % 100 !== 0)) return null; part += ONES.indexOf(w); }
+      else if (TENS.includes(w)) { if (end && part % 100 !== 0) return null; part += TENS.indexOf(w) * 10; }
       else if (w === 'hundred') part = (part || 1) * 100;
       else if (w === 'thousand') { all += (part || 1) * 1000; part = 0; }
+      else if (w === 'dozen' && end) part *= 12;
       else if ((w === 'and' && end) || (w === 'a' && /^(hundred|thousand)$/.test(words[j + 1]?.[0]))) continue;
       else break;
       end = words[j].index + w.length;
@@ -101,14 +110,21 @@ function deadline(text, now) {
 /** "31 essays by Thursday" as { total, unit, due }. null without a number: a number is never made up. */
 function understand(words, now, lang) {
   const [due, rest] = deadline(String(words).toLowerCase().replace(/-/g, ' '), now);
-  const zh = /(\d+|[零一二两兩三四五六七八九十百千]+)\s*((?:个|個|篇|封|箱|页|頁|份|本|道|张|張|件|条|條|章|节|節|首|套)[^\s，。,.!?！？要得前]{0,6})?/.exec(rest);
-  if (zh && /[\u4e00-\u9fff]/.test(rest)) {
+  if (/[\u4e00-\u9fff]/.test(rest)) {
+    const said = rest.replace(/一共|一下|一些|一点|一點|第[\d一二两兩三四五六七八九十百]+[章节節页頁课課个個]?|[高初小][一二三四五六]|[\d一二三四五六七八九十]+(?:年级|年級|点|點(?![\d])|小时|小時)/g, ' ');
+    // "十几篇", "三十多篇", "两三百封", "1.5万": no count to go by
+    if (/[几幾]|[\d十百千]\s*多|\d\.\d|[万萬]|[一二两兩三四五六七八九]{2}/.test(said)) return null;
+    const all = [...said.matchAll(/(\d+|[零一二两兩三四五六七八九十百千]+)\s*((?:个|個|篇|封|箱|页|頁|份|本|道|张|張|件|条|條|章|节|節|首|套)[^\s，。,.!?！？要得前]{0,6})?/g)];
+    const zh = all.find((m) => m[2]) ?? all[0];
+    if (!zh) return null;
     const total = zhNumber(zh[1]), unit = (zh[2] ?? '').replace(/(?:要|得)?(?:改|批|写|回|看|读)完?$|[了吧]$/g, '');
     return total >= 1 && total <= MOST ? { total, unit: unit || WORDS.zh.things, due } : null;
   }
-  const found = enNumber(rest);
+  const counted = rest.replace(NOT_A_COUNT, ' ');
+  if (VAGUE.test(counted)) return null;
+  const found = enNumber(counted);
   if (!found || !(found[0] >= 1 && found[0] <= MOST)) return null;
-  const after = rest.slice(found[1]).match(/[a-z]+|[^a-z\s]+/g) ?? [], unit = [];
+  const after = counted.slice(found[1]).match(/[a-z]+|[^a-z\s]+/g) ?? [], unit = [];
   for (const w of after) {
     if (!unit.length && /^(more|new|of|the|my)$/.test(w)) continue;
     if (!/^[a-z]+$/.test(w) || /^(to|by|due|before|until|left|in|for|and|from|on|at|i|still|is|are|please)$/.test(w) || unit.length === 2) break;
@@ -231,7 +247,9 @@ app({
   draw(g, spark = 0, quiet = false) {
     const lang = langOf(g), w = WORDS[lang], now = g.now().getTime(), c = this.climb;
     this.day = dayStart(now);
-    const put = (shapes, bottom, words) => g.draw(quiet ? { shapes, words } : { shapes, bottom, words });
+    // the first line of the words is one line on the glasses
+    const fits = (line) => ([...line].reduce((n, ch) => n + (ch > '\u2e7f' ? 2 : 1), 0) <= 44 ? line : line.replace(/^(.*?[.。])\s*/, '$1\n').replace(/^(.{20}).{3,}(?=\n)|^(.{20})[^\n]{3,}$/, '$1$2..'));
+    const put = (shapes, bottom, words) => g.draw(quiet ? { shapes, words: fits(words) } : { shapes, bottom, words: fits(words) });
     if (!c) {
       const shapes = [...mountain({ share: 0.3, ghost: 0.62, ghostWord: w.ghost, steps: 31 }), T(w.example, 24, 20, { light: 7 }), T(22, 80, 96, { bold: true }), T(say(w.toGo, { u: w.exUnit }), 140, 24, { room: 230 }),
         ...(this.note ? [T(this.note, 176, 20, { bold: true, room: 230, lines: 2 }), T(w.again, 208, 20, { room: 220 })] : [T(w.say[0], 180, 20), T(w.say[1], 208, 20)])];

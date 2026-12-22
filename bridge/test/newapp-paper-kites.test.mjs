@@ -75,3 +75,23 @@ test('the picture holds still within a minute', async () => {
   const seen = new Set(); for (let i = 0; i < 20; i += 1) { await a.wait(1 / 60); seen.add(JSON.stringify(a.screen.shapes)); }
   assert.equal(seen.size, 1);
 });
+
+
+test('a doubt, a question or an ordinal is not read as a person or a day', async () => {
+  const { understand } = open('paper-kites', { inside: ['understand'] }).inside;
+  for (const words of ['Sam no longer owes me the budget', 'If Sam owes me money', 'Sam owes me what', '小王不欠我钱', '小王欠我钱吗']) assert.equal(understand(words, at), null, words);
+  for (const words of ['Sam has sent me the budget', 'Sam just sent me the budget', '小王已经把预算发给我了']) assert.match(understand(words, at).name, /^(Sam|小王)$/, words);
+  assert.deepEqual(['Sam owes me the 1st draft', 'Sam owes me the report on the 2nd floor'].map((s) => understand(s, at).due), [0, 0]);
+  assert.equal(new Date(understand('Sam owes me the form by the 28th please', at).due).getDate(), 28);
+});
+
+test('a second thing from the same person gets its own kite, and the right one is reeled in', () => {
+  const kept = { kites: [kite('Sam', 'Q3 report', 2)] };
+  assert.equal(said('Sam owes me the Q4 report', kept), true); assert.equal(kept.kites.length, 2);
+  assert.equal(said('Sam sent me the Q4 report', kept), true); assert.deepEqual(kept.kites.map((k) => k.what), ['Q3 report']);
+});
+
+test('long names fit the line, and sound kites behind damaged ones are not lost', async () => {
+  const a = open('paper-kites', { at, kept: { kites: [...Array(250).fill(null), kite('长'.repeat(24), '很长的东西'.repeat(16), 2)] } });
+  await a.start(); await a.down(); await a.down(); await a.down(); assert.match(a.text, /长长/);
+});

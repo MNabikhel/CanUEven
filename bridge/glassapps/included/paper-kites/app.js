@@ -73,7 +73,8 @@ const EN_DAYS = [
   ['next (sunday|monday|tuesday|wednesday|thursday|friday|saturday)', (n, [d]) => plus(n, (ahead(n, WEEK.indexOf(d.slice(0, 3).toLowerCase())) || 7) + (ahead(n, WEEK.indexOf(d.slice(0, 3).toLowerCase())) < 3 ? 7 : 0))],
   ['(?:this )?(sunday|monday|tuesday|wednesday|thursday|friday|saturday)', (n, [d]) => plus(n, ahead(n, WEEK.indexOf(d.slice(0, 3).toLowerCase())))],
   [`(?:the )?(\\d{1,2})(?:st|nd|rd|th)?(?: of)? ${MONTHS}`, (n, [d, m]) => dated(n, MONTH.indexOf(m.slice(0, 3).toLowerCase()), Number(d))], [`${MONTHS} (?:the )?(\\d{1,2})(?:st|nd|rd|th)?`, (n, [m, d]) => dated(n, MONTH.indexOf(m.slice(0, 3).toLowerCase()), Number(d))],
-  ['the (\\d{1,2})(?:st|nd|rd|th)', (n, [d]) => monthDay(n, Number(d))],
+  // "the 1st draft" and "the 2nd floor" are no days: nothing but an end or a small word may follow
+  ['the (\\d{1,2})(?:st|nd|rd|th)(?!\\s+(?!(?:please|at|for|so|and)\\b)[a-z])', (n, [d]) => monthDay(n, Number(d))],
 ];
 const wd = (c) => '日一二三四五六'.indexOf(c.replace('天', '日'));
 const ZH_DAYS = [
@@ -95,7 +96,9 @@ function dayIn(text, now) {
 }
 const trim = (s) => s.replace(/\s+/g, ' ').replace(/^[\s,，.。:：!！]+|[\s,，.。:：!！?？]+$/g, '');
 const cap = (s) => s.replace(/^[a-z]/, (c) => c.toUpperCase());
-const nameOf = (s) => cap(trim(s).replace(/^(?:um |so |and |the |my |our )+/i, '').replace(/\s*(?:还|還|也)$/, '')).slice(0, 24);
+const nameOf = (s) => cap(trim(s).replace(/^(?:um |so |and |the |my |our )+/i, '').replace(/(?:\s+(?:has|have|just|finally|also|already|still))+$/i, '').replace(/(?<=.)(?:(?:已经|已經|刚刚|剛剛|刚|剛|终于|終於|还|還|也)\s*)+$/, '')).slice(0, 24);
+// "Sam no longer owes me", "if Sam owes me": nothing to chase
+const UNSURE = /\b(?:not|no longer|never|if|whether|does|did|do|maybe|think|wonder)\b|n['’]t\b|[不没沒]|如果|要是|是否/i;
 const thingOf = (s) => { let t = trim(s), was; do { was = t; t = trim(t.replace(/^(?:the|a|an|that|this|my|his|her|their|some)\s+/i, '').replace(/\s+(?:back|please|soon|still|yet)$/i, '').replace(/^(?:一份|一个|一個|那个|那個|那份|这个|這個|的)/, '').replace(/了$/, '')); } while (t !== was); return t.slice(0, 80); };
 // not a person one can chase: a question, "he", "nobody"
 const NOBODY = /^(?:who|what|which|how|when|why|nobody|no one|noone|everyone|everybody|someone|somebody|anyone|you|he|she|it|they|we|i|that|this|life|the world|world)\b|[谁誰我你他她它]|什么|甚麼|什麼|没人|沒人|大家/i;
@@ -117,7 +120,7 @@ function understand(text, now) {
     const m = form.exec(s);
     if (!m) continue;
     const name = nameOf(m[who].replace(/(?:应该|應該)$/, '')), what = thingOf(m[thing]);
-    if (!name || !what || NOBODY.test(name) || NOTHING.test(trim(m[thing]))) return null;
+    if (!name || !what || NOBODY.test(name) || UNSURE.test(name) || NOTHING.test(trim(m[thing])) || /^(?:what|how much)\b|[吗嗎么麼]$/i.test(what)) return null;
     return { name, what, due, in: came === 'in' };
   }
   return null;
@@ -129,13 +132,23 @@ function alike(a, b) {
   const other = parts(b);
   return same(a, b) || parts(a).some((x) => other.includes(x));
 }
-const find = (said) => kites.find((k) => same(k.name, said.name) && alike(k.what, said.what));
+/** The same thing: every word of one is in the other. "Q4 report" is not "Q3 report". */
+function within(a, b) {
+  const parts = (s) => s.toLowerCase().match(/[\u4e00-\u9fff]|[a-z0-9]+/g)?.map((x) => x.replace(/(?<=..)s$/, '')) ?? [s];
+  const x = parts(a), y = parts(b), [few, many] = x.length < y.length ? [x, y] : [y, x];
+  return few.every((p) => many.includes(p));
+}
+/** The kite that is meant: the closest one. To put one up, it has to be the same thing; to reel one in, a shared word does. */
+function find(said) {
+  const theirs = kites.filter((k) => same(k.name, said.name));
+  return theirs.find((k) => same(k.what, said.what)) ?? theirs.find((k) => within(k.what, said.what)) ?? (said.in ? theirs.find((k) => alike(k.what, said.what)) : undefined);
+}
 
 // ---- keeping
 function load(g) {
   zh = g.lang !== 'en'; w = g.lang === 'en' ? WORDS.en : WORDS.zh;
   const kept = g.load('kites', []), now = +g.now();
-  kites = (Array.isArray(kept) ? kept : []).slice(0, 200).filter((k) => k && typeof k.name === 'string' && k.name.trim() && typeof k.what === 'string' && k.what.trim() && Number.isFinite(k.made))
+  kites = (Array.isArray(kept) ? kept : []).filter((k) => k && typeof k.name === 'string' && k.name.trim() && typeof k.what === 'string' && k.what.trim() && Number.isFinite(k.made))
     .slice(0, MOST).map((k) => ({ name: k.name.slice(0, 24), what: k.what.slice(0, 80), made: Math.min(now, Math.max(now - 3650 * DAY_MS, k.made)), due: Number.isFinite(k.due) && Math.abs(k.due - now) < 3650 * DAY_MS ? k.due : 0 }));
 }
 /** A reminder at nine on each day something is due. */
@@ -200,8 +213,8 @@ function sky(list, chosen, now, skip = null) {
   return { shapes: [...shapes, ...hand(chosen ? 15 : 11)], place };
 }
 function put(g, { words, bottom }, shapes) {
-  const [top, ...body] = words.split('\n');
-  return g.draw ? g.draw({ shapes, bottom, words }) : g.show({ top, body, bottom });
+  const [first, ...body] = words.split('\n'), top = cut(first, 40); // one line, however long the name
+  return g.draw ? g.draw({ shapes, bottom, words: [top, ...body].join('\n') }) : g.show({ top, body, bottom });
 }
 const line = (k, now) => `${k.name}${w.colon}${cut(k.what, 22)}, ${when(k, now)}`;
 const short = (k) => `${k.name}${w.colon}${cut(k.what, 22)}`;

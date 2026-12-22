@@ -76,3 +76,30 @@ test('a sentence with no app open puts in, takes out, or only looks', () => {
   const look = hear('', { ask: true, say: line(3).say }, structuredClone(put.kept));
   assert.equal(look.said, true); assert.ok(look.drawn);
 });
+
+test('how old a thing is, or yesterday, is not how long it has', async () => {
+  for (const [said, name] of [['two day old pizza', 'Pizza'], ['soup yesterday', 'Soup'], ['三天前的剩饭', '剩饭'], ['剩饭放了三天了', '剩饭']]) {
+    const a = open('fridge-shelf', { says: [said] }); await a.start(); await a.tap();
+    assert.deepEqual([names(a), a.kept.items[0].by - 20809], [[name], 3], said);
+  }
+  const a = open('fridge-shelf', { says: ['十五天的鸡蛋'] }); await a.start(); await a.tap(); assert.deepEqual(names(a), ['鸡蛋']);
+});
+
+test('what names no food adds none, and what was drunk or removed comes out', async () => {
+  for (const said of ['never mind', 'cancel', 'thank you', '算了', '取消']) {
+    const a = open('fridge-shelf', { says: [said] }); await a.start(); await a.tap(); assert.equal(a.kept.items, undefined, said);
+  }
+  for (const said of ['I drank the milk', 'remove the milk', 'the milk is gone', 'I threw away the milk', '牛奶我喝完了']) {
+    const n = /牛奶/.test(said) ? '牛奶' : 'Milk';
+    const a = open('fridge-shelf', { says: [said], kept: { items: [] } }); await a.start();
+    a.kept.items = [{ n, by: 20812 }]; await a.start(); await a.down(); await a.tap();
+    assert.deepEqual(names(a), [], said);
+  }
+  for (const [text, lang] of [['it back', 'en'], ['them all', 'en'], ['这个', 'zh'], ['milk to the shopping list', 'en']]) assert.equal(hear('', { ask: false, say: line(1), text }, {}, lang).said, false, text);
+});
+
+test('a long name fits every screen, and a nearly full list leaves nothing out without a word', async () => {
+  const a = open('fridge-shelf', { kept: { items: [{ n: 'W'.repeat(40), by: 20810 }] } }); await a.start(); await a.tap(); assert.match(a.text, /EATEN/);
+  const items = Array.from({ length: 23 }, (_, i) => ({ n: `Tub ${i}`, by: 20812 }));
+  assert.equal(hear('', { ask: false, say: line(0), text: 'soup, rice' }, { items }).said, false);
+});

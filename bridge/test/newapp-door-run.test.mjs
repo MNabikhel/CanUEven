@@ -49,3 +49,16 @@ test('the picture stays the same within a minute', async () => {
   const before = a.drawn.length; for (let i = 0; i < 40; i += 1) await a.wait(1 / 60);
   assert.equal(a.drawn.length, before);
 });
+
+test('midnight, noon and the small hours are the ones meant', () => {
+  const read = open('door-run', { inside: ['readTime', 'moment'] }).inside;
+  for (const [said, want] of [['twelve tonight', '23 0:00'], ['12 at night', '23 0:00'], ['two at night', '23 2:00'], ['twelve tomorrow', '23 12:00'], ['中午12点', '23 12:00'], ['夜里两点', '23 2:00'], ['晚上12点', '23 0:00']]) {
+    const d = new Date(read.moment(read.readTime(said), +new Date(2026, 11, 22, 17, 0))); assert.equal(`${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`, want, said);
+  }
+});
+
+test('a kept time or day that is none does not stop it opening', async () => {
+  for (const state of [{ last: { at: 500, day: { toString: 1 } } }, { run: { set: 0, leave: -1e300, from: 0, taps: [+at, +at, +at, +at, +at] } }]) {
+    const a = open('door-run', { at, kept: { state } }); await a.start(); assert.match(a.screen.bottom, /swipe|Swipe/);
+  }
+});

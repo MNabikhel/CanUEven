@@ -74,3 +74,18 @@ test('said with no app open: does a cost, only looks for a question, and leaves 
   assert.match(app.said(g, 'who owes who', { ask: true }), /You pay 6 to Sam/);
   assert.equal(shown.length, 2);
 });
+
+test('words that are not part of a name, and two costs in one sentence, are asked again', async () => {
+  for (const text of ['Sam never paid 5 for milk', 'Sam also paid 5 for milk', 'Sam paid twelve for milk and Ben paid 5 for bread', '小李和小王花了20', '小李花了5块买奶小王付了3块']) {
+    const a = open('fair-split'); await a.start(); await talk(a, text); assert.deepEqual(a.kept, {}, text);
+  }
+  const a = open('fair-split', { lang: 'zh' }); await a.start(); await talk(a, '小李付了十二块五毛买菜'); assert.equal(a.kept.table.costs[0].a, 1250);
+});
+
+test('a second kind of money does not rename the first amounts', async () => {
+  const a = open('fair-split'); await a.start(); await talk(a, 'Sam paid 10 dollars for milk'); await a.tap();
+  await a.tap(); while (!/Say a cost/.test(a.text)) await a.down();
+  await a.tap(); await a.wait(0.1);
+  await a.say('Ben paid 10 pounds for bread'); assert.match(a.text, /counts in \$/);
+  assert.equal(a.kept.table.cur, '$'); assert.equal(a.kept.table.costs.length, 1);
+});

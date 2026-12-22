@@ -77,3 +77,16 @@ test('a sentence starts a pile and climbs it; an ordinary sentence is not taken'
   assert.match(said(kept, 'how many essays are left', { ask: true, say: 'how many essays are left' }).words, /28 essays/);
   assert.match(said(kept, 'big climb 5 boxes', { say: start, text: '5 boxes' }).words, /5 boxes to go, no day given/);
 });
+
+test('a time, a stretch of days or a vague amount is never taken for the count', () => {
+  const a = app();
+  for (const said of ['1.5 thousand words by Friday', 'a few hundred emails', 'answer by 5 pm tomorrow', 'five or six essays', 'pack for my 7 day trip tomorrow', 'twenty twenty essays', '2 million emails']) assert.equal(heard(a, said), null, said);
+  for (const [said, total] of [['3k emails by Friday', 3000], ['two dozen essays', 24], ['by 9am Friday 31 essays', 31], ['chapter 3 read 40 pages', 40], ['I have 2 days to grade 31 essays', 31], ['a hundred and twenty emails', 120]]) assert.equal(heard(a, said)?.[0], total, said);
+  for (const said of ['十几篇作文', '几十封邮件', '两三百封邮件', '1.5万字', '周五前要改完三十多篇作文']) assert.equal(heard(a, said, 'zh'), null, said);
+  for (const [said, total] of [['一共31篇作文', 31], ['我要改一下31篇作文', 31], ['高三的31篇作文', 31], ['第3章要读40页', 40]]) assert.equal(heard(a, said, 'zh')?.[0], total, said);
+});
+
+test('long words still fit the first line', async () => {
+  const climb = { total: 9999, done: 0, unit: '长'.repeat(18), start: +new Date(2026, 11, 1), due: +new Date(2026, 11, 2) };
+  for (const lang of ['en', 'zh']) { const a = app({ lang, kept: { climb } }); await a.start(); assert.match(a.text, /9999/); }
+});

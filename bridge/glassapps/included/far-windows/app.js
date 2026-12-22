@@ -146,9 +146,15 @@ function apart(a, b) {
   }
   return row[b.length];
 }
+/** A place of the same name that is somewhere else: the app does not know it, so it takes no city. */
+const ELSEWHERE = /\b(?:london ontario|paris (?:texas|tennessee)|perth scotland|washington state|vancouver washington|melbourne florida|athens (?:georgia|ohio)|dublin (?:ohio|california)|rome (?:georgia|new york)|cairo illinois|moscow idaho)\b/;
 /** The city in what was said: the longest name in it, else a name heard one letter wrong. */
 function find(words) {
-  const said = tidy(words), padded = ` ${said} `;
+  let said = tidy(words);
+  if (ELSEWHERE.test(said)) return undefined;
+  // "London, not Paris": the one that is not wanted is taken out
+  for (const { n } of NAMES) said = /[a-z]/.test(n) ? ` ${said} `.replace(` not ${n} `, ' ').trim() : said.replace(`不是${n}`, ' ');
+  const padded = ` ${said} `;
   const exact = NAMES.filter(({ n }) => (/[a-z]/.test(n) ? padded.includes(` ${n} `) : said.includes(n))).sort((a, b) => b.n.length - a.n.length)[0];
   if (exact) return exact.c;
   const parts = said.split(' ').slice(0, 20);
