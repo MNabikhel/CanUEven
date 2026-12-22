@@ -65,11 +65,10 @@ function go(name, fromPage = false) {
   if (name === 'connectors') whenConnect();
   if (name === 'things') for (const fn of whenThings) fn();
 }
-/** Out of an app's screen, to all apps. */
+/** Out of an app's screen, to all apps. Where that screen was a step of its own, the browser takes it back, and the page
+ *  follows: going first would lose the keyboard from the card when the browser then takes its step. */
 function leaveApp() {
-  const stepped = Boolean(history.state?.app);
-  go('apps', true);
-  if (stepped) history.back();
+  if (history.state?.app) history.back(); else go('apps', true);
 }
 // a moment later: the browser first looks for an element by that name, and takes the keyboard off the page for it
 window.addEventListener('popstate', () => setTimeout(() => go(location.hash.slice(1) || 'home', true)));

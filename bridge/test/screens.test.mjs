@@ -423,7 +423,7 @@ async function ownScreen(run) {
     const pc = { apps: [], jobs: [], down: false, sent: [], builds: null };
     const get = async (name) => { if (pc.down) throw new Error('nothing answers'); return name === 'own-apps' ? { apps: [...pc.apps], jobs: [...pc.jobs], putAway: 0, builder: builderView({}, makeBuilder({}, { cloud: false })), ideas: [], connectors: [], has: [] } : { samples: {} }; };
     const own = makeOwnApps({ $, get, call() {}, say() {}, buildPage() {}, tryIt() {}, typedEnter: () => false, go: () => {}, play: () => {}, stop: () => {},
-      post: async (name, body) => { pc.sent.push(name); if (name === 'own-apps-build') pc.jobs = [{ id: 'push', name: body.request, request: body.request, state: 'building', began: Date.now() }]; return { id: 'push' }; } });
+      post: async (name, body) => { pc.sent.push(name); if (name === 'own-apps-change') return { id: pc.jobs[0]?.id ?? body.id }; if (name === 'own-apps-build') pc.jobs = [{ id: 'push', name: body.request, request: body.request, state: 'building', began: Date.now() }]; return { id: 'push' }; } });
     await run({ own, pc, $, words, act });
   } finally { globalThis.document = was; globalThis.Option = option; }
 }
@@ -450,6 +450,19 @@ test('a game for this computer that CanUEven was closed during is said to have s
   assert.equal(notes['app-note'], 'CanUEven was closed meanwhile, so the build stopped. Your wish is in the field again.');
 });
 
+test('a change that took a while is called Changed on the app\'s screen, with Undo, also when it made a new version', () => ownScreen(async ({ own, pc, $, words, act }) => {
+  const app = { id: 'push', name: 'Push-up Count', about: 'Counts', included: true, uses: [], allowed: [] };
+  pc.apps = [app]; await own.refresh(); own.show('push');
+  act('app-end', 'change').onclick();
+  const box = act('app-part', 'change-text'); box.value = 'bigger'; box.oninput();
+  pc.jobs = [{ id: 'push-2', name: 'Push-up Count', request: 'bigger', state: 'building', began: Date.now() }];
+  act('app-part', 'change-go').onclick();
+  for (let i = 0; i < 5; i++) await new Promise((r) => { setTimeout(r); });
+  await own.refresh();                                  // the screen has seen the job at work
+  pc.jobs = []; pc.apps = [app, { ...app, id: 'push-2', included: false, updated: 2 }]; await own.refresh();
+  assert.match(words($('app-part')), /Changed: bigger[\s\S]*Undo[\s\S]*Change it again/);
+}));
+
 test('a double click on the yes for Delete asks the computer once (computer-9)', () => ownScreen(async ({ own, pc, act }) => {
   pc.apps = [{ id: 'push', name: 'Push-up Count', about: 'Counts', uses: [], allowed: [], model: '' }];
   await own.refresh(); own.show('push'); act('app-end', 'delete').onclick();
@@ -457,6 +470,23 @@ test('a double click on the yes for Delete asks the computer once (computer-9)',
   await Promise.all([yes.onclick(), yes.onclick()]);
   assert.equal(pc.sent.filter((name) => name === 'own-apps-delete').length, 1);
 }));
+
+test('out of an app\'s screen the keyboard stays on the card, also when the browser then takes its own step back', async () => {
+  const code = read('panel.js'), from = code.indexOf('function go(name, fromPage = false)'), to = code.indexOf('/** In a narrow window', from);
+  const focused = [], steps = [], shown = [], hear = {}, location = { hash: '#app-pong' };
+  const el = (id) => ({ id, hidden: false, classList: { contains: () => false }, style: { setProperty() {} }, closest() { return this; }, querySelector: (what) => ({ focus: () => focused.push(what) }), setAttribute() {}, removeAttribute() {} });
+  const els = {}, $ = (id) => (els[id] ??= el(id)), history = { state: { app: 'pong' }, replaceState: (a, b, hash) => { location.hash = hash; }, pushState() {}, back: () => { location.hash = '#apps'; hear.popstate(); } };
+  const window = { scrollTo() {}, addEventListener: (name, fn) => { hear[name] = fn; } };
+  let open = 'pong';
+  const ownApps = { show: (id) => { shown.push(id); const was = open; open = id; return !id && Boolean(was); }, refresh() {} };
+  const run = new Function('$', 'ownApps', 'history', 'location', 'window', 'setTimeout', 'document', `const screens = ['home', 'apps'], openMenu = () => {}, forgetHomeKey = () => {}, drawUnsaved = () => {}, drawStopped = () => {}, refreshApps = () => {}; ${code.slice(from, to)}; return { go, leaveApp };`)($, ownApps, history, location, window, (fn) => steps.push(fn), { querySelectorAll: () => [] });
+  run.go('app-pong'); run.leaveApp();
+  assert.deepEqual(shown, ['pong'], 'nothing is drawn before the browser has taken its step: that step would take the keyboard off the card again');
+  for (const step of steps.splice(0)) step();
+  assert.deepEqual(shown, ['pong', '']);
+  assert.deepEqual(focused, [], 'the card has the keyboard: the heading does not take it');
+  assert.equal(location.hash, '#apps');
+});
 
 // ---- Home: one state at a time ----
 const inZh = wordsIn('zh', { ...screens.ZH, ...screens.HEARD, ...privacy }, screens.FORMS);

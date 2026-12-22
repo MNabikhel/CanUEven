@@ -346,7 +346,7 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
     const first = !loaded; loaded = true;
     ({ apps, jobs, ideas, connectors, putAway, has } = r);
     const j = jobs.find((x) => x.id === watching), a = apps.find((x) => x.id === watching), closed = out; out = false;
-    if (j) seen = { ...j, updated: seen?.updated };
+    if (j) seen = { ...j, change: seen?.change, updated: seen?.updated };     // a job does not say that it changes an app that is there
     const lost = watching && !j && (!a || (seen?.change && seen.updated !== undefined && a.updated === seen.updated));
     if (watching && a && !j && !lost && !(one && (one === from || one === a.id)) && !seen?.change) fresh = watching;        // finished while its own screen is not open
     drawModel(r.builder);
