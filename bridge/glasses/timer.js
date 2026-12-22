@@ -50,7 +50,7 @@ const big = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 export default {
   kind: 'timer',
   create({ now, open, isOpen, leave, tell, takeOver, waiting, voice = () => false }) {
-    let timers = [], nextId = 1, lang = 'en', before = null;   // before: as they were when one was last tapped
+    let timers = [], nextId = 1, lang = 'en', before = null, silenced = null;   // silenced: { t, when }, one that rang as something else took the display   // before: as they were when one was last tapped
     const ranOut = new Set();             // the numbers of those that were up: any other that is gone was taken away before
     let view = { at: 0, one: true };       // at: the id of the timer that is meant; one: shown by itself; pick: what the list is choosing for
     const w = () => inLanguage(WORDS, lang);
@@ -90,15 +90,15 @@ export default {
     const toggle = (t) => { if (t.pausedAt) goOn(t); else t.pausedAt = now(); };
     let asked = [];                        // the timers of the last request to start some, which can turn out to be misheard
     /** The timers a request means: by name, by length, or all of them. */
-    function meant({ name, length, order }) {
-      if (order) return timers.slice(order - 1, order);
-      if (length) return timers.filter((t) => t.seconds === length);
+    function meant({ name, length, order }, among = timers) {
+      if (order) return among.slice(order - 1, order);
+      if (length) return among.filter((t) => t.seconds === length);
       const plain = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(), wanted = plain(name ?? '');
-      if (!wanted) return timers;
-      const exact = timers.filter((t) => plain(t.label) === wanted);
+      if (!wanted) return among;
+      const exact = among.filter((t) => plain(t.label) === wanted);
       if (exact.length) return exact;
       // "egg" and "eggs", "pasta" and "the pasta water"
-      const near = timers.filter((t) => t.label && (plain(t.label).includes(wanted.replace(/s$/, '')) || wanted.includes(plain(t.label).replace(/s$/, ''))));
+      const near = among.filter((t) => t.label && (plain(t.label).includes(wanted.replace(/s$/, '')) || wanted.includes(plain(t.label).replace(/s$/, ''))));
       return near;
     }
 
@@ -120,6 +120,17 @@ export default {
           view = { at: made[0].id, one: timers.length === 1 || Boolean(made[0].at), first: Boolean(made[0].at) && !once.said };
           if (made[0].at) once.now();
           return open();
+        }
+        // The words that stop, lengthen or restart a timer are said over the one that rings, and holding to say
+        // them has already taken it off the display: they are for that one, not for another that runs.
+        const rang = silenced && now() - silenced.when < 60000 && !tool.all && ['stop', 'add', 'restart'].includes(tool.do) ? silenced.t : null;
+        silenced = null;
+        if (rang && meant(tool, [rang]).length) {
+          if (tool.do === 'stop') return tell(fill(t.timerOff, { n: nameOf(rang) }));
+          if (tool.do === 'add') rang.end = now();
+          rang.rang = 0;
+          timers.push(rang);
+          return DO[tool.do](rang, tool.seconds);
         }
         if (!timers.length) return tell(t.noTimer);
         if (tool.all) {
@@ -216,14 +227,14 @@ export default {
         if (view.one) { if (all.length > 1) view = { at: at().id, one: false }; else if (waiting() && !at().at) toggle(at()); } else view.at = all[Math.min(all.length - 1, all.indexOf(at()) + 1)].id;
       },
       close() { const up = ringing(); if (up) remove(up); else if (view.one && at()?.pausedAt && !waiting()) remove(at()); },
-      away() { const up = ringing(); if (up) remove(up); },
+      away() { const up = ringing(); if (up) { remove(up); silenced = { t: up, when: now() }; } },
       holds: () => Boolean(ringing()),
       keeps() {
         if (!timers.length) return '';
         const each = sorted().map((t) => `${clock(Math.max(0, left(t)))}${t.label ? ` (${t.label})` : ''}`).join(', ');
         return `${timers.length === 1 ? w().timer : `${fill(w().timers, { n: timers.length })}:`} ${each}`;
       },
-      forget() { timers = []; asked = []; ranOut.clear(); },
+      forget() { timers = []; asked = []; silenced = null; ranOut.clear(); },
       swipes: () => timers.some((t) => !t.rang),
       fromHome() { view = { at: sorted()[0].id, one: timers.length === 1 }; },
       note() {
