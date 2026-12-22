@@ -8,7 +8,8 @@ import { kindsOf } from './kinds.mjs';
 
 export const MAX_CODE = 100 * 1024;
 let api = '';
-const theApi = () => (api ||= fs.readFileSync(new URL('../glassapps/api.md', import.meta.url), 'utf8').trim());
+// Without the part about about.json: NAME, ABOUT and USES stand for it here
+const theApi = () => (api ||= fs.readFileSync(new URL('../glassapps/api.md', import.meta.url), 'utf8').replace(/\n## about\.json\n[^]*?(?=\n## )/, '').trim());
 
 const RULES = `You write small personal apps for smart glasses. The wearer said in one sentence what they want. You answer with a finished app that works the first time. They are not a developer and never see the code.
 
@@ -37,10 +38,10 @@ CANNOT: one sentence for the wearer, when the app would need something that is n
 
 - Draw. The main screen is a g.draw with one hero: the number, the ring, the line or the symbol that answers the wish at the first glance. A bare list of text is the last choice, never the first. g.show is for text that has to be read in full, such as an answer from g.ask, and for "nothing there" and errors.
 - Large filled areas look much brighter on the glasses than thin lines: draw a glass, a jar, a card or a moon as an outline, or fill it with 1 or 2. Keep 12 to 15 for lines, letters and small spots.
-- Lay a drawing out by numbers: the hero in the middle or on the left, two or three small things beside or under it, all of them between y 14 and y 250. A text of size s is about 0.5 * s wide for each letter, 1 * s for a Chinese character, and needs 1.3 * s of height. Give every text whose length you do not know (a title, a name, spoken words) room and lines, so that it cannot run into its neighbour. With lines, y is the middle of the whole block. Words on a filled shape need a clear difference in brightness: bright words on a fill of 1 to 3, or light: 0 (black) on a bright one. A list inside shapes, and false or null, is fine.
+- Lay a drawing out by numbers: the hero in the middle or on the left, two or three small things beside or under it, all of them between y 14 and y 250. A text of size s is about 0.5 * s wide for each small letter, 0.6 * s for a digit, 0.7 * s for a capital, 1 * s for a Chinese character, and needs 1.3 * s of height: "12:45" at size 60 is about 160 wide. Letters differ a little from device to device, so leave a tenth more, and set columns with a text for each cell, never with spaces. Give every text whose length you do not know (a title, a name, spoken words) room and lines, so that it cannot run into its neighbour. With lines, y is the middle of the whole block. Words on a filled shape need a clear difference in brightness: bright words on a fill of 1 to 3, or light: 0 (black) on a bright one. A list inside shapes is fine, and so is what "name && { ... }" leaves when there is no name.
 - Work the drawing out from the data (the end of the arc, the height of a bar) in one function that every touch calls.
 - start() shows the finished first screen at once from what the app knows. When it must wait for something, it first shows a line that says so, then the result.
-- Every touch the bottom line offers changes the screen, also at an end (the last item goes on to the first) and when nothing new was found (say so). A swipe the bottom line does not offer may do nothing. Only while the app waits for an answer it may ignore the touches it offers. A screen that is only looked at may say what it shows instead of a touch. The bottom line fits in 44 letters or 22 Chinese characters: name the most useful touches, and leave out the double tap, which the wearer knows. Do not offer a swipe where the body can be longer than one page: there it turns the page. Cut titles and spoken text to a line or two in lists, so a page stays a page.
+- Every touch the bottom line offers changes the screen, also at an end (the last item goes on to the first) and when nothing new was found (say so). Where a touch can do nothing, such as taking one back at 0 or adding one at the limit, leave it out of the bottom line there: a touch that is offered and does nothing counts as a fault, one that is not offered does not. A swipe the bottom line does not offer may do nothing. Only while the app waits for an answer it may ignore the touches it offers. A screen that is only looked at may say what it shows instead of a touch. The bottom line fits in 44 letters or 22 Chinese characters: name the most useful touches, and leave out the double tap, which the wearer knows. Do not offer a swipe where the body can be longer than one page: there it turns the page. Cut titles and spoken text to a line or two in lists, so a page stays a page.
 - Speaking is the only way to enter words or large numbers: g.listen, called from tap. It can answer '' or something misheard, so read numbers leniently ("twenty", "20 dollars", "about 20") and say what was understood. Small numbers and choices are quicker with swipes.
 - Keep with g.save what the wearer would be annoyed to lose, and save it when it changes, not when the app closes: there is no closing step.
 - Everything can fail or be empty: g.use and g.ask in try/catch with a sentence the wearer can act on, a screen for "nothing there", and a tap that tries again.
@@ -48,6 +49,7 @@ CANNOT: one sentence for the wearer, when the app would need something that is n
 - Read what a tool answers by its description. Where the description does not say what the answer looks like, accept both text and data, and check that what you read is really there: hand it to g.ask with the exact line format you want back, and read those lines leniently.
 - g.ask is for words: a summary, an idea, a translation. It does not know today's facts, the time or the wearer's things. Its answer comes from a small model: ask for one simple form, check it, and have a plain fallback. Never use it for arithmetic, dates or anything code can do.
 - Facts you write into the app yourself have to be right. When the wish needs variety (quotes, exercises, questions), write a good list into the code, at least fifteen unless the wish says how many, instead of asking g.ask each time.
+- A picture after a touch is sent at once. After that the glasses take one picture a second: a second g.draw within that second waits, and only the newest one is shown, so steps in between are lost. A short movement after a touch is welcome (water that rises, a book that settles): 2 to 4 pictures, one for each tick. Count the touch at once all the same, and let the next touch count too while it still moves.
 - tick() redraws what changed. It may look something up again every few minutes, never every second. It can run while start() still waits. The glasses make no sound: an app that times something says so on the screen in large words, such as "REST".
 - Times and dates from g.now(), which is the wearer's own clock and time zone, written the way the wearer reads them (g.lang), the same way on every screen. Leave out seconds unless the app counts seconds.
 - Only start, tap, up, down and tick are called by the glasses; other functions run when your code calls them. await stands only inside a function marked async.
@@ -101,9 +103,9 @@ export function firstMessage({ wish, lang = 'en', connected = [], current = null
   }
   return lines.join('\n');
 }
-/** What the trial run found, sent back to the model. */
-/** again: the same faults as in the try before. */
-export const fixMessage = (problems, again = false) => (again ? 'The last correction changed nothing about this, so the cause is somewhere else than where you looked. Go through the code step by step for the touches named here, and write that part in a new way.\n\n' : '') + `I ran the app with made-up touches and made-up answers. This went wrong:\n\n${problems.map((p) => `- ${p}`).join('\n')}\n\nFind the cause, correct it, and answer with the complete corrected app in the same form (NAME, ABOUT, USES, code).`;
+/** What the trial run found, sent back to the model. again: the same faults as in the try before. runs: the app works, so
+ *  the model may say that it finds no fault. */
+export const fixMessage = (problems, again = false, runs = false) => (again ? 'The last correction changed nothing about this, so the cause is somewhere else than where you looked. Go through the code step by step for the touches named here, and write that part in a new way.\n\n' : '') + `I ran the app with made-up touches and made-up answers. This went wrong:\n\n${problems.map((p) => `- ${p}`).join('\n')}\n\nFind the cause, correct it, and answer with the complete corrected app in the same form (NAME, ABOUT, USES, code).${runs ? '\n\nThe trial can be wrong. If you have gone through the code for what is named here and it does what it should, do not change it: answer with one line, NO FAULT: and the reason in one sentence.' : ''}`;
 
 const marks = (s) => s.trim().replace(/^[*\s]+/, '').replace(/[*]+$/, '').trim();
 /** Without what a model can fill pages with: more than two empty lines in a row. */
@@ -127,6 +129,7 @@ export function readReply(reply, { wish = '', known = null } = {}) {
   const lines = (code ? text.slice(0, block.at) : text).split('\n').filter((l) => l.length < 2000).map((l) => l.replace(/^[\s*#>-]+/, '').trim());
   const line = (name) => { const l = lines.find((x) => new RegExp(`^${name}[* ]*[:：]`, 'i').test(x) && /[^\s*:：]/.test(x.slice(name.length))); return l ? marks(l.slice(l.search(/[:：]/) + 1)) : ''; };
   if (!code) {
+    if (line('NO FAULT')) return { fine: true, problem: 'It does not run as it is, so there is a fault. Answer with the complete corrected app.' };
     if (line('CANNOT')) return { cannot: oneLine(line('CANNOT'), 300) };
     if (line('QUESTION')) return { question: oneLine(line('QUESTION'), 200) };
     return { problem: 'Your answer held no code block with app({ ... }). Answer in the form that was asked for: NAME, ABOUT, USES and one ```js block.' };
