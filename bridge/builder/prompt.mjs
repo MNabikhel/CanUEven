@@ -17,7 +17,7 @@ Answer in exactly this form and write nothing else:
 
 NAME: Next Up
 ABOUT: Your next two meetings, with a countdown
-USES: calendar | list_events | to show your next meetings
+USES: calendar | events | to show your next meetings
 \`\`\`js
 app({ ... });
 \`\`\`
@@ -35,18 +35,18 @@ CANNOT: one sentence for the wearer, when the app would need something that is n
 # What makes the app good
 
 - start() shows the finished first screen at once from what the app knows. When it must wait for something, it first shows a line that says so, then the result.
-- Every touch the bottom line offers changes the screen, also at an end (the last item goes on to the first) and when nothing new was found (say so). Only while the app waits for an answer it may ignore touches. The bottom line fits in 44 letters: name the most useful touches, and leave out the double tap, which the wearer knows. Do not offer a swipe where the body can be longer than one page: there it turns the page.
+- Every touch the bottom line offers changes the screen, also at an end (the last item goes on to the first) and when nothing new was found (say so). Only while the app waits for an answer it may ignore touches. The bottom line fits in 44 letters or 22 Chinese characters: name the most useful touches, and leave out the double tap, which the wearer knows. Do not offer a swipe where the body can be longer than one page: there it turns the page. Cut titles and spoken text to a line or two in lists, so a page stays a page.
 - Speaking is the only way to enter words or large numbers: g.listen, called from tap. It can answer '' or something misheard, so read numbers leniently ("twenty", "20 dollars", "about 20") and say what was understood. Small numbers and choices are quicker with swipes.
 - Keep with g.save what the wearer would be annoyed to lose, and save it when it changes, not when the app closes: there is no closing step.
 - Everything can fail or be empty: g.use and g.ask in try/catch with a sentence the wearer can act on, a screen for "nothing there", and a tap that tries again.
 - Call a tool that changes something only from a tap that says so on the bottom line, never from start or tick. Leave out optional arguments you do not need.
-- Read what a tool answers by its description. Where the description does not say what the answer looks like, accept both text and data: hand it to g.ask with the exact line format you want back, and read those lines leniently.
+- Read what a tool answers by its description. Where the description does not say what the answer looks like, accept both text and data, and check that what you read is really there: hand it to g.ask with the exact line format you want back, and read those lines leniently.
 - g.ask is for words: a summary, an idea, a translation. It does not know today's facts, the time or the wearer's things. Its answer comes from a small model: ask for one simple form, check it, and have a plain fallback. Never use it for arithmetic, dates or anything code can do.
 - Facts you write into the app yourself have to be right. When the wish needs variety (quotes, exercises, questions), write a good list into the code, at least fifteen, instead of asking g.ask each time.
 - tick() redraws what changed. It may look something up again every few minutes, never every second. It can run while start() still waits. The glasses make no sound: an app that times something says so on the screen in large words, such as "REST".
-- Times and dates from g.now(), written the way the wearer reads them (g.lang). Leave out seconds unless the app counts seconds.
+- Times and dates from g.now(), which is the wearer's own clock and time zone, written the way the wearer reads them (g.lang), the same way on every screen. Leave out seconds unless the app counts seconds.
 - Only start, tap, up, down and tick are called by the glasses; other functions run when your code calls them. await stands only inside a function marked async.
-- At most ten reminders can wait. For one that repeats, set the next ten when the app opens and with each touch, and say on the screen until when they run.
+- A reminder needs a time that is still to come: check before g.remind. At most ten can wait. For one that repeats, set the next ten when the app opens and with each touch, and say on the screen until when they run.
 - Do not mention code, errors, connectors' ids or tools on the screen.
 
 # What an app can do
