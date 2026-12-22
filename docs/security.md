@@ -79,6 +79,11 @@ Each of these is checked by an automated test (`npm test` in `bridge`).
   user account), and you can see and delete them on My things. Kept things and talks are
   never sent to a model, and none of it is in the log. While Work IQ is on, neither an answer
   nor cards made on the glasses can be kept.
+- **Papers you add are read on your computer only.** Under My things you can add your own files
+  for "Ask my papers". Their text is kept, not the file, until you delete it there; only the
+  computer itself can add, list or delete papers. The glasses get the sentences that answer a
+  question. A passage is given to a model only when that model runs on this same computer,
+  never to a cloud service or a model on another computer.
 - **API keys stay put.** A cloud API key is saved only in `bridge/.env` on the computer
   (on a Mac or Linux, readable only by your user account). The app never shows it
   again, only its last four characters. It is never sent to the phone and never written
@@ -119,6 +124,15 @@ Each of these is checked by an automated test (`npm test` in `bridge`).
   goes to your speech-to-text in pieces of a few seconds and is written nowhere. The words are
   compared with your talk on the phone and forgotten; no model gets them. It hears the people
   near you too: tell them.
+- **Captions and listening along hear the people around you, and only after your tap.** Each
+  starts with a tap on a screen that says to ask the others first. The top line says "MIC ON"
+  while the microphone is on: 30 minutes at most, and five without speech. A double tap, leaving
+  the app or taking the glasses off switches it off. Captions send the parts with speech to your
+  speech-to-text; the phone holds the text of the last ten minutes. Listening along sends nothing
+  until you tap; until then the phone holds only the last 60 seconds of sound, in memory.
+  CanUEven writes none of it to disk or to its log, and what others say never goes to a cloud
+  model or a speech service on the internet. After a tap on "what did I miss?" your own model
+  gets the text, and LM Studio keeps requests in its own log files.
 - **Limits.** The recording of a question stops after 30 seconds (the bridge refuses longer
   ones), uploads
   over 2 MB are refused, and a question whose phone has gone away is cancelled at the
@@ -165,7 +179,7 @@ stand-ins for LM Studio and speech.
   downloaded parts, and the replaced files are put back if anything fails. Only the
   app's own screen on the computer itself can start a check or a download.
 - **What you kept, if someone has the bridge key.** Whoever holds the key can ask for what you
-  kept and open your talks, as they can ask any question. On plain Wi-Fi these travel
+  kept, open your talks and ask about your papers, as they can ask any question. On plain Wi-Fi these travel
   unencrypted, like every answer. The files are not encrypted on the disk: that is the job of
   the computer's own disk encryption, and a backup can still hold what you deleted.
 - **What a built app does inside its box.** The box stops an app from reaching anything

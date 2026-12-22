@@ -75,7 +75,7 @@ Nobody has tried this with a real account, a real model, real glasses, or on a M
 - Two readers who did not write the code, one for security only. What they found and what was done is below.
 - The screen in Chromium, with made-up services: a wrong address, a pasted one, a second paste while the first was being
   read, a sign-in, what it can do, rename, disconnect; light, dark, and 380 pixels wide.
-- Even's simulator, with a computer voice: tomorrow, tomorrow morning, next week with scrolling, a wish to change the calendar,
+- Even's simulator, with a computer voice: tomorrow, tomorrow morning, next week with scrolling,
   the to-do list, adding to it with a tap and refusing with a double tap, and a long "Do this?" over several pages. What was
   sent after the tap was what had been shown.
 
@@ -85,6 +85,8 @@ Nobody has tried this with a real account, a real model, real glasses, or on a M
   read, on 22 December 2026. The steps on the screen can differ from what a person sees there. How soon a change in a calendar
   shows at its private address was not found out; it can be hours.
 - How well a real small model picks the right tool. The stand-in model always answers what the check needs.
+- By voice, a wish to change the calendar: the computer voice was misheard ("and I'm meeting with Bob"), so that
+  answer was tried in the checks only.
 - Mandarin by voice, the program form with a real MCP program, and opening the sign-in from CanUEven's own window.
 
 **Steps to connect a calendar**, counted from the public help pages: Google about 5 clicks and a paste, Outlook.com about 7,
