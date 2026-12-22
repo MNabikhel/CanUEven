@@ -189,7 +189,7 @@ function unwrap(text) {
   return { body: s.trim(), app, name };
 }
 
-const ZH_APP = '(?:眼镜(?:上的?|上用的?)?)?(?:小)?(?:应用程序|应用程式|应用|小程序|小程式|程序|程式|小工具|工具|app)', ZH_ADJ = '(?:很?简单的?|小小的?|小的?|新的?)*';
+const ZH_APP = '(?:眼镜(?:上的?|上用的?)?)?(?:小)?(?:应用程序|应用程式|应用|小程序|小程式|程序|程式|小工具|工具|app)', ZH_ADJ = '(?:很?简单的?|小的?|新的?){0,4}';
 const ZH_ASK = '(?:请你?|麻烦你?|帮我们?|给我们?|帮忙|你?能不能|你?可不可以|你?可以|你能|我想要|我想|我要|我需要|想要|需要)*', ZH_MAKE = '(?:做出?|创建|建立|生成|写|制作|开发|弄|来)(?:一下)?';
 const ZH_ONE = `(?:${ZH_ASK}(?:${ZH_MAKE})?(?:一个|一款|个)|${ZH_ASK}${ZH_MAKE}(?=${ZH_ADJ}${ZH_APP}))${ZH_ADJ}`;
 const ZH_AFTER = rx(`[,.;]${ZH_ONE}(?:${ZH_APP}|计时器)(?:给我|吧)?$`), ZH_COUNTED = rx(`[,.;]${ZH_ONE}(?:倒计时|倒数日?)$`), ZH_BEFORE = rx(`^${ZH_ONE}`), ZH_NOUN = rx(`(?:的)?${ZH_ADJ}${ZH_APP}`), ZH_LEAD = rx(`^[,:]?${ZH_ASK}(?:能|会|用来|让我|它)?(?:能|可以)?`);
@@ -289,17 +289,17 @@ function zhCount(body, lang, name) {
 
 // ---- rounds ----
 const WORK = '(?:work(?:ing)?(?: ?out)?|exercis(?:e|ing)|on|effort|training|activity)\\b', REST = '(?:rest(?:ing)?|off|breaks?|pauses?|recover(?:y|ing)?)\\b';
-const ROUND = '(?:rounds?|sets?|intervals?|times|cycles?|repeats|repetitions|x)(?![\\p{L}])';
+const ROUND = '(?:rounds?|sets?|intervals?|times|cycles?|repeats|repetitions|x)(?![a-z])';
 const EN_ROUNDS = {
   steps: [
-    ['rounds', rx(`(${NUM}) ?${ROUND}(?: in total| altogether)?`, 'iuy')], ['adjective', rx(`(${NUM}) (${DUR}) rounds?\\b`, 'iuy')],
-    ['work', rx(`(${DUR})(?: of)? ${WORK}`, 'iuy')], ['rest', rx(`(${DUR})(?: of)? ${REST}`, 'iuy')],
-    ['work', rx(`${WORK}(?: time)?(?: for| of| is| to|:| =)? ?(${DUR})`, 'iuy')], ['rest', rx(`${REST}(?: time)?(?: for| of| is| to|:| =)? ?(${DUR})`, 'iuy')],
-    ['noRest', /(?:no|without(?: any)?|zero) (?:rest|breaks?|pauses?)\b/iuy],
-    ['workBare', rx(`(${NUM}) ${WORK}`, 'iuy')], ['restBare', rx(`(${NUM}) ${REST}`, 'iuy')], ['workBare', rx(`${WORK} (${NUM})`, 'iuy')], ['restBare', rx(`${REST} (${NUM})`, 'iuy')],
-    ['bare', rx(`(${DUR})(?: each\\b| per round\\b)?`, 'iuy')],
-    ['kind', /(?:(?:interval|hiit|tabata|circuit|fitness|gym|exercise|round)\b ?)*(?:(boxing|workout|training) )?(?:interval |round )?(?:timer|training|workout|session)\b/iuy],
-    ['skip', /(?:in between|between(?: (?:the rounds|each round|rounds|them|each|sets|the sets))?|after (?:each|every)(?: (?:round|one|set))?|(?:each|every|per) (?:round|set)|(?:followed|separated) by|alternating(?: between)?|alternates?|(?:an?|the|and|with|of|for|then|that|which|does|do|has|times|each|in total|altogether)(?![\p{L}])|[,.;:])/iuy],
+    ['rounds', rx(`(${NUM}) ?${ROUND}(?: in total| altogether)?`, 'iy')], ['adjective', rx(`(${NUM}) (${DUR}) rounds?\\b`, 'iy')],
+    ['work', rx(`(${DUR})(?: of)? ${WORK}`, 'iy')], ['rest', rx(`(${DUR})(?: of)? ${REST}`, 'iy')],
+    ['work', rx(`${WORK}(?: time)?(?: for| of| is| to|:| =)? ?(${DUR})`, 'iy')], ['rest', rx(`${REST}(?: time)?(?: for| of| is| to|:| =)? ?(${DUR})`, 'iy')],
+    ['noRest', /(?:no|without(?: any)?|zero) (?:rest|breaks?|pauses?)\b/iy],
+    ['workBare', rx(`(${NUM}) ${WORK}`, 'iy')], ['restBare', rx(`(${NUM}) ${REST}`, 'iy')], ['workBare', rx(`${WORK} (${NUM})`, 'iy')], ['restBare', rx(`${REST} (${NUM})`, 'iy')],
+    ['bare', rx(`(${DUR})(?: each\\b| per round\\b)?`, 'iy')],
+    ['kind', /(?:(?:interval|hiit|tabata|circuit|fitness|gym|exercise|round)\b ?)*(?:(boxing|workout|training) )?(?:interval |round )?(?:timer|training|workout|session)\b/iy],
+    ['skip', /(?:in between|between(?: (?:the rounds|each round|rounds|them|each|sets|the sets))?|after (?:each|every)(?: (?:round|one|set))?|(?:each|every|per) (?:round|set)|(?:followed|separated) by|alternating(?: between)?|alternates?|(?:an?|the|and|with|of|for|then|that|which|does|do|has|times|each|in total|altogether)(?![a-z])|[,.;:])/iy],
   ], seconds: secondsOf, number: numberOf,
 };
 const ZH_WORK = '(?:练习|训练|运动|锻炼|工作|动作|练|做|动)', ZH_REST = '(?:休息|歇|停)', ZH_TO = '(?:时间)?(?:改成|改为|换成|变成|改到|设为|是|为|:)?', ZH_ROUND = '(?:组|轮|个?回合|遍|次)';
@@ -380,7 +380,8 @@ const DATE = `(?:${MONTH} (?:the )?${DAY_NO}(?:,? \\d{4}(?!\\d))?|(?:the )?${DAY
 const ZH_DATE = `(?:(?:\\d{4}年|今年|明年|后年)?${ZN}月${ZN}(?:日|号)?|\\d{4}-\\d{1,2}-\\d{1,2})`;
 const FEASTS = [[/^(?:christmas(?: day)?|xmas)$/i, 12, 25], [/^christmas eve$/i, 12, 24], [/^boxing day$/i, 12, 26], [/^new year'?s eve$/i, 12, 31], [/^new year(?:'?s)?(?: day)?$/i, 1, 1], [/^halloween$/i, 10, 31], [/^valentine'?s?(?: day)?$/i, 2, 14], [/^st\.? patrick'?s day$/i, 3, 17],
   [/^圣诞节?$/u, 12, 25], [/^平安夜$/u, 12, 24], [/^元旦节?$/u, 1, 1], [/^国庆节?$/u, 10, 1], [/^情人节$/u, 2, 14], [/^万圣节$/u, 10, 31], [/^(?:劳动节|五一)$/u, 5, 1], [/^(?:儿童节|六一)$/u, 6, 1], [/^妇女节$/u, 3, 8]];
-const feastOf = (name) => FEASTS.find(([is]) => is.test(simple(name)));
+// 國慶節 and 兒童節 are other days in Taiwan and in Hong Kong: in traditional characters they need their date
+const feastOf = (name) => (/國慶|兒童節/u.test(name) ? undefined : FEASTS.find(([is]) => is.test(simple(name))));
 const YEARLY = /\b(?:birthday|anniversary)\b|生日|周年|纪念日/iu;
 const real = (y, m, d) => { const t = new Date(y, m - 1, d, 12); t.setFullYear(y); return t.getMonth() === m - 1 && t.getDate() === d; };
 /** The day as it is meant: { year, month, day }, the next one from today on; null when there is no such day. */
@@ -649,7 +650,7 @@ export function appOf(made, lang = 'en') {
 
 const KEPT = {
   count: "{ v: 1, day: 'YYYY-MM-DD', n, past: { 'YYYY-MM-DD': n } }: the count of that day, and those of the six days before",
-  rounds: '{ v: 1, began, paused }, times in milliseconds: when the running rounds began and when they were paused',
+  rounds: '{ v: 1, began, paused, of: [work, rest, rounds] }: when the rounds began and when they were paused, in milliseconds (0: not), and the lengths in seconds they were begun with',
   daily: "{ v: 1, day: 'YYYY-MM-DD', done: [texts] }: the lines ticked on that day, by their text",
   picker: '{ v: 1, last: [texts] }: the last three results',
 };

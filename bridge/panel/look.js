@@ -8,7 +8,7 @@ import { pageLanguage, inPlace } from '../glasses/language.js';
 import { inWords } from './words.js';
 import { twelve } from '../glasses/text.js';
 
-const HOME = 'The answer appears here.';
+const HOME = { en: 'The answer appears here.', zh: '回答会显示在这里。', 'zh-Hant': '回答會顯示在這裡。' };
 // It needs a microphone and a phone to hold out, and this screen has neither.
 const ELSEWHERE = {
   en: 'The interpreter works on the glasses, and on the page that opens on your phone. Ask for it there. Here you can try one sentence: "How do I say in Spanish: where is the station?"',
@@ -83,9 +83,14 @@ export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, 
 
   // ---- the tools ----
   // The box with nothing open: what runs on behind it, such as a timer, and how long it has left.
-  let home = HOME;                                              // as it was drawn last
+  let empty = HOME[pageLanguage()] ?? HOME.en, home = empty;                                              // as it was drawn last
   const atHome = () => $('lens').textContent === home;
-  const drawHome = () => { home = [tools.note, HOME].filter(Boolean).join('\n\n'); draw(home); };
+  const drawHome = () => { home = [tools.note, empty].filter(Boolean).join('\n\n'); draw(home); };
+  globalThis.addEventListener?.('page-language', () => {
+    const was = atHome() && !tools.open;
+    empty = HOME[pageLanguage()] ?? HOME.en;
+    if (was) drawHome();
+  });
   // What the box under the picture does: it asks, or answers an app that waits for words.
   let answers = false;
   const box = () => {
@@ -117,7 +122,7 @@ export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, 
   for (const what of ['up', 'tap', 'down', 'close']) $(`t-${what}`).onclick = () => { tools[what](); buttons(); };
   setInterval(() => {
     const was = tools.open;
-    if (!was && atHome() && home !== HOME) drawHome();
+    if (!was && atHome() && home !== empty) drawHome();
     tools.tick(); buttons();
     if (tools.open !== was && $('try').hidden) $('try-news').hidden = false;   // it rang while another screen was open
     if (!$('try').hidden) $('try-news').hidden = true;

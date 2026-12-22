@@ -15,7 +15,7 @@ export function wordsIn(lang, list, forms = {}) {
     if (Object.hasOwn(list, key)) return list[key];
     const day = DAY.exec(key);
     if (day) return `${day[3]}年${MONTHS.indexOf(day[1]) + 1}月${day[2]}日`;
-    for (const [shape, zh] of shapes) { const m = shape.exec(key); if (m) return fill(zh, Object.fromEntries(Object.entries(m.groups).map(([k, v]) => [k, chinese(v) ?? v]))); }
+    for (const [shape, zh] of shapes) { const m = shape.exec(key); if (m) return fill(zh, Object.fromEntries(Object.entries(m.groups ?? {}).map(([k, v]) => [k, chinese(v) ?? v]))); }
     return null;
   };
   return (text, values = {}) => {

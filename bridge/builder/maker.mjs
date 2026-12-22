@@ -32,7 +32,7 @@ const fail = (message, status = 400) => Object.assign(new Error(message), { stat
 const RAN_OUT = 'The model ran out of room before the app was finished. Ask for something simpler, or choose another model to build apps.';
 const DECLINED = 'The model declined to build this. Say it in other words, or choose another model to build apps.';
 const NOT_RUNNING = { en: 'The model could not get this app to work. Say it in other words, or ask for something simpler.', zh: '模型没能让这个应用运行起来。请换个说法，或者要一个简单一点的。', 'zh-Hant': '模型沒能讓這個應用運作起來。請換個說法，或者要一個簡單一點的。' };
-const TOO_SMALL = { en: 'The model on your computer is too small for this app. On the computer, open Apps and choose a stronger model.', zh: '你电脑上的模型太小，做不出这个应用。请在电脑上打开 Apps，选一个更强的模型。', 'zh-Hant': '你電腦上的模型太小，做不出這個應用。請在電腦上打開 Apps，選一個更強的模型。' };
+const TOO_SMALL = { en: 'The model on your computer is too small for this app. On the computer, open Apps and choose a stronger model.', zh: '你电脑上的模型太小，做不出这个应用。请在电脑上打开“应用”，选一个更强的模型。', 'zh-Hant': '你電腦上的模型太小，做不出這個應用。請在電腦上打開「應用」，選一個更強的模型。' };
 const OPEN_QUESTION = { en: 'What should the app do?', zh: '这个应用要做什么？', 'zh-Hant': '這個應用要做什麼？' };
 
 // said at once, on the glasses and on the computer

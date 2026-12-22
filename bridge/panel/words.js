@@ -1,6 +1,6 @@
 // The screens Apps and What to say in Chinese. The English words stand where they are used, in panel.html, panel.js and
 // panel/builder.js; here each has its Chinese ones. {n} is filled in. screens.test.mjs sees that nothing on those
-// two is missing here. The other screens of the computer are in English.
+// two is missing here. The words of the other screens are in screens.js and settings-words.js.
 import { wordsIn } from '../glasses/language.js';
 
 const LM_OFF = "LM Studio's server isn't answering on the computer. Press Start LM Studio's server on CanUEven's Home screen, or open LM Studio and switch the server on in its Developer tab.";
@@ -24,14 +24,14 @@ export const ZH = {
   'Use Claude or GPT': '使用 Claude 或 GPT',
   'Ideas to start from': '可以从这些想法开始',
   'More ideas': '更多想法',
-  'This one needs your calendar and your to-do list. Connect both first, under Connectors.': '这个需要你的日历和待办清单。请先在 Connectors 里连接这两个。',
-  'This one needs your calendar. Connect it first, under Connectors.': '这个需要你的日历。请先在 Connectors 里连接。', 'This one needs your to-do list. Connect it first, under Connectors.': '这个需要你的待办清单。请先在 Connectors 里连接。',
+  'This one needs your calendar and your to-do list. Connect both first, under Connectors.': '这个需要你的日历和待办清单。请先在“连接”里连接这两个。',
+  'This one needs your calendar. Connect it first, under Connectors.': '这个需要你的日历。请先在“连接”里连接。', 'This one needs your to-do list. Connect it first, under Connectors.': '这个需要你的待办清单。请先在“连接”里连接。',
   'Made by you': '你做的', 'Came with CanUEven': 'CanUEven 自带的', 'With friends, and for fun': '和朋友一起玩',
   'Bring back the ones you put away': '找回收起来的应用', 'They are back.': '已经找回来了。',
   'Games and apps for this computer': '在这台电脑上用的游戏和应用',
   'For games that move, drawing, and anything that needs a keyboard or a big screen.': '适合会动的游戏、画图，以及需要键盘或大屏幕的应用。',
   'Nothing has been built yet.': '还没有做过。',
-  'What you wrote here before is still in the field, so nothing is being built yet. Your new wish is still on Home.': '这里还有你之前写的内容，所以还没有开始制作。你的新想法还留在 Home 页。',
+  'What you wrote here before is still in the field, so nothing is being built yet. Your new wish is still on Home.': '这里还有你之前写的内容，所以还没有开始制作。你的新想法还留在“主页”页。',
   'Your own description is still here, so the example was not filled in.': '这里还有你自己写的内容，所以没有换成别的。',
   // an app that is being made
   'This one moves or needs a bigger screen, so it is being built for this computer: under "Games and apps for this computer", below. It opens here when it is done.': '这个应用会动，或者需要更大的屏幕，所以正在为这台电脑制作，见下面的“在这台电脑上用的游戏和应用”。做好后会在这里打开。',
@@ -81,7 +81,7 @@ export const ZH = {
   'Your questions': '你的提问', 'The model that answers your questions does not change. If that is LM Studio on this computer, your questions stay on this computer.': '回答问题的模型不变。如果用的是这台电脑上的 LM Studio，你的提问就留在这台电脑上。',
   'What the company keeps': '公司会保留什么', 'Anthropic and OpenAI both say they delete what an API account sends within about 30 days, with some exceptions, such as when the law requires them to keep it.': 'Anthropic 和 OpenAI 都表示，会在大约 30 天内删除 API 账户发送的内容，但有例外，例如法律要求保留时。',
   'Or keep it all here': '也可以全部留在这里', 'The model in LM Studio builds apps too, at no charge. It is slower on most computers, and simple apps work best.': 'LM Studio 里的模型也能制作应用，不收费。在大多数电脑上会慢一些，适合简单的应用。',
-  'The model that builds': '制作应用的模型', 'The model that answers my questions': '回答我提问的模型', 'Whatever is chosen in Settings.': '在 Settings 里选的那个。',
+  'The model that builds': '制作应用的模型', 'The model that answers my questions': '回答我提问的模型', 'Whatever is chosen in Settings.': '在“设置”里选的那个。',
   'LM Studio on this computer': '这台电脑上的 LM Studio', 'Private and at no charge. Best for simple apps.': '私密，不收费。适合简单的应用。',
   'One of the strongest models. Needs your own Anthropic API key.': '最强的模型之一。需要你自己的 Anthropic API 密钥。', 'One of the strongest models. Needs your own OpenAI API key.': '最强的模型之一。需要你自己的 OpenAI API 密钥。',
   'API key': 'API 密钥', Model: '模型', "The model's name": '模型的名称', Save: '保存', 'Saving...': '正在保存……',
@@ -95,24 +95,24 @@ export const ZH = {
   'The model ran out of room before the app was finished. Ask for something simpler, or choose another model to build apps.': '应用还没写完，模型就没有空间了。请要求简单一点，或者选择别的模型来制作。', 'The model declined to build this. Say it in other words, or choose another model to build apps.': '模型不愿意做这个。请换个说法，或者选择别的模型来制作。', 'The model could not get this app to work. Say it in other words, or ask for something simpler.': '模型没能让这个应用运行起来。请换个说法，或者要求简单一点。',
   'That question is not open any more.': '这个问题已经结束了。', 'That app is not here any more.': '这个应用已经不在了。', 'The model took too long to answer.': '模型太久没有回答。',
   [LM_OFF]: '电脑上的 LM Studio 服务器没有回应。请启动它的服务器：可以在 CanUEven 里按启动按钮，也可以打开 LM Studio，在 Developer 页里打开服务器。',
-  "Couldn't find LM Studio on this computer. Install it from lmstudio.ai and open it once. Open LM Studio, go to the Developer tab and switch the server on. Or use OpenAI or Anthropic with your own key: choose it in Settings.": '这台电脑上没有找到 LM Studio。请从 lmstudio.ai 下载安装，打开一次，然后在 Developer 页里打开服务器。也可以用你自己的密钥使用 OpenAI 或 Anthropic：在 Settings 里选择。',
+  "Couldn't find LM Studio on this computer. Install it from lmstudio.ai and open it once. Open LM Studio, go to the Developer tab and switch the server on. Or use OpenAI or Anthropic with your own key: choose it in Settings.": '这台电脑上没有找到 LM Studio。请从 lmstudio.ai 下载安装，打开一次，然后在 Developer 页里打开服务器。也可以用你自己的密钥使用 OpenAI 或 Anthropic：在“设置”里选择。',
   'Paste your Anthropic API key first.': '请先粘贴你的 Anthropic API 密钥。', 'Paste your OpenAI API key first.': '请先粘贴你的 OpenAI API 密钥。',
   'Tick the box to confirm that descriptions of apps and their code may be sent to Anthropic.': '请勾选方框，确认可以把应用的描述和代码发送给 Anthropic。', 'Tick the box to confirm that descriptions of apps and their code may be sent to OpenAI.': '请勾选方框，确认可以把应用的描述和代码发送给 OpenAI。',
   'Anthropic did not accept the API key. Check it in the settings.': 'Anthropic 没有接受这个 API 密钥。请检查一下。', 'OpenAI did not accept the API key. Check it in the settings.': 'OpenAI 没有接受这个 API 密钥。请检查一下。',
   'Work IQ is on, so nothing is sent to Anthropic. Apps are built by LM Studio on this computer until Work IQ is switched off.': 'Work IQ 开着，所以什么都不会发送给 Anthropic。关闭 Work IQ 之前，由这台电脑上的 LM Studio 制作应用。', 'Work IQ is on, so nothing is sent to OpenAI. Apps are built by LM Studio on this computer until Work IQ is switched off.': 'Work IQ 开着，所以什么都不会发送给 OpenAI。关闭 Work IQ 之前，由这台电脑上的 LM Studio 制作应用。',
   'CanUEven has stopped. Double-click the start file again and leave its window open.': 'CanUEven 已经停止。请再次双击启动文件，并让它的窗口一直开着。',
-  'This app was made or changed while Work IQ was on, or it is not known whether it was. Its words and code are not sent to a cloud service, so only a model on this computer can change it. To do that, open the screen Apps on the computer, press Change beside "Built by", and choose LM Studio.': '这个应用是在 Work IQ 开着时制作或修改的，或者不清楚是不是。它的文字和代码不会发送给云端服务，所以只有这台电脑上的模型可以修改它。请在电脑上打开 Apps页面，按“制作者”旁边的“修改”，再选择 LM Studio。',
+  'This app was made or changed while Work IQ was on, or it is not known whether it was. Its words and code are not sent to a cloud service, so only a model on this computer can change it. To do that, open the screen Apps on the computer, press Change beside "Built by", and choose LM Studio.': '这个应用是在 Work IQ 开着时制作或修改的，或者不清楚是不是。它的文字和代码不会发送给云端服务，所以只有这台电脑上的模型可以修改它。请在电脑上打开“应用”页面，按“制作者”旁边的“修改”，再选择 LM Studio。',
   'This app has not stopped with a mistake.': '这个应用没有出错。', 'There is no undone change to put back.': '没有可以恢复的修改。', 'There is no earlier version to go back to.': '没有更早的版本可以恢复。',
   "The model's reply was not an app. Try again, or use a model that is better at writing code.": '模型写的不是应用。请再试一次，或者换一个更会写代码的模型。', 'The app the model wrote is too big to keep.': '模型写的应用太大，无法保存。',
   'The model stopped before the app was finished. Ask for something simpler, or give the model more room: raise its context length in LM Studio.': '应用还没写完，模型就停下了。请要求简单一点，或者在 LM Studio 里调大模型的上下文长度。', 'The model stopped before the app was finished. Ask for something simpler.': '应用还没写完，模型就停下了。请要求简单一点。',
-  'LM Studio has no chat model yet. Home offers to download one; any chat model from LM Studio works too.': 'LM Studio 里还没有聊天模型。可以在 Home 页下载一个，也可以用 LM Studio 里的任何聊天模型。',
+  'LM Studio has no chat model yet. Home offers to download one; any chat model from LM Studio works too.': 'LM Studio 里还没有聊天模型。可以在“主页”页下载一个，也可以用 LM Studio 里的任何聊天模型。',
   '.': '。',
 };
 
 /** Whole sentences that the computer sends with something already in them. */
 export const FORMS = {
   "Can't reach {c}. Check this PC's internet connection.": '连不上 {c}。请检查这台电脑的网络连接。', '{c} took too long to answer.': '{c} 太久没有回答。', '{c} is busy right now. Try again in a minute.': '{c} 现在很忙。请一分钟后再试。', '{c} had a problem answering. Try again in a minute.': '{c} 回答时出了问题。请一分钟后再试。',
-  'The {c} account is out of credit. Add credit at {d}, or choose LM Studio in Settings.': '{c} 账户的余额用完了。请在 {d} 充值，或者在 Settings 里选择 LM Studio。', 'LM Studio no longer has the model chosen in Settings ({m}). Choose another one in Settings.': 'LM Studio 里已经没有在 Settings 选的模型（{m}）。请在 Settings 里另选一个。',
+  'The {c} account is out of credit. Add credit at {d}, or choose LM Studio in Settings.': '{c} 账户的余额用完了。请在 {d} 充值，或者在“设置”里选择 LM Studio。', 'LM Studio no longer has the model chosen in Settings ({m}). Choose another one in Settings.': 'LM Studio 里已经没有在“设置”选的模型（{m}）。请在“设置”里另选一个。',
   '{a} to {b} cents': '{a} 到 {b} 美分', 'about {a} cents': '约 {a} 美分', 'about ${a}': '约 ${a}', 'less than 1 cent': '不到 1 美分',
   'Roughly {cost} for each app and each change. The company charges your own API account.': '每做一个应用、每改一次，大约 {cost}，由该公司从你自己的 API 账户收取。',
   '{a} with {m}, {b} with {n}, by the prices of {day}. A ChatGPT or Claude subscription does not cover it.': '用 {m} 大约 {a}，用 {n} 大约 {b}，按 {day} 的价格计算。ChatGPT 或 Claude 的订阅不包括这项费用。',

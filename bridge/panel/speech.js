@@ -1,9 +1,8 @@
-// "My words" on the screen My things: names and words the glasses should hear correctly.
-const make = (tag, props = {}, ...inside) => { const el = Object.assign(document.createElement(tag), props); el.append(...inside); return el; };
+// "Names" on the screen My things: names and words the glasses should hear correctly.
+import { make } from './rows.js';
 
 export default {
-  id: 'words', title: 'My words',
-  about: 'Names and words the glasses should hear correctly: people, places, products.', open: 'Add a word',
+  id: 'words', name: 'Names', about: 'Names it should hear right',
   mount(box, page) {
     const word = make('input', { type: 'text', id: 'words-word', maxLength: 60, autocomplete: 'off', spellcheck: false });
     const heard = make('input', { type: 'text', id: 'words-heard', maxLength: 120, autocomplete: 'off', spellcheck: false });
@@ -23,16 +22,17 @@ export default {
     const tell = (text, bad) => { note.textContent = text; note.className = bad ? 'note bad' : 'note good'; note.hidden = !text; if (text) page.say(text); };
     function draw({ words }) {
       list.replaceChildren(...words.map((w) => {
-        const text = make('span', {}, make('strong', { textContent: w.word }), w.says.length ? ` (also when it hears ${w.says.map((s) => `"${s}"`).join(' or ')})` : '');
+        const text = make('span', {}, make('strong', { textContent: w.word, translate: false }));
+        if (w.says.length) text.append(make('span', { className: 'help', style: 'display:block' }, 'Also when it hears: ', make('span', { textContent: w.says.join(', '), translate: false })));
         text.style.cssText = 'flex:1;min-width:0;overflow-wrap:anywhere';
         const gone = make('button', { type: 'button', className: 'plain small', textContent: 'Remove' });
-        gone.setAttribute('aria-label', `Remove ${w.word}`);
+        gone.setAttribute('aria-label', `Remove: ${w.word}`);
         gone.onclick = () => change({ remove: w.word }, `${w.word} was removed.`).then(() => word.focus());
         const li = make('li', {}, text, gone);
         li.style.cssText = 'display:flex;gap:12px;align-items:center;padding:6px 0';
         return li;
       }));
-      page.count?.(words.length ? `${words.length} ${words.length === 1 ? 'word' : 'words'}` : 'None yet');
+      page.count(words.length || '');
       all.hidden = words.length < 2;
       all.textContent = 'Remove all'; sure = false;
     }

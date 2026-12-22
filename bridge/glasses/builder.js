@@ -1,24 +1,29 @@
 // An app that is being made: how far it is, the one question there may be, and "Next Up is ready.
 // Tap to open." It goes on behind other screens, and takes the display when there is something to say.
-import { cut, wrap, clock, inLanguage, LINE_WIDTH, LINES, PASS } from './text.js';
+import { cut, wrap, clock, inLanguage, LINE_WIDTH, LINES, PASS, STAY } from './text.js';
 
 const ASK_EVERY = 3000, GIVE_UP = 3 * 3600000;   // three apps in a row, each corrected three times by a slow model
+const EARLY_MS = 600;                      // a tap this soon was meant for what was on the display before
+const CAN_STOP = 10000;                    // how long the screen says how to call it off
 const STILL_HERE = 30000, COMES_BACK = 75000, TIMES = 3;    // the question: how often the computer hears it is shown, when one nobody answered is shown again, and how often
 const WORDS = {
   en: {
-    making: 'Building your app', changing: 'Changing your app', waiting: 'Waiting its turn', writing: 'The model is writing it', trying: 'Trying it out', fixing: 'Correcting it', goesOn: 'Double tap: close, it goes on', sent: 'The wish goes to {c}',
+    making: 'Building your app', changing: 'Changing your app', waiting: 'Waiting its turn', writing: 'The model is writing it', trying: 'Trying it out', fixing: 'Correcting it', goesOn: 'Double tap: hide', canStop: 'Double tap: hide   Say "stop" to cancel', sent: 'The wish goes to {c}',
     ready: '"{n}" is ready.', changed: '"{n}" is changed.', openKeys: 'Tap: open   Double tap: later', question: 'About your app:', askKeys: 'Tap: answer   Double tap: you decide', openAskKeys: 'Tap: answer   Double tap: never mind',
     failed: 'The app could not be built.', notChanged: 'It could not be changed.', asItWas: 'The app is as it was.', cannot: 'This app cannot be built.', failKeys: 'Tap: say it again   Double tap: close', backKeys: 'Tap: open   Double tap: close', note: 'App: {t}', lost: 'The app is not being built any more.\nAsk for it again.',
+    offer: 'Build this as an app?', offerKeys: 'Tap: build it   Double tap: just answer', starting: 'One moment...', late: 'That was too long ago. Say it once more.', change: 'To change it, just say how',
   },
   zh: {
-    making: '正在制作应用', changing: '正在修改应用', waiting: '在排队', writing: '模型正在写', trying: '正在试运行', fixing: '正在改正', goesOn: '点两下：关闭，继续制作', sent: '你的要求会发送给 {c}',
+    making: '正在制作应用', changing: '正在修改应用', waiting: '在排队', writing: '模型正在写', trying: '正在试运行', fixing: '正在改正', goesOn: '点两下：隐藏', canStop: '点两下：隐藏   说“停”就取消', sent: '你的要求会发送给 {c}',
     ready: '“{n}”做好了。', changed: '“{n}”改好了。', openKeys: '轻点：打开   点两下：以后', question: '关于你的应用：', askKeys: '轻点：回答   点两下：你来决定', openAskKeys: '轻点：回答   点两下：算了',
     failed: '应用没有做成。', notChanged: '没有改成。', asItWas: '应用还是原来的样子。', cannot: '这个应用做不了。', failKeys: '轻点：再说一次   点两下：关闭', backKeys: '轻点：打开   点两下：关闭', note: '应用：{t}', lost: '这个应用已经不在制作了。\n请再说一次。',
+    offer: '要做成应用吗？', offerKeys: '轻点：开始制作   点两下：直接回答', starting: '请稍等……', late: '时间太久了，请再说一次。', change: '想改的话，直接说',
   },
   'zh-Hant': {
-    making: '正在製作應用', changing: '正在修改應用', waiting: '在排隊', writing: '模型正在寫', trying: '正在試運行', fixing: '正在改正', goesOn: '點兩下：關閉，繼續製作', sent: '你的要求會發送給 {c}',
+    making: '正在製作應用', changing: '正在修改應用', waiting: '在排隊', writing: '模型正在寫', trying: '正在試運行', fixing: '正在改正', goesOn: '點兩下：隱藏', canStop: '點兩下：隱藏   說「停」就取消', sent: '你的要求會發送給 {c}',
     ready: '「{n}」做好了。', changed: '「{n}」改好了。', openKeys: '輕點：打開   點兩下：以後', question: '關於你的應用：', askKeys: '輕點：回答   點兩下：你來決定', openAskKeys: '輕點：回答   點兩下：算了',
     failed: '應用沒有做成。', notChanged: '沒有改成。', asItWas: '應用還是原來的樣子。', cannot: '這個應用做不了。', failKeys: '輕點：再說一次   點兩下：關閉', backKeys: '輕點：打開   點兩下：關閉', note: '應用：{t}', lost: '這個應用已經不在製作了。\n請再說一次。',
+    offer: '要做成應用嗎？', offerKeys: '輕點：開始製作   點兩下：直接回答', starting: '請稍等……', late: '時間太久了，請再說一次。', change: '想改的話，直接說',
   },
 };
 
@@ -43,21 +48,31 @@ export function waitPicture({ title, wish = '', doing, step, time, written = 0, 
     ...long.map((w, i) => { const x = 256 + (i > 4 ? 156 : 0) + (i % 5 && i % 5 < 4 ? 14 : 0), y = (sent ? 205 : 184) + (i % 5) * (sent ? 11 : 14); return { path: [x, y, x + w, y], line: i < rows ? 9 : 2, width: 4 }; }),
   ] };
 }
+/** "Build this as an app?" in large letters, and the wish under it. */
+export const offerPicture = ({ title, wish, bottom }) => ({ bottom, shapes: [
+  { icon: 'plus', at: [50, 52], size: 48 },
+  { text: title, at: [92, 50], size: 38, bold: true, room: 470 },
+  { text: wish, at: [28, 144], size: 27, light: 11, room: 520, lines: 3 },
+] });
 /** Its name and, in a small display beside it, how it opens. first: { shapes, bottom }, with made-up data. */
-export function readyPicture({ text, first, bottom }) {
+export function readyPicture({ text, first, bottom, hint = '' }) {
   const small = 0.5, x = 274, y = 50;
+  // a long name is written smaller, for "ready" comes after it
+  const long = [...text].reduce((n, c) => n + (c > '\u2e80' ? 2 : 1), 0) > 38;
   return { bottom, shapes: [
     { box: [x - 6, y - 6, 576 * small + 8, 288 * small + 12], line: 6, width: 2, round: 14 },
     { group: [...first.shapes, { text: first.bottom ?? '', at: [8, 271], size: 20, light: 9, room: 560 }], at: [x, y], scale: small },
     { icon: 'check', at: [44, 62], size: 48 },
-    { text, at: [20, 152], size: 32, bold: true, room: 236, lines: 3 },
+    { text, at: [20, long ? 146 : hint ? 142 : 152], size: long ? 22 : hint ? 28 : 32, bold: true, room: 236, lines: long ? 4 : 3 },
+    ...(hint ? [{ text: hint, at: [20, 222], size: 20, light: 8, room: 548 }] : []),
   ] };
 }
 
 export default {
   kind: 'builder',
-  create({ now, open, leave, tell, takeOver, isOpen, redraw, get, post, ask, other }) {
+  create({ now, open, leave, tell, takeOver, isOpen, redraw, get, post, ask, other, sure = () => true }) {
     const watched = new Map();             // id -> { lang, since }: apps to hear about
+    let startedAt = -Infinity;             // when a tap on the offer began a build
     let shown = null;                      // what this tool shows: { id, lang, state, ... }
     const waiting = [];                    // news that found the display taken
     let askedAt = 0, asking = false, saidAt = -Infinity;
@@ -66,6 +81,23 @@ export default {
     /** Changes every five seconds: each change is a message to the glasses. */
     const since = (s) => clock(Math.floor(Math.max(0, now() - s.since) / 5000) * 5);
     const settled = (s) => s.state !== 'building';
+    const keys = (s) => (now() - s.since < CAN_STOP ? w(s.lang).canStop : w(s.lang).goesOn);
+    /** Building can cost money, so it waits until the tap was surely one, and not the start of Even's menu. */
+    async function start() {
+      const was = shown;
+      was.step = 'busy';
+      if (!await sure()) { was.step = 'ask'; if (shown === was) redraw(); return; }
+      let got;
+      try { got = await post('builder-start', { ticket: was.ticket }); } catch (e) { got = { why: e.message }; }
+      if (got.made && shown === was) { shown = null; other('app').take({ kind: 'app', do: 'run', app: { id: got.id, name: got.name }, lang: was.lang, said: was.wish }); return; }   // it needed no model
+      if (got.id) watched.set(got.id, { lang: was.lang, since: now(), seenAt: now() });
+      if (got.made) { heard(got.id, { state: 'ready', name: got.name, change: false }); return; }
+      if (got.id) { askedAt = 0; look(); }
+      if (shown !== was) return;                                           // something else is on the display: it says when it is ready
+      startedAt = now();
+      shown = got.id ? { id: got.id, lang: was.lang, state: 'building', step: 'writing', since: now(), request: was.wish } : { lang: was.lang, state: 'failed', late: got.late, why: got.late ? w().late : got.why };
+      redraw();
+    }
 
     /** News of one app. Something to say takes the display, once it is free. */
     function heard(id, news) {
@@ -105,6 +137,7 @@ export default {
     return {
       take(tool) {
         if (tool.do === 'changed') { shown = { id: tool.id, lang: tool.lang, state: 'ready', name: tool.name, change: true, text: tool.text }; return open(); }
+        if (tool.do === 'offer') { shown = { ...tool, state: 'offer', step: 'ask', at: now() }; return open(); }
         const before = watched.get(tool.id);
         watched.set(tool.id, { lang: tool.lang, since: before?.since ?? now(), told: before?.told, seenAt: now(), times: before?.times });
         shown = { id: tool.id, lang: tool.lang, state: 'building', step: 'writing', since: before?.since ?? now(), change: tool.change };
@@ -115,32 +148,49 @@ export default {
         const s = shown, t = w();
         if (!s || s.state === 'gone' || s.state === 'stopped') return t.lost;
         const room = LINES - 4;
-        if (s.state === 'building') return [s.change ? t.changing : t.making, '', ...(s.request ? wrap(s.request, LINE_WIDTH, 3) : []), '', cut(`${doing(s)}  ${since(s)}`), ...(s.to ? [cut(t.sent.replace('{c}', s.to))] : []), t.goesOn];
+        if (s.state === 'offer') return [t.offer, '', ...wrap(s.wish, LINE_WIDTH, room), '', s.step === 'busy' ? t.starting : t.offerKeys];
+        if (s.state === 'building') return [s.change ? t.changing : t.making, '', ...(s.request ? wrap(s.request, LINE_WIDTH, 3) : []), '', cut(`${doing(s)}  ${since(s)}`), ...(s.to ? [cut(t.sent.replace('{c}', s.to))] : []), keys(s)];
         if (s.state === 'asking') return [t.question, '', ...wrap(s.question, LINE_WIDTH, room), '', s.open ? t.openAskKeys : t.askKeys];
-        if (s.state === 'ready') return [...wrap(s.text ?? (s.change ? t.changed : t.ready).replace('{n}', s.name), LINE_WIDTH, 4), '', t.openKeys];
+        if (s.state === 'ready') return [...wrap(s.text ?? (s.change ? t.changed : t.ready).replace('{n}', s.name), LINE_WIDTH, 4), ...(s.hint ? ['', t.change] : []), '', t.openKeys];
+        if (s.late) return [...wrap(s.why, LINE_WIDTH, room), '', t.failKeys];
         return [s.change ? t.notChanged : s.cannot ? t.cannot : t.failed, '', ...wrap(s.why, LINE_WIDTH, room - 1), ...(s.change ? [t.asItWas] : []), '', s.change ? t.backKeys : t.failKeys];
       },
       /** The same as shapes, while it is made and when it is ready. A question and bad news are read, so they stay text. */
       picture() {
         const s = shown, t = w(), words = () => [this.screen()].flat().filter(Boolean).join('\n');
-        if (s?.state === 'building') return { words: words(), ...waitPicture({ title: s.change ? t.changing : t.making, wish: s.request, doing: doing(s), step: s.step, time: since(s), written: s.written, beat: Math.floor(Math.max(0, now() - s.since) / EVERY), sent: s.to ? t.sent.replace('{c}', s.to) : '', bottom: t.goesOn }) };
-        if (s?.state === 'ready' && s.first?.shapes) return { words: words(), ...readyPicture({ text: s.text ?? (s.change ? t.changed : t.ready).replace('{n}', s.name), first: s.first, bottom: t.openKeys }) };
+        if (s?.state === 'offer') return { words: words(), ...offerPicture({ title: t.offer, wish: s.wish, bottom: s.step === 'busy' ? t.starting : t.offerKeys }) };
+        if (s?.state === 'building') return { words: words(), ...waitPicture({ title: s.change ? t.changing : t.making, wish: s.request, doing: doing(s), step: s.step, time: since(s), written: s.written, beat: Math.floor(Math.max(0, now() - s.since) / EVERY), sent: s.to ? t.sent.replace('{c}', s.to) : '', bottom: keys(s) }) };
+        if (s?.state === 'ready' && s.first?.shapes) return { words: words(), ...readyPicture({ text: s.text ?? (s.change ? t.changed : t.ready).replace('{n}', s.name), first: s.first, bottom: t.openKeys, hint: s.hint ? t.change : '' }) };
         return null;
       },
       tap() {
         const s = shown;
         if (!s || s.state === 'gone' || s.state === 'stopped') return PASS;
-        if (s.state === 'building') return undefined;
+        if (s.state === 'offer') { if (s.step === 'ask' && now() - s.at >= EARLY_MS) start(); return undefined; }
+        if (s.state === 'building') return now() - startedAt < EARLY_MS ? undefined : PASS;      // "stop"; not the second of two quick taps on the offer
         if (s.state === 'ready' || (s.state === 'failed' && s.change)) { shown = null; other('app').take({ kind: 'app', do: 'run', app: { id: s.id, name: s.name }, lang: s.lang }); return undefined; }      // by its id: a name nobody has any more would become a question
         return PASS;                                                       // the microphone: the answer, or the wish once more
       },
       close() {
-        const s = shown; shown = null;
+        const s = shown;
+        if (s?.state === 'offer' && s.step === 'ask') {                    // the same sentence, for the AI this time
+          s.step = 'busy';
+          // no connection: asking says so, in the words it always has
+          post('builder-ask', { ticket: s.ticket, text: s.ask }).catch(() => ({})).then((got) => {
+            if (shown !== s || !isOpen()) return;
+            if (got.late) { shown = { lang: s.lang, state: 'failed', late: true, why: w().late }; redraw(); } else ask(s.ask);
+          });
+          return STAY;
+        }
+        shown = null;
         if (s?.state === 'asking') post('builder-decide', { id: s.id }).catch(() => {});
+        return undefined;
       },
       covered() { if (shown?.state === 'asking') post('builder-asked', { id: shown.id, off: true }).catch(() => {}); saidAt = -Infinity; },
       comesUp() { if (shown?.state === 'asking' && watched.get(shown.id)?.told === shown.question) here(); },
       away() { shown = null; },
+      /** What is said while it is made or has just become ready can be about it: "stop", "make the text bigger". */
+      about: () => (shown?.id && ['building', 'asking', 'ready'].includes(shown.state) ? { kind: 'builder', id: shown.id } : null),
       note() { const last = [...watched.values()].at(-1)?.last; return last?.state === 'building' ? w(last.lang).note.replace('{t}', `${doing(last)}  ${since(last)}`) : ''; },
       forget() { waiting.length = 0; watched.clear(); shown = null; },
       tick() { if (isOpen() && shown?.state === 'building') redraw(); if (isOpen() && shown?.state === 'asking' && now() - saidAt >= STILL_HERE) here(); tellNext(); if (watched.size && !asking && now() - askedAt >= ASK_EVERY) look(); },

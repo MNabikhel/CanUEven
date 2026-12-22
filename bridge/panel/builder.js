@@ -75,6 +75,8 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, tryIt, typedEn
   const kept = (n) => (!n ? '' : n > 1e6 ? t('Remembers what you entered ({size}).', { size: `${(n / 1e6).toFixed(1)} MB` }) : t('Remembers what you entered.'));
   const sentence = (text) => (!text || /[.!?。！？]$/.test(text) ? text : `${text}${/[\u3400-\u9fff]/.test(text) ? '。' : '.'}`);
   const nameOf = (a) => (a.included && zh() && a.zh?.name ? t(a.zh.name) : a.name);
+  /** The words that open it, in the language it is shown in. */
+  const orderFor = (a) => (a.included && zh() && a.zh?.name ? `打开${a.zh.name}` : a.lang?.startsWith('zh') ? `打开${a.name}` : `open ${a.name}`);
   const about = (a) => [a.fault ? t('It stopped with a mistake the last time it was used.') : '', sentence(a.included && zh() && a.zh?.about ? t(a.zh.about) : t(a.about)), kept(a.kept),
     a.atOnce ? t('Made at once, without AI.') : !a.included && a.model ? t(a.cost ? 'Built by {m} for {cost}.' : 'Built by {m}.', { m: a.modelName ?? a.model, cost: t(a.cost ?? '') }) : '', a.stays ? t('Only a model on this computer changes it, because it may hold company words from Work IQ.') : ''].filter(Boolean).reduce((all, one) => `${all}${all && !/[。！？]$/.test(all) ? ' ' : ''}${one}`, '');
   /** What it uses of the person's own things, as a small label; when that is not connected, the way there. */
@@ -104,7 +106,7 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, tryIt, typedEn
     return make('div', { className: 'own-field' }, make('label', { className: 'field', htmlFor: input.id, textContent: label }),
       make('div', { className: 'ask wide', style: 'margin-top:0' }, input, button(go, 'act', id, `${name}-go`, press)), ...more);
   }
-  const sampleOf = (id) => { const s = samples?.[id]?.[zh() ? 'zh' : 'en']; return s && lang === 'zh-Hant' ? JSON.parse(traditional(JSON.stringify(s))) : s; };
+  const sampleOf = (id, all = samples) => { const s = all?.[id]?.[zh() ? 'zh' : 'en']; return s && lang === 'zh-Hant' ? JSON.parse(traditional(JSON.stringify(s))) : s; };
   /** Its first screen, painted with made-up data; for the app that was just finished, also what comes after a touch. */
   function picturesOf(a, both) {
     const shots = make('div', { className: 'own-shots' }), chinese = a.included ? zh() : a.lang?.startsWith('zh'), sample = a.included && sampleOf(a.id), all = sample ? [sample] : a.preview ?? [];
@@ -131,7 +133,7 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, tryIt, typedEn
         button(t('Keep it'), 'act', id, 'keep', () => { asking = ''; draw(); find(id, 'delete')?.focus(); }));
     } else if (a) {
       if (a.fault && !working) buttons.append(button(t('Have it repaired'), 'act', id, 'repair', async () => { const r = await act('own-apps-repair', { id }); if (r) { watching = r.id; changed = true; } }, t('Have "{n}" repaired', { n: name })));
-      if (!a.broken) buttons.append(button(t('Try it'), a.fault ? 'plain' : 'act', id, 'open', () => tryIt(away && zh() && a.zh?.name ? `打开${a.zh.name}` : a.lang?.startsWith('zh') ? `打开${a.name}` : `open ${a.name}`), t('Try "{n}" on this computer', { n: name })));
+      if (!a.broken) buttons.append(button(t('Try it'), a.fault ? 'plain' : 'act', id, 'open', () => tryIt(orderFor(a)), t('Try "{n}" on this computer', { n: name })));
       if (!working) {
         const press = () => { changing = changing === id ? '' : id; draft = ''; forgetting = ''; draw(); find(id, 'change-text')?.focus(); }, says = t(away ? 'Make it my own' : now ? 'Change it' : 'Change'), label = t(away ? 'Make "{n}" my own' : 'Change "{n}"', { n: name });
         if (!a.broken) { const b = now ? button(says, 'plain', id, 'change', press, label) : link(says, '', id, 'change', press, label); b.setAttribute('aria-expanded', String(changing === id)); (now ? buttons : quiet).append(b); }
@@ -338,6 +340,6 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, tryIt, typedEn
     /** How some of the apps that came with CanUEven look, for Home: [{ name, canvas, paint }]. Not one that was put away. */
     async pictures(ids) {
       const all = samples ?? (await get('own-apps-samples')).samples, { apps: there } = await get('own-apps');
-      return ids.map((id) => [there.find((a) => a.id === id), all[id]?.en]).filter(([a, s]) => a && s).map(([a, s]) => { const canvas = make('canvas', { className: 'own-picture' }); return { id: a.id, name: a.name, canvas, paint: () => paintOn(canvas, s) }; });
+      return ids.map((id) => [there.find((a) => a.id === id), sampleOf(id, all)]).filter(([a, s]) => a && s).map(([a, s]) => { const canvas = make('canvas', { className: 'own-picture' }); if (zh()) canvas.lang = lang; return { name: nameOf(a), order: orderFor(a), canvas, paint: () => paintOn(canvas, s) }; });
     }, busy: () => Boolean(watching) || jobs.some((j) => j.state === 'building') };
 }
