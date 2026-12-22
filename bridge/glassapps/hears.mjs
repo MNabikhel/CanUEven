@@ -11,8 +11,9 @@ const HAN = /\p{Script=Han}/u;
 const plain = (message) => Object.assign(new Error(message), { status: 400 });
 
 /** The apps that take part: those that came with CanUEven, and those made from its own templates. One whose code a
- *  model wrote does not; that is the owner's to decide. The only place where this is settled. */
-export const mayHear = (app) => Boolean(app && !app.broken && (app.included === true || (typeof app.recipe === 'string' && app.recipe)));
+ *  model wrote does not; that is the owner's to decide. The only place where this is settled.
+ *  named: the person named this app in the sentence, or it is on the display (assistant/apps.mjs): then any app may. */
+export const mayHear = (app, { named = false } = {}) => Boolean(app && !app.broken && (named === true || app.included === true || (typeof app.recipe === 'string' && app.recipe)));
 
 // ---- a sentence or a line in pieces: a word, or one Chinese character ------------------------------
 const PIECE = /\p{Script=Han}|(?:(?!\p{Script=Han})[\p{L}\p{N}])(?:(?!\p{Script=Han})[\p{L}\p{N}\p{M}]|['.:&/%+,-](?=(?!\p{Script=Han})[\p{L}\p{N}]))*%?|\S/gu;
@@ -25,10 +26,19 @@ function simplify(ch) {
   if (!known.has(ch)) known.set(ch, simple(ch));
   return known.get(ch);
 }
-const loadSimple = () => (simple ? null : import('opencc-js').then((o) => { simple = o.Converter({ from: 't', to: 'cn' }); }, () => { simple = (ch) => ch; }));
+const loadSimple = () => (simple ? null : import('opencc-js').then((o) => { simple = o.Converter({ from: 't', to: 'cn' }); read.clear(); }, () => { simple = (ch) => ch; }));
 const pieces = (text) => [...String(text).matchAll(PIECE)].map((m) => ({ is: HAN.test(m[0]) ? simplify(m[0]) : m[0].toLowerCase(), from: m.index, to: m.index + m[0].length }));
 
 // ---- reading a line ---------------------------------------------------------------------------------
+/** "one point" is also written "1 point", 一分 also 1分: a count is the same in words and as a digit. */
+const COUNT = Object.fromEntries([...'one two three four five six seven eight nine ten'.split(' ').map((w, i) => [w, String(i + 1)]), ...[...'一二三四五六七八九十'].map((w, i) => [w, String(i + 1)]), ['两', '2']]);
+const alike = (x, y) => x === y || (x !== undefined && y !== undefined && (COUNT[x] ?? x) === (COUNT[y] ?? y));
+const read = new Map();
+/** The parts of a line that has been checked, taken apart once: every question is held against all of them. */
+function partsKept(say) {
+  if (!read.has(say)) { if (read.size > 1000) read.clear(); read.set(say, partsOf(say)); }
+  return read.get(say);
+}
 /** A line as its parts: { words: [[...], ...], maybe } (one of these, may it be left out) and { gap }. Throws in plain words. */
 function partsOf(say) {
   const no = (why) => plain(`"hears" has a line that cannot be used: "${[...say].slice(0, 60).join('')}". ${why}`);
@@ -71,15 +81,15 @@ export function checkHears(hears) {
     out[lang] = lines.map((l) => {
       const say = (typeof l === 'string' ? l : typeof l?.say === 'string' ? l.say : '').replace(/\s+/g, ' ').trim();
       if (!say) throw plain('"hears" has an empty line.');
-      partsOf(say);
+      partsKept(say);
       return typeof l === 'object' && l.ask === true ? { say, ask: true } : say;
     });
   }
   return Object.keys(out).length ? out : null;
 }
 /** The lines of an app that may hear: [{ say, ask, lang, gaps }]. */
-export function hearsOf(app) {
-  if (!mayHear(app)) return [];
+export function hearsOf(app, { named = false } = {}) {
+  if (!mayHear(app, { named })) return [];
   return ['en', 'zh'].flatMap((lang) => (app.hears?.[lang] ?? []).map((l) => (typeof l === 'string' ? { say: l, ask: false } : { say: l.say, ask: l.ask === true })).map((l) => ({ ...l, lang, gaps: GAPS.filter((g) => l.say.includes(`{${g}}`)).sort((a, b) => l.say.indexOf(`{${a}}`) - l.say.indexOf(`{${b}}`)) })));
 }
 
@@ -90,7 +100,7 @@ function holds(gap, said, at, to) {
   const here = said.all.slice(at, to);
   if (here.some((p) => ENDS.test(p.is))) return false;
   if (gap === 'text') return longOf(said, at, to) <= MOST_TEXT;
-  if (gap === 'name') return here.some((p) => HAN.test(p.is)) ? longOf(said, at, to) <= 8 : here.length <= 3 && here.every((p) => /^\p{L}/u.test(p.is));
+  if (gap === 'name') return here.some((p) => HAN.test(p.is)) ? longOf(said, at, to) <= 8 : here.length <= 3 && here.every((p, i) => (i ? /^[\p{L}\p{N}]/u : /^\p{L}/u).test(p.is));   // "player 2"
   return Number.isFinite(numberIn(said, at, to));
 }
 function numberIn(said, at, to) {
@@ -104,7 +114,7 @@ function fit(parts, p, said, at, tries) {
   if (p === parts.length) return at === said.all.length ? {} : null;
   const part = parts[p];
   if (part.words) {
-    for (const w of part.words) if (w.every((x, i) => said.all[at + i]?.is === x)) { const rest = fit(parts, p + 1, said, at + w.length, tries); if (rest) return rest; }
+    for (const w of part.words) if (w.every((x, i) => alike(said.all[at + i]?.is, x))) { const rest = fit(parts, p + 1, said, at + w.length, tries); if (rest) return rest; }
     return part.maybe ? fit(parts, p + 1, said, at, tries) : null;
   }
   // a name right before a text: only the app knows where the name ends, so the text holds both
@@ -116,26 +126,45 @@ function fit(parts, p, said, at, tries) {
   }
   return null;
 }
-const QUESTION = /[?？]\s*$|(?:吗|嗎|呢|没有|沒有|没|沒|是不是|对不对|對不對|对吧|對吧)[\s。.!！…]*$/u;
-const OPENING = /^(?:(?:so|well|oh|um+|uh+|er+|by the way|hey|okay|ok|对了|對了|那个|那個|嗯+|哦|呃)[\s,，]+)+/iu;
+const QUESTION = /[?？][\s.。!！]*$|(?:吗|嗎|呢|没有|沒有|没|沒|是不是|对不对|對不對|对吧|對吧)[\s。.!！…]*$/u;
+const OPENING = /^(?:(?:so|and|well|oh|um+|uh+|er+m?|by the way|hey|hi|hello|okay|ok|al ?right|all right|right|yes|yeah|now|actually|对了|對了|那个|那個|那|好的?|哦|现在|現在)(?:[\s,，.…]+|(?=我|开始|開始))|(?:嗯|呃)+[\s,，.…]*|(?:请问|請問)[\s,，]*|(?:(?:can|could) you )?(?:please )?(?:tell|remind) me (?=when\b|how\b|what\b))+/iu;
+const CLOSING = /(?:[\s,，.。!！…;；]+|[\s,，]+(?:by the way|thanks?(?: you)?|(?:just|right) now|now)|,\s*(?:okay|ok|please)|[\s,，.。!！…]*(?:谢谢|謝謝)(?:你|您)?|(?<=\p{Script=Han})[呢啊呀啦咯喽])$/iu;
+// "I took the wrong train", "I took the pill and feel sick what should I do": told to get an answer, not to have it noted.
+const ANSWER = new RegExp([
+  "\\b(?:what|how|why|where|when|which|who) (?:now|next|else|about|to do|should|do|does|did|can|could|is|are|was|were|will|would)\\b", "\\b(?:should|can|could|may|must|am|do|did|will|shall) i\\b", "\\b(?:is|was) (?:it|that|this)\\b",
+  "\\bany (?:tips|ideas|advice|suggestions|thoughts|recommendations|good)\\b", "\\b(?:help(?: me)?|why|hurts?)$", "\\bwhat happen", "\\b(?:can|could|would) you\\b", "\\b(?:wrong|too (?:much|many)|but|because|did not|by (?:mistake|accident)|accidentally)\\b",
+  "\\b(?:i|i'm|still|and|now) (?:now |still )?(?:feel|feeling|hurts?|sick|dizzy|can't|cannot|don't|doesn't)\\b",
+  '(?<!(?:教|告诉|看看|问|想|商量).{0,4})怎么|咋办|什么(?:好|$)|为什么|为啥|什么意思|有什么|应该|该不该|能不能|可不可以|可以吗|是不是|会不会|要不要|有没有|多少|错|太多|但|可是|结果(?=我|他|她|它|还|却|没)|还是|不舒服|难受|[疼痛](?![药风])',
+].join('|'), 'iu');
+/** What a wearer says about it all the same, in the words lines are written in: "I've already fed the cat, by the way" is "I fed the cat". */
+const PAST = { taken: 'took', given: 'gave', seen: 'saw', done: 'did', eaten: 'ate', drunk: 'drank', gone: 'went', written: 'wrote', spoken: 'spoke', swum: 'swam' };
+function plainly(text) {
+  let s = text.normalize('NFC').replace(/[’‘]/g, "'").replace(/\s+/g, ' ').replace(/^[\s"“”「」–—-]+|["“”「」]+(?=[\s.,!?。！？]*$)/gu, '').replace(/\b(Dr|Mr|Mrs|Ms|St|Prof)\. /g, '$1 '), was;
+  s = s.replace(/[\s,]+(?:um+|uh+|erm+)(?=[\s,.])[\s,.]*/gi, ' ').trim();
+  do { was = s; s = s.replace(OPENING, '').replace(CLOSING, ''); } while (s !== was);
+  s = s.replace(/^when'd /i, 'when did ').replace(/^just (?=[a-z])/i, 'I just ').replace(/^(?=刚|剛)/u, '我');
+  s = s.replace(/^我(?:已经|已經)/u, '我').replace(/^(我[刚剛])才/u, '$1');
+  return s.replace(/^i('ve| have)?((?: (?:just|already|actually|finally|now|only))*) ([a-z]+)/i, (all, have, extra, verb) => (have || extra ? `I${/just/i.test(extra) ? ' just' : ''} ${(have && Object.hasOwn(PAST, verb.toLowerCase()) && PAST[verb.toLowerCase()]) || verb}` : all));
+}
 /** The first line of this app that the sentence fits: { words, found }, or null. script(text): Chinese in the characters the wearer reads. */
-export async function whatFits(text, app, { script = async (t) => t } = {}) {
-  const lines = hearsOf(app);
+export async function whatFits(text, app, { script = async (t) => t, named = false } = {}) {
+  const lines = hearsOf(app, { named });
   if (!lines.length || typeof text !== 'string' || !text.trim() || text.length > MOST_SAID) return null;
-  await loadSimple();
-  const zh = HAN.test(text), asks = QUESTION.test(text), clean = text.normalize('NFC').replace(/[’‘]/g, "'").trim().replace(OPENING, '');
-  // as it was said first ("point for me"), then without the polite words around it ("I took the pill, thank you")
-  const ways = [...new Set([clean.replace(/[\s.!。！…]+$/u, ''), (zh ? bareZh(clean).said : bare(clean)).replace(OPENING, '').trim()])];
+  const zh = HAN.test(text);
+  if (zh) await loadSimple();
+  const clean = plainly(text), asks = QUESTION.test(text) || ANSWER.test(zh ? [...clean].map(simplify).join('') : clean);
+  // as it was said first ("point for me"), then without the polite words around it, and without "just" for a line that has none
+  const ways = [...new Set([clean, plainly(zh ? bareZh(clean).said : bare(clean)), clean.replace(/^I just /, 'I ').replace(/^我[刚剛]{1,2}/u, '我')])];
   for (const words of ways) for (const l of lines) {
     if ((l.lang === 'zh') !== zh || (asks && !l.ask)) continue;
-    const said = { text: words, all: pieces(words.replace(/[?？]$/u, '')) }, at = said.all.length ? fit(partsOf(l.say), 0, said, 0, { left: 20000 }) : null;
+    const said = { text: words, all: pieces(words.replace(/[\s?？]+$/u, '')) }, at = said.all.length ? fit(partsKept(l.say), 0, said, 0, { left: 20000 }) : null;
     if (!at) continue;
     const found = { ask: l.ask, say: l.say };
     for (const [gap, [from, to]] of Object.entries(at)) {
       const value = said.text.slice(said.all[from].from, said.all[to - 1].to).trim();
       found[gap] = gap === 'number' ? numberIn(said, from, to) : zh ? await script(value) : value;
     }
-    return { words: zh ? await script(words.replace(/[?？]$/u, '')) : words.replace(/\?$/, ''), found };
+    return { words: await (zh ? script : String)(words.replace(/[\s?？]+$/u, '')), found };
   }
   return null;
 }
