@@ -1601,9 +1601,13 @@ test('tools: a caption still waiting to be drawn never covers what the page show
 test('tools: sound that comes when nobody wants it switches the microphone off again', async () => {
   const r = await withCaptions(async (page) => {
     page.tap(); await page.shows('MIC ON'); page.refuseOff = true; page.doubleTap();
-    for (let i = 0; i < 26; i++) { page.audio(page.voice()); await page.wait(50); }
+    const from = performance.now();
+    while (performance.now() - from < 1300) { page.audio(page.voice()); await page.wait(50); }
+    // told once and then once a second at most: a slow computer may take longer over this and tell it a third time
+    const offs = page.mics(false), most = 1 + Math.floor((performance.now() - from) / 1000);
+    if (offs < 2 || offs > most) throw new Error(`told ${offs} times, not once more for each second (${most} at most)`);
   });
-  assert.equal(mic(r).filter((on) => !on).length, 2, 'once more, not for every piece of sound');
+  assert.ok(mic(r).filter((on) => !on).length >= 2);
 });
 test('tools: the late yes of an old question does not switch the microphone of the captions off', async () => {
   const r = await withCaptions(async (page) => {

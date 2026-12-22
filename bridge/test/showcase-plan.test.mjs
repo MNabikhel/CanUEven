@@ -538,10 +538,15 @@ test('the glasses off for long, or the computer asleep: paused, not counted', as
   await a.tap(); await a.sec(20); await a.wait(1); await a.tap(); assert.equal(kept(a).Anna, 140, 'a short look at something else is still the same talk');
 });
 test('the names on the first screen: shown before anything begins, the other way with a swipe, or said again', async () => {
-  const a = open({ says: ['Anna Ben and Carla', 'Anna, Ben and Carla', 'Anna and Mary Ann'] }); await a.start(); await a.tap(); assert.match(a.text, /^Is this right\?\nAnna Ben, Carla\n.*Down: separate/); assert.equal(a.kept.meeting ?? null, null);
-  await a.down(); assert.match(a.text, /\nAnna, Ben, Carla\n.*Down: together/); await a.down(); assert.match(a.text, /\nAnna Ben, Carla\n/); await a.down(); await a.tap(); assert.deepEqual(rows(a), ['Anna', 'Ben', 'Carla']);
+  const a = open({ says: ['Anna Ben and Carla', 'Anna, Ben and Carla', 'Anna and Mary Ann'] }); await a.start(); await a.tap(); assert.match(a.text, /^Is this right\?\nAnna, Ben, Carla\n.*Down: together/, 'speech has no commas: three people'); assert.equal(a.kept.meeting ?? null, null);
+  await a.down(); assert.match(a.text, /\nAnna Ben, Carla\n.*Down: separate/); await a.down(); assert.match(a.text, /\nAnna, Ben, Carla\n/); await a.tap(); assert.deepEqual(rows(a), ['Anna', 'Ben', 'Carla']);
   await a.up(); await a.tap(); assert.match(a.text, /Tap: yes   Swipe: say it again/); await a.down(); assert.match(a.text, /Who is in/); await a.tap(); await a.tap(); assert.deepEqual(rows(a), ['Anna', 'Mary Ann']);
   const b = await late(['Dora Emil', 'Anna Finn']); await joins(b); await b.down(); await b.tap(); await joins(b); await b.down(); assert.match(b.text, /\nFinn\n/, 'Anna is there'); await b.tap(); assert.deepEqual(Object.keys(kept(b)), ['Anna', 'Ben', 'Dora', 'Emil', 'Finn']);
+});
+test('two names in a row are two people where no comma was heard, and one where the words say so', async () => {
+  for (const [said, shown] of [['Maria Tom and Priya.', 'Maria, Tom, Priya'], ['Maria Tom Priya and Ben', 'Maria, Tom, Priya, Ben'], ['Mary Ann, Tom and Priya', 'Mary Ann, Tom, Priya'], ['Maria Lopez and Tom Baker', 'Maria Lopez, Tom Baker'], ['Anna and Mary Ann', 'Anna, Mary Ann'], ['Anna and Ben', 'Anna, Ben']]) {
+    const a = open({ says: [said] }); await a.start(); await a.tap(); assert.equal(a.text.split('\n')[1], shown, said);
+  }
 });
 test('forgotten after the meeting: it asks how long the last one went on, and says nothing false about anybody', async () => {
   const a = await meeting('Anna and Ben'); await a.tap(); await a.sec(600); await a.down(); await a.sec(65 * 60);

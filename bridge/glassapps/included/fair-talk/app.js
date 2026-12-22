@@ -99,9 +99,11 @@ function newOnes({ names, there, said }, split = coming.split, room = MOST - the
 const tooMany = () => coming.there.length + newOnes(coming, coming.split, Infinity).length > MOST;
 /** Can the words be read as more names? */
 const twoWays = () => coming.names.some((n) => /\s/.test(n)) && newOnes(coming, true).length > 0;
+/** "Maria Tom and Priya": the speech model leaves commas out, so three people are likelier than two. Not where it wrote one, nor for "Maria Lopez and Tom Baker". */
+const unheard = ({ names, said }) => names.length > 1 && !/[,，、;]/.test(said) && !/\s/.test(names.at(-1)) && names.some((n) => /^\p{Script=Latin}\S*\s/u.test(n)) && apiece(names).length <= MOST;
 /** Shows who was understood, before anybody is written down. False when all of them are there already. */
 function check(next) {
-  coming = { split: false, ...next };
+  coming = { split: unheard(next), ...next };
   if (!newOnes(coming).length) { note = tooMany() ? w.most : say(w.there, { n: short(coming.names[0], 12) }); return; }
   if (tooMany()) note = w.full;
   screen = 'sure';
