@@ -11,6 +11,7 @@ Say it the way people talk, in English or Chinese. No model is asked for these.
 - **Steps:** next, back, again, "step three", stop, "walk me through it one step at a time".
 - **The last answer:** shorter, more simply, more, in Chinese or English, "no, I said Australia", "never mind".
 - **Calendar, captions, interpreter, focus, apps by name or sound.**
+- "Make me a countdown to Christmas" asks "Build this as an app?" and builds only after a tap (asked for by lane-instant-apps).
 - **An order and a question in one breath** ("five minute timer, and why is the sky blue"): the timer starts, only the question goes to the model, and the answer comes under it.
 - "Remind me at three" said in the evening is three in the afternoon tomorrow; the reply says so and how to get tonight's.
 
@@ -27,8 +28,8 @@ Made-up speakers, through the real bridge and the real glasses tools, with stand
 - The rules were tuned on the 800, so the held-back number is the honest one: about four in five.
 - The held-back 400 were run **once**, before the last two rounds of repairs, and nobody has tuned on them.
 - Of the 26 not right in the 800: 18 are two orders in one sentence (the assistant's), 6 are faults of the measuring script (it finds "milk" inside "buttermilk"; "Wednesday" was tomorrow that day), 2 are real misses (a note with notes switched off, a Chinese country correction).
-- `npm test`: 1752 pass, 0 fail, 3 skipped, with the development branch of about 22:10 UTC merged (e6efb78).
-- Run again on the merged code: 720 of 720, and 774 of 800.
+- `npm test`: 1754 pass, 0 fail, 3 skipped, with the development branch up to 309de8a merged.
+- Run again on that code: 720 of 720, and 774 of 800.
 
 ## Not done, or still misunderstood
 
@@ -41,7 +42,7 @@ Made-up speakers, through the real bridge and the real glasses tools, with stand
 
 ## Checked, and not checked
 
-- A helper that built none of it tried it as a wearer and found eight faults, all reproduced and repaired; they are in `test/talk.test.mjs`. It did not look at it again after the repairs.
+- A helper that built none of it tried it as a wearer and found eight faults. A second one then found five places where the repairs refused ordinary orders. All thirteen are repaired and are in `test/talk.test.mjs`; nobody has looked a third time.
 - **Not tried:** real glasses, Even's simulator, a real LM Studio model, real voices (only a computer voice with noise, earlier), the phone page in a browser, a Mac or Windows PC. `test/fixtures/watch.mjs` was not used: these rules keep and connect nothing new.
 
 ## Files of others that were touched
