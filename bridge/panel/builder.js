@@ -4,7 +4,7 @@
 import { paintOn } from './picture.js';
 import { inWords } from './words.js';
 import { KEYS_AT } from './keys.js';
-import { pageLanguage, keepLanguage, inPlace } from '../glasses/language.js';
+import { pageLanguage, inPlace } from '../glasses/language.js';
 import { traditional } from '../glasses/traditional.js';
 
 const make = (tag, props = {}, ...inside) => { const el = Object.assign(document.createElement(tag), props); el.append(...inside); return el; };
@@ -23,18 +23,16 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, tryIt, typedEn
   let apps = [], jobs = [], connectors = [], builder = null, ideas = [], watching = '', turn = 0;
   let pictures = [], has = [], changed = false, putAway = 0, drawn = '', details = new Map(), asking = '', changing = '', forgetting = '', draft = '', fresh = '', stays = false;     // fresh: the app that was just finished. stays: the words in the field are from a time with Work IQ on
   // ---- the language of this screen ----
-  let lang = pageLanguage(), t = inWords(lang), samples = null;
+  let lang = pageLanguage(), t = inWords(lang), samples = null, allIdeas = false;
   const zh = () => lang !== 'en';
   const dayOf = (d) => new Date(`${d}T12:00:00`).toLocaleDateString(zh() ? (lang === 'zh' ? 'zh-CN' : 'zh-TW') : 'en-US', { month: 'long', day: 'numeric', year: 'numeric' });
   function speak(next) {
     if (next !== lang) { note(''); note2(''); }                             // said in the other language
     lang = next; t = inWords(lang); drawn = ideasDrawn = ''; formFor = '\0';
     $('apps').lang = lang === 'zh' ? 'zh-Hans' : lang; inPlace($('apps'), t); spoken(t);
-    $('apps-en').setAttribute('aria-pressed', String(!zh())); $('apps-zh').setAttribute('aria-pressed', String(zh()));
     if (builder) { const b = builder; builder = null; draw(); drawIdeas(); drawModel(b); drawForm(); }
   }
-  for (const l of ['en', 'zh']) $(`apps-${l}`).onclick = () => { keepLanguage(l); speak(pageLanguage()); };
-  globalThis.addEventListener?.('page-language', () => { if (pageLanguage() !== lang) speak(pageLanguage()); });      // chosen on What to say
+  globalThis.addEventListener?.('page-language', () => { if (pageLanguage() !== lang) speak(pageLanguage()); });      // chosen in the menu
 
   const note = (text, kind = '') => { const n = $('app-note'); n.hidden = !text; n.textContent = text; n.className = `note ${kind}`; };
 
@@ -234,7 +232,9 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, tryIt, typedEn
     if (now === ideasDrawn) return;
     if (!ideasDrawn && openIdeas(apps)) $('app-ideas-box').open = true;
     ideasDrawn = now;
-    $('app-ideas').replaceChildren(...ideas.map((i) => {
+    // a few at first: the apps that are there already stand below, with their pictures
+    const few = 4, more = $('app-ideas-more'); more.hidden = allIdeas || ideas.length <= few; more.onclick = () => { allIdeas = true; ideasDrawn = ''; drawIdeas(); $('app-ideas').children[few]?.querySelector('button')?.focus(); };
+    $('app-ideas').replaceChildren(...(allIdeas ? ideas : ideas.slice(0, few)).map((i) => {
       const kinds = [['calendar', 'calendar'], ['to-dos', 'todos']].filter(([word]) => i.needs.includes(word)).map(([, kind]) => kind), missing = kinds.filter((kind) => !has.includes(kind));
       const lacks = missing.length > 1 ? 'This one needs your calendar and your to-do list. Connect both first, under Connectors.' : missing[0] === 'calendar' ? 'This one needs your calendar. Connect it first, under Connectors.' : missing[0] ? 'This one needs your to-do list. Connect it first, under Connectors.' : '';
       return make('li', {}, make('button', { type: 'button', className: 'plain small', textContent: i[lang], onclick: () => { $('app-want').value = i[lang]; $('app-want').focus(); note(t(lacks)); if (lacks) say(t(lacks)); } }),

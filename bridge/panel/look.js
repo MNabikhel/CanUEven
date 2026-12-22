@@ -4,7 +4,7 @@ import { sayingsFor, sayingsOff, GROUPS, sayingsLanguage } from '../glasses/sayi
 import { makeTools } from '../glasses/index.js';
 import { paintOn } from './picture.js';
 import { keepKeyboard, mostlyChinese } from '../glasses/keyboard.js';
-import { pageLanguage, keepLanguage, inPlace } from '../glasses/language.js';
+import { pageLanguage, inPlace } from '../glasses/language.js';
 import { inWords } from './words.js';
 import { twelve } from '../glasses/text.js';
 
@@ -47,14 +47,9 @@ export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, 
   let shown = '', stt = {}, known = null;
   function sayings(health) {
     stt = health?.stt ?? stt;                                   // CanUEven has stopped: as it was
-    const heard = stt.languages, has = (l) => !heard?.length || heard.includes(l), both = has('en') && has('zh');
-    const lang = sayingsLanguage(heard, [pageLanguage()], stt.chinese);
+    const lang = sayingsLanguage(stt.languages, [pageLanguage()], stt.chinese);
     known = health ?? known;
     const some = sayingsFor(known), later = sayingsOff(known).filter((s) => SETUP[s.id]);
-    $('sayings-langs').hidden = !both;
-    $('sayings-en').setAttribute('aria-pressed', String(lang === 'en'));
-    $('sayings-zh').setAttribute('aria-pressed', String(lang !== 'en'));
-    for (const l of ['en', 'zh']) $(`sayings-${l}`).onclick = () => { keepLanguage(l); sayings(health); globalThis.dispatchEvent?.(new Event('page-language')); };
     const key = `${lang} ${some.map((s) => s.id)} ${later.map((s) => s.id)}`;
     if (key === shown) return;                                  // the same examples: the keyboard stays where it is
     shown = key;

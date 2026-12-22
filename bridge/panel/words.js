@@ -23,6 +23,7 @@ export const ZH = {
   "Start LM Studio's server": '启动 LM Studio 的服务器', 'Starting...': '正在启动……',
   'Use Claude or GPT': '使用 Claude 或 GPT',
   'Ideas to start from': '可以从这些想法开始',
+  'More ideas': '更多想法',
   'This one needs your calendar and your to-do list. Connect both first, under Connectors.': '这个需要你的日历和待办清单。请先在 Connectors 里连接这两个。',
   'This one needs your calendar. Connect it first, under Connectors.': '这个需要你的日历。请先在 Connectors 里连接。', 'This one needs your to-do list. Connect it first, under Connectors.': '这个需要你的待办清单。请先在 Connectors 里连接。',
   'Made by you': '你做的', 'Came with CanUEven': 'CanUEven 自带的', 'With friends, and for fun': '和朋友一起玩',

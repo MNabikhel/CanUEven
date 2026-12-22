@@ -1,6 +1,6 @@
 // node test/make-samples.mjs [id ...]: draws one screen of each app that comes with CanUEven, with made-up data, in
 // English and in Chinese, and keeps it beside the app as sample.json. The screens Apps and Home paint it. Run it
-// again after an included app draws something else, in the daytime (TZ=Etc/GMT-5 moves the clock). It is no check; showcase.test.mjs sees that every app has one.
+// again after an included app draws something else, in the daytime (TZ=Etc/GMT-5 moves the clock), and then node test/make-traditional.mjs, which reads the pictures' words. It is no check; showcase.test.mjs sees that every app has one.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

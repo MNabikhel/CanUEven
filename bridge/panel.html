@@ -424,9 +424,6 @@
     <h1 tabindex="-1">What to say</h1>
     <p class="lead">Ask questions in your own words. For a timer, a list, a quiz or an app, keep close to these sentences.
       Press <b>Try</b> to see on this computer what happens.</p>
-    <div class="langs" id="sayings-langs" role="group" aria-label="Language of the examples" hidden>
-      <button class="plain small" id="sayings-en" aria-pressed="true">English</button><button class="plain small" id="sayings-zh" aria-pressed="false" lang="zh">中文</button>
-    </div>
     <div id="sayings-list"></div>
     <div class="kind">
       <h3>With the touchpad</h3>
@@ -471,7 +468,6 @@
   <section class="screen" id="apps" hidden>
     <h1 tabindex="-1">Apps</h1>
     <p class="lead">Say what you want, and the AI builds an app for your glasses. You can also say it to the glasses: “Make me an app that counts my push-ups”.</p>
-    <div class="langs" role="group" aria-label="Language of this screen"><button class="plain small" id="apps-en" aria-pressed="true" lang="en">English</button><button class="plain small" id="apps-zh" aria-pressed="false" lang="zh">中文</button></div>
 
     <div class="box" id="player" hidden>
       <div class="player-head">
@@ -529,7 +525,7 @@
       </div>
       <p class="note" id="app-note" hidden></p>
       <ul class="cards now-list" id="app-now"></ul>
-      <details id="app-ideas-box"><summary>Ideas to start from</summary><ul class="ideas" id="app-ideas"></ul></details>
+      <details id="app-ideas-box"><summary>Ideas to start from</summary><ul class="ideas" id="app-ideas"></ul><button class="link" type="button" id="app-ideas-more" style="margin-top:10px" hidden>More ideas</button></details>
     </div>
 
     <div class="box" id="own-box" hidden>
