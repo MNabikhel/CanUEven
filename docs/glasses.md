@@ -1,7 +1,7 @@
 # Everything the glasses can do
 
 Ask questions in your own words. For the tools below, keep close to the sentences shown.
-On the computer, the screen **What to say** lists many of them with a **Try** button, so
+On the computer, **Try it**, **More to say**, lists many of them to press, so
 you can see what happens without glasses. On the glasses, ask **"What can you do?"**
 (你能做什么).
 

@@ -67,7 +67,7 @@ fetches what is still missing, and nothing half-done is used.
 | LM Studio's server | Asks it | Starts it. If that fails, Home shows a **Start LM Studio's server** button and says what to do. |
 | A model in LM Studio | Asks LM Studio | Uses the one that is in memory, or loads the first one that fits the computer's memory. If LM Studio has none, Home offers to download one. Choose another in **Settings**. |
 
-![Home: what is running, the first steps, and the code the phone scans](app-home.png)
+![Home: a wish for an app, what is running, and the code the phone scans](app-home.png)
 
 While nothing can answer yet, Home says **Choose where the answers come from** and offers two ways:
 LM Studio ([Step 3](#step-3-get-lm-studio-once)), or ChatGPT or Claude with a key of your own.
@@ -252,9 +252,7 @@ key to your CanUEven.
 3. Scan the code on CanUEven's **Home** screen. The glasses show
    `Local AI ready.` and, the first time, how to ask a question.
 
-**First steps** on Home shows how far you got: this computer is ready, the phone opened
-CanUEven, the glasses show it, your first question was answered. The step that is stuck says
-what to do.
+Home says what is missing, if anything is: **It does not connect**, under the code, has the usual reasons.
 
 ### Step 6. Ask something
 
@@ -483,7 +481,7 @@ From version 0.4.0 on, CanUEven is updated from its own Settings screen. The ver
 you have is shown at the bottom left of the app.
 
 1. Open **Settings** and scroll to **Updates**.
-2. Press **Check for a new version**. If there is one, press **Download version ...**.
+2. Press **Look for an update**. If there is one, press **Download version ...**.
    It takes about a minute.
 3. Close CanUEven and start it again the way you always do. The start window says
    `Update: version ... is installed`, and the app opens as usual. If it says
@@ -555,9 +553,8 @@ Earlier versions have no **Updates** box, so the move to 0.4.0 is done by hand, 
 
 | Screen | What it is for |
 | --- | --- |
-| **Home** | A field to say which app you want, what is running, the first steps, and the code for the phone. If something is missing it says what, with a button where one helps. |
-| **What to say** | Sentences the glasses understand, in English or Mandarin, in seven groups. **Try** shows what happens. |
-| **Try it** | Answers a typed question and shows what the glasses would show, tools and apps too. It also opens Even's simulator: virtual glasses in a window that listen through the computer's microphone. |
+| **Home** | One thing at a time: what to set up, then the code for the phone, then a field to say which app you want. If something is missing it says what, with a button where one helps. |
+| **Try it** | Answers a typed question and shows what the glasses would show, tools and apps too. **More to say** has example sentences to press. **Try it by voice** opens Even's simulator: virtual glasses in a window that listen through the computer's microphone. |
 | **Apps** | Building new apps, all your apps with pictures, and the model that builds |
 | **My things** | Text to send to the glasses, your papers, notes it should remember, talks, flash cards, and names it should hear correctly |
 | **Connectors** | Your calendar, to-dos, notes and home |
@@ -580,19 +577,14 @@ next start. Nothing is saved until you press **Save**; until then the menu says 
 
 | Setting | Choices |
 | --- | --- |
-| Where the answers come from | LM Studio on this computer (private), ChatGPT, or Claude |
-| Model | Any chat model downloaded in LM Studio. Choosing one loads it. |
-| LM Studio | One line when it is ready. Otherwise what is missing (its server, an API token, the model in memory), each with a button when something can be done. The field for an API token appears only when LM Studio asks for one (**Require Authentication** is on in it, which Work IQ through LM Studio needs). |
-| Choose the model that builds apps | Opens that choice on **Apps** |
-| Work IQ | Lets questions use your own work information in Microsoft 365, through Microsoft's Work IQ program or through LM Studio. Off unless you switch it on. |
-| The questions are spoken in | English or Mandarin, English only, Mandarin only |
-| Write Chinese in | Simplified or Traditional characters, for what was heard and for the answer. Shown when Mandarin may be heard. |
-| Hears better | A second speech model that makes fewer mistakes, above all in Mandarin and in noise. About 243 MB, downloaded once. It has its own licence. |
-| Send the question by itself | After about two seconds of quiet. Works only with **Hears better**. Off at first, because it can send half a question. |
-| Thinking | Off: a model that can think answers straight away, several times sooner, unless the model cannot switch its thinking off. **Think first**: it reasons first, which can help with hard questions. **Think first, and show it**: its reasoning shows on the glasses while it works, then is wiped and leaves only the answer. |
-| Away from this Wi-Fi | An encrypted address for reaching the computer from anywhere |
-| A window of its own | CanUEven opens in the web browser, or in its own window: see [A window of its own](#a-window-of-its-own-optional) |
-| Updates | Shows the version you have, and looks for a newer one when you press the button: see [Updating CanUEven](#updating-canueven) |
+| Where the answers come from | LM Studio on this computer, ChatGPT, or Claude; which model; and, when something is missing in LM Studio, what, with a button. **Choose the model that builds apps** opens that choice on **Apps** |
+| Hearing | Questions in English or Mandarin, one of them only; Simplified or Traditional characters; **Hears better** (a second speech model, about 243 MB, downloaded once, with its own licence); **Send by itself** after two seconds of quiet (needs **Hears better**, and can cut you off) |
+| Updates | The version you have. **Look for an update** asks GitHub, only when you press it |
+| Work IQ | Lets questions use your own work information in Microsoft 365. Off unless you switch it on |
+| Thinking | Off: the model answers straight away. **Think first**: slower, can help with hard questions. **Think first, and show it** |
+| Away from this Wi-Fi | An https:// address for reaching the computer from anywhere |
+| A window of its own | The web browser, or CanUEven's own window: see [A window of its own](#a-window-of-its-own-optional) |
+| Start it more easily | A shortcut on the desktop or in the app menu, and taking it away |
 
 ## How it works
 
@@ -748,7 +740,7 @@ Outside the folder, and not under CanUEven's control:
 | A security prompt or a block that names **Electron** | That is the program for the window of its own. From 0.5.0 it is fetched and started only when the box in **Settings**, **A window of its own** is ticked. Untick it, save and start again. |
 | The window of its own is switched on, but the app opens in the web browser | The program could not be fetched or started on this computer. Settings says why under **A window of its own**; tick the box and save to try once more. The browser shows the same screens. |
 | Settings, Updates: `GitHub is not answering this network right now` | The network does not let GitHub through, or too many people on it asked at once. Nothing was changed. Try later or on another network. |
-| Settings, Updates: `... is not the file GitHub holds`, or another reason ending in `so it was not used` | The download did not match GitHub's own copy, so nothing was installed. Press **Check for a new version** and download again. If it keeps happening on a company network, the network is changing the download: use another one. |
+| Settings, Updates: `... is not the file GitHub holds`, or another reason ending in `so it was not used` | The download did not match GitHub's own copy, so nothing was installed. Press **Look for an update** and download again. If it keeps happening on a company network, the network is changing the download: use another one. |
 | The start window says `Update: the downloaded version was not installed` | Everything was put back and CanUEven started as it was. **Settings > Updates** says why; download it again there. |
 | The simulator's display says `Closed with a double tap` | A double click is the double tap that closes an app on the glasses. Press **Click** once to open it again. |
 | The phone can't open the page | Firewall or Wi-Fi: see the first-start notes in [Step 2](#step-2-start-canueven) and [Same Wi-Fi](#same-wi-fi). Home names the port CanUEven listens on, under the code: on a company computer, that is the number IT needs. |
@@ -825,7 +817,7 @@ into it (`test/feeder.py`). `test/try-glasses.sh` tries things there step by ste
 | `bridge/app.html` | The page the Even app opens; it drives the glasses |
 | `bridge/features/` | What CanUEven does besides answering, one file each: recognises "set a timer" and the like, and what the model is asked. `index.mjs` says how to add one |
 | `bridge/glasses/` | The tools on the glasses, one file each: what is drawn, and what taps and swipes do. `index.js` says how to add one |
-| `bridge/panel/` | The parts of **My things**, **Apps**, **Connectors**, **What to say** and the first steps on the computer, and the Chinese words (`words.js`; `screens.js` for the menu, **Home** and **Try it**; `settings-words.js` for **Settings**, **Connectors** and **My things**) |
+| `bridge/panel/` | The parts of **My things**, **Apps**, **Connectors**, **Try it** and the set-up steps on Home, and the Chinese words (`words.js`; `screens.js` for the menu, **Home** and **Try it**; `settings-words.js` for **Settings**, **Connectors** and **My things**) |
 | `bridge/glassapps/` | Apps on the glasses: the locked box, what an app can do (`api.md`), the trial run, and the 19 included ones (`included/`) |
 | `bridge/builder/` | Has a model write an app: the wish, the instructions, the check of what came back |
 | `bridge/connectors/` | Calendars and other services (`api.md`) |
