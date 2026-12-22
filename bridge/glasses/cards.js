@@ -88,7 +88,8 @@ export default {
       tap() { if (c.menu) c.menu.tap(); else c.turned = !c.turned; },
       up() { if (c.menu) c.menu.up(); else answered(true); },
       down() { if (c.menu) c.menu.down(); else answered(false); },
-      close: drop, away: drop,
+      keeps: () => (c ? c.title : ''),
+      forget: drop, close: drop, away: drop,
     };
   },
 };

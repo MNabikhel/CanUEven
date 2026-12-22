@@ -162,7 +162,7 @@ test('"my Spanish cards" finds that set; without a name, the one with the most d
 /** ctx as server.mjs makes it, with a model that gives these replies one after the other. */
 function context(replies = [], more = {}) {
   const asked = [];
-  return { asked, zh: false, lang: 'en', mark: '', cfg: { provider: { cloud: false }, workIq: null }, folder: '', script: async (s) => s, hear: async () => 'hello',
+  return { asked, zh: false, lang: 'en', mark: '', cfg: { provider: { cloud: false }, workIq: null }, folder: '', script: async (s) => s, hear: async () => ({ text: 'hello', language: 'en', ahead: 1 }),
     write: async (q) => { asked.push(q); const r = replies.shift() ?? ''; if (r instanceof Error) throw r; return r; }, ...more };
 }
 test('the computer: the other person answers in their role, with an answer ready when the model gives none', async () => {
@@ -282,7 +282,7 @@ test('speaking: silence, a computer that is gone, and a microphone that does not
   const never = setUp({}, { hear: () => new Promise(() => {}) }); never.tools.take(SCENE); never.tools.tap(); never.t += 9000; never.tools.tick(); assert.match(never.screen, /did not start/);
 });
 test('speaking: the microphone goes off after 30 seconds, on a double tap, in the background and for a question, and the display says so', async () => {
-  for (const [how, what] of [['time', (g) => { g.t += 30001; g.tools.tick(); }], ['double tap', (g) => g.tools.close()], ['background', (g) => g.tools.hush()], ['question', (g) => g.tools.away()]]) for (const tool of [SCENE, { kind: 'decide', topic: 'The job', options: [], lang: 'en' }]) {
+  for (const [how, what] of [['time', (g) => { g.t += 30001; g.tools.tick(); }], ['double tap', (g) => g.tools.close()], ['background', (g) => g.tools.rest()], ['question', (g) => g.tools.away()]]) for (const tool of [SCENE, { kind: 'decide', topic: 'The job', options: [], lang: 'en' }]) {
     const g = setUp({ 'practice-hear': new Promise(() => {}) });
     g.tools.take(tool); g.tools.tap(); await settle(); g.sound(new Uint8Array(320)); assert.equal(g.mic, true);
     what(g); await settle();
@@ -299,9 +299,9 @@ test('a late answer does not turn up in what was opened since', async () => {
 });
 test('what is typed on the phone goes to the open practice, and to nothing else', async () => {
   const g = setUp({ 'practice-reply': { reply: 'Why?' } });
-  assert.equal(g.tools.typed('hello'), false);
+  assert.equal(g.tools.typed('hello'), null);
   g.tools.take(SCENE); assert.equal(g.tools.typed('I want a raise'), true); await settle(); assert.match(g.screen, /Why\?/);
-  g.tools.take({ kind: 'list', do: 'start', title: 'L', items: ['a'], lang: 'en' }); assert.equal(g.tools.typed('hello'), false);
+  g.tools.take({ kind: 'list', do: 'start', title: 'L', items: ['a'], lang: 'en' }); assert.equal(g.tools.typed('hello'), null);
 });
 test('what is typed during a decision never becomes a question to the model', async () => {
   const g = setUp({ 'practice-hear': new Promise(() => {}) }), job = { kind: 'decide', topic: 'The job', options: [], lang: 'en' };
@@ -314,7 +314,7 @@ test('a typed line in a practice: it replaces an answer that did not arrive, and
   const replies = [new Error('gone'), new Promise(() => {})], g = setUp({ 'practice-reply': () => replies.shift() });
   g.tools.take(SCENE); g.tools.typed('one'); await settle(); assert.match(g.screen, /gone/);
   assert.equal(g.tools.typed('two'), true); await settle(); assert.deepEqual(g.posts.at(-1)[1].talk.map((t) => t.me), ['two']);
-  assert.equal(g.tools.typed('three'), 'wait'); assert.equal(g.posts.length, 2);
+  assert.equal(g.tools.typed('three'), false); assert.equal(g.posts.length, 2);
 });
 
 test('decide: the wearer’s own words come back for and against, and what matters can be marked', async () => {

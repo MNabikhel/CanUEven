@@ -141,6 +141,8 @@ export default {
       },
       up() { page = Math.max(0, page - 1); },
       down() { if (state === 'read') page = Math.min(pages.length - 1, page + 1); },
+      /** "Forget everything": the computer has dropped the picture already. */
+      forget() { if (held || sending) { drop(); photo({ note: w().gone }); } },
       /** A double tap: done with this picture. */
       close() {
         if (state === 'problem' && !held) return;

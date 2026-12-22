@@ -1,6 +1,6 @@
 // Practice: the other person says something, the wearer taps, answers out loud, taps. After five
 // answers: one thing that worked and one to try. All of it is held here and gone when it closes.
-import { cut, wrap, inLanguage, LINE_WIDTH, STAY } from './text.js';
+import { cut, wrap, inLanguage, LINE_WIDTH } from './text.js';
 import { makeMenu, MENU_KEYS, spaced } from './menu.js';
 import { makeSpeaker, SPEAK } from './speak.js';
 
@@ -41,7 +41,7 @@ export default {
       const mine = p, last = p.talk.length >= p.last;
       p.at = 'reply'; p.problem = ''; redraw();
       try {
-        const r = await post('practice-reply', { about: p.about, role: p.role, hard: p.hard, last, talk: p.talk, lang: p.lang }, REPLY_MS);
+        const r = await post('practice-reply', { about: p.about, role: p.role, hard: p.hard, last, talk: p.talk, lang: p.lang }, AbortSignal.timeout?.(REPLY_MS));
         if (p !== mine || p.at !== 'reply') return;
         p.them = r.reply; p.at = last ? 'bye' : 'talk';
       } catch (e) { if (p !== mine || p.at !== 'reply') return; p.problem = String(e?.message ?? e); }
@@ -111,14 +111,15 @@ export default {
       },
       typed(text) {
         if (p.at === 'reply' && p.problem) { p.them = p.talk.pop().them; p.at = 'talk'; p.problem = ''; }   // in place of the answer that did not arrive
-        if (p.at === 'reply' || (p.at === 'wait' && !p.problem)) return 'wait';
-        if (p.at !== 'talk') return false;
+        if (p.at === 'reply' || (p.at === 'wait' && !p.problem)) return false;
+        if (p.at !== 'talk') return null;
         speaker.stop(); speaker.drop(); said(text);
         return true;
       },
       tick: () => speaker.tick(),
-      hushed() { speaker.stop(); return STAY; },
-      close: drop, away: drop,
+      rest() { speaker.stop(); redraw(); },
+      keeps: () => (p ? p.about : ''),
+      forget: drop, close: drop, away: drop,
     };
   },
 };

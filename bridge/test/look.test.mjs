@@ -152,6 +152,9 @@ test('Try it on the computer: a closed timer shows the time it really has left, 
   assert.equal($('try-news').hidden, true);
   $('t-tap').onclick();
   assert.doesNotMatch($('lens').textContent, /0:\d\d|Time's up/, 'nothing of the timer is left');
+  look.open({ kind: 'interpreter', do: 'start', mine: 'en', them: { code: 'es', name: 'Spanish', intro: '', note: '' }, online: '', mark: '', lang: 'en' });
+  $('t-tap').onclick();
+  assert.match($('lens').textContent, /Voice needs the glasses/, 'not a word about a permission of the microphone: there is none here');
   look.away();
   assert.equal($('lens').attrs['aria-live'], 'polite');
 });

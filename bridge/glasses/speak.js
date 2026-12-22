@@ -37,7 +37,7 @@ export function makeSpeaker({ hear, deaf, post, now, redraw }, got) {
     const mine = ++turn, pcm = waiting;
     state = 'hearing'; note = '';
     let heard = '', problem = '';
-    try { ({ heard = '' } = await post('practice-hear', pcm, HEAR_MS)); } catch (e) { problem = String(e?.message ?? e); }
+    try { ({ heard = '' } = await post('practice-hear', pcm, AbortSignal.timeout?.(HEAR_MS))); } catch (e) { problem = String(e?.message ?? e); }
     if (mine !== turn) return;                                             // the tool was closed meanwhile
     state = 'ready';
     if (problem) note = problem;                                           // the recording waits, to be sent again

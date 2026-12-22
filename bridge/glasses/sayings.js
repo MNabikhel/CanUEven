@@ -42,11 +42,27 @@ export const SAYINGS = [
     },
   },
   {
+    id: 'interpreter', by: 'interpreter',
+    words: {
+      en: { title: 'Talk across two languages', about: 'You take turns. Their words come on the glasses, yours on the phone.', say: ['Interpret Spanish', 'How do I say in Mandarin: where is the station?'] },
+      zh: { title: '两种语言对话', about: '两人轮流说。对方的话显示在眼镜上，你的话显示在手机上。', say: ['英语翻译', '用西班牙语怎么说：车站在哪里？'] },
+      'zh-Hant': { title: '兩種語言對話', about: '兩人輪流說。對方的話顯示在眼鏡上，你的話顯示在手機上。', say: ['英語翻譯', '用西班牙語怎麼說：車站在哪裡？'] },
+    },
+  },
+  {
     id: 'apps', by: 'apps',
     words: {
       en: { title: 'Have an app built', about: 'It takes a few minutes and is then on the screen Apps on your computer.', say: ['Create a ping pong game'] },
       zh: { title: '做一个小程序', about: '需要几分钟，做好后在电脑上的 Apps 页面里。', say: ['做一个乒乓球游戏'] },
       'zh-Hant': { title: '做一個小程式', about: '需要幾分鐘，做好後在電腦上的 Apps 頁面裡。', say: ['做一個乒乓球遊戲'] },
+    },
+  },
+  {
+    id: 'help', by: 'touch',
+    words: {
+      en: { title: 'Ask about CanUEven itself', about: 'Answered at once, without the AI. "Forget everything" clears it all.', say: ['What can you do?', 'What do you know about me?', 'Which model is this?'] },
+      zh: { title: '问 CanUEven 自己', about: '马上回答，不经过 AI。说“忘掉一切”就会全部清除。', say: ['你能做什么？', '你知道我什么？', '你是什么模型？'] },
+      'zh-Hant': { title: '問 CanUEven 自己', about: '馬上回答，不經過 AI。說「忘掉一切」就會全部清除。', say: ['你能做什麼？', '你知道我什麼？', '你是什麼模型？'] },
     },
   },
   {

@@ -63,9 +63,9 @@ missed ones again, or new questions. The AI writes the questions and still gets 
   for an interview". "My biology cards" are ours only when a set of that name is kept.
 - Closing a practice while the other person is thinking does not call the request back; its answer
   is thrown away when it arrives.
-- Shared files: `ctx.hear`, `hushed()`, `hush()`, `again()` and `post` with bytes and a time limit
-  are word for word those of the lane "stage". New here is a tool's `typed()`. A timer no longer
-  takes the display while a tool has the microphone.
+- Shared files: the microphone, `rest()`, `typed()` and `ctx.hear` are used as the lane "interpreter"
+  brought them. Changed there: `typed()` may answer null (a question after all) and also reaches a
+  tool that a ringing timer covers, and a timer waits while a tool has the microphone.
 - `cards.mjs` and `practice.mjs` take `number`, `zhNumber`, `NUMBER` and `unbold` from `basics.mjs`;
   a lane that moves them has to change those two lines.
 
@@ -81,7 +81,8 @@ missed ones again, or new questions. The AI writes the questions and still gets 
   silence, and a double tap while speaking. Two helper agents who had not written it reviewed it,
   one reading the code and one as a wearer in the simulator; what they found is corrected, except
   what stands below. The second tried the version before the corrections. After them the author
-  tried the decision, the cards, the silence and the first screen of an interview again there.
+  tried the decision, the cards and the silence again there, and, with the development branch
+  merged in, an interview with one spoken answer, its feedback and "tougher".
 - **The page in Chromium, typing**, with the same model: a practice, a decision and cards in
   Chinese; a whole practice of five answers, a hard quiz with new questions, periodic-table cards.
 - **The screen My things in Chromium**: write, change and delete cards, wide and narrow.

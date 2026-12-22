@@ -2,7 +2,7 @@
 // for and against. The questions are ours and the sorting follows from the question, so no model
 // takes part: what is said is turned into words on the computer and goes nowhere else. All of it
 // is held here and gone when it closes.
-import { cut, wrap, inLanguage, LINE_WIDTH, LINES, STAY } from './text.js';
+import { cut, wrap, inLanguage, LINE_WIDTH, LINES } from './text.js';
 import { spaced } from './menu.js';
 import { makeSpeaker, SPEAK } from './speak.js';
 
@@ -38,7 +38,7 @@ const named = (name) => (/^(?:the|an?|my|our|this|that) /i.test(name) ? name.cha
 export default {
   kind: 'decide',
   create(page) {
-    const { open, tell } = page;
+    const { open, tell, redraw } = page;
     let d = null;
     const w = () => inLanguage(WORDS, d.lang);
     const speaker = makeSpeaker(page, (text) => said(text));
@@ -92,13 +92,14 @@ export default {
         speaker.drop(); d.said[d.n] = []; next();
       },
       typed(text) {
-        if (over()) { if (!d.check) return false; d.n--; }                  // typed in place of what was misheard
+        if (over()) { if (!d.check) return null; d.n--; }                  // typed in place of what was misheard
         speaker.stop(); speaker.drop(); said(text);
         return true;
       },
       tick: () => speaker.tick(),
-      hushed() { speaker.stop(); return STAY; },
-      close: drop, away: drop,
+      rest() { speaker.stop(); redraw(); },
+      keeps: () => (d ? d.topic || d.options.join(', ') || w().title : ''),
+      forget: drop, close: drop, away: drop,
     };
     function group(t, item) { return item.side === '=' ? t.friend : `${d.options.length === 2 ? `${cut(d.options[item.o], 26)}: ` : ''}${item.side === '+' ? t.plus : t.minus}`; }
     /** Lines under their headings; which: the place in the list that is shown in full. */

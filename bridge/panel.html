@@ -302,13 +302,18 @@
             <button class="plain" data-go="sayings">What can I say?</button>
           </div>
         </div>
+        <div class="box" id="setup-box" hidden>
+          <h2>First steps</h2>
+          <ol class="checks" id="setup"></ol>
+          <p class="note good" id="setup-done" style="margin:0" hidden></p>
+        </div>
       </div>
       <div class="box" id="connect">
         <h2>Connect the phone and glasses</h2>
         <ol class="steps">
           <li><span id="step1">Put the phone on the same Wi-Fi as this computer.</span></li>
           <li><span>In the Even app, open the <b>Even Hub</b> tab and tap <b>Scan QR</b> at the top right.</span></li>
-          <li><span>Scan this code. The glasses show <b id="ready-text">Local AI ready. Tap to talk.</b></span></li>
+          <li><span>Scan this code. The glasses show <b id="ready-text">Local AI ready.</b> and what to do next.</span></li>
         </ol>
         <img id="qr" alt="QR code with this computer's address, for the Even app to scan">
         <p class="note bad" id="local-only" hidden><b>CanUEven listens only to this computer, so the phone can't reach it.</b>

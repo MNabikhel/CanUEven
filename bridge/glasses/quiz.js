@@ -76,7 +76,8 @@ export default {
       },
       up: () => move(-1),
       down: () => move(1),
-      close: drop, away: drop,
+      keeps: () => (quiz ? quiz.title : ''),
+      forget: drop, close: drop, away: drop,
     };
   },
 };
