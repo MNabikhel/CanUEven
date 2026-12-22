@@ -194,7 +194,7 @@ test('the stand-in computer says what the real one says while LM Studio is start
   const server = fs.readFileSync(path.join(here, '..', 'server.mjs'), 'utf8');
   assert.ok(server.includes(`const LM_STARTING = '${STARTING_LM}';`), 'server.mjs no longer holds this sentence as LM_STARTING: update test/app.test.mjs');
   assert.ok(server.includes(`const LM_STARTING_ASKED = '${askedTooSoon}';`), 'server.mjs no longer holds this sentence as LM_STARTING_ASKED: update test/app.test.mjs');
-  const known = html.match(/was\.startsWith\('([^']+)'\) && !now\?\.llm\?\.starting/);
+  const known = html.match(/was\.startsWith\('([^']+)'\) && !health\?\.llm\?\.starting/);
   assert.ok(known && askedTooSoon.startsWith(known[1]), 'app.html should know the answer to a question asked too soon by how it starts');
   // the glasses put "Tap to try again." under it: it must not also say that there is nothing to press
   assert.doesNotMatch(askedTooSoon, /nothing to press/);
@@ -739,15 +739,25 @@ test('glasses: an old start that says yes after a double tap stopped the new one
   }
 });
 
-test('glasses: a double tap on a message goes to the first screen, and that does not say "ready" when it is not', async () => {
+test('glasses: while nothing can answer, a tap records nothing and says so, and a double tap goes on as before', async () => {
   const r = await runPage({ healthBroken: true, steps: async (page) => {
     await page.until('not ready', () => page.drawn().at(-1).startsWith('Not ready: '));
-    page.tap(); await page.until('listening', () => page.drawn().at(-1).startsWith('Listening')); page.doubleTap();
-    await page.until('the first screen', () => page.drawn().at(-1) === 'Not ready: LM Studio is not running.');
+    page.tap(); await page.until('told', () => page.drawn().at(-1).endsWith('Nothing was recorded.'));
+    page.doubleTap(); await page.until('the first screen', () => page.drawn().at(-1) === 'Not ready: LM Studio is not running.');
     if (page.calls('shutDownPageContainer').length) throw new Error('it left the app');
     page.doubleTap(); await page.until('asked to close', () => page.calls('shutDownPageContainer').length === 1);
   } });
+  assert.ok(!mic(r).includes(true), 'the microphone never came on');
   assert.ok(!drawn(r).some((t) => /AI ready/.test(t)));
+});
+
+test('glasses: a model that is loading is said on the first screen, a tap records all the same, and "ready" comes by itself', async () => {
+  const loading = { ok: true, llm: { ok: true, model: 'stand-in', loading: true }, stt: { ok: true }, workIq: { on: false } };
+  const r = await runPage({ recheckMs: 20, health: [{ say: loading }, { say: loading }, {}], steps: async (page) => {
+    await page.until('loading', () => page.drawn().at(-1).startsWith('The model is loading.'));
+    await page.until('ready', () => page.drawn().at(-1).includes('Local AI ready.'));
+  } });
+  assert.equal(drawn(r).filter((t) => t.startsWith('The model is loading.')).length, 1);
 });
 test('phone: with a cloud service a line stands in place of the picture button, and it says why', async () => {
   const cloud = { ok: true, llm: { ok: true, model: 'stand-in', cloud: true, provider: 'OpenAI' }, stt: { ok: true }, workIq: { on: false } }, look = async (more) => (await runPage({ refuse: 'page', ...more, steps: async (page) => { await page.until('ready', () => document.getElementById('st').textContent === 'Ready.'); } })).elements;
@@ -2173,4 +2183,90 @@ test('listening along: many words show their end, and the display keeps its thre
     if (page.calls('rebuildPageContainer').length !== rebuilt) throw new Error('the layout changed');
   } });
   assert.match(drawn(r).at(-1), /^Listening\.\.\.\nTap to send\.\n\n\.\.\./);
+});
+
+// ---- the computer goes and comes back; the glasses go and come back ----------------------
+test('glasses: "not ready" is taken away also when the 30-second sign of life is the check that finds the computer again', async () => {
+  const r = await runPage({ beatMs: 150, recheckMs: 60000, health: [{}, { down: true }, {}], steps: async (page) => {
+    await page.until('not ready', () => page.drawn().at(-1).startsWith('Not ready'));
+    await page.until('ready again', () => !page.drawn().at(-1).startsWith('Not ready'));
+    await page.wait(400);
+  } });
+  assert.match(drawn(r).at(-1), /Local AI ready/);
+  assert.equal(drawn(r).filter((s) => s.startsWith('Not ready')).length, 1, 'drawn once, not with every check');
+});
+
+test('glasses: a check that was lost on the way does not say "not ready" after a newer one said all is well', async () => {
+  const r = await runPage({ beatMs: 150, health: [{}, { after: 700, down: true }, {}], steps: async (page) => { await page.wait(1400); } });
+  assert.deepEqual(drawn(r).filter((s) => s.startsWith('Not ready')), []);
+});
+
+test('glasses: an answer the display never took is drawn when the app is in front again', async () => {
+  const r = await runPage({ giveUp: 3, askDelayMs: 200, steps: async (page) => {
+    page.tap(); await page.until('listening', () => page.drawn().at(-1).startsWith('Listening')); page.audio([1, 2]);
+    page.tap(); await page.until('sent', () => page.asked().length);
+    page.draw = async () => false; page.foregroundExit();
+    await page.wait(2500);
+    page.draw = async () => true; page.foregroundEnter();
+    await page.until('the answer arrives', () => page.arrived?.includes('Four.'));
+  } });
+  assert.ok(mic(r).at(-1) === false);
+});
+
+test('glasses: a new page that was confirmed too late is not taken for the old one', async () => {
+  // a timer rings over an answer, and the glasses take its page but say so only after the page has stopped waiting
+  const r = await runPage({ drawMs: 200, asks: [[[Q1, 0], [done('Set.', { tool: { kind: 'timer', do: 'start', seconds: 3, label: 'tea', lang: 'en' } }), 50]], [[Q1, 0], [done('Paris.'), 50]]], steps: `async (page) => {
+    const ask = async () => { page.tap(); await page.until('listening', () => page.drawn().at(-1).startsWith('Listening')); page.audio([1, 2]); page.tap(); };
+    await ask(); await page.wait(600); page.doubleTap(); await page.wait(400);
+    await ask(); await page.until('the answer', () => page.screen().main === 'Paris.');
+    page.draw = async (main) => { if (main.includes("Time's up")) await page.wait(600); return true; };
+    await page.until('the timer rings', () => page.drawn().some((s) => s.includes("Time's up")));
+    await page.wait(1500); page.tap(); await page.wait(900);
+  }` });
+  const last = r.calls.filter((c) => c.method === 'rebuildPageContainer' || c.method === 'textContainerUpgrade').at(-1);
+  assert.equal(last.method, 'rebuildPageContainer', 'the answer is not written into the timer\'s page');
+  assert.ok(last.data.textObject.some((o) => o.content === 'what is the moon'), 'with its question above it');
+});
+
+test('glasses: an answer the display never took is drawn when the glasses are connected again, not while they still say "connecting"', async () => {
+  const r = await runPage({ giveUp: 3, askDelayMs: 200, steps: async (page) => {
+    page.tap(); await page.until('listening', () => page.drawn().at(-1).startsWith('Listening')); page.audio([1, 2]);
+    page.tap(); await page.until('sent', () => page.asked().length);
+    page.draw = async () => false; page.glassesAre({ connectType: 'disconnected' });
+    await page.wait(2500);
+    page.glassesAre({ connectType: 'connecting' }); await page.wait(2500);
+    page.draw = async () => true; page.glassesAre({ connectType: 'connected' });
+    await page.until('the answer arrives', () => page.arrived?.includes('Four.'));
+  } });
+  assert.ok(mic(r).at(-1) === false);
+});
+
+test('glasses: with the computer out of reach a tap records nothing and says so', async () => {
+  const r = await runPage({ health: [{ down: true }], steps: async (page) => {
+    await page.until('not ready', () => page.drawn().at(-1).startsWith('Not ready: '));
+    page.tap(); await page.until('told', () => page.drawn().at(-1).endsWith('Nothing was recorded.'));
+  } });
+  assert.ok(!mic(r).includes(true));
+});
+
+test('glasses: after a load that failed, and with no credit, a tap records: the question is what tries again', async () => {
+  for (const code of ['not loaded', 'no credit']) {
+    const say = { ok: false, llm: { ok: false, code, error: 'Made up.' }, stt: { ok: true }, workIq: { on: false } };
+    const r = await runPage({ health: [{ say }], recheckMs: 60000, steps: async (page) => {
+      await page.until('not ready', () => page.drawn().at(-1).startsWith('Not ready: '));
+      page.tap(); await page.until('listening', () => page.drawn().at(-1).startsWith('Listening'));
+      page.doubleTap(); await page.wait(100);
+    } });
+    assert.ok(mic(r).includes(true), code);
+  }
+});
+
+test('glasses: a swipe down opens the apps also while the model is loading', async () => {
+  const say = { ok: true, llm: { ok: true, model: 'stand-in', loading: true }, stt: { ok: true }, workIq: { on: false } };
+  const r = await runPage({ health: [{ say }], recheckMs: 60000, steps: async (page) => {
+    await page.until('loading', () => page.drawn().at(-1).startsWith('The model is loading.'));
+    const before = page.drawn().length; page.swipeDown();
+    await page.until('the apps', () => page.drawn().length > before && !page.drawn().at(-1).startsWith('The model is loading.'));
+  } });
+  assert.ok(drawn(r).length > 1);
 });

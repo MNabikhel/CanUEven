@@ -51,7 +51,7 @@ import { connectorsFor } from './connectors/index.mjs';
 import { makeMaker, DECLINED } from './builder/maker.mjs';
 import { whoBuilds } from './builder/stays.mjs';
 import { makeBuilder, buildChanges, chosen as chosenBuilder, builderView, bestOf, nameOf, sameBuilder, chosenModel as chosenBuildModel } from './builder/model.mjs';
-import { wishFor, answerKind, changeFor } from './builder/wish.mjs';
+import { wishFor, answerKind, changeFor, whereFor } from './builder/wish.mjs';
 import { noMoreOf, pictureAgain, pictureHeld } from './features/photo.mjs';
 import { onStep } from './features/steps.mjs';
 import { whereIs } from './features/said.mjs';
@@ -307,8 +307,8 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
     // Stopped with a tap (or the phone went away) while the answer was being written: what the
     // wearer has read stays part of the conversation, so that "why?" is understood. A question
     // that got no answer is not kept.
-    const cut = !cancel?.aborted && sofar && e.tooLong;                   // the model had no room left in the middle of its answer
-    if ((cancel?.aborted || e.tooLong) && sofar) { talk.push({ role: 'assistant', content: `${sofar}...`, turn, workIq: Boolean(workIq) }); aside = false; }
+    const cut = !cancel?.aborted && sofar && (e.tooLong || e.slow);       // no room or no time left in the middle of its answer
+    if ((cancel?.aborted || cut) && sofar) { talk.push({ role: 'assistant', content: `${sofar}...`, turn, workIq: Boolean(workIq) }); aside = false; }
     else if (talk.includes(mine)) talk.splice(talk.indexOf(mine), 1);
     // The wearer goes on reading it, marked as unfinished. With Work IQ on, nobody can say whether it was looked up: then the error is shown.
     if (e.tooLong && cut) talk.splice(0, talk.indexOf(mine));             // the next answer needs that room
@@ -381,7 +381,7 @@ function changeAnswer(how, turn, { onProgress = null, cancel = null, encrypted =
       return { reply: scriptNow(withSource(seen ? `${reply}\n${seen.note}` : reply, looked ? { used: ['earlier'] } : null, Boolean(workIq)), chinese), model, question, usedWorkIq: looked };
     } catch (e) {
       if (again?.gone.aborted && !cancel?.aborted) return noMore();
-      const cut = more && sofar && !cancel?.aborted && e.tooLong;          // as in answer()
+      const cut = more && sofar && !cancel?.aborted && (e.tooLong || e.slow);   // as in answer()
       if (more && sofar && (cancel?.aborted || cut)) { old.content = `${old.content}\n\n${sofar}...`; old.workIq ||= Boolean(workIq); }   // stopped: what was read counts, and it may hold company information
       if (e.tooLong && cut && !again) talk.splice(0, talk.indexOf(old) - 1);
       if (cut && !workIq) return { reply: `${sofar}...${seen ? `\n${seen.note}` : ''}`, model: 'an answer that was cut off', question };
@@ -410,7 +410,7 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
     kept: () => kept,
     forget: forgetAll,
     apps: () => appList().length + maker.names().filter((a) => !a.included).length,
-    maker, builderView: () => builderView(env, now.builder),
+    maker, builderView: () => builderView(env, now.builder), cameBuilder: cameWith.builder,   // a wish goes where it went when it was said
     model: async () => (await now.provider.model()).id,
     // in turn, so that it does not land between another question and its answer; not when the conversation
     // was forgotten after the question came in (cameIn)
@@ -458,7 +458,7 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
         stopped = message?.stopped;
         content = `${message?.content ?? ''}${show && message?.stopped === 'length' ? '...' : ''}`;   // cut off: shown as unfinished
       } catch (e) {
-        const cut = show && sofar && !off.aborted && e.tooLong;            // as in answer(): what is being read stays
+        const cut = show && sofar && !off.aborted && (e.tooLong || e.slow);   // as in answer(): what is being read stays
         if (!cut && (!stop.signal.aborted || off.aborted)) throw e;   // stopped here on purpose: everything needed has arrived
         content = cut ? `${sofar}...` : sofar.slice(0, sofar.lastIndexOf('\n') + 1);           // without the line it was in the middle of
       } finally { endAnswer(); }
@@ -557,15 +557,19 @@ async function chatRules(text, at = {}) {
   };
 }
 /** An ordinary question, as one typed on this computer. */
-async function chatAsk(text, { signal = null, onWords, language } = {}) {
+async function chatAsk(text, { signal = null, onWords, language, came = chatMark() } = {}) {
+  // chosen while the sentence was being worked on: what was typed for this computer does not go to a service
+  if (came.where !== chatWhere()) throw Object.assign(new Error(language === 'en' ? 'The AI was changed meanwhile. Send it again.' : '这期间换了 AI。请再发一次。'), { status: 409, said: true });
   aside = true;
-  const got = await chat(text, { onProgress: onWords ? (p) => { if (p.answer) onWords(p.answer); } : null, cancel: signal, encrypted: true, cameIn: forgotten, turn: newTurn() }).catch((e) => {
+  const got = await chat(text, { onProgress: onWords ? (p) => { if (p.answer) onWords(p.answer); } : null, cancel: signal, encrypted: true, cameIn: came.forgotten, turn: newTurn() }).catch((e) => {
     if (e.code === 'unreachable' && !cfg.provider.cloud && lmStudioStarting(cfg.llmUrl)) e = Object.assign(new Error(LM_STARTING_ASKED), { code: e.code });
     else if (e.none && language !== 'en') e = Object.assign(new Error(e.none[language] ?? e.none.zh), { code: e.code });
     throw Object.assign(e, { said: true, question: true });
   });
   return { text: got.reply, usedWorkIq: got.usedWorkIq };
 }
+const chatWhere = () => (cfg.provider.cloud ? (serviceOf(env) === 'anthropic' ? 'claude' : 'chatgpt') : whereIs(cfg.llmUrl) === 'here' ? 'here' : 'far');
+const chatMark = () => ({ forgotten, where: chatWhere() });
 const helper = makeChat({
   save: applySettings,
   async settings() {
@@ -576,7 +580,8 @@ const helper = makeChat({
   pages: { list: appList, build: (wish) => startBuild(wish), undo: undoPage },
   feature: chatFeature, rules: chatRules, ask: chatAsk,
   write: ({ system, user }, { signal } = {}) => featureContext({ here: true, encrypted: true, cancel: signal ?? null }).write({ system, want: user, asIs: true }),
-  where: () => (cfg.provider.cloud ? (serviceOf(env) === 'anthropic' ? 'claude' : 'chatgpt') : whereIs(cfg.llmUrl) === 'here' ? 'here' : 'far'),
+  where: chatWhere, mark: chatMark,
+  wish: (text) => { const w = wishFor(text), want = w ? (w.where === 'computer' && !w.unclear ? w.wish : '') : appRequest(text); return want && whereFor(want) === 'computer' ? want : ''; },
   log: (line) => log(line),
   forgetAll: (why) => { forgetAll(why); if (why === 'new') listening.clear(); },
   forgetAfterMs: () => cfg.forgetAfterMs,
@@ -697,6 +702,8 @@ function ticketFor(id) {
  *  real question isn't the slow one, and with room for a long request (see providers.mjs).
  *  again: also when it is in memory already, to give it that room. Nothing to do for a cloud service. */
 let loading = '';                          // the model LM Studio is loading for us right now
+let loadFailed = false;                    // the last load did not work: until one does, or the model is in memory anyway
+const NOT_LOADED = 'LM Studio could not load the model. Choose a smaller one in CanUEven on the computer, or close some other programs. Then ask again.';
 export async function loadModel({ again = false } = {}) {
   const { provider } = cfg;
   if (provider.cloud) return provider.load();
@@ -704,7 +711,9 @@ export async function loadModel({ again = false } = {}) {
   pending.catch(() => {});
   const m = await provider.model().catch(() => null);
   if (m && (again || m.loaded !== true)) loading = m.id;
-  try { return await pending; } finally { if (m && loading === m.id) loading = ''; }
+  try { const got = await pending; loadFailed = false; return got; }
+  catch (e) { if (e.code !== 'unreachable') loadFailed = true; throw e; }   // LM Studio quit meanwhile: the load did not fail
+  finally { if (m && loading === m.id) loading = ''; }
 }
 
 /** Building an app is one long request. A model that is in memory with less room than
@@ -1207,6 +1216,8 @@ async function health() {
   try {
     const m = await provider.model();
     Object.assign(out.llm, { ok: true, model: m.id, loaded: m.loaded, note: m.note, loading: loading === m.id });
+    if (m.loaded === true) loadFailed = false;
+    else if (loadFailed && !out.llm.loading && m.loaded === false) Object.assign(out.llm, { ok: false, code: 'not loaded', error: NOT_LOADED });
   } catch (e) { out.llm.error = e.message; if (e.code) out.llm.code = e.code; if (e.none) out.llm.none = e.none; }   // code: "token", "no model", "model gone" or "unreachable", for the screen; none: nothing was chosen yet (providers.mjs)
   if (!provider.cloud && (out.llm.ok || (out.llm.code && out.llm.code !== 'unreachable'))) { lmStartWhy = ''; lmAwaited = false; }   // its server answered: why it could not be started is out of date
   try {
@@ -1348,7 +1359,7 @@ async function applySettingsNow(input, overtaken) {
   if (overtaken.aborted) { if (fresh.workIq?.via === 'program') programAsBefore(); throw tooLate(); }   // the check passed, but too late
   try { saveSettings(paths.settings, changes); }
   catch (e) { throw SAVE_FAILED.has(e.code) ? Object.assign(new Error(plainSaveError(e, path.dirname(paths.settings))), { status: 500 }) : e; }
-  autoLoadFailedAt = 0;                                                   // something changed: the phone's sign of life may try again
+  autoLoadFailedAt = 0; loadFailed = false;                               // something changed: the phone's sign of life may try again
   for (const [name, value] of Object.entries(changes)) { if (value) env[name] = value; else unset(env, name); }
   if (wantsWindow) forgetNoWindow(windowNote);                            // asked for again: the next start tries once more
   cfg = fresh;
@@ -1611,7 +1622,12 @@ function fromAnotherSite(req) {
   let url;
   try { url = new URL(origin); } catch { return true; }
   const own = [req.headers.host, req.headers['x-forwarded-host']].map((h) => String(h ?? '').toLowerCase().replace(/:(80|443)$/, ''));
-  return !own.includes(url.host) && !cfg.allowedHosts.some((h) => h.toLowerCase() === url.hostname);
+  if (own.includes(url.host)) return false;
+  // a page at the same name on another port is another website: the port has to be the one of REMOTE_URL, or for
+  // a name under ALLOWED_HOSTS the usual one of http or https
+  const remote = cfg.remoteUrl && new URL(cfg.remoteUrl);
+  if (remote && url.hostname === remote.hostname) return url.host !== remote.host;
+  return Boolean(url.port) || !cfg.allowedHosts.some((h) => h.toLowerCase() === url.hostname);
 }
 
 async function api(req, res, route, query) {
@@ -1643,9 +1659,10 @@ async function api(req, res, route, query) {
     // The phone gives this sign of life while the app is open on the glasses. If LM Studio has
     // put the model away meanwhile (it does after an idle hour), bring it back before it is asked.
     // A load that failed is not tried again on every sign of life: only after a pause.
-    if (!local && !refused && !h.llm.cloud && h.llm.ok && h.llm.loaded === false && !h.llm.loading && Date.now() - autoLoadFailedAt >= AUTO_LOAD_PAUSE_MS) {
+    if (!local && !refused && !h.llm.cloud && (h.llm.ok || h.llm.code === 'not loaded') && h.llm.loaded === false && !h.llm.loading && Date.now() - autoLoadFailedAt >= AUTO_LOAD_PAUSE_MS) {
       h.llm.loading = true;
       loadModel().then(() => { autoLoadFailedAt = 0; }, (e) => {
+        if (e.code === 'unreachable') return;                              // tried again as soon as it is back
         if (!autoLoadFailedAt) log(`LM Studio could not load the model (${e.message}); trying again in 5 minutes or at the next question`);
         autoLoadFailedAt = Date.now();
       });
