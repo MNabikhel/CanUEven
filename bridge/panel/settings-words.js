@@ -270,6 +270,12 @@ Object.assign(FORMS, {
 });
 Object.assign(ZH, { 'pictures of text': '文字的图片', 'unusual letters or pictures of text': '特殊的字或文字的图片' });
 
+// ---- connect-more: a service that does not answer in time
+Object.assign(FORMS, {
+  '{h} is slow and did not answer. Try again in a few minutes.': '{h} 回应太慢，没有回答。请几分钟后再试。',
+  '{h} gave no proper answer. It may have been done all the same: look in {n} before you ask for it again.': '{h} 没有给出正确的回应。它可能还是执行了：请先到 {n} 里看一下，再决定要不要重新说。',
+});
+
 // ---- connect-more: a question on the glasses that waits for a connection
 Object.assign(ZH, {
   'Your glasses are waiting for this.': '眼镜正在等这个。', 'Go there': '去连接', 'Connected. Look at your glasses.': '已连接。请看眼镜。',
