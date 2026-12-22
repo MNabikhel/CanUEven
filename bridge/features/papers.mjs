@@ -14,6 +14,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { isChinese, languageNote, plainSaveError } from '../lib.mjs';
 import { readApart } from '../papers/read.mjs';
+import { withoutStepwise } from './said.mjs';
 import { numbersAgree } from '../papers/numbers.mjs';
 import { answersKind, near, titleOf, takeApart, find, around, keyOf, lookFor, sentences, wordsOf } from '../papers/find.mjs';
 
@@ -149,6 +150,8 @@ const MINE = "(?:my|our)\\s+(?:own\\s+)?(?:papers?|paper's|papers'|documents|fil
 const POLITE = /^(?:(?:hey|ok|okay|please|can you|could you|would you|will you|so|and|now|tell me|i want to know|i'd like to know)[\s,]+)*/i;
 const FIND = '(?:look|search|check|go|browse)(?:\\s+(?:in|into|through|inside|up))?|find(?:\\s+(?:in|out from))|in|from|inside|according to|based on|going by|consult|read';
 const ASKS = /^(?:what|when|who|whom|whose|where|which|how (?:long|much|many|often|far|late|early|soon|old|big)|is there|are there|does|do|did|is|are|was|were|has|have|can|may|must|find|look up|look for|search for|look|search|show(?: me)?|why)\b/i;
+// "how do I end my lease according to my papers", but not "how do I add a picture in my documents"
+const HOW_TO = /^how (?:do|does|can|should|to)\b.+\b(?:according to|based on|going by)\s+(?:my|our)\b/i;
 // what is done to a document one is writing: "how do I put page numbers in my documents"
 const WRITES = /\b(?:should|could|would|can|do|did|may|must)\s+(?:i|we)\s+(?:\w+\s+){0,2}?(?:write|put|add|include|use|cite|quote|change|store|save|keep|organi[sz]e|sort|format|insert|move|delete|open|print|scan|search|grade)\b/i;
 // after "in my papers, ..." only these are: "can I keep a cat" is a question to a lease
@@ -201,7 +204,7 @@ function enRequest(whole, papers) {
   m = s.match(new RegExp(`^(?:what|where|which)?\\s*(?:do|does)\\s+${mine}\\s+(?:say|says|tell|mention|state|have(?!\\s+to\\b)|cover|contain)(?:\\s+(?:me|us))?(.*)$`, 'i'));
   if (m) return of(m[1].replace(/^\s*(?:anything|something)\b/i, '').replace(/^\s*(?:about|on|regarding|for|to)\b/i, '')) ?? { do: 'how' };
   m = s.match(new RegExp(`^(.+?)[\\s,]+(?:in|from|according to|based on|going by|through|inside)\\s+(?:all\\s+(?:of\\s+)?)?${mine}$`, 'i'));
-  if (m && ASKS.test(m[1]) && !WRITES.test(m[1])) return of(m[1].replace(/^(?:find|look up|look for|search for|look|search|show me|show)\s+(?:what\s+it\s+says\s+)?(?:about\s+|for\s+)?/i, '').replace(/^where (?:can|do|could) i find\s+/i, ''), null, FILES.test(s));
+  if (m && (ASKS.test(m[1]) || HOW_TO.test(s)) && !WRITES.test(m[1])) return of(m[1].replace(/^(?:find|look up|look for|search for|look|search|show me|show)\s+(?:what\s+it\s+says\s+)?(?:about\s+|for\s+)?/i, '').replace(/^where (?:can|do|could) i find\s+/i, ''), null, FILES.test(s));
   if (!papers.length) return null;
 
   // a paper by its name: "what does my lease say about pets", "in my job contract, how many days off do I get"
@@ -219,7 +222,7 @@ function enRequest(whole, papers) {
   only = m && !EDITS.test(m[2]) && named(m[1], papers);
   if (only) return of(m[2], only, /^(?:check|go|read|browse)\b/i.test(s));
   m = s.match(new RegExp(`^(.+?)\\s+(?:in|according to|from)\\s+(?:my|our)\\s+${NAME}$`, 'iu'));
-  only = m && ASKS.test(m[1]) && !WRITES.test(m[1]) && named(m[2], papers);
+  only = m && (ASKS.test(m[1]) || HOW_TO.test(s)) && !WRITES.test(m[1]) && named(m[2], papers);
   if (only) return of(m[1], only, true);
   m = s.match(new RegExp(`^(?:in|according to|from|look in|check)\\s+(?:my|our|the)\\s+${NAME}\\s*[,.:;]\\s*(.+)$`, 'iu'));
   only = m && ASKS.test(m[2]) && !EDITS.test(m[2]) && (named(m[1], papers) ?? (/\b(?:my|our)\b/i.test(s.slice(0, m[0].length - m[2].length)) ? nearlyNamed(m[1], papers) : null));
@@ -369,6 +372,15 @@ async function look(ctx, question, only) {
   return { papers, loose: loose && places.length > 0, places: places.map(({ id, at, name, page, key, text, line, mark }) => ({ id, at, name, page, key, text, ...(line ? { line, mark } : {}) })) };
 }
 
+/** What a sentence wants from the papers, also one that asks for it step by step; null when it is not for them. */
+export async function papersWant(text, ctx) {
+  let list = []; try { list = listPapers(ctx); } catch { /* no folder: none were added */ }
+  if (/[\u3400-\u9fff]/.test(text)) await loadSimple();
+  const want = papersRequest(withoutStepwise(text) || text, list);
+  // "how much space is in my documents" is a question for the model, unless the papers speak of it
+  return want && (!want.maybe || find(await openPapers(ctx, want.only), want.question, { simple: simple.of }).length > 0) ? want : null;
+}
+
 export default {
   name: 'papers',
   says: [
@@ -378,9 +390,7 @@ export default {
   ready(ctx) { try { return listPapers(ctx).length > 0; } catch { return false; } },
   async match(text, ctx) {
     questionFirst();
-    if (/[\u3400-\u9fff]/.test(text)) await loadSimple();
-    const want = papersRequest(text, listPapers(ctx)) ?? goesOn(text);
-    // "how much space is in my documents" is a question for the model, unless the papers speak of it
+    const want = await papersWant(text, ctx) ?? goesOn(text);
     const ours = want && (!want.maybe || find(await openPapers(ctx, want.only), want.question, { simple: simple.of }).length > 0);
     if (!ours) shown = null;
     return ours ? want : null;

@@ -7,16 +7,18 @@
 // a step is on the display comes with that step (ctx.about) and is answered about it; that part,
 // aboutStep, is the last feature in features/index.mjs, so that "set a timer" still sets a timer.
 import { touchRequest } from './touch.mjs';
+import { photoRequest, forgetsNow } from './photo.mjs';
+import { spokenAgain } from '../answers.mjs';
 import { randomUUID } from 'node:crypto';
 import { isChinese, tidyForGlasses } from '../lib.mjs';
-import { lengthOfTime, short, tidy, bare, bareZh } from './said.mjs';
+import { papersWant } from './papers.mjs';
+import { BY_STEP, ZH_STEPWISE, lengthOfTime, short, tidy, bare, bareZh } from './said.mjs';
 
 export const MOST_STEPS = 15;
 const LONGEST_STEP = 200;                  // in Latin letters; a Chinese character counts as two
 const SHORTEST_TIMER = 20, LONGEST_TIMER = 4 * 3600;   // seconds: what a step offers a timer for
 
 // ---- what was asked for ---------------------------------------------------------------
-const BY_STEP = /[\s,:]*\b(?:one step at a time|step[\s-]*by[\s-]*step|step for step)\b[\s,:]*/i;
 // words that end in -ing without being something to do
 const NOT_DOING = /^(?:any|every|some|no)?thing\b|^(?:during|king|ring|spring|string|morning|evening|building|ceiling|wedding|meeting|marketing|housing|nursing|shipping|clothing|farming|gaming|accounting|pricing|banking|engineering|manufacturing|advertising|funding|staffing|training|earning|earnings|beijing|sterling|sibling|existing|following|upcoming|remaining|ongoing|being|having|according|interesting|amazing)\b/i;
 const doing = (s) => /^[a-z]{2,}ing\b/.test(s) && (!NOT_DOING.test(s) || (/^(?:building|training|painting|manufacturing|wiring|lighting) (?:an?|the|my|your|our|some)\b/.test(s)));
@@ -25,7 +27,7 @@ const URGENT = /\b(?:cpr|chok(?:e|ed|es|ing)|heart attack|cardiac arrest|a strok
 /** What a sentence asks for, or null when it is an ordinary question.
  *    { kind: 'steps', do: 'make', topic, urgent } | { kind: 'steps', do: 'show' | 'stop' } | { ..., do: 'go', by } | { ..., do: 'go', to }
  *    { kind: 'focus', do: 'start', work, rest } (minutes) | { kind: 'focus', do: 'show' | 'stop' | 'pause' | 'resume' }
- *    { kind: 'breathe', do: 'start', pattern, breaths } */
+ *    { kind: 'breathe', do: 'start', pattern, breaths } | { kind: 'breathe', do: 'stop' } */
 export function stepsRequest(text) {
   const whole = String(text ?? '').trim();
   if (!whole || whole.length > 400) return null;
@@ -42,7 +44,9 @@ function enRequest(whole) {
     || /^(?:go )?back to the (?:stamps|stairs|stand|staff|steppes|stabs)$/i.test(s)) return { kind: 'steps', do: 'show' };
   if (/^(?:stop|close|end|quit|forget|cancel) (?:the |my )?(?:steps|walk-?through|instructions)$/i.test(s)) return { kind: 'steps', do: 'stop' };
   if (/^(?:(?:go to |show me )?(?:the )?)?next step$/i.test(s)) return { kind: 'steps', do: 'go', by: 1 };
-  if (/^(?:(?:go (?:back )?to |show me )?(?:the )?)?(?:previous|last) step$/i.test(s) && !/^(?:the )?last step$/i.test(s)) return { kind: 'steps', do: 'go', by: -1 };
+  // "the last step" by itself is for duringSteps; "go back to the last step" is the one before
+  if (/^(?:(?:go (?:back )?to |back to |show me )?(?:the )?previous|(?:go )?back to (?:the )?last) step$/i.test(s)) return { kind: 'steps', do: 'go', by: -1 };
+  if (/^(?:go to |show (?:me )?|skip to |jump to )(?:the )?(?:very )?last step$/i.test(s)) return { kind: 'steps', do: 'go', to: 'last' };
   const to = s.match(/^(?:go (?:back )?to |show me |back to )?step (?:number )?([\w-]+)$/i), at = to && numbered(to[1]);
   if (at && at <= MOST_STEPS) return { kind: 'steps', do: 'go', to: at };
   const breathing = enBreathing(s) ?? enFocus(s);
@@ -72,7 +76,7 @@ function focus(times) {
 }
 const FOCUS = '(?:focus(?: session| time| mode| block)?|pomodoro(?: session| timer)?)';
 function enFocus(s) {
-  const does = s.match(new RegExp(`^(stop|end|cancel|quit|finish|pause|resume|continue|show|open|see)(?: me)? (?:the |my )?${FOCUS}$`, 'i'));
+  const does = s.match(new RegExp(`^(stop|end|cancel|quit|finish|forget|pause|resume|continue|show|open|see)(?: me)? (?:the |my )?${FOCUS}$`, 'i'));
   if (does) return { kind: 'focus', do: { pause: 'pause', resume: 'resume', continue: 'resume', show: 'show', open: 'show', see: 'show' }[does[1].toLowerCase()] ?? 'stop' };
   if (new RegExp(`^how (?:long|much)(?: time)? (?:is )?left (?:in|on|of) (?:the |my )?${FOCUS}$`, 'i').test(s)) return { kind: 'focus', do: 'show' };
   const times = [];
@@ -90,7 +94,9 @@ function breathe(pattern, seconds = 120) {
   const one = pattern.reduce((a, b) => a + b);
   return { kind: 'breathe', do: 'start', pattern, breaths: Math.max(3, Math.round(Math.min(seconds, 1200) / one)) };
 }
+const BREATHING_ENDS = /^(?:stop|end|cancel|quit|finish|close|forget)(?: about)? (?:the |my |this )?(?:box |deep )?breathing(?: exercises?| session)?$/i;
 function enBreathing(s) {
+  if (BREATHING_ENDS.test(s)) return { kind: 'breathe', do: 'stop' };
   const time = lengthOfTime(s), m = tidy(time ? `${s.slice(0, time.from)}${s.slice(time.to)}` : s).replace(/\s+(?:for|of)$/i, '').replace(/\s+/g, ' ');
   // "bugs": what Whisper made of "box"
   const got = m.match(/^(?:(?:start|do|begin|open|try|run|give me|show me|guide me through|walk me through|take me through|lead me through)(?: with)?\s+)?(?:an?\s+|at\s+|the\s+|some\s+)?(?:short\s+|quick\s+|little\s+|calming\s+|minute\s+)*(box |boxed |bugs |bucks |square |4[-, ]*7[-, ]*8 |four[- ]seven[- ]eight |deep )?breathing(?: exercises?| session)?$/i);
@@ -98,22 +104,22 @@ function enBreathing(s) {
   return /^breathe with me$/i.test(m) ? breathe(CALM, time?.seconds) : null;
 }
 
-const ZH_STEPWISE = /(?:一步一步|一步步|分步骤?|手把手|逐步)(?:地|的|来)?/u;
 function zhRequest(whole) {
   const { s, said } = bareZh(whole);
   const STEPS = '(?:步骤|教程)';
   if (new RegExp(`^(?:回到|继续|看看?|显示|打开|查看)(?:我的)?${STEPS}$`, 'u').test(s)) return { kind: 'steps', do: 'show' };
-  if (new RegExp(`^(?:停止|关闭|关掉|结束|取消)(?:我的)?${STEPS}$`, 'u').test(s)) return { kind: 'steps', do: 'stop' };
+  if (new RegExp(`^(?:停止|关闭|关掉|结束|取消|忘掉)(?:我的|这些|这个)?${STEPS}$`, 'u').test(s)) return { kind: 'steps', do: 'stop' };
   if (/^(?:到)?下一步$/u.test(s)) return { kind: 'steps', do: 'go', by: 1 };
   if (/^(?:回到)?上一步$/u.test(s)) return { kind: 'steps', do: 'go', by: -1 };
   const to = s.match(/^(?:回到|去|到|看|跳到)?第\s*([\d一二两三四五六七八九十]+)\s*步$/u), at = to && lengthOfTime(`${to[1]}秒`)?.seconds;
   if (at && at <= MOST_STEPS) return { kind: 'steps', do: 'go', to: at };
 
   const time = lengthOfTime(s), without = time ? s.slice(0, time.from) + s.slice(time.to) : s;
-  if (/^(?:停止|结束|取消|关掉)(?:专注(?:时段|模式)?|番茄钟)$/u.test(s)) return { kind: 'focus', do: 'stop' };
+  if (/^(?:停止|结束|取消|关掉|忘掉)(?:专注(?:时段|模式)?|番茄钟)$/u.test(s)) return { kind: 'focus', do: 'stop' };
   if (/^(?:暂停|继续)(?:专注(?:时段|模式)?|番茄钟)$/u.test(s)) return { kind: 'focus', do: s.startsWith('暂停') ? 'pause' : 'resume' };
   if (/^(?:看看?|查看|显示|打开)(?:我的)?(?:专注(?:时段|模式)?|番茄钟)$/u.test(s)) return { kind: 'focus', do: 'show' };
   if (/^(?:开始|启动|来|开|设置?)(?:一)?(?:个|次)?(?:的)?(?:专注(?:时段|模式|时间)?|番茄钟)$/u.test(without) || (time ? /^专注$/u.test(without) : /^番茄钟$/u.test(s))) return focus(time ? [time.seconds] : []);
+  if (/^(?:停止|结束|取消|关掉|关闭|忘掉)(?:这个)?(?:深)?呼吸(?:练习|训练|放松)?$/u.test(s)) return { kind: 'breathe', do: 'stop' };
   const breath = without.match(/^(?:开始|来|做|带我做?|陪我做?)?(?:一)?(?:个|次|下|会儿)?(?:的)?(箱式|方块|盒式|478|四七八)?(?:深)?呼吸(?:练习|训练|放松)?$/u);
   if (breath && s !== '呼吸' && s !== '深呼吸') return breathe(/箱|方|盒/u.test(breath[1] ?? '') ? BOX : breath[1] ? LONG : CALM, time?.seconds);
 
@@ -266,11 +272,14 @@ export default {
     { en: 'Start a focus session', zh: '开始专注', command: true, about: { en: '25 minutes of work, 5 of rest, and again.', zh: '专注 25 分钟，休息 5 分钟，然后重复。' } },
     { en: 'Start a breathing exercise', zh: '开始呼吸练习', command: true, about: { en: 'Breathe with a hill that rises and sinks, for about two minutes.', zh: '跟着起伏的小山呼吸，大约两分钟。' } },
   ],
-  match(text, ctx) {
+  async match(text, ctx) {
     const asked = stepsRequest(text);
-    return asked?.do === 'make' && asWork(text, ctx) ? null : asked;
+    // "according to my papers, step by step": what stands there is shown (papers.mjs), not steps the model makes up
+    return asked?.do === 'make' && (asWork(text, ctx) || await papersWant(text, ctx)) ? null : asked;
   },
   async run(asked, ctx) {
+    // asking anything takes the exercise off the display, and that ends it (glasses/breathe.js): only say so
+    if (asked.kind === 'breathe' && asked.do === 'stop') return { reply: ctx.zh ? '呼吸练习已结束。' : 'The breathing exercise has ended.' };
     if (asked.do !== 'make') {
       const say = asked.kind === 'focus' && asked.do === 'start' ? (ctx.zh ? `专注 ${asked.work} 分钟，休息 ${asked.rest} 分钟，然后重复。\n` : `${asked.work} minutes of work, ${asked.rest} of rest, and again.\n`) : '';
       return { reply: say + onGlasses(ctx.zh), tool: asked };
@@ -281,8 +290,9 @@ export default {
     const tool = { kind: 'steps', do: 'start', title: asked.topic, urgent: asked.urgent, need: job.need, steps: job.steps, mark: ctx.mark, ...(job.done ? { broken: job.broken } : { id: job.id }) };
     return { reply: `${stepsText(asked.topic, job.need, job.steps, ctx.zh)}${ctx.mark ? `\n${ctx.mark}` : ''}`, tool };
   },
-  /** The conversation is forgotten: so are the steps that are still being written (asked: 0 stops the model). */
-  forget() { for (const job of jobs.values()) job.asked = 0; jobs.clear(); },
+  /** Steps that are still being written go with "forget everything" and with other settings (asked: 0 stops the model).
+   *  A new conversation and the idle time leave them, as they leave the steps on the glasses: KEEP_MS ends them. */
+  forget(why) { if (why === 'new' || why === 'idle') return; for (const job of jobs.values()) job.asked = 0; jobs.clear(); },
   phone: {
     'GET steps-more': (ctx, { query }) => {
       const job = jobs.get(query.get('id'));
@@ -300,11 +310,11 @@ export const ABOUT_RULES = 'A person is in the middle of a task and asks a quest
 
 /** What a sentence means while a step is on the display: a move, the timer, or a question ('ask'). */
 export function duringSteps(text) {
-  const s = isChinese(text) ? bareZh(text).s : bare(text).toLowerCase();
-  if (/^(?:(?:the )?next(?: one)?|go on|continue|move on|carry on|(?:i'm |i am |that's |all )?(?:done|finished)|done that|下一个|继续|好了|做好了|完成了?|弄好了)$/u.test(s)) return { do: 'go', by: 1 };
-  if (/^(?:(?:go )?back|(?:the )?previous(?: one)?|go back one|后退|返回|上一个)$/u.test(s)) return { do: 'go', by: -1 };
+  const s = isChinese(text) ? bareZh(text).s : bare(text).replace(/’/g, "'").toLowerCase();
+  if (/^(?:(?:the )?next(?: one)?|go on|continue|move on|carry on|(?:i'm |i am |that's |all )?(?:done|finished)|done that|what(?:'s| is) (?:the )?next(?: step| one)?|what(?: do i do)? next|下一步(?:是什么|做什么|怎么做)?|接下来(?:呢|做什么|怎么做)|下一个|继续|好了|做好了|完成了?|弄好了)$/u.test(s)) return { do: 'go', by: 1 };
+  if (/^(?:(?:go )?back|(?:the )?previous(?: one)?|go back one|(?:go )?back to (?:the )?last (?:step|one)|后退|返回|上一个)$/u.test(s)) return { do: 'go', by: -1 };
   if (/^(?:repeat(?: that| this| it| the step)?|(?:say|show)(?: that| it)? again|again|再说一遍|重复|再来一遍)$/u.test(s)) return { do: 'show' };
-  if (/^(?:start (?:over|again)|(?:go )?(?:back )?to the (?:start|beginning)|from the (?:start|beginning)|从头(?:再)?(?:来|开始)|重新开始)$/u.test(s)) return { do: 'go', to: 1 };
+  if (/^(?:start (?:over|again)(?: from the (?:start|beginning))?|(?:go )?(?:back )?to the (?:start|beginning)|from the (?:start|beginning)|从头(?:再)?(?:来|开始)|重新开始)$/u.test(s)) return { do: 'go', to: 1 };
   const order = s.match(/^(?:go (?:back )?to |show (?:me )?|repeat )?(?:the )?(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|last) (?:step|one)$/);
   if (order) return { do: 'go', to: ORDER[order[1]] };
   if (/^最后一步$/u.test(s)) return { do: 'go', to: 'last' };
@@ -317,16 +327,20 @@ export function duringSteps(text) {
 // (a name in the middle of a sentence counts as work, too: it is better looked up than guessed)
 const ABOUT_WORK = /\b(?:who|whose|said|budgets?|accounts?|documents?|files?|shared?|clients?|customers?|contracts?|presentations?|agenda|schedule|tasks?|messages?|chats?|meetings?|e-?mails?|inbox|calendar|colleagues?|co-?workers?|teams|outlook|sharepoint|onedrive|manager|deadlines?|project)\b|会议|會議|邮件|郵件|日历|日曆|日程|同事|经理|經理|文件|预算|預算|客户|客戶|谁|誰/i;
 const asWork = (text, ctx) => Boolean(ctx?.cfg?.workIq) && (ABOUT_WORK.test(text) || /[a-z,] (?!I\b)[A-Z]/.test(text));
+/** Is a step on the display? Then "continue" is the next one, and "shorter" is about the step or its last answer. */
+export const onStep = (about) => about?.kind === 'steps' && Array.isArray(about.steps);
 const line = (s, most) => String(s ?? '').replace(/\s+/g, ' ').slice(0, most);
 
 export const aboutStep = {
   name: 'steps',
   /** "Start over" is a new conversation, and "the first step" the tour, only when no step is on the display. */
   claims: (text, ctx) => ctx.about?.kind === 'steps' && (duringSteps(text).do !== 'ask' || !touchRequest(text, true)),
+  onDisplay: (text, ctx) => onStep(ctx?.about) && duringSteps(text).do !== 'ask',
   match(text, ctx) {
-    const about = ctx.about;
-    if (about?.kind !== 'steps' || !Array.isArray(about.steps)) return null;
+    if (!onStep(ctx.about)) return null;
+    if (['done', 'take'].includes(photoRequest(text))) return null;        // "forget the picture" does that; the model would only say so
     const asked = duringSteps(text);
+    if (asked.do === 'ask' && forgetsNow(text)) return null;               // "forget it", with a picture held
     return asked.do === 'ask' && asWork(text, ctx) ? null : asked;
   },
   async run(asked, ctx) {
@@ -335,7 +349,7 @@ export const aboutStep = {
     const task = [`The task: ${line(title, 200)}`, ...(Array.isArray(need) && need.length ? [`Needed: ${line(need.join(', '), 1000)}`] : []),
       ...steps.slice(0, MOST_STEPS).map((s, i) => `${i + 1}. ${line(s, 400)}${i + 1 === n ? '   <- they are on this step' : ''}`), ...(n ? [] : ['They have not started yet.'])].join('\n');
     const history = before?.q && before?.a ? [{ role: 'user', content: line(before.q, 500) }, { role: 'assistant', content: line(before.a, 1000) }] : [];
-    const answer = tidyForGlasses(await ctx.write({ system: `${ABOUT_RULES}\n\n${task}`, want: ctx.text, history, most: 600 })).trim();
+    const answer = tidyForGlasses(await ctx.write({ system: `${ABOUT_RULES}\n\n${task}`, want: ctx.text, history, most: 600, asIs: spokenAgain(ctx.text) === 'english' })).trim();
     if (!answer) return { reply: ctx.zh ? '模型没有回答，请再问一次。' : 'The model gave no answer. Ask again.' };
     return { reply: `${answer}${ctx.mark ? `\n${ctx.mark}` : ''}`, tool: { kind: 'steps', do: 'answer', ask: ctx.text, answer, mark: ctx.mark } };
   },

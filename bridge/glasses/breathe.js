@@ -14,7 +14,7 @@ const READY = 4;                           // seconds before the first breath
 export default {
   kind: 'breathe',
   create({ now, open, isOpen, leave, redraw }) {
-    let it = null, frames = null;
+    let it = null, frames = null, before = null;   // before: as it was when it was last tapped
     const w = () => inLanguage(WORDS, it.lang);
     /** Where the exercise is: { ready } | { done } | { what, left (seconds of this part), full (0 to 1), breaths (still to do) }. */
     function where() {
@@ -44,10 +44,12 @@ export default {
       },
       words() { const at = where(), t = w(); return it.pausedAt ? t.paused : at.done ? t.done : at.ready ? t.ready : t[at.what]; },
       tap() {
+        before = { ...it };
         if (where().done) return leave();
         if (it.pausedAt) { it.from += now() - it.pausedAt; it.pausedAt = 0; run(); } else it.pausedAt = now();
         return undefined;
       },
+      untap() { it = before; if (!it.pausedAt) run(); },
       down() { if (where().done) { it.from = now(); run(); } },
       /** Back after a timer had the display: the pictures go on. */
       tick() { if (isOpen() && !frames && !it.pausedAt && !where().done) run(); },

@@ -8,6 +8,7 @@
 //                     feature. Narrow on purpose: an ordinary question must stay one. May be async.
 //   run(asked, ctx)   -> { reply, tool? }: reply is plain text, for a screen without the tools
 //                     and for a screen reader; tool opens on the glasses (see glasses/index.js)
+//                     still: true when the answer before it is still the one "keep that" means
 //   says              what "help" lists for it, at most three: [{ en, zh, command, about }], or a function
 //                     of ctx that answers this list. command: true for a complete sentence that works as it
 //                     stands (a tap on it asks it); without it the person has to fill something in
@@ -15,16 +16,22 @@
 //                     these settings can't do. May be left out.
 //   ready(ctx)        false while these settings switch it off: then "help" leaves its sentences out
 //   claims(text, ctx) true when a sentence that touch.mjs would answer is meant for this feature after all
+//   onDisplay(text, ctx)  true when a sentence is a command for what is on the display now ("continue" on a step):
+//                     then no other feature is asked, nor the last answer changed
 //   held(ctx)         { en, zh }: one line about what it keeps on this computer and where to delete it,
 //                     or null: for "what do you hold?" and "forget everything". May be async, and left out.
+//                     For something in memory only: { en, zh, memory: true, gone: { en, zh }, questions },
+//                     with what to say once it is forgotten, and how many questions it holds outside the conversation
 //   quiet             true: its sentences are left out of the log, also with LOG_TEXT=1
 //   passed()          another feature took the question; forget(): the conversation was forgotten
 //   phone             { 'GET name': fn, 'POST name': fn }: addresses for the page on the phone, at
 //                     "do/name". fn(ctx, { query, body }) answers an object, sent as JSON.
 //   pc                the same, only for CanUEven's own screens on this computer. fn.most: how many
 //                     bytes it takes, when that is more than 2 MB (a file the owner adds)
-//   forget()          the conversation is forgotten (Reset, the idle time, another model): forget what
-//                     the feature holds in memory about it. May be left out.
+//   forget(why)       the conversation is forgotten: forget what the feature holds in memory about it. why: 'idle' (its
+//                     time ran out, at once with FORGET_AFTER_MIN=0), 'new' (a new conversation), 'everything' or
+//                     'settings' (another model, Work IQ). What the page is about to fetch, or a tap is to confirm,
+//                     has a short time of its own and outlives 'idle'. May be left out.
 //   last: true        asked after all the others, wherever its line stands
 //
 // ctx, made by server.mjs for each request:
@@ -36,7 +43,8 @@
 //   typed             true when it was typed, false when it was spoken
 //   cfg               the settings now (cfg.provider.cloud, cfg.workIq, cfg.chinese ...)
 //   mark              '(not from Work IQ)' while Work IQ is on, for words the model makes up; else ''
-//   write({ system, want, enough, most, history })  asks the model, in turn with other questions;
+//   write({ system, want, enough, most, history })  asks the model, in turn with other questions; does not start
+//                     the idle time again, which keepInTalk and stay do;
 //                     answers its text. enough(sofar): true stops it early, a small model rambles on.
 //                     picture: a data: address that goes with the first message, never to a cloud
 //                     service. show: true lets the phone show the answer while it is written.
@@ -47,9 +55,11 @@
 //                     ("es", "en"): { text, language, ahead }; language is null when it cannot be told
 //   script(text)      Chinese text in the characters chosen in Settings
 //   talk()            the conversation so far, a copy: [{ role, content }]
-//   keepInTalk(q, a)  makes a question and its answer part of the conversation
+//   keepInTalk(q, a, seen)  makes a question and its answer part of the conversation, unless that was forgotten since.
+//                     seen: { id, turn, note } of an answer from a picture (photo.mjs), so that "tell me more" looks again
+//   aside             true when the last thing answered is not in the conversation (a list, a timer)
 //   features          FEATURES, for the one that lists what can be said
-//   forget(), apps()  forget the conversation; how many apps are under Apps, those being built too
+//   forget(why), apps()  forget the conversation ('new' or 'everything'); how many apps are under Apps, those being built too
 //   model()           the name of the model that answers now; fails when there is none
 //   here              did the request come from this computer itself (the simulator, Try it)
 //   stay(atLeast)     starts the idle time before the conversation is forgotten again (at least so many ms)
@@ -101,7 +111,8 @@ export const FEATURES = [
 
 /** The first feature that wants this question: { feature, asked }, or null. */
 export async function featureFor(text, ctx, features = FEATURES) {
-  for (const feature of [...features.filter((f) => !f.last), ...features.filter((f) => f.last)]) {
+  const here = features.filter((f) => f.onDisplay?.(text, ctx));           // what the wearer looks at comes first
+  for (const feature of here.length ? here : [...features.filter((f) => !f.last), ...features.filter((f) => f.last)]) {
     const asked = await feature.match?.(text, ctx);
     if (asked) { for (const other of features) if (other !== feature) other.passed?.(); return { feature, asked }; }
   }
@@ -109,7 +120,7 @@ export async function featureFor(text, ctx, features = FEATURES) {
 }
 
 /** The conversation is forgotten: features drop what they hold in memory of it. */
-export const forgetFeatures = () => { for (const feature of FEATURES) feature.forget?.(); };
+export const forgetFeatures = (why) => { for (const feature of FEATURES) feature.forget?.(why); };
 
 /** The feature address asked for ("POST do/name"): fn, or null. where: 'phone' or 'pc'. */
 export function featureRoute(where, method, name, features = FEATURES) {

@@ -26,6 +26,7 @@ const BLINKS = 20;                         // seconds a change blinks: there is 
 export default {
   kind: 'focus',
   create({ now, open, leave, tell, takeOver, other }) {
+    let before = null;                     // as it was when it was last tapped
     let it = null;                         // phase: 'work', 'rest' or 'ready' (rested, waiting for a tap)
     const w = () => inLanguage(WORDS, it?.lang);
     const left = () => (it.end - (it.pausedAt || now())) / 1000;
@@ -58,10 +59,12 @@ export default {
         return it.phase === 'rest' ? fill(t.rested, { n }) : `${it.pausedAt ? t.paused : fill(t.work, { n })}. ${fill(t.left, { n: Math.ceil(left() / 60) })}`;
       },
       tap() {
+        before = { ...it };
         if (it.phase === 'rest') return leave();
         if (it.phase === 'ready') { it.round++; begin('work', it.work); } else if (it.pausedAt) goOn(); else pause();
         return undefined;
       },
+      untap() { it = before; },
       close() { if (it.phase === 'ready' || it.pausedAt) it = null; },
       note() {
         if (!it) return '';

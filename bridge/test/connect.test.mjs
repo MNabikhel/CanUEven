@@ -84,7 +84,8 @@ test('the calendar is answered by code, with no model, also with a cloud service
   assert.equal(await say('When is my flight?', ctx), null, 'nothing found: an ordinary question');
   assert.match((await say('我明天有什么安排？', request(d, { zh: true }))).reply, /^明天，\d+月\d+日 星期.\n16:00-16:45 {2}Dentist/);
   assert.equal(await say('What is on my calendar tomorrow?', request(d, { cfg: { ...LOCAL, workIq: true } })), null, 'with Work IQ on, that is a question for Work IQ');
-  feature.forget();
+  await say('What is on my calendar tomorrow?', ctx); feature.forget('idle'); assert.match((await say('and tomorrow?', ctx)).reply, /Dentist/, 'it has a time of its own');
+  feature.forget('new');
   assert.equal(await say('and tomorrow?', ctx), null);
   connectorsFor(d).set({ encryptedOnly: true });
   assert.match((await say('What is on my calendar tomorrow?', request(d, { encrypted: false }))).reply, /only over an encrypted connection/);

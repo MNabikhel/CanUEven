@@ -2,7 +2,7 @@
 // for and against. The questions are ours and the sorting follows from the question, so no model
 // takes part: what is said is turned into words on the computer and goes nowhere else. All of it
 // is held here and gone when it closes.
-import { cut, wrap, inLanguage, LINE_WIDTH, LINES } from './text.js';
+import { cut, wrap, inLanguage, LINE_WIDTH, LINES, PASS } from './text.js';
 import { spaced } from './menu.js';
 import { makeSpeaker, SPEAK } from './speak.js';
 
@@ -64,7 +64,7 @@ export default {
       if (over()) return d.check ? [cut(d.topic || t.title), '', ...wrap(`${t.you}: ${heard}`, LINE_WIDTH, 4), t.check] : result(t);
       const q = d.questions[d.n], count = `   ${d.n + 1}/${d.questions.length}`, head = cut(d.topic || t.title, LINE_WIDTH - count.length) + count;
       const ask = wrap(q.ask, LINE_WIDTH, 3), noted = heard ? wrap(`${t.you}: ${heard}`, LINE_WIDTH, 2) : [];
-      if (speaker.state !== 'ready') return [head, '', ...ask, '', s[speaker.state]];
+      if (speaker.state !== 'ready') return [head, '', ...ask, '', speaker.words];
       if (speaker.note) return [head, '', ...ask, ...wrap(speaker.note, LINE_WIDTH, 2), speaker.canRetry ? s.retry : d.n ? t.keys : t.first];
       return [head, ...noted, '', ...ask, ...(d.n ? [] : ['', t.hint]), d.n ? t.keys : t.first];   // what was heard, above the new question
     }
@@ -79,6 +79,11 @@ export default {
       },
       screen: () => spaced(screen()),
       tap() { if (!over()) speaker.tap(); else if (d.check) d.check = false; else if (!d.summed) { const item = d.items[d.at]; item.star = !item.star; } },
+      listens: () => !over() && speaker.wouldListen,
+      /** Holding, and the phone's Talk button, answer too. Under the finished list they are for a question. */
+      hold() { if (!over()) speaker.hold(); else if (!d.check) return PASS; },
+      letGo: () => speaker.letGo(),
+      talk() { if (!over()) speaker.tap(); else if (!d.check) return PASS; },
       up() {
         if (over() && d.check) { d.n--; d.said[d.n] = []; return; }
         if (over()) { if (d.summed) d.summed = false; else d.at = Math.max(0, d.at - 1); return; }

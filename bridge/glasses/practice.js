@@ -1,6 +1,6 @@
 // Practice: the other person says something, the wearer taps, answers out loud, taps. After five
 // answers: one thing that worked and one to try. All of it is held here and gone when it closes.
-import { cut, wrap, inLanguage, LINE_WIDTH } from './text.js';
+import { cut, wrap, inLanguage, LINE_WIDTH, PASS } from './text.js';
 import { makeMenu, MENU_KEYS, spaced } from './menu.js';
 import { makeSpeaker, SPEAK } from './speak.js';
 
@@ -18,6 +18,7 @@ const WORDS = {
     again: '點一下：再試一次', next: '點一下：繼續', title: '感覺怎麼樣？', scene: '你在練習：', tough: '更難', toughHello: '我只有一分鐘。什麼事？', once: '再來一次', tougher: '再來一次，更難一點', goOn: '繼續談', close: '關閉', say: '試試：',
   },
 };
+const OVER = ['bye', 'result', 'menu'];    // the talk is over
 const REPLY_MS = 180000;                   // the model may have to be loaded first
 // said instead of an answer, it ends the practice
 const ENOUGH = /^(?:(?:ok|okay)[, ]+)?(?:stop|finish|the end|i'm done|i am done|(?:stop|end|finish)(?: the)? practi[cs](?:e|ing)|let's stop(?: here)?|结束|結束|停止|结束练习|結束練習|不练了|不練了)[.!。！]?$/i;
@@ -79,9 +80,7 @@ export default {
       if (p.at === 'result') return p.result.next
         ? [...wrap(p.result.better, LINE_WIDTH, 3), ...(p.result.say ? ['', ...wrap(`"${p.result.say}"`, LINE_WIDTH, 3), ...(p.mark ? [p.mark] : [])] : []), t.next]
         : [...wrap(p.result.good, LINE_WIDTH, 2), '', ...wrap(`"${p.result.line}"`, LINE_WIDTH, 4), '', t.next];
-      if (speaker.state === 'listening') return [head(), '', ...them, '', s.listening];
-      if (speaker.state === 'starting') return [head(), '', ...them, '', s.starting];
-      if (speaker.state === 'hearing') return [head(), '', ...them, '', s.hearing];
+      if (speaker.state !== 'ready') return [head(), '', ...them, '', speaker.words];
       if (speaker.note) return [head(), '', ...wrap(speaker.note, LINE_WIDTH, 4), '', speaker.canRetry ? s.retry : p.talk.length ? t.keys : t.first];
       if (!p.talk.length) return [head(), ...wrap(`${t.scene} ${p.about}`, LINE_WIDTH, p.cloud ? 1 : 2), '', ...wrap(p.them, LINE_WIDTH, 2), '', ...(p.cloud ? wrap(p.cloud, LINE_WIDTH, 2) : [t.hint]), t.first];
       return [head(), '', ...them, p.mark || '', t.keys];
@@ -96,6 +95,11 @@ export default {
         else if (p.at === 'result') { if (p.result.next) end(); else p.result.next = true; }
         else if (p.at === 'menu') p.menu.tap();
       },
+      listens: () => p.at === 'talk' && !p.problem && speaker.wouldListen,
+      /** Holding, and the phone's Talk button, answer too. Once the talk is over they are for a question. */
+      hold() { if (p.at === 'talk' && !p.problem) speaker.hold(); else if (OVER.includes(p.at)) return PASS; },
+      letGo: () => speaker.letGo(),
+      talk() { if (p.at === 'talk' && !p.problem) speaker.tap(); else if (OVER.includes(p.at)) return PASS; },
       /** Say the last answer again: it and what it was answered with are taken back. */
       up() {
         if (p.at === 'menu') return p.menu.up();

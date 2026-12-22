@@ -10,6 +10,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import touch, { touchRequest, helpItems, heldLines, report } from '../features/touch.mjs';
 import { FEATURES, featureFor } from '../features/index.mjs';
+import { SAYINGS } from '../glasses/sayings.js';
 import { appRequest } from '../apps.mjs';
 import { makeTools, makeFirst } from '../glasses/index.js';
 import { LINES, LINE_WIDTH, widthOf } from '../glasses/text.js';
@@ -22,7 +23,7 @@ test('help, what is held and forgetting are recognised as people say them, in En
     guide: ['show me the first steps', 'Start the tour.', 'show the tutorial again', '再看一遍教程'],
     hold: ['What do you hold?', 'what do you know about me', 'Do you save my questions?', 'Are you recording?', 'Are you listening to me now?', 'What have you stored about me?', 'Is the microphone on?', 'Do you save my conversations?', '你在听吗', '你有没有录音', 'Where do my questions go?', '你保存了什么？', '你知道我什么', '你在录音吗？', '你在錄音嗎', '你在录音吗'],
     forget: ['Forget everything.', 'Please forget everything', 'delete everything', 'erase it all', 'Forget everything you know about me', 'Forget everything about me', 'Delete everything you have on me', 'Delete my data', 'Clear your memory', 'Forget all', 'forget everything I said', '忘了一切', '把一切都删了', '忘掉所有的事', '忘掉一切', '全部删除', '把所有东西都忘掉', '忘掉所有'],
-    new: ['New conversation.', 'Start a new conversation', 'forget this conversation', 'Forget what we talked about.', 'clear the chat', 'start over', '新对话', '開始新的對話', '忘掉刚才说的话', '清除对话', '清空对话', '忘掉所有对话', '忘掉剛才說的話'],
+    new: ['New conversation.', 'Start a new conversation', 'forget this conversation', 'Forget what we talked about.', 'clear the chat', 'start over', 'New topic', 'change the subject', '换个话题', '換個話題', '新话题', '新对话', '開始新的對話', '忘掉刚才说的话', '清除对话', '清空对话', '忘掉所有对话', '忘掉剛才說的話'],
     model: ['Which model is this?', 'what model are you using', '你是什么模型', '你用的是什么模型？'],
     leave: ['How do I close this app?', 'how do I leave CanUEven', '怎么退出'],
   })) for (const s of said) assert.equal(touchRequest(s, true)?.do, want, s);
@@ -72,6 +73,25 @@ test('help fits the settings: what it lists can be asked, and it says who answer
   assert.match(about(), /Mandarin/); assert.doesNotMatch(about({ languages: ['en'] }), /Mandarin/);
   assert.doesNotMatch(about(), /Microsoft/); assert.match(about({ workIq: {} }), /Microsoft/);
   assert.equal((await touch.run({ do: 'help' }, context('help', { languages: ['zh'], chinese: 'traditional' }))).tool.lang, 'zh-Hant', 'only Mandarin is spoken: help is in Chinese');
+});
+
+test('every feature that has examples on the phone is in help too', async () => {
+  for (const text of ['help', '帮助']) {
+    const listed = new Set();
+    for (const { say } of helpItems(context(text))) { const got = await featureFor(say.replace(/\.\.\.$|……$/, ' good morning'), { ...context(say) }); if (got) listed.add(got.feature.name); }
+    for (const by of new Set(SAYINGS.map((s) => s.by).filter((by) => by && by !== 'apps'))) assert.ok(listed.has(by), `${by} in ${text}`);
+  }
+});
+
+test('a model server on the internet is named: nothing says that questions stay on the own network', async () => {
+  const far = { llmUrl: 'https://models.example.com/v1' };
+  for (const text of ['help', '帮助']) {
+    const ctx = context(text, { ...far, talk: [{ role: 'user', content: 'a' }] });
+    const all = [helpItems(ctx)[0].about, (await heldLines(ctx)).join('\n'), (await touch.run({ do: 'model' }, ctx)).reply, (await touch.run({ do: 'forget' }, ctx, [])).reply];
+    for (const s of all) { assert.match(s, /models\.example\.com/); assert.doesNotMatch(s, /own network|自己的网络|你网络里/); }
+    for (const s of all.slice(0, 3)) assert.match(s, /internet|互联网/);
+  }
+  const speech = (await heldLines(context('hold', { sttMode: 'server', sttUrl: 'https://speech.example.com/v1' }))).join('\n'); assert.match(speech, /only to the model on your computer/); assert.doesNotMatch(speech, /Questions go[^\n]*speech\.example/);
 });
 
 test('"what do you hold?" says what is true, and nothing that is not', async () => {

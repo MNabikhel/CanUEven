@@ -309,6 +309,7 @@ export default {
         if (s.view) return backToLive();
         if (s.listen) writeOut(); else missed();
       },
+      listens: () => s?.stage === 'ask' || (s?.stage === 'off' && now() - s.offAt <= ASK_AGAIN),
       up() { if (s.stage === 'on' && !s.panel?.failed && (!s.view || s.view === 'heard') && !s.panel?.busy) swiped(TEXT_LINES - 2, s.view ? heardLines() : lines()); },
       down() { if (s.stage === 'on' && s.panel?.failed) return backToLive(); if (s.stage === 'on' && (!s.view || s.view === 'heard') && !s.panel?.busy) swiped(2 - TEXT_LINES, s.view ? heardLines() : lines()); },
       /** For a screen reader on the phone: the signs and keys, not what others said. It would stay in the page. */
