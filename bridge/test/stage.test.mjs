@@ -190,7 +190,7 @@ test('another screen, the background and a late yes from the microphone: it neve
   g.tools.take(start()); g.tools.tap(); await settle(); g.tools.away(); assert.equal(g.on, false); assert.equal(g.tools.open, ''); assert.match(g.tools.note, /Talk paused/);
   g.tools.take({ kind: 'stage', do: 'goOn', lang: 'en' }); assert.match(g.screen, /^Paused/); assert.equal(g.on, false, 'going on is the wearer\'s tap');
   g.tools.tap(); await settle(); assert.equal(g.on, true); assert.match(g.screen, /Mic on/);
-  g.tools.hush(); assert.equal(g.on, false); assert.match(g.screen, /^Paused/); const n = g.drawn.length; g.tools.again(); assert.equal(g.drawn.length, n + 1, 'drawn again when the app is back');
+  g.tools.rest(); assert.equal(g.on, false); assert.match(g.screen, /^Paused/); const n = g.drawn.length; g.tools.wake(); assert.equal(g.drawn.length, n + 1, 'drawn again when the app is back');
   // paused while the microphone was still starting
   let yes; const late = setUp({ hear: () => new Promise((r) => { yes = r; }) });
   late.tools.take(start()); late.tools.tap(); late.tools.close(); yes(true); await settle(); assert.match(late.screen, /^Paused/);
@@ -273,7 +273,7 @@ test('text sent from the computer opens as pages, once, and never over a questio
 
 test('text sent while a talk waits leaves the talk waiting; one taken back on the computer does not open', async () => {
   const note = { id: 'x3', tool: { kind: 'stage', do: 'text', title: 'Note', text: 'One.\n\n\nTwo.', lang: 'en' } }; let item = null, free = true;
-  const g = setUp({ free: () => free, onGlasses: () => false, answers: { 'stage-wait': () => item ?? {} } });
+  const g = setUp({ free: () => free, voice: () => false, answers: { 'stage-wait': () => item ?? {} } });
   g.tools.take(start()); g.tools.down(); g.tools.tap(); g.tools.tap(); g.tools.close(); for (let i = 0; i < 3; i++) g.tools.down(); g.tools.tap(); assert.equal(g.tools.open, '');
   item = note; await g.pass(2); assert.match(g.screen, /^Note[^\n]*\nOne\.\n\nTwo\./, 'with the empty line between the paragraphs');
   assert.deepEqual(g.posts[0].body, { id: 'x3', glasses: false }, 'a page without glasses says so');

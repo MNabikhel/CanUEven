@@ -42,6 +42,14 @@ export const SAYINGS = [
     },
   },
   {
+    id: 'interpreter', by: 'interpreter',
+    words: {
+      en: { title: 'Talk across two languages', about: 'You take turns. Their words come on the glasses, yours on the phone.', say: ['Interpret Spanish', 'How do I say in Mandarin: where is the station?'] },
+      zh: { title: '两种语言对话', about: '两人轮流说。对方的话显示在眼镜上，你的话显示在手机上。', say: ['英语翻译', '用西班牙语怎么说：车站在哪里？'] },
+      'zh-Hant': { title: '兩種語言對話', about: '兩人輪流說。對方的話顯示在眼鏡上，你的話顯示在手機上。', say: ['英語翻譯', '用西班牙語怎麼說：車站在哪裡？'] },
+    },
+  },
+  {
     id: 'talk', by: 'stage',
     words: {
       en: { title: 'Speak without notes', about: 'Write your points or a script on My things on your computer. Points tick themselves off as you say them.', say: ['Open my talk', 'Rehearse my talk'] },

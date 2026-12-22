@@ -36,7 +36,10 @@
 //                     picture: a data: address that goes with the first message, never to a cloud
 //                     service. show: true lets the phone show the answer while it is written.
 //                     unless: an AbortSignal that calls it off, also while it waits for its turn
-//   hear(pcm, languages)  sound to words on this computer: at most 30 s of 16 kHz 16-bit mono; '' for silence
+//                     asIs: true leaves out the note "answer in Chinese" and keeps the characters as written
+//                     whole: true answers '' when the length limit cut the reply off, not half of it
+//   hear(pcm, languages)  a recording (16 kHz, 16-bit, mono) as text, in one of these languages
+//                     ("es", "en"): { text, language, ahead }; language is null when it cannot be told
 //   script(text)      Chinese text in the characters chosen in Settings
 //   talk()            the conversation so far, a copy: [{ role, content }]
 //   keepInTalk(q, a)  makes a question and its answer part of the conversation
@@ -50,6 +53,7 @@
 import touch from './touch.mjs';
 import basics from './basics.mjs';
 import stage from './stage.mjs';
+import interpreter from './interpreter.mjs';
 import kept from './kept.mjs';
 import photo from './photo.mjs';
 
@@ -57,6 +61,7 @@ export const FEATURES = [
   touch,
   basics,
   stage,
+  interpreter,
   kept,                                    // after the others: a question about something kept is one only when nothing else wants it
   photo,                                   // it says last: true, with a picture held it wants every question
 ];

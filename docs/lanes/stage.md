@@ -59,7 +59,7 @@ is only true for questions once this is in. Nothing is recorded to a file, but t
   keeps the talk private with every setting.
 - A double tap in a talk pauses instead of leaving: losing one's notes in front of people is the worst
   thing this could do. This needed `STAY` in `glasses/index.js`: what a tool's `close()` answers to stay.
-- Even's menu or another app pauses the talk too (`hushed()`), and it is drawn again when the app is
+- Even's menu or another app pauses the talk too (`rest()`), and it is drawn again when the app is
   back. The microphone does not come back by itself: that is the wearer's tap.
 - One double tap too many on the pause screen does nothing; leaving is a choice there. Going back is a
   swipe on the first screen (`back()` in `glasses/index.js`), because saying a sentence is no way back
@@ -75,20 +75,23 @@ is only true for questions once this is in. Nothing is recorded to a file, but t
   sound. `soundOf` in `glasses/stage-follow.js` does this with the browser's own sorting, in 3 KB.
 - A timer that ends while a tool listens waits until the microphone is off (`free` in `app.html`).
 
-Shared files changed: `app.html` (`post` sends sound as it is; `hear` cleans up after a start that
-failed; the background and Even's menu call `tools.hush()`, and coming back `tools.again()`; no tool
-takes the display before the start-up text), `glasses/index.js`,
-`glasses/text.js` (`STAY`), `server.mjs` (`ctx.hear(pcm, languages)`), and the three `index` files.
+Shared files changed: `app.html` (a time limit for `get`; no tool takes the display before the start-up
+text, or over a microphone; Even's menu calls `tools.rest()`; a long press does not end a talk),
+`glasses/index.js` (`back()`, `leave(true)`), `glasses/text.js` (`STAY`, `pixelsOf`), `glasses/sayings.js`,
+`features/touch.mjs` (one sentence), and the three `index` files.
 
 ## Merged with other lanes
 
-The development branch at a461b46 (look, kept, photo, touch, the apps) is merged in. For it:
+The development branch at f1ba7a1 (look, kept, photo, touch, interpreter, the apps) is merged in. For it:
 
 - "What do you hold?" said that the microphone is on only while the display says "Listening". It now adds
   "or, in a talk, Mic on". It also names the talks on disk, a paused talk and a text on its way.
   "Forget everything" lets go of a paused talk; talks on disk stay, and it says where to delete them.
 - A long press does nothing while a talk listens: a resting finger would have ended the talk with a question.
-- Taking the glasses off pauses a talk (`tools.hush()` there too), so the display does not go on saying "Mic on".
+- `rest()`, `wake()`, `voice()`, `ctx.hear` and sending sound as it is are the interpreter's; this lane's own
+  versions of them are gone, and `server.mjs` is unchanged.
+- Even's menu opening now also makes the interpreter `rest()`: the page gets the same event for it.
+- Taking the glasses off pauses a talk (`tools.rest()` there too), so the display does not go on saying "Mic on".
 - `glasses/sayings.js` has a line for talks, and `STAY` and `PASS` both live in `glasses/text.js`.
 
 ## What was tried

@@ -123,7 +123,7 @@ export default {
     /** One piece of sound: to the computer, back as words, compared, forgotten. */
     async function understand(sound, voicedThen, r) {
       let heard;
-      try { heard = String((await post(`stage-hear?lang=${mostlyChinese(talk.heardAs ?? talk.text) ? 'zh' : 'other'}`, sound, HEAR_MS)).text ?? ''); } catch {
+      try { heard = String((await post(`stage-hear?lang=${mostlyChinese(talk.heardAs ?? talk.text) ? 'zh' : 'other'}`, sound, AbortSignal.timeout(HEAR_MS))).text ?? ''); } catch {
         if (run === r && r.mic === 'on') { r.lost = true; redraw(); }
         await new Promise((done) => { setTimeout(done, 2000); });          // not at once again
         return;
@@ -288,7 +288,7 @@ export default {
         else if (id) { askAfter = now() + 5000; await tellShown(id); }     // shown already; the computer does not know, or waits for glasses
       } catch { askAfter = now() + 15000; } finally { asking = false; }
     }
-    const tellShown = (id) => Promise.resolve(post('stage-got', { id, glasses: page.onGlasses?.() ?? true })).catch(() => {});
+    const tellShown = (id) => Promise.resolve(post('stage-got', { id, glasses: page.voice?.() ?? true })).catch(() => {});
     function showSent() {
       if (!waiting) return;
       const { id, tool } = waiting;
@@ -364,7 +364,7 @@ export default {
         if (!run) { micOff(); talk = null; }
       },
       /** The app went to the background with the microphone on: it is off, and the talk waits. */
-      hushed() { if (screen !== 'run') return; pause(); return STAY; },
+      rest() { pause(); redraw(); },
       away() { gen++; if (screen === 'run') pause(); micOff(); if (screen === 'opening') screen = ''; },
       note: () => (run?.pausedAt ? t().waits : ''),
       keeps: () => (run ? fill(t().kept, { t: talk.title }) : ''),

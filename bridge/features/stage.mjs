@@ -8,11 +8,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { isChinese } from '../lib.mjs';
+import { isChinese, hasSpeech, cleanTranscript } from '../lib.mjs';
 import { pointLines } from '../glasses/stage-follow.js';
 
 export const MOST_TEXT = 100_000;          // characters: an hour and a half of speaking
 const MOST_TALKS = 200, LONGEST_TITLE = 60, LONGEST_TALK = 600;            // talks, characters, minutes
+const MOST_SOUND = 32_000 * 31;            // bytes: 30 seconds and a little
 const WAIT_MS = 25_000;                    // how long the page's question "is there something for me?" stays open
 const SENT_FOR_MS = 10 * 60_000;           // a text that no glasses fetched is forgotten after this
 const refuse = (message, status = 400) => Object.assign(new Error(message), { status });
@@ -167,8 +168,10 @@ export default {
     /** The words in a piece of a talk. They go back to the page and nowhere else. */
     'POST stage-hear': async (ctx, { query, body }) => {
       if (!Buffer.isBuffer(body)) throw refuse('Send sound.', 415);
-      const languages = ctx.cfg.languages ?? [];
-      return { text: await ctx.hear(body, query.get('lang') === 'zh' ? ['zh'] : languages.length > 1 ? languages.filter((l) => l !== 'zh') : languages) };
+      if (body.length > MOST_SOUND) throw refuse('That is more than 30 seconds of sound.', 413);
+      if (!hasSpeech(body).speech) return { text: '' };
+      const languages = ctx.cfg.languages ?? [], others = languages.filter((l) => l !== 'zh');
+      return { text: cleanTranscript((await ctx.hear(body, query.get('lang') === 'zh' ? ['zh'] : others.length ? others : languages)).text) };
     },
     'GET stage-wait': async () => stillSent() ?? new Promise((resolve) => {
       const answer = () => { clearTimeout(over); waiting = waiting.filter((w) => w !== answer); resolve(stillSent() ?? {}); };
