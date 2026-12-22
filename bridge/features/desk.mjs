@@ -45,13 +45,15 @@ function sweep() {
 }
 const draftOf = (id) => { const d = drafts.get(String(id ?? '')); return d && d.until > Date.now() ? d : null; };
 function hold(id, draft) { drafts.delete(id); drafts.set(id, { ...draft, until: Date.now() + WAITS_MS }); sweep(); return id; }
+const sameText = (t, item) => t.text === item.text && (!item.to || t.to === item.to);
 /** Puts a text on the computer: '' when it is there, or why not ('full', 'long'). The same tap sent twice does it once,
  *  and a draft that was changed takes its own old place. */
 function put(item) {
   if (item.text.length > LONGEST) return 'long';
   offed = offed.filter((id) => id !== item.id);
-  const there = texts.find((t) => t.id === item.id) ?? texts.find((t) => t.text === item.text);       // said twice, it is there once
+  const there = texts.find((t) => t.id === item.id) ?? texts.find((t) => sameText(t, item));          // said twice, it is there once
   if (there) {                                                             // or the draft was made shorter since: the words the wearer reads now
+    if (there.draft && !item.draft) return '';                              // the draft is there with these words: it stays one
     if (there.text !== item.text) there.shown = newId();                    // a page that still shows the old words cannot copy them as these
     Object.assign(there, item, { from: there.from || item.from || '' });
     return '';
@@ -73,7 +75,7 @@ export function deskSaw(answered, ctx) {
   seen = null;
   const { feature, asked, reply, tool } = answered ?? {};
   if (!feature) return;
-  if (feature === 'desk') { seen = tool?.do === 'draft' ? { draft: tool.id } : ctx.before; return; }                                 // "put that" again, after "5 texts wait already", is still about the same
+  if (feature === 'desk') { seen = tool?.do === 'draft' ? { draft: tool.id, desk: true } : { ...ctx.before, desk: true }; return; }                                 // "put that" again, after "5 texts wait already", is still about the same
   if (!reply || (tool && !['list', 'papers'].includes(tool.kind))) return;                    // "Do this?", a timer, an app: not an answer
   if (!tool && NOT_DONE.test(reply)) { seen = lastAnswer(ctx); return; }
   let from = '';
@@ -83,6 +85,8 @@ export function deskSaw(answered, ctx) {
   }
   seen = { text: tool?.kind === 'list' && tool.items ? [tool.title, ...tool.items.map((i) => `- ${i}`)].filter(Boolean).join('\n') : reply, from };
 }
+/** Words that are surely meant for here, whatever else is waiting for an answer. */
+export const forDesk = (text, about) => Boolean(deskRequest(text)) || (onDraft(about) && Boolean(draftChange(text) || sends(text)));
 /** What was there before this question, once: whatever is answered now takes its place. */
 export function deskBefore() { const was = seen; seen = null; return was; }
 /** Is a draft on the display, which "shorter" is then about? */
@@ -135,7 +139,7 @@ const SAY = {
     workIq: 'Not done: Work IQ is on, so only your own words can be put on the computer. Say "Put on my computer:" and then what you want to find there.',
     full: `Not done: ${MOST} texts wait on the computer already. Copy or remove one there first.`, long: `Not done: that is too long. ${LONGEST} characters is the most.`,
     late: 'Not done: that was too long ago. Say it once more.', gone: 'It is not on your computer any more.', failed: 'The model did not write the whole message. Ask for something short and try again.', same: 'Not changed. Say what to change, like "leave out the first sentence".',
-    send: 'CanUEven sends nothing. Put it on your computer, then copy it there.',
+    send: 'CanUEven sends nothing. Put it on your computer, then copy it there.', sendNot: 'CanUEven sends nothing. Copy it on your computer and send it yourself.', copied: 'It was copied on the computer already.',
     check: (list) => `Check this, you did not say it: ${list}`,
   },
   zh: {
@@ -146,12 +150,12 @@ const SAY = {
     workIq: '没有放上去：Work IQ 已打开，只能放你自己说的话。请说“放到我的电脑上：”，再说你想放的内容。',
     full: `没有放上去：电脑上已经有 ${MOST} 段文字。请先在电脑上复制或移除一段。`, long: `没有放上去：太长了，最多 ${LONGEST} 个字。`,
     late: '没有放上去：时间太久了，请再说一次。', gone: '电脑上已经没有这段文字了。', failed: '模型没有写出完整的信息。请让它写短一点，再试一次。', same: '没有改动。请说出要改什么，例如“去掉第一句”。',
-    send: 'CanUEven 不会发送。请放到电脑上，再在那里复制。',
+    send: 'CanUEven 不会发送。请放到电脑上，再在那里复制。', sendNot: 'CanUEven 不会发送。请在电脑上复制，再自己发送。', copied: '已经在电脑上复制了。',
     check: (list) => `请核对，这不是你说的：${list}`,
   },
 };
 // "Send it" on a draft: CanUEven does not send, and the model is not asked to pretend
-const SEND = /^(?:(?:ok(?:ay)?|yes|yeah|now|please|just|and|can you|could you)[,]? )*send (?:it|this|that|the (?:message|reply|draft|e-?mail|text|note))(?: (?:to|off)(?: [^?]{1,40})?)?(?: (?:now|please|for me))?[.!?]*$|^(?:请|請|帮我|幫我|现在|現在)?(?:把(?:它|这个|這個|信息|訊息|回复|回覆))?(?:发|發)(?:送|出去|了|给.{1,8}|給.{1,8})吧?[。！!]*$/iu;
+const SEND = /^(?:(?:ok(?:ay)?|yes|yeah|now|please|just|and|can you|could you)[,]? )*(?:send|e-?mail|text) (?:it|this|that|(?:(?:her|him|them) )?(?:the|that|this) (?:message|reply|draft|e-?mail|text|note)|(?:her|him|them) it)(?: (?:to|off)(?: [^?]{1,40}?)?)??(?: (?:now|please|for me|tonight|today|tomorrow))*[.!?]*$|^(?:请|請|帮我|幫我|现在|現在)?(?:把(?:它|这个|這個|信息|訊息|回复|回覆))?(?:发|發)(?:送|出去|了|给.{1,8}|給.{1,8})吧?[。！!]*$/iu;
 const sends = (text) => SEND.test(String(text).trim()) && deskRequest(text)?.do !== 'that';
 const wordsFor = (zh) => SAY[zh ? 'zh' : 'en'];
 const no = (ctx, why) => ({ ok: false, why, en: SAY.en[why], zh: ctx.script(SAY.zh[why]) });
@@ -161,7 +165,7 @@ const answered = async (r) => ({ ...r, zh: await r.zh });
  *  said; if it stays, the glasses say so. A message that was cut off is none. accept(text): is it a change at all?
  *  Why a model server refused can repeat what it was given, which stays out of the log: only our own sentence goes on. */
 async function compose(ctx, id, draft, ask, lang, accept = () => true) {
-  const mine = era, held = drafts.has(id), words = [draft.words, draft.added].filter(Boolean).join(' ');
+  const mine = era, held = drafts.has(id), words = [draft.to, draft.words, draft.added].filter(Boolean).join(' ');
   const once = async (more = '') => {
     let reply;
     try { reply = await ctx.write({ system: ask.system, want: ask.want + more, most: 400, asIs: true, whole: true }); } catch (e) {
@@ -196,7 +200,7 @@ async function showDraft(ctx, id, changed, note) {
 function there(item, ctx) {
   const say = wordsFor(ctx.zh), why = put(item);
   if (why) return { reply: say[why], still: true };
-  item = texts.find((t) => t.text === item.text);
+  item = texts.find((t) => t.id === item.id) ?? texts.find((t) => sameText(t, item));
   return { reply: say.there, still: true, tool: { kind: 'desk', do: 'there', id: item.id, text: item.from ? '' : item.text, lang: ctx.lang } };      // what a service said is not sent to the phone a second time: this question may have come unencrypted
 }
 async function write(ctx, asked, id = newId()) {
@@ -217,9 +221,9 @@ export default {
     { en: 'Put on my computer: ...', zh: '放到我的电脑上：……', about: { en: 'Your own words, ready to copy there.', zh: '把你自己的话放到电脑上，方便复制。' }, like: { en: 'call the plumber at nine', zh: '九点给水管工打电话' } },
   ],
   /** On the display a draft comes first: "shorter" is about it, not about an older answer. */
-  onDisplay: (text, ctx) => onDraft(ctx?.about) && (Boolean(draftChange(text)) || sends(text) || deskRequest(text)?.do === 'that'),
+  onDisplay: (text, ctx) => (onDraft(ctx?.about) && (Boolean(draftChange(text)) || sends(text) || deskRequest(text)?.do === 'that')) || Boolean(ctx?.maker?.answering?.() && deskRequest(text)),
   match(text, ctx) {
-    if (onDraft(ctx?.about) && sends(text)) return { do: 'send', id: ctx.about.id };
+    if (sends(text) && (onDraft(ctx?.about) || ctx.before?.desk)) return { do: 'send', id: onDraft(ctx?.about) ? ctx.about.id : '' };      // right after a text for the computer too
     const change = onDraft(ctx?.about) ? draftChange(text) : null;
     return change ? { do: 'change', id: ctx.about.id, ...change } : deskRequest(text);
   },
@@ -227,7 +231,7 @@ export default {
     const say = wordsFor(ctx.zh), workIq = Boolean(ctx.cfg?.workIq);
     if (asked.do === 'own') return asked.text ? there({ id: newId(), kind: 'own', text: asked.text }, ctx) : { reply: say.own, still: true };
     if (workIq) return { reply: say.workIq, still: true };
-    if (asked.do === 'send') return draftOf(asked.id) ? showDraft(ctx, asked.id, false, 'send') : { reply: say.late };
+    if (asked.do === 'send') return draftOf(asked.id) ? showDraft(ctx, asked.id, false, 'send') : { reply: say.sendNot, still: true };
     if (asked.do === 'that') {
       const id = onDraft(ctx.about) ? ctx.about.id : ctx.before?.draft, d = draftOf(id);
       if (d?.text) return there({ id, kind: 'draft', text: d.text, to: d.to, draft: d }, ctx);
@@ -240,7 +244,7 @@ export default {
       const draft = { ...d, ...(asked.how === 'words' ? { added: [d.added, asked.words].filter(Boolean).join(' ') } : {}) };
       const changes = (text) => text !== d.text && (asked.how !== 'shorter' || text.length < d.text.length);
       const made = await compose(ctx, asked.id, draft, askChange({ how: asked.how, said: asked.words, draft }), d.lang, changes);
-      if (made.over) return { reply: say.late };
+      if (made.over) return { reply: [...copied.values()].some((c) => c.item.id === asked.id) ? say.copied : say.late };
       if (made.same) return showDraft(ctx, asked.id, false, 'same');
       return made.text ? showDraft(ctx, asked.id, true) : { reply: say.failed };
     }
@@ -255,7 +259,7 @@ export default {
       if (!d || !words || ctx.cfg?.workIq) { const why = !d || !words ? 'late' : 'workIq'; return { why, reply: await ctx.script(say[why]) }; }
       const draft = { ...d, words }, made = await compose(ctx, String(body.id), draft, askDraft(draft), d.lang);
       if (!made.text) { const why = made.over ? 'late' : 'failed'; return { why, reply: await ctx.script(say[why]) }; }
-      seen = { draft: String(body.id) };
+      seen = { draft: String(body.id), desk: true };
       return { tool: await draftTool(ctx, String(body.id)) };
     },
     /** The tap on a draft. The page only names it: the words are the ones held here. */
@@ -276,7 +280,12 @@ export default {
       if (item.draft) hold(id, { ...item.draft, text: item.text });        // it is a draft again, however long it waited
       return { ok: true };
     },
-    'POST desk-drop': (ctx, { body }) => { drafts.delete(String(body?.id ?? '')); return { ok: true }; },
+    'POST desk-drop': (ctx, { body }) => {
+      const id = String(body?.id ?? '');
+      drafts.delete(id);
+      texts = texts.filter((t) => t.id !== id);                            // the answer to the tap can have been lost
+      return { ok: true };
+    },
   },
   pc: {
     /** The card on Home: the newest first. */

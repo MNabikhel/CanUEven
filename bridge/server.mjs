@@ -54,7 +54,7 @@ import { makeBuilder, buildChanges, chosen as chosenBuilder, builderView, bestOf
 import { wishFor, answerKind, changeFor } from './builder/wish.mjs';
 import { noMoreOf, pictureAgain, pictureHeld } from './features/photo.mjs';
 import { onStep } from './features/steps.mjs';
-import { deskBefore, deskSaw, onDraft } from './features/desk.mjs';
+import { deskBefore, deskSaw, onDraft, forDesk } from './features/desk.mjs';
 import { whereIs } from './features/said.mjs';
 import { FEATURES, featureFor, featureRoute, forgetFeatures } from './features/index.mjs';
 import { readWords, putRight } from './features/speech.mjs';
@@ -1567,7 +1567,8 @@ async function api(req, res, route, query) {
     if (gone.signal.aborted) return res.end();                           // stopped before the words were known: nothing is started
     const tools = fromTools(req.headers['x-tools']);
     // "shorter" said to an open app, or "no, about birds" as the answer to its question, is for the app and not for the last answer
-    const forApp = route !== 'ask-again' && ((maker.answering() && answerKind(text) !== 'other') || Boolean(changeFor(text, { names: maker.names(), current: maker.current().id, open: maker.current().open })));
+    const desk = route !== 'ask-again' && forDesk(text, tools.about);     // words for the computer are no answer to an app's question
+    const forApp = !desk && route !== 'ask-again' && ((maker.answering() && answerKind(text) !== 'other') || Boolean(changeFor(text, { names: maker.names(), current: maker.current().id, open: maker.current().open })));
     const before = deskBefore();                                          // what "put that on my computer" means (features/desk.mjs)
     if (route !== 'ask-again' && !forApp) {
       const last = Date.now() - lastUsed <= cfg.forgetAfterMs ? lastAsked : null;
@@ -1607,7 +1608,7 @@ async function api(req, res, route, query) {
     }
     live?.write({ heard: text, ...about(text), ...open() });
     // An app for the glasses is made by features/builder.mjs. One for the computer (a game that moves, for example) is a page here.
-    const answers = maker.answering() && answerKind(text) !== 'other', wish = answers ? null : wishFor(text), want = answers || wish?.where === 'glasses' ? '' : wish?.wish ?? appRequest(text);
+    const answers = !desk && maker.answering() && answerKind(text) !== 'other', wish = answers || desk ? null : wishFor(text), want = desk || answers || wish?.where === 'glasses' ? '' : wish?.wish ?? appRequest(text);
     if (want) {                                                           // "create a ping pong game": build it, don't chat about it
       let reply;
       aside = true;

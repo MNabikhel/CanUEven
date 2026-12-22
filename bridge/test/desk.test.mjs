@@ -239,6 +239,24 @@ test('"What do you know about me?" names a draft that waits and a text that can 
   assert.match(desk.held(context(), 'all').en, /put back/);
 });
 
+test('"send it" in other words, also after the tap, never reaches the model', async () => {
+  replies = ['Yes.'];
+  const { tool } = await ask('Write a reply to Priya: yes'), about = { kind: 'desk', step: 'draft', id: tool.id };
+  for (const said of ['send her the message', 'send it tonight', 'email it', 'text it to her']) assert.match((await ask(said, { about })).reply, /sends nothing/, said);
+  await ask('put it on my computer', { about });
+  assert.match((await ask('send it')).reply, /send it yourself/);
+  assert.equal(wrote.length, 1);
+});
+
+test('the same words to two people are two texts, and a name it goes to is not "invented"', async () => {
+  replies = ['Hi April, yes.'];
+  const one = (await ask('Write a reply to April: yes')).tool; assert.equal(one.check, undefined);
+  const two = (await ask('Write a reply to Tom: yes')).tool;
+  await press('desk-put', { id: one.id }); await press('desk-put', { id: two.id });
+  assert.deepEqual(waiting().map((x) => x.to), ['Tom', 'April']);
+  await press('desk-drop', { id: two.id }); assert.deepEqual(waiting().map((x) => x.to), ['April'], 'dropped after a lost answer: off the computer too');
+});
+
 // ---- the whole program ----------------------------------------------------------------------
 let port, bridge, log = '', model = 'Bananas are rich in potassium.';
 const bodies = [], dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-desk-'));
@@ -322,6 +340,12 @@ test('with LOG_TEXT=1 a model server that repeats the words in its error does no
   const answer = await w.ask('Write a reply to Priya: yes, at Quastelhof');
   assert.doesNotMatch(JSON.stringify(answer), /Quastelhof/);
   await w.stop(); w.stays('Quastelhof');
+});
+
+test('a question of the app builder that waits does not take words for the computer', async () => {
+  model = 'Which game?'; await say('Make an app for the glasses');
+  const got = await say('Put on my computer: marmalade, call Bob');
+  assert.equal(got.tool?.kind, 'desk', got.reply); assert.ok(!log.includes('call Bob'));
 });
 
 test('watched from outside: the words are never printed, never written down, given to no program and sent nowhere', async (t) => {
