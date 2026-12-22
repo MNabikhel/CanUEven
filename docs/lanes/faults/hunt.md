@@ -50,8 +50,8 @@ the lane that owns the file has it; look there before repairing.
 
 A timer or reminder due during a talk is now a line at the edge of the notes; the whole message
 comes at the pause or the end. Checked in `test/stage.test.mjs` and in a browser (English only).
-Known: a focus timer's work or rest change also waits for the pause and gets no line, so its next
-phase starts late. A reminder waiting behind a talk is lost if CanUEven is closed first.
+A focus session's work and rest change on time behind the talk, with the same line. Known: a
+reminder waiting behind a talk is lost if CanUEven is closed first.
 
 ## Round 3 (running from 22:55 UTC)
 

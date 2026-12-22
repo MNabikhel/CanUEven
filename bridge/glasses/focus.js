@@ -27,7 +27,7 @@ const BLINKS = 20;                         // seconds a change blinks: there is 
 
 export default {
   kind: 'focus',
-  create({ now, open, leave, tell, takeOver, other }) {
+  create({ now, open, leave, tell, takeOver, other, keptClear = () => false }) {
     let before = null;                     // as it was when it was last tapped
     let it = null;                         // phase: 'work', 'rest' or 'ready' (rested, waiting for a tap)
     const w = () => inLanguage(WORDS, it?.lang);
@@ -38,6 +38,8 @@ export default {
     const blink = () => { const s = Math.floor((now() - it.since) / 1000); return s < BLINKS && s % 2 ? '\u3000'.repeat(3) : '█'.repeat(3); };
     return {
       empty: () => !it,
+      /** Work or rest has ended behind a talk's notes: the line that says so (stage.js). */
+      due: () => (it?.owed ? [{ id: `focus ${it.round} ${it.phase}`, text: it.phase === 'rest' ? w().restNow : w().readyShort }] : []),
       keeps() { return this.note(); },
       forget() { it = null; },
       take(tool) {
@@ -85,10 +87,13 @@ export default {
         return fill(it.phase === 'work' ? t.noteWork : t.noteRest, { t: timeText(it.end) });
       },
       tick() {
+        if (it?.owed && takeOver()) it.owed = false;                       // the talk is paused or over: now as a whole
         if (!it || it.pausedAt || it.phase === 'ready' || left() > 0) return;
         if (other('timer').ringing()) return;                              // it waits for a timer that is up
         // work ends in rest, rest in waiting for a tap; both show themselves as soon as the display is free
-        takeOver(() => begin(it.phase === 'work' ? 'rest' : 'ready', it.rest));
+        const next = () => begin(it.phase === 'work' ? 'rest' : 'ready', it.rest);
+        // behind a talk the next part starts on time all the same
+        if (keptClear()) { next(); it.owed = true; } else if (takeOver(next)) it.owed = false;
       },
     };
   },

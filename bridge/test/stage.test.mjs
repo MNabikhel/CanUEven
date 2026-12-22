@@ -264,6 +264,16 @@ test('a timer or reminder that is up during a talk is a line at the edge of the 
   }
 });
 
+test('a focus session changes on time behind a talk, and says so in the same line', async () => {
+  for (const [lang, line] of [['en', 'Time to rest'], ['zh', '休息一下']]) for (const mic of [true, false]) {
+    const g = setUp({ free: () => !g.on });
+    g.tools.take({ kind: 'focus', do: 'start', work: 1, rest: 1, lang }); g.tools.close();
+    g.tools.take(start(POINTS, { lang })); if (!mic) g.tools.down(); g.tools.tap(); await g.pass(62);
+    assert.equal(g.tools.open, 'stage', 'the notes are not covered'); assert.ok(g.screen.split('\n').at(-1).endsWith(line), g.screen);
+    g.tools.close(); await g.pass(2); assert.equal(g.tools.open, 'focus'); assert.match(g.screen, lang === 'en' ? /Round 1 is done|rest/i : /休息/);
+  }
+});
+
 test('reminders that are due during a talk are said in that line, each with its time, and are shown after it', async () => {
   const at = new Date(2026, 0, 5, 10, 0).getTime(), words = { sam: 'Call Sam', bo: 'Call Bo' };
   const g = setUp({ answers: { 'app-reminders': { reminders: [{ id: 'sam', at }, { id: 'bo', at }] } }, post: async (name, body) => (name === 'app-due' ? { name: 'Calls', text: words[body.id], lang: 'en' } : {}) });

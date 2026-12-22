@@ -64,6 +64,7 @@
 //                     over, and answers whether it did. A page may leave it out: then it is as after any other tool.
 //   others()          one line about what runs on behind this tool, or ''
 //   dues()            what the other tools are waiting to show (their due()), for a tool that keeps clear
+//   keptClear()       true while the tool on the display keeps it clear
 //   isOpen() now()    is this tool on the display; the time in milliseconds
 //   get(name, ms) post(name, body, signal, ms)   (body: an object, or bytes; ms: how long to wait) the feature's own address on the computer ("do/name")
 //   waiting()         the tool that gets the display back when this one leaves (comesBack), or ''
@@ -171,6 +172,7 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     redraw: (how) => { if (open === kind) { show(); if (how) aloud(how); } },
     keeps: () => Object.values(tools).map((t) => t.keeps?.() ?? '').filter(Boolean),
     dues: () => Object.values(tools).flatMap((t) => t.due?.() ?? []),
+    keptClear: () => Boolean(tools[open]?.keepsClear?.()),
     forget() { deaf(); covered = null; for (const t of Object.values(tools)) t.forget?.(); under = ''; about = null; if (open !== kind) { open = ''; last = ''; } more.forgot?.(); },
     tell(text) { if (open) deaf(); open = ''; last = ''; draw(text); say(text); return true; },
     takeOver(before = () => {}, { bringBack = true } = {}) {

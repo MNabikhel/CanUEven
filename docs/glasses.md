@@ -134,7 +134,7 @@ several voices at once come out badly. What others say is never sent to a cloud 
 Points tick themselves off as you say them; a script moves along with your voice. A double
 tap pauses, so you cannot lose your notes. **Rehearse** gives a short report at the end. The
 microphone is on for two hours at most, and the display says "Mic on".
-A timer or a reminder that is due during a talk does not cover your notes: a small line at the
+A timer, a reminder or a focus session's change during a talk does not cover your notes: a small line at the
 bottom says it ("Time is up: pasta") until you next tap or swipe, and the whole message comes
 when you pause or end the talk.
 
