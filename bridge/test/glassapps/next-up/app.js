@@ -6,7 +6,7 @@ app({
     this.busy = true;
     g.show({ body: 'Looking at your calendar...' });
     try {
-      const { events } = await g.use('example', 'events', { days: 2, most: 10 });
+      const { events } = await g.use('calendar', 'events', { days: 2, most: 10 });
       this.events = events.filter((e) => !e.allDay);
       this.at = g.now();
       g.remind(null);

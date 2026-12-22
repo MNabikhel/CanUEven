@@ -134,7 +134,7 @@ export default {
       const due = reminders.find((r) => r.at <= now() && !r.busy);
       if (!due || it?.mode === 'remind') return;
       const show = () => {
-        const shown = takeOver(() => { under = it?.mode === 'run' && !it.over && isOpen() ? it : null; if (it?.mode === 'run' && !under) drop(it); it = { mode: 'remind', lang: due.text.lang, reminder: due.text, shownAt: now() }; });
+        const shown = takeOver(() => { under = it?.mode === 'run' && !it.over && isOpen() ? it : null; if (under) under.drawn = ''; if (it?.mode === 'run' && !under) drop(it); it = { mode: 'remind', lang: due.text.lang, reminder: due.text, shownAt: now() }; });
         if (shown) reminders = reminders.filter((r) => r !== due);         // otherwise on the next second
       };
       if (due.text) { show(); return; }
@@ -206,7 +206,7 @@ export default {
         it = null;
         return undefined;
       },
-      comesUp() { const run = session(); if (run) run.drawn = ''; },
+      covered() { const run = session(); if (run) { run.drawn = ''; if (run.hearing) stopHearing(run, false, true); } },
       /** The glasses' own menu, or the phone locked: nothing is recorded there, and the app stays. */
       rest() { if (session()?.hearing) stopHearing(session(), false, true); },
       away() { drop(session()); under = null; it = null; },

@@ -237,6 +237,72 @@ test('only what about.json names, and nothing without a connection', async () =>
   await (await opened(code('example', 'events'), { connectors, uses })).page.shows(/My calendar/);
 });
 
+test('"calendar" is what the owner has: their own before the sample, and of two the wearer picks, once', async () => {
+  const connectors = standInConnectors(), uses = [{ connector: 'calendar', tools: ['events'] }];
+  const code = `app({ async start(g) { g.show('wait'); try { await g.use('calendar', 'events'); g.show('read'); } catch (e) { g.show('no: ' + e.code); } } });`;
+  connectors.connected.push({ id: 'home', name: 'Home', kind: 'calendar', made: 1 }, { id: 'club', name: 'Chess club', kind: 'calendar', made: 1 });
+  const { page, runner, dir, id, store } = await opened(code, { connectors, uses });
+  await page.shows(/Which one may My App look at\?\n[^]*> Home\n {2}Chess club/); assert.doesNotMatch(page.text(), /Example/);
+  await page.touch('tap', 200); assert.match(page.text(), /Which one/);                          // too soon
+  await page.touch('down'); assert.match(page.text(), /> Chess club/);
+  await page.touch('tap'); await page.shows(/wants to look at\n+Chess club/); await page.touch('tap'); await page.shows(/read/);
+  assert.equal(connectors.calls[0].id, 'club'); assert.doesNotMatch(page.text(), /Sample/);
+  runner.close(page.view.id);
+  await (await opened(code, { connectors, uses, dir, id })).page.shows(/read/);                   // neither asked again
+  assert.equal(connectors.calls[1].id, 'club'); assert.equal(store.allowed(id).yes.length, 1);
+  const other = await opened(code, { connectors, uses }); await other.page.shows(/Which one/); await other.page.touch('no'); await other.page.shows(/no: said-no/);
+});
+
+test('what is made up says "Sample" on every screen, also from what was kept', async () => {
+  const connectors = standInConnectors(), uses = [{ connector: 'calendar', tools: ['events'] }];
+  const code = `app({ async start(g) { const k = g.load('k'); if (k) { g.show({ top: 'A very long line at the top that fills all of the width', body: k }); return; } g.show('wait'); g.save('k', (await g.use('calendar', 'events')).events[0].title); g.show({ body: g.load('k') }); } });`;
+  const { page, runner, dir, id } = await opened(code, { connectors, uses });
+  await page.shows(/wants to look/); await page.touch('tap'); await page.shows(/^My App {3}Sample\n[^]*Priya/);
+  runner.close(page.view.id);
+  const again = await opened(code, { connectors, uses, dir, id }); await again.page.shows(/Priya/);
+  const [top] = again.page.view.lines; assert.match(top, / {3}Sample$/); assert.ok(widthOf(top) <= LINE_WIDTH);
+});
+
+test('what an app kept goes when its source is disconnected, also while CanUEven was not looking', async () => {
+  const uses = [{ connector: 'calendar', tools: ['events'] }];
+  const code = `app({ async start(g) { g.show('wait'); g.save('k', (await g.use('calendar', 'events')).events[0].title); g.remind(g.now() + 600000, 'Priya'); g.show('read'); } });`;
+  for (const live of [true, false]) {
+    const connectors = standInConnectors(), { page, runner, store, id } = await opened(code, { connectors, uses });
+    const untouched = store.save('', { name: 'Other' }, 'x'); store.keep(untouched, { a: 1 });
+    if (live) await runner.watchSources();
+    await page.shows(/wants to look/); await page.touch('tap'); await page.shows(/read/); runner.flush(); assert.equal(runner.reminders().length, 1);
+    assert.deepEqual(store.kept(id), { k: 'Coffee with Priya' });
+    connectors.remove('example');
+    if (!live) await runner.watchSources();
+    assert.deepEqual([store.kept(id), store.allowed(id).yes, store.allowed(id).looked, runner.reminders().length], [{}, [], true, 0]);
+    assert.deepEqual(store.kept(untouched), { a: 1 });
+  }
+});
+
+test('an app that names a connector asks no cloud model, even before it has looked; codes are the few of api.md', async () => {
+  const connectors = standInConnectors(), uses = [{ connector: 'calendar', tools: ['events'] }], cfg = { provider: { cloud: true, name: 'Anthropic' } };
+  const code = `app({ async start(g) { g.show('wait'); const got = []; for (const f of [() => g.ask('x'), () => g.use('calendar', 'events')]) try { await f(); got.push('ok'); } catch (e) { got.push(e.code); } g.show(got.join(' ')); } });`;
+  for (const [thrown, seenAs] of [['sign-in', 'not-connected'], ['off', 'not-connected'], ['too-many', 'limit'], ['unreachable', 'failed']]) {
+    connectors.call = async () => { throw Object.assign(new Error('x'), { code: thrown }); };
+    const { page } = await opened(code, { connectors, uses, cfg });
+    await page.shows(/wants to look/); await page.touch('tap'); await page.shows(new RegExp(`not-allowed ${seenAs}`));
+  }
+});
+
+test('a very long sentence is no wish for an app, and is put aside at once', () => {
+  const began = performance.now();
+  for (const s of [`say ${', '.repeat(20000)}`, `open ${' '.repeat(40000)}x`]) assert.equal(appWish(s, [{ id: '1', name: 'Next Up' }], { heard: true }), null);
+  assert.ok(performance.now() - began < 200);
+});
+
+test('Traditional characters for who reads them, on the screen and in a reminder', async () => {
+  const store = makeGlassStore(folder(), { included: folder() }), runner = makeRunner({ store, connectors: () => null }); runners.push(runner);
+  const id = store.save('', { name: 'My App' }, `app({ start(g) { g.show({ body: ['简体'] }); g.remind(g.now() + 1000, '简体'); } });`), ctx = { cfg: {}, script: async (t) => t.replaceAll('简体', '簡體') };
+  const { view } = await runner.open(id, { lang: 'zh-Hant', ctx });
+  await until(async () => /簡體/.test(((await runner.look(view.id, -1, ctx)).lines ?? []).join()));
+  assert.match(runner.due((await until(() => runner.reminders()[0])).id).text, /簡體/);
+});
+
 test('changing: every time a yes, for exactly what is shown', async () => {
   const connectors = standInConnectors(), uses = [{ connector: 'example', tools: ['finish_todo', 'drop_todo'] }];
   const code = `app({ start(g) { g.show('ready'); }, async tap(g) { try { await g.use('example', 'finish_todo', { id: 't1', note: 'word '.repeat(80) + 'END' }); g.show('done'); } catch (e) { g.show(e.code); g.use('example', 'finish_todo', { id: 't2' }).catch(() => g.show('second ' + e.code)); } } });`;

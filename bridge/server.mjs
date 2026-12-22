@@ -259,7 +259,7 @@ function featureContext({ text = '', typed = true, encrypted = false, here = fal
     folder: paths.kept, appsFolder: paths.apps,
     later: (more = {}) => featureContext({ text, typed, encrypted, here, ...more }),       // the same, with the settings as they are then, and not over when this request is
     hears: async (pcm) => (hasSpeech(pcm).speech ? cleanTranscript(await transcribe(pcm)) : ''),
-    hear: hearIn,
+    hear: (pcm, languages) => hearIn(pcm, languages, cancel),
     write: ({ system, want, enough = () => false, most = 2000, history: before = [], picture = '', show = false, unless = null, asIs = false, whole = false }) => inTurn(async () => {
       const off = AbortSignal.any([cancel, unless].filter(Boolean));       // the phone has gone away, or the feature no longer wants it
       if (off.aborted) throw new Error('The question was cancelled.');
@@ -606,8 +606,9 @@ function transcribe(pcm) {
 }
 /** A recording for a feature, in one of these languages whatever Settings says: { text, language, ahead }.
  *  Only the built-in speech model can tell which of several it is; language is then null elsewhere. */
-function hearIn(pcm, languages) {
+function hearIn(pcm, languages, cancel = null) {
   return oneRecording(async () => {
+    if (cancel?.aborted) throw new Error('The phone has gone away.');     // nobody waits for this any more
     const now = cfg;
     let guess = { language: languages.length === 1 ? languages[0] : null, ahead: 0 };
     if (!guess.language && now.sttMode === 'built-in') guess = await languageGuess(await builtInAsr(now.sttModel, { force: true }), pcmToFloat32(pcm), languages);

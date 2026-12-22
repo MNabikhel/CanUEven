@@ -75,7 +75,8 @@ If a name is not understood, say "List my apps" and choose it there.
   are shown as `[?]` and long texts turn pages, so nothing is sent that was not shown.
 - **Connected services.** A yes to looking holds for that app, that connection and those tools; connecting anew or
   an app that wants more asks again. A change asks each time. What an app found can be passed to the AI: with a cloud
-  service that needs the separate yes under Connectors, and the app stays under that rule once it has looked at anything.
+  service that needs the separate yes under Connectors, for any app that names a connection at all. When a connection is
+  removed, what those apps kept, their reminders and their permission go with it.
 - **What an app keeps** (64 KB at most) is a plain file in `bridge/apps/`, on your computer only. An app that may
   look at your calendar can also keep what it saw there, and the question says so. My things shows how much each app
   has kept and deletes it.
@@ -89,7 +90,7 @@ glasses run no code from the model" needs "Apps are the exception: see below". B
 
 ## 3. What was tried, with what, and what was not
 
-- **45 checks** in `test/glassapps.test.mjs`, with stand-ins for the model, the connectors and the phone. The
+- **51 checks** in `test/glassapps.test.mjs`, with stand-ins for the model, the connectors and the phone. The
   rest of the checks pass with them. One check of the lane papers ("a paper deleted while the model reads ...")
   fails about once in six runs, also on the development branch without this lane.
 - **The start file for real** (`test/real-start.mjs`) on Linux, with the two new packages.
@@ -125,8 +126,13 @@ glasses run no code from the model" needs "Apps are the exception: see below". B
 - An app closes when a question or another tool takes the display; a ringing timer or a reminder only covers it.
 - A double tap on a question or while listening means no, and does not close the app. After a no, the app cannot ask
   again until it is touched; a no to looking holds until the app is opened again.
-- When the connector an app names is not there, one that has all the same tools is offered instead, the owner's own
-  before the made-up one, and the question names it.
+- `calendar` and `todos` mean whatever the owner has connected, their own before the made-up one. With several, the
+  wearer picks, once for each app. An app that names a service that is not there is offered one that has all the
+  same tools, and the question names it.
+- Whatever comes from the made-up calendar shows "Sample" at the end of the top line, on every screen of that app from
+  then on, because it may have kept some.
+- When a connection is removed, what the apps that were allowed to use it have kept is deleted **whole**, also what did
+  not come from there: nobody can tell the two apart. Their reminders and the yes go too.
 - An app may keep connector data. Forbidding it would break ordinary apps; so the question says it.
 - Reminders are kept in memory only: a text on the disk would be one more thing kept without being asked.
 - A name of fewer than eight letters has to be heard exactly, and deleting always does. Two apps with one name are shown to

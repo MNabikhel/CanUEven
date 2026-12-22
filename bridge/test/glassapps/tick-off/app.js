@@ -3,7 +3,7 @@ app({
   async start(g) { this.at = 0; await this.load(g); },
   async load(g) {
     g.show({ body: 'One moment...' });
-    this.todos = (await g.use('example', 'todos')).todos;
+    this.todos = (await g.use('todos', 'todos')).todos;
     this.at = Math.min(this.at, Math.max(0, this.todos.length - 1));
     this.draw(g);
   },
@@ -16,7 +16,7 @@ app({
   async tap(g) {
     if (this.busy || !this.todos?.length) return;
     this.busy = true;
-    try { await g.use('example', 'finish_todo', { id: this.todos[this.at].id }); await this.load(g); }
+    try { await g.use('todos', 'finish_todo', { id: this.todos[this.at].id }); await this.load(g); }
     catch (error) { this.draw(g, error.code === 'said-no' ? 'Left as it was' : error.message); }
     this.busy = false;
   },
