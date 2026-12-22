@@ -13,7 +13,7 @@ const WORDS = {
     hints: ['The birthday, with the year', 'Ten things, one by one', 'The long number', 'A number from 35 to 99'],
     days: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], months: 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' '),
     born: '*** {d} ***', old: '{n} days old today', turns: 'Turns {a} in {n} days', birthday: 'It is their birthday today!', pause: 'Look at them. Take your time.', noDate: 'No full date with a year in that.',
-    memory: 'Forwards, backwards, or "say a number"', few: 'I need at least two things.', root: '*** {n} ***', rootTell: 'Close your eyes for three seconds first.', noRoot: 'That is not such a number. Let them read it digit by digit.',
+    memory: 'Forwards, backwards, or "say a number"', few: 'I need at least two things.', root: '*** {n} ***', meant: 'Heard {a}, it must be {b}', rootTell: 'Close your eyes for three seconds first.', noRoot: 'That is not such a number. Let them read it digit by digit.',
     square: 'Write row by row. Each line makes {n}:', squareTell: 'So do the columns, corners and diagonals.', noSquare: 'I need a number from 35 to 99.',
   },
   zh: {
@@ -28,11 +28,12 @@ const WORDS = {
     hints: ['生日，带年份', '十样东西，一样一样说', '那个长长的数', '35到99的一个数'],
     days: ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'], months: [],
     born: '*** {d} ***', old: '到今天 {n} 天', turns: '再过 {n} 天满 {a} 岁', birthday: '今天就是生日！', pause: '看着对方，慢慢来。', noDate: '没有听到带年份的完整日期。',
-    memory: '正着背、倒着背，或让对方“说个号码”', few: '至少需要两样东西。', root: '*** {n} ***', rootTell: '先闭上眼睛三秒钟。', noRoot: '不是这样的数。请对方一位一位地念。',
+    memory: '正着背、倒着背，或让对方“说个号码”', few: '至少需要两样东西。', root: '*** {n} ***', meant: '听到{a}，应该是{b}', rootTell: '先闭上眼睛三秒钟。', noRoot: '不是这样的数。请对方一位一位地念。',
     square: '一行一行写，每行加起来是 {n}：', squareTell: '竖行、四角和对角线也是。', noSquare: '需要35到99的一个数。',
   },
 };
 let w, zh, at = 0, view = 'menu', result = null, busy = false;
+const wide = (s) => [...s].reduce((n, c) => n + (c > '\u2e7f' ? 2 : 1), 0);
 const say = (s, o) => s.replace(/\{(\w)\}/g, (_, k) => o[k]);
 
 // ---- numbers and dates as people say them
@@ -89,7 +90,7 @@ function thingsIn(text) {
   let parts = text.split(/[,，、;；.。!！?？\n]+|\s+and\s+/).map(tidy).map(tidy).filter(Boolean);
   if (parts.length < 3 && parts.some((p) => /\s/.test(p))) parts = parts.join(' ').split(/\s+/).map(tidy).filter(Boolean);
   if (parts.filter(isNumber).length >= 2) parts = parts.filter((p) => !isNumber(p));
-  const short = (s) => { let out = '', n = 0; for (const c of s) { n += c > '\u2e7f' ? 2 : 1; if (n > 16) return `${out.trim()}...`; out += c; } return out; };
+  const short = (s) => { let out = '', n = 0; for (const c of s) { n += c > '\u2e7f' ? 2 : 1; if (n > 40) return `${out.trim()}...`; out += c; } return out; };
   return parts.slice(0, 14).map(short);
 }
 /** The number in "474,552", or read out one digit at a time. After "no" or "sorry" only what follows counts. */
@@ -98,6 +99,16 @@ function numberIn(text) {
   return Number(t.filter((x) => /\d/.test(x)).at(-1)?.replace(/\D/g, '').slice(0, 9) ?? 0) || 0;
 }
 
+/** The root of a cube, also when a digit was misheard or left out and only one cube can be meant; 0 when not. */
+function cubeRoot(n) {
+  const said = `${n}`, all = Array.from({ length: 90 }, (_, i) => i + 10), exact = all.find((r) => r ** 3 === n);
+  if (exact) return exact;
+  if (said.length < 4) return 0;
+  const wrong = all.filter((r) => { const c = `${r ** 3}`; return c.length === said.length && [...c].filter((d, i) => d !== said[i]).length === 1; });
+  const short = all.filter((r) => { let i = 0; const c = `${r ** 3}`; for (const d of c) if (d === said[i]) i += 1; return i === said.length && c.length - said.length <= 2; });
+  const near = new Set([...wrong, ...short]);
+  return near.size === 1 ? [...near][0] : 0;
+}
 const TRICKS = [
   (text, now) => {
     const born = dateIn(text, now);
@@ -107,30 +118,64 @@ const TRICKS = [
     if (day(next) < day(now)) next = new Date(now.getFullYear() + 1, born.getMonth(), born.getDate());
     const left = day(next) - day(now), age = next.getFullYear() - born.getFullYear();
     return { top: zh ? `${born.getFullYear()}年${born.getMonth() + 1}月${born.getDate()}日` : `${born.getDate()} ${w.months[born.getMonth()]} ${born.getFullYear()}`,
-      body: [say(w.born, { d: w.days[born.getDay()] }), w.pause, '', say(w.old, { n: String(day(now) - day(born)).replace(/\B(?=(\d{3})+$)/g, ',') }), left ? say(w.turns, { a: age, n: left }) : w.birthday] };
+      hero: w.days[born.getDay()], body: [say(w.born, { d: w.days[born.getDay()] }), w.pause, '', say(w.old, { n: String(day(now) - day(born)).replace(/\B(?=(\d{3})+$)/g, ',') }), left ? say(w.turns, { a: age, n: left }) : w.birthday] };
   },
   (text) => {
     const things = thingsIn(text);
     if (things.length < 2) return { bad: w.few };
     const lines = things.map((t, i) => `${i + 1} ${t}`), pairs = [];
     if (lines.length <= 6) pairs.push(...lines); else for (let i = 0; i < lines.length; i += 2) pairs.push(lines.slice(i, i + 2).join('    '));
-    return { top: w.memory, body: pairs };
+    return { top: w.memory, things, body: pairs };
   },
   (text) => {
-    const n = numberIn(text), root = Math.round(Math.cbrt(n));
-    return root >= 10 && root <= 99 && root ** 3 === n ? { top: `${n}`.replace(/\B(?=(\d{3})+$)/g, ','), body: ['', say(w.root, { n: root }), '', w.rootTell] } : { bad: w.noRoot };
+    const heard = numberIn(text), root = cubeRoot(heard), n = root ** 3, commas = (x) => `${x}`.replace(/\B(?=(\d{3})+$)/g, ',');
+    return root && heard !== n ? { top: say(w.meant, { a: commas(heard), b: commas(n) }), hero: `${root}`, body: ['', say(w.root, { n: root }), '', w.rootTell] } : root ? { top: `${n}`.replace(/\B(?=(\d{3})+$)/g, ','), hero: `${root}`, body: ['', say(w.root, { n: root }), '', w.rootTell] } : { bad: w.noRoot };
   },
   (text) => {
     const n = numberIn(text);
     if (n < 35 || n > 99) return { bad: w.noSquare };
-    return { top: say(w.square, { n }), body: [[8, 11, n - 20, 1], [n - 21, 2, 7, 12], [3, n - 18, 9, 6], [10, 5, 4, n - 19]].map((r) => r.join('  -  ')).concat('', w.squareTell) };
+    const square = [[8, 11, n - 20, 1], [n - 21, 2, 7, 12], [3, n - 18, 9, 6], [10, 5, 4, n - 19]];
+    return { top: say(w.square, { n }), square, n, body: square.map((r) => r.join('  -  ')).concat('', w.squareTell) };
   },
 ];
+const T = (text, x, y, size = 22, more = {}) => ({ text: String(text), at: [x, y], size, ...more });
+/** The picture, and the same screen in words: for a screen reader, and for glasses that take no pictures. */
+const put = (g, { top, body, bottom }, shapes) => (g.draw ? g.draw({ shapes, bottom, words: [top, ...[body].flat()].filter((l) => l.trim()).join('\n') }) : g.show({ top, body, bottom }));
+/** What is on each trick's card, around 0,0. */
+const FACES = [
+  (l) => [{ icon: 'gift', at: [0, 0], size: 62, light: l }],
+  (l) => [...[-26, 0, 26].map((y) => ({ path: [-14, y, 26, y], line: l, width: 4 })), ...[-26, 0, 26].map((y) => ({ circle: [-27, y, 4], fill: l }))],
+  (l) => [{ path: [-30, 8, -20, 2, -8, 28, 6, -26, 34, -26], line: l, width: 4 }, T('3', -22, -18, 24, { align: 'center', light: l, bold: true }), T('?', 20, 4, 40, { align: 'center', light: l, bold: true })],
+  (l) => [-1, 0, 1].flatMap((d) => [{ path: [d * 15, -30, d * 15, 30], line: l, width: 2 }, { path: [-30, d * 15, 30, d * 15], line: l, width: 2 }]).concat({ box: [-30, -30, 60, 60], round: 4, line: l, width: 3 }),
+];
+const card = (l, more = {}) => ({ box: [-46, -64, 92, 128], round: 12, line: l, width: l > 9 ? 3 : 2, fill: l > 9 ? 1 : 0, ...more });
+/** A playing card, held out: what the wearer says stands on it. */
+const held = (inside, wide, tilt = -4) => ({ group: [{ box: [-wide / 2, -72, wide, 144], round: 16, line: 15, width: 3, fill: 1 }, { icon: 'star', at: [-wide / 2 + 22, -50], size: 24, light: 8 }, { icon: 'star', at: [wide / 2 - 22, 50], size: 24, light: 8 }, ...inside], at: [288, 122], turn: tilt });
+function picture() {
+  if (view === 'menu') {
+    // a hand of four cards; the chosen one is pulled up
+    const fan = w.names.map((_, i) => i).sort((a, b) => (a === at) - (b === at)).map((i) => ({ group: [card(i === at ? 15 : 5), ...FACES[i](i === at ? 15 : 5)], at: [288 + (i - 1.5) * 104, (i === at ? 92 : 122) + Math.abs(i - 1.5) * 7], turn: (i - 1.5) * 7, scale: i === at ? 1.15 : 1 }));
+    return [...fan, T(w.names[at], 288, 226, 36, { align: 'center', bold: true })];
+  }
+  if (view === 'how') return [{ group: [card(15), ...FACES[at](15)], at: [70, 126], turn: -6, scale: 1.05 }, T(w.names[at], 148, 28, 30, { bold: true, room: 420 }), T(w.how[at].filter(Boolean).join(zh ? '' : ' '), 148, 146, 23, { light: 12, room: 412, lines: 7 })];
+  if (result.bad) return [{ icon: 'speech', at: [60, 74], size: 72, light: 8 }, T(result.bad, 116, 74, 28, { bold: true, room: 440, lines: 3 }), T(say(w.heard, { t: result.text.slice(0, 80) }), 28, 188, 22, { light: 8, room: 520, lines: 2 })];
+  if (result.things) {
+    const n = result.things.length, left = Math.ceil(n / 2), high = Math.min(40, 212 / left);
+    return [T(result.top, 288, 18, 20, { align: 'center', light: 7, room: 560 }), ...result.things.flatMap((t, i) => { const x = i < left ? 16 : 296, y = 40 + ((i % left) + 0.5) * high; return [{ box: [x, y - high / 2 + 2, 264, high - 4], round: 8, line: 3, width: 1 }, T(i + 1, x + 24, y, Math.min(24, high - 8), { align: 'center', light: 7 }), T(t, x + 52, y, wide(t) > 15 ? 18 : Math.min(28, high - 6), { bold: true, room: 208, lines: wide(t) > 24 && high > 36 ? 2 : 1 })]; })];
+  }
+  if (result.square) {
+    const lines = result.square.flatMap((row, y) => row.map((v, x) => T(v, 54 + x * 66, 34 + y * 62, 36, { align: 'center', bold: true })));
+    return [...[0, 1, 2, 3, 4].flatMap((d) => [{ path: [21 + d * 66, 4, 21 + d * 66, 252], line: d % 4 ? 4 : 10, width: 2 }, { path: [21, 4 + d * 62, 285, 4 + d * 62], line: d % 4 ? 4 : 10, width: 2 }]), ...lines,
+      T('=', 326, 88, 48, { align: 'center', light: 7 }), T(result.n, 440, 88, 110, { align: 'center', bold: true }), T(result.body.at(-1), 440, 196, 22, { align: 'center', light: 9, room: 240, lines: 3 })];
+  }
+  const [, , , ...facts] = result.body, under = at === 0 ? facts.join('   ') : w.rootTell;
+  return [T(result.top, 288, 22, 28, { align: 'center', light: 10 }), held([T(result.hero, 0, 0, at === 0 ? 64 : 112, { align: 'center', bold: true, room: 330 })], at === 0 ? 400 : 230), T(under, 288, 230, 20, { align: 'center', light: 8, room: 556 })];
+}
 function draw(g) {
-  if (view === 'menu') return g.show({ top: w.title, body: w.names.map((n, i) => `${i === at ? '> ' : '   '}${n}`), bottom: w.keysMenu });
-  if (view === 'how') return g.show({ top: w.names[at], body: w.how[at], bottom: w.keysHow });
-  if (result.bad) return g.show({ top: w.names[at], body: [result.bad, '', say(w.heard, { t: result.text.slice(0, 80) })], bottom: w.keysBad });
-  g.show({ top: result.top, body: result.body, bottom: w.keysDone });
+  if (view === 'menu') return put(g, { top: w.title, body: w.names.map((n, i) => `${i === at ? '> ' : '   '}${n}`), bottom: w.keysMenu }, picture());
+  if (view === 'how') return put(g, { top: w.names[at], body: w.how[at], bottom: w.keysHow }, picture());
+  if (result.bad) return put(g, { top: w.names[at], body: [result.bad, '', say(w.heard, { t: result.text.slice(0, 80) })], bottom: w.keysBad }, picture());
+  return put(g, { top: result.top, body: result.body, bottom: w.keysDone }, picture());
 }
 
 app({

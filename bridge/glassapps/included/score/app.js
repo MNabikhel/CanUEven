@@ -5,7 +5,7 @@ const WORDS = {
   en: {
     title: 'Score', pick: 'What are you playing?', sports: { table: 'Table tennis', tennis: 'Tennis or padel', badminton: 'Badminton', count: 'Just count' }, keysPick: 'Tap: choose   Swipe: move',
     first: 'Who serves first?', keysFirst: 'Up: we do   Down: they do', us: 'WE', them: 'THEY', games: 'Games', sets: 'Sets', weServe: 'We serve', theyServe: 'They serve', right: 'from the right', left: 'from the left',
-    keys: 'Up: our point   Down: theirs   Tap: undo', ends: '>> Change ends <<', deuce: 'Deuce', advUs: 'Advantage: we', advThem: 'Advantage: they', tie: 'Tie-break', gameUs: 'Game to us', gameThem: 'Game to them', setUs: 'Set to us', setThem: 'Set to them',
+    keys: 'Up: our point   Down: theirs   Tap: undo', ends: '>> Change ends <<', deuce: 'Deuce', advUs: 'Advantage: us', advThem: 'Advantage: them', tie: 'Tie-break', gameUs: 'Game to us', gameThem: 'Game to them', setUs: 'Set to us', setThem: 'Set to them',
     fresh: 'Throw this match away?', keysFresh: 'Tap: yes, a new one   Up: play on', undo: 'Take back the last point ({p})?', ourPoint: 'ours', theirPoint: 'theirs', keysUndo: 'Tap: yes   Up: play on   Down: new match', won: 'We won!', lost: 'They won.', keysWon: 'Tap: undo or new match', old: 'Go on with this match?', keysOld: 'Up: go on   Down: new match',
   },
   zh: {
@@ -74,20 +74,64 @@ function tennisPoints(s) {
   if (a >= 3 && b >= 3) return ['40', '40', a === b ? w.deuce : a > b ? w.advUs : w.advThem];
   return [name(a), name(b), ''];
 }
+const T = (text, x, y, size = 22, more = {}) => ({ text: String(text), at: [x, y], size, ...more });
+/** The picture, and the same screen in words: for a screen reader, and for glasses that take no pictures. */
+const put = (g, { top, body, bottom }, shapes) => (g.draw ? g.draw({ shapes, bottom, words: [top, ...[body].flat()].filter((l) => l.trim()).join('\n') }) : g.show({ top, body, bottom }));
+// the four things to play, drawn in a square of 80 around 0,0
+const PICTURES = {
+  table: (l) => [{ circle: [-6, -8, 24], line: l, width: 3 }, { path: [-23, 6, 12, 8], line: l, width: 2 }, { path: [-6, 17, -6, 36], line: l, width: 9 }, { circle: [27, 18, 6], fill: l }],
+  tennis: (l) => [{ group: [{ circle: [0, 0, 22], line: l, width: 3 }, ...[-11, 0, 11].flatMap((d) => [{ path: [d, -18, d, 18], line: l / 2, width: 1 }, { path: [-18, d, 18, d], line: l / 2, width: 1 }]), { path: [0, 23, 0, 48], line: l, width: 6 }], at: [-6, -10], turn: 30 }, { circle: [25, 20, 7], fill: l }],
+  badminton: (l) => [{ group: [{ area: [-7, 12, 7, 12, 18, -28, 9, -24, 0, -30, -9, -24, -18, -28], line: l, width: 2 }, { path: [-3, 12, -8, -24], line: l, width: 1 }, { path: [3, 12, 8, -24], line: l, width: 1 }, { arc: [0, 14, 10, 90, 270], fill: l }], at: [0, 2], turn: 35 }],
+  count: (l) => [...[-22, -8, 6, 20].map((x) => ({ path: [x, -24, x, 24], line: l, width: 4 })), { path: [-32, 14, 30, -14], line: l, width: 4 }],
+};
+/** Two sides with huge figures, the net between them, and a ball with who serves. */
+function court(s, a, b, { dim = false, won = -1 } = {}) {
+  const l = dim ? 5 : 15, counts = match.sport === 'count', serving = counts || s.over ? -1 : s.serve, tennisNow = match.sport === 'tennis';
+  const size = Math.max(a.length, b.length) > 2 ? 104 : 150, out = [];
+  if (!counts) out.push({ box: [8, 6, 560, 244], round: 6, line: 3, width: 2 }, { path: [288, 6, 288, 250], line: 5, width: 2, dash: [5, 8] });
+  [[a, w.us, 148, 0], [b, w.them, 428, 1]].forEach(([n, name, x, who]) => {
+    out.push(T(name, x, 28, 24, { align: 'center', light: serving === who || won === who ? l : 7, bold: true }), T(n, x, 112, size, { align: 'center', bold: true, light: won >= 0 && won !== who ? 6 : l, room: 250 }));
+    if (serving !== who) return;
+    // where to stand: seen from the server, the right half is outside for one side and inside for the other
+    const right = match.sport === 'table' ? null : s.right, spot = right === null ? x : x + (right ? 60 : -60);
+    out.push({ circle: [spot, 192, 8], fill: l }, { circle: [spot, 192, 14], line: l / 2, width: 2 });
+  });
+  if (!counts) {
+    // games won as dots, and in tennis the games of this set as figures
+    const best = tennisNow ? 2 : RULES[match.sport].best, won2 = tennisNow ? s.sets : s.g;
+    [0, 1].forEach((who) => { for (let n = 0; n < best; n += 1) { const x = who ? 552 - n * 18 : 24 + n * 18; out.push(n < won2[who] ? { circle: [x, 234, 6], fill: l } : { circle: [x, 234, 6], line: 5, width: 2 }); } });
+    if (tennisNow) out.push({ box: [246, 12, 84, 36], round: 8, fill: 0, line: 5, width: 2 }, T(`${s.g[0]} - ${s.g[1]}`, 288, 31, 24, { align: 'center', light: l }));
+  }
+  return out;
+}
+/** A line in the middle of the net: a question, "Deuce", "Change ends". */
+const band = (text, y = 222, size = 24, light = 15) => (text ? [{ box: [288 - 205, y - size + 3, 410, size * 2 - 6], round: 14, fill: 0 }, T(text, 288, y, size, { align: 'center', light, bold: true, room: 400 })] : []);
 function draw(g) {
-  if (view === 'pick') return g.show({ top: w.title, body: [w.pick, '', ...SPORTS.map((s, i) => `${i === at ? '> ' : '   '}${w.sports[s]}`)], bottom: w.keysPick });
-  if (view === 'first') return g.show({ top: w.sports[match.sport], body: ['', w.first], bottom: w.keysFirst });
+  if (view === 'pick') {
+    const cards = SPORTS.flatMap((sport, i) => { const x = 78 + i * 140, on = i === at; return [{ box: [x - 62, on ? 58 : 72, 124, on ? 128 : 104], round: 16, line: on ? 15 : 4, width: on ? 3 : 2, ...(on ? { fill: 1 } : {}) }, { group: PICTURES[sport](on ? 15 : 6), at: [x, on ? 122 : 124], scale: on ? 1.15 : 0.85 }]; });
+    return put(g, { top: w.title, body: [w.pick, '', ...SPORTS.map((s, i) => `${i === at ? '> ' : '   '}${w.sports[s]}`)], bottom: w.keysPick }, [T(w.pick, 288, 28, 24, { align: 'center', light: 9 }), ...cards, T(w.sports[SPORTS[at]], 288, 222, 36, { align: 'center', bold: true })]);
+  }
+  if (view === 'first') {
+    return put(g, { top: w.sports[match.sport], body: ['', w.first], bottom: w.keysFirst }, [T(w.sports[match.sport], 288, 26, 24, { align: 'center', light: 8 }), T(w.first, 288, 78, 42, { align: 'center', bold: true }),
+      { box: [40, 126, 230, 110], round: 14, line: 6, width: 2 }, { icon: 'up', at: [90, 180], size: 48 }, T(w.us, 180, 181, 40, { align: 'center', bold: true }), { box: [306, 126, 230, 110], round: 14, line: 6, width: 2 }, { icon: 'down', at: [356, 180], size: 48 }, T(w.them, 446, 181, 40, { align: 'center', bold: true, room: 150 })]);
+  }
   const s = work(), isTennis = match.sport === 'tennis';
-  const [a, b, more] = isTennis ? tennisPoints(s) : [s.p[0], s.p[1], ''];
+  const [a, b, more] = isTennis ? tennisPoints(s) : [`${s.p[0]}`, `${s.p[1]}`, ''];
   const mark = (who) => (match.sport !== 'count' && !s.over && s.serve === who ? '*' : ' ');
   const line = `${mark(0)} ${w.us}  ${a}  :  ${b}  ${w.them} ${mark(1)}`;
   const top = match.sport === 'count' ? w.sports.count : `${w.sports[match.sport]}   ${isTennis ? w.sets : w.games} ${(isTennis ? s.sets : s.g).join('-')}`;
-  if (view === 'undo') return g.show({ top, body: ['', w.undo.replace('{p}', match.points.endsWith('1') ? w.theirPoint : w.ourPoint), '', line], bottom: w.keysUndo });
-  if (view === 'fresh') return g.show({ top, body: ['', w.fresh, '', line], bottom: w.keysFresh });
-  if (view === 'old') return g.show({ top, body: ['', w.old, '', line], bottom: w.keysOld });
-  if (s.over) return g.show({ top, body: ['', (isTennis ? s.sets : s.g)[0] > (isTennis ? s.sets : s.g)[1] ? w.won : w.lost, s.past.join('   ')], bottom: w.keysWon });
+  const ask = (question, bottom) => put(g, { top, body: ['', question, '', line], bottom }, [{ box: [40, 14, 496, 142], round: 18, line: 12, width: 3, fill: 1 }, T(question, 288, 86, 36, { align: 'center', bold: true, room: 460, lines: 2 }), T(`${w.us}  ${a} : ${b}  ${w.them}`, 288, 206, 36, { align: 'center', light: 7 })]);
+  if (view === 'undo') return ask(w.undo.replace('{p}', match.points.endsWith('1') ? w.theirPoint : w.ourPoint), w.keysUndo);
+  if (view === 'fresh') return ask(w.fresh, w.keysFresh);
+  if (view === 'old') return ask(w.old, w.keysOld);
+  if (s.over) {
+    const [x, y] = isTennis ? s.sets : s.g, us = x > y, rays = us ? Array.from({ length: 16 }, (_, i) => { const r = (i * Math.PI) / 8, from = 92 + (i % 2) * 14; return { path: [288 + Math.sin(r) * from * 1.9, 92 + Math.cos(r) * from * 0.75, 288 + Math.sin(r) * (from + 24) * 1.9, 92 + Math.cos(r) * (from + 24) * 0.75], line: i % 2 ? 5 : 9, width: 3 }; }) : [];
+    return put(g, { top, body: ['', us ? w.won : w.lost, s.past.join('   ')], bottom: w.keysWon }, [...rays, T(us ? w.won : w.lost, 288, 60, 40, { align: 'center', bold: true, room: 330 }), T(`${x} : ${y}`, 288, 126, 84, { align: 'center', bold: true }), T(s.past.join('    '), 288, 222, 26, { align: 'center', light: 9, room: 540 })]);
+  }
   const serve = match.sport === 'count' ? '' : `${s.serve ? w.theyServe : w.weServe}${match.sport === 'table' ? '' : `, ${s.right ? w.right : w.left}`}`;
-  g.show({ top, body: ['', line, isTennis ? `${s.past.length ? `${s.past.join(' ')}   ` : ''}${w.games} ${s.g.join('-')}` : s.past.join('   '), '', [serve, more].filter(Boolean).join('   '), [w[s.said], s.ends ? w.ends : ''].filter(Boolean).join('   ')], bottom: w.keys });
+  const news = [more, w[s.said], s.ends ? w.ends.replace(/[>< *]+$|^[>< *]+/g, '') : ''].filter(Boolean).join('   ');
+  return put(g, { top, body: ['', line, isTennis ? `${s.past.length ? `${s.past.join(' ')}   ` : ''}${w.games} ${s.g.join('-')}` : s.past.join('   '), '', [serve, more].filter(Boolean).join('   '), [w[s.said], s.ends ? w.ends : ''].filter(Boolean).join('   ')], bottom: w.keys },
+    [...court(s, a, b), ...(news ? band(news, 227, 22) : s.past.length ? band(s.past.join('   '), 230, 18, 6) : [])]);
 }
 const fresh = (g) => { match = null; view = 'pick'; at = Math.max(0, SPORTS.indexOf(g.load('sport'))); g.save('match', null); };
 function point(g, who) {
