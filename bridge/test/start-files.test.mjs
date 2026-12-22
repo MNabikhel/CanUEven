@@ -21,7 +21,7 @@ test('Windows: a Node.js that is still too old after a failed fetch stops the st
   const gates = lines.map((l, i) => [l.match(/^call node -e "([^"]+)" >nul 2>nul$/)?.[1], i]).filter(([g]) => g);
   const install = lines.findIndex((l) => /^call node app\\fetch-parts\.mjs start %DEPS%$/.test(l));
   assert.ok(install > 0, 'the file still downloads the app parts');
-  assert.ok(!lines.some((l) => /^call node --version\b/.test(l)), 'any Node.js at all is no longer enough to go on');
+  assert.deepEqual(lines.filter((l) => /node --version\b/.test(l)), ['call node --version >nul 2>nul && set "SEEN=1"'], 'any Node.js at all is no longer enough to go on: it only chooses the words');
   assert.equal(gates.length, 2, 'the version is checked before and again after the fetch');
   assert.equal(gates[0][0], gates[1][0], 'both checks ask for the same version');
   const fetch = lines.findIndex((l) => /nodejs\.org\/dist/.test(l));
