@@ -127,6 +127,15 @@ test('inside said nobody can be asked and the app cannot close', async () => {
   const { say } = set({ more: { uses: [{ connector: 'calendar', tools: ['events'], why: 'x' }] }, connectors: () => ({ mayShow() {}, list: () => [] }) });
   assert.match((await say('I ate shut')).view.lines.join('\n'), /not-now not-now not-now not-now/);
 });
+test('said may answer a sentence, with or without a picture; and what would be less is told', async () => {
+  const { say, store, id } = set({ code: `app({ start(g) { g.show('x'); }, said(g, words, { ask, text }) {
+    if (ask) return 'Bread:  2 h 10\\nthis week' + 'x'.repeat(300);
+    const v = { empty: { a: [] }, shorter: { a: [1], b: 1 }, gone: { a: [1, 2] }, inside: { a: [1, 2], b: 1, c: [{ d: [] }] }, same: { a: [3, 4], b: 0, c: [{ d: [2] }] }, more: { a: [1, 2, 3], b: 1, c: [{ d: [1] }], e: 1 } }[text];
+    g.save('v', v); g.show('done'); return true; } });` });
+  store.keep(id, { v: { a: [1, 2], b: 1, c: [{ d: [1] }] } });
+  const look = await say('what did I eat'); assert.ok(look.said.startsWith('Bread: 2 h 10 this week')); assert.equal(look.said.length, 200); assert.match(look.view.lines.join(' '), /Bread: 2 h 10/); assert.equal(look.less, false);
+  for (const [what, less] of [['empty', true], ['shorter', true], ['gone', true], ['inside', true], ['same', false], ['more', false]]) { const it = await say(`I ate ${what}`); assert.equal(it.less, less, what); assert.equal(it.said, ''); }
+});
 test('the same app is open: it is closed at commit, not before, and what it kept meanwhile is not lost', async () => {
   const { say, runner, id, ctx, store } = set({ code: EATS.replace("g.show('start');", "g.show('start'); }, tap(g) { g.save('list', [...g.load('list', []), 'tap']); g.show('tapped');") });
   const { view } = await runner.open(id, { ctx }), tapped = await runner.touch(view.id, { what: 'tap', n: view.n, seen: 1000 }, ctx);

@@ -35,7 +35,7 @@ async function visit(waits, ctx) {
   if (done && !done.ok) { it = await waits.again(); done = it && !it.sealed ? await it.commit(ctx) : null; }
   if (!it || (done ? !done.ok : !it.sealed)) return { reply: await ctx.script(t.failed.replace('{app}', waits.it.app.name)) };
   const view = done?.view ?? it.view, ticket = it.changes ? hold({ it, app: it.app.id }, UNDO_MS) : '';
-  return { reply: view.picture?.words ?? view.lines.slice(0, -1).filter(Boolean).join('\n'), tool: { kind: 'app', do: 'visit', lang: ctx.lang, app: it.app, view, ticket } };
+  return { reply: it.said || (view.picture?.words ?? view.lines.slice(0, -1).filter(Boolean).join('\n')), tool: { kind: 'app', do: 'visit', lang: ctx.lang, app: it.app, view, ticket } };
 }
 
 export default {

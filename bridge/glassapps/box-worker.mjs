@@ -65,6 +65,7 @@ const OPS = {
   close() { if (said) return no(NOT_NOW, 'not-now'); closing = true; return null; },
   log(line) { if (logged++ < 200) asked.push({ t: 'log', line: String(line).slice(0, 500) }); },
   notMine() { asked.push({ t: 'notMine' }); },
+  sentence(text) { asked.push({ t: 'sentence', text: String(text).slice(0, 1000) }); },
   settled(what) { asked.push({ t: 'settled', what: String(what).slice(0, 10) }); },
   failed({ what, error }) { asked.push({ t: 'failed', what: String(what).slice(0, 10), ...problem(error) }); },
   load(key) { return store.has(key) ? { value: JSON.parse(store.get(key)) } : null; },

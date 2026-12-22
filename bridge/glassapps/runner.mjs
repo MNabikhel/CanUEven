@@ -12,7 +12,7 @@
 //   - Without a sign of the page an app stands still, and after two minutes it is closed.
 import crypto from 'node:crypto';
 import { openBox, LIMITS } from './box.mjs';
-import { layout, under, linesOf, pagesOf, oneLine, exact } from './screen.mjs';
+import { layout, under, linesOf, pagesOf, oneLine, exact, seen } from './screen.mjs';
 import { questionShapes } from './question.mjs';
 import { inWords } from './store.mjs';
 import { mayHear } from './hears.mjs';
@@ -23,6 +23,7 @@ const GAP_MS = 450;                        // between two screens the wearer did
 const LOOK_MS = 20000;                     // a question for the newest screen is answered at the latest after this
 const AWAY_MS = 3000, GONE_MS = 2 * 60000; // no sign of the page: the app stands still; it is closed
 const YES_MS = 800;                        // a yes sooner than this after the question appeared was meant for something else
+const MOST_SENTENCE = 200;                 // characters of the sentence said() may answer
 const SAID_MS = 1500, SAID_START_MS = 5000, UNDO_MS = 10 * 60000;   // for a sentence an app takes without being opened; for its box to be there; to take it back
 const SPEAK_MS = 300, STUCK_MS = 1000;
 const TOUCH_MS = 8000;                     // a touch allows a recording for this long
@@ -436,12 +437,12 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
   // ---- a sentence for an app that is not open (api.md, "hears") --------------------------------------------------------------
   /** Runs said(g, words, found) in a box of its own. What it wants is written down, not done: { screen, saves, asked }, or null for "not mine", a mistake, or too long. */
   async function hearOut(s, words, found) {
-    const out = { screen: null, saves: new Map(), asked: [] };
+    const out = { screen: null, said: '', saves: new Map(), asked: [] };
     let ok = true, isOver;
     const over = new Promise((r) => { isOver = r; }), no = () => { ok = false; isOver(); };
     const box = openBox({
       code: store.code(s.app), lang: s.lang, hour12: s.hour12, said: true, kept: Object.fromEntries(dataOf(s.app).map), limits,
-      on: { show: (x) => { out.screen = x; }, save: (changed) => { for (const [k, v] of changed) out.saves.set(k, v); }, remind: (x) => out.asked.push(['remind', x]), home: (x) => out.asked.push(['home', x]), notMine: no, failed: no, late: no, ended: no, settled: (what) => { if (what === 'said') isOver(); } },
+      on: { show: (x) => { out.screen = x; }, save: (changed) => { for (const [k, v] of changed) out.saves.set(k, v); }, remind: (x) => out.asked.push(['remind', x]), home: (x) => out.asked.push(['home', x]), notMine: no, sentence: ({ text }) => { out.said = [...seen(text).replace(/\s+/g, ' ').trim()].slice(0, MOST_SENTENCE).join(''); }, failed: no, late: no, ended: no, settled: (what) => { if (what === 'said') isOver(); } },
     });
     letGo(s.app);
     try {
@@ -449,9 +450,10 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
       const within = (ms, what) => Promise.race([what, new Promise((r) => { timer = setTimeout(() => r(null), ms); })]).finally(() => clearTimeout(timer));
       const ready = await within(SAID_START_MS, box.ready);
       if (!ready?.ok || !ready.has.includes('said')) return null;
-      if (await within(SAID_MS, Promise.all([box.said(words, found), over]).then(() => true)) === null || !ok || !out.screen) return null;
+      if (await within(SAID_MS, Promise.all([box.said(words, found), over]).then(() => true)) === null || !ok || !(out.screen || out.said)) return null;
       const turned = (x) => new Promise((r) => { inScript(s, x, r); });
-      out.screen = await turned(out.screen);
+      if (out.said) out.said = (await turned({ text: out.said })).text;
+      out.screen = out.screen ? await turned(out.screen) : { top: null, body: out.said };      // a sentence and no picture: then that is what is shown
       out.asked = await Promise.all(out.asked.map(async ([what, x]) => [what, await turned(x)]));
       return out;
     } finally { box.end(); }
@@ -464,6 +466,16 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
       lines: layout({ top: null, body: screen.words || s.about.name, bottom }, more).lines,
       picture: { shapes: screen.shapes, bottom: under(bottom, w.close, tag), words: [...(tag && !screen.words.includes(tag) ? [tag] : []), screen.words].join('. ') },
     };
+  }
+  /** Would there be less than before: something kept is empty now, or a list in it is shorter or a part of it gone? Looked at here, for an app can be wrong about it. */
+  function isLess(was, now) {
+    const empty = (v) => v === null || v === undefined || v === '' || (typeof v === 'object' && !Object.keys(v).length);
+    if (empty(was)) return false;
+    if (empty(now)) return true;
+    if (typeof was !== 'object') return false;
+    if (typeof now !== 'object' || Array.isArray(was) !== Array.isArray(now)) return true;
+    if (Array.isArray(was)) return now.length < was.length || was.some((v, i) => typeof v === 'object' && isLess(v, now[i]));
+    return Object.keys(was).some((k) => isLess(was[k], now[k]));
   }
   /** What the app keeps now, to see whether it is still the same. */
   const keptNow = (app) => JSON.stringify([...dataOf(app).map].sort(([a], [b]) => (a < b ? -1 : 1)));
@@ -497,12 +509,12 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
       if (!mayHear(info, { named })) return null;
       const s = { app, lang, hour12: typeof hour12 === 'boolean' ? hour12 : undefined, ctx, closed: true, lines: null, lookers: new Set(), ...await wordsFor(app, lang, ctx) }, w = s.words;
       const looks = found?.ask === true, it = { app: { id: app, name: s.about.name }, looks };
-      if (await hidden(app, ctx.encrypted)) return { ...it, changes: false, sealed: true, view: { lines: layout({ top: s.about.name, body: `${looks ? '' : `${w.notDone} `}${w.sealed}`, bottom: null }, { more: w.more, close: w.close }).lines }, commit: async () => ({ ok: false }), undo: async () => ({ ok: false }) };
+      if (await hidden(app, ctx.encrypted)) return { ...it, changes: false, less: false, said: '', sealed: true, view: { lines: layout({ top: s.about.name, body: `${looks ? '' : `${w.notDone} `}${w.sealed}`, bottom: null }, { more: w.more, close: w.close }).lines }, commit: async () => ({ ok: false }), undo: async () => ({ ok: false }) };
       const before = { kept: keptNow(app), data: Object.fromEntries(dataOf(app).map), any: store.keptSize(app) > 0 || dataOf(app).map.size > 0, reminders: reminders.filter((r) => r.app === app), home: homes.get(app) };
       const out = await hearOut(s, words, found).catch(() => null);
       letGo(app);
       if (!out) return null;
-      const changes = !looks && Boolean(out.saves.size || out.asked.length), view = visitView(s, out.screen, looks ? w.visitLook : w.visit);
+      const changes = !looks && Boolean(out.saves.size || out.asked.length), less = !looks && [...out.saves].some(([k, v]) => isLess(before.data[k], JSON.parse(v))), view = visitView(s, out.screen, looks ? w.visitLook : w.visit);
       const sameAs = (kept) => { try { store.get(app); return keptNow(app) === kept; } catch { return false; } finally { letGo(app); } };
       let done = null, undone = null, after = '', until = 0;
       /** Writes at once and says when that fails: "noted" is only said of what is on the disk. */
@@ -532,7 +544,7 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
         letGo(app);
         return { ok: true, view: { ...(was ? visitView(s, was.screen, w.takenBack) : { lines: layout({ top: s.about.name, body: w.takenBack, bottom: null }, { close: w.close }).lines }), ...news(s) } };
       };
-      return { ...it, changes, sealed: false, view, commit: (over) => (done ??= commit(over)), undo: (over) => (done ? undone ??= undo(over) : Promise.resolve({ ok: false })) };
+      return { ...it, changes, less, said: out.said, sealed: false, view, commit: (over) => (done ??= commit(over)), undo: (over) => (done ? undone ??= undo(over) : Promise.resolve({ ok: false })) };
     },
     /** Opens an app for a page. ctx: what a feature works with (features/index.mjs), not tied to one request. */
     async open(app, { lang = 'en', hour12, ctx }) {
