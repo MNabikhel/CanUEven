@@ -144,6 +144,12 @@ function enRequest(said) {
     if (m && statement(m[1], true)) return { do: 'keep', text: words(m[1]) };
   }
 
+  // "note the isolator is off", "note for the Acme invoice, it is overdue"
+  if (!asked) {
+    const m = s.match(/^(?:note|write down)\s+((?:the|his|her|their|my|our)\s+(?!difference\b|following\b).*\b(?:is|are|was|were)\b.+)$/is) ?? s.match(/^note (for [^,:]{2,40}[,:]\s*.+)$/is);
+    if (m) return { do: 'keep', text: words(m[1]) };
+  }
+
   // something to forget
   let m = s.match(/^(?:forget|delete|remove|erase)\s+(?:what i(?:'ve| have)? (?:said|told you|kept|saved|know|asked you to (?:remember|keep))|(?:everything|all)(?: that)?(?: i(?:'ve| have)? (?:said|told you|kept|saved|know))?|(?:the |my |that )?notes?)\s+(?:about|on|of)\s+(.+)$/i);
   if (m) return { do: 'forget', about: m[1], sure: true };
@@ -151,7 +157,7 @@ function enRequest(said) {
   if (m && !/^(?:everything|all|it|that|this)\b/i.test(m[1])) return { do: 'forget', about: m[1], ...(/\bpark/i.test(m[1]) ? { parking: true } : {}) };
 
   // everything, or one day's
-  m = s.match(/^(?:what (?:do|did|have) (?:you|i) (?:remember(?:ed)?|keep|kept|saved?)|what (?:have|did) i (?:ask(?:ed)?|tell|told) you to (?:remember|keep)|what(?:'s| is| are)(?: in)? my notes|(?:show me |read me |what was )?(?:my|the) last (?:note|thing i asked you to (?:remember|keep))|(?:show|read|open|list)(?: me)? (?:(?:everything|all|the things|all the things|what)(?: that)? (?:i|you|i've|you've|i have|you have) (?:kept|keep|saved|remembered|remember|asked you to (?:remember|keep))|(?:all )?my notes))( today| yesterday)?$/i);
+  m = s.match(/^(?:what (?:do|did|have) (?:you|i) (?:remember(?:ed)?|keep|kept|saved?)|what (?:have|did) i (?:ask(?:ed)?|tell|told) you to (?:remember|keep)|what(?:'s| is| are)(?: in)? my notes|(?:show me |read me |what was )?(?:my|the) last (?:note|thing i asked you to (?:remember|keep))|(?:show|read(?: back)?|open|list)(?: me)? (?:(?:everything|all|the things|all the things|what)(?: that)? (?:i|you|i've|you've|i have|you have) (?:kept|keep|saved|remembered|remember|asked you to (?:remember|keep))|(?:all )?my notes))( today| yesterday)?$/i);
   if (m) return { do: 'all', day: (m[1] ?? '').trim().toLowerCase() };
 
   // about something: in so many words a question for what is kept

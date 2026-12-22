@@ -27,7 +27,7 @@ function aboutPicture({ kind, topic }) {
 export function saidItems(text) {
   const zh = isChinese(text);
   const parts = String(text ?? '').split(zh ? /[，,、；;]|(?:还有|還有|以及|和)/u : /[,;]|\band then\b|\band\b|\bplus\b/i);
-  return [...new Set(parts.flatMap((p) => apart(p)).map((p) => short(p.replace(/^\s*(?:some|an?|the)\s+/i, ''))).filter(Boolean))].slice(0, MOST_ITEMS);
+  return [...new Set(parts.flatMap((p) => apart(p)).map((p) => short(p.replace(/^\s*(?:some|an?|the)\s+/i, ''))).filter((p) => p && !/^(?:um+|uh+|erm?|嗯+|呃+)$/i.test(p)))].slice(0, MOST_ITEMS);
 }
 const OCCASION = /\b(?:weekends?|(?:one|two|three|four|five|six|seven|\d+|a few|couple of|long|half) (?:nights?|days?|weeks?|months?|kids|children|people|adults)|trips?|travel(?:l?ing)?|holidays?|vacation|getaway|flight|journey|tour|camping|hiking|skiing|fishing|festival|wedding|party|picnic|barbecue|bbq|conference|move|moving|(?:in|at|to|for|before|by|near) (?!case\b|go\b)[\p{L}])|周末|旅行|旅游|出差|度假|露营|搬家|婚礼|[一二两三四五六七八九十\d][天晚周]|去/iu;
 /** "Packing list, weekend in Whitby, two kids": what the list is for, and nothing to put on it. A list of things to do names them. */
@@ -109,7 +109,7 @@ export function readList(reply) {
   // where the model marks its lines, those without a mark are its introduction and goodbye
   const use = marked.length >= 2 ? marked : lines.filter((l) => !/[:：]$/u.test(l) && [...l].length <= 90);
   const items = use.map((l) => { let was; do { was = l; l = l.replace(BULLET, ''); } while (l !== was); return short(l.replace(/\*\*/g, '')); });
-  return [...new Set(items.filter(Boolean))].slice(0, MOST_ITEMS);
+  return [...new Set(items.filter((p) => p && !/^(?:um+|uh+|erm?|嗯+|呃+)$/i.test(p)))].slice(0, MOST_ITEMS);
 }
 
 const SMALL = /\b(?:what|which|who|is|are|was|were|the|an?|of|known|for|having|has|have|does|do|called|named)\b/g;      // "Which planet has the most moons" is "What planet is known for having the most moons"
