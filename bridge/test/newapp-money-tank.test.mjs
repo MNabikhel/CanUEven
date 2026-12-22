@@ -33,18 +33,18 @@ test('a spend lowers the water, a swipe down takes it back and up puts it back',
   const a = open('money-tank', { at, kept: tank([[100, 3], [500, 0]]), says: ['spent ten on lunch'] });
   await a.start();
   // 310 a month, ten days of it still to come after today: 90 should be left tonight
-  assert.match(a.text, /210 left this month/); assert.match(a.text, /21 a day · 10 days left/); assert.match(a.text, /120 above the line/);
+  assert.match(a.text, /210 left this month/); assert.match(a.text, /21 a day for 10 days/); assert.match(a.text, /120 ahead of plan/);
   const surface = () => a.screen.shapes.find((s) => s.path && s.smooth).path[1];
   const before = surface(); await a.tap(); assert.match(a.text, /200 left/); assert.match(a.text, /10 on lunch/); assert.ok(a.screen.shapes.some((s) => s.text === '-10'));
   await a.wait(0.03); assert.ok(surface() > before, 'lower'); assert.ok(!a.screen.shapes.some((s) => s.text === '-10'), 'the water settles');
-  await a.down(); assert.match(a.text, /210 left/); assert.match(a.text, /Taken back: 10 lunch/); assert.equal(a.kept.tank.spends.length, 2);
+  await a.down(); assert.match(a.text, /210 left/); assert.match(a.text, /Taken back: 10 on lunch/); assert.equal(a.kept.tank.spends.length, 2);
   await a.up(); assert.match(a.text, /200 left/); assert.equal(a.kept.tank.spends.length, 3);
   await a.up(); assert.match(a.text, /Last 7 days: 10/); await a.up(); assert.match(a.text, /200 left/);
 });
 
 test('below the line, over the budget, and a new week fills the tank again', async () => {
   const a = open('money-tank', { at, kept: tank([[260, 4]]), says: ['', 'spent 80 on a chair'] }); await a.start();
-  assert.match(a.text, /40 below the line/);
+  assert.match(a.text, /40 behind plan/);
   await a.tap(); assert.match(a.text, /I heard nothing/); assert.match(a.text, /spent eight on lunch/);
   await a.tap(); assert.match(a.text, /30 over, this month/); assert.doesNotMatch(a.text, /a day/);
   const week = open('money-tank', { at: new Date(2026, 11, 28, 9, 0), kept: tank([[90, 27]], { budget: 100, per: 'week' }) }); await week.start(); assert.match(week.text, /100 left this week/);
@@ -104,4 +104,12 @@ test('a sentence whose number is read two ways is left alone', () => {
   const kept = tank(), g = { lang: 'en', now: () => new Date(at), load: () => structuredClone(kept.tank), save: () => assert.fail('saved'), draw() {} };
   const line = aboutOf('money-tank').hears.en[0];
   assert.equal(app.said(g, 'spent fifty cents on gum', { say: line, ask: false, number: 50, text: 'gum' }), false);
+});
+
+test('the day line is whole, the plan line has a name, and the water is dim', async () => {
+  const a = open('money-tank', { at, says: ['four hundred dollars a month', 'spent eight on lunch'] }); await a.start(); await a.tap(); await a.tap(); await a.wait(0.03);
+  const text = (re) => a.screen.shapes.find((s) => re.test(s.text ?? ''));
+  assert.equal(text(/a day/).text, '$39 a day for 10 days'); assert.ok(text(/a day/).text.length <= 24); assert.ok(text(/^plan today$/)); assert.ok(text(/ahead of plan$/));
+  assert.ok(a.screen.shapes.filter((s) => s.area).every((s) => s.fill <= 2), 'a full tank stays dim');
+  await a.up(); assert.ok(text(/^Plan line: \$12\.90 a day$/)); assert.ok(a.screen.shapes.filter((s) => s.area).every((s) => s.fill <= 4));
 });

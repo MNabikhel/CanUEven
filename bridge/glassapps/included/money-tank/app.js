@@ -1,25 +1,25 @@
-// Money Tank: a budget as a tank of water. Each spend lets some out. A dashed line shows where the
-// water would stand today if the money went evenly, so above or below is seen at once.
+// Money Tank: a budget as a tank of water. Each spend lets some out. A dashed line, the plan, shows where
+// the water would stand today if the money went evenly, so ahead or behind is seen at once.
 const WORDS = {
   en: {
     title: 'Money Tank', head: { week: 'left this week', month: 'left this month' }, over: { week: 'over, this week', month: 'over, this month' }, example: 'EXAMPLE', exampleHead: 'EXAMPLE · left',
-    per: { week: '{n} a week', month: '{n} a month' }, day: '{n} a day', days: '{d} days left', lastDay: 'last day',
-    above: '{n} above the line', below: '{n} below the line', on: 'right on the line', of: 'of {n}', spent: 'Spent {n}', spentOn: '{n} on {w}',
+    per: { week: '{n} a week', month: '{n} a month' }, day: '{n} a day for {d} days', today: '{n} for today', days: '{d} days left', lastDay: 'last day', planLine: 'plan today',
+    above: '{n} ahead of plan', below: '{n} behind plan', on: 'right on plan', of: 'of {n}', spent: 'Spent {n}', spentOn: '{n} on {w}',
     setBudget: 'Say your budget:', sayBudget: '"four hundred a month"', hintBudget: 'Your budget, like:\n"four hundred a month"', hint: 'What did you spend? Like:\n"spent eight on lunch"',
     set: 'Budget: {n}', takenBack: 'Taken back: {n}', budgetBack: 'Budget as before', back: 'Put back: {n}',
     deaf: 'I heard nothing', lost: 'I did not get an amount', first: 'Your budget first', nothing: 'Nothing to take back', tryAgain: 'Tap and say:', egSpend: '"spent eight on lunch"',
     keys: 'Tap: spend   Up: week   Down: take back', keysFirst: 'Tap: talk   Swipe: a week', keysUndone: 'Tap: spend   Up: put back   Down: more', keysWeek: 'Tap: the tank', keysAgain: 'Tap: try again   Swipe: the tank',
-    week: 'Last 7 days: {n}', even: 'even: {n} a day', names: 'Sun Mon Tue Wed Thu Fri Sat'.split(' '), today: 'Today',
+    week: 'Last 7 days: {n}', even: 'Plan line: {n} a day', names: 'Sun Mon Tue Wed Thu Fri Sat'.split(' '), now: 'Today',
   },
   zh: {
     title: '钱水缸', head: { week: '本周还剩', month: '本月还剩' }, over: { week: '本周超支', month: '本月超支' }, example: '示例', exampleHead: '示例 · 本月还剩',
-    per: { week: '每周{n}', month: '每月{n}' }, day: '每天{n}', days: '还有{d}天', lastDay: '最后一天',
-    above: '比线高{n}', below: '比线低{n}', on: '正好在线上', of: '预算{n}', spent: '花了{n}', spentOn: '{w} {n}',
+    per: { week: '每周{n}', month: '每月{n}' }, day: '还有{d}天，每天{n}', today: '今天可花{n}', days: '还有{d}天', lastDay: '最后一天', planLine: '今天计划',
+    above: '比计划多剩{n}', below: '比计划少剩{n}', on: '正好按计划', of: '预算{n}', spent: '花了{n}', spentOn: '{w} {n}',
     setBudget: '先说预算：', sayBudget: '“每月四百”', hintBudget: '说预算，比如：\n“每月四百”', hint: '花了多少？比如：\n“午饭花了八块”',
     set: '预算：{n}', takenBack: '已撤回：{n}', budgetBack: '预算改回来了', back: '放回去了：{n}',
     deaf: '什么也没听到', lost: '没有听出金额', first: '先说预算', nothing: '没有可撤回的', tryAgain: '轻点后说：', egSpend: '“午饭花了八块”',
     keys: '轻点：记支出   上滑：近7天   下滑：撤回', keysFirst: '轻点：说话   滑动：看一周', keysUndone: '轻点：记支出   上滑：放回   下滑：再撤', keysWeek: '轻点：看水缸', keysAgain: '轻点：再说一次   滑动：看水缸',
-    week: '近7天：{n}', even: '均匀：每天{n}', names: ['周日', '周一', '周二', '周三', '周四', '周五', '周六'], today: '今天',
+    week: '近7天：{n}', even: '计划线：每天{n}', names: ['周日', '周一', '周二', '周三', '周四', '周五', '周六'], now: '今天',
   },
 };
 const MOST = 1e7, KEPT = 300, DAY = 86400000;
@@ -170,16 +170,19 @@ function wave(y, amp, phase) {
   for (let x = 19; x <= 233; x += x < 227 ? 8 : 6) out.push(x, R(Math.min(LOW, Math.max(16, y + amp * Math.sin((x - 19) / 17 + phase)))));
   return out;
 }
-/** The tank. level and line are parts of the budget; splash: { out, label } while water moves. */
-function tankOf(level, line, phase, splash) {
+/** The tank. level and line are parts of the budget; splash: { out, label } while water moves. The water is
+ * dim and only its surface bright: a full tank must not be a glaring block. */
+function tankOf(level, line, phase, splash, plan) {
   const y = yOf(level), amp = splash ? 13 : 5, ly = Math.min(234, Math.max(26, yOf(line))), out = [];
   if (level > 0) {
-    out.push({ area: [...wave(y - 7, amp, phase + 2.6), 233, LOW, 19, LOW], fill: 2 }, { area: [...wave(y, amp, phase), 233, LOW, 19, LOW], fill: 5 }, { path: wave(y, amp, phase), smooth: true, line: 15, width: 3 });
-    for (const [x, part, r] of [[52, 0.3, 5], [70, 0.62, 3], [188, 0.45, 4], [204, 0.75, 6]]) { const by = R(y + (LOW - y) * part); if (LOW - y > 40) out.push({ circle: [x, by, r], line: 10, width: 2 }); }
-  } else out.push({ path: [56, 233, 196, 233], line: 6, width: 3 }, { icon: 'drop', at: [126, 196], size: 34, light: 6 });
+    out.push({ area: [...wave(y - 7, amp, phase + 2.6), 233, LOW, 19, LOW], fill: 1 }, { area: [...wave(y, amp, phase), 233, LOW, 19, LOW], fill: 2 }, { path: wave(y, amp, phase), smooth: true, line: 15, width: 3 });
+    for (const [x, part, r] of [[52, 0.3, 5], [70, 0.62, 3], [188, 0.45, 4], [204, 0.75, 6]]) { const by = R(y + (LOW - y) * part); if (LOW - y > 40) out.push({ circle: [x, by, r], line: 7, width: 2 }); }
+  } else out.push({ path: [56, 233, 196, 233], line: 6, width: 3 }, { icon: 'drop', at: [62, 196], size: 34, light: 6 });
   // what is missing up to the line, faintly
   if (y - ly > 8 && !splash) for (let gy = ly + 10; gy < y - 8; gy += 12) out.push({ path: [24, R(gy), 228, R(gy)], line: 2, width: 2, dash: [2, 12] });
   out.push({ path: [10, 14, 16, 14, 16, 230, 26, 240, 226, 240, 236, 230, 236, 14, 242, 14], line: 8, width: 3 }, { path: [16, ly, 256, ly], line: 15, width: 3, dash: [10, 9] });
+  // the line says what it is; while water moves, the amount has that room
+  if (!splash) { const half = plan.length * (plan.charCodeAt(0) > 0x2e7f ? 10 : 5) + 8; out.push({ box: [160 - half, ly - 12, half * 2, 24], fill: 0, round: 12 }, T(plan, 160, ly + 1, 20, { align: 'center' })); }
   if (splash) {
     if (splash.out) out.push({ path: [236, 214, 251, 214, 251, 219], line: 10, width: 8 }, { icon: 'drop', at: [251, 231], size: 16, fill: 15 }, { icon: 'drop', at: [251, 246], size: 10, fill: 12 });
     else for (const [x, dy, s] of [[84, 58, 18], [126, 30, 26], [170, 48, 20]]) out.push({ icon: 'drop', at: [x, Math.max(14, R(y - dy))], size: s, fill: 15 });
@@ -214,14 +217,16 @@ app({
     if (this.view === 'week') return this.week(g, real, s);
     if (this.splash && g.now() - this.splash.at >= 900) this.splash = null;
     const level = s.left / s.budget, moving = this.splash, phase = (this.tank.spends.length % 7) * 0.9 + (moving ? 1.7 : 0);
-    const tank = tankOf(moving ? (level + moving.from) / 2 : level, s.should / s.budget, phase, moving);
+    const tank = tankOf(moving ? (level + moving.from) / 2 : level, s.should / s.budget, phase, moving, w.planLine);
     if (this.view === 'message') {
       const example = this.note === w.first || !real ? w.sayBudget : w.egSpend;
       return this.put(g, [...tank, { icon: 'speech', at: [290, 52], size: 48, light: 8 }, T(this.note, 264, 112, 36, { bold: true, room: 296, lines: 2 }), T(w.tryAgain, 264, 174, 24, { light: 4 }), T(example, 264, 210, 24, { room: 296, lines: 2 })], w.keysAgain, [w.title, this.note, `${w.tryAgain} ${example}`]);
     }
     const over = s.left < 0, gap = Math.round(s.left - s.should), figure = this.money(s.left);
     const head = real ? (over ? w.over : w.head)[s.per] : w.exampleHead;
-    const days = s.days > 1 ? say(w.days, { d: s.days }) : w.lastDay, daily = over ? days : `${say(w.day, { n: this.money(s.daily) })} · ${days}`;
+    // what may be spent is rounded down, so that it is never too much
+    const may = this.money(s.daily >= 10 ? Math.floor(s.daily) : Math.floor(s.daily * 100) / 100);
+    const daily = over ? (s.days > 1 ? say(w.days, { d: s.days }) : w.lastDay) : say(s.days > 1 ? w.day : w.today, { n: may, d: s.days });
     const line = gap > 0 ? say(w.above, { n: this.money(gap) }) : gap < 0 ? say(w.below, { n: this.money(-gap) }) : w.on;
     const shapes = [...tank, T(head, 264, 24, 24, { light: over || !real ? 15 : 4, room: 296 }), hero(figure)];
     if (!real) {
@@ -229,8 +234,8 @@ app({
       return this.put(g, shapes, w.keysFirst, [`${w.title} · ${w.example}`, `${figure} ${w.head[s.per]}`, line, `${w.setBudget} ${w.sayBudget}`]);
     }
     const foot = this.note || say(w.of, { n: say(w.per[s.per], { n: this.money(s.budget) }) });
-    shapes.push(T(daily, 264, 156, 24, { room: 296 }), { icon: gap < 0 ? 'down' : gap > 0 ? 'up' : 'check', at: [276, 194], size: 26 }, T(line, 298, 194, 24, { bold: true, room: 262 }),
-      T(foot, 264, 232, this.note ? 24 : 20, { light: this.note ? 15 : 4, room: 296 }));
+    shapes.push(T(daily, 264, 152, daily.length > 24 ? 20 : 24, { room: 296 }), { icon: gap < 0 ? 'down' : gap > 0 ? 'up' : 'check', at: [276, 188], size: 26 }, T(line, 298, 188, line.length > 20 ? 20 : 24, { bold: true, room: 262 }),
+      T(foot, 264, 230, this.note ? 24 : 20, { light: this.note ? 15 : 4, room: 296, lines: 2 }));
     return this.put(g, shapes, this.undone.length ? w.keysUndone : w.keys, [w.title, `${figure} ${head}`, daily, line, this.note]);
   },
   /** Seven days as seven columns of water, with the even share a day as a line across. */
@@ -240,15 +245,15 @@ app({
     const top = Math.max(s.even * 1.8, ...sums), base = 208, high = 132, ey = R(base - (s.even / top) * high);
     const total = say(w.week, { n: this.money(sums.reduce((a, b) => a + b, 0)) });
     const even = say(w.even, { n: this.money(s.even) });
-    const shapes = [T(real ? total : `${w.example} · ${total}`, 16, 22, 24, { bold: true, room: 330 }), T(even, 560, 22, 20, { align: 'right', light: 4, room: 210 })];
+    const shapes = [T(real ? total : `${w.example} · ${total}`, 16, 22, real ? 24 : 20, { bold: true, room: 270 }), T(even, 560, 22, 20, { align: 'right', light: 7, room: 270 })];
     sums.forEach((n, i) => {
       const x = 28 + i * 77, h = n ? Math.max(8, (n / top) * high) : 0, y = R(base - h), date = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6 + i);
       if (n) {
         const surface = []; for (let k = 0; k <= 6; k += 1) surface.push(x + k * 8, R(y + 3 * Math.sin(k * 1.4 + i)));
-        shapes.push({ area: [...surface, x + 48, base, x, base], fill: n > s.even ? 7 : 3 }, { path: surface, smooth: true, line: n > s.even ? 15 : 9, width: 3 });
+        shapes.push({ area: [...surface, x + 48, base, x, base], fill: n > s.even ? 3 : 1 }, { path: surface, smooth: true, line: n > s.even ? 15 : 9, width: 3 });
       }
       shapes.push({ path: [x, base + 2, x + 48, base + 2], line: n ? 8 : 2, width: 3 }, T(n ? num(n) : '0', x + 24, R(Math.min(y, base) - 16), 20, { align: 'center', light: n ? 15 : 4, room: 74 }),
-        T(i === 6 ? w.today : w.names[date.getDay()], x + 24, 232, 20, { align: 'center', light: i === 6 ? 15 : 4 }));
+        T(i === 6 ? w.now : w.names[date.getDay()], x + 24, 232, 20, { align: 'center', light: i === 6 ? 15 : 4 }));
     });
     shapes.push({ path: [16, ey, 560, ey], line: 15, width: 2, dash: [10, 9] });
     return this.put(g, shapes, w.keysWeek, [w.title, real ? total : `${w.example} · ${total}`, even]);
@@ -302,7 +307,7 @@ app({
       // only what counts in this week or month can be taken back
       const s = state(this.tank, g.now()), last = this.tank.spends.at(-1);
       if (last && dayNo(new Date(last.at)) >= s.first) {
-        this.tank.spends.pop(); this.undone.push(last); this.note = say(this.w.takenBack, { n: last.what ? `${this.money(last.n)} ${last.what}` : this.money(last.n) });
+        this.tank.spends.pop(); this.undone.push(last); this.note = say(this.w.takenBack, { n: last.what ? say(this.w.spentOn, { n: this.money(last.n), w: last.what }) : this.money(last.n) });
         this.splash = { from: Math.max(0, Math.min(1, s.left / s.budget)), at: +g.now(), out: false, label: `+${this.money(last.n)}` };
         this.keep(g);
       } else this.note = this.w.nothing;

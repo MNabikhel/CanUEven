@@ -1,10 +1,10 @@
-// Fair Split: "Sam paid twelve for milk." Everyone on the table shares every cost, and the web of who
+// Fair Split: "Sam paid twelve for milk." Those at the table when it is paid share a cost, and the web of who
 // owes whom shrinks to the fewest payments. Worked out here, by code.
 const WORDS = {
   en: {
     me: 'Me', pays: (n) => `${n} pays`, youPay: 'You pay', to: (n) => `to ${n}`, toYou: 'to you', paidBy: (n) => `${n} paid`, youPaid: 'You paid',
     example: 'Example', iou: (n) => (n === 1 ? 'IOU' : 'IOUs'), payment: (n) => (n === 1 ? 'payment' : 'payments'), was: (a, b) => `${a} IOUs, now ${b}`,
-    square: 'All square', add: 'Say a cost', back: 'Take back', paid: 'Paid', fresh: 'New here', colon: ': ', shares: 'shares every cost', added: (n) => `Added ${n}`, gone: (n) => `${n} left`,
+    square: 'All square', add: 'Say a cost', back: 'Take back', paid: 'Paid', fresh: 'New here', colon: ': ', shares: 'share new costs', alone: ['Add someone to share with first.', 'Say "add Priya", then the cost again.'], added: (n) => `Added ${n}`, gone: (n) => `${n} left`,
     hint: 'Who paid what? Like:\n"Sam paid 12 for milk"\nA new person: "add Priya"',
     first: 'Tap, then say: "Sam paid 12 for milk"', keysArrow: 'Tap: paid   Swipe: next', keysAdd: 'Tap: talk   Swipe: next', keysBack: 'Tap: take it back   Swipe: next', keysSaid: 'Tap: OK   Down: take it back', keysPaid: 'Tap: OK   Down: not paid', keysNo: 'Tap: try again   Swipe: back', keysWait: 'Tap: skip',
     deaf: ['I did not hear anything.', 'Tap to try again.'], lost: 'Say who paid, how much, and for what:', like: '"Sam paid 12 for milk"', full: ['The table is full.', 'Eight people, or 100 costs, at most.'], tied: (n) => [`${n} paid for something.`, 'Take that cost back first.'], nobody: ['Nobody by that name', 'is on the table.'], mixed: (c) => [`This table counts in ${c}.`, 'Say the amount in that money.'],
@@ -12,7 +12,7 @@ const WORDS = {
   zh: {
     me: '我', pays: (n) => `${n}付`, youPay: '我付', to: (n) => `给${n}`, toYou: '给我', paidBy: (n) => `${n}付了`, youPaid: '我付了',
     example: '示例', iou: () => '笔欠账', payment: () => '笔付款', was: (a, b) => `${a}笔账变${b}笔`,
-    square: '两清了', add: '说一笔花销', back: '撤回', paid: '已付清', fresh: '新加入', colon: '：', shares: '平摊每一笔', added: (n) => `加上${n}`, gone: (n) => `${n}退出了`,
+    square: '两清了', add: '说一笔花销', back: '撤回', paid: '已付清', fresh: '新加入', colon: '：', shares: '平摊之后的花销', alone: ['先加上一起分账的人。', '说“加上小王”，再说这笔花销。'], added: (n) => `加上${n}`, gone: (n) => `${n}退出了`,
     hint: '谁付了什么？比如：\n“小李花了12块买牛奶”\n加人：“加上小王”',
     first: '轻点后说：“小李花了12块买牛奶”', keysArrow: '轻点：付清了   滑动：下一笔', keysAdd: '轻点：说话   滑动：下一个', keysBack: '轻点：撤回它   滑动：下一个', keysSaid: '轻点：好   下滑：撤回', keysPaid: '轻点：好   下滑：其实没付', keysNo: '轻点：再说一次   滑动：返回', keysWait: '轻点：跳过',
     deaf: ['什么也没听到。', '轻点再试一次。'], lost: '请说谁付了多少钱、买什么：', like: '“小李花了12块买牛奶”', full: ['桌子坐满了。', '最多8个人、100笔花销。'], tied: (n) => [`${n}付过一笔。`, '请先撤回那笔花销。'], nobody: ['桌上没有', '叫这个名字的人。'], mixed: (c) => [`这桌账用的是${c}。`, '请用同一种钱说金额。'],
@@ -29,9 +29,11 @@ function sound(d) {
   const people = [];
   for (const n of Array.isArray(d?.people) ? d.people : []) if (typeof n === 'string' && n.trim() && n !== ME && n.length <= 12 && !people.includes(n) && people.length < 7) people.push(n);
   const on = (n) => n === ME || people.includes(n);
+  // w: who shares it, those at the table when it was paid
+  const sharers = (x) => { const list = [ME, ...people].filter((n) => Array.isArray(x) && x.includes(n)); return list.length ? list : [ME, ...people]; };
   return {
     people,
-    costs: (Array.isArray(d?.costs) ? d.costs : []).filter((c) => c && on(c.p) && whole(c.a)).slice(0, 100).map((c) => ({ p: c.p, a: c.a, f: typeof c.f === 'string' ? c.f.slice(0, 24) : '' })),
+    costs: (Array.isArray(d?.costs) ? d.costs : []).filter((c) => c && on(c.p) && whole(c.a)).slice(0, 100).map((c) => ({ p: c.p, a: c.a, f: typeof c.f === 'string' ? c.f.slice(0, 24) : '', w: sharers(c.w) })),
     paid: (Array.isArray(d?.paid) ? d.paid : []).filter((x) => x && on(x.from) && on(x.to) && x.from !== x.to && whole(x.a)).slice(-100).map((x) => ({ from: x.from, to: x.to, a: x.a })),
     cur: ['$', '£', '€', '元'].includes(d?.cur) ? d.cur : '',
   };
@@ -47,10 +49,10 @@ const members = (d) => [ME, ...d.people];
 const empty = () => !data.people.length && !data.costs.length;
 
 // ---- who owes whom
-/** Each cost split evenly, in hundredths, so that nothing gets lost. */
+/** Each cost split evenly among those who share it, in hundredths, so that nothing gets lost. */
 function shares(d, each) {
-  const all = members(d);
   for (const c of d.costs) {
+    const all = members(d).filter((n) => !c.w || c.w.includes(n));
     const low = Math.floor(c.a / all.length), over = c.a - low * all.length, first = all.indexOf(c.p);
     all.forEach((n, i) => { if (n !== c.p) each(n, c.p, low + ((i - first + all.length) % all.length < over ? 1 : 0)); });
   }
@@ -179,10 +181,12 @@ function act(said) {
     if (!data.people.includes(said.drop)) return no(w.nobody);
     if (data.costs.some((c) => c.p === said.drop)) return no(w.tied(said.drop));
     data.people = data.people.filter((n) => n !== said.drop);
+    for (const c of data.costs) c.w = c.w.filter((n) => n !== said.drop);
     data.paid = data.paid.filter((x) => x.from !== said.drop && x.to !== said.drop);
     last = { what: w.gone(said.drop), before }; view = 'main'; at = 0;
     return true;
   }
+  if (!said.add && said.p === ME && !data.people.length) return no(w.alone);
   // one kind of money for the table: a second one would only rename the first amounts
   if (said.cur && data.cur && said.cur !== data.cur && (data.costs.length || data.paid.length)) return no(w.mixed(data.cur));
   for (const n of said.add ?? [said.p]) seat(n);
@@ -191,7 +195,7 @@ function act(said) {
     if (!fresh.length) { view = 'main'; at = 0; return false; }
     last = { what: w.added(fresh.join(zh ? '、' : ', ')), before };
   } else {
-    data.costs.push({ p: said.p, a: said.a, f: said.f });
+    data.costs.push({ p: said.p, a: said.a, f: said.f, w: members(data) });
     if (said.cur) data.cur = said.cur;
     last = { what: `${name(said.p, 8)} ${money(said.a)}${said.f ? ` ${cut(said.f, 10)}` : ''}`, before };
   }
@@ -220,22 +224,37 @@ function arrow(S, x, width, light, side = 0) {
     from, to: tip, u: [ux, uy],
   };
 }
-/** The amounts beside their arrows, where they cover no face and no other amount. */
-function labels(S, drawn) {
-  const taken = [...S.values()].map(([x, y]) => [x - R, y - R, x + R, y + R]), out = [];
-  for (const { line, text, light, width } of [...drawn].reverse()) {                // the chosen one is last, and gets the best spot
-    const others = drawn.filter((o) => o.line !== line).flatMap((o) => Array.from({ length: 12 }, (_, k) => [o.line.from[0] + ((o.line.to[0] - o.line.from[0]) * k) / 11, o.line.from[1] + ((o.line.to[1] - o.line.from[1]) * k) / 11]));
-    const half = wide(text) * 5.6 + 6;
+const PILL = 12;                                            // half the height of an amount
+/** How far a point is from the stretch between two others. */
+function off([x, y], [ax, ay], [bx, by]) {
+  const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+  return Math.hypot(x - ax - t * dx, y - ay - t * dy);
+}
+/** Each amount sits on its own arrow, clear of the faces, the other amounts and the other arrows, so that
+ * it can be read with no other. The places do not change with what is picked. One with no clean place is
+ * left out: the words at the right say it when it is picked. */
+function labels(S, drawn, more) {
+  const faces = [...S.values()], taken = [], out = [];
+  for (const one of [...drawn].sort((a, b) => a.i - b.i)) {
+    const { line, text, light, width } = one, half = wide(text) * 5.3 + 5, [ux, uy] = line.u;
+    const others = [...drawn.filter((o) => o !== one), ...more];
+    const long = Math.hypot(line.to[0] - line.from[0], line.to[1] - line.from[1]), covers = Math.min((2 * half) / (Math.abs(ux) || 1e-9), (2 * PILL) / (Math.abs(uy) || 1e-9));
     let best = null;
-    for (const t of [0.45, 0.3, 0.62, 0.18, 0.78]) for (const s of [-1, 1]) {
-      const [ux, uy] = line.u, away = width / 2 + 7 + Math.abs(uy) * half + Math.abs(ux) * 11;
-      const x = line.from[0] + (line.to[0] - line.from[0]) * t - uy * s * away, y = line.from[1] + (line.to[1] - line.from[1]) * t + ux * s * away;
-      const box = [x - half, y - 12, x + half, y + 12];
-      const hit = taken.reduce((n, b) => n + Math.max(0, Math.min(b[2], box[2]) - Math.max(b[0], box[0])) * Math.max(0, Math.min(b[3], box[3]) - Math.max(b[1], box[1])), 0) + 40 * others.filter(([ox, oy]) => ox > box[0] && ox < box[2] && oy > box[1] && oy < box[3]).length + (box[0] < 4 || box[2] > 386 || box[1] < 0 || box[3] > 250 ? 1e6 : 0);
-      if (!best || hit < best.hit) best = { x, y, box, hit };
+    for (let k = 0; k <= 40; k += 1) {
+      const t = 0.5 + (k % 2 ? -1 : 1) * Math.ceil(k / 2) * 0.02;
+      const x = line.from[0] + (line.to[0] - line.from[0]) * t, y = line.from[1] + (line.to[1] - line.from[1]) * t, box = [x - half, y - PILL, x + half, y + PILL];
+      if (faces.some(([fx, fy]) => Math.hypot(Math.max(box[0] - fx, 0, fx - box[2]), Math.max(box[1] - fy, 0, fy - box[3])) < R + 1)) continue;
+      if (taken.some((b) => b[0] < box[2] + 3 && box[0] < b[2] + 3 && b[1] < box[3] + 2 && box[1] < b[3] + 2)) continue;
+      if (others.some((o) => off([x, y], o.line.from, o.line.to) < o.width / 2 + PILL + 2) || box[0] < 2 || box[2] > 390 || box[1] < 0 || box[3] > 250) continue;
+      // the point of the arrow and a bit of its tail stay to be seen
+      const bare = Math.min(long * (1 - t) - covers / 2 - 12, long * t - covers / 2);
+      const crossed = others.filter((o) => Array.from({ length: 24 }, (_, n) => [o.line.from[0] + ((o.line.to[0] - o.line.from[0]) * n) / 23, o.line.from[1] + ((o.line.to[1] - o.line.from[1]) * n) / 23]).some(([px, py]) => px > box[0] && px < box[2] && py > box[1] && py < box[3])).length;
+      const bad = crossed * 20 + Math.max(0, 6 - bare) + Math.abs(t - 0.5) * 10;
+      if (bare > -8 && (!best || bad < best.bad)) best = { x, y, box, bad };
     }
+    if (!best) continue;
     taken.push(best.box);
-    out.push({ box: [best.box[0], best.box[1], half * 2, 24], fill: 0, round: 8 }, T(text, best.x, best.y + 1, 20, { bold: true, light }));
+    out.push({ box: [best.box[0], best.box[1], half * 2, PILL * 2], fill: 0, line: light, width: 2, round: PILL }, T(text, best.x, best.y + 1, 20, { bold: true, light }));
   }
   return out;
 }
@@ -253,7 +272,7 @@ function picture(d, { show = 2, chosen = -1, fresh = [], ticked = null } = {}) {
     for (const x of drawn) out.push(...x.line.shapes);
     if (chosen >= 0 && list[chosen]) lit = [list[chosen].from, list[chosen].to];
     if (ticked) { if (list.length) out.push(...arrow(S, ticked, 3, 4).shapes); lit = [ticked.from, ticked.to]; }
-    out.push(...labels(S, drawn));
+    out.push(...labels(S, drawn, ticked && list.length ? [{ line: arrow(S, ticked, 3, 4), width: 3 }] : []));
   }
   for (const n of all) {
     const [x, y] = S.get(n), isNew = fresh.includes(n), on = isNew || lit.includes(n);
@@ -274,6 +293,12 @@ function panel({ head, top, big, icon, low, foot, headLight = 7 }) {
   if (foot) out.push(T(foot, P, 236, 20, { light: 7, room: 168 }));
   return out;
 }
+/** Everyone just added, each name to be read: one on a line, or two when there are many. */
+function newcomers(fresh) {
+  const two = fresh.length > 4, rows = two ? fresh.reduce((all, n, i) => (i % 2 ? [...all.slice(0, -1), `${all.at(-1)}${zh ? '、' : ', '}${name(n)}`] : [...all, name(n)]), []) : fresh.map((n) => name(n));
+  const size = two ? 20 : rows.length > 2 ? 24 : 36, step = size + 10;
+  return [T(w.fresh, P, 22, 20, { light: 15, room: 164 }), ...rows.map((row, i) => T(row, P, 112 + (i - (rows.length - 1) / 2) * step, size, { bold: true, room: 172 })), T(w.shares, P, 210, 24, { room: 168, lines: 2 })];
+}
 const count = (n) => `${n}${zh ? '' : ' '}${w.payment(n)}`;
 const pays = (x) => (x.from === ME ? w.youPay : w.pays(name(x.from)));
 const gets = (x) => (x.to === ME ? w.toYou : w.to(name(x.to)));
@@ -292,7 +317,7 @@ function draw(g) {
   } else if (view === 'said') {
     const n = fewest(data).length, fresh = note.fresh, names = fresh.map((x) => name(x)).join(zh ? '、' : ', ');
     const head = fresh.length ? `${w.fresh}${w.colon}${names}` : '';
-    shapes = [...picture(data, { fresh }), ...panel(note.add ? { head: w.fresh, headLight: 15, big: names, low: w.shares } : { head, headLight: 15, top: note.p === ME ? w.youPaid : w.paidBy(name(note.p)), big: money(note.a), low: cut(note.f, 24), foot: n ? count(n) : w.square })];
+    shapes = [...picture(data, { fresh }), ...(note.add ? newcomers(fresh) : panel({ head, headLight: 15, top: note.p === ME ? w.youPaid : w.paidBy(name(note.p)), big: money(note.a), low: cut(note.f, 24), foot: n ? count(n) : w.square }))];
     bottom = w.keysSaid; words = note.add ? `${w.fresh}: ${names}` : `${note.p === ME ? w.youPaid : w.paidBy(name(note.p))} ${money(note.a)} ${note.f}\n${head}`;
   } else if (view === 'paid') {
     const n = fewest(data).length;

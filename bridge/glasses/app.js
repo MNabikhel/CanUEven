@@ -6,7 +6,7 @@ import { listenShapes, thinkShapes, voiceWords } from './voice.js';
 import { canPaint, pickOne } from './pick.js';
 
 // The signs of the apps that came with CanUEven; any other shows its first letter.
-const SIGNS = { 'day-board': 'sun', 'draw-this': 'pencil', 'focus-tree': 'leaf', 'friend-sky': 'people', habits: 'check', 'last-time': 'drop', 'look-up': 'person', 'meeting-pilot': 'flag', 'mind-reader': 'star', 'next-meeting': 'calendar', promises: 'heart', 'ready-together': 'cup', score: 'plus', 'two-hour-plan': 'list', 'my-week': 'calendar', 'fair-talk': 'speech', 'work-bars': 'clock', 'spin-it': 'bolt', 'three-cards': 'moon' };
+const SIGNS = { 'day-board': 'sun', 'draw-this': 'pencil', 'focus-tree': 'leaf', 'friend-sky': 'people', habits: 'check', 'last-time': 'drop', 'look-up': 'person', 'meeting-pilot': 'flag', 'mind-reader': 'star', 'next-meeting': 'calendar', promises: 'heart', 'ready-together': 'cup', score: 'plus', 'two-hour-plan': 'list', 'my-week': 'calendar', 'fair-talk': 'speech', 'work-bars': 'clock', 'spin-it': 'bolt', 'three-cards': 'moon', 'far-windows': 'moon', 'paper-kites': 'flag', 'big-climb': 'up', 'door-run': 'home', 'money-tank': 'drop', 'fridge-shelf': 'leaf', 'fair-split': 'people', 'coffee-round': 'cup' };
 
 const WORDS = {
   en: {

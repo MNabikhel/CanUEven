@@ -44,7 +44,7 @@ test('two even pairs need two payments, not three', async () => {
 test('English and Chinese, words and digits, money only when said', async () => {
   for (const [lang, text, payer, amount, cur] of [['en', 'Priya spent $12.50 on bread', 'Priya', 1250, '$'], ['en', 'I paid a hundred and five pounds for the hotel', '*', 10500, '£'], ['en', 'Sam bought milk for twelve', 'Sam', 1200, ''],
     ['zh', '小李花了十二块五买牛奶', '小李', 1250, '元'], ['zh', '我付了一百二买菜', '*', 12000, ''], ['zh', '小王买电影票花了80元', '小王', 8000, '元']]) {
-    const a = open('fair-split', { lang }); await a.start(); await talk(a, text);
+    const a = open('fair-split', { lang, kept: { table: { people: ['Jo'] } } }); await a.start(); await settled(a); await a.up(); while (!/Say a cost|说一笔花销/.test(a.text)) await a.up(); await talk(a, text);
     assert.deepEqual([a.kept.table?.costs[0].p, a.kept.table?.costs[0].a, a.kept.table?.cur], [payer, amount, cur], text);
   }
 });
@@ -88,4 +88,51 @@ test('a second kind of money does not rename the first amounts', async () => {
   await a.tap(); await a.wait(0.1);
   await a.say('Ben paid 10 pounds for bread'); assert.match(a.text, /counts in \$/);
   assert.equal(a.kept.table.cur, '$'); assert.equal(a.kept.table.costs.length, 1);
+});
+
+test('several people added at once are each shown, none cut', async () => {
+  const a = open('fair-split'); await a.start(); await settled(a); await talk(a, 'add Priya and Mia');
+  const said = a.screen.shapes.filter((s) => s.at?.[0] > 390).map((s) => s.text); assert.ok(said.includes('Priya') && said.includes('Mia'), said.join(' | '));
+  const many = open('fair-split'); await many.start(); await talk(many, 'add Ann, Bob, Cat, Dan, Eve, Fay and Gil');
+  for (const n of ['Ann', 'Bob', 'Cat', 'Dan', 'Eve', 'Fay', 'Gil']) assert.ok(many.screen.shapes.some((s) => s.at?.[0] > 390 && new RegExp(n).test(s.text)), n);
+});
+
+test('a cost is shared by those at the table when it was paid, not by those who come later', async () => {
+  const a = open('fair-split'); await a.start(); await talk(a, 'Sam paid 30 for pizza'); await a.tap();
+  const next = async (text) => { while (!/Say a cost/.test(a.text)) await a.down(); await talk(a, text); await a.tap(); };
+  await next('add Priya'); assert.match(a.text, /You pay 15 to Sam\n1 payment/);
+  await next('Priya paid 30 for wine'); assert.deepEqual(plain(a.kept.table.costs.map((c) => c.w)), [['*', 'Sam'], ['*', 'Sam', 'Priya']]);
+  // pizza: me to Sam 15; wine: me and Sam 10 each to Priya
+  assert.match(a.text, /You pay 20 to Priya/); assert.match(a.text, /2 payments/); await a.down(); assert.match(a.text, /Priya|Sam/);
+  // kept from before there was a list of sharers: those at the table then
+  const old = open('fair-split', { kept: { table: { people: ['Sam'], costs: [{ p: 'Sam', a: 3000 }] } } }); await old.start(); await settled(old); await old.down(); await talk(old, 'add Priya'); assert.match(old.text, /New here: Priya/); await old.tap(); assert.match(old.text, /You pay 15 to Sam\n1 payment/);
+});
+
+test('my cost with nobody to share it asks for someone, and keeps nothing', async () => {
+  for (const [lang, text, want] of [['en', 'I paid 60 for pizza', /Add someone to share with/], ['zh', '我付了60买披萨', /先加上一起分账的人/]]) {
+    const a = open('fair-split', { lang }); await a.start(); await talk(a, text); assert.match(a.text, want); assert.deepEqual(a.kept, {});
+  }
+});
+
+/** How far a point is from the middle line of an arrow's shaft. */
+function off(x, y, [ax, ay, bx, by]) { const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy))); return Math.hypot(x - ax - t * dx, y - ay - t * dy); }
+test('each amount sits on its own arrow, and stays there while swiping', async () => {
+  // the table of five from the try-out
+  const people = ['Sam', 'Ben', 'Priya', 'Mia'], costs = [['*', 2400, ['*', 'Sam']], ['Ben', 3000, ['*', 'Sam', 'Ben']], ['*', 9600, ['*', 'Sam', 'Ben', 'Priya', 'Mia']], ['Ben', 4800, ['*', 'Sam', 'Ben', 'Priya', 'Mia']]].map(([p, a, w]) => ({ p, a, w }));
+  for (const lang of ['en', 'zh']) {
+    const a = open('fair-split', { lang, kept: { table: { people, costs } } }); await a.start(); await settled(a);
+    let before = null, payments = 0;
+    for (let i = 0; i < 6; i += 1) {
+      const shapes = a.screen.shapes, shafts = shapes.filter((s) => s.path && s.width >= 4).map((s) => s.path);
+      const amounts = shapes.filter((s) => s.text && /^\d/.test(s.text) && s.at[0] < 390);
+      payments = Math.max(payments, shafts.length); assert.equal(amounts.length, shafts.length, `${amounts.map((s) => s.text)}`);
+      const own = amounts.map((s) => shafts.map((p, k) => [off(s.at[0], s.at[1] - 1, p), k]).sort((x, y) => x[0] - y[0]));
+      for (const [first, second] of own) { assert.ok(first[0] < 1, `${first[0]} from its arrow`); assert.ok(!second || second[0] > 14, 'far from every other'); }
+      assert.equal(new Set(own.map((o) => o[0][1])).size, shafts.length, 'one amount an arrow');
+      const where = JSON.stringify(amounts.map((s) => [s.text, s.at]).sort());
+      before ??= where; assert.equal(where, before, 'nothing moves');
+      await a.down();
+    }
+    assert.ok(payments >= 3);
+  }
 });
