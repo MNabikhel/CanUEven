@@ -26,8 +26,21 @@ const LONGEST_TIMER = 24 * 3600;           // seconds
 const LONGEST_NAME = 40;                   // characters
 export const MOST_TIMERS = 8;              // at once (glasses/timer.js holds to it)
 
+// Spoken as people speak: "ten, um, minutes"; "at three, no, four"; "at half two"; a remark after
+// "cancel the tablets reminder"; and the reason said before "remind me in ten minutes".
+const NUMBER = '(?:\\d{1,2}(?:[:.]\\d\\d)?|(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|twenty|thirty|forty|fifty)(?:[ -](?:one|two|three|four|five|fifteen|twenty|thirty|forty[ -]five|fifty))?)';
+const TAKEN = new RegExp(`\\b${NUMBER},?\\s+(?:no(?: wait)?|i mean|sorry|or rather|actually)[,]?\\s+(?=${NUMBER}\\b)`, 'gi');
+function asSpoken(said) {
+  return said.replace(/(?:,\s*)?\b(?:um+|uh+|erm?)\b(?![-'])(?:\s*,)?/gi, ' ').replace(/\s{2,}/g, ' ').trim()
+    .replace(TAKEN, '')
+    .replace(new RegExp(`^(?:make|give) the ([\\w-]+) (?:one|timer) (?:another )?(${NUMBER}) (?:more (minutes?|seconds?)|(minutes?|seconds?) (?:more|longer))$`, 'i'), 'add $2 $3$4 to the $1 timer')
+    .replace(/^((?:add|take) .{1,30}\b(?:minutes?|seconds?) (?:to|off|from) the [\w-]+) one$/i, '$1 timer')
+    .replace(new RegExp(`\\b(at|by) half (?=${NUMBER}\\b)`, 'gi'), '$1 half past ')
+    .replace(/^((?:cancel|stop|delete|remove) (?:the|my) [^,]{0,30}\b(?:reminder|timer|alarm)),.*$/i, '$1')
+    .replace(/^(?!(?:set|start|add|make|put|run|cancel|stop|please|ok|okay|hey|no|yes|can|could|and|then|so)\b)([^,.?!]{6,60}),\s*(?:(?:please|so) )?remind me ((?:in|at) [^,]{2,30}?)[.!]?$/i, 'remind me $2 about $1');
+}
 export function timerRequest(text) {
-  const s = String(text ?? '');
+  const s = isChinese(String(text ?? '')) ? String(text) : asSpoken(String(text ?? ''));
   if (!s.trim() || s.length > 300) return null;
   const asked = isChinese(s) ? zhTimer(s) : enTimer(s);
   // "start captions and a timer for ten minutes" is two orders, not a timer called "captions and a"
@@ -176,7 +189,7 @@ function enTimer(text) {
   }
   const gone = s.match(new RegExp(`^forget(?: about)? ((?:(?:the|my|that|this|all|both)(?: the| my)? (?:[\\w'&-]+ ){0,2})?)${TIMER}$`, 'i'));
   if (gone) return { kind: 'timer', do: 'stop', ...which(gone[1]) };
-  if (/^(?:what|which|how many) timers (?:are|do i have|have i got)\b[\w\s]{0,20}$/i.test(s) || /^how (?:much time|much longer|long)(?: is| do i have| have i got)? left$/i.test(s)) return { kind: 'timer', do: 'show' };
+  if (/^(?:what|which|how many) (?:timers|reminders) (?:are|do i have|have i got)\b[\w\s]{0,20}$/i.test(s) || /^how (?:much time|much longer|long)(?: is| do i have| have i got)? left$/i.test(s)) return { kind: 'timer', do: 'show' };
   const left = s.match(new RegExp(`^how (?:much|long)\\b[^,]*?\\b(?:left|remains?|remaining|to go)\\b (?:on|in|for|of) ${THE}$`, 'i'))
     ?? s.match(new RegExp(`^how (?:much|long)(?: time| longer)? (?:is|does|do|has|have|until|till) ${THE}(?: (?:have|has|got|is))? ?(?:left|to go|remaining|to run|done)?$`, 'i'));
   if (left && (/\b(?:left|to go|remain)/i.test(s) || (!lengthOfTime(left[1]) && !/^an? /i.test(left[1])))) return { kind: 'timer', do: 'show', ...meantIn(left) };
