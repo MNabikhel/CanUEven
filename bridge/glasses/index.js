@@ -13,10 +13,12 @@
 //                     answers STAY has something to say first: it is drawn again, and stays.
 //   away()            another screen took the display, or the app went to the background. Must stop
 //                     anything the tool has switched on.
+//   back()            a swipe while nothing is open: a tool that waits behind (a paused talk) opens and
+//                     answers true
 //   rest()            the app went to the background (the phone locked, the glasses' own menu). A tool
 //                     that has it switches off what it has switched on and stays; others get away().
-//   typed(text, side) a sentence typed on the phone while the tool is open, for a tool that wants it
-//                     instead of a question. Answers whether it was taken.
+//   typed(text, side) a sentence typed on the phone while the tool is open, or covered by one that took
+//                     over: true when it was taken, false for not now, null when it is a question after all.
 //   note()            one line for the first screen about what runs on behind it, or ''
 //   dismiss()         a double tap while no tool is open, before it closes the app: true when it was for
 //                     this tool, which then says so with tell()
@@ -25,7 +27,8 @@
 //   keeps()           what it holds now, in a few words ("a list with 5 lines"), or ''; for "what do you hold?"
 //   forget()          let go of all of it: "forget everything"
 // and may use, from page:
-//   open() leave() tell(text) redraw()   show this tool; leave the display; say one thing; draw again
+//   open() leave() tell(text) redraw()   show this tool; leave the display; say one thing; draw again.
+//                     leave(true) goes to the page's own screen, whatever the tool had covered
 //   takeOver(before)  take the display for something that cannot wait, once it is free (not over the
 //                     microphone or a question). Answers whether it did (null: a timer is ringing, try again on the next tick); before() runs just before drawing.
 //                     A second argument { bringBack: false }: afterwards the first screen, not the text it covered.
@@ -42,17 +45,20 @@
 import timer from './timer.js';
 import list from './list.js';
 import quiz from './quiz.js';
+import practice from './practice.js';
+import cards from './cards.js';
+import decide from './decide.js';
 import interpreter from './interpreter.js';
 import kept from './kept.js';
 import photo from './photo.js';
 import touch from './touch.js';
-import { PASS } from './text.js';
+import stage from './stage.js';
+import { PASS, STAY } from './text.js';
 
 export { makeFirst } from './touch.js';
-const TOOLS = [timer, list, quiz, interpreter, kept, photo, touch];
-export { PASS };
+const TOOLS = [timer, list, quiz, practice, cards, decide, interpreter, kept, photo, touch, stage];
+export { PASS, STAY };
 export { makeSheet } from './sheet.js';      // words in large letters over the whole phone
-export const STAY = 'stay';
 
 /** The tools of one page.
  *  draw(text): put this on the display. say(text): read it out (a screen reader on the phone).
@@ -72,8 +78,8 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
   };
   const openUp = (which) => { if (open && open !== which) deaf(); open = which; last = ''; show(); say(last); return true; };
   /** Nothing more to show here: back to what was covered, or to the page's own screen. */
-  const leave = () => {
-    const back = covered;
+  const leave = (all = false) => {
+    const back = all ? null : covered;
     deaf(); open = ''; last = ''; covered = null;
     if (back?.which) openUp(back.which); else home(back?.text ?? '');
     return true;
@@ -93,7 +99,7 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     },
   })]));
   const does = (what) => {
-    if (!open) return false;
+    if (!open) return what !== 'tap' && Object.values(tools).some((t) => t.back?.());
     const was = open;
     if (tools[open][what]?.() === PASS) return false;
     if (open === was) { show(); if (what !== 'close') say(last); }
@@ -119,8 +125,15 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     rest() { const t = open && tools[open]; if (!t?.rest) { this.away(); return false; } deaf(); t.rest(); return true; },
     /** It is back: what is open is drawn again, whatever was drawn meanwhile. */
     wake() { last = ''; show(); },
-    /** A sentence typed on the phone: true or false (not now) from the open tool, null when it is a question. */
-    typed(text, side) { return tools[open]?.typed ? Boolean(tools[open].typed(text, side)) : null; },
+    /** A sentence typed on the phone: true or false (not now) from the open tool, or from the one a ringing
+     *  timer covers; null when it is a question. */
+    typed(text, side) {
+      for (const tool of [tools[open], tools[covered?.which]]) if (tool?.typed) {
+        const took = tool.typed(text, side);
+        if (took !== null) { show(); return Boolean(took); }
+      }
+      return null;
+    },
     /** Called every second. */
     tick() { for (const t of Object.values(tools)) t.tick?.(); show(); },
   };

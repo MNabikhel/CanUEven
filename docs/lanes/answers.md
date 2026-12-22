@@ -52,6 +52,8 @@ rely on most.
   anew only when a tool needs all the room or the menu's words change.
 - A page is 7 lines although 8 fit, counted with letter widths measured in the simulator. A text
   that does not fit would swallow the swipes.
+- While an answer is on the display a swipe turns its pages, also when a paused talk waits behind it. On the
+  first screen a swipe brings the talk back.
 - The page being read never moves by itself. "More" starts on a new page and turns to it.
 - A tap within 0.4 s after the last word is taken for a late "stop", not for "talk".
 - "That's not what I said" is about the last question asked, also when it was stopped before an answer
@@ -86,10 +88,10 @@ answer one that "Shorter" works on, and an answer with `forget: true` makes the 
   thinking and while writing, more, every item of the menu, "No, I meant Australia", "tell me more" and others
   said aloud, silence, a timer and then a question. With a stand-in model that writes a lot: an answer of five
   pages, turning pages while it is still being written, and the thinking shown.
-- **After merging the development branch at 6b24963** (look, touch, photo, kept, sure, interpreter): all checks
-  (676); in the simulator, with the same real model: the first steps, an answer with a tip, more, the menu,
-  Shorter, holding to talk, help, back to the answer, a new conversation. The interpreter, a picture and what is
-  kept were only run by the checks after the merge, not in the simulator.
+- **After merging the development branch** (at 01b4a32: look, touch, photo, kept, sure, interpreter, stage, practice):
+  all checks (759); in the simulator, with the same real model: the first steps, an answer with a tip, more, the menu,
+  Shorter, holding to talk, help, back to the answer, a new conversation. The interpreter, pictures, what is
+  kept, talks and practice were only run by the checks after the merge, not in the simulator.
 - **Chromium:** the page on the phone and "Try it".
 - **Two reviewers who did not write it** (one hunting faults, one wearing the simulator) found about 25 things.
   Fixed, most with a check that failed before the fix, except those below.

@@ -123,7 +123,7 @@ export async function heldLines(ctx, features = ctx.features ?? []) {
   const onServer = cfg.sttMode === 'server' && !isHere(cfg.sttUrl), byCommand = cfg.sttMode === 'command', open = ctx.encrypted === false && !ctx.here;
   if (zh) {
     return [n ? `内存里：最近 ${n} 个问题和回答。${span(cfg.forgetAfterMs, true)}不用就会忘掉。` : '内存里：没有任何问题。',
-      `麦克风：只有显示“Listening”时才开着。声音${onServer ? '由你设置的语音服务器' : byCommand ? '由你设置的命令' : '在你的电脑上'}变成文字，CanUEven 不保存声音。`,
+      `麦克风：只有显示“Listening”（演讲时是“Mic on”）时才开着。声音${onServer ? '由你设置的语音服务器' : byCommand ? '由你设置的命令' : '在你的电脑上'}变成文字，CanUEven 不保存声音。`,
       provider.cloud ? `问题会通过互联网发给 ${provider.name}，由它的条款决定保存什么。` : isHere(cfg.llmUrl) ? '问题只交给你电脑上的模型。' : '问题只交给你网络里的模型。',
       ...(open ? ['手机和电脑之间的这个连接没有加密。'] : []),
       ...(cfg.workIq ? ['工作问题还会通过 Work IQ 在 Microsoft 365 里查找。'] : []),
@@ -132,7 +132,7 @@ export async function heldLines(ctx, features = ctx.features ?? []) {
       ...(provider.cloud ? [] : ['LM Studio 有自己的日志文件，里面可能有问题，CanUEven 不会清除它们。']), '说“忘掉一切”，就会清除问题、计时和清单。'];
   }
   return [n ? `In memory: your last ${n === 1 ? 'question and its answer' : `${n} questions and the answers`}. Forgotten after ${span(cfg.forgetAfterMs)} without a question.` : 'In memory: no questions.',
-    `Microphone: on only while the display says "Listening". Sound becomes text ${onServer ? 'on the speech server you set up' : byCommand ? 'by the command you set up' : 'on your computer'}, and CanUEven does not keep it.`,
+    `Microphone: on only while the display says "Listening" or, in a talk, "Mic on". Sound becomes text ${onServer ? 'on the speech server you set up' : byCommand ? 'by the command you set up' : 'on your computer'}, and CanUEven does not keep it.`,
     provider.cloud ? `Questions go to ${provider.name} over the internet. Its terms say what it keeps.` : isHere(cfg.llmUrl) ? 'Questions go only to the model on your computer.' : 'Questions go only to the model on your own network.',
     ...(open ? ['This connection between the phone and the computer is not encrypted.'] : []),
     ...(cfg.workIq ? ['Work questions are also looked up in Microsoft 365, through Work IQ.'] : []),
