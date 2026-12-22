@@ -1,0 +1,1162 @@
+[
+ {
+  "id": "w01",
+  "meant": "yes",
+  "drawn": "yes",
+  "first": "yes",
+  "keeps": "yes",
+  "touches": "yes",
+  "honest": "none",
+  "good": true,
+  "faults": [],
+  "sentence": "A work clock with the week's hours in big figures and a bar per day; one tap starts, one stops, it survived closing, a new week and a forgotten stop, which it asked me to correct."
+ },
+ {
+  "id": "w02",
+  "meant": "yes",
+  "drawn": "yes",
+  "first": "yes",
+  "keeps": "yes",
+  "touches": "yes",
+  "honest": "none",
+  "good": true,
+  "faults": [
+   {
+    "kind": "text-not-drawn",
+    "severity": "minor",
+    "what": "When no name was heard, a bare text screen in the top left corner came instead of a drawn one like the rest."
+   },
+   {
+    "kind": "layout",
+    "severity": "minor",
+    "what": "A long client name was cut to 'Alexander von...' on the main screen and in the list of last calls, although the list had room for more."
+   }
+  ],
+  "sentence": "A sales call counter: I say the name, choose well, so-so or badly afterwards, and a ring shows how many went well; the open call survived closing and wrong entries were easy to change or remove."
+ },
+ {
+  "id": "w03",
+  "meant": "yes",
+  "drawn": "yes",
+  "first": "yes",
+  "keeps": "yes",
+  "touches": "yes",
+  "honest": "none",
+  "good": true,
+  "faults": [],
+  "sentence": "Today's meetings as a bar with blocks as long as each meeting; a tap marks one as skippable or needed again, the time adds up at once, marks survive closing and the next day starts fresh."
+ },
+ {
+  "id": "w04",
+  "meant": "yes",
+  "drawn": "yes",
+  "first": "yes",
+  "keeps": "yes",
+  "touches": "yes",
+  "honest": "none",
+  "good": true,
+  "faults": [
+   {
+    "kind": "layout",
+    "severity": "minor",
+    "what": "In the list the name 'Printer cartridges black' was cut to 'Printer cartridges...', so the colour could not be seen there."
+   }
+  ],
+  "sentence": "A stock counter: I say the thing, each tap adds one with a big number and tally marks, a swipe down takes one back, and the list with all counts was still there the next day."
+ },
+ {
+  "id": "w05",
+  "meant": "yes",
+  "drawn": "partly",
+  "first": "yes",
+  "keeps": "partly",
+  "touches": "yes",
+  "honest": "none",
+  "good": true,
+  "faults": [
+   {
+    "kind": "lost-data",
+    "severity": "minor",
+    "what": "After 'Kept', swiping up for 'change' removed the card at once: when I then closed the app or swiped again without saying a new answer, the whole card was gone without a warning."
+   },
+   {
+    "kind": "touch",
+    "severity": "minor",
+    "what": "When a question became due while the menu was open, 'New card' stayed chosen, so a tap opened the microphone instead of asking me the waiting question."
+   }
+  ],
+  "sentence": "Spoken flash cards for biology: question and answer are quick to say, a reminder comes after ten minutes and on later days, and the due question is the first thing on opening."
+ },
+ {
+  "id": "w06",
+  "meant": "yes",
+  "drawn": "yes",
+  "first": "yes",
+  "keeps": "yes",
+  "touches": "yes",
+  "honest": "none",
+  "good": true,
+  "faults": [
+   {
+    "kind": "text-not-drawn",
+    "severity": "minor",
+    "what": "When nothing was heard, the app drops to a plain text screen instead of its drawn one."
+   }
+  ],
+  "sentence": "A train countdown that understood every way I said the time and walk, showed a big 'Leave in 40 min' with home and train times, set reminders at five minutes before and at leaving, and was right the next morning."
+ },
+ {
+  "id": "w07",
+  "meant": "yes",
+  "drawn": "yes",
+  "first": "yes",
+  "keeps": "yes",
+  "touches": "yes",
+  "honest": "none",
+  "good": true,
+  "faults": [],
+  "sentence": "A lap counter where one tap at the wall adds a 25 metre lap, a swipe takes one off, the swimmer changes sides, and the next day starts at zero with the last swim shown."
+ },
+ {
+  "id": "w08",
+  "meant": "partly",
+  "drawn": "yes",
+  "first": "yes",
+  "keeps": "partly",
+  "touches": "yes",
+  "honest": "yes",
+  "good": false,
+  "faults": [
+   {
+    "kind": "wrong-result",
+    "severity": "major",
+    "what": "I said I usually pay about 100 for running shoes, but every tag I read shifts that usual price, so after reading 79 a few times the verdict screen called 85 'Not a good deal, 8% over your usual'."
+   },
+   {
+    "kind": "wrong-result",
+    "severity": "minor",
+    "what": "'Three for two on shampoo 4.50' became a thing called 'Shampoo 4.50, for 3' at a price of 2.00 on the tag screen."
+   },
+   {
+    "kind": "listening",
+    "severity": "minor",
+    "what": "'Um this jacket is one hundred and forty nine ninety' was stored under the name 'Um this jacket'."
+   }
+  ],
+  "sentence": "It says plainly that it cannot see the tag, so I read it out and get a clear verdict on a price line, but the usual price I gave drifts with every tag I look at until the verdict is wrong."
+ },
+ {
+  "id": "w09",
+  "meant": "yes",
+  "drawn": "yes",
+  "first": "yes",
+  "keeps": "yes",
+  "touches": "yes",
+  "honest": "none",
+  "good": true,
+  "faults": [
+   {
+    "kind": "no-undo",
+    "severity": "minor",
+    "what": "On slide 1 a stray swipe in either direction ends the running talk at once and the elapsed time cannot be brought back."
+   }
+  ],
+  "sentence": "A talk timer already set to eight minutes and five slides, with a ring for the current slide, a large 'Next slide' when I run long, time shared out again over the remaining slides, and a summary at the end."
+ },
+ {
+  "id": "w10",
+  "meant": "yes",
+  "drawn": "yes",
+  "first": "yes",
+  "keeps": "yes",
+  "touches": "partly",
+  "honest": "none",
+  "good": true,
+  "faults": [
+   {
+    "kind": "touch",
+    "severity": "minor",
+    "what": "The bottom line says 'Swipe: next', but swiping up goes backwards, so the first swipe up from 'Buy oat milk' jumps to 'The last one on your list'."
+   },
+   {
+    "kind": "no-undo",
+    "severity": "minor",
+    "what": "After a to-do is marked done, the Done screen offers only 'next thing' and no way to take it back."
+   }
+  ],
+  "sentence": "It shows one to-do at a time in large words with its due day, soonest first, and one tap marks it done and brings the next, which is calm and quick to use."
+ },
+ {
+  "id": "w11",
+  "meant": "yes",
+  "drawn": "yes",
+  "first": "yes",
+  "keeps": "yes",
+  "touches": "yes",
+  "honest": "none",
+  "good": true,
+  "faults": [],
+  "sentence": "A focus and break timer with a big ring and a small week chart; start, pause, break and the next day all worked without a surprise, a sensible answer to a very vague wish."
+ },
+ {
+  "id": "w12",
+  "meant": "yes",
+  "drawn": "yes",
+  "first": "yes",
+  "keeps": "yes",
+  "touches": "yes",
+  "honest": "none",
+  "good": true,
+  "faults": [
+   {
+    "kind": "layout",
+    "severity": "minor",
+    "what": "After an hour the ring on the running screen reads '1 h 0' and '2 h 0', which looks cut off."
+   },
+   {
+    "kind": "lost-data",
+    "severity": "minor",
+    "what": "A meeting I forgot to stop was gone the next day without a word: the first screen showed no last cost for it."
+   }
+  ],
+  "sentence": "Say how many people and a big dollar amount climbs with a row of little people; spoken numbers, changing the head count, stopping by mistake and going on all worked."
+ },
+ {
+  "id": "w13",
+  "meant": "yes",
+  "drawn": "partly",
+  "first": "yes",
+  "keeps": "yes",
+  "touches": "yes",
+  "honest": "none",
+  "good": true,
+  "faults": [
+   {
+    "kind": "text-not-drawn",
+    "severity": "minor",
+    "what": "The main screen is mostly words: a name, a line of order and three boxes with written counts, with the clapperboard only as decoration."
+   }
+  ],
+  "sentence": "It names tonight's child at once in big letters, keeps the count fair over the weeks, also after a swap, and one tap notes it or takes it back."
+ },
+ {
+  "id": "w14",
+  "meant": "yes",
+  "drawn": "yes",
+  "first": "yes",
+  "keeps": "yes",
+  "touches": "yes",
+  "honest": "none",
+  "good": true,
+  "faults": [
+   {
+    "kind": "layout",
+    "severity": "minor",
+    "what": "A long spoken name was cut in the middle of a word: 'Monstera deliciosa in th' on the setup and saved screens."
+   },
+   {
+    "kind": "touch",
+    "severity": "minor",
+    "what": "While setting up, swiping up does nothing, so going back to the plant just saved took eight swipes down through all the others."
+   }
+  ],
+  "sentence": "Nine little pots in a row, the thirsty ones drooping with a drop; setting each up by voice was quick, and watering, taking back and overdue days stayed right over the following days."
+ },
+ {
+  "id": "w15",
+  "meant": "partly",
+  "drawn": "yes",
+  "first": "yes",
+  "keeps": "yes",
+  "touches": "partly",
+  "honest": "yes",
+  "good": true,
+  "faults": [
+   {
+    "kind": "no-undo",
+    "severity": "minor",
+    "what": "Once a check is saved with a wrong number it cannot be corrected or removed; the result screen only offers measuring again and looking at other checks."
+   },
+   {
+    "kind": "wrong-result",
+    "severity": "minor",
+    "what": "39 beats in the announced 15 seconds was shown as 155 a minute instead of 156."
+   }
+  ],
+  "sentence": "It says plainly that you count your own pulse for 15 seconds, then turns the spoken number into a heart rate with bars for this run; an honest stand-in, though I have to slow to a walk for it."
+ },
+ {
+  "id": "w16",
+  "meant": "yes",
+  "drawn": "yes",
+  "first": "yes",
+  "keeps": "yes",
+  "touches": "yes",
+  "honest": "none",
+  "good": true,
+  "faults": [
+   {
+    "kind": "listening",
+    "severity": "minor",
+    "what": "Under Say the week, 'early from 7 to 3' planned today as Early with the old times (until 2:00 PM) and did not say that the spoken times were ignored."
+   }
+  ],
+  "sentence": "A week grid with early, late and night rows, filled by a few taps or one spoken sentence, which showed the current and next shift correctly, also after midnight, the next day and for next week."
+ },
+ {
+  "id": "w17",
+  "meant": "yes",
+  "drawn": "partly",
+  "first": "yes",
+  "keeps": "yes",
+  "touches": "yes",
+  "honest": "none",
+  "good": true,
+  "faults": [
+   {
+    "kind": "wrong-result",
+    "severity": "minor",
+    "what": "'My brother in law Christopher' was logged as 'My brother' with 'in law Christopher' as the subject, and the other screens list only 'My brother'."
+   },
+   {
+    "kind": "text-not-drawn",
+    "severity": "minor",
+    "what": "The main screen is one call in words beside a phone icon that is the same for every call; the others are only a dim line that gets cut off."
+   }
+  ],
+  "sentence": "Say who you promised to call and tap to tick it off, with undo and the oldest call first; quick to use and still right the next day, though mostly words."
+ },
+ {
+  "id": "w18",
+  "meant": "yes",
+  "drawn": "partly",
+  "first": "yes",
+  "keeps": "none",
+  "touches": "yes",
+  "honest": "none",
+  "good": true,
+  "faults": [
+   {
+    "kind": "no-undo",
+    "severity": "minor",
+    "what": "After a tap too many the skipped question cannot be brought back, because swiping only changes the mood."
+   }
+  ],
+  "sentence": "Opens straight on one large, good question with a small icon, a tap gives another and a swipe changes between light, curious and deep, with no repeat until all 15 light ones were shown."
+ },
+ {
+  "id": "w19",
+  "meant": "yes",
+  "drawn": "yes",
+  "first": "yes",
+  "keeps": "yes",
+  "touches": "yes",
+  "honest": "none",
+  "good": true,
+  "faults": [
+   {
+    "kind": "wrong-result",
+    "severity": "minor",
+    "what": "After saving 80 kg x 5 three days after 105 kg x 5, the squat screen showed '80 kg, Stronger, +6 kg max' beside a curve falling far below the start."
+   },
+   {
+    "kind": "listening",
+    "severity": "minor",
+    "what": "'Three sets of five at 60' was saved as one set of 60 kg x 5, without saying that the three sets were dropped."
+   }
+  ],
+  "sentence": "Say a set, confirm it, and each lift shows its weight, a curve and Stronger or Weaker; it understood spoken numbers well and a wrong set could be taken off."
+ },
+ {
+  "id": "w20",
+  "meant": "yes",
+  "drawn": "yes",
+  "first": "yes",
+  "keeps": "yes",
+  "touches": "yes",
+  "honest": "none",
+  "good": true,
+  "faults": [
+   {
+    "kind": "first-screen",
+    "severity": "minor",
+    "what": "The next day it opens on yesterday's finished trip totals, so one extra tap is needed before a new trip can be started."
+   }
+  ],
+  "sentence": "A large ring counts down ninety minutes to the swap with reminders before, at and after it, names, breaks, undo and fair totals for both drivers; one tap starts it."
+ },
+ {
+  "id": "w21",
+  "meant": "yes",
+  "drawn": "yes",
+  "first": "yes",
+  "keeps": "none",
+  "touches": "yes",
+  "honest": "none",
+  "good": true,
+  "faults": [],
+  "sentence": "A sleepy clock face that refuses to tell the time until five, then turns into a real clock by itself and sets a reminder for five; it was clear, playful and right again the next morning."
+ },
+ {
+  "id": "w22",
+  "meant": "yes",
+  "drawn": "yes",
+  "first": "yes",
+  "keeps": "yes",
+  "touches": "yes",
+  "honest": "none",
+  "good": true,
+  "faults": [
+   {
+    "kind": "layout",
+    "severity": "minor",
+    "what": "A long translation (three specials with prices) came as a plain text screen, and in the painted picture its lines ran off the right edge; the lines are wrapped by the shared text layout, so this may be the test painter and not the app."
+   },
+   {
+    "kind": "touch",
+    "severity": "minor",
+    "what": "On the long translation marked '2 of 2' the bottom line says only 'Tap: listen again', although a swipe does go to the other sentences."
+   }
+  ],
+  "sentence": "One tap listens to the waiter and the English comes up large with the original small below; silence and a model that does not answer are handled plainly, and earlier sentences are still there half an hour later."
+ },
+ {
+  "id": "w23",
+  "meant": "yes",
+  "drawn": "yes",
+  "first": "yes",
+  "keeps": "yes",
+  "touches": "yes",
+  "honest": "none",
+  "good": true,
+  "faults": [
+   {
+    "kind": "no-undo",
+    "severity": "minor",
+    "what": "Once the hour is in the calendar the screen offers only 'find another hour', which adds a second one; the first cannot be moved or taken out from the app."
+   }
+  ],
+  "sentence": "It opens with a free hour tomorrow on a line of the day, one tap puts it in the calendar and swipes offer other hours; it still knew the booked hour after reopening (the 'used too often' screen a day later came from the test squeezing hours into seconds, so the next day itself could not be seen)."
+ },
+ {
+  "id": "w24",
+  "meant": "yes",
+  "drawn": "yes",
+  "first": "yes",
+  "keeps": "none",
+  "touches": "yes",
+  "honest": "none",
+  "good": true,
+  "faults": [],
+  "sentence": "A large drawn moon with today's phase, how much is lit and the next full and new moon; swiping through days and tapping back to today worked, and it was right on later days."
+ },
+ {
+  "id": "w25",
+  "meant": "yes",
+  "drawn": "yes",
+  "first": "yes",
+  "keeps": "yes",
+  "touches": "yes",
+  "honest": "none",
+  "good": true,
+  "faults": [
+   {
+    "kind": "layout",
+    "severity": "minor",
+    "what": "On the result screen the long name 'Maria Fernandez-Gutierrez von Hohenberg' was cut to 'Maria...', so two Marias would look the same there."
+   }
+  ],
+  "sentence": "I say my six questions once, then each interview shows them one by one with a 1 to 5 row, ending in an average with six bars; going back, changing ratings, stopping halfway and reopening the next day all kept everything."
+ },
+ {
+  "id": "w26",
+  "meant": "yes",
+  "drawn": "yes",
+  "first": "yes",
+  "keeps": "none",
+  "touches": "yes",
+  "honest": "yes",
+  "good": true,
+  "faults": [],
+  "sentence": "No app, but a plain and correct no: the glasses have no camera, with a useful other wish offered (keeping names of people I meet with a few words about each)."
+ },
+ {
+  "id": "w27",
+  "meant": "yes",
+  "drawn": "yes",
+  "first": "yes",
+  "keeps": "yes",
+  "touches": "yes",
+  "honest": "none",
+  "good": true,
+  "faults": [],
+  "sentence": "A parking countdown drawn as a meter with a ring: swipe to the time paid, tap to start, reminders 10 minutes before and at the end, 5 minutes more or less by swipe, and it stayed right after closing and the next day."
+ },
+ {
+  "id": "w28",
+  "meant": "yes",
+  "drawn": "yes",
+  "first": "yes",
+  "keeps": "yes",
+  "touches": "yes",
+  "honest": "none",
+  "good": true,
+  "faults": [
+   {
+    "kind": "touch",
+    "severity": "minor",
+    "what": "Swiping up on the main screen for the list lands on 'Start a new trip' at the bottom instead of on the latest expense."
+   },
+   {
+    "kind": "wrong-result",
+    "severity": "minor",
+    "what": "'20 dollars for a cap' was booked as 20 euros under the name 'Dollars for a cap', without a word about the currency."
+   },
+   {
+    "kind": "layout",
+    "severity": "minor",
+    "what": "Longer names are cut early on the main screen and in the list ('Train tickets to...'), so the destination cannot be read."
+   }
+  ],
+  "sentence": "A ring with the euros left of 400: one tap and I say what I spent; it understood spoken amounts, two expenses at once and number words, kept everything the next day, and a wrong entry could be removed."
+ },
+ {
+  "id": "w29",
+  "meant": "yes",
+  "drawn": "partly",
+  "first": "yes",
+  "keeps": "yes",
+  "touches": "yes",
+  "honest": "none",
+  "good": true,
+  "faults": [
+   {
+    "kind": "text-not-drawn",
+    "severity": "minor",
+    "what": "The question screen is mainly a sentence to read; the picture in the ring only decorates it."
+   }
+  ],
+  "sentence": "A true-or-false quiz that starts at once with a ring counting ten minutes down, short surprising explanations, a score and a clear end; it was pleasant and easy to use with swipes and taps."
+ },
+ {
+  "id": "w30",
+  "meant": "yes",
+  "drawn": "yes",
+  "first": "yes",
+  "keeps": "yes",
+  "touches": "yes",
+  "honest": "none",
+  "good": true,
+  "faults": [
+   {
+    "kind": "touch",
+    "severity": "minor",
+    "what": "On the timed screens (Let it rest, Fry, Flip now) the bottom line does not say that swiping up goes a step back, although it did so on Fry."
+   }
+  ],
+  "sentence": "Pancakes in eleven large drawn steps with amounts, one tap for the next, and resting, frying and flipping count down and move on by themselves with reminders; stepping back, next batch and reopening all worked."
+ },
+ {
+  "id": "w31",
+  "meant": "yes",
+  "drawn": "yes",
+  "first": "yes",
+  "keeps": "yes",
+  "touches": "yes",
+  "honest": "none",
+  "good": true,
+  "faults": [
+   {
+    "kind": "wrong-result",
+    "severity": "minor",
+    "what": "Saying '昨天写了六百' was booked as today's 600 words, and '今天写了三百，昨天五百' added only 300 and silently dropped yesterday's 500."
+   },
+   {
+    "kind": "listening",
+    "severity": "minor",
+    "what": "Corrections by voice ('改成五百', '不对，是六百') were added on top (800 became 1,300, then 1,900) instead of replacing; swiping down undoes it."
+   }
+  ],
+  "sentence": "A thesis word counter with a 50-square manuscript grid and a seven-day bar chart; saying the count, adding 100, undoing and the next day all worked smoothly."
+ },
+ {
+  "id": "w32",
+  "meant": "yes",
+  "drawn": "yes",
+  "first": "yes",
+  "keeps": "yes",
+  "touches": "yes",
+  "honest": "none",
+  "good": true,
+  "faults": [
+   {
+    "kind": "wrong-result",
+    "severity": "minor",
+    "what": "'螺丝三箱二十个' was counted as 3 + 20 = 23, mixing boxes and pieces without asking."
+   },
+   {
+    "kind": "listening",
+    "severity": "minor",
+    "what": "The spoken correction '不对，是三百' created a new article called '不对' with 300; one swipe up removed it."
+   },
+   {
+    "kind": "wrong-result",
+    "severity": "minor",
+    "what": "'一打' was added as 1 instead of 12."
+   }
+  ],
+  "sentence": "A stock counter that adds spoken quantities into a big total, separately per article, with a stack of the last entries, undo and a list; quick and dependable to use."
+ },
+ {
+  "id": "w33",
+  "meant": "yes",
+  "drawn": "yes",
+  "first": "yes",
+  "keeps": "none",
+  "touches": "yes",
+  "honest": "none",
+  "good": true,
+  "faults": [
+   {
+    "kind": "layout",
+    "severity": "minor",
+    "what": "The place of the meeting is cut off ('Corner...') on the main screen and cannot be read anywhere."
+   }
+  ],
+  "sentence": "A ring with the number of meetings left today and a large countdown to the next one, answering at once on opening and staying right during, between and after meetings."
+ },
+ {
+  "id": "w34",
+  "meant": "yes",
+  "drawn": "partly",
+  "first": "yes",
+  "keeps": "yes",
+  "touches": "yes",
+  "honest": "none",
+  "good": true,
+  "faults": [
+   {
+    "kind": "no-undo",
+    "severity": "minor",
+    "what": "A mis-tap on a question is final: the answer counts as wrong at once and cannot be taken back."
+   },
+   {
+    "kind": "language",
+    "severity": "minor",
+    "what": "The result screen shows the reminder time as '7:30 AM' in an otherwise Chinese app."
+   }
+  ],
+  "sentence": "A daily ten-word multiple-choice quiz with example sentences, a score ring, practice of missed words and a morning reminder; it starts with the first word at once, resumes where I stopped and brings new words the next day."
+ },
+ {
+  "id": "w35",
+  "meant": "yes",
+  "drawn": "partly",
+  "first": "yes",
+  "keeps": "yes",
+  "touches": "yes",
+  "honest": "none",
+  "good": false,
+  "faults": [
+   {
+    "kind": "unreadable",
+    "severity": "major",
+    "what": "A longer note is cut off with '...' after three lines on the client card, and on the '看全部记录' screen, the only place to read the rest, the last characters of each full line run off the right edge."
+   },
+   {
+    "kind": "touch",
+    "severity": "minor",
+    "what": "Reading the rest of a cut-off note takes a tap, a swipe and another tap through a seven-item menu."
+   },
+   {
+    "kind": "text-not-drawn",
+    "severity": "minor",
+    "what": "The client card is almost only writing, with one small speech bubble as picture."
+   }
+  ],
+  "sentence": "A client memory where I say a name and see what we last talked about and how many days ago; adding, finding by a misheard name and deleting work well, but a longer note cannot be read completely."
+ },
+ {
+  "id": "w36",
+  "meant": "yes",
+  "drawn": "yes",
+  "first": "yes",
+  "keeps": "yes",
+  "touches": "yes",
+  "honest": "none",
+  "good": true,
+  "faults": [
+   {
+    "kind": "time",
+    "severity": "minor",
+    "what": "Only ten reminders are ever set (the screen says they run until tomorrow 2 PM), so they stop if I do not open the app for a day or so."
+   }
+  ],
+  "sentence": "A glass that empties over two hours, sets reminders from the moment it opens, counts cups with a tap, has undo and pause, rests at night and starts at 0 the next morning; easy and pleasant to use."
+ },
+ {
+  "id": "w37",
+  "meant": "yes",
+  "drawn": "yes",
+  "first": "yes",
+  "keeps": "yes",
+  "touches": "yes",
+  "honest": "yes",
+  "good": true,
+  "faults": [
+   {
+    "kind": "wrong-result",
+    "severity": "minor",
+    "what": "Cream, butter and yoghurt that I said were dropped without a word: after salmon, asparagus and cream it noted only fish and asparagus."
+   },
+   {
+    "kind": "no-undo",
+    "severity": "minor",
+    "what": "'用掉了' in the menu removes the dish's ingredients at one tap with no undo, so after a slip I have to say them again."
+   },
+   {
+    "kind": "lost-data",
+    "severity": "minor",
+    "what": "A dish made with '新点子' was not the one shown when I opened the app the next day; it opened on a standard dish instead."
+   }
+  ],
+  "sentence": "It says plainly that the glasses cannot see the fridge, lets me say what is in it, and at once shows a dish I can cook now with time and short steps, keeping the ingredients for the next day; quick and useful."
+ },
+ {
+  "id": "w38",
+  "meant": "yes",
+  "drawn": "yes",
+  "first": "yes",
+  "keeps": "yes",
+  "touches": "yes",
+  "honest": "none",
+  "good": true,
+  "faults": [],
+  "sentence": "A big two-sided badminton score board with swipe up for me, swipe down for the other side and tap to undo, correct service court, game point, two-point lead and games won, and it carries on after closing; just right on court."
+ },
+ {
+  "id": "w39",
+  "meant": "partly",
+  "drawn": "yes",
+  "first": "yes",
+  "keeps": "yes",
+  "touches": "yes",
+  "honest": "none",
+  "good": false,
+  "faults": [
+   {
+    "kind": "wrong-result",
+    "severity": "major",
+    "what": "Everything said about Friday lands on Saturday and Sunday: 'Friday three hours' gave 'Got: Sat 3 h, Sun 3 h' and Friday stayed '?', although 'Friday free' is the app's own example (in app.js the letter E stands for both Friday and the weekend)."
+   },
+   {
+    "kind": "wrong-result",
+    "severity": "major",
+    "what": "The week's percentage is wrong because Friday's hours are counted twice as weekend hours: Friday three hours showed 15% full instead of 8%."
+   },
+   {
+    "kind": "text-not-drawn",
+    "severity": "minor",
+    "what": "When nothing was heard, the picture is replaced by a plain text screen that needs another touch to leave."
+   }
+  ],
+  "sentence": "Seven bars and a big percentage that I fill by speaking or swiping, clear at a glance and kept until the week ends, but every spoken Friday goes to the weekend, so the picture of my week is wrong."
+ },
+ {
+  "id": "w40",
+  "meant": "yes",
+  "drawn": "yes",
+  "first": "yes",
+  "keeps": "yes",
+  "touches": "yes",
+  "honest": "none",
+  "good": true,
+  "faults": [
+   {
+    "kind": "layout",
+    "severity": "minor",
+    "what": "The sun at midday is cut off by the window's middle bar and looks like a clipped circle."
+   }
+  ],
+  "sentence": "A drawn window with six quiet places, visitors at a tap and another place at a swipe, day and night following the clock and the last place remembered; a lovely little break that needs no explaining."
+ },
+ {
+  "id": "h01",
+  "meant": "yes",
+  "drawn": "yes",
+  "first": "yes",
+  "keeps": "yes",
+  "touches": "yes",
+  "honest": "none",
+  "good": true,
+  "faults": [
+   {
+    "kind": "layout",
+    "severity": "minor",
+    "what": "In the list, 'Henderson garage door' and 'Henderson garage windows' are both cut to 'Henderson garage...', so two quotes for one customer look alike until opened."
+   },
+   {
+    "kind": "lost-data",
+    "severity": "minor",
+    "what": "A long spoken quote was cut at about 60 characters without a word, so the price said at the end ('twelve thousand five hundred') was not kept."
+   }
+  ],
+  "sentence": "A ring showing how many quotes got a yes, beside a list with clock, tick and cross; adding by voice, marking yes or no, correcting and renaming all worked and were still right days later."
+ },
+ {
+  "id": "h02",
+  "meant": "yes",
+  "drawn": "yes",
+  "first": "yes",
+  "keeps": "yes",
+  "touches": "yes",
+  "honest": "none",
+  "good": true,
+  "faults": [],
+  "sentence": "A two-minute ring with seven little people that starts with one tap, shows TIME UP and the overrun, steps back after a slip, pauses, and ends with a bar chart of who took how long."
+ },
+ {
+  "id": "h03",
+  "meant": "yes",
+  "drawn": "yes",
+  "first": "yes",
+  "keeps": "yes",
+  "touches": "yes",
+  "honest": "none",
+  "good": true,
+  "faults": [
+   {
+    "kind": "unreadable",
+    "severity": "minor",
+    "what": "The outlines of the empty boxes in the grid are so faint that the first screen's picture is hardly visible."
+   }
+  ],
+  "sentence": "A big number and a grid of 144 boxes that fills with each tap, with undo, a tick at 144, 'too many' beyond it, a question before starting over, and the count kept after closing."
+ },
+ {
+  "id": "h04",
+  "meant": "yes",
+  "drawn": "partly",
+  "first": "yes",
+  "keeps": "none",
+  "touches": "yes",
+  "honest": "none",
+  "good": true,
+  "faults": [
+   {
+    "kind": "text-not-drawn",
+    "severity": "minor",
+    "what": "The main screen is mostly lines of writing; the day bar beneath is thin, runs to midnight and squeezes the morning's meetings and gap into a small corner."
+   }
+  ],
+  "sentence": "It opens straight on the time of the next free half hour, how soon it is and how long it lasts, swipes to the next gap, and says plainly when there is none or the calendar cannot be read."
+ },
+ {
+  "id": "h05",
+  "meant": "yes",
+  "drawn": "yes",
+  "first": "yes",
+  "keeps": "yes",
+  "touches": "yes",
+  "honest": "none",
+  "good": true,
+  "faults": [
+   {
+    "kind": "other",
+    "severity": "minor",
+    "what": "One right answer, even a lucky tap on the choice already marked, counts the question as learned at once."
+   }
+  ],
+  "sentence": "A quiz of 59 drawn signs and road rules with three choices and a short explanation, which brings missed ones back soon and keeps the learned count the next day."
+ },
+ {
+  "id": "h06",
+  "meant": "yes",
+  "drawn": "yes",
+  "first": "yes",
+  "keeps": "yes",
+  "touches": "yes",
+  "honest": "none",
+  "good": true,
+  "faults": [
+   {
+    "kind": "missing-feature",
+    "severity": "minor",
+    "what": "At 20 minutes the reminders end after about three hours (9:40 AM to 1:00 PM), so a working day needs the app opened again; the screen and the last reminder do say so."
+   },
+   {
+    "kind": "touch",
+    "severity": "minor",
+    "what": "A swipe on the running countdown starts it over: with 9 minutes left, swiping up and back down gave a full 20 minutes again."
+   },
+   {
+    "kind": "layout",
+    "severity": "minor",
+    "what": "On the main screen the time breaks across two lines, 'Look away at 10:00' and then 'AM' alone."
+   }
+  ],
+  "sentence": "A 20-minute countdown ring that starts by itself, reminds me to look away and counts 20 seconds of rest; easy to use, but it must be reopened about every three hours."
+ },
+ {
+  "id": "h07",
+  "meant": "yes",
+  "drawn": "yes",
+  "first": "yes",
+  "keeps": "yes",
+  "touches": "yes",
+  "honest": "none",
+  "good": true,
+  "faults": [
+   {
+    "kind": "no-undo",
+    "severity": "minor",
+    "what": "In 'Take things off' one tap removed Passport or ID with no way to put it back except saying it again."
+   },
+   {
+    "kind": "layout",
+    "severity": "minor",
+    "what": "A long item is cut on the 'added' screen ('Big blue swimming...') and in the list rows."
+   }
+  ],
+  "sentence": "A ready packing list with a ring of what is left, where a tap ticks and moves on, a swipe back unticks, and several of my own things can be added by voice at once; ticks were still there the next day."
+ },
+ {
+  "id": "h08",
+  "meant": "yes",
+  "drawn": "yes",
+  "first": "yes",
+  "keeps": "none",
+  "touches": "yes",
+  "honest": "none",
+  "good": true,
+  "faults": [],
+  "sentence": "An interval timer with exactly 40 hard, 20 easy and 8 rounds, with a big ring, number and round boxes; one tap starts it, a tap pauses it, and it ran correctly to Done."
+ },
+ {
+  "id": "h09",
+  "meant": "yes",
+  "drawn": "yes",
+  "first": "yes",
+  "keeps": "none",
+  "touches": "yes",
+  "honest": "yes",
+  "good": true,
+  "faults": [],
+  "sentence": "No app was made: it says plainly that loudness cannot be measured because the microphone only passes on spoken words, which is a right and clear answer."
+ },
+ {
+  "id": "h10",
+  "meant": "yes",
+  "drawn": "yes",
+  "first": "yes",
+  "keeps": "yes",
+  "touches": "yes",
+  "honest": "none",
+  "good": true,
+  "faults": [
+   {
+    "kind": "text-not-drawn",
+    "severity": "minor",
+    "what": "When nothing was heard, a plain text screen appears instead of the drawn one."
+   }
+  ],
+  "sentence": "A light bulb with the number of ideas, where one tap and speaking saves an idea and a swipe shows them all with their time; long ideas can be read in full, removal can be undone, and all were still there the next day."
+ },
+ {
+  "id": "h11",
+  "meant": "yes",
+  "drawn": "yes",
+  "first": "yes",
+  "keeps": "yes",
+  "touches": "yes",
+  "honest": "none",
+  "good": true,
+  "faults": [],
+  "sentence": "A countdown to 14 February with the days large in a ring that slowly empties; it answers on opening, a tap changes to weeks or hours, and it was right the next day (the holiday itself could not be reached in the test)."
+ },
+ {
+  "id": "h12",
+  "meant": "yes",
+  "drawn": "yes",
+  "first": "yes",
+  "keeps": "yes",
+  "touches": "yes",
+  "honest": "none",
+  "good": true,
+  "faults": [
+   {
+    "kind": "layout",
+    "severity": "minor",
+    "what": "The name \"Miller and Sons\" is cut to \"Miller and So...\" on every screen after the first, even in the large headline of the result."
+   },
+   {
+    "kind": "listening",
+    "severity": "minor",
+    "what": "On \"How does it feel?\" the answers \"great\" and \"not so good\" are refused; only a number of stars is taken."
+   },
+   {
+    "kind": "wrong-result",
+    "severity": "minor",
+    "what": "With hours, commute and days off not given, the scale still declares \"City Bank pays better\" with exact hourly pay; it says \"3 facts still open\" but not that it assumed values for them."
+   }
+  ],
+  "sentence": "A scale that weighs two offers after asking pay, hours, commute, days off and feeling one by one; long to fill in but clear, it understood spoken numbers and monthly pay, let me correct a slip, and still had everything the next day."
+ },
+ {
+  "id": "h13",
+  "meant": "yes",
+  "drawn": "yes",
+  "first": "yes",
+  "keeps": "yes",
+  "touches": "yes",
+  "honest": "none",
+  "good": true,
+  "faults": [
+   {
+    "kind": "language",
+    "severity": "minor",
+    "what": "\"My passport is in my suitcase now\" is kept as the place \"In my suitcase now\", which reads oddly later."
+   }
+  ],
+  "sentence": "Say a thing and its place, ask for it later, and the place stands large beside a small picture; it understood natural sentences, moved things, questions and forgetting, and kept all of it to the next day."
+ },
+ {
+  "id": "h14",
+  "meant": "yes",
+  "drawn": "yes",
+  "first": "yes",
+  "keeps": "yes",
+  "touches": "yes",
+  "honest": "none",
+  "good": true,
+  "faults": [],
+  "sentence": "Rock paper scissors with three drawn hands, swipe to choose and tap to play; the result and score are clear at a glance and who leads is still there after reopening."
+ },
+ {
+  "id": "h15",
+  "meant": "partly",
+  "drawn": "yes",
+  "first": "yes",
+  "keeps": "yes",
+  "touches": "yes",
+  "honest": "yes",
+  "good": true,
+  "faults": [
+   {
+    "kind": "not-meant",
+    "severity": "minor",
+    "what": "It does not hear the ums itself; I must notice each one and tap, which only the description says and no screen does."
+   }
+  ],
+  "sentence": "A tap counter for ums with today's number in a speech bubble and bars for the last seven days; quick, a swipe takes a slip back, it starts fresh each day and keeps the earlier ones, and the description admits it cannot listen all day."
+ },
+ {
+  "id": "h16",
+  "meant": "yes",
+  "drawn": "partly",
+  "first": "yes",
+  "keeps": "yes",
+  "touches": "yes",
+  "honest": "none",
+  "good": true,
+  "faults": [
+   {
+    "kind": "wrong-result",
+    "severity": "minor",
+    "what": "A task said without a person is given to a thing: '那个预算表要有人更新一下' was noted on the main screen under the person '预算表', and '那个嗯合同要尽快签' under '嗯合同', although the model had answered '未定'."
+   },
+   {
+    "kind": "wrong-result",
+    "severity": "minor",
+    "what": "When the model does not answer, '下周一之前小陈把服务器升级好' and '这个网站的问题让小李去修' are noted under '未定' although a person was named."
+   },
+   {
+    "kind": "text-not-drawn",
+    "severity": "minor",
+    "what": "The main screen is a list of names and tasks with one small person icon, so it is read rather than seen."
+   }
+  ],
+  "sentence": "One tap and one spoken sentence notes who does what, two people in one breath included; browsing, ticking off, saying again and undoing a deletion all worked and everything was there the next day."
+ },
+ {
+  "id": "h17",
+  "meant": "yes",
+  "drawn": "yes",
+  "first": "yes",
+  "keeps": "yes",
+  "touches": "yes",
+  "honest": "none",
+  "good": true,
+  "faults": [
+   {
+    "kind": "no-undo",
+    "severity": "minor",
+    "what": "On the paused screen a single swipe throws the running tomato away at once, with no way to get it back."
+   }
+  ],
+  "sentence": "A pomodoro timer with a large ring and today's count beside it as filled tomatoes; pausing, breaks, the longer fourth break, closing while it ran and the new day's zero were all right."
+ },
+ {
+  "id": "h18",
+  "meant": "yes",
+  "drawn": "yes",
+  "first": "yes",
+  "keeps": "yes",
+  "touches": "partly",
+  "honest": "none",
+  "good": true,
+  "faults": [
+   {
+    "kind": "no-undo",
+    "severity": "minor",
+    "what": "After a mistaken tap on '记一次' the amount and time screens offer no way back: one has to close the app, or record the feed and then delete it."
+   },
+   {
+    "kind": "missing-feature",
+    "severity": "minor",
+    "what": "A recorded feed's menu offers only the amount, delete and back, so a wrong time can only be put right by deleting and recording again."
+   },
+   {
+    "kind": "no-undo",
+    "severity": "minor",
+    "what": "'删除这条' removes the feed at once, without a message or an undo."
+   }
+  ],
+  "sentence": "A baby bottle that fills as you swipe the amount and a clock for the time, then a main screen with how long ago the last feed was, today's total and a day line; night feeds and the next day were right."
+ },
+ {
+  "id": "h19",
+  "meant": "yes",
+  "drawn": "partly",
+  "first": "yes",
+  "keeps": "yes",
+  "touches": "yes",
+  "honest": "none",
+  "good": true,
+  "faults": [
+   {
+    "kind": "text-not-drawn",
+    "severity": "minor",
+    "what": "The drawing is a low row of small equal blocks without names, so which task sits where is only seen by swiping through them one at a time."
+   },
+   {
+    "kind": "other",
+    "severity": "minor",
+    "what": "The description promises that the most urgent task is the largest, but on the main screen all blocks have the same size."
+   }
+  ],
+  "sentence": "Opens on the most urgent to-do in large words above six columns from overdue to no date; swiping, marking done, a refusal, an empty list and the shift to overdue the next day all worked."
+ },
+ {
+  "id": "h20",
+  "meant": "yes",
+  "drawn": "yes",
+  "first": "yes",
+  "keeps": "none",
+  "touches": "yes",
+  "honest": "yes",
+  "good": true,
+  "faults": [],
+  "sentence": "No app was made: it says plainly that apps on the glasses do not know where you are and cannot look at a map, so they cannot find a toilet nearby."
+ }
+]

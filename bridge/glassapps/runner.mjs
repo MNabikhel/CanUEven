@@ -32,7 +32,7 @@ const SESSIONS = 4, REMINDERS = 10, REMIND_APART = 60000, MOST_ANSWER = 200000;
 
 const WORDS = {
   en: {
-    close: 'Double tap: close', more: 'Swipe: more', opening: 'Opening...', nothing: '(Nothing to show yet)', slow: 'It took too long and was stopped.', bug: 'It has a mistake in it and was stopped.', slip: 'That did not work. The app has a mistake.',
+    close: 'Double tap: close', more: 'Swipe: more', opening: 'Opening...', nothing: '(Nothing to show yet)', slow: 'It took too long and was stopped.', bug: 'It has a mistake in it and was stopped.', slip: 'That did not work. The app has a mistake.', held: 'A file of this app could not be opened. Another program on the computer may be using it. Nothing was changed. Try again in a moment.',
     again: 'Tap: start again   Double tap: close', on: 'Tap: go on   Double tap: close', look: '{app} wants to look at', add: '{app} wants to use', lookIn: '{app} wants to look at {what}', addIn: '{app} wants to use {what}', why: 'Why: {why}.', calledCalendar: 'Calendar: {name}.', calledTodos: 'To-do list: {name}.', calendar: 'your calendar', todos: 'your to-do list',
     addTodo: '{app}: add this to your to-do list ({where})?', tick: '{app}: tick this off in your to-do list ({where})?', due: 'Due: {day}', only: 'your connector', reads: 'It may look from now on and keep what it finds on this computer.', changes: 'It asks before each change.', stopped: 'I stopped listening, so nothing was heard. Go on, and say it again.',
     passes: 'What it finds there can be sent on to {others}, and the other way round.', allow: "Tap: allow   Double tap: don't", change: '{app} wants to change something in {where}:', removes: '{app} wants to DELETE something in {where}:', does: "Tap: do it   Double tap: don't", rest: "Tap: read on   Double tap: don't",
@@ -42,7 +42,7 @@ const WORDS = {
     visit: 'Tap: open   Up: undo', visitAsk: "Tap: do it   Double tap: don't", visitLook: 'Tap: open', takenBack: 'Taken back', notDone: 'Nothing was noted.',
   },
   zh: {
-    close: '点两下：关闭', more: '滑动：更多', opening: '正在打开……', nothing: '（还没有内容）', slow: '运行太久，已停止。', bug: '这个应用有错误，已停止。', slip: '没有成功，这个应用有错误。',
+    close: '点两下：关闭', more: '滑动：更多', opening: '正在打开……', nothing: '（还没有内容）', slow: '运行太久，已停止。', bug: '这个应用有错误，已停止。', slip: '没有成功，这个应用有错误。', held: '这个应用的一个文件暂时打不开，可能正被电脑上的另一个程序使用。什么都没有改动，请稍后再试。',
     again: '轻点：重新开始   点两下：关闭', on: '轻点：继续   点两下：关闭', look: '“{app}”想查看', add: '“{app}”想使用', lookIn: '“{app}”想查看{what}', addIn: '“{app}”想使用{what}', why: '原因：{why}。', calledCalendar: '日历：{name}。', calledTodos: '待办清单：{name}。', calendar: '你的日历', todos: '你的待办清单',
     addTodo: '“{app}”：把这一项放进你的待办清单（{where}）吗？', tick: '“{app}”：在你的待办清单（{where}）里把这一项勾掉吗？', due: '期限：{day}', only: '你连接的服务', reads: '以后它都可以查看，并把看到的内容保存在这台电脑上。', changes: '每次改动之前都会先问你。', stopped: '刚才停止了收听，什么也没听到。请继续，再说一次。',
     passes: '它在那里看到的内容可能会发送到 {others}，反过来也一样。', allow: '轻点：允许   点两下：不允许', change: '“{app}”想改动 {where} 里的内容：', removes: '“{app}”想删除 {where} 里的内容：', does: '轻点：执行   点两下：不要', rest: '轻点：继续看   点两下：不要',
@@ -127,9 +127,10 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
   }
   // what an app left for the first screen can come from what it looked at: over a plain connection it stays away
   const homeFor = (s) => (s.sealed ? null : homeOf(s.app));
-  const view = (s) => (s.closed ? { id: s.id, closed: true, home: homeFor(s) } : {
+  const toCome = (s) => reminders.filter((r) => r.app === s.app && !r.given).map(({ id, at }) => ({ id, at }));
+  const view = (s) => (s.closed ? { id: s.id, closed: true, home: homeFor(s), reminders: toCome(s) } : {
     id: s.id, n: s.n, lines: s.lines, ...(s.picture ? { picture: s.picture } : {}), ...(s.voice ? { voice: s.voice } : {}), home: homeFor(s), asks: Boolean(s.dialogs.length), hear: s.dialogs[0]?.kind === 'hear' ? s.dialogs[0].id : '',
-    reminders: reminders.filter((r) => r.app === s.app && !r.given).map(({ id, at }) => ({ id, at })),
+    reminders: toCome(s),
   });
   const sent = (s) => { s.sentAt = now(); return view(s); };
   /** Tell the page that is waiting, but not more often than the glasses can draw. */
@@ -156,7 +157,7 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
     if (now) { stopBox(s); s.problem = null; draw(s); } else { await Promise.race([begin(s), sleep(2500)]); draw(s); }
     return now;
   }
-  const begin = (s) => start(s).catch((e) => { log(`an app could not be opened: ${e.message}`); trouble(s, { text: s.words.bug, message: e.message, what: 'start' }); });
+  const begin = (s) => start(s).catch((e) => { log(`an app could not be opened: ${e.message}`); const held = e.code === 'held' && s.words.held; trouble(s, { text: held || s.words.bug, message: held || e.message, what: 'start' }); });
   /** The screen, for the page. */
   const answer = async (s) => { await seal(s); return sent(s); };
 
@@ -276,14 +277,14 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
     return value;
   }
   /** Whether something in this app may come from the made-up calendar: it can have kept it. */
-  const samples = (app) => { try { return store.allowed(app).yes.some((y) => y.kind === 'example'); } catch { return false; } };
+  const samples = (app) => store.allowed(app).yes.some((y) => y.kind === 'example');
   /** What an app knows of a connection goes when the connection goes: what it kept, its reminders, the yes. */
   function sourceGone(isGone) {
     for (const { id: app } of store.list()) {
       try {
-        const a = store.allowed(app), yes = a.yes.filter((y) => !isGone(y));
-        if (yes.length === a.yes.length) continue;
-        dropApp(app); store.forgetKept(app); store.allow(app, { ...a, yes });
+        const a = store.allowed(app), here = (y) => !isGone(y), yes = a.yes.filter(here), from = (a.from ?? []).filter(here);
+        if (yes.length === a.yes.length && from.length === (a.from ?? []).length) continue;
+        dropApp(app); store.forgetKept(app); store.allow(app, { ...a, yes, from });
       } catch (e) { log(`what an app kept of a connection could not be cleared: ${e.message}`); }                  // the yes stays written, so the next start tries again
     }
   }
@@ -327,7 +328,7 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
   function call(s, box, { id, op, args }) {
     s.waits.add(id);
     const { waits } = s;
-    DOES[op](s, args).finally(() => waits.delete(id)).then((value) => box.answer(id, value), (e) => box.refuse(id, e?.message ?? 'That did not work.', CODES[e?.code] ?? 'failed'))
+    DOES[op](s, args).finally(() => waits.delete(id)).then((value) => box.answer(id, value), (e) => box.refuse(id, e?.code === 'held' ? s.words.held : e?.message ?? 'That did not work.', CODES[e?.code] ?? 'failed'))
       .then(() => draw(s));
   }
 
@@ -335,6 +336,7 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
   /** Kept for whoever repairs the app, and that may be a model in the cloud. Once the app has looked at
    *  something connected, an error can quote it: then only its kind is kept. own: the words are ours. */
   function noteFault(s, { message, hint = '', line = 0, what = '', code = '', own = false }) {
+    if (message === s.words.held) return;                                      // another program had its file open: no mistake of the app, so no repair is offered
     let looked = true;
     try { looked = store.allowed(s.app).looked; } catch { /* then rather too little */ }
     const kind = String(message).match(/^\w*Error(?=:)/)?.[0] ?? 'An error', codes = ['said-no', 'not-connected', 'not-allowed', 'limit', 'failed'];
@@ -609,7 +611,7 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
       if (!['tap', 'up', 'down'].includes(what)) return answer(s);
       if (s.problem) {
         if (what === 'tap' && s.problem.soft) { s.problem = null; draw(s); }
-        else if (what === 'tap') { s.problem = null; await Promise.race([start(s).catch((e) => trouble(s, { text: s.words.bug, message: e.message })), sleep(2500)]); draw(s); }
+        else if (what === 'tap') { s.problem = null; await Promise.race([begin(s), sleep(2500)]); draw(s); }
         return answer(s);
       }
       if (what !== 'tap' && s.pages > 1 && !s.marked && !(what === 'up' ? s.page === 0 : s.page === s.pages - 1)) { s.page += what === 'up' ? -1 : 1; draw(s); return answer(s); }

@@ -142,8 +142,9 @@ async function startOnce(llmUrl, waitMs) {
   for (let i = 0; result.ok && i < 20 && !(await serverAnswers(llmUrl)); i++) await sleep(500);
   if (await serverAnswers(llmUrl)) return { running: true };
   const how = 'Open LM Studio, go to the Developer tab and switch the server on.';
-  if (result.missing && lmStudioState() === 'unopened') return { running: false, why: NOT_OPENED };
-  if (result.missing) return { running: false, why: `Couldn't find LM Studio on this computer. Install it from lmstudio.ai and open it once. ${how} Or use OpenAI or Anthropic with your own key: choose it in Settings.` };
+  // missing: the start window has said so before it asked, and does not say it twice
+  if (result.missing && lmStudioState() === 'unopened') return { running: false, why: NOT_OPENED, missing: true };
+  if (result.missing) return { running: false, why: 'LM Studio is not on this computer yet. Home shows how to get it, or how to use ChatGPT or Claude with your own key.', missing: true };
   // lms launches LM Studio on its own, so LM Studio can still be starting after lms was stopped
   if (result.timedOut) return { running: false, why: 'LM Studio is taking a long time to start its server, and may still be starting. Wait a minute. If it does not start, open LM Studio, go to the Developer tab and switch the server on.' };
   if (result.blocked) return { running: false, why: "This computer did not let CanUEven run LM Studio's command-line tool. A security setting may block it. Open LM Studio yourself, go to the Developer tab and switch the server on." };

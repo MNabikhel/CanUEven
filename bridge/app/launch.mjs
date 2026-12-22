@@ -34,10 +34,15 @@ const USUAL_PORT = 8787, LAST_PORT = 8807;
 const ASK_TIMES = 5;                                                      // of 4 seconds each: a CanUEven that is just loading its speech model answers late
 const dataDir = process.env.DATA_DIR || base, localDir = path.join(dataDir, '.local');
 /** A setting the way the bridge reads it: typed before starting, else from the settings file.
- *  Not through settings.mjs: that needs a part (node_modules), which may be damaged here. */
+ *  Not through settings.mjs: that needs a part (node_modules), which may be damaged here. Like
+ *  there (lib.mjs, asText), a file that Windows saved as UTF-16 means the same. */
+let settingsHeld = false;                                                 // there, and could not be opened: nothing may be decided from it
 function setting(name) {
   if (process.env[name] !== undefined) return process.env[name];
-  try { return parseEnv(fs.readFileSync(process.env.SETTINGS_FILE || path.join(dataDir, '.env'), 'utf8').replace(/^\uFEFF/, ''))[name]; } catch { return undefined; }
+  try {
+    const bytes = fs.readFileSync(process.env.SETTINGS_FILE || path.join(dataDir, '.env'));
+    return parseEnv(bytes.toString(bytes[0] === 0xff && bytes[1] === 0xfe ? 'utf16le' : 'utf8').replace(/^\uFEFF/, ''))[name];
+  } catch (e) { if (e.code !== 'ENOENT') settingsHeld = true; return undefined; }
 }
 
 /** True when the port the bridge is about to use (or the one given) is taken on this computer. */
@@ -110,7 +115,7 @@ const { dataPaths, readSettings, saveSettings } = await import('../settings.mjs'
 // code changes once and not at every start. Not when a port was chosen (from then on this one
 // is), nor with an address of the person's own that leads to the usual one. Where it does not
 // work out, the bridge says what is wrong.
-if (process.env.PORT === undefined && !setting('PORT') && !setting('REMOTE_URL') && await portTaken() && !(await running()) && await portTaken()) {   // asked once more: one that was just closing is gone by now
+if (process.env.PORT === undefined && !setting('PORT') && !setting('REMOTE_URL') && !settingsHeld && await portTaken() && !(await running()) && await portTaken()) {   // asked once more: one that was just closing is gone by now
   let port = USUAL_PORT + 1;
   while (port <= LAST_PORT && await portTaken(port)) port++;
   try {
