@@ -18,6 +18,7 @@ export const mayHear = (app, { named = false } = {}) => Boolean(app && !app.brok
 // ---- a sentence or a line in pieces: a word, or one Chinese character ------------------------------
 const PIECE = /\p{Script=Han}|(?:(?!\p{Script=Han})[\p{L}\p{N}])(?:(?!\p{Script=Han})[\p{L}\p{N}\p{M}]|['.:&/%+,-](?=(?!\p{Script=Han})[\p{L}\p{N}]))*%?|\S/gu;
 const ENDS = /^[,;.!?:…，。；！？：、—–]$/u;                                // a gap goes no further than this
+const SOFT = /^[,:，：、]$/u;                                             // but before or inside a gap of words these are a space
 let simple = null;
 const known = new Map();
 /** One traditional character as the simplified one, so that one line fits both ways of writing. */
@@ -98,7 +99,7 @@ const longOf = (said, at, to) => [...said.text.slice(said.all[at].from, said.all
 /** May the pieces from at to (not with) to be this gap? */
 function holds(gap, said, at, to) {
   const here = said.all.slice(at, to);
-  if (here.some((p) => ENDS.test(p.is))) return false;
+  if (here.some((p) => ENDS.test(p.is) && !(gap === 'text' && SOFT.test(p.is)))) return false;
   if (gap === 'text') return longOf(said, at, to) <= MOST_TEXT;
   if (gap === 'name') return here.some((p) => HAN.test(p.is)) ? longOf(said, at, to) <= 8 : here.length <= 3 && here.every((p, i) => (i ? /^[\p{L}\p{N}]/u : /^\p{L}/u).test(p.is));   // "player 2"
   return Number.isFinite(numberIn(said, at, to));
@@ -117,6 +118,7 @@ function fit(parts, p, said, at, tries) {
     for (const w of part.words) if (w.every((x, i) => alike(said.all[at + i]?.is, x))) { const rest = fit(parts, p + 1, said, at + w.length, tries); if (rest) return rest; }
     return part.maybe ? fit(parts, p + 1, said, at, tries) : null;
   }
+  while (at < said.all.length && SOFT.test(said.all[at].is)) at++;          // "my next meeting: ask about dates"
   // a name right before a text: only the app knows where the name ends, so the text holds both
   if (part.gap === 'name' && parts[p + 1]?.gap === 'text') return said.all.length - at < 2 ? null : fit(parts, p + 1, said, at, tries);
   for (let to = at + 1; to <= said.all.length; to++) {
@@ -128,7 +130,7 @@ function fit(parts, p, said, at, tries) {
 }
 const QUESTION = /[?？][\s.。!！]*$|(?:吗|嗎|呢|没有|沒有|没|沒|是不是|对不对|對不對|对吧|對吧)[\s。.!！…]*$/u;
 const OPENING = /^(?:(?:so|and|well|oh|um+|uh+|er+m?|by the way|hey|hi|hello|okay|ok|al ?right|all right|right|yes|yeah|now|actually|对了|對了|那个|那個|那|好的?|哦|现在|現在)(?:[\s,，.…]+|(?=我|开始|開始))|(?:嗯|呃)+[\s,，.…]*|(?:请问|請問)[\s,，]*|(?:(?:can|could) you )?(?:please )?(?:tell|remind) me (?=when\b|how\b|what\b))+/iu;
-const CLOSING = /(?:[\s,，.。!！…;；]+|[\s,，]+(?:by the way|thanks?(?: you)?|(?:just|right) now|now)|,\s*(?:okay|ok|please)|[\s,，.。!！…]*(?:谢谢|謝謝)(?:你|您)?|(?<=\p{Script=Han})[呢啊呀啦咯喽])$/iu;
+const CLOSING = /(?:[\s,，.。!！…;；]+|[\s,，]+(?:by the way|thanks?(?: you)?)|(?<!\b(?:to|until|till|from|since|than|(?:to|until|till|from|since|than) (?:right|just)))[\s,，]+(?:(?:just|right) now|now)|,\s*(?:okay|ok|please)|[\s,，.。!！…]*(?:谢谢|謝謝)(?:你|您)?|(?<=\p{Script=Han})[呢啊呀啦咯喽])$/iu;
 // "I took the wrong train", "I took the pill and feel sick what should I do": told to get an answer, not to have it noted.
 const ANSWER = new RegExp([
   "\\b(?:what|how|why|where|when|which|who) (?:now|next|else|about|to do|should|do|does|did|can|could|is|are|was|were|will|would)\\b", "\\b(?:should|can|could|may|must|am|do|did|will|shall) i\\b", "\\b(?:is|was) (?:it|that|this)\\b",
@@ -161,7 +163,7 @@ export async function whatFits(text, app, { script = async (t) => t, named = fal
     if (!at) continue;
     const found = { ask: l.ask, say: l.say };
     for (const [gap, [from, to]] of Object.entries(at)) {
-      const value = said.text.slice(said.all[from].from, said.all[to - 1].to).trim();
+      const value = said.text.slice(said.all[from].from, said.all[to - 1].to).replace(/[\s,:，：、]+$/u, '').trim();
       found[gap] = gap === 'number' ? numberIn(said, from, to) : zh ? await script(value) : value;
     }
     return { words: await (zh ? script : String)(words.replace(/[\s?？]+$/u, '')), found };

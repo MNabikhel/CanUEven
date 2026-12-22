@@ -37,6 +37,15 @@ test('a sentence fits a line as a whole, with polite words, an end mark and trad
   ]) { const f = await whatFits(said, a, { script: same }); assert.ok(f, said); const { say, ...found } = f.found; assert.ok(say); assert.deepEqual(found, { ask: false, ...want }, said); assert.doesNotMatch(f.words, /[.?。？!]$/); }
   for (const no of ['I just watered the plants?', 'I took the wrong train, what now', 'I took the train. What now', 'I just moved to Berlin', 'Why I watered the plants', 'point for', '我刚浇了花吗', '我浇了花没有', 'I did many push-ups', 'I watered', '', 'I watered ' + 'x '.repeat(90)]) assert.equal(await whatFits(no, a), null, no);
 });
+test('a comma or colon before or inside a gap is a space, and "now" stays where something is moved to it', async () => {
+  const a = app({ en: ['note for my next meeting {text}', 'plan {text}', 'move {text}', 'I did {number} push-ups', 'point for {name}'], zh: ['记一下{text}'] });
+  for (const [said, gaps] of [
+    ['Note for my next meeting: ask about dates', { text: 'ask about dates' }], ['Plan email ten minutes, then the report', { text: 'email ten minutes, then the report' }], ['Plan, the report.', { text: 'the report' }],
+    ['I did: twenty push-ups', { number: 20 }], ['记一下：买牛奶、鸡蛋', { text: '买牛奶、鸡蛋' }], ['Move the call to now', { text: 'the call to now' }], ['Move it to right now.', { text: 'it to right now' }],
+    ['Plan the report now', { text: 'the report' }], ['Move the call, right now', { text: 'the call' }],
+  ]) { const f = await whatFits(said, a, { script: same }); assert.ok(f, said); const { say, ask, ...found } = f.found; assert.deepEqual(found, gaps, said); }
+  for (const no of ['Plan the report. Then the email', 'Plan the report; then the email', 'point for Anna, Ben and Cleo']) assert.equal(await whatFits(no, a), null, no);
+});
 test('a sentence as speech really writes it: fillers, "I\'ve", a left-out "I", marks, digits and words', async () => {
   const a = app({ en: ['I [just] (watered|fed|took|gave|saw) {text}', 'I promised {text}', { say: 'when did I last {text}', ask: true }, 'one point for {name}', 'I called {name}'], zh: ['我[刚](浇|喂)了{text}', { say: '我上次{text}是什么时候', ask: true }, '{name}得一分', '开始做{text}'] });
   for (const [said, words] of [
