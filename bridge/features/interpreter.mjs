@@ -26,7 +26,7 @@ const POINTS_BACK = new RegExp('^(?:(?:it|this|that|these|those|them|so)(?: agai
 /** { do: 'start', to } | { do: 'choose' } | { do: 'phrase', to, text } | null for an ordinary question.
  *  to: a language code, or '' for a language that is known by name but cannot be done. */
 export function interpreterRequest(text) {
-  const whole = String(text ?? '').slice(0, 1000).replace(/\s+/g, ' ').trim().replace(/[ .!。！]{1,20}$/u, '');
+  const whole = String(text ?? '').slice(0, 1000).replace(/\s+/g, ' ').replace(/([,.;:，。、；：])(?: ?\1)+/gu, '$1').trim().replace(/[ .!。！]{1,20}$/u, '');
   if (!whole || whole.length > 600) return null;
   return isChinese(whole) ? zhRequest(whole) : enRequest(whole);
 }

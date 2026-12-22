@@ -1,0 +1,99 @@
+// How people say things, for the features that recognise a request by its wording: numbers and
+// lengths of time in English and Chinese, and the polite words around a request.
+const LONGEST_ITEM = 80;                   // characters in one line
+
+// ---- numbers and times as people say them ---------------------------------------------
+const UNITS = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11,
+  twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19 };
+const TENS = { twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
+const WORD = `(?:${[...Object.keys(TENS)].join('|')})(?:[ -](?:one|two|three|four|five|six|seven|eight|nine))?|${Object.keys(UNITS).sort((a, b) => b.length - a.length).join('|')}`;
+const HUNDRED = `(?:(?:an?|${WORD})\\s+)?hundred(?:(?:\\s+and)?\\s+(?:${WORD}))?`;
+export const NUMBER = `(?:\\d+\\s+\\d/\\d|\\d/\\d|\\d*[½¼¾]|\\d+(?:[.,]\\d+)?|${HUNDRED}|${WORD}|an?|a couple of|a few)`;
+
+export function number(text) {
+  const s = String(text).toLowerCase().trim();
+  const part = s.match(/^(\d+)?\s*(?:(\d)\/(\d)|([½¼¾]))$/);                // "1 1/2", "½"
+  if (part) return Number(part[1] ?? 0) + (part[4] ? { '½': 0.5, '¼': 0.25, '¾': 0.75 }[part[4]] : part[2] / part[3]);
+  if (/^\d/.test(s)) return Number(s.replace(',', '.'));
+  const hundred = s.match(/^(?:(.+?)\s+)?hundred(?:(?:\s+and)?\s+(.+))?$/);
+  if (hundred) return (hundred[1] ? number(hundred[1]) : 1) * 100 + (hundred[2] ? number(hundred[2]) : 0);
+  if (s === 'a' || s === 'an') return 1;
+  if (s === 'a couple of') return 2;
+  if (s === 'a few') return 3;
+  const [tens, ones] = s.split(/[ -]/);
+  return tens in TENS ? TENS[tens] + (UNITS[ones] ?? 0) : UNITS[s] ?? NaN;
+}
+const DIGITS = { 零: 0, 〇: 0, 一: 1, 二: 2, 两: 2, 兩: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 };
+export function zhNumber(text) {
+  if (/^\d/.test(text)) return Number(text);
+  let total = 0, digit = 0;
+  for (const ch of text) {
+    if (ch === '百') { total += (digit || 1) * 100; digit = 0; }
+    else if (ch === '十') { total += (digit || 1) * 10; digit = 0; }
+    else digit = DIGITS[ch] ?? NaN;
+  }
+  return total + digit;
+}
+const PER = { h: 3600, m: 60, s: 1 };
+
+/** The first length of time in a sentence: { seconds, from, to } (its place), or null.
+ *  "5 minutes", "an hour and a half", "one hour twenty", "ninety seconds", "一个半小时". */
+export function lengthOfTime(text) {
+  const s = String(text ?? '');
+  const quarter = s.match(/\b(?:(three)[\s-]+quarters|(?:an?\s+)?quarter)[\s-]+(?:of\s+an?\s+)?hour\b/i) ?? s.match(/([一两兩三1-3])刻[钟鐘]/u);
+  if (quarter && !lengthOfTime(s.slice(0, quarter.index))) {
+    const many = /^[一两兩三1-3]$/u.test(quarter[1] ?? '') ? zhNumber(quarter[1]) : quarter[1] ? 3 : 1;
+    return { seconds: many * 900, from: quarter.index, to: quarter.index + quarter[0].length };
+  }
+  const zhPart = '(?:\\d+(?:\\.\\d+)?|[零〇一二两兩三四五六七八九十百]+)';
+  const zh = s.match(new RegExp(`(?:半个?小时|半個?小時|半个钟头|半個鐘頭|${zhPart}\\s*(?:个|個)?半?\\s*(?:小时|小時|钟头|鐘頭|分钟|分鐘|分半钟|分半鐘|分|秒钟|秒鐘|秒)(?:半)?)(?:\\s*(?:零|又)?\\s*${zhPart}\\s*(?:分钟|分鐘|分|秒钟|秒鐘|秒))*`));
+  if (zh) {
+    let seconds = 0;
+    for (const [part, n = '', half1 = '', unit = '', half2 = ''] of zh[0].matchAll(new RegExp(`半[个個]?(?:小时|小時|钟头|鐘頭)|(${zhPart})\\s*[个個]?(半)?\\s*(小时|小時|钟头|鐘頭|分钟|分鐘|分半钟|分半鐘|分|秒钟|秒鐘|秒)(半)?`, 'g'))) {
+      if (!n) { seconds += 1800; continue; }
+      const per = /[时時头頭]/.test(unit) ? 3600 : unit.startsWith('秒') ? 1 : 60;
+      seconds += zhNumber(n) * per + (half1 || half2 || unit.includes('半') ? per / 2 : 0);
+      void part;
+    }
+    return Number.isFinite(seconds) && seconds > 0 ? { seconds: Math.round(seconds), from: zh.index, to: zh.index + zh[0].length } : null;
+  }
+  const unit = '(hours?|hrs?|minutes?|mins?|seconds?|secs?)';
+  const half = s.match(/\b(?:a\s+)?half(?:\s+an?|-an)?[\s-]+(hour|minute)\b/i);
+  const first = s.match(new RegExp(`(?<![\\w.,/])(${NUMBER})(\\s+and a (?:half|quarter))?[\\s-]*${unit}\\b(\\s+and a (?:half|quarter)\\b)?`, 'i'));
+  if (half && (!first || half.index <= first.index)) {
+    return { seconds: half[1].toLowerCase() === 'hour' ? 1800 : 30, from: half.index, to: half.index + half[0].length };
+  }
+  if (!first) return null;
+  const of = (u) => PER[u[0].toLowerCase()];
+  let seconds = number(first[1]) * of(first[3]) + (first[2] || first[4] ? of(first[3]) / (/quarter/i.test(first[2] || first[4]) ? 4 : 2) : 0);
+  let to = first.index + first[0].length, last = of(first[3]);
+  for (;;) {                                                             // "... and twenty minutes", "one hour twenty"
+    const next = s.slice(to).match(new RegExp(`^(?:\\s*,)?\\s*(?:and\\s+)?(${NUMBER})[\\s-]*${unit}\\b`, 'i'));
+    if (next && of(next[2]) < last) { seconds += number(next[1]) * of(next[2]); last = of(next[2]); to += next[0].length; continue; }
+    const bare = last > 1 && s.slice(to).match(new RegExp(`^\\s+(\\d{1,2}|${WORD})(?=\\s*(?:$|[.,!?]|timer\\b|for\\b))`, 'i'));
+    if (bare) { seconds += number(bare[1]) * (last / 60); to += bare[0].length; }
+    break;
+  }
+  return Number.isFinite(seconds) && seconds > 0 ? { seconds: Math.round(seconds), from: first.index, to } : null;
+}
+
+// ---- around a request ------------------------------------------------------------------
+export const POLITE = /^(?:(?:hey|ok|okay|please|can you|could you|would you|will you|i want you to|i'd like you to|i want|i need|i'd like|let's)[\s,]+)*/i;
+export const ZH_POLITE = /^(?:请|請|麻烦|麻煩|帮我|幫我|给我|給我|帮忙|幫忙|你能|能不能|可以|可不可以|我要|我想)+\s*/u;
+export const tidy = (s) => String(s ?? '').replace(/\s+/g, ' ').replace(/^[\s,.:：，。;-]+|[\s,.:：，。!！?？;-]+$/gu, '').trim();
+export const short = (s, most = LONGEST_ITEM) => { const chars = [...tidy(s)]; return chars.length > most ? `${chars.slice(0, most - 3).join('').trimEnd()}...` : chars.join(''); };
+/** Without the polite words around it and the end mark. */
+export const bare = (text) => String(text ?? '').trim().replace(/[.!?。！？\s]+$/u, '').replace(POLITE, '').replace(/[\s,.!]+(?:please|now|for me|thanks|thank you)$/i, '').trim();
+// Traditional characters that requests are recognised by, as Simplified ones: one for one, so
+// that a place in the result is the same place in the sentence as it was said.
+const FROM = '計時器鐘鬧設置開關閉顯還剩個個給後間繼續複復專註緒練習陪著帶導驟驗麼樣麼麵們兩點數從頭來這裡裏幾';
+const TO = '计时器钟闹设置开关闭显还剩个个给后间继续复复专注绪练习陪着带导骤验么样么面们两点数从头来这里里几';
+const SIMPLE = new Map([...FROM].map((ch, i) => [ch, [...TO][i]]));
+export const simplified = (text) => [...String(text ?? '')].map((ch) => SIMPLE.get(ch) ?? ch).join('');
+/** A Chinese request in Simplified characters, without the polite words; cut(from, to) gives a piece as it was said. */
+export function bareZh(text) {
+  const whole = String(text ?? '').trim().replace(/[.!?。！？\s]+$/u, '');
+  const from = simplified(whole).match(ZH_POLITE)?.[0].length ?? 0;
+  const said = whole.slice(from).replace(/(?:吧|吗|嗎|好吗|好嗎|谢谢|謝謝|一下)$/u, '').replace(/[\s，,]+$/u, '');
+  return { s: simplified(said), said };
+}

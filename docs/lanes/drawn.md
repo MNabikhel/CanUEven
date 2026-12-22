@@ -44,6 +44,11 @@ glasses that take no pictures. Ready to use: `bigTime("4:59", { top, bottom, wor
 breathing or progress). `glasses/display.js` sends only the pieces that changed. The page's `draw()` keeps its one
 queue and calls it for a screen that has pictures; ordinary text afterwards gets its own page again.
 
+**Screens of apps** (`g.draw`, APPS.md): `painted(shapes, { words, bottom })` in `glasses/draw.js` turns a list
+of shapes into such a screen: `screen()` of the tool that shows apps answers it, and nothing else is needed.
+`paint.js` paints it once, the glasses get it in four pieces, and a piece that did not change is not sent
+again. `bottom` is a text of the glasses under the picture, which is then 256 dots high.
+
 ## What images can do
 
 | | Measured in simulator 0.9.5 | Even's documentation |
@@ -64,6 +69,8 @@ queue and calls it for a screen that has pictures; ordinary text afterwards gets
   there is no speaker: a metronome would keep bad time.
 - **The strokes are a file in the repository (1.4 MB), not a package.** The package holds 9,580
   files, which is slow to install on Windows.
+- One timer has the drawn digits; the digits made of text (lane "steps") are for glasses that take no
+  pictures. Several timers, and a timer that rings, stay text.
 - Digits, bars and strokes are drawn by code, not with the phone's fonts: the same on every phone.
 - Glasses that do not take a picture get the same screen in words, and pictures again after a minute.
 - A comparison is drawn only for things that are measured in the world (calories, height,

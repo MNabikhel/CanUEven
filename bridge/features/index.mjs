@@ -29,6 +29,9 @@
 //
 // ctx, made by server.mjs for each request:
 //   text, zh, lang    the question; is it Chinese; 'en', 'zh' or 'zh-Hant'
+//   tools             true when the screen that asked can open a tool (the phone page), not only show text
+//   about             what is on the glasses while the question is asked, when a tool said so (about() in
+//                     glasses/index.js): { kind, ... }, or null. It comes from the page: only words for the model
 //   zone              the time zone the phone says it is in ("Europe/Berlin"), or ''. Not checked
 //   typed             true when it was typed, false when it was spoken
 //   cfg               the settings now (cfg.provider.cloud, cfg.workIq, cfg.chinese ...)
@@ -56,6 +59,7 @@ import touch from './touch.mjs';
 import basics from './basics.mjs';
 import drawn from './drawn.mjs';
 import captions from './captions.mjs';
+import steps, { aboutStep } from './steps.mjs';
 import stage from './stage.mjs';
 import practice from './practice.mjs';
 import cards from './cards.mjs';
@@ -67,6 +71,7 @@ import photo from './photo.mjs';
 
 export const FEATURES = [
   touch,
+  steps,
   basics,
   drawn,
   captions,
@@ -77,6 +82,7 @@ export const FEATURES = [
   interpreter,
   papers,                                  // before kept: "in my papers" names the papers
   kept,                                    // after the others: a question about something kept is one only when nothing else wants it
+  aboutStep,                               // after all of them: whatever else is asked while a step is on the display
   photo,                                   // it says last: true, with a picture held it wants every question
 ];
 

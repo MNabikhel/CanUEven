@@ -31,7 +31,7 @@ function pageScript() {
   assert.equal(scripts.length, 1, 'app.html should have one <script type="module">');
   let src = scripts[0][1];
   src = replaceOnce(src, "from './sdk.js'", `from ${JSON.stringify(pathToFileURL(sdkFile).href)}`);
-  for (const file of ['index.js', 'card.js', 'display.js']) src = replaceOnce(src, `from './glasses/${file}'`, `from ${JSON.stringify(pathToFileURL(path.join(here, '..', 'glasses', file)).href)}`);
+  for (const file of ['index.js', 'card.js', 'display.js', 'blocks.js']) src = replaceOnce(src, `from './glasses/${file}'`, `from ${JSON.stringify(pathToFileURL(path.join(here, '..', 'glasses', file)).href)}`);
   // the 30 seconds the microphone may stay on, shortened by the scenario that waits for it
   src = replaceOnce(src, 'const MAX_LISTEN_MS = 30000', 'const MAX_LISTEN_MS = globalThis.testListenMs');
   // how often the page asks again until the computer is ready, shortened in the same way
@@ -96,7 +96,7 @@ const built = () => ({
 globalThis.document = {
   readyState: 'complete', title: '', addEventListener() {}, createElement: built, head: built(), body: built(), activeElement: null,
   getElementById: (id) => (els[id] ??= {
-    textContent: '', className: '', hidden: false, attributes: {},
+    textContent: '', className: '', hidden: false, attributes: {}, style: {},
     setAttribute(name, value) { this.attributes[name] = String(value); },
     removeAttribute(name) { delete this.attributes[name]; },
   }),
@@ -1439,8 +1439,8 @@ test('glasses: a timer that is up does not draw over the microphone, and gives b
     const lens = () => document.getElementById('lens').textContent;       // the words of what is on the display
     await page.until('ready', () => page.drawn().some((t) => t.includes('Tap to talk')));
     await askText('set a timer for two seconds');
-    await page.until('the timer', () => /tea[\s\S]*0:0/.test(lens()));
-    page.doubleTap(); await page.until('the timer runs on', () => lens().startsWith('Timer: 0:0'));
+    await page.until('the timer', () => /^Tea[\s\S]*█/.test(lens()));
+    page.doubleTap(); await page.until('the timer runs on', () => lens().startsWith('Tea: up at '));
     page.tap(); await page.until('listening', () => lens().startsWith('Listening'));
     await page.wait(2500);
     if (!lens().startsWith('Listening')) throw new Error('the timer drew over the microphone');
@@ -1466,7 +1466,7 @@ test('glasses: a timer is drawn in large digits, only what changes is sent again
   assert.equal(picture.textObject.filter((t) => t.isEventCapture === 1).length, 1);
   assert.equal(picture.textObject[0].containerName, 'main', 'the taps and swipes still arrive');
   assert.equal(plain.imageObject, undefined);
-  assert.match(plain.textObject.find((t) => t.containerName === 'main').content, /^Timer: 0:/);
+  assert.match(plain.textObject.find((t) => t.containerName === 'main').content, /^Tea: up at /);
   const sent = r.calls.filter((c) => c.method === 'updateImageRawData').map((c) => c.data.containerName);
   assert.deepEqual(sent.slice(0, 3), ['image1', 'image2', 'image2'], 'the minute is not sent again');
 });
@@ -1490,7 +1490,19 @@ test('glasses that do not take pictures show the same thing in words', async () 
     await askText('set a timer for five minutes');
     await page.until('the words', () => page.calls('rebuildPageContainer').length === 2);
   } });
-  assert.match(r.calls.filter((c) => c.method === 'rebuildPageContainer')[1].data.textObject[0].content, /tea[\s\S]*5:00/);
+  assert.match(r.calls.filter((c) => c.method === 'rebuildPageContainer')[1].data.textObject[0].content, /^Tea[\s\S]*█/);
+});
+
+test('glasses: a timer that rang over the first screen gives back one that is true now', async () => {
+  await runPage({ tool: { kind: 'timer', do: 'start', seconds: 2, label: 'tea', lang: 'en' }, steps: async (page) => {
+    await page.until('ready', () => page.drawn().some((t) => t.includes('Tap to talk')));
+    await askText('set a timer for two seconds');
+    await page.until('the timer', () => /█/.test(document.getElementById('lens').textContent));
+    page.doubleTap(); await page.until('the timer runs on', () => page.drawn().at(-1).startsWith('Tea: up at '));
+    await page.until('the timer rings', () => page.drawn().at(-1).includes("Time's up!"));
+    page.tap(); await page.until('the first screen', () => page.drawn().at(-1).includes('Tap to talk'));
+    if (page.drawn().at(-1).includes('Tea')) throw new Error('it still says that the timer runs');
+  } });
 });
 
 // a tool that listens: a talk (glasses/stage.js), with the stand-in's answer to a piece of its sound

@@ -26,6 +26,22 @@ export const SAYINGS = [
     },
   },
   {
+    id: 'steps', by: 'steps',
+    words: {
+      en: { title: 'Do something step by step', about: 'One step at a time. Swipe to move, tap to ask about the step. The AI writes them and can be wrong.', say: ['Walk me through changing a tyre', 'How do I make pancakes, step by step'] },
+      zh: { title: '一步一步来', about: '一次一步。滑动前后移动，点一下就这一步提问。步骤由 AI 编写，可能有错。', say: ['一步一步教我换轮胎'] },
+      'zh-Hant': { title: '一步一步來', about: '一次一步。滑動前後移動，點一下就這一步提問。步驟由 AI 編寫，可能有錯。', say: ['一步一步教我換輪胎'] },
+    },
+  },
+  {
+    id: 'focus', by: 'steps',
+    words: {
+      en: { title: 'Focus, or breathe', about: 'Work and rest take turns, 25 and 5 minutes. Or breathe with a hill that rises and sinks.', say: ['Start a focus session', 'Start a breathing exercise'] },
+      zh: { title: '专注，或者呼吸', about: '专注 25 分钟，休息 5 分钟，轮流进行。或者跟着起伏的小山呼吸。', say: ['开始专注', '开始呼吸练习'] },
+      'zh-Hant': { title: '專注，或者呼吸', about: '專注 25 分鐘，休息 5 分鐘，輪流進行。或者跟著起伏的小山呼吸。', say: ['開始專注', '開始呼吸練習'] },
+    },
+  },
+  {
     id: 'list', by: 'basics',
     words: {
       en: { title: 'Tick off a list', about: 'Name the things yourself, or let the AI write the list.', say: ['Make a packing list for a weekend at the beach', 'Shopping list with milk, eggs and bread', 'Add butter to the list'] },

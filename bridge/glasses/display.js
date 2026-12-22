@@ -89,7 +89,7 @@ export function makePictures({ bridge, page, longestMs = 6000, restMs = 60000 })
 }
 
 /** The same screen on the phone, on a canvas of the display's own size. */
-export function mirror(canvas, screen) {
+export function mirrorDrawn(canvas, screen) {
   const pen = canvas.getContext?.('2d');
   if (!pen) return;
   canvas.width = 576; canvas.height = 288;
