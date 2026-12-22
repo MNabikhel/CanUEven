@@ -77,6 +77,15 @@ export function photoRequest(text) {
   return LOOK_AT.test(s) || ZH_LOOK_AT.test(s) ? 'look' : '';
 }
 
+/** "Forget it", said now: 'done' (the picture is forgotten), 'other' (something this cannot forget, while a picture is held), or ''.
+ *  Also for a sentence said with a step on the display (steps.mjs): the model would only say that it did. */
+export function forgetsNow(text) {
+  if (photoRequest(text) === 'done') return 'done';
+  const s = plain(text);
+  if (!held) return '';
+  return OTHER_THING.test(s) || ZH_OTHER_THING.test(s) ? 'other' : DONE_HELD.test(s) || ZH_DONE_HELD.test(s) ? 'done' : '';
+}
+
 const THING = '(?:pictures?|photos?|photographs?|images?|menus?|signs?|labels?|letters?|pages?|receipts?|notices?|tickets?|posters?|dish(?:es)?|lines?|bills?|recipes?)';
 const NO_VERB = "(?!(?:is|are|was|were|has|had|have|will|can|does|did|needs?|costs?)(?:n't)?\\b)[\\w'-]+";      // "this lunch menu", not "that is my ticket"
 const pointing = (thing) => new RegExp(`^(?:(?:the|all|everything|what|what's|what is)(?: ${NO_VERB}){0,3} (?:of|on|in|from) )?(the|this|that|these|those)(?: (?:whole|entire|first|second|third|last|next|top|bottom))?(?: ${NO_VERB})? ${thing}(?: here| (?:for|to) me)*$`, 'i');
@@ -249,10 +258,9 @@ export default {
   last: true,                              // with a picture held it wants every question, so the others are asked first
   forget,
   match(text) {
-    const what = photoRequest(text);
-    if (what === 'done' || what === 'take') return { do: what };
-    if (held && (OTHER_THING.test(plain(text)) || ZH_OTHER_THING.test(plain(text)))) return { do: 'other' };
-    if (held) return { do: DONE_HELD.test(plain(text)) || ZH_DONE_HELD.test(plain(text)) ? 'done' : 'ask' };
+    const what = photoRequest(text), gone = forgetsNow(text);
+    if (gone || what === 'take') return { do: gone || what };
+    if (held) return { do: 'ask' };
     return what ? { do: 'take' } : null;
   },
   async run(asked, ctx) {

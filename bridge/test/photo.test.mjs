@@ -429,12 +429,14 @@ test('bridge: "forget the picture" does that with a step on the display, too', a
   const onStep = async (text) => (await fetch(b.url('ask-text'), { method: 'POST', body: JSON.stringify({ text }), headers: { 'Content-Type': 'application/json',
     'X-Tools': Buffer.from(JSON.stringify({ about: { kind: 'steps', title: 'Tyre', steps: ['Park.', 'Lift.'], at: 1 } })).toString('base64') } })).json();
   lm.pieces = ['Okay, I have forgotten the picture.'];
-  for (const text of ['Forget the picture', '忘掉这张图片']) {
+  for (const text of ['Forget the picture', '忘掉这张图片', 'Forget it', 'forget about it', "I'm done with it", 'no more pictures', 'Forget the big joke.', '忘掉它', '忘了吧。']) {
     await b.send(); const got = await onStep(text);
     assert.deepEqual([got.tool.kind, got.tool.do, (await b.call('GET', 'do/photo')).json.id], ['photo', 'gone', 0], text);
   }
   assert.match((await onStep('Take a picture')).reply, /no camera/);
-  await b.send(); assert.equal((await onStep('How do I lift it?')).tool.kind, 'steps', 'a question is about the step'); await b.ask('forget the picture');
+  await b.send(); assert.equal((await onStep('How do I lift it?')).tool.kind, 'steps', 'a question is about the step');
+  assert.match((await onStep('Forget the password')).reply, /was not forgotten/); assert.notEqual((await b.call('GET', 'do/photo')).json.id, 0, 'something else was meant');
+  assert.notEqual((await onStep('Forget the steps')).tool?.kind, 'photo'); assert.notEqual((await b.call('GET', 'do/photo')).json.id, 0, 'the steps were meant'); await b.ask('forget the picture');
 });
 test('bridge: "tell me more" about a picture looks at it again, and every version says that it can be misread', async () => {
   const again = async (how, turn) => (await b.call('POST', 'ask-again?stream=live', { how, turn })).text.trim().split('\n').map((l) => JSON.parse(l)).at(-1);

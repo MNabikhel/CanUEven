@@ -75,6 +75,15 @@ test('a reminder is a timer in whatever order it is said, and a time of day is a
     const got = await basics.run(basics.match(said), { zh, text: said }); assert.equal(got.tool, undefined); assert.match(got.reply, zh ? /没有闹钟/ : /no alarm clock/);
   }
   for (const said of ['in 20 minutes what can I cook', 'remind me what happened at 5 pm', 'How long is a pasta timer eight minutes', 'I sleep in 20 minutes', 'why does the egg timer say 5 minutes', '他叫我十分钟后来', '三点提醒了我什么']) assert.equal(timerRequest(said), null, said);
+  // a verb before "timer" is not its name, and the time cannot be set or made less this way
+  for (const verb of ['Increase the timer to', 'Reduce the timer', 'Decrease timer', 'Shorten timer', 'Lower the timer', 'Change timer', 'Adjust pasta timer', 'Snooze timer', 'Skip timer', 'Advance timer', 'Continue timer', 'Turn timer', 'Get timer', 'Move timer', 'Boil the timer']) assert.equal(timerRequest(`${verb} five minutes`), null, verb);
+  for (const [said, more] of [['Increase timer five minutes', {}], ['increase the timer by five minutes', {}], ['Increase pasta timer five minutes', { name: 'pasta' }], ['Lengthen the pasta timer by five minutes', { name: 'pasta' }], ['Prolong the timer five minutes', {}]]) assert.deepEqual(timerRequest(said), T('add', { seconds: 300, ...more }), said);
+  // only the unit was left out: not a time of day
+  for (const said of ['Set a timer for 5', 'Set a timer for ten', 'start a timer for one', 'set a timer for 45', 'set a timer for twenty', 'set a timer to 5']) assert.equal(timerRequest(said), null, said);
+  for (const said of ['Set a timer for 5 pm', "set a timer for ten o'clock", 'set a timer for half past five', 'set a timer for noon', 'set a timer for 7:30', 'Set an alarm for 5', 'set an alarm for ten']) assert.deepEqual(timerRequest(said), T('clock'), said);
+  // 一点 is also "a bit", 三点 "three points", and a question about a time is not a request
+  for (const said of ['提醒我一点事情', '提醒我一點事情', '提醒我一点小事', '提醒我一点', '一点叫我生气的事', '十点叫我起床的人是谁', '七点叫我的人是誰', '一点提醒我都没有', '提醒我三点注意事项', '提醒我两点建议', '提醒我一点一滴']) assert.equal(timerRequest(said), null, said);
+  for (const said of ['提醒我一点钟开会', '提醒我下午一点开会', '提醒我一点开会', '提醒我一點開會', '提醒我一点半吃药', '提醒我在一点打电话', '一点提醒我关火', '一点叫我起床', '提醒我十一点睡觉', '叫我七点起床', '三点提醒我给妈妈打电话', '七点提醒我拿我的药']) assert.deepEqual(timerRequest(said), T('clock'), said);
   for (const [said, more] of [['forget the timer', {}], ['forget my pasta timer', { name: 'pasta' }], ['忘掉计时器', {}], ['忘掉煮面的计时器', { name: '煮面' }], ['忘了那个计时器', {}]]) assert.deepEqual(timerRequest(said), T('stop', more), said);
   for (const said of ['忘了设计时器', 'forget what I said about the timer', '忘掉关于计时器']) assert.equal(timerRequest(said), null, said);
 });
@@ -499,11 +508,29 @@ test('a misheard timer: the right one takes its place, and "that is not what I s
     assert.deepEqual([tool.do, tool.seconds, tool.instead], ['start', 3000, [{ seconds: 900, label: '' }]], right);
     const { tool: other } = await ask('set a timer for five minutes', null); assert.equal(other.instead, undefined, 'a second timer is one of its own');
   }
-  await ask('Set a timer for 13 minutes for the pasta', null);
-  const no = await ask("That's not what I said", null);
-  assert.deepEqual([no.tool.kind, no.tool.do, no.tool.name], ['timer', 'stop', 'pasta']); assert.match(no.reply, /say it again/);
-  assert.equal((await ask("That's not what I said", null)).tool, undefined, 'only once');
+  for (const [text, instead] of [['Set a timer for 13 minutes for the pasta', [{ seconds: 780, label: 'pasta' }]], ['set a timer for five minutes for the eggs and ten minutes for the pasta', [{ seconds: 300, label: 'eggs' }, { seconds: 600, label: 'pasta' }]]]) {
+    const g = setUp(); g.tools.take(timer(1200, 'tea'));
+    g.tools.take((await ask(text, null)).tool); g.tools.away();
+    const no = await ask("That's not what I said", null), drawn = g.drawn.length;
+    assert.deepEqual([no.tool.kind, no.tool.do, no.tool.instead], ['timer', 'stop', instead]); assert.match(no.reply, /say it again/);
+    assert.equal(g.tools.take(no.tool), false, 'the page shows the reply itself'); assert.equal(g.drawn.length, drawn, 'nothing is drawn over it');
+    g.tools.take({ kind: 'timer', do: 'show', lang: 'en' }); assert.match(g.said.at(-1), /^Tea: 20:00$/, 'only what was there before runs on');
+    assert.equal((await ask("That's not what I said", null)).tool, undefined, 'only once');
+  }
   await ask('show my timers', null); assert.equal((await ask("That's not what I said", null)).tool, undefined, 'nothing was started');
+});
+
+test('a misheard timer is taken away exactly, whatever else runs', () => {
+  const g = setUp(), list = () => { g.tools.take({ kind: 'timer', do: 'show', lang: 'en' }); return g.said.at(-1); }, wrong = (...instead) => g.tools.take({ kind: 'timer', do: 'stop', instead, lang: 'en' });
+  g.tools.take(timer(300, 'pasta')); g.tools.take(timer(300)); g.pass(5);
+  assert.equal(wrong({ seconds: 300, label: '' }), false); assert.equal(list(), 'Pasta: 4:55', 'one of the same length, with a name, stays');
+  // two that look the same: the newer one, also with a minute more on it
+  g.tools.take(timer(300, 'pasta')); g.tools.up(); wrong({ seconds: 300, label: 'pasta' }); assert.equal(list(), 'Pasta: 4:55');
+  // a correction puts the right one in its place, also when there is no room for one more
+  for (let i = 0; i < 7; i++) g.tools.take(timer(900)); g.tools.take({ ...timer(3000), instead: [{ seconds: 900, label: '' }] });
+  assert.equal(list().split('\n').length, 8); assert.match(list(), /50:00/);
+  // the ninth was never started, so an older one like it is not what was misheard
+  g.tools.take(timer(900)); assert.match(g.screen, /is the most/); wrong({ seconds: 900, label: '' }); assert.equal(list().split('\n').length, 8);
 });
 
 test('what is over is said to be over, not sent to the model', async () => {

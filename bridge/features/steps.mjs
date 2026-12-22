@@ -7,7 +7,7 @@
 // a step is on the display comes with that step (ctx.about) and is answered about it; that part,
 // aboutStep, is the last feature in features/index.mjs, so that "set a timer" still sets a timer.
 import { touchRequest } from './touch.mjs';
-import { photoRequest } from './photo.mjs';
+import { photoRequest, forgetsNow } from './photo.mjs';
 import { spokenAgain } from '../answers.mjs';
 import { randomUUID } from 'node:crypto';
 import { isChinese, tidyForGlasses } from '../lib.mjs';
@@ -340,6 +340,7 @@ export const aboutStep = {
     if (!onStep(ctx.about)) return null;
     if (['done', 'take'].includes(photoRequest(text))) return null;        // "forget the picture" does that; the model would only say so
     const asked = duringSteps(text);
+    if (asked.do === 'ask' && forgetsNow(text)) return null;               // "forget it", with a picture held
     return asked.do === 'ask' && asWork(text, ctx) ? null : asked;
   },
   async run(asked, ctx) {

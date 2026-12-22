@@ -1395,8 +1395,9 @@ async function api(req, res, route, query) {
         aside = true;
         const reply = await inChosenScript(isChinese(text) ? '好的，请再说一遍。' : 'Sorry. Please say it again.', cfg.chinese);
         log(`${route === 'ask-text' ? 'typed' : how} -> misheard`);
-        const one = started?.length === 1 && started[0], wrong = one ? { tool: { kind: 'timer', do: 'stop', ...(one.label ? { name: one.label } : { length: one.seconds }), lang: featureContext({ text }).lang } } : {};
-        return finish({ heard: text, reply, ...(page ? { forget: true, lang: about(text).lang } : {}), ...(tools.tools ? wrong : {}) });
+        // the page takes them away without a word and shows the reply (glasses/timer.js)
+        const wrong = started && tools.tools ? { tool: { kind: 'timer', do: 'stop', instead: started, lang: featureContext({ text }).lang } } : {};
+        return finish({ heard: text, reply, ...(page ? { forget: true, lang: about(text).lang } : {}), ...wrong });
       }
       if (said && said !== 'new' && !(Date.now() - lastUsed <= cfg.forgetAfterMs && history.length) && !pictureHeld()) {   // "shorter", with no answer to shorten
         log(`${route === 'ask-text' ? 'typed' : how} -> ${said}: no answer yet`);
