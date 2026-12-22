@@ -1,0 +1,320 @@
+// "Write a reply to Priya: yes, but only from March." and "Put that on my computer." A text that waits
+// on this computer until the person copies it there. CanUEven sends it to nobody and opens no program
+// for mail: it is copied by hand from the card "From your glasses" on Home (panel/desk.js).
+//
+// Three ways in: a short text the model writes from the person's words and only from them (read on the
+// glasses first, put on the computer by a tap), the answer that is there, and the person's own words.
+// What a sentence means is worked out in desk-said.mjs, without a model.
+//
+// In memory only: never in a file, the log or an error's message. A text goes when it is copied, with
+// "forget everything" and when CanUEven closes. Only this computer's own screen gets the texts (pc,
+// below, asked for with POST so that a page of another website is turned away, see fromOwnScreen in
+// server.mjs). No text that waits here is ever given to a model or a service: "shorter" and
+// "friendlier" work on a draft, and a draft is made of the person's own words alone.
+import crypto from 'node:crypto';
+import { isChinese } from '../lib.mjs';
+import { connectorsFor } from '../connectors/index.mjs';
+import { deskRequest, draftChange } from './desk-said.mjs';
+
+export const MOST = 5;                     // texts that wait at the same time
+export const LONGEST = 3000;               // characters in one
+const LONGEST_DRAFT = 1200;                // characters of a text the model wrote
+export const BACK_MS = 20000;              // how long a copied text can be put back
+const WAITS_MS = 10 * 60000;               // how long a draft waits for its tap
+const MOST_DRAFTS = 10;
+
+// ---- what is held -------------------------------------------------------------------------
+let texts = [];                            // [{ id, at, text, kind: 'draft' | 'own' | 'answer', to, from }], the newest last
+const copied = new Map();                  // id -> { item, timer }: just copied, for "Put it back"
+const drafts = new Map();                  // id -> { words, form, to, in, tone, text, lang, until }: read on the glasses, or waiting for what it should say
+let seen = null;                           // the last answer that is not in the conversation: { text, from } or { draft: id }
+let era = 0;                               // counts what was forgotten: a text still being written then is thrown away
+let sweeping = null, latest = 0;
+const newId = () => crypto.randomBytes(8).toString('hex');
+const has = (id) => texts.some((t) => t.id === id);
+function sweep() {
+  for (const [id, d] of drafts) if (d.until <= Date.now()) drafts.delete(id);
+  while (drafts.size > MOST_DRAFTS) drafts.delete(drafts.keys().next().value);
+  clearTimeout(sweeping); sweeping = null;
+  if (drafts.size) { sweeping = setTimeout(sweep, WAITS_MS / 10); sweeping.unref?.(); }
+}
+const draftOf = (id) => { const d = drafts.get(String(id ?? '')); return d && d.until > Date.now() ? d : null; };
+function hold(id, draft) { drafts.delete(id); drafts.set(id, { ...draft, until: Date.now() + WAITS_MS }); sweep(); return id; }
+/** Puts a text on the computer: '' when it is there, or why not ('full', 'long'). The same tap sent twice does it once,
+ *  and a draft that was changed takes its own old place. */
+function put(item) {
+  if (item.text.length > LONGEST) return 'long';
+  const there = texts.find((t) => t.id === item.id);
+  if (there) { there.text = item.text; return ''; }                         // the draft was made shorter since: the words the wearer reads now
+  if (texts.length >= MOST) return 'full';
+  latest = Math.max(Date.now(), latest + 1);                               // two in the same moment still have an order
+  texts.push({ at: latest, to: '', from: '', ...item });
+  return '';
+}
+function dropCopied(id) { clearTimeout(copied.get(id)?.timer); copied.delete(id); }
+
+/** server.mjs tells what a feature has just answered, for "put that on my computer"; null when nothing can be meant by "that". */
+export function deskSaw(answered, ctx) {
+  seen = null;
+  const { feature, asked, reply, tool } = answered ?? {};
+  if (!feature) return;
+  if (feature === 'desk') { seen = tool?.do === 'draft' ? { draft: tool.id } : ctx.before; return; }                                 // "put that" again, after "5 texts wait already", is still about the same
+  if (!reply || (tool && !['list', 'papers'].includes(tool.kind))) return;                    // "Do this?", a timer, an app: not an answer
+  let from = '';
+  if (feature === 'connect') {
+    from = 'connected';
+    try { from = connectorsFor(ctx.folder).list().find((c) => c.id === asked?.id)?.name || from; } catch { /* its file cannot be read: the mark stays */ }
+  }
+  seen = { text: tool?.kind === 'list' && tool.items ? [tool.title, ...tool.items.map((i) => `- ${i}`)].filter(Boolean).join('\n') : reply, from };
+}
+/** What was there before this question, once: whatever is answered now takes its place. */
+export function deskBefore() { const was = seen; seen = null; return was; }
+/** Is a draft on the display, which "shorter" is then about? */
+export const onDraft = (about) => about?.kind === 'desk' && about.step === 'draft' && Boolean(draftOf(about.id)?.text);
+
+// ---- the words the model gets -----------------------------------------------------------------
+const FORMS = { reply: ['a reply', '回复'], message: ['a message', '消息'], text: ['a text message', '短信'], email: ['an email', '邮件'], note: ['a note', '便条'] };
+const RULES = {
+  en: 'You write short messages for a person, in that person\'s own voice: first person, plain everyday words, the tone in which they speak. '
+    + 'Say what they told you to say and nothing else. Use only what stands in their words: no reasons, names, dates, times, numbers, places, promises or apologies that they did not give. '
+    + 'If they gave little, write little. 1 to 4 short sentences. No subject line, no signature, no placeholders in brackets, no markdown, no explanation. Reply with the message only.',
+  zh: '你替一个人写简短的信息，用他自己的口吻：第一人称，日常的话，和他说话的语气一样。只写他让你说的内容，不加别的。'
+    + '只用他话里有的内容：他没有说的理由、名字、日期、时间、数字、地点、承诺和道歉，一律不写。他说得少，你就写得少。一到四句短句。不要标题、署名、括号里的占位词和说明。只回复信息本身。',
+};
+const TONES = { friendly: [' Make it warm and friendly.', '语气要亲切友好。'], formal: [' Make it polite and formal.', '语气要礼貌、正式。'], short: [' One short sentence.', '只写一句短话。'] };
+const CHANGES = {
+  en: { shorter: 'Make this message shorter: at most half as long. Keep what it says.', friendlier: 'Make this message warmer and friendlier. Say nothing new.', formal: 'Make this message more polite and formal. Say nothing new.',
+    english: 'Write this message in English. Say nothing new.', mandarin: '用中文写这条信息，不要加新的内容。', words: 'Change this message as the person asks. Keep everything else.' },
+  zh: { shorter: '把这条信息缩短到最多一半，意思不变。', friendlier: '把这条信息写得更亲切友好，不要加新的内容。', formal: '把这条信息写得更礼貌、正式，不要加新的内容。',
+    english: 'Write this message in English. Say nothing new.', mandarin: '用中文写这条信息，不要加新的内容。', words: '按这个人的要求修改这条信息，其他不变。' },
+};
+/** What the model is asked for a new draft. */
+export function askDraft({ form = 'message', to = '', words, tone = '', in: language = '' }) {
+  const zh = language ? language === 'zh' : isChinese(words), [en, cn] = FORMS[form] ?? FORMS.message, [warm, cnWarm] = TONES[tone] ?? ['', ''];
+  return { system: RULES[zh ? 'zh' : 'en'], want: zh ? `写一条${cn}${to ? `，给：${to}` : ''}。${cnWarm}\n这个人说要写的内容：${words}\n\n用中文写。` : `Write ${en}${to ? ` to ${to}` : ''}.${warm}\nWhat the person wants to say: ${words}\n\nWrite it in English.` };
+}
+/** What the model is asked to change a draft: how: 'shorter', 'friendlier', 'formal', 'english', 'mandarin' or 'words' (with what the person said). */
+export function askChange({ how, said = '', draft }) {
+  const zh = how === 'mandarin' || (how !== 'english' && isChinese(draft.text)), w = CHANGES[zh ? 'zh' : 'en'];
+  return { system: RULES[zh ? 'zh' : 'en'], want: zh ? `${w[how]}\n${said ? `他的要求：${said}\n` : ''}\n他原来说的：${draft.words}\n\n信息：\n${draft.text}` : `${w[how]}\n${said ? `What they ask: ${said}\n` : ''}\nWhat the person first said: ${draft.words}\n\nThe message:\n${draft.text}` };
+}
+/** The message out of the model's reply: without "Here is the message:", quotes around all of it, a subject line or "[Your name]". */
+export function readDraft(reply) {
+  let s = String(reply ?? '').replace(/\r/g, '').replace(/\*\*|__|^#+ /gm, '').trim();
+  s = s.replace(/^(?:(?:sure|certainly|of course|okay|ok|好的|当然|當然)[!,.，。！]?\s*)?(?:here(?:'s|’s| is| are)\b[^\n:]{0,40}\b(?:message|reply|response|draft|text|email|note|version)\b[^\n:]{0,40}:|(?:这是|這是|以下是)[^\n：:]{0,20}(?:回复|回覆|信息|訊息|消息|邮件|郵件|短信|便条|草稿|版本)[^\n：:]{0,10}[：:])\s*/i, '');
+  s = s.replace(/^(?:subject|re|betreff|主题|主題)\s*[:：][^\n]*\n+/i, '').replace(/^(?:message|reply|email|回复|回覆|信息|訊息)\s*[:：]\s*/i, '');
+  s = s.split('\n').filter((l) => !/^\s*[[(（【](?:your|my|name|insert|你的|您的|署名|姓名)[^\])）】]*[\])）】]\s*[.,，。]?\s*$/i.test(l)).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  s = s.replace(/\n+(?:best|kind|warm)?\s*(?:regards|wishes|sincerely|cheers|thanks)?,?$/i, (m) => (/regards|wishes|sincerely/i.test(m) ? '' : m)).trim();
+  const quoted = s.match(/^["“「『]([^"“”「」『』]+)["”」』]$/u);
+  return (quoted ? quoted[1] : s).trim();
+}
+const DAYS = 'monday tuesday wednesday thursday friday saturday sunday'.split(' '), MONTHS = 'january february march april may june july august september october november december'.split(' ');
+const ONES = 'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty'.split(' ');
+const TENS = { twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 }, NEAR = { today: '今天', tonight: '今晚', tomorrow: '明天', yesterday: '昨天' }, ZH = '零一二三四五六七八九';
+const DIGITS = '[零一二两兩三四五六七八九十百]+', FACTS = new RegExp(`(\\d{1,2})[:：](\\d{2})|(?:星期|礼拜|禮拜|周|週)([一二三四五六日天])|(\\d+|${DIGITS})(月|号|號|日|点|點)|(今天|今晚|明天|后天|後天|昨天)|(\\d+(?:,\\d{3})+|\\d+(?:\\.\\d+)?)`
+  + `|\\b(?:(${DAYS.join('|')})s?|(${MONTHS.join('|')})|(today|tonight|tomorrow|yesterday)|((?:${Object.keys(TENS).join('|')})(?:[- ](?:${ONES.slice(1, 10).join('|')}))?|${ONES.join('|')}))\\b|(${DIGITS})`, 'giu');
+/** 二十三 -> 23 */
+function zhNumber(t) {
+  if (/^\d+$/.test(t)) return Number(t);
+  let all = 0, one = 0;
+  for (const c of t.replace(/[两兩]/gu, '二')) { if (c === '百' || c === '十') { all += (one || 1) * (c === '百' ? 100 : 10); one = 0; } else one = ZH.indexOf(c); }
+  return all + one;
+}
+const enNumber = (t) => { const [a, b] = t.toLowerCase().split(/[- ]/); return (TENS[a] ?? ONES.indexOf(a)) + (b ? ONES.indexOf(b) : 0); };
+/** The facts in a text, the same in both languages: [{ shown, is: ['day 1'] }]. sure: false for a word that is often none ("one", 一). */
+function factsIn(text) {
+  const all = [];
+  for (const m of String(text).matchAll(FACTS)) {
+    const [shown, hour, minute, zhDay, zhCount, unit, zhNear, number, day, month, near, word, zhWord] = m, put = (is, sure = true) => all.push({ shown, is, sure });
+    if (hour) put([`number ${Number(hour)}`, ...(Number(minute) ? [`minute ${Number(minute)}`] : [])]);
+    else if (zhDay) put([`day ${Math.min(6, '一二三四五六日天'.indexOf(zhDay))}`]);
+    else if (zhCount) put([`${unit === '月' ? 'month' : 'number'} ${zhNumber(zhCount)}`], !/^一[点點日]$/u.test(shown) || /[午上晨]$/u.test(text.slice(0, m.index)));      // 早一点 is not one o'clock
+    else if (zhNear) put([`near ${zhNear.replace('後', '后')}`]);
+    else if (number) put([`number ${Number(number.replace(/,/g, ''))}`]);
+    else if (day) put([`day ${DAYS.indexOf(day.toLowerCase())}`]);
+    else if (month) put([`month ${MONTHS.indexOf(month.toLowerCase()) + 1}`], month.toLowerCase() !== 'may');
+    else if (near) put([`near ${NEAR[near.toLowerCase()]}`]);
+    else if (word) put([`number ${enNumber(word)}`], !/^(?:zero|one)$/i.test(word));
+    else put([`number ${zhNumber(zhWord)}`], false);
+  }
+  return all;
+}
+/** Numbers, days and months that stand in the text and not in what the person said, in either language: a model's own invention. */
+export function invented(words, text) {
+  const said = new Set(factsIn(words).flatMap((f) => f.is)), was = String(words);
+  if (/\bhalf\b|半/i.test(was)) said.add('minute 30');
+  if (/\bquarter\b|刻/i.test(was)) { said.add('minute 15'); said.add('minute 45'); }
+  if (/\bday after tomorrow\b/i.test(was)) said.add('near 后天');
+  const known = (is) => { const [kind, n] = is.split(' '); return said.has(is) || (kind === 'minute' && said.has(`number ${n}`)) || (kind === 'number' && ((n > 12 && n < 24 && said.has(`number ${n - 12}`)) || (n > 0 && n < 12 && said.has(`number ${Number(n) + 12}`)))); };
+  return [...new Set(factsIn(text).filter((f) => f.sure && !f.is.every(known)).map((f) => f.shown))];
+}
+
+// ---- what is said back ---------------------------------------------------------------------
+const SAY = {
+  en: {
+    draft: (to) => `Draft${to ? ` for ${to}` : ''}. Not sent.`, how: '(Say "put that on my computer", and you can copy it there.)', askWhat: (to) => `What should it say${to ? ` to ${to}` : ''}?`,
+    hint: (to) => `Say it in one sentence, for example: "Write a reply${to ? ` to ${to}` : ' to Priya'}: yes, but only from March."`,
+    there: 'It waits on your computer, on Home in CanUEven, until you copy it there. Nothing was sent.',
+    none: 'There is no answer to put on the computer. Ask a question first, or say "Put on my computer:" and then your own words.', own: 'Say "Put on my computer:" and then your own words.',
+    workIq: 'Not done: Work IQ is on, so only your own words can be put on the computer. Say "Put on my computer:" and then what you want to find there.',
+    full: `Not done: ${MOST} texts wait on the computer already. Copy or remove one there first.`, long: `Not done: that is too long. ${LONGEST} characters is the most.`,
+    late: 'Not done: that was too long ago. Say it once more.', gone: 'It was copied on the computer already.', failed: 'The model did not write a message. Say it another way and try again.', same: 'The model could not change it. Say what to change, for example "leave out the first sentence".',
+    check: (list) => `Check this, you did not say it: ${list}`,
+  },
+  zh: {
+    draft: (to) => `${to ? `给${to}的` : ''}草稿，没有发送。`, how: '（说“放到我的电脑上”，就可以在电脑上复制。）', askWhat: (to) => `想${to ? `对${to}` : ''}说什么？`,
+    hint: (to) => `请用一句话说，例如：“给${to || '小李'}写个回复：可以，但要从三月开始。”`,
+    there: '文字在你的电脑上等着：打开 CanUEven 的 Home 就能复制。没有发送给任何人。',
+    none: '还没有可以放到电脑上的回答。先问一个问题，或者说“放到我的电脑上：”，再说你自己的话。', own: '请说“放到我的电脑上：”，再说你自己的话。',
+    workIq: '没有放上去：Work IQ 已打开，只能放你自己说的话。请说“放到我的电脑上：”，再说你想放的内容。',
+    full: `没有放上去：电脑上已经有 ${MOST} 段文字。请先在电脑上复制或移除一段。`, long: `没有放上去：太长了，最多 ${LONGEST} 个字。`,
+    late: '没有放上去：时间太久了，请再说一次。', gone: '已经在电脑上复制了。', failed: '模型没有写出内容，请换个说法再试一次。', same: '模型没能修改。请说出要改什么，例如“去掉第一句”。',
+    check: (list) => `请核对，这不是你说的：${list}`,
+  },
+};
+const wordsFor = (zh) => SAY[zh ? 'zh' : 'en'];
+const no = (ctx, why) => ({ ok: false, why, en: SAY.en[why], zh: ctx.script(SAY.zh[why]) });
+const answered = async (r) => ({ ...r, zh: await r.zh });
+
+/** Has the model write or change a draft, and holds it. One more try when a number, a day or a month is in it that nobody
+ *  said; if it stays, the glasses say so. */
+async function compose(ctx, id, draft, ask, lang) {
+  const mine = era, held = drafts.has(id), words = [draft.words, draft.added].filter(Boolean).join(' ');
+  const once = async (more = '') => ctx.script(readDraft(await ctx.write({ system: ask.system, want: ask.want + more, most: 400, asIs: true })).slice(0, LONGEST_DRAFT));
+  let text = await once(), odd = invented(words, text);
+  if (text && odd.length) {
+    const zh = isChinese(text), again = await once(zh ? `\n\n不要写这些，他没有说过：${odd.join('、')}` : `\n\nDo not write these, the person did not say them: ${odd.join(', ')}`), left = invented(words, again);
+    if (again && left.length < odd.length) { text = again; odd = left; }
+  }
+  if (mine !== era || (held && !drafts.has(id))) return { over: true };     // forgotten, dropped, or other settings, while it was written
+  if (!text) return {};
+  hold(id, { ...draft, text, lang, odd });
+  return { text, odd };
+}
+/** The draft as the glasses get it. */
+async function draftTool(ctx, id, changed = false) {
+  const d = drafts.get(id), say = wordsFor(d.lang !== 'en'), check = d.odd?.length ? await ctx.script(say.check(d.odd.join(', '))) : '';
+  return { kind: 'desk', do: 'draft', id, to: d.to, text: d.text, ...(check ? { check } : {}), ...(changed ? { changed } : {}), lang: d.lang };
+}
+async function showDraft(ctx, id, changed) {
+  const tool = await draftTool(ctx, id, changed), say = wordsFor(tool.lang !== 'en');
+  return { reply: [say.draft(tool.to), '', tool.text, ...(tool.check ? ['', tool.check] : []), '', say.how].join('\n'), tool };
+}
+/** Something is on the computer now: what the glasses say, and the way to take it off again. */
+function there(item, ctx) {
+  const same = texts.find((t) => t.text === item.text), say = wordsFor(ctx.zh), why = same ? '' : put(item);      // said twice, it is there once
+  if (same) item = same;
+  if (why) return { reply: say[why], still: true };
+  return { reply: say.there, still: true, tool: { kind: 'desk', do: 'there', id: item.id, text: item.from ? '' : item.text, lang: ctx.lang } };      // what a service said is not sent to the phone a second time: this question may have come unencrypted
+}
+async function write(ctx, asked, id = newId()) {
+  const say = wordsFor(ctx.zh), { form, to = '', say: words = '', tone = '' } = asked, draft = { form, to, words, tone, in: asked.in ?? '' };
+  const made = await compose(ctx, id, draft, askDraft(draft), ctx.lang);
+  return made.text ? showDraft(ctx, id) : { reply: made.over ? say.late : say.failed };
+}
+
+export default {
+  name: 'desk',
+  quiet: true,                             // its sentences stay out of the log, also with LOG_TEXT=1
+  group: 'ask',
+  says: (ctx) => [
+    ...(ctx.cfg?.workIq ? [] : [
+    { en: 'Write a reply to Priya: ...', zh: '给小李写个回复：……', about: { en: 'Read it here, then copy it on your computer. It is not sent.', zh: '先在这里看，再到电脑上复制，不会发送。' } },
+    { en: 'Put that on my computer', zh: '放到我的电脑上', command: true, about: { en: 'The last answer, ready to copy there.', zh: '把上一个回答放到电脑上，方便复制。' } },
+    ]),
+    { en: 'Put on my computer: ...', zh: '放到我的电脑上：……', about: { en: 'Your own words, ready to copy there.', zh: '把你自己的话放到电脑上，方便复制。' } },
+  ],
+  /** On the display a draft comes first: "shorter" is about it, not about an older answer. */
+  onDisplay: (text, ctx) => onDraft(ctx?.about) && (Boolean(draftChange(text)) || deskRequest(text)?.do === 'that'),
+  match(text, ctx) {
+    const change = onDraft(ctx?.about) ? draftChange(text) : null;
+    return change ? { do: 'change', id: ctx.about.id, ...change } : deskRequest(text);
+  },
+  async run(asked, ctx) {
+    const say = wordsFor(ctx.zh), workIq = Boolean(ctx.cfg?.workIq);
+    if (asked.do === 'own') return asked.text ? there({ id: newId(), kind: 'own', text: asked.text }, ctx) : { reply: say.own, still: true };
+    if (workIq) return { reply: say.workIq, still: true };
+    if (asked.do === 'that') {
+      const id = onDraft(ctx.about) ? ctx.about.id : ctx.before?.draft, d = draftOf(id);
+      if (d?.text) return there({ id, kind: 'draft', text: d.text, to: d.to }, ctx);
+      const last = ctx.aside ? ctx.before : { text: ctx.talk().findLast?.((m) => m.role === 'assistant')?.content ?? '', from: '' };
+      return last?.text ? there({ id: newId(), kind: 'answer', text: last.text, from: last.from ?? '' }, ctx) : { reply: say.none, still: true };
+    }
+    if (asked.do === 'change') {
+      const d = draftOf(asked.id);
+      if (!d) return { reply: say.late };
+      const draft = { ...d, ...(asked.how === 'words' ? { added: [d.added, asked.words].filter(Boolean).join(' ') } : {}) };
+      const made = await compose(ctx, asked.id, draft, askChange({ how: asked.how, said: asked.words, draft }), d.lang);
+      if (made.over) return { reply: say.late };
+      return made.text ? showDraft(ctx, asked.id, true) : { reply: say.failed };
+    }
+    if (asked.say) return write(ctx, asked);
+    const id = hold(newId(), { form: asked.form, to: asked.to ?? '', tone: asked.tone ?? '', in: asked.in ?? '', words: '', text: '', lang: ctx.lang });
+    return { reply: `${say.askWhat(asked.to)}\n${say.hint(asked.to)}`, tool: { kind: 'desk', do: 'ask', id, to: asked.to ?? '', lang: ctx.lang } };
+  },
+  phone: {
+    /** The answer to "What should it say?": the words, as they were heard or typed. */
+    'POST desk-write': async (ctx, { body }) => {
+      const d = draftOf(body?.id), words = String(body?.text ?? '').trim().slice(0, LONGEST), zh = d ? d.lang !== 'en' : isChinese(words), say = wordsFor(zh);
+      if (!d || !words || ctx.cfg?.workIq) { const why = !d || !words ? 'late' : 'workIq'; return { why, reply: await ctx.script(say[why]) }; }
+      const draft = { ...d, words }, made = await compose(ctx, String(body.id), draft, askDraft(draft), d.lang);
+      if (!made.text) { const why = made.over ? 'late' : 'failed'; return { why, reply: await ctx.script(say[why]) }; }
+      seen = { draft: String(body.id) };
+      return { tool: await draftTool(ctx, String(body.id)) };
+    },
+    /** The tap on a draft. The page only names it: the words are the ones held here. */
+    'POST desk-put': async (ctx, { body }) => {
+      const id = String(body?.id ?? ''), d = draftOf(id);
+      if (copied.has(id)) return answered(no(ctx, 'gone'));
+      if (has(id) && !d?.text) return { ok: true };
+      if (!d?.text || ctx.cfg?.workIq) return answered(no(ctx, d?.text ? 'workIq' : 'late'));
+      const why = put({ id, kind: 'draft', text: d.text, to: d.to });
+      return why ? answered(no(ctx, why)) : { ok: true };
+    },
+    /** Off the computer again, after a tap or a sentence that was a mistake. A draft stays one. */
+    'POST desk-off': async (ctx, { body }) => {
+      const id = String(body?.id ?? '');
+      if (copied.has(id)) return answered(no(ctx, 'gone'));
+      texts = texts.filter((t) => t.id !== id);
+      return { ok: true };
+    },
+    'POST desk-drop': (ctx, { body }) => { drafts.delete(String(body?.id ?? '')); return { ok: true }; },
+  },
+  pc: {
+    /** The card on Home: the newest first. */
+    'POST desk': () => ({ texts: texts.map(({ id, at, text, kind, to, from }) => ({ id, at, text, kind, to, from })).reverse(), backMs: BACK_MS }),
+    /** It was copied, or is not wanted: gone from the card now, and for good when the time for "Put it back" is over. */
+    'POST desk-copied': (ctx, { body }) => {
+      const id = String(body?.id ?? ''), item = texts.find((t) => t.id === id);
+      if (!item) return { ok: copied.has(id) };
+      texts = texts.filter((t) => t !== item);
+      const timer = setTimeout(() => copied.delete(id), BACK_MS); timer.unref?.();
+      copied.set(id, { item, timer });
+      drafts.delete(id);
+      return { ok: true };
+    },
+    'POST desk-back': (ctx, { body }) => {
+      const id = String(body?.id ?? ''), item = copied.get(id)?.item;
+      if (!item) return { ok: has(id) };
+      dropCopied(id);
+      texts = [...texts, item].sort((a, b) => a.at - b.at);
+      return { ok: true };
+    },
+  },
+  held(ctx, why) {
+    const n = texts.length;
+    if (!n || why === 'new') return null;
+    return { memory: true, en: `In memory: ${n === 1 ? 'a text' : `${n} texts`} for you to copy on the computer. Gone once copied, or when CanUEven closes.`, zh: `内存里：${n} 段等你在电脑上复制的文字。复制后或 CanUEven 关闭时就没有了。`,
+      gone: { en: n === 1 ? 'The text for the computer is gone.' : `The ${n} texts for the computer are gone.`, zh: `放在电脑上的 ${n} 段文字没有了。` } };
+  },
+  /** The texts outlive the conversation: only "forget everything" takes them. A draft goes with another model or a new conversation. */
+  forget(why) {
+    seen = null;
+    if (why === 'idle') return;
+    era++;
+    drafts.clear(); sweep();
+    if (why !== 'everything') return;
+    texts = [];
+    for (const id of [...copied.keys()]) dropCopied(id);
+  },
+};

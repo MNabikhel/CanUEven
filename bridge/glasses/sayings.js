@@ -97,6 +97,14 @@ export const SAYINGS = [
     },
   },
   {
+    id: 'desk', group: 'ask', by: 'desk', needs: 'no workiq',
+    words: {
+      en: { title: 'Have a reply written', about: 'Read it here, then copy it on your computer. It is not sent.', say: ['Write a reply to Priya: yes, but only from March', 'Put that on my computer', 'Put on my computer: call the plumber about the kitchen'] },
+      zh: { title: '写一个回复', about: '先在这里看，再到电脑上复制，不会发送。', say: ['给小李写个回复：可以，但要从三月开始', '放到我的电脑上', '放到我的电脑上：给水管工打电话，问厨房的事'] },
+      'zh-Hant': { title: '寫一個回覆', about: '先在這裡看，再到電腦上複製，不會傳送。', say: ['給小李寫個回覆：可以，但要從三月開始', '放到我的電腦上', '放到我的電腦上：給水管工打電話，問廚房的事'] },
+    },
+  },
+  {
     id: 'decide', group: 'ask', by: 'practice',
     words: {
       en: { title: 'Decide between two things', about: 'It asks you short questions. You decide.', say: ['Help me decide about the job offer'] },
