@@ -3,6 +3,7 @@
 //
 // The words that recommend a frontier model stand here once and are shown wherever it is offered.
 import { makeProvider } from '../providers.mjs';
+import { isLocalUrl } from '../lib.mjs';
 import { SERVICES, serviceOf } from '../settings.mjs';
 
 /** What the services ask for each million tokens in and out, in US dollars, from their published pages. */
@@ -44,8 +45,8 @@ export const ADVICE = {
   title: 'For the best apps, use a frontier model',
   why: 'Claude from Anthropic and the GPT models from OpenAI write better code than a model that fits on most computers, so more apps work the first time.',
   points: [
-    ['What leaves this computer', 'Your description of the app, the app\'s code, what went wrong in a trial run with made-up data, and the names of what your connectors can do. Never what is in your calendar, mail or notes: the finished app runs here.'],
-    ['What it costs', 'The company charges your own API account for each app and each change. A ChatGPT or Claude subscription does not cover it.'],
+    ['What leaves this computer', 'Your description of the app, the app\'s code, what went wrong in a trial run with made-up data, and the names and descriptions of what your connectors can do. Never what is in your calendar, mail or notes: the finished app runs here.'],
+    ['What it costs', `The company charges your own API account for each app and each change: roughly ${roughCost('anthropic', usualBuilder('anthropic'))} with ${usualBuilder('anthropic')}, or ${roughCost('openai', usualBuilder('openai'))} with ${usualBuilder('openai')}, by the prices of ${new Date(`${PRICED_ON}T12:00:00`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}. A ChatGPT or Claude subscription does not cover it.`],
     ['What stays the same', 'The model that answers your questions does not change. If that is LM Studio on this computer, your questions stay on this computer.'],
     ['What the company keeps', 'Anthropic and OpenAI both say they delete what an API account sends within about 30 days, with some exceptions, such as when the law requires them to keep it.'],
   ],
@@ -76,10 +77,13 @@ export function buildChanges(input, env) {
 }
 
 /** The provider that builds: { provider, own, service, problem }. own: chosen apart from the one for
- *  questions. Never throws: a missing key must not keep CanUEven from starting. */
+ *  questions. A missing key is no error: it must not keep CanUEven from starting. */
 export function makeBuilder(env, questions, { workIq = false } = {}) {
-  const which = chosen(env), same = { provider: questions, own: false, service: serviceOf(env), problem: '' };
+  const which = chosen(env), same = { provider: questions, own: false, service: serviceOf(env), problem: '', workIq };
   if (!which) return same;
+  // Saved for LM Studio, and LM Studio's address is somewhere else: the same refusal as for questions (server.mjs, readConfig)
+  const at = env.LLM_URL || '';
+  if (which === 'lmstudio' && at && !isLocalUrl(at) && env.ALLOW_REMOTE !== '1') throw new Error(`LLM_URL (${at}) is not on this PC or the private network.\nDescriptions of apps would leave your network. If that is really intended, set ALLOW_REMOTE=1.`);
   // Work IQ on: company information can be in anything the owner says, so nothing goes to a cloud service.
   if (workIq && SERVICES[which].cloud) return { ...same, problem: `Work IQ is on, so nothing is sent to ${SERVICES[which].company}. Apps are built by LM Studio on this computer until Work IQ is switched off.` };
   try { return { provider: makeProvider({ ...env, PROVIDER: which, LLM_MODEL: env.BUILD_MODEL || usualBuilder(which) }), own: true, service: which, problem: '' }; }
@@ -89,7 +93,7 @@ export function makeBuilder(env, questions, { workIq = false } = {}) {
 /** What the screen Apps shows about it. No key, only whether one is saved. */
 export function builderView(env, builder) {
   const services = Object.fromEntries(['anthropic', 'openai'].map((id) => [id, {
-    company: SERVICES[id].company, usual: usualBuilder(id), key: Boolean(env[SERVICES[id].keyName]), cost: roughCost(id, usualBuilder(id)), prices: PRICE_PAGES[id],
+    company: SERVICES[id].company, usual: usualBuilder(id), key: Boolean(env[SERVICES[id].keyName]), cost: roughCost(id, usualBuilder(id)), costs: Object.fromEntries(Object.keys(PRICES[id]).map((m) => [m, roughCost(id, m)])), prices: PRICE_PAGES[id],
   }]));
   const model = builder.own ? env.BUILD_MODEL || usualBuilder(builder.service) : env.LLM_MODEL || '';
   return { chosen: chosen(env), own: builder.own, model, service: builder.service, company: SERVICES[builder.service]?.company ?? '', cloud: builder.provider.cloud,

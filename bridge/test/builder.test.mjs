@@ -51,7 +51,7 @@ test('a change names its app, or is about the one that was open; an ordinary sen
 test('the model gets the rules, the wish and the names of tools; not what a connector is called by whom or holds', () => {
   assert.match(instructions(), /g\.show/);
   const m = firstMessage({ wish: 'my next two meetings', connected: [EVENTS], asked: { question: 'Which calendar?', answer: '' } });
-  assert.match(m, /example \| events/); assert.match(m, /Only looks\./); assert.match(m, /Changes something\./); assert.match(m, /you decide/);
+  assert.match(m, /calendar \| events/); assert.match(m, /Only looks\./); assert.match(m, /Changes something\./); assert.match(m, /you decide/);
   assert.match(firstMessage({ wish: 'x' }), /none is connected/);
   const off = { ...EVENTS, tools: EVENTS.tools.map((t) => ({ ...t, on: t.name === 'events' })) };
   assert.doesNotMatch(firstMessage({ wish: 'x', connected: [off] }), /add_event/, 'a tool that is switched off is not named');
@@ -78,7 +78,7 @@ test('faults are found: broken code, an endless loop, a missing value, a dead to
   const use = [{ connector: 'example', tools: ['events'], why: '' }], both = [{ connector: 'example', tools: ['events', 'add_event'], why: '' }];
   const shows = (what, more = '') => `app({ start(g) { g.show(${what}); }, ${more} });`;
   const all = await Promise.all([
-    [`app({ start(g) { g.show('a' }); `, true, /./], [`app({ start(g) { while (true) {} } });`, true, /loop/], [shows(`'You: ' + this.name`), false, /undefined/],
+    [`app({ start(g) { g.show('a' }); `, true, /./], [`app({ start(g) { while (true) {} } });`, true, /loop/], [shows(`'You: ' + this.name`), true, /undefined/],
     [shows(`{ body: 'Hello', bottom: 'Tap: next' }`), false, /tap changed nothing/], [`app({ async start(g) { g.show('x'); await fetch('https://example.com'); } });`, true, /fetch/],
     [shows(`{ body: 'Hi' }`, `async tap(g) { const e = await g.use('example', 'events', {}); g.show(String(e.events.length)); }`), true, /USES/],
     [`app({ async start(g) { g.show('Wait'); try { await g.use('example', 'add_event', { title: 'x', start: '2027-01-01T10:00' }); } catch { } g.show('Done'); } });`, false, /before the wearer touched/, both],
@@ -88,15 +88,16 @@ test('faults are found: broken code, an endless loop, a missing value, a dead to
 });
 
 // ---- the maker ----
-function workshop(replies, { connected = [], cloud = true } = {}) {
+function workshop(replies, { connected = [], cloud = true } = {}, now = Date.now, log = () => {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-builder-')), store = makeGlassStore(dir, { included: path.join(dir, 'none') });
   const asked = [], dropped = [], faults = new Map(), left = [...replies];
   const provider = { cloud, ask: async (q) => { asked.push(structuredClone(q.history)); const r = left.shift(); if (r instanceof Error) throw r; return { model: 'made-up', usage: { in: 1e4, out: 5e3 }, message: { content: r }, ...(r === 'REFUSED' ? { refused: true } : {}) }; } };
-  const runner = { open: async () => {}, close() {}, openNow: () => [], drop: (id) => dropped.push(id), fault: (id) => faults.get(id) ?? null };
+  const runner = { open: async () => {}, close() {}, openNow: () => [], drop: (id, { keep = false } = {}) => dropped.push(keep ? [id, true] : id), fault: (id) => faults.get(id) ?? null };
   let queue = Promise.resolve();
-  const maker = makeMaker({ store, runner, builder: () => ({ provider, service: 'anthropic' }), connected: async () => connected, inTurn: (fn) => (queue = queue.then(fn)) });
+  const w = { builder: () => ({ provider, service: 'anthropic' }) };
+  const maker = makeMaker({ store, runner, now, log, builder: () => w.builder(), connected: async () => connected, inTurn: (fn) => (queue = queue.then(fn)) });
   const settled = (id) => until(() => { const n = maker.news(id); return n.state !== 'building' && n; });
-  return { dir, store, maker, asked, dropped, faults, settled, runner };
+  return Object.assign(w, { dir, store, maker, asked, dropped, faults, settled, runner, provider });
 }
 test('a wish becomes a saved app; a fault goes back to the model and is corrected', async () => {
   const w = workshop([reply('Water Count', COUNTER.replace("'Glasses: ' + this.n", "'Glasses: ' + this.count")), reply()]);
@@ -123,15 +124,15 @@ test('one question at most: the answer goes to the model, a second question gets
   assert.equal((await w.settled(id)).state, 'ready'); assert.match(w.asked[1][0].content, /badminton/); assert.match(w.asked[2].at(-1).content, /decide yourself/);
   const v = workshop([reply()]), job = v.maker.begin('app', { unclear: true });
   assert.equal(v.maker.news(job.id).state, 'asking'); assert.equal(v.asked.length, 0);
-  v.maker.answer(job.id, ''); assert.equal(v.maker.news(job.id).state, 'gone', 'nothing was said about it: nothing is built');
+  v.maker.answer(job.id, ''); assert.equal(v.maker.news(job.id).state, 'stopped', 'nothing was said about it: nothing is built');
 });
 test('a change is a new version that can be undone, what the app kept stays, and an open one is closed first', async () => {
   const w = workshop([reply(), reply('Water Count', COUNTER.replace('one more', 'more'))]);
   const { id } = w.maker.begin('count my water'); await w.settled(id); w.store.keep(id, { n: 3 });
-  assert.equal(w.maker.currentId(), id, 'the app just built is the one "make it shorter" is about');
+  assert.equal(w.maker.current().id, id, 'the app just built is the one "make it shorter" is about');
   w.maker.begin('shorter', { id }); assert.equal((await w.settled(id)).change, true);
   assert.match(w.asked[1][0].content, /Water today/); assert.doesNotMatch(JSON.stringify(w.asked), /"n":3/);
-  assert.ok(w.dropped.includes(id)); assert.match(w.store.code(id), /Tap: more/); assert.deepEqual(w.store.kept(id), { n: 3 });
+  assert.match(w.store.code(id), /Tap: more/); assert.deepEqual(w.store.kept(id), { n: 3 });
   w.maker.undo(id); assert.equal(w.store.code(id), COUNTER);
 });
 test('after a real mistake the model hears where, never the message', async () => {
@@ -143,8 +144,8 @@ test('after a real mistake the model hears where, never the message', async () =
 });
 test('stopped, declined, cannot, and deleted while it was being changed', async () => {
   const w = workshop(['CANNOT: There is no weather here.', 'REFUSED', reply(), reply()]);
-  let n = await w.settled(w.maker.begin('weather').id); assert.deepEqual([n.state, n.cannot, n.error], ['failed', true, 'There is no weather here.']);
-  n = await w.settled(w.maker.begin('something').id); assert.match(n.error, /declined/);
+  let n = await w.settled(w.maker.begin('weather').id); assert.deepEqual([n.state, n.cannot, n.why], ['failed', true, 'There is no weather here.']);
+  n = await w.settled(w.maker.begin('something').id); assert.match(n.why, /declined/);
   const { id } = w.maker.begin('water'); await w.settled(id);
   w.maker.begin('x', { id }); w.store.remove(id);
   assert.equal((await w.settled(id)).state, 'failed'); assert.equal(w.store.list().length, 0);
@@ -169,17 +170,17 @@ test('a cloud service builds only after a key and a yes, and never while Work IQ
 
 // ---- on the glasses ----
 function glasses(news) {
-  const drawn = [], posts = [], asks = []; let clock = 1e6;
-  const tools = makeTools({ draw: (t) => drawn.push(t), now: () => clock, get: async (route) => (!route.startsWith('builder-news') ? {} : news.length > 1 ? news.shift() : news[0]), post: async (n, b) => { posts.push([n, b]); }, ask: (t) => asks.push(t), hear: async () => false, deaf() {} });
+  const drawn = [], posts = [], asks = [], g = {}; let clock = 1e6;
+  const tools = makeTools({ draw: (t) => drawn.push(t), now: () => clock, get: async (route) => (!route.startsWith('builder-news') ? {} : g.news ? g.news(route) : news.length > 1 ? news.shift() : news[0]), post: async (n, b) => { posts.push([n, b]); }, ask: (t) => asks.push(t), hear: async () => false, deaf() {} });
   const pass = async (s) => { for (let i = 0; i < s; i++) { clock += 1000; tools.tick(); await new Promise((r) => setTimeout(r, 2)); } };
-  return { tools, drawn, posts, asks, pass, on: () => drawn.at(-1) };
+  return Object.assign(g, { tools, drawn, posts, asks, pass, on: () => drawn.at(-1) });
 }
 test('the glasses say how far it is, what could not be built, and "ready"; a tap opens it', async () => {
   const g = glasses([{ id: 'a', state: 'building', step: 'writing', request: 'count my water' }, { id: 'a', state: 'building', step: 'trying', request: 'count my water' }, { id: 'a', state: 'ready', name: 'Water Count' }]);
   g.tools.take({ kind: 'builder', do: 'watch', id: 'a', lang: 'en' }); await g.pass(1); assert.match(g.on(), /count my water/);
   g.tools.close(); assert.equal(g.tools.open, ''); await g.pass(3); assert.match(g.tools.note, /Trying it out/);
   await g.pass(5); assert.match(g.on(), /"Water Count" is ready\.\n\nTap: open/); g.tools.tap(); assert.deepEqual(g.asks, ['open Water Count']);
-  const c = glasses([{ id: 'b', state: 'building', step: 'writing', request: 'weather' }, { id: 'b', state: 'failed', cannot: true, error: 'There is no weather here.' }]);
+  const c = glasses([{ id: 'b', state: 'building', step: 'writing', request: 'weather' }, { id: 'b', state: 'failed', cannot: true, why: 'There is no weather here.' }]);
   c.tools.take({ kind: 'builder', do: 'watch', id: 'b', lang: 'en' }); await c.pass(5); assert.match(c.on(), /cannot be built[^]*no weather/);
 });
 test('the question: a tap goes to the microphone, a double tap says "you decide"; in Mandarin everything fits too', async () => {
@@ -188,7 +189,7 @@ test('the question: a tap goes to the microphone, a double tap says "you decide"
   g.tools.take({ kind: 'builder', do: 'watch', id: 'a', lang: 'en' }); await g.pass(1);
   assert.match(g.on(), /Tap: answer {3}Double tap: you decide/); assert.deepEqual(g.posts, [['builder-asked', { id: 'a' }]]); assert.equal(g.tools.tap(), false);
   g.tools.close(); assert.deepEqual(g.posts.at(-1), ['builder-decide', { id: 'a' }]);
-  for (const lang of ['en', 'zh', 'zh-Hant']) for (const n of [{ state: 'asking', question: long }, { state: 'asking', open: true, question: '这个应用要做什么？' }, { state: 'ready', name: 'A name that is really forty letters long' }, { state: 'failed', error: long.repeat(3) }, { state: 'failed', change: true, name: 'X', error: long.repeat(3) }, { state: 'building', step: 'fixing', request: long.repeat(3) }, { state: 'gone' }]) {
+  for (const lang of ['en', 'zh', 'zh-Hant']) for (const n of [{ state: 'asking', question: long }, { state: 'asking', open: true, question: '这个应用要做什么？' }, { state: 'ready', name: 'A name that is really forty letters long' }, { state: 'failed', why: long.repeat(3) }, { state: 'failed', change: true, name: 'X', why: long.repeat(3) }, { state: 'building', step: 'fixing', request: long.repeat(3) }, { state: 'gone' }]) {
     const t = glasses([{ id: 'a', ...n }]); t.tools.take({ kind: 'builder', do: 'watch', id: 'a', lang }); await t.pass(1);
     const lines = t.on().split('\n'); assert.ok(lines.length <= LINES && lines.every((l) => widthOf(l) <= LINE_WIDTH), `${lang} ${n.state}: ${t.on()}`);
   }
@@ -235,7 +236,7 @@ test('said to the glasses: built here, opened by name, changed with "make the te
   answers = [reply(), reply('Water Count', COUNTER.replace('Water today', 'Water'))];
   const r = await page('ask-text', { text: 'Make me an app that counts glasses of water' });
   assert.deepEqual([r.tool.kind, r.tool.do], ['builder', 'watch']);
-  const ready = () => until(async () => { const n = await page(`do/builder-news?id=${r.tool.id}`); assert.notEqual(n.state, 'failed', n.error); return n.state === 'ready' && n; });
+  const ready = () => until(async () => { const n = await page(`do/builder-news?id=${r.tool.id}`); assert.notEqual(n.state, 'failed', n.why); return n.state === 'ready' && n; });
   assert.equal((await ready()).name, 'Water Count');
   const open = await page('ask-text', { text: 'open Water Count' }); assert.match(open.reply, /Glasses: 0/);
   await page('do/app-close', { s: open.tool.view.id });
@@ -258,7 +259,7 @@ for (const [service, model] of [['anthropic', 'claude-opus-5-6'], ['openai', 'gp
     const yes = await page('settings', { build: { provider: service, model, apiKey: CLOUD_KEY, cloudOk: true } }); assert.equal(yes.status, 200, yes.error);
     seen.length = 0; answers = [reply(`Cloud ${service}`)];
     const { id } = await page('pc/own-apps-build', { request: 'count my water', where: 'glasses' });
-    await until(async () => { const n = await page(`do/builder-news?id=${id}`); assert.notEqual(n.state, 'failed', n.error); return n.state === 'ready'; });
+    await until(async () => { const n = await page(`do/builder-news?id=${id}`); assert.notEqual(n.state, 'failed', n.why); return n.state === 'ready'; });
     assert.deepEqual(seen.filter((s) => /smart glasses\. The wearer/.test(s.raw)).map((s) => s.who), [service]);
     const shown = await page('pc/own-apps'), a = shown.apps.find((x) => x.id === id);
     assert.equal(a.model, model); assert.match(a.cost, /cents/); assert.equal(shown.builder.company, service === 'openai' ? 'OpenAI' : 'Anthropic');
@@ -269,4 +270,89 @@ for (const [service, model] of [['anthropic', 'claude-opus-5-6'], ['openai', 'gp
 }
 test('the screen Apps is for this computer only', async () => {
   const r = await fetch(`http://127.0.0.1:${port}/k/${KEY}/pc/own-apps`, { headers: { 'X-Forwarded-For': '10.0.0.9' } }); assert.equal(r.status, 404);
+});
+
+// ---- what two reviews found ----
+test('things in the kitchen, words and parking are not wishes for an app', () => {
+  for (const said of ['I need a tool to open this jar', 'Make me something to eat', 'Create something that rhymes with orange', 'I want an application for a parking permit', 'I need a game to play with my kids in the car', '我需要一个工具来修水管', '给我做一个工具箱多少钱', '帮我做一个应用题']) assert.equal(wishFor(said), null, said);
+  for (const said of ['I want an app that counts my steps', 'I need a tool on my glasses that counts laps', 'Make something for my glasses that shows the time', '我想要一个应用，提醒我喝水', '做一个眼镜上的小工具，记俯卧撑']) assert.equal(wishFor(said)?.where, 'glasses', said);
+});
+test('an ordinary sentence is not taken for a change, whatever was open; what is about the app is one', () => {
+  const names = [{ id: 'a1', name: 'Next Up' }, { id: 'b2', name: 'Promises' }, { id: 'c3', name: 'Score' }];
+  const other = ['Fix this sentence: me and him goes home', 'Change that to French', 'Add 15 and 27', "It doesn't matter", 'Call it a day', 'Let it be', 'Have the Romans ever been to Ireland', 'It is too hot in here', 'Fix the text: me and him goes home', 'Show the time in Tokyo', '时间太晚了',
+    '把这句话翻译成英文', '把灯关掉', '应该怎么去火车站', '增加肌肉的方法', '加上税是多少', '它太难了', 'Make promises you can keep', 'Update the score to 3-2', 'In score, what does crescendo mean', 'Have promises ever been broken in politics', 'Go back'];
+  for (const said of other) for (const open of [false, true]) assert.equal(changeFor(said, { names, current: 'a1', open }), null, `${said} (${open ? 'open' : 'closed'})`);
+  for (const said of ['Show the time', 'Sort the numbers 3 1 2', 'Make the list of planets', 'Make this text more polite', '不要显示时间', 'Make it shorter', 'Remove red wine from a carpet', 'Add a pinch of salt']) assert.equal(changeFor(said, { names, current: 'a1' }), null, said);
+  for (const said of ['Make it shorter', 'Make the text shorter', 'Add a second timer', 'Show only the first meeting', 'The title should be in French', 'Let it count down', 'Leave out the time', '不要显示时间', '让它短一点', '把文字改短一点', '加一个倒计时']) assert.equal(changeFor(said, { names, current: 'a1', open: true })?.change !== undefined, true, said);
+  for (const said of ['Make the text shorter', 'The app should also show the place', '把文字改短一点']) assert.equal(changeFor(said, { names, current: 'a1' })?.id, 'a1', said);
+  assert.equal(changeFor('change the Score app so that it counts by two', { names })?.id, 'c3'); assert.equal(changeFor('change Promises so that the newest is first', { names })?.id, 'b2'); assert.equal(changeFor('把Promises改成只显示一条', { names })?.id, 'b2');
+  for (const [said, what] of [['undo that', 'undo'], ['go back to the version before', 'undo'], ['redo that', 'redo'], ['put the change back', 'redo'], ['恢复修改', 'redo']]) assert.equal(changeFor(said, { names, current: 'a1' })?.[what], true, said);
+});
+test('a question of an app waits for its answer only while it is on the display', () => {
+  let t = 1e6; const w = workshop([], {}, () => t), job = w.maker.begin('app', { unclear: true });
+  w.maker.expect(job.id); t += 60000; assert.equal(w.maker.answering(), job.id);
+  t += 60000; assert.equal(w.maker.answering(), '', 'nobody has looked at it for two minutes');
+  w.maker.expect(job.id); w.maker.expect(job.id, false); assert.equal(w.maker.answering(), '', 'something else is on the display');
+});
+test('the app looked at last is meant only until something else is said', async () => {
+  const w = workshop([reply()]), { id } = w.maker.begin('water'); await w.settled(id);
+  assert.equal(w.maker.current().id, id); w.maker.passed(); assert.equal(w.maker.current().id, '');
+  w.runner.openNow = () => [{ session: 's', app: id }]; assert.deepEqual(w.maker.current(), { id, open: true }, 'an open one is meant all the same');
+  w.maker.passed(); assert.equal(w.maker.current().id, '', 'an answer is on the display over it'); w.maker.look(id); assert.equal(w.maker.current().id, id);
+});
+test('an undone change can be put back; reminders stay; an undo that is refused touches nothing', async () => {
+  const w = workshop([reply(), reply('Water Count', COUNTER.replace('one more', 'more'))]);
+  const { id } = w.maker.begin('count my water'); await w.settled(id);
+  assert.throws(() => w.maker.undo(id), /no earlier version/); assert.deepEqual(w.dropped, []);
+  w.maker.begin('shorter', { id }); await w.settled(id); assert.deepEqual(w.dropped, [[id, true]], 'closed, its reminders kept');
+  w.maker.undo(id); assert.equal(w.store.code(id), COUNTER); assert.equal(w.maker.list()[0].canRedo, true);
+  w.maker.redo(id); assert.match(w.store.code(id), /Tap: more/); assert.equal(w.maker.list()[0].canRedo, false); w.maker.undo(id); assert.equal(w.store.code(id), COUNTER);
+});
+test('what goes wrong is not in the log in words, and a wish made under Work IQ never goes to a cloud service', async () => {
+  const said = [], w = workshop([new Error('Invalid prompt: count my\nsecret water')], {}, undefined, (line, text) => said.push([line, text]));
+  await w.settled(w.maker.begin('count my secret water').id);
+  assert.ok(said.length); assert.doesNotMatch(said.map((s) => s[0]).join('\n'), /secret/); assert.doesNotMatch(said.map((s) => s.join(' ')).join(''), /\n/);
+  const v = workshop([]), here = []; let on = true;
+  const local = { cloud: false, ask: async (q) => { here.push(q); on = false; return { model: 'local', message: { content: here.length < 2 ? 'Hm.' : reply() } }; } };
+  v.builder = () => (on ? { provider: local, service: 'lmstudio', workIq: true } : { provider: v.provider, service: 'anthropic' });
+  await v.settled(v.maker.begin('count').id); assert.equal(here.length, 2); assert.equal(v.asked.length, 0);
+});
+test('an app may name a kind of thing, as the ones that came with CanUEven do', async () => {
+  const code = `app({ async start(g) { g.show('Wait'); try { const r = await g.use('calendar', 'events', { days: 1 }); g.show({ body: r.events[0] ? r.events[0].title : 'Nothing' }); } catch (e) { g.show(e.message); } } });`;
+  const r = await checkApp({ code, about: about([{ connector: 'calendar', tools: ['events'], why: '' }]), connected: [EVENTS] }); assert.deepEqual(r.problems, []);
+  assert.match((await checkApp({ code, about: about([{ connector: 'calendar', tools: ['events'], why: '' }]), connected: [] })).problems.join(), /not there/);
+  assert.match(firstMessage({ wish: 'x', connected: [EVENTS] }), /calendar \| events/);
+});
+test('a long empty reply is read quickly', () => {
+  for (const s of ['\n'.repeat(120000), ' '.repeat(120000) + '\n', 'const a = 1;\n'.repeat(9000), 'NAME:'.repeat(20000), `NAME: ${' '.repeat(100000)}x`, '* '.repeat(60000)]) { const t = performance.now(); readReply(`x${s}y`); assert.ok(performance.now() - t < 700, `${JSON.stringify(s.slice(0, 12))} took ${Math.round(performance.now() - t)} ms`); }
+});
+test('a failed build reaches the glasses through the page as it is, and does not hold up the next', async () => {
+  // as in app.html: an answer with "error" is a request that failed
+  const g = glasses([]), news = { a: { id: 'a', state: 'failed', why: 'There is no weather here.', cannot: true }, b: { id: 'b', state: 'ready', name: 'B' } };
+  const w = workshop(['CANNOT: There is no weather here.']); const { id } = w.maker.begin('weather'); const n = await w.settled(id);
+  assert.equal(n.error, undefined, 'the page takes "error" for a request that failed'); assert.match(n.why, /no weather/);
+  g.news = (route) => { const k = route.at(-1); if (k === 'x') throw new Error('gone'); return news[k]; };
+  for (const k of ['x', 'a', 'b']) g.tools.take({ kind: 'builder', do: 'watch', id: k, lang: 'en' });
+  await g.pass(8); assert.match(g.drawn.join('\n'), /no weather/);
+});
+test('a question that nobody answered comes back, and an app lost with a restart is said', async () => {
+  const g = glasses([{ id: 'a', state: 'asking', question: 'Which sport?' }]);
+  g.tools.take({ kind: 'builder', do: 'watch', id: 'a', lang: 'en' }); await g.pass(1); g.tools.away(); await g.pass(20);
+  assert.equal(g.tools.open, ''); await g.pass(90); assert.equal(g.tools.open, 'builder'); assert.match(g.on(), /Which sport/);
+  const l = glasses([{ id: 'a', state: 'building', step: 'writing' }, { id: 'a', state: 'gone' }]);
+  l.tools.take({ kind: 'builder', do: 'watch', id: 'a', lang: 'en' }); await l.pass(1); l.tools.close(); await l.pass(8); assert.match(l.on(), /not being built any more/);
+});
+test('LM Studio on another network does not build either, unless it was allowed', () => {
+  assert.throws(() => makeBuilder({ BUILD_PROVIDER: 'lmstudio', PROVIDER: 'openai', LLM_URL: 'https://models.example.com/v1' }, { cloud: true }), /not on this PC/);
+  assert.equal(makeBuilder({ BUILD_PROVIDER: 'lmstudio', PROVIDER: 'openai', LLM_URL: 'https://models.example.com/v1', ALLOW_REMOTE: '1' }, { cloud: true }).own, true);
+});
+test('through the bridge: "never mind" ends the question, a question stays a question, a bare wish offers "never mind"', async () => {
+  const r = await page('ask-text', { text: 'make me an app' });
+  assert.equal((await page(`do/builder-news?id=${r.tool.id}`)).open, true); await page('do/builder-asked', { id: r.tool.id });
+  seen.length = 0; assert.match((await page('ask-text', { text: 'What is the capital of Peru?' })).reply, /ordinary answer/); assert.equal((await page(`do/builder-news?id=${r.tool.id}`)).state, 'asking');
+  await page('do/builder-asked', { id: r.tool.id }); assert.match((await page('ask-text', { text: 'Never mind.' })).reply, /No app is built/); assert.equal((await page(`do/builder-news?id=${r.tool.id}`)).state, 'stopped');
+  assert.ok(seen.every((s) => !/smart glasses\. The wearer/.test(s.raw)));
+  // a change of an app that came with CanUEven becomes a new one, and that is the one to watch
+  answers = [reply('Mind Reader')]; const c = await page('ask-text', { text: 'change the Mind Reader app so that it is shorter' }); assert.match(c.tool.id, /^[0-9a-f]{12}$/);
+  await until(async () => (await page(`do/builder-news?id=${c.tool.id}`)).state === 'ready');
 });

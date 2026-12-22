@@ -2,7 +2,8 @@
 // Tap to open." It goes on behind other screens, and takes the display when there is something to say.
 import { cut, wrap, clock, inLanguage, LINE_WIDTH, LINES, PASS } from './text.js';
 
-const ASK_EVERY = 3000, GIVE_UP = 45 * 60000;
+const ASK_EVERY = 3000, GIVE_UP = 3 * 3600000;   // three apps in a row, each corrected three times by a slow model
+const STILL_HERE = 30000, COMES_BACK = 75000, TIMES = 3;    // the question: how often the computer hears it is shown, when one nobody answered is shown again, and how often
 const WORDS = {
   en: {
     making: 'Building your app', changing: 'Changing your app', waiting: 'Waiting its turn', writing: 'The model is writing it', trying: 'Trying it out', fixing: 'Correcting it', goesOn: 'Double tap: close, it goes on',
@@ -27,7 +28,7 @@ export default {
     const watched = new Map();             // id -> { lang, since }: apps to hear about
     let shown = null;                      // what this tool shows: { id, lang, state, ... }
     const waiting = [];                    // news that found the display taken
-    let askedAt = 0, asking = false;
+    let askedAt = 0, asking = false, saidAt = -Infinity;
     const w = (lang = shown?.lang) => inLanguage(WORDS, lang);
     const doing = (s) => (s.step === 'waiting' ? w(s.lang).waiting : s.step === 'trying' ? w(s.lang).trying : s.step === 'fixing' ? w(s.lang).fixing : w(s.lang).writing);
     /** Changes every five seconds: each change is a message to the glasses. */
@@ -41,9 +42,13 @@ export default {
       const s = { ...news, id, lang: mine.lang, since: mine.since };
       mine.last = s;
       if (s.state !== 'building' && s.state !== 'asking') watched.delete(id);
-      if (s.state === 'asking' && mine.told === s.question) return;
+      if (s.state === 'asking' && mine.told === s.question) {
+        if (isOpen() && shown?.id === id) { mine.seenAt = now(); return; }
+        if (waiting.some((x) => x.id === id) || mine.times >= TIMES || now() - mine.seenAt < COMES_BACK) return;
+        waiting.push(s); tellNext(); return;                               // something else was said or came in between
+      }
       if (!settled(s)) { if (shown?.id === id) { shown = s; redraw(); } return; }
-      if (s.state === 'gone' && shown?.id !== id) return;                  // stopped on the computer: nothing to say
+      if (s.state === 'stopped' && shown?.id !== id) return;               // stopped on the computer: nothing to say
       waiting.push(s);
       tellNext();
     }
@@ -53,38 +58,39 @@ export default {
       const show = () => { shown = s; };
       if (isOpen()) { show(); open(); } else if (!takeOver(show)) return;
       waiting.shift();
-      if (s.state === 'asking') { const mine = watched.get(s.id); if (mine) mine.told = s.question; post('builder-asked', { id: s.id }).catch(() => {}); }
+      if (s.state === 'asking') { const mine = watched.get(s.id); if (mine) { mine.told = s.question; mine.seenAt = now(); mine.times = (mine.times ?? 0) + 1; } here(); }
     }
+    /** The question is on the display: what is said now answers it. */
+    function here() { saidAt = now(); post('builder-asked', { id: shown.id }).catch(() => {}); }
     async function look() {
       asking = true; askedAt = now();
-      try {
-        for (const [id, mine] of [...watched]) {
-          if (now() - mine.since > GIVE_UP) { watched.delete(id); continue; }
-          heard(id, await get(`builder-news?id=${id}`));
-        }
-      } catch { /* the computer does not answer right now: ask again in a moment */ } finally { asking = false; }
+      for (const [id, mine] of [...watched]) {
+        if (now() - mine.since > GIVE_UP) { watched.delete(id); continue; }
+        try { heard(id, await get(`builder-news?id=${id}`)); } catch { /* no answer right now: ask again in a moment, and go on with the next one */ }
+      }
+      asking = false;
     }
     return {
       take(tool) {
         if (tool.do === 'changed') { shown = { id: tool.id, lang: tool.lang, state: 'ready', name: tool.name, change: true, text: tool.text }; return open(); }
         const before = watched.get(tool.id);
-        watched.set(tool.id, { lang: tool.lang, since: before?.since ?? now(), told: before?.told });
+        watched.set(tool.id, { lang: tool.lang, since: before?.since ?? now(), told: before?.told, seenAt: now(), times: before?.times });
         shown = { id: tool.id, lang: tool.lang, state: 'building', step: 'writing', since: before?.since ?? now(), change: tool.change };
         askedAt = 0; look();
         return open();
       },
       screen() {
         const s = shown, t = w();
-        if (!s || s.state === 'gone') return t.lost;
+        if (!s || s.state === 'gone' || s.state === 'stopped') return t.lost;
         const room = LINES - 4;
         if (s.state === 'building') return [s.change ? t.changing : t.making, '', ...(s.request ? wrap(s.request, LINE_WIDTH, 3) : []), '', cut(`${doing(s)}  ${since(s)}`), t.goesOn];
         if (s.state === 'asking') return [t.question, '', ...wrap(s.question, LINE_WIDTH, room), '', s.open ? t.openAskKeys : t.askKeys];
         if (s.state === 'ready') return [...wrap(s.text ?? (s.change ? t.changed : t.ready).replace('{n}', s.name), LINE_WIDTH, 4), '', t.openKeys];
-        return [s.change ? t.notChanged : s.cannot ? t.cannot : t.failed, '', ...wrap(s.error, LINE_WIDTH, room - 1), ...(s.change ? [t.asItWas] : []), '', s.change ? t.backKeys : t.failKeys];
+        return [s.change ? t.notChanged : s.cannot ? t.cannot : t.failed, '', ...wrap(s.why, LINE_WIDTH, room - 1), ...(s.change ? [t.asItWas] : []), '', s.change ? t.backKeys : t.failKeys];
       },
       tap() {
         const s = shown;
-        if (!s || s.state === 'gone') return PASS;
+        if (!s || s.state === 'gone' || s.state === 'stopped') return PASS;
         if (s.state === 'building') return undefined;
         if (s.state === 'ready' || (s.state === 'failed' && s.change)) { shown = null; ask(w(s.lang).openIt.replace('{n}', s.name)); return undefined; }
         return PASS;                                                       // the microphone: the answer, or the wish once more
@@ -93,10 +99,12 @@ export default {
         const s = shown; shown = null;
         if (s?.state === 'asking') post('builder-decide', { id: s.id }).catch(() => {});
       },
+      covered() { if (shown?.state === 'asking') post('builder-asked', { id: shown.id, off: true }).catch(() => {}); saidAt = -Infinity; },
+      comesUp() { if (shown?.state === 'asking' && watched.get(shown.id)?.told === shown.question) here(); },
       away() { shown = null; },
       note() { const last = [...watched.values()].at(-1)?.last; return last?.state === 'building' ? w(last.lang).note.replace('{t}', `${doing(last)}  ${since(last)}`) : ''; },
       forget() { waiting.length = 0; },
-      tick() { tellNext(); if (watched.size && !asking && now() - askedAt >= ASK_EVERY) look(); },
+      tick() { if (isOpen() && shown?.state === 'asking' && now() - saidAt >= STILL_HERE) here(); tellNext(); if (watched.size && !asking && now() - askedAt >= ASK_EVERY) look(); },
     };
   },
 };

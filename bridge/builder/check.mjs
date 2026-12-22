@@ -1,6 +1,7 @@
 // Is the app the model wrote any good? It is read, and then run a few times in the locked box with
 // made-up touches and made-up answers: as it should go, with nothing there, and with everything
 // refused. What goes wrong comes back as sentences for the model.
+import { kindsOf } from './kinds.mjs';
 import vm from 'node:vm';
 import { tryApp } from '../glassapps/trial.mjs';
 import { exampleDriver } from '../connectors/example.mjs';
@@ -112,6 +113,7 @@ const SHORT = ['tick', { wait: 1500 }, 'tap', { wait: 1500 }, 'down', 'tap', { w
 /** Read it and run it. -> { problems: [], broken, preview }. broken: it cannot be used as it is; problems
  *  without that are faults someone could live with. preview: its first finished screen, made-up data and all. */
 export async function checkApp({ code, about, lang = 'en', connected = [], run = tryApp }) {
+  connected = kindsOf(connected).all;
   const read = readProblems(code, about, connected);
   if (read.length) return { problems: read, broken: true, preview: null };
   const said = SAID[lang] ?? SAID.en, told = TOLD[lang] ?? TOLD.en;

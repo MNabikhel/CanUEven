@@ -9,12 +9,13 @@ const bare = (text) => tidy(text).replace(/[.!。！\s]+$/u, '');
 
 // Other ways to ask for one than "make me an app that ..." (apps.mjs, appRequest). An app has to be
 // named, and what it does has to follow: "I need an app" alone could be the start of anything.
-const WANT = /^(?:(?:hey|ok|okay|please)[\s,]+)*(?:i(?:'d| would)? (?:want|need|like)(?: to have)?|give me|i wish (?:i had|there was|for)) (?:an?|another|my own)\s+((?:[\w'-]+\s+){0,5}?(?:app|application|tool|widget|game)\s+(?:that|which|where|to|for|on my glasses|with|called)\b.+)$/i;
-const FOR_GLASSES = /^(?:(?:hey|ok|okay|please|can you|could you)[\s,]+)*(?:create|make|build)\s+(?:me\s+)?((?:something|a thing|a (?:little |small )?(?:screen|program))\s+(?:(?:for|on) (?:my|the) glasses\s+)?(?:that|which|to|where)\b.+)$/i;
+// "Application" alone is also a form to fill in, and a tool or a game is mostly a real one.
+const WANT = /^(?:(?:hey|ok|okay|please)[\s,]+)*(?:i(?:'d| would)? (?:want|need|like)(?: to have)?|give me|i wish (?:i had|there was|for)) (?:an?|another|my own)\s+((?:[\w'-]+\s+){0,5}?(?:app\s+(?:that|which|where|to|for|on my glasses|with|called)\b.+|application\s+(?:that|which|where|on my glasses)\b.+|(?:tool|widget|game)\s+(?:for|on) (?:my|the) glasses\b.*))$/i;
+const FOR_GLASSES = /^(?:(?:hey|ok|okay|please|can you|could you)[\s,]+)*(?:create|make|build)\s+(?:me\s+)?((?:something|a thing|a (?:little |small )?(?:screen|program))\s+(?:(?:for|on) (?:my|the) glasses\s+(?:that|which|to|where)\b.+|(?:that|which) (?:shows|counts|tells|reminds|tracks|keeps track|lists|times|quizzes|remembers)\b.+))$/i;
 const BARE = /^(?:(?:hey|ok|okay|please|can you|could you)[\s,]+)*(?:create|make|build)\s+(?:me\s+)?(?:an?|another|my own|a new)\s+(?:(?:new|small|little|simple|personal|glasses)\s+)*(app|application|tool)(?:\s+(?:for|on)\s+(?:me|(?:my|the) glasses|work|home|the house))?(?:\s+please)?$/i;
-const ZH_WANT = /^(?:我)?(?:想要|需要|要)(?:有)?(?:一个|一個|个|個)([^？?。]{0,40}?(?:应用程序|應用程式|应用|應用|小程序|小程式|工具)[^？?。]{0,80}|(?:能|可以|会|會)[^？?。]{2,80}(?:应用程序|應用程式|应用|應用|小程序|小程式|工具))$/u;
+const ZH_WANT = /^(?:我)?(?:想要|需要|要)(?:有)?(?:一个|一個|个|個)([^？?。]{0,40}?(?:应用程序|應用程式|应用|應用|小程序|小程式|眼镜[^？?。]{0,6}工具|眼鏡[^？?。]{0,6}工具)(?![题題文数數])[^？?。]{0,80}|(?:能|可以|会|會)[^？?。]{2,80}(?:应用程序|應用程式|应用|應用|小程序|小程式))$/u;
 // 做一个应用，显示我接下来的两个会议: what it does comes after the word for it, with or without a comma
-const ZH_MAKE = /^(?:请|請|麻烦|麻煩|帮我|幫我|给我|給我|你能|能不能|可以)*(?:做|创建|創建|建立|生成|写|寫|制作|製作|开发|開發)(?:一下)?(?:一个|一個|一款|个|個)([^？?]{0,40}?(?:应用程序|應用程式|应用|應用|小程序|小程式|工具)[，,、：:]?[^？?]{2,300})$/u;
+const ZH_MAKE = /^(?:请|請|麻烦|麻煩|帮我|幫我|给我|給我|你能|能不能|可以)*(?:做|创建|創建|建立|生成|写|寫|制作|製作|开发|開發)(?:一下)?(?:一个|一個|一款|个|個)([^？?]{0,40}?(?:应用程序|應用程式|应用|應用|小程序|小程式|眼镜[^？?。]{0,6}工具|眼鏡[^？?。]{0,6}工具)(?![题題文数數])[，,、：:]?[^？?]{2,300})$/u;
 const ZH_BARE = /^(?:请|請|帮我|幫我|给我|給我)*(?:做|创建|創建|制作|製作)(?:一个|一個|个|個)?(?:眼镜|眼鏡)?(?:上的)?(?:小)?(?:应用程序|應用程式|应用|應用|小程序|小程式|工具)(?:吧)?$/u;
 
 // ---- where it runs ----
@@ -46,37 +47,72 @@ export function wishFor(text) {
   return wish ? { wish, where: whereFor(wish), unclear: false } : null;
 }
 
+// ---- the answer to the one question ----
+const NEVER = /^(?:never ?mind|cancel(?: (?:it|that|this|the app))?|stop(?: (?:it|that|this))?|forget (?:it|that|about it)|no,? thanks?(?: you)?|not now|don't (?:build|make) (?:it|that|one)|算了(?:吧)?|取消|不用了|不要了|不做了|停)$/i;
+const ASKS = /[?？吗嗎呢]$|^(?:what(?:'s| is| are| was| time| day)?|who|whose|when|where|why|how|is|are|does|did|can you|could you|tell me)\b|^(?:什么|什麼|为什么|為什麼|怎么|怎麼|谁|誰|几点|幾點|现在几点|現在幾點)/iu;
+/** What is said while an app's question is on the display: 'stop', 'answer', or 'other': a question of its own. */
+export function answerKind(text) {
+  const s = tidy(text);
+  return NEVER.test(bare(s)) ? 'stop' : ASKS.test(s) ? 'other' : 'answer';
+}
+
 // ---- changes to an app ----
-const POLITE = /^(?:(?:hey|ok|okay|please|now|and|so|can you|could you|would you|i want you to|i'd like you to)[\s,]+)+/i;
-const APP = String.raw`(?:the|this|that|my) (?:app|application|tool)`;
-const UNDO = new RegExp(String.raw`^(?:undo(?: (?:it|that|this|the (?:last )?change|the last one))?|(?:go|change it|put it|take it|switch) back(?: to (?:the (?:version|way it was) before|the (?:last|earlier|previous|old) (?:one|version)|how it was|what it was))?|(?:i )?liked? it better before|(?:the )?(?:previous|earlier|last) version(?: please)?)$`, 'i');
+// A sentence that is taken for a change goes to the model that builds, which can be a cloud service. So it has to
+// be about the app: it names it, or names what is on its screen. "Make it shorter" counts only right after the app was
+// on the display. Everything else stays an ordinary question.
+const POLITE = /^(?:(?:hey|ok|okay|please|now|and|so|can you|could you|would you|i want you to|i'd like you to|请|請|麻烦|麻煩)[\s,，]*(?=[\s,，]|[\u3400-\u9fff]))+[\s,，]*/i;
+const SURE_THING = String.raw`(?:app|application|text|font|letters|title|heading|top|bottom|lines?|screen|display|tap|taps|swipes?|buttons?|counter|countdown)`;
+const ANY_THING = String.raw`(?:${SURE_THING}|words|menu|timer|clock|numbers?|names?|times?|dates?|list|page|total|questions?|cards?)(?! (?:of|in|from|for|between)\b| \d)`;     // "the list of planets" is not on the screen
+const THE = String.raw`(?:the|this|that|my|its|each|every|all|all the|both)`;
+const VERB = String.raw`(?:make|let|change|fix|improve|update|rename|(?:also )?(?:add|show)|hide|remove|leave out|take (?:out|away)|get rid of|don't show|do not show|stop showing|put|move|swap|sort|shorten|use)`;
+const onScreen = (THING, THE) => new RegExp(String.raw`^(?:${VERB} ${THE} (?:[\w'-]+ ){0,2}${THING}\b|(?:use|show) (?:a )?(?:bigger|smaller|shorter|longer|fewer|more|larger|plain) (?:[\w'-]+ )?${THING}\b|${THE} (?:[\w'-]+ ){0,2}${THING} (?:should|needs? to|must|has to|have to|(?:is|are) (?:too|not)|isn't|aren't|doesn't|don't|does not|shouldn't)\b)`, 'i');
+const ON_SCREEN = onScreen(SURE_THING, String.raw`(?:the|its|each|every|all|all the|both)`), ON_IT_NOW = onScreen(ANY_THING, THE);
+const THIS_APP = /\b(?:this|that|my) app\b/i;
+const JUST_NOW = new RegExp(String.raw`^(?:(?:make|let) (?:it|this|them) (?!be$|go$|alone$|happen$|snow$|rain$|so$|quick$)\w+|(?:change|rename) it (?:to|so)\b|(?:fix|improve|simplify|shorten) it$|call it (?!a day$|quits$|off$|even$|a night$)\w+(?: \w+){0,3}$|(?:also |and )?(?:add|show|include|remove|leave out|take out|hide|get rid of|don't show|do not show|stop showing|sort|swap|move|put) (?:also |only |just )?(?:an?|the|my|another|all|each|every)\b(?!.*\b(?:from|to|on|in) (?:a|an|my) \w+)|it (?:should|needs to|must|has to)\b|it(?:'s| is) too (?:long|short|big|small|slow|fast|much|wordy|crowded|full)\b)`, 'i');
+const ZH_SURE = String.raw`(?:文字|字体|字體|字(?!典)|标题|標題|屏幕|螢幕|画面|畫面|应用|應用|倒计时|倒計時|按钮|按鈕|第[一二三四五六七八九十\d]+行|每行)`;
+const ZH_ANY = String.raw`(?:${ZH_SURE}|数字|數字|列表|清单|清單|提示|页面|頁面|时间|時間|名字)`;
+const zhOnScreen = (THING) => new RegExp(`^(?:(?:把|让|讓|改|修改|加|加上|增加|去掉|删掉|刪掉|不要显示|不要顯示|只显示|只顯示|也显示|也顯示|还要显示|還要顯示|换|換).{0,12}${THING}|.{0,6}${THING}(?:太(?!晚|早)|应该|應該|再))`, 'u');
+const ZH_ON_SCREEN = zhOnScreen(ZH_SURE), ZH_ON_IT_NOW = zhOnScreen(ZH_ANY);
+const ZH_JUST_NOW = /^(?:让它|讓它|把它|它应该|它應該|它要|改成|改短|改大|改小|短一点|短一點|加一个|加一個|加个|加個|去掉|删掉|刪掉|不要显示|不要顯示|只显示|只顯示|也显示|也顯示|还要显示|還要顯示)/u;
+const ZH_ASKS = /什么|什麼|怎么|怎麼|多少|为什么|為什麼|吗|嗎|呢$|哪|几|幾|方法|翻译|翻譯/u;
+const UNDO = new RegExp(String.raw`^(?:undo(?: (?:it|that|this|the (?:last )?change|the last one))?|(?:change|put|take|switch) it back|(?:go|change it|put it|take it|switch) back to (?:the (?:version|way it was) before|the (?:last|earlier|previous|old) (?:one|version)|how it was|what it was)|(?:i )?liked? it better before|(?:the )?(?:previous|earlier|last) version(?: please)?)$`, 'i');
 const ZH_UNDO = /^(?:撤销|撤銷|撤回|取消(?:刚才的|剛才的)?(?:修改|更改)|(?:恢复|恢復|回到|改回|退回)(?:到)?(?:上一个|上一個|上个|上個|之前的?|原来的?|原來的?)(?:版本|样子|樣子)?|还是之前的好|還是之前的好)$/u;
-// Said while an app of the person's own is the thing being looked at
-const CHANGE = new RegExp(String.raw`^(?:(?:make|let|have) (?:it|this|that|the|them|${APP}|each|every|all)\b|(?:change|fix|improve|update|rename) (?:it|this|that|the|how|${APP})\b|(?:it|this|${APP}|the (?:text|title|top|bottom|list|screen|countdown|count|time|names?|numbers?|lines?|words)) (?:should|needs to|must|has to|doesn't|does not|isn't|is not|is too|are too|shouldn't)\b|(?:add|also (?:show|add)|remove|leave out|take (?:out|away)|get rid of|don't show|do not show|stop showing|show (?:only|just|also|the .+ (?:first|last|at the (?:top|bottom)|instead))|use (?:bigger|smaller|shorter|fewer|more|big|plain)|call it|sort|put the|swap|move the)\b)`, 'i');
-const ZH_CHANGE = /^(?:把|让它|讓它|让这个|讓這個|改成|改一下|修改|修一下|加上|加一个|加一個|增加|去掉|删掉|刪掉|不要显示|不要顯示|只显示|只顯示|还要显示|還要顯示|也显示|也顯示|字(?:太|少|多|短|长|長)|文字(?:太|少|多|短|长|長)|它(?:应该|應該|要|太)|应该|應該)/u;
+const REDO = /^(?:redo(?: (?:it|that|this|the (?:last )?change))?|put the (?:last )?change back|undo the undo|重做|(?:恢复|恢復)(?:刚才的|剛才的)?(?:修改|更改)|把(?:修改|更改)(?:加|改)回(?:来|來))$/iu;
 const escaped = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const about = (s, near) => {
+  if (/[:：]\s*\S/.test(s)) return false;                                  // "fix the text: me and him goes home"
+  if (/^(?:add|show) .* in [A-Z]/i.test(s) && / in [A-Z]/.test(s)) return false;      // "show the time in Tokyo"
+  if (/[\u3400-\u9fff]/u.test(s)) return !ZH_ASKS.test(s) && (near ? ZH_ON_IT_NOW.test(s) || ZH_JUST_NOW.test(s) : ZH_ON_SCREEN.test(s));
+  return ON_SCREEN.test(s) || (THIS_APP.test(s) && ON_IT_NOW.test(s)) || (near && (ON_IT_NOW.test(s) || JUST_NOW.test(s)));
+};
 
 /** Is this sentence about an app that is there? names: [{ id, name }] of all glasses apps; current: the
- *  id of the one on the display, or just finished, or ''. { id, undo } or { id, change }, or null. */
-export function changeFor(text, { names = [], current = '' } = {}) {
+ *  id of the one looked at last, or ''; open: it is on the display, or was a moment ago.
+ *  { id, undo } or { id, redo } or { id, change }, or null. */
+export function changeFor(text, { names = [], current = '', open = false } = {}) {
   const whole = bare(text);
-  if (!whole || whole.length > MAX_REQUEST || /[?？]$/.test(whole)) return null;
+  if (!whole || whole.length > MAX_REQUEST || /[?？]$/.test(tidy(text))) return null;
   const s = whole.replace(POLITE, '');
   // Named: "change Next Up so that it shows three", "in Next Up, make the text shorter", "undo the change to Next Up"
   for (const { id, name } of [...names].sort((a, b) => b.name.length - a.name.length)) {
-    const n = escaped(bare(name)), app = String.raw`(?:the )?${n}(?: app)?`;
+    const n = escaped(bare(name));
     if (!n) continue;
-    if (new RegExp(`^(?:undo (?:the )?(?:last )?changes? (?:to|in|of) ${app}|(?:撤销|撤銷|恢复|恢復)(?:对|對)?${n}(?:的)?(?:修改|更改|上一个版本|上一個版本)?)$`, 'iu').test(s)) return { id, undo: true };
-    const said = s.match(new RegExp(`^(?:change|fix|improve|update) ${app}(?:$|[\\s,:]+(.+)$)`, 'iu'))
-      ?? s.match(new RegExp(`^(?:in|for) ${app}[\\s,:]+(.+)$`, 'iu'))
-      ?? s.match(new RegExp(`^(?:把|修改|改一下|在)${n}(?:里|裡|这个应用|這個應用)?[\\s，,：:]*(.+)$`, 'iu'));
+    // A name of one word is also just a word ("Score", "Promises"): it needs "app" beside it, or "so that" behind it
+    const sure = String.raw`(?:(?:the |my )?${n} app|the app ${n})`, oneWord = /^[\w'-]+$/.test(bare(name)) && id !== current;
+    const app = oneWord ? sure : String.raw`(?:${sure}|(?:the |my )?${n})`;
+    if (new RegExp(`^(?:undo (?:the )?(?:last )?changes? (?:to|in|of) (?:${app}|${n})|(?:撤销|撤銷)(?:对|對)?${n}(?:的)?(?:修改|更改)?|(?:恢复|恢復)${n}(?:的)?(?:上一个版本|上一個版本))$`, 'iu').test(s)) return { id, undo: true };
+    const said = s.match(new RegExp(`^(?:change|fix|improve|update) ${app}(?:$|[\\s,:]+(.+)$)`, 'iu')) ?? s.match(new RegExp(`^(?:change|fix|improve|update) (?:the )?${n},? (so (?:that )?.+)$`, 'iu'))
+      ?? s.match(new RegExp(`^(?:修改|改一下)${n}(?:$|[\\s，,：:]*(.+)$)`, 'iu')) ?? s.match(new RegExp(`^把${n}(?:里|裡|这个应用|這個應用)?[\\s，,：:]*((?:的|改|变|變|换|換|做|加|减|減|修|里|裡).+)$`, 'iu'));
     if (said) {
       const change = (said[1] ?? '').replace(/^(?:so (?:that )?|to |and )/i, '').trim();
       return change ? { id, change } : { id, change: '', unclear: true };
     }
+    const inside = s.match(new RegExp(`^(?:in|for) (?:${sure}|(?:the |my )?${n})[\\s,:]+(.+)$`, 'iu')) ?? s.match(new RegExp(`^在${n}(?:里|裡|这个应用里|這個應用裡)?[\\s，,：:]*(.+)$`, 'iu'));
+    if (inside && about(inside[1], true)) return { id, change: inside[1] };
     if (new RegExp(`^(?:make|let|have) ${app} `, 'iu').test(s)) return { id, change: s };
   }
   if (!current) return null;
   if (UNDO.test(s) || ZH_UNDO.test(s)) return { id: current, undo: true };
-  return CHANGE.test(s) || ZH_CHANGE.test(s) ? { id: current, change: s } : null;
+  if (REDO.test(s)) return { id: current, redo: true };
+  return about(s, open) ? { id: current, change: s } : null;
 }

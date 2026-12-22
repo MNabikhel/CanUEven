@@ -429,6 +429,7 @@
       </div>
       <p class="help">A page here is for games that move, drawing, and anything that needs a keyboard or a big screen.</p>
       <p class="help" id="app-help"></p>
+      <p class="help" id="build-hint" hidden>For the best apps, use a frontier model from Anthropic or OpenAI. <button class="plain small" type="button" id="build-hint-go">What it costs, and what leaves this computer</button></p>
       <p class="note" id="app-note" hidden></p>
       <details><summary>Ideas to start from</summary><ul class="ideas" id="app-ideas"></ul></details>
     </div>
@@ -438,6 +439,12 @@
       <ul class="apps" id="own-list"></ul>
       <p class="help" id="own-none" style="margin:0">Nothing has been built yet.</p>
       <div class="buttons" id="own-back" hidden><button class="plain small">Bring back the apps that came with CanUEven</button></div>
+    </div>
+
+    <div class="box">
+      <h2>Pages on this computer</h2>
+      <ul class="apps" id="app-list"></ul>
+      <p class="help" id="app-none" style="margin:0">Nothing has been built yet.</p>
     </div>
 
     <div class="box" id="build-box">
@@ -471,12 +478,6 @@
         <p class="note" id="build-note" role="status" hidden></p>
         <div class="buttons"><button class="act" id="build-save">Save</button><button class="plain" id="build-cancel">Cancel</button></div>
       </div>
-    </div>
-
-    <div class="box">
-      <h2>Pages on this computer</h2>
-      <ul class="apps" id="app-list"></ul>
-      <p class="help" id="app-none" style="margin:0">Nothing has been built yet.</p>
     </div>
   </section>
 

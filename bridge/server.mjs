@@ -48,7 +48,7 @@ import { glassApps } from './features/glassapps.mjs';
 import { connectorsFor } from './connectors/index.mjs';
 import { makeMaker } from './builder/maker.mjs';
 import { makeBuilder, buildChanges, builderView, bestOf } from './builder/model.mjs';
-import { wishFor } from './builder/wish.mjs';
+import { wishFor, answerKind } from './builder/wish.mjs';
 import { FEATURES, featureFor, featureRoute, forgetFeatures } from './features/index.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -1159,7 +1159,7 @@ async function api(req, res, route, query) {
     }
     live?.write({ heard: text });
     // An app for the glasses is made by features/builder.mjs. One for the computer (a game that moves, for example) is a page here.
-    const wish = maker.answering() ? null : wishFor(text), want = maker.answering() || wish?.where === 'glasses' ? '' : wish?.wish ?? appRequest(text);
+    const answers = maker.answering() && answerKind(text) !== 'other', wish = answers ? null : wishFor(text), want = answers || wish?.where === 'glasses' ? '' : wish?.wish ?? appRequest(text);
     if (want) {                                                           // "create a ping pong game": build it, don't chat about it
       let reply;
       try {

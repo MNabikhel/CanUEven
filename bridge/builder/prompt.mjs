@@ -4,6 +4,7 @@
 // The reply is plain lines and one block of code, not JSON: a small model gets that right too.
 import fs from 'node:fs';
 import { splitReply } from '../lib.mjs';
+import { kindsOf } from './kinds.mjs';
 
 export const MAX_CODE = 100 * 1024;
 let api = '';
@@ -42,7 +43,7 @@ CANNOT: one sentence for the wearer, when the app would need something that is n
 - Call a tool that changes something only from a tap that says so on the bottom line, never from start or tick. Leave out optional arguments you do not need.
 - Read what a tool answers by its description. Where the description does not say what the answer looks like, accept both text and data, and check that what you read is really there: hand it to g.ask with the exact line format you want back, and read those lines leniently.
 - g.ask is for words: a summary, an idea, a translation. It does not know today's facts, the time or the wearer's things. Its answer comes from a small model: ask for one simple form, check it, and have a plain fallback. Never use it for arithmetic, dates or anything code can do.
-- Facts you write into the app yourself have to be right. When the wish needs variety (quotes, exercises, questions), write a good list into the code, at least fifteen, instead of asking g.ask each time.
+- Facts you write into the app yourself have to be right. When the wish needs variety (quotes, exercises, questions), write a good list into the code, at least fifteen unless the wish says how many, instead of asking g.ask each time.
 - tick() redraws what changed. It may look something up again every few minutes, never every second. It can run while start() still waits. The glasses make no sound: an app that times something says so on the screen in large words, such as "REST".
 - Times and dates from g.now(), which is the wearer's own clock and time zone, written the way the wearer reads them (g.lang), the same way on every screen. Leave out seconds unless the app counts seconds.
 - Only start, tap, up, down and tick are called by the glasses; other functions run when your code calls them. await stands only inside a function marked async.
@@ -64,7 +65,7 @@ export function connectorText(connected, wish = '', most = 24000) {
   const all = connected.map((c) => ({ ...c, tools: c.tools.filter((t) => t.on !== false) })).filter((c) => c.tools.length);
   if (!all.length) return 'Connectors: none is connected. The app cannot use g.use.';
   const wanted = words(wish), close = (c, t) => [...words(`${c.name} ${t.name} ${t.title} ${t.about}`)].filter((w) => wanted.has(w)).length;
-  const field = (a) => `${a.name}${a.needed ? '' : '?'}: ${a.choices?.length ? a.choices.map((x) => JSON.stringify(x)).join(' | ') : a.type}${a.about ? ` (${oneLine(a.about, 120)})` : ''}`;
+  const field = (a) => `${a.name}${a.needed ? '' : '?'}: ${a.choices?.length ? a.choices.map((x) => JSON.stringify(x)).join(' | ') : a.type}${a.about ? ` (${oneLine(a.about, 200)})` : ''}`;
   const blocks = all.flatMap((c) => c.tools.map((t) => ({ c, near: close(c, t),
     text: `- ${c.id} | ${t.name}: ${oneLine(t.about || t.title, 500)} ${t.reads ? 'Only looks.' : 'Changes something.'}\n  arguments: ${t.args?.length ? t.args.map(field).join('; ') : 'none'}` })));
   // Too many for the room there is: the ones that sound like the wish first, and the order kept
@@ -79,7 +80,7 @@ export function connectorText(connected, wish = '', most = 24000) {
 const LANGUAGE = { en: 'English', zh: 'Simplified Chinese', 'zh-Hant': 'Traditional Chinese' };
 /** The conversation for a new app, or for a change to one. */
 export function firstMessage({ wish, lang = 'en', connected = [], current = null, asked = null, most }) {
-  const lines = [connectorText(connected, wish, most), `The wearer's language: ${LANGUAGE[lang] ?? 'English'}.`, ''];
+  const lines = [connectorText(kindsOf(connected).told, wish, most), `The wearer's language: ${LANGUAGE[lang] ?? 'English'}.`, ''];
   if (current) {
     lines.push('Here is an app that exists:', '', `NAME: ${current.name}`, `ABOUT: ${current.about}`,
       ...current.uses.flatMap((u) => u.tools.map((t) => `USES: ${u.connector} | ${t} | ${u.why}`)), '```js', current.code.trim(), '```', '',
@@ -95,25 +96,34 @@ export function firstMessage({ wish, lang = 'en', connected = [], current = null
 /** What the trial run found, sent back to the model. */
 export const fixMessage = (problems) => `I ran the app with made-up touches and made-up answers. This went wrong:\n\n${problems.map((p) => `- ${p}`).join('\n')}\n\nFind the cause, correct it, and answer with the complete corrected app in the same form (NAME, ABOUT, USES, code).`;
 
+const marks = (s) => s.trim().replace(/^[*\s]+/, '').replace(/[*]+$/, '').trim();
+/** Without what a model can fill pages with: more than two empty lines in a row. */
+const thin = (s) => { let empty = 0; return s.replace(/\r\n?/g, '\n').split('\n').filter((l) => (l.trim() ? !(empty = 0) : ++empty < 3)).map((l) => (l.trim() ? l : '')).join('\n'); };
+/** An app without the marks of a code block around it: from the first line that is code to the last "})". */
+function unfenced(text) {
+  const app = text.search(/^[ \t]*app[ \t]*\([ \t]*\{/m), end = text.lastIndexOf('})');
+  if (app < 0 || end < app) return null;
+  const before = text.slice(0, app).search(/^(?:const|let|var|function|class|async function|\/\/|\/\*)/m), at = before < 0 ? app : before;
+  return { at, code: `${text.slice(at, end)}});` };
+}
 /** Read a reply: { question } | { cannot } | { about: { kind, name, about, uses }, code }, or { problem }: what
  *  is wrong with its form, as a sentence for the model. known: the app as it is, for a change. */
 export function readReply(reply, { wish = '', known = null } = {}) {
   // a thinking model's notes come first; the same marks further on belong to the app's own code
-  const whole = String(reply ?? ''), text = (/^\s*<(?:think|\|channel)/i.test(whole) || (/<\/think>/i.test(whole) && !/<think>/i.test(whole)) ? splitReply(whole, '', { tidy: false }).answer || whole : whole).replace(/\r\n?/g, '\n').trim();
+  const whole = thin(String(reply ?? '')), text = (/^\s*<(?:think|\|channel)/i.test(whole) || (/<\/think>/i.test(whole) && !/<think>/i.test(whole)) ? splitReply(whole, '', { tidy: false }).answer || whole : whole).trim();
   const fences = [...text.matchAll(/```[ \t]*(?:js|javascript|jsx|mjs)?[ \t]*\n([\s\S]*?)(?:\n```|$)/gi)].map((m) => ({ code: m[1], at: m.index }));
   // more than one block (a small model may repeat about.json): the one that holds the app
-  const block = fences.filter((f) => /\bapp\s*\(/.test(f.code)).sort((a, b) => b.code.length - a.code.length)[0];
-  const bare = block ? null : text.match(/^\s*(?:(?:const|let|var|function|class|\/\/|\/\*).*\n[\s\S]*?)?app\s*\(\s*\{[\s\S]*\}\s*\)\s*;?/m);
-  const code = (block?.code ?? bare?.[0] ?? '').trim();
-  const head = code ? text.slice(0, block ? block.at : bare.index) : text;
-  const line = (name) => head.match(new RegExp(`^[\\s*#>-]*${name}[*\\s]*[:：][*\\s]*(.+?)[*\\s]*$`, 'im'))?.[1]?.trim() ?? '';
+  const block = fences.filter((f) => /\bapp\s*\(/.test(f.code)).sort((a, b) => b.code.length - a.code.length)[0] ?? unfenced(text);
+  const code = (block?.code ?? '').trim();
+  const lines = (code ? text.slice(0, block.at) : text).split('\n').filter((l) => l.length < 2000).map((l) => l.replace(/^[\s*#>-]+/, '').trim());
+  const line = (name) => { const l = lines.find((x) => new RegExp(`^${name}[* ]*[:：]`, 'i').test(x) && /[^\s*:：]/.test(x.slice(name.length))); return l ? marks(l.slice(l.search(/[:：]/) + 1)) : ''; };
   if (!code) {
     if (line('CANNOT')) return { cannot: oneLine(line('CANNOT'), 300) };
     if (line('QUESTION')) return { question: oneLine(line('QUESTION'), 200) };
     return { problem: 'Your answer held no code block with app({ ... }). Answer in the form that was asked for: NAME, ABOUT, USES and one ```js block.' };
   }
   const uses = [];
-  for (const [, said] of head.matchAll(/^[\s*#>-]*USES[*\s]*[:：][*\s]*(.+?)[*\s]*$/gim)) {
+  for (const said of lines.filter((l) => /^USES[* ]*[:：]/i.test(l)).map((l) => marks(l.slice(l.search(/[:：]/) + 1)))) {
     const [connector, tool, ...why] = said.split('|').map((s) => s.trim().replace(/^[`"']+|[`"']+$/g, ''));
     if (!connector || /^(?:none|nothing|no|n\/a|-)\b/i.test(connector) || !tool) continue;
     const mine = uses.find((u) => u.connector === connector) ?? (uses.push({ connector, tools: [], why: oneLine(why.join(' '), 120) }), uses.at(-1));

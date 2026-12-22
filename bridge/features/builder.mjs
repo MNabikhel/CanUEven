@@ -1,7 +1,7 @@
 // "Make me an app that ...", "make the text shorter", "undo that": apps for the glasses, asked for by
 // voice. The work is done in builder/maker.mjs, in the background; the tool "builder" on the
 // glasses (glasses/builder.js) asks how it goes and says when the app is ready.
-import { wishFor, changeFor, whereFor } from '../builder/wish.mjs';
+import { wishFor, changeFor, answerKind, whereFor } from '../builder/wish.mjs';
 import { glassApps } from './glassapps.mjs';
 import { connectorsFor } from '../connectors/index.mjs';
 import { IDEAS } from '../builder/ideas.mjs';
@@ -11,15 +11,15 @@ import { isChinese } from '../lib.mjs';
 const WORDS = {
   en: {
     building: (cloud) => `Building your app. It takes ${cloud ? 'a minute or two' : 'a few minutes'}, and the glasses say when it is ready.`, changing: (n) => `Changing "${n}". The glasses say when it is ready.`,
-    going: 'Thank you. Building it now.', what: (n) => `What should change in "${n}"? Say it like this: change ${n} so that ...`, undone: (n) => `"${n}" is as it was before the last change.`, stopped: 'All right. No app is built.',
+    going: 'Thank you. Building it now.', what: (n) => `What should change in "${n}"? Say it like this: change ${n} so that ...`, undone: (n) => `"${n}" is as it was before the last change. Say "redo that" to put the change back.`, redone: (n) => `"${n}" has the change again.`, copy: (n) => `Making your own version of "${n}". The one that came with CanUEven stays.`, stopped: 'All right. No app is built.',
   },
   zh: {
     building: (cloud) => `正在制作应用。需要${cloud ? '一两分钟' : '几分钟'}，做好后眼镜会告诉你。`, changing: (n) => `正在修改“${n}”。改好后眼镜会告诉你。`,
-    going: '谢谢，现在开始制作。', what: (n) => `“${n}”要改什么？可以说：把${n}改成……`, undone: (n) => `“${n}”已恢复到上次修改之前。`, stopped: '好的，不做了。',
+    going: '谢谢，现在开始制作。', what: (n) => `“${n}”要改什么？可以说：把${n}改成……`, undone: (n) => `“${n}”已恢复到上次修改之前。说“恢复修改”可以改回来。`, redone: (n) => `“${n}”又改回来了。`, copy: (n) => `正在为你另做一个“${n}”。原来的那个不变。`, stopped: '好的，不做了。',
   },
   'zh-Hant': {
     building: (cloud) => `正在製作應用。需要${cloud ? '一兩分鐘' : '幾分鐘'}，做好後眼鏡會告訴你。`, changing: (n) => `正在修改「${n}」。改好後眼鏡會告訴你。`,
-    going: '謝謝，現在開始製作。', what: (n) => `「${n}」要改什麼？可以說：把${n}改成……`, undone: (n) => `「${n}」已恢復到上次修改之前。`, stopped: '好的，不做了。',
+    going: '謝謝，現在開始製作。', what: (n) => `「${n}」要改什麼？可以說：把${n}改成……`, undone: (n) => `「${n}」已恢復到上次修改之前。說「恢復修改」可以改回來。`, redone: (n) => `「${n}」又改回來了。`, copy: (n) => `正在為你另做一個「${n}」。原來的那個不變。`, stopped: '好的，不做了。',
   },
 };
 const languageOf = (text, ctx) => (!isChinese(String(text ?? '')) ? 'en' : ctx.cfg.chinese === 'traditional' ? 'zh-Hant' : 'zh');
@@ -30,22 +30,35 @@ export default {
   async match(text, ctx) {
     const { maker } = ctx;
     if (!maker) return null;
-    if (maker.answering()) return { do: 'answer', id: maker.answering(), text };
+    const said = await this.finds(text, ctx);
+    if (!said) maker.passed();                                              // something else was talked about
+    return said;
+  },
+  async finds(text, ctx) {
+    const { maker } = ctx, asking = maker.answering();
+    /** Would another feature take this sentence? */
+    const others = async (names) => { for (const other of ctx.features ?? []) if (other.name !== 'builder' && (!names || names.includes(other.name)) && await other.match?.(text, ctx)) return true; return false; };
+    if (asking) {
+      const kind = answerKind(text);
+      if (kind === 'stop') return { do: 'stop', id: asking };
+      // "what time is it", "set a timer": the question stays, and comes back on the display
+      if (kind === 'answer' && (maker.job(asking).open || !await others(['touch', 'basics', 'glassapps']))) return { do: 'answer', id: asking, text };
+    }
     const names = maker.names(), named = changeFor(text, { names });
     if (named) return { do: 'change', ...named };
     const wish = wishFor(text);
     if (wish) return wish.where === 'glasses' ? { do: 'build', ...wish } : null;
-    const change = changeFor(text, { names, current: maker.currentId() });
-    if (!change) return null;
-    // "add butter to the list" said while an app is open is still about the list
-    for (const other of ctx.features ?? []) if (['basics', 'touch'].includes(other.name) && await other.match?.(text, ctx)) return null;
-    return { do: 'change', ...change };
+    const { id: current, open } = maker.current(), change = changeFor(text, { names, current, open });
+    // "add butter to the list" said while an app is open is still about the list, "add a meeting" about the calendar
+    return change && !await others() ? { do: 'change', ...change } : null;
   },
   async run(asked, ctx) {
     const { maker } = ctx, w = words(ctx), watch = (id) => ({ kind: 'builder', do: 'watch', id, lang: ctx.lang });
     try {
+      if (asked.do === 'stop') { maker.drop(asked.id); return { reply: w.stopped }; }
       if (asked.do === 'answer') {
-        maker.answer(asked.id, asked.text);
+        const wish = maker.job(asked.id)?.open ? wishFor(asked.text) : null;  // "an app that counts laps", as the answer to "what should it do?"
+        maker.answer(asked.id, wish && !wish.unclear ? wish.wish : asked.text);
         return { reply: w.going, tool: watch(asked.id) };
       }
       if (asked.do === 'build') {
@@ -54,16 +67,21 @@ export default {
         return { reply: job.question || w.building(ctx.cfg.builder?.provider.cloud), tool: watch(job.id) };
       }
       const name = maker.names().find((a) => a.id === asked.id)?.name ?? '';
-      if (asked.undo) { maker.undo(asked.id); return { reply: w.undone(name), tool: { kind: 'builder', do: 'changed', id: asked.id, name, text: w.undone(name) } }; }
+      if (asked.undo || asked.redo) {
+        maker[asked.undo ? 'undo' : 'redo'](asked.id);
+        const text = w[asked.undo ? 'undone' : 'redone'](name);
+        return { reply: text, tool: { kind: 'builder', do: 'changed', id: asked.id, name, text } };
+      }
       if (asked.unclear) return { reply: w.what(name) };
-      maker.begin(asked.change, { id: asked.id, lang: ctx.lang, from: 'glasses' });
-      return { reply: w.changing(name), tool: watch(asked.id) };
+      const job = maker.begin(asked.change, { id: asked.id, lang: ctx.lang, from: 'glasses' });
+      return { reply: w[job.id === asked.id ? 'changing' : 'copy'](name), tool: watch(job.id) };
     } catch (e) { if (e.status) return { reply: e.message }; throw e; }
   },
   /** The screen Apps on the computer. */
   pc: {
     'GET own-apps': (ctx) => ({ apps: ctx.maker.list(), jobs: ctx.maker.jobs(), putAway: glassApps(ctx).store.putAway().length, builder: ctx.builderView(), ideas: IDEAS,
-      connectors: connectorsFor(ctx.folder).list().map(({ id, name }) => ({ id, name })) }),
+      connectors: connectorsFor(ctx.folder).list().map(({ id, name }) => ({ id, name })),
+      has: ['calendar', 'todos'].filter((kind) => connectorsFor(ctx.folder).find(kind).length) }),
     'POST own-apps-build': (ctx, { body }) => {
       const asked = wishFor(String(body?.request ?? ''));
       if (!body?.where && whereFor(String(body?.request ?? '')) === 'computer') return { computer: true };   // Enter in the field: where such an app belongs
@@ -72,14 +90,15 @@ export default {
     'POST own-apps-change': (ctx, { body }) => ({ id: ctx.maker.begin(body?.request, { id: String(body?.id), lang: languageOf(body?.request, ctx) }).id }),
     'POST own-apps-answer': (ctx, { body }) => { ctx.maker.answer(String(body?.id), body?.text); },
     'POST own-apps-repair': (ctx, { body }) => ({ id: ctx.maker.repair(String(body?.id)).id }),
+    'POST own-apps-redo': (ctx, { body }) => { ctx.maker.redo(String(body?.id)); },
     'POST own-apps-undo': (ctx, { body }) => { ctx.maker.undo(String(body?.id)); },
     'POST own-apps-drop': (ctx, { body }) => { ctx.maker.drop(String(body?.id)); },
     'POST own-apps-delete': (ctx, { body }) => { ctx.maker.remove(String(body?.id)); },
   },
   phone: {
     'GET builder-news': (ctx, { query }) => ctx.maker.news(String(query.get('id') ?? '')),
-    /** The question is on the display: the next thing said is its answer. */
-    'POST builder-asked': (ctx, { body }) => ctx.maker.expect(String(body?.id)),
+    /** The question is on the display: the next thing said is its answer. off: it is not any more. */
+    'POST builder-asked': (ctx, { body }) => ctx.maker.expect(String(body?.id), body?.off !== true),
     /** "You decide", from a double tap on the question. */
     'POST builder-decide': (ctx, { body }) => { ctx.maker.answer(String(body?.id), ''); return ctx.maker.news(String(body?.id)); },
   },
