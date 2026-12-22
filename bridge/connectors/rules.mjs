@@ -9,6 +9,10 @@ const UNSEEN = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u00ad\u034f\u061c\u115f
 export const oneLine = (s, most = 300) => { const t = String(s ?? '').replace(/[\r\n\t]+/g, ' ').replace(UNSEEN, '').replace(/ {2,}/g, ' ').trim(), all = [...t]; return all.length > most ? `${all.slice(0, most - 3).join('').trimEnd()}...` : t; };
 export const seen = (s) => String(s ?? '').replace(/\r\n?/g, '\n').replace(UNSEEN, '');
 
+/** The same for everything written in an answer's data. */
+export const seenAll = (v, depth = 0) => (typeof v === 'string' ? seen(v) : !v || typeof v !== 'object' ? v : depth > 30 ? null : Array.isArray(v) ? v.map((x) => seenAll(x, depth + 1))
+  : Object.fromEntries(Object.entries(v).filter(([k]) => k !== '__proto__').map(([k, x]) => [seen(k), seenAll(x, depth + 1)])));
+
 // A name that says it changes something counts as changing, whatever the tool claims.
 const CHANGES = new Set(('add append apply approve archive assign book buy cancel change checkin clear close commit complete compose copy create decline delete destroy disable dismiss draft drop duplicate edit enable erase execute exec finish forward '
   + 'grant import insert invite install lock log mark merge modify move mute mutate notify open order patch pause pay play post publish purchase purge push put reject remove rename reopen replace reply reschedule reserve reset resolve resume revoke run save schedule send '
