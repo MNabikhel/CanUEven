@@ -8,6 +8,7 @@
 // and back again so that the wearer notices a mistake. With a cloud service, or such a server, the other person's
 // words would leave the computer, so nothing is sent until the wearer has said yes to that on the
 // glasses, each time (agreed() below). Nothing that was said is kept, not even in the conversation.
+import { MODEL, hearsAll } from '../speech.mjs';
 import { isChinese, hasSpeech, cleanTranscript, isLocalUrl } from '../lib.mjs';
 import { LANGUAGES, TYPE, languageOf, codeOf, simplify, EN_NAMES, ZH_NAMES } from './languages.mjs';
 import { pieces, hasReading } from './readings.mjs';
@@ -217,7 +218,8 @@ const onlyEnglish = ({ sttMode, sttModel }) => sttMode === 'built-in' && /\.en$|
 /** What the page needs to know about a language, with a warning where one is due. */
 function described(code, ctx, small = false) {
   const l = languageOf(code), zh = ctx.zh, { sttMode, sttModel } = ctx.cfg;
-  const usual = sttMode === 'built-in' && /whisper-base$/.test(sttModel ?? '');
+  // the one that hears better knows a few languages; Whisper base does the others
+  const usual = sttMode === 'built-in' && (/whisper-base$/.test(sttModel ?? '') || (sttModel === MODEL.name && !hearsAll([code])));
   let note = '';
   if (onlyEnglish(ctx.cfg)) {
     note = zh ? '电脑上的语音模型只懂英语，请让对方在手机上打字。' : `The speech model on the computer knows only English. ${l.en} has to be typed.`;

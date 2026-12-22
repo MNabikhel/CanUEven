@@ -521,7 +521,7 @@ async function everywhere(b, { on, server = 'workiq' }, what) {
   assert.equal(file.WORK_IQ_SERVER, server === 'workiq' ? undefined : server, `${what}: the server name in the settings file`);
   assert.equal((await request(b.port, 'GET', 'health')).json.workIq.on, on, `${what}: the running app`);
   const chats = lm.chats.length, completions = lm.completions.length;
-  const r = await ask(b.port, 'when is my next meeting');
+  const r = await ask(b.port, 'which meeting is about the budget');
   assert.equal(r.status, 200, `${what}: the next question is answered`);
   if (on) {
     assert.equal(lm.chats.length, chats + 1, `${what}: the next question goes to Work IQ`);
@@ -566,7 +566,7 @@ test('Settings, two saves at once: the window whose change was not saved shows t
     let pressed;
     Object.assign(page, {
       form: { addEventListener: (kind, f) => { pressed = f; }, elements: {} }, $: (id) => (fields[id] ??= { value: '', checked: false }),
-      chosen: () => 'lmstudio', SERVICES: {}, thinkOwn: false, windowSaved: '', drawWindow() {},
+      chosen: () => 'lmstudio', SERVICES: {}, thinkOwn: false, pauseWanted: false, windowSaved: '', drawWindow() {},
       post: async () => { if (typeMore) { page.dirty = true; page.edits += 1; } return outcome(); },
     });
     vm.runInContext(`${part}; ${submit}`, page);

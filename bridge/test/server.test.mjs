@@ -388,7 +388,7 @@ test('opening or reloading a screen by its name in the address leaves the menu i
   assert.ok(screen, 'the rule for every screen');
   assert.match(screen[1], /scroll-margin-top:\s*100vh/);
   const names = [...html.matchAll(/<section class="screen" id="([a-z]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(names, ['home', 'sayings', 'try', 'apps', 'things', 'settings'], 'the names the address can end in are the screens themselves');
+  assert.deepEqual(names, ['home', 'sayings', 'try', 'apps', 'things', 'connectors', 'settings'], 'the names the address can end in are the screens themselves');
 });
 
 test("the room kept clear for Settings' Save bar is kept only on Settings, so Try it opens at its top", () => {
@@ -405,10 +405,12 @@ test('the screen links to the guides it names and promises only what CanUEven do
   const js = fs.readFileSync(path.join(here, '..', 'panel.js'), 'utf8');
   // A guide is opened with one click, not hunted for by its file name.
   const hrefs = [...html.matchAll(/href="([^"]*)"/g)].map((m) => m[1]);
-  for (const h of hrefs) assert.match(h, /^https:\/\/(github\.com\/MNabikhel\/CanUEven\/|hub\.evenrealities\.com)/, h);
+  for (const h of hrefs) assert.match(h, /^https:\/\/(github\.com\/MNabikhel\/CanUEven\/|hub\.evenrealities\.com|github\.com\/modelscope\/FunASR\/blob\/main\/MODEL_LICENSE$|huggingface\.co\/(FunAudioLLM|istupakov)\/)/, h);
   assert.ok(hrefs.includes('https://github.com/MNabikhel/CanUEven/blob/HEAD/README.md#from-anywhere'));
   assert.ok(hrefs.includes('https://github.com/MNabikhel/CanUEven/blob/HEAD/docs/work-iq.md'));
   assert.match(fs.readFileSync(path.join(here, '..', '..', 'README.md'), 'utf8'), /^### From anywhere$/m, 'the link lands on a heading');
+  // The speech model with a licence of its own: who made it, the licence and what it says stand where it is chosen.
+  assert.match(html, /id="better-hearing"[\s\S]*243 MB[\s\S]*SenseVoice Small, made by FunAudioLLM \(Alibaba Group\)[\s\S]*MODEL_LICENSE[\s\S]*for reference and learning purposes only[\s\S]*id="after-pause"/);
   // The screen is in a browser, where "this folder" points at nothing.
   assert.doesNotMatch(html + js, /this folder/);
   // LM Studio's server is started once, at start, or by the button: never again by itself.

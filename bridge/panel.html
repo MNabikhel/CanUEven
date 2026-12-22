@@ -76,7 +76,7 @@
      part that scrolls, and in a narrow window below the whole menu, which was then out of sight. With
      this much room asked for above it, the scroll ends at the very top. */
   .screen { max-width: 940px; scroll-margin-top: 100vh; }
-  #settings, #things, #apps { max-width: 720px; }
+  #settings, #things, #apps, #connectors { max-width: 720px; }
   h1 { font: 650 34px/1.12 var(--display); margin: 0 0 8px; letter-spacing: -.022em; text-wrap: balance; }
   h1.bad { color: var(--stop); }
   .lead { color: var(--soft); font-size: 17px; margin: 0 0 28px; max-width: 58ch; overflow-wrap: anywhere; }
@@ -274,6 +274,7 @@
   <button class="go" data-go="try">Try it<span class="news" id="try-news" hidden>new</span></button>
   <button class="go" data-go="apps">Apps</button>
   <button class="go" data-go="things" id="go-things" hidden>My things</button>
+  <button class="go" data-go="connectors">Connectors</button>
   <button class="go" data-go="settings">Settings</button>
   <div class="privacy" id="privacy"><b>Private</b>Questions and answers stay on this computer.</div>
   <div class="version" id="version"></div>
@@ -434,6 +435,12 @@
   </section>
 
   <!-- ================= Settings ================= -->
+  <section class="screen" id="connectors" hidden>
+    <h1 tabindex="-1">Connectors</h1>
+    <p class="lead">Let the glasses look at your own calendar, to-dos and notes. Nothing is connected until you connect it here.</p>
+    <div id="connect-part"></div>
+  </section>
+
   <section class="screen" id="settings" hidden>
     <h1 tabindex="-1">Settings</h1>
     <p class="lead">Changes are used from the next question on. Only <b>Where CanUEven opens</b> waits for the next start.</p>
@@ -546,6 +553,16 @@ npx -y @microsoft/workiq ask -q "When is my next meeting?"</pre>
             <option value="traditional">Traditional characters (繁體)</option>
           </select>
         </div>
+        <label class="tick" style="margin-top:16px"><input type="checkbox" id="better-hearing" aria-describedby="better-note">
+          <span>Hears better (new)
+            <span class="help" style="display:block">Makes fewer mistakes, above all in Mandarin and where it is noisy, and has the text ready sooner. Your words also show on the glasses while you speak: for that, the sound goes to this computer as you speak, not only when you send the question. It hears English, Mandarin, Cantonese, Japanese and Korean.</span></span></label>
+        <p class="help">When you save this, about 243 MB are downloaded once from huggingface.co. Until that is done, CanUEven goes on hearing as before. Untick it to go back.
+          The speech model is SenseVoice Small, made by FunAudioLLM (Alibaba Group) and prepared by istupakov. It has <a href="https://github.com/modelscope/FunASR/blob/main/MODEL_LICENSE" target="_blank" rel="noopener">its own licence</a>, which says that it is "for reference and learning purposes only". Read it before you choose this for work.
+          <a href="https://huggingface.co/FunAudioLLM/SenseVoiceSmall" target="_blank" rel="noopener">About the model</a>, <a href="https://huggingface.co/istupakov/sensevoice-small-onnx" target="_blank" rel="noopener">the files that are downloaded</a>.</p>
+        <p class="note" id="better-note" role="status" hidden></p>
+        <label class="tick" style="margin-top:16px"><input type="checkbox" id="after-pause" aria-describedby="after-pause-note">
+          <span>Send the question by itself when I stop speaking
+            <span class="help" style="display:block">After about two seconds of quiet. If you like to stop and think in the middle of a question, leave this off: it can send half of one. When it is off, a tap sends the question. A tap always works. <span id="after-pause-note">Works only with "Hears better", above.</span></span></span></label>
       </div>
 
       <div class="box">
