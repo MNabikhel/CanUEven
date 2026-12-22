@@ -65,7 +65,7 @@ test('code that does not end is stopped, and cannot catch that', async () => {
     box('for (;;);'),
     box(`app({ start(g) { /^(a+)+$/.test('a'.repeat(40) + 'b'); } });`),
   ]);
-  for (const r of [loop, jobs, regex]) { assert.ok(r.late >= 1); assert.equal(r.ended, ''); }
+  for (const [name, r] of Object.entries({ loop, jobs, regex })) { assert.ok(r.late >= 1, `${name}: ${JSON.stringify(r)}`); assert.equal(r.ended, '', name); }
   assert.equal(load.ready.ok, false);
 });
 

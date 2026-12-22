@@ -51,7 +51,7 @@ function open(file, env) {
 const real = (file) => fs.realpathSync.native(file).toLowerCase();
 /** What Windows itself reads in a shortcut: with the Explorer's own object, as WScript.Shell reads "??" for letters of another language. */
 const readBack = (file) => JSON.parse(execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
-  "[Console]::OutputEncoding=[Text.Encoding]::UTF8; $s=(New-Object -ComObject Shell.Application).NameSpace([string](Split-Path -LiteralPath $env:CUE_LINK)).ParseName([string](Split-Path -LiteralPath $env:CUE_LINK -Leaf)).GetLink; ConvertTo-Json @{target=$s.Path;folder=$s.WorkingDirectory}"],
+  "[Console]::OutputEncoding=[Text.Encoding]::UTF8; $s=(New-Object -ComObject Shell.Application).NameSpace([IO.Path]::GetDirectoryName($env:CUE_LINK)).ParseName([IO.Path]::GetFileName($env:CUE_LINK)).GetLink; ConvertTo-Json @{target=$s.Path;folder=$s.WorkingDirectory}"],
   { env: { ...Object.fromEntries(Object.entries(process.env).filter(([n]) => !/^psmodulepath$/i.test(n))), CUE_LINK: file } }).toString());
 
 /** The steps. project: a copy of CanUEven's folder, which may be renamed. temp: a folder for the made-up desktop and home.
