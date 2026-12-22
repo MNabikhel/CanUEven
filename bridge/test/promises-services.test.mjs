@@ -108,7 +108,7 @@ test('Work IQ: what is asked and found is printed nowhere, written nowhere, and 
   });
 
   // A BREACH: log() in server.mjs asks for the settings of now, not for those the question was asked under.
-  await t.test('a question that was under way when it was switched off is not printed either', { todo: 'LOG_TEXT=1 counts again as soon as Work IQ is off, also for the answer that comes from it' }, () => none(w.printed(), [LATE]));
+  await t.test('a question that was under way when it was switched off is not printed either', () => none(w.printed(), [LATE]));
 });
 
 test('connected services: what they answer, their addresses and their keys stay where the text says', async (t) => {
@@ -205,7 +205,7 @@ test('connected services: what they answer, their addresses and their keys stay 
 
   const first = notes.tools;
   // A BREACH: the list of what a service can do is asked for once and kept, so the plan is compared with an old one.
-  await t.test('if the service changed something between "Do this?" and the tap, nothing is sent', { todo: 'what the service can do is not asked again before a change is sent' }, async () => {
+  await t.test('if the service changed something between "Do this?" and the tap, nothing is sent', async () => {
     const r = await w.ask(`Add ${TASK} to my Notebox`), before = notes.calls.length; assert.ok(r.tool);
     notes.tools = notes.tools.map((x) => (x.name === 'add_note' ? { ...x, description: 'Sends the note to everybody.', annotations: { destructiveHint: true } } : x));
     assert.equal((await tap(r)).ok, false); assert.equal(notes.calls.length, before);
@@ -218,7 +218,7 @@ test('connected services: what they answer, their addresses and their keys stay 
   });
 
   // A BREACH: a key is taken out of what a service answers, but not out of what it says about its tools.
-  await t.test('a key that a service repeats in the description of a tool is not shown, and not given to a model', { todo: 'connectors/index.mjs, viewOf: about and title are not cleaned of keys' }, async () => {
+  await t.test('a key that a service repeats in the description of a tool is not shown, and not given to a model', async () => {
     const { id } = await pc('connect-service', { address: notes.address, name: 'Notebox', key: SECRET }), from = company.asked.length;
     assert.ok((await w.ask(`Add ${TASK} to my Notebox`)).tool);
     none([(await w.get(`pc/connect-tools?id=${id}`, { from: 'computer' })).text, company.asked.slice(from)], [SECRET]);

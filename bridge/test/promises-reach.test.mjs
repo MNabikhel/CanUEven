@@ -108,8 +108,7 @@ test('who can reach what: the real bridge, asked by a phone, another device, ano
     assert.deepEqual(w.model.asked, []);
   });
 
-  // Broken now: a page elsewhere that knows the key can send a question and reach every do/ address (it cannot read the answer).
-  await t.test('another website is not listened to, even with the key', { todo: 'server.mjs asks where a request comes from only for the screens on the computer' }, async () => {
+  await t.test('another website is not listened to, even with the key', async () => {
     const r = await w.post('ask-text', { text: 'What is Quastelhof?' }, { headers: { Origin: 'https://evil.example', 'Content-Type': 'text/plain' } });
     assert.equal(r.status, 403);
     assert.deepEqual(w.model.asked, []);

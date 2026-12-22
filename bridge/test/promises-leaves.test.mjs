@@ -117,7 +117,7 @@ test('what waits its turn goes to LM Studio once that was chosen, and what was a
 
 // A BREACH, found with this check: answer() in server.mjs takes the settings when a question's turn comes, not when it
 // was asked. What a feature asks (ctx.write) is held back in the same case. Take the todo away with the repair.
-test('a question that was asked of LM Studio, and waits, does not go to the cloud service chosen meanwhile', { todo: 'answer() in server.mjs uses the service of now' }, async (t) => {
+test('a question that was asked of LM Studio, and waits, does not go to the cloud service chosen meanwhile', async (t) => {
   const far = await service(t); let go; const held = new Promise((r) => { go = r; });
   const w = await watched(t, { marks: ['Quastelhof'], env: { OPENAI_BASE_URL: far.url }, answer: async (q) => { if (/first/.test(q)) await held; return 'Four.'; } });
   const first = w.ask('What was the first bridge?'); await until('the first question is being answered', () => w.model.asked.length);

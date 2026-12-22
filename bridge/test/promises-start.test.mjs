@@ -307,7 +307,7 @@ test('the window keeps its data, crash notes and logs inside the folder, and sta
   assert.deepEqual(forks, [path.join(bridge, 'app', '..', 'start.mjs')]);
 });
 
-test('the window asks nobody for a spelling dictionary', { todo: 'app/main.cjs: Electron fetches one from redirector.gvt1.com (Windows, Linux)', skip: process.platform === 'darwin' && 'a Mac has its own' }, () => {
+test('the window asks nobody for a spelling dictionary', { skip: process.platform === 'darwin' && 'a Mac has its own' }, () => {
   assert.deepEqual(windowsWords().spelling, { languages: [], windowsBefore: 0 });
 });
 
