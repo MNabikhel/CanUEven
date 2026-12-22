@@ -59,7 +59,7 @@ test('the model gets the rules, the wish and the names of tools; not what a conn
 });
 test('a reply is read as it was asked for, and as small models write it', () => {
   const r = readReply(reply('Next Up', COUNTER, 'USES: example | events | to show your meetings\nUSES: example | add_event: to add one\n'));
-  assert.deepEqual(r.about, { kind: 'glasses', name: 'Next Up', about: 'Counts glasses of water', uses: [{ connector: 'example', tools: ['events', 'add_event'], why: 'to show your meetings' }] });
+  assert.deepEqual(r.about, { kind: 'glasses', name: 'Next Up', about: 'Counts glasses of water', uses: [{ connector: 'example', tools: ['events', 'add_event'], why: 'to show your meetings; to add one' }] });
   assert.equal(readReply(`<think>app({ no })</think>\n**NAME:** Water\n\`\`\`javascript\n${COUNTER}\n\`\`\`\nHope it helps!`).about.name, 'Water');
   assert.equal(readReply(COUNTER, { wish: 'an app that counts water' }).about.name, 'Counts water');
   assert.match(readReply(reply('X', `// takes <think> out\n${COUNTER.replace("'Glasses: '", "'<think>a</think>' + 'Glasses: '")}`)).code, /<think>a<\/think>/, 'the marks of thinking inside the code stay');
@@ -624,4 +624,34 @@ test('what "name && { ... }" leaves without a name is no shape and no fault; oth
   const { checkShapes } = await import('../glassapps/picture.mjs'), t = { text: 'a', at: [9, 90] };
   const r = checkShapes(['', 0, false, null, undefined, t]); assert.deepEqual(r.odd, []); assert.equal(r.shapes.length, 1);
   assert.equal(checkShapes(['heart', t]).odd.length, 1);
+});
+test('how far a number of a connector may go is told to the model, and an app that goes further is sent back', async () => {
+  const { argsOf } = await import('../connectors/rules.mjs'), { connectorText } = await import('../builder/prompt.mjs'), { checkApp } = await import('../builder/check.mjs');
+  const args = argsOf({ inputSchema: { type: 'object', properties: { days: { type: 'integer', minimum: 1, maximum: 366, description: 'How many days' } } } });
+  const connected = [{ id: 'calendar', name: 'Calendar', tools: [{ name: 'events', title: 'Events', about: 'Events', reads: true, on: true, args }] }];
+  assert.match(connectorText(connected, 'birthdays'), /days\?: integer from 1 up to 366/);
+  const app = (days) => ({ code: `app({ n: 0, async start(g) { await g.use('calendar', 'events', { days: ${days} }); this.tap(g); }, tap(g) { this.n++; g.show({ top: 'Days', body: String(this.n), bottom: 'Tap: next' }); } });`,
+    about: { name: 'Days', about: 'Days.', uses: [{ connector: 'calendar', tools: ['events'], why: 'to look' }] }, lang: 'en', connected });
+  assert.match((await checkApp(app(400))).problems.join(' '), /from 1 to 366/);
+  assert.doesNotMatch((await checkApp(app(366))).problems.join(' '), /from 1 to/);
+});
+test('how something drawn should look is a change right after it was on the display, and only then', async () => {
+  const { changeFor } = await import('../builder/wish.mjs'), app = { names: [{ id: 'x', name: 'Water Glass' }], current: 'x' };
+  for (const s of ['make the glass a bit wider', 'Can you make the glass a bit wider?', 'draw a star instead of the microphone when we loved the song', 'make the little book bigger']) {
+    assert.ok(changeFor(s, { ...app, open: true })?.change, s); assert.equal(changeFor(s, app), null, s);
+  }
+  for (const s of ['make the soup thicker with flour', 'make the room in the office bigger', 'use a knife instead of the scissors to open it', 'can I use a lemon instead of a lime?', 'what makes the sky darker?']) assert.equal(changeFor(s, { ...app, open: true }), null, s);
+});
+test('two tools of one connector: the wearer reads both reasons before the yes, and a change keeps them', () => {
+  const reply = (a, b) => `NAME: Lights\nABOUT: Lights.\nUSES: home | look | ${a}\nUSES: home | off | ${b}\n\`\`\`js\napp({ start(g) { g.show('x'); } });\n\`\`\``;
+  const why = 'to see which lights are on; to turn off the ones you choose', first = readReply(reply('to see which lights are on', 'to turn off the ones you choose'));
+  assert.deepEqual(first.about.uses, [{ connector: 'home', tools: ['look', 'off'], why }]);
+  assert.equal(readReply(reply(why, why)).about.uses[0].why, why);
+  assert.equal(readReply(reply('to look', 'to look')).about.uses[0].why, 'to look');
+  assert.ok(readReply(reply('to look', 'x'.repeat(119))).about.uses[0].why === 'to look');
+});
+
+test('the ideas are open for someone who has built nothing yet, not once there is an app of their own', async () => {
+  const { openIdeas } = await import('../panel/builder.js'), came = { id: 'a', included: true };
+  assert.equal(openIdeas([]), true); assert.equal(openIdeas([came]), true); assert.equal(openIdeas([came, { id: 'b' }]), false);
 });

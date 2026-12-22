@@ -1,0 +1,152 @@
+NAME: 谁过生日
+ABOUT: 从日历里找出接下来谁过生日，还有几天
+USES: calendar | events | 好找出接下来谁过生日
+```js
+const MIN = 60000, DAY = 86400000;
+const WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+const pad = (n) => String(n).padStart(2, '0');
+const dayText = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const dayNumber = (text) => { const [y, m, d] = text.split('-').map(Number); return Math.round(Date.UTC(y, m - 1, d) / DAY); };
+
+// "妈妈的生日" -> "妈妈"; a title of another form stays as it is
+function nameOf(title) {
+  const t = title.replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu, '').replace(/\s+/g, ' ').trim();
+  const m = t.match(/^祝?(.+?)\s*的?\s*(?:农历|阴历|阳历|公历|新历|旧历)?生日(?:快乐)?[!！。]?$/)
+    || t.match(/^(.+?)(?:['’]s?)?\s+birthday[!.]?$/i)
+    || t.match(/^(?:生日|birthday)\s*[:：\-—(（]\s*(.+?)[)）]?$/i);
+  const name = m ? m[1].trim() : t;
+  return !name || /^happy$/i.test(name) ? t || '生日' : name;
+}
+
+app({
+  async start(g) {
+    this.at = 0;
+    this.note = '';
+    await this.look(g, false);
+  },
+
+  async look(g, asked) {
+    if (this.busy) return;
+    this.busy = true;
+    this.note = '';
+    if (asked || !this.list) this.draw(g, true);
+    const before = JSON.stringify(this.list || null);
+    try {
+      const args = { from: dayText(g.now()), days: 366, most: 100 };
+      const found = [...this.read(await g.use('calendar', 'events', { ...args, search: '生日' }))];
+      try { found.push(...this.read(await g.use('calendar', 'events', { ...args, search: 'birthday' }))); } catch (error) { /* the first answer is enough */ }
+      this.list = this.sort(found);
+      this.problem = '';
+      if (asked) this.note = JSON.stringify(this.list) === before ? '看过了，没有变化' : '已更新';
+    } catch (error) {
+      this.problem = error.message || '现在看不了日历';
+      if (asked) this.note = '这次没看成日历';
+    }
+    this.looked = this.noted = g.now().getTime();
+    this.busy = false;
+    this.draw(g);
+  },
+
+  read(answer) { return Array.isArray(answer?.events) ? answer.events : []; },
+
+  sort(events) {
+    const list = [];
+    for (const e of events) {
+      const title = String(e.title || '');
+      if (!/生日|birthday/i.test(title)) continue;
+      if (/礼物|蛋糕|贺卡|买|订|准备|\b(gift|present|cake|card|buy|order)\b/i.test(title)) continue;     // things to do, not a birthday
+      const day = /^\d{4}-\d{2}-\d{2}/.test(e.day || '') ? e.day.slice(0, 10) : e.start ? dayText(new Date(e.start)) : '';
+      if (day) list.push({ title, name: nameOf(title), day });
+    }
+    list.sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
+    // the same one from two calendars, or once more a year later, counts once
+    return list.filter((e, i) => !list.slice(0, i).some((o) => o.title === e.title || (o.name === e.name && o.day === e.day)));
+  },
+
+  left(g, e) { return dayNumber(e.day) - dayNumber(dayText(g.now())); },
+  say(n) { return n === 0 ? '今天' : n === 1 ? '明天' : `${n}天`; },
+  date(g, e, week) {
+    const [y, m, d] = e.day.split('-').map(Number);
+    return `${y > g.now().getFullYear() ? '明年' : ''}${m}月${d}日${week ? ` ${WEEK[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]}` : ''}`;
+  },
+
+  // the cake: its flames grow brighter as the day comes closer
+  cake(light, flame) {
+    return [
+      { path: [36, 176, 204, 176], line: light, width: 4 },
+      { box: [52, 122, 136, 52], round: 8, line: light, width: 3, fill: 1 },
+      { box: [78, 80, 84, 42], round: 8, line: light, width: 3, fill: 1 },
+      { path: [54, 142, 71, 152, 88, 142, 105, 152, 122, 142, 139, 152, 156, 142, 171, 152, 186, 142], smooth: true, line: Math.ceil(light / 2), width: 3 },
+      [96, 120, 144].map((x) => [
+        { path: [x, 78, x, 58], line: light, width: 4 },
+        flame > 0 && { icon: 'flame', at: [x, 42], size: 26, light: flame },
+      ]),
+    ];
+  },
+
+  draw(g, waiting) {
+    this.drawnDay = dayText(g.now());
+    const wait = waiting || this.busy;
+    if (!this.list) {
+      if (!wait) { g.show({ top: '谁过生日', body: this.problem, bottom: '点一下：再试一次' }); return; }
+      g.draw({
+        shapes: [this.cake(4, 0), { text: '正在看日历…', at: [236, 108], size: 34, light: 10, room: 316 }],
+        bottom: '请稍等',
+        words: '正在看日历，找接下来的生日',
+      });
+      return;
+    }
+    const list = this.list = this.list.filter((e) => this.left(g, e) >= 0);
+    if (!list.length) {
+      g.draw({
+        shapes: [
+          this.cake(6, 0),
+          { text: '没找到生日', at: [236, 76], size: 34, bold: true, room: 316 },
+          { text: '日历里，标题写着“生日”的日子会出现在这里', at: [236, 142], size: 20, light: 10, room: 310, lines: 3 },
+        ],
+        bottom: wait ? '正在看日历…' : this.note ? `${this.note}   点一下：再看` : '点一下：再看一次日历',
+        words: '接下来一年，日历里没找到生日',
+      });
+      return;
+    }
+    this.at = Math.min(this.at, list.length - 1);
+    const e = list[this.at], n = this.left(g, e), next = list.slice(this.at + 1, this.at + 3);
+    const flame = n === 0 ? 15 : n <= 7 ? 12 : n <= 30 ? 8 : 4;
+    g.draw({
+      shapes: [
+        this.cake(n === 0 ? 13 : 9, flame),
+        { text: e.name, at: [236, 36], size: 34, light: 13, room: 316 },
+        { text: this.say(n), at: [236, 108], size: 76, bold: true, room: 330 },
+        { text: this.date(g, e, true), at: [236, 172], size: 20, light: 10, room: 316 },
+        { path: [30, 194, 546, 194], line: 3, width: 2 },
+        next.map((o, i) => [
+          { text: o.name, at: [30, 211 + i * 26], size: 20, light: 9, room: 250 },
+          { text: this.date(g, o, false), at: [300, 211 + i * 26], size: 20, light: 7, room: 140 },
+          { text: this.say(this.left(g, o)), at: [546, 211 + i * 26], size: 20, light: 11, align: 'right' },
+        ]),
+        !next.length && { text: list.length > 1 ? '这是一年里的最后一个' : '一年里只找到这一个', at: [30, 220], size: 20, light: 7, room: 516 },
+      ],
+      bottom: wait ? '正在看日历…' : this.note ? `${this.note}   点一下：再看` : list.length > 1 ? '滑动：下一个   点一下：再看日历' : '点一下：再看一次日历',
+      words: n < 2 ? `${this.say(n)}是${e.name}的生日` : `${e.name}的生日，还有${n}天`,
+    });
+  },
+
+  async tap(g) { await this.look(g, true); },
+
+  move(g, by) {
+    if (!this.list || this.list.length < 2) return;
+    this.note = '';
+    this.at = (this.at + by + this.list.length) % this.list.length;
+    this.draw(g);
+  },
+  up(g) { this.move(g, -1); },
+  down(g) { this.move(g, 1); },
+
+  async tick(g) {
+    if (this.busy || !this.list) return;
+    if (g.now() - this.looked > 10 * MIN) { await this.look(g, false); return; }
+    if (this.note && g.now() - this.noted > 4000) { this.note = ''; this.draw(g); }
+    else if (this.drawnDay !== dayText(g.now())) this.draw(g);
+  },
+});
+```

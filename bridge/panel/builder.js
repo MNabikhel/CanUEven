@@ -10,6 +10,9 @@ const KEYS_AT = { anthropic: 'https://platform.claude.com/settings/keys', openai
 const OTHER = '*';
 const dayOf = (d) => new Date(`${d}T12:00:00`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
 
+/** The ideas stand open while nothing was built yet: the apps that came with CanUEven do not count. */
+export const openIdeas = (apps) => apps.every((a) => a.included);
+
 /** get, post: the addresses for this computer ("pc/name"). call: any other. say: read out. buildPage(text): build a
  *  page for this computer. tryIt(text): ask it on Try it. typedEnter(e): an Enter that sends. */
 export function makeOwnApps({ $, get, post, call, say, buildPage, tryIt, typedEnter }) {
@@ -173,6 +176,7 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, tryIt, typedEn
     const lang = navigator.languages?.find((l) => /^(en|zh)/i.test(l)) ?? 'en', key = /^zh-(hant|tw|hk|mo)/i.test(lang) ? 'zh-Hant' : /^zh/i.test(lang) ? 'zh' : 'en';
     const now = `${key}${ideas.length}`;
     if (now === ideasDrawn) return;
+    if (!ideasDrawn && openIdeas(apps)) $('app-ideas-box').open = true;
     ideasDrawn = now;
     $('app-ideas').lang = key;
     $('app-ideas').replaceChildren(...ideas.map((i) => {

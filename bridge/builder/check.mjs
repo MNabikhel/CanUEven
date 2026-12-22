@@ -38,7 +38,7 @@ export function readProblems(code, about, connected = []) {
 // ---- made-up answers ----
 const refuse = (message, code) => Object.assign(new Error(message), { code });
 const rawTool = (t) => ({ name: t.name, inputSchema: { type: 'object', additionalProperties: false, required: t.args.filter((a) => a.needed).map((a) => a.name),
-  properties: Object.fromEntries(t.args.map((a) => [a.name, { ...(a.type === 'any' ? {} : { type: a.type }), description: a.about, ...(a.choices ? { enum: a.choices } : {}) }])) } });
+  properties: Object.fromEntries(t.args.map((a) => [a.name, { ...(a.type === 'any' ? {} : { type: a.type }), description: a.about, ...(a.choices ? { enum: a.choices } : {}), ...(a.least === undefined ? {} : { minimum: a.least }), ...(a.most === undefined ? {} : { maximum: a.most }) }])) } });
 
 /** Made-up answers of the connectors. nothing: everything is empty. The arguments are checked the way
  *  the real ones are, so that a wrong field shows here. */

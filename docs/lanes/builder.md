@@ -95,6 +95,26 @@ company, and it charges you for each app (the screen shows roughly how much).
   and what the glasses showed; it does not give the clock.
 - **Round 6**, eight fresh wishes with the changed instructions: 7 of 8 ran without a remark the first time, all eight
   after `name && { ... }` with an empty name was no longer counted as a broken shape. Helper agents played the model.
+- **Round 7**, twelve new wishes, one fresh helper each, playing the model with only the request in hand: 10 of 12 ran
+  without a remark the first time (7 useful, 5 playful, 3 in Chinese, 3 with a connector; 30 to 130 seconds each, a real
+  model will differ). One stopped at the limit for g.remind, which these very instructions had led it into; one was
+  refused as "a game of reflexes". No repair rounds were played: the instructions were changed, and the five weakest were
+  written anew by fresh helpers, all five without a remark. Then two changes each, said in a sentence, to four of the
+  apps: 8 of 8 the first time. The code of six is in `docs/lanes/wishes/` (to be removed before a release).
+- What round 7 changed: the instructions say what happens to text that is too wide, which way a swipe goes, that a unit
+  belongs to its number, that a card gets a picture, that waiting is drawn too, and to offer a game that works in place
+  of one that needs quick reactions. The most and the least a connector's number may be are told to the model, and the
+  check holds the app to them (the birthday app asked for 366 days, the calendar took 62; it takes 366 now). An app may
+  call g.remind 300 times in ten minutes, not 60; ten can wait as before. Two tools of one connector: the question
+  before the yes shows both reasons, not only the first.
+- **What a change may sound like without the app's name** stays narrow, because the sentence can go to a cloud service:
+  "never pick the same person twice" needs "change Who Pays so that ..." in front. New, right after the app was on the
+  display: "make the glass a bit wider", "draw a star instead of the microphone".
+- The ideas on the screen Apps stand open until something was built (the apps that came along do not count). Three of
+  them come from round 7: who pays tonight, the next birthday, truth or dare.
+- Tried on the simulated glasses with a stand-in for the model that answers with the helpers' apps: "Make me an app that
+  picks who pays tonight", open it, draw lots, "Make it more dramatic at the end", "Undo the last change". The computer
+  voice's "Undo that" was heard as "A new act".
 - **The model may answer "NO FAULT"** and is believed, once, if the app runs without an error.
 - **No complaint is sent twice the same way.** If the app works and only the same small fault is left, the build ends; if
   the app is broken, the model is told that its correction changed nothing and to write that part anew.

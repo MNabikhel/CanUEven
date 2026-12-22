@@ -1,0 +1,290 @@
+NAME: Who Pays
+ABOUT: Lets everyone at the table off one by one, then a countdown and a curtain reveal who pays tonight, never the same person twice in a row
+```js
+const MOST = 8;
+const GLOWS = 6;                                   // pictures after the name is out
+const NUMBERS = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8 };
+const LAST_WORDS = [
+  'The table has spoken.', 'No excuses, no refunds.', 'Fate has expensive taste.', 'Applause, please!',
+  'A true hero of the evening.', 'The others may order dessert.', 'The wallet knew it all along.', 'Destiny takes cards and cash.',
+  'Everyone else: act surprised.', 'A noble deed. Well, sort of.', 'The stars were very clear.', 'Do not forget the tip.',
+  'There is no appeal.', 'Such generosity!', 'Everyone else breathes again.', 'History will remember this.',
+];
+const any = (list) => list[Math.floor(Math.random() * list.length)];
+
+function shuffled(n) {
+  const a = Array.from({ length: n }, (_, i) => i);
+  for (let i = n - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+// "Anna, Ben and me" or "Anna Ben Carla" becomes a list of names
+function readNames(heard) {
+  const text = heard.replace(/\u2019/g, "'")
+    .replace(/\b(um+|uh+|the names are|names are|we are|we're|it's|it is|there's|there is|there are|my|our|just|okay|ok|please)\b/gi, ' ')
+    .replace(/[.!?;:"\n]+/g, ',').replace(/^[\s,]+|[\s,]+$/g, '');
+  const commas = text.includes(',');
+  const parts = text.replace(/\b(and|plus|with|then)\b|&|\+/gi, commas ? ',' : ' ').split(commas ? ',' : /\s+/);
+  const names = [];
+  for (const part of parts) {
+    let name = part.trim().replace(/\s+/g, ' ');
+    if (!name) continue;
+    if (/^(me|i|myself|you)$/i.test(name)) name = 'You';
+    name = name[0].toUpperCase() + name.slice(1);
+    if (name.length > 12) name = name.slice(0, 12).trim();
+    if (names.includes(name)) {
+      if (name === 'You') continue;
+      const base = name.slice(0, 10).trim();
+      let k = 2;
+      while (names.includes(`${base} ${k}`)) k++;
+      name = `${base} ${k}`;
+    }
+    names.push(name);
+  }
+  return names;
+}
+
+app({
+  start(g) {
+    this.names = g.load('names', []);
+    this.n = g.load('people', 4);
+    this.last = g.load('last', '');
+    this.mode = 'home';
+    this.note = '';
+    this.draw(g);
+  },
+
+  count() { return this.names.length || this.n; },
+  label(i) { return this.names.length ? this.names[i] : i === 0 ? 'You' : String(i + 1); },
+  who(i, first) {                                  // the same person inside a sentence
+    const name = this.label(i);
+    if (name === 'You') return first ? 'You' : 'you';
+    return this.names.length ? name : `${first ? 'Number' : 'number'} ${name}`;
+  },
+  // the seat of the one who paid last time, or -1 when nobody here did
+  lastSeat() {
+    const last = String(this.last || '').toLowerCase();
+    return last ? Array.from({ length: this.count() }, (_, i) => this.label(i).toLowerCase()).indexOf(last) : -1;
+  },
+
+  draw(g) {
+    if (this.mode === 'names') this.drawNames(g);
+    else if (this.mode === 'show') this.drawShow(g);
+    else if (this.mode === 'end') this.drawEnd(g);
+    else this.drawHome(g);
+  },
+
+  // one card for each person; out: already safe, spot: in the spotlight
+  cards(out, spot) {
+    const n = this.count(), cols = n <= 4 ? n : Math.ceil(n / 2), rows = n <= 4 ? 1 : 2;
+    const w = Math.min(160, (540 - (cols - 1) * 12) / cols), h = rows === 1 ? 88 : 54;
+    return Array.from({ length: n }, (_, i) => {
+      const row = Math.floor(i / cols), inRow = row === 0 ? cols : n - cols;
+      const x = 288 - (inRow * w + (inRow - 1) * 12) / 2 + (i % cols) * (w + 12);
+      const y = rows === 1 ? 104 : 90 + row * 64;
+      const safe = out.includes(i), lit = spot === i, text = this.label(i);
+      const size = text.length > 8 ? 18 : text.length > 2 ? 24 : 36;
+      return [
+        { box: [x, y, w, h], round: 10, line: lit ? 15 : safe ? 2 : 8, width: lit ? 5 : 2, fill: safe ? 0 : lit ? 3 : 1 },
+        { text, at: [x + w / 2, y + h / 2], size, bold: lit, align: 'center', light: lit ? 15 : safe ? 4 : 13, room: w - 8 },
+      ];
+    });
+  },
+
+  drawHome(g) {
+    const named = this.names.length > 0, seat = this.lastSeat(), paid = seat < 0 ? '' : `${this.who(seat, true)} paid last time`;
+    const under = this.note || (named ? (paid ? `${paid}, so not tonight` : `${this.names.length} at the table`)
+      : paid ? `${this.n} people, clockwise. ${paid}.` : `${this.n} people: you, then clockwise`);
+    g.draw({
+      shapes: [
+        { text: 'Who pays tonight?', at: [288, 48], size: 48, bold: true, align: 'center', room: 548 },
+        this.cards([], -1),
+        { text: under, at: [288, 232], size: 22, light: 9, align: 'center', room: 540 },
+      ],
+      bottom: named ? 'Tap: pick who pays   Swipe: change names' : 'Tap: go   Swipe up: people   Down: names',
+      words: `Who pays tonight? ${under}`,
+    });
+  },
+
+  drawNames(g) {
+    const named = this.names.length > 0;
+    g.draw({
+      shapes: [
+        { icon: 'speech', at: [62, 56], size: 64 },
+        { text: 'Who is at the table?', at: [112, 56], size: 38, bold: true, room: 440 },
+        { text: named ? this.names.join(', ') : 'Tap, then say all the names, like: Anna, Ben, Carla and me', at: [30, 140], size: 26, light: 13, room: 516, lines: 3 },
+        this.note && { text: this.note, at: [30, 222], size: 22, light: 9, room: 516, lines: 2 },
+      ],
+      bottom: named ? 'Tap: new names   Up: no names   Down: back' : 'Tap: say the names   Swipe: back',
+      words: `Who is at the table? ${this.note || this.names.join(', ')}`,
+    });
+  },
+
+  // the whole show is worked out at the tap; tick() turns its pictures
+  begin(g) {
+    const n = this.count(), seat = this.lastSeat();
+    // whoever paid last time is let off first, so somebody else always pays
+    const order = seat < 0 ? shuffled(n) : [seat, ...shuffled(n).filter((i) => i !== seat)];
+    this.payer = order[n - 1];
+    const turn = n === 2 && seat >= 0;             // only one person is left to pay
+    const safe = order.slice(0, turn ? 1 : n - 2), two = Math.random() < 0.5 ? [order[n - 2], order[n - 1]] : [order[n - 1], order[n - 2]];
+    this.show = [{ say: 'Nobody move...', out: [], spot: -1 }];
+    safe.forEach((i, k) => {
+      const name = this.who(i, true);
+      const say = i === seat ? `${name} paid last time` : `${name} ${name === 'You' ? 'are' : 'is'} safe`;
+      this.show.push({ say, out: safe.slice(0, k + 1), spot: -1 });
+    });
+    const duel = `${this.who(two[0], true)} or ${this.who(two[1])}?`, count = turn ? 'So the bill goes to...' : duel;
+    if (!turn) this.show.push(
+      { say: n > 2 ? 'Only two left!' : 'One of you two...', out: safe, spot: -1 },
+      { say: `Is it ${this.who(two[0])}?`, out: safe, spot: two[0] },
+      { say: `Or is it ${this.who(two[1])}?`, out: safe, spot: two[1] },
+      { say: `Or ${this.who(two[0])} after all?`, out: safe, spot: two[0] },
+    );
+    this.show.push(
+      { say: count, count: 3, closed: 0.35 },
+      { say: count, count: 2, closed: 0.6 },
+      { say: count, count: 1, closed: 0.85 },
+      { say: 'And the bill goes to...', count: 0, closed: 1 },
+    );
+    this.at = 0;
+    this.note = '';
+    this.mode = 'show';
+    this.draw(g);
+  },
+
+  // two halves of a stage curtain; closed: 0 to 1
+  curtain(closed, top) {
+    const wide = 276 * closed, high = 242 - top, folds = [1, 2, 3, 4, 5, 6];
+    return [
+      { box: [12, top, wide, high], fill: 1 },
+      { box: [564 - wide, top, wide, high], fill: 1 },
+      folds.map((k) => [
+        { path: [12 + wide * k / 6, top, 12 + wide * k / 6, 242], line: k === 6 ? 9 : 4, width: 2 },
+        { path: [564 - wide * k / 6, top, 564 - wide * k / 6, 242], line: k === 6 ? 9 : 4, width: 2 },
+      ]),
+      { path: [12, top, 564, top], line: 10, width: 4 },
+    ];
+  },
+
+  // the last seconds: the curtain closes while a large number counts down
+  drawCount(g, now) {
+    const size = Math.min(42, Math.floor(540 / (now.say.length * 0.6)));
+    g.draw({
+      shapes: [
+        { text: now.say, at: [288, 40], size, bold: true, align: 'center', room: 552 },
+        this.curtain(now.closed, 74),
+        { circle: [288, 159, 72], fill: 0, line: 3, width: 8 },
+        { arc: [288, 159, 72, 0, now.count ? 120 * now.count : 359.9], line: 15, width: 8 },
+        { text: now.count ? String(now.count) : '?', at: [288, 159], size: 100, bold: true, align: 'center' },
+      ],
+      bottom: 'Tap: tell me now',
+      words: now.count ? `${now.say} ${now.count}` : now.say,
+    });
+  },
+
+  drawShow(g) {
+    const now = this.show[this.at], part = (this.at + 1) / this.show.length;
+    const size = Math.min(42, Math.floor(540 / (now.say.length * 0.6)));
+    if (now.closed) { this.drawCount(g, now); return; }
+    g.draw({
+      shapes: [
+        { text: now.say, at: [288, 48], size, bold: true, align: 'center', room: 548 },
+        this.cards(now.out, now.spot),
+        { path: [88, 234, 488, 234], line: 3, width: 4 },
+        { path: [88, 234, 88 + 400 * part, 234], line: 12, width: 4 },
+      ],
+      bottom: 'Tap: tell me now',
+      words: now.say,
+    });
+  },
+
+  finish(g) {
+    this.mode = 'end';
+    this.glow = 0;
+    this.lastWord = any(LAST_WORDS);
+    this.last = this.label(this.payer);
+    g.save('last', this.last);
+    this.draw(g);
+  },
+
+  drawEnd(g) {
+    const name = this.who(this.payer, true), pays = name === 'You' ? 'pay tonight!' : 'pays tonight!';
+    // the name jumps forward, then the stars come out and twinkle, then the last word
+    const full = Math.min(96, Math.floor(470 / (name.length * 0.62))), size = this.glow ? full : Math.round(full * 0.6);
+    const stars = [[84, 34, 30], [492, 34, 30], [84, 190, 30], [492, 190, 30], [150, 30, 22], [426, 30, 22], [130, 176, 22], [446, 176, 22]].slice(0, this.glow * 4);
+    g.draw({
+      shapes: [
+        { area: [262, 14, 314, 14, 520, 206, 56, 206], fill: this.glow ? 2 : 1 },
+        this.curtain(0.1, 14),
+        { path: [262, 14, 314, 14], line: 15, width: 8 },
+        stars.map(([x, y, s], i) => ({ icon: 'star', at: [x, y], size: s, light: this.glow >= GLOWS ? 13 : (Math.floor(i / 2) + this.glow) % 2 ? 15 : 6 })),
+        { text: name, at: [288, 100], size, bold: true, align: 'center', room: 490 },
+        { text: pays, at: [288, 176], size: 36, bold: true, align: 'center' },
+        this.glow > 1 && { text: this.lastWord, at: [288, 228], size: 22, align: 'center', light: 10, room: 480 },
+      ],
+      bottom: 'Tap: pick again   Swipe: back',
+      words: this.glow > 1 ? `${name} ${pays} ${this.lastWord}` : `${name} ${pays}`,
+    });
+  },
+
+  async hear(g) {
+    this.busy = true;
+    try {
+      const heard = String(await g.listen('Say all the names') || '').trim();
+      const many = heard.match(/\b(two|three|four|five|six|seven|eight|[2-8])\b.*\b(of us|people|persons|friends)\b/i);
+      const names = readNames(heard);
+      if (!heard) this.note = 'I heard nothing. Tap and try again.';
+      else if (many) {
+        this.names = []; this.n = NUMBERS[many[1].toLowerCase()] || Number(many[1]);
+        g.save('names', this.names); g.save('people', this.n);
+        this.note = ''; this.mode = 'home';
+      } else if (names.length < 2) this.note = `I heard only "${heard.slice(0, 30)}". Say at least two names.`;
+      else {
+        this.names = names.slice(0, MOST);
+        g.save('names', this.names);
+        this.note = names.length > MOST ? `Only ${MOST} fit: I took the first ${MOST}` : `I heard ${names.length} names`;
+        this.mode = 'home';
+      }
+    } catch (error) { this.note = error.message; }
+    this.busy = false;
+    this.draw(g);
+  },
+
+  async tap(g) {
+    if (this.busy) return;
+    if (this.mode === 'names') await this.hear(g);
+    else if (this.mode === 'show') this.finish(g);
+    else this.begin(g);
+  },
+
+  swipe(g, up) {
+    if (this.busy || this.mode === 'show') return;
+    this.note = '';
+    if (this.mode === 'end') this.mode = 'home';
+    else if (this.mode === 'names') {
+      if (up && this.names.length) {
+        this.names = []; g.save('names', this.names);
+      }
+      this.mode = 'home';
+    } else if (up && !this.names.length) {
+      this.n = this.n >= MOST ? 2 : this.n + 1;
+      g.save('people', this.n);
+    } else this.mode = 'names';
+    this.draw(g);
+  },
+  up(g) { this.swipe(g, true); },
+  down(g) { this.swipe(g, false); },
+
+  tick(g) {
+    if (this.busy) return;
+    if (this.mode === 'show') {
+      if (this.at < this.show.length - 1) { this.at++; this.draw(g); }
+      else this.finish(g);
+    } else if (this.mode === 'end' && this.glow < GLOWS) { this.glow++; this.draw(g); }
+  },
+});
+```
