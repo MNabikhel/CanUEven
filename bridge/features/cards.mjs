@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { isChinese, plainSaveError } from '../lib.mjs';
+import { replaceFile } from '../update.mjs';
 import { number, zhNumber, NUMBER, unbold } from './basics.mjs';
 
 const MOST = 20, USUAL = 10, FEWEST = 3;    // cards the model is asked for
@@ -142,7 +143,7 @@ export function cardStore(folder, now = Date.now) {
     try {
       fs.mkdirSync(dir, { recursive: true });
       fs.writeFileSync(part, `${JSON.stringify({ title, cards }, null, 1)}\n`, { mode: 0o600 });
-      fs.renameSync(part, to);                                             // a full disk never leaves half a file
+      replaceFile(part, to);                                               // a full disk never leaves half a file
     } catch (e) { fs.rmSync(part, { force: true }); throw problem(plainSaveError(e, dir), 500); }
     return id;
   };

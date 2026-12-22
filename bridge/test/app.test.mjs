@@ -1432,7 +1432,7 @@ test('glasses: a tool whose microphone answers late or not at all never leaves i
     page.tap(); await page.until('listening', () => page.drawn().at(-1).includes('Listening')); page.audio([1, 2]);
     page.systemExit(); await page.until('stopped', () => page.drawn().at(-1).includes('Recording stopped'));
   } });
-  assert.equal(mic(shut).at(-1), false); assert.equal(shut.fetches.filter((f) => f.route.startsWith('do/')).length, 0);
+  assert.equal(mic(shut).at(-1), false); assert.equal(shut.fetches.filter((f) => f.route.startsWith('do/practice')).length, 0);
 });
 
 test('phone without the glasses: a tool is shown with buttons, and they are gone when it is closed', async () => {

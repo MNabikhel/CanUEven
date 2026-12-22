@@ -9,8 +9,8 @@
 //   screen()          the lines to show now, at most LINES lines of LINE_WIDTH (text.js), or a string
 //   tap() up() down() what a tap and the swipes do; the screen is drawn again after each. A tap that
 //                     answers PASS belongs to the page: it asks a question. All may be left out.
-//   close()           a double tap: the tool leaves the display (forget what should not stay), unless it
-//                     answers STAY: then it is drawn again (a talk under way asks first)
+//   close()           a double tap: the tool leaves the display (forget what should not stay). One that
+//                     answers STAY has something to say first: it is drawn again, and stays.
 //   away()            another screen took the display, or the app went to the background. Must stop
 //                     anything the tool has switched on.
 //   hushed()          the app went to the background and the microphone was switched off. A tool that
@@ -19,11 +19,15 @@
 //                     true when the tool took it, 'wait' when it cannot yet (the line stays in the box).
 //                     Anything else: it is asked as a question.
 //   note()            one line for the first screen about what runs on behind it, or ''
+//   dismiss()         a double tap while no tool is open, before it closes the app: true when it was for
+//                     this tool, which then says so with tell()
+//   holds()           true while nothing may take over from this tool (a timer that rings)
 //   tick()            called every second, open or not
 // and may use, from page:
 //   open() leave() tell(text) redraw()   show this tool; leave the display; say one thing; draw again
 //   takeOver(before)  take the display for something that cannot wait, once it is free (not over the
-//                     microphone or a question). Answers whether it did; before() runs just before drawing.
+//                     microphone or a question). Answers whether it did (null: a timer is ringing, try again on the next tick); before() runs just before drawing.
+//                     A second argument { bringBack: false }: afterwards the first screen, not the text it covered.
 //   isOpen() now()    is this tool on the display; the time in milliseconds
 //   get(name) post(name, body, limit)    the feature's own address on the computer ("do/name"); a body of
 //                     bytes (Uint8Array) is sent as it is, anything else as JSON;
@@ -38,10 +42,12 @@ import quiz from './quiz.js';
 import practice from './practice.js';
 import cards from './cards.js';
 import decide from './decide.js';
-import { STAY } from './text.js';
+import kept from './kept.js';
+import photo from './photo.js';
+import { PASS, STAY } from './text.js';
 
-const TOOLS = [timer, list, quiz, practice, cards, decide];
-export const PASS = 'pass';
+const TOOLS = [timer, list, quiz, practice, cards, decide, kept, photo];
+export { PASS, STAY };
 
 /** The tools of one page.
  *  draw(text): put this on the display. say(text): read it out (a screen reader on the phone).
@@ -71,9 +77,10 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     ...more, now, leave, open: () => openUp(kind), isOpen: () => open === kind,
     redraw: () => { if (open === kind) show(); },
     tell(text) { if (open) deaf(); open = ''; last = ''; draw(text); say(text); return true; },
-    takeOver(before = () => {}) {
+    takeOver(before = () => {}, { bringBack = true } = {}) {
       if (open !== kind && !free()) return false;
-      if (open !== kind) covered = open ? { which: open } : { text: current() };
+      if (open !== kind && tools[open]?.holds?.()) return null;
+      if (open !== kind) covered = open ? { which: open } : bringBack ? { text: current() } : null;
       before();
       return openUp(kind);
     },
@@ -82,7 +89,7 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     if (!open) return false;
     const was = open;
     if (tools[open][what]?.() === PASS) return false;
-    if (open === was) { show(); if (what === 'tap') say(last); }
+    if (open === was) { show(); if (what !== 'close') say(last); }
     return true;
   };
 
@@ -94,7 +101,11 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     get note() { return Object.entries(tools).filter(([kind]) => kind !== open).map(([, t]) => t.note?.() ?? '').filter(Boolean).join('\n'); },
     tap: () => does('tap'), up: () => does('up'), down: () => does('down'),
     /** A double tap: back to the page's own screen. */
-    close() { if (!open) return false; if (tools[open].close?.() === STAY) { show(); say(last); return true; } return leave(); },
+    close() {
+      if (!open) return free() && Object.values(tools).some((t) => t.dismiss?.());
+      if (tools[open].close?.() !== STAY) return leave();
+      show(); say(last); return true;
+    },
     /** The app went to the background: no tool keeps the microphone. */
     hush() { deaf(); if (open && tools[open].hushed?.() === STAY) show(); else this.away(); },
     /** The app is in front again: what is open is drawn once more. */
