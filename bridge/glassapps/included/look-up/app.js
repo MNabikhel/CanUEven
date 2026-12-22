@@ -4,7 +4,7 @@ const WORDS = {
   en: {
     title: 'Look Up', where: ['Which planets are out tonight?', '', 'Say the big city nearest to you.', 'It is kept for next time.'], keysWhere: 'Tap: speak', hint: 'A big city near you', unknown: 'I don\'t know a city in "{t}". Try a bigger one nearby.',
     winds: ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'], low: 'just above the ground', overhead: 'almost straight up', fist1: 'one fist up', fists: '{n} fists up', look: 'Look {d}, {h}',
-    fist: 'A fist at arm\'s length is one fist up.', rises: 'Rises at {t}', sets: 'Sets at {t}', allNight: 'Up until morning', near: 'Close to {o} right now', keys: 'Swipe: next   Tap: another place', keysLast: 'Swipe: back   Tap: another place',
+    fist: 'Measure with a fist at arm\'s length.', rises: 'Rises at {t}', sets: 'Sets at {t}', allNight: 'Up until morning', near: 'Close to {o} right now', keys: 'Swipe: next   Tap: another place', keysLast: 'Swipe: back   Tap: another place',
     day: 'The sun is still up. It sets at {t}.', dusk: 'Not dark enough yet.', tonight: 'Swipe: the sky at {t} tonight', at: 'at {t}', none: 'No planet is up. Swipe for the bright stars.', here: 'Up now: {l}', then: 'Up then: {l}', light: 'It does not get dark here tonight.', rise: 'The sun rises at {t}.', bright: 'Too light for planets and stars.',
     place: 'Place: {p}', clouds: 'I can\'t see clouds, houses or trees.', phase: ['New moon', 'Growing crescent', 'Half moon, growing', 'Almost full, growing', 'Full moon', 'Just past full', 'Half moon, shrinking', 'Thin old crescent'], lit: '{n}% lit', more: 'and {n} more',
     names: { moon: 'The Moon', mercury: 'Mercury', venus: 'Venus', mars: 'Mars', jupiter: 'Jupiter', saturn: 'Saturn' },

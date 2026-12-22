@@ -9,6 +9,9 @@ export const seen = (s) => String(s ?? '').replace(/\r\n?/g, '\n').replace(/\t/g
   .replace(/(\p{M}{3})\p{M}+/gu, '$1');                                      // a letter under a tower of accents
 export const oneLine = (s, width = LINE_WIDTH) => cut(seen(s).replace(/\s+/g, ' ').trim(), width);
 
+/** The top or the bottom line: up to three spaces stay, they set apart what stands beside each other. */
+export const spacedLine = (s, width = LINE_WIDTH) => cut(seen(s).replace(/\n+/g, ' ').replace(/ {4,}/g, '   ').trim(), width);
+
 const LINE_BYTES = 105;                    // nine of these fit into the 999 bytes the glasses take
 const bytes = (s) => Buffer.byteLength(s);
 /** A line that is short on the display can still be too many bytes (letters of four bytes each). */
@@ -48,8 +51,8 @@ export function layout({ top, body, bottom }, { page = 0, name = '', close = 'Do
   const pages = pagesOf(linesOf(body), LINES - 2 - (mark ? 1 : 0));
   page = Math.max(0, Math.min(page, pages.length - 1));
   const here = [...pages[page], ...(mark ? [oneLine(mark)] : [])], count = pages.length > 1 ? `${page + 1}/${pages.length}   ` : '';
-  const said = top === null || top === undefined ? '' : oneLine(top);
-  const under = oneLine(bottom ?? '') || (count ? `${more}   ${close}` : close);
+  const said = top === null || top === undefined ? '' : spacedLine(top);
+  const under = spacedLine(bottom ?? '') || (count ? `${more}   ${close}` : close);
   // empty lines set the body apart while there is room for them
   const spare = LINES - 2 - here.length;
   return {

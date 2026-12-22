@@ -1,7 +1,7 @@
 // A trial run of an app that was just written: made-up touches, made-up answers, no display, no
 // connector, no model, nothing kept. The time goes by at once, so a minute takes no minute.
 import { openBox } from './box.mjs';
-import { layout, seen } from './screen.mjs';
+import { layout, seen, spacedLine } from './screen.mjs';
 import { checkAbout } from './store.mjs';
 
 const sleep = (ms) => new Promise((r) => { setTimeout(r, ms); });
@@ -38,7 +38,7 @@ export async function tryApp({ code, about = { name: 'App' }, lang = 'en', steps
         if (/\[object |\bundefined\b|\bNaN\b|\[Function|Invalid Date/.test(all)) warn(`A screen shows "${all.match(/\[object[^\]]*\]?|\bundefined\b|\bNaN\b|\[Function|Invalid Date/)[0]}": a value is missing or is not text.`);
         if (/\p{Extended_Pictographic}/u.test(all.replace(/[©®™]/g, ''))) warn('A screen uses emoji. The glasses cannot draw them, so they are left out.');
         if (/<\/?(?:b|i|br|p|div|span|h\d)\b[^>]*>|\*\*\w/.test(all)) warn('A screen has HTML or Markdown in it. The glasses show it as it is written.');
-        if (screen.bottom && seen(screen.bottom).trim() && !l.lines.at(-1).includes(seen(screen.bottom).replace(/\s+/g, ' ').trim())) warn(`The bottom line is too long and is cut: "${l.lines.at(-1)}".`);
+        if (screen.bottom && seen(screen.bottom).trim() && !l.lines.at(-1).includes(spacedLine(screen.bottom, Infinity))) warn(`The bottom line is too long and is cut: "${l.lines.at(-1)}".`);
         if (screen.top && l.lines[0].endsWith('...') && !seen(screen.top).trim().endsWith('...')) warn(`The top line is too long and is cut: "${l.lines[0]}".`);
         if (key !== last) out.screens.push({ after, lines: l.lines, page: l.page + 1, pages: l.pages });
         last = key;

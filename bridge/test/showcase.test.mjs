@@ -45,6 +45,7 @@ test('all seven run in the locked box, in both languages, and nothing is cut off
     const example = exampleDriver(), say = { say: says[id]?.[i] ?? '' };
     const r = await tryApp({ code: codeOf(id), about: aboutOf(id), lang, steps: [say, 'tap', say, 'tap', { wait: 3000 }, 'down', 'up', say, 'tap', say, 'tap', 'down', 'down', 'tap'], answers: { listen: '', use: async (c, tool, args) => (await example.call(tool, args)).data } });
     assert.deepEqual([r.error, r.warnings], ['', []], `${id} ${lang}`); assert.ok(r.screens.length > 3, id);
+    assert.ok(r.screens.some((s) => / {3}\S/.test(s.lines.at(-1))), 'what the touches do stands apart');
     for (const s of r.screens) assert.equal(s.pages, 1, `${id}: a swipe is for the app, not for more lines:\n${s.lines.join('\n')}`);
   })));
 });
