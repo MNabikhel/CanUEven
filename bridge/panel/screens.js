@@ -144,7 +144,8 @@ Object.assign(ZH, {
 export function makeScreens({ $, win = globalThis }) {
   // Not the black box, which has the language of the question, and not what stands in a frame.
   // What a person wrote and what a service calls itself is marked translate="no" and stays too.
-  const parts = () => [[$('menu'), true], [$('stopped')], [$('home')], [$('try')], [$('things')], [$('connectors')], [$('settings')], [$('say')]];
+  // The display with its field and touches is named by itself as well: it stands on an app's own screen while that is open.
+  const parts = () => [[$('menu'), true], [$('stopped')], [$('home')], [$('try')], [$('glasses')], [$('things')], [$('connectors')], [$('settings')], [$('say')]];
   const skip = (n) => Boolean($('lens').parentElement?.contains(n) && n !== $('lens')) || Boolean((n.nodeType === 1 ? n : n.parentElement)?.closest('[translate="no"]'));
   let lang = 'en', t = wordsIn('en', ZH, FORMS), menu = t;
   const put = (part, inMenu) => inPlace(part, inMenu ? menu : t, skip);

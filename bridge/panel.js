@@ -33,7 +33,10 @@ const whenThings = [];                                        // what the parts 
 let whenConnect = () => {}, whenMay = () => {};
 let drawShortcut = () => {}, hasShortcut = () => false;
 // fromPage: a button on the page itself, which the new screen hides; the keyboard goes to the new screen's heading
+// #app-<id> is the screen of one app, under Apps (panel/builder.js)
 function go(name, fromPage = false) {
+  const app = name.startsWith('app-') ? name.slice(4) : '';
+  if (app) name = 'apps';
   const sayings = name === 'sayings';                          // "What to say" was a screen of its own: its sentences stand on Try it now
   if (sayings) { name = 'try'; $('more-to-say').open = true; }
   if (!screens.includes(name)) name = 'home';
@@ -47,9 +50,14 @@ function go(name, fromPage = false) {
   const wasOpen = $('menu').classList.contains('open'); openMenu(false);
   if (name !== 'home') forgetHomeKey();
   drawUnsaved();
-  if (location.hash.slice(1) !== name) history.replaceState(null, '', `#${name}`);
+  const address = app ? `app-${app}` : name;
+  if (location.hash.slice(1) !== address) {
+    // an app's screen is a step of its own, so that the browser's Back leads out of it
+    if (app && location.hash === '#apps') history.pushState({ app }, '', `#${address}`); else history.replaceState(null, '', `#${address}`);
+  }
   window.scrollTo(0, 0);
-  if (fromPage || wasOpen) $(name).querySelector('h1')?.focus({ preventScroll: true });       // the button that was pressed is gone
+  const placed = ownApps?.show(name === 'apps' ? app : '') && name === 'apps';                  // back on the card that was pressed
+  if ((fromPage || wasOpen) && !placed) $(app ? 'app-name' : name).closest('.screen').querySelector(app ? '#app-name' : 'h1')?.focus({ preventScroll: true });       // the button that was pressed is gone
   drawStopped();
   if (name === 'settings') { loadSettings(); loadUpdate(); refreshLm(); whenMay(); }
   if (name === 'apps') { refreshApps(); ownApps?.refresh(); }
@@ -57,6 +65,13 @@ function go(name, fromPage = false) {
   if (name === 'connectors') whenConnect();
   if (name === 'things') for (const fn of whenThings) fn();
 }
+/** Out of an app's screen, to all apps. Where that screen was a step of its own, the browser takes it back, and the page
+ *  follows: going first would lose the keyboard from the card when the browser then takes its step. */
+function leaveApp() {
+  if (history.state?.app) history.back(); else go('apps', true);
+}
+// a moment later: the browser first looks for an element by that name, and takes the keyboard off the page for it
+window.addEventListener('popstate', () => setTimeout(() => go(location.hash.slice(1) || 'home', true)));
 /** In a narrow window the menu is behind a button. */
 function openMenu(open) { $('menu').classList.toggle('open', open); $('menu-open').setAttribute('aria-expanded', String(open)); }
 $('menu-open').onclick = () => openMenu(!$('menu').classList.contains('open'));
@@ -574,6 +589,7 @@ $('sim').onclick = async () => {
 
 // ---- Apps: small apps and games the AI builds ---------------------------------------
 let apps = [], openApp = null, frame = null, watching = '', lastError = '';
+let appsOut = false;                                            // the computer did not answer the last time the list was asked for
 // Counts the builds and changes asked for here. A list asked for before the latest one began
 // shows how things were before it (an earlier change's error, say), so it is not used.
 let watchTurn = 0;
@@ -624,6 +640,7 @@ const appButton = (id, act) => [...$('app-list').querySelectorAll('button')].fin
 function drawApps() {
   const list = $('app-list');
   $('app-none').hidden = apps.length > 0;
+  $('page-apps').hidden = !apps.length;                        // the line is there only when there is something under it
   const open = openApp && apps.find((a) => a.id === openApp.id);
   $('player-undo-row').hidden = !(open?.canUndo && open.state === 'ready');
   // one change at a time: the next one can be asked for when this one is done
@@ -648,21 +665,21 @@ function drawApps() {
     appDetails.push(detail);
     const buttons = el('div', 'row-buttons');
     const button = (label, kind, act, run) => {
-      const b = el('button', `${kind} small`, label);
+      const b = el('button', kind, label);
       b.type = 'button'; b.dataset.app = a.id; b.dataset.act = act; b.onclick = run; buttons.append(b);
     };
     if (asking) {
       // a screen reader hears the question when the keyboard lands on "Keep it"
       buttons.setAttribute('role', 'group'); buttons.setAttribute('aria-label', t('Delete "{n}" for good? It can\'t be brought back.', { n: a.name }));
-      button(t('Delete'), 'plain', 'delete-yes', () => removeApp(a));
-      button(t('Keep it'), 'act', 'keep', () => { askingDelete = ''; drawApps(); appButton(a.id, 'delete')?.focus(); });
+      button(t('Delete'), 'btn', 'delete-yes', () => removeApp(a));
+      button(t('Keep it'), 'btn', 'keep', () => { askingDelete = ''; drawApps(); appButton(a.id, 'delete')?.focus(); });
     } else {
-      if (a.broken && a.canUndo) button(t('Bring back the version before'), 'act', 'back', () => bringBack(a));
-      if (!a.broken && (a.state === 'ready' || a.state === 'changing')) button(t(openApp?.id === a.id ? 'Open again' : 'Open'), 'act', 'open', () => showApp(a.id));
-      if (a.state === 'failed') button(t('Try again'), 'act', 'retry', () => build(a.request, a.id, a.stays));
+      if (a.broken && a.canUndo) button(t('Bring back the version before'), 'btn', 'back', () => bringBack(a));
+      if (!a.broken && (a.state === 'ready' || a.state === 'changing')) button(t(openApp?.id === a.id ? 'Open again' : 'Open'), 'btn', 'open', () => showApp(a.id));
+      if (a.state === 'failed') button(t('Try again'), 'btn', 'retry', () => build(a.request, a.id, a.stays));
       // an app that took minutes to build is deleted only after a yes; a failed one goes at once
-      if (a.state === 'failed') button(t('Remove'), 'plain', 'delete', () => removeApp(a));
-      else if (a.state === 'ready') button(t('Delete'), 'plain', 'delete', () => { askingDelete = a.id; drawApps(); appButton(a.id, 'keep')?.focus(); });
+      if (a.state === 'failed') button(t('Remove'), 'btn', 'delete', () => removeApp(a));
+      else if (a.state === 'ready') button(t('Delete'), 'btn', 'delete', () => { askingDelete = a.id; drawApps(); appButton(a.id, 'keep')?.focus(); });
     }
     li.append(el('span', 'title', a.name), buttons, detail);
     list.append(li);
@@ -673,12 +690,23 @@ function drawApps() {
 async function refreshApps() {
   let next;
   const turn = watchTurn;
-  try { next = (await call('apps')).apps; } catch { return; }
+  try { next = (await call('apps')).apps; } catch { appsOut = true; return; }
   if (turn !== watchTurn) return;                 // a newer list is on its way
-  const was = apps.find((a) => a.id === watching), now = next.find((a) => a.id === watching);
+  const was = apps.find((a) => a.id === watching), now = next.find((a) => a.id === watching), closed = appsOut;
+  appsOut = false;
   apps = next;
   drawApps();
   if (!watching) return;
+  // nobody is building it any more, and it is not there: CanUEven was started again, or it was stopped elsewhere
+  if (!now && was) {
+    watching = '';
+    const changing = was.state === 'changing', words = closed ? ['CanUEven was closed meanwhile, so the build stopped.', 'CanUEven was closed meanwhile, so the change stopped.'] : ['The build was stopped.', 'The change was stopped.'], stopped = t(words[changing ? 1 : 0]);
+    const free = !changing && !$('app-want').value.trim();
+    if (free) { $('app-want').value = was.request; ownApps?.typed(); }
+    const said = free ? `${stopped}${pageLanguage() === 'en' ? ' ' : ''}${t('Your wish is in the field again.')}` : stopped;
+    note('app-note', said); $('say').textContent = said;
+    return;
+  }
   // the list says why it failed; a screen reader hears it from here
   if (now?.state === 'failed') { watching = ''; note('app-note', ''); $('say').textContent = `${now.name}: ${t('Could not be built. ')}${t(now.error || '')}`.trim(); }
   // a change that did not work: the saved app is listed as ready, with the error. Stop waiting
@@ -703,7 +731,7 @@ async function build(request, failedId = '', stays = false) {
   try {
     if (failedId) await post(`apps/${failedId}/delete`).catch(() => {});
     watching = (await post('apps', { request: text, stays })).id;
-    watchTurn++; going = true;
+    watchTurn++; going = true; $('page-apps').open = true;
     $('app-want').value = '';
     note('app-note', t('The model is building it. It opens here when it is done. Meanwhile you can keep using CanUEven and the glasses.'));
   } catch (e) { note('app-note', t(e.message), 'bad'); }
@@ -722,16 +750,29 @@ function closeApp() {
 }
 $('player-close').onclick = closeApp;
 
+// The display of Try it, with its touches, stands on an app's own screen while that app is open: there is one
+// player, and it runs the same code as the glasses.
+function playOnScreen(app, lang, left) {
+  $('app-display').prepend($('glasses'));
+  lookFile().then((l) => l.play(app, lang, left, (words) => { $('app-display').classList.toggle('words', words); if (words) $('q').focus(); })).catch(() => {});
+}
+function stopPlaying() {
+  $('try-stage').prepend($('glasses'));
+  $('app-display').classList.remove('words');
+  lookFile().then((l) => l.stop()).catch(() => {});
+}
+
 // Apps for the glasses, and the model that builds: panel/builder.js, which also has the field and its buttons.
 let ownApps = null;
 import('./panel/builder.js').then((m) => {
   ownApps = m.makeOwnApps({ $, call: post, get: (name) => call(`pc/${name}`), post: (name, body) => post(`pc/${name}`, body), typedEnter, buildPage: (text, stays) => build(text, '', stays),
-    say(text) { $('say').textContent = text; }, tryIt: tryThis, go: (name) => go(name, true),
+    say(text) { $('say').textContent = text; }, go: (name) => go(name, true),
+    show: (id) => go(`app-${id}`, true), back: leaveApp, play: playOnScreen, stop: stopPlaying,
     model: () => ({ ok: !health || health.llm.ok, missing: Boolean(lm?.missing || lm?.unopened), canStart: Boolean(health && !health.llm.cloud && health.llm.code === 'unreachable' && !lm?.missing && !lm?.unopened) }),
     async startModel() { const r = await post('start-lm-studio').catch((e) => ({ why: e.message })); await refreshHealth(); return r.running ? '' : r.why; },
     spoken(words) { t = words; drawApps(); } });
   drawStatus();
-  if (!$('apps').hidden) ownApps.refresh();
+  if (!$('apps').hidden) { if (location.hash.startsWith('#app-')) ownApps.show(location.hash.slice(5)); ownApps.refresh(); }
 });
 
 async function showApp(id) {
@@ -812,6 +853,7 @@ async function bringBack(a) {
 
 async function removeApp(a) {
   let gone = false;
+  if (watching === a.id) watching = '';                        // taken away by the person: nothing to report about it
   try {
     await post(`apps/${a.id}/delete`);
     gone = true;

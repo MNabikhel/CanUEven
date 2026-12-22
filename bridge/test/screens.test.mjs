@@ -195,7 +195,7 @@ test('what the computer answers when an app cannot be built or changed has its C
   // it names what really stands on the screen
   const kept = /const kept = (\(n\) => .*);/.exec(read('panel/builder.js'))[1], sizes = new Function('t', `return ${kept}`)((text, v = {}) => text.replace('{size}', v.size));
   assert.deepEqual([0, 74, 2.5e6].map(sizes), ['', 'Remembers what you entered.', 'Remembers what you entered (2.5 MB).']);   // the size only when it matters
-  assert.match(NO_LOCAL, /press Change beside "Built by"/); assert.match(read('panel/builder.js'), /b\.cloud \? 'Change' : 'Choose'/);
+  assert.match(NO_LOCAL, /press Change beside "Built by"/); assert.match(read('panel/builder.js'), /b\.cloud \? 'Change' : 'Want better apps\?'/);
   for (const lang of ['en', 'zh']) assert.equal(inWords(lang)('Counts {x} for you'), 'Counts {x} for you');
 });
 
@@ -235,6 +235,26 @@ test('a hint that the page has written anew is not put back to the old one when 
   inPlace(box, zh); assert.equal(at.placeholder, '输入问题'); inPlace(box, zh); assert.equal(written, 1, 'the same words are not written again');
   at.placeholder = 'Escriba en español'; inPlace(box, en); assert.equal(at.placeholder, 'Escriba en español');
   at.placeholder = 'Type a question'; inPlace(box, zh); inPlace(box, en); assert.equal(at.placeholder, 'Type a question');
+});
+
+test('the touches and the field of an open app change language too: the display has left Try it then', () => {
+  const words = { nodeType: 3, nodeValue: 'Swipe up' }, button = { nodeType: 1, getAttribute: () => null, setAttribute() {}, parentElement: null, closest: () => null };
+  words.parentElement = button;
+  const fake = (nodes = []) => {
+    const el = { nodeType: 1, hidden: false, parentElement: null, contains: () => false, getAttribute: () => null, setAttribute() {}, focus() {}, closest: () => null };
+    el.ownerDocument = { createTreeWalker: () => { let i = 0; return { currentNode: el, nextNode: () => nodes[i++] ?? null }; } };
+    return el;
+  };
+  // Try it is empty here, as it is while an app's screen holds the display
+  const page = new Map([['glasses', fake([words])]]), $ = (id) => { if (!page.has(id)) page.set(id, fake()); return page.get(id); };
+  const win = new EventTarget(); win.Event = Event; win.MutationObserver = class { observe() {} };
+  const kept = new Map([['canueven-language', 'en']]), had = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) } });
+  try {
+    screens.makeScreens({ $, win });
+    $('menu-zh').onclick(); assert.equal(words.nodeValue, '上滑');
+    $('menu-en').onclick(); assert.equal(words.nodeValue, 'Swipe up');
+  } finally { if (had) Object.defineProperty(globalThis, 'localStorage', had); else delete globalThis.localStorage; }
 });
 
 test('the Traditional characters are those of the converter', async () => {
@@ -305,7 +325,7 @@ test('Home offers an app to build and a choice of where answers come from, in pl
   // a picture keeps its shape: the black around it is not taken from its height
   assert.match(panel, /\.own-picture \{[^}]*box-sizing: content-box;[^}]*aspect-ratio: 2;/); assert.match(panel, /\.shot \{[^}]*aspect-ratio: 2/);
   // one button that builds; the other kind has one name everywhere
-  assert.equal((screen('apps').slice(0, screen('apps').indexOf('id="app-now"')).match(/class="act"[^>]*>Build/g) ?? []).length, 1);
+  assert.equal((screen('apps').match(/<button[^>]*>Build[^<]*</g) ?? []).length, 1);
   assert.doesNotMatch(all + js + read('panel/builder.js'), /Pages on this computer|frontier/i);
   assert.doesNotMatch(all.slice(all.indexOf('<body')), /Speech-to-text|STT_CMD|claude-(?:opus|sonnet)/);
 });
@@ -386,41 +406,158 @@ test('the screen shows the app that was just finished, also when an older answer
   const { makeOwnApps } = await import('../panel/builder.js'), els = {}, was = globalThis.document;
   const el = () => { const kids = []; return { value: '', textContent: '', dataset: {}, style: {}, kids, childNodes: kids, contains: () => false, append(...x) { kids.push(...x); }, replaceChildren(...x) { kids.splice(0, kids.length, ...x); }, setAttribute() {}, addEventListener() {}, querySelectorAll: () => [], focus() {}, scrollIntoView() {}, add() {}, options: [], classList: { add() {}, remove() {}, toggle() {} } }; };
   const $ = (id) => (els[id] ??= el()), words = (e) => [e.textContent, ...(e.kids ?? []).map((k) => (typeof k === 'string' ? k : words(k)))].join(' ');
+  const option = globalThis.Option; globalThis.Option = class { constructor(text, value) { Object.assign(this, { text, value }); } };
   globalThis.document = { createElement: (tag) => Object.assign(el(), { tag }), getElementsByName: () => [], querySelector: () => null, activeElement: null, body: null };
   try {
     const mine = { id: 'push', name: 'Push-up Count', about: 'Counts', uses: [], allowed: [], model: '' }, came = { id: 'score', name: 'Score', about: 'Keeps score', included: true, uses: [], allowed: [] };
     let jobs = [], apps = [came], hold = [], ideas = [], has = [], now = builderView({}, makeBuilder({}, { cloud: false }));
     const answer = () => ({ apps: [...apps], jobs: [...jobs], putAway: 0, builder: now, ideas, connectors: [], has });
     const get = (name) => (name === 'own-apps' ? Promise.resolve(answer()) : new Promise((r) => { hold.push(() => r({ samples: {} })); }));
-    const own = makeOwnApps({ $, get, call() {}, say() {}, buildPage() {}, tryIt() {}, typedEnter: () => false, post: async (name) => { if (name === 'own-apps-build') jobs = [{ id: 'push', name: 'push-ups', request: 'push-ups', state: 'building', began: Date.now() }]; return { id: 'push' }; } });
+    const own = makeOwnApps({ $, get, call() {}, say() {}, buildPage() {}, tryIt() {}, typedEnter: () => false, post: async (name) => { if (name === 'own-apps-build') jobs = [{ id: 'push', name: 'push-ups', request: 'push-ups', state: 'building', began: Date.now() }]; return { id: 'push' }; }, go: () => {}, play: () => {}, stop: () => {} });
     const early = own.refresh(); await new Promise((r) => { setTimeout(r); });       // it waits for the pictures
     const building = own.build('push-ups'); await new Promise((r) => { setTimeout(r); });
     for (const go of hold.splice(0)) go();
     await early; await new Promise((r) => { setTimeout(r); }); for (const go of hold.splice(0)) go(); await building;
-    assert.match(words($('app-now')), /Being built/); assert.equal(own.busy(), true);
+    assert.match(words($('app-now')), /Building: push-ups/); assert.equal(own.busy(), true);
     jobs = []; apps = [mine, came]; await own.refresh();
-    assert.match(words($('app-now')), /"Push-up Count" is ready[\s\S]*Try it[\s\S]*Change it/);
-    // a change that is done before the screen asks again is still called a change
-    const changeIt = (e) => [e, ...(e.kids ?? []).flatMap((k) => (typeof k === 'string' ? [] : changeIt(k)))], press = (name) => changeIt($('app-now')).find((e) => e.dataset?.act === name).onclick();
-    press('change'); const box = changeIt($('app-now')).find((e) => e.dataset?.act === 'change-text'); box.value = 'bigger'; press('change-go'); for (let i = 0; i < 5; i++) await new Promise((r) => { setTimeout(r); }); await own.refresh();
-    assert.match(words($('app-now')), /"Push-up Count" is changed/);
-    assert.doesNotMatch(words($('own-list')), /Push-up Count/); assert.match(words($('came-list')), /Score/);
-    jobs = [{ id: 'x', name: 'x', request: 'x', state: 'failed', noModel: true, why: 'No answer.' }, { id: 'y', name: 'y', request: 'y', state: 'failed', why: 'Too hard.' }]; await own.refresh();
+    assert.match(words($('app-now')), /Push-up Count is ready[\s\S]*Try it[\s\S]*Details/);
+    // on its own screen it is changed; a change that is done before the screen asks again is still called a change
+    const all = (e) => [e, ...(e.kids ?? []).flatMap((k) => (typeof k === 'string' ? [] : all(k)))], press = (box, name) => all($(box)).find((e) => e.dataset?.act === name).onclick();
+    own.show('push'); press('app-end', 'change'); const box = all($('app-part')).find((e) => e.dataset?.act === 'change-text'); box.value = 'bigger'; box.oninput(); press('app-part', 'change-go');
+    for (let i = 0; i < 5; i++) await new Promise((r) => { setTimeout(r); }); await own.refresh();
+    assert.match(words($('app-part')), /Changed: bigger[\s\S]*Undo[\s\S]*Change it again/);
+    own.show('');
+    assert.doesNotMatch(words($('came-list')), /Push-up Count/); assert.match(words($('own-list')), /Push-up Count/); assert.match(words($('came-list')), /Score/);
+    jobs = [{ id: 'x', name: 'x', request: 'x', state: 'failed', kind: 'noModel', noModel: true, why: 'No answer.' }, { id: 'y', name: 'y', request: 'y', state: 'failed', kind: 'cannot', why: 'Too hard.' }]; await own.refresh();
     assert.match(words($('app-now')), /Try again/); assert.match(words($('app-now')), /Say it differently/);
     // those for work first, those for fun under a heading of their own, which goes away when there are none
-    assert.equal($('fun-head').hidden, true); apps = [came, { ...came, id: 'spin-it', name: 'Spin It', fun: true }]; await own.refresh();
-    assert.equal($('fun-head').hidden, false); assert.match(words($('fun-list')), /Spin It/); assert.doesNotMatch(words($('came-list')), /Spin It/);
-    // an idea that needs two connected things names what is missing: both, then only the other one
-    ideas = [{ en: 'My day', zh: '我的一天', 'zh-Hant': '我的一天', needs: 'calendar and to-dos' }]; await own.refresh();
-    assert.match(words($('app-ideas')), /Connect your calendar[\s\S]*Connect your to-do list/);
-    has = ['calendar']; await own.refresh(); assert.doesNotMatch(words($('app-ideas')), /Connect your calendar/); assert.match(words($('app-ideas')), /Connect your to-do list/);
+    jobs = []; await own.refresh();
+    assert.equal($('fun-box').hidden, true); apps = [came, { ...came, id: 'spin-it', name: 'Spin It', fun: true }]; await own.refresh();
+    assert.equal($('came-all').hidden, false, 'those for fun wait behind "Show all"'); $('came-all').onclick();
+    assert.equal($('fun-box').hidden, false); assert.match(words($('fun-list')), /Spin It/); assert.doesNotMatch(words($('came-list')), /Spin It/);
+    // the ideas are the words to build from
+    ideas = [{ en: 'My day', zh: '我的一天', 'zh-Hant': '我的一天', needs: '' }]; await own.refresh();
+    assert.match(words($('app-ideas-list')), /“My day”/);
     // another model is chosen and saved: the line under the field names the one that builds from now on
-    assert.match($('build-now').textContent, /the model on this computer/);
-    own.choose('lmstudio'); const env = { BUILD_PROVIDER: 'anthropic', BUILD_MODEL: 'claude-opus-5-6', ANTHROPIC_API_KEY: 'made-up' };
+    assert.match($('build-now').textContent, /Built on this computer/);
+    own.choose('cloud'); $('build-key').value = 'sk-ant-made-up'; $('build-ok').checked = true; const env = { BUILD_PROVIDER: 'anthropic', BUILD_MODEL: 'claude-opus-5-6', ANTHROPIC_API_KEY: 'made-up' };
     now = builderView(env, makeBuilder(env, { cloud: false })); assert.equal(now.cloud, true);
-    await $('build-save').onclick();
+    await $('build-form').onsubmit();
     assert.match($('build-now').textContent, /Claude Opus 5\.6[\s\S]*sent to Anthropic/);
-  } finally { globalThis.document = was; }
+  } finally { globalThis.document = was; globalThis.Option = option; }
+});
+
+/** The screen Apps and an app's own screen on a made-up page, with a made-up computer behind it. */
+async function ownScreen(run) {
+  const { makeOwnApps } = await import('../panel/builder.js'), els = {}, was = globalThis.document, option = globalThis.Option;
+  const el = () => { const kids = []; return { value: '', textContent: '', dataset: {}, style: {}, kids, childNodes: kids, contains: () => false, append(...x) { kids.push(...x); }, replaceChildren(...x) { kids.splice(0, kids.length, ...x); }, setAttribute() {}, addEventListener() {}, querySelectorAll: () => [], focus() {}, scrollIntoView() {}, add() {}, options: [], classList: { add() {}, remove() {}, toggle() {} } }; };
+  const $ = (id) => (els[id] ??= el()), words = (e) => [e.textContent, ...(e.kids ?? []).map((k) => (typeof k === 'string' ? k : words(k)))].join(' ');
+  const all = (e) => [e, ...(e.kids ?? []).flatMap((k) => (typeof k === 'string' ? [] : all(k)))], act = (box, name) => all($(box)).find((e) => e.dataset?.act === name);
+  globalThis.Option = class { constructor(text, value) { Object.assign(this, { text, value }); } };
+  globalThis.document = { createElement: (tag) => Object.assign(el(), { tag }), getElementsByName: () => [], querySelector: () => null, activeElement: null, body: null };
+  try {
+    const pc = { apps: [], jobs: [], down: false, sent: [], builds: null };
+    const get = async (name) => { if (pc.down) throw new Error('nothing answers'); return name === 'own-apps' ? { apps: [...pc.apps], jobs: [...pc.jobs], putAway: 0, builder: builderView({}, makeBuilder({}, { cloud: false })), ideas: [], connectors: [], has: [] } : { samples: {} }; };
+    const own = makeOwnApps({ $, get, call() {}, say() {}, buildPage() {}, tryIt() {}, typedEnter: () => false, go: () => {}, play: () => {}, stop: () => {}, show: (id) => own.show(id),
+      post: async (name, body) => { pc.sent.push(name); (pc.bodies ??= []).push(body); if (name === 'own-apps-change') return { id: pc.jobs[0]?.id ?? body.id }; if (name === 'own-apps-build') pc.jobs = [{ id: 'push', name: body.request, request: body.request, state: 'building', began: Date.now() }]; return { id: 'push' }; } });
+    await run({ own, pc, $, words, act });
+  } finally { globalThis.document = was; globalThis.Option = option; }
+}
+
+test('a build that CanUEven was closed during is said to have stopped, and the wish is in the field again (computer-7)', () => ownScreen(async ({ own, pc, $, words }) => {
+  await own.refresh(); await own.build('count my laps');
+  assert.match(words($('app-now')), /Building: count my laps/); assert.equal($('app-want').value, '');
+  pc.down = true; await own.refresh();
+  pc.down = false; pc.jobs = []; await own.refresh();
+  assert.equal($('app-want').value, 'count my laps');
+  assert.match(words($('app-note')), /CanUEven was closed meanwhile, so the build stopped\. Your wish is in the field again\./);
+  assert.doesNotMatch(words($('app-now')), /Building/); assert.equal(own.busy(), false);
+}));
+
+test('a game for this computer that CanUEven was closed during is said to have stopped too (computer-7)', async () => {
+  const code = read('panel.js'), from = code.indexOf('async function refreshApps()'), body = code.slice(from, code.indexOf('\n}\n', from) + 2);
+  const els = {}, $ = (id) => (els[id] ??= { value: '', textContent: '' }), notes = {};
+  let answer = () => ({ apps: [{ id: 'g', name: 'pong', request: 'a ping pong game', state: 'building' }] });
+  const run = new Function('$', 'call', 'note', 't', `let apps = [], watching = 'g', watchTurn = 0, appsOut = false, openApp = null; const drawApps = () => {}, showApp = () => {}, ownApps = null, pageLanguage = () => 'en'; ${body}; return { refreshApps, watched: () => watching };`)($, async () => answer(), (id, text) => { notes[id] = text; }, (text) => text);
+  await run.refreshApps();
+  answer = () => { throw new Error('nothing answers'); }; await run.refreshApps();
+  answer = () => ({ apps: [] }); await run.refreshApps();
+  assert.equal($('app-want').value, 'a ping pong game'); assert.equal(run.watched(), '');
+  assert.equal(notes['app-note'], 'CanUEven was closed meanwhile, so the build stopped. Your wish is in the field again.');
+});
+
+test('an app that is ready and draws nothing shows its words inside the display, not against its edge', () => ownScreen(async ({ own, pc, $, words }) => {
+  await own.refresh(); await own.build('count my laps');
+  pc.jobs = []; pc.apps = [{ id: 'push', name: 'Laps', about: 'Counts', uses: [], allowed: [], preview: [{ lines: ['Laps', '12'] }] }]; await own.refresh();
+  const all = (e) => [e, ...(e.kids ?? []).flatMap((k) => (typeof k === 'string' ? [] : all(k)))], lens = all($('app-now')).find((e) => e.className === 'lens');
+  assert.match(words($('app-now')), /Laps is ready/); assert.equal(lens.kids[0].className, 'words few');
+  assert.match(panel, /\.lens \.words \{[^}]*padding: 24px 28px;/);
+}));
+
+test('a change that failed while its app was not open: the ways out lead to that app, with the wish', () => ownScreen(async ({ own, pc, $, act }) => {
+  pc.apps = [{ id: 'push', name: 'Laps', about: 'Counts', uses: [], allowed: [] }];
+  const failed = [{ id: 'push', name: 'Laps', request: 'bigger', state: 'failed', change: true, kind: 'broken', why: 'It did not run.' }];
+  pc.jobs = failed; await own.refresh();
+  const settle = async () => { for (let i = 0; i < 8; i++) await new Promise((r) => { setTimeout(r); }); };
+  pc.jobs = [...failed]; const press = act('app-now', 'simpler').onclick; pc.jobs = []; press(); await settle();
+  assert.equal(act('app-part', 'change-text')?.value, 'bigger');
+  // no model answered: "Try again" asks for the change to that app, not to none
+  own.show(''); pc.jobs = [{ ...failed[0], kind: 'noModel' }]; await own.refresh();
+  const again = act('app-now', 'again').onclick; pc.jobs = []; again(); await settle();
+  assert.deepEqual(pc.bodies.at(-1), { id: 'push', request: 'bigger' });
+}));
+
+test('before the computer has answered, the screen Apps shows no empty button and no line that waits for its words', () => {
+  for (const id of ['came-end', 'build-line', 'own-box', 'own-back']) assert.match(screen('apps'), new RegExp(`id="${id}"[^>]* hidden`), id);
+});
+
+test('"Games and apps for this computer" is a short closed line: its name on one line, its list from the left edge', () => {
+  assert.match(screen('apps'), /<details class="short gap" id="page-apps" hidden><summary><span>Games and apps for this computer<\/span><svg/);
+});
+
+test('a second failure of the same build is drawn anew: what is said is why it failed now', () => ownScreen(async ({ own, pc, $, words }) => {
+  const failed = (kind, why) => [{ id: 'push', name: 'push-ups', request: 'push-ups', state: 'failed', kind, why }];
+  pc.jobs = failed('cannot', 'No camera.'); await own.refresh(); assert.match(words($('app-now')), /This app cannot be built\.[\s\S]*No camera\./);
+  pc.jobs = failed('noModel', 'Its server is off.'); await own.refresh();                  // it was tried again on the glasses meanwhile
+  assert.match(words($('app-now')), /No model answered[\s\S]*Its server is off\./);
+}));
+
+test('a change that took a while is called Changed on the app\'s screen, with Undo, also when it made a new version', () => ownScreen(async ({ own, pc, $, words, act }) => {
+  const app = { id: 'push', name: 'Push-up Count', about: 'Counts', included: true, uses: [], allowed: [] };
+  pc.apps = [app]; await own.refresh(); own.show('push');
+  act('app-end', 'change').onclick();
+  const box = act('app-part', 'change-text'); box.value = 'bigger'; box.oninput();
+  pc.jobs = [{ id: 'push-2', name: 'Push-up Count', request: 'bigger', state: 'building', began: Date.now() }];
+  act('app-part', 'change-go').onclick();
+  for (let i = 0; i < 5; i++) await new Promise((r) => { setTimeout(r); });
+  await own.refresh();                                  // the screen has seen the job at work
+  pc.jobs = []; pc.apps = [app, { ...app, id: 'push-2', included: false, updated: 2 }]; await own.refresh();
+  assert.match(words($('app-part')), /Changed: bigger[\s\S]*Undo[\s\S]*Change it again/);
+}));
+
+test('a double click on the yes for Delete asks the computer once (computer-9)', () => ownScreen(async ({ own, pc, act }) => {
+  pc.apps = [{ id: 'push', name: 'Push-up Count', about: 'Counts', uses: [], allowed: [], model: '' }];
+  await own.refresh(); own.show('push'); act('app-end', 'delete').onclick();
+  const yes = act('app-end', 'delete-yes');
+  await Promise.all([yes.onclick(), yes.onclick()]);
+  assert.equal(pc.sent.filter((name) => name === 'own-apps-delete').length, 1);
+}));
+
+test('out of an app\'s screen the keyboard stays on the card, also when the browser then takes its own step back', async () => {
+  const code = read('panel.js'), from = code.indexOf('function go(name, fromPage = false)'), to = code.indexOf('/** In a narrow window', from);
+  const focused = [], steps = [], shown = [], hear = {}, location = { hash: '#app-pong' };
+  const el = (id) => ({ id, hidden: false, classList: { contains: () => false }, style: { setProperty() {} }, closest() { return this; }, querySelector: (what) => ({ focus: () => focused.push(what) }), setAttribute() {}, removeAttribute() {} });
+  const els = {}, $ = (id) => (els[id] ??= el(id)), history = { state: { app: 'pong' }, replaceState: (a, b, hash) => { location.hash = hash; }, pushState() {}, back: () => { location.hash = '#apps'; hear.popstate(); } };
+  const window = { scrollTo() {}, addEventListener: (name, fn) => { hear[name] = fn; } };
+  let open = 'pong';
+  const ownApps = { show: (id) => { shown.push(id); const was = open; open = id; return !id && Boolean(was); }, refresh() {} };
+  const run = new Function('$', 'ownApps', 'history', 'location', 'window', 'setTimeout', 'document', `const screens = ['home', 'apps'], openMenu = () => {}, forgetHomeKey = () => {}, drawUnsaved = () => {}, drawStopped = () => {}, refreshApps = () => {}; ${code.slice(from, to)}; return { go, leaveApp };`)($, ownApps, history, location, window, (fn) => steps.push(fn), { querySelectorAll: () => [] });
+  run.go('app-pong'); run.leaveApp();
+  assert.deepEqual(shown, ['pong'], 'nothing is drawn before the browser has taken its step: that step would take the keyboard off the card again');
+  for (const step of steps.splice(0)) step();
+  assert.deepEqual(shown, ['pong', '']);
+  assert.deepEqual(focused, [], 'the card has the keyboard: the heading does not take it');
+  assert.equal(location.hash, '#apps');
 });
 
 // ---- Home: one state at a time ----
