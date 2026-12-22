@@ -16,6 +16,8 @@
 //                     these settings can't do. May be left out.
 //   ready(ctx)        false while these settings switch it off: then "help" leaves its sentences out
 //   claims(text, ctx) true when a sentence that touch.mjs would answer is meant for this feature after all
+//   onDisplay(text, ctx)  true when a sentence is a command for what is on the display now ("continue" on a step):
+//                     then no other feature is asked, nor the last answer changed
 //   held(ctx)         { en, zh }: one line about what it keeps on this computer and where to delete it,
 //                     or null: for "what do you hold?" and "forget everything". May be async, and left out.
 //                     For something in memory only: { en, zh, memory: true, gone: { en, zh }, questions },
@@ -101,7 +103,8 @@ export const FEATURES = [
 
 /** The first feature that wants this question: { feature, asked }, or null. */
 export async function featureFor(text, ctx, features = FEATURES) {
-  for (const feature of [...features.filter((f) => !f.last), ...features.filter((f) => f.last)]) {
+  const here = features.filter((f) => f.onDisplay?.(text, ctx));           // what the wearer looks at comes first
+  for (const feature of here.length ? here : [...features.filter((f) => !f.last), ...features.filter((f) => f.last)]) {
     const asked = await feature.match?.(text, ctx);
     if (asked) { for (const other of features) if (other !== feature) other.passed?.(); return { feature, asked }; }
   }

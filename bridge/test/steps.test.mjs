@@ -440,3 +440,52 @@ test('a model that gives no steps is said in plain words', async () => {
   const got = await ask('walk me through changing a tyre', null);
   assert.equal(got.tool, undefined); assert.match(got.reply, /did not come up with steps/);
 });
+
+// ---- a step on the display comes first ----------------------------------------------------------
+const TYRE = { kind: 'steps', title: 'Changing a tyre', need: ['a jack'], steps: ['Park.', 'Lift the car.', 'Turn the nuts.'], at: 2 };
+const reset = () => fetch(`http://127.0.0.1:${port}/k/${KEY}/reset`, { method: 'POST' });
+
+test('"continue" and "go on" go to the next step, whatever was asked before; "shorter" is about the step', async () => {
+  Object.assign(lm, { lines: ['Use the jack.'], pause: 0 });
+  const next = { kind: 'steps', do: 'go', by: 1 };
+  await reset();
+  for (const before of ['', 'why is the sky blue']) {
+    if (before) await ask(before, null);
+    for (const text of ['Continue.', 'Go on', '继续']) { const { tool } = await ask(text, TYRE); assert.deepEqual({ ...tool, lang: undefined }, { ...next, lang: undefined }, `${text} after "${before}"`); }
+    for (const text of ['Shorter', 'Explain that more simply', 'Tell me more', 'Say it in English', '用英语说']) {
+      const got = await ask(text, { ...TYRE, before: { q: 'how do I lift it', a: 'With care.' } });
+      assert.equal(got.tool?.do, 'answer', `${text} after "${before}"`); assert.equal(got.tool.answer, 'Use the jack.');
+      const sent = lm.requests.at(-1).messages; assert.match(sent[0].content, /Changing a tyre/); assert.equal(sent[2].content, 'With care.');
+      if (text === '用英语说') assert.equal(sent.at(-1).content, text, 'no "answer in Chinese" with it');
+    }
+  }
+  // without a step they are about the last answer, as always
+  assert.equal((await ask('Shorter', null)).tool, undefined);
+  await reset(); assert.match((await ask('Continue', null)).reply, /no answer yet/);
+});
+
+test('a command for the step on the display is not taken by something kept', async () => {
+  const kept = { name: 'greedy', match: () => ({ do: 'show' }) };
+  for (const [text, want] of [['What do I need?', { do: 'go', to: 0 }], ['需要什么', { do: 'go', to: 0 }], ['What is the next step?', { do: 'go', by: 1 }], ["What’s next?", { do: 'go', by: 1 }], ['下一步是什么？', { do: 'go', by: 1 }], ['start again from the beginning', { do: 'go', to: 1 }]]) {
+    const aboutStep = FEATURES.filter((f) => f.onDisplay);
+    assert.deepEqual((await featureFor(text, { about: TYRE, cfg: {} }, [kept, ...aboutStep])).asked, want, text);
+    assert.equal((await featureFor(text, { about: null, cfg: {} }, [kept, ...aboutStep])).feature, kept, text);
+  }
+  assert.equal((await featureFor('How do I lift it?', { about: TYRE, cfg: {} }, [kept, ...FEATURES.filter((f) => f.onDisplay)])).feature, kept, 'a question still goes to whoever wants it');
+});
+
+test('"go to the last step" is the last one; "go back to the last step" the one before', async () => {
+  for (const text of ['Go to the last step', 'Show me the last step', 'the last step']) assert.equal((await ask(text, TYRE)).tool.to, 'last', text);
+  for (const text of ['Go back to the last step', 'previous step', 'Go to the previous step']) assert.equal((await ask(text, TYRE)).tool.by, -1, text);
+});
+
+test('what is over is said to be over, not sent to the model', async () => {
+  const asked = lm.requests.length;
+  for (const about of [null, TYRE]) {
+    for (const text of ['Stop the breathing exercise', 'end the breathing', '停止呼吸练习']) { const got = await ask(text, about); assert.equal(got.tool, undefined, text); assert.match(got.reply, /has ended|已结束/, text); }
+    for (const text of ['忘掉步骤', '忘掉步驟', 'forget the steps']) assert.equal((await ask(text, about)).tool?.do, 'stop', text);
+    assert.deepEqual([(await ask('forget the focus session', about)).tool?.kind, (await ask('忘掉番茄钟', about)).tool?.do], ['focus', 'stop']);
+  }
+  assert.equal(lm.requests.length, asked);
+  for (const text of ['Why does breathing stop during sleep', 'how do I stop breathing so fast', '我忘了步骤']) assert.equal(stepsRequest(text), null, text);
+});

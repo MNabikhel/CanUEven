@@ -425,6 +425,17 @@ test('bridge: with a picture held, "forget it" is enough, also misheard; without
   assert.match(JSON.stringify(lm.requests.at(-1)), /nothing to do with the picture, answer it from what you know/);
   await b.ask('forget the picture');
 });
+test('bridge: "forget the picture" does that with a step on the display, too', async () => {
+  const onStep = async (text) => (await fetch(b.url('ask-text'), { method: 'POST', body: JSON.stringify({ text }), headers: { 'Content-Type': 'application/json',
+    'X-Tools': Buffer.from(JSON.stringify({ about: { kind: 'steps', title: 'Tyre', steps: ['Park.', 'Lift.'], at: 1 } })).toString('base64') } })).json();
+  lm.pieces = ['Okay, I have forgotten the picture.'];
+  for (const text of ['Forget the picture', '忘掉这张图片']) {
+    await b.send(); const got = await onStep(text);
+    assert.deepEqual([got.tool.kind, got.tool.do, (await b.call('GET', 'do/photo')).json.id], ['photo', 'gone', 0], text);
+  }
+  assert.match((await onStep('Take a picture')).reply, /no camera/);
+  await b.send(); assert.equal((await onStep('How do I lift it?')).tool.kind, 'steps', 'a question is about the step'); await b.ask('forget the picture');
+});
 test('bridge: what was forgotten while it waited for its turn is not sent any more', async () => {
   Object.assign(lm, { slow: 400, pieces: ['Four.'] }); lm.requests.length = 0;
   const first = b.ask('what comes after three'); await new Promise((r) => setTimeout(r, 100));
