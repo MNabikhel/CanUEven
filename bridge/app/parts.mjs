@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { npmInstall, replaceFile } from '../update.mjs';
-import { letGo } from './fetch-parts.mjs';
+import { letGo, useAgain } from './fetch-parts.mjs';
 
 const GAP = ' '.repeat(15);
 const ROOM = 1e9;                                                         // both sets of parts are here for a moment
@@ -115,7 +115,7 @@ function clearLeftOver(local) {
   }
 }
 
-/** Fetch all parts again, into a folder of their own. The old ones stay where they are until the
+/** Fetch what is damaged again, into a folder of its own; what is whole is used again (useAgain). The old ones stay where they are until the
  *  new ones are whole: a repair without internet, or whose window is closed, takes nothing away. */
 async function fetchAgain({ base, modules, before, install, running }) {
   const local = path.dirname(before), place = path.join(local, `parts-${process.pid}`), fresh = path.join(place, 'node_modules');
@@ -124,6 +124,11 @@ async function fetchAgain({ base, modules, before, install, running }) {
     remove(place);
     fs.mkdirSync(place, { recursive: true });
     for (const name of ['package.json', 'package-lock.json', '.npmrc']) if (fs.existsSync(path.join(base, name))) fs.copyFileSync(path.join(base, name), path.join(place, name));
+    if (useAgain(modules, fresh, path.join(local, 'parts.json'))) {       // and the fetch in "place" uses them again from there
+      fs.copyFileSync(lockOf(modules), lockOf(fresh));
+      fs.mkdirSync(path.join(place, '.local'));
+      fs.copyFileSync(path.join(local, 'parts.json'), path.join(place, '.local', 'parts.json'));
+    }
     if (!install(place, { withWindow: fs.existsSync(path.join(modules, 'electron')) }) || !complete(fresh) || missingParts(fresh).length) return 'failed';
     if (await running()) return 'running';                                // started in another window meanwhile
     remove(before);
