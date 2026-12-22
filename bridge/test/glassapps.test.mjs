@@ -6,6 +6,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { openBox, LIMITS } from '../glassapps/box.mjs';
 import { layout, seen, linesOf } from '../glassapps/screen.mjs';
 import { makeGlassStore, checkAbout } from '../glassapps/store.mjs';
@@ -775,4 +777,15 @@ test('"only over an encrypted connection" holds for what an app kept: not shown 
   const other = await opened(`app({ async start(g) { g.show('wait'); try { await g.use('example', 'events'); } catch (e) { g.show('no: ' + e.code); } } });`, { connectors, uses }); other.ctx.encrypted = false;
   await other.page.shows(/wants to look/); await other.page.touch('tap'); await other.page.shows(/no: /);
   assert.ok(!other.store.allowed(other.id).looked); assert.match(other.page.text(), /no: /);
+});
+
+test('many boxes that come and go do not stop CanUEven, and it can end', { timeout: 120000 }, async () => {
+  const code = `import { openBox } from ${JSON.stringify(new URL('../glassapps/box.mjs', import.meta.url).href)};
+    const one = async () => { const b = openBox({ code: "app({ start(g) { g.show('hi'); } });", on: {} }); await b.ready; b.end(); };
+    for (let i = 0; i < 10; i++) await Promise.all(Array.from({ length: 30 }, one));
+    console.log('all of them');`;
+  const child = spawn(process.execPath, ['--input-type=module', '-e', code], { stdio: ['ignore', 'pipe', 'inherit'] });
+  let said = ''; child.stdout.on('data', (d) => { said += d; });
+  const timer = setTimeout(() => child.kill('SIGKILL'), 100000), [end] = await once(child, 'exit'); clearTimeout(timer);
+  assert.equal(said.trim(), 'all of them', 'it stood still: Node.js waits for itself (glassapps/box.mjs)'); assert.equal(end, 0);
 });

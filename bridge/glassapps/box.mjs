@@ -1,8 +1,15 @@
 // The locked box as the rest of CanUEven sees it: open one for an app, send it touches, hear what
 // it wants to show and ask. Each box is a thread of its own (box-worker.mjs). When it does not
 // answer in time it is ended from here, whatever it is doing.
+import v8 from 'node:v8';
 import { Worker } from 'node:worker_threads';
 import { hintFor, tidyCode } from './hints.mjs';
+
+// Node.js 24 and newer can stand still for good when threads come and go: a thread waits for the helpers that make its
+// code faster, and they wait for the thread to clear its memory. After four of those no box starts or ends any more, and
+// CanUEven hangs. Without this kind of speeding up, as in Node.js 22, it does not happen (a check in test/glassapps.test.mjs).
+v8.setFlagsFromString('--no-maglev');
+v8.setFlagsFromString('--no-concurrent-sparkplug');
 
 export const LIMITS = {
   code: 100 * 1024,                        // bytes
