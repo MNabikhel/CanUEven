@@ -31,7 +31,7 @@ function pageScript() {
   assert.equal(scripts.length, 1, 'app.html should have one <script type="module">');
   let src = scripts[0][1];
   src = replaceOnce(src, "from './sdk.js'", `from ${JSON.stringify(pathToFileURL(sdkFile).href)}`);
-  for (const file of ['index.js', 'card.js', 'display.js', 'blocks.js', 'live.js']) src = replaceOnce(src, `from './glasses/${file}'`, `from ${JSON.stringify(pathToFileURL(path.join(here, '..', 'glasses', file)).href)}`);
+  for (const file of ['index.js', 'card.js', 'display.js', 'blocks.js', 'live.js', 'tiles.js']) src = replaceOnce(src, `from './glasses/${file}'`, `from ${JSON.stringify(pathToFileURL(path.join(here, '..', 'glasses', file)).href)}`);
   // the 30 seconds the microphone may stay on, shortened by the scenario that waits for it
   src = replaceOnce(src, 'const MAX_LISTEN_MS = 30000', 'const MAX_LISTEN_MS = globalThis.testListenMs');
   // how often the page asks again until the computer is ready, shortened in the same way
@@ -1511,6 +1511,18 @@ test('glasses: a timer that rang over the first screen gives back one that is tr
     page.tap(); await page.until('the first screen', () => page.drawn().at(-1).includes('Tap to talk'));
     if (page.drawn().at(-1).includes('Tea')) throw new Error('it still says that the timer runs');
   } });
+});
+
+test('an app that draws: when the glasses take no picture, the same screen comes in words', async () => {
+  const view = { id: 's', n: 1, lines: ['Ring', '', '17 minutes left', '', 'Tap: pause'], asks: false, hear: '', reminders: [], picture: { shapes: [{ circle: [1, 2, 3] }], bottom: 'Tap: pause', words: '17 minutes left' } };
+  const r = await runPage({ tool: { kind: 'app', do: 'run', app: { id: 'a', name: 'Ring' }, lang: 'en', view }, steps: async (page) => { 
+    await page.until('ready', () => page.drawn().some((t) => t.includes('Tap to talk')));
+    await askText('Open Ring');
+    await page.until('the words', () => page.drawn().at(-1).includes('17 minutes left'));
+  } });
+  const pages = r.calls.filter((c) => c.method === 'rebuildPageContainer');
+  assert.ok(pages.some((c) => c.data.imageObject?.length === 4 && c.data.textObject[0].content === 'Tap: pause'), 'the page with four pictures is asked for');
+  assert.equal(pages.at(-1).data.imageObject, undefined); assert.match(pages.at(-1).data.textObject[0].content, /17 minutes left/);
 });
 
 // a tool that listens: a talk (glasses/stage.js), with the stand-in's answer to a piece of its sound

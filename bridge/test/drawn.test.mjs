@@ -6,7 +6,7 @@ import drawn, { drawnRequest, saidNumbers, readNumber, showNumber, readBars, rea
 import { toolRequest } from '../features/basics.mjs';
 import { makeTools, PASS } from '../glasses/index.js';
 import { makePicture, gray4, digits } from '../glasses/raster.js';
-import { readStrokes, bigTime, bigWords, painted as drawPainted } from '../glasses/draw.js';
+import { readStrokes, bigTime, bigWords } from '../glasses/draw.js';
 import { makePictures, pieces } from '../glasses/display.js';
 import { widthOf } from '../glasses/text.js';
 
@@ -227,23 +227,6 @@ test('glasses that refuse an image, or a page with images, or never answer, get 
   }
 });
 
-test('a picture painted from shapes goes to the glasses in four pieces, and only a piece that changed is sent again', async () => {
-  // a canvas that knows boxes: enough for paint.js and toGrey
-  let painted = 0;
-  const canvas = () => {
-    const dots = new Uint8Array(576 * 288 * 4); painted++;
-    const fill = (x, y, w, h, style) => { const l = style === '#000' ? 0 : Number(style.match(/\d+/)[0]); for (let r = y; r < y + h; r++) dots.fill(l, (r * 576 + x) * 4, (r * 576 + x + w) * 4); };
-    const pen = { save() {}, restore() {}, setTransform() {}, fillRect(...at) { fill(...at, pen.fillStyle); }, fill(p) { fill(...p.at, pen.fillStyle); }, getImageData: (x, y, w, h) => ({ data: dots.slice(0, w * h * 4) }) };
-    return { getContext: () => pen };
-  };
-  globalThis.Path2D ??= class { roundRect(...at) { this.at = at.slice(0, 4); } };
-  const g = glasses(), d = onGlasses(g), app = (x) => drawPainted([{ box: [10, 10, 20, 20], fill: 15 }, { box: [x, 200, 20, 20], fill: 8 }], { words: `box at ${x}`, bottom: 'Tap: go', canvas });
-  const first = app(300); fits(first, 'painted');
-  assert.equal(first.pictures[0].draw().light[10 * 576 + 10], 15); assert.equal(painted, 1, 'once for the glasses and the phone');
-  assert.equal(await d.show(first), true); assert.deepEqual(g.did.splice(0), ['page 4: ', 'image 20', 'image 21', 'image 22', 'image 23']);
-  assert.equal(await d.show(app(330)), true); assert.deepEqual(g.did, ['image 23']);
-});
-
 // ---- the tools -------------------------------------------------------------------------------
 const HAN = (n) => Array.from({ length: n }, () => ({ ch: '谢', say: 'zhuāng', strokes: '50;4>7 (I,I3E7' }));
 const LONG = 'What a very long thing somebody has said to the glasses without a pause';
@@ -270,7 +253,7 @@ test('every drawn screen fits on the display, in each language, and has words th
   let clock = Date.parse('2026-09-30T22:58:00');
   for (const lang of ['en', 'zh', 'zh-Hant']) for (const sample of samples) {
     let screen = null, words = '';
-    const tools = makeTools({ draw: (text, d) => { words = text; screen = d; }, now: () => clock });
+    const tools = makeTools({ draw: (text, full, picture, d) => { words = text; screen = d; }, now: () => clock });
     tools.take({ ...sample, lang });
     const note = `${sample.kind} ${lang}`;
     assert.ok(screen, note); fits(screen, note); assert.ok(words.length > 10, note);
@@ -282,7 +265,7 @@ test('every drawn screen fits on the display, in each language, and has words th
 
 test('a character is written stroke by stroke with taps, and swipes go to the next one', () => {
   let words = '', d = null;
-  const tools = makeTools({ draw: (t, s) => { words = t; d = s; } });
+  const tools = makeTools({ draw: (t, full, picture, s) => { words = t; d = s; } });
   tools.take({ kind: 'write', lang: 'en', meaning: 'Thanks', byAi: false, mark: '', chars: HAN(2) });
   assert.match(words, /^Thanks\n谢谢/);
   const keys = [];

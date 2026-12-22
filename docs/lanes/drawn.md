@@ -44,10 +44,9 @@ glasses that take no pictures. Ready to use: `bigTime("4:59", { top, bottom, wor
 breathing or progress). `glasses/display.js` sends only the pieces that changed. The page's `draw()` keeps its one
 queue and calls it for a screen that has pictures; ordinary text afterwards gets its own page again.
 
-**Screens of apps** (`g.draw`, APPS.md): `painted(shapes, { words, bottom })` in `glasses/draw.js` turns a list
-of shapes into such a screen: `screen()` of the tool that shows apps answers it, and nothing else is needed.
-`paint.js` paints it once, the glasses get it in four pieces, and a piece that did not change is not sent
-again. `bottom` is a text of the glasses under the picture, which is then 256 dots high.
+**Screens of apps** (`g.draw`) come from the lane "runtime" and go their own way to the glasses (`tiles.js`):
+one painting over four fixed tiles. The drawn screens here have texts and pictures of any size beside each
+other. Both wait in the same queue on the page, and each knows when the other has taken the display.
 
 ## What images can do
 
@@ -83,7 +82,7 @@ again. `bottom` is a text of the glasses under the picture, which is then 256 do
   only changed pieces sent, glasses that refuse pictures or do not answer.
 - **Simulated glasses** (0.9.5), with a computer voice through the built-in Whisper: Chinese words and
   strokes, Japanese, Arabic, charts, the clock, a timer to its end. The model was a stand-in there.
-- **After joining the other lanes' work:** all checks (895), and once more on the simulated glasses: a timer
+- **After joining the other lanes' work:** all checks (1084), and once more on the simulated glasses: a timer
   running behind an answer, a chart, strokes and the clock, ringing over the clock, and the glasses' menu
   over a drawn screen. The phone page in Chromium at phone width.
 - **Two reviews** by helpers who did not write it: one for faults, one as the wearer. Their main
@@ -103,6 +102,8 @@ again. `bottom` is a text of the glasses under the picture, which is then 256 do
 - **Not tried:** real glasses, so the speed over Bluetooth, the flicker when a page changes, and how the
   faint levels look are from Even's documentation or unknown. The Even app on a phone. LM Studio. Mandarin
   spoken by a person: the computer voice was not understood, so Mandarin sentences went in as text.
+- **Not tried together:** a drawn app screen and one of these screens straight after each other on the
+  simulated glasses. From the code, each asks for its own page when the other has had the display.
 - **Known limits:** a wrong translation in the right alphabet cannot be noticed. A character with several
   sounds can get the wrong one outside the common words. More than 7 bars, or 8 characters, are not drawn.
   In an ordinary browser "Tap: ask more" does nothing, because there is no microphone.

@@ -17,7 +17,6 @@
 //     page, with a flicker: keep the places the same from one screen to the next.
 import { makePicture, digits, DIM, HALF, BRIGHT } from './raster.js';
 import { cut } from './text.js';
-import { paint, toGrey, WIDTH, HEIGHT } from './paint.js';
 
 export const LINE = 27;                    // from one line of text to the next, in pixels
 const LEFT = 8, WIDE = 560;
@@ -121,19 +120,4 @@ export function bigWords(text, w, most) {
   const { data } = pen.getImageData(0, 0, w, h), picture = makePicture(w, h);
   for (let i = 0; i < picture.light.length; i++) picture.light[i] = data[i * 4] >> 4;
   return picture;
-}
-
-/** A picture made of plain shapes (paint.js), as a drawn screen: what an app hands to g.draw. The bottom
- *  line is a text of the glasses, below the picture. canvas(): a canvas to paint on. */
-export function painted(shapes, { words, bottom = '', canvas = () => document.createElement('canvas') }) {
-  const h = bottom ? 256 : HEIGHT;
-  let made = null;                         // painted once, for the glasses and the phone
-  const draw = () => {
-    if (made) return made;
-    const c = Object.assign(canvas(), { width: WIDTH, height: HEIGHT }), pen = c.getContext('2d', { willReadFrequently: true });
-    paint(pen, shapes);
-    made = { w: WIDTH, h, light: toGrey(pen, 0, 0, WIDTH, h).map((v) => Math.round(v / 17)) };
-    return made;
-  };
-  return { words, texts: bottom ? [{ x: 8, y: 256, w: 560, h: 32, text: bottom, dim: true }] : [], pictures: [{ x: 0, y: 0, w: WIDTH, h, key: JSON.stringify(shapes), draw }] };
 }
