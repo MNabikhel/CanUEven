@@ -188,6 +188,7 @@ function unwrap(text) {
     if (named) { name ||= named[1]; s = s.slice(named[0].length); }
     s = s.replace(LINK, '').trim().replace(ARTICLE, '');
   } else s = s.replace(/ (?:app|application|tool)$/i, () => { app = true; return ''; });
+  s = s.replace(/^((?:count ?down|picker|interval timer|round timer|timer|checklist|check list|counter|tracker))(?: app|application)\b/i, (_, kind) => { app = true; return kind; });
   return { body: s.trim(), app, name };
 }
 
@@ -206,6 +207,7 @@ function zhUnwrap(text) {
   const named = off(ZH_NAMED); if (named) name ||= named[1];
   if (off(ZH_NOUN)) app = true;
   off(ZH_LEAD); off(ZH_END);
+  if (app) s = s.replace(/^(?:倒计时|倒数日?)[,:](?=倒数|倒计时)/u, '').replace(/^(打卡|打勾)[,:]/u, '每天$1:');
   return { body: s, app, name };
 }
 
@@ -283,7 +285,7 @@ function zhCount(body, lang, name) {
   } else if ((m = match(s, rx(`^${verb}(?:我们?)?${when}(.{1,8}?)(?:跑|跳|游|打|做|练|拍)了(?:多少|几)(${ZH_UNIT})$`)))) { thing = what = zhThing(m[1]); measure = simple(m[2]); }
   else if ((m = match(s, rx(`^数(?:一数|一下)?(?:我们?的?)?${when}(?:做的|喝的|吃的)?(.{1,8}?)(?:的)?(?:个数|次数|数量)?$`)))
     || (m = match(s, rx(`^${verb}(?:一下)?(?:我们?的?)?${when}(?:做的|喝的|吃的)?(.{1,8}?)(?:的)?(?:个数|次数|数量)$`)))
-    || (goal && (m = match(s, rx(`^(?:记录|记|统计)(?:我们?的?)?${when}(.{1,8})$`))))
+    || ((m = match(s, rx(`^(?:记录|记|统计)(?:我们?的?)?${when}(.{1,8})$`))))
     || (m = match(s, /^(?:我的)?(.{2,8}?)的?(?:计数器|计数)$/u))) thing = what = zhThing(m[1]);
   if (!thing || !known.zhCountable(simple(thing))) return null;
   const rest = simple(g?.[3] ?? '');
@@ -348,10 +350,12 @@ function partsOfRounds(s, { steps, seconds, number }) {
     // a time without a word for it is the work, but only right behind the rounds: "40 seconds rest 20 seconds" can be read two ways
     else if (is === 'bare') { if ((steps === EN_ROUNDS.steps && before !== 'rounds') || !set('work', seconds(m[1]))) return null; out.guessed = true; if (!/(?:\bof|\beach|per round|per set|每[组轮次]?|每个?回合)\s*$/iu.test(s.slice(0, at - m[0].length)) && !/\b(?:each|per round)$/i.test(m[0])) out.unsaid = true; }
     else if (is === 'kind') { if (out.kind) return null; out.kind = true; if (/^(?:boxing|拳击)$/i.test(m[1] ?? '')) out.style = 'boxing'; else if (/workout|training$|训练/i.test(m[0]) && !/interval|间歇|hiit/i.test(m[0])) out.style = 'workout'; }
+    if (is === 'skip' && /^(?:in between|between|中间|之间|各?组)/i.test(m[0]) && before !== 'rest') out.between = true;
     if (is !== 'skip') before = is;
   }
   const both = out.unitless && !plainUnits.length && out.work >= 10 && out.work <= 120 && out.rest >= 5 && out.rest <= 120;      // "40 on 20 off": seconds
   if (out.unitless && !both && !plainUnits.some((k) => k !== out.unitless)) return null;      // "40 seconds on, 20 off" is clear, "3 minutes on, 30 off" is not
+  if (out.between && !('rest' in out)) return null;      // "90 seconds between sets" is the rest
   if (out.unsaid && !('rest' in out)) return null;      // "8 rounds, 20 minutes": of each, or all of them?
   return out;
 }
@@ -440,13 +444,13 @@ function dateOf(text, now) {
 }
 const EN_MONTH_NAMES = MONTHS.map((m) => m[0].toUpperCase() + m.slice(1));
 const dayText = ({ month, day }, lang) => (lang === 'en' ? `${EN_MONTH_NAMES[month - 1]} ${day}` : `${month}月${day}日`);
-const NOT_AN_EVENT = /\b(?:and|or|by|leave|we|he|she|they|days?(?= (?:until|to|on))|full moon|easter|train|bus|flight number|event|show|countdown|\d+)\b/iu;
+const NOT_AN_EVENT = /\b(?:after|before|since|following|and|or|by|leave|we|he|she|they|days?(?= (?:until|to|on))|full moon|easter|train|bus|flight number|event|show|countdown|\d+)\b/iu;
 /** The name of the day, '' for none, null when it says something else as well. */
 const NOT_A_DAY_NAME = /\b(?:sunset|sunrise|dawn|dusk|noon|midnight|morning|evening|night|in|as|with|are|is|long|am|pm)\b/i;
 function eventOf(text, before = false) {
   const s = tidy(text).replace(/^(?:my|our|the|his|her|their) (?=\S)/i, '');
   if (!s) return '';
-  if (HAN.test(s)) { const e = match(s, /^(?:我们的?|我的?|是|的|要去|要|去|有)*(.{1,12}?)(?:那天|当天|那一天|这天)?$/u)?.[1]; return e && (known.zhOccasion(simple(e)) || feastOf(e) || (before && !/[和与与、]|[春清端秋元腊除七重农阴历]|节|晨|晚|午|夜|带|用|大|英|中文|字/u.test(simple(e)))) ? e : null; }
+  if (HAN.test(s)) { const e = match(s, /^(?:我们的?|我的?|是|的|要去|要|去|有)*(.{1,12}?)(?:那天|当天|那一天|这天)?$/u)?.[1]; return e && !/[前后]/u.test(simple(e)) && (known.zhOccasion(simple(e)) || feastOf(e) || (before && !/[和与与、]|[春清端秋元腊除七重农阴历]|节|晨|晚|午|夜|带|用|大|英|中文|字/u.test(simple(e)))) ? e : null; }
   return size(s) <= NAME && wordsIn(s) <= 6 && /^[\p{L}\d][\p{L}\d'. -]*$/u.test(s) && !MORE.test(s) && !DOES.test(s) && !NOT_AN_EVENT.test(s) && !rx(DATE).test(s) && (known.occasion(tidy(text)) || known.occasion(s) || feastOf(s) || (before && !NOT_A_DAY_NAME.test(s))) ? s : null;
 }
 function targetOf(text, now) {
@@ -459,7 +463,9 @@ function targetOf(text, now) {
   if (!date && (m = match(s, rx(`^(.{1,60}?)(?:,? is on |,? on |, | is |: ?| \\(| |是|在|,|\\()(${DATE})\\)?$`)) ?? match(s, rx(`^(.{1,60}?)(?:是|在|,|:|\\()*(${ZH_DATE})\\)?$`)))) [, event, date] = m;
   else if (!date && (m = match(s, rx(`^(${DATE}|${ZH_DATE})(?:,? for |,? is |, ?|: ?| - | |的|是)?(.{1,60})$`)))) [, date, event] = m;
   if (!date) return null;
+  const said = simple(date).match(/\d{4}/)?.[0];
   const at = dateOf(date, now), name = eventOf(event, simple(s).indexOf(simple(event)) < simple(s).indexOf(simple(date)));
+  if (said && at && at.year !== Number(said) && !YEARLY.test(simple(name ?? ''))) return null;
   return at && name !== null && { event: name, at, yearly: yearly || YEARLY.test(simple(name)) || Boolean(feastOf(name)) };
 }
 const UNTIL = "(?:until|till|'?til|to|before|for)", LEFT = '(?: (?:there are|are there|are|it is|i have|we have|remaining|remain|left|to go|still)){0,3}';
@@ -568,7 +574,7 @@ const SET = '(?:(?:make|set|change|let|put|move|have)(?: it| that)?(?: to| be)? 
 const ADD = /^(?:and |also )*(?:add|include)(?: also)? (.+?)(?: to (?:it|(?:the|my) (?:daily )?(?:check|tick)?list|the (?:choices|names|options)))?(?:,? (?:too|as well))?$/i, DROP = /^(?:and |also )*(?:remove|delete|drop|leave out|take out|take off|without)(?: the| my)? (.+?)(?: from (?:it|(?:the|my) (?:daily )?(?:check|tick)?list|the (?:choices|names|options)))?$/i;
 const SWAP = /^(?:replace|swap) (.+?) (?:with|for|by) (.+)$|^change (.+?) (?:to|into) (.+)$/i, ZH_ADD = /^(?:再|也|还要|还)?(?:加上|加入|添加|增加|加)(?:一个|一项|个)?(.+?)$/u;
 const ZH_DROP = /^(?:去掉|删掉|删除|移除|去除|拿掉|不要)(.+?)了?$|^把(.+?)(?:去掉|删掉|删除|移除|拿掉)$/u, ZH_SWAP = /^把(.+?)(?:换成|改成|改为)(.+)$/u;
-const RENAME = /^(?:(?:re)?name it(?: to)?|rename (?:it|this|the app|this app)(?: to| as)?|call (?:it|this app)|change (?:the|its) name to|the name (?:should be|is)) "?([\p{L}\d][\p{L}\d' &-]{0,39})"?$/iu, ZH_RENAME = /^(?:把?(?:它的)?名字(?:改成|改为|换成|叫)|改名(?:为|叫|成)?|(?:把它)?改叫(?:它|做|作)?|叫它(?:做|作)?)"?([\p{L}\d ·-]{1,20})"?$/u;
+const RENAME = /^(?:(?:re)?name it(?: to)?|rename (?:it|this|the app|this app)(?: to| as)?|call (?:it|this app)|change (?:the|its) name to|the name (?:should be|is)) "?([\p{L}\d][\p{L}\d' &-]{0,39})"?$/iu, ZH_RENAME = /^(?:把?(?:它的)?名字(?:改成|改为|换成|叫)|改名(?:为|叫|成)|(?:把它)?改叫(?:它|做|作)?|叫它(?:做|作))"?([\p{L}\d ·-]{1,20})"?$/u;
 /** Which line is meant: the same words, or the only one that holds them. */
 function meant(list, text) {
   const s = simple(tidy(text).toLowerCase()), low = list.map((t) => simple(t.toLowerCase())), at = low.indexOf(s);
@@ -606,7 +612,8 @@ const CHANGES = {
   },
   rounds(f, s) {
     const zh = HAN.test(s), t = simple(s);
-    if (!(zh ? /改|换|设|变|每|加|减|多|少|不休息|不要休息|取消休息/u.test(t) : /^(?:make|set|change|let|put|move|have|add|do)\b|^(?:no|without) rest\b|\b(?:more|fewer|less) rounds?\b/i.test(s))) return null;
+    if (!(zh ? /改|换|设|变|每|加|减|多|少|不休息|不要休息|取消休息/u.test(t) : /^(?:make|set|change|let|put|move)\b|^(?:add|do) .*\brounds?\b|^(?:no|without) rest\b|\b(?:more|fewer|less) rounds?\b/i.test(s))) return null;
+    if (!zh && /^add (?:a|one|another) (?:more )?round$/i.test(s)) return goodRounds(f.rounds + 1) ? { rounds: f.rounds + 1 } : null;
     const more = zh ? t.match(rx(`^(?:再加|再来|加|多|少|减)(${ZN})${ZH_ROUND}$`)) : s.match(rx(`^(?:add |do )?(${NUM}) (?:(?:more|fewer|less) rounds?|rounds? (?:more|fewer|less))$`));
     if (more) { const by = (zh ? zhNumber : numberOf)(more[1]) * (/^[少减]|fewer|less/iu.test(t) ? -1 : 1); return goodRounds(f.rounds + by) ? { rounds: f.rounds + by } : null; }
     const rest = zh ? t.replace(/^(?:把|将)?(?:它)?(?:改成|改为|换成|变成|设为|改)?(?:每(?:一)?(?:组|轮|次)的?(?=休息|练|训练|运动))?/u, '') : s.replace(rx(`^${SET}(?:(?:the|a) (?=work|rest|break|pause))?`), '');
@@ -637,7 +644,7 @@ export function changedRecipe(was, said, lang = 'en', now = new Date(), { alread
   const called = s.match(RENAME) ?? match(s, ZH_RENAME);
   if (called) {
     const next = cut(HAN.test(called[1]) ? called[1] : title(tidy(called[1])), NAME);
-    if (/^(?:a day|quits|off|even|a night|when\b.*)$/i.test(called[1]) || wordsIn(next) > 5 || next === name) return null;
+    if (/^(?:a day|quits|off|even|a night|sick|in|out|up|back|later|now|soon|today|tonight|tomorrow|done|good|fine|that|this|it|again|here|over|first|last|wrong|right|whatever|anything|something|when\b.*)$/i.test(called[1]) || wordsIn(next) > 5 || next === name) return null;
     return recipe(was.kind, { ...was.fields, name: next });
   }
   const next = CHANGES[was.kind](was.fields, s, now);

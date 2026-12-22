@@ -85,7 +85,7 @@ export default {
     const then = shown?.state === 'building' && changeFor(text, { names, current: shown.id, open: true });
     if (then?.change && !await others()) return { do: 'then', id: shown.id, change: then.change };
     if (seen && maker.news(seen).state === 'ready' && names.some((a) => a.id === seen)) maker.look(seen);   // "... is ready." is on the display
-    const { id: current, open } = maker.current(), gone = deletes(text);
+    const { id: current, open } = shown?.state === 'building' ? { id: '', open: false } : maker.current(), gone = deletes(text);   // the app under the screen is not meant
     if (gone === 'app') return current ? { do: 'delete', id: current } : { do: 'which' };
     if (gone) return open && !await others() ? { do: 'delete', id: current } : null;
     const change = changeFor(text, { names, current, open }) ?? (open && maker.recipeChange?.(current, text) ? { id: current, change: text } : null);      // "goal 50"

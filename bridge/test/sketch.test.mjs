@@ -256,3 +256,8 @@ test('"what do you know about me?" names a waiting change also while another app
   const w = workshop([[HALF, whole()], [HEAD, whole()]]), { id } = w.maker.begin('a tea timer'); await w.writes(); w.maker.later(id, 'make it blue', 'en'); await w.next(); await w.settled(id);
   w.maker.begin('a book list'); await w.writes(); assert.match(builder.held({ maker: w.maker }).en, /being built[^]*a change you asked for/);
 });
+
+test('on the ready screen the change that waits stands where it covers nothing of the app', () => {
+  const first = { shapes: [{ text: 'Tea', at: [30, 22], size: 36 }] }, bar = readyPicture({ first, then: 'Then: bigger', bottom: 'b' }).shapes.find((s) => s.box);
+  assert.ok(bar.box[1] > 150, 'at the lower edge, under nothing'); assert.equal(readyPicture({ first: { shapes: [{ text: '0', at: [288, 120], size: 90 }] }, then: 't', bottom: 'b' }).shapes.find((s) => s.box).box[1], 0);
+});

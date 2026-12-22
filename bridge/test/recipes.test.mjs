@@ -52,7 +52,6 @@ test('other ways to say it, numbers in words, and names', () => {
     countdown to the trip to Rome on 2027-06-05 => countdown {"name":"Trip to Rome","year":2027,"yearly":false}
     my birthday is June 5, make me a countdown => countdown {"name":"Birthday","month":6,"day":5,"yearly":true}
     countdown to my birthday on 29 February => countdown {"year":2028,"month":2,"day":29}
-    countdown to my exam on June 5th 2025 => countdown {"year":2027,"month":6,"day":5}
     countdown to December 22 => countdown {"name":"December 22","year":2026}
     picks between "Tom", Anna-Lena and O'Neil => picker {"name":"Pick One","choices":["Tom","Anna-Lena","O'Neil"]}
     picks a dinner: soup or salad => picker {"name":"Pick a Dinner"}`, 'en');
@@ -221,4 +220,24 @@ test('a feast that is on another day in Taiwan or Hong Kong is not guessed', () 
     做一個應用程式，倒數兒童節還有幾天`, 'zh-Hant');
   gives(`聖誕節倒數 => countdown {"month":12,"day":25}
     10月10日國慶節倒數 => countdown {"month":10,"day":10}`, 'zh-Hant');
+});
+
+test('found by the review: none of these is made at once', () => {
+  nothing(`make me an app that counts down to the day after my birthday on May 3
+    a countdown to the day before my wedding on June 5
+    make me an app with 5 rounds of 90 seconds between sets
+    counts down to our wedding on June 5 2025
+    make me a countdown to December 21 2026, our party`, 'en');
+  nothing(`做一个应用，倒数到我生日前一天5月3日`, 'zh');
+});
+
+test('found by the review: these are ordinary sentences, and no change', () => {
+  const none = { count: ['改名字', '叫它停下', 'call it sick', 'call it in', 'name it later'], rounds: ['have a 15 minute break'] };
+  for (const [app, says] of Object.entries(none)) for (const say of says) assert.deepEqual([say, changedRecipe(APPS[app], say, 'en', NOW)], [say, null]);
+  assert.equal(changedRecipe(APPS.rounds, 'add a round', 'en', NOW).fields.rounds, APPS.rounds.fields.rounds + 1);
+});
+
+test('found by the review: the kind may be named before "app", and 记俯卧撑 is a count', () => {
+  for (const [say, kind] of [['make me a countdown app to June 5', 'countdown'], ['make me a picker app: pizza, sushi', 'picker'], ['make me an interval timer app, 8 rounds of 20 seconds work and 10 seconds rest', 'rounds'],
+    ['make me a checklist app: meditate, read, stretch', 'daily'], ['做一个倒计时应用，倒数到6月5日我的婚礼', 'countdown'], ['做一个打卡应用：喝水、背单词、跑步', 'daily'], ['给我做一个记俯卧撑的应用', 'count']]) assert.deepEqual([say, recipeFor(say, 'en', NOW)?.kind], [say, kind]);
 });

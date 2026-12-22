@@ -94,8 +94,8 @@ function freeOf(places, taken) {
   const at = places.find((p) => !taken.some((t) => meet(p, t)));
   return at ? { at, clear: [] } : { at: places[0], clear: [{ box: [places[0][0], places[0][1], places[0][2] - places[0][0], places[0][3] - places[0][1]], fill: 0 }] };
 }
-/** A change that was said, over the upper edge of whatever is shown. */
-const noteOn = (then) => [{ box: [0, 0, 576, 38], fill: 0 }, { path: [16, 38, 560, 38], line: 4, width: 2 }, { text: then, at: [16, 19], size: 22, room: 544 }];
+/** A change that was said, over one edge of whatever is shown: the upper one, or with low the lower one. */
+const noteOn = (then, low = false) => { const top = low ? FLOOR - 38 : 0, rule = low ? top : 38; return [{ box: [0, top, 576, 38], fill: 0 }, { path: [16, rule, 560, rule], line: 4, width: 2 }, { text: then, at: [16, top + 19], size: 22, room: 544 }]; };
 /** The sketch at its true size and place, dim, the newest shape brighter; a small ring with how far it is, and to which
  *  company the wish went. These two stand at the top, or in a lower corner when the sketch has something there. */
 export function sketchPicture({ shapes, last = -1, step, beat = 0, label, sent = '', then = '', bottom }) {
@@ -118,7 +118,11 @@ export const offerPicture = ({ title, wish, bottom }) => ({ bottom, shapes: [
   { text: wish, at: [28, 144], size: 27, light: 11, room: 520, lines: 3 },
 ] });
 /** The app that is ready: its own first picture out of the trial run, as it will look. */
-export const readyPicture = ({ first, then = '', bottom }) => ({ bottom, shapes: [...first.shapes, ...(then ? noteOn(then) : [])] });
+export const readyPicture = ({ first, then = '', bottom }) => {
+  // where nothing of the app stands, so that its title stays whole
+  const low = then && freeOf([[0, 0, 576, 40], [0, FLOOR - 40, 576, FLOOR]], placesOf(first.shapes)).at[1] > 0;
+  return { bottom, shapes: [...first.shapes, ...(then ? noteOn(then, low) : [])] };
+};
 
 export default {
   kind: 'builder',

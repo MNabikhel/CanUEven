@@ -130,3 +130,10 @@ test('"undo that" stays in an app made at once', async () => {
   const u = await page('ask-text', { text: 'undo that' }); assert.deepEqual([u.tool?.do, u.tool?.app.id], ['run', r.tool.app.id], u.reply); assert.match(u.reply, /as it was/);
   assert.equal(r.tool.said, 'counts my squats');
 });
+
+test('while another app is being made and on the display, nothing said changes or deletes the app under it', async () => {
+  const under = { current: () => ({ id: 'push', open: true }), names: () => [{ id: 'push', name: 'Push-Ups' }], recipeChange: () => ({}), jobs: () => [{ id: 'j', state: 'building', name: '', request: 'tea' }], job: () => null, answering: () => '', news: () => ({ state: 'building' }) };
+  const ctx = { maker: under, features: [], about: { kind: 'builder', id: 'j' } };
+  assert.equal(await builder.finds('goal 50', ctx), null);
+  assert.equal((await builder.finds('delete this app', ctx))?.do, 'which');
+});
