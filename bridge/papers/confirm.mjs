@@ -17,8 +17,8 @@ export async function confirmed(write, question, places, ms = CONFIRM_MS) {
   try {
     for (const place of places) {
       if (late.aborted) break;
-      // the sentence first and the question after it: put the other way round, a small model says NO to everything
-      const want = `Paper: ${place.name}\nSentence: ${place.key}\nQuestion: ${question}\nDoes the sentence answer the question? Answer YES or NO.`;
+      // the sentence first, the question after it and no name of the paper: put otherwise, a small model says NO to everything
+      const want = `Sentence: ${place.key}\nQuestion: ${question}\nDoes the sentence answer the question? Answer YES or NO.`;
       const said = Promise.resolve().then(() => write({ system: RULES, want, most: 400, asIs: true, unless: late })).catch(() => '');
       if (yes(await Promise.race([said, over]))) out.push(place);
     }

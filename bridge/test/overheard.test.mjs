@@ -69,7 +69,7 @@ test('captions-asked answers the question at once; captions-places has the sente
   assert.deepEqual(p, { places: [{ name: 'Office lease.pdf', page: 1, key: "Either party may end this lease by giving the other six months' written notice." }] });
   assert.deepEqual(ctx.asked, ['model']); assert.deepEqual(lines, []); assert.deepEqual(fs.readdirSync(ctx.dir), before);
   const [{ system, want, asIs }] = ctx.wrote;
-  assert.match(system, /YES or NO/); assert.ok(want.includes(ASKED) && want.includes(p.places[0].key) && want.includes('Office lease.pdf') && asIs, want);
+  assert.match(system, /YES or NO/); assert.ok(want.includes(ASKED) && want.indexOf(p.places[0].key) < want.indexOf(ASKED) && asIs, want);
 });
 test('nothing but a plain yes shows the sentence: no, a doubt, an essay, an error or silence leave the question alone', async (t) => {
   const ctx = withPapers(t, [paper('Office lease.pdf', LEASE)]), places = async (write) => (await post('captions-places', { ...ctx, write }, { words: ASKED })).places.length;
