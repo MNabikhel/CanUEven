@@ -132,7 +132,7 @@ test('an app with an ordinary word as its name is named only when the sentence s
 });
 test('a model\'s pick between two apps that would both take a change does not skip "which one?"', async () => {
   const ids = ['One', 'Two'].map((name) => store.save('', { name, stays: false, recipe: 'daily', hears: { en: ['I fed {text}'] } }, `app({ start(g) { g.show('x'); }, said(g, words) { g.save('n', words); g.show('noted'); } });`));
-  model = () => 'USE 1\ntext: the cat'; const r = await say('please jot down for my log that the cat was fed'); model = () => 'NONE';
+  model = () => 'USE 1\ntext: the cat'; const r = await say('I just think I fed the cat this morning, mark it'); model = () => 'NONE';
   assert.ok(asked.length); assert.match(r.reply, /Which one/); for (const id of ids) { assert.deepEqual(store.kept(id), {}); store.remove(id); }
 });
 test('the app on the display counts as named, but only when it really is open here', async () => {
@@ -140,4 +140,19 @@ test('the app on the display counts as named, but only when it really is open he
   await say('jot red', { about }); assert.deepEqual(store.kept(log), {});
   const { view } = await runner.open(log, { ctx: ctxOf('x') });
   assert.match((await say('jot red', { about })).reply, /noted jot red/); runner.close?.(view.id); store.remove(log);
+});
+
+test('taking something away waits for a tap, in an app that came with CanUEven too', async () => {
+  const { byApp, namedApps, usable } = await import('../assistant/apps.mjs'), id = store.save('', { name: 'Shelf', stays: false, recipe: 'daily', hears: { en: ['drop {text}'] } }, `app({ start(g) { g.show('x'); }, said(g) { g.save('l', ['a']); g.show('gone'); } });`);
+  store.keep(id, { l: ['a', 'b'] });
+  const ctx = ctxOf('drop b'), app = { ...usable(ctx, () => true).find((a) => a.id === id), included: true };
+  const [way] = await byApp('drop b', ctx, { may: () => true, app, named: namedApps(['open Shelf'], [app]) });
+  assert.equal((await way.go()).less, true); store.remove(id);
+});
+test('"what do I have about ...?" with a note that fits still looks in the apps', async () => {
+  const wide = assistant.planWide;
+  store.keep(pushups, { note: 'Rome trip: train at ten' });
+  assert.ok((await wide('What do I have about the Rome trip?', ctxOf('What do I have about the Rome trip?'))).steps.length);
+  const at = (name) => FEATURES.findIndex((f) => f.name === name && f.match?.name === 'planWide'); assert.ok(at('assistant') !== -1 && at('assistant') < FEATURES.findIndex((f) => f.name === 'kept'));
+  store.forgetKept(pushups); assert.equal(await wide('What do I have about the Rome trip?', ctxOf('What do I have about the Rome trip?')), null);
 });

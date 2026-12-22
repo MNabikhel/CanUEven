@@ -77,7 +77,7 @@ function step(app, { words, found }, ctx, runner, named) {
     const it = await runner.say(app.id, words, found, { lang: ctx.lang, hour12: ctx.hour12, ctx: lasting(ctx, ctx.lang), named });
     if (!it) return null;
     const text = it.said || it.view.picture?.words || it.view.lines.slice(0, -1).filter(Boolean).join('\n');
-    return { reply: text, looked: looked(ctx, app), ...(it.sealed || !it.changes ? {} : { less: it.less === true && !app.included, commit: () => it.commit(ctx), undo: () => it.undo(ctx) }) };
+    return { reply: text, looked: looked(ctx, app), ...(it.sealed || !it.changes ? {} : { less: it.less === true, commit: () => it.commit(ctx), undo: () => it.undo(ctx) }) };
   } };
 }
 const looked = (ctx, app) => { const { store } = glassApps(ctx); return store.allowed(app.id).looked || store.stays(app.id) || store.knowsWork(app.id); };

@@ -1,7 +1,9 @@
-// "Put milk on my list and give me ten minutes for the pasta": the assistant (bridge/assistant/) as two features.
+// "Put milk on my list and give me ten minutes for the pasta": the assistant (bridge/assistant/) as features.
+// (and a third, for a question that looks everywhere, before the notes.)
 // The first is asked early, and only takes a sentence with several orders in it when it surely understands each one.
 // The second is asked last, before the model: for what no feature for one order wanted.
-import { planEarly, planLate, run, undo, seen, forget } from '../assistant/index.mjs';
+import { planEarly, planWide, planLate, run, undo, seen, forget } from '../assistant/index.mjs';
+import { planNamed } from '../assistant/services.mjs';
 import { rows, setUse, setCloudApps } from '../assistant/allowed.mjs';
 import { words } from '../assistant/say.mjs';
 import { glassApps, lasting } from './glassapps.mjs';
@@ -14,7 +16,7 @@ export const several = {
   name: 'assistant', quiet: true, talks: true,                              // talks: talk.mjs does not ask it for half a sentence
   /** "Undo that" while a result is on the display means that result, and not the last change of an app's code. */
   onDisplay: (text, ctx) => ctx.about?.kind === 'did' && BACK.test(text.trim()),
-  match: (text, ctx) => (ctx.about?.kind === 'did' && BACK.test(text.trim()) ? { back: String(ctx.about.id ?? '') } : planEarly(text, ctx)),
+  match: async (text, ctx) => (ctx.about?.kind === 'did' && BACK.test(text.trim()) ? { back: String(ctx.about.id ?? '') } : await planEarly(text, ctx) ?? planNamed(text, ctx)),
   async run(plan, ctx) {
     if (plan.back === undefined) { const { reply, tool } = await run(plan, ctx); return { reply, ...(ctx.tools && tool ? { tool } : {}) }; }
     const { ok } = await undo(plan.back, lasting(ctx, ctx.lang)), say = words(ctx);
@@ -35,4 +37,5 @@ export const several = {
     },
   },
 };
+export const everywhere = { name: 'assistant', quiet: true, talks: true, match: planWide, run: several.run };
 export default { name: 'assistant', quiet: true, talks: true, match: planLate, run: several.run };

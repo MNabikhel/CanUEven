@@ -22,6 +22,7 @@ For whoever builds on it (the glasses, the chat on the computer, the screen Sett
 | Call | Answers |
 | --- | --- |
 | `await planEarly(text, ctx)` | a plan, or `null`. Only for several orders in one sentence, when each is surely understood. No model. Ask before the features for one order |
+| `await planWide(text, ctx)` | a plan for "what do I have about ...", or `null`. Looks everywhere at once. Ask before the notes |
 | `await planLate(text, ctx)` | a plan, or `null` for an ordinary question. Ask when no feature wants the sentence. May ask the model once (twice when its reply cannot be read) |
 | `await run(plan, ctx)` | `{ reply, tool, lines, next }` |
 | `await undo(id, ctx)` | `{ ok }`. Twice is once. `false`: too late, or an app kept something else since |
@@ -60,5 +61,6 @@ Anyone else who uses apps or services for a question asks `mayUse(ctx.folder)(id
 - **A service:** nothing. Its own words about itself never stand on the menu; it is meant when the person names it, or when a question looks everywhere.
 
 A way to do a part is `{ of: { id, kind, name, zh }, looks, about?, opens?, prepare?(), go() }`. `prepare` may ask the model about the person's words; `go` looks,
-or tries a change without effect, and answers `null` (not mine) or `{ reply?, material?, tool?, next?, commit?, undo?, less? }`.
-`material` is raw and goes to a model only; `less: true` takes something away and waits for a tap.
+or tries a change without effect, and answers `null` (not mine) or `{ reply?, material?, shown?, tool?, next?, commit?, undo?, less? }`.
+`material` is raw and goes to a model only, `shown` is the same for a person; `less: true` takes something away and waits for a tap, in every app.
+Also on a way: `ms` its own time limit (ours 90 s, others 20 s), `all` the services of one part that names several, `tells()` may the model that answers read what this service says.

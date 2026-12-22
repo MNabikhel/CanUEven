@@ -31,7 +31,7 @@ export async function ownThings(about, ctx, may) {
   for (const a of usable(ctx, may)) steps.push({ of: ofApp(a), looks: true, async go() {
     if (!store.keptSize(a.id) || await runner.hidden(a.id, ctx.encrypted)) return null;
     const got = textsIn(store.kept(a.id), words);
-    return got.length ? { reply: got.map((t) => `- ${t}`).join('\n'), looked: store.allowed(a.id).looked || store.stays(a.id) || store.knowsWork(a.id) } : null;
+    return got.length ? { reply: got.map((t) => `- ${t}`).join('\n') } : null;
   } });
   return steps;
 }

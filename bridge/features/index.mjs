@@ -76,7 +76,7 @@
 //   hears(pcm)        the words in a recording (16 kHz, 16-bit, mono), '' when there are none
 //   encrypted, cancel did the request come over an encrypted connection; the phone has gone away
 import builder from './builder.mjs';
-import assistant, { several } from './assistant.mjs';
+import assistant, { several, everywhere } from './assistant.mjs';
 import touch from './touch.mjs';
 import basics from './basics.mjs';
 import drawn from './drawn.mjs';
@@ -115,6 +115,7 @@ export const FEATURES = [
   interpreter,
   papers,                                  // before kept: "in my papers" names the papers
   connect,                                 // after sure: "what day is tomorrow" is worked out, "what do I have tomorrow" is looked up
+  everywhere,                              // before kept: "what do I have about ..." looks in more than the notes
   kept,                                    // after the others: a question about something kept is one only when nothing else wants it
   hears,                                   // after kept: only what none of the others wants goes to an app that listens for it
   lostReminder,                            // after kept, which has "remind me that ..."; before the AI, which would say that it is done

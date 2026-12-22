@@ -31,7 +31,7 @@ const namedBy = (text, ctx, may) => namedApps([text, ...ways(text).flat()], usab
 async function waysOf(part, ctx, may, before = {}, how = {}) {
   const c = { ...ctx, text: part }, opts = { may, named: how.named, words: how.words, onDisplay: at(ctx) };
   const named = before.app ? await byApp(part, c, { ...opts, app: before.app }) : [];
-  const own = named.length ? null : await byRule(part, c, may, how);
+  const own = named.length ? null : await byRule(part, c, may, { ...how, it: before.about });
   if (own?.opens) return [own];
   const app = named.length ? named : await byApp(part, c, opts), service = app.length ? null : await byService(part, c, may);
   // "add milk to my to-do list" is for the connected one; an app that listens for the whole sentence comes before a guess of ours
@@ -82,25 +82,28 @@ export async function planEarly(text, ctx) {
 /** Looks through everything for the same words, a few places at a time: a step for each place that has something. */
 async function lookEverywhere(about, ctx, may) {
   const all = [...await ownThings(about, ctx, may), ...await everywhere(about, ctx, may)], out = [];
-  for (const w of all) if (w.prepare) { try { await w.prepare(); } catch (e) { if (ctx.cancel?.aborted) throw e; w.off = true; } }
+  for (const w of all) if (w.prepare) { try { await w.prepare(); } catch (e) { if (ctx.cancel?.aborted) throw e; w.failed = e; } }
   const look = async (w) => {
-    if (w.off) return;
-    try { const r = await within(LOOK_MS, w.go(), ctx.cancel); if (r) out.push({ found: true, part: about, ways: [{ ...w, prepare: undefined, go: async () => r }] }); }
-    catch (e) { if (ctx.cancel?.aborted) throw e; if (e.code === 'late' || e.status) out.push({ part: about, ways: [{ ...w, prepare: undefined, go: async () => { throw e; } }] }); }
+    try { if (w.failed) throw w.failed; const r = await within(LOOK_MS, w.go(), ctx.cancel); if (r) out.push({ found: true, part: about, ways: [{ ...w, prepare: undefined, go: async () => r }] }); }
+    catch (e) { if (ctx.cancel?.aborted) throw e; out.push({ part: about, ways: [{ ...w, prepare: undefined, go: async () => { throw e; } }] }); }
   };
   for (let i = 0; i < all.length; i += 4) await Promise.all(all.slice(i, i + 4).map(look));
-  // a place that failed is named only beside something that was found
-  return out.some((s) => s.found) ? out.sort((a, b) => order(all, a) - order(all, b)) : [];
+  return out.sort((a, b) => order(all, a) - order(all, b));
 }
 const order = (all, s) => all.findIndex((w) => w.of.id === s.ways[0].of.id);
-/** What no feature for one order wanted: a question everywhere, a new way to say it, and at last the model's choice. */
+/** "What do I have about the Berlin trip?": looked for everywhere. Asked before the notes, which would answer it alone.
+ *  null when nothing but notes has it (kept.mjs shows those as they are), or nothing at all: a question like any other. */
+export async function planWide(text, ctx) {
+  const lang = ctx.zh ? 'zh' : 'en', wide = await fits(text, EVERYWHERE[lang], lang, ctx.script);
+  if (!wide) return null;
+  const about = wide.values.text, steps = await lookEverywhere(about, ctx, mayUse(ctx.folder)), all = /everywhere|everything|到处|到處|所有|全部/iu.test(text);
+  if (steps.some((s) => s.found && (all || s.ways[0].of.id !== 'own:notes'))) return { text, steps: Object.assign(steps, { wording: true }) };
+  if (!all) return null;
+  return steps.length ? { text, steps, nothing: about } : { text, nothing: about };
+}
+/** What no feature for one order wanted: a new way to say it, and at last the model's choice. */
 export async function planLate(text, ctx) {
-  const may = mayUse(ctx.folder), lang = ctx.zh ? 'zh' : 'en', wide = await fits(text, EVERYWHERE[lang], lang, ctx.script);
-  if (wide) {
-    const about = wide.values.text, found = await lookEverywhere(about, ctx, may);
-    if (found.length) return { text, steps: Object.assign(found, { wording: true }) };
-    return /everywhere|到处|到處|所有|全部/iu.test(text) ? { text, nothing: about } : null;     // nothing of the person's own: a question like any other
-  }
+  const may = mayUse(ctx.folder);
   const named = namedBy(text, ctx, may), one = await together([text], ctx, may, named, { whole: true });
   if (one) return { text, steps: one };
   const menu = await likely(text, [...ownDeeds().filter((d) => may(d.of.id)), ...appDeeds(ctx, may, named), ...serviceDeeds(ctx, may)]);
@@ -126,14 +129,15 @@ export async function run(plan, ctx) {
   const say = words(ctx);
   if (plan.again) return { ...plan.again, reply: `${say.already}\n${plan.again.reply}` };
   if (plan.unclear) return { reply: say.unclear, lines: [], next: [] };
-  if (plan.nothing) return { reply: say.everywhere(plan.nothing), lines: [], next: [] };
+  if (plan.nothing && !plan.steps) return { reply: say.everywhere(plan.nothing), lines: [], next: [] };
   Object.assign(plan.steps, { question: plan.text });
   const got = await carryOut(plan.steps, ctx), id = crypto.randomBytes(8).toString('hex');
+  if (plan.nothing) got.lines.push({ from: '', text: say.everywhere(plan.nothing), no: true });       // under the places that could not be looked in
   if (got.undos.length) { for (const [k, v] of done) if (v.until < Date.now()) done.delete(k); done.set(id, { undos: got.undos, until: Date.now() + UNDO_MS, undone: null }); }
-  const lines = await Promise.all((got.words ? [{ from: '', text: got.words }, ...got.lines.filter((l) => l.of?.id === 'own:notes')] : got.lines).map(async (l) => ({ from: l.from, text: await ctx.script(l.text), ...(l.no ? { no: true } : {}) })));
-  const reply = lines.map((l) => (l.from ? `${l.from}: ${l.text}` : l.text)).join('\n') || (got.open ? '' : say.tap);
+  const lines = await Promise.all(got.lines.map(async (l) => ({ from: l.from, text: await ctx.script(l.text), ...(l.no ? { no: true } : {}) })));
+  const reply = lines.map((l) => (l.from ? `${l.from}: ${l.text}` : l.text)).join('\n');
   const only = !lines.length && !got.also.length && got.next.length + Boolean(got.open) === 1 ? got.next[0] ?? got.open : null;
-  const result = { reply: reply || got.open?.app?.name || say.tap, lines, next: got.next, tool: only ?? { kind: 'did', id, lines, also: got.also, next: got.next, open: got.open, undo: got.undos.length > 0 || got.also.length > 0 } };
+  const result = { reply: reply || (got.next.length || !got.open ? say.tap : got.opened || got.open.app?.name || ''), lines, next: got.next, tool: only ?? { kind: 'did', id, lines, also: got.also, next: got.next, open: got.open, undo: got.undos.length > 0 || got.also.length > 0 } };
   if (got.undos.length && ctx.tools) last = { text: plan.text, until: Date.now() + AGAIN_MS, result, seen: false };
   return result;
 }
