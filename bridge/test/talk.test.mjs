@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { nextTime } from '../features/hours.mjs';
 import { clockAnswer, timerRequest } from '../features/timers.mjs';
+import { loosen } from '../talk/words.mjs';
 import { wishFor, needsInternet, answerKind } from '../builder/wish.mjs';
 
 test('"at three", said in the evening, is never taken for the middle of the night without a word', () => {
@@ -44,4 +45,8 @@ test('several timers of one length, a thousands comma, and names without "an"', 
   assert.deepEqual(of('set a two eggs timer for 5 minutes'), [[300, 'two eggs']]);
   assert.deepEqual(of('Set a timer for 1,200 seconds'), [[1200, '']]); assert.deepEqual(of('Set a timer for 1,440 minutes.'), [[86400, '']]); assert.deepEqual(of('set a timer for 2,5 minutes'), [[150, '']]);
   assert.deepEqual(of('set a pasta timer for 8 minutes and an egg timer for 6 minutes'), [[480, 'pasta'], [360, 'egg']]);
+});
+
+test('what is taken off the front of a sentence never turns it into its opposite', () => {
+  for (const t of ['能不能简单一点', '你能不能讲简单点']) assert.doesNotMatch(loosen(t).s, /^不能/, t);
 });
