@@ -1,7 +1,7 @@
 # Apps on your glasses
 
-CanUEven comes with 15 small apps, and the AI can build more. An app draws its own screens:
-a ring that empties, a tree that grows, one large number.
+CanUEven comes with 19 small apps, most of them for work and your day, and the AI can build more. An app draws
+its own screens: your week as columns, a ring that empties, one large number.
 
 - [Using an app](#using-an-app)
 - [The 19 apps that are included](#the-19-apps-that-are-included)
@@ -14,9 +14,9 @@ a ring that empties, a tree that grows, one large number.
 
 | To | Do this |
 | --- | --- |
-| Open one | Say "open" and its name: "open Look Up" |
+| Open one | Say "open" and its name: "open Time Plan" (打开两小时计划) |
 | See them all | Say "show my apps", swipe to one and tap |
-| Close it | Double tap |
+| Close it | Double tap. Is an answer or Help in front of it? Then the first double tap brings the app back |
 | Delete your own | Say "delete" and its name, then tap; or use **Delete** on the screen **Apps** |
 | Try it without glasses | On the computer, open **Apps** and press **Try it** |
 | Put an included one out of sight | **Put away** on the screen **Apps**. A button there brings them all back |
@@ -34,8 +34,8 @@ my apps".
 
 | App | What it does |
 | --- | --- |
-| **Time Plan** | Say what you want to do. Your next two hours become blocks, with the time left in each. |
-| **Work Time** | Counts how long you work on each project today, and shows it as bars. |
+| **Time Plan** | Say "email 20 minutes, then a walk, then write the report". Your next two hours become blocks, with the time left in each. |
+| **Work Time** | Counts how long you work on each project today, and shows it as bars. A tap starts and stops. |
 | **My Week** | The next seven days as columns. The busier the day, the higher. A tap shows what is on it. |
 | **Day Board** | Your to-dos as cards. Swipe up for now, down for later, tap for not today. Then you see only the one for now. No list connected? Say your tasks with "next" between them. |
 | **Focus Tree** | Choose 15, 25, 45 or 60 minutes. A tree grows while you work, also while the app is closed, and joins your forest of the week. |
@@ -70,7 +70,8 @@ my apps".
 | **Look Up** | The planets, stars and constellations over your city tonight, and where to look. It cannot see clouds. |
 
 Next Meeting, Meeting Pilot and My Week use your calendar, Day Board and Promises your to-do list, if you
-connected one and say yes on the glasses. Next Meeting shows made-up meetings marked SAMPLE until
+connected one and say yes on the glasses. What the ones for work keep, and for how long, is in
+[security.md](security.md#what-the-apps-for-work-keep). Next Meeting shows made-up meetings marked SAMPLE until
 then. See [connect.md](connect.md). Eighteen of the 19 never ask the AI: what you
 say becomes text, and the app's own code does the rest. Only **Three Cards** has the AI write its
 short story. It sends the three cards and their texts, nothing you said. With a cloud service chosen for
@@ -103,8 +104,8 @@ Before you get an app, CanUEven tries it out with made-up data and has the model
 fails. That cannot tell whether the app is pleasant or its facts are right. Check those yourself.
 
 **Some wishes cannot be met.** The glasses have no camera. An app has no internet, so no live
-weather, news or prices, and it draws about once a second. A wish that needs them is refused at once, and the
-glasses say why. If the model is too small for an app, they say so too. Fast games
+weather, scores or prices, and it draws about once a second. A wish that needs them is refused at once, and the
+glasses say why, unless you connected something that might know. If the model is too small for an app, they say so too. Fast games
 are built as [pages on the computer](#pages-on-the-computer).
 
 ## Which AI should build it?

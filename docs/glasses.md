@@ -127,7 +127,7 @@ with no advice. Cards are kept only if you choose **Keep these cards**; "practis
 then brings each one back on the day it is due.
 
 **A quiz** starts with its first question as soon as that one is written. The others are written while
-you answer. With a cloud service they come all at once.
+you answer, and no longer when you close it. With a cloud service they come all at once.
 
 **Sums.** Answers end with "(worked out)". Cups and gallons are American ones unless it says
 otherwise. It knows no exchange rates.
@@ -152,9 +152,9 @@ It is on the computer only. The phone cannot open it.
 
 | Part | What it is for |
 | --- | --- |
+| My papers | Add papers and try a question |
 | What you asked it to keep | Switch it on, search, change and delete |
-| My words | Names and words the glasses should hear correctly. Helps most in English and with **Hears better** |
 | Talks | Points or a script for speaking without notes |
 | Send to glasses | Paste any text; it opens on the glasses as pages. It is not saved |
 | My flash cards | See, write and delete cards |
-| My papers | Add papers and try a question |
+| My words | Names and words the glasses should hear correctly. Helps most in English and with **Hears better** |

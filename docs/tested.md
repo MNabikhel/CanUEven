@@ -14,7 +14,7 @@ questions or for building; a real account at any connected service; LM Studio's 
 hand on a Mac or a Windows PC; a Microsoft sign-in; a real Tailscale network; other people's voices around
 real glasses. No native speaker has read the Mandarin screens or the interpreter's other languages.
 
-**The checks.** `npm test` in `bridge` runs about 1,300 of them, with stand-ins for LM Studio, the cloud
+**The checks.** `npm test` in `bridge` runs about 1,470 of them, with stand-ins for LM Studio, the cloud
 services, GitHub, Work IQ, the Even app, the connected services and the window program. For most faults
 that were found, a check was shown to fail before the fix and to pass after it. GitHub runs them on Linux,
 Windows and a Mac for every proposed change; a few are left out on Windows, and the report of a run says why.
@@ -33,19 +33,19 @@ computer voice is not understood at all, so most Mandarin screens were tried by 
 | Timers, steps, focus, breathing | Simulator with a small real model. Corrected timers, commands with a step on the display and steps out of your own papers: stand-ins only | Small models' steps are often partly wrong |
 | Interpreter | Simulator with Qwen2.5 1.5B; hearing measured with 15 recordings each in nine languages | Two real people; larger models. "Are you allergic to any medicine?" once came out as "Yes, it is an antibiotic" |
 | Captions, listening along | Simulator with a recorded meeting of four people. Half of the words came within 2 seconds of being said. 20 to 39 of 100 words were wrong | A real cafe; what 30 minutes do to the battery |
-| Talks | Six minutes of a person reading aloud: the place in the script was off by 8 words at worst | A room with people; more than a minute in the simulator |
+| Talks | Six minutes of a person reading aloud: the place in the script was off by 8 words at worst. A minute of Mandarin: by 11 characters at worst | A room with people; more than a minute in the simulator |
 | Practice, decisions, cards, quiz | Simulator with Qwen2.5 1.5B; Chromium | A larger model. Small ones write wrong cards and quiz answers |
 | Remember that | Simulator; Chromium | Real Mandarin speech |
 | Papers | 117 PDF and Word files made by six programs; 54 files made to cause trouble. Of 30 questions with an answer in the papers, 26 were right at once, 3 found nothing, 1 was wrong. 10 without an answer: nothing was shown | Files saved by Microsoft Word |
 | Pictures | A real small model that sees (Gemma 4 E2B); Chromium; simulator. It misread dates in a Chinese notice, and got an allergy question on a menu wrong when "nuts" was misheard. "Tell me more" about a picture: stand-ins only | Whether Even's app opens the phone's camera |
 | Large characters, bars, clock | Simulator; four small real models | How fast pictures reach real glasses |
 | Hears better | Recordings of people: see the table below. The real model ran on Linux | Cantonese, Japanese, Korean; the model on Windows or a Mac; a slow computer |
-| The 19 included apps | Own checks, thousands of random touches, the real locked box, painted pictures. The first seven by voice in the simulator. Look Up was compared with an astronomy program at 2,000 moments | The other twelve in the simulator, except Spin It, which was opened there by typing. A real night sky; a dinner in real time |
+| The 19 included apps | Own checks, thousands of random touches, the real locked box, painted pictures. The first seven by voice in the simulator. Look Up was compared with an astronomy program at 2,000 moments | The other twelve in the simulator, except Spin It and My Week, which were opened there by typing. A real night sky; a dinner in real time |
 | Building apps | Helper AIs in the place of a paid model: they got what it would get, one attempt each. In the last round of 12 new wishes, all 12 passed the check. A real 7B model: 3 of 8 simple wishes, before the drawn screens | Real cost and waiting time. Whether an app is pleasant or its facts are right is not something a check can tell |
 | The locked box | Checks by its author: endless loops, too much memory, floods of messages, names an app must not see | Nobody has tried to break out on purpose. Have somebody else do that before apps from strangers are allowed |
 | Connectors | Stand-ins for the services and the sign-in, services that lie included; the made-up calendar in the simulator | Every real service. How well a small real model picks the right look-up |
 | Changing the model or Work IQ with a tool open, forgetting, the encrypted-only tick, a speech server on the internet | Stand-ins for the AI, the speech server and the services. The box that says where words go was also seen in Chromium | A real cloud service or speech server |
-| Drawn screens: the first screen, lists, steps, a quiz, Help in groups, the list of apps | Painted from the glasses' drawing code and looked at; a stand-in for the Even app; an earlier version in the simulator with a made-up model | The version as it is now in the simulator; how fast such pictures reach real glasses |
+| Drawn screens: the first screen, lists, steps, a quiz, Help in groups, the list of apps | Painted from the glasses' drawing code and looked at; a stand-in for the Even app; an earlier version in the simulator with a made-up model | The version as it is now in the simulator, except one app and its question for a yes; how fast such pictures reach real glasses |
 | The Chinese words | Checks for left-out words, and for one word for each touch | Nobody who grew up with Chinese has read them |
 | Screens on the computer and the phone | Chromium on Linux, light and dark, wide and narrow, with the keyboard | Safari, Firefox, a real phone, a screen reader |
 | Start files | On Linux, and by a program on GitHub's Windows machine and Mac: first start, second start, an update | Double-clicking them on a person's own Mac or PC |
@@ -60,6 +60,15 @@ same 40 recordings of people for each line:
 | English, calls to a bank | 16% | 14% |
 | Mandarin, read aloud | 16% | 4.5% |
 | The same with noise | 67% | 5.6% |
+
+Two other models, Moonshine base and Moonshine streaming small, hear only English. They made more mistakes
+than "Hears better" (41% and 35% on the first line), so one model does both languages.
+
+**My words, measured** with the standard model, which is told the names before it listens. In 31 English
+commands with one of the names in them, mistakes fell from 41% to 33%; in 28 without, they went from 39%
+to 40%. In 45 Mandarin sentences they rose from 15.6% to 17.1%. So it is told them for English only. Other
+languages were not measured. With "Hears better", 220 recordings: 12 names were put right, none was put
+in wrongly; with a computer voice that happened once.
 
 **The pictures in these guides** were made on December 22, 2026. The app pictures are painted from the apps' own
 drawing code, with made-up names, dates and meetings. The screens are from Chromium with a stand-in for the

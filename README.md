@@ -3,7 +3,7 @@
 **Ask your glasses anything, and tell them which app you want.** CanUEven gives **Even Realities
 G2** glasses an AI that runs on **your own computer**, in LM Studio.
 
-![Six of the apps on the glasses: Friend Sky, Focus Tree, Look Up, Spin It, Next Meeting and Ready Together. Simulated pictures with made-up names](docs/glasses-apps.png)
+![Six of the apps on the glasses: Time Plan, My Week, Work Time, Speaking Time, Next Meeting and Focus Tree. Simulated pictures with made-up names](docs/glasses-apps.png)
 
 - **Ask anything by voice**, in English or Mandarin. Tap, speak, tap again. The answer appears in
   front of your eyes. There are also timers, an interpreter, captions, steps to follow and
@@ -424,8 +424,8 @@ question is in. The answer comes back in the language of the question.
   that, your voice goes to your computer as you speak, not only when you send. Its licence
   says "for reference and learning purposes only": read it before you use it for work.
 - Add names that are misheard under **My words** on the screen **My things**.
-- The screens on the computer are in English. The glasses answer Mandarin in Chinese, and **What
-  to say** shows its examples in both. No native speaker has read the Chinese texts yet.
+- The glasses answer Mandarin in Chinese. **Apps**, **What to say** and the page on the phone can be
+  read in Chinese too; the other screens are in English. No native speaker has read the Chinese texts yet.
 - The quality of Chinese answers depends on the model in LM Studio. Qwen models handle
   Chinese well.
 - Speech is turned into text on the computer, also when a cloud model is in use. Only a speech
@@ -618,22 +618,22 @@ Earlier versions have no **Updates** box, so the move to 0.4.0 is done by hand, 
 
 | Screen | What it is for |
 | --- | --- |
-| **Home** | What is running, the first steps, and the code for the phone. If something is missing it says what, with a button where one helps. |
+| **Home** | A field to say which app you want, what is running, the first steps, and the code for the phone. If something is missing it says what, with a button where one helps. |
 | **What to say** | Sentences the glasses understand, in English or Mandarin, in seven groups. **Try** shows what happens. |
 | **Try it** | Answers a typed question and shows what the glasses would show, tools and apps too. It also opens Even's simulator: virtual glasses in a window that listen through the computer's microphone. |
-| **Apps** | Your apps, building new ones, and the model that builds |
+| **Apps** | Building new apps, all your apps with pictures, and the model that builds |
 | **My things** | What you asked it to keep, your papers, talks, flash cards, names it should hear correctly, and text to send to the glasses |
 | **Connectors** | Your calendar, to-dos, notes and home |
 | **Settings** | See below |
 
 | Try it | Even's simulator |
 | --- | --- |
-| ![The Try it screen with a question and its answer](docs/app-try.png) | ![The simulator: the phone page on the left, the glasses display with the app Spin It on the right](docs/simulator.png) |
+| ![The Try it screen with a question and its answer](docs/app-try.png) | ![The simulator: the phone page on the left, the glasses display with the app My Week on the right](docs/simulator.png) |
 
-*Both with a stand-in for the AI model.*
+*Both with a stand-in for the AI model, and a made-up calendar.*
 
-**Apps**, **What to say** and the page on the phone can be read in English or in Chinese, Simplified or
-Traditional. The other screens are in English.
+On **Apps** and **What to say**, the buttons **English** and **中文** choose the language. Chinese is
+Simplified or Traditional, as your browser asks.
 
 **Settings** changes things while the app runs. Only **Where CanUEven opens** waits for the
 next start.
@@ -732,7 +732,7 @@ Don't share them.
 | --- | --- | --- |
 | `bridge/.env` | Your settings, and the API keys or tokens you added | By hand: Settings can replace a key, not remove it. Delete its line in the file, or the whole file to start afresh |
 | `bridge/.bridge-token` | The secret key that is part of the code the phone scans | Delete the file; the next start makes a new one |
-| `bridge/apps/` | Apps and pages the AI built, with the words you asked for them in and up to ten earlier versions. Also what each app has kept, the included ones too, what each may look at, and which included ones you put away | Apps |
+| `bridge/apps/` | Apps and pages the AI built, with the words you asked for them in and up to ten earlier versions. Also [what each app has kept](docs/security.md#what-the-apps-for-work-keep), the included ones too, what each may look at, and which included ones you put away | Apps |
 | `bridge/kept/remembered.json` | What you asked it to remember | My things |
 | `bridge/kept/papers/` | The text of the papers you added, not the files themselves | My things |
 | `bridge/kept/talks/` | Your talks | My things |
@@ -866,7 +866,7 @@ In short. The details, with dates and figures, are in [docs/tested.md](docs/test
 | The start files and an update | For real, by a program, on GitHub's Windows machine and Mac. Nobody has double-clicked them there. |
 | LM Studio | Its real server on Linux with small models, for version 0.5.0. Newer tools were tried with small models in another program, or with stand-ins. |
 | The screens on the computer, the page on the phone | Chromium on Linux, wide and narrow |
-| The 19 included apps | Their own checks, random touches, and painted pictures. The first seven were also used by voice in the simulator. |
+| The 19 included apps | Their own checks, random touches, and painted pictures. The first seven were also used by voice in the simulator, and Spin It and My Week opened there. |
 | Building apps | Helper AIs in the place of a paid model, given exactly what it would get. A real 7B model made 3 of 8 simple apps right the first time. |
 | Connectors | Stand-ins, and the made-up calendar |
 

@@ -137,7 +137,7 @@ cloud services, Microsoft's program and connected services.
 | `kept/papers/` | The text of papers you added, not the files | You add one on My things | My things |
 | `kept/my-words.txt` | Names and words it should hear correctly | You press Add on My things | My things |
 | `kept/connectors.json` | Addresses, keys and sign-ins of connected services | You connect a service | Connectors, **Disconnect** |
-| `apps/` | Apps, the words you asked for them in, and earlier versions. Also what an app keeps, which can include things from your calendar | You ask for an app, or use one | Apps |
+| `apps/` | Apps, the words you asked for them in, and earlier versions. Also [what an app keeps](#what-the-apps-for-work-keep), which can include things from your calendar | You ask for an app, or use one | Apps |
 | `.env` | Your settings and the cloud services' keys | You save Settings | By hand |
 | `.bridge-token` | The bridge key | The first start | By hand; the next start makes a new one |
 
@@ -303,6 +303,22 @@ else. The box is made so that:
   the box: endless loops, too much memory, floods of calls, and names an app must not see. An
   attack by somebody else has not been done. So use the apps that come with CanUEven and those
   you had built yourself, and none from strangers.
+
+### What the apps for work keep
+
+Everything an app keeps is in `bridge/apps/`, on this computer. These four are about your work and can hold
+names. The other apps keep what you told them too.
+
+| App | What it keeps | How long |
+| --- | --- | --- |
+| Time Plan | The things you said you want to do, with their times | The plan you are on and the last one, until a newer plan takes its place |
+| Work Time | Your projects, and how long you worked on each, day by day | The times for four weeks. A project stays until you take it off and its times are gone |
+| Speaking Time | The first names of your last meeting, and who talked how long | The names for 15 days. The times until you finish the meeting |
+| My Week | Nothing. It looks in your calendar each time | |
+
+An app deletes what is too old when you next open it. A meeting you did not finish is deleted then too,
+if it is more than two hours old. To delete everything at once, press **Delete what it kept** on the
+screen Apps.
 
 ### Apps that open on the computer
 
