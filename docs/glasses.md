@@ -19,15 +19,23 @@ notes: [connect.md](connect.md).
 
 | Touch | What it does |
 | --- | --- |
-| Tap | Starts listening. Tap again to send. While an answer is being written, a tap stops it. Inside a tool or an app, the bottom line says what a tap does. |
+| Tap | Talk. Tap again to send. While an answer is being written, a tap stops it. Inside a tool or an app, the bottom line says what a tap does. |
 | Hold | Listens for as long as you hold; let go to send. In a practice, a decision and the interpreter, holding speaks there. |
-| Swipe down | The next page of an answer, or the next thing in a tool. On the last page of an answer: tell me more. |
+| Swipe down | On the first screen: opens the first line shown there, such as a running timer. When there is none, your apps. In an answer: the next page, and on the last one, tell me more. In a tool: the next thing. |
 | Swipe up | The page before. When something else covers your last answer: back to that answer. |
-| Double tap | One step back. It cancels a recording or an answer, goes from a sentence in Help back to its group, and closes a tool or an app. Only from the first screen does it leave CanUEven; the glasses ask first. |
+| Double tap | One step back. It cancels a recording or an answer, goes from a sentence in Help back to its group, and closes a tool or an app. In a practice and a decision it first ends only what is being said. Only from the first screen does it leave CanUEven; the glasses ask first. |
 | Tap, then hold | Even's own menu. What is in it depends on what is open. In an app: close it, or see your apps. On an answer: **Shorter**, **Explain simply**, **In Mandarin**, **That's not what I said**, **New conversation** and **Help**. |
 
-**Ask "What can you do?"** and Help shows up to seven groups. Swipe to one and tap. A tap on a sentence
-asks it, or explains it if you have to put in words of your own. What is switched off or not
+The bottom line names the touches that work at that moment, and no others. At the top of the
+first screen are the time, and up to two lines about what is still going on: a timer, a focus
+session, a paused talk, steps you left halfway.
+
+**While the microphone is on, the display shows a microphone and "Listening"**, the same in a
+question, a practice, a decision and the interpreter.
+
+**Ask "What can you do?"** and Help shows up to seven groups. Swipe to one and tap. A tap on a
+sentence asks it. A sentence that ends in "..." is yours to finish: a tap starts listening and shows
+how it begins, with an example. Say the whole sentence, or only the rest. What is switched off or not
 connected is left out.
 
 The first screen, listening, lists, steps, a quiz, Help and your apps are drawn as pictures. Where the

@@ -179,7 +179,7 @@ test('steps: left halfway they are mentioned, asked for again, and gone to by nu
   const g = setUp();
   g.tools.take({ kind: 'steps', do: 'show', lang: 'en' }); assert.match(g.screen, /There are no steps yet/);
   g.tools.take(PANCAKES); g.tools.down(); g.tools.down(); g.tools.close();
-  assert.match(g.tools.note, /^Down: back to step 2 \(Pancakes\)/);
+  assert.match(g.tools.note, /^Pancakes: step 2$/);
   g.tools.take({ kind: 'steps', do: 'show', lang: 'en' }); assert.match(g.screen, /^2 of 3/);
   g.tools.take({ kind: 'steps', do: 'go', to: 'last', lang: 'en' }); assert.match(g.screen, /^3 of 3/);
   g.tools.take({ kind: 'steps', do: 'go', to: 9, lang: 'en' }); assert.match(g.screen, /There is no step 9/);

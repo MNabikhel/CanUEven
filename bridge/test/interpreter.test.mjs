@@ -207,7 +207,7 @@ const conversation = {
 
 test('tap, they speak, tap: their words are on the glasses, and the microphone is on only in between', async () => {
   const g = setUp(conversation);
-  g.tools.take(start); assert.match(g.screen, /Spanish > English[\s\S]*Tap, let one of you speak/); assert.equal(g.mic, false); assert.match(g.sheet.text, /^Esta/);
+  g.tools.take(start); assert.match(g.screen, /Spanish and English\nTap, then one of you speaks/); assert.equal(g.mic, false); assert.match(g.sheet.text, /^Esta/);
   g.tools.tap(); await settle(); assert.match(g.screen, /Listening/); assert.equal(g.mic, true); assert.equal(g.sheet.text, 'Escuchando'); assert.equal(g.sheet.on, true);
   g.onSound(new Uint8Array(3200), 'other'); g.tools.tap(); assert.equal(g.mic, false); await settle(); await settle();
   assert.match(g.posts[0][0], /turn=them&role=other/); assert.equal(g.posts[0][1].length, 3200);
@@ -232,7 +232,7 @@ test('with a cloud service the wearer is asked first, each time, and a no leaves
   const g = setUp(conversation), cloud = { ...start, online: 'OpenAI' };
   g.tools.take(cloud); assert.match(g.screen, /sent to\nOpenAI over the internet/); assert.match(g.sheet.text, /En línea/);
   g.tools.typed('Hello'); assert.equal(g.posts.length, 0);
-  g.tools.tap(); assert.match(g.screen, /Tap, let one/); await g.speak(); assert.equal(g.posts[1][1].yes, 'OpenAI');
+  g.tools.tap(); assert.match(g.screen, /Tap, then one/); await g.speak(); assert.equal(g.posts[1][1].yes, 'OpenAI');
   g.tools.take(cloud); assert.match(g.screen, /sent to/); g.tools.close(); assert.equal(g.tools.open, ''); assert.equal(g.sheet, null);
   // switched to a cloud service in Settings meanwhile: the computer asks, and the turn is not lost
   let on = false; const h = setUp({ ...conversation, 'interpret-say': (n, b) => (on && !b.yes ? { online: 'OpenAI' } : conversation['interpret-say'](n, b)) });
@@ -260,7 +260,7 @@ test('a translation that arrives while a timer rings is on the phone, and the la
   let release; const g = setUp({ ...conversation, 'interpret-say': () => new Promise((r) => { release = () => r({ text: 'Hola', parts: [] }); }) });
   g.tools.take({ kind: 'timer', do: 'start', seconds: 3, lang: 'en' }); g.tools.take(start); g.tools.typed('Hello'); await settle(); g.pass(4); assert.match(g.screen, /Time's up/);
   release(); await settle(); assert.equal(g.sheet.text, 'Hola'); assert.match(g.screen, /Time's up/); g.tools.tap(); assert.match(g.screen, /Hola/); release(); await settle();
-  g.pass(590); assert.match(g.screen, /Hola/); g.pass(15); assert.match(g.screen, /Tap, let one/); assert.match(g.sheet.text, /^Esta/);
+  g.pass(590); assert.match(g.screen, /Hola/); g.pass(15); assert.match(g.screen, /Tap, then one/); assert.match(g.sheet.text, /^Esta/);
 });
 test('an answer that comes after the interpreter was closed changes nothing', async () => {
   let release; const g = setUp({ ...conversation, 'interpret-hear': () => new Promise((r) => { release = () => r({ heard: 'x', side: 'them' }); }) });
@@ -269,7 +269,7 @@ test('an answer that comes after the interpreter was closed changes nothing', as
 });
 test('a language can be chosen on the glasses, and one sentence leads to hearing the answer', async () => {
   const g = setUp(conversation), french = { ...spanish, code: 'fr', name: 'French' };
-  g.tools.take({ kind: 'interpreter', do: 'choose', mine: 'en', languages: [spanish, french], lang: 'en' }); g.tools.down(); assert.match(g.screen, /> French/); g.tools.tap(); assert.match(g.screen, /French > English/);
+  g.tools.take({ kind: 'interpreter', do: 'choose', mine: 'en', languages: [spanish, french], lang: 'en' }); g.tools.down(); assert.match(g.screen, /> French/); g.tools.tap(); assert.match(g.screen, /French and English/);
   g.tools.take({ ...start, do: 'phrase', asked: 'Where is the station?', text: '¿Dónde está la estación?', parts: [] }); await settle();
   assert.match(g.screen, /¿Dónde[\s\S]*Means: Where[\s\S]*Tap: hear an answer/); await g.speak(); assert.match(g.screen, /Spanish > English[\s\S]*Where is the station/);
 });
