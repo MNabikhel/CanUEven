@@ -169,6 +169,11 @@ function understand(text, now) {
 
 // ---- the screens
 const keep = (g) => g.save('things', things);
+/** What was kept, as far as it can be read: a damaged time is left out, and so is a thing without a name or any time. */
+const sound = (list) => (Array.isArray(list) ? list : []).flatMap((t) => {
+  const times = (Array.isArray(t?.times) ? t.times : []).filter((x) => typeof x === 'number' && x > 0 && x < 8e15).sort((a, b) => b - a);
+  return typeof t?.name === 'string' && t.name.trim() && times.length ? [{ ...t, times }] : [];
+});
 const rows = () => [...things.map((t) => t.name), ...(view === 'remove' ? [w.stop] : [w.fresh, w.remove])];
 const T = (text, x, y, size = 22, more = {}) => ({ text: String(text), at: [x, y], size, ...more });
 /** The picture, and the same screen in words: for a screen reader, and for glasses that take no pictures. */
@@ -236,7 +241,7 @@ app({
   start(g) {
     clock = (t) => g.time(t);
     zh = g.lang !== 'en'; w = g.lang === 'en' ? WORDS.en : WORDS.zh;
-    things = g.load('things', []);
+    things = sound(g.load('things', []));
     at = Math.max(0, things.reduce((best, t, i) => (t.times[0] > (things[best]?.times[0] ?? 0) ? i : best), 0));
     draw(g);
   },

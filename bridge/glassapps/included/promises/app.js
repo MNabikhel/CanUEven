@@ -140,6 +140,9 @@ function dueText(due, now) {
   if (n < 0) return n === -1 ? `${dayText(d)}${comma}${w.yesterday}` : say(w.late, { d: dayText(d), n: -n });
   return n < 2 ? `${n ? w.tomorrow : w.today}${comma}${dayText(d)}` : say(w.inDays, { d: dayText(d), n });
 }
+/** What was kept, as far as it can be read: a promise without words is left out, and a day that is none is no day. */
+const isDay = (k) => typeof k === 'string' && /^\d{4}-\d\d-\d\d$/.test(k) && key(dayOf(k)) === k;
+const sound = (list) => (Array.isArray(list) ? list : []).filter((i) => typeof i?.text === 'string' && i.text.trim()).map((i) => ({ ...i, due: isDay(i.due) ? i.due : '' }));
 const order = () => items.sort((a, b) => (a.due || '9').localeCompare(b.due || '9'));
 const cut = (s, n = 38) => { let out = '', wide = 0; for (const c of s) { wide += c > '\u2e7f' ? 2 : 1; if (wide > n) return `${out.slice(0, -2).trim()}...`; out += c; } return out; };
 let line = Promise.resolve(), asked = 0;
@@ -216,7 +219,7 @@ async function toList(g) {
 function toRows() { at = Math.max(0, items.indexOf(one) + 1); view = 'list'; }
 
 app({
-  start(g) { zh = g.lang !== 'en'; w = g.lang === 'en' ? WORDS.en : WORDS.zh; items = g.load('items', []); order(); askList(g); draw(g); if (items.length) return remind(g); return undefined; },
+  start(g) { zh = g.lang !== 'en'; w = g.lang === 'en' ? WORDS.en : WORDS.zh; items = sound(g.load('items', [])); order(); askList(g); draw(g); if (items.length) return remind(g); return undefined; },
   async tap(g) {
     if (busy) return undefined;
     if (view === 'check') { if (!moving) items.push(one); moving = false; const done = keep(g); front(g, w.stampKept); return done; }

@@ -354,7 +354,7 @@ app({
     const now = ms(g);
     w = g.lang === 'en' ? EN : g.lang === 'zh' ? ZH : HANT;
     note = last = ''; busy = false; walk = null; touched = now; number = 4;
-    people = g.load('people', null); m = g.load('meeting', null);
+    people = g.load('people', null) || null; m = g.load('meeting', null);      // 0 or '' is nobody
     if (people && !goodPeople(people)) { people = null; g.save('people', null); }
     if (m && !goodMeeting(m)) { m = null; g.save('meeting', null); }
     if (people && now - people.at > KEEP) { people = null; g.save('people', null); }
