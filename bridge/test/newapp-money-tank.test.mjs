@@ -109,7 +109,58 @@ test('a sentence whose number is read two ways is left alone', () => {
 test('the day line is whole, the plan line has a name, and the water is dim', async () => {
   const a = open('money-tank', { at, says: ['four hundred dollars a month', 'spent eight on lunch'] }); await a.start(); await a.tap(); await a.tap(); await a.wait(0.03);
   const text = (re) => a.screen.shapes.find((s) => re.test(s.text ?? ''));
-  assert.equal(text(/a day/).text, '$39 a day for 10 days'); assert.ok(text(/a day/).text.length <= 24); assert.ok(text(/^plan today$/)); assert.ok(text(/ahead of plan$/));
+  assert.equal(text(/a day/).text, '$39 a day for 10 days'); assert.ok(text(/a day/).text.length <= 24); assert.ok(text(/^plan today$/)); assert.ok(text(/^right on plan$/));
   assert.ok(a.screen.shapes.filter((s) => s.area).every((s) => s.fill <= 2), 'a full tank stays dim');
   await a.up(); assert.ok(text(/^Plan line: \$12\.90 a day$/)); assert.ok(a.screen.shapes.filter((s) => s.area).every((s) => s.fill <= 4));
+});
+
+/** said() as with no app open, on what is kept. */
+function heard(kept, lang = 'en') {
+  let app; vm.runInNewContext(codeOf('money-tank'), { app: (x) => { app = x; }, Date });
+  const g = { lang, now: () => new Date(at), load: (k, d) => structuredClone(kept[k] ?? d), save: (k, v) => { kept[k] = plain(v); }, draw() {} };
+  return (words, found) => app.said(g, words, found);
+}
+
+test('a currency sign before the amount is heard', () => {
+  for (const line of aboutOf('money-tank').hears.en.slice(0, 4)) assert.match(line, /\[\$\|€\|£\|¥\] \{number\}/);
+  assert.match(heard(tank())('I spent $12.50 on lunch', { say: 'spent', number: 12.5, text: 'lunch' }), /^\$12\.50 on lunch/);
+});
+
+test('"1250" for a lunch is what twelve fifty sounds like; a rent stays whole', () => {
+  const { understand } = open('money-tank', { inside: ['understand'] }).inside;
+  assert.equal(understand('1250 on lunch', 400).n, 12.5); assert.equal(understand('12:50 on lunch', 400).n, 12.5);
+  assert.equal(understand('1250 on rent', 2000).n, 1250); assert.equal(understand('$1250 on lunch', 400).n, 1250); assert.equal(understand('850 on lunch', 30000).n, 850);
+  assert.match(heard(tank())('spent 1250 on lunch', { say: 'spent', number: 1250, text: 'lunch' }), /^12\.50 on lunch/);
+});
+
+test('thousands in Chinese characters have their own lines and are noted', () => {
+  const zh = aboutOf('money-tank').hears.zh, lines = zh.filter((l) => /千/.test(l.say ?? l));
+  assert.equal(lines.length, 2);
+  const kept = {};
+  assert.match(heard(kept, 'zh')('预算每月三千块', { say: lines[0] }), /^预算：每月3000/);
+  assert.match(heard(kept, 'zh')('我花了三千块', { say: lines[1] }), /^花了3000/);
+});
+
+test('money of one kind is never shown as another', async () => {
+  const a = open('money-tank', { at, says: ['four hundred a month', 'spent eight dollars on lunch', 'weekly budget is 100 pounds', 'spent five euros on tea'] });
+  await a.start(); await a.tap(); await a.tap(); await a.tap();
+  assert.match(a.text, /£100 left this week/); assert.doesNotMatch(a.text, /£8/); assert.equal(a.kept.tank.spends.length, 1);
+  await a.tap(); assert.match(a.text, /This tank counts in £/); assert.equal(a.kept.tank.spends.length, 1);
+  const kept = tank([], { cur: '£' });
+  const said = heard(kept, 'zh')('花了35块', { say: 'x', number: 35 });
+  assert.match(said, /^花了35，/); assert.match(said, /£275/);
+});
+
+test('the plan starts when the budget is said, so a new one is right on plan', async () => {
+  const a = open('money-tank', { at, says: ['four hundred a month'] }); await a.start(); await a.tap();
+  assert.match(a.text, /right on plan/);
+  const later = open('money-tank', { at: new Date(2026, 11, 23, 9, 0), kept: structuredClone(a.kept) }); await later.start();
+  assert.match(later.text, /80 ahead of plan/);
+});
+
+test('the dashed plan line stops short of the numbers', async () => {
+  const a = open('money-tank', { at, kept: tank([[22, 17], [7, 18]]) }); await a.start(); await a.up();
+  const shapes = a.screen.shapes, parts = shapes.filter((s) => s.path && s.dash).map((s) => s.path);
+  assert.ok(parts.length > 1);
+  for (const t of shapes.filter((s) => s.text && /^\d/.test(s.text))) for (const [x1, y, x2] of parts) assert.ok(Math.abs(t.at[1] - y) >= 15 || x2 <= t.at[0] - t.text.length * 5 || x1 >= t.at[0] + t.text.length * 5, t.text);
 });

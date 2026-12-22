@@ -9,7 +9,7 @@ const WORDS = {
     set: 'Budget: {n}', takenBack: 'Taken back: {n}', budgetBack: 'Budget as before', back: 'Put back: {n}',
     deaf: 'I heard nothing', lost: 'I did not get an amount', first: 'Your budget first', nothing: 'Nothing to take back', tryAgain: 'Tap and say:', egSpend: '"spent eight on lunch"',
     keys: 'Tap: spend   Up: week   Down: take back', keysFirst: 'Tap: talk   Swipe: a week', keysUndone: 'Tap: spend   Up: put back   Down: more', keysWeek: 'Tap: the tank', keysAgain: 'Tap: try again   Swipe: the tank',
-    week: 'Last 7 days: {n}', even: 'Plan line: {n} a day', names: 'Sun Mon Tue Wed Thu Fri Sat'.split(' '), now: 'Today',
+    week: 'Last 7 days: {n}', even: 'Plan line: {n} a day', names: 'Sun Mon Tue Wed Thu Fri Sat'.split(' '), now: 'Today', mixed: 'This tank counts in {c}',
   },
   zh: {
     title: '钱水缸', head: { week: '本周还剩', month: '本月还剩' }, over: { week: '本周超支', month: '本月超支' }, example: '示例', exampleHead: '示例 · 本月还剩',
@@ -19,9 +19,11 @@ const WORDS = {
     set: '预算：{n}', takenBack: '已撤回：{n}', budgetBack: '预算改回来了', back: '放回去了：{n}',
     deaf: '什么也没听到', lost: '没有听出金额', first: '先说预算', nothing: '没有可撤回的', tryAgain: '轻点后说：', egSpend: '“午饭花了八块”',
     keys: '轻点：记支出   上滑：近7天   下滑：撤回', keysFirst: '轻点：说话   滑动：看一周', keysUndone: '轻点：记支出   上滑：放回   下滑：再撤', keysWeek: '轻点：看水缸', keysAgain: '轻点：再说一次   滑动：看水缸',
-    week: '近7天：{n}', even: '计划线：每天{n}', names: ['周日', '周一', '周二', '周三', '周四', '周五', '周六'], now: '今天',
+    week: '近7天：{n}', even: '计划线：每天{n}', names: ['周日', '周一', '周二', '周三', '周四', '周五', '周六'], now: '今天', mixed: '这缸记的是{c}',
   },
 };
+// speech recognition writes "twelve fifty" as 1250: for small everyday things that is 12.50
+const SMALL = /\b(?:lunch|breakfast|brunch|coffee|tea|snacks?|sandwich|drinks?|bus|gum|ice cream)\b/i;
 const MOST = 1e7, KEPT = 300, DAY = 86400000;
 
 // ---- amounts said, in words or digits
@@ -89,15 +91,16 @@ function chinese(s) {
 }
 const ZN = '[零〇一二两兩三四五六七八九十百千万萬\\d]+(?:[点點.][零〇一二三四五六七八九\\d]+)?';
 const tidy = (s) => { const out = [...String(s ?? '').replace(/[{}"“”]/g, '').replace(/\s+/g, ' ').trim()].slice(0, 24).join('').replace(/^[\s,.!?，。！？、]+|[\s,.!?，。！？、]+$/g, ''); return out; };
-/** What was said: { n, cur, per } for a budget, { n, cur, what } for a spend, or null. No amount is ever made up. */
+/** What was said: { n, cur, per } for a budget, { n, cur, what } for a spend, or null. No amount is ever made up.
+ * hasBudget: the budget itself where it is known, to tell 12.50 from 1250. */
 function understand(text, hasBudget) {
   const t = String(text).replace(/[’]/g, "'").trim();
   if (!t || /\b(?:not|didn't|don't|never)\b|没花|沒花|不是/i.test(t)) return null;
-  const zh = /[\u4e00-\u9fff]/.test(t), period = /week|周|週|星期|礼拜|禮拜/i.test(t) ? 'week' : 'month';
+  const zh = /[\u4e00-\u9fff]/.test(t), clock = /(?<!\bat )\b(\d{1,2}):([0-5]\d)\b/g, period = /week|周|週|星期|礼拜|禮拜/i.test(t) ? 'week' : 'month';
   const budgetish = /\b(?:a|per|each|every|this) (?:week|month)\b|\b(?:weekly|monthly|budget)\b|每|预算|預算|[一个個本这這][月周週]/i.test(t);
   let n, cur = '', what = '', budget = false;
   if (!zh) {
-    const { p, out } = english(t);
+    const { p, out } = english(t.replace(clock, '$1.$2'));              // "12:50" is how "twelve fifty" is sometimes written
     const spendWord = (x) => /^(?:spent|spend|paid|cost|costs)$/.test(x);
     let found = out.find((a) => spendWord(p[a.from - 1]) || (/^[$€£¥]$/.test(p[a.from - 1]) && spendWord(p[a.from - 2]))) ?? out.find((a) => a.cur) ?? (out.length === 1 ? out[0] : null);
     if (!found && out.at(-1)?.to === p.length && p[out.at(-1).from - 1] === 'for') found = out.at(-1);
@@ -125,10 +128,12 @@ function understand(text, hasBudget) {
     what = tidy(rest.replace(/人民币|人民幣|我|刚刚|刚|剛剛|剛|今天|花了|花费|花|用了|付了|给了|了/g, ' ').replace(/^\s*(?:在|买|買)(?=\s*\S)/, ''));
   }
   n = Math.round(n * 100) / 100;
+  if (!zh && !budget && !cur && typeof hasBudget === 'number' && n >= 105 && n <= 9999 && n % 100 && n > hasBudget / 4 && SMALL.test(what) && new RegExp(`\\b${n}\\b`).test(t)) n /= 100;
   if (!(n > 0 && n <= MOST)) return null;
   // with no budget yet, a bare amount is one
   if (budget || (!hasBudget && !what && !/\b(?:spent|paid|cost)\b|花了|花费|花費|用了|付了/i.test(t))) return { budget: true, n, cur, per: period };
-  return { n, cur, what };
+  // "35 kuai" names no money: it is not shown with another money's sign
+  return { n, cur, what, ...(zh && !cur && /[块塊元]/.test(t) ? { plain: true } : {}) };
 }
 
 // ---- what is kept, and what follows from it
@@ -142,19 +147,24 @@ function fit(spends, now) {
   while (out.length > KEPT) out.splice(0, 2, { n: Math.round((out[0].n + out[1].n) * 100) / 100, what: '', at: out[1].at });
   return out;
 }
+const SIGNS = ['$', '€', '£', '¥'];
+/** A spend said in another money than the budget's cannot be counted against it. It stays kept. */
+const counts = (tank, s) => !s.c || !tank.cur || s.c === tank.cur;
 function sound(kept, now) {
   const k = kept && typeof kept === 'object' ? kept : {};
   const spends = (Array.isArray(k.spends) ? k.spends : []).filter((s) => s && amountOk(s.n) && Number.isFinite(s.at) && s.at <= +now + DAY && s.at >= +now - 62 * DAY)
-    .map((s) => ({ n: s.n, what: typeof s.what === 'string' ? tidy(s.what) : '', at: s.at }));
-  return { budget: amountOk(k.budget) ? k.budget : 0, per: k.per === 'week' ? 'week' : 'month', cur: ['$', '€', '£', '¥'].includes(k.cur) ? k.cur : '', spends: fit(spends, now) };
+    .map((s) => ({ n: s.n, what: typeof s.what === 'string' ? tidy(s.what) : '', at: s.at, ...(SIGNS.includes(s.c) ? { c: s.c } : {}), ...(s.plain === true ? { plain: true } : {}) }));
+  return { budget: amountOk(k.budget) ? k.budget : 0, per: k.per === 'week' ? 'week' : 'month', cur: SIGNS.includes(k.cur) ? k.cur : '', since: Number.isFinite(k.since) && k.since <= +now + DAY ? k.since : 0, spends: fit(spends, now) };
 }
 const dayNo = (d) => Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY);
 function state(tank, now) {
   const week = tank.per === 'week', d = week ? (now.getDay() + 6) % 7 : now.getDate() - 1;
   const of = week ? 7 : new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate(), first = dayNo(now) - d;
-  const used = tank.spends.reduce((sum, s) => (dayNo(new Date(s.at)) >= first ? sum + s.n : sum), 0);
-  const left = Math.round((tank.budget - used) * 100) / 100, should = (tank.budget * (of - d - 1)) / of;
-  return { budget: tank.budget, per: tank.per, left, should, days: of - d, daily: Math.max(0, left) / (of - d), even: tank.budget / of, first };
+  const used = tank.spends.reduce((sum, s) => (dayNo(new Date(s.at)) >= first && counts(tank, s) ? sum + s.n : sum), 0);
+  // the plan starts on the day the first budget was said, not on days before there was one
+  const today = first + d, start = tank.since ? Math.min(today, Math.max(first, dayNo(new Date(tank.since)))) : first;
+  const left = Math.round((tank.budget - used) * 100) / 100, should = (tank.budget * (of - d - 1)) / (of - (start - first));
+  return { budget: tank.budget, per: tank.per, left, should, fresh: Boolean(tank.since) && start === today, days: of - d, daily: Math.max(0, left) / (of - d), even: tank.budget / of, first };
 }
 /** Whole amounts stay whole, small ones keep their cents. */
 const num = (n) => { const a = Math.abs(n); return a >= 100 || Math.abs(a - Math.round(a)) < 0.005 ? String(Math.round(a)) : a.toFixed(2); };
@@ -200,7 +210,8 @@ app({
     this.draw(g);
   },
   money(n) { return `${this.tank.cur}${num(n)}`; },
-  what(s) { return s.what ? say(this.w.spentOn, { n: this.money(s.n), w: s.what }) : say(this.w.spent, { n: this.money(s.n) }); },
+  spentMoney(s) { return s.plain ? num(s.n) : `${s.c ?? this.tank.cur}${num(s.n)}`; },
+  what(s) { return s.what ? say(this.w.spentOn, { n: this.spentMoney(s), w: s.what }) : say(this.w.spent, { n: this.spentMoney(s) }); },
   /** The example is made up, marked, and never kept. */
   shown(g) {
     const real = this.tank.budget > 0;
@@ -222,7 +233,7 @@ app({
       const example = this.note === w.first || !real ? w.sayBudget : w.egSpend;
       return this.put(g, [...tank, { icon: 'speech', at: [290, 52], size: 48, light: 8 }, T(this.note, 264, 112, 36, { bold: true, room: 296, lines: 2 }), T(w.tryAgain, 264, 174, 24, { light: 4 }), T(example, 264, 210, 24, { room: 296, lines: 2 })], w.keysAgain, [w.title, this.note, `${w.tryAgain} ${example}`]);
     }
-    const over = s.left < 0, gap = Math.round(s.left - s.should), figure = this.money(s.left);
+    const over = s.left < 0, gap = s.fresh ? Math.min(0, Math.round(s.left - s.should)) : Math.round(s.left - s.should), figure = this.money(s.left);
     const head = real ? (over ? w.over : w.head)[s.per] : w.exampleHead;
     // what may be spent is rounded down, so that it is never too much
     const may = this.money(s.daily >= 10 ? Math.floor(s.daily) : Math.floor(s.daily * 100) / 100);
@@ -241,7 +252,7 @@ app({
   /** Seven days as seven columns of water, with the even share a day as a line across. */
   week(g, real, s) {
     const w = this.w, now = g.now(), today = dayNo(now);
-    const sums = real ? [6, 5, 4, 3, 2, 1, 0].map((back) => this.tank.spends.reduce((sum, x) => (dayNo(new Date(x.at)) === today - back ? sum + x.n : sum), 0)) : [8, 22, 5, 12, 31, 9, 14];
+    const sums = real ? [6, 5, 4, 3, 2, 1, 0].map((back) => this.tank.spends.reduce((sum, x) => (dayNo(new Date(x.at)) === today - back && counts(this.tank, x) ? sum + x.n : sum), 0)) : [8, 22, 5, 12, 31, 9, 14];
     const top = Math.max(s.even * 1.8, ...sums), base = 208, high = 132, ey = R(base - (s.even / top) * high);
     const total = say(w.week, { n: this.money(sums.reduce((a, b) => a + b, 0)) });
     const even = say(w.even, { n: this.money(s.even) });
@@ -255,10 +266,17 @@ app({
       shapes.push({ path: [x, base + 2, x + 48, base + 2], line: n ? 8 : 2, width: 3 }, T(n ? num(n) : '0', x + 24, R(Math.min(y, base) - 16), 20, { align: 'center', light: n ? 15 : 4, room: 74 }),
         T(i === 6 ? w.now : w.names[date.getDay()], x + 24, 232, 20, { align: 'center', light: i === 6 ? 15 : 4 }));
     });
-    shapes.push({ path: [16, ey, 560, ey], line: 15, width: 2, dash: [10, 9] });
+    // the plan line stops short of a number that stands where it runs
+    let from = 16;
+    for (const [a, b] of [...sums.map((n, i) => {
+      const x = 52 + i * 77, half = (n ? num(n) : '0').length * 6 + 6;
+      return Math.abs(Math.min(base - (n ? Math.max(8, (n / top) * high) : 0), base) - 16 - ey) < 15 ? [x - half, x + half] : null;
+    }).filter(Boolean), [560, 560]]) { if (a - from >= 8) shapes.push({ path: [from, ey, a, ey], line: 15, width: 2, dash: [10, 9] }); from = b; }
     return this.put(g, shapes, w.keysWeek, [w.title, real ? total : `${w.example} · ${total}`, even]);
   },
   keep(g) { this.tank.spends = fit(this.tank.spends, g.now()); g.save('tank', this.tank); },
+  /** Money that is not the tank's: nothing is noted, and the reason is said. */
+  other(got) { return !got.budget && Boolean(got.cur && this.tank.cur) && got.cur !== this.tank.cur; },
   /** One thing understood: a budget, or a spend. The water moves from where it was. */
   take(g, got, move = true) {
     const before = this.tank.budget ? state(this.tank, g.now()) : null;
@@ -266,15 +284,16 @@ app({
     const was = { budget: this.tank.budget, per: this.tank.per, cur: this.tank.cur, at: this.tank.spends.length };
     if (got.cur) this.tank.cur = got.cur;
     if (got.budget) {
+      if (!was.budget) this.tank.since = +g.now();
       this.was = was;
       this.tank.budget = got.n; this.tank.per = got.per;
       this.note = say(this.w.set, { n: say(this.w.per[got.per], { n: this.money(got.n) }) });
     } else {
-      const spend = { n: got.n, what: got.what, at: +g.now() };
+      const spend = { n: got.n, what: got.what, at: +g.now(), ...(got.cur ? { c: got.cur } : {}), ...(got.plain ? { plain: true } : {}) };
       this.was = null; this.tank.spends.push(spend); this.note = this.what(spend);
     }
     const from = before ? before.left / before.budget : 0;
-    this.splash = move ? { from: Math.max(0, Math.min(1, from)), at: +g.now(), out: !got.budget, label: got.budget ? this.money(got.n) : `-${this.money(got.n)}` } : null;
+    this.splash = move ? { from: Math.max(0, Math.min(1, from)), at: +g.now(), out: !got.budget, label: got.budget ? this.money(got.n) : `-${this.spentMoney(got.plain ? got : { n: got.n })}` } : null;
     this.keep(g);
   },
   async tap(g) {
@@ -284,8 +303,9 @@ app({
     this.busy = true; this.splash = null;
     let heard = '';
     try { heard = String(await g.listen(this.tank.budget ? w.hint : w.hintBudget) ?? '').trim(); } finally { this.busy = false; }
-    const got = heard ? understand(heard, this.tank.budget > 0) : null;
-    if (got && (got.budget || this.tank.budget)) this.take(g, got);
+    const got = heard ? understand(heard, this.tank.budget) : null;
+    if (got && this.tank.budget && this.other(got)) { this.view = 'message'; this.note = say(w.mixed, { c: this.tank.cur }); this.undone = []; }
+    else if (got && (got.budget || this.tank.budget)) this.take(g, got);
     else { this.view = 'message'; this.note = !heard ? w.deaf : got ? w.first : w.lost; this.undone = []; }
     return this.draw(g);
   },
@@ -293,7 +313,7 @@ app({
     if (this.busy) return;
     this.splash = null;
     if (this.view !== 'tank') { this.view = 'tank'; this.note = ''; } else if (this.undone.length) {
-      const s = this.undone.pop(); this.tank.spends.push(s); this.note = say(this.w.back, { n: this.money(s.n) }); this.keep(g);
+      const s = this.undone.pop(); this.tank.spends.push(s); this.note = say(this.w.back, { n: this.spentMoney(s) }); this.keep(g);
     } else { this.view = 'week'; this.note = ''; }
     return this.draw(g);
   },
@@ -307,8 +327,8 @@ app({
       // only what counts in this week or month can be taken back
       const s = state(this.tank, g.now()), last = this.tank.spends.at(-1);
       if (last && dayNo(new Date(last.at)) >= s.first) {
-        this.tank.spends.pop(); this.undone.push(last); this.note = say(this.w.takenBack, { n: last.what ? say(this.w.spentOn, { n: this.money(last.n), w: last.what }) : this.money(last.n) });
-        this.splash = { from: Math.max(0, Math.min(1, s.left / s.budget)), at: +g.now(), out: false, label: `+${this.money(last.n)}` };
+        this.tank.spends.pop(); this.undone.push(last); this.note = say(this.w.takenBack, { n: last.what ? say(this.w.spentOn, { n: this.spentMoney(last), w: last.what }) : this.spentMoney(last) });
+        this.splash = { from: Math.max(0, Math.min(1, s.left / s.budget)), at: +g.now(), out: false, label: `+${this.spentMoney(last)}` };
         this.keep(g);
       } else this.note = this.w.nothing;
     }
@@ -329,11 +349,19 @@ app({
     this.view = 'tank'; this.note = ''; this.splash = null; this.undone = []; this.was = null;
     const budget = /budget|预算|預算/i.test(found.say);
     if (found.ask) { if (!this.tank.budget) return false; } else {
-      if (!amountOk(found.number) || (!budget && !this.tank.budget)) return false;
-      const n = Math.round(found.number * 100) / 100, cur = zhCur(words) || (CUR[/[$€£¥]|\b(?:dollars?|bucks|euros?|pounds?|yuan)\b/i.exec(words)?.[0].toLowerCase()] ?? '');
-      // the app's own reading has to agree: "fifty cents" is not 50, and "8块50" is not 8
-      if (!(n > 0) || understand(words, true)?.n !== n) return false;
-      this.take(g, budget ? { budget, n, cur, per: /week|周|週/i.test(words) ? 'week' : 'month' } : { n, cur, what: tidy(String(found.text ?? '').replace(/\b(?:today|just now)\b/gi, '')) }, false);
+      // a thousand in Chinese characters comes with no number: then the app's own reading is the amount
+      const heard = found.number === undefined ? null : Math.round(found.number * 100) / 100;
+      if ((heard !== null && !amountOk(heard)) || (!budget && !this.tank.budget)) return false;
+      const cur = zhCur(words) || (CUR[/[$€£¥]|\b(?:dollars?|bucks|euros?|pounds?|yuan)\b/i.exec(words)?.[0].toLowerCase()] ?? '');
+      // the app's own reading has to agree: "fifty cents" is not 50, and "8块50" is not 8. 1250 for lunch is 12.50
+      const read = understand(words, this.tank.budget || true), n = read?.n;
+      if (!(n > 0) || (heard !== null && n !== heard && !(heard >= 105 && n === heard / 100))) return false;
+      const got = budget ? { budget, n, cur, per: /week|周|週/i.test(words) ? 'week' : 'month' } : { n, cur, plain: read.plain, what: tidy(String(found.text ?? '').replace(/\b(?:today|just now)\b/gi, '')) };
+      if (this.tank.budget && this.other(got)) {
+        this.view = 'message'; this.note = say(this.w.mixed, { c: this.tank.cur }); this.draw(g);
+        return this.note;
+      }
+      this.take(g, got, false);
     }
     const s = state(this.tank, g.now()), head = (s.left < 0 ? this.w.over : this.w.head)[s.per];
     this.draw(g);

@@ -41,10 +41,12 @@ function sound(d) {
 function load(g) {
   zh = g.lang !== 'en'; w = zh ? WORDS.zh : WORDS.en;
   data = sound(g.load('table'));
-  const l = g.load('last');
+  // the way back is kept as one text: as a list it would look like something is taken away when the next cost's is shorter
+  let l = g.load('undo') ?? g.load('last');
+  if (typeof l === 'string') try { l = JSON.parse(l); } catch { l = null; }
   last = l && typeof l.what === 'string' && l.before ? { what: l.what.slice(0, 40), before: sound(l.before) } : null;
 }
-const keep = (g) => { g.save('table', data); g.save('last', last); };
+const keep = (g) => { g.save('table', data); g.save('undo', last ? JSON.stringify(last) : ''); };
 const members = (d) => [ME, ...d.people];
 const empty = () => !data.people.length && !data.costs.length;
 
@@ -404,8 +406,9 @@ app({
   said(g, words, found) {
     load(g); view = 'main'; at = 0; note = null; stage = 2;
     if (found.ask) {
-      if (!data.costs.length) return false;
-      draw(g);
+      // with nothing on the table there is nothing owed
+      if (empty()) g.draw({ shapes: [{ icon: 'check', at: [288, 100], size: 88, light: 15 }, T(w.square, 288, 196, 36, { bold: true, room: 520 })], bottom: null, words: w.square });
+      else draw(g);
       return fewest(data).map((x) => `${pays(x)} ${money(x.a)} ${gets(x)}`).join(zh ? '，' : '. ').slice(0, 190) || w.square;
     }
     const said = understand(words);

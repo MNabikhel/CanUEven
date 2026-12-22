@@ -9,14 +9,16 @@
   "uses": [],
   "hears": {
     "en": [
-      "{name} paid {number} [dollars|pounds|euros|bucks] for {text}",
-      "{name} spent {number} [dollars|pounds|euros|bucks] on {text}",
+      "{name} paid [$|€|£] {number} [dollars|pounds|euros|bucks] for {text}",
+      "{name} spent [$|€|£] {number} [dollars|pounds|euros|bucks] on {text}",
       "add {name} to (the|our) split",
       { "say": "who owes (who|whom|what)", "ask": true }
     ],
     "zh": [
       "{name}(付了|花了|垫了|出了){number}[块钱|块|元](买|的){text}",
       "{name}买{text}(花了|付了){number}[块钱|块|元]",
+      "{name}(付了|花了|垫了|出了)(一|两|二|三|四|五|六|七|八|九)千[零][一|两|二|三|四|五|六|七|八|九][百][块钱|块|元](买|的){text}",
+      "{name}买{text}(花了|付了)(一|两|二|三|四|五|六|七|八|九)千[零][一|两|二|三|四|五|六|七|八|九][百][块钱|块|元]",
       "分账[里](加上|添加){name}",
       { "say": "[现在]谁欠谁[钱]", "ask": true }
     ]

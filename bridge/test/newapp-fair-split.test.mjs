@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import { open, codeOf } from './fixtures/glassapp.mjs';
+import { open, aboutOf, codeOf } from './fixtures/glassapp.mjs';
 
 const plain = (x) => JSON.parse(JSON.stringify(x));
 const settled = async (a) => { await a.wait(0.1); await a.wait(0.1); return a.screen; };
@@ -68,7 +68,8 @@ test('said with no app open: does a cost, only looks for a question, and leaves 
   let app; const kept = {}, shown = [];
   vm.runInContext(codeOf('fair-split'), vm.createContext({ app: (a) => { app = a; }, setTimeout, clearTimeout }));
   const g = { lang: 'en', load: (k) => kept[k] ?? null, save: (k, v) => { kept[k] = plain(v); }, draw: (s) => shown.push(s) };
-  assert.equal(app.said(g, 'who owes who', { ask: true }), false);
+  assert.equal(app.said(g, 'who owes who', { ask: true }), 'All square');
+  shown.length = 0;
   assert.equal(app.said(g, 'I paid 40 for dinner', { ask: false }), false);
   assert.match(app.said(g, 'Sam paid 12 for milk', { ask: false }), /Sam paid 12 for milk\. New here: Sam/);
   assert.match(app.said(g, 'who owes who', { ask: true }), /You pay 6 to Sam/);
@@ -134,5 +135,44 @@ test('each amount sits on its own arrow, and stays there while swiping', async (
       await a.down();
     }
     assert.ok(payments >= 3);
+  }
+});
+
+/** said() on what is kept, as it is with no app open. */
+function heard(kept, lang = 'en') {
+  let app; const shown = [];
+  vm.runInContext(codeOf('fair-split'), vm.createContext({ app: (x) => { app = x; }, setTimeout, clearTimeout }));
+  const g = { lang, load: (k) => structuredClone(kept[k] ?? null), save: (k, v) => { kept[k] = plain(v); }, draw: (p) => shown.push(p) };
+  return { said: (words, found = { ask: false }) => app.said(g, words, found), shown };
+}
+
+test('a currency sign before the amount is heard', () => {
+  const { en } = aboutOf('fair-split').hears;
+  for (const line of en.slice(0, 2)) assert.match(line, /\[\$\|€\|£\] \{number\}/);
+  assert.match(heard({}).said('Leo paid $40 for dinner'), /Leo paid \$40 for dinner/);
+});
+
+test('after settling up, the next cost only adds: the kept way back never gets shorter', async () => {
+  const a = open('fair-split', { kept: { table: { people: ['Leo'], costs: [{ p: 'Leo', a: 3000 }] } } }); await a.start(); await settled(a);
+  await a.tap(); assert.match(a.text, /All square/);
+  const before = structuredClone(plain(a.kept));
+  const kept = structuredClone(before); heard(kept).said('Leo paid 8 for tea');
+  // what CanUEven takes for "less than before": a list shorter, a part gone or of another kind
+  const less = (was, now) => (was === null || was === undefined || was === '' ? false : typeof was !== 'object' ? now === '' || now === null : typeof now !== 'object' || (Array.isArray(was) ? now.length < was.length : Object.keys(was).some((k) => less(was[k], now[k]))));
+  for (const [k, v] of Object.entries(kept)) assert.ok(!less(before[k], v), k);
+  assert.equal(typeof kept.undo, 'string');
+  // the way back kept by the earlier version still works
+  const old = open('fair-split', { kept: { table: { people: ['Leo'], costs: [] }, last: { what: 'x', before: { people: ['Leo'], costs: [{ p: 'Leo', a: 500 }] } } } });
+  await old.start(); await settled(old); await old.down(); await old.tap(); assert.equal(old.kept.table.costs.length, 1);
+});
+
+test('thousands in Chinese characters have their own lines', () => {
+  assert.equal(aboutOf('fair-split').hears.zh.filter((l) => /千/.test(l.say ?? l)).length, 2);
+  const kept = {}; heard(kept, 'zh').said('小明付了一千块买机票'); assert.equal(kept.table.costs[0].a, 100000);
+});
+
+test('who owes who with nothing on the table is all square, not the example', () => {
+  for (const [lang, want] of [['en', 'All square'], ['zh', '两清了']]) {
+    const h = heard({}, lang); assert.equal(h.said('x', { ask: true }), want); assert.equal(h.shown.at(-1).words, want);
   }
 });
