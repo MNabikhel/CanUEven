@@ -253,7 +253,7 @@ after(() => { bridge?.kill(); server?.close(); fs.rmSync(dir, { recursive: true,
 
 test('said to the glasses: built here, opened by name, changed with "make the text shorter", undone', async () => {
   answers = [reply(), reply('Water Count', COUNTER.replace("'Glasses: '", "'Now '"))];
-  const r = await page('ask-text', { text: 'Make me an app that counts glasses of water' });
+  const r = await page('ask-text', { text: 'Make me an app that counts glasses of water and draws a wave' });
   assert.deepEqual([r.tool.kind, r.tool.do], ['builder', 'watch']);
   const ready = () => until(async () => { const n = await page(`do/builder-news?id=${r.tool.id}`); assert.notEqual(n.state, 'failed', n.why); return n.state === 'ready' && n; });
   assert.equal((await ready()).name, 'Water Count');
@@ -277,7 +277,7 @@ for (const [service, model] of [['anthropic', 'claude-opus-5-6'], ['openai', 'gp
     const no = await page('settings', { build: { provider: service, model, apiKey: CLOUD_KEY } }); assert.equal(no.status, 400); assert.match(no.error, /Tick the box/);
     const yes = await page('settings', { build: { provider: service, model, apiKey: CLOUD_KEY, cloudOk: true } }); assert.equal(yes.status, 200, yes.error);
     seen.length = 0; answers = [reply(`Cloud ${service}`)];
-    const { id } = await page('pc/own-apps-build', { request: 'count my water', where: 'glasses' });
+    const { id } = await page('pc/own-apps-build', { request: 'count my water and draw a wave', where: 'glasses' });
     await until(async () => { const n = await page(`do/builder-news?id=${id}`); assert.notEqual(n.state, 'failed', n.why); return n.state === 'ready'; });
     assert.deepEqual(seen.filter((s) => /smart glasses\. The wearer/.test(s.raw)).map((s) => s.who), [service]);
     const shown = await page('pc/own-apps'), a = shown.apps.find((x) => x.id === id);
@@ -533,7 +533,7 @@ test('Work IQ, the whole program: apps and pages made while it was on never reac
     await w.call('pc/own-apps-change', { id: a, request: 'bigger' }); await app(a);
     for (const id of [p, old]) { assert.equal((await w.call(`apps/${id}/change`, { request: 'bigger' })).status, 200); await page(id); }
     assert.ok(w.lm.sent.length >= here + 3); assert.equal(w.cloud.sent.length, 0, 'nothing reached the cloud service');
-    const free = (await w.call('pc/own-apps-build', { request: 'count my water', where: 'glasses' })).id; assert.equal((await app(free)).stays, false); assert.ok(w.cloud.sent.length >= 1, 'a new app does go there');
+    const free = (await w.call('pc/own-apps-build', { request: 'count my water and draw a wave', where: 'glasses' })).id; assert.equal((await app(free)).stays, false); assert.ok(w.cloud.sent.length >= 1, 'a new app does go there');
     assert.ok(!run.log().includes(SECRET)); await run.stop();
     // and with no model here at all: a refusal in plain words
     const n = w.cloud.sent.length; run = await w.start({ PROVIDER: 'openai' });

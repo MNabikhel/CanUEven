@@ -49,7 +49,7 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, tryIt, typedEn
       if (r.computer) { await page(); if ($('app-want').value.trim()) return; note(t('This one moves or needs a bigger screen, so it is being built for this computer: under "Games and apps for this computer", below. It opens here when it is done.')); return; }
       watching = r.id; changed = false; turn++; stays = false; fresh = '';
       $('app-want').value = '';
-      note(''); say(t('The model is building it. This screen says when it is ready. Meanwhile you can keep using CanUEven.'));
+      note(''); if (!r.made) say(t('The model is building it. This screen says when it is ready. Meanwhile you can keep using CanUEven.'));
     } catch (e) { note(t(e.message), 'bad'); } finally { $('app-build-glasses').disabled = false; }
     await refresh();
   }
@@ -76,7 +76,7 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, tryIt, typedEn
   const sentence = (text) => (!text || /[.!?。！？]$/.test(text) ? text : `${text}${/[\u3400-\u9fff]/.test(text) ? '。' : '.'}`);
   const nameOf = (a) => (a.included && zh() && a.zh?.name ? t(a.zh.name) : a.name);
   const about = (a) => [a.fault ? t('It stopped with a mistake the last time it was used.') : '', sentence(a.included && zh() && a.zh?.about ? t(a.zh.about) : t(a.about)), kept(a.kept),
-    !a.included && a.model ? t(a.cost ? 'Built by {m} for {cost}.' : 'Built by {m}.', { m: a.modelName ?? a.model, cost: t(a.cost ?? '') }) : '', a.stays ? t('Only a model on this computer changes it, because it may hold company words from Work IQ.') : ''].filter(Boolean).reduce((all, one) => `${all}${all && !/[。！？]$/.test(all) ? ' ' : ''}${one}`, '');
+    a.atOnce ? t('Made at once, without AI.') : !a.included && a.model ? t(a.cost ? 'Built by {m} for {cost}.' : 'Built by {m}.', { m: a.modelName ?? a.model, cost: t(a.cost ?? '') }) : '', a.stays ? t('Only a model on this computer changes it, because it may hold company words from Work IQ.') : ''].filter(Boolean).reduce((all, one) => `${all}${all && !/[。！？]$/.test(all) ? ' ' : ''}${one}`, '');
   /** What it uses of the person's own things, as a small label; when that is not connected, the way there. */
   const KIND = { calendar: 'Uses your calendar', todos: 'Uses your to-do list' }, CONNECT = { calendar: 'Connect your calendar', todos: 'Connect your to-do list' };
   const connect = (kind) => make('button', { type: 'button', className: 'link', textContent: t(CONNECT[kind]), onclick: () => go('connectors') });
@@ -147,7 +147,7 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, tryIt, typedEn
     li.append(make('span', { className: 'title', textContent: done ? t(changed ? '"{n}" is changed' : '"{n}" is ready', { n: name }) : name }), detail, ...(done ? [make('span', { className: 'need', textContent: t('On the glasses, say "open {n}".', { n: name }) })] : []), ...(a ? needs(a) : []));
     if (a?.preview && done) li.append(make('span', { className: 'need', textContent: t('The pictures show it with made-up data.') }));
     if (j?.state === 'asking') {
-      li.append(field(id, 'answer', { label: j.question, value: draft, go: t('Answer'), send: async (text) => { draft = ''; if (await act('own-apps-answer', { id, text })) watching = id; },
+      li.append(field(id, 'answer', { label: j.question, value: draft, go: t('Answer'), send: async (text) => { draft = ''; const r = await act('own-apps-answer', { id, text }); if (r) watching = r.id ?? id; if (r?.made) await refresh(); },
         more: [make('div', { className: 'buttons', style: 'margin-top:8px' }, button(t(j.open ? 'Never mind' : 'You decide'), 'plain', id, 'decide', async () => { draft = ''; if (await act('own-apps-answer', { id, text: '' }, j.open ? t('All right. No app is built.') : '') && !j.open) watching = id; }))] }));
     }
     li.append(buttons); if (quiet.childNodes.length) li.append(quiet);
@@ -157,7 +157,7 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, tryIt, typedEn
       li.onkeydown = (e) => { if (e.key === 'Escape') { e.stopPropagation(); closeChange(); } };
       if (away) li.append(make('p', { className: 'help', textContent: t('A change makes a version of your own. The one that came with CanUEven stays.') }));
       li.append(field(id, 'change', { label: t('What should be different?'), value: draft, hint: t('Make the text shorter'), go: t('Change it'),
-        send: async (text) => { const r = await act('own-apps-change', { id, request: text }); if (r) { changing = ''; draft = ''; fresh = ''; watching = r.id; changed = true; draw(); $('app-now').scrollIntoView?.({ block: 'nearest' }); say(t(away ? 'The model is making your own version of "{n}". The one that came with CanUEven stays.' : 'The model is changing it. Until then the app stays as it is.', { n: name })); } },
+        send: async (text) => { const r = await act('own-apps-change', { id, request: text }); if (r) { changing = ''; draft = ''; fresh = ''; watching = r.id; changed = true; draw(); $('app-now').scrollIntoView?.({ block: 'nearest' }); if (r.made) await refresh(); else say(t(away ? 'The model is making your own version of "{n}". The one that came with CanUEven stays.' : 'The model is changing it. Until then the app stays as it is.', { n: name })); } },
         more: [make('div', { className: 'buttons', style: 'margin-top:8px' },
           button(t('Cancel'), 'plain', id, 'cancel', closeChange),
           ...(a.canRedo ? [button(t('Put the undone change back'), 'plain', id, 'redo', async () => { changing = ''; await act('own-apps-redo', { id }, t('"{n}" has the change again.', { n: name })); })] : []),

@@ -2,7 +2,7 @@
 // voice. The work is done in builder/maker.mjs, in the background; the tool "builder" on the
 // glasses (glasses/builder.js) asks how it goes and says when the app is ready.
 import { wishFor, changeFor, answerKind, whereFor } from '../builder/wish.mjs';
-import { glassApps } from './glassapps.mjs';
+import glassapps, { glassApps } from './glassapps.mjs';
 import { connectorsFor } from '../connectors/index.mjs';
 import { IDEAS } from '../builder/ideas.mjs';
 import { isChinese } from '../lib.mjs';
@@ -11,22 +11,30 @@ import { isChinese } from '../lib.mjs';
 const WORDS = {
   en: {
     building: (cloud) => `Building your app. It takes ${cloud ? 'a minute or two' : 'a few minutes'}, and the glasses say when it is ready.`, changing: (n) => `Changing "${n}". The glasses say when it is ready.`,
+    atOnce: (n) => `"${n}" is ready.`, changedAtOnce: (n) => `"${n}" is changed.`,
     going: 'Thank you. Building it now.', what: (n) => `What should change in "${n}"? Say it like this: change ${n} so that ...`, undone: (n) => `"${n}" is as it was before the last change. Say "redo that" to put the change back.`, redone: (n) => `"${n}" has the change again.`, copy: (n) => `Making your own version of "${n}". The one that came with CanUEven stays.`, stopped: 'All right. No app is built.',
     here: 'It was made or changed while Work IQ was on, so the model on this computer does it.', stays: (n) => `"${n}" was made or changed while Work IQ was on. Only a model on this computer may change it. Choose LM Studio on the screen Apps.`,
   },
   zh: {
     building: (cloud) => `正在制作应用。需要${cloud ? '一两分钟' : '几分钟'}，做好后眼镜会告诉你。`, changing: (n) => `正在修改“${n}”。改好后眼镜会告诉你。`,
+    atOnce: (n) => `“${n}”做好了。`, changedAtOnce: (n) => `“${n}”改好了。`,
     going: '谢谢，现在开始制作。', what: (n) => `“${n}”要改什么？可以说：把${n}改成……`, undone: (n) => `“${n}”已恢复到上次修改之前。说“恢复修改”可以改回来。`, redone: (n) => `“${n}”又改回来了。`, copy: (n) => `正在为你另做一个“${n}”。原来的那个不变。`, stopped: '好的，不做了。',
     here: '它是在 Work IQ 开着时制作或修改的，所以由这台电脑上的模型来改。', stays: (n) => `“${n}”是在 Work IQ 开着时制作或修改的，只能由这台电脑上的模型来改。请在 Apps 页面选择 LM Studio。`,
   },
   'zh-Hant': {
     building: (cloud) => `正在製作應用。需要${cloud ? '一兩分鐘' : '幾分鐘'}，做好後眼鏡會告訴你。`, changing: (n) => `正在修改「${n}」。改好後眼鏡會告訴你。`,
+    atOnce: (n) => `「${n}」做好了。`, changedAtOnce: (n) => `「${n}」改好了。`,
     going: '謝謝，現在開始製作。', what: (n) => `「${n}」要改什麼？可以說：把${n}改成……`, undone: (n) => `「${n}」已恢復到上次修改之前。說「恢復修改」可以改回來。`, redone: (n) => `「${n}」又改回來了。`, copy: (n) => `正在為你另做一個「${n}」。原來的那個不變。`, stopped: '好的，不做了。',
     here: '它是在 Work IQ 開著時製作或修改的，所以由這台電腦上的模型來改。', stays: (n) => `「${n}」是在 Work IQ 開著時製作或修改的，只能由這台電腦上的模型來改。請在 Apps 頁面選擇 LM Studio。`,
   },
 };
 const languageOf = (text, ctx) => (!isChinese(String(text ?? '')) ? 'en' : ctx.cfg.chinese === 'traditional' ? 'zh-Hant' : 'zh');
 const words = (ctx) => WORDS[ctx.lang] ?? WORDS.en;
+/** An app that needed no model opens at once. said: the wearer's words, for a moment on its first picture. */
+async function opened(made, ctx, said) {
+  const { tool } = await glassapps.run({ do: 'open', app: { id: made.id, name: made.name } }, ctx);
+  return { reply: words(ctx)[made.change ? 'changedAtOnce' : 'atOnce'](made.name), tool: { ...tool, said: String(said).slice(0, 120) } };
+}
 
 export default {
   name: 'builder',
@@ -51,7 +59,7 @@ export default {
     if (named) return { do: 'change', ...named };
     const wish = wishFor(text);
     if (wish) return wish.where === 'glasses' ? { do: 'build', ...wish } : null;
-    const { id: current, open } = maker.current(), change = changeFor(text, { names, current, open });
+    const { id: current, open } = maker.current(), change = changeFor(text, { names, current, open }) ?? (open && maker.recipeChange(current, text) ? { id: current, change: text } : null);      // "goal 50"
     // "add butter to the list" said while an app is open is still about the list, "add a meeting" about the calendar
     return change && !await others() ? { do: 'change', ...change } : null;
   },
@@ -72,10 +80,14 @@ export default {
       if (asked.do === 'stop') { maker.drop(asked.id); return { reply: w.stopped }; }
       if (asked.do === 'answer') {
         const wish = maker.job(asked.id)?.open ? wishFor(asked.text) : null;  // "an app that counts laps", as the answer to "what should it do?"
-        maker.answer(asked.id, wish && !wish.unclear ? wish.wish : asked.text);
+        const what = wish && !wish.unclear ? wish.wish : asked.text, made = maker.job(asked.id)?.open ? await maker.atOnce(what, { lang: ctx.lang }) : null;
+        if (made) { maker.drop(asked.id); return await opened(made, ctx, what); }
+        maker.answer(asked.id, what);
         return { reply: w.going, tool: watch(asked.id) };
       }
       if (asked.do === 'build') {
+        const made = asked.unclear ? null : await maker.atOnce(asked.wish, { lang: ctx.lang });
+        if (made) return await opened(made, ctx, asked.wish);
         const job = maker.begin(asked.wish, { lang: ctx.lang, unclear: asked.unclear, from: 'glasses' });
         if (job.state === 'asking') maker.expect(job.id);
         return { reply: job.question || w.building(ctx.cfg.builder?.provider.cloud), tool: watch(job.id) };
@@ -87,6 +99,8 @@ export default {
         return { reply: text, tool: { kind: 'builder', do: 'changed', id: asked.id, name: called, text } };
       }
       if (asked.unclear) return { reply: w.what(name) };
+      const made = await maker.atOnce(asked.change, { id: asked.id, lang: ctx.lang });
+      if (made) return await opened(made, ctx, asked.change);
       const job = maker.begin(asked.change, { id: asked.id, lang: ctx.lang, from: 'glasses' });
       const said = w[job.id === asked.id ? 'changing' : 'copy'](name);
       return { reply: job.stays && ctx.cfg.builder?.provider.cloud ? `${said} ${w.here}` : said, tool: watch(job.id) };
@@ -99,13 +113,23 @@ export default {
       has: ['calendar', 'todos'].filter((kind) => connectorsFor(ctx.folder).find(kind).length) }),
     /** How the apps that came with CanUEven look, by id. They do not change, so the screen asks once. */
     'GET own-apps-samples': (ctx) => { const { store } = glassApps(ctx); return { samples: Object.fromEntries(store.list().filter((a) => a.included).map(({ id }) => [id, store.sample(id)])) }; },
-    'POST own-apps-build': (ctx, { body }) => {
+    // made: it needed no model and is there already
+    'POST own-apps-build': async (ctx, { body }) => {
       const asked = wishFor(String(body?.request ?? ''));
       if (!body?.where && whereFor(String(body?.request ?? '')) === 'computer') return { computer: true };   // Enter in the field: where such an app belongs
+      const made = asked?.unclear ? null : await ctx.maker.atOnce(body?.request, { lang: languageOf(body?.request, ctx), stays: body?.stays === true });
+      if (made) return { id: made.id, made: true };
       return { id: ctx.maker.begin(body?.request, { lang: languageOf(body?.request, ctx), unclear: asked?.unclear, stays: body?.stays === true }).id };
     },
-    'POST own-apps-change': (ctx, { body }) => ({ id: ctx.maker.begin(body?.request, { id: String(body?.id), lang: languageOf(body?.request, ctx) }).id }),
-    'POST own-apps-answer': (ctx, { body }) => { ctx.maker.answer(String(body?.id), body?.text); },
+    'POST own-apps-change': async (ctx, { body }) => {
+      const how = { id: String(body?.id), lang: languageOf(body?.request, ctx) }, made = await ctx.maker.atOnce(body?.request, how);
+      return made ? { id: made.id, made: true } : { id: ctx.maker.begin(body?.request, how).id };
+    },
+    'POST own-apps-answer': async (ctx, { body }) => {
+      const id = String(body?.id), job = ctx.maker.job(id), made = job?.open ? await ctx.maker.atOnce(body?.text, { lang: languageOf(body?.text, ctx), stays: job.stays }) : null;
+      if (made) { ctx.maker.drop(id); return { id: made.id, made: true }; }
+      ctx.maker.answer(id, body?.text); return {};
+    },
     'POST own-apps-repair': (ctx, { body }) => ({ id: ctx.maker.repair(String(body?.id)).id }),
     'POST own-apps-redo': (ctx, { body }) => { ctx.maker.redo(String(body?.id)); },
     'POST own-apps-undo': (ctx, { body }) => { ctx.maker.undo(String(body?.id)); },

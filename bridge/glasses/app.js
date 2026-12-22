@@ -25,6 +25,7 @@ const WORDS = {
     ready: '「{n}」做好了。', readyKeys: '輕點：打開   點兩下：關閉', remindKeys: '輕點：知道了', reminder: '提醒', busy: '請稍等……', holds: '應用「{n}」', fun: '和朋友一起玩', close: '點兩下：關閉',
   },
 };
+const SAID_MS = 2000;                      // an app that was wished for a moment ago: so long the wish stands over its first picture
 const EARLY_MS = 800;                      // a tap this soon was meant for what was on the display before
 const HEAR_MS = 30000, HEAR_BYTES = 32000 * 30;
 const RETRY_MS = 3000;
@@ -166,7 +167,7 @@ export default {
     return {
       take(tool) {
         const lang = tool.lang ?? 'en';
-        if (tool.do === 'run') return runApp(tool.app, lang, tool.view);
+        if (tool.do === 'run') { begin(tool.app, lang, tool.view); if (tool.said) it.said = { text: tool.said, until: now() + SAID_MS }; return open(); }
         drop(session()); under = null;
         if (tool.do === 'list') it = { mode: 'list', lang, apps: tool.apps, at: 0, note: tool.note ?? '', shownAt: now() };
         else if (tool.do === 'ready') it = { mode: 'ready', lang, app: tool.app, shownAt: now() };
@@ -196,7 +197,8 @@ export default {
       picture() {
         const p = it?.mode === 'run' && !(it.fails >= 2) ? it.view?.picture : null;
         // how to leave is said until the wearer has done it twice
-        return !p ? null : closing.known() || /double tap|点两下|點兩下/i.test(p.bottom) ? p : { ...p, bottom: atTheEnd(p.bottom, w().close) };
+        const q = !p ? null : closing.known() || /double tap|点两下|點兩下/i.test(p.bottom) ? p : { ...p, bottom: atTheEnd(p.bottom, w().close) };
+        return q && it.said ? { ...q, shapes: [...q.shapes, { text: it.said.text, at: [16, 20], size: 20, light: 4, room: 430 }] } : q;
       },
       /** An app that listens has the same screen as a question: CanUEven's own, not the app's. */
       voice() {
@@ -263,6 +265,7 @@ export default {
         // the page was opened (again): what is still to come is asked for once
         if (!asked) { asked = true; Promise.resolve().then(() => get('app-reminders')).then((r) => { for (const x of r.reminders ?? []) if (!reminders.some((y) => y.id === x.id)) reminders.push(x); if (r.home && !line) line = r.home; }).catch(() => { asked = 'no'; }); }
         if (session()?.hearing && !(it === session() && isOpen())) stopHearing(session(), false, true);   // something covers it: the microphone is off
+        if (it?.said && now() >= it.said.until) { it.said = null; if (isOpen()) redraw(); }
         if (it?.mode === 'run') { if (it.fails && !it.view && !it.opening && isOpen() && now() >= it.retryAt && it.fails < 4) openThere(it); else look(it); }
         remind();
       },

@@ -56,7 +56,7 @@ export const ZH = {
   Delete: '删除', 'Delete "{n}"': '删除“{n}”', 'Keep it': '留着', '"{n}" is deleted.': '“{n}”已删除。', 'Delete "{n}" for good? What it has kept goes too.': '要永久删除“{n}”吗？它保存的内容也会删除。',
   "Delete it for good? What it has kept goes too. It can't be brought back.": '要永久删除吗？它保存的内容也会删除，而且不能恢复。', "Delete it for good? It can't be brought back.": '要永久删除吗？不能恢复。', 'Delete "{n}" for good? It can\'t be brought back.': '要永久删除“{n}”吗？不能恢复。',
   'Have it repaired': '让模型修好', 'Have "{n}" repaired': '让模型修好“{n}”', 'It stopped with a mistake the last time it was used.': '上次使用时它出错停下了。',
-  'Remembers what you entered.': '会记住你输入的内容。', 'Remembers what you entered ({size}).': '会记住你输入的内容（{size}）。', 'Built by {m} for {cost}.': '由 {m} 制作，花费{cost}。', 'Built by {m}.': '由 {m} 制作。',
+  'Remembers what you entered.': '会记住你输入的内容。', 'Remembers what you entered ({size}).': '会记住你输入的内容（{size}）。', 'Built by {m} for {cost}.': '由 {m} 制作，花费{cost}。', 'Built by {m}.': '由 {m} 制作。', 'Made at once, without AI.': '立即做好，没有用 AI。',
   'Only a model on this computer changes it, because it may hold company words from Work IQ.': '只有这台电脑上的模型可以修改它，因为它可能含有来自 Work IQ 的公司内容。',
   'Uses {n}': '会用到 {n}', 'Uses your calendar': '会用到你的日历', 'Uses your to-do list': '会用到你的待办清单', 'Connect your calendar': '连接日历', 'Connect your to-do list': '连接待办清单',
   'A damaged app': '损坏的应用', 'Its files cannot be read. It can only be deleted.': '它的文件无法读取，只能删除。',

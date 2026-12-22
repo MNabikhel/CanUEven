@@ -5,6 +5,7 @@
 import fs from 'node:fs';
 import { splitReply } from '../lib.mjs';
 import { kindsOf } from './kinds.mjs';
+import { keptForm } from './recipes.mjs';
 
 export const MAX_CODE = 100 * 1024;
 let api = '';
@@ -99,6 +100,7 @@ export function firstMessage({ wish, lang = 'en', connected = [], current = null
       ...current.uses.flatMap((u) => u.tools.map((t) => `USES: ${u.connector} | ${t} | ${u.why}`)), '```js', current.code.trim(), '```', '',
       `The wearer wants this changed: ${wish}`, '',
       'Change only that and what follows from it, and keep the name unless they ask for another. Keep reading what the app has already saved: the same keys, the same form. Answer with the complete new app in the same form as before.');
+    if (current.recipe) lines.push('', keptForm(current.recipe));            // lane-instant-apps: made without a model, and it has kept something
   } else lines.push(`The wearer's wish: ${wish}`);
   if (asked) {
     lines.push('', asked.answer ? `You asked: ${asked.question}\nThe wearer answered: ${asked.answer}` : `You asked: ${asked.question}\nThe wearer said: you decide.`,
