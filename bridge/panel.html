@@ -284,7 +284,7 @@
   }
 
   @media (prefers-reduced-motion: reduce) { *, *::before { transition: none !important; animation-duration: 0s !important; } .spin { animation: none; border: 2px dotted var(--ink); } }
-  @media (forced-colors: active) { .btn, .care, .lens { border: 1px solid; } .menu::before { background: CanvasText; } .option input:checked { background: Highlight; } }
+  @media (forced-colors: active) { .btn, .care, .lens { border: 1px solid; } .menu::before { background: CanvasText; } .option input:checked { background: Highlight; } canvas { forced-color-adjust: none; } .field:focus-within { outline: 2px solid CanvasText; outline-offset: 2px; } .tabs [aria-pressed="false"] { border-color: Canvas; } .btn[aria-disabled="true"] { color: GrayText; border-color: GrayText; } }
 
   /* ---- Apps, and an app's own screen ---- */
   #apps .note { font-size: 14px; line-height: 20px; margin-top: 12px; }

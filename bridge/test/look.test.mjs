@@ -277,3 +277,14 @@ test('Apps: an example does not write over a description the person was typing',
   // and the examples and tools exist once, however fast the menu is pressed
   assert.match(read('panel.js'), /looking \?\?= import\('\.\/panel\/look\.js'\)/);
 });
+
+// Found under Windows' contrast themes (forced colours), which replace the page's colours: the glasses
+// pictures were painted black, a field showed no focus, every calendar tab looked chosen, and a button
+// that cannot be pressed looked like one that can.
+test('forced colours: the pictures keep their green, and focus, the chosen tab and a button that is off can be told', () => {
+  const css = read('panel.html').match(/@media \(forced-colors: active\) \{([^\n]*)\}\n/)[1];
+  assert.match(css, /canvas \{[^}]*forced-color-adjust: none/);
+  assert.match(css, /\.field:focus-within \{[^}]*outline: 2px solid CanvasText/);
+  assert.match(css, /\.tabs \[aria-pressed="false"\] \{[^}]*border-color: Canvas;/);
+  assert.match(css, /\.btn\[aria-disabled="true"\] \{[^}]*color: GrayText/);
+});
