@@ -315,7 +315,7 @@ async function eventsFrom(c, args, ctx, { id = '', signal = ctx.cancel } = {}) {
   if (!good.length) throw all[0].reason;
   const seen = new Set(), events = good.flatMap((g) => g.events).sort((a, b) => a.start - b.start || a.end - b.end).filter((e) => { const k = `${e.title}|${e.start}|${e.end}`; return !seen.has(k) && seen.add(k); });   // the same meeting in two calendars
   // one of several did not answer: what the others say is shown, and that it is not all
-  const failed = all.find((r) => r.status === 'rejected')?.reason.message ?? '', missing = failed && problem(ctx, failed);
+  const out = all.findIndex((r) => r.status === 'rejected'), missing = out < 0 ? '' : ctx.zh ? `内容不全：无法读取“${from[out].name}”。${chineseError(all[out].reason.message)}` : `Not all is here: "${from[out].name}" could not be read. ${all[out].reason.message}`;
   // the time as the phone writes it
   for (const e of events) if (!e.allDay && ctx.hour12) { e.at = phoneTime(e.start, { hour12: true }); e.till = phoneTime(e.end, { hour12: true }); }
   return { events, more: good.reduce((n, g) => n + (g.more ?? 0), 0), sample: from[0].kind === 'example', old: Math.max(0, ...good.map((g) => g.old ?? 0)), missing };
@@ -469,7 +469,7 @@ async function wanted(text, ctx) {
   if (cal?.do === 'find') {
     if (!calendars(c).length || !cal.about) return null;
     // Not surely about the calendar, so it does not hold up an ordinary question for long.
-    try { const found = await eventsFrom(c, { days: 62, search: cal.about }, ctx, { signal: AbortSignal.any([AbortSignal.timeout(FIND_MS), ...(ctx.cancel ? [ctx.cancel] : [])]) }); return found.events.length ? { ...cal, found } : null; }
+    try { const found = await eventsFrom(c, { days: 62, search: cal.about }, ctx, { signal: AbortSignal.any([AbortSignal.timeout(FIND_MS), ...(ctx.cancel ? [ctx.cancel] : [])]) }); return found.events.length || (cal.surely && found.missing) ? { ...cal, found } : null; }
     catch (e) { return cal.surely && !ctx.cancel?.aborted ? { do: 'broken', code: e.code, why: e.status ? e.message : '' } : null; }
   }
   if (cal?.connected && (ctx.about?.kind === 'steps' || !calendars(c).length)) return null;      // "what is next" in a recipe

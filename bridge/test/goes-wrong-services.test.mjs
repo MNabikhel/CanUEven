@@ -143,3 +143,15 @@ test('a sign-in page in place of a calendar: the copy is used, and without one t
   // pasted when connecting: that one is about the address
   await assert.rejects(c.addCalendar({ address: `${cal.origin}/other.ics` }), /There is no calendar at that address/);
 });
+
+test('one calendar of two does not answer: which one, and that this is not all', async () => {
+  const a = await calendar(gives('Dentist')), b = await calendar(gives('Flight')), dir = folder(), c = connectorsFor(dir);
+  await c.addCalendar({ address: a.address, name: 'Home' }); await c.addCalendar({ address: b.address, name: 'Work' });
+  b.give = () => [404, {}, 'gone']; c.stop();
+  const note = /\nNot all is here: "Work" could not be read\. The calendar's address does not work any more/;
+  for (const text of ['What is on my calendar tomorrow?', 'Am I free tomorrow at 3?', 'When is my next appointment?']) assert.match((await say(text, ctxOf(dir))).reply, note, text);
+  // what was asked for may be in the one that could not be read: not left to a model that knows neither
+  assert.match((await say('When is my flight appointment?', ctxOf(dir)))?.reply ?? '', note);
+  assert.equal(await say('When is my flight?', ctxOf(dir)), null, 'not surely about the calendar: still an ordinary question');
+  assert.match((await say('我明天有什么安排？', ctxOf(dir, [], { zh: true }))).reply, /内容不全：无法读取“Work”。/);
+});
