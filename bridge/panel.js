@@ -1198,7 +1198,7 @@ form.addEventListener('submit', async (e) => {
   const viaProgram = data.workIq && data.workIqVia === 'program';
   const sent = edits;
   // a button that is switched off, and then hidden, takes the keyboard with it: the title has it meanwhile
-  const had = $('save-bar').contains(document.activeElement), title = $('settings').querySelector('h1');
+  const had = typeof document !== 'undefined' && $('save-bar').contains(document.activeElement), title = had ? $('settings').querySelector('h1') : null;
   if (had) title.focus({ preventScroll: true });
   const again = () => { $('save').disabled = $('undo').disabled = false; if (had && dirty && document.activeElement === title) $('save').focus(); };
   $('save').disabled = $('undo').disabled = true;           // Undo could not call this save back
