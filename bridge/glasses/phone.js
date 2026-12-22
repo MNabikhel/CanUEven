@@ -31,7 +31,7 @@ export const ZH = {
   'Hearing: ready': '语音识别：已就绪', 'Glasses: connected': '眼镜：已连接',
   'Glasses: not showing CanUEven. Check in the Even app that they are connected, then scan the code again.': '眼镜：没有显示 CanUEven。请在 Even 应用里确认眼镜已连接，再扫一次二维码。',
   'Glasses: not connected. To use them, scan the QR code on your computer with the Even app.': '眼镜：未连接。要用眼镜，请用 Even 应用扫描电脑上的二维码。',
-  'Work IQ is on. Answers can hold company information from Microsoft 365.': 'Work IQ 已打开。答案里可能有来自 Microsoft 365 的公司内容。',
+  'Work IQ is on. Answers can hold company information from Microsoft 365. Each one ends with "(from Work IQ)" or "(not from Work IQ)".': 'Work IQ 已打开。答案里可能有来自 Microsoft 365 的公司内容。每个答案的结尾都会注明是否来自 Work IQ。',
   // the line that says how it goes
   'Starting...': '正在启动……', 'Ready.': '已就绪。', 'Listening.': '正在听。', 'Listening. Tap again to send.': '正在听。再轻点一下发送。', 'Listening. Let go to send.': '正在听。松开发送。',
   'Sending your question...': '正在发送你的问题……', 'Asking the model...': '正在问模型……', 'Answered.': '已回答。', 'Closed.': '已关闭。', 'New conversation.': '新对话。', 'Stopped.': '已停止。',

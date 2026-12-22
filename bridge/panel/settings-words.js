@@ -150,7 +150,7 @@ Object.assign(ZH, {
   'Outlook makes a link that anyone who has it can read.': 'Outlook 会生成一个链接，谁有它，谁就能查看。', 'Somebody else has it? "Unpublish" in the same place ends it.': '被别人拿到了？在同一个地方按“Unpublish”（取消发布）就会失效。', 'Point at your calendar in the list on the left and press the share icon.': '在左边的列表里指向你的日历，按共享图标。', 'Switch on "Public Calendar" and press Copy.': '打开“Public Calendar”（公开日历），然后按 Copy（复制）。',
   'Apple makes a public link: anyone who has it can read everything in this calendar.': 'Apple 会生成一个公开链接：谁有它，谁就能查看这个日历里的所有内容。', 'Somebody else has it? Switching "Public Calendar" off ends it.': '被别人拿到了？关闭“Public Calendar”（公开日历）就会失效。',
   'In your calendar\'s settings, find a private address, "iCal", "ICS" or "subscribe", and copy it.': '在你的日历的设置里，找到私密地址、“iCal”、“ICS”或“订阅”，然后复制。', 'Anyone who has that address can read the calendar.': '谁有这个地址，谁就能查看这个日历。',
-  'The address you copied': '你复制的地址', 'The address works like a key. It is saved on this computer only.': '这个地址就像钥匙，只保存在这台电脑上。', 'Paste the address here': '把地址粘贴到这里', 'Paste the address first.': '请先粘贴地址。', 'Reading your calendar...': '正在读取你的日历……',
+  'The address you copied': '你复制的地址', 'The address works like a key. It is saved on this computer only.': '这个地址就像钥匙，只保存在这台电脑上。', 'Paste the address': '把地址粘贴到这里', 'Paste the address first.': '请先粘贴地址。', 'Reading your calendar...': '正在读取你的日历……',
   // just connected
   'Your calendar is connected.': '日历已连接。', 'A made-up calendar and to-do list are connected.': '示例日历和待办清单已连接。', 'Open Next Meeting': '打开下个会议', 'Open Day Board': '打开今日卡片',
   // what is connected

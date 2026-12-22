@@ -134,7 +134,7 @@ export function mountConnect(box, { get, post, say, tryIt, openApp = () => {}, w
   const TABS = { google: 'Google', icloud: 'iCloud', other: 'Other' };      // short on the tabs, which stand in one row
   const choice = make('div', { className: 'tabs' }), steps = make('ol', { className: 'numbers tight' }), warns = help(''), leak = help('');
   choice.setAttribute('role', 'group'); choice.setAttribute('aria-label', 'Which calendar');
-  const address = make('input', { type: 'password', id: 'calendar-address', autocomplete: 'off', spellcheck: false, placeholder: 'Paste the address here' });
+  const address = make('input', { type: 'password', id: 'calendar-address', autocomplete: 'off', spellcheck: false, placeholder: 'Paste the address' });
   const addCalendar = async () => {
     const typed = address.value.trim(); noteIn(calendarSays);
     if (!typed) { tell('Paste the address first.', true); return address.focus(); }
@@ -152,7 +152,7 @@ export function mountConnect(box, { get, post, say, tryIt, openApp = () => {}, w
     if (r) await connected({ id: r.id, name: '', kind: 'example' });
   }));
   const calendarSays = make('div'), calendarIn = make('div', { className: 'calendar' }, choice, steps, make('label', { className: 'sr-only', htmlFor: 'calendar-address', textContent: 'The address you copied' }), make('div', { className: 'field' }, address, button('Connect', addCalendar)), calendarSays,
-    make('p', { className: 'small soft', textContent: 'The address works like a key. It is saved on this computer only.' }), leak, sample, warns);
+    make('p', { className: 'small soft', textContent: 'The address works like a key. It is saved on this computer only.' }), warns, leak, sample);
   const pair = (title, under, ...inside) => make('div', { className: 'pair' }, make('div', {}, make('h2', { textContent: title }), make('p', { className: 'small soft', textContent: under })), make('div', {}, ...inside));
   const first = pair('Your calendar', 'Only read, never changed', calendarIn), firstBody = first.lastChild;
   const oneMore = make('details', {}, make('summary', {}, make('span', { textContent: 'Add one more calendar' }), make('span', {}, make('span'), chevron()))), calendar = make('section', { className: 'gap' }, first);
