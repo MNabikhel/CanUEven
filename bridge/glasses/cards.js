@@ -23,7 +23,7 @@ const BACK_IN = 3;                         // a missed card comes back after thi
 export default {
   kind: 'cards',
   create({ post, open, leave, redraw }) {
-    let c = null;
+    let c = null, turnedIn = null;         // turnedIn: the cards whose last tap turned one over
     const w = () => inLanguage(WORDS, c.lang);
     /** A round through these cards (places in c.cards). */
     function round(which, { swapped = c.swapped } = {}) {
@@ -85,7 +85,8 @@ export default {
         return open();
       },
       screen: () => spaced(screen()),
-      tap() { if (c.menu) c.menu.tap(); else c.turned = !c.turned; },
+      tap() { turnedIn = null; if (c.menu) c.menu.tap(); else { c.turned = !c.turned; turnedIn = c; } },
+      untap() { if (c && turnedIn === c) c.turned = !c.turned; },
       up() { if (c.menu) c.menu.up(); else answered(true); },
       down() { if (c.menu) c.menu.down(); else answered(false); },
       keeps: () => (c ? c.title : ''),

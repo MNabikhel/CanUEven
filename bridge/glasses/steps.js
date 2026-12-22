@@ -36,7 +36,7 @@ export default {
   kind: 'steps',
   create({ now, open, leave, tell, get, other, redraw }) {
     // at: 0 is the first screen (what is needed), 1 the first step, one past the last the end
-    let it = null, asking = false;
+    let it = null, asking = false, back = null;   // back: takes the last tap back
     const w = () => inLanguage(WORDS, it?.lang);
     const step = () => it.steps[it.at - 1];
     const last = () => it.steps.length + 1;
@@ -133,12 +133,14 @@ export default {
       },
       /** Closed at the end; everywhere else a tap asks. */
       tap() {
-        it.used = now();
-        if (it.answer) { it.answer = null; return undefined; }
-        if (it.offer) { startTimer(); return undefined; }
-        if (it.at > it.steps.length && !it.writing) { it = null; return leave(); }
+        const was = it, { answer, at } = it;
+        back = null; it.used = now();
+        if (it.answer) { it.answer = null; back = () => { was.answer = answer; }; return undefined; }
+        if (it.offer) { startTimer(); back = () => { other('timer').drop(was.timers[at]); delete was.timers[at]; was.said = undefined; was.offer = true; }; return undefined; }
+        if (it.at > it.steps.length && !it.writing) { it = null; back = () => { it = was; open(); }; return leave(); }
         return 'pass';
       },
+      untap() { back?.(); back = null; },
       down() {
         it.used = now(); it.said = undefined;
         if (it.answer) { it.answer.at = Math.min(it.answer.pages.length - 1, it.answer.at + 1); return; }

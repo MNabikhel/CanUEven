@@ -13,7 +13,7 @@ const WORDS = {
 
 export default {
   kind: 'connect',
-  create({ now, open, isOpen, post }) {
+  create({ now, open, isOpen, post, redraw, sure }) {
     let it = null;                         // { id, pages, page, step: 'ask' | 'busy' | 'done' | 'not' | 'over', why, at }
     const w = () => inLanguage(WORDS, it.lang);
     const send = (name, body) => Promise.resolve().then(() => post(name, body));
@@ -22,8 +22,14 @@ export default {
     function yes() {
       const was = it, over = (why) => { was.step = 'over'; was.why = why; };
       it.step = 'busy';
+      // done on the computer it cannot be taken back: it waits until the tap was surely a yes, not the first half of Even's menu
+      const mine = was.waits = {}, wait = sure();
+      const settled = (ok) => { if (it !== was || was.waits !== mine) return; was.waits = null; if (ok) go(was, over); else { was.step = 'ask'; redraw(); } };
+      if (wait === true) settled(true); else Promise.resolve(wait).then(settled);
+    }
+    function go(was, over) {
       const slow = setTimeout(() => { if (was.step === 'busy') { over(w().slow); again(was); } }, SLOW_MS);
-      send('connect-yes', { id: it.id }).then((r) => { if (r.ok) was.step = 'done'; else over(was.lang.startsWith('zh') ? r.zh : r.en); }, () => over(inLanguage(WORDS, was.lang).slow))
+      send('connect-yes', { id: was.id }).then((r) => { if (r.ok) was.step = 'done'; else over(was.lang.startsWith('zh') ? r.zh : r.en); }, () => over(inLanguage(WORDS, was.lang).slow))
         .then(() => { clearTimeout(slow); again(was); });
     }
     const no = () => { send('connect-no', { id: it.id }).catch(() => {}); };
@@ -45,10 +51,11 @@ export default {
         if (now() - it.at < EARLY_MS || !last()) return undefined;         // meant for what was there before; or not everything was seen
         return yes();
       },
+      untap() { if (it?.waits) { it.waits = null; it.step = 'ask'; } },
       up() { if (it.step === 'ask' && it.page) it.page--; },
       down() { if (it.step === 'ask' && !last()) { it.page++; it.at = now(); } },
-      close() { if (it.step === 'ask') { no(); it.step = 'not'; return STAY; } it = null; return undefined; },
-      away() { if (it?.step === 'ask') no(); it = null; },
+      close() { if (it.step === 'ask' || it.waits) { it.waits = null; no(); it.step = 'not'; return STAY; } it = null; return undefined; },
+      away() { if (it?.step === 'ask' || it?.waits) no(); it = null; },
       tick() {},
     };
   },

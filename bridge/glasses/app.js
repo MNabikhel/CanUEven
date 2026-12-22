@@ -37,7 +37,7 @@ function asText(chunks) {
 
 export default {
   kind: 'app',
-  create({ now, open, leave, redraw, tell, isOpen, takeOver, get, post, hear, deaf, confirms = false }) {
+  create({ now, open, leave, redraw, tell, isOpen, takeOver, get, post, hear, deaf, sure, confirms = false }) {
     let it = null;                         // { mode: 'run' | 'list' | 'delete' | 'ready' | 'remind', lang, shownAt, ... }
     let reminders = [], asked = false, under = null;   // under: the app that a reminder has covered
     const w = () => inLanguage(WORDS, it?.lang), name = (s, n) => s.replace('{n}', cut(n, 30));
@@ -104,11 +104,13 @@ export default {
     /** One touch after the other, in the order they were made. */
     function touch(run, what) {
       if (!run.view) return;
+      // a yes to a question by CanUEven cannot be taken back: it waits until no hold (Even's own menu) can follow the tap
+      const wait = what === 'tap' && run.view.asks ? sure() : true;
       const body = { s: run.view.id, what, n: run.view.n, seen: run.drawn === `${run.view.id} ${run.view.n}` ? now() - run.shownAt : 0, lang: run.lang };
       if ((run.queued ?? 0) >= 6) return;
       if (!run.queued) run.waitsFrom = now();
       run.queued = (run.queued ?? 0) + 1;
-      run.sending = run.sending.then(() => (run.over ? null : post('app-touch', body, soon(TOUCH_WAIT)))).then((v) => { run.queued--; run.waitsFrom = now(); if (v) arrived(run, v); }, () => { run.queued--; failed(run); });
+      run.sending = run.sending.then(() => wait).then((ok) => (run.over || !ok ? null : post('app-touch', body, soon(TOUCH_WAIT)))).then((v) => { run.queued--; run.waitsFrom = now(); if (v) arrived(run, v); }, () => { run.queued--; failed(run); });
     }
 
     // the microphone, for one answer: on only while the screen says "Listening"
@@ -192,7 +194,7 @@ export default {
         const was = it, t = w();
         if (was.step !== 'ask') return undefined;
         was.step = 'busy';
-        Promise.resolve().then(() => post('app-delete', { ticket: was.ticket })).then((r) => { if (it === was && isOpen()) { it = null; tell(r.ok ? name(was.back ? t.isAway : t.removed, was.name) : t.late); } },
+        Promise.resolve(sure()).then((ok) => { if (ok) return it === was ? post('app-delete', { ticket: was.ticket }) : null; was.step = 'ask'; if (it === was) redraw(); return null; }).then((r) => { if (r && it === was && isOpen()) { it = null; tell(r.ok ? name(was.back ? t.isAway : t.removed, was.name) : t.late); } },
           (e) => { if (it === was && isOpen()) { it = null; tell(e.message); } });
         return undefined;
       },

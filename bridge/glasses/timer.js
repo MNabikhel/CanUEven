@@ -113,6 +113,8 @@ export default {
       /** For another tool: a timer that starts behind it; detail is said when it is up. Answers its number,
        *  0 when there are too many. */
       start(seconds, label, language, detail) { lang = language ?? lang; return timers.length < MOST ? start(seconds, label, detail).id : 0; },
+      /** A timer another tool has started is not wanted after all. */
+      drop(id) { timers = timers.filter((t) => t.id !== id); },
       /** The seconds left of a timer another tool has started, or null when it is over or gone. */
       leftOf(id) { const t = timers.find((each) => each.id === id && !each.rang); return t ? shown(t) : null; },
 
