@@ -21,7 +21,7 @@ export function calendarAddress(text) {
 
 export function calendarDriver({ connection, now = Date.now }) {
   const address = connection.secret?.address ?? '';
-  let held = null, asking = null, slow = false, drop;                      // held: { at, calendar, tag }; slow: the last reading took long
+  let held = null, asking = null, slow = false, checking = false, drop;                      // held: { at, calendar, tag }; slow: the last reading took long
   /** Held for a day after it was last read, also when nobody asks again. */
   function keep(it) { held = { ...it, at: now() }; clearTimeout(drop); drop = setTimeout(() => { held = null; }, KEEP_MS); drop.unref?.(); return held; }
   const letGo = () => { clearTimeout(drop); held = null; };
@@ -31,6 +31,8 @@ export function calendarDriver({ connection, now = Date.now }) {
     if (r.status === 304 && had) return keep(had);
     if ([401, 403, 404, 410].includes(r.status)) throw plain(`The calendar's address does not work any more (${home.host} answers ${r.status}). Copy the address again and connect it anew.`, 'sign-in', 502);
     if (r.status !== 200) throw plain(`${home.host} did not give the calendar (it answers ${r.status}). Try again later.`, 'unreachable', 502);
+    // read once already, so the address was right: a web page now is something in between, often a network's sign-in
+    if (!checking && /^\uFEFF?\s*</.test(r.text)) throw Object.assign(plain(`${home.host} sent a web page instead of your calendar. If this network has a sign-in page, sign in there, then ask again. If not, copy the calendar's address again and connect it anew.`, 'not-calendar', 502), { portal: true });
     return keep({ calendar: readCalendar(r.text), tag: typeof r.headers.etag === 'string' ? r.headers.etag.slice(0, 300) : '' });
   }
   /** { at, calendar }: the time goes with it, for the day can be over before the answer is made. */
@@ -49,7 +51,7 @@ export function calendarDriver({ connection, now = Date.now }) {
     try { return await (stop ? Promise.race([mine, stop]) : mine); }
     catch (e) {
       // off the internet for a while: yesterday's copy is better than none, and says so
-      if (held && ['unreachable', 'slow'].includes(e.code) && now() - held.at < KEEP_MS) return held;
+      if (held && (e.portal || ['unreachable', 'slow'].includes(e.code)) && now() - held.at < KEEP_MS) return held;
       throw e;
     } finally { clearTimeout(timer); }
   }
@@ -63,7 +65,8 @@ export function calendarDriver({ connection, now = Date.now }) {
     /** Reads it once, when it is connected: { name, count }. */
     async check() {
       letGo();
-      const { calendar: c } = await calendar(null).catch((e) => {
+      checking = true;
+      const { calendar: c } = await calendar(null).finally(() => { checking = false; }).catch((e) => {
         if (e.code !== 'sign-in') throw e;
         const at = new URL(address);
         throw plain(/\/public\/basic\.ics$/.test(at.pathname) ? `That is the public address, which works only for a calendar everyone may see. Copy the one below it, "Secret address in iCal format".` : `${at.host} has no calendar at this address. Copy the whole address once more and paste it.`, 'failed');

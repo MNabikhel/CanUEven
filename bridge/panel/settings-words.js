@@ -295,6 +295,7 @@ Object.assign(ZH, {
 Object.assign(FORMS, {
   '{h} sent a web page instead of an answer. If this network has a sign-in page, sign in there, then ask again.': '{h} 发来的是网页，不是回答。如果这个网络有登录页面，请先登录，然后再问一次。',
   'The program "{n}" stopped. Ask again. If it stops again, check on the computer that it is still installed.': '程序“{n}”停止了。请再问一次。如果它又停了，请在电脑上检查它是否还装着。',
+  "{h} sent a web page instead of your calendar. If this network has a sign-in page, sign in there, then ask again. If not, copy the calendar's address again and connect it anew.": '{h} 发来的是网页，不是你的日历。如果这个网络有登录页面，请先登录，然后再问一次。如果没有，请重新复制日历的地址，再连接一次。',
   '{h} no longer offers that. Say it again, or do it in {n} itself.': '{h} 现在不提供这个功能了。请再说一次，或者直接在 {n} 里操作。',
   '{h} is slow and did not answer. Try again in a few minutes.': '{h} 回应太慢，没有回答。请几分钟后再试。',
 });

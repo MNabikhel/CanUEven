@@ -123,3 +123,23 @@ readline.createInterface({ input: process.stdin }).on('line', (l) => { const m =
   assert.equal((await tap(ctxOf(dir), next)).en, `Nothing was changed. ${stopped}`);
   c.stop();
 });
+
+const tomorrow = () => { const d = new Date(Date.now() + 86400000); return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`; };
+const ics = (title) => `BEGIN:VCALENDAR\nVERSION:2.0\nBEGIN:VEVENT\nUID:${title}\nDTSTART:${tomorrow()}T160000\nDTEND:${tomorrow()}T164500\nSUMMARY:${title}\nEND:VEVENT\nEND:VCALENDAR\n`;
+const gives = (title) => () => [200, { 'Content-Type': 'text/calendar' }, ics(title)];
+const portal = () => [200, { 'Content-Type': 'text/html' }, '<!doctype html><h1>Sign in to the hotel network</h1>'];
+
+test('a sign-in page in place of a calendar: the copy is used, and without one the words are true', async (t) => {
+  const cal = await calendar(gives('Dentist')), dir = folder(), c = connectorsFor(dir);
+  await c.addCalendar({ address: cal.address });
+  cal.give = portal;
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 6 * 60000 });
+  assert.match((await say('What is on my calendar tomorrow?', ctxOf(dir))).reply, /Dentist/);
+  t.mock.timers.reset();
+  c.stop();                                                               // CanUEven started anew: no copy
+  const { reply } = await say('What is on my calendar tomorrow?', ctxOf(dir));
+  assert.match(reply, /sent a web page instead of your calendar\. If this network has a sign-in page, sign in there, then ask again\./);
+  assert.match((await say('我明天有什么安排？', ctxOf(dir, [], { zh: true }))).reply, /网页/);
+  // pasted when connecting: that one is about the address
+  await assert.rejects(c.addCalendar({ address: `${cal.origin}/other.ics` }), /There is no calendar at that address/);
+});
