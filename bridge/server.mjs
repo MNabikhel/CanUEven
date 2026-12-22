@@ -908,19 +908,24 @@ async function withNames(asr, audio, language, words) {
   return tokenizer.decode(out.tolist()[0].slice(start.length).map(Number), { skip_special_tokens: true }).trim();
 }
 const whisperFolder = path.join(paths.models, ...WHISPER.split('/'));
-/** The standard model's files, by facts and not by the library's words: 'damaged', 'missing' (some are not here yet) or 'right'. */
-function whisperFiles() {
-  let missing = false;
-  const damaged = (names, right) => names.some((name) => {
-    try { return !right(path.join(whisperFolder, name), name); } catch (e) {
-      if (e.code === 'ENOENT') missing = true;
-      return e instanceof SyntaxError || e.code === 'EIO';                // a file that another program holds for a moment is not damaged
+/** The standard model's files that are not as they should be, by facts and not by the library's words. */
+function whisperFiles(names = [...Object.keys(WHISPER_BYTES), ...WHISPER_JSON]) {
+  const damaged = [], missing = [];
+  for (const name of names) {
+    const file = path.join(whisperFolder, name);
+    try {
+      if (name in WHISPER_BYTES ? fs.statSync(file).size !== WHISPER_BYTES[name] : !JSON.parse(fs.readFileSync(file, 'utf8'))) damaged.push(name);
+    } catch (e) {
+      if (e.code === 'ENOENT') missing.push(name);
+      else if (e instanceof SyntaxError || e.code === 'EIO') damaged.push(name);   // a file that another program holds for a moment is not damaged
     }
-  });
-  if (damaged(Object.keys(WHISPER_BYTES), (file, name) => fs.statSync(file).size === WHISPER_BYTES[name])) return 'damaged';
-  if (damaged(WHISPER_JSON, (file) => JSON.parse(fs.readFileSync(file, 'utf8')))) return 'damaged';
-  return missing ? 'missing' : 'right';
+  }
+  return { damaged, missing, whole: !damaged.length && !missing.length };
 }
+/** The library goes on without some of the small files, and then writes wrong words without a word about it
+ *  (without generation_config.json: "Commission" for nearly everything). So they are looked at before a load is
+ *  believed. The two large files are not, here: a model that opens has them, also a newer one with other sizes. */
+const whisperSmallFiles = () => whisperFiles(WHISPER_JSON).whole;
 /** Parts of a download that was cut off: the library writes into such files and never comes back to them. */
 function clearHalfDownloads() {
   for (const dir of [whisperFolder, path.join(whisperFolder, 'onnx')]) {
@@ -941,7 +946,7 @@ function hearFileErrors() {
     return stream;
   };
 }
-let whisperRepaired = false;                                              // once per start
+let whisperRepaired = false;                                              // the large files: once per start
 async function whisper(name, force, started) {
   const before = force ? null : speechRetry.blocked(name);
   if (before?.notOpened) throw before;                                    // 77 MB are not read again on every status check
@@ -954,25 +959,47 @@ async function whisper(name, force, started) {
   tf.env.allowRemoteModels = false;                                       // use the copy on disk: no network at all
   const standard = name === WHISPER && !env.STT_MODEL;                    // a model somebody named in STT_MODEL is theirs: never judged or deleted
   let asr, fetched = false;
-  try { asr = await load(); } catch (e) {
+  try {
+    if (standard && !whisperSmallFiles()) throw new Error('a file of the speech model is not here, or is damaged');
+    asr = await load();
+  } catch (e) {
     if (standard) {
-      if (whisperFiles() === 'damaged' && !whisperRepaired) {
-        whisperRepaired = true;
+      const { damaged, missing, whole } = whisperFiles();
+      if (before && !whole) throw before;                                 // it failed a moment ago: nothing is touched again yet
+      if (damaged.length) {
+        const large = damaged.some((file) => file in WHISPER_BYTES);
+        if (large && whisperRepaired) throw cannot(e);
+        whisperRepaired ||= large;
         console.log('The speech model on this computer is damaged. Fetching it again...');
-        try { fs.rmSync(whisperFolder, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 }); } catch { /* a file is in use: said below */ }
-      }
-      if (whisperFiles() !== 'missing') throw cannot(e);                  // a download changes nothing: the library opens the files that are here
+        for (const file of damaged) {                                     // those files only: what is good stays
+          try { fs.rmSync(path.join(whisperFolder, file), { force: true }); } catch { /* in use: said below */ }
+        }
+      } else if (missing.length && fs.existsSync(whisperFolder)) console.log('A part of the speech model is not on this computer. Fetching what is missing...');
+      const now = whisperFiles();
+      if (now.damaged.length || !now.missing.length) throw cannot(e);     // a download changes nothing: the library opens the files that are here
       clearHalfDownloads();
     }
     asr = await fetchSpeech(name, force, started, async () => {
       tf.env.allowRemoteModels = true;
       fileError = null;
-      try { return await load(); } catch (e) {
+      try {
+        const loaded = await load();
+        if (standard && !whisperSmallFiles()) throw new Error('a part of it did not arrive');   // refused, and passed over by the library
+        return loaded;
+      } catch (e) {
         if (fileError) throw fileError;
-        throw standard && whisperFiles() === 'right' ? notOpened(e) : e;   // it arrived whole
+        throw standard && whisperFiles().whole ? notOpened(e) : e;        // it arrived whole
       } finally { tf.env.allowRemoteModels = false; }
     });
     fetched = true;
+  }
+  // A model named in STT_MODEL is theirs: nothing of it is judged or deleted. But a Whisper model that was saved
+  // without generation_config.json is asked for it once more; without an answer it is used as it is, as before.
+  const theirs = path.join(paths.models, ...name.split('/')), without = () => fs.existsSync(path.join(theirs, 'config.json')) && !fs.existsSync(path.join(theirs, 'generation_config.json'));
+  if (!standard && asr.model.config?.model_type === 'whisper' && without()) {
+    tf.env.allowRemoteModels = true;
+    try { asr = await load(); } catch { /* as before */ } finally { tf.env.allowRemoteModels = false; }
+    if (without()) console.log(`The speech model ${name} has no file generation_config.json on this computer, so what it writes may be wrong. To try to fetch it: connect to the internet, then close CanUEven and start it again.`);
   }
   speechRetry.clear(name);
   // warm up so the first question is not slow (a model for many languages is told which, or it says it assumes English)
