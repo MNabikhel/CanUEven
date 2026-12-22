@@ -72,7 +72,7 @@ export function mountDesk(place, { post, say = () => {}, every = EVERY_MS }) {
   language();
   const words = new Map(), list = make('ul', { style: STYLE.list });
   const title = write(words, make('h2', { tabIndex: -1 }), 'From your glasses');
-  place.replaceChildren(make('div', {}, title, write(words, make('p', { className: 'small soft', style: { marginTop: '4px' } }), 'Copy it to where you need it. CanUEven does not send it.')), make('div', {}, list));
+  place.replaceChildren(make('div', {}, title, write(words, make('p', { className: 'small soft' }), 'Copy it to where you need it. CanUEven does not send it.')), make('div', {}, list));
   place.classList.add('pair'); place.hidden = true;
   addEventListener('page-language', () => { language(); for (const all of [words, ...[...items.values()].map((i) => i.words)]) for (const [el, [text, values]] of all) write(all, el, text, values); });
   // the same sentence twice in a row is news to a screen reader only when the line was empty in between

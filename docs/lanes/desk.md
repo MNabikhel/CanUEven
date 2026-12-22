@@ -1,8 +1,6 @@
 # Lane desk: "put that on my computer"
 
-NOT FINISHED in one point: **the card is not on Home.** It waits for the new look, which was not in
-claude/peaceful-gates-7kx47g when this was written. Until it is mounted the glasses say "on Home" and no page
-shows the text, so **do not release it like this**.
+The card is on Home (the new look), and the glasses screens are in the new look too.
 
 ## What a person can say
 - "Write a reply to Priya: yes, but only from March" (also: message, email, text, note; in Chinese
@@ -11,17 +9,13 @@ shows the text, so **do not release it like this**.
 - "Write a reply to Priya": it asks what it should say.
 - "Put that on my computer", after an answer.
 - "Put on my computer: call the plumber at nine": their own words, no model.
-- On the computer (once mounted): Copy, "Put it back" for 20 seconds, Remove.
+- On the computer, on Home under "From your glasses": Copy, "Put it back" for 20 seconds, Remove.
 - "Send Priya a message saying ...", "text Tom that ...", "email my landlord about ...", "tell Priya that ...",
   给小李发消息说……: written like any draft, and the screen says first "Not sent".
 - "Send it" is answered with: CanUEven sends nothing.
 
-## Putting the card on Home
-- an empty `<section id="desk" hidden></section>` on Home
-- `import('./panel/desk.js').then(({ mountDesk }) => mountDesk($('desk'), { post: (name, body) => post(`pc/${name}`, body), say: (text) => { $('say').textContent = text; } })).catch(() => {});`
-- the translation of the page (`inPlace()`) must skip the section: it would take the line breaks out of the texts.
-
 ## What is left
+- Five long texts on Home push the app field well below the first screenful (390 px).
 - "tell Priya about ...", a send order that names nobody and 告诉 with a full name are not taken.
 - A service that can really send (lane-assistant): `ctx.sends(asked)` answering true leaves the order alone.
   Nothing sets it yet; "on Slack" is dropped from `asked`, so it has to read it from the text.
@@ -50,4 +44,4 @@ computer. CanUEven does not send it."
 ## Files outside this lane's own
 `server.mjs` (a few marked places: import, what "that" means, and words for the computer are no answer to the app
 builder), `glasses/index.js` (`onlyShown`, the import), `glasses/sayings.js`, `package.json` (the check files),
-`test/touch.test.mjs` and `test/first-screen.test.mjs` (one line each).
+`test/touch.test.mjs` and `test/first-screen.test.mjs` (one line each), `panel.html`, `panel.js`, `panel/screens.js` (the card on Home).

@@ -9,8 +9,10 @@ import { fileURLToPath } from 'node:url';
 import desk from '../features/desk.mjs';
 import { mountDesk, markOf, copyText, ZH } from '../panel/desk.js';
 import { traditional } from '../glasses/traditional.js';
+import { makeScreens } from '../panel/screens.js';
 
-const source = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'panel', 'desk.js'), 'utf8');
+const bridge = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), read = (...file) => fs.readFileSync(path.join(bridge, ...file), 'utf8');
+const source = read('panel', 'desk.js');
 
 // ---- the page ----
 class El {
@@ -227,4 +229,23 @@ test('the keyboard is brought into view where it goes, and stays beside a line t
     refuse = true; command = false; press('Copy'); await until('the line', () => shows('press Cmd+C'));
     assert.match(seen.at(-1)[0].textContent, /press Cmd\+C/);
   } finally { El.prototype.scrollIntoView = was; }
+});
+
+test('Home holds the card: an empty hidden place before the parts of a state, mounted by the page, and left alone by its translation', () => {
+  const html = read('panel.html'), at = html.indexOf('<div class="gap" id="desk" hidden></div>');
+  assert.ok(at > html.indexOf('id="cannot"') && at < html.indexOf('id="home-glass"'), 'after what puts something right, before the rest of Home');
+  assert.match(read('panel.js'), /mountDesk\(\$\('desk'\), \{ post: \(name, body\) => post\(`pc\/\$\{name\}`, body\)/);
+  // a text of the card stands on Home: the page's Chinese does not reach into it
+  const words = { nodeType: 3, nodeValue: 'Copy\n  Remove' }, card = { closest: (css) => (css.includes('#desk') ? card : null) };
+  words.parentElement = card;
+  const fake = (nodes = []) => {
+    const el = { nodeType: 1, hidden: false, parentElement: null, contains: () => false, getAttribute: () => null, setAttribute() {}, focus() {}, closest: () => null };
+    el.ownerDocument = { createTreeWalker: () => { let i = 0; return { currentNode: el, nextNode: () => nodes[i++] ?? null }; } };
+    return el;
+  };
+  const page = new Map([['home', fake([words])]]), $ = (id) => { if (!page.has(id)) page.set(id, fake()); return page.get(id); };
+  const win = new EventTarget(); win.Event = Event; win.MutationObserver = class { observe() {} };
+  lang = 'zh'; makeScreens({ $, win });
+  place.hidden = true;                                       // no card was opened here
+  assert.equal(words.nodeValue, 'Copy\n  Remove');
 });

@@ -1270,6 +1270,9 @@ $('update-forget').addEventListener('click', () => updateStep('forget'));
 // ---- the language -------------------------------------------------------------------
 await import('./panel/screens.js').then(({ makeScreens }) => { const s = makeScreens({ $ }); inScreen = s.t; addEventListener('page-language', () => { drawStatus(); }); }).catch(() => {});
 
+// "From your glasses" on Home: the texts put on this computer (panel/desk.js).
+await import('./panel/desk.js').then(({ mountDesk }) => mountDesk($('desk'), { post: (name, body) => post(`pc/${name}`, body), say: (text) => { $('say').textContent = text; } })).catch(() => {});
+
 // ---- start --------------------------------------------------------------------------
 // The parts of My things, a file each in panel/. One that fails leaves the others standing.
 async function drawThings() {
