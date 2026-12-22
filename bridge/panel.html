@@ -178,6 +178,8 @@
 
   /* ---- what can be said ---- */
   .langs { display: flex; gap: 8px; margin: -10px 0 26px; }
+  .rail .langs { margin: -6px 0 14px; padding: 0 12px; }
+  .rail .rest { margin: -4px 0 14px; padding: 0 12px; font-size: 13px; line-height: 1.45; color: var(--soft); }
   .langs button[aria-pressed="true"] { background: var(--press); color: var(--on-press); }
   .kind { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 5fr); gap: 6px 36px; padding: 24px 0; border-top: 1px solid var(--line); }
   .kind h3 { margin: 7px 0 4px; font-size: 17px; }
@@ -280,6 +282,9 @@
     .rail button.go { padding: 8px 14px; }
     .rail .what, .rail .version { display: none; }
     .rail .privacy { margin: 6px 0 0; width: 100%; padding: 6px 4px; }
+    .rail .langs { order: -1; margin: 0 0 6px; padding: 0 4px; }
+    .rail .rest { order: -1; width: 100%; margin: 0; padding: 0 4px 6px; }
+    .rail .name { order: -2; width: auto; margin-right: auto; }
     .rail .privacy:is(.cloud, .work) { padding: 10px 14px; }
     main { padding: 26px 20px 32px; }
     /* The menu sits above the screen here: let the whole page scroll, so a short or zoomed-in
@@ -317,9 +322,11 @@
 </style>
 </head>
 <body>
-<nav class="rail" aria-label="Menu">
+<nav class="rail" id="menu" aria-label="Menu">
   <div class="name">CanUEven</div>
   <div class="what">Answers and your own apps for Even G2 glasses</div>
+  <div class="langs" role="group" aria-label="Language of this screen"><button class="plain small" id="menu-en" aria-pressed="true" lang="en">English</button><button class="plain small" id="menu-zh" aria-pressed="false" lang="zh">中文</button></div>
+  <p class="rest" id="menu-rest" hidden>My things, Connectors and Settings are still in English.</p>
   <button class="go" data-go="home" aria-current="page">Home<span class="dot" id="dot-home" role="img" aria-label="checking"></span></button>
   <button class="go" data-go="sayings">What to say</button>
   <button class="go" data-go="try">Try it<span class="news" id="try-news" hidden>new</span></button>
@@ -448,6 +455,7 @@
       <button class="act" id="ask">Ask</button>
     </div>
     <p class="note" id="try-note"></p>
+    <div class="buttons" id="try-home" hidden><button class="plain" data-go="home">Open Home</button></div>
     <div class="box" style="margin-top:36px; max-width:624px">
       <h2>Try talking, with virtual glasses</h2>
       <p class="help" style="margin:0">Even's simulator opens in its own window and shows the glasses display. Press <b>Click</b>,
@@ -486,7 +494,7 @@
     <div class="box" id="build-box">
       <h2>Build something new</h2>
       <div class="warn" id="build-none" style="margin-bottom:14px" hidden>
-        <b>No model is running, so nothing can be built yet.</b>
+        <b>There is no model to build apps with yet. Choose one:</b>
         <div class="buttons"><button class="plain small" type="button" id="build-start">Start LM Studio's server</button><button class="plain small" type="button" id="build-get" hidden>Get LM Studio</button><button class="plain small" type="button" id="build-use-cloud">Use Claude or GPT</button></div>
         <p class="note bad" id="build-start-note" hidden></p>
       </div>
@@ -603,6 +611,7 @@
           <div class="key-row">
             <input type="password" id="api-key" autocomplete="new-password" spellcheck="false">
             <button class="plain" type="button" id="key-check">Check the key</button>
+            <button class="plain" type="button" id="key-remove" hidden>Remove this key</button>
           </div>
           <p class="help" id="key-help"></p>
           <p class="note" id="key-note" role="status" hidden></p>

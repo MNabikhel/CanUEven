@@ -83,6 +83,8 @@
   #photo-row button { flex: 1; min-height: 54px; padding: 0 18px; border-radius: 27px; background: var(--calm); color: var(--ink); font-weight: 600; }
   #photo-row button:disabled { opacity: .5; cursor: default; }
   #photo-small { display: block; max-width: 100%; max-height: 160px; margin: 0 0 12px; border-radius: 12px; }
+  #cloud.calm { padding: 0 4px; background: none; color: var(--soft); }
+  #photo-off { flex: 1; margin: 0 4px; font-size: 15px; color: var(--soft); }
   #photo-note { margin: 0 4px 12px; font-size: 15px; color: var(--soft); }
 
   /* ---- what can be said, what a touch does, what is running ---- */
@@ -107,6 +109,8 @@
   .ok::before { content: "OK  "; font-weight: 650; color: var(--good); }
   .bad::before { content: "Not ready  "; font-weight: 650; color: var(--bad); }
   #checks .bad { color: var(--ink); }
+  :lang(zh) .ok::before { content: "正常  "; }
+  :lang(zh) .bad::before { content: "未就绪  "; }
 
   @media (min-width: 640px) { body { padding-top: 24px; } .display { border: 1px solid var(--line); border-radius: 36px; } }
   /* the phone on its side: the display and what to press fit together */
@@ -137,7 +141,7 @@
   <div class="row" id="tool-row" role="group" aria-label="The tool on the glasses" hidden><button id="t-up">Swipe up</button><button id="t-tap">Tap</button><button id="t-down">Swipe down</button><button id="t-close">Double tap</button></div>
   <div class="row" id="talk-row"><button id="b" aria-pressed="false">Talk (tap again to send)</button></div>
   <div class="row typed"><input type="text" id="q" placeholder="Type a question" aria-label="Your question" enterkeyhint="send" autocomplete="off"><button id="s">Ask</button></div>
-  <div class="row" id="photo-row"><button id="photo-take">Take or choose a picture</button><button id="photo-done" hidden>Forget this picture</button><input type="file" id="photo" accept="image/*" hidden></div>
+  <div class="row" id="photo-row"><button id="photo-take">Take or choose a picture</button><p id="photo-off" hidden>Pictures work only with LM Studio on your computer.</p><button id="photo-done" hidden>Forget this picture</button><input type="file" id="photo" accept="image/*" hidden></div>
   <img id="photo-small" alt="The picture your questions are about" hidden>
   <p id="photo-note" hidden></p>
 </div>
@@ -181,6 +185,7 @@ import { makeTiles, imageObject, WIDTH, HEIGHT } from './glasses/tiles.js';
 import { mirror } from './glasses/blocks.js';
 import { VOICE, VOICE_TEXT, fewLines, listenShapes, thinkShapes, homePicture, voiceWords } from './glasses/voice.js';
 import { parted, timeText, twelve } from './glasses/text.js';
+import { privacyOnPhone } from './glasses/privacy.js';
 
 const $ = (id) => document.getElementById(id);
 // The status line shows plain words; the console keeps its short notes, which the simulator test reads.
@@ -586,20 +591,21 @@ const homeDrawn = () => {
 };
 let homeKey = '';                          // what the painted first screen shows: painted again when the minute or a timer changes it
 const showHome = (options = {}) => { const picture = homeDrawn(); homeKey = picture ? JSON.stringify(picture) : ''; return show(homeText(), { talks: true, ...(picture ? { picture } : {}), ...options }); };
-const isHome = () => !cardShown && !tools.open && (/^(?:Not ready: |Work IQ is on, )/.test($('lens').textContent) || $('lens').textContent.includes(readyText()));
+const isHome = () => !cardShown && !tools.open && (/^(?:Not ready: |还没有选择 AI|還沒有選擇 AI|Work IQ is on, )/.test($('lens').textContent) || $('lens').textContent.includes(readyText()));
 setInterval(() => {
   if (!homeKey || !isHome() || busy || micWanted() || closed || leaving || toolLoop) return;
   const picture = homeDrawn();
   if (picture && JSON.stringify(picture) !== homeKey) showHome({ stays: false });
 }, 1000);
-/** What is in the way of an answer, or '' when there is nothing. */
-const notReady = () => (health?.ok && !health.workIq?.needsEncryption ? '' : health?.ok ? 'Work IQ is on, and this connection is not encrypted. In CanUEven on the computer, open Home and scan the code again.'
-  : `Not ready: ${!health ? "Can't reach the computer." : !health.llm.ok ? health.llm.error : health.stt.error}`);
+/** What is in the way of an answer, or '' when there is nothing. For the glasses in their language, where it has words in it. */
+const notReady = (lang = 'en') => (health?.ok && !health.workIq?.needsEncryption ? '' : health?.ok ? 'Work IQ is on, and this connection is not encrypted. In CanUEven on the computer, open Home and scan the code again.'
+  : lang !== 'en' && health?.llm.none?.[lang] ? health.llm.none[lang]
+    : `Not ready: ${!health ? "Can't reach the computer." : !health.llm.ok ? health.llm.error : health.stt.error}`);
 /** Back to the first screen: from an answer or a message, with a double tap. It never says "ready" when it is not. */
 function goHome() {
   toolText = null;
-  const why = notReady();
-  if (why) { show(why); say(why); st(why, `not ready: ${why}`); return; }
+  const why = notReady(menuLang);
+  if (why) { show(why); say(why); st(notReady(), `not ready: ${notReady()}`); return; }
   showHome(); say(homeText()); st('Ready.', 'ready');
 }
 /** Back to what a question was asked over: a tool or an app, or the answer that was being read. */
@@ -608,7 +614,7 @@ function goBack() {
   if (!card || !askedOver) return false;
   showCard(); return true;
 }
-const toolButtons = () => { $('tool-row').hidden = !tools.open; };
+const toolButtons = () => { $('tool-row').hidden = !tools.open; typeBox(); };
 let askedOver = false;                     // the question that is being asked was asked while the last answer was on the display
 let notice = null;                         // the menu's "can't change this screen" is over a tool: { over: the tool, rings: did it ring then }
 let started = false;                       // the start-up text has been decided: before that no tool may take the display
@@ -622,27 +628,34 @@ const tools = makeTools({
     notice = null;
     if (under && card && under === cardText(card)) { toolText = null; showCard(); return; }   // a timer had covered the answer
     // the first screen is drawn anew: what it said about a timer is old by now, and it never says "ready" when it is not
-    const why = under && !under.includes(readyText()) ? '' : notReady(), text = why || (under && !under.includes(readyText()) ? under : homeText());
+    const why = under && !under.includes(readyText()) ? '' : notReady(menuLang), text = why || (under && !under.includes(readyText()) ? under : homeText());
     drawTool(text, false, text === homeText() ? homeDrawn() : null, null, text === homeText() || text === promised); say(text);
     if (toolText?.picture) homeKey = JSON.stringify(toolText.picture);
+    if (why && !under) st(notReady(), `not ready: ${notReady()}`);
   },
   talks: () => promised !== null && $('lens').textContent === promised,
   // never over the microphone or a question. Only a timer that rings may end captions, which say so (they can go on for half an hour)
   free: (by) => started && !listening && !starting && !busy && !closed && (!onSound || (by === 'timer' && tools.open === 'captions')),
   get: (name, limit) => call(`do/${name}`, {}, limit), post: (name, body, signal, limit) => call(`do/${name}`, { method: 'POST', signal, ...(body instanceof Uint8Array ? { headers: { 'Content-Type': 'application/octet-stream' }, body }
     : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}) }) }, limit),
-  ask: (text) => askText(text), hear, deaf, voice: () => glasses, sheet: (what) => { sheet(what); typeBox(what?.page); },
+  ask: (text) => askText(text), hear, deaf, voice: () => glasses, sheet: (what) => { sheet(what); sheetBox = what?.page ?? null; typeBox(); },
   again: () => glasses && first.again(), closing: { known: () => first.closes(), done: () => first.closed() }, forgot: () => { $('q').value = ''; }, sure,
   photo: ({ note = '', url = '', held = Boolean(url), busy: sending = false }) => {   // what the phone shows about the picture (glasses/photo.js)
-    pictured = held;
+    pictured = held; if (!held && !url && !sending && !$('photo-off').hidden) note = '';   // the line in place of the button says it
     $('photo-note').textContent = note; markChinese($('photo-note'), note); $('photo-note').hidden = !note;
     $('photo-small').src = url || 'data:,'; $('photo-small').hidden = !url; $('photo-done').hidden = !held;
     $('photo-take').disabled = sending; $('photo-take').textContent = held ? 'Another picture' : 'Take or choose a picture';
   },
 });
 let pictured = false;                      // the computer holds a picture: questions are about it
-// The box says what typing does: while the interpreter is open it is translated, not asked.
-function typeBox([box, send] = ['Type a question', 'Ask']) {
+addEventListener('page-language', () => tools.take({ kind: 'photo', do: 'language' }));
+// The box says what typing does: while the interpreter is open it is translated, not asked, and an app that
+// waits for words is told them on a page without a microphone.
+let sheetBox = null, boxNow = 'Type a question';
+function typeBox() {
+  const [box, send] = tools.wantsWords ? ['Type what you would say', 'Say it'] : sheetBox ?? ['Type a question', 'Ask'];
+  if (box === boxNow) return;
+  boxNow = box; if (tools.wantsWords) $('q').value = '';
   $('q').placeholder = box; $('s').textContent = send;
   $('q').setAttribute('aria-label', box === 'Type a question' ? 'Your question' : box);
   markChinese($('q'), box); markChinese($('s'), send);
@@ -1229,6 +1242,7 @@ async function exitApp() {
 }
 async function openAgain() {
   closed = false;
+  if (notReady()) return goHome();
   await showHome(); st('Ready.', 'ready');
 }
 
@@ -1250,17 +1264,20 @@ const readyScreen = () => (glasses ? first.ready(readyText(), menuLang) : readyT
 /** The language of the glasses' own words: that of the last question, and before the first one what Settings says is spoken. */
 let asked = false;
 function spokenIn(lang) { asked = true; menuLang = lang; }
+let goesTo = '';                           // the sentences about where questions go, as they stand on the page
 async function checkHealth() {
   try {
     health = await call('health', {}, 60000);
-    const cloud = health.llm.cloud ? health.llm.provider : '';             // a cloud service instead of LM Studio
+    const cloud = health.llm.cloud ? health.llm.provider : '', far = cloud || ![undefined, 'here', 'network'].includes(health.llm.at);   // a cloud service instead of LM Studio
     check('c-llm', health.llm.ok, health.llm.ok ? `Model: ${health.llm.model}${cloud ? ` (cloud: ${cloud})` : ''}` : `Model: ${health.llm.error}`);
     const work = Boolean(health.workIq?.on);                               // answers can hold company information
-    $('cloud').hidden = !cloud && !work;
+    const goes = !far && work ? ['Work IQ is on. Answers can hold company information from Microsoft 365. Each one ends with "(from Work IQ)" or "(not from Work IQ)".'] : privacyOnPhone(health);
+    $('cloud').hidden = !goes.length;
+    $('cloud').className = far || work ? '' : 'calm';
+    $('photo-take').hidden = Boolean(far); $('photo-off').hidden = !far;     // a picture is looked at only by a model of one's own
     $('title').textContent = document.title = cloud ? 'CanUEven (cloud AI)' : work ? 'CanUEven (local AI with Work IQ)' : 'CanUEven (local AI)';
-    $('cloud').textContent = cloud ? `Cloud model in use. Every question and answer is sent to ${cloud} over the internet. `
-      + "Don't use it for company or confidential information unless that is approved. Speech is still turned into text on the computer."
-      : work ? 'Work IQ is on. Answers can hold company information from Microsoft 365. Each one ends with "(from Work IQ)" or "(not from Work IQ)".' : '';
+    if (goes.join() !== goesTo) $('cloud').replaceChildren(...goes.map((s) => `${s} `));   // a sentence each: that is how phone.js finds their Chinese
+    goesTo = goes.join();
     if (!asked) { const said = health.stt.languages ?? ['en']; menuLang = said.length === 1 && said[0] === 'zh' ? (health.stt.chinese === 'traditional' ? 'zh-Hant' : 'zh') : 'en'; }
     check('c-stt', health.stt.ok, health.stt.ok ? 'Speech-to-text: ready' : `Speech-to-text: ${health.stt.error}`);
   } catch (e) { health = null; check('c-llm', false, `Model: ${e.message}`); check('c-stt', false, 'Speech-to-text: unknown'); }
@@ -1270,7 +1287,13 @@ async function checkHealth() {
 // ---- start --------------------------------------------------------------------------
 const healthCheck = checkHealth();
 // A quiet sign of life, so the app on the computer can tell whether this page is still open.
-setInterval(() => { fetch('health').catch(() => {}); report(); }, 30000);
+// Its answer is used too: the model may have stopped, or another one may have been chosen, since the page opened.
+setInterval(async () => {
+  report();
+  const was = notReady();
+  await checkHealth();
+  if (!was && notReady() && started && isHome() && !busy && !micWanted() && !closed && !leaving) goHome();
+}, 30000);
 state = await startGlasses();
 glasses = state === 'glasses';
 report({ glasses: state });
@@ -1391,7 +1414,7 @@ if (h?.ok && h.workIq?.needsEncryption) {
 } else if (h?.ok) { if (!quiet) { await showHome(); say(readyText()); } st('Ready.', 'ready'); }
 else {
   const why = !h ? "Can't reach the computer." : !h.llm.ok ? h.llm.error : h.stt.error;
-  if (!quiet) { await show(`Not ready: ${why}`); say(why); }
+  if (!quiet) { await show(notReady(menuLang)); say(why); }
   st(why, 'not ready: ' + why);
 }
 
@@ -1417,10 +1440,10 @@ setInterval(async () => {
   // longer starting, "ready" takes its place, or why it is not ready (the start can fail, and
   // "Ask again in a moment" would then be the wrong thing to say)
   const askedTooSoon = was.startsWith('LM Studio is starting its server') && !now?.llm?.starting;
-  if (!was.startsWith('Not ready: ') && !askedTooSoon) return;  // an answer or a problem from a question stays in view
+  if (!/^(?:Not ready: |还没有选择 AI|還沒有選擇 AI)/.test(was) && !askedTooSoon) return;  // an answer or a problem from a question stays in view
   const why = !now ? "Can't reach the computer." : now.ok ? 'Work IQ is on, and this connection is not encrypted. In CanUEven on the computer, open Home and scan the code again.'
     : !now.llm.ok ? now.llm.error : now.stt.error;
-  const text = ready ? readyScreen() : now?.ok ? why : `Not ready: ${why}`;
+  const text = ready ? readyScreen() : now?.ok ? why : notReady(menuLang);
   if (text === was) return;                // nothing has changed: the glasses are not drawn again
   if (!ready) st(why, 'not ready: ' + why);
   await (ready ? showHome() : show(text)); say(ready ? readyText() : why);

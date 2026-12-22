@@ -424,8 +424,8 @@ question is in. The answer comes back in the language of the question.
   that, your voice goes to your computer as you speak, not only when you send. Its licence
   says "for reference and learning purposes only": read it before you use it for work.
 - Add names that are misheard under **My words** on the screen **My things**.
-- The glasses answer Mandarin in Chinese. **Apps**, **What to say** and the page on the phone can be
-  read in Chinese too; the other screens are in English. No native speaker has read the Chinese texts yet.
+- The glasses answer Mandarin in Chinese. The menu, **Home**, **Try it**, **What to say**, **Apps**
+  and the page on the phone can be read in Chinese too. **My things**, **Connectors** and **Settings** are in English. No native speaker has read the Chinese texts yet.
 - The quality of Chinese answers depends on the model in LM Studio. Qwen models handle
   Chinese well.
 - Speech is turned into text on the computer, also when a cloud model is in use. Only a speech
@@ -443,7 +443,7 @@ see [above](#apps-included-and-made-for-you).)
 > is still turned into text on the computer.
 
 1. Get an API key: [platform.openai.com/api-keys](https://platform.openai.com/api-keys)
-   for OpenAI, or [platform.claude.com/keys/api-keys](https://platform.claude.com/keys/api-keys)
+   for OpenAI, or [platform.claude.com/settings/keys](https://platform.claude.com/settings/keys)
    for Anthropic. A key is separate from a ChatGPT or Claude subscription, and usage is
    billed to the account that owns it.
 2. In **Settings**, choose **ChatGPT (OpenAI)** or **Claude (Anthropic)** and paste
@@ -460,7 +460,8 @@ nothing is saved until you press **Save settings**.
 
 The key is saved only in `bridge/.env` on this computer. The app never shows it again
 and never sends it to the phone. To go back, choose **LM Studio on this computer** in
-Settings. A saved key alone changes nothing.
+Settings. A saved key alone changes nothing. **Remove this key**, beside it, deletes it from this
+computer. The key itself still works until you delete it at the company.
 
 Some things never go to a cloud service, whatever you choose: your papers, pictures you send,
 what you asked CanUEven to keep, what other people say in captions, and, unless you allow it on
@@ -632,8 +633,8 @@ Earlier versions have no **Updates** box, so the move to 0.4.0 is done by hand, 
 
 *Both with a stand-in for the AI model, and a made-up calendar.*
 
-On **Apps** and **What to say**, the buttons **English** and **中文** choose the language. Chinese is
-Simplified or Traditional, as your browser asks.
+The buttons **English** and **中文** in the menu choose the language. Chinese is Simplified or
+Traditional, as your browser asks. **My things**, **Connectors** and **Settings** are still in English.
 
 **Settings** changes things while the app runs. Only **Where CanUEven opens** waits for the
 next start.
@@ -861,7 +862,7 @@ In short. The details, with dates and figures, are in [docs/tested.md](docs/test
 
 | What | How it was tried |
 | --- | --- |
-| The rules above, and every tool | About 1,470 automated checks, with stand-ins for everything outside CanUEven. GitHub runs them on Linux, Windows and a Mac for every proposed change. |
+| The rules above, and every tool | About 1,490 automated checks, with stand-ins for everything outside CanUEven. GitHub runs them on Linux, Windows and a Mac for every proposed change. |
 | Questions and most tools on the glasses | Even's simulator on Linux, with computer voices and recordings of people |
 | The start files and an update | For real, by a program, on GitHub's Windows machine and Mac. Nobody has double-clicked them there. |
 | LM Studio | Its real server on Linux with small models, for version 0.5.0. Newer tools were tried with small models in another program, or with stand-ins. |
@@ -925,7 +926,7 @@ into it (`test/feeder.py`). `test/try-glasses.sh` tries things there step by ste
 | `bridge/app.html` | The page the Even app opens; it drives the glasses |
 | `bridge/features/` | What CanUEven does besides answering, one file each: recognises "set a timer" and the like, and what the model is asked. `index.mjs` says how to add one |
 | `bridge/glasses/` | The tools on the glasses, one file each: what is drawn, and what taps and swipes do. `index.js` says how to add one |
-| `bridge/panel/` | The parts of **My things**, **Apps**, **Connectors**, **What to say** and the first steps on the computer, and their Chinese words (`words.js`) |
+| `bridge/panel/` | The parts of **My things**, **Apps**, **Connectors**, **What to say** and the first steps on the computer, and the Chinese words (`words.js`, and `screens.js` for the menu, **Home** and **Try it**) |
 | `bridge/glassapps/` | Apps on the glasses: the locked box, what an app can do (`api.md`), the trial run, and the 19 included ones (`included/`) |
 | `bridge/builder/` | Has a model write an app: the wish, the instructions, the check of what came back |
 | `bridge/connectors/` | Calendars and other services (`api.md`) |

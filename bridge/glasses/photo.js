@@ -2,6 +2,7 @@
 // glasses say "Got it. Tap and ask." Without a question they show what it says and what matters, as
 // pages. The questions themselves are ordinary ones: the computer holds the picture (features/photo.mjs).
 import { PASS, cut, wrap, inLanguage, LINE_WIDTH, LINES } from './text.js';
+import { pageLanguage } from './language.js';
 
 const LONGEST_SIDE = 1536;                 // in pixels: small print on a letter can still be read
 const MOST_CHARS = 1_500_000;              // of the picture written as text; the computer takes 2 MB
@@ -25,8 +26,6 @@ const WORDS = {
   },
 };
 
-/** The phone's language, for the words before the computer has said which one it is. */
-const phoneLanguage = () => { const l = String(globalThis.navigator?.language ?? ''); return /^zh-(?:tw|hk|mo|hant)/i.test(l) ? 'zh-Hant' : /^zh/i.test(l) ? 'zh' : 'en'; };
 
 /** The picture, smaller, as the address of a JPEG. Drawing it again leaves out what the phone wrote
  *  into the file: the place, the time and the camera. Throws when the phone cannot open it. */
@@ -59,7 +58,18 @@ export async function shrinkPicture(file) {
 export default {
   kind: 'photo',
   create({ now, get, post, tell, leave, isOpen, takeOver, photo = () => {}, shrink = shrinkPicture }) {
-    let state = '', pages = [], page = 0, reminder = '', problem = '', lang = phoneLanguage();
+    // the page's language until the computer has said which one the glasses have
+    let state = '', pages = [], page = 0, reminder = '', problem = '', lang = pageLanguage();
+    let told = null;                       // the phone's note: { what, more }, said again when the page changes its language
+    /** what: one of WORDS, or { text } from the computer. asks: it can be asked again in another language. */
+    const phone = (what, more = {}) => { told = { what, more }; photo({ note: typeof what === 'string' ? inLanguage(WORDS, pageLanguage())[what] : what.text, ...more }); };
+    const whyNot = (l, onPage = '') => get(`photo-ready?lang=${encodeURIComponent(l)}${onPage}`);
+    async function sayAgain() {
+      const was = told;
+      if (!was) return;
+      const text = was.what.asks ? (await whyNot(pageLanguage(), '&page=1').catch(() => ({}))).why : '';
+      if (told === was) phone(text ? { ...was.what, text } : was.what, was.more);
+    }
     let held = 0, checkedAt = 0, shown = '';   // the number of the picture on the computer, or 0; the picture as the phone shows it
     let sending = false, waiting = false;  // a picture is on its way; it waits until a ringing timer is stopped
     let turn = 0, seen = false;            // which sending this is; whether this one has been on the display
@@ -74,26 +84,26 @@ export default {
 
     async function send(file) {
       const mine = ++turn, current = () => mine === turn;
-      seen = false; sending = true; lang = phoneLanguage();
-      photo({ note: w().sending, busy: true });
+      seen = false; sending = true; lang = pageLanguage();
+      phone('sending', { busy: true });
       show('sending');
       try {
-        const ready = await get(`photo-ready?lang=${encodeURIComponent(lang)}`);   // before the picture leaves the phone
+        const ready = await whyNot(lang);                                  // before the picture leaves the phone
         if (!current()) return;
         lang = ready.lang || lang;
-        if (ready.why) throw new Error(ready.why);
-        const picture = await shrink(file).catch(() => { throw new Error(w().cannotOpen); });
+        if (ready.why) throw Object.assign(new Error(ready.why), { asks: true });
+        const picture = await shrink(file).catch(() => { throw Object.assign(new Error(w().cannotOpen), { ours: 'cannotOpen' }); });
         if (!current()) return;
         const { id } = await post('photo', { picture, lang });
         if (!current()) { forgetThere(id); return; }                       // called off while it was on its way
         held = id; checkedAt = now(); sending = false; shown = picture;
-        photo({ note: w().gotPhone, url: picture });
+        phone('gotPhone', { url: picture });
         show('ready');
         const { lines = [], check = '', mark = '', why = '', gone = false } = await get(`photo-read?id=${id}&lang=${encodeURIComponent(lang)}`);
         if (!current()) return;
         if (why) {
           problem = why;
-          if (gone) { held = 0; shown = ''; photo({ note: why }); }
+          if (gone) { held = 0; shown = ''; phone({ text: why, asks: true }); }
           settle('problem');
           return;
         }
@@ -105,21 +115,23 @@ export default {
         problem = e.message;
         if (!sending) { settle('problem'); return; }                       // only the first look failed: questions can still be asked
         sending = false;
-        photo({ note: problem, url: shown, held: Boolean(held) });         // the picture before it, if any, is still the one in use
+        phone(e.ours ?? { text: problem, asks: e.asks }, { url: shown, held: Boolean(held) });   // the picture before it, if any, is still the one in use
         show('problem');
+        if (e.asks && lang !== pageLanguage()) sayAgain();                 // the glasses have the language of the last question
       }
     }
     return {
       take(tool) {
         if (tool.do === 'send') { send(tool.file); return true; }
         if (tool.do === 'check') {                                         // when the page opens: say now if no picture can be read
-          get(`photo-ready?lang=${encodeURIComponent(lang)}`).then(({ why }) => { if (why && !turn) photo({ note: why }); }).catch(() => {});
-          get('photo').then(({ id }) => { if (id && !turn) { held = id; checkedAt = now(); photo({ note: w().still, held: true }); } }).catch(() => {});   // the page was opened again
+          whyNot(pageLanguage(), '&page=1').then(({ why }) => { if (why && !turn) phone({ text: why, asks: true }); }).catch(() => {});
+          get('photo').then(({ id }) => { if (id && !turn) { held = id; checkedAt = now(); phone('still', { held: true }); } }).catch(() => {});   // the page was opened again
           return true;
         }
+        if (tool.do === 'language') { sayAgain(); return true; }           // the page is in another language now
         const words = inLanguage(WORDS, tool.lang ?? lang);
         drop();
-        photo({ note: words.gone });
+        phone('gone');
         if (tool.do === 'gone') return tell(tool.text || words.gone);       // the computer was told by voice, and has forgotten it
         forgetThere();
         if (isOpen()) leave();
@@ -142,18 +154,18 @@ export default {
       up() { page = Math.max(0, page - 1); },
       down() { if (state === 'read') page = Math.min(pages.length - 1, page + 1); },
       /** "Forget everything": the computer has dropped the picture already. */
-      forget() { if (held || sending) { drop(); photo({ note: w().gone }); } },
+      forget() { if (held || sending) { drop(); phone('gone'); } },
       /** A double tap: done with this picture. */
       close() {
         if (state === 'problem' && !held) return;
         const id = held;
-        drop(); photo({ note: w().gone });
+        drop(); phone('gone');
         if (id) forgetThere(id);
       },
       /** One double tap after an answer about the picture forgets it; the next one closes the app. */
       dismiss() {
         if (!held) return false;
-        const id = held; drop(); photo({ note: w().gone }); forgetThere(id);
+        const id = held; drop(); phone('gone'); forgetThere(id);
         return tell(w().gone);
       },
       note: () => (held ? w().inUse : ''),
@@ -167,7 +179,7 @@ export default {
         get('photo').then(({ id }) => {
           if (mine !== turn || id === held) return;
           const on = isOpen();
-          drop(); photo({ note: w().gone });
+          drop(); phone('gone');
           if (on) leave();
         }).catch(() => {});                                                // out of reach for a moment: ask again later
       },

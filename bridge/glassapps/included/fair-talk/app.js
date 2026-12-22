@@ -229,20 +229,20 @@ const verb = (who) => (who.length > 1 || nameOf(who[0]) === w.you ? w.have : w.h
 /** Everybody as a bar beside the dashed line of the fair share, which is further left for somebody who came late. A dashed bar is time somebody could still have. */
 function bars(s, order, chosen, bright) {
   const X = 344, W = 152, high = Math.min(44, 220 / order.length), top = 32 + (220 - high * order.length) / 2;
-  const shown = s.times.map(steps), most = Math.max(...shown), fairs = fairOf(shown.reduce((a, b) => a + b, 0)), fair = Math.max(...fairs), scale = W / Math.max(fair * 2, most, 1), same = fairs.every((f) => f === fair), out = [];
+  const shown = s.times.map(steps), most = Math.max(...shown), fairs = fairOf(shown.reduce((a, b) => a + b, 0)), fair = Math.max(...fairs), scale = W / Math.max(fair * 2, most, 1), same = fairs.every((f) => f === fair), told = fair && !s.early, out = [];      // told: there is something to compare
   order.forEach((i, row) => {
     const y = top + high * (row + 0.5), on = row === chosen, long = shown[i] * scale, line = X + fairs[i] * scale;
     if (on) out.push({ box: [222, y - high / 2 + 1, 350, high - 2], round: 8, line: bright ? 14 : 6, width: 2 });
     out.push(T(short(nameOf(i), on ? 10 : 11), 232, y + 1, 20, { bold: on, light: on || s.little.includes(i) ? 15 : 9, room: 106 }), { path: [X, y, X + W, y], line: 2, width: 2 });
     if (long >= 1) out.push({ box: [X, y - 6, Math.max(3, long), 12], round: 3, fill: on && bright ? 14 : 6 });
     if (s.little.includes(i) && line - X - long > 6) out.push({ box: [X + long + 2, y - 6, line - X - long - 4, 12], round: 3, line: 10, width: 1 });
-    if (fair && !same) out.push({ path: [line, y - high / 2 + 2, line, y + high / 2 - 2], line: 11, width: 2, dash: [4, 5] });
+    if (told && !same) out.push({ path: [line, y - high / 2 + 2, line, y + high / 2 - 2], line: 11, width: 2, dash: [4, 5] });
     out.push(T(clock(shown[i]), 564, y + 1, 20, { align: 'right', light: on ? 15 : 9 }));
   });
   const line = X + fair * scale;
-  if (fair && same) out.push({ path: [line, top, line, top + high * order.length], line: 11, width: 2, dash: [4, 5] });
+  if (told && same) out.push({ path: [line, top, line, top + high * order.length], line: 11, width: 2, dash: [4, 5] });
   const lates = [...new Set(fairs.filter((f) => f < fair).map((f) => clock(steps(f))))], label = say(w.fair, { t: clock(steps(fair)) }) + (same ? '' : say(w.later, { t: lates.length > 1 ? w.less : lates[0] }));
-  if (fair) out.push(T(label, same ? Math.max(X + 40, Math.min(X + W - 10, line)) : 564, top - 13, 18, { align: same ? 'center' : 'right', light: 10 }));
+  if (told) out.push(T(label, same ? Math.max(X + 40, Math.min(X + W - 10, line)) : 564, top - 13, 18, { align: same ? 'center' : 'right', light: 10 }));
   return out;
 }
 function board(g) {

@@ -2,10 +2,17 @@
 // The bridge serves it to this computer only. It talks to the bridge with addresses
 // relative to this page, which carry the bridge key.
 import { drawSetup } from './panel/setup.js';
+import { KEYS_AT } from './panel/keys.js';
 import { mirror } from './glasses/blocks.js';
+import { privacyOf } from './glasses/privacy.js';
 
 const openedAt = Date.now();
 const $ = (id) => document.getElementById(id);
+// The menu, Home and Try it in the language chosen in the menu (panel/screens.js). Their words are written here in
+// English, and put in Chinese as they come. If that file fails, they stay English.
+let inScreen = (text, values = {}) => text.replace(/\{(\w+)\}/g, (all, name) => values[name] ?? all);
+const wrote = new WeakMap();                                   // the English last written: only news touches the page
+const news = (el, text) => { if (wrote.get(el) === text) return false; wrote.set(el, text); el.textContent = text; return true; };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function call(route, init = {}) {
@@ -48,7 +55,7 @@ let lm = null;                                                 // what LM Studio
 function check(id, state, detail) {
   const li = $(id);
   li.className = state;                                        // 'ok', 'bad', 'busy' or '' (waiting)
-  li.querySelector('.detail').textContent = detail;
+  news(li.querySelector('.detail'), detail);
 }
 
 const gb = (bytes) => (bytes / 1e9).toFixed(1);
@@ -67,8 +74,8 @@ const spoken = (codes) => (!codes?.length ? 'any language' : codes.map((c) => LA
 // The help under the download button; a problem written there is also read out, once.
 function modelHelp(text, bad) {
   const el = $('get-model-help');
-  if (bad && el.textContent !== text) $('say').textContent = text;
-  el.textContent = text; el.className = bad ? 'note bad' : 'help';
+  if (news(el, text) && bad) $('say').textContent = text;
+  el.className = bad ? 'note bad' : 'help';
 }
 
 /** Where speech is turned into text, for the screens in Settings. */
@@ -77,25 +84,6 @@ function speechGoes(h) {
   return mode === 'command' ? 'Speech is turned into text by the command you set up (STT_CMD).' : at === 'network' ? 'Speech is turned into text on another computer in your network.'
     : at && at !== 'here' ? `Speech goes over the internet to ${at} (STT_URL), to be turned into text.` : 'Speech is always turned into text on this computer: no audio is sent.';
 }
-/** Where questions, answers, speech and wishes for apps go, in words: { title, text, kind }. h: the program's status
- *  (null: it has stopped). wishes: the company whose model builds the apps, or ''. */
-function privacyOf(h, wishes = '') {
-  const goes = questionsGo(h);
-  if (!h || !wishes || (h.llm.cloud && h.llm.provider.includes(wishes))) return goes;      // that company gets the questions already, and that is said
-  return { ...goes, title: goes.title === 'Private' ? 'Private questions' : goes.title, text: `${goes.text} App wishes go to ${wishes}.` };
-}
-function questionsGo(h) {
-  if (!h) return { title: 'Not running', text: 'CanUEven has stopped. Nothing is sent.', kind: '' };
-  const { cloud, provider, at } = h.llm, away = (where) => where && where !== 'here' && where !== 'network';
-  const sound = away(h.stt.at) ? ` What you say goes over the internet to ${h.stt.at}, to be turned into text.` : h.stt.at === 'network' ? ' What you say is turned into text on another computer in your network.' : '';
-  if (cloud) return { title: 'Cloud model in use', text: `Every question and answer is sent to ${provider}. Don't use it for company or confidential information unless that is approved.${sound}`, kind: 'cloud' };
-  if (away(at)) return { title: 'Model on the internet', text: `Every question and answer goes over the internet to ${at}. Don't use it for company or confidential information unless that is approved.${sound}`, kind: 'cloud' };
-  if (h.workIq?.on) return { title: 'Work IQ is on', text: `The model runs on this computer. Answers can hold company information: they reach the phone only over an encrypted connection.${sound}`, kind: 'work' };
-  if (away(h.stt.at)) return { title: 'Speech goes to the internet', text: `Questions and answers stay ${at === 'network' ? 'in your network' : 'on this computer'}.${sound}`, kind: 'cloud' };
-  if (at === 'network') return { title: 'In your network', text: `Questions and answers go to the model on another computer in your network.${sound}`, kind: '' };
-  return { title: 'Private', text: `Questions and answers stay on this computer.${sound}`, kind: '' };
-}
-
 let askedHealth = false;                                       // until the first answer is in, nothing has stopped
 function drawStatus() {
   if (!askedHealth) return;
@@ -174,10 +162,11 @@ function drawStatus() {
   else if (pc?.encryptedOnly && !pc.targets.length) { head.textContent = 'Ready, but the phone has no encrypted way in'; lead.textContent = 'Work IQ is on, so the phone must reach this computer over an encrypted connection. See below.'; }
   else { head.textContent = 'Ready for the glasses'; lead.textContent = 'Scan the code below with the Even app to put the app on the glasses.'; }
   for (const [el, now] of [[$('headline'), head], [$('lead'), lead]]) {
-    for (const k of Object.keys(now)) if (el[k] !== (now[k] ?? '')) el[k] = now[k] ?? '';
+    news(el, now.textContent);
+    if (el.className !== (now.className ?? el.className)) el.className = now.className;
   }
   $('dot-home').className = `dot ${h?.ok ? 'ok' : 'bad'}`;
-  $('dot-home').setAttribute('aria-label', h?.ok ? 'ready' : 'not ready');
+  $('dot-home').setAttribute('aria-label', inScreen(h?.ok ? 'ready' : 'not ready'));
 
   drawSetup({ health, pc, setup, nowhere, openFor: Date.now() - openedAt });
   drawHomeApps(Boolean(h?.ok || (h && pc?.wishesTo)));      // a company's model can build while none answers questions
@@ -185,11 +174,12 @@ function drawStatus() {
   // private or not: always in view
   const box = $('privacy');
   $('speech-goes').textContent = speechGoes(h);
-  const goes = privacyOf(h, pc?.wishesTo), b = document.createElement('b');
+  const goes = privacyOf(h, pc?.wishesTo, inScreen), b = document.createElement('b');
   box.className = `privacy${goes.kind ? ` ${goes.kind}` : ''}`;
   b.textContent = goes.title;
-  box.replaceChildren(b, goes.text);
-  $('ready-text').textContent = `${cloud ? 'Cloud AI ready.' : goes.title === 'Model on the internet' ? 'Cloud AI ready.' : work ? 'Local AI with Work IQ ready.' : 'Local AI ready.'}`;
+  if (box.textContent !== goes.title + goes.text) box.replaceChildren(b, goes.text);
+  // what the glasses will show when the code is scanned: "ready" only when they will say so
+  news($('ready-text'), h && !h.llm.ok ? 'what is not ready yet' : cloud || (h && !['here', 'network', undefined].includes(h.llm.at)) ? 'Cloud AI ready.' : work ? 'Local AI with Work IQ ready.' : 'Local AI ready.');
 }
 
 // A wish for an app, and how some look: shown once this computer is ready.
@@ -379,8 +369,8 @@ $('start-lm').onclick = async () => {
 // the same words stay quiet, and notes that are a live region of their own are not read twice.
 // A quiet note is standing help shown with the screen, not news: it is never read out by itself.
 function note(id, text, kind = '', quiet = false) {
-  const el = $(id), changed = el.textContent !== text || el.hidden !== !text;
-  el.hidden = !text; el.textContent = text; el.className = `note ${kind}`.trim();
+  const el = $(id), changed = news(el, text) || el.hidden !== !text;
+  el.hidden = !text; el.className = `note ${kind}`.trim();
   if (text && changed && !quiet && !el.hasAttribute('role')) $('say').textContent = text;
 }
 const lens = (text) => { $('lens-picture').hidden = true; $('lens').parentElement.classList.remove('drawn'); mirror($('lens'), text); };
@@ -390,6 +380,7 @@ const lens = (text) => { $('lens-picture').hidden = true; $('lens').parentElemen
 let look = null, looking = null;
 function tryThis(text) {
   go('try');
+  if (!busy) look?.away();                                      // an example is a question, also while an app waits for words
   $('q').value = text;
   if (busy) note('try-note', 'The question before it is still being answered. Press Ask when it is done.'); else askTyped();
 }
@@ -411,7 +402,9 @@ const openTool = (tool) => lookFile().then((l) => l.open(tool)).catch(() => fals
 async function ask(text, onEvent) {
   let r;
   try {
-    r = await fetch('ask-text?stream=live', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
+    // as the phone does: what is on the display, and whether the time is written with twelve hours here
+    const asking = look ? { 'X-Tools': btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(look.asking)))) } : {};
+    r = await fetch('ask-text?stream=live', { method: 'POST', headers: { 'Content-Type': 'application/json', ...asking }, body: JSON.stringify({ text }) });
   } catch { throw new Error("CanUEven has stopped. Double-click the start file again and leave its window open."); }
   if (!(r.headers.get('content-type') || '').includes('ndjson')) {
     const body = await r.json().catch(() => ({}));
@@ -440,6 +433,9 @@ let busy = false;
 async function askTyped() {
   const text = $('q').value.trim();
   if (!text || busy) return;
+  const took = look?.typed(text) ?? null;                       // said to the app that is open
+  if (took !== null) { if (took) $('q').value = ''; note('try-note', took ? '' : 'Wait a moment, then try again.'); return; }
+  $('try-home').hidden = true;
   busy = true; $('ask').disabled = true;
   note('try-note', '');
   // a screen reader waits for the whole answer rather than reading every streamed piece
@@ -459,7 +455,7 @@ async function askTyped() {
       note('try-note', `Answered in ${((Date.now() - t0) / 1000).toFixed(1)} seconds${r.workIq ? ', with Work IQ' : ''}.`);
     }
     $('q').select();
-  } catch (e) { lens(e.message); note('try-note', 'That did not work. Home shows what is not ready.', 'bad'); }
+  } catch (e) { lens(e.message); note('try-note', 'That did not work. Home shows what is not ready.', 'bad'); $('try-home').hidden = false; }
   finally { $('lens').setAttribute('aria-busy', 'false'); }
   busy = false; $('ask').disabled = false;
   refreshHealth();
@@ -724,8 +720,8 @@ async function removeApp(a) {
 
 // ---- Settings -----------------------------------------------------------------------
 const SERVICES = {
-  openai: { company: 'OpenAI', keysAt: 'https://platform.openai.com/api-keys' },
-  anthropic: { company: 'Anthropic', keysAt: 'https://platform.claude.com/keys/api-keys' },
+  openai: { company: 'OpenAI', keysAt: KEYS_AT.openai },
+  anthropic: { company: 'Anthropic', keysAt: KEYS_AT.anthropic },
 };
 const form = $('form');
 const chosen = () => form.elements.provider.value;
@@ -801,14 +797,16 @@ function drawProviderPart() {
   drawWorkIqPart();
   if (!service) return;
   const switching = settings && settings.provider !== p;
-  $('cloud-warn-text').textContent = `With this choice, every question and answer is sent to ${service.company} over the internet, `
-    + `and ${service.company} charges your account for each one. Don't use it for company or confidential information unless that is approved. `
+  $('cloud-warn-text').textContent = `With this choice, questions for the AI and its answers go to ${service.company} over the internet, `
+    + `and ${service.company} charges your account for each one. Your papers never do, and your calendar and to-dos do not, unless you allow it under Connectors. `
+    + "Don't use it for company or confidential information unless that is approved. "
     + speechGoes(health);
   $('cloud-ok-row').hidden = !switching;
   $('cloud-ok-text').textContent = `I understand. Send questions to ${service.company}.`;
   $('cloud-ok').checked = false;
   const saved = settings?.keys?.[p];
   $('api-key').value = '';
+  $('key-remove').hidden = !saved;
   $('api-key').placeholder = saved ? `A key is ${saved}. Leave empty to keep it.` : 'Paste the key here';
   $('key-help').innerHTML = '';
   const a = Object.assign(document.createElement('a'), { href: service.keysAt, target: '_blank', rel: 'noopener', textContent: service.keysAt.replace('https://', '') });
@@ -958,6 +956,16 @@ $('cloud-model').addEventListener('change', () => {
   if (!$('model-name').hidden) $('model-name').focus();
 });
 for (const r of form.elements.provider) r.addEventListener('change', () => { drawProviderPart(); drawLm(); });
+$('key-remove').addEventListener('click', async () => {
+  const p = chosen(), { keysAt } = SERVICES[p];
+  $('key-remove').disabled = true;
+  try {
+    const { keys } = await post('settings', { removeKey: p });
+    settings.keys = keys; delete cloudLists[p]; autoChecked.delete(p);
+    if (chosen() === p) { drawProviderPart(); note('key-note', `The key is gone from this computer. It still works elsewhere: to end it, delete it at ${keysAt.replace('https://', '')}.`, 'good'); $('api-key').focus(); }
+  } catch (e) { if (chosen() === p) note('key-note', e.message, 'bad'); }
+  $('key-remove').disabled = false;
+});
 $('workiq').addEventListener('change', () => { drawWorkIqPart(); drawLm(); });
 for (const radio of form.elements.workiqVia) radio.addEventListener('change', () => { drawWorkIqPart(); drawLm(); });
 $('think').addEventListener('change', () => { thinkOwn = $('think').checked; });
@@ -1058,6 +1066,9 @@ async function updateStep(what) {
 $('update-check').addEventListener('click', () => updateStep('check'));
 $('update-get').addEventListener('click', () => updateStep('download'));
 $('update-forget').addEventListener('click', () => updateStep('forget'));
+
+// ---- the language -------------------------------------------------------------------
+await import('./panel/screens.js').then(({ makeScreens }) => { const s = makeScreens({ $ }); inScreen = s.t; addEventListener('page-language', () => { drawStatus(); }); }).catch(() => {});
 
 // ---- start --------------------------------------------------------------------------
 // The parts of My things, a file each in panel/. One that fails leaves the others standing.

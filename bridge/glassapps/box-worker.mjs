@@ -45,10 +45,10 @@ const OPS = {
   time: (ms) => (Number.isFinite(ms) ? { value: timeText(ms, { hour12, short: false }) } : no('g.time needs a moment: g.time(g.now()).', 'failed')),
   home(h) {
     if (h === null || !String(h.text).trim()) { asked.push({ t: 'home', none: true }); return { value: true }; }
-    const until = h.until === null ? 0 : Number(h.until);
-    if (!Number.isFinite(until)) return no('The end is not a moment: g.home("until 15:12", g.now() + 600000).', 'limit');
+    const lines = [h, ...(Array.isArray(h.then) ? h.then.slice(0, 12) : [])].map((l) => ({ text: String(l?.text ?? '').trim().slice(0, 200), until: l?.until === null ? 0 : Number(l?.until) }));
+    if (lines.some((l) => !Number.isFinite(l.until))) return no('The end is not a moment: g.home("until 15:12", g.now() + 600000).', 'limit');
     if (++homes > 300) return no('The app used g.home too often.', 'limit');
-    asked.push({ t: 'home', text: String(h.text).trim().slice(0, 200), until });
+    asked.push({ t: 'home', lines: lines.filter((l) => l.text) });
     return { value: true };
   },
   has: (names) => { has = Array.isArray(names) ? names.map(String).slice(0, 5) : []; },

@@ -209,7 +209,7 @@ const answering = (fn) => async (ctx, asked) => { try { return await fn(ctx, ask
 const phone = {
   /** Asked when the page opens and before a picture is sent: can the model in use see? */
   'GET photo-ready': answering(async (ctx, { query }) => {
-    const zh = chineseFor(ctx, query.get('lang'));
+    const zh = query.get('page') ? /^zh\b/i.test(query.get('lang') ?? '') : chineseFor(ctx, query.get('lang'));      // page: for the note on the phone, in the language of its page
     return { why: await ctx.script(await whyNot(ctx, zh)), lang: codeOf(ctx, zh) };
   }),
   /** Which picture is held now: the page shows it only for as long as that is so. */

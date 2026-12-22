@@ -13,8 +13,9 @@
 import crypto from 'node:crypto';
 import { openBox, LIMITS } from './box.mjs';
 import { layout, under, linesOf, pagesOf, oneLine, exact } from './screen.mjs';
+import { questionShapes } from './question.mjs';
 import { inWords } from './store.mjs';
-import { LINES, LINE_WIDTH } from '../glasses/text.js';
+import { LINES, LINE_WIDTH, nextLine } from '../glasses/text.js';
 
 const DRAW_GAP_MS = 1000;                  // between two pictures: they take longer to reach the glasses
 const GAP_MS = 450;                        // between two screens the wearer did not ask for by a touch
@@ -23,25 +24,25 @@ const AWAY_MS = 3000, GONE_MS = 2 * 60000; // no sign of the page: the app stand
 const YES_MS = 800;                        // a yes sooner than this after the question appeared was meant for something else
 const SPEAK_MS = 300, STUCK_MS = 1000;
 const TOUCH_MS = 8000;                     // a touch allows a recording for this long
-const HEAR_MS = 60000, ASK_MS = 2 * 60000;
+const HEAR_MS = 60000, TYPE_MS = 10 * 60000, ASK_MS = 2 * 60000;
 const SESSIONS = 4, REMINDERS = 10, REMIND_APART = 60000, MOST_ANSWER = 200000;
 
 const WORDS = {
   en: {
     close: 'Double tap: close', more: 'Swipe: more', opening: 'Opening...', nothing: '(Nothing to show yet)', slow: 'It took too long and was stopped.', bug: 'It has a mistake in it and was stopped.', slip: 'That did not work. The app has a mistake.',
-    again: 'Tap: start again   Double tap: close', on: 'Tap: go on   Double tap: close', look: '{app} wants to look at', add: '{app} wants to use', lookIn: '{app} wants to look at {what}.', addIn: '{app} wants to use {what}.', called: 'It is called: {name}.', calendar: 'your calendar', todos: 'your to-do list',
-    addTodo: '{app}: add this to your to-do list ({where})?', tick: '{app}: tick this off in your to-do list ({where})?', due: 'Due: {day}', only: 'your connector', reads: 'It can look there from now on, and keep what it finds on this computer.', changes: 'It asks before each change.', stopped: 'I stopped listening, so nothing was heard. Go on, and say it again.',
+    again: 'Tap: start again   Double tap: close', on: 'Tap: go on   Double tap: close', look: '{app} wants to look at', add: '{app} wants to use', lookIn: '{app} wants to look at {what}', addIn: '{app} wants to use {what}', why: 'Why: {why}.', calledCalendar: 'Calendar: {name}.', calledTodos: 'To-do list: {name}.', calendar: 'your calendar', todos: 'your to-do list',
+    addTodo: '{app}: add this to your to-do list ({where})?', tick: '{app}: tick this off in your to-do list ({where})?', due: 'Due: {day}', only: 'your connector', reads: 'It may look from now on and keep what it finds on this computer.', changes: 'It asks before each change.', stopped: 'I stopped listening, so nothing was heard. Go on, and say it again.',
     passes: 'What it finds there can be sent on to {others}, and the other way round.', allow: "Tap: allow   Double tap: don't", change: '{app} wants to change something in {where}:', removes: '{app} wants to DELETE something in {where}:', does: "Tap: do it   Double tap: don't", rest: "Tap: read on   Double tap: don't",
-    speak: 'Tap: talk   Double tap: skip', hearing: 'Listening...   Tap: done   Double tap: skip', moment: 'One moment...', listens: '{app} wants to listen', said: 'You said no to that.', sample: 'Sample', which: 'Which one may {app} look at?', pick: 'Tap: choose   Swipe: move',
+    speak: 'Tap: talk   Double tap: skip', hearing: 'Listening...   Tap: done   Double tap: skip', moment: 'One moment...', listens: '{app} wants to listen', typing: 'Type it in the box below.', typingKeys: 'Double tap: skip', said: 'You said no to that.', sample: 'Sample', which: 'Which one may {app} look at?', pick: 'Tap: choose   Swipe: move',
     notConnected: '{app} needs "{what}", and that is not connected. Open Connectors in CanUEven on the computer.', cloud: '{app} has looked at what you connected, and the AI in use is a cloud service. Allow that first, under Connectors in CanUEven on the computer.', stays: '{app} was made, changed or used while Work IQ was on, so it asks only an AI on this computer, and the AI in use is somewhere else.', noModel: 'The AI did not answer.', mic: 'The microphone did not start.',
     sealed: 'This app has looked at what you connected. That is shown only over an encrypted connection, and this one is not. In CanUEven on the computer, open Home and scan the code for "From anywhere".', sealedNote: 'What it says is shown only over an encrypted connection. Use the code for "From anywhere" on Home.',
   },
   zh: {
     close: '点两下：关闭', more: '滑动：更多', opening: '正在打开……', nothing: '（还没有内容）', slow: '运行太久，已停止。', bug: '这个应用有错误，已停止。', slip: '没有成功，这个应用有错误。',
-    again: '轻点：重新开始   点两下：关闭', on: '轻点：继续   点两下：关闭', look: '“{app}”想查看', add: '“{app}”想使用', lookIn: '“{app}”想查看{what}。', addIn: '“{app}”想使用{what}。', called: '名称：{name}', calendar: '你的日历', todos: '你的待办清单',
-    addTodo: '“{app}”：把这一项放进你的待办清单（{where}）吗？', tick: '“{app}”：在你的待办清单（{where}）里把这一项勾掉吗？', due: '期限：{day}', only: '你连接的服务', reads: '以后它都可以查看，也可以把看到的内容保存在这台电脑上。', changes: '每次改动之前都会先问你。', stopped: '刚才停止了收听，什么也没听到。请继续，再说一次。',
+    again: '轻点：重新开始   点两下：关闭', on: '轻点：继续   点两下：关闭', look: '“{app}”想查看', add: '“{app}”想使用', lookIn: '“{app}”想查看{what}', addIn: '“{app}”想使用{what}', why: '原因：{why}。', calledCalendar: '日历：{name}。', calledTodos: '待办清单：{name}。', calendar: '你的日历', todos: '你的待办清单',
+    addTodo: '“{app}”：把这一项放进你的待办清单（{where}）吗？', tick: '“{app}”：在你的待办清单（{where}）里把这一项勾掉吗？', due: '期限：{day}', only: '你连接的服务', reads: '以后它都可以查看，并把看到的内容保存在这台电脑上。', changes: '每次改动之前都会先问你。', stopped: '刚才停止了收听，什么也没听到。请继续，再说一次。',
     passes: '它在那里看到的内容可能会发送到 {others}，反过来也一样。', allow: '轻点：允许   点两下：不允许', change: '“{app}”想改动 {where} 里的内容：', removes: '“{app}”想删除 {where} 里的内容：', does: '轻点：执行   点两下：不要', rest: '轻点：继续看   点两下：不要',
-    speak: '轻点：说话   点两下：跳过', hearing: '正在听……   轻点：说完   点两下：跳过', moment: '请稍等……', listens: '“{app}”想听你说话', said: '你没有同意。', sample: '示例', which: '“{app}”可以查看哪一个？', pick: '轻点：选择   滑动：移动',
+    speak: '轻点：说话   点两下：跳过', hearing: '正在听……   轻点：说完   点两下：跳过', moment: '请稍等……', listens: '“{app}”想听你说话', typing: '请在下面的框里输入。', typingKeys: '点两下：跳过', said: '你没有同意。', sample: '示例', which: '“{app}”可以查看哪一个？', pick: '轻点：选择   滑动：移动',
     notConnected: '“{app}”需要“{what}”，但还没有连接。请在电脑上的 CanUEven 里打开 Connectors。', cloud: '“{app}”看过你连接的内容，而现在用的 AI 是云服务。请先在电脑上的 CanUEven 里的 Connectors 允许。', stays: '“{app}”是在 Work IQ 开着时制作、修改或用过的，只能问这台电脑上的 AI，而现在用的 AI 不在这台电脑上。', noModel: 'AI 没有回答。', mic: '麦克风没有打开。',
     sealed: '这个应用看过你连接的内容。这些内容只在加密连接下显示，而现在的连接没有加密。请在电脑上的 CanUEven 里打开 Home，扫描“From anywhere”的二维码。', sealedNote: '提醒的内容只在加密连接下显示。请使用 Home 里“From anywhere”的二维码。',
   },
@@ -59,8 +60,8 @@ const newId = () => crypto.randomBytes(12).toString('base64url');
 export function makeRunner({ store, connectors = () => null, now = Date.now, log = () => {}, limits = {} }) {
   const sessions = new Map(), faults = new Map(), datas = new Map();
   let reminders = [];
-  const homes = new Map();                   // the line an app left for the first screen: app -> { app, name, text, lang, until }
-  const homeOf = (app) => { const h = homes.get(app); if (h?.until && h.until <= now()) homes.delete(app); return homes.get(app) ?? null; };
+  const homes = new Map();                   // the line an app left for the first screen: app -> { app, name, text, lang, until, then }; then: the lines after it
+  const homeOf = (app) => { const h = nextLine(homes.get(app) ?? null, now()); if (h) homes.set(app, h); else homes.delete(app); return h; };
 
   // ---- what apps keep: written a moment after the last change, and once more when they close ----------
   function dataOf(id) {
@@ -87,10 +88,12 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
     if (s.sealed) return layout({ top: name, body: w.sealed, bottom: null }, { more: w.more, close: w.close }).lines;
     if (d) {
       if (d.kind === 'yes') {
+        if (d.drawn) s.picture = { shapes: d.drawn, bottom: d.foot, words: [...d.head, ...d.pages.flat()].filter(Boolean).join(' ') };
         const last = d.page === d.pages.length - 1, count = d.pages.length > 1 ? `${d.page + 1}/${d.pages.length}   ` : '';
         return [...d.head, ...(d.pages[d.page].length + d.head.length < LINES - 1 ? [''] : []), ...d.pages[d.page], ...(d.pages[d.page].length + d.head.length < LINES - 2 ? [''] : []), `${count}${last ? d.foot : w.rest}`];
       }
       if (d.kind === 'pick') return layout({ top: d.head, body: d.options.map((o, i) => `${i === d.at ? '> ' : '  '}${oneLine(o.name, LINE_WIDTH - 4)}`), bottom: w.pick }, { follow: true }).lines;
+      if (d.typing) return layout({ top: name, body: [...linesOf(d.hint || fill(w.listens, { app: name })), '', w.typing], bottom: w.typingKeys }, { more: w.more, close: w.close }).lines;
       if (d.kind !== 'speak') s.voice = { on: d.kind === 'hear', text: linesOf(d.hint || '').slice(0, 4).join('\n'), bottom: d.kind === 'hear' ? w.hearing : w.moment };
       return layout({ top: name, body: d.hint || fill(w.listens, { app: name }), bottom: d.kind === 'speak' ? w.speak : d.kind === 'hear' ? w.hearing : w.moment }, { more: w.more, close: w.close }).lines;
     }
@@ -159,7 +162,7 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
       draw(s);
     });
   }
-  const yesNo = (s, head, body, foot) => { head = linesOf(head).slice(0, 3); return put(s, { kind: 'yes', head, pages: onFew(linesOf(body.map(exact)), LINES - 1 - head.length), foot }); };
+  const yesNo = (s, head, body, foot, icon = '') => { const drawn = icon ? questionShapes({ icon, head: exact(head), body: body.filter(Boolean).map(exact) }) : null; head = linesOf(head).slice(0, 3); return put(s, { kind: 'yes', head, pages: onFew(linesOf(body.map(exact)), LINES - 1 - head.length), foot, drawn }); };
   /** Empty lines go before a second page comes. */
   const onFew = (lines, room) => { const p = pagesOf(lines, room); return p.length > 1 ? pagesOf(lines.filter(Boolean), room) : p; };
 
@@ -230,7 +233,7 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
         const known = await all.tools(c.id).catch(() => []), reads = (t) => known.find((x) => x.name === t)?.reads === true, changes = use.tools.some((t) => !reads(t)), looks = use.tools.some(reads);
         const others = s.about.uses.filter((u) => u !== use).map((u) => all.list().find((x) => x.id === u.connector)?.name ?? u.connector);
         const own = { calendar: w.calendar, todos: w.todos }[connector];
-        const yes = await yesNo(s, own ? fill(looks ? w.lookIn : w.addIn, { app, what: own }) : fill(looks ? w.look : w.add, { app }), [own ? fill(w.called, { name: oneLine(c.name, 80) }) : oneLine(c.name, 80), ...(use.why ? [use.why] : []), '', ...(looks ? [w.reads] : []), ...(changes ? [w.changes] : []), ...(others.length ? [fill(w.passes, { others: others.join(', ') })] : [])], w.allow);
+        const yes = await yesNo(s, own ? fill(looks ? w.lookIn : w.addIn, { app, what: own }) : fill(looks ? w.look : w.add, { app }), [...(!own ? [oneLine(c.name, 80), ...(use.why ? [use.why] : [])] : [...(use.why ? [fill(w.why, { why: use.why.replace(/[.。]$/, '') })] : []), fill(connector === 'calendar' ? w.calledCalendar : w.calledTodos, { name: oneLine(c.name, 80) })]), '', ...(looks ? [w.reads] : []), ...(changes ? [w.changes] : []), ...(others.length ? [fill(w.passes, { others: others.join(', ') })] : [])], w.allow, own ? (connector === 'calendar' ? 'calendar' : 'list') : '');
         if (yes) {
           const a = store.allowed(s.app), had = a.yes.find((y) => y.connector === c.id);
           store.allow(s.app, { ...a, yes: [...a.yes.filter((y) => y !== had), { connector: c.id, made: c.made, name: c.name, kind: c.kind, wants: [...new Set([...(had?.made === c.made ? had.wants ?? [] : []), use.connector])], tools: [...new Set([...(had?.made === c.made ? had.tools : []), ...use.tools])], at: now() }] });
@@ -295,9 +298,11 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
     if (!mayNow && !await put(s, { kind: 'speak', hint })) return '';
     s.touchUsed = true;
     if (s.closed) return '';
-    const heard = put(s, { kind: 'hear', hint }), d = s.dialogs.at(-1), timer = setTimeout(() => d.done({}), HEAR_MS);
+    const heard = put(s, { kind: 'hear', hint }), d = s.dialogs.at(-1);
+    d.until = (ms) => { clearTimeout(d.timer); d.timer = setTimeout(() => d.done({}), ms); };
+    d.until(HEAR_MS);
     const { words, problem } = await heard;
-    clearTimeout(timer);
+    clearTimeout(d.timer);
     if (problem) throw fail(problem, 'failed');
     s.heardLast = Boolean(words);
     if (words && s.ctx.cfg?.workIq) store.heardWork(s.app);                      // before the app has them
@@ -353,7 +358,8 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
         call: mine((c) => call(s, box, c)),
         remind: mine((r) => inScript(s, r, mine((x) => remind(s, x)))),
         home: mine((h) => inScript(s, h, mine((x) => {
-          if (x.none) homes.delete(s.app); else homes.set(s.app, { app: s.app, name: s.about.name, text: oneLine(x.text, 40), lang: s.lang, until: x.until || 0, at: now() });
+          const [first, ...then] = (x.lines ?? []).map((l) => ({ text: oneLine(l.text, 40), until: l.until || 0 }));
+          if (!first) homes.delete(s.app); else homes.set(s.app, { app: s.app, name: s.about.name, lang: s.lang, at: now(), ...first, ...(then.length ? { then } : {}) });
           draw(s); if (s.lines) { s.n++; wake(s); }
         }))),
         close: mine(() => close(s.id)),
@@ -498,14 +504,17 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
       await Promise.race([over, sleep(600)]);
       return answer(s);
     },
-    /** What the microphone heard for the question with this id: sound, or why there is none: 'no', 'mic' (it did not start), or 'covered' (something else took the display). */
-    async sound(id, { hear, sound = null, why = '' }, ctx) {
+    /** What the microphone heard for the question with this id: sound, or why there is none: 'no', 'mic' (it did not start), or 'covered' (something else took the display).
+     *  A page without a microphone says 'types' first, and then sends what was typed as words. */
+    async sound(id, { hear, sound = null, words = '', why = '' }, ctx) {
       const s = there(id);
       if (!s) return { id, gone: true };
       contact(s, ctx);
       if (await seal(s) || s.closed) return sent(s);
       const d = s.dialogs.find((x) => x.id === hear && x.kind === 'hear');
       if (!d) return answer(s);
+      if (why === 'types') { d.typing = true; d.until(TYPE_MS); draw(s); return answer(s); }
+      if (typeof words === 'string' && words.trim()) { d.done({ words: words.trim().slice(0, 2000) }); await sleep(20); return answer(s); }
       if (!sound) { if (why !== 'mic') s.noAt = now(); if (why === 'covered') s.problem = { text: s.words.stopped, soft: true }; d.done(why === 'mic' ? { problem: s.words.mic } : {}); await sleep(20); return answer(s); }
       d.kind = 'busy'; draw(s);
       ctx.hears(sound).then((words) => d.done({ words }), (e) => d.done({ problem: e.message }));

@@ -2,21 +2,22 @@
 // or new ones.
 import { questionScene, answerScene, scoreScene } from './scenes.js';
 import { canPaint } from './pick.js';
+import { thinkShapes, voiceWords } from './voice.js';
 import { cut, wrap, wrapDots, inLanguage, LINE_WIDTH } from './text.js';
 import { makeMenu, MENU_KEYS, spaced } from './menu.js';
 
 const WORDS = {
   en: {
     question: 'Question', quizKeys: 'Tap: answer   Swipe: move', right: 'Right!', wrong: 'Not quite. It is:', next: 'Tap: next', yours: 'You said:',
-    score: 'Your score', all: 'All right, well done!', ended: 'The AI wrote this quiz and can be wrong.', missed: 'The missed ones again', more: 'New questions', close: 'Close', writing: 'Writing new questions...', coming: 'Writing your quiz: {n} of {k}',
+    score: 'Your score', all: 'All right, well done!', ended: 'The AI wrote this quiz and can be wrong.', missed: 'The missed ones again', more: 'New questions', close: 'Close', writing: 'Writing new questions...', coming: 'Writing question {n} of {k}', shut: 'Double tap: close',
   },
   zh: {
     question: '问题', quizKeys: '轻点：回答   滑动：移动', right: '答对了！', wrong: '不对，答案是：', next: '轻点：下一题', yours: '你选了：',
-    score: '得分', all: '全部答对，真棒！', ended: '题目由 AI 编写，可能有错。', missed: '再答错过的题', more: '出新题', close: '关闭', writing: '正在出新题……', coming: '正在出题：第 {n} 题，共 {k} 题',
+    score: '得分', all: '全部答对，真棒！', ended: '题目由 AI 编写，可能有错。', missed: '再答错过的题', more: '出新题', close: '关闭', writing: '正在出新题……', coming: '正在出第 {n} 题，共 {k} 题', shut: '点两下：关闭',
   },
   'zh-Hant': {
     question: '問題', quizKeys: '輕點：回答   滑動：移動', right: '答對了！', wrong: '不對，答案是：', next: '輕點：下一題', yours: '你選了：',
-    score: '得分', all: '全部答對，真棒！', ended: '題目由 AI 編寫，可能有錯。', missed: '再答錯過的題', more: '出新題', close: '關閉', writing: '正在出新題……', coming: '正在出題：第 {n} 題，共 {k} 題',
+    score: '得分', all: '全部答對，真棒！', ended: '題目由 AI 編寫，可能有錯。', missed: '再答錯過的題', more: '出新題', close: '關閉', writing: '正在出新題……', coming: '正在出第 {n} 題，共 {k} 題', shut: '點兩下：關閉',
   },
 };
 
@@ -26,7 +27,7 @@ const mixed = (questions) => shuffle(questions).map((q) => { const order = shuff
 
 export default {
   kind: 'quiz',
-  create({ open, leave, post, redraw, tell, isOpen }) {
+  create({ now, open, leave, post, redraw, tell, isOpen }) {
     // before: as it was when it was last tapped. rest: { of, coming }, how many there will be, and are the others still being written
     let quiz = null, before = null;
     const w = () => inLanguage(WORDS, quiz.lang);
@@ -82,10 +83,11 @@ export default {
     }
     const halt = () => { if (quiz?.rest.coming) quiz.rest.stop.abort(); quiz?.stop?.abort(); };
     const drop = () => { halt(); quiz = null; };
+    /** What the wearer waits for, or ''. */
+    const writes = () => (!quiz ? '' : quiz.busy ? w().writing : !quiz.menu && over() ? w().coming.replace('{n}', quiz.n + 1).replace('{k}', quiz.rest.of) : '');
     function screen() {
       const t = w(), total = quiz.rest.of, paint = canPaint();
-      if (quiz.busy) return [cut(quiz.title), '', t.writing];
-      if (!quiz.menu && over()) return [cut(quiz.title), '', t.coming.replace('{n}', quiz.n + 1).replace('{k}', total)];
+      if (writes()) return [cut(quiz.title), '', writes(), '', t.shut];
       if (quiz.menu) {
         const words = [cut(quiz.title), `${t.score}: ${quiz.score}/${total}`, ...wrap(quiz.note || (quiz.score === total ? t.all : t.ended), LINE_WIDTH, 2), ...(quiz.mark ? [quiz.mark] : []), ...quiz.menu.lines(), inLanguage(MENU_KEYS, quiz.lang)];
         if (!paint) return words;
@@ -94,7 +96,7 @@ export default {
       const q = quiz.questions[quiz.n], head = `${t.question} ${quiz.n + 1}/${total}`, choice = (i) => cut(`${'ABCD'[i]}. ${q.choices[i]}`);
       if (quiz.answered) {
         const right = quiz.at === q.right, words = [head, ...wrap(q.ask, LINE_WIDTH, 3), '', ...(quiz.at === q.right ? [t.right, choice(q.right)] : [`${t.wrong}`, choice(q.right), cut(`${t.yours} ${q.choices[quiz.at]}`)]), t.next];
-        return paint ? answerScene({ head, right, keys: t.next, page: `${quiz.n} answer`, words, lines: right ? [t.right, '', choice(q.right)] : [t.wrong, choice(q.right), '', `${t.yours} ${q.choices[quiz.at]}`] }) : words;
+        return paint ? answerScene({ head, ask: q.ask, right, said: right ? t.right : t.wrong, answer: q.choices[q.right], yours: right ? '' : `${t.yours} ${q.choices[quiz.at]}`, keys: t.next, page: `${quiz.n} answer`, words }) : words;
       }
       const words = [head, ...wrap(q.ask, LINE_WIDTH, 3), ...q.choices.map((c, i) => `${i === quiz.at ? '>' : '  '} ${'ABCD'[i]}. ${cut(c, LINE_WIDTH - 6)}`), t.quizKeys];
       return paint ? questionScene({ head, ask: q.ask, choices: q.choices, at: quiz.at, keys: t.quizKeys, page: quiz.n, words }) : words;
@@ -107,6 +109,8 @@ export default {
         if (quiz.rest.coming) others();
         return open();
       },
+      /** While questions are written: the same ring as after a question. */
+      voice: () => { const wait = writes(); return wait && canPaint() ? { shapes: thinkShapes(voiceWords(quiz.lang).thinking, Math.floor(now() / 2000)), main: wait, bottom: w().shut } : null; },
       screen: () => { const s = screen(); return Array.isArray(s) ? spaced(s) : s; },
       tap() {
         before = { ...quiz, missed: [...quiz.missed] };

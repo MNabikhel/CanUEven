@@ -4,14 +4,14 @@
 const WORDS = {
   en: {
     title: 'Next Meeting', sample: 'SAMPLE', wait: 'Looking at your calendar...', connect: ['These meetings are made up, to show you', 'how it looks. For your own: on the', 'computer, open Connectors and add', 'your calendar.'], keysSample: 'Swipe: back',
-    in: 'In {t}', soon: 'Starting now', left: 'NOW   {t} left', wrap: '{t} left: who does what, by when?', over: 'It is over.', min: '{n} min', day: '{n} days', after: 'Straight after: {e}', free: 'Then free for {t}', same: 'At the same time: {e}', read: 'Calendar last read at {t}', last: 'LAST TIME: "{s}"', noted: 'FOR NEXT TIME: "{s}"', tip: 'After it, tap and say a note. You see it before the next one.',
-    keys: 'Tap: add a line   Swipe: next', keysOver: 'Tap: say one line for next time', hint: 'One line to see next time, like:\n"bring the new numbers"', deaf: 'I did not hear anything. Tap to try again.', keysDeaf: 'Tap: talk again   Swipe: back', none: 'No meetings in the next 7 days.', keysAgain: 'Tap: look again', week: 'Sun Mon Tue Wed Thu Fri Sat'.split(' '), tomorrow: 'tomorrow', allDay: 'All day, {d}: {e}', today: 'today',
+    in: 'In {t}', soon: 'Starting now', left: 'NOW   {t} left', wrap: '{t} left: who does what, by when?', over: 'It is over.', min: '{n} min', day: '{n} days', after: 'Straight after: {e}', free: 'Then free for {t}', same: 'At the same time: {e}', read: 'Calendar last read at {t}', last: 'LAST TIME: "{s}"', noted: 'FOR NEXT TIME: "{s}"', tip: 'After it, tap and add a note. You see it before the next one.',
+    keys: 'Tap: add a note   Swipe: next', keysOver: 'Tap: add a note for next time', hint: 'A note to see next time, like:\n"bring the new numbers"', deaf: 'I did not hear anything. Tap to try again.', keysDeaf: 'Tap: talk again   Swipe: back', none: 'No meetings in the next 7 days.', keysAgain: 'Tap: look again', week: 'Sun Mon Tue Wed Thu Fri Sat'.split(' '), tomorrow: 'tomorrow', allDay: 'All day, {d}: {e}', today: 'today',
     samples: [['Budget with Priya', 'Room 4'], ['Design review', 'Room 4'], ['Lunch with Sam', 'Corner Café']], said: 'Tom waits for legal, I owe him dates', minutes: 'minutes', hours: 'hours', days: 'days', daysLeft: 'days left', until: 'until {t}', minLeft: 'min left', hoursLeft: 'hours left', headLast: 'LAST TIME', headNext: 'FOR NEXT TIME',
   },
   zh: {
     title: '下个会议', sample: '示例', wait: '正在看你的日历……', connect: ['这些会议是编的，只为演示。', '想看自己的：在电脑上打开 Connectors，', '添加你的日历。'], keysSample: '滑动：返回',
-    in: '还有{t}', soon: '现在开始', left: '进行中   还剩{t}', wrap: '还剩{t}：谁做什么，何时完成？', over: '结束了。', min: '{n}分钟', day: '{n}天', after: '紧接着：{e}', free: '之后空闲{t}', same: '同时还有：{e}', read: '日历上次读取：{t}', last: '【上次】“{s}”', noted: '【留给下次】“{s}”', tip: '会后轻点，说一句话。下次开会前你会看到它。',
-    keys: '轻点：留一句   滑动：下一个', keysOver: '轻点：给下次留一句话', hint: '下次想看到的一句话，比如：\n“带上新数字”', deaf: '什么也没听到。轻点再试一次。', keysDeaf: '轻点：再说一次   滑动：返回', none: '未来7天没有会议。', keysAgain: '轻点：再看一次', week: ['周日', '周一', '周二', '周三', '周四', '周五', '周六'], tomorrow: '明天', allDay: '{d}全天：{e}', today: '今天',
+    in: '还有{t}', soon: '现在开始', left: '进行中   还剩{t}', wrap: '还剩{t}：谁做什么，何时完成？', over: '结束了。', min: '{n}分钟', day: '{n}天', after: '紧接着：{e}', free: '之后空闲{t}', same: '同时还有：{e}', read: '日历上次读取：{t}', last: '【上次】“{s}”', noted: '【留给下次】“{s}”', tip: '会后轻点，说一条备注。下次开会前你会看到它。',
+    keys: '轻点：加备注   滑动：下一个', keysOver: '轻点：给下次加备注', hint: '下次想看到的备注，比如：\n“带上新数字”', deaf: '什么也没听到。轻点再试一次。', keysDeaf: '轻点：再说一次   滑动：返回', none: '未来7天没有会议。', keysAgain: '轻点：再看一次', week: ['周日', '周一', '周二', '周三', '周四', '周五', '周六'], tomorrow: '明天', allDay: '{d}全天：{e}', today: '今天',
     samples: [['和小李谈预算', '4号会议室'], ['设计评审', '4号会议室'], ['和小王吃午饭', '街角咖啡馆']], said: '老张在等法务，我欠他日期', minutes: '分钟后', hours: '小时后', days: '天后', daysLeft: '天剩余', until: '到{t}', minLeft: '分钟剩余', hoursLeft: '小时剩余', headLast: '上次', headNext: '留给下次',
   },
 };
@@ -89,7 +89,7 @@ function hero(now, e, day) {
   return [m < 60 ? `${m}` : `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`, till > 0 ? (m < 60 ? w.minutes : w.hours) : m < 60 ? w.minLeft : w.hoursLeft];
 }
 /** What was said last time, on a card of its own: that is what this app is for. */
-const quote = (head, text, y = 150) => [{ box: [262, y, 308, 104], round: 14, line: 12, width: 2, fill: 0 }, T(head, 278, y + 19, 18, { light: 9, bold: true, room: 280 }), T(text, 278, y + 62, wideText(text) > 46 ? 18 : 23, { bold: true, room: 282, lines: wideText(text) > 46 ? 3 : 2 })];
+const quote = (head, text, y) => [{ box: [262, y, 308, 254 - y], round: 14, line: 12, width: 2, fill: 0 }, T(head, 278, y + 19, 18, { light: 9, bold: true, room: 280 }), T(text, 278, y + 58, wideText(text) > 46 ? 18 : 23, { bold: true, room: 282, lines: wideText(text) > 46 ? 3 : 2 })];
 const markSample = () => (sample ? [{ box: [478, 3, 94, 26], round: 13, line: 8, width: 1, fill: 0 }, T(w.sample, 525, 17, 18, { align: 'center', light: 10, room: 88 })] : []);
 function draw(g) {
   const now = ms(g), top = `${sample ? `${w.sample}   ` : ''}${w.title}   ${clock(now)}`;
@@ -111,7 +111,7 @@ function draw(g) {
   const left = e.end - now, first = left <= 0 ? w.over : e.start > now + 12 * 60 * MIN ? `${dayName(e.start)} ${clock(e.start)}` : e.start > now ? say(w.in, { t: span(e.start - now) }) : now - e.start < MIN ? w.soon : left <= 5 * MIN ? say(w.wrap, { t: span(left) }) : say(w.left, { t: span(left) });
   // over several days: until when, with its day
   const many = e.end - e.start > 24 * HOUR, hours = many && e.start <= now ? say(w.until, { t: `${dayName(e.end)} ${clock(e.end)}` }) : `${day}${clock(e.start)} - ${many ? `${dayName(e.end)} ` : ''}${clock(e.end)}`;
-  const body = [first.charAt(0).toUpperCase() + first.slice(1), short(e.title, note ? 42 : 80), `${hours}${e.where ? `, ${short(e.where, day ? 18 : 28)}` : ''}`];
+  const body = [first.charAt(0).toUpperCase() + first.slice(1), short(e.title, note ? 42 : 80), ...(e.where && wideText(`${hours}, ${e.where}`) > 42 ? [hours, short(e.where, 80)] : [`${hours}${e.where ? `, ${e.where}` : ''}`])];
   // said during or just after this one: for next time; said before it: from last time
   if (note) body.push('', short(say(note.about === mark(id(e)) ? w.noted : w.last, { s: note.text }), 100));
   if (same) body.push(short(say(w.same, { e: same.title })));
@@ -125,9 +125,18 @@ function draw(g) {
   if (today) { lines.push(say(w.allDay, { d: w.today, e: today.title })); if (body.length < 5) body.push(short(lines.at(-1))); }
   const wrapUp = left > 0 && left <= 5 * MIN && e.start <= now, line1 = left <= 0 ? w.over : wrapUp ? say(w.wrap, { t: span(left) }).replace(/^[^:：]*[:：]\s*/, '') : '', noteNow = note && note.about === mark(id(e));
   const head = !sample && read && now - read > 11 * MIN ? say(w.read, { t: clock(read) }) : events.length > 1 ? `${events.indexOf(e) + 1} / ${events.length}` : '';
-  const picture = [...dial(now, e, ...hero(now, e, dayName(e.start))), ...markSample(), T(head, 262, 17, 18, { light: 7, room: 200 }), T(e.title, 262, note ? 56 : 68, wideText(e.title) > 34 ? 24 : 30, { bold: true, room: 308, lines: 2 }), T(`${hours}${e.where ? `  ·  ${e.where}` : ''}`, 262, note ? 104 : 124, 21, { light: 11, room: 308 })];
-  if (note) picture.push(...(line1 || lines.length ? [T(line1 || lines[0], 262, 130, 18, { light: line1 ? 14 : 7, room: 308 })] : []), ...quote(noteNow ? w.headNext : w.headLast, `"${note.text}"`));
-  else picture.push(...[...(line1 ? [line1] : []), ...lines, ...(!Object.keys(notes).length ? [w.tip] : [])].slice(0, 2).map((l, n) => T(l, 262, 170 + n * 50, l === w.tip ? 18 : 20, { light: n || !line1 ? 8 : 14, room: 308, lines: 2 })));
+  // from the top down: the name, the time, the whole place on lines of its own; what follows only where there is room for it
+  const wide = wideText(e.title), size = wide > 34 || (note && wide > 18 && e.where) ? 24 : 30, titled = Math.min(2, Math.ceil(wide * size * 0.56 / 300)) * size * 1.22, placed = e.where ? Math.min(2, Math.ceil(wideText(e.where) * 11.4 / 300)) * 25 : 0;
+  const from = 30, at = from + titled + 14, under = at + 14 + placed;
+  const picture = [...dial(now, e, ...hero(now, e, dayName(e.start))), ...markSample(), T(head, 262, 17, 18, { light: 7, room: 200 }), T(e.title, 262, from + titled / 2, size, { bold: true, room: 308, lines: 2 }), T(hours, 262, at, 21, { light: 13, room: 308 }), ...(placed ? [T(e.where, 262, at + 14 + placed / 2, 20, { light: 11, room: 308, lines: 2 })] : [])];
+  const more = [...(line1 ? [line1] : []), ...lines, ...(note || Object.keys(notes).length ? [] : [w.tip])], end = note ? 150 : 250;
+  let y = under + 6;
+  for (const l of more) {
+    const s = l === w.tip || note ? 18 : 20, rows = Math.min(2, Math.ceil(wideText(l) * s * 0.55 / 300)), high = rows * s * 1.22 + 6;
+    if (y + high > end) break;
+    picture.push(T(l, 262, y + high / 2, s, { light: l === line1 ? 14 : 8, room: 308, lines: rows })); y += high;
+  }
+  if (note) picture.push(...quote(noteNow ? w.headNext : w.headLast, `"${note.text}"`, Math.max(150, Math.min(170, Math.round(under + 5)))));
   return put(g, { top: events.length > 1 ? `${top}   ${events.indexOf(e) + 1}/${events.length}` : top, body, bottom: left <= 0 ? w.keysOver : w.keys }, picture);
 }
 function move(g, by) {

@@ -14,7 +14,7 @@ questions or for building; a real account at any connected service; LM Studio's 
 hand on a Mac or a Windows PC; a Microsoft sign-in; a real Tailscale network; other people's voices around
 real glasses. No native speaker has read the Mandarin screens or the interpreter's other languages.
 
-**The checks.** `npm test` in `bridge` runs about 1,470 of them, with stand-ins for LM Studio, the cloud
+**The checks.** `npm test` in `bridge` runs about 1,490 of them, with stand-ins for LM Studio, the cloud
 services, GitHub, Work IQ, the Even app, the connected services and the window program. For most faults
 that were found, a check was shown to fail before the fix and to pass after it. GitHub runs them on Linux,
 Windows and a Mac for every proposed change; a few are left out on Windows, and the report of a run says why.
@@ -45,9 +45,9 @@ computer voice is not understood at all, so most Mandarin screens were tried by 
 | The locked box | Checks by its author: endless loops, too much memory, floods of messages, names an app must not see | Nobody has tried to break out on purpose. Have somebody else do that before apps from strangers are allowed |
 | Connectors | Stand-ins for the services and the sign-in, services that lie included; the made-up calendar in the simulator | Every real service. How well a small real model picks the right look-up |
 | Changing the model or Work IQ with a tool open, forgetting, the encrypted-only tick, a speech server on the internet | Stand-ins for the AI, the speech server and the services. The box that says where words go was also seen in Chromium | A real cloud service or speech server |
-| Drawn screens: the first screen, lists, steps, a quiz, Help in groups, the list of apps | Painted from the glasses' drawing code and looked at; a stand-in for the Even app; an earlier version in the simulator with a made-up model | The version as it is now in the simulator, except one app and its question for a yes; how fast such pictures reach real glasses |
+| Drawn screens: the first screen, lists, steps, a quiz, Help in groups, the list of apps | Painted from the glasses' drawing code and looked at; a stand-in for the Even app; the simulator with a made-up model: the first screen, a list, a quiz answer, focus, and an app's question for a yes, in English | The Chinese ones, a rest after focus, "keep that" and a quiz still being written were only painted; how fast such pictures reach real glasses |
 | The Chinese words | Checks for left-out words, and for one word for each touch | Nobody who grew up with Chinese has read them |
-| Screens on the computer and the phone | Chromium on Linux, light and dark, wide and narrow, with the keyboard | Safari, Firefox, a real phone, a screen reader |
+| Screens on the computer and the phone | Chromium on Linux, light and dark, wide and narrow, with the keyboard. Saving and removing a cloud key: with a made-up key and a stand-in for the company | Safari, Firefox, a real phone, a screen reader |
 | Start files | On Linux, and by a program on GitHub's Windows machine and Mac: first start, second start, an update | Double-clicking them on a person's own Mac or PC |
 
 **Hearing, measured.** The share of words (English) or characters (Mandarin) that came out wrong, with the

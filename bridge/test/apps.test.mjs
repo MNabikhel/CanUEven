@@ -376,7 +376,7 @@ test('the Apps list keeps the keyboard where it was while it is polled, and Dele
 test('while an app is built or changed the Apps list stays put, and a finished change is heard', async () => {
   // The Apps part of the screen and its notes, run against a very small stand-in for the page.
   const panel = fs.readFileSync(path.join(here, '..', 'panel.js'), 'utf8');
-  const part = panel.slice(panel.indexOf('function note('), panel.indexOf('const lens'))
+  const part = panel.slice(panel.indexOf('const wrote ='), panel.indexOf('\n', panel.indexOf('const news ='))) + '\n' + panel.slice(panel.indexOf('function note('), panel.indexOf('const lens'))
     + panel.slice(panel.indexOf('// ---- Apps:'), panel.indexOf('function closeApp('))
     + panel.slice(panel.indexOf('async function change('), panel.indexOf("$('app-change-go').onclick"));
   class Node {

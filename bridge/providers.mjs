@@ -23,7 +23,7 @@
 //   sees()                          -> { can, model, other }: can the chosen model see pictures (LM Studio only)
 //   fetchModel(id), fetched(jobId)  have LM Studio download a model from its catalogue (LM Studio only)
 import { pickModel, chatModels, modelFacts, fitsMemory, contextsToTry, readChatStream, splitReply, isLocalUrl, claudePartMessage } from './lib.mjs';
-import { memoryHere, wantedContext } from './lmstudio.mjs';
+import { memoryHere, wantedContext, lmStudioHere } from './lmstudio.mjs';
 import { workIqRequest, workIqCheck, workIqProblem, readToolStream, fromOutput, writtenToolCall, readWrittenCall,
   WROTE_IT_OUT, WORK_IQ_SYSTEM, MOST_LOOKUPS, NOTHING_ASKED, LOOKUPS_USED_UP, TOO_MANY_LOOKUPS } from './workiq.mjs';
 
@@ -59,10 +59,14 @@ export const isChatModel = (id) => /^(gpt-|chatgpt-|o\d)/i.test(id)
 /** This very computer, not just one on the same network: the only place the bridge can start LM Studio. */
 const onThisComputer = (url) => { try { return ['localhost', '127.0.0.1', '[::1]'].includes(new URL(url).hostname); } catch { return false; } };
 
+/** Said on the computer, the phone and the glasses while neither LM Studio nor a company's model was set up. */
+const NO_AI = { en: 'No AI is chosen yet. Open Home and choose where the answers come from.', zh: '还没有选择 AI。请打开 Home，选择由谁来回答。', 'zh-Hant': '還沒有選擇 AI。請打開 Home，選擇由誰來回答。' };
+
 // ---- LM Studio, or any server that speaks the OpenAI API, including OpenAI itself --------------
 //   memory:  this computer's memory in bytes; a model that cannot fit is not picked by itself
 //   context: the room, in tokens, to load a model with (0: LM Studio's own setting)
-export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, retryMs = 2500, memory = 0, context = 0 }) {
+//   here:    is LM Studio on this computer? Looked for only when its server does not answer
+export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, retryMs = 2500, memory = 0, context = 0, here = () => true }) {
   const headers = apiKey ? { Authorization: `Bearer ${apiKey}` } : {};
   const nativeBase = url.replace(/\/v1$/, '');
   const says = cloud ? {
@@ -85,6 +89,12 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
   // A reply that broke off. When the server said why (an error sent in the stream), say that too.
   const brokeOff = (e) => `${cloud ? name : 'The model server'} stopped in the middle of its reply${e?.said ? `: ${String(e.said).slice(0, 300)}` : '.'}`;
 
+  /** No answer from the server. The screen offers to start LM Studio on this code; none: there is no LM Studio to start, so nothing was chosen yet; its words in each language. */
+  function unreachable() {
+    const none = !cloud && onThisComputer(url) && !here();
+    return Object.assign(new Error(none ? NO_AI.en : says.unreachable), { code: 'unreachable', ...(none ? { none: NO_AI } : {}) });
+  }
+
   /** plain: hand back a 401 or 403 as it is, for a caller that explains it itself. */
   async function call(target, init = {}, timeoutMs = 5000, cancel = null, plain = false) {
     const signal = cancel ? AbortSignal.any([AbortSignal.timeout(timeoutMs), cancel]) : AbortSignal.timeout(timeoutMs);
@@ -96,7 +106,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     } catch (e) {
       if (e.name === 'TimeoutError') throw new Error(says.slow);
       if (cancel?.aborted) throw new Error('The question was cancelled.');
-      throw Object.assign(new Error(says.unreachable), { code: 'unreachable' });   // the screen offers to start LM Studio on it
+      throw unreachable();
     }
     if ((r.status >= 300 && r.status < 400) || r.type === 'opaqueredirect') {
       await r.body?.cancel().catch(() => {});
@@ -408,7 +418,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
           out.token = r.status === 401 || r.status === 403 ? 'refused' : 'accepted';
         }
       }
-    } catch { out.problem = says.unreachable; out.code = 'unreachable'; return out; }
+    } catch { out.problem = unreachable().message; out.code = 'unreachable'; return out; }
     try {
       const { native, picked } = await chosen();
       out.models = chatModels(native).length;
@@ -604,6 +614,6 @@ export function makeProvider(env) {
   return openAiCompatible({
     name: 'LM Studio', cloud: false, url: (env.LLM_URL || 'http://127.0.0.1:1234/v1').replace(/\/$/, ''),
     apiKey: env.LLM_API_KEY || '', wanted: env.LLM_MODEL || '', maxTokens: maxTokens || 1024,
-    memory: memoryHere(), context: wantedContext(env),
+    memory: memoryHere(), context: wantedContext(env), here: lmStudioHere,
   });
 }

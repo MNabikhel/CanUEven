@@ -278,7 +278,7 @@ test('"what do you hold?" on the glasses adds what the glasses hold, over pages 
 test('"forget everything" lets go of the timer, the list and the typed question; "new conversation" does not', async () => {
   const start = () => { const g = setUp(); g.tools.take({ kind: 'list', do: 'start', title: 'Shopping list', items: ['a'], lang: 'en' }); g.tools.take({ kind: 'timer', do: 'start', seconds: 300, label: '', lang: 'en' }); g.tools.away(); return g; };
   const g = start();
-  g.tools.take((await touch.run({ do: 'new' }, context())).tool); assert.match(g.tools.note, /timer: up at[\s\S]*show my list/); assert.match(g.screen, /^New conversation\n/); assert.equal(g.forgot, 0);
+  g.tools.take((await touch.run({ do: 'new' }, context())).tool); assert.match(g.tools.note, /timer: up at[\s\S]*Shopping list: 1 left/); assert.match(g.screen, /^New conversation\n/); assert.equal(g.forgot, 0);
   g.tools.take((await touch.run({ do: 'forget' }, context())).tool);
   assert.match(g.screen, /Also gone: Timer 5:00[\s\S]*Shopping list \(1\)/); fits(g.screen);
   assert.equal(g.tools.note, ''); assert.equal(g.forgot, 1); assert.match(g.screen, /^Forgotten/);

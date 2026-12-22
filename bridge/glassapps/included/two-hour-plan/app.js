@@ -8,7 +8,7 @@ const EN = {
   now: 'NOW', left: 'left', until: 'until {t}', then: 'until {t}, then {b}', last: 'until {t}, the last block', done: 'All done', up: 'Time is up', upSay: 'That was the last block.', freeUntil: 'Free until {t}',
   keysAsk: 'Tap: talk', keysAskAgain: 'Tap: talk   Up: last plan again', keysStart: 'Tap: start   Swipe: change', keysGoOn: 'Tap: go on   Swipe: change', keysOff: 'Tap: take it off   Swipe: move', keysMore: 'Tap: talk   Swipe: move', keysAnew: 'Tap: start over   Swipe: move',
   keysRun: 'Tap: done   Up: 5 min more   Down: plan', keysNew: 'Tap: done   Up: back   Down: plan', keysSoon: 'Up: back   Down: plan', keysDone: 'Tap: new plan   Up: back', keysOver: 'Up: back',
-  remind: 'Now: {b}, {t}', remindDone: 'Time is up: that was your last block', min: '{m} min', hour: '{h} h', both: '{h} h {m}', comma: ', ',
+  home: '{b} until {t}', remind: 'Now: {b}, {t}', remindDone: 'Time is up: that was your last block', min: '{m} min', hour: '{h} h', both: '{h} h {m}', comma: ', ',
 };
 const ZH = {
   ask: '接下来两小时\n想做什么？', like: '比如：“回邮件20分钟，然后散步，再写报告”', ended: '上一个计划在{t}结束了。', older: '上一个计划不是今天的。', waited: '上一个计划还没有开始。',
@@ -17,7 +17,7 @@ const ZH = {
   now: '现在', left: '剩余', until: '到{t}', then: '到{t}，接着：{b}', last: '到{t}，最后一段', done: '都做完了', up: '时间到了', upSay: '这是最后一段。', freeUntil: '{t}之前都有空',
   keysAsk: '轻点：说话', keysAskAgain: '轻点：说话   上滑：再用上次的', keysStart: '轻点：开始   滑动：修改', keysGoOn: '轻点：继续   滑动：修改', keysOff: '轻点：去掉   滑动：移动', keysMore: '轻点：说话   滑动：移动', keysAnew: '轻点：重来   滑动：移动',
   keysRun: '轻点：做完   上滑：加5分   下滑：计划', keysNew: '轻点：做完   上滑：返回   下滑：计划', keysSoon: '上滑：返回   下滑：计划', keysDone: '轻点：新计划   上滑：返回', keysOver: '上滑：返回',
-  remind: '现在：{b}，{t}', remindDone: '时间到了，这是最后一段', min: '{m}分钟', hour: '{h}小时', both: '{h}小时{m}分', comma: '，',
+  home: '{b}，到{t}', remind: '现在：{b}，{t}', remindDone: '时间到了，这是最后一段', min: '{m}分钟', hour: '{h}小时', both: '{h}小时{m}分', comma: '，',
 };
 const HANT = {
   ask: '接下來兩小時\n想做什麼？', like: '比如：「回郵件20分鐘，然後散步，再寫報告」', ended: '上一個計畫在{t}結束了。', older: '上一個計畫不是今天的。', waited: '上一個計畫還沒有開始。',
@@ -26,7 +26,7 @@ const HANT = {
   now: '現在', left: '剩餘', until: '到{t}', then: '到{t}，接著：{b}', last: '到{t}，最後一段', done: '都做完了', up: '時間到了', upSay: '這是最後一段。', freeUntil: '{t}之前都有空',
   keysAsk: '輕點：說話', keysAskAgain: '輕點：說話   上滑：再用上次的', keysStart: '輕點：開始   滑動：修改', keysGoOn: '輕點：繼續   滑動：修改', keysOff: '輕點：去掉   滑動：移動', keysMore: '輕點：說話   滑動：移動', keysAnew: '輕點：重來   滑動：移動',
   keysRun: '輕點：做完   上滑：加5分   下滑：計畫', keysNew: '輕點：做完   上滑：返回   下滑：計畫', keysSoon: '上滑：返回   下滑：計畫', keysDone: '輕點：新計畫   上滑：返回', keysOver: '上滑：返回',
-  remind: '現在：{b}，{t}', remindDone: '時間到了，這是最後一段', min: '{m}分鐘', hour: '{h}小時', both: '{h}小時{m}分', comma: '，',
+  home: '{b}，到{t}', remind: '現在：{b}，{t}', remindDone: '時間到了，這是最後一段', min: '{m}分鐘', hour: '{h}小時', both: '{h}小時{m}分', comma: '，',
 };
 const MIN = 60000, SPAN = 120, MOST = 8, LEAST = 5, OLD = 30 * MIN;         // OLD: after this a plan that is over, or was never started, is an old one
 const fill = (s, o = {}) => s.replace(/\{(\w)\}/g, (_, k) => o[k]);
@@ -181,10 +181,17 @@ function putAside(g, ended, waited = false) {
 function changed(g) { plan.at = ms(g); g.save('plan', plan); remind(g); }
 /** Tells the wearer at the end of each block, also when something else is on the display. CanUEven takes 300 such calls in ten minutes:
  * near that the old reminders stay until all the new ones can be set, and tick tries again. */
-let calls = [], set = '', again = 0;
+let calls = [], set = '', again = 0, left = null;
+/** The first screen says what is on now, block after block, also while the app is closed. */
+function leave(g) {
+  const now = ms(g), all = plan.begin ? plan.blocks.filter((b) => end(b) > now).map((b) => ({ text: fill(w.home, { b: short(b.title, 10), t: clock(end(b)) }), until: end(b) })) : [], key = JSON.stringify(all), [first, ...then] = all;
+  if (key === left) return;
+  left = key;
+  try { if (first) g.home(first.text, first.until, then); else g.home(null); } catch { /* changed too often: the line stays as it was */ }
+}
 function remind(g) {
   const now = ms(g), first = nowAt(g), all = plan.begin ? plan.blocks.flatMap((b, i) => { const next = plan.blocks[i + 1]; return i >= first && end(b) > now ? [[end(b), next ? fill(w.remind, { b: next.title, t: long(next.min) }) : w.remindDone]] : []; }) : [], key = JSON.stringify(all);
-  again = 0;
+  again = 0; leave(g);
   if (key === set) return;
   calls = calls.filter((t) => Math.abs(now - t) < 10.5 * MIN);
   try {

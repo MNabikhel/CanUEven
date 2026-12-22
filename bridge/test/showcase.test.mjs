@@ -228,7 +228,7 @@ test('Next Meeting counts down, says what is left, and brings back what was said
   const events = [event('Budget (7)', T(17, 10), T(17, 40), 'Room 4'), event('Design review', T(17, 40), T(18, 30))], kept = {}, use = async () => ({ events, more: 0 });
   const a = open('next-meeting', { kept, use, says: ['Tom waits for legal.'] });
   await a.start(); assert.match(a.text, /In 10 min\nBudget \(7\)\n17:10 - 17:40, Room 4\nStraight after: Design review/);
-  assert.match(a.text, /After it, tap and say a note/); await a.wait(15); assert.match(a.text, /NOW {3}25 min left/); await a.wait(20); assert.match(a.text, /5 min left: who does what/);
+  assert.match(a.text, /After it, tap and add a note/); await a.wait(15); assert.match(a.text, /NOW {3}25 min left/); await a.wait(20); assert.match(a.text, /5 min left: who does what/);
   await a.tap(); assert.match(a.text, /FOR NEXT TIME: "Tom waits for legal"/); await a.wait(5); assert.match(a.text, /Design review/);
   const next = open('next-meeting', { kept, use: async () => ({ events: [event('Budget (8)', T(17, 5), T(17, 30))] }), at: new Date(T(17)) }); assert.doesNotMatch(JSON.stringify(kept), /budget/i, 'nothing of the calendar is written down'); Object.values(kept.notes)[0].on = T(17) - 7 * 86400000; await next.start(); assert.match(next.text, /LAST TIME: "Tom waits for legal"/);
 });
@@ -236,6 +236,8 @@ test('Next Meeting: free means free, whole days are named, and an old reading sa
   let fail = false; const use = async () => { if (fail) throw Object.assign(new Error('No answer.'), { code: 'failed' }); return { events: [event('Standup', T(17, 5), T(17, 30)), event('Workshop', T(17, 15), T(19)), event('Dinner', T(20), T(21)), { ...event('Sam birthday', T(24), T(48)), allDay: true }] }; };
   const a = open('next-meeting', { use }); await a.start(); assert.match(a.text, /Standup[\s\S]*At the same time: Workshop\nThen free for 1:00 h/); fail = true; await a.wait(12); assert.match(a.text, /last read at 17:00/);
   const b = open('next-meeting', { use: async () => ({ events: [{ ...event('Sam birthday', T(24), T(48)), allDay: true }, event('Constructor', T(17, 5), T(18))] }) }); await b.start(); assert.match(b.text, /Constructor/); assert.doesNotMatch(b.text, /LAST TIME/); await b.wait(75); assert.match(b.text, /No meetings[\s\S]*All day, tomorrow: Sam birthday/);
+  const far = 'Building 7, second floor, meeting room Lakeview', p = open('next-meeting', { use: async () => ({ events: [{ ...event('Budget', T(17, 25), T(17, 55)), where: far }, event('Review', T(18, 30), T(19))] }) }); await p.start();
+  const place = p.screen.shapes.find((x) => x.text === far); assert.equal(place?.lines, 2, 'the whole place, on lines of its own'); assert.ok(p.text.replace(/\s+/g, ' ').includes(far), p.text); assert.match(p.screen.bottom, /^Tap: add a note /);
   const c = open('next-meeting'); await c.start(); await c.wait(400); assert.match(c.text, /^SAMPLE[\s\S]*Budget/);
 });
 test('Next Meeting: a no and an error are shown as a sentence, with a way to try again', async () => {

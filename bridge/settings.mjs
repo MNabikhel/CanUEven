@@ -139,6 +139,17 @@ export function keyToTry(input, env) {
   return { which, service, key };
 }
 
+/** "Remove this key": the change for the settings file. Not while the key is in use: something else is chosen first,
+ *  so that the glasses never end up without a model by this button. saved: what the settings file holds. builds: whose model builds the apps, or ''. */
+export function keyRemoval(which, env, saved, builds = '') {
+  const service = Object.hasOwn(SERVICES, String(which)) ? SERVICES[which] : null;
+  if (!service?.cloud) fail('Choose ChatGPT or Claude first.');
+  if (serviceOf(env) === which) fail('This key answers your questions now. Choose something else above and save, then remove the key.');
+  if (builds === which) fail('This key builds your apps. Under Apps, choose something else that builds them, then remove the key.');
+  if (env[service.keyName] && !(service.keyName in saved)) fail(`This key was not saved here: it is set on this computer as ${service.keyName}, outside CanUEven, and is removed there.`);
+  return { [service.keyName]: '' };
+}
+
 /** Turn what the Settings screen sent into changes for the settings file.
  *  Only the fields below can be changed this way, and each is checked.
  *  Returns { changes, cloud } or throws a message for the screen. */

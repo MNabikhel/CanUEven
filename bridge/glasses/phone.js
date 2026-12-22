@@ -2,9 +2,12 @@
 // reads some of it back, so its status line stays as it is, out of sight, and its Chinese stands beside it. What
 // the glasses show is not touched: that is in the language of the question.
 import { wordsIn, pageLanguage, keepLanguage, inPlace } from './language.js';
+import { ZH as PRIVACY } from './privacy.js';
 
 const NO_COMPUTER = "Can't reach the computer. Is the app running there, and is the phone on the same Wi-Fi?";
+const withNames = ([en]) => en.includes('{'), goes = Object.entries(PRIVACY);
 export const ZH = {
+  ...Object.fromEntries(goes.filter((e) => !withNames(e))), 'Cloud model in use.': '正在使用云端模型。', 'Model on the internet.': '模型在互联网上。',
   'What the glasses show:': '眼镜上显示的内容：', 'The answer appears here, as it would on the glasses:': '答案会显示在这里，和眼镜上一样：',
   'CanUEven (cloud AI)': 'CanUEven（云端 AI）', 'CanUEven (local AI)': 'CanUEven（本机 AI）', 'CanUEven (local AI with Work IQ)': 'CanUEven（本机 AI 加 Work IQ）',
   // the buttons
@@ -12,6 +15,7 @@ export const ZH = {
   'The answer': '答案', 'The tool on the glasses': '眼镜上的工具', 'Language of this page': '这个页面的语言',
   'Swipe up': '上滑', Tap: '轻点', 'Swipe down': '下滑', 'Double tap': '点两下',
   'Talk (tap again to send)': '说话（再轻点一下发送）', 'Listening. Tap to send': '正在听。轻点发送', Stop: '停止',
+  'Type what you would say': '输入你想说的话', 'Say it': '说出去', 'Pictures work only with LM Studio on your computer.': '只有用你电脑上的 LM Studio 时才能看图片。',
   'Type a question': '输入问题', 'Your question': '你的问题', Ask: '提问',
   'Take or choose a picture': '拍照或选图片', 'Another picture': '换一张图片', 'Forget this picture': '不再用这张图片', 'The picture your questions are about': '你的提问所指的图片',
   // the touchpad
@@ -42,12 +46,13 @@ export const ZH = {
   [NO_COMPUTER]: '连不上电脑。CanUEven 在电脑上开着吗？手机连的是同一个 Wi-Fi 吗？', "Can't reach the computer.": '连不上电脑。', 'The bridge key is wrong or old. Scan the QR code again.': '密钥不对或已过期。请再扫一次二维码。',
   'The computer took too long to answer. It may still be loading the model.': '电脑太久没有回答。它可能还在载入模型。', 'The connection to the computer was lost. Try again.': '和电脑的连接断开了。请再试一次。',
   'Work IQ is on, and this connection is not encrypted. In CanUEven on the computer, open Home and scan the code again.': 'Work IQ 开着，但这个连接没有加密。请在电脑上的 CanUEven 里打开 Home，再扫一次二维码。',
+  'No AI is chosen yet. Open Home and choose where the answers come from.': '还没有选择 AI。请打开 Home，选择由谁来回答。',
   "LM Studio's server isn't answering on the computer. Press Start LM Studio's server on CanUEven's Home screen, or open LM Studio and switch the server on in its Developer tab.": '电脑上的 LM Studio 服务器没有回应。请在 CanUEven 的 Home 页按 Start LM Studio’s server，或者打开 LM Studio，在 Developer 页里打开服务器。',
 };
 /** Lines that come with something in them already. */
 export const FORMS = {
+  ...Object.fromEntries(goes.filter(withNames)),
   'Model: {m} (cloud: {c})': '模型：{m}（云端：{c}）', 'Model: {m}': '模型：{m}', 'Speech-to-text: {m}': '听写：{m}', 'Not ready: {why}': '还没有就绪：{why}', 'The bridge answered {n}.': '电脑回答了 {n}。请再试一次。',
-  "Cloud model in use. Every question and answer is sent to {c} over the internet. Don't use it for company or confidential information unless that is approved. Speech is still turned into text on the computer.": '正在使用云端模型。每个问题和答案都会通过互联网发送给 {c}。未经批准，请不要用于公司或机密内容。语音仍在这台电脑上转成文字。',
 };
 
 /** The parts of the page whose words are the page's own. Not the lens, what is typed, or the examples (look.js). */

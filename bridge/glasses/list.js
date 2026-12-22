@@ -5,14 +5,14 @@ import { cut, wrap, widthOf, inLanguage, LINE_WIDTH, LINES } from './text.js';
 
 const WORDS = {
   en: {
-    list: 'List', listKeys: 'Tap: tick   Swipe: move   Double tap: close', again: 'Say "show my list" to see your list again.', noList: 'There is no list yet.\nSay "make a packing list for a weekend".',
+    list: 'List', listKeys: 'Tap: tick   Swipe: move   Double tap: close', left: '{t}: {n} left', none: '{t}: all done', noList: 'There is no list yet.\nSay "make a packing list for a weekend".',
     allDone: 'All done!', more: 'and {n} more',
   },
   zh: {
-    list: '清单', listKeys: '轻点：打勾   滑动：移动   点两下：关闭', again: '说“显示清单”可以再看清单。', noList: '还没有清单。\n可以说“做一个周末行李清单”。', allDone: '全部完成！', more: '还有 {n} 项',
+    list: '清单', listKeys: '轻点：打勾   滑动：移动   点两下：关闭', left: '{t}：还剩 {n} 项', none: '{t}：全部完成', noList: '还没有清单。\n可以说“做一个周末行李清单”。', allDone: '全部完成！', more: '还有 {n} 项',
   },
   'zh-Hant': {
-    list: '清單', listKeys: '輕點：打勾   滑動：移動   點兩下：關閉', again: '說「顯示清單」可以再看清單。', noList: '還沒有清單。\n可以說「做一個週末行李清單」。', allDone: '全部完成！', more: '還有 {n} 項',
+    list: '清單', listKeys: '輕點：打勾   滑動：移動   點兩下：關閉', left: '{t}：還剩 {n} 項', none: '{t}：全部完成', noList: '還沒有清單。\n可以說「做一個週末行李清單」。', allDone: '全部完成！', more: '還有 {n} 項',
   },
 };
 
@@ -54,7 +54,8 @@ export default {
       },
       untap() { before.item.done = before.done; list.at = before.at; },
       comesBack: () => Boolean(list),
-      note: () => (list ? inLanguage(WORDS, list.lang).again : ''),
+      note() { if (!list) return ''; const t = inLanguage(WORDS, list.lang), n = list.items.filter((i) => !i.done).length; return (n ? t.left : t.none).replace('{t}', cut(list.title || t.list, 26)).replace('{n}', n); },
+      swipes: () => Boolean(list), last: true,
       keeps: () => (list ? `${list.title || inLanguage(WORDS, list.lang).list} (${list.items.length})` : ''),
       forget() { list = null; },
       up() { list.at = Math.max(0, list.at - 1); },

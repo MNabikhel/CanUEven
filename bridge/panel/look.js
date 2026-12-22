@@ -6,6 +6,7 @@ import { paintOn } from './picture.js';
 import { keepKeyboard, mostlyChinese } from '../glasses/keyboard.js';
 import { pageLanguage, keepLanguage, inPlace } from '../glasses/language.js';
 import { inWords } from './words.js';
+import { twelve } from '../glasses/text.js';
 
 const HOME = 'The answer appears here.';
 // It needs a microphone and a phone to hold out, and this screen has neither.
@@ -83,12 +84,27 @@ export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, 
       ...(more.length ? [make('h2', 'group', t('Possible once it is set up')), ...more] : []));
   }
 
+  globalThis.addEventListener?.('page-language', () => { if (known) sayings(known); });      // chosen on another screen
+
   // ---- the tools ----
   // The box with nothing open: what runs on behind it, such as a timer, and how long it has left.
   let home = HOME;                                              // as it was drawn last
   const atHome = () => $('lens').textContent === home;
   const drawHome = () => { home = [tools.note, HOME].filter(Boolean).join('\n\n'); draw(home); };
+  // What the box under the picture does: it asks, or answers an app that waits for words.
+  let answers = false;
+  const box = () => {
+    if (tools.wantsWords === answers) return;
+    answers = tools.wantsWords;
+    $('q').setAttribute('placeholder', answers ? 'Type what you would say' : 'Type a question');
+    $('q').setAttribute('aria-label', answers ? 'Type what you would say' : 'Question');
+    $('ask').textContent = answers ? 'Say it' : 'Ask';
+    if (!answers) return;
+    $('q').value = '';                                          // the question before it is not what is said to the app
+    if (!$('try').hidden) $('q').focus();
+  };
   const buttons = () => {
+    box();
     const row = $('tool-row'), had = row.contains(document.activeElement);
     row.hidden = !tools.open;
     // A tool says itself what matters: a timer's every second is not read out, and nothing twice.
@@ -124,6 +140,10 @@ export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, 
       }
       $('lens').setAttribute('aria-live', 'off'); const done = tools.take(tool); buttons(); return done;
     },
+    /** What was typed, for an app or a tool that waits for words: true when it was taken, null when it is a question. */
+    typed(text) { const took = tools.typed(text); buttons(); return took; },
+    /** What the computer wants to know with a question: what is on the display, and how the time is written here. */
+    get asking() { return { about: tools.about, hour12: twelve() }; },
     /** A question takes the black box; a running timer runs on. */
     away() { tools.away(); buttons(); $('lens').setAttribute('aria-live', 'polite'); },
   };

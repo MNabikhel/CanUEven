@@ -143,7 +143,8 @@ usually produce something broken. Without a graphics chip a build can take ten m
 - **It gets nothing unless you say yes.** To look at your calendar, it asks once, on the glasses. To
   change something, it asks every time and shows what will be sent.
 - **It hears you only after your tap**, while the display says "Listening".
-- **It can leave one line on the first screen**, such as when your focus time ends. The line goes at its
+- **It can leave one line on the first screen**, such as when your focus time ends. It can leave the
+  next lines too, each for its own time: Time Plan shows the next step by itself. A line goes at its
   time, or when you say "forget everything".
 - **It can remind you** when it is closed, as long as CanUEven runs on the computer and is open on the
   phone. When CanUEven closes, the reminders are gone.

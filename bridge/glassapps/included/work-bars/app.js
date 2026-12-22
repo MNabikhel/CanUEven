@@ -9,7 +9,7 @@ const EN = {
   known: 'From your list?', fresh: 'A new project?', several: '{n} new projects?', rightNameAsk: 'The right name?', again: 'Something else?', againSay: 'Say it once more', ownSay: 'Say it yourself', ideas: ['Meetings', 'Mail', 'Planning', 'Writing'], full: 'Six projects are the most. Take one off first.', cut: 'Only {n} more fit on your list.', twice: 'That one is on your list already.',
   more: ['Another project', 'Earlier days', 'Rename: {p}', 'Take off: {p}', 'Back to the bars'],
   off: 'Take it off\nyour list?', offSay: 'Its time stays in Earlier days for four weeks. Say its name to bring it back.', nothing: 'Nothing was counted', others: 'Others',
-  late: 'Did you work on {p}', until: 'until {t}?', length: 'That is {d}', from: 'from {t}', remind: '{p} has been counting for three hours. Still at it?',
+  late: 'Did you work on {p}', until: 'until {t}?', length: 'That is {d}', from: 'from {t}', home: '{p} since {t}', remind: '{p} has been counting for three hours. Still at it?',
   keysRun: 'Tap: stop   Up: more   Down: next project', keysStop: 'Tap: start   Up: more   Down: next project', keysRunOne: 'Tap: stop   Swipe: more', keysStopOne: 'Tap: start   Swipe: more', keysHello: 'Tap: talk   Swipe: ready names', keysSay: 'Tap: talk   Swipe: back',
   keysPick: 'Tap: start it   Swipe: no', keysName: 'Tap: yes   Swipe: no', keysAgain: 'Tap: talk   Swipe: next', keysMore: 'Tap: choose   Swipe: next', keysOff: 'Tap: take it off   Swipe: keep it', keysLate: 'Tap: yes   Up: later   Down: earlier', keysDay: 'Tap: back   Up: later   Down: earlier', keysFirst: 'Tap: back   Down: earlier', keysLast: 'Tap: back   Up: later',
 };
@@ -20,7 +20,7 @@ const ZH = {
   known: '是列表里的这个？', fresh: '新项目？', several: '{n}个新项目？', rightNameAsk: '改成这个名字？', again: '都不是？', againSay: '再说一遍', ownSay: '自己说一个', ideas: ['开会', '邮件', '计划', '写作'], full: '最多六个项目，请先移除一个。', cut: '列表里只能再放{n}个。', twice: '列表里已经有这个了。',
   more: ['换一个项目', '历史记录', '改名：{p}', '移除：{p}', '回到时间条'],
   off: '从列表里\n移除？', offSay: '已记下的时间在“历史记录”里保留四周。说出名字就能找回来。', nothing: '没有记录', others: '其他',
-  late: '{p}这个项目', until: '做到{t}？', length: '一共{d}', from: '{t}开始', remind: '{p}已经计时三个小时，还在做吗？',
+  late: '{p}这个项目', until: '做到{t}？', length: '一共{d}', from: '{t}开始', home: '{p}，{t} 开始', remind: '{p}已经计时三个小时，还在做吗？',
   keysRun: '轻点：停止   上滑：更多   下滑：换项目', keysStop: '轻点：开始   上滑：更多   下滑：换项目', keysRunOne: '轻点：停止   滑动：更多', keysStopOne: '轻点：开始   滑动：更多', keysHello: '轻点：说话   滑动：现成的名字', keysSay: '轻点：说话   滑动：返回',
   keysPick: '轻点：开始   滑动：不是', keysName: '轻点：对   滑动：不对', keysAgain: '轻点：说话   滑动：下一个', keysMore: '轻点：选这个   滑动：下一个', keysOff: '轻点：移除   滑动：留着', keysLate: '轻点：对   上滑：晚一点   下滑：早一点', keysDay: '轻点：返回   上滑：后一天   下滑：前一天', keysFirst: '轻点：返回   下滑：前一天', keysLast: '轻点：返回   上滑：后一天',
 };
@@ -31,7 +31,7 @@ const HANT = {
   known: '是清單裡的這個？', fresh: '新專案？', several: '{n}個新專案？', rightNameAsk: '改成這個名字？', again: '都不是？', againSay: '再說一遍', ownSay: '自己說一個', ideas: ['開會', '郵件', '計畫', '寫作'], full: '最多六個專案，請先移除一個。', cut: '清單裡只能再放{n}個。', twice: '清單裡已經有這個了。',
   more: ['換一個專案', '歷史記錄', '改名：{p}', '移除：{p}', '回到時間條'],
   off: '從清單裡\n移除？', offSay: '已記下的時間在「歷史記錄」裡保留四週。說出名字就能找回來。', nothing: '沒有記錄',
-  late: '{p}這個專案', until: '做到{t}？', length: '一共{d}', from: '{t}開始', remind: '{p}已經計時三個小時，還在做嗎？',
+  late: '{p}這個專案', until: '做到{t}？', length: '一共{d}', from: '{t}開始', home: '{p}，{t} 開始', remind: '{p}已經計時三個小時，還在做嗎？',
   keysRun: '輕點：停止   上滑：更多   下滑：換專案', keysStop: '輕點：開始   上滑：更多   下滑：換專案', keysRunOne: '輕點：停止   滑動：更多', keysStopOne: '輕點：開始   滑動：更多', keysHello: '輕點：說話   滑動：現成的名字', keysSay: '輕點：說話   滑動：返回',
   keysPick: '輕點：開始   滑動：不是', keysName: '輕點：對   滑動：不對', keysAgain: '輕點：說話   滑動：下一個', keysMore: '輕點：選這個   滑動：下一個', keysOff: '輕點：移除   滑動：留著', keysLate: '輕點：對   上滑：晚一點   下滑：早一點', keysDay: '輕點：返回   上滑：後一天   下滑：前一天', keysFirst: '輕點：返回   下滑：前一天', keysLast: '輕點：返回   上滑：後一天',
 };
@@ -94,7 +94,14 @@ function had(id, day, now) {
 function touched(g) {
   k.seen = ms(g); keep(g); nudge(g);
 }
+/** While it counts, the first screen says for what and since when, also with the app closed. */
+let left = null;
+function leave(g) {
+  const p = k.since ? chosen().name : '', line = p && say(w.home, { p: short(p, /\p{Script=Han}/u.test(p) ? 10 : 20), t: clock(k.since) });
+  if (line !== left) { left = line; g.home(line || null); }
+}
 function nudge(g) {
+  leave(g);
   try { g.remind(null); if (k.since) g.remind(k.seen + LONG, say(w.remind, { p: short(chosen().name, 40) })); } catch { /* it asks when it is opened */ }
 }
 const forgotten = (now) => k.since > 0 && now - k.seen >= LONG;
@@ -103,7 +110,7 @@ function askLate(g) {                                       // the ends to choos
   const now = ms(g), last = latest(now), guess = now - k.seen > NIGHT ? k.seen + LONG : last;
   const from = Math.max(k.since, k.seen); ends = [from];
   for (let t = midnight(k.seen); t < last - 5 * MIN; t += 30 * MIN) if (t > from + 5 * MIN) ends.push(t);
-  ends.push(last); at = ends.findLastIndex((t) => t <= guess); screen = 'late'; moved = false; draw(g);
+  ends.push(last); at = ends.findLastIndex((t) => t <= guess); screen = 'late'; moved = false; leave(g); draw(g);
 }
 
 // ---- what was said

@@ -10,7 +10,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { settingsChanges, settingsView, saveSettings, readSettings, loadSettings, withoutSecrets, DEFAULT_SYSTEM } from '../settings.mjs';
+import { settingsChanges, settingsView, saveSettings, readSettings, loadSettings, withoutSecrets, DEFAULT_SYSTEM, keyRemoval } from '../settings.mjs';
+import { KEYS_AT } from '../panel/keys.js';
 import { cleanEnv, SETTING_NAMES } from './helpers.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -366,6 +367,23 @@ test('a cloud key is tried first, and the model is then chosen from the ones tha
   assert.equal(log.includes(OPENAI_KEY), false);
 });
 
+test('"Remove this key" takes the saved key off this computer, but not while it is in use', async () => {
+  await save(port, { provider: 'openai', apiKey: OPENAI_KEY, model: '', cloudOk: true }); assert.equal(onDisk().OPENAI_API_KEY, OPENAI_KEY);
+  const inUse = await save(port, { removeKey: 'openai' }); assert.equal(inUse.status, 400); assert.match(inUse.json.error, /answers your questions now/); assert.equal(onDisk().OPENAI_API_KEY, OPENAI_KEY);
+  await save(port, { provider: 'lmstudio', model: '' });
+  for (const odd of ['lmstudio', 'constructor', '', null]) assert.equal((await save(port, { removeKey: odd })).status, 400, String(odd));
+  const gone = await save(port, { removeKey: 'openai' }); assert.equal(gone.status, 200, gone.text); assert.equal(gone.json.keys.openai, ''); assert.equal(gone.json.provider, 'lmstudio');
+  assert.equal(onDisk().OPENAI_API_KEY, undefined); assert.equal((await request(port, 'GET', 'settings')).json.keys.openai, '');
+  // the model that builds apps can use the same key, and a key can come from outside CanUEven
+  assert.throws(() => keyRemoval('anthropic', { ANTHROPIC_API_KEY: 'x' }, { ANTHROPIC_API_KEY: 'x' }, 'anthropic'), /builds your apps/);
+  assert.throws(() => keyRemoval('anthropic', { ANTHROPIC_API_KEY: 'x' }, {}), /outside CanUEven/);
+  const page = fs.readFileSync(new URL('../panel.html', import.meta.url), 'utf8'); assert.match(page, /id="key-remove" hidden>Remove this key</);
+});
+test('the address where a key is created is the same everywhere', () => {
+  const at = (file) => fs.readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
+  for (const file of ['panel.js', 'panel/builder.js']) assert.doesNotMatch(at(file), /https:\/\/platform\.(?:claude|openai)\.com[^']*key/, file);
+  for (const url of Object.values(KEYS_AT)) assert.ok(at('../README.md').includes(url), url);
+});
 test('a cloud key with no key at all is asked for, not guessed', async () => {
   const empty = `${settingsFile}.none`;                                   // a computer where no key was ever saved
   const fresh = await startBridge({ ...unset, SETTINGS_FILE: empty });

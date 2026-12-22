@@ -126,8 +126,11 @@
     get lang() { return LANG; },
     remind(when, what) { return sure('remind', when === null || when === undefined ? null : { at: typeof when === 'number' && when >= 0 && when < 1e11 ? When.now() + when : ms(when), text: text(what) }); },
     time: (when) => sure('time', ms(when)),
-    /** One line for the first screen, for while the app is closed. */
-    home(what, until) { return sure('home', what === null || what === undefined ? null : { text: text(what), until: until === undefined || until === null ? null : typeof until === 'number' && until >= 0 && until < 1e11 ? When.now() + until : ms(until) }); },
+    /** One line for the first screen, for while the app is closed. then: the lines that take its place, each when the one before it is over. */
+    home(what, until, then) {
+      const line = (t, u) => ({ text: text(t), until: u === undefined || u === null ? null : typeof u === 'number' && u >= 0 && u < 1e11 ? When.now() + u : ms(u) });
+      return sure('home', what === null || what === undefined ? null : { ...line(what, until), then: (Array.isArray(then) ? then : []).map((x) => line(x?.text, x?.until)) });
+    },
     close() { ask('close'); },
   });
   const g = Object.create(own);             // an app may keep things of its own on g, but g.show stays g.show

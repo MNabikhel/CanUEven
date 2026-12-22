@@ -746,13 +746,18 @@ test('glasses: a double tap on a message goes to the first screen, and that does
   } });
   assert.ok(!drawn(r).some((t) => /AI ready/.test(t)));
 });
+test('phone: with a cloud service a line stands in place of the picture button, and it says why', async () => {
+  const cloud = { ok: true, llm: { ok: true, model: 'stand-in', cloud: true, provider: 'OpenAI' }, stt: { ok: true }, workIq: { on: false } }, look = async (more) => (await runPage({ refuse: 'page', ...more, steps: async (page) => { await page.until('ready', () => document.getElementById('st').textContent === 'Ready.'); } })).elements;
+  const far = await look({ healthAfterStarting: cloud }), here = await look({}); assert.deepEqual([far['photo-take'].hidden, far['photo-off'].hidden], [true, false]); assert.deepEqual([here['photo-take'].hidden, here['photo-off'].hidden], [false, true]);
+  assert.match(html, /id="photo-off" hidden>Pictures work only with LM Studio on your computer\.</);
+});
 test('glasses: a list that is closed while the model is not ready goes back to a first screen that says so', async () => {
   const r = await runPage({ healthBroken: true, tool: { kind: 'list', do: 'start', title: 'Shopping', items: ['Milk', 'Eggs'], lang: 'en' }, steps: async (page) => {
     await page.until('not ready', () => page.drawn().at(-1).startsWith('Not ready: '));
     await askText('make a shopping list'); await page.until('the list', () => page.drawn().at(-1).includes('Milk')); await page.wait(450);
     page.doubleTap(); await page.until('the first screen', () => page.drawn().at(-1) === 'Not ready: LM Studio is not running.');
   } });
-  assert.ok(!drawn(r).some((t) => /AI ready/.test(t)));
+  assert.ok(!drawn(r).some((t) => /AI ready/.test(t))); assert.match(r.elements.st.textContent, /LM Studio is not running\./); assert.doesNotMatch(r.elements.lens.textContent, /ready\./);
 });
 test('glasses: only a double tap on the first screen asks the system to close the app; over the microphone it cancels, and says what the next tap does', async () => {
   const r = await runPage({
@@ -809,6 +814,14 @@ test('glasses: a double tap while an answer is on its way stops it and goes back
   });
 });
 
+test('simulator: opened again while the model is not ready, the first screen says so, not "ready"', async () => {
+  const r = await runPage({ simulator: true, healthBroken: true, steps: async (page) => {
+    await page.until('not ready', () => page.drawn().at(-1)?.startsWith('Not ready: '));
+    page.doubleTap(); await page.until('closed', () => page.drawn().at(-1).startsWith('Closed with a double tap')); await page.wait(400);
+    page.tap(); await page.until('open again', () => page.drawn().at(-1) === 'Not ready: LM Studio is not running.');
+  } });
+  assert.ok(!drawn(r).some((t) => /AI ready/.test(t)));
+});
 test('simulator: the "closed" screen stays while something else goes on, and a tap opens the app again', async () => {
   const r = await runPage({
     simulator: true,

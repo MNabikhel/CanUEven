@@ -16,7 +16,7 @@ const WORDS = {
     silent: 'Wait for "Listening...", then speak at your normal volume.',
     tip: 'Tip: ', tips: {
       hold: 'hold the touchpad while you speak, and let go to send.', timer: 'say "set a timer for five minutes".', help: 'ask "what can you do?" for more to try.',
-      list: 'say "make a packing list for a weekend".', mandarin: 'you can ask in Mandarin too.', forget: 'say "forget everything" to clear what was asked.', leave: 'double tap on an answer to close it. On the first screen it leaves CanUEven.',
+      list: 'say "make a packing list for a weekend". Later: "show my list".', mandarin: 'you can ask in Mandarin too.', forget: 'say "forget everything" to clear what was asked.', leave: 'double tap on an answer to close it. On the first screen it leaves CanUEven.',
     },
   },
   zh: {
@@ -29,7 +29,7 @@ const WORDS = {
     silent: '等显示“正在听”后，用平常的音量说话。',
     tip: '提示：', tips: {
       hold: '按住触摸板说话，松开就发送。', timer: '可以说“五分钟计时”。', help: '问“你能做什么”看看更多。',
-      list: '可以说“做一个周末行李清单”。', mandarin: '', forget: '说“忘掉一切”就会清除问过的内容。', leave: '点两下会关闭回答；在首页点两下，就会离开 CanUEven。',
+      list: '可以说“做一个周末行李清单”，以后说“显示清单”。', mandarin: '', forget: '说“忘掉一切”就会清除问过的内容。', leave: '点两下会关闭回答；在首页点两下，就会离开 CanUEven。',
     },
   },
   'zh-Hant': {

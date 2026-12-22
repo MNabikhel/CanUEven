@@ -101,6 +101,7 @@ export default {
         else if (p.at === 'menu') p.menu.tap();
       },
       listens: () => p.at === 'talk' && !p.problem && speaker.wouldListen,
+      wantsWords: () => p.at === 'talk' && !p.problem && speaker.byHand,
       /** Holding, and the phone's Talk button, answer too. Once the talk is over they are for a question. */
       hold() { if (p.at === 'talk' && !p.problem) speaker.hold(); else if (OVER.includes(p.at)) return PASS; },
       letGo: () => speaker.letGo(),

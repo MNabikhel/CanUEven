@@ -388,7 +388,7 @@ test('quiz: the first question is there as soon as it is written and checked, th
   let send; const q = (n) => ({ ask: `N${n}?`, choices: ['a', 'b'], right: 0 }), late = () => new Promise((r) => { send = r; }), g = setUp({ 'quiz-more': late });
   g.tools.take({ kind: 'quiz', title: 'T', about: 'T', questions: [q(1)], of: 5, lang: 'en' });
   assert.match(g.screen, /Question 1\/5\nN1\?/); assert.deepEqual([g.posts[0][1].most, g.posts[0][1].not], [4, ['N1?']]);
-  g.tools.tap(); g.tools.tap(); assert.match(g.screen, /Writing your quiz: 2 of 5/); g.tools.tap(); assert.match(g.screen, /Writing your quiz: 2 of 5/);
+  g.tools.tap(); g.tools.tap(); assert.match(g.screen, /Writing question 2 of 5/); g.tools.tap(); assert.match(g.screen, /Writing question 2 of 5/);
   send({ questions: [q(2), q(3)] }); await settle(); assert.match(g.screen, /Question 2\/3\nN2\?/, 'as many as came');
   const lost = setUp({ 'quiz-more': new Error('gone') }); lost.tools.take({ kind: 'quiz', title: 'T', about: 'T', questions: [q(1)], of: 5, lang: 'en' });
   await settle(); lost.tools.tap(); lost.tools.tap(); assert.match(lost.screen, /Your score: 1\/1/, 'nothing more came: it ends with what there was');
