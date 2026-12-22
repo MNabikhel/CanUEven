@@ -41,6 +41,9 @@ LANES AND PLANS (docs/lanes/plans/<key>.md; every lane has a chat and a computer
 - lane-firstday: ten people on their first day: start files, app/*, what is chosen when nothing is chosen
 - lane-promises: test/promises.test.mjs, every promise of docs/security.md with a check, and a small helper for other teams' checks
 - lane-stepbystep: own instructions step by step out of papers; world clocks
+- lane-gallery: new included apps in glassapps/included/<new names> only
+- lane-e2e: test/real-day.mjs, a whole day by hand on three systems; docs/lanes/faults/e2e.md
+- lane-hunt: bug hunts outside the computer's screens; repairs what belongs to nobody; docs/lanes/faults/hunt.md
 - faults of the others: docs/lanes/faults/talk.md, wishes.md, connect-more.md; computer-later.md waits for the new look
 
 SETTLED BY THE MAIN CHAT (21:10 UTC), for everyone who joins or goes on:

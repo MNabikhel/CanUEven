@@ -9,6 +9,9 @@ import { PIECES } from './fake-model.mjs';
 
 if (process.env.FAKE_SPEECH_MISSING === '1') throw Object.assign(new Error("Cannot find package 'onnxruntime-node'"), { code: 'ERR_MODULE_NOT_FOUND' });
 
+// The real one sends reports to its maker unless this is set before it is loaded.
+if (import.meta.url.endsWith('?in-the-bridge') && process.env.ORT_DISABLE_TELEMETRY !== '1') throw new Error('the speech library would send reports');
+
 const said = (process.env.FAKE_SPEECH || 'hello').split(' ');
 export class Tensor { constructor(type, data, dims) { Object.assign(this, { type, data, dims }); } }
 export const InferenceSession = {
