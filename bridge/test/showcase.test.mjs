@@ -19,7 +19,9 @@ const clock = (ms) => { const d = new Date(ms); return `${d.getHours()}:${String
 // Whatever stands in included/ goes through the checks below; these have to be there. One name on each line.
 const THERE = [
   'day-board',
+  'draw-this',
   'focus-tree',
+  'friend-sky',
   'habits',
   'last-time',
   'look-up',
@@ -29,6 +31,8 @@ const THERE = [
   'promises',
   'ready-together',
   'score',
+  'spin-it',
+  'three-cards',
 ];
 test('they are all there, each with a name to say and one sentence', () => {
   assert.deepEqual(THERE.filter((id) => !IDS.includes(id)), []);
@@ -53,10 +57,10 @@ test('any touch in any order draws a screen that fits, in both languages', async
 });
 
 // ---- in the real locked box, with the example calendar and to-do list
-test('all of them run in the locked box, in both languages, and nothing is cut off', async () => {
+test('all of them run in the locked box, in every language, and nothing is cut off', async () => {
   const says = { 'ready-together': ['chicken 75, potatoes 40, beans 8', '鸡七十五分钟，土豆四十分钟'], 'look-up': ['London', '上海'], 'last-time': ['I just watered the plants', '刚刚浇了花'], 'mind-reader': ['14 June 1988', '一九八八年六月十四号'], 'next-meeting': ['ask about the garden', '问问花园的事'], promises: ['send Priya the budget by Friday', '周五前把预算发给小李'] };
-  await Promise.all(IDS.flatMap((id) => ['en', 'zh'].map(async (lang, i) => {
-    const example = exampleDriver(), say = { say: says[id]?.[i] ?? '' };
+  await Promise.all(IDS.flatMap((id) => ['en', 'zh', 'zh-Hant'].map(async (lang, i) => {
+    const example = exampleDriver(), say = { say: says[id]?.[Math.min(i, 1)] ?? '' };
     const r = await tryApp({ code: codeOf(id), about: aboutOf(id), lang, steps: [say, 'tap', say, 'tap', { wait: 3000 }, 'down', 'up', say, 'tap', say, 'tap', 'down', 'down', 'tap'], answers: { listen: '', use: async (c, tool, args) => (await example.call(tool, args)).data } });
     assert.deepEqual([r.error, r.warnings], ['', []], `${id} ${lang}`); assert.ok(r.screens.length > 3, id);
     assert.ok(r.screens.some((s) => / {3}\S/.test(s.lines.at(-1))), 'what the touches do stands apart');
