@@ -158,14 +158,14 @@ function zhParts(s) {
 }
 
 // ---- off with "please make me an app that ..." ----
-const POLITE = /^(?:(?:hey|hi|ok|okay|please|now|can you|could you|would you|will you|can we|let's|i want you to|i'd like you to|i would like you to)[\s,]+)+/i;
-const MAKE = /^(?:(?:make|create|build|generate|code|write|design|give|get)(?: me| us)?|(?:i|we)(?:'d| would)?(?: really)? (?:want|need|like|wish for)(?: to have)?|i wish (?:i had|there was)) (?=an?\b|another\b|the\b|my own\b|some\b|(?:[\w-]+ ){0,4}(?:app|application|tool|timer|countdown|counter|checklist|picker|tracker)\b)/i;
+const POLITE = /^(?:(?:hey|hi|ok|okay|please|now|let me|help me|help us|i want to|i need to|i'd like to|i would like to|can you|could you|would you|will you|can we|let's|i want you to|i'd like you to|i would like you to)[\s,]+)+/i;
+const MAKE = /^(?:(?:make|create|build|generate|code|write|design|give|get)(?: me| us)?|(?:i|we)(?:'d| would)?(?: really)? (?:want|need|like|wish for)(?: to have)?|i wish (?:i had|there was)) (?=an?\b|another\b|the\b|my own\b|some\b|\d|(?:[\w-]+ ){0,4}(?:app|application|tool|timer|countdown|counter|checklist|picker|tracker)\b)/i;
 const ARTICLE = /^(?:(?:an?|another|the|my own|some) )?(?:(?:very |really )?(?:small|little|simple|tiny|quick|basic|nice|easy|plain|personal|handy|new(?! year)) )*/i;
 const NOUN = /^(?:glasses )?(?:app|application|tool|widget|program|thing|something)\b(?: (?:for|on) (?:my|the) glasses)?/i;
 const LINK = /^[,:]? ?(?:(?:that|which|where|to|for|with|and|so that|so)\b ?)?(?:(?:(?:i|it|we) (?:can|could|will)|can|will|should|simply|just|only|lets? me|helps? me(?: to)?|allows me to|i|is|does)\b ?)*(?=\S)/i;
-const END = [/[,.]? (?:please|thanks|thank you(?: very much)?)$/i, / (?:for me|for myself)$/i, / (?:on|in|for) (?:my|the) (?:smart )?glasses$/i, /[.!? ]+$/];
+const END = [/[,.]? put (?:it|that|this) on (?:my|the) glasses$/i, /[,.]? (?:please|thanks|thank you(?: very much)?)$/i, / (?:for me|for myself)$/i, / (?:on|in|for) (?:my|the) (?:smart )?glasses$/i, /[.!? ]+$/];
 const BUILT = /[,.;]? (?:and )?(?:can you |could you |please )*(?:make|build|create)(?: me| us)? an? (?:small |little |simple )?(?:app|tool)(?: (?:for|from|of|out of) (?:that|it|this))?$/i;
-const COUNTED = /[,.;] (?:and )?(?:please )?(?:make|build|create)(?: me)? a (?:small |little |simple )?count ?down$/i;
+const COUNTED = /[,.;] (?:and )?(?:please )?(?:(?:make|build|create)(?: me)? a (?:small |little |simple )?count ?down|(?:help me )?count(?: me)? ?down(?: (?:to it|the days))?|count the days)$/i;
 const CALLED = /[,.;]? (?:and )?(?:call it|name it|called|named) "?([\p{L}\d][\p{L}\d' &-]{0,39})"?$/iu;
 const NAMED = /^ (?:called|named) "?([\p{L}\d][\p{L}\d'-]*(?: (?!(?:that|which|where|to|with|for)\b)[\p{L}\d'-]+){0,3})"?(?=$|[,:]| (?:that|which|where|to|with|for)\b)/iu;
 
@@ -213,12 +213,14 @@ function zhUnwrap(text) {
 const DID = '(?:do|did|done|drink|drank|drunk|eat|ate|eaten|read|take|took|taken|see|saw|seen|make|made|have|had|smoke|smoked|swim|swam|run|ran|walk|walked|complete|completed|finish|finished|get|hit|lift|lifted|climb|climbed|catch|caught|spot|spotted|throw|play|played|watch|watched|write|wrote|learn|learned|learnt|lose|lost|win|won)';
 const I_DID = `(?: (?:that )?(?:i|we)(?:'ve| have)? ${DID})`;
 const COUNT_ENDS = [
-  ['goal', rx(`[,.;]?(?: and| with| but)?(?: an?| the| my)?(?: daily)? (?:goal|target)(?: is| of|:| to do| =)? (${NUM})(?: ([\\p{L}' -]{1,40}?))?(?: (?:an?|per|each|every) day| daily)?$`)],
-  ['goal', rx(`,? (?:aiming for|up to|until i (?:reach|have|get to)) (${NUM})(?: ([\\p{L}' -]{1,40}?))?(?: (?:an?|per|each|every) day| daily)?$`)],
+  ['goal', rx(`[,.;]?(?: and| with| but)?(?: an?| the| my)?(?: daily)? (?:goal|target)(?: is| of|:| to do| =)? (${NUM})(?: ([\\p{L}' -]{1,40}?))??(?: (?:an?|per|each|every) day| daily)?$`)],
+  ['goal', rx(`,? (?:aiming for|up to|until i (?:reach|have|get to)) (${NUM})(?: ([\\p{L}' -]{1,40}?))??(?: (?:an?|per|each|every) day| daily)?$`)],
   ['goal', rx(`,? (${NUM})(?: ([\\p{L}'-]{1,20}))?(?: (?:an?|per|each|every) day| daily)$`)],
   ['none', /,? (?:without an?|with no|no) (?:goal|target)$/i],
   ['new', /,?(?: and| that| which)?(?: it)? (?:resets?|starts? (?:again|over)|starting (?:again|over)|starts? (?:at|from) (?:zero|0))(?: (?:at|from) (?:zero|0))? (?:every|each) (?:day|morning|night)$|,?(?: and| that| which)? resets? (?:daily|at midnight)$/i],
-  ['tap', /,? (?:when(?:ever)?|every time|each time) i tap$/i],
+  ['tap', /,? (?:(?:when(?:ever)?|every time|each time) i tap(?: it)?|(?:one )?tap(?: once)? (?:each|every time)|by tapping|i'll tap it myself|tap once each)$/i],
+  ['goal', rx(`[,.;]? (?:and )?(${NUM}) (?:is (?:my|the) (?:goal|target))()$`)],
+  ['goal', rx(`[,.;]? (?:and )?i want to hit (${NUM})()$`)],
   ['day', /,? (?:(?:every|each|per|a) (?:single )?day|daily|today|(?:during|through|throughout) the day)$/i],
 ];
 // What is counted by something else than a tap, or is not counted in ones
@@ -244,10 +246,10 @@ function count(body, lang, name) {
     if (!end) break;
     const m = s.match(end[1]);
     seen.add(end[0]); s = s.slice(0, m.index);
-    if (end[0] === 'goal') { goal = numberOf(m[1]); unit = m[2] ?? ''; if (!goodGoal(goal) || seen.has('none')) return null; }
+    if (end[0] === 'goal') { if (/up to \S+(?: \S+)? (?:an?|per|each|every) day$|up to \S+ daily$/i.test(m[0])) return null; goal = numberOf(m[1]); unit = m[2] ?? ''; if (!goodGoal(goal) || seen.has('none')) return null; }
   }
   if (seen.has('goal') && seen.has('none')) return null;
-  const all = '(?:(?:my|the|all my|all the|all) )?', ing = '(?:counts?|counting|tall(?:y|ies)|tallying|keeps? (?:a )?(?:count|track|tally) of|keeping (?:count|track) of|tracks?|tracking|logs?|logging|records?|recording)';
+  const all = '(?:(?:my|the|all my|all the|all) )?', ing = '(?:tap to count|tally up|counts?|counting|tall(?:y|ies)|tallying|keeps? (?:a )?(?:count|track|tally) of|keeping (?:count|track) of|tracks?|tracking|logs?|logging|records?|recording)';
   let m = s.match(rx(`^${ing} (?:how many|the number of|number of) ${all}(.+?)(${I_DID})?$`)), thing = '';
   if (m && /\bi have$/i.test(m[2] ?? '')) return null;           // "how many eggs I have": what is there, not what is done
   if (m && (m[2] || !/^\S+ how many/i.test(s))) thing = thingOf(m[1]);
@@ -256,7 +258,7 @@ function count(body, lang, name) {
     thing = thingOf(m[2]);
     // "track my mood", "log my runs": more than a number may be meant
     if (/^(?:track|log|record|keep(?:s|ing)? (?:a )?track)/i.test(s) && !goal && !/(?:\b|-)(?:ups|squats|lunges|burpees|crunches|laps|glasses of water|cups of (?:coffee|tea)|coffees)$/i.test(thing)) return null;
-  } else if (!m && (m = s.match(rx(`^(?:tally |click )?(?:counter|tally)(?: app)? (?:for|of) ${all}(.+)$`)))) thing = thingOf(m[1]);
+  } else if (!m && (m = s.match(rx(`^(?:daily )?(?:tally |click |tap )?(?:counter|tally|clicker)(?: app)? (?:for|of) ${all}(.+)$`)))) thing = thingOf(m[1]);
   else if (!m && (m = s.match(/^(?:my )?(.{2,40}) (?:counter|tally)$/i)) && !/^(?:tally|day|click|simple|hand|word|step)$/i.test(m[1])) thing = thingOf(plural(m[1]));
   if (!thing || !sameThing(unit, thing)) return null;
   return recipe('count', { name: name || title(thing), thing, goal });
@@ -291,8 +293,10 @@ function zhCount(body, lang, name) {
 }
 
 // ---- rounds ----
-const WORK = '(?:work(?:ing)?(?: ?out)?|exercis(?:e|ing)|on|effort|training|activity)\\b', REST = '(?:rest(?:ing)?|off|breaks?|pauses?|recover(?:y|ing)?)\\b';
-const ROUND = '(?:rounds?|sets?|intervals?|times|cycles?|repeats|repetitions|x)(?![a-z])';
+const WORK = '(?:work(?:ing)?(?: ?out)?|exercis(?:e|ing)|on|effort|training|activity|hard|sprint(?:ing)?|run(?:ning)?|focus)\\b', REST = '(?:rest(?:ing)?|off|breaks?|pauses?|recover(?:y|ing)?|easy|walk(?:ing)?|relax(?:ing)?)\\b';
+const ROUND = '(?:rounds?|sets?|intervals?|times|cycles?|repeats|repetitions|sprints|holds|x)(?![a-z])';
+const DOING = '(?:battle ropes?|jump(?:ing)? rope|skipping|planks?|wall sits?|speed bag|shadow boxing|sparring|rowing|cycling|bike|kettlebell swings?|mountain climbers?|sprints?|running|study(?:ing)?|reading|stretching|deep work|grip|squats?|push[- ]?ups?|burpees?|yoga|meditation)';
+const ZH_DOING = '(?:跳绳|平板支撑|深蹲|俯卧撑|跑步|读书|学习|瑜伽|拉伸|冥想|划船|骑车)';
 const EN_ROUNDS = {
   steps: [
     ['rounds', rx(`(${NUM}) ?${ROUND}`, 'iy')], ['adjective', rx(`(${NUM}) (${DUR}) rounds?\\b`, 'iy')],
@@ -301,20 +305,25 @@ const EN_ROUNDS = {
     ['noRest', /(?:no|without(?: any)?|zero) (?:rest|breaks?|pauses?)\b/iy],
     ['workBare', rx(`(${NUM}) ${WORK}`, 'iy')], ['restBare', rx(`(${NUM}) ${REST}`, 'iy')], ['workBare', rx(`${WORK} (${NUM})`, 'iy')], ['restBare', rx(`${REST} (${NUM})`, 'iy')],
     ['bare', rx(`(${DUR})(?: each\\b| per round\\b)?`, 'iy')],
+    ['activity', rx(`(${DOING})\\b`, 'iy')],
+    ['skip', /(?:hiit |interval )?intervals(?! of\b)(?![a-z])/iy],
     ['kind', /(?:(?:interval|hiit|tabata|circuit|fitness|gym|exercise|round)\b ?)*(?:(boxing|workout|training) )?(?:interval |round )?(?:timer|training|workout|session)\b/iy],
     ['skip', /(?:in between|between(?: (?:the rounds|each round|rounds|them|each|sets|the sets))?|after (?:each|every)(?: (?:round|one|set))?|(?:each|every|per) (?:round|set)|(?:followed|separated) by|alternating(?: between)?|alternates?|(?:an?|the|and|with|of|for|then|that|which|does|do|has|times|each)(?![a-z])|[,.;:])/iy],
   ], seconds: secondsOf, number: numberOf,
 };
-const ZH_WORK = '(?:练习|训练|运动|锻炼|工作|动作|练|做|动)', ZH_REST = '(?:休息|歇|停)', ZH_TO = '(?:时间)?(?:改成|改为|换成|变成|改到|设为|是|为|:)?', ZH_ROUND = '(?:组|轮|个?回合|遍|次)';
+const ZH_WORK = '(?:练习|训练|运动|锻炼|工作|动作|冲刺|念书|跑步|跑|练|做|动)', ZH_REST = '(?:休息|歇|停|走路|走(?!路)|休(?!息))', ZH_TO = '(?:时间)?(?:改成|改为|换成|变成|改到|设为|是|为|:)?', ZH_ROUND = '(?:组|轮|个?回合|遍|次|趟)';
 const ZH_ROUNDS = {
   steps: [
     ['rounds', rx(`(?:组数|轮数|回合数)${ZH_TO}(${ZN})${ZH_ROUND}?`, 'iuy')], ['rounds', rx(`(?:一共|总共|共)?(?:做|来)?(${ZN})${ZH_ROUND}`, 'iuy')],
+    ['activity', rx(`(${ZH_DOING})`, 'uy')],
+    ['pair', rx(`(${ZDUR})的?${ZH_WORK}[,、]?(${ZDUR})的?${ZH_REST}`, 'iuy')],
+    ['work', rx(`(${ZDUR})一(?:组|轮|个?回合)`, 'iuy')],
     ['noRest', /(?:不休息|不用休息|无休息|没有休息|不要休息)/uy],
     ['work', rx(`${ZH_WORK}${ZH_TO}(${ZDUR})`, 'iuy')], ['rest', rx(`${ZH_REST}${ZH_TO}(${ZDUR})`, 'iuy')],
     ['work', rx(`(${ZDUR})的?${ZH_WORK}(?!${ZN})`, 'iuy')], ['rest', rx(`(${ZDUR})的?${ZH_REST}(?!${ZN})`, 'iuy')],
     ['bare', rx(`(${ZDUR})`, 'iuy')],
     ['kind', /(?:间歇|高强度|健身|hiit|运动|锻炼)*(拳击|训练)?(?:间歇)?(?:计时器|定时器|计时|训练)的?/iuy],
-    ['skip', /(?:每(?:一)?(?:组|轮|个?回合|次|遍)|各?组(?:之)?间|中间|之间|然后|和|再|[,.;:、])/uy],
+    ['skip', /(?:(?:高强度)?间歇|每(?:一)?(?:组|轮|个?回合|次|遍)|各?组(?:之)?间|中间|之间|然后|和|再|[,.;:、])/uy],
   ], seconds: zhSeconds, number: zhNumber,
 };
 /** Reads the sentence from left to right, part by part: { work, rest, rounds, boxing | workout }, or null when something is left over. */
@@ -332,6 +341,8 @@ function partsOfRounds(s, { steps, seconds, number }) {
     if (is === 'rounds') { if (!set('rounds', number(m[1]))) return null; }
     else if (is === 'adjective') { if (!set('rounds', number(m[1])) || !set('work', seconds(m[2]))) return null; }
     else if (is === 'work' || is === 'rest') { if (!set(is, seconds(m[1]))) return null; if (/s\b|sec|秒/i.test(m[1]) && !/m|分/i.test(m[1])) plainUnits.push(is); }
+    else if (is === 'activity') { if (out.doing) return null; out.doing = m[1]; }
+    else if (is === 'pair') { if (!set('work', seconds(m[1])) || !set('rest', seconds(m[2]))) return null; }
     else if (is === 'noRest') { if (!set('rest', 0)) return null; }
     else if (is === 'workBare' || is === 'restBare') { const key = is.slice(0, 4); if (!set(key, number(m[1]))) return null; out.unitless = key; }
     // a time without a word for it is the work, but only right behind the rounds: "40 seconds rest 20 seconds" can be read two ways
@@ -339,7 +350,8 @@ function partsOfRounds(s, { steps, seconds, number }) {
     else if (is === 'kind') { if (out.kind) return null; out.kind = true; if (/^(?:boxing|拳击)$/i.test(m[1] ?? '')) out.style = 'boxing'; else if (/workout|training$|训练/i.test(m[0]) && !/interval|间歇|hiit/i.test(m[0])) out.style = 'workout'; }
     if (is !== 'skip') before = is;
   }
-  if (out.unitless && !plainUnits.some((k) => k !== out.unitless)) return null;      // "40 seconds on, 20 off" is clear, "3 minutes on, 30 off" is not
+  const both = out.unitless && !plainUnits.length && out.work >= 10 && out.work <= 120 && out.rest >= 5 && out.rest <= 120;      // "40 on 20 off": seconds
+  if (out.unitless && !both && !plainUnits.some((k) => k !== out.unitless)) return null;      // "40 seconds on, 20 off" is clear, "3 minutes on, 30 off" is not
   if (out.unsaid && !('rest' in out)) return null;      // "8 rounds, 20 minutes": of each, or all of them?
   return out;
 }
@@ -347,13 +359,18 @@ const goodPart = (n) => Number.isInteger(n) && n >= 10 && n <= 3600, goodRest = 
 function rounds(body, lang, name) {
   const zh = HAN.test(body), p = partsOfRounds(zh ? simple(body) : body, zh ? ZH_ROUNDS : EN_ROUNDS);
   if (!p || !goodRounds(p.rounds) || !goodPart(p.work) || !goodRest(p.rest ?? 0)) return null;
-  return recipe('rounds', { name: name || ownName(p.style ?? 'rounds', written(body, lang)), work: p.work, rest: p.rest ?? 0, rounds: p.rounds });
+  return recipe('rounds', { name: name || (p.doing ? cut(title(p.doing), NAME) : ownName(p.style ?? 'rounds', written(body, lang))), work: p.work, rest: p.rest ?? 0, rounds: p.rounds });
 }
 
 // ---- daily ----
 const TICK = '(?:tick(?:s|ing)?(?: off)?|check(?:s|ing)? off|cross(?:es|ing)? off)', DAY = '(?:(?:every|each) (?:single )?day|daily|once a day|per day)';
 const DAILY_LIST = '(?:check ?list|tick ?list|habit (?:check ?list|tracker|list)|habits|routine|to-?do list|to do list)';
 const DAILY = [
+  rx(`^(?:my )?(?:habit list|daily to-?dos?|daily tasks)(?: with| of| for)?[:,]? (.+)$`),
+  rx(`^(?:each|every) (?:day|morning|night),? (?:(?:let me|i want to|i need to) )?(?:check|tick) off:? (.+)$`),
+  rx(`^(?:check|tick)(?: off)? (?:these|them) ${DAY}:? (.+)$`),
+  rx(`^(?:my )?(?:daily|morning|evening|night(?:ly)?|bedtime) (?:check ?list|tick ?list|routine|chores|list)(?: with| of| for)?[:,]? (.+)$`),
+  rx(`^(?:(?:plain|simple) )?(?:check ?list|tick ?list)[:,] ?(.+)$`),
   rx(`^(?:reminds? me to )?${TICK}(?: (?:my|the) (?:daily )?(?:habits|routine|list))?:? ?(.+?),? ${DAY}$`),
   rx(`^${DAY},? (?:(?:i|we) (?:can |want to |have to )?)?${TICK}:? (.+)$`), rx(`^(?:reminds? me to )?${TICK} ${DAY}:? (.+)$`),
   rx(`^(?:my )?(?:daily|every ?day) ${DAILY_LIST}(?: app)?(?: with| for| of|:| to tick off| where i tick off|, with|,| that has)?:? (.+)$`),
@@ -361,17 +378,21 @@ const DAILY = [
 ];
 const ZH_DAILY_NOUN = '(?:习惯)?(?:清单|列表|打卡表|项目|事项)', ZH_TICK = '(?:打勾|打钩|打卡|勾选|勾掉|签到)';
 const ZH_DAILY = [
+  rx(`^(?:每天|每日)(.+[、和].+?)[,]?(?:做完)?(?:打勾|打钩|打卡)$`), rx(`^(?:每天|每日)?(?:家事|家务)[:,](.+[、和].+)$`), rx(`^睡前(?:检查|清单)[:,](.+[、和].+)$`),
+  rx(`^(?:每天|每日)(?:打卡|打勾|打钩)[:,]?((?:[^:,、]+、)+[^:,、]+)$`),
   rx(`^(?:每天|每日)(?:都)?(?:提醒我)?(?:要)?(?:${ZH_TICK}(?:的)?(?:习惯)?${ZH_DAILY_NOUN}?|(?:的)?(?:要做的)?${ZH_DAILY_NOUN})(?:[:,](?:内容|项目)?(?:包括|有|是)?:?|(?:包括|里有|有):?)(.+)$`),
   rx(`^(?:每天|每日)(?:提醒我)?(?:打勾|勾选|勾掉)(.+[、和].+)$`), rx(`^习惯(?:打卡|清单):(.+)$`), rx(`^(.+?)[,:]?(?:每天|每日)(?:都)?(?:要)?${ZH_TICK}$`),
 ];
 const NEW_DAY = /,?(?: and| that| which)?(?: it)? (?:resets?|is empty(?: again)?|starts? (?:again|over|empty|fresh)) (?:every|each) (?:day|morning|night)$/i;
 const lines = (items) => { const out = items?.map((i) => i.replace(/^(?:to |my )/i, '')); return out && new Set(out.map((i) => i.toLowerCase())).size === out.length ? out : null; };
 const knownLine = (line) => (HAN.test(line) ? known.zhHabit(simple(line)) : known.habit(line));
+// one line alone has to be a habit we know; in a list of two or more, a line can be the person's own words
+const listed = (items) => (items.length > 1 ? items.every((i) => knownLine(i) || (HAN.test(i) ? known.zhOwnLine(simple(i)) : known.ownLine(i))) : items.every(knownLine));
 function daily(body, lang, name) {
   const zh = HAN.test(body), s = zh ? body : body.replace(NEW_DAY, '');
   for (const re of zh ? [...ZH_DAILY, ...DAILY] : DAILY) {
     const m = match(s, re), items = m && lines(listOf(m[1], ITEM, 1, MOST_ITEMS));
-    if (items?.every(knownLine)) return recipe('daily', { name: name || ownName('daily', written(body, lang)), items });
+    if (items && listed(items)) return recipe('daily', { name: name || ownName('daily', written(body, lang)), items });
   }
   return null;
 }
@@ -421,11 +442,12 @@ const EN_MONTH_NAMES = MONTHS.map((m) => m[0].toUpperCase() + m.slice(1));
 const dayText = ({ month, day }, lang) => (lang === 'en' ? `${EN_MONTH_NAMES[month - 1]} ${day}` : `${month}月${day}日`);
 const NOT_AN_EVENT = /\b(?:and|or|by|leave|we|he|she|they|days?(?= (?:until|to|on))|full moon|easter|train|bus|flight number|event|show|countdown|\d+)\b/iu;
 /** The name of the day, '' for none, null when it says something else as well. */
-function eventOf(text) {
+const NOT_A_DAY_NAME = /\b(?:sunset|sunrise|dawn|dusk|noon|midnight|morning|evening|night|in|as|with|are|is|long|am|pm)\b/i;
+function eventOf(text, before = false) {
   const s = tidy(text).replace(/^(?:my|our|the|his|her|their) (?=\S)/i, '');
   if (!s) return '';
-  if (HAN.test(s)) { const e = match(s, /^(?:我们的?|我的?|是|的|要去|要|去|有)*(.{1,12}?)(?:那天|当天|那一天|这天)?$/u)?.[1]; return e && (known.zhOccasion(simple(e)) || feastOf(e)) ? e : null; }
-  return size(s) <= NAME && wordsIn(s) <= 6 && /^[\p{L}\d][\p{L}\d'. -]*$/u.test(s) && !MORE.test(s) && !DOES.test(s) && !NOT_AN_EVENT.test(s) && !rx(DATE).test(s) && (known.occasion(tidy(text)) || known.occasion(s) || feastOf(s)) ? s : null;
+  if (HAN.test(s)) { const e = match(s, /^(?:我们的?|我的?|是|的|要去|要|去|有)*(.{1,12}?)(?:那天|当天|那一天|这天)?$/u)?.[1]; return e && (known.zhOccasion(simple(e)) || feastOf(e) || (before && !/[和与与、]|[春清端秋元腊除七重农阴历]|节|晨|晚|午|夜|带|用|大|英|中文|字/u.test(simple(e)))) ? e : null; }
+  return size(s) <= NAME && wordsIn(s) <= 6 && /^[\p{L}\d][\p{L}\d'. -]*$/u.test(s) && !MORE.test(s) && !DOES.test(s) && !NOT_AN_EVENT.test(s) && !rx(DATE).test(s) && (known.occasion(tidy(text)) || known.occasion(s) || feastOf(s) || (before && !NOT_A_DAY_NAME.test(s))) ? s : null;
 }
 function targetOf(text, now) {
   let s = tidy(text).replace(/^[,:]+|[,:. ]+$/g, ''), yearly = false;
@@ -437,7 +459,7 @@ function targetOf(text, now) {
   if (!date && (m = match(s, rx(`^(.{1,60}?)(?:,? is on |,? on |, | is |: ?| \\(| |是|在|,|\\()(${DATE})\\)?$`)) ?? match(s, rx(`^(.{1,60}?)(?:是|在|,|:|\\()*(${ZH_DATE})\\)?$`)))) [, event, date] = m;
   else if (!date && (m = match(s, rx(`^(${DATE}|${ZH_DATE})(?:,? for |,? is |, ?|: ?| - | |的|是)?(.{1,60})$`)))) [, date, event] = m;
   if (!date) return null;
-  const at = dateOf(date, now), name = eventOf(event);
+  const at = dateOf(date, now), name = eventOf(event, simple(s).indexOf(simple(event)) < simple(s).indexOf(simple(date)));
   return at && name !== null && { event: name, at, yearly: yearly || YEARLY.test(simple(name)) || Boolean(feastOf(name)) };
 }
 const UNTIL = "(?:until|till|'?til|to|before|for)", LEFT = '(?: (?:there are|are there|are|it is|i have|we have|remaining|remain|left|to go|still)){0,3}';
@@ -470,6 +492,11 @@ function countdown(body, lang, name, now, app) {
 const PICK = '(?:(?:randomly|fairly) )?(?:pick|choose|decide)s?(?! up\\b| me up\\b)(?: (?:at random|randomly|for (?:me|us)))?';
 const WHO = "(?:who|what|where|which)(?: [\\p{L}'-]+){1,5}?", WHO_SURE = '(?:who (?:pays|cooks|drives|starts|begins|goes first|plays first|washes up|does the dishes))';
 const PICKER = [
+  rx(`^draws? (?:one )?(a )?name(?: out of| from|:) ?(.+)$`), rx(`^(?:a )?random [\\p{L}' ]{1,20}?()(?: from| between| out of) ?(.+)$`),
+  rx(`^(?:randomly|at random),? ${PICK} (?:my |our |the |a )?()(?:[\\p{L}']+ ){0,2}[\\p{L}']+(?::| from| between| out of) ?(.+)$`),
+  rx(`^spin for (${WHO_SURE})(?::|,| from| between) ?(.+)$`), rx(`^(?:a )?picker()(?: with| between| from| of|:|,) ?(.+)$`),
+  rx(`^(?:a )?random (?:choice|pick|chooser|picker)()(?: between| from| of|:|,) ?(.+)$`),
+  rx(`^let chance decide (${WHO_SURE})(?::|,| from| between) ?(.+)$`),
   rx(`^${PICK} ((?:an? )?(?:dinner|lunch|breakfast))(?: ?[:,]| from| between| among) ?(.+)$`),
   rx(`^${PICK} (${WHO})(?::| ?,| from| between| among| out of) ?(.+)$`), rx(`^${PICK} (an? (?:random )?[\\p{L}]+(?: [\\p{L}]+)?|some(?:one|body))(?: at random| randomly)?(?::| from| between| among| out of|,) ?(.+)$`),
   rx(`^${PICK} ()(?:one(?: of these| of them)?(?: at random| randomly)?(?::| of| from| between| among| out of)|from|between|among|out of|:) ?(.+)$`),
@@ -478,15 +505,18 @@ const PICKER = [
 const ZH_LIST_IS = '(?:选项|名单|候选)?(?:包括|是|有|为)?:?', ZH_WHO = '谁[^,:、]{1,8}', ZH_WHAT = '(?:一个|一种)?(?:[吃喝看玩去做听学](?:什么|哪[里儿个家]?)|[^,:、一个选项]{1,5})';
 const ZH_PICK = '(?:抽签|抓阄|随机(?:选择|选|抽取|抽|挑)|选择|选|挑|抽)(?:出|一下)?(?:一个人|一个|一位|一种|一人)?';
 const ZH_PICKER = [
+  rx(`^()(.+[、,].+|.+还是.+)[,](?:帮我|帮我们)?(?:随机|随便|抽签)(?:帮我)?(?:挑|选|抽)(?:出)?一个$`),
+  rx(`^()(?:帮我们?)?(?:随机|随便)(?:帮我们?)?(?:挑|选|抽|决定)(?:出)?一[个种部]?[^,:、]{0,6}[,:](.+)$`),
   rx(`^(?:${ZH_PICK})?(?:[,:]?(?:来)?决定)?(${ZH_WHO}|${ZH_WHAT})?[:,]${ZH_LIST_IS}(.+)$`),
   rx(`^()(?:从|在)(.+)(?:里面|当中|之中|之间|里|中)(?:随机|抽签|帮我|来)*(?:选择|选|抽|挑)(?:出)?(?:一个人|一个|一位|一种|一人)$`),
 ];
 const knownChoice = (one) => (HAN.test(one) ? known.zhChoice(simple(one)) : known.choice(one));
-function choicesOf(text) {
+function choicesOf(text, sure = false) {
   const items = listOf(text, CHOICE, 2, MOST_CHOICES);
-  return items?.every(knownChoice) ? items : null;
+  return items?.every((c) => knownChoice(c) || (sure && (HAN.test(c) ? known.zhOwnChoice(simple(c)) : known.ownChoice(c)))) && !items.every((c) => COLOURS.test(simple(c))) ? items : null;
 }
 function picker(body, lang, name) {
+  const random = /\brandom|\bchance\b|^spin\b|\bpicker\b|随机|随便|抽/iu.test(simple(body));      // said outright: any words can be the choices
   const make = (own, choices) => choices && recipe('picker', { name: name || cut(own || ownName('picker', written(body, lang)), NAME), choices });
   if (!HAN.test(body) || /^[a-z]/i.test(body)) {
     const plainName = (w) => /^[\p{L}'-]+$/u.test(w) && (known.choice(w) || known.choice(title(w)));
@@ -499,7 +529,7 @@ function picker(body, lang, name) {
       if (what && (/^an? (?:number|colou?r|card|letter|date|day|time|word|song|photo|team)s?\b/i.test(what) || MORE.test(what.replace(/^(?:who|what|which|where)\b/i, '')) || /\b(?:and|or|near|recipe|two|three)\b/i.test(what))) return null;
       if (/^(?:one|two|three|\d+) of\b|^(?:up|me|whether|a number|numbers)\b/i.test(m[2])) return null;
       const own = !what || /^(?:some(?:one|body)|an? (?:name|person|one|winner|option))$/i.test(what) ? '' : /^an? /i.test(what) ? title(`pick ${what}`) : title(what);
-      const choices = !what || known.subject(what) ? choicesOf(m[2]) : null;
+      const choices = !what || known.subject(what) ? choicesOf(m[2], random || (Boolean(what) && !/^an? /i.test(what))) : null;
       if (choices) return make(own, choices);
       if (what) return null;
     }
@@ -513,7 +543,7 @@ function picker(body, lang, name) {
     if (who) { if (what) return null; list = who[1]; what = who[2]; }
     if (what && !known.zhSubject(simple(what))) return null;
     const own = !what ? '' : /谁|什么|哪/u.test(simple(what)) ? what.replace(/^一[个個种種]/u, '') : `${written(body, lang) === 'zh-Hant' ? '選' : '选'}${what}`;
-    return make(own, choicesOf(list));
+    return make(own, choicesOf(list, random || /谁|什么|哪/u.test(what)));
   }
   return null;
 }
@@ -568,7 +598,7 @@ function changedList(list, s, most, many, least, knows) {
 const CHANGES = {
   count(f, s) {
     if (/^(?:no|remove the|without an?|drop the|delete the|take out the|forget the) (?:daily )?(?:goal|target)$/i.test(s) || /^(?:不要|去掉|取消|没有|删掉|不设)目标了?$|^目标(?:去掉|取消|不要)了?$/u.test(simple(s))) return { goal: 0 };
-    const en = s.match(rx(`^${SET}(?:(?:the|my|a) )?(?:new )?(?:daily )?(?:goal|target)${TO} (${NUM})(?: ([\\p{L}' -]{1,40}?))?(?: (?:an?|per|each|every) day| daily)?$`)) ?? s.match(rx(`^${SET}(${NUM})(?: ([\\p{L}'-]{1,30}(?: of [\\p{L}]+)?))? (?:(?:an?|per|each|every) day|daily)$`));
+    const en = s.match(rx(`^${SET}(?:(?:the|my|a) )?(?:new )?(?:daily )?(?:goal|target)${TO} (${NUM})(?: ([\\p{L}' -]{1,40}?))??(?: (?:an?|per|each|every) day| daily)?$`)) ?? s.match(rx(`^${SET}(${NUM})(?: ([\\p{L}'-]{1,30}(?: of [\\p{L}]+)?))? (?:(?:an?|per|each|every) day|daily)$`));
     if (en && /^(?:times|reps)$/i.test(en[2] ?? '') && !/goal|target/i.test(s) && !rx(`^${SET.slice(0, -1)}`).test(s)) return null;
     if (en) return goodGoal(numberOf(en[1])) && sameThing(en[2], f.thing) ? { goal: numberOf(en[1]) } : null;
     const zh = match(s, rx(`^把?(?:每天的?|每日的?)?目标(?:数)?(?:改成|改为|改到|换成|设为|设成|定为|变成|是|为|:)?(${ZN})(?:${ZH_UNIT})?(.{0,8})$`)) ?? match(s, rx(`^(?:改成|改为)?(?:每天|每日|一天)(${ZN})${ZH_UNIT}(.{0,8})$`));

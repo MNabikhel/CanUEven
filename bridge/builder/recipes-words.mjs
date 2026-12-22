@@ -17,7 +17,7 @@ const DRINK = 'water|coffee|tea|juice|milk|wine|beer|soda|lemonade|squash';
 const CUP = `(?:glass(?:es)?|cups?|bottles?|cans?|mugs?|shots?|pints?) of (?:${DRINK}|espresso)`;
 const EVENT_THING = set(`sneezes?|coughs?|yawns?|burps?|hiccups?|swear words?|curses|swears|ums?|ahs?|interruptions?|compliments?|hugs?|kisses|baby kicks?
   |(?:red |blue |yellow |white |black )?cars?|birds?|dogs?|cats?|squirrels?|people|visitors|customers|guests|pages?|chapters?|flights of stairs`);
-const TAKEN = set(`coffees?|espressos?|teas?|beers?|sodas?|drinks?|cocktails?|smoothies?|glasses|cups|bottles|snacks?|cookies|biscuits|apples?|bananas?|eggs?|sweets|candies|chocolates?|donuts?|doughnuts?
+const TAKEN = set(`sun salutations?|prayers?|dog walks?|job applications?|deep breaths?|stair climbs?|flights?|phone checks?|calls?|coffees?|espressos?|teas?|beers?|sodas?|drinks?|cocktails?|smoothies?|glasses|cups|bottles|snacks?|cookies|biscuits|apples?|bananas?|eggs?|sweets|candies|chocolates?|donuts?|doughnuts?
   |cigarettes?|smokes|pills?|vitamins?`);
 const COUNTABLE = whole(`(?:(?:${MOVE_KIND}) ){0,2}(?:${MOVE})|${CUP}|${EVENT_THING}|${TAKEN}|water`);
 /** May this thing be counted with a tap for each? thing: in lower case. */
@@ -92,3 +92,15 @@ const EVENT = whole(`(?:(?:the|my|our|his|her|their) )?(?:(?:\\p{Lu}[\\p{Ll}-]+|
 export const occasion = (name) => EVENT.test(name);
 const ZH_EVENT = whole(`(?:(?:我们?的?|我的)|(?:妈妈|爸爸|爷爷|奶奶|外婆|外公|哥哥|姐姐|弟弟|妹妹|老婆|老公|女儿|儿子|宝宝|朋友|小[\\p{Script=Han}]|阿[\\p{Script=Han}])的?)?(?:生日|生日会|婚礼|结婚纪念日|纪念日|周年|周年纪念|高考|中考|考试|期末考试|期中考试|考研|面试|毕业旅行|旅行|旅游|出游|出发|搬家|马拉松|比赛|演唱会|音乐会|毕业|毕业典礼|预产期|退休|开学|放假|假期|暑假|寒假|聚会|发布会|截止日期|国庆节?|儿童节)`);
 export const zhOccasion = (name) => ZH_EVENT.test(name);
+
+// ---- own words ----
+// Where the sentence itself shows that a slot is a line of a list or one of several choices, the person's own words may
+// stand there, except the ones that say something about the app, about people, or about how to choose.
+const NOT_A_LINE = /\b(?:rewards?|badges?|levels?|points?|voice|input|check ?box(?:es)?|sub ?tasks?|items?|lines?|categor\w+|custom|friends?|kids?|wife|husband|couples?|beginners?|nurses?|students?|family|team|everyone|shared?|charts?|graphs?|empty|things?|stuff|steps?|habits?|tasks?|exercises|etc|others?|anything|something|everything|whatever|so on|either|or|pick|choose|one of|in turn|rotat\w+|alternat\w+|random\w*|progress|score|timer|reminder|sound|colou?r|my|me|i|we|us|you)\b/i;
+const NOT_A_ZH_LINE = /朋友|选|我|老婆|老公|全家|学生|孩子|轮流|比赛|奖励|积分|徽章|语音|自定义|分类|子任务|空|几|等|其他|什么|一起|分享|共享|提醒|图|声|颜色|应用|功能|项目|事情|习惯|任务|大家|同事/u;
+export const ownLine = (line) => !NOT_A_LINE.test(line.replace(/\b(?:my|me) /gi, '')) && !/^\p{Lu}[\p{Ll}'-]+$/u.test(line);
+export const zhOwnLine = (line) => !NOT_A_ZH_LINE.test(line);
+const NOT_A_CHOICE = /\b(?:etc|others?|anything|something|everything|whatever|else|so on|best|worst|most|least|more|less|\w{3,}est|better|cheaper|healthier|letters?|digits?|symbols?|numbers?|words?|roles?|shirts?|trousers|shoes|socks|pairs?|couples?|teams?|groups?|order|all|none|each|every|both|two|three|breakfast|lunch|dinner|random\w*)\b/i;
+const NOT_A_ZH_CHOICE = /最|等|其他|别的|两|三|几|分组|举|餐|全部|都|什么|谁|随|应用/u;
+export const ownChoice = (one) => !NOT_A_CHOICE.test(one.replace(/\b(?:forest|west|nest|quest|harvest|priest|guest|chest|test|rest)\b/gi, ''));
+export const zhOwnChoice = (one) => !NOT_A_ZH_CHOICE.test(one);

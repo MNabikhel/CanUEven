@@ -22,17 +22,17 @@ function gives(text, lang) {
 const nothing = (text, lang) => { for (const say of lines(text)) assert.deepEqual([say, recipeFor(say, lang, NOW)], [say, null]); };
 
 test('every wish that was written down beforehand gives its kind and fields', () => {
-  for (const w of sentences('instant-wishes')) {
+  for (const w of ['', '-2', '-3'].flatMap((n) => sentences(`instant-wishes${n}`))) {
     const r = recipeFor(w.say, w.lang, NOW);
     assert.equal(r?.kind, w.kind, w.say);
-    for (const [key, v] of Object.entries(w.fields)) assert.deepEqual(plain(r.fields[key]), plain(v), `${w.say}: ${key}`);
+    for (const [key, v] of Object.entries(w.fields ?? {})) assert.deepEqual(plain(r.fields[key]), plain(v), `${w.say}: ${key}`);
     assert.ok(r.name && [...r.name].length <= 40 && r.name === r.fields.name, w.say);
     assert.ok(r.icon === '' || ICON_NAMES.includes(r.icon), r.icon);
   }
 });
 
 test('nearly such a wish, but with something more or something else: none of them', () => {
-  for (const w of sentences('instant-near')) assert.deepEqual([w.say, recipeFor(w.say, w.lang, NOW)], [w.say, null]);
+  for (const w of ['', '-2', '-3'].flatMap((n) => sentences(`instant-near${n}`))) assert.deepEqual([w.say, recipeFor(w.say, w.lang, NOW)], [w.say, null]);
 });
 
 test('other ways to say it, numbers in words, and names', () => {
