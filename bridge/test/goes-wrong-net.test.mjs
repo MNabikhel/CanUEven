@@ -1,0 +1,72 @@
+// The network goes wrong: no internet, or a hotel or company network that answers every address with its own sign-in
+// page. Each check: the page is never kept as anything, and the person is told what it is and what to do.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { cleanEnv, stopped } from './helpers.mjs';
+import { freePort } from './fixtures/port.mjs';
+import { fetchModel, MODEL } from '../speech.mjs';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const PAGE = '<!DOCTYPE html>\n<html><head><title>Hotel Wi-Fi</title></head><body><form>Room number</form></body></html>';
+const SIGN_IN = /sign-?in page|until you sign in/i, WHAT_NOW = /open any website in your browser/i;
+const temp = (t) => { const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'goes-wrong-net-')); t.after(() => fs.rmSync(dir, { recursive: true, force: true })); return dir; };
+const says = async (promise, ...wanted) => assert.rejects(promise, (e) => { for (const w of wanted) assert.match(e.message, w); return true; });
+/** A server that answers what answer(request) gives: [status, headers, body]. */
+async function server(t, answer) {
+  const s = http.createServer((q, r) => { const [status, headers, body] = answer(q); r.writeHead(status, headers); r.end(body); });
+  await new Promise((ok) => s.listen(0, '127.0.0.1', ok));
+  t.after(() => { s.closeAllConnections(); s.close(); });
+  return `http://127.0.0.1:${s.address().port}`;
+}
+const page = (status = 200) => [status, { 'content-type': 'text/html; charset=utf-8' }, PAGE];
+const redirect = [302, { location: 'http://10.0.0.1/login' }, ''];
+
+test('the better speech model: a sign-in page is not kept, and is named', async (t) => {
+  const folder = temp(t);
+  await says(fetchModel(folder, { model: { ...MODEL, from: 'x/', files: [{ name: 'vocab.txt', bytes: 5, sha256: 'x' }] }, get: async () => new Response(PAGE, { status: 200, headers: { 'content-type': 'text/html' } }) }), /web page/);
+  assert.deepEqual(fs.readdirSync(folder), []);
+});
+
+test('the standard speech model behind a sign-in page: nothing of the page is kept, and it says to sign in, again and again', { timeout: 90000 }, async (t) => {
+  const dir = temp(t), flag = path.join(dir, 'portal'), port = await freePort(), key = 'made-up-key-0123456789';
+  fs.writeFileSync(flag, '');
+  const child = spawn(process.execPath, ['--import', pathToFileURL(path.join(here, 'fixtures', 'goes-wrong-portal.mjs')).href, path.join(here, '..', 'server.mjs')], {
+    env: cleanEnv({ DATA_DIR: dir, PORTAL_FLAG: flag, PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: key, OPEN_BROWSER: '0', START_LM_STUDIO: '0', LLM_URL: `http://127.0.0.1:${await freePort()}/v1` }),
+  });
+  t.after(() => stopped(child));
+  let log = '';
+  child.stdout.on('data', (d) => { log += d; });
+  child.stderr.on('data', (d) => { log += d; });
+  const call = async (route, init) => (await fetch(`http://127.0.0.1:${port}/k/${key}/${route}`, init)).json();
+  const pause = () => new Promise((r) => setTimeout(r, 200));
+  const failed = async () => {
+    for (let i = 0; i < 200; i++) {
+      try { const h = await call('health'); if (!h.stt.ok && !h.stt.loading && h.stt.error) return h.stt.error; } catch { /* not up yet */ }
+      await pause();
+    }
+    throw new Error(`no word about the speech model:\n${log}`);
+  };
+  const kept = (at = path.join(dir, 'models')) => (fs.existsSync(at) ? fs.readdirSync(at, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? kept(path.join(at, e.name)) : [path.join(at, e.name)])) : []);
+  const tone = Buffer.alloc(64000);
+  for (let i = 0; i < 32000; i++) tone.writeInt16LE(Math.floor(i / 8000) % 2 ? 0 : Math.round(Math.sin(i / 5) * 8000), i * 2);
+  const speak = () => call('ask-audio', { method: 'POST', body: tone });
+  for (let i = 0; i < 3; i++) {
+    if (i) await speak();
+    const why = await failed();
+    assert.match(why, SIGN_IN, `try ${i + 1}`);
+    assert.match(why, WHAT_NOW);
+    assert.doesNotMatch(why, /JSON|Unexpected|<|restart the computer/);
+    assert.deepEqual(kept(), [], 'the page is not kept as a file of the model');
+  }
+  fs.rmSync(flag);                                                        // signed in (the stand-in has no model, so it says it is down)
+  const before = fs.readFileSync(`${flag}.log`, 'utf8').length;
+  await speak();
+  assert.doesNotMatch(await failed(), /could not be opened|sign-in page/);
+  assert.ok(fs.readFileSync(`${flag}.log`, 'utf8').length > before, 'it is asked for again');
+});

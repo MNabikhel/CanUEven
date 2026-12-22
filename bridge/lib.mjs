@@ -257,6 +257,10 @@ export function withoutPaths(message, instead = 'the speech model could not be o
   return /[\\/]/.test(said.replace(/\bhttps?:\/\/[^\s"'`]+/g, '')) ? instead : said;
 }
 
+/** Is this a web page, where something else was asked for? A hotel or company network answers every address with its
+ *  sign-in page until the person has signed in. No model file and no calendar begins like this. */
+export const isWebPage = (text) => /^\uFEFF?\s*<(?:!doctype\s+html|html\b|head\b|meta\b|!--)/i.test(String(text).slice(0, 500));
+
 /** One plain sentence, with what to do next, for a speech model that could not be downloaded.
  *  message: the speech library's own error, such as "fetch failed", which says nothing to a
  *  person. Anything not recognised is kept (on one line), so nothing is lost, unless it names a folder. */
@@ -265,7 +269,9 @@ export function speechModelProblem(message, model, { isDefault = false, mb = 77 
   const full = /ENOSPC|EDQUOT/.test(text);
   const noWay = /fetch failed|ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|ENETUNREACH|EHOSTUNREACH|socket hang up|CERT_|certificate/i.test(text);
   const refused = !noWay && /\b(?:EACCES|EPERM|EROFS)\b/.test(text);          // the folder, or a program that guards it; not a connection a firewall refused
+  const page = /\bweb page\b/.test(text);                                        // see isWebPage
   const reason = full ? 'the disk is full'
+    : page ? 'this network showed a web page instead, as a sign-in page does'
     : refused ? 'this computer did not let CanUEven save it in its folder'
     : /Forbidden access|Unauthorized access|\b40[13]\b/.test(text) ? 'the download was refused (a company network may block it)'
       : /Could not locate file/.test(text) ? (isDefault ? 'the speech model was not found there' : `the speech model named in STT_MODEL (${model}) was not found there`)
@@ -276,6 +282,7 @@ export function speechModelProblem(message, model, { isDefault = false, mb = 77 
   const next = full ? 'Free some space on the disk, and CanUEven tries again in a few minutes or when you ask a spoken question. '
     : refused ? 'Move the CanUEven folder somewhere you can save files, such as Documents, then start CanUEven again. On a company computer, ask IT whether a security tool stopped it. '
     : wrongName ? 'Check the name in STT_MODEL in bridge/.env, or remove that line to use the standard speech model, then start CanUEven again. '
+      : page ? 'Open any website in your browser and sign in to the network, and CanUEven tries again in a few minutes or when you ask a spoken question. '
       : 'Connect to the internet, and CanUEven tries again in a few minutes or when you ask a spoken question. '
         + 'On a company computer, ask IT whether huggingface.co is allowed. ';
   return `The speech model${isDefault ? ` (about ${mb} MB)` : ''} is downloaded once from huggingface.co, and that did not work: ${reason}. `

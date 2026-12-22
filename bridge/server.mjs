@@ -31,7 +31,7 @@ import {
   parseCommand, isLocalUrl, hostAllowed, isLoopbackAddress, newToken, tokenOk, wavFromPcm,
   hostOnInternet, hasSpeech, pcmToFloat32, cleanTranscript, cleanReply, noAnswer, phoneTargets, onlyEncrypted, onlyFromAnywhere, isLocalOnlyHost, qrSvg, isLocalHost, speechLanguages,
   likeliest, lanInterfaces, languageNote, nowNote, isChinese, forgetAfterMs, makeForgetting, cameOverVpn, splitReply,
-  speechModelProblem, retryLater, oneAtATime, sttServerError, sttCommandError, isBatchFile, speechPartMessage, withoutPaths,
+  speechModelProblem, isWebPage, retryLater, oneAtATime, sttServerError, sttCommandError, isBatchFile, speechPartMessage, withoutPaths,
   openInBrowser, plainSaveError, writeText, fitsMemory, savedKey,
 } from './lib.mjs';
 import { workIqConfig, withSource, programLookUp, NEEDS_ENCRYPTION } from './workiq.mjs';
@@ -938,6 +938,23 @@ function hearFileErrors() {
     return stream;
   };
 }
+/** A network's sign-in page that the library kept as a file of the model: taken away, or the model would be taken for
+ *  damaged and could not be fetched again after signing in. Answers whether there was one. */
+function removeWebPages(folder) {
+  let any = false;
+  for (const dir of [folder, path.join(folder, 'onnx')]) {
+    let names = [];
+    try { names = fs.readdirSync(dir); } catch { continue; }
+    for (const file of names.map((n) => path.join(dir, n))) {
+      try {
+        const start = Buffer.alloc(500), open = fs.openSync(file, 'r');
+        try { fs.readSync(open, start); } finally { fs.closeSync(open); }
+        if (isWebPage(start.toString('utf8'))) { fs.rmSync(file, { force: true }); any = true; }
+      } catch { /* a folder, or held by another program */ }
+    }
+  }
+  return any;
+}
 let whisperRepaired = false;                                              // once per start
 async function whisper(name, force, started) {
   const before = force ? null : speechRetry.blocked(name);
@@ -966,6 +983,7 @@ async function whisper(name, force, started) {
       fileError = null;
       try { return await load(); } catch (e) {
         if (fileError) throw fileError;
+        if (removeWebPages(path.join(paths.models, ...name.split('/')))) throw new Error('a web page arrived');
         throw standard && whisperFiles() === 'right' ? notOpened(e) : e;   // it arrived whole
       } finally { tf.env.allowRemoteModels = false; }
     });

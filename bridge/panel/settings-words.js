@@ -131,6 +131,8 @@ export const FORMS = {
 Object.assign(ZH, {
   'the download was refused (a company network may block it)': '下载被拒绝（可能是公司网络不允许）', 'the speech model was not found there': '在那里找不到语音识别模型', 'huggingface.co could not be reached from this computer': '这台电脑连不上 huggingface.co',
   'Free some space on the disk, and CanUEven tries again in a few minutes or when you ask a spoken question. Typed questions on Try it still work.': '请腾出一些磁盘空间，CanUEven 会在几分钟后或你说话提问时再试。在“试一试”里仍然可以打字提问。',
+  'this network showed a web page instead, as a sign-in page does': '这个网络发来的是一个网页，登录页面就是这样',
+  'Open any website in your browser and sign in to the network, and CanUEven tries again in a few minutes or when you ask a spoken question. Typed questions on Try it still work.': '请在浏览器里随便打开一个网站，登录这个网络，CanUEven 会在几分钟后或你说话提问时再试。在“试一试”里仍然可以打字提问。',
   'this computer did not let CanUEven save it in its folder': '这台电脑不让 CanUEven 把它保存在自己的文件夹里',
   'Move the CanUEven folder somewhere you can save files, such as Documents, then start CanUEven again. On a company computer, ask IT whether a security tool stopped it. Typed questions on Try it still work.': '请把 CanUEven 文件夹移到可以保存文件的地方，比如“文稿”或“文档”，然后重新启动 CanUEven。如果是公司电脑，请问 IT 部门是不是安全软件拦住了它。在“试一试”里仍然可以打字提问。',
   'Check the name in STT_MODEL in bridge/.env, or remove that line to use the standard speech model, then start CanUEven again. Typed questions on Try it still work.': '请检查 bridge/.env 里 STT_MODEL 的名称，或者删除那一行来使用标准的模型，然后重新启动 CanUEven。在“试一试”里仍然可以打字提问。',
