@@ -19,8 +19,8 @@ taken unchanged) sees every file written and every connection for the whole day.
 
 ## Tried
 
-Linux only. All of it passed with the development branch at 3f8bce8 merged in, and on
-claude/lane-joined at 7be2e45. The full `npm test` with that merge: 1795 checks, 1792 passed, 3
+Linux only. All of it passed with the development branch at 86bd502 merged in, and on
+claude/lane-joined at 7be2e45. The full `npm test` with that merge: 1853 checks, 1850 passed, 3
 skipped, none failed.
 
 Reviewed by a helper who built none of it. It broke the app on purpose and found checks that passed
