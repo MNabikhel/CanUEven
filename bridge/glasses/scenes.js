@@ -36,9 +36,9 @@ export function listScene({ title, count, before, chosen, after, more, mark, key
 const SIDE = 96, BESIDE = 120, WIDE = 448;
 /** One step: its number large, its words large where they fit, a dot for each step. null: too long for this, show the words. */
 export function stepScene({ at, of, title, step, foot, words }) {
-  const room = EDGE + LINE - 40 - foot.length * LINE, lines = wrapDots(step, WIDE - 8, 99), high = Math.min(144, room);
+  const room = EDGE + LINE - 40 - foot.length * LINE, lines = step.split('\n').flatMap((l) => wrapDots(l, WIDE - 8, 99)), high = Math.min(144, room);
   if (lines.length * LINE > room) return null;
-  const [size, most] = sizeFor(step, WIDE - 12, [[36, 2], [30, 3], [26, 4]]), tall = size && size * 1.22 * most <= high;
+  const [size, most] = sizeFor(step, WIDE - 12, [[36, 2], [30, 3], [26, 4]]), tall = size && !step.includes('\n') && size * 1.22 * most <= high;
   return {
     words, page: at,                       // a page of its own for each step: its text is there before the picture
     texts: [text(8, 4, 340, [cutDots(title, 330)], true), text(BESIDE, 40, WIDE, lines), text(8, EDGE - (foot.length - 1) * LINE, 560, foot, true)],

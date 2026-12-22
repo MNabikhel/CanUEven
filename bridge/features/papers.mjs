@@ -59,7 +59,7 @@ export function listPapers(ctx) {
   }
   return out.sort((a, b) => b.added - a.added);
 }
-function textOf(ctx, id) {
+export function textOf(ctx, id) {
   let all;
   try { all = fs.readFileSync(fileOf(ctx, id), 'utf8'); } catch (e) { throw e.status ? e : Object.assign(new Error('That paper is not here any more.'), { status: 404 }); }
   return headOf(all).kind === 'damaged' ? all : all.slice(all.indexOf('\n') + 1);
@@ -370,6 +370,13 @@ async function look(ctx, question, only) {
   }
   places = places.filter((p) => stillHere(ctx, p.id));
   return { papers, loose: loose && places.length > 0, places: places.map(({ id, at, name, page, key, text, line, mark }) => ({ id, at, name, page, key, text, ...(line ? { line, mark } : {}) })) };
+}
+
+/** For walk.mjs: Chinese in Simplified characters, once ready() has loaded what that takes; and the places in one paper, found without a model. */
+export const inSimplified = Object.assign((t) => simple.of(t), { ready: () => loadSimple() });
+export async function placesIn(ctx, question, id) {
+  await loadSimple();
+  return find(await openPapers(ctx, [id]), question, { simple: simple.of }).map(({ at, name, page, key, text }) => ({ id, at, name, page, key, text }));
 }
 
 /** What a sentence wants from the papers, also one that asks for it step by step; null when it is not for them. */
