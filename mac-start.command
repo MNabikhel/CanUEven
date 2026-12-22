@@ -42,7 +42,7 @@ why() {
     6) echo "This computer could not find the internet. Connect to Wi-Fi, then $again. If websites open in your browser, this network uses a proxy that CanUEven does not know: on a company computer, ask IT." ;;
     7|18|28|56) echo "nodejs.org could not be reached, or the download was cut off. Try again. On a company computer, ask IT whether nodejs.org is allowed." ;;
     22) echo "The download was refused. On a company computer, ask IT whether nodejs.org is allowed." ;;
-    23) echo "The file could not be saved. The disk may be full, or CanUEven may not save in this folder. Free about 1 GB, or move the CanUEven folder into your home folder, then start it there." ;;
+    23) echo "The file could not be saved. The disk may be full, or CanUEven may not save in this folder. Free about 1 GB, or move the CanUEven folder into your own user folder, then start it there." ;;
     35|60|77) echo "A security check on this network stands in between, so the download was not used. On a company computer, ask IT whether nodejs.org is allowed." ;;
     127) echo "This computer has neither curl nor wget to download with. Install one of them, then $again." ;;
     *) echo "Could not fetch Node.js. Check the internet connection and try again, or install the LTS version from https://nodejs.org. (code $1)" ;;
@@ -73,6 +73,7 @@ get_node() {
   if [ $code != 0 ]; then stop "$(why $code)"; fi
   if command -v shasum >/dev/null 2>&1; then got=$(shasum -a 256 "$new/$file" | cut -d' ' -f1); else got=$(sha256sum "$new/$file" | cut -d' ' -f1); fi
   if [ "$got" != "$sum" ]; then stop "The download does not match Node.js's official checksum, so it was not used. Try again. On a company computer, ask IT whether nodejs.org is allowed."; fi
+  echo "  Node.js:     unpacking, this can take a minute..."
   tar -xzf "$new/$file" -C "$new/node" --strip-components 1 2>/dev/null || stop "Node.js could not be unpacked. The disk may be full: free about 1 GB, then $again."
   [ -d .local/node ] || mv "$new/node" .local/node || stop "$(why 23)"
   rm -rf "$new"
@@ -91,7 +92,7 @@ if node_ok; then
   echo "  Node.js:     already here ($(node --version)), nothing to download"
 else
   get_node
-  node_ok || stop "Node.js was fetched, but it does not run on this computer. On a company computer, ask IT. Otherwise install the LTS version from https://nodejs.org, then $again."
+  node_ok || stop "Node.js was fetched, but it does not run on this computer. On a company computer, ask IT, and name the file bridge/.local/node/bin/node in the CanUEven folder. Otherwise install the LTS version from https://nodejs.org, then $again."
 fi
 
 # The parts the app needs (node_modules). It says itself what is missing or went wrong.
