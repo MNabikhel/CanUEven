@@ -231,6 +231,8 @@ function dayName(day, zh, now = Date.now()) {
 
 // ---- the calendar, by code ------------------------------------------------------------------
 let followable = 0;
+/** Was the last answer about the calendar? Then "and tomorrow?" is too. */
+export const calendarOpen = () => Date.now() - followable < FOLLOW_MS;
 /** Everything with a calendar in it: the owner's own, or, with none of those, the made-up one. */
 const calendars = (c) => { const all = c.find('calendar'), own = all.filter((x) => x.kind !== 'example'); return own.length ? own : all; };
 async function eventsFrom(c, args, ctx, { id = '', signal = ctx.cancel } = {}) {

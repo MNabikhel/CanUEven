@@ -113,6 +113,8 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
   let covered = null;                      // what a tool that took over has covered: { which, then } or { text }
   let under = '';                          // the tool that gets the display back after a question
   let about = null;                        // what the question being asked now is about
+  let quiet = false;                       // a tool is taken without a word: nothing is drawn or said
+  { const [d, s] = [draw, say]; draw = (...a) => { if (!quiet) d(...a); }; say = (...a) => { if (!quiet) s(...a); }; }
   const deaf = () => more.deaf?.();
   const waits = () => (under && tools[under].comesBack?.() ? under : (under = ''));   // it can have been closed by the question
   const keyOf = (text, picture) => (picture ? `${text}\n${JSON.stringify(picture)}` : text);
@@ -177,6 +179,16 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
   return {
     /** A tool from the computer. True when this page knows it and has shown it. */
     take(tool) { tapped = ''; return Object.hasOwn(tools, tool?.kind ?? '') ? Boolean(tools[tool.kind].take(tool)) : false; },
+    /** A tool from the computer that is not to be looked at now: a timer that starts while an answer is read. */
+    behind(tool) {
+      if (open || !Object.hasOwn(tools, tool?.kind ?? '')) return this.take(tool);
+      quiet = true;
+      try { return Boolean(tools[tool.kind].take(tool)); } finally { quiet = false; open = ''; last = ''; if (under === tool.kind) under = ''; }
+    },
+    /** This text comes when the open tool leaves: the other half of a sentence with two wishes. */
+    under(text) { if (open) covered = { text }; },
+    /** The kinds of tools that hold something, on the display or behind it: goes with a question. */
+    get has() { return Object.keys(tools).filter((kind) => tools[kind].keeps?.()); },
     get open() { return open; },
     /** One line for each tool that runs on while something else is on the display, or ''. */
     get note() { return notes(open); },

@@ -118,6 +118,7 @@ export default {
         if (found.length === 1) return DO[tool.do](found[0], tool.seconds);
         return showAll(tool.do === 'show' ? {} : { pick: tool.do, seconds: tool.seconds });
       },
+      about: () => (timers.length ? { kind: 'timer', timers: sorted().map((t) => ({ seconds: t.seconds, label: t.label, left: Math.round(left(t)), paused: Boolean(t.pausedAt) })) } : null),
       empty: () => !timers.length,
       ringing: () => Boolean(ringing()),
       /** For another tool: a timer that starts behind it; detail is said when it is up. Answers its number,

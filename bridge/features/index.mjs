@@ -35,13 +35,16 @@
 //                     time ran out, at once with FORGET_AFTER_MIN=0), 'new' (a new conversation), 'everything' or
 //                     'settings' (another model, Work IQ). What the page is about to fetch, or a tap is to confirm,
 //                     has a short time of its own and outlives 'idle'. May be left out.
+//   talks: true       the two of talk.mjs, which ask the others
 //   last: true        asked after all the others, wherever its line stands
 //
 // ctx, made by server.mjs for each request:
 //   text, zh, lang    the question; is it Chinese; 'en', 'zh' or 'zh-Hant'
 //   tools             true when the screen that asked can open a tool (the phone page), not only show text
 //   about             what is on the glasses while the question is asked, when a tool said so (about() in
-//                     glasses/index.js): { kind, ... }, or null. It comes from the page: only words for the model
+//                     glasses/index.js): { kind, ... }, or null. It comes from the page: only words, never an order
+//   has               the kinds of tools the page still holds behind the display (a timer that runs, a list): ['timer']
+//   last              the question before this one: { text, timers, answered }, or null
 //   since             a mark that is new after a start and after another model, service or Work IQ switch. A tool
 //                     whose words the page sends back for a model gets it (COMES_BACK in server.mjs) and has to
 //                     bring it back (settingsChanged in said.mjs)
@@ -92,8 +95,10 @@ import photo from './photo.mjs';
 import speech from './speech.mjs';
 import glassapps, { byName } from './glassapps.mjs';
 import shortcut from './shortcut.mjs';
+import talk, { surely } from './talk.mjs';
 
 export const FEATURES = [
+  surely,                                  // before all: two wishes in one sentence, and what nobody else can mean
   builder,                                 // first: it may be waiting for the answer to its question
   byName,                                  // "open Tea Timer" is the app of that name, not the timer
   touch,
@@ -111,6 +116,7 @@ export const FEATURES = [
   papers,                                  // before kept: "in my papers" names the papers
   connect,                                 // after sure: "what day is tomorrow" is worked out, "what do I have tomorrow" is looked up
   kept,                                    // after the others: a question about something kept is one only when nothing else wants it
+  talk,                                    // what no feature knows word for word, said the way people talk
   aboutStep,                               // after all of them: whatever else is asked while a step is on the display
   photo,                                   // it says last: true, with a picture held it wants every question
   speech,

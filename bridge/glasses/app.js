@@ -255,6 +255,7 @@ export default {
         if (it) { stopHearing(it, false, true); it.drawn = ''; }
       },
       comesBack: () => Boolean(session() && !session().over),
+      about: () => (session() && !session().over ? { kind: 'app', id: session().app.id, name: session().app.name } : null),
       comesUp() { if (!it && lineNow()) begin({ id: line.app, name: line.name }, line.lang); else if (it?.mode === 'run') it.retryAt = 0; },
       /** What an app left for the first screen ("Focus Tree: until 15:12"); a swipe down opens it. */
       note: () => (lineNow() && !(it?.mode === 'run' && isOpen()) ? `${cut(line.name, 20)}: ${line.text}` : ''),

@@ -54,6 +54,7 @@ export default {
       },
       untap() { before.item.done = before.done; list.at = before.at; },
       comesBack: () => Boolean(list),
+      about: () => (list ? { kind: 'list', title: list.title, at: list.at, items: list.items.map(({ text, done }) => ({ text, done })) } : null),
       note() { if (!list) return ''; const t = inLanguage(WORDS, list.lang), n = list.items.filter((i) => !i.done).length; return (n ? t.left : t.none).replace('{t}', cut(list.title || t.list, 26)).replace('{n}', n); },
       swipes: () => Boolean(list), last: true,
       keeps: () => (list ? `${list.title || inLanguage(WORDS, list.lang).list} (${list.items.length})` : ''),
