@@ -164,8 +164,8 @@ app({
       bottom = it && !this.note ? w.keys : w.keysAdd;
       words = this.note || (it ? `${line(it)}\n${w.check}\n${items.filter((o) => o !== it).slice(0, 3).map(line).join('\n')}` : `${items.length ? w.add : w.empty}\n${w.say}`);
     }
-    if (g.draw) g.draw({ shapes, bottom, words });
-    else { const [top, ...body] = words.split('\n'); g.show({ top, body, bottom }); }
+    const [top, ...body] = words.split('\n');
+    return g.draw ? g.draw({ shapes, bottom, words }) : g.show({ top, body, bottom });
   },
   /** Puts foods in; answers those that are new on the shelf. */
   put(g, list) {

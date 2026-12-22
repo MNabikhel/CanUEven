@@ -7,7 +7,7 @@ const WORDS = {
     hint: 'How many of what, and by when? Like:\n"31 essays by Thursday"', deaf: 'I heard nothing.', noNumber: 'I heard no number.', again: 'Tap to try again.',
     toGo: '{u} to go', sub: 'How many, by when?', by: 'by {d}', late: 'was due {d}', noDay: 'no day given', tonight: 'tonight', tomorrow: 'tomorrow', ghost: 'tonight', ghostLate: 'due',
     more: '{n} more today', done: 'Today’s part done', ahead: '{n} ahead of today', fresh: 'Right? Then climb.', summit: 'Summit!', all: 'All {n} {u} done', early: '{n} days early', early1: 'A day early', onDay: 'Right on time', after: 'You got there',
-    keysExample: 'Tap: say your pile', keysAsk: 'Tap: say it   Swipe: back', keys: 'Tap: one done   Down: undo   Up: new', keysFresh: 'Tap: one done   Swipe: say again', keysFreshOld: 'Tap: one done   Up: again   Down: old one', keysSummit: 'Tap: a new climb   Swipe: undo one',
+    keysExample: 'Tap: say your pile   Double tap: close', keysAsk: 'Tap: say it   Swipe: back', keys: 'Tap: one done   Down: undo   Up: new', keysFresh: 'Tap: one done   Swipe: say again', keysFreshOld: 'Tap: one done   Up: again   Down: old one', keysSummit: 'Tap: a new climb   Swipe: undo one',
     week: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], months: 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' '), things: 'things', home: '{n} {u} to go', words: '{n} {u} to go, {d}. {s}',
   },
   zh: {
@@ -15,7 +15,7 @@ const WORDS = {
     hint: '多少什么，什么时候前？比如：\n“周四前31篇作文”', deaf: '什么也没听到。', noNumber: '没听到数字。', again: '轻点再试一次。',
     toGo: '{u}待完成', sub: '说多少，什么时候前', by: '{d}前', late: '本该{d}完成', noDay: '没说哪天', tonight: '今晚', tomorrow: '明天', ghost: '今晚', ghostLate: '到期',
     more: '今天再做{n}{m}', done: '今天的份做完了', ahead: '比今天多做{n}{m}', fresh: '听对了就出发', summit: '登顶！', all: '{n}{u}全部完成', early: '提前{n}天', early1: '提前一天', onDay: '按时完成', after: '终于到了',
-    keysExample: '轻点：说说你的活儿', keysAsk: '轻点：说话   滑动：返回', keys: '轻点：做完一个   下滑：撤回   上滑：新的', keysFresh: '轻点：做完一个   滑动：重说', keysFreshOld: '轻点：做完一个   上滑：重说   下滑：旧的', keysSummit: '轻点：再爬一座   滑动：撤回一个',
+    keysExample: '轻点：说说你的活儿   点两下：关闭', keysAsk: '轻点：说话   滑动：返回', keys: '轻点：做完一个   下滑：撤回   上滑：新的', keysFresh: '轻点：做完一个   滑动：重说', keysFreshOld: '轻点：做完一个   上滑：重说   下滑：旧的', keysSummit: '轻点：再爬一座   滑动：撤回一个',
     week: ['周日', '周一', '周二', '周三', '周四', '周五', '周六'], months: null, things: '件事', home: '还剩{n}{u}', words: '还剩{n}{u}，{d}。{s}',
   },
 };
