@@ -2,7 +2,7 @@
 // for and against. The questions are ours and the sorting follows from the question, so no model
 // takes part: what is said is turned into words on the computer and goes nowhere else. All of it
 // is held here and gone when it closes.
-import { cut, wrap, inLanguage, LINE_WIDTH, LINES, PASS } from './text.js';
+import { cut, wrap, inLanguage, LINE_WIDTH, LINES, PASS, STAY } from './text.js';
 import { spaced } from './menu.js';
 import { makeSpeaker, SPEAK } from './speak.js';
 
@@ -78,6 +78,7 @@ export default {
         return open();
       },
       screen: () => spaced(screen()),
+      voice: () => (over() ? null : speaker.voice(d.questions[d.n].ask)),
       tap() { if (!over()) speaker.tap(); else if (d.check) d.check = false; else if (!d.summed) { const item = d.items[d.at]; item.star = !item.star; } },
       listens: () => !over() && speaker.wouldListen,
       wantsWords: () => !over() && speaker.byHand,
@@ -105,7 +106,9 @@ export default {
       tick: () => speaker.tick(),
       rest() { speaker.stop(); redraw(); },
       keeps: () => (d ? d.topic || d.options.join(', ') || w().title : ''),
-      forget: drop, close: drop, away: drop,
+      /** While something is said, a double tap ends only that. */
+      close() { if (d && !over() && speaker.cancel()) return STAY; return drop(); },
+      forget: drop, away: drop,
     };
     function group(t, item) { return item.side === '=' ? t.friend : `${d.options.length === 2 ? `${cut(d.options[item.o], 26)}: ` : ''}${item.side === '+' ? t.plus : t.minus}`; }
     /** Lines under their headings; which: the place in the list that is shown in full. */

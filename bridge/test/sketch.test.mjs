@@ -157,7 +157,7 @@ function glasses(w, clock) {
     get: async (route) => { const [name, q] = route.split('?'); return name === 'builder-news' ? JSON.parse(JSON.stringify(builder.phone['GET builder-news'](ctx, { query: new URLSearchParams(q) }))) : {}; },
     post: async (name, body) => { g.posts.push([name, body]); const f = builder.phone[`POST ${name}`]; if (!f) throw new Error('not in this check'); return f(ctx, { body }); }, hear: async () => false, deaf() {} });
   const pass = async (s) => { for (let i = 0; i < s; i++) { clock.now += 1000; tools.tick(); await new Promise((r) => { setTimeout(r, 3); }); } };
-  const say = async (text) => { tools.away(); const asked = await builder.match(text, ctx); if (!asked) return null; const { reply, tool } = await builder.run(asked, ctx); if (tool) tools.take(tool); await new Promise((r) => { setTimeout(r, 3); }); return { asked, reply }; };
+  const say = async (text) => { tools.away(); ctx.about = tools.about; const asked = await builder.match(text, ctx); if (!asked) return null; const { reply, tool } = await builder.run(asked, ctx); if (tool) tools.take(tool); await new Promise((r) => { setTimeout(r, 3); }); return { asked, reply }; };
   return Object.assign(g, { tools, pass, say, ctx, on: () => g.drawn.at(-1), shows: () => g.pictures.at(-1) });
 }
 const wordsOf = (p) => p.shapes.flatMap((s) => (s.text !== undefined ? [s.text] : []));
@@ -166,19 +166,19 @@ test('the glasses: today\'s screen first, then the sketch, a change said meanwhi
   const clock = { now: 1e6 }, w = workshop([[HEAD, HALF, whole().slice(0, -10), whole()], [HEAD, whole().replace('Tap: one more', 'Tap: go')]], { now: () => clock.now }), g = glasses(w, clock);
   await g.say('make me an app that times my tea'); await w.writes(); await g.pass(4);
   assert.ok(wordsOf(g.shows()).includes('Building your app'));
-  await w.next(); await g.pass(6); assert.ok(wordsOf(g.shows()).includes('Sketch')); assert.ok(wordsOf(g.shows()).includes('Sent to Anthropic')); assert.ok(!wordsOf(g.shows()).includes('Building your app')); assert.equal(g.shows().bottom, 'Double tap: close, it goes on');
+  await w.next(); await g.pass(6); assert.ok(wordsOf(g.shows()).includes('Sketch')); assert.ok(wordsOf(g.shows()).includes('Sent to Anthropic')); assert.ok(!wordsOf(g.shows()).includes('Building your app')); assert.equal(g.shows().bottom, 'Double tap: hide');
   assert.match(g.shows().words, /Building your app[^]*The wish goes to Anthropic/, 'the words version');
   // an ordinary sentence is none; one about the app is kept
-  assert.equal(await g.say('what time is it'), null); assert.equal(w.maker.showing(), '');
+  assert.equal(await g.say('what time is it'), null);
   g.tools.take({ kind: 'builder', do: 'watch', id: w.maker.jobs()[0].id, lang: 'en' }); await g.pass(4);
   assert.match((await g.say('make it blue')).reply, /^Then: make it blue\./); const said = await g.say('make the number bigger'); assert.equal(said.asked.do, 'then'); assert.equal(w.asked, 1);
   assert.ok(wordsOf(g.shows()).includes('Then: make the number bigger')); assert.match(g.on(), /Then: make the number bigger/); await g.pass(5); assert.ok(!wordsOf(g.shows()).some((x) => /^Then/.test(x)), 'three seconds'); assert.doesNotMatch(g.on(), /Then/);
   await w.next(); await g.pass(4); assert.ok(wordsOf(g.shows()).includes('泡几分钟？'));
   await w.next(); const { id } = await w.settled(w.maker.jobs()[0]?.id ?? w.store.list()[0].id); await g.pass(4);
-  const ready = g.shows(); assert.equal(ready.bottom, 'Tap: start   Down: make that change'); assert.deepEqual(wordsOf(ready), ['0', 'Then: make the number bigger']); assert.equal(ready.shapes[0].light, undefined, 'full brightness'); assert.match(ready.words, /"Tea Timer" is ready\./);
+  const ready = g.shows(); assert.equal(ready.bottom, 'Tap: open   Down: make that change'); assert.deepEqual(wordsOf(ready), ['0', 'Then: make the number bigger']); assert.equal(ready.shapes[0].light, undefined, 'full brightness'); assert.match(ready.words, /"Tea Timer" is ready\./);
   await g.pass(30); assert.equal(w.asked, 1, 'never by itself');
   g.tools.down(); g.tools.down(); await w.writes(); await g.pass(4); assert.equal(w.asked, 2); assert.equal(g.posts.filter(([n]) => n === 'builder-then').length, 1); assert.ok(wordsOf(g.shows()).includes('Changing your app')); assert.equal(w.maker.job(id).request, 'make the number bigger'); assert.equal(w.maker.waits(), 0);
-  await w.next(); await w.settled(id); await g.pass(4); assert.equal(g.shows().bottom, 'Tap: start   Double tap: later'); assert.match(g.shows().words, /is changed/);
+  await w.next(); await w.settled(id); await g.pass(4); assert.equal(g.shows().bottom, 'Tap: open   Double tap: later'); assert.match(g.shows().words, /is changed/);
 });
 
 test('at most one picture every two seconds, however quickly the shapes come', async () => {
@@ -191,14 +191,13 @@ test('at most one picture every two seconds, however quickly the shapes come', a
 
 test('a change is kept only for the app on the display; Tap and Double tap forget it; one that cannot start says why', async () => {
   const setUp = async () => { const clock = { now: 1e6 }, w = workshop([[HALF, whole()], [whole()]], { now: () => clock.now }), g = glasses(w, clock); await g.say('make me an app that times my tea'); await w.writes(); await g.pass(4); return { clock, w, g, id: w.maker.jobs()[0].id }; };
-  const a = await setUp(); assert.equal(a.w.maker.showing(), a.id); a.g.tools.close(); assert.equal(a.w.maker.showing(), ''); assert.equal(await a.g.say('make it blue'), null, 'closed: as today');
-  const b = await setUp(); b.g.tools.away(); b.clock.now += 91000; assert.equal(await b.g.say('make it blue'), null, 'long gone');
+  const a = await setUp(); a.g.tools.close(); assert.equal(await a.g.say('make it blue'), null, 'closed: as today');
   const c = await setUp(); assert.equal(await c.g.say('undo that'), null); 
   for (const how of ['tap', 'close']) { const d = await setUp(); await d.g.say('make it blue'); await d.w.next(); await d.w.settled(d.id); assert.equal(d.w.maker.waits(), 1); assert.match(builder.held(d.g.ctx).en, /a change you asked for/); await d.g.pass(4); d.g.tools[how](); await d.g.pass(1); assert.equal(d.w.maker.waits(), 0); assert.equal(d.w.asked, 1); }
   const e = await setUp(); e.g.ctx.features = [{ name: 'list', match: async () => ({}) }]; assert.equal(await e.g.say('make it blue'), null, 'it belongs to something else');
   // said while Work IQ is on: the app is marked, and no cloud service gets the change later
   const f = await setUp(); f.w.workIq = true; assert.match((await f.g.say('make it blue')).reply, /Work IQ/, 'there is no model here: refused'); assert.equal(f.w.maker.job(f.id).then, '');
-  f.w.local = { cloud: false, ask: async () => ({ model: 'here', message: { content: whole() } }) }; await f.g.say('make it blue'); f.w.workIq = false; await f.w.next(); await f.w.settled(f.id); assert.equal(f.w.store.stays(f.id), true);
+  f.w.local = { cloud: false, ask: async () => ({ model: 'here', message: { content: whole() } }) }; f.g.tools.take({ kind: 'builder', do: 'watch', id: f.id, lang: 'en' }); await f.g.pass(1); await f.g.say('make it blue'); f.w.workIq = false; await f.w.next(); await f.w.settled(f.id); assert.equal(f.w.store.stays(f.id), true);
   f.w.local = null; await f.g.pass(4); f.g.tools.down(); await f.g.pass(2); assert.match(f.g.on(), /could not be changed[^]*Work IQ/i); assert.equal(f.w.asked, 1); assert.doesNotMatch(JSON.stringify(f.w.logs), /blue/);
 });
 

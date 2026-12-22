@@ -50,7 +50,7 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, tryIt, typedEn
       if (r.computer) { await page(); if ($('app-want').value.trim()) return; note(t('This one moves or needs a bigger screen, so it is being built for this computer: under "Games and apps for this computer", below. It opens here when it is done.')); return; }
       watching = r.id; changed = false; turn++; stays = false; fresh = '';
       $('app-want').value = '';
-      note(''); say(t('The model is building it. This screen says when it is ready. Meanwhile you can keep using CanUEven.'));
+      note(''); if (!r.made) say(t('The model is building it. This screen says when it is ready. Meanwhile you can keep using CanUEven.'));
     } catch (e) { note(t(e.message), 'bad'); } finally { $('app-build-glasses').disabled = false; }
     await refresh();
   }
@@ -76,8 +76,10 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, tryIt, typedEn
   const kept = (n) => (!n ? '' : n > 1e6 ? t('Remembers what you entered ({size}).', { size: `${(n / 1e6).toFixed(1)} MB` }) : t('Remembers what you entered.'));
   const sentence = (text) => (!text || /[.!?。！？]$/.test(text) ? text : `${text}${/[\u3400-\u9fff]/.test(text) ? '。' : '.'}`);
   const nameOf = (a) => (a.included && zh() && a.zh?.name ? t(a.zh.name) : a.name);
+  /** The words that open it, in the language it is shown in. */
+  const orderFor = (a) => (a.included && zh() && a.zh?.name ? `打开${a.zh.name}` : a.lang?.startsWith('zh') ? `打开${a.name}` : `open ${a.name}`);
   const about = (a) => [a.fault ? t('It stopped with a mistake the last time it was used.') : '', sentence(a.included && zh() && a.zh?.about ? t(a.zh.about) : t(a.about)), kept(a.kept),
-    !a.included && a.model ? t(a.cost ? 'Built by {m} for {cost}.' : 'Built by {m}.', { m: a.modelName ?? a.model, cost: t(a.cost ?? '') }) : '', a.stays ? t('Only a model on this computer changes it, because it may hold company words from Work IQ.') : ''].filter(Boolean).reduce((all, one) => `${all}${all && !/[。！？]$/.test(all) ? ' ' : ''}${one}`, '');
+    a.atOnce ? t('Made at once, without AI.') : !a.included && a.model ? t(a.cost ? 'Built by {m} for {cost}.' : 'Built by {m}.', { m: a.modelName ?? a.model, cost: t(a.cost ?? '') }) : '', a.stays ? t('Only a model on this computer changes it, because it may hold company words from Work IQ.') : ''].filter(Boolean).reduce((all, one) => `${all}${all && !/[。！？]$/.test(all) ? ' ' : ''}${one}`, '');
   /** What it uses of the person's own things, as a small label; when that is not connected, the way there. */
   const KIND = { calendar: 'Uses your calendar', todos: 'Uses your to-do list' }, CONNECT = { calendar: 'Connect your calendar', todos: 'Connect your to-do list' };
   const connect = (kind) => make('button', { type: 'button', className: 'link', textContent: t(CONNECT[kind]), onclick: () => go('connectors') });
@@ -105,7 +107,7 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, tryIt, typedEn
     return make('div', { className: 'own-field' }, make('label', { className: 'field', htmlFor: input.id, textContent: label }),
       make('div', { className: 'ask wide', style: 'margin-top:0' }, input, button(go, 'act', id, `${name}-go`, press)), ...more);
   }
-  const sampleOf = (id) => { const s = samples?.[id]?.[zh() ? 'zh' : 'en']; return s && lang === 'zh-Hant' ? JSON.parse(traditional(JSON.stringify(s))) : s; };
+  const sampleOf = (id, all = samples) => { const s = all?.[id]?.[zh() ? 'zh' : 'en']; return s && lang === 'zh-Hant' ? JSON.parse(traditional(JSON.stringify(s))) : s; };
   // ---- the sketch: the first screen of an app that is still being written, as the glasses show it (builder/sketch.mjs) ----
   const sketches = new Map();                                              // id -> { n, shapes, box, canvas }: the shapes are asked for only when their number has changed
   function sketchOf(j) {
@@ -149,7 +151,7 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, tryIt, typedEn
         button(t('Keep it'), 'act', id, 'keep', () => { asking = ''; draw(); find(id, 'delete')?.focus(); }));
     } else if (a) {
       if (a.fault && !working) buttons.append(button(t('Have it repaired'), 'act', id, 'repair', async () => { const r = await act('own-apps-repair', { id }); if (r) { watching = r.id; changed = true; } }, t('Have "{n}" repaired', { n: name })));
-      if (!a.broken) buttons.append(button(t('Try it'), a.fault ? 'plain' : 'act', id, 'open', () => tryIt(away && zh() && a.zh?.name ? `打开${a.zh.name}` : a.lang?.startsWith('zh') ? `打开${a.name}` : `open ${a.name}`), t('Try "{n}" on this computer', { n: name })));
+      if (!a.broken) buttons.append(button(t('Try it'), a.fault ? 'plain' : 'act', id, 'open', () => tryIt(orderFor(a)), t('Try "{n}" on this computer', { n: name })));
       if (!working) {
         const press = () => { changing = changing === id ? '' : id; draft = ''; forgetting = ''; draw(); find(id, 'change-text')?.focus(); }, says = t(away ? 'Make it my own' : now ? 'Change it' : 'Change'), label = t(away ? 'Make "{n}" my own' : 'Change "{n}"', { n: name });
         if (!a.broken) { const b = now ? button(says, 'plain', id, 'change', press, label) : link(says, '', id, 'change', press, label); b.setAttribute('aria-expanded', String(changing === id)); (now ? buttons : quiet).append(b); }
@@ -166,7 +168,7 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, tryIt, typedEn
     li.append(make('span', { className: 'title', textContent: done ? t(changed ? '"{n}" is changed' : '"{n}" is ready', { n: name }) : name }), detail, ...(done ? [make('span', { className: 'need', textContent: t('On the glasses, say "open {n}".', { n: name }) })] : []), ...(a ? needs(a) : []));
     if (a?.preview && done) li.append(make('span', { className: 'need', textContent: t('The pictures show it with made-up data.') }));
     if (j?.state === 'asking') {
-      li.append(field(id, 'answer', { label: j.question, value: draft, go: t('Answer'), send: async (text) => { draft = ''; if (await act('own-apps-answer', { id, text })) watching = id; },
+      li.append(field(id, 'answer', { label: j.question, value: draft, go: t('Answer'), send: async (text) => { draft = ''; const r = await act('own-apps-answer', { id, text }); if (r) watching = r.id ?? id; if (r?.made) await refresh(); },
         more: [make('div', { className: 'buttons', style: 'margin-top:8px' }, button(t(j.open ? 'Never mind' : 'You decide'), 'plain', id, 'decide', async () => { draft = ''; if (await act('own-apps-answer', { id, text: '' }, j.open ? t('All right. No app is built.') : '') && !j.open) watching = id; }))] }));
     }
     li.append(buttons); if (quiet.childNodes.length) li.append(quiet);
@@ -176,7 +178,7 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, tryIt, typedEn
       li.onkeydown = (e) => { if (e.key === 'Escape') { e.stopPropagation(); closeChange(); } };
       if (away) li.append(make('p', { className: 'help', textContent: t('A change makes a version of your own. The one that came with CanUEven stays.') }));
       li.append(field(id, 'change', { label: t('What should be different?'), value: draft, hint: t('Make the text shorter'), go: t('Change it'),
-        send: async (text) => { const r = await act('own-apps-change', { id, request: text }); if (r) { changing = ''; draft = ''; fresh = ''; watching = r.id; changed = true; draw(); $('app-now').scrollIntoView?.({ block: 'nearest' }); say(t(away ? 'The model is making your own version of "{n}". The one that came with CanUEven stays.' : 'The model is changing it. Until then the app stays as it is.', { n: name })); } },
+        send: async (text) => { const r = await act('own-apps-change', { id, request: text }); if (r) { changing = ''; draft = ''; fresh = ''; watching = r.id; changed = true; draw(); $('app-now').scrollIntoView?.({ block: 'nearest' }); if (r.made) await refresh(); else say(t(away ? 'The model is making your own version of "{n}". The one that came with CanUEven stays.' : 'The model is changing it. Until then the app stays as it is.', { n: name })); } },
         more: [make('div', { className: 'buttons', style: 'margin-top:8px' },
           button(t('Cancel'), 'plain', id, 'cancel', closeChange),
           ...(a.canRedo ? [button(t('Put the undone change back'), 'plain', id, 'redo', async () => { changing = ''; await act('own-apps-redo', { id }, t('"{n}" has the change again.', { n: name })); })] : []),
@@ -358,6 +360,6 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, tryIt, typedEn
     /** How some of the apps that came with CanUEven look, for Home: [{ name, canvas, paint }]. Not one that was put away. */
     async pictures(ids) {
       const all = samples ?? (await get('own-apps-samples')).samples, { apps: there } = await get('own-apps');
-      return ids.map((id) => [there.find((a) => a.id === id), all[id]?.en]).filter(([a, s]) => a && s).map(([a, s]) => { const canvas = make('canvas', { className: 'own-picture' }); return { id: a.id, name: a.name, canvas, paint: () => paintOn(canvas, s) }; });
+      return ids.map((id) => [there.find((a) => a.id === id), sampleOf(id, all)]).filter(([a, s]) => a && s).map(([a, s]) => { const canvas = make('canvas', { className: 'own-picture' }); if (zh()) canvas.lang = lang; return { name: nameOf(a), order: orderFor(a), canvas, paint: () => paintOn(canvas, s) }; });
     }, busy: () => Boolean(watching) || jobs.some((j) => j.state === 'building') };
 }

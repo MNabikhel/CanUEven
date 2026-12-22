@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { cleanEnv } from './helpers.mjs';
 import { pages as pagesForAll } from '../glasses/pages.js';
 import { spokenAgain, correction, straight, askAgain, nothingNew, onlyNew, rightLanguage } from '../answers.mjs';
+import { TOUCH } from '../glasses/menu.js';
 import { pagesOf, linesOf, widthOf, oneLine, PAGE_WIDTH, PAGE_LINES, WORDS, menuFor, menuDoes, newCard, cardScreen, splitMark } from '../glasses/card.js';
 
 // ---- pages --------------------------------------------------------------------------------
@@ -38,13 +39,14 @@ test('the question is one line, whatever its length or language', () => {
 test('the bottom line says where you are and what a touch does, and always fits', () => {
   const card = newCard('q', { parts: [EN], writing: false, turn: 't' });
   const count = pagesOf(EN).length;
-  assert.equal(cardScreen(card).bottom, `1/${count}   Swipe: turn the page`);
-  assert.equal(cardScreen({ ...card, at: 1 }).bottom, `2/${count}`);
-  assert.equal(cardScreen({ ...card, at: 99 }).bottom, `${count}/${count}   Swipe: more`);
-  assert.equal(cardScreen({ ...card, at: 99, turn: '' }).bottom, `${count}/${count}`, 'an answer that cannot go on does not offer it');
+  assert.equal(cardScreen(card).bottom, `1/${count}   Swipe: move`);
+  assert.equal(cardScreen({ ...card, at: 1 }).bottom, `2/${count}   Swipe: move`);
+  assert.equal(cardScreen({ ...card, at: 99 }).bottom, `${count}/${count}   Tap: talk   Down: tell me more`);
+  assert.equal(cardScreen({ ...card, at: 99, turn: '' }).bottom, `${count}/${count}   Tap: talk`, 'an answer that cannot go on does not offer it');
+  assert.equal(cardScreen({ ...card, at: 99, ended: true }).bottom, `${count}/${count}   Tap: talk`, 'nor one that has said all');
   for (const [lang, w] of Object.entries(WORDS)) for (const mark of ['', '(not from Work IQ)', w.source]) for (const note of [w.stopped, w.cut, w.thinking]) {
     const { bottom } = cardScreen({ ...card, lang, mark, note, at: 99 });
-    assert.ok(!bottom.includes('...   ...') && bottom.endsWith(w.more), bottom);
+    assert.ok(!bottom.includes('...   ...') && bottom.endsWith(TOUCH[lang].more), bottom);
   }
 });
 test('a long wait is said beside the way to stop it, until the first words are there', () => {

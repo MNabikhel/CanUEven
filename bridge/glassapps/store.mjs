@@ -23,7 +23,14 @@ const plain = (message, status = 400) => Object.assign(new Error(message), { sta
 const gone = () => plain('That app is not here any more.', 404);
 const OWN = /^[a-f0-9]{12}$/, COMES_WITH = /^[a-z][a-z0-9-]{0,40}$/;
 
-/** about.json, tidied: { kind, name, about, uses: [{ connector, tools, why }] }, or an error in plain words. */
+/** The sentences an app understands, { en: [...], zh: [...] }, or undefined. */
+function tidyHears(hears) {
+  const list = (v) => (Array.isArray(v) ? v : []).filter((s) => typeof s === 'string').map((s) => oneLine(s, 80)).filter(Boolean).slice(0, 12), en = list(hears?.en), zh = list(hears?.zh);
+  return en.length || zh.length ? { en, zh } : undefined;
+}
+/** What an app was made from without a model (builder/recipes.mjs): { kind, fields }, or undefined. */
+const tidyRecipe = (r) => (r && typeof r === 'object' && /^[a-z]{1,20}$/.test(r.kind) && r.fields && typeof r.fields === 'object' && !Array.isArray(r.fields) ? { kind: r.kind, fields: r.fields } : undefined);
+/** about.json, tidied: { kind, name, about, uses: [{ connector, tools, why }], hears?, recipe? }, or an error in plain words. */
 export function checkAbout(about) {
   if (!about || typeof about !== 'object' || Array.isArray(about)) throw plain('about.json has to be an object with a name.');
   const name = oneLine(typeof about.name === 'string' ? about.name : '', 40);
@@ -38,7 +45,8 @@ export function checkAbout(about) {
     uses.set(connector, { connector, tools: [...new Set([...(before?.tools ?? []), ...tools])], why: before?.why || oneLine(typeof u.why === 'string' ? u.why : '', 120), whyZh: before?.whyZh || oneLine(typeof u.whyZh === 'string' ? u.whyZh : '', 120) || undefined });
   }
   const zh = about.zh && typeof about.zh === 'object' ? { name: oneLine(typeof about.zh.name === 'string' ? about.zh.name : '', 40), about: oneLine(typeof about.zh.about === 'string' ? about.zh.about : '', 160) } : null;
-  return { ...(zh?.name ? { zh } : {}), kind: 'glasses', name, about: oneLine(typeof about.about === 'string' ? about.about : '', 160), uses: [...uses.values()] };
+  const hears = tidyHears(about.hears), recipe = tidyRecipe(about.recipe);
+  return { ...(zh?.name ? { zh } : {}), ...(hears ? { hears } : {}), ...(recipe ? { recipe } : {}), kind: 'glasses', name, about: oneLine(typeof about.about === 'string' ? about.about : '', 160), uses: [...uses.values()] };
 }
 
 /** The same app as somebody who reads Chinese sees it: its Chinese name, sentence and reasons, where it has them. */
@@ -72,7 +80,7 @@ export function makeGlassStore(dir, { included = INCLUDED } = {}) {
     if (!isOwn(id) && hidden().includes(id)) throw gone();
     try { raw = readJson(path.join(home(id), 'about.json')); } catch { throw gone(); }
     if (raw?.kind !== 'glasses') throw gone();
-    return { ...raw, ...checkAbout(raw), id, included: !isOwn(id), fun: !isOwn(id) && FUN.includes(id), canUndo: isOwn(id) && versions(id).length > 0 };
+    return { ...raw, hears: undefined, recipe: undefined, ...checkAbout(raw), id, included: !isOwn(id), fun: !isOwn(id) && FUN.includes(id), canUndo: isOwn(id) && versions(id).length > 0 };
   }
   const names = (where, good) => { try { return fs.readdirSync(where, { withFileTypes: true }).filter((e) => e.isDirectory() && good.test(e.name)).map((e) => e.name); } catch { return []; } };
   return {
@@ -106,7 +114,7 @@ export function makeGlassStore(dir, { included = INCLUDED } = {}) {
       // the mark first: if the rest cannot be written, new code never stands beside an old "free"
       if (before && before.stays !== stays) write(path.join(at, 'about.json'), `${JSON.stringify({ ...before, stays }, null, 1)}\n`);
       write(path.join(at, 'app.js'), code);
-      write(path.join(at, 'about.json'), `${JSON.stringify({ ...before, ...about, ...tidy, id: undefined, included: undefined, fun: undefined, canUndo: undefined, stays, created: before?.created ?? now, updated: now }, null, 1)}\n`);
+      write(path.join(at, 'about.json'), `${JSON.stringify({ ...before, ...about, ...tidy, hears: tidy.hears, recipe: tidy.recipe, id: undefined, included: undefined, fun: undefined, canUndo: undefined, stays, created: before?.created ?? now, updated: now }, null, 1)}\n`);
       return id;
     },
     /** Back to the version before the last change. */

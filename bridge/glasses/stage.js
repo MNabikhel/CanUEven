@@ -29,7 +29,7 @@ const WORDS = {
     pauseKeys: 'Tap: choose   Swipe: move', rehearsal: 'Rehearsal', done: 'Done',
     time: 'Time: {t}', planned: 'Time: {t} of {p}', pace: '{n} words a minute', slow: 'slow', good: 'good', fast: 'fast', said: 'Ticked: {n} of {all}', place: 'Reached: {n}%',
     notTicked: 'Not ticked:', notHeard: 'Not heard:', all: 'Nothing was left out.', soFar: 'Up to there, nothing was left out.', reportKeys: 'Swipe: more   Double tap: close', closeKeys: 'Double tap: close', textKeys: 'Swipe: turn the page', theEnd: '(end)   Double tap: close',
-    kept: 'a paused talk ({t})', waits: 'Talk paused. Swipe: back to it.', none: 'No talk is open.\nSay "open my talk".',
+    kept: 'a paused talk ({t})', waits: 'Talk paused', none: 'No talk is open.\nSay "open my talk".',
   },
   zh: {
     choose: '哪一个演讲？', chooseKeys: '轻点：打开   滑动：移动', opening: '正在打开……', gone: '找不到这个演讲了。\n可以说“打开我的演讲”。',
@@ -40,7 +40,7 @@ const WORDS = {
     pauseKeys: '轻点：选择   滑动：移动', rehearsal: '排练', done: '结束',
     time: '用时：{t}', planned: '用时：{t}，计划 {p}', pace: '每分钟 {n} 字', slow: '偏慢', good: '合适', fast: '偏快', said: '已打勾：{n}/{all}', place: '讲到：{n}%',
     notTicked: '没有打勾：', notHeard: '没有听到：', all: '没有遗漏。', soFar: '到这里为止没有遗漏。', reportKeys: '滑动：更多   点两下：关闭', closeKeys: '点两下：关闭', textKeys: '滑动：翻页', theEnd: '（完）   点两下：关闭',
-    kept: '暂停的演讲（{t}）', waits: '演讲已暂停。滑动：回到演讲', none: '没有打开的演讲。\n可以说“打开我的演讲”。',
+    kept: '暂停的演讲（{t}）', waits: '演讲已暂停', none: '没有打开的演讲。\n可以说“打开我的演讲”。',
   },
   'zh-Hant': {
     choose: '哪一個演講？', chooseKeys: '輕點：打開   滑動：移動', opening: '正在打開……', gone: '找不到這個演講了。\n可以說「打開我的演講」。',
@@ -51,7 +51,7 @@ const WORDS = {
     pauseKeys: '輕點：選擇   滑動：移動', rehearsal: '排練', done: '結束',
     time: '用時：{t}', planned: '用時：{t}，計劃 {p}', pace: '每分鐘 {n} 字', slow: '偏慢', good: '合適', fast: '偏快', said: '已打勾：{n}/{all}', place: '講到：{n}%',
     notTicked: '沒有打勾：', notHeard: '沒有聽到：', all: '沒有遺漏。', soFar: '到這裡為止沒有遺漏。', reportKeys: '滑動：更多   點兩下：關閉', closeKeys: '點兩下：關閉', textKeys: '滑動：翻頁', theEnd: '（完）   點兩下：關閉',
-    kept: '暫停的演講（{t}）', waits: '演講已暫停。滑動：回到演講', none: '沒有打開的演講。\n可以說「打開我的演講」。',
+    kept: '暫停的演講（{t}）', waits: '演講已暫停', none: '沒有打開的演講。\n可以說「打開我的演講」。',
   },
 };
 const CHINESE = /[\u3400-\u9fff]/, OTHER = /[A-Za-z\u3040-\u30ff\uac00-\ud7a3]/g;
@@ -374,6 +374,7 @@ export default {
       rest() { pause(); redraw(); },
       away() { gen++; if (screen === 'run') pause(); micOff(); if (screen === 'opening') screen = ''; },
       note: () => (run?.pausedAt ? t().waits : ''),
+      swipes: () => Boolean(run?.pausedAt), fromHome: () => showPause(),
       keeps: () => (run ? fill(t().kept, { t: talk.title }) : ''),
       forget() { gen++; micOff(); run = ended = report = text = talk = waiting = null; talks = []; screen = ''; },
       tick() {
