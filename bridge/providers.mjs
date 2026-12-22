@@ -89,6 +89,9 @@ async function asFits({ history, needs = 0, onProgress, plain }, ask) {
   }
 }
 
+// A web page (the sign-in page of a hotel's Wi-Fi, say), nothing at all, or something else in place of an answer.
+const notAnAnswer = (who) => `${who} sent something that is not an answer. Check the internet connection (a guest Wi-Fi may want you to sign in first), then try again.`;
+
 /** Remember a check, so a cloud service isn't asked on every status poll: a success for a
  *  minute, a failure for half that (a wrong key or a blocked network would otherwise be tried
  *  again every few seconds; a fixed key is checked at once, as saving the settings starts
@@ -169,7 +172,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     passedOn: `The model server at ${url} tried to pass CanUEven's request on to another address, so it was not sent. Set LLM_URL in bridge/.env to the model server's own address.`,
   };
   // A reply that broke off. When the server said why (an error sent in the stream), say that too.
-  const brokeOff = (e) => `${cloud ? name : 'The model server'} stopped in the middle of its reply${e?.said ? `: ${String(e.said).slice(0, 300)}` : '.'}`;
+  const brokeOff = (e) => (e instanceof SyntaxError ? notAnAnswer(cloud ? name : 'The model server') : `${cloud ? name : 'The model server'} stopped in the middle of its reply${e?.said ? `: ${String(e.said).slice(0, 300)}` : '.'}`);
 
   /** No answer from the server. The screen offers to start LM Studio on this code; none: there is no LM Studio to start, so nothing was chosen yet; its words in each language. */
   function unreachable() {
@@ -223,6 +226,8 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     const r = await call(`${url}/models/${encodeURIComponent(wanted)}`, {}, 15000);
     if (r.status === 404) throw new Error(`${name} has no model called "${wanted}". Check the model name in the settings.`);
     if (!r.ok) throw new Error(await problem(r));
+    const found = await r.json().catch(() => null);
+    if (!found || typeof found !== 'object') throw new Error(notAnAnswer(name));
     return { id: wanted, loaded: null, note: `cloud: ${name}` };
   });
 
@@ -260,7 +265,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     const r = await call(`${url}/models`, {}, 20000);
     if (!r.ok) throw new Error(await problem(r));
     const found = (await r.json().catch(() => null))?.data;
-    if (!Array.isArray(found)) throw new Error(`${name} did not send a list of models.`);
+    if (!Array.isArray(found)) throw new Error(notAnAnswer(name));
     return found.filter((m) => typeof m?.id === 'string' && isChatModel(m.id))
       .sort((a, b) => (Number(b.created) || 0) - (Number(a.created) || 0))
       .map((m) => ({ id: m.id, name: m.id }));
@@ -627,7 +632,7 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkM
     if (e instanceof sdk.APIConnectionError) return new Error("Can't reach Anthropic. Check this PC's internet connection.");
     if (e instanceof sdk.APIError) return mark(new Error(`Anthropic could not answer: ${reason}`.slice(0, 300)), reason);
     if (/auth|api[ _-]?key|credential/i.test(e?.message ?? '')) return new Error('No Anthropic API key is saved. Add it in the settings.');
-    return e;
+    return new Error(notAnAnswer(name));                                  // what is left comes from reading what arrived
   }
   const reasonOf = (e) => String(e?.error?.error?.message ?? '');
   /** Anthropic says no credit with a 402, or with a 400 that names the credit balance. */
@@ -641,6 +646,7 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkM
     // otherwise keep each check open for minutes, with the SDK's retries on top.
     let m;
     try { m = await client.models.retrieve(id, {}, { timeout: checkMs, maxRetries: 0 }); } catch (e) { throw explain(e); }
+    if (!m || typeof m !== 'object') throw new Error(notAnAnswer(name));
     // A retired model is still listed, but every question naming it fails.
     if (m?.lifecycle === 'retired') throw new Error(`Anthropic has retired "${id}". Choose another Claude model in Settings.`);
     if (m?.lifecycle === 'deprecated') return { id, loaded: null, note: 'cloud: Anthropic; this model is being retired, choose another in Settings soon' };
@@ -657,6 +663,7 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkM
         if (found.length >= 300) break;
       }
     } catch (e) { throw explain(e); }
+    if (!found.length) throw new Error(notAnAnswer(name));
     return found.filter((m) => m.lifecycle !== 'retired')
       .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))
       .map((m) => ({ id: m.id, name: m.display_name || m.id }));
@@ -706,6 +713,7 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkM
         if (!(e instanceof sdk.BadRequestError) || cancel?.aborted || deadline.aborted || outOfCredit(e) || TOO_LONG.test(reasonOf(e))) throw e;
         reply = await run(base);
       }
+      if (!Array.isArray(reply?.content)) throw new Error('not a reply');
     } catch (e) { throw explain(e, cancel, deadline); }
     const text = (type, field) => reply.content.filter((b) => b.type === type).map((b) => b[field]).join('\n');
     const u = reply.usage ?? {}, usage = count ? { usage: { in: (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.cache_read_input_tokens || 0), out: u.output_tokens || 0 } } : {};
