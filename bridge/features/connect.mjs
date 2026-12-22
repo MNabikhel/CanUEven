@@ -58,7 +58,7 @@ export function daysOf(when, now = Date.now()) {
   const w = String(when ?? '').toLowerCase().trim(), today = new Date(now).getDay();
   const from = (n, days = 1) => { const d = new Date(now); d.setDate(d.getDate() + n); return { from: n ? dayText(d) : '', days }; };
   const some = w.match(/^the next (\w+) days$/);
-  if (some) return from(0, COUNTS.indexOf(some[1]) + 2 || Math.min(62, Number(some[1])) || 1);
+  if (some) return from(0, COUNTS.includes(some[1]) ? COUNTS.indexOf(some[1]) + 2 : Math.min(62, Number(some[1])) || 1);
   if (/this month|这个月|next month|下个月/.test(w)) {
     const d = new Date(now), next = /next|下/.test(w) ? 1 : 0, last = new Date(d.getFullYear(), d.getMonth() + 1 + next, 0).getDate();
     return next ? { from: dayText(new Date(d.getFullYear(), d.getMonth() + 1, 1)), days: last } : from(0, last - d.getDate() + 1);
@@ -215,12 +215,29 @@ function todoRequest(text) {
   return m ? { want: `Add a task: ${m[1]}`, changes: true, task: m[1] } : null;
 }
 
+/** One single day at the beginning or the end of what is to be added: { text, due, bare }; bare is without the day.
+ *  A day in the middle ("prepare the Monday meeting notes") and "this week" stay part of the words. */
+function dayIn(task, now = Date.now()) {
+  const found = (day, rest, zh) => {
+    const d = daysOf(day, now);
+    if (!d || d.days !== 1 || /\b(?:black|good|every)$/i.test(rest) || !rest.trim()) return null;
+    const due = d.from || dayText(now), bare = rest.trim();
+    // "tomorrow morning": the day goes into its field, the part of the day stays in the words
+    return { text: hoursOf(day) && !/tonight|今晚|明晚/i.test(day) ? (zh ? task : task.trim()) : bare, due, bare };
+  };
+  const zh = isChinese(task);
+  let m = task.match(zh ? new RegExp(`^(${ZH_WHEN})(.+)$`, 'u') : new RegExp(`^(today|tonight|tomorrow(?: ${PART})?|the day after tomorrow)\\s+(.+)$`, 'i'));
+  if (m) return found(m[1], m[2], zh);
+  m = task.match(zh ? new RegExp(`^(.+?)(${ZH_WHEN})$`, 'u') : new RegExp(`^(.+?)\\s+(?:(?:for|on|by|due) )?(${WHEN})$`, 'i'));
+  return m ? found(m[2], m[1], zh) : null;
+}
+
 /** The same, said to a list by its name ("what is on my Todoist?", "in Todoist, add buy milk"): when code can do all of it. */
 function easyTodo(want) {
   if (/^(?:(?:what(?:'s| is| are)(?: on| in)?|show(?: me)?|read|check|list|open)?\s*(?:the |my )?(?:open )?(?:list|tasks|to[- ]?dos?)?)$/i.test(want)) return { plain: true, when: '' };
   const m = want.match(/^(?:add|put)\s+(?:a (?:new )?(?:task|to-?do)(?: to|:)?\s+)?(.{2,})$/i);
   // a day, a project or a label belongs in a field of its own: that is for the model
-  return m && !new RegExp(`\\b(?:${WHEN}|project|label|priority|every|due|next|at \\d|on the \\d)\\b`, 'i').test(m[1]) ? { task: m[1] } : null;
+  return m && !new RegExp(`\\b(?:${WHEN}|project|label|priority|every|due|next|at \\d|on the \\d)\\b`, 'i').test(dayIn(m[1])?.bare ?? m[1]) ? { task: m[1] } : null;
 }
 
 // ---- words ----------------------------------------------------------------------------------
@@ -270,7 +287,7 @@ async function eventsFrom(c, args, ctx, { id = '', signal = ctx.cancel } = {}) {
   const missing = all.find((r) => r.status === 'rejected')?.reason.message ?? '';
   // the time as the phone writes it
   for (const e of events) if (!e.allDay && ctx.hour12) { e.at = phoneTime(e.start, { hour12: true }); e.till = phoneTime(e.end, { hour12: true }); }
-  return { events, sample: from[0].kind === 'example', old: Math.max(0, ...good.map((g) => g.old ?? 0)), missing };
+  return { events, more: good.reduce((n, g) => n + (g.more ?? 0), 0), sample: from[0].kind === 'example', old: Math.max(0, ...good.map((g) => g.old ?? 0)), missing };
 }
 const HOUR = 3600000, cut = (t, most) => { const all = [...String(t)]; return all.length > most ? `${all.slice(0, most - 3).join('').trimEnd()}...` : String(t); };
 /** The time of something as it is on the day it is shown under: one that began the evening before does not begin tonight. */
@@ -340,7 +357,8 @@ async function calendarAnswer(c, asked, ctx) {
     if (d !== day) { if (day) lines.push(''); day = d; lines.push(dayName(d, ctx.zh)); }
     lines.push(`${timeOf(e, say, ctx.zh, d)}  ${cut(e.title, 70)}${e.where && all.length <= 4 ? `\n${placeOf(e, say)}` : ''}`);
   }
-  if (all.length > shown.length) lines.push(say.more(all.length - shown.length));
+  const left = all.length - shown.length + (hours ? 0 : got.more);
+  if (left) lines.push(say.more(left));
   return [...lines, ...tail(got)].join('\n');
 }
 
@@ -477,7 +495,7 @@ const connect = {
       const easy = asked.plain || asked.task ? asked : (c.find('todos').some((x) => x.id === conn.id) && easyTodo(asked.want)) || {};
       const shared = easy.plain || easy.task ? (await c.tools(conn.id, { signal: ctx.cancel })).filter((t) => t.on).map((t) => t.name) : [];
       if (easy.plain && shared.includes('todos')) return { reply: await todosPlain(c, conn, easy.when, ctx) };
-      if (easy.task && shared.includes('add_todo')) { const args = { text: easy.task.replace(/^./u, (x) => x.toUpperCase()) }, plan = await c.plan(conn.id, 'add_todo', args); return { reply: say.offer(plan), tool: offer(conn, 'add_todo', args, plan) }; }
+      if (easy.task && shared.includes('add_todo')) { const day = dayIn(easy.task), args = { text: (day?.text ?? easy.task).replace(/^./u, (x) => x.toUpperCase()), ...(day ? { due: day.due } : {}) }, plan = await c.plan(conn.id, 'add_todo', args); return { reply: say.offer(plan), tool: offer(conn, 'add_todo', args, plan) }; }
       return await serviceAnswer(c, conn, asked, ctx, lentTo(ctx));
     } catch (e) {
       // the model's own trouble. Its server can repeat what it was given, so only the plain cases keep their words.

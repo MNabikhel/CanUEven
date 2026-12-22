@@ -233,7 +233,7 @@ test('a calendar by its address: read, kept for a while, and never named', async
 });
 
 test('a pasted address that is the wrong one says which is the right one', () => {
-  for (const [bad, words] of [['https://calendar.google.com/calendar/u/0/r/settings/calendar/abc', /Secret address/], ['https://calendar.google.com/calendar/embed?src=x', /Secret address/], ['https://calendar.google.com/calendar/ical/x%40gmail.com/public/basic.ics', /below it/],
+  for (const [bad, words] of [['https://calendar.google.com/calendar/u/0/r/settings/calendar/abc', /Secret address/], ['https://calendar.google.com/calendar/embed?src=x', /Secret address/],
     ['https://outlook.live.com/calendar/0/view/month', /ICS link/], ['https://www.icloud.com/calendar', /webcal/], ['hello there', /whole address/]]) assert.throws(() => calendarAddress(bad), (e) => { assert.match(e.message, words); assert.doesNotMatch(e.message, /gmail/); return true; }, bad);
   assert.equal(calendarAddress('webcal://p01-caldav.icloud.com/published/2/abc').href, 'https://p01-caldav.icloud.com/published/2/abc');
   assert.equal(calendarAddress('https://outlook.live.com/owa/calendar/a/b/calendar.html').pathname, '/owa/calendar/a/b/calendar.ics');

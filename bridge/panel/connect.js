@@ -192,7 +192,7 @@ export function mountConnect(box, { get, post, say, tryIt, openApp = () => {}, w
     }
     return true;
   }
-  async function stopWaiting() { const w = waiting; waiting = null; signing.hidden = true; if (w) { await post('connect-stop', { flow: w.flow }).catch(() => {}); tell('The sign-in was stopped. Nothing is connected.'); } }
+  async function stopWaiting() { const w = waiting; waiting = null; signing.hidden = true; if (w) { await post('connect-stop', { flow: w.flow }).catch(() => {}); tell(w.id ? 'The sign-in was stopped. Nothing was changed.' : 'The sign-in was stopped. Nothing is connected.'); } }
 
   const field = (id, label, props = {}) => { const el = make('input', { type: 'text', id, spellcheck: false, autocomplete: 'off', ...props }); return { el, row: [make('label', { className: 'field', htmlFor: id, textContent: label }), el] }; };
   /** Once: the rows stay as they are, so that what was typed in one is not lost. */

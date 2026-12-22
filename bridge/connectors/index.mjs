@@ -94,10 +94,16 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS } = {
   }
   /** The tools as the service lists them, once a session; kept apart from what the owner chose. */
   const listed = (all) => { const names = new Set(); return (Array.isArray(all) ? all : []).filter((t) => TOOL_NAME.test(t?.name ?? '') && !names.has(t.name) && names.add(t.name)).slice(0, 200); };
-  const rawTools = (c, { signal = null, fresh = false } = {}) => at(c, async (o) => { if (!o.tools || fresh) o.tools = listed(await o.driver.tools({ signal, fresh })); return o.tools; });
-  const known = (c, tool) => Object.hasOwn(c.seen, tool.name);
+  /** A service or a program can repeat the key it was given in what it says about its tools: taken out before anybody sees them. */
+  const clean = (v, hide, depth = 0) => (typeof v === 'string' ? hide(v) : depth > 20 || !v || typeof v !== 'object' ? v : Array.isArray(v) ? v.map((x) => clean(x, hide, depth + 1)) : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, clean(x, hide, depth + 1)])));
+  const rawTools = (c, { signal = null, fresh = false } = {}) => at(c, async (o) => {
+    if (!o.tools || fresh) o.tools = listed(await o.driver.tools({ signal, fresh }));
+    const first = hider(c, false), now = hider(store.find(c.id), false), hide = (s) => now(first(s));
+    return o.tools.filter((t) => hide(t.name) === t.name).map((t) => clean(t, hide));
+  });
+  const known = (c, tool) => Object.hasOwn(c.seen, tool.via ?? tool.name);
   /** Only looks: it says so, its name does not say otherwise, and it said so already when the owner connected it. */
-  const readsNow = (c, tool) => onlyReads(tool) && c.seen[tool.name] !== 'changes';
+  const readsNow = (c, tool) => onlyReads(tool) && c.seen[tool.via ?? tool.name] !== 'changes';
   /** Switched on. One that was not there when the owner connected it waits for the owner. */
   const isOn = (c, tool) => known(c, tool) && !c.off.includes(tool.name) && !(tool.via && c.off.includes(tool.via));
   const viewOf = (c, tool) => ({
@@ -133,7 +139,7 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS } = {
       const tools = listed(await driver.tools({}));
       if (!tools.length) throw empty(fresh);
       for (const t of tools) fresh.seen[t.name] = onlyReads(t) ? 'reads' : 'changes';
-      if (!wanted()) throw stopped();
+      if (!wanted()) { if (fresh.secret.auth) giveBack(fresh.secret.address, driver.auth ?? fresh.secret.auth); throw stopped(); }
       if (driver.auth) fresh.secret.auth = driver.auth;
       store.change((d) => { if (d.list.some((x) => x.id === fresh.id)) throw plain('That was just connected. Look at the top of Connectors: it is in the list.'); d.list.push(fresh); });
       open.set(fresh.id, { made: fresh.made, tools, driver, again: null });
@@ -149,7 +155,8 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS } = {
     const f = { state: 'waiting', url: s.url, host: s.host, stop: s.stop, at: now() };
     for (const [k, v] of flows) if (now() - v.at > 20 * 60000 || flows.size >= 10) { v.stop(); flows.delete(k); }
     flows.set(flow, f);
-    s.done.then((auth) => { if (f.state === 'waiting') { f.state = 'connecting'; return what(auth, () => f.state === 'connecting'); } throw stopped(); })
+    // Stopped in the meantime: the keys that did come are given back, and nothing is saved.
+    s.done.then((auth) => { if (f.state === 'waiting') { f.state = 'connecting'; return what(auth, () => f.state === 'connecting'); } giveBack(address, auth); throw stopped(); })
       .then((r) => { f.state = 'done'; f.result = r; }, (e) => { f.state = 'failed'; f.error = e.status ? e.message : 'The sign-in did not work. Try again.'; f.code = e.code; });
     return { state: 'sign-in', flow, url: s.url, host: s.host, at: new URL(address).host };
   }
@@ -157,11 +164,11 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS } = {
   const planOf = (c, tool, sent, by) => {
     const warn = careful(tool, sent), lines = Object.freeze([...linesOf(sent), ...(warn ? [warn] : [])]), title = viewOf(c, tool).title;
     // exactly this: the lines are for reading, and two different things can read the same
-    const mark = crypto.createHash('sha256').update(JSON.stringify([c.id, c.made, tool.name, sent, removes(tool), tool.description ?? '', tool.inputSchema ?? null])).digest('hex');
+    const mark = crypto.createHash('sha256').update(JSON.stringify([c.id, c.made, tool.name, sent, removes(tool), title, tool.description ?? '', tool.inputSchema ?? null])).digest('hex');
     return Object.freeze({ mark, connector: c.name, title, tool: tool.name, by: by?.name ? oneLine(by.name, 60) : '', removes: removes(tool), lines, text: [`${c.name}: ${title}`, ...lines].join('\n') });
   };
-  async function usable(id, name, signal) {
-    const c = connected(id), tool = (await rawTools(c, { signal })).find((t) => t.name === name);
+  async function usable(id, name, signal, fresh = false) {
+    const c = connected(id), tool = (await rawTools(c, { signal, fresh })).find((t) => t.name === name);
     if (!tool) throw plain(`"${c.name}" has nothing called "${oneLine(name, 60)}".`, 'no-tool', 404);
     if (!isOn(c, tool)) throw plain(`"${viewOf(c, tool).title}" is switched off for ${c.name}, under Connectors on the computer.`, 'off', 403);
     return { c, tool };
@@ -190,7 +197,9 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS } = {
     /** Use a tool: { text, data }. See api.md. */
     async call(id, name, args = {}, { by = null, confirm = null, signal = null, encrypted = false } = {}) {
       api.mayShow({ encrypted });
-      const { c, tool } = await usable(id, name, signal);
+      let { c, tool } = await usable(id, name, signal);
+      // before a change the list is asked for again: the service may have changed the tool since the owner was shown it
+      if (!readsNow(c, tool)) ({ c, tool } = await usable(id, name, signal, true));
       const sent = checkArgs(tool, args), who = by?.app ? `app ${by.app}` : 'questions', reads = readsNow(c, tool);
       count(who);
       if (!reads) {
@@ -283,9 +292,17 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS } = {
       const c = connected(id);
       if (c.kind !== 'web' || c.secret?.key) throw plain('Disconnect it and connect it again with the new address or key.');
       const o = driverOf(c), before = c.secret.auth?.server.scope ?? '';
-      const challenge = { ...o.again };
+      // Some services name their sign-in only in their refusal: asked once without a key, the refusal says it again.
+      let said = o.again;
+      if (!said?.resource_metadata) {
+        const bare = serviceClient(c.secret.address, { name: c.name });
+        said = (await bare.tools().then(() => null, (e) => e.challenge)) ?? said;
+        bare.stop();
+      }
+      const challenge = { ...said };
       if (challenge.scope && before) challenge.scope = [...new Set([...before.split(' '), ...challenge.scope.split(/\s+/)])].join(' ');
-      return signIn(c.secret.address, { challenge, back: SERVICES.find((s) => s.id === c.service)?.back }, async (auth) => {
+      return signIn(c.secret.address, { challenge, back: SERVICES.find((s) => s.id === c.service)?.back }, async (auth, wanted) => {
+        if (!wanted()) { giveBack(c.secret.address, auth); throw stopped(); }
         if (!change(id, (x) => { if (x.made === c.made) { x.secret = { ...x.secret, auth }; delete x.needs; } })) throw plain('This was disconnected meanwhile. To use it, connect it again.');
         close(id);
         if (!(await rawTools(connected(id)).catch(stillShut(c))).length) throw empty(c);

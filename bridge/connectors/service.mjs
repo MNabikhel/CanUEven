@@ -118,7 +118,16 @@ export function serviceClient(address, { key = async () => '', name = 'The servi
     way = { modern: false, version };
     await post({ jsonrpc: '2.0', method: 'notifications/initialized' }, { headers: oldHeaders(), signal, timeoutMs: 20000, expect: false });
   }
-  const begin = async (signal) => { if (way) return; opening ??= start(signal).catch((e) => { way = null; e.sent = false; throw e; }).finally(() => { opening = null; }); await opening; };
+  // The beginning is shared, so no one caller's Stop ends it; each caller stops waiting by itself (it has its own time limits).
+  const begin = async (signal) => {
+    if (way) return;
+    if (!opening) { opening = start(null).catch((e) => { way = null; e.sent = false; throw e; }).finally(() => { opening = null; }); opening.catch(() => {}); }
+    const shared = opening;
+    if (!signal) return shared;
+    let off;
+    const stopped = new Promise((_, no) => { const end = () => no(Object.assign(plain('Stopped.', 'stopped'), { sent: false })); if (signal.aborted) end(); signal.addEventListener('abort', end, { once: true }); off = () => signal.removeEventListener('abort', end); });
+    try { await Promise.race([shared, stopped]); } finally { off(); }
+  };
 
   async function request(method, params, { signal, timeoutMs, headers = {} } = {}) {
     for (let again = false; ; again = true) {
@@ -128,7 +137,7 @@ export function serviceClient(address, { key = async () => '', name = 'The servi
       try { r = await post(q.message, { headers: { ...q.headers, ...(modern ? headers : {}) }, signal, timeoutMs, expect: true }); }
       catch (e) { if (!modern && e.code === 'stopped') post({ jsonrpc: '2.0', method: 'notifications/cancelled', params: { requestId: q.message.id } }, { headers: oldHeaders(), timeoutMs: 5000, expect: false }).catch(() => {}); throw e; }
       // The session is over: nothing was done, so begin again, once.
-      if (!modern && r.status === 404 && session && !again) { way = null; continue; }
+      if (!modern && session && !again && (r.status === 404 || (r.status === 400 && /session/i.test(r.answer?.error?.message ?? '')))) { way = null; continue; }
       const error = r.answer?.error;
       if (error && r.status >= 500 && method !== 'tools/call') throw broken();
       if (error && method !== 'tools/call') throw Object.assign(plain(`${name} could not say what it offers. Try again later. If it stays so, ask the support of the service.`, 'failed', 502), { rpc: error.code });
