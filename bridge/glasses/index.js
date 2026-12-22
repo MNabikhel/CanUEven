@@ -48,6 +48,7 @@ import quiz from './quiz.js';
 import practice from './practice.js';
 import cards from './cards.js';
 import decide from './decide.js';
+import papers from './papers.js';
 import interpreter from './interpreter.js';
 import kept from './kept.js';
 import photo from './photo.js';
@@ -56,7 +57,7 @@ import stage from './stage.js';
 import { PASS, STAY } from './text.js';
 
 export { makeFirst } from './touch.js';
-const TOOLS = [timer, list, quiz, practice, cards, decide, interpreter, kept, photo, touch, stage];
+const TOOLS = [timer, list, quiz, practice, cards, decide, interpreter, kept, photo, touch, stage, papers];
 export { PASS, STAY };
 export { makeSheet } from './sheet.js';      // words in large letters over the whole phone
 
