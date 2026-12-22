@@ -411,6 +411,53 @@ test('the screen shows the app that was just finished, also when an older answer
   } finally { globalThis.document = was; globalThis.Option = option; }
 });
 
+/** The screen Apps and an app's own screen on a made-up page, with a made-up computer behind it. */
+async function ownScreen(run) {
+  const { makeOwnApps } = await import('../panel/builder.js'), els = {}, was = globalThis.document, option = globalThis.Option;
+  const el = () => { const kids = []; return { value: '', textContent: '', dataset: {}, style: {}, kids, childNodes: kids, contains: () => false, append(...x) { kids.push(...x); }, replaceChildren(...x) { kids.splice(0, kids.length, ...x); }, setAttribute() {}, addEventListener() {}, querySelectorAll: () => [], focus() {}, scrollIntoView() {}, add() {}, options: [], classList: { add() {}, remove() {}, toggle() {} } }; };
+  const $ = (id) => (els[id] ??= el()), words = (e) => [e.textContent, ...(e.kids ?? []).map((k) => (typeof k === 'string' ? k : words(k)))].join(' ');
+  const all = (e) => [e, ...(e.kids ?? []).flatMap((k) => (typeof k === 'string' ? [] : all(k)))], act = (box, name) => all($(box)).find((e) => e.dataset?.act === name);
+  globalThis.Option = class { constructor(text, value) { Object.assign(this, { text, value }); } };
+  globalThis.document = { createElement: (tag) => Object.assign(el(), { tag }), getElementsByName: () => [], querySelector: () => null, activeElement: null, body: null };
+  try {
+    const pc = { apps: [], jobs: [], down: false, sent: [], builds: null };
+    const get = async (name) => { if (pc.down) throw new Error('nothing answers'); return name === 'own-apps' ? { apps: [...pc.apps], jobs: [...pc.jobs], putAway: 0, builder: builderView({}, makeBuilder({}, { cloud: false })), ideas: [], connectors: [], has: [] } : { samples: {} }; };
+    const own = makeOwnApps({ $, get, call() {}, say() {}, buildPage() {}, tryIt() {}, typedEnter: () => false, go: () => {}, play: () => {}, stop: () => {},
+      post: async (name, body) => { pc.sent.push(name); if (name === 'own-apps-build') pc.jobs = [{ id: 'push', name: body.request, request: body.request, state: 'building', began: Date.now() }]; return { id: 'push' }; } });
+    await run({ own, pc, $, words, act });
+  } finally { globalThis.document = was; globalThis.Option = option; }
+}
+
+test('a build that CanUEven was closed during is said to have stopped, and the wish is in the field again (computer-7)', () => ownScreen(async ({ own, pc, $, words }) => {
+  await own.refresh(); await own.build('count my laps');
+  assert.match(words($('app-now')), /Building: count my laps/); assert.equal($('app-want').value, '');
+  pc.down = true; await own.refresh();
+  pc.down = false; pc.jobs = []; await own.refresh();
+  assert.equal($('app-want').value, 'count my laps');
+  assert.match(words($('app-note')), /CanUEven was closed meanwhile, so the build stopped\. Your wish is in the field again\./);
+  assert.doesNotMatch(words($('app-now')), /Building/); assert.equal(own.busy(), false);
+}));
+
+test('a game for this computer that CanUEven was closed during is said to have stopped too (computer-7)', async () => {
+  const code = read('panel.js'), from = code.indexOf('async function refreshApps()'), body = code.slice(from, code.indexOf('\n}\n', from) + 2);
+  const els = {}, $ = (id) => (els[id] ??= { value: '', textContent: '' }), notes = {};
+  let answer = () => ({ apps: [{ id: 'g', name: 'pong', request: 'a ping pong game', state: 'building' }] });
+  const run = new Function('$', 'call', 'note', 't', `let apps = [], watching = 'g', watchTurn = 0, appsOut = false, openApp = null; const drawApps = () => {}, showApp = () => {}, ownApps = null, pageLanguage = () => 'en'; ${body}; return { refreshApps, watched: () => watching };`)($, async () => answer(), (id, text) => { notes[id] = text; }, (text) => text);
+  await run.refreshApps();
+  answer = () => { throw new Error('nothing answers'); }; await run.refreshApps();
+  answer = () => ({ apps: [] }); await run.refreshApps();
+  assert.equal($('app-want').value, 'a ping pong game'); assert.equal(run.watched(), '');
+  assert.equal(notes['app-note'], 'CanUEven was closed meanwhile, so the build stopped. Your wish is in the field again.');
+});
+
+test('a double click on the yes for Delete asks the computer once (computer-9)', () => ownScreen(async ({ own, pc, act }) => {
+  pc.apps = [{ id: 'push', name: 'Push-up Count', about: 'Counts', uses: [], allowed: [], model: '' }];
+  await own.refresh(); own.show('push'); act('app-end', 'delete').onclick();
+  const yes = act('app-end', 'delete-yes');
+  await Promise.all([yes.onclick(), yes.onclick()]);
+  assert.equal(pc.sent.filter((name) => name === 'own-apps-delete').length, 1);
+}));
+
 // ---- Home: one state at a time ----
 const inZh = wordsIn('zh', { ...screens.ZH, ...screens.HEARD, ...privacy }, screens.FORMS);
 const now = 1_800_000_000_000, wifi = [{ kind: 'wifi', label: 'Same Wi-Fi' }];
