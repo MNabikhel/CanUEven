@@ -8,12 +8,13 @@ const at = (file) => fileURLToPath(new URL(`../${file}`, import.meta.url));
 export const convert = OpenCC.Converter({ from: 'cn', to: 'tw' });
 /** Every Simplified text that glasses/traditional.js has to be right for. */
 export async function simplifiedTexts() {
+  const { WORDS: CHAT } = await import('../panel/chat-words.js');
   const { ZH, FORMS } = await import('../panel/words.js'), phone = await import('../glasses/phone.js'), rest = await import('../panel/screens.js');
   const apps = fs.readdirSync(at('glassapps/included')).map((id) => JSON.parse(fs.readFileSync(at(`glassapps/included/${id}/about.json`), 'utf8')).zh).filter(Boolean);
   // and what the apps' sample pictures say (sample.json)
   const said = (v) => (typeof v === 'string' ? (/[\u3400-\u9fff]/.test(v) ? [v] : []) : v && typeof v === 'object' ? Object.values(v).flatMap(said) : []);
   const pictures = fs.readdirSync(at('glassapps/included')).flatMap((id) => said(JSON.parse(fs.readFileSync(at(`glassapps/included/${id}/sample.json`), 'utf8')).zh));
-  return [...[ZH, FORMS, phone.ZH, phone.FORMS, rest.ZH, rest.FORMS, rest.HEARD, rest.MENU].flatMap((l) => Object.values(l)), ...apps.flatMap((a) => [a.name, a.about]), ...pictures];
+  return [...[ZH, FORMS, phone.ZH, phone.FORMS, rest.ZH, rest.FORMS, rest.HEARD, rest.MENU, CHAT.zh].flatMap((l) => Object.values(l)), ...apps.flatMap((a) => [a.name, a.about]), ...pictures];
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const file = at('glasses/traditional.js');
