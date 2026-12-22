@@ -15,7 +15,7 @@ The task: docs/lanes/faults/keeping.md. In that list, "done" means: a check fail
 | keeping-9 | Written (apps.mjs, appList() in server.mjs, panel.js), with checks that failed before. Not looked at in a browser. |
 | tools-3 | Done (glasses/timer.js ranOut, glasses/steps.js). |
 | tools-1 | Written (runner.mjs, glasses/app.js), but its check STILL FAILS. Perhaps the check is wrong: its 'down' round closes the app right after the touch, so the reminder may never be set. Not settled. |
-| promises-2 | Written (forget(why) in features/glassapps.mjs), but its check STILL FAILS. Cause not looked into. |
+| promises-2 | Written (forget(why) in features/glassapps.mjs), and it works: reminders and first-screen line are gone. Its check still fails only because it does not expect `status: 200` in the reply (builder.test.mjs:785): correct the check. |
 | apps-1, apps-2, apps-3 | Last Time: rewritten timeIn, tables of sentences pass. Only the English table was seen failing before the repair. Faults left, see 3 below. |
 | apps-5 | NOT repaired. The check is written and fails. |
 | apps-6 | Code written in focus-tree and meeting-pilot. No check, not tried. |
