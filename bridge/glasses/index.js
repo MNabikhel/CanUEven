@@ -40,6 +40,8 @@
 //                     one with last: true only when no other tool is meant
 //   about()           while this tool is on the display, a question is about something: an object that
 //                     goes to the computer with the question (ctx.about in features/index.mjs), or null
+//   didLast()         what it did last, by voice or by touch: { kind, did, label, at (now()) }, or null. Goes along with a
+//                     question as about.last for three minutes, so that "undo" and "make it fifteen" are about it
 //   empty()           true: there is nothing to show (any more), so do not go back to this tool
 //   comesBack()       true: when a question or another tool has had the display, this one gets it back
 //   dismiss()         a double tap while no tool is open, before it closes the app: true when it was for
@@ -97,6 +99,7 @@ import { PASS, STAY } from './text.js';
 export { makeFirst } from './touch.js';
 const TOOLS = [timer, list, quiz, steps, focus, breathe, captions, practice, cards, decide, interpreter, connect, kept, photo, touch, stage, papers, app, write, bars, words, face, builder];
 export { PASS, STAY };
+const JUST_NOW_MS = 3 * 60000;               // how long "undo" is about what a tool did last
 export { makeSheet } from './sheet.js';      // words in large letters over the whole phone
 
 /** The tools of one page.
@@ -232,6 +235,9 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
       if (from && tools[from].comesBack?.()) under = from;
       if (!from || tools[from].holds?.()) from = waits();
       about = (from && tools[from].about?.()) || null;
+      // "undo", "make it fifteen" said soon after: about the last thing a tool did, whatever is on the display
+      const did = Object.values(tools).map((t) => t.didLast?.()).filter((l) => l && now() - l.at < JUST_NOW_MS).sort((a, b) => b.at - a.at)[0];
+      if (did) about = { ...about, last: { ...did, label: String(did.label ?? '').slice(0, 40) } };
       if (open) deaf(); open = ''; last = ''; covered = null; for (const t of Object.values(tools)) t.away?.();
     },
     /** The app went to the background. Answers whether a tool stays open there. */
