@@ -172,25 +172,29 @@ test('pages and scripts are sent compressed to a browser that takes it, and answ
   for (const r of [health, asked]) { assert.equal(r.status, 200); assert.equal(r.headers['content-encoding'], undefined); assert.equal(r.headers['cache-control'], 'no-store'); }
 });
 
-test('each page names all the scripts it needs at once, by version, and only those may be kept by the browser', async () => {
+test('each page names all the scripts it needs at once, by version; scripts go out packed and the browser keeps none', async () => {
   for (const [route, headers] of [['', asPhone(port)], ['panel', onPc(port)]]) {
     const page = await bytesOf(route, headers), html = page.body.toString();
     assert.equal(page.headers['cache-control'], 'no-store', 'the page itself is asked for each time');
     const [, version] = html.match(/["']\.\/v\/([0-9a-f]{16})\//), ahead = [...html.matchAll(/<link rel="modulepreload" href="([^"]+)">/g)].map((m) => m[1]);
     // what a browser would find, import by import: the same script under two addresses would run twice
-    const found = new Set(), look = async (address) => {
-      if (found.has(address)) return;
+    // needed: before the page can start, not one that import() fetches when the script gets there
+    const found = new Set(), needed = new Set(), look = async (address, now) => {
+      if (found.has(address) && (!now || needed.has(address))) return;
       found.add(address);
-      const r = await bytesOf(address, headers), body = r.body.toString();
-      assert.equal(r.status, 200, address); assert.match(r.headers['cache-control'], /^private, .*immutable$/, address);
-      assert.deepEqual(r.body, onDisk(address.replace(`v/${version}/`, '')), address);
-      for (const [, to] of body.matchAll(/^(?:import|export)\b[^'"]*?(?:from )?'(\.[^']+)'/gm)) await look(path.posix.join(path.posix.dirname(address), to));
+      if (now) needed.add(address);
+      const r = await bytesOf(address, { ...headers, 'Accept-Encoding': 'gzip' });
+      assert.equal(r.status, 200, address); assert.equal(r.headers['cache-control'], 'no-store', address);
+      assert.equal(r.headers['content-encoding'], 'gzip', address);
+      const body = gunzipSync(r.body);
+      assert.deepEqual(body, onDisk(address.replace(`v/${version}/`, '')), address);
+      for (const [, later, to] of body.toString().matchAll(/(?:^(?:import|export)\b(?!\()[^'"]*?(?:from )?|\bimport(\()\s*)'(\.[^']+)'/gm)) await look(path.posix.join(path.posix.dirname(address), to), now && !later);
     };
-    for (const [, , to] of html.replace(/<link rel="modulepreload"[^>]*>/g, '').matchAll(/(?:from |src=)(['"])([^'"]+\.js)\1/g)) { assert.ok(to.startsWith(`./v/${version}/`), to); await look(to.slice(2)); }
-    assert.ok(found.size > 5); assert.deepEqual([...ahead].sort(), [...found].sort(), route);
+    for (const [, , to] of html.replace(/<link rel="modulepreload"[^>]*>/g, '').matchAll(/(?:from |src=)(['"])([^'"]+\.js)\1/g)) { assert.ok(to.startsWith(`./v/${version}/`), to); await look(to.slice(2), true); }
+    assert.ok(needed.size >= 5); assert.deepEqual([...ahead].sort(), [...needed].sort(), route);
   }
   const old = await bytesOf('v/0123456789abcdef/glasses/index.js', asPhone(port));
-  assert.equal(old.headers['cache-control'], 'no-store', 'a version from before a restart: the script as it is now, and not kept'); assert.deepEqual(old.body, onDisk('glasses/index.js'));
+  assert.equal(old.headers['cache-control'], 'no-store', 'a version from before a restart: the script as it is now'); assert.deepEqual(old.body, onDisk('glasses/index.js'));
   const [, mine] = (await bytesOf('panel', onPc(port))).body.toString().match(/v\/([0-9a-f]{16})\//);
   for (const route of ['panel.js', 'panel/index.js', 'health', 'glasses/none.js', 'glasses/../server.js']) assert.equal((await bytesOf(`v/${mine}/${route}`, asPhone(port))).status, 404, route);
 });
