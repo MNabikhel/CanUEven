@@ -187,11 +187,12 @@ async function standIn(t, answer) {
 const both = (url) => [{ PROVIDER: 'openai', OPENAI_API_KEY: 'sk-made-up', OPENAI_BASE_URL: `${url}/v1` }, { PROVIDER: 'anthropic', ANTHROPIC_API_KEY: 'sk-ant-made-up', ANTHROPIC_BASE_URL: url }];
 // The companies' own addresses, answered here: nothing leaves this computer.
 const companies = [{ PROVIDER: 'openai', OPENAI_API_KEY: 'sk-made-up' }, { PROVIDER: 'anthropic', ANTHROPIC_API_KEY: 'sk-ant-made-up' }];
-const webPage = (t, status, text) => t.mock.method(globalThis, 'fetch', async () => new Response(`<html><body>${text}</body></html>`, { status, headers: { 'content-type': 'text/html' } }));
+// (mock fetch once in a check: mocked twice, the first mock would be left behind for the next one)
 
 test("a network's block page is not called a wrong key, or an account that may not", async (t) => {
-  for (const status of [403, 401]) {
-    webPage(t, status, 'Access to this site is blocked');
+  let status;
+  t.mock.method(globalThis, 'fetch', async () => new Response('<html><body>Access to this site is blocked</body></html>', { status, headers: { 'content-type': 'text/html' } }));
+  for (status of [403, 401]) {
     for (const env of companies) {
       const ai = makeProvider(env);
       for (const call of [() => ai.model(), () => ai.ask(question), () => ai.choices()]) {
