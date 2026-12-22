@@ -1,5 +1,5 @@
-// Day Board: the to-dos of the day, sorted by itself into now and later. A tap shows the first card alone; done,
-// it is stamped and flies off to the pile of the day. A swipe up on the board deals the cards as a stack, to sort them by hand.
+// Day Board: the to-dos of the day, sorted by itself into now and later. A tap shows the first card alone, in
+// a ring that fills with every card done. A swipe up on the board goes through the cards one by one, to sort them by hand.
 // The cards come from the to-do list; without one they are said by voice and kept in the app.
 // Own cards that still wait lie under those of the list. What comes from the list is never written down: only a number
 // for each card, and where it lies. The line below stays short: CanUEven may put the word Sample before it.
@@ -11,8 +11,8 @@ const EN = {
   trouble: 'Your list did not answer', keysTrouble: 'Tap: try again   Swipe: your own',
   now: 'Now', later: 'Later', no: 'Not today', keysSort: 'Tap: not today   Swipe: now, later', sortWords: 'Card {a} of {b}: {t}',
   board: 'Your day', keysGo: 'Tap: start', keysSortAll: 'Up: sort', keysBack: 'Up: undo', keysAdd: 'Down: add', keysFinish: 'Tap: end',
-  hero: 'NOW', stamp: 'DONE', next: 'Then', last: 'The last one', keysNow: 'Tap: done   Up: board   Down: later', asking: 'Ticking it off...', left: 'Still here, as it was', failed: 'Not ticked off. Tap to try again.', only: 'It is the only card left', keysWait: 'One moment',
-  ends: 'done', endLine: 'Look at that pile.', endOne: 'And it counts.', endNone: 'A free day', endNoneLine: 'Nothing has to happen today.', rest: '{n} waiting for another day', more: '{n} more on your list', keysEndOwn: 'Tap: add a card', keysEnd: 'Tap: look for new ones',
+  hero: 'NOW', stamp: 'Done', next: 'Then', last: 'The last one', keysNow: 'Tap: done   Up: board   Down: later', asking: 'Ticking it off...', left: 'Still here, as it was', failed: 'Not ticked off. Tap to try again.', only: 'It is the only card left', keysWait: 'One moment',
+  ends: 'done', endLine: 'Well done.', endOne: 'And it counts.', endNone: 'A free day', endNoneLine: 'Nothing has to happen today.', rest: '{n} waiting for another day', more: '{n} more on your list', keysEndOwn: 'Tap: add a card', keysEnd: 'Tap: look for new ones',
   today: 'due today', tomorrow: 'due tomorrow', due: 'due {d}', late: 'was due {d}', months: 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' '),
 };
 const ZH = {
@@ -24,7 +24,7 @@ const ZH = {
   now: '现在', later: '稍后', no: '今天不做', keysSort: '轻点：今天不做   滑动：现在、稍后', sortWords: '第{a}张，共{b}张：{t}',
   board: '你的一天', keysGo: '轻点：开始', keysSortAll: '上滑：整理', keysBack: '上滑：撤回', keysAdd: '下滑：添加', keysFinish: '轻点：结束',
   hero: '现在', stamp: '完成', next: '接着', last: '最后一张', keysNow: '轻点：完成   上滑：总览   下滑：稍后', asking: '正在勾掉……', left: '还在这里，没有改动', failed: '没有勾掉。轻点再试。', only: '只剩这一张了', keysWait: '请稍等',
-  ends: '张完成', endLine: '看看这一叠。', endOne: '一张也算数。', endNone: '自由的一天', endNoneLine: '今天没有非做不可的事。', rest: '{n}张留到以后', more: '清单上还有{n}件', keysEndOwn: '轻点：添加卡片', keysEnd: '轻点：看看有没有新的',
+  ends: '张完成', endLine: '干得好。', endOne: '一张也算数。', endNone: '自由的一天', endNoneLine: '今天没有非做不可的事。', rest: '{n}张留到以后', more: '清单上还有{n}件', keysEndOwn: '轻点：添加卡片', keysEnd: '轻点：看看有没有新的',
   today: '今天到期', tomorrow: '明天到期', due: '{d}到期', late: '原定{d}',
 };
 const HANT = {
@@ -32,7 +32,7 @@ const HANT = {
   hint: '中間說「下一個」：給媽媽打電話，下一個，買牛奶', hintOne: '重新說一遍，或者說「刪掉」', heard: '張卡片', heardOne: '張卡片', wrong: '不對？滑到那張，重新說。', keysHeard: '輕點：看今天   滑動：改一張', keysChange: '輕點：重新說   滑動：下一張', over: '還有{n}件放不下', full: '一天有這些就夠了。', clearSay: '清單上沒有事了，真好。', keysClear: '輕點：再看一次   滑動：自己說', trouble: '清單沒有回應', keysTrouble: '輕點：再試一次   滑動：自己說',
   now: '現在', later: '稍後', no: '今天不做', keysSort: '輕點：今天不做   滑動：現在、稍後', sortWords: '第{a}張，共{b}張：{t}', keysGo: '輕點：開始', keysAdd: '下滑：新增', keysFinish: '輕點：結束',
   hero: '現在', next: '接著', last: '最後一張', keysNow: '輕點：完成   上滑：總覽   下滑：稍後', asking: '正在勾掉……', left: '還在這裡，沒有改動', failed: '沒有勾掉。輕點再試。', only: '只剩這一張了', keysWait: '請稍等',
-  ends: '張完成', endLine: '看看這一疊。', endOne: '一張也算數。', endNoneLine: '今天沒有非做不可的事。', rest: '{n}張留到以後', more: '清單上還有{n}件', keysEndOwn: '輕點：新增卡片', keysEnd: '輕點：看看有沒有新的', today: '今天到期', tomorrow: '明天到期', due: '{d}到期',
+  ends: '張完成', endLine: '做得好。', endOne: '一張也算數。', endNoneLine: '今天沒有非做不可的事。', rest: '{n}張留到以後', more: '清單上還有{n}件', keysEndOwn: '輕點：新增卡片', keysEnd: '輕點：看看有沒有新的', today: '今天到期', tomorrow: '明天到期', due: '{d}到期',
 };
 const MOST = 12, FIRST = 3, STEP = 350;
 /** The words of a screen, for glasses that take no pictures: lines of 44 letters, seven at most. */
@@ -42,7 +42,7 @@ const inLines = (words) => {
   const kept = out.map((l) => l.trim()).filter(Boolean); if (kept.length > 7) kept.splice(6, kept.length, '...');
   return kept.join('\n');
 };
-let w, zh, screen = 'wait', own = false, more = 0, cards = [], past = [], busy = false, stamping = false, note = '', message = '', day = '', film = 0, heard = [], at = -1, waits = [], stack = [];
+let w, zh, screen = 'wait', own = false, more = 0, cards = [], past = [], busy = false, stamping = false, note = '', message = '', day = '', shownAt = '', film = 0, heard = [], at = -1, waits = [], stack = [];
 // a card: { id, text, due, mine: said here, pile: '' | 'now' | 'later' | 'no' | 'done' }; own: there is no list, only cards said here;
 // stack: the ids still to be sorted by hand, each lying where it was until then; past: what a swipe up on the board takes back; heard: the ids of the cards just said, at: the one to change;
 // waits: numbers of the to-dos of the list beyond the twelve, so that they are not taken for new ones
@@ -120,12 +120,46 @@ async function look(g, more_ = false) {
   draw(g);
 }
 
+// ---- The numbers every screen of CanUEven is drawn with (glassapps/api.md, "One set of numbers"). The same lines stand in each app for work.
+const D = (() => {
+  const T = (text, x, y, size = 24, more = {}) => ({ text: String(text), at: [x, y], size, ...(size > 24 ? { bold: true } : {}), ...more }), quiet = (text, x, y, size, more) => T(text, x, y, size, { light: 4, ...more });
+  /** About how wide bold words are: an app cannot measure them. */
+  const thin = 1.05;                                                          // words that are not bold are a little narrower
+  const wide = (t, size) => [...String(t)].reduce((n, c) => n + (c > '\u2e7f' ? 1 : /[mwMW%&@…]/.test(c) ? 0.95 : /[ ijlI]/.test(c) ? 0.27 : /[.,;:'!()|trf1-]/.test(c) ? 0.41 : /[A-Z]/.test(c) ? 0.74 : c > '\u024f' ? 0.75 : 0.62), 0) * size;
+  const parts = (t) => String(t).match(/[\u2e80-\uffef]|\s+|[^\s\u2e80-\uffef]+/g) ?? [];
+  const rows = (t, size, room) => { let n = 1, at = 0; for (const p of parts(t)) { const w = wide(p, size); if (at && p.trim() && at + w > room) { n += 1; at = 0; } if (at || p.trim()) at += w; } return n; };
+  /** The largest of the sizes [size, lines] the words fit in. */
+  const fit = (t, room, sizes) => { const [size, lines] = sizes.find(([s, n]) => rows(t, s, room) <= n && parts(t).every((p) => wide(p, s) <= room)) ?? sizes.at(-1); return { size, lines, rows: Math.min(lines, rows(t, size, room)) }; };
+  const ring = (share, [x, y, r] = [108, 138, 88], lit = true) => [{ circle: [x, y, r], line: 1, width: 8 }, ...(share >= 1 ? [{ circle: [x, y, r], line: lit ? 15 : 4, width: 8 }] : share > 0 ? [{ arc: [x, y, r, 0, Math.round(share * 3600) / 10], line: lit ? 15 : 4, width: 8 }] : [])];
+  const bar = (share, y, { x = 16, room = 544, lit = true } = {}) => [{ path: [x + 4, y, x + room - 4, y], line: 1, width: 8 }, ...(share > 0 ? [{ path: [x + 4, y, x + 4 + Math.max(1, 2 * Math.round((room - 8) * Math.min(1, share) / 2)), y], line: lit ? 15 : 4, width: 8 }] : [])];
+  const top = (title, clock = '') => [quiet(title, 16, 18, 20, { room: clock ? 430 : 544 }), ...(clock ? [quiet(clock, 560, 18, 20, { align: 'right' })] : [])];
+  /** Words below each other from x on, as a block around the row middle: a title, then quieter lines ({ text, lit, most }). What does not fit any more is left out from the end. */
+  const beside = (title, lines = [], x = 232, middle = 138) => {
+    const room = 560 - x, all = lines.filter((l) => l && (l.text ?? l)).map((l) => (l.text ? l : { text: l })).map((l) => { const f = fit(l.text, room * thin, [[24, 1], [20, l.most ?? 2]]); return { ...l, ...f, high: 32 + (f.rows - 1) * f.size * 1.22 }; });
+    const name = fit(title, room, all.length > 2 ? [[36, 1], [24, 2], [20, 3]] : [[36, 2], [24, 3], [20, 4]]), high = name.rows * (name.size > 24 ? 44 : name.size * 1.22) + (name.size > 24 ? 0 : 8);
+    while (high + all.reduce((n, l) => n + l.high, 0) > 208) all.pop();
+    let y = middle - (high + all.reduce((n, l) => n + l.high, 0)) / 2;
+    const out = [T(title, x, y + high / 2, name.size, { bold: true, room, lines: name.lines })]; y += high + 18;
+    for (const l of all) { out.push((l.lit ? T : quiet)(l.text, x, y + (l.rows - 1) * l.size * 0.61, l.size, { room, lines: l.lines })); y += l.high; }
+    return out;
+  };
+  const middle = (number, unit) => [T(number, 108, unit ? 128 : 140, [60, 36, 24].find((s) => wide(number, s) <= 150) ?? 24, { bold: true, align: 'center', room: 150 }), ...(unit ? [quiet(unit, 108, 172, 20, { align: 'center', room: 130 })] : [])];
+  /** An icon in a thin ring, what it is about beside it, and quieter lines from there on: a question, or what is wrong. */
+  const sign = (icon, title, text = '', lit = false) => {
+    const name = fit(title, 442, [[36, 2], [24, 3]]), about = fit(text, 432 * thin, [[24, 3], [20, 5]]), y = name.rows > 1 ? name.rows * name.size * 0.61 + 74 : 88, from = y + (name.rows * name.size * 1.22) / 2 + 30;
+    return [{ circle: [60, 88, 40], line: lit ? 15 : 1, width: 3 }, { icon, at: [60, 88], size: 44, width: 3 }, T(title, 128, y, name.size, { bold: true, room: 440, lines: name.lines }), ...(text ? [quiet(text, 128, from + (about.rows - 1) * about.size * 0.61, about.size, { room: 432, lines: about.lines })] : [])];
+  };
+  /** Lines to choose from, up to eight: the chosen one is bright, with a full dot. */
+  const choice = (list, at, y = 62) => {
+    const high = Math.min(40, (232 - y) / Math.max(1, list.length - 1)), size = high < 32 ? 20 : 24;
+    return list.flatMap((t, i) => { const on = i === at; return [{ circle: [28, y + i * high, 8], line: on ? 15 : 4, width: 3, ...(on ? { fill: 15 } : {}) }, (on ? T : quiet)(t, 64, y + i * high, size, { bold: on, room: 496 })]; });
+  };
+  return { T, quiet, wide, rows, fit, ring, bar, top, beside, middle, sign, choice };
+})();
+// ----
+
 // ---- drawing
-const text = (words, x, y, size, more_) => ({ text: words, at: [x, y], size, ...more_ });
-/** A card around 0,0: an outline, since filled areas are bright on the glasses. */
-const card = (wide, high, line, fill = 0, inside = []) => [{ box: [-wide / 2, -high / 2, wide, high], round: Math.min(16, high / 5), fill: 0 }, { box: [-wide / 2, -high / 2, wide, high], round: Math.min(16, high / 5), fill, line, width: line > 9 ? 3 : 2 }, ...inside];
-/** About how wide words are, in letters as high as they are wide. */
-const broad = (v) => [...v].reduce((n, c) => n + (c > '\u2e7f' ? 1 : /[ilj.,:;'!|]/.test(c) ? 0.34 : /[mwMW@]/.test(c) ? 0.95 : /[A-Z]/.test(c) ? 0.72 : /[frt \-]/.test(c) ? 0.44 : 0.62), 0);
+const broad = (v) => D.wide(v, 1);                                                       // in letters as high as they are wide
 /** The same words, cut inside a word where the room ends. */
 function cut(t, size, room) { if (broad(t) * size <= room) return t; const out = [...t]; while (out.length > 1 && (broad(out.join('')) + 1) * size > room) out.pop(); return `${out.join('').trim()}…`; }
 /** Words in lines of a width; a word longer than a line is broken with a hyphen, never squeezed. */
@@ -144,7 +178,12 @@ function words(t, x, y, room, sizes, more_) {
   const long = (size) => t.split(/[\s\u2e80-\uffef]+/).some((v) => broad(v) * size > room), last = sizes.at(-1);
   const [size, most] = sizes.find(([v, n]) => broken(t, v, room).length <= n && !long(v)) ?? sizes.find(([v, n]) => broken(t, v, room).length <= n) ?? last;
   const all = broken(t, size, room), shown = all.slice(0, most); if (all.length > most) shown[most - 1] = cut(`${shown[most - 1]} ${all[most]}`, size, room);
-  return shown.map((l, i) => text(l, x, y + (i - (shown.length - 1) / 2) * size * 1.2, size, { bold: true, room: room + 12, ...more_ }));
+  return shown.map((l, i) => D.T(l, x, y + (i - (shown.length - 1) / 2) * size * 1.22, size, { bold: true, room: room + 12, ...more_ }));
+}
+/** A task in full with quiet lines under it, as a block around the middle of the display. */
+function task(t, x, room, sizes, lines) {
+  const name = words(t, x, 0, room, sizes), step = name[0].size * 1.22, high = name.length * step + 6 + lines.length * 30, from = 138 - high / 2;
+  return [...name.map((l, i) => ({ ...l, at: [x, from + (i + 0.5) * step] })), ...lines.map((l, i) => (l.lit ? D.T : D.quiet)(cut(l.text ?? l, 20, room * 1.05), x, from + name.length * step + 6 + (i + 0.5) * 30, 20, { room: room + 12 }))];
 }
 // A small picture for each task, found by its words, on a square of 24 x 24; a box to tick when nothing fits.
 const PICTURES = {
@@ -170,115 +209,61 @@ const STRONG = MEANS.length - 3;                                                
 function picture(t, x, y, size, light = 15) {
   let name = 'box', first = Infinity; const k = size / 24;
   MEANS.forEach(([n, r], i) => { const at = t.search(r) + (i < STRONG ? 0 : 1000); if (at >= (i < STRONG ? 0 : 1000) && at < first) { name = n; first = at; } });
-  if (!PICTURES[name]) return { icon: name, at: [x, y], size, light, width: Math.max(2, size / 17) };
-  return { group: [{ group: PICTURES[name].map((p) => ({ ...p, ...(p.fill ? { fill: light } : { line: light }), width: Math.max(1.4, 2 / k) })), at: [-12, -12] }], at: [x, y], scale: k };
+  if (!PICTURES[name]) return { icon: name, at: [x, y], size, light, width: 6 };
+  return { group: [{ group: PICTURES[name].map((p) => ({ ...p, ...(p.fill ? { fill: light } : { line: light }), width: 6 / k })), at: [-12, -12] }], at: [x, y], scale: k };
 }
-const stamp = (light = 15, scale = 1) => ({ group: [{ circle: [0, 0, 52], fill: 0, line: light, width: 6 }, { circle: [0, 0, 41], line: light, width: 2 }, { icon: 'check', at: [0, -8], size: 44, light, width: 6 }, text(w.stamp, 0, 23, 18, { bold: true, align: 'center', light })], at: [0, 0], turn: -14, scale });
-const RAYS = Array.from({ length: 12 }, (_, i) => { const a = (i * Math.PI) / 6 + 0.2, [x, y] = [Math.sin(a), Math.cos(a)]; return { path: [x * 72, y * 72, x * (i % 2 ? 80 : 88), y * (i % 2 ? 80 : 88)], line: 12, width: 4 }; }).filter((ray) => ray.path[2] < 60);
-
+const top = (g, more_ = '') => D.top([w.board, more_].filter(Boolean).join('   '), g.time(g.now()));
 /** The three places at the right, where a swipe up, a tap and a swipe down put a card. */
-function places(hot) {
-  const out = [];
-  [['now', w.now, 'up', 66], ['no', w.no, 'moon', 137], ['later', w.later, 'down', 208]].forEach(([name, label, icon, y]) => {
-    const n = pile(name).filter((c) => !stack.includes(c.id)).length, on = hot === name;
-    if (on) out.push({ box: [388, y - 32, 176, 64], round: 14, line: 9, width: 2 });
-    out.push({ icon, at: [408, y], size: 26, light: on ? 15 : 10 }, text(label, 430, y - (n ? 12 : 0), 22, { light: on || name === 'now' ? 15 : 10, room: 134 }));
-    for (let i = 0; i < Math.min(n, 9); i++) out.push({ box: [431 + i * 13, y + 8, 18, 13], round: 3, fill: 0 }, { box: [431 + i * 13, y + 8, 18, 13], round: 3, fill: 2, line: i === n - 1 ? 15 : 8, width: 1.5 });
-  });
-  return out;
-}
-/** The stack to sort; with `flying` the card that was just put away is on its way. */
-function sortScreen(g, flying) {
-  const open = stack.map((id) => cards.find((c) => c.id === id)), first = open[0], n = cards.filter((c) => c.pile !== 'done').length, shapes = [], due = first && dueText(g, first.due), CARD = [[34, 2], [28, 3], [24, 4]];
+const places = (hot) => [['now', w.now, 'up', 78], ['no', w.no, 'moon', 138], ['later', w.later, 'down', 198]].flatMap(([name, label, icon, y]) => {
+  const on = hot === name, make = on ? D.T : D.quiet;
+  return [{ icon, at: [404, y], size: 24, light: on ? 15 : 4, width: 3 }, make(label, 428, y, 20, { bold: on, room: 104 }), make(pile(name).filter((c) => !stack.includes(c.id)).length, 560, y, 20, { align: 'right' })];
+});
+/** The card to sort; `gone` is the one that was just put away: the place it went to is bright. */
+function sortScreen(g, gone) {
+  const first = cards.find((c) => c.id === stack[0]), n = cards.filter((c) => c.pile !== 'done').length, due = first && dueText(g, first.due);
   if (!first) return boardScreen(g);
-  const roomy = CARD.some(([v, n]) => broken(first.text, v, 172).length <= n && !/-$/m.test(broken(first.text, v, 172).slice(0, -1).join('\n')));      // a long one gets the whole card, without a picture
-  for (let i = Math.min(3, open.length - 1); i > 0; i--) shapes.push({ group: card(300, 158, 7 - i), at: [190 + i * 7, 128 + i * 9], turn: i * 2.2 });
-  shapes.push({ group: card(300, 158, 15, 0, [text(`${n - open.length + 1} / ${n}`, -134, -58, 18, { light: 8 }), ...(due ? [text(due, 134, -58, 18, { align: 'right', light: 11, room: 180 })] : []), ...(roomy ? [picture(first.text, -91, 14, 72), ...words(first.text, -36, 14, 172, CARD)] : words(first.text, -134, 15, 268, [[24, 4], [21, 4], [19, 5]]))]), at: [190, 122] });
-  if (more) shapes.push(text(say(w.more, { n: more }), 40, 20, 18, { light: 9, room: 300 }));
-  shapes.push(...places(flying?.pile));
-  if (flying) { const y = { now: 70, no: 137, later: 202 }[flying.pile]; shapes.push({ group: card(300, 158, 13, 0, [picture(flying.text, 0, 0, 104)]), at: [358, y], turn: { now: -14, no: 6, later: 16 }[flying.pile], scale: 0.42 }); }
-  return { shapes, bottom: w.keysSort, words: say(w.sortWords, { a: n - open.length + 1, b: n, t: first.text }) + (due ? `, ${due}` : '') };
+  const shapes = [...top(g, [`${n - stack.length + 1}/${n}`, more && say(w.more, { n: more })].filter(Boolean).join('   ')), ...task(first.text, 16, 340, [[36, 3], [24, 5], [20, 6]], [due].filter(Boolean)), ...places(gone?.pile)];
+  return { shapes, bottom: w.keysSort, words: say(w.sortWords, { a: n - stack.length + 1, b: n, t: first.text }) + (due ? `, ${due}` : '') };
 }
 /** All cards in three columns: what the app opens on. */
-function boardScreen() {
-  const next = queue()[0];
-  const shapes = [text(w.board, 18, 24, 24, { bold: true }), ...(more ? [text(say(w.more, { n: more }), 150, 25, 18, { light: 9, room: 300 })] : [])], columns = [['now', w.now, 15], ['later', w.later, 10], ['no', w.no, 7]];
-  const most = Math.max(...columns.map(([name]) => pile(name).length)), tall = most < 3, high = tall ? 68 : 46;      // few cards may be large
-  columns.forEach(([name, label, light], i) => {
-    const x = 18 + i * 184, list = pile(name), shown = list.slice(0, 3), more_ = Math.min(2, list.length - shown.length);
-    shapes.push(text(label, x + 4, 62, 20, { light: Math.max(9, light), room: 120 }), text(String(list.length), x + 166, 62, 20, { light: Math.max(9, light), align: 'right', bold: true }), { path: [x, 80, x + 172, 80], line: Math.max(3, light - 4) });
-    shown.forEach((c, k) => { const hot = c === next; shapes.push({ box: [x, 90 + k * (high + 6), 172, high], round: 10, fill: hot ? 1 : 0, line: hot ? 15 : Math.max(4, light - 5) }, picture(c.text, x + 22, 90 + high / 2 + k * (high + 6), tall ? 26 : 20, hot ? 15 : Math.max(8, light - 3)), ...words(c.text, x + 42, 91 + high / 2 + k * (high + 6), 136, [[18, 2]], { bold: false, room: 128, light: hot ? 15 : Math.max(9, light - 2) })); });
-    for (let k = 1; k <= more_; k++) shapes.push({ path: [x + 6 + k * 5, 240 + k * 5, x + 166 - k * 5, 240 + k * 5], line: 8 - k * 2 });   // the edges of the cards below
-    if (!list.length) shapes.push({ box: [x, 90, 172, high], round: 10, line: 3, dash: [5, 7] });
-  });
-  if (pile('done').length) shapes.push({ icon: 'check', at: [520, 24], size: 24 }, text(String(pile('done').length), 538, 24, 22, { bold: true }));
+function boardScreen(g) {
+  const next = queue()[0], did = pile('done').length, columns = [['now', w.now], ['later', w.later], ['no', w.no]];
+  const shapes = [...top(g, [did && `${did} ${w.ends}`, more && say(w.more, { n: more })].filter(Boolean).join(' · ')), ...columns.flatMap(([name, label], i) => {
+    const x = 16 + i * 188, list = pile(name), lit = list.length > 0 && list[0] === next, make = lit ? D.T : D.quiet;
+    return [make(label, x, 64, 20, { bold: lit, room: 130 }), D.quiet(list.length, x + 168, 64, 20, { align: 'right' }), { path: [x, 84, x + 168, 84], line: 1, width: 3 },
+      ...list.slice(0, 3).flatMap((c, k) => words(c.text, x, 116 + k * 54, c === next ? 168 : 176, [[20, 2]], { bold: c === next, room: 180, light: c === next ? 15 : 4 }))];
+  })];
   return { shapes, bottom: [queue().length ? w.keysGo : w.keysFinish, past.length ? w.keysBack : w.keysSortAll, w.keysAdd].filter(Boolean).join('   '), words: columns.map(([name, label]) => `${label}: ${pile(name).map((c) => c.text).join(', ') || '-'}`).join('\n') + (more ? `\n${say(w.more, { n: more })}` : '') };
 }
-/** The small row under the card for now: stamped ones, this one, the ones to come. */
-function row() {
-  const done = pile('done').length, all = done + queue().length, step = Math.min(30, 500 / all), wide = Math.min(20, Math.max(3, step - 4)), from = 288 - ((all - 1) * step) / 2, out = [];
-  for (let i = 0; i < all; i++) { const x = from + i * step; out.push({ box: [x - wide / 2, 233, wide, 14], round: 3, fill: i < done ? 4 : i === done ? 15 : 0, line: i < done ? 10 : i === done ? 15 : 6, width: 1.5 }); }
-  return out;
-}
-/** The one card. part: '' as it is, 'wait' the stamp above it, 'stamp' stamped, 'fly' the stamped card on its way with the next below. */
+/** The one card, in the ring of the day. part: '' as it is, 'wait' while the list is asked to tick it off, 'stamp' just done: then it is `gone`. */
 function nowScreen(g, part = '', gone = null) {
-  const list = queue(), first = part === 'stamp' ? gone : list[0], after = part === 'stamp' ? list[0] : list[1], shapes = [];
-  if (!first) return endScreen(g, gone);
-  if (after) shapes.push({ group: card(456, 172, 5), at: [296, 124], turn: 2.4 });
-  const due = dueText(g, first.due), foot = note || (after ? cut(`${w.next}: ${after.text}`, 20, 284) : w.last);
-  const inside = [...(part && part !== 'fly' ? [] : [text(w.hero, -210, -66, 20, { bold: true, light: 15 })]), ...(due ? [text(due, 210, -66, 19, { align: 'right', light: 10 })] : []), ...words(first.text, -74, -2, 284, [[40, 2], [34, 2], [28, 3], [21, 4], [18, 5]]), text(foot, note ? -74 : 210, 68, 20, { align: note ? 'left' : 'right', light: note ? 13 : 8, room: 284 })];
-  // the stamp comes down on the picture, never on the words
-  if (part === 'stamp') inside.push({ group: [...RAYS, stamp(15, 1.15)], at: [-146, 10] });
-  else inside.push({ circle: [-146, 10, 55], line: 4, width: 2 }, picture(first.text, -146, 10, 74, part === 'wait' ? 4 : 15));
-  if (part === 'wait') inside.push({ group: [stamp(11, 1.3)], at: [-150, -10] });
-  shapes.push({ group: card(464, 180, 15, 0, inside), at: [288, 122] }, ...row());
-  if (part === 'fly' && gone) shapes.push({ group: card(300, 116, 13, 0, [{ group: [stamp(15, 0.85)], at: [-88, 0] }, picture(gone.text, 60, 0, 84)]), at: [482, 46], turn: 17, scale: 0.6 });
+  const list = queue(), first = part === 'stamp' ? gone : list[0], after = part === 'stamp' ? list[0] : list[1], did = pile('done').length, all = did + list.length;
+  if (!first) return endScreen(g);
+  const due = dueText(g, first.due), foot = note || (after ? `${w.next}: ${after.text}` : w.last), lines = part === 'wait' ? [{ text: w.asking, lit: true }] : part === 'stamp' ? [{ text: w.stamp, lit: true }] : [due, note ? { text: note, lit: true } : foot].filter(Boolean);
+  const shapes = [...top(g, `${part === 'stamp' ? did : did + 1}/${all}`), ...D.ring(did / all), part === 'stamp' ? { icon: 'check', at: [108, 138], size: 88, width: 6 } : picture(first.text, 108, 138, 76, part === 'wait' ? 4 : 15), ...task(first.text, 232, 322, [[36, 3], [24, 4], [20, 6]], lines)];
   return { shapes, bottom: part ? w.keysWait : w.keysNow, words: `${part === 'wait' ? w.asking : `${w.hero}: ${first.text}`}\n${part === 'wait' ? first.text : foot}` };
 }
-/** The piles of the last seven days, today at the right. */
+/** How many were done on each of the last seven days, today at the right; five fill a column. */
 function weekRow(g, x) {
-  const week = weekOf(g), out = [];
-  for (let i = 0; i < 7; i++) {
-    const d = g.now(); d.setDate(d.getDate() - 6 + i); const at = dayText(d), n = Math.min(5, (week[`${at} own`] ?? 0) + (week[`${at} list`] ?? 0)), light = i === 6 ? 15 : 8;
-    for (let k = 0; k < n; k++) out.push({ box: [x + i * 34, 217 - k * 7, 22, 4], round: 2, fill: light });
-    if (!n) out.push({ box: [x + i * 34, 219, 22, 2], round: 1, fill: 4 });
-    out.push(text(d.toLocaleDateString(zh ? 'zh-CN' : 'en-GB', { weekday: 'narrow' }), x + i * 34 + 11, 240, 18, { align: 'center', light }));
-  }
-  return out;
+  const week = weekOf(g);
+  return Array.from({ length: 7 }, (_, i) => {
+    const d = g.now(); d.setDate(d.getDate() - 6 + i); const at = dayText(d), n = Math.min(5, (week[`${at} own`] ?? 0) + (week[`${at} list`] ?? 0)), on = i === 6;
+    return [{ path: [x + i * 48, 164, x + i * 48, 204], line: 1, width: 8 }, ...(n ? [{ path: [x + i * 48, 204 - n * 8, x + i * 48, 204], line: on ? 15 : 4, width: 8 }] : []), (on ? D.T : D.quiet)(d.toLocaleDateString(zh ? 'zh-CN' : 'en-GB', { weekday: 'narrow' }), x + i * 48, 230, 20, { align: 'center', bold: on })];
+  }).flat();
 }
-/** The pile of the day. */
-function endScreen(g, flying) {
-  const done = pile('done'), n = done.length, wait = pile('no').length + queue().length, shapes = [];
-  const lie = [[150, 178, -9], [170, 158, 7], [146, 138, -4], [168, 118, 10], [152, 100, -7], [164, 82, 4]], top = Math.min(n, 6);
-  shapes.push({ path: [40, 236, 284, 236], line: 4 });
-  for (let i = 0; i < top; i++) {
-    const c = done[n - top + i], up = flying && i === top - 1, [x, y, t] = lie[i];
-    shapes.push({ group: card(196, 84, 7 + Math.round((i / top) * 8), 0, [...(c.text && i === top - 1 ? [picture(c.text, -62, 0, 48), ...words(c.text, -26, 0, 90, [[18, 2]], { bold: false, room: 80 })] : []), ...(i === top - 1 ? [{ icon: 'check', at: [70, 0], size: 36, width: 5 }] : [])]), at: [x, y - (up ? 40 : 0)], turn: up ? t + 14 : t });
-  }
-  if (!n) shapes.push({ icon: 'sun', at: [160, 134], size: 170, width: 5 });
-  const x = 326, few = !n, lines = [...(wait ? [say(w.rest, { n: wait })] : []), ...(more ? [say(w.more, { n: more })] : [])];
-  if (n) shapes.push(text(String(n), x - 4, 72, 92, { bold: true }), text(w.ends, x + (n > 9 ? 122 : 66), 92, 26, { light: 11, room: n > 9 ? 116 : 172 }), text(n > 1 ? w.endLine : w.endOne, x, 134, 23, { room: 240 }), ...(few ? [] : weekRow(g, x)));
-  else shapes.push(text(w.endNone, x, 100, 38, { bold: true, room: 246, lines: 2 }), text(w.endNoneLine, x, 158, 21, { light: 11, room: 240, lines: 2 }));
-  (few ? lines : [lines.join(', ')]).forEach((l, i) => shapes.push(text(l, x, (n ? 164 : 206) + i * 28, 19, { light: 8, room: 240 })));
-  return { shapes, bottom: [own ? w.keysEndOwn : w.keysEnd, past.length ? w.keysBack : ''].filter(Boolean).join('   '), words: `${n ? `${n} ${w.ends}. ${n > 1 ? w.endLine : w.endOne}` : `${w.endNone}. ${w.endNoneLine}`}\n${lines.join(', ')}` };
+/** What was done today. */
+function endScreen(g) {
+  const n = pile('done').length, wait = pile('no').length + queue().length, lines = [...(wait ? [say(w.rest, { n: wait })] : []), ...(more ? [say(w.more, { n: more })] : [])], line = n > 1 ? w.endLine : w.endOne;
+  const shapes = [...top(g), ...(n ? [...D.ring(1), ...D.middle(n, w.ends), ...D.beside(line, lines, 232, 98), ...weekRow(g, 240)] : D.sign('sun', w.endNone, [w.endNoneLine, ...lines].join(zh ? '' : ' ')))];
+  return { shapes, bottom: [own ? w.keysEndOwn : w.keysEnd, past.length ? w.keysBack : ''].filter(Boolean).join('   '), words: `${n ? `${n} ${w.ends}. ${line}` : `${w.endNone}. ${w.endNoneLine}`}\n${lines.join(', ')}` };
 }
-function helloScreen(g) {
-  const shapes = [], fan = [[-22, 92, 146], [-7, 132, 126], [9, 178, 128]];
-  fan.forEach(([t, x, y], i) => shapes.push({ group: card(118, 152, 6 + i * 4, 0, i < 2 ? [{ path: [-36, -44, 20, -44], line: 5 + i * 2, width: 4 }, { path: [-36, -26, 34, -26], line: 5 + i * 2, width: 4 }] : [{ icon: 'speech', at: [0, -2], size: 66, width: 4 }]), at: [x, y], turn: t }));
-  w.hello.split('\n').forEach((l, i) => shapes.push(text(l, 296, 62 + i * 44, 38, { bold: true, room: 268 })));
-  shapes.push(text(note || w.helloSay, 296, 178, 21, { light: note ? 14 : 10, room: 262, lines: 3 }));
-  return { shapes, bottom: cards.length ? `${w.keysHello}   ${w.keysReturn}` : w.keysHello, words: note || (cards.length ? w.helloSay : w.helloWords) };
-}
-/** A large picture at the left, a line and some words at the right. */
-const plain = (icon, title, line, bottom) => ({ shapes: [{ circle: [140, 128, 88], line: 4 }, { icon, at: [140, 128], size: 108, width: 5 }, text(title, 262, 92, 32, { bold: true, room: 300, lines: 2 }), text(line, 262, 166, 21, { light: 10, room: 296, lines: 3 })], bottom, words: `${title}\n${line}` });
-function waitScreen() {
-  const shapes = [-16, -5, 6, 17].map((t, i) => ({ group: card(150, 104, 4 + i * 3, 0, i === 3 ? [{ icon: 'check', at: [0, 0], size: 52, width: 5 }] : []), at: [236 + i * 34, 112 + Math.abs(i - 1.5) * 5], turn: t }));
-  return { shapes: [...shapes, text(w.wait, 288, 218, 22, { align: 'center', light: 10 })], bottom: '', words: w.wait };
-}
-function put(g, picture) { g.draw({ ...picture, bottom: picture.bottom || undefined, words: inLines(picture.words) }); }
+const helloScreen = (g) => ({ shapes: [...top(g), ...D.sign('speech', w.hello.replace('\n', zh ? '' : ' '), note || w.helloSay)], bottom: cards.length ? `${w.keysHello}   ${w.keysReturn}` : w.keysHello, words: note || (cards.length ? w.helloSay : w.helloWords) });
+const plain = (g, icon, title, line, bottom) => ({ shapes: [...top(g), ...D.sign(icon, title, line)], bottom, words: `${title}\n${line}` });
+const waitScreen = (g) => ({ shapes: [...top(g), ...D.sign('check', w.wait)], bottom: '', words: w.wait });
+function put(g, picture) { shownAt = g.time(g.now()); g.draw({ ...picture, bottom: picture.bottom || undefined, words: inLines(picture.words) }); }
 function draw(g) {
   film++; stamping = false;
-  put(g, { wait: waitScreen, hello: helloScreen, heard: heardScreen, sort: sortScreen, board: boardScreen, now: nowScreen, end: endScreen, clear: () => plain('sun', w.clear, w.clearSay, w.keysClear), trouble: () => plain('cloud', w.trouble, message, w.keysTrouble) }[screen](g));
+  put(g, { wait: waitScreen, hello: helloScreen, heard: heardScreen, sort: sortScreen, board: boardScreen, now: nowScreen, end: endScreen, clear: () => plain(g, 'sun', w.clear, w.clearSay, w.keysClear), trouble: () => plain(g, 'cloud', w.trouble, message, w.keysTrouble) }[screen](g));
 }
 /** A few pictures one after the other, ending with the screen as it is. Any touch or new screen stops them. */
 function play(g, pictures) {
@@ -309,7 +294,7 @@ async function done(g) {
   c.pile = 'done'; cards = [...cards.filter((x) => x !== c), c]; keep(g);
   if (!queue().length) screen = 'end';
   stamping = true;                                                                        // a second tap now hurries the picture, not the next card
-  play(g, [() => nowScreen(g, 'stamp', c), () => (screen === 'end' ? endScreen(g, c) : nowScreen(g, 'fly', c))]);
+  play(g, [() => nowScreen(g, 'stamp', c)]);
 }
 function putOff(g) {
   const list = queue(), c = list[0];
@@ -354,17 +339,11 @@ async function change(g) {
   else { cards.splice(i, 1, ...fresh); heard.splice(at, 1, ...fresh.map((c) => c.id)); at = -1; keep(g); if (!heard.length) settle(); }
   draw(g);
 }
-/** What was just heard, to look over before it is sorted. */
+/** What was just heard, to look over before it is sorted: six lines at once. */
 function heardScreen() {
-  const n = heard.length, from = Math.max(0, Math.min(n - 5, at - 2)), shown = heard.slice(from, from + 5).map((id) => cards.find((c) => c.id === id)), top = 128 - (shown.length - 1) * 23, shapes = [];
-  shown.forEach((c, k) => {
-    const i = from + k, y = top + k * 46, on = i === at;
-    shapes.push({ box: [16, y - 20, 352, 40], round: 9, fill: 0, line: on ? 15 : 4, width: on ? 3 : 2 }, picture(c.text, 40, y, 24, on || at < 0 ? 15 : 9), text(cut(c.text, 21, 290), 64, y + 1, 21, { room: 294, bold: on, light: on || at < 0 ? 15 : 9 }));
-  });
-  if (from + 5 < n) shapes.push({ icon: 'down', at: [192, 248], size: 18, light: 9 });
-  if (from > 0) shapes.push({ icon: 'up', at: [192, 8], size: 18, light: 9 });
-  shapes.push(text(String(n), 472, 74, 92, { bold: true, align: 'center' }), text(n > 1 ? w.heard : w.heardOne, 472, 132, 24, { align: 'center', light: 11 }), text(note || w.wrong, 472, 196, 19, { align: 'center', light: note ? 14 : 9, room: 186, lines: 3 }));
-  return { shapes, bottom: at < 0 ? w.keysHeard : w.keysChange, words: at < 0 ? `${n} ${n > 1 ? w.heard : w.heardOne}\n${note || w.wrong}` : `${at + 1} / ${n}\n${note || shown[at - from].text}` };
+  const n = heard.length, from = Math.max(0, Math.min(n - 6, at - 3)), shown = heard.slice(from, from + 6).map((id) => cards.find((c) => c.id === id)), count = at < 0 ? `${n} ${n > 1 ? w.heard : w.heardOne}` : `${at + 1}/${n}`;
+  const [line] = D.top(`${count}   ${note || w.wrong}`);
+  return { shapes: [note ? { ...line, light: 15 } : line, ...D.choice(shown.map((c) => cut(c.text, 24, 496)), at - from)], bottom: at < 0 ? w.keysHeard : w.keysChange, words: at < 0 ? `${count}\n${note || w.wrong}` : `${at + 1} / ${n}\n${note || shown[at - from].text}` };
 }
 function start(g) { note = ''; screen = queue().length ? 'now' : 'end'; draw(g); }
 
@@ -413,5 +392,9 @@ app({
     if (screen === 'hello') note = note ? '' : w.helloWords;
     return draw(g);
   },
-  tick(g) { return !busy && day && dayText(g.now()) !== day ? look(g) : undefined; },      // a new day: sorted anew
+  tick(g) {
+    if (busy || !day) return undefined;
+    if (dayText(g.now()) !== day) return look(g);                                          // a new day: sorted anew
+    return stamping || g.time(g.now()) === shownAt ? undefined : draw(g);                  // the clock at the top goes on
+  },
 });

@@ -15,7 +15,7 @@ its own screens: your week as columns, a ring that empties, one large number.
 | To | Do this |
 | --- | --- |
 | Open one | Say "open" and its name: "open Time Plan" (打开两小时计划) |
-| See them all | Say "show my apps", swipe to one and tap |
+| See them all | Say "show my apps", swipe to one and tap. With more than seven, they stand in groups (yours, work, your day, friends and fun): tap a group, then an app. The three you used last are in front |
 | Use one without opening it | Say what you did or want to know. See [below](#say-it-without-opening-the-app) |
 | Close it | Double tap. Is an answer or Help in front of it? Then the first double tap brings the app back |
 | Delete your own | Say "delete" and its name, then tap; or use **Delete** on the screen **Apps** |
@@ -53,8 +53,8 @@ that one sentence and no other, and no AI is asked. Apps that an AI wrote do not
 | --- | --- |
 | **Time Plan** | Say "email 20 minutes, then a walk, then write the report". Your next two hours become blocks, with the time left in each. In the plan, a tap does another block first. To take one off, say "skip the walk". |
 | **Work Time** | Counts how long you work on each project today, and shows it as bars. A tap starts and stops. |
-| **My Week** | The next seven days as columns. The busier the day, the higher. A tap shows what is on it. |
-| **Day Board** | Your to-dos, already sorted: what is late or due today lies under Now, the rest under Later. One tap, and you see only the first one. Swipe up to sort them yourself; what you put under Now or Later stays there the next day. No list connected? Say your tasks with "next" between them. |
+| **My Week** | The next seven days as seven bars. The busier the day, the higher. A tap shows what is on it. |
+| **Day Board** | Your to-dos, already sorted: what is late or due today lies under Now, the rest under Later. One tap, and you see only the first one, in a ring that fills with everything you get done. Swipe up to sort them yourself; what you put under Now or Later stays there the next day. No list connected? Say your tasks with "next" between them. |
 | **Focus Tree** | Choose 15, 25, 45 or 60 minutes. A tree grows while you work, also while the app is closed, and joins your forest of the week. |
 | **My Habits** | Up to six small habits. A tap closes today's ring and lights a star, and the next open one comes by itself. A missed day takes nothing away. |
 | **Last Time** | "When did I last do that?" Say "I just watered the plants". It gives no medical advice. |
@@ -66,8 +66,8 @@ that one sentence and no other, and no AI is asked. Apps that an AI wrote do not
 | App | What it does |
 | --- | --- |
 | **Speaking Time** | Who has talked how long. You swipe to whoever speaks: it knows no voices. |
-| **Next Meeting** | Your next twelve hours as a clock face, and how long until the next meeting. For ten minutes after a meeting, a tap adds a line about it, also when the next one is running. You see it before the next meeting with that name. Once opened, it leaves today's next meeting on the first screen of the glasses. |
-| **Meeting Pilot** | A small plane flies round a ring that shows the time left. Without a meeting in your calendar you set the time: up is longer, down is shorter. Tick off your points with a tap, and see how long each took. |
+| **Next Meeting** | The next meeting, in a ring that runs down with the minutes until it begins. For ten minutes after a meeting, a tap adds a line about it, also when the next one is running. You see it before the next meeting with that name. Once opened, it leaves today's next meeting on the first screen of the glasses. |
+| **Meeting Pilot** | A ring shows the time left. Without a meeting in your calendar you set the time: up is longer, down is shorter. Tick off your points with a tap, and see how long each took. |
 
 **With other people**
 

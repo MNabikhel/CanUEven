@@ -589,7 +589,7 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
       if (!await seal(s)) await Promise.race([begin(s), sleep(2500)]);
       if (!s.sealed && !s.problem && store.toldAside(app)) s.problem = { text: s.words.setAside, soft: true };
       draw(s);
-      return { app: { id: app, name: about.name }, view: await answer(s) };
+      return { app: { id: app, name: about.name, about: about.about }, view: await answer(s) };
     },
     /** The newest screen: at once when the page has not seen it (n), or else as soon as there is one. */
     async look(id, n, ctx, cancel = null) {

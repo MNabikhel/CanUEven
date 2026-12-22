@@ -186,7 +186,9 @@ test('a computer that is behind gets phrases together, and when it is far behind
 test('with several languages in use, phrases with a pause between them never go out as one; what is given up is said', () => {
   const p = makePhrases({ apart: true }); p.add(sound(1000, ROOM));
   const say = (n) => { for (let i = 0; i < n; i++) { p.add(sound(3000, VOICE)); p.add(sound(1000, ROOM)); } };
-  say(5); const ids = []; for (let x; (x = p.next());) { assert.ok(x.done && seconds(x) < 4.5, `${seconds(x)} s`); ids.push(x.id); } assert.equal(ids.length, 5); assert.equal(new Set(ids).size, 5); assert.equal(p.lost, false);
+  say(3); const ids = []; for (let x; (x = p.next());) { assert.ok(x.done && seconds(x) < 4.5, `${seconds(x)} s`); ids.push(x.id); } assert.equal(ids.length, 3); assert.equal(new Set(ids).size, 3); assert.equal(p.lost, false);
+  // far behind, they go out together: one at a time would never catch up, and words would be given up
+  say(6); assert.ok(seconds(p.next()) > 19, 'catches up'); for (let x; (x = p.next());) assert.ok(seconds(x) < 4.5, 'apart again'); assert.equal(p.lost, false);
   say(40); assert.equal(p.lost, true); let left = 0; for (let x; (x = p.next());) left += seconds(x); assert.ok(left <= MOST_WAITING / 1000 && left > 50, `${left} s kept`);
   // one person who talks on and on is cut where they do not pause: those parts belong together
   p.add(sound(20000, VOICE)); p.finish(); assert.ok(seconds(p.next()) > 15); assert.equal(p.next(), null);
@@ -331,7 +333,7 @@ test('an answer that comes after closing changes nothing, and closing forgets ev
 });
 test('a timer that rings takes the display: the microphone goes off, and captions say so when they come back', async () => {
   const g = setUp(); g.tools.take({ kind: 'timer', do: 'start', seconds: 10, label: '', lang: 'en' }); await g.begin();
-  await g.hear(11000, ROOM); assert.match(g.screen, /Time's up!/); assert.ok(!g.micOn);
+  await g.hear(11000, ROOM); assert.match(g.screen, /Time's up/); assert.ok(!g.micOn);
   g.tools.tap(); assert.match(g.screen, /^Microphone off\nA timer rang/); g.tools.tap(); await settle(); assert.ok(g.micOn); assert.match(g.screen, ON);
 });
 test('a slow computer gets fewer early looks and still every phrase', async () => {
