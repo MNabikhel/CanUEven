@@ -40,27 +40,30 @@ function enRequest(whole) {
   const s = bare(whole).replace(/’/g, "'");
   if (PLACE.test(s)) return { where: true };
   const stepwise = BY_STEP.test(s), plain = tidy(s.replace(BY_STEP, ' '));
-  const through = plain.match(/^(?:walk|talk|guide|take|lead|coach|run|bring) (?:me|us) (?:through|thru)\s+(.+)$/i);
+  const through = plain.match(/^(?:walk|talk|guide|take|lead|coach|run|bring|step) (?:me|us) (?:through|thru)\s+(.+)$/i);
   const goes = plain.match(/^(?:go|run|step|work) (?:through|thru)\s+(.+)$/i), starts = plain.match(new RegExp(`^(?:start|begin|do|open|show(?: me)?|give me|read(?: me)?|follow) ((?:my|our|the) .*\\b${NOUN})$`, 'i'));
   const on = plain.match(/^(?:continue|resume|(?:go|carry) on)(?: with)?\s+((?:my|our|the) .+)$/i) ?? plain.match(/^(?:go )?back to ((?:my|our) .+)$/i);
   let what = through?.[1] ?? (goes && (stepwise || /^(?:my|our)\b/i.test(goes[1])) ? goes[1] : '') ?? '';
   what ||= starts?.[1] || on?.[1] || '';
   if (!what && stepwise) what = stepsRequest(whole)?.topic ?? plain.match(/^(?:(?:show|tell|give|read)(?: me)?\s+)?((?:my|our)\s+.+)$/i)?.[1] ?? '';
+  // "Coffee machine cleaning, step by step": only the thing is named
+  if (!what && stepwise && !/^(?:how|what|why|when|where|who|which|is|are|can|could|does|do|did|should|explain|tell|show|give)\b/i.test(plain) && plain.split(' ').length <= 6) what = plain;
+  what = what.replace(/\s+with (?:me|us)$/i, '');
   if (!what || /^(?:it|this|that|them|these|those)$/i.test(what)) return null;
   const from = what.match(SOURCE), topic = tidy((from?.[1] ?? what).replace(LEAD, ''));
   return topic ? { topic, own: OWN.test(what), ...(from ? { source: tidy(from[2]) } : {}), whole: what, ...(on ? { goOn: true } : {}) } : null;
 }
 function zhRequest(whole) {
-  const { s } = bareZh(whole);
+  const s = simplified(bareZh(whole).s);                       // one character for one: 帶我 is 带我
   if (PLACE_ZH.test(s)) return { where: true };
   const stepwise = ZH_STEPWISE.test(s), plain = tidy(s.replace(ZH_STEPWISE, ' ').replace(/\s+/g, ''));
   const NAMED = '(?:检查清单|检查表|清单|流程|步骤|规程|操作说明|说明书|说明|手册)', on = /^(?:继续|接着|回到)/u.test(plain);
   const led = plain.match(/^(?:带着?|教教?|陪着?|领着?|引导|指导)(?:我|我们|咱们)(.+)$/u), named = plain.match(new RegExp(`^(?:开始|打开|继续|接着|回到|过一遍|走一遍|照着?|按照?|根据|念|读)(.+?${NAMED})(?:来|做|走|念给我听)?$`, 'u'));
-  let what = led && (stepwise || new RegExp(`${NAMED}$`, 'u').test(plain)) ? led[1] : named ? named[1] : stepwise ? plain : '';
+  let what = led && (stepwise || new RegExp(`${NAMED}$`, 'u').test(plain) || /^(?:走|过)一遍/u.test(led[1])) ? led[1] : named ? named[1] : stepwise ? plain : '';
   what = what.replace(/(?:教教?我|带着?我|给我听|来做|一遍)$/u, '');
   if (!what) return null;
   const from = what.match(/^(?:按照?|照着?|根据|用)?(?:我|我们)的?(文件|资料|文档|笔记|手册)(?:里面?|中|上)?的?(.+)$/u);
-  const topic = (from?.[2] ?? what).replace(/^(?:去|来|怎么样?|如何|怎样|做|完成|进行|过|走|按照?|照着?|(?:我|我们)的?)+/u, '');
+  const topic = (from?.[2] ?? what).replace(/^(?:(?:走|过)一遍|[帮幫]|照顾|照顧|照料|看(?!门)|办理?(?!公)|去|来|怎么样?|如何|怎样|做|完成|进行|过|走|按照?|照着?|(?:我|我们)的?)+/u, '');
   return topic ? { topic, own: /^(?:做|过|走|按照?|照着?)?(?:我|我们)的/u.test(what) && new RegExp(NAMED, 'u').test(what), ...(from ? { source: from[1] } : {}), whole: what, zh: true, ...(on ? { goOn: true } : {}) } : null;
 }
 
@@ -68,7 +71,7 @@ function zhRequest(whole) {
 const set = (s) => new Set(s.split(' '));
 /** Said around the thing itself: they find no paper. */
 const EMPTY = set('the a an my our your of for to and on in at up it all this that how do i we with from before after every');
-const GENERAL = new Set(wordsOf('checklist list check procedure instructions routine steps step guide manual protocol process paper document file notes note way whole thing make making do doing use using follow following perform performing complete completing carry carrying run running go going daily new copy final version'));
+const GENERAL = new Set(wordsOf('checklist list check procedure instructions routine steps step guide manual protocol process paper document file notes note way whole thing make making do doing use using follow following perform performing complete completing carry carrying run running go going treat treating handle handling deal dealing recipe story daily new copy final version'));
 const SAME = Object.fromEntries([['closing', 'shutting', 'close', 'shut', 'locking'], ['shop', 'store'], ['tyre', 'tire'], ['cleaning', 'washing'], ['fridge', 'refrigerator'], ['bin', 'trash', 'rubbish', 'garbage']].flatMap((g) => { const all = [...new Set(g.flatMap(wordsOf))]; return all.map((w) => [w, all]); }));
 const labelWords = (s) => new Set(wordsOf(s.replace(/\.\w{1,8}$/, '').replace(/[_\-.]+/g, ' ').replace(/(\p{Ll})(\p{Lu})/gu, '$1 $2')));
 const telling = (topic) => [...new Set(wordsOf(topic))].filter((w) => !EMPTY.has(w) && !GENERAL.has(w));
@@ -77,7 +80,8 @@ const has = (words, w) => words.has(w) || (SAME[w] ?? []).some((o) => words.has(
 function fitsEn(want, label, around) {
   if (!want.length) return 0;
   if (want.every((w) => has(label, w))) return 3;
-  return has(label, want[0]) && want.every((w) => has(label, w) || has(around, w)) ? 2 : 0;
+  const named = want.filter((w) => has(label, w)).length;                  // "a card payment" is the paper "Card refund"
+  return (has(label, want[0]) && want.every((w) => has(label, w) || has(around, w))) || (named >= 2 && named >= want.length - 1) ? 2 : 0;
 }
 const ZH_GENERAL = /检查清单|检查表|检查|清单|流程|步骤|规程|操作|说明书?|手册|方法|指南|工作|程序|怎么|如何|每天|每日|日常|[的了吧着]/gu, ZH_SAME = [[/关店|关门|闭店|收店|收铺|關店/gu, '打烊'], [/开门营业|开铺|开门/gu, '开店'], [/清理|打扫/gu, '清洁'], [/清洗/gu, '清洁']];
 const han = (s) => { let t = simplified(inSimplified(s)).toLowerCase().replace(/\.\w{1,8}$/, '').replace(/[\s\p{P}\p{S}]+/gu, ''); for (const [from, to] of ZH_SAME) t = t.replace(from, to); return t; };
@@ -86,6 +90,8 @@ const core = (s) => han(s).replace(ZH_GENERAL, '');
 const inLabel = (want, label) => want.length > 1 && [...want].every((c, i, all) => label.includes(`${all[i - 1] ?? '\n'}${c}`) || label.includes(`${c}${all[i + 1] ?? '\n'}`));
 
 const PAPERS = /^(?:papers?|documents?|files?|paperwork|文件|资料|文档)$/i, NOTES = /^(?:notes?|笔记)$/i;
+/** 锁画室 is the paper 画室锁门: what is done, then what it is done to, both in the name. */
+const doneTo = (need, label) => /^[锁关开]/u.test(need) && label.includes(need[0]) && inLabel(need.slice(1), label);
 /** All texts it could be: [{ key, kind, id, name, text, title, note }]. A text that cannot be read is left out. */
 function texts(ctx) {
   const out = [];
@@ -114,7 +120,7 @@ export function candidates(want, all) {
     const words = zh ? null : new Set(wordsOf(text.slice(0, 200000)));
     const say = (rank, extra, from, to, open) => rank && out.push({ source, from, to, rank, extra, open });
     const extras = (label) => (zh ? Math.max(0, core(label).length - need.length) : [...labelWords(label)].filter((w) => !EMPTY.has(w) && !GENERAL.has(w) && !/^\d/.test(w) && !need.some((n) => has(new Set([w]), n))).length);
-    const wholeRank = zh ? (inLabel(need, wholeZh) ? 3 : 0) : fitsEn(need, whole, words);
+    const wholeRank = zh ? (inLabel(need, wholeZh) ? 3 : doneTo(need, wholeZh) ? 2 : 0) : fitsEn(need, whole, words);
     say(wholeRank, Math.min(...names.map(extras).concat(source.name && source.title ? [extras(names[1])] : [])), 0, text.length, false);
     if (source.kind === 'note') continue;
     for (const [i, s] of sectionsOf(text).entries()) {
@@ -276,6 +282,7 @@ export function aroundStep(ctx, key, at) {
 export async function saidThere(ctx, key, question) {
   const place = places.get(String(key));
   if (place?.kind !== 'paper' || !again(ctx, String(key))) return null;
-  const found = await placesIn(ctx, question, place.id);
+  // the sentence with the short lines it stands among: "Set the alarm. The code is 4471."
+  const found = (await placesIn(ctx, question, place.id)).map((f) => (f.text.length <= 330 ? { ...f, key: f.text } : f));
   return found.length ? found : null;
 }

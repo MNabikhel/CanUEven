@@ -137,7 +137,7 @@ export default {
         const down = more ? t.rest : offers() ? fill(t.timed, { t: long(step().seconds) }) : it.at === many && !it.writing && !it.broken ? t.finish : t.next;
         const keys = [t.ask, ...(it.at > first() ? [t.upBack] : []), down].join('   ');
         // the step itself comes first: a long one takes the room of the hints
-        const wrapped = (most) => step().text.split('\n').flatMap((l) => wrap(l, LINE_WIDTH, LINES)).slice(0, most), tall = wrapped(LINES).length, hints = [...(it.at === 1 && first() === 1 && !it.walk ? [t.caution] : []), ...timerLines()];
+        const wrapped = (most) => String(step().text ?? '').split('\n').flatMap((l) => wrap(l, LINE_WIDTH, LINES)).slice(0, most), tall = wrapped(LINES).length, hints = [...(it.at === 1 && first() === 1 && !it.walk ? [t.caution] : []), ...timerLines()];
         while (hints.length && tall > LINES - 2 - hints.length - (it.mark ? 1 : 0)) hints.shift();
         const foot = [...(it.mark ? [it.mark] : []), ...hints, keys];
         const text = it.walk ? wrapped(LINES - 1 - foot.length) : wrap(step().text, LINE_WIDTH, LINES - 1 - foot.length);

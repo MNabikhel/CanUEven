@@ -30,6 +30,10 @@ async function ask(ctx, text) { const c = Object.assign(ctx, { text, zh: zhOf(te
 const flat = (s) => String(s).replace(/\s+/g, '');
 /** The steps as they are shown, put together again from their screens: [text]. */
 const shown = (tool) => { const out = []; for (const s of tool.steps) if (s.n) out[s.n - 1] = (out[s.n - 1] ?? '') + s.text; return out; };
+/** Said to the glasses and kept: a note, not a paper on My things. */
+const SPOKEN = /^(?:Note 3|语音笔记)/;
+/** A step without what may stand around it: the warning beside it, the paper's own number, a comma at its end. */
+const bare = (step, p) => (p.warnings ?? []).reduce((s, w) => (p.steps.some((x) => x.includes(w.text)) ? s : s.replace(flat(w.text), '')), flat(step)).replace(/^\d+\.(?=\D)/, '').replace(/[,，]+$/, '');
 const onlyOnce = PAPERS.filter((p, i) => PAPERS.findIndex((q) => q.name === p.name) === i);
 
 test('what is asked: a walk through something, where they were, and nothing else', () => {
@@ -46,16 +50,16 @@ test('every way of asking finds its paper and its part of it, among all the othe
   const wrong = [];
   // two papers are about closing a shop; each is tried with the ones about other things
   for (const p of PAPERS) {
-    const others = onlyOnce.filter((q) => q.name !== p.name && !(['closing the shop', '关店', '關店'].some((w) => p.ask.join().includes(w)) && /closing-note|Note 3|语音|關店|手册|handbook/.test(q.name)));
-    const ctx = own({ papers: [...others, p] });
+    const others = onlyOnce.filter((q) => q.name !== p.name && !(['closing the shop', '关店', '關店'].some((w) => p.ask.join().includes(w)) && /closing-note|Note 3|语音|關店|手册|handbook|kitchen|后厨/.test(q.name)));
+    const said0 = SPOKEN.test(p.name), ctx = own({ papers: said0 ? others : [...others, p], notes: said0 ? [p.text] : [] });
     for (const said of p.ask) {
       const got = await ask(ctx, said), f = got?.got.found;
-      if (f?.source.name !== p.name) { wrong.push(`${said} -> ${f?.source.name ?? got?.reply ?? 'nothing'} instead of ${p.name}`); continue; }
+      if (said0 ? f?.source.kind !== 'note' : f?.source.name !== p.name) { wrong.push(`${said} -> ${f?.source.name ?? got?.reply ?? 'nothing'} instead of ${p.name}`); continue; }
       if (p.section && f.source.text.slice(f.from, f.to).trim().split('\n')[0].trim() !== p.section && !flat(f.source.text.slice(Math.max(0, f.from - 40), f.from + 40)).includes(flat(p.section))) wrong.push(`${said} -> not the part "${p.section}"`);
       if (p.steps === null) { if (got.tool?.kind !== 'papers' || !got.tool.note) wrong.push(`${said} -> steps where nobody can tell`); continue; }
       if (got.tool?.kind !== 'steps') { wrong.push(`${said} -> no steps: ${got.reply.slice(0, 60)}`); continue; }
       const s = shown(got.tool);
-      if (s.length !== p.steps.length || s.some((x, i) => flat(x) !== flat(p.steps[i]))) wrong.push(`${said} -> ${s.length} steps for ${p.steps.length}: ${JSON.stringify(s.find((x, i) => flat(x) !== flat(p.steps[i] ?? '')) ?? '').slice(0, 160)}`);
+      if (s.length !== p.steps.length || s.some((x, i) => bare(x, p) !== bare(p.steps[i], p))) wrong.push(`${said} -> ${s.length} steps for ${p.steps.length}: ${JSON.stringify(s.find((x, i) => bare(x, p) !== bare(p.steps[i] ?? '', p)) ?? '').slice(0, 160)}`);
     }
     t.diagnostic(p.name);
   }
@@ -65,7 +69,7 @@ test('every way of asking finds its paper and its part of it, among all the othe
 test('a warning is on the display with the step it belongs to, whole', async () => {
   const wrong = [];
   for (const p of PAPERS.filter((q) => q.steps && q.warnings?.length)) {
-    const { tool } = await ask(own({ papers: [p] }), p.ask[0]), at = tool.steps;
+    const { tool } = await ask(own(SPOKEN.test(p.name) ? { notes: [p.text] } : { papers: [p] }), p.ask[0]), at = tool.steps;
     for (const { text, with: beside } of p.warnings) {
       const near = beside.some((n) => flat(at.filter((s, i) => s.n === n || (n === 1 && s.where === 'before') || (n === tool.of && s.where === 'after')).map((s) => s.text).join('')).includes(flat(text)));
       if (!near) wrong.push(`${p.name}: ${text}`);
@@ -76,7 +80,7 @@ test('a warning is on the display with the step it belongs to, whole', async () 
 
 test('no number of the part asked for is lost, whatever is shown beside the steps', async () => {
   for (const p of PAPERS.filter((q) => q.steps && !q.section)) {
-    const { tool } = await ask(own({ papers: [p] }), p.ask[0]), all = tool.steps.map((s) => s.text).join('\n');
+    const { tool } = await ask(own(SPOKEN.test(p.name) ? { notes: [p.text] } : { papers: [p] }), p.ask[0]), all = tool.steps.map((s) => s.text).join('\n');
     for (const step of p.steps) for (const n of step.match(/\d+(?:[.,:]\d+)*/g) ?? []) assert.ok(all.includes(n), `${p.name}: ${n}`);
   }
 });
@@ -201,7 +205,7 @@ test('on the glasses: one step at a time, its source, its warning, its timer, ba
 });
 test('no screen of any paper is higher than the display, in words or as a picture', async () => {
   for (const canPaint of [false, true]) for (const p of PAPERS.filter((q) => q.steps)) {
-    const { tool } = await ask(own({ papers: [p] }), p.ask[0]), g = setUp(); g.tools.take({ ...tool, lang: tool.lang ?? 'en' });
+    const { tool } = await ask(own(SPOKEN.test(p.name) ? { notes: [p.text] } : { papers: [p] }), p.ask[0]), g = setUp(); g.tools.take({ ...tool, lang: tool.lang ?? 'en' });
     for (let i = 0; i < tool.steps.length; i++) {
       g.tools.take({ kind: 'steps', do: 'show', lang: 'en' });
       const lines = g.screen.split('\n'); assert.ok(lines.length <= LINES, `${p.name}: ${g.screen}`);

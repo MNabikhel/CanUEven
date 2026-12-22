@@ -35,7 +35,7 @@ export function listScene({ title, count, before, chosen, after, more, mark, key
 
 const SIDE = 96, BESIDE = 120, WIDE = 448;
 /** One step: its number large, its words large where they fit, a dot for each step. null: too long for this, show the words. */
-export function stepScene({ at, of, title, step, foot, words }) {
+export function stepScene({ at, of, title, step = '', foot, words }) {
   const room = EDGE + LINE - 40 - foot.length * LINE, lines = step.split('\n').flatMap((l) => wrapDots(l, WIDE - 8, 99)), high = Math.min(144, room);
   if (lines.length * LINE > room) return null;
   const [size, most] = sizeFor(step, WIDE - 12, [[36, 2], [30, 3], [26, 4]]), tall = size && !step.includes('\n') && size * 1.22 * most <= high;
