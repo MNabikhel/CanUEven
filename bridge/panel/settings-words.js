@@ -26,7 +26,7 @@ export const ZH = {
   // a cloud service
   'A key is a long password for programs, from your account there. A ChatGPT or Claude subscription is not a key.': '密钥是给程序用的长密码，在你那边的账户里创建。ChatGPT 或 Claude 的订阅不是密钥。', 'It is saved on this computer only and is never shown again.': '它只保存在这台电脑上，以后不会再显示。', 'Create a key': '创建密钥',
   'To save, add your key and tick the box.': '要保存，请填写密钥并勾选。', 'To save, add your key.': '要保存，请填写密钥。', 'To save, tick the box.': '要保存，请勾选。',
-  'Check the key': '检查密钥', 'Remove this key': '移除这个密钥', 'Paste the token here': '把令牌粘贴到这里',
+  'Check the key': '检查密钥', 'Really remove it?': '真的移除？', 'Remove this key': '移除这个密钥', 'Paste the token here': '把令牌粘贴到这里',
   "The model's name": '模型的名称', "The model's name, as the service writes it": '模型的名称，照服务网站上的写法',
   'The usual one': '常用的那个', 'Another model: type its name': '别的模型：输入它的名称',
   'Check the key to choose from the models it can use. Until then the usual one is used.': '检查密钥后，可以从它能用的模型里选择。在那之前使用常用的那个。',
@@ -358,7 +358,7 @@ Object.assign(ZH, {
   'Let the glasses look at your calendar, to-dos and notes.': '让眼镜可以查看你的日历、待办和笔记。', 'The service, your phone and the AI': '服务、手机和 AI',
   'What you give the glasses. It stays on this computer.': '你给眼镜的内容，只留在这台电脑上。', 'What you ask it to remember is kept in a file on this computer.': '你让它记住的内容保存在这台电脑的一个文件里。',
   'I understand. Switch notes on.': '我明白，开启记事。', 'Write a talk': '写讲稿', 'A text to read on the glasses': '要在眼镜上读的文字',
-  'Delete this set of cards?': '删除这组卡片？', 'Delete all cards?': '删除所有卡片？', 'Remove all of them?': '全部移除吗？',
+  'Lose what you typed?': '丢掉刚输入的内容？', 'Lose your other change?': '丢掉另一处的修改？', 'Delete this set of cards?': '删除这组卡片？', 'Delete all cards?': '删除所有卡片？', 'Remove all of them?': '全部移除吗？',
 });
 // short ones, which would also fit the beginning or the end of a longer line: after all the others
 Object.assign(FORMS, { 'Version {v}': '版本 {v}', '{n} off': '关闭了 {n} 项', 'Show all {n}': '显示全部 {n} 个' });

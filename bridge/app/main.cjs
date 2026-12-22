@@ -105,12 +105,12 @@ function createWindow() {
     });
     if (choice === 1) e.preventDefault();
   });
-  // Settings has a change that is not saved (panel.js): the window would otherwise stay as it is and not say why.
+  // Something on the screen is not saved (panel.js, panel/): the window would otherwise stay as it is and not say why.
   // While CanUEven stops, or has stopped, nothing can be saved any more: then it goes on without asking.
   win.webContents.on('will-prevent-unload', (e) => {
     if (quitting || !bridge || process.env.G2_NO_CONFIRM === '1' || dialog.showMessageBoxSync(win, {
       type: 'question', buttons: ['Leave without saving', 'Go back'], defaultId: 1, cancelId: 1,
-      message: 'Settings has a change that is not saved.', detail: 'Go back and press Save to keep it.',
+      message: 'Something you changed or wrote is not saved.', detail: 'Go back to save it.',
     }) === 0) e.preventDefault();
   });
   win.on('closed', () => { win = null; });

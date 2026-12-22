@@ -2,7 +2,7 @@
 // search it, change it, delete it. Everything is put on the page as text, never as HTML.
 import { dayOf } from '../glasses/kept.js';
 import { pageLanguage } from '../glasses/language.js';
-import { make, chevron } from './rows.js';
+import { make, chevron, askBeforeLeaving } from './rows.js';
 
 export default {
   id: 'kept',
@@ -32,6 +32,8 @@ export default {
       make('details', { className: 'short' }, make('summary', {}, make('span', { textContent: 'Where is it kept?' }), chevron()), where));
 
     const tell = (text, bad = false) => { note.hidden = !text; note.textContent = text; note.className = bad ? 'note bad' : 'note good'; if (text) say(text); };
+    /** A change to kept words that Save has not taken. */
+    const changedWords = () => { const item = kept?.items.find((i) => i.id === editing); return Boolean(item) && draft !== item.text; };
     /** One thing at a time; then the list as the computer has it. */
     async function act(route, body, done = '') {
       if (busy) return false;
@@ -81,8 +83,16 @@ export default {
         li.querySelector('.detail').textContent = "Delete it for good? It can't be brought back.";
         buttons.append(button('Delete', async () => { if (await act('kept-delete', { id: item.id }, 'Deleted.')) search.focus(); }, `Delete for good: ${short}`), named(button('Keep it', () => { asking = ''; draw(); focusOn(item.id, 'delete'); }), 'keep'));
       } else {
-        buttons.append(named(button('Change', () => { editing = item.id; draft = item.text; asking = ''; draw(); focusOn(item.id, 'field'); }, `Change: ${short}`), 'change'),
-          named(button('Delete', () => { asking = item.id; editing = ''; draw(); focusOn(item.id, 'keep'); }, `Delete: ${short}`), 'delete'));
+        const go = () => { editing = item.id; draft = item.text; asking = ''; draw(); focusOn(item.id, 'field'); };
+        const change = button('Change', () => {
+          if (!changedWords()) return go();
+          // another one's change would be lost: asked where the buttons were
+          const before = [...buttons.childNodes], stay = button('Keep it', () => { buttons.replaceChildren(...before); change.focus(); });
+          buttons.replaceChildren(make('span', { textContent: 'Lose your other change?' }), button('Throw it away', (e) => { if (e?.detail > 1) return; go(); }), stay);
+          stay.focus(); say('Lose your other change?');
+        }, `Change: ${short}`);
+        buttons.append(named(change, 'change'),
+          named(button('Delete', () => { asking = item.id; draw(); focusOn(item.id, 'keep'); }, `Delete: ${short}`), 'delete'));
       }
       li.append(buttons);
       return li;
@@ -103,9 +113,9 @@ export default {
       all.hidden = !items.length;
       if (asking === 'all') {
         const keep = button('Keep them', () => { asking = ''; draw(); all.querySelector('button').focus(); });
-        all.replaceChildren(make('span', { textContent: items.length === 1 ? 'Delete 1 thing for good?' : `Delete ${items.length} things for good?` }), button('Delete everything', async () => { find = search.value = ''; if (await act('kept-delete-all', {}, 'Everything is deleted.')) tick.focus(); }), keep);
+        all.replaceChildren(make('span', { textContent: items.length === 1 ? 'Delete 1 thing for good?' : `Delete ${items.length} things for good?` }), button('Delete everything', async () => { find = search.value = ''; if (await act('kept-delete-all', {}, 'Everything is deleted.')) { editing = ''; tick.focus(); } }), keep);
         keep.focus();
-      } else all.replaceChildren(button(`Delete everything (${items.length})`, () => { asking = 'all'; editing = ''; draw(); }));
+      } else all.replaceChildren(button(`Delete everything (${items.length})`, () => { asking = 'all'; draw(); }));
       where.replaceChildren(...(kept ? ['In one plain file on this computer:', ' ', make('span', { textContent: kept.file, translate: false })] : []));
       count(!kept ? '' : kept.on ? items.length || '' : items.length ? `${items.length}, switched off` : 'Off');
     }
@@ -114,6 +124,7 @@ export default {
     safe.addEventListener('change', () => act('kept-switch', { encryptedOnly: safe.checked }, safe.checked ? 'What is kept is shown only over an encrypted connection.' : 'What is kept is shown over any connection.'));
     addButton.addEventListener('click', async () => { if (await act('kept-save', { text: fresh.value }, 'Kept.')) fresh.value = ''; fresh.focus(); });
     search.addEventListener('input', () => { find = search.value; draw(); });
+    askBeforeLeaving(() => Boolean(fresh.value.trim()) || changedWords());
     shown(() => { asking = ''; if (!editing) { tell(''); load(); } });
   },
 };

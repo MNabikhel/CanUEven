@@ -1,6 +1,6 @@
 // Papers, on the screen My things: add files or paste text, try a question, read what was
 // taken out of a file, delete.
-import { make as el, dateOf, press } from './rows.js';
+import { make as el, dateOf, press, askBeforeLeaving } from './rows.js';
 const KIND = { pdf: 'PDF', word: 'Word', markdown: 'Markdown', text: 'Text', pasted: 'Pasted text', damaged: 'Damaged: cannot be searched' };
 const TYPES = '.pdf,.docx,.txt,.md,.markdown,.text,.doc';
 
@@ -72,6 +72,8 @@ export default {
       catch (e) { note(e.message, 'bad'); }
       setBusy(false);
     };
+
+    askBeforeLeaving(() => Boolean(name.value.trim() || words.value.trim()));
 
     // ---- trying a question ----
     const q = el('input', { type: 'text', placeholder: 'How long is the notice period?', autocomplete: 'off', maxLength: 600 }), ask = press('Find it'), answer = el('div', {});

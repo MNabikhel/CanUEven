@@ -1160,9 +1160,19 @@ $('cloud-model').addEventListener('change', () => {
   $('model-name-part').hidden = $('cloud-model').value !== OTHER;
   if (!$('model-name-part').hidden) $('model-name').focus();
 });
-for (const r of form.elements.provider) r.addEventListener('change', () => { drawProviderPart(); drawLm(); });
-$('key-remove').addEventListener('click', async () => {
+for (const r of form.elements.provider) r.addEventListener('change', () => { askToRemove(); drawProviderPart(); drawLm(); });
+let removeAsked = '', removeTimer;                             // whose key waits for a second press: it cannot be brought back
+function askToRemove(p = '') {
+  clearTimeout(removeTimer);
+  removeAsked = p;
+  $('key-remove').textContent = p ? 'Really remove it?' : 'Remove this key';
+  if (p) removeTimer = setTimeout(askToRemove, 5000);
+}
+$('key-remove').addEventListener('click', async (e) => {
   const p = chosen(), { keysAt } = SERVICES[p];
+  if (e?.detail > 1) return;                                   // the second click of a double click is no yes
+  if (removeAsked !== p) { askToRemove(p); return; }
+  askToRemove();
   $('key-remove').disabled = true;
   try {
     const { keys } = await post('settings', { removeKey: p });

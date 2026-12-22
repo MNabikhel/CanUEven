@@ -1,7 +1,7 @@
 // My things: the talks (points or a script to speak from), and any text sent to the glasses as pages.
 import { pointLines, readPoint, countSpoken } from '../glasses/stage-follow.js';
 import { pixelsOf } from '../glasses/text.js';
-import { make as el, press } from './rows.js';
+import { make as el, press, askBeforeLeaving } from './rows.js';
 
 const button = (textContent, onclick, label = '') => press(textContent, onclick, false, label);
 let fields = 0;
@@ -125,6 +125,7 @@ export const talks = {
     text.addEventListener('input', draw);
     box.append(el('p', { textContent: 'Your points or your script move along as you talk. Say "open my talk" to the glasses.' }), list, note.p, done.p, write, form);
     fill();
+    askBeforeLeaving(() => written() !== before && Boolean(editing || title.value.trim() || text.value.trim()));
     page.shown(load);
   },
 };
