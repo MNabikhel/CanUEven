@@ -342,6 +342,7 @@ export default {
         }
         else if (screen === 'text') at = between(at + 1, text.pages.length - 1);
       },
+      listens: () => (screen === 'start' && choices[at][0] !== 'silent') || (screen === 'pause' && choices[at][0] === 'mic'),
       up() { this.move(-1); },
       down() { this.move(1); },
       move(by) {

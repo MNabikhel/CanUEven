@@ -289,3 +289,202 @@ test('glasses: a hold in the middle of a turn that a tap began does not end it',
   }) });
   assert.deepEqual(mic(r), [true]);
 });
+
+// ---- a tap that was meant for the screen before ----
+const STEPS = { kind: 'steps', do: 'start', title: 'Pancakes', need: [], steps: [{ text: 'Mix flour and milk.', seconds: 0 }, { text: 'Turn it over.', seconds: 0 }], lang: 'en' };
+const WHY = { kind: 'steps', do: 'answer', ask: 'why', answer: 'Gluten needs time.', lang: 'en' };
+const TALK_ABOUT = { kind: 'stage', do: 'open', lang: 'en', talk: { id: 'aaaaaaaaaaaa', title: 'Update', kind: 'points', minutes: 0, text: 'Welcome everyone\nNext steps' } };
+const PRACTICE = { kind: 'practice', about: 'Asking for a raise', who: 'Your boss', role: 'the boss', opener: 'You wanted to see me?', turns: 5, cloud: '', mark: '', lang: 'en' };
+/** As opened(), with ways to ask: asks(tool or null, reply) by typing, says() by speaking with a tap at the end, free() once nothing is on its way. */
+const scene = (then) => opened(`async (page, more) => {
+  const says = page.says = (text) => page.until(text, () => more.last()?.includes(text));
+  const answers = (tool, reply = 'Paris is it.') => { page.opts.tool = tool; page.opts.reply = reply; };
+  const speak = async () => { const n = page.drawn().length; page.hold(); await page.until('listening', () => page.drawn().slice(n).some((t) => t.startsWith('Listening'))); page.audio([1, 2]); await page.wait(420); page.letGo(); await page.wait(410); };
+  const asks = async (tool, reply) => { answers(tool, reply); await askText('cap'); await page.wait(20); };
+  await (${then})(page, { ...more, says, speak, answers, asks });
+}`);
+
+test('glasses: a tap to stop the answer that comes just after the captions have opened does not switch their microphone on', async () => {
+  const captions = { kind: 'captions', do: 'start', listen: false, lang: 'en' };
+  for (const [slow, late] of [[0, 150], [0, 900], [700, 500]]) {          // slow: ms until the glasses show the first screen of the captions
+    const r = await runPage({ tool: captions, lateTaps: true, slow, late, steps: async (page) => {
+      const last = () => page.drawn().at(-1);
+      page.draw = async (c) => { if (c.startsWith('Captions')) await page.wait(page.opts.slow); return true; };
+      page.tap(); await page.until('listening', () => /^Listening/.test(last())); page.audio([1, 2]); page.tap();
+      await page.until('the question whether it is all right', () => last().includes('Ask the people around you first'));
+      await page.wait(page.opts.late); page.tap(); await page.wait(300);
+      if (page.calls('audioControl').filter((c) => c.data.isOpen).length !== 1) throw new Error('it listens: ' + last());
+      await page.wait(1500); page.tap(); await page.until('a tap after reading it', () => last().includes('MIC ON'));
+    } });
+    assert.deepEqual(mic(r), [true, false, true]);
+  }
+});
+
+test('glasses: a late tap to stop leaves the answer about a step, an answer over the steps, and a new timer as they are', async () => {
+  const late = (tool, reply, now) => runPage({ tool: STEPS, lateTaps: true, steps: scene(`async (page, { last, asks }) => {
+    await asks(${JSON.stringify(tool)}, ${JSON.stringify(reply)}); await page.wait(80); page.tap(); await page.wait(150);
+    if (!${now}.test(last())) throw new Error('it says: ' + last());
+    await page.wait(400); page.tap(); await page.until('a later tap counts', () => !${now}.test(last()));
+  }`) });
+  await late(WHY, '', /Gluten needs time/); await late(null, 'Paris is it.', /Paris is it/); await late(TIMER(300), '', /^Tea/);
+});
+
+test('glasses: a tap to send that comes just after the time was up does not stop the answer', async () => {
+  const r = await runPage({ listenMs: 400, lateTaps: true, asks: [[[{ heard: 'why' }, 300], [{ done: true, heard: 'why', reply: 'Because.' }, 50]]], steps: async (page) => {
+    page.tap(); await page.until('listening', () => /^Listening/.test(page.drawn().at(-1))); page.audio([1, 2]);
+    await page.until('sent', () => page.asked().length === 1); await page.wait(100); page.tap();
+    await page.until('the answer', () => page.drawn().at(-1).endsWith('Because.'));
+  } });
+  assert.deepEqual(r.stopped ?? [], []); assert.deepEqual(mic(r), [true, false]);
+});
+
+test("tools: Even's menu also takes back a tap on steps, a focus session, breathing and cards", () => {
+  const drawn = []; let t = 1e6;
+  const tools = makeTools({ draw: (s) => drawn.push(s), now: () => t }), last = () => drawn.at(-1);
+  const same = (tool, changed, ready = () => {}) => { tools.take(tool); ready(); const was = last(); t += 1000; tools.tap(); assert.match(last(), changed); tools.untap(); t += 100; tools.tick(); return was; };
+  const timed = { ...STEPS, steps: [{ text: 'Cook it.', seconds: 120 }, { text: 'Turn it over.', seconds: 0 }] };
+  let was = same(timed, /Timer: 2:00 left/, () => tools.down()); assert.equal(last(), was); assert.equal(tools.note.includes('up at'), false, 'and no timer runs');
+  tools.take(STEPS); tools.take(WHY); tools.tap(); assert.doesNotMatch(last(), /Gluten/); tools.untap(); assert.match(last(), /Gluten needs time/);
+  same({ kind: 'focus', do: 'start', work: 25, rest: 5, lang: 'en' }, /paused/i); assert.doesNotMatch(last(), /paused/i);
+  same({ kind: 'breathe', pattern: [4, 0, 6, 0], breaths: 6, lang: 'en' }, /paused/i); assert.doesNotMatch(last(), /paused/i); tools.close();
+  const cards = { kind: 'cards', do: 'start', title: 'Spanish', cards: [['gato', 'cat'], ['perro', 'dog']], lang: 'en' };
+  was = same(cards, /gato[^]*cat|perro[^]*dog/); assert.equal(last(), was);
+  // the second of two timers, opened from the list and paused
+  tools.take(TIMER(300)); tools.take({ ...TIMER(60), label: 'egg' }); tools.down(); tools.tap(); tools.tap(); assert.match(last(), /paused/); tools.untap(); assert.doesNotMatch(last(), /paused/);
+});
+
+test("tools: what a yes does on the computer waits until the tap was surely not the first half of Even's menu", async () => {
+  const { tools, posts, seen, last, answer } = waiting();
+  const ask = { kind: 'connect', id: 'a', connector: 'Calendar', title: 'Add lunch', lines: [], lang: 'en' };
+  tools.take(ask); seen.t += 1000; const was = last(); tools.tap(); assert.notEqual(last(), was); assert.deepEqual(posts, []);
+  tools.untap(); assert.equal(last(), was); await answer(false); assert.deepEqual(posts, []); assert.equal(last(), was);
+  tools.tap(); await answer(false); assert.equal(last(), was, 'also when a swipe came in between'); tools.tap(); await answer(true); assert.deepEqual(posts, ['connect-yes']);
+  tools.take(ask); seen.t += 1000; tools.tap(); tools.close(); await answer(true); assert.deepEqual(posts, ['connect-yes', 'connect-no'], 'a double tap is a no');
+  tools.take({ kind: 'app', do: 'delete', ticket: 'x', name: 'Pong', lang: 'en' }); seen.t += 1000; tools.tap(); await answer(false); assert.ok(!posts.includes('app-delete'));
+  tools.tap(); await answer(true); assert.ok(posts.includes('app-delete'));
+});
+
+test("glasses: Even's menu over the first screen of the captions leaves the microphone off", async () => {
+  const r = await runPage({ tool: { kind: 'captions', do: 'start', listen: false, lang: 'en' }, steps: scene(`async (page, { listens, says }) => {
+    await says('Tap: start'); page.tap(); await says('MIC ON'); page.hold(); await page.until('off', () => !listens()); page.letGo(); await page.wait(100);
+  }`) });
+  assert.deepEqual(mic(r), [true, false]); assert.doesNotMatch(drawn(r).at(-1), /MIC ON/);
+});
+
+// ---- holding inside a tool that takes speech ----
+test('glasses: holding in a practice answers there, a short one is not sent, and the Talk button answers too', async () => {
+  const r = await runPage({ tool: PRACTICE, do: { 'practice-hear': { heard: 'I want a raise' }, 'practice-reply': { reply: 'Why now?' } }, steps: scene(`async (page, { last, says, sent, listens }) => {
+    page.hold(); await says('Let go to send'); page.audio([1, 2, 3]); page.letGo(); await says('too short'); if (listens() || sent('practice-hear')) throw new Error('sent');
+    page.hold(); await says('Let go to send'); page.audio([4, 5, 6]); await page.wait(450); page.letGo(); await says('Why now?');
+    document.getElementById('b').onclick(); await says('Tap when you are done'); page.audio([7, 8]); document.getElementById('b').onclick(); await page.until('sent', () => sent('practice-hear') === 2);
+  }`) });
+  assert.deepEqual(r.fetches.filter((f) => f.route === 'do/practice-hear').map((f) => f.body), [[4, 5, 6], [7, 8]]);
+  assert.equal(r.fetches.filter((f) => f.route.startsWith('ask-audio')).length, 0);
+});
+
+test('tools: a hold answers the question of a decision; under the finished list it asks as ever', () => {
+  let mic = false; const drawn = [], tools = makeTools({ draw: (s) => drawn.push(s), hear: async () => { mic = true; return true; }, deaf: () => { mic = false; } });
+  tools.take({ kind: 'decide', topic: 'The job', options: [], lang: 'en' }); assert.equal(tools.listens, true);
+  assert.equal(tools.hold(), true); assert.equal(mic, true); assert.equal(tools.letGo(), true); assert.equal(mic, false); assert.match(drawn.at(-1), /too short/);
+  while (/skip/.test(drawn.at(-1)) || /too short/.test(drawn.at(-1))) tools.typed('because it is near');
+  tools.tap(); assert.match(drawn.at(-1), /matters most/i); assert.equal(tools.hold(), false); assert.equal(tools.talk(), false); assert.equal(tools.listens, false);
+});
+
+// ---- screens the glasses did not take, and screens that are over ----
+test('glasses: an alarm whose screen was lost is not drawn again over the answer once it was stopped', async () => {
+  const r = await runPage({ tool: TIMER(2), steps: scene(`async (page, { last, asks, says }) => {
+    await asks(null); await says('Paris is it.'); let lose = 1;
+    page.draw = async (c) => { if (c.includes("Time's up!") && lose-- > 0) { await page.wait(400); return false; } return true; };
+    await says("Time's up!"); await page.wait(150); page.tap(); await page.wait(1500);
+  }`) });
+  assert.match(drawn(r).at(-1), /Paris is it\./);
+});
+
+test('glasses: a timer that was waiting to be drawn does not cover "New conversation"', async () => {
+  const r = await runPage({ tool: TIMER(300), drawDelayMs: 500, steps: scene(`async (page) => {
+    await page.wait(600); page.swipeUp(); page.swipeUp(); await page.wait(100); page.menu(5); await page.wait(3500);
+  }`) });
+  assert.equal(drawn(r).at(-1), 'New conversation.\nTap to talk.');
+});
+
+test('glasses: the end of an answer that was lost on the way is drawn again, and until then nothing says that it is whole', async () => {
+  const r = await runPage({ asks: [[[{ heard: 'may I', turn: 't1' }, 0], [{ answer: 'Yes' }, 0], [{ done: true, heard: 'may I', turn: 't1', reply: 'Yes, but not with aspirin.' }, 900]]], steps: async (page) => {
+    let lose = 2; page.draw = async (c) => !(c.includes('aspirin') && lose-- > 0);
+    await page.until('ready', () => page.drawn().length > 0); askText('may I');
+    await page.until('the loss', () => lose === 1); await page.wait(100);
+    if (/more/.test(page.screen().bottom)) throw new Error('it looks finished: ' + page.screen().bottom);
+    await page.until('the whole answer', () => (page.arrived ?? []).at(-1) === 'Yes, but not with aspirin.'); await page.until('its last line', () => /Swipe: more/.test(page.screen().bottom));
+    // and nothing is drawn again once something newer is there
+    lose = 1; page.swipeUp(); page.menu(5); await page.wait(900);
+  } });
+  assert.equal(drawn(r).at(-1), 'New conversation.\nTap to talk.');
+});
+
+test('glasses: when they do not show "Listening...", the microphone goes off, nothing is sent, and the phone says why', async () => {
+  const lost = await runPage({ steps: async (page) => {
+    await page.until('ready', () => page.drawn().length > 0); page.draw = async (c) => !c.includes('Listening');
+    page.tap(); await page.until('off', () => page.calls('audioControl').length === 2); await page.wait(200);
+  } });
+  assert.deepEqual(mic(lost), [true, false]); assert.match(lost.elements.st.textContent, /did not show that the microphone was on/); assert.equal(drawn(lost).at(-1), 'Recording stopped.\nTap to talk.');
+  const once = await runPage({ steps: async (page) => {
+    await page.until('ready', () => page.drawn().length > 0); let lose = 1; page.draw = async (c) => !(c.includes('Listening') && lose-- > 0);
+    page.tap(); await page.until('shown at the second try', () => (page.arrived ?? []).some((t) => t.includes('Listening'))); await page.wait(500);
+  } });
+  assert.deepEqual(mic(once), [true]);
+});
+
+test('glasses: "Recording stopped" never covers a new recording, however slow the display is', async () => {
+  for (const off of ['hold', 'doubleTap']) {
+    const r = await runPage({ off, micDelayMs: 40, offDelayMs: 40, steps: async (page) => {
+      await page.until('ready', () => page.drawn().length > 0); await page.wait(50);
+      page.draw = async () => { await page.wait(900); return true; };
+      page.tap(); await page.until('listening', () => /^Listening/.test(page.drawn().at(-1))); await page.wait(20);
+      page[page.opts.off](); page.letGo(); await page.wait(450); page.tap(); await page.wait(3200);
+    } });
+    assert.deepEqual(mic(r), [true, false, true], off); assert.equal(drawn(r).at(-1), 'Listening...\nTap to send.', off);
+  }
+});
+
+// ---- what the display says is what a touch does ----
+test('glasses: "Shorter" from the menu over a step or a timer leaves the last answer alone, says so, and the tool is back', async () => {
+  const r = await runPage({ tool: null, asks: [[[{ done: true, heard: 'cap', turn: 't1', reply: 'Paris is it.' }, 0]], [[{ done: true, heard: 'steps', reply: '', tool: STEPS }, 0]], [[{ done: true, heard: 'why', reply: '', tool: WHY }, 0]]], steps: scene(`async (page, { last, says }) => {
+    await askText('steps'); await says('1 of 2'); await askText('why'); await says('Gluten'); await page.wait(50);
+    page.menu(1); await says("The menu can't change this screen."); await says('Gluten');
+  }`) });
+  assert.equal(r.fetches.filter((f) => f.route.startsWith('ask-again')).length, 0);
+});
+
+test('glasses: with steps waiting behind, a tap talks where the display says so, and goes back to the step from an answer', async () => {
+  const talks = `const n = page.calls('audioControl').filter((c) => c.data.isOpen).length; page.tap(); await page.until('listening', () => page.calls('audioControl').filter((c) => c.data.isOpen).length === n + 1);`;
+  await runPage({ tool: STEPS, steps: scene(`async (page, { last, says, asks, speak, answers }) => {
+    page.menu(5); await says('New conversation.'); await page.wait(50); { ${talks} }
+    page.doubleTap(); await says('Recording stopped.'); await page.wait(50); { ${talks} }
+    page.doubleTap(); await says('Recording stopped.'); await page.wait(50);
+    page.opts.askDelayMs = 900; answers(null); askText('cap'); await says('Thinking'); await page.wait(50); page.tap(); await says('Stopped.'); await page.wait(50); { ${talks} }
+    page.doubleTap(); await says('Recording stopped.'); page.opts.askDelayMs = 0; await page.wait(50);
+    await asks(null); await says('Paris is it.'); page.tap(); await says('1 of 2');
+  }`) });
+  // the message that nothing was heard, also in Chinese and with more under it the second time
+  for (const lang of ['en', 'zh']) await runPage({ tool: STEPS, steps: scene(`async (page, { last, says, asks }) => {
+    if ('${lang}' === 'zh') { page.opts.answer = { heard: '首都', reply: '巴黎。', lang: 'zh' }; page.tap(); await says('Listening'); page.audio([1]); page.tap(); await says('巴黎'); await page.wait(50); page.tap(); await says('1 of 2'); }
+    page.opts.answer = { heard: '', silent: true, reply: "I didn't hear anything." };
+    for (let i = 0; i < 3; i++) { ${talks} await says('Listening'); page.audio([1]); page.tap(); await page.until('silence', () => /didn't hear|没有听到/.test(last())); await page.wait(50); }
+  }`) });
+});
+
+test('glasses: "Swipe up: last answer" brings the last answer, also with a paused talk behind it; the first screen offers only the talk', async () => {
+  await runPage({ tool: TALK_ABOUT, steps: scene(`async (page, { last, says, asks, answers }) => {
+    page.swipeDown(); await page.wait(50); page.tap(); await says('Welcome everyone'); page.doubleTap(); await says('Paused');
+    for (let i = 0; i < 6 && !last().includes('> Leave it for now'); i++) { page.swipeDown(); await page.wait(60); }
+    page.tap(); await says('Talk paused.'); await page.wait(50); await asks(null); await says('Paris is it.');
+    page.opts.askDelayMs = 900; askText('cap'); await says('Thinking'); await page.wait(50); page.tap(); await says('Stopped.'); await page.wait(100);
+    if (page.screen().bottom !== 'Swipe up: last answer') throw new Error('the bottom line: ' + page.screen().bottom);
+    page.swipeUp(); await says('Paris is it.');
+  }`) });
+});
+
+test('tools: a question asked while a timer rings over the steps is about the step, and a tap goes back to it', () => {
+  const drawn = []; let t = 1e6; const tools = makeTools({ draw: (s) => drawn.push(s), now: () => t });
+  tools.take(TIMER(5)); tools.take(STEPS); t += 6000; tools.tick(); assert.match(drawn.at(-1), /Time's up/);
+  tools.away(); assert.equal(tools.about?.kind, 'steps'); assert.equal(tools.tap(), true); assert.match(drawn.at(-1), /^1 of 2/);
+});

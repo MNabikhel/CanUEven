@@ -35,6 +35,9 @@ export function pageScript() {
   src = replaceOnce(src, 'const HEAR_START_MS = 10000', 'const HEAR_START_MS = globalThis.testHearMs');
   // and how long it waits for the display to take a screen
   src = replaceOnce(src, 'const DRAW_MS = 3000', 'const DRAW_MS = globalThis.testDrawMs');
+  // how long a tap counts as meant for the screen before: only the scenarios about such a tap (lateTaps)
+  // run with the real times, in the others the person taps as soon as a screen is there
+  src = replaceOnce(src, 'const LATE_MS = 400, LATE_LONG_MS = 1200, LATE_MOST_MS = 10000', 'const [LATE_MS, LATE_LONG_MS, LATE_MOST_MS] = globalThis.testLateMs');
   // how long the page waits for an answer, shortened by the scenarios that wait for it
   const limits = /^(function (?:call|callAsk)\([^)]*timeoutMs = )(\d+)\)/gm;
   askLimits = [...src.matchAll(limits)].map((m) => Number(m[2]));
@@ -81,6 +84,7 @@ globalThis.testAskMs = opts.askMs ?? 330000;
 globalThis.testRecheckMs = opts.recheckMs ?? 9000;
 globalThis.testHearMs = opts.hearMs ?? 10000;
 globalThis.testDrawMs = opts.drawMs ?? 3000;
+globalThis.testLateMs = opts.lateTaps ? [400, 1200, 10000] : [0, 0, 0];
 if (opts.simulator) window.__TAURI__ = {};                 // Even's simulator is a Tauri program
 const els = record.elements;
 // what the page builds itself: the large letters of the interpreter. How they look is tried in a browser.

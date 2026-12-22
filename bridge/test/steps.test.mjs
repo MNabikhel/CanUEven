@@ -310,9 +310,8 @@ test('focus: a change waits while a timer is up', () => {
 });
 
 test('"Tap to try again" does, also with steps waiting', () => {
-  let shown = '';
-  const g = setUp({ current: () => shown });
-  g.tools.take(PANCAKES); g.tools.away(); shown = "I didn't hear anything.\nTap to try again.";
+  const g = setUp({ talks: () => true });                                 // what app.html answers while such a message is on the display
+  g.tools.take(PANCAKES); g.tools.away();
   assert.equal(g.tools.tap(), false); g.tools.away(); assert.equal(g.tools.about.kind, 'steps', 'and it is still about the step');
 });
 

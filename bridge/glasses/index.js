@@ -94,6 +94,7 @@ export { makeSheet } from './sheet.js';      // words in large letters over the 
  *  home(under): nothing is open any more: show the page's own screen, or the text a tool that
  *  took over had covered (under). current(): the text on the display now.
  *  free(): may a tool take the display by itself now? now(): the time in milliseconds.
+ *  talks(): does the page's own screen say that a tap talks? Then it does, whatever waits behind.
  *  Anything else (get, post, ask, hear, deaf) is handed to the tools as it is. */
 export function makeTools({ draw, say = () => {}, home = () => {}, current = () => '', free = () => true, now = Date.now, kinds = TOOLS, ...more }) {
   let open = '';                           // the kind of the tool on the display, or ''
@@ -139,7 +140,7 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     },
   })]));
   const does = (what) => {
-    if (!open && what === 'tap' && /Tap to try again\.$/.test(current())) return false;    // what the page has just promised
+    if (!open && what === 'tap' && more.talks?.()) return false;            // the page has just said that a tap talks
     if (!open && what === 'down' && free()) {
       const left = Object.keys(tools).find((kind) => tools[kind].swipes?.() && tools[kind].note() && current().includes(tools[kind].note()));
       if (left) return openUp(left);
@@ -165,6 +166,8 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     get open() { return open; },
     /** One line for each tool that runs on while something else is on the display, or ''. */
     get note() { return Object.entries(tools).filter(([kind]) => kind !== open).map(([, t]) => t.note?.() ?? '').filter(Boolean).join('\n'); },
+    /** The line that says that a swipe opens a tool which waits behind (a paused talk), or ''. */
+    get backNote() { return Object.values(tools).filter((t) => t.back).map((t) => t.note?.() ?? '').find(Boolean) ?? ''; },
     tap() { const was = open, done = does('tap'); tapped = done ? was : ''; return done; },
     up: () => touch('up'), down: () => touch('down'),
     /** These are the open tool's only when it has a use for them. */
@@ -186,9 +189,12 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     get about() { return about; },
     /** Another screen has taken the display (a question, for example): nothing here is open. */
     away() {
-      const from = open || waits();
+      // a timer that rings only covers what was there: the question is about that, and goes back to it
+      let from = open, below = covered;
+      while (from && tools[from].holds?.() && below?.which) { from = below.which; below = below.then; }
+      if (from && tools[from].comesBack?.()) under = from;
+      if (!from || tools[from].holds?.()) from = waits();
       about = (from && tools[from].about?.()) || null;
-      if (open && tools[open].comesBack?.()) under = open;
       if (open) deaf(); open = ''; last = ''; covered = null; for (const t of Object.values(tools)) t.away?.();
     },
     /** The app went to the background. Answers whether a tool stays open there. */

@@ -1370,7 +1370,7 @@ test('listening along: a computer that has lost the sound gets all of it once mo
   assert.deepEqual(r.fetches.filter((f) => f.route.startsWith('ask-audio')).map((f) => f.body), [[], [1, 2, 3, 4]]);
 });
 test('sending after a pause: the display says so, the question goes out by itself, and a tap that comes too late does not start another', async () => {
-  const r = await runPage({ hear: [{ text: 'what is', auto: true }, { text: 'what is two', auto: true, done: true }], steps: async (page) => {
+  const r = await runPage({ lateTaps: true, hear: [{ text: 'what is', auto: true }, { text: 'what is two', auto: true, done: true }], steps: async (page) => {
     page.tap(); await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.'));
     page.audio([1, 2]); await page.until('the promise', () => page.drawn().includes('Listening...\nPause to send, or tap.\n\nwhat is'));
     page.audio([3, 4]); await page.until('the answer', () => page.drawn().some((t) => t.includes('Four.')));
@@ -1556,7 +1556,7 @@ test('glasses: a tap while nothing has come yet stops too, and the next tap talk
 });
 
 test('glasses: a tap just after the last word does not start the microphone', async () => {
-  const r = await runPage({ asks: [[[Q1, 0], [{ answer: 'The moon is a rock.' }, 50], [done('The moon is a rock.'), 700]]],
+  const r = await runPage({ lateTaps: true, asks: [[[Q1, 0], [{ answer: 'The moon is a rock.' }, 50], [done('The moon is a rock.'), 700]]],
     steps: steps(`${speak} await page.until('the end', () => page.screen().bottom === 'Swipe: more'); page.tap(); await page.wait(150);`) });
   assert.deepEqual(mic(r), [true, false]);
 });
@@ -1729,7 +1729,7 @@ test('glasses: a refusal is a message, not the answer; "more" that breaks off ca
 });
 
 test('glasses: a late tap after an answer that came in one piece does not start the microphone either', async () => {
-  const r = await runPage({ asks: [FIRST_ASK], steps: steps(`${speak} await page.until('the answer', () => page.screen().main === 'A rock.'); page.tap(); await page.wait(150);`) });
+  const r = await runPage({ lateTaps: true, asks: [FIRST_ASK], steps: steps(`${speak} await page.until('the answer', () => page.screen().main === 'A rock.'); page.tap(); await page.wait(150);`) });
   assert.deepEqual(mic(r), [true, false]);
 });
 
@@ -1992,7 +1992,7 @@ test('tools: a timer that rings takes the display from captions, which are off a
 });
 
 test('sending after a pause: a tap that comes just after it was meant to send, and does not stop the answer', async () => {
-  const r = await runPage({ hear: [{ text: 'what is', auto: true, done: true }], asks: [[[Q1, 50], [{ answer: 'The moon' }, 600], [done('The moon is a rock.'), 900]]], steps: `async (page) => {
+  const r = await runPage({ lateTaps: true, hear: [{ text: 'what is', auto: true, done: true }], asks: [[[Q1, 50], [{ answer: 'The moon' }, 600], [done('The moon is a rock.'), 900]]], steps: `async (page) => {
     page.tap(); await page.until('listening', () => page.drawn().at(-1).startsWith('Listening')); page.audio([1, 2]);
     await page.until('sent', () => page.asked().length); page.tap();
     await page.until('the end', () => page.screen().main === 'The moon is a rock.');

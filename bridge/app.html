@@ -347,6 +347,7 @@ function draw(screen, { full = false, same = true, limit = 10000, picture = null
       const done = await taken(bridge.textContainerUpgrade({ ...LINES[name], content: fit(text) || ' ' }));
       if (done) onLens[name] = text;
       if (name === 'main' || !done) ok = done;
+      if (name === 'main' && !done) break;                                   // the line below says what to do with a text that is not there
     }
     return ok;
   };
@@ -392,8 +393,21 @@ const errorNote = (message) => {
   return 'error: ' + (inSimulator || own ? message : `${message.length} chars`);
 };
 let draws = 0;                             // counts what was put on the display, so that a repeat never covers something newer
-/** Answers whether the glasses took it. */
-async function put(content, screen, options) {
+/** Answers whether the glasses took it. One that stays (an answer, a message) is drawn again when they
+ *  did not, until they do or something newer is drawn. */
+function put(content, screen, { stays = false, ...options } = {}) {
+  const taken = putOnce(content, screen, options), mine = draws;
+  if (stays && glasses) (async () => {
+    let ok = await taken;
+    for (let lost = 1; !ok && lost < DRAW_GIVE_UP; lost++) {
+      await sleep(Math.min(DRAW_AGAIN_MS * lost, 2000));
+      if (draws !== mine) return;
+      ok = await draw(screen, options);
+    }
+  })();
+  return taken;
+}
+async function putOnce(content, screen, options) {
   draws++;
   mirror($('lens'), content);
   markChinese($('lens'), content);
@@ -413,15 +427,22 @@ let card = null, cardShown = false;
 let lastAsked = { q: '', turn: '' };
 /** A message. While nothing is going on (or rest: this ends what was), the bottom line says how
  *  to get the last answer back. */
-function show(content, { full = false, bottom = '', rest = false, top = '', limit, picture } = {}) {
+function show(content, { full = false, bottom = '', rest = false, top = '', limit, picture, talks = false, stays = true } = {}) {
   cardShown = false;
   if (!glasses) content = content.replace(/\n(?:Tap to talk\.|点一下说话。|點一下說話。)$/, '');   // nothing to tap here
   const idle = rest || (!busy && !listening && !starting && !closed);
-  return put(content, { top, main: content, bottom: bottom || (card && idle ? wordsFor(card.lang).back : '') }, { full, limit, picture });
+  if (talks) promised = content;
+  // a swipe up is the paused talk's where the screen says so
+  const back = bottom || (card && idle && !(tools.backNote && content.includes(tools.backNote)) ? wordsFor(card.lang).back : '');
+  upIsAnswer = Boolean(card && back) && !full && !picture;
+  return put(content, { top, main: content, bottom: back }, { full, limit, picture, stays });
 }
+// The last message that said "Tap to talk" (or to try again): while it is on the display, a tap does that,
+// whatever waits behind it. A message that a timer has covered comes back with the same promise.
+let promised = null, upIsAnswer = false;   // upIsAnswer: the bottom line says that a swipe up brings the last answer
 function showCard(options) {
   cardShown = true;
-  return put(cardText(card), cardScreen(card), options);
+  return put(cardText(card), cardScreen(card), { limit: DRAW_MS, stays: !card.writing, ...options });
 }
 
 // An answer that changes while the model works. Only its newest state is drawn, never two
@@ -476,15 +497,15 @@ const report = (news) => {
 // glasses do not take the screen that says so, the microphone goes off.
 const DRAW_MS = 3000, DRAW_TRIES = 3, DRAW_AGAIN_MS = 300, DRAW_GIVE_UP = 40;
 let toolText = null, toolLoop = null;
-function drawTool(text, full = true, picture = null) {
-  toolText = { text, full, picture };
+function drawTool(text, full = true, picture = null, talks = false) {
+  toolText = { text, full, picture, talks };
   toolLoop ??= (async () => {
     for (let lost = 0; toolText !== null;) {
       const t = toolText; toolText = null;
-      if (await show(t.text, { full: t.full, limit: DRAW_MS, picture: t.picture })) { lost = 0; if (toolText === null) tools.shown(t.text, t.picture); continue; }
+      const taken = show(t.text, { full: t.full, limit: DRAW_MS, picture: t.picture, talks: t.talks, stays: false }), drawn = draws;   // counted now: what is drawn while this one is on its way is newer
+      if (await taken) { lost = 0; if (coming) arrived(newFor); if (toolText === null) tools.shown(t.text, t.picture); continue; }
       if (++lost >= DRAW_TRIES && onSound) { tools.rest('display'); toolButtons(); }
       if (lost >= DRAW_GIVE_UP) break;     // the display is away; the app coming back to the front draws again
-      const drawn = draws;
       if (toolText === null) await sleep(Math.min(DRAW_AGAIN_MS * lost, 2000));
       if (draws === drawn) toolText ??= t;
     }
@@ -492,7 +513,7 @@ function drawTool(text, full = true, picture = null) {
   })();
 }
 /** The page needs the display: the tool on it makes way (a running timer runs on), and nothing of it is drawn any more. */
-function endTool() { tools.away(); toolButtons(); toolText = null; draws++; }
+function endTool() { tools.away(); toolButtons(); toolText = null; coming = false; draws++; }
 const homeText = () => `${tools.note ? `${tools.note}\n\n` : ''}${readyScreen()}`;
 const toolButtons = () => { $('tool-row').hidden = !tools.open; };
 let started = false;                       // the start-up text has been decided: before that no tool may take the display
@@ -501,8 +522,9 @@ const tools = makeTools({
   home: (under) => {
     if (under && card && under === cardText(card)) { toolText = null; showCard(); return; }   // a timer had covered the answer
     const text = under && !under.includes(readyText()) ? under : homeText();   // the first screen is drawn anew: what it said about a timer is old by now
-    drawTool(text, false); say(text);
+    drawTool(text, false, null, text === homeText() || text === promised); say(text);
   },
+  talks: () => promised !== null && $('lens').textContent === promised,
   // never over the microphone or a question. Only a timer that rings may end captions, which say so (they can go on for half an hour)
   free: (by) => started && !listening && !starting && !busy && !closed && (!onSound || (by === 'timer' && tools.open === 'captions')),
   get: (name, limit) => call(`do/${name}`, {}, limit), post: (name, body, signal, limit) => call(`do/${name}`, { method: 'POST', signal, ...(body instanceof Uint8Array ? { headers: { 'Content-Type': 'application/octet-stream' }, body }
@@ -627,7 +649,6 @@ async function ask(route, init, { question = '', again = '', whole = null } = {}
   if (r.tool || r.forget || r.refused || !(r.heard || question) || (r.nothing && !before)) { if (card !== null) card = before; return r; }
   if (r.nothing) {                                                         // nothing to add, or no shorter way to say it
     card = { ...before, at: Math.min(card.at, cardPages(before).length - 1), writing: false, fresh: '', note: r.reply, ended: how === 'more' };
-    answered(true);
     return { ...r, shown: true };
   }
   if (card === before) begin(question || r.heard);                        // a reply in one piece
@@ -635,13 +656,16 @@ async function ask(route, init, { question = '', again = '', whole = null } = {}
   const jump = how === 'more' && !card.fresh ? cardPages(card).length : card.at;
   Object.assign(card, { parts: [...card.parts, body], fresh: '', thinking: '', mark: mark || (how === 'more' && before?.mark) || '', note: '', writing: false, at: jump, turn: r.turn ?? (how ? card.turn : ''), lang: r.lang ?? card.lang });
   menuLang = card.lang; menuChinese = isChinese(body);
-  answered(true);
   return { ...r, card: true };
 }
-// A tap meant to stop an answer can come just after its last word: it does not start the microphone.
-let answeredAt = 0;
-const answered = (written) => { answeredAt = written && !closed ? Date.now() : 0; };
-const JUST_ANSWERED_MS = 400;
+// A tap in the first moment after an answer or a tool has come was meant for the screen before it
+// ("Tap: stop", "Tap to send"): it does nothing. Longer after a question that was sent by itself, and
+// where a tap would switch the microphone on: that screen says first who is to be asked.
+const LATE_MS = 400, LATE_LONG_MS = 1200, LATE_MOST_MS = 10000;
+let newAt = -Infinity, newFor = 0, coming = false;   // coming: it is on its way to the glasses, which show the screen before it
+const arrived = (ms, onItsWay = false) => { newAt = performance.now(); newFor = ms; coming = onItsWay; };
+const tapTooLate = () => performance.now() - newAt < (coming ? LATE_MOST_MS : newFor) && !(listening || (busy && !sentItself));
+let sentItself = false;                    // the question went out without a tap: after a pause, or when the time was up
 
 /** One question from start to end: what is shown and said, whatever comes of it. */
 async function turn(route, init, { question = '', again = '', spoken = false, whole = null } = {}) {
@@ -651,15 +675,17 @@ async function turn(route, init, { question = '', again = '', spoken = false, wh
     const r = await ask(route, init, { question, again, whole });
     if (spoken && !r.refused) report({ asked: r.heard ? 'answered' : 'silent' });
     if (closed || !(r.card || r.shown)) next = '';
-    if (closed || openTool(r)) { /* closed, or a tool opened: it has drawn itself */ }
+    if (closed) { /* the closed screen stays */ }
+    else if (openTool(r)) arrived(tools.listens ? LATE_LONG_MS : LATE_MS, Boolean(toolLoop));   // it draws itself
     else if (r.card || r.shown) {
       // one line for someone new, under a short answer; for the eyes only: a screen reader hears the answer
       if (spoken && r.card && !r.again && !health?.workIq?.on) { const text = cardText(card), more = first.answered(text, { heard: r.heard, zh: mostlyChinese(r.heard), byHold, picture: pictured }); card.tip = more.slice(text.length).trim(); }
       await showCard({ same: false });
+      arrived(LATE_MS);
       say(r.shown || typedIt || again ? r.reply : `Q: ${r.heard}\n\n${r.reply}`);
     } else {
       const text = r.silent && menuLang !== 'en' ? wordsFor(menuLang).silent : r.forget ? `${r.reply}\n${wordsFor(r.lang ?? menuLang).talk}` : `${r.reply}${r.heard || typedIt ? '' : byHold && !r.refused ? '\nHold the touchpad, speak, then let go.' : retry}`;
-      await show(spoken && !r.heard && !r.refused ? first.silent(text) : text, { rest: true }); say(text);
+      await show(spoken && !r.heard && !r.refused ? first.silent(text) : text, { rest: true, talks: Boolean(r.forget || (spoken && !r.heard)) }); say(text);
     }
     if (r.nothing) st(r.reply, 'answered'); else st('Answered.', 'answered');
   } catch (e) {
@@ -667,7 +693,7 @@ async function turn(route, init, { question = '', again = '', spoken = false, wh
     const stopped = e.message === STOPPED;
     if (!closed && !e.shown) {
       if (card && again) { if (stopped) await showCard(); else await show(e.message, { bottom: wordsFor(card.lang).problem }); }
-      else await show(stopped ? wordsFor(menuLang).stoppedAll : `${e.message}${retry}`, { rest: true, top: stopped ? oneLine(e.asked ?? '') : '' });
+      else await show(stopped ? wordsFor(menuLang).stoppedAll : `${e.message}${retry}`, { rest: true, talks: stopped || spoken, top: stopped ? oneLine(e.asked ?? '') : '' });
     }
     if (spoken && !stopped && ![CANT_REACH, KEY_WRONG].includes(e.message)) report({ asked: 'failed' });
     if (!closed) say(e.message);
@@ -687,7 +713,8 @@ function notWorn() {
   if (!offHead || toldOff()) return false;
   toldOffAt = performance.now();
   const text = 'The glasses are not being worn. Tap once more to talk anyway.';
-  drawTool(text.replace('. ', '.\n')); st(text, 'not worn'); sheet.note(text);
+  if (tools.open) drawTool(text.replace('. ', '.\n')); else show(text.replace('. ', '.\n'), { talks: true });
+  st(text, 'not worn'); sheet.note(text);
   return true;
 }
 const MAX_LISTEN_MS = 30000;               // the microphone never stays on longer than this
@@ -703,20 +730,19 @@ const sends = () => auto ?? health?.stt?.sendAfterPause;
 const listenText = () => (held ? first.listening(held) : replacing && !sends() ? `Listening...\n${wordsFor(menuLang).again}` : sends() ? 'Listening...\nPause to send, or tap.' : words ? 'Listening...\nTap to send.' : first.listening(0));
 /** As much of the end of it as fits under the two lines and the gap: with more, the display would change its layout. */
 const lastLines = (text) => { const lines = linesOf(text); return lines.length <= ROOM_LINES - 3 ? text : `...${lines.slice(4 - ROOM_LINES).join('').trimStart()}`; };
+const listenScreen = () => `${listenText()}${words ? `\n\n${lastLines(words)}` : ''}`;
 const live = makeLive({
   post: (route, body) => send(route, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body }, 10000, (r) => r.json()),
   onHeard({ text, done, auto: now = false }) {
     if (!listening) return;
     const before = listenText(), said = words;
     auto = now; words = text || words;
-    if (words !== said || listenText() !== before) cardChanged(() => (listening && !busy ? show(`${listenText()}${words ? `\n\n${lastLines(words)}` : ''}`) : null));
-    if (done && !busy && !held) { sentItself = true; answerAt = performance.now(); toggle(); }
+    if (words !== said || listenText() !== before) cardChanged(() => (listening && !busy ? show(listenScreen(), { stays: false }) : null));
+    if (done && !busy && !held) sendItself();
   },
 });
-// Sent by itself while the person was about to tap: a tap in the first moment of the answer was
-// meant for the question, and does not start a new one or press a button of a tool.
-let sentItself = false, answerAt = -Infinity;
-const tapTooLate = () => performance.now() - answerAt < 1200;
+/** The person may be about to tap to send it: that tap must not stop the answer. */
+function sendItself() { sentItself = true; arrived(LATE_LONG_MS); return toggle(); }
 // The microphone takes a moment to start. Taps in that moment are ignored, and a stop in that
 // moment (a double tap, the app closing or leaving the foreground) calls the start off.
 let starting = false, micGen = 0;
@@ -760,10 +786,9 @@ async function stopMic() {
 // Stops the microphone and throws away what it heard. Answers whether a recording was on.
 async function dropRecording() {
   const was = listening || starting;
-  live.drop(); bytes = 0; words = '';
+  live.drop(); bytes = 0; words = ''; replacing = ''; liveNew = null;       // all of it now: a new recording can begin while the rest is waited for
   await stopMic();
-  await endLive();
-  replacing = '';
+  await drawing;
   return was;
 }
 
@@ -773,7 +798,7 @@ async function dropRecording() {
 // longer than MAX_LISTEN_MS. What it heard is then thrown away, not sent later.
 const timeUp = async () => {
   if (!listening) return;
-  if (!busy) return toggle();
+  if (!busy) return sendItself();
   await dropRecording();
   st("The microphone went off because the time for speaking was up. What it heard was not sent. Tap to talk again.", 'microphone time up');
 };
@@ -810,7 +835,7 @@ async function holdEnd() {
   if (!starting && !listening) return;
   dropRecording();                         // not waited for, see stopped()
   if (busy) return;
-  await show('That was too short.\nHold the touchpad, speak, then let go.\nOr tap, speak, and tap again.'); st('That was too short. Hold the touchpad, speak, then let go.', 'let go too soon');
+  await show('That was too short.\nHold the touchpad, speak, then let go.\nOr tap, speak, and tap again.', { talks: true }); st('That was too short. Hold the touchpad, speak, then let go.', 'let go too soon');
 }
 
 async function toggle() {
@@ -854,7 +879,7 @@ async function toggle() {
       replacing = '';
       if (lateOn) await micOff();          // an older start said yes while this one was under way
       const why = "The microphone didn't start. Check the microphone permission in the Even app, then tap to try again.";
-      await show("The microphone didn't start.\nCheck the microphone permission in the Even app, then tap to try again.");
+      await show("The microphone didn't start.\nCheck the microphone permission in the Even app, then tap to try again.", { talks: true });
       report({ asked: 'microphone' });
       say(why); return st(why, 'microphone did not start');
     }
@@ -869,23 +894,36 @@ async function toggle() {
     st('Listening. Tap again to send.', 'listening');
     if (toolLoop) { await toolLoop; if (!listening) return; }               // as in askText
     if (held) $('st').textContent = 'Listening. Let go to send.';
-    await show(listenText());
-    return;
+    return listenShown();
   }
   working(true); held = 0;
   try {
     // the question goes out at once: nothing waits for the microphone or the display
     const off = stopMic(), { query, rest, whole } = live.stop();
     st('Sending your question...', `sending ${(bytes / 32000).toFixed(1)} s of audio`);
-    liveNew = null; show('Thinking...', { top: oneLine(words), bottom: wordsFor(menuLang).stop });
+    liveNew = null; show('Thinking...', { top: oneLine(words), bottom: wordsFor(menuLang).stop, stays: false });
     const sound = (body) => ({ method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body });
     const instead = replaces();
     try {
       // the computer may have lost the pieces it had: then the whole recording goes, once more
       await turn(`ask-audio${instead}${query ? `${instead ? '&' : '?'}${query}` : ''}`, sound(rest), { spoken: true, whole: { route: `ask-audio${instead}`, init: sound(whole) } });
     } finally { await off; }
-  } catch (e) { if (!closed) { await show(`${e.message}\nTap to try again.`); say(e.message); } st(e.message, errorNote(e.message)); }
-  finally { if (sentItself) answerAt = performance.now(); sentItself = false; working(false); }              // never left greyed out, whatever went wrong
+  } catch (e) { if (!closed) { await show(`${e.message}\nTap to try again.`, { talks: true }); say(e.message); } st(e.message, errorNote(e.message)); }
+  finally { if (sentItself) arrived(LATE_LONG_MS, coming); sentItself = false; working(false); }              // never left greyed out, whatever went wrong
+}
+
+/** The microphone is on only while the glasses say so: when they do not take that screen, it goes off. */
+async function listenShown() {
+  const mine = micGen;
+  for (let lost = 1; ; lost++) {
+    if (await show(listenScreen(), { limit: DRAW_MS, stays: false }) || !listening || micGen !== mine) return;
+    if (lost >= DRAW_TRIES) break;
+    await sleep(DRAW_AGAIN_MS * lost);
+    if (!listening || micGen !== mine) return;
+  }
+  held = 0;
+  dropRecording(); stopped();
+  st('The glasses did not show that the microphone was on, so it was switched off. Nothing was sent. Tap to try again.', 'recording stopped: not shown');
 }
 
 /** An answer that is a tool opens it. False for an ordinary answer. */
@@ -925,12 +963,22 @@ async function change(how) {
   touched = true;
   if (busy || micWanted() || closed) return;
   replacing = '';
-  tools.away(); toolButtons();
-  if (!card?.turn) return show(card ? wordsFor(card.lang).gone : wordsFor(menuLang).noAnswer);
+  if (tools.open) return notThis();
+  endTool();
+  if (!card?.turn) return show(card ? wordsFor(card.lang).gone : wordsFor(menuLang).noAnswer, { talks: true });
   working(true); st('Asking the model...', 'asking again');
   try {
     await turn('ask-again', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ how, turn: card.turn }) }, { again: how });
   } finally { working(false); }
+}
+
+/** What is on the display belongs to a tool (an answer about a step, a timer): it is not the last
+ *  answer, so that one is left alone. Said for a moment; then the tool is back. */
+function notThis() {
+  if (onSound) { tools.rest(); toolButtons(); }                              // the sign that the microphone is on is covered
+  const text = wordsFor(menuLang).notThis;
+  drawTool(text); say(text); st(text, 'not an answer that can be changed');
+  setTimeout(() => { if (tools.open && $('lens').textContent === text) tools.wake(); }, 3000);
 }
 
 let turnedAt = 0;
@@ -963,19 +1011,19 @@ async function menu(does) {
   if (busy || starting) return;
   if (listening) await dropRecording();
   replacing = '';
-  if (does === 'help') { tools.away(); toolButtons(); return askText('help'); }
+  if (does === 'help') { endTool(); return askText('help'); }
   if (does === 'new') {
-    tools.away(); toolButtons();
+    endTool();
     working(true);
-    try { await call('reset', { method: 'POST' }, 15000); card = null; lastAsked = { q: '', turn: '' }; await show(wordsFor(menuLang).fresh); say(wordsFor(menuLang).fresh); st('New conversation.', 'new conversation'); }
+    try { await call('reset', { method: 'POST' }, 15000); card = null; lastAsked = { q: '', turn: '' }; await show(wordsFor(menuLang).fresh, { rest: true, talks: true }); say(wordsFor(menuLang).fresh); st('New conversation.', 'new conversation'); }
     catch (e) { await show(e.message); say(e.message); st(e.message, errorNote(e.message)); }
     finally { working(false); }
     return;
   }
   if (does !== 'wrong') return change(does);
   const wrong = cardShown && card.turn ? card : lastAsked;                 // the answer on the display, or what was asked last
-  tools.away(); toolButtons();
-  if (!card && !wrong.turn) return show(wordsFor(menuLang).noAnswer);
+  endTool();
+  if (!card && !wrong.turn) return show(wordsFor(menuLang).noAnswer, { talks: true });
   if (!glasses) { replacing = wrong.turn; $('q').value = wrong.q; $('q').focus?.(); $('q').select?.(); return st('Put your question right, then press Ask.', 'say it again'); }
   // The menu closes with an event that looks like leaving the app, which stops a recording:
   // the microphone starts once that has come (0.3 s in the simulator).
@@ -1016,7 +1064,7 @@ async function exitApp() {
   first.used('leave');
   // Said before the system asks "exit?", and not drawn over that question: if the person
   // stays, the glasses say what the next tap does instead of still saying "Listening...".
-  if (was) await show('Recording stopped.\nTap to talk.');
+  if (was) await show('Recording stopped.\nTap to talk.', { rest: true, talks: true });
   await off;
   const r = await bridge.shutDownPageContainer(1).catch(() => false);     // 1 = the system's own exit dialog
   console.log('[app] double tap: asked to leave', r);
@@ -1031,7 +1079,7 @@ async function exitApp() {
 }
 async function openAgain() {
   closed = false;
-  await show(readyScreen()); st('Ready.', 'ready');
+  await show(readyScreen(), { talks: true }); st('Ready.', 'ready');
 }
 
 $('b').onclick = () => { if (!toolDoes('talk')) toggle(); };
@@ -1081,7 +1129,7 @@ else {
 }
 
 /** Drawn at once, before the microphone has answered: a timer can ring in that moment, and stays on top. */
-const stopped = () => { st('Recording stopped. Tap to talk.', 'recording stopped'); return show('Recording stopped.\nTap to talk.'); };
+const stopped = () => { st('Recording stopped. Tap to talk.', 'recording stopped'); return show('Recording stopped.\nTap to talk.', { rest: true, talks: true }); };
 let dropped = false;                       // a recording was thrown away while the app was in the background
 function back() {
   const tell = dropped && !listening && !starting && !busy && !tools.open;   // not over a timer that rang meanwhile
@@ -1117,11 +1165,11 @@ if (glasses) {
     if ([OsEventTypeList.CLICK_EVENT, OsEventTypeList.LONG_PRESS_EVENT, OsEventTypeList.SCROLL_TOP_EVENT, OsEventTypeList.SCROLL_BOTTOM_EVENT].includes(type)) inFront = true;   // a touch reaches only the app in front
     if (type === OsEventTypeList.LONG_PRESS_EVENT) holdStart();
     else if (type === OsEventTypeList.LONG_PRESS_RELEASE_EVENT) holdEnd();
-    else if (type === OsEventTypeList.CLICK_EVENT) { tappedAt = performance.now(); if (closed) openAgain(); else if (!tapTooLate() && !toolDoes('tap') && (listening || busy || Date.now() - answeredAt > JUST_ANSWERED_MS)) toggle(); }
+    else if (type === OsEventTypeList.CLICK_EVENT) { tappedAt = performance.now(); if (closed) openAgain(); else if (!tapTooLate() && !toolDoes('tap')) toggle(); }
     else if (type === OsEventTypeList.DOUBLE_CLICK_EVENT) { if (!toolDoes('close')) exitApp(); }
-    else if (type === OsEventTypeList.SCROLL_TOP_EVENT) { if (answerHas() || !toolDoes('up')) swipe(-1); }
+    else if (type === OsEventTypeList.SCROLL_TOP_EVENT) { if (answerHas() || (!tools.open && upIsAnswer) || !toolDoes('up')) swipe(-1); }
     else if (type === OsEventTypeList.SCROLL_BOTTOM_EVENT) { if (answerHas() || !toolDoes('down')) swipe(1); }
-    else if (type === OsEventTypeList.SYSTEM_EXIT_EVENT || type === OsEventTypeList.ABNORMAL_EXIT_EVENT) { left++; inFront = false; held = 0; const on = onSound; tools.away(); toolButtons(); if (on) drawTool(homeText()); dropRecording(); }
+    else if (type === OsEventTypeList.SYSTEM_EXIT_EVENT || type === OsEventTypeList.ABNORMAL_EXIT_EVENT) { left++; inFront = false; held = 0; const on = onSound; endTool(); if (on) drawTool(homeText(), true, null, true); dropRecording(); }
     // Away from the app (the phone locked, another app on the glasses), the page keeps running:
     // a recording is stopped and thrown away rather than sent when the time is up.
     else if (type === OsEventTypeList.FOREGROUND_EXIT_EVENT) { menuShut?.(); inFront = false; held = 0; if (onSound) { tools.rest(); toolButtons(); } if (listening || starting) { dropped = true; dropRecording(); stopped(); } }
@@ -1185,7 +1233,7 @@ if (h?.ok && h.workIq?.needsEncryption) {
   const why = 'Work IQ is on, and this connection is not encrypted. In CanUEven on the computer, open Home and scan the code again.';
   if (!quiet) { await show(why); say(why); }
   st(why, 'not ready: ' + why);
-} else if (h?.ok) { if (!quiet) { await show(readyScreen()); say(readyText()); } st('Ready.', 'ready'); }
+} else if (h?.ok) { if (!quiet) { await show(readyScreen(), { talks: true }); say(readyText()); } st('Ready.', 'ready'); }
 else {
   const why = !h ? "Can't reach the computer." : !h.llm.ok ? h.llm.error : h.stt.error;
   if (!quiet) { await show(`Not ready: ${why}`); say(why); }
@@ -1220,7 +1268,7 @@ setInterval(async () => {
   const text = ready ? readyScreen() : now?.ok ? why : `Not ready: ${why}`;
   if (text === was) return;                // nothing has changed: the glasses are not drawn again
   if (!ready) st(why, 'not ready: ' + why);
-  await show(text); say(ready ? readyText() : why);
+  await show(text, { talks: Boolean(ready) }); say(ready ? readyText() : why);
 }, RECHECK_MS);
 </script>
 </body>
