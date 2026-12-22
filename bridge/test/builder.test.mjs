@@ -9,7 +9,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { needsInternet, wishFor, changeFor } from '../builder/wish.mjs';
-import { IDEAS } from '../builder/ideas.mjs';
+import { IDEAS, ideasFor } from '../builder/ideas.mjs';
 import { instructions, firstMessage, readReply } from '../builder/prompt.mjs';
 import { readProblems, checkApp } from '../builder/check.mjs';
 import { makeMaker } from '../builder/maker.mjs';
@@ -37,7 +37,7 @@ test('a wish for an app is one, for the glasses or for the computer; a question 
   assert.equal(wishFor('make me an app')?.unclear, true);
   for (const said of ['Make me an app that\'s a tea timer', 'make an app that’s for counting laps', 'I want an app that\'s a tea timer']) assert.equal(wishFor(said)?.where, 'glasses', said);
   for (const i of IDEAS) for (const lang of ['en', 'zh', 'zh-Hant']) assert.ok(i[lang], 'every idea in three scripts');
-  assert.equal(IDEAS.length, 12);
+  assert.equal(IDEAS.length, 4);
 });
 test('a change names its app, or is about the one that was open; an ordinary sentence is neither', () => {
   const names = [{ id: 'a1', name: 'Next Up' }, { id: 'b2', name: 'Tip Helper' }];
@@ -485,7 +485,7 @@ test('Work IQ: an app made while it was on is changed only by the model on this 
   w.maker.undo(id); w.maker.redo(id); w.maker.undo(id); w.faults.set(id, { message: 'TypeError: x', line: 2, what: 'tap' }); w.maker.repair(id); await w.settled(id);
   assert.equal(here.length, 3); assert.equal(w.asked.length, 0, 'nothing went to the cloud service'); assert.equal(w.store.get(id).stays, true);
   w.builder = () => ({ provider: cloud, service: 'anthropic', workIq: false, local: null });      // and no model here at all
-  assert.throws(() => w.maker.begin('smaller', { id }), (e) => e.code === 'stays' && e.status === 409 && /LM Studio/.test(e.message));
+  assert.throws(() => w.maker.begin('smaller', { id }), (e) => e.code === 'stays' && e.status === 409 && /On this computer/.test(e.message));
   assert.throws(() => w.maker.begin('the words of a try that failed', { stays: true }), { code: 'stays' });
   assert.equal(w.asked.length, 0); assert.equal(w.maker.jobs().length, 0);
 });
@@ -711,9 +711,14 @@ test('two tools of one connector: the wearer reads both reasons before the yes, 
   assert.ok(readReply(reply('to look', 'x'.repeat(119))).about.uses[0].why === 'to look');
 });
 
-test('the ideas are open for someone who has built nothing yet, not once there is an app of their own', async () => {
-  const { openIdeas } = await import('../panel/builder.js'), came = { id: 'a', included: true };
-  assert.equal(openIdeas([]), true); assert.equal(openIdeas([came]), true); assert.equal(openIdeas([came, { id: 'b' }]), false);
+test('three ideas, none that an app which came with CanUEven does already; the calendar one only with a calendar, and first', () => {
+  const folder = new URL('../glassapps/included/', import.meta.url), skip = /^(a|an|the|i|my|your|of|to|and|or|in|on|with|for|is|are|it|one|that|you|each|how|per|before|go|through|when|what|who|be|at|so)$/;
+  const words = (t) => new Set(t.toLowerCase().split(/[^a-z]+/).filter((w) => w && !skip.test(w)));
+  const about = fs.readdirSync(folder).map((id) => { const a = JSON.parse(fs.readFileSync(new URL(`${id}/about.json`, folder), 'utf8')); return [id, words(`${a.name} ${a.about}`)]; });
+  assert.ok(about.length > 15);
+  for (const idea of IDEAS) for (const [id, has] of about) assert.ok([...words(idea.en)].filter((w) => has.has(w)).length < 3, `${idea.en} is close to ${id}`);
+  assert.equal(ideasFor().length, 3); assert.ok(ideasFor().every((i) => !i.needs));
+  assert.equal(ideasFor(['calendar'])[0].needs, 'calendar'); assert.equal(ideasFor(['calendar']).length, 3); assert.ok(ideasFor(['todos']).every((i) => !i.needs));
 });
 
 test('an app may call a function of its own fetch; the one of the browser is still named', () => {

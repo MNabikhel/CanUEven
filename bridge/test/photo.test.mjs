@@ -576,11 +576,11 @@ test('bridge: a model that cannot see is named before anything is sent, with one
   assert.match(r.why, /marked Vision/); assert.equal(r.gone, true);
   // other trouble keeps its own words, and the picture stays
   lm.models = [VISION]; lm.refuse = 'the image and text need 5000 tokens, more than the context length of 4096, which is not enough';
-  const kept = await b.send(); assert.match((await b.call('GET', `do/photo-read?id=${kept.id}`)).json.why, /5000 tokens/); assert.equal((await b.call('GET', 'do/photo')).json.id, kept.id);
+  const kept = await b.send(); assert.match((await b.call('GET', `do/photo-read?id=${kept.id}`)).json.why, /longer context length/); assert.equal((await b.call('GET', 'do/photo')).json.id, kept.id);
   await b.call('POST', 'do/photo-done', {});
   Object.assign(lm, { models: [VISION], refuse: '', pieces: ['Four.'] });
   assert.equal((await b.ask('what comes after three')).reply, 'Four.');
-  assert.match((await b.ask('What does this say?')).reply, /Take or choose a picture/);
+  assert.match((await b.ask('What does this say?')).reply, /press "Picture"/);
 });
 test('bridge: with a cloud service chosen no picture is held or sent', async () => {
   lm.requests.length = 0;

@@ -54,7 +54,8 @@ test('every bottom line has one style: tap, swipe, up, down, double tap, three s
 
 test('the same touch for the same thing has the same words', () => {
   const NOT = /(?:^| {3})(?:Swipe (?:up|down): |Tap: (?:speak|ask more|once more|retry|take it back)|Swipe: (?:choose|select)|(?:Up|Down): go back|Double tap: (?:exit|quit|leave|no$))|撤销|撤銷|復原|开启|開啟|重试|重試/u;
-  for (const { file, text } of bottomLines()) assert.doesNotMatch(text, NOT, `${file}: ${text}`);
+  // a paused talk is left, not closed: it waits on the first screen
+  for (const { file, text } of bottomLines()) assert.doesNotMatch(file === 'glasses/stage.js' ? text.replace(/ {3}Double tap: leave$/, '') : text, NOT, `${file}: ${text}`);
 });
 
 test('an app that comes with CanUEven has a Chinese name, the one it shows, and opens by it', async () => {
@@ -70,17 +71,17 @@ test('an app that comes with CanUEven has a Chinese name, the one it shows, and 
 
 test('the screens of the computer are called what everything else calls them', () => {
   const page = read('panel.html'), screens = [...page.matchAll(/<button class="go" data-go="[a-z]+"[^>]*>([^<]+)/g)].map((m) => m[1].trim());
-  for (const name of ['Apps', 'My things', 'Connectors', 'What to say', 'Settings']) assert.ok(screens.some((s) => s.startsWith(name)), `${name}: ${screens}`);
+  for (const name of ['Apps', 'My things', 'Connectors', 'Try it', 'Settings']) assert.ok(screens.some((s) => s.startsWith(name)), `${name}: ${screens}`);
   // apps are deleted under Apps, notes, talks, cards and papers under My things
   for (const file of FILES) assert.doesNotMatch(read(file), /My Things|My apps screen|[Dd]elete (?:it|them|the app|an app)? ?(?:under|on) My things\.'[^\n]*apps/u, file);
   // a Chinese sentence names them as the Chinese menu does, not in English
   // (Home Assistant and LM Studio have "Settings" of their own)
-  const inChinese = (text) => [...text.matchAll(/[^'`\n]{0,30}[\u3400-\u9fff][ “「：，]{1,2}(?:Connectors|My things|Apps|Settings|Home|Try it|What to say)(?=[ ”」，。]{0,2}[\u3400-\u9fff，。”」])/gu)].map((m) => m[0]).filter((x) => !/Home Assistant|LM Studio/.test(x));
+  const inChinese = (text) => [...text.matchAll(/[^'`\n]{0,30}[\u3400-\u9fff][ “「：，]{1,2}(?:Connectors|My things|Apps|Settings|Home|Try it)(?=[ ”」，。]{0,2}[\u3400-\u9fff，。”」])/gu)].map((m) => m[0]).filter((x) => !/Home Assistant|LM Studio/.test(x));
   for (const file of [...FILES, 'lib.mjs', 'providers.mjs']) {
     assert.deepEqual(inChinese(read(file)), [], file);
     assert.doesNotMatch(read(file), /(?:电脑上的|電腦上的|打开|打開|进入|進入)(?:设置|設定|应用|應用|连接|連接|主页|主頁)(?:里|裡|页|頁)/u, `${file}: the name of a screen stands in quotes`);
   }
-  const menu = wordsIn('zh', { ...ZH, ...MENU }, FORMS); assert.deepEqual(['Home', 'What to say', 'Try it', 'Apps', 'My things', 'Connectors', 'Settings'].map((x) => menu(x)), ['主页', '可以说什么', '试一试', '应用', '我的内容', '连接', '设置']);
+  const menu = wordsIn('zh', { ...ZH, ...MENU }, FORMS); assert.deepEqual(['Home', 'Try it', 'Apps', 'My things', 'Connectors', 'Settings'].map((x) => menu(x)), ['主页', '试一试', '应用', '我的内容', '连接', '设置']);
   assert.match(read('features/glassapps.mjs'), /Delete under Apps\./); assert.doesNotMatch(read('features/glassapps.mjs'), /My things/);
 });
 

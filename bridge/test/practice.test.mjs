@@ -182,6 +182,12 @@ test('the computer: the other person answers in their role, with an answer ready
   for (const bad of [null, {}, { talk: 'x' }, { talk: [{ them: 'a' }] }]) await assert.rejects(reply(ctx, { body: bad }), /Say something/);
   assert.match(roleRules({ about: 'a', role: 'b', last: true }), /last reply/); assert.match(roleRules({ about: 'a', role: 'b', hard: true }), /hard to convince/);
 });
+test('the computer: a thank-you or a goodbye is an answer; silence, and what is made up for it, is none', async () => {
+  const loud = Buffer.alloc(32000); for (let i = 8000; i < 24000; i += 2) loud.writeInt16LE(Math.round(9000 * Math.sin(i / 5)), i);
+  const heard = async (text, body = loud) => (await practice.phone['POST practice-hear'](context([], { hear: async () => ({ text, language: 'en', ahead: 1 }) }), { body })).heard;
+  for (const text of ['Thank you.', 'Thank you very much.', 'Thanks.', 'Bye.', 'Bye-bye.', 'Bye, bye.', '谢谢。', 'I want a raise.']) { assert.equal(await heard(text), text); assert.equal(await heard(text, Buffer.alloc(32000)), '', 'nobody spoke'); }
+  for (const text of ['you', 'You.', 'you you you', 'Thanks for watching!', '谢谢观看', '[BLANK_AUDIO]', 'Thank you. Thank you. Thank you.']) assert.equal(await heard(text), '', text);
+});
 test('the computer: how it went needs the model for one sentence only, and does without it', async () => {
   const end = practice.phone['POST practice-end'], lines = ['Maybe I could get a raise, sorry, maybe.', 'I did the work of two people because Tom left.'];
   assert.equal((await end(context(['I would like a raise.']), { body: { lines } })).say, 'I would like a raise.');
@@ -386,7 +392,7 @@ test('cards: turn over, know or miss, and what was missed comes back until it is
   const seen = []; for (let i = 0; i < 5; i++) { seen.push(g.screen.split('\n')[2]); g.tools.tap(); g.tools.up(); }
   assert.deepEqual(seen, ['perro', 'pez', 'sol', 'gato', 'pan']);
   assert.match(g.screen, /Done! 4 of 5[\s\S]*> The missed ones again \(1\)[\s\S]*Keep these cards/); assert.equal(g.posts.length, 0, 'nothing is kept by itself');
-  for (let i = 0; i < 3; i++) g.tools.down(); g.tools.tap(); await settle();
+  assert.doesNotMatch(g.screen, /All of them/, 'four lines at most'); for (let i = 0; i < 2; i++) g.tools.down(); g.tools.tap(); await settle();
   assert.deepEqual([g.posts[0][0], g.posts[0][1].missed], ['cards-keep', ['gato']]); assert.match(g.screen, /Kept on the computer/); assert.doesNotMatch(g.screen, /Keep these/);
   g.tools.tap(); assert.match(g.screen, /0\/1 known\n\ngato/);
   g.tools.tap(); g.tools.up(); g.tools.tap(); assert.match(g.screen, /\n\ncat\n/, 'the other way round');

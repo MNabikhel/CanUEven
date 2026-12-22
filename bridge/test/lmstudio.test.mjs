@@ -383,11 +383,15 @@ test('a model this computer has no room for is not tried again at every sign of 
     const before = loads();
     assert.equal((await request('POST', 'lmstudio/reload')).status, 400, 'Reload still tries, and says why it failed');
     assert.ok(loads() > before, 'Reload tried at once');
+    const h = await health();
+    assert.deepEqual([h.llm.ok, h.llm.code], [false, 'not loaded'], 'the first screen does not say it is ready');
+    assert.match(h.llm.error, /could not load the model\. Choose a smaller one/);
   } finally {
     lm.noRoom = false;
   }
   assert.equal((await request('POST', 'lmstudio/reload')).status, 200);
   assert.equal(find(id).loaded_instances.length, 1, 'the model is in memory again for what follows');
+  assert.equal((await health()).llm.ok, true);
 });
 
 test('LM Studio that asks for an API token: the screens say what to do, and a saved token is tried', async () => {

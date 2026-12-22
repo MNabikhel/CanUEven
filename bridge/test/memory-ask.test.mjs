@@ -33,5 +33,5 @@ test('an answer that did not arrive says why and leaves the question; its words 
   await p.ready(true); fail = true; await p.buttons()[0].onclick();
   assert.equal(p.box.hidden, false); assert.deepEqual(p.said, ['CanUEven has stopped.']);
   for (const words of [ASK, LATER, ...p.buttons().map((b) => b.textContent)]) assert.match(ZH[words] ?? '', /[\u3400-\u9fff]/, words);
-  assert.match(fs.readFileSync(new URL('../panel.html', import.meta.url), 'utf8'), /id="memory-ask" hidden/);
+  assert.match(fs.readFileSync(new URL('../panel.html', import.meta.url), 'utf8'), /id="memory-ask"[^>]* hidden>/);
 });
