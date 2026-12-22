@@ -278,6 +278,22 @@ test('the window gives pages no access to this computer, keeps to the bridge, an
   assert.deepEqual(fs.readdirSync(dataDir), [], 'loading the window code writes nothing');
 });
 
+// Seen with the real program behind a logging proxy: it asked Google (redirector.gvt1.com) for a spelling
+// list at the first start, and the network for a "wpad" computer where the system looks for a proxy by itself.
+test('the window fetches no spelling list and looks for no proxy: both are settled before it is made', () => {
+  const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures');
+  const order = (platform) => {
+    const r = spawnSync(process.execPath, ['-r', path.join(fixtures, 'electron-preload.cjs'), '-e', `
+      Object.defineProperty(process, 'platform', { value: ${JSON.stringify(platform)} });
+      require(${JSON.stringify(path.join(fixtures, '..', '..', 'app', 'main.cjs'))});
+      setImmediate(() => console.log(JSON.stringify(require('electron').seen.order)));`], { encoding: 'utf8', timeout: 30000, env: { ...process.env, DATA_DIR: tempDir('quiet') } });
+    assert.equal(r.status, 0, r.stderr);
+    return JSON.parse(r.stdout.trim().split('\n').at(-1));
+  };
+  for (const platform of ['win32', 'linux']) assert.deepEqual(order(platform), ['switch no-proxy-server', 'ready', 'spelling []', 'window'], platform);
+  assert.deepEqual(order('darwin'), ['switch no-proxy-server', 'ready', 'window'], 'a Mac checks spelling itself, with its own list');
+});
+
 // The start screen's own script, run with a stand-in page: what it shows for the line the bridge
 // ended with (app/main.cjs hands it over as the problem).
 async function splashSays(problem) {
