@@ -80,7 +80,7 @@ test('a tap puts the draft on the computer, once; a swipe takes it off, and it c
   g.t += 200; g.tools.tap(); g.tools.tap(); await settle(); assert.match(g.screen, /Yes, but only[^]*One moment\.\.\.$/); g.tools.tap(); await settle();
   assert.deepEqual(g.posts, [['desk-put', { id: 'd1' }]]);
   wait.yes({ ok: true }); await settle();
-  assert.equal(g.screen, 'On your computer. Nothing was sent.\n\nYes, but only from March.\n\nTo copy it, open Home in CanUEven there.\n\nTap: talk   Down: take it off   Double tap: close');
+  assert.equal(g.screen, 'On your computer. Nothing was sent.\n\nYes, but only from March.\n\nTo copy it, open Home in CanUEven there.\nTo change it, swipe down first.\n\nTap: talk   Down: take it off   Double tap: close');
   g.tools.down(); await settle(); assert.equal(g.posts.length, 1, 'a swipe that was on its way takes nothing off'); g.t += 1000;
   g.tools.down(); g.tools.down(); await settle(); assert.deepEqual(g.names(), ['desk-put', 'desk-off']);
   assert.match(g.screen, /^Taken off the computer\. Not sent\.\n\nYes, but only/); g.t += 1000;

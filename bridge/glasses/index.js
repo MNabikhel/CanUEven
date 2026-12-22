@@ -230,7 +230,7 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
       let from = open, below = covered;
       while (from && tools[from].holds?.() && below?.which) { from = below.which; below = below.then; }
       if (from && tools[from].comesBack?.()) under = from;
-      if (!from || tools[from].holds?.()) from = waits();
+      if (!from || tools[from].holds?.()) { from = waits(); if (tools[from]?.onlyShown) from = ''; }      // a draft behind a newer answer is not meant
       about = (from && tools[from].about?.()) || null;
       if (open) deaf(); open = ''; last = ''; covered = null; for (const t of Object.values(tools)) t.away?.();
     },

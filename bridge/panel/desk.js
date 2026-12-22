@@ -8,7 +8,11 @@
 //     post(name, body)                  this computer's own address "pc/name"
 //     say(text)                         read out by a screen reader, from a line outside place
 //
-// Looks come from the page's style sheet (.pair .btn .text .soft .small .buttons); what stands in STYLE is layout only.
+// Looks come from the page's style sheet (the new design's .pair .btn .text .soft .small .buttons .arrive: no card, no
+// line, no blue); what stands in STYLE is layout only.
+//
+// A text whose words were changed comes back under a new id. A page that has not looked since can still copy the old
+// words; the computer then answers {ok: false} to "copied", and the card says so instead of "Copied.".
 import { wordsIn, pageLanguage } from '../glasses/language.js';
 
 export const EVERY_MS = 3000;              // how often an open page that can be seen looks for news
@@ -19,7 +23,9 @@ export const ZH = {
   Copy: '复制', Remove: '移除', 'Show all': '显示全部', 'Show less': '收起', 'Copied.': '已复制。', 'Removed.': '已移除。', 'Put it back': '放回来',
   'Not copied yet. The text is selected: press Ctrl+C.': '还没有复制。文字已选中：请按 Ctrl+C。', 'Not copied yet. The text is selected: press Cmd+C.': '还没有复制。文字已选中：请按 Cmd+C。',
   'Copied. The text is still here too.': '已复制。文字也还留在这里。', 'Not removed. Try again.': '没有移除，请再试一次。', 'Not put back. Try again.': '没有放回来，请再试一次。',
-  'It can no longer be put back.': '已经不能放回来了。', 'A new text from your glasses': '眼镜传来一段新文字',
+  'It can no longer be put back.': '已经不能放回来了。', 'Not put back: 5 texts wait already. Copy or remove one first.': '没有放回来：已经有 5 段文字了。请先复制或移除一段。',
+  'Copied, but this text has changed or gone. Check before you paste.': '已复制，但这段文字已经改过或不在了。粘贴前请核对。', 'This text had already changed or gone.': '这段文字此前已经改过或不在了。',
+  'A new text from your glasses': '眼镜传来一段新文字',
 };
 const STYLE = {
   list: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '32px' },
@@ -85,7 +91,7 @@ export function mountDesk(place, { post, say = () => {}, every = EVERY_MS }) {
     item.note = make('p', { className: 'small', hidden: true, style: STYLE.note });
     for (const b of [item.more, item.copy, remove]) b.setAttribute('aria-describedby', id);
     item.parts = [mark, item.shown, make('div', {}, item.more), make('div', { className: 'buttons', style: STYLE.row }, item.copy, remove), item.note];
-    item.el = make('li', {}, ...item.parts);
+    item.el = make('li', { className: 'arrive' }, ...item.parts);
     item.el.addEventListener('copy', () => note(item));                    // Ctrl+C was pressed: the line that asked for it goes
     open(item, false);
     // is it cut off? Asked again whenever its size changes: another window width, larger letters, a screen that opens
@@ -137,17 +143,21 @@ export function mountDesk(place, { post, say = () => {}, every = EVERY_MS }) {
     item.busy = false;
     if (!mine(item)) return;
     if (!r) return note(item, copy ? 'Copied. The text is still here too.' : 'Not removed. Try again.');
-    leave(item, copy ? 'Copied.' : 'Removed.', r.ok ? backMs - (Date.now() - from) : 0);
+    if (r.ok) return leave(item, copy ? 'Copied.' : 'Removed.', backMs - (Date.now() - from));
+    // changed or gone since this page last looked: the old words leave the page, and the line stays long enough to be read
+    const why = copy ? 'Copied, but this text has changed or gone. Check before you paste.' : 'This text had already changed or gone.';
+    leave(item, why, 0, backMs);
+    tell(why);
   }
   /** In place of the text, for as long as the computer still has it: what was done, and the way back. */
-  function leave(item, text, ms) {
+  function leave(item, text, ms, stays = 4000) {
     const had = inside(item.el) || document.activeElement === document.body, line = write(item.words, make('span', { id: `desk-gone-${item.id}`, tabIndex: -1, style: { outline: 'none' } }), text);
     const back = button(item, 'text', 'Put it back', () => putBack(item));
     back.setAttribute('aria-describedby', line.id); back.hidden = !(ms > 0);
     item.gone = { line, back };
     item.el.replaceChildren(make('div', { className: 'buttons', style: STYLE.went }, line, back), item.note);
     if (had) (back.hidden ? line : back).focus({ preventScroll: true });
-    clearTimeout(item.timer); item.timer = setTimeout(() => { if (mine(item) && item.gone) drop([item]); }, ms > 0 ? ms : 4000);
+    clearTimeout(item.timer); item.timer = setTimeout(() => { if (mine(item) && item.gone) drop([item]); }, ms > 0 ? ms : stays);
   }
   async function putBack(item) {
     if (item.busy) return;
@@ -157,6 +167,7 @@ export function mountDesk(place, { post, say = () => {}, every = EVERY_MS }) {
     if (!mine(item) || !item.gone) return;
     if (!r) return note(item, 'Not put back. Try again.');
     if (r.ok) return stay(item);
+    if (r.why === 'full') return note(item, 'Not put back: 5 texts wait already. Copy or remove one first.');   // "Put it back" stays, for its time
     leave(item, 'It can no longer be put back.', 0);
   }
   function stay(item) {

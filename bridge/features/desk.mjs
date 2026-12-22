@@ -27,8 +27,10 @@ const WAITS_MS = 10 * 60000;               // how long a draft waits for its tap
 const MOST_DRAFTS = 10;
 
 // ---- what is held -------------------------------------------------------------------------
-let texts = [];                            // [{ id, at, text, kind: 'draft' | 'own' | 'answer', to, from }], the newest last
-const copied = new Map();                  // id -> { item, timer }: just copied, for "Put it back"
+let texts = [];                            // [{ id, shown, at, text, kind: 'draft' | 'own' | 'answer', to, from, draft }], the newest last.
+                                           // id is what the glasses name it by; shown, what the page does: new with new words
+const copied = new Map();                  // shown -> { item, timer }: just copied, for "Put it back"
+let offed = [];                            // ids the glasses took off again: asked twice, both are answered the same
 const drafts = new Map();                  // id -> { words, form, to, in, tone, text, lang, until }: read on the glasses, or waiting for what it should say
 let seen = null;                           // the last answer that is not in the conversation: { text, from } or { draft: id }
 let era = 0;                               // counts what was forgotten: a text still being written then is thrown away
@@ -47,14 +49,24 @@ function hold(id, draft) { drafts.delete(id); drafts.set(id, { ...draft, until: 
  *  and a draft that was changed takes its own old place. */
 function put(item) {
   if (item.text.length > LONGEST) return 'long';
-  const there = texts.find((t) => t.id === item.id);
-  if (there) { there.text = item.text; return ''; }                         // the draft was made shorter since: the words the wearer reads now
+  offed = offed.filter((id) => id !== item.id);
+  const there = texts.find((t) => t.id === item.id) ?? texts.find((t) => t.text === item.text);       // said twice, it is there once
+  if (there) {                                                             // or the draft was made shorter since: the words the wearer reads now
+    if (there.text !== item.text) there.shown = newId();                    // a page that still shows the old words cannot copy them as these
+    Object.assign(there, item, { from: there.from || item.from || '' });
+    return '';
+  }
   if (texts.length >= MOST) return 'full';
   latest = Math.max(Date.now(), latest + 1);                               // two in the same moment still have an order
-  texts.push({ at: latest, to: '', from: '', ...item });
+  texts.push({ at: latest, to: '', from: '', shown: newId(), ...item });
   return '';
 }
 function dropCopied(id) { clearTimeout(copied.get(id)?.timer); copied.delete(id); }
+
+// CanUEven saying that something did not work is not an answer: "that" stays what it was before.
+const NOT_DONE = /^(?:not (?:kept|done|changed|saved|started)\b|the model (?:did not|could not|cannot)\b|(?:that|it) did not work\b|sorry\b|没有(?:记|放|做|改|保存)|沒有(?:記|放|做|改|儲存)|模型[没沒]|抱歉)/i;
+/** The answer that is there: the last one of the conversation, or what a feature answered beside it. */
+const lastAnswer = (ctx) => (ctx.aside ? ctx.before : { text: ctx.talk().findLast?.((m) => m.role === 'assistant')?.content ?? '', from: '' });
 
 /** server.mjs tells what a feature has just answered, for "put that on my computer"; null when nothing can be meant by "that". */
 export function deskSaw(answered, ctx) {
@@ -63,6 +75,7 @@ export function deskSaw(answered, ctx) {
   if (!feature) return;
   if (feature === 'desk') { seen = tool?.do === 'draft' ? { draft: tool.id } : ctx.before; return; }                                 // "put that" again, after "5 texts wait already", is still about the same
   if (!reply || (tool && !['list', 'papers'].includes(tool.kind))) return;                    // "Do this?", a timer, an app: not an answer
+  if (!tool && NOT_DONE.test(reply)) { seen = lastAnswer(ctx); return; }
   let from = '';
   if (feature === 'connect') {
     from = 'connected';
@@ -99,7 +112,8 @@ export function askDraft({ form = 'message', to = '', words, tone = '', in: lang
 /** What the model is asked to change a draft: how: 'shorter', 'friendlier', 'formal', 'english', 'mandarin' or 'words' (with what the person said). */
 export function askChange({ how, said = '', draft }) {
   const zh = how === 'mandarin' || (how !== 'english' && isChinese(draft.text)), w = CHANGES[zh ? 'zh' : 'en'];
-  return { system: RULES[zh ? 'zh' : 'en'], want: zh ? `${w[how]}\n${said ? `他的要求：${said}\n` : ''}\n他原来说的：${draft.words}\n\n信息：\n${draft.text}` : `${w[how]}\n${said ? `What they ask: ${said}\n` : ''}\nWhat the person first said: ${draft.words}\n\nThe message:\n${draft.text}` };
+  const first = [draft.words, draft.added].filter(Boolean).join(' ');         // what was added since counts too
+  return { system: RULES[zh ? 'zh' : 'en'], want: zh ? `${w[how]}\n${said ? `他的要求：${said}\n` : ''}\n他原来说的：${first}\n\n信息：\n${draft.text}` : `${w[how]}\n${said ? `What they ask: ${said}\n` : ''}\nWhat the person first said: ${first}\n\nThe message:\n${draft.text}` };
 }
 /** The message out of the model's reply: without "Here is the message:", quotes around all of it, a subject line or "[Your name]". */
 export function readDraft(reply) {
@@ -120,7 +134,8 @@ const SAY = {
     none: 'There is no answer to put on the computer. Ask a question first, or say "Put on my computer:" and then your own words.', own: 'Say "Put on my computer:" and then your own words.',
     workIq: 'Not done: Work IQ is on, so only your own words can be put on the computer. Say "Put on my computer:" and then what you want to find there.',
     full: `Not done: ${MOST} texts wait on the computer already. Copy or remove one there first.`, long: `Not done: that is too long. ${LONGEST} characters is the most.`,
-    late: 'Not done: that was too long ago. Say it once more.', gone: 'It was copied on the computer already.', failed: 'The model did not write a message. Say it another way and try again.', same: 'The model could not change it. Say what to change, for example "leave out the first sentence".',
+    late: 'Not done: that was too long ago. Say it once more.', gone: 'It is not on your computer any more.', failed: 'The model did not write the whole message. Ask for something short and try again.', same: 'Not changed. Say what to change, like "leave out the first sentence".',
+    send: 'CanUEven sends nothing. Put it on your computer, then copy it there.',
     check: (list) => `Check this, you did not say it: ${list}`,
   },
   zh: {
@@ -130,19 +145,33 @@ const SAY = {
     none: '还没有可以放到电脑上的回答。先问一个问题，或者说“放到我的电脑上：”，再说你自己的话。', own: '请说“放到我的电脑上：”，再说你自己的话。',
     workIq: '没有放上去：Work IQ 已打开，只能放你自己说的话。请说“放到我的电脑上：”，再说你想放的内容。',
     full: `没有放上去：电脑上已经有 ${MOST} 段文字。请先在电脑上复制或移除一段。`, long: `没有放上去：太长了，最多 ${LONGEST} 个字。`,
-    late: '没有放上去：时间太久了，请再说一次。', gone: '已经在电脑上复制了。', failed: '模型没有写出内容，请换个说法再试一次。', same: '模型没能修改。请说出要改什么，例如“去掉第一句”。',
+    late: '没有放上去：时间太久了，请再说一次。', gone: '电脑上已经没有这段文字了。', failed: '模型没有写出完整的信息。请让它写短一点，再试一次。', same: '没有改动。请说出要改什么，例如“去掉第一句”。',
+    send: 'CanUEven 不会发送。请放到电脑上，再在那里复制。',
     check: (list) => `请核对，这不是你说的：${list}`,
   },
 };
+// "Send it" on a draft: CanUEven does not send, and the model is not asked to pretend
+const SEND = /^(?:(?:ok(?:ay)?|yes|yeah|now|please|just|and|can you|could you)[,]? )*send (?:it|this|that|the (?:message|reply|draft|e-?mail|text|note))(?: (?:to|off)(?: [^?]{1,40})?)?(?: (?:now|please|for me))?[.!?]*$|^(?:请|請|帮我|幫我|现在|現在)?(?:把(?:它|这个|這個|信息|訊息|回复|回覆))?(?:发|發)(?:送|出去|了|给.{1,8}|給.{1,8})吧?[。！!]*$/iu;
+const sends = (text) => SEND.test(String(text).trim()) && deskRequest(text)?.do !== 'that';
 const wordsFor = (zh) => SAY[zh ? 'zh' : 'en'];
 const no = (ctx, why) => ({ ok: false, why, en: SAY.en[why], zh: ctx.script(SAY.zh[why]) });
 const answered = async (r) => ({ ...r, zh: await r.zh });
 
 /** Has the model write or change a draft, and holds it. One more try when a number, a day or a month is in it that nobody
- *  said; if it stays, the glasses say so. */
-async function compose(ctx, id, draft, ask, lang) {
+ *  said; if it stays, the glasses say so. A message that was cut off is none. accept(text): is it a change at all?
+ *  Why a model server refused can repeat what it was given, which stays out of the log: only our own sentence goes on. */
+async function compose(ctx, id, draft, ask, lang, accept = () => true) {
   const mine = era, held = drafts.has(id), words = [draft.words, draft.added].filter(Boolean).join(' ');
-  const once = async (more = '') => ctx.script(readDraft(await ctx.write({ system: ask.system, want: ask.want + more, most: 400, asIs: true })).slice(0, LONGEST_DRAFT));
+  const once = async (more = '') => {
+    let reply;
+    try { reply = await ctx.write({ system: ask.system, want: ask.want + more, most: 400, asIs: true, whole: true }); } catch (e) {
+      if (ctx.cancel?.aborted || ['unreachable', 'token'].includes(e.code)) throw e;
+      throw Object.assign(new Error(await ctx.script(wordsFor(lang !== 'en').failed)), { code: e.code });
+    }
+    const read = ctx.script(readDraft(reply));
+    const text = await read;
+    return text.length > LONGEST_DRAFT ? '' : text;
+  };
   let text = await once(), odd = invented(words, text);
   if (text && odd.length) {
     const zh = isChinese(text), again = await once(zh ? `\n\n不要写这些，他没有说过：${odd.join('、')}` : `\n\nDo not write these, the person did not say them: ${odd.join(', ')}`), left = invented(words, again);
@@ -150,23 +179,24 @@ async function compose(ctx, id, draft, ask, lang) {
   }
   if (mine !== era || (held && !drafts.has(id))) return { over: true };     // forgotten, dropped, or other settings, while it was written
   if (!text) return {};
+  if (!accept(text)) return { same: true };
   hold(id, { ...draft, text, lang, odd });
   return { text, odd };
 }
 /** The draft as the glasses get it. */
-async function draftTool(ctx, id, changed = false) {
-  const d = drafts.get(id), say = wordsFor(d.lang !== 'en'), check = d.odd?.length ? await ctx.script(say.check(d.odd.join(', '))) : '';
+async function draftTool(ctx, id, changed = false, note = '') {
+  const d = drafts.get(id), say = wordsFor(d.lang !== 'en'), check = note ? await ctx.script(say[note]) : d.odd?.length ? await ctx.script(say.check(d.odd.join(', '))) : '';
   return { kind: 'desk', do: 'draft', id, to: d.to, text: d.text, ...(check ? { check } : {}), ...(changed ? { changed } : {}), lang: d.lang };
 }
-async function showDraft(ctx, id, changed) {
-  const tool = await draftTool(ctx, id, changed), say = wordsFor(tool.lang !== 'en');
+async function showDraft(ctx, id, changed, note) {
+  const tool = await draftTool(ctx, id, changed, note), say = wordsFor(tool.lang !== 'en');
   return { reply: [say.draft(tool.to), '', tool.text, ...(tool.check ? ['', tool.check] : []), '', say.how].join('\n'), tool };
 }
 /** Something is on the computer now: what the glasses say, and the way to take it off again. */
 function there(item, ctx) {
-  const same = texts.find((t) => t.text === item.text), say = wordsFor(ctx.zh), why = same ? '' : put(item);      // said twice, it is there once
-  if (same) item = same;
+  const say = wordsFor(ctx.zh), why = put(item);
   if (why) return { reply: say[why], still: true };
+  item = texts.find((t) => t.text === item.text);
   return { reply: say.there, still: true, tool: { kind: 'desk', do: 'there', id: item.id, text: item.from ? '' : item.text, lang: ctx.lang } };      // what a service said is not sent to the phone a second time: this question may have come unencrypted
 }
 async function write(ctx, asked, id = newId()) {
@@ -187,8 +217,9 @@ export default {
     { en: 'Put on my computer: ...', zh: '放到我的电脑上：……', about: { en: 'Your own words, ready to copy there.', zh: '把你自己的话放到电脑上，方便复制。' }, like: { en: 'call the plumber at nine', zh: '九点给水管工打电话' } },
   ],
   /** On the display a draft comes first: "shorter" is about it, not about an older answer. */
-  onDisplay: (text, ctx) => onDraft(ctx?.about) && (Boolean(draftChange(text)) || deskRequest(text)?.do === 'that'),
+  onDisplay: (text, ctx) => onDraft(ctx?.about) && (Boolean(draftChange(text)) || sends(text) || deskRequest(text)?.do === 'that'),
   match(text, ctx) {
+    if (onDraft(ctx?.about) && sends(text)) return { do: 'send', id: ctx.about.id };
     const change = onDraft(ctx?.about) ? draftChange(text) : null;
     return change ? { do: 'change', id: ctx.about.id, ...change } : deskRequest(text);
   },
@@ -196,18 +227,21 @@ export default {
     const say = wordsFor(ctx.zh), workIq = Boolean(ctx.cfg?.workIq);
     if (asked.do === 'own') return asked.text ? there({ id: newId(), kind: 'own', text: asked.text }, ctx) : { reply: say.own, still: true };
     if (workIq) return { reply: say.workIq, still: true };
+    if (asked.do === 'send') return draftOf(asked.id) ? showDraft(ctx, asked.id, false, 'send') : { reply: say.late };
     if (asked.do === 'that') {
       const id = onDraft(ctx.about) ? ctx.about.id : ctx.before?.draft, d = draftOf(id);
-      if (d?.text) return there({ id, kind: 'draft', text: d.text, to: d.to }, ctx);
-      const last = ctx.aside ? ctx.before : { text: ctx.talk().findLast?.((m) => m.role === 'assistant')?.content ?? '', from: '' };
+      if (d?.text) return there({ id, kind: 'draft', text: d.text, to: d.to, draft: d }, ctx);
+      const last = lastAnswer(ctx);
       return last?.text ? there({ id: newId(), kind: 'answer', text: last.text, from: last.from ?? '' }, ctx) : { reply: say.none, still: true };
     }
     if (asked.do === 'change') {
       const d = draftOf(asked.id);
       if (!d) return { reply: say.late };
       const draft = { ...d, ...(asked.how === 'words' ? { added: [d.added, asked.words].filter(Boolean).join(' ') } : {}) };
-      const made = await compose(ctx, asked.id, draft, askChange({ how: asked.how, said: asked.words, draft }), d.lang);
+      const changes = (text) => text !== d.text && (asked.how !== 'shorter' || text.length < d.text.length);
+      const made = await compose(ctx, asked.id, draft, askChange({ how: asked.how, said: asked.words, draft }), d.lang, changes);
       if (made.over) return { reply: say.late };
+      if (made.same) return showDraft(ctx, asked.id, false, 'same');
       return made.text ? showDraft(ctx, asked.id, true) : { reply: say.failed };
     }
     if (asked.say) return write(ctx, asked);
@@ -227,47 +261,52 @@ export default {
     /** The tap on a draft. The page only names it: the words are the ones held here. */
     'POST desk-put': async (ctx, { body }) => {
       const id = String(body?.id ?? ''), d = draftOf(id);
-      if (copied.has(id)) return answered(no(ctx, 'gone'));
+      if ([...copied.values()].some((c) => c.item.id === id)) return answered(no(ctx, 'gone'));
       if (has(id) && !d?.text) return { ok: true };
       if (!d?.text || ctx.cfg?.workIq) return answered(no(ctx, d?.text ? 'workIq' : 'late'));
-      const why = put({ id, kind: 'draft', text: d.text, to: d.to });
+      const why = put({ id, kind: 'draft', text: d.text, to: d.to, draft: d });
       return why ? answered(no(ctx, why)) : { ok: true };
     },
     /** Off the computer again, after a tap or a sentence that was a mistake. A draft stays one. */
     'POST desk-off': async (ctx, { body }) => {
-      const id = String(body?.id ?? '');
-      if (copied.has(id)) return answered(no(ctx, 'gone'));
-      texts = texts.filter((t) => t.id !== id);
+      const id = String(body?.id ?? ''), item = texts.find((t) => t.id === id);
+      if (!item) return offed.includes(id) ? { ok: true } : answered(no(ctx, 'gone'));
+      texts = texts.filter((t) => t !== item);
+      offed = [...offed, id].slice(-MOST_DRAFTS);
+      if (item.draft) hold(id, { ...item.draft, text: item.text });        // it is a draft again, however long it waited
       return { ok: true };
     },
     'POST desk-drop': (ctx, { body }) => { drafts.delete(String(body?.id ?? '')); return { ok: true }; },
   },
   pc: {
     /** The card on Home: the newest first. */
-    'POST desk': () => ({ texts: texts.map(({ id, at, text, kind, to, from }) => ({ id, at, text, kind, to, from })).reverse(), backMs: BACK_MS }),
+    'POST desk': () => ({ texts: texts.map(({ shown: id, at, text, kind, to, from }) => ({ id, at, text, kind, to, from })).reverse(), backMs: BACK_MS }),
     /** It was copied, or is not wanted: gone from the card now, and for good when the time for "Put it back" is over. */
     'POST desk-copied': (ctx, { body }) => {
-      const id = String(body?.id ?? ''), item = texts.find((t) => t.id === id);
+      const id = String(body?.id ?? ''), item = texts.find((t) => t.shown === id);
       if (!item) return { ok: copied.has(id) };
       texts = texts.filter((t) => t !== item);
       const timer = setTimeout(() => copied.delete(id), BACK_MS); timer.unref?.();
       copied.set(id, { item, timer });
-      drafts.delete(id);
+      drafts.delete(item.id);
       return { ok: true };
     },
     'POST desk-back': (ctx, { body }) => {
       const id = String(body?.id ?? ''), item = copied.get(id)?.item;
-      if (!item) return { ok: has(id) };
+      if (!item) return { ok: texts.some((t) => t.shown === id) };
+      if (texts.length >= MOST) return { ok: false, why: 'full' };          // still to be had until the time is over
       dropCopied(id);
       texts = [...texts, item].sort((a, b) => a.at - b.at);
       return { ok: true };
     },
   },
   held(ctx, why) {
-    const n = texts.length;
-    if (!n || why === 'new') return null;
-    return { memory: true, en: `In memory: ${n === 1 ? 'a text' : `${n} texts`} for you to copy on the computer. Gone once copied, or when CanUEven closes.`, zh: `内存里：${n} 段等你在电脑上复制的文字。复制后或 CanUEven 关闭时就没有了。`,
-      gone: { en: n === 1 ? 'The text for the computer is gone.' : `The ${n} texts for the computer are gone.`, zh: `放在电脑上的 ${n} 段文字没有了。` } };
+    const n = texts.length, draft = [...drafts.values()].some((d) => d.until > Date.now() && d.text && !texts.some((t) => t.draft?.text === d.text)), back = copied.size;
+    if (!(n || draft || back) || why === 'new') return null;
+    const en = [n ? `${n === 1 ? 'a text' : `${n} texts`} for you to copy on the computer` : '', draft ? 'a draft you have not put there' : '', back ? `${back === 1 ? 'a copied text' : `${back} copied texts`} you can still put back` : ''].filter(Boolean).join(', ');
+    const zh = [n ? `${n} 段等你在电脑上复制的文字` : '', draft ? '一份还没放上去的草稿' : '', back ? `${back} 段还可以放回来的文字` : ''].filter(Boolean).join('，');
+    const all = n + back + (draft ? 1 : 0);
+    return { memory: true, en: `In memory: ${en}.`, zh: `内存里：${zh}。`, gone: { en: all === 1 ? 'The text for the computer is gone.' : `The ${all} texts for the computer are gone.`, zh: `给电脑的 ${all} 段文字没有了。` } };
   },
   /** The texts outlive the conversation: only "forget everything" takes them. A draft goes with another model or a new conversation. */
   forget(why) {
@@ -276,7 +315,7 @@ export default {
     era++;
     drafts.clear(); sweep();
     if (why !== 'everything') return;
-    texts = [];
+    texts = []; offed = [];
     for (const id of [...copied.keys()]) dropCopied(id);
   },
 };

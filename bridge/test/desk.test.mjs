@@ -71,7 +71,7 @@ test('a draft made shorter after it was put takes the old one\'s place, and one 
   replies = ['Yes, but only from March.', 'From March.']; const { tool: { id } } = await ask('Write a reply to Priya: yes, but only from March'), about = { kind: 'desk', step: 'draft', id };
   await press('desk-put', { id }); await ask('shorter', { about }); await press('desk-put', { id }); assert.deepEqual(waiting().map((x) => x.text), ['From March.']);
   assert.deepEqual(await press('desk-off', { id }), { ok: true }); assert.deepEqual(await press('desk-off', { id }), { ok: true }, 'asked twice, because the first answer was lost');
-  await press('desk-put', { id }); pc('desk-copied', { id }); assert.match((await press('desk-off', { id })).en, /copied/);
+  await press('desk-put', { id }); pc('desk-copied', { id: waiting()[0].id }); assert.match((await press('desk-off', { id })).en, /not on your computer/);
   let done; replies = [() => new Promise((r) => { done = r; })];
   const { tool } = await ask('Write a reply to Priya'), writing = press('desk-write', { id: tool.id, text: 'yes' }); for (let i = 0; i < 1000 && !done; i++) await new Promise((r) => setImmediate(r));
   await press('desk-drop', { id: tool.id }); done('Yes.'); assert.equal((await writing).why, 'late'); assert.equal((await press('desk-put', { id: tool.id })).ok, false);
@@ -166,6 +166,79 @@ test('a draft still being written when everything is forgotten does not come bac
   const { tool, reply } = await asking; assert.equal(tool, undefined); assert.doesNotMatch(reply, /Yes\./);
 });
 
+test('why the model refused does not travel on: it can repeat the words', async () => {
+  const failing = { write: async (o) => { throw new Error(`bad request: ${o.want}`); } };
+  await assert.rejects(ask('Write a reply to Priya: marmalade', failing), (e) => !/marmalade/.test(e.message) && /did not write/.test(e.message));
+  await assert.rejects(ask('Write a reply to Priya: marmalade', { write: async () => { throw Object.assign(new Error('not reachable'), { code: 'unreachable' }); } }), /not reachable/);
+});
+
+test('a refusal is no answer: "that" stays what it was', async () => {
+  deskSaw({ feature: 'connect', reply: 'Dentist at nine.' }, context());
+  deskSaw({ feature: 'kept', reply: 'Not kept: that was too long ago. Say it once more.' }, context('', { aside: true }));
+  await ask('Put that on my computer', { aside: true }); assert.equal(waiting()[0].text, 'Dentist at nine.');
+});
+
+test('a message that was cut off or too long is not shown as a draft, and "shorter" keeps what was added', async () => {
+  replies = [''];
+  assert.match((await ask('Write a reply to Priya: yes')).reply, /whole message/); assert.equal(wrote[0].whole, true);
+  replies = ['word '.repeat(400)]; assert.equal((await ask('Write a reply to Priya: yes')).tool, undefined);
+  replies = ['Yes.', 'Yes. I am away on Monday.', 'Away Monday, yes.'];
+  const { tool } = await ask('Write a reply to Priya: yes'), about = { kind: 'desk', step: 'draft', id: tool.id };
+  await ask('add that I am away on Monday', { about });
+  const shorter = await ask('shorter', { about });
+  assert.match(wrote.at(-1).want, /yes[^\n]*away on Monday/); assert.equal(shorter.tool.text, 'Away Monday, yes.'); assert.equal(shorter.tool.check, undefined);
+});
+
+test('"Changed." is not said when nothing changed or "shorter" came back longer', async () => {
+  replies = ['Yes, from March.', 'Yes, from March.', 'Yes, but I really can only do it from March.'];
+  const { tool } = await ask('Write a reply to Priya: yes, from March'), about = { kind: 'desk', step: 'draft', id: tool.id };
+  for (const said of ['friendlier', 'shorter']) {
+    const got = await ask(said, { about });
+    assert.equal(got.tool.text, 'Yes, from March.'); assert.equal(got.tool.changed, undefined); assert.match(got.tool.check, /Not changed/);
+  }
+});
+
+test('"send it" on a draft: CanUEven sends nothing, and the model is not asked', async () => {
+  replies = ['Yes.'];
+  const { tool } = await ask('Write a reply to Priya: yes'), about = { kind: 'desk', step: 'draft', id: tool.id };
+  for (const said of ['send it', 'Send it to Priya.', 'OK, send the message now', '发送吧', '把它发给小李']) {
+    const got = await ask(said, { about });
+    assert.match(got.reply, /sends nothing|不会发送/, said); assert.equal(got.tool.text, 'Yes.');
+  }
+  assert.equal(wrote.length, 1); assert.deepEqual(waiting(), []);
+  assert.equal((await ask('send it to my computer', { about })).tool.do, 'there');
+});
+
+test('taken off after the ten minutes, it is a draft again; once it is gone, that is said', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'] });
+  replies = ['Yes.'];
+  const { tool: { id } } = await ask('Write a reply to Priya: yes');
+  await press('desk-put', { id }); t.mock.timers.tick(11 * 60000);
+  assert.deepEqual(await press('desk-off', { id }), { ok: true }); assert.deepEqual(await press('desk-put', { id }), { ok: true });
+  pc('desk-copied', { id: waiting()[0].id }); desk.forget('everything');
+  assert.match((await press('desk-off', { id })).en, /not on your computer/);
+});
+
+test('the same words are there once; new words have a new name for the page; "Put it back" never makes six', async () => {
+  replies = ['Yes, but only from March.', 'From March.'];
+  const { tool: { id } } = await ask('Write a reply to Priya: yes, but only from March'), about = { kind: 'desk', step: 'draft', id };
+  await press('desk-put', { id }); const before = waiting()[0].id;
+  await ask('shorter', { about }); await press('desk-put', { id });
+  assert.notEqual(waiting()[0].id, before); assert.deepEqual(pc('desk-copied', { id: before }), { ok: false });
+  await ask('Put on my computer: From March.'); assert.equal(waiting().length, 1);
+  const gone = waiting()[0].id; pc('desk-copied', { id: gone });
+  for (let i = 0; i < MOST; i++) await ask(`Put on my computer: text ${i}`);
+  assert.deepEqual(pc('desk-back', { id: gone }), { ok: false, why: 'full' }); assert.equal(waiting().length, MOST);
+});
+
+test('"What do you know about me?" names a draft that waits and a text that can be put back', async () => {
+  replies = ['Yes.'];
+  await ask('Write a reply to Priya: yes');
+  assert.match(desk.held(context(), 'all').en, /draft/);
+  desk.forget('everything'); await ask('Put on my computer: apples'); pc('desk-copied', { id: waiting()[0].id });
+  assert.match(desk.held(context(), 'all').en, /put back/);
+});
+
 // ---- the whole program ----------------------------------------------------------------------
 let port, bridge, log = '', model = 'Bananas are rich in potassium.';
 const bodies = [], dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-desk-'));
@@ -233,6 +306,22 @@ test('nothing of it is in a file or in the log, and "forget everything" empties 
   for (const f of walk(dataDir)) assert.ok(!fs.readFileSync(f).includes(SECRET), f);
   assert.match(log, /-> desk/, 'LOG_TEXT is on, and only the feature is named'); assert.ok(!log.includes(SECRET)); assert.ok(!log.includes('my own words')); assert.ok(!log.includes('Priya'));
   await say('Forget everything'); assert.deepEqual(await list(), []);
+});
+
+test('on a draft "No, I said April" is about the draft; behind a newer answer nothing is', async () => {
+  model = 'Yes, from March.'; const { tool } = await say('Write a reply to Priya: yes, from March'), about = { kind: 'desk', step: 'draft', id: tool.id };
+  model = 'Yes, from April.'; const got = await say('No, I said April', about);
+  assert.equal(got.tool?.text, 'Yes, from April.'); assert.match(bodies.at(-1), /April/);
+});
+
+test('with LOG_TEXT=1 a model server that repeats the words in its error does not get them into the log', async (t) => {
+  const w = await watched(t, { marks: ['Quastelhof'], env: { LOG_TEXT: '1' }, answer: () => { throw new Error('x'); } });
+  w.model.close();
+  const echo = http.createServer((req, res) => { let b = ''; req.on('data', (d) => { b += d; }); req.on('end', () => { res.writeHead(req.url.includes('chat') ? 400 : 200, { 'Content-Type': 'application/json' }); res.end(req.url.includes('chat') ? JSON.stringify({ error: { message: `cannot read: ${b}` } }) : JSON.stringify({ data: [{ id: 'made-up/model' }] })); }); });
+  await new Promise((r) => echo.listen(w.model.port, '127.0.0.1', r)); t.after(() => { echo.closeAllConnections(); echo.close(); });
+  const answer = await w.ask('Write a reply to Priya: yes, at Quastelhof');
+  assert.doesNotMatch(JSON.stringify(answer), /Quastelhof/);
+  await w.stop(); w.stays('Quastelhof');
 });
 
 test('watched from outside: the words are never printed, never written down, given to no program and sent nowhere', async (t) => {

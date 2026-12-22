@@ -168,3 +168,46 @@ test('a draft changed on the glasses after it was put here: an open page shows i
   await until('the new words', () => shows('Yes.') && !shows('gladly'));
   press('Copy'); await until('copied', () => shows('Copied.')); assert.equal(clip, 'Yes.');
 });
+
+test('a text changed since the page last looked: copying the old words is not called a success, and the new one takes its place', async () => {
+  const real = { 'POST desk': desk.pc['POST desk'], 'POST desk-copied': desk.pc['POST desk-copied'] };
+  // the computer's side as it is with a new id for new words: the old id is not there any more
+  let texts = [{ id: 'old', at: 1, text: 'Yes, gladly.', kind: 'draft', to: 'Priya', from: '' }];
+  try {
+    desk.pc['POST desk'] = () => ({ texts, backMs: 300 });
+    desk.pc['POST desk-copied'] = (c, { body }) => ({ ok: texts.some((t) => t.id === body.id) });
+    open(); await until('the draft', () => shows('Yes, gladly.'));
+    const change = () => { texts = [{ id: 'new', at: 2, text: 'Yes.', kind: 'draft', to: 'Priya', from: '' }]; };
+    change(); press('Copy');
+    await until('the warning', () => shows('Copied, but this text has changed or gone.'));
+    assert.ok(!shows('gladly'), 'the old words leave the page'); assert.ok(place.all((e) => e.tag === 'button' && !e.hidden && e.textContent === 'Put it back').length === 0);
+    await until('the new words', () => shows('Yes.')); assert.ok(shows('Check before you paste.'), 'the line is still there');
+    await wait(150); assert.ok(said.includes('Copied, but this text has changed or gone. Check before you paste.'));
+    await until('the line goes', () => !shows('Check before')); assert.ok(shows('Yes.'));
+    texts = []; press('Remove'); await until('the line', () => shows('This text had already changed or gone.')); assert.ok(!shows('Copied'));
+  } finally { Object.assign(desk.pc, real); }
+});
+
+test('an id that goes and a new one in its place: the new words show by themselves, and the keyboard is not left nowhere', async () => {
+  const real = desk.pc['POST desk'];
+  let texts = [{ id: 'a', at: 1, text: 'Old words', kind: 'own', to: '', from: '' }];
+  try {
+    desk.pc['POST desk'] = () => ({ texts, backMs: 20000 });
+    open(); await until('the text', () => shows('Old words')); button('Copy').focus();
+    texts = [{ id: 'b', at: 2, text: 'New words', kind: 'own', to: '', from: '' }];
+    await until('the new words', () => shows('New words')); assert.ok(!shows('Old words')); assert.equal(place.all((e) => e.tag === 'li').length, 1);
+    assert.equal(doc.activeElement, place.all((e) => e.tag === 'h2')[0], 'not on the new Copy: the words are read first');
+  } finally { desk.pc['POST desk'] = real; }
+});
+
+test('Put it back with 5 texts waiting already: the card says so, and it can be tried again', async () => {
+  await put('Eggs'); open(); await until('the text', () => shows('Eggs'));
+  press('Copy'); await until('copied', () => shows('Copied.'));
+  const real = desk.pc['POST desk-back'];
+  try {
+    desk.pc['POST desk-back'] = () => ({ ok: false, why: 'full' });
+    press('Put it back'); await until('the line', () => shows('Not put back: 5 texts wait already. Copy or remove one first.'));
+    assert.ok(!shows('no longer')); button('Put it back');
+  } finally { desk.pc['POST desk-back'] = real; }
+  press('Put it back'); await until('back', () => shows('Eggs')); assert.ok(!shows('5 texts'));
+});
