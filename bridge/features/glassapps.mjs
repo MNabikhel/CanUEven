@@ -50,13 +50,15 @@ function apart(a, b) {
 /** An app answers to its name in both languages. */
 const sounds = (a) => [a.name, a.zh?.name].filter(Boolean).map(soundOf);
 const alike = (apps, app) => apps.filter((a) => sounds(a).some((n) => sounds(app).includes(n)));
-/** The app that was named, or null. typed: letter by letter, heard: a slip or two in a longer name is forgiven. */
-export function named(apps, said, { heard = false } = {}) {
+/** The app that was named, or null. typed: letter by letter, heard: a slip or two in a longer name is forgiven,
+ *  and one more after "open" (sure) when it starts alike: "open friends guy" is the app Friend Sky. */
+export function named(apps, said, { heard = false, sure = false } = {}) {
   const want = soundOf(said);
   if (!want) return null;
   const same = apps.find((a) => sounds(a).includes(want));
   if (same || !heard) return same ?? null;
-  const near = apps.map((a) => ({ a, ...sounds(a).map((n) => ({ d: apart(n, want), most: n.length < 8 ? 0 : n.length < 12 ? 1 : 2 })).sort((x, y) => (x.d - x.most) - (y.d - y.most))[0] })).filter((x) => x.d <= x.most).sort((x, y) => x.d - y.d);
+  const most = (name) => (name.length < 8 ? 0 : name.length < 12 ? 1 : 2) + (sure && name.length > 5 && want.slice(0, name.length < 8 ? 2 : 4) === name.slice(0, name.length < 8 ? 2 : 4) ? 1 : 0);
+  const near = apps.map((a) => ({ a, ...sounds(a).map((n) => ({ d: apart(n, want), most: most(n) })).sort((x, y) => (x.d - x.most) - (y.d - y.most))[0] })).filter((x) => x.d <= x.most).sort((x, y) => x.d - y.d);
   return near.length && (near.length === 1 || near[0].d < near[1].d) ? near[0].a : null;
 }
 /** What is asked for: { do: 'list' }, { do: 'open' | 'delete' | 'close', app }, { do: 'none', said }, or null. */
@@ -70,7 +72,7 @@ export function appWish(text, apps, { heard = false } = {}) {
       const m = s.match(way), said = m && (m[1] ?? m[2])?.trim();
       if (!said) continue;
       // Deleting takes the name as it is; and two apps of one name are for the wearer to tell apart.
-      const how = { heard: heard && what !== 'delete' }, found = (app) => (alike(apps, app).length > 1 && what !== 'close' ? { do: 'several', what, apps: alike(apps, app) } : { do: what, app });
+      const how = { heard: heard && what !== 'delete', sure: what === 'open' && /^(?:open|launch) /i.test(s) }, found = (app) => (alike(apps, app).length > 1 && what !== 'close' ? { do: 'several', what, apps: alike(apps, app) } : { do: what, app });
       const whole = named(apps, said, how);
       if (whole) return found(whole);
       const w = said.match(APP_WORD), inner = w && (w[1] ?? w[2] ?? w[3] ?? w[4])?.trim();
