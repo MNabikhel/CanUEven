@@ -1,0 +1,10 @@
+{
+  "kind": "glasses",
+  "name": "Work Time",
+  "about": "Counts how long you work on each project today, and shows it as bars",
+  "zh": {
+    "name": "工作时长",
+    "about": "记下今天每个项目做了多久，画成横条"
+  },
+  "uses": []
+}

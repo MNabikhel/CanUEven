@@ -1,0 +1,10 @@
+{
+  "kind": "glasses",
+  "name": "Time Plan",
+  "about": "Say what you want to do, and your next two hours become blocks with the time left in each",
+  "zh": {
+    "name": "两小时计划",
+    "about": "说出想做的事，接下来两小时就分成几段，每段还剩多久一看就知道"
+  },
+  "uses": []
+}

@@ -1,0 +1,10 @@
+{
+  "kind": "glasses",
+  "name": "Speaking Time",
+  "about": "Who has talked how long in a meeting. It knows no voices: you swipe to whoever speaks",
+  "zh": {
+    "name": "发言时间",
+    "about": "会上谁说了多久。它分不出声音：谁说话，就滑到谁"
+  },
+  "uses": []
+}

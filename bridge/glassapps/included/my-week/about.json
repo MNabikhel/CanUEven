@@ -1,0 +1,19 @@
+{
+  "kind": "glasses",
+  "name": "My Week",
+  "about": "Your next seven days as columns filled by busy hours, so you see which days are full",
+  "zh": {
+    "name": "我的一周",
+    "about": "接下来七天画成柱子，越忙越高，哪天最满一眼看到"
+  },
+  "uses": [
+    {
+      "connector": "calendar",
+      "tools": [
+        "events"
+      ],
+      "why": "to show how full your next seven days are",
+      "whyZh": "画出接下来七天有多满"
+    }
+  ]
+}
