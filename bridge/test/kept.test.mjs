@@ -36,6 +36,12 @@ test('what the wearer wants kept is taken in their own words', () => {
   ]) { const r = keptRequest(said); assert.deepEqual([r?.do, r?.text], ['keep', text], said); }
 });
 
+test('a note that says nothing yet is told how to say it in one go', () => {
+  for (const said of ['Take a note', 'make a note', 'New note', 'Please take a quick note.', '记一下', '帮我记一下', '新建笔记']) assert.deepEqual(keptRequest(said), { do: 'empty' }, said);
+  for (const [said, text] of [['New note: buy ink', 'Buy ink'], ['new note, buy ink', 'Buy ink'], ['记个笔记，买墨水', '买墨水']]) assert.deepEqual(keptRequest(said), { do: 'keep', text }, said);
+  for (const said of ['Make notes for my talk', 'write a note to my boss', 'take a note to my boss', 'What is a new note']) { const r = keptRequest(said); assert.ok(!r || r.others, said); }
+});
+
 test('"keep that", "forget that" and questions about what is kept are recognised', () => {
   for (const said of ['Keep that.', 'Save that answer', 'remember this', 'Can you save that for later?', 'Keep the last answer please', 'Make a note of that.', 'Write that down.', '记住刚才说的', '记住这个', '保存这个回答', '把这个记下来。', '把這個記下來']) assert.equal(keptRequest(said)?.do, 'keepLast', said);
   for (const said of ['Forget that.', 'delete that one', "don't keep that", 'Forget it', 'Never mind, forget that.', '忘掉这个', '把这个删掉', '別記這個']) assert.equal(keptRequest(said)?.do, 'forgetLast', said);
@@ -266,14 +272,15 @@ before(async () => {
 after(() => { bridge?.kill(); fake.close(); fs.rmSync(dataDir, { recursive: true, force: true }); });
 
 test('off: what is not clearly a request to remember goes to the model as before', async () => {
-  for (const said of ['Make a note, buy eggs', 'Save it.', 'What do I know about Priya?', 'Forget that.']) assert.equal((await say(said)).reply, 'Bananas are rich in potassium.', said);
+  for (const said of ['Save it.', 'What do I know about Priya?', 'Forget that.', 'Make notes for my talk', 'Write a note to my boss']) assert.equal((await say(said)).reply, 'Bananas are rich in potassium.', said);
   asked.length = 0; await request('POST', 'reset', {});
 });
 
 test('off until it is switched on: nothing is written, the glasses say how, and questions go to the model as before', async () => {
   const r = await say('Remember that I parked on level 3, row F.');
-  assert.match(r.reply, /switched off[\s\S]*My things/); assert.equal(r.tool, undefined);
-  assert.match((await say('请记住我把车停在三楼')).reply, /还没有打开/);
+  assert.equal(r.reply, 'Not kept: notes are switched off. On the computer, open My things and switch them on.'); assert.equal(r.tool, undefined);
+  assert.equal((await say('请记住我把车停在三楼')).reply, '没有记下：记事功能没有打开。请在电脑上打开“我的内容 My things”并开启。');
+  for (const said of ['Make a note, buy eggs', 'Take a note', 'New note: buy ink', 'Note that the key is with Ann', 'Write down the gate code, 4471', 'Note that.', '记一下，买墨水', '记一下']) assert.match((await say(said)).reply, /^(?:Not kept|没有记下)/, said);
   assert.equal(asked.length, 0, 'the words did not go to the model');
   assert.equal((await say('Where did I park?')).reply, 'Bananas are rich in potassium.');
   assert.equal(fs.existsSync(folder), false);

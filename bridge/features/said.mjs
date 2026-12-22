@@ -90,7 +90,7 @@ export function lengthOfTime(text) {
 }
 
 // ---- around a request ------------------------------------------------------------------
-export const POLITE = /^(?:(?:hey|ok|okay|please|can you|could you|would you|will you|i want you to|i'd like you to|i want|i need|i'd like|let's)[\s,]+)*/i;
+export const POLITE = /^(?:(?:hey|ok|okay|please|can you|could you|would you|will you|i want you to|i need you to|i'd like you to|i want|i need|i'd like|let's)[\s,]+)*/i;
 export const ZH_POLITE = /^(?:请|請|麻烦|麻煩|帮我|幫我|给我|給我|帮忙|幫忙|你能|能不能|可以|可不可以|我要|我想)+\s*/u;
 export const tidy = (s) => String(s ?? '').replace(/\s+/g, ' ').replace(/^[\s,.:：，。;-]+|[\s,.:：，。!！?？;-]+$/gu, '').trim();
 export const short = (s, most = LONGEST_ITEM) => { const chars = [...tidy(s)]; return chars.length > most ? `${chars.slice(0, most - 3).join('').trimEnd()}...` : chars.join(''); };

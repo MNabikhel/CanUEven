@@ -35,9 +35,9 @@ export const SAYINGS = [
   {
     id: 'apps', group: 'apps', by: 'apps',
     words: {
-      en: { title: 'Have an app built', about: 'Say what you wish for. A minute or a few later it is on your glasses.', say: ['Make me an app that shows my day at a glance', 'Make me an app that tracks my time per project', 'Make me an app that picks who pays tonight'] },
-      zh: { title: '做一个应用', about: '说出你想要的，过几分钟它就在眼镜上了。', say: ['给我做一个显示今天安排的应用', '给我做一个记录项目时间的应用', '给我做一个抽签决定谁请客的应用'] },
-      'zh-Hant': { title: '做一個應用', about: '說出你想要的，過幾分鐘它就在眼鏡上了。', say: ['給我做一個顯示今天安排的應用', '給我做一個記錄專案時間的應用', '給我做一個抽籤決定誰請客的應用'] },
+      en: { title: 'Have an app built', about: 'Say what you wish for. A minute or a few later it is on your glasses. To change it, open it and say how: "change this: bigger numbers".', say: ['Make me an app that shows my day at a glance', 'Make me an app that tracks my time per project', 'Make me an app that picks who pays tonight'] },
+      zh: { title: '做一个应用', about: '说出你想要的，过几分钟它就在眼镜上了。想改的话，打开它再说，例如“改一下：数字大一点”。', say: ['给我做一个显示今天安排的应用', '给我做一个记录项目时间的应用', '给我做一个抽签决定谁请客的应用'] },
+      'zh-Hant': { title: '做一個應用', about: '說出你想要的，過幾分鐘它就在眼鏡上了。想改的話，打開它再說，例如「改一下：數字大一點」。', say: ['給我做一個顯示今天安排的應用', '給我做一個記錄專案時間的應用', '給我做一個抽籤決定誰請客的應用'] },
     },
   },
   {
@@ -115,9 +115,9 @@ export const SAYINGS = [
   {
     id: 'timer', group: 'time', by: 'basics',
     words: {
-      en: { title: 'Time something', about: 'It runs on while you ask other questions, and comes back when time is up.', say: ['Set a timer for ten minutes', 'Remind me in an hour to call home', 'How much time is left on the timer?'] },
-      zh: { title: '计时', about: '问别的问题时它继续走，时间到了会自己出现。', say: ['十分钟计时', '一小时后提醒我打电话回家', '计时还剩多久'] },
-      'zh-Hant': { title: '計時', about: '問別的問題時它繼續走，時間到了會自己出現。', say: ['十分鐘計時', '一小時後提醒我打電話回家', '計時還剩多久'] },
+      en: { title: 'Time something', about: 'It runs on while you ask other questions, and comes back when time is up.', say: ['Set a timer for ten minutes', 'Remind me at three to call home', 'Remind me in an hour to call home', 'How much time is left on the timer?'] },
+      zh: { title: '计时', about: '问别的问题时它继续走，时间到了会自己出现。', say: ['十分钟计时', '三点提醒我打电话回家', '一小时后提醒我打电话回家', '计时还剩多久'] },
+      'zh-Hant': { title: '計時', about: '問別的問題時它繼續走，時間到了會自己出現。', say: ['十分鐘計時', '三點提醒我打電話回家', '一小時後提醒我打電話回家', '計時還剩多久'] },
     },
   },
   {
