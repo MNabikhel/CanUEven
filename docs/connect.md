@@ -39,6 +39,10 @@ more. For five minutes you can go on: "not on Friday", "only mornings", "half an
 week?". It looks at your calendar only, not at the other person's, and books nothing. It looks from 9 to 6,
 Monday to Friday, unless you say something else.
 
+**Brief me.** "Brief me" before a meeting, or "Brief me on Priya", shows the next date and lines from your
+to-dos, notes and papers with that name in them, word for word, without the AI. It reads your connected
+calendar and to-do list. What you switched off is not read. TickTick and Any.do are not part of a brief yet.
+
 ## To-dos, notes, mail and home
 
 You sign in at the service, in your browser. CanUEven never sees your password.

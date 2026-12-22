@@ -85,6 +85,7 @@ CanUEven itself.
 | Write it large, compare | "How do you write thank you in Chinese?", "Compare calories of rice and bread", "Show the clock" | 谢谢怎么写？ | Translations and numbers you did not say |
 | Your calendar and to-dos | "What is on my calendar today?", "Am I free at 3?", "Add milk to my to-do list" | 我今天有什么安排？, 我三点有空吗？ | No |
 | When can we meet? | "Find an hour this week", "When am I free tomorrow?", then "not on Friday" | 这周找一个小时, 我明天什么时候有空？ | No |
+| Get ready for somebody | "Brief me", "Brief me on Priya" | 帮我准备下一个会议, 说说小陈的事 | No |
 | Your apps | "Show my apps", "Open Look Up", "Make me an app that counts my push-ups", "Change this: bigger numbers", "Delete this app" | 给我做一个记俯卧撑的应用 | Yes, for apps it builds |
 | About CanUEven | "What do you know about me?", "Which model is this?", "Forget everything" | 你知道我什么？ | No |
 
@@ -100,6 +101,10 @@ for anything that matters.
 **Your calendar.** Once it is connected on the computer, also ask "What is my day like?", "What is
 next?" or "Am I free at 3?". Events that last all day are named, but do not count as busy.
 "Find an hour this week" draws three free times: [more about it](connect.md#your-calendar).
+
+**A brief.** Say "Brief me" before a meeting, or "Brief me on Priya". You see the next date and up to
+three lines from your to-dos, notes and papers, word for word. Swipe to see each in full and where it
+comes from.
 
 **Your apps.** "Build me a habit tracker" is asked first: a tap builds it, a double tap sends the
 sentence to the AI as a question. While an app is being built, say "Stop building the app". To change
