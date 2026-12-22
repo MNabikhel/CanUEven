@@ -747,7 +747,7 @@ test('the bridge: a phone question on plain Wi-Fi that waited while Work IQ was 
   const slow = ask(b.port, 'a slow question');                          // keeps the next question waiting its turn
   try {
     await sleep(200);
-    const phone = ask(b.port, 'When is my next meeting?', { Host: `192.168.1.20:${b.port}` });
+    const phone = ask(b.port, 'Which meeting is about the budget?', { Host: `192.168.1.20:${b.port}` });
     await sleep(200);
     const on = await request(b.port, 'POST', 'settings', { headers: json, body: JSON.stringify({ provider: 'lmstudio', workIq: true, workIqOk: true, workIqVia: 'program' }) });
     assert.equal(on.status, 200, on.text);
@@ -755,7 +755,7 @@ test('the bridge: a phone question on plain Wi-Fi that waited while Work IQ was 
     assert.equal((await slow).status, 200);
     const wifi = await phone;
     assert.equal(wifi.status, 200);
-    assert.equal(wifi.json.heard, 'When is my next meeting?', 'it was turned away when its turn came, not when it arrived');
+    assert.equal(wifi.json.heard, 'Which meeting is about the budget?', 'it was turned away when its turn came, not when it arrived');
     assert.match(wifi.json.reply, /only answers over an encrypted connection/);
     assert.equal(wifi.json.workIq, undefined);
     assert.deepEqual(b.calls().filter((l) => l.startsWith('CALL ask')), [], 'Work IQ was not asked');
@@ -772,7 +772,7 @@ test('the bridge: a question refused when its turn comes does not stop the idle 
   const slow = ask(b.port, 'a slow question');
   try {
     await sleep(200);
-    const here = ask(b.port, 'When is my next meeting?');               // from this computer: answered with Work IQ
+    const here = ask(b.port, 'Which meeting is about the budget?');               // from this computer: answered with Work IQ
     await sleep(100);
     const phone = ask(b.port, 'hello', { Host: `192.168.1.20:${b.port}` });   // plain Wi-Fi: refused when its turn comes
     await sleep(200);
@@ -791,7 +791,7 @@ test('the bridge: a question refused when its turn comes does not stop the idle 
 test('the bridge: Reset also forgets what Work IQ said when it failed', async () => {
   reset();
   const b = await startBridge({ WORK_IQ: '1', WORK_IQ_VIA: 'program' }, 'echo');
-  assert.notEqual((await ask(b.port, 'When is my next meeting?')).status, 200);
+  assert.notEqual((await ask(b.port, 'Which meeting is about the budget?')).status, 200);
   assert.match((await request(b.port, 'GET', 'health')).json.workIq.error, /Work IQ could not answer/);
   assert.equal((await request(b.port, 'POST', 'reset')).status, 200);
   const h = await request(b.port, 'GET', 'health');
@@ -802,7 +802,7 @@ test('the bridge: Reset also forgets what Work IQ said when it failed', async ()
 test('the bridge: choosing another model also forgets what Work IQ said when it failed', async () => {
   reset();
   const b = await startBridge({ WORK_IQ: '1', WORK_IQ_VIA: 'program' }, 'echo');
-  assert.notEqual((await ask(b.port, 'When is my next meeting?')).status, 200);
+  assert.notEqual((await ask(b.port, 'Which meeting is about the budget?')).status, 200);
   assert.match((await request(b.port, 'GET', 'health')).json.workIq.error, /Work IQ could not answer/);
   const other = await request(b.port, 'POST', 'settings', { headers: json, body: JSON.stringify({ provider: 'lmstudio', model: 'qwen/qwen3-1.7b', workIq: true, workIqOk: true, workIqVia: 'program' }) });
   assert.equal(other.status, 200, other.text);
@@ -814,7 +814,7 @@ test('the bridge: choosing another model also forgets what Work IQ said when it 
 test('the bridge: what Work IQ said when it failed is shown only on this computer', async () => {
   reset();
   const b = await startBridge({ WORK_IQ: '1', WORK_IQ_VIA: 'program' }, 'echo');
-  const failed = await ask(b.port, 'When is my next meeting?');
+  const failed = await ask(b.port, 'Which meeting is about the budget?');
   assert.notEqual(failed.status, 200);
   const phone = await request(b.port, 'GET', 'health', { headers: { Host: `192.168.1.20:${b.port}` } });
   assert.equal(phone.json.workIq.error, undefined);
@@ -869,11 +869,11 @@ test('Settings: the program is tried before anything is saved, and switching off
   const saved = fs.readFileSync(b.settingsFile, 'utf8');
   assert.match(saved, /WORK_IQ=1/);
   assert.match(saved, /WORK_IQ_VIA=program/);
-  assert.equal((await ask(b.port, 'When is my next meeting?')).json.reply, `On the glasses: ${MEETING}\n(from Work IQ)`);
+  assert.equal((await ask(b.port, 'Which meeting is about the budget?')).json.reply, `On the glasses: ${MEETING}\n(from Work IQ)`);
 
   const off = await request(b.port, 'POST', 'settings', { headers: json, body: JSON.stringify({ provider: 'lmstudio', workIq: false }) });
   assert.equal(off.status, 200);
-  assert.equal((await ask(b.port, 'When is my next meeting?')).json.reply, 'Paris.', 'with it off, the model answers alone and is offered no tool');
+  assert.equal((await ask(b.port, 'Which meeting is about the budget?')).json.reply, 'Paris.', 'with it off, the model answers alone and is offered no tool');
   assert.equal(lm.asked.at(-1).tools, undefined);
 });
 
@@ -896,7 +896,7 @@ test('Settings, two saves at once: a save that waits for the program to answer i
   assert.equal(fs.existsSync(b.settingsFile) ? fs.readFileSync(b.settingsFile, 'utf8').includes('WORK_IQ') : false, false, 'the settings file');
   assert.deepEqual((await request(b.port, 'GET', 'health')).json.workIq, { on: false }, 'the running app');
   const calls = b.calls().length;
-  assert.equal((await ask(b.port, 'When is my next meeting?')).json.reply, 'Paris.', 'the next question is answered by the model alone');
+  assert.equal((await ask(b.port, 'Which meeting is about the budget?')).json.reply, 'Paris.', 'the next question is answered by the model alone');
   assert.equal(lm.asked.at(-1).tools, undefined, 'and the model is offered no tool');
   assert.equal(b.calls().length, calls, 'the program is asked nothing more');
   assert.doesNotMatch(b.log, /Unhandled|unhandled|TypeError/, b.log);
@@ -920,7 +920,7 @@ test('Settings: switching off also stops Work IQ for a question that is already 
   // switched on again, the next question is answered through Work IQ
   const on = await request(b.port, 'POST', 'settings', { headers: json, body: JSON.stringify({ provider: 'lmstudio', workIq: true, workIqOk: true, workIqVia: 'program' }) });
   assert.equal(on.status, 200, on.text);
-  assert.equal((await ask(b.port, 'When is my next meeting?')).json.reply, `On the glasses: ${MEETING}\n(from Work IQ)`);
+  assert.equal((await ask(b.port, 'Which meeting is about the budget?')).json.reply, `On the glasses: ${MEETING}\n(from Work IQ)`);
   const pids = b.calls().filter((l) => l.startsWith('PID ')).map((l) => Number(l.slice(4)));
   assert.equal(pids.length, 2, 'a new program was started for it');
   try {
@@ -937,7 +937,7 @@ test('Settings: switching off also stops Work IQ for a question that is already 
 test('quitting the bridge stops the program, even one that does not stop by itself', { skip: process.platform === 'win32' && 'Windows ends a process without running its exit handlers, so this way of stopping it says nothing there' }, async () => {
   reset();
   const b = await startBridge({ WORK_IQ: '1', WORK_IQ_VIA: 'program' }, 'stubborn');
-  assert.equal((await ask(b.port, 'When is my next meeting?')).json.reply, `On the glasses: ${MEETING}\n(from Work IQ)`);
+  assert.equal((await ask(b.port, 'Which meeting is about the budget?')).json.reply, `On the glasses: ${MEETING}\n(from Work IQ)`);
   const pid = Number(b.calls().find((l) => l.startsWith('PID '))?.slice(4));
   assert.ok(pid > 0, 'the program wrote its process id');
   const alive = () => stillRunning(pid);
