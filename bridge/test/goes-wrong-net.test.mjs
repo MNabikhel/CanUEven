@@ -11,6 +11,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { cleanEnv, stopped } from './helpers.mjs';
 import { freePort } from './fixtures/port.mjs';
 import { makeProvider } from '../providers.mjs';
+import { checkForUpdate, updateSource } from '../update.mjs';
 import { calendarDriver } from '../connectors/calendar.mjs';
 import { makeConnectors } from '../connectors/index.mjs';
 import { serviceClient } from '../connectors/service.mjs';
@@ -47,6 +48,13 @@ test('a cloud service behind a sign-in page: not "ready", and each question says
         await says(call(), WHAT_NOW, new RegExp(company));
       }
     }
+  }
+});
+
+test('checking for an update behind a sign-in page says what it is', async (t) => {
+  for (const answer of [page(), redirect, page(511)]) {
+    const at = await server(t, () => answer);
+    await says(checkForUpdate({ current: '0.4.0', source: updateSource({ UPDATE_TEST_SOURCE: at }) }), SIGN_IN, WHAT_NOW);
   }
 });
 
