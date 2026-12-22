@@ -96,15 +96,15 @@ function sky(h, seed) {
       before = [x, y]; stars.push(day === today ? { circle: [x, y, 14], fill: 2 } : { circle: [x, y, 7], fill: 1 }, day === today ? star(x, y, 13) : chance(seed, day + 9) > 0.7 ? star(x, y, 8) : { circle: [x, y, 3.4 + chance(seed, day + 7)], fill: 11 + Math.floor(chance(seed, day + 3) * 4) });
     } else stars.push(day === today ? { circle: [x, y, 8], line: 12, width: 2, dash: [3, 4] } : { circle: [x, y, 1.6], fill: 5 });
   }
-  return [...lines, ...stars, ...w.days.map((d, i) => ({ text: d, at: [GRID[0] + i * GRID[2], 242], size: 18, align: 'center', bold: i === weekday(today), light: i === weekday(today) ? 15 : 7 }))];
+  return [...lines, ...stars, ...w.days.map((d, i) => ({ text: d, at: [GRID[0] + i * GRID[2], 242], size: 20, align: 'center', bold: i === weekday(today), light: i === weekday(today) ? 15 : 4 }))];
 }
 /** Which page this is, as small dots under the ring. */
 const dots = () => { const all = pages(), left = RING[0] - (all.length - 1) * 8; return all.map((p, i) => ({ circle: [left + i * 16, 246, p === page ? 4.5 : 2.5], fill: p === page ? 15 : 6 })); };
 const wide = (text) => [...text].reduce((n, c) => n + (c > '\u2e80' ? 2 : 1), 0);      // about how much room it takes
 const title = (big, small) => (wide(big) > 22                               // a long name gets two lines
-  ? [{ text: big, at: [304, 30], size: 22, bold: true, room: 262, lines: 2 }, { text: small, at: [304, 74], size: 18, light: 10, room: 256 }]
-  : [{ text: big, at: [304, 30], size: wide(big) > 17 ? 23 : 28, bold: true, room: 262 }, { text: small, at: [304, 64], size: 20, light: 10, room: 256 }]);
-const side = (big, small) => [{ text: big, at: [304, 98], size: 32, bold: true, room: 256, lines: 2 }, { text: small, at: [304, 174], size: 22, light: 10, room: 250, lines: 3 }];
+  ? [{ text: big, at: [304, 30], size: 20, bold: true, room: 262, lines: 2 }, { text: small, at: [304, 74], size: 20, light: 4, room: 256 }]
+  : [{ text: big, at: [304, 30], size: wide(big) > 17 ? 23 : 28, bold: true, room: 262 }, { text: small, at: [304, 64], size: 20, light: 4, room: 256 }]);
+const side = (big, small) => [{ text: big, at: [304, 98], size: 36, bold: true, room: 256, lines: 2 }, { text: small, at: [304, 174], size: 20, light: 4, room: 250, lines: 3 }];
 
 // ---- the screens ----
 function habit(g, i, part, rays) {
@@ -115,14 +115,14 @@ function habit(g, i, part, rays) {
 function overview(g) {
   const n = habits.filter((h) => did(h)).length, many = habits.length, all = n === many, s = specks(12, 40);
   const rows = many > 4 ? 2 : 1, across = rows > 1 ? 3 : many, step = Math.min(200, 576 / across), r = [0, 58, 54, 50, 42, 27, 27][many];
-  s.push({ text: all ? w.skyAll : w.sky, at: [all ? 56 : 20, 26], size: 30, bold: true, room: 330 }, { text: fillIn(w.of, n, many), at: [556, 27], size: 20, light: 10, align: 'right' });
+  s.push({ text: all ? w.skyAll : w.sky, at: [all ? 56 : 20, 26], size: 24, bold: true, room: 330 }, { text: fillIn(w.of, n, many), at: [556, 27], size: 20, light: 4, align: 'right' });
   if (all) s.push({ circle: [32, 26, 17], fill: 1 }, star(32, 26, 16));
   habits.forEach((h, i) => {
     const row = Math.floor(i / across), here = Math.min(across, many - row * across), x = round(288 + (i % across - (here - 1) / 2) * step), y = rows > 1 ? 90 + row * 101 : 132, on = did(h);
     if (on && i % across && did(habits[i - 1])) s.push({ path: [x - step + r + 16, y, x - r - 16, y], line: 7, width: 2 });         // rings that are done hold together
     s.push(on ? { circle: [x, y, r], line: 15, width: r / 7 } : { circle: [x, y, r], line: 8, width: 2.5, dash: [2, 8] }, ...picture(h.i, x, y, round(r * 0.95), on ? 15 : 10));
     for (let k = 7; k > 0; k--) { const a = ((4 - k) * 24 * Math.PI) / 180, l = r + (rows > 1 ? 11 : 16), p = [round(x + l * Math.sin(a)), round(y - l * Math.cos(a))]; s.push({ circle: [...p, did(h, today - k) ? (rows > 1 ? 3 : 4) : 1.5], fill: did(h, today - k) ? 12 : 6 }); }
-    s.push({ text: h.n, at: [x, rows > 1 ? y + 43 : y + r + 36], size: rows > 1 ? 18 : 20, light: on ? 15 : 10, align: 'center', room: step - 14, lines: rows > 1 ? 1 : 2 });
+    s.push({ text: h.n, at: [x, rows > 1 ? y + 43 : y + r + 36], size: rows > 1 ? 18 : 20, light: on ? 15 : 4, align: 'center', room: step - 14, lines: rows > 1 ? 1 : 2 });
   });
   g.draw({ shapes: s, bottom: all ? w.keysSkyAll : w.keysSky, words: inLines(`${all ? w.skyAll : w.sky}. ${fillIn(w.of, n, many)}`) });
 }

@@ -3,7 +3,7 @@
 // the next one. The first steps are shown while the model still writes the others.
 import { stepScene } from './scenes.js';
 import { canPaint } from './pick.js';
-import { cut, wrap, clock, page, STAY, widthOf, inLanguage, LINE_WIDTH, LINES } from './text.js';
+import { cut, wrap, clock, timeText, page, STAY, widthOf, inLanguage, LINE_WIDTH, LINES } from './text.js';
 
 const WORDS = {
   en: {
@@ -133,8 +133,8 @@ export default {
         const foot = [...(it.mark ? [it.mark] : []), ...hints, keys];
         const text = wrap(step().text, LINE_WIDTH, LINES - 1 - foot.length);
         const words = page([head, ...(text.length < LINES - 1 - foot.length ? [''] : []), ...text], foot);
-        // while the others are still being written nobody knows how many dots there are
-        return (canPaint() && stepScene({ at: it.at, of: it.writing ? 0 : many, title: it.title, step: step().text, foot, words })) || words;
+        // while the others are still being written nobody knows how many there will be
+        return (canPaint() && stepScene({ at: it.at, of: it.writing ? 0 : many, title: it.title, clock: timeText(now()), step: step().text, foot, words })) || words;
       },
       /** Closed at the end; everywhere else a tap asks. */
       tap() {

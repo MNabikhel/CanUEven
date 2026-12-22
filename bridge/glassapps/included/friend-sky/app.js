@@ -125,7 +125,7 @@ function star(p, light) {
 }
 /** Two people on a hill, looking up. */
 const HILL = [
-  { area: [330, 258, 400, 249, 470, 236, 530, 233, 580, 240, 580, 258], fill: 1 }, { path: [330, 257, 400, 249, 470, 236, 530, 233, 580, 240], smooth: true, line: 7, width: 2 },
+  { area: [330, 250, 400, 245, 470, 236, 530, 233, 580, 240, 580, 250], fill: 1 }, { path: [330, 249, 400, 245, 470, 236, 530, 233, 580, 240], smooth: true, line: 7, width: 2 },
   ...[[488, 0], [512, 1]].flatMap(([x, i]) => [{ circle: [x + 1, 206 + i * 3, 5.5], fill: 10 }, { area: [x - 5, 214 + i * 3, x + 4, 213 + i * 3, x + 8, 225, x + 20, 227, x + 21, 234, x - 7, 235], smooth: true, fill: 10 }]),
 ];
 /** While listening: a voice going up from the hill. */
@@ -140,10 +140,10 @@ function sky(g, list, { big, sub, bottom, must = null, corner = '', extra = [] }
     shapes.push(...(phase ? [{ circle: [p.x, p.y, 17], fill: 1, line: 9, width: 1.5 }, sparkle(p.x, p.y, 16, 14), { circle: [p.x, p.y, 3.5], fill: 15 }] : [{ circle: [p.x, p.y, 17], line: 6, width: 1.5, dash: [3, 6] }, sparkle(p.x, p.y, 9, 8), { circle: [p.x, p.y, 3], fill: 10 }]));
   }
   if (!list.length) shapes.push({ circle: [288, 96, 34], line: 5, width: 1.5, dash: [3, 7] }, { circle: [288, 96, 15], fill: 2 }, sparkle(288, 96, 24, 12), { circle: [288, 96, 4], fill: 15 });   // where the first star will be
-  for (const l of labels(list, joins, must, light)) shapes.push({ text: l.name, at: [l.x, l.y], size: 18, align: 'center', light: l.p === must ? 14 : Math.max(7, light(l.p) - 3) });
-  if (corner) shapes.push({ text: corner, at: [18, 20], size: 18, light: 8 });
+  for (const l of labels(list, joins, must, light)) shapes.push({ text: l.name, at: [l.x, l.y], size: 20, align: 'center', light: l.p === must ? 14 : Math.max(7, light(l.p) - 3) });
+  if (corner) shapes.push({ text: corner, at: [16, 18], size: 20, light: 4 });
   const two = wide(sub, 18) > 400;
-  shapes.push({ text: big, at: [18, two ? 196 : 210], size: 28, bold: true, room: 440 }, { text: sub, at: [18, two ? 235 : 239], size: 18, light: 9, room: 400, lines: 2 });
+  shapes.push({ text: big, at: [16, two ? 196 : 210], size: 24, bold: true, room: 440 }, { text: sub, at: [16, two ? 235 : 239], size: 20, light: 4, room: 400, lines: 2 });
   g.draw({ shapes, bottom, words: [corner, big, sub, `${list.length > 1 ? short(list.map(titleOf).join(', '), 120) : ''}`].filter(Boolean).join('\n') });
 }
 function example() {
@@ -168,20 +168,20 @@ function drawStar(g) {
   const inside = (o) => { const dx = (o.x - p.x) * 1.15, dy = (o.y - p.y) * 1.15, k = Math.min(112 / (Math.abs(dx) || 1), 80 / (Math.abs(dy) || 1)); return { x: X + dx * k, y: Y + dy * k }; };
   const near = lines(people).filter((l) => l.includes(p)).map(([a, b]) => (a === p ? b : a));
   for (const o of near) { const e = inside(o), l = lightOf(g, o); const n = short(o.name, 10), half = wide(n, 18) / 2 + 8;
-    shapes.push({ path: between({ x: X, y: Y }, e, 10), line: 6, width: 1.5 }, ...star({ x: e.x, y: e.y }, Math.min(10, l)), { text: n, at: [Math.max(half, Math.min(284 - half, e.x)), e.y + (e.y < Y ? -20 : 21)], size: 18, align: 'center', light: 7 }); }
+    shapes.push({ path: between({ x: X, y: Y }, e, 10), line: 6, width: 1.5 }, ...star({ x: e.x, y: e.y }, Math.min(10, l)), { text: n, at: [Math.max(half, Math.min(284 - half, e.x)), e.y + (e.y < Y ? -20 : 21)], size: 20, align: 'center', light: 4 }); }
   if (light > 6) shapes.push({ circle: [X, Y, r * 0.62], fill: 1 }, { circle: [X, Y, r * 0.4], fill: 2 });
   shapes.push(sparkle(X, Y, r * 0.55, Math.max(4, light - 5), 45), sparkle(X, Y, r, Math.max(6, light)), { circle: [X, Y, 5 + light * 0.5], fill: Math.max(7, light) });
   if (!p.last || light < 6) shapes.push({ circle: [X, Y, r * 0.8], line: 5, width: 1.5, dash: [3, 7] });
   const name = short(p.name, 18), size = Math.max(28, Math.min(48, Math.floor(262 / wide(name, 1.06)))), when = p.last ? ago(n) : fresh === 'new' ? w.isNew : w.notYet, today = p.last && n < 1;
   const tip = fresh === 'missed' ? w.missed : p.note || (fresh === 'new' && !p.last ? (called(p.name).length > 1 ? say(w.other, { n: short(p.name, 12) }) : w.isNewSay) : today ? w.sayNote : n >= QUIET ? w.small : w.nothing);
-  if (p.circle) shapes.push({ icon: 'people', at: [301, 34], size: 20, light: 8 }, { text: p.circle, at: [318, 34], size: 18, light: 8, room: 180 });
-  if (walking && order.length > 1) shapes.push({ text: `${at + 1}/${order.length}`, at: [560, 34], size: 18, light: 7, align: 'right' });
+  if (p.circle) shapes.push({ icon: 'people', at: [301, 34], size: 20, light: 8 }, { text: p.circle, at: [318, 34], size: 20, light: 4, room: 180 });
+  if (walking && order.length > 1) shapes.push({ text: `${at + 1}/${order.length}`, at: [560, 34], size: 20, light: 4, align: 'right' });
   const [noteAs, fit] = noteSize(p.note), rows = noteAs < 20 ? 4 : fit, up = rows > 3 ? 1 : 0;             // a long note is written smaller, never cut
-  shapes.push({ text: name, at: [290, 80 - up * 10], size, bold: true, room: 272 }, { text: when, at: [291, 124 - up * 18], size: 24, light: today ? 15 : 10, room: 270 }, { path: [291, 152 - up * 24, 560, 152 - up * 24], line: 4 });
+  shapes.push({ text: name, at: [290, 80 - up * 10], size, bold: true, room: 272 }, { text: when, at: [291, 124 - up * 18], size: 24, light: today ? 15 : 4, room: 270 }, { path: [291, 152 - up * 24, 560, 152 - up * 24], line: 4 });
   const label = isNext(p) ? w.next : w.before;
   if (p.note && fresh !== 'missed') {
-    shapes.push({ icon: 'speech', at: [301, [176, 176, 176, 169, 144][rows]], size: 20, light: 8 }, { text: label, at: [318, [175, 175, 175, 168, 143][rows]], size: 18, light: 8 }, { text: p.note, at: [291, [208, 208, 218, 216, 205][rows]], size: noteAs, light: isNext(p) ? 14 : 9, room: 270, lines: 4 });
-  } else shapes.push({ text: tip, at: [291, 190], size: 20, light: 8, room: 270, lines: 2 });
+    shapes.push({ icon: 'speech', at: [301, [176, 176, 176, 169, 144][rows]], size: 20, light: 8 }, { text: label, at: [318, [175, 175, 175, 168, 143][rows]], size: 20, light: 4 }, { text: p.note, at: [291, [208, 208, 218, 216, 205][rows]], size: noteAs, light: isNext(p) ? 15 : 4, room: 270, lines: 4 });
+  } else shapes.push({ text: tip, at: [291, 190], size: 20, light: 4, room: 270, lines: 2 });
   const k = w.keys, tap = !today ? k.met : fresh === 'note' ? k.again : k.next;
   g.draw({ shapes, bottom: [tap, ...(undo ? [k.undo, walking ? k.down : k.downSky] : [walking ? k.star : k.sky])].join('   '), words: `${name}${p.circle ? ` (${p.circle})` : ''}\n${when}\n${p.note && fresh !== 'missed' ? `${label}: ${p.note}` : tip}` });
 }

@@ -196,7 +196,7 @@ test('Meeting Pilot with a calendar: finds the meeting that runs, also over midn
 
 test('Meeting Pilot: above 59 minutes it counts hours, and never writes a length like a time of day', async () => {
   const at = async (minutes, lang = 'en') => { const a = open('meeting-pilot', { lang, kept: { meeting: { start: +day(22, 17), end: +day(22, 17) + minutes * MIN, plan: +day(22, 17) + minutes * MIN, from: +day(22, 17), points: ['Budget'], ticks: [], steps: [], key: '', ended: 0 } } }); await a.start(); return a; };
-  for (const [minutes, says] of [[59, '59 min left'], [60, '1 h left'], [61, '1 h 01 left'], [90, '1 h 30 left'], [120, '2 h left']]) { const a = await at(minutes); assert.ok(a.text.includes(`${says},`), a.text); assert.ok(painted(a).startsWith(says), painted(a)); }
+  for (const [minutes, says] of [[59, '59 min left'], [60, '1 h left'], [61, '1 h 01 left'], [90, '1 h 30 left'], [120, '2 h left']]) { const a = await at(minutes); assert.ok(a.text.includes(`${says},`), a.text); assert.ok(painted(a).includes(` ${says} `), painted(a)); }
   assert.match((await at(120, 'zh')).text, /2小时 剩余/); assert.match((await at(75, 'zh-Hant')).text, /1小時15分 剩餘/); assert.match((await at(45, 'zh')).text, /45 剩余分钟/);
   const a = await at(120); await a.wait(20); assert.match(a.text, /1 h 40 left/); await a.wait(41); assert.match(a.text, /59 min left/); await a.wait(134); assert.match(a.text, /75 min over/); await a.tap(); await a.tap(); assert.match(a.text, /3 h 15 in all, 75 min\s+over\nBudget: 3 h 15/);
 });
@@ -223,8 +223,8 @@ test('Meeting Pilot: undo goes back step by step, in the order it was done', asy
 });
 test('Meeting Pilot: the summary marks the longest point alone, and a bar shows each length', async () => {
   const s = +day(22, 16, 30), a = open('meeting-pilot', { kept: { meeting: { start: s, end: s + 30 * MIN, plan: s + 30 * MIN, from: s, points: ['Budget', 'Hiring', 'Dates'], ticks: [s + 17 * MIN, s + 26 * MIN], steps: [0, 0], key: '', ended: s + 30 * MIN } } }); await a.start();
-  const arcs = a.screen.shapes.filter((x) => x.arc), bars = a.screen.shapes.filter((x) => x.path && x.path[0] === 286); assert.deepEqual(arcs.map((x) => x.line), [15, 4, 4]); assert.ok(arcs.every((x, i) => x.width <= 12 && (!i || x.arc[3] - arcs[i - 1].arc[4] >= 5)));
-  assert.deepEqual(bars.map((x) => Math.round(((x.path[2] - 286) / 270) * 17)), [17, 9, 4]);
+  const arcs = a.screen.shapes.filter((x) => x.arc), bars = a.screen.shapes.filter((x) => x.path && x.path[0] === 234); assert.deepEqual(arcs.map((x) => x.line), [15, 4, 4]); assert.ok(arcs.every((x, i) => x.width <= 12 && (!i || x.arc[3] - arcs[i - 1].arc[4] >= 5)));
+  assert.deepEqual(bars.map((x) => Math.round(((x.path[2] - 234) / 324) * 17)), [17, 9, 4]);
 });
 
 // ---- My Habits

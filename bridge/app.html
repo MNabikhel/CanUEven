@@ -217,6 +217,7 @@ import { makeTiles, imageObject, WIDTH, HEIGHT } from './glasses/tiles.js';
 import { mirror } from './glasses/blocks.js';
 import { VOICE, VOICE_TEXT, fewLines, listenShapes, thinkShapes, homePicture, firstPicture, shortPicture, homeKeys, voiceWords } from './glasses/voice.js';
 import { keys } from './glasses/menu.js';
+import { L } from './glasses/lens.js';
 import { cut, parted, timeText, twelve } from './glasses/text.js';
 import { privacyOnPhone } from './glasses/privacy.js';
 import { pageLanguage, wordsIn } from './glasses/language.js';
@@ -347,8 +348,8 @@ const fit = (s) => {
 const TEXT = { containerID: 1, containerName: 'main' };
 const DIM = 1, BRIGHT = 4;                 // of 0 to 4
 const LINES = { top: { containerID: 2, containerName: 'top' }, main: TEXT, bottom: { containerID: 3, containerName: 'bottom' }, tip: { containerID: 5, containerName: 'tip' } };
-const TIP_AT = { card: 224, voice: 152 };  // a dim line under a short answer, and under one line of words below the sign; blank otherwise
-const box = (name, yPosition, height, content, textColor, takes = 0) => ({ xPosition: 8, yPosition, width: 560, height, ...LINES[name], content: fit(content) || ' ', textColor, isEventCapture: takes });
+const TIP_AT = { card: 224, voice: 172 };  // a dim line under a short answer, and under one line of words below the sign; blank otherwise
+const box = (name, yPosition, height, content, textColor, takes = 0) => ({ xPosition: L.left, yPosition, width: 552, height, ...LINES[name], content: fit(content) || ' ', textColor, isEventCapture: takes });
 // The box that takes the taps and swipes moves with them on the glasses, and its text would jump. So it
 // is a blank one, behind, over the whole display: what is read stays still (measured in the simulator).
 const TOUCH = { containerID: 4, containerName: 'touch' };
@@ -362,16 +363,17 @@ const FULL_LINES = 10;                     // what fits over the whole display; 
 const pageOf = ({ top = '', main = '', tip = '', bottom = '' }, full = false) => {
   const scrolls = full && linesOf(main).length > FULL_LINES;
   if (full === 'tool') return { containerTotalNum: 3, textObject: [touchBox(), box('main', 4, 250, main, BRIGHT), box('bottom', 256, 32, bottom, DIM)], ...withMenu() };
-  const textObject = full ? [...(scrolls ? [] : [touchBox()]), box('main', 8, 272, main, BRIGHT, scrolls ? 1 : 0)] : [touchBox(), box('top', 0, 32, top, DIM), box('main', 36, 216, main, BRIGHT), box('tip', TIP_AT.card, 30, tip, DIM), box('bottom', 256, 32, bottom, DIM)];
+  const textObject = full ? [...(scrolls ? [] : [touchBox()]), box('main', 8, 272, main, BRIGHT, scrolls ? 1 : 0)] : [touchBox(), box('top', 4, 30, top, DIM), box('main', 36, 216, main, BRIGHT), box('tip', TIP_AT.card, 30, tip, DIM), box('bottom', 256, 32, bottom, DIM)];
   return { containerTotalNum: textObject.length, textObject, ...withMenu() };
 };
 // Arrangements with pictures (glasses/tiles.js). 'picture', for apps that draw and for the first screen: four
 // of them over one line of text. 'voice', for Listening and Thinking (glasses/voice.js): one sign, text under it.
-const pageWithPicture = (bottom) => ({
-  containerTotalNum: 6, textObject: [touchBox(), box('bottom', 256, 32, bottom, BRIGHT)], imageObject: imageObject(), ...withMenu(),
+// The touches are bright only on the very first screen (lit): there they are the instruction.
+const pageWithPicture = (bottom, lit = false) => ({
+  containerTotalNum: 6, textObject: [touchBox(), box('bottom', 256, 32, bottom, lit ? BRIGHT : DIM)], imageObject: imageObject(), ...withMenu(),
 });
 const pageWithSign = (main, tip, bottom) => ({
-  containerTotalNum: 5, textObject: [touchBox(), { ...box('main', 0, 0, main, BRIGHT), ...VOICE_TEXT }, box('tip', TIP_AT.voice, 30, tip, DIM), box('bottom', 256, 32, bottom, DIM)], imageObject: imageObject(VOICE), ...withMenu(),
+  containerTotalNum: 6, textObject: [touchBox(), { ...box('main', 0, 0, main, BRIGHT), ...VOICE_TEXT }, box('tip', TIP_AT.voice, 30, tip, DIM), box('bottom', 256, 32, bottom, DIM)], imageObject: imageObject(VOICE), ...withMenu(),
 });
 const PICTURE_MS = 10000, NO_PICTURES_MS = 60000;                // how long one picture may take; how long to do without after a refusal
 let noPicturesUntil = 0, waitsForText = 0;                       // waitsForText: a text wants the display, so a picture on its way stops
@@ -418,9 +420,9 @@ function draw(screen, { full = false, same = true, limit = 10000, picture = null
       if (stale()) { waitsForText--; return true; }
     }
     if (picture) {
-      const menu = menuNow().key, { shapes, bottom } = picture;
-      let ok = onLens?.full === 'picture' && onLens.menu === menu;
-      if (!ok) { ok = await taken(bridge.rebuildPageContainer(pageWithPicture(bottom))); if (ok) nowOnLens({ bottom }, 'picture'); }
+      const menu = menuNow().key, { shapes, bottom, lit = false } = picture;
+      let ok = onLens?.full === 'picture' && onLens.menu === menu && Boolean(onLens.lit) === lit;
+      if (!ok) { ok = await taken(bridge.rebuildPageContainer(pageWithPicture(bottom, lit))); if (ok) { nowOnLens({ bottom }, 'picture'); onLens.lit = lit; } }
       else if (onLens.bottom !== bottom) { ok = await taken(bridge.textContainerUpgrade({ ...LINES.bottom, content: fit(bottom) || ' ' })); if (ok) onLens.bottom = bottom; }
       const sent = ok ? await tiles.send(shapes, () => waitsForText > 0 || Boolean(toolText && !toolText.picture)).catch(() => 'failed') : 'failed';
       if (sent !== 'failed') return true;
