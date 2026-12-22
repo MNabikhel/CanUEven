@@ -525,6 +525,12 @@ test('the line "Thinking" on Settings has its own Chinese, not the words for "th
   assert.equal(t('Thinking\u200b'), '思考'); assert.equal(t('Thinking'), '正在思考');
 });
 
+test('the line "Away from this Wi-Fi" on Settings is named without the quotation marks it has inside a sentence', () => {
+  const t = wordsIn('zh', screens.ZH, screens.FORMS);
+  assert.match(read('panel.html'), /<span>Away from this Wi-Fi&#8203;<\/span>/);
+  assert.equal(t('Away from this Wi-Fi\u200b'), '不在同一个 Wi-Fi 时'); assert.equal(t('Away from this Wi-Fi'), '“不在同一个 Wi-Fi 时”');
+});
+
 test('a download on a Chinese Home says how far it is in Chinese too', () => {
   const t = wordsIn('zh', screens.ZH, screens.FORMS);
   for (const p of ['starting', 'paused in LM Studio', '2.1 of 6.3 GB', '2.1 of 6.3 GB, about a minute left', '2.1 of 6.3 GB, about 4 minutes left']) {
