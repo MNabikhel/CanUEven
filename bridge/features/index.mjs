@@ -71,8 +71,8 @@ import interpreter from './interpreter.mjs';
 import connect, { connectedTodos } from './connect.mjs';
 import kept from './kept.mjs';
 import photo from './photo.mjs';
-import glassapps from './glassapps.mjs';
 import speech from './speech.mjs';
+import glassapps from './glassapps.mjs';
 
 export const FEATURES = [
   touch,
