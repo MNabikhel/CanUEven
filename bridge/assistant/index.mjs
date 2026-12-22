@@ -22,12 +22,12 @@ const EVERYWHERE = { en: ['what do (I|we) have (about|on) {text}', 'what do (I|w
 const THEM = /\b(?:her|him|them|it|that|this one)\b|[她他它]们?/iu;
 // asked for, not ordered: a question keeps its ordinary answer also when the model could not be used to choose
 const ASKED = /[?？]\s*$|[吗嗎呢][。.]?\s*$|什么|什麼|怎么|怎麼|多少|哪|几[个點点分]|幾|^(?:what|who|when|where|why|how|which)\b/iu;
-const VERBS = 'order|buy|pay|send|email|message|delete|book|cancel', VERBS_ZH = '订|訂|买|買|付|发送|發送|发邮件|删|刪|预订|預訂|取消';
+const VERBS = 'order|buy|pay|send|email|message|delete|book|cancel', VERBS_ZH = '订|訂|买|買|付|发送|發送|发邮件|發郵件|发短信|發短信|删|刪|预订|預訂|取消';
 const MORE = new RegExp(`(?:[,;] *|[ ](?:and|then|also|plus) +)(?:(?:and|then|also|please) +)*(${VERBS})\\b[^,.;]*|(?:然后|然後|并且|並且|并|並|再|，|,)\\s*(${VERBS_ZH})[^，,。；]*`, 'giu');
 const JOINT = /^(?:[,;，]\s*|\s*(?:and|then|also|plus|然后|然後|并且|並且|并|並|再)\s*)+/iu;
 // an order of its own for something that nobody here does: said as not done, beside the parts that are sure
-const CANNOT = new RegExp(`^(?:(?:please|also) )*(?:(?:${VERBS}|add|put|text|call|phone|ring|post|share|unlock|lock) |(?:${VERBS_ZH}|给.{1,12}(?:发|打)|把.{1,12}[放加倒发發送扔]|打电话|打電話))`, 'iu');
-const TAKES_REST = /\b(?:remind|remember|note|write|jot|say|tell)\b|提醒|记|記|写|寫|告诉|告訴/iu;      // what follows these belongs to their words
+const CANNOT = new RegExp(`^(?:(?:please|also) )*(?:(?:${VERBS}|add|put|text|call(?! it\\b)|phone|ring|post|share|unlock|lock) |(?:${VERBS_ZH}|[给給].{1,12}(?:发|發|打)|把.{1,12}[放加倒发發送扔]|打电话|打電話|(?:加|添)(?!.*(?:分|秒|小时|小時|时间|時間|钟|鐘))))`, 'iu');
+const TAKES_REST = /\b(?:remind|remember|note|write|jot|say|tell)\b|\b(?:minutes?|mins?|hours?|seconds?)\s+to\s+\p{L}|叫我|喊我|提醒|记|記|写|寫|告诉|告訴/iu;      // what follows these belongs to their words
 const done = new Map();                    // id -> { undos, until, undone }
 let last = null;                           // the order before, until the page says that its result was seen: { text, until, result, seen }
 
@@ -104,6 +104,8 @@ async function partly(parts, ctx, may, named) {
   }
   if (!sure.length || !left.length || sure.some((p) => TAKES_REST.test(p))) return null;
   const steps = await together(sure, ctx, may, named);
+  // "add milk to my list and add eggs": the eggs belong on the list too, so the whole sentence is not for here
+  if (steps?.some((s) => s.ways[0].of.id === 'own:lists') && left.some((p) => /^(?:(?:please|also) )*(?:add|put) |^(?:再|也)?(?:把|加|添)/i.test(p))) return null;
   return steps && { steps, left: left.join(', ') };
 }
 /** Looks through everything for the same words, a few places at a time: a step for each place that has something. */

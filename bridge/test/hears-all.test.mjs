@@ -256,7 +256,7 @@ Can I see Jupiter tonight
 const sentences = (id) => (SAID[id] ?? '').split('\n').filter(Boolean);
 /** 'app: sentence': [the feature that has had it all along and keeps it, why]. */
 const TAKEN = {
-  'score: 给我加一分': ['basics', 'it gives the timer that runs another minute, as before; 小明得一分 and 我得一分 are for Score'],
+  : ['basics', 'it gives the timer that runs another minute, as before; 小明得一分 and 我得一分 are for Score'],
   ...Object.fromEntries(['start focus tree', 'start a focus tree', 'start the focus tree', 'start my focus tree', '启动专注树'].map((t) => [`focus-tree: ${t}`, ['app', 'it opens Focus Tree, as "start" and a name does with every app']])),
   'two-hour-plan: start my time plan': ['app', 'it opens Time Plan, as "start" and a name does with every app'] };
 /** What stands in the gaps when a line is only tried against the other features. */
