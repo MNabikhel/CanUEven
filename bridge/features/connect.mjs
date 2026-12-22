@@ -514,7 +514,7 @@ const connect = {
 
   // The screen Connectors (panel/connect.js), only on this computer.
   pc: {
-    'GET connect': screen((c, _, ctx) => ({ ...c.view(), cloud: cloudOf(ctx), workIq: Boolean(ctx.cfg?.workIq), calendars: CALENDARS.map(({ from, ...x }) => x), services: SERVICES.map(({ id, name, about, address, typed, steps }) => ({ id, name, about, steps, typed, where: address ? new URL(address).host : '' })) })),
+    'GET connect': screen((c, _, ctx) => ({ ...c.view(), todos: c.find('todos').map((x) => x.id), cloud: cloudOf(ctx), workIq: Boolean(ctx.cfg?.workIq), calendars: CALENDARS.map(({ from, ...x }) => x), services: SERVICES.map(({ id, name, about, address, typed, steps }) => ({ id, name, about, steps, typed, where: address ? new URL(address).host : '' })) })),
     'GET connect-tools': screen(async (c, _, ctx, query) => ({ tools: (await c.tools(query.get('id'), { fresh: query.get('fresh') === '1' })).filter((t) => !t.via) })),
     'GET connect-flow': screen((c, _, ctx, query) => ({ ...c.flow(query.get('flow')) })),
     'POST connect-calendar': screen((c, b) => c.addCalendar({ address: b.address, name: b.name })),

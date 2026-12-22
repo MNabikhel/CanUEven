@@ -15,6 +15,7 @@ import * as phone from '../glasses/phone.js';
 import { wordsIn, inPlace } from '../glasses/language.js';
 import { traditional } from '../glasses/traditional.js';
 import { convert, simplifiedTexts } from './make-traditional.mjs';
+import { CALENDARS, SERVICES } from '../connectors/catalog.mjs';
 import { sentencesIn } from './fixtures/said.mjs';
 import { ADVICE, builderView, makeBuilder, nameOf } from '../builder/model.mjs';
 import { checkShapes } from '../glassapps/picture.mjs';
@@ -75,6 +76,7 @@ test('everything in the menu, on Home and on Try it has its Chinese words', () =
 
 /** What of these a person would read in English on a Chinese screen. */
 const stillEnglish = (said) => { const t = wordsIn('zh', { ...screens.ZH, ...screens.HEARD }, screens.FORMS); return [...new Set(said)].filter((x) => !chinese(t(x)) && !NAMES_ONLY.includes(x)); };
+const EXAMPLE_TITLES = [...(read('connectors/example.mjs') + read('connectors/events.mjs')).matchAll(/name: '\w+', title: '([^']+)'/g)].map((m) => m[1]);
 const NAMES_ONLY = ['OpenAI', 'Anthropic', 'ChatGPT (OpenAI)', 'Claude (Anthropic)', 'LM Studio', 'Work IQ', 'workiq', 'https://'];
 
 test('everything on Settings has its Chinese words, also what the computer answers there', () => {
@@ -86,10 +88,33 @@ test('everything on Settings has its Chinese words, also what the computer answe
   for (const x of ['Work IQ: off', 'Work IQ: on', 'Thinking: off', 'Thinking: on', 'Thinking: on, and shown', 'Away from this Wi-Fi: not set up', 'Away from this Wi-Fi: set up', 'A window of its own: off', 'A window of its own: on', 'The API key has characters that can\'t be used, or is too long.', 'A key is saved, ends in ...1234. Leave empty to keep it.',
     'It could not be used on this computer: the download was refused (403 Forbidden), on 2026-12-17. Ticking the box and saving tries once more at the next start.']) assert.ok(chinese(wordsIn('zh', screens.ZH, screens.FORMS)(x)), x);
   // what is refused: each sentence of the files that answer Settings
-  const refused = (file, from = /(?:new Error|\bfail)\(/g) => { const code = read(file); return [...code.matchAll(from)].flatMap((m) => sentencesIn(code.slice(m.index + m[0].length, code.indexOf('\n', m.index)))); };
-  const answers = [...refused('settings.mjs'), ...refused('update.mjs')].filter((x) => !/^(?:UPDATE_TEST_SOURCE|7 has characters|TimeoutError)/.test(x)); assert.ok(answers.length > 40, String(answers.length));
+  const answers = refusedIn('settings.mjs', 'update.mjs').filter((x) => !/^(?:UPDATE_TEST_SOURCE|7 has characters|TimeoutError$|The (?:API key|model name|API token|server name|language|address)$)/.test(x)); assert.ok(answers.length > 40, String(answers.length));
   assert.deepEqual(stillEnglish(answers), []);
   assert.equal(wordsIn('zh', screens.ZH, screens.FORMS)('A sentence nobody knows.'), 'A sentence nobody knows.', 'in English rather than not at all');
+});
+
+/** What each of these files answers when something cannot be done, as sentences with a made-up value in them. */
+const refusedIn = (...files) => files.flatMap((file) => { const code = read(file); return [...code.matchAll(/(?:new Error|\b(?:fail|plain|refuse|problem|stop))\(/g)].flatMap((m) => sentencesIn(code.slice(m.index + m[0].length, code.indexOf('\n', m.index)))); });
+
+test('everything on Connectors has its Chinese words, also what a calendar or a service answers there', () => {
+  const NAMES = ['Outlook.com', 'Todoist', 'TickTick', 'Any.do', 'Notion', 'Fastmail', 'Home Assistant', 'CanUEven', 'Enter', 'Escape'];
+  const said = [...seenIn(screen('connectors')), ...sentencesIn(read('panel/connect.js')), ...sentencesIn(read('panel/rows.js')), ...sentencesIn(JSON.stringify([CALENDARS, SERVICES].flat().map(({ from, open, address, ...x }) => x))), ...EXAMPLE_TITLES];
+  assert.ok(said.length > 120, String(said.length)); assert.deepEqual(stillEnglish(said).filter((x) => !NAMES.includes(x)), []);
+  const answers = refusedIn(...['calendar', 'events', 'example', 'ics', 'index', 'rules', 'service', 'signin', 'store', 'web'].map((f) => `connectors/${f}.mjs`)); assert.ok(answers.length > 70, String(answers.length));
+  // the page a sign-in ends on is not on this screen; the others are tried whole below
+  assert.deepEqual(stillEnglish(answers).filter((x) => !/^(?:Not connected|Go back to CanUEven: it says why\.|7 wants you to sign in7|7 did not answer7|7 could not begin\. It 7\.|7 answered 7\.)/.test(x)), []);
+  for (const x of ['a.example wants you to sign in, under Connectors on the computer.', 'a.example wants you to sign in again, under Connectors on the computer.', 'a.example did not answer. Check the address and the internet connection, and try again.', 'a.example did not answer: no such address was found, or this computer is offline. Check the address and the internet connection, and try again.', 'a.example could not begin. It answered 500.', 'Change: My calendar']) assert.ok(chinese(wordsIn('zh', screens.ZH, screens.FORMS)(x)), x);
+});
+
+test('the notices on Connectors say everything they said, in both languages', () => {
+  const t = wordsIn('zh', screens.ZH, screens.FORMS), js = sentencesIn(read('panel/connect.js')).concat(CALENDARS.flatMap((c) => [c.note, c.leak].filter(Boolean)));
+  const facts = [
+    [/works like a key\. It is saved on this computer only/, /就像钥匙，只保存在这台电脑上/], [/Press "Reset" beside it at Google/, /按它旁边的“Reset”/], [/anyone who has it can read everything in this calendar/, /谁有它，谁就能查看这个日历里的所有内容/], [/"Unpublish" in the same place ends it/, /取消发布/],
+    [/never sees your password\. Not yet tried with real accounts/, /看不到你的密码。尚未用真实账号试过/], [/gets only the words needed to look something up/, /只会收到查找所需的词/], [/through the phone\. CanUEven does not save it\. An app you allowed to look can keep/, /经手机传到眼镜，CanUEven 不保存。你允许查看的应用可以保留/],
+    [/only when your question needs that\. LM Studio may keep that question in its own log/, /只有问题需要时 AI 才会读取。LM Studio 可能会把问题记在自己的日志里/], [/Let 7 read what my services answer/, /允许 7 读取我的服务给出的内容/], [/those need no AI\. Questions that need one are not, and nothing is sent/, /不需要 AI。需要 AI 的问题不会回答，也不会发送任何内容/],
+    [/On ordinary Wi-Fi these answers are not encrypted\. This also applies to apps/, /普通 Wi-Fi 下这些内容没有加密。对查看过的应用同样有效/], [/An account from work is your company's to allow/, /工作账号要由公司允许/], [/runs as you do, and can read and change everything you can\. Never paste a command from somebody you do not trust/, /以你的身份运行，能查看和更改你能查看和更改的一切。绝不要粘贴/],
+    [/trust it with everything on this computer/, /信任它使用这台电脑上的一切/], [/show exactly what will be sent, and only your tap does it/, /显示将要发送的确切内容，只有你轻点才会执行/], [/Check that name at the top of the page before you type anything/, /输入任何内容之前，请先核对页面顶部的这个名称/], [/lets 7 use your account at 7\. Go on only if you trust both/, /使用你在 7 的账号。两者都信任才继续/]];
+  for (const [en, zh] of facts) { const one = js.find((x) => en.test(x)); assert.ok(one, String(en)); assert.match(t(one), zh); }
 });
 
 test('the safety notices on Settings say everything they said, in both languages', () => {

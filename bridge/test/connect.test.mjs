@@ -204,6 +204,15 @@ test('the screen is told of problems in words, and never an address, a key or a 
   assert.equal((await ask('POST connect-remove', { id: 'calendar' })).ok, true); assert.ok(!fs.readFileSync(path.join(d, 'connectors.json'), 'utf8').includes('verysecret'));
 });
 
+test('a calendar is looked into once, to connect it, and then not before somebody asks', async (t) => {
+  let asked = 0; const d = folder(), ctx = request(d), ask = (name, body, q = '') => feature.pc[name](ctx, { body, query: new URLSearchParams(q) });
+  const server = await fakeCalendar(() => { asked++; return [200, {}, 'BEGIN:VCALENDAR\nVERSION:2.0\nEND:VCALENDAR\n']; }); t.after(() => server.close());
+  assert.equal((await ask('POST connect-calendar', { address: server.address })).ok, true); assert.equal(asked, 1);
+  // what the screen does by itself, and with Change: its list, and what the calendar may do
+  assert.deepEqual((await ask('GET connect')).todos, [], 'a calendar is no list for Day Board'); await ask('GET connect-tools', null, 'id=calendar&fresh=1'); await ask('POST connect-rename', { id: 'calendar', name: 'Mine' }); await ask('GET connect');
+  assert.equal(asked, 1);
+});
+
 test('sums, days and what was kept are not taken away from the other features', async () => {
   const d = folder(); await connectorsFor(d).addExample();
   for (const [text, name] of [['What day is tomorrow?', 'sure'], ['Set a timer for ten minutes', 'basics'], ['What time is it in Tokyo?', 'sure'], ['Add milk to the list', 'basics'], ['What do I have tomorrow?', 'connect']]) assert.equal((await featureFor(text, { ...request(d), text, typed: true, talk: () => [] }))?.feature.name, name, text);
@@ -218,7 +227,7 @@ test('a question about the to-do list, with none connected, says how to connect 
 });
 
 test('no name is used twice on the page: the menu opened a box of Home instead of the screen Connectors', () => {
-  const at = new URL('..', import.meta.url), html = fs.readFileSync(new URL('panel.html', at), 'utf8'), mine = fs.readFileSync(new URL('panel/connect.js', at), 'utf8');
+  const at = new URL('..', import.meta.url), html = fs.readFileSync(new URL('panel.html', at), 'utf8'), mine = ['connect', 'rows'].map((f) => fs.readFileSync(new URL(`panel/${f}.js`, at), 'utf8')).join('\n');
   const ids = [...html.matchAll(/\sid="([^"]+)"/g), ...mine.matchAll(/(?:\bid: |field\()'([^']+)'/g)].map((m) => m[1]);
   assert.deepEqual(ids.filter((x, i) => ids.indexOf(x) !== i), []);
   assert.doesNotMatch(mine, /innerHTML|insertAdjacentHTML|outerHTML|document\.write/);

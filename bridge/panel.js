@@ -1213,9 +1213,7 @@ async function mountThings() {
 }
 await mountThings().catch(() => {});
 await import('./panel/connect.js').then(({ mountConnect }) => {
-  whenConnect = mountConnect($('connect-part'), { get: (name) => call(`pc/${name}`), post: (name, body) => post(`pc/${name}`, body), say: (text) => { $('say').textContent = text; }, tryIt: () => go('try', true),
-    openApp: tryThis, build(wish) { go('apps', true); if ($('app-want').value.trim()) note('app-note', t('Your own description is still here, so the example was not filled in.')); else $('app-want').value = wish; $('app-want').focus(); },
-    pictures: async (ids) => (ownApps ? ownApps.pictures(ids) : []) });
+  whenConnect = mountConnect($('connect-part'), { get: (name) => call(`pc/${name}`), post: (name, body) => post(`pc/${name}`, body), say: (text) => { $('say').textContent = text; }, tryIt: () => go('try', true), openApp: tryThis, words: (text) => inScreen(text) });
 }).catch((e) => { const box = $('connect-part'); if (box) box.textContent = `This part did not open: ${e.message}`; });
 lens('The answer appears here.');
 go(location.hash.slice(1) || 'home');

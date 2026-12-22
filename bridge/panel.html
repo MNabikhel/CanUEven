@@ -165,6 +165,26 @@
   pre.lines { margin: 8px 0; padding: 12px 14px; background: var(--paper); border-radius: 10px; font: 13px/1.5 var(--mono); overflow-x: auto; max-width: 64ch; }
   .tick { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
   .tick input { margin-top: 2px; }
+  /* a name and one line on the left, one button on the right, and under them what it opens (panel/rows.js) */
+  .rows { list-style: none; margin: 14px 0 0; padding: 0; }
+  .rows > li { display: grid; grid-template-columns: minmax(0, 205px) minmax(0, 1fr) auto; column-gap: 16px; align-items: center; padding: 7px 0; border-top: 1px solid var(--line); }
+  .rows > li:first-child { border-top: 0; }
+  .rows .title { font-weight: 600; overflow-wrap: anywhere; }
+  .rows .many { color: var(--soft); font-size: 14px; margin-left: 10px; }
+  .rows .about { color: var(--soft); font-size: 14px; line-height: 1.45; }
+  .rows .bad .about { color: var(--stop); }
+  .rows .go { grid-column: 3; }
+  .rows .under, .rows .note, .rows .warn { grid-column: 1 / -1; min-width: 0; }
+  .rows .under { padding: 10px 0 8px; }
+  @media (max-width: 760px) {
+    .rows > li { grid-template-columns: minmax(0, 1fr) auto; padding: 11px 0; }
+    .rows .about { grid-column: 1; }
+    .rows .go { grid-column: 2; grid-row: 1 / span 2; }
+  }
+  #connect-part .help { max-width: none; }
+  #connect-part h2:focus { outline: none; }
+  .box > details.whole { margin: -8px 0; padding: 0; border: 0; }
+  details.small { margin: 6px 0 0; padding: 0; border: 0; font-size: 14px; }
   .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0 20px; }
   h2 + .pair { margin-top: -18px; }
   .ticks { display: grid; gap: 10px; margin: 4px 0 8px; }
@@ -254,9 +274,6 @@
   .home-apps button { all: unset; cursor: pointer; display: block; font-size: 13px; font-weight: 600; text-align: center; }
   .home-apps button:focus-visible { outline: 3px solid var(--ring); outline-offset: 3px; border-radius: 12px; }
   .home-apps .own-picture { --rim: 7px; display: block; border-radius: 12px; margin-bottom: 4px; }
-  .use { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; margin-top: 16px; }
-  .use .own-picture { --rim: 7px; width: 162px; border-radius: 12px; }
-  .use .buttons { margin: 0; }
   #things-parts .buttons .help { margin: 0; align-self: center; }
   #build-line { max-width: none; }
   #where-from { margin-bottom: 28px; }
@@ -596,7 +613,6 @@
   <!-- ================= Settings ================= -->
   <section class="screen" id="connectors" hidden>
     <h1 tabindex="-1">Connectors</h1>
-    <p class="lead">Let the glasses look at your own calendar, to-dos and notes. Nothing is connected until you connect it here.</p>
     <div id="connect-part"></div>
   </section>
 
