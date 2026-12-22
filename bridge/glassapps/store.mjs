@@ -58,7 +58,7 @@ export function makeGlassStore(dir, { included = INCLUDED } = {}) {
     const fresh = `${file}.${process.pid}.new`;
     try {
       fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
-      fs.writeFileSync(fresh, text, { mode: 0o600 });
+      fs.writeFileSync(fresh, text, { mode: 0o600, flush: true });
       replaceFile(fresh, file);
     } catch (e) { try { fs.rmSync(fresh, { force: true }); } catch { /* the first problem is the one to tell */ } throw plain(plainSaveError(e, dir), 500); }
   }

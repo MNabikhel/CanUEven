@@ -10,6 +10,7 @@ import { makeRunner } from '../glassapps/runner.mjs';
 import kept from '../features/kept.mjs';
 import { cardStore } from '../features/cards.mjs';
 import { makeStore } from '../connectors/store.mjs';
+import { makeStore as makeStore2 } from '../apps.mjs';
 
 const folder = (t) => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-goes-wrong-')); t.after(() => fs.rmSync(d, { recursive: true, force: true })); return d; };
 
@@ -53,4 +54,12 @@ test('CanUEven stopped while the version before was being set aside: the one bef
   fs.writeFileSync(path.join(dir, id, 'before', '000002', 'app.js'), 'two');
   store.undo(id);
   assert.deepEqual([store.get(id).name, store.code(id)], ['A', 'one']);
+});
+
+test('an app is really on the disk before it takes the old one\'s place, so that a power cut leaves no empty file', (t) => {
+  const dir = folder(t), store = makeGlassStore(dir, { included: folder(t) }), pages = makeStore2(folder(t)), real = fs.writeFileSync, unflushed = [];
+  t.mock.method(fs, 'writeFileSync', function (file, data, options) { if (!options?.flush) unflushed.push(path.basename(String(file))); return real.call(this, file, data, options); });
+  store.keep(store.save('', { name: 'A' }, 'one'), { a: 1 });
+  pages.save('abcdefabcdef', { name: 'P' }, '<p>x</p>');
+  assert.deepEqual(unflushed, []);
 });

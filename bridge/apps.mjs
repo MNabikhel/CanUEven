@@ -324,7 +324,7 @@ export function makeStore(dir) {
     const fresh = `${target}.${process.pid}.new`;
     try {
       fs.mkdirSync(dir, { recursive: true });
-      fs.writeFileSync(fresh, text, { mode: 0o600 });
+      fs.writeFileSync(fresh, text, { mode: 0o600, flush: true });
       replaceFile(fresh, target);
     } catch (e) { try { fs.rmSync(fresh, { force: true }); } catch { /* the first problem is the one to tell */ } throw Object.assign(new Error(plainSaveError(e, dir)), { status: 500 }); }
   };
