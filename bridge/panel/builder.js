@@ -51,6 +51,7 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
   let fresh = '', met = '', all = false;                       // fresh: the app that was just finished, met: it was on the screen. all: every app is shown
   let one = '', part = '', asking = false, forgetting = false, details = false, draft = '', wish = '', from = '';      // the app whose own screen is open. part: '' | 'ask' | 'done'. from: the app that a new version was made of
   let out = false;                                             // the computer did not answer the last time it was asked
+  let unsent = null;                                           // { id, text }: a change that is to be tried again, with a stronger model
   // ---- the language of this screen ----
   let lang = pageLanguage(), t = inWords(lang), samples = null;
   const zh = () => lang !== 'en', dot = () => (zh() ? '。' : '.');
@@ -163,10 +164,14 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
     input.onkeydown = (e) => { if (typedEnter(e)) press(); };
     return make('div', { className: 'arrive' }, make('label', { className: `above${big ? ' big' : ''}`, htmlFor: input.id, textContent: label }), make('div', { className: 'field' }, input, b), make('p', { className: 'small soft ends', style: 'margin-top:12px' }, ...under));
   }
+  /** The app a change is for, as far as the page knows it: a version of one's own is made of one with the same name. */
+  const changed = (j) => apps.find((a) => a.id === j.id) ?? apps.find((a) => a.name === j.name);
   /** Stops a build or a change, or takes a failed one off the list; the wish goes back where it can be written on. */
   async function drop(j, back = true) {
     if (watching === j.id) { watching = ''; seen = null; }
     if (!await act('own-apps-drop', { id: j.id })) return false;
+    const at = back && j.change && !one && changed(j);
+    if (at) { open(at.id); part = 'ask'; draft = j.request; draw(); find('app-part', at.id, 'change-text')?.focus(); return true; }
     if (one) { draft = back ? j.request : ''; part = back ? 'ask' : ''; draw(); find(back ? 'app-part' : 'app-end', one, back ? 'change-text' : 'change')?.focus(); } else if (back && !j.change) { putWish(j.request, j.stays); $('app-want').focus(); $('app-ideas').hidden = true; } else if (!j.change) $('app-want').focus();
     return true;
   }
@@ -177,9 +182,14 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
       under: [make('span', { textContent: j.open ? '' : t('Your wish: {n}', { n: j.request }) }), button(t(j.open ? 'Never mind' : 'You decide'), 'text', id, 'decide', async () => { draft = ''; if (await act('own-apps-answer', { id, text: '' }, j.open ? t('All right. No app is built.') : '') && !j.open) { watching = id; seen = j; } })] });
     if (j.state === 'failed') {
       const f = failure(j), title = t(f.title), ways = {
-        stronger: async () => { if (await drop(j)) { if (one) { go('apps'); putWish(''); } choose('cloud'); } },
+        stronger: async () => {
+          const at = j.change ? one || changed(j)?.id : '';
+          if (!await drop(j, !j.change)) return;
+          if (at) unsent = { id: at, text: j.request };
+          if (one) { go('apps'); putWish(''); } choose('cloud');
+        },
         local: () => go('settings'), simpler: () => drop(j), differently: () => drop(j),
-        again: async () => { const text = j.request; if (!await drop(j)) return; if (j.change) await change(text); else await build(''); },
+        again: async () => { const text = j.request; if (!await drop(j)) return; if (!j.change) await build(''); else if (one) await change(text); },
       };
       return make('div', { className: 'arrive' }, make(j.change ? 'h3' : 'h2', { textContent: title }),
         ...(f.why ? [make('p', { className: 'soft', textContent: t(f.why) })] : []), ...(j.change ? [make('p', { className: 'soft', textContent: t('The app is as it was.') })] : []),
@@ -239,6 +249,7 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
     if (!id && was) stop();
     one = id; part = ''; draft = ''; asking = forgetting = details = false; from = ''; note('');
     if (id === fresh || !id) { fresh = ''; met = ''; }
+    if (id && unsent?.id === id) { part = 'ask'; draft = unsent.text; unsent = null; }
     $('apps-all').hidden = Boolean(id); $('app-one').hidden = !id;
     for (const k of ['now', 'one', 'part', 'end']) delete drawn[k];
     if (id) { $('app-now').replaceChildren(); details_.clear(); if (loaded) begin(); return false; }

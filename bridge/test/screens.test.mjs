@@ -442,8 +442,8 @@ async function ownScreen(run) {
   try {
     const pc = { apps: [], jobs: [], down: false, sent: [], builds: null };
     const get = async (name) => { if (pc.down) throw new Error('nothing answers'); return name === 'own-apps' ? { apps: [...pc.apps], jobs: [...pc.jobs], putAway: 0, builder: builderView({}, makeBuilder({}, { cloud: false })), ideas: [], connectors: [], has: [] } : { samples: {} }; };
-    const own = makeOwnApps({ $, get, call() {}, say() {}, buildPage() {}, tryIt() {}, typedEnter: () => false, go: () => {}, play: () => {}, stop: () => {},
-      post: async (name, body) => { pc.sent.push(name); if (name === 'own-apps-change') return { id: pc.jobs[0]?.id ?? body.id }; if (name === 'own-apps-build') pc.jobs = [{ id: 'push', name: body.request, request: body.request, state: 'building', began: Date.now() }]; return { id: 'push' }; } });
+    const own = makeOwnApps({ $, get, call() {}, say() {}, buildPage() {}, tryIt() {}, typedEnter: () => false, go: () => {}, play: () => {}, stop: () => {}, show: (id) => own.show(id),
+      post: async (name, body) => { pc.sent.push(name); (pc.bodies ??= []).push(body); if (name === 'own-apps-change') return { id: pc.jobs[0]?.id ?? body.id }; if (name === 'own-apps-build') pc.jobs = [{ id: 'push', name: body.request, request: body.request, state: 'building', began: Date.now() }]; return { id: 'push' }; } });
     await run({ own, pc, $, words, act });
   } finally { globalThis.document = was; globalThis.Option = option; }
 }
@@ -477,6 +477,23 @@ test('an app that is ready and draws nothing shows its words inside the display,
   assert.match(words($('app-now')), /Laps is ready/); assert.equal(lens.kids[0].className, 'words few');
   assert.match(panel, /\.lens \.words \{[^}]*padding: 24px 28px;/);
 }));
+
+test('a change that failed while its app was not open: the ways out lead to that app, with the wish', () => ownScreen(async ({ own, pc, $, act }) => {
+  pc.apps = [{ id: 'push', name: 'Laps', about: 'Counts', uses: [], allowed: [] }];
+  const failed = [{ id: 'push', name: 'Laps', request: 'bigger', state: 'failed', change: true, kind: 'broken', why: 'It did not run.' }];
+  pc.jobs = failed; await own.refresh();
+  const settle = async () => { for (let i = 0; i < 8; i++) await new Promise((r) => { setTimeout(r); }); };
+  pc.jobs = [...failed]; const press = act('app-now', 'simpler').onclick; pc.jobs = []; press(); await settle();
+  assert.equal(act('app-part', 'change-text')?.value, 'bigger');
+  // no model answered: "Try again" asks for the change to that app, not to none
+  own.show(''); pc.jobs = [{ ...failed[0], kind: 'noModel' }]; await own.refresh();
+  const again = act('app-now', 'again').onclick; pc.jobs = []; again(); await settle();
+  assert.deepEqual(pc.bodies.at(-1), { id: 'push', request: 'bigger' });
+}));
+
+test('before the computer has answered, the screen Apps shows no empty button and no line that waits for its words', () => {
+  for (const id of ['came-end', 'build-line', 'own-box', 'own-back']) assert.match(screen('apps'), new RegExp(`id="${id}"[^>]* hidden`), id);
+});
 
 test('a second failure of the same build is drawn anew: what is said is why it failed now', () => ownScreen(async ({ own, pc, $, words }) => {
   const failed = (kind, why) => [{ id: 'push', name: 'push-ups', request: 'push-ups', state: 'failed', kind, why }];
