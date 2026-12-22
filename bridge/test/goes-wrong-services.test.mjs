@@ -86,3 +86,17 @@ test('a service that renamed a tool is asked for its list again, not told "no su
   await x.ask();
   assert.deepEqual((await x.c.tools(x.id)).map((t) => [t.name, t.isNew ?? false]), [['search-tasks', true], ['add-task', false]]);
 });
+
+test('a sign-in page of the network in place of the service: said so, and a change that was sent may have been done', async () => {
+  const x = await tasks(), offer = await x.offered();
+  x.s.twist.html = true;
+  const said = 'Tasks sent a web page instead of an answer. If this network has a sign-in page, sign in there, then ask again.';
+  assert.equal(await x.ask(), said);
+  assert.equal((await tap(ctxOf(x.dir), offer)).en, `Nothing was changed. ${said}`);
+  x.s.twist.html = false; x.s.twist.redirect = 'http://portal.invalid/login';
+  assert.equal(await x.ask(), said);
+  x.s.twist.redirect = null;
+  const again = await x.offered();
+  x.s.twist.call = (m, res) => { res.writeHead(302, { Location: 'http://portal.invalid/' }); res.end(); };
+  assert.match((await tap(ctxOf(x.dir), again)).en, /It may have been done/);
+});

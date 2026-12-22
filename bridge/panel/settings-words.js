@@ -293,6 +293,7 @@ Object.assign(ZH, {
 
 // ---- connect-more: a service that does not answer in time
 Object.assign(FORMS, {
+  '{h} sent a web page instead of an answer. If this network has a sign-in page, sign in there, then ask again.': '{h} 发来的是网页，不是回答。如果这个网络有登录页面，请先登录，然后再问一次。',
   '{h} no longer offers that. Say it again, or do it in {n} itself.': '{h} 现在不提供这个功能了。请再说一次，或者直接在 {n} 里操作。',
   '{h} is slow and did not answer. Try again in a few minutes.': '{h} 回应太慢，没有回答。请几分钟后再试。',
 });

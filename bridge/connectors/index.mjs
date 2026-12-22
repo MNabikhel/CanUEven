@@ -93,6 +93,8 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS, slow
         if (!store.find(c.id).needs) change(c.id, (x) => { x.needs = 'sign-in'; });
       }
       e.message = hider(store.find(c.id))(hider(c)(e.message));
+      // connected once, so the address was right: a web page or a turn elsewhere is something in between, often a network's sign-in
+      if (e.page) e.message = `${c.name} sent a web page instead of an answer. If this network has a sign-in page, sign in there, then ask again.`;
       // the owner knows it by its name: "Todoist did not answer", not the address behind it
       if (c.kind === 'web' && ['slow', 'unreachable'].includes(e.code) && c.secret?.address) e.message = e.message.replaceAll(new URL(c.secret.address).host, c.name);
       throw e;
