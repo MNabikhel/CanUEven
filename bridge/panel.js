@@ -1,6 +1,9 @@
 // The app's own screen: Home (is it ready, and the code for the phone), Try it, Apps, Settings.
 // The bridge serves it to this computer only. It talks to the bridge with addresses
 // relative to this page, which carry the bridge key.
+import { drawSetup } from './panel/setup.js';
+
+const openedAt = Date.now();
 const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -14,7 +17,7 @@ async function call(route, init = {}) {
 const post = (route, data) => call(route, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data ?? {}) });
 
 // ---- the menu -----------------------------------------------------------------------
-const screens = ['home', 'try', 'apps', 'things', 'settings'];
+const screens = ['home', 'sayings', 'try', 'apps', 'things', 'settings'];
 const whenThings = [];                                        // what the parts of My things do each time it opens
 // fromPage: a button on the page itself, which the new screen hides; the keyboard goes to the new screen's heading
 function go(name, fromPage = false) {
@@ -30,12 +33,13 @@ function go(name, fromPage = false) {
   else if (fromPage) $(name).querySelector('h1')?.focus({ preventScroll: true });
   if (name === 'settings') { loadSettings(); loadUpdate(); refreshLm(); }
   if (name === 'apps') { drawAppHelp(); refreshApps(); }
+  if (name === 'sayings') showSayings();
   if (name === 'things') for (const fn of whenThings) fn();
 }
 for (const b of document.querySelectorAll('[data-go]')) b.addEventListener('click', () => go(b.dataset.go, b.closest('main') !== null));
 
 // ---- Home: what is running ----------------------------------------------------------
-let health = null, pc = null, settings = null;
+let health = null, pc = null, settings = null, setup = null;   // setup: how far the phone got, by its own report
 let lm = null;                                                 // what LM Studio is doing: server, token, model, a download
 
 function check(id, state, detail) {
@@ -64,7 +68,9 @@ function modelHelp(text, bad) {
   el.textContent = text; el.className = bad ? 'note bad' : 'help';
 }
 
+let askedHealth = false;                                       // until the first answer is in, nothing has stopped
 function drawStatus() {
+  if (!askedHealth) return;
   const h = health, cloud = h?.llm.cloud ? h.llm.provider : '';
   // the model
   const noModel = Boolean(h && !h.llm.ok && h.llm.code === 'no model' && lm?.inUse);
@@ -126,6 +132,9 @@ function drawStatus() {
   else if (!h.stt.ok && h.stt.loading) { head.textContent = 'Getting the speech model'; lead.textContent = h.stt.error; }
   else if (!h.stt.ok) { head.textContent = 'Not ready: speech-to-text'; head.className = 'bad'; lead.textContent = h.stt.error; }
   else if (refused) { head.textContent = 'Not ready: the phone is on plain Wi-Fi'; head.className = 'bad'; lead.textContent = plainWifi; }
+  else if (seen && ['browser', 'refused', 'lost'].includes(setup?.glasses)) { head.textContent = 'The phone is connected, the glasses are not'; lead.textContent = 'First steps, on this screen, says what to do.'; }
+  else if (seen && setup && !setup.glasses) { head.textContent = 'The phone is connected'; lead.textContent = 'Waiting for the glasses. The display lights up when the page is open.'; }
+  else if (seen && ['failed', 'silent', 'microphone'].includes(setup?.asked)) { head.textContent = 'Connected, but the last question did not work'; lead.textContent = 'First steps, on this screen, says what to do.'; }
   else if (seen) { head.textContent = 'Ready. The phone is connected.'; lead.textContent = 'On the glasses: tap the touchpad to talk, tap again to send, double tap to exit.'; }
   else if (pc?.localOnly && !pc.targets.length) { head.textContent = 'Ready on this computer only'; lead.textContent = "The phone can't reach this computer. See below."; }
   else if (pc?.encryptedOnly && !pc.targets.length) { head.textContent = 'Ready, but the phone has no encrypted way in'; lead.textContent = 'Work IQ is on, so the phone must reach this computer over an encrypted connection. See below.'; }
@@ -136,6 +145,8 @@ function drawStatus() {
   $('dot-home').className = `dot ${h?.ok ? 'ok' : 'bad'}`;
   $('dot-home').setAttribute('aria-label', h?.ok ? 'ready' : 'not ready');
 
+  drawSetup({ health, pc, setup, openFor: Date.now() - openedAt });
+
   // private or not: always in view
   const box = $('privacy');
   box.className = cloud ? 'privacy cloud' : work ? 'privacy work' : 'privacy';
@@ -145,11 +156,13 @@ function drawStatus() {
   box.append(b, cloud ? `Every question and answer is sent to ${cloud}. Don't use it for company or confidential information unless that is approved.`
     : work ? 'The model runs on this computer. Answers can hold company information: they reach the phone only over an encrypted connection.'
       : 'Questions and answers stay on this computer.');
-  $('ready-text').textContent = `${cloud ? 'Cloud AI ready.' : work ? 'Local AI with Work IQ ready.' : 'Local AI ready.'} Tap to talk.`;
+  $('ready-text').textContent = `${cloud ? 'Cloud AI ready.' : work ? 'Local AI with Work IQ ready.' : 'Local AI ready.'}`;
 }
 
 async function refreshHealth() {
   try { health = await call('health'); } catch { health = null; }
+  askedHealth = true;
+  if (!$('sayings').hidden) showSayings();                      // Work IQ or the language may have changed
   if (health && !health.llm.cloud && (!health.llm.ok || !$('settings').hidden)) await refreshLm(); else drawStatus();
 }
 
@@ -273,7 +286,7 @@ function drawCode() {
 $('way').onchange = drawCode;
 
 async function refreshPc() {
-  try { pc = await call('pc'); } catch { return; }
+  try { pc = await call('pc'); setup = await call('pc/setup'); } catch { return; }
   $('version').textContent = `Version ${pc.version}`;
   $('sim').disabled = !pc.simulator.available;
   if (!pc.simulator.available) note('sim-note', 'The simulator is not installed for this kind of computer.', 'bad', true);
@@ -302,6 +315,27 @@ function note(id, text, kind = '', quiet = false) {
   if (text && changed && !quiet && !el.hasAttribute('role')) $('say').textContent = text;
 }
 const lens = (text) => { $('lens').textContent = text; };
+
+// The examples of "What to say", and the tools (a timer, a list, a quiz) in the black box:
+// both in panel/look.js. If that file fails, a tool is shown as the plain text it comes with.
+let look = null, looking = null;
+const lookFile = () => (looking ??= import('./panel/look.js').then((m) => (look = m.makeLook({
+  $, draw: lens, say: (text) => { $('say').textContent = text; }, busy: () => busy, call, post,
+  tryIt(text) {
+    go('try');
+    $('q').value = text;
+    if (busy) note('try-note', 'The question before it is still being answered. Press Ask when it is done.'); else askTyped();
+  },
+  build(text, examples) {                                       // what the person was writing there is not overwritten
+    const want = $('app-want'), own = want.value.trim() && !examples.includes(want.value);
+    go('apps');
+    if (own) note('app-note', 'Your own description is still here, so the example was not filled in.'); else want.value = text;
+    want.focus();
+  },
+}))));
+const showSayings = () => lookFile().then((l) => l.sayings(health)).catch(() => {});
+lookFile().catch(() => {});                                       // it also keeps the keyboard and a screen reader in their place
+const openTool = (tool) => lookFile().then((l) => l.open(tool)).catch(() => false);
 
 // A question is answered in one piece, or piece by piece when "show thinking" is on.
 async function ask(text, onEvent) {
@@ -340,6 +374,7 @@ async function askTyped() {
   note('try-note', '');
   // a screen reader waits for the whole answer rather than reading every streamed piece
   $('lens').setAttribute('aria-busy', 'true');
+  look?.away();
   lens('Thinking...');
   const t0 = Date.now();
   try {
@@ -347,8 +382,12 @@ async function askTyped() {
       if (ev.thinking) lens(`Thinking...\n${ev.thinking.slice(-330)}`);
       else if (ev.answer) lens(`Q: ${text}\n\n${ev.answer}`);
     });
-    lens(`Q: ${text}\n\n${r.reply}`);
-    note('try-note', `Answered in ${((Date.now() - t0) / 1000).toFixed(1)} seconds${r.workIq ? ', with Work IQ' : ''}.`);
+    // a tool reads itself out: a note in the same breath would cut that off
+    if (r.tool && await openTool(r.tool)) note('try-note', '');
+    else {
+      lens(`Q: ${text}\n\n${r.reply}`);
+      note('try-note', `Answered in ${((Date.now() - t0) / 1000).toFixed(1)} seconds${r.workIq ? ', with Work IQ' : ''}.`);
+    }
     $('q').select();
   } catch (e) { lens(e.message); note('try-note', 'That did not work. Home shows what is not ready.', 'bad'); }
   finally { $('lens').setAttribute('aria-busy', 'false'); }

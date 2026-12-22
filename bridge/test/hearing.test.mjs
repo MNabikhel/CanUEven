@@ -280,7 +280,7 @@ test('page: the sound is sent as it comes, and at the end only what is missing',
   live.sound(new Uint8Array([1, 2, 3, 4]));
   const { query, rest, whole } = live.stop();
   assert.ok(posts.length >= 2 && said.length === posts.length);
-  assert.match(query, new RegExp(`^&id=[0-9a-f]{24}&from=${have}$`));
+  assert.match(query, new RegExp(`^\\?id=[0-9a-f]{24}&from=${have}$`));
   assert.deepEqual([...rest], [...all.subarray(have), 1, 2, 3, 4]);
   assert.equal(whole.length, all.length + 4);
   const n = posts.length; await sleep(30); assert.equal(posts.length, n, 'nothing is sent after the end');
@@ -431,6 +431,15 @@ test('bridge: with Work IQ on, no sound is taken over an unencrypted connection'
   assert.equal(b.looks().length, looks, 'nobody listened to it');
   const own = await b.call('POST', `hear?id=${OTHER}&from=0`, sound(1));
   assert.equal(own.json.got, 32000, 'on this computer itself it works');
+});
+
+test('bridge: the interpreter hears with the standard model where that knows both languages, and with Whisper where it does not', async () => {
+  const b = await bridge({ FAKE_SPEECH: 'what is' }), looks = b.looks().length;
+  const zh = (await b.call('POST', 'do/interpret-hear?mine=en&them=zh', sound(1))).json;
+  assert.deepEqual(zh, { heard: 'what is', side: 'me' });
+  assert.equal(b.looks().length, looks + 1, 'one look says the words and the language');
+  assert.equal((await b.call('POST', 'do/interpret-hear?mine=en&them=de', sound(1))).json.heard, 'hello', 'the stand-in for Whisper');
+  assert.equal(b.looks().length, looks + 1);
 });
 
 test('bridge: a damaged model is downloaded again by itself', async () => {

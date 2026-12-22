@@ -98,7 +98,10 @@ not said. A reviewer saw one wrong insertion with computer voices.
 **Sending after a pause**: 2 seconds without a word, 3.5 after a word such as "the" or "is", 2 more where it is not
 quiet. A tap in the first 1.2 seconds of an answer that went out by itself is ignored: it was meant for the question.
 
-**For the other lanes**: `transcribe(pcm)` answers as before. It is about nine times quicker, so captions can use it more often.
+**Where it meets the other lanes** (merged and checked with 6b24963): while the touchpad is held, only letting go sends, never
+a pause. The interpreter hears English, Mandarin, Cantonese, Japanese and Korean with the new model; for any other language Whisper base
+is downloaded when it is first needed (77 MB), and the wearer is told so. The hearing figures in `docs/lanes/interpreter.md` for
+English and Mandarin were measured with Whisper. `transcribe(pcm)` answers as before. It is about nine times quicker, so captions can use it more often.
 
 ## What was tried, with what, and what was not
 
@@ -109,6 +112,8 @@ quiet. A tap in the first 1.2 seconds of an answer that went out by itself is ig
 - My words and Settings in Chromium, wide and as narrow as a phone.
 - Two reviewers who had not written it: one for faults and promises, one as the wearer in the simulator. What they found in
   this lane was fixed, apart from the list below; the fixes were not given back to them.
+- After the merge: `npm test` (664 checks), and again the simulator (both languages, by a pause) and the screens in Chromium.
+  The interpreter with the real new model was not tried, only with stand-ins.
 
 Not tried: real glasses and a real phone, Windows and a Mac (the model was not run there), a slow or old computer, Cantonese, Japanese
 and Korean, one person speaking freely for half a minute (long questions were joined recordings), a full disk. Nobody who speaks

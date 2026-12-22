@@ -8,8 +8,16 @@
 //   say(text)                    read out by a screen reader
 //   shown(fn)                    fn runs each time the person opens the screen: load what it shows
 // Put text on the page with textContent, never with innerHTML: it can come from a file or a model.
+//
+// How it looks comes from panel.html, for every part and for light and dark: write no colours
+// here. Buttons: class "act" (the one main thing), "plain" (the rest), "small" in a row of a list.
+// A row of buttons: class "buttons". Fields: a label with class "field" before the input, class
+// "help" for the small words under it. A box to tick: a label with class "tick" around the input and a span.
+// A list: ul.apps > li > span.title, div.row-buttons, span.detail. Words of warning: class "warn".
+import kept from './kept.js';
 import words from './speech.js';
 
 export const PARTS = [
+  kept,
   words,
 ];

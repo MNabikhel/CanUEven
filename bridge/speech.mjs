@@ -101,7 +101,7 @@ export function whereToCut(audio, start) {
   return { at: Math.round(start + (best.i + width / 2) * slice), pause: best.level < loud / 8 };
 }
 
-/** Open the model. Answers hear(audio, { languages, words, parts }) -> { text, language, until }:
+/** Open the model. Answers hear(audio, { languages, words, parts }) -> { text, language, ahead, until }:
  *  audio is 16 kHz sound as numbers from -1 to 1; until is the second at which the last word
  *  ended (0 when nothing was said). parts: a list that keeps what was read of a recording that
  *  goes on, so that the next look reads only what is new. */
@@ -118,16 +118,20 @@ export async function openModel(folder, ort) {
   };
   async function part(audio, { languages, words }) {
     const sound = fbank(audio);
-    if (sound.frames < 12) return { text: '', language: '', until: 0 };
+    if (sound.frames < 12) return { text: '', language: '', ahead: 0, until: 0 };
     let out = await run(sound, languages.length === 1 ? languages[0] : 'auto');
+    let told = '';
+    const heard = out, firstScore = (l) => heard.scores[vocab.tagId(l)];  // the first answer: once told a language, the model says that one
     // left to itself the model may take a short question for a language nobody here speaks:
     // then it is asked again, told the likeliest of the ones they do
     if (languages.length > 1 && !languages.includes(vocab.tag(out.best[0]))) {
-      const score = (l) => out.scores[vocab.tagId(l)];
-      out = await run(sound, languages.reduce((a, b) => (score(b) > score(a) ? b : a)));
+      told = languages.reduce((a, b) => (firstScore(b) > firstScore(a) ? b : a));
+      out = await run(sound, told);
     }
     const text = readScores(out, vocab, words);
-    return { ...text, language: languages.length === 1 ? languages[0] : vocab.tag(out.best[0]) };
+    // how far the language is in front of the next one it could have been
+    const language = languages.length === 1 ? languages[0] : told || vocab.tag(out.best[0]);
+    return { ...text, language, ahead: languages.length > 1 ? firstScore(language) - Math.max(...languages.filter((l) => l !== language).map(firstScore)) : Infinity };
   }
   return {
     async hear(audio, { languages = [], words = [], parts = [] } = {}) {
@@ -140,7 +144,7 @@ export async function openModel(folder, ort) {
         const all = [...parts, read].filter((p) => p.until);              // not a full stop alone
         return {
           text: all.map((p) => p.text).join(' ').replace(noGaps, ''),
-          until: Math.max(0, ...all.map((p) => p.until)), language: (all[0] ?? read).language,
+          until: Math.max(0, ...all.map((p) => p.until)), language: (all[0] ?? read).language, ahead: (all[0] ?? read).ahead,
         };
       }
     },
