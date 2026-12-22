@@ -246,3 +246,11 @@ test('a connected service asked while the company is out of reach or behind a si
   });
   for (const env of companies) await run(env, /web page of its own/);
 });
+
+test('a question too large for the account is not to be "tried again in a moment"', async (t) => {
+  const url = await standIn(t, (req) => (req.method === 'GET' ? [200, 'application/json', { id: 'x' }]
+    : [429, 'application/json', { error: { code: 'rate_limit_exceeded', message: 'Request too large for gpt in organization org-abc on tokens per min. Limit 30000, Requested 50000.' } }]));
+  const message = await said(makeProvider(both(url)[0]).ask(question));
+  assert.match(message, /too much.*Ask something shorter/);
+  assert.doesNotMatch(message, TECHNICAL);
+});

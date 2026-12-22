@@ -236,6 +236,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
       detail = (detail.match(/<pre>([^<]*)<\/pre>/i)?.[1] || detail.replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim() || r.statusText;
     }
     // a company's account codes and error pages mean nothing on the glasses
+    if (r.status === 429 && cloud && /request too large/i.test(detail)) return `That is too much for this ${name} account to take at once. Ask something shorter.`;   // waiting does not help
     if (r.status === 429 && cloud) return `${name} says: too many requests, or the account is out of credit. Try again in a moment. If it goes on, look at your account at ${name}.`;
     if (cloud && r.status >= 500 && /^\s*</.test(text)) return `${name} had a problem answering (error ${r.status}). Try again in a minute.`;
     if (!cloud && r.status === 503) return notThereYet().message;
