@@ -5,9 +5,9 @@ const EN = {
   sets: ['Work morning', 'School run', 'Airport'],
   steps: [['Wash', 'Get dressed', 'Breakfast', 'Pack your bag', 'Shoes on'], ['Wake the kids', 'Dress the kids', 'Breakfast', 'Teeth', 'Bags and lunch', 'Shoes and coats'], ['Shower', 'Get dressed', 'Last packing', 'Passport, tickets', 'Windows, lights', 'Lock up']],
   hint: 'When do you leave? Like:\n"quarter past eight"', nothing: 'I did not hear anything.', what: 'I heard no time.', retry: 'Tap to try again.', stopped: 'Run stopped.',
-  example: 'EXAMPLE', ask: 'Say when you leave', like: '"Quarter past eight"', again: 'Leave at {t} again?', summary: '{s}: {n} steps, {m} min', you: 'you', ghost: 'ghost',
+  example: 'EXAMPLE', ask: 'Say when you leave', like: '"Quarter past eight"', again: 'Leave at {t} again?', summary: '{s}: {n} steps, {m} min', you: 'you', ghost: 'ghost', starts: 'starts {t}',
   leave: 'Leave {t}', first: 'First: {a}, {m} min', now: '{m} min, leave {t}', spare: 'min to spare', late: 'min late', level: 'right on time', hours: 'hours to spare', hoursLate: 'hours late',
-  won: 'Ghost beaten!', lost: 'Your ghost won', even: 'Dead heat!', out: 'Out {a}, planned {b}', early: 'min early', change: 'Other steps?', newTime: 'Tap to say a new time',
+  won: 'Ghost beaten!', lost: 'Your ghost won', even: 'Dead heat!', out: 'Out {a}, due {b}', early: 'min early', change: 'Other steps?', newTime: 'Tap to say a new time',
   home: 'Leave at {t}', remind: 'Time to leave. Out of the door!', saySpare: 'Leaving at {t}: {m} minutes to spare', sayLate: 'Leaving at {t}: {m} minutes late', sayDone: 'You are out of the door',
   keysAsk: 'Tap: talk   Swipe: other steps', keysAgain: 'Tap: go   Swipe: other steps', keysFirst: 'Tap: done   Up: stop   Down: change', keysRun: 'Tap: done   Up: back   Down: change', keysChange: 'Tap: new time   Up: keep   Down: next', keysDone: 'Tap: new run   Up: back',
   words: '{n} {u}', wNow: 'Now: {a}',
@@ -16,7 +16,7 @@ const ZH = {
   sets: ['上班早晨', '送孩子上学', '去机场'],
   steps: [['洗漱', '穿衣服', '吃早饭', '收拾包', '穿鞋'], ['叫孩子起床', '给孩子穿衣', '吃早饭', '刷牙', '书包和午饭', '穿鞋穿外套'], ['洗澡', '穿衣服', '最后装箱', '护照和机票', '关窗关灯', '锁门']],
   hint: '几点出门？比如：\n“八点一刻”', nothing: '没有听到。', what: '没听出时间。', retry: '轻点再试。', stopped: '已经停下了。',
-  example: '示例', ask: '说出几点出门', like: '“八点一刻”', again: '还是{t}出门？', summary: '{s}：{n}步，{m}分钟', you: '你', ghost: '影子',
+  example: '示例', ask: '说出几点出门', like: '“八点一刻”', again: '还是{t}出门？', summary: '{s}：{n}步，{m}分钟', you: '你', ghost: '影子', starts: '{t}出发',
   leave: '{t}出门', first: '先{a}，{m}分钟', now: '{m}分钟，{t}出门', spare: '分钟富余', late: '分钟，晚了', level: '刚刚好', hours: '小时富余', hoursLate: '小时，晚了',
   won: '你赢了影子！', lost: '影子先到了', even: '打成平手！', out: '{a}出门，原定{b}', early: '分钟，提早', change: '换一套步骤？', newTime: '轻点说新的时间',
   home: '{t}出门', remind: '该出门了！', saySpare: '{t}出门，还富余{m}分钟', sayLate: '{t}出门，晚了{m}分钟', sayDone: '你已经出门了',
@@ -129,7 +129,7 @@ function race(run, now) {
   const mins = MINUTES[run.set], n = mins.length, done = run.taps.length, out = done === n, total = sum(mins);
   const at = floor(out ? run.taps[n - 1] : now), past = sum(mins.slice(0, done)), since = done ? floor(run.taps[done - 1]) : floor(Math.max(run.from, run.leave - total * MIN));
   const credit = out ? 0 : Math.max(0, Math.min(mins[done], Math.round((at - since) / MIN))), left = Math.round((run.leave - at) / MIN);
-  return { n, done, out, total, at, slack: out ? left : left - (total - past - credit), you: out ? 1 : (past + Math.min(credit, mins[done] * 0.8)) / total, ghost: Math.max(0, Math.min(1, (total - left) / total)) };
+  return { n, done, out, total, at, slack: out ? left : left - (total - past - credit), you: out ? 1 : (past + Math.min(credit, mins[done] / 2)) / total, ghost: Math.max(0, Math.min(1, (total - left) / total)) };
 }
 
 // ---- the picture: a winding road to a front door
@@ -162,8 +162,17 @@ function ghost(x, y) {
   ];
 }
 const you = (x, y) => [{ circle: [x, y, 14], fill: 0, line: 15, width: 3 }, { circle: [x, y, 7], fill: 15 }];
-/** mins: the steps, done: how many are behind you, at: your share of the way, behind: the ghost's, open: the door stands open. */
-function road({ mins, done, at, behind, open, won }) {
+/** A word beside the dot or the ghost. */
+const tag = (text, x, y, align, light) => ({ text, at: [round(x), round(y)], size: 20, align, ...(light ? { light } : {}) });
+/** The jump a finished step makes: an arc from where you were, and sparks where you land. */
+function leap(from, to) {
+  const [a, b] = spot(from), [x, y] = spot(to), arc = [];
+  for (let i = 0; i <= 10; i++) { const k = i / 10; arc.push(round(a + (x - a) * k), round(b + (y - b) * k - 4 * 34 * k * (1 - k))); }
+  return [{ path: arc, line: 15, width: 4, dash: [3, 9] }, ...[[-1, 0], [-0.8, -0.6], [0.8, -0.6], [1, 0]].map(([dx, dy]) => ({ path: [x + dx * 19, y + dy * 19, x + dx * 29, y + dy * 29].map(round), line: 15, width: 3 }))];
+}
+/** mins: the steps, done: how many are behind you, at: your share of the way, behind: the ghost's, open: the door stands open.
+ *  names: the words for the two, when they are to be written. from: where you jumped from, just now. */
+function road({ mins, done, at, behind, open, won, names, from }) {
   const total = sum(mins), shapes = [{ path: part(0, 1), line: 2, width: 22 }, { path: part(at, 1), line: 5, width: 2, dash: [8, 10] }];
   if (at > 0) shapes.push({ path: part(0, at), line: 10, width: 8 });
   if (!open && behind > at) shapes.push({ path: part(at, behind), line: 15, width: 4, dash: [2, 9] }); // what you are behind by
@@ -178,14 +187,23 @@ function road({ mins, done, at, behind, open, won }) {
   if (open) {
     const [gx, gy] = behind < 0.9 ? spot(behind) : [456, 188];
     shapes.push(...ghost(gx, Math.min(gy - 14, 222)), ...you(520, 188));
+    if (names) shapes.push(tag(names.ghost, Math.max(40, Math.min(gx, 440)), Math.min(gy - 14, 222) - 30, 'center', 9));
   } else {
     const [gx, gy] = spot(behind), [x, y] = spot(at);
-    shapes.push(...ghost(gx, gy - 28), ...you(x, y));
+    // side by side on the road they would sit on each other: the ghost floats higher, and the words go beside them
+    const close = Math.abs(gx - x) < 56, high = gy - (close ? 50 : 28);
+    if (from !== undefined) shapes.push(...leap(from, at));
+    shapes.push(...ghost(gx, high), ...you(x, y));
+    if (names && close) {
+      const side = x > 430 ? -1 : 1, align = side < 0 ? 'right' : 'left';
+      shapes.push(tag(names.ghost, gx + side * 20, high, align, 9), tag(names.you, x + side * 21, y - 22, align));
+    } else if (names) shapes.push(gx < 90 ? tag(names.ghost, Math.max(16, gx - 40), gy - 58, 'left', 9) : tag(names.ghost, Math.min(gx, 440), gy - 58, 'center', 9), tag(names.you, Math.min(x, 462), y - 36, 'center'));
   }
   return shapes;
 }
 
-let w, state, view = 'main', pick = 0, note = '', busy = false, drawn = '';
+let w, state, view = 'main', pick = 0, note = '', busy = false, drawn = '', hop = null;
+const HOP = 2500; // how long the jump is shown
 const zh = (g) => g.lang !== 'en';
 const clock = (g, t) => g.time(new Date(t));
 /** How the minutes read, large: minutes, or hours and minutes when it is long. */
@@ -209,19 +227,19 @@ function screen(g) {
     const shapes = [
       { text: title, at: [16, 34], size: 36, bold: true, room: 544 }, { text: note === w.stopped ? w.like : line, at: [16, 74], size: 20, room: 544 },
       { text: fill(w.summary, { s: w.sets[set], n: mins.length, m: sum(mins) }), at: [16, 106], size: 20, light: 4 },
-      ...road({ mins, done: 2, at: (mins[0] + mins[1]) / sum(mins), behind: mins[0] / sum(mins) * 0.6, open: false })];
-    const [gx, gy] = spot(mins[0] / sum(mins) * 0.6), [x, y] = spot((mins[0] + mins[1]) / sum(mins));
-    shapes.push({ text: w.ghost, at: [gx, gy - 58], size: 20, light: 4, align: 'center' }, { text: w.you, at: [x + 4, y - 36], size: 20, align: 'center' });
+      ...road({ mins, done: 2, at: (mins[0] + mins[1]) / sum(mins), behind: mins[0] / sum(mins) * 0.6, open: false, names: { you: w.you, ghost: w.ghost } })];
     if (example) shapes.push({ text: w.example, at: [560, 76], size: 20, light: 4, align: 'right' });
     return { shapes, bottom: last ? w.keysAgain : w.keysAsk, words: `${title}\n${note === w.stopped ? w.like : line}\n${w.sets[set]}` };
   }
   const r = race(run, now), mins = MINUTES[run.set], { n, u } = amount(r.slack, r.out);
   const head = r.out ? (r.slack > 0 ? w.won : r.slack < 0 ? w.lost : w.even) : r.done ? w.steps[run.set][r.done] : fill(w.leave, { t: clock(g, run.leave) });
   const sub = r.out ? fill(w.out, { a: clock(g, r.at), b: clock(g, run.leave) }) : r.done ? fill(w.now, { m: mins[r.done], t: clock(g, run.leave) }) : fill(w.first, { a: w.steps[run.set][0], m: mins[0] });
+  // until it is time for the first step the ghost stands at the start: then it says when it sets off
+  const sets = run.leave - r.total * MIN, names = { you: w.you, ghost: !r.out && sets > now ? fill(w.starts, { t: clock(g, sets).replace(/\s*[AP]M$/i, '') }) : w.ghost };
   return { shapes: [
     { text: n, at: [16, 58], size: 96, bold: true }, { text: u, at: [18, 120], size: 20, light: r.slack < 0 ? 15 : 9 },
     { text: head, at: [560, 34], size: 36, bold: true, align: 'right', room: 296 }, { text: sub, at: [560, 72], size: 20, light: 9, align: 'right', room: 296 },
-    ...road({ mins, done: r.done, at: r.you, behind: r.ghost, open: r.out, won: r.out && r.slack > 0 })],
+    ...road({ mins, done: r.done, at: r.you, behind: r.ghost, open: r.out, won: r.out && r.slack > 0, names, from: hop && now < hop.until ? hop.from : undefined })],
   bottom: r.out ? w.keysDone : r.done ? w.keysRun : w.keysFirst,
   words: `${fill(w.words, { n, u })}\n${r.out || !r.done ? head : fill(w.wNow, { a: head })}\n${sub}` };
 }
@@ -251,7 +269,7 @@ function begin(g, leave) {
   const same = old && old.set === state.set && old.taps.length < MINUTES[old.set].length;
   state.run = { set: state.set, leave, from: same ? old.from : ms(g), taps: same ? old.taps : [] };
   state.last = { at: d.getHours() * 60 + d.getMinutes(), day: '' };
-  view = 'main'; note = '';
+  view = 'main'; note = ''; hop = null;
   g.save('state', state); tell(g);
 }
 function stop(g) {
@@ -282,7 +300,7 @@ function choose(g, by) {
 
 app({
   start(g) {
-    w = zh(g) ? ZH : EN; state = kept(g); view = 'main'; note = ''; busy = false; drawn = '';
+    w = zh(g) ? ZH : EN; state = kept(g); view = 'main'; note = ''; busy = false; drawn = ''; hop = null;
     draw(g);
     if (state.run) tell(g);
   },
@@ -292,6 +310,7 @@ app({
     if (view === 'change' || (!run && (note || !offer(g)))) return listen(g);
     if (!run) { begin(g, offer(g)); return draw(g); }
     if (run.taps.length === MINUTES[run.set].length) { state.run = null; note = ''; state.last && (state.last.day = dayOf(ms(g))); g.save('state', state); return draw(g); }
+    hop = { from: race(run, ms(g)).you, until: ms(g) + HOP };
     run.taps.push(ms(g)); g.save('state', state);
     if (run.taps.length === MINUTES[run.set].length) tell(g);
     draw(g);
@@ -305,7 +324,7 @@ app({
       view = 'main'; note = ''; return draw(g);
     }
     if (!run.taps.length) { stop(g); return draw(g); }
-    run.taps.pop(); g.save('state', state); tell(g); draw(g);
+    hop = null; run.taps.pop(); g.save('state', state); tell(g); draw(g);
   },
   down(g) {
     if (busy) return;
@@ -322,7 +341,7 @@ app({
     draw(g);
   },
   said(g, words, found) {
-    w = zh(g) ? ZH : EN; state = kept(g); view = 'main'; note = ''; drawn = '';
+    w = zh(g) ? ZH : EN; state = kept(g); view = 'main'; note = ''; drawn = ''; hop = null;
     if (!found.ask) {
       const t = readTime(found.text ?? ''), leave = t && moment(t, ms(g));
       if (!leave) return false; // not a time of day: not mine

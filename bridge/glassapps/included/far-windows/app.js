@@ -2,16 +2,16 @@
 // people are up, and a bridge of light joins the two while both are. A swipe slides the hours and both skies change.
 // All is worked out from the computer's clock and its time zones, so daylight saving is right.
 const EN = {
-  now: 'now', example: 'EXAMPLE', later: '{n} h later', earlier: '{n} h earlier', both: 'both up', wait: 'to wait', min: '{m} min', hour: '{h} h', part: '{h} h {m}',
+  now: 'now', example: 'EXAMPLE', later: '{n} h later', earlier: '{n} h earlier', both: 'both up', min: '{m} min', hour: '{h}h', part: '{h}h {m}m', they: ['They\'re', 'asleep'], you: ['You\'d be', 'asleep'], wakes: 'wait {d}',
   hint: 'Which city? Like:\n"Tokyo" or "London"', nothing: 'Nothing heard. Tap to try again', failed: 'That did not work. Tap to try again', unknown: 'No city in "{t}". Tap again',
   keys: 'Tap: say a city   Swipe: hours', keysSlid: 'Tap: back to now   Swipe: hours', keysExample: 'Tap, then say a city, like "London"',
-  awake: '{c} {t}. Both awake for {d}.', asleep: '{c} {t}. Both awake in {d}.', here: 'Here', days: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+  awake: '{c} {t}. Both awake for {d}.', asleep: '{c} {t}. {who}. Both awake in {d}.', here: 'Here', days: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
 };
 const ZH = {
-  now: '现在', example: '示例', later: '{n}小时后', earlier: '{n}小时前', both: '两边都醒着', wait: '后能打', min: '{m}分钟', hour: '{h}小时', part: '{h}时{m}分',
+  now: '现在', example: '示例', later: '{n}小时后', earlier: '{n}小时前', both: '两边都醒着', min: '{m}分钟', hour: '{h}小时', part: '{h}时{m}分', they: ['对方', '在睡觉'], you: ['你那时', '在睡觉'], wakes: '还要{d}',
   hint: '想看哪个城市？比如：\n“东京”或者“伦敦”', nothing: '没有听到。轻点再试', failed: '没有成功。轻点再试', unknown: '“{t}”里没找到城市。轻点再试',
   keys: '轻点：说城市   滑动：拨时间', keysSlid: '轻点：回到现在   滑动：拨时间', keysExample: '轻点后说城市，比如“伦敦”',
-  awake: '{c}{t}。两边都醒着，还有{d}。', asleep: '{c}{t}。{d}后两边都醒着。', here: '这里', days: ['周日', '周一', '周二', '周三', '周四', '周五', '周六'],
+  awake: '{c}{t}。两边都醒着，还有{d}。', asleep: '{c}{t}。{who}。{d}后两边都醒着。', here: '这里', days: ['周日', '周一', '周二', '周三', '周四', '周五', '周六'],
 };
 
 // English name, Chinese name, IANA zone, other ways it is said. The first city of a zone gives that zone its name.
@@ -191,7 +191,7 @@ function span(zone, at) {
 // ---- the picture
 const fill = (s, o) => s.replace(/\{(\w)\}/g, (_, k) => o[k]);
 let w = EN, there = CITIES[13], example = true, slid = 0, note = '', busy = false, shown = '';
-const long = (min) => fill(min < 60 ? w.min : min % 60 ? w.part : w.hour, { h: Math.floor(min / 60), m: w === EN ? String(min % 60).padStart(2, '0') : min % 60 });
+const long = (min) => fill(min < 60 ? w.min : min % 60 ? w.part : w.hour, { h: Math.floor(min / 60), m: min % 60 });
 const nameOf = (c) => (w === EN ? c.en : c.zh.replace(/市$/, '') || c.zh);
 const wide = (s) => [...s].reduce((n, c) => n + (c > '\u2e7f' ? 1 : 0.58), 0);
 /** The time of day as the phone writes it. A day in January: no clock is put forward then. */
@@ -235,12 +235,17 @@ function city(seed, t, x, tower) {
     }
   });
   out.push({ path: [tower, TOWER, tower, TOWER - 8], line: 8, width: 3 }, { path: [x, FOOT + 2, x + 256, FOOT + 2], line: 5, width: 2 });
-  if (sleeps) out.push({ text: 'z z z', at: [sx + (turn > 0.6 ? -44 : 34), Math.max(46, sy - 12)], size: 24, light: 9, align: 'center' });
+  if (sleeps) {
+    // in the outer corner of its own sky; when the sun or the moon is there, on the other side, under the bridge's end
+    const left = x < 200, spots = left ? [[x + 40, 46], [x + 222, 78]] : [[x + 216, 46], [x + 34, 78]];
+    const at = spots.find(([zx, zy]) => Math.abs(zx - sx) > 56 || Math.abs(zy - sy) > 36) ?? spots[1];
+    out.push({ text: 'z z z', at, size: 24, light: 9, align: 'center' });
+  }
   return out;
 }
 /** The bridge of light from tower to tower; broken while one side sleeps. */
 function bridge(both) {
-  const at = (k) => [Math.round(146 + 284 * k), Math.round(70 - 4 * 38 * k * (1 - k))];
+  const at = (k) => [Math.round(146 + 284 * k), Math.round(70 - 4 * 27 * k * (1 - k))]; // low enough to stay under the word at the top
   const curve = (from, to) => Array.from({ length: 9 }, (_, i) => at(from + ((to - from) * i) / 8)).flat();
   if (!both) return [{ path: curve(0, 0.3), line: 6, width: 4, dash: [6, 10] }, { path: curve(0.7, 1), line: 6, width: 4, dash: [6, 10] }];
   return [{ path: curve(0, 1), line: 3, width: 20, smooth: true }, { path: curve(0, 1), line: 7, width: 11, smooth: true }, { path: curve(0, 1), line: 15, width: 5, smooth: true },
@@ -262,15 +267,17 @@ function picture(g) {
   const at = g.now().getTime() + slid * HOUR, home = hereCity(), mine = wall(null, at), theirs = wall(there.zone, at), { both, min } = span(there.zone, at);
   const name = nameOf(there), time = clock(g, theirs), when = `${time.digits}${time.rest ? ` ${time.rest}` : ''}`;
   const head = note || (slid ? fill(slid > 0 ? w.later : w.earlier, { n: Math.abs(slid) }) : example ? w.example : w.now);
+  const who = awake(theirs) ? w.you : w.they;
   const shapes = [
     ...city(home.seed, mine, 16, 146), ...city(there.en, theirs, 304, 430), ...bridge(both),
     ...(note ? [] : [{ text: w.days[mine.day], at: [16, 15], size: 24, light: 6 }, { text: w.days[theirs.day], at: [560, 15], size: 24, light: theirs.day === mine.day ? 6 : 15, bold: theirs.day !== mine.day, align: 'right' }]),
     { text: head, at: [288, 15], size: 24, bold: Boolean(slid), light: note || slid ? 15 : 7, align: 'center', room: 552 },
     ...under(g, mine, home.name, false, true), ...under(g, theirs, name, true, false),
-    { text: long(min), at: [288, 180], size: 36, bold: true, light: both ? 15 : 10, align: 'center', room: 136 },
-    { text: both ? w.both : w.wait, at: [288, 218], size: 24, light: both ? 11 : 9, align: 'center', room: 130 },
+    // when they cannot talk, who is asleep is what matters most: that is the large part, the wait is under it
+    ...(both ? [{ text: long(min), at: [288, 180], size: 32, bold: true, light: 15, align: 'center', room: 144 }, { text: w.both, at: [288, 218], size: 24, light: 11, align: 'center', room: 130 }]
+      : [...who.map((text, i) => ({ text, at: [288, 165 + i * 34], size: 30, bold: true, light: 15, align: 'center', room: 144 })), { text: fill(w.wakes, { d: long(min) }), at: [288, 229], size: 20, light: 9, align: 'center', room: 140 }]),
   ];
-  const said = fill(both ? w.awake : w.asleep, { c: name, t: when, d: long(min) });
+  const said = fill(both ? w.awake : w.asleep, { c: name, t: when, d: long(min), who: who.join(w === EN ? ' ' : '') });
   const bottom = slid ? w.keysSlid : example ? w.keysExample : w.keys;
   return { shapes, bottom, words: `${note || head}\n${said}\n${home.name} ${clock(g, mine).digits}`, said };
 }

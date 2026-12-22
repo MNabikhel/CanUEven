@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { open } from './fixtures/glassapp.mjs';
+import { pixelsOf } from '../glasses/text.js';
 
 const at = new Date(2026, 11, 22, 7, 25);
 const texts = (a) => a.screen.shapes.filter((s) => s.text !== undefined).map((s) => s.text);
@@ -61,4 +62,36 @@ test('a kept time or day that is none does not stop it opening', async () => {
   for (const state of [{ last: { at: 500, day: { toString: 1 } } }, { run: { set: 0, leave: -1e300, from: 0, taps: [+at, +at, +at, +at, +at] } }]) {
     const a = open('door-run', { at, kept: { state } }); await a.start(); assert.match(a.screen.bottom, /swipe|Swipe/);
   }
+});
+
+// ---- what a wearer found
+const label = (a, word) => a.screen.shapes.find((s) => s.text === word);
+const circles = (a, r) => a.screen.shapes.filter((s) => s.circle?.[2] === r);
+
+test('the finish line about leaving fits on a twelve-hour phone', async () => {
+  for (const at of [new Date(2026, 11, 22, 21, 46), new Date(2026, 11, 22, 11, 46)]) {
+    const a = open('door-run', { at, hour12: true, says: [at.getHours() > 12 ? 'ten thirty' : 'half past twelve'] });
+    await a.start(); for (let i = 0; i < 6; i += 1) await a.tap();
+    const out = a.screen.shapes.find((s) => s.text?.startsWith('Out '));
+    assert.match(out.text, /^Out \d+:46 [AP]M, due \d+:30 [AP]M$/); assert.ok(pixelsOf(out.text) <= out.room, `${pixelsOf(out.text)}: ${out.text}`);
+  }
+});
+
+test('the race says who is who, apart from each other, also when leaving is far off', async () => {
+  const a = open('door-run', { at: new Date(2026, 11, 22, 21, 46), hour12: true, says: ['ten thirty'] });
+  await a.start(); await a.tap();
+  assert.ok(label(a, 'you') && label(a, 'starts 9:50'), 'the ghost that has not set off says when it does');
+  const [[, ghostY]] = a.screen.shapes.filter((s) => s.circle?.[2] === 2.8).map((s) => [s.circle[0], s.circle[1]]), [, youY] = circles(a, 14)[0].circle;
+  assert.ok(youY - ghostY >= 45, `on top of each other: ${youY - ghostY}`);
+  assert.ok(Math.abs(label(a, 'you').at[1] - label(a, 'starts 9:50').at[1]) >= 20);
+  await a.wait(10); assert.ok(label(a, 'ghost') && label(a, 'you'));
+});
+
+test('finishing a step jumps: a longer way, with an arc that goes again', async () => {
+  const a = open('door-run', { at, says: ['8:15'] }); await a.start(); await a.tap(); await a.wait(9);
+  const arc = () => a.screen.shapes.find((s) => s.dash && s.width === 4 && s.dash[0] === 3);
+  assert.equal(arc(), undefined);
+  const [x0] = circles(a, 14)[0].circle; await a.tap(); const [x1] = circles(a, 14)[0].circle;
+  assert.ok(x1 - x0 >= 50, `moved only ${x1 - x0}`); assert.ok(arc(), 'the jump is drawn');
+  await a.wait(0.1); assert.equal(arc(), undefined);
 });
