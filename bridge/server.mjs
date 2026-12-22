@@ -66,7 +66,8 @@ const paths = dataPaths(here);
 loadSettings(paths.settings);
 
 const env = process.env;
-// The library that runs the speech models would send reports on its use to Microsoft: off, before it is loaded.
+// The library that runs the speech models would send reports on its use to Microsoft: off, before it is
+// loaded. Mac and Linux only: on Windows it hands them to Windows, and nothing here can stop that (docs/security.md).
 env.ORT_DISABLE_TELEMETRY = '1';
 // ---- fixed while the bridge runs ------------------------------------------------------
 const PORT = Number(env.PORT || 8787);

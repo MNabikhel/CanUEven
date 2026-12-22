@@ -4,7 +4,7 @@
 import { register } from 'node:module';
 
 const real = new URL('../../speech.mjs', import.meta.url).href;
-const runtime = new URL('./fake-runtime.mjs', import.meta.url).href;
+const runtime = new URL('./fake-runtime.mjs?in-the-bridge', import.meta.url).href;
 const model = new URL('./fake-model.mjs', import.meta.url).href;
 const standIn = `export * from ${JSON.stringify(real)};
 import { MODEL as real } from ${JSON.stringify(real)};
