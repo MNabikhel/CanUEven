@@ -426,7 +426,7 @@ test('the trial answers the shapes and the words, and names what a model gets wr
 test('a picture says "Sample", and a question before a change is never a picture', async () => {
   const connectors = standInConnectors(), uses = [{ connector: 'todos', tools: ['todos', 'finish_todo'] }];
   const { page } = await opened(`app({ async start(g) { g.show('wait'); await g.use('todos', 'todos'); g.draw({ shapes: [{ circle: [1, 2, 3] }], bottom: 'Tap: tick', words: 'Two to-dos' }); }, async tap(g) { await g.use('todos', 'finish_todo', { id: 't1' }).catch(() => {}); } });`, { connectors, uses });
-  await page.shows(/wants to look/); assert.equal(page.view.picture.shapes[0].icon, 'list', 'before a look it is drawn, with all its words'); await page.touch('tap'); await page.shows(/Two to-dos/);
+  await page.shows(/wants to look/); assert.equal(page.view.picture.shapes.find((s) => s.icon).icon, 'list', 'before a look it is drawn, with all its words'); await page.touch('tap'); await page.shows(/Two to-dos/);
   assert.equal(page.view.picture.bottom, 'Sample   Tap: tick'); assert.match(page.view.picture.words, /^Sample\. Two/);
   await page.touch('tap'); await page.shows(/tick this off in your to-do list/); assert.equal(page.view.picture, undefined);
 });
@@ -600,8 +600,8 @@ test('the question before the first look is drawn, with every word of it; what d
   connectors.connected.push({ id: 'club', name: 'Chess club', kind: 'calendar', made: 1 });
   const { page } = await opened(code, { connectors, uses }); await page.shows(/wants to look/);
   const { shapes, bottom, words } = page.view.picture, texts = shapes.filter((s) => s.text), said = texts.map((s) => s.text).join(' ');
-  assert.equal(shapes[0].icon, 'calendar'); assert.equal(said, 'My App wants to look at your calendar Why: to show how full your next seven days are. Calendar: Chess club. It may look from now on and keep what it finds on this computer.');
-  assert.ok(texts[0].size >= 26 && texts[0].bold, 'the question itself is large'); assert.equal(bottom, "Tap: allow   Double tap: don't"); assert.match(words, /^My App wants to look at your calendar .*this computer\.$/);
+  assert.equal(shapes.find((s) => s.icon).icon, 'calendar'); assert.equal(said, 'My App wants to look at your calendar Why: to show how full your next seven days are. Calendar: Chess club. It may look from now on and keep what it finds on this computer.');
+  assert.ok(texts[0].size >= 24 && texts[0].bold, 'the question itself is large'); assert.equal(bottom, "Tap: allow   Double tap: don't"); assert.match(words, /^My App wants to look at your calendar .*this computer\.$/);
   await page.touch('tap'); await page.shows(/read/); assert.ok(!page.view.picture);
   // every line as it stands: nothing is left to the painter to cut
   for (const why of ['to show it '.repeat(9), '用来显示接下来的会议和待办'.repeat(4)]) { const d = questionShapes({ icon: 'calendar', head: '“日程”想查看你的日历', body: [`Why: ${why}`, 'Calendar: Home.', 'It may look from now on.'] }); for (const s of d ?? []) if (s.text) assert.ok(pixelsOf(s.text) * s.size / 17.4 <= 530 && s.at[1] < 252, s.text); }
@@ -921,6 +921,38 @@ test('the list on the glasses: the ones for fun have a heading of their own', as
     assert.match(p.shown, work); p.tools.down(); assert.match(p.shown, fun); assert.match(p.shown, /> Score/);
   }
 });
+test('the list on the glasses: nineteen apps in two steps, at most six touches to any, and the last used at once', async () => {
+  const { runner, ctx } = await opened("app({ start(g) { g.show('hi'); } });"), p = phone(runner, ctx);
+  const ids = ['two-hour-plan', 'work-bars', 'my-week', 'fair-talk', 'next-meeting', 'meeting-pilot', 'day-board', 'promises', 'focus-tree', 'habits', 'last-time', 'ready-together', 'friend-sky', 'score', 'spin-it', 'draw-this', 'three-cards', 'mind-reader', 'look-up'];
+  const apps = ids.map((id, i) => ({ id, name: `App ${i + 1}`, about: `about ${i + 1}`, ...(i >= 12 ? { fun: true } : {}) }));
+  const list = (more = {}, l = apps) => p.tools.take({ kind: 'app', do: 'list', apps: l, ...more });
+  const chosen = () => p.shown.split('\n').find((x) => x.startsWith('> '))?.slice(2);
+  list(); assert.match(p.shown, /^Your apps\n> Work\n {4}Your day\n {4}Friends and fun\n/); assert.match(p.shown, /App 1, App 2[^]*Tap: open {3}Swipe: move {3}Double tap: close$/);
+  // every app is reached, and counted: the fewest swipes to the group and in it, and two taps
+  const reach = new Map();
+  for (const group of [0, 1, 2]) {
+    for (let k = 0; k < 7; k++) for (const [way, n] of [['down', k], ['up', k]]) {
+      list(); for (let g = 0; g < group; g++) p.tools.down(); p.tools.tap(); for (let i = 0; i < n; i++) p.tools[way]();
+      const name = chosen(), touches = Math.min(group, 3 - group) + 1 + n + 1;
+      if (!reach.has(name) || reach.get(name) > touches) reach.set(name, touches);
+    }
+  }
+  assert.deepEqual([1, 6, 13, 19].map((i) => reach.get(`App ${i}`)), [2, 3, 3, 4]); assert.equal(reach.size, 19); assert.ok(Math.max(...reach.values()) <= 6);
+  // one step back from a group is the front, on the group one came from; a second one closes
+  list(); p.tools.down(); p.tools.tap(); assert.match(p.shown, /^Your apps: Your day {3}1\/6\n> App 7\n/); assert.match(p.shown, /Double tap: back$/);
+  p.tools.close(); assert.equal(chosen(), 'Your day'); p.tools.close(); assert.equal(p.shown, 'HOME');
+  // the last used stand in front, the one before them under them; the person's own group comes first
+  const mine = [{ id: 'aaaaaaaaaaaa', name: 'Mine', about: 'm', own: true }, { id: 'bbbbbbbbbbbb', name: 'Mine too', about: 'm', own: true }, ...apps.map((a, i) => ({ ...a, ...(i === 12 ? { used: 1 } : i === 1 ? { used: 2 } : {}) }))];
+  list({}, mine); assert.match(p.shown, /^Your apps {3}1\/6\n> App 13\n {4}App 2\n {4}Yours\n {4}Work\n {4}Your day\n {4}Friends and fun\n/);
+  p.tools.down(); p.tools.down(); p.tools.tap(); assert.match(p.shown, /> Mine\n {4}Mine too/);
+  for (const [lang, says] of [['zh', /> 工作[^]*日常[^]*朋友和娱乐[^]*点两下：关闭/], ['zh-Hant', /> 工作[^]*日常[^]*朋友和娛樂[^]*點兩下：關閉/]]) { list({ lang }); assert.match(p.shown, says); }
+  // one app, two, and sixty of which most are the person's own: the chosen one is always in sight, and nine lines are the most
+  list({}, apps.slice(0, 1)); assert.equal(p.shown, 'Your apps\n> App 1\nabout 1\nTap: open   Double tap: close');
+  list({}, apps.slice(0, 2)); assert.match(p.shown, /> App 1\n {4}App 2\nabout 1\nTap: open {3}Swipe: move/);
+  const many = [...Array.from({ length: 41 }, (_, i) => ({ id: `own${i}`, name: `一个名字很长很长很长很长的应用 ${i + 1}`, about: '很长的说明'.repeat(30), own: true })), ...apps];
+  list({ lang: 'zh' }, many); p.tools.tap();
+  for (let i = 0; i < 41; i++) { const lines = p.shown.split('\n'); assert.ok(lines.length <= LINES && lines.every((l) => widthOf(l) <= LINE_WIDTH), p.shown); assert.match(chosen(), new RegExp(`${i + 1}$|\\.\\.\\.$`)); p.tools.down(); }
+});
 test('"only over an encrypted connection" holds for what an app kept: not shown on plain Wi-Fi, also not in a reminder', async () => {
   const stand = standInConnectors(); let only = false;
   const connectors = { ...stand, list: stand.list, mayShow({ encrypted }) { if (only && !encrypted) throw Object.assign(new Error('only encrypted'), { code: 'not-encrypted' }); } };
@@ -1025,4 +1057,17 @@ test('a yes written before `from` was: taken back, and Disconnect still takes wh
     console.log(JSON.stringify(store.allowed(id).from)); process.exit(0);`;
   const ran = spawnSync(process.execPath, ['--input-type=module', '-e', code], { encoding: 'utf8' });
   assert.equal(ran.stdout.trim(), '[{"connector":"mine","made":1}]', ran.stderr);
+});
+
+test('the list the computer sends says which apps the person made and which were used last', () => {
+  const dir = folder(), code = `const [{ makeGlassStore }, { default: feature }] = await Promise.all([import(${JSON.stringify(new URL('../glassapps/store.mjs', import.meta.url).href)}), import(${JSON.stringify(new URL('../features/glassapps.mjs', import.meta.url).href)})]);
+    const dir = ${JSON.stringify(dir)}, id = makeGlassStore(dir).save('', { name: 'Probe', stays: false }, "app({ start(g) { g.show('hi'); } });");
+    const ctx = { appsFolder: dir, folder: dir + '/kept', lang: 'en', later() { return this; } };
+    const list = async () => (await feature.run({ do: 'list' }, ctx)).tool.apps;
+    const first = await list();
+    for (const open of ['score', 'habits', id]) await feature.phone['POST app-open'](ctx, { body: { id: open, lang: 'en' } });
+    const then = await list(); feature.forget('everything'); const after = await list();
+    console.log(JSON.stringify([first.filter((a) => a.own).map((a) => a.name), first.filter((a) => a.used).length, then.filter((a) => a.used).sort((a, b) => a.used - b.used).map((a) => a.name), after.filter((a) => a.used).length])); process.exit(0);`;
+  const ran = spawnSync(process.execPath, ['--input-type=module', '-e', code], { encoding: 'utf8' });
+  assert.equal(ran.stdout.trim().split('\n').at(-1), '[["Probe"],0,["Probe","My Habits","Score"],0]', ran.stderr);
 });

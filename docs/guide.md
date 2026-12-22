@@ -520,7 +520,7 @@ How an update is handled:
 ### New after an update from 0.5.0 or earlier
 
 - Your settings, and the pages the AI built, are as they were. Pages are on the screen **Apps**, under
-  **Pages on this computer**.
+  **Games and apps for this computer**.
 - Nothing new is switched on by itself: no connection, no keeping, no second speech model, no other
   model for building.
 - The first start after the update downloads the part that holds the locked box for apps.
