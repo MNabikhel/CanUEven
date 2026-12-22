@@ -4,7 +4,7 @@
 const WORDS = {
   en: {
     example: 'An example', first: 'Your people, as stars', firstSay: 'Say a name to begin. The names you say are kept on this computer only.', firstKeys: 'Tap: say a name   Swipe: how it works', fade: 'Quiet friends grow faint', fadeSay: 'Be in touch, and they light up again.',
-    hint: 'A name, or "Anna from work"', hintMore: 'A name, or "I met Anna"', noteHint: 'What to remember about {n}', more: 'Or: "forget Anna", "ask Anna about her trip"', speak: 'Just say it', wait: 'Listening...', noteWait: 'Listening for {n}...',
+    hint: 'A name, or "Anna from work"', hintMore: 'A name, or "I met Anna"', noteHint: 'About {n}, like: "has a new job"', more: 'Or: "forget Anna", "ask Anna about her trip"', speak: 'Just say it', wait: 'Listening...', noteWait: 'Listening for {n}...',
     hello: 'Say hello to {n}?', quiet: 'Last in touch: {a}', shine: 'All your stars are bright', shineSay: 'Nobody has been quiet for long.', count: 'Say "Ben from work" to join a circle.',
     skyKeys: 'Tap: add a star   Swipe: see each one', undoKeys: 'Tap: add a star   Up: undo   Down: see each',
     news: '{n} new stars', oneNew: 'One new star', newsSay: 'Who did you talk to today?', pale: 'Some stars are fading', paleSay: 'A short hello keeps them bright.', which: 'Which {n}?', whichSay: 'Say "{n} from {c}".', whose: 'Whose note?', whoseSay: 'Say "clear the note for Anna".', other: 'Another {n}. Talked today? Then tap.', before: 'Last time',
@@ -16,7 +16,7 @@ const WORDS = {
   },
   zh: {
     example: '例子', first: '朋友，就是星星', firstSay: '说一个名字就开始。名字只留在这台电脑上。', firstKeys: '轻点：说一个名字   滑动：怎么看', fade: '久不联系，星星会变暗', fadeSay: '联系一次，它又亮起来。',
-    hint: '一个名字，或“同事的小明”', hintMore: '一个名字，或“今天见了小明”', noteHint: '下次想问{n}什么', more: '也可以说：“忘掉小明”，“问小明旅行的事”', speak: '直接说就好', wait: '正在听……', noteWait: '正在听，关于{n}……',
+    hint: '一个名字，或“同事的小明”', hintMore: '一个名字，或“今天见了小明”', noteHint: '下次想问{n}什么，比如：“新工作”', more: '也可以说：“忘掉小明”，“问小明旅行的事”', speak: '直接说就好', wait: '正在听……', noteWait: '正在听，关于{n}……',
     hello: '跟{n}打个招呼？', quiet: '上次联系：{a}', shine: '每颗星都很亮', shineSay: '最近大家都有联系。', count: '说“同事的小明”，就能连成星座。',
     skyKeys: '轻点：添一颗星   滑动：逐个看', undoKeys: '轻点：添一颗星   上滑：撤回   下滑：逐个看',
     news: '{n}颗新星', oneNew: '一颗新星', newsSay: '今天和谁聊过？', pale: '有些星星在变暗', paleSay: '简单问候一声，它们就会亮着。', which: '哪一个{n}？', whichSay: '说“{c}的{n}”。', whose: '谁的提醒？', whoseSay: '说“删掉小明的提醒”。', other: '又一个{n}。今天联系过？轻点一下。', before: '上次说到',

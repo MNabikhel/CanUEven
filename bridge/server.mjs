@@ -37,8 +37,8 @@ import {
 import { workIqConfig, withSource, programLookUp, NEEDS_ENCRYPTION } from './workiq.mjs';
 import { toolProgram, stopAllNow } from './mcp.mjs';
 import { makeProvider } from './providers.mjs';
-import { dataPaths, loadSettings, withoutSecrets, saveSettings, readSettings, settingsView, settingsChanges, keyToTry, chineseOf, DEFAULT_SYSTEM } from './settings.mjs';
-import { startLmStudio, lmStudioStarting, suggestModel, memoryHere, wantedContext } from './lmstudio.mjs';
+import { dataPaths, loadSettings, withoutSecrets, saveSettings, readSettings, settingsView, settingsChanges, keyToTry, chineseOf, DEFAULT_SYSTEM, SERVICES } from './settings.mjs';
+import { startLmStudio, lmStudioStarting, lmStudioHere, suggestModel, memoryHere, wantedContext } from './lmstudio.mjs';
 import { NOTE_NAME, programOnDisk, windowChoice, windowView, windowNodeProblem, noted, noteReason, forgetNoWindow } from './app/window.mjs';
 import { checkForUpdate, downloadUpdate, updateState, forgetUpdate, isCheckout, updateSource } from './update.mjs';
 import {
@@ -48,7 +48,7 @@ import { glassApps } from './features/glassapps.mjs';
 import { connectorsFor } from './connectors/index.mjs';
 import { makeMaker } from './builder/maker.mjs';
 import { whoBuilds } from './builder/stays.mjs';
-import { makeBuilder, buildChanges, builderView, bestOf } from './builder/model.mjs';
+import { makeBuilder, buildChanges, builderView, bestOf, nameOf } from './builder/model.mjs';
 import { wishFor, answerKind, changeFor } from './builder/wish.mjs';
 import { noMoreOf, pictureAgain, pictureHeld } from './features/photo.mjs';
 import { onStep } from './features/steps.mjs';
@@ -347,11 +347,11 @@ let aside = false;
 
 // ---- features: what CanUEven does besides answering ("set a timer for five minutes") -------
 /** What a feature gets to work with: see features/index.mjs. */
-function featureContext({ text = '', typed = true, tools = false, about = null, encrypted = false, here = false, zone = '', cancel = null, progress = null, turn = '', cameIn = forgotten } = {}) {
+function featureContext({ text = '', typed = true, tools = false, about = null, hour12, encrypted = false, here = false, zone = '', cancel = null, progress = null, turn = '', cameIn = forgotten } = {}) {
   let kept = false;                                                        // did the feature make its answer part of the conversation
   const now = cfg, zh = isChinese(text), chinese = now.chinese;            // the settings as they are when the question starts
   return {
-    text, zh, typed, tools, about, encrypted, here, cancel, zone, aside, cfg: now, since, features: FEATURES,
+    text, zh, typed, tools, about, hour12, encrypted, here, cancel, zone, aside, cfg: now, since, features: FEATURES,
     lang: zh ? (chinese === 'traditional' ? 'zh-Hant' : 'zh') : 'en',
     mark: now.workIq ? withSource(zh ? '字' : 'x', null, true).split('\n').at(-1) : '',
     script: (t) => inChosenScript(t, chinese),
@@ -376,7 +376,7 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
     stay(atLeast = 0) { lastUsed = Date.now(); heldUntil = Math.max(heldUntil, Date.now() + atLeast); idleFrom(now.forgetAfterMs); },
     folder: paths.kept, appsFolder: paths.apps,
     hear: (pcm, languages) => hearIn(pcm, languages, cancel),
-    later: (more = {}) => featureContext({ text, typed, encrypted, here, ...more }),       // the same, with the settings as they are then, and not over when this request is
+    later: (more = {}) => featureContext({ text, typed, encrypted, here, hour12, ...more }),       // the same, with the settings as they are then, and not over when this request is
     hears: async (pcm) => (hasSpeech(pcm).speech ? cleanTranscript(await transcribe(pcm)) : ''),
     write: ({ system, want, enough = () => false, most = 2000, history: before = [], picture = '', show = false, unless = null, asIs = false, whole = false }) => inTurn(async () => {
       // the settings can have changed while it waited: nothing goes to a service on the internet that is no longer chosen.
@@ -412,12 +412,12 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
     }),
   };
 }
-/** What the page with the tools says with a question: { about } as JSON in base64 (headers take no Chinese). */
+/** What the page with the tools says with a question: { about, hour12 (does the phone write 3 PM?) } as JSON in base64 (headers take no Chinese). */
 function fromTools(header) {
   if (!header) return {};
-  let about = null;
-  try { about = JSON.parse(Buffer.from(header, 'base64').toString()).about ?? null; } catch { /* not ours: an ordinary question */ }
-  return { tools: true, about };
+  let about = null, hour12;
+  try { const said = JSON.parse(Buffer.from(header, 'base64').toString()); about = said.about ?? null; if (typeof said.hour12 === 'boolean') hour12 = said.hour12; } catch { /* not ours: an ordinary question */ }
+  return { tools: true, about, hour12 };
 }
 /** The answer of a feature's own address ("do/name"), for the phone or for this computer's screens. */
 async function featureAnswer(where, req, res, name, query) {
@@ -454,6 +454,7 @@ const glass = glassApps({ appsFolder: paths.apps, folder: paths.kept });
 const maker = makeMaker({
   store: glass.store, runner: glass.runner, inTurn: buildInTurn, before: () => roomForBuilding(), log: (...said) => log(...said), builder: () => cfg.builder,
   told: (e) => (SAVE_FAILED.has(e.code) ? plainSaveError(e, paths.apps) : e.message),
+  looksUp: () => connectorsFor(paths.kept).list().some((c) => !['calendar', 'example'].includes(c.kind)),
   // what is connected, by name only: nothing in a connector is read for this
   async connected() {
     const all = connectorsFor(paths.kept), there = [];
@@ -616,14 +617,20 @@ let lmFetch = null;                        // { id, name, gb, jobId, state, got,
 // out of /health, which the phone reads too: it can quote what LM Studio's own program said.
 let lmStartWhy = '';
 export function noteLmStart(why) { lmStartWhy = why || ''; }
+const isHere = (url) => { try { return ['localhost', '127.0.0.1', '[::1]'].includes(new URL(url).hostname); } catch { return false; } };
+let lmWasMissing = false;
 async function lmStudioView() {
   const { provider } = cfg;
   if (provider.cloud) return { inUse: false };
   const seen = await provider.look();
   if (seen.server) lmStartWhy = '';                // it is running now: the reason is out of date
   const { name, gb, state, got, total, perSecond, error } = lmFetch ?? {};
+  // nowhere to be found on this computer: the screens then offer the choice instead of a button that cannot work
+  const missing = !seen.server && isHere(cfg.llmUrl) && !lmStudioHere();
+  if (lmWasMissing && !missing) lmStartWhy = '';      // installed meanwhile: "Couldn't find LM Studio" is out of date
+  lmWasMissing = missing;
   return {
-    inUse: true, ...seen, loading: Boolean(seen.model && loading === seen.model.id),
+    inUse: true, ...seen, missing, loading: Boolean(seen.model && loading === seen.model.id),
     memoryGb: Math.round(memoryHere() / 2 ** 30), wantedContext: wantedContext(env),
     suggestion: seen.server && seen.code === 'no model' ? suggestModel() : null,
     download: lmFetch ? { name, gb, state, got, total, perSecond, error } : null,
@@ -724,7 +731,7 @@ async function betterSpeech(name, force, started) {
 }
 // "My words" for Whisper: it is told the names as if they had just been said, and then hears them
 // more often. In English that helps; in Mandarin the other words got a little worse, and other
-// languages were not measured (docs/lanes/speech.md).
+// languages were not measured (docs/tested.md).
 const NAMES_HELP = ['en'], MOST_NAME_TOKENS = 100;                         // Whisper takes 223 at most, and a long list distracts it
 async function withNames(asr, audio, language, words) {
   const { tokenizer } = asr, id = (mark) => tokenizer.convert_tokens_to_ids([mark])[0];
@@ -969,7 +976,7 @@ async function health() {
   const { provider, llmUrl, sttMode, sttModel, sttUrl, languages, chinese, showThinking, workIq, sendAfterPause } = cfg;
   const out = {
     ok: false, showThinking,
-    off: FEATURES.filter((f) => f.ready && !f.ready(featureContext())).map((f) => f.name),      // for the examples of what to say (glasses/sayings.js)
+    off: FEATURES.flatMap((f) => (f.ready && !f.ready(featureContext()) ? [f.name] : f.lacks?.(featureContext()) ?? [])),      // features and single examples that cannot be used now, for the examples of what to say (glasses/sayings.js)
     workIq: workIq ? { on: true, via: workIq.via, ...(workIq.server ? { server: workIq.server } : {}), ...(workIqError ? { error: workIqError } : {}) } : { on: false },
     llm: { provider: provider.name, cloud: provider.cloud, ...(provider.cloud ? {} : { url: llmUrl, at: whereIs(llmUrl) }), ok: false },
     stt: { mode: sttMode, at: sttMode === 'server' ? whereIs(sttUrl) : 'here', model: sttMode === 'command' ? undefined : sttModel, languages, chinese, sendAfterPause: false, ok: false },
@@ -1143,7 +1150,8 @@ async function applySettingsNow(input, overtaken) {
 const settingsNow = async () => {
   let models, asked;
   do { asked = cfg; models = await asked.provider.list(); } while (asked !== cfg);   // a save finished meanwhile: the list of the service now in use
-  return { ...settingsView(env), window: windowNow(), models, saving: savesUnderWay > 0 };
+  const view = settingsView(env), { cloud, name, company } = builderView(env, cfg.builder);
+  return { ...view, names: Object.fromEntries([view.model, ...Object.values(view.usual)].filter(Boolean).map((id) => [id, nameOf(id)])), builds: { cloud, name, company }, window: windowNow(), models, saving: savesUnderWay > 0 };
 };
 
 /** For the Settings screen: try an API key and list the models it can use, so the model is
@@ -1288,6 +1296,7 @@ async function pcOnly(req, res, route, query) {
         targets: (await targets()).map(({ label, step, kind }) => ({ label, step, kind })), phoneSeenAt, phoneRefusedAt, phoneOldCodeAt,
         encryptedOnly: Boolean(cfg.workIq), localOnly: LOCAL_ONLY, port: PORT, platform: process.platform,
         simulator: { available: Boolean(simulatorProgram()), open: Boolean(simulator) }, version: VERSION,
+        wishesTo: cfg.builder?.provider.cloud ? SERVICES[cfg.builder.service]?.company ?? '' : '',      // wishes for apps leave this computer for this company
       });
     }
     if (route === 'qr.svg') {

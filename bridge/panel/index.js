@@ -2,10 +2,11 @@
 // is a file of its own in this folder with a line in PARTS, and gets a box on that screen. With no
 // parts the screen is not in the menu.
 //
-// A part is { id, title, about, mount(box, page) }: about is one plain sentence under the title;
-// mount fills the box (an element) and is called once. page offers
+// A part is { id, title, about, open, mount(box, page) }: about is one plain sentence under the title; open is the
+// button that opens the part, such as "Add a paper"; mount fills the box (an element) and is called once. page offers
 //   get(name) post(name, body)   the feature's own address for this computer ("pc/name", features/index.mjs)
 //   say(text)                    read out by a screen reader
+//   count(text)                  how many there are, next to that button: "3 papers"
 //   shown(fn)                    fn runs each time the person opens the screen: load what it shows
 // Put text on the page with textContent, never with innerHTML: it can come from a file or a model.
 //
@@ -21,10 +22,10 @@ import cards from './cards.js';
 import papers from './papers.js';
 
 export const PARTS = [
+  papers,
   kept,
-  words,
   talks,
   send,
   cards,
-  papers,
+  words,
 ];

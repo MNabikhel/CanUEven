@@ -209,6 +209,14 @@ test('sums, days and what was kept are not taken away from the other features', 
   for (const [text, name] of [['What day is tomorrow?', 'sure'], ['Set a timer for ten minutes', 'basics'], ['What time is it in Tokyo?', 'sure'], ['Add milk to the list', 'basics'], ['What do I have tomorrow?', 'connect']]) assert.equal((await featureFor(text, { ...request(d), text, typed: true, talk: () => [] }))?.feature.name, name, text);
 });
 
+test('a question about the to-do list, with none connected, says how to connect one instead of asking the model', async () => {
+  const d = folder(), ask = async (text) => { const r = { ...request(d, { zh: /[一-龥]/.test(text) }), text, typed: true, talk: () => [] }, got = await featureFor(text, r); return got && { name: got.feature.name, reply: got.feature.name === 'connect' ? (await got.feature.run(got.asked, r)).reply : '' }; };
+  for (const text of ['What is on my to-do list?', "What's on my to-do list?", 'Show my tasks', 'What are my to-dos?']) assert.match((await ask(text))?.reply ?? '', /^No to-do list is connected yet\.[^]*Connectors and add one\.$/, text);
+  for (const text of ['我的待办清单里有什么？', '看看我的待办', '查看任务清单']) assert.match((await ask(text))?.reply ?? '', /^还没有连接待办清单。/, text);
+  for (const text of ['What do I have to do today?', 'What do I need to do', 'What should a to-do list have on it?', 'What tasks does a nurse do?']) assert.notEqual((await ask(text))?.name, 'connect', text);
+  await connectorsFor(d).addExample(); assert.doesNotMatch((await ask('What is on my to-do list?')).reply, /No to-do list/);
+});
+
 test('no name is used twice on the page: the menu opened a box of Home instead of the screen Connectors', () => {
   const at = new URL('..', import.meta.url), html = fs.readFileSync(new URL('panel.html', at), 'utf8'), mine = fs.readFileSync(new URL('panel/connect.js', at), 'utf8');
   const ids = [...html.matchAll(/\sid="([^"]+)"/g), ...mine.matchAll(/(?:\bid: |field\()'([^']+)'/g)].map((m) => m[1]);

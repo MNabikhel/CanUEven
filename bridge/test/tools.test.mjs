@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import basics, { toolRequest, lengthOfTime, readList, readQuiz, toolText } from '../features/basics.mjs';
 import { makeTools } from '../glasses/index.js';
 import { bigDigits } from '../glasses/blocks.js';
-import { wrap, cut, clock, LINES, LINE_WIDTH } from '../glasses/text.js';
+import { wrap, cut, clock, LINES, pixelsOf } from '../glasses/text.js';
 
 const seconds = (s) => lengthOfTime(s)?.seconds ?? null;
 test('lengths of time are understood as people say them, in English and Chinese', () => {
@@ -147,7 +147,6 @@ test('nothing is open: taps and swipes belong to the page', () => {
 
 test('every screen fits on the display, in each language, with the longest words the computer sends', () => {
   const long = 'a very long line that goes on and on until the computer has cut it off here...', zh = '很长的一行字，一直写下去，写到电脑把它截断为止，所以这里已经很长很长了，还要再长一点点才行，这样才够长';
-  const wide = /[\u2e80-\ua4cf\uff00-\uff60]/, widthOf = (s) => [...s].reduce((n, ch) => n + (wide.test(ch) ? 2 : 1), 0);
   for (const lang of ['en', 'zh', 'zh-Hant']) for (const text of [long, zh, 'x'.repeat(80)]) {
     const g = setUp(), mark = '(not from Work IQ)';
     g.tools.take({ ...five, label: text, lang }); g.tools.tap(); g.tools.tap(); g.pass(301); g.tools.tap();
@@ -158,16 +157,16 @@ test('every screen fits on the display, in each language, with the longest words
     for (const s of g.drawn) {
       const lines = s.split('\n');
       assert.ok(lines.length <= LINES, `${lines.length} lines:\n${s}`);
-      for (const l of lines) assert.ok(widthOf(l) <= LINE_WIDTH + 4, `${widthOf(l)} wide: ${l}`);
+      for (const l of lines) assert.ok(pixelsOf(l) <= 560, `${pixelsOf(l)} wide: ${l}`);
       assert.ok(Buffer.byteLength(s) <= 999, s);
     }
   }
 });
 
 test('text is broken between words, and cut with "..."', () => {
-  assert.deepEqual(wrap('one two three four', 9, 3), ['one two', 'three', 'four']);
-  assert.deepEqual(wrap('one two three four', 9, 2), ['one two', 'three...']);
-  assert.equal(cut('one two three', 9), 'one tw...');
+  assert.deepEqual(wrap('one two three four', 6, 3), ['one two', 'three', 'four']);
+  assert.deepEqual(wrap('one two three four', 5.7, 2), ['one two', 'three...']);
+  assert.equal(cut('one two three', 6), 'one tw...');
   assert.equal(clock(3725), '1:02:05'); assert.equal(clock(59.2), '1:00');
 });
 

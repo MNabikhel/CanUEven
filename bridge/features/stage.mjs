@@ -130,7 +130,7 @@ export function named(talks, name) {
 
 export default {
   name: 'stage',
-  group: 'talk',
+  group: 'people',
   says: [
     { en: 'Open my talk', zh: '打开我的演讲', command: true, about: { en: 'Your points tick themselves off as you say them.', zh: '说到哪一点，哪一点就自动打勾。' } },
     { en: 'Rehearse my talk', zh: '排练我的演讲', command: true, about: { en: 'Ends with what you left out, and how fast you spoke.', zh: '最后告诉你漏了什么，说得多快。' } },
@@ -140,7 +140,7 @@ export default {
     const n = allTalks(ctx, true).length, on = stillSent();
     const en = [n && `${n} ${n === 1 ? 'talk' : 'talks'} on disk, to delete under My things`, on && 'a text sent to the glasses, in memory for ten minutes at most'].filter(Boolean).join('; ');
     const zh = [n && `磁盘上有 ${n} 份演讲，在 My things 里删除`, on && '内存里有一段发给眼镜的文字，最多留十分钟'].filter(Boolean).join('；');
-    return en ? { en: `From the computer: ${en}.`, zh: `来自电脑：${zh}。` } : null;
+    return en ? { en: `From the computer: ${en}.`, zh: `来自电脑：${zh}。`, ...(n ? { few: { en: `${n} ${n === 1 ? 'talk' : 'talks'}`, zh: `${n} 份演讲`, at: 'My things' } } : {}) } : null;
   },
   async match(text, ctx) {
     const asked = stageRequest(text);

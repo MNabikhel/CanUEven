@@ -193,8 +193,11 @@ const NOT_KEPT = { en: 'While Work IQ is on, nothing from an answer is kept.', z
 const summary = (store) => ({ today: dayOf(), sets: store.all().map((s) => ({ id: s.id, title: s.title, due: store.due(s).length, cards: s.cards.map(({ front, back, due }) => ({ front, back, due })) })) });
 export default {
   name: 'cards',
-  group: 'do',
-  says: [{ en: 'Teach me ten Spanish words', zh: '教我十个西班牙语单词', command: true, about: { en: 'Flash cards. Keep them, and practise again later.', zh: '翻卡片来学。可以保存，以后再练。' } }],
+  group: 'learn',
+  says: [
+    { en: 'Teach me ten Spanish words', zh: '教我十个西班牙语单词', command: true, about: { en: 'Flash cards to keep. The AI makes them and can be wrong.', zh: '可以保存的卡片。由 AI 制作，可能有错。' } },
+    { en: 'Practise my flash cards', zh: '复习我的卡片', command: true, about: { en: 'The cards you kept, each on the day it is due.', zh: '你保存的卡片，到了该复习的那天出现。' } },
+  ],
   match: (text, ctx) => cardsRequest(text, (name) => Boolean(ctx?.folder) && cardStore(ctx.folder).all().some((set) => isNamed(set, name))),
   async run(asked, ctx) {
     const zh = ctx.zh, open = zh ? '（在眼镜上打开）' : '(Opens on the glasses.)';

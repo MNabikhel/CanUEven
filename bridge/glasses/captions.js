@@ -60,7 +60,7 @@ const WORDS = {
     asked: '別人問了你什麼', askThinking: '正在找問題……', notAsked: '沒有聽到明確的問題。', noSummary: '（這次沒有總結。）', heard: '聽到：', askedIt: '有人問：', theirWords: '原話：', noWords: '還沒有人說話。',
     noAnswer: '電腦沒有回答。', retry: '輕點：再試一次   下滑：返回', olderLost: '（再前面的話沒有寫出來。）',
     off: '麥克風已關', again: '輕點：重新開始   點兩下：關閉',
-    why: { time: '滿 30 分鐘會自動停止。', quiet: '已經 5 分鐘沒有聽到有人說話。', sound: '眼鏡不再傳來聲音。', lost: '連不上電腦。電腦上的 CanUEven 開著嗎？', mic: '麥克風沒有打開。需要連接眼鏡，並在 Even 應用程式裡允許使用麥克風。', covered: '螢幕被別的內容佔用了。', timer: '計時器響了，所以麥克風關了。', left: '你離開了這個畫面。', worn: '眼鏡被摘下了。', display: '眼鏡沒有顯示出麥克風已開。' },
+    why: { time: '滿 30 分鐘會自動停止。', quiet: '已經 5 分鐘沒有聽到有人說話。', sound: '眼鏡不再傳來聲音。', lost: '連不上電腦。電腦上的 CanUEven 開著嗎？', mic: '麥克風沒有打開。需要連接眼鏡，並在 Even 應用裡允許使用麥克風。', covered: '螢幕被別的內容佔用了。', timer: '計時器響了，所以麥克風關了。', left: '你離開了這個畫面。', worn: '眼鏡被摘下了。', display: '眼鏡沒有顯示出麥克風已開。' },
   },
 };
 

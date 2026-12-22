@@ -1,4 +1,4 @@
-// An app names a kind of thing, "calendar" or "todos", not somebody's service (docs/lanes/APPS.md): so it goes on
+// An app names a kind of thing, "calendar" or "todos", not somebody's service (connectors/api.md): so it goes on
 // working when the owner connects another calendar, and the model does not hear what theirs is called.
 const KINDS = { calendar: ['events', 'add_event'], todos: ['todos', 'add_todo', 'finish_todo'] };
 const ABOUT = { calendar: 'the calendar', todos: 'the to-do list' };

@@ -11,9 +11,10 @@ import { parentPort, workerData } from 'node:worker_threads';
 import fs from 'node:fs';
 import { newQuickJSWASMModuleFromVariant } from 'quickjs-emscripten-core';
 import { checkShapes, wordsIn } from './picture.mjs';
+import { timeText } from '../glasses/text.js';
 import engine from '@jitl/quickjs-wasmfile-release-sync';
 
-const { code, lang, kept, trial, limits: L } = workerData;
+const { code, lang, hour12, kept, trial, limits: L } = workerData;
 const tell = (m) => parentPort.postMessage(m);
 const clock = () => performance.now();
 const real = () => Date.now() + skew;
@@ -34,13 +35,22 @@ function mayCall(op) {
 
 // ---- what the app can reach ----------------------------------------------------------------
 const store = new Map(Object.entries(kept ?? {}).map(([k, v]) => [k, JSON.stringify(v)]));
-let screen, changed = null, asked = [], timers = new Map(), closing = false, has = [], logged = 0;
+let screen, changed = null, asked = [], timers = new Map(), closing = false, has = [], logged = 0, homes = 0;
 const formats = new Map();
 const plainSpaces = (s) => (typeof s === 'string' ? s.replace(/[\u00a0\u2009\u202f]/g, ' ') : s);
 const sizeOf = (s) => Buffer.byteLength(s);
 
 const OPS = {
   lang: () => ({ value: lang }),
+  time: (ms) => (Number.isFinite(ms) ? { value: timeText(ms, { hour12, short: false }) } : no('g.time needs a moment: g.time(g.now()).', 'failed')),
+  home(h) {
+    if (h === null || !String(h.text).trim()) { asked.push({ t: 'home', none: true }); return { value: true }; }
+    const until = h.until === null ? 0 : Number(h.until);
+    if (!Number.isFinite(until)) return no('The end is not a moment: g.home("until 15:12", g.now() + 600000).', 'limit');
+    if (++homes > 300) return no('The app used g.home too often.', 'limit');
+    asked.push({ t: 'home', text: String(h.text).trim().slice(0, 200), until });
+    return { value: true };
+  },
   has: (names) => { has = Array.isArray(names) ? names.map(String).slice(0, 5) : []; },
   show(s) { screen = { top: s.top === null ? null : String(s.top), body: (Array.isArray(s.body) ? s.body : []).slice(0, 200).map(String), bottom: s.bottom === null ? null : String(s.bottom) }; },
   draw(s) {
@@ -102,6 +112,8 @@ const OPS = {
     if (!['DateTimeFormat', 'NumberFormat', 'RelativeTimeFormat', 'ListFormat', 'PluralRules'].includes(kind)) return no('There is no such format.', 'failed');
     try {
       const where = typeof locale === 'string' || (Array.isArray(locale) && locale.length) ? locale : lang === 'en' ? undefined : lang === 'zh' ? 'zh-CN' : 'zh-TW';
+      // a time of day is written as the phone does it, unless the app says how
+      if (kind === 'DateTimeFormat' && typeof hour12 === 'boolean' && (options?.hour !== undefined || options?.timeStyle !== undefined) && options.hour12 === undefined && options.hourCycle === undefined) options = { ...options, hour12 };
       const key = JSON.stringify([kind, where, options]);
       if (!formats.has(key)) { if (formats.size >= 40) formats.clear(); formats.set(key, new Intl[kind](where, options ?? undefined)); }
       const f = formats.get(key);
@@ -157,7 +169,7 @@ function turn(budget, fn) {
     }
   } catch (e) { tell({ t: 'broken', message: String(e?.message ?? e).slice(0, 200) }); process.exit(1); }   // the engine itself gave up: nothing in it can be trusted to go on
   turnMs = clock() - t;
-  if (closing) { asked = asked.filter((m) => m.t === 'remind' || m.t === 'log'); }
+  if (closing) { asked = asked.filter((m) => m.t === 'remind' || m.t === 'home' || m.t === 'log'); }
   if (screen !== undefined) { tell({ t: 'show', screen }); screen = undefined; }
   if (changed) { tell({ t: 'save', changed }); changed = null; }
   for (const m of asked) tell(m);

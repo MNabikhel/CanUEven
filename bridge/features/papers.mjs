@@ -383,7 +383,7 @@ export async function papersWant(text, ctx) {
 
 export default {
   name: 'papers',
-  group: 'kept',
+  group: 'mine',
   says: [
     { en: 'In my papers, when is the rent due?', zh: '在我的文件里，通知期是多久？', about: { en: 'Shows the sentence from the papers you added on My things.', zh: '显示你在 My things 里添加的文件中的原句。' } },
     { en: 'What papers do I have?', zh: '我有哪些文件？', command: true, about: { en: 'Lists the papers you added.', zh: '列出你添加的文件。' } },
@@ -415,7 +415,7 @@ export default {
   quiet: true,                             // what is asked about a paper stays out of the log, also with LOG_TEXT=1
   held(ctx) {
     const n = listPapers(ctx).length;
-    return n ? { en: `${n} ${n === 1 ? 'paper' : 'papers'} you added. See and delete them on My things.`, zh: `你添加的 ${n} 份文件。可在 My things 里查看和删除。` } : null;
+    return n ? { en: `${n} ${n === 1 ? 'paper' : 'papers'} you added. See and delete them on My things.`, zh: `你添加的 ${n} 份文件。可在 My things 里查看和删除。`, few: { en: `${n} ${n === 1 ? 'paper' : 'papers'}`, zh: `${n} 份文件`, at: 'My things' } } : null;
   },
   passed() { shown = null; },
   forget() { shown = null; },

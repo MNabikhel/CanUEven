@@ -13,7 +13,7 @@ import kept, { keptRequest, find, readKept, FILE, LONGEST } from '../features/ke
 import { featureFor } from '../features/index.mjs';
 import { makeTools } from '../glasses/index.js';
 import { dayOf, pagesOf } from '../glasses/kept.js';
-import { LINES, LINE_WIDTH, widthOf } from '../glasses/text.js';
+import { LINES, LINE_WIDTH, widthOf, timeText } from '../glasses/text.js';
 import { cleanEnv } from './helpers.mjs';
 
 // ---- what a sentence asks for ----------------------------------------------------------
@@ -89,13 +89,17 @@ test('nothing about parking kept: what only mentions a car is not shown for it',
   assert.deepEqual(found('Where did I park?', [item('The car is outside the station')]), ['The car is outside the station']);
 });
 
+test('one time of day for every screen: with 24 hours, or with 12 where the phone does so', () => {
+  const at = (h, m) => new Date(2026, 11, 22, h, m);
+  for (const [h, m, day, half, short] of [[15, 7, '15:07', '3:07 PM', '3:07'], [0, 5, '0:05', '12:05 AM', '12:05'], [12, 0, '12:00', '12:00 PM', '12:00'], [9, 30, '9:30', '9:30 AM', '9:30']]) assert.deepEqual([timeText(at(h, m), { hour12: false }), timeText(at(h, m), { hour12: true }), timeText(at(h, m), { hour12: true, short: true })], [day, half, short]);
+});
 test('the day is said as people say it', () => {
   const at = (...d) => new Date(...d).getTime();
-  assert.equal(dayOf(at(2026, 11, 21, 9, 5), NOW), 'today 9:05'); assert.equal(dayOf(at(2026, 11, 20, 23, 59), NOW), 'yesterday 23:59');
+  assert.equal(dayOf(at(2026, 11, 21, 9, 5), NOW), `today ${timeText(at(2026, 11, 21, 9, 5))}`); assert.equal(dayOf(at(2026, 11, 20, 23, 59), NOW), `yesterday ${timeText(at(2026, 11, 20, 23, 59))}`);
   assert.equal(dayOf(at(2026, 11, 18), NOW), 'Friday 18 December'); assert.equal(dayOf(at(2026, 11, 14), NOW), '14 December'); assert.equal(dayOf(at(2026, 11, 18), NOW, 'zh'), '12月18日 星期五');
   assert.equal(dayOf(at(2026, 11, 3), NOW), '3 December'); assert.equal(dayOf(at(2025, 11, 21), NOW), '21 December 2025');
   assert.equal(dayOf(at(2026, 11, 3), NOW, 'zh'), '12月3日'); assert.equal(dayOf(at(2025, 0, 3), NOW, 'zh-Hant'), '2025年1月3日');
-  assert.equal(dayOf(at(2026, 2, 29, 12), at(2026, 2, 30, 0, 30)), 'yesterday 12:00');
+  assert.equal(dayOf(at(2026, 2, 29, 12), at(2026, 2, 30, 0, 30)), `yesterday ${timeText(at(2026, 2, 29, 12))}`);
 });
 
 // ---- on the glasses ---------------------------------------------------------------------
@@ -187,7 +191,7 @@ test('nothing found, or only a task: the glasses say what they can and cannot do
 test('show: the words with their day, a swipe to the next, and the computer knows which one is meant', async () => {
   const g = setUp();
   g.tools.take(recall);
-  assert.match(g.screen, /^You said, today 14:29 {3}1\/2\n\nI parked on level 5\n\nTap: talk {3}Swipe: older/);
+  assert.match(g.screen, /^You said, today (?:14:29|2:29 PM) {3}1\/2\n\nI parked on level 5\n\nTap: talk {3}Swipe: older/);
   g.tools.down(); assert.match(g.screen, /^You said, 12 December {3}2\/2\n\nI parked on level 3\n\nTap: talk {3}Up: back/); g.tools.down(); await g.later();
   assert.deepEqual(g.sent, [['kept-seen', { id: 'o' }]]);
   assert.equal(g.tools.tap(), false, 'a tap talks');

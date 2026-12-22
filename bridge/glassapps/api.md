@@ -97,11 +97,13 @@ take no pictures.
 | `g.draw({ shapes, bottom, words })` | draws a picture |
 | `g.show({ top, body, bottom })` | shows text |
 | `await g.ask(text)` | asks the AI model on the computer; answers plain text. Takes seconds: show "One moment..." first. The model knows nothing about the app: put everything it needs into `text`, and say how short the answer must be. For JSON: ask for JSON only, and use `try` around `JSON.parse`. |
-| `await g.listen(hint)` | one spoken answer as text, `''` if nothing was said or the wearer skipped it. `hint` is shown while listening ("Say a name"). The microphone needs the wearer's own tap: call it from `tap`, once for each tap, never in a loop. Called from elsewhere, the glasses ask for a tap first. Numbers may come as words or as digits ("five", "5"): understand both. |
+| `await g.listen(hint)` | one spoken answer as text, `''` if nothing was said or the wearer skipped it. `hint` is shown large while listening, up to four lines: what to say, and an example (`'A name, like: Anna'`). When `''` comes back, say so: "I did not hear anything. Tap to try again." The microphone needs the wearer's own tap: call it from `tap`, once for each tap, never in a loop. Called from elsewhere, the glasses ask for a tap first. Numbers may come as words or as digits ("five", "5"): understand both. |
 | `await g.use(connector, tool, args)` | asks a connector for something (a calendar, a to-do list). `args` is always an object: `{ id: 't1' }`. Only the connectors and tools named in `uses`. Answers the tool's data: an object or list when it sends one, otherwise text. |
 | `g.save(key, value)` | keeps a value (anything JSON can hold, and a `Date`) on the computer, for this app only |
 | `g.load(key, otherwise)` | the value kept before; `otherwise` (or `null`) when there is none |
 | `g.now()` | the time now, a `Date`. `g.now() - start` gives milliseconds. |
+| `g.time(when)` | a moment as the time of day, the way the wearer's phone writes it: `15:07` or `3:07 PM`. `when` is a `Date` or milliseconds. Use it for every time of day, so that all screens agree. |
+| `g.home(text, until)` | leaves one line on the first screen of the glasses, behind the app's name: `g.home('until ' + g.time(end), end)` shows "Focus Tree: until 3:12 PM". Up to 40 letters. A swipe down there opens the app. For something that goes on while the app is closed. It goes away at `until` (a moment, may be left out) or with `g.home(null)`; only the newest line of all apps is shown. |
 | `g.lang` | the wearer's language: `'en'`, `'zh'` or `'zh-Hant'` |
 | `g.remind(when, text)` | shows one line on the glasses later, also when the app is closed. `when` is a moment, not yet over: `g.now() + 10 * 60000` is in ten minutes. Works while CanUEven is running and open on the phone. `g.remind(null)` calls off all of this app's reminders. |
 | `g.close()` | closes the app |
@@ -150,6 +152,7 @@ There is **no** `window`, `document`, `fetch`, `XMLHttpRequest`, `localStorage`,
 | `g.use` | 4 at a time, 120 in ten minutes |
 | `g.listen` | one at a time, 30 seconds each |
 | `g.remind` | 10 waiting, at most 30 days ahead, 120 characters. A new one within a minute of another takes its place. |
+| `g.home` | one line for each app, 40 letters, 300 changes while it is open. Forgotten when CanUEven stops. |
 | `setTimeout`, `setInterval` | 20 at a time, a tenth of a second or more |
 
 An app that goes over one of them gets an error for that call. An app that hangs or keeps failing is

@@ -38,7 +38,7 @@ async function sendAndWatch(page, body, note) {
 }
 
 export const talks = {
-  id: 'talks', title: 'Talks', about: 'Speak without notes. Points tick themselves off as you say them, and a script moves along with your voice. On the glasses, say "open my talk".',
+  id: 'talks', title: 'Talks', about: 'Speak without notes: your points or your script move along as you talk. Say "open my talk" to the glasses.', open: 'Write a talk',
   mount(box, page) {
     let editing = '', asked = '';                                          // the talk in the form; the talk that is about to be deleted
     const list = el('ul', { className: 'apps talks' }), none = el('p', { className: 'help', textContent: 'No talks yet.' }), note = noteLine(page), formNote = noteLine(page);
@@ -106,6 +106,7 @@ export const talks = {
     let shown = [];
     function drawList() {
       none.hidden = shown.length > 0;
+      page.count?.(shown.length ? `${shown.length} ${shown.length === 1 ? 'talk' : 'talks'}` : 'None yet');
       list.replaceChildren(...shown.map((t) => {
         const n = t.bad ? 'This file cannot be read as a talk.' : t.kind === 'script' ? `Script, ${countSpoken(t.text)} words` : `${pointLines(t.text).length} points`;
         const row = (name, look, what, fn) => { const b = button(name, `${look} small`, fn); b.setAttribute('aria-label', `${name}: ${t.title}`); b.dataset.what = `${what}-${t.id}`; return b; };
@@ -127,7 +128,7 @@ export const talks = {
 };
 
 export const send = {
-  id: 'send', title: 'Send to glasses', about: 'Paste any text. It opens on the glasses at once, as pages you turn with a swipe. It is not saved.',
+  id: 'send', title: 'Send to glasses', about: 'Paste any text. It opens on the glasses at once, as pages you turn with a swipe. It is not saved.', open: 'Send a text',
   mount(box, page) {
     const text = el('textarea', { rows: 5 }), note = noteLine(page);
     text.style.cssText = BIG;

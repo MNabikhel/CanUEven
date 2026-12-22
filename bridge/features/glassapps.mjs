@@ -96,7 +96,7 @@ export function appWish(text, apps, { heard = false } = {}) {
 // ---- answers --------------------------------------------------------------------------------------
 const deletions = new Map();               // ticket -> { id, until }: a tap on "Delete ...?" is the yes for that one
 const opened = new Map();                  // id -> when, since CanUEven started: the last used comes first in the list
-const listed = async (apps, ctx) => (await Promise.all(apps.filter((a) => !a.broken).map((a) => inWords(a, ctx.lang, ctx.script)))).sort((a, b) => (opened.get(b.id) ?? 0) - (opened.get(a.id) ?? 0)).map(({ id, name, about }) => ({ id, name, about }));
+const listed = async (apps, ctx) => (await Promise.all(apps.filter((a) => !a.broken).map((a) => inWords(a, ctx.lang, ctx.script)))).sort((a, b) => Boolean(a.fun) - Boolean(b.fun) || (opened.get(b.id) ?? 0) - (opened.get(a.id) ?? 0)).map(({ id, name, about, fun }) => ({ id, name, about, ...(fun ? { fun: true } : {}) }));
 const need = (body) => (body && typeof body === 'object' && !Buffer.isBuffer(body) ? body : {});
 const langOf = (v) => (['zh', 'zh-Hant'].includes(v) ? v : 'en');
 /** What an app works with stays when the request that opened it is over, and has the settings as they are now. */
@@ -126,7 +126,7 @@ const glassapps = {
     if (asked.app) asked = { ...asked, app: await inWords(asked.app, ctx.lang, ctx.script) };
     if (asked.do === 'open') {
       opened.set(asked.app.id, Date.now());
-      const { app, view } = await run.open(asked.app.id, { lang: ctx.lang, ctx: lasting(ctx, ctx.lang) });
+      const { app, view } = await run.open(asked.app.id, { lang: ctx.lang, hour12: ctx.hour12, ctx: lasting(ctx, ctx.lang) });
       return { reply: view.closed ? asked.app.name : view.lines.join('\n'), tool: { kind: 'app', do: 'run', app, view } };
     }
     if (asked.do === 'delete') {
@@ -149,14 +149,15 @@ const glassapps = {
   },
   held: (ctx) => {
     const { store: apps, runner: run } = glassApps(ctx), n = apps.list().filter((a) => apps.keptSize(a.id)).length, r = run.reminders().length;
-    return n || r ? { en: [n ? `What ${n} of your apps ${n === 1 ? 'has' : 'have'} kept. On the computer: Apps.` : '', r ? `${r} ${r === 1 ? 'reminder' : 'reminders'} from your apps.` : ''].filter(Boolean).join(' '), zh: [n ? `你的 ${n} 个应用保存的内容。在电脑上的 Apps 里查看。` : '', r ? `应用设的 ${r} 个提醒。` : ''].join('') } : null;
+    return n || r ? { en: [n ? `What ${n} of your apps ${n === 1 ? 'has' : 'have'} kept. On the computer: Apps.` : '', r ? `${r} ${r === 1 ? 'reminder' : 'reminders'} from your apps.` : ''].filter(Boolean).join(' '), zh: [n ? `你的 ${n} 个应用保存的内容。在电脑上的 Apps 里查看。` : '', r ? `应用设的 ${r} 个提醒。` : ''].join(''),
+      ...(n ? { few: { en: `what ${n} ${n === 1 ? 'app has' : 'apps have'} kept`, zh: `${n} 个应用保存的内容`, at: 'Apps' } } : {}) } : null;
   },
 
   phone: {
     'POST app-open': async (ctx, { body }) => {
-      const { runner: run } = glassApps(ctx), { id, lang } = need(body), l = langOf(lang);
+      const { runner: run } = glassApps(ctx), { id, lang, hour12 } = need(body), l = langOf(lang);
       opened.set(String(id), Date.now());
-      return run.open(String(id), { lang: l, ctx: lasting(ctx, l) });
+      return run.open(String(id), { lang: l, hour12, ctx: lasting(ctx, l) });
     },
     'GET app-look': async (ctx, { query }) => glassApps(ctx).runner.look(query.get('s'), query.get('n'), lasting(ctx, langOf(query.get('lang'))), ctx.cancel),
     'POST app-touch': async (ctx, { body }) => { const b = need(body); return glassApps(ctx).runner.touch(b.s, b, lasting(ctx, langOf(b.lang))); },
@@ -166,7 +167,7 @@ const glassapps = {
       return glassApps(ctx).runner.sound(b.s, { hear: b.hear, sound, why: b.why }, lasting(ctx, langOf(b.lang)));
     },
     'POST app-close': async (ctx, { body }) => { glassApps(ctx).runner.close(need(body).s); return {}; },
-    'GET app-reminders': async (ctx) => ({ reminders: glassApps(ctx).runner.reminders() }),
+    'GET app-reminders': async (ctx) => ({ reminders: glassApps(ctx).runner.reminders(), home: await glassApps(ctx).runner.home(ctx) }),
     'POST app-due': async (ctx, { body }) => glassApps(ctx).runner.due(need(body).id, ctx),
     'POST app-forget': async (ctx) => { glassApps(ctx).runner.forgetReminders(); return {}; },         // "forget everything"; what apps keep has its own button
     'POST app-delete': async (ctx, { body }) => {

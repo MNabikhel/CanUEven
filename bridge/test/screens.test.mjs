@@ -1,0 +1,196 @@
+// What a person reads on the computer's screens and on the phone page: nothing of the screen Apps or the phone
+// page is without its Chinese words, every app that came with CanUEven has its picture, and what is offered fits
+// what is there.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { ZH, FORMS, inWords } from '../panel/words.js';
+import * as phone from '../glasses/phone.js';
+import { wordsIn, inPlace } from '../glasses/language.js';
+import { traditional } from '../glasses/traditional.js';
+import { convert, simplifiedTexts } from './make-traditional.mjs';
+import { ADVICE, builderView, makeBuilder, nameOf } from '../builder/model.mjs';
+import { checkShapes } from '../glassapps/picture.mjs';
+import { makeGlassStore } from '../glassapps/store.mjs';
+import { named } from '../features/glassapps.mjs';
+import { waitPicture } from '../glasses/builder.js';
+import { lmStudioHere } from '../lmstudio.mjs';
+import { NO_LOCAL } from '../builder/stays.mjs';
+
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
+const panel = read('panel.html'), screen = (id) => panel.slice(panel.indexOf(`<section class="screen" id="${id}"`), panel.indexOf('</section>', panel.indexOf(`<section class="screen" id="${id}"`)));
+/** The words a person sees or hears in a piece of a page: its texts, its hints and its labels. */
+const seenIn = (html) => [...html.replace(/<!--[\s\S]*?-->/g, '').matchAll(/>([^<]+)<|(?:placeholder|aria-label)="([^"]+)"/g)].map((m) => (m[1] ?? m[2]).replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim()).filter((x) => /[A-Za-z]{2}/.test(x));
+/** The first argument of each t('...') in a file, with every text in it. */
+function spokenIn(code) {
+  const said = [];
+  for (const m of code.matchAll(/\bt\(/g)) {
+    let i = m.index + 2, deep = 1, quote = '';
+    const from = i;
+    for (; deep && i < code.length; i++) {
+      const c = code[i];
+      if (quote) { if (c === '\\') i++; else if (c === quote) quote = ''; } else if (/['"`]/.test(c)) quote = c; else if ('({['.includes(c)) deep++; else if (')}]'.includes(c)) deep--; else if (c === ',' && deep === 1) break;
+    }
+    for (const [, one, two] of code.slice(from, i).matchAll(/'((?:[^'\\\n]|\\.)*)'|"((?:[^"\\\n]|\\.)*)"/g)) said.push((one ?? two).replace(/\\(.)/g, '$1').replace(/\s+/g, ' ').trim());
+  }
+  return said.filter((x) => /[A-Za-z]{2}/.test(x) && !['building', 'changing'].includes(x));
+}
+const chinese = (text) => /[\u3400-\u9fff]/.test(text);
+
+test('everything on the screens Apps and What to say has its Chinese words', () => {
+  const t = inWords('zh'), js = read('panel.js'), NAMES = ['English', 'Claude (Anthropic)', 'GPT (OpenAI)'];
+  const said = [...spokenIn(read('panel/builder.js')), ...spokenIn(js.slice(js.indexOf('// ---- Apps:'), js.indexOf('// ---- Settings ---'))), ...seenIn(screen('apps')), ...seenIn(screen('sayings')), ...spokenIn(read('panel/look.js')), ADVICE.costs, ADVICE.leaves, ADVICE.range, ...ADVICE.points.flat()].filter((x) => !NAMES.includes(x));
+  assert.ok(said.length > 120, String(said.length));
+  assert.deepEqual(said.filter((x) => !chinese(t(x))), []);
+  assert.equal(t('Built by {m} for {cost}.', { m: 'A', cost: t('about 12 cents') }), '由 A 制作，花费约 12 美分。');
+  assert.equal(inWords('en')('Built by {m}.', { m: 'A' }), 'Built by A.'); assert.equal(t('Nobody wrote this down'), 'Nobody wrote this down');
+  for (const [en, zh] of [...Object.entries(ZH), ...Object.entries(FORMS)]) assert.deepEqual([...zh.matchAll(/\{\w+\}/g)].map(String).sort(), [...en.matchAll(/\{\w+\}/g)].map(String).sort(), en);
+});
+
+test('everything the phone page says itself has its Chinese words', () => {
+  const app = read('app.html'), t = wordsIn('zh', phone.ZH, phone.FORMS);
+  const body = app.slice(app.indexOf('<main>'), app.indexOf('</main>')).replace(/<section id="sayings"[\s\S]*?<\/section>/, ''), script = app.slice(app.indexOf('<script type="module">'));
+  const said = [...script.matchAll(/\bst\((?:listening \? )?(?:'([^'\n]+)'|"([^"\n]+)")/g)].map((m) => m[1] ?? m[2]);
+  assert.ok(said.length > 15, String(said.length));
+  assert.deepEqual([...seenIn(body), ...said].filter((x) => !['CanUEven', 'English'].includes(x) && !chinese(t(x))), []);
+  assert.equal(t('Not ready: The connection to the computer was lost. Try again.'), '还没有就绪：和电脑的连接断开了。请再试一次。');
+  assert.equal(t('Model: small-model'), '模型：small-model');
+  assert.match(app, /id="lang-en"[\s\S]{0,120}id="lang-zh"[^>]*lang="zh">中文</);
+});
+
+test('what the computer answers when an app cannot be built or changed has its Chinese words too, and nothing in braces is lost', () => {
+  const t = inWords('zh'), from = (file) => [...read(file).matchAll(/(?:new Error|\bfail)\((?:local\s*\? )?(?:'([^'\n]+)'|"([^"\n]+)")/g)].map((m) => m[1] ?? m[2]);
+  const said = [NO_LOCAL, ...from('builder/maker.mjs'), ...from('apps.mjs'), 'The model stopped before the app was finished. Ask for something simpler.', "Can't reach Anthropic. Check this PC's internet connection.", 'OpenAI took too long to answer.', 'Anthropic is busy right now. Try again in a minute.',
+    'The Anthropic account is out of credit. Add credit at Anthropic, or choose LM Studio in Settings.', 'LM Studio has no chat model yet. Home offers to download one; any chat model from LM Studio works too.', 'LM Studio no longer has the model chosen in Settings (small-model). Choose another one in Settings.'];
+  assert.ok(said.length > 18, String(said.length));
+  assert.deepEqual(said.filter((x) => !chinese(t(x))), []);
+  // it names what really stands on the screen
+  assert.match(NO_LOCAL, /press Change beside "Built by"/); assert.match(read('panel/builder.js'), /b\.cloud \? 'Change' : 'Choose'/);
+  for (const lang of ['en', 'zh']) assert.equal(inWords(lang)('Counts {x} for you'), 'Counts {x} for you');
+});
+
+test('a hint that the page has written anew is not put back to the old one when the language changes', () => {
+  const at = { placeholder: 'Type a question' }; let written = 0;
+  const box = { nodeType: 1, getAttribute: (a) => at[a] ?? null, setAttribute(a, v) { written++; at[a] = v; } };
+  box.ownerDocument = { createTreeWalker: () => ({ currentNode: box, nextNode: () => null }) };
+  const zh = wordsIn('zh', phone.ZH, phone.FORMS), en = wordsIn('en', phone.ZH);
+  inPlace(box, zh); assert.equal(at.placeholder, '输入问题'); inPlace(box, zh); assert.equal(written, 1, 'the same words are not written again');
+  at.placeholder = 'Escriba en español'; inPlace(box, en); assert.equal(at.placeholder, 'Escriba en español');
+  at.placeholder = 'Type a question'; inPlace(box, zh); inPlace(box, en); assert.equal(at.placeholder, 'Type a question');
+});
+
+test('the Traditional characters are those of the converter', async () => {
+  for (const text of await simplifiedTexts()) assert.equal(traditional(text), convert(text), 'run: node test/make-traditional.mjs');
+  // the sample pictures too: a page in Traditional characters does not show them in Simplified ones
+  const { zh } = JSON.parse(read('glassapps/included/habits/sample.json')); assert.ok((await simplifiedTexts()).includes(zh.words));
+  assert.match(read('panel/builder.js'), /lang === 'zh-Hant' \? JSON\.parse\(traditional\(JSON\.stringify\(s\)\)\)/);
+});
+
+test('each app that came with CanUEven has a picture and a name in both languages, and opens by either name', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-screens-')), store = makeGlassStore(dir), apps = store.list().filter((a) => a.included);
+  assert.ok(apps.length >= 19);
+  assert.deepEqual(apps.slice(0, 10).map((a) => a.id), ['two-hour-plan', 'work-bars', 'my-week', 'fair-talk', 'next-meeting', 'meeting-pilot', 'day-board', 'promises', 'focus-tree', 'habits'], 'those for work first');
+  const fun = apps.map((a) => a.fun); assert.ok(fun.includes(true) && !fun[0] && !fun.slice(fun.indexOf(true)).includes(false), 'those for fun after all others');
+  for (const a of apps) {
+    assert.ok(chinese(a.zh?.name ?? '') && chinese(a.zh?.about ?? ''), `${a.id} has no Chinese name`);
+    const sample = store.sample(a.id);
+    for (const lang of ['en', 'zh']) {
+      const s = sample?.[lang];
+      assert.ok(s?.shapes?.length && s.words && typeof s.bottom === 'string', `${a.id}, ${lang}: run node test/make-samples.mjs ${a.id}`);
+      assert.deepEqual(checkShapes(s.shapes).odd ?? [], [], `${a.id}, ${lang}`);
+    }
+    assert.ok(chinese(sample.zh.words), a.id);
+    for (const name of [a.name, a.zh.name]) assert.deepEqual([named(apps, name)].flat().map((x) => x?.id ?? x?.app?.id), [a.id], name);
+  }
+  assert.equal(store.sample('../included/score'), null); assert.equal(store.sample('no-such-app'), null);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('the model that builds is named as people know it, and a strong one gets no advice', () => {
+  assert.deepEqual(['claude-opus-5-6', 'claude-sonnet-5', 'claude-haiku-4-5-20251001', 'gpt-6.3-astra', 'gpt-5.4', 'my-own'].map(nameOf), ['Claude Opus 5.6', 'Claude Sonnet 5', 'Claude Haiku 4.5', 'GPT-6.3 Astra', 'GPT-5.4', 'my-own']);
+  const env = (model) => ({ PROVIDER: 'anthropic', LLM_MODEL: model }), view = (model) => builderView(env(model), makeBuilder(env(model), { cloud: 'Anthropic' }));
+  const local = builderView({}, makeBuilder({}, { cloud: false }));
+  assert.equal(local.cloud, false); assert.equal(local.questionsCloud, false);
+  assert.match(local.advice.range, /^\d+ to \d+ cents$/);
+  assert.equal(view('claude-opus-5-6').better, '');
+  const seen = view('claude-opus-5-5');
+  assert.deepEqual([seen.name, seen.better, seen.company, seen.questionsCloud, seen.own], ['Claude Opus 5.5', 'Claude Opus 5.6', 'Anthropic', true, false]); assert.match(seen.cost, /cents/);
+  assert.equal(view('claude-opus-5-6').name, 'Claude Opus 5.6');
+});
+
+test('while an app is built, the glasses say to which company the wish goes', () => {
+  const picture = (sent) => waitPicture({ title: 'Building your app', wish: 'an app that counts my push-ups', doing: 'The model is writing it', step: 'writing', time: '1:20', written: 2000, sent, bottom: '' });
+  assert.ok(picture('The wish goes to Anthropic').shapes.some((s) => s.text === 'The wish goes to Anthropic'));
+  assert.ok(!picture('').shapes.some((s) => /goes to/.test(s.text ?? '')));
+  for (const sent of ['', 'The wish goes to Anthropic', '你的要求会发送给 Anthropic']) assert.deepEqual(checkShapes(picture(sent).shapes).odd ?? [], []);
+});
+
+test('LM Studio is looked for before anybody is told to start it', () => {
+  const at = (platform, ...found) => lmStudioHere({ home: platform === 'win32' ? 'C:\\Users\\a' : '/home/a', system: { PATH: platform === 'win32' ? 'C:\\bin' : '/bin', LOCALAPPDATA: 'C:\\Users\\a\\AppData\\Local' }, platform, there: (p) => found.includes(p) });
+  for (const p of ['linux', 'darwin', 'win32']) assert.equal(at(p), false, p);
+  assert.equal(at('linux', '/home/a/.lmstudio'), true); assert.equal(at('darwin', '/Applications/LM Studio.app'), true);
+  assert.equal(at('win32', 'C:\\Users\\a\\.lmstudio'), true); assert.equal(at('win32', 'C:\\Users\\a\\AppData\\Local\\Programs\\LM Studio'), true); assert.equal(at('linux', '/bin/lms'), true);
+});
+
+test('Home offers an app to build and a choice of where answers come from, in plain words', () => {
+  const home = screen('home'), all = panel.replace(/<!--[\s\S]*?-->/g, ''), js = read('panel.js');
+  assert.match(panel, /Answers and your own apps for Even G2 glasses/);
+  assert.ok(home.indexOf('id="home-build"') > 0 && home.indexOf('id="home-build"') < home.indexOf('What is running'));
+  assert.match(home, /What app do you want on your glasses\?/); assert.match(home, /data-go="connectors">Connect your calendar or to-do list/);
+  assert.match(home, /Free and private/); assert.match(home, /https:\/\/lmstudio\.ai\//); assert.match(home, /id="use-cloud"/);
+  assert.match(js, /App wishes go to \$\{wishes\}/);
+  assert.match(screen('settings'), /The model that builds apps/);
+  // a company's model builds although none answers questions yet: the wish can be written on Home
+  assert.match(js, /drawHomeApps\(Boolean\(h\?\.ok \|\| \(h && pc\?\.wishesTo\)\)\)/);
+  const said = /t\('(What you wrote here before[^']+)'\)/.exec(js)?.[1]; assert.ok(said); assert.ok(chinese(inWords('zh')(said)));
+  // a picture keeps its shape: the black around it is not taken from its height
+  assert.match(panel, /\.own-picture \{[^}]*box-sizing: content-box;[^}]*aspect-ratio: 2;/);
+  // one button that builds; the other kind has one name everywhere
+  assert.equal((screen('apps').slice(0, screen('apps').indexOf('id="app-now"')).match(/class="act"[^>]*>Build/g) ?? []).length, 1);
+  assert.doesNotMatch(all + js + read('panel/builder.js'), /Pages on this computer|frontier/i);
+  assert.doesNotMatch(all.slice(all.indexOf('<body')), /Speech-to-text|STT_CMD|claude-(?:opus|sonnet)/);
+});
+
+test('the screen shows the app that was just finished, also when an older answer comes in late', async () => {
+  const { makeOwnApps } = await import('../panel/builder.js'), els = {}, was = globalThis.document;
+  const el = () => { const kids = []; return { value: '', textContent: '', dataset: {}, style: {}, kids, childNodes: kids, contains: () => false, append(...x) { kids.push(...x); }, replaceChildren(...x) { kids.splice(0, kids.length, ...x); }, setAttribute() {}, addEventListener() {}, querySelectorAll: () => [], focus() {}, scrollIntoView() {}, add() {}, options: [], classList: { add() {}, remove() {}, toggle() {} } }; };
+  const $ = (id) => (els[id] ??= el()), words = (e) => [e.textContent, ...(e.kids ?? []).map((k) => (typeof k === 'string' ? k : words(k)))].join(' ');
+  globalThis.document = { createElement: (tag) => Object.assign(el(), { tag }), getElementsByName: () => [], querySelector: () => null, activeElement: null, body: null };
+  try {
+    const mine = { id: 'push', name: 'Push-up Count', about: 'Counts', uses: [], allowed: [], model: '' }, came = { id: 'score', name: 'Score', about: 'Keeps score', included: true, uses: [], allowed: [] };
+    let jobs = [], apps = [came], hold = [], ideas = [], has = [], now = builderView({}, makeBuilder({}, { cloud: false }));
+    const answer = () => ({ apps: [...apps], jobs: [...jobs], putAway: 0, builder: now, ideas, connectors: [], has });
+    const get = (name) => (name === 'own-apps' ? Promise.resolve(answer()) : new Promise((r) => { hold.push(() => r({ samples: {} })); }));
+    const own = makeOwnApps({ $, get, call() {}, say() {}, buildPage() {}, tryIt() {}, typedEnter: () => false, post: async (name) => { if (name === 'own-apps-build') jobs = [{ id: 'push', name: 'push-ups', request: 'push-ups', state: 'building', began: Date.now() }]; return { id: 'push' }; } });
+    const early = own.refresh(); await new Promise((r) => { setTimeout(r); });       // it waits for the pictures
+    const building = own.build('push-ups'); await new Promise((r) => { setTimeout(r); });
+    for (const go of hold.splice(0)) go();
+    await early; await new Promise((r) => { setTimeout(r); }); for (const go of hold.splice(0)) go(); await building;
+    assert.match(words($('app-now')), /Being built/); assert.equal(own.busy(), true);
+    jobs = []; apps = [mine, came]; await own.refresh();
+    assert.match(words($('app-now')), /"Push-up Count" is ready[\s\S]*Try it[\s\S]*Change it/);
+    // a change that is done before the screen asks again is still called a change
+    const changeIt = (e) => [e, ...(e.kids ?? []).flatMap((k) => (typeof k === 'string' ? [] : changeIt(k)))], press = (name) => changeIt($('app-now')).find((e) => e.dataset?.act === name).onclick();
+    press('change'); const box = changeIt($('app-now')).find((e) => e.dataset?.act === 'change-text'); box.value = 'bigger'; press('change-go'); for (let i = 0; i < 5; i++) await new Promise((r) => { setTimeout(r); }); await own.refresh();
+    assert.match(words($('app-now')), /"Push-up Count" is changed/);
+    assert.doesNotMatch(words($('own-list')), /Push-up Count/); assert.match(words($('came-list')), /Score/);
+    jobs = [{ id: 'x', name: 'x', request: 'x', state: 'failed', noModel: true, why: 'No answer.' }, { id: 'y', name: 'y', request: 'y', state: 'failed', why: 'Too hard.' }]; await own.refresh();
+    assert.match(words($('app-now')), /Try again/); assert.match(words($('app-now')), /Say it differently/);
+    // those for work first, those for fun under a heading of their own, which goes away when there are none
+    assert.equal($('fun-head').hidden, true); apps = [came, { ...came, id: 'spin-it', name: 'Spin It', fun: true }]; await own.refresh();
+    assert.equal($('fun-head').hidden, false); assert.match(words($('fun-list')), /Spin It/); assert.doesNotMatch(words($('came-list')), /Spin It/);
+    // an idea that needs two connected things names what is missing: both, then only the other one
+    ideas = [{ en: 'My day', zh: '我的一天', 'zh-Hant': '我的一天', needs: 'calendar and to-dos' }]; await own.refresh();
+    assert.match(words($('app-ideas')), /Connect your calendar[\s\S]*Connect your to-do list/);
+    has = ['calendar']; await own.refresh(); assert.doesNotMatch(words($('app-ideas')), /Connect your calendar/); assert.match(words($('app-ideas')), /Connect your to-do list/);
+    // another model is chosen and saved: the line under the field names the one that builds from now on
+    assert.match($('build-now').textContent, /the model on this computer/);
+    own.choose('lmstudio'); const env = { BUILD_PROVIDER: 'anthropic', BUILD_MODEL: 'claude-opus-5-6', ANTHROPIC_API_KEY: 'made-up' };
+    now = builderView(env, makeBuilder(env, { cloud: false })); assert.equal(now.cloud, true);
+    await $('build-save').onclick();
+    assert.match($('build-now').textContent, /Claude Opus 5\.6[\s\S]*sent to Anthropic/);
+  } finally { globalThis.document = was; }
+});

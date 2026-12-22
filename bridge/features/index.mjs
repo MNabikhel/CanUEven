@@ -15,12 +15,13 @@
 //                     ("Remember that ..."). about: { en, zh }, one line on what it does. Leave out what
 //                     these settings can't do. lines: { en: [], zh: [] }, what a tap shows instead of asking. May be left out.
 //   group             under which heading of help they stand: an id of GROUPS in glasses/sayings.js. One sentence
-//                     can have a group of its own. Without one: "More"
+//                     can have a group of its own. Without one: with the questions
+//   lacks(ctx)        the ids of its examples in glasses/sayings.js that cannot be used yet, such as with nothing connected
 //   ready(ctx)        false while these settings switch it off: then "help" leaves its sentences out
 //   claims(text, ctx) true when a sentence that touch.mjs would answer is meant for this feature after all
 //   onDisplay(text, ctx)  true when a sentence is a command for what is on the display now ("continue" on a step):
 //                     then no other feature is asked, nor the last answer changed
-//   held(ctx, why)    { en, zh }: one line about what it keeps on this computer and where to delete it,
+//   held(ctx, why)    { en, zh, few }: one line about what it keeps on this computer and where to delete it,
 //                     or null: for "what do you hold?" and "forget everything". May be async, and left out.
 //                     For something in memory only: { en, zh, memory: true, gone: { en, zh }, questions },
 //                     with what to say once it is forgotten (why: 'everything' or 'new' when that is about to happen), and how many questions it holds outside the conversation

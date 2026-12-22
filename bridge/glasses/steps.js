@@ -1,7 +1,9 @@
 // Walk me through it: one step at a time. A swipe moves, a tap asks about the step on the display,
 // and the answer goes back to that step. A step with a time in it offers a timer on the way to
 // the next one. The first steps are shown while the model still writes the others.
-import { cut, wrap, clock, page, widthOf, inLanguage, LINE_WIDTH, LINES } from './text.js';
+import { stepScene } from './scenes.js';
+import { canPaint } from './pick.js';
+import { cut, wrap, clock, page, STAY, widthOf, inLanguage, LINE_WIDTH, LINES } from './text.js';
 
 const WORDS = {
   en: {
@@ -129,7 +131,9 @@ export default {
         while (hints.length && tall > LINES - 2 - hints.length - (it.mark ? 1 : 0)) hints.shift();
         const foot = [...(it.mark ? [it.mark] : []), ...hints, keys];
         const text = wrap(step().text, LINE_WIDTH, LINES - 1 - foot.length);
-        return page([head, ...(text.length < LINES - 1 - foot.length ? [''] : []), ...text], foot);
+        const words = page([head, ...(text.length < LINES - 1 - foot.length ? [''] : []), ...text], foot);
+        // while the others are still being written nobody knows how many dots there are
+        return (canPaint() && stepScene({ at: it.at, of: it.writing ? 0 : many, title: it.title, step: step().text, foot, words })) || words;
       },
       /** Closed at the end; everywhere else a tap asks. */
       tap() {
@@ -151,8 +155,9 @@ export default {
         if (it.answer) { it.answer.at = Math.max(0, it.answer.at - 1); return; }
         if (it.offer) it.offer = false; else go(it.at - 1);
       },
-      /** Left halfway, the steps can be asked for again; left at the end, they are gone. */
-      close() { it.answer = null; it.offer = false; if (it.at > it.steps.length && !it.writing) it = null; },
+      /** A double tap on an answer or on the question about a timer goes back to the step.
+       *  Left halfway, the steps can be asked for again; left at the end, they are gone. */
+      close() { if (it.answer || it.offer) { it.answer = null; it.offer = false; return STAY; } if (it.at > it.steps.length && !it.writing) it = null; return undefined; },
       comesBack: () => Boolean(it),
       // it travels in a header, so it is kept under 8,000 letters
       about: () => (it && (it.at <= it.steps.length || it.writing) ? { kind: 'steps', since: it.since, title: String(it.title).slice(0, 60), need: [it.need.join(', ').slice(0, 100)].filter(Boolean), steps: it.steps.map((s) => s.text), at: Math.min(it.at, it.steps.length), before: it.asked } : null),

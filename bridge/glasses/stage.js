@@ -4,6 +4,8 @@
 // What the microphone hears goes to the computer in pieces of a few seconds, comes back as words, is
 // compared with the talk (stage-follow.js) and is then forgotten. The microphone goes on only when
 // the wearer taps "with the microphone", and every screen says "Mic on" for as long as it is.
+import { talkScene } from './scenes.js';
+import { canPaint } from './pick.js';
 import { cut, pixelsOf, clock, inLanguage, LINE_WIDTH, LINE_PIXELS, LINES, STAY } from './text.js';
 import { pointLines, readPoint, pointSpotter, scriptFollower, notHeard, countSpoken } from './stage-follow.js';
 import { phraseCutter } from './stage-sound.js';
@@ -206,7 +208,11 @@ export default {
       const long = onLines(lines[run.at], LINE_PIXELS - 50, 4), others = room - long.length;       // the chosen point in full
       const from = between(run.at - 1, Math.max(0, all - 1 - others));
       const rows = lines.slice(from, from + others + 1).flatMap((s, i) => (from + i === run.at ? long.map((l, n) => (n ? `          ${l}` : `${mark(run.at)}${l}`)) : [`${mark(from + i)}${onLines(s, LINE_PIXELS - 50, 1)[0]}`]));
-      return pad([headLine(`${done.filter(Boolean).length}/${all}`), ...rows], keys);
+      const words = pad([headLine(`${done.filter(Boolean).length}/${all}`), ...rows], keys);
+      if (!canPaint()) return words;
+      const plan = talk.minutes * 60;
+      return talkScene({ time: time(), late: Boolean(plan) && spent() / 1000 > plan, count: `${done.filter(Boolean).length}/${all}`, now: lines[run.at], done: done[run.at], mic: micNow(), keys: t().pointKeys,
+        next: lines.map((l, i) => ({ l, i })).filter(({ i }) => i > run.at && !done[i]).map(({ l }) => l), words });
     }
     function pause(last = false) {
       if (screen !== 'run') return;

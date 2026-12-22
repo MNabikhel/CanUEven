@@ -47,6 +47,17 @@ test('the bottom line says where you are and what a touch does, and always fits'
     assert.ok(!bottom.includes('...   ...') && bottom.endsWith(w.more), bottom);
   }
 });
+test('a long wait is said beside the way to stop it, until the first words are there', () => {
+  const card = { ...newCard('why', 'en'), writing: true }, wait = 'still working, 8 s';
+  assert.match(cardScreen(card, { wait }).bottom, /^still working, 8 s {3}Tap: stop$/);
+  assert.doesNotMatch(cardScreen({ ...card, parts: ['Because.'] }, { wait }).bottom, /still/);
+});
+test("the glasses' menu follows what is open: an answer, an app, a tool, or nothing", () => {
+  const does = (over, asked = false) => menuFor('en', false, over, asked).menuItems.map((i) => menuDoes(i.itemID)), names = (over) => menuFor('en', false, over, false).menuItems.map((i) => i.itemName);
+  assert.ok(does('answer').includes('shorter')); assert.match(names('app')[0], /app/i); assert.deepEqual(does('app').slice(1), ['apps', 'help']); assert.deepEqual(does('tool').slice(1), ['apps', 'help']);
+  assert.deepEqual(does(''), ['apps', 'new', 'help']); assert.ok(does('app', true).includes('wrong'));
+  assert.equal(new Set(['answer', 'app', 'tool', ''].map((o) => menuFor('en', false, o).key)).size, 4, 'another menu is another page');
+});
 test("the glasses' menu keeps to what Even allows, in each language, and each item does something", () => {
   for (const lang of Object.keys(WORDS)) for (const chinese of [true, false]) {
     const { menuItems } = menuFor(lang, chinese);

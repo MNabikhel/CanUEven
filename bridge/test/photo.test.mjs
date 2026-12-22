@@ -167,12 +167,12 @@ test('what is held says how many questions about the picture there are, and forg
     assert.match(held, /your last 2 questions and the answers/, 'counted once'); assert.match(held, /the picture you asked about/); assert.match(held, /On disk: nothing you said/);
     h.remember('My hat is green');
     const gone = (await h.say('forget everything')).reply;
-    assert.match(gone, /last 2 questions and the answers are gone\.\nThe picture is gone too\.\nStill on the computer[^\n]*\nOn disk: 1 thing/); assert.doesNotMatch(gone, /In memory/);
+    assert.match(gone, /last 2 questions and the answers are gone\.\nThe picture is gone too\.\nStill on the computer: 1 note\. Delete it there: My things\./); assert.doesNotMatch(gone, /In memory/);
   }, { workIq });
 });
 test('how to leave: with a picture in use, the first double tap forgets it', async () => {
   await withHeld(async (h) => {
-    for (const said of ['How do I leave?', 'How do I close this app?']) assert.match((await h.say(said)).reply, /Double tap twice: the first forgets the picture/, said);
+    for (const said of ['How do I leave?', 'How do I close this app?']) assert.match((await h.say(said)).reply, /double tap forgets the picture first\. After that[^]*first screen leaves/, said);
     assert.match((await h.say('怎么退出')).reply, /先忘掉图片/); photo.forget(); assert.doesNotMatch((await h.say('How do I leave?')).reply, /picture/);
   });
 });
@@ -512,8 +512,8 @@ test('bridge: once the first look was read, "how do I leave?" and "is this priva
   for (const lang of ['en', 'zh']) {
     await b.call('POST', 'reset', {}); lm.pieces = ['A letter.\n'];
     const { id } = await b.send(); assert.deepEqual((await b.call('GET', `do/photo-read?id=${id}&lang=${lang}`)).json.lines, ['A letter.']);
-    assert.match((await b.ask('Is this private?')).reply, /Microphone:/); assert.match((await b.ask('How do I use this app?')).reply, /You can say/); assert.match((await b.ask('How do I leave?')).reply, /Double tap twice/);
-    await b.ask('What is it?'); assert.match((await b.ask('How do I leave?')).reply, /Double tap twice/); assert.match((await b.ask('Is this private?')).reply, /^A letter/);
+    assert.match((await b.ask('Is this private?')).reply, /Microphone:/); assert.match((await b.ask('How do I use this app?')).reply, /You can say/); assert.match((await b.ask('How do I leave?')).reply, /forgets the picture first/);
+    await b.ask('What is it?'); assert.match((await b.ask('How do I leave?')).reply, /forgets the picture first/); assert.match((await b.ask('Is this private?')).reply, /^A letter/);
   }
   await b.call('POST', 'reset', {});
 });

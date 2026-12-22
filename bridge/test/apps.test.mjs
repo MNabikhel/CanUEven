@@ -418,7 +418,7 @@ test('while an app is built or changed the Apps list stays put, and a finished c
   // the code is being written: only the count in the status line changes
   for (const written of [100, 900]) await poll({ id: 'bbb', name: 'snake', request: 'snake', state: 'building', written }, pong);
   assert.equal(list.children[1], row);
-  assert.match(list.children[0].text(), /900 characters written/);
+  assert.match(list.children[0].text(), /the model is writing it, 900 characters\./);
   assert.equal(page.moves, 0);
 
   // a change asked for twice in a row: each time it is done, a screen reader hears it

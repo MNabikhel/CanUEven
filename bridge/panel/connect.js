@@ -6,7 +6,7 @@ const link = (href, textContent) => make('a', { href, textContent, target: '_bla
 const looksWhole = (text) => /^(?:https?|webcals?):\/\/[^\s/]+\.[^\s/]+\/\S{8,}$/i.test(text.trim());
 
 /** Draws the screen in box; answers what to do each time it opens. */
-export function mountConnect(box, { get, post, say, tryIt }) {
+export function mountConnect(box, { get, post, say, tryIt, openApp = () => {}, build = () => {}, pictures = async () => [] }) {
   let all = null, busy = false, asking = '', renaming = '', waiting = null, which = 'google';
   const opened = new Map();                                               // id -> its tools, while they are shown
 
@@ -181,14 +181,14 @@ export function mountConnect(box, { get, post, say, tryIt }) {
   // ---- by address, a program, the sample ----
   const field = (id, label, props = {}) => { const el = make('input', { type: 'text', id, spellcheck: false, autocomplete: 'off', ...props }); return { el, row: [make('label', { className: 'field', htmlFor: id, textContent: label }), el] }; };
   const url = field('connect-address', 'Its connector address', { placeholder: 'https://mcp.example.com/mcp' }), title = field('connect-name', 'A name to say to the glasses, such as "Linear"', { maxLength: 40 }), key = field('connect-key', 'Its key, only if the service gave you one', { type: 'password', autocomplete: 'new-password' });
-  const byAddress = make('details', {}, make('summary', { textContent: 'Another service, by its address' }), help('Many services have a connector (they call it an "MCP server"). Their help pages show its address. Connect only services you trust. An account from work is your company\'s to allow: ask before you connect one.'), ...url.row, ...title.row, ...key.row,
+  const byAddress = make('details', {}, make('summary', { textContent: 'Another service, by its address' }), help('Many services can be connected to an AI. Search their help pages for the word "MCP": there you find the address to paste here. Connect only services you trust. An account from work is your company\'s to allow: ask before you connect one.'), ...url.row, ...title.row, ...key.row,
     make('div', { className: 'buttons' }, button('Connect', 'act', async () => {
       if (!url.el.value.trim()) { tell('Write the address first.', true); url.el.focus(); return undefined; }
       if (await signIn('connect-service', { address: url.el.value, name: title.el.value, key: key.el.value }, title.el.value.trim() || 'the service')) url.el.value = title.el.value = key.el.value = '';
       return undefined;
     })));
   const command = field('connect-command', 'The whole command that starts it'), agreed = make('input', { type: 'checkbox', id: 'connect-agreed' });
-  const program = make('details', {}, make('summary', { textContent: 'A program on this computer' }), help('For people who know what an MCP program is. It runs as you do, and can read and change everything you can. Never paste a command from somebody you do not trust.'), ...command.row,
+  const program = make('details', {}, make('summary', { textContent: 'A program on this computer' }), help('For people who write programs. It runs as you do, and can read and change everything you can. Never paste a command from somebody you do not trust.'), ...command.row,
     make('div', { className: 'warn' }, make('label', { style: 'margin-top:0' }, agreed, make('span', { textContent: 'I know this program and trust it with everything on this computer.' }))),
     make('div', { className: 'buttons' }, button('Start and connect it', 'act', async () => {
       const r = await act('connect-program', { command: command.el.value, agreed: agreed.checked }, { doing: 'Starting it...' });
@@ -197,7 +197,26 @@ export function mountConnect(box, { get, post, say, tryIt }) {
   const sample = button('Try it with a made-up calendar', 'plain small', async () => { if (await act('connect-example', {}, { done: 'A made-up calendar and to-do list are connected. Ask "What is on my calendar today?"' })) { await load(); mine.scrollIntoView({ block: 'nearest' }); } });
   const sampleRow = make('div', { className: 'buttons' }, sample, button('Ask a question', 'plain small', tryIt));
   const more = make('div', { className: 'box' }, make('h2', { textContent: 'More' }), byAddress, program);
-  mine.append(sampleRow);
+  // what a connected calendar or to-do list is good for: an app that is here already, and one of your own
+  const next = make('div', { id: 'connect-next' });
+  const USES = [
+    ['calendar', 'next-meeting', 'Open Next Meeting', 'open Next Meeting', 'Build an app with your calendar', 'An app that shows my next two meetings and counts down to them'],
+    ['todos', 'day-board', 'Open Day Board', 'open Day Board', 'Build an app with your to-do list', 'My to-do list, where a tap ticks something off'],
+  ];
+  let nextDrawn = '';
+  async function drawNext() {
+    const has = all.list.length ? (await get('own-apps').catch(() => null))?.has ?? [] : [], uses = USES.filter(([kind]) => has.includes(kind)), key = uses.map(([kind]) => kind).join();
+    if (key === nextDrawn) return;
+    nextDrawn = key;
+    const looks = uses.length ? await pictures(uses.map(([, id]) => id)).catch(() => []) : [];
+    if (key !== nextDrawn) return;
+    next.replaceChildren(...uses.map(([, id, open, text, own, wish]) => {
+      const look = looks.find((l) => l.id === id), row = make('div', { className: 'use' }, ...(look ? [look.canvas] : []), make('div', { className: 'buttons' }, ...(look ? [button(open, 'act small', () => openApp(text))] : []), button(own, 'plain small', () => build(wish))));
+      if (look) setTimeout(look.paint);
+      return row;
+    }));
+  }
+  mine.append(next, sampleRow);
 
   // ---- who sees it ----
   const safe = make('input', { type: 'checkbox', id: 'connect-encrypted' }), cloud = make('input', { type: 'checkbox', id: 'connect-cloud' }), cloudText = make('span'), cloudRow = make('div', {}, make('label', { className: 'tick', style: 'margin-top:16px' }, cloud, cloudText), help('Without this, only your calendar and simple to-do questions are answered: those need no AI. Questions that need one are not, and nothing is sent.'));
@@ -211,7 +230,7 @@ export function mountConnect(box, { get, post, say, tryIt }) {
     if (!all) return;
     list.replaceChildren(...all.list.map(row)); none.hidden = all.list.length > 0;
     sampleRow.hidden = false; sample.hidden = all.list.length > 0; sampleRow.lastChild.hidden = !all.list.length;
-    drawCalendars(); drawServices();
+    drawCalendars(); drawServices(); drawNext();
     safe.checked = all.encryptedOnly; work.hidden = !all.workIq;
     cloudRow.hidden = !all.cloud; cloud.checked = Boolean(all.cloud) && all.cloudOk === all.cloud;
     cloudText.textContent = `Let ${all.cloud} read what my services answer, to answer my questions`;

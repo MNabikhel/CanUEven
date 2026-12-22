@@ -153,7 +153,7 @@ test('Meeting Pilot hears the points and the length', () => {
 });
 const event = (title, start, end) => ({ title, start: +start, end: +end, allDay: false, where: '' });
 test('Meeting Pilot: the ring runs, points are ticked off and taken back, and the end says where the time went', async () => {
-  const a = open('meeting-pilot', { says: ['budget next hiring'] }); await a.start(); assert.match(a.text, /How long is your meeting\? 30 min\nEnds at 17:30/); await a.tap(); await a.tap(); assert.match(a.text, /30 min left, until 17:30\nBudget. Then: Hiring/); assert.deepEqual(a.reminders.map((r) => r.when), [+day(22, 17, 25)]);
+  const a = open('meeting-pilot', { says: ['budget next hiring'] }); await a.start(); assert.match(a.text, /How long is your meeting\? 30 min\nEnds at 17:30/); await a.tap(); await a.tap(); assert.match(a.text, /30 min left, until 17:30\nBudget. Then: Hiring/); assert.equal(a.home.text, 'until 17:30'); assert.deepEqual(a.reminders.map((r) => r.when), [+day(22, 17, 25)]);
   await a.wait(10); assert.match(a.text, /20 min left/); await a.tap(); assert.match(a.text, /Hiring. The last point/); await a.up(); assert.match(a.text, /Budget/); await a.tap();
   const again = open('meeting-pilot', { kept: a.kept, at: new Date(a.now) }); await again.start(); assert.match(again.text, /20 min left[^]*Hiring/, 'closing it loses nothing');
   await a.wait(15); assert.match(a.text, /5 minutes left/); await a.wait(4.5); assert.match(a.text, /Last minute. 30 sec left/); await a.wait(2.5); assert.match(a.text, /Time is up. 2 min over/);
@@ -233,7 +233,7 @@ test('Focus Tree grows by the clock, also while it is closed, and is planted onc
   const d = open('focus-tree', { kept: c.kept, at: day(22, 21) }); await d.start(); assert.match(d.text, /Tap: plant/); assert.equal(d.kept.forest.all, 1);
 });
 test('Focus Tree: a pause does not count, stopping can be taken back, and a stray start leaves no stump', async () => {
-  const a = open('focus-tree'); await a.start(); await a.up(); assert.match(a.text, /45 minutes/); await a.many('up', 3); await a.tap(); await a.wait(5); await a.tap(); assert.match(a.text, /Resting/); assert.equal(a.reminders.length, 0); await a.wait(30); await a.tap(); assert.match(a.text, /20 minutes left/); assert.equal(a.reminders[0].when - a.now, 20 * MIN);
+  const a = open('focus-tree'); await a.start(); await a.up(); assert.match(a.text, /45 minutes/); await a.many('up', 3); await a.tap(); await a.wait(5); await a.tap(); assert.match(a.text, /Paused, 20 minutes left/); assert.equal(a.reminders.length, 0); await a.wait(30); await a.tap(); assert.match(a.text, /20 minutes left/); assert.equal(a.reminders[0].when - a.now, 20 * MIN);
   await a.tap(); await a.down(); assert.match(a.text, /little stump/); assert.equal(a.kept.forest.list.length, 1); assert.equal(a.kept.forest.all, 0); await a.tap(); assert.match(a.text, /20 minutes left/); assert.equal(a.kept.forest.list.length, 0);
   const b = open('focus-tree'); await b.start(); await b.tap(); await b.wait(0.3); await b.tap(); await b.down(); assert.match(b.text, /Seed kept/); assert.deepEqual(b.kept.forest?.list ?? [], []);
 });

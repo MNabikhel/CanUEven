@@ -79,20 +79,17 @@ const farAway = ({ provider, llmUrl }) => (provider.cloud ? provider.name : host
 const many = (n, one, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
 
 const MOST_EACH = 3;                                        // sentences listed for one feature, so that a group stays short
-/** What can be said, in the groups help shows: [{ id, title, items: [{ say, about, lines?, heading? }] }], the best first and
+/** What can be said, in the groups help shows: [{ id, icon, title, about, items: [{ say, about, lines?, heading? }] }], the best first and
  *  only what these settings allow. An example with lines is not asked by a tap: the lines are shown
  *  instead. Other features add theirs with says and group (index.mjs). */
 export function helpGroups(ctx, features = ctx.features ?? []) {
   const zh = inChinese(ctx), { cfg } = ctx, { languages = [] } = cfg, far = farAway(cfg), groups = new Map(GROUPS.map((g) => [g.id, []]));
-  const add = (id, ...items) => (groups.get(id) ?? groups.get('other')).push(...items);
-  add('make', { say: zh ? '给我做一个应用，……' : 'Make me an app that ...', about: zh ? '说出你想要的，就能做成眼镜上的应用。' : 'Say what you wish for, and get an app on your glasses.',
-    lines: zh ? ['说“给我做一个应用”，再用自己的话说它要做什么，比如“记我的俯卧撑”。', '做好了眼镜会告诉你。']
-      : ['Say "make me an app that", and in your own words what it should do, like "counts my push-ups".', 'The glasses say when it is ready.'] });
+  const add = (id, ...items) => (groups.get(id) ?? groups.get('ask')).push(...items);
   add('ask', { say: zh ? '天空为什么是蓝色的？' : 'Why is the sky blue?',
     about: far ? (zh ? `什么都可以问。${far} 通过互联网回答。` : `Ask anything. ${far} answers, over the internet.`)
       : isHere(cfg.llmUrl) ? (zh ? '什么都可以问，由你电脑上的模型回答。' : 'Ask anything. The model on your computer answers.')
         : (zh ? '什么都可以问，由你网络里的模型回答。' : 'Ask anything. The model on your own network answers.') });
-  if (cfg.workIq) add('ask', { say: zh ? '我的下一个会议是什么时候？' : 'When is my next meeting?', about: zh ? '在 Microsoft 365 里查找。' : 'Looked up in Microsoft 365 with Work IQ.' });
+  if (cfg.workIq) add('mine', { say: zh ? '我的下一个会议是什么时候？' : 'When is my next meeting?', about: zh ? '在 Microsoft 365 里查找。' : 'Looked up in Microsoft 365 with Work IQ.' });
   if (!zh && (!languages.length || languages.includes('zh'))) add('ask', { say: '法国的首都是哪里？', about: 'Mandarin works too. Just speak it.' });
   if (zh && (!languages.length || languages.includes('en'))) add('ask', { say: 'What is the capital of France?', about: '也可以说英语，直接说就行。' });
   add('about', { say: zh ? '触摸板怎么用' : 'How to use the touchpad', about: zh ? '点、按住、滑动。' : 'Tap, hold and swipe.', heading: true,
@@ -109,11 +106,14 @@ export function helpGroups(ctx, features = ctx.features ?? []) {
         : { say, about: more || (zh ? '用你自己的话说完。' : 'Finish it in your own words.'), lines: [...(more ? [more] : []), zh ? '轻点开始说话，用你自己的话把这句说完。' : 'Say this with your own words in it: tap, speak, tap.'] });
     }
   }
+  add('apps', { say: zh ? '给我做一个应用，……' : 'Make me an app that ...', about: zh ? '说出你想要的，就能做成眼镜上的应用。' : 'Say what you wish for, and get an app on your glasses.',
+    lines: zh ? ['说“给我做一个应用”，再用自己的话说它要做什么，比如“记我的俯卧撑”。', '做好了眼镜会告诉你。']
+      : ['Say "make me an app that", and in your own words what it should do, like "counts my push-ups".', 'The glasses say when it is ready.'] });
   add('about', { say: zh ? '你知道我什么？' : 'What do you know about me?', about: zh ? '现在有什么在内存或磁盘里。' : 'What is in memory or saved right now.' },
   // not by a tap: it is the last in the list, and one tap too many would wipe everything
     { say: zh ? '忘掉一切' : 'Forget everything', about: zh ? '清除对话、计时和清单。' : 'Clears the conversation, timers and lists.',
       lines: zh ? ['说出“忘掉一切”，对话、计时和清单马上清除。', '只想换个话题？说“新对话”。'] : ['Say "forget everything", and the conversation, the timer and the list are gone at once.', 'Only a new subject? Say "new conversation".'] });
-  return GROUPS.map(({ id, words }) => ({ id, title: words[zh ? 'zh' : 'en'], items: groups.get(id) })).filter((g) => g.items.length);
+  return GROUPS.map(({ id, icon, words }) => { const [title, about] = words[zh ? 'zh' : 'en']; return { id, icon, title, about, items: groups.get(id) }; }).filter((g) => g.items.length);
 }
 /** The same without the groups. */
 export const helpItems = (ctx, features) => helpGroups(ctx, features).flatMap((g) => g.items);
@@ -123,7 +123,12 @@ export const helpItems = (ctx, features) => helpGroups(ctx, features).flatMap((g
 async function heldBy(ctx, features, why = '') {
   const all = [], say = (v) => (inChinese(ctx) ? v?.zh : v?.en);
   for (const feature of features) { const held = await (async () => feature.held?.(ctx, why))().catch(() => null); if (say(held)) all.push(held); }
-  return { lines: all.map(say), disk: all.filter((h) => !h.memory).map(say), gone: all.map((h) => say(h.gone)).filter(Boolean), questions: all.reduce((n, h) => n + (h.questions ?? 0), 0) };
+  return { lines: all.map(say), disk: all.filter((h) => !h.memory), gone: all.map((h) => say(h.gone)).filter(Boolean), questions: all.reduce((n, h) => n + (h.questions ?? 0), 0) };
+}
+/** What stays on the computer, in one line: "what 14 apps have kept, 1 note", and the screens to delete it on. rest: what has only a sentence of its own. */
+function inShort(disk, apps, zh) {
+  const few = [...disk.filter((h) => h.few).map((h) => h.few), ...(apps ? [{ en: many(apps, 'app'), zh: `${apps} 个应用`, at: 'Apps' }] : [])], at = [...new Set(few.map((f) => f.at))];
+  return { what: few.map((f) => (zh ? f.zh : f.en)).join(zh ? '、' : ', '), at: at.length < 2 ? at.join('') : `${at.slice(0, -1).join(zh ? '、' : ', ')}${zh ? '和 ' : ' and '}${at.at(-1)}`, rest: disk.filter((h) => !h.few).map((h) => (zh ? h.zh : h.en)) };
 }
 const questions = (ctx) => ctx.talk().filter((m) => m.role === 'user').length;
 
@@ -136,25 +141,28 @@ function span(ms, zh) {
 /** What CanUEven holds, in sentences. The page adds what it holds itself (a timer, a list). */
 export async function heldLines(ctx, features = ctx.features ?? []) {
   const zh = inChinese(ctx), { cfg } = ctx, { provider } = cfg, apps = ctx.apps?.() ?? 0, far = farAway(cfg);
-  const { lines: kept, disk, questions: more } = await heldBy(ctx, features), n = questions(ctx) + more;
+  const { lines: kept, disk, questions: more } = await heldBy(ctx, features), n = questions(ctx) + more, short = inShort(disk, apps, zh);
+  // what stays comes right after the questions, on the first page; more about each further down
   const onServer = cfg.sttMode === 'server' && !isHere(cfg.sttUrl), byCommand = cfg.sttMode === 'command', open = ctx.encrypted === false && !ctx.here;
   if (zh) {
     return [n ? `内存里：最近 ${n} 个问题和回答。${span(cfg.forgetAfterMs, true)}不用就会忘掉。` : '内存里：没有任何问题。',
-      `麦克风：只有显示“Listening”（演讲时是“Mic on”，字幕时是“麦克风已开”）时才开着。声音${onServer ? '由你设置的语音服务器' : byCommand ? '由你设置的命令' : '在你的电脑上'}变成文字，CanUEven 不保存声音。`,
+      ...(short.what ? [`电脑上：${short.what}。`] : disk.length ? [] : ['磁盘上：你说过的话，CanUEven 一句也没有存。']),
+      `麦克风：只有显示“正在听”（演讲时是“Mic on”，字幕时是“麦克风已开”）时才开着。声音${onServer ? '由你设置的语音服务器' : byCommand ? '由你设置的命令' : '在你的电脑上'}变成文字，CanUEven 不保存声音。`,
       provider.cloud ? `问题会通过互联网发给 ${provider.name}，由它的条款决定保存什么。` : far ? `问题会通过互联网发给你设置的模型服务器 ${far}。` : isHere(cfg.llmUrl) ? '问题只交给你电脑上的模型。' : '问题只交给你网络里的模型。',
       ...(open ? ['手机和电脑之间的这个连接没有加密。'] : []),
       ...(cfg.workIq ? ['工作问题还会通过 Work IQ 在 Microsoft 365 里查找。'] : []),
       ...(cfg.logText ? ['问题和回答还会显示在电脑上 CanUEven 的窗口里（LOG_TEXT 已打开）。'] : []),
-      ...kept, ...(apps ? [`电脑上：Apps 里的 ${apps} 个应用，以及你要求时说的话。`] : disk.length ? [] : ['磁盘上：你说过的话，CanUEven 一句也没有存。']),
+      ...kept, ...(apps ? [`电脑上：Apps 里的 ${apps} 个应用，以及你要求时说的话。`] : []),
       ...(provider.cloud ? [] : ['LM Studio 有自己的日志文件，里面可能有问题，CanUEven 不会清除它们。']), '说“忘掉一切”，就会清除问题、计时和清单。'];
   }
   return [n ? `In memory: your last ${n === 1 ? 'question and its answer' : `${n} questions and the answers`}. Forgotten after ${span(cfg.forgetAfterMs)} without a question.` : 'In memory: no questions.',
+    ...(short.what ? [`On the computer: ${short.what}.`] : disk.length ? [] : ['On disk: nothing you said, from CanUEven.']),
     `Microphone: on only while the display says "Listening" or, in a talk or with captions, "Mic on". Sound becomes text ${onServer ? 'on the speech server you set up' : byCommand ? 'by the command you set up' : 'on your computer'}, and CanUEven does not keep it.`,
     provider.cloud ? `Questions go to ${provider.name} over the internet. Its terms say what it keeps.` : far ? `Questions go over the internet to the model server you set up, ${far}.` : isHere(cfg.llmUrl) ? 'Questions go only to the model on your computer.' : 'Questions go only to the model on your own network.',
     ...(open ? ['This connection between the phone and the computer is not encrypted.'] : []),
     ...(cfg.workIq ? ['Work questions are also looked up in Microsoft 365, through Work IQ.'] : []),
     ...(cfg.logText ? ["Questions and answers are also shown in CanUEven's window on the computer (LOG_TEXT is on)."] : []),
-    ...kept, ...(apps ? [`On the computer: ${many(apps, 'app')}, under Apps, with the words you asked for ${apps === 1 ? 'it' : 'them'} in.`] : disk.length ? [] : ['On disk: nothing you said, from CanUEven.']),
+    ...kept, ...(apps ? [`On the computer: ${many(apps, 'app')}, under Apps, with the words you asked for ${apps === 1 ? 'it' : 'them'} in.`] : []),
     ...(provider.cloud ? [] : ['LM Studio writes log files of its own, which can hold questions. CanUEven does not clear those.']), 'Say "forget everything" to clear your questions, the timer and the list.'];
 }
 
@@ -210,8 +218,8 @@ export default {
       return done(text, { do: 'tell', text });
     }
     if (asked.do === 'leave') {
-      const text = pictureHeld() ? (zh ? '点两下触摸板，会先忘掉图片。再点两下，眼镜会先问你是否退出。' : 'Double tap twice: the first forgets the picture. At the second, the glasses ask first.')
-        : zh ? '点两下触摸板，眼镜会先问你是否退出。' : 'Double tap the touchpad. The glasses ask first.';
+      const text = pictureHeld() ? (zh ? '点两下触摸板，会先忘掉图片。在首页再点两下，眼镜会先问你是否退出。' : 'A double tap forgets the picture first. After that, a double tap on the first screen leaves, and the glasses ask first.')
+        : zh ? '在首页点两下触摸板，眼镜会先问你是否退出。' : 'Double tap on the first screen. The glasses ask first.';
       return done(text, { do: 'tell', text });
     }
     const { gone, questions: more } = await heldBy(ctx, features, asked.do === 'forget' ? 'everything' : 'new'), n = questions(ctx) + more, all = asked.do === 'forget';   // asked before it is gone
@@ -222,7 +230,9 @@ export default {
     }
     const lines = [n ? (zh ? `${n} 个问题和回答已经清除。` : n === 1 ? 'Your last question and its answer are gone.' : `Your last ${n} questions and the answers are gone.`) : (zh ? '没有问题需要忘掉。' : 'There were no questions to forget.'), ...gone];
     const { disk: kept } = await heldBy(ctx, features), far = farAway(ctx.cfg), apps = ctx.apps?.() ?? 0;
-    if (kept.length || apps) lines.push(zh ? '还留在电脑上，因为你要求过：' : 'Still on the computer, because you asked for it:', ...kept, ...(apps ? [zh ? `${apps} 个应用（在 Apps 里删除）` : `${many(apps, 'app')} (delete them under Apps)`] : []));
+    const stays = inShort(kept, apps, zh);
+    if (stays.what) lines.push(zh ? `还留在电脑上：${stays.what}。在电脑上删除：${stays.at}。` : `Still on the computer: ${stays.what}. Delete ${/^1 [a-z]+$/.test(stays.what) ? 'it' : 'them'} there: ${stays.at}.`);
+    if (stays.rest.length) lines.push(zh ? '还留在电脑上：' : 'Still on the computer:', ...stays.rest);
     if (ctx.cfg.logText && n) lines.push(zh ? 'LOG_TEXT 已打开：电脑上 CanUEven 的窗口里还看得到之前的问题。' : "LOG_TEXT is on, so CanUEven's window on the computer still shows earlier questions.");
     if (far) lines.push(zh ? `已经发给 ${far} 的内容无法从这里删除。` : `What was already sent to ${far} can't be deleted from here.`);
     if (!ctx.cfg.provider.cloud) lines.push(zh ? 'LM Studio 自己的日志文件没有动。' : "LM Studio's own log files are not touched.");

@@ -8,8 +8,9 @@ const count = (n) => `${n} thing${n === 1 ? '' : 's'}`;
 export default {
   id: 'kept',
   title: 'What you asked it to keep',
-  about: 'Say "remember that I parked on level 3, row F" to the glasses. They show the words, and a tap keeps them. Later ask "where did I park?"',
-  mount(box, { get, post, say, shown }) {
+  about: 'Say "remember that I parked on level 3, row F" to the glasses. Later ask "where did I park?"',
+  open: 'Open what is kept',
+  mount(box, { get, post, say, shown, count: tellCount = () => {} }) {
     let kept = null, find = '', editing = '', draft = '', asking = '', busy = false;   // asking: the id, or 'all', whose Delete waits for a yes
 
     const tick = make('input', { type: 'checkbox', id: 'kept-on' });
@@ -28,8 +29,9 @@ export default {
     const note = make('p', { className: 'note', id: 'kept-note', hidden: true });
     const where = make('p', { className: 'help', id: 'kept-where' });
     fresh.style.cssText = 'font:inherit;color:inherit;width:100%;padding:8px 10px;border:1px solid #738079;border-radius:8px;resize:vertical';
-    list.style.marginTop = '14px'; where.style.overflowWrap = 'anywhere'; where.style.marginTop = '16px';
-    box.append(make('label', { className: 'tick', style: 'margin-top:12px' }, tick, make('span', {}, make('b', { textContent: 'Keep what I ask it to keep' }))), onHelp, safeRow, note, adder, searcher, list, none, all, where);
+    list.style.marginTop = '14px'; where.style.overflowWrap = 'anywhere';
+    box.append(make('label', { className: 'tick', style: 'margin-top:12px' }, tick, make('span', {}, make('b', { textContent: 'Keep what I ask it to keep' }))), onHelp, safeRow, note, adder, searcher, list, none, all, make('p', { className: 'help', textContent: 'The glasses show the words first, and a tap keeps them. Anyone who can use your account on this computer can read what is kept, so do not keep passwords or card numbers. No AI model is shown what is kept.' }),
+      make('details', {}, make('summary', { textContent: 'Where is it kept?' }), where));
 
     const tell = (text, bad = false) => { note.hidden = !text; note.textContent = text; note.className = bad ? 'note bad' : 'note good'; if (text) say(text); };
     /** One thing at a time; then the list as the computer has it. */
@@ -100,7 +102,8 @@ export default {
         all.replaceChildren(make('span', { textContent: `Delete ${count(items.length)} for good?` }), button('Delete everything', 'plain', async () => { find = search.value = ''; if (await act('kept-delete-all', {}, 'Everything is deleted.')) tick.focus(); }), keep);
         keep.focus();
       } else all.replaceChildren(button(`Delete everything (${items.length})`, 'plain', () => { asking = 'all'; editing = ''; draw(); }));
-      where.textContent = kept ? `It is one plain file on this computer: ${kept.file}. Anyone who can use your account here can read it, so do not keep passwords or card numbers. No AI model is shown what is kept.` : '';
+      where.textContent = kept ? `In one plain file on this computer: ${kept.file}` : '';
+      tellCount(!kept ? '' : items.length ? `${count(items.length)}${kept.on ? '' : ', switched off'}` : kept.on ? 'Nothing yet' : 'Switched off');
     }
 
     tick.addEventListener('change', () => act('kept-switch', { on: tick.checked }, tick.checked ? 'Switched on.' : 'Switched off. What was kept is still here until you delete it.'));

@@ -1,16 +1,18 @@
 // A checklist: swipe to move, tap to tick. It is kept until the page closes.
+import { listScene } from './scenes.js';
+import { canPaint } from './pick.js';
 import { cut, wrap, widthOf, inLanguage, LINE_WIDTH, LINES } from './text.js';
 
 const WORDS = {
   en: {
     list: 'List', listKeys: 'Tap: tick   Swipe: move   Double tap: close', again: 'Say "show my list" to see your list again.', noList: 'There is no list yet.\nSay "make a packing list for a weekend".',
-    allDone: 'All done!',
+    allDone: 'All done!', more: 'and {n} more',
   },
   zh: {
-    list: '清单', listKeys: '轻点：打勾   滑动：移动   点两下：关闭', again: '说“显示清单”可以再看清单。', noList: '还没有清单。\n可以说“做一个周末行李清单”。', allDone: '全部完成！',
+    list: '清单', listKeys: '轻点：打勾   滑动：移动   点两下：关闭', again: '说“显示清单”可以再看清单。', noList: '还没有清单。\n可以说“做一个周末行李清单”。', allDone: '全部完成！', more: '还有 {n} 项',
   },
   'zh-Hant': {
-    list: '清單', listKeys: '輕點：打勾   滑動：移動   點兩下：關閉', again: '說「顯示清單」可以再看清單。', noList: '還沒有清單。\n可以說「做一個週末行李清單」。', allDone: '全部完成！',
+    list: '清單', listKeys: '輕點：打勾   滑動：移動   點兩下：關閉', again: '說「顯示清單」可以再看清單。', noList: '還沒有清單。\n可以說「做一個週末行李清單」。', allDone: '全部完成！', more: '還有 {n} 項',
   },
 };
 
@@ -32,12 +34,16 @@ export default {
         const count = `  ${done}/${all}${done === all ? `  ${t.allDone}` : ''}`, head = cut(list.title || t.list, LINE_WIDTH - widthOf(count)) + count;
         // the lines around the one the wearer is on; that one in full, over two lines if it needs them
         const room = LINES - 4, from = Math.max(0, Math.min(list.at - 2, all - room));
-        return [head, ...list.items.slice(from, from + room).flatMap((item, i) => {
+        const words = [head, ...list.items.slice(from, from + room).flatMap((item, i) => {
           const here = from + i === list.at, mark = `${here ? '>' : '  '} ${item.done ? '[x]' : '[  ]'} `;
           if (!here) return [`${mark}${cut(item.text, LINE_WIDTH - 8)}`];
           const [first, second] = wrap(item.text, LINE_WIDTH - 8, 2);
           return second ? [`${mark}${first}`, `          ${second}`] : [`${mark}${first}`];
         }), list.mark || '', t.listKeys];
+        if (!canPaint()) return words;
+        const rest = all - list.at - 4;
+        return listScene({ title: done === all ? t.allDone : list.title || t.list, count: `${done}/${all}`, before: list.items[list.at - 1], chosen: list.items[list.at], after: list.items.slice(list.at + 1, list.at + 4),
+          more: rest > 0 ? t.more.replace('{n}', rest) : '', mark: list.mark, keys: t.listKeys, words });
       },
       tap() {
         const item = list.items[list.at];
@@ -47,6 +53,7 @@ export default {
         if (next !== -1) list.at = next;                                  // on to the next one that is open
       },
       untap() { before.item.done = before.done; list.at = before.at; },
+      comesBack: () => Boolean(list),
       note: () => (list ? inLanguage(WORDS, list.lang).again : ''),
       keeps: () => (list ? `${list.title || inLanguage(WORDS, list.lang).list} (${list.items.length})` : ''),
       forget() { list = null; },

@@ -1,10 +1,10 @@
 # Apps on your glasses
 
-CanUEven comes with 15 small apps, and the AI can build more. An app draws its own screens:
-a ring that empties, a tree that grows, one large number.
+CanUEven comes with 19 small apps, most of them for work and your day, and the AI can build more. An app draws
+its own screens: your week as columns, a ring that empties, one large number.
 
 - [Using an app](#using-an-app)
-- [The 15 apps that are included](#the-15-apps-that-are-included)
+- [The 19 apps that are included](#the-19-apps-that-are-included)
 - [Have your own app built](#have-your-own-app-built)
 - [Which AI should build it?](#which-ai-should-build-it)
 - [What an app can and cannot do](#what-an-app-can-and-cannot-do)
@@ -14,9 +14,9 @@ a ring that empties, a tree that grows, one large number.
 
 | To | Do this |
 | --- | --- |
-| Open one | Say "open" and its name: "open Look Up" |
+| Open one | Say "open" and its name: "open Time Plan" (打开两小时计划) |
 | See them all | Say "show my apps", swipe to one and tap |
-| Close it | Double tap |
+| Close it | Double tap. Is an answer or Help in front of it? Then the first double tap brings the app back |
 | Delete your own | Say "delete" and its name, then tap; or use **Delete** on the screen **Apps** |
 | Try it without glasses | On the computer, open **Apps** and press **Try it** |
 | Put an included one out of sight | **Put away** on the screen **Apps**. A button there brings them all back |
@@ -24,9 +24,9 @@ a ring that empties, a tree that grows, one large number.
 What a touch does is on the bottom line of each screen. If a name is not understood, use "show
 my apps".
 
-## The 15 apps that are included
+## The 19 apps that are included
 
-![All 15 included apps, one screen each. Simulated pictures with made-up names and dates](glasses-apps-all.png)
+![All 19 included apps, one screen each. Simulated pictures with made-up names and dates](glasses-apps-all.png)
 
 *Simulated pictures, painted from the apps' own drawing code. Not photographs of real glasses.*
 
@@ -34,6 +34,9 @@ my apps".
 
 | App | What it does |
 | --- | --- |
+| **Time Plan** | Say "email 20 minutes, then a walk, then write the report". Your next two hours become blocks, with the time left in each. |
+| **Work Time** | Counts how long you work on each project today, and shows it as bars. A tap starts and stops. |
+| **My Week** | The next seven days as columns. The busier the day, the higher. A tap shows what is on it. |
 | **Day Board** | Your to-dos as cards. Swipe up for now, down for later, tap for not today. Then you see only the one for now. No list connected? Say your tasks with "next" between them. |
 | **Focus Tree** | Choose 15, 25, 45 or 60 minutes. A tree grows while you work, also while the app is closed, and joins your forest of the week. |
 | **My Habits** | Up to six small habits. A tap closes today's ring and lights a star. A missed day takes nothing away. |
@@ -45,6 +48,7 @@ my apps".
 
 | App | What it does |
 | --- | --- |
+| **Speaking Time** | Who has talked how long. It knows no voices: you swipe to whoever speaks. |
 | **Next Meeting** | Your next twelve hours as a clock face, and how long until the next meeting. Say one line afterwards, and you see it before the next meeting with that name. |
 | **Meeting Pilot** | A small plane flies round a ring that shows the time left. Tick off your points with a tap, and see how long each took. |
 
@@ -65,9 +69,10 @@ my apps".
 | --- | --- |
 | **Look Up** | The planets, stars and constellations over your city tonight, and where to look. It cannot see clouds. |
 
-Next Meeting and Meeting Pilot use your calendar, Day Board and Promises your to-do list, if you
-connected one and say yes on the glasses. Next Meeting shows made-up meetings marked SAMPLE until
-then. See [connect.md](connect.md). Fourteen of the 15 never ask the AI: what you
+Next Meeting, Meeting Pilot and My Week use your calendar, Day Board and Promises your to-do list, if you
+connected one and say yes on the glasses. What the ones for work keep, and for how long, is in
+[security.md](security.md#what-the-apps-for-work-keep). Next Meeting shows made-up meetings marked SAMPLE until
+then. See [connect.md](connect.md). Eighteen of the 19 never ask the AI: what you
 say becomes text, and the app's own code does the rest. Only **Three Cards** has the AI write its
 short story. It sends the three cards and their texts, nothing you said. With a cloud service chosen for
 questions, they go there.
@@ -79,7 +84,7 @@ You can go on asking other things. After a minute or a few, or much longer with 
 a slow computer, the display says that it is ready. Tap to open it.
 
 On the computer, the screen **Apps** does the same with the keyboard: type what you want and press
-**Build it for the glasses**. It has a dozen ideas to start from and shows the first screens of
+**Build it**. It has a dozen ideas to start from and shows the first screens of
 each new app.
 
 **A good wish** says what you want to see and what a touch should do:
@@ -99,7 +104,8 @@ Before you get an app, CanUEven tries it out with made-up data and has the model
 fails. That cannot tell whether the app is pleasant or its facts are right. Check those yourself.
 
 **Some wishes cannot be met.** The glasses have no camera. An app has no internet, so no live
-weather, news or prices, and it draws about once a second. Then you are told so. Fast games
+weather, scores or prices, and it draws about once a second. A wish that needs them is refused at once, and the
+glasses say why, unless you connected something that might know. If the model is too small for an app, they say so too. Fast games
 are built as [pages on the computer](#pages-on-the-computer).
 
 ## Which AI should build it?
@@ -137,6 +143,8 @@ usually produce something broken. Without a graphics chip a build can take ten m
 - **It gets nothing unless you say yes.** To look at your calendar, it asks once, on the glasses. To
   change something, it asks every time and shows what will be sent.
 - **It hears you only after your tap**, while the display says "Listening".
+- **It can leave one line on the first screen**, such as when your focus time ends. The line goes at its
+  time, or when you say "forget everything".
 - **It can remind you** when it is closed, as long as CanUEven runs on the computer and is open on the
   phone. When CanUEven closes, the reminders are gone.
 - **It can keep things**, 64 KB at most, in a plain file on your computer. An app that may look at your
@@ -152,8 +160,8 @@ More about this is in [security.md](security.md). For developers,
 
 ## Pages on the computer
 
-Games that move, drawing, and anything that needs a keyboard are built as a page instead. Press
-**Build it as a page here**, or say "create a ping pong game". It opens on the screen Apps, not on
+Games that move, drawing, and anything that needs a keyboard are built as a page instead. Open
+**I want it on this computer instead** under the field on the screen Apps, or say "create a ping pong game". It opens on the screen Apps, not on
 the glasses.
 
 - **Change it** changes one thing at a time, **Undo the last change** takes it back, and **Ask the AI

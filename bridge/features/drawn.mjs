@@ -442,13 +442,13 @@ async function chart(asked, ctx) {
 export default {
   name: 'drawn',
   says: [
-    { group: 'languages', en: 'How do you write thank you in Chinese?', zh: '谢谢怎么写？', command: true, about: { en: 'Large, with its sound, stroke by stroke.', zh: '大字、拼音，一笔一笔写给你看。' } },
-    { group: 'sure', en: 'Compare calories of rice and bread', zh: '比较米饭和面包的热量', command: true, about: { en: 'As bars. The AI gives the numbers.', zh: '画成条形图，数字来自 AI。' } },
+    { group: 'learn', en: 'How do you write thank you in Chinese?', zh: '谢谢怎么写？', command: true, about: { en: 'Large, with its sound, stroke by stroke.', zh: '大字、拼音，一笔一笔写给你看。' } },
+    { group: 'learn', en: 'Compare calories of rice and bread', zh: '比较米饭和面包的热量', command: true, about: { en: 'As bars. The AI gives the numbers.', zh: '画成条形图，数字来自 AI。' } },
     { group: 'time', en: 'Show the clock', zh: '显示时钟', command: true, about: { en: 'The time in large digits.', zh: '大字显示时间。' } },
   ],
   match: (text, ctx) => drawnRequest(text, { workIq: Boolean(ctx?.cfg?.workIq) }),
   async run(asked, ctx) {
-    if (asked.kind === 'clock') return { reply: new Date().toLocaleTimeString(ctx.zh ? 'zh-CN' : 'en-GB', { hour: '2-digit', minute: '2-digit', timeZone: zoneName(ctx.zone) || undefined }), tool: { kind: 'clock' } };
+    if (asked.kind === 'clock') return { reply: new Date().toLocaleTimeString(ctx.zh ? 'zh-CN' : 'en-GB', { hour: '2-digit', minute: '2-digit', hour12: ctx.hour12, timeZone: zoneName(ctx.zone) || undefined }), tool: { kind: 'clock' } };
     if (asked.kind === 'spell') return { reply: `${asked.text}\n${[...asked.text].join(' ')}`, tool: { kind: 'words', title: 'Spelling', text: asked.text, say: '', heard: !ctx.typed, byAi: false, mark: '' } };
     const out = asked.kind === 'bars' ? await chart(asked, ctx) : asked.to === 'chinese' ? await chineseWord(asked, ctx) : await otherWord(asked, ctx);
     if (out.tool) ctx.keepInTalk(ctx.text, out.reply);                    // so that "and pasta?" is understood

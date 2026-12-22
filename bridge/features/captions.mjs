@@ -248,7 +248,7 @@ const REPLY = {
 };
 export default {
   name: 'captions',
-  group: 'languages',
+  group: 'people',
   says: [
     { en: 'Start captions', zh: '开始字幕', command: true, about: { en: 'Shows what people around you say, as text. Ask them first.', zh: '把周围的人说的话显示成文字。请先问他们。' } },
     { en: 'Listen along', zh: '旁听', command: true, about: { en: 'A tap then shows the last 30 seconds. Ask them first.', zh: '轻点就能看最近 30 秒说了什么。请先问他们。' } },

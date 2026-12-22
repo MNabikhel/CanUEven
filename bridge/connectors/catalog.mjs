@@ -7,7 +7,11 @@
 //   steps                  what the person does, for the ones that need more than a sign-in
 //   at(home)               for a service at home: its connector's address from the address typed
 //   from                   the page that says so
-// Looked at and left out, with the reason: docs/lanes/connect.md.
+// Looked at on 22 December 2026 and left out: Google's own connectors, Asana and Slack (each owner, or CanUEven,
+// would have to register an app), Outlook.com and Microsoft To Do (nothing for personal accounts), Dropbox and
+// Strava (named programs only), Spotify (its terms rule out this use), Garmin, Apple Reminders and Obsidian (none
+// official), Google Home (developers only), Atlassian (for work). Not clear enough: Trello, Evernote. Linear,
+// ClickUp, Cal.com and Calendly can be added by their address.
 import { typedAddress } from './web.mjs';
 
 export const CALENDARS = [

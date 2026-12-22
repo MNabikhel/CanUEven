@@ -254,7 +254,7 @@ test('"calendar" is what the owner has: their own before the sample, and of two 
   await page.shows(/Which one may My App look at\?\n[^]*> Home\n {2}Chess club/); assert.doesNotMatch(page.text(), /Example/);
   await page.touch('tap', 200); assert.match(page.text(), /Which one/);                          // too soon
   await page.touch('down'); assert.match(page.text(), /> Chess club/);
-  await page.touch('tap'); await page.shows(/wants to look at\n+Chess club/); await page.touch('tap'); await page.shows(/read/);
+  await page.touch('tap'); await page.shows(/wants to look at your calendar\.\n+It is called: Chess club\./); await page.touch('tap'); await page.shows(/read/);
   assert.equal(connectors.calls[0].id, 'club'); assert.doesNotMatch(page.text(), /Sample/);
   runner.close(page.view.id);
   await (await opened(code, { connectors, uses, dir, id })).page.shows(/read/);                   // neither asked again
@@ -393,7 +393,7 @@ test('a picture says "Sample", and a question before a change is never a picture
   const { page } = await opened(`app({ async start(g) { g.show('wait'); await g.use('todos', 'todos'); g.draw({ shapes: [{ circle: [1, 2, 3] }], bottom: 'Tap: tick', words: 'Two to-dos' }); }, async tap(g) { await g.use('todos', 'finish_todo', { id: 't1' }).catch(() => {}); } });`, { connectors, uses });
   await page.shows(/wants to look/); assert.equal(page.view.picture, undefined); await page.touch('tap'); await page.shows(/Two to-dos/);
   assert.equal(page.view.picture.bottom, 'Sample   Tap: tick'); assert.match(page.view.picture.words, /^Sample\. Two/);
-  await page.touch('tap'); await page.shows(/wants to change/); assert.equal(page.view.picture, undefined);
+  await page.touch('tap'); await page.shows(/tick this off in your to-do list/); assert.equal(page.view.picture, undefined);
 });
 
 test('a painted text never begins a line with a Chinese full stop or comma, nor ends one with an opening bracket', () => {
@@ -546,13 +546,20 @@ test('the three example apps pass a trial run', async () => {
   }
 });
 
+test('through the real box: a line for the first screen stays after the app is closed, until its time or "forget everything"', async () => {
+  const { runner, page, id } = await opened(`app({ start(g) { g.home('until ' + g.time(g.now() + 3600000), g.now() + 3600000); g.show('tree ' + g.time(g.now())); }, tap(g) { g.home('half done'); g.close(); }, up(g) { g.home(null); g.show('none'); } });`);
+  await page.shows(/tree \d+:\d\d/); assert.match((await runner.home()).text, /^until \d+:\d\d/); assert.equal((await runner.home()).app, id);
+  await page.touch('up'); await page.shows(/none/); assert.equal(await runner.home(), null, 'the app takes it away again');
+  await page.touch('tap'); await until(async () => (await runner.home())?.text === 'half done');
+  runner.forgetReminders(); assert.equal(await runner.home(), null);
+});
 test('a trial run names what is wrong, for the model that repairs it', async () => {
   const run = (code, more) => tryApp({ code, ...more });
   assert.match((await run('app({ start(g) { } });')).error, /shows nothing/);
   assert.match((await run('let a = 1;')).error, /never calls app/);
   assert.match((await run('app({ start(g) { for (;;); } });')).error, /loop/);
   assert.match((await run(`app({ async start(g) { g.show('x'); await g.use('mail', 'send'); } });`)).error, /about\.json does not name/);
-  const w = await run(`app({ start(g) { g.show({ body: ['😀 hi'], bottom: 'Tap: this line is far too long to fit on the display' }); } });`);
+  const w = await run(`app({ start(g) { g.show({ body: ['😀 hi'], bottom: 'Tap: this line is far too long to fit on the display of the glasses, which is not that wide' }); } });`);
   assert.equal(w.ok, true); assert.equal(w.warnings.length, 2);
   const t = Date.now(); const long = await run(`app({ start(g) { this.at = g.now(); g.show('0'); }, tick(g) { g.show(String(Math.round((g.now() - this.at) / 1000))); } });`, { steps: [{ wait: 300000 }] });
   assert.match(long.screens.at(-1).lines.join(' '), /300/); assert.ok(Date.now() - t < 10000);
@@ -730,11 +737,25 @@ test('on the phone: open, touch, speak, answer a question, close', async () => {
   p.tools.take({ kind: 'app', do: 'run', ...await runner.open(id, { lang: 'en', ctx }) }); const open = runner.openNow().length;
   p.tools.close(); assert.equal(p.shown, 'HOME'); await until(() => runner.openNow().length === open - 1);
 });
-test('on the phone: another screen switches the microphone off and closes the app; no microphone is said', async () => {
+test('adding a to-do is asked in one sentence, with the words and the day', async () => {
+  const connectors = standInConnectors(), uses = [{ connector: 'todos', tools: ['add_todo'] }];
+  const { page } = await opened(`app({ start(g) { g.show('here'); }, async tap(g) { await g.use('todos', 'add_todo', { text: 'Buy tea', due: '2099-12-25' }).catch(() => {}); g.show('over'); } });`, { connectors, uses });
+  await page.shows(/here/); await page.touch('tap'); await page.shows(/wants to use/); await page.touch('tap');
+  await page.shows(/add this to your to-do list \([^]*\)\?\n+Buy tea\n+Due: Friday,? 25 December 2099/); await page.touch('no'); await page.shows(/over/);
+});
+test('how to leave a drawn app is said until the wearer has done it twice', () => {
+  let known = false, picture; const done = [], view = { id: 's', n: 1, lines: ['x'], picture: { shapes: [], bottom: 'Tap: more', words: 'x' } };
+  const tools = makeTools({ draw: (t, full, p) => { picture = p; }, get: async () => ({}), post: async () => ({}), closing: { known: () => known, done: () => { done.push(1); } } });
+  const run = () => tools.take({ kind: 'app', do: 'run', app: { id: 'a', name: 'A' }, view: structuredClone(view) });
+  run(); assert.match(picture.bottom, /^Tap: more {3,}Double tap: close$/); tools.close(); assert.equal(done.length, 1);
+  known = true; run(); assert.equal(picture.bottom, 'Tap: more'); tools.close();
+});
+test('on the phone: another screen switches the microphone off, and the app is back after it; no microphone is said', async () => {
   const { runner, ctx, id } = await opened(`app({ start(g) { g.show('hi'); }, async tap(g) { g.show('heard ' + await g.listen('Say it')); } });`);
   const p = phone(runner, ctx); p.tools.take({ kind: 'app', do: 'run', ...await runner.open(id, { lang: 'en', ctx }) });
   p.tools.tap(); await until(() => p.mic); const before = runner.openNow().length;
-  p.tools.away(); assert.equal(p.mic, null); await until(() => runner.openNow().length === before - 1);
+  p.tools.away(); assert.equal(p.mic, null); assert.equal(p.tools.waiting, true); assert.equal(runner.openNow().length, before);
+  assert.equal(p.tools.goBack(), true); await p.shows(/heard/); assert.equal(p.mic, null, 'and it stays off'); p.tools.close(); await until(() => runner.openNow().length === before - 1);
   const q = phone(runner, ctx, { mic: false }); q.tools.take({ kind: 'app', do: 'run', ...await runner.open(id, { lang: 'en', ctx }) });
   q.tools.tap(); await q.shows(/microphone did not start/);
 });
@@ -756,11 +777,18 @@ test('on the phone: the list, a reminder over an app, and deleting', async () =>
   p.tools.tick(); p.wait(70000); p.tools.tick(); await p.shows(/Tea is ready/); p.wait(1000); p.tools.tap(); await p.shows(/hi/);
   p.tools.take({ kind: 'app', do: 'ready', app: { id, name: 'My App', about: 'two' } }); assert.match(p.shown, /"My App" is ready/); p.wait(1000); p.tools.tap(); await p.shows(/hi/);
 });
+test('the list on the glasses: the ones for fun have a heading of their own', async () => {
+  const { runner, ctx } = await opened("app({ start(g) { g.show('hi'); } });"), p = phone(runner, ctx);
+  for (const [lang, work, fun] of [['en', /^Your apps/, /^With friends, and for fun/], ['zh', /^你的应用/, /^和朋友一起玩/], ['zh-Hant', /^你的應用/, /^和朋友一起玩/]]) {
+    p.tools.take({ kind: 'app', do: 'list', lang, apps: [{ id: 'two-hour-plan', name: 'Time Plan', about: 'one' }, { id: 'score', name: 'Score', about: 'two', fun: true }] });
+    assert.match(p.shown, work); p.tools.down(); assert.match(p.shown, fun); assert.match(p.shown, /> Score/);
+  }
+});
 test('"only over an encrypted connection" holds for what an app kept: not shown on plain Wi-Fi, also not in a reminder', async () => {
   const stand = standInConnectors(); let only = false;
   const connectors = { ...stand, list: stand.list, mayShow({ encrypted }) { if (only && !encrypted) throw Object.assign(new Error('only encrypted'), { code: 'not-encrypted' }); } };
   const uses = [{ connector: 'example', tools: ['events'] }];
-  const code = `app({ async start(g) { const had = g.load('d'); if (had) { g.show('kept ' + had); return; } g.show('wait'); const d = (await g.use('example', 'events')).events[0].title; g.save('d', d); g.remind(g.now() + 60000, d); g.show(d); }, tap(g) { g.show('tap ' + g.load('d')); } });`;
+  const code = `app({ async start(g) { const had = g.load('d'); if (had) { g.show('kept ' + had); return; } g.show('wait'); const d = (await g.use('example', 'events')).events[0].title; g.save('d', d); g.remind(g.now() + 60000, d); g.home(d); g.show(d); }, tap(g) { g.show('tap ' + g.load('d')); } });`;
   const { page, runner, ctx, id } = await opened(code, { connectors, uses });
   await page.shows(/wants to look/); await page.touch('tap'); await page.shows(/Coffee with Priya/);
   only = true; await page.look(); assert.match(page.text(), /Coffee/, 'an encrypted one goes on');
@@ -768,6 +796,7 @@ test('"only over an encrypted connection" holds for what an app kept: not shown 
   const sealed = () => { assert.match(page.text(), /only over an encrypted/); assert.doesNotMatch(JSON.stringify(page.view), /Coffee/); assert.ok(page.view.lines.length <= LINES); };
   await page.look(); sealed(); await page.touch('tap'); sealed();
   for (const lang of ['en', 'zh']) { const { view } = await runner.open(id, { lang, ctx }); assert.doesNotMatch(view.lines.join(), /Coffee/); assert.match(view.lines.join(' '), lang === 'en' ? /From anywhere/ : /加密/); assert.ok(view.lines.every((l) => widthOf(l) <= LINE_WIDTH)); }
+  assert.equal(await runner.home(ctx), null, 'nor on the first screen'); assert.match((await runner.home({ ...ctx, encrypted: true })).text, /Coffee/);
   const due = runner.reminders()[0]; assert.doesNotMatch((await runner.due(due.id, ctx)).text, /Coffee/);
   assert.match((await runner.due(due.id, { ...ctx, encrypted: true })).text, /Coffee/);
   ctx.encrypted = true; await page.shows(/kept Coffee/);                         // back on an encrypted one: it opens again

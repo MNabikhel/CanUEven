@@ -1,13 +1,13 @@
 // Draws a picture made of plain shapes: what an app for the glasses hands to g.draw, on a canvas of
 // 576 x 288. It runs in the page on the phone, on "Try it" and in the checks, always the same way.
-// The shapes are described in docs/lanes/APPS.md, "Drawn screens" (for apps: glassapps/api.md).
+// The shapes are described in glassapps/api.md, "A drawn screen".
 //
 // Nothing in a picture is code: it is a list of objects with numbers and words. What is not known, not
 // a number or far too much is left out, so a picture from an app can never stop the page.
 
 export const WIDTH = 576, HEIGHT = 288;
 export const MOST_SHAPES = 600, MOST_POINTS = 4000, MOST_DEEP = 6;
-const FONT = '"Noto Sans", "Segoe UI", system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif';
+export const FONT = '"Noto Sans", "Segoe UI", system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif';
 
 const num = (v, otherwise = 0, low = -5000, high = 5000) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(high, Math.max(low, v)) : otherwise);
 const nums = (v) => (Array.isArray(v) ? v.map((x) => num(x)) : []);
@@ -31,6 +31,7 @@ const ICONS = {
   music: 'M9 17.500V5.500l10-2v12M9 17.500a2.500 2.500 0 1 1-5 0a2.500 2.500 0 0 1 5 0ZM19 15.500a2.500 2.500 0 1 1-5 0a2.500 2.500 0 0 1 5 0Z',
   cup: 'M5 8h11v6a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5ZM16 9.500h2a2.200 2.200 0 0 1 0 4.500h-2M8 3v2.500M12 3v2.500', gift: 'M4 9h16v4H4ZM5.500 13v7.500h13V13M12 9v11.500M12 9C8 9 7 4 9.500 4S12 9 12 9ZM12 9c4 0 5-5 2.500-5S12 9 12 9Z',
   home: 'M4 11.500L12 4l8 7.500M6 10v10h12V10M10 20v-5.500h4V20', flag: 'M6 21V4M6 5h12l-3 4l3 4H6', play: 'M7 4.500v15l12.500-7.500Z', pause: 'M8 5v14M16 5v14',
+  mic: 'M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3ZM6 11a6 6 0 0 0 12 0M12 17v4M9 21h6', list: 'M9 6h12M9 12h12M9 18h12M4 6h.500M4 12h.500M4 18h.500', pencil: 'M4 20l1-4.500L16.500 4l3.500 3.500L8.500 19ZM14 6.500l3.500 3.500', lock: 'M6 11h12v9.500H6ZM8.500 11V7.500a3.500 3.500 0 0 1 7 0V11',
   left: 'M14.500 5L7.500 12l7 7', right: 'M9.500 5l7 7l-7 7', up: 'M5 14.500L12 7.500l7 7', down: 'M5 9.500l7 7l7-7',
 };
 export const ICON_NAMES = Object.keys(ICONS);

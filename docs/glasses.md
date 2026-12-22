@@ -23,8 +23,16 @@ notes: [connect.md](connect.md).
 | Hold | Listens for as long as you hold; let go to send. In a practice, a decision and the interpreter, holding speaks there. |
 | Swipe down | The next page of an answer, or the next thing in a tool. On the last page of an answer: tell me more. |
 | Swipe up | The page before. When something else covers your last answer: back to that answer. |
-| Double tap | Closes what is open. With nothing open, it leaves CanUEven; the glasses ask first. A recording under way is not answered. |
-| Tap, then hold | Even's own menu, with **Shorter**, **Explain simply**, **In Mandarin**, **That's not what I said**, **New conversation** and **Help**. |
+| Double tap | One step back. It cancels a recording or an answer, goes from a sentence in Help back to its group, and closes a tool or an app. Only from the first screen does it leave CanUEven; the glasses ask first. |
+| Tap, then hold | Even's own menu. What is in it depends on what is open. In an app: close it, or see your apps. On an answer: **Shorter**, **Explain simply**, **In Mandarin**, **That's not what I said**, **New conversation** and **Help**. |
+
+**Ask "What can you do?"** and Help shows up to seven groups. Swipe to one and tap. A tap on a sentence
+asks it, or explains it if you have to put in words of your own. What is switched off or not
+connected is left out.
+
+The first screen, listening, lists, steps, a quiz, Help and your apps are drawn as pictures. Where the
+glasses take no pictures, the same comes in words. Times are written the way your phone writes them,
+with 12 or 24 hours.
 
 The microphone stops by itself after 30 seconds. A talk, captions and listening along
 run longer, only after a tap, and the display says so all the while. Taking the glasses off
@@ -118,6 +126,9 @@ in your own words. A decision is seven short questions and your own answers, for
 with no advice. Cards are kept only if you choose **Keep these cards**; "practise my cards"
 then brings each one back on the day it is due.
 
+**A quiz** starts with its first question as soon as that one is written. The others are written while
+you answer, and no longer when you close it. With a cloud service they come all at once.
+
 **Sums.** Answers end with "(worked out)". Cups and gallons are American ones unless it says
 otherwise. It knows no exchange rates.
 
@@ -141,9 +152,9 @@ It is on the computer only. The phone cannot open it.
 
 | Part | What it is for |
 | --- | --- |
+| My papers | Add papers and try a question |
 | What you asked it to keep | Switch it on, search, change and delete |
-| My words | Names and words the glasses should hear correctly. Helps most in English and with **Hears better** |
 | Talks | Points or a script for speaking without notes |
 | Send to glasses | Paste any text; it opens on the glasses as pages. It is not saved |
 | My flash cards | See, write and delete cards |
-| My papers | Add papers and try a question |
+| My words | Names and words the glasses should hear correctly. Helps most in English and with **Hears better** |

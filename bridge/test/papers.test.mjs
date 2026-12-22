@@ -501,14 +501,14 @@ const toolFor = (question, more = {}) => ({ kind: 'papers', lang: 'en', question
 test('glasses: the sentence first, the plain line when it is written, then more with a swipe', async () => {
   const g = glasses(async () => ({ plain: 'Two months for you, three for the company.' }));
   g.tools.take(toolFor('how long is the notice period'));
-  assert.match(g.screen, /^Job contract\.md {2}1\/\d\n“After that the notice period is two months/); assert.match(g.screen, /AI: \.\.\./);
+  assert.match(g.screen, /^Job contract\.md {2}1\/\d\n(?:Q: .*\n)?“After that the notice period is two months/); assert.match(g.screen, /AI: \.\.\./);
   await sleep(5);
   assert.match(g.screen, /AI: Two months for you/); assert.equal(g.posts.length, 1);
   g.tools.down(); assert.match(g.screen, /More of it:\nEnding the contract\nThe first two months/);
   for (let i = 0; i < 9; i++) g.tools.down();
   assert.match(g.drawn.join('\n'), /Rental agreement\.pdf/); assert.equal(g.posts.length, 2, 'the second place gets a line of its own, once');
   for (let i = 0; i < 19; i++) g.tools.up();
-  assert.match(g.screen, /1\/\d\n“After that/);
+  assert.match(g.screen, /1\/\d\n(?:Q: .*\n)?“After that/);
   assert.equal(g.tools.tap(), false, 'a tap asks a question'); g.tools.away(); assert.equal(g.tools.open, '');
 });
 test('glasses: under a long sentence the plain line stands on the first screen, and the sentence does not move when it comes', async () => {

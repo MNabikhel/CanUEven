@@ -3,14 +3,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SAYINGS, sayingsLanguage } from '../glasses/sayings.js';
+import { SAYINGS, GROUPS, sayingsFor, sayingsOff, sayingsLanguage } from '../glasses/sayings.js';
 import { mostlyChinese } from '../glasses/keyboard.js';
 import { makeTools } from '../glasses/index.js';
 import { makeLook } from '../panel/look.js';
 import { featureFor } from '../features/index.mjs';
 import { appRequest } from '../apps.mjs';
+import { convert } from './make-traditional.mjs';
 
 const at = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (file) => fs.readFileSync(path.join(at, file), 'utf8');
@@ -74,19 +76,35 @@ test('the pages bring no colours of their own outside the two lists, so nothing 
 });
 
 test('every example of what to say does what it is listed under, in every language', async () => {
+  const folder = path.join(os.tmpdir(), `canueven-examples-${process.pid}`), appsFolder = path.join(folder, 'apps');
+  fs.mkdirSync(folder, { recursive: true });
+  fs.writeFileSync(path.join(folder, 'remembered.json'), JSON.stringify({ on: true, items: ['I parked on level 3', '我把车停在三楼'].map((text, i) => ({ id: `${i}0000000`, text, at: Date.now() })) }));
   for (const s of SAYINGS) {
     for (const lang of ['en', 'zh', 'zh-Hant']) {
       const words = s.words[lang];
       assert.ok(words?.title && typeof words.about === 'string' && words.say.length, `${s.id}: words in ${lang}`);
       for (const text of words.say) {
         assert.equal(Boolean(appRequest(text)), s.by === 'apps', `${text}: an app`);
-        const got = await featureFor(text, { text, zh: lang !== 'en', lang, typed: true, cfg: { workIq: s.needs === 'workiq' } });
+        const got = await featureFor(text, { text, zh: lang !== 'en', lang, typed: true, folder, appsFolder, script: (t) => (lang === 'zh-Hant' ? convert(t) : t), cfg: { workIq: s.needs === 'workiq' } });
         assert.equal(got?.feature.name ?? '', s.by === 'apps' ? '' : s.by, `${text}: which feature takes it`);
         if (s.by === 'basics') assert.equal(got.asked.kind, s.id, `${text}: which tool`);
       }
     }
   }
+  fs.rmSync(folder, { recursive: true, force: true });
   assert.equal(new Set(SAYINGS.map((s) => s.id)).size, SAYINGS.length);
+  // one list for all three places, in groups, with an app to build and one to open near the top
+  const at = SAYINGS.map((s) => GROUPS.findIndex((g) => g.id === s.group));
+  assert.deepEqual(at, at.toSorted((a, b) => a - b)); assert.equal(new Set(at).size, GROUPS.length); assert.ok(!at.includes(-1));
+  for (const id of ['apps', 'open', 'captions', 'practice', 'cards', 'kept', 'papers', 'sums', 'picture', 'todos']) assert.ok(SAYINGS.some((s) => s.id === id), id);
+  assert.deepEqual(SAYINGS.slice(0, 4).map((s) => s.id), ['open', 'apps', 'calendar', 'todos'], 'the best first');
+  // nothing is shown for what is switched off or not connected, only the way to set it up
+  const ids = (list) => list.map((s) => s.id), off = { off: ['kept', 'todos'], workIq: { on: false } };
+  assert.ok(!ids(sayingsFor(off)).includes('todos') && ids(sayingsFor(off)).includes('calendar')); assert.deepEqual(ids(sayingsOff(off)), ['todos', 'kept']);
+  const work = { off: ['calendar', 'todos'], workIq: { on: true } }; assert.ok(ids(sayingsFor(work)).includes('workiq') && !ids(sayingsFor(work)).includes('calendar')); assert.deepEqual(sayingsOff(work), []);
+  for (const g of GROUPS) for (const lang of ['en', 'zh', 'zh-Hant']) assert.equal(g.words[lang].length, 2, g.id);
+  // an app costs minutes and perhaps money: on the phone its example is filled in, not sent
+  assert.match(read('glasses/look.js'), /s\.by === 'apps'\) \{ \$\('q'\)\.focus\(\); return; \}/);
 });
 
 test('the examples are in a language the computer listens for, and in the reader\'s own when it is one of them', () => {
@@ -99,7 +117,8 @@ test('the examples are in a language the computer listens for, and in the reader
   assert.equal(sayingsLanguage(undefined, undefined), 'en');
   // the characters chosen in Settings count for more than the browser's
   assert.equal(sayingsLanguage(['zh'], ['en-US'], 'traditional'), 'zh-Hant');
-  assert.equal(sayingsLanguage(['en', 'zh'], ['zh-TW'], 'simplified'), 'zh');
+  // Simplified is only what Settings starts with: a page in Traditional characters keeps its examples in them
+  assert.equal(sayingsLanguage(['en', 'zh'], ['zh-TW'], 'simplified'), 'zh-Hant'); assert.equal(sayingsLanguage(['en', 'zh'], ['zh-CN'], 'traditional'), 'zh-Hant');
   assert.equal(sayingsLanguage(['en', 'zh'], ['en-US'], 'traditional'), 'en');
   assert.match(read('server.mjs'), /stt: \{[^}]*\bchinese\b/, 'the pages are told which characters were chosen');
 });

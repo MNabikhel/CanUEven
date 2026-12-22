@@ -7,9 +7,9 @@ const TYPES = '.pdf,.docx,.txt,.md,.markdown,.text,.doc';
 export default {
   id: 'papers',
   title: 'My papers',
-  about: 'Add your lease, a contract, house rules or a manual. Then ask the glasses: “In my papers, how long is the notice period?” '
-    + 'They show the sentence that fits best, word for word, with the name of the paper.',
-  mount(box, { get, post, say, shown }) {
+  about: 'Add your lease, a contract or a manual. Then ask the glasses: “In my papers, how long is the notice period?”',
+  open: 'Add a paper',
+  mount(box, { get, post, say, shown, count = () => {} }) {
     let list = [], naming = '', asking = '', most = 30 * 1024 * 1024, openId = '', busy = false;
     const status = el('p', { className: 'note', role: 'status' }), line = (text, kind) => el('div', { textContent: text, className: `note ${kind}` });
     status.className = '';
@@ -183,11 +183,11 @@ export default {
     const drop1 = (p) => gone(`“${p.name}” is deleted.`, () => post('papers-delete', { id: p.id }));
     const clear = () => gone('All papers are deleted.', () => post('papers-clear'));
     async function load() {
-      try { const r = await get('papers'); list = r.papers; plain = r.plain; most = r.most; draw(); } catch (e) { note(e.message, 'bad'); }
+      try { const r = await get('papers'); list = r.papers; count(list.length ? `${list.length} ${list.length === 1 ? 'paper' : 'papers'}` : 'None yet'); plain = r.plain; most = r.most; draw(); } catch (e) { note(e.message, 'bad'); }
     }
 
     box.append(drop, form, status, tryBox, here,
-      el('p', { className: 'help', textContent: 'Only the text is kept, in CanUEven’s folder on this computer, until you delete it here. Your papers are never sent to a cloud service. What the glasses show travels to your phone like any other answer.' }));
+      el('p', { className: 'help', textContent: 'The glasses show the sentence that fits best, word for word, with the name of the paper. Only the text is kept, in CanUEven’s folder on this computer, until you delete it here. Your papers are never sent to a cloud service. What the glasses show travels to your phone like any other answer.' }));
     box.lastChild.style.marginTop = '18px';
     shown(load);
   },

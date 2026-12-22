@@ -52,7 +52,7 @@ const say = (s, o) => s.replace(/\{(\w)\}/g, (_, x) => o[x]);
 const dayOf = (t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 /** The beginning of the day `by` days later. By the calendar, because a day can have 23 or 25 hours. */
 const midnight = (t, by = 0) => { const d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + by).getTime(); };
-const clock = (t) => { const d = new Date(t); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
+let clock = String;                                                         // g.time, the way the phone writes it
 const weekday = (t) => new Date(t).toLocaleDateString(lang === 'zh' ? 'zh-CN' : lang === 'zh-Hant' ? 'zh-TW' : 'en-GB', { weekday: lang === 'en' ? 'short' : 'long' });
 /** "13:00", "yesterday 20:00", "Fri 20:00" */
 const moment = (t, now) => { const d = dayOf(t); return d === dayOf(now) ? clock(t) : `${d === dayOf(midnight(now, -1)) ? w.yesterday : weekday(t)} ${clock(t)}`; };
@@ -296,6 +296,7 @@ function swipe(g, by) {
 }
 app({
   start(g) {
+    clock = (t) => g.time(t);
     lang = g.lang; w = { en: EN, zh: ZH, 'zh-Hant': HANT }[lang] ?? EN;
     k = g.load('work', null) ?? { projects: [], sel: '', since: 0, seen: 0, stopped: 0, days: {}, next: 0 };
     const now = look(g); tidyUp(now); if (k.next) keep(g);

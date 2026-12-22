@@ -11,7 +11,7 @@ import basics, { toolRequest, readQuiz, enough } from '../features/basics.mjs';
 import { featureFor } from '../features/index.mjs';
 import { makeTools } from '../glasses/index.js';
 import { reasons } from '../glasses/decide.js';
-import { LINES, LINE_WIDTH } from '../glasses/text.js';
+import { LINES, pixelsOf } from '../glasses/text.js';
 
 const about = (s) => practiceRequest(s)?.about ?? null;
 test('practice: a talk with somebody is recognised, as people say it', () => {
@@ -237,7 +237,7 @@ function setUp(replies = {}, more = {}) {
   const got = { drawn: [], home: 0, posts: [], t: 1e6, mic: false, sound: null };
   got.tools = makeTools({ draw: (s) => got.drawn.push(s), home: () => { got.home++; }, now: () => got.t,
     hear: async (fn) => { got.mic = true; got.sound = fn; return true; }, deaf: () => { got.mic = false; got.sound = null; },
-    post: async (name, body) => { got.posts.push([name, body]); const r = replies[name]; const v = typeof r === 'function' ? await r(body) : r; if (v instanceof Error) throw v; return v; }, ...more });
+    post: async (name, body, signal) => { got.posts.push([name, body]); const r = replies[name]; const v = typeof r === 'function' ? await r(body, signal) : r; if (v instanceof Error) throw v; return v; }, ...more });
   got.say = async () => { got.tools.tap(); await settle(); got.sound?.(new Uint8Array(3200)); got.tools.tap(); await settle(); await settle(); };
   Object.defineProperty(got, 'screen', { get: () => got.drawn.at(-1) });
   return got;
@@ -371,6 +371,40 @@ test('cards: a kept set tells the computer about the first answer to each card, 
   g.tools.tap(); g.tools.down(); await settle(); for (let i = 0; i < 2; i++) { g.tools.tap(); g.tools.up(); await settle(); }
   assert.deepEqual(g.posts.map(([, b]) => [b.front, b.knew]), [['gato', false], ['gato', false], ['perro', true]], 'what did not arrive is sent again with the next');
 });
+test('quiz: a question or closing it calls off the questions still being written, so nobody waits for them; they go on when the quiz is back', async () => {
+  const signals = [], sent = [], q = (n) => ({ ask: `N${n}?`, choices: ['a', 'b'], right: 0 }), quiz = () => ({ kind: 'quiz', title: 'T', about: 'T', questions: [q(1)], of: 3, lang: 'en' });
+  let text = '';
+  const tools = makeTools({ draw: (t) => { text = t; }, post: (name, body, signal) => new Promise((done, lost) => { signals.push(signal); sent.push(done); signal?.addEventListener('abort', () => lost(new Error('Stopped.'))); }) });
+  tools.take(quiz()); assert.equal(signals.length, 1); assert.equal(signals[0].aborted, false);
+  tools.away(); await settle(); assert.equal(signals[0].aborted, true); assert.equal(tools.goBack(), true); assert.match(text, /Question 1\/3/, 'no question is lost');
+  assert.equal(signals.length, 2, 'asked for again'); sent[1]({ questions: [q(2), q(3)] }); await settle(); tools.tap(); tools.tap(); assert.match(text, /Question 2\/3\nN2\?/);
+  tools.take(quiz()); tools.close(); assert.equal(signals[2].aborted, true);
+});
+test('quiz: the first question is there as soon as it is written and checked, the others come while it is answered', async () => {
+  const wants = [], ask = async (more) => { const ctx = { ...context([RIGHT_FIRST.slice(0, RIGHT_FIRST.indexOf('Q2')), 'Mars']), ...more }, write = ctx.write; ctx.write = (p) => { wants.push(p); return write(p); }; return (await basics.run({ kind: 'quiz', do: 'make', topic: 'planets' }, ctx)).tool; };
+  const tool = await ask({ tools: true });
+  assert.equal(tool.questions.length, 1); assert.equal(tool.of, 5);
+  assert.equal(wants[0].enough(RIGHT_FIRST.slice(0, RIGHT_FIRST.indexOf('Q2'))), true, 'the model stops after one'); assert.equal((await ask({})).of, undefined, 'a screen without the tools gets all of it at once');
+  let send; const q = (n) => ({ ask: `N${n}?`, choices: ['a', 'b'], right: 0 }), late = () => new Promise((r) => { send = r; }), g = setUp({ 'quiz-more': late });
+  g.tools.take({ kind: 'quiz', title: 'T', about: 'T', questions: [q(1)], of: 5, lang: 'en' });
+  assert.match(g.screen, /Question 1\/5\nN1\?/); assert.deepEqual([g.posts[0][1].most, g.posts[0][1].not], [4, ['N1?']]);
+  g.tools.tap(); g.tools.tap(); assert.match(g.screen, /Writing your quiz: 2 of 5/); g.tools.tap(); assert.match(g.screen, /Writing your quiz: 2 of 5/);
+  send({ questions: [q(2), q(3)] }); await settle(); assert.match(g.screen, /Question 2\/3\nN2\?/, 'as many as came');
+  const lost = setUp({ 'quiz-more': new Error('gone') }); lost.tools.take({ kind: 'quiz', title: 'T', about: 'T', questions: [q(1)], of: 5, lang: 'en' });
+  await settle(); lost.tools.tap(); lost.tools.tap(); assert.match(lost.screen, /Your score: 1\/1/, 'nothing more came: it ends with what there was');
+});
+test('quiz: the other questions are asked for with the mark the quiz came with; when the settings were changed it says so and is let go', async () => {
+  const q = (n) => ({ ask: `N${n}?`, choices: ['a', 'b'], right: 0 }), tool = { kind: 'quiz', title: 'T', about: 'T', questions: [q(1)], of: 5, lang: 'en', since: 'mark-1' };
+  const g = setUp({ 'quiz-more': { over: 'The settings were changed.' } }); g.tools.take(tool);
+  assert.equal(g.posts[0][1].since, 'mark-1'); await settle();
+  assert.match(g.screen, /The settings were changed\./); assert.ok(!g.tools.open, 'the quiz is gone'); g.tools.tick(); assert.equal(g.posts.length, 1, 'and nothing is asked for again');
+  // the new ones at the end carry it as well
+  const more = setUp({ 'quiz-more': { questions: [q(2)] } }); more.tools.take({ ...tool, of: undefined }); more.tools.tap(); more.tools.tap(); more.tools.tap(); await settle();
+  assert.equal(more.posts[0][1].since, 'mark-1'); assert.match(more.screen, /N2\?/);
+  // closed while they are being written: the request is called off
+  let stopped = false; const held = setUp({ 'quiz-more': (body, signal) => new Promise((_, no) => { signal?.addEventListener('abort', () => { stopped = true; no(new Error('off')); }); }) });
+  held.tools.take(tool); held.tools.close(); await settle(); assert.ok(stopped);
+});
 test('quiz: at the end the missed ones again, or five new ones', async () => {
   const q = (ask) => ({ ask, choices: ['a', 'b'], right: 0 }), g = setUp({ 'quiz-more': { questions: [q('New?')] } });
   g.tools.take({ kind: 'quiz', title: 'T', about: 'T', questions: [q('One?'), q('Two?')], lang: 'en' });
@@ -383,7 +417,6 @@ test('quiz: at the end the missed ones again, or five new ones', async () => {
 
 test('every screen fits on the display, in each language, with the longest words the computer sends', async () => {
   const long = 'a very long line that goes on and on and on '.repeat(5).slice(0, 200), zh = '很长的一行字一直写下去写到电脑把它截断为止所以这里已经很长很长了'.repeat(3).slice(0, 90);
-  const wide = /[\u2e80-\ua4cf\uff00-\uff60]/, widthOf = (s) => [...s].reduce((n, ch) => n + (wide.test(ch) ? 2 : 1), 0);
   for (const lang of ['en', 'zh', 'zh-Hant']) for (const text of [long, zh, 'x'.repeat(200)]) for (const fails of [false, true]) {
     const mark = '(not from Work IQ)', bad = new Error(text), g = setUp({ 'practice-hear': fails ? bad : { heard: text }, 'practice-reply': fails ? bad : { reply: text }, 'practice-end': fails ? bad : { good: text.slice(0, 60), line: text, better: text.slice(0, 120), say: text }, 'cards-keep': fails ? bad : { id: 'x' }, 'quiz-more': bad });
     const scene = { ...SCENE, who: text.slice(0, 40), opener: text, cloud: text.slice(0, 80), mark, lang };
@@ -397,7 +430,7 @@ test('every screen fits on the display, in each language, with the longest words
     for (const s of g.drawn) {
       const lines = s.split('\n');
       assert.ok(lines.length <= LINES, `${lines.length} lines:\n${s}`);
-      for (const l of lines) assert.ok(widthOf(l) <= LINE_WIDTH + 4, `${widthOf(l)} wide: ${l}`);
+      for (const l of lines) assert.ok(pixelsOf(l) <= 560, `${pixelsOf(l)} wide: ${l}`);
       assert.ok(Buffer.byteLength(s) <= 999, s);
     }
   }

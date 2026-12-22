@@ -74,6 +74,16 @@ export function startLmStudio(llmUrl, { waitMs = 90000 } = {}) {
 }
 /** Whether LM Studio is being asked to start the server at llmUrl right now. */
 export const lmStudioStarting = (llmUrl) => starting?.llmUrl === llmUrl;
+/** Is LM Studio on this computer? Looked for where it puts itself, without starting anything: false only when it is
+ *  in none of the usual places, so that a person is not sent to a button that cannot work. system: what Windows, macOS
+ *  or Linux says about itself, no settings of CanUEven. */
+export function lmStudioHere({ home = os.homedir(), system = process.env, platform = process.platform, there = fs.existsSync } = {}) {
+  const exe = platform === 'win32' ? 'lms.exe' : 'lms', join = platform === 'win32' ? path.win32.join : path.posix.join;
+  const usual = { darwin: ['/Applications/LM Studio.app', join(home, 'Applications', 'LM Studio.app')],
+    win32: [system.LOCALAPPDATA && join(system.LOCALAPPDATA, 'Programs', 'LM Studio'), system.LOCALAPPDATA && join(system.LOCALAPPDATA, 'LM-Studio'), system.ProgramFiles && join(system.ProgramFiles, 'LM Studio')] }[platform] ?? ['/opt/LM Studio', '/usr/bin/lm-studio'];
+  const onPath = String(system.PATH ?? system.Path ?? '').split(platform === 'win32' ? ';' : ':').filter(Boolean).map((dir) => join(dir, exe));
+  return [join(home, '.lmstudio'), join(home, '.cache', 'lm-studio'), ...usual, ...onPath].filter(Boolean).some((p) => there(p));
+}
 async function startOnce(llmUrl, waitMs) {
   if (await serverAnswers(llmUrl)) return { running: true };
   const u = new URL(llmUrl);

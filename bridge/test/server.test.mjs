@@ -405,7 +405,7 @@ test('the screen links to the guides it names and promises only what CanUEven do
   const js = fs.readFileSync(path.join(here, '..', 'panel.js'), 'utf8');
   // A guide is opened with one click, not hunted for by its file name.
   const hrefs = [...html.matchAll(/href="([^"]*)"/g)].map((m) => m[1]);
-  for (const h of hrefs) assert.match(h, /^https:\/\/(github\.com\/MNabikhel\/CanUEven\/|hub\.evenrealities\.com|github\.com\/modelscope\/FunASR\/blob\/main\/MODEL_LICENSE$|huggingface\.co\/(FunAudioLLM|istupakov)\/)/, h);
+  for (const h of hrefs) assert.match(h, /^https:\/\/(github\.com\/MNabikhel\/CanUEven\/|hub\.evenrealities\.com|lmstudio\.ai\/$|github\.com\/modelscope\/FunASR\/blob\/main\/MODEL_LICENSE$|huggingface\.co\/(FunAudioLLM|istupakov)\/)/, h);
   assert.ok(hrefs.includes('https://github.com/MNabikhel/CanUEven/blob/HEAD/README.md#from-anywhere'));
   assert.ok(hrefs.includes('https://github.com/MNabikhel/CanUEven/blob/HEAD/docs/work-iq.md'));
   assert.match(fs.readFileSync(path.join(here, '..', '..', 'README.md'), 'utf8'), /^### From anywhere$/m, 'the link lands on a heading');

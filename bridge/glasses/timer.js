@@ -1,7 +1,7 @@
 // Timers: several at once, each with a name if it was given one. They run on behind other screens,
 // and one that is up takes the display. One timer is shown with digits large enough to read at
 // a glance; several are a list, the one that is up first at the top.
-import { cut, wrap, clock, page, inLanguage, LINE_WIDTH } from './text.js';
+import { cut, wrap, clock, page, inLanguage, timeText, LINE_WIDTH } from './text.js';
 import { bigDigits } from './blocks.js';
 import { bigTime } from './draw.js';
 
@@ -204,7 +204,7 @@ export default {
         if (!next) return '';
         if (next.pausedAt) return cut(fill(t.pausedAt, { n: nameOf(next), t: clock(left(next)) }));
         // the time it is up, not what is left: this line is not drawn again as time goes by
-        const values = { n: cut(nameOf(next), 22), k: all.length, t: new Date(next.end).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) };
+        const values = { n: cut(nameOf(next), 22), k: all.length, t: timeText(next.end) };
         return cut(fill(all.length > 1 ? t.untilMany : t.until, values), LINE_WIDTH + 4);
       },
       tick() {

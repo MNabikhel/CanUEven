@@ -77,8 +77,14 @@ function speechGoes(h) {
   return mode === 'command' ? 'Speech is turned into text by the command you set up (STT_CMD).' : at === 'network' ? 'Speech is turned into text on another computer in your network.'
     : at && at !== 'here' ? `Speech goes over the internet to ${at} (STT_URL), to be turned into text.` : 'Speech is always turned into text on this computer: no audio is sent.';
 }
-/** Where questions, answers and speech go, in words: { title, text, kind }. h: the program's status (null: it has stopped). */
-function privacyOf(h) {
+/** Where questions, answers, speech and wishes for apps go, in words: { title, text, kind }. h: the program's status
+ *  (null: it has stopped). wishes: the company whose model builds the apps, or ''. */
+function privacyOf(h, wishes = '') {
+  const goes = questionsGo(h);
+  if (!h || !wishes || (h.llm.cloud && h.llm.provider.includes(wishes))) return goes;      // that company gets the questions already, and that is said
+  return { ...goes, title: goes.title === 'Private' ? 'Private questions' : goes.title, text: `${goes.text} App wishes go to ${wishes}.` };
+}
+function questionsGo(h) {
   if (!h) return { title: 'Not running', text: 'CanUEven has stopped. Nothing is sent.', kind: '' };
   const { cloud, provider, at } = h.llm, away = (where) => where && where !== 'here' && where !== 'network';
   const sound = away(h.stt.at) ? ` What you say goes over the internet to ${h.stt.at}, to be turned into text.` : h.stt.at === 'network' ? ' What you say is turned into text on another computer in your network.' : '';
@@ -97,9 +103,13 @@ function drawStatus() {
   // the model
   const noModel = Boolean(h && !h.llm.ok && h.llm.code === 'no model' && lm?.inUse);
   // LM Studio's server could not be started: say why, rather than ask again whether it is running
-  const llmError = h && !h.llm.ok && !cloud && lm?.startWhy ? lm.startWhy : h?.llm.error;
+  const llmError = (h && !h.llm.ok && !cloud && lm?.startWhy ? lm.startWhy : h?.llm.error)?.replace(" on CanUEven's Home screen", '');   // this is that screen
+  // LM Studio is nowhere on this computer: a choice is offered, not a button that cannot work
+  const nowhere = Boolean(h && !h.llm.ok && !cloud && lm?.missing);
+  $('where-from').hidden = !nowhere;
   if (!h) check('c-llm', 'bad', 'CanUEven has stopped.');
   else if (noModel && fetching()) check('c-llm', 'busy', `LM Studio is downloading ${lm.download.name}: ${lm.download.state === 'paused' ? 'paused in LM Studio' : progress(lm.download)}. It is loaded by itself when it is here.`);
+  else if (nowhere) check('c-llm', '', 'Not chosen yet. Choose above where the answers come from.');
   else if (!h.llm.ok) check('c-llm', lm?.starting && !cloud ? 'busy' : 'bad', llmError);
   else {
     const { at } = h.llm, where = cloud ? `${cloud}, over the internet` : at === 'network' ? 'On another computer in your network' : at && at !== 'here' ? `At ${at}, over the internet` : 'LM Studio on this computer';
@@ -107,7 +117,7 @@ function drawStatus() {
       : h.llm.loaded === false ? 'Not loaded yet: the first question will be slow while LM Studio loads it.' : '';
     check('c-llm', 'ok', `${h.llm.model}. ${where}.${state ? ` ${state}` : ''}`);
   }
-  $('fix-llm').hidden = !(h && !h.llm.ok && !cloud && h.llm.code === 'unreachable');
+  $('fix-llm').hidden = nowhere || !(h && !h.llm.ok && !cloud && h.llm.code === 'unreachable');
   // LM Studio has no chat model: one that suits this computer is a button away
   const offer = noModel && !fetching() ? lm.suggestion : null;
   $('fix-model').hidden = !offer;
@@ -150,10 +160,11 @@ function drawStatus() {
   // runs every few seconds, so rewriting the same words would have a screen reader repeat them
   const head = { textContent: '', className: '' }, lead = { textContent: '' };
   if (!h) { head.textContent = 'CanUEven has stopped'; head.className = 'bad'; lead.textContent = 'Double-click the start file again (mac-start.command on a Mac, windows-start.bat on Windows) and leave its window open. This screen notices by itself when it is back.'; }
-  else if (noModel && fetching()) { head.textContent = 'Getting a model'; lead.textContent = 'LM Studio is downloading one. Nothing else needs doing: it is loaded when it is here.'; }
-  else if (!h.llm.ok) { head.textContent = 'Not ready: the model'; head.className = 'bad'; lead.textContent = llmError; }
-  else if (!h.stt.ok && h.stt.loading) { head.textContent = 'Getting the speech model'; lead.textContent = h.stt.error; }
-  else if (!h.stt.ok) { head.textContent = 'Not ready: speech-to-text'; head.className = 'bad'; lead.textContent = h.stt.error; }
+  else if (noModel && fetching()) { head.textContent = 'Getting a model'; lead.textContent = 'Nothing else needs doing: it is used as soon as it is here.'; }
+  else if (nowhere) { head.textContent = 'Choose where the answers come from'; lead.textContent = 'CanUEven needs an AI model for its answers. There are two ways, and you can change your mind later in Settings.'; }
+  else if (!h.llm.ok) { head.textContent = 'Not ready: the model'; head.className = 'bad'; lead.textContent = 'Under Model, below, it says why and what to do.'; }
+  else if (!h.stt.ok && h.stt.loading) { head.textContent = 'Getting the speech model'; lead.textContent = 'Nothing else needs doing. Under Hearing, below, it says how far it is.'; }
+  else if (!h.stt.ok) { head.textContent = 'Not ready: the hearing'; head.className = 'bad'; lead.textContent = 'Under Hearing, below, it says why and what to do.'; }
   else if (refused) { head.textContent = 'Not ready: the phone is on plain Wi-Fi'; head.className = 'bad'; lead.textContent = plainWifi; }
   else if (seen && ['browser', 'refused', 'lost'].includes(setup?.glasses)) { head.textContent = 'The phone is connected, the glasses are not'; lead.textContent = 'First steps, on this screen, says what to do.'; }
   else if (seen && setup && !setup.glasses) { head.textContent = 'The phone is connected'; lead.textContent = 'Waiting for the glasses. The display lights up when the page is open.'; }
@@ -168,17 +179,55 @@ function drawStatus() {
   $('dot-home').className = `dot ${h?.ok ? 'ok' : 'bad'}`;
   $('dot-home').setAttribute('aria-label', h?.ok ? 'ready' : 'not ready');
 
-  drawSetup({ health, pc, setup, openFor: Date.now() - openedAt });
+  drawSetup({ health, pc, setup, nowhere, openFor: Date.now() - openedAt });
+  drawHomeApps(Boolean(h?.ok || (h && pc?.wishesTo)));      // a company's model can build while none answers questions
 
   // private or not: always in view
   const box = $('privacy');
   $('speech-goes').textContent = speechGoes(h);
-  const goes = privacyOf(h), b = document.createElement('b');
+  const goes = privacyOf(h, pc?.wishesTo), b = document.createElement('b');
   box.className = `privacy${goes.kind ? ` ${goes.kind}` : ''}`;
   b.textContent = goes.title;
   box.replaceChildren(b, goes.text);
   $('ready-text').textContent = `${cloud ? 'Cloud AI ready.' : goes.title === 'Model on the internet' ? 'Cloud AI ready.' : work ? 'Local AI with Work IQ ready.' : 'Local AI ready.'}`;
 }
+
+// A wish for an app, and how some look: shown once this computer is ready.
+const SHOW = ['two-hour-plan', 'next-meeting', 'work-bars'];
+function drawHomeApps(ready) {
+  $('home-build').hidden = !ready;
+  if (!ready || $('home-apps').childNodes.length || !ownApps) return;
+  ownApps.pictures(SHOW).then((some) => {
+    if ($('home-apps').childNodes.length) return;
+    $('home-apps').append(...some.map(({ name, canvas, paint }) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.setAttribute('aria-label', `Try ${name}`);
+      b.append(canvas, name); b.onclick = () => tryThis(`open ${name}`);
+      setTimeout(paint);
+      return b;
+    }));
+  }).catch(() => {});
+}
+function buildFromHome() {
+  const text = $('home-want').value.trim();
+  if (!text) { $('home-want').focus(); return; }
+  if (!ownApps) return;
+  const own = $('app-want').value.trim();
+  go('apps', true);
+  if (own && own !== text) { note('app-note', t('What you wrote here before is still in the field, so nothing is being built yet. Your new wish is still on Home.')); return; }
+  $('home-want').value = '';
+  ownApps.build(text);
+}
+$('home-build-go').onclick = buildFromHome;
+$('home-want').onkeydown = (e) => { if (typedEnter(e)) buildFromHome(); };
+/** Settings, with the part for a key of one's own open. Nothing is changed before Save. */
+$('use-cloud').onclick = async () => {
+  go('settings', true);
+  await loadSettings();
+  if (!SERVICES[chosen()]) { form.elements.provider.value = 'anthropic'; drawProviderPart(); drawLm(); dirty = true; edits += 1; }
+  form.elements.provider[2].closest('.box').scrollIntoView({ block: 'start' });
+  document.querySelector('[name=provider]:checked').focus({ preventScroll: true });
+};
 
 async function refreshHealth() {
   try { health = await call('health'); } catch { health = null; }
@@ -209,13 +258,12 @@ function drawLm() {
   const busy = Boolean(lmDoing);
   // its server
   check('lm-server', lm.server ? 'ok' : lmDoing === 'start' || lm.starting ? 'busy' : 'bad', lm.server ? 'Running.'
-    : lmDoing === 'start' ? "Asking LM Studio to start it..." : lmError || lm.startWhy || 'Not running. Is LM Studio installed, and has it been opened once?');
-  $('lm-server-fix').hidden = lm.server;
+    : lmDoing === 'start' ? "Asking LM Studio to start it..." : lmError || lm.startWhy || (lm.missing ? 'LM Studio is not on this computer. Get it from lmstudio.ai and open it once, or choose ChatGPT or Claude above.' : 'Not running. Press the button, or open LM Studio.'));
+  $('lm-server-fix').hidden = lm.server || lm.missing;
   $('lm-start').disabled = busy;
   // the token: only when LM Studio asks for one
-  if (!lm.server) check('lm-key', '', 'Known once the server is running.');
-  else if (lm.token === 'none') check('lm-key', 'ok', viaLm ? 'LM Studio does not ask for one now. Work IQ through LM Studio needs Require Authentication switched on in LM Studio, and then a token from there.'
-    : 'Not needed: LM Studio does not ask for one. Nothing to fill in.');
+  $('lm-key').hidden = !lm.server || (lm.token === 'none' && !viaLm);
+  if (lm.token === 'none') check('lm-key', 'ok', 'LM Studio does not ask for one now. Work IQ through LM Studio needs Require Authentication switched on in LM Studio, and then a token from there.');
   else if (lm.token === 'accepted') check('lm-key', 'ok', 'LM Studio asks for one, and it accepts the saved token.');
   else if (lm.token === 'refused') check('lm-key', 'bad', 'LM Studio does not accept the saved token. Create a new one in LM Studio and paste it below, or switch Require Authentication off there.');
   else check('lm-key', 'bad', 'LM Studio asks for one, because Require Authentication is switched on in it. Switch that off in LM Studio (Developer tab, Server Settings), '
@@ -320,7 +368,7 @@ $('start-lm').onclick = async () => {
   b.disabled = true; b.textContent = 'Starting...';
   try {
     const r = await post('start-lm-studio');
-    if (!r.running) { check('c-llm', 'bad', r.why); await refreshLm(); }   // the bridge keeps the reason: the row and the lead go on showing it
+    if (!r.running) { if (!lm?.missing) check('c-llm', 'bad', r.why); await refreshLm(); }   // the bridge keeps the reason: the row and the lead go on showing it
     else await refreshHealth();
   } catch (e) { check('c-llm', 'bad', e.message); }
   b.disabled = false; b.textContent = "Start LM Studio's server";
@@ -347,11 +395,11 @@ function tryThis(text) {
 }
 const lookFile = () => (looking ??= import('./panel/look.js').then((m) => (look = m.makeLook({
   $, draw: lens, say: (text) => { $('say').textContent = text; }, busy: () => busy, call, post,
-  tryIt: tryThis,
+  tryIt: tryThis, go: (name) => go(name, true),
   build(text, examples) {                                       // what the person was writing there is not overwritten
     const want = $('app-want'), own = want.value.trim() && !examples.includes(want.value);
     go('apps');
-    if (own) note('app-note', 'Your own description is still here, so the example was not filled in.'); else want.value = text;
+    if (own) note('app-note', t('Your own description is still here, so the example was not filled in.')); else want.value = text;
     want.focus();
   },
 }))));
@@ -437,6 +485,8 @@ let apps = [], openApp = null, frame = null, watching = '', lastError = '';
 // Counts the builds and changes asked for here. A list asked for before the latest one began
 // shows how things were before it (an earlier change's error, say), so it is not used.
 let watchTurn = 0;
+// The words of this screen, in English or Chinese: panel/builder.js puts the chosen language's in place (panel/words.js).
+let t = (text, values = {}) => text.replace(/\{(\w+)\}/g, (all, name) => values[name] ?? all);
 const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls, textContent: text ?? '' });
 const count = (n) => Number(n || 0).toLocaleString('en-US');
 
@@ -444,24 +494,23 @@ const count = (n) => Number(n || 0).toLocaleString('en-US');
 // How long the model has been at it, once that is a minute or more: a build can take ten.
 function minutesSoFar(a) {
   const n = a.began ? Math.floor((Date.now() - a.began) / 60000) : 0;
-  return n >= 1 ? `, ${n} minute${n === 1 ? '' : 's'} so far` : '';
+  return n >= 1 ? t(n === 1 ? ', {n} minute so far' : ', {n} minutes so far', { n }) : '';
 }
 
 function appStatus(a) {
   // a build waits while another one is made: only one at a time
-  if (a.waiting) return 'Waiting its turn: another app is being built first.';
-  if (a.fixing) return `The model made a slip in the code and is correcting it${a.written ? `: ${count(a.written)} characters written so far` : ''}${minutesSoFar(a)}.`;
+  if (a.waiting) return t('Waiting its turn: another app is being built first.');
+  const far = minutesSoFar(a), written = a.written ? t(', {n} characters', { n: count(a.written) }) : '';
+  if (a.fixing) return t('The model made a slip in the code and is correcting it{how}.', { how: written + far });
   if (a.state === 'building' || a.state === 'changing') {
-    const doing = a.state === 'building' ? 'built' : 'changed';
-    if (a.written) return `Being ${doing}: ${count(a.written)} characters written${minutesSoFar(a) || ' so far'}.`;
     // a model that thinks first writes no code for a while: show that it is thinking, not stuck
-    if (a.thinking) return `Being ${doing}. The model is planning it${minutesSoFar(a)}.`;
-    return `Being ${doing}. The model is working on it${minutesSoFar(a)}.`;
+    const doing = a.written ? 'the model is writing it' : a.thinking ? 'the model is planning it' : 'the model is working on it';
+    return `${t(a.state === 'building' ? 'Being built: ' : 'Being changed: ')}${t(doing)}${written}${far}${t('.')}`;
   }
-  if (a.state === 'failed') return `Could not be built. ${a.error}`;
-  if (a.error) return `The change did not work, so the app is as it was. ${a.error}`;
-  const stays = a.stays ? ' Only a model on this computer changes it, because it may hold company words from Work IQ.' : '';
-  return (a.name.toLowerCase() === a.request.toLowerCase() ? `Built by ${a.model}.` : `"${a.request}". Built by ${a.model}.`) + stays;
+  if (a.state === 'failed') return t('Could not be built. ') + t(a.error ?? '');
+  if (a.error) return t('The change did not work, so the app is as it was. ') + t(a.error);
+  const stays = a.stays ? ` ${t('Only a model on this computer changes it, because it may hold company words from Work IQ.')}` : '';
+  return (a.name.toLowerCase() === a.request.toLowerCase() ? '' : `"${a.request}". `) + t('Built by {m}.', { m: a.model }) + stays;
 }
 
 // The list is polled every few seconds. Rebuilding it takes the keyboard (and a screen reader)
@@ -489,8 +538,8 @@ function drawApps() {
   if (askingDelete && !apps.some((a) => a.id === askingDelete && a.state === 'ready')) askingDelete = '';
   // The rows and their buttons are rebuilt only when these change. The counters the bridge sends
   // move on every few seconds while a build runs, so they are not part of it.
-  const key = JSON.stringify([apps.map((a) => [a.id, a.name, a.state, Boolean(a.error)]), openApp?.id ?? '', askingDelete]);
-  const texts = apps.map((a) => askingDelete === a.id ? "Delete it for good? It can't be brought back." : appStatus(a));
+  const key = JSON.stringify([t('Open'), apps.map((a) => [a.id, a.name, a.state, Boolean(a.error)]), openApp?.id ?? '', askingDelete]);
+  const texts = apps.map((a) => askingDelete === a.id ? t("Delete it for good? It can't be brought back.") : appStatus(a));
   // only the status lines moved on (characters written, minutes): change their words in place,
   // so the buttons and the keyboard stay where they are and a screen reader is not interrupted
   if (key === appsKey) { appDetails.forEach((d, i) => { if (d.textContent !== texts[i]) d.textContent = texts[i]; }); return; }
@@ -511,15 +560,15 @@ function drawApps() {
     };
     if (asking) {
       // a screen reader hears the question when the keyboard lands on "Keep it"
-      buttons.setAttribute('role', 'group'); buttons.setAttribute('aria-label', `Delete "${a.name}" for good? It can't be brought back.`);
-      button('Delete', 'plain', 'delete-yes', () => removeApp(a));
-      button('Keep it', 'act', 'keep', () => { askingDelete = ''; drawApps(); appButton(a.id, 'delete')?.focus(); });
+      buttons.setAttribute('role', 'group'); buttons.setAttribute('aria-label', t('Delete "{n}" for good? It can\'t be brought back.', { n: a.name }));
+      button(t('Delete'), 'plain', 'delete-yes', () => removeApp(a));
+      button(t('Keep it'), 'act', 'keep', () => { askingDelete = ''; drawApps(); appButton(a.id, 'delete')?.focus(); });
     } else {
-      if (a.state === 'ready' || a.state === 'changing') button(openApp?.id === a.id ? 'Open again' : 'Open', 'act', 'open', () => showApp(a.id));
-      if (a.state === 'failed') button('Try again', 'act', 'retry', () => build(a.request, a.id, a.stays));
+      if (a.state === 'ready' || a.state === 'changing') button(t(openApp?.id === a.id ? 'Open again' : 'Open'), 'act', 'open', () => showApp(a.id));
+      if (a.state === 'failed') button(t('Try again'), 'act', 'retry', () => build(a.request, a.id, a.stays));
       // an app that took minutes to build is deleted only after a yes; a failed one goes at once
-      if (a.state === 'failed') button('Remove', 'plain', 'delete', () => removeApp(a));
-      else if (a.state === 'ready') button('Delete', 'plain', 'delete', () => { askingDelete = a.id; drawApps(); appButton(a.id, 'keep')?.focus(); });
+      if (a.state === 'failed') button(t('Remove'), 'plain', 'delete', () => removeApp(a));
+      else if (a.state === 'ready') button(t('Delete'), 'plain', 'delete', () => { askingDelete = a.id; drawApps(); appButton(a.id, 'keep')?.focus(); });
     }
     li.append(el('span', 'title', a.name), buttons, detail);
     list.append(li);
@@ -537,18 +586,18 @@ async function refreshApps() {
   drawApps();
   if (!watching) return;
   // the list says why it failed; a screen reader hears it from here
-  if (now?.state === 'failed') { watching = ''; note('app-note', ''); $('say').textContent = `"${now.name}" could not be built. ${now.error || ''}`.trim(); }
+  if (now?.state === 'failed') { watching = ''; note('app-note', ''); $('say').textContent = `${now.name}: ${t('Could not be built. ')}${t(now.error || '')}`.trim(); }
   // a change that did not work: the saved app is listed as ready, with the error. Stop waiting
   // and say so beside the app, also when the change failed before this screen saw it begin.
   else if (now?.state === 'ready' && now.error) {
     watching = '';
     note('app-note', '');
-    if (openApp?.id === now.id) note('player-note', `The change did not work, so the app is as it was. ${now.error}`, 'bad');
+    if (openApp?.id === now.id) note('player-note', t('The change did not work, so the app is as it was. ') + t(now.error), 'bad');
   }
   // the app this screen asked for has just been finished: open it
   else if (now?.state === 'ready' && (was?.state === 'building' || was?.state === 'changing')) {
     watching = '';
-    note('app-note', was?.state === 'changing' ? `"${now.name}" is changed.` : `"${now.name}" is ready.`, 'good'); showApp(now.id);
+    note('app-note', t(was?.state === 'changing' ? '"{n}" is changed' : '"{n}" is ready', { n: now.name }) + t('.'), 'good'); showApp(now.id);
   }
 }
 
@@ -562,8 +611,8 @@ async function build(request, failedId = '', stays = false) {
     watching = (await post('apps', { request: text, stays })).id;
     watchTurn++; going = true;
     $('app-want').value = '';
-    note('app-note', 'The model is building it. It opens here when it is done. Meanwhile you can keep using CanUEven and the glasses.');
-  } catch (e) { note('app-note', e.message, 'bad'); }
+    note('app-note', t('The model is building it. It opens here when it is done. Meanwhile you can keep using CanUEven and the glasses.'));
+  } catch (e) { note('app-note', t(e.message), 'bad'); }
   $('app-build').disabled = false;
   await refreshApps();
   return going;
@@ -583,7 +632,11 @@ $('player-close').onclick = closeApp;
 let ownApps = null;
 import('./panel/builder.js').then((m) => {
   ownApps = m.makeOwnApps({ $, call: post, get: (name) => call(`pc/${name}`), post: (name, body) => post(`pc/${name}`, body), typedEnter, buildPage: (text, stays) => build(text, '', stays),
-    say(text) { $('say').textContent = text; }, tryIt: tryThis });
+    say(text) { $('say').textContent = text; }, tryIt: tryThis, go: (name) => go(name, true),
+    model: () => ({ ok: !health || health.llm.ok, missing: Boolean(lm?.missing), canStart: Boolean(health && !health.llm.cloud && health.llm.code === 'unreachable' && !lm?.missing) }),
+    async startModel() { const r = await post('start-lm-studio').catch((e) => ({ why: e.message })); await refreshHealth(); return r.running ? '' : r.why; },
+    spoken(words) { t = words; drawApps(); } });
+  drawStatus();
   if (!$('apps').hidden) ownApps.refresh();
 });
 
@@ -591,7 +644,7 @@ async function showApp(id) {
   const a = apps.find((x) => x.id === id);
   if (!a) return;
   let url;
-  try { ({ url } = await post(`apps/${id}/open`)); } catch (e) { note('app-note', e.message, 'bad'); return refreshApps(); }
+  try { ({ url } = await post(`apps/${id}/open`)); } catch (e) { note('app-note', t(e.message), 'bad'); return refreshApps(); }
   frame?.remove();
   // a locked frame: scripts may run, and nothing else. Its address is a throwaway ticket.
   frame = Object.assign(document.createElement('iframe'), { title: a.name, referrerPolicy: 'no-referrer' });
@@ -619,7 +672,7 @@ window.addEventListener('message', (e) => {
   if (e.data?.canueven === 'leave') { if (document.activeElement === frame) $('player-close').focus(); return; }
   if (e.data?.canueven !== 'error') return;
   lastError = String(e.data.text || 'unknown error').slice(0, 400);
-  note('player-note', `The app hit a problem: ${lastError}`, 'bad');
+  note('player-note', t('The app hit a problem: {e}', { e: lastError }), 'bad');
   $('player-fix-row').hidden = false;
 });
 
@@ -633,8 +686,8 @@ async function change(request) {
     note('app-note', '');                         // so that the words said when it is done are heard, also a second time
     $('app-change').value = '';
     $('player-fix-row').hidden = true;
-    note('player-note', 'The model is changing it. The new version opens here when it is done.');
-  } catch (e) { note('player-note', e.message, 'bad'); }
+    note('player-note', t('The model is changing it. The new version opens here when it is done.'));
+  } catch (e) { note('player-note', t(e.message), 'bad'); }
   await refreshApps();
   drawApps();                                     // gives the buttons back, unless the change is still being made
 }
@@ -651,8 +704,8 @@ $('player-undo').onclick = async () => {
     await post(`apps/${id}/undo`);
     await refreshApps();
     await showApp(id);
-    note('player-note', 'The last change is undone.', 'good');
-  } catch (e) { note('player-note', e.message, 'bad'); }
+    note('player-note', t('The last change is undone.'), 'good');
+  } catch (e) { note('player-note', t(e.message), 'bad'); }
   $('player-undo').disabled = false;
 };
 
@@ -662,11 +715,11 @@ async function removeApp(a) {
     await post(`apps/${a.id}/delete`);
     gone = true;
     if (openApp?.id === a.id) closeApp();
-  } catch (e) { note('app-note', e.message, 'bad'); }
+  } catch (e) { note('app-note', t(e.message), 'bad'); }
   askingDelete = '';
   await refreshApps();
   drawApps();                                     // the question goes away, also when the delete was refused
-  if (gone) { note('app-note', `"${a.name}" is deleted.`, 'good'); $('app-want').focus(); }
+  if (gone) { note('app-note', t('"{n}" is deleted.', { n: a.name }), 'good'); $('app-want').focus(); }
 }
 
 // ---- Settings -----------------------------------------------------------------------
@@ -685,13 +738,14 @@ const cloudLists = {};                                         // service -> the
 const autoChecked = new Set();                                 // a saved key is checked by itself once per service
 const modelWanted = () => ($('cloud-model').value === OTHER ? $('model-name').value.trim() : $('cloud-model').value);
 
+const called = (id) => settings?.names?.[id] ?? id;              // "Claude Opus 5.6" for claude-opus-5-6
 function drawCloudModels(keep = '') {
   const p = chosen(), pick = $('cloud-model'), list = cloudLists[p];
   const usual = settings?.usual?.[p] ?? '';
   pick.innerHTML = '';
-  pick.add(new Option(usual ? `The usual one (${usual})` : 'The usual one', ''));
-  for (const m of list ?? []) pick.add(new Option(m.name && m.name !== m.id ? `${m.name} (${m.id})` : m.id, m.id));
-  if (keep && keep !== OTHER && ![...pick.options].some((o) => o.value === keep)) pick.add(new Option(keep, keep));   // e.g. the saved one, before the list is fetched
+  pick.add(new Option(usual ? `The usual one (${called(usual)})` : 'The usual one', ''));
+  for (const m of list ?? []) pick.add(new Option(m.name && m.name !== m.id ? m.name : called(m.id), m.id));
+  if (keep && keep !== OTHER && ![...pick.options].some((o) => o.value === keep)) pick.add(new Option(called(keep), keep));   // e.g. the saved one, before the list is fetched
   pick.add(new Option('Another model: type its name', OTHER));
   pick.value = keep;
   $('model-name').hidden = pick.value !== OTHER;
@@ -798,6 +852,8 @@ function drawSettings() {
   $('own-window').checked = Boolean(settings.window?.on);
   drawWindow();
   $('remote').value = settings.remoteUrl;
+  const b = settings.builds;
+  $('settings-build').textContent = b.cloud ? `${b.name || b.company}, at ${b.company}. The wishes for apps are sent there.` : 'The model on this computer. Claude or GPT build better apps.';
   dirty = false;
   drawLm();
 }
@@ -831,7 +887,7 @@ function drawHearing() {
   $('after-pause').disabled = Boolean(own) || other || !box.checked;
   $('after-pause').checked = pauseWanted && !$('after-pause').disabled;
   const stt = health?.stt, saved = settings.betterHearing && box.checked;
-  const text = own ? `The settings file names another speech model (${own}), so this cannot be chosen here.`
+  const text = own ? 'Another speech model is set in the settings file, so this cannot be chosen here.'
     : box.checked && other ? 'It does not hear every language chosen above, so the standard speech model goes on doing the work.'
       : saved && stt ? (stt.note || (stt.ok ? 'In use.' : stt.error)) : '';
   if (note.textContent !== text) note.textContent = text;                 // a screen reader says it only when it changes
@@ -889,6 +945,7 @@ async function showOtherSave(sent) {
 }
 
 form.addEventListener('input', () => { dirty = true; edits += 1; note('saved', ''); });
+$('settings-build-go').addEventListener('click', () => { go('apps', true); ownApps?.refresh().then(() => ownApps.choose()); });
 $('key-check').addEventListener('click', checkKey);
 $('api-key').addEventListener('paste', () => setTimeout(checkKey, 0));     // a pasted key is checked straight away
 $('api-key').addEventListener('input', () => {                           // another key may see other models
@@ -1011,15 +1068,26 @@ async function mountThings() {
     const box = Object.assign(document.createElement('div'), { className: 'box', id: `things-${part.id}` });
     box.append(Object.assign(document.createElement('h2'), { textContent: part.title }));
     if (part.about) box.append(Object.assign(document.createElement('p'), { className: 'help', textContent: part.about }));
-    const inside = box.appendChild(document.createElement('div'));
+    // closed until its button is pressed, so that the screen stays one row for each kind
+    const row = box.appendChild(Object.assign(document.createElement('div'), { className: 'buttons' })), many = Object.assign(document.createElement('span'), { className: 'help', textContent: '' });
+    const open = Object.assign(document.createElement('button'), { type: 'button', className: 'plain', textContent: part.open });
+    const inside = box.appendChild(Object.assign(document.createElement('div'), { id: `things-${part.id}-in`, hidden: true }));
+    open.setAttribute('aria-expanded', 'false'); open.setAttribute('aria-controls', inside.id);
+    open.onclick = () => {
+      inside.hidden = !inside.hidden; open.setAttribute('aria-expanded', String(!inside.hidden)); open.textContent = inside.hidden ? part.open : 'Close';
+      if (!inside.hidden) [...inside.querySelectorAll('input, textarea, button')].find((e) => e.offsetParent && !e.classList.contains('sr-only'))?.focus();
+    };
+    row.append(open, many);
     $('things-parts').append(box);
-    try { part.mount(inside, { get: (name) => call(`pc/${name}`), post: (name, body) => post(`pc/${name}`, body), say: (text) => { $('say').textContent = text; }, shown: (fn) => whenThings.push(fn) }); }
+    try { part.mount(inside, { get: (name) => call(`pc/${name}`), post: (name, body) => post(`pc/${name}`, body), say: (text) => { $('say').textContent = text; }, shown: (fn) => whenThings.push(fn), count: (text) => { many.textContent = text; } }); }
     catch (e) { inside.textContent = `This part did not open: ${e.message}`; }
   }
 }
 await mountThings().catch(() => {});
 await import('./panel/connect.js').then(({ mountConnect }) => {
-  whenConnect = mountConnect($('connect-part'), { get: (name) => call(`pc/${name}`), post: (name, body) => post(`pc/${name}`, body), say: (text) => { $('say').textContent = text; }, tryIt: () => go('try', true) });
+  whenConnect = mountConnect($('connect-part'), { get: (name) => call(`pc/${name}`), post: (name, body) => post(`pc/${name}`, body), say: (text) => { $('say').textContent = text; }, tryIt: () => go('try', true),
+    openApp: tryThis, build(wish) { go('apps', true); if ($('app-want').value.trim()) note('app-note', t('Your own description is still here, so the example was not filled in.')); else $('app-want').value = wish; $('app-want').focus(); },
+    pictures: async (ids) => (ownApps ? ownApps.pictures(ids) : []) });
 }).catch((e) => { const box = $('connect-part'); if (box) box.textContent = `This part did not open: ${e.message}`; });
 lens('The answer appears here.');
 go(location.hash.slice(1) || 'home');

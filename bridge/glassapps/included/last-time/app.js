@@ -2,7 +2,7 @@
 // It only says when. It never says that something is due or allowed.
 const WORDS = {
   en: {
-    title: 'Last Time', hello: ['When did I last do that?', '', 'Say something you did just now:', '"fed the baby", "took the pill",', '"watered the plants an hour ago"'], helloKeys: 'Tap: talk', hint: 'What did you do?',
+    title: 'Last Time', hello: ['When did I last do that?', '', 'Say something you did just now:', '"fed the baby", "took the pill",', '"watered the plants an hour ago"'], helloKeys: 'Tap: talk', hint: 'What did you do? Like:\n"watered the plants an hour ago"', deaf: 'I did not hear anything. Tap to try again.', keysDeaf: 'Tap: talk again   Swipe: back',
     fresh: 'Something new', remove: 'Take back or remove', which: 'Which one?', keysList: 'Tap: open   Swipe: move', keysRemove: 'Tap: choose   Swipe: move', stop: 'Leave all as it is',
     cut: 'Last noted: {t}', keysCut: 'Tap: no   Up: only that time   Down: all',
     never: 'Not noted yet', now: 'just now', ago: '{t} ago', today: 'today', yesterday: 'yesterday', before: 'Before that:', about: 'Most often {t} apart',
@@ -10,7 +10,7 @@ const WORDS = {
     full: '20 things fit. Remove one first.', not: ['Nothing was noted.', 'Say what you did, not what you did not.'], vague: ['When was that? Say it with the time:', '"took the pill at eight" or', '"took the pill two hours ago"'], unknown: 'Nothing noted for:', keysBack: 'Tap: my list',
   },
   zh: {
-    title: '上一次', hello: ['我上次是什么时候做的？', '', '说一件刚做的事：', '“喂了宝宝”，“吃了药”，', '“一小时前浇了花”'], helloKeys: '轻点：说话', hint: '你做了什么？',
+    title: '上一次', hello: ['我上次是什么时候做的？', '', '说一件刚做的事：', '“喂了宝宝”，“吃了药”，', '“一小时前浇了花”'], helloKeys: '轻点：说话', hint: '你做了什么？比如：\n“一小时前浇了花”', deaf: '什么也没听到。轻点再试一次。', keysDeaf: '轻点：再说一次   滑动：返回',
     fresh: '添加新的', remove: '撤回或删除', which: '哪一项？', keysList: '轻点：打开   滑动：移动', keysRemove: '轻点：选择   滑动：移动', stop: '都不动',
     cut: '最近一次：{t}', keysCut: '轻点：不删   上滑：只删这次   下滑：全删',
     never: '还没有记录', now: '刚刚', ago: '{t}前', today: '今天', yesterday: '昨天', before: '再之前：', about: '多数相隔{t}',
@@ -21,9 +21,9 @@ const WORDS = {
 const ms = (g) => g.now().getTime();
 const MIN = 60000, HOUR = 60 * MIN;
 // view: list, remove (choose one), cut (what to take away), one (did you do it?), noted, message
-let w, zh, things = [], at = 0, view = 'list', open = null, when = 0, busy = false, since = 0, note = 0, before = [], message = [];
+let w, zh, things = [], at = 0, view = 'list', open = null, when = 0, busy = false, since = 0, note = 0, before = [], message = [], deaf = false;
 const say = (s, o) => s.replace(/\{(\w)\}/g, (_, k) => o[k]);
-const clock = (t) => { const d = new Date(t); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
+let clock = String;                        // g.time: the way the phone writes it
 const daysAgo = (t, now) => { const a = new Date(t), b = new Date(now); return Math.round((Date.UTC(b.getFullYear(), b.getMonth(), b.getDate()) - Date.UTC(a.getFullYear(), a.getMonth(), a.getDate())) / (24 * HOUR)); };
 /** A long name keeps its beginning and its end: that is where "tablet one" and "tablet two" differ. */
 const wide = (s) => [...s].reduce((n, c) => n + (c > '\u2e7f' ? 2 : 1), 0);
@@ -118,7 +118,7 @@ function pond(times, at0, x = 128, y = 128, size = 118) {
 const hero = (t, now) => (!t ? '' : now - t < MIN ? w.now : span(now - t));
 function draw(g) {
   const now = ms(g);
-  if (view === 'message') return put(g, { top: w.title, body: message, bottom: w.keysBack }, [{ icon: 'speech', at: [288, 54], size: 76, light: 10 }, T(message[0], 288, 134, 28, { align: 'center', bold: true, room: 550, lines: 2 }), T(message.slice(1).join(' '), 288, 204, 22, { align: 'center', light: 10, room: 540, lines: 3 })]);
+  if (view === 'message') return put(g, { top: w.title, body: message, bottom: deaf ? w.keysDeaf : w.keysBack }, [{ icon: deaf ? 'mic' : 'speech', at: [288, 54], size: 76, light: 10 }, T(message[0], 288, 134, 28, { align: 'center', bold: true, room: 550, lines: 2 }), T(message.slice(1).join(' '), 288, 204, 22, { align: 'center', light: 10, room: 540, lines: 3 })]);
   if (view === 'cut') return put(g, { top: cut(open.name, 44), body: ['', say(w.cut, { t: day(open.times[0], now) })], bottom: w.keysCut }, [...pond(open.times, now), T(open.name, 268, 74, 30, { bold: true, room: 300, lines: 2 }), T(say(w.cut, { t: day(open.times[0], now) }), 268, 164, 23, { light: 11, room: 300, lines: 3 })]);
   if (view === 'one' || view === 'noted') {
     const [last, ...older] = open.times, gaps = open.times.slice(0, -1).map((t, i) => t - open.times[i + 1]).sort((a, b) => a - b);
@@ -144,7 +144,7 @@ function draw(g) {
   return put(g, { top: view === 'remove' ? w.which : `${w.title}   ${clock(now)}`, body, bottom }, [...(mine ? pond(mine.times, now) : [{ circle: [128, 128, 74], line: 12, width: 3 }, { icon: symbol, at: [128, 128], size: 80 }]), ...peep(at - 1, view === 'remove' ? 45 : 26), ...(view === 'remove' ? [T(w.which, 268, 20, 22, { bold: true, room: 300 })] : []), ...peep(at + 1, 236),
     ...(mine ? [T(mine.name, 268, 88, wide(mine.name) > 40 ? 21 : 26, { bold: true, room: 300, lines: 2 }), T(hero(mine.times[0], now), 268, 146, 42, { bold: true, room: 300 }), T(day(mine.times[0], now), 268, 188, 20, { light: 10, room: 300 })] : [T(all[at], 268, 128, 32, { bold: true, room: 300, lines: 2 })])]);
 }
-const tell = (lines) => { message = lines; view = 'message'; };
+const tell = (lines) => { message = lines; deaf = lines[0] === w.deaf; view = 'message'; };
 /** Opens one thing. A new one joins the list only with its first "yes". */
 const see = (thing, time = 0) => { open = thing; when = time; view = 'one'; };
 const back = () => { at = Math.max(0, things.indexOf(open)); view = 'list'; open = null; when = 0; };
@@ -154,7 +154,8 @@ async function speak(g) {
   try { text = String(await g.listen(w.hint) ?? '').trim(); } finally { busy = false; }
   const said = understand(text, ms(g)), found = said.name && known(said.name);
   since = ms(g);
-  if (said.not) tell(w.not);
+  if (!text) tell([w.deaf, w.hello.at(-1)]);
+  else if (said.not) tell(w.not);
   else if (said.name) {
     if (said.asks) { if (found) see(found); else tell([w.unknown, `"${cut(said.name, 80)}"`]); } else if (said.time === -1) tell(w.vague);
     else if (!found && things.length >= 20) tell([w.full]);
@@ -165,6 +166,7 @@ async function speak(g) {
 
 app({
   start(g) {
+    clock = (t) => g.time(t);
     zh = g.lang !== 'en'; w = g.lang === 'en' ? WORDS.en : WORDS.zh;
     things = g.load('things', []);
     at = Math.max(0, things.reduce((best, t, i) => (t.times[0] > (things[best]?.times[0] ?? 0) ? i : best), 0));
@@ -174,6 +176,7 @@ app({
     if (busy) return undefined;
     since = ms(g);
     if (view === 'noted') back();
+    else if (view === 'message' && deaf) return speak(g);
     else if (view === 'message' || view === 'cut') { view = 'list'; at = 0; open = null; } else if (view === 'one') {
       before = open.times; note = when || ms(g);
       open.times = [note, ...open.times.slice(0, 29)].sort((a, b) => b - a);

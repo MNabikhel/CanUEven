@@ -25,7 +25,7 @@ const WORDS = {
   zh: {
     you: '中文', title: '翻译', start: '轻点，其中一人说话，再轻点一下。', phone: '你说的话会显示在手机上。',
     talk: '轻点：说话   点两下：结束', keys: '轻点：说话   下滑：更多', wasMe: '上滑：是我说的', wasThem: '上滑：是对方说的',
-    starting: '请稍等……', listening: 'Listening...', send: '轻点：翻译   点两下：结束', letGo: '松开：翻译', tooShort: '时间太短了。\n按住触摸板，说话，再松开。', hearing: '正在识别……', translating: '正在翻译……',
+    starting: '请稍等……', listening: '正在听……', send: '轻点：翻译   点两下：结束', letGo: '松开：翻译', tooShort: '时间太短了。\n按住触摸板，说话，再松开。', hearing: '正在识别……', translating: '正在翻译……',
     means: '意思是：', heard: '听到的是：', end: '点两下：结束', onPhone: '（文字在手机上。）', checkBack: '正在核对意思……', noBack: '（无法核对意思。）',
     nothing: '没有听到说话。\n请靠近一点说，再轻点一下。', failed: '模型没能翻译这句话。\n请说短一点，或在电脑上换大一点的模型。',
     noMic: '麦克风没有打开。\n请在 Even 应用里检查麦克风权限。', typeIt: '语音需要眼镜。\n请在手机上打字。', stopped: '麦克风已关闭。\n刚才听到的已丢弃。',
@@ -36,7 +36,7 @@ const WORDS = {
   'zh-Hant': {
     you: '中文', title: '翻譯', start: '輕點，其中一人說話，再輕點一下。', phone: '你說的話會顯示在手機上。',
     talk: '輕點：說話   點兩下：結束', keys: '輕點：說話   下滑：更多', wasMe: '上滑：是我說的', wasThem: '上滑：是對方說的',
-    starting: '請稍等……', listening: 'Listening...', send: '輕點：翻譯   點兩下：結束', letGo: '放開：翻譯', tooShort: '時間太短了。\n按住觸控板，說話，再放開。', hearing: '正在辨識……', translating: '正在翻譯……',
+    starting: '請稍等……', listening: '正在聽……', send: '輕點：翻譯   點兩下：結束', letGo: '放開：翻譯', tooShort: '時間太短了。\n按住觸控板，說話，再放開。', hearing: '正在辨識……', translating: '正在翻譯……',
     means: '意思是：', heard: '聽到的是：', end: '點兩下：結束', onPhone: '（文字在手機上。）', checkBack: '正在核對意思……', noBack: '（無法核對意思。）',
     nothing: '沒有聽到說話。\n請靠近一點說，再輕點一下。', failed: '模型沒能翻譯這句話。\n請說短一點，或在電腦上換大一點的模型。',
     noMic: '麥克風沒有打開。\n請在 Even 應用程式裡檢查麥克風權限。', typeIt: '語音需要眼鏡。\n請在手機上打字。', stopped: '麥克風已關閉。\n剛才聽到的已丟棄。',

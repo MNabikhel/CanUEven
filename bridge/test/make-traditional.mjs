@@ -1,0 +1,33 @@
+// Writes glasses/traditional.js: the Traditional characters for the Chinese words of the screens, so that a
+// browser needs no converter. Run it after a change to those words: node test/make-traditional.mjs
+import fs from 'node:fs';
+import * as OpenCC from 'opencc-js';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const at = (file) => fileURLToPath(new URL(`../${file}`, import.meta.url));
+export const convert = OpenCC.Converter({ from: 'cn', to: 'tw' });
+/** Every Simplified text that glasses/traditional.js has to be right for. */
+export async function simplifiedTexts() {
+  const { ZH, FORMS } = await import('../panel/words.js'), phone = await import('../glasses/phone.js');
+  const apps = fs.readdirSync(at('glassapps/included')).map((id) => JSON.parse(fs.readFileSync(at(`glassapps/included/${id}/about.json`), 'utf8')).zh).filter(Boolean);
+  // and what the apps' sample pictures say (sample.json)
+  const said = (v) => (typeof v === 'string' ? (/[\u3400-\u9fff]/.test(v) ? [v] : []) : v && typeof v === 'object' ? Object.values(v).flatMap(said) : []);
+  const pictures = fs.readdirSync(at('glassapps/included')).flatMap((id) => said(JSON.parse(fs.readFileSync(at(`glassapps/included/${id}/sample.json`), 'utf8')).zh));
+  return [...[ZH, FORMS, phone.ZH, phone.FORMS].flatMap((l) => Object.values(l)), ...apps.flatMap((a) => [a.name, a.about]), ...pictures];
+}
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const file = at('glasses/traditional.js');
+  const write = (from, to, words) => fs.writeFileSync(file, `// Written by test/make-traditional.mjs: the Traditional characters for the words of the screens. Not by hand.\nconst FROM = '${from}';\nconst TO = '${to}';\nconst WORDS = ${JSON.stringify(words)};   // where one character has two forms\nconst MAP = new Map([...FROM].map((c, i) => [c, [...TO][i]]));\nexport const traditional = (text) => WORDS.reduce((t, [a, b]) => t.split(a).join(b), [...String(text)].map((c) => MAP.get(c) ?? c).join(''));\n`);
+  if (!fs.existsSync(file)) write('', '', []);
+  const texts = await simplifiedTexts(), chars = new Map();
+  for (const t of texts) { const a = [...t], b = [...convert(t)]; if (a.length === b.length) a.forEach((c, i) => { const n = chars.get(c) ?? new Map(); n.set(b[i], (n.get(b[i]) ?? 0) + 1); chars.set(c, n); }); }
+  const best = new Map([...chars].map(([c, n]) => [c, [...n].sort((x, y) => y[1] - x[1])[0][0]]).filter(([c, d]) => c !== d));
+  const words = [], now = (t) => words.reduce((x, [a, b]) => x.split(a).join(b), [...t].map((c) => best.get(c) ?? c).join(''));
+  for (const t of texts) {
+    const want = [...convert(t)];
+    for (let turn = 0; turn < 9; turn++) { const have = [...now(t)], i = have.findIndex((c, k) => c !== want[k]); if (i < 0 || have.length !== want.length) break; const from = Math.max(0, i - 1); words.push([have.slice(from, from + 3).join(''), want.slice(from, from + 3).join('')]); }
+    if (now(t) !== want.join('')) console.log('not the same:', t, now(t), want.join(''));
+  }
+  write([...best.keys()].join(''), [...best.values()].join(''), words);
+  console.log(best.size, 'characters,', words.length, 'words');
+}

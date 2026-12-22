@@ -1,9 +1,11 @@
 // Two things for the computer's own screens: the examples on "What to say", and the tools (a
 // timer, a list, a quiz) on Try it, run by the same code as on the glasses (glasses/index.js).
-import { sayingsFor, sayingsLanguage } from '../glasses/sayings.js';
+import { sayingsFor, sayingsOff, GROUPS, sayingsLanguage } from '../glasses/sayings.js';
 import { makeTools } from '../glasses/index.js';
 import { paintOn } from './picture.js';
 import { keepKeyboard, mostlyChinese } from '../glasses/keyboard.js';
+import { pageLanguage, keepLanguage, inPlace } from '../glasses/language.js';
+import { inWords } from './words.js';
 
 const HOME = 'The answer appears here.';
 // It needs a microphone and a phone to hold out, and this screen has neither.
@@ -12,12 +14,21 @@ const ELSEWHERE = {
   zh: '翻译在眼镜上和手机打开的页面里使用，请在那里说这句话。在这里可以试一句话，例如“用西班牙语怎么说：车站在哪里？”',
   'zh-Hant': '翻譯在眼鏡上和手機打開的頁面裡使用，請在那裡說這句話。在這裡可以試一句話，例如「用西班牙語怎麼說：車站在哪裡？」',
 };
+// What works only after something was added or switched on: the screen where that is done.
+const SETUP = {
+  calendar: ['connectors', 'Connect your calendar', '连接日历', '連接日曆'],
+  todos: ['connectors', 'Connect your to-do list', '连接待办清单', '連接待辦清單'],
+  cards: ['things', 'Write cards', '写卡片', '寫卡片'],
+  papers: ['things', 'Add a paper', '添加文件', '新增文件'],
+  kept: ['things', 'Switch on keeping things', '打开“记下”功能', '打開「記下」功能'],
+  talk: ['things', 'Write a talk', '写一篇讲稿', '寫一篇講稿'],
+};
 const make = (tag, cls = '', text = '') => Object.assign(document.createElement(tag), { className: cls, textContent: text });
 
 /** $: an element by its id. draw(text): into the black box. say(text): read out. busy(): is a
  *  question on its way. tryIt(text): ask it on Try it. build(text, examples): fill it in on Apps,
  *  unless something other than one of the examples is written there. */
-export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build }) {
+export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, go = () => {} }) {
   keepKeyboard();
   /** An app that draws is painted; its words stay in the box for a screen reader. */
   const draw = (text, now, picture) => {
@@ -32,37 +43,44 @@ export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build }
   }
 
   // ---- the examples ----
-  let picked = '', shown = '', stt = {}, known = null;
+  let shown = '', stt = {}, known = null;
   function sayings(health) {
     stt = health?.stt ?? stt;                                   // CanUEven has stopped: as it was
     const heard = stt.languages, has = (l) => !heard?.length || heard.includes(l), both = has('en') && has('zh');
-    const lang = both && picked ? sayingsLanguage([picked], navigator.languages, stt.chinese) : sayingsLanguage(heard, navigator.languages, stt.chinese);
+    const lang = sayingsLanguage(heard, [pageLanguage()], stt.chinese);
     known = health ?? known;
-    const some = sayingsFor(known);
+    const some = sayingsFor(known), later = sayingsOff(known).filter((s) => SETUP[s.id]);
     $('sayings-langs').hidden = !both;
     $('sayings-en').setAttribute('aria-pressed', String(lang === 'en'));
     $('sayings-zh').setAttribute('aria-pressed', String(lang !== 'en'));
-    for (const l of ['en', 'zh']) $(`sayings-${l}`).onclick = () => { picked = l; sayings(health); };
-    const key = `${lang} ${some.map((s) => s.id)}`;
+    for (const l of ['en', 'zh']) $(`sayings-${l}`).onclick = () => { keepLanguage(l); sayings(health); globalThis.dispatchEvent?.(new Event('page-language')); };
+    const key = `${lang} ${some.map((s) => s.id)} ${later.map((s) => s.id)}`;
     if (key === shown) return;                                  // the same examples: the keyboard stays where it is
     shown = key;
-    const list = $('sayings-list');
+    const list = $('sayings-list'), t = inWords(lang);
+    $('sayings').lang = lang === 'zh' ? 'zh-Hans' : lang; inPlace($('sayings'), t);
     list.lang = lang;
-    list.replaceChildren(...some.map((s) => {
+    /** The way to the screen where it is connected, added or switched on. */
+    const toSetUp = ({ id }) => { const [where, ...words] = SETUP[id], b = make('button', 'link', words[['en', 'zh', 'zh-Hant'].indexOf(lang)]); b.type = 'button'; b.onclick = () => go(where); return b; };
+    const kind = (s) => {
       const { title, about, say: lines } = s.words[lang];
       const box = make('div', 'kind'), head = make('div'), ul = make('ul');
-      head.append(make('h2', '', title));
+      head.append(make('h3', '', title));
       if (about) head.append(make('p', 'help', about));
+      if (['cards', 'talk'].includes(s.id)) head.append(toSetUp(s));      // the others are shown only once they are set up
       ul.append(...lines.map((text) => {
-        const li = make('li'), b = make('button', 'plain small', 'Try');
-        b.type = 'button'; b.setAttribute('aria-label', `Try: ${text}`);
+        const li = make('li'), b = make('button', 'plain small', t('Try'));
+        b.type = 'button'; b.setAttribute('aria-label', t('Try: {s}', { s: text }));
         b.onclick = () => (s.by === 'apps' ? build(text, Object.values(s.words).flatMap((w) => w.say)) : tryIt(text));
-        li.append(make('span', '', text), b);
+        li.append(make('span', '', text), ...(s.needs === 'picture' ? [] : [b]));      // this screen has no picture to ask about
         return li;
       }));
       box.append(head, ul);
       return box;
-    }));
+    };
+    const more = later.map((s) => { const row = make('div', 'kind'), head = make('div'); head.append(make('h3', '', s.words[lang].title)); row.append(head, toSetUp(s)); return row; });
+    list.replaceChildren(...GROUPS.filter(({ id }) => some.some((s) => s.group === id)).flatMap(({ id, words }) => [make('h2', 'group', words[lang][0]), ...some.filter((s) => s.group === id).map(kind)]),
+      ...(more.length ? [make('h2', 'group', t('Possible once it is set up')), ...more] : []));
   }
 
   // ---- the tools ----

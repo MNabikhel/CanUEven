@@ -5,7 +5,7 @@
 //
 // stays: true is marked, false was made while Work IQ was off, and missing means nobody knows.
 
-export const NO_LOCAL = 'This app was made or changed while Work IQ was on, or it is not known whether it was. Its words and code are not sent to a cloud service, so only a model on this computer can change it. To do that, choose LM Studio under "The model that builds" on the screen Apps.';
+export const NO_LOCAL = 'This app was made or changed while Work IQ was on, or it is not known whether it was. Its words and code are not sent to a cloud service, so only a model on this computer can change it. To do that, open the screen Apps on the computer, press Change beside "Built by", and choose LM Studio.';
 
 /** The mark of an app that comes from both of these: marked if one is, free only if both are. */
 export const joined = (a, b) => (a === true || b === true ? true : a === false && b === false ? false : undefined);

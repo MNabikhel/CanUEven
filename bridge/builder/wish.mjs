@@ -27,6 +27,20 @@ const NEEDS_A_SCREEN = /\b(?:ping ?pong|pong|tetris|snake|pac-?man|breakout|aste
 const GAME = /\bgames?\b|游戏|遊戲/iu;
 const WORD_GAME = /\b(?:word|text|trivia|quiz|riddles?|guess(?:ing)?|twenty questions|20 questions|hangman|adventure|story|would you rather|truth or dare|charades|number|memory|dice|coin|spelling|rhym\w*|vocabulary|rock,? paper,? scissors|tic[ -]?tac[ -]?toe|noughts)\b|猜|谜|謎|文字|成语|成語|故事|冒险|冒險|问答|問答|骰子|记忆|記憶|石头剪刀布|石頭剪刀布|单词|單詞/iu;
 
+// What only the internet knows. An app has none, so a wish for it is answered at once, before a
+// model writes something that can only make it up. Not when the wearer says or keeps it themselves
+// ("a diary for the weather", "keep the score of our game", "guess the price").
+const OWN = /\b(?:keep|keeps|keeping|count|counts|counting|track|tracks|log|logs|note|notes|write down|writes down|remember|remembers|record|records|diary|journal|quiz|learn|words?|games?|guess|compare|compares|add up|adds up|i (?:say|tell|type|enter|paid|pay|saw)|my own|our)\b|记|記|日记|日記|猜|测验|測驗|单词|單詞|學|学|游戏|遊戲|比较|比較|我说|我說/iu;
+const SPORT = String.raw`(?:football|soccer|basketball|baseball|hockey|cricket|rugby|tennis|sports?|nba|nfl|mlb|nhl|f1|formula 1|(?:premier|champions) league|bundesliga|world cup|olympics?)`;
+const LIVE = String.raw`(?:live|latest|newest|current|real[- ]?time|today'?s|up[- ]to[- ]date)`;
+const OUTSIDE = [
+  ['weather', /\b(?:weather|forecast|chance of rain|temperature outside|(?:will|if) it(?:'ll| will)? rains?)\b|天气|天氣|气温|氣溫|下不下雨|会不会下雨|會不會下雨/iu],
+  ['scores', new RegExp(String.raw`\blive (?:[\w-]+ ){0,2}(?:scores?|results?)\b|\b(?:${LIVE} (?:[\w-]+ ){0,2})?${SPORT} (?:[\w-]+ )?(?:scores|results)\b|\b(?:scores|results) (?:of|from|for|in) (?:the |all |today'?s )*(?:[\w-]+ )?${SPORT}\b|(?:实时|實時|即时|即時|直播|最新|今天的?)[^，。]{0,6}(?:比分|赛果|賽果)|(?:足球|篮球|籃球|网球|網球|棒球|球赛|球賽|联赛|聯賽|世界杯|世界盃)[^，。]{0,5}(?:比分|赛果|賽果)`, 'iu')],
+  ['prices', new RegExp(String.raw`\b${LIVE} (?:[\w-]+ ){0,3}(?:prices?|rates?|quotes?)\b|\b(?:stocks?|shares?|bitcoin|crypto(?:currency)?|gold|silver|oil|petrol|gas|fuel|currency|exchange|flight|ticket) (?:market )?(?:prices?|rates?|quotes?|market)\b|\bprices? of (?:[\w-]+ )?(?:stocks?|shares|bitcoin|gold|silver|oil|petrol|gas|fuel)\b|(?:实时|實時|即时|即時|最新|今天的?)[^，。]{0,6}(?:价格|價格|价钱|價錢)|股价|股價|股市|股票行情|金价|金價|油价|油價|汇率|匯率|币价|幣價`, 'iu')],
+];
+/** What a wish needs from the internet: 'weather', 'scores', 'prices', or ''. */
+export const needsInternet = (wish) => (OWN.test(tidy(wish)) ? '' : OUTSIDE.find(([, is]) => is.test(tidy(wish)))?.[0] ?? '');
+
 /** 'glasses' or 'computer'. What the person says themselves comes first. */
 export function whereFor(wish) {
   const s = tidy(wish);

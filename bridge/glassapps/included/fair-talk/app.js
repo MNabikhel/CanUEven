@@ -273,7 +273,7 @@ const framed = (rows, x, width, size, times = []) => { const high = Math.min(52,
 const choices = () => ['finish', ...(m.people.length < MOST ? ['joins'] : []), ...(m.people.length > 2 ? ['takeOut'] : []), 'back'];
 function until(g) {
   const now = ms(g), you = nameOf(m.who) === w.you;
-  const long = lengths(now).at(row), end = new Date(m.asks + long * MIN), time = say(w.ends, { t: `${end.getHours()}:${String(end.getMinutes()).padStart(2, '0')}` }), q = say(you ? w.untilYou : w.until, { n: short(nameOf(m.who), 12) }), n = say(w.minutes, { n: long });
+  const long = lengths(now).at(row), end = new Date(m.asks + long * MIN), time = say(w.ends, { t: g.time(end) }), q = say(you ? w.untilYou : w.until, { n: short(nameOf(m.who), 12) }), n = say(w.minutes, { n: long });
   return { shapes: [T(n, 20, 100, long < 100 ? 64 : 48, { bold: true, room: 230 }), T(time, 20, 160, 26, { light: 11, room: 230 }), ...title(q, 270, 90, 296, 32), T(w.hour, 270, 186, 20, { light: 10, room: 290, lines: 2 })], bottom: w.keysUntil, words: `${q.replaceAll('\n', w.has ? ' ' : '')}\n${n}, ${time}\n${w.hour}` };
 }
 const more = () => ({ shapes: [{ icon: 'pause', at: [80, 126], size: 72, width: 8, light: 9 }, ...framed(choices().map((c) => w[c]), 160, 390, 28)], bottom: w.keysMore, words: choices().map((c, i) => (i === row ? '> ' : '') + w[c]).join('\n') });

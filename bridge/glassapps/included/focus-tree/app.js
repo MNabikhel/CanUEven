@@ -3,19 +3,19 @@
 // the forests of earlier weeks can still be visited.
 const WORDS = {
   en: {
-    name: 'Focus Tree', lastWeek: 'Last week', weeksAgo: '{n} weeks ago', newWeek: 'A new week', keysWeeks: 'Tap: a tree   Up: back   Down: week before', keysNewWeek: 'Up: back   Down: week before', minutes: 'minutes', left: 'minutes left', leftOne: 'minute left', seconds: 'seconds left', resting: 'Resting', rest: 'Your tree waits for you', grown: 'Fully grown', planted: '{n} minutes, planted in your forest',
+    name: 'Focus Tree', lastWeek: 'Last week', weeksAgo: '{n} weeks ago', newWeek: 'A new week', keysWeeks: 'Tap: a tree   Up: back   Down: week before', keysNewWeek: 'Up: back   Down: week before', minutes: 'minutes', left: 'minutes left', leftOne: 'minute left', seconds: 'seconds left', resting: 'Paused', paused: 'Paused, {n} {u}', until: 'until {t}', rest: 'Your tree waits for you', grown: 'Fully grown', planted: '{n} minutes, planted in your forest',
     stump: 'That is all right', stumpMore: 'A little stump stays. New trees like the spot.', pocket: 'Seed kept', pocketMore: 'Back in your pocket for another time.', forest: 'This week', trees: '{n} trees', tree: '1 tree', noTree: 'Your forest starts here', noTreeMore: 'Each focus time plants one tree', all: '{n} in all', aStump: 'A little stump',
     keysHome: 'Tap: plant   Up: time   Down: forest', keysRun: 'Tap: pause   Swipe: forest', keysRest: 'Tap: go on   Down: stop here', keysDone: 'Tap: a new seed   Swipe: forest', keysStop: 'Tap: go on after all   Swipe: a new seed', keysForest: 'Tap: look at a tree   Swipe: back', keysEmpty: 'Swipe: back',
     hour: 'h', min: 'min', days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], remind: 'Your tree is fully grown. Time for a break.',
   },
   zh: {
-    name: '专注树', lastWeek: '上周', weeksAgo: '{n} 周前', newWeek: '新的一周', keysWeeks: '轻点：看树   上滑：返回   下滑：前一周', keysNewWeek: '上滑：返回   下滑：前一周', minutes: '分钟', left: '分钟后长成', leftOne: '分钟后长成', seconds: '秒后长成', resting: '休息中', rest: '小树在等你', grown: '长成了', planted: '{n} 分钟，已种进你的森林',
+    name: '专注树', lastWeek: '上周', weeksAgo: '{n} 周前', newWeek: '新的一周', keysWeeks: '轻点：看树   上滑：返回   下滑：前一周', keysNewWeek: '上滑：返回   下滑：前一周', minutes: '分钟', left: '分钟后长成', leftOne: '分钟后长成', seconds: '秒后长成', resting: '已暂停', paused: '已暂停，{n} {u}', until: '{t} 长成', rest: '小树在等你', grown: '长成了', planted: '{n} 分钟，已种进你的森林',
     stump: '没关系', stumpMore: '留下一个小树桩，新树会喜欢这里。', pocket: '种子收好了', pocketMore: '放回口袋，下次再种。', forest: '本周', trees: '{n} 棵树', tree: '1 棵树', noTree: '你的森林从这里开始', noTreeMore: '每次专注，种下一棵树', all: '一共 {n} 棵', aStump: '小树桩',
     keysHome: '轻点：种下   上滑：时间   下滑：森林', keysRun: '轻点：暂停   滑动：森林', keysRest: '轻点：继续   下滑：到此为止', keysDone: '轻点：新种子   滑动：森林', keysStop: '轻点：还是继续   滑动：新种子', keysForest: '轻点：看一棵树   滑动：返回', keysEmpty: '滑动：返回',
     hour: '小时', min: '分钟', days: ['周一', '周二', '周三', '周四', '周五', '周六', '周日'], remind: '你的树长成了，休息一下吧。',
   },
   'zh-Hant': {
-    name: '專注樹', lastWeek: '上週', weeksAgo: '{n} 週前', newWeek: '新的一週', keysWeeks: '輕點：看樹   上滑：返回   下滑：前一週', keysNewWeek: '上滑：返回   下滑：前一週', minutes: '分鐘', left: '分鐘後長成', leftOne: '分鐘後長成', seconds: '秒後長成', resting: '休息中', rest: '小樹在等你', grown: '長成了', planted: '{n} 分鐘，已種進你的森林',
+    name: '專注樹', lastWeek: '上週', weeksAgo: '{n} 週前', newWeek: '新的一週', keysWeeks: '輕點：看樹   上滑：返回   下滑：前一週', keysNewWeek: '上滑：返回   下滑：前一週', minutes: '分鐘', left: '分鐘後長成', leftOne: '分鐘後長成', seconds: '秒後長成', resting: '已暫停', paused: '已暫停，{n} {u}', until: '{t} 長成', rest: '小樹在等你', grown: '長成了', planted: '{n} 分鐘，已種進你的森林',
     stump: '沒關係', stumpMore: '留下一個小樹樁，新樹會喜歡這裡。', pocket: '種子收好了', pocketMore: '放回口袋，下次再種。', forest: '本週', trees: '{n} 棵樹', tree: '1 棵樹', noTree: '你的森林從這裡開始', noTreeMore: '每次專注，種下一棵樹', all: '一共 {n} 棵', aStump: '小樹樁',
     keysHome: '輕點：種下   上滑：時間   下滑：森林', keysRun: '輕點：暫停   滑動：森林', keysRest: '輕點：繼續   下滑：到此為止', keysDone: '輕點：新種子   滑動：森林', keysStop: '輕點：還是繼續   滑動：新種子', keysForest: '輕點：看一棵樹   滑動：返回', keysEmpty: '滑動：返回',
     hour: '小時', min: '分鐘', days: ['週一', '週二', '週三', '週四', '週五', '週六', '週日'], remind: '你的樹長成了，休息一下吧。',
@@ -119,7 +119,7 @@ const inLines = (words) => {
   const kept = out.map((l) => l.trim()).filter(Boolean); if (kept.length > 7) kept.splice(6, kept.length, '...');
   return kept.join('\n');
 };
-let w, run, forest, minutes, view, seen, undo, drawn, steps, date, ago = 0;                // run: { start, minutes, seed, paused }; forest: { all, list: [{ t, m, s, stump }] }; ago: how many weeks back the forest on the display is
+let w, run, forest, minutes, view, seen, undo, drawn, steps, date, said, ago = 0;                // run: { start, minutes, seed, paused }; forest: { all, list: [{ t, m, s, stump }] }; ago: how many weeks back the forest on the display is
 const now = (g) => g.now().getTime();
 const gone = (g) => (run.paused ?? now(g)) - run.start;                     // milliseconds of work so far
 const newSeed = (g) => Math.floor(Math.random() * 1e6) * KINDS.length + ((forest.all + g.now().getDate()) % KINDS.length);       // each time the next kind
@@ -171,8 +171,8 @@ function growing(g, falling) {
   if (rest) s.push({ circle: [...spot, 17], fill: 0 }, { icon: 'moon', at: spot, size: 34, line: 15, fill: 12 });
   else s.push({ circle: [...spot, 21], fill: 0 }, { circle: [...spot, 10], fill: 15 }, { group: Array.from({ length: 8 }, (_, i) => { const a = i * Math.PI / 4; return { path: [14 * Math.sin(a), 14 * Math.cos(a), 18 * Math.sin(a), 18 * Math.cos(a)].map(round), line: 13, width: 2 }; }), at: spot });
   const unit = last ? w.seconds : n === 1 ? w.leftOne : w.left;
-  s.push(middle(n, 136, 88, { bold: true, light: rest ? 9 : 15 }), middle(rest ? w.resting : unit, 192, 24, { light: 10 }));
-  g.draw({ shapes: s, bottom: rest ? w.keysRest : w.keysRun, words: inLines(`${w.name}. ${n} ${unit}${rest ? `. ${w.resting}. ${w.rest}` : ''}`) });
+  s.push(middle(n, 136, 88, { bold: true, light: rest ? 9 : 15 }), middle(unit, 192, 24, { light: 10 }), ...(rest ? [middle(w.resting, 24, 26, { bold: true })] : []));
+  g.draw({ shapes: s, bottom: rest ? w.keysRest : w.keysRun, words: inLines(`${w.name}. ${rest ? `${fillIn(w.paused, n).replace('{u}', unit)}. ${w.rest}` : `${n} ${unit}`}`) });
 }
 function done(g, glow = 3) {
   const s = [...stars(run.seed, 36), ...land, ...meadow(run.seed, 1, 1)], sparks = [[42, 52], [60, 128], [262, 70], [250, 150], [98, 26], [218, 24], [28, 176], [280, 188]];
@@ -207,21 +207,28 @@ function week(g) {
     s.push(...(t.stump ? stump(x, y, chosen ? 0.9 : 0.55) : tree({ seed: t.s, x, y, size, deep, light: seen === null || chosen ? 1 : 0.4 })));
   }
   w.days.forEach((d, i) => s.push({ text: d, at: [44 + i * 81, 242], size: 18, light: i === today ? 15 : 7, bold: i === today, align: 'center' }));
-  const one = seen === null ? null : all[seen], when = one && new Date(one.t);
+  const one = seen === null ? null : all[seen];
   const name = ago === 0 ? w.forest : ago === 1 ? w.lastWeek : fillIn(w.weeksAgo, ago), last = inWeek(g, 1).filter((t) => !t.stump).length;
   const title = one ? (one.stump ? w.aStump : `${one.m} ${w.minutes}`) : trees.length ? count(trees.length) : ago ? w.aStump : forest.all ? w.newWeek : w.noTree;
-  const more = one ? `${w.days[day(one)]} ${when.getHours()}:${String(when.getMinutes()).padStart(2, '0')}` : trees.length ? `${name}, ${long(total)}` : ago ? name : !forest.all ? w.noTreeMore : last ? `${w.lastWeek}: ${count(last)}` : fillIn(w.all, forest.all);
+  const more = one ? `${w.days[day(one)]} ${g.time(one.t)}` : trees.length ? `${name}, ${long(total)}` : ago ? name : !forest.all ? w.noTreeMore : last ? `${w.lastWeek}: ${count(last)}` : fillIn(w.all, forest.all);
   s.push({ text: title, at: [22, 30], size: 34, bold: true, room: 460 }, { text: more, at: [22, 64], size: 22, light: 10, room: 420 });
   if (!one && more !== fillIn(w.all, forest.all) && forest.all > trees.length) s.push({ text: fillIn(w.all, forest.all), at: [494, 40], size: 18, light: 8, align: 'right' });
   g.draw({ shapes: s, bottom: all.length ? (earlier ? w.keysWeeks : w.keysForest) : earlier ? w.keysNewWeek : w.keysEmpty, words: inLines(`${title}. ${more}`) });
 }
+/** The line on the first screen of the glasses while a tree grows behind it. */
+function leave(g) {
+  const on = run && !run.done, end = on && run.start + run.minutes * MINUTE, left = on ? Math.max(1, Math.ceil((end - run.start - gone(g)) / MINUTE)) : 0;
+  const text = !on ? '' : run.paused ? fillIn(w.paused, left).replace('{u}', left === 1 ? w.leftOne : w.left) : w.until.replace('{t}', g.time(end));
+  if (text !== said) { said = text; g.home(text || null, on && !run.paused ? end : null); }
+}
 function draw(g) {
+  leave(g);
   clearTimeout(steps); drawn = null; date = g.now().getDate();
   ({ home, run: growing, done, stopped, forest: week })[view](g);
 }
 const back = () => (run ? (run.done ? 'done' : 'run') : 'home');
 function fresh(g) { run = null; undo = null; g.save('run', null); forest.next = newSeed(g); g.save('forest', forest); view = 'home'; }
-function finish(g) { view = 'done'; play(g, 0, 3, (i) => done(g, i)); }
+function finish(g) { leave(g); view = 'done'; play(g, 0, 3, (i) => done(g, i)); }
 
 app({
   start(g) {
@@ -235,7 +242,7 @@ app({
   tap(g) {
     if (settle(g)) return finish(g);
     if (view === 'home') {
-      run = { start: now(g), minutes, seed: forest.next }; g.save('run', run); g.save('minutes', minutes); g.remind(new Date(run.start + minutes * MINUTE), w.remind); view = 'run'; drawn = null;
+      run = { start: now(g), minutes, seed: forest.next }; g.save('run', run); g.save('minutes', minutes); g.remind(new Date(run.start + minutes * MINUTE), w.remind); view = 'run'; drawn = null; leave(g);
       return play(g, 0, 3, (i) => growing(g, i < 3 ? i : undefined));
     }
     if (view === 'forest') { const n = inWeek(g, ago).length; seen = n && seen !== 0 ? (seen ?? n) - 1 : null; }       // the newest first, then the whole forest again

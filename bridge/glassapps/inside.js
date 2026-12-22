@@ -125,6 +125,9 @@
     now,
     get lang() { return LANG; },
     remind(when, what) { return sure('remind', when === null || when === undefined ? null : { at: typeof when === 'number' && when >= 0 && when < 1e11 ? When.now() + when : ms(when), text: text(what) }); },
+    time: (when) => sure('time', ms(when)),
+    /** One line for the first screen, for while the app is closed. */
+    home(what, until) { return sure('home', what === null || what === undefined ? null : { text: text(what), until: until === undefined || until === null ? null : typeof until === 'number' && until >= 0 && until < 1e11 ? When.now() + until : ms(until) }); },
     close() { ask('close'); },
   });
   const g = Object.create(own);             // an app may keep things of its own on g, but g.show stays g.show

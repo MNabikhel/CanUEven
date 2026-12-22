@@ -2,7 +2,7 @@
 // licence of its own; the standard one is Whisper, in server.mjs): SenseVoice Small, a model that hears English, Mandarin,
 // Cantonese, Japanese and Korean, run on this computer by the same runtime the Whisper models
 // use. It reads a whole recording in one go instead of writing it word by word, so it is quick
-// enough to listen along while the person is still speaking. docs/lanes/speech.md has the
+// enough to listen along while the person is still speaking. docs/tested.md has the
 // measurements it was chosen by.
 //
 // Three parts: getting the model (once, from huggingface.co, checked before it is used), turning

@@ -10,7 +10,12 @@ const sleep = (ms) => new Promise((r) => { setTimeout(r, ms); });
 const STEPS = ['tap', 'down', 'up', { wait: 3000 }, 'tap', 'tap'];
 const LONGEST = 30000;                     // of the whole trial, in real time
 
-/** See docs/lanes/runtime.md. -> { ok, error, line, screens: [{ after, lines, page, pages, shapes?, words?, bottom? }], touches: [{ touch, on, did }], calls, log, warnings, kept } */
+/** Tries an app with made-up answers; it touches no storage, connector, model or display.
+ *  steps: ['tap', 'down', 'up', 'tick', { wait: 3000 }, { say: 'a spoken answer' }]
+ *  answers: { ask: (text) => '...', use: (connector, tool, args) => ({...}) }, both may be async
+ *  tools: { calendar: ['events'] }, what is really connected, so that a made-up connector or tool is found
+ *  error is a sentence for the model, line the line of app.js it is about (0: not known).
+ *  -> { ok, error, line, screens: [{ after, lines, page, pages, shapes?, words?, bottom? }], touches: [{ touch, on, did }], calls, log, warnings, kept } */
 export async function tryApp(trial) {
   const first = await once(trial);
   if (!first.ok || !Object.keys(first.kept).length || trial.steps?.length === 0) return first;
@@ -73,6 +78,7 @@ async function once({ code, about = { name: 'App' }, lang = 'en', steps = STEPS,
       call(c) { const p = answer(c).finally(() => open.delete(p)); open.add(p); },
       failed: (e) => wrong(`${e.ours && e.what !== 'code' && e.code !== 'limit' && !e.message.startsWith('g.') ? `An error was not caught in ${e.what}: ${e.message}` : e.message}${e.hint ? ` ${e.hint}` : ''}`, e.line),
       late() { lates++; wrong(`The app works for more than half a second without a pause after "${after}". Is there a loop that does not end?`); },
+      home: (h) => { out.calls.push({ after, op: 'home', ...(h.none ? { none: true } : { text: h.text }) }); },
       remind: (r) => { out.calls.push({ after, op: 'remind', ...(r.none ? { none: true } : { at: r.at, text: r.text }) }); },
       log: (line) => { out.log.push(line); },
       close() { over = true; },

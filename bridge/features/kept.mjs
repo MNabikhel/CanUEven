@@ -335,7 +335,7 @@ export default {
   name: 'kept',
   quiet: true,                             // its sentences stay out of the log, also with LOG_TEXT=1
   /** Examples to say, for a help screen. command: a whole sentence that can be said as it is. */
-  group: 'kept',
+  group: 'mine',
   says: [
     { en: 'Remember that I parked on level 3, row F', zh: '记住我把车停在三楼F排', about: { en: 'Kept on your computer until you delete it.', zh: '留在你的电脑上，直到你删除。' } }, { en: 'Where did I park?', zh: '我把车停在哪里了？', command: true, about: { en: 'Your own words come back, with the day.', zh: '显示你当时说的话和日期。' } },
     { en: 'What do I know about Priya?', zh: '关于小李我知道什么？', about: { en: 'Everything you kept with that name in it.', zh: '提到这个名字的内容都会显示。' } }, { en: 'Keep that', zh: '记住这个', command: true },
@@ -347,7 +347,7 @@ export default {
   /** For "what do you hold?": how much, never what. */
   held(ctx) {
     let n; try { n = readKept(ctx.folder).items.length; } catch { return { en: 'On disk: what you asked it to keep. The file is damaged: see My things.', zh: '磁盘上：你让它记住的东西。文件已损坏，请看 My things。' }; }
-    return n ? { en: `On disk: ${n} ${n === 1 ? 'thing' : 'things'} you asked it to keep. Delete under My things.`, zh: `磁盘上：你让它记住的 ${n} 条。在 My things 里删除。` } : null;
+    return n ? { en: `On disk: ${n} ${n === 1 ? 'thing' : 'things'} you asked it to keep. Delete under My things.`, zh: `磁盘上：你让它记住的 ${n} 条。在 My things 里删除。`, few: { en: `${n} ${n === 1 ? 'note' : 'notes'}`, zh: `${n} 条笔记`, at: 'My things' } } : null;
   },
   /** Another feature took the question: "forget that" no longer means the thing shown before it. */
   passed() { last = null; passOn = ''; },

@@ -13,6 +13,10 @@ import { LIMITS } from './box.mjs';
 import { tidyCode } from './hints.mjs';
 import { joined } from '../builder/stays.mjs';
 
+// The order of those that come with CanUEven: for work and the day first. FUN stand after them, under a heading of their own.
+const FIRST = ['two-hour-plan', 'work-bars', 'my-week', 'fair-talk', 'next-meeting', 'meeting-pilot', 'day-board', 'promises', 'focus-tree', 'habits', 'last-time', 'ready-together'];
+const FUN = ['friend-sky', 'score', 'spin-it', 'draw-this', 'three-cards', 'mind-reader', 'look-up'];
+const place = (id) => { const at = [...FIRST, ...FUN].indexOf(id); return at < 0 ? FIRST.length - 0.5 : at; };      // one that is in neither list: after those for work
 const MOST_VERSIONS = 10;
 const INCLUDED = path.join(path.dirname(fileURLToPath(import.meta.url)), 'included');
 const plain = (message, status = 400) => Object.assign(new Error(message), { status });
@@ -68,20 +72,22 @@ export function makeGlassStore(dir, { included = INCLUDED } = {}) {
     if (!isOwn(id) && hidden().includes(id)) throw gone();
     try { raw = readJson(path.join(home(id), 'about.json')); } catch { throw gone(); }
     if (raw?.kind !== 'glasses') throw gone();
-    return { ...raw, ...checkAbout(raw), id, included: !isOwn(id), canUndo: isOwn(id) && versions(id).length > 0 };
+    return { ...raw, ...checkAbout(raw), id, included: !isOwn(id), fun: !isOwn(id) && FUN.includes(id), canUndo: isOwn(id) && versions(id).length > 0 };
   }
   const names = (where, good) => { try { return fs.readdirSync(where, { withFileTypes: true }).filter((e) => e.isDirectory() && good.test(e.name)).map((e) => e.name); } catch { return []; } };
   return {
     get,
-    /** The owner's own, newest first, then the ones that came with CanUEven. */
+    /** The owner's own, newest first, then the ones that came with CanUEven, those for work first. fun: one to play with friends. */
     list() {
       const all = [...names(dir, OWN), ...names(included, COMES_WITH)].map((id) => { try { return get(id); } catch { return broken(id) ? { id, name: 'A damaged app', about: 'Its files cannot be read. It can only be deleted.', uses: [], included: false, canUndo: false, broken: true } : null; } }).filter(Boolean);
-      return all.sort((a, b) => a.included - b.included || (b.updated || 0) - (a.updated || 0) || a.name.localeCompare(b.name));
+      return all.sort((a, b) => a.included - b.included || (b.updated || 0) - (a.updated || 0) || (a.included ? place(a.id) - place(b.id) : 0) || a.name.localeCompare(b.name));
     },
     code(id) {
       get(id);
       try { return fs.readFileSync(path.join(home(id), 'app.js'), 'utf8'); } catch { throw gone(); }
     },
+    /** One screen of an app that comes with CanUEven, with made-up data (test/make-samples.mjs): { en, zh }, each { shapes, words, bottom }; or null. */
+    sample(id) { try { return isOwn(id) ? null : readJson(path.join(home(id), 'sample.json')); } catch { return null; } },
     /** A new app (id left out) or a new version of one. Answers the id. What else about holds is kept as it is. */
     save(id, about, code) {
       code = tidyCode(code);
@@ -100,7 +106,7 @@ export function makeGlassStore(dir, { included = INCLUDED } = {}) {
       // the mark first: if the rest cannot be written, new code never stands beside an old "free"
       if (before && before.stays !== stays) write(path.join(at, 'about.json'), `${JSON.stringify({ ...before, stays }, null, 1)}\n`);
       write(path.join(at, 'app.js'), code);
-      write(path.join(at, 'about.json'), `${JSON.stringify({ ...before, ...about, ...tidy, id: undefined, included: undefined, canUndo: undefined, stays, created: before?.created ?? now, updated: now }, null, 1)}\n`);
+      write(path.join(at, 'about.json'), `${JSON.stringify({ ...before, ...about, ...tidy, id: undefined, included: undefined, fun: undefined, canUndo: undefined, stays, created: before?.created ?? now, updated: now }, null, 1)}\n`);
       return id;
     },
     /** Back to the version before the last change. */

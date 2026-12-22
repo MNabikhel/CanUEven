@@ -1,7 +1,7 @@
 // A focus session: work, rest, and again. While the wearer works the display hardly changes (once
 // a minute), or shows something else. The rest starts by itself; the next round waits for a tap,
 // so that it does not run on without anybody there.
-import { clock, page, inLanguage } from './text.js';
+import { clock, page, inLanguage, timeText } from './text.js';
 
 const WORDS = {
   en: {
@@ -71,7 +71,7 @@ export default {
         const t = w();
         if (it.phase === 'ready') return t.noteReady;
         if (it.pausedAt) return t.paused;
-        return fill(it.phase === 'work' ? t.noteWork : t.noteRest, { t: new Date(it.end).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) });
+        return fill(it.phase === 'work' ? t.noteWork : t.noteRest, { t: timeText(it.end) });
       },
       tick() {
         if (!it || it.pausedAt || it.phase === 'ready' || left() > 0) return;
