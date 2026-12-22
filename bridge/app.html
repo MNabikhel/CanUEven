@@ -501,8 +501,9 @@ $('photo-done').onclick = () => { touched = true; tools.take({ kind: 'photo', do
 // that asks a question closes the tool first, and this goes off with it.
 let onSound = null, hearGen = 0;
 const HEAR_START_MS = 10000;               // a start that has not answered by then is called off
+let inFront = true;                        // false: another app or Even's menu has the glasses, so a tool must not start to listen
 async function hear(gets) {
-  if (!glasses || listening || starting || closed) return false;
+  if (!glasses || listening || starting || closed || !inFront || offHead) return false;
   const gen = ++hearGen;
   onSound = gets;
   const start = bridge.audioControl(true, AudioInputSource.Glasses).catch(() => false);
@@ -807,7 +808,7 @@ function openTool(r) {
 }
 
 async function askText(text) {
-  touched = true;
+  touched = true; inFront = true;
   text = String(text || '').trim();
   if (!text || busy) return;
   const taken = tools.typed(text);         // a tool is open that wants it: something to say, not a question
@@ -1016,18 +1017,20 @@ if (glasses) {
     if (type === undefined) return;
     // a tap that comes with letting go is part of the hold, not a new question
     if (type === OsEventTypeList.CLICK_EVENT && letGoAt && performance.now() - letGoAt < 400) return;
+    if ([OsEventTypeList.CLICK_EVENT, OsEventTypeList.LONG_PRESS_EVENT, OsEventTypeList.SCROLL_TOP_EVENT, OsEventTypeList.SCROLL_BOTTOM_EVENT].includes(type)) inFront = true;   // a touch reaches only the app in front
     if (type === OsEventTypeList.LONG_PRESS_EVENT) holdStart();
     else if (type === OsEventTypeList.LONG_PRESS_RELEASE_EVENT) holdEnd();
     else if (type === OsEventTypeList.CLICK_EVENT) { tappedAt = performance.now(); if (closed) openAgain(); else if (!toolDoes('tap') && (listening || busy || Date.now() - answeredAt > JUST_ANSWERED_MS)) toggle(); }
     else if (type === OsEventTypeList.DOUBLE_CLICK_EVENT) { if (!toolDoes('close')) exitApp(); }
     else if (type === OsEventTypeList.SCROLL_TOP_EVENT) { if (answerHas() || !toolDoes('up')) swipe(-1); }
     else if (type === OsEventTypeList.SCROLL_BOTTOM_EVENT) { if (answerHas() || !toolDoes('down')) swipe(1); }
-    else if (type === OsEventTypeList.SYSTEM_EXIT_EVENT || type === OsEventTypeList.ABNORMAL_EXIT_EVENT) { left++; held = 0; const on = onSound; tools.away(); toolButtons(); if (on) drawTool(homeText()); dropRecording(); }
+    else if (type === OsEventTypeList.SYSTEM_EXIT_EVENT || type === OsEventTypeList.ABNORMAL_EXIT_EVENT) { inFront = false; left++; held = 0; const on = onSound; tools.away(); toolButtons(); if (on) drawTool(homeText()); dropRecording(); }
     // Away from the app (the phone locked, another app on the glasses), the page keeps running:
     // a recording is stopped and thrown away rather than sent when the time is up.
-    else if (type === OsEventTypeList.FOREGROUND_EXIT_EVENT) { menuShut?.(); held = 0; if (onSound) { tools.rest(); toolButtons(); } if (listening || starting) { dropped = true; dropRecording(); } }
+    else if (type === OsEventTypeList.FOREGROUND_EXIT_EVENT) { inFront = false; menuShut?.(); held = 0; if (onSound) { tools.rest(); toolButtons(); } if (listening || starting) { dropped = true; dropRecording(); } }
     else if (type === OsEventTypeList.FOREGROUND_ENTER_EVENT) {
       menuShut?.(); held = 0;
+      inFront = !tools.open;               // Even's menu says the same when it opens over the app: with a tool open, a touch has to say that it is the app that is back
       // The glasses' own menu has opened over a recording (the simulator sends "enter" then): the
       // display no longer says that the microphone is on, so it goes off.
       if (onSound) { tools.rest(); toolButtons(); }

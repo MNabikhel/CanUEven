@@ -17,12 +17,14 @@ Beside them the runtime keeps `data.json` (what `g.save` kept) and `allowed.json
 
 `bridge/glassapps/trial.mjs`, for the builder:
 
-    await tryApp({ code, about, lang, steps, answers })
+    await tryApp({ code, about, lang, steps, answers, tools })
       steps     ['tap', 'down', 'up', 'tick', { wait: 3000 }, { say: 'a spoken answer' }]
       answers   { ask: (text) => '...', use: (connector, tool, args) => ({...}) }    made-up ones; both may be async
+      tools     { calendar: ['events'] }: what is really connected, so that a made-up connector or tool is found
       ->        { ok, error, line, screens: [{ after: 'start' | 'tap' ..., lines: [] }], calls: [], log: [], warnings: [] }
 
-`error` is a sentence for the model, `line` is the line of app.js it is about (0 when not known). A trial
+`error` is a sentence for the model, `line` is the line of app.js it is about (0 when not known). At the
+end the app is opened a second time with what it kept. Code between ``` marks is taken out of them, here and by `save`. A trial
 touches no storage, connector, model or display.
 
 Connectors are used exactly as `bridge/connectors/api.md` of the lane connect says (`connectorsFor(ctx.folder)`:
@@ -39,3 +41,101 @@ For the screen Apps: `GET pc/glassapps`, `POST pc/glassapp-delete {id}`, `glassa
 things for now, and the builder may move it to Apps. `fault` in that list is the last mistake of an app while it was really
 used: `{ message, line, what, at }`, to hand to the model that repairs it. From the bridge: `glassApps(ctx)` in
 `features/glassapps.mjs` gives `{ store, runner }`; call `runner.drop(id)` before a new version is saved or an app is removed.
+
+## 1. For the README
+
+### Your own apps on the glasses
+
+Small apps can run on your glasses: your next meetings, a to-do list you tick off with a tap, notes on the teas you
+liked. Say **"Open Next Up"**, or **"List my apps"** and choose one with a swipe and a tap. **A double tap closes
+an app.** "Delete Next Up" asks first, and a tap deletes it.
+
+- **An app gets nothing unless you say yes.** When it wants to look at your calendar, the glasses ask you, with
+  the name of the app and of the calendar. One tap allows it from then on; a double tap says no. When an app wants to
+  *change* something, it asks every single time and shows what will be sent.
+- **An app hears you only after your tap**, and the glasses say "Listening" while it does.
+- **An app can remind you**, also when it is closed: "Tea is ready". This works while CanUEven runs on the computer
+  and is open on the phone. When CanUEven is closed, the reminders are gone.
+- **An app that hangs or has a mistake is stopped.** The glasses say so. Everything else goes on.
+
+On the computer, **My things** lists the apps: what each has kept, what it may look at, and buttons to delete it, to
+delete only what it kept, or to take a permission back. Apps that came with CanUEven can be put away and brought back.
+
+If a name is not understood, say "List my apps" and choose it there.
+
+## 2. For the security notes
+
+- **Apps on the glasses run in a locked box.** An app is code that a model wrote, so it is treated as untrusted.
+  It runs on the computer, in a JavaScript engine of its own (QuickJS, in WebAssembly) in a thread of its own. The
+  engine has no files, no network, no programs and no web page. The app reaches the rest of CanUEven through one
+  function that takes and gives only text. Limits on working time, memory, storage, drawing and calls are kept outside
+  of the app's reach, and a box that does not answer is ended from outside.
+- **Questions that need your yes are drawn by CanUEven, not by the app.** Only a tap counts, only on the last page
+  of the question, and only when it was really on the display for at least 0.8 seconds. Characters the glasses cannot draw
+  are shown as `[?]` and long texts turn pages, so nothing is sent that was not shown.
+- **Connected services.** A yes to looking holds for that app, that connection and those tools; connecting anew or
+  an app that wants more asks again. A change asks each time. What an app found can be passed to the AI: with a cloud
+  service that needs the separate yes under Connectors, and the app stays under that rule once it has looked at anything.
+- **What an app keeps** (64 KB at most) is a plain file in `bridge/apps/`, on your computer only. An app that may
+  look at your calendar can also keep what it saw there, and the question says so. My things shows how much each app
+  has kept and deletes it.
+- **When an app fails,** its error is kept in memory for whoever repairs it. If the app has looked at something
+  connected, the words of the error are left out, because they could quote it.
+- **Nothing apps show, ask, hear or write with `console.log` is in the log.**
+- **Work IQ:** no app and no question an app asks reaches it.
+
+The point "Nothing is kept unless you ask for it" needs "and what your apps keep" in its list, and "Tools on the
+glasses run no code from the model" needs "Apps are the exception: see below". Both are the owner's to approve.
+
+## 3. What was tried, with what, and what was not
+
+- **45 checks** in `test/glassapps.test.mjs`, with stand-ins for the model, the connectors and the phone. The
+  rest of the checks pass with them. One check of the lane papers ("a paper deleted while the model reads ...")
+  fails about once in six runs, also on the development branch without this lane.
+- **The start file for real** (`test/real-start.mjs`) on Linux, with the two new packages.
+- **A helper wrote 30 apps the way a hurried small model would,** from `api.md` alone. That was a large model playing a
+  small one, not a small model. What was natural to write and failed now works, or the trial run names it and says what
+  to write instead.
+- **A helper read the code** for faults and broken promises. It found 22; what was fixed has a check that failed before.
+- The seven apps of the lane showcase pass the trial run, and that lane's and connect's checks pass, all merged in a copy.
+<!-- wearer -->
+
+### Not tried
+
+- **Nobody has tried to break out of the box on purpose.** This lane was asked for a helper that does nothing else.
+  That helper was stopped by a safety filter for security work before it began, and the work was not done another way.
+  What there is: checks written by the author of the box (endless loops, endless promises, endless regular
+  expressions, deep recursion, too much memory, functions of the engine that cannot be interrupted, floods of screens,
+  saves, calls and timers, and the names an app must not see). **Have it attacked by somebody else before apps from
+  strangers are allowed.**
+- Real G2 glasses, Windows, macOS, LM Studio itself, a real small model writing apps, a real calendar.
+
+### Known limits
+
+- Some errors that an app shows (from a connector, or about a limit) are in English also for a Mandarin wearer.
+- An error in work that an app starts and does not wait for (`this.load(g)` without `await`) is not seen while it is
+  used. The trial run notices it when the screen still says "Loading".
+- Four apps can be open at once, over all phones; the one unused for longest is closed for a fifth.
+- "Forget everything" also calls off the reminders of apps. What apps keep is deleted under My things only.
+
+### Decided without asking the owner
+
+- The engine is QuickJS (`quickjs-emscripten-core` and one build of it, MIT, nothing to compile). Node's own `vm` is
+  no locked box, and a browser is not there on every computer. This raised `DEPS` in the start files to 4.
+- An app closes when a question or another tool takes the display; a ringing timer or a reminder only covers it.
+- A double tap on a question or while listening means no, and does not close the app. After a no, the app cannot ask
+  again until it is touched; a no to looking holds until the app is opened again.
+- When the connector an app names is not there, one that has all the same tools is offered instead, the owner's own
+  before the made-up one, and the question names it.
+- An app may keep connector data. Forbidding it would break ordinary apps; so the question says it.
+- Reminders are kept in memory only: a text on the disk would be one more thing kept without being asked.
+- A name of fewer than eight letters has to be heard exactly, and deleting always does. Two apps with one name are shown to
+  choose from.
+
+### Changed in shared files
+
+One line each in the three `index` files and `package.json`; `DEPS` in the two start files with its fingerprint in
+`test/start-files.test.mjs`. In `server.mjs` three small things that features may use (`appsFolder`, `later`, `hears`).
+In `glasses/index.js`, `comesUp()` tells a tool that it is about to be on the display. In `app.html`, a tool cannot start the
+microphone while another app or the glasses' own menu is in front, or while the glasses are off the head; and a tool
+can set a time limit for a request.

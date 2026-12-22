@@ -39,8 +39,8 @@
     return d;
   };
   const ms = (v) => (v === undefined ? When.now() : v instanceof Real ? v.getTime() : typeof v === 'string' ? new Real(v).getTime() : Number(v));
-  const format = (kind, locale, options, args) => sure('format', { kind, locale, options, args });
   const isDate = (kind) => kind === 'DateTimeFormat';
+  const format = (kind, locale, options, args) => (isDate(kind) && args.some((v) => v !== v) ? 'Invalid Date' : sure('format', { kind, locale, options, args }));
   const maker = (kind) => function Format(locale, options) {
     const args = (list) => list.map((v) => (isDate(kind) ? ms(v) : typeof v === 'bigint' ? Number(v) : v));
     const it = {
@@ -80,30 +80,58 @@
   if (typeof globalThis.queueMicrotask !== 'function') hide(globalThis, 'queueMicrotask', (fn) => { Promise.resolve().then(fn); });
 
   // ---- what an app works with ----------------------------------------------------------------
-  const text = (v) => (v === undefined || v === null ? '' : typeof v === 'object' && !(v instanceof Real) && !Array.isArray(v) && typeof v.text === 'string' ? v.text : String(v));
-  const g = Object.freeze({
-    show(s) {
-      const it = typeof s === 'object' && s !== null && !Array.isArray(s) ? s : { body: s };
+  const early = (v) => { if (v instanceof Promise) throw failure({ message: 'This is still a Promise: write "await" before g.ask(...), g.listen(...) or g.use(...).', code: 'failed' }); return v; };
+  const text = (v) => {
+    if (early(v) === undefined || v === null) return '';
+    if (typeof v !== 'object' || v instanceof Real || Array.isArray(v)) return String(v);
+    if (v instanceof Error) return String(v.message);
+    const said = ['text', 'title', 'name'].map((k) => v[k]).find((x) => typeof x === 'string');
+    return said === undefined ? String(v) : said;
+  };
+  // the marks of Markdown and HTML that say nothing on a display with one kind of letter
+  const plain = (s) => s.replace(/\*\*(\S(?:[^*\n]*\S)?)\*\*/g, '$1').replace(/^#{1,6} (?=\S)/gm, '').replace(/<br\s*\/?>/gi, '\n').replace(/<\/?(?:b|i|u|em|strong|p|div|span|h[1-6])>/gi, '');
+  const shown = (v) => plain(text(v));
+  const firstOf = (o, names) => { for (const k of names) if (o[k] !== undefined) return o[k]; };
+  // a time is kept as a time, and comes back as what g.now() gives
+  const keep = (value) => str(value, function (k, v) { return this[k] instanceof Real ? { $time: this[k].getTime() } : early(v); });
+  const timeAt = (n) => { const d = now(); d.setTime(n); return d; };
+  const back = (v) => {
+    if (typeof v !== 'object' || v === null) return v;
+    if (typeof v.$time === 'number' && Object.keys(v).length === 1) return timeAt(v.$time);
+    for (const k of Object.keys(v)) { const b = back(v[k]); if (b !== v[k]) v[k] = b; }
+    return v;
+  };
+  const own = Object.freeze({
+    show(s, more) {
+      early(s);
+      const asIs = typeof s === 'object' && s !== null && !Array.isArray(s) && !(s instanceof Real) && !(s instanceof Error);
+      const it = asIs ? { top: firstOf(s, ['top', 'title', 'header']), body: firstOf(s, ['body', 'text', 'content', 'lines']), bottom: firstOf(s, ['bottom', 'footer', 'hint']) } : more === undefined ? { body: s } : { top: s, body: more };
       // cut here too: a screen of a million lines is not worth carrying over
-      const body = Array.isArray(it.body) ? it.body.slice(0, 200).map((v) => text(v).slice(0, 2000)) : text(it.body).slice(0, 8000).split('\n');
-      sure('show', { top: it.top === undefined || it.top === null ? null : text(it.top).slice(0, 300), body, bottom: it.bottom === undefined || it.bottom === null ? null : text(it.bottom).slice(0, 300) });
+      const body = Array.isArray(it.body) ? it.body.slice(0, 200).map((v) => shown(v).slice(0, 2000)) : shown(it.body).slice(0, 8000).split('\n');
+      sure('show', { top: it.top === undefined || it.top === null ? null : shown(it.top).slice(0, 300), body, bottom: it.bottom === undefined || it.bottom === null ? null : shown(it.bottom).slice(0, 300) });
     },
     ask: (q) => call('ask', { text: text(q) }),
     listen: (hint) => call('listen', { hint: text(hint).slice(0, 300) }),
     use: (connector, tool, args) => call('use', { connector: text(connector), tool: text(tool), args: args === undefined ? {} : args }),
-    save(key, value) { sure('save', { key: String(key), value: value === undefined ? null : value }); },
-    load(key, otherwise = null) { const r = ask('load', String(key)); return r ? r.value : otherwise; },
+    save(key, value) { sure('save', { key: String(key), value: value === undefined ? null : parse(keep(value) || 'null') }); },
+    load(key, otherwise = null) { const r = ask('load', String(key)); return r ? back(r.value) : otherwise; },
     now,
     get lang() { return LANG; },
-    remind(when, what) { return sure('remind', when === null || when === undefined ? null : { at: ms(when), text: text(what) }); },
+    remind(when, what) { return sure('remind', when === null || when === undefined ? null : { at: typeof when === 'number' && when >= 0 && when < 1e11 ? When.now() + when : ms(when), text: text(what) }); },
     close() { ask('close'); },
   });
+  const g = Object.create(own);             // an app may keep things of its own on g, but g.show stays g.show
+  hide(globalThis, 'g', g);
   const LANG = ask('lang').value;
+  const ALSO = { start: ['onStart', 'init', 'onOpen'], tap: ['onTap', 'onClick'], up: ['onUp', 'swipeUp', 'onSwipeUp'], down: ['onDown', 'swipeDown', 'onSwipeDown'], tick: ['onTick'] };
+  const names = (o) => { const all = new Set(); for (let p = o; p && p !== Object.prototype; p = Object.getPrototypeOf(p)) for (const k of Object.getOwnPropertyNames(p)) if (k !== 'constructor') all.add(k); return [...all]; };
   hide(globalThis, 'app', (it) => {
-    const made = typeof it === 'function' ? it(g) : it;
+    const made = typeof it === 'function' ? (/^class\b/.test(Function.prototype.toString.call(it)) ? new it(g) : it(g)) : it;
     if (typeof made !== 'object' || made === null) throw new Error('app() needs an object with start(g) and the touches: app({ start(g) { ... }, tap(g) { ... } }).');
-    parts = made;
-    ask('has', ['start', 'tap', 'up', 'down', 'tick'].filter((k) => typeof made[k] === 'function'));
+    parts = {};
+    for (const k of Object.keys(ALSO)) { const name = [k, ...ALSO[k]].find((n) => typeof made[n] === 'function'); if (name) parts[k] = (g) => made[name](g); }
+    if (!parts.start) throw failure({ message: 'The app has no start(g). It has: ' + (names(made).slice(0, 12).join(', ') || 'nothing') + '.', code: 'failed' });
+    ask('has', Object.keys(parts));
   });
 
   const run = (what, fn) => {
