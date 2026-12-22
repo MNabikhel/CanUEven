@@ -118,11 +118,10 @@ const again = (text, before) => (/^(?:and )?(?:(?:flip|toss|throw|roll|pick|draw
 
 export default {
   name: 'sure',
-  /** Examples to say, for a help screen. Every one is a whole sentence that can be said as it is. */
   says: [
-    { en: "What's 15 percent of 80?", zh: '80的百分之15是多少？', command: true }, { en: 'How much is a 20 percent tip on 64 dollars, split three ways?', zh: '120块四个人平分每人多少钱？', command: true },
-    { en: 'What time is it in Tokyo?', zh: '东京现在几点？', command: true }, { en: 'How many days until Christmas?', zh: '离春节还有几天？', command: true },
-    { en: "What's 5 foot 11 in centimeters?", zh: '一米八是多少英尺？', command: true }, { en: 'Flip a coin', zh: '抛硬币', command: true },
+    { en: 'What is a 20% tip on $64?', zh: '120块四个人平分每人多少钱？', command: true, about: { en: 'Worked out, not guessed. Units too.', zh: '算账、小费、单位换算：是算出来的，不是猜的。' } },
+    { en: 'What time is it in Tokyo?', zh: '东京现在几点？', command: true, about: { en: 'The time and the date, here and elsewhere.', zh: '这里和别处的时间、日期。' } },
+    { en: 'How many days until Christmas?', zh: '离春节还有几天？', command: true, about: { en: 'Weekdays of dates work as well.', zh: '数日子，也知道某天是星期几。' } },
   ],
   forget() { mine = on = ''; },
 

@@ -70,11 +70,13 @@ Good to know:
   of 2027 and of 2030 on the wrong day.
 - 斤, 两 and 亩 are the mainland's; with Traditional characters chosen they are left to the model, because
   they have another size in Taiwan and Hong Kong.
-- `keepInTalk` (`server.mjs`) now drops a conversation whose time has run out before it adds to it.
-- Six existing checks asked "what is two plus two" to see the model's answer. The model no longer
-  gets that question, so they ask "what comes after three".
-- The order of the features is basics, sure, kept: a sum is a sum, whatever was kept.
-- `says` in `sure.mjs` holds examples for a help screen; a check makes sure each of them is answered.
+- `keepInTalk` (`server.mjs`) now waits its turn, so that an answer cannot land between another question and
+  its answer, and does nothing when the conversation was forgotten meanwhile.
+- Existing checks, also those of the lanes "look" and "touch", asked "what is two plus two" to see the model's
+  answer. The model no longer gets that question, so they ask "what comes after three".
+- In the order of the features, sure comes before kept and photo: a sum is a sum, whatever was kept, and also
+  while a picture waits for its question.
+- The three examples in the help are each tried by a check.
 
 ## What was tried, with what, and what was not
 

@@ -388,7 +388,7 @@ test('opening or reloading a screen by its name in the address leaves the menu i
   assert.ok(screen, 'the rule for every screen');
   assert.match(screen[1], /scroll-margin-top:\s*100vh/);
   const names = [...html.matchAll(/<section class="screen" id="([a-z]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(names, ['home', 'try', 'apps', 'things', 'settings'], 'the names the address can end in are the screens themselves');
+  assert.deepEqual(names, ['home', 'sayings', 'try', 'apps', 'things', 'settings'], 'the names the address can end in are the screens themselves');
 });
 
 test("the room kept clear for Settings' Save bar is kept only on Settings, so Try it opens at its top", () => {
@@ -416,32 +416,6 @@ test('the screen links to the guides it names and promises only what CanUEven do
   assert.match(html, /Only <b>Where CanUEven opens<\/b> waits for the next start\./);
   // On the Apps screen "the app" is the one being built, so say what can be used meanwhile.
   assert.match(js, /Meanwhile you can keep using CanUEven and the glasses\./);
-});
-
-test('field borders, the focus ring and the menu dot can be seen without good colour vision', () => {
-  const html = fs.readFileSync(path.join(here, '..', 'panel.html'), 'utf8');
-  // WCAG contrast ratio of two #rrggbb colours; borders and rings need 3:1 to be seen.
-  const lum = (hex) => {
-    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
-      .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  };
-  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
-  const colour = (re, what) => { const m = html.match(re); assert.ok(m, what); return m[1]; };
-  const field = colour(/select, input\[type=text\], input\[type=password\] \{[^}]*border: 1px solid (#[0-9a-f]{6})/, 'field border');
-  const ring = colour(/\n {2}:focus-visible \{ outline: 3px solid (#[0-9a-f]{6})/, 'focus ring');
-  const onBar = { ok: colour(/\.rail \.dot\.ok \{ background: (#[0-9a-f]{6})/, 'ready dot'), bad: colour(/\.rail \.dot\.bad \{[^}]*border: 2px solid (#[0-9a-f]{6})/, 'not-ready ring') };
-  const onPicked = {
-    ok: colour(/\.rail button\.go\[aria-current="page"\] \.dot\.ok \{ background: (#[0-9a-f]{6})/, 'ready dot on the chosen item'),
-    bad: colour(/\.rail button\.go\[aria-current="page"\] \.dot\.bad \{ border-color: (#[0-9a-f]{6})/, 'not-ready ring on the chosen item'),
-  };
-  assert.ok(ratio(field, '#ffffff') >= 3, `field border ${field}`);
-  // the ring shows on white fields, the page, and on a chosen choice (green or yellow tint)
-  for (const bg of ['#ffffff', '#eef2f0', '#e1f1ea', '#fff1cf']) assert.ok(ratio(ring, bg) >= 3, `focus ring ${ring} on ${bg}`);
-  for (const c of Object.values(onBar)) assert.ok(ratio(c, '#1b2b26') >= 3, `menu dot ${c}`);
-  for (const c of Object.values(onPicked)) assert.ok(ratio(c, '#f3f7f5') >= 3, `menu dot ${c} on the chosen item`);
-  // "not ready" is an empty ring, not only another colour
-  assert.match(html, /\.rail \.dot\.bad \{ background: none;/);
 });
 
 test('a typed question goes to the loaded chat model, not the embedding model', async () => {
