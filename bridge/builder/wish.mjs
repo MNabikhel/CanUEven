@@ -60,7 +60,7 @@ export function answerKind(text) {
 // A sentence that is taken for a change goes to the model that builds, which can be a cloud service. So it has to
 // be about the app: it names it, or names what is on its screen. "Make it shorter" counts only right after the app was
 // on the display. Everything else stays an ordinary question.
-const POLITE = /^(?:(?:hey|ok|okay|please|now|and|so|can you|could you|would you|i want you to|i'd like you to|请|請|麻烦|麻煩)[\s,，]*(?=[\s,，]|[\u3400-\u9fff]))+[\s,，]*/i;
+const POLITE = /^(?:(?:hey|ok|okay|please|now|and|so|can you|could you|would you|i want you to|i'd like you to|请|請|麻烦|麻煩)(?=[\s,，]|[\u3400-\u9fff])[\s,，]*)+/i;
 const SURE_THING = String.raw`(?:app|application|text|font|letters|title|heading|top|bottom|lines?|screen|display|tap|taps|swipes?|buttons?|counter|countdown)`;
 const ANY_THING = String.raw`(?:${SURE_THING}|words|menu|timer|clock|numbers?|names?|times?|dates?|list|page|total|questions?|cards?)(?! (?:of|in|from|for|between)\b| \d)`;     // "the list of planets" is not on the screen
 const THE = String.raw`(?:the|this|that|my|its|each|every|all|all the|both)`;
@@ -69,6 +69,10 @@ const onScreen = (THING, THE) => new RegExp(String.raw`^(?:${VERB} ${THE} (?:[\w
 const ON_SCREEN = onScreen(SURE_THING, String.raw`(?:the|its|each|every|all|all the|both)`), ON_IT_NOW = onScreen(ANY_THING, THE);
 const THIS_APP = /\b(?:this|that|my) app\b/i;
 const JUST_NOW = new RegExp(String.raw`^(?:(?:make|let) (?:it|this|them) (?!be$|go$|alone$|happen$|snow$|rain$|so$|quick$)\w+|(?:change|rename) it (?:to|so)\b|(?:fix|improve|simplify|shorten) it$|call it (?!a day$|quits$|off$|even$|a night$)\w+(?: \w+){0,3}$|(?:also |and )?(?:add|show|include|remove|leave out|take out|hide|get rid of|don't show|do not show|stop showing|sort|swap|move|put) (?:also |only |just )?(?:an?|the|my|another|all|each|every)\b(?!.*\b(?:from|to|on|in) (?:a|an|my) \w+)|it (?:should|needs to|must|has to)\b|it(?:'s| is) too (?:long|short|big|small|slow|fast|much|wordy|crowded|full)\b)`, 'i');
+// A drawn app is changed by saying where something goes: "draw a little fish in the glass". Not a list, a calendar or a real place.
+const NOT_DRAWN = String.raw`(?:\w+ )?(?:list|calendar|notes?|diary|agenda|reminders?|phone|oven|fridge|car|kitchen|bank|future|past|world|morning|afternoon|evening|end|meantime|way|weekend)\b`;
+const DRAWS = new RegExp(String.raw`^(?:(?:draw|paint|put|place|let|have|add|give me) (?!me\b|us\b)(?:[\w'-]+ ){1,7}(?:in|into|inside|on|onto|under|below|above|over|beside|next to|behind|around) (?:the (?!${NOT_DRAWN})|it\b)|(?:give|draw) (?:it|the [\w'-]+) (?:an?|the|some|two|three)\b|i(?: want|'d like| would like) (?:an?|the|some) (?:[\w'-]+ ){1,4}(?:in|on|inside|under|next to|beside) the (?!${NOT_DRAWN}))`, 'i');
+const ZH_DRAWS = /^(?:.{0,10}[，,后後时時])?(?:请|請)?(?:(?:在|往)(?!.{0,8}(?:清单|清單|列表|日历|日曆|行事曆|备忘|備忘|冰箱|家)).{1,8}(?:里|裡|上|下|旁边|旁邊|中间|中間)(?:面)?(?:再)?(?:画|畫|放|加|添)|(?:画|畫)(?:一|个|個|条|條|只|隻|上).{1,14})/u;
 const ZH_SURE = String.raw`(?:文字|字体|字體|字(?!典)|标题|標題|屏幕|螢幕|画面|畫面|应用|應用|倒计时|倒計時|按钮|按鈕|第[一二三四五六七八九十\d]+行|每行)`;
 const ZH_ANY = String.raw`(?:${ZH_SURE}|数字|數字|列表|清单|清單|提示|页面|頁面|时间|時間|名字)`;
 const zhOnScreen = (THING) => new RegExp(`^(?:(?:把|让|讓|改|修改|加|加上|增加|去掉|删掉|刪掉|不要显示|不要顯示|只显示|只顯示|也显示|也顯示|还要显示|還要顯示|换|換).{0,12}${THING}|.{0,6}${THING}(?:太(?!晚|早)|应该|應該|再))`, 'u');
@@ -82,8 +86,8 @@ const escaped = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const about = (s, near) => {
   if (/[:：]\s*\S/.test(s)) return false;                                  // "fix the text: me and him goes home"
   if (/^(?:add|show) .* in [A-Z]/i.test(s) && / in [A-Z]/.test(s)) return false;      // "show the time in Tokyo"
-  if (/[\u3400-\u9fff]/u.test(s)) return !ZH_ASKS.test(s) && (near ? ZH_ON_IT_NOW.test(s) || ZH_JUST_NOW.test(s) : ZH_ON_SCREEN.test(s));
-  return ON_SCREEN.test(s) || (THIS_APP.test(s) && ON_IT_NOW.test(s)) || (near && (ON_IT_NOW.test(s) || JUST_NOW.test(s)));
+  if (/[\u3400-\u9fff]/u.test(s)) return !ZH_ASKS.test(s) && (near ? ZH_ON_IT_NOW.test(s) || ZH_JUST_NOW.test(s) || ZH_DRAWS.test(s) : ZH_ON_SCREEN.test(s));
+  return ON_SCREEN.test(s) || (THIS_APP.test(s) && ON_IT_NOW.test(s)) || (near && (ON_IT_NOW.test(s) || JUST_NOW.test(s) || DRAWS.test(s)));
 };
 
 /** Is this sentence about an app that is there? names: [{ id, name }] of all glasses apps; current: the
@@ -91,8 +95,9 @@ const about = (s, near) => {
  *  { id, undo } or { id, redo } or { id, change }, or null. */
 export function changeFor(text, { names = [], current = '', open = false } = {}) {
   const whole = bare(text);
-  if (!whole || whole.length > MAX_REQUEST || /[?？]$/.test(tidy(text))) return null;
+  if (!whole || whole.length > MAX_REQUEST) return null;
   const s = whole.replace(POLITE, '');
+  if (/[?？]$/.test(tidy(text)) && !(open && /^(?:can|could|would) you /i.test(whole) && DRAWS.test(s))) return null;     // "Can you put a fish in the glass?" asks for one
   // Named: "change Next Up so that it shows three", "in Next Up, make the text shorter", "undo the change to Next Up"
   for (const { id, name } of [...names].sort((a, b) => b.name.length - a.name.length)) {
     const n = escaped(bare(name));

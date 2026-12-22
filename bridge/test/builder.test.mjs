@@ -524,3 +524,35 @@ test('Work IQ, the whole program: apps and pages made while it was on never reac
     assert.ok(!w.cloud.sent.join().includes(SECRET));
   } finally { await run.stop().catch(() => {}); w.end(); }
 });
+
+test('a touch that an app ignores for a moment is not a dead one; one that never does anything is told in words, with the way there', async () => {
+  const about = { kind: 'glasses', name: 'X', about: 'x', uses: [] };
+  const app = (tap) => `app({ start(g) { this.n = 0; this.at = 0; this.draw(g); }, draw(g) { g.draw({ shapes: [{ text: String(this.n), at: [90, 90], size: 60 }], bottom: 'Tap: one more', words: this.n + ' glasses' }); }, tap(g) { ${tap} } });`;
+  assert.deepEqual((await checkApp({ code: app('const t = g.now().getTime(); if (t - this.at < 1400) return; this.at = t; this.n++; this.draw(g);'), about })).problems, []);
+  const said = (await checkApp({ code: app('if (this.n < 3) { this.n++; this.draw(g); }'), about })).problems;
+  assert.equal(said.length, 1); assert.match(said[0], /3 glasses/); assert.match(said[0], /after these touches: (?:up, |down, )*tap/); assert.doesNotMatch(said[0], /shapes|\{/);
+});
+test('the same complaint is not sent twice the same way: a small one ends the build, a bad one is told differently', async () => {
+  const dull = COUNTER.replace('tap(g) {', 'tap(g) { return;'), w = workshop([reply('A', dull), reply('A', dull), reply('A', dull)]), { id } = w.maker.begin('count my water');
+  assert.equal((await w.settled(id)).state, 'ready'); assert.equal(w.asked.length, 2, 'not asked a third time');
+  const bad = reply('Bad', 'app({ start(g) { nothing.here(); } });'), x = workshop([bad, bad, reply()]), b = x.maker.begin('count my water').id; await x.settled(b);
+  assert.doesNotMatch(x.asked[1].at(-1).content, /last correction/); assert.match(x.asked[2].at(-1).content, /last correction changed nothing/);
+});
+test('while an app is made and when it is ready, the glasses show pictures that can be read and used', async () => {
+  const { waitPicture, readyPicture } = await import('../glasses/builder.js'), { checkShapes } = await import('../glassapps/picture.mjs'), { drawingProblems } = await import('../builder/drawing.mjs');
+  for (const step of ['waiting', 'writing', 'trying', 'fixing']) for (const wish of ['', 'app that counts my water, a glass that fills up with every tap until the day is done']) {
+    const p = waitPicture({ title: 'Building your app', wish, doing: 'The model is writing it', step, time: '12:35', written: 2500, beat: 4, bottom: 'Double tap: close, it goes on' });
+    assert.deepEqual(checkShapes(p.shapes).odd, []); assert.deepEqual(drawingProblems(p.shapes), {}, step);
+  }
+  const { preview } = await checkApp({ code: COUNTER, about: { kind: 'glasses', name: 'X', about: 'x', uses: [] } });
+  const ready = readyPicture({ text: '"A Rather Long Name For An App" is ready.', first: preview[0], bottom: 'Tap: open' }); assert.deepEqual(checkShapes(ready.shapes).odd, []);
+  assert.deepEqual(Object.keys(drawingProblems(ready.shapes)).filter((k) => k !== 'small'), []);          // the small display is a picture of the app, not to be read
+});
+
+test('a drawn app is changed by saying what to draw where, while it is open', () => {
+  for (const said of ['Put a little fish in the glass when it is full.', 'Draw a little fish in the glass when it is full', 'Let a fish swim in the glass', 'Give it a fish when it is full', 'I want a fish in the glass', 'Can you put a little fish in the glass?', 'And now put a fish in the glass', 'Put little stars around the moon', '满了以后在杯子里放一条小鱼', '在杯子里画一条鱼', '滿了以後在杯子裡放一條小魚']) {
+    assert.ok(changeFor(said, { names: [], current: 'a1', open: true })?.change, said); assert.equal(changeFor(said, { names: [], current: 'a1' }), null, said);
+  }
+  for (const said of ['Put milk on the list', 'Put milk on the shopping list', 'Add lunch with Maria on the calendar', 'Give me a fish recipe', 'I want a coffee', 'Draw a conclusion', 'What lives in the sea', 'Let me know when the bus is in the area', 'I want a holiday in the future', '在清单里加牛奶', '在日历上加一个会议'])
+    assert.equal(changeFor(said, { names: [], current: 'a1', open: true }), null, said);
+});

@@ -81,20 +81,29 @@ function screenProblems(screens, how) {
   return out.map((p) => p.text);
 }
 const OFFERS = { tap: /(?<!double )\btap\b|(?<![双雙]击?|点两下|點兩下)(?:点一下|點一下|轻点|輕點|点按|點按|(?<!双)点击|(?<!雙)點擊)/i, swipe: /\bswipe:|(?<![上下])滑动[:：]|(?<![上下])滑動[:：]/i };   // "Swipe down: remove one" may do nothing when none is left
-/** A screen whose bottom line offers a touch that does nothing there, however often it is tried. */
+/** Screens whose bottom line offers a touch that seemed to do nothing there, however often it was tried. */
 function deadTouches(runs, speaks) {
   const seen = new Map();                                                 // touch and screen -> { tried, changed }
-  for (const { touches = [] } of runs) {
+  for (const { touches = [], steps = [] } of runs) {
     for (const [i, { touch: way, on, did }] of touches.slice(0, -1).entries()) {
       const touch = way === 'tap' ? 'tap' : 'swipe';
       if (/too often/.test(on)) continue;                                  // these taps are quicker than anyone's: the limits on g.ask and g.use
       if (!on || !OFFERS[touch].test(on.split('\n').at(-1))) continue;
-      const key = `${touch}\n${on}`, it = seen.get(key) ?? { tried: 0, changed: false, ways: new Set(), text: on, touch };
+      const key = `${touch}\n${on}`, it = seen.get(key) ?? { tried: 0, changed: false, ways: new Set(), text: on, touch, steps, nth: i };
       it.tried++; it.ways.add(way); it.changed ||= touches[i + 1].did !== did; seen.set(key, it);
     }
   }
-  const dead = [...seen.values()].find((i) => !i.changed && i.tried > 1 && (i.tried > 2 || !speaks) && (i.touch === 'tap' || i.ways.size > 1));
-  return dead ? [`On this screen the bottom line offers something for a ${dead.touch}, but a ${dead.touch} changed nothing: ${quoted(dead.text, 260)}`] : [];
+  return [...seen.values()].filter((i) => !i.changed && i.tried > 1 && (i.tried > 2 || !speaks) && (i.touch === 'tap' || i.ways.size > 1));
+}
+/** Once more to the same screen, now as slowly as a person: an app may ignore a touch while something moves or right after
+ *  another one. Answers what to tell the model, or '' when the touch does something after all. */
+async function surelyDead(dead, again) {
+  let left = dead.nth; const before = [], ways = dead.touch === 'tap' ? ['tap', 'tap'] : ['down', 'up'];
+  for (const s of dead.steps) { if (['tap', 'up', 'down'].includes(s) && left-- === 0) break; before.push(s); }
+  const r = await again([...before, { wait: 3000 }, 'tick', ...ways.flatMap((w) => [w, { wait: 3000 }]), 'tick', ways[0]]), last = r.ok ? r.touches.slice(-3) : [];
+  if (last.length < 3 || last[0].on !== dead.text || last.some((t) => t.did !== last[0].did)) return '';
+  const way = before.filter((s) => ['tap', 'up', 'down'].includes(s)), led = way.length ? `after these touches: ${way.slice(-8).join(', ')}` : 'when it had just opened';
+  return `On this screen the bottom line offers something for a ${dead.touch}, but a ${dead.touch} changed nothing, also not after waiting three seconds: ${quoted(dead.text, 260)}. It was reached ${led}. Let the touch change what is seen, or leave it out of the bottom line there, for example when a limit is reached.`;
 }
 /** Touches in no particular order, the same ones every time. */
 function wander(seed, steps, words) {
@@ -131,7 +140,7 @@ export async function checkApp({ code, about, lang = 'en', connected = [], draws
   const said = SAID[lang] ?? SAID.en, told = TOLD[lang] ?? TOLD.en;
   const talk = (steps, words) => steps.flatMap((s) => (s === 'tap' ? [{ say: words.shift() ?? '' }, 'tap'] : [s]))   // what is said waits for the next g.listen;
   const goes = async (steps, answers) => {
-    try { return await run({ code, about, lang, steps, answers }); } catch (e) { return { ok: false, error: `It could not be run: ${e.message}`, line: 0, screens: [], calls: [], log: [], warnings: [] }; }
+    try { return { ...await run({ code, about, lang, steps, answers }), steps }; } catch (e) { return { ok: false, error: `It could not be run: ${e.message}`, line: 0, screens: [], calls: [], log: [], warnings: [] }; }
   };
   const speaks = /\.listen\s*\(/.test(code), asks = /\.ask\s*\(/.test(code), looks = about.uses.length > 0;
   const steps = (list, words) => (speaks ? talk(list, [...words]) : list);
@@ -155,7 +164,10 @@ export async function checkApp({ code, about, lang = 'en', connected = [], draws
     if (!r.ok) { problems.push(failed(r, ' after a number of taps and swipes')); break; }
     walks.push(r); problems.push(...screenProblems(r.screens, ' and a number of taps and swipes'));
   }
-  problems.push(...deadTouches([good, ...walks], speaks));
+  for (const dead of deadTouches([good, ...walks], speaks).slice(0, 4)) {
+    const said = await surelyDead(dead, (list) => goes(list, { ask: async () => told, use: madeUp(connected) }));
+    if (said) { problems.push(said); break; }
+  }
   // Written, and never reached: a "listen(g)" that nothing calls, a calendar in USES that is not asked
   const did = [good, ...walks].flatMap((r) => r.calls ?? []);
   if (walks.length === 5) {

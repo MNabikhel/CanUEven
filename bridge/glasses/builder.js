@@ -22,6 +22,37 @@ const WORDS = {
   },
 };
 
+// ---- the same as pictures: how far it is, and the app that is ready ----
+const EVERY = 2000;                          // a picture now and then: each is a lot to send
+const STEPS = ['writing', 'trying', 'fixing'];
+/** A ring in three parts for writing it, trying it out and correcting it, the time in it, and lines that grow like the app's code. */
+export function waitPicture({ title, wish = '', doing, step, time, written = 0, beat = 0, bottom }) {
+  const at = STEPS.indexOf(step), part = (i) => [i * 120 + 6, i * 120 + 114], sweep = (beat % 6 + 1) / 6;
+  const rows = Math.min(10, step === 'writing' ? Math.floor(written / 400) : at > 0 ? 10 : 0), long = [70, 110, 46, 92, 60, 120, 84, 40, 100, 66];
+  return { bottom, shapes: [
+    ...STEPS.flatMap((_, i) => { const [from, to] = part(i); return [
+      { arc: [130, 128, 92, from, to], line: 3, width: 10 },
+      ...(at > i ? [{ arc: [130, 128, 92, from, to], line: 12, width: 10 }] : at === i ? [{ arc: [130, 128, 92, from, from + (to - from) * sweep], line: 15, width: 10 }] : []),
+    ]; }),
+    { text: time, at: [130, 128], size: 46, bold: true, align: 'center' },
+    { text: title, at: [256, 40], size: 26, bold: true, room: 306 },
+    ...(wish ? [{ text: wish, at: [256, 92], size: 21, light: 8, room: 306, lines: 2 }] : []),
+    { text: doing, at: [256, 150], size: 23, light: 13, room: 306 },
+    // two columns of short lines: code, being written
+    ...long.map((w, i) => { const x = 256 + (i > 4 ? 156 : 0) + (i % 5 && i % 5 < 4 ? 14 : 0), y = 184 + (i % 5) * 14; return { path: [x, y, x + w, y], line: i < rows ? 9 : 2, width: 4 }; }),
+  ] };
+}
+/** Its name and, in a small display beside it, how it opens. first: { shapes, bottom }, with made-up data. */
+export function readyPicture({ text, first, bottom }) {
+  const small = 0.5, x = 274, y = 50;
+  return { bottom, shapes: [
+    { box: [x - 6, y - 6, 576 * small + 8, 288 * small + 12], line: 6, width: 2, round: 14 },
+    { group: [...first.shapes, { text: first.bottom ?? '', at: [8, 271], size: 20, light: 9, room: 560 }], at: [x, y], scale: small },
+    { icon: 'check', at: [44, 62], size: 48 },
+    { text, at: [20, 152], size: 32, bold: true, room: 236, lines: 3 },
+  ] };
+}
+
 export default {
   kind: 'builder',
   create({ now, open, leave, tell, takeOver, isOpen, redraw, get, post, ask }) {
@@ -88,6 +119,13 @@ export default {
         if (s.state === 'ready') return [...wrap(s.text ?? (s.change ? t.changed : t.ready).replace('{n}', s.name), LINE_WIDTH, 4), '', t.openKeys];
         return [s.change ? t.notChanged : s.cannot ? t.cannot : t.failed, '', ...wrap(s.why, LINE_WIDTH, room - 1), ...(s.change ? [t.asItWas] : []), '', s.change ? t.backKeys : t.failKeys];
       },
+      /** The same as shapes, while it is made and when it is ready. A question and bad news are read, so they stay text. */
+      picture() {
+        const s = shown, t = w(), words = () => [this.screen()].flat().filter(Boolean).join('\n');
+        if (s?.state === 'building') return { words: words(), ...waitPicture({ title: s.change ? t.changing : t.making, wish: s.request, doing: doing(s), step: s.step, time: since(s), written: s.written, beat: Math.floor(Math.max(0, now() - s.since) / EVERY), bottom: t.goesOn }) };
+        if (s?.state === 'ready' && s.first?.shapes) return { words: words(), ...readyPicture({ text: s.text ?? (s.change ? t.changed : t.ready).replace('{n}', s.name), first: s.first, bottom: t.openKeys }) };
+        return null;
+      },
       tap() {
         const s = shown;
         if (!s || s.state === 'gone' || s.state === 'stopped') return PASS;
@@ -104,7 +142,7 @@ export default {
       away() { shown = null; },
       note() { const last = [...watched.values()].at(-1)?.last; return last?.state === 'building' ? w(last.lang).note.replace('{t}', `${doing(last)}  ${since(last)}`) : ''; },
       forget() { waiting.length = 0; },
-      tick() { if (isOpen() && shown?.state === 'asking' && now() - saidAt >= STILL_HERE) here(); tellNext(); if (watched.size && !asking && now() - askedAt >= ASK_EVERY) look(); },
+      tick() { if (isOpen() && shown?.state === 'building') redraw(); if (isOpen() && shown?.state === 'asking' && now() - saidAt >= STILL_HERE) here(); tellNext(); if (watched.size && !asking && now() - askedAt >= ASK_EVERY) look(); },
     };
   },
 };

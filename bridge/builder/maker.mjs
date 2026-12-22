@@ -15,6 +15,9 @@ const MOST_JOBS = 3;                       // apps being made at the same time; 
 const RECENT_FOR = 3 * 60000;              // "make the text shorter" is about the app looked at this long ago at most
 const JUST_NOW = 90000;                    // "make it shorter": speaking takes an app off the display, so this one was on it a moment ago
 const ANSWER_WITHIN = 90000;               // the glasses say every half minute that the question is still on the display
+/** The same complaints as before, whatever numbers and quoted words are in them. */
+const heads = (problems) => problems.map((p) => p.replace(/"[^"]*"/g, '').replace(/\d+/g, '').slice(0, 90));
+const same = (now, before) => Boolean(before) && now.length > 0 && heads(now).every((h) => heads(before).includes(h));
 const flat = (s) => String(s).replace(/\s+/g, ' ');
 const newId = () => crypto.randomBytes(6).toString('hex');
 const fail = (message, status = 400) => Object.assign(new Error(message), { status });
@@ -121,7 +124,7 @@ export function makeMaker({ store, runner, connected = async () => [], builder, 
       const was = job.base ? store.get(job.base) : null;
       const talk = [{ role: 'user', content: firstMessage({ wish: job.wish, lang: job.lang, connected: there, asked: job.asked, most: provider.cloud ? 40000 : 8000, current: was && { ...was, code: store.code(job.base) } }) }];
       const used = { in: 0, out: 0 };
-      let best = null, model = '';
+      let best = null, model = '', lastFaults = null;
       for (job.round = 0; job.round <= CORRECTIONS; job.round++) {
         job.step = job.round ? 'fixing' : 'writing'; job.written = 0; job.thinking = 0;
         let got;
@@ -150,7 +153,10 @@ export function makeMaker({ store, runner, connected = async () => [], builder, 
         if (!seen.nothing && (!best || (best.broken && !seen.broken) || (best.broken === seen.broken && seen.problems.length < best.problems.length))) best = { ...read, ...seen };
         if (!seen.problems.length) break;
         logOf(job, `the app has ${seen.broken ? 'a fault' : 'small faults'} (try ${job.round + 1})`, `| ${flat(seen.problems.join(' | '))}`);
-        talk.push({ role: 'assistant', content: reply || '(nothing)' }, { role: 'user', content: seen.nothing ? seen.problems[0] : fixMessage(seen.problems) });
+        const again = same(seen.problems, lastFaults); lastFaults = seen.problems;
+        // it works, and asking for the same small thing once more has not helped: the time is better spent using it
+        if (again && best && !best.broken && !seen.broken) break;
+        talk.push({ role: 'assistant', content: reply || '(nothing)' }, { role: 'user', content: seen.nothing ? seen.problems[0] : fixMessage(seen.problems, again) });
         if (talk.length > 5) talk.splice(1, talk.length - 5);                // the wish, and the last two tries: a local model has little room
       }
       if (!best || best.broken) throw new Error(NOT_RUNNING);
@@ -159,7 +165,7 @@ export function makeMaker({ store, runner, connected = async () => [], builder, 
       store.save(job.id, { ...best.about, name, request: was?.request || was?.name || job.wish, asked: job.wish, model, cost, preview: best.preview, lang: job.lang, stays: job.stays }, best.code);
       jobs.delete(job.id); undone.delete(job.id);
       const note = best.problems.length ? 'It works, but the trial run found something small that the model could not put right.' : '';
-      done.set(job.id, { name, change: job.change, note, at: now() });
+      done.set(job.id, { name, change: job.change, note, first: best.preview?.[0]?.shapes ? best.preview[0] : null, at: now() });
       look(job.id);
       logOf(job, `glasses app ${job.change ? 'changed' : 'built'} by ${model}: ${best.code.length} chars, ${Math.min(job.round, CORRECTIONS)} corrections, ${now() - t0} ms`, `| "${job.wish}"`);
     } catch (e) {
@@ -223,7 +229,7 @@ export function makeMaker({ store, runner, connected = async () => [], builder, 
       const job = jobs.get(id);
       if (job) return view(job);
       const d = done.get(id);
-      return d ? { id, state: 'ready', name: d.name, change: d.change, note: d.note } : { id, state: stopped.has(id) ? 'stopped' : 'gone' };
+      return d ? { id, state: 'ready', name: d.name, change: d.change, note: d.note, first: d.first } : { id, state: stopped.has(id) ? 'stopped' : 'gone' };
     },
   };
 }
