@@ -77,3 +77,12 @@ test('the tap: a tool that is gone, and a service that was disconnected, are sai
   const d = await tap(ctxOf(y.dir), other);
   assert.equal(d.en, 'Not done: this was disconnected or switched off meanwhile.');
 });
+
+test('a service that renamed a tool is asked for its list again, not told "no such tool" for ever', async () => {
+  const x = await tasks();
+  assert.match(await x.ask(), /Found/);
+  x.s.tools = [{ ...TOOLS[0], name: 'search-tasks' }, TOOLS[1]];
+  x.s.twist.call = (m, res, answer) => (x.s.tools.some((t) => t.name === m.params.name) ? answer({ content: [{ type: 'text', text: 'ok' }] }) : (res.writeHead(200, { 'Content-Type': 'application/json' }), res.end(JSON.stringify({ jsonrpc: '2.0', id: m.id, error: { code: -32602, message: 'Unknown tool' } }))));
+  await x.ask();
+  assert.deepEqual((await x.c.tools(x.id)).map((t) => [t.name, t.isNew ?? false]), [['search-tasks', true], ['add-task', false]]);
+});

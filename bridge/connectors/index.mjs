@@ -121,9 +121,11 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS, slow
   const rawTools = async (c, { signal = null, fresh = false, onSlow = null } = {}) => {
     const o = driverOf(c);
     // only a list that was really asked for says that the way is open: not the one kept here, nor a calendar's, which asks nothing
-    if (!o.tools || fresh) {
-      const ask = async () => listed(await within(c, signal, onSlow, (s) => o.driver.tools({ signal: s, fresh })));
+    if (!o.tools || fresh || o.old) {
+      const again = fresh || Boolean(o.old);
+      const ask = async () => listed(await within(c, signal, onSlow, (s) => o.driver.tools({ signal: s, fresh: again })));
       o.tools = c.kind === 'calendar' ? await ask() : await at(c, ask);
+      o.old = false;
     }
     const first = hider(c, false), now = hider(store.find(c.id), false), hide = (s) => now(first(s));
     return o.tools.filter((t) => hide(t.name) === t.name).map((t) => clean(t, hide));
@@ -243,6 +245,8 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS, slow
       asked = true;
       try { r = await at(c, (o) => within(c, signal, onSlow, (s) => o.driver.call(name, sent, { signal: s }))); }
       catch (e) {
+        // the service said no to the request itself: its tools may have changed, so the list is asked for again next time
+        if (e.rpc !== undefined && open.has(c.id)) open.get(c.id).old = true;
         // Asked to change something, and no answer: nobody knows. Say so, and do not try again by yourself.
         if (!reads && (e.unsure || ['slow', 'unreachable', 'too-big'].includes(e.code)) && e.sent !== false) throw plain(`${c.name} gave no proper answer. It may have been done all the same: look in ${c.name} before you ask for it again.`, e.code, 502);
         throw e;
