@@ -6,7 +6,7 @@
 // It is on exactly while the top line says so, and goes off by itself. Sound and text are held in
 // this page's memory only and forgotten when the tool closes.
 import { cut, wrap, widthOf, clock, inLanguage, LINE_WIDTH, LINES } from './text.js';
-import { makePhrases, BYTES_A_SECOND } from './phrases.js';
+import { makePhrases, BYTES_A_SECOND, PAUSE } from './phrases.js';
 
 const MINUTE = 60000;
 export const LONGEST_ON = 30 * MINUTE;     // the microphone goes off after this, whatever happens
@@ -74,6 +74,7 @@ export default {
     let seen = phoneClock(), added = 0;
     const now = () => { const t = phoneClock(); if (t < seen) added += seen - t; seen = t; return t + added; };
     let s = null;                          // everything about the captions that are open; null when closed
+    let several = false;                   // can the people speak in more than one language? Then each phrase is heard by itself
     let round = 0;                         // goes up whenever the microphone starts or stops: an answer from before is dropped
     const w = () => inLanguage(WORDS, s?.lang);
 
@@ -81,7 +82,7 @@ export default {
     const later = (ms) => new Promise((go) => { waits.push({ at: now() + ms, go }); });
     const goOn = (all = false) => { const due = waits.filter((x) => all || now() >= x.at); waits = waits.filter((x) => !due.includes(x)); for (const x of due) x.go(); };
     const forget = () => { round++; s?.panel?.off?.abort(); s = null; goOn(true); };
-    const fresh = () => ({ stage: 'on', view: '', phrases: makePhrases(), said: [], early: null, held: [], ring: [], ringBytes: 0, began: now(), soundAt: now(), spokeTo: -NEW_LINE,
+    const fresh = () => ({ stage: 'on', view: '', phrases: makePhrases({ apart: several }), said: [], early: null, held: [], ring: [], ringBytes: 0, began: now(), soundAt: now(), spokeTo: -NEW_LINE,
       sending: false, again: null, tries: 0, failedAt: 0, waitTo: 0, took: 0, contactAt: now(), pinging: false, up: 0, left: 0, panel: null, spoken: '' });
 
     async function start() {
@@ -253,7 +254,7 @@ export default {
       while (said.length) {
         const group = [said.pop()], most = (panel.pieces.length ? NEXT_PIECE : FIRST_PIECE) * BYTES_A_SECOND;
         let size = group[0].sound.length;
-        while (said.length && size + said.at(-1).sound.length <= most && group[0].from - said.at(-1).to < APART) { group.unshift(said.pop()); size += group[0].sound.length; }
+        while (said.length && size + said.at(-1).sound.length <= most && group[0].from - said.at(-1).to < (several ? PAUSE : APART)) { group.unshift(said.pop()); size += group[0].sound.length; }
         const pcm = new Uint8Array(size);
         let to = 0;
         for (const p of group) { pcm.set(p.sound, to); to += p.sound.length; }
@@ -290,7 +291,7 @@ export default {
     }
 
     return {
-      take(tool) { forget(); s = { lang: tool.lang, listen: Boolean(tool.listen), stage: 'ask' }; return open(); },
+      take(tool) { forget(); several = Boolean(tool.several); s = { lang: tool.lang, listen: Boolean(tool.listen), stage: 'ask' }; return open(); },
       screen() {
         const t = w();
         if (!s) return '';

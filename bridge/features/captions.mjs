@@ -259,7 +259,7 @@ export default {
     const say = (words) => words[ctx.zh ? 'zh' : 'en'];
     if (want === 'stop') return { reply: say(REPLY.stop) };
     if (speechGoesOut(ctx.cfg)) return { reply: say(NO_SPEECH) };
-    return { reply: say(REPLY[want]), tool: { kind: 'captions', do: 'start', listen: want === 'listen' } };
+    return { reply: say(REPLY[want]), tool: { kind: 'captions', do: 'start', listen: want === 'listen', several: ctx.cfg.languages?.length !== 1 } };    // none named: any language
   },
   phone: {
     /** A sign that the computer is still there, while nobody speaks. */
