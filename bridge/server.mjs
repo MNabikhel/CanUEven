@@ -304,8 +304,8 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
     // Stopped with a tap (or the phone went away) while the answer was being written: what the
     // wearer has read stays part of the conversation, so that "why?" is understood. A question
     // that got no answer is not kept.
-    const cut = !cancel?.aborted && sofar && e.tooLong;                   // the model had no room left in the middle of its answer
-    if ((cancel?.aborted || e.tooLong) && sofar) { talk.push({ role: 'assistant', content: `${sofar}...`, turn, workIq: Boolean(workIq) }); aside = false; }
+    const cut = !cancel?.aborted && sofar && (e.tooLong || e.slow);       // no room or no time left in the middle of its answer
+    if ((cancel?.aborted || cut) && sofar) { talk.push({ role: 'assistant', content: `${sofar}...`, turn, workIq: Boolean(workIq) }); aside = false; }
     else if (talk.includes(mine)) talk.splice(talk.indexOf(mine), 1);
     // The wearer goes on reading it, marked as unfinished. With Work IQ on, nobody can say whether it was looked up: then the error is shown.
     if (e.tooLong && cut) talk.splice(0, talk.indexOf(mine));             // the next answer needs that room
@@ -378,7 +378,7 @@ function changeAnswer(how, turn, { onProgress = null, cancel = null, encrypted =
       return { reply: scriptNow(withSource(seen ? `${reply}\n${seen.note}` : reply, looked ? { used: ['earlier'] } : null, Boolean(workIq)), chinese), model, question, usedWorkIq: looked };
     } catch (e) {
       if (again?.gone.aborted && !cancel?.aborted) return noMore();
-      const cut = more && sofar && !cancel?.aborted && e.tooLong;          // as in answer()
+      const cut = more && sofar && !cancel?.aborted && (e.tooLong || e.slow);   // as in answer()
       if (more && sofar && (cancel?.aborted || cut)) { old.content = `${old.content}\n\n${sofar}...`; old.workIq ||= Boolean(workIq); }   // stopped: what was read counts, and it may hold company information
       if (e.tooLong && cut && !again) talk.splice(0, talk.indexOf(old) - 1);
       if (cut && !workIq) return { reply: `${sofar}...${seen ? `\n${seen.note}` : ''}`, model: 'an answer that was cut off', question };
@@ -452,7 +452,7 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
         stopped = message?.stopped;
         content = `${message?.content ?? ''}${show && message?.stopped === 'length' ? '...' : ''}`;   // cut off: shown as unfinished
       } catch (e) {
-        const cut = show && sofar && !off.aborted && e.tooLong;            // as in answer(): what is being read stays
+        const cut = show && sofar && !off.aborted && (e.tooLong || e.slow);   // as in answer(): what is being read stays
         if (!cut && (!stop.signal.aborted || off.aborted)) throw e;   // stopped here on purpose: everything needed has arrived
         content = cut ? `${sofar}...` : sofar.slice(0, sofar.lastIndexOf('\n') + 1);           // without the line it was in the middle of
       } finally { endAnswer(); }
