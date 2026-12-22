@@ -246,6 +246,8 @@ const day = (d, h = 0, m = 0) => new Date(2026, 11, d, h, m);              // 22
 const event = (title, start, minutes) => ({ title, start: +start, end: +start + minutes * MIN, allDay: false, where: '' });
 const whole = (title, from, to) => ({ title, start: +from, end: +to, allDay: true, where: '' });
 const texts = (s) => s.shapes.filter((x) => x.text).map((x) => x.text), head = (s) => texts(s)[0];
+/** These words are on the display; if not, the check says what is. */
+const sees = (a, ...words) => { for (const v of words) assert.ok(texts(a.screen).includes(v), `no "${v}" in: ${texts(a.screen).join(' | ')}`); };
 /** The filled columns of the week: { day: height }, and the one that is bright. */
 const columns = (s) => Object.fromEntries(s.shapes.filter((x) => x.box?.[2] === 46 && x.fill).map((x) => [(x.box[0] - 92) / 67, x.box[3]]));
 const bright = (s) => s.shapes.filter((x) => x.box?.[2] === 46 && x.fill > 10).map((x) => (x.box[0] - 92) / 67);
@@ -273,8 +275,8 @@ test('a swipe chooses a day, also round the end; a tap opens it and another goes
   const a = await start(WEEK);
   assert.equal(head(await a.down()), 'Saturday: free'); await a.down(); assert.equal(head(await a.down()), 'Monday: 45 min busy');
   assert.equal(head(await a.down()), 'Today: free'); assert.equal(head(await a.up()), 'Monday: 45 min busy'); assert.deepEqual(bright(a.screen), [6]);
-  await a.tap(); assert.ok(texts(a.screen).includes('Dentist') && texts(a.screen).includes('16:00-16:45')); assert.match(a.screen.bottom, /^Tap: the week {3}Swipe: next day$/);
-  await a.up(); assert.ok(texts(a.screen).includes('Nothing planned on this day.')); assert.equal(head(a.screen), 'Sunday: free');
+  await a.tap(); sees(a, 'Dentist', '16:00-16:45'); assert.match(a.screen.bottom, /^Tap: the week {3}Swipe: next day$/);
+  await a.up(); sees(a, 'Nothing planned on this day.'); assert.equal(head(a.screen), 'Sunday: free');
   assert.match((await a.tap()).bottom, /^Tap: this day/); assert.equal(head(a.screen), 'Sunday: free');
 });
 test('today counts what is still to come, and says so', async () => {
@@ -285,13 +287,13 @@ test('today counts what is still to come, and says so', async () => {
 });
 test('whole days are marked, and fill nothing', async () => {
   const a = await start([whole('Fair', day(23), day(25)), event('Lunch', day(26, 12), 60)]);
-  assert.deepEqual(Object.keys(columns(a.screen)), ['4']); assert.deepEqual(a.screen.shapes.filter((x) => x.circle).map((x) => (x.circle[0] - 115) / 67), [1, 2]); assert.ok(texts(a.screen).includes('all day'));
+  assert.deepEqual(Object.keys(columns(a.screen)), ['4']); assert.deepEqual(a.screen.shapes.filter((x) => x.circle).map((x) => (x.circle[0] - 115) / 67), [1, 2]); sees(a, 'all day');
   const only = await start([whole('Fair', day(23), day(25))]); assert.equal(head(only.screen), 'No busy hours ahead'); assert.match((await only.tap()).text, /all day Fair/);
 });
 test('over midnight counts on both days', async () => {
   const a = await start([event('Night train', day(24, 22), 480)]);
   assert.equal(head(a.screen), 'Friday is the fullest: 6 h'); assert.equal(head(await a.up()), 'Thursday: 2 h busy');
-  await a.tap(); assert.ok(texts(a.screen).includes('22:00-6:00')); await a.down(); assert.ok(texts(a.screen).includes('until 6:00'));
+  await a.tap(); sees(a, '22:00-6:00'); await a.down(); sees(a, 'until 6:00');
   // one that began before the app looked
   assert.equal(head((await start([event('Night shift', day(21, 22), 600)], { at: day(22, 5) })).screen), 'Today is the fullest: 3 h');
 });
@@ -299,7 +301,7 @@ test('the night the clocks go forward is an hour shorter', async () => {
   const zone = process.env.TZ; process.env.TZ = 'Europe/Berlin';
   try {
   const a = await start([event('Night shift', new Date(2027, 2, 27, 22), 480), event('Lunch', new Date(2027, 2, 29, 12), 60)], { at: new Date(2027, 2, 26, 9) });
-  assert.equal(head(a.screen), 'Sunday is the fullest: 6 h'); await a.tap(); assert.ok(texts(a.screen).includes('until 7:00')); await a.down(); assert.ok(texts(a.screen).includes('Lunch'));
+  assert.equal(head(a.screen), 'Sunday is the fullest: 6 h'); await a.tap(); sees(a, 'until 7:00'); await a.down(); sees(a, 'Lunch');
   } finally { if (zone === undefined) delete process.env.TZ; else process.env.TZ = zone; }
 });
 test('more events than one answer holds: every day is asked for, and a day that is still cut says so', async () => {
@@ -327,7 +329,7 @@ test('no calendar, a no, and one that does not answer each say what to do', asyn
 });
 test('a calendar that fails later: the last picture stays, with its age, until it answers', async () => {
   const a = await start(WEEK), before = columns(a.screen); a.home.fail = 'failed';
-  await a.wait(6); assert.equal(head(a.screen), 'Friday is the fullest: 6 h 15'); assert.deepEqual(columns(a.screen), before); assert.ok(texts(a.screen).includes('The calendar does not answer. As it was 6 min ago.'));
+  await a.wait(6); assert.equal(head(a.screen), 'Friday is the fullest: 6 h 15'); assert.deepEqual(columns(a.screen), before); sees(a, 'The calendar does not answer. As it was 6 min ago.');
   await a.wait(1); assert.match(a.text, /7\smin ago/); a.home.fail = ''; await a.wait(2); assert.doesNotMatch(a.text, /ago/);
   a.home.fail = 'not-connected'; await a.wait(6); assert.match(a.text, /No calendar connected/); assert.doesNotMatch(a.text, /Friday/);
 });
@@ -336,7 +338,7 @@ test('it looks again every five minutes, not every second', async () => {
 });
 test('midnight and a long pause: the days move on, also when the calendar is silent', async () => {
   const a = await start(WEEK, { at: day(22, 23, 58) }); await a.up(); await a.up(); await a.up(); await a.tap(); assert.equal(head(a.screen), 'Today: free');
-  await a.wait(3); assert.equal(head(a.screen), 'Friday is the fullest: 6 h 15'); assert.ok(texts(a.screen).includes('Tue')); assert.deepEqual(bright(a.screen), [2]);
+  await a.wait(3); assert.equal(head(a.screen), 'Friday is the fullest: 6 h 15'); sees(a, 'Tue'); assert.deepEqual(bright(a.screen), [2]);
   a.home.fail = 'failed'; await a.wait(2 * 1440); assert.equal(head(a.screen), 'Today is the fullest: 6 h 15'); assert.equal(texts(a.screen).filter((t) => t === '?').length, 2, 'two days it knows nothing of');
   await a.up(); assert.match(head(a.screen), /not known yet/); await a.wait(9 * 1440); assert.match(a.text, /Still no answer/); assert.doesNotMatch(a.text, /Today/);
 });
