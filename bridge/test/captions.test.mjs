@@ -5,7 +5,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
-import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -16,6 +15,7 @@ import { makePhrases, BYTES_A_SECOND, MOST_WAITING } from '../glasses/phrases.js
 import { LONGEST_ON, QUIET_OFF } from '../glasses/captions.js';
 import { makeTools } from '../glasses/index.js';
 import { LINES, LINE_WIDTH, widthOf } from '../glasses/text.js';
+import { freePort } from './fixtures/port.mjs';
 
 // ---- what is asked for --------------------------------------------------------------------
 test('captions and listening along are recognised, also as speech-to-text writes them', () => {
@@ -405,7 +405,6 @@ test('every screen fits on the display, in each language', async () => {
 
 // ---- through the real bridge ----------------------------------------------------------------
 const here = path.dirname(fileURLToPath(import.meta.url));
-const freePort = () => new Promise((res) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
 test('the bridge: "start captions" opens the tool, sound comes back as text, and neither is in the log or on disk', async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-captions-')), key = 'test-key-0123456789abcdefghijklmn', asked = [];
   const model = http.createServer((req, res) => { let b = ''; req.on('data', (c) => { b += c; }); req.on('end', () => {

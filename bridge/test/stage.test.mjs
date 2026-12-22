@@ -17,6 +17,7 @@ import { linesOf } from '../glasses/stage.js';
 import { makeTools } from '../glasses/index.js';
 import { LINES, pixelsOf } from '../glasses/text.js';
 import { cleanEnv } from './helpers.mjs';
+import { freePort } from './fixtures/port.mjs';
 
 // ---- what is said ----------------------------------------------------------------------
 test('a request for a talk is recognised, with its name', () => {
@@ -312,7 +313,7 @@ before(async () => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-stage-test-'));
   speech = http.createServer((req, res) => { const parts = []; req.on('data', (c) => parts.push(c)); req.on('end', () => { heardWith.push(Buffer.concat(parts).toString('latin1')); res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify({ text: 'the secret merger budget' })); }); });
   await new Promise((r) => speech.listen(0, '127.0.0.1', r));
-  const free = http.createServer(); await new Promise((r) => free.listen(0, '127.0.0.1', r)); port = free.address().port; await new Promise((r) => free.close(r));
+  port = await freePort();
   child = spawn(process.execPath, [path.join(here, '..', 'server.mjs')], { env: cleanEnv({ PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, DATA_DIR: dir, SETTINGS_FILE: path.join(dir, 'none.env'), START_LM_STUDIO: '0', LLM_URL: 'http://127.0.0.1:9/v1', STT_URL: `http://127.0.0.1:${speech.address().port}/v1`, OPEN_BROWSER: '0' }) });
   child.stdout.on('data', (d) => { log += d; }); child.stderr.on('data', (d) => { log += d; });
   for (let i = 0; i < 200; i++) { try { await fetch(`http://127.0.0.1:${port}/`); return; } catch { await new Promise((r) => setTimeout(r, 50)); } }

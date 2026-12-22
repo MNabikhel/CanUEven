@@ -7,7 +7,6 @@
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import net from 'node:net';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -18,6 +17,7 @@ import { workIqConfig, programLookUp, readWrittenCall, withSource, LICENCE_FIRST
 import { openAiCompatible } from '../providers.mjs';
 import { settingsChanges, settingsView } from '../settings.mjs';
 import { stillRunning, cleanEnv } from './helpers.mjs';
+import { freePort } from './fixtures/port.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const serverFile = path.join(here, '..', 'server.mjs');
@@ -25,7 +25,6 @@ const fixture = path.join(here, 'fixtures', 'fake-workiq.mjs');
 const KEY = 'test-key-0123456789abcdef-PROGRAM';
 const MEETING = 'Your next meeting is "Budget review" with Dana Whitfield at 3:30 PM today in room Maple.';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const freePort = () => new Promise((res) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
 
 // ---- the stand-in program, started the way the bridge starts the real one ---------------
 const logs = [], programs = [];

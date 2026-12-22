@@ -2,7 +2,6 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import net from 'node:net';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -17,6 +16,7 @@ import { makeTools, makeFirst } from '../glasses/index.js';
 import { LINES, LINE_WIDTH, widthOf } from '../glasses/text.js';
 import { setupSteps } from '../panel/setup.js';
 import { cleanEnv } from './helpers.mjs';
+import { freePort } from './fixtures/port.mjs';
 
 test('help, what is held and forgetting are recognised as people say them, in English and Chinese', () => {
   for (const [want, said] of Object.entries({
@@ -346,7 +346,6 @@ test("the page's report holds nothing but known words", () => {
 
 // ---- the real bridge ----------------------------------------------------------------------
 const here = path.dirname(fileURLToPath(import.meta.url)), KEY = 'test-key-0123456789abcdefghijklmn';
-const freePort = () => new Promise((res) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
 let bridge, port, lm, dir, log = '', asked = 0, gate = null;
 /** The model waits with its answers until go(); asked is settled once it got a question. */
 const slowly = () => { let go, got; gate = { shut: new Promise((r) => { go = r; }), got: () => got() }; return { asked: new Promise((r) => { got = r; }), go() { gate = null; go(); } }; };

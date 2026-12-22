@@ -4,7 +4,6 @@ import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import fs from 'node:fs';
-import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -15,6 +14,7 @@ import { makeTools } from '../glasses/index.js';
 import { dayOf, pagesOf } from '../glasses/kept.js';
 import { LINES, LINE_WIDTH, widthOf, timeText } from '../glasses/text.js';
 import { cleanEnv } from './helpers.mjs';
+import { freePort } from './fixtures/port.mjs';
 
 // ---- what a sentence asks for ----------------------------------------------------------
 test('what the wearer wants kept is taken in their own words', () => {
@@ -242,7 +242,6 @@ const fake = http.createServer((req, res) => {
   });
 });
 let bridge, port, log = '';
-const freePort = () => new Promise((r) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
 function request(method, route, body, phone = false) {
   return new Promise((resolve, reject) => {
     const r = http.request({ host: '127.0.0.1', port, method, path: `/k/${KEY}/${route}`, headers: { Host: phone ? `192.168.1.20:${port}` : `localhost:${port}`, ...(body ? { 'Content-Type': 'application/json' } : {}) } }, (res) => {

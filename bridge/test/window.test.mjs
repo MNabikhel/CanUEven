@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { cleanEnv } from './helpers.mjs';
 import { spawn, spawnSync } from 'node:child_process';
 import http from 'node:http';
-import net from 'node:net';
+import { freePort } from './fixtures/port.mjs';
 import { NOTE_NAME, programOnDisk, programPath, partsHere, windowChoice, windowPlan, windowView, plainReason, fetchProgram,
   rememberNoWindow, noted, noteReason, forgetNoWindow, windowNodeProblem } from '../app/window.mjs';
 
@@ -474,7 +474,7 @@ test('Settings, from the real server: a Node.js too old to fetch the window is s
     'node_modules/electron': { engines: { node: `>= ${version}` } }, 'node_modules/@electron/get': { engines: { node: `>=${version}` } } } }));
   needs('99.0.0');
   const KEY = 'test-key-0123456789abcdefghijklmn', settingsFile = path.join(root, 'settings.env');
-  const free = await new Promise((r) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
+  const free = await freePort();
   const child = spawn(process.execPath, [path.join(bridge, 'server.mjs')], { stdio: 'ignore', env: cleanEnv({
     SETTINGS_FILE: settingsFile, DATA_DIR: '', PORT: String(free), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY,
     OWN_WINDOW: undefined, APP_WINDOW: undefined, PROVIDER: '', LLM_URL: 'http://127.0.0.1:9/v1', STT_URL: '', STT_CMD: 'x' }) });

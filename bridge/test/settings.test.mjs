@@ -5,7 +5,6 @@ import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
-import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
@@ -13,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { settingsChanges, settingsView, saveSettings, readSettings, loadSettings, withoutSecrets, DEFAULT_SYSTEM, keyRemoval } from '../settings.mjs';
 import { KEYS_AT } from '../panel/keys.js';
 import { cleanEnv, SETTING_NAMES } from './helpers.mjs';
+import { freePort } from './fixtures/port.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const serverFile = path.join(here, '..', 'server.mjs');
@@ -21,7 +21,6 @@ const OPENAI_KEY = 'sk-test-openai-SECRETSECRET-wxyz';
 const settingsFile = path.join(os.tmpdir(), `g2-settings-test-${process.pid}.env`);
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-settings-'));   // a data folder of the checks' own, not the app's
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const freePort = () => new Promise((res) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
 const listen = (server) => new Promise((r) => server.listen(0, '127.0.0.1', () => r(server.address().port)));
 const k = (route) => `/k/${KEY}/${route}`;
 

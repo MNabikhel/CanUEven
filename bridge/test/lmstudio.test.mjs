@@ -7,7 +7,6 @@ import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
-import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -17,13 +16,13 @@ import { SUGGESTIONS, suggestModel, wantedContext, CONTEXT } from '../lmstudio.m
 import { fitsMemory, modelFacts, contextsToTry, pickModel } from '../lib.mjs';
 import { NOTE_NAME, rememberNoWindow, programOnDisk, windowNodeProblem } from '../app/window.mjs';
 import { readSettings } from '../settings.mjs';
+import { freePort } from './fixtures/port.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const serverFile = path.join(here, '..', 'server.mjs');
 const KEY = 'test-key-0123456789abcdefghijklmn';
 const GB = 2 ** 30;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const freePort = () => new Promise((res) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
 
 // ---- the parts that need no bridge ---------------------------------------------------------
 test('the model offered when LM Studio has none follows the computer\'s memory', () => {

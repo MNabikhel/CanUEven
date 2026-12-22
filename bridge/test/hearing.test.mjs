@@ -7,7 +7,6 @@ import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import fs from 'node:fs';
-import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -20,6 +19,7 @@ import { makeLive } from '../glasses/live.js';
 import speech, { readLine, readWords, putRight, MOST_WORDS } from '../features/speech.mjs';
 import { FILES } from './fixtures/fake-model.mjs';
 import { Tensor, InferenceSession } from './fixtures/fake-runtime.mjs';
+import { freePort } from './fixtures/port.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-hearing-test-'));
@@ -337,7 +337,6 @@ const lm = http.createServer((req, res) => {
   });
 });
 await new Promise((r) => lm.listen(0, '127.0.0.1', r));
-const freePort = () => new Promise((res) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
 const started = [];
 async function bridge(env = {}, { model = true, whisper = false } = {}) {
   const port = await freePort(), dir = path.join(tmp, String(port)), looks = path.join(dir, 'looks');

@@ -9,7 +9,6 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import http from 'node:http';
-import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
@@ -19,6 +18,7 @@ import { openAiCompatible } from '../providers.mjs';
 import { privacyOf, privacyOnPhone } from '../glasses/privacy.js';
 import { workIqConfig, transcript, workIqProblem, fromOutput, withSource, WORK_IQ_SYSTEM, NEEDS_ENCRYPTION, writtenToolCall } from '../workiq.mjs';
 import { settingsChanges, settingsView, readSettings } from '../settings.mjs';
+import { freePort } from './fixtures/port.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const serverFile = path.join(here, '..', 'server.mjs');
@@ -29,7 +29,6 @@ const ZH_MEETING = '下午三点开会。';
 const ZH_OWN = '台北是首都。（来自 Work IQ）';                               // the model's own words, falsely marked as looked up
 const SECRET_QUESTION = 'when is my next meeting about the secret merger';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const freePort = () => new Promise((res) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
 
 // What a real LM Studio answered (Dec 14, 2026) when its settings did not allow it:
 const DENIED = { error: { message: "Permission denied to use plugin 'mcp/workiq'. Ensure that the server configuration allows plugin usage and, if using an API token, it has the necessary permissions.", type: 'invalid_request', param: 'integrations', code: null } };

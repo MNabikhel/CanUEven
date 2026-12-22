@@ -5,7 +5,6 @@ import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
-import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
@@ -22,6 +21,7 @@ import { FEATURES, featureFor } from '../features/index.mjs';
 import { makeTools } from '../glasses/index.js';
 import { allLines } from '../glasses/papers.js';
 import { LINES, LINE_WIDTH, widthOf } from '../glasses/text.js';
+import { freePort } from './fixtures/port.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -553,7 +553,6 @@ const fakeLm = http.createServer((req, res) => {
     res.end('data: [DONE]\n\n');
   });
 });
-const freePort = () => new Promise((res) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
 
 test('through the bridge: a file goes in on the computer, the phone asks, and neither the log nor the phone gets more than the answer', async (t) => {
   const lmPort = await new Promise((r) => fakeLm.listen(0, '127.0.0.1', () => r(fakeLm.address().port))), port = await freePort(), dir = newDir();

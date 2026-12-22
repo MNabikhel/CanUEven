@@ -4,7 +4,6 @@ import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import fs from 'node:fs';
-import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -19,6 +18,7 @@ import { makeGlassStore } from '../glassapps/store.mjs';
 import { makeTools } from '../glasses/index.js';
 import { LINES, LINE_WIDTH, widthOf, twelve } from '../glasses/text.js';
 import { cleanEnv } from './helpers.mjs';
+import { freePort } from './fixtures/port.mjs';
 
 const COUNTER = `app({
   start(g) { this.n = g.load('n') || 0; this.draw(g); },
@@ -243,7 +243,7 @@ before(async () => {
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const at = `http://127.0.0.1:${server.address().port}`;
-  port = await new Promise((r) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
+  port = await freePort();
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-builder-bridge-'));
   bridge = spawn(process.execPath, [path.join(here, '../server.mjs')], { env: cleanEnv({ DATA_DIR: dir, PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_URL: `${at}/v1`, OPENAI_BASE_URL: `${at}/v1`, ANTHROPIC_BASE_URL: at, STT_URL: 'http://127.0.0.1:1/v1', OPEN_BROWSER: '0', START_LM_STUDIO: '0' }), stdio: ['ignore', 'pipe', 'pipe'] });
   let out = ''; bridge.stdout.on('data', (d) => { out += d; }); bridge.stderr.on('data', (d) => { out += d; }); bridge.said = () => out;

@@ -6,13 +6,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import http from 'node:http';
-import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { cleanEnv } from './helpers.mjs';
 import { appRequest, extractHtml, appName, withReporter, codeProblem, appProblem, BUILDER } from '../apps.mjs';
+import { freePort } from './fixtures/port.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const serverFile = path.join(here, '..', 'server.mjs');
@@ -22,7 +22,6 @@ const LIBRARY = PONG.replace('<script>', '<script src="https://cdn.jsdelivr.net/
 const KEY = 'test-key-0123456789abcdefghijklmn';
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-apps-test-'));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const freePort = () => new Promise((res) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
 
 // ---- stand-in for LM Studio: answers a build request with a small game ---------------
 // A build asked "slowly" thinks out loud first, then waits until the check calls lm.release().

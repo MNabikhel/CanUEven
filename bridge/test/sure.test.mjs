@@ -4,7 +4,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -15,6 +14,7 @@ import { allPlaces } from '../features/sure/cities.mjs';
 import { zoneName } from '../features/sure/times.mjs';
 import { nowNote } from '../lib.mjs';
 import { cleanEnv } from './helpers.mjs';
+import { freePort } from './fixtures/port.mjs';
 
 // Monday 21 December 2026, 16:24 in Berlin
 const NOW = Date.parse('2026-12-21T15:24:10Z');
@@ -224,7 +224,7 @@ test('the computer answers at once without asking the model, and by the clock of
   const bodies = [];
   const lm = http.createServer((req, res) => { if (req.url.includes('chat')) { asked++; let b = ''; req.on('data', (d) => { b += d; }); req.on('end', () => bodies.push(b)); } res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(req.url.includes('chat') ? { choices: [{ message: { role: 'assistant', content: 'From the model.' } }] } : { data: [{ id: 'm' }], models: [{ type: 'llm', key: 'm', display_name: 'm', loaded_instances: [{ id: 'm' }] }] })); });
   await new Promise((r) => lm.listen(0, '127.0.0.1', r));
-  const port = await new Promise((r) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
+  const port = await freePort();
   const here = path.dirname(fileURLToPath(import.meta.url)), KEY = 'test-key-0123456789abcdefghijklmn';
   const child = spawn(process.execPath, [path.join(here, '..', 'server.mjs')], { stdio: 'ignore', env: cleanEnv({ PORT: port, HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_MODEL: 'm', LLM_URL: `http://127.0.0.1:${lm.address().port}/v1`, SETTINGS_FILE: path.join(os.tmpdir(), `sure-none-${process.pid}.env`), STT_URL: 'http://127.0.0.1:9/v1' }) });
   t.after(() => { child.kill(); lm.close(); lm.closeAllConnections(); });

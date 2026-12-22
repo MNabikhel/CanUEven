@@ -13,6 +13,7 @@ import zlib from 'node:zlib';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { cleanEnv } from './helpers.mjs';
+import { freePort } from './fixtures/port.mjs';
 import {
   REPO, updateSource, isVersion, compareVersions, safePath, isProtected, readTar,
   checkForUpdate, downloadUpdate, updateState, forgetUpdate, applyStaged, isCheckout,
@@ -24,7 +25,6 @@ const SHA = '4f'.repeat(20);
 const KEY = 'test-key-0123456789abcdefghijklmn';
 const temps = [];
 const tempDir = (name) => { const d = fs.mkdtempSync(path.join(os.tmpdir(), `canueven-${name}-`)); temps.push(d); return d; };
-const freePort = () => new Promise((res) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
 const isBat = (p) => /\.(bat|cmd)$/i.test(p);
 const crlf = (data) => Buffer.from(data.toString('latin1').replace(/\r?\n/g, '\r\n'), 'latin1');
 

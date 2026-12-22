@@ -24,6 +24,7 @@ import { spawn, spawnSync, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { REPO } from '../update.mjs';
 import { cleanEnv } from './helpers.mjs';
+import { freePort } from './fixtures/port.mjs';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const windows = process.platform === 'win32';
@@ -84,7 +85,6 @@ const gitHub = http.createServer((req, res) => {
 await new Promise((r) => gitHub.listen(0, '127.0.0.1', r));
 
 // ---- a computer without Node.js ------------------------------------------------------------
-const freePort = () => new Promise((r) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => r(port)); }); });
 const port = await freePort();
 const home = path.join(temp, 'home'), noNode = path.join(temp, 'no-node');
 fs.mkdirSync(home); fs.mkdirSync(noNode);

@@ -5,13 +5,13 @@ import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import fs from 'node:fs';
-import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { anthropic, isChatModel } from '../providers.mjs';
 import { cleanEnv as withoutShellSettings } from './helpers.mjs';
+import { freePort } from './fixtures/port.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const serverFile = path.join(here, '..', 'server.mjs');
@@ -28,7 +28,6 @@ const cleanEnv = withoutShellSettings({
   LOG_TEXT: '', STT_URL: '', STT_CMD: 'x', HOST: '127.0.0.1', BRIDGE_TOKEN: KEY,
 });
 
-const freePort = () => new Promise((res) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const k = (route) => `/k/${KEY}/${route}`;
 const lines = (text) => text.trim().split('\n').map((l) => JSON.parse(l));

@@ -862,7 +862,7 @@ In short. The details, with dates and figures, are in [docs/tested.md](docs/test
 
 | What | How it was tried |
 | --- | --- |
-| The rules above, and every tool | About 1,490 automated checks, with stand-ins for everything outside CanUEven. GitHub runs them on Linux, Windows and a Mac for every proposed change. |
+| The rules above, and every tool | About 1,500 automated checks, with stand-ins for everything outside CanUEven. GitHub runs them on Linux, Windows and a Mac for every proposed change. |
 | Questions and most tools on the glasses | Even's simulator on Linux, with computer voices and recordings of people |
 | The start files and an update | For real, by a program, on GitHub's Windows machine and Mac. Nobody has double-clicked them there. |
 | LM Studio | Its real server on Linux with small models, for version 0.5.0. Newer tools were tried with small models in another program, or with stand-ins. |
