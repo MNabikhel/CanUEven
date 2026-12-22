@@ -1,0 +1,76 @@
+w01||Make me an app where I tap when I start working and tap when I stop, and it shows how many hours I did this week
+w02||I need an app for my sales calls, before the call I say the client's name and afterwards I tap how it went and I want to see how many went well
+w03|s|Build an app that shows which of my meetings today I could have skipped, I decide and it adds up the hours
+w04||Make an app for counting stock in the storeroom, I say the thing and then I count with taps
+w05||Make me an app to learn for my biology exam, I say question and answer and it asks me later
+w06||I want an app that tells me when to leave so I catch my train, I say what time the train goes and how long I need to walk
+w07||Make an app that counts laps at the pool, twenty five metre pool, and how far I swam
+w08||Create an app that reads the price tag I am looking at and tells me if it is a good deal|imp
+w09||Make me an app that helps me not talk too long when I present, eight minutes, five slides
+w10|s|I want an app that shows my to-dos one at a time so I do not get overwhelmed
+w11||Build me an app for work
+w12||Make an app that shows how much money this meeting is costing, I say how many people
+w13||Make me an app that says which of the kids gets to choose the film tonight, Ben, Lucy and Noor, it has to be fair over the weeks
+w14||I want an app for the plants, I have nine and they all need water on different days
+w15||Make an app that measures my heart rate during the run|imp
+w16||Make an app that plans my shifts, early late and night, so I see what I have this week
+w17||Build an app where I log every call I promised to return and tick them off
+w18||I'd like an app that gives me one question to ask on a date when it gets quiet
+w19||Make me an app that tracks how much I lift, squat bench and deadlift, and shows if I am getting stronger
+w20||Make an app to split the driving, we are two drivers and want to swap every ninety minutes
+w21||Make an app that hides how late it is until five o'clock
+w22||Make an app that translates what the waiter says into English
+w23|s|Make an app that finds an hour for deep work tomorrow and puts it in my calendar
+w24||I want an app that shows me the moon
+w25||Make me an app for interviews, I have six questions I ask everybody and I rate each answer from one to five
+w26||Make an app that tells me who is standing in front of me|imp
+w27||Build an app that keeps an eye on the parking meter
+w28||Make an app for my expenses on this trip, I say what I spent and I have four hundred euros
+w29||Make me an app that gets me through a boring wait of ten minutes
+w30||Make an app that shows the next step of the recipe for pancakes while my hands are dirty
+w31||给我做一个应用，记录我每天写论文的字数，目标是五万字
+w32||做一个应用，帮我盘点仓库，我说数量它加起来
+w33|s|做一个应用，显示我今天还有几个会，下一个会还有多久
+w34||我想要一个应用，每天早上考我十个英语单词
+w35||做一个应用，帮我记住每个客户上次聊了什么
+w36||给我做一个应用，喝水提醒，每两个小时一次
+w37||做一个应用，看一眼冰箱就告诉我能做什么菜|imp
+w38||做一个应用，打羽毛球的时候记分，二十一分一局
+w39||Make an app that shows how full my week is, but I tell it because my work calendar is locked
+w40||Make an app that is like a tiny window, somewhere nice, for when I am stuck at my desk
+h01||Make an app that tracks which quotes I have sent out and which ones came back with a yes
+h02||Make me an app for the standup, everybody gets two minutes and there are seven of us
+h03||I want an app that counts boxes as they come off the truck, there should be a hundred and forty four
+h04|s|Make an app that shows me the next free half hour today
+h05||Build an app that helps me study for the driving test, traffic signs and rules
+h06||Make an app that reminds me to look away from the screen
+h07||Make me an app that keeps my packing list and I tick things off while I pack
+h08||Make an app for intervals, forty seconds hard and twenty seconds easy, eight rounds
+h09||Build an app that tells me how loud it is in here|imp
+h10||Make an app where I say an idea when I am walking and at my desk I see them all
+h11||Make an app that shows how long until my holiday, it starts on the fourteenth of February
+h12||Make me an app that compares two job offers
+h13||I want an app that remembers where I put things
+h14||Make an app that plays rock paper scissors with me and remembers who is ahead
+h15||Make me something that counts how often I say um, I mean an app|imp
+h16||做一个应用，开会的时候记下谁负责做什么
+h17||给我做一个番茄钟应用，看得到今天做了几个
+h18||做一个应用，记录宝宝什么时候喝奶，喝了多少
+h19|s|做一个应用，把我的待办按紧急程度画出来
+h20||做一个应用，告诉我附近哪里有厕所|imp
+n01||Make me an app for my rounds as a caretaker, twelve doors to check every evening, and if something is broken I say what and see it the next day
+n02||I need an app for a workshop, three groups work at the same time on different things and I have to know who needs me next and when each one is finished
+n03|s|Make an app that compares how long I thought a task would take with how long it really took
+n04||Make an app for selling at the market, five kinds of cheese with different prices, I tap what the customer wants and it says the total and what change to give
+n05||Make me an app for a negotiation, my target, my lowest, and what they offered each time, so I see where it is going
+n06|s|Make an app that prepares me for the next meeting, I say beforehand what I want to ask and it shows up when the meeting starts
+n07||I want to learn a speech by heart, about ten sentences, it should show me only the beginning of the next one
+n08||Make an app for our board game night, four players, points can also be minus, and who is dealing changes every round
+n09||Make an app that shows me jet lag, I fly from London to Tokyo on Thursday
+n10||I look after my mother, make an app for her pills, morning noon and night, did she take them or not, and when are they running out
+n11||Make an app that tells me when I should have stopped drinking coffee
+n12||Make an app that listens to my meeting and writes down the decisions|imp
+n13||做一个应用，帮我谈价钱，我说进价和对方出价，它告诉我还赚多少
+n14||给我做一个应用，记录我和朋友谁欠谁多少钱
+n15||做一个应用，三个会议室，我说哪间几点到几点有人用，一眼看出现在哪间空着
+n16||Make an app that helps me pick what to do first when everything is urgent

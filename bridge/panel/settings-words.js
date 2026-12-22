@@ -267,3 +267,24 @@ Object.assign(FORMS, {
   '{n} was removed.': '已移除 {n}。', '{n} is on the list. Try it: ask something with it on the glasses.': '{n} 已在列表里。试一试：在眼镜上问一个含有它的问题。', 'Keep it under {n} characters: a name or a word, not a sentence.': '请少于 {n} 个字符：写名字或词语，不要写句子。', 'There is room for {n} words. Remove one you no longer need first.': '最多可以有 {n} 个词。请先移除一个不再需要的。',
 });
 Object.assign(ZH, { 'pictures of text': '文字的图片', 'unusual letters or pictures of text': '特殊的字或文字的图片' });
+// files that are busy, damaged or cannot be written
+Object.assign(FORMS, {
+  'The settings file is damaged, so nothing was changed. Correct it in a text editor, or move it somewhere else to start with new settings: {f}': '设置文件已损坏，所以什么都没有改动。请用文本编辑器改正，或把它移到别处以使用新的设置：{f}',
+  'The file with these cards cannot be opened: {f}. Close other programs that use it, then try again.': '无法打开这组卡片的文件：{f}。请关闭正在使用它的其他程序，然后再试。',
+  'The file with these cards is damaged: {f}. Nothing was changed in it. Delete it here, or put it right in a text editor.': '这组卡片的文件已损坏：{f}。里面什么都没有改动。请在这里删除，或用文本编辑器改正。',
+  'The folder with your cards cannot be opened: {f}. Close other programs that use it, then try again.': '无法打开存放卡片的文件夹：{f}。请关闭正在使用它的其他程序，然后再试。',
+  'The file with your names and words cannot be opened: {f}. Close other programs that use it, then try again.': '无法打开保存名字和词语的文件：{f}。请关闭正在使用它的其他程序，然后再试。',
+  'The file with your names and words is damaged: {f}. Nothing was changed in it. Move it somewhere else to start again with an empty list.': '保存名字和词语的文件已损坏：{f}。里面什么都没有改动。把它移到别处，就会从空的重新开始。',
+  'The file with this talk cannot be opened: {f}. Close other programs that use it, then try again.': '无法打开这个演讲的文件：{f}。请关闭正在使用它的其他程序，然后再试。',
+  'The folder with your talks cannot be opened: {f}. Close other programs that use it, then try again.': '无法打开存放演讲的文件夹：{f}。请关闭正在使用它的其他程序，然后再试。',
+  'The folder with your papers cannot be opened: {f}. Close other programs that use it, then try again.': '无法打开存放文件的文件夹：{f}。请关闭正在使用它的其他程序，然后再试。',
+  'The file with this paper cannot be opened: {f}. Close other programs that use it, then try again.': '无法打开这份文件：{f}。请关闭正在使用它的其他程序，然后再试。',
+  'The file cannot be opened: {f}. Close other programs that use it, then open this page again.': '无法打开文件：{f}。请关闭正在使用它的其他程序，然后重新打开本页。',
+  'The file could not be saved ({n}). Try again. If it happens again, restart this computer.': '无法保存文件（{n}）。请再试一次。如果还是这样，请重启这台电脑。',
+});
+Object.assign(ZH, {
+  'The damaged file is deleted.': '损坏的文件已删除。', 'The file could not be deleted. Close any program that has it open, then try again.': '无法删除文件。请关闭正在使用它的程序，然后再试。',
+  'Damaged cards': '已损坏的卡片', 'Cards that cannot be opened now': '现在无法打开的卡片', 'A paper that cannot be opened now': '现在无法打开的文件', 'Damaged paper': '已损坏的文件',
+  'The file in CanUEven’s folder was changed or cut off. Delete this and add your paper again.': 'CanUEven 文件夹里的这个文件被改动过或不完整。请删除它，再重新添加你的文件。',
+  'There is no more room for your files on this computer. Free some space, then try again.': '这台电脑上已经没有地方存放你的文件。请腾出一些空间，然后再试。', 'Another program is using the file. Close it or wait a moment, then try again.': '另一个程序正在使用这个文件。请关闭它或稍等一下，然后再试。',
+});

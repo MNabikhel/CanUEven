@@ -7,13 +7,14 @@ rem Names used further down. This PC may have variables of its own with the same
 set "OLD="
 set "NEW="
 set "PROBLEM="
+set "SEEN="
 title CanUEven
 cd /d "%~dp0bridge" 2>nul
 if not exist "app\launch.mjs" goto alone
 
 set "NODE_VERSION=v22.24.0"
 rem DEPS is raised whenever the parts the app needs change
-set "DEPS=4"
+set "DEPS=5"
 set "npm_config_cache=%CD%\.local\npm-cache"
 set "npm_config_update_notifier=false"
 
@@ -38,7 +39,10 @@ set "NODE_DIR=node-%NODE_VERSION%-win-x64"
 set "NODE_SUM=4263b6f719b291ceec663d4416100e745429f3981e76eb97d362409e635e3366"
 if /i "%PROCESSOR_ARCHITECTURE%"=="ARM64" set "NODE_DIR=node-%NODE_VERSION%-win-arm64"
 if /i "%PROCESSOR_ARCHITECTURE%"=="ARM64" set "NODE_SUM=05f458a6f16a9f035b1ee8e007416892b081fc3e3ce89f8f60feba99a8efae61"
-echo   Node.js:     not on this PC, fetching a private copy into this folder, about 35 MB, one time...
+set "MISSING=not on this PC"
+where node >nul 2>nul && set "SEEN=1"
+if defined SEEN set "MISSING=the one on this PC is too old or incomplete"
+echo   Node.js:     %MISSING%, fetching a private copy into this folder, about 35 MB, one time...
 rem It is put together in a folder of its own, NEW, with the first number that is free. It gets its
 rem name only when it is whole, so a start that breaks off does no harm. One that does not work goes
 rem away first, so that at the end only a second start can have put one there: that one is whole,
@@ -52,6 +56,7 @@ set "CODE=%errorlevel%"
 if not "%CODE%"=="0" goto not_fetched
 call certutil -hashfile "%NEW%\node.zip" SHA256 | findstr /i /c:"%NODE_SUM%" >nul
 if errorlevel 1 goto not_official
+echo   Node.js:     unpacking, this can take a minute...
 call tar -xf "%NEW%\node.zip" -C "%NEW%" 2>nul
 if errorlevel 1 goto not_unpacked
 rem Windows does not move a folder while a virus scanner still reads the new files in it, so this
@@ -87,7 +92,7 @@ rem itself ends with a code below 0, which "errorlevel 1" does not see.
 echo This file was started without the rest of CanUEven.
 echo If you opened the ZIP: close this window, right-click the ZIP, choose Extract All, and start the file in the new folder.
 echo If you moved this file: put it back in the CanUEven folder. For the desktop, make a shortcut to it instead of a copy.
-echo If the folder is on a network drive: copy it to this PC, for example to Documents.
+echo If the folder is on a network drive: copy it to this PC, into your own user folder.
 goto stop
 
 :semicolon
@@ -99,10 +104,11 @@ rem Why the download of Node.js failed, from curl's code
 :not_fetched
 echo.
 set "TEXT=Could not fetch Node.js. Check the internet connection and try again, or install the LTS version from https://nodejs.org. (code %CODE%)"
-if "%CODE%"=="6" set "TEXT=This computer could not find the internet. Connect to Wi-Fi, then double-click this file again."
+if "%CODE%"=="5" set "TEXT=This computer is set to use a proxy that could not be found. On a company computer, ask IT."
+if "%CODE%"=="6" set "TEXT=This computer could not find the internet. Connect to Wi-Fi, then double-click this file again. If websites open in your browser, this network uses a proxy that CanUEven does not know: on a company computer, ask IT."
 for %%c in (7 18 28 56) do if "%CODE%"=="%%c" set "TEXT=nodejs.org could not be reached, or the download was cut off. Try again. On a company computer, ask IT whether nodejs.org is allowed."
 if "%CODE%"=="22" set "TEXT=The download was refused. On a company computer, ask IT whether nodejs.org is allowed."
-if "%CODE%"=="23" set "TEXT=The file could not be saved. The disk may be full, or CanUEven may not save in this folder. Free about 1 GB, or move the CanUEven folder to Documents, then start it there."
+if "%CODE%"=="23" set "TEXT=The file could not be saved. The disk may be full, or CanUEven may not save in this folder. Free about 1 GB, or move the CanUEven folder into your own user folder, then start it there."
 for %%c in (35 60 77) do if "%CODE%"=="%%c" set "TEXT=A security check on this network stands in between, so the download was not used. On a company computer, ask IT whether nodejs.org is allowed."
 echo %TEXT%
 goto stop
@@ -117,7 +123,8 @@ echo Node.js could not be unpacked. The disk may be full: free about 1 GB, then 
 goto stop
 
 :not_running
-echo Node.js was fetched, but it does not run on this PC. On a company computer, ask IT.
+echo Node.js was fetched, but it does not run on this PC. On a company computer, ask IT,
+echo and name the file bridge\.local\node\node.exe in the CanUEven folder.
 echo Otherwise install the LTS version from https://nodejs.org, then double-click this file again.
 
 :stop

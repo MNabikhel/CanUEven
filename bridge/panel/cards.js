@@ -45,6 +45,7 @@ export default {
     function draw() {
       const day = (d) => dateOf(`${d}T12:00`, { day: 'numeric', month: 'short' });
       list.replaceChildren(...sets.map((set) => {
+        if (set.damaged) return el('details', {}, el('summary', {}, set.title), el('p', { className: 'note bad', textContent: set.note }), el('div', { className: 'buttons' }, deleting('Delete', 'Really delete?', () => doing(() => post('cards-delete', { id: set.id }), 'The damaged file is deleted.'))));
         const n = set.cards.length, cards = el('ul', {}, ...set.cards.map((c) => el('li', {}, el('span', { textContent: `${c.front} = ${c.back}`, translate: false }), ' ', el('span', { className: 'detail', textContent: c.due <= today ? '(due today)' : `(comes back ${day(c.due)})` }))));
         const remove = deleting('Delete', 'Really delete?', async () => { await doing(() => post('cards-delete', { id: set.id }), `"${set.title}" is deleted.`); if (editing === set.id) edit(null); });
         const change = button('Change', () => edit(set));

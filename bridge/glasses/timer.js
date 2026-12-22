@@ -51,6 +51,7 @@ export default {
   kind: 'timer',
   create({ now, open, isOpen, leave, tell, takeOver, waiting, voice = () => false }) {
     let timers = [], nextId = 1, lang = 'en', before = null;   // before: as they were when one was last tapped
+    const ranOut = new Set();             // the numbers of those that were up: any other that is gone was taken away before
     let view = { at: 0, one: true };       // at: the id of the timer that is meant; one: shown by itself; pick: what the list is choosing for
     const w = () => inLanguage(WORDS, lang);
     const left = (t) => (t.end - (t.pausedAt || now())) / 1000;
@@ -81,7 +82,7 @@ export default {
       stop(t) { const name = nameOf(t); remove(t); return tell(fill(w().timerOff, { n: name })); },
       pause(t) { t.pausedAt ||= now(); return show(t); },
       resume(t) { goOn(t); return show(t); },
-      restart(t) { t.at = false; t.end = now() + t.seconds * 1000; t.pausedAt = 0; return show(t); },
+      restart(t) { ranOut.delete(t.id); t.at = false; t.end = now() + t.seconds * 1000; t.pausedAt = 0; return show(t); },
       add(t, seconds) { t.end += seconds * 1000; return show(t); },
       show,
     };
@@ -140,6 +141,8 @@ export default {
       drop(id) { timers = timers.filter((t) => t.id !== id); },
       /** The seconds left of a timer another tool has started, or null when it is over or gone. */
       leftOf(id) { const t = timers.find((each) => each.id === id && !each.rang); return t ? shown(t) : null; },
+      /** Did that timer run out? One that was stopped did not. */
+      ranOut: (id) => ranOut.has(id),
 
       screen() {
         const t = w(), up = ringing();
@@ -220,7 +223,7 @@ export default {
         const each = sorted().map((t) => `${clock(Math.max(0, left(t)))}${t.label ? ` (${t.label})` : ''}`).join(', ');
         return `${timers.length === 1 ? w().timer : `${fill(w().timers, { n: timers.length })}:`} ${each}`;
       },
-      forget() { timers = []; asked = []; },
+      forget() { timers = []; asked = []; ranOut.clear(); },
       swipes: () => timers.some((t) => !t.rang),
       fromHome() { view = { at: sorted()[0].id, one: timers.length === 1 }; },
       note() {
@@ -232,6 +235,7 @@ export default {
         return cut(fill(all.length > 1 ? t.untilMany : t.until, values), LINE_WIDTH + 4);
       },
       tick() {
+        for (const t of timers) if (!t.pausedAt && left(t) <= 0) ranOut.add(t.id);
         const next = ringing() ? null : due(), back = isOpen() ? view : null;
         if (next) takeOver(() => { next.rang = now(); view = { ...view, back }; });
       },
