@@ -175,8 +175,12 @@ stopped, and the glasses say so.
 
 ### `hears`: a sentence for an app that is not open
 
-Only for apps that come with CanUEven, and for those made from its own templates (`recipe` in about.json). In any other
-app both `hears` and `said` do nothing. (This part is not told to a model that writes an app.)
+Every app can take part. Those that come with CanUEven, and those made from its own templates (`recipe` in about.json, which
+never comes from a model), hear a sentence that fits. An app whose code a model wrote hears one only when the person names the app
+in that very sentence ("add ten to Push-ups"), or while it is on the display; never because a phrase happens to fit.
+`mayHear` below decides that. A model that writes an app is not told this part but a short one (`HEARS_PART` in
+`builder/prompt.mjs`): it writes the lines as `HEARS: ...` and `ASKS: ...`. Each is tried with made-up words (`trySaid` in
+`trial.mjs`), and one that does not work is left out; the app stays.
 
 "I just watered the plants" is said with no app open. The app does it, its picture is there for four seconds, and what was
 there before is back. about.json says which sentences, and the part `said` in the code does it:

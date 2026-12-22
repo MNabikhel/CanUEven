@@ -6,5 +6,21 @@
     "name": "抬头看",
     "about": "今晚能看到哪些行星和亮星，往哪里看"
   },
-  "uses": []
+  "uses": [],
+  "hears": {
+    "en": [
+      { "say": "what can I see in the sky [tonight|now|right now]", "ask": true },
+      { "say": "what is in the sky (tonight|now|right now)", "ask": true },
+      { "say": "(which|what) planets (can I see|are out|are up) [tonight|now|right now]", "ask": true },
+      { "say": "where is (mars|venus|jupiter|saturn|mercury|the moon) (tonight|now|right now)", "ask": true },
+      { "say": "where is (mars|venus|jupiter|saturn|mercury|the moon) in the sky [tonight|now|right now]", "ask": true },
+      { "say": "can I see (mars|venus|jupiter|saturn|mercury|the moon) (tonight|now|right now)", "ask": true }
+    ],
+    "zh": [
+      { "say": "[今晚|今天晚上|现在]天上(能看到|可以看到|有)什么", "ask": true },
+      { "say": "[今晚|今天晚上|现在](能看到|可以看到|有)(什么|哪些)行星", "ask": true },
+      { "say": "(金星|木星|水星|火星|土星|月亮)[今晚|现在]在哪里", "ask": true },
+      { "say": "(今晚|今天晚上|现在)(能看到|可以看到)(金星|木星|水星|火星|土星|月亮)[吗]", "ask": true }
+    ]
+  }
 }
