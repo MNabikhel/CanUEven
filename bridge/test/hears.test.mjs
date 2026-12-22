@@ -1,0 +1,186 @@
+// A sentence for an app that is not open: which lines about.json may have, what fits them, what the app gets and
+// may do, and that nothing lasts before it is wanted and everything goes back when it is taken back.
+import test, { after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { makeGlassStore, checkAbout } from '../glassapps/store.mjs';
+import { makeRunner } from '../glassapps/runner.mjs';
+import { mayHear, checkHears, hearsOf, whatFits, sentenceOf } from '../glassapps/hears.mjs';
+import { readReply } from '../builder/prompt.mjs';
+
+const folders = [], runners = [];
+const folder = () => { const f = fs.mkdtempSync(path.join(os.tmpdir(), 'hears-')); folders.push(f); return f; };
+after(() => { for (const r of runners) r.end(); for (const f of folders) fs.rmSync(f, { recursive: true, force: true }); });
+const same = async (t) => t;
+
+// ---- lines and sentences ------------------------------------------------------------------------------
+test('a line needs a word of its own, and brackets and gaps that fit together', () => {
+  for (const bad of ['I {text}', 'I my {text}', 'I [ate] {text}', '(I|we) {text}', '我{text}', '我了{text}', '{text} {name} ate', 'ate (b', 'ate b)', '(a|) ate', 'ate {food}', 'ate {text} [with] {name}', 'ate {text} and {text}', 'ate [{text}]', 'ate, {text}', `ate ${'x'.repeat(130)}`, '']) assert.throws(() => checkHears({ en: [bad] }), undefined, bad);
+  assert.throws(() => checkHears({ en: Array.from({ length: 9 }, () => 'ate {text}') }), /8 lines/);
+  assert.throws(() => checkHears(['ate {text}']));
+  assert.deepEqual(checkHears({ en: [' I  ate {text} ', { say: 'what did I eat', ask: true, more: 1 }, { say: 'eaten', ask: 1 }], zh: [] }), { en: ['I ate {text}', { say: 'what did I eat', ask: true }, 'eaten'] });
+  const once = checkAbout({ name: 'X', hears: { en: ['ate {text}'] } });
+  assert.deepEqual(checkAbout(once), once);
+  assert.equal('hears' in checkAbout({ name: 'X' }), false);
+});
+
+const app = (hears) => ({ included: true, hears: checkHears(hears) });
+test('a sentence fits a line as a whole, with polite words, an end mark and traditional characters', async () => {
+  const a = app({ en: ['I [just] (watered|took) {text}', { say: 'when did I last {text}', ask: true }, 'I promised {name} {text}', 'point for {name}', 'I did {number} push-ups'], zh: ['我[刚|刚刚](浇|喂)了{text}', '我[刚]给{name}打了电话', { say: '我上次{text}是什么时候', ask: true }, '我做了{number}个俯卧撑'] });
+  for (const [said, want] of [
+    ['I just watered the plants.', { text: 'the plants' }], ['OK, so I watered the plants!', { text: 'the plants' }], ['I TOOK the pill, thank you', { text: 'the pill' }],
+    ['When did I last water the plants?', { ask: true, text: 'water the plants' }], ['I promised Anna the report by Friday', { text: 'Anna the report by Friday' }],
+    ['Point for me.', { name: 'me' }], ['I did twenty-five push-ups', { number: 25 }], ['I did 1,000 push-ups', { number: 1000 }],
+    ['我刚刚浇了花。', { text: '花' }], ['我剛餵了貓', { text: '貓' }], ['我刚给志伟打了电话', { name: '志伟' }], ['我上次洗车是什么时候？', { ask: true, text: '洗车' }], ['我做了二十个俯卧撑', { number: 20 }],
+  ]) { const f = await whatFits(said, a, { script: same }); assert.ok(f, said); const { say, ...found } = f.found; assert.ok(say); assert.deepEqual(found, { ask: false, ...want }, said); assert.doesNotMatch(f.words, /[.?。？!]$/); }
+  for (const no of ['I just watered the plants?', 'I took the wrong train, what now', 'I took the train. What now', 'I just moved to Berlin', 'Why I watered the plants', 'point for', '我刚浇了花吗', '我浇了花没有', 'I did many push-ups', 'I watered', '', 'I watered ' + 'x '.repeat(90)]) assert.equal(await whatFits(no, a), null, no);
+});
+test('marks in a line are only marks, and an odd sentence takes no time', async () => {
+  const a = app({ en: ['a* ate {text}', '[very] [very] [very] [very] (big|big big) thing {text}'] });
+  assert.equal(await whatFits('aaa ate bread', a), null); assert.ok(await whatFits('a* ate bread', a));
+  const t = Date.now(); await whatFits('very big '.repeat(22), a); assert.ok(Date.now() - t < 500);
+});
+test('a sentence made for a line fits that line again', async () => {
+  const a = app({ en: ['I [just] (watered|fed) {text}', 'I promised {name} {text}'], zh: ['我[刚](浇|喂)了{text}'] });
+  for (const l of hearsOf(a)) { const s = sentenceOf(l, { text: l.lang === 'zh' ? '花' : 'the plants, twice', name: 'Anna' }); assert.equal((await whatFits(s, a)).found.say, l.say); }
+  assert.equal(sentenceOf(hearsOf(a)[1], { text: 'x' }), '');
+});
+
+// ---- who takes part ---------------------------------------------------------------------------------------
+const HEARS = { en: ['I ate {text}', { say: 'what did I eat', ask: true }] };
+const EATS = `app({ start(g) { g.show('start'); },
+  said(g, words, found) {
+    if (found.text === 'nothing') return false;
+    const list = g.load('list', []);
+    if (found.text === 'forever') for (;;);
+    if (found.text === 'late') return new Promise(() => {});
+    if (found.text === 'wrong') throw new Error('x');
+    if (found.text === 'silence') { g.save('list', [1]); return true; }
+    if (found.text === 'shut') { const codes = []; try { g.close(); } catch (e) { codes.push(e.code); }
+      return Promise.all(['ask', 'listen', 'use'].map((k) => g[k]('calendar', 'events').catch((e) => codes.push(e.code)))).then(() => { g.show(codes.join(' ')); }); }
+    if (!found.ask) { list.push(found.text); g.remind(g.now() + 3600000, found.text); g.home('ate ' + found.text); }
+    g.save('list', list);
+    g.draw({ shapes: [{ text: list.join(' '), at: [288, 100], size: 40 }], words: 'Eaten: ' + list.join(' '), bottom: 'mine' });
+  } });`;
+function set({ recipe = 'daily', code = EATS, connectors = () => null, more = {} } = {}) {
+  const dir = folder(), store = makeGlassStore(dir, { included: path.join(dir, 'none') }), runner = makeRunner({ store, connectors }); runners.push(runner);
+  const id = store.save('', { name: 'Eats', stays: false, hears: HEARS, ...(recipe ? { recipe } : {}), ...more }, code);
+  const ctx = { cfg: {}, script: same, encrypted: true };
+  const say = async (text, c = ctx) => { const f = await whatFits(text, store.get(id)); return f && runner.say(id, f.words, f.found, { ctx: c }); };
+  return { dir, store, runner, id, ctx, say, file: path.join(dir, id, 'data.json') };
+}
+test('an app whose code a model wrote is not asked, whatever its file says', async () => {
+  const { store, id, runner, ctx } = set({ recipe: '' });
+  assert.ok(store.get(id).hears); assert.equal(mayHear(store.get(id)), false); assert.deepEqual(hearsOf(store.get(id)), []);
+  assert.equal(await whatFits('I ate bread', store.get(id)), null);
+  assert.equal(await runner.say(id, 'I ate bread', { ask: false, text: 'bread' }, { ctx }), null);
+  assert.equal(mayHear({ recipe: true }), false); assert.equal(mayHear({ included: true, broken: true }), false);
+  const { about } = readReply('NAME: Eats\nABOUT: x\nUSES: none\nHEARS: I ate {text}\nRECIPE: daily\n```js\napp({ start(g) { g.show("x"); }, said() {} });\n```');
+  assert.equal('hears' in about || 'recipe' in about, false);
+});
+test('a new version written by a model no longer hears, and going back to the old one does', () => {
+  const { store, id } = set();
+  assert.ok(mayHear(store.get(id)));
+  store.save(id, { name: 'Eats', about: 'changed' }, EATS);
+  assert.equal(mayHear(store.get(id)), false); assert.equal(store.get(id).hears, undefined);
+  store.undo(id); assert.ok(mayHear(store.get(id)) && store.get(id).hears);
+});
+test('a line that cannot be used keeps no app from opening', () => {
+  const { store, id, dir } = set(), f = path.join(dir, id, 'about.json');
+  fs.writeFileSync(f, JSON.stringify({ ...JSON.parse(fs.readFileSync(f)), hears: { en: ['{text}'] } }));
+  assert.equal(store.get(id).name, 'Eats'); assert.deepEqual(hearsOf(store.get(id)), []);
+});
+
+// ---- nothing lasts before commit, and all of it goes back ----------------------------------------------------
+test('nothing lasts before commit; undo puts back every byte, the reminders and the line on the first screen', async () => {
+  const { store, runner, say, file, id, ctx } = set();
+  const first = await say('I ate bread');
+  assert.equal(first.changes, true); assert.equal(first.looks, false);
+  assert.equal(first.view.picture.bottom, 'Tap: open   Up: undo'); assert.match(first.view.lines.at(-1), /Up: undo/);
+  assert.equal(fs.existsSync(file), false); assert.deepEqual(runner.reminders(), []); assert.equal(await runner.home(ctx), null);
+  assert.deepEqual(await first.undo(), { ok: false });                    // nothing to take back yet
+  const done = await first.commit();
+  assert.ok(done.ok); assert.equal(done.view.reminders.length, 1); assert.equal(done.view.home.text, 'ate bread');
+  const bytes = fs.readFileSync(file, 'utf8'); assert.deepEqual(store.kept(id), { list: ['bread'] });
+  assert.equal(await first.commit(), done);                                // once
+  const reminders = runner.reminders(), second = await say('I ate jam');
+  await second.commit(); assert.equal(runner.reminders().length, 1); assert.deepEqual(store.kept(id).list, ['bread', 'jam']);
+  const [a, b] = await Promise.all([second.undo(), second.undo()]);
+  assert.equal(a, b); assert.equal(a.view.picture.words, 'Eaten: bread'); assert.equal(a.view.picture.bottom, 'Taken back');
+  assert.equal(fs.readFileSync(file, 'utf8'), bytes); assert.deepEqual(runner.reminders(), reminders); assert.equal((await runner.home(ctx)).text, 'ate bread');
+  await first.undo(); assert.equal(fs.existsSync(file), false); assert.deepEqual(runner.reminders(), []); assert.equal(await runner.home(ctx), null);
+});
+test('a look saves nothing, not even when the app tries', async () => {
+  const { say, file } = set(), it = await say('What did I eat?');
+  assert.equal(it.looks, true); assert.equal(it.changes, false); assert.equal(it.view.picture.bottom, 'Tap: open');
+  assert.ok((await it.commit()).ok); assert.equal(fs.existsSync(file), false); assert.deepEqual(await it.undo(), { ok: false });
+});
+test('not mine, a mistake, no picture, too long: null, and nothing is left behind', async () => {
+  const { say, file } = set();
+  for (const what of ['nothing', 'wrong', 'silence', 'forever', 'late']) { const t = Date.now(); assert.equal(await say(`I ate ${what}`), null, what); assert.ok(Date.now() - t < 9000, what); }
+  assert.equal(fs.existsSync(file), false);
+  const none = set({ code: `app({ start(g) { g.show('x'); } });` }); assert.equal(await none.say('I ate bread'), null);
+});
+test('inside said nobody can be asked and the app cannot close', async () => {
+  const { say } = set({ more: { uses: [{ connector: 'calendar', tools: ['events'], why: 'x' }] }, connectors: () => ({ mayShow() {}, list: () => [] }) });
+  assert.match((await say('I ate shut')).view.lines.join('\n'), /not-now not-now not-now not-now/);
+});
+test('the same app is open: it is closed at commit, not before, and what it kept meanwhile is not lost', async () => {
+  const { say, runner, id, ctx, store } = set({ code: EATS.replace("g.show('start');", "g.show('start'); }, tap(g) { g.save('list', [...g.load('list', []), 'tap']); g.show('tapped');") });
+  const { view } = await runner.open(id, { ctx }), tapped = await runner.touch(view.id, { what: 'tap', n: view.n, seen: 1000 }, ctx);
+  const it = await say('I ate bread'); assert.equal(it.view.picture.words, 'Eaten: tap bread');
+  assert.equal(runner.openNow().length, 1);
+  await it.commit(); assert.equal(runner.openNow().length, 0); assert.equal((await runner.look(view.id, tapped.n, ctx)).gone, true);
+  assert.deepEqual(store.kept(id).list, ['tap', 'bread']);
+  const again = await runner.open(id, { ctx }); await runner.touch(again.view.id, { what: 'tap', n: again.view.n, seen: 1000 }, ctx);
+  assert.deepEqual(await it.undo(), { ok: false });                        // used since: what was done there stays
+  const late = await say('I ate jam'); await runner.touch(again.view.id, { what: 'tap', n: 99, seen: 1000 }, ctx);
+  assert.deepEqual(await late.commit(), { ok: false });
+});
+test('an app that has looked at something connected: over plain Wi-Fi nothing runs and the screen says so', async () => {
+  let open = false;
+  const { say, store, id, file, ctx } = set({ connectors: () => ({ mayShow() { if (!open) throw new Error('no'); }, list: () => [] }) });
+  store.allow(id, { looked: true, yes: [] });
+  const it = await say('I ate bread', { ...ctx, encrypted: false });
+  assert.equal(it.sealed, true); assert.match(it.view.lines.join(' '), /Nothing was noted.*encrypted/s); assert.equal((await it.commit()).ok, false); assert.equal(fs.existsSync(file), false);
+  open = true; assert.equal((await say('I ate bread')).sealed, false);
+});
+test('while Work IQ is on, what was said marks the app at commit', async () => {
+  const { say, store, id } = set(), it = await say('I ate bread', { cfg: { workIq: {} }, script: same, encrypted: true });
+  assert.equal(store.knowsWork(id), false); await it.commit(); assert.equal(store.knowsWork(id), true);
+});
+test('the app is deleted meanwhile: nothing is written', async () => {
+  const { say, store, id, dir } = set(), it = await say('I ate bread');
+  store.remove(id); assert.deepEqual(await it.commit(), { ok: false }); assert.equal(fs.existsSync(path.join(dir, id)), false);
+});
+
+// ---- the feature --------------------------------------------------------------------------------------------
+import feature from '../features/hears.mjs';
+import { glassApps } from '../features/glassapps.mjs';
+/** Two apps that hear, and the ctx a feature gets. The store and runner of features/glassapps.mjs are made once. */
+const shared = folder(), ctxOf = (more = {}) => { const c = { cfg: {}, script: same, encrypted: true, lang: 'en', zh: false, appsFolder: shared, folder: shared, ...more }; c.later = () => c; return c; };
+test('one app: done at run and not at match; a tap on undo that arrives twice is done once', async () => {
+  const ctx = ctxOf(), { store, runner } = glassApps(ctx); runners.push(runner);
+  const id = store.save('', { name: 'Eats', stays: false, hears: HEARS, recipe: 'daily' }, EATS);
+  assert.equal(await feature.match('I ate nothing', ctx), null); assert.equal(await feature.match('How much bread should I eat?', ctx), null);
+  const asked = await feature.match('I ate bread', ctx); assert.deepEqual(store.kept(id), {});
+  const { reply, tool } = await feature.run(asked, ctx);
+  assert.equal(reply, 'Eaten: bread'); assert.equal(tool.do, 'visit'); assert.ok(tool.ticket); assert.deepEqual(store.kept(id), { list: ['bread'] });
+  const undo = feature.phone['POST app-undo'], [a, b] = await Promise.all([1, 2].map(() => undo(ctx, { body: { ticket: tool.ticket } })));
+  assert.ok(a.ok && a === b); assert.deepEqual(store.kept(id), {});
+  assert.deepEqual(await undo(ctx, { body: { ticket: 'x' } }), { ok: false });
+  const look = await feature.run(await feature.match('what did I eat', ctx), ctx); assert.equal(look.tool.ticket, '');
+  store.remove(id);
+});
+test('two apps fit: nothing is done before the tap on one of them, and then once', async () => {
+  const ctx = ctxOf(), { store } = glassApps(ctx), ids = ['One', 'Two'].map((name) => store.save('', { name, stays: false, hears: HEARS, recipe: 'daily' }, EATS));
+  const { tool } = await feature.run(await feature.match('I ate bread', ctx), ctx);
+  assert.equal(tool.do, 'list'); assert.equal(tool.note, 'Which one?'); assert.deepEqual(tool.apps.map((a) => a.name).sort(), ['One', 'Two']); for (const id of ids) assert.deepEqual(store.kept(id), {});
+  const pick = feature.phone['POST app-said'], one = tool.apps.find((a) => a.name === 'One'), body = { ticket: one.ticket };
+  const [a, b] = await Promise.all([pick(ctx, { body }), pick(ctx, { body })]);
+  assert.equal(a, b); assert.equal(a.tool.do, 'visit'); assert.deepEqual(store.kept(one.id), { list: ['bread'] }); assert.deepEqual(store.kept(ids.find((i) => i !== one.id)), {});
+  feature.forget('everything'); assert.match((await pick(ctx, { body })).reply, /too long/);
+  for (const id of ids) store.remove(id);
+});

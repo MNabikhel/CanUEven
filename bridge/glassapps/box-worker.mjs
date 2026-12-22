@@ -14,7 +14,7 @@ import { checkShapes, wordsIn } from './picture.mjs';
 import { timeText } from '../glasses/text.js';
 import engine from '@jitl/quickjs-wasmfile-release-sync';
 
-const { code, lang, hour12, kept, trial, limits: L } = workerData;
+const { code, lang, hour12, kept, trial, said, limits: L } = workerData;
 const tell = (m) => parentPort.postMessage(m);
 const clock = () => performance.now();
 const real = () => Date.now() + skew;
@@ -40,6 +40,8 @@ const formats = new Map();
 const plainSpaces = (s) => (typeof s === 'string' ? s.replace(/[\u00a0\u2009\u202f]/g, ' ') : s);
 const sizeOf = (s) => Buffer.byteLength(s);
 
+// A box for one sentence (said): the app is not open, so nobody is there to be asked anything, and nothing runs after it.
+const NOT_NOW = 'That does not work in said(g, words, found): the app is not open.';
 const OPS = {
   lang: () => ({ value: lang }),
   time: (ms) => (Number.isFinite(ms) ? { value: timeText(ms, { hour12, short: false }) } : no('g.time needs a moment: g.time(g.now()).', 'failed')),
@@ -51,7 +53,7 @@ const OPS = {
     asked.push({ t: 'home', lines: lines.filter((l) => l.text) });
     return { value: true };
   },
-  has: (names) => { has = Array.isArray(names) ? names.map(String).slice(0, 5) : []; },
+  has: (names) => { has = Array.isArray(names) ? names.map(String).slice(0, 6) : []; },
   show(s) { screen = { top: s.top === null ? null : String(s.top), body: (Array.isArray(s.body) ? s.body : []).slice(0, 200).map(String), bottom: s.bottom === null ? null : String(s.bottom) }; },
   draw(s) {
     let p;
@@ -60,8 +62,9 @@ const OPS = {
     screen = { shapes: p.shapes, odd: p.odd, words: said || wordsIn(p.shapes).join('\n').slice(0, 1000), mute: !said, bottom: s.bottom === null ? null : String(s.bottom) };
     return null;
   },
-  close() { closing = true; },
+  close() { if (said) return no(NOT_NOW, 'not-now'); closing = true; return null; },
   log(line) { if (logged++ < 200) asked.push({ t: 'log', line: String(line).slice(0, 500) }); },
+  notMine() { asked.push({ t: 'notMine' }); },
   settled(what) { asked.push({ t: 'settled', what: String(what).slice(0, 10) }); },
   failed({ what, error }) { asked.push({ t: 'failed', what: String(what).slice(0, 10), ...problem(error) }); },
   load(key) { return store.has(key) ? { value: JSON.parse(store.get(key)) } : null; },
@@ -99,6 +102,7 @@ const OPS = {
   },
   call({ id, op, args }) {
     if (!Object.hasOwn(L.atOnce, op) || op === 'remind') return no('There is no such call.', 'failed');
+    if (said) return no(NOT_NOW, 'not-now');
     if (op === 'ask' && !args.text.trim()) return no('g.ask needs a question.', 'failed');
     if (op === 'ask' && args.text.length > L.question) return no(`g.ask takes ${L.question} characters at most.`, 'limit');
     if (JSON.stringify(args).length > L.args) return no('That is too much to send at once.', 'limit');
@@ -196,7 +200,7 @@ function due(at) {
 }
 function wind() {
   clearTimeout(ringing);
-  if (trial || !timers.size || paused) return;
+  if (trial || said || !timers.size || paused) return;
   const next = Math.min(...[...timers.values()].map((t) => t.at));
   ringing = setTimeout(() => { if (due(real())) notBefore = clock() + turnMs * 4; wind(); }, Math.max(1, next - real(), notBefore - clock()));   // busy code rests four times as long as it worked
 }
@@ -205,6 +209,7 @@ let paused = false;
 // ---- what the rest of CanUEven sends ------------------------------------------------------------
 parentPort.on('message', (m) => {
   if (m.t === 'event') send('event', m.name);
+  else if (m.t === 'said') send('said', { words: m.words, found: m.found });
   else if (m.t === 'answer') { if (open.delete(m.id)) send('answer', { id: m.id, value: m.value, error: m.error }); }
   else if (m.t === 'pause') paused = m.on;
   else if (m.t === 'wait') {               // a trial: the time goes by at once, second by second

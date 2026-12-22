@@ -131,18 +131,18 @@
       const line = (t, u) => ({ text: text(t), until: u === undefined || u === null ? null : typeof u === 'number' && u >= 0 && u < 1e11 ? When.now() + u : ms(u) });
       return sure('home', what === null || what === undefined ? null : { ...line(what, until), then: (Array.isArray(then) ? then : []).map((x) => line(x?.text, x?.until)) });
     },
-    close() { ask('close'); },
+    close() { sure('close'); },
   });
   const g = Object.create(own);             // an app may keep things of its own on g, but g.show stays g.show
   hide(globalThis, 'g', g);
   const LANG = ask('lang').value;
-  const ALSO = { start: ['onStart', 'init', 'onOpen'], tap: ['onTap', 'onClick'], up: ['onUp', 'swipeUp', 'onSwipeUp'], down: ['onDown', 'swipeDown', 'onSwipeDown'], tick: ['onTick'] };
+  const ALSO = { start: ['onStart', 'init', 'onOpen'], tap: ['onTap', 'onClick'], up: ['onUp', 'swipeUp', 'onSwipeUp'], down: ['onDown', 'swipeDown', 'onSwipeDown'], tick: ['onTick'], said: [] };
   const names = (o) => { const all = new Set(); for (let p = o; p && p !== Object.prototype; p = Object.getPrototypeOf(p)) for (const k of Object.getOwnPropertyNames(p)) if (k !== 'constructor') all.add(k); return [...all]; };
   hide(globalThis, 'app', (it) => {
     const made = typeof it === 'function' ? (/^class\b/.test(Function.prototype.toString.call(it)) ? new it(g) : it(g)) : it;
     if (typeof made !== 'object' || made === null) throw new Error('app() needs an object with start(g) and the touches: app({ start(g) { ... }, tap(g) { ... } }).');
     parts = {};
-    for (const k of Object.keys(ALSO)) { const name = [k, ...ALSO[k]].find((n) => typeof made[n] === 'function'); if (name) parts[k] = (g) => made[name](g); }
+    for (const k of Object.keys(ALSO)) { const name = [k, ...ALSO[k]].find((n) => typeof made[n] === 'function'); if (name) parts[k] = (...a) => made[name](...a); }
     if (!parts.start) throw failure({ message: 'The app has no start(g). It has: ' + (names(made).slice(0, 12).join(', ') || 'nothing') + '.', code: 'failed' });
     ask('has', Object.keys(parts));
   });
@@ -150,14 +150,17 @@
   const run = (what, fn) => {
     try {
       const r = fn();
-      if (r && typeof r.then === 'function') r.then(() => { ask('settled', what); }, (e) => { host('failed', str({ what, error: parse(told(e)) })); });
-      else ask('settled', what);
+      // "not mine", the answer of said(g, words, found) to a sentence that is for another app
+      const end = (v) => { if (what === 'said' && v === false) ask('notMine'); ask('settled', what); };
+      if (r && typeof r.then === 'function') r.then(end, (e) => { host('failed', str({ what, error: parse(told(e)) })); });
+      else end(r);
     } catch (e) { host('failed', str({ what, error: parse(told(e)) })); }
   };
   /** What the outside calls: an event, an answer, a timer. */
   return (kind, json) => {
     const m = parse(json);
     if (kind === 'skew') { skew = m; return; }
+    if (kind === 'said') { run('said', () => (parts && parts.said ? parts.said(g, m.words, m.found) : false)); return; }
     if (kind === 'event') { if (parts && typeof parts[m] === 'function') run(m, () => parts[m](g)); return; }
     if (kind === 'answer') { const w = waiting.get(m.id); waiting.delete(m.id); if (w) { if (m.error) w.no(failure(m.error)); else w.yes(m.value); } return; }
     if (kind === 'timer') { const t = timers.get(m); if (!t) return; if (!t.again) timers.delete(m); run('timer', () => t.fn(...t.args)); }

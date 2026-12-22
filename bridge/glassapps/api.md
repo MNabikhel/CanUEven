@@ -189,7 +189,8 @@ there before is back. about.json says which sentences, and the part `said` in th
 - At most eight in each language, each at most 120 characters. A plain text is one that **does** something. `{ "say", "ask": true }` only **looks**.
 - Plain words, `(a|b)` one of these, `[a]` or `[a|b]` may be left out, and three gaps, each at most once: `{text}` up to 60
   characters, `{name}` one to three words or up to 8 Chinese characters, `{number}` digits or words ("ten", "十"). A gap never holds a comma or the end of a sentence.
-  No brackets inside brackets, no gap inside brackets, and a fixed word between two gaps (in Chinese too, except `{name}{text}`: the app then works out where the name ends).
+  No brackets inside brackets, no gap inside brackets, and a fixed word between two gaps. Only `{name}` may stand right before `{text}`: `text` then
+  holds both and `name` is not there, because only the app can tell where the name ends ("Anna the report", "安娜周五交报告").
 - The whole sentence has to fit. Capitals, an end mark and polite words around it do not matter. It is never read as a regular expression.
 - Chinese is written in simplified characters and fits traditional ones too. The app gets the characters the wearer reads.
 - At least one word outside the gaps has to be there always, and `I`, `my`, `the`, `a`, `我` and the like do not count. Otherwise the app cannot be saved.
@@ -226,10 +227,11 @@ For the rest of CanUEven (`glassapps/hears.mjs` and `runner.mjs`):
 - `say` has no lasting effect. `null`: it may not hear, said `false`, failed, or took too long.
 - `view`: `{ lines, picture? }` like an open app's, with `picture.words` for a screen reader. `looks`: it was only a look. `changes`: `commit` would change something.
 - `sealed`: it has looked at something connected and this connection may not show that. The app was not run, nothing will be done, and `view` says so.
-- `await commit()` writes: `{ ok }`. An open session of the same app is closed first; the page opens it again. A second `commit` does nothing more.
+- `await commit()` writes: `{ ok, view }`, the view now with what the page has to know of reminders and the first screen. An open session of the same app is closed first; the page opens it again. A second `commit` does nothing more.
   `ok: false`: the app is gone, or it kept something else since `say`. Then nothing was written: call `say` again.
 - `await undo()` puts back exactly what was kept, the reminders and the line from before: `{ ok, view }`. `ok: false` when the app has kept something else
   since. A second `undo` answers the same as the first. It can be undone for ten minutes.
+- Both take the `ctx` of another request, when it is another one that wants them: its connection may not be encrypted.
 - **Several steps for one app:** `commit` one before `say` of the next, and undo in the reverse order.
 
 ## A good app

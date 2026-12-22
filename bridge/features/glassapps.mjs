@@ -4,6 +4,7 @@
 import crypto from 'node:crypto';
 import { makeGlassStore, inWords } from '../glassapps/store.mjs';
 import { makeRunner } from '../glassapps/runner.mjs';
+import { dropHeard } from './hears.mjs';
 import { digits, soundsApart } from '../glassapps/heard-names.mjs';
 
 const MOST_SOUND = 32000 * 31;             // 30 seconds of 16 kHz 16-bit sound, and one to spare
@@ -100,7 +101,7 @@ const listed = async (apps, ctx) => (await Promise.all(apps.filter((a) => !a.bro
 const need = (body) => (body && typeof body === 'object' && !Buffer.isBuffer(body) ? body : {});
 const langOf = (v) => (['zh', 'zh-Hant'].includes(v) ? v : 'en');
 /** What an app works with stays when the request that opened it is over, and has the settings as they are now. */
-const lasting = (ctx, lang) => ctx.later({ text: lang === 'en' ? 'open' : '打开', typed: true });
+export const lasting = (ctx, lang) => ctx.later({ text: lang === 'en' ? 'open' : '打开', typed: true });
 
 const glassapps = {
   name: 'app', group: 'apps',
@@ -174,7 +175,7 @@ const glassapps = {
       const { ticket } = need(body), d = deletions.get(ticket), { store: apps, runner: run } = glassApps(ctx);
       deletions.delete(ticket);
       if (!d || d.until < Date.now()) return { gone: true };
-      run.drop(d.id); apps.remove(d.id);
+      run.drop(d.id); dropHeard(d.id); apps.remove(d.id);
       return { ok: true };
     },
   },
@@ -186,11 +187,11 @@ const glassapps = {
         apps: apps.list().map((a) => ({ id: a.id, name: a.name, about: a.about, included: a.included, canUndo: a.canUndo, broken: Boolean(a.broken), updated: a.updated, kept: apps.keptSize(a.id), fault: run.fault(a.id), allowed: apps.allowed(a.id).yes.map((y) => ({ connector: y.connector, name: y.name })) })),
       };
     },
-    'POST glassapp-delete': async (ctx, { body }) => { const { store: apps, runner: run } = glassApps(ctx), id = need(body).id; apps.allowed(id); run.drop(id); apps.remove(id); return {}; },
-    'POST glassapp-forget': async (ctx, { body }) => { const { store: apps, runner: run } = glassApps(ctx), id = need(body).id; apps.get(id); run.drop(id); apps.forgetKept(id); return {}; },
+    'POST glassapp-delete': async (ctx, { body }) => { const { store: apps, runner: run } = glassApps(ctx), id = need(body).id; apps.allowed(id); run.drop(id); dropHeard(id); apps.remove(id); return {}; },
+    'POST glassapp-forget': async (ctx, { body }) => { const { store: apps, runner: run } = glassApps(ctx), id = need(body).id; apps.get(id); run.drop(id); dropHeard(id); apps.forgetKept(id); return {}; },
     'POST glassapp-deny': async (ctx, { body }) => {
       const { store: apps, runner: run } = glassApps(ctx), { id, connector } = need(body), a = apps.allowed(id);
-      apps.get(id); run.drop(id); apps.allow(id, { ...a, yes: a.yes.filter((y) => y.connector !== connector) });
+      apps.get(id); run.drop(id); dropHeard(id); apps.allow(id, { ...a, yes: a.yes.filter((y) => y.connector !== connector) });
       return {};
     },
     'POST glassapps-back': async (ctx) => { glassApps(ctx).store.bringBack(); return {}; },
