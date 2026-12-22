@@ -1,7 +1,7 @@
 // My papers, on the screen My things: add files or paste text, try a question, read what was
 // taken out of a file, delete.
 const el = (tag, props = {}, ...inside) => { const e = Object.assign(document.createElement(tag), props); e.append(...inside); return e; };
-const KIND = { pdf: 'PDF', word: 'Word', markdown: 'Markdown', text: 'Text', pasted: 'Pasted text' };
+const KIND = { pdf: 'PDF', word: 'Word', markdown: 'Markdown', text: 'Text', pasted: 'Pasted text', damaged: 'Damaged, cannot be searched' };
 const TYPES = '.pdf,.docx,.txt,.md,.markdown,.text,.doc';
 
 export default {
@@ -68,6 +68,7 @@ export default {
     paste.onclick = () => { form.hidden = !form.hidden; paste.setAttribute('aria-expanded', String(!form.hidden)); if (!form.hidden) name.focus(); };
     keep.onclick = async () => {
       if (!words.value.trim()) { note('Paste or type the text first.', 'bad'); words.focus(); return; }
+      if (words.value.length > 2_000_000) { note('That is longer than about 800 pages. Add the part you need.', 'bad'); return; }
       setBusy(true);
       try { note(told(await post('papers-paste', { name: name.value, text: words.value })), 'good'); name.value = words.value = ''; form.hidden = true; paste.setAttribute('aria-expanded', 'false'); paste.focus(); await load(); }
       catch (e) { note(e.message, 'bad'); }

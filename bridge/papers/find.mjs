@@ -72,6 +72,16 @@ export function sentences(text) {
   if (text.slice(from).trim()) out.push(text.slice(from).trim());
   return out;
 }
+const LONGEST = 400;
+/** A run of text without full stops is not one sentence: cut after a comma, else between words. */
+function inReach(text) {
+  const out = []; let rest = text;
+  while (rest.length > LONGEST) {
+    const part = rest.slice(0, LONGEST), at = Math.max(part.lastIndexOf(', '), part.lastIndexOf('，'), part.lastIndexOf('; ')), to = at > 150 ? at + 1 : part.lastIndexOf(' ') > 150 ? part.lastIndexOf(' ') : LONGEST;
+    out.push(rest.slice(0, to).trim()); rest = rest.slice(to).trim();
+  }
+  return rest ? [...out, rest] : out;
+}
 const ENDS = /[.!?。！？；;:：”"’')）…]$/u;
 const ITEM = /^(?:[•☐☑●▪◦*–—-]\s)/u;
 const isHeading = (line, next) => line.length <= 80 && !/[.!?。！？；;,，、]$/u.test(line) && !/ {3}/.test(line) && !ITEM.test(line) && Boolean(next) && !/\d{3,}/.test(line)
@@ -92,7 +102,7 @@ export function takeApart(paper, simple = (t) => t) {
   let head = -1;
   lines.forEach((l, para) => {
     const heading = isHeading(l.text, lines[para + 1]?.text), first = all.length;
-    for (const text of heading ? [l.text] : sentences(l.text)) all.push({ text, para, page: many ? l.page : 0, heading, head: heading ? -1 : head });
+    for (const text of heading ? [l.text] : sentences(l.text).flatMap(inReach)) all.push({ text, para, page: many ? l.page : 0, heading, head: heading ? -1 : head });
     if (heading) head = first;
   });
   all.forEach((s, n) => { const words = wordsOf(simple(s.text)); s.words = ` ${words.join(' ')} `; for (const w of new Set(words)) { const at = where.get(w); if (at) at.push(n); else where.set(w, [n]); } });

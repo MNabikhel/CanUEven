@@ -258,7 +258,8 @@ test('a question to the papers is recognised as people say it and as speech is w
     ['What do my papers say about pets?', 'pets'], ['Do my papers say anything about pets?', 'pets'], ['According to my documents, who pays for repairs?', 'who pays for repairs'], ['How long is the notice period in my papers?', 'how long is the notice period'.replace('how', 'How')],
     ['Find the notice period in my papers.', 'the notice period'], ['What does my rental agreement say about pets?', 'pets @a'], ['In my job contract, how many days off do I get?', 'how many days off do I get @b'], ['In my job contract how many days off do I get?', 'how many days off do I get @b'],
     ['How much is the rent in my rental agreement?', 'How much is the rent @a'], ['What does the job contract say about overtime?', 'overtime @b'],
-    ['What papers do I have?', 'list'], ['In my texts, how much is the rent?', 'how much is the rent'], ['In my contract, how many days off do I get?', 'how many days off do I get @b'], ['Show my papers', 'list'], ['Search my papers', 'how'],
+    ['What papers do I have?', 'list'], ['In my papers, can I keep a cat?', 'can I keep a cat'], ['In my papers, where do I put the bins', 'where do I put the bins'], ['In my papers how do I find the alarm code', 'how do I find the alarm code'], ['Where can I find the boiler number in my papers', 'the boiler number'],
+    ['In my paper, how long is the notice period?', 'how long is the notice period'], ['In my lease, may I store my bike in the hallway?', 'may I store my bike in the hallway @a'], ['What does my lease say about dogs', 'dogs @a'], ['In my texts, how much is the rent?', 'how much is the rent'], ['In my contract, how many days off do I get?', 'how many days off do I get @b'], ['Show my papers', 'list'], ['Search my papers', 'how'],
     ['在我的文件里，通知期是多久？', '通知期是多久'], ['我的文件里有没有提到宠物', '宠物'], ['查一下我的资料：押金是多少', '押金是多少'], ['根据我的文件，谁付维修费', '谁付维修费'], ['我的租房合同里押金是多少？', '押金是多少 @c'], ['我有哪些文件？', 'list'], ['在我的文件裡，押金是多少', '押金是多少'],
   ]) assert.equal(wants(said), want, said);
   assert.equal(wants('In my papers, how long is the notice period?', []), 'how long is the notice period', 'also before anything was added: the answer says how to add one');
@@ -266,7 +267,7 @@ test('a question to the papers is recognised as people say it and as speech is w
 test('an ordinary question stays one', () => {
   for (const said of ['How long is a notice period?', 'What is a paper cut?', 'How do I organise my papers?', 'How do I put page numbers in my documents?', 'What should I write in my papers about climate change?', 'In my opinion, papers are boring', 'Who invented paper?',
     'What does my dog say about cats?', 'What does the fox say?', 'What does my contract lawyer do?', 'In the morning, how long should I run?', 'What did my doctor mean?', 'Where are my papers?', 'Add papers to my list', 'Write a paper about rent', 'In my house, how do I fix the heating?',
-    'Can I add a picture in my documents?', 'What is the rent in Berlin?', 'What is in a rental agreement?', 'In my job, how do I ask for a raise?', '我的文件在哪里？', '什么是合同？', '怎么整理文件？', '我的房子里有老鼠怎么办？', '把这个放到我的文件里', '', '  ']) assert.equal(wants(said), null, said);
+    'Can I add a picture in my documents?', 'What is the rent in Berlin?', 'What is in a rental agreement?', 'In my job, how do I ask for a raise?', 'Do my documents have to be notarised', 'Do my papers have to be translated for the embassy', 'Did my papers cover the topic well', '我的文件上传失败怎么办', '我的文件里有病毒怎么办', '我的文件里怎么插入图片', '我的文档里怎么加页码', '我的文件在哪里？', '什么是合同？', '怎么整理文件？', '我的房子里有老鼠怎么办？', '把这个放到我的文件里', '', '  ']) assert.equal(wants(said), null, said);
   for (const said of ['Search my documents for parking', 'What does my rental agreement say about pets?', 'What documents do I have?', '我有哪些文件？']) assert.equal(wants(said, []), null, `nothing was added, so it means something else: ${said}`);
 });
 
@@ -281,6 +282,19 @@ test('the model\'s line is used only when its numbers are in the paper', () => {
   assert.equal(readLine('', at), '');
   assert.equal(readLine('需要提前三个月。', at), '需要提前三个月。');
   assert.equal(readLine('需要提前两个月。', at), '');
+});
+test('numbers are compared as what they say, not as they are written', () => {
+  const says = (line, text) => readLine(line, { question: '', text });
+  for (const [line, text] of [['The rent is €1,250.00.', 'The rent is €1,250.'], ['The rent is €1,250.', 'Rent: 1.250,00 EUR'], ['You work 36 hours.', 'thirty-six hours a week'], ['You get 25 days.', 'twenty-five days'], ['It is due on the 1st working day.', 'on the first working day'],
+    ['It is 1 week.', 'within seven days'], ['Quiet from 22:00 to 07:00.', 'between 10 p.m. and 7 a.m.'], ['Quiet from 10 p.m.', 'from 22:00'], ['租金是1200元。', '租金为一千二百元'], ['需要提前90天。', '提前九十天'], ['You need permission from one landlord.', "the landlord's permission"], ['The gate closes at 10.', 'closes at 10 p.m.']]) assert.equal(says(line, text), line);
+  for (const [line, text] of [['The rent is €250 a month.', 'Rent: €1.250'], ['There are 5 days of leave.', 'twenty-five days of leave'], ['Quiet from 7 p.m. to 10 a.m.', 'between 10 p.m. and 7 a.m.'], ['The notice is 30 months.', 'within 30 days'], ['租金是两千元。', '租金为一千二百元'], ['租金是一百元。', '租金为一千二百元']]) assert.equal(says(line, text), '', line);
+});
+test('a model that says in its own words that it is not there gives no answer', () => {
+  const at = { question: 'is there a sauna', text: 'Cats are allowed. If the tenant does not give notice, the lease goes on.' };
+  for (const line of ['The document does not mention a sauna.', 'The piece does not say anything about hamsters.', 'No information is given.', 'I am an AI and cannot read documents.', "It isn't there. NOT THERE.", '文中没有相关信息。', '无法确定。']) assert.equal(readLine(line, at), null, line);
+  for (const line of ['Notice is not there to be ignored; write in time.', 'The lease goes on if the tenant does not give notice.']) assert.equal(readLine(line, at), line);
+  assert.equal(readLine('The lease goes on. That means you must write. Do it early.', at), 'The lease goes on.');
+  assert.equal(readLine('Yes. Cats are allowed. Enjoy!', at), 'Yes. Cats are allowed.');
 });
 test('only a model on this very computer reads from a paper', () => {
   const at = (llmUrl, cloud = false) => modelIsHere({ provider: { cloud }, llmUrl });
@@ -343,6 +357,44 @@ test('words from the model are tried when nothing is found, and a model that is 
   assert.match((await askIt(away, 'In my papers, can I bring my hamster?')).reply, /^Nothing about that/);
   const { tool } = await askIt(away, 'In my papers, can I have a dog?');
   assert.deepEqual(await phone['POST papers-plain'](away, { body: { question: tool.question, id: tool.places[0].id, at: tool.places[0].at } }), { plain: '' });
+});
+
+test('a plain line makes way for a question and is written after it; a phone that goes away ends it', async () => {
+  let calls = 0; const seen = [];
+  const ctx = context(); await add(ctx, 'Lease.txt', LEASE);
+  ctx.write = ({ signal }) => new Promise((resolve, reject) => { calls++; seen.push(signal); const t = setTimeout(() => resolve(calls > 1 ? 'Yes, with permission.' : 'late'), calls > 1 ? 5 : 5000); signal.addEventListener('abort', () => { clearTimeout(t); reject(new Error('stopped')); }); });
+  const { tool } = await askIt(ctx, 'In my papers, can I have a dog?'), body = { question: tool.question, id: tool.places[0].id, at: tool.places[0].at };
+  const line = phone['POST papers-plain'](ctx, { body }); await sleep(20);
+  assert.equal(await papersFeature.match('What is the capital of France?', ctx), null);
+  assert.deepEqual(await line, { plain: 'Yes, with permission.' }); assert.equal(calls, 2); assert.equal(seen[0].aborted, true);
+  calls = 0; const gone = new AbortController(), left = phone['POST papers-plain']({ ...ctx, cancel: gone.signal }, { body }); await sleep(20); gone.abort();
+  assert.deepEqual(await left, { plain: '' }); assert.equal(calls, 1, 'not tried again');
+});
+test('another question does not turn an answer into "nothing"', async () => {
+  const ctx = context({ write: async ({ system }) => { await sleep(60); return /piece of a document/.test(system) ? 'Yes, small animals are allowed.' : 'pets, animals'; } }); await add(ctx, 'Lease.txt', LEASE);
+  const asked = askIt(ctx, 'In my papers, can I bring my hamster?'); await sleep(20); await papersFeature.match('What is the capital of France?', ctx);
+  assert.match((await asked).reply, /small animals/);
+});
+test('a paper deleted while the model reads is not shown and leaves nothing behind; damaged files are seen and go too', async () => {
+  const ctx = context(), dir = path.join(ctx.folder, 'papers'); await add(ctx, 'Lease.txt', LEASE);
+  ctx.write = async ({ system }) => { if (/piece of a document/.test(system)) await pc['POST papers-clear'](ctx); return /piece of a document/.test(system) ? 'Yes, small animals are allowed.' : 'pets, animals'; };
+  assert.match((await askIt(ctx, 'In my papers, can I bring my hamster?')).reply, /^Nothing/);
+  await add(ctx, 'Lease.txt', LEASE); const file = path.join(dir, `${listPapers(ctx)[0].id}.txt`);
+  fs.writeFileSync(file, `\ufeff${fs.readFileSync(file, 'utf8')}`); assert.equal(listPapers(ctx)[0].name, 'Lease.txt', 'saved again by an editor that adds a mark');
+  fs.writeFileSync(path.join(dir, 'cccccccccccc.txt'), 'no first line'); fs.writeFileSync(path.join(dir, 'dddddddddddd.txt.new'), 'half');
+  assert.deepEqual(listPapers(ctx).map((p) => p.kind).sort(), ['damaged', 'text']);
+  await pc['POST papers-clear'](ctx); assert.deepEqual(fs.readdirSync(dir), []);
+});
+test('"documents" may mean something else: the question goes on to the model when the papers do not speak of it', async () => {
+  const ctx = context(); await add(ctx, 'Lease.txt', LEASE);
+  for (const s of ['How much space is in my documents', 'What are the biggest files in my documents', 'Is there a virus in my files', 'What does the lease say about LeBron James']) assert.equal(await papersFeature.match(s, ctx), null, s);
+  assert.equal((await papersFeature.match('How much is the rent in my documents', ctx)).do, 'find');
+  assert.equal((await papersFeature.match('Is there a sauna in my papers', ctx)).do, 'find', '"papers" always means these');
+});
+test('text without full stops is found too, and long runs of spaces cost no time', async () => {
+  const talk = takeApart({ id: 't', name: 'Talk.txt', text: `${'and then we talked about the garden and the roof and who does what, '.repeat(400)}the notice period is three months ${'and so on and so on '.repeat(300)}` });
+  const [best] = find([talk], 'how long is the notice period'); assert.match(best.key, /notice period is three months/); assert.ok(best.key.length <= 400);
+  const t0 = performance.now(); readPasted(`a${' '.repeat(80000)}b`); assert.ok(performance.now() - t0 < 1000);
 });
 
 // ---- on the glasses --------------------------------------------------------------------------
@@ -419,7 +471,10 @@ test('through the bridge: a file goes in on the computer, the phone asks, and ne
   const padded = makePdf({ ...onePage('BT /F1 12 Tf 50 700 Td (The gate closes at ten.) Tj ET'), 30: { dict: '', data: Buffer.alloc(3 * 1024 * 1024, 7) } });
   assert.equal((await send('POST', 'pc/papers-add?name=big.pdf', padded, bytes)).body.paper.kind, 'pdf', 'a file of more than 2 MB is taken');
   assert.equal((await send('POST', 'pc/papers-add?name=x.pdf', Buffer.from('%PDF-junk'), bytes)).status, 400);
-  assert.equal((await send('POST', 'pc/papers-paste', Buffer.alloc(3 * 1024 * 1024, 65), js).catch(() => ({ status: 413 }))).status, 413, 'other addresses keep their limit (the connection may be cut before the refusal is read)');
+  assert.equal((await send('POST', 'pc/papers-ask', Buffer.alloc(3 * 1024 * 1024, 65), js).catch(() => ({ status: 413 }))).status, 413, 'other addresses keep their limit (the connection may be cut before the refusal is read)');
+
+  assert.equal((await send('POST', 'pc/papers-paste', 'my secret salary', js)).body.error, 'That was not valid JSON.');
+  assert.equal((await send('POST', 'pc/papers-paste', JSON.stringify({ name: 'long', text: '押金两个月。\n'.repeat(120000) }), js)).status, 200, 'more than 2 MB of pasted text'); 
 
   // nothing but asking from the phone, and nothing from another web page
   for (const [method, route] of [['GET', 'pc/papers'], ['GET', 'pc/papers-text?id=x'], ['POST', 'pc/papers-clear'], ['GET', 'do/papers'], ['POST', 'do/papers-clear'], ['POST', 'do/papers-add'], ['POST', 'do/papers-ask']]) assert.equal((await send(method, route, method === 'POST' ? '{}' : undefined, { ...js, ...phoneSide })).status, 404, route);
@@ -431,8 +486,8 @@ test('through the bridge: a file goes in on the computer, the phone asks, and ne
   assert.deepEqual((await send('POST', 'do/papers-plain', JSON.stringify({ question: got.tool.question, id, at }), { ...js, ...phoneSide })).body, { plain: 'Yes, after 10 p.m. too, with permission.' });
   assert.match(lm.at(-1).messages.at(-1).content, /Dogs need the landlord/);
   const none = await send('POST', 'ask-text', JSON.stringify({ text: 'In my papers, is there a swimming pool?' }), js);
-  assert.match(none.body.reply, /^Nothing about that in your 2 papers/); assert.equal(none.body.tool, undefined);
+  assert.match(none.body.reply, /^Nothing about that in your 3 papers/); assert.equal(none.body.tool, undefined);
   assert.match((await send('POST', 'pc/papers-ask', JSON.stringify({ question: 'when does the gate close' }), js)).body.places[0].key, /The gate closes at ten/);
   assert.deepEqual((await send('POST', 'pc/papers-clear', '{}', js)).body, {}); assert.deepEqual((await send('GET', 'pc/papers')).body.papers, []);
-  assert.match(log, /typed -> papers/); for (const word of ['Lease', 'dog', 'landlord', 'swimming', 'gate']) assert.ok(!log.includes(word), `the log holds "${word}"`);
+  assert.match(log, /typed -> papers/); for (const word of ['Lease', 'dog', 'landlord', 'swimming', 'gate', 'secret']) assert.ok(!log.includes(word), `the log holds "${word}"`);
 });

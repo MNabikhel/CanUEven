@@ -24,7 +24,7 @@ const SAY = {
 };
 const refuse = (what) => Object.assign(new Error(SAY[what] ?? SAY.broken), { say: SAY[what] ? what : 'broken', status: 400 });
 
-const clean = (t) => t.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b\u000e-\u001f\u007f\ufeff]/g, '').replace(/\u00a0/g, ' ').replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim();
+const clean = (t) => t.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b\u000e-\u001f\u007f\ufeff]/g, '').replace(/\u00a0/g, ' ').split('\n').map((l) => l.trimEnd()).join('\n').replace(/\n{3,}/g, '\n\n').trim();
 const some = (list) => (list.length > 6 ? `${list.slice(0, 6).join(', ')} and ${list.length - 6} more` : list.join(', '));
 
 /** { kind, text, pages, note } of a file. Throws an error whose message is for the owner. */
@@ -61,11 +61,11 @@ export function readPasted(text) {
   return { kind: 'pasted', text: plain, pages: 0, note: '' };
 }
 
-/** The same as readFile, in a thread that is stopped after a while. */
-export function readApart(name, bytes, { ms = 45000, mb = 700 } = {}) {
+/** The same as readFile (or readPasted, for a text), in a thread that is stopped after a while. */
+export function readApart(name, bytes, { ms = 45000, mb = 700, pasted = false } = {}) {
   return new Promise((resolve, reject) => {
     // its own copy of the environment is empty: this thread needs no key
-    const thread = new Worker(fileURLToPath(import.meta.url), { workerData: { name, bytes }, env: {}, resourceLimits: { maxOldGenerationSizeMb: mb }, stdout: true, stderr: true });
+    const thread = new Worker(fileURLToPath(import.meta.url), { workerData: { name, bytes, pasted }, env: {}, resourceLimits: { maxOldGenerationSizeMb: mb }, stdout: true, stderr: true });
     let done = false;
     const end = (fn, v) => { if (done) return; done = true; clearTimeout(timer); thread.terminate().catch(() => {}); fn(v); };
     const timer = setTimeout(() => end(reject, refuse('slow')), ms);
@@ -74,8 +74,8 @@ export function readApart(name, bytes, { ms = 45000, mb = 700 } = {}) {
     thread.on('exit', () => end(reject, refuse('broken')));
   });
 }
-if (!isMainThread && workerData?.bytes) {
+if (!isMainThread && workerData?.bytes !== undefined) {
   let answer;
-  try { answer = { ok: readFile(workerData.name, workerData.bytes) }; } catch (e) { answer = { say: e.say }; }
+  try { answer = { ok: workerData.pasted ? readPasted(workerData.bytes) : readFile(workerData.name, workerData.bytes) }; } catch (e) { answer = { say: e.say }; }
   parentPort.postMessage(answer);
 }

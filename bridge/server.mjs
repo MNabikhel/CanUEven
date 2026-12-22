@@ -229,14 +229,14 @@ function featureContext({ text = '', typed = true, encrypted = false, cancel = n
     talk: () => history.map((m) => ({ ...m })),
     keepInTalk(q, a) { history.push({ role: 'user', content: q }, { role: 'assistant', content: a }); lastUsed = Date.now(); forgetting.idle(now.forgetAfterMs); },
     folder: paths.kept,
-    write: ({ system, want, enough = () => false, most = 2000, history: before = [] }) => inTurn(async () => {
-      if (cancel?.aborted) throw new Error('The question was cancelled.');
+    write: ({ system, want, enough = () => false, most = 2000, history: before = [], signal = null }) => inTurn(async () => {
+      if (cancel?.aborted || signal?.aborted) throw new Error('The question was cancelled.');
       const stop = new AbortController();
       let sofar = '', content;
       try {
         ({ message: { content } } = await now.provider.ask({
           system, history: [...before, { role: 'user', content: want + (zh ? languageNote(text, chinese) : '') }], think: false, most,
-          cancel: cancel ? AbortSignal.any([cancel, stop.signal]) : stop.signal,
+          cancel: AbortSignal.any([cancel, signal, stop.signal].filter(Boolean)),
           onProgress: ({ answer }) => { sofar = answer || ''; if (enough(sofar)) stop.abort(); },
         }));
       } catch (e) {
@@ -254,9 +254,13 @@ async function featureAnswer(where, req, res, name, query) {
   let body = null;
   if (req.method === 'POST') {
     const raw = await readBody(req, fn.most ?? MAX_BODY, 'That is too big to send.');
-    body = /json/.test(req.headers['content-type'] || '') ? JSON.parse(raw.toString() || '{}') : raw;    // an object, or the bytes as they came
+    body = raw;                                                           // an object, or the bytes as they came
+    // what was sent stays out of the message, which goes to the log
+    if (/json/.test(req.headers['content-type'] || '')) try { body = JSON.parse(raw.toString() || '{}'); } catch { throw Object.assign(new Error('That was not valid JSON.'), { status: 400 }); }
   }
-  return json(res, 200, await fn(featureContext({ encrypted: onThisPc(req) || arrivedEncrypted(req) }), { query, body }) ?? {});
+  const gone = new AbortController();                                     // the phone or the screen went away: the model is stopped
+  res.on('close', () => { if (!res.writableFinished) gone.abort(); });
+  return json(res, 200, await fn(featureContext({ encrypted: onThisPc(req) || arrivedEncrypted(req), cancel: gone.signal }), { query, body }) ?? {});
 }
 
 // ---- apps the AI builds ("create a ping pong game") ------------------------------------
