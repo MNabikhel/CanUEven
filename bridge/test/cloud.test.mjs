@@ -10,6 +10,8 @@ import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { anthropic, isChatModel } from '../providers.mjs';
+import { keyToTry, settingsChanges } from '../settings.mjs';
+import { buildChanges } from '../builder/model.mjs';
 import { cleanEnv as withoutShellSettings } from './helpers.mjs';
 import { freePort } from './fixtures/port.mjs';
 
@@ -83,7 +85,7 @@ async function startBridge(env) {
 }
 
 // ---- OpenAI (ChatGPT) ---------------------------------------------------------------
-const openai = { reply: 'Paris.', stream: null, status: 200 };
+const openai = { reply: 'Paris.', stream: null, status: 200, code: '' };
 const fakeOpenAi = standIn((r, res) => {
   if (r.headers.authorization !== `Bearer ${OPENAI_KEY}`) return sendJson(res, 401, { error: { message: 'Incorrect API key provided.' } });
   if (r.method === 'GET' && r.url.startsWith('/v1/models/')) {
@@ -93,7 +95,7 @@ const fakeOpenAi = standIn((r, res) => {
   if (r.method === 'POST' && r.url === '/v1/chat/completions') {
     // OpenAI's answer for a model it serves only through its other address
     if (r.body.model === 'gpt-5-pro') return sendJson(res, 404, { error: { message: 'This model is only supported in v1/responses and not in v1/chat/completions.' } });
-    if (openai.status !== 200) return sendJson(res, openai.status, { error: { message: 'You exceeded your current quota.' } });
+    if (openai.status !== 200) return sendJson(res, openai.status, { error: { message: 'You exceeded your current quota.', ...(openai.code ? { type: openai.code, code: openai.code } : {}) } });
     if (r.body.stream && openai.stream) {
       res.writeHead(200, { 'Content-Type': 'text/event-stream' });
       (async () => {
@@ -528,4 +530,54 @@ test('Anthropic: a page it declines to build is told so, not that the model writ
     let app; for (let i = 0; i < 100 && app?.state !== 'failed'; i++) { await sleep(50); app = (await request(b.port, 'GET', k('apps'), { headers: { Host: `localhost:${b.port}` } })).json.apps.find((a) => a.id === r.json.id); }
     assert.match(app.error, /declined to build this/);
   } finally { Object.assign(claude, was); }
+});
+
+// ---- an account with no credit: saving the key can't know (only a question costs money) ----------
+test('after a question fails for no credit, the screens stop saying ready and say why, until a question is answered', async () => {
+  const claudeBridge = await startBridge({ PROVIDER: 'anthropic', ANTHROPIC_API_KEY: CLAUDE_KEY, ANTHROPIC_BASE_URL: `http://127.0.0.1:${fakeClaude.server.address().port}` });
+  const openAiBridge = await startBridge({ PROVIDER: 'openai', OPENAI_API_KEY: OPENAI_KEY, OPENAI_BASE_URL: `http://127.0.0.1:${fakeOpenAi.server.address().port}/v1` });
+  const llm = async (b) => (await request(b.port, 'GET', k('health'))).json.llm;
+  const cases = [
+    [claudeBridge, 'Anthropic', () => { claude.fail = [400, 'invalid_request_error', 'Your credit balance is too low to access the Anthropic API.']; }, () => { claude.fail = null; }],
+    [openAiBridge, 'OpenAI', () => { openai.status = 429; openai.code = 'insufficient_quota'; }, () => { openai.status = 200; openai.code = ''; }],
+  ];
+  try {
+    for (const [b, company, noCredit, paid] of cases) {
+      assert.equal((await llm(b)).ok, true, company);
+      noCredit();
+      assert.match((await ask(b.port, 'hi')).json.error, new RegExp(`^The ${company} account is out of credit\\.`));
+      const after = await llm(b);
+      assert.equal(after.ok, false, company);
+      assert.equal(after.error, `The ${company} account is out of credit. Add credit at ${company}, or choose LM Studio in Settings. After adding credit, ask a question, so that CanUEven tries again.`);
+      paid();
+      assert.equal((await ask(b.port, 'hi')).json.reply, 'Paris.', 'a question is still tried');
+      assert.equal((await llm(b)).ok, true, company);
+    }
+    // too many questions at once is not "no credit": the screens stay ready
+    openai.status = 429;
+    await ask(openAiBridge.port, 'hi');
+    assert.equal((await llm(openAiBridge)).ok, true);
+  } finally { claude.fail = null; openai.status = 200; openai.code = ''; }
+});
+
+// ---- a key with a character no key has ----------------------------------------------------------
+test('a key with a curly quote or another odd character is refused in plain words, wherever it comes from', async () => {
+  const odd = /^That (key|token) has a character in it that no \1 has, often a quote mark from a chat or a document\. Copy it again\.$/;
+  for (const [provider, keyName, key] of [['openai', 'OPENAI_API_KEY', OPENAI_KEY], ['anthropic', 'ANTHROPIC_API_KEY', CLAUDE_KEY]]) {
+    for (const bad of [`${key}\u201d`, `\u201c${key}`, `${key}\u200b`]) {
+      for (const read of [() => keyToTry({ provider, apiKey: bad }, {}), () => keyToTry({ provider }, { [keyName]: bad }),
+        () => settingsChanges({ provider, apiKey: bad, cloudOk: true }, {}), () => buildChanges({ provider, apiKey: bad, cloudOk: true }, {})]) {
+        assert.throws(read, (e) => e.status === 400 && odd.test(e.message), `${provider} ${JSON.stringify(bad)}`);
+      }
+    }
+    assert.equal(keyToTry({ provider, apiKey: ` ${key}\n` }, {}).key, key);
+  }
+  assert.throws(() => settingsChanges({ provider: 'lmstudio', lmToken: 'token\u201d' }, {}), (e) => odd.test(e.message));
+  // one written into the settings file by hand
+  for (const env of [{ PROVIDER: 'openai', OPENAI_API_KEY: `${OPENAI_KEY}\u201d`, OPENAI_BASE_URL: `http://127.0.0.1:${fakeOpenAi.server.address().port}/v1` },
+    { PROVIDER: 'anthropic', ANTHROPIC_API_KEY: `${CLAUDE_KEY}\u201d`, ANTHROPIC_BASE_URL: `http://127.0.0.1:${fakeClaude.server.address().port}` }]) {
+    const b = await startBridge(env);
+    assert.match((await request(b.port, 'GET', k('health'))).json.llm.error, odd, env.PROVIDER);
+    assert.match((await ask(b.port, 'hi')).json.error, odd, env.PROVIDER);
+  }
 });

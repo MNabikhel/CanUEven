@@ -111,9 +111,11 @@ for (const platform of SYSTEMS) {
   test(`${platform}: one that starts another folder is reported, and changed only when asked`, async () => {
     const old = computer(platform), o = computer(platform, { homeOf: old.home, name: 'CanUEven new' });
     await makeShortcut(old); const before = all(o.home);
-    assert.deepEqual(shortcutState(o), { state: 'elsewhere', ask: 'point' });
+    assert.deepEqual(shortcutState(o), { state: 'elsewhere', ask: 'point', copy: true });
+    const start = path.join(old.project, START[platform]); fs.renameSync(start, `${start}.gone`);
+    assert.deepEqual(shortcutState(o), { state: 'elsewhere', ask: 'point' }, 'the old folder moved away: no second copy'); fs.renameSync(`${start}.gone`, start);
     assert.deepEqual(await makeShortcut(o), { said: 'elsewhere' }); assert.deepEqual(all(o.home), before);
-    leaveShortcut(o); assert.deepEqual(shortcutState(o), { state: 'elsewhere', ask: '' }); assert.deepEqual(all(o.home), before);
+    leaveShortcut(o); assert.deepEqual(shortcutState(o), { state: 'elsewhere', ask: '', copy: true }); assert.deepEqual(all(o.home), before);
     assert.deepEqual(await makeShortcut(o, { point: true }), { said: 'made' });
     assert.equal(shortcutState(o).state, 'here'); assert.equal(shortcutState(old).state, 'elsewhere');
     assert.deepEqual(Object.keys(all(o.home)).sort(), Object.keys(before).sort(), 'nothing is left beside it');
@@ -128,7 +130,7 @@ for (const platform of SYSTEMS) {
     await makeShortcut(o); const was = all(o.home), other = computer(platform, { homeOf: o.home, name: 'other' });
     let first = true;                                                      // the Mac puts the old one back with a second one
     t.mock.method(fs, 'renameSync', (a, b) => { if (b === o.place && first) { first = false; throw Object.assign(new Error('no'), { code: 'EPERM' }); } return real(a, b); });
-    assert.deepEqual(await makeShortcut(other, { point: true }), { said: 'refused' }); assert.deepEqual(all(o.home), was); assert.deepEqual(shortcutState(other), { state: 'elsewhere', ask: '' });
+    assert.deepEqual(await makeShortcut(other, { point: true }), { said: 'refused' }); assert.deepEqual(all(o.home), was); assert.deepEqual(shortcutState(other), { state: 'elsewhere', ask: '', copy: true });
   });
 }
 
@@ -183,6 +185,7 @@ test('the box says what to do in both languages, and offers no second way after 
     assert.deepEqual(does(box({ now: none })), ['make', 'no']);
     assert.deepEqual(does(box({ now: there, said: 'made' })), ['remove']); assert.equal(box({ now: there }).hidden, true);
     assert.deepEqual(does(box({ now: moved, ready: false })), ['point', 'no']);
+    assert.match(box({ now: { ...moved, copy: true } }).lines[0][0], /second copy[^]*keeps its own settings/); assert.match(box({ now: moved }).lines[0][0], /points to another folder/);
     for (const said of ['refused', 'foreign', 'removed', 'kept']) { const b = box({ now: { ...none, ask: '' }, said }); assert.equal(b.hidden, false); assert.deepEqual(does(b), []); }
     assert.equal(box({ now: { ...none, ask: '' }, said: 'no' }).hidden, true);
     assert.deepEqual([none, there, moved].map((now) => does(box({ now, home: false }))), [['make'], ['remove'], ['point', 'remove']]);

@@ -99,7 +99,7 @@ export const ZH = {
   'The model ran out of room before the app was finished. Ask for something simpler, or choose another model to build apps.': '应用还没写完，模型就没有空间了。请要求简单一点，或者选择别的模型来制作。', 'The model declined to build this. Say it in other words, or choose another model to build apps.': '模型不愿意做这个。请换个说法，或者选择别的模型来制作。', 'The model could not get this app to work. Say it in other words, or ask for something simpler.': '模型没能让这个应用运行起来。请换个说法，或者要求简单一点。',
   'That question is not open any more.': '这个问题已经结束了。', 'That app is not here any more.': '这个应用已经不在了。', 'The model took too long to answer.': '模型太久没有回答。',
   [LM_OFF]: '电脑上的 LM Studio 服务器没有回应。请启动它的服务器：可以在 CanUEven 里按启动按钮，也可以打开 LM Studio，在 Developer 页里打开服务器。',
-  "Couldn't find LM Studio on this computer. Install it from lmstudio.ai and open it once. Open LM Studio, go to the Developer tab and switch the server on. Or use OpenAI or Anthropic with your own key: choose it in Settings.": '这台电脑上没有找到 LM Studio。请从 lmstudio.ai 下载安装，打开一次，然后在 Developer 页里打开服务器。也可以用你自己的密钥使用 OpenAI 或 Anthropic：在“设置”里选择。',
+  "LM Studio is not on this computer yet. Home shows how to get it, or how to use ChatGPT or Claude with your own key.": '这台电脑上还没有 LM Studio。“主页”上写着怎样安装它，或者怎样用你自己的密钥使用 ChatGPT 或 Claude。',
   'Paste your Anthropic API key first.': '请先粘贴你的 Anthropic API 密钥。', 'Paste your OpenAI API key first.': '请先粘贴你的 OpenAI API 密钥。',
   'Tick the box to confirm that descriptions of apps and their code may be sent to Anthropic.': '请勾选方框，确认可以把应用的描述和代码发送给 Anthropic。', 'Tick the box to confirm that descriptions of apps and their code may be sent to OpenAI.': '请勾选方框，确认可以把应用的描述和代码发送给 OpenAI。',
   'Anthropic did not accept the API key. Check it in the settings.': 'Anthropic 没有接受这个 API 密钥。请检查一下。', 'OpenAI did not accept the API key. Check it in the settings.': 'OpenAI 没有接受这个 API 密钥。请检查一下。',
@@ -109,6 +109,7 @@ export const ZH = {
   'This app has not stopped with a mistake.': '这个应用没有出错。', 'There is no undone change to put back.': '没有可以恢复的修改。', 'There is no earlier version to go back to.': '没有更早的版本可以恢复。', 'The earlier version is damaged, so the app stays as it is.': '更早的版本已损坏，应用保持原样。', 'The files of this app are damaged. The screen Apps on the computer says what can be done.': '这个应用的文件已损坏。电脑上的“应用”页面会说明可以怎么办。', 'A file of this app could not be opened just now. Another program may be using it, such as a virus scanner or a backup. Nothing was changed. Try again in a moment.': '刚才无法打开这个应用的某个文件。可能有另一个程序正在使用它，例如杀毒软件或备份程序。什么都没有改动。请稍后再试。',
   "The model's reply was not an app. Try again, or use a model that is better at writing code.": '模型写的不是应用。请再试一次，或者换一个更会写代码的模型。', 'The app the model wrote is too big to keep.': '模型写的应用太大，无法保存。',
   'The model stopped before the app was finished. Ask for something simpler, or give the model more room: raise its context length in LM Studio.': '应用还没写完，模型就停下了。请要求简单一点，或者在 LM Studio 里调大模型的上下文长度。', 'The model stopped before the app was finished. Ask for something simpler.': '应用还没写完，模型就停下了。请要求简单一点。',
+  'This computer has too little memory to run a model itself. You can use ChatGPT or Claude with your own key: choose it in Settings.': '这台电脑的内存太小，自己运行不了模型。可以用你自己的密钥使用 ChatGPT 或 Claude：在“设置”里选择。',
   'LM Studio has no chat model yet. Home offers to download one; any chat model from LM Studio works too.': 'LM Studio 里还没有聊天模型。可以在“主页”页下载一个，也可以用 LM Studio 里的任何聊天模型。',
   '.': '。',
 };
@@ -117,6 +118,7 @@ export const ZH = {
 export const FORMS = {
   "Can't reach {c}. Check this PC's internet connection.": '连不上 {c}。请检查这台电脑的网络连接。', '{c} took too long to answer.': '{c} 太久没有回答。', '{c} is busy right now. Try again in a minute.': '{c} 现在很忙。请一分钟后再试。', '{c} had a problem answering. Try again in a minute.': '{c} 回答时出了问题。请一分钟后再试。',
   'The {c} account is out of credit. Add credit at {d}, or choose LM Studio in Settings.': '{c} 账户的余额用完了。请在 {d} 充值，或者在“设置”里选择 LM Studio。', 'LM Studio no longer has the model chosen in Settings ({m}). Choose another one in Settings.': 'LM Studio 里已经没有在“设置”选的模型（{m}）。请在“设置”里另选一个。',
+  'The {c} account is out of credit. Add credit at {d}, or choose LM Studio in Settings. After adding credit, ask a question, so that CanUEven tries again.': '{c} 账户的余额用完了。请在 {d} 充值，或者在“设置”里选择 LM Studio。充值后请问一个问题，让 CanUEven 再试一次。',
   '{a} to {b} cents': '{a} 到 {b} 美分', 'about {a} cents': '约 {a} 美分', 'about ${a}': '约 ${a}', 'less than 1 cent': '不到 1 美分',
   'Roughly {cost} for each app and each change. The company charges your own API account.': '每做一个应用、每改一次，大约 {cost}，由该公司从你自己的 API 账户收取。',
   '{a} with {m}, {b} with {n}, by the prices of {day}. A ChatGPT or Claude subscription does not cover it.': '用 {m} 大约 {a}，用 {n} 大约 {b}，按 {day} 的价格计算。ChatGPT 或 Claude 的订阅不包括这项费用。',
