@@ -201,6 +201,13 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
     for (const d of [...s.dialogs]) d.done(d.kind === 'hear' ? {} : false);
   }
 
+  /** What an app shows, for someone who reads Traditional characters: an app may be written in Simplified ones. In turn. */
+  function inScript(s, what, then) {
+    if (s.lang !== 'zh-Hant') { then(what); return; }
+    const turn = async (v) => (typeof v === 'string' ? s.ctx.script(v) : Array.isArray(v) ? Promise.all(v.map(turn)) : v);
+    s.turning = (s.turning ?? Promise.resolve()).then(async () => then(Object.fromEntries(await Promise.all(Object.entries(what).map(async ([k, v]) => [k, await turn(v)]))))).catch(() => then(what));
+  }
+
   // ---- running -----------------------------------------------------------------------------------------------------------
   async function start(s) {
     const w = s.words, code = store.code(s.app);
@@ -210,10 +217,10 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
     box = s.box = openBox({
       code, lang: s.lang, kept: Object.fromEntries(dataOf(s.app).map), limits,
       on: {
-        show: mine((screen) => { s.screen = screen; if (s.fresh) { s.page = 0; s.fresh = false; } draw(s); }),
+        show: mine((screen) => inScript(s, screen, mine((x) => { s.screen = x; if (s.fresh) { s.page = 0; s.fresh = false; } draw(s); }))),
         save: mine((changed) => { const d = dataOf(s.app); for (const [k, v] of changed) d.map.set(k, JSON.parse(v)); if (!d.timer) { d.timer = setTimeout(() => writeData(s.app), 1500); d.timer.unref?.(); } }),
         call: mine((c) => call(s, box, c)),
-        remind: mine((r) => remind(s, r)),
+        remind: mine((r) => inScript(s, r, mine((x) => remind(s, x)))),
         close: mine(() => close(s.id)),
         settled: mine((what) => { if (what === 'tick' || what === 'timer') s.misses = 0; }),
         failed: mine((e) => {

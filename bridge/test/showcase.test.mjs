@@ -3,6 +3,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { Converter } from 'opencc-js';
+import { tryApp } from '../glassapps/trial.mjs';
+import { makeRunner } from '../glassapps/runner.mjs';
+import { makeGlassStore } from '../glassapps/store.mjs';
+import { exampleDriver } from '../connectors/example.mjs';
 import { open, aboutOf, codeOf, INCLUDED } from './fixtures/glassapp.mjs';
 
 const IDS = fs.readdirSync(INCLUDED, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort();
@@ -29,6 +36,23 @@ test('any touch in any order draws a screen that fits, in both languages', async
     const again = open(id, { lang, kept: a.kept, at: new Date(a.now) });
     await again.start();                                                   // what it kept can be read again
   }
+});
+
+// ---- in the real locked box, with the example calendar and to-do list
+test('all seven run in the locked box, in both languages, and nothing is cut off', async () => {
+  const says = { 'ready-together': ['chicken 75, potatoes 40, beans 8', '鸡七十五分钟，土豆四十分钟'], 'look-up': ['London', '上海'], 'last-time': ['I just watered the plants', '刚刚浇了花'], 'mind-reader': ['14 June 1988', '一九八八年六月十四号'], 'next-meeting': ['ask about the garden', '问问花园的事'], promises: ['send Priya the budget by Friday', '周五前把预算发给小李'] };
+  await Promise.all(IDS.flatMap((id) => ['en', 'zh'].map(async (lang, i) => {
+    const example = exampleDriver(), say = { say: says[id]?.[i] ?? '' };
+    const r = await tryApp({ code: codeOf(id), about: aboutOf(id), lang, steps: [say, 'tap', say, 'tap', { wait: 3000 }, 'down', 'up', say, 'tap', say, 'tap', 'down', 'down', 'tap'], answers: { listen: '', use: async (c, tool, args) => (await example.call(tool, args)).data } });
+    assert.deepEqual([r.error, r.warnings], ['', []], `${id} ${lang}`); assert.ok(r.screens.length > 3, id);
+    for (const s of r.screens) assert.equal(s.pages, 1, `${id}: a swipe is for the app, not for more lines:\n${s.lines.join('\n')}`);
+  })));
+});
+test('someone who reads Traditional characters gets them, and may say them', async () => {
+  const ctx = { cfg: {}, script: Converter({ from: 'cn', to: 'tw' }), hears: async (pcm) => pcm.toString(), encrypted: true, mark: '' }, dir = fs.mkdtempSync(path.join(os.tmpdir(), 'showcase-'));
+  const runner = makeRunner({ store: makeGlassStore(dir) }), { view } = await runner.open('ready-together', { lang: 'zh-Hant', ctx: { ...ctx, script: async (t) => ctx.script(t) } });
+  try { assert.match(view.lines.join('\n'), /一起上桌[^]*雞75分鐘/); assert.doesNotMatch(view.lines.join('\n'), /钟|鸡/); } finally { runner.end(); fs.rmSync(dir, { recursive: true, force: true }); }
+  const a = open('ready-together', { lang: 'zh-Hant', says: ['雞七十五分鐘，馬鈴薯四十分鐘，七點半吃飯'] }); await a.start(); await a.tap(); assert.match(a.text, /馬鈴薯 {2}40[^]*19:30/);
 });
 
 // ---- Ready Together
@@ -182,7 +206,7 @@ test('Next Meeting counts down, says what is left, and brings back what was said
   await a.start(); assert.match(a.text, /In 10 min\nBudget \(7\)\n17:10 - 17:40, Room 4\nStraight after: Design review/);
   await a.wait(15); assert.match(a.text, /NOW {3}25 min left/); await a.wait(20); assert.match(a.text, /5 min left: who does what/);
   await a.tap(); assert.match(a.text, /For next time: "Tom waits for legal"/); await a.wait(5); assert.match(a.text, /Design review/);
-  const next = open('next-meeting', { kept, use: async () => ({ events: [event('Budget (8)', T(17, 5), T(17, 30))] }), at: new Date(T(17)) }); kept.notes.budget.on = T(17) - 7 * 86400000; await next.start(); assert.match(next.text, /Last time: "Tom waits for legal"/);
+  const next = open('next-meeting', { kept, use: async () => ({ events: [event('Budget (8)', T(17, 5), T(17, 30))] }), at: new Date(T(17)) }); assert.doesNotMatch(JSON.stringify(kept), /budget/i, 'nothing of the calendar is written down'); Object.values(kept.notes)[0].on = T(17) - 7 * 86400000; await next.start(); assert.match(next.text, /Last time: "Tom waits for legal"/);
 });
 test('Next Meeting: free means free, whole days are named, and an old reading says so', async () => {
   let fail = false; const use = async () => { if (fail) throw Object.assign(new Error('No answer.'), { code: 'failed' }); return { events: [event('Standup', T(17, 5), T(17, 30)), event('Workshop', T(17, 15), T(19)), event('Dinner', T(20), T(21)), { ...event('Sam birthday', T(24), T(48)), allDay: true }] }; };
@@ -191,7 +215,7 @@ test('Next Meeting: free means free, whole days are named, and an old reading sa
   const c = open('next-meeting'); await c.start(); await c.wait(400); assert.match(c.text, /^SAMPLE[\s\S]*Budget/);
 });
 test('Next Meeting: a no and an error are shown as a sentence, with a way to try again', async () => {
-  let no = true; const a = open('next-meeting', { use: async () => { if (no) throw Object.assign(new Error('You said no.'), { code: 'no' }); return { events: [] }; } });
+  let no = true; const a = open('next-meeting', { use: async () => { if (no) throw Object.assign(new Error('You said no.'), { code: 'said-no' }); return { events: [] }; } });
   await a.start(); assert.match(a.text, /You said no\.[\s\S]*Tap: look again/); no = false; await a.tap(); assert.match(a.text, /No meetings/);
 });
 

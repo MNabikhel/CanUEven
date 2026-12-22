@@ -56,6 +56,9 @@
 //   encrypted, cancel did the request come over an encrypted connection; the phone has gone away
 import touch from './touch.mjs';
 import basics from './basics.mjs';
+import stage from './stage.mjs';
+import practice from './practice.mjs';
+import cards from './cards.mjs';
 import sure from './sure.mjs';
 import interpreter from './interpreter.mjs';
 import kept from './kept.mjs';
@@ -65,6 +68,9 @@ import glassapps from './glassapps.mjs';
 export const FEATURES = [
   touch,
   basics,
+  stage,
+  practice,
+  cards,
   sure,                                    // before kept: "what is 15 plus 8" is a sum, whatever was kept
   interpreter,
   glassapps,

@@ -16,8 +16,13 @@
 // A list: ul.apps > li > span.title, div.row-buttons, span.detail. Words of warning: class "warn".
 import kept from './kept.js';
 import glassapps from './glassapps.js';
+import { talks, send } from './stage.js';
+import cards from './cards.js';
 
 export const PARTS = [
   kept,
   glassapps,
+  talks,
+  send,
+  cards,
 ];

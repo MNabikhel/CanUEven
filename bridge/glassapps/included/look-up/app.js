@@ -11,7 +11,7 @@ const WORDS = {
     tell: { mercury: 'A small steady light in the glow of the sun.', venus: 'The brightest light after the Moon. Pure white.', mars: 'Orange-red, and it does not twinkle.', jupiter: 'Very bright, creamy white, does not twinkle.', saturn: 'Quiet, yellowish, does not twinkle.' },
   },
   zh: {
-    title: '抬头看', where: ['今晚能看到哪些行星？', '', '请说离您最近的大城市。', '下次会记得。'], keysWhere: '点一下：说话', hint: '您附近的大城市', unknown: '“{t}”里没有我认识的城市。请说附近更大的城市。',
+    title: '抬头看', where: ['今晚能看到哪些行星？', '', '请说离你最近的大城市。', '下次会记得。'], keysWhere: '点一下：说话', hint: '你附近的大城市', unknown: '“{t}”里没有我认识的城市。请说附近更大的城市。',
     winds: ['北方', '东北方', '东方', '东南方', '南方', '西南方', '西方', '西北方'], low: '刚刚高过地面', overhead: '几乎在头顶', fist1: '高1拳', fists: '高{n}拳', look: '看{d}，{h}',
     fist: '伸直手臂，一个拳头就是一拳高。', rises: '{t} 升起', sets: '{t} 落下', allNight: '整夜可见', near: '现在就在{o}旁边', keys: '滑动：下一个   点一下：换地方', keysLast: '滑动：返回   点一下：换地方',
     day: '太阳还没下山，{t} 日落。', dusk: '天还不够黑。', tonight: '滑动：看今晚 {t} 的天空', at: '{t}', none: '现在没有行星。滑动看亮星。', here: '现在可见：{l}', then: '那时可见：{l}', light: '今晚这里天不会全黑。', rise: '{t} 日出。', bright: '太亮，看不到行星和星星。',

@@ -776,6 +776,29 @@ test('"set a timer" and the like come back as a tool for the glasses, with the s
   assert.doesNotMatch(bridgeLog, /boil the eggs|Sunscreen|quiz me/);
 });
 
+test('practice on the glasses: the computer answers in the role, and neither words nor cards reach the log or the disk', async () => {
+  const phone = async (name, body) => request(port, 'POST', k(`do/${name}`), { headers: { ...asPhone(port), 'Content-Type': 'application/json' }, body: typeof body === 'string' ? body : JSON.stringify(body) });
+  lm.stream = null; lm.requests.length = 0; lm.reply = { content: 'Boss: Why now?' };
+  const talk = [{ them: 'You wanted to see me?', me: 'SECRETWORD I want a raise' }];
+  assert.deepEqual((await phone('practice-reply', { about: 'Asking for a raise', role: 'the boss', talk, lang: 'en' })).json, { reply: 'Why now?' });
+  assert.match(JSON.stringify(lm.requests), /SECRETWORD/);
+  lm.refuse = true; assert.equal((await phone('practice-reply', { about: 'SECRETWORD', talk })).status, 500); lm.refuse = false;
+  const broken = await phone('practice-reply', '{"about": SECRETWORD'); assert.equal(broken.status, 400); assert.doesNotMatch(JSON.stringify(broken.json), /SECRETWORD/);
+  // a recording: silence is nothing, one that is too long is refused; the page's own screens on the computer are not for the phone
+  const sound = (n) => request(port, 'POST', k('do/practice-hear'), { headers: { ...asPhone(port), 'Content-Type': 'application/octet-stream' }, body: Buffer.alloc(n) });
+  assert.deepEqual((await sound(32000)).json, { heard: '' }); assert.equal((await sound(32000 * 32)).status, 413);
+  assert.equal((await request(port, 'GET', k('pc/cards'), { headers: asPhone(port) })).status, 404);
+  assert.equal((await phone('cards-save', { title: 'x', text: 'a = b' })).status, 404);
+  // the model is told to stop when the phone goes away
+  lm.stream = Array.from({ length: 200 }, () => [{ content: 'word ' }, 20]); lm.aborted = false;
+  const leaving = http.request({ port, method: 'POST', path: k('do/practice-reply'), headers: { ...asPhone(port), 'Content-Type': 'application/json' } });
+  leaving.on('error', () => {}); leaving.end(JSON.stringify({ about: 'x', talk }));
+  await new Promise((r) => setTimeout(r, 300)); leaving.destroy();
+  for (let i = 0; i < 50 && !lm.aborted; i++) await new Promise((r) => setTimeout(r, 20));
+  assert.equal(lm.aborted, true); lm.stream = null;
+  assert.doesNotMatch(bridgeLog, /SECRETWORD|Why now/);
+});
+
 test('when a question fails, the asker gets the reason and the log does not get the question', async () => {
   lm.refuse = true;
   const r = await request(port, 'POST', k('ask-text'), { headers: { ...asPhone(port), 'Content-Type': 'application/json' }, body: JSON.stringify({ text: `${SECRET_QUESTION} about the merger` }) });

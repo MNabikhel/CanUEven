@@ -8,9 +8,9 @@ const WORDS = {
     noList: 'It is kept here. To have it in your to-do list too, connect one on the computer, under Connectors.', full: 'That is 40 promises. Finish one first.', remind: 'Today: {t}', more: ' and {n} more', week: 'Sun Mon Tue Wed Thu Fri Sat'.split(' '), months: 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' '),
   },
   zh: {
-    title: '承诺', hello: ['您答应了要做什么？', '', '“周五前把预算发给小李”', '“明天给学校打电话”'], keysHello: '点一下：说话', hint: '要做什么？什么时候之前？', make: '记一个承诺',
+    title: '承诺', hello: ['你答应了要做什么？', '', '“周五前把预算发给小李”', '“明天给学校打电话”'], keysHello: '点一下：说话', hint: '要做什么？什么时候之前？', make: '记一个承诺',
     keysNew: '点一下：说话   滑动：看承诺', keysItem: '点一下：打开   滑动：移动', noDay: '没有日期', by: '期限：{d}', today: '今天', tomorrow: '明天', inDays: '{d}，还有{n}天', late: '{d}，晚了{n}天', yesterday: '昨天',
-    check: '对吗？', keysCheck: '点一下：记下   滑动：换日期', kept: '记下了。', keysKept: '点一下：也放进待办清单   下滑：列表', keysOne: '点一下：做完了   上滑：待办清单   下滑：返回', done: '做完了，说到做到！', keysDone: '点一下：列表   下滑：还没做完', sending: '请稍等……', sent: '已放进您的待办清单。', inList: '也在待办清单里', keysBack: '点一下：列表',
+    check: '对吗？', keysCheck: '点一下：记下   滑动：换日期', kept: '记下了。', keysKept: '点一下：也放进待办清单   下滑：列表', keysOne: '点一下：做完了   上滑：待办清单   下滑：返回', done: '做完了，说到做到！', keysDone: '点一下：列表   下滑：还没做完', sending: '请稍等……', sent: '已放进你的待办清单。', inList: '也在待办清单里', keysBack: '点一下：列表',
     noList: '已记在这里。想同时放进待办清单，请在电脑上的“连接”里添加一个。', full: '已有40个承诺，请先完成一个。', remind: '今天：{t}', more: '，还有{n}件', week: ['周日', '周一', '周二', '周三', '周四', '周五', '周六'], months: [],
   },
 };
@@ -141,7 +141,7 @@ async function toList(g) {
   try {
     await g.use('todos', 'add_todo', { text: it.text, ...(it.due ? { due: it.due } : {}) });
     it.sent = true; g.save('items', items); message = w.sent;
-  } catch (error) { message = error.code === 'not connected' ? w.noList : error.message; } finally { busy = false; }
+  } catch (error) { message = error.code === 'not-connected' ? w.noList : error.message; } finally { busy = false; }
   view = 'message'; draw(g);
 }
 const toRows = () => { at = Math.max(0, items.indexOf(one) + 1); view = 'list'; };
