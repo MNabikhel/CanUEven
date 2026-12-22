@@ -538,16 +538,18 @@ async function refreshApps() {
 async function build(request, failedId = '', stays = false) {
   const text = request.trim();
   if (!text) { $('app-want').focus(); return; }
+  let going = false;
   $('app-build').disabled = true;
   try {
     if (failedId) await post(`apps/${failedId}/delete`).catch(() => {});
     watching = (await post('apps', { request: text, stays })).id;
-    watchTurn++;
+    watchTurn++; going = true;
     $('app-want').value = '';
     note('app-note', 'The model is building it. It opens here when it is done. Meanwhile you can keep using CanUEven and the glasses.');
   } catch (e) { note('app-note', e.message, 'bad'); }
   $('app-build').disabled = false;
   await refreshApps();
+  return going;
 }
 function closeApp() {
   const id = openApp?.id;

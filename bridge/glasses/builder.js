@@ -8,17 +8,17 @@ const WORDS = {
   en: {
     making: 'Building your app', changing: 'Changing your app', waiting: 'Waiting its turn', writing: 'The model is writing it', trying: 'Trying it out', fixing: 'Correcting it', goesOn: 'Double tap: close, it goes on',
     ready: '"{n}" is ready.', changed: '"{n}" is changed.', openKeys: 'Tap: open   Double tap: later', question: 'About your app:', askKeys: 'Tap: answer   Double tap: you decide', openAskKeys: 'Tap: answer   Double tap: never mind',
-    failed: 'The app could not be built.', notChanged: 'It could not be changed.', asItWas: 'The app is as it was.', cannot: 'This app cannot be built.', failKeys: 'Tap: say it again   Double tap: close', backKeys: 'Tap: open   Double tap: close', note: 'App: {t}', openIt: 'open {n}', lost: 'The app is not being built any more.\nAsk for it again.',
+    failed: 'The app could not be built.', notChanged: 'It could not be changed.', asItWas: 'The app is as it was.', cannot: 'This app cannot be built.', failKeys: 'Tap: say it again   Double tap: close', backKeys: 'Tap: open   Double tap: close', note: 'App: {t}', lost: 'The app is not being built any more.\nAsk for it again.',
   },
   zh: {
     making: '正在制作应用', changing: '正在修改应用', waiting: '在排队', writing: '模型正在写', trying: '正在试运行', fixing: '正在改正', goesOn: '点两下：关闭，继续制作',
     ready: '“{n}”做好了。', changed: '“{n}”改好了。', openKeys: '点一下：打开   点两下：以后', question: '关于你的应用：', askKeys: '点一下：回答   点两下：你来决定', openAskKeys: '点一下：回答   点两下：算了',
-    failed: '应用没有做成。', notChanged: '没有改成。', asItWas: '应用还是原来的样子。', cannot: '这个应用做不了。', failKeys: '点一下：再说一次   点两下：关闭', backKeys: '点一下：打开   点两下：关闭', note: '应用：{t}', openIt: '打开{n}', lost: '这个应用已经不在制作了。\n请再说一次。',
+    failed: '应用没有做成。', notChanged: '没有改成。', asItWas: '应用还是原来的样子。', cannot: '这个应用做不了。', failKeys: '点一下：再说一次   点两下：关闭', backKeys: '点一下：打开   点两下：关闭', note: '应用：{t}', lost: '这个应用已经不在制作了。\n请再说一次。',
   },
   'zh-Hant': {
     making: '正在製作應用', changing: '正在修改應用', waiting: '在排隊', writing: '模型正在寫', trying: '正在試運行', fixing: '正在改正', goesOn: '點兩下：關閉，繼續製作',
     ready: '「{n}」做好了。', changed: '「{n}」改好了。', openKeys: '點一下：打開   點兩下：以後', question: '關於你的應用：', askKeys: '點一下：回答   點兩下：你來決定', openAskKeys: '點一下：回答   點兩下：算了',
-    failed: '應用沒有做成。', notChanged: '沒有改成。', asItWas: '應用還是原來的樣子。', cannot: '這個應用做不了。', failKeys: '點一下：再說一次   點兩下：關閉', backKeys: '點一下：打開   點兩下：關閉', note: '應用：{t}', openIt: '打開{n}', lost: '這個應用已經不在製作了。\n請再說一次。',
+    failed: '應用沒有做成。', notChanged: '沒有改成。', asItWas: '應用還是原來的樣子。', cannot: '這個應用做不了。', failKeys: '點一下：再說一次   點兩下：關閉', backKeys: '點一下：打開   點兩下：關閉', note: '應用：{t}', lost: '這個應用已經不在製作了。\n請再說一次。',
   },
 };
 
@@ -55,7 +55,7 @@ export function readyPicture({ text, first, bottom }) {
 
 export default {
   kind: 'builder',
-  create({ now, open, leave, tell, takeOver, isOpen, redraw, get, post, ask }) {
+  create({ now, open, leave, tell, takeOver, isOpen, redraw, get, post, ask, other }) {
     const watched = new Map();             // id -> { lang, since }: apps to hear about
     let shown = null;                      // what this tool shows: { id, lang, state, ... }
     const waiting = [];                    // news that found the display taken
@@ -130,7 +130,7 @@ export default {
         const s = shown;
         if (!s || s.state === 'gone' || s.state === 'stopped') return PASS;
         if (s.state === 'building') return undefined;
-        if (s.state === 'ready' || (s.state === 'failed' && s.change)) { shown = null; ask(w(s.lang).openIt.replace('{n}', s.name)); return undefined; }
+        if (s.state === 'ready' || (s.state === 'failed' && s.change)) { shown = null; other('app').take({ kind: 'app', do: 'run', app: { id: s.id, name: s.name }, lang: s.lang }); return undefined; }      // by its id: a name nobody has any more would become a question
         return PASS;                                                       // the microphone: the answer, or the wish once more
       },
       close() {

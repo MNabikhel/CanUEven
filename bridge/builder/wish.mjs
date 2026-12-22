@@ -69,10 +69,11 @@ const onScreen = (THING, THE) => new RegExp(String.raw`^(?:${VERB} ${THE} (?:[\w
 const ON_SCREEN = onScreen(SURE_THING, String.raw`(?:the|its|each|every|all|all the|both)`), ON_IT_NOW = onScreen(ANY_THING, THE);
 const THIS_APP = /\b(?:this|that|my) app\b/i;
 const JUST_NOW = new RegExp(String.raw`^(?:(?:make|let) (?:it|this|them) (?!be$|go$|alone$|happen$|snow$|rain$|so$|quick$)\w+|(?:change|rename) it (?:to|so)\b|(?:fix|improve|simplify|shorten) it$|call it (?!a day$|quits$|off$|even$|a night$)\w+(?: \w+){0,3}$|(?:also |and )?(?:add|show|include|remove|leave out|take out|hide|get rid of|don't show|do not show|stop showing|sort|swap|move|put) (?:also |only |just )?(?:an?|the|my|another|all|each|every)\b(?!.*\b(?:from|to|on|in) (?:a|an|my) \w+)|it (?:should|needs to|must|has to)\b|it(?:'s| is) too (?:long|short|big|small|slow|fast|much|wordy|crowded|full)\b)`, 'i');
-// A drawn app is changed by saying where something goes: "draw a little fish in the glass". Not a list, a calendar or a real place.
-const NOT_DRAWN = String.raw`(?:\w+ )?(?:list|calendar|notes?|diary|agenda|reminders?|phone|oven|fridge|car|kitchen|bank|future|past|world|morning|afternoon|evening|end|meantime|way|weekend)\b`;
-const DRAWS = new RegExp(String.raw`^(?:(?:draw|paint|put|place|let|have|add|give me) (?!me\b|us\b)(?:[\w'-]+ ){1,7}(?:in|into|inside|on|onto|under|below|above|over|beside|next to|behind|around) (?:the (?!${NOT_DRAWN})|it\b)|(?:give|draw) (?:it|the [\w'-]+) (?:an?|the|some|two|three)\b|i(?: want|'d like| would like) (?:an?|the|some) (?:[\w'-]+ ){1,4}(?:in|on|inside|under|next to|beside) the (?!${NOT_DRAWN}))`, 'i');
-const ZH_DRAWS = /^(?:.{0,10}[，,后後时時])?(?:请|請)?(?:(?:在|往)(?!.{0,8}(?:清单|清單|列表|日历|日曆|行事曆|备忘|備忘|冰箱|家)).{1,8}(?:里|裡|上|下|旁边|旁邊|中间|中間)(?:面)?(?:再)?(?:画|畫|放|加|添)|(?:画|畫)(?:一|个|個|条|條|只|隻|上).{1,14})/u;
+// A drawn app is changed by saying what to draw where: "draw a little fish in the glass". Only with a word for drawing or
+// putting, and never at a place in the real world or on a list: "put the kettle on the stove" is not about the app.
+const ELSEWHERE = new RegExp(String.raw`\b(?:in|into|inside|on|onto|under|to|from|at|by|near) (?:the|my|our|a) (?:[\w'-]+ )?(?:lists?|calendar|notes?|diary|agenda|reminders?|phone|oven|stove|hob|fridge|freezer|microwave|table|desk|floor|sofa|bed|door|car|bus|train|bag|box|bin|kitchen|bathroom|garden|garage|house|home|office|shop|store|bank|city|town|street|world|internet|web|website|email|mail|report|contract|document|presentation|meeting|bill|cart|basket|order|future|past|morning|afternoon|evening|weekend|meantime|way)\b`, 'i');
+const DRAWS = new RegExp(String.raw`^(?:(?:draw|paint) (?:an?|some|two|three|little|small)\b(?:[\w'-]+ | ){1,8}(?:in|into|inside|on|onto|under|below|above|over|beside|next to|behind|around)|(?:put|add) (?!(?:the|my|your|this|that) )(?:[\w'-]+ ){1,7}(?:in|into|inside|on|onto|under|below|above|over|beside|next to|behind|around)) (?:the|it)\b`, 'i');
+const ZH_DRAWS = /^(?!.*(?:清单|清單|列表|日历|日曆|行事曆|备忘|備忘|冰箱|桌|家里|家裡|公司|锅|鍋|车|車|包里|包裡))(?:.{0,10}[，,后後时時])?(?:请|請)?(?:在|往).{1,8}(?:里|裡|上|下|旁边|旁邊|中间|中間)(?:面)?(?:再)?(?:(?:画|畫).|(?:放|加|添)(?:上)?[一两兩三几幾](?:个|個|条|條|只|隻|颗|顆|朵|棵|道))/u;
 const ZH_SURE = String.raw`(?:文字|字体|字體|字(?!典)|标题|標題|屏幕|螢幕|画面|畫面|应用|應用|倒计时|倒計時|按钮|按鈕|第[一二三四五六七八九十\d]+行|每行)`;
 const ZH_ANY = String.raw`(?:${ZH_SURE}|数字|數字|列表|清单|清單|提示|页面|頁面|时间|時間|名字)`;
 const zhOnScreen = (THING) => new RegExp(`^(?:(?:把|让|讓|改|修改|加|加上|增加|去掉|删掉|刪掉|不要显示|不要顯示|只显示|只顯示|也显示|也顯示|还要显示|還要顯示|换|換).{0,12}${THING}|.{0,6}${THING}(?:太(?!晚|早)|应该|應該|再))`, 'u');
@@ -85,6 +86,7 @@ const REDO = /^(?:redo(?: (?:it|that|this|the (?:last )?change))?|put the (?:las
 const escaped = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const about = (s, near) => {
   if (/[:：]\s*\S/.test(s)) return false;                                  // "fix the text: me and him goes home"
+  if (ELSEWHERE.test(s) && !ON_SCREEN.test(s)) return false;
   if (/^(?:add|show) .* in [A-Z]/i.test(s) && / in [A-Z]/.test(s)) return false;      // "show the time in Tokyo"
   if (/[\u3400-\u9fff]/u.test(s)) return !ZH_ASKS.test(s) && (near ? ZH_ON_IT_NOW.test(s) || ZH_JUST_NOW.test(s) || ZH_DRAWS.test(s) : ZH_ON_SCREEN.test(s));
   return ON_SCREEN.test(s) || (THIS_APP.test(s) && ON_IT_NOW.test(s)) || (near && (ON_IT_NOW.test(s) || JUST_NOW.test(s) || DRAWS.test(s)));

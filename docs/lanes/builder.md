@@ -39,6 +39,8 @@ company, and it charges you for each app (the screen shows roughly how much).
 - Your questions do not go there. They stay with the model you chose for questions.
 - You can leave it as it is: the model in LM Studio builds apps too, for free and without the internet.
   A small model manages simple apps, and more often fails at others.
+- If you use Work IQ: while it is on, only the model on your computer builds. An app made or changed in that time may
+  hold company words, so it is never sent to a cloud company later either, also not after you switch Work IQ off.
 
 ## For the security notes
 
@@ -54,7 +56,9 @@ company, and it charges you for each app (the screen shows roughly how much).
 - **What was made or changed while Work IQ was on stays on this computer, also after it is off.** Its wish and code can
   hold company words. The app is marked on disk, and only a model on this very computer may change or repair it; without
   one, the glasses and the screen Apps say so and nothing is sent. The mark never goes away: not by a change, an undo
-  or putting a change back. While such an app runs, it asks no cloud service either. Its wish is not printed in the
+  or putting a change back. While such an app runs, it asks
+  only a model on this very computer. The same goes for an app that was only used while Work IQ was on, until
+  its kept data is deleted: what was said into it then can hold company words. Its wish is not printed in the
   log, also not with LOG_TEXT=1.
 - **Not known counts as marked** for apps on the glasses. For pages from before this version it does once Work IQ is on,
   or when a setting of it is left. One gap: a page made with an older version, with Work IQ switched off again before
@@ -77,6 +81,9 @@ company, and it charges you for each app (the screen shows roughly how much).
   everything is refused. Errors, unreadable text, touches that do nothing, code that is never reached, and changes
   made before the first touch go back to the model, three times at most. The best version is kept. The app is saved as soon as it passes; Apps then shows up to
   three painted screens, and Undo is there for one that does not please.
+- **A fourth reviewer read the Work IQ mark** and got company words past the first version in five ways: a save that stopped
+  half way, an answer said just before Work IQ was switched off, a second press on "Build", an old name asked as a
+  question, and an app of unknown origin that asks a model. All are closed, each with a check that fails without it.
 - **The wait is drawn.** A ring in three parts (writing, trying out, correcting) with the time in it, the wish, and lines
   that grow with the code; a new picture at most once a second. "Is ready" shows the app's first screen beside it, with
   made-up data. A question and bad news stay text, and so does everything where the glasses take no pictures.

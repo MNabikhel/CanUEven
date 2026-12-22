@@ -442,7 +442,7 @@ function markPages() {
   workIqKnown = true;
   try { appStore.markUnknown(); } catch (e) { console.log(`The apps from before could not be marked: ${e.message}`); }     // they count as marked until the next start, which tries again
 }
-const pageStays = (page) => page.stays === true || (page.stays === undefined && workIqKnown);
+const pageStays = (page) => page.stays === true || (page.stays !== false && workIqKnown);
 markPages();
 
 /** Start building an app, or changing the app with this id. Returns at once. */
@@ -494,7 +494,7 @@ function startBuild(request, id = '', { stays = false } = {}) {
           const corrected = extractHtml(again.message?.content, { local });
           if (!codeProblem(corrected)) html = corrected;
           else log('the correction has a mistake in it too; the first version is kept');
-        } catch (e) { log(`the correction did not work out (${e.message}); the first version is kept`); }
+        } catch (e) { log('the correction did not work out; the first version is kept', job.stays ? '' : `| ${e.message}`); }
       }
       const now = Date.now();
       appStore.save(job.id, {
@@ -509,7 +509,7 @@ function startBuild(request, id = '', { stays = false } = {}) {
       job.error = SAVE_FAILED.has(e.code) ? plainSaveError(e, paths.apps)               // the app could not be saved
         : /context|token/i.test(e.message) && !provider.cloud
           ? `${e.message} Giving the model a longer context length in LM Studio may help.` : e.message;
-      log(`app not built: ${e.message}`);
+      log('app not built', job.stays ? '' : `| ${e.message}`);              // a service's error can quote the request
     }
   });
   return job;
@@ -1455,9 +1455,10 @@ async function api(req, res, route, query) {
     }
     const ctx = featureContext({ text, typed: route === 'ask-text', ...fromTools(req.headers['x-tools']), encrypted, here: local, cancel: gone.signal, progress, zone: query.get('zone') ?? '', turn });
     const wanted = await featureFor(text, ctx).catch(fromQuestion);
-    if (wanted) {                                                         // "set a timer for five minutes": a tool on the glasses
+    if (wanted) {
+      const secret = wanted.feature.quiet || wanted.feature.secret?.(wanted.asked, ctx);                                                         // "set a timer for five minutes": a tool on the glasses
       const { reply, tool } = await wanted.feature.run(wanted.asked, ctx).finally(idleFromNow).catch(fromQuestion);
-      log(`${route === 'ask-text' ? 'typed' : how} -> ${wanted.feature.name}`, wanted.feature.quiet ? '' : `| "${text}"`);
+      log(`${route === 'ask-text' ? 'typed' : how} -> ${wanted.feature.name}`, secret ? '' : `| "${text}"`);
       return finish({ heard: text, reply: await ctx.script(reply), ...(tool ? { tool: { ...tool, lang: tool.lang ?? ctx.lang } } : {}), ...(ctx.kept() ? about(text) : {}) });
     }
     if (spokenAgain(text) === 'new') {                                    // the ways to say it that touch.mjs does not know

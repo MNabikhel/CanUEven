@@ -15,9 +15,9 @@ const MOST_JOBS = 3;                       // apps being made at the same time; 
 const RECENT_FOR = 3 * 60000;              // "make the text shorter" is about the app looked at this long ago at most
 const JUST_NOW = 90000;                    // "make it shorter": speaking takes an app off the display, so this one was on it a moment ago
 const ANSWER_WITHIN = 90000;               // the glasses say every half minute that the question is still on the display
-/** The same complaints as before, whatever numbers and quoted words are in them. */
-const heads = (problems) => problems.map((p) => p.replace(/"[^"]*"/g, '').replace(/\d+/g, '').slice(0, 90));
-const same = (now, before) => Boolean(before) && now.length > 0 && heads(now).every((h) => heads(before).includes(h));
+/** The same complaints as before, whatever numbers are in them, and none fewer. */
+const heads = (problems) => problems.map((p) => p.replace(/\d+/g, ''));
+const same = (now, before) => Boolean(before) && now.length > 0 && now.length >= before.length && heads(now).every((h) => heads(before).includes(h));
 const flat = (s) => String(s).replace(/\s+/g, ' ');
 const newId = () => crypto.randomBytes(6).toString('hex');
 const fail = (message, status = 400) => Object.assign(new Error(message), { status });
@@ -93,6 +93,7 @@ export function makeMaker({ store, runner, connected = async () => [], builder, 
     const job = jobs.get(id);
     if (job?.state !== 'asking') throw fail('That question is not open any more.', 409);
     const said = String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, MAX_REQUEST);
+    if (said || !job.open) whoBuilds(job, builder());                      // said while Work IQ is on: marked now, not when its turn comes
     waiting = { id: '', until: 0 };
     if (job.open) {                                                        // nothing was said yet about what it should do
       if (!said) { drop(id); return null; }
@@ -194,6 +195,8 @@ export function makeMaker({ store, runner, connected = async () => [], builder, 
     passed() { current = { id: '', at: 0 }; under = runner.openNow().at(-1)?.app ?? ''; },
     job: (id) => (jobs.has(id) ? view(jobs.get(id)) : null),
     jobs: () => [...jobs.values()].map(view),
+    /** Its words stay out of the log and away from cloud services. */
+    marked: (id) => { try { return jobs.get(id)?.stays === true || store.stays(id); } catch { return false; } },
     names: () => store.list().map(({ id, name, included }) => ({ id, name, included })),
     undo(id) {
       if (busy(jobs.get(id))) throw fail('It is being changed right now. Undo when that is done.', 409);

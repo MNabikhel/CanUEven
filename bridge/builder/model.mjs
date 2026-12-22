@@ -83,7 +83,7 @@ const isHere = (url) => { try { const at = new URL(url || 'http://localhost').ho
  *  not leave it (stays.mjs), or null. own: chosen apart from the one for
  *  questions. A missing key is no error: it must not keep CanUEven from starting. */
 export function makeBuilder(env, questions, { workIq = false } = {}) {
-  const which = chosen(env), here = isHere(env.LLM_URL), same = { provider: questions, own: false, service: serviceOf(env), problem: '', workIq, local: here && !questions.cloud ? questions : null };
+  const which = chosen(env), here = isHere(env.LLM_URL), same = { provider: questions, own: false, service: serviceOf(env), problem: '', workIq, questionsHere: here && !questions.cloud, local: here && !questions.cloud ? questions : null };
   if (!which) return same;
   // Saved for LM Studio, and LM Studio's address is somewhere else: the same refusal as for questions (server.mjs, readConfig)
   const at = env.LLM_URL || '';
@@ -92,7 +92,7 @@ export function makeBuilder(env, questions, { workIq = false } = {}) {
   if (workIq && SERVICES[which].cloud) return { ...same, problem: `Work IQ is on, so nothing is sent to ${SERVICES[which].company}. Apps are built by LM Studio on this computer until Work IQ is switched off.` };
   try {
     const provider = makeProvider({ ...env, PROVIDER: which, LLM_MODEL: env.BUILD_MODEL || usualBuilder(which) });
-    return { provider, own: true, service: which, problem: '', workIq, local: here && !provider.cloud ? provider : same.local };
+    return { provider, own: true, service: which, problem: '', workIq, questionsHere: same.questionsHere, local: here && !provider.cloud ? provider : same.local };
   }
   catch (e) { return { ...same, problem: `${e.message} Until then, apps are built by the model that answers questions.` }; }
 }
@@ -103,6 +103,6 @@ export function builderView(env, builder) {
     company: SERVICES[id].company, usual: usualBuilder(id), key: Boolean(env[SERVICES[id].keyName]), cost: roughCost(id, usualBuilder(id)), costs: Object.fromEntries(Object.keys(PRICES[id]).map((m) => [m, roughCost(id, m)])), prices: PRICE_PAGES[id],
   }]));
   const model = builder.own ? env.BUILD_MODEL || usualBuilder(builder.service) : env.LLM_MODEL || '';
-  return { chosen: chosen(env), own: builder.own, model, service: builder.service, company: SERVICES[builder.service]?.company ?? '', cloud: builder.provider.cloud,
+  return { workIq: builder.workIq === true, chosen: chosen(env), own: builder.own, model, service: builder.service, company: SERVICES[builder.service]?.company ?? '', cloud: builder.provider.cloud,
     cost: roughCost(builder.service, model), problem: builder.problem, services, pricedOn: PRICED_ON, advice: ADVICE };
 }

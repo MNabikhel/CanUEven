@@ -172,7 +172,7 @@ test('a cloud service builds only after a key and a yes, and never while Work IQ
 // ---- on the glasses ----
 function glasses(news) {
   const drawn = [], posts = [], asks = [], g = {}; let clock = 1e6;
-  const tools = makeTools({ draw: (t) => drawn.push(t), now: () => clock, get: async (route) => (!route.startsWith('builder-news') ? {} : g.news ? g.news(route) : news.length > 1 ? news.shift() : news[0]), post: async (n, b) => { posts.push([n, b]); }, ask: (t) => asks.push(t), hear: async () => false, deaf() {} });
+  const tools = makeTools({ draw: (t) => drawn.push(t), now: () => clock, get: async (route) => (!route.startsWith('builder-news') ? {} : g.news ? g.news(route) : news.length > 1 ? news.shift() : news[0]), post: async (n, b) => { posts.push([n, b]); if (n === 'app-open') throw new Error('not in this check'); }, ask: (t) => asks.push(t), hear: async () => false, deaf() {} });
   const pass = async (s) => { for (let i = 0; i < s; i++) { clock += 1000; tools.tick(); await new Promise((r) => setTimeout(r, 2)); } };
   return Object.assign(g, { tools, drawn, posts, asks, pass, on: () => drawn.at(-1) });
 }
@@ -180,7 +180,8 @@ test('the glasses say how far it is, what could not be built, and "ready"; a tap
   const g = glasses([{ id: 'a', state: 'building', step: 'writing', request: 'count my water' }, { id: 'a', state: 'building', step: 'trying', request: 'count my water' }, { id: 'a', state: 'ready', name: 'Water Count' }]);
   g.tools.take({ kind: 'builder', do: 'watch', id: 'a', lang: 'en' }); await g.pass(1); assert.match(g.on(), /count my water/);
   g.tools.close(); assert.equal(g.tools.open, ''); await g.pass(3); assert.match(g.tools.note, /Trying it out/);
-  await g.pass(5); assert.match(g.on(), /"Water Count" is ready\.\n\nTap: open/); g.tools.tap(); assert.deepEqual(g.asks, ['open Water Count']);
+  await g.pass(5); assert.match(g.on(), /"Water Count" is ready\.\n\nTap: open/); g.tools.tap(); await g.pass(1);
+  assert.deepEqual(g.posts.find(([n]) => n === 'app-open')?.[1], { id: 'a', lang: 'en' }, 'opened by its id'); assert.deepEqual(g.asks, [], 'its name is not said as a question');
   const c = glasses([{ id: 'b', state: 'building', step: 'writing', request: 'weather' }, { id: 'b', state: 'failed', cannot: true, why: 'There is no weather here.' }]);
   c.tools.take({ kind: 'builder', do: 'watch', id: 'b', lang: 'en' }); await c.pass(5); assert.match(c.on(), /cannot be built[^]*no weather/);
 });
@@ -521,6 +522,9 @@ test('Work IQ, the whole program: apps and pages made while it was on never reac
     const n = w.cloud.sent.length; run = await w.start({ PROVIDER: 'openai' });
     const no = await w.call('pc/own-apps-change', { id: a, request: 'smaller' }); assert.equal(no.status, 409); assert.match(no.error, /only a model on this computer/);
     assert.equal((await w.call(`apps/${old}/change`, { request: 'smaller' })).status, 409); assert.equal(w.cloud.sent.length, n);
+    await run.stop(); run = await w.start({ PROVIDER: 'openai', LOG_TEXT: '1' });
+    await w.call('ask-text', { text: `open Water Count` }); await w.call('ask-text', { text: `make the text say ${SECRET}` });
+    assert.ok(!run.log().includes(SECRET), 'nor does what is said about a marked app stand in the log');
     assert.ok(!w.cloud.sent.join().includes(SECRET));
   } finally { await run.stop().catch(() => {}); w.end(); }
 });
@@ -550,9 +554,49 @@ test('while an app is made and when it is ready, the glasses show pictures that 
 });
 
 test('a drawn app is changed by saying what to draw where, while it is open', () => {
-  for (const said of ['Put a little fish in the glass when it is full.', 'Draw a little fish in the glass when it is full', 'Let a fish swim in the glass', 'Give it a fish when it is full', 'I want a fish in the glass', 'Can you put a little fish in the glass?', 'And now put a fish in the glass', 'Put little stars around the moon', '满了以后在杯子里放一条小鱼', '在杯子里画一条鱼', '滿了以後在杯子裡放一條小魚']) {
+  for (const said of ['Put a little fish in the glass when it is full.', 'Draw a little fish in the glass when it is full', 'Can you put a little fish in the glass?', 'And now put a fish in the glass', 'Put little stars around the moon', '满了以后在杯子里放一条小鱼', '在杯子里画一条鱼', '滿了以後在杯子裡放一條小魚']) {
     assert.ok(changeFor(said, { names: [], current: 'a1', open: true })?.change, said); assert.equal(changeFor(said, { names: [], current: 'a1' }), null, said);
   }
-  for (const said of ['Put milk on the list', 'Put milk on the shopping list', 'Add lunch with Maria on the calendar', 'Give me a fish recipe', 'I want a coffee', 'Draw a conclusion', 'What lives in the sea', 'Let me know when the bus is in the area', 'I want a holiday in the future', '在清单里加牛奶', '在日历上加一个会议'])
+  for (const said of ['Put milk on the list', 'Put milk on the shopping list', 'Add lunch with Maria on the calendar', 'Give me a fish recipe', 'I want a coffee', 'Draw a conclusion', 'What lives in the sea', 'Give me the best restaurants in the city', 'Can you give me the names of planets in the solar system?', 'Put the kettle on the stove', 'Put a pizza in the oven', 'Give the dog a bath', 'Have a nice day in the sun', 'I want a table in the restaurant', 'Have you seen the keys on the table', 'Place an order on the website', 'Let a friend stay in the house', '在公司里加班', '在路上加油', '在桌上放一杯水', 'Let me know when the bus is in the area', 'I want a holiday in the future', '在清单里加牛奶', '在日历上加一个会议'])
     assert.equal(changeFor(said, { names: [], current: 'a1', open: true }), null, said);
+});
+
+test('Work IQ: a save that stops half way leaves the mark, for apps and for pages; one stuck file does not keep the others from being marked', async () => {
+  const { makeStore } = await import('../apps.mjs'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'half-')), store = makeGlassStore(path.join(dir, 'g'), { included: path.join(dir, 'none') });
+  const about = { kind: 'glasses', name: 'X', about: '', uses: [] }, id = store.save('', { ...about, stays: false }, COUNTER), real = fs.renameSync;
+  const pages = makeStore(path.join(dir, 'p')), p = 'a'.repeat(12), q = 'b'.repeat(12); pages.save(p, { name: 'P', stays: false }, '<p>1');
+  /** The first write to a file like this goes through "times" times, then the disk is full. */
+  const full = (which, times, fn) => { let n = 0; const stop = (to) => { if (which.test(String(to)) && n++ >= times) throw Object.assign(new Error('full'), { code: 'ENOSPC' }); }; fs.renameSync = (a, b) => { stop(b); return real(a, b); }; try { assert.throws(fn, /full/); } finally { fs.renameSync = real; } };
+  full(new RegExp(`${id}.about\\.json$`), 1, () => store.save(id, { ...about, stays: true }, COUNTER + '// secret'));
+  assert.match(store.code?.(id) ?? fs.readFileSync(path.join(dir, 'g', id, 'app.js'), 'utf8'), /secret/); assert.equal(store.stays(id), true);
+  full(new RegExp(`${p}\\.json$`), 1, () => pages.save(p, { name: 'P', stays: true }, '<p>secret', true));
+  assert.equal(pages.html(p), '<p>secret'); assert.equal(pages.get(p).stays, true);
+  for (const x of [p, q]) pages.save(x, { name: 'Old', updated: x === p ? 2 : 1 }, '<p>');
+  full(new RegExp(`${p}\\.json$`), 0, () => pages.markUnknown()); assert.equal(pages.get(q).stays, true);
+  pages.save(q, { name: 'Odd', stays: 'yes' }, '<p>'); pages.markUnknown(); assert.equal(pages.get(q).stays, true);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+test('Work IQ: an answer said while it is on marks the app, also when it is off again before the app is made', async () => {
+  const w = workshop(['QUESTION: Which project?', reply()]), here = [], local = LOCAL_ONE(w, here), off = () => ({ provider: w.provider, service: 'anthropic', local });
+  w.builder = off;
+  const { id } = w.maker.begin('count something'); await until(() => w.maker.job(id)?.state === 'asking');
+  w.builder = () => ({ provider: local, service: 'lmstudio', workIq: true, local }); w.maker.answer(id, 'the Acme merger'); w.builder = off;
+  await w.settled(id); assert.equal(w.asked.length, 1); assert.equal(here.length, 1); assert.equal(w.store.get(id).stays, true);
+});
+test('a correction that puts one fault right goes on to the next one', async () => {
+  const two = `app({ start(g) { this.a = 0; g.show({ body: 'One', bottom: 'Tap: next' }); }, tap(g) { FIRST }, down(g) { g.show({ body: 'Two', bottom: 'Tap: more' }); } });`;
+  const w = workshop([reply('A', two.replace('FIRST', '')), reply('A', two.replace('FIRST', `if (!this.a) { this.a = 1; g.show({ body: 'Other', bottom: 'Tap: more' }); }`)), reply()]), { id } = w.maker.begin('count my water');
+  await w.settled(id); assert.equal(w.asked.length, 3);
+});
+test('Work IQ: the words of a refused wish stay known on the screen Apps, and typed ones too while it is on', async () => {
+  const { makeOwnApps } = await import('../panel/builder.js'), els = {}, sent = [], pages = []; let refuse = true, workIq = false;
+  const el = () => { const l = {}; return new Proxy({ value: '', textContent: '', dataset: {}, style: {}, classList: { toggle() {}, add() {}, remove() {} }, addEventListener: (n, f) => { l[n] = f; }, fire: (n) => l[n]?.(), focus() {}, replaceChildren() {}, append() {}, querySelector: () => null, querySelectorAll: () => [], contains: () => false, setAttribute() {}, add() {}, options: [], children: [], childNodes: [] }, { get: (t, k) => (k in t ? t[k] : undefined) }); };
+  const was = globalThis.document; globalThis.document = { createElement: el, getElementsByName: () => [], addEventListener() {}, activeElement: null, hidden: false, querySelector: () => null, getElementById: () => null };
+  const $ = (id) => (els[id] ??= el()), own = makeOwnApps({ $, get: async () => ({ apps: [], jobs: [], putAway: 0, builder: { ...builderView({}, makeBuilder({}, { cloud: false })), workIq }, ideas: [], connectors: [], has: [] }), post: async (n, b) => { sent.push(b); throw new Error('no'); }, call: async () => ({}), say() {}, buildPage: async (t, s) => { pages.push(s); return !refuse; }, tryIt() {}, typedEnter: () => true });
+  workIq = true; await own.refresh();
+  $('app-want').value = 'Acme'; $('app-want').fire('input'); workIq = false; await own.refresh();
+  for (let i = 0; i < 2; i++) { $('app-build').onclick(); await new Promise((r) => setTimeout(r, 5)); } assert.deepEqual(pages, [true, true], 'refused twice, known twice');
+  $('app-build-glasses').onclick(); await new Promise((r) => setTimeout(r, 5)); assert.equal(sent.at(-1).stays, true);
+  refuse = false; $('app-build').onclick(); await new Promise((r) => setTimeout(r, 5)); $('app-want').value = 'x'; $('app-build').onclick(); await new Promise((r) => setTimeout(r, 5)); assert.deepEqual(pages.slice(2), [true, false]);
+  globalThis.document = was;
 });

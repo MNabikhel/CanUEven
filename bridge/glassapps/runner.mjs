@@ -32,14 +32,14 @@ const WORDS = {
     again: 'Tap: start again   Double tap: close', on: 'Tap: go on   Double tap: close', look: '{app} wants to look at', only: 'your connector', reads: 'It can look there from now on, and keep what it finds on this computer.', changes: 'It asks before each change.', add: '{app} wants to use', stopped: 'I stopped listening, so nothing was heard. Go on, and say it again.',
     passes: 'What it finds there can be sent on to {others}, and the other way round.', allow: "Tap: allow   Double tap: don't", change: '{app} wants to change something in {where}:', removes: '{app} wants to DELETE something in {where}:', does: "Tap: do it   Double tap: don't", rest: "Tap: read on   Double tap: don't",
     speak: 'Tap: speak   Double tap: skip', hearing: 'Listening...   Tap: done   Double tap: skip', moment: 'One moment...', listens: '{app} wants to listen', said: 'You said no to that.', sample: 'Sample', which: 'Which one may {app} look at?', pick: 'Tap: this one   Swipe: choose',
-    notConnected: '{app} needs "{what}", and that is not connected. Open Connectors in CanUEven on the computer.', cloud: '{app} has looked at what you connected, and the AI in use is a cloud service. Allow that first, under Connectors in CanUEven on the computer.', stays: '{app} was made or changed while Work IQ was on, so it asks only an AI on this computer, and the AI in use is a cloud service.', noModel: 'The AI did not answer.', mic: 'The microphone did not start.',
+    notConnected: '{app} needs "{what}", and that is not connected. Open Connectors in CanUEven on the computer.', cloud: '{app} has looked at what you connected, and the AI in use is a cloud service. Allow that first, under Connectors in CanUEven on the computer.', stays: '{app} was made, changed or used while Work IQ was on, so it asks only an AI on this computer, and the AI in use is somewhere else.', noModel: 'The AI did not answer.', mic: 'The microphone did not start.',
   },
   zh: {
     close: '点两下：关闭', more: '滑动：更多', opening: '正在打开……', nothing: '（还没有内容）', slow: '运行太久，已停止。', bug: '这个应用有错误，已停止。', slip: '没有成功，这个应用有错误。',
     again: '点一下：重新开始   点两下：关闭', on: '点一下：继续   点两下：关闭', look: '“{app}”想查看', only: '你连接的服务', reads: '以后它都可以查看，也可以把看到的内容保存在这台电脑上。', changes: '每次改动之前都会先问你。', add: '“{app}”想使用', stopped: '刚才停止了收听，什么也没听到。请继续，再说一次。',
     passes: '它在那里看到的内容可能会发送到 {others}，反过来也一样。', allow: '点一下：允许   点两下：不允许', change: '“{app}”想改动 {where} 里的内容：', removes: '“{app}”想删除 {where} 里的内容：', does: '点一下：执行   点两下：不要', rest: '点一下：继续看   点两下：不要',
     speak: '点一下：说话   点两下：跳过', hearing: '正在听……   点一下：说完   点两下：跳过', moment: '请稍等……', listens: '“{app}”想听你说话', said: '你没有同意。', sample: '示例', which: '“{app}”可以查看哪一个？', pick: '点一下：这个   滑动：选择',
-    notConnected: '“{app}”需要“{what}”，但还没有连接。请在电脑上的 CanUEven 里打开 Connectors。', cloud: '“{app}”看过你连接的内容，而现在用的 AI 是云服务。请先在电脑上的 CanUEven 里的 Connectors 允许。', stays: '“{app}”是在 Work IQ 开着时制作或修改的，只能问这台电脑上的 AI，而现在用的 AI 是云服务。', noModel: 'AI 没有回答。', mic: '麦克风没有打开。',
+    notConnected: '“{app}”需要“{what}”，但还没有连接。请在电脑上的 CanUEven 里打开 Connectors。', cloud: '“{app}”看过你连接的内容，而现在用的 AI 是云服务。请先在电脑上的 CanUEven 里的 Connectors 允许。', stays: '“{app}”是在 Work IQ 开着时制作、修改或用过的，只能问这台电脑上的 AI，而现在用的 AI 不在这台电脑上。', noModel: 'AI 没有回答。', mic: '麦克风没有打开。',
   },
 };
 const fill = (s, values) => s.replace(/\{(\w+)\}/g, (_, k) => values[k] ?? '');
@@ -228,12 +228,14 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
     // Asked of connectors/ whenever the app can know something from one, now or from an earlier time; without that part, only this computer's model counts as safe.
     if ((s.about.uses.length || store.allowed(s.app).looked) && !(all?.mayTell ? all.mayTell(cfg) : !cfg?.provider?.cloud)) throw fail(fill(s.words.cloud, { app: s.about.name }), 'not-allowed');
     // what it asks is made of its own code, and that stays on this computer (builder/stays.mjs)
-    if (cfg?.provider?.cloud && s.about.stays === true) throw fail(fill(s.words.stays, { app: s.about.name }), 'not-allowed');
+    const away = cfg?.provider?.cloud || cfg?.builder?.questionsHere === false;       // a cloud service, or an LM Studio on another machine
+    if (away && (store.stays(s.app) || store.knowsWork(s.app))) throw fail(fill(s.words.stays, { app: s.about.name }), 'not-allowed');
     const stop = AbortSignal.any([s.stop.signal, s.asks.signal, AbortSignal.timeout(ASK_MS)]);
     let answer;
     try { answer = await s.ctx.write({ system: SYSTEM, want: text, most: 800, unless: stop }); }
     catch (e) { throw fail(stop.aborted ? s.words.noModel : e.message, 'failed'); }
     if (!String(answer ?? '').trim()) throw fail(s.words.noModel, 'failed');
+    if (cfg?.workIq) store.heardWork(s.app);
     if (s.ctx.mark && !s.mark) s.mark = s.ctx.mark;                              // while Work IQ is on: these words are the model's own
     const fenced = String(answer).trim().match(/^```\w*\n([^]*?)\n?```$/);          // JSON between marks: the app wants what is inside
     return (fenced ? fenced[1] : String(answer)).slice(0, 20000);
@@ -250,6 +252,7 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
     clearTimeout(timer);
     if (problem) throw fail(problem, 'failed');
     s.heardLast = Boolean(words);
+    if (words && s.ctx.cfg?.workIq) store.heardWork(s.app);                      // before the app has them
     return words ?? '';
   }
   const DOES = { use: useConnector, ask: askModel, listen };

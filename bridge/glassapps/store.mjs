@@ -96,8 +96,11 @@ export function makeGlassStore(dir, { included = INCLUDED } = {}) {
         for (const f of ['app.js', 'about.json']) write(path.join(to, f), fs.readFileSync(path.join(at, f), 'utf8'));
         for (const old of [...last, next].slice(0, -MOST_VERSIONS)) away(path.join(at, 'before', old));
       }
+      const stays = before ? joined(before.stays, about.stays) : about.stays;
+      // the mark first: if the rest cannot be written, new code never stands beside an old "free"
+      if (before && before.stays !== stays) write(path.join(at, 'about.json'), `${JSON.stringify({ ...before, stays }, null, 1)}\n`);
       write(path.join(at, 'app.js'), code);
-      write(path.join(at, 'about.json'), `${JSON.stringify({ ...before, ...about, ...tidy, id: undefined, included: undefined, canUndo: undefined, stays: before ? joined(before.stays, about.stays) : about.stays, created: before?.created ?? now, updated: now }, null, 1)}\n`);
+      write(path.join(at, 'about.json'), `${JSON.stringify({ ...before, ...about, ...tidy, id: undefined, included: undefined, canUndo: undefined, stays, created: before?.created ?? now, updated: now }, null, 1)}\n`);
       return id;
     },
     /** Back to the version before the last change. */
@@ -121,6 +124,9 @@ export function makeGlassStore(dir, { included = INCLUDED } = {}) {
     },
     /** Only the model on this computer may see its words and code. Not known counts as yes; those that come with CanUEven are public. */
     stays: (id) => isOwn(id) && get(id).stays !== false,
+    /** Something was said into it, or a model answered it, while Work IQ was on. What it knows since then goes to no cloud service. */
+    heardWork(id) { get(id); const f = path.join(folder(id), 'workiq.json'); if (!fs.existsSync(f)) write(f, '{}'); },
+    knowsWork: (id) => fs.existsSync(path.join(folder(id), 'workiq.json')),
     putAway: hidden,
     bringBack() { fs.rmSync(path.join(dir, 'hidden.json'), { force: true }); },
 
@@ -129,7 +135,7 @@ export function makeGlassStore(dir, { included = INCLUDED } = {}) {
       catch (e) { if (e instanceof SyntaxError) try { replaceFile(path.join(at, 'data.json'), path.join(at, 'data.damaged.json')); } catch { /* then the next save takes its place */ } return {}; } },
     keep(id, data) { get(id); write(path.join(folder(id), 'data.json'), JSON.stringify(data)); },
     keptSize(id) { try { return fs.statSync(path.join(folder(id), 'data.json')).size; } catch { return 0; } },
-    forgetKept(id) { for (const f of ['data.json', 'data.damaged.json']) away(path.join(folder(id), f)); },
+    forgetKept(id) { for (const f of ['data.json', 'data.damaged.json', 'workiq.json']) away(path.join(folder(id), f)); },
     allowed(id) {
       const at = folder(id);
       try { const a = readJson(path.join(at, 'allowed.json')); return { looked: a.looked === true, yes: (Array.isArray(a.yes) ? a.yes : []).filter((y) => y && typeof y.connector === 'string' && Array.isArray(y.tools)) }; }

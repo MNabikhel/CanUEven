@@ -55,6 +55,8 @@ export default {
     // "add butter to the list" said while an app is open is still about the list, "add a meeting" about the calendar
     return change && !await others() ? { do: 'change', ...change } : null;
   },
+  /** Is what was said about an app whose words stay out of the log? */
+  secret: (asked, ctx) => Boolean(asked.id) && ctx.maker.marked(asked.id),
   async run(asked, ctx) {
     const { maker } = ctx, w = words(ctx), watch = (id) => ({ kind: 'builder', do: 'watch', id, lang: ctx.lang });
     try {
@@ -72,14 +74,14 @@ export default {
       const name = maker.names().find((a) => a.id === asked.id)?.name ?? '';
       if (asked.undo || asked.redo) {
         maker[asked.undo ? 'undo' : 'redo'](asked.id);
-        const text = w[asked.undo ? 'undone' : 'redone'](name);
-        return { reply: text, tool: { kind: 'builder', do: 'changed', id: asked.id, name, text } };
+        const called = maker.names().find((a) => a.id === asked.id)?.name ?? name, text = w[asked.undo ? 'undone' : 'redone'](called);     // the change may have given it another name
+        return { reply: text, tool: { kind: 'builder', do: 'changed', id: asked.id, name: called, text } };
       }
       if (asked.unclear) return { reply: w.what(name) };
       const job = maker.begin(asked.change, { id: asked.id, lang: ctx.lang, from: 'glasses' });
       const said = w[job.id === asked.id ? 'changing' : 'copy'](name);
       return { reply: job.stays && ctx.cfg.builder?.provider.cloud ? `${said} ${w.here}` : said, tool: watch(job.id) };
-    } catch (e) { if (e.code === 'stays') return { reply: w.stays(maker.names().find((a) => a.id === asked.id)?.name ?? '') }; if (e.status) return { reply: e.message }; throw e; }
+    } catch (e) { if (e.code === 'stays') return { reply: w.stays(maker.names().find((a) => a.id === asked.id)?.name || maker.job(asked.id)?.wish || '') }; if (e.status) return { reply: e.message }; throw e; }
   },
   /** The screen Apps on the computer. */
   pc: {

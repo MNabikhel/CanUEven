@@ -22,13 +22,13 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, tryIt, typedEn
     const text = $('app-want').value.trim();
     if (!text) { $('app-want').focus(); return; }
     const here = stays;
-    if (where === 'computer') { stays = false; return buildPage(text, here); }
+    const page = async () => { if (await buildPage(text, here)) stays = false; };      // refused: the words are still in the field, and so is what is known about them
+    if (where === 'computer') return page();
     $('app-build-glasses').disabled = true;
     try {
       const r = await post('own-apps-build', { request: text, where, stays: here });
-      stays = false;
-      if (r.computer) { await buildPage(text, here); note('This one moves or needs a bigger screen, so it is being built as a page on this computer: under "Pages on this computer", below. It opens here when it is done.'); return; }
-      watching = r.id; turn++;
+      if (r.computer) { await page(); if ($('app-want').value.trim()) return; note('This one moves or needs a bigger screen, so it is being built as a page on this computer: under "Pages on this computer", below. It opens here when it is done.'); return; }
+      watching = r.id; turn++; stays = false;
       $('app-want').value = '';
       const going = 'The model is building it. This screen says when it is ready. Meanwhile you can keep using CanUEven.';
       note(going); say(going);
@@ -36,7 +36,7 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, tryIt, typedEn
     await refresh();
   }
   $('app-build-glasses').onclick = () => build('glasses');
-  $('app-want').addEventListener('input', () => { if (!$('app-want').value.trim()) stays = false; });      // emptied: what comes now is new
+  $('app-want').addEventListener('input', () => { if (!$('app-want').value.trim()) stays = false; else if (builder?.workIq) stays = true; });      // emptied: what comes now is new
   $('own-back').onclick = () => act('glassapps-back', {}, 'They are back.');
   $('app-build').onclick = () => build('computer');
   $('app-want').onkeydown = (e) => { if (typedEnter(e)) build(''); };        // Enter: where such an app belongs

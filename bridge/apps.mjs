@@ -314,6 +314,8 @@ export function makeStore(dir) {
     /** keep: set the version there is now aside first, so that a change can be undone. */
     save(id, meta, html, keep = false) {
       if (keep) meta = { ...meta, stays: joined(get(id).stays, meta.stays) };
+      // the mark first: if the rest cannot be written, new code never stands beside an old "free"
+      if (keep) { const { id: _, canUndo, ...now } = get(id); if (now.stays !== meta.stays) write(file(id, 'json'), JSON.stringify({ ...now, stays: meta.stays }, null, 1)); }
       if (keep) for (const ext of ['html', 'json']) write(file(id, `prev.${ext}`), fs.readFileSync(file(id, ext), 'utf8'));
       write(file(id, 'html'), html);
       write(file(id, 'json'), JSON.stringify(meta, null, 1));
@@ -327,7 +329,9 @@ export function makeStore(dir) {
     },
     /** Those from before there was a mark (builder/stays.mjs) are marked: Work IQ is or was in use here. */
     markUnknown() {
-      for (const { id, stays, canUndo, ...meta } of this.list()) if (stays === undefined) write(file(id, 'json'), JSON.stringify({ ...meta, stays: true }, null, 1));
+      let failed = null;
+      for (const { id, stays, canUndo, ...meta } of this.list()) if (stays !== true && stays !== false) try { write(file(id, 'json'), JSON.stringify({ ...meta, stays: true }, null, 1)); } catch (e) { failed = e; }
+      if (failed) throw failed;                                            // the others are marked all the same
     },
     remove(id) {
       for (const ext of ['html', 'json', 'prev.html', 'prev.json']) fs.rmSync(file(id, ext), { force: true });

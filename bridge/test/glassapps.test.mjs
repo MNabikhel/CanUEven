@@ -180,11 +180,11 @@ test('apps are kept, changed, undone and deleted, and never reach outside their 
 
 // ---- an app that is open ----------------------------------------------------------------------------------
 /** A runner with one app, and a page that looks at it as the phone does. */
-async function opened(code, { uses = [], connectors = null, cfg = {}, write = async () => 'an answer', dir = folder(), limits, id: again = '' } = {}) {
+async function opened(code, { uses = [], connectors = null, cfg = {}, write = async () => 'an answer', dir = folder(), limits, id: again = '', ...marks } = {}) {
   const store = makeGlassStore(dir, { included: folder() }), runner = makeRunner({ store, connectors: () => connectors, limits });
   runners.push(runner);
   const ctx = { cfg, write, script: async (t) => t, hears: async (pcm) => pcm.toString(), encrypted: true, mark: '' };
-  const id = again || store.save('', { name: 'My App', uses }, code), { view } = await runner.open(id, { lang: 'en', ctx });
+  const id = again || store.save('', { name: 'My App', uses, stays: 'stays' in marks ? marks.stays : false }, code), { view } = await runner.open(id, { lang: 'en', ctx });
   const page = { view, since: Date.now(), async see(v) { if (v.n !== page.view.n) page.since = Date.now(); page.view = v; return v; }, text: () => (page.view.lines ?? []).join('\n') };
   page.look = async () => page.see(await runner.look(page.view.id, -1, ctx));
   page.touch = async (what, seenFor = 5000, n = page.view.n) => page.see(await runner.touch(page.view.id, { what, n, seen: seenFor }, ctx));
@@ -477,6 +477,17 @@ test('asking the model: not a cloud service, once the app has looked at a connec
   const before = asked.length; await sleep(50); await seenIt.page.touch('tap'); await seenIt.page.shows(/not-allowed/); assert.equal(asked.length, before);
   const yes = await opened(code, { connectors: standInConnectors({ cloudOk: true }), uses, cfg: cloud, write });
   await yes.page.shows(/wants to look/); await yes.page.touch('tap'); await until(() => yes.store.allowed(yes.id).looked); await yes.page.touch('tap'); await yes.page.shows(/an answer/);
+});
+
+test('Work IQ: an app that was made, changed or used while it was on asks no model that is not on this computer', async () => {
+  const asked = [], write = async ({ want }) => { asked.push(want); return 'an answer'; }, code = `app({ start(g) { g.show('hi'); }, async tap(g) { try { g.show(await g.ask('sum up')); } catch (e) { g.show(e.code); } } });`;
+  const cloud = { provider: { cloud: true } }, elsewhere = { provider: { cloud: false }, builder: { questionsHere: false } }, here = { provider: { cloud: false }, builder: { questionsHere: true } };
+  for (const [cfg, stays, used, ok] of [[cloud, false, false, true], [cloud, true, false, false], [cloud, undefined, false, false], [cloud, false, true, false], [elsewhere, true, false, false], [elsewhere, false, false, true], [here, true, true, true]]) {
+    const a = await opened(code, { cfg, write, stays }); if (used) a.store.heardWork(a.id);
+    const n = asked.length; await a.page.touch('tap'); await a.page.shows(ok ? /an answer/ : /not-allowed/); assert.equal(asked.length, n + (ok ? 1 : 0));
+  }
+  const used = await opened(code, { cfg: { ...here, workIq: true }, write, stays: false }); await used.page.touch('tap'); await used.page.shows(/an answer/);
+  assert.equal(used.store.knowsWork(used.id), true); used.store.forgetKept(used.id); assert.equal(used.store.knowsWork(used.id), false);
 });
 
 test('an app that fails or hangs is stopped with a plain sentence, and can be started again', async () => {
