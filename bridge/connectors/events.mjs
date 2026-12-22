@@ -37,7 +37,7 @@ export function eventsAnswer(all, args = {}, { now = Date.now() } = {}) {
   const found = all.filter((e) => e.start < to && (e.end > from || (e.end === e.start && e.start >= from)) && wanted.every((w) => `${e.title} ${e.where}`.toLowerCase().includes(w)))
     .sort((a, b) => a.start - b.start || a.end - b.end);
   return {
-    events: found.slice(0, most).map((e) => ({ title: e.title, start: e.start, end: e.end, allDay: e.allDay, day: dayText(e.start), time: e.allDay ? '' : timeText(e.start), until: e.allDay ? '' : timeText(e.end), where: e.where })),
+    events: found.slice(0, most).map((e) => ({ title: e.title, start: e.start, end: e.end, allDay: e.allDay, day: dayText(e.start), time: e.allDay ? '' : timeText(e.start), until: e.allDay ? '' : timeText(e.end), where: e.where, ...(e.open ? { open: true } : {}) })),
     more: Math.max(0, found.length - most),
   };
 }
