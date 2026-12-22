@@ -3,9 +3,14 @@
 // this computer.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
 import { makeProvider } from '../providers.mjs';
 import { makeTools } from '../glasses/index.js';
+import { makeGlassStore } from '../glassapps/store.mjs';
+import { makeRunner } from '../glassapps/runner.mjs';
 
 /** A made-up LM Studio. chat(res) writes the answer; list: the status of its model list, 0 for no answer at all. */
 async function lmStudio(t, { chat = null, list = 200 } = {}) {
@@ -93,4 +98,25 @@ test('a page opened while the computer sleeps asks for the reminders again when 
   p.awake = false; await p.pass(3);
   p.awake = true; await p.pass(2);
   assert.match(p.shown, /Tea is ready/);
+});
+
+test('a reminder that comes late says when it was due', async (t) => {
+  const folder = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'wrong-')); t.after(() => fs.rmSync(d, { recursive: true, force: true })); return d; };
+  let clock = Date.now();
+  const store = makeGlassStore(folder(), { included: folder() }), runner = makeRunner({ store, now: () => clock });
+  t.after(() => runner.end());
+  const ctx = { cfg: {}, script: async (x) => x, encrypted: true, mark: '' };
+  const set = async (name, minutes, text) => {
+    const id = store.save('', { name }, `app({ start(g) { g.remind(g.now() + ${minutes * 60000}, '${text}'); g.show('ok'); } });`), had = runner.reminders().length;
+    await runner.open(id, { lang: 'en', ctx });
+    for (let i = 0; i < 400 && runner.reminders().length === had; i++) await new Promise((r) => setTimeout(r, 20));
+    return runner.reminders().at(-1);
+  };
+  const first = await set('One', 30, 'Call Ana'), second = await set('Two', 60, 'Stretch');
+  clock = first.at + 20000;
+  assert.equal((await runner.due(first.id, ctx)).text, 'Call Ana', 'on time: only its own words');
+  clock = second.at + 40 * 60000;
+  const late = (await runner.due(second.id, ctx)).text, was = new Date(second.at), two = (n) => String(n).padStart(2, '0');
+  assert.match(late, /^\(Due .*\) Stretch$/);
+  assert.ok(late.includes(`${two(was.getHours())}:${two(was.getMinutes())}`), late);
 });

@@ -681,7 +681,12 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
       if (r && !r.given) { r.given = true; setTimeout(() => { reminders = reminders.filter((x) => x !== r); }, 60000).unref?.(); }
       if (!r) return {};
       const own = r.lang === 'en' ? WORDS.en : WORDS.zh, text = !await hidden(r.app, ctx?.encrypted) ? r.text : r.lang === 'zh-Hant' && ctx?.script ? await ctx.script(own.sealedNote) : own.sealedNote;
-      return { name: r.name, text, lang: r.lang };
+      // The computer or the phone was asleep or away when it was due: it comes now, and says when it was meant.
+      if (now() - r.at < 2 * 60000) return { name: r.name, text, lang: r.lang };
+      const was = new Date(r.at), locale = r.lang === 'en' ? 'en-GB' : r.lang === 'zh' ? 'zh-CN' : 'zh-TW';
+      const day = was.toDateString() === new Date(now()).toDateString() ? '' : `${was.toLocaleDateString(locale, { weekday: 'short' })} `;
+      const at = `${day}${String(was.getHours()).padStart(2, '0')}:${String(was.getMinutes()).padStart(2, '0')}`;
+      return { name: r.name, text: r.lang === 'en' ? `(Due ${at}) ${text}` : `（原定 ${at}）${text}`, lang: r.lang };
     },
     /** The newest line an app left for the first screen, or null. Not one of an app that looked at something connected, over a connection that may not show it. */
     async home(ctx) {
