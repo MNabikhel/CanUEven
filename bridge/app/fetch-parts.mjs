@@ -35,7 +35,7 @@ const FULL = ['The disk is full.', `Free about 1 GB, then ${again}.`];
 const OFFLINE = ['This computer could not find the internet.', `Connect to Wi-Fi, then ${again}. If websites open in your browser, this network uses a proxy that CanUEven does not know: on a company computer, ask IT.`];
 const NOT_REACHED = ['registry.npmjs.org, where the app parts come from, could not be reached, or the download was cut off.', 'Try again. On a company computer, ask IT whether registry.npmjs.org is allowed.'];
 const REFUSED = ['The download was refused.', 'On a company computer, ask IT whether registry.npmjs.org is allowed.'];
-const NOT_SAVED = ['CanUEven may not save in this folder.', `Move the CanUEven folder ${process.platform === 'darwin' ? 'into your home folder' : 'to Documents'}, then start it there.`];
+const NOT_SAVED = ['CanUEven may not save in this folder.', `Move the CanUEven folder into your own user folder, then start it there.`];
 const HELD = ['Another program is holding a file.', 'Wait a minute, then start again.'];
 const CHECKED = ['A security check on this network stands in between, so the download was not used.', 'On a company computer, ask IT whether registry.npmjs.org is allowed.'];
 const REASONS = {

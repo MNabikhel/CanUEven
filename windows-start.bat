@@ -56,6 +56,7 @@ set "CODE=%errorlevel%"
 if not "%CODE%"=="0" goto not_fetched
 call certutil -hashfile "%NEW%\node.zip" SHA256 | findstr /i /c:"%NODE_SUM%" >nul
 if errorlevel 1 goto not_official
+echo   Node.js:     unpacking, this can take a minute...
 call tar -xf "%NEW%\node.zip" -C "%NEW%" 2>nul
 if errorlevel 1 goto not_unpacked
 rem Windows does not move a folder while a virus scanner still reads the new files in it, so this
@@ -91,7 +92,7 @@ rem itself ends with a code below 0, which "errorlevel 1" does not see.
 echo This file was started without the rest of CanUEven.
 echo If you opened the ZIP: close this window, right-click the ZIP, choose Extract All, and start the file in the new folder.
 echo If you moved this file: put it back in the CanUEven folder. For the desktop, make a shortcut to it instead of a copy.
-echo If the folder is on a network drive: copy it to this PC, for example to Documents.
+echo If the folder is on a network drive: copy it to this PC, into your own user folder.
 goto stop
 
 :semicolon
@@ -107,7 +108,7 @@ if "%CODE%"=="5" set "TEXT=This computer is set to use a proxy that could not be
 if "%CODE%"=="6" set "TEXT=This computer could not find the internet. Connect to Wi-Fi, then double-click this file again. If websites open in your browser, this network uses a proxy that CanUEven does not know: on a company computer, ask IT."
 for %%c in (7 18 28 56) do if "%CODE%"=="%%c" set "TEXT=nodejs.org could not be reached, or the download was cut off. Try again. On a company computer, ask IT whether nodejs.org is allowed."
 if "%CODE%"=="22" set "TEXT=The download was refused. On a company computer, ask IT whether nodejs.org is allowed."
-if "%CODE%"=="23" set "TEXT=The file could not be saved. The disk may be full, or CanUEven may not save in this folder. Free about 1 GB, or move the CanUEven folder to Documents, then start it there."
+if "%CODE%"=="23" set "TEXT=The file could not be saved. The disk may be full, or CanUEven may not save in this folder. Free about 1 GB, or move the CanUEven folder into your own user folder, then start it there."
 for %%c in (35 60 77) do if "%CODE%"=="%%c" set "TEXT=A security check on this network stands in between, so the download was not used. On a company computer, ask IT whether nodejs.org is allowed."
 echo %TEXT%
 goto stop
@@ -122,7 +123,8 @@ echo Node.js could not be unpacked. The disk may be full: free about 1 GB, then 
 goto stop
 
 :not_running
-echo Node.js was fetched, but it does not run on this PC. On a company computer, ask IT.
+echo Node.js was fetched, but it does not run on this PC. On a company computer, ask IT,
+echo and name the file bridge\.local\node\node.exe in the CanUEven folder.
 echo Otherwise install the LTS version from https://nodejs.org, then double-click this file again.
 
 :stop
