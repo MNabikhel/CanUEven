@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { wishFor, changeFor } from '../builder/wish.mjs';
 import { IDEAS } from '../builder/ideas.mjs';
 import { instructions, firstMessage, readReply } from '../builder/prompt.mjs';
-import { checkApp } from '../builder/check.mjs';
+import { readProblems, checkApp } from '../builder/check.mjs';
 import { makeMaker } from '../builder/maker.mjs';
 import { makeBuilder, buildChanges, builderView, bestOf, costOf, ADVICE } from '../builder/model.mjs';
 import { makeGlassStore } from '../glassapps/store.mjs';
@@ -656,4 +656,12 @@ test('two tools of one connector: the wearer reads both reasons before the yes, 
 test('the ideas are open for someone who has built nothing yet, not once there is an app of their own', async () => {
   const { openIdeas } = await import('../panel/builder.js'), came = { id: 'a', included: true };
   assert.equal(openIdeas([]), true); assert.equal(openIdeas([came]), true); assert.equal(openIdeas([came, { id: 'b' }]), false);
+});
+
+test('an app may call a function of its own fetch; the one of the browser is still named', () => {
+  const app = (body) => `app({ ${body} });`, bad = (code) => readProblems(code, { uses: [] }).join(' ');
+  assert.equal(bad(app('async fetch(g, days) { return days; }, async start(g) { g.show(await this.fetch(g, 7)); }')), '');
+  assert.match(bad(app('async start(g) { g.show(await fetch("https://example.com")); }')), /uses fetch/);
+  assert.match(bad(app('async fetch(g) { return (await fetch("https://example.com")).text(); }, start(g) { this.fetch(g); }')), /uses fetch/);
+  assert.match(bad(app('start(g) { g.show(window.name); }')), /uses window/);
 });
