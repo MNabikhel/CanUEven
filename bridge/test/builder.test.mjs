@@ -600,3 +600,23 @@ test('Work IQ: the words of a refused wish stay known on the screen Apps, and ty
   refuse = false; $('app-build').onclick(); await new Promise((r) => setTimeout(r, 5)); $('app-want').value = 'x'; $('app-build').onclick(); await new Promise((r) => setTimeout(r, 5)); assert.deepEqual(pages.slice(2), [true, false]);
   globalThis.document = was;
 });
+
+test('a counter written the ways people write one is not sent back', async () => {
+  const about = { kind: 'glasses', name: 'Water', about: 'x', uses: [] };
+  const app = (tap, more = '') => `app({ start(g) { this.n = 0; this.level = 0; this.at = 0; this.draw(g); }, draw(g) { g.draw({ shapes: [{ path: [80, 226 - 20 * this.level, 220, 226 - 20 * this.level], line: 12, width: 3 }, { text: String(this.n), at: [300, 100], size: 90 }], bottom: this.n < 8 ? 'Tap: one more glass' : 'Done for today', words: this.n + ' of 8' }); }, tap(g) { if (this.n >= 8) return; ${tap} }, ${more} });`;
+  for (const code of [app('this.n++; this.level = this.n; this.draw(g);'), app('const t = g.now().getTime(); if (t - this.at < 900) return; this.at = t; this.n++; this.draw(g);'),
+    app('this.n++; this.dirty = true;', 'tick(g) { if (this.dirty) { this.dirty = false; this.draw(g); } }'), app('this.n++; this.draw(g);', 'tick(g) { if (this.level < this.n) { this.level++; this.draw(g); } }'),
+    app('if (this.busy) return; this.busy = true; this.n++; const step = () => { this.level += 0.5; this.draw(g); if (this.level < this.n) setTimeout(step, 250); else this.busy = false; }; setTimeout(step, 100);')])
+    assert.deepEqual((await checkApp({ code, about, draws: true })).problems, [], code);
+});
+test('the model may say that it finds no fault: believed when the app runs, not when it does not', async () => {
+  const dull = COUNTER.replace('tap(g) {', 'tap(g) { return;'), w = workshop([reply('A', dull), 'NO FAULT: the tap is meant to rest.']), { id } = w.maker.begin('count my water');
+  const done = await w.settled(id); assert.equal(done.state, 'ready'); assert.equal(done.note, ''); assert.equal(w.asked.length, 2); assert.match(w.asked[1].at(-1).content, /NO FAULT/);
+  const x = workshop([reply('Bad', 'app({ start(g) { nothing.here(); } });'), 'NO FAULT: it is right.', reply()]), b = x.maker.begin('count my water').id; await x.settled(b);
+  assert.equal(x.asked.length, 3); assert.doesNotMatch(x.asked[1].at(-1).content, /NO FAULT/); assert.match(x.asked[2].at(-1).content, /does not run/);
+});
+test('a mistake after some touches is told with the way there; the instructions leave out about.json', async () => {
+  const { instructions } = await import('../builder/prompt.mjs'); assert.doesNotMatch(instructions(), /## about\.json/); assert.match(instructions(), /## A good app/);
+  const code = `app({ start(g) { this.n = 0; this.draw(g); }, draw(g) { g.show({ body: 'Count ' + this.n, bottom: 'Tap: more' }); }, tap(g) { if (++this.n > 4) missing.thing(); this.draw(g); } });`;
+  assert.match((await checkApp({ code, about: { kind: 'glasses', name: 'X', about: 'x', uses: [] } })).problems[0], /missing[^]*Touches before it: .*tap\. Before the last of them the glasses showed "?.*Count 4/s);
+});

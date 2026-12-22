@@ -90,6 +90,10 @@ company, and it charges you for each app (the screen shows roughly how much).
 - **A touch that seems dead is tried again slowly.** The taps of a trial are quicker than a person's, so an app that rightly
   ignores a second quick tap was sent back for nothing. Now the same screen is reached again, with three seconds
   between the touches. What the model is told is in words: the screen, its bottom line, and the touches that led there.
+- **The first version of this check was wrong for every drawn app with a tap** (up to c99268b): it sent back ten of ten
+  correct ways to write a water counter. Five of them are now a check of their own. A repair message names the touches
+  and what the glasses showed; it does not give the clock.
+- **The model may answer "NO FAULT"** and is believed, once, if the app runs without an error.
 - **No complaint is sent twice the same way.** If the app works and only the same small fault is left, the build ends; if
   the app is broken, the model is told that its correction changed nothing and to write that part anew.
 - **A drawn app is changed by saying what goes where** ("put a little fish in the glass when it is full"), only while the

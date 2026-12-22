@@ -103,7 +103,7 @@ async function surelyDead(dead, again) {
   const r = await again([...before, { wait: 3000 }, 'tick', ...ways.flatMap((w) => [w, { wait: 3000 }]), 'tick', ways[0]]), last = r.ok ? r.touches.slice(-3) : [];
   if (last.length < 3 || last[0].on !== dead.text || last.some((t) => t.did !== last[0].did)) return '';
   const way = before.filter((s) => ['tap', 'up', 'down'].includes(s)), led = way.length ? `after these touches: ${way.slice(-8).join(', ')}` : 'when it had just opened';
-  return `On this screen the bottom line offers something for a ${dead.touch}, but a ${dead.touch} changed nothing, also not after waiting three seconds: ${quoted(dead.text, 260)}. It was reached ${led}. Let the touch change what is seen, or leave it out of the bottom line there, for example when a limit is reached.`;
+  return `On this screen the bottom line offers something for a ${dead.touch}, but a ${dead.touch} changed nothing, also not after waiting three seconds: before and after it the glasses showed ${quoted(dead.text, 260)}. It was reached ${led}. Let the touch change what is seen, or leave it out of the bottom line there, for example when a limit is reached.`;
 }
 /** Touches in no particular order, the same ones every time. */
 function wander(seed, steps, words) {
@@ -144,7 +144,8 @@ export async function checkApp({ code, about, lang = 'en', connected = [], draws
   };
   const speaks = /\.listen\s*\(/.test(code), asks = /\.ask\s*\(/.test(code), looks = about.uses.length > 0;
   const steps = (list, words) => (speaks ? talk(list, [...words]) : list);
-  const failed = (r, how) => `${r.error}${r.line ? ` (line ${r.line}: ${lineOf(code, r.line)})` : ''}${how}`;
+  const led = (r) => r.touches?.slice(0, r.touched ?? 0) ?? [];
+  const failed = (r, how) => `${r.error}${r.line ? ` (line ${r.line}: ${lineOf(code, r.line)})` : ''}${how}${led(r).length ? `. Touches before it: ${led(r).slice(-8).map((t) => t.touch).join(', ')}. Before the last of them the glasses showed ${quoted(led(r).at(-1).on, 200)}.` : ''}`;
 
   // 1. As it should go
   const good = await goes(steps(NORMAL, said), { ask: async () => told, use: madeUp(connected) });

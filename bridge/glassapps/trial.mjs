@@ -34,7 +34,7 @@ async function once({ code, about = { name: 'App' }, lang = 'en', steps = STEPS,
   }
   const said = [], open = new Set();
   let after = 'start', last = '', stood = '', over = false, lates = 0, newest = null, page = 0, pages = 1, marked = false, has = [], did = 0;     // did: screens drawn and calls made so far
-  const wrong = (error, line = 0) => { if (!out.error) { out.error = error; out.line = line; } };
+  const wrong = (error, line = 0) => { if (!out.error) { out.error = error; out.line = line; out.touched = out.touches.length; }      // touched: how many touches came before it };
   const warn = (text) => { if (!out.warnings.includes(text)) out.warnings.push(text); };
   const answer = async ({ id, op, args }) => {
     did++;
