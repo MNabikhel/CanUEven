@@ -113,7 +113,9 @@ export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, 
     draw, say, free: () => !busy(),
     current: () => (atHome() ? '' : $('lens').textContent),     // the empty box is drawn afresh, not put back: its time has moved on
     home(under) { if (under) draw(under); else drawHome(); say($('lens').textContent); },
-    get: (name) => call(`do/${name}`), post: (name, body) => post(`do/${name}`, body),
+    get: (name) => call(`do/${name}`),
+    // this page is no pair of glasses: what was sent may be shown here, but is not reported as shown
+    post: (name, body) => (name === 'stage-got' ? Promise.resolve({}) : post(`do/${name}`, body)),
     ask: tryIt, hear: async () => false, deaf() {}, voice: () => false,             // there is no microphone on this screen
   });
   for (const what of ['up', 'tap', 'down', 'close']) $(`t-${what}`).onclick = () => { tools[what](); buttons(); };

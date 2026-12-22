@@ -188,6 +188,67 @@
   .job { display: flex; align-items: center; gap: 16px; min-height: 56px; }
   .job > div { flex: 1; min-width: 0; }
 
+  /* ---- Settings, Connectors, My things ---- */
+  .over { display: block; margin-bottom: 6px; }
+  #settings .more { margin-top: 16px; } #settings .pick + .pick { margin-top: 12px; }
+  #settings .more .field + .small, #model-help { margin-top: 8px; } #settings .more p + p, #lm-token-part, #cloud-model-part, #better-note, #speech-goes { margin-top: 8px; }
+  #lm-token-part, #cloud-model-part, #model-name-part { margin-top: 12px; } #cloud-warn { margin-top: 16px; }
+  #build-goes, #update-note, #update-asks { margin-top: 12px; } #update-does { margin-top: 16px; }
+  #better-part { margin-top: 12px; } #better-part .option:first-child { padding-top: 8px; }
+  #licence p + p { padding-bottom: 4px; } #licence .small a + a, .links button + button { margin-left: 16px; }
+  #settings .note { font-size: 14px; line-height: 20px; } #settings .note:not(.bad), #saved.note { color: var(--soft); } #saved.note { color: inherit; font-size: 16px; line-height: 24px; } #saved.note.bad { color: var(--stop); }
+  #lm-checks { display: grid; gap: 16px; margin-top: 16px; } #lm-checks li > * { display: block; } #lm-checks .detail { color: var(--soft); overflow-wrap: anywhere; } #lm-checks .btn { margin-top: 8px; }
+  #lm-checks .bad { color: inherit; } #lm-checks .bad .detail { color: var(--stop); }
+  #lines .in > * + *, #workiq-part > * + *, #workiq-part > div > * + * { margin-top: 12px; } #lines .in [role=radiogroup] { margin-top: 0; }
+  #workiq-warn ul { margin-top: 8px; display: grid; gap: 4px; } #workiq-warn li { list-style: disc; margin-left: 20px; }
+  #workiq-part pre { font-family: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace; background: var(--fill); border-radius: 12px; padding: 12px 16px; overflow-x: auto; }
+  .care > .option:last-child { margin-top: 8px; }
+  .save:not(:has(> :not([hidden]))), #unsaved:has(~ #saved:not([hidden])) { display: none; }
+  #save-bar span { overflow-wrap: anywhere; min-width: 0; } #saved { flex: 1 1 280px; } #saved.busy::before { content: ""; display: inline-block; width: 14px; height: 14px; margin-right: 8px; vertical-align: -2px; border: 2px solid var(--edge); border-right-color: transparent; border-radius: 50%; animation: spin 1s linear infinite; }
+  @media (prefers-reduced-motion: reduce) { #saved.busy::before { animation: none; border: 2px dotted var(--ink); } }
+  html:has(#settings:not([hidden])) { scroll-padding-bottom: 120px; }   /* a field reached with Tab stays clear of the Save bar */
+  @media (max-height: 560px) { .save { position: static; } html:has(#settings:not([hidden])) { scroll-padding-bottom: 0; } }
+
+  /* closed lines of My things and Connectors: on the first, what a line is about stands on the second edge; on the other, under its name */
+  .closed .about { margin-right: auto; }
+  #connect-services { margin-top: -12px; }
+  #connect-services summary { grid-template-columns: minmax(0, 1fr) auto; min-height: 60px; }
+  #connect-services summary .about { display: block; margin: 0; font-size: 14px; line-height: 20px; color: var(--soft); }
+  #connect-services details > .in { margin-left: 0; }
+  #connect-services + p { margin-top: 12px; }
+  #things .in > * + *, #connectors .in > * + *, #things .in > div > * + *, #things .in > div > form > * + *, #connect-services .in > * + * { margin-top: 12px; }
+  #connectors .in > * + .btn, #connectors .in > .buttons { margin-top: 16px; }
+  #connectors .in > .btn:only-child { margin-top: 0; }
+  :is(#things, #connectors) :is(.title, .kept-text, p, b, small, span) { overflow-wrap: anywhere; }
+  :is(#things, #connectors) .note { font-size: 14px; line-height: 20px; color: var(--soft); } :is(#things, #connectors) .note.bad { color: var(--stop); }
+  :is(#things, #connectors) .note:empty { display: none; }
+  #things-send .field textarea::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #things-send .field { margin-top: 12px; } #things-send > p { margin-top: 12px; }
+  .field textarea { flex: 1; width: 100%; min-width: 0; min-height: 54px; padding: 13px 0; border: 0; background: none; color: inherit; outline: none; resize: none; font: 400 20px/28px var(--display); letter-spacing: -.01em; }
+  .field.tall { align-items: flex-end; } .field.tall > .btn { margin-bottom: 6px; }
+  .field.plain.tall textarea { resize: vertical; font-size: 16px; line-height: 24px; }
+  /* a button beside a field turns blue once there are words in it */
+  :is(#things, #connectors) .field :is(input, textarea):not(:placeholder-shown) + .btn { background: var(--next); color: var(--on-next); }
+  .things { margin-top: 8px; } .things > li { padding: 8px 0; } .things > li > * { display: block; } .things .buttons { display: flex; margin-top: 8px; }
+  .things > li.one { display: flex; justify-content: space-between; align-items: center; gap: 12px; } .things > li.one > * { display: inline; } .things > li.one .line { display: block; }
+  .ask-first > * + * { margin-top: 12px; }
+  #things .in .field + .over { margin-top: 20px; }
+  #things .in .field + p { margin-top: 12px; }
+  #line-may p + :is(.option, div) { margin-top: 12px; }
+  .kept-text { white-space: pre-wrap; }
+  .drop.over { outline: 2px dashed var(--ink); outline-offset: 8px; }
+  blockquote { margin-top: 12px; padding-left: 16px; } blockquote p { white-space: pre-wrap; }
+  .whole-text { white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--font); max-height: 320px; overflow: auto; background: var(--fill); border-radius: 12px; padding: 12px 16px; margin-top: 12px; }
+  .mine > li { display: grid; grid-template-columns: var(--third) minmax(0, 1fr) auto; gap: 8px 24px; align-items: center; padding: 8px 0; }
+  .mine .about { color: var(--soft); font-size: 14px; line-height: 20px; } .mine li.bad .about { color: var(--stop); }
+  .mine .buttons { justify-content: flex-end; }
+  .mine .under { grid-column: 2 / -1; padding: 4px 0 20px; } .mine .under > * + * { margin-top: 12px; } .mine .under h3 { margin-top: 20px; }
+  #connect-done h2 + p { margin-top: 4px; } #connect-done .buttons { margin-top: 20px; }
+  .pair > div > h2 + .small { margin-top: 4px; }
+  .calendar .numbers { margin: 20px 0; } .calendar > * + .field ~ * { margin-top: 12px; }
+  #connect-seen .in > p { max-width: 34em; } #connect-seen .care { margin-top: 16px; } #connect-seen .care .option { margin-top: 8px; }
+  #connectors .care[role=status] { margin-top: 12px; } #connectors .care[role=status] > * + * { margin-top: 8px; }
+
   /* ---- narrow ---- */
   .menu-open { display: none; }
   @media (max-width: 800px) {
@@ -216,6 +277,9 @@
     summary { grid-template-columns: fit-content(60%) minmax(0, 1fr); min-height: 52px; } details > .in { margin-left: 0; }
     summary > span:last-child { justify-content: flex-end; text-align: right; }
     .touches { grid-template-columns: 1fr 1fr; }
+    #things-send textarea { font-size: 16px; }
+    #things summary { grid-template-columns: minmax(0, 1fr) auto; } #things summary > .title { grid-column: 1; } #things summary .about { display: none; }
+    .mine > li { grid-template-columns: minmax(0, 1fr) auto; } .mine .about { grid-column: 1 / -1; grid-row: 2; } .mine .under { grid-column: 1 / -1; }
   }
 
   @media (prefers-reduced-motion: reduce) { *, *::before { transition: none !important; animation-duration: 0s !important; } .spin { animation: none; border: 2px dotted var(--ink); } }
@@ -230,28 +294,13 @@
     font-size: 15px; line-height: 1.5;
   }
   .screen[data-old] :where(:not(h1, .lead)) { all: revert; } .screen[data-old] :where(:not(h1, .lead)), .screen[data-old] ::before { box-sizing: border-box; }
-  .screen[data-old] .lead, #settings h1 { margin-bottom: 40px; }
+  .screen[data-old] .lead { margin-bottom: 40px; }
   .screen[data-old] a { color: var(--go); }
   .screen[data-old] :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
   .screen[data-old] :is(a, button.link, summary):focus-visible { border-radius: 4px; }
-  #settings, #things, #connectors { max-width: 720px; }
   .screen[data-old] h2 { font-size: 17px; line-height: 1.3; font-weight: 600; margin: 0 0 12px; }
   .screen[data-old] .box { padding: 0; }
   .screen[data-old] .box + .box { margin-top: 48px; }
-  .screen[data-old] #things-parts .box > .help + div { margin-top: 16px; }
-  .screen[data-old] .checks { list-style: none; margin: 0; padding: 0; }
-  .screen[data-old] .checks li { display: grid; grid-template-columns: 24px 1fr; gap: 2px 10px; padding: 14px 0; border-top: 1px solid var(--line); }
-  .screen[data-old] .checks li:first-child { border-top: 0; padding-top: 0; }
-  .screen[data-old] .checks .mark { grid-row: span 2; width: 20px; height: 20px; border-radius: 50%; margin-top: 1px; border: 2px solid var(--edge); position: relative; }
-  .screen[data-old] .checks .ok .mark { background: var(--go); border: 0; }
-  .screen[data-old] .checks .ok .mark::after { content: ""; position: absolute; left: 7px; top: 4px; width: 5px; height: 9px; border: solid var(--on-mark); border-width: 0 2px 2px 0; transform: rotate(45deg); }
-  .screen[data-old] .checks .bad .mark { background: var(--stop); border: 0; }
-  .screen[data-old] .checks .bad .mark::after { content: "!"; position: absolute; inset: 0; color: var(--on-mark); font-weight: 700; font-size: 14px; line-height: 20px; text-align: center; }
-  .screen[data-old] .checks .title { font-weight: 600; }
-  .screen[data-old] .checks .detail { grid-column: 2; color: var(--soft); font-size: 14px; overflow-wrap: anywhere; }
-  .screen[data-old] .checks .bad .detail { color: var(--stop); }
-  .screen[data-old] .checks .fix { grid-column: 2; margin-top: 8px; }
-  .screen[data-old] .checks .busy .mark { background: none; border: 2.5px solid var(--go); border-right-color: transparent; animation: turn .9s linear infinite; }
   .screen[data-old] button.act, .screen[data-old] a.act, .screen[data-old] button.plain { font: inherit; cursor: pointer; min-height: 42px; border-radius: 8px; padding: 8px 18px; border: 0; font-weight: 600; }
   .screen[data-old] a.act { display: inline-flex; align-items: center; text-decoration: none; }
   .screen[data-old] button.act, .screen[data-old] a.act { background: var(--press); color: var(--on-press); }
@@ -264,9 +313,6 @@
   .screen[data-old] .buttons { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
   .screen[data-old] .now { margin: 0; }
   .screen[data-old] .now + .note { margin-top: 6px; font-size: 14px; }
-  .screen[data-old] ol.steps { margin: 0 0 18px; padding: 0; list-style: none; counter-reset: step; }
-  .screen[data-old] ol.steps li { counter-increment: step; display: grid; grid-template-columns: 28px 1fr; gap: 8px; padding: 6px 0; }
-  .screen[data-old] ol.steps li::before { content: counter(step); width: 24px; height: 24px; border-radius: 50%; background: var(--calm); font-weight: 600; font-size: 14px; display: grid; place-items: center; }
   .screen[data-old] .note { font-size: 14px; color: var(--soft); margin: 12px 0 0; }
   .screen[data-old] .note.bad { color: var(--stop); }
   .screen[data-old] .note.good { color: var(--go); }
@@ -285,10 +331,6 @@
   .screen[data-old] input[type=file] { font: inherit; color: var(--soft); max-width: 100%; }
   .screen[data-old] ::file-selector-button { font: inherit; font-weight: 600; cursor: pointer; min-height: 42px; margin-right: 12px; padding: 8px 18px; border: 0; border-radius: 8px; background: var(--calm); color: var(--ink); }
   .screen[data-old] .ask input[type=text] { max-width: none; }
-  .screen[data-old] .key-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-  .screen[data-old] .key-row input[type=password] { flex: 1 1 260px; width: auto; }
-  .screen[data-old] .key-row button { flex: none; white-space: nowrap; }
-  .screen[data-old] #model-name { margin-top: 8px; }
   .screen[data-old] .choices { display: grid; gap: 8px; }
   .screen[data-old] .choice { display: grid; grid-template-columns: 22px 1fr; gap: 2px 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; }
   .screen[data-old] .choice:hover { border-color: var(--edge); }
@@ -301,41 +343,7 @@
   .screen[data-old] .warn { background: var(--care-tint); color: var(--care-ink); border-radius: 12px; padding: 14px 16px; margin: 14px 0 0; font-size: 14px; }
   .screen[data-old] .warn label { display: flex; gap: 10px; margin-top: 10px; font-weight: 600; cursor: pointer; }
   .screen[data-old] .warn ul { margin: 6px 0 2px; padding-left: 20px; }
-  .screen[data-old] pre.lines { margin: 8px 0; padding: 12px 14px; background: var(--paper); border-radius: 10px; font: 13px/1.5 var(--mono); overflow-x: auto; max-width: 64ch; }
-  .screen[data-old] .tick { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
-  .screen[data-old] .tick input { margin-top: 2px; }
-  .screen[data-old] .rows { list-style: none; margin: 14px 0 0; padding: 0; }
-  .screen[data-old] .rows > li { display: grid; grid-template-columns: minmax(0, 205px) minmax(0, 1fr) auto; column-gap: 16px; align-items: center; padding: 7px 0; border-top: 1px solid var(--line); }
-  .screen[data-old] .rows:first-child, .screen[data-old] [hidden] + .rows { margin-top: -7px; }
-  .screen[data-old] .rows > li:first-child { border-top: 0; }
-  .screen[data-old] .rows ul.apps { margin-top: 10px; }
-  .screen[data-old] .rows li .detail, .screen[data-old] .rows summary .detail { font-weight: 400; color: var(--soft); }
-  .screen[data-old] .rows .title { font-weight: 600; overflow-wrap: anywhere; }
-  .screen[data-old] .rows .many { color: var(--soft); font-size: 14px; margin-left: 10px; }
-  .screen[data-old] .rows .about { color: var(--soft); font-size: 14px; line-height: 1.45; }
-  .screen[data-old] .rows .bad .about { color: var(--stop); }
-  .screen[data-old] .rows .go { grid-column: 3; }
-  .screen[data-old] .rows .under, .screen[data-old] .rows .note, .screen[data-old] .rows .warn { grid-column: 1 / -1; min-width: 0; }
-  .screen[data-old] .rows .under { padding: 10px 0 8px; }
-  @media (max-width: 760px) {
-    .screen[data-old] .rows > li { grid-template-columns: minmax(0, 1fr) auto; padding: 11px 0; }
-    .screen[data-old] .rows .about { grid-column: 1; }
-    .screen[data-old] .rows .go { grid-column: 2; grid-row: 1 / span 2; }
-  }
-  .screen[data-old] #connect-part .help, .screen[data-old] #things-parts .help { max-width: none; }
-  .screen[data-old] #connect-part h2:focus { outline: none; }
-  .screen[data-old] .box > details.whole { margin: -8px 0; padding: 0; border: 0; }
   .screen[data-old] details.small { margin: 6px 0 0; padding: 0; border: 0; font-size: 14px; }
-  .screen[data-old] .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0 20px; }
-  .screen[data-old] h2 + .pair { margin-top: -18px; }
-  .screen[data-old] .ticks { display: grid; gap: 10px; margin: 4px 0 8px; }
-  .screen[data-old] .lines { padding-top: 10px; padding-bottom: 10px; }
-  .screen[data-old] .lines > details { margin: 0; padding: 4px 0; }
-  .screen[data-old] .lines > details:first-child { border-top: 0; }
-  .screen[data-old] .lines > details[open] { padding-bottom: 18px; }
-  .screen[data-old] #lm-checks { margin-top: 18px; }
-  .screen[data-old] .save:not(:has(> :not([hidden]))) { display: none; }
-  .screen[data-old] .save { position: sticky; bottom: 0; background: var(--paper); border-top: 1px solid var(--line); margin-top: 18px; padding: 14px 0; display: flex; gap: 14px; align-items: center; }
   .screen[data-old] .ask { display: flex; gap: 10px; margin: 16px 0 0; max-width: 624px; }
   .screen[data-old] .apps { list-style: none; margin: 0; padding: 0; }
   .screen[data-old] .apps li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 16px; align-items: center; padding: 14px 0; border-top: 1px solid var(--line); }
@@ -379,22 +387,12 @@
   .screen[data-old] .ask.wide { max-width: none; }
   .screen[data-old] .ask button { flex: none; white-space: nowrap; }
   .screen[data-old] .busy::before { content: ""; display: inline-block; width: 11px; height: 11px; margin-right: 7px; border: 2px solid var(--go); border-right-color: transparent; border-radius: 50%; vertical-align: -1px; animation: turn .9s linear infinite; }
-  .screen[data-old] .checks .busy::before { content: none; }
   @media (prefers-reduced-motion: reduce) {
-    .screen[data-old] .busy::before, .screen[data-old] .checks .busy .mark { animation: none; }
   }
   @media (forced-colors: active) {
     .screen[data-old] button.act, .screen[data-old] a.act, .screen[data-old] button.plain, .screen[data-old] .box, .screen[data-old] .warn { border: 1px solid; }
-    .screen[data-old] .checks .ok .mark { border: 2px solid; }
-    .screen[data-old] .checks .ok .mark::after { left: 5px; top: 2px; }
-    .screen[data-old] .checks .bad .mark { border: 2px solid; }
-    .screen[data-old] .checks .bad .mark::after { line-height: 16px; }
-  }
-  @media (max-width: 760px) {
-    .screen[data-old] .save { margin-bottom: -32px; flex-wrap: wrap; }
   }
   @media (max-width: 760px) and (max-height: 560px) {
-    .screen[data-old] .save { position: static; }
   }
   @media (max-width: 480px) {
     .screen[data-old] .ask.wide { flex-wrap: wrap; }
@@ -402,9 +400,6 @@
     .screen[data-old] .apps li { grid-template-columns: minmax(0, 1fr); }
     .screen[data-old] .apps .row-buttons { grid-column: 1; grid-row: auto; order: 1; margin-top: 8px; }
   }
-  html:has(#settings:not([hidden])) { scroll-padding-bottom: 120px; }   /* a field reached with Tab stays clear of the Save bar */
-  @media (max-width: 760px) { html:has(#settings:not([hidden])) { scroll-padding-bottom: 200px; } }
-  @media (max-width: 760px) and (max-height: 560px) { html:has(#settings:not([hidden])) { scroll-padding-bottom: 0; } }
 </style>
 </head>
 <body>
@@ -643,184 +638,185 @@
   </section>
 
   <!-- ================= My things: filled by the files in panel/ ================= -->
-  <section class="screen" id="things" data-old hidden>
+  <section class="screen" id="things" hidden>
     <h1 tabindex="-1">My things</h1>
-    <div id="things-parts"></div>
+    <p class="lead">What you give the glasses. It stays on this computer.</p>
+    <div class="gap" id="things-parts"></div>
   </section>
 
-  <!-- ================= Settings ================= -->
-  <section class="screen" id="connectors" data-old hidden>
+  <!-- ================= Connectors ================= -->
+  <section class="screen" id="connectors" hidden>
     <h1 tabindex="-1">Connectors</h1>
+    <p class="lead">Let the glasses look at your calendar, to-dos and notes.</p>
     <div id="connect-part"></div>
   </section>
 
-  <section class="screen" id="settings" data-old hidden>
+  <section class="screen" id="settings" hidden>
     <h1 tabindex="-1">Settings</h1>
     <form id="form" autocomplete="off" inert>
-      <div class="box">
-        <h2>Where the answers come from</h2>
-        <div class="choices" role="radiogroup" aria-label="Where the answers come from">
-          <label class="choice"><input type="radio" name="provider" value="lmstudio"><b>LM Studio on this computer</b>
-            <span>Private. Questions and answers never leave this computer.</span></label>
-          <label class="choice cloud"><input type="radio" name="provider" value="openai"><b>ChatGPT (OpenAI)</b>
-            <span>A cloud service. Needs your own OpenAI API key.</span></label>
-          <label class="choice cloud"><input type="radio" name="provider" value="anthropic"><b>Claude (Anthropic)</b>
-            <span>A cloud service. Needs your own Anthropic API key.</span></label>
+      <div class="pair gap"><h2 id="from-title">Where the answers come from</h2><div>
+        <div role="radiogroup" aria-labelledby="from-title">
+          <label class="option"><input type="radio" name="provider" value="lmstudio"><span>LM Studio on this computer<small>Private. Questions and answers never leave this computer.</small></span></label>
+          <label class="option"><input type="radio" name="provider" value="openai"><span>ChatGPT<small>Needs the internet and your own key from OpenAI.</small></span></label>
+          <label class="option"><input type="radio" name="provider" value="anthropic"><span>Claude<small>Needs the internet and your own key from Anthropic.</small></span></label>
         </div>
 
-        <div id="local-part">
-          <label class="field" for="model-pick">Model</label>
-          <select id="model-pick"></select>
-          <p class="help" id="model-help" hidden></p>
-          <ul class="checks" id="lm-checks" aria-label="LM Studio" hidden>
-            <li id="lm-server"><span class="mark"></span><span class="title">LM Studio's server</span><span class="detail"></span>
-              <span class="fix" id="lm-server-fix" hidden><button class="plain small" type="button" id="lm-start">Start LM Studio's server</button></span></li>
-            <li id="lm-key" hidden><span class="mark"></span><span class="title">API token</span><span class="detail"></span></li>
-            <li id="lm-model"><span class="mark"></span><span class="title">Model in memory</span><span class="detail"></span>
-              <span class="fix" id="lm-model-fix" hidden><button class="plain small" type="button" id="lm-do"></button></span></li>
+        <div class="more" id="local-part">
+          <label class="small soft over" for="model-pick">The model that answers</label>
+          <span class="pick"><select id="model-pick"></select><svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8l4.5 4.5L14.5 8"/></svg></span>
+          <p class="small soft" id="model-help" hidden></p>
+          <ul id="lm-checks" aria-label="LM Studio" hidden>
+            <li id="lm-server"><b>LM Studio's server</b><span class="detail small"></span>
+              <span id="lm-server-fix" hidden><button class="btn" type="button" id="lm-start">Start LM Studio's server</button></span></li>
+            <li id="lm-key" hidden><b>API token</b><span class="detail small"></span></li>
+            <li id="lm-model"><b>Model in memory</b><span class="detail small"></span>
+              <span id="lm-model-fix" hidden><button class="btn" type="button" id="lm-do"></button></span></li>
           </ul>
           <div id="lm-token-part" hidden>
-            <label class="field" for="lm-token">LM Studio API token</label>
-            <input type="password" id="lm-token" autocomplete="new-password" spellcheck="false">
-            <p class="help">Make one in LM Studio: Developer tab, Server Settings, Manage Tokens. It is saved on this computer only and is never shown again.</p>
+            <label class="small soft over" for="lm-token">LM Studio API token</label>
+            <div class="field plain"><input type="password" id="lm-token" autocomplete="new-password" spellcheck="false"></div>
+            <p class="small soft">Make one in LM Studio: Developer tab, Server Settings, Manage Tokens. It is saved on this computer only and is never shown again.</p>
           </div>
         </div>
 
-        <div id="cloud-part" hidden>
-          <div class="warn" id="cloud-warn">
-            <span id="cloud-warn-text"></span>
-            <label id="cloud-ok-row"><input type="checkbox" id="cloud-ok"> <span id="cloud-ok-text"></span></label>
+        <div class="more arrive" id="cloud-part" hidden>
+          <label class="small soft over" for="api-key" id="key-label"></label>
+          <div class="field plain"><input type="password" id="api-key" autocomplete="new-password" spellcheck="false" aria-describedby="key-help"></div>
+          <p class="small soft" id="key-help">A key is a long password for programs, from your account there. A ChatGPT or Claude subscription is not a key.</p>
+          <p class="small soft" id="key-stays">It is saved on this computer only and is never shown again. <a class="text" id="key-at" target="_blank" rel="noopener">Create a key</a></p>
+          <p class="small" id="key-note" role="status" hidden></p>
+          <p class="small links" id="key-does" hidden><button class="text" type="button" id="key-check">Check the key</button> <button class="text" type="button" id="key-remove" hidden>Remove this key</button></p>
+          <div id="cloud-model-part" hidden>
+            <label class="small soft over" for="cloud-model">The model that answers</label>
+            <span class="pick"><select id="cloud-model"></select><svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8l4.5 4.5L14.5 8"/></svg></span>
+            <div class="field plain" id="model-name-part" hidden><input type="text" id="model-name" spellcheck="false" aria-label="The model's name" placeholder="The model's name, as the service writes it"></div>
+            <p class="small soft" id="cloud-model-help"></p>
           </div>
-          <label class="field" for="api-key">1. API key</label>
-          <div class="key-row">
-            <input type="password" id="api-key" autocomplete="new-password" spellcheck="false">
-            <button class="plain" type="button" id="key-check">Check the key</button>
-            <button class="plain" type="button" id="key-remove" hidden>Remove this key</button>
+          <div class="care" id="cloud-warn">
+            <div id="cloud-warn-text"></div>
+            <label class="option" id="cloud-ok-row"><input type="checkbox" id="cloud-ok"><span id="cloud-ok-text"></span></label>
           </div>
-          <p class="help" id="key-help"></p>
-          <p class="note" id="key-note" role="status" hidden></p>
-          <label class="field" for="cloud-model">2. Model</label>
-          <select id="cloud-model"></select>
-          <input type="text" id="model-name" spellcheck="false" aria-label="The model's name" placeholder="The model's name, as the service writes it" hidden>
-          <p class="help" id="cloud-model-help"></p>
         </div>
-        <p class="help" style="margin-top:14px"><span id="lm-fine" style="margin-right:14px" hidden>LM Studio is ready.</span><button class="link" type="button" id="settings-build-go">Choose the model that builds apps</button></p>
-      </div>
+        <p class="small soft" id="build-goes"><span id="lm-fine" hidden>LM Studio is ready.</span> <button class="text" type="button" id="settings-build-go">Choose the model that builds apps</button></p>
+      </div></div>
 
-      <div class="box">
-        <h2>Hearing</h2>
-        <div class="pair"><div>
-        <label class="field" for="language">The questions are spoken in</label>
-        <select id="language">
-          <option value="en,zh">English or Mandarin</option>
-          <option value="en">English only</option>
-          <option value="zh">Mandarin only</option>
-        </select>
-        </div><div id="chinese-part">
-          <label class="field" for="chinese">Write Chinese in</label>
-          <select id="chinese">
-            <option value="simplified">Simplified characters (简体)</option>
-            <option value="traditional">Traditional characters (繁體)</option>
-          </select>
-        </div></div>
-        <p class="help" id="speech-goes"></p>
+      <div class="pair gap"><h2>Hearing</h2><div>
+        <span class="pick"><select id="language" aria-label="Questions are spoken in">
+          <option value="en,zh">Questions in English or Mandarin</option>
+          <option value="en">Questions in English only</option>
+          <option value="zh">Questions in Mandarin only</option>
+        </select><svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8l4.5 4.5L14.5 8"/></svg></span>
+        <span class="pick" id="chinese-part"><select id="chinese" aria-label="Write Chinese in">
+          <option value="simplified">Simplified characters (简体)</option>
+          <option value="traditional">Traditional characters (繁體)</option>
+        </select><svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8l4.5 4.5L14.5 8"/></svg></span>
         <div id="better-part">
-          <label class="tick" style="margin-top:18px"><input type="checkbox" id="better-hearing" aria-describedby="better-note">
-            <span>Hears better
-              <span class="help" style="display:block">Fewer mistakes, above all in Mandarin and noise. Shows your words while you speak: for that, the sound goes to this computer as you speak.</span>
-              <span class="help" style="display:block">Downloads 243 MB once. Its licence says "for reference and learning purposes only": read it before using it for work.</span></span></label>
-          <p class="help" style="margin-left:28px"><a href="https://github.com/modelscope/FunASR/blob/main/MODEL_LICENSE" target="_blank" rel="noopener">The licence</a>
-            <a href="https://huggingface.co/FunAudioLLM/SenseVoiceSmall" target="_blank" rel="noopener" style="margin-left:14px">SenseVoice Small, made by FunAudioLLM (Alibaba Group)</a>
-            <a href="https://huggingface.co/istupakov/sensevoice-small-onnx" target="_blank" rel="noopener" style="margin-left:14px">Its files</a></p>
-          <label class="tick" style="margin-top:16px"><input type="checkbox" id="after-pause" aria-describedby="after-pause-note">
-            <span>Send the question by itself
-              <span class="help" style="display:block">After two seconds of quiet. It can cut you off if you pause to think.</span>
-              <span class="help" id="after-pause-note" style="display:block">Needs "Hears better".</span></span></label>
+          <label class="option"><input type="checkbox" id="better-hearing"><span>Hears better<small>Fewer mistakes, above all in Mandarin and noise.</small></span></label>
+          <div class="care arrive" id="licence" hidden>
+            <p>It also shows your words while you speak: for that, the sound goes to this computer as you speak.</p>
+            <p>Downloads 243 MB once. Its licence says “for reference and learning purposes only”: read it before using it for work.
+              <a class="text" href="https://github.com/modelscope/FunASR/blob/main/MODEL_LICENSE" target="_blank" rel="noopener">Read the licence</a></p>
+            <p class="small"><a class="text" href="https://huggingface.co/FunAudioLLM/SenseVoiceSmall" target="_blank" rel="noopener">SenseVoice Small, made by FunAudioLLM (Alibaba Group)</a>
+              <a class="text" href="https://huggingface.co/istupakov/sensevoice-small-onnx" target="_blank" rel="noopener">Its files</a></p>
+          </div>
+          <label class="option"><input type="checkbox" id="after-pause"><span>Send by itself<small>After two seconds of quiet. It can cut you off if you pause to think.</small><small id="after-pause-note">Needs "Hears better".</small></span></label>
         </div>
-        <p class="note" id="better-note" role="status" hidden></p>
-      </div>
+        <p class="small soft" id="better-note" role="status" hidden></p>
+        <p class="small soft" id="speech-goes" hidden></p>
+      </div></div>
 
-      <div class="box" id="shortcut-settings" hidden><h2>Start it more easily</h2></div>
-
-      <div class="box" id="update-box">
-        <h2>Updates</h2>
-        <p class="note" id="update-note" role="status" hidden></p>
-        <div class="buttons">
-          <span id="update-now" style="margin-right:8px;align-self:center"></span>
-          <button class="plain" type="button" id="update-check">Check for a new version</button>
-          <button class="act" type="button" id="update-get" hidden></button>
-          <button class="plain" type="button" id="update-forget" hidden>Don't install it</button>
+      <div class="pair gap" id="update-box"><h2>Updates</h2><div>
+        <div class="ends"><span class="soft" id="update-now"></span><button class="text" type="button" id="update-check" aria-describedby="update-asks">Look for an update</button></div>
+        <p class="small" id="update-note" role="status" hidden></p>
+        <div class="buttons" id="update-does" hidden>
+          <button class="btn next" type="button" id="update-get" hidden></button>
+          <button class="btn" type="button" id="update-forget" hidden>Don't install it</button>
+          <a class="text small" href="https://github.com/MNabikhel/CanUEven/blob/HEAD/CHANGELOG.md" target="_blank" rel="noopener">What changed in each version</a>
         </div>
-        <p class="help" style="margin-top:14px">CanUEven asks GitHub only when you press a button here. An update keeps your settings, keys, apps and speech model.
-          <a href="https://github.com/MNabikhel/CanUEven/blob/HEAD/CHANGELOG.md" target="_blank" rel="noopener">What changed in each version</a></p>
-      </div>
+        <p class="small soft" id="update-asks" hidden>CanUEven asks GitHub only when you press a button here. An update keeps your settings, keys, apps and speech model.</p>
+      </div></div>
 
-      <!-- rare choices: a line each, with how it is set; one that is on is open the first time -->
-      <div class="box lines">
-        <details id="line-workiq"><summary></summary>
-          <label class="tick"><input type="checkbox" id="workiq">
-            <span>Let questions use Work IQ
-              <span class="help" style="display:block">Work IQ answers from your own work in Microsoft 365: mail, calendar, meetings, files and chats.
-                The Microsoft sign-in stays with Microsoft's program or with LM Studio; CanUEven never sees it.
-                <a href="https://github.com/MNabikhel/CanUEven/blob/HEAD/docs/work-iq.md" target="_blank" rel="noopener">The Work IQ guide</a></span></span></label>
-          <p class="note" id="workiq-cloud" hidden>Not available with a cloud service: company information is never sent to OpenAI or Anthropic. Choose LM Studio above to use Work IQ.</p>
-          <div id="workiq-part" hidden>
-            <div class="warn" id="workiq-warn" hidden>
-              <span>With Work IQ on, answers can hold company information, so check first that your company allows it. While it is on:</span>
-              <ul>
-                <li>Answers reach the phone only over an encrypted connection. Home offers only those.</li>
-                <li>They pass through the Even app on their way to the glasses.</li>
-                <li>Microsoft bills Work IQ use to your company, in Copilot Credits.</li>
-                <li>LM Studio's own log files on this computer keep the questions and what Work IQ answered.</li>
-              </ul>
-              <label><input type="checkbox" id="workiq-ok"> <span>My company allows this. Use Work IQ.</span></label>
-            </div>
-            <label class="field" id="workiq-via-label">How CanUEven reaches Work IQ</label>
-            <div class="choices" role="radiogroup" aria-labelledby="workiq-via-label">
-              <label class="choice"><input type="radio" name="workiqVia" value="program"><b>Microsoft's Work IQ program on this computer</b>
-                <span>The program Microsoft provides for GitHub Copilot and other AI apps. Nothing to set up in LM Studio.</span></label>
-              <label class="choice"><input type="radio" name="workiqVia" value="lmstudio"><b>Through LM Studio</b>
-                <span>Work IQ is in LM Studio's mcp.json. Needs LM Studio's API token and two switches there.</span></label>
-            </div>
-            <div id="workiq-program-part">
-              <p class="help">Do this once in a terminal on this computer, so that the program is signed in to Microsoft:</p>
-              <pre class="lines" translate="no">npx -y @microsoft/workiq accept-eula
+      <!-- rare choices: a line each, with what is saved; one that is on is open the first time -->
+      <div class="gap" id="lines">
+        <details id="line-workiq"><summary><span>Work IQ</span><span><span class="how"></span><svg class="i turn" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8l4.5 4.5L14.5 8"/></svg></span></summary>
+          <div class="in">
+            <label class="option"><input type="checkbox" id="workiq"><span>Let questions use Work IQ<small>Work IQ answers from your own work in Microsoft 365: mail, calendar, meetings, files and chats.
+              The Microsoft sign-in stays with Microsoft's program or with LM Studio; CanUEven never sees it.</small></span></label>
+            <p class="small"><a class="text" href="https://github.com/MNabikhel/CanUEven/blob/HEAD/docs/work-iq.md" target="_blank" rel="noopener">The Work IQ guide</a></p>
+            <p class="small soft" id="workiq-cloud" hidden>Not available with a cloud service: company information is never sent to OpenAI or Anthropic. Choose LM Studio above to use Work IQ.</p>
+            <div id="workiq-part" hidden>
+              <div class="care" id="workiq-warn" hidden>
+                <p>With Work IQ on, answers can hold company information, so check first that your company allows it. While it is on:</p>
+                <ul>
+                  <li>Answers reach the phone only over an encrypted connection. Home offers only those.</li>
+                  <li>They pass through the Even app on their way to the glasses.</li>
+                  <li>Microsoft bills Work IQ use to your company, in Copilot Credits.</li>
+                  <li>LM Studio's own log files on this computer keep the questions and what Work IQ answered.</li>
+                </ul>
+                <label class="option"><input type="checkbox" id="workiq-ok"><span>My company allows this. Use Work IQ.</span></label>
+              </div>
+              <p class="small soft over" id="workiq-via-label">How CanUEven reaches Work IQ</p>
+              <div role="radiogroup" aria-labelledby="workiq-via-label">
+                <label class="option"><input type="radio" name="workiqVia" value="program"><span>Microsoft's Work IQ program on this computer<small>The program Microsoft provides for GitHub Copilot and other AI apps. Nothing to set up in LM Studio.</small></span></label>
+                <label class="option"><input type="radio" name="workiqVia" value="lmstudio"><span>Through LM Studio<small>Work IQ is in LM Studio's mcp.json. Needs LM Studio's API token and two switches there.</small></span></label>
+              </div>
+              <div id="workiq-program-part">
+                <p class="small soft">Do this once in a terminal on this computer, so that the program is signed in to Microsoft:</p>
+                <pre class="small" translate="no" tabindex="0" aria-label="Two lines for the terminal">npx -y @microsoft/workiq accept-eula
 npx -y @microsoft/workiq ask -q "When is my next meeting?"</pre>
-              <p class="help">If the second line answers, it will work here too. Saving starts the program. The first time it is downloaded, which can take a few minutes.</p>
-            </div>
-            <div id="workiq-lmstudio-part" hidden>
-              <label class="field" for="workiq-server">Its name in LM Studio's mcp.json</label>
-              <input type="text" id="workiq-server" placeholder="workiq" spellcheck="false">
-              <p class="help">Leave empty if it is called workiq there. Saving asks LM Studio whether it allows this, and tells you what to switch on if not.</p>
+                <p class="small soft">If the second line answers, it will work here too. Saving starts the program. The first time it is downloaded, which can take a few minutes.</p>
+              </div>
+              <div id="workiq-lmstudio-part" hidden>
+                <label class="small soft over" for="workiq-server">Its name in LM Studio's mcp.json</label>
+                <div class="field plain"><input type="text" id="workiq-server" placeholder="workiq" spellcheck="false"></div>
+                <p class="small soft">Leave empty if it is called workiq there. Saving asks LM Studio whether it allows this, and tells you what to switch on if not.</p>
+              </div>
             </div>
           </div>
         </details>
-        <details id="line-thinking"><summary></summary>
-          <div class="ticks" role="radiogroup" aria-label="Thinking">
-            <label class="tick"><input type="radio" name="thinks" value="off"><span>Off</span></label>
-            <label class="tick"><input type="radio" name="thinks" value="first"><span>Think first: slower, can help with hard questions</span></label>
-            <label class="tick"><input type="radio" name="thinks" value="shown"><span>Think first, and show it</span></label>
+        <!-- the invisible sign after "Thinking" gives the heading its own Chinese: the word alone is what Try it says while the AI thinks -->
+        <details id="line-thinking"><summary><span>Thinking&#8203;</span><span><span class="how"></span><svg class="i turn" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8l4.5 4.5L14.5 8"/></svg></span></summary>
+          <div class="in">
+            <div role="radiogroup" aria-label="Thinking">
+              <label class="option"><input type="radio" name="thinks" value="off"><span>Off</span></label>
+              <label class="option"><input type="radio" name="thinks" value="first"><span>Think first: slower, can help with hard questions</span></label>
+              <label class="option"><input type="radio" name="thinks" value="shown"><span>Think first, and show it</span></label>
+            </div>
           </div>
         </details>
-        <details id="line-remote"><summary></summary>
-          <input type="text" id="remote" placeholder="https://" spellcheck="false" aria-label="An encrypted address for this computer">
-          <p class="help">An https:// address for this computer, for example from Tailscale. Leave empty on the same Wi-Fi.
-            <a href="https://github.com/MNabikhel/CanUEven/blob/HEAD/README.md#from-anywhere" target="_blank" rel="noopener">How to get one</a></p>
+        <details id="line-remote"><summary><span>Away from this Wi-Fi&#8203;</span><span><span class="how"></span><svg class="i turn" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8l4.5 4.5L14.5 8"/></svg></span></summary>
+          <div class="in">
+            <label for="remote">An https:// address for this computer, for example from Tailscale. Leave empty on the same Wi-Fi.</label>
+            <div class="field plain"><input type="text" id="remote" placeholder="https://" spellcheck="false"></div>
+            <p class="small"><a class="text" href="https://github.com/MNabikhel/CanUEven/blob/HEAD/README.md#from-anywhere" target="_blank" rel="noopener">How to get one</a></p>
+          </div>
         </details>
-        <details id="line-window"><summary></summary>
-          <label class="tick"><input type="checkbox" id="own-window">
-            <span>Open CanUEven in a window of its own, not in the web browser
-              <span class="help" style="display:block">Uses a program called Electron, about 100 MB, downloaded at the next start. Company computers often block it.</span>
-              <span class="help" style="display:block">Used from the next start</span></span></label>
-          <p class="note" id="window-note" role="status" hidden></p>
+        <details id="line-window"><summary><span>A window of its own</span><span><span class="how"></span><svg class="i turn" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8l4.5 4.5L14.5 8"/></svg></span></summary>
+          <div class="in">
+            <div role="radiogroup" aria-label="A window of its own">
+              <label class="option"><input type="radio" name="ownWindow" id="own-window-off"><span>Off</span></label>
+              <label class="option"><input type="radio" name="ownWindow" id="own-window"><span>On<small>Uses a program called Electron, about 100 MB, downloaded at the next start. Company computers often block it.</small>
+                <small>Used from the next start</small></span></label>
+            </div>
+            <p class="small soft" id="window-note" role="status" hidden></p>
+          </div>
+        </details>
+        <details id="line-shortcut" hidden><summary><span>Start it more easily</span><span><span class="how"></span><svg class="i turn" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8l4.5 4.5L14.5 8"/></svg></span></summary>
+          <div class="in">
+            <div id="shortcut-settings"></div>
+          </div>
+        </details>
+        <details id="line-may" hidden><summary><span>What the assistant may use</span><span><span class="how"></span><svg class="i turn" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8l4.5 4.5L14.5 8"/></svg></span></summary>
+          <div class="in">
+            <div id="assistant-may"></div>
+          </div>
         </details>
       </div>
 
-      <div class="save" id="save-bar">
-        <span id="unsaved" hidden>Not saved yet</span>
-        <button class="act" type="submit" id="save" hidden>Save</button>
-        <button class="plain" type="button" id="undo" hidden>Undo</button>
-        <span class="note" id="saved" role="status" style="margin:0" hidden></span>
+      <div class="save arrive" id="save-bar">
+        <span id="unsaved"></span><span id="saved" role="status" hidden></span>
+        <button class="btn" type="button" id="undo">Undo</button>
+        <button class="btn next" type="submit" id="save">Save</button>
       </div>
     </form>
   </section>

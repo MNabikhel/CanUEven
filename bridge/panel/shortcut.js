@@ -51,9 +51,11 @@ export function mountShortcut({ boxes, get, post, say }) {
       if (drawn[i] === key) return;                                         // Home draws itself every few seconds: only news touches the page
       const focus = box.contains(document.activeElement);
       drawn[i] = key; box.hidden = hidden;
+      const line = i ? box.closest('details') : null;                           // in Settings it is a closed line, which says how it stands
+      if (line) { line.hidden = hidden; line.querySelector('.how').textContent = now?.state === 'here' ? 'Set up' : 'Not set up'; }
       const head = box.querySelector('h2'), words = make('div', {}), row = make('div', { className: 'buttons' });       // Settings has a heading, the line on Home none
       words.append(...lines.map(([textContent, className]) => make('p', { textContent, className })));
-      row.append(...buttons.map(([textContent, what]) => make('button', { type: 'button', className: i ? 'plain' : 'btn', textContent, disabled: busy, onclick: () => press(what) })));
+      row.append(...buttons.map(([textContent, what]) => make('button', { type: 'button', className: 'btn', textContent, disabled: busy, onclick: () => press(what) })));
       box.replaceChildren(...(head ? [head] : []), words, ...(buttons.length ? [row] : []));
       if (focus && !busy) refocus(box);
     });

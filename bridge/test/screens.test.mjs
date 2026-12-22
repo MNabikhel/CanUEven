@@ -32,7 +32,7 @@ import { speechModelProblem, speechPartMessage } from '../lib.mjs';
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 const panel = read('panel.html'), screen = (id) => panel.slice(panel.indexOf(`<section class="screen" id="${id}"`), panel.indexOf('</section>', panel.indexOf(`<section class="screen" id="${id}"`)));
 /** The words a person sees or hears in a piece of a page: its texts, its hints and its labels. */
-const seenIn = (html) => [...html.replace(/<!--[\s\S]*?-->/g, '').matchAll(/>([^<]+)<|(?:placeholder|aria-label)="([^"]+)"/g)].map((m) => (m[1] ?? m[2]).replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim()).filter((x) => /[A-Za-z]{2}/.test(x));
+const seenIn = (html) => [...html.replace(/<!--[\s\S]*?-->/g, '').matchAll(/>([^<]+)<|(?:placeholder|aria-label)="([^"]+)"/g)].map((m) => (m[1] ?? m[2]).replace(/&amp;/g, '&').replace(/&#8203;/g, '\u200b').replace(/\s+/g, ' ').trim()).filter((x) => /[A-Za-z]{2}/.test(x));
 /** The first argument of each t('...') in a file, with every text in it. */
 function spokenIn(code) {
   const said = [];
@@ -85,16 +85,16 @@ test('why there is no hearing has its Chinese words where a person can put it ri
 /** What of these a person would read in English on a Chinese screen. */
 const stillEnglish = (said) => { const t = wordsIn('zh', { ...screens.ZH, ...screens.HEARD }, screens.FORMS); return [...new Set(said)].filter((x) => !chinese(t(x)) && !NAMES_ONLY.includes(x)); };
 const EXAMPLE_TITLES = [...(read('connectors/example.mjs') + read('connectors/events.mjs')).matchAll(/name: '\w+', title: '([^']+)'/g)].map((m) => m[1]);
-const NAMES_ONLY = ['OpenAI', 'Anthropic', 'ChatGPT (OpenAI)', 'Claude (Anthropic)', 'LM Studio', 'Work IQ', 'workiq', 'https://'];
+const NAMES_ONLY = ['OpenAI', 'Anthropic', 'ChatGPT', 'Claude', 'LM Studio', 'Work IQ', 'workiq', 'https://'];
 
 test('everything on Settings has its Chinese words, also what the computer answers there', () => {
   const js = read('panel.js'), cut = (a, b) => { const i = js.indexOf(a), j = js.indexOf(b, i); assert.ok(i > 0 && j > i, a); return js.slice(i, j); };
   const settings = screen('settings').replace(/<pre[\s\S]*?<\/pre>/, ''), said = [...seenIn(settings), ...sentencesIn(cut('/** LM Studio in Settings: one line', "let lmErrorFor = ''")), ...sentencesIn(cut('// ---- Settings ---', '// ---- the language ---'))];
   assert.ok(said.length > 110, String(said.length));
-  assert.deepEqual(stillEnglish(said.filter((x) => !/^(?:A (?:key|token) is 7\.|A window of its own$)/.test(x))), []);
-  // the lines are put together from a name and how it is set
-  for (const x of ['Work IQ: off', 'Work IQ: on', 'Thinking: off', 'Thinking: on', 'Thinking: on, and shown', 'Away from this Wi-Fi: not set up', 'Away from this Wi-Fi: set up', 'A window of its own: off', 'A window of its own: on', 'The API key has characters that can\'t be used, or is too long.', 'A key is saved, ends in ...1234. Leave empty to keep it.',
-    'It could not be used on this computer: the download was refused (403 Forbidden), on 2026-12-17. Ticking the box and saving tries once more at the next start.']) assert.ok(chinese(wordsIn('zh', screens.ZH, screens.FORMS)(x)), x);
+  assert.deepEqual(stillEnglish(said.filter((x) => !/^(?:A (?:key|token) is 7\.)/.test(x))), []);
+  // how a line stands, and what is put together
+  for (const x of ['Off', 'On', 'On, and shown', 'Not set up', 'Set up', 'All on', '3 off', 'Version 0.5.0', 'Version 9.9.9 is available.', 'Your key from OpenAI', 'Claude may read what my apps hold, when I ask about them', 'What you chose here cannot be read any more, so the assistant uses nothing until you set one switch.', 'The API key has characters that can\'t be used, or is too long.', 'A key is saved, ends in ...1234. Leave empty to keep it.',
+    'It could not be used on this computer: the download was refused (403 Forbidden), on 2026-12-17. Switching it on and saving tries once more at the next start.']) assert.ok(chinese(wordsIn('zh', screens.ZH, screens.FORMS)(x)), x);
   // what is refused: each sentence of the files that answer Settings
   const answers = refusedIn('settings.mjs', 'update.mjs').filter((x) => !/^(?:UPDATE_TEST_SOURCE|7 has characters|TimeoutError$|The (?:API key|model name|API token|server name|language|address)$)/.test(x)); assert.ok(answers.length > 40, String(answers.length));
   assert.deepEqual(stillEnglish(answers), []);
@@ -119,7 +119,7 @@ test('what is wrong with the speech model is said in Chinese under "Hears better
 });
 
 test('everything on Connectors has its Chinese words, also what a calendar or a service answers there', () => {
-  const NAMES = ['Outlook.com', 'Todoist', 'TickTick', 'Any.do', 'Notion', 'Fastmail', 'Home Assistant', 'CanUEven', 'Enter', 'Escape'];
+  const NAMES = ['Google', 'iCloud', 'Outlook.com', 'Todoist', 'TickTick', 'Any.do', 'Notion', 'Fastmail', 'Home Assistant', 'CanUEven', 'Enter', 'Escape'];
   const said = [...seenIn(screen('connectors')), ...sentencesIn(read('panel/connect.js')), ...sentencesIn(read('panel/rows.js')), ...sentencesIn(JSON.stringify([CALENDARS, SERVICES].flat().map(({ from, open, address, ...x }) => x))), ...EXAMPLE_TITLES];
   assert.ok(said.length > 120, String(said.length)); assert.deepEqual(stillEnglish(said).filter((x) => !NAMES.includes(x)), []);
   const answers = refusedIn(...['calendar', 'events', 'example', 'ics', 'index', 'rules', 'service', 'signin', 'store', 'web'].map((f) => `connectors/${f}.mjs`)); assert.ok(answers.length > 70, String(answers.length));
@@ -140,13 +140,13 @@ test('everything on My things has its Chinese words, also what the computer answ
 });
 
 test('the notices on My things say everything they said, in both languages', () => {
-  const t = wordsIn('zh', screens.ZH, screens.FORMS), said = ['kept', 'papers', 'stage', 'index'].flatMap((f) => sentencesIn(read(`panel/${f}.js`)));
+  const t = wordsIn('zh', screens.ZH, screens.FORMS), said = [...seenIn(screen('things')), ...['kept', 'papers', 'stage', 'index'].flatMap((f) => sentencesIn(read(`panel/${f}.js`)))];
   for (const [en, zh] of [[/do not keep passwords or card numbers/, /不要记密码或银行卡号/], [/Anyone who can use your account on this computer can read what is kept/, /能使用你这台电脑账户的人都能看到/], [/The glasses show the words first, and a tap keeps them/, /先显示文字，轻点才会记下/], [/No AI model is shown what is kept/, /不会给任何 AI 模型看/],
-    [/travels to the phone unencrypted/, /不加密地传到手机/], [/Your papers are never sent to a cloud service/, /你的文件绝不会发送给云服务/], [/travels to your phone like any other answer/, /和其他回答一样，会传到你的手机/], [/^Paste any text\..*It is not saved\.$/, /不会保存/], [/^What is kept here stays on this computer/, /只留在这台电脑上/]]) {
+    [/travels to the phone unencrypted/, /不加密地传到手机/], [/Your papers are never sent to a cloud service/, /你的文件绝不会发送给云服务/], [/travels to your phone like any other answer/, /和其他回答一样，会传到你的手机/], [/^Paste any text\..*It is not saved\.$/, /不会保存/], [/It stays on this computer\.$/, /只留在这台电脑上/]]) {
     const one = said.find((x) => en.test(x)); assert.ok(one, String(en)); assert.match(t(one), zh);
   }
   // the warning stands by the tick, before anything is switched on
-  const code = read('panel/kept.js'); assert.match(code, /onHelp, make\('p', \{ className: 'help', textContent: 'The glasses show the words first/); assert.match(code, /example\.hidden = !kept\?\.on/);
+  const code = read('panel/kept.js'); assert.match(code, /const care = make\('div', \{ className: 'care' \}, [^\n]*'The glasses show the words first[^\n]*make\('label', \{ className: 'option' \}, tick, tickText\)\)/); assert.match(code, /example\.hidden = !kept\?\.on/);
 });
 
 test('the notices on Connectors say everything they said, in both languages', () => {
@@ -326,7 +326,7 @@ test('a key on Home: whose it is, a yes for that company only, one request, and 
   const sent = []; let answer = async () => ({ provider: 'openai' });
   const h = homeChoice({ post: (...x) => { sent.push(structuredClone(x)); return answer(); } }), { page, els } = h, t = wordsIn('zh', screens.ZH, screens.FORMS), key = () => page.$('home-key').value, said = () => page.$('home-key-note').textContent;
   h.type('sk-ant-made-up'); assert.equal(els['home-key-part'].hidden, false); assert.equal(els['home-key-use'].textContent, 'Use Claude'); assert.equal(els['home-key-ok-text'].textContent, 'I understand. Send questions to Anthropic.');
-  assert.match(els['home-key-warn'].textContent, /go to Anthropic over the internet, and Anthropic charges[^]*papers never do[^]*confidential[^]*no audio is sent/); assert.match(read('panel.js'), /\$\('cloud-warn-text'\)\.replaceChildren\(\.\.\.cloudWarning\(service\.company\)/, 'the same warning in Settings');
+  assert.match(els['home-key-warn'].textContent, /go to Anthropic over the internet, and Anthropic charges[^]*papers never do[^]*confidential[^]*no audio is sent/); assert.match(read('panel.js'), /const \[goes, never, \.\.\.rest\] = cloudWarning\(service\.company\);\s+\$\('cloud-warn-text'\)\.replaceChildren\(\.\.\.\[goes, never, rest\]\.map/, 'the same warning in Settings, all of it');
   const may = () => els['home-key-use'].attrs['aria-disabled'] === 'false', blue = () => ['lm-get', 'home-key-next', 'home-key-use'].filter((id) => els[id]?.classes.has('next') && !els[id].hidden);
   assert.equal(may(), false, 'not without the tick'); assert.ok(blue().length < 2, 'one next step'); await els['home-key-use'].onclick(); assert.equal(sent.length, 0);
   h.tick(); assert.equal(may(), true); assert.deepEqual(blue(), ['home-key-use']);
@@ -535,6 +535,18 @@ test('pictures are drawn with twice the dots on the computer, and unchanged for 
   assert.deepEqual(glasses.did.filter(([k]) => k !== 'setTransform'), computer.did.filter(([k]) => k !== 'setTransform')); assert.ok(glasses.did.length > 8);
 });
 
+test('the line "Thinking" on Settings has its own Chinese, not the words for "the AI is thinking now"', () => {
+  const t = wordsIn('zh', screens.ZH, screens.FORMS);
+  assert.match(read('panel.html'), /<span>Thinking&#8203;<\/span>/);
+  assert.equal(t('Thinking\u200b'), '思考'); assert.equal(t('Thinking'), '正在思考');
+});
+
+test('the line "Away from this Wi-Fi" on Settings is named without the quotation marks it has inside a sentence', () => {
+  const t = wordsIn('zh', screens.ZH, screens.FORMS);
+  assert.match(read('panel.html'), /<span>Away from this Wi-Fi&#8203;<\/span>/);
+  assert.equal(t('Away from this Wi-Fi\u200b'), '不在同一个 Wi-Fi 时'); assert.equal(t('Away from this Wi-Fi'), '“不在同一个 Wi-Fi 时”');
+});
+
 test('a download on a Chinese Home says how far it is in Chinese too', () => {
   const t = wordsIn('zh', screens.ZH, screens.FORMS);
   for (const p of ['starting', 'paused in LM Studio', '2.1 of 6.3 GB', '2.1 of 6.3 GB, about a minute left', '2.1 of 6.3 GB, about 4 minutes left']) {
@@ -544,11 +556,16 @@ test('a download on a Chinese Home says how far it is in Chinese too', () => {
 });
 
 test('nothing in the frame jumps or is squeezed: room is kept while things load, and a narrow closed line keeps its name in one piece', () => {
-  const nav = panel.slice(panel.indexOf('<nav'), panel.indexOf('</nav>')), narrow = panel.slice(panel.indexOf('@media (max-width: 800px)'), panel.indexOf('@media (prefers-reduced-motion'));
+  const nav = panel.slice(panel.indexOf('<nav'), panel.indexOf('</nav>')), from = panel.indexOf('@media (max-width: 800px)'), narrow = panel.slice(from, panel.indexOf('@media (prefers-reduced-motion', from));
   assert.deepEqual([...nav.matchAll(/<button[^>]*data-go="(\w+)"[^>]*\shidden/g)].map((m) => m[1]), [], 'a menu entry that comes later pushes the ones under it down');
   assert.equal((screen('home').match(/<li class="card wait"/g) ?? []).length, 3, 'the three pictures have their room before they are painted');
   assert.match(panel, /\.card\.wait \{[^}]*visibility: hidden/);
   assert.match(narrow, /summary \{ grid-template-columns: fit-content\(60%\) minmax\(0, 1fr\)/);
   assert.match(panel, /#home-wait \{[^}]*flex-wrap: nowrap/);
   assert.match(panel, /\.menu \.news \{[^}]*display: inline-block/, 'read out as two words, not "Try itnew"');
+});
+
+test('Settings does not move when the saved settings arrive: the line under "Send by itself" has its room, as most will see it', () => {
+  assert.match(read('panel.html'), /<small id="after-pause-note">/, 'there from the start; drawHearing takes it away only with "Hears better" ticked');
+  assert.match(read('panel.html'), /id="speech-goes" hidden>/, 'an empty line takes no room before the computer has answered');
 });
