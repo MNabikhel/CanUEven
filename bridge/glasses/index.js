@@ -112,6 +112,7 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
   const aloud = () => say(tools[open]?.words?.() ?? tools[open]?.picture?.()?.words ?? last);
   const openUp = (which) => {
     if (open && open !== which) { const was = tools[open]; open = ''; deaf(); was.covered?.(which); }
+    if (open !== which) tools[which].comesUp?.();
     open = which; last = ''; show(); aloud(); if (under === which) under = ''; return true;
   };
   /** Nothing more to show here: back to what was covered, or to the page's own screen. */

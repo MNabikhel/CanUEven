@@ -11,7 +11,7 @@ export const seen = (s) => String(s ?? '').replace(/\r\n?/g, '\n').replace(/\t/g
 export const exact = (s) => String(s ?? '').replace(/\r\n?/g, '\n').replace(UNSEEN, '[?]').replace(/[\ud800-\udfff]/gu, '[?]').replace(/(\p{M}{3})\p{M}+/gu, '$1[?]');
 export const oneLine = (s, width = LINE_WIDTH) => cut(seen(s).replace(/\s+/g, ' ').trim(), width);
 
-/** The line with what the touches do: "Tap: yes   Swipe: more" keeps the space between its parts. */
+/** The top line, and the one with what the touches do: "Tap: yes   Swipe: more" keeps the space between its parts. */
 const keysLine = (s) => seen(s).trim().split(/\s{2,}/).map((p) => oneLine(p)).filter(Boolean).join('   ');
 const LINE_BYTES = 105;                    // nine of these fit into the 999 bytes the glasses take
 const bytes = (s) => Buffer.byteLength(s);
@@ -69,7 +69,7 @@ export function layout({ top, body, bottom }, { page = 0, name = '', close = 'Do
   if (marked) page = on[0];
   page = Math.max(0, Math.min(page, pages.length - 1));
   const here = [...pages[page], ...(mark ? [oneLine(mark)] : [])], count = pages.length > 1 ? `${page + 1}/${pages.length}   ` : '';
-  const said = top === null || top === undefined ? '' : oneLine(top);
+  const said = top === null || top === undefined ? '' : keysLine(top);
   const under = keysLine(bottom ?? '') || (count ? `${more}   ${close}` : close);
   // empty lines set the body apart while there is room for them
   const spare = LINES - 2 - here.length;
