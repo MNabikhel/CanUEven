@@ -12,6 +12,8 @@ shows the text, so **do not release it like this**.
 - "Put that on my computer", after an answer.
 - "Put on my computer: call the plumber at nine": their own words, no model.
 - On the computer (once mounted): Copy, "Put it back" for 20 seconds, Remove.
+- "Send Priya a message saying ...", "text Tom that ...", "email my landlord about ...", "tell Priya that ...",
+  给小李发消息说……: written like any draft, and the screen says first "Not sent".
 - "Send it" is answered with: CanUEven sends nothing.
 
 ## Putting the card on Home
@@ -20,9 +22,9 @@ shows the text, so **do not release it like this**.
 - the translation of the page (`inPlace()`) must skip the section: it would take the line breaks out of the texts.
 
 ## What is left
-- "Send Priya a message saying ..." is not taken (on purpose: it sounds like sending). It goes to the model,
-  which could claim it was sent. For the main chat: should CanUEven answer "CanUEven sends nothing" there, or is
-  that the assistant's sentence once a connected service can send?
+- "tell Priya about ...", a send order that names nobody and 告诉 with a full name are not taken.
+- A service that can really send (lane-assistant): `ctx.sends(asked)` answering true leaves the order alone.
+  Nothing sets it yet; "on Slack" is dropped from `asked`, so it has to read it from the text.
 - Missed: "Put on my computer milk and eggs" without a colon or comma; names longer than four words; on a draft
   "no, at five", "no, next week". Taken although a film title: "Put on my computer meet the parents".
 - The invented-facts check sees numbers, days and months, not places or promises.
@@ -32,7 +34,8 @@ shows the text, so **do not release it like this**.
 ## Not tried
 Even's simulator, real glasses, a microphone, a real model, LM Studio, a real Work IQ, Windows, macOS, the card
 in Safari or Firefox or CanUEven's own window, a screen reader, two phone pages at once. Tried with a stand-in
-model in Chromium only.
+model in Chromium only. The card was tried there by itself at 1366x768, 1920x1080 and 320 px (400% zoom), by keyboard and
+in Chinese; after "Show all", "Show less" can sit below the window until the next Tab.
 
 ## Words proposed for docs/security.md
 > Texts you put on the computer from the glasses wait in CanUEven's memory, at most five, until you copy or

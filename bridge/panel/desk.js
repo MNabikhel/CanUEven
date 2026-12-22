@@ -28,11 +28,11 @@ export const ZH = {
   'A new text from your glasses': '眼镜传来一段新文字',
 };
 const STYLE = {
-  list: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '32px' },
+  list: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '32px' }, mark: { overflowWrap: 'anywhere' },
   text: { marginTop: '4px', maxWidth: '40em', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' },
   short: { display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: String(LINES), overflow: 'hidden' },
   long: { display: 'block', WebkitBoxOrient: '', WebkitLineClamp: '', overflow: '' },
-  press: { minHeight: '44px' }, went: { marginTop: '-10px' }, row: { marginTop: '8px', gap: '8px 20px' }, note: { marginTop: '8px' },
+  press: { minHeight: '44px', scrollMargin: '8px' }, went: { marginTop: '-10px' }, row: { marginTop: '8px', gap: '8px 20px' }, note: { marginTop: '8px' },
 };
 const make = (tag, props = {}, ...inside) => { const { style, ...rest } = props, el = Object.assign(document.createElement(tag), rest); Object.assign(el.style, style); el.append(...inside); return el; };
 
@@ -45,6 +45,10 @@ export function markOf({ kind, to, from }) {
 
 /** Selects all of an element's text, as a person would with the mouse. */
 function select(el) { const s = document.getSelection(); s.removeAllRanges(); const r = document.createRange(); r.selectNodeContents(el); s.addRange(r); }
+/** Brings something into view, only as far as it has to: at large letters what is under the keyboard can be above the window. */
+const show = (el) => el.scrollIntoView?.({ block: 'nearest' });
+/** Puts the keyboard there, where it can be seen. */
+function goTo(el) { el.focus({ preventScroll: true }); show(el); }
 /** Copies a text: true only when the browser said it did. el: where it stands on the page. CanUEven's own window and
  *  some company browsers refuse the first way; the second one is the browser's own "Copy", given the exact text. */
 export async function copyText(text, el) {
@@ -67,7 +71,7 @@ export function mountDesk(place, { post, say = () => {}, every = EVERY_MS }) {
   const language = () => { t = wordsIn(pageLanguage(), ZH); place.lang = pageLanguage() === 'en' ? 'en' : pageLanguage() === 'zh' ? 'zh-Hans' : 'zh-Hant'; };
   language();
   const words = new Map(), list = make('ul', { style: STYLE.list });
-  const title = write(words, make('h2', { tabIndex: -1, style: { outline: 'none' } }), 'From your glasses');
+  const title = write(words, make('h2', { tabIndex: -1 }), 'From your glasses');
   place.replaceChildren(make('div', {}, title, write(words, make('p', { className: 'small soft', style: { marginTop: '4px' } }), 'Copy it to where you need it. CanUEven does not send it.')), make('div', {}, list));
   place.classList.add('pair'); place.hidden = true;
   addEventListener('page-language', () => { language(); for (const all of [words, ...[...items.values()].map((i) => i.words)]) for (const [el, [text, values]] of all) write(all, el, text, values); });
@@ -76,16 +80,16 @@ export function mountDesk(place, { post, say = () => {}, every = EVERY_MS }) {
 
   // ---- one text ----
   const button = (item, className, text, press) => write(item.words, make('button', { type: 'button', className, style: STYLE.press, onclick: press }), text);
-  const note = (item, text = '') => { write(item.words, item.note, text); item.note.hidden = !text; if (text) tell(text); };
+  const note = (item, text = '') => { write(item.words, item.note, text); item.note.hidden = !text; if (!text) return; if (inside(item.el)) show(item.note); tell(text); };
   function open(item, all) {
     item.all = all; Object.assign(item.shown.style, all ? STYLE.long : STYLE.short);
     write(item.words, item.more, all ? 'Show less' : 'Show all'); item.more.setAttribute('aria-expanded', String(all));
   }
   function build(got) {
     const item = { ...got, words: new Map(), busy: false, all: false, gone: null }, id = `desk-${got.id}`;
-    const mark = write(item.words, make('h3', { id }), ...markOf(got));
+    const mark = write(item.words, make('h3', { id, tabIndex: -1, style: STYLE.mark }), ...markOf(got));
     item.shown = make('p', { textContent: got.text, translate: false, dir: 'auto', lang: /\p{Script=Han}/u.test(got.text) ? 'zh' : '', style: STYLE.text });   // translate: a browser that translates pages would send it away
-    item.more = button(item, 'text', '', () => open(item, !item.all)); item.more.hidden = true;
+    item.more = button(item, 'text', '', () => { open(item, !item.all); if (!item.all) show(item.more); }); item.more.hidden = true;
     item.copy = button(item, 'btn', 'Copy', () => take(item, true));
     const remove = button(item, 'text soft', 'Remove', () => take(item, false));
     item.note = make('p', { className: 'small', hidden: true, style: STYLE.note });
@@ -106,7 +110,7 @@ export function mountDesk(place, { post, say = () => {}, every = EVERY_MS }) {
   function refocus() {
     const to = place.hidden ? [...document.querySelectorAll('h1')].find((h) => h.getClientRects().length) : title;
     if (to && !to.hasAttribute('tabindex')) to.tabIndex = -1;
-    to?.focus({ preventScroll: true });
+    if (to) goTo(to);
   }
   function drop(gone) {
     const lost = gone.some((i) => inside(i.el)) || (gone.length === items.size && inside(place));
@@ -114,13 +118,14 @@ export function mountDesk(place, { post, say = () => {}, every = EVERY_MS }) {
     place.hidden = !items.size;
     if (lost) refocus();
   }
+  const newestFirst = () => [...items.values()].sort((a, b) => b.at - a.at);
   function draw(texts) {
     const fresh = texts.filter((x) => !told.has(x.id)), now = new Set(texts.map((x) => x.id));
     for (const x of texts) { const was = items.get(x.id); if (was && was.text !== x.text && !was.busy) drop([was]); }                      // the draft was changed on the glasses: its new words
     for (const x of texts) { const has = items.get(x.id); if (!has) items.set(x.id, build(x)); else if (has.gone && !has.busy) stay(has); }    // put back in another window
     drop([...items.values()].filter((i) => !now.has(i.id) && !i.gone && !i.busy));
     let at = list.firstChild;                                              // what stands there is not touched: somebody may be reading it
-    for (const i of [...items.values()].sort((a, b) => b.at - a.at)) if (i.el === at) at = at.nextSibling; else list.insertBefore(i.el, at);
+    for (const i of newestFirst()) if (i.el === at) at = at.nextSibling; else list.insertBefore(i.el, at);
     place.hidden = !items.size;
     for (const x of fresh) told.add(x.id);
     if (fresh.length) tell('A new text from your glasses');
@@ -151,13 +156,19 @@ export function mountDesk(place, { post, say = () => {}, every = EVERY_MS }) {
   }
   /** In place of the text, for as long as the computer still has it: what was done, and the way back. */
   function leave(item, text, ms, stays = 4000) {
-    const had = inside(item.el) || document.activeElement === document.body, line = write(item.words, make('span', { id: `desk-gone-${item.id}`, tabIndex: -1, style: { outline: 'none' } }), text);
+    const had = inside(item.el) || document.activeElement === document.body, line = write(item.words, make('span', { id: `desk-gone-${item.id}`, tabIndex: -1 }), text);
     const back = button(item, 'text', 'Put it back', () => putBack(item));
     back.setAttribute('aria-describedby', line.id); back.hidden = !(ms > 0);
     item.gone = { line, back };
     item.el.replaceChildren(make('div', { className: 'buttons', style: STYLE.went }, line, back), item.note);
-    if (had) (back.hidden ? line : back).focus({ preventScroll: true });
-    clearTimeout(item.timer); item.timer = setTimeout(() => { if (mine(item) && item.gone) drop([item]); }, ms > 0 ? ms : stays);
+    if (had) goTo(back.hidden ? line : back);
+    clearTimeout(item.timer); item.timer = setTimeout(() => { if (mine(item) && item.gone) over(item); }, ms > 0 ? ms : stays);
+  }
+  /** The line goes. A keyboard that was on it goes on beside it, at the next text's name or the one before. */
+  function over(item) {
+    const all = newestFirst(), at = all.indexOf(item), near = all[at + 1] ?? all[at - 1], had = inside(item.el);
+    drop([item]);
+    if (had && near) goTo(near.gone ? near.gone.line : near.parts[0]);       // parts[0]: a text's name
   }
   async function putBack(item) {
     if (item.busy) return;
@@ -174,7 +185,7 @@ export function mountDesk(place, { post, say = () => {}, every = EVERY_MS }) {
     const had = inside(item.el);
     clearTimeout(item.timer); item.gone = null; note(item);
     item.el.replaceChildren(...item.parts);
-    if (had) item.copy.focus({ preventScroll: true });
+    if (had) goTo(item.copy);
   }
 
   // ---- looking for news: one question at a time, and none while nobody sees the page ----

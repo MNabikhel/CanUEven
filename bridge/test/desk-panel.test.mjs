@@ -211,3 +211,20 @@ test('Put it back with 5 texts waiting already: the card says so, and it can be 
   } finally { desk.pc['POST desk-back'] = real; }
   press('Put it back'); await until('back', () => shows('Eggs')); assert.ok(!shows('5 texts'));
 });
+
+test('the keyboard is brought into view where it goes, and stays beside a line that runs out', async () => {
+  for (const text of ['Eggs', 'Milk']) { await put(text); await wait(5); }
+  const seen = [], was = El.prototype.scrollIntoView;
+  El.prototype.scrollIntoView = function (how) { seen.push([this, how.block]); };
+  try {
+    const quick = async (name, body) => { const r = await post(name, body); return name === 'desk' ? { ...r, backMs: 60 } : r; };
+    mountDesk(place, { post: quick, every: 15 }); await until('the texts', () => shows('Eggs'));
+    press('Copy'); await until('copied', () => shows('Copied.'));                          // Milk, the newer one
+    assert.deepEqual(seen.at(-1), [button('Put it back'), 'nearest']);
+    await until('the line goes', () => !shows('Copied.'));
+    const eggs = place.all((e) => e.tag === 'h3')[0];
+    assert.equal(doc.activeElement, eggs, 'on the next text\'s name, not up at the heading'); assert.deepEqual(seen.at(-1), [eggs, 'nearest']);
+    refuse = true; command = false; press('Copy'); await until('the line', () => shows('press Cmd+C'));
+    assert.match(seen.at(-1)[0].textContent, /press Cmd\+C/);
+  } finally { El.prototype.scrollIntoView = was; }
+});
