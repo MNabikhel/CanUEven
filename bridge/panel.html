@@ -217,7 +217,27 @@
   @media (prefers-reduced-motion: reduce) { *, *::before { transition: none !important; animation-duration: 0s !important; } .spin { animation: none; border: 2px dotted var(--ink); } }
   @media (forced-colors: active) { .btn, .care, .lens { border: 1px solid; } .menu::before { background: CanvasText; } .option input:checked { background: Highlight; } }
 
-  /* ---- until they are rebuilt: Apps, My things, Connectors and Settings (data-old) keep their rules, in the colours above.
+  /* ---- Apps, and an app's own screen ---- */
+  #apps .note { font-size: 14px; line-height: 20px; margin-top: 12px; }
+  #app-now { display: grid; gap: 24px; } #app-now:empty { display: none; } #app-now + #wish:not([hidden]) { margin-top: 0; } #app-now:not(:empty) + #wish { margin-top: 24px; }
+  #app-now .stage { margin: 0; } #app-ideas { margin: 8px 0 -4px; } :is(#app-now, #app-one) h2, :is(#app-now, #app-one) h3, .card .title b, #app-name, #player-name { overflow-wrap: anywhere; }
+  .job h3 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .shot.words { margin: 0; font: 400 clamp(9px, 1.1vw, 14px)/1.45 var(--font); white-space: pre-wrap; overflow: hidden; padding: 6% 7%; overflow-wrap: anywhere; }
+  .lens .shot.words { height: 100%; font-size: 18px; border-radius: 0; }
+  #app-back-row { margin: -32px 0 0; }
+  #app-end { margin-top: 20px; display: grid; gap: 12px; justify-items: start; } #app-end .facts { display: block; } #app-end .in > * + * { margin-top: 8px; }
+  #app-display .field, #app-display #try-home { display: none; } #app-display.words #glasses .field, #app-part .field { display: flex; }
+  #app-part > * { margin-top: 24px; } #app-part > .job { margin-top: 12px; }
+  .job.many { flex-wrap: wrap; }
+  #frame-holder iframe { display: block; width: 100%; aspect-ratio: 16 / 10; max-height: 68vh; border: 1px solid var(--edge); border-radius: 12px; background: #fff; margin: 12px 0; }
+  #app-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; align-items: center; padding: 12px 0; } #app-list .title { font-weight: 600; overflow-wrap: anywhere; } #app-list .detail { grid-column: 1; font-size: 14px; line-height: 20px; color: var(--soft); } #app-list .detail.bad { color: var(--stop); } #app-list .row-buttons { grid-column: 2; grid-row: 1 / 3; display: flex; gap: 8px; }
+  #build-points { margin-top: 16px; } #build-points dt { font-weight: 600; font-size: 14px; } #build-points dd { margin: 0 0 12px; font-size: 14px; line-height: 20px; color: var(--soft); }
+  @media (max-width: 800px) {
+    #app-back-row { margin-top: -8px; }
+    #app-list li { grid-template-columns: minmax(0, 1fr); } #app-list .row-buttons { grid-column: 1; grid-row: auto; margin-top: 8px; }
+  }
+
+  /* ---- until they are rebuilt: My things, Connectors and Settings (data-old) keep their rules, in the colours above.
      Nothing of the rules above reaches into them. A screen that is rebuilt loses data-old, and the last one this part. ---- */
   .screen[data-old] {
     --surface: var(--paper); --line: var(--fill-over); --press: var(--ink); --press-over: var(--ink); --on-press: var(--paper); --calm: var(--fill); --calm-over: var(--fill-over);
@@ -530,8 +550,8 @@
   <section class="screen" id="try" hidden>
     <h1 tabindex="-1">Try it</h1>
     <p class="lead">Ask in your own words, or press a sentence.</p>
-    <div class="stage">
-      <div>
+    <div class="stage" id="try-stage">
+      <div id="glasses">
         <div class="lens"><pre id="lens" role="region" aria-label="What the glasses show" aria-live="polite" tabindex="0"></pre><canvas id="lens-picture" aria-hidden="true" hidden></canvas></div>
         <div class="field" style="margin-top:16px"><input type="text" id="q" placeholder="Type a question" autocomplete="off" aria-label="Question"><button type="button" class="btn" id="ask">Ask</button></div>
         <div class="touches" id="tool-row" role="group" aria-label="The touchpad" hidden><button type="button" class="btn" id="t-tap">Tap</button><button type="button" class="btn" id="t-up">Swipe up</button><button type="button" class="btn" id="t-down">Swipe down</button><button type="button" class="btn" id="t-close">Double tap</button></div>
@@ -553,88 +573,97 @@
     </div>
   </section>
 
-  <!-- ================= Apps: small apps and games the AI builds ================= -->
-  <section class="screen" id="apps" data-old hidden>
-    <h1 tabindex="-1">Apps</h1>
-    <p class="lead">Say what you want, and the AI builds an app for your glasses. You can also say it to the glasses: “Make me an app that counts my push-ups”.</p>
+  <!-- ================= Apps, and an app's own screen (panel/builder.js); games for this computer (panel.js) ================= -->
+  <section class="screen" id="apps" hidden>
+    <div id="apps-all">
+      <h1 tabindex="-1">Apps</h1>
+      <p class="lead">Say what you want. The AI builds it for your glasses.</p>
 
-    <div class="box" id="player" hidden>
-      <div class="player-head">
-        <h2 id="player-name"></h2>
-        <button class="plain small" id="player-close">Close</button>
+      <!-- a game or app for this computer, while it is open -->
+      <div class="near" id="player" hidden>
+        <div class="ends"><h2 id="player-name"></h2><button type="button" class="btn" id="player-close">Close</button></div>
+        <div id="frame-holder"></div>
+        <p class="small soft">Press Esc to leave the app with the keyboard.</p>
+        <p class="note" id="player-note" hidden></p>
+        <p id="player-fix-row" hidden><button type="button" class="btn" id="player-fix">Ask the AI to fix it</button></p>
+        <label class="above" for="app-change" style="margin-top:16px">Change something</label>
+        <div class="field"><input type="text" id="app-change" maxlength="600" placeholder="Make the ball faster" autocomplete="off"><button type="button" class="btn" id="app-change-go">Change it</button></div>
+        <p id="player-undo-row" style="margin-top:12px" hidden><button type="button" class="text" id="player-undo">Undo the last change</button></p>
+        <p class="small soft" style="margin-top:12px">Click inside the app before using the keyboard. It runs in a locked box: it can't use the internet, and can't see your files, your settings or anything else on this computer.</p>
       </div>
-      <div id="frame-holder"></div>
-      <p class="note">Press Esc to leave the app with the keyboard.</p>
-      <p class="note" id="player-note" hidden></p>
-      <div class="buttons" id="player-fix-row" hidden><button class="plain small" id="player-fix">Ask the AI to fix it</button></div>
-      <label class="field" for="app-change">Change something</label>
-      <div class="ask wide" style="margin-top:0">
-        <input type="text" id="app-change" maxlength="600" placeholder="Make the ball faster" autocomplete="off">
-        <button class="plain" id="app-change-go">Change it</button>
-      </div>
-      <div class="buttons" id="player-undo-row" hidden><button class="plain small" id="player-undo">Undo the last change</button></div>
-      <p class="help">Click inside the app before using the keyboard. It runs in a locked box: it can't use the internet, and can't see your files, your settings or anything else on this computer.</p>
-    </div>
 
-    <div class="box" id="build-box">
-      <h2>Build something new</h2>
-      <div class="warn" id="build-none" style="margin-bottom:14px" hidden>
-        <b>There is no model to build apps with yet. Choose one:</b>
-        <div class="buttons"><button class="plain small" type="button" id="build-start">Start LM Studio's server</button><button class="plain small" type="button" id="build-get" hidden>Get LM Studio</button><button class="plain small" type="button" id="build-use-cloud">Use Claude or GPT</button></div>
-        <p class="note bad" id="build-start-note" hidden></p>
-      </div>
-      <div class="ask wide" style="margin-top:0">
-        <input type="text" id="app-want" maxlength="600" placeholder="An app that counts my push-ups" autocomplete="off" aria-label="What to build">
-        <button class="act" id="app-build-glasses">Build it</button>
-      </div>
-      <p class="help"><button class="link" id="app-build">I want it on this computer instead</button></p>
-      <p class="help" id="build-line"><span id="build-now"></span> <span id="build-hint"></span> <button class="link" type="button" id="build-choose" aria-expanded="false" aria-controls="build-form">Choose</button></p>
-      <p class="warn" id="build-problem" hidden></p>
-      <div id="build-form" hidden>
-        <dl class="facts" id="build-short"><dt>What it costs</dt><dd id="build-costs"></dd><dt>What leaves this computer</dt><dd id="build-leaves"></dd></dl>
-        <details><summary>More</summary><dl class="facts" id="build-points"></dl></details>
-        <div class="choices" role="radiogroup" aria-label="The model that builds" style="margin-top:16px">
-          <label class="choice"><input type="radio" name="build" value=""><b>The model that answers my questions</b><span>Whatever is chosen in Settings.</span></label>
-          <label class="choice"><input type="radio" name="build" value="lmstudio"><b>LM Studio on this computer</b><span>Private and at no charge. Best for simple apps.</span></label>
-          <label class="choice cloud"><input type="radio" name="build" value="anthropic"><b>Claude (Anthropic)</b><span>One of the strongest models. Needs your own Anthropic API key.</span></label>
-          <label class="choice cloud"><input type="radio" name="build" value="openai"><b>GPT (OpenAI)</b><span>One of the strongest models. Needs your own OpenAI API key.</span></label>
+      <div class="near" id="app-place">
+        <!-- one calm place for the app being made: how far it is or its first picture, its question, "ready", or why not -->
+        <div id="app-now"></div>
+        <div id="wish">
+          <label class="sr-only" for="app-want">What app do you want on your glasses?</label>
+          <div class="field"><input type="text" id="app-want" maxlength="600" placeholder="Count my push-ups" autocomplete="off"><button type="button" class="btn" id="app-build-glasses">Build it</button></div>
+          <div class="arrive" id="app-ideas" hidden><ul class="said" id="app-ideas-list"></ul></div>
         </div>
-        <div id="build-cloud" hidden>
-          <label class="field" for="build-key">API key</label>
-          <input type="password" id="build-key" autocomplete="off" spellcheck="false">
-          <p class="help" id="build-key-help"></p>
-          <label class="field" for="build-model">Model</label>
-          <select id="build-model"></select>
-          <input type="text" id="build-model-name" aria-label="The model's name" autocomplete="off" spellcheck="false" style="margin-top:8px" hidden>
-          <p class="help" id="build-price"></p>
-          <div class="warn" id="build-ok-row"><label style="margin:0"><input type="checkbox" id="build-ok"><span id="build-ok-text"></span></label></div>
+        <p class="note" id="app-note" hidden></p>
+        <div class="care" id="build-none" style="margin-top:16px" hidden>
+          <p>There is no model to build apps with yet. Choose one:</p>
+          <p class="buttons" style="margin:12px 0 4px"><button class="btn" type="button" id="build-start">Start LM Studio's server</button><button class="btn" type="button" id="build-get" hidden>Get LM Studio</button><button class="btn" type="button" id="build-use-cloud">Use Claude or GPT</button></p>
+          <p class="small bad" id="build-start-note" hidden></p>
         </div>
-        <p class="note" id="build-note" role="status" hidden></p>
-        <div class="buttons"><button class="act" id="build-save">Save</button><button class="plain" id="build-cancel">Cancel</button></div>
+        <p class="care small" id="build-problem" style="margin-top:16px" hidden></p>
+        <p class="small soft ends" id="build-line" style="margin-top:12px"><span><span id="build-now"></span> <button type="button" class="text" id="build-choose" aria-expanded="false" aria-controls="build-form">Want better apps?</button></span><span id="app-here" hidden><button type="button" class="text" id="app-build">I want it on this computer instead</button></span></p>
+
+        <form class="arrive" id="build-form" style="margin-top:24px" hidden>
+          <div role="radiogroup" aria-label="The model that builds">
+            <label class="option" id="build-same"><input type="radio" name="build" value=""><span><span id="build-same-name"></span><small>It answers your questions too.</small></span></label>
+            <label class="option"><input type="radio" name="build" value="lmstudio"><span>On this computer<small>Free and private. Good for simple apps.</small></span></label>
+            <label class="option"><input type="radio" name="build" value="cloud"><span>Claude or GPT<small id="build-about"></small></span></label>
+          </div>
+          <div class="arrive" id="build-cloud" style="margin-top:16px" hidden>
+            <label class="small soft" id="build-key-name" for="build-key" style="display:block; margin-bottom:6px"></label>
+            <div class="field plain"><input type="password" id="build-key" autocomplete="new-password" spellcheck="false"></div>
+            <p class="small soft" id="build-key-help" style="margin:8px 0 16px"></p>
+            <div class="care">
+              <p id="build-costs"></p>
+              <p><span id="build-sends"></span> <span id="build-leaves"></span></p>
+              <label class="option" id="build-ok-row" style="margin-top:4px"><input type="checkbox" id="build-ok"><span id="build-ok-text"></span></label>
+            </div>
+            <details class="short" style="margin-top:12px"><summary><span>More</span><svg class="i turn" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8l4.5 4.5L14.5 8"/></svg></summary><div class="in">
+              <label class="small soft" for="build-model" style="display:block; margin-bottom:6px">Model</label>
+              <span class="pick"><select id="build-model"></select><svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8l4.5 4.5L14.5 8"/></svg></span>
+              <div class="field plain" id="build-name-row" style="margin-top:8px" hidden><input type="text" id="build-model-name" aria-label="The model's name" autocomplete="off" spellcheck="false"></div>
+              <p class="small soft" id="build-price" style="margin-top:8px"></p>
+              <p class="small" id="build-other-row" style="margin-top:8px" hidden><button type="button" class="text" id="build-other"></button></p>
+              <dl id="build-points"></dl>
+            </div></details>
+          </div>
+          <p class="note" id="build-note" role="status" hidden></p>
+          <p class="buttons" style="margin-top:16px"><button type="submit" class="btn" id="build-save">Done</button></p>
+        </form>
       </div>
-      <p class="note" id="app-note" hidden></p>
-      <ul class="cards now-list" id="app-now"></ul>
-      <details id="app-ideas-box"><summary>Ideas to start from</summary><ul class="ideas" id="app-ideas"></ul><button class="link" type="button" id="app-ideas-more" style="margin-top:10px" hidden>More ideas</button></details>
+
+      <div id="own-box" style="margin-top:36px" hidden>
+        <h2 style="margin-bottom:24px">Made by you</h2>
+        <ul class="three cards" id="own-list"></ul>
+      </div>
+      <div id="came-box" style="margin-top:36px">
+        <h2 class="sr-only" id="came-head">Came with CanUEven</h2>
+        <ul class="three cards" id="came-list"></ul>
+      </div>
+      <div class="gap" id="fun-box" hidden>
+        <h2 style="margin-bottom:24px">With friends, and for fun</h2>
+        <ul class="three cards" id="fun-list"></ul>
+      </div>
+      <div class="ends" id="came-end" style="margin-top:40px; align-items:center"><button type="button" class="btn" id="came-all"></button><span class="small soft" id="came-needs"><span id="came-needs-text"></span> <button type="button" class="text" id="came-connect">Connect them</button></span></div>
+      <p id="own-back" style="margin-top:24px" hidden><button type="button" class="text">Bring back the ones you put away</button></p>
+      <details class="gap" id="page-apps" hidden><summary><span>Games and apps for this computer</span><span><span></span><svg class="i turn" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8l4.5 4.5L14.5 8"/></svg></span></summary>
+        <div class="in"><ul id="app-list"></ul><p class="soft" id="app-none">Nothing has been built yet.</p></div></details>
     </div>
 
-    <div class="box" id="own-box" hidden>
-      <h2>Made by you</h2>
-      <ul class="cards" id="own-list"></ul>
-    </div>
-
-    <div class="box">
-      <h2>Came with CanUEven</h2>
-      <ul class="cards" id="came-list"></ul>
-      <h3 class="part" id="fun-head" hidden>With friends, and for fun</h3>
-      <ul class="cards" id="fun-list"></ul>
-      <div class="buttons" id="own-back" hidden><button class="plain small">Bring back the ones you put away</button></div>
-    </div>
-
-    <div class="box">
-      <h2>Games and apps for this computer</h2>
-      <p class="help" style="margin:0 0 12px">For games that move, drawing, and anything that needs a keyboard or a big screen.</p>
-      <ul class="apps" id="app-list"></ul>
-      <p class="help" id="app-none" style="margin:0">Nothing has been built yet.</p>
+    <!-- one app: the display and the touchpad of Try it (#glasses) stand here meanwhile, so it is the app itself that runs -->
+    <div id="app-one" hidden>
+      <p id="app-back-row"><button type="button" class="back" id="app-back"><svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="M12 5.5L7.5 10L12 14.5"/></svg>Apps</button></p>
+      <h1 tabindex="-1" id="app-name"></h1>
+      <div class="stage">
+        <div id="app-display"><div id="app-part"></div></div>
+        <div><p id="app-about"></p><p class="soft" id="app-say" style="margin-top:12px"></p><div id="app-end"></div><p class="note" id="app-one-note" hidden></p></div>
+      </div>
     </div>
   </section>
 

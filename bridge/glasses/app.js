@@ -171,6 +171,7 @@ export default {
         if (tool.do === 'list') it = { mode: 'list', lang, apps: tool.apps, at: 0, note: tool.note ?? '', shownAt: now() };
         else if (tool.do === 'ready') it = { mode: 'ready', lang, app: tool.app, shownAt: now() };
         else if (tool.do === 'delete') it = { mode: 'delete', lang, ticket: tool.ticket, name: tool.name, back: Boolean(tool.included), step: 'ask', shownAt: now() };
+        else if (tool.do === 'end') { it = null; return isOpen() ? leave() : true; }       // the screen it was opened on is left
         else return false;
         return open();
       },
