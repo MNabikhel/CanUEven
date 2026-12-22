@@ -2,7 +2,8 @@
 // (glassapps/api.md); runner.say runs that in the locked box and holds every change back.
 //
 // An app whose code a model wrote gets words only when the person names it in that very sentence, or when it is on
-// the display. Never because one of its phrases happens to fit.
+// the display. Never because one of its phrases happens to fit, and never because a model chose it: which apps are
+// named is worked out once, from the person's own sentence, before any model is asked (namedApps).
 import { glassApps, soundOf, lasting } from '../features/glassapps.mjs';
 import { mayHear, hearsOf, whatFits } from '../glassapps/hears.mjs';
 import { HAN, plain } from './phrases.mjs';
@@ -33,14 +34,33 @@ export function namedIn(part, apps) {
 const loose = (n) => soundOf(n).replace(/s$/, '');
 export const isNamed = (said, apps) => apps.find((a) => [a.name, a.zh?.name].filter(Boolean).some((n) => loose(n) && loose(n) === loose(said))) ?? null;
 
-/** The steps that apps offer for one part: [{ of, go }]. app: the one that was named, or null. onDisplay: the id of the one that is open. */
-export async function byApp(part, ctx, { may, app = null, onDisplay = '' }) {
-  const { runner } = glassApps(ctx), all = usable(ctx, may);
-  let asked = app ? [{ app, text: part, named: true }] : [];
+/** The ids of the apps that a person's own sentence speaks of as an app: "open Water", "my Water app", "“Water”", "in Water, ...",
+ *  "... to Water". The word alone is not enough: "a water break" names no app. parts: the sentence, and the parts it was taken apart into. */
+export function namedApps(parts, apps) {
+  const ids = new Set(), take = (name) => { const app = name && isNamed(name, apps); if (app) ids.add(app.id); };
+  if (!apps.length) return ids;
+  for (const part of parts) {
+    const s = plain(part);
+    const at = namedIn(s, apps); if (at) ids.add(at.app.id);
+    take(/^(?:open|launch|start|show|打开|打開|启动|啟動)\s*(?:the |my |我的)?(.{1,40}?)(?:\s+app|应用|應用)?$/iu.exec(s)?.[1]);
+    for (const m of s.matchAll(/[“"「『]([^“”"「」『』]{1,40})[”"」』]/gu)) take(m[1]);
+    for (const m of s.matchAll(/([^,.;:!?，。；：！？]{1,60}?)(?:\s+app\b|应用|應用)/giu)) {
+      if (HAN.test(m[1])) { const all = [...m[1]]; for (let n = 1; n <= Math.min(12, all.length); n++) take(all.slice(-n).join('')); }
+      else { const all = m[1].trim().split(/\s+/); for (let n = 1; n <= Math.min(5, all.length); n++) take(all.slice(-n).join(' ')); }
+    }
+  }
+  return ids;
+}
+
+/** The steps that apps offer for one part: [{ of, go }]. app: only this one. named: the ids from namedApps. words: these are the
+ *  person's own words, and not a sentence that was put together from what a model chose. onDisplay: the id of the one that is open. */
+export async function byApp(part, ctx, { may, app = null, named: ids = new Set(), words: own = true, onDisplay = '' }) {
+  const { runner } = glassApps(ctx), all = usable(ctx, may), isNamedApp = (a) => ids.has(a.id) || a.id === onDisplay;
+  let asked = app ? [{ app, text: part, named: isNamedApp(app) }] : [];
   if (!app) {
-    const named = namedIn(part, all);
+    const named = own ? namedIn(part, all.filter((a) => ids.has(a.id))) : null;
     if (named) asked = [{ app: named.app, text: named.rest, named: true }, { app: named.app, text: plain(part), named: true }];
-    asked.push(...all.filter((a) => mayHear(a) || a.id === onDisplay).map((a) => ({ app: a, text: plain(part), named: a.id === onDisplay })));
+    asked.push(...all.filter((a) => mayHear(a, { named: isNamedApp(a) })).map((a) => ({ app: a, text: plain(part), named: isNamedApp(a) })));
   }
   const out = [], seen = new Set();
   for (const x of asked) {
@@ -62,11 +82,10 @@ function step(app, { words, found }, ctx, runner, named) {
 }
 const looked = (ctx, app) => { const { store } = glassApps(ctx); return store.allowed(app.id).looked || store.stays(app.id) || store.knowsWork(app.id); };
 /** The phrases of the apps for the menu. For a cloud model without the tick: none. One that heard anything of Work IQ is never named to one. */
-export function deeds(ctx, may, text) {
+export function deeds(ctx, may, ids) {
   const { store } = glassApps(ctx), away = !near(ctx.cfg) || ctx.cfg?.builder?.questionsHere === false;
   if (!mayTellApps(ctx.cfg, ctx.folder)) return [];
   const all = usable(ctx, may).filter((a) => !(away && (store.stays(a.id) || store.knowsWork(a.id))));
-  const low = plain(text).toLowerCase();
-  return all.flatMap((a) => { const named = [a.name, a.zh?.name].some((n) => n && low.includes(n.toLowerCase())); return hearsOf(a, { named }).map((l) => ({ of: ofApp(a), app: a, named, say: l.say, lang: l.lang, looks: l.ask })); });
+  return all.flatMap((a) => { const named = ids.has(a.id); return hearsOf(a, { named }).map((l) => ({ of: ofApp(a), app: a, named, say: l.say, lang: l.lang, looks: l.ask })); });
 }
 export { ofApp };

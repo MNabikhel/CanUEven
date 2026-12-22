@@ -99,7 +99,6 @@ take no pictures.
 | `await g.ask(text)` | asks the AI model on the computer; answers plain text. Takes seconds: show "One moment..." first. The model knows nothing about the app: put everything it needs into `text`, and say how short the answer must be. For JSON: ask for JSON only, and use `try` around `JSON.parse`. |
 | `await g.listen(hint)` | one spoken answer as text, `''` if nothing was said or the wearer skipped it. `hint` is shown large while listening, up to four lines: what to say, and an example (`'A name, like: Anna'`). When `''` comes back, say so: "I did not hear anything. Tap to try again." The microphone needs the wearer's own tap: call it from `tap`, once for each tap, never in a loop. Called from elsewhere, the glasses ask for a tap first. Numbers may come as words or as digits ("five", "5"): understand both. |
 | `await g.use(connector, tool, args)` | asks a connector for something (a calendar, a to-do list). `args` is always an object: `{ id: 't1' }`. Only the connectors and tools named in `uses`. Answers the tool's data: an object or list when it sends one, otherwise text. |
-| `await g.has(connector)` | `true` when that connector of `uses` is there. It asks the wearer nothing: offer what needs it only then. |
 | `g.save(key, value)` | keeps a value (anything JSON can hold, and a `Date`) on the computer, for this app only |
 | `g.load(key, otherwise)` | the value kept before; `otherwise` (or `null`) when there is none |
 | `g.now()` | the time now, a `Date`. `g.now() - start` gives milliseconds. |
@@ -150,7 +149,7 @@ There is **no** `window`, `document`, `fetch`, `XMLHttpRequest`, `localStorage`,
 | memory | 16 MB |
 | `g.save` | 64 KB in all, 100 keys |
 | `g.ask` | 3 at a time, answered one after the other, 4,000 characters, 30 in ten minutes |
-| `g.use`, `g.has` | 4 at a time, 120 in ten minutes, each |
+| `g.use` | 4 at a time, 120 in ten minutes |
 | `g.listen` | one at a time, 30 seconds each |
 | `g.remind` | 10 waiting, at most 30 days ahead, 120 characters. A new one within a minute of another takes its place. |
 | `g.home` | one line for each app, 40 letters, 300 changes while it is open. Forgotten when CanUEven stops. |
@@ -220,7 +219,7 @@ For the rest of CanUEven (`glassapps/hears.mjs` and `runner.mjs`):
 
 | Call | Answers |
 | --- | --- |
-| `mayHear(app, { named })` | may this app (from `store.list()`) take part? The only place where that is decided. `named`: the person named it in the sentence, or it is on the display; then any app may (also in `hearsOf`, `whatFits` and `runner.say`) |
+| `mayHear(app, { named })` | may this app (from `store.list()`) take part? The only place where that is decided. `named`: the person named it in the sentence, or it is on the display; then any app may (also in `hearsOf`, `whatFits` and `runner.say`). It comes from the sentence as the person said it and never from what a model wrote or chose |
 | `hearsOf(app)` | `[{ say, ask, lang, gaps }]` of an app, `[]` when it may not hear. `gaps`: `['text', 'name']` |
 | `whatFits(text, app, { script })` | `{ words, found }` or `null`: the first of its lines that the sentence fits. Async |
 | `sentenceOf(line, values)` | a sentence for one of these lines with its gaps filled (`{ text, name, number }`), or `''` when a gap is missing. For whoever picks a line without a sentence that fits: ask `whatFits` with it, so that an app only ever gets sentences it listens for |

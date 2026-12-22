@@ -8,12 +8,13 @@ import { ways } from './split.mjs';
 import { plain, fits } from './phrases.mjs';
 import { mayUse, near } from './allowed.mjs';
 import { byRule, deeds as ownDeeds } from './own.mjs';
-import { byApp, usable, isNamed, deeds as appDeeds } from './apps.mjs';
+import { byApp, usable, isNamed, namedApps, deeds as appDeeds } from './apps.mjs';
 import { byService, everywhere, deeds as serviceDeeds } from './services.mjs';
 import { ownThings } from './things.mjs';
 import { likely, choose } from './pick.mjs';
 import { carryOut, within, LOOK_MS } from './run.mjs';
 import { words } from './say.mjs';
+import { glassApps } from '../features/glassapps.mjs';
 
 const UNDO_MS = 10 * 60000, AGAIN_MS = 2 * 60000;
 const EVERYWHERE = { en: ['what do (I|we) have (about|on) {text}', 'what do (I|we) know about {text}', '(find|search|look for) {text} everywhere', '(find|look up) everything (about|on) {text}', '(look|search) everywhere for {text}', 'where did I (write|note|put) [something] about {text}'],
@@ -22,10 +23,13 @@ const THEM = /\b(?:her|him|them|it|that|this one)\b|[她他它]们?/iu;
 const done = new Map();                    // id -> { undos, until, undone }
 let last = null;                           // the order before, until the page says that its result was seen: { text, until, result, seen }
 
-const at = (ctx) => (ctx.about?.kind === 'app' ? String(ctx.about.app ?? '') : '');
+/** The app on the display. The page says so; it counts only when that app really is open here. */
+const at = (ctx) => { const id = ctx.about?.kind === 'app' ? String(ctx.about.app ?? '') : ''; return id && glassApps(ctx).runner.openNow().some((o) => o.app === id) ? id : ''; };
+/** Which apps the person named, from their own sentence and nothing else. */
+const namedBy = (text, ctx, may) => namedApps([text, ...ways(text).flat()], usable(ctx, may));
 /** Every way to do one part, the surest first. before: what the part before it was about. */
 async function waysOf(part, ctx, may, before = {}, how = {}) {
-  const c = { ...ctx, text: part }, opts = { may, onDisplay: at(ctx) };
+  const c = { ...ctx, text: part }, opts = { may, named: how.named, words: how.words, onDisplay: at(ctx) };
   const named = before.app ? await byApp(part, c, { ...opts, app: before.app }) : [];
   const own = named.length ? null : await byRule(part, c, may, how);
   if (own?.opens) return [own];
@@ -33,7 +37,7 @@ async function waysOf(part, ctx, may, before = {}, how = {}) {
   // "add milk to my to-do list" is for the connected one; an app that listens for the whole sentence comes before a guess of ours
   const all = [...app.filter((a) => a.named), ...(service ? [service] : []), ...(own ? [own] : []), ...app.filter((a) => !a.named)];
   if (all.length) return all;
-  if (before.about && THEM.test(part)) return waysOf(part.replace(THEM, before.about), ctx, may, { app: before.app });
+  if (before.about && THEM.test(part)) return waysOf(part.replace(THEM, before.about), ctx, may, { app: before.app }, how);
   return before.app && FOR_IT.test(plain(part)) ? [cannotYet(before.app, plain(part), ctx)] : [];
 }
 /** "Open Water and add one", and Water has no line for it: it opens, and says how it can learn it. */
@@ -41,10 +45,10 @@ const FOR_IT = /^(?:add|log|count|note|mark|set|put|start|reset|take|write)\b|^(
 const cannotYet = (app, part, ctx) => ({ of: { id: `app:${app.id}`, kind: 'app', name: app.name, zh: app.zh?.name ?? '' }, go: async () => ({ reply: words(ctx).cannotYet(part, (ctx.zh && app.zh?.name) || app.name) }) });
 const aboutOf = (way) => way?.about ?? '';
 /** The parts of a sentence, each with the ways to do it; null when one of them is no order. */
-async function together(parts, ctx, may, how) {
+async function together(parts, ctx, may, named, how = {}) {
   const steps = []; let before = {};
   for (const part of parts) {
-    const got = await waysOf(part, ctx, may, before, how);
+    const got = await waysOf(part, ctx, may, before, { ...how, named });
     if (!got.length) return null;
     steps.push({ part: plain(part), ways: got });
     const opened = got[0].opens && got[0].of.id.startsWith('app:') ? usable(ctx, may).find((a) => `app:${a.id}` === got[0].of.id) : null;
@@ -71,8 +75,8 @@ export async function planEarly(text, ctx) {
   if (last && last.text === text && !last.seen && last.until > Date.now()) return { again: last.result };
   const all = ways(text);
   if (!all.length) return null;
-  const may = mayUse(ctx.folder);
-  for (const parts of all) { const steps = await together(parts, ctx, may); if (steps) return { text, steps }; }
+  const may = mayUse(ctx.folder), named = namedBy(text, ctx, may);
+  for (const parts of all) { const steps = await together(parts, ctx, may, named); if (steps) return { text, steps }; }
   return null;
 }
 /** Looks through everything for the same words, a few places at a time: a step for each place that has something. */
@@ -97,18 +101,22 @@ export async function planLate(text, ctx) {
     if (found.length) return { text, steps: Object.assign(found, { wording: true }) };
     return /everywhere|到处|到處|所有|全部/iu.test(text) ? { text, nothing: about } : null;     // nothing of the person's own: a question like any other
   }
-  const one = await together([text], ctx, may, { whole: true });
+  const named = namedBy(text, ctx, may), one = await together([text], ctx, may, named, { whole: true });
   if (one) return { text, steps: one };
-  const menu = await likely(text, [...ownDeeds().filter((d) => may(d.of.id)), ...appDeeds(ctx, may, text), ...serviceDeeds(ctx, may)]);
+  const menu = await likely(text, [...ownDeeds().filter((d) => may(d.of.id)), ...appDeeds(ctx, may, named), ...serviceDeeds(ctx, may)]);
   if (!menu.length) return null;
   ctx.asks?.();                                                            // for measuring: the model is asked now
   let picked;
   try { picked = await choose(text, menu, ctx); } catch (e) { if (ctx.cancel?.aborted) throw e; return null; }
   const steps = [];
   for (const p of picked) {
-    const got = p.deed.app ? await byApp(p.sentence, { ...ctx, text: p.sentence }, { may, app: p.deed.app }) : await waysOf(p.sentence, ctx, may);
-    if (!got.length) return { text, unclear: true };
-    steps.push({ part: p.sentence, ways: got });
+    const c = { ...ctx, text: p.sentence }, how = { may, named, words: false, onDisplay: at(ctx) };
+    let got = p.deed.app ? await byApp(p.sentence, c, { ...how, app: p.deed.app }) : await waysOf(p.sentence, ctx, may, {}, how);
+    // the model's choice is no naming: when another app would take this change too, the person says which
+    if (p.deed.app && got.length && !got[0].named && !p.deed.looks) got = [...got, ...(await byApp(p.sentence, c, how)).filter((w) => w.app.id !== p.deed.app.id)];
+    const step = { part: p.sentence, ways: got };
+    if (!got.length || (got.every((w) => w.app) && !await tryApps(step))) return { text, unclear: true };
+    steps.push(step);
   }
   return steps.length ? { text, steps } : null;
 }

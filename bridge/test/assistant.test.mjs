@@ -102,3 +102,42 @@ test('an older app that hears nothing opens and says how it can learn it', async
   assert.notEqual((await say('Open Tea Log and tell me a joke'))?.by, 'assistant');
   store.remove(id);
 });
+
+// ---- who named the app: only the person ------------------------------------------------------------------
+const NOTES = (name, line) => store.save('', { name, stays: false, hears: { en: [line] } }, `app({ start(g) { g.show('x'); }, said(g, words, found) { g.save('n', words); g.show('noted ' + words); } });`);
+test('an app the model picked is not one the person named: "Tea" is not in "team", and its words stay unsaid', async () => {
+  const tea = NOTES('Tea', 'rinse {text}');
+  for (const text of ['my team should rinse the steamer today', 'my tea should rinse the steamer today']) {
+    model = () => 'USE 1\ntext: the steamer'; const r = await say(text); model = () => 'NONE';
+    assert.deepEqual(store.kept(tea), {}, text); assert.ok(!r || !/noted/.test(r.reply), text);
+    assert.ok(asked.every((q) => !q.want.includes('rinse {')), `${text}: the app was on the menu`);
+  }
+  store.remove(tea);
+});
+test('a sentence the model put together names no app', async () => {
+  const water = NOTES('Water', 'give me {number} minutes for {text}'), text = 'I am in the garden, water break, I want ten minutes';
+  model = (q) => { const n = q.want.split('\n').findIndex((l) => /minutes for/.test(l)) + 1; return `USE ${n || 1}\nnumber: 10\ntext: break in water`; };
+  const r = await say(text); model = () => 'NONE';
+  assert.deepEqual(store.kept(water), {}); assert.ok(!r || !/noted/.test(r.reply));
+  store.remove(water);
+});
+test('an app with an ordinary word as its name is named only when the sentence speaks of it as an app', async () => {
+  const today = NOTES('Today', 'finish {text}'), water = NOTES('Water', 'add {text}');
+  for (const text of ['I must finish the letter today', 'I need to add salt, water and oil', 'finish my water today']) {
+    model = () => 'USE 1\ntext: the letter'; await say(text); model = () => 'NONE';
+    assert.deepEqual([store.kept(today), store.kept(water)], [{}, {}], text);
+  }
+  assert.match((await say('in Today, finish the letter')).reply, /noted finish the letter/); assert.match((await say('add one glass to my Water app')).reply, /noted add one glass/);
+  store.remove(today); store.remove(water);
+});
+test('a model\'s pick between two apps that would both take a change does not skip "which one?"', async () => {
+  const ids = ['One', 'Two'].map((name) => store.save('', { name, stays: false, recipe: 'daily', hears: { en: ['I fed {text}'] } }, `app({ start(g) { g.show('x'); }, said(g, words) { g.save('n', words); g.show('noted'); } });`));
+  model = () => 'USE 1\ntext: the cat'; const r = await say('please jot down for my log that the cat was fed'); model = () => 'NONE';
+  assert.ok(asked.length); assert.match(r.reply, /Which one/); for (const id of ids) { assert.deepEqual(store.kept(id), {}); store.remove(id); }
+});
+test('the app on the display counts as named, but only when it really is open here', async () => {
+  const log = NOTES('Log', 'jot {text}'), about = { kind: 'app', app: log };
+  await say('jot red', { about }); assert.deepEqual(store.kept(log), {});
+  const { view } = await runner.open(log, { ctx: ctxOf('x') });
+  assert.match((await say('jot red', { about })).reply, /noted jot red/); runner.close?.(view.id); store.remove(log);
+});

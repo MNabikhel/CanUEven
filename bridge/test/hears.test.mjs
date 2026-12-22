@@ -37,6 +37,22 @@ test('a sentence fits a line as a whole, with polite words, an end mark and trad
   ]) { const f = await whatFits(said, a, { script: same }); assert.ok(f, said); const { say, ...found } = f.found; assert.ok(say); assert.deepEqual(found, { ask: false, ...want }, said); assert.doesNotMatch(f.words, /[.?。？!]$/); }
   for (const no of ['I just watered the plants?', 'I took the wrong train, what now', 'I took the train. What now', 'I just moved to Berlin', 'Why I watered the plants', 'point for', '我刚浇了花吗', '我浇了花没有', 'I did many push-ups', 'I watered', '', 'I watered ' + 'x '.repeat(90)]) assert.equal(await whatFits(no, a), null, no);
 });
+test('a sentence as speech really writes it: fillers, "I\'ve", a left-out "I", marks, digits and words', async () => {
+  const a = app({ en: ['I [just] (watered|fed|took|gave|saw) {text}', 'I promised {text}', { say: 'when did I last {text}', ask: true }, 'one point for {name}', 'I called {name}'], zh: ['我[刚](浇|喂)了{text}', { say: '我上次{text}是什么时候', ask: true }, '{name}得一分', '开始做{text}'] });
+  for (const [said, words] of [
+    ["I've just watered the plants", 'I just watered the plants'], ['I’ve already fed the cat.', 'I fed the cat'], ['I have fed the cat', 'I fed the cat'], ["I've taken my pill", 'I took my pill'], ['I have just given the dog a bath', 'I just gave the dog a bath'],
+    ['just watered the plants', 'I just watered the plants'], ['Just fed the cat!', 'I just fed the cat'], ['Yeah, I watered the plants', 'I watered the plants'], ['So... I watered the plants', 'I watered the plants'], ['Alright I watered the plants', 'I watered the plants'],
+    ['I, um, just watered, uh, the plants', 'I just watered the plants'], ['"I watered the plants."', 'I watered the plants'], ['- I watered the plants,', 'I watered the plants'], ['I watered the plants, by the way', 'I watered the plants'], ['I watered the plants, okay.', 'I watered the plants'],
+    ['I just promised Anna to call', 'I promised Anna to call'], ['I called Dr. Smith just now', 'I called Dr Smith'], ["When'd I last water the plants?", 'when did I last water the plants'], ['Can you tell me when did I last water the plants', 'when did I last water the plants'],
+    ['1 point for Anna', '1 point for Anna'], ['One point for player 2', 'One point for player 2'], ['安娜得1分', '安娜得1分'],
+    ['嗯我刚浇了花', '我刚浇了花'], ['那个我刚浇了花', '我刚浇了花'], ['好的，我刚浇了花啦', '我刚浇了花'], ['刚浇了花', '我刚浇了花'], ['刚刚浇了花', '我浇了花'], ['我已经浇了花', '我浇了花'], ['我刚才喂了猫。谢谢你', '我刚喂了猫'], ['請問我上次浇花是什么时候呢？', '我上次浇花是什么时候'], ['现在开始做报告', '开始做报告'],
+  ]) assert.equal((await whatFits(said, a, { script: same }))?.words, words, said);
+});
+test('a sentence told to get an answer is not for an app, unless the app is asked', async () => {
+  const a = app({ en: ['I (took|fed|washed|promised) {text}', { say: 'when did I last {text}', ask: true }], zh: ['我(吃|换|浇)了{text}', '我答应了{text}'] });
+  for (const no of ['I took the wrong train', 'I took the pill what should I do', 'I took the pill and feel sick', 'I took the pill but it hurts', 'I washed my phone help', 'I fed the dog chocolate is that dangerous', 'I took two pills by mistake', 'I took a photo can you look at it', '我吃了很多怎么办', '我吃了药还是不舒服', '我换了灯泡但是还不亮', '我換了手機怎麼傳照片', '我吃了太多']) assert.equal(await whatFits(no, a), null, no);
+  for (const yes of ['I took the pain killers', 'I promised Anna to show her how to cook', 'I fed the cat and the dog', 'When did I last do what I should do?', '我吃了止痛药', '我浇了很多花', '我答应了安娜教她怎么做饭']) assert.ok(await whatFits(yes, a), yes);
+});
 test('marks in a line are only marks, and an odd sentence takes no time', async () => {
   const a = app({ en: ['a* ate {text}', '[very] [very] [very] [very] (big|big big) thing {text}'] });
   assert.equal(await whatFits('aaa ate bread', a), null); assert.ok(await whatFits('a* ate bread', a));
@@ -76,6 +92,10 @@ test('an app whose code a model wrote is not asked, whatever its file says', asy
   assert.ok(store.get(id).hears); assert.equal(mayHear(store.get(id)), false); assert.deepEqual(hearsOf(store.get(id)), []);
   assert.equal(await whatFits('I ate bread', store.get(id)), null);
   assert.equal(await runner.say(id, 'I ate bread', { ask: false, text: 'bread' }, { ctx }), null);
+  // the assistant may, when the person named the app; this feature never says so
+  const f = await whatFits('I ate bread', store.get(id), { named: true }); assert.equal(f.found.text, 'bread'); assert.ok(await runner.say(id, f.words, f.found, { ctx, named: true }));
+  for (const odd of ['yes', 1, {}]) assert.equal(mayHear(store.get(id), { named: odd }), false);
+  assert.doesNotMatch(fs.readFileSync(new URL('../features/hears.mjs', import.meta.url), 'utf8'), /\bnamed\b/);
   assert.equal(mayHear({ recipe: true }), false); assert.equal(mayHear({ included: true, broken: true }), false);
   const { about } = readReply('NAME: Eats\nABOUT: x\nUSES: none\nHEARS: I ate {text}\nRECIPE: daily\n```js\napp({ start(g) { g.show("x"); }, said() {} });\n```');
   assert.equal('hears' in about || 'recipe' in about, false);
