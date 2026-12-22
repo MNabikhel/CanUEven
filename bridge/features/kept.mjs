@@ -307,17 +307,17 @@ const SAY = {
     forget: '(Only a tap on the glasses forgets it. On this computer, use My things.)', forgetHead: 'Forget this?', more: (n) => `(and ${n} more, under My things)`,
   },
   zh: {
-    off: '没有记下：这个功能还没有打开。\n\n请在电脑上打开 CanUEven，进入 My things，勾选“Keep what I ask it to keep”。',
+    off: '没有记下：这个功能还没有打开。\n\n请在电脑上打开 CanUEven，进入“我的内容”，在“记事”那里打开。',
     noAnswer: '还没有可以保存的回答。先问一个问题，再说“记住这个”。',
     notAnswer: '这个不能保存，只能保存 AI 的回答。\n\n想用自己的话记下什么，可以说“记住……”。',
     workIq: '没有保存：Work IQ 已打开，回答里可能有公司信息。你仍然可以用自己的话说“记住……”。',
     long: `太长了，最多可以记 ${LONGEST} 个字。`,
     none: '没有记过这件事。\n\n想记下什么，可以说“记住……”。', empty: '还没有记下任何东西。\n\n想记下什么，可以说“记住……”。',
     noneThen: { today: '今天没有记下什么。', yesterday: '昨天没有记下什么。' },
-    hidden: '记下的内容只在加密连接上显示，现在的连接没有加密。请在电脑上的 CanUEven 里打开 Home，扫描“From anywhere”的二维码。',
+    hidden: '记下的内容只在加密连接上显示，现在的连接没有加密。请在电脑上的 CanUEven 里打开“主页”，扫描“在任何地方”的二维码。',
     already: '这个已经记下了。', late: '没有记下：时间太久了，请再说一次。', offNow: '没有记下：电脑上已经关掉了这个功能。',
-    offer: (t) => `要记下这个吗？\n“${t}”\n（在眼镜上轻点才会记下。在这台电脑上，请用 My things。）`,
-    forget: '（在眼镜上轻点才会删除。在这台电脑上，请用 My things。）', forgetHead: '要忘掉这个吗？', more: (n) => `（还有 ${n} 条，在 My things 里）`,
+    offer: (t) => `要记下这个吗？\n“${t}”\n（在眼镜上轻点才会记下。在这台电脑上，请用“我的内容”。）`,
+    forget: '（在眼镜上轻点才会删除。在这台电脑上，请用“我的内容”。）', forgetHead: '要忘掉这个吗？', more: (n) => `（还有 ${n} 条，在“我的内容”里）`,
   },
 };
 const wordsFor = (ctx) => (ctx.zh ? SAY.zh : SAY.en);
@@ -346,8 +346,8 @@ export default {
   claims(text, ctx) { const what = keptRequest(text)?.do; return what === 'all' ? this.ready(ctx) : what === 'forgetLast' && Boolean(fresh(last)); },
   /** For "what do you hold?": how much, never what. */
   held(ctx) {
-    let n; try { n = readKept(ctx.folder).items.length; } catch { return { en: 'On disk: what you asked it to keep. The file is damaged: see My things.', zh: '磁盘上：你让它记住的东西。文件已损坏，请看 My things。' }; }
-    return n ? { en: `On disk: ${n} ${n === 1 ? 'thing' : 'things'} you asked it to keep. Delete under My things.`, zh: `磁盘上：你让它记住的 ${n} 条。在 My things 里删除。`, few: { en: `${n} ${n === 1 ? 'note' : 'notes'}`, zh: `${n} 条笔记`, at: 'My things' } } : null;
+    let n; try { n = readKept(ctx.folder).items.length; } catch { return { en: 'On disk: what you asked it to keep. The file is damaged: see My things.', zh: '磁盘上：你让它记住的东西。文件已损坏，请看“我的内容”。' }; }
+    return n ? { en: `On disk: ${n} ${n === 1 ? 'thing' : 'things'} you asked it to keep. Delete under My things.`, zh: `磁盘上：你让它记住的 ${n} 条。在“我的内容”里删除。`, few: { en: `${n} ${n === 1 ? 'note' : 'notes'}`, zh: `${n} 条笔记`, at: 'My things' } } : null;
   },
   /** Another feature took the question: "forget that" no longer means the thing shown before it. */
   passed() { last = null; passOn = ''; },
@@ -437,7 +437,7 @@ export default {
       offers.delete(id);
       const was = fresh(undo.get(id));                                    // only what was kept just now, not any id
       undo.delete(id);
-      if (!was && readKept(ctx.folder).items.some((i) => i.id === id)) return { ok: false, en: 'It is still kept: that was too long ago. Say "forget that", or delete it under My things.', zh: ctx.script('还留着：时间太久了。请说“忘掉这个”，或在 My things 里删除。') };
+      if (!was && readKept(ctx.folder).items.some((i) => i.id === id)) return { ok: false, en: 'It is still kept: that was too long ago. Say "forget that", or delete it under My things.', zh: ctx.script('还留着：时间太久了。请说“忘掉这个”，或在“我的内容”里删除。') };
       if (was) change(ctx.folder, (kept) => { if (kept.items.some((i) => i.id === id)) kept.items = [...kept.items.filter((i) => i.id !== id), ...was.again]; });
       return { ok: true };
     },

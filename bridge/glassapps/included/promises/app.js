@@ -11,7 +11,7 @@ const WORDS = {
     title: '承诺', hello: ['你答应了要做什么？', '', '“周五前把预算发给小李”', '“明天给学校打电话”'], keysHello: '轻点：说话', hint: '要做什么？什么时候之前？比如：\n“周五前把预算发给小李”', deaf: '什么也没听到。轻点再试一次。', keysDeaf: '轻点：再说一次   滑动：返回', noAdd: '没有添加任何内容。', make: '记一个承诺',
     keysNew: '轻点：说话   滑动：看承诺', keysItem: '轻点：打开   滑动：移动', noDay: '没有日期', by: '期限：{d}', today: '今天', tomorrow: '明天', inDays: '{d}，还有{n}天', late: '{d}，晚了{n}天', yesterday: '昨天',
     check: '对吗？', keysCheck: '轻点：记下   滑动：换日期', kept: '记下了。', keysKept: '轻点：也放进待办清单   下滑：列表', keysOne: '轻点：完成   上滑：更改   下滑：返回', more: ['换日期', '放进待办清单', '删除'], keysMore: '轻点：选择   滑动：移动', leave: '不更改', gone: '已删除。', done: '做完了，说到做到！', keysDone: '轻点：列表   下滑：还没做完', sending: '请稍等……', sent: '已放进你的待办清单。', inList: '也在待办清单里', keysBack: '轻点：列表',
-    noList: '已记在这里。想同时放进待办清单，请在电脑上的 Connectors 里添加一个。', full: '已有40个承诺，请先完成一个。', remind: '今天：{t}', others: '，还有{n}件', week: ['周日', '周一', '周二', '周三', '周四', '周五', '周六'], months: [], stampKept: '已记下', stampDone: '做到了',
+    noList: '已记在这里。想同时放进待办清单，请在电脑上的“连接”里添加一个。', full: '已有40个承诺，请先完成一个。', remind: '今天：{t}', others: '，还有{n}件', week: ['周日', '周一', '周二', '周三', '周四', '周五', '周六'], months: [], stampKept: '已记下', stampDone: '做到了',
   },
 };
 let w, zh, items = [], at = 0, view = 'list', one = null, pick = 0, moving = '', message = '', busy = false;

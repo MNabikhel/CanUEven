@@ -17,12 +17,12 @@ const WORDS = {
   zh: {
     building: (cloud) => `正在制作应用。需要${cloud ? '一两分钟' : '几分钟'}，做好后眼镜会告诉你。`, changing: (n) => `正在修改“${n}”。改好后眼镜会告诉你。`,
     going: '谢谢，现在开始制作。', what: (n) => `“${n}”要改什么？可以说：把${n}改成……`, undone: (n) => `“${n}”已恢复到上次修改之前。说“恢复修改”可以改回来。`, redone: (n) => `“${n}”又改回来了。`, copy: (n) => `正在为你另做一个“${n}”。原来的那个不变。`, stopped: '好的，不做了。',
-    here: '它是在 Work IQ 开着时制作或修改的，所以由这台电脑上的模型来改。', stays: (n) => `“${n}”是在 Work IQ 开着时制作或修改的，只能由这台电脑上的模型来改。请在 Apps 页面选择 LM Studio。`,
+    here: '它是在 Work IQ 开着时制作或修改的，所以由这台电脑上的模型来改。', stays: (n) => `“${n}”是在 Work IQ 开着时制作或修改的，只能由这台电脑上的模型来改。请在“应用”页面选择 LM Studio。`,
   },
   'zh-Hant': {
     building: (cloud) => `正在製作應用。需要${cloud ? '一兩分鐘' : '幾分鐘'}，做好後眼鏡會告訴你。`, changing: (n) => `正在修改「${n}」。改好後眼鏡會告訴你。`,
     going: '謝謝，現在開始製作。', what: (n) => `「${n}」要改什麼？可以說：把${n}改成……`, undone: (n) => `「${n}」已恢復到上次修改之前。說「恢復修改」可以改回來。`, redone: (n) => `「${n}」又改回來了。`, copy: (n) => `正在為你另做一個「${n}」。原來的那個不變。`, stopped: '好的，不做了。',
-    here: '它是在 Work IQ 開著時製作或修改的，所以由這台電腦上的模型來改。', stays: (n) => `「${n}」是在 Work IQ 開著時製作或修改的，只能由這台電腦上的模型來改。請在 Apps 頁面選擇 LM Studio。`,
+    here: '它是在 Work IQ 開著時製作或修改的，所以由這台電腦上的模型來改。', stays: (n) => `「${n}」是在 Work IQ 開著時製作或修改的，只能由這台電腦上的模型來改。請在「應用」頁面選擇 LM Studio。`,
   },
 };
 const languageOf = (text, ctx) => (!isChinese(String(text ?? '')) ? 'en' : ctx.cfg.chinese === 'traditional' ? 'zh-Hant' : 'zh');

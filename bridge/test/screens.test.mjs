@@ -15,6 +15,7 @@ import * as phone from '../glasses/phone.js';
 import { wordsIn, inPlace } from '../glasses/language.js';
 import { traditional } from '../glasses/traditional.js';
 import { convert, simplifiedTexts } from './make-traditional.mjs';
+import { sentencesIn } from './fixtures/said.mjs';
 import { ADVICE, builderView, makeBuilder, nameOf } from '../builder/model.mjs';
 import { checkShapes } from '../glassapps/picture.mjs';
 import { makeGlassStore } from '../glassapps/store.mjs';
@@ -55,7 +56,7 @@ test('everything on the screens Apps and What to say has its Chinese words', () 
 
 test('everything in the menu, on Home and on Try it has its Chinese words', () => {
   const t = wordsIn('zh', { ...screens.ZH, ...screens.HEARD }, screens.FORMS), menu = wordsIn('zh', { ...screens.ZH, ...screens.MENU }, screens.FORMS), js = read('panel.js'), setup = read('panel/setup.js');
-  const SAME = ['CanUEven', 'English', 'lmstudio.ai', 'hub.evenrealities.com', 'Work IQ', 'Even Hub', 'Scan QR', 'Away from this Wi-Fi', 'Click', 'Double Click'];   // names, and the words on somebody else's button
+  const SAME = ['CanUEven', 'English', 'lmstudio.ai', 'hub.evenrealities.com', 'Work IQ', 'Even Hub', 'Scan QR', 'Click', 'Double Click'];   // names, and the words on somebody else's button
   const has = (x, words = t) => chinese(words(x)) || Object.hasOwn(screens.ZH, x) || SAME.includes(x);
   const nav = panel.slice(panel.indexOf('<nav'), panel.indexOf('</nav>')); assert.deepEqual(seenIn(nav).filter((x) => !has(x, menu)), []);
   const seen = [...seenIn(screen('home')), ...seenIn(screen('try'))]; assert.ok(seen.length > 60, String(seen.length)); assert.deepEqual(seen.filter((x) => !has(x)), []);
@@ -70,6 +71,36 @@ test('everything in the menu, on Home and on Try it has its Chinese words', () =
   for (const [en, zh] of [...Object.entries(privacy), ...Object.entries(screens.FORMS)]) assert.deepEqual([...zh.matchAll(/\{\w+\}/g)].map(String).sort(), [...en.matchAll(/\{\w+\}/g)].map(String).sort(), en);
   // where questions go is put together from sentences, each with its Chinese words
   const { text, title } = privacyOf({ llm: { cloud: true, provider: 'OpenAI' }, stt: { at: 'here' }, services: { outside: ['Todoist'], told: false } }, 'Anthropic', wordsIn('zh', { ...screens.ZH, ...privacy })); assert.doesNotMatch(title + text, /[a-z]{3,} [a-z]{2,}/); assert.match(text, /OpenAI[^]*Todoist[^]*Anthropic/);
+});
+
+/** What of these a person would read in English on a Chinese screen. */
+const stillEnglish = (said) => { const t = wordsIn('zh', { ...screens.ZH, ...screens.HEARD }, screens.FORMS); return [...new Set(said)].filter((x) => !chinese(t(x)) && !NAMES_ONLY.includes(x)); };
+const NAMES_ONLY = ['OpenAI', 'Anthropic', 'ChatGPT (OpenAI)', 'Claude (Anthropic)', 'LM Studio', 'Work IQ', 'workiq', 'https://'];
+
+test('everything on Settings has its Chinese words, also what the computer answers there', () => {
+  const js = read('panel.js'), cut = (a, b) => { const i = js.indexOf(a), j = js.indexOf(b, i); assert.ok(i > 0 && j > i, a); return js.slice(i, j); };
+  const settings = screen('settings').replace(/<pre[\s\S]*?<\/pre>/, ''), said = [...seenIn(settings), ...sentencesIn(cut('/** LM Studio in Settings: one line', "let lmErrorFor = ''")), ...sentencesIn(cut('// ---- Settings ---', '// ---- the language ---'))];
+  assert.ok(said.length > 110, String(said.length));
+  assert.deepEqual(stillEnglish(said.filter((x) => !/^(?:A (?:key|token) is 7\.|A window of its own$)/.test(x))), []);
+  // the lines are put together from a name and how it is set
+  for (const x of ['Work IQ: off', 'Work IQ: on', 'Thinking: off', 'Thinking: on', 'Thinking: on, and shown', 'Away from this Wi-Fi: not set up', 'Away from this Wi-Fi: set up', 'A window of its own: off', 'A window of its own: on', 'The API key has characters that can\'t be used, or is too long.', 'A key is saved, ends in ...1234. Leave empty to keep it.',
+    'It could not be used on this computer: the download was refused (403 Forbidden), on 2026-12-17. Ticking the box and saving tries once more at the next start.']) assert.ok(chinese(wordsIn('zh', screens.ZH, screens.FORMS)(x)), x);
+  // what is refused: each sentence of the files that answer Settings
+  const refused = (file, from = /(?:new Error|\bfail)\(/g) => { const code = read(file); return [...code.matchAll(from)].flatMap((m) => sentencesIn(code.slice(m.index + m[0].length, code.indexOf('\n', m.index)))); };
+  const answers = [...refused('settings.mjs'), ...refused('update.mjs')].filter((x) => !/^(?:UPDATE_TEST_SOURCE|7 has characters|TimeoutError)/.test(x)); assert.ok(answers.length > 40, String(answers.length));
+  assert.deepEqual(stillEnglish(answers), []);
+  assert.equal(wordsIn('zh', screens.ZH, screens.FORMS)('A sentence nobody knows.'), 'A sentence nobody knows.', 'in English rather than not at all');
+});
+
+test('the safety notices on Settings say everything they said, in both languages', () => {
+  const t = wordsIn('zh', screens.ZH, screens.FORMS), html = screen('settings'), js = read('panel.js');
+  const warning = new Function('speechGoes', `const health = null; ${/const cloudWarning = [\s\S]*?\];/.exec(js)[0]} return cloudWarning('OpenAI')`)(() => 'Speech is always turned into text on this computer: no audio is sent.');
+  const work = seenIn(html.slice(html.indexOf('id="workiq-warn"'), html.indexOf('id="workiq-via-label"'))), better = seenIn(html.slice(html.indexOf('id="better-hearing"'), html.indexOf('id="after-pause"')));
+  const facts = [
+    [warning, [/go to OpenAI over the internet/, /charges your account for each one/, /papers never do/, /calendar and to-dos do not, unless you allow it/, /company or confidential information/, /no audio is sent/], [/通过互联网发送给 OpenAI/, /从你的账户收费/, /文件绝不会发送/, /日历和待办也不会，除非/, /公司信息或机密信息/, /不会发送声音/]],
+    [work, [/can hold company information/, /your company allows it/, /only over an encrypted connection/, /through the Even app/, /bills Work IQ use to your company, in Copilot Credits/, /log files on this computer keep the questions/, /My company allows this/], [/可能有公司信息/, /确认公司允许/, /只通过加密连接/, /经过 Even 应用/, /向你的公司收取 Work IQ 的费用，以 Copilot Credits 计/, /日志文件会保留问题/, /我的公司允许/]],
+    [better, [/sound goes to this computer as you speak/, /243 MB/, /for reference and learning purposes only/, /read it before using it for work/, /FunAudioLLM \(Alibaba Group\)/], [/边说边传到这台电脑/, /243 MB/, /仅供参考和学习/, /用于工作前请先阅读/, /FunAudioLLM（阿里巴巴集团）/]]];
+  for (const [said, en, zh] of facts) { for (const f of en) assert.match(said.join('\n'), f); for (const f of zh) assert.match(said.map((x) => t(x)).join('\n'), f); }
 });
 
 test('everything the phone page says itself has its Chinese words', () => {
@@ -195,7 +226,7 @@ test('Home offers an app to build and a choice of where answers come from, in pl
   assert.match(home, /What app do you want on your glasses\?/); assert.match(home, /data-go="connectors">Connect your calendar or to-do list/);
   assert.match(home, /Free and private/); assert.match(home, /https:\/\/lmstudio\.ai\//); assert.match(home, /id="use-cloud"/);
   assert.match(read('glasses/privacy.js'), /App wishes go to \{c\}\./); assert.match(js, /privacyOf\(h, pc\?\.wishesTo/);
-  assert.match(screen('settings'), /The model that builds apps/);
+  assert.match(screen('settings'), /Choose the model that builds apps/);
   // a company's model builds although none answers questions yet: the wish can be written on Home
   assert.match(js, /drawHomeApps\(Boolean\(h\?\.ok \|\| \(h && pc\?\.wishesTo\)\)\)/);
   const said = /t\('(What you wrote here before[^']+)'\)/.exec(js)?.[1]; assert.ok(said); assert.ok(chinese(inWords('zh')(said)));
@@ -223,7 +254,7 @@ test('a key on Home: whose it is, a yes for that company only, one request, and 
   const sent = []; let answer = async () => ({ provider: 'openai' });
   const h = homeChoice({ post: (...x) => { sent.push(structuredClone(x)); return answer(); } }), { page, els } = h, t = wordsIn('zh', screens.ZH, screens.FORMS), key = () => page.$('home-key').value, said = () => page.$('home-key-note').textContent;
   h.type('sk-ant-made-up'); assert.equal(els['home-key-part'].hidden, false); assert.equal(els['home-key-use'].textContent, 'Use Claude'); assert.equal(els['home-key-ok-text'].textContent, 'I understand. Send questions to Anthropic.');
-  assert.match(els['home-key-warn'].textContent, /go to Anthropic over the internet, and Anthropic charges[^]*papers never do[^]*confidential[^]*no audio is sent/); assert.match(read('panel.js'), /\$\('cloud-warn-text'\)\.textContent = cloudWarning\(service\.company\)/, 'the same warning in Settings');
+  assert.match(els['home-key-warn'].textContent, /go to Anthropic over the internet, and Anthropic charges[^]*papers never do[^]*confidential[^]*no audio is sent/); assert.match(read('panel.js'), /\$\('cloud-warn-text'\)\.replaceChildren\(\.\.\.cloudWarning\(service\.company\)/, 'the same warning in Settings');
   assert.equal(els['home-key-use'].disabled, true, 'not without the tick'); await els['home-key-use'].onclick(); assert.equal(sent.length, 0);
   h.tick(); assert.equal(els['home-key-use'].disabled, false);
   h.type('sk-made-up'); assert.equal(els['home-key-ok'].checked, false, 'another key: another yes'); assert.equal(els['home-key-use'].disabled, true); assert.equal(els['home-key-use'].textContent, 'Use ChatGPT'); assert.match(els['home-key-warn'].textContent, /go to OpenAI/);

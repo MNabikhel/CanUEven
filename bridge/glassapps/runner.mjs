@@ -43,8 +43,8 @@ const WORDS = {
     addTodo: '“{app}”：把这一项放进你的待办清单（{where}）吗？', tick: '“{app}”：在你的待办清单（{where}）里把这一项勾掉吗？', due: '期限：{day}', only: '你连接的服务', reads: '以后它都可以查看，并把看到的内容保存在这台电脑上。', changes: '每次改动之前都会先问你。', stopped: '刚才停止了收听，什么也没听到。请继续，再说一次。',
     passes: '它在那里看到的内容可能会发送到 {others}，反过来也一样。', allow: '轻点：允许   点两下：不允许', change: '“{app}”想改动 {where} 里的内容：', removes: '“{app}”想删除 {where} 里的内容：', does: '轻点：执行   点两下：不要', rest: '轻点：继续看   点两下：不要',
     speak: '轻点：说话   点两下：跳过', hearing: '正在听……   轻点：说完   点两下：跳过', moment: '请稍等……', listens: '“{app}”想听你说话', typing: '请在下面的框里输入。', typingKeys: '点两下：跳过', said: '你没有同意。', sample: '示例', which: '“{app}”可以查看哪一个？', pick: '轻点：选择   滑动：移动',
-    notConnected: '“{app}”需要“{what}”，但还没有连接。请在电脑上的 CanUEven 里打开 Connectors。', cloud: '“{app}”看过你连接的内容，而现在用的 AI 是云服务。请先在电脑上的 CanUEven 里的 Connectors 允许。', stays: '“{app}”是在 Work IQ 开着时制作、修改或用过的，只能问这台电脑上的 AI，而现在用的 AI 不在这台电脑上。', noModel: 'AI 没有回答。', mic: '麦克风没有打开。',
-    sealed: '这个应用看过你连接的内容。这些内容只在加密连接下显示，而现在的连接没有加密。请在电脑上的 CanUEven 里打开 Home，扫描“From anywhere”的二维码。', sealedNote: '提醒的内容只在加密连接下显示。请使用 Home 里“From anywhere”的二维码。',
+    notConnected: '“{app}”需要“{what}”，但还没有连接。请在电脑上的 CanUEven 里打开“连接”。', cloud: '“{app}”看过你连接的内容，而现在用的 AI 是云服务。请先在电脑上的 CanUEven 的“连接”里允许。', stays: '“{app}”是在 Work IQ 开着时制作、修改或用过的，只能问这台电脑上的 AI，而现在用的 AI 不在这台电脑上。', noModel: 'AI 没有回答。', mic: '麦克风没有打开。',
+    sealed: '这个应用看过你连接的内容。这些内容只在加密连接下显示，而现在的连接没有加密。请在电脑上的 CanUEven 里打开“主页”，扫描“在任何地方”的二维码。', sealedNote: '提醒的内容只在加密连接下显示。请使用“主页”里“在任何地方”的二维码。',
   },
 };
 const fill = (s, values) => s.replace(/\{(\w+)\}/g, (_, k) => values[k] ?? '');

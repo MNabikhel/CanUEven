@@ -152,7 +152,7 @@ export async function heldLines(ctx, features = ctx.features ?? []) {
       ...(open ? ['手机和电脑之间的这个连接没有加密。'] : []),
       ...(cfg.workIq ? ['工作问题还会通过 Work IQ 在 Microsoft 365 里查找。'] : []),
       ...(cfg.logText ? ['问题和回答还会显示在电脑上 CanUEven 的窗口里（LOG_TEXT 已打开）。'] : []),
-      ...kept, ...(apps ? [`电脑上：Apps 里的 ${apps} 个应用，以及你要求时说的话。`] : []),
+      ...kept, ...(apps ? [`电脑上：“应用”里的 ${apps} 个应用，以及你要求时说的话。`] : []),
       ...(provider.cloud ? [] : ['LM Studio 有自己的日志文件，里面可能有问题，CanUEven 不会清除它们。']), '说“忘掉一切”，就会清除问题、计时和清单。'];
   }
   return [n ? `In memory: your last ${n === 1 ? 'question and its answer' : `${n} questions and the answers`}. Forgotten after ${span(cfg.forgetAfterMs)} without a question.` : 'In memory: no questions.',

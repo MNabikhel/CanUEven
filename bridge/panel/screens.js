@@ -1,36 +1,37 @@
-// The menu, Home and Try it in the language chosen in the menu. Their English words stand in panel.html, panel.js,
+// All screens but Apps and What to say in the language chosen in the menu. Their English words stand in panel.html, panel.js,
 // panel/setup.js and glasses/privacy.js, and are written again every few seconds; what is written is put in Chinese as
-// it comes. The Chinese words are here, those shared with Apps and What to say in words.js. screens.test.mjs sees that
+// it comes. The Chinese words are here, those of Settings, Connectors and My things in settings-words.js, and those shared
+// with Apps and What to say in words.js. screens.test.mjs sees that
 // none is missing.
 import { ZH as SHARED, FORMS as SHARED_FORMS } from './words.js';
+import { ZH as MORE, FORMS as MORE_FORMS } from './settings-words.js';
 import { ZH as PRIVACY } from '../glasses/privacy.js';
 import { wordsIn, inPlace, pageLanguage, keepLanguage } from '../glasses/language.js';
 
-/** The menu keeps the English name beside the Chinese one: that is what the guide and the glasses call the screen. */
-export const MENU = { Home: '主页 Home', 'What to say': '可以说什么 What to say', 'Try it': '试一试 Try it', Apps: '应用 Apps', 'My things': '我的内容 My things', Connectors: '连接 Connectors', Settings: '设置 Settings' };
+export const MENU = { Home: '主页', 'What to say': '可以说什么', 'Try it': '试一试', Apps: '应用', 'My things': '我的内容', Connectors: '连接', Settings: '设置' };
 export const ZH = {
-  ...SHARED, ...PRIVACY,
+  ...SHARED, ...PRIVACY, ...MORE, ...MENU,
   // the menu
   Menu: '菜单', 'Answers and your own apps for Even G2 glasses': 'Even G2 眼镜上的回答和你自己的应用', new: '有新内容', checking: '正在检查', ready: '已就绪', 'not ready': '还没有就绪',
   'Checking...': '正在检查……', 'Looking where your questions go.': '正在查看你的提问会发送到哪里。',
-  'Language of this screen': '这个页面的语言', 'My things, Connectors and Settings are still in English.': '“我的内容”“连接”和“设置”还是英文。',
+  'Language of this screen': '这个页面的语言',
   // Try it
   'Try it without the glasses': '不戴眼镜也能试', 'Type a question. The black box shows what the glasses would show.': '输入一个问题。黑框里显示的就是眼镜上会显示的内容。', 'What can I say?': '可以说什么？',
   'What the glasses show': '眼镜上显示的内容', 'The tool on the glasses': '眼镜上的工具', 'On the glasses you swipe and tap for this:': '在眼镜上，用滑动和轻点来操作：', 'Swipe up': '上滑', 'Swipe down': '下滑',
   'Type a question': '输入问题', Question: '问题', Ask: '提问', 'Type what you would say': '输入你想说的话', 'Say it': '说出去', 'The app is listening. Type what you would say, then press Say it.': '应用正在听。输入你想说的话，再按“说出去”。',
-  'Open Home': '打开 Home', 'Try talking, with virtual glasses': '用虚拟眼镜试着说话',
+  'Open Home': '打开“主页”', 'Try talking, with virtual glasses': '用虚拟眼镜试着说话',
   "Even's simulator opens in its own window and shows the glasses display. Press": 'Even 的模拟器会在单独的窗口里打开，显示眼镜的画面。按 ', Click: 'Click', ", ask out loud into this computer's microphone, and press": '，对着这台电脑的麦克风提问，再按一次 ', 'again.': '。',
   'Double Click': 'Double Click', 'is the double tap that closes an app on the glasses. In the simulator the display then says so, and one': ' 就是点两下，在眼镜上会关闭应用。模拟器会在画面上说明，再按一次 ', 'opens the app again.': ' 就重新打开应用。', 'Open the simulator': '打开模拟器',
-  'The question before it is still being answered. Press Ask when it is done.': '上一个问题还在回答。回答完再按“提问”。', 'That did not work. Home shows what is not ready.': '没有成功。Home 会显示哪里还没有就绪。', 'Wait a moment, then try again.': '请稍等，然后再试。',
+  'The question before it is still being answered. Press Ask when it is done.': '上一个问题还在回答。回答完再按“提问”。', 'That did not work. Home shows what is not ready.': '没有成功。“主页”会显示哪里还没有就绪。', 'Wait a moment, then try again.': '请稍等，然后再试。',
   'The simulator is not installed for this kind of computer.': '这种电脑没有安装模拟器。', 'The simulator is already open. Look for its window.': '模拟器已经打开，请找一下它的窗口。', 'The simulator is opening in its own window.': '模拟器正在单独的窗口里打开。',
   'LM Studio is starting its server on the computer. This can take a minute, and there is nothing to press.': 'LM Studio 正在电脑上启动服务器。可能要一分钟，不用按什么。', 'Runs on another computer in your network.': '在你网络里的另一台电脑上运行。', 'Runs on this computer.': '在这台电脑上运行。', "Microsoft's Work IQ program": 'Microsoft 的 Work IQ 程序',
   // Home: the headline
-  'Starting...': '正在启动……', 'Checking the model and the hearing.': '正在检查模型和听写。', 'CanUEven has stopped': 'CanUEven 已停止',
+  'Starting...': '正在启动……', 'Checking the model and the hearing.': '正在检查模型和语音识别。', 'CanUEven has stopped': 'CanUEven 已停止',
   'Double-click the start file again (mac-start.command on a Mac, windows-start.bat on Windows) and leave its window open. This screen notices by itself when it is back.': '请再双击启动文件（Mac 上是 mac-start.command，Windows 上是 windows-start.bat），并让它的窗口开着。恢复后这个页面会自动更新。',
   'Getting a model': '正在下载模型', 'Nothing else needs doing: it is used as soon as it is here.': '不需要做别的：下载好就会用上。', 'Choose where the answers come from': '请选择由谁来回答',
-  'CanUEven needs an AI model for its answers. There are two ways, and you can change your mind later in Settings.': 'CanUEven 需要一个 AI 模型来回答。有两种方式，以后可以在 Settings 里更改。',
-  'Not ready: the model': '还没有就绪：模型', 'Under Model, below, it says why and what to do.': '下面的“模型”里写着原因和做法。', 'Getting the speech model': '正在下载听写模型', 'Nothing else needs doing. Under Hearing, below, it says how far it is.': '不需要做别的。下面的“听写”里写着进度。',
-  'Not ready: the hearing': '还没有就绪：听写', 'Under Hearing, below, it says why and what to do.': '下面的“听写”里写着原因和做法。', 'Not ready: the phone is on plain Wi-Fi': '还没有就绪：手机用的是普通 Wi-Fi',
+  'CanUEven needs an AI model for its answers. There are two ways, and you can change your mind later in Settings.': 'CanUEven 需要一个 AI 模型来回答。有两种方式，以后可以在“设置”里更改。',
+  'Not ready: the model': '还没有就绪：模型', 'Under Model, below, it says why and what to do.': '下面的“模型”里写着原因和做法。', 'Getting the speech model': '正在下载语音识别模型', 'Nothing else needs doing. Under Hearing, below, it says how far it is.': '不需要做别的。下面的“语音识别”里写着进度。',
+  'Not ready: the hearing': '还没有就绪：语音识别', 'Under Hearing, below, it says why and what to do.': '下面的“语音识别”里写着原因和做法。', 'Not ready: the phone is on plain Wi-Fi': '还没有就绪：手机用的是普通 Wi-Fi',
   'The phone is connected, the glasses are not': '手机已连接，眼镜还没有', 'First steps, on this screen, says what to do.': '这个页面上的“开始步骤”写着做法。', 'The phone is connected': '手机已连接', 'Waiting for the glasses. The display lights up when the page is open.': '正在等眼镜。页面打开后，眼镜会亮起来。',
   'Connected, but the last question did not work': '已连接，但上一个问题没有成功', 'Ready. The phone is connected.': '已就绪，手机已连接。', 'On the glasses: tap the touchpad to talk, tap again to send, double tap to exit.': '在眼镜上：轻点触控板说话，再轻点一下发送，点两下退出。',
   'Ready on this computer only': '只在这台电脑上就绪', "The phone can't reach this computer. See below.": '手机连不上这台电脑，见下面。', 'Ready, but the phone has no encrypted way in': '已就绪，但手机没有加密的连接方式',
@@ -41,18 +42,18 @@ export const ZH = {
   'Claude or ChatGPT, with your own key': 'Claude 或 ChatGPT，用你自己的密钥', 'Works at once and needs no strong computer. Your questions go to Anthropic or OpenAI, and the company charges your account for each one.': '马上能用，不需要性能强的电脑。你的问题会发送给 Anthropic 或 OpenAI，每个问题都会从你的账户收费。',
   'What app do you want on your glasses?': '想在眼镜上要一个什么应用？', 'Connect your calendar or to-do list': '连接日历或待办清单', 'Try a question': '试着问一个问题',
   // Home: what is running
-  'What is running': '运行情况', Model: '模型', Hearing: '听写', 'Work IQ': 'Work IQ', Phone: '手机', 'CanUEven has stopped.': 'CanUEven 已停止。', 'Unknown.': '不清楚。', 'Connected.': '已连接。',
+  'What is running': '运行情况', Model: '模型', Hearing: '语音识别', 'Work IQ': 'Work IQ', Phone: '手机', 'CanUEven has stopped.': 'CanUEven 已停止。', 'Unknown.': '不清楚。', 'Connected.': '已连接。',
   'Not chosen yet. Choose above where the answers come from.': '还没有选择。请在上面选择由谁来回答。', "Can't connect: CanUEven listens only to this computer. See below.": '连不上：CanUEven 只接受这台电脑的连接，见下面。', 'Not connected yet. Scan the code with the Even app.': '还没有连接。请用 Even 应用扫描二维码。',
   'The phone reached this computer over plain Wi-Fi. With Work IQ on, it needs an encrypted connection: scan the code below again.': '手机通过普通 Wi-Fi 连上了这台电脑。Work IQ 开着时需要加密连接：请重新扫描下面的二维码。', 'The phone reached this computer over plain Wi-Fi. With Work IQ on, it needs an encrypted connection: none is set up yet. See below.': '手机通过普通 Wi-Fi 连上了这台电脑。Work IQ 开着时需要加密连接，但还没有设置，见下面。',
   'Get it from': '从这里下载：', "Start LM Studio's server": '启动 LM Studio 的服务器', 'Uses the command you set up.': '用你设置的命令。',
-  'No AI is chosen yet. Open Home and choose where the answers come from.': '还没有选择 AI。请打开 Home，选择由谁来回答。', 'The answer was cut off. Try again.': '回答中断了。请再试一次。',
+  'No AI is chosen yet. Open Home and choose where the answers come from.': '还没有选择 AI。请打开“主页”，选择由谁来回答。', 'The answer was cut off. Try again.': '回答中断了。请再试一次。',
   // Home: the code
   'Connect the phone and glasses': '连接手机和眼镜', 'Put the phone on the same Wi-Fi as this computer.': '让手机和这台电脑连同一个 Wi-Fi。', 'In the Even app, open the': '在 Even 应用里，打开 ', 'Even Hub': 'Even Hub', 'tab and tap': ' 页，然后轻点右上角的 ', 'Scan QR': 'Scan QR', 'at the top right.': '。', 'Give the phone an internet connection (and switch on the VPN, if this address needs one).': '让手机连上互联网（如果这个地址需要 VPN，也请打开）。', 'Switch on the VPN (for example Tailscale) on the phone. Any internet connection will do.': '在手机上打开 VPN（例如 Tailscale）。用任何网络都可以。',
   'Scan this code. The glasses show': '扫描这个二维码。眼镜上会显示', 'Local AI ready.': '“本机 AI 已就绪。”', 'Cloud AI ready.': '“云端 AI 已就绪。”', 'Local AI with Work IQ ready.': '“本机 AI 和 Work IQ 已就绪。”', 'what is not ready yet': '还有什么没就绪', 'and what to do next.': '和下一步该做什么。',
   "QR code with this computer's address, for the Even app to scan": '这台电脑地址的二维码，用 Even 应用扫描', 'How the phone reaches this computer': '手机怎样连上这台电脑', 'Keep this code to yourself: anyone who scans it can ask questions through this computer.': '请不要把二维码给别人：谁扫了它，谁就能通过这台电脑提问。', 'If it does not work': '如果不成功',
-  "CanUEven listens only to this computer, so the phone can't reach it.": 'CanUEven 只接受这台电脑的连接，所以手机连不上。', 'Try it and the simulator still work. To use the glasses, use another computer, or ask IT whether a firewall rule for CanUEven can be added.': 'Try it 和模拟器仍然能用。要用眼镜，请换一台电脑，或问 IT 能否为 CanUEven 添加防火墙规则。',
+  "CanUEven listens only to this computer, so the phone can't reach it.": 'CanUEven 只接受这台电脑的连接，所以手机连不上。', 'Try it and the simulator still work. To use the glasses, use another computer, or ask IT whether a firewall rule for CanUEven can be added.': '“试一试”和模拟器仍然能用。要用眼镜，请换一台电脑，或问 IT 能否为 CanUEven 添加防火墙规则。',
   'This computer has no network connection.': '这台电脑没有连接网络。', 'Connect it to Wi-Fi; the code appears by itself.': '连上 Wi-Fi 后，二维码会自动出现。', 'Work IQ is on, so the phone needs an encrypted connection, and none is set up.': 'Work IQ 开着，所以手机需要加密连接，但还没有设置。',
-  'Add an address under': '请在 Settings 里的 ', 'Away from this Wi-Fi': 'Away from this Wi-Fi', 'in Settings, or switch on Tailscale on this computer.': ' 添加一个地址，或者在这台电脑上打开 Tailscale。', 'The guide': '说明书', 'explains both. The code appears by itself.': '里有这两种做法。二维码会自动出现。',
+  'Add an address under': '请在“设置”里的 ', 'Away from this Wi-Fi': '“不在同一个 Wi-Fi 时”', 'in Settings, or switch on Tailscale on this computer.': ' 添加一个地址，或者在这台电脑上打开 Tailscale。', 'The guide': '说明书', 'explains both. The code appears by itself.': '里有这两种做法。二维码会自动出现。',
   No: '在 Even 应用里找不到 ', 'button in the Even app? Sign in once at': ' 按钮？请先在这里登录一次：', "with the Even app's account, then close the Even app fully and open it again.": '，用 Even 应用的账号。然后完全关闭 Even 应用，再重新打开。',
   // Home: the first steps
   'First steps': '开始步骤', 'This computer is ready': '这台电脑已就绪', 'The phone opened CanUEven': '手机打开了 CanUEven', 'The glasses show it': '眼镜上显示了', 'Your first question was answered': '第一个问题得到了回答', '(done)': '（完成）', '(needs you)': '（需要你处理）', '(not yet)': '（还没有）',
@@ -64,7 +65,7 @@ export const ZH = {
   "The page is open in an ordinary browser, not in the Even app. The phone's camera does that. In the Even app, open Even Hub and tap Scan QR there.": '页面是在普通浏览器里打开的，不是在 Even 应用里。用手机相机扫描就会这样。请在 Even 应用里打开 Even Hub，在那里轻点 Scan QR。', 'The Even app has the page, but the glasses did not take it. Put the glasses on, check in the Even app that they are connected, then scan the code again.': 'Even 应用打开了页面，但眼镜没有显示。请戴上眼镜，在 Even 应用里确认已连接，再重新扫描二维码。',
   'The Even app lost the glasses. Take them out of the case and keep them near the phone. If they do not come back, scan the code again.': 'Even 应用和眼镜断开了。请把眼镜从盒子里拿出来，放在手机附近。如果没有恢复，请重新扫描二维码。', 'Put the glasses on. The display lights up when the page is open.': '戴上眼镜。页面打开后，眼镜会亮起来。',
   "The microphone did not start. Allow the microphone for the Even app in the phone's settings, then tap the touchpad again.": '麦克风没有打开。请在手机设置里允许 Even 应用使用麦克风，再轻点触控板。', 'The microphone worked, but heard nothing. Wait until the display says "Listening...", then speak at your normal volume.': '麦克风打开了，但什么也没听到。等画面显示“正在听”，再用平常的音量说话。',
-  'The question got no answer. Ask one under "Try it" on this computer: if that works, ask again on the glasses. If not, it says what is wrong.': '问题没有得到回答。请在这台电脑的 Try it 里问一个：如果成功，再到眼镜上问一次；如果不成功，那里会写出原因。', 'Tap the touchpad, ask "Why is the sky blue?", and tap again.': '轻点触控板，问“天空为什么是蓝色的？”，再轻点一下。',
+  'The question got no answer. Ask one under "Try it" on this computer: if that works, ask again on the glasses. If not, it says what is wrong.': '问题没有得到回答。请在这台电脑的“试一试”里问一个：如果成功，再到眼镜上问一次；如果不成功，那里会写出原因。', 'Tap the touchpad, ask "Why is the sky blue?", and tap again.': '轻点触控板，问“天空为什么是蓝色的？”，再轻点一下。',
   'All set: the phone, the glasses and your first question work. Ask the glasses "What can you do?" to see more.': '都好了：手机、眼镜和第一个问题都没问题。对眼镜说“你能做什么？”，可以了解更多。',
   // Home: a model that works (LM Studio not opened yet, a key pasted there, a download that fits)
   'LM Studio is installed but has not been opened yet. Open it once, the way you open any program. CanUEven does the rest.': 'LM Studio 已经安装，但还没有打开过。请像打开别的程序那样打开它一次，其余的由 CanUEven 完成。',
@@ -72,17 +73,17 @@ export const ZH = {
   'Download LM Studio for this computer': '下载适合这台电脑的 LM Studio', 'About 700 MB, from lmstudio.ai. You install it yourself.': '大约 700 MB，来自 lmstudio.ai。需要你自己安装。',
   'LM Studio does not run on a Mac with an Intel chip. Use Claude or ChatGPT with your own key.': 'LM Studio 不能在 Intel 芯片的 Mac 上运行。请用你自己的密钥使用 Claude 或 ChatGPT。', 'LM Studio needs macOS 14 or newer. Use Claude or ChatGPT with your own key.': 'LM Studio 需要 macOS 14 或更新的版本。请用你自己的密钥使用 Claude 或 ChatGPT。',
   'CanUEven needs an AI model for its answers. On this computer that is Claude or ChatGPT, with your own key.': 'CanUEven 需要一个 AI 模型来回答。在这台电脑上，可以用你自己的密钥使用 Claude 或 ChatGPT。',
-  'Paste your API key': '粘贴你的 API 密钥', 'Use Claude': '使用 Claude', 'Use ChatGPT': '使用 ChatGPT', 'More choices in Settings': '在 Settings 里有更多选择',
+  'Paste your API key': '粘贴你的 API 密钥', 'Use Claude': '使用 Claude', 'Use ChatGPT': '使用 ChatGPT', 'More choices in Settings': '在“设置”里有更多选择',
   'No key yet? Make one here:': '还没有密钥？在这里创建：', 'Claude: platform.claude.com': 'Claude: platform.claude.com', 'ChatGPT: platform.openai.com': 'ChatGPT: platform.openai.com', 'A ChatGPT or Claude subscription is not a key.': 'ChatGPT 或 Claude 的订阅不是密钥。',
-  'CanUEven does not recognise this key. Check that all of it was copied, or choose the service in Settings.': 'CanUEven 认不出这个密钥。请检查是否复制完整，或者在 Settings 里选择服务。',
-  'Your papers never do, and your calendar and to-dos do not, unless you allow it under Connectors.': '你的文件绝不会发送；日历和待办也不会，除非你在 Connectors 里允许。', "Don't use it for company or confidential information unless that is approved.": '除非得到批准，请不要用于公司信息或机密信息。',
+  'CanUEven does not recognise this key. Check that all of it was copied, or choose the service in Settings.': 'CanUEven 认不出这个密钥。请检查是否复制完整，或者在“设置”里选择服务。',
+  'Your papers never do, and your calendar and to-dos do not, unless you allow it under Connectors.': '你的文件绝不会发送；日历和待办也不会，除非你在“连接”里允许。', "Don't use it for company or confidential information unless that is approved.": '除非得到批准，请不要用于公司信息或机密信息。',
   'Speech is always turned into text on this computer: no audio is sent.': '语音总是在这台电脑上转成文字：不会发送声音。', 'Speech is turned into text by the command you set up (STT_CMD).': '语音由你设置的命令（STT_CMD）转成文字。', 'Speech is turned into text on another computer in your network.': '语音在你网络里的另一台电脑上转成文字。',
   'The disk is full. Free some space, then try again.': '磁盘已满。请先腾出一些空间，然后再试。', 'An API key has no spaces in it. Paste it again.': 'API 密钥里没有空格。请重新粘贴。', "The API key has characters that can't be used, or is too long.": 'API 密钥里有不能用的字符，或者太长。',
   'The settings were saved again from another window while this change was being checked, so this change was not saved. Reload this page to see the settings as they are now (or close it and open CanUEven again), then save again if something is still missing.': '检查这个更改时，另一个窗口又保存了设置，所以这个更改没有保存。请重新载入这个页面，查看现在的设置（或者关闭页面，再打开 CanUEven）。如果还缺什么，请再保存一次。',
 };
 /** Lines that come with something in them already. */
 export const FORMS = {
-  ...SHARED_FORMS,
+  ...MORE_FORMS, ...SHARED_FORMS,
   // Home: a model that works. 'Download anyway' stands before 'Download {m}', which would take it for a model's name
   'Download anyway ({n} GB)': '仍然下载（{n} GB）', 'Quicker, but makes more mistakes: {m} ({n} GB)': '更快，但错误更多：{m}（{n} GB）',
   'This computer has about {f} GB free, and {m} needs {n} GB. Free some space first, or take the smaller one.': '这台电脑大约还有 {f} GB 空间，而 {m} 需要 {n} GB。请先腾出一些空间，或者选较小的那个。',
@@ -128,14 +129,15 @@ Object.assign(FORMS, {
  *  script puts together itself. */
 export function makeScreens({ $, win = globalThis }) {
   // Not the black box, which has the language of the question, and not what stands in a frame.
-  const parts = () => [[$('menu'), true], [$('home')], [$('try')], [$('say')]], skip = (n) => Boolean($('lens').parentElement?.contains(n) && n !== $('lens'));
+  // What a person wrote and what a service calls itself is marked translate="no" and stays too.
+  const parts = () => [[$('menu'), true], [$('home')], [$('try')], [$('things')], [$('connectors')], [$('settings')], [$('say')]];
+  const skip = (n) => Boolean($('lens').parentElement?.contains(n) && n !== $('lens')) || Boolean((n.nodeType === 1 ? n : n.parentElement)?.closest('[translate="no"]'));
   let lang = 'en', t = wordsIn('en', ZH, FORMS), menu = t;
   const put = (part, inMenu) => inPlace(part, inMenu ? menu : t, skip);
   function draw() {
     lang = pageLanguage(); t = wordsIn(lang, { ...ZH, ...HEARD }, FORMS); menu = wordsIn(lang, { ...ZH, ...MENU }, FORMS);
     for (const [part, inMenu] of parts()) { part.lang = lang === 'zh' ? 'zh-Hans' : lang; put(part, inMenu); }
     $('menu-en').setAttribute('aria-pressed', String(lang === 'en')); $('menu-zh').setAttribute('aria-pressed', String(lang !== 'en'));
-    $('menu-rest').hidden = lang === 'en';
   }
   const later = new win.MutationObserver((seen) => {
     if (lang === 'en') return;
