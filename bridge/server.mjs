@@ -323,6 +323,9 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
   }
 }
 
+/** Who is named when a company's model declines. */
+const decliner = (provider) => (provider.name === 'Anthropic' ? 'Claude' : provider.name);
+
 /** Has the model do something with an answer that is there: "more", "shorter", "simply",
  *  "mandarin" or "english" (answers.mjs). The new text takes the old one's place in the
  *  conversation, or is added to it. The answer comes from the conversation in memory, never from
@@ -357,7 +360,7 @@ function changeAnswer(how, turn, { onProgress = null, cancel = null, encrypted =
         needs: more ? 3 : 1,                                              // for more: the question, its answer and what is wanted
         onProgress: progress, cancel: again ? AbortSignal.any([cancel, again.gone].filter(Boolean)) : cancel, ...(more && workIq ? { workIq, lookUp: lookUpFor(workIq) } : { think: more && think }),
       });
-      const declined = () => new Error('Claude declined to do that. The answer stays as it was.');
+      const declined = () => new Error(`${decliner(provider)} declined to do that. The answer stays as it was.`);
       let { message, model, tools, refused, left = 0 } = await send();
       if (refused) throw declined();
       let text = splitReply(message?.content, message?.reasoning_content || message?.reasoning).answer;
@@ -450,7 +453,7 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
           cancel: AbortSignal.any([off, stop.signal]),
           onProgress: ({ answer }) => { sofar = answer || ''; if (enough(sofar)) stop.abort(); else if (show && sofar) progress?.({ thinking: '', answer: scriptNow(sofar, chinese) }); },
         }));
-        if (refused) throw new Error('Claude declined to answer that.');   // the note about it is no list, translation or line of a talk
+        if (refused) throw new Error(`${decliner(use.provider)} declined to answer that.`);   // the note about it is no list, translation or line of a talk
         stopped = message?.stopped;
         content = `${message?.content ?? ''}${show && message?.stopped === 'length' ? '...' : ''}`;   // cut off: shown as unfinished
       } catch (e) {
