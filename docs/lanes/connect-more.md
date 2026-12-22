@@ -182,7 +182,19 @@ simulator, Chromium). Each repair has a check in `bridge/test/connect-faults.tes
 - On "Another service", Enter in the name field does nothing.
 - A to-do list that code showed can be followed up by place or name; other changes to it (move, rename,
   delete) are refused in plain words.
-- The two misses of the small model, and a question that waits until something is connected.
+- A question that waits: sayings in "What can I say?" were not added; the words of the question stay on the
+  phone (the computer keeps only that one waits, which is less than the plan asked).
+
+## A question that waits until something is connected
+
+"What is on my to-do list?" with nothing connected now keeps the question (`glasses/plug.js`,
+`features/connect.mjs`). A tap sends the computer's open screen to the button; once it is connected, a tap
+on the glasses asks the question. "Connect my calendar", "Connect Todoist", "连接我的日历" do the same without
+a question. A calendar's address pasted outside a field on Connectors goes into its field. Checks:
+`bridge/test/connect-waiting.test.mjs`, with stand-ins. No real account was tried.
+
+The small model's two misses ("delete the newsletter", "what is the email of Dana") are repaired in code and
+checked with stand-ins; no real small model was asked again.
 
 ## Words for README.md and docs/security.md (they are the main chat's to change)
 
@@ -201,6 +213,13 @@ to Friday", also uses one look-up: it finds the number of that thing (or of the 
 by its title. CanUEven's own code compares the titles, no model does. Then you see the title and the change,
 and only your tap sends it." The sentence before it, "one question is one look-up", changes with
 lane-assistant.
+
+docs/security.md, where it lists what waits for a tap: "A question you asked about something not yet
+connected waits for ten minutes: the words stay on the phone, the computer keeps only that one waits, and
+"forget everything" or a new conversation ends it."
+
+README.md, "What was tested": "A question that waits until something is connected: with stand-ins, in the
+simulator and a browser; no real account was tried."
 
 ## Two slips while reading
 
