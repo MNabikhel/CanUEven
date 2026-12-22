@@ -84,4 +84,3 @@ branch with the newest claude/peaceful-gates-7kx47g merged in.
   and README.md belong to the main chat; no attacks on the locked box; commit messages end with the two lines it gives.
 - Not to be forbidden by a check: one question may look in several services (lane-assistant); a text may wait in
   memory until it is copied (lane-desk).
-- From the main chat's last message: the owner decided that all agents run on Sonnet 5.6.
