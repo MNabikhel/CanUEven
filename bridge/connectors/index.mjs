@@ -94,7 +94,7 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS, slow
       }
       e.message = hider(store.find(c.id))(hider(c)(e.message));
       // connected once, so the address was right: a web page or a turn elsewhere is something in between, often a network's sign-in
-      if (e.page) e.message = `${c.name} sent a web page instead of an answer. If this network has a sign-in page, sign in there, then ask again.`;
+      if (e.page) e.message = `${c.name} sent a web page instead of an answer. If this network has a sign-in page, sign in there, then ask again. If not, look in its help pages for a new address.`;
       // what a program printed as it stopped is for whoever wrote it
       if (c.kind === 'program' && e.gone) e.message = `The program "${c.name}" stopped. Ask again. If it stops again, check on the computer that it is still installed.`;
       // the owner knows it by its name: "Todoist did not answer", not the address behind it

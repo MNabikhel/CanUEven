@@ -91,7 +91,7 @@ test('a service that renamed a tool is asked for its list again, not told "no su
 test('a sign-in page of the network in place of the service: said so, and a change that was sent may have been done', async () => {
   const x = await tasks(), offer = await x.offered();
   x.s.twist.html = true;
-  const said = 'Tasks sent a web page instead of an answer. If this network has a sign-in page, sign in there, then ask again.';
+  const said = 'Tasks sent a web page instead of an answer. If this network has a sign-in page, sign in there, then ask again. If not, look in its help pages for a new address.';
   assert.equal(await x.ask(), said);
   assert.equal((await tap(ctxOf(x.dir), offer)).en, `Nothing was changed. ${said}`);
   x.s.twist.html = false; x.s.twist.redirect = 'http://portal.invalid/login';
