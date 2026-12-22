@@ -473,7 +473,7 @@ test('glasses: a typed question tried just before the time is up does not keep t
   assert.deepEqual(mic(r), [true, false], 'the microphone went off once, at the time limit');
   assert.equal(r.fetches.filter((f) => f.route.startsWith('ask-audio')).length, 1, 'the spoken question was sent once');
   assert.equal(r.fetches.filter((f) => f.route.startsWith('ask-text')).length, 0, 'the typed one was not');
-  assert.equal(r.elements.b.attributes['aria-pressed'], 'false', 'Talk no longer says it is listening');
+  assert.equal(r.elements.b.attributes['data-on'], 'false', 'Talk no longer says it is listening');
   assert.equal(r.elements.s.disabled, false, 'Ask comes back after the answer');
 });
 
@@ -499,7 +499,7 @@ test('glasses: when the page is busy at the time limit, the microphone goes off 
   assert.deepEqual(mic(r), [true, false], 'the microphone went off once');
   assert.equal(r.fetches.filter((f) => f.route.startsWith('ask-audio')).length, 0, 'what it heard was not sent, not even late');
   assert.equal(r.fetches.filter((f) => f.route.startsWith('ask-text')).length, 1);
-  assert.equal(r.elements.b.attributes['aria-pressed'], 'false', 'Talk no longer says it is listening');
+  assert.equal(r.elements.b.attributes['data-on'], 'false', 'Talk no longer says it is listening');
   assert.equal(r.elements.s.disabled, false, 'Ask comes back after the answer');
 });
 
@@ -600,7 +600,7 @@ test('glasses: a start that never answers is called off at the time limit; a typ
       await page.wait(50);
       if (document.getElementById('s').disabled) throw new Error('Ask is still greyed out');
       if (!document.getElementById('st').textContent.startsWith("The microphone didn't start.")) throw new Error('the status line does not say the microphone did not start');
-      if (document.getElementById('b').attributes['aria-pressed'] === 'true') throw new Error('Talk says it is listening');
+      if (document.getElementById('b').attributes['data-on'] === 'true') throw new Error('Talk says it is listening');
       window.askText('what is two plus two');
       await page.until('the typed answer', () => page.drawn().some((t) => t.includes('Four.')));
       await page.wait(450);                                 // a tap sooner than that is taken for a late "stop"
@@ -658,7 +658,7 @@ test('glasses: an old start that says yes while a new one is under way: when the
       page.audio([1, 2, 3]);                                // sound that still comes in is not kept
       await page.wait(150);
       if (document.getElementById('s').disabled) throw new Error('Ask is still greyed out');
-      if (document.getElementById('b').attributes['aria-pressed'] === 'true') throw new Error('Talk says it is listening');
+      if (document.getElementById('b').attributes['data-on'] === 'true') throw new Error('Talk says it is listening');
     },
   });
   assert.deepEqual(mic(r), [true, false, true, false], 'the last thing the Even app is asked is to switch the microphone off');
@@ -997,7 +997,8 @@ test('phone: the question box has a name for a screen reader and a Send key on t
   assert.match(box, /aria-label="Your question"/);
   assert.match(box, /enterkeyhint="send"/);
   assert.match(box, /placeholder="Type a question"/, 'the hint in the box stays');
-  assert.match(html.match(/<button id="b"[^>]*>/)?.[0] ?? '', /aria-pressed="false"/, 'the Talk button starts as not listening');
+  assert.match(html.match(/<button id="b"[^>]*>/)?.[0] ?? '', /data-on="false"/, 'the Talk button starts as not listening');
+  assert.doesNotMatch(html.match(/<button id="b"[^>]*>/)?.[0] ?? '', /aria-pressed/, 'its name already says which it is: not "Tap to send, pressed"');
 });
 
 test('phone: the Talk button says when it is listening, and stops saying so however the listening ends', async () => {
@@ -1005,7 +1006,7 @@ test('phone: the Talk button says when it is listening, and stops saying so howe
     steps: async (page) => {
       const b = document.getElementById('b');
       const expect = (pressed, text, when) => {
-        if (b.attributes['aria-pressed'] !== pressed || b.textContent !== text) throw new Error(`${when}: ${b.attributes['aria-pressed']} ${JSON.stringify(b.textContent)}`);
+        if (b.attributes['data-on'] !== pressed || b.textContent !== text) throw new Error(`${when}: ${b.attributes['data-on']} ${JSON.stringify(b.textContent)}`);
       };
       page.tap();
       await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.'));
@@ -1023,7 +1024,7 @@ test('phone: the Talk button says when it is listening, and stops saying so howe
       expect('false', 'Talk', 'after a double tap');
     },
   });
-  assert.equal(r.elements.b.attributes['aria-pressed'], 'false');
+  assert.equal(r.elements.b.attributes['data-on'], 'false');
 });
 
 test('phone: the Ask button is greyed out while a question is on its way, and comes back after an answer or a problem', async () => {
@@ -2164,4 +2165,87 @@ test('listening along: many words show their end, and the display keeps its thre
     if (page.calls('rebuildPageContainer').length !== rebuilt) throw new Error('the layout changed');
   } });
   assert.match(drawn(r).at(-1), /^Listening\.\.\.\nTap to send\.\n\n\.\.\./);
+});
+
+test('phone: a recording that ends without being sent is read out: cancelled, glasses gone, let go too soon', async () => {
+  const said = (then, expected) => runPage({ steps: `async (page) => {
+    await page.until('ready', () => page.drawn().length > 0);
+    ${then}
+    await page.until('read out', () => document.getElementById('say').textContent === ${JSON.stringify(expected)});
+  }` });
+  const listening = "page.tap(); await page.until('listening', () => page.drawn().some((t) => t.startsWith('Listening')));";
+  await Promise.all([
+    said(`${listening} page.doubleTap();`, 'Recording stopped. Nothing was sent.'),
+    said(`page.glassesAre({ isWearing: true }); ${listening} page.glassesAre({ isWearing: false });`, 'The glasses were taken off, so the recording was stopped and thrown away.'),
+    said(`page.hold(); await page.until('listening', () => page.drawn().some((t) => t.startsWith('Listening'))); page.letGo();`, 'That was too short. Hold the touchpad, speak, then let go.'),
+    said(`${listening} page.foregroundExit();`, 'Recording stopped. Tap to talk.'),
+  ]);
+});
+
+test('phone: a download that goes on is read out once, not again for every percent', async () => {
+  const r = await runPage({
+    download: true, recheckMs: 60,
+    steps: async (page) => {
+      const say = document.getElementById('say');
+      await page.until('read out', () => /done/.test(say.textContent));
+      const first = say.textContent;
+      await page.until('the glasses showing more of it', () => page.sent('health') > 5 && !page.drawn().at(-1).includes(' 1% done'));
+      if (say.textContent !== first) throw new Error('read out again: ' + say.textContent);
+    },
+  });
+  assert.match(r.elements.say.textContent, / 1% done/);
+});
+
+test('phone: digits drawn as blocks are read to a screen reader as the time in words', async () => {
+  const r = await runPage({
+    tool: { kind: 'timer', do: 'start', seconds: 300, lang: 'en' },
+    steps: async (page) => {
+      await page.until('ready', () => page.drawn().length > 0);
+      await window.askText('set a timer for five minutes');
+      await page.until('the timer', () => /[▁-█]/.test(document.getElementById('lens').textContent));
+      await page.wait(50);
+      const lens = document.getElementById('lens');
+      if (lens.attributes['aria-hidden'] !== 'true') throw new Error('the blocks are read out');
+      if (!/timer: (5:00|4:5\d)/i.test(document.getElementById('lens-says').textContent)) throw new Error('no time in words: ' + document.getElementById('lens-says').textContent);
+      page.doubleTap();
+      await page.until('closed', () => !/[▁-█]/.test(document.getElementById('lens').textContent));
+    },
+  });
+  assert.equal(r.elements.lens.attributes['aria-hidden'], undefined);
+  assert.equal(r.elements['lens-says'].textContent, '');
+});
+
+test('phone: a checklist is read out as the item, whether it is ticked, and where it is', async () => {
+  const r = await runPage({
+    tool: LIST,
+    steps: async (page) => {
+      const say = document.getElementById('say');
+      const reads = (text) => page.until(text + ' (read: ' + say.textContent + ')', () => say.textContent === text);
+      await page.until('ready', () => page.drawn().length > 0);
+      await window.askText('make a shopping list');
+      await reads('Shopping list. milk, not ticked, 1 of 3');
+      await page.wait(450);
+      page.swipeDown(); await reads('eggs, not ticked, 2 of 3');
+      page.tap(); await reads('eggs, ticked. bread, not ticked, 3 of 3');
+    },
+  });
+  assert.equal(r.elements.say.textContent, 'eggs, ticked. bread, not ticked, 3 of 3');
+});
+
+test('phone: a press on Talk just after the recording was sent by itself does not stop the answer', async () => {
+  const r = await runPage({
+    lateTaps: true, listenMs: 200, askDelayMs: 600,
+    steps: async (page) => {
+      const b = document.getElementById('b');
+      await page.until('ready', () => page.drawn().length > 0);
+      page.tap();
+      await page.until('listening', () => page.drawn().some((t) => t.startsWith('Listening')));
+      page.audio([1, 2, 3]);
+      await page.until('sent when the time was up', () => page.asked().length === 1);
+      await page.wait(150);
+      b.onclick();                                          // the finger was on its way to "Tap to send"; it reads "Stop" now
+      await page.until('the answer', () => page.drawn().some((t) => t.includes('Four.')));
+    },
+  });
+  assert.equal(r.elements.st.textContent, 'Answered.');
 });

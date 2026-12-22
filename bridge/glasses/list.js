@@ -6,13 +6,13 @@ import { cut, wrap, widthOf, inLanguage, timeText, LINE_WIDTH, LINES } from './t
 const WORDS = {
   en: {
     list: 'List', listKeys: 'Tap: tick   Swipe: move   Double tap: close', left: '{t}: {n} left', none: '{t}: all done', noList: 'There is no list yet.\nSay "make a packing list for a weekend".',
-    allDone: 'All done!', more: 'and {n} more',
+    allDone: 'All done!', more: 'and {n} more', said: '{item}, {state}, {at} of {all}', ticked: '{item}, ticked', done: 'ticked', open: 'not ticked',
   },
   zh: {
-    list: '清单', listKeys: '轻点：打勾   滑动：移动   点两下：关闭', left: '{t}：还剩 {n} 项', none: '{t}：全部完成', noList: '还没有清单。\n可以说“做一个周末行李清单”。', allDone: '全部完成！', more: '还有 {n} 项',
+    list: '清单', listKeys: '轻点：打勾   滑动：移动   点两下：关闭', left: '{t}：还剩 {n} 项', none: '{t}：全部完成', noList: '还没有清单。\n可以说“做一个周末行李清单”。', allDone: '全部完成！', more: '还有 {n} 项', said: '{item}，{state}，第 {at} 项，共 {all} 项', ticked: '{item}，已打勾', done: '已打勾', open: '未打勾',
   },
   'zh-Hant': {
-    list: '清單', listKeys: '輕點：打勾   滑動：移動   點兩下：關閉', left: '{t}：還剩 {n} 項', none: '{t}：全部完成', noList: '還沒有清單。\n可以說「做一個週末行李清單」。', allDone: '全部完成！', more: '還有 {n} 項',
+    list: '清單', listKeys: '輕點：打勾   滑動：移動   點兩下：關閉', left: '{t}：還剩 {n} 項', none: '{t}：全部完成', noList: '還沒有清單。\n可以說「做一個週末行李清單」。', allDone: '全部完成！', more: '還有 {n} 項', said: '{item}，{state}，第 {at} 項，共 {all} 項', ticked: '{item}，已打勾', done: '已打勾', open: '未打勾',
   },
 };
 
@@ -20,13 +20,15 @@ export default {
   kind: 'list',
   create({ now, open, tell }) {
     let list = null, before = null;         // before: the line that was tapped last, as it was
+    let came = '';                          // what was last done: '' the list was just opened, 'tap' or 'move'
+    const fill = (text, values) => text.replace(/\{(\w+)\}/g, (all, name) => values[name] ?? all);
     const lines = (items) => items.map((text) => ({ text, done: false }));
     return {
       take(tool) {
         if (tool.do === 'start') { list = { mark: tool.mark, title: tool.title, items: lines(tool.items), at: 0 }; }
         else if (tool.do === 'add') { list ??= { title: '', items: [], at: 0 }; list.at = list.items.length; list.items.push(...lines(tool.items)); }
         else if (!list) return tell(inLanguage(WORDS, tool.lang).noList);
-        list.lang = tool.lang;
+        list.lang = tool.lang; came = '';
         return open();
       },
       screen() {
@@ -44,7 +46,15 @@ export default {
         return listScene({ title: list.title || t.list, count: `${done}/${all}`, note: list.mark || (done === all ? t.allDone : ''), clock: timeText(now()), before: list.items[list.at - 1], chosen: list.items[list.at],
           after: list.items.slice(list.at + 1), more: (n) => t.more.replace('{n}', n), keys: t.listKeys, words });
       },
+      /** Read out in place of the screen's signs: the line the wearer is on; after a tap on another line, what was ticked too. */
+      words() {
+        const t = inLanguage(WORDS, list.lang), item = list.items[list.at], done = list.items.every((i) => i.done);
+        const here = fill(t.said, { item: item.text, state: item.done ? t.done : t.open, at: list.at + 1, all: list.items.length });
+        const ticked = came === 'tap' && before.item !== item && before.item.done ? fill(t.ticked, { item: before.item.text }) : '';
+        return [came ? ticked : list.title || t.list, here, done ? t.allDone : ''].filter(Boolean).join(/^zh/.test(list.lang) ? '。' : '. ');
+      },
       tap() {
+        came = 'tap';
         const item = list.items[list.at];
         before = { item, done: item.done, at: list.at };
         item.done = !item.done;
@@ -57,8 +67,8 @@ export default {
       swipes: () => Boolean(list),
       keeps: () => (list ? `${list.title || inLanguage(WORDS, list.lang).list} (${list.items.length})` : ''),
       forget() { list = null; },
-      up() { list.at = Math.max(0, list.at - 1); },
-      down() { list.at = Math.min(list.items.length - 1, list.at + 1); },
+      up() { came = 'move'; list.at = Math.max(0, list.at - 1); },
+      down() { came = 'move'; list.at = Math.min(list.items.length - 1, list.at + 1); },
     };
   },
 };

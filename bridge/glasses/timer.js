@@ -48,6 +48,11 @@ const KEY = 'reminded', once = { was: false,
   now() { once.was = true; try { localStorage.setItem(KEY, '1'); } catch { /* until the page is closed */ } } };
 const big = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
+// The words for the last screen that drew with blocks: what a screen reader on the phone gets in their place.
+let blocks = { art: '', plain: '' };
+/** The words for a screen of blocks, or '' for any other text. */
+export const plainFor = (text) => (text === blocks.art ? blocks.plain : '');
+
 export default {
   kind: 'timer',
   create({ now, open, isOpen, leave, tell, takeOver, waiting, voice = () => false }) {
@@ -111,7 +116,9 @@ export default {
       return near;
     }
 
-    return {
+    const inBlocks = (lines) => { blocks = { art: lines.join('\n'), plain: api.words() }; return lines; };
+
+    const api = {
       take(tool) {
         lang = tool.lang ?? lang;
         const t = w();
@@ -157,7 +164,7 @@ export default {
         const t = w(), up = ringing(), paint = canPaint();
         if (up) {
           const { name, lines, more } = upSaid(up), ago = Math.floor((now() - up.end) / 1000), rest = [...lines, more].filter(Boolean), off = ago < BLINKS && ago % 2 === 1;
-          const mark = off ? '\u3000'.repeat(5) : '█'.repeat(5), words = page([`${mark}  ${t.timeUp}  ${mark}`, '', ...wrap(name, LINE_WIDTH, 2), ...rest.map((l) => cut(l))], [t.ringKeys]);
+          const mark = off ? '\u3000'.repeat(5) : '█'.repeat(5), words = inBlocks(page([`${mark}  ${t.timeUp}  ${mark}`, '', ...wrap(name, LINE_WIDTH, 2), ...rest.map((l) => cut(l))], [t.ringKeys]));
           if (!paint) return words;
           return ringScene({ title: t.timer, clock: timeText(now()), share: 1, icon: 'bell', blank: off, name: t.timeUp, lines: [{ text: name, lit: true, most: rest.length > 1 ? 1 : 2 }, ...rest], keys: t.ringKeys, words, page: 'up' });
         }
@@ -172,7 +179,7 @@ export default {
           const keys = fill(waiting() ? back(many ? t.backMany : it.pausedAt ? t.backPaused : t.backKeys) : many ? (it.pausedAt ? t.manyPaused : t.manyKeys) : it.pausedAt ? t.pausedKeys : t.timerKeys, { n });
           const time = clock(shown(it)), end = it.pausedAt ? t.paused : fill(t.upAt, { t: timeText(it.end) });
           const head = `${cut(it.label ? big(it.label) : t.timer, LINE_WIDTH - 12)}${it.pausedAt ? `  (${t.paused})` : ''}`;
-          const words = [head, '', ...bigDigits(time), keys];               // digits made of text, for glasses that take no picture
+          const words = inBlocks([head, '', ...bigDigits(time), keys]);     // digits made of text, for glasses that take no picture
           return paint ? timerScene({ title: t.timer, clock: timeText(now()), time, share: Math.min(1, shown(it) / it.seconds), name: lasts(it), up: end, dim: Boolean(it.pausedAt), foot: [keys], words }) : words;
         }
         const all = sorted(), here = Math.max(0, all.indexOf(at())), from = Math.max(0, Math.min(here - 2, all.length - ROWS));
@@ -251,5 +258,6 @@ export default {
         if (next) takeOver(() => { next.rang = now(); view = { ...view, back }; });
       },
     };
+    return api;
   },
 };
