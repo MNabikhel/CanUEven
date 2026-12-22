@@ -114,7 +114,8 @@ export function readTar(tar) {
 }
 
 // ---- asking GitHub ------------------------------------------------------------------
-const SIGN_IN_PAGE = "This network sent a page of its own instead of GitHub's answer, as a sign-in page does. Open any website in your browser, sign in, then try again.";
+// A company's block page looks the same from here, so who to ask is said too.
+const SIGN_IN_PAGE = "This network sent a page of its own instead of GitHub's answer, as a sign-in page or a block page does. Open any website in your browser and sign in if it asks, then try again. On a company computer, ask IT whether GitHub is allowed.";
 async function get(url, { accept = '', max = 2e6, timeoutMs = 20000 } = {}) {
   let r;
   try {

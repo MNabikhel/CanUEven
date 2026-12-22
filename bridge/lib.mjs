@@ -271,7 +271,7 @@ export function speechModelProblem(message, model, { isDefault = false, mb = 77 
   const refused = !noWay && /\b(?:EACCES|EPERM|EROFS)\b/.test(text);          // the folder, or a program that guards it; not a connection a firewall refused
   const page = /\bweb page\b/.test(text);                                        // see isWebPage
   const reason = full ? 'the disk is full'
-    : page ? 'this network showed a web page instead, as a sign-in page does'
+    : page ? 'this network showed a web page instead, as a sign-in page or a block page does'
     : refused ? 'this computer did not let CanUEven save it in its folder'
     : /Forbidden access|Unauthorized access|\b40[13]\b/.test(text) ? 'the download was refused (a company network may block it)'
       : /Could not locate file/.test(text) ? (isDefault ? 'the speech model was not found there' : `the speech model named in STT_MODEL (${model}) was not found there`)
@@ -282,7 +282,7 @@ export function speechModelProblem(message, model, { isDefault = false, mb = 77 
   const next = full ? 'Free some space on the disk, and CanUEven tries again in a few minutes or when you ask a spoken question. '
     : refused ? 'Move the CanUEven folder somewhere you can save files, such as Documents, then start CanUEven again. On a company computer, ask IT whether a security tool stopped it. '
     : wrongName ? 'Check the name in STT_MODEL in bridge/.env, or remove that line to use the standard speech model, then start CanUEven again. '
-      : page ? 'Open any website in your browser and sign in to the network, and CanUEven tries again in a few minutes or when you ask a spoken question. '
+      : page ? 'Open any website in your browser and sign in if it asks, and CanUEven tries again in a few minutes or when you ask a spoken question. On a company computer, ask IT whether huggingface.co is allowed. '
       : 'Connect to the internet, and CanUEven tries again in a few minutes or when you ask a spoken question. '
         + 'On a company computer, ask IT whether huggingface.co is allowed. ';
   return `The speech model${isDefault ? ` (about ${mb} MB)` : ''} is downloaded once from huggingface.co, and that did not work: ${reason}. `

@@ -12,6 +12,7 @@ import { cleanEnv, stopped } from './helpers.mjs';
 import { freePort } from './fixtures/port.mjs';
 import { makeProvider } from '../providers.mjs';
 import { checkForUpdate, updateSource } from '../update.mjs';
+import { isWebPage, speechModelProblem } from '../lib.mjs';
 import { calendarDriver } from '../connectors/calendar.mjs';
 import { makeConnectors } from '../connectors/index.mjs';
 import { serviceClient } from '../connectors/service.mjs';
@@ -132,4 +133,46 @@ test('the standard speech model behind a sign-in page: nothing of the page is ke
   await speak();
   assert.doesNotMatch(await failed(), /could not be opened|sign-in page/);
   assert.ok(fs.readFileSync(`${flag}.log`, 'utf8').length > before, 'it is asked for again');
+});
+
+// A company that blocks a site often answers with a page too. That is not to be called only a sign-in page.
+const IT = /ask IT/;
+test('a page in place of an answer: a block page is thought of too, with who to ask', async (t) => {
+  const at = await server(t, () => page());
+  await says(checkForUpdate({ current: '0.4.0', source: updateSource({ UPDATE_TEST_SOURCE: at }) }), /block page/, IT);
+  t.mock.method(globalThis, 'fetch', async () => new Response(PAGE, { status: 200, headers: { 'content-type': 'text/html' } }));
+  await says(makeProvider({ PROVIDER: 'openai', OPENAI_API_KEY: 'sk-made-up' }).model(), IT, WHAT_NOW);
+  const speech = speechModelProblem('a web page arrived', 'm', { isDefault: true });
+  assert.match(speech, /block page/);
+  assert.match(speech, IT);
+});
+
+test('a certificate that is not in order, on a company network: ask IT, not only "sign in"', async (t) => {
+  t.mock.method(globalThis, 'fetch', async () => { throw new TypeError('fetch failed', { cause: Object.assign(new Error('x'), { code: 'SELF_SIGNED_CERT_IN_CHAIN' }) }); });
+  await says(makeProvider({ PROVIDER: 'openai', OPENAI_API_KEY: 'sk-made-up' }).model(), IT, WHAT_NOW);
+});
+
+test('an address of your own that gives a web page is not called a sign-in page', async (t) => {
+  t.mock.method(globalThis, 'fetch', async () => new Response(PAGE, { status: 200, headers: { 'content-type': 'text/html' } }));
+  for (const env of [{ PROVIDER: 'openai', OPENAI_API_KEY: 'sk-made-up', OPENAI_BASE_URL: 'https://example.com' }, { PROVIDER: 'anthropic', ANTHROPIC_API_KEY: 'sk-ant-made-up', ANTHROPIC_BASE_URL: 'https://example.com' }]) {
+    await assert.rejects(makeProvider(env).model(), (e) => !/in place of|sign-in page/.test(e.message), env.PROVIDER);
+  }
+});
+
+test('the better speech model: a refusal that comes as a web page is still a refusal', async (t) => {
+  for (const [status, wanted] of [[403, /403/], [404, /Could not locate/]]) {
+    await says(fetchModel(temp(t), { model: { ...MODEL, from: 'x/', files: [{ name: 'vocab.txt', bytes: 5, sha256: 'x' }] }, get: async () => new Response(PAGE, { status, headers: { 'content-type': 'text/html' } }) }), wanted);
+  }
+});
+
+test('sign-in pages that begin with a script or a title are web pages too', () => {
+  for (const start of ['<script>location="http://10.0.0.1/"</script>', '<title>Sign in</title>', '<body onload="x()">', '<?xml version="1.0"?>\n<!DOCTYPE html>']) assert.ok(isWebPage(start), start);
+  for (const start of ['<unk>\n<s>\n', '{"a":"<html>"}', '#version: 0.2']) assert.ok(!isWebPage(start), start);
+});
+
+test('a service that moved for good is not called a sign-in page', async (t) => {
+  let status = 301;
+  const at = await server(t, () => [status, { location: 'https://new.example.com/mcp' }, '']);
+  for (status of [301, 308]) await assert.rejects(serviceClient(`${at}/mcp`, { name: 'Tasks' }).tools(), (e) => !e.page && /address/.test(e.message));
+  for (status of [302, 307]) await assert.rejects(serviceClient(`${at}/mcp`, { name: 'Tasks' }).tools(), (e) => e.page === true);
 });
