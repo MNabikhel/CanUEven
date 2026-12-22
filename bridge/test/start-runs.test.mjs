@@ -73,7 +73,7 @@ test('a first start, the next one, and an app that stops with a problem', { skip
   let r = await c.run();
   assert.deepEqual([r.curl, r.npm, r.launched, r.code], [1, 1, 1, 0], r.out);
   assert.match(r.out, /Node\.js: +not on this (PC|computer), fetching[^]*App parts: +not here yet[^]*App parts: +downloaded\./);
-  assert.deepEqual(c.local(), ['deps-4', 'node'], 'no download is left over');
+  assert.deepEqual(c.local(), ['deps-5', 'node'], 'no download is left over');
   r = await c.run();
   assert.deepEqual([r.curl, r.npm, r.launched, r.code], [0, 0, 1, 0], r.out);
   assert.match(r.out, /Node\.js: +already here[^]*App parts: +already here, nothing to download/);
@@ -152,7 +152,7 @@ test('two starts fetch Node.js at once: the slower one leaves the copy of the ot
   fs.writeFileSync(go, '');
   const r = await slow;
   assert.deepEqual([r.code, r.launched > 0, fs.existsSync(mark)], [0, true, true], r.out);
-  assert.deepEqual(c.local(), ['deps-4', 'node']);
+  assert.deepEqual(c.local(), ['deps-5', 'node']);
 });
 
 test('two first starts at once: both open the app, and the parts are fetched once', { skip }, async () => {
@@ -160,7 +160,7 @@ test('two first starts at once: both open the app, and the parts are fetched onc
   fs.writeFileSync(other, '');
   const both = await Promise.all([c.run(), c.run()]);
   for (const r of both) assert.equal(r.code, 0, both.map((b) => b.out).join('\n----\n'));
-  assert.deepEqual(c.local(), ['deps-4', 'node']);
+  assert.deepEqual(c.local(), ['deps-5', 'node']);
   assert.equal(both.filter((r) => /App parts: +downloaded\./.test(r.out)).length, 1);
 });
 
