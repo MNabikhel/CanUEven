@@ -374,9 +374,10 @@ export default {
     questionFirst();
     if (/[\u3400-\u9fff]/.test(text)) await loadSimple();
     const want = papersRequest(text, listPapers(ctx)) ?? goesOn(text);
-    if (!want) shown = null;
     // "how much space is in my documents" is a question for the model, unless the papers speak of it
-    return want?.maybe && !find(await openPapers(ctx, want.only), want.question, { simple: simple.of }).length ? null : want;
+    const ours = want && (!want.maybe || find(await openPapers(ctx, want.only), want.question, { simple: simple.of }).length > 0);
+    if (!ours) shown = null;
+    return ours ? want : null;
   },
   async run(want, ctx) {
     const list = listPapers(ctx), t = ctx.zh ? HOW.zh : HOW.en;
