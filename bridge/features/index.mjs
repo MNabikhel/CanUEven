@@ -67,6 +67,7 @@ import sure from './sure.mjs';
 import interpreter from './interpreter.mjs';
 import kept from './kept.mjs';
 import photo from './photo.mjs';
+import speech from './speech.mjs';
 
 export const FEATURES = [
   touch,
@@ -82,6 +83,7 @@ export const FEATURES = [
   kept,                                    // after the others: a question about something kept is one only when nothing else wants it
   aboutStep,                               // after all of them: whatever else is asked while a step is on the display
   photo,                                   // it says last: true, with a picture held it wants every question
+  speech,
 ];
 
 /** The first feature that wants this question: { feature, asked }, or null. */
