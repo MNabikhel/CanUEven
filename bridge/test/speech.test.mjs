@@ -198,7 +198,8 @@ test('a speech model that is damaged is fetched again by itself, once', async ()
     assert.equal((await sttOf(b)).ok, true);
     assert.equal(downloads(b).length, 1);
     assert.equal(m.sizeOf(DECODER), BYTES[DECODER]);
-    assert.equal(m.read('tokenizer.json'), '{}', 'the new file');
+    assert.equal(m.read('tokenizer.json'), change['tokenizer.json'] ? '{}' : '{ "ours": 1 }', 'a new file only where one was damaged');
+    assert.equal(m.read('config.json'), '{ "ours": 1 }', 'what was good stays');
     noPlace(b.log);
   }
 });
@@ -226,6 +227,50 @@ test('a download of the speech model that was cut off goes on: what is here stay
   await until('the download', () => b.log.includes('Speech-to-text: ready.'));
   assert.doesNotMatch(b.log, /damaged/);
   assert.equal(m.read('config.json'), '{ "ours": 1 }'); assert.equal(m.sizeOf(`${DECODER}.tmp.77.abc`), -1);
+});
+
+test('a speech model without a file the library goes on without is not ready, and only that file is fetched', async () => {
+  // as it is left after huggingface.co refused this one file: speech said it was ready, and wrote wrong words
+  const m = withModel({ 'generation_config.json': null }), b = await startBridge({ DATA_DIR: m.dir, FAKE_ASR_FAIL: 'files' });
+  await until('the repair', () => b.log.includes('Speech-to-text: ready.'));
+  assert.match(b.log, /A part of the speech model is not on this computer\. Fetching what is missing\.\.\.\nDownloading the speech model/);
+  assert.equal((await sttOf(b)).ok, true);
+  assert.equal(m.read('generation_config.json'), '{}');
+  assert.equal(m.read('config.json'), '{ "ours": 1 }', 'what was good stays'); assert.equal(m.sizeOf(DECODER), BYTES[DECODER]);
+});
+
+test('a file that the download does not bring: speech is not said to be ready, and it is fetched again', async () => {
+  const m = withModel({ 'generation_config.json': null });
+  const b = await startBridge({ DATA_DIR: m.dir, FAKE_ASR_FAIL: 'files', FAKE_ASR_REFUSE: 'generation_config.json' });
+  await until('the failed download', () => b.log.includes('Speech-to-text: NOT READY'));
+  assert.doesNotMatch(b.log, /Speech-to-text: ready\./);
+  for (let i = 0; i < 2; i++) assert.match((await sttOf(b)).error, /^The speech model \(about 77 MB\).*that did not work: a part of it did not arrive\. Connect to the internet, and CanUEven tries again/);
+  assert.equal(downloads(b).length, 1, 'not at every status check');
+  await request(b.port, 'POST', k('ask-audio'), { body: tone });          // a spoken question tries at once
+  assert.equal(downloads(b).length, 2);
+  noPlace(b.log);
+});
+
+test('a damaged small file with no internet: only that file is taken away', async () => {
+  const m = withModel({ 'generation_config.json': '{ "cut sho' });
+  const b = await startBridge({ DATA_DIR: m.dir, FAKE_ASR_FAIL: 'no-internet' });
+  await until('the failed download', () => b.log.includes('Speech-to-text: NOT READY'));
+  assert.match((await sttOf(b)).error, /huggingface\.co could not be reached/);
+  assert.equal(m.sizeOf('generation_config.json'), -1);
+  assert.equal(m.read('config.json'), '{ "ours": 1 }'); assert.equal(m.sizeOf(DECODER), BYTES[DECODER]);
+});
+
+test('a model named in STT_MODEL without generation_config.json asks for it, and is used also when it does not come', async () => {
+  const name = 'Xenova/whisper-small';
+  for (const refuse of ['', 'generation_config.json']) {
+    const m = withModel({ 'generation_config.json': null }, name);
+    const b = await startBridge({ DATA_DIR: m.dir, STT_MODEL: name, FAKE_ASR_FAIL: 'files', FAKE_ASR_REFUSE: refuse });
+    await until('the start summary', () => b.log.includes('Speech-to-text: built-in'));
+    assert.equal((await sttOf(b)).ok, true);
+    assert.equal(m.sizeOf('generation_config.json'), refuse ? -1 : 2);
+    assert.equal(/has no file generation_config\.json on this computer/.test(b.log), Boolean(refuse));
+    assert.equal(m.read('config.json'), '{ "ours": 1 }');
+  }
 });
 
 test('a speech model named in STT_MODEL is never deleted, and no message names its folder', async () => {

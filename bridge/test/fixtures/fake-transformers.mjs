@@ -11,6 +11,8 @@
 //                      "missing": the library cannot be loaded at all, as when it was not installed;
 //                      "files": it opens the files in the models folder, and only a download brings
 //                      the ones that are not there; "memory": its files are right, but there is no room for them
+//   FAKE_ASR_REFUSE    a file that no download brings, as when huggingface.co refuses that one. As the library
+//                      does, the stand-in goes on without generation_config.json
 //   FAKE_ASR_DELAY_MS  loading the model takes this long
 //   FAKE_ASR_DOWNLOAD_MS  a download (a load while downloads are allowed) takes this long
 import fs from 'node:fs';
@@ -23,14 +25,22 @@ if (process.env.FAKE_ASR_FAIL === 'missing') {
 // the standard model's files, with their real sizes (empty inside)
 const BYTES = { 'onnx/encoder_model_quantized.onnx': 23200850, 'onnx/decoder_model_merged_quantized.onnx': 53707539 };
 const JSONS = ['config.json', 'generation_config.json', 'preprocessor_config.json', 'tokenizer.json', 'tokenizer_config.json'];
-function openFiles(folder, download) {
-  for (const name of [...Object.keys(BYTES), ...JSONS]) {
+function bring(folder, names) {
+  for (const name of names) {
     const file = path.join(folder, name);
-    if (download && !fs.existsSync(file)) {
+    if (name !== process.env.FAKE_ASR_REFUSE && !fs.existsSync(file)) {
       fs.mkdirSync(path.dirname(file), { recursive: true });
       fs.writeFileSync(file, '{}');
       if (BYTES[name]) fs.truncateSync(file, BYTES[name]);
     }
+  }
+}
+function openFiles(folder, download) {
+  const all = [...Object.keys(BYTES), ...JSONS];
+  if (download) bring(folder, all);
+  for (const name of all) {
+    const file = path.join(folder, name);
+    if (name === 'generation_config.json' && !fs.existsSync(file)) continue;   // optional to the library
     if (BYTES[name] ? fs.statSync(file).size !== BYTES[name] : !JSON.parse(fs.readFileSync(file, 'utf8'))) throw new Error(`Load model from ${file} failed:Protobuf parsing failed.`);
   }
 }
@@ -41,7 +51,16 @@ function record(entry) {
   if (process.env.FAKE_ASR_LOG) fs.appendFileSync(process.env.FAKE_ASR_LOG, JSON.stringify(entry) + '\n');
 }
 
-export const env = {};
+// The model counts as already on this computer, unless the test says otherwise: its small files are there
+// (the large ones only where a test needs them: they are 77 MB).
+let cache = '';
+export const env = {
+  get cacheDir() { return cache; },
+  set cacheDir(dir) {
+    cache = dir;
+    if (!['files', 'offline', 'no-internet'].includes(process.env.FAKE_ASR_FAIL)) bring(path.join(dir, 'Xenova/whisper-base'), JSONS);
+  },
+};
 
 export class Tensor {
   constructor(type, data, dims) { Object.assign(this, { type, data, dims }); }
@@ -58,6 +77,7 @@ export async function pipeline(task, name, opts) {
   if (fail === 'files') openFiles(path.join(env.cacheDir, name), env.allowRemoteModels);
   if (fail === 'memory') throw new Error(`Load model from ${path.join(env.cacheDir, name, 'onnx')} failed:bad allocation`);
   if (fail === 'no-internet') throw new TypeError('fetch failed');
+  if (fail !== 'files' && env.allowRemoteModels) bring(path.join(env.cacheDir, name), JSONS);
 
   // the library's own way: it reads the sound itself (the bridge takes it for more than Whisper takes at once)
   const asr = async (audio, options) => {
