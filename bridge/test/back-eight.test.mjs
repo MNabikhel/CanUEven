@@ -89,7 +89,7 @@ test('"那个……算了，不用了" with nothing asked and nothing offered de
   const page = await phone(t);
   const says = ['那个……算了，不用了', '那個……算了，不用了', '算了，不用了', '那个，不用了', '那個……算了'];
   for (const said of says) {
-    for (const order of ['定一个十分钟的计时器', '十分钟后提醒我关火', '設一個十分鐘的計時器', '提醒我下午三点开会']) {
+    for (const order of ['定一个十分钟的计时器', '十分钟后提醒我关火', '設一個十分鐘的計時器', '一小时后提醒我开会']) {
       const a = page(); await a.say(order); await a.say(said);
       assert.equal(a.tools.timers.length, 1, `${order} / ${said}`);
     }
