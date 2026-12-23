@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
-import { watched, watchEnv, KEY } from './fixtures/watch.mjs';
+import { watched, watchEnv, fakeModel, KEY } from './fixtures/watch.mjs';
 import { FEATURES } from '../features/index.mjs';
 
 // Another device that says it is this computer: the bridge listens to this computer only here, so a small part added at the
@@ -115,4 +115,30 @@ test('who can reach what: the real bridge, asked by a phone, another device, ano
     assert.equal(r.status, 403);
     assert.deepEqual(w.model.asked, []);
   });
+});
+
+test('a question whose phone has gone away is cancelled at the model, however it was asked', async (t) => {
+  // a door in front of the stand-in for LM Studio, which counts the requests that are open there
+  let held = null, running = 0;
+  const model = await fakeModel(async () => { await held; return 'Four.'; }), door = http.createServer((req, res) => {
+    if (req.method === 'POST') { running++; res.on('close', () => { running--; }); }
+    req.pipe(http.request({ host: '127.0.0.1', port: model.port, method: req.method, path: req.url, headers: req.headers }, (r) => { res.writeHead(r.statusCode, r.headers); r.pipe(res); }).on('error', () => res.destroy()));
+  });
+  await new Promise((r) => { door.listen(0, '127.0.0.1', r); });
+  t.after(() => { door.closeAllConnections(); door.close(); model.close(); });
+  const w = await watched(t, { env: { LLM_URL: `http://127.0.0.1:${door.address().port}/v1` } });
+  const until = async (holds, what) => { for (const end = Date.now() + 15000; !holds();) { assert.ok(Date.now() < end, what); await new Promise((r) => setTimeout(r, 20)); } };
+  const tools = { 'X-Tools': Buffer.from('{}').toString('base64') };
+  const { turn } = (await w.ask('What is a fjord?', { query: 'stream=live' })).trim().split('\n').map((l) => JSON.parse(l)).at(-1);
+  let go; held = new Promise((r) => { go = r; });
+  try {
+    for (const [how, route, body] of [['a question', 'ask-text', { text: 'What is a glacier?' }], ['"shorter"', 'ask-again', { how: 'shorter', turn }], ['a list', 'ask-text', { text: 'Make a packing list for the beach' }]]) {
+      await until(() => !running, 'the model is free');
+      const phone = http.request({ host: '127.0.0.1', port: w.port, method: 'POST', path: `/k/${KEY}/${route}`, headers: { Host: `192.168.1.20:${w.port}`, ...tools } });
+      phone.on('error', () => {}).end(JSON.stringify(body));
+      await until(() => running, `${how} reaches the model`);
+      phone.destroy();
+      await until(() => !running, `${how} is cancelled`);
+    }
+  } finally { go(); }
 });
