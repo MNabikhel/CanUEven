@@ -134,4 +134,5 @@ test('What the assistant may use: there only when the computer has the list, one
   ticks()[0].checked = false; ticks()[0].say('change'); await settle();
   assert.deepEqual(posts, [['assistant-may', { id: 'app:promises', on: false }]]); assert.equal(how.textContent, '1 off'); assert.equal(ticks()[0].checked, false);
   ticks()[2].checked = true; ticks()[2].say('change'); await settle(); assert.deepEqual(posts.at(-1), ['assistant-may', { cloudApps: true }]); assert.equal(ticks()[2].checked, true);
+  list = { ...list, damaged: true }; await open(); assert.equal(ticks().length, 2, 'while the file is damaged the computer refuses the cloud box, so it is not offered');
 });

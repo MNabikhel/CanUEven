@@ -321,7 +321,7 @@ place: hearing.language
 ask: i want traditional chinese; wrong characters; why is chinese in simplified; why is it traditional; change the chinese characters
 问: 我要繁体字; 怎么变成繁体了; 字体不对; 怎么改成简体
 en: Choose Simplified or Traditional characters under Settings, Hearing, or say which you want here.
-zh: 在设置的语音部分选简体或繁体，也可以在这里告诉我要哪种。
+zh: 在设置的语音识别部分选简体或繁体，也可以在这里告诉我要哪种。
 place: hearing.chinese
 
 ## cut-off

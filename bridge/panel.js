@@ -255,7 +255,7 @@ function drawWaysToAnswer() {
   if (ways.firstElementChild !== first) ways.append($(cannot ? 'way-local' : 'way-key'));
   const workIq = Boolean(health?.workIq?.on);                  // company information: no key is asked for next to it
   $('home-key-box').hidden = workIq;
-  $('use-cloud-line').hidden = !workIq;                        // without the field, the way on is through Settings
+  $('use-cloud-line').hidden = !(workIq || unknownKey());      // without the field, or with a key of another kind, the way on is through Settings
   if (workIq) forgetHomeKey();
 }
 /** What stands on the buttons for a download, and what to say when the disk is nearly full.
@@ -273,6 +273,8 @@ const cloudWarning = (company) => [`With this choice, questions for the AI and i
   'Your papers never do, and your calendar and to-dos do not, unless you allow it under Connectors.', "Don't use it for company or confidential information unless that is approved.", speechGoes(health)];
 /** Whose key is this? Anthropic's begin with sk-ant-, OpenAI's with sk-. '': neither. */
 const whoseKey = (key) => (key.startsWith('sk-ant-') ? 'anthropic' : key.startsWith('sk-') ? 'openai' : '');
+/** Something in the field that is neither company's key, nor the start of one. */
+function unknownKey() { const key = $('home-key').value.trim(); return !key.startsWith('sk-') && !'sk-'.startsWith(key); }
 let homeKeyBusy = false;
 const homeKey = () => $('home-key').value.trim();
 function drawHomeKey() {
@@ -281,9 +283,10 @@ function drawHomeKey() {
   const opening = Boolean(p) && $('home-key-part').hidden;
   $('home-key-part').hidden = !p;
   $('home-key-help').hidden = $('home-key-make').hidden = Boolean(p);       // there is a key now: how to get one is read
+  $('use-cloud-line').hidden = !(health?.workIq?.on || unknownKey());
   $('home-key').readOnly = $('home-key-ok').disabled = homeKeyBusy;
   // one blue button: with something in the field it is this way, and the other one steps back
-  $('lm-get').classList.toggle('next', !some);
+  $('lm-get').classList.toggle('next', !some || !p);
   $('home-key-use').classList.toggle('next', may); $('home-key-use').setAttribute('aria-disabled', String(!may));
   if (!p) return;
   const said = cloudWarning(SERVICES[p].company), warn = $('home-key-warn');
@@ -324,7 +327,7 @@ $('home-key-use').onclick = async () => {
     if (dirty) { form.elements.provider.value = settings.provider; drawProviderPart(); asSaved = ''; changed(); } else drawSettings();   // what is saved is another now: only Save or Undo ends the open change
     await Promise.all([refreshHealth(), refreshPc(), refreshLm()]);
     if (!$('home').hidden) $('headline').focus({ preventScroll: true });   // the button that had the keyboard is gone
-  } catch (e) { note('home-key-note', e.message, 'bad'); }
+  } catch (e) { note('home-key-note', e.message, 'bad'); $('home-key-use').scrollIntoView?.({ block: 'nearest' }); }
   homeKeyBusy = false; drawHomeKey();
 };
 /** Settings, with the part for a key of one's own open. Nothing is changed before Save. */
