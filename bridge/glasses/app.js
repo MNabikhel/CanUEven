@@ -301,7 +301,7 @@ export default {
       take(tool) {
         const lang = tool.lang ?? 'en';
         if (tool.do === 'run') {
-          begin(tool.app, lang, tool.view); if (tool.said && it) it.said = { text: tool.said, until: now() + SAID_MS };
+          begin(tool.app, lang, tool.view); if (tool.said && it) it.said = { text: tool.said, until: now() + SAID_MS, next: tool.idea };
           // closed before it got here (too many apps at once): the page's own screen takes its place
           const shown = open(); if (shown && !it) leave(); return shown;
         }
@@ -445,7 +445,8 @@ export default {
         // somewhere else meanwhile, and the computer can be asleep just now. Lines for the first screen: once.
         if (!asked || Math.abs(now() - asked) >= 60000) { asked = now(); Promise.resolve().then(() => get('app-reminders')).then((r) => { remindersOf(r); if (!homed && r.home && !line) line = r.home; homed = true; }).catch(() => {}); }
         if (session()?.hearing && !(it === session() && isOpen())) stopHearing(session(), false, true);   // something covers it: the microphone is off
-        if (it?.said && now() >= it.said.until) { it.said = null; if (isOpen()) redraw(); }
+        // after the wearer's words, the one idea for a moment
+        if (it?.said && now() >= it.said.until) { it.said = it.said.next ? { text: it.said.next, until: now() + SAID_MS } : null; if (isOpen()) redraw(); }
         if (it?.mode === 'run') { if (it.fails && !it.view && !it.opening && isOpen() && now() >= it.retryAt && it.fails < 4) openThere(it); else look(it); }
         else if (it?.mode === 'visit' && isOpen() && !it.busy && it.seenAt && now() - it.seenAt >= it.stays) { endVisit(); leave(); }
         if (it?.shut && it.asked && !isOpen() && now() - it.shut > SHUT_MS) it = null;     // it had ended by itself

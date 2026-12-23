@@ -9,7 +9,7 @@ import glassapps, { glassApps } from './glassapps.mjs';
 import { appOff, offSaid } from './off.mjs';
 import { connectorsFor } from '../connectors/index.mjs';
 import { ideasFor } from '../builder/ideas.mjs';
-import { together, ENDS, DISLIKES, HOW_LONG, shapes, mightShape, clearly } from '../builder/together.mjs';
+import { together, ENDS, DISLIKES, HOW_LONG, shapes, mightShape, clearly, plainlyNot, FEEDBACK } from '../builder/together.mjs';
 import { isChinese, othersWait, phonePage } from '../lib.mjs';
 
 const WORDS = {
@@ -64,12 +64,15 @@ function offered(ctx, wish, id, stays, ask) {
 /** Is the session's app what the wearer has in front of them? Its own screen, or the app open under an answer. */
 function inHand(ctx, id = together.id()) {
   if (!id) return false;
-  if (ctx.about?.kind === 'builder') return String(ctx.about.id) === id;
+  // (its own screen, or a card about it that is still up)
+  if (ctx.about?.kind === 'builder') return String((ctx.about.offer ? offers.get(String(ctx.about.offer))?.id : ctx.about.id) ?? '') === id;
   if (ctx.about && !['app', 'meant'].includes(ctx.about.kind)) return false;
   if (ctx.about?.kind === 'app' && ctx.about.id && String(ctx.about.id) !== id) return false;
   if (ctx.desk) return false;                                             // typed in the chat on the computer: not said to the glasses
   try { return glassApps(ctx).runner.openNow().at(-1)?.app === id; } catch { return false; }
 }
+/** Is that app what the wearer looks at, with nothing over it? */
+const onTop = (ctx) => inHand(ctx) && (ctx.about?.kind === 'builder' || !together.isAway());
 /** The one idea for an app that needed no model, as a line to show over it; '' for none. */
 async function ideaFor(ctx, id) {
   const shown = together.ideasFor(id);
@@ -89,19 +92,23 @@ async function opened(made, ctx, said) {
   const { tool } = await glassapps.run({ do: 'open', app: { id: made.id, name: made.name } }, ctx);
   let idea = '';
   if (ctx.tools !== false) { together.start(made.id); together.remember(made.id, said); idea = await ideaFor(ctx, made.id); }
-  return { reply: words(ctx)[made.same ? 'already' : made.change ? 'changedAtOnce' : 'atOnce'](made.name), tool: { ...tool, said: idea || heard(said) } };
+  return { reply: words(ctx)[made.same ? 'already' : made.change ? 'changedAtOnce' : 'atOnce'](made.name), tool: { ...tool, said: heard(said), ...(idea ? { idea } : {}) } };
 }
 
 export default {
   name: 'builder',
   /** While an app is being shaped, a sentence that is surely about its screen is for the builder before anyone. */
   onDisplay: (text, ctx) => Boolean(ctx.maker && passOn !== text && shapes(text) && inHand(ctx)),
+  /** A question about the app on the display is not answered before it was looked at here: "can you show the week?" */
+  keeps: (text, ctx) => Boolean(ctx.maker && passOn !== text && !plainlyNot(text) && onTop(ctx)),
+  /** A question that goes straight to the model: it lies over the app now. */
+  passed() { together.away(); },
   async match(text, ctx) {
     const { maker } = ctx;
     if (!maker) return null;
     const said = await this.finds(text, ctx);
     passOn = '';
-    if (!said) maker.passed();                                              // something else was talked about
+    if (!said) { maker.passed(); if (!ctx.desk) together.away(); }           // something else was talked about
     return said;
   },
   async finds(text, ctx) {
@@ -168,8 +175,14 @@ export default {
     if (change) return change.told || !await others() ? { do: 'change', ...change } : null;
     const offer = passOn === text ? '' : offerFor(text);
     if (offer && !await others()) return { do: 'offer', wish: offer };
-    // only perhaps about the app: one card asks, and nothing has left before its tap
-    if (kept && shown?.state !== 'building' && passOn !== text && mightShape(text) && !notForBuilder(text) && !await others()) return { do: 'might', id: mine, change: text };
+    // With the app on the display a sentence is about it unless it plainly is not; with something over it, only what
+    // surely sounds like it. One card asks, and nothing has left before its tap.
+    const about = kept && shown?.state !== 'building' && passOn !== text && (onTop(ctx) ? !plainlyNot(text) : mightShape(text));
+    if (about && !notForBuilder(text) && !await others()) {
+      // under the yes, what clearly speaks of the app needs no second card; short words about what was just made go at once
+      const covered = companyOf(ctx) && together.allowed(mine, companyOf(ctx), chosenIn(ctx)?.provider) && clearly(text, names.find((a) => a.id === mine)?.name);
+      return { do: covered || FEEDBACK.test(text.trim()) ? 'change' : 'might', id: mine, change: text };
+    }
     return null;
   },
   forget(why) { passOn = ''; if (why !== 'idle') together.end(); if (why !== 'idle') for (const [t, o] of offers) if (why !== 'new' || !othersWait(o)) offers.delete(t); },
