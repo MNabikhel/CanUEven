@@ -4,7 +4,7 @@
 import { simplified } from './understand.mjs';
 
 // It asks, or says something is wrong. A command ("add ... to my list") has neither.
-const ASKS = /[?？]|^(?:how|what|which|where|why|when|who|can|could|i |my |do|does|is|are|will|would|should|wat|help|pls|please)\b|\b(?:help|how to|how do|not|no|cant|can't|cannot|wont|won't|doesn'?t|does nothing|nothing|blocks?|blocked|quarantined?|where|will|can i|is it|error|fail|problem|probelm|trouble|wrong|slow|stuck|need|want|recommend|recomendation|install|instal|set ?up|connect|conect|too|keeps?|pls|plz)\b|[吗呢么啊呀]|怎|什么|哪|为何|能不能|可以|行不行|不了|不能|不上|不出|失败|错|无效|连不|没有|没法|太|卡|慢|帮|教|求|推荐|能|打不|拦|要不要|是不是|会不会|改了啥|有新版|提示/u;
+const ASKS = /[?？]|^(?:how|what|which|where|why|when|who|can|could|i |my |do|does|is|are|will|would|should|wat|help|pls|please)\b|\b(?:help|how to|how do|not|no|cant|can't|cannot|wont|won't|doesn'?t|does nothing|nothing|stopped|blocks?|blocked|quarantined?|where|will|can i|is it|error|fail|problem|probelm|trouble|wrong|slow|stuck|need|want|recommend|recomendation|install|instal|set ?up|connect|conect|too|keeps?|pls|plz)\b|[吗呢么啊呀]|怎|什么|哪|为何|能不能|可以|行不行|不了|不能|不上|不出|失败|错|无效|连不|没有|没法|太|卡|慢|帮|教|求|推荐|能|打不|拦|要不要|是不是|会不会|改了啥|有新版|提示/u;
 // Words that are about setting up wherever they stand: a fragment with one of them is a plea too
 const PLAIN = /lm ?studio|lmstudio|api ?k(?:ey|ye)|\bqr\b|wi-?fi|vpn|hotspot|firewall|密钥|秘钥|二维码|扫码|模型|权限|功能|\bllm\b|proxy|网络|网线|热点|防火墙|更新|版本|公司/u;
 // Not about CanUEven, though a word fits
@@ -56,11 +56,16 @@ const TOPICS = [
 
 /* A common word alone is no plea about CanUEven ("what colour glasses should a welder wear", "a neural
  * network"): the sentence must also say something about this set-up. */
+// The bare noun is never enough: "why do my glasses fog up", "connect a hose to a tap", "scan a fax"
+const PHONE = /phone|fone|手机|安卓|android/u, GLASSES = /glasses|眼镜/u;
+const OF_APP = /canueven|even (?:app|hub)|computer|\bpc\b|电脑|\bqr\b|二维码|扫|\b(?:the|this|my) code\b|code (?:is|too|wo)|scanned|square thing/u;
+const WITH_PHONE = /glasses|眼镜|pair|conn?e?ct|conect|scan|扫|连|set(?:ting)? ?(?:up)?\b|use (?:this|it)|stopped working|install|\bapp\b|装|two|both|同时|两|可以吗/u;
+const WITH_GLASSES = /pair|conn?ect|conect|disconnect|nothing|blank|not (?:show|connect|work)|连|配对|不显示|没(?:显示|反应)/u;
 const NEEDS = {
-  'connect-phone': /canueven|even (?:app|hub)|computer|\bpc\b|\bconn?e?ct|\bconect|\bfone\b|\bapp\b|square|camera|yesterday|today|昨天|\bpair|\bscan|hook|\bqr\b|\b(?:the|this|my) code\b|code (?:is|too|wo)|glasses|disconnect|install|android|iphone|\b(?:two|both)\b|安卓|苹果|装|两|同时|配对|连|扫|二维码|电脑|眼镜/u,
+  'connect-phone': (said) => OF_APP.test(said) || (PHONE.test(said) && WITH_PHONE.test(said)) || (GLASSES.test(said) && WITH_GLASSES.test(said)),
 };
 /** Words of a general question that a topic word can stand in. */
-const ELSEWHERE = /\b(?:python|java(?:script)?|postal|zip|area|morse|discount|loop|function|song|welder|wear|(?:not|won'?t) charge|charging|battery|sleep|充电|睡|role model|neural|song|piano|what company (?:makes|owns)|which company (?:makes|owns))\b|邮编|焊/u;
+const ELSEWHERE = /\b(?:python|java(?:script)?|postal|zip|area|morse|discount|loop|function|song|welder|wear|(?:not|won'?t) charge|charging|battery|sleep|充电|睡|role model|neural|song|piano|what company (?:makes|owns)|which company (?:makes|owns))\b|邮编|焊|传真/u;
 
 /** The id of the passage for a sentence that asks for help with setting up, or ''. */
 export function setupHelp(text) {
@@ -71,7 +76,7 @@ export function setupHelp(text) {
     const part = parts.find(([re]) => re.test(said));
     const needs = NEEDS[otherwise];
     // "... on the glasses" is something to show there, unless it says that something is wrong
-    if (needs && (!needs.test(said) || (otherwise === 'connect-phone' && /on (?:the|my) glasses\W*$/u.test(said)))) return '';
+    if (needs && (!needs(said) || (otherwise === 'connect-phone' && /on (?:the|my) glasses\W*$/u.test(said)))) return '';
     return part ? part[1] : otherwise;
   }
   return '';
