@@ -44,8 +44,9 @@ const ORDERS = {
   bare: [
     ['stop', 'talk:leave'], ['never mind', 'talk:leave'],
     // a wish for an app that does not say "make me an app"
-    ['An app that counts my push-ups', BUILD], ['an app to track my water', BUILD], ['make something to track my water', BUILD], ['build me something that reminds me to drink', BUILD], ['create something that lists my books', BUILD],
-    ['一个记录俯卧撑的应用', BUILD], ['做个东西帮我记喝水', BUILD], ['做个东西提醒我喝水', BUILD],
+    ['An app that counts my push-ups', OFFER], ['an app to track my water', OFFER],     // no verb of asking: offered, so that a remark never builds
+     ['make something to track my water', BUILD], ['build me something that reminds me to drink', BUILD], ['create something that lists my books', BUILD],
+    ['一个记录俯卧撑的应用', OFFER], ['做个东西帮我记喝水', BUILD], ['做个东西提醒我喝水', BUILD],
     // most likely one: asked first
     ['Build me a habit tracker', OFFER], ['make a water counter', OFFER], ['create a tip calculator', OFFER], ['make me a meal planner', OFFER], ['build a badminton scoreboard', OFFER], ['Can you make me a mood logger?', OFFER], ['build me a dinner picker', OFFER],
     ['做一个喝水记录器', OFFER], ['做一个每天早上和晚上都要用的喝水习惯记录器', OFFER], ['做个计数器', OFFER], ['弄一个小费计算器', OFFER], ['做一个羽毛球记分板', OFFER], ['做一个工作看板', OFFER],

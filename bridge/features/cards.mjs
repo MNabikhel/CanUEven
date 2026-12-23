@@ -43,7 +43,7 @@ export function cardsRequest(text, known = () => false) {
     ?? s.match(new RegExp(`^()((?:[\\w'-]+ ){0,3}?)${CARDS} (?:about|on|for|of|with) (.+)$`, 'i'));
   if (make) {
     const [, n = '', kind = '', about = ''] = make;
-    if (/\b(?:are|is|do|does|how|what|why)\b/i.test(kind)) return null;
+    if (/\b(?:are|is|do|does|how|what|why|i|my|we|he|she|they|our|his|her|their|uses?|used|needs?|has|have|had|lost|bought|made)\b/i.test(kind)) return null;     // "my daughter uses flash cards"
     const topic = tidy(`${kind}${about}`);
     if (!topic) return null;
     const language = new RegExp(`\\b(?:${LANGUAGES})\\b`, 'i').test(topic) && (new RegExp(`\\b(?:${WORDS})\\b`, 'i').test(topic) || new RegExp(`^(?:learning )?(?:${LANGUAGES})$`, 'i').test(topic));

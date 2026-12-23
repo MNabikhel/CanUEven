@@ -58,6 +58,9 @@ export function whereFor(wish) {
   return NEEDS_A_SCREEN.test(s) ? 'computer' : 'glasses';
 }
 
+// A remark about an app, a complaint or what somebody showed, asks for nothing
+const MERELY = /[,;] but (?:they|it|that|there)\b|\bis what\b|^another app to install\b|\bworks for once$|[，,](?:可是|但是|不过|不過)/i;
+
 /** What a sentence asks to have built: { wish, where: 'glasses' | 'computer', unclear }, or null for an
  *  ordinary question. unclear: an app is wanted, but not what it should do. */
 export function wishFor(text) {
@@ -65,8 +68,8 @@ export function wishFor(text) {
   if (!s || s.length > MAX_REQUEST) return null;
   if (BARE.test(s) || ZH_BARE.test(s)) return { wish: s, where: 'glasses', unclear: true };
   if (ZH_ABOUT_APPS.test(s)) return null;
-  const wish = appRequest(s) ?? (/[?？]$/.test(s) ? null
-    : (s.match(WANT) ?? s.match(FOR_GLASSES) ?? s.match(ONE_THAT) ?? s.match(SOMETHING) ?? s.match(ZH_MAKE) ?? s.match(ZH_WANT) ?? s.match(ZH_ONE_THAT) ?? s.match(ZH_SOMETHING))?.[1]?.trim()) ?? null;
+  const wish = appRequest(s) ?? (/[?？]$/.test(s) || MERELY.test(s) ? null
+    : (s.match(WANT) ?? s.match(FOR_GLASSES) ?? s.match(SOMETHING) ?? s.match(ZH_MAKE) ?? s.match(ZH_WANT) ?? s.match(ZH_SOMETHING))?.[1]?.trim()) ?? null;
   return wish ? { wish, where: whereFor(wish), unclear: false } : null;
 }
 
@@ -76,8 +79,8 @@ const ZH_OFFER = /^(?:请|請|麻烦|麻煩|帮我|幫我|给我|給我|你能|�
 /** What could be built, when a sentence only sounds like a wish for an app: the words for it, or ''. */
 export function offerFor(text) {
   const whole = bare(text), s = /^(?:can|could|would|will) you\b/i.test(whole) ? whole.replace(/\?$/, '') : whole;
-  if (!s || s.length > MAX_REQUEST || wishFor(s)) return '';
-  return (s.match(OFFER) ?? s.match(ZH_OFFER))?.[1]?.trim().replace(/ for (?:me|us)$/i, '') ?? '';
+  if (!s || s.length > MAX_REQUEST || wishFor(s) || MERELY.test(s)) return '';
+  return (s.match(OFFER) ?? s.match(ZH_OFFER) ?? s.match(ONE_THAT) ?? s.match(ZH_ONE_THAT))?.[1]?.trim().replace(/ for (?:me|us)$/i, '') ?? '';
 }
 
 // ---- the answer to the one question ----
