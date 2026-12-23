@@ -45,3 +45,13 @@ test('the model\'s claim of a deed is not shown when nothing was done', () => {
 test('how something is done is not a claim', () => {
   for (const [text, reply] of [['how do alarm clocks work', 'The alarm is set by turning the knob at the back.'], ['闹钟怎么用', '我可以告诉你：设置闹钟要转后面的旋钮。']]) assert.deepEqual(honest(text, reply), { note: '', reply }, text);
 });
+test('nothing was done: no promise of a deed stands either', () => {
+  for (const text of ['Tell me at half eleven', 'six minutes, start six minutes', 'can you put that down', 'note that, 38.4 at five past one', 'dentist at three today']) {
+    for (const reply of ["Sure, I'll remind you at half eleven.", "Okay, I'll put that down.", "Noted. I've made a note of 38.4 at 1:05.", 'Starting a six minute timer now.', 'Got it, I will tell you at 11:30.', "I'll keep that in mind."]) {
+      const got = honest(text, reply); assert.equal(got.reply, '', `${text}: ${reply}`); assert.match(got.note, /^Nothing was (done|set)/, text);
+    }
+    assert.equal(honest(text, 'Let me know how it goes.').reply, 'Let me know how it goes.');
+  }
+  assert.equal(honest('下午三点看牙医', '好的，我会提醒你。').reply, '');
+  assert.equal(honest('who was Ada', "I'll start with her childhood. I'll tell you about the engine too.").note, '');
+});
