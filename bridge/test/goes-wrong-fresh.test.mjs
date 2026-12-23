@@ -10,6 +10,7 @@ import { featureFor, featureRoute } from '../features/index.mjs';
 import { makeGlassStore } from '../glassapps/store.mjs';
 import { cardStore } from '../features/cards.mjs';
 import { looksRight } from '../features/interpreter.mjs';
+import { homeState } from '../panel/setup.js';
 
 const NOW = Date.parse('2026-12-23T14:00:00Z');
 const page = (answers = {}) => {
@@ -255,4 +256,10 @@ test('a glasses app whose change or undo cannot be written stays as it was, code
     assert.equal(store.get(id).name, 'Count two');
   }
   fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('Home says that the address changed when the phone still uses the old one', () => {
+  const pc = { targets: [{ kind: 'wifi' }], phoneSeenAt: NOW - 600000, addressChanged: true };
+  const home = homeState({ health: { llm: { ok: true }, stt: { ok: true } }, pc, setup: {}, now: NOW });
+  assert.match(home.lead, /address has changed. Scan the code again on your phone/);
 });

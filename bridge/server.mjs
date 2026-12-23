@@ -1516,6 +1516,7 @@ async function health(quick = false) {
 
 // ---- the app's own screen on this PC ----------------------------------------------------
 let phoneSeenAt = 0;                       // when another device last used the bridge key
+let phoneHost = '';                        // the address of this computer it asked for
 let phoneSeenSafelyAt = 0;                 // the same, but only over an encrypted connection
 let phoneOldCodeAt = 0;                    // when another device last came with a key that is not this bridge's: an old code
 let phoneRefusedAt = 0;                    // when another device was last turned away: Work IQ is on, and it came in over plain Wi-Fi
@@ -1814,8 +1815,11 @@ function fromOwnScreen(req) {
 // chat: the next four were inside pcOnly: the chat does the same things
 /** How the phone reaches this computer, and what else the screen looks at. No address with the key. */
 async function pcView() {
+  const ways = await targets();
   return {
-    targets: (await targets()).map(({ label, step, kind, otherVpn }) => ({ label, step, kind, otherVpn })), phoneSeenAt, phoneRefusedAt, phoneOldCodeAt,
+    // the address the phone used is none of this computer's any more: it went to another network
+    addressChanged: Boolean(phoneHost && ways.length && !ways.some((t) => new URL(t.url).hostname === phoneHost)),
+    targets: ways.map(({ label, step, kind, otherVpn }) => ({ label, step, kind, otherVpn })), phoneSeenAt, phoneRefusedAt, phoneOldCodeAt,
     encryptedOnly: Boolean(cfg.workIq), localOnly: LOCAL_ONLY, port: PORT, platform: process.platform,
     simulator: { available: Boolean(simulatorProgram()), open: Boolean(simulator) }, version: VERSION,
     wishesTo: cfg.builder?.provider.cloud ? SERVICES[cfg.builder.service]?.company ?? '' : '',      // wishes for apps leave this computer for this company
@@ -1941,7 +1945,7 @@ async function api(req, res, route, query) {
   const refused = Boolean(cfg.workIq) && !encrypted;
   if (/^(?:do\/|ask-|chat(?:\/|$))/.test(route)) forgetIfOld();           // chat/: a sentence typed on the computer
   // a device that is turned away is not "connected": Home says why instead
-  if (!local) { if (refused) phoneRefusedAt = Date.now(); else phoneSeenAt = Date.now(); if (encrypted) phoneSeenSafelyAt = phoneSeenAt; }
+  if (!local) { if (refused) phoneRefusedAt = Date.now(); else phoneSeenAt = Date.now(); if (encrypted) phoneSeenSafelyAt = phoneSeenAt; if (!refused) phoneHost = String(req.headers.host || '').toLowerCase().replace(/:\d+$/, ''); }
   else if (await pcOnly(req, res, route, query, version) !== false) return;
   if (req.method === 'GET' && (route === '' || route === 'index.html')) return page(req, res, 'app.html');
   if (req.method === 'GET' && /^(?:sdk|glasses\/.*)\.js$/.test(route)) return script(req, res, route, version);

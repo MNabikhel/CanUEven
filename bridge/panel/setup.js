@@ -23,6 +23,7 @@ export function setupSteps({ health, pc, setup, nowhere = false, openFor = 0, no
   const wifi = pc?.targets?.some((t) => t.kind === 'wifi');
   if (pc?.localOnly && !pc.targets?.length) step('The phone opened CanUEven', here, 'bad', 'CanUEven listens only to this computer, so the phone cannot reach it.');
   else if (pc?.encryptedOnly && recent(pc.phoneRefusedAt || 0)) step('The phone opened CanUEven', false, 'bad', 'It came over plain Wi-Fi. While Work IQ is on it needs an encrypted connection. Choose that way under the steps, then scan the code again.');
+  else if (!here && pc?.addressChanged) step('The phone opened CanUEven', false, 'bad', 'The address has changed. Scan the code again on your phone.');
   else if (!here && recent(pc?.phoneOldCodeAt || 0)) step('The phone opened CanUEven', false, 'bad', 'A phone came with an old code. Scan the code on this screen.');
   else if (onlyBrowser) step('The phone opened CanUEven', false, 'bad', pc.targets?.[0]?.kind !== 'wifi' ? "Your phone's browser reached this computer, so the connection works. In the Even app, open Even Hub and scan the code there." : "Your phone's browser reached this computer, so the Wi-Fi and the firewall let it through. In the Even app, open Even Hub and scan the code there. On an iPhone, also check Settings, Privacy & Security, Local Network: the Even app must be allowed.");
   else if (!here && seenAt) step('The phone opened CanUEven', false, '', 'It was connected before and is not now. The page stops when the phone locks: scan the code again.');
