@@ -102,3 +102,14 @@ test('"那个……算了，不用了" with nothing asked and nothing offered de
     assert.equal(a.tools.timers.length, 0, said);
   }
 });
+
+test('煮面八分钟计时 is a timer with a name, and "取消所有计时器" stops it; 提醒我 stays a reminder', async (t) => {
+  const page = await phone(t);
+  for (const all of ['取消所有计时器', 'cancel all timers', '全部停止']) {
+    const a = page(); await a.say('煮面八分钟计时'); await a.say('煮蛋三分钟计时');
+    assert.deepEqual(a.names(), ['煮蛋', '煮面'].sort(), all); await a.say(all);
+    assert.deepEqual(a.names(), [], all);
+  }
+  const b = page(); await b.say('八分钟后提醒我煮面'); await b.say('取消所有计时器');
+  assert.deepEqual(b.names(), ['煮面']);
+});

@@ -107,8 +107,8 @@ function byName(said, timers) {
   return null;
 }
 
-const start = (seconds, name, zh) => (seconds > LONGEST ? { tool: { kind: 'timer', do: 'tooLong' }, reply: zh ? '计时最长 24 小时。' : 'A timer can run for 24 hours at most.' }
-  : { say: zh ? (name ? `${inWords(seconds, true)}后提醒我${name}` : `${inWords(seconds, true)}计时`) : `Set a timer for ${inWords(seconds)}${name ? ` for ${name}` : ''}` });
+const start = (seconds, name, zh, raw = '') => (seconds > LONGEST ? { tool: { kind: 'timer', do: 'tooLong' }, reply: zh ? '计时最长 24 小时。' : 'A timer can run for 24 hours at most.' }
+  : { say: zh ? (!name ? `${inWords(seconds, true)}计时` : /提醒|叫我|喊我|记得|記得|别忘|別忘|告诉我|告訴我|催/u.test(raw) ? `${inWords(seconds, true)}后提醒我${name}` : `设一个${inWords(seconds, true)}的${name}计时器`) : `Set a timer for ${inWords(seconds)}${name ? ` for ${name}` : ''}` });
 
 function starts(said, now) {
   const loose = measured(said, { bare: true }), right = loose.times.length > 1 ? putRight(loose, [], /\b(?:oops|whoops)\b/i.test(said.raw)) : null, sure = right ? { sure: true } : {};
@@ -126,14 +126,14 @@ function starts(said, now) {
   if (said.zh) {
     if (ZH_NO_START.test(m) || (ZH_TAKES.test(m) && !rx(ZH_TIMER, 'iu').test(m) && !/提醒|叫|喊/u.test(m)) || (/讲|写|读|故事|文章|作文|笑话|推荐|想学|视频/u.test(m) && !rx(ZH_TIMER, 'iu').test(m))) return null;
     if (!ZH_STARTS.some((r) => r.test(m) || each.some((c) => r.source[0] === '^' && r.test(c))) && !ZH_BITS.test(m)) return null;
-    return { ...start(seconds, name || (cooking ? all.text.slice(cooking.index).match(/着(.+?)呢/u)?.[1] ?? '' : ''), true), ...sure, ...(/记(?:一?下)?时间[，,\s]*~$/u.test(m) ? { sure: true } : {}) };     // or it would be a note
+    return { ...start(seconds, name || (cooking ? all.text.slice(cooking.index).match(/着(.+?)呢/u)?.[1] ?? '' : ''), true, said.raw), ...sure, ...(/记(?:一?下)?时间[，,\s]*~$/u.test(m) ? { sure: true } : {}) };     // or it would be a note
   }
   if (NO_START.test(m)) return null;
   const whole = each.filter((c) => !/^(?:yo|hey|excuse me|you|oh|ah|ai|eh|a|wait|sorry|no|nah|can|there|ready|go|a an)$/.test(c)).join(', ').replace(/ (?:ah|can|lah|leh)(?=,|$)/g, '');
   const strong = BESIDE.some((r) => r.test(m)) || each.some((c) => STARTS.some((r) => r.test(c)));
   // with an app or a quiz open, "pasta, ten minutes" can be for that
   if (!strong && (!BITS.some((r) => r.test(whole)) || now.about?.kind === 'app')) return null;
-  return { ...start(seconds, name, false), ...sure };
+  return { ...start(seconds, name, false, said.raw), ...sure };
 }
 
 // ---- two or more ---------------------------------------------------------------------------
