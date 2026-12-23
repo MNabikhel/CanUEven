@@ -60,6 +60,10 @@ function asksBack(text) {
 /** After every sentence. done: { feature, tools } of an order, or null for anything that was answered. */
 export function noteOrder(done, ctx) {
   noteThing(done, ctx);                                                    // thread.mjs: what "it" means next
+  // the same lines taken off a second time change nothing: "undo" is still for the time they went
+  const offOnly = (order) => (order?.tools.length === 1 && order.tools[0].kind === 'list' && order.tools[0].do === 'change' && Object.keys(order.tools[0]).every((k) => ['kind', 'do', 'off', 'lang'].includes(k)) ? order.tools[0].off : null);
+  const again = offOnly(done), first = offOnly(mine().just);
+  if (again && first && again.every((x) => first.includes(x))) return;
   // a sentence an app was given counts also when nothing came of it (not saved): "take it back" is about that one
   keep({ lastAsked: done ? undefined : ctx?.about?.last?.at,
     just: done && (done.tools.length || done.feature === 'hears') ? { ...done, at: Date.now(), before: ctx.about?.last?.at, has: ctx.has ?? [] } : null });
