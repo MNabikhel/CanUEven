@@ -50,14 +50,14 @@
 <summary><b>Windows</b></summary>
 
 1. [下载](https://github.com/MNabikhel/CanUEven/archive/HEAD.zip)，然后“全部解压缩”到你自己的用户文件夹（不要放在“文档”或“桌面”，它们常常会同步到网上）。
-2. 双击 `windows-start.bat`。如果 Windows 提示已保护你的电脑：点“更多信息”，再点“仍要运行”。没有这个按钮？看[指南](docs/guide.md#step-2-start-canueven)。
+2. 双击 `windows-start.bat`。如果 Windows 提示已保护你的电脑：点“更多信息”，再点“仍要运行”。如果是工作单位的电脑：请到此为止，先问 IT 部门。没有这个按钮？看[指南](docs/guide.md#step-2-start-canueven)。
 3. 浏览器会打开。选择由谁回答，然后连接手机。
 </details>
 <details>
 <summary><b>Mac</b>（Apple 芯片，macOS 14 或更新）：点击展开</summary>
 
 1. [下载](https://github.com/MNabikhel/CanUEven/archive/HEAD.zip)并解压到你自己的用户文件夹（不要放在“文稿”或“桌面”）。
-2. 双击 `mac-start.command`。如果 Mac 不让打开：点“完成”，再到“系统设置”、“隐私与安全性”、“仍要打开”。
+2. 双击 `mac-start.command`。如果 Mac 不让打开：点“完成”，再到“系统设置”、“隐私与安全性”、“仍要打开”。如果是工作单位的电脑：请到此为止，先问 IT 部门。
 3. 浏览器会打开。选择由谁回答，然后连接手机。
 </details>
 <details>
@@ -68,7 +68,7 @@
 3. 浏览器会打开。选择由谁回答，然后连接手机。
 </details>
 
-第一次启动要几分钟。小的启动窗口请一直开着。CanUEven 使用 Node.js 20.17 或更新版本，没有的话会自己下载一份。如果系统询问，请允许 **Node.js** 在你的专用网络上接受连接。
+第一次启动要几分钟。小的启动窗口请一直开着。CanUEven 使用 Node.js 20.17 或更新版本，没有的话会自己下载一份。如果系统询问，请允许 **Node.js** 在你的专用网络上接受连接。如果是工作单位的电脑：请到此为止，先问 IT 部门。
 
 **谁来回答？** 安装 [LM Studio](https://lmstudio.ai)（免费，有它自己的条款），打开一次，再按下载推荐模型的按钮。也可以用你自己的 API 密钥使用 ChatGPT 或 Claude，按问题收费（[OpenAI 密钥](https://platform.openai.com/api-keys)，[Claude 密钥](https://platform.claude.com/settings/keys)）。聊天订阅不是密钥。
 
@@ -91,6 +91,7 @@
 
 - **默认情况：** 你的声音在你的电脑上变成文字，由电脑上的 AI 回答。CanUEven 不记录也不保存问题和回答。LM Studio 会在你的电脑上保留它自己的日志。语音部分本会向 Microsoft 发送使用情况报告；CanUEven 把它关掉了，Windows 上也一样。
 - **什么会离开电脑：** 用 ChatGPT 或 Claude 时，问题会发给那家公司。你连接的服务或 Work IQ（工作邮件和日历），设置好之后会通过互联网查询。
+- **使用代理时：** 更新、语音模型和云端服务经由电脑上设置的代理；其他都不经过，除非电脑上设置了 `NODE_USE_ENV_PROXY`（这时 Node.js 会让 `NO_PROXY` 之外的一切都经过代理）。首次启动的下载（Node.js 和组件）暂时不使用代理。只用替身代理试过，从未在公司网络上试过。[详情](docs/guide.md#on-a-company-computer)。
 - **我们无法保证的：** 声音和文字经过 Even 应用，而 Even 没有说明它会转发什么。公司信息经过眼镜之前请先问 IT。[完整说明](docs/security.md)。
 
 ## 测试过什么，没测过什么
@@ -116,6 +117,7 @@
 | `bridge/.bridge-token` | 手机二维码里的访问口令 |
 | `bridge/apps/` | 你的应用，以及应用保存的内容 |
 | `bridge/kept/remembered.json` | 你让它记住的事 |
+| `bridge/kept/reminders.json` | 其他日子的提醒 |
 | `bridge/kept/papers/` | 你添加的资料文字 |
 | `bridge/kept/talks/` | 你的演讲稿 |
 | `bridge/kept/cards/` | 记忆卡片 |

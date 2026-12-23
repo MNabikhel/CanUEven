@@ -216,8 +216,8 @@ const OWN = {
   decide: 'Down: skip | Up: back | Tap: see your reasons | Up: say it again | Tap: matters most | Down: next | Down: sum up | 下滑：跳过 | 上滑：返回 | 轻点：看你的理由 | 上滑：重说 | 轻点：最重要 | 下滑：下一条 | 下滑：小结 | 下滑：跳過 | 輕點：看你的理由 | 上滑：重說 | 輕點：最重要 | 下滑：下一條 | 下滑：小結',
   focus: 'Tap: pause | Tap: go on | Double tap: close, it runs on | Double tap: end the session | Tap: put this away | Tap: start round {n} | 轻点：暂停 | 轻点：继续 | 点两下：关闭，继续计时 | 轻点：收起 | 轻点：开始第 {n} 轮 | 輕點：暫停 | 輕點：繼續 | 點兩下：關閉，繼續計時 | 輕點：收起 | 輕點：開始第 {n} 輪',
   interpreter: "Up: I spoke | Up: they spoke | Tap: yes, go on | Double tap: don't | Tap: hear an answer | 上滑：是我说的 | 上滑：是对方说的 | 轻点：同意 | 点两下：不同意 | 轻点：听对方回答 | Up: send again | 上滑：再发一次 | 上滑：再傳一次 | 上滑：是我說的 | 上滑：是對方說的 | 輕點：同意 | 點兩下：不同意 | 輕點：聽對方回答",
-  kept: "Tap: keep | Double tap: don't | Tap: forget | Tap: read on | 轻点：看下一页 | 輕點：看下一頁 | Down: undo | Tap: keep all {n} pages | 轻点：记下 | 点两下：不记 | 轻点：忘掉 | 点两下：不忘 | 下滑：撤回 | 轻点：记下全部 {n} 页 | 輕點：記下 | 點兩下：不記 | 輕點：忘掉 | 點兩下：不忘 | 輕點：記下全部 {n} 頁",
-  list: 'Tap: tick | 轻点：打勾 | 輕點：打勾',
+  kept: "Tap: keep it here | Swipe: ask {c} | 轻点：记在这里 | 滑动：问 {c} | 輕點：記在這裡 | 滑動：問 {c} | Tap: keep | Double tap: don't | Tap: forget | Tap: read on | 轻点：看下一页 | 輕點：看下一頁 | Down: undo | Tap: keep all {n} pages | 轻点：记下 | 点两下：不记 | 轻点：忘掉 | 点两下：不忘 | 下滑：撤回 | 轻点：记下全部 {n} 页 | 輕點：記下 | 點兩下：不記 | 輕點：忘掉 | 點兩下：不忘 | 輕點：記下全部 {n} 頁",
+  list: 'Tap: tick | 轻点：打勾 | 輕點：打勾 | Tap: yes | Swipe: no | 轻点：是 | 滑动：否 | 輕點：是 | 滑動：否',
   photo: 'Double tap: forget it | 点两下：忘掉它 | 點兩下：忘掉它',
   // connect-more: a question that waits for a connection
   plug: 'Tap: show it there | Double tap: not now | Tap: answer it | 轻点：在电脑上打开 | 点两下：以后再说 | 轻点：回答 | 輕點：在電腦上打開 | 點兩下：以後再說 | 輕點：回答',

@@ -11,7 +11,7 @@
 import { tableInTaiwan } from './taiwan.mjs';
 import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
-import { isChinese } from '../lib.mjs';
+import { isChinese, othersWait, phonePage } from '../lib.mjs';
 import { withoutSecrets } from '../settings.mjs';
 import { connectorsFor } from '../connectors/index.mjs';
 import { mayUse } from '../assistant/allowed.mjs';
@@ -511,7 +511,7 @@ function waiting(what, plan, more = {}) {
   for (const [k, o] of offers) if (!fresh(o)) offers.delete(k);
   while (offers.size >= 10) offers.delete(offers.keys().next().value);
   const id = crypto.randomBytes(8).toString('hex');
-  offers.set(id, { ...what, until: Date.now() + WAITS_MS });
+  offers.set(id, { ...what, until: Date.now() + WAITS_MS, page: phonePage() });
   setTimeout(() => { if (!fresh(offers.get(id))) offers.delete(id); }, WAITS_MS + 1000).unref();
   return { kind: 'connect', id, connector: plan.connector, title: plan.title, lines: plan.lines, removes: plan.removes, ...more };
 }
@@ -650,7 +650,7 @@ const connect = {
     return n ? { en: `On the computer: how to reach ${n === 1 ? 'the service' : `the ${n} services`} you connected (under Connectors). What they answer is not saved.`, zh: `电脑上：你连接的 ${n} 个已连接服务的设置（在“连接”里）。它们的回答不会保存。`, few: { en: `how to reach ${n === 1 ? '1 service' : `${n} services`}`, zh: `${n} 个服务的设置`, at: 'Connectors' } } : null;
   },
   passed() { followable = 0; forgetThings(); slotsOver(); },
-  forget(why) { if (why === 'idle') return; followable = 0; offers.clear(); forgetThings(); slotsOver(); },      // when only the time ran out, FOLLOW_MS and WAITS_MS end them
+  forget(why) { if (why === 'idle') return; followable = 0; for (const [id, o] of offers) if (why !== 'new' || !othersWait(o)) offers.delete(id); forgetThings(); slotsOver(); },      // when only the time ran out, FOLLOW_MS and WAITS_MS end them
 
   async match(text, ctx) {
     const got = await wanted(text, ctx);
