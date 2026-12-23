@@ -128,7 +128,8 @@ export function means(said, now) {
   // which list is named: "my shopping list", 我的购物清单
   const phrase = loose.match(zh ? /(?:购物|采购|买菜|行李|打包|待办|任务|检查)(?:清单|单子|列表)/u : /\b(?:shopping|grocery|packing|to-? ?do|check ?-?)\s?list\b/)?.[0], type = listType(phrase);
   if (about && type && listType(about.title) && listType(about.title) !== type && CLEAR.test(loose)) return { sure: true, leave: true, reply: zh ? `什么都没删：这不是${phrase}。请先说“显示${phrase}”。` : `Nothing was deleted: this is your ${about.title.toLowerCase()}. Say "show my ${phrase}" first.` };
-  if (about && CLEAR.test(loose)) { const tool = { kind: 'list', do: 'change', off: lines.map((l) => l.text) }; return lines.length ? { tool, reply: changeText(tool, zh) } : show; }
+  if (about && CLEAR.test(loose)) { const tool = { kind: 'list', do: 'change', off: lines.map((l) => l.text), ...(lines.length > 1 ? { ask: true } : {}) };
+    return lines.length ? { tool, reply: tool.ask ? (zh ? `要删除整个清单吗？共 ${lines.length} 项。在眼镜上轻点确认，滑动则保留。` : `Delete the whole list? ${lines.length} things. Tap the glasses for yes, swipe for no.`) : changeText(tool, zh) } : show; }
   if (has && (shows(loose, zh) || shows(s, zh))) {
     const old = /\b(?:old|previous|earlier)\b|旧|之前的|上一[个份张]/u.test(loose);
     return { ...show, tool: { ...show.tool, ...(type ? { name: type } : {}), ...(old ? { old } : {}) }, sure: true };

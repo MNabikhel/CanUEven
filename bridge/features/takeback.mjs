@@ -119,7 +119,12 @@ export default {
   async run(asked, ctx) {
     const said = (say) => say[ctx.zh ? 1 : 0];
     const real = asked.nothing ? [] : just.tools.filter((t) => asked.undo || offer(t)).map((tool) => reverse(tool, ctx));
-    if (asked.gone) return { reply: said(SAY.justNow) };
+    if (asked.gone) {
+      // lines of a list went a little earlier: offered back by a tap, never by itself
+      const last = ctx.about?.last;
+      if (last?.kind === 'list' && ['off', 'change'].includes(last.did) && Date.now() - last.at < 10 * 60000) return { reply: ctx.zh ? '要找回清单里的内容吗？在眼镜上轻点确认。' : 'Bring back what was taken off the list? Tap the glasses for yes.', tool: { kind: 'list', do: 'undo', ask: true } };
+      return { reply: said(SAY.justNow) };
+    }
     const nothing = !real.length;                                           // done already, and only "undo" takes that back
     const [first, ...rest] = real.filter((d) => d.tool);
     // "cancel that" with nothing just ordered: a bare "OK" would sound as if an older timer were gone

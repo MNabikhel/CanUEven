@@ -787,3 +787,18 @@ test('round three: a bare number answers "How long?", and "forget the bins" neve
   const it = await featureFor(ctx.text, ctx);
   assert.equal((await it.feature.run(it.asked, it.ctx ?? ctx)).reply, 'No timer or reminder called bins.');
 });
+
+test('round three: a whole list goes only after a tap', async () => {
+  const { default: listTool } = await import('../glasses/list.js');
+  const tool = listTool.create({ open: () => {}, tell: () => {} });
+  tool.take({ kind: 'list', do: 'start', title: 'Shopping list', items: ['milk', 'eggs'], lang: 'en' });
+  const wipe = meaning('delete the list', { about: tool.about(), has: ['list'], apps: [] }).tool;
+  assert.equal(wipe.ask, true);
+  tool.take({ ...wipe, lang: 'en' });
+  assert.match(tool.screen().join(' '), /Delete Shopping list\? 2 things\./);
+  tool.down();
+  assert.equal(tool.about().items.length, 2);
+  tool.take({ ...wipe, lang: 'en' });
+  tool.tap();
+  assert.equal(tool.about().items.length, 0);
+});
