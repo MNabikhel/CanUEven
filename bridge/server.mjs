@@ -1792,6 +1792,7 @@ async function api(req, res, route, query) {
     let again = '', turn = newTurn();
     const misheard = (query.get('instead') || '').slice(0, 40);           // the misheard question this one takes the place of
     let instead = null;                                                   // ... and the timers that one has started
+    let corrected = false;                                                // they are put right, not misheard: "undo" brings them back
     if (route === 'ask-text') {
       try { text = String(JSON.parse(body.toString() || '{}').text ?? '').trim().slice(0, 4000); } catch { /* bad JSON */ }
       if (!text) return json(res, 400, { error: 'Type a question first.' });
@@ -1866,7 +1867,7 @@ async function api(req, res, route, query) {
         // "no, make it oat milk" after a note or a change to the list is for that note or list, not the sentence before it said again
         const theirs = fixesNote(text) || (!cameBefore?.answered && tools.about?.last?.kind === 'list');
         const meant = !theirs && (correction(text, last?.text) || putRightIn(text, cameBefore?.answered ? last.text : ''));          // only a question, never an order: "No, I said Australia"
-        if (meant) { instead = last.timers; await dropTurn(last.turn); text = await inChosenScript(meant, cfg.chinese); }
+        if (meant) { corrected = true; instead = last.timers; await dropTurn(last.turn); text = await inChosenScript(meant, cfg.chinese); }
         if (misheard) { if (lastAsked?.turn === misheard) instead = lastAsked.timers; await dropTurn(misheard); }
         lastAsked = { turn, text };
       }
@@ -1911,10 +1912,10 @@ async function api(req, res, route, query) {
       // "no, make that twelve" (talk/redo.mjs): the reminder said again takes the old one's place, and can be corrected in turn
       if (wanted.asked.redo && lastAsked?.turn === turn) {
         Object.assign(lastAsked, { text: started.length ? wanted.asked.redo : ctx.last.text, timers: ctx.last.timers });
-        if (started.length) instead = ctx.last.timers;
+        if (started.length) { instead = ctx.last.timers; corrected = true; }
       }
       if (started.length) {
-        if (instead) started[0].instead = instead;                        // the page takes those away (glasses/timer.js)
+        if (instead) Object.assign(started[0], { instead, ...(corrected ? { corrected } : {}) });   // the page takes those away (glasses/timer.js)
         if (lastAsked?.turn === turn) lastAsked.timers = started.flatMap((t) => t.timers ?? [t]).map(({ seconds, label }) => ({ seconds, label }));
       }
       // an order and a question in one sentence (features/talk.mjs): the order is done, now the question
@@ -1940,7 +1941,7 @@ async function api(req, res, route, query) {
       return finish({ heard: text, reply, ...(page ? { forget: true, lang: about(text).lang } : {}) });
     }
     aside = true;                                                         // until its answer is in the conversation (answer)
-    noteOrder(null);
+    noteOrder(null, ctx);
     const { reply, model, usedWorkIq, refused: refusedLater } = await chat(text, { onProgress: progress, cancel: gone.signal, encrypted, cameIn, zone: ctx.zone, turn, cameWith }).catch((e) => {
       // asked while CanUEven is still starting LM Studio's server: say so, as the health answer
       // does, rather than ask for a button the computer's screen says not to press (a new error:
