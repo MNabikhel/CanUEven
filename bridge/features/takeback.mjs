@@ -123,7 +123,10 @@ function match(text, ctx) {
   // a timer was just changed with a list up, or the other way round: that is what comes back, whatever is on the display
   const did = ctx.lastDeed?.kinds?.length === 1 && ['timer', 'list'].includes(ctx.lastDeed.kinds[0]) ? ctx.lastDeed.kinds[0] : null;
   const shown = ['timer', 'list'].includes(ctx.about?.kind) ? ctx.about.kind : ctx.about?.last?.kind;
-  if (did && ['timer', 'list'].includes(shown) && shown !== did && asksBack(said) && ctx.about?.last?.did !== 'rang') return { phrase: said, undo: true, nothing: true, back: did };
+  if (did && ['timer', 'list'].includes(shown) && shown !== did && asksBack(said) && ctx.about?.last?.did !== 'rang') {
+    // nothing changed with that sentence: said so, and no other rule may then take an older one
+    return ctx.about?.last?.at === just?.before ? { phrase: said, undo: true, nothing: true, gone: true } : { phrase: said, undo: true, nothing: true, back: did };
+  }
   // the sentence before did nothing: no rule, here or elsewhere, takes back something older
   // (not after an app was given a sentence: "never mind" kept it, and "take that back" is still about it)
   // after only a question, with nothing touched since, the rule further down says that there is nothing to take back
@@ -196,7 +199,7 @@ export default {
     if (asked.gone) {
       // lines of a list went a little earlier: offered back by a tap, never by itself
       const last = ctx.about?.last;
-      if (last?.kind === 'list' && ['off', 'change'].includes(last.did) && Date.now() - last.at < 10 * 60000) return { reply: ctx.zh ? '要找回清单里的内容吗？在眼镜上轻点确认。' : 'Bring back what was taken off the list? Tap the glasses for yes.', tool: { kind: 'list', do: 'undo', ask: true } };
+      if (last?.kind === 'list' && last.did === 'off' && Date.now() - last.at < 10 * 60000) return { reply: ctx.zh ? '要找回清单里的内容吗？在眼镜上轻点确认。' : 'Bring back what was taken off the list? Tap the glasses for yes.', tool: { kind: 'list', do: 'undo', ask: true } };
       return { reply: said(SAY.justNow) };
     }
     const nothing = !real.length;                                           // done already, and only "undo" takes that back
