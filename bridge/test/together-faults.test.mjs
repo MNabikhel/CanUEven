@@ -70,6 +70,25 @@ test('the yes ends with the app switched off and on, forget everything and a new
   } finally { await g.close(); }
 });
 
+test('closed by voice, with or without its name, the yes ends at once', async () => {
+  const g = await together({ cloud: true });
+  try {
+    await g.say(START);
+    for (const how of ['close the app', 'close it', 'close Push-Ups', 'go home', '关掉应用']) {
+      await g.say('open Push-Ups');
+      await g.say('Make the numbers bigger.'); await g.tap(); await g.pass(4); await idle(g);
+      const before = cloudSent(g).length;
+      await g.say(how); await idle(g);
+      assert.equal(cloudSent(g).length, before, `${how} is not a change`);
+      await g.say('open Push-Ups');
+      const r = await g.say('Make the numbers smaller.'); await idle(g);
+      assert.equal(cloudSent(g).length, before, `${how}: nothing goes without a new yes`);
+      assert.match(flat(r.screen), /Send to OpenAI/, how);
+      await g.doubleTap();
+    }
+  } finally { await g.close(); }
+});
+
 // ---- the cards ----
 const APP = { id: 'a1', name: 'Push-Ups' };
 function world({ cloud = true, jobs = [], marked = false, canUndo = true } = {}) {

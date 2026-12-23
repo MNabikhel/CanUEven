@@ -168,6 +168,7 @@ const glassapps = {
     }
     if (asked.do === 'close') {
       for (const s of run.openNow()) if (s.app === asked.app.id) run.close(s.session);
+      if (together.id() === asked.app.id) together.end();           // said, not a new version: it ends at once
       return { reply: zh ? `“${asked.app.name}”已关闭。` : `${asked.app.name} is closed.` };
     }
     if (asked.do === 'several') {

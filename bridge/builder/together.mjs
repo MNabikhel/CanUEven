@@ -66,6 +66,8 @@ export const together = makeTogether();
 // ---- what is said about the app, beyond the changes the builder already knows ----
 /** "that's it": the app is kept as it is, and is not the subject any more. */
 export const ENDS = /^(?:ok(?:ay)?[,. ]+)?(?:that(?:['’]?s| is) (?:it|all)|done|i['’]?m done|好了|就这样|就這樣|完成了)[.!。！]?$/i;
+/** Words that close what is open, without its name: the yes ends at once. */
+export const CLOSES = /^(?:(?:ok(?:ay)?|please|now)[,. ]+)*(?:(?:close|quit|exit|leave)(?: (?:it|this|that|(?:the |this )?app))?|go (?:back )?(?:to (?:the )?)?home(?: screen)?)(?: please)?[.!]?$|^(?:请|請|帮我|幫我)*(?:(?:关闭|關閉|关掉|關掉|退出)(?:它|这个|這個)?(?:应用|應用)?|回(?:到)?(?:主页|主頁|首页|首頁|主屏幕))[。！]?$/i;
 export const DISLIKES = /^(?:(?:no|ugh),? )?(?:(?:i )?(?:do not|don['’]?t) like (?:it|that)|not like that|that['’]?s (?:not right|wrong|worse)|put it back|我不喜欢|我不喜歡|不是这样的?|不是這樣的?|不要这样|不要這樣)[.!。！]?$/i;
 export const HOW_LONG = /^(?:how long(?: (?:will|does|is) (?:it|this)(?: going to)?(?: take)?| left| now)?|is it (?:ready|done)(?: yet)?|还要多久|還要多久|要多久|好了吗|好了嗎)[?.!。！？]?$/i;
 // what only the app on the display can be meant by; lists, timers and the calendar keep their own words
