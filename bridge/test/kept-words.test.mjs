@@ -116,6 +116,15 @@ test('Work IQ off: the wearer\'s own timers and lists stay and ring, and nothing
   }
   tools.take({ kind: 'list', do: 'add', items: ['eggs'] }); tools.away();
   assert.doesNotMatch(JSON.stringify([tools.about, tools.list]), /Zulu9/, 'a line added later does not bring the old ones along');
+  // with a newer timer or a dated reminder there is an ordinary answer, and the line goes under it
+  const { olderLine } = await import('../features/older.mjs'), older = (await import('../features/older.mjs')).default;
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-older-'));
+  fs.writeFileSync(path.join(folder, 'reminders.json'), JSON.stringify({ items: [{ id: 'a1', text: 'dentist', at: Date.now() + 1e8 }] }));
+  const some = { older: { timers: 1, list: true }, timers: [{ label: 'tea', seconds: 60 }], folder };
+  assert.equal(older.match('what are my timers', some), null); assert.match(olderLine('what are my timers', some), /1 older timer/);
+  assert.equal(older.match('what are my reminders', { ...some, timers: [] }), null, 'the dated ones answer');
+  assert.equal(olderLine('why is the sky blue', some), '');
+  fs.rmSync(folder, { recursive: true, force: true });
   tools.take({ kind: 'timer', do: 'start', timers: [{ seconds: 60, label: 'tea' }] }); tools.away();
   assert.deepEqual(tools.timers.map((t) => t.label), ['tea']); assert.doesNotMatch(JSON.stringify(tools.about), /Zulu9/);
 });
