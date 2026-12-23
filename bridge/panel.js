@@ -135,9 +135,7 @@ function drawStatus() {
   }
   // speech
   if (settings) drawHearing();
-  if (!h) check('c-stt', '', 'Unknown.');
-  else if (!h.stt.ok) check('c-stt', h.stt.loading ? 'busy' : 'bad', h.stt.error);
-  else check('c-stt', 'ok', `${h.stt.mode === 'built-in' ? `Listens for ${spoken(h.stt.languages)}` : 'Ready'}. ${h.stt.mode === 'command' ? 'Uses the command you set up.' : h.stt.at === 'network' ? 'Runs on another computer in your network.' : h.stt.at && h.stt.at !== 'here' ? `Runs at ${h.stt.at}, over the internet.` : 'Runs on this computer.'}${h.stt.note ? ` ${h.stt.note}` : ''}`);
+  drawHearingRow(h);
   // the phone
   // the page on the phone gives a sign of life every 30 seconds while it is open
   const last = pc?.phoneSeenAt, seen = Boolean(last) && Date.now() - last < 75000;
@@ -183,6 +181,18 @@ function drawStatus() {
   drawShortcut(Boolean(h?.ok));
   drawHomeApps(Boolean(h?.ok || (h && pc?.wishesTo)));      // a company's model can build while none answers questions
 
+  drawPrivacy(h);
+  // what the glasses will show when the code is scanned: "ready" only when they will say so
+  news($('ready-text'), h && !h.llm.ok ? 'what is not ready yet' : cloud || (h && !['here', 'network', undefined].includes(h.llm.at)) ? 'Cloud AI ready.' : work ? 'Local AI with Work IQ ready.' : 'Local AI ready.');
+}
+
+// Hearing, and private or not: what the settings say, so known before LM Studio has answered.
+function drawHearingRow(h) {
+  if (!h) check('c-stt', '', 'Unknown.');
+  else if (!h.stt.ok) check('c-stt', h.stt.loading ? 'busy' : 'bad', h.stt.error);
+  else check('c-stt', 'ok', `${h.stt.mode === 'built-in' ? `Listens for ${spoken(h.stt.languages)}` : 'Ready'}. ${h.stt.mode === 'command' ? 'Uses the command you set up.' : h.stt.at === 'network' ? 'Runs on another computer in your network.' : h.stt.at && h.stt.at !== 'here' ? `Runs at ${h.stt.at}, over the internet.` : 'Runs on this computer.'}${h.stt.note ? ` ${h.stt.note}` : ''}`);
+}
+function drawPrivacy(h) {
   // private or not: always in view
   const box = $('privacy');
   $('speech-goes').textContent = speechGoes(h);
@@ -190,8 +200,6 @@ function drawStatus() {
   box.className = `privacy${goes.kind ? ` ${goes.kind}` : ''}`;
   b.textContent = goes.title;
   if (box.textContent !== goes.title + goes.text) box.replaceChildren(b, goes.text);
-  // what the glasses will show when the code is scanned: "ready" only when they will say so
-  news($('ready-text'), h && !h.llm.ok ? 'what is not ready yet' : cloud || (h && !['here', 'network', undefined].includes(h.llm.at)) ? 'Cloud AI ready.' : work ? 'Local AI with Work IQ ready.' : 'Local AI ready.');
 }
 
 // A wish for an app, and how some look: shown once this computer is ready.
@@ -311,7 +319,15 @@ $('use-cloud').onclick = async () => {
 };
 
 async function refreshHealth() {
-  try { health = await call('health'); } catch { health = null; }
+  if (!askedHealth) {
+    // the first look: a slow or silent LM Studio is not waited for before what is known without it is shown
+    const soon = await call('health?quick=1').catch(() => null);
+    if (soon?.llm.checking && !askedHealth) {
+      drawHearingRow(soon);
+      if (pc) drawPrivacy(soon);                               // not before it is known whether app wishes go to a company
+      try { health = await call('health'); } catch { health = null; }
+    } else health = soon;
+  } else try { health = await call('health'); } catch { health = null; }
   askedHealth = true;
   if (!$('sayings').hidden) showSayings();                      // Work IQ or the language may have changed
   if (health && !health.llm.cloud && (!health.llm.ok || health.llm.loaded === false || !$('settings').hidden)) {
