@@ -662,3 +662,11 @@ test('the answer is in the language of the sentence', async () => {
   assert.match((await s.engine.say({ text: '打开租房合同', language: 'en' }, {})).text, /^这是/);
   assert.match((await s.engine.say({ text: 'open the lease paper', language: 'zh' }, {})).text, /^Here is/);
 });
+
+test('"stop listening" and a bare "turn it off" are answered truthfully, not with "OK."', async () => {
+  const s = standIn();
+  for (const [text, fixed] of [["I don't want it to hear me", 'listens'], ['stop listening to me', 'listens'], ['turn it off', 'whatOff'], ['throw that thing out', 'whatOff']]) {
+    assert.equal((await s.engine.say({ text, language: 'en' }, {})).text, FIXED[fixed].en, text);
+  }
+  assert.deepEqual(s.did.saved, []);
+});
