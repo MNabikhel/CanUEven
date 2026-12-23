@@ -151,6 +151,9 @@ export function means(said, now) {
   // with a tool on the display the others know what "stop" and "never mind" are for, and so when a timer was only just asked for
   const leave = about || (now?.last?.timers && !now.last.ordered && !has('stop')) ? clear : clear || has('nothing', 'never', 'stop') || (!tale && (has('weak') || (has('thanks') && now?.last?.answered)));
   // a timer and steps have their own words for "I don't want it": they stop
+  // timers kept from before Work IQ went off are only counted here: a bare stop is the page's to carry out
+  const bare = said.raw.trim().match(/^(?:(?:stop|turn it off)( everything)?|stop it|停止|停下)[.!。！]*$/iu);
+  if (leave && bare && now?.older?.timers && !(now.timers ?? []).length) return { sure: true, tool: { kind: 'timer', do: 'stop', ...(bare[1] ? { all: true } : {}) }, reply: said.zh ? '（在眼镜上打开）' : '(Opens on the glasses.)' };
   return leave && !['timer', 'steps'].includes(about?.kind) ? { leave: true, reply: isChinese(said.raw) || said.zh ? '好的。' : 'OK.' } : null;
 }
 

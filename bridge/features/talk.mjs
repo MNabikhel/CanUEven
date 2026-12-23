@@ -40,7 +40,7 @@ const LONGEST = 400;                       // characters: who talks longer than 
 
 /** What is there while a sentence is said. Looked at once: the other features change it while they are asked. */
 function now(ctx) {
-  return ctx.there ??= { about: ctx.about, has: ctx.has ?? [], timers: ctx.about?.timers ?? ctx.timers ?? [], last: ctx.last ?? null, calendar: calendarOpen(), typed: ctx.typed,
+  return ctx.there ??= { about: ctx.about, has: ctx.has ?? [], timers: ctx.about?.timers ?? ctx.timers ?? [], last: ctx.last ?? null, older: ctx.older, calendar: calendarOpen(), typed: ctx.typed,
     get apps() { try { return glassApps(ctx).store.list().filter((a) => !a.broken); } catch { return []; } } };
 }
 /** The first rule that knows this sentence. sure: only one that is sure. */
