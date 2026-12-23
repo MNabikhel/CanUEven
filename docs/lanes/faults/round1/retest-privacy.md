@@ -74,3 +74,40 @@ not dismissed it; whether a slower double tap does was not checked.
 
 The phone page's own type field (the script did not submit it; typed tests used the route `ask-text`). Chinese
 wordings beyond one. Work IQ through LM Studio (only through the stand-in program).
+
+## Second retest: 5fac807f
+
+Same stand-ins. "Change refused" means: Work IQ on, words typed and pressed, refused, words stay in the field; Work IQ
+off, the refusal gone, the same button pressed again.
+
+### Still there
+
+| Route | Refusal | Cloud POSTs with the words |
+| --- | --- | --- |
+| own app, Change it | Three apps are being built already | **sent** (4). The screen did not mention OpenAI. |
+| own app, Change it | It is being changed right now | **sent** (4). The page mentioned OpenAI. |
+| computer app, Change it | Three apps are being built already | **sent** (1) |
+| computer app, Change it | It is being changed right now | **sent** (1) |
+
+The diff from d1f11787 adds `stays` to the computer-app route on the server, but `change()` in panel.js sends no
+`stays`, and nothing sets `draftStays` when somebody types in an own app's change field (panel/builder.js). The mark
+the server keeps (`stayed`) is made for jobs that failed, not for requests that were refused.
+
+### Gone or working
+
+- New-app field, computer button, three building: refused, words kept, pressed again: 0 POSTs.
+- Computer app, change failed with Work IQ on, the same words typed again after: 0 POSTs.
+- New-app field, glasses button: 0 POSTs, but no refusal was seen and nothing was left to press. Not a full test.
+- Real builds with Work IQ off reach the stand-in cloud after a press: own-app change, new computer app, computer-app
+  change. "Can you make an app that counts laps?" made "Laps" without a model.
+
+### "Making a living" wordings: unchanged (half)
+
+Typed, cloud builder: "...writing an app?", "...some money writing some apps?" and "...two hundred a month writing
+apps?" are offered ("Send this to OpenAI and build it?"), "...building a game?" says "Nothing is built yet". 0 POSTs.
+With the local builder all four start a build. "...writing apps?" is answered. Voice and chat were not repeated.
+
+### Not tested this time
+
+Refusals because CanUEven was closed or the request failed on the way; the voice tap on an offer; the Try again and
+Make it simpler routes of the first retest.
