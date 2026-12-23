@@ -229,7 +229,7 @@ const w = (zh, en, cn) => (zh ? cn : en);
 /** "$120 ÷ 4 = $30 each": rounded up to the cent, so that the shares cover the bill. */
 function shares(b, people, zh) {
   const cur = b.cur || '', exact = div(b.value, frac(people)), up = roundUp(exact, cents(cur)), even = same(up, exact), text = priced(up, cur).text;
-  return { text: `${priced(b.value, cur).text} ÷ ${people} ${even ? '=' : '≈'} ${text}${w(zh, ' each', '（每人）')}${even ? '' : w(zh, ', rounded up', '，已进位')}`, on: text };
+  return { text: `${priced(b.value, cur).text} ÷ ${people} ${even ? '=' : '≈'} ${text}${w(zh, ' each', '（每人）')}${even ? '' : w(zh, ', rounded up', '，向上进位')}`, on: text };
 }
 /** A tip or a tax. What was asked for stands on the first line: the share, the tip, or (whole) the bill with it. */
 function tip(bill, percent, people, zh, name, whole = false) {

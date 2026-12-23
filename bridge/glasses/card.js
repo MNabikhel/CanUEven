@@ -8,6 +8,8 @@
 // than the room there is: text that does not fit makes the glasses scroll it, and a swipe then
 // never reaches the page.
 import { TOUCH } from './menu.js';
+import { glued, keepCompany } from './text.js';
+import { letters, bigPages } from './big.js';
 
 export const PAGE_WIDTH = 540;
 export const PAGE_LINES = 7;               // lines of an answer on one page
@@ -21,11 +23,13 @@ const WIDTHS = {
 };
 const WIDTH = new Map(Object.entries(WIDTHS).flatMap(([w, letters]) => [...letters].map((l) => [l, Number(w)])));
 const CJK = /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe4f\uff00-\uff60\uffe0-\uffe6]/;
+const SIGN_20 = /[\u2103\u2109\u2160-\u217f\u2460-\u24ff\u25a0-\u25ff\u2605\u2606]/;   // as wide as a Chinese character
 function letterWidth(ch) {
   const known = WIDTH.get(ch);
   if (known) return known;
   if (/[\p{M}\u200b-\u200f\ufe00-\ufe0f]/u.test(ch)) return 0;
-  if (CJK.test(ch) || ch.codePointAt(0) > 0xffff) return 20;
+  if (ch.codePointAt(0) > 0xffff || ch === '❤') return 24;
+  if (CJK.test(ch) || SIGN_20.test(ch)) return 20;
   const plain = ch.normalize('NFD')[0];                                 // é is as wide as e
   return WIDTH.get(plain) ?? (/[\u0400-\u04ff]/.test(ch) ? 14 : 17);
 }
@@ -36,20 +40,25 @@ const bytesOf = (text) => utf8.encode(text).length;
 /** The lines the glasses make of a text. Joined again they are the text itself, letter for letter. */
 export function linesOf(text, width = PAGE_WIDTH) {
   const lines = [];
+  const fits = (s) => widthOf(s) <= width;
   for (const part of String(text ?? '').split(/(?<=\n)/)) {
-    let line = '', w = 0;
-    const push = () => { lines.push(line); line = ''; w = 0; };
-    // words with the space after them; Chinese and Japanese break anywhere, but no line starts with a full stop
-    for (const word of part.match(/[^\s\u2e80-\ua4cf\uf900-\ufaff\uff00-\uff60]+[^\S\n]*|[\u2e80-\ua4cf\uf900-\ufaff\uff00-\uff60][，。！？、：；）」』”’]*|\s/gu) ?? []) {
+    const rows = [];
+    let row = [], w = 0;
+    const push = () => { rows.push(row); row = []; w = 0; };
+    // words with the space after them; Chinese and Japanese break anywhere but where a mark would stand at the edge
+    for (const word of glued(part.match(/[^\s\u2e80-\ua4cf\uf900-\ufaff\uff00-\uff60]+[^\S\n]*|[\u2e80-\ua4cf\uf900-\ufaff\uff00-\uff60][，。！？、：；）」』”’]*|\s/gu) ?? [])) {
       const ww = widthOf(word.trimEnd());
-      if (line && w + ww > width) push();
-      if (ww <= width) { line += word; w += widthOf(word.replace(/\n$/, '')); continue; }
+      if (row.length && w + ww > width) push();
+      if (ww <= width) { row.push(word); w += widthOf(word.replace(/\n$/, '')); continue; }
       for (const ch of word) {                                           // longer than a line: broken where the line is full
-        if (line && w + letterWidth(ch) > width) push();
-        line += ch; w += letterWidth(ch);
+        if (row.length && w + letterWidth(ch) > width) push();
+        row.push(ch); w += letterWidth(ch);
       }
     }
-    if (line) push();
+    if (row.length) push();
+    // while an answer is still arriving, its last line is left as it is
+    if (/[。！？!?.…”」』）)\n]\s*$/.test(part)) keepCompany(rows, fits);
+    lines.push(...rows.map((r) => r.join('')));
   }
   return lines;
 }
@@ -57,12 +66,14 @@ export function linesOf(text, width = PAGE_WIDTH) {
 /** An answer as pages. Pages that are full stay as they are while more text arrives behind them. */
 export function pagesOf(text) {
   const pages = [];
-  let page = '', lines = 0;
+  let page = '', lines = 0, before = '';
   const done = () => { if (page.trim()) pages.push(page.replace(/^\n+/, '').trimEnd()); page = ''; lines = 0; };
   for (const line of linesOf(String(text ?? '').trim())) {
     if (lines === PAGE_LINES || bytesOf(page + line) > MAX_BYTES) done();
     if (!lines && !line.trim()) continue;                                 // no page starts with an empty line
-    page += line; lines++;
+    // Chinese is broken here, not by the glasses: they would begin a line with a comma and cut a number in two
+    if (lines && !page.endsWith('\n') && (CJK.test(before) || CJK.test(line))) page = `${page.trimEnd()}\n`;
+    page += line; lines++; before = line;
   }
   done();
   return pages.length ? pages : [''];
@@ -89,7 +100,8 @@ export const WORDS = {
       stopped: 'Recording stopped.\nTap to talk.', nothing: 'I heard nothing', short: 'Hold, speak, then let go', noAnswer: 'No answer yet' },
     thinking: 'Thinking...', stopped: 'Stopped', cut: 'Cut off', source: '(source not known yet)',
     again: 'Say it again.\nTap to send.', fresh: 'New conversation.\nTap to talk.', problem: 'Up: back to the answer', stoppedAll: 'Stopped.\nTap to talk.',
-    talk: 'Tap to talk.', retry: 'Tap to try again.', gone: 'That conversation has been forgotten. Ask the question again.',
+    talk: 'Tap to talk.', retry: 'Tap to try again.', gone: 'That conversation is forgotten. Ask again.',
+    broken: 'That answer was cut off. Ask the question again.',
     notThis: "The menu can't change this screen.\nAsk for it in your own words.",
     menu: ['Shorter', 'Explain simply', 'In Mandarin', "That's not what I said", 'New conversation', 'Help', 'In English', 'Close this', 'My apps', 'Close this app'],
   },
@@ -97,21 +109,23 @@ export const WORDS = {
     voice: { listening: '正在听', thinking: '正在想', translating: '正在翻译', ...TOUCH.zh, still: '还在想，{s} 秒', starting: '正在启动……',
       ready: ['本地 AI 已就绪。', '云端 AI 已就绪。', '本地 AI 和 Work IQ 已就绪。'], hear: '正在听……', tapSend: '轻点发送。', pauseSend: '停顿就发送，也可以轻点。', goSend: '松开就发送。',
       stopped: '录音已停止。\n轻点说话。', nothing: '没有听到声音', short: '按住，说话，再松开', noAnswer: '还没有回答' },
-    thinking: '正在想...', stopped: '已停止', cut: '没有说完', source: '（来源还不清楚）',
-    again: '请再说一遍。\n轻点发送。', fresh: '新的对话。\n轻点说话。', problem: '上滑：回到回答', stoppedAll: '已停止。\n轻点说话。',
-    talk: '轻点说话。', retry: '轻点再试一次。', gone: '这段对话已经忘记了，请再问一次。',
+    thinking: '正在想……', stopped: '已停止', cut: '没有说完', source: '（来源还不清楚）',
+    again: '请再说一遍。\n轻点发送。', fresh: '新对话。\n轻点说话。', problem: '上滑：回到回答', stoppedAll: '已停止。\n轻点说话。',
+    talk: '轻点说话。', retry: '轻点再试一次。', gone: '这段对话已清除，请再问一次。',
+    broken: '这个回答没有说完，请再问一次。',
     notThis: '菜单不能修改这个画面。\n请直接说出你想要的。',
-    menu: ['短一点', '简单解释', '用中文说', '我不是这么说的', '新的对话', '帮助', '用英文说', '关闭这个', '我的应用', '关闭这个应用'],
+    menu: ['短一点', '说简单点', '用中文说', '我说的不是这个', '新对话', '帮助', '用英文说', '关闭这个', '我的应用', '关闭这个应用'],
   },
   'zh-Hant': {
     voice: { listening: '正在聽', thinking: '正在想', translating: '正在翻譯', ...TOUCH['zh-Hant'], still: '還在想，{s} 秒', starting: '正在啟動……',
       ready: ['本地 AI 已就緒。', '雲端 AI 已就緒。', '本地 AI 和 Work IQ 已就緒。'], hear: '正在聽……', tapSend: '輕點傳送。', pauseSend: '停頓就傳送，也可以輕點。', goSend: '放開就傳送。',
       stopped: '錄音已停止。\n輕點說話。', nothing: '沒有聽到聲音', short: '按住，說話，再放開', noAnswer: '還沒有回答' },
-    thinking: '正在想...', stopped: '已停止', cut: '沒有說完', source: '（來源還不清楚）',
-    again: '請再說一遍。\n輕點傳送。', fresh: '新的對話。\n輕點說話。', problem: '上滑：回到回答', stoppedAll: '已停止。\n輕點說話。',
-    talk: '輕點說話。', retry: '輕點再試一次。', gone: '這段對話已經忘記了，請再問一次。',
+    thinking: '正在想……', stopped: '已停止', cut: '沒有說完', source: '（來源還不清楚）',
+    again: '請再說一遍。\n輕點傳送。', fresh: '新對話。\n輕點說話。', problem: '上滑：回到回答', stoppedAll: '已停止。\n輕點說話。',
+    talk: '輕點說話。', retry: '輕點再試一次。', gone: '這段對話已清除，請再問一次。',
+    broken: '這個回答沒有說完，請再問一次。',
     notThis: '選單不能修改這個畫面。\n請直接說出你想要的。',
-    menu: ['短一點', '簡單解釋', '用中文說', '我不是這麼說的', '新的對話', '幫助', '用英文說', '關閉這個', '我的應用', '關閉這個應用'],
+    menu: ['短一點', '說簡單點', '用中文說', '我說的不是這個', '新對話', '幫助', '用英文說', '關閉這個', '我的應用', '關閉這個應用'],
   },
 };
 /** The short messages where nothing is painted: "I heard nothing." and what a tap does. which: 'nothing', 'short' or 'noAnswer'. */
@@ -140,6 +154,10 @@ export function splitMark(reply) {
   return m ? { body: reply.slice(0, m.index), mark: m[1] } : { body: String(reply ?? ''), mark: '' };
 }
 
+/** The language of the words around a question until the computer has said which it is: Chinese for a Chinese
+ *  one, in the script of the last one or of the hearing; else English. */
+export const waitingLang = (q, last, script) => (!isChinese(q) ? 'en' : last.startsWith('zh') ? last : script === 'traditional' ? 'zh-Hant' : 'zh');
+
 /** One question and its answer, as it is written and read.
  *    q lang turn       the question, its language, its name on the computer ('' when it cannot be changed)
  *    parts             the answer; each "more" adds a part, which starts on a page of its own
@@ -148,7 +166,7 @@ export function splitMark(reply) {
  *    tip               one line for someone new, under a finished answer (touch.js)
  *    mark note at      the Work IQ line; a short remark for the bottom line; the page on the display */
 export const newCard = (q, more = {}) => ({ q, lang: 'en', turn: '', parts: [], fresh: '', thinking: '', mark: '', note: '', tip: '', at: 0, writing: true, ended: false, ...more });
-export const cardPages = (card) => [...card.parts, card.fresh].filter(Boolean).flatMap(pagesOf);
+export const cardPages = (card) => [...card.parts, card.fresh].filter(Boolean).flatMap(letters.big ? bigPages : pagesOf);      // bigger letters: fewer words on a page (big.js)
 
 /** What the phone shows, whole, and what a screen reader finds there. */
 export function cardText(card) {
@@ -161,13 +179,25 @@ const line = (parts) => parts.filter(Boolean).join('   ');
  *  over; wait: how long it has taken, for the time before the first word. */
 export function cardScreen(card, { back = false, wait = '' } = {}) {
   const w = wordsFor(card.lang), t = w.voice, pages = cardPages(card), last = pages.length - 1, at = Math.max(0, Math.min(card.at, last)), ends = at === last;
-  const does = card.writing ? [t.stop] : !ends ? [back ? t.goBack : '', t.move] : [back ? t.goBack : t.talk, card.turn && !card.ended ? t.more : ''];
-  const parts = [last > 0 ? `${at + 1}/${last + 1}` : '', card.mark, ends || card.writing ? card.note : '', !pages.length ? wait : ''], bottom = line([...parts, ...does]);
+  const does = card.writing ? [t.stop] : !ends ? [back ? t.goBack : t.talk, t.move] : [back ? t.goBack : t.talk, card.turn && !card.ended ? t.more : ''];
+  const count = last > 0 ? `${at + 1}/${last + 1}` : '', note = ends || card.writing ? card.note : '', waited = !pages.length ? wait : '';
+  let bottom = line([count, card.mark, note, waited, ...does]);
+  if (widthOf(bottom) > PAGE_WIDTH) {
+    // where an answer came from is never cut, nor what became of it: what a tap always does gives way first
+    const hint = does.at(-1) || does[0], others = widthOf(line([count, card.mark, 'x', waited, hint])) - widthOf('x'), room = PAGE_WIDTH - others;
+    bottom = line([count, card.mark, note, waited, hint]);
+    // a remark says what did not happen: it is read to the end before the hint is
+    // the page count goes before the end of the remark does: it is the last page, where the remark stands
+    if (widthOf(bottom) > PAGE_WIDTH && note) {
+      const whole = line([card.mark, note, waited]);
+      bottom = widthOf(line([count, whole])) <= PAGE_WIDTH ? line([count, whole]) : widthOf(whole) <= PAGE_WIDTH ? whole : line([count, card.mark, oneLine(note, Math.max(80, room + widthOf(`   ${hint}`))), waited]);
+    }
+    else if (widthOf(bottom) > PAGE_WIDTH) bottom = line([count, card.mark, waited, hint]);
+  }
   return {
     top: oneLine(card.q),
     main: pages.length ? pages[at] : card.thinking ? `${w.thinking}\n${card.thinking}` : w.thinking,
     tip: card.tip && ends && linesOf(pages[at] ?? '').length <= TIP_LINES ? oneLine(card.tip) : '',
-    // where an answer came from and what became of it are never cut: what a tap always does gives way first
-    bottom: widthOf(bottom) <= PAGE_WIDTH ? bottom : oneLine(line([...parts, does.at(-1) || does[0]])),
+    bottom: widthOf(bottom) <= PAGE_WIDTH ? bottom : oneLine(bottom),
   };
 }

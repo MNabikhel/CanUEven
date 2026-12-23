@@ -184,6 +184,8 @@ test('My words can be added, put right, removed one by one or all at once, and s
   assert.deepEqual(readWords(ctx.folder)[1].says, ['shivawn', 'chiffon', 'chevron'], 'what it had stays');
   assert.equal(post({ add: 'a\nb = c' }).words.at(-1).word, 'a b c', 'one line stays one line');
   assert.deepEqual(post({ remove: 'priya' }).words.map((w) => w.word), ['Siobhan', 'a b c']);
+  // a window that is behind takes away what it showed, not a word added since
+  assert.deepEqual(post({ removeAll: true, words: ['Siobhan'] }).words.map((w) => w.word), ['a b c']);
   assert.deepEqual(post({ removeAll: true }).words, []);
   assert.equal(fs.existsSync(path.join(ctx.folder, 'my-words.txt')), false, 'nothing is left of it');
   for (let i = 0; i < MOST_WORDS; i++) post({ add: `word${i}` });
@@ -414,6 +416,19 @@ test('bridge: the words come back while the person speaks, the text is ready at 
   assert.equal((await b.call('POST', `hear?id=${OTHER}&from=0`, Buffer.alloc(32000 * 32))).status, 413);
 });
 
+test('bridge: a question called off while the computer was still looking at the sound is not asked', async () => {
+  const b = await bridge({ FAKE_SPEECH: 'what is the secret', FAKE_SPEECH_SLOW: '1500' });
+  const all = sound(2), before = b.looks().length;
+  const look = b.call('POST', `hear?id=${ID}&from=0`, all.subarray(0, 64000)).catch(() => {});
+  await sleep(300);
+  const stop = new AbortController();
+  const asking = fetch(`http://127.0.0.1:${b.port}/k/${KEY}/ask-audio?id=${ID}&from=64000&stream=live`, { method: 'POST', body: all.subarray(64000), signal: stop.signal }).then((r) => r.text()).catch(() => {});
+  await sleep(300); stop.abort(); await asking; await look;
+  await sleep(4000);
+  assert.ok(b.looks().length > before, 'it was listened to');
+  assert.doesNotMatch(b.log, /gemma-3-1b ->/, 'and nothing was asked of the model');
+});
+
 test('bridge: with "send when I stop speaking" the pause is told, and My words are used', async () => {
   const b = await bridge({ FAKE_SPEECH: 'call shivawn', SEND_AFTER_PAUSE: '1' });
   assert.equal((await b.call('GET', 'health')).json.stt.sendAfterPause, true);
@@ -495,6 +510,42 @@ test('bridge: without the choice in Settings nothing of the other model is fetch
   assert.equal((await b.call('POST', 'ask-audio', sound(1))).json.heard, 'hello');
   assert.equal(b.looks().length, looks, 'the standard model hears again');
   assert.doesNotMatch(fs.readFileSync(path.join(b.dir, '.env'), 'utf8'), /BETTER_HEARING/);
+});
+
+test('bridge: once the other model is chosen and here, the standard one is let go, and is opened again only when needed', async () => {
+  const log = path.join(tmp, 'opened.jsonl');
+  const b = await bridge({ BETTER_HEARING: '', FAKE_ASR_LOG: log }, { model: false, whisper: true });
+  const opened = () => fs.readFileSync(log, 'utf8').split('\n').filter((l) => l.includes('"call":"pipeline"')).length;
+  const choose = async (betterHearing) => { await b.call('POST', 'settings', { betterHearing }); await ready(b, (stt) => stt.ok && !stt.note); };
+  assert.equal((await b.call('POST', 'ask-audio', sound(1))).json.heard, 'hello');
+  assert.equal(opened(), 1);
+  await choose(true);
+  for (let k = 0; k < 2; k++) assert.equal((await b.call('POST', 'do/interpret-hear?mine=en&them=de', sound(1))).json.heard, 'hello');
+  assert.equal(opened(), 2, 'it was let go, and for German it is opened once and kept');
+  await choose(false);
+  assert.equal((await b.call('POST', 'ask-audio', sound(1))).json.heard, 'hello');
+  assert.equal(opened(), 2, 'still there: it is the chosen one now');
+  await choose(true);
+  await choose(false);
+  assert.equal((await b.call('POST', 'ask-audio', sound(1))).json.heard, 'hello');
+  assert.equal(opened(), 3);
+});
+
+test('bridge: the standard model that is still being opened when the better one is here is not opened a second time', async () => {
+  const log = path.join(tmp, 'opening.jsonl');
+  const b = await bridge({ BETTER_HEARING: '', FAKE_ASR_LOG: log, FAKE_ASR_DELAY_MS: '1500' }, { model: true, whisper: true });
+  const opened = () => fs.readFileSync(log, 'utf8').split('\n').filter((l) => l.includes('"call":"pipeline"')).length;
+  const choose = (betterHearing) => b.call('POST', 'settings', { betterHearing });
+  const better = async () => { await choose(true); await ready(b, (stt) => stt.ok && stt.model === 'SenseVoice Small'); };
+  assert.equal(opened(), 1, 'at the start');
+  await better();                                                         // let go
+  await choose(false);
+  const opening = b.call('GET', 'health');                                 // the screen's look opens it again: it takes a while
+  for (let i = 0; i < 200 && opened() < 2; i++) await sleep(10);
+  await better();
+  assert.equal((await b.call('POST', 'do/interpret-hear?mine=en&them=de', sound(1))).json.heard, 'hello');
+  await opening;
+  assert.equal(opened(), 2);
 });
 
 test('bridge: a choice that is taken back stops its download, and can be made again', async () => {

@@ -15,8 +15,8 @@ import { checkHears } from './hears.mjs';
 import { joined } from '../builder/stays.mjs';
 
 // The order of those that come with CanUEven: for work and the day first. FUN stand after them, under a heading of their own.
-const FIRST = ['two-hour-plan', 'work-bars', 'my-week', 'fair-talk', 'next-meeting', 'meeting-pilot', 'day-board', 'promises', 'focus-tree', 'habits', 'last-time', 'ready-together'];
-const FUN = ['friend-sky', 'score', 'spin-it', 'draw-this', 'three-cards', 'mind-reader', 'look-up'];
+const FIRST = ['home-by', 'two-hour-plan', 'work-bars', 'my-week', 'fair-talk', 'next-meeting', 'meeting-pilot', 'day-board', 'promises', 'focus-tree', 'habits', 'last-time', 'ready-together', 'far-windows', 'paper-kites', 'big-climb', 'door-run', 'money-tank', 'fridge-shelf'];
+const FUN = ['friend-sky', 'score', 'spin-it', 'draw-this', 'three-cards', 'mind-reader', 'look-up', 'fair-split', 'coffee-round'];
 const place = (id) => { const at = [...FIRST, ...FUN].indexOf(id); return at < 0 ? FIRST.length - 0.5 : at; };      // one that is in neither list: after those for work
 const MOST_VERSIONS = 10;
 const INCLUDED = path.join(path.dirname(fileURLToPath(import.meta.url)), 'included');
@@ -24,7 +24,14 @@ const plain = (message, status = 400) => Object.assign(new Error(message), { sta
 const gone = () => plain('That app is not here any more.', 404);
 const OWN = /^[a-f0-9]{12}$/, COMES_WITH = /^[a-z][a-z0-9-]{0,40}$/;
 
-/** about.json, tidied: { kind, name, about, uses: [{ connector, tools, why }] }, or an error in plain words. */
+/** "hears" with the lines that cannot be used left out, or null when nothing of it is left. */
+function goodHears(hears) {
+  const lines = (lang) => (Array.isArray(hears?.[lang]) ? hears[lang] : []).filter((l) => { try { return Boolean(checkHears({ [lang]: [l] })); } catch { return false; } }).slice(0, 8);
+  return checkHears({ en: lines('en'), zh: lines('zh') });
+}
+/** What an app was made from without a model (builder/recipes.mjs): { kind, fields }, or undefined. */
+const tidyRecipe = (r) => (r && typeof r === 'object' && /^[a-z]{1,20}$/.test(r.kind) && r.fields && typeof r.fields === 'object' && !Array.isArray(r.fields) ? { kind: r.kind, fields: r.fields } : undefined);
+/** about.json, tidied: { kind, name, about, uses: [{ connector, tools, why }], hears?, recipe? }, or an error in plain words. */
 export function checkAbout(about) {
   if (!about || typeof about !== 'object' || Array.isArray(about)) throw plain('about.json has to be an object with a name.');
   const name = oneLine(typeof about.name === 'string' ? about.name : '', 40);
@@ -39,8 +46,8 @@ export function checkAbout(about) {
     uses.set(connector, { connector, tools: [...new Set([...(before?.tools ?? []), ...tools])], why: before?.why || oneLine(typeof u.why === 'string' ? u.why : '', 120), whyZh: before?.whyZh || oneLine(typeof u.whyZh === 'string' ? u.whyZh : '', 120) || undefined });
   }
   const zh = about.zh && typeof about.zh === 'object' ? { name: oneLine(typeof about.zh.name === 'string' ? about.zh.name : '', 40), about: oneLine(typeof about.zh.about === 'string' ? about.zh.about : '', 160) } : null;
-  const hears = checkHears(about.hears);
-  return { ...(zh?.name ? { zh } : {}), ...(hears ? { hears } : {}), kind: 'glasses', name, about: oneLine(typeof about.about === 'string' ? about.about : '', 160), uses: [...uses.values()] };
+  const hears = goodHears(about.hears), recipe = tidyRecipe(about.recipe);
+  return { ...(zh?.name ? { zh } : {}), ...(hears ? { hears } : {}), ...(recipe ? { recipe } : {}), kind: 'glasses', name, about: oneLine(typeof about.about === 'string' ? about.about : '', 160), uses: [...uses.values()] };
 }
 
 /** The same app as somebody who reads Chinese sees it: its Chinese name, sentence and reasons, where it has them. */
@@ -58,36 +65,53 @@ export function makeGlassStore(dir, { included = INCLUDED } = {}) {
     const fresh = `${file}.${process.pid}.new`;
     try {
       fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
-      fs.writeFileSync(fresh, text, { mode: 0o600 });
+      fs.writeFileSync(fresh, text, { mode: 0o600, flush: true });
       replaceFile(fresh, file);
     } catch (e) { try { fs.rmSync(fresh, { force: true }); } catch { /* the first problem is the one to tell */ } throw plain(plainSaveError(e, dir), 500); }
   }
   /** Windows may hold a file for a moment (a virus scanner): tried a few times. */
   function away(what) { try { fs.rmSync(what, { recursive: true, force: true, maxRetries: 8, retryDelay: 100 }); } catch (e) { throw plain(plainSaveError(e, dir), 500); } }
+  const awayVersion = (at) => { away(path.join(at, 'about.json')); away(at); };
   const isObject = (x) => Boolean(x) && typeof x === 'object' && !Array.isArray(x);
   const parsed = (text) => { try { return JSON.parse(text ?? ''); } catch { return null; } };
   /** An own app that is there and whose about.json is damaged: it can still be deleted. One that is gone or held by another program is an error. */
   const broken = (id) => { try { get(id); return false; } catch (e) { if (e.status === 404 || e.code === 'held') throw e; return true; } };
   // what is about to be written needs them for sure; a screen does without for a moment
-  const versionsForSure = (id) => (readOrNone(() => fs.readdirSync(path.join(folder(id), 'before'))) ?? []).filter((n) => /^\d{6}$/.test(n)).sort();
+  const versionsForSure = (id) => (readOrNone(() => fs.readdirSync(path.join(folder(id), 'before'))) ?? []).filter((n) => /^\d{6}$/.test(n) && readOrNone(() => fs.statSync(path.join(folder(id), 'before', n, 'about.json'))) !== null).sort();   // about.json is written last and goes first: without it, a save or a removal was cut off
   const versions = (id) => { try { return versionsForSure(id); } catch { return []; } };
   let lastHidden = [];
+  const setAside = new Set();                // whose kept file was damaged and put aside, and nobody was told yet
   const hiddenForSure = () => { const h = parsed(readKept(path.join(dir, 'hidden.json'))); return (lastHidden = Array.isArray(h) ? h.filter((x) => typeof x === 'string') : []); };
   const hidden = () => { try { return hiddenForSure(); } catch { return lastHidden; } };
-  function get(id) {
-    if (!isOwn(id) && hidden().includes(id)) throw gone();
-    const text = readKept(path.join(home(id), 'about.json')), raw = parsed(text);
+  // about.json of an app that comes with CanUEven changes only with an update: read again only when the file has changed
+  const shipped = new Map();                                               // id -> { mark, text }
+  function aboutText(id) {
+    const file = path.join(home(id), 'about.json');
+    if (isOwn(id)) return readKept(file);
+    let mark = '';
+    try { const s = fs.statSync(file, { throwIfNoEntry: false }); if (s) mark = `${s.mtimeMs} ${s.size}`; } catch { /* the reading says what is wrong */ }
+    const was = shipped.get(id);
+    if (mark && was?.mark === mark) return was.text;
+    const text = readKept(file);
+    if (mark && text !== null) shipped.set(id, { mark, text });
+    return text;
+  }
+  /** away: the ones put away, when the caller has read them already. */
+  function get(id, away = null) {
+    if (!isOwn(id) && (away ?? hidden()).includes(id)) throw gone();
+    const text = aboutText(id), raw = parsed(text);
     if (raw?.kind !== 'glasses') throw isOwn(id) && (text !== null || fs.existsSync(path.join(home(id), 'app.js'))) ? damaged() : gone();
     // a line of "hears" that cannot be used keeps no app from opening: it then hears nothing
     let tidy; try { tidy = checkAbout(raw); } catch (e) { if (!raw.hears) throw e; tidy = checkAbout({ ...raw, hears: undefined }); }
-    return { ...raw, hears: undefined, ...tidy, id, included: !isOwn(id), fun: !isOwn(id) && FUN.includes(id), canUndo: isOwn(id) && versions(id).length > 0 };
+    return { ...raw, hears: undefined, recipe: undefined, ...tidy, id, included: !isOwn(id), fun: !isOwn(id) && FUN.includes(id), canUndo: isOwn(id) && versions(id).length > 0 };
   }
   const names = (where, good) => { try { return fs.readdirSync(where, { withFileTypes: true }).filter((e) => e.isDirectory() && good.test(e.name)).map((e) => e.name); } catch { return []; } };
   return {
     get,
     /** The owner's own, newest first, then the ones that came with CanUEven, those for work first. fun: one to play with friends. */
     list() {
-      const all = [...names(dir, OWN), ...names(included, COMES_WITH)].map((id) => { try { return get(id); } catch (e) { return e.status === 404 || (!isOwn(id) && e.code !== 'held') ? null : { ...unreadable(id, e, isOwn(id) && versions(id).length > 0), uses: [], included: !isOwn(id) }; } }).filter(Boolean);
+      const put = hidden();                                                 // read once, not once for each app
+      const all = [...names(dir, OWN), ...names(included, COMES_WITH)].map((id) => { try { return get(id, put); } catch (e) { return e.status === 404 || (!isOwn(id) && e.code !== 'held') ? null : { ...unreadable(id, e, isOwn(id) && versions(id).length > 0), uses: [], included: !isOwn(id) }; } }).filter(Boolean);
       return all.sort((a, b) => a.included - b.included || (b.updated || 0) - (a.updated || 0) || (a.included ? place(a.id) - place(b.id) : 0) || a.name.localeCompare(b.name));
     },
     code(id) {
@@ -109,7 +133,7 @@ export function makeGlassStore(dir, { included = INCLUDED } = {}) {
       if (before) {
         const last = versionsForSure(id), next = String(Number(last.at(-1) ?? 0) + 1).padStart(6, '0'), to = path.join(at, 'before', next);
         for (const [f, text] of [['app.js', readKept(path.join(at, 'app.js'))], ['about.json', was]]) { if (text === null) throw gone(); write(path.join(to, f), text); }
-        for (const old of [...last, next].slice(0, -MOST_VERSIONS)) away(path.join(at, 'before', old));
+        for (const old of [...last, next].slice(0, -MOST_VERSIONS)) awayVersion(path.join(at, 'before', old));
       }
       // hears and recipe (see hears.mjs) go with the code they were made for: a new version has them only when it brings them
       const stays = before || was !== null ? joined(before?.stays, about.stays) : about.stays;      // damaged: not known
@@ -130,16 +154,20 @@ export function makeGlassStore(dir, { included = INCLUDED } = {}) {
       // what was made while Work IQ was on may have gone into what the app kept or was called: the mark stays
       const old = JSON.parse(files[1][1]); files[1][1] = `${JSON.stringify({ ...old, name: named(old.name), stays: joined(old.stays, stays) }, null, 1)}\n`;
       for (const [f, text] of files) write(path.join(folder(id), f), text);
-      away(from);
+      awayVersion(from);
     },
     /** For good, with what it kept. One that comes with CanUEven is only put away. */
     remove(id) {
       broken(id);                                                          // gone, or held by another program: said before anything is deleted
-      const others = isOwn(id) ? [] : hiddenForSure();
-      // what it kept goes first: if something cannot be deleted, the app is still listed and can be deleted again
-      for (const kept of ['data.json', 'data.damaged.json', 'data.damaged.2.json', 'allowed.json']) away(path.join(folder(id), kept));
-      away(folder(id));
-      if (!isOwn(id)) write(path.join(dir, 'hidden.json'), JSON.stringify([...new Set([...others, id])]));
+      const own = isOwn(id), others = own ? [] : hiddenForSure(), note = path.join(dir, 'hidden.json');
+      // one that comes with CanUEven is noted as put away first: a full disk stops here, and nothing is gone yet
+      if (!own) write(note, JSON.stringify([...new Set([...others, id])]));
+      // what it kept goes before the folder: if something cannot be deleted, the app is still listed and can be deleted again
+      try {
+        for (const kept of ['data.json', 'data.damaged.json', 'data.damaged.2.json', 'allowed.json']) away(path.join(folder(id), kept));
+        away(folder(id));
+      } catch (e) { if (!own) try { write(note, JSON.stringify(others)); } catch { /* it stays put away */ } throw e; }
+      setAside.delete(id);
     },
     /** Only the model on this computer may see its words and code. Not known counts as yes; those that come with CanUEven are public. */
     stays: (id) => isOwn(id) && get(id).stays !== false,
@@ -155,14 +183,17 @@ export function makeGlassStore(dir, { included = INCLUDED } = {}) {
       const at = folder(id), file = path.join(at, 'data.json'), text = readKept(file), d = parsed(text), first = path.join(at, 'data.damaged.json');
       if (text === null || isObject(d)) return d ?? {};
       try { replaceFile(file, fs.existsSync(first) ? path.join(at, 'data.damaged.2.json') : first); } catch (e) { throw Object.assign(plain(plainSaveError(e, dir), 500), { code: 'held' }); }
+      setAside.add(id);
       return {};
     },
+    /** true once after what it kept was put aside as damaged. */
+    toldAside: (id) => setAside.delete(id),
     keep(id, data) { broken(id); write(path.join(folder(id), 'data.json'), JSON.stringify(data)); },
     /** Nothing is kept any more, as before the first time. */
     keepNothing(id) { away(path.join(folder(id), 'data.json')); },
     /** Of everything it kept, also what was set aside as damaged: that is kept too. */
     keptSize(id) { return ['data.json', 'data.damaged.json', 'data.damaged.2.json'].reduce((n, f) => { try { return n + fs.statSync(path.join(folder(id), f)).size; } catch { return n; } }, 0); },
-    forgetKept(id) { for (const f of ['data.json', 'data.damaged.json', 'data.damaged.2.json', 'workiq.json']) away(path.join(folder(id), f)); },
+    forgetKept(id) { setAside.delete(id); for (const f of ['data.json', 'data.damaged.json', 'data.damaged.2.json', 'workiq.json']) away(path.join(folder(id), f)); },
     allowed(id) {
       const text = readKept(path.join(folder(id), 'allowed.json')), a = parsed(text);
       if (!isObject(a)) return { looked: text !== null, damaged: text !== null, yes: [], from: [] };   // damaged: it may have looked, so the rule for cloud models stays

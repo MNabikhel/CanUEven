@@ -4,18 +4,20 @@ import { cut, wrap, inLanguage, LINE_WIDTH, PASS, STAY } from './text.js';
 import { makeMenu, MENU_KEYS, spaced, touchWords } from './menu.js';
 import { makeSpeaker, SPEAK } from './speak.js';
 import { thinkScreen } from './voice.js';
+import { failure } from './phone.js';
+import { labelled } from './language.js';
 
 const WORDS = {
   en: {
-    hint: 'Answer out loud, as you would for real.', keys: 'Tap: talk   Up: say it again   Down: finish', you: 'You', thinks: '{who} is thinking...', bye: 'Tap: how did it go?', wait: 'Looking at how it went...',
+    hint: 'Answer out loud.', keys: 'Tap: talk   Up: say it again   Down: finish', you: 'You', thinks: '{who} is thinking...', bye: 'Tap: how did it go?', wait: 'Looking at how it went...',
     next: 'Tap: next', title: 'How did that feel?', scene: 'You practise:', tough: 'tougher', toughHello: "I only have a minute. What is it?", once: 'Once more', tougher: 'Once more, but tougher', goOn: 'Go on talking', close: 'Close', say: 'Try:',
   },
   zh: {
-    hint: '大声回答，就像真的一样。', keys: '轻点：说话   上滑：重说   下滑：结束', you: '你', thinks: '{who}正在想……', bye: '轻点：看看表现如何', wait: '正在看刚才的表现……',
+    hint: '大声回答。', keys: '轻点：说话   上滑：重说   下滑：结束', you: '你', thinks: '{who}正在想……', bye: '轻点：看看表现如何', wait: '正在看刚才的表现……',
     next: '轻点：继续', title: '感觉怎么样？', scene: '你在练习：', tough: '更难', toughHello: '我只有一分钟。什么事？', once: '再来一次', tougher: '再来一次，更难一点', goOn: '继续谈', close: '关闭', say: '试试：',
   },
   'zh-Hant': {
-    hint: '大聲回答，就像真的一樣。', keys: '輕點：說話   上滑：重說   下滑：結束', you: '你', thinks: '{who}正在想……', bye: '輕點：看看表現如何', wait: '正在看剛才的表現……',
+    hint: '大聲回答。', keys: '輕點：說話   上滑：重說   下滑：結束', you: '你', thinks: '{who}正在想……', bye: '輕點：看看表現如何', wait: '正在看剛才的表現……',
     next: '輕點：繼續', title: '感覺怎麼樣？', scene: '你在練習：', tough: '更難', toughHello: '我只有一分鐘。什麼事？', once: '再來一次', tougher: '再來一次，更難一點', goOn: '繼續談', close: '關閉', say: '試試：',
   },
 };
@@ -78,7 +80,7 @@ export default {
     const drop = () => { speaker.stop(); p = null; };
     function screen() {
       const t = w(), s = inLanguage(SPEAK, p.lang), them = wrap(p.them, LINE_WIDTH, 5), me = p.talk.at(-1)?.me ?? '';
-      if (p.problem) return [head(), '', ...wrap(p.problem, LINE_WIDTH, 5), '', touchWords(p.lang).again];
+      if (p.problem) return [head(), '', ...wrap(failure(p.lang, p.problem), LINE_WIDTH, 5), '', touchWords(p.lang).again];
       if (p.at === 'reply') return [head(), '', ...wrap(`${t.you}: ${me}`, LINE_WIDTH, 4), '', cut(t.thinks.replace('{who}', p.who))];
       if (p.at === 'wait') return [t.wait];
       if (p.at === 'bye') return [cut(p.who), '', ...them, p.mark || '', t.bye];
@@ -88,7 +90,7 @@ export default {
         : [...wrap(p.result.good, LINE_WIDTH, 2), '', ...wrap(`"${p.result.line}"`, LINE_WIDTH, 4), '', t.next];
       if (speaker.state !== 'ready') return [head(), '', ...them, '', speaker.words];
       if (speaker.note) return [head(), '', ...wrap(speaker.note, LINE_WIDTH, 4), '', speaker.canRetry ? s.retry : p.talk.length ? t.keys : touchWords(p.lang).talk];
-      if (!p.talk.length) return [head(), ...wrap(`${t.scene} ${p.about}`, LINE_WIDTH, p.cloud ? 1 : 2), '', ...wrap(p.them, LINE_WIDTH, 2), '', ...(p.cloud ? wrap(p.cloud, LINE_WIDTH, 2) : [t.hint]), touchWords(p.lang).talk];
+      if (!p.talk.length) return [head(), ...wrap(labelled(t.scene, p.about), LINE_WIDTH, p.cloud ? 1 : 2), '', ...wrap(p.them, LINE_WIDTH, 2), '', ...(p.cloud ? wrap(p.cloud, LINE_WIDTH, 2) : [t.hint]), touchWords(p.lang).talk];
       return [head(), '', ...them, p.mark || '', t.keys];
     }
     return {

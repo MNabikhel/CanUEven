@@ -48,8 +48,10 @@ function madeUp(lang, id) {
 }
 const round = (v) => (typeof v === 'number' ? Math.round(v * 10) / 10 : Array.isArray(v) ? v.map(round) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, round(x)])) : v);
 
+// Their pictures were made from a life already lived in (kites in the sky, a tank half full), not from a first open: a run for all leaves them.
+const BY_HAND = ['paper-kites', 'big-climb', 'door-run', 'money-tank', 'fridge-shelf', 'far-windows', 'fair-split', 'coffee-round'];
 const asked = process.argv.slice(2);
-for (const id of asked.length ? asked : fs.readdirSync(INCLUDED)) {
+for (const id of asked.length ? asked : fs.readdirSync(INCLUDED).filter((id) => !BY_HAND.includes(id))) {
   const at = path.join(INCLUDED, id), how = HOW[id] ?? { steps: [], pick: -1 }, sample = {};
   for (const lang of ['en', 'zh']) {
     const steps = how.steps.flatMap((s) => (typeof s === 'function' ? s(lang) : [s]));

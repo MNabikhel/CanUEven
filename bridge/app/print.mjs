@@ -95,16 +95,18 @@ if (process.argv[2] === HELPER && process.send) {
 // ---- the text ---------------------------------------------------------------------------
 /** What the window says as soon as CanUEven runs. `opened`: the browser was asked to show the screen, which
  *  shows the rest (the phone's code and addresses too), so a few lines do. Otherwise everything is said here. */
-export function runningText({ opened, screen, ways = [], localOnly, workIq, lang }) {
-  if (opened) return ['', say('CanUEven is running. Its screen opens in your web browser.', lang), say('Leave this window open: closing it stops CanUEven.', lang),
+export function runningText({ opened, screen, ways = [], localOnly, workIq, coming, lang }) {
+  // said in one breath with "running": the window must not look finished while a part is still on its way
+  const still = coming ? [say('One part is still coming: the speech model (about {0} MB). You can already set up the rest.', lang).replace('{0}', coming)] : [];
+  if (opened) return ['', say('CanUEven is running. Its screen opens in your web browser.', lang), ...still, say('Leave this window open: closing it stops CanUEven.', lang),
     say('No screen? Copy this address into a browser on this computer:', lang), `  ${screen}`,
     say('Keep that address to yourself: it holds the key to CanUEven.', lang), ''].join('\n');
-  return ['', 'CanUEven is running.', '',
+  return ['', 'CanUEven is running.', ...still, '',
     `  App screen:     ${screen}`,
     '                  (on this computer only; it shows the QR code for the phone and the settings)',
     ...ways.map((w, i) => `  ${i ? '               ' : 'For the phone: '} ${w.url}   [${w.label.split(':')[0]}]`),
     ...(ways.length ? [] : [localOnly ? '  For the phone:  none. CanUEven listens only to this computer (HOST in the settings file), so the phone cannot reach it.'
-      : workIq ? '  For the phone:  no encrypted connection is set up, and Work IQ needs one (see "From anywhere" in README.md)' : '  For the phone:  no network connection found on this PC'])].join('\n');
+      : workIq ? '  For the phone:  no encrypted connection is set up, and Work IQ needs one (see "From anywhere" in README.md)' : '  For the phone:  no network connection found on this computer'])].join('\n');
 }
 
 /** Said before Windows asks, on the first start only: a person who did not expect that window presses Cancel, and
@@ -118,16 +120,18 @@ export function firstStartNote({ platform, localOnly, firstTime, lang }) {
 
 /** What follows once the model and speech-to-text were asked. With the screen open: only what is not
  *  ready and the safety notices, so often nothing (''). */
-export function stateText({ opened, provider, llmUrl, lmComing, health: h, sttMode, sttModel, workIq, logText }) {
-  const model = `  ${provider.cloud ? `Model:          ${provider.name} (cloud)` : `Model server:   ${llmUrl}`}: ${h.llm.ok ? `OK, will use "${h.llm.model}" (${h.llm.note})`
-    : lmComing ? 'LM Studio is starting its server. This can take a minute, and there is nothing to press: the app notices by itself when it is on.'
-    : h.llm.error?.startsWith('No AI is chosen yet') ? 'not chosen yet. Choose on the Home screen where the answers come from.' : `NOT READY. ${h.llm.error}`}`;
+export function stateText({ opened, provider, llmUrl, lmComing, health: h, sttMode, sttModel, workIq, logText, lang }) {
+  // nothing chosen yet: no address of a server, which would only puzzle
+  const unchosen = !h.llm.ok && !lmComing && h.llm.error?.startsWith('No AI is chosen yet');
+  const model = unchosen ? `  ${say('AI model: not chosen yet. Choose on the Home screen where the answers come from.', lang)}`
+    : `  ${provider.cloud ? `Model:          ${provider.name} (cloud)` : `Model server:   ${llmUrl}`}: ${h.llm.ok ? `OK, will use "${h.llm.model}" (${h.llm.note})`
+      : lmComing ? 'LM Studio is starting its server. This can take a minute, and there is nothing to press: the app notices by itself when it is on.' : `NOT READY. ${h.llm.error}`}`;
   const speech = `  Speech-to-text: ${sttMode}${sttMode === 'command' ? '' : ` (${sttModel})`}: ${h.stt.ok ? 'OK' : h.stt.loading ? 'being downloaded, this window says when it is ready.' : `NOT READY. ${h.stt.error}`}`;
   const notes = [
     ...(provider.cloud ? [
       `  CLOUD:          every question and answer is sent to ${provider.name} over the internet.`,
       '                  Do not use it for company or confidential information unless that is approved.',
-      '                  Speech is still turned into text on this PC; no audio is sent.',
+      '                  Speech is still turned into text on this computer; no audio is sent.',
     ] : []),
     ...(workIq ? [
       `  WORK IQ:        on. Questions can use company information from Microsoft 365, through ${workIq.via === 'program'
@@ -135,10 +139,10 @@ export function stateText({ opened, provider, llmUrl, lmComing, health: h, sttMo
       '                  Answers go to the phone only over an encrypted connection, and are never printed here.',
     ] : []),
   ];
-  const privacy = `  Privacy:        questions and replies are ${logText ? 'PRINTED BELOW because LOG_TEXT=1' : provider.cloud ? 'not logged or saved on this PC' : 'not logged or saved'}.`;
+  const privacy = `  Privacy:        questions and replies are ${logText ? 'PRINTED BELOW because LOG_TEXT=1' : provider.cloud ? 'not logged or saved on this computer' : 'not logged or saved'}.`;
   if (opened) {
     const more = [...(h.llm.ok ? [] : [model]), ...(h.stt.ok ? [] : [speech]), ...notes, ...(logText ? [privacy] : [])];
     return more.length ? [...more, ''].join('\n') : '';
   }
-  return ['', model, speech, ...notes, privacy, '                  Keep the addresses above private: they hold the key to this bridge.', ''].join('\n');
+  return ['', model, speech, ...notes, privacy, '                  Keep the addresses above private: they hold the key to CanUEven.', ''].join('\n');
 }

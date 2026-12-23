@@ -20,15 +20,19 @@ export function dataPaths(here, env = process.env) {
   };
 }
 
-// CanUEven's own secrets: the keys and the bridge key are loaded into its environment, and
-// would otherwise reach every program it starts. The last one is no secret: it is what server.mjs tells the
-// speech library on Windows, and no business of another program.
-const KEPT_BACK = /^(BRIDGE_TOKEN|LLM_API_KEY|OPENAI_API_KEY|ANTHROPIC_API_KEY|STT_API_KEY|ORT_RUNNING_UNIT_TESTS)$/;
+// Secrets: CanUEven's keys and the bridge key are loaded into its environment, and would otherwise
+// reach every program it starts. So would keys that were set on the computer for something else.
+// Held back by the end of the name, in capitals or not: Windows does not tell those apart.
+const SECRET = /(?:KEY|TOKEN|SECRET|PASSWORD)$/i;
+/** npm's own: Microsoft's Work IQ program is started through npx, which needs them where a company has its own registry. */
+const NPM_NEEDS = /^(?:npm_config_.*|NPM_TOKEN|NODE_AUTH_TOKEN)$/i;
+/** No secret: what server.mjs tells the speech library on Windows, and no business of another program. */
+const OURS = /^ORT_RUNNING_UNIT_TESTS$/i;
 
-/** A copy of the environment without CanUEven's own secrets, for the programs it starts
+/** A copy of the environment without keys and passwords, for the programs CanUEven starts
  *  (the Work IQ program, the simulator, a speech command, LM Studio's lms). */
 export function withoutSecrets(env = process.env) {
-  return Object.fromEntries(Object.entries(env).filter(([name]) => !KEPT_BACK.test(name)));
+  return Object.fromEntries(Object.entries(env).filter(([name]) => (!SECRET.test(name) || NPM_NEEDS.test(name)) && !OURS.test(name)));
 }
 
 /** Load the settings file into the environment, without replacing what is already set there.
@@ -102,7 +106,7 @@ export const SERVICES = {
 export const serviceOf = (env) => ({ '': 'lmstudio', local: 'lmstudio', chatgpt: 'openai', claude: 'anthropic' }[(env.PROVIDER || '').toLowerCase()] ?? (env.PROVIDER || '').toLowerCase());
 export const chineseOf = (env) => (/^trad/i.test(env.STT_CHINESE || '') ? 'traditional' : 'simplified');
 // The instruction given to the model when SYSTEM is not set (also shown in .env.example).
-export const DEFAULT_SYSTEM = 'You answer on smart glasses with a small display. Put the answer itself in the first sentence. Reply in at most 2 short sentences, more only when asked for more, in plain text with no markdown or lists. Answer in the language of the question.';
+export const DEFAULT_SYSTEM = 'You answer on smart glasses with a small display. Put the answer itself in the first sentence. Reply in at most 2 short sentences, more only when asked for more, in plain text with no markdown or lists. Answer in the language of the question. You can only answer: never say that you set, sent, saved, ordered or changed anything.';
 
 /** What the Settings screen shows. Never includes an API key, only whether one is saved. */
 export function settingsView(env) {

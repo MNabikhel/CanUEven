@@ -11,7 +11,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { cleanEnv } from './helpers.mjs';
-import { appRequest, extractHtml, appName, withReporter, codeProblem, appProblem, makeStore, BUILDER } from '../apps.mjs';
+import { APP_RULES, appRequest, extractHtml, appName, withReporter, codeProblem, appProblem, makeStore, BUILDER } from '../apps.mjs';
 import { freePort } from './fixtures/port.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -42,6 +42,9 @@ const fakeLm = http.createServer((req, res) => {
       if (/too long/.test(said)) { reply = '<!doctype html><html><body><script>let a = 1;'; finish = 'length'; }   // stopped by the length limit
       else if (/broken/.test(said)) reply = 'Sure! You could use a canvas and move two paddles with the keyboard.';
       else if (/cut off/.test(said)) reply = '<!doctype html><html><body><script>let a = 1;';
+      else if (/add a slip/.test(said)) reply = SLIP.replace('<title>Pong</title>', '<title>Twice</title>');   // and its correction is no better
+      else if (/answer in words/.test(said)) reply = 'I cannot add sound here. To change the colour, edit the <body> style yourself.';
+      else if (/send only a button/.test(said)) reply = '```html\n<button onclick="start()">Again</button>\n```';
       else if (/with a slip/.test(said) && !said.startsWith('Here is an app:')) reply = SLIP.replace('<title>Pong</title>', /slip twice/.test(said) ? '<title>Twice</title>' : /cut short/.test(said) ? '<title>Short</title>' : '<title>Once</title>');
       else if (said.startsWith('Here is an app:') && said.includes('<title>Twice</title>')) reply = SLIP;
       else if (said.startsWith('Here is an app:') && said.includes('<title>Short</title>')) { reply = PONG; finish = 'length'; }   // a correction stopped by the length limit
@@ -127,6 +130,7 @@ test('a question that only mentions apps, games or tools does not start a build'
   assert.equal(appRequest('create a to-do list app'), 'to-do list app');
   assert.equal(appRequest('create a to do list app'), 'to do list app');
   assert.equal(appRequest('make some mini games for my kids'), 'mini games for my kids');
+  assert.equal(appRequest('make a few mini games'), 'few mini games');
   assert.equal(appRequest('你能帮我做一个游戏吗'), '游戏');
   assert.equal(appRequest('写一个井字棋游戏吧'), '井字棋游戏');
   assert.equal(appRequest('做一个关于太空的游戏'), '关于太空的游戏');
@@ -149,7 +153,8 @@ test('a question that only mentions apps, games or tools does not start a build'
     'can you make a living from games?', 'can you make friends through a game?', 'can you make a website without a tool?',
     'can you generate income from an app?', 'can you build a business around an app?',
     'can you build muscle with a fitness app?', 'can you make money by building an app?',
-    'can you make money with my app?']) assert.equal(appRequest(no), null, no);
+    'can you make money with my app?', 'Can you make a living writing apps?', 'Can you make a living writing an app?', 'Can you make a living building a game?', 'Can you make two hundred a month writing apps?', 'Can you build a career making apps?',
+    'can you build a business selling apps?']) assert.equal(appRequest(no), null, no);
 });
 
 test("the app is taken out of the model's reply, and a reply that is not an app is refused", () => {
@@ -299,7 +304,7 @@ test('a person using the keyboard can always leave an app: the game skeleton kee
   assert.match(handler, /e\.source !== frame\.contentWindow/);
   assert.match(handler, /canueven === 'leave'\) \{ if \(document\.activeElement === frame\) \$\('player-close'\)\.focus\(/, 'only an Esc pressed in the app moves the keyboard');
   assert.match(handler, /canueven !== 'error'/);
-  assert.match(fs.readFileSync(path.join(here, '..', 'panel.html'), 'utf8'), /Press Esc to leave the app with the keyboard/);
+  assert.match(fs.readFileSync(path.join(here, '..', 'panel.html'), 'utf8'), /Press Esc to leave the app\./);
 });
 
 test('the Apps list keeps the keyboard where it was while it is polled, and Delete asks first', async () => {
@@ -353,7 +358,7 @@ test('the Apps list keeps the keyboard where it was while it is polled, and Dele
   page.document.on.pointerup?.();
   await new Promise((r) => setTimeout(r, 10));
   assert.notEqual(list.children[1], held, 'redrawn once it is let go');
-  assert.match(list.children[0].text(), /Built by T\./);
+  assert.doesNotMatch(list.children[0].text(), /characters/);          // it is ready: no progress any more
   assert.equal(page.document.activeElement, button('aaa', 'open'), 'and the keyboard is back on the same button');
   show(400);
 
@@ -499,6 +504,7 @@ test('apps can be seen, built and opened only from this computer, and only from 
   assert.equal((await list(port)).length, 1, 'none of that built anything');
   const screen = await request(port, 'GET', 'panel');
   assert.ok(screen.headers['content-security-policy'].includes("frame-src 'self'"), 'the screen shows frames from the bridge only');
+  assert.equal(APP_RULES['Connection-Allowlist'], '()', 'a page cannot greet a name either, in a browser that knows this');
   const frameSrc = screen.headers['content-security-policy'].split(';').map((d) => d.trim()).find((d) => d.startsWith('frame-src'));
   assert.ok(!/\*|data:|blob:/.test(frameSrc), `the screen's ${frameSrc} would let an app's frame be sent to a page the bridge does not serve`);
   assert.match(screen.text, /id="apps"/);
@@ -543,7 +549,11 @@ test('an app can be changed: the model gets the app and the wish, and the new ve
 test('a change can be undone, once', async () => {
   assert.equal((await list(port)).find((a) => a.id === pong).canUndo, true);
   assert.equal((await post(port, `apps/${pong}/undo`, {}, phone)).status, 404, 'not from the phone');
-  assert.equal((await post(port, `apps/${pong}/undo`)).status, 200);
+  const stale = await post(port, `apps/${pong}/undo`, { seen: 1 });
+  assert.equal(stale.status, 409, 'a window that shows an older app takes nothing back');
+  assert.match(stale.json.error, /changed somewhere else/);
+  assert.equal((await list(port)).find((a) => a.id === pong).canUndo, true);
+  assert.equal((await post(port, `apps/${pong}/undo`, { seen: (await list(port)).find((a) => a.id === pong).updated })).status, 200);
   const back = (await list(port)).find((a) => a.id === pong);
   assert.equal(back.name, 'Pong');
   assert.equal(back.canUndo, false);
@@ -679,6 +689,21 @@ test('the model corrects a slip in its own code once; if that does not work, the
   assert.equal(lm.requests.length, 2, 'one correction was tried');
   assert.match(codeProblem(fs.readFileSync(path.join(dataDir, 'apps', `${short.id}.html`), 'utf8')), /function score/, 'the first version is the one kept');
   assert.equal((await post(port, `apps/${short.id}/delete`)).status, 200);
+  assert.equal(filesOnDisk().length, count);
+});
+
+test('a change that cannot start, or that is not a whole app, leaves the app as it was', async () => {
+  const count = filesOnDisk().length;
+  const made = await settled(port, (await post(port, 'apps', { request: 'a ping pong game' })).json.id);
+  const file = path.join(dataDir, 'apps', `${made.id}.html`), was = fs.readFileSync(file, 'utf8');
+  for (const request of ['add a slip', 'answer in words', 'send only a button']) {
+    await post(port, `apps/${made.id}/change`, { request });
+    const after = await settled(port, made.id);
+    assert.equal(fs.readFileSync(file, 'utf8'), was, request);
+    assert.ok(after.error, `${request}: the person is told`);
+    assert.equal(after.canUndo, false, 'nothing was changed, so there is nothing to undo');
+  }
+  assert.equal((await post(port, `apps/${made.id}/delete`)).status, 200);
   assert.equal(filesOnDisk().length, count);
 });
 

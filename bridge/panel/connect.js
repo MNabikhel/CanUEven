@@ -7,13 +7,32 @@ const looksWhole = (text) => /^(?:https?|webcals?):\/\/[^\s/]+\.[^\s/]+\/\S{8,}$
 const typedEnter = (e) => e.key === 'Enter' && !e.isComposing && e.keyCode !== 229;
 const BUSY = 'One moment: the last thing is not finished yet. Then press it again.';
 
+/** A pasted address of a calendar: { address, say, wrong }, or null for anything else. The explanations are those of
+ *  calendarAddress() in connectors/calendar.mjs, which this page cannot load: a check compares them. */
+export function calendarPaste(text) {
+  const s = String(text).trim();
+  if (!/^(?:https?|webcals?):\/\/\S+$/i.test(s) || s.length > 2000) return null;
+  let u;
+  try { u = new URL(s.replace(/^webcals?:/i, 'https:')); } catch { return null; }
+  const host = u.hostname, path = u.pathname, google = /(?:^|\.)google\.com$/.test(host), outlook = /(?:^|\.)(?:outlook\.(?:live|office|office365)\.com|office\.com)$/.test(host);
+  const wrong = (say) => ({ address: s, say, wrong: true });
+  const feed = /^webcals?:/i.test(s) || /\.ics$|\/ical\//i.test(path);
+  if (google && /calendar/.test(`${host}${path}`) && !/\/ical\/.+\.ics$/.test(path)) return wrong('That is the address of a Google page, not of the calendar. In Google Calendar\'s settings, choose your calendar on the left, go down to "Secret address in iCal format" and copy that.');
+  if (outlook && /calendar/.test(path) && !/\.(?:ics|html)$/i.test(path)) return wrong('That is the address of an Outlook page, not of the calendar. In Outlook on the web, open Settings, Calendar, Shared calendars, and under "Publish a calendar" copy the ICS link.');
+  if (/^(?:www\.)?icloud\.com$/.test(host) && /^\/calendar/.test(path)) return wrong('That is the address of an iCloud page. In the Calendar app, share the calendar as a Public Calendar and copy the link, which begins with webcal://');
+  if (!feed && !(outlook && /\/calendar\/.+\.html$/i.test(path))) return null;
+  return { address: s, say: google ? 'This looks like your Google calendar.' : outlook ? 'This looks like your Outlook calendar.' : /(?:^|\.)icloud\.com$/.test(host) ? 'This looks like your iCloud calendar.' : 'This looks like a calendar address.', wrong: false };
+}
+
 /** Draws the screen in box; answers what to do each time it opens. */
 export function mountConnect(box, { get, post, say, tryIt, openApp = () => {}, words = (text) => text }) {
   let all = null, busy = false, asking = '', renaming = '', opened = '', waiting = null, which = 'google', fresh = null, drawnServices = '';
   let tools = null;                                                       // what the open one can do
+  const page = Math.random().toString(36).slice(2);                       // which open page the glasses' wish was given to
+  const glasses = make('li', { className: 'wanted-line' }, make('span', { textContent: 'Your glasses are waiting for this.' }));
+  const wanted = async () => { try { return await get(`connect-wanted?page=${page}`); } catch { return {}; } };
 
   const note = make('p', { className: 'note', id: 'connect-note', hidden: true });
-  note.setAttribute('role', 'status');
   const tell = (text, bad = false) => { note.hidden = !text; note.textContent = text; note.className = bad ? 'note bad' : 'note'; if (text) say(text); };
   /** What is said stands where the button was pressed. */
   const noteIn = (place) => { if (note.parentElement !== place) { tell(''); place.append(note); } };
@@ -39,7 +58,7 @@ export function mountConnect(box, { get, post, say, tryIt, openApp = () => {}, w
     result.hidden = !fresh;
     if (!fresh) return;
     // by the name it has in the list: the person may have given none, or another one since
-    const { kind, service } = fresh, name = all.list.find((c) => c.id === fresh.id)?.name ?? fresh.name, title = make('h2', { tabIndex: -1, textContent: kind === 'calendar' ? 'Your calendar is connected.' : kind === 'example' ? 'A made-up calendar and to-do list are connected.' : `${name} is connected.` });
+    const { kind, service } = fresh, name = all.list.find((c) => c.id === fresh.id)?.name ?? fresh.name, title = make('h2', { tabIndex: -1, textContent: fresh.waits ? 'Connected. Look at your glasses.' : kind === 'calendar' ? 'Your calendar is connected.' : kind === 'example' ? 'A made-up calendar and to-do list are connected.' : `${name} is connected.` });
     const row = make('div', { className: 'buttons' });
     if (kind === 'calendar' || kind === 'example') row.append(blue('Open Next Meeting', () => openApp('open Next Meeting')));
     // Day Board can read only a list it knows the tools of (connectors/shared.mjs)
@@ -47,11 +66,14 @@ export function mountConnect(box, { get, post, say, tryIt, openApp = () => {}, w
     else row.append(blue('Try it', tryIt));
     const c = all.list.find((x) => x.id === fresh.id);
     if (c) row.append(button('Change', () => { fresh = null; change(c); }, `Change: ${c.name}`));
-    result.replaceChildren(title, ...(kind === 'calendar' ? [make('p', { className: 'soft', textContent: 'Only read, never changed' })] : []), ...(row.firstChild.textContent !== 'Try it' ? [] : [help(service === 'home' ? `Say: in ${name}, which lights are on?` : `Say: in ${name}, find ...`)]), row);
+    result.replaceChildren(title, ...(row.firstChild.textContent !== 'Try it' ? [] : [help(service === 'home' ? `Say: in ${name}, which lights are on?` : `Say: in ${name}, find ...`)]), row);
   }
   /** what: { id, name, kind, service }, as it was just connected. */
   async function connected(what) {
     fresh = what; opened = asking = renaming = ''; tools = null;
+    const r = await wanted();
+    fresh.waits = r.waits === true && r.answered === what.id;
+    if (r.answered) glasses.remove();
     await load(); say(result.querySelector('h2')?.textContent ?? '');
     mine.scrollIntoView({ block: 'nearest' }); result.querySelector('h2')?.focus({ preventScroll: true });
   }
@@ -59,13 +81,13 @@ export function mountConnect(box, { get, post, say, tryIt, openApp = () => {}, w
   const focusOn = (id, what) => list.querySelector(`[data-id="${id}"] [data-name="${what}"]`)?.focus();
   const named = (b, what) => { b.dataset.name = what; return b; };
   const about = (c) => (c.state !== 'ready' ? (c.again ? 'Sign in again: the service does not accept the old sign-in any more.' : c.kind === 'calendar' ? 'Its address does not work any more. Disconnect it, and connect it anew below.' : 'Its key does not work any more. Disconnect it, and connect it anew below.')
-    : c.kind === 'calendar' ? 'Only read, never changed' : c.kind === 'example' ? 'Made up, to try things with. Everything from it says "Sample".' : 'It asks before every change');
+    : c.kind === 'calendar' ? 'Only read, never changed' : c.kind === 'example' ? 'Made up, to try things with' : 'It asks before every change');
   const again = (c) => button('Sign in again', (e) => { const li = e.target.closest('li'); noteIn(li); signIn('connect-again', { id: c.id }, c, li); });
   function row(c) {
     const ready = c.state === 'ready', open = opened === c.id;
     const changeIt = named(button(open ? 'Close' : 'Change', () => (open ? close(c.id) : change(c)), `${open ? 'Close' : 'Change'}: ${c.name}`), 'change');
     changeIt.setAttribute('aria-expanded', String(open));
-    const li = make('li', { className: ready ? '' : 'bad' }, make('b', { className: 'title', translate: false, textContent: c.name }), make('span', { className: 'about', textContent: about(c) }),
+    const li = make('li', { className: ready ? '' : 'bad' }, make('b', { className: 'title', translate: c.kind === 'example', textContent: c.name }), make('span', { className: 'about', textContent: about(c) }),
       make('span', { className: 'buttons' }, ...(!ready && c.again && !open ? [again(c)] : []), changeIt));
     li.dataset.id = c.id;
     if (open) li.append(inside(c));
@@ -90,8 +112,11 @@ export function mountConnect(box, { get, post, say, tryIt, openApp = () => {}, w
         asking = opened = ''; if (r && fresh?.id === c.id) fresh = null;
         await load(); if (r) (list.querySelector('button') ?? address).focus({ preventScroll: true });
       });
-      buttons.append(sure, named(button('Keep it', () => { asking = ''; draw(); focusOn(c.id, 'off'); }), 'keep'));
-      part.append(make('p', { textContent: c.kind === 'example' || c.kind === 'program' ? 'Disconnect it?' : c.kind === 'calendar' ? 'Disconnect it? CanUEven forgets its address. Nothing in the calendar itself changes.' : 'Disconnect it? CanUEven forgets the sign-in. Nothing in the service itself changes.' }), buttons);
+      const keep = () => { asking = ''; draw(); focusOn(c.id, 'off'); };
+      buttons.append(sure, named(button('Keep it', keep), 'keep'));
+      buttons.setAttribute('role', 'group'); buttons.setAttribute('aria-labelledby', 'connect-asked');
+      buttons.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); keep(); } });
+      part.append(make('p', { id: 'connect-asked', textContent: c.kind === 'example' || c.kind === 'program' ? 'Disconnect it?' : c.kind === 'calendar' ? 'Disconnect it? CanUEven forgets its address. Nothing in the calendar itself changes.' : 'Disconnect it? CanUEven forgets the sign-in. Nothing in the service itself changes.' }), buttons);
     } else if (renaming === c.id) {
       const field = named(make('input', { type: 'text', value: c.name, maxLength: 40 }), 'field'); field.setAttribute('aria-label', 'Its name');
       const save = async () => { if (await act('connect-rename', { id: c.id, name: field.value }, { done: 'The name is changed.' })) { renaming = ''; await load(); focusOn(c.id, 'name'); } };
@@ -132,9 +157,9 @@ export function mountConnect(box, { get, post, say, tryIt, openApp = () => {}, w
 
   // ---- a calendar: open it, copy one address, paste it ----
   const TABS = { google: 'Google', icloud: 'iCloud', other: 'Other' };      // short on the tabs, which stand in one row
-  const choice = make('div', { className: 'tabs' }), steps = make('ol', { className: 'numbers tight' }), warns = help(''), leak = make('details', { className: 'short' }, make('summary', {}, make('span', { textContent: 'If it leaks' }), chevron()), make('p', { className: 'in small' }));
+  const choice = make('div', { className: 'tabs' }), steps = make('ol', { className: 'numbers tight' }), warns = help(''), leak = help('');
   choice.setAttribute('role', 'group'); choice.setAttribute('aria-label', 'Which calendar');
-  const address = make('input', { type: 'password', id: 'calendar-address', autocomplete: 'off', spellcheck: false, placeholder: 'https://' });
+  const address = make('input', { type: 'password', id: 'calendar-address', autocomplete: 'off', spellcheck: false, placeholder: 'Paste the address' });
   const addCalendar = async () => {
     const typed = address.value.trim(); noteIn(calendarSays);
     if (!typed) { tell('Paste the address first.', true); return address.focus(); }
@@ -152,7 +177,7 @@ export function mountConnect(box, { get, post, say, tryIt, openApp = () => {}, w
     if (r) await connected({ id: r.id, name: '', kind: 'example' });
   }));
   const calendarSays = make('div'), calendarIn = make('div', { className: 'calendar' }, choice, steps, make('label', { className: 'sr-only', htmlFor: 'calendar-address', textContent: 'The address you copied' }), make('div', { className: 'field' }, address, button('Connect', addCalendar)), calendarSays,
-    make('p', { className: 'small soft', textContent: 'The address works like a key. It is saved on this computer only.' }), sample, warns, leak);
+    make('p', { className: 'small soft', textContent: 'The address works like a key. It is saved on this computer only.' }), warns, leak, sample);
   const pair = (title, under, ...inside) => make('div', { className: 'pair' }, make('div', {}, make('h2', { textContent: title }), make('p', { className: 'small soft', textContent: under })), make('div', {}, ...inside));
   const first = pair('Your calendar', 'Only read, never changed', calendarIn), firstBody = first.lastChild;
   const oneMore = make('details', {}, make('summary', {}, make('span', { textContent: 'Add one more calendar' }), make('span', {}, make('span'), chevron()))), calendar = make('section', { className: 'gap' }, first);
@@ -164,7 +189,7 @@ export function mountConnect(box, { get, post, say, tryIt, openApp = () => {}, w
     sample.hidden = all.list.length > 0;
     choice.replaceChildren(...all.calendars.map((x) => { const b = make('button', { type: 'button', textContent: TABS[x.id] ?? x.name }); b.addEventListener('click', () => { which = x.id; if (note.parentElement === calendarSays) tell(''); drawCalendars(); choice.querySelector('[aria-pressed=true]').focus(); }); b.setAttribute('aria-pressed', String(x === c)); return b; }));
     steps.replaceChildren(...[...(c.open ? [link(c.open, c.link)] : []), ...c.steps.map((s) => make('span', { textContent: s }))].map((s) => { if (s.tag === 'a' || s.tagName === 'A') s.className = 'text'; return make('li', {}, make('span', {}, s)); }));
-    warns.textContent = c.note; warns.hidden = !c.note; leak.hidden = !c.leak; leak.lastChild.textContent = c.leak;
+    warns.textContent = c.note; warns.hidden = !c.note; leak.hidden = !c.leak; leak.textContent = c.leak;
   }
 
   // ---- services with a sign-in, another one by its address, a program ----
@@ -223,14 +248,14 @@ export function mountConnect(box, { get, post, say, tryIt, openApp = () => {}, w
       const to = (does) => { const b = blue('Connect', does); b.setAttribute('aria-label', `Connect: ${s.name}`); return b; };
       if (!s.typed) inside.append(to(() => go()));
       else {
-        const where = make('input', { type: 'text', value: s.typed, spellcheck: false }); where.setAttribute('aria-label', 'Its address');
+        const where = make('input', { type: 'text', value: s.typed, spellcheck: false }); where.setAttribute('aria-label', 'Its address'); where.dataset.prefilled = '1';
         inside.append(make('ol', { className: 'numbers tight' }, ...s.steps.map((x) => make('li', {}, make('span', { textContent: x })))), make('div', { className: 'field plain' }, where), to(() => go({ address: where.value })));
       }
       rows.set(s.id, row);
     }
     const url = field('connect-address', 'Its connector address', { placeholder: 'https://mcp.example.com/mcp' }), title = field('connect-name', 'A name to say to the glasses, such as "Linear"', { maxLength: 40 }), key = field('connect-key', 'Its key, only if the service gave you one', { type: 'password', autocomplete: 'new-password' });
     const addressIn = make('div'), byAddress = addRow({ id: 'connect-other', name: 'Another service', about: 'By its address', inside: addressIn });
-    addressIn.append(help('Many services can be connected to an AI. Search their help pages for the word "MCP": there you find the address to paste here. Connect only services you trust. An account from work is your company\'s to allow: ask before you connect one.'), ...url.row, ...title.row, ...key.row,
+    addressIn.append(help('Search the service\'s help pages for "MCP" to find its address. Connect only services you trust. An account from work is your company\'s to allow: ask before you connect one.'), ...url.row, ...title.row, ...key.row,
       make('div', { className: 'buttons' }, blue('Connect', async () => {
         noteIn(byAddress.li);
         if (!url.el.value.trim()) { tell('Write the address first.', true); url.el.focus(); return; }
@@ -262,7 +287,7 @@ export function mountConnect(box, { get, post, say, tryIt, openApp = () => {}, w
   const reads = make('p', { textContent: 'The AI reads it only when your question needs that. LM Studio may keep that question in its own log.' });
   const safeRow = make('label', { className: 'option' }, safe, make('span', {}, 'Show it only over an encrypted connection', make('small', { textContent: 'On ordinary Wi-Fi these answers are not encrypted. This also applies to apps that looked there.' })));
   const more = make('div', { className: 'in' }, make('p', { textContent: 'The service gets only the words needed to look something up, such as "wifi note".' }), make('p', { textContent: 'Its answer goes to your glasses through the phone. CanUEven does not save it. An app you allowed to look can keep what it saw.' }), reads, work, safeRow);
-  const who = make('details', {}, make('summary', {}, make('span', { textContent: 'Who sees it' }), make('span', {}, make('span', { textContent: 'The service, your phone and the AI' }), chevron())), more);
+  const who = make('details', {}, make('summary', {}, make('span', { textContent: 'Who sees it' }), chevron()), more);
   const seen = make('section', { className: 'gap', id: 'connect-seen' }, who, cloudRow);
   safe.addEventListener('change', async () => { noteIn(seen); if (await act('connect-set', { encryptedOnly: safe.checked }, { done: safe.checked ? 'Shown only over an encrypted connection.' : 'Shown over any connection.' })) all.encryptedOnly = safe.checked; else safe.checked = !safe.checked; });
   cloud.addEventListener('change', async () => { noteIn(seen); if (await act('connect-set', { cloudOk: cloud.checked }, { done: cloud.checked ? `${all.cloud} may read what your services answer.` : `${all.cloud} is not shown anything from your services.` })) all.cloudOk = cloud.checked ? all.cloud : ''; else cloud.checked = !cloud.checked; });
@@ -281,6 +306,41 @@ export function mountConnect(box, { get, post, say, tryIt, openApp = () => {}, w
     cloudRow.hidden = !all.cloud; reads.hidden = Boolean(all.cloud); cloud.checked = Boolean(all.cloud) && all.cloudOk === all.cloud;
     if (all.cloud) cloudText.textContent = `Let ${all.cloud} read what my services answer, to answer my questions`;
   }
+  // ---- a paste outside a field: an address of a calendar goes into its field; any other text is left alone ----
+  document.addEventListener?.('paste', (e) => {
+    if (!box.offsetParent || !address.offsetParent || e.target.closest?.('input, textarea, [contenteditable], dialog')) return;
+    const said = calendarPaste(e.clipboardData?.getData('text') ?? '');
+    if (!said) return;
+    e.preventDefault(); address.value = said.address; noteIn(calendarSays); tell(said.say, said.wrong); address.scrollIntoView({ block: 'nearest' });
+  });
+
+  /** The glasses asked for something: to its row, with the button to press. */
+  async function show({ kind, service }) {
+    await load();
+    if (!all) return;
+    let at = null, line = glasses;
+    if (kind === 'calendar') {
+      if (calendar.contains(oneMore)) oneMore.open = true;
+      at = [...calendarIn.querySelectorAll('button')].find((b) => b.textContent === 'Connect');
+      line = make('p', { className: 'wanted-line now' }, glasses.firstChild.cloneNode(true));
+      calendarIn.querySelector('.wanted-line')?.remove(); calendarIn.prepend(line);
+    } else {
+      // without a name: the group's first rows are the to-do services
+      const row = rows.get(service) ?? rows.get('todoist') ?? [...rows.values()][0];
+      if (!row) return;
+      if (row.inside) row.show(true, false);
+      row.li.before(line);
+      at = row.inside ? [...row.inside.querySelectorAll('button')].find((b) => b.textContent === 'Connect') : row.button;
+    }
+    if (!at) return;
+    at.classList.remove('plain'); at.classList.add('act');
+    line.scrollIntoView({ block: 'start' }); at.scrollIntoView({ block: 'nearest' }); at.focus({ preventScroll: true });
+  }
+
   box.append(mine, calendar, others, seen); draw();
-  return () => { asking = renaming = opened = ''; fresh = null; if (!waiting) tell(''); load(); };
+  const opening = () => { asking = renaming = opened = ''; fresh = null; if (!waiting) tell(''); load(); };
+  opening.show = show; opening.wanted = wanted;
+  // nobody waits any more: the lines that said so go
+  opening.unwanted = () => { for (const line of document.querySelectorAll('.wanted-line')) line.remove(); };
+  return opening;
 }

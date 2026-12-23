@@ -4,6 +4,7 @@
 // memory only, and goes with every question until another is taken, the person is done with it, or
 // the conversation is forgotten (forget(), called by server.mjs). Only a model on this computer or
 // the private network ever gets it: with a cloud service chosen, no picture is taken at all.
+import { inTaiwan } from './taiwan.mjs';
 import { isChinese, isLocalUrl, tidyForGlasses } from '../lib.mjs';
 import { suggestModel } from '../lmstudio.mjs';
 import { withSource } from '../workiq.mjs';
@@ -24,7 +25,7 @@ const WORDS = {
     what: 'What is in this picture?', check: '(Can be misread. Check what matters.)', checkIq: '(Can be misread. Not from Work IQ.)', from: '(A picture is in use. It can be misread.)', risk: '(Do not rely on this for allergies or medicine. Read the paper itself, or ask.)', leave: 'Double tap: forget the picture',
   },
   zh: {
-    cloud: '图片只由你自己电脑上的模型来看，而现在选用的是云服务，所以图片不会发送。要使用图片，请在电脑上的“设置”里选择 LM Studio。',
+    cloud: '图片只由你自己电脑上的模型来看，而现在选用的是云端服务，所以图片不会发送。要使用图片，请在电脑上的“设置”里选择 LM Studio。',
     other: (model, can) => `现在用的模型（${model}）看不了图片。这台电脑上的 ${can} 可以：请在电脑上的“设置”里选用它。`,
     none: (model, get) => `现在用的模型（${model}）看不了图片。请在 LM Studio 里下载一个标有 Vision 的模型，例如 ${get}，然后在电脑上的“设置”里选用它。`,
     blind: '电脑上的模型看不了这张图片。需要一个在 LM Studio 里标有 Vision 的模型。图片已忘掉。',
@@ -173,7 +174,7 @@ function explain(e, zh, now) {
  *  the reminder to put under what comes out. */
 export async function withPicture(ctx, ask) {
   const t = words(ctx.zh), now = held;
-  if (!now) return { reply: t.take };                                      // forgotten since match() looked
+  if (!now) return { reply: await ctx.script(t.take) };                    // forgotten since match() looked
   if (!isPrivate(ctx.cfg)) { forget(); return { reply: t.cloud }; }
   now.asked.abort();                                                       // the first look makes way
   ctx.stay(AT_LEAST_MS);
@@ -254,7 +255,7 @@ export default {
   group: 'ask',
   says: [{ en: 'What does this say?', zh: '这上面写了什么？', command: true, about: { en: 'Take a picture with the phone. It stays with your own computer.', zh: '用手机拍一张图片，只交给你自己的电脑。' } }, { en: 'Forget the picture', zh: '忘掉这张图片', command: true, about: { en: 'Questions are no longer about it.', zh: '之后的问题就和它无关了。' } }],
   ready: (ctx) => isPrivate(ctx.cfg),
-  held: (ctx) => (held ? { en: 'In memory: the picture you asked about.', zh: '内存里：你问过的那张图片。', memory: true, gone: { en: 'The picture is gone too.', zh: '图片也清除了。' },
+  held: (ctx) => (held ? { en: 'In memory: the picture you asked about.', zh: '暂存中：你问过的那张图片。', memory: true, gone: { en: 'The picture is gone too.', zh: '图片也清除了。' },
     questions: ctx?.cfg?.workIq ? held.turns.length : 0 } : null),         // otherwise they are in the conversation, and counted there
   last: true,                              // with a picture held it wants every question, so the others are asked first
   forget,
@@ -267,7 +268,7 @@ export default {
   async run(asked, ctx) {
     const t = words(ctx.zh);
     if (asked.do === 'done') { const had = held; forget(); return { reply: had ? t.done : t.noPicture, tool: { kind: 'photo', do: 'gone', text: await ctx.script(had ? t.done : t.noPicture) } }; }
-    if (asked.do === 'take') return { reply: (await whyNot(ctx, ctx.zh)) || t.take };
+    if (asked.do === 'take') return { reply: (await whyNot(ctx, ctx.zh)) || (ctx.lang === 'zh-Hant' ? inTaiwan(t.take) : t.take) };
     if (asked.do === 'other') return { reply: t.stillHeld };
     const { reply: not, raw, now } = await withPicture(ctx, (it) => ctx.write({ system: PHOTO_RULES, want: ctx.text, most: 1024, show: true, ...it,
       history: held.turns.slice(-TURNS).flatMap(({ q, a }) => [{ role: 'user', content: q }, { role: 'assistant', content: a }]) }));

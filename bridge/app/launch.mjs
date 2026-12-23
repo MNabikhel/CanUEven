@@ -19,7 +19,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { parseEnv } from 'node:util';
+import util from 'node:util';   // not { parseEnv }: before Node.js 20.12 that import fails, ahead of the sentence below
 
 const [major, minor] = process.versions.node.split('.').map(Number);
 if (major < 20 || (major === 20 && minor < 17)) {
@@ -41,7 +41,7 @@ function setting(name) {
   if (process.env[name] !== undefined) return process.env[name];
   try {
     const bytes = fs.readFileSync(process.env.SETTINGS_FILE || path.join(dataDir, '.env'));
-    return parseEnv(bytes.toString(bytes[0] === 0xff && bytes[1] === 0xfe ? 'utf16le' : 'utf8').replace(/^\uFEFF/, ''))[name];
+    return util.parseEnv(bytes.toString(bytes[0] === 0xff && bytes[1] === 0xfe ? 'utf16le' : 'utf8').replace(/^\uFEFF/, ''))[name];
   } catch (e) { if (e.code !== 'ENOENT') settingsHeld = true; return undefined; }
 }
 
@@ -63,6 +63,16 @@ async function portTaken(port = Number(setting('PORT') || USUAL_PORT)) {
   });
 }
 
+/** An install was cut off, so some files are new and some old: that is finished also while the
+ *  port is taken, unless it is CanUEven itself that holds it. */
+async function otherThanCutOff() {
+  try {
+    if (JSON.parse(fs.readFileSync(path.join(localDir, 'previous', 'previous.json'), 'utf8')).finished !== false) return false;
+    const { runningCopyAnswers } = await import('./again.mjs');
+    return !(await runningCopyAnswers(localDir, Number(setting('PORT') || USUAL_PORT), 'here'));
+  } catch { return false; }
+}
+
 // A version that was downloaded and checked in Settings is waiting: put it in place now,
 // while nothing of the app is loaded yet. If that fails, everything is put back.
 if (process.env.CANUEVEN_UPDATED !== '1') {
@@ -72,7 +82,7 @@ if (process.env.CANUEVEN_UPDATED !== '1') {
     // its files would be replaced under it, and it would carry on as the old version. Whether
     // its port is taken is asked of this computer only, by trying to connect to it for a moment;
     // nothing is sent to whatever holds it. The waiting version stays for the next start.
-    if (fs.existsSync(path.join(localDir, 'update', 'ready.json')) && await portTaken()) {
+    if (fs.existsSync(path.join(localDir, 'update', 'ready.json')) && await portTaken() && !(await otherThanCutOff())) {
       console.log('  Update:      a new version is waiting. It is installed at the next start when CanUEven\'s port is free: close CanUEven if it is running (its start window too), then start it again.');
     } else {
       const { applyStaged } = await import('../update.mjs');
@@ -88,6 +98,9 @@ if (process.env.CANUEVEN_UPDATED !== '1') {
     console.log(`  Update:      version ${done.version} is only partly installed: ${done.error}.`);
     console.log(`${' '.repeat(15)}CanUEven is not started like this. Close other programs that may use its folder`);
     console.log(`${' '.repeat(15)}(if the disk is full, free some space), then start CanUEven again.`);
+    console.log(`${' '.repeat(15)}If this comes again: download CanUEven's ZIP from its project page and unzip it`);
+    console.log(`${' '.repeat(15)}next to this folder, not over it. README.md, "Updating CanUEven", says which of`);
+    console.log(`${' '.repeat(15)}your things to copy across. Keep this folder until the new one works.`);
     process.exit(1);
   }
   if (done.error) {

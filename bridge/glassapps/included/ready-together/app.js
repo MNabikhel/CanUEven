@@ -4,7 +4,7 @@ const WORDS = {
   en: {
     title: 'Ready Together', hello: ['Say each dish and how long it takes:', '"chicken 75, potatoes 40, beans 8,', 'eat at half past six"'],
     helloKeys: 'Tap: talk   Down: show me an example', hint: 'The dishes and their minutes, like:\n"chicken 75, potatoes 40, beans 8, eat at half past six"', hintOne: 'This dish again, like "potatoes 45", or "remove it"',
-    example: 'EXAMPLE', full: 'Eight dishes are the most. Left out: {d}', onward: 'Tap: go on', none: 'No dish with minutes in that. I heard:', again: 'Tap: say it again   Down: an example', deaf: 'I did not hear anything. Tap to try again.', keysDeaf: 'Tap: talk again   Swipe: back', nowIs: 'now {t}', eatIs: 'eat {t}', home: 'eat at {t}',
+    example: 'EXAMPLE', full: 'Eight dishes are the most. Left out: {d}', onward: 'Tap: go on', none: 'No dish with minutes in that. I heard:', again: 'Tap: say it again   Down: an example', deaf: 'I did not hear anything. Tap to try again.', keysDeaf: 'Tap: talk again   Swipe: back', nowIs: 'now {t}', eatIs: 'eat {t}', home: 'eat at {t}', gap: '. ', startAt: 'Next: start {d} at {t}',
     eatAt: 'Eat at {t}', add: 'Add a dish', fresh: 'Start again with a new dinner', pillGo: 'Go', pillFresh: 'New dinner', go: 'Go: the plan is right', min: '{n} min',
     keysGo: 'Tap: go   Up: check the dishes', keysDish: 'Tap: say this dish again   Swipe: move', keysEat: 'Tap: change the time   Swipe: move', keysRow: 'Tap: choose   Swipe: move',
     keysTime: 'Tap: good   Up: later   Down: earlier', soon: 'Too soon: {n} more min are needed.',
@@ -16,14 +16,14 @@ const WORDS = {
   zh: {
     title: '一起上桌', hello: ['说出每道菜和需要的时间：', '“鸡75分钟，土豆40分钟，青菜8分钟，', '六点半吃饭”'],
     helloKeys: '轻点：说话   下滑：看例子', hint: '每道菜和分钟数，比如：\n“鸡75分钟，土豆40分钟，青菜8分钟，六点半吃饭”', hintOne: '再说一次这道菜，比如“土豆45分钟”，或说“去掉”',
-    example: '示例', full: '最多八道菜。没放进来的：{d}', onward: '轻点：继续', none: '没有听到带分钟数的菜。我听到的是：', again: '轻点：再说一次   下滑：看例子', deaf: '什么也没听到。轻点再试一次。', keysDeaf: '轻点：再说一次   滑动：返回', nowIs: '现在 {t}', eatIs: '开饭 {t}', home: '{t} 开饭',
+    example: '示例', full: '最多八道菜。没放进来的：{d}', onward: '轻点：继续', none: '没有听到带分钟数的菜。我听到的是：', again: '轻点：再说一次   下滑：看例子', deaf: '什么也没听到。轻点再试一次。', keysDeaf: '轻点：再说一次   滑动：返回', nowIs: '现在 {t}', eatIs: '开饭 {t}', home: '{t} 开饭', gap: '。', startAt: '接下来 {t} 开始做{d}',
     eatAt: '{t} 开饭', add: '加一道菜', fresh: '重新开始', pillGo: '开始', pillFresh: '重新开始', go: '开始：计划没问题', min: '{n}分钟',
     keysGo: '轻点：开始   上滑：检查', keysDish: '轻点：重说这道菜   滑动：移动', keysEat: '轻点：改时间   滑动：移动', keysRow: '轻点：选择   滑动：移动',
     keysTime: '轻点：好   上滑：晚一点   下滑：早一点', soon: '太早了：还需要多{n}分钟。',
     now: '现在开始做：{d}', late: '现在开始的话，{t} 开饭。', next: '下一个：{d}，还有{n}', at: '{t}  {d}', on: '{d}：还要{n}', done: '{d}：好了',
     keysNow: '轻点：开始了   上滑：推迟10分钟', keysRun: '上滑：全部推迟10分钟   下滑：返回', keysSure: '轻点：是，开始了   下滑：不',
     early: '现在就开始做{d}？', earlyWhy: '那样 {t} 就好了。', allOn: '都在做了。还有{n}开饭。', ready: '全部好了，请慢用！', keysReady: '轻点：新的一餐',
-    remind: '一起上桌：现在开始做{d}', bad: '无法提醒你：请不要关闭。', sample: [['烤鸡', 75], ['土豆', 40], ['青菜', 8]],
+    remind: '一起上桌：现在开始做{d}', bad: '没法提醒你，请别关闭应用。', sample: [['烤鸡', 75], ['土豆', 40], ['青菜', 8]],
   },
 };
 const ms = (g) => g.now().getTime();
@@ -227,9 +227,16 @@ async function speak(g) {
 async function sayAgain(g, dish) {
   const text = await listen(g, w.hintOne), n = plan.dishes.indexOf(dish), found = understand(text, ms(g)).dishes[0], numbers = plainMinutes(noise(plainNumbers(text))).match(/\d+/g);
   if (!text && n >= 0) { again = () => sayAgain(g, dish); heard = ''; view = 'none'; return draw(g); }
-  if (n >= 0 && found) plan.dishes[n] = found;
-  else if (n >= 0 && numbers) plan.dishes[n].min = Math.max(1, Math.min(1440, Number(numbers.at(-1))));
-  else if (n >= 0 && /\b(remove|delete|take it (?:off|away)|leave it out|without it|no)\b|去掉|删|刪|不要/i.test(text)) plan.dishes.splice(n, 1);
+  const said = plainMinutes(noise(plainNumbers(text))), set = (min) => { plan.dishes[n].min = Math.max(1, Math.min(1440, Number(min))); };
+  const gone = /\b(?:remove|delete)\b|\btake (?:it|this|that)(?: (?:one|1))? (?:off|away|out)\b|\bleave (?:it|this|that)(?: (?:one|1))? out\b|\bwithout it\b|去掉|删|刪|不要/i.test(said) && !/\d+ ?min|\d+ ?分/.test(said);
+  const more = /(\d+)\s*(?:min(?:ute)?s?\s+)?(?:more|extra|longer)\b|\b(?:add|plus)\s+(\d+)|(?:再加|多加|多|加)\s*(\d+)/i.exec(said), less = /(\d+)\s*(?:min(?:ute)?s?\s+)?(?:less|fewer|shorter)\b|\btake off (\d+)|(?:少|减|減)\s*(\d+)/i.exec(said);
+  const notThat = /(\d+)(?:\s*min(?:ute)?s?|\s*分[钟鐘]?)?\s*,?\s*(?:and )?not \d+/i.exec(said);
+  if (n >= 0 && gone) plan.dishes.splice(n, 1);
+  else if (n >= 0 && (more || less)) set(plan.dishes[n].min + Number((more ?? less).slice(1).find(Boolean)) * (more ? 1 : -1));
+  else if (n >= 0 && notThat) set(notThat[1]);
+  else if (n >= 0 && found) plan.dishes[n] = found;
+  else if (n >= 0 && numbers) set(numbers.at(-1));
+  else if (n >= 0 && /\bno\b/i.test(text)) plan.dishes.splice(n, 1);
   if (!plan.dishes.length) { plan = blank(); view = 'hello'; keep(g); } else take(g, [], 0);
   return draw(g);
 }
@@ -240,6 +247,7 @@ function read(g) {
 }
 const blank = () => ({ eat: 0, dishes: [], going: false });
 const example = (g) => { plan = { ...blank(), example: true }; take(g, w.sample.map(([name, min]) => ({ name, min })), 0, true); };
+function later(g, min) { plan.eat = Math.max(plan.eat, waiting()[0] ? ms(g) + waiting()[0].min * MIN : 0) + min * MIN; keep(g); }
 function start(g, dish) { dish.was = plan.eat; dish.on = ms(g); settle(); keep(g); view = 'run'; remind(g); }
 
 app({
@@ -248,6 +256,20 @@ app({
     plan = read(g);
     if (!plan.dishes.length || plan.eat < ms(g) - 3 * 60 * MIN) { plan = blank(); view = 'hello'; } else if (plan.going) { view = 'run'; remind(g); } else take(g, [], 0);
     draw(g);
+  },
+  /** "Dinner ten minutes later", "when do we eat", with no app open: about the dinner that is planned, or not for this app. */
+  said(g, words, found) {
+    w = g.lang === 'en' ? WORDS.en : WORDS.zh; time = (t) => g.time(t); plan = g.load('plan') ?? blank();
+    if (!plan.dishes.length || plan.eat <= ms(g)) return false;
+    if (!found.ask) {
+      if (!(found.number >= 1 && found.number <= 240)) return false;
+      later(g, Math.round(found.number));
+      if (plan.going) setReminders(g);
+    }
+    if (plan.going) view = 'run'; else { view = 'check'; at = rows().findIndex((r) => r.kind === 'eat'); }
+    draw(g);
+    const next = waiting()[0], start = next && Math.max(starts(next), ms(g));
+    return `${say(w.eatAt, { t: time(plan.eat) })}${next ? `${w.gap}${say(w.startAt, { d: low(next.name), t: time(start) })}` : ''}`;
   },
   tap(g) {
     if (busy) return undefined;
@@ -275,7 +297,7 @@ app({
     if (view === 'none' && plan.dishes.length) view = 'check';
     else if (view === 'time') plan.eat += 5 * MIN;
     else if (view === 'check') at = Math.max(0, at - 1);
-    else if (view === 'run' && (waiting().length || plan.eat > ms(g))) { plan.eat = Math.max(plan.eat, waiting()[0] ? ms(g) + waiting()[0].min * MIN : 0) + 10 * MIN; keep(g); remind(g); }
+    else if (view === 'run' && (waiting().length || plan.eat > ms(g))) { later(g, 10); remind(g); }
     draw(g);
   },
   down(g) {

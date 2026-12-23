@@ -394,6 +394,24 @@ test('a model this computer has no room for is not tried again at every sign of 
   assert.equal((await health()).llm.ok, true);
 });
 
+test('a question that finds the model put away and cannot load it is told so in the screens\' words', async () => {
+  const id = suggestModel().id;
+  find(id).loaded_instances = [];
+  lm.noRoom = true;
+  try {
+    const got = await ask('what is the capital of France');
+    assert.match(got.json.error, /^LM Studio could not load the model\. Choose a smaller one/);
+    assert.doesNotMatch(got.json.error, /insufficient memory/);
+    assert.match(log, /LM Studio could not load the model \(.*insufficient memory.*\)/, 'the reason is in the window');
+    const h = await health();
+    assert.deepEqual([h.llm.ok, h.llm.code], [false, 'not loaded'], 'the first screen does not say it is ready');
+  } finally {
+    lm.noRoom = false;
+  }
+  assert.equal((await request('POST', 'lmstudio/reload')).status, 200);
+  assert.equal((await health()).llm.ok, true);
+});
+
 test('LM Studio that asks for an API token: the screens say what to do, and a saved token is tried', async () => {
   lm.token = 'sk-lm-right';
   let h = await health();
@@ -707,10 +725,10 @@ test('without LM Studio the start window says so at once, and never to wait for 
   const child = spawn(process.execPath, [path.join(here, '..', 'start.mjs')], { env: { ...env, PATH: empty } });
   for (const s of [child.stdout, child.stderr]) s.on('data', (d) => { said += d; });
   try {
-    for (const t0 = Date.now(); !/Model server: [^\n]*\n/.test(said); await sleep(50)) assert.ok(Date.now() - t0 < 20000, `not all was said:\n${said}`);
+    for (const t0 = Date.now(); !/AI model: [^\n]*\n/.test(said); await sleep(50)) assert.ok(Date.now() - t0 < 20000, `not all was said:\n${said}`);
     assert.match(said, /^LM Studio was not found on this computer\. The app screen shows the ways to get answers\./);
     assert.doesNotMatch(said, /Asking LM Studio|LM Studio is starting|nothing to press/);
-    assert.match(said, /Model server: .*not chosen yet/);
+    assert.match(said, /AI model: not chosen yet/);
     await sleep(1500);                                                    // the start of the server has given up by now
     assert.equal(said.match(/LM Studio (was not found|is not on this computer)/g).length, 1, `said twice:\n${said}`);
     assert.doesNotMatch(said, /Developer tab/, 'nothing has to be set up inside LM Studio');
@@ -934,7 +952,7 @@ test('an app that only the model on this computer may change gets the room too, 
       let id = 'a'.repeat(12);
       if (kind === 'page') { fs.mkdirSync(path.join(b.home, 'apps'), { recursive: true }); fs.writeFileSync(path.join(b.home, 'apps', `${id}.json`), JSON.stringify({ name: 'One', request: 'one', model: 'x', stays: true })); fs.writeFileSync(path.join(b.home, 'apps', `${id}.html`), '<p>1</p>'); }
       else id = makeGlassStore(path.join(b.home, 'apps'), { included: path.join(b.home, 'none') }).save('', { kind: 'glasses', name: 'One', about: '', uses: [], stays: true }, code);
-      const r = kind === 'page' ? await b.ask('POST', `apps/${id}/change`, { request: 'bigger' }) : await b.ask('POST', 'pc/own-apps-change', { id, request: 'bigger' });
+      const r = kind === 'page' ? await b.ask('POST', `apps/${id}/change`, { request: 'bigger', stays: false, since: Date.now() + 1 }) : await b.ask('POST', 'pc/own-apps-change', { id, request: 'bigger', stays: false, since: Date.now() + 1 });
       assert.equal(r.status, 200, JSON.stringify(r));
       await until('the change', () => urls.includes('/v1/chat/completions'), 20000);
       assert.deepEqual(urls.slice(0, 3), ['/api/v1/models/unload', '/api/v1/chat', '/v1/chat/completions'], `${kind}: loaded again first`); assert.equal(m.loaded_instances[0].config.context_length, 16384);

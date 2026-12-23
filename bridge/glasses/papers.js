@@ -7,8 +7,8 @@ import { keys } from './menu.js';
 
 const WORDS = {
   en: { page: ', page {n}', around: 'More of it:', loose: 'The closest I found:', ai: 'AI: ', writing: 'AI: ...', unsure: 'AI: this may not answer it.', open: '“', close: '”' },
-  zh: { page: '，第{n}页', around: '前后文：', loose: '最接近的内容：', ai: 'AI：', writing: 'AI：……', unsure: 'AI：这段可能没有回答。', open: '“', close: '”' },
-  'zh-Hant': { page: '，第{n}頁', around: '前後文：', loose: '最接近的內容：', ai: 'AI：', writing: 'AI：……', unsure: 'AI：這段可能沒有回答。', open: '「', close: '」' },
+  zh: { page: '，第{n}页', around: '上下文：', loose: '最接近的内容：', ai: 'AI：', writing: 'AI：……', unsure: 'AI：这段可能没答到你的问题。', open: '“', close: '”' },
+  'zh-Hant': { page: '，第{n}頁', around: '上下文：', loose: '最接近的內容：', ai: 'AI：', writing: 'AI：……', unsure: 'AI：這段可能沒答到你的問題。', open: '「', close: '」' },
 };
 
 const ROOM = LINES - 2;                    // lines between the name on top and what a touch does at the bottom
@@ -40,7 +40,7 @@ export default {
     };
     /** Every screen, in the order of the swipes: { place, lines }. */
     const screens = () => got.places.flatMap((p, i) => {
-      const key = [...(got.loose && i === 0 ? [t().loose] : []), ...allLines(`${t().open}${p.key}${t().close}`)], ai = plainOf(i), long = key.length > ROOM - 2;
+      const key = [...(got.note && i === 0 ? allLines(got.note) : got.loose && i === 0 ? [t().loose] : []), ...allLines(`${t().open}${p.key}${t().close}`)], ai = plainOf(i), long = key.length > ROOM - 2;
       // a long sentence goes on on the next screen, so that the plain line stands on the first one. Room for its
       // three lines is kept from the start: what is being read does not move when it comes
       const out = ai.length && long ? [[...key.slice(0, ROOM - 4), '', ...ai], ...inPieces(key.slice(ROOM - 4), ROOM)] : inPieces(key, ROOM);
@@ -56,7 +56,7 @@ export default {
     });
     return {
       take(tool) {
-        got = { lang: tool.lang, question: tool.question, places: tool.places, loose: tool.loose, plain: tool.plain, lines: new Map(), asked: new Set(), at: 0 };
+        got = { lang: tool.lang, question: tool.question, places: tool.places, loose: tool.loose, note: tool.note, plain: tool.plain, lines: new Map(), asked: new Set(), at: 0 };
         tool.places.forEach((p, i) => { if (p.line) { got.lines.set(i, said(p.line, p.mark)); got.asked.add(i); } });
         return open();
       },

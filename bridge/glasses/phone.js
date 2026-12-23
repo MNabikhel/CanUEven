@@ -14,23 +14,24 @@ export const ZH = {
   'What the glasses show:': '眼镜上显示的内容：', 'The answer appears here, as it would on the glasses:': '答案会显示在这里，和眼镜上一样：',
   'CanUEven (cloud AI)': 'CanUEven（云端 AI）', 'CanUEven (local AI)': 'CanUEven（本地 AI）', 'CanUEven (local AI with Work IQ)': 'CanUEven（本地 AI 加 Work IQ）',
   // the way on from the phone's camera to the Even app
-  'This phone reaches your computer. Now the glasses:': '这部手机能连上你的电脑。接下来是眼镜：', 'Sign in once at': '先在 ', 'with your Even account.': ' 用你的 Even 账号登录一次。',
-  'Close the Even app fully and open it again.': '完全关闭 Even 应用，再重新打开。', 'In the Even app: Even Hub, Scan QR. Scan the same code.': '在 Even 应用里：打开 Even Hub，轻点 Scan QR，扫描同一个二维码。', 'Then close this page.': '然后关闭这个页面。',
+  'Connected. Now the glasses:': '已连上电脑。接下来是眼镜：', 'Sign in once at': '先在 ', 'with your Even account.': ' 用你的 Even 账号登录一次。',
+  'Close the Even app fully and open it again.': '完全关闭 Even 应用，再重新打开。', 'In the Even app, open Even Hub, tap Scan QR and scan the same code.': '在 Even 应用里：打开 Even Hub，轻点 Scan QR，扫描同一个二维码。',
   // the buttons
-  'Tell me more': '再多说一点', Shorter: '短一点', 'Explain it simply': '说得简单些', 'In Mandarin': '用中文', 'In English': '用英文', "That's not what I said": '我不是这么说的', 'New conversation': '新对话',
+  'Tell me more': '再多说一点', Shorter: '短一点', 'Explain it simply': '说得简单些', 'In Mandarin': '用中文说', 'In English': '用英文说', "That's not what I said": '我不是这么说的', 'New conversation': '新对话',
   'The answer': '答案', 'The tool on the glasses': '眼镜上的工具', 'Language of this page': '这个页面的语言',
   'Swipe up': '上滑', Tap: '轻点', 'Swipe down': '下滑', 'Double tap': '点两下',
   Talk: '说话', 'Tap to send': '轻点发送', Stop: '停止', Type: '输入', 'Talk instead': '改用说话', 'Ask something else': '问别的', 'Back to the touches': '回到触控按钮',
-  'Type what you would say': '输入你想说的话', 'Say it': '说出去', 'Pictures work only with LM Studio on your computer.': '只有用你电脑上的 LM Studio 时才能看图片。',
+  'Type what you would say': '输入你想说的话', 'Say it': '发送', 'Pictures work only with LM Studio on your computer.': '只有用你电脑上的 LM Studio 时才能看图片。',
   'Type a question': '输入问题', 'Your question': '你的问题', Ask: '提问',
-  Picture: '图片', 'Another picture': '换一张图片', 'Forget this picture': '不再用这张图片', 'The picture your questions are about': '你的提问所指的图片',
+  Picture: '图片', 'Another picture': '换一张图片', 'Forget this picture': '不再用这张图片', 'The picture your questions are about': '你正在问的图片',
   // the touchpad
   'More to say': '还可以说', 'The touchpad': '触控板', 'Talk, then send': '说话，再点一次发送', Hold: '按住', 'Talk until you let go': '按住说话，松开发送', Swipe: '滑动', Move: '移动', 'Tap, then hold': '轻点，再按住', 'The menu': '菜单', Close: '关闭',
   // what is running
   'What is running': '运行情况', 'Everything works': '一切正常', 'What is not ready': '还没有就绪的', 'Model: checking...': '模型：正在检查……', 'Hearing: checking...': '语音识别：正在检查……', 'Glasses: checking...': '眼镜：正在检查……',
-  'Hearing: ready': '语音识别：已就绪', 'Hearing: unknown': '语音识别：不清楚', 'Glasses: connected': '眼镜：已连接',
+  'Hearing: ready': '语音识别：已就绪', 'Hearing: unknown': '语音识别：状态未知', 'Glasses: connected': '眼镜：已连接',
   'Glasses: the Even app is open, but the glasses did not take the page. Check in the Even app that the glasses are connected, then scan the code again.': '眼镜：Even 应用开着，但眼镜没有显示这个页面。请在 Even 应用里确认眼镜已连接，再扫一次二维码。',
   'Glasses: not connected. This is an ordinary browser, which is fine for a test. For the glasses, scan the QR code that the app on the computer shows, with the Even app.': '眼镜：未连接。这是普通浏览器，用来试一试没问题。要用眼镜，请用 Even 应用扫描电脑上显示的二维码。',
+  'The date or time differs between the computer and this phone. Set both to set the time automatically, then look again.': '电脑和这部手机的日期或时间不一致。请把两边都设为自动设置时间，然后再看看。', 'Glasses: not showing CanUEven. Check in the Even app that they are connected, then scan the code again.': '眼镜：没有显示 CanUEven。请在 Even 应用里确认眼镜已连接，再扫一次二维码。', 'Glasses: not connected. To use them, scan the QR code on your computer with the Even app.': '眼镜：未连接。要用眼镜，请用 Even 应用扫描电脑上的二维码。',
   'Work IQ is on. Answers can hold company information from Microsoft 365. Each one ends with "(from Work IQ)" or "(not from Work IQ)".': 'Work IQ 已打开。答案里可能有来自 Microsoft 365 的公司内容。每个答案的结尾都会注明是否来自 Work IQ。',
   // the line that says how it goes
   'Starting...': '正在启动……', 'Ready.': '已就绪。', 'Listening.': '正在听。', 'Listening. Tap again to send.': '正在听。再轻点一下发送。', 'Listening. Let go to send.': '正在听。松开发送。',
@@ -46,18 +47,28 @@ export const ZH = {
   'Finish the sentence, then press Ask.': '把这句话写完，再按“提问”。', 'Put your question right, then press Ask.': '请改好问题，再按“提问”。', 'Recording stopped. Tap to talk.': '录音已停止。轻点说话。', 'Recording stopped. Nothing was sent.': '录音已停止，什么也没有发送。',
   'The glasses are out of reach, so the recording was stopped and thrown away.': '眼镜离得太远，录音已停止并丢弃。', 'The glasses were taken off, so the recording was stopped and thrown away.': '眼镜已摘下，录音已停止并丢弃。',
   // what can be wrong
+  "Can't reach the computer. It may have been done: look before you say it again.": '连不上电脑。可能已经做了：再说一次之前先看一看。',
   [NO_COMPUTER]: '连不上电脑。CanUEven 在电脑上开着吗？电脑没有睡眠吧？手机连的是同一个 Wi-Fi 吗？', "Can't reach the computer.": '连不上电脑。', "This code is old. Scan the one on CanUEven's Home screen.": '这个二维码已失效。请扫描电脑上 CanUEven“主页”里的二维码。',
-  'The computer took too long to answer. It may still be loading the model.': '电脑太久没有回答。它可能还在载入模型。', 'The connection to the computer was lost. Try again.': '和电脑的连接断开了。请再试一次。',
+  'The computer took too long to answer. It may still be loading the model.': '电脑太久没有回答。它可能还在加载模型。', 'The connection to the computer was lost. Try again.': '和电脑的连接断开了。请再试一次。',
   'Work IQ is on, and this connection is not encrypted. In CanUEven on the computer, open Home and scan the code again.': 'Work IQ 开着，但这个连接没有加密。请在电脑上的 CanUEven 里打开“主页”，再扫一次二维码。',
   'No AI is chosen yet. Open Home and choose where the answers come from.': '还没有选择 AI。请打开“主页”，选择由谁来回答。',
   'That is too much for the model to read at once. Ask something shorter, or give the model a longer context length in LM Studio.': '内容太长，模型一次读不完。请问得短一点，或者在 LM Studio 里调大模型的上下文长度。',
+  'The model server sent something that is not an answer. Try again. If it goes on, restart the model server.': '模型服务器发来的不是回答。请再试一次。如果一直这样，请重新启动模型服务器。',
+  'The model server stopped in the middle of its reply.': '模型服务器回答到一半就停了。',
+  'LM Studio put the model away before the answer was finished. Try again: CanUEven loads it again.': '回答还没写完，LM Studio 就把模型卸下了。请再试一次：CanUEven 会重新载入。',
+  'The model in LM Studio stopped working. Try again. If it happens again, choose a smaller model in Settings.': 'LM Studio 里的模型停止工作了。请再试一次。如果还是这样，请在“设置”里换一个小一点的模型。',
+  'LM Studio is not answering yet. It may be starting or updating. Wait a minute, then try again.': 'LM Studio 还没有回应。它可能正在启动或更新。请等一分钟再试。',
+  'The model server is not answering yet. It may be starting or updating. Wait a minute, then try again.': '模型服务器还没有回应。它可能正在启动或更新。请等一分钟再试。',
   'OpenAI declined to answer that.': 'OpenAI 不愿意回答这个。', 'OpenAI declined to do that. The answer stays as it was.': 'OpenAI 不愿意这样做。原来的回答没有变。',
   'Claude declined to answer that.': 'Claude 不愿意回答这个。', 'Claude declined to do that. The answer stays as it was.': 'Claude 不愿意这样做。原来的回答没有变。',
   "LM Studio's server isn't answering on the computer. Press Start LM Studio's server on CanUEven's Home screen, or open LM Studio and switch the server on in its Developer tab.": '电脑上的 LM Studio 服务器没有回应。请在 CanUEven 的“主页”里按“启动 LM Studio 的服务器”，或者打开 LM Studio，在 Developer 页里打开服务器。',
+  // what a model or a cloud service can fail with
+  'The model wrote no answer this time. Try again.': '模型这次没有给出回答，请再试一次。', 'Anthropic is busy right now. Try again in a minute.': 'Anthropic 现在很忙，请过一分钟再试。',
+  "Can't reach Anthropic. Check this PC's internet connection.": '连不上 Anthropic。请检查这台电脑的网络。', 'The model server lists no chat model. Load one in LM Studio.': '没有可用的对话模型。请在 LM Studio 里加载一个。',
   // the other reasons the computer gives for not being ready
-  'The model is loading. You can ask already; the first answer takes longer.': '模型正在载入。现在已经可以提问，只是第一个回答要久一点。',
-  'LM Studio could not load the model. Choose a smaller one in CanUEven on the computer, or close some other programs. Then ask again.': 'LM Studio 载入不了这个模型。请在电脑上的 CanUEven 里换一个小一点的模型，或者关掉一些别的程序。然后再问一次。',
-  'The Anthropic account is out of credit. Add credit at Anthropic, or choose LM Studio in Settings.': 'Anthropic 账户没有余额了。请到 Anthropic 充值，或者在“设置”里改用 LM Studio。', 'The Anthropic account is out of credit. Add credit at Anthropic, or choose LM Studio in Settings. After adding credit, ask a question, so that CanUEven tries again.': 'Anthropic 账户没有余额了。请到 Anthropic 充值，或者在“设置”里改用 LM Studio。充值后问一个问题，CanUEven 就会再试。', 'Anthropic stopped in the middle of its reply.': 'Anthropic 回答到一半就停了。', 'The OpenAI account is out of credit. Add credit at OpenAI, or choose LM Studio in Settings.': 'OpenAI 账户没有余额了。请到 OpenAI 充值，或者在“设置”里改用 LM Studio。', 'The OpenAI account is out of credit. Add credit at OpenAI, or choose LM Studio in Settings. After adding credit, ask a question, so that CanUEven tries again.': 'OpenAI 账户没有余额了。请到 OpenAI 充值，或者在“设置”里改用 LM Studio。充值后问一个问题，CanUEven 就会再试。', 'OpenAI stopped in the middle of its reply.': 'OpenAI 回答到一半就停了。', 'The model server stopped in the middle of its reply.': '模型服务器回答到一半就停了。', 'LM Studio is starting its server on the computer. This can take a minute. Ask again in a moment.': 'LM Studio 正在电脑上启动服务器。可能要一分钟。请过一会儿再问。',
+  'The model is loading. You can ask already; the first answer takes longer.': '模型正在加载。现在已经可以提问，只是第一个回答要久一点。',
+  'LM Studio could not load the model. Choose a smaller one in CanUEven on the computer, or close some other programs. Then ask again.': 'LM Studio 加载不了这个模型。请在电脑上的 CanUEven 里换一个小一点的模型，或者关掉一些别的程序。然后再问一次。',
+  'The Anthropic account is out of credit. Add credit at Anthropic, or choose LM Studio in Settings.': 'Anthropic 账户没有余额了。请到 Anthropic 充值，或者在“设置”里改用 LM Studio。', 'The Anthropic account is out of credit. Add credit at Anthropic, or choose LM Studio in Settings. After adding credit, ask a question under Try it, so that CanUEven tries again.': 'Anthropic 账户没有余额了。请到 Anthropic 充值，或者在“设置”里改用 LM Studio。充值后请在“试一试”里问一个问题，让 CanUEven 再试一次。', 'Anthropic stopped in the middle of its reply.': 'Anthropic 回答到一半就停了。', 'The OpenAI account is out of credit. Add credit at OpenAI, or choose LM Studio in Settings.': 'OpenAI 账户没有余额了。请到 OpenAI 充值，或者在“设置”里改用 LM Studio。', 'The OpenAI account is out of credit. Add credit at OpenAI, or choose LM Studio in Settings. After adding credit, ask a question under Try it, so that CanUEven tries again.': 'OpenAI 账户没有余额了。请到 OpenAI 充值，或者在“设置”里改用 LM Studio。充值后请在“试一试”里问一个问题，让 CanUEven 再试一次。', 'OpenAI stopped in the middle of its reply.': 'OpenAI 回答到一半就停了。', 'The model server stopped in the middle of its reply.': '模型服务器回答到一半就停了。', 'LM Studio is starting its server on the computer. This can take a minute. Ask again in a moment.': 'LM Studio 正在电脑上启动服务器。可能要一分钟。请过一会儿再问。',
   'LM Studio is starting its server on the computer. This can take a minute, and there is nothing to press.': 'LM Studio 正在电脑上启动服务器。可能要一分钟，不用按什么。',
   'LM Studio has no chat model yet. Home offers to download one; any chat model from LM Studio works too.': 'LM Studio 里还没有聊天模型。可以在“主页”页下载一个，也可以用 LM Studio 里的任何聊天模型。',
   'This computer has too little memory to run a model itself. You can use ChatGPT or Claude with your own key: choose it in Settings.': '这台电脑的内存太小，自己运行不了模型。可以用你自己的密钥使用 ChatGPT 或 Claude：在“设置”里选择。',
@@ -72,14 +83,30 @@ export const ZH = {
 export const FORMS = {
   'Not ready: {why}': '还没有就绪：{why}',   // first: a reason that begins with a name ({c} took too long) would take these words for the name
   ...Object.fromEntries(goes.filter(withNames)),
+  'This network sent a web page of its own in place of {c}, as sign-in and block pages do. Open any website in your browser and sign in if it asks. On a company network, ask IT whether that service is allowed.': '这个网络代替 {c} 发来了它自己的网页，登录页面和拦截页面就是这样。请在浏览器里随便打开一个网站，如果要求登录就登录。在公司网络上，请问 IT 是否允许使用这项服务。',
+  '{c} could not prove who it is, so nothing was sent. On hotel Wi-Fi, open any website in your browser and sign in. On a company network, ask IT.': '{c} 不能证明自己的身份，所以什么都没有发送。在酒店 Wi-Fi 上，请在浏览器里随便打开一个网站并登录。在公司网络上，请问 IT。',
+  '{c} could not be reached safely: its certificate looks out of date to this computer. Check that the date and time on the computer are right (switch on automatic time), then try again.': '无法安全地连接 {c}：在这台电脑看来，它的证书已经过期或还没生效。请确认电脑的日期和时间正确（打开自动设置时间），然后再试。',
+  '{c} sent something that is not an answer. Check the internet connection (a guest Wi-Fi may want you to sign in first), then try again.': '{c} 发来的不是回答。请检查网络连接（访客 Wi-Fi 可能要你先登录），然后再试。',
+  '{c} says: too many requests, or the account is out of credit. Try again in a moment. If it goes on, look at your account at {d}.': '{c} 说：请求太多，或者账户余额用完了。请稍后再试。如果一直这样，请到 {d} 查看你的账户。',
+  '{c} had a problem answering (error {d}). Try again in a minute.': '{c} 回答时出了问题（错误 {d}）。请一分钟后再试。',
+  '{c} stopped in the middle of its reply.': '{c} 回答到一半就停了。',
+  'That is too much for this {c} account to take at once. Ask something shorter.': '这个问题对这个 {c} 账户来说太长了。请问得短一些。',
   'That is too much for {c} to read at once. Ask something shorter.': '内容太长，{c} 一次读不完。请问得短一点。',
   'Getting the speech model ready (a one-time download of about {n} MB, {p}% done). Typed questions already work.': '正在准备语音识别模型（只需下载一次，约 {n} MB，已完成 {p}%）。现在已经可以打字提问。',
   'Getting the speech model ready (a one-time download of about {n} MB). Typed questions already work.': '正在准备语音识别模型（只需下载一次，约 {n} MB）。现在已经可以打字提问。',
   "Can't reach the speech-to-text server at {u}.": '连不上语音转文字服务器：{u}。', "Can't reach the model server at {u}. Check that it is running on that computer.": '连不上模型服务器：{u}。请确认它在那台电脑上开着。',
-  "Can't reach {c}. Check this PC's internet connection.": '连不上 {c}。请检查这台电脑的网络连接。', '{c} took too long to answer.': '{c} 太久没有回答。', '{c} did not accept the API key. Check it in the settings.': '{c} 没有接受这个 API 密钥。请在设置里检查。',
+  'This network uses a proxy. CanUEven cannot use it for this yet. To use {c}, ask IT whether this computer may reach it without the proxy, or choose LM Studio in Settings.': '这个网络使用代理服务器。CanUEven 目前还不能通过它完成这件事。要使用 {c}，请问 IT 部门这台电脑能否不经过代理直接连接它，或者在“设置”里选择 LM Studio。',
+  "Can't reach {c}. Check this PC's internet connection.": '连不上 {c}。请检查这台电脑的网络连接。', '{c} took too long to answer.': '{c} 太久没有回答。', '{c} is busy right now. Try again in a minute.': '{c} 现在很忙。请一分钟后再试。', '{c} had a problem answering. Try again in a minute.': '{c} 回答时出了问题。请一分钟后再试。',
+  '{c} says: too many requests right now. Try again in a moment.': '{c} 说：现在请求太多了。请稍后再试。',
+  'The {c} account is out of credit. Add credit at {d}, or choose LM Studio in Settings.': '{c} 账户的余额用完了。请在 {d} 充值，或者在“设置”里选择 LM Studio。',
+  'The {c} account is out of credit. Add credit at {d}, or choose LM Studio in Settings. After adding credit, ask a question, so that CanUEven tries again.': '{c} 账户的余额用完了。请在 {d} 充值，或者在“设置”里选择 LM Studio。充值后请问一个问题，让 CanUEven 再试一次。',
+  '{c} did not accept the API key. Check it in the settings.': '{c} 没有接受这个 API 密钥。请在设置里检查。',
   '{c} has no model called "{m}". Check the model name in the settings.': '{c} 没有名为“{m}”的模型。请在设置里检查模型的名称。', 'LM Studio no longer has the model chosen in Settings ({m}). Choose another one in Settings.': 'LM Studio 里已经没有在“设置”选的模型（{m}）。请在“设置”里另选一个。',
   'Model: {m} (cloud: {c})': '模型：{m}（云端：{c}）', 'Model: {m}': '模型：{m}', 'Hearing: {m}': '语音识别：{m}', 'Something went wrong on the computer ({n}). Try again.': '电脑出错了（{n}）。请再试一次。',
 };
+
+/** Why something failed, on a screen in lang: in Chinese where the list above has it, else as it came. */
+export const failure = (lang, message) => (String(lang).startsWith('zh') ? wordsIn(lang, ZH, FORMS)(message) : message);
 
 /** Paints the picture of an app, { shapes, bottom }, in the green of the glasses. Answers whether that worked. */
 export function paintOn(canvas, { shapes, bottom = '' }) {
@@ -107,10 +134,11 @@ export function sentences(health, lang) {
 
 /** Which buttons stand at the thumb. where: 'glasses', 'browser', 'refused' or '' while that is not known; tool: one is
  *  on the display; asking: something else is to be asked than what a touch does; types: the box was asked for; words:
- *  the tool waits for words in it, or shows a picture to ask about; picture: a picture can be sent. Without the glasses there is no microphone. */
-export function buttonsFor({ where = '', tool = false, asking = false, types = false, words = false, busy = false, hears = false, picture = true }) {
+ *  the tool waits for words in it, or shows a picture to ask about; stops: a tap stops something (a ringing timer), so its
+ *  button stands there also beside the box; picture: a picture can be sent. Without the glasses there is no microphone. */
+export function buttonsFor({ where = '', tool = false, asking = false, types = false, words = false, stops = false, busy = false, hears = false, picture = true }) {
   const mic = where !== 'browser' && where !== 'refused', box = types || !mic;
-  if (tool && !asking && !busy && !hears) return words ? 'touch type' : 'touch';
+  if (tool && (!asking || stops) && !busy && !hears) return words || (asking && box) ? 'touch type' : 'touch';
   if (busy || hears) return box ? 'type talk' : 'talk more';               // whatever else is there: the way to stop or to send
   return [box ? 'type' : 'talk', ...(mic || picture ? ['more'] : [])].join(' ');
 }
@@ -122,6 +150,10 @@ export function saidTwice(status, display, t = (text) => text, still = false) {
   if (still && /^(?:Sending your question|Asking the model)/.test(status)) return false;
   return !plain(status) || DISPLAY_SAYS.test(status) || all.includes(plain(status)) || solid.includes(plain(t(status)).replaceAll(' ', ''));
 }
+
+/** What the page reads out, in the page's language: its own words, or a line that its status line says too (the reason it
+ *  is not ready can have a number in it). An answer is left as it came. */
+export const readOut = (said, status, t) => (Object.hasOwn(ZH, said) || said === status ? t(said) : said);
 
 /** The parts of the page whose words are the page's own. Not the lens, what is typed, or the examples (look.js). */
 const PARTS = ['next', 'title', 'hint', 'cloud', 'photo-off', 'photo-small', 'photo-done', 'answer-row', 'tool-ask', 'more-say', 'touch', 'running', 'tool-row', 'talk-row', 'typed', 'more-row'];
@@ -138,11 +170,11 @@ function start() {
 
   // ---- what is shown when ----
   function layout() {
-    const busy = lens.getAttribute('aria-busy') === 'true', hears = $('b').getAttribute('aria-pressed') === 'true', where = low.dataset.glasses, open = !$('tool-row').hidden, tool = open && !busy && !hears;
+    const busy = lens.getAttribute('aria-busy') === 'true', hears = $('b').getAttribute('data-on') === 'true', where = low.dataset.glasses, open = !$('tool-row').hidden, tool = open && !busy && !hears;
     if (!open) asking = false;
     // the display can be marked busy and get the question in one go: what it showed before is what was seen last
     if (!busy) { before = null; last = lens.textContent; } else before ??= last;
-    const show = buttonsFor({ where, tool, asking, types, words: $('typed').dataset.for === 'tool' || $('tool-row').dataset.tool === 'photo', busy, hears, picture: !$('photo-take').hidden }), mic = where !== 'browser' && where !== 'refused';
+    const show = buttonsFor({ where, tool, asking, types, words: $('typed').dataset.for === 'tool' || $('tool-row').dataset.tool === 'photo', stops: $('t-tap').dataset.says === 'Stop', busy, hears, picture: !$('photo-take').hidden }), mic = where !== 'browser' && where !== 'refused';
     const was = page.dataset.view, view = tool ? 'tool' : !$('answer-row').hidden ? 'answer' : (busy || hears) && was !== 'rest' ? 'wait' : 'rest';
     const at = document.activeElement;
     low.dataset.show = show; low.dataset.now = busy ? 'busy' : hears ? 'hears' : 'rest';
@@ -161,6 +193,9 @@ function start() {
   // the line of the touches is the quiet one, and so is the question over its answer
   function dress() {
     const text = lens.textContent;
+    // where a tap stops something (a build, a ringing timer), the button says so: nobody has to speak to stop it
+    const tap = $('t-tap'), does = /(?:Tap: stop|轻点：停止|輕點：停止)(?:\s|$)/m.test(text) ? 'Stop' : 'Tap';
+    if (tap.dataset.says !== does) { tap.dataset.says = does; tap.textContent = t(does); }
     if (!lens.firstElementChild && lens.className !== 'sr-only' && $('tool-row').hidden) {
       const [, asked = '', gap = '', rest] = /^(?:Q: ([^\n]+)(\n\n))?([^]*)$/.exec(text), [, said, touch = ''] = /^([^]*?)((?:\n(?:Tap to |轻点|輕點)[^\n]*)?)$/.exec(rest);
       const part = (name, words, hidden = false) => { const el = document.createElement('span'); el.className = name; el.textContent = words; el.hidden = hidden; return el; };
@@ -173,12 +208,18 @@ function start() {
       }
       newest = from;
     }
-    if (lens.className !== 'sr-only' && lens.scrollHeight > lens.clientHeight + 1) lens.tabIndex = 0; else lens.removeAttribute('tabindex');   // the keyboard can scroll it
+    if (lens.className !== 'sr-only' && lens.scrollHeight > lens.clientHeight + 1) lens.tabIndex = 0; else if (document.activeElement !== lens) lens.removeAttribute('tabindex');   // the keyboard can scroll it
   }
-  // one line while all is well. It opens by itself when something is not ready, and closes again after that
+  // nothing while all is well. It opens by itself when something is not ready, and closes again after that. What the
+  // display already says, all of it in view, is not said a second time
   let opened = false, not = false;
   function checks() {
-    const all = [...$('checks').children], bad = all.some((el) => el.className === 'bad'), name = bad ? 'What is not ready' : all.every((el) => el.className === 'ok') ? 'Everything works' : 'What is running';
+    const all = [...$('checks').children], above = lens.className !== 'sr-only' && !(lens.scrollHeight > lens.clientHeight + 1) ? lens.textContent.replace(/\s+/g, ' ') : '';
+    for (const el of all) el.hidden = el.className === 'bad' && above.includes(el.textContent.replace(/^(?:Model|Hearing|模型|语音识别)[:：]\s*/, ''));
+    const bad = all.some((el) => el.className === 'bad' && !el.hidden), name = bad ? 'What is not ready' : 'What is running';
+    const none = all.every((el) => el.className === 'ok' || el.hidden);
+    if (none && $('running').contains(document.activeElement)) middle.focus({ preventScroll: true });   // the keyboard is not left on nothing
+    $('running').hidden = none;
     if ($('running').dataset.says !== name) { $('running').dataset.says = name; $('running-head').textContent = t(name); }
     if (bad !== not) {                     // what is wrong comes first, above the sentences
       const line = $('running'), had = line.contains(document.activeElement) && document.activeElement;
@@ -188,10 +229,10 @@ function start() {
     }
   }
   const watch = (el, does, what) => new MutationObserver(does).observe(el, what);
-  watch(lens, () => { dress(); layout(); status(); }, { childList: true, attributes: true, attributeFilter: ['aria-busy', 'class'] });
+  watch(lens, () => { dress(); layout(); status(); checks(); }, { childList: true, attributes: true, attributeFilter: ['aria-busy', 'class'] });
   for (const id of ['tool-row', 'answer-row', 'talk-row', 'photo-take']) watch($(id), () => { layout(); if (id === 'tool-row') dress(); }, { attributes: true, attributeFilter: ['hidden', 'data-tool'] });
-  watch($('b'), layout, { attributes: true, attributeFilter: ['aria-pressed'] }); watch($('typed'), layout, { attributes: true, attributeFilter: ['data-for'] }); watch(low, layout, { attributes: true, attributeFilter: ['data-glasses'] });
-  watch($('checks'), checks, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+  watch($('b'), layout, { attributes: true, attributeFilter: ['data-on'] }); watch($('typed'), layout, { attributes: true, attributeFilter: ['data-for'] }); watch(low, layout, { attributes: true, attributeFilter: ['data-glasses'] });
+  watch($('checks'), checks, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['class'] });
 
   function draw() {
     lang = pageLanguage(); t = wordsIn(lang, ZH, FORMS);
@@ -211,7 +252,7 @@ function start() {
   });
   for (const id of PARTS) later.observe($(id), { childList: true, subtree: true, attributes: true, attributeFilter: ['placeholder', 'aria-label'] });
   watch($('st'), status, { childList: true });
-  watch($('say'), () => { if (lang !== 'en' && Object.hasOwn(ZH, $('say').textContent)) $('say').textContent = t($('say').textContent); }, { childList: true });
+  watch($('say'), () => { const said = $('say').textContent, mine = lang === 'en' ? said : readOut(said, $('st').textContent, t); if (mine !== said) $('say').textContent = mine; }, { childList: true });
   $('lang-en').onclick = () => { keepLanguage('en'); draw(); $('lang-zh').focus({ preventScroll: true }); };
   $('lang-zh').onclick = () => { keepLanguage('zh'); draw(); $('lang-en').focus({ preventScroll: true }); };
   // the keyboard of the phone covers the page on some phones instead of making it smaller: then the page does that itself
@@ -220,7 +261,7 @@ function start() {
     const covered = seen.scale < 1.05 && innerHeight - seen.height > 80;
     page.style.height = covered ? `${seen.height}px` : ''; if (covered) scrollTo(0, 0);
   });
-  if (globalThis.ResizeObserver) { new ResizeObserver(() => page.style.setProperty('--low', `${low.offsetHeight}px`)).observe(low); new ResizeObserver(dress).observe(lens); }
+  if (globalThis.ResizeObserver) { new ResizeObserver(() => page.style.setProperty('--low', `${low.offsetHeight}px`)).observe(low); new ResizeObserver(() => { dress(); checks(); }).observe(lens); }
   draw(); if (lang !== 'en' && lens.textContent === 'Starting...') lens.textContent = t('Starting...');
 }
-if (globalThis.document?.getElementById('lang-zh')) start();
+if (globalThis.document?.getElementById?.('lang-zh')) start();

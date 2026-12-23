@@ -14,6 +14,18 @@ work there is a separate way: [Work IQ](work-iq.md).
 **Only want to look around?** Press **Just looking? Use a made-up calendar**, then ask "What is on my calendar
 today?". Everything from it says "Sample".
 
+## Ask first, connect after
+
+You can also just ask. With nothing to answer from, the glasses show "No to-do list yet" or "No calendar
+yet". Tap, and an open CanUEven on the computer goes to the button for it (it asks first if you are in the
+middle of something there). Once it is connected, the glasses say so and show your question: tap, and it is
+answered. "Connect my calendar" or "Connect Todoist" does the same without a question. The question waits
+ten minutes, and a double tap ends it. You still connect and sign in on the computer: nothing of that goes
+through the phone.
+
+On the Connectors screen you can also paste a calendar's address anywhere outside a field: it goes into
+its field, and you press **Connect**.
+
 ## Your calendar
 
 No sign-in. You copy one private address from your calendar and paste it. CanUEven can then look at the
@@ -27,7 +39,7 @@ calendar, never change it.
 | Another one | Look in its settings for "iCal", "ICS" or "subscribe" |
 
 **That address works like a key.** Whoever has it can read the calendar. The Outlook.com and iCloud
-ones make a link that anyone who has it can open. **If it leaks**, on the screen, says how to end each one. A
+ones make a link that anyone who has it can open. The screen says how to end each one if somebody else gets it. A
 change in your calendar can take a while to arrive, perhaps hours.
 
 Then ask: "What is on my calendar today?", "When is my next appointment?", "What do I have on Friday?",

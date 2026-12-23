@@ -1,11 +1,12 @@
 # Everything the glasses can do
 
 Ask questions in your own words. For the tools below, keep close to the sentences shown.
-On the computer, the screen **What to say** lists many of them with a **Try** button, so
+On the computer, **Try it**, **More to say**, lists many of them to press, so
 you can see what happens without glasses. On the glasses, ask **"What can you do?"**
 (你能做什么).
 
 - [Touches](#touches)
+- [The rules of a screen](#the-rules-of-a-screen)
 - [Reading and changing an answer](#reading-and-changing-an-answer)
 - [Every tool, and what to say](#every-tool-and-what-to-say)
 - [More about some of them](#more-about-some-of-them)
@@ -51,6 +52,30 @@ The microphone stops by itself after 30 seconds. A talk, captions and listening 
 run longer, only after a tap, and the display says so all the while. Taking the glasses off
 stops a recording. The glasses have no speaker, so nothing makes a sound.
 
+When something you ask needs a calendar or a service that is not connected, a plug shows. Tap to have
+the button for it opened on the computer; after connecting, tap again to have your question answered.
+
+## The rules of a screen
+
+A screen is read in one second, while walking. Every screen, ours and any new one, keeps these.
+
+1. **One thing is largest**: the time, the number, the answer. Everything else is smaller and quieter.
+2. **The same place for the same thing.** Top line: where you are, quiet. Middle: the thing. Lowest line: the touches.
+3. **Three steps of light.** Bright is what counts now. Quiet is everything else that is read. The faintest is only the
+   empty part of a ring or a bar, never words and never the only mark of anything.
+4. **One left edge** (16 dots), and nothing past the other one (560). A field's name never touches a sign.
+5. **The fact is never cut.** When a line is too long, the name in it is shortened, not the time, the count or
+   "not done". "..." stands only where the rest can be reached.
+6. **A picture before words**: a ring or a bar for how much is left, large digits for a time or a count.
+7. **One sign, one meaning.** A tick is done. A cross is not done. A ring is waiting or chosen. No tick beside "not".
+8. **The lowest line lists the touches in one order** (tap, swipe, double tap), with the words of `glasses/menu.js`.
+9. **A page count is "2/3"**, never "2 of 3".
+10. **Lines break where the language allows**: no line begins with a comma or a full stop, in either language.
+11. **What waits for something says so at the bottom**, where the eyes already are, not in the middle of the text.
+12. **Built from `glasses/lens.js`**, and checked: nothing outside the edge, nothing on top of anything else.
+
+`node test/screens/render.mjs <folder>` paints every screen into PNG files, to look at them side by side.
+
 ## Reading and changing an answer
 
 Your question appears at the top as soon as it was heard, so you see at once if it was
@@ -61,6 +86,13 @@ You can say, or choose in the menu: "shorter", "explain that simply", "say that 
 Mandarin", "tell me more", "new conversation". If one word was heard wrong, say "No, I said
 Australia": CanUEven puts the word right and answers again. "That's not what I said" in the
 menu lets you say the whole question again.
+
+**Bigger letters.** Say "bigger letters", "I can't read that" or 字大一点 and answers are written
+larger, with fewer words on a page; "normal letters" (恢复正常字体) goes back. The phone remembers it.
+Only answers change: the glasses have one size for their own text, so a large answer is drawn as
+a picture. While it is being written, and where the glasses take no picture, its pages stand in the
+ordinary size. The first screen, tools, apps and messages stay as they are. Tried with stand-ins
+and in a desktop browser, not in Even's simulator and not on real glasses.
 
 Small models sometimes make things up, above all when asked for more. Rely most on the
 first page, and check what matters.
@@ -102,15 +134,23 @@ CanUEven itself.
 its ring blinks. A swipe up puts a minute on; with one timer a swipe down takes one off, with several it
 shows them all. Heard wrong? Say "No, I said fifty minutes" and the right one takes its place. "Remind
 me at three to call home" is a timer too: it is up the next time your phone's clock shows three,
-at most twelve hours ahead. The glasses make no sound, so they cannot wake you: use an alarm on your
+at most twelve hours ahead. If that would be on another day, or late at night, it sets nothing and
+asks: AM or PM? One typed in the chat on the computer is instead kept like a reminder for another
+day, for today too, when keeping things is switched on under My things: the page can then be closed.
+Otherwise it says that it runs only while the page is open. The glasses make no sound, so they cannot wake you: use an alarm on your
 phone. The phone has to stay unlocked with the page open, so do not rely on a timer or a reminder
 for anything that matters.
+
+**Taking it back.** Right after a timer, a list, a stopwatch or a count, say "take that back" or "undo"
+(撤销). "Never mind" or "cancel that" (算了) changes nothing that is done: it only drops what still waits
+for your tap, such as "Keep this?".
 
 **Pictures that explain.** Ask how something works or forms, for its history, its stages or a life
 cycle, and the answer grows as a small picture: a row of steps, a line of years or a circle. Swipe
 to move from one station to the next; after the last one you see all of it at once. Tap to ask about
-the part you are looking at. "Close the picture" closes it. Questions about your health, a medicine or
-an emergency, and about your own things, are answered in words. The AI writes the picture, so it can
+the part you are looking at. "Close the picture" closes it. After an answer, "draw that" (画出来) asks for
+a picture of it. Questions about your health, a medicine or an emergency, and about your own things, are
+answered in words, and while Work IQ is on there are no pictures. The AI writes the picture, so it can
 be wrong.
 
 **Your calendar.** Once it is connected on the computer, also ask "What is my day like?", "What is
@@ -139,9 +179,13 @@ on the phone works too. How good a translation is depends on your model.
 
 **Captions and listening along.** The glasses ask you to check with the people around you
 first. **Captions** show what is said two to four seconds later. A tap asks "what did I miss?".
-**Listen along** shows nothing until you tap; then you see the last 30 seconds. The top line says
-"MIC ON" while the microphone is on, for 30 minutes at most. It does not know who is speaking, and
-several voices at once come out badly. What others say is never sent to a cloud service.
+**Listen along** shows nothing until you tap. Then the last things said are written out, and the
+question somebody asked you follows by itself, in their words. It is picked by simple rules, not by a
+model, so read it: it can be the wrong one. Without a clear question you see the words themselves.
+The bottom line says what a touch does: swipe up for all the words, down at their end for the question
+again, tap to go back. After two minutes it goes away by itself. The top line says "MIC ON" while the
+microphone is on, for 30 minutes at most. It does not know who is speaking, and several voices at once
+come out badly. What others say is never sent to a cloud service.
 
 **Speak without notes.** Write points or a whole script on **My things**, under **Talks**.
 Points tick themselves off as you say them; a script moves along with your voice. A double
@@ -190,8 +234,8 @@ Nothing of the old one was sent to the new model. Ask for it again.
 At the top is what the glasses show, at the bottom the buttons: **Talk**, and under it **Type**, for
 where you cannot speak, and **Picture**. While a tool or an app is open, the buttons are the touches
 of the glasses instead; **Ask something else** brings Talk back. Between them are sentences to tap, and
-after an answer what can be done with it. **Everything works** lists the model, the hearing and the
-glasses; it opens by itself when one of them is not ready. In an ordinary browser, without glasses,
+after an answer what can be done with it. When the model, the hearing or the glasses are not ready,
+the page says which and what to do. In an ordinary browser, without glasses,
 you type. The page follows the phone's light or dark setting.
 
 ## The screen My things

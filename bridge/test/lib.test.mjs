@@ -649,7 +649,7 @@ test('a file that could not be saved is told in plain words: a full disk, a lock
   assert.equal(plainSaveError({ code: 'ENOSPC', message: 'ENOSPC: no space left on device, write' }, folder), 'The disk is full. Free some space, then try again.');
   for (const code of ['EACCES', 'EPERM', 'EROFS']) {
     const out = plainSaveError({ code, message: `${code}: operation not permitted, open` }, folder);
-    assert.match(out, /did not let CanUEven save in its folder \(\/Users\/me\/CanUEven\/bridge\)\. Move the CanUEven folder somewhere you can save files/);
+    assert.match(out, /did not let CanUEven save in its folder \(\/Users\/me\/CanUEven\/bridge\)\. Move the CanUEven folder into your own user folder \(not Documents or Desktop\)/);
     assert.doesNotMatch(out, new RegExp(code));
   }
   assert.equal(plainSaveError({ code: 'EEXIST', message: 'EEXIST: file already exists, mkdir' }, folder), `CanUEven cannot use ${folder} as its folder, because a file is in the way. Move or rename that file, then start CanUEven again.`);

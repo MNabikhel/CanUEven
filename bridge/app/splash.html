@@ -33,7 +33,7 @@
 <body>
 <div class="card">
   <h1 id="title">Starting CanUEven</h1>
-  <p id="what">Getting the model and speech-to-text ready. The first start downloads a speech model, which can take a minute.</p>
+  <p id="what">Getting ready. The first start can take a few minutes.</p>
   <div class="bar" id="bar" role="progressbar" aria-label="Starting"></div>
   <pre id="log" aria-live="polite"></pre>
   <div class="buttons" id="buttons" hidden>
@@ -45,13 +45,24 @@
   const $ = (id) => document.getElementById(id);
   const log = $('log');
   const add = (line) => { log.textContent += line + '\n'; log.scrollTop = log.scrollHeight; };
+  // The page's words in the computer's language, as the window hands them over (main.cjs); English otherwise.
+  let words = {};
+  const t = (english) => words[english] ?? english;
+  function inWords() {
+    $('title').textContent = t('Starting CanUEven');
+    $('what').textContent = t('Getting the model and speech-to-text ready. The first start downloads a speech model, which can take a minute.');
+    $('bar').setAttribute('aria-label', t('Starting'));
+    $('retry').textContent = t('Try again');
+    $('quit').textContent = t('Quit');
+    if (/[\u3400-\u9fff]/.test(t('Quit'))) document.documentElement.lang = 'zh';
+  }
   function showProblem(text) {
-    $('title').textContent = "CanUEven couldn't start";
+    $('title').textContent = t("CanUEven couldn't start");
     $('title').className = 'bad';
     // Only a running CanUEven is "another copy": another program on the port gets the
     // bridge's own words, which say to close that program or choose another port.
     $('what').textContent = /CanUEven is already running/.test(text)
-      ? 'Another copy seems to be running already, perhaps in a terminal window. Close it, then try again.'
+      ? t('Another copy seems to be running already, perhaps in a terminal window. Close it, then try again.')
       : text.replace(/^Refusing to start: /, '');
     $('bar').hidden = true;
     $('buttons').hidden = false;
@@ -61,7 +72,7 @@
     $('retry').focus();
   }
   window.app.onLine(add);
-  window.app.state().then(({ lines, problem }) => { log.textContent = ''; lines.forEach(add); if (problem) showProblem(problem); });
+  window.app.state().then((state) => { const { lines, problem } = state; words = state.words ?? {}; inWords(); log.textContent = ''; lines.forEach(add); if (problem) showProblem(problem); });
   $('retry').onclick = () => window.app.retry();
   $('quit').onclick = () => window.app.quit();
 </script>

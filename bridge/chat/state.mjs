@@ -37,6 +37,9 @@ export async function look(hands, { language = 'en', now = Date.now() } = {}) {
     quiet(() => hands.feature('GET', 'connect'), {}), quiet(() => hands.feature('GET', 'shortcut'), {}), quiet(() => hands.feature('GET', 'assistant-may'), null),
   ]);
   const where = await quiet(() => hands.where(), 'none');
+  // the papers' names; switched off for the assistant, they are not even read
+  const mayPapers = !(may?.rows ?? []).some((r) => r.id === 'own:papers' && !r.on);
+  const papers = mayPapers ? (await quiet(() => hands.feature('GET', 'papers'), {})).papers ?? [] : [];
   const answers = settings.provider === 'anthropic' ? 'claude' : settings.provider === 'openai' ? 'chatgpt' : where === 'far' ? 'far' : 'here';
   const modelReady = health.llm?.ok === true;
   const phone = phoneOf(pc, now);
@@ -46,6 +49,7 @@ export async function look(hands, { language = 'en', now = Date.now() } = {}) {
     language, version: update.version ?? '', updateWaiting: Boolean(update.ready),
     company: answers === 'claude' ? 'Anthropic' : answers === 'chatgpt' ? 'OpenAI' : '',
     answers, ai: modelReady && where !== 'none' ? answers : 'none',
+    modelSays: modelReady ? '' : health.llm?.error ?? '',
     lm: lmOf(answers, view), modelReady, modelTooBig: Boolean(view.model?.tooBig), workIq: Boolean(settings.workIq?.on),
     step: 'daily', trouble: '',
     hearing: health.stt?.ok ? 'ready' : health.stt?.loading ? 'downloading' : 'trouble',
@@ -58,11 +62,13 @@ export async function look(hands, { language = 'en', now = Date.now() } = {}) {
     window: settings.window?.on ? 'own' : 'browser', shortcut: shortcut.state === 'here',
     names: {
       apps: apps.map((a) => ({ id: a.id, name: oneLine(a.name), own: !a.included })),
-      services: (connect.list ?? []).map((c) => ({ id: c.id, name: oneLine(c.name) })),
-      models: (settings.models ?? []).map((m) => oneLine(m.id ?? m)),
+      services: (connect.list ?? []).map((c) => ({ id: c.id, name: c.kind === 'example' && language !== 'en' && c.name === 'Sample' ? '示例' : oneLine(c.name) })),
+      models: (settings.models ?? []).map((m) => String(m.id ?? m).replace(/\p{C}/gu, '')),   // whole: a cut name is no model
     },
     // beside design 7.1, for holds(): never for a cloud model
+    papers: papers.map((p) => ({ id: p.id, name: String(p.name), title: String(p.title ?? '') })),   // never for any model
     away: Boolean(settings.away), assistantMay: Boolean(may),
+    off: (may?.rows ?? []).filter((r) => !r.on).map((r) => r.id),          // switched off for the assistant
   };
   state.trouble = trouble(state);
   state.step = stepOf(state);

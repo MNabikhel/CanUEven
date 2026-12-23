@@ -120,6 +120,7 @@
     ask: (q) => call('ask', { text: text(q) }),
     listen: (hint) => call('listen', { hint: text(hint).slice(0, 300) }),
     use: (connector, tool, args) => call('use', { connector: text(connector), tool: text(tool), args: args === undefined ? {} : args }),
+    choices: (connector, tool, field) => call('choices', { connector: text(connector), tool: text(tool), field: text(field) }),
     has: (connector) => call('has', { connector: text(connector) }),
     save(key, value) { sure('save', { key: String(key), value: value === undefined ? null : parse(keep(value) || 'null') }); },
     load(key, otherwise = null) { const r = ask('load', String(key)); return r ? back(r.value) : otherwise; },
@@ -128,7 +129,8 @@
     remind(when, what) { return sure('remind', when === null || when === undefined ? null : { at: typeof when === 'number' && when >= 0 && when < 1e11 ? When.now() + when : ms(when), text: text(what) }); },
     time: (when) => sure('time', ms(when)),
     /** What was said, taken apart (spoken.mjs). */
-    parts(said) { const p = sure('parts', text(said).slice(0, 600)); return { ...p, times: p.times.map(timeAt) }; },
+    parts(said, when) { const p = sure('parts', { said: text(said).slice(0, 600), past: when === 'past' }); return { ...p, times: p.times.map(timeAt), day: p.day === null ? null : timeAt(p.day) }; },
+    find: (said, list) => sure('find', { said: text(said).slice(0, 600), names: (Array.isArray(list) ? list : []).slice(0, 500).map((n) => text(n).slice(0, 200)) }),
     /** One line for the first screen, for while the app is closed. then: the lines that take its place, each when the one before it is over. */
     home(what, until, then) {
       const line = (t, u) => ({ text: text(t), until: u === undefined || u === null ? null : typeof u === 'number' && u >= 0 && u < 1e11 ? When.now() + u : ms(u) });
