@@ -39,6 +39,11 @@ const PLAIN = new Set(('set start add put stick throw chuck pop remind wake open
 const ZH_PLAIN = /[设設定加添把提醒计計时時器分钟鐘秒小个個一二两兩三四五六七八九十半零的到清单單里裡上我你请請帮幫给給打开開停止取消放记記下再也和在\d\s]/gu;
 const COUNT = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, twelve: 12, fifteen: 15, twenty: 20, thirty: 30 };
 
+// A clause with no order of its own belongs to the order beside it: the reason, the name, "tell me when it has been
+// forty minutes". A lead-in ("set a study timer, ...") belongs to the clause that gives only its length.
+const ASKING = /^(?:what|when|where|who|why|how|which|is|are|do|does|did)\b|^(?:什么|什麼|怎么|怎麼|哪|谁|誰)/i;
+const LEAD_IN = /^(?:(?:set|start|run|make|put on|give me) (?:(?:a|an|the|my|another|new) )?(?:[\p{L}'-]+ ){0,2}(?:timer|countdown|alarm)$|(?:设|設|定|开|開)(?:一)?(?:个|個)?.{0,6}(?:计时器|計時器|定时器|定時器)$)/iu;
+
 export const inParts = (text) => String(text ?? '').split(CUT).filter((p) => p?.trim()).length > 1;
 /** The words of the sentence that what was done has used: the names and lines it holds, a question passed on, and
  *  what a feature says itself (used). Never what the screen shows: that repeats the sentence, done or not. The
@@ -61,14 +66,19 @@ export function notUsed(text, result) {
   if (parts.length < 2) return [];
   const left = [];
   let done = 0;
+  // the clauses that are a length and no more
+  const bare = parts.some((p) => /~\d/.test(p) && !(zh ? ZH_WISH : WISH).test(p.replace(/~\d+/g, ' ').trim()) && !(zh ? [...p.replace(/~\d+/g, ' ').replace(ZH_PLAIN, '')].some((c) => /\p{L}/u.test(c)) : (p.replace(/~\d+/g, ' ').toLowerCase().match(/[\p{L}][\p{L}'-]*/gu) ?? []).some((w) => !PLAIN.has(w))));
   for (const part of parts) {
     const length = [...part.matchAll(/~(\d+)/g)].map((m) => lengths[Number(m[1])]);
     const plain = part.replace(/~\d+/g, ' ').toLowerCase();
     const words = zh ? [...plain.replace(ZH_PLAIN, '')].filter((c) => /[\p{L}]/u.test(c)) : (plain.match(/[\p{L}][\p{L}'-]*/gu) ?? []).filter((w) => !PLAIN.has(w)).map((w) => w.replace(/(?<=..)s$/, ''));
     const count = COUNT[plain.trim().split(/\s+/)[0]];
     const found = words.some((w) => used.includes(w)) || (!words.length && (length.length ? length.some((l) => seconds.has(l.seconds)) || !seconds.size : !count || [60, 3600, 1].some((n) => seconds.has(count * n))));
-    if (found) done++;
-    else if (length.length || count || (zh ? ZH_WISH : WISH).test(plain.trim())) left.push(part.replace(/~(\d+)/g, (_, i) => lengths[Number(i)].said).replace(/\s+/g, ' ').trim());
+    const order = (zh ? ZH_WISH : WISH).test(plain.trim());
+    // not called "not done" unless it has an order of its own, or a length or a count that nothing done has
+    const belongs = !order && length.length > 0 && length.every((l) => seconds.has(l.seconds)) && !ASKING.test(plain.trim());
+    if (found || belongs || (bare && timers.length && !length.length && LEAD_IN.test(plain.trim()))) done++;
+    else if (length.length || count || order) left.push(part.replace(/~(\d+)/g, (_, i) => lengths[Number(i)].said).replace(/\s+/g, ' ').trim());
   }
   return done ? left : left.slice(1);
 }

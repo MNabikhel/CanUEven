@@ -22,3 +22,13 @@ test('what was done is not named', () => {
     ['remind me in ten minutes to add the eggs', { tool: timer(600, 'add the eggs') }],
     ['计时十分钟，把牛奶加到清单', { tool: timer(600), also: [{ tool: { kind: 'list', do: 'add', items: ['牛奶'] } }] }]]) assert.deepEqual(notUsed(text, result), [], text);
 });
+test('a clause with no order of its own belongs to the order beside it', () => {
+  for (const [text, result] of [
+    ['set a study timer, twenty five minutes', { tool: timer(1500) }],
+    ['start a revision countdown, ten minutes', { tool: timer(600) }],
+    ["I've put a cake in, can you tell me when it's been forty minutes", { tool: timer(2400, 'cake') }],
+    ["the eggs are on, let me know once it has been six minutes", { tool: timer(360, 'eggs') }],
+    ['设一个学习计时器，二十五分钟', { tool: timer(1500) }]]) assert.deepEqual(notUsed(text, result), [], text);
+  assert.deepEqual(notUsed('set a timer for ten minutes, set an egg timer', { tool: timer(600) }), ['set an egg timer']);
+  assert.deepEqual(notUsed('set a timer for ten minutes, call Sam in ten minutes', { tool: timer(600) }), ['call Sam in ten minutes']);
+});
