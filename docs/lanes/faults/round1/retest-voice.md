@@ -58,3 +58,12 @@ Real set-up questions:
 - "how do I get this on my glasses": still "I don't know that, and I won't guess."
 
 Likely cause: the bare word `glasses` was added to `NEEDS['connect-phone']` in `bridge/chat/setup.mjs`, and `phone` was taken out of it.
+
+## Computer chat once more, re-chat 14e5f375: pairing help on ordinary questions GONE, a few set-up pleas now missed
+Same route and stand-ins as above (sorter `{"none":true}`). This replaces the two chat results above.
+
+- Gone: every earlier "glasses" and "code" question and the new ones (glasses and eyesight, frames, face shape, dishwasher, 如何清洁眼镜, connect to my bank, scan a document) reach the model and show its answer.
+- Still wrong help, model never asked: "where can I get my glasses repaired" (check the glasses are connected), "how do I install a shelf" (first steps).
+- The two "on the glasses" wishes (t3): no pairing help. Both are answered as ordinary questions, so with the stand-in nothing is made and nothing says how to get it made. Whether a real sorter offers to build was not tried.
+- Set-up pleas working: pairing, connecting, QR code, cannot scan, camera will not read, not connecting or not reaching the computer, blank glasses, use or set up on my phone, stopped working today, two phones, Android, both Chinese ones.
+- Now go to the model as ordinary questions: "where do I scan", "how do I get this on my glasses" (before: "I don't know that"), "how do I get it on my iphone" (worked at 948ee814), "my iphone shows a blank page" (worked at 948ee814), "where are the settings for the glasses". A real sorter may still pick a help passage.
