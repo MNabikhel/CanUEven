@@ -1,6 +1,6 @@
 // What happens to a sentence (design 4.3), and what the chat holds of it: the lines and the take-backs, in memory
 // only. Nothing here is written to a file, and the log gets "chat: <action id>" and nothing else.
-import { setupHelp } from './setup.mjs';
+import { setupHelp, setupNear, TITLES } from './setup.mjs';
 import { ACTIONS, WRONG, checked, kindOf, offSaid } from './actions.mjs';
 import { makeAssistant } from './assistant.mjs';
 import { makeBacks } from './back.mjs';
@@ -24,6 +24,7 @@ export const FIXED = {
   key: say('That was a key. It was not sent or saved. Choose who it is from, then paste it there.', '这是一个密钥，没有发送，也没有保存。请先选好是哪家的，再粘贴到那里。'),
   dontKnow: say("I don't know that, and I won't guess.", '这个我不知道，也不乱猜。'),
   noAnswer: say('That got no answer.', '没有得到回答。'),
+  didYouMean: say('Is this what you meant?', '你问的是这个吗？'),
   setUp: say('I can help with setting up now. Other questions need an AI first.', '现在可以帮你设置。其他问题要先有 AI。'),
   stopped: say('Stopped.', '已停止。'),
   changed: say('It changed since then, so I left it.', '之后又改过，所以没有动。'),
@@ -111,6 +112,11 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
   // ---- the written help -------------------------------------------------------------------
   const words = (id, state, language) => help.words(help.book, id, state, language);
   const found = (text, state, n) => help.find(help.book, text, state, n) ?? [];
+  /** A button under an answer that shows one passage of the help. */
+  function helpButton(id, language) {
+    const ask = help.book.passages?.get(id), title = TITLES[id]?.[language === 'en' ? 0 : 1] ?? (language === 'en' ? ask?.ask[0] : ask?.askZh[0]) ?? id;
+    return { label: script(language, language === 'en' ? `Help with setting up: ${title}` : `查看帮助：${title}`), do: { action: 'help.show', values: { id } } };
+  }
   function helpLine(said, id, state, language) {
     const w = words(id, state, language) ?? FALLBACK[id];
     if (!w) return null;
@@ -221,7 +227,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     if (!at.app && LETTERS.test(text)) return add({ said: text, text: pick(language, FIXED.letters) });
     // "undo" or "yes" with nothing waiting for it: said here, and no model claims to have done something
     if (BACK.test(text)) return add({ said: text, text: pick(language, FIXED.noBack) });
-    if (YES.test(text)) { const last = lines.at(-1); return add({ said: text, text: pick(language, last?.choose || last?.press ? FIXED.pressIt : FIXED.noYes) }); }
+    if (YES.test(text)) { const last = lines.at(-1); return add({ said: text, text: pick(language, (last?.choose && !last.offer) || last?.press ? FIXED.pressIt : FIXED.noYes) }); }
     // a game, or anything else that needs a screen: the glasses' rules leave it, and it is built for this computer
     const wished = hands.wish?.(text);
     if (wished) {
@@ -246,7 +252,13 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       const sure = found(text, state, 3).find((f) => f.sure);
       // a company that was set up and cannot answer now (no credit, a key that stopped working): its reason, not "set one up"
       const why = state.company && state.modelSays ? (language === 'en' ? state.modelSays : `${pick(language, FIXED.noAnswer)}\n${script(language, inChinese(state.modelSays))}`) : '';
-      return keep(newLine((sure && helpLine(text, sure.id, state, language)) || { said: text, text: why || pick(language, FIXED.setUp) }));
+      if (sure) { const line = helpLine(text, sure.id, state, language); if (line) return keep(newLine(line)); }
+      // never a bare "set one up first": the nearest help there is, and two more to press
+      const ids = [...new Set([setupNear(text), ...found(text, state, 3).map((f) => f.id), 'first-step', 'connect-phone', 'what-can-you-do'].filter(Boolean))].filter((x) => words(x, state, language));
+      const near = ids.map((x) => helpLine(text, x, state, language)).find(Boolean);
+      if (!near) return keep(newLine({ said: text, text: why || pick(language, FIXED.setUp) }));
+      const others = ids.slice(1, 3).map((x) => helpButton(x, language));
+      return keep(newLine({ ...near, said: text, text: why || `${near.text}\n${pick(language, FIXED.didYouMean)}`, choose: others, offer: true }));
     }
 
     const chosen = await modelPick(text, state, signal, came.mark);
@@ -266,14 +278,17 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       const line = helpLine(text, id, state, language);
       if (line) return keep(newLine(line));
     }
-    if (ABOUT_CANUEVEN.test(text)) return add({ said: text, text: pick(language, FIXED.dontKnow) });
+    // half sure it is about setting up: the model answers, and the help is one press away
+    const near = setupNear(text);
+    const also = near && words(near, state, language) ? { choose: [helpButton(near, language)], offer: true } : {};
+    if (ABOUT_CANUEVEN.test(text)) return add({ said: text, text: pick(language, FIXED.dontKnow), ...also });
 
     // an ordinary question. What Work IQ found is shown here and given to nothing else: no later step reads a line.
     // an order that nobody took: the model can only answer, so it is said first, in our own words, that nothing was done
     const note = script(language, nothingDone(text)), under = (words) => (note ? `${note}\n\n${words}` : words);
     const got = await hands.ask(text, { signal, onWords: onWords && ((words) => onWords(under(words))), language, came: came.mark });
     const after = honest(text, got.text);                                    // nor may it say that it did something
-    const line = newLine({ said: text, text: [script(language, after.note), after.reply].filter(Boolean).join('\n\n') });
+    const line = newLine({ said: text, text: [script(language, after.note), after.reply].filter(Boolean).join('\n\n'), ...also });
     return forgets === came.era ? keep(line) : line;                      // forgotten meanwhile: answered, not kept
   }
 
@@ -362,6 +377,10 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     /** A button of the chat, or a control in Settings. Only what the chat may run. */
     async act({ action, values, language = 'en' }) {
       const state = await look(hands, { language, now: now() });
+      if (action === 'help.show') {                                        // one passage of the written help: nothing is done
+        const line = help.book.passages?.has(values?.id) && helpLine('', values.id, state, language);
+        if (line) return keep(newLine(line));
+      }
       const c = checked(action, values);
       if (!c || kindOf(c.id, state) !== 'chat') throw Object.assign(new Error(pick(language, FIXED.failed)), { status: 403, code: 'refused' });
       return perform(c, { said: '', state, language, at: {} });
