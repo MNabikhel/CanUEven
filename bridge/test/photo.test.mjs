@@ -4,12 +4,12 @@ import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import fs from 'node:fs';
-import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { cleanEnv } from './helpers.mjs';
+import { freePort } from './fixtures/port.mjs';
 import { FEATURES, featureFor } from '../features/index.mjs';
 import { toolRequest } from '../features/basics.mjs';
 import photo, { photoRequest, readLook } from '../features/photo.mjs';
@@ -347,7 +347,7 @@ const fake = http.createServer((req, res) => {
 let dir; const bridges = [];
 const listen = (s) => new Promise((r) => s.listen(0, '127.0.0.1', () => r(s.address().port)));
 async function startBridge(name, more = {}, node = '') {
-  const probe = net.createServer(), port = await listen(probe); await new Promise((r) => probe.close(r));
+  const port = await freePort();
   const home = path.join(dir, name); fs.mkdirSync(home);
   const child = spawn(process.execPath, [...(node ? ['--import', node] : []), fileURLToPath(new URL('../server.mjs', import.meta.url))], { env: cleanEnv({
     SETTINGS_FILE: path.join(home, 'none.env'), DATA_DIR: home, PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_URL: `http://127.0.0.1:${fake.address().port}/v1`, STT_CMD: 'no-such-program', ...more }) });
@@ -580,7 +580,7 @@ test('bridge: a model that cannot see is named before anything is sent, with one
   await b.call('POST', 'do/photo-done', {});
   Object.assign(lm, { models: [VISION], refuse: '', pieces: ['Four.'] });
   assert.equal((await b.ask('what comes after three')).reply, 'Four.');
-  assert.match((await b.ask('What does this say?')).reply, /Take or choose a picture/);
+  assert.match((await b.ask('What does this say?')).reply, /press "Picture"/);
 });
 test('bridge: with a cloud service chosen no picture is held or sent', async () => {
   lm.requests.length = 0;

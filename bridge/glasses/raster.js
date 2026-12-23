@@ -1,9 +1,11 @@
 // A picture for the glasses, drawn by code: lines, boxes and circles in 16 levels of light.
-// It needs no canvas and no fonts, so it looks the same on every phone and can be checked anywhere.
+// It needs no canvas and no fonts, so it looks the same on every phone and can be checked anywhere: for bars and
+// the strokes of Chinese characters. Everything else is painted (paint.js).
 //
-// Light: 0 is off (nothing to see: the glasses are clear there), 15 the brightest. In the
-// simulator everything from 9 up looks the same, so use steps far apart: DIM, HALF, BRIGHT.
-export const DIM = 2, HALF = 5, BRIGHT = 15;
+// Light: 0 is off (nothing to see: the glasses are clear there), 15 the brightest. The three steps are
+// those of lens.js: the part that is still empty, what is less important, and what counts.
+import { L } from './lens.js';
+export const DIM = L.track, HALF = L.quiet, BRIGHT = L.on;
 
 export function makePicture(w, h) {
   const light = new Uint8ClampedArray(w * h);
@@ -62,37 +64,4 @@ export function gray4(picture, x0 = 0, y0 = 0, w = picture.w, h = picture.h) {
     for (let x = 0; x < w; x++) out[y * row + (x >> 1)] |= (picture.light[(y0 + y) * picture.w + x0 + x] ?? 0) << (x & 1 ? 0 : 4);
   }
   return out;
-}
-
-// ---- digits --------------------------------------------------------------------------
-// Each is lines in a box 10 wide and 20 high. Drawn here because a phone's fonts all differ.
-const arc = (x, y, rx, ry, from, to) => Array.from({ length: 17 }, (_, i) => {          // degrees, clockwise from the top
-  const a = ((from + ((to - from) * i) / 16) * Math.PI) / 180;
-  return [x + rx * Math.sin(a), y - ry * Math.cos(a)];
-});
-const DIGITS = {
-  0: [[...arc(5, 5, 5, 5, -90, 90), ...arc(5, 15, 5, 5, 90, 270), [0, 5]]],
-  1: [[[1.5, 3.5], [6, 0], [6, 20]]],
-  2: [[...arc(5, 5, 5, 5, -80, 110), [0, 20], [10, 20]]],
-  3: [[...arc(5, 4.8, 4.5, 4.8, -75, 180), ...arc(5, 14.8, 5, 5.2, 0, 255)]],
-  4: [[[7.5, 20], [7.5, 0], [0, 14], [10, 14]]],
-  5: [[[9, 0], [1.2, 0], [0.6, 8.6], ...arc(4.8, 13.6, 5.2, 6.4, -35, 235)]],
-  6: [[[7.5, 0], [1.2, 10.5]], arc(5, 14, 5, 6, 0, 360)],
-  7: [[[0, 0], [10, 0], [3.5, 20]]],
-  8: [arc(5, 4.7, 4.3, 4.7, 0, 360), arc(5, 14.7, 5, 5.3, 0, 360)],
-  9: [arc(5, 6, 5, 6, 0, 360), [[8.8, 9.5], [2.5, 20]]],
-};
-/** Digits and colons this high, as a picture of their own; a space leaves the room of a digit. */
-export function digits(text, high = 120, level = BRIGHT) {
-  const thick = Math.max(3, Math.round(high * 0.1)), one = (high - thick) / 20;
-  const digit = one * 10 + thick, gap = Math.round(thick * 0.9), colon = thick * 1.6;
-  const wide = [...text].reduce((n, ch) => n + (ch === ':' ? colon : digit) + gap, 0) - gap;
-  const picture = makePicture(2 * Math.ceil(wide / 2), high);
-  let x = 0;
-  for (const ch of text) {
-    if (ch === ':') for (const y of [0.32, 0.68]) picture.dot(x + colon / 2, high * y, thick * 0.7, level);
-    for (const line of DIGITS[ch] ?? []) picture.line(line.map(([a, b]) => [x + thick / 2 + a * one, thick / 2 + b * one]), thick, level);
-    x += (ch === ':' ? colon : digit) + gap;
-  }
-  return picture;
 }

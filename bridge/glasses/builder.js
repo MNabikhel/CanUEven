@@ -10,19 +10,19 @@ const WORDS = {
   en: {
     making: 'Building your app', changing: 'Changing your app', waiting: 'Waiting its turn', writing: 'The model is writing it', trying: 'Trying it out', fixing: 'Correcting it', goesOn: 'Double tap: hide', canStop: 'Double tap: hide   Say "stop" to cancel', sent: 'The wish goes to {c}',
     ready: '"{n}" is ready.', changed: '"{n}" is changed.', openKeys: 'Tap: open   Double tap: later', question: 'About your app:', askKeys: 'Tap: answer   Double tap: you decide', openAskKeys: 'Tap: answer   Double tap: never mind',
-    failed: 'The app could not be built.', notChanged: 'It could not be changed.', asItWas: 'The app is as it was.', cannot: 'This app cannot be built.', failKeys: 'Tap: say it again   Double tap: close', backKeys: 'Tap: open   Double tap: close', note: 'App: {t}', lost: 'The app is not being built any more.\nAsk for it again.',
+    failed: 'The app could not be built.', notChanged: 'It could not be changed.', asItWas: 'The app is as it was.', cannot: 'This app cannot be built.', failKeys: 'Tap: say it again   Double tap: close', small: 'Too much for the model on your computer.', waits: 'Your wish waits on the screen Apps there.', simplerKeys: 'Tap: say it more simply   Double tap: close', backKeys: 'Tap: open   Double tap: close', note: 'App: {t}', lost: 'The app is not being built any more.\nAsk for it again.',
     offer: 'Build this as an app?', offerKeys: 'Tap: build it   Double tap: just answer', starting: 'One moment...', late: 'That was too long ago. Say it once more.', change: 'To change it, just say how',
   },
   zh: {
     making: '正在制作应用', changing: '正在修改应用', waiting: '在排队', writing: '模型正在写', trying: '正在试运行', fixing: '正在改正', goesOn: '点两下：隐藏', canStop: '点两下：隐藏   说“停”就取消', sent: '你的要求会发送给 {c}',
     ready: '“{n}”做好了。', changed: '“{n}”改好了。', openKeys: '轻点：打开   点两下：以后', question: '关于你的应用：', askKeys: '轻点：回答   点两下：你来决定', openAskKeys: '轻点：回答   点两下：算了',
-    failed: '应用没有做成。', notChanged: '没有改成。', asItWas: '应用还是原来的样子。', cannot: '这个应用做不了。', failKeys: '轻点：再说一次   点两下：关闭', backKeys: '轻点：打开   点两下：关闭', note: '应用：{t}', lost: '这个应用已经不在制作了。\n请再说一次。',
+    failed: '应用没有做成。', notChanged: '没有改成。', asItWas: '应用还是原来的样子。', cannot: '这个应用做不了。', failKeys: '轻点：再说一次   点两下：关闭', small: '对你电脑上的模型来说太难了。', waits: '你的要求留在电脑的“应用”页面。', simplerKeys: '轻点：说简单一点   点两下：关闭', backKeys: '轻点：打开   点两下：关闭', note: '应用：{t}', lost: '这个应用已经不在制作了。\n请再说一次。',
     offer: '要做成应用吗？', offerKeys: '轻点：开始制作   点两下：直接回答', starting: '请稍等……', late: '时间太久了，请再说一次。', change: '想改的话，直接说',
   },
   'zh-Hant': {
     making: '正在製作應用', changing: '正在修改應用', waiting: '在排隊', writing: '模型正在寫', trying: '正在試運行', fixing: '正在改正', goesOn: '點兩下：隱藏', canStop: '點兩下：隱藏   說「停」就取消', sent: '你的要求會發送給 {c}',
     ready: '「{n}」做好了。', changed: '「{n}」改好了。', openKeys: '輕點：打開   點兩下：以後', question: '關於你的應用：', askKeys: '輕點：回答   點兩下：你來決定', openAskKeys: '輕點：回答   點兩下：算了',
-    failed: '應用沒有做成。', notChanged: '沒有改成。', asItWas: '應用還是原來的樣子。', cannot: '這個應用做不了。', failKeys: '輕點：再說一次   點兩下：關閉', backKeys: '輕點：打開   點兩下：關閉', note: '應用：{t}', lost: '這個應用已經不在製作了。\n請再說一次。',
+    failed: '應用沒有做成。', notChanged: '沒有改成。', asItWas: '應用還是原來的樣子。', cannot: '這個應用做不了。', failKeys: '輕點：再說一次   點兩下：關閉', small: '對你電腦上的模型來說太難了。', waits: '你的要求留在電腦的「應用」頁面。', simplerKeys: '輕點：說簡單一點   點兩下：關閉', backKeys: '輕點：打開   點兩下：關閉', note: '應用：{t}', lost: '這個應用已經不在製作了。\n請再說一次。',
     offer: '要做成應用嗎？', offerKeys: '輕點：開始製作   點兩下：直接回答', starting: '請稍等……', late: '時間太久了，請再說一次。', change: '想改的話，直接說',
   },
 };
@@ -150,6 +150,7 @@ export default {
         if (s.state === 'asking') return [t.question, '', ...wrap(s.question, LINE_WIDTH, room), '', s.open ? t.openAskKeys : t.askKeys];
         if (s.state === 'ready') return [...wrap(s.text ?? (s.change ? t.changed : t.ready).replace('{n}', s.name), LINE_WIDTH, 4), ...(s.hint ? ['', t.change] : []), '', t.openKeys];
         if (s.late) return [...wrap(s.why, LINE_WIDTH, room), '', t.failKeys];
+        if (s.kind === 'small' && !s.change) return [...wrap(t.small, LINE_WIDTH, 2), '', ...wrap(t.waits, LINE_WIDTH, 2), '', t.simplerKeys];
         return [s.change ? t.notChanged : s.cannot ? t.cannot : t.failed, '', ...wrap(s.why, LINE_WIDTH, room - 1), ...(s.change ? [t.asItWas] : []), '', s.change ? t.backKeys : t.failKeys];
       },
       /** The same as shapes, while it is made and when it is ready. A question and bad news are read, so they stay text. */

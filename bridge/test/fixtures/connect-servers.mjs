@@ -79,7 +79,7 @@ export async function fakeService({ era = 'new', signIn = false, sse = false, tw
       if (req.headers['mcp-session-id'] !== s.session) return json({}, 404);
       if (m.id === undefined || !m.method) { if (!m.method) s.replied = m; res.writeHead(202); return res.end(); }
     }
-    if (m.method === 'tools/list') { if (twist.endless) return answer({ tools: [{ name: `t${s.pages = (s.pages ?? 0) + 1}` }], nextCursor: 'more' }); return answer(m.params.cursor === undefined ? { tools: s.tools.slice(0, 1), nextCursor: '' } : { tools: s.tools.slice(1) }); }
+    if (m.method === 'tools/list') { if (twist.list) return twist.list(); if (twist.endless) return answer({ tools: [{ name: `t${s.pages = (s.pages ?? 0) + 1}` }], nextCursor: 'more' }); return answer(m.params.cursor === undefined ? { tools: s.tools.slice(0, 1), nextCursor: '' } : { tools: s.tools.slice(1) }); }
     if (m.method === 'tools/call') {
       s.calls.push([m.params.name, m.params.arguments]);
       if (twist.call) return twist.call(m, res, answer, wrong);

@@ -93,7 +93,7 @@ function court(s, a, b, { dim = false, won = -1 } = {}) {
     out.push(T(name, x, 28, 24, { align: 'center', light: serving === who || won === who ? l : 7, bold: true }), T(n, x, 112, size, { align: 'center', bold: true, light: won >= 0 && won !== who ? 6 : l, room: 250 }));
     if (serving !== who) return;
     const side = match.sport === 'table' ? '' : s.right ? w.right : w.left, spot = side ? x - 62 : x;
-    if (side) out.push(T(side, spot + 24, 193, 22, { light: l, room: 160 }));
+    if (side) out.push(T(side, spot + 24, 193, 20, { light: l, room: 160 }));
     out.push({ circle: [spot, 192, 8], fill: l }, { circle: [spot, 192, 14], line: l / 2, width: 2 });
   });
   if (!counts) {
@@ -109,29 +109,34 @@ const band = (text, y = 222, size = 24, light = 15) => (text ? [{ box: [288 - 20
 function draw(g) {
   if (view === 'pick') {
     const cards = SPORTS.flatMap((sport, i) => { const x = 78 + i * 140, on = i === at; return [{ box: [x - 62, on ? 58 : 72, 124, on ? 128 : 104], round: 16, line: on ? 15 : 4, width: on ? 3 : 2, fill: 0 }, { group: PICTURES[sport](on ? 15 : 6), at: [x, on ? 122 : 124], scale: on ? 1.15 : 0.85 }]; });
-    return put(g, { top: w.title, body: [w.pick, '', ...SPORTS.map((s, i) => `${i === at ? '> ' : '   '}${w.sports[s]}`)], bottom: w.keysPick }, [T(w.pick, 288, 28, 24, { align: 'center', light: 9 }), ...cards, T(w.sports[SPORTS[at]], 288, 222, 36, { align: 'center', bold: true })]);
+    return put(g, { top: w.title, body: [w.pick, '', ...SPORTS.map((s, i) => `${i === at ? '> ' : '   '}${w.sports[s]}`)], bottom: w.keysPick }, [T(w.pick, 288, 28, 24, { align: 'center', light: 4 }), ...cards, T(w.sports[SPORTS[at]], 288, 222, 36, { align: 'center', bold: true })]);
   }
   if (view === 'first') {
-    return put(g, { top: w.sports[match.sport], body: ['', w.first], bottom: w.keysFirst }, [T(w.sports[match.sport], 288, 26, 24, { align: 'center', light: 8 }), T(w.first, 288, 78, 42, { align: 'center', bold: true }),
-      { box: [40, 126, 230, 110], round: 14, line: 6, width: 2 }, { icon: 'up', at: [90, 180], size: 48 }, T(w.us, 180, 181, 40, { align: 'center', bold: true }), { box: [306, 126, 230, 110], round: 14, line: 6, width: 2 }, { icon: 'down', at: [356, 180], size: 48 }, T(w.them, 446, 181, 40, { align: 'center', bold: true, room: 150 })]);
+    return put(g, { top: w.sports[match.sport], body: ['', w.first], bottom: w.keysFirst }, [T(w.sports[match.sport], 288, 26, 24, { align: 'center', light: 4 }), T(w.first, 288, 78, 36, { align: 'center', bold: true }),
+      { box: [40, 126, 230, 110], round: 14, line: 6, width: 2 }, { icon: 'up', at: [90, 180], size: 48 }, T(w.us, 180, 181, 36, { align: 'center', bold: true }), { box: [306, 126, 230, 110], round: 14, line: 6, width: 2 }, { icon: 'down', at: [356, 180], size: 48 }, T(w.them, 446, 181, 36, { align: 'center', bold: true, room: 150 })]);
   }
   const s = work(), isTennis = match.sport === 'tennis';
   const [a, b, more] = isTennis ? tennisPoints(s) : [`${s.p[0]}`, `${s.p[1]}`, ''];
   const mark = (who) => (match.sport !== 'count' && !s.over && s.serve === who ? '*' : ' ');
   const line = `${mark(0)} ${w.us}  ${a}  :  ${b}  ${w.them} ${mark(1)}`;
   const top = match.sport === 'count' ? w.sports.count : `${w.sports[match.sport]}   ${isTennis ? w.sets : w.games} ${(isTennis ? s.sets : s.g).join('-')}`;
-  const ask = (question, bottom) => put(g, { top, body: ['', question, '', line], bottom }, [{ box: [40, 14, 496, 142], round: 18, line: 12, width: 3, fill: 1 }, T(question, 288, 86, 36, { align: 'center', bold: true, room: 460, lines: 2 }), T(`${w.us}  ${a} : ${b}  ${w.them}`, 288, 206, 36, { align: 'center', light: 7 })]);
+  const ask = (question, bottom) => put(g, { top, body: ['', question, '', line], bottom }, [{ box: [40, 14, 496, 142], round: 18, line: 12, width: 3, fill: 1 }, T(question, 288, 86, 36, { align: 'center', bold: true, room: 460, lines: 2 }), T(`${w.us}  ${a} : ${b}  ${w.them}`, 288, 206, 36, { align: 'center', light: 4 })]);
   if (view === 'undo') return ask(w.undo.replace('{p}', match.points.endsWith('1') ? w.theirPoint : w.ourPoint), w.keysUndo);
   if (view === 'fresh') return ask(w.fresh, w.keysFresh);
   if (view === 'old') return ask(w.old, w.keysOld);
   if (s.over) {
     const [x, y] = isTennis ? s.sets : s.g, us = x > y, rays = us ? Array.from({ length: 16 }, (_, i) => { const r = (i * Math.PI) / 8, from = 92 + (i % 2) * 14; return { path: [288 + Math.sin(r) * from * 1.9, 92 + Math.cos(r) * from * 0.75, 288 + Math.sin(r) * (from + 24) * 1.9, 92 + Math.cos(r) * (from + 24) * 0.75], line: i % 2 ? 5 : 9, width: 3 }; }) : [];
-    return put(g, { top, body: ['', us ? w.won : w.lost, s.past.join('   ')], bottom: w.keysWon }, [...rays, T(us ? w.won : w.lost, 288, 60, 40, { align: 'center', bold: true, room: 330 }), T(`${x} : ${y}`, 288, 126, 84, { align: 'center', bold: true }), T(s.past.join('  ·  '), 288, 222, 26, { align: 'center', light: 9, room: 540 })]);
+    return put(g, { top, body: ['', us ? w.won : w.lost, s.past.join('   ')], bottom: w.keysWon }, [...rays, T(us ? w.won : w.lost, 288, 60, 36, { align: 'center', bold: true, room: 330 }), T(`${x} : ${y}`, 288, 126, 84, { align: 'center', bold: true }), T(s.past.join('  ·  '), 288, 222, 24, { align: 'center', light: 4, room: 540 })]);
   }
   const serve = match.sport === 'count' ? '' : `${s.serve ? w.theyServe : w.weServe}${match.sport === 'table' ? '' : `, ${s.right ? w.right : w.left}`}`;
   const others = [more, w[s.said], s.ends ? w.ends.replace(/[>< *]+$|^[>< *]+/g, '') : ''].filter(Boolean), point = s.said ? '' : scored, news = (point && others.length < 2 ? [point, ...others] : others).join('  ·  ');
   return put(g, { top, body: ['', line, isTennis ? `${s.past.length ? `${s.past.join(' ')}   ` : ''}${w.games} ${s.g.join('-')}` : s.past.join('   '), '', [serve, more].filter(Boolean).join('   '), [point, w[s.said], s.ends ? w.ends : ''].filter(Boolean).join('   ')], bottom: match.points ? w.keys : w.keysStart },
     [...court(s, a, b), ...(news ? band(news, 227, 22) : s.past.length ? band(s.past.join('  ·  '), 230, 18, 6) : [])]);
+}
+/** The kept match. Without a game and its points there is none; a wrong server or time is set right. */
+function read(k) {
+  if (!SPORTS.includes(k?.sport) || typeof k.points !== 'string') return null;
+  return { sport: k.sport, first: k.first === 1 ? 1 : 0, points: k.points.replace(/[^01]/g, ''), at: Number.isFinite(k.at) ? k.at : 0 };       // no time: it asks whether to go on
 }
 const fresh = (g) => { match = null; view = 'pick'; at = Math.max(0, SPORTS.indexOf(g.load('sport'))); g.save('match', null); };
 function point(g, who) {
@@ -166,7 +171,7 @@ app({
   },
   start(g) {
     w = g.lang === 'en' ? WORDS.en : WORDS.zh;
-    match = g.load('match') ?? null;
+    match = read(g.load('match'));
     if (match) view = ms(g) - match.at > 2 * 3600000 ? 'old' : 'play'; else fresh(g);
     draw(g);
   },

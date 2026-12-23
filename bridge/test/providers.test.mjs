@@ -87,7 +87,7 @@ const server = http.createServer((req, res) => {
     if (lm.refuse) return json(lm.refuse, 400);
     if (asked.stream && lm.events) {
       res.writeHead(200, { 'Content-Type': 'text/event-stream' });
-      return res.end(lm.events.map((e) => `data: ${JSON.stringify(e)}\n\n`).join(''));
+      return res.end(`${lm.events.map((e) => `data: ${JSON.stringify(e)}\n\n`).join('')}data: [DONE]\n\n`);
     }
     json({ choices: [{ message: { role: 'assistant', content: 'Paris.' }, ...(lm.finish ? { finish_reason: lm.finish } : {}) }] });
   });
@@ -503,4 +503,12 @@ test('a model that is here already, one the catalogue has dropped, and an LM Stu
   await assert.rejects(provider().fetchModel('gone/model'), /LM Studio's catalogue has no "gone\/model" any more\. Download a chat model in LM Studio's Discover tab instead; any works\./);
   reset({ old: true });
   await assert.rejects(provider().fetchModel('google/gemma-4-e4b'), /too old to download a model when asked/);
+});
+
+test('a model that could not be loaded "for a context length" is not said to be a question that is too long', async () => {
+  const said = (message) => (json) => json({ error: { message } }, 400), history = [LAST];
+  for (const [message, tooLong] of [['Failed to load model: not enough memory for a context length of 32768', false], ['could not load the model with context size 8192', false], ['slot unavailable: n_keep >= n_ctx', true]]) {
+    reset({ reads: 1, tooLong: said(message) });
+    await assert.rejects(provider().ask({ system: 's', history, needs: 1 }), (e) => Boolean(e.tooLong) === tooLong, message);
+  }
 });

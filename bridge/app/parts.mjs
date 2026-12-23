@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { npmInstall, replaceFile } from '../update.mjs';
-import { letGo } from './fetch-parts.mjs';
+import { letGo, sumOf, useAgain } from './fetch-parts.mjs';
 
 const GAP = ' '.repeat(15);
 const ROOM = 1e9;                                                         // both sets of parts are here for a moment
@@ -91,10 +91,16 @@ function readList(file) {
     return typeof list.lock === 'string' && Number.isInteger(list.first) && list.files && Object.values(list.files).every(Number.isInteger) && Array.isArray(list.again ?? []) ? list : null;
   } catch { return null; }                                                // the first start, or the list itself is damaged
 }
-/** again: the files a repair has just brought back. */
-function writeList(file, modules, again) {
+/** again: the files a repair has just brought back. kept: the list as it was, when the parts are
+ *  the same. Else the content of each file is noted, while the parts are new (about a second, once),
+ *  for a later repair or update (useAgain). */
+function writeList(file, modules, again, kept) {
   try {
-    const text = JSON.stringify({ lock: stamp(modules), again, ...listParts(modules) });
+    const list = kept ?? listParts(modules);
+    // a file that another program holds has no note, and its part is then fetched again
+    const sum = (rel) => { try { return sumOf(path.join(modules, rel)); } catch { return ''; } };
+    const sums = kept?.sums ?? Object.fromEntries(Object.keys(list.files).map((rel) => [rel, sum(rel)]));
+    const text = JSON.stringify({ lock: stamp(modules), again, first: list.first, files: list.files, sums });
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(`${file}.new`, text);
     replaceFile(`${file}.new`, file);
@@ -115,7 +121,7 @@ function clearLeftOver(local) {
   }
 }
 
-/** Fetch all parts again, into a folder of their own. The old ones stay where they are until the
+/** Fetch what is damaged again, into a folder of its own; what is whole is used again (useAgain). The old ones stay where they are until the
  *  new ones are whole: a repair without internet, or whose window is closed, takes nothing away. */
 async function fetchAgain({ base, modules, before, install, running }) {
   const local = path.dirname(before), place = path.join(local, `parts-${process.pid}`), fresh = path.join(place, 'node_modules');
@@ -124,6 +130,11 @@ async function fetchAgain({ base, modules, before, install, running }) {
     remove(place);
     fs.mkdirSync(place, { recursive: true });
     for (const name of ['package.json', 'package-lock.json', '.npmrc']) if (fs.existsSync(path.join(base, name))) fs.copyFileSync(path.join(base, name), path.join(place, name));
+    if (useAgain(modules, fresh, path.join(local, 'parts.json'))) {       // and the fetch in "place" uses them again from there
+      fs.copyFileSync(lockOf(modules), lockOf(fresh));
+      fs.mkdirSync(path.join(place, '.local'));
+      fs.copyFileSync(path.join(local, 'parts.json'), path.join(place, '.local', 'parts.json'));
+    }
     if (!install(place, { withWindow: fs.existsSync(path.join(modules, 'electron')) }) || !complete(fresh) || missingParts(fresh).length) return 'failed';
     if (await running()) return 'running';                                // started in another window meanwhile
     remove(before);
@@ -165,7 +176,9 @@ export async function lookAfterParts({ base, install = npmInstall, running = () 
     return 'gone';
   }
   if (!damaged.length) {
-    if (what === 'part' || list.again) writeList(listFile, modules);
+    // after a repair only the note of it goes: what was noted of the new parts stays
+    if (what === 'part') writeList(listFile, modules);
+    else if (list.again) writeList(listFile, modules, undefined, list);
     return 'whole';
   }
   // Something takes these files away or changes them each time (a security tool, a program that

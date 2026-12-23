@@ -3,7 +3,8 @@
 // A tool's screen() may answer, instead of lines of text, an object
 //   words      the same thing as lines of text. Shown where pictures cannot be, and read out by a
 //              screen reader: it has to say all that the picture says
-//   texts      [{ x, y, w, h, text, dim }]  at most 7. A line is 27 high; about 11 wide for a letter
+//   texts      [{ x, y, w, h, text, dim, under }]  at most 7. A line is 27 high; about 11 wide for a letter.
+//              under: a picture will cover it. It is there with a new page, and not sent again after that
 //   pictures   [{ x, y, w, h, key, draw }]  draw() answers a picture (raster.js) that is w by h.
 //              It is called only when key has changed, so put into key all that the picture shows
 //   page       (may be left out) another value makes a new page of it: the texts are there before the pictures
@@ -16,39 +17,16 @@
 //     give what changes often (the seconds) a picture of its own, and keep to one piece a second.
 //   - black hides the text behind it. A new arrangement of texts and pictures redraws the whole
 //     page, with a flicker: keep the places the same from one screen to the next.
-import { makePicture, digits, DIM, HALF, BRIGHT } from './raster.js';
+import { makePicture, DIM, HALF, BRIGHT } from './raster.js';
 import { cut } from './text.js';
 
 export const LINE = 27;                    // from one line of text to the next, in pixels
-const LEFT = 8, WIDE = 560;
+const LEFT = 16, WIDE = 552;
 
 /** Texts above and under pictures: top and bottom are lists of lines. */
 export function around(top, pictures, bottom, { y = 6, under = 288 - 6 - bottom.length * LINE } = {}) {
   const block = (lines, at, dim) => (lines.length ? [{ x: LEFT, y: at, w: WIDE, h: lines.length * LINE + 2, text: lines.join('\n'), dim }] : []);
   return { texts: [...block(top, y, false), ...block(bottom, under, true)], pictures };
-}
-
-/** A time in digits that are read at a glance ("4:59", "1:04:59"), with lines above and under it, and a word beside it. */
-export function bigTime(time, { top = [], bottom = [], words, dim = false, beside = '' }) {
-  const parts = time.split(':'), high = parts.length > 2 ? 96 : 120, level = dim ? HALF : BRIGHT;
-  // the hours and minutes, and the seconds with their colon: only the pictures that change are sent
-  const pieces = parts.map((p, i) => (i ? `:${p}` : p));
-  let x = LEFT;
-  const room = 288 - 12 - (top.length + bottom.length) * LINE, y = 6 + top.length * LINE + Math.max(0, Math.round((room - high) / 2));
-  const pictures = pieces.map((text) => {
-    const { w, h } = size(text, high), at = { x, y, w, h, key: `${text}/${high}/${level}`, draw: () => digits(text, high, level) };
-    x += w + Math.round(high * 0.09);
-    return at;
-  });
-  const screen = around(top, pictures, bottom);
-  if (beside) screen.texts.push({ x: x + 6, y: y + high - LINE - 2, w: 80, h: LINE + 2, text: beside });
-  return { words, ...screen };
-}
-const sizes = new Map();
-function size(text, high) {
-  const key = `${text.replace(/\d/g, '0')}/${high}`;
-  if (!sizes.has(key)) { const { w, h } = digits(text, high); sizes.set(key, { w, h }); }
-  return sizes.get(key);
 }
 
 export const MOST_BARS = 7;
@@ -68,7 +46,7 @@ export function bars(rows, { top = [], bottom = [], words }) {
   const { texts } = around(top, [], bottom);
   return {
     words,
-    texts: [...texts, { x: LEFT, y, w: 171, h: h + 2, text: rows.map((r) => cut(r.name, 17)).join('\n') }, { x: 432, y, w: 140, h: h + 2, text: rows.map((r) => cut(r.text, 12)).join('\n') }],
+    texts: [...texts, { x: LEFT, y, w: 163, h: h + 2, text: rows.map((r) => cut(r.name, 16)).join('\n') }, { x: 428, y, w: 140, h: h + 2, text: rows.map((r) => cut(r.text, 12)).join('\n') }],
     pictures: [{ x: 180, y, w, h, key: JSON.stringify(rows.map((r) => r.value)), draw }],
   };
 }

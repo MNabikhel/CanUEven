@@ -10,6 +10,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { cleanEnv, stopped } from './helpers.mjs';
+import { freePort } from './fixtures/port.mjs';
 import { stepsRequest, duringSteps, readSteps, timeIn, aboutStep, STEPS_RULES } from '../features/steps.mjs';
 import { lengthOfTime } from '../features/said.mjs';
 import { timerRequest } from '../features/timers.mjs';
@@ -139,7 +140,7 @@ test('steps: one at a time, a timer is offered on the way past a step with a tim
   g.tools.tap(); assert.match(g.screen, /Cook for 2 minutes[\s\S]*Timer: 2:00 left/, 'the step stays, with its timer');
   g.pass(10); assert.match(g.screen, /Timer: 1:50 left/);
   g.tools.down(); assert.match(g.screen, /^3 of 3[\s\S]*Step 2 timer: 1:50 left\nTap: ask {3}Up: back {3}Down: finish/, 'no second offer, and the timer is still in view');
-  g.pass(111); assert.match(g.screen, /^Pancakes, step 2\nCook for 2 minutes[\s\S]*Time's up!/, 'the timer takes the display');
+  g.pass(111); assert.match(g.screen, /Time's up[^]*Pancakes, step 2\nCook for 2 minutes/, 'the timer takes the display');
   g.tools.tap(); assert.match(g.screen, /^3 of 3/, 'and gives it back');
   g.tools.down(); assert.match(g.screen, /That was the last step/); g.tools.up(); g.tools.down();
   g.tools.tap(); assert.equal(g.tools.open, ''); assert.equal(g.tools.note, '', 'finished steps are gone');
@@ -162,7 +163,7 @@ test("steps: a step's timer that was taken away is offered again, and only one t
   // misheard: only what that request started goes, the timer of the step runs on
   const misheard = started(); misheard.tools.take(T('start', { seconds: 300, label: '' })); misheard.tools.take(T('stop', { instead: [{ seconds: 300, label: '' }] })); assert.match(back(misheard), /Timer: 8:00 left/);
   for (const [how, end] of [['a tap', (g) => g.tools.tap()], ['a double tap', (g) => g.tools.close()], ['the glasses taken off', (g) => g.tools.away()], ['a minute more, then stopped', (g) => { g.tools.up(); g.tools.take(T('stop')); }]]) {
-    const g = started(); g.pass(480); assert.match(g.screen, /Time's up!/); end(g);
+    const g = started(); g.pass(480); assert.match(g.screen, /Time's up/); end(g);
     assert.match(back(g), /Timer: done\nTap: ask {3}Down: next$/, how);
   }
   // two that are up at the same moment: the one still waiting to be shown has run out as well
@@ -256,13 +257,13 @@ test('timers: two that are up at once ring one after the other, and a late one s
   const g = setUp({ free: () => free });
   g.tools.take(timer(60, 'eggs')); g.tools.take(timer(60, 'pasta')); g.tools.close();
   g.pass(90); free = true; g.pass(1);
-  assert.match(g.screen, /Time's up![\s\S]*0:31 ago\nOne more is up too/);
-  g.tools.tap(); assert.match(g.screen, /Time's up!/); assert.equal(g.home.length, 1, 'the second at once');
+  assert.match(g.screen, /Time's up[\s\S]*0:30 ago\nOne more is up too/);
+  g.tools.tap(); assert.match(g.screen, /Time's up/); assert.equal(g.home.length, 1, 'the second at once');
   g.tools.tap(); assert.equal(g.tools.open, ''); assert.equal(g.tools.note, '');
   // one that was watched: the others stay on the display
   g.tools.take(timer(5, 'tea')); g.tools.take(timer(500, 'cake')); g.pass(6); g.tools.tap(); assert.match(g.said.at(-1), /Cake/);
   // one more minute
-  g.tools.take(timer(5, 'rice')); g.pass(6); g.tools.up(); assert.match(g.screen, /^Rice/); g.pass(61); assert.match(g.screen, /Time's up!/);
+  g.tools.take(timer(5, 'rice')); g.pass(6); g.tools.up(); assert.match(g.screen, /^Rice/); g.pass(61); assert.match(g.screen, /Time's up/);
 });
 
 test('focus: work, a rest that starts by itself, and a next round only after a tap', () => {
@@ -356,14 +357,14 @@ test('with Work IQ on, a question about people or papers at work is not answered
 test('a tool that ended while two others covered it is not gone back to', () => {
   const g = setUp();
   g.tools.take({ ...focus(25, 5), lang: 'en' }); g.tools.take(timer(26 * 60, 'cake'));
-  g.pass(25 * 60 + 1); assert.match(g.screen, /Round 1 is done/); g.pass(60); assert.match(g.screen, /Time's up!/);
+  g.pass(25 * 60 + 1); assert.match(g.screen, /Round 1 is done/); g.pass(60); assert.match(g.screen, /Time's up/);
   g.tools.tap(); assert.match(g.screen, /Round 1 is done/); g.tools.tap(); assert.equal(g.tools.open, ''); g.pass(2);
 });
 
 test('focus: a change waits while a timer is up', () => {
   const g = setUp();
   g.tools.take({ ...focus(1, 1), lang: 'en' }); g.tools.take(timer(55, 'tea')); g.pass(70);
-  assert.match(g.screen, /Time's up!/); g.tools.tap(); g.pass(1); assert.match(g.screen, /Round 1 is done/);
+  assert.match(g.screen, /Time's up/); g.tools.tap(); g.pass(1); assert.match(g.screen, /Round 1 is done/);
 });
 
 test('"Tap to try again" does, also with steps waiting', () => {
@@ -451,8 +452,8 @@ const fake = http.createServer((req, res) => {
 });
 const listen = (server) => new Promise((r) => server.listen(0, '127.0.0.1', () => r(server.address().port)));
 before(async () => {
-  const lmPort = await listen(fake), free = http.createServer();
-  port = await listen(free); await new Promise((r) => free.close(r));
+  const lmPort = await listen(fake);
+  port = await freePort();
   bridge = spawn(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'server.mjs')], { env: cleanEnv({
     DATA_DIR: dir, SETTINGS_FILE: path.join(dir, 'settings.env'), PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_URL: `http://127.0.0.1:${lmPort}/v1`, LLM_MODEL: 'stand-in', STT_CMD: 'x' }) });
   for (const out of [bridge.stdout, bridge.stderr]) out.on('data', (d) => { log += d; });
@@ -600,7 +601,7 @@ test('a new conversation leaves the steps that are being written; "forget everyt
 });
 
 test('forgetting at once (FORGET_AFTER_MIN=0) does not take away steps on their way or an offer on the display', async () => {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-steps-0-')), free = http.createServer(), its = await listen(free); await new Promise((r) => free.close(r));
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-steps-0-')), its = await freePort();
   const own = spawn(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'server.mjs')], { env: cleanEnv({
     DATA_DIR: folder, SETTINGS_FILE: path.join(folder, 'settings.env'), PORT: String(its), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_URL: `http://127.0.0.1:${fake.address().port}/v1`, LLM_MODEL: 'stand-in', STT_CMD: 'x', FORGET_AFTER_MIN: '0' }) });
   const at = (route) => `http://127.0.0.1:${its}/k/${KEY}/${route}`, headers = { 'Content-Type': 'application/json', 'X-Tools': Buffer.from('{"about":null}').toString('base64') };
