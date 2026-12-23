@@ -13,7 +13,7 @@ const plain = (message) => Object.assign(new Error(message), { status: 400 });
 /** The apps that take part: those that came with CanUEven, and those made from its own templates. One whose code a
  *  model wrote does not; that is the owner's to decide. The only place where this is settled.
  *  named: the person named this app in the sentence, or it is on the display (assistant/apps.mjs): then any app may. */
-export const mayHear = (app, { named = false } = {}) => Boolean(app && !app.broken && (named === true || app.included === true || (typeof app.recipe === 'string' && app.recipe)));
+export const mayHear = (app, { named = false } = {}) => Boolean(app && !app.broken && (named === true || app.included === true || typeof app.recipe?.kind === 'string'));
 
 // ---- a sentence or a line in pieces: a word, or one Chinese character ------------------------------
 const PIECE = /\p{Script=Han}|(?:(?!\p{Script=Han})[\p{L}\p{N}])(?:(?!\p{Script=Han})[\p{L}\p{N}\p{M}]|['.:&/%+,-](?=(?!\p{Script=Han})[\p{L}\p{N}]))*%?|\S/gu;

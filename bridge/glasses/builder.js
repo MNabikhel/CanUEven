@@ -1,6 +1,6 @@
 // An app that is being made: how far it is, the one question there may be, and "Next Up is ready.
 // Tap to open." It goes on behind other screens, and takes the display when there is something to say.
-import { cut, wrap, clock, inLanguage, LINE_WIDTH, LINES, PASS, STAY } from './text.js';
+import { cut, wrap, clock, inLanguage, pixelsOf, LINE_WIDTH, LINES, PASS, STAY } from './text.js';
 
 const ASK_EVERY = 3000, GIVE_UP = 3 * 3600000;   // three apps in a row, each corrected three times by a slow model
 const EARLY_MS = 600;                      // a tap this soon was meant for what was on the display before
@@ -11,34 +11,42 @@ const WORDS = {
     making: 'Building your app', changing: 'Changing your app', waiting: 'Waiting its turn', writing: 'The model is writing it', trying: 'Trying it out', fixing: 'Correcting it', goesOn: 'Double tap: hide', canStop: 'Double tap: hide   Say "stop" to cancel', sent: 'The wish goes to {c}',
     ready: '"{n}" is ready.', changed: '"{n}" is changed.', openKeys: 'Tap: open   Double tap: later', question: 'About your app:', askKeys: 'Tap: answer   Double tap: you decide', openAskKeys: 'Tap: answer   Double tap: never mind',
     failed: 'The app could not be built.', notChanged: 'It could not be changed.', asItWas: 'The app is as it was.', cannot: 'This app cannot be built.', failKeys: 'Tap: say it again   Double tap: close', small: 'Too much for the model on your computer.', waits: 'Your wish waits on the screen Apps there.', simplerKeys: 'Tap: say it more simply   Double tap: close', backKeys: 'Tap: open   Double tap: close', note: 'App: {t}', lost: 'The app is not being built any more.\nAsk for it again.',
+    sketch: 'Sketch', sentTo: 'Sent to {c}', then: 'Then: {t}', hintKeys: 'Tap: open   To change it, just say how', thenKeys: 'Tap: open   Down: make that change',
     offer: 'Build this as an app?', offerKeys: 'Tap: build it   Double tap: just answer', starting: 'One moment...', late: 'That was too long ago. Say it once more.', change: 'To change it, just say how',
   },
   zh: {
     making: '正在制作应用', changing: '正在修改应用', waiting: '在排队', writing: '模型正在写', trying: '正在试运行', fixing: '正在改正', goesOn: '点两下：隐藏', canStop: '点两下：隐藏   说“停”就取消', sent: '你的要求会发送给 {c}',
     ready: '“{n}”做好了。', changed: '“{n}”改好了。', openKeys: '轻点：打开   点两下：以后', question: '关于你的应用：', askKeys: '轻点：回答   点两下：你来决定', openAskKeys: '轻点：回答   点两下：算了',
     failed: '应用没有做成。', notChanged: '没有改成。', asItWas: '应用还是原来的样子。', cannot: '这个应用做不了。', failKeys: '轻点：再说一次   点两下：关闭', small: '对你电脑上的模型来说太难了。', waits: '你的要求留在电脑的“应用”页面。', simplerKeys: '轻点：说简单一点   点两下：关闭', backKeys: '轻点：打开   点两下：关闭', note: '应用：{t}', lost: '这个应用已经不在制作了。\n请再说一次。',
+    sketch: '草图', sentTo: '已发送给 {c}', then: '然后：{t}', hintKeys: '轻点：打开   想改的话，直接说', thenKeys: '轻点：打开   下滑：做这个修改',
     offer: '要做成应用吗？', offerKeys: '轻点：开始制作   点两下：直接回答', starting: '请稍等……', late: '时间太久了，请再说一次。', change: '想改的话，直接说',
   },
   'zh-Hant': {
     making: '正在製作應用', changing: '正在修改應用', waiting: '在排隊', writing: '模型正在寫', trying: '正在試運行', fixing: '正在改正', goesOn: '點兩下：隱藏', canStop: '點兩下：隱藏   說「停」就取消', sent: '你的要求會發送給 {c}',
     ready: '「{n}」做好了。', changed: '「{n}」改好了。', openKeys: '輕點：打開   點兩下：以後', question: '關於你的應用：', askKeys: '輕點：回答   點兩下：你來決定', openAskKeys: '輕點：回答   點兩下：算了',
     failed: '應用沒有做成。', notChanged: '沒有改成。', asItWas: '應用還是原來的樣子。', cannot: '這個應用做不了。', failKeys: '輕點：再說一次   點兩下：關閉', small: '對你電腦上的模型來說太難了。', waits: '你的要求留在電腦的「應用」頁面。', simplerKeys: '輕點：說簡單一點   點兩下：關閉', backKeys: '輕點：打開   點兩下：關閉', note: '應用：{t}', lost: '這個應用已經不在製作了。\n請再說一次。',
+    sketch: '草圖', sentTo: '已發送給 {c}', then: '然後：{t}', hintKeys: '輕點：打開   想改的話，直接說', thenKeys: '輕點：打開   下滑：做這個修改',
     offer: '要做成應用嗎？', offerKeys: '輕點：開始製作   點兩下：直接回答', starting: '請稍等……', late: '時間太久了，請再說一次。', change: '想改的話，直接說',
   },
 };
 
 // ---- the same as pictures: how far it is, and the app that is ready ----
 const EVERY = 2000;                          // a picture now and then: each is a lot to send
-const STEPS = ['writing', 'trying', 'fixing'];
+const STEPS = ['writing', 'trying', 'fixing'], NOTED = 3000;     // NOTED: how long a change that was said stands on the display
+/** The ring in three parts: what is done is full, what is going on fills up again and again. gap: degrees between two parts. */
+function ringOf([x, y, r], width, step, beat, gap = 6, blunt = {}) {
+  const at = STEPS.indexOf(step), sweep = (beat % 6 + 1) / 6;
+  return STEPS.flatMap((_, i) => { const from = i * 120 + gap, to = i * 120 + 120 - gap; return [
+    { arc: [x, y, r, from, to], line: 3, width, ...blunt },
+    ...(at > i ? [{ arc: [x, y, r, from, to], line: 12, width, ...blunt }] : at === i ? [{ arc: [x, y, r, from, from + (to - from) * sweep], line: 15, width, ...blunt }] : []),
+  ]; });
+}
 /** A ring in three parts for writing it, trying it out and correcting it, the time in it, and lines that grow like the app's code. */
 export function waitPicture({ title, wish = '', doing, step, time, written = 0, beat = 0, sent = '', bottom }) {
-  const at = STEPS.indexOf(step), part = (i) => [i * 120 + 6, i * 120 + 114], sweep = (beat % 6 + 1) / 6;
+  const at = STEPS.indexOf(step);
   const rows = Math.min(10, step === 'writing' ? Math.floor(written / 400) : at > 0 ? 10 : 0), long = [70, 110, 46, 92, 60, 120, 84, 40, 100, 66];
   return { bottom, shapes: [
-    ...STEPS.flatMap((_, i) => { const [from, to] = part(i); return [
-      { arc: [130, 128, 92, from, to], line: 3, width: 10 },
-      ...(at > i ? [{ arc: [130, 128, 92, from, to], line: 12, width: 10 }] : at === i ? [{ arc: [130, 128, 92, from, from + (to - from) * sweep], line: 15, width: 10 }] : []),
-    ]; }),
+    ...ringOf([130, 128, 92], 10, step, beat),
     { text: time, at: [130, 128], size: 46, bold: true, align: 'center' },
     { text: title, at: [256, 40], size: 26, bold: true, room: 306 },
     ...(wish ? [{ text: wish, at: [256, 92], size: 21, light: 8, room: 306, lines: 2 }] : []),
@@ -48,25 +56,73 @@ export function waitPicture({ title, wish = '', doing, step, time, written = 0, 
     ...long.map((w, i) => { const x = 256 + (i > 4 ? 156 : 0) + (i % 5 && i % 5 < 4 ? 14 : 0), y = (sent ? 205 : 184) + (i % 5) * (sent ? 11 : 14); return { path: [x, y, x + w, y], line: i < rows ? 9 : 2, width: 4 }; }),
   ] };
 }
+
+// ---- the sketch: the app's first screen, while the model still writes it (builder/sketch.mjs) ----
+const FLOOR = 254, SMALL = 18;               // a picture ends where the line with the touches begins
+/** The same shape, no brighter than top: what is dimmer than the rest stays so. */
+export function dimmed(s, top) {
+  const less = (level) => (level > 0 ? Math.max(1, Math.round((Math.min(15, level) * top) / 15)) : 0), out = { ...s };
+  if (s.group) return { ...out, group: s.group.map((x) => dimmed(x, top)) };
+  if (s.text !== undefined || s.icon !== undefined) out.light = less(s.light ?? 15);
+  else if (s.fill === undefined && s.line === undefined) out[s.area ? 'fill' : 'line'] = less(15);       // what paint.js takes when nothing is said
+  for (const k of ['fill', 'line']) if (s[k] !== undefined) out[k] = less(s[k]);
+  return out;
+}
+const lengthOf = (text, size, bold) => (pixelsOf(String(text)) * size * (bold ? 1.1 : 1)) / 17.5;
+/** The places the shapes take, roughly: [x, y, x2, y2] for each. */
+function placesOf(shapes, dx = 0, dy = 0, k = 1) {
+  return shapes.flatMap((s) => {
+    if (s.group) return placesOf(s.group, dx + (s.at?.[0] ?? 0) * k, dy + (s.at?.[1] ?? 0) * k, k * (s.scale ?? 1));
+    const edge = (s.fill === undefined || s.line !== undefined ? s.width ?? 2 : 0) / 2, [x = 0, y = 0] = s.at ?? [];
+    const box = (a, b, c, d) => [[dx + (a - edge) * k, dy + (b - edge) * k, dx + (c + edge) * k, dy + (d + edge) * k]];
+    if (s.text !== undefined) {
+      const size = s.size ?? 24, all = lengthOf(s.text, size, s.bold), w = s.room ? Math.min(all, s.room) : all, h = size * (0.5 + (s.room ? Math.min(s.lines ?? 1, Math.ceil(all / s.room)) - 1 : 0) * 0.61);
+      const left = x - (s.align === 'center' ? w / 2 : s.align === 'right' ? w : 0);
+      return box(left, y - h, left + w, y + h);
+    }
+    if (s.icon) { const h = (s.size ?? 24) / 2; return box(x - h, y - h, x + h, y + h); }
+    if (s.box) return box(s.box[0], s.box[1], s.box[0] + s.box[2], s.box[1] + s.box[3]);
+    const round = s.circle ?? s.arc;
+    if (round) return box(round[0] - round[2], round[1] - round[2], round[0] + round[2], round[1] + round[2]);
+    const p = s.path ?? s.area ?? [], xs = p.filter((_, i) => i % 2 === 0), ys = p.filter((_, i) => i % 2);
+    return xs.length ? box(Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)) : [];
+  });
+}
+const meet = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+/** The first of these places where nothing is drawn; else the first one, and it is cleared: { at, clear }. */
+function freeOf(places, taken) {
+  const at = places.find((p) => !taken.some((t) => meet(p, t)));
+  return at ? { at, clear: [] } : { at: places[0], clear: [{ box: [places[0][0], places[0][1], places[0][2] - places[0][0], places[0][3] - places[0][1]], fill: 0 }] };
+}
+/** A change that was said, over one edge of whatever is shown: the upper one, or with low the lower one. */
+const noteOn = (then, low = false) => { const top = low ? FLOOR - 38 : 0, rule = low ? top : 38; return [{ box: [0, top, 576, 38], fill: 0 }, { path: [16, rule, 560, rule], line: 4, width: 2 }, { text: then, at: [16, top + 19], size: 22, room: 544 }]; };
+/** The sketch at its true size and place, dim, the newest shape brighter; a small ring with how far it is, and to which
+ *  company the wish went. These two stand at the top, or in a lower corner when the sketch has something there. */
+export function sketchPicture({ shapes, last = -1, step, beat = 0, label, sent = '', then = '', bottom }) {
+  const taken = placesOf(shapes), wide = 36 + lengthOf(label, SMALL), high = 34, w = lengthOf(sent, SMALL) + 6;
+  // while a change stands at the top, both go to the lower edge
+  const rows = (up, down) => (then ? down : [...up, ...down]), beside = 536 - wide - w;
+  const corner = freeOf(rows([[560 - wide, 2, 562, 2 + high]], [[560 - wide, FLOOR - high, 562, FLOOR]]), taken), y = corner.at[1] + high / 2;
+  const line = sent && freeOf(rows([[14, 6], [beside, 6]], [[14, FLOOR - 30], [560 - w, FLOOR - 30], [beside, FLOOR - 30]]).map(([a, b]) => [a, b, a + w, b + 26]), [...taken, corner.at]);
+  return { bottom, shapes: [
+    ...shapes.map((s, i) => dimmed(s, i === last && step === 'writing' ? 11 : 7)),
+    ...corner.clear, ...ringOf([546, y, 12], 4, step, beat, 9, { blunt: true }), { text: label, at: [524, y], size: SMALL, light: 7, align: 'right' },
+    ...(line ? [...line.clear, { text: sent, at: [line.at[0] + 2, line.at[1] + 13], size: SMALL, light: 7, room: 300 }] : []),
+    ...(then ? noteOn(then) : []),
+  ] };
+}
 /** "Build this as an app?" in large letters, and the wish under it. */
 export const offerPicture = ({ title, wish, bottom }) => ({ bottom, shapes: [
   { icon: 'plus', at: [50, 52], size: 48 },
   { text: title, at: [92, 50], size: 38, bold: true, room: 470 },
   { text: wish, at: [28, 144], size: 27, light: 11, room: 520, lines: 3 },
 ] });
-/** Its name and, in a small display beside it, how it opens. first: { shapes, bottom }, with made-up data. */
-export function readyPicture({ text, first, bottom, hint = '' }) {
-  const small = 0.5, x = 274, y = 50;
-  // a long name is written smaller, for "ready" comes after it
-  const long = [...text].reduce((n, c) => n + (c > '\u2e80' ? 2 : 1), 0) > 38;
-  return { bottom, shapes: [
-    { box: [x - 6, y - 6, 576 * small + 8, 288 * small + 12], line: 6, width: 2, round: 14 },
-    { group: [...first.shapes, { text: first.bottom ?? '', at: [8, 271], size: 20, light: 9, room: 560 }], at: [x, y], scale: small },
-    { icon: 'check', at: [44, 62], size: 48 },
-    { text, at: [20, long ? 146 : hint ? 142 : 152], size: long ? 22 : hint ? 28 : 32, bold: true, room: 236, lines: long ? 4 : 3 },
-    ...(hint ? [{ text: hint, at: [20, 222], size: 20, light: 8, room: 548 }] : []),
-  ] };
-}
+/** The app that is ready: its own first picture out of the trial run, as it will look. */
+export const readyPicture = ({ first, then = '', bottom }) => {
+  // where nothing of the app stands, so that its title stays whole
+  const low = then && freeOf([[0, 0, 576, 40], [0, FLOOR - 40, 576, FLOOR]], placesOf(first.shapes)).at[1] > 0;
+  return { bottom, shapes: [...first.shapes, ...(then ? noteOn(then, low) : [])] };
+};
 
 export default {
   kind: 'builder',
@@ -74,6 +130,7 @@ export default {
     const watched = new Map();             // id -> { lang, since }: apps to hear about
     let startedAt = -Infinity;             // when a tap on the offer began a build
     let shown = null;                      // what this tool shows: { id, lang, state, ... }
+    let held = null;                       // the picture of an app being made that is on the display: { at, picture }
     const waiting = [];                    // news that found the display taken
     let askedAt = 0, asking = false, saidAt = -Infinity;
     const w = (lang = shown?.lang) => inLanguage(WORDS, lang);
@@ -89,7 +146,10 @@ export default {
       if (!await sure()) { was.step = 'ask'; if (shown === was) redraw(); return; }
       let got;
       try { got = await post('builder-start', { ticket: was.ticket }); } catch (e) { got = { why: e.message }; }
-      if (got.id) { watched.set(got.id, { lang: was.lang, since: now(), seenAt: now() }); askedAt = 0; look(); }
+      if (got.made && shown === was) { shown = null; other('app').take({ kind: 'app', do: 'run', app: { id: got.id, name: got.name }, lang: was.lang, said: was.wish }); return; }   // it needed no model
+      if (got.id) watched.set(got.id, { lang: was.lang, since: now(), seenAt: now() });
+      if (got.made) { heard(got.id, { state: 'ready', name: got.name, change: false }); return; }
+      if (got.id) { askedAt = 0; look(); }
       if (shown !== was) return;                                           // something else is on the display: it says when it is ready
       startedAt = now();
       shown = got.id ? { id: got.id, lang: was.lang, state: 'building', step: 'writing', since: now(), request: was.wish } : { lang: was.lang, state: 'failed', late: got.late, why: got.late ? w().late : got.why };
@@ -102,6 +162,9 @@ export default {
       if (!mine) return;
       const s = { ...news, id, lang: mine.lang, since: mine.since };
       mine.last = s;
+      if (news.drawn) mine.sketch = news.drawn; else if (!news.sketch) mine.sketch = null;       // the shapes come only when they are new
+      if (news.then && news.then !== mine.then) { mine.then = news.then; mine.thenAt = now(); }
+      s.sketch = mine.sketch; s.thenAt = mine.thenAt;
       if (s.state !== 'building' && s.state !== 'asking') watched.delete(id);
       if (s.state === 'asking' && mine.told === s.question) {
         if (isOpen() && shown?.id === id) { mine.seenAt = now(); return; }
@@ -127,17 +190,22 @@ export default {
       asking = true; askedAt = now();
       for (const [id, mine] of [...watched]) {
         if (now() - mine.since > GIVE_UP) { watched.delete(id); continue; }
-        try { heard(id, await get(`builder-news?id=${id}`)); } catch { /* no answer right now: ask again in a moment, and go on with the next one */ }
+        try { heard(id, await get(`builder-news?id=${id}${mine.sketch ? `&sketch=${mine.sketch.n}` : ''}`)); } catch { /* no answer right now: ask again in a moment, and go on with the next one */ }
       }
       asking = false;
     }
+    /** The change that was said while it was made: for a moment then, and as long as the ready app waits for a tap. */
+    const noted = (s) => (s.then && (s.state === 'ready' || now() - s.thenAt < NOTED) ? w(s.lang).then.replace('{t}', () => s.then) : '');
+    const readyKeys = (s, t) => (s.then ? t.thenKeys : s.hint && s.first?.shapes ? t.hintKeys : t.openKeys);
+    const unsaid = (s) => { if (s.then) post('builder-then', { id: s.id, off: true }).catch(() => {}); };
     return {
       take(tool) {
         if (tool.do === 'changed') { shown = { id: tool.id, lang: tool.lang, state: 'ready', name: tool.name, change: true, text: tool.text }; return open(); }
         if (tool.do === 'offer') { shown = { ...tool, state: 'offer', step: 'ask', at: now() }; return open(); }
         const before = watched.get(tool.id);
-        watched.set(tool.id, { lang: tool.lang, since: before?.since ?? now(), told: before?.told, seenAt: now(), times: before?.times });
-        shown = { id: tool.id, lang: tool.lang, state: 'building', step: 'writing', since: before?.since ?? now(), change: tool.change };
+        watched.set(tool.id, { lang: tool.lang, since: before?.since ?? now(), told: before?.told, seenAt: now(), times: before?.times, sketch: before?.sketch, then: tool.then ?? before?.then, thenAt: tool.then ? now() : before?.thenAt });
+        shown = { id: tool.id, lang: tool.lang, state: 'building', step: 'writing', since: before?.since ?? now(), change: tool.change, ...(before?.last?.state === 'building' ? before.last : {}), ...(tool.then ? { then: tool.then, thenAt: now() } : {}) };
+        held = null;
         askedAt = 0; look();
         return open();
       },
@@ -146,9 +214,9 @@ export default {
         if (!s || s.state === 'gone' || s.state === 'stopped') return t.lost;
         const room = LINES - 4;
         if (s.state === 'offer') return [t.offer, '', ...wrap(s.wish, LINE_WIDTH, room), '', s.step === 'busy' ? t.starting : t.offerKeys];
-        if (s.state === 'building') return [s.change ? t.changing : t.making, '', ...(s.request ? wrap(s.request, LINE_WIDTH, 3) : []), '', cut(`${doing(s)}  ${since(s)}`), ...(s.to ? [cut(t.sent.replace('{c}', s.to))] : []), keys(s)];
+        if (s.state === 'building') return [s.change ? t.changing : t.making, cut(noted(s)), ...(s.request ? wrap(s.request, LINE_WIDTH, 3) : []), '', cut(`${doing(s)}  ${since(s)}`), ...(s.to ? [cut(t.sent.replace('{c}', s.to))] : []), keys(s)];
         if (s.state === 'asking') return [t.question, '', ...wrap(s.question, LINE_WIDTH, room), '', s.open ? t.openAskKeys : t.askKeys];
-        if (s.state === 'ready') return [...wrap(s.text ?? (s.change ? t.changed : t.ready).replace('{n}', s.name), LINE_WIDTH, 4), ...(s.hint ? ['', t.change] : []), '', t.openKeys];
+        if (s.state === 'ready') return [...wrap(s.text ?? (s.change ? t.changed : t.ready).replace('{n}', s.name), LINE_WIDTH, 4), ...(s.then ? ['', cut(noted(s))] : s.hint && !s.first?.shapes ? ['', t.change] : []), '', readyKeys(s, t)];
         if (s.late) return [...wrap(s.why, LINE_WIDTH, room), '', t.failKeys];
         if (s.kind === 'small' && !s.change) return [...wrap(t.small, LINE_WIDTH, 2), '', ...wrap(t.waits, LINE_WIDTH, 2), '', t.simplerKeys];
         return [s.change ? t.notChanged : s.cannot ? t.cannot : t.failed, '', ...wrap(s.why, LINE_WIDTH, room - 1), ...(s.change ? [t.asItWas] : []), '', s.change ? t.backKeys : t.failKeys];
@@ -157,8 +225,15 @@ export default {
       picture() {
         const s = shown, t = w(), words = () => [this.screen()].flat().filter(Boolean).join('\n');
         if (s?.state === 'offer') return { words: words(), ...offerPicture({ title: t.offer, wish: s.wish, bottom: s.step === 'busy' ? t.starting : t.offerKeys }) };
-        if (s?.state === 'building') return { words: words(), ...waitPicture({ title: s.change ? t.changing : t.making, wish: s.request, doing: doing(s), step: s.step, time: since(s), written: s.written, beat: Math.floor(Math.max(0, now() - s.since) / EVERY), sent: s.to ? t.sent.replace('{c}', s.to) : '', bottom: keys(s) }) };
-        if (s?.state === 'ready' && s.first?.shapes) return { words: words(), ...readyPicture({ text: s.text ?? (s.change ? t.changed : t.ready).replace('{n}', s.name), first: s.first, bottom: t.openKeys, hint: s.hint ? t.change : '' }) };
+        if (s?.state === 'building') {
+          if (held && now() - held.at < EVERY) return held.picture;        // one picture every two seconds at most, whatever has changed
+          const how = { step: s.step, beat: Math.floor(Math.max(0, now() - s.since) / EVERY), bottom: keys(s) }, then = noted(s);
+          const picture = { words: words(), ...(s.sketch ? sketchPicture({ ...s.sketch, ...how, label: t.sketch, sent: s.to ? t.sentTo.replace('{c}', s.to) : '', then })
+            : waitPicture({ ...how, title: s.change ? t.changing : t.making, wish: then || s.request, doing: doing(s), time: since(s), written: s.written, sent: s.to ? t.sent.replace('{c}', s.to) : '' })) };
+          held = { at: now(), picture };
+          return picture;
+        }
+        if (s?.state === 'ready' && s.first?.shapes) return { words: words(), ...readyPicture({ first: s.first, then: noted(s), bottom: readyKeys(s, t) }) };
         return null;
       },
       tap() {
@@ -166,8 +241,16 @@ export default {
         if (!s || s.state === 'gone' || s.state === 'stopped') return PASS;
         if (s.state === 'offer') { if (s.step === 'ask' && now() - s.at >= EARLY_MS) start(); return undefined; }
         if (s.state === 'building') return now() - startedAt < EARLY_MS ? undefined : PASS;      // "stop"; not the second of two quick taps on the offer
-        if (s.state === 'ready' || (s.state === 'failed' && s.change)) { shown = null; other('app').take({ kind: 'app', do: 'run', app: { id: s.id, name: s.name }, lang: s.lang }); return undefined; }      // by its id: a name nobody has any more would become a question
+        if (s.state === 'ready' || (s.state === 'failed' && s.change)) { unsaid(s); shown = null; other('app').take({ kind: 'app', do: 'run', app: { id: s.id, name: s.name }, lang: s.lang }); return undefined; }      // by its id: a name nobody has any more would become a question
         return PASS;                                                       // the microphone: the answer, or the wish once more
+      },
+      /** On the ready screen of an app for which a change was said meanwhile: make it now. Never by itself: it costs time, and money with a cloud service. */
+      down() {
+        const s = shown;
+        if (s?.state !== 'ready' || !s.then) return;
+        const mine = shown = { id: s.id, lang: s.lang, state: 'building', step: 'waiting', since: now(), change: true, request: s.then }; held = null;
+        post('builder-then', { id: s.id, lang: s.lang }).then(() => { watched.set(s.id, { lang: s.lang, since: mine.since, seenAt: now() }); look(); },
+          (e) => { if (shown === mine) { shown = { ...mine, state: 'failed', why: e.message }; redraw(); } });
       },
       close() {
         const s = shown;
@@ -180,7 +263,7 @@ export default {
           });
           return STAY;
         }
-        shown = null;
+        shown = null; if (s?.state === 'ready') unsaid(s);
         if (s?.state === 'asking') post('builder-decide', { id: s.id }).catch(() => {});
         return undefined;
       },

@@ -97,7 +97,7 @@ const EATS = `app({ start(g) { g.show('start'); },
     g.save('list', list);
     g.draw({ shapes: [{ text: list.join(' '), at: [288, 100], size: 40 }], words: 'Eaten: ' + list.join(' '), bottom: 'mine' });
   } });`;
-function set({ recipe = 'daily', code = EATS, connectors = () => null, more = {} } = {}) {
+function set({ recipe = { kind: 'daily', fields: {} }, code = EATS, connectors = () => null, more = {} } = {}) {
   const dir = folder(), store = makeGlassStore(dir, { included: path.join(dir, 'none') }), runner = makeRunner({ store, connectors }); runners.push(runner);
   const id = store.save('', { name: 'Eats', stays: false, hears: HEARS, ...(recipe ? { recipe } : {}), ...more }, code);
   const ctx = { cfg: {}, script: same, encrypted: true };
@@ -209,7 +209,7 @@ import { glassApps } from '../features/glassapps.mjs';
 const shared = folder(), ctxOf = (more = {}) => { const c = { cfg: {}, script: same, encrypted: true, lang: 'en', zh: false, appsFolder: shared, folder: shared, ...more }; c.later = () => c; return c; };
 test('one app: done at run and not at match; a tap on undo that arrives twice is done once', async () => {
   const ctx = ctxOf(), { store, runner } = glassApps(ctx); runners.push(runner);
-  const id = store.save('', { name: 'Eats', stays: false, hears: HEARS, recipe: 'daily' }, EATS);
+  const id = store.save('', { name: 'Eats', stays: false, hears: HEARS, recipe: { kind: 'daily', fields: {} } }, EATS);
   assert.equal(await feature.match('I ate nothing', ctx), null); assert.equal(await feature.match('How much bread should I eat?', ctx), null);
   const asked = await feature.match('I ate bread', ctx); assert.deepEqual(store.kept(id), {});
   const { reply, tool } = await feature.run(asked, ctx);
@@ -222,7 +222,7 @@ test('one app: done at run and not at match; a tap on undo that arrives twice is
 });
 test('a sentence that takes something away is written only after a tap, and asked again when what is kept changed', async () => {
   const ctx = ctxOf(), { store, runner } = glassApps(ctx); runners.push(runner);
-  const id = store.save('', { name: 'Eats', stays: false, hears: { en: ['I ate {text}'] }, recipe: 'daily' }, `app({ start(g) { g.show('start'); }, said(g, words, found) { g.save('list', g.load('list', []).filter((x) => x !== found.text)); g.show('Left: ' + g.load('list', []).join(' ')); return true; } });`);
+  const id = store.save('', { name: 'Eats', stays: false, hears: { en: ['I ate {text}'] }, recipe: { kind: 'daily', fields: {} } }, `app({ start(g) { g.show('start'); }, said(g, words, found) { g.save('list', g.load('list', []).filter((x) => x !== found.text)); g.show('Left: ' + g.load('list', []).join(' ')); return true; } });`);
   store.keep(id, { list: ['bread', 'jam'] });
   const said = () => feature.match('I ate bread', ctx).then((m) => feature.run(m, ctx)), pick = feature.phone['POST app-said'];
   const { tool, reply } = await said();
@@ -238,7 +238,7 @@ test('a sentence that takes something away is written only after a tap, and aske
   store.remove(id);
 });
 test('two apps fit: nothing is done before the tap on one of them, and then once', async () => {
-  const ctx = ctxOf(), { store } = glassApps(ctx), ids = ['One', 'Two'].map((name) => store.save('', { name, stays: false, hears: HEARS, recipe: 'daily' }, EATS));
+  const ctx = ctxOf(), { store } = glassApps(ctx), ids = ['One', 'Two'].map((name) => store.save('', { name, stays: false, hears: HEARS, recipe: { kind: 'daily', fields: {} } }, EATS));
   const { tool } = await feature.run(await feature.match('I ate bread', ctx), ctx);
   assert.equal(tool.do, 'list'); assert.equal(tool.note, 'Which one?'); for (const a of tool.apps) assert.doesNotMatch(a.about, /Eaten|bread/, 'what the app is for, not what would be noted'); assert.deepEqual(tool.apps.map((a) => a.name).sort(), ['One', 'Two']); for (const id of ids) assert.deepEqual(store.kept(id), {});
   const pick = feature.phone['POST app-said'], one = tool.apps.find((a) => a.name === 'One'), body = { ticket: one.ticket };
