@@ -9,6 +9,7 @@ import { fits, plain, HAN } from './phrases.mjs';
 import { mayUse } from './allowed.mjs';
 import { within, LOOK_MS } from './run.mjs';
 import { words } from './say.mjs';
+import { ONLY_POINTS } from '../features/basics.mjs';
 
 const MOST = 1500;                         // characters of one source that go on to a model
 const ofService = (s) => ({ id: `service:${s.id}`, kind: 'service', name: s.name, zh: s.name });
@@ -63,6 +64,8 @@ function oneStep(said, o, ctx, id = '') {
   const cal = namedCalendar(said, o.every.filter((x) => x.kind === 'calendar'));
   if (cal) { const one = o.every.find((x) => x.id === cal.id); return o.all.includes(one) ? calendarStep({ ...o, cals: [one] }, cal, ctx) : offStep(one, ctx); }
   const todo = todoRequest(said);
+  // "add that to my to-do list": "that" is not a thing to do
+  if (todo?.do === 'unnamed') return o.list ? { of: ofService(o.list), looks: true, go: async () => ({ trouble: lentTo(ctx).say.unnamed }) } : null;
   if (todo && o.list) return serviceStep(o, o.list, todo, ctx);
   const inCal = /^(.+?)\s+in (?:my |the )?calendar$/i.exec(said) ?? /^在?我?的?日历(?:里|中|上)?(.+)$/u.exec(said), about = inCal && lookedFor(inCal[1]);
   if (about) { const off = o.every.find((x) => x.kind === 'calendar'); return o.cals.length ? calendarStep(o, { do: 'find', about, loose: true }, ctx) : off ? offStep(off, ctx) : null; }
@@ -109,6 +112,7 @@ function serviceStep({ c }, conn, asked, ctx) {
       const tools = await within(LOOK_MS, c.tools(conn.id, { signal: ctx.cancel }), ctx.cancel), has = (name) => tools.some((t) => t.on && t.name === name);
       const easy = asked.plain || asked.task ? asked : (c.find('todos').some((x) => x.id === conn.id) && easyTodo(asked.want)) || {};
       if (easy.plain && has('todos')) { plainly = () => todosPlain(c, conn, easy.when, ctx); return; }
+      if (easy.task && ONLY_POINTS.test(dayIn(easy.task)?.bare ?? easy.task)) { plainly = () => lentTo(ctx).say.unnamed; return; }
       if (easy.task && has('add_todo')) { const day = dayIn(easy.task), args = { text: (day?.text ?? easy.task).replace(/^./u, (x) => x.toUpperCase()), ...(day ? { due: day.due } : {}) }; picked = { tool: { name: 'add_todo', reads: false }, args, plan: await c.plan(conn.id, 'add_todo', args) }; return; }
       if (tells()) { picked = await choose(c, conn, { ...asked, changes }, ctx, lentTo(ctx)); return; }
       // the model may not be told: code looks for the person's own words, when that is what was asked

@@ -8,7 +8,7 @@ import { canPaint } from './pick.js';
 
 const WORDS = {
   en: {
-    timer: 'Timer', timers: '{n} timers', named: '{t} timer', paused: 'paused', upAt: 'up at {t}', timeUp: "Time's up", ago: '{t} ago', andMore: 'and {n} more', oneMore: 'One more is up too', more: '{n} more are up too',
+    timer: 'Timer', timers: '{n} timers', named: '{t} timer', paused: 'paused', upAt: 'up at {t}', timeUp: "Time's up", isUp: 'Time is up: {n}', ago: '{t} ago', andMore: 'and {n} more', oneMore: 'One more is up too', more: '{n} more are up too',
     timerKeys: 'Tap: pause   Swipe: 1 min more or less   Double tap: close', pausedKeys: 'Tap: go on   Swipe: 1 min more or less   Double tap: remove', ringKeys: 'Tap: stop   Up: +1 min',
     manyKeys: 'Tap: pause   Up: +1 min   Down: all {n}   Double tap: close', manyPaused: 'Tap: go on   Up: +1 min   Down: all {n}   Double tap: remove', atMany: 'Up: +1 min   Down: all {n}   Double tap: close', atOne: 'Up: +1 min   Double tap: close',
     listKeys: 'Tap: open   Swipe: move   Double tap: close', stepsKeys: 'Tap: open   Swipe: move   Double tap: back', backKeys: 'Tap: back to the steps   Up: +1 min   Down: pause', backPaused: 'Tap: back to the steps   Up: +1 min   Down: go on', backMany: 'Tap: back to the steps   Up: +1 min   Down: all {n}', backHere: 'Tap: back',
@@ -18,7 +18,7 @@ const WORDS = {
     reminder: 'Reminder', inMinutes: 'in {m} min', inHours: 'in {h} h', inBoth: 'in {h} h {m}', soon: 'in less than a minute', talk: 'Tap: talk', whileOpen: 'Works while CanUEven is open on the phone.',
   },
   zh: {
-    timer: '计时', timers: '{n} 个计时', named: '{t} 计时', paused: '已暂停', upAt: '{t} 到时', timeUp: '时间到', ago: '{t}前', andMore: '还有 {n} 个', oneMore: '还有一个也到了', more: '还有 {n} 个也到了',
+    timer: '计时', timers: '{n} 个计时', named: '{t} 计时', paused: '已暂停', upAt: '{t} 到时', timeUp: '时间到', isUp: '时间到：{n}', ago: '{t}前', andMore: '还有 {n} 个', oneMore: '还有一个也到了', more: '还有 {n} 个也到了',
     timerKeys: '轻点：暂停   上下滑：加减1分钟   点两下：关闭', pausedKeys: '轻点：继续   上下滑：加减1分钟   点两下：删除', ringKeys: '轻点：停止   上滑：加1分钟',
     manyKeys: '轻点：暂停   上滑：加1分钟   下滑：全部{n}个   点两下：关闭', manyPaused: '轻点：继续   上滑：加1分钟   下滑：全部{n}个   点两下：删除', atMany: '上滑：加1分钟   下滑：全部{n}个   点两下：关闭', atOne: '上滑：加1分钟   点两下：关闭',
     listKeys: '轻点：打开   滑动：移动   点两下：关闭', stepsKeys: '轻点：打开   滑动：移动   点两下：返回', backKeys: '轻点：回到步骤   上滑：加1分钟   下滑：暂停', backPaused: '轻点：回到步骤   上滑：加1分钟   下滑：继续', backMany: '轻点：回到步骤   上滑：加1分钟   下滑：全部{n}个', backHere: '轻点：返回',
@@ -28,7 +28,7 @@ const WORDS = {
     reminder: '提醒', inMinutes: '还有{m}分钟', inHours: '还有{h}小时', inBoth: '还有{h}小时{m}分', soon: '不到1分钟', talk: '轻点：说话', whileOpen: '手机上开着 CanUEven 时才会提醒。',
   },
   'zh-Hant': {
-    timer: '計時', timers: '{n} 個計時', named: '{t} 計時', paused: '已暫停', upAt: '{t} 到時', timeUp: '時間到', ago: '{t}前', andMore: '還有 {n} 個', oneMore: '還有一個也到了', more: '還有 {n} 個也到了',
+    timer: '計時', timers: '{n} 個計時', named: '{t} 計時', paused: '已暫停', upAt: '{t} 到時', timeUp: '時間到', isUp: '時間到：{n}', ago: '{t}前', andMore: '還有 {n} 個', oneMore: '還有一個也到了', more: '還有 {n} 個也到了',
     timerKeys: '輕點：暫停   上下滑：加減1分鐘   點兩下：關閉', pausedKeys: '輕點：繼續   上下滑：加減1分鐘   點兩下：刪除', ringKeys: '輕點：停止   上滑：加1分鐘',
     manyKeys: '輕點：暫停   上滑：加1分鐘   下滑：全部{n}個   點兩下：關閉', manyPaused: '輕點：繼續   上滑：加1分鐘   下滑：全部{n}個   點兩下：刪除', atMany: '上滑：加1分鐘   下滑：全部{n}個   點兩下：關閉', atOne: '上滑：加1分鐘   點兩下：關閉',
     listKeys: '輕點：打開   滑動：移動   點兩下：關閉', stepsKeys: '輕點：打開   滑動：移動   點兩下：返回', backKeys: '輕點：回到步驟   上滑：加1分鐘   下滑：暫停', backPaused: '輕點：回到步驟   上滑：加1分鐘   下滑：繼續', backMany: '輕點：回到步驟   上滑：加1分鐘   下滑：全部{n}個', backHere: '輕點：返回',
@@ -162,15 +162,15 @@ export default {
       }
     }
     /** The timers a request means: by name, by length, or all of them. */
-    function meant({ name, length, order }) {
-      if (order) return timers.slice(order - 1, order);
-      if (length) return timers.filter((t) => t.seconds === length);
+    function meant({ name, length, order }, among = timers) {
+      if (order) return among.slice(order - 1, order);
+      if (length) return among.filter((t) => t.seconds === length);
       const plain = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(), wanted = plain(name ?? '');
-      if (!wanted) return timers;
-      const exact = timers.filter((t) => plain(t.label) === wanted);
+      if (!wanted) return among;
+      const exact = among.filter((t) => plain(t.label) === wanted);
       if (exact.length) return exact;
       // "egg" and "eggs", "pasta" and "the pasta water"
-      const near = timers.filter((t) => t.label && (plain(t.label).includes(wanted.replace(/s$/, '')) || wanted.includes(plain(t.label).replace(/s$/, ''))));
+      const near = among.filter((t) => t.label && (plain(t.label).includes(wanted.replace(/s$/, '')) || wanted.includes(plain(t.label).replace(/s$/, ''))));
       return near;
     }
 
@@ -200,6 +200,8 @@ export default {
         }
         if (tool.do === 'undo') return undo();
         if (tool.do === 'other') return other();
+        // "stop" said over the one that rang, which holding to talk has taken off the display: not for another that runs
+        if (late && tool.do === 'stop' && !tool.all && meant(tool, [late]).length) return tell(fill(t.timerOff, { n: nameOf(late) }));
         if (late && ['add', 'restart', 'set'].includes(tool.do)) {         // "two more minutes" to the one that has just rung
           timers.push(late);
           if (!meant(tool).includes(late)) remove(late);
@@ -224,6 +226,8 @@ export default {
       didLast: () => (ringing() ? { kind: 'timer', did: 'rang', label: ringing().label, at: now() } : lastDone() ? { kind: 'timer', did: done.did, label: done.label, at: done.at } : null),
       empty: () => !timers.length,
       ringing: () => Boolean(ringing()),
+      /** Up, and not on the display yet: a line for a tool that keeps the display clear. A time of day is said as that. */
+      due: () => sorted().filter((t) => !t.pausedAt && !t.rang && left(t) <= 0).map((t) => ({ id: `timer ${t.id} ${t.end}`, text: t.at ? `${timeText(t.end)} ${nameOf(t)}` : fill(w().isUp, { n: nameOf(t) }) })),
       /** For another tool: a timer that starts behind it; detail is said when it is up. Answers its number,
        *  0 when there are too many. */
       start(seconds, label, language, detail, at = 0, hour = 0) { lang = language ?? lang; return timers.length < MOST ? start(seconds, label, detail, at && onThisClock(at, hour)).id : 0; },

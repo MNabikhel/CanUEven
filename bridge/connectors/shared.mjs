@@ -13,6 +13,7 @@ const failures = (r, done) => (r.data?.failureCount > 0 || r.data?.failures?.len
 const SHARED = {
   todoist: [
     { name: 'todos', via: 'find-tasks', fits: (t) => has(t, 'filter', 'limit'), send: () => ({ filter: 'all', limit: 100 }),
+      pages: 'tasks',
       back(r) {
         if (!Array.isArray(r.data?.tasks)) return { failed: true, text: 'Its list came in a form that is not known here.' };
         const todos = r.data.tasks.filter((t) => t && !t.checked).map((t) => ({ id: String(t.id), text: String(t.content ?? ''), due: String(t.dueDate ?? '').slice(0, 10), done: false }));
@@ -45,7 +46,17 @@ export function withShared(service, driver) {
     async call(name, args, o) {
       const s = shared.find((x) => x.name === name);
       if (!s || !(await tools(o)).some((t) => t.name === name && t.via)) return driver.call(name, args, o);
-      const r = await driver.call(s.via, s.send(args), o);
+      let r = await driver.call(s.via, s.send(args), o);
+      // a long list comes in pieces: the rest is fetched, up to ten of them
+      if (s.pages && Array.isArray(r?.data?.[s.pages]) && (await tools(o)).some((t) => t.name === s.via && has(t, 'cursor'))) {
+        let all = r.data[s.pages], next = r.data.nextCursor;
+        for (let i = 1; i < 10 && typeof next === 'string' && next && !r.failed; i++) {
+          r = await driver.call(s.via, { ...s.send(args), cursor: next }, o);
+          if (r?.failed || !Array.isArray(r?.data?.[s.pages])) return r?.failed ? r : s.back(r);
+          all = all.concat(r.data[s.pages]); next = r.data.nextCursor;
+        }
+        r = { ...r, data: { ...r.data, [s.pages]: all, hasMore: Boolean(next) } };
+      }
       return r?.failed ? r : s.back(r);
     },
   };
