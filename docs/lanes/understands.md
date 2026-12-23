@@ -4,7 +4,7 @@ Branch `claude/lane-understands`. State at 01:55 UTC on 23 December: the full `n
 13 skipped) and `node test/real-day.mjs` pass with the development branch of 00:55 merged in. A second reader
 reviewed it and tried the yes-or-no screen in a browser, before the last changes to when the model is asked.
 **All 426 sentences with the form were never measured** (two hours a run); half were.
-Whether it joins is the main chat's decision. The full `npm test` has not been re-run since the last changes.
+Whether it joins is the main chat's decision. Full `npm test` on the last code: 2987 passed, 0 failed (13 skipped).
 
 ## What a person can do now
 
