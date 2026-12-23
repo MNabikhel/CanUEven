@@ -242,3 +242,17 @@ test('a model\'s own marks and broken JSON are not a translation', () => {
   for (const junk of ['<|im_start|>assistant', '{"error": "context overflow", "code": 3', '}}}]] <|im_end|> ###']) assert.equal(looksRight(junk, 'Where is the station at 5?', 'en', 'es'), false, junk);
   assert.equal(looksRight('¿Dónde está la estación a las 5?', 'Where is the station at 5?', 'en', 'es'), true);
 });
+
+test('a glasses app whose change or undo cannot be written stays as it was, code and name', () => {
+  const dir = temp(), store = makeGlassStore(dir), about = { name: 'Count', description: 'counts' };
+  const code = (n) => `export default { start() { return ${n}; }, screen() { return ['${n}']; } };\n`;
+  const id = store.save('', about, code(1));
+  store.save(id, { ...about, name: 'Count two' }, code(2));
+  fs.mkdirSync(path.join(dir, id, `about.json.${process.pid}.new`));       // stands in for a file another program holds
+  for (const change of [() => store.undo(id), () => store.save(id, { ...about, name: 'Count three' }, code(3))]) {
+    assert.throws(change);
+    assert.match(store.code(id), /return 2/);
+    assert.equal(store.get(id).name, 'Count two');
+  }
+  fs.rmSync(dir, { recursive: true, force: true });
+});
