@@ -151,3 +151,40 @@ test('times within today are still timers', async () => {
   const r = await say('remind me at 5 pm to call home');
   assert.equal(r.tool.kind, 'timer'); assert.equal(fs.existsSync(file), false);
 });
+
+test('two reminders for another day in one sentence: neither is set, and the second is named', async () => {
+  for (const [said, part] of [['remind me on Friday at two to call Sam and on Monday at three to pay rent', 'on Monday at three to pay rent'],
+    ['remind me tomorrow at two to call Sam and at four to lock up', 'at four to lock up'], ['remind me at two to call Sam and tomorrow at four to lock up', 'tomorrow at four to lock up'],
+    ['周五两点提醒我给小王打电话，三点提醒我交房租', '三点提醒我交房租']]) {
+    const r = await say(said);
+    assert.equal(r.tool, undefined, said);
+    assert.ok(r.reply.includes(part) && /^(?:Nothing set|一个也没设)/.test(r.reply), `${said}: ${r.reply}`);
+  }
+  for (const one of ['remind me on Friday to buy bread and milk', 'remind me on Friday, at two, to call Sam', 'remind me tomorrow, at two to call Sam']) assert.equal((await say(one)).tool?.kind, 'reminders', one);
+});
+
+test('"no, make that ten" after a reminder for another day is about that reminder, and no timer is touched', async () => {
+  fs.rmSync(file, { force: true });
+  const p = page();
+  const reminder = async (said) => { const r = await say(said); assert.equal(r.tool?.kind, 'reminders', `${said}: ${r.reply}`); return r; };
+  const only = async (said, pattern) => { const r = await say(said); assert.equal(r.tool, undefined, `${said}: ${r.reply}`); assert.match(r.reply, pattern, said); };
+  await say('set a pasta timer for nine minutes');
+  await reminder('remind me on Friday at nine to call Sam');
+  assert.match((await reminder('no wait, make that ten')).tool.text, /10:00\nCall Sam$/);
+  await only('cancel that', /^Not set\./);
+  await set(p, 'remind me on Friday at nine to call Sam');
+  const moved = await reminder('move it to four');
+  assert.match(moved.tool.text, /16:00\nCall Sam\nInstead of: .*9:00$/);
+  p.tools.take(moved.tool); await p.tap();
+  assert.deepEqual(items().map((i) => new Date(i.at).getUTCHours()), [16], 'the one before is gone');
+  await reminder('make that twelve');
+  await only('actually half past', /^Nothing was changed\./);
+  await only('cancel that', /reminder from before stays/);
+  assert.equal(items().length, 1);
+  await set(p, 'remind me on Friday at nine to water the plants');
+  const gone = await reminder('cancel that');
+  assert.equal(gone.tool.do, 'cancel'); assert.match(gone.tool.text, /Water the plants/);
+  await only('cancel that', /./);
+  assert.equal(items().length, 2, 'nothing without a tap');
+  fs.rmSync(file, { force: true });
+});

@@ -14,6 +14,7 @@
 //   apps      the apps there are: [{ id, name, zh: { name } }]
 // It answers null (not mine), or
 //   { say }            the wish in words that a feature knows: "Set a timer for 20 minutes"
+//   { reply }          only words: nothing is done
 //   { tool, reply }    something for a tool on the glasses
 //   { leave, reply }   nothing is wanted, or no more: the display goes back to the first screen, with this short line
 //   sure: true         nobody else can mean something with this sentence: it is asked before the other features
@@ -54,7 +55,7 @@ const others = (ctx) => ctx.features.filter((f) => !f.talks && f.name !== 'build
 /** Who does it: { feature, asked, ctx }, or null when no feature knows the plain words either. */
 async function doer(got, ctx) {
   if (got.leave) return { ...got, do: 'leave', reply: `${got.reply}${ctx.maker?.jobs?.().some((j) => j.state === 'building') ? STILL[ctx.zh ? 'zh' : 'en'] : ''}` };
-  if (got.tool) return { ...got };
+  if (got.tool || got.say === undefined) return { ...got };                  // nothing to ask a feature: a tool, or only words
   const plain = { ...ctx, text: got.say, typed: true };                   // typed: nothing in it can be misheard any more
   for (const feature of others(ctx)) { const asked = await feature.match?.(got.say, plain); if (asked && !(feature.name === 'steps' && asked.do === 'ask')) return { feature, asked, ctx: plain, ...(got.redo ? { redo: got.say } : {}) }; }      // "ask" about the step: no rule knew it
   return null;

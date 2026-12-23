@@ -32,7 +32,7 @@ const first = (list, s) => list.find(([, is]) => is.test(s))?.[0];
 const SW = '(?:(?:the|a|my|this) )?(?:stop ?watch)';
 // said at any time
 const WATCH_EN = [
-  ['new', new RegExp(`^(?:(?:start|begin) (?:a )?new stop ?watch|restart ${SW})$`)],
+  ['new', new RegExp(`^(?:(?:(?:start|begin) )?(?:a )?new stop ?watch|restart ${SW})$`)],
   ['start', new RegExp(`^(?:(?:start|begin|run|set|open)(?: me)?(?: up)? ${SW}|stop ?watch|start timing(?: (?:me|this|it))?)$`)],
   ['stop', new RegExp(`^(?:(?:stop|pause|end|halt) ${SW}|stop timing(?: (?:me|this|it))?)$`)],
   ['resume', new RegExp(`^(?:(?:resume|continue|unpause|restart timing on) ${SW}|start ${SW} again)$`)],
@@ -46,7 +46,7 @@ const WATCH_HERE_EN = [
   ['show', /^(?:how long (?:was|is) (?:that|it)|how long did (?:that|it) take|how long has (?:that|it) been|how long(?: so far)?|what(?:'s| is) the time on it)$/],
 ];
 const WATCH_ZH = [
-  ['new', /^(?:重新开始秒表|(?:开始|开|启动)(?:一?个)?新(?:的)?秒表)$/u],
+  ['new', /^(?:重新开始秒表|(?:(?:开始|开|启动)(?:一?个)?)?新(?:的)?秒表)$/u],
   ['start', /^(?:(?:开始|开启|启动|打开|开|按)(?:一?个|一下)?秒表(?:计时)?|秒表(?:开始)?|开始计时|开始计秒)$/u],
   ['stop', /^(?:(?:停止|暂停|停掉|停下|结束)(?:这个)?秒表|秒表(?:停止|暂停|停下|停)|停止计时|停止计秒)$/u],
   ['resume', /^(?:继续秒表|秒表继续|继续计秒)$/u],

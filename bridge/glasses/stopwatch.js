@@ -42,7 +42,7 @@ export default {
     const lastLap = () => (it.laps.length ? fill(w().lap, { n: it.laps.length, t: exact(lapAt(it.laps.length - 1)) }) : '');
     const fresh = () => !running() && !it.held;
     const DO = {
-      start() { if (!running()) { it = zero(); go(); } },     // one that runs is shown: it is not thrown away by saying it twice
+      start() { if (!it || fresh()) { it = zero(); go(); } },     // one with a time, running or stopped, is shown: "new" and "reset" start over
       new() { it = zero(); go(); },
       resume() { it ??= zero(); if (!running()) go(); },
       stop() { if (running()) stop(); },

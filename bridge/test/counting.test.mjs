@@ -89,3 +89,11 @@ test('a word that would also change an answer is left to the stopwatch only whil
     assert.equal(countingTakes(text, { about: null, has: [], last: { answered: true } }), false, text);
   }
 });
+
+test('"start a stopwatch" does not wipe a time that stands: "new stopwatch" or "reset" starts over', async () => {
+  const p = page();
+  p.tools.take(watch('start')); p.pass(95000); p.tools.up();
+  p.tools.take(watch('start')); assert.match(p.last(), /Stopped[\s\S]*1:35/);
+  p.tools.take(watch('new')); assert.match(p.last(), /Running/); assert.doesNotMatch(p.last(), /1:35/);
+  assert.equal(await does('new stopwatch'), 'stopwatch new');
+});

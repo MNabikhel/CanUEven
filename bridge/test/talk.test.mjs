@@ -323,3 +323,23 @@ test('several reminders or timers in one sentence: all set and listed, or none a
     assert.equal(done.tool.timers.length, n, text);
   }
 });
+
+test('a time taken back inside one sentence: one reminder at the time that is meant, or nothing', () => {
+  const none = { about: null, has: [], apps: [], last: null };
+  for (const [said, want] of [['remind me at three to call home, no, at four', 'remind me at four to call home'], ['remind me at three to call home, I mean four', 'remind me at four to call home'],
+    ['remind me in ten minutes to stretch, no, twenty', 'remind me in twenty minutes to stretch'], ['remind me on Friday at nine, no, ten to call Sam', 'remind me on Friday at ten to call Sam'],
+    ['remind me on Friday at nine to call Sam, no, make it Saturday', 'remind me on Friday at nine to call Sam'.replace('Friday', 'Saturday')],
+    ['三点提醒我开会，不对，四点', '四点提醒我开会'], ['提醒我三点开会，不是，四点', '提醒我四点开会'], ['三点，不对，四点提醒我开会', '四点提醒我开会']]) assert.equal(meaning(said, none)?.say, want, said);
+  for (const said of ['remind me at five to buy eggs, actually twelve', '提醒我三点去，不是四点']) {
+    const got = meaning(said, none);
+    assert.equal(got.say ?? got.tool, undefined, said); assert.match(got.reply, /^(?:Nothing set|一个也没设)/, said);
+  }
+  for (const said of ['remind me at five to call Jo, sorry, Joe', 'remind me at three to buy milk, no sugar']) assert.equal(meaning(said, none), null, said);
+});
+
+test('"move it to five" after several reminders in one sentence asks which one', () => {
+  const there = { about: null, has: ['timer'], apps: [], last: { text: 'remind me at two to call Sam and at four to lock up', timers: [{ seconds: 900, label: 'call Sam' }, { seconds: 1800, label: 'lock up' }] } };
+  const got = meaning('move it to five', there);
+  assert.equal(got.say ?? got.tool, undefined);
+  assert.match(got.reply, /^Which one\? Nothing was changed\. You set: call Sam, lock up\./);
+});
