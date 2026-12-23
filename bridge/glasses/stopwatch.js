@@ -9,17 +9,17 @@ const WORDS = {
   en: {
     title: 'Stopwatch', stopped: 'Stopped', running: 'Running', ready: 'Ready', lap: 'Lap {n}: {t}', since: 'since {t}',
     runKeys: 'Tap: lap   Swipe: stop   Double tap: close', stopKeys: 'Tap: go on   Down: reset   Double tap: close', zeroKeys: 'Tap: start   Double tap: close',
-    none: 'No stopwatch is running.\nSay "start a stopwatch".', noteRun: 'Stopwatch running', noteStop: 'Stopwatch stopped at {t}',
+    none: 'No stopwatch is running.\nSay "start a stopwatch".', noteRun: 'Stopwatch running', takenBack: 'Taken back.', noteStop: 'Stopwatch stopped at {t}',
   },
   zh: {
     title: '秒表', stopped: '已停止', running: '计时中', ready: '准备好了', lap: '第 {n} 圈：{t}', since: '{t} 开始',
     runKeys: '轻点：记圈   滑动：停止   点两下：关闭', stopKeys: '轻点：继续   下滑：清零   点两下：关闭', zeroKeys: '轻点：开始   点两下：关闭',
-    none: '现在没有秒表在走。\n可以说“开始秒表”。', noteRun: '秒表计时中', noteStop: '秒表停在 {t}',
+    none: '现在没有秒表在走。\n可以说“开始秒表”。', noteRun: '秒表计时中', takenBack: '撤销了。', noteStop: '秒表停在 {t}',
   },
   'zh-Hant': {
     title: '秒錶', stopped: '已停止', running: '計時中', ready: '準備好了', lap: '第 {n} 圈：{t}', since: '{t} 開始',
     runKeys: '輕點：記圈   滑動：停止   點兩下：關閉', stopKeys: '輕點：繼續   下滑：清零   點兩下：關閉', zeroKeys: '輕點：開始   點兩下：關閉',
-    none: '現在沒有秒錶在走。\n可以說「開始秒錶」。', noteRun: '秒錶計時中', noteStop: '秒錶停在 {t}',
+    none: '現在沒有秒錶在走。\n可以說「開始秒錶」。', noteRun: '秒錶計時中', takenBack: '撤銷了。', noteStop: '秒錶停在 {t}',
   },
 };
 const fill = (s, values) => s.replace(/\{(\w)\}/g, (all, name) => values[name] ?? all);
@@ -49,6 +49,7 @@ export default {
       lap() { if (running()) lap(); },
       reset() { it = zero(); },
       show() {},
+      undo() { it = before = null; },     // "never mind" right after it was started (features/takeback.mjs)
     };
     const state = () => (running() ? w().running : fresh() ? w().ready : w().stopped);
     const keysNow = () => (running() ? w().runKeys : fresh() ? w().zeroKeys : w().stopKeys);
@@ -59,6 +60,7 @@ export default {
         if (!Object.hasOwn(DO, tool.do)) return false;
         if (!it && !['start', 'new', 'resume'].includes(tool.do)) return tell(w().none);
         DO[tool.do]();
+        if (tool.do === 'undo') return tell(w().takenBack);
         return open();
       },
       screen() {

@@ -89,6 +89,15 @@ function sweep() {
   if (offers.size || undo.size || last) { sweeping = setTimeout(sweep, WAITS_MS / 10); sweeping.unref?.(); }
 }
 const until = () => Date.now() + WAITS_MS;
+/** For "never mind" (takeback.mjs): was that note kept by now, after its tap? */
+export const noteKept = (ctx, id) => { try { return readKept(ctx.folder).items.some((i) => i.id === id); } catch { return false; } };
+/** The note just offered is not wanted: 'gone', or 'kept' when the tap came first. */
+export function withdrawNote(ctx, id) {
+  if (noteKept(ctx, id)) return 'kept';
+  offers.delete(id);
+  if (fixable?.id === id) fixable = null;
+  return 'gone';
+}
 const meant = (id) => { last = id ? { id, until: until() } : null; sweep(); };
 function offer(o) {
   const id = crypto.randomBytes(8).toString('hex');
