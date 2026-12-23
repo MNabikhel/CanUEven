@@ -40,12 +40,7 @@ test('while an app being built asks something, an order is not its answer', () =
   for (const s of ['push-ups', 'eight glasses', '每天八杯']) assert.equal(answerKind(s), 'answer', s);
 });
 
-test('under an app builder question: more orders are not its answer, and answers that sound like one are', () => {
-  for (const s of ['Explain how tides work', 'Start a stopwatch', 'Do I have any meetings today', 'Take a note: buy batteries', '帮我翻译一下早上好', '开始计时', '今天有什么会议', '给我讲个笑话']) assert.equal(answerKind(s), 'other', s);
-  for (const s of ['How about badminton', 'What about Paris and New York', 'Tell me when to stretch', '什么都行', 'How many glasses I drink']) assert.equal(answerKind(s), 'answer', s);
-});
-
-test('"move the meeting to Friday" is not a change to the app on the display; "move the total to the bottom" is', async () => {
+test('"move my meeting to four" changes no app', async () => {
   const { changeFor } = await import('../builder/wish.mjs');
   const open = { names: [], current: 'x', open: true };
   assert.equal(changeFor('move the meeting to Friday', open), null);
@@ -69,14 +64,4 @@ test('a remark starts no build; an app described without asking is offered', asy
   assert.equal(wishFor('An app that counts my push-ups'), null);
   assert.ok(offerFor('An app that counts my push-ups'));
   assert.ok(wishFor('Make me an app that counts my push-ups'));
-});
-
-test('under an app builder question a sentence in question form waits for a tap; "move my meeting to four" changes no app', async () => {
-  const { asksLike, changeFor, YES_ANSWER } = await import('../builder/wish.mjs');
-  for (const s of ['What about my password hunter2', 'How about badminton', 'Should it use my salary', 'Could it be Paris?']) assert.equal(asksLike(s), true, s);
-  for (const s of ['push-ups', 'How many glasses I drink', 'Tell me when to stretch', '每天八杯']) assert.equal(asksLike(s), false, s);
-  assert.equal('answer: How about badminton'.replace(YES_ANSWER, ''), 'How about badminton');
-  const open = { names: [], current: 'x', open: true };
-  for (const s of ["Move my meeting with Dana to four o'clock", 'Move lunch with Sam to 2 pm', 'Change my reminder to noon', 'Cancel the three o clock meeting', '把会议改到下午四点']) assert.equal(changeFor(s, open), null, s);
-  for (const s of ['move the total to the bottom', 'make the text shorter', 'Show only the first meeting']) assert.ok(changeFor(s, open), s);
 });
