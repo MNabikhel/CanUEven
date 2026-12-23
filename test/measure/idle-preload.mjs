@@ -1,4 +1,4 @@
-// Preload for idle.mjs (node --import): counts what the bridge does, and answers with the counts on SAMPLE_PORT.
+// Preload for idle-steady.mjs (node --import): counts what the bridge does, and answers with the counts on SAMPLE_PORT.
 // Unfinished measuring tool of lane "steady". Counts: callbacks of the program's own timers, calls of node:fs,
 // requests it sends, programs it starts, processor time, memory, and what the system says about disk and switches.
 import fs from 'node:fs';

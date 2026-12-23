@@ -2,7 +2,7 @@
 //
 // A drawn screen is a page of its own: the ordinary text over the whole display, empty and behind,
 // which goes on taking the taps and swipes, with texts and images in front of it. Pages are changed as a whole; within one, only the texts and
-// the pieces of a picture that differ are sent, one at a time.
+// the pieces of a picture that differ are sent, one at a time: what is not seen is left out, and the large words go first.
 import { gray4 } from './raster.js';
 
 const MOST_W = 288, MOST_H = 144, MOST_IMAGES = 4;
@@ -15,6 +15,10 @@ export function pieces({ x, y, w, h }) {
   }
   return out;
 }
+
+/** A text that lies wholly behind a picture is not seen: black hides it too. */
+const covers = (p, t) => t.x >= p.x && t.y >= p.y && t.x + t.w <= p.x + p.w && t.y + t.h <= p.y + p.h;
+const touches = (p, t) => t.x < p.x + p.w && p.x < t.x + t.w && t.y < p.y + p.h && p.y < t.y + t.h;
 
 /** bridge(): Even's bridge. page(): the ordinary page, empty.
  *  The page of the app calls these one at a time, in the same queue as its ordinary text (draw in app.html). */
@@ -54,23 +58,31 @@ export function makePictures({ bridge, page, longestMs = 6000, restMs = 60000 })
       layout = now; shown = texts.map((t) => t.text); sent = [];
     }
     said = String(screen.words);
-    for (const [i, t] of texts.entries()) {
-      if (t.text === shown[i] || t.under) continue;
+    const drawn = [];
+    /** One piece of a picture. False: the glasses did not take it. */
+    const send = async (p, i) => {
+      const { key, draw: make } = screen.pictures[p.n];
+      if (sent[i]?.key === key) return true;
+      const bytes = gray4(drawn[p.n] ??= make(), p.fromX, p.fromY, p.w, p.h);
+      // on a new page a picture is empty: a black piece changes nothing there, unless it has a text to hide
+      const differs = sent[i] ? bytes.some((b, n) => b !== sent[i].bytes[n]) : bytes.some(Boolean) || texts.some((t) => touches(p, t));
+      const { containerID, containerName } = p;
+      if (differs && await within(bridge().updateImageRawData({ containerID, containerName, imageData: bytes })) !== 'success') return false;
+      sent[i] = { key, bytes };
+      return true;
+    };
+    // The same words large in a picture over a text: the picture goes first, and the text behind it, which nobody sees, not at all.
+    const over = (t) => screen.pictures.findIndex((p, n) => covers(p, t) && images.every((piece, i) => piece.n !== n || sent[i]));
+    const changed = texts.map((t, i) => ({ t, i, over: over(t) })).filter(({ t, i }) => t.text !== shown[i] && !t.under);
+    for (const [i, p] of images.entries()) if (!stale() && changed.some((c) => c.over === p.n) && !await send(p, i)) return false;
+    // the texts are sent also when something newer waits: one of them can say that the microphone is on
+    for (const { t, i } of changed.filter((c) => c.over < 0)) {
       if (!await within(bridge().textContainerUpgrade({ containerID: t.containerID, containerName: t.containerName, content: t.text || ' ' }))) return false;
       shown[i] = t.text;
     }
-    const drawn = [];
     for (const [i, p] of images.entries()) {
       if (stale()) return true;            // what is newer draws the rest
-      const { key, draw: make } = screen.pictures[p.n];
-      if (sent[i]?.key === key) continue;
-      const bytes = gray4(drawn[p.n] ??= make(), p.fromX, p.fromY, p.w, p.h);
-      if (!sent[i] || bytes.some((b, n) => b !== sent[i].bytes[n])) {
-        const { containerID, containerName } = p;
-        const got = await within(bridge().updateImageRawData({ containerID, containerName, imageData: bytes }));
-        if (got !== 'success') return false;
-      }
-      sent[i] = { key, bytes };
+      if (!await send(p, i)) return false;
     }
     return true;
   }

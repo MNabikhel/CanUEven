@@ -317,6 +317,7 @@ function callAsk(route, init, onEvent, timeoutMs = 330000) {
         try { part = await reader.read(); } catch { throw new Error(LOST); }
         if (part.done) break;
         take(decoder.decode(part.value, { stream: true }));
+        if (done) break;
       }
     } else take(await r.text());                 // no live reading here: everything arrives at the end
     take('\n');
@@ -389,19 +390,21 @@ const phoneLang = /^zh/i.test(navigator.language ?? '') ? (/hant|tw|hk|mo/i.test
 const FIRST = { main: `CanUEven\n${voiceWords(phoneLang).starting}` };
 // what the glasses hold now
 let onLens = null, signOn = '';           // signOn: the sign the glasses have taken, whole
-const nowOnLens = ({ top = '', main = '', tip = '', bottom = '' }, full = false) => { tiles.blank(); sign.blank(); signOn = ''; pictures.gone(); onLens = { full, menu: menuNow().key, top, main, tip, bottom, scrolls: full === true && linesOf(main).length > FULL_LINES }; };
+const nowOnLens = ({ top = '', main = '', tip = '', bottom = '' }, full = false) => { tiles.blank(); sign.blank(); signOn = ''; pictures.gone(); onLens = { full, menu: menuNow().key, tool: Boolean(tools.open), top, main, tip, bottom, scrolls: full === true && linesOf(main).length > FULL_LINES }; };
 const pictures = makePictures({ bridge: () => bridge, page: () => pageOf({}, true) });    // drawn screens
 let drawing = Promise.resolve(), newestDraw = 0;           // one change to the display at a time, in order
 /** Puts a screen on the glasses. same: draw the text again even if it is already there.
  *  limit: how many ms the glasses may take to say that they took it. One that never answers
  *  must not hold up what comes after it. drawn: the same screen with pictures (glasses/draw.js);
  *  where the glasses do not take those, its words are shown instead. */
-function draw(screen, { full = false, same = true, limit = 10000, picture = null, drawn = null, voice = null } = {}) {
+function draw(screen, { full = false, same = true, limit = 10000, picture = null, drawn = null, voice = null, keep = false } = {}) {
   const mine = ++newestDraw, stale = () => mine !== newestDraw;
   // No answer in time is not a no: the change may still arrive, and then nobody knows what stands there. The page is forgotten.
   const LATE = Symbol(), taken = async (p) => { const got = await Promise.race([p.catch(() => false), sleep(limit).then(() => LATE)]); if (got === LATE) onLens = null; return got !== LATE && got; };
   if (Date.now() < noPicturesUntil) picture = voice = null;
   if (!picture) waitsForText++;
+  // a question on its way (keep) leaves the menu that is there: a new one takes a new page, and another just before the answer
+  const sameMenu = (kept) => onLens.menu === menuNow().key || (kept && !onLens.tool);
   const run = async () => {
     if (voice) {                           // the texts first: they say that the microphone is on; the sign follows
       waitsForText--;
@@ -409,7 +412,7 @@ function draw(screen, { full = false, same = true, limit = 10000, picture = null
       const change = async (name, text) => { const done = await taken(bridge.textContainerUpgrade({ ...LINES[name], content: fit(text) || ' ' })); if (done && onLens) onLens[name] = text; return done; };
       // hear: the word that the microphone is on. It stands below until the glasses have the sign that says so
       const below = hear && signOn !== key ? `${hear}   ${bottom}` : bottom;
-      let ok = onLens?.full === 'voice' && onLens.menu === menuNow().key;
+      let ok = onLens?.full === 'voice' && sameMenu(busy);
       if (!ok) { ok = await taken(bridge.rebuildPageContainer(pageWithSign(main, tip, below))); if (ok) nowOnLens({ main, tip, bottom: below }, 'voice'); }
       else for (const [name, text] of [['main', main], ['tip', tip], ['bottom', below]]) if (ok && onLens[name] !== text) ok = await change(name, text);
       if (!ok) return false;
@@ -438,7 +441,7 @@ function draw(screen, { full = false, same = true, limit = 10000, picture = null
     if (!full && linesOf(main).length > ROOM_LINES) full = true;
     const two = full ? parted(main) : null;                                 // a tool: its line with the touches is the dim one below
     if (two && linesOf(two.body).length < FULL_LINES) { full = 'tool'; top = ''; main = two.body; bottom = two.foot; }
-    if (!onLens || onLens.full !== full || onLens.menu !== menuNow().key || onLens.scrolls !== (full === true && linesOf(main).length > FULL_LINES)) {
+    if (!onLens || onLens.full !== full || !sameMenu(keep) || onLens.scrolls !== (full === true && linesOf(main).length > FULL_LINES)) {
       pictures.gone();
       const ok = await taken(bridge.rebuildPageContainer(pageOf({ top, main, tip, bottom }, full)));
       if (ok) { nowOnLens({ top, main, tip, bottom }, full); return ok; }
@@ -569,22 +572,27 @@ function showCard(options) {
   const screen = cardScreen(card, { back: !tools.open && tools.waiting, wait: waited() }), word = voiceWords(card.lang).thinking;
   // before the first word there is the question to read, or the model's own thinking
   const voice = card.writing && !cardPages(card).length && paints() ? { shapes: thinkShapes(word, beat()), main: card.thinking ? fewLines(card.thinking, { end: true }) : fewLines(card.q), bottom: screen.bottom } : null;
-  return put(text, screen, { limit: DRAW_MS, stays: !card.writing, voice, ...options });
+  return put(cardText(card), screen, { limit: DRAW_MS, stays: !card.writing, keep: card.writing && !cardPages(card).length, voice, ...options });
 }
 
 // An answer that changes while the model works. Only its newest state is drawn, never two
 // display updates at once, and with a pause between them so the glasses keep up.
-const LIVE_GAP_MS = 500;
-let liveNew = null, liveLoop = null;
-function cardChanged(draw = () => { thinkNow = null; return showCard({ same: false }); }) {
+const LIVE_GAP_MS = 500, HEARD_MS = 30;    // HEARD_MS: a tool that is known at once comes right behind the words that were heard
+let liveNew = null, liveLoop = null, hurry = false, endGap = () => {};
+const gap = (ms) => new Promise((r) => { endGap = r; setTimeout(r, ms); });
+/** The first words of an answer, or its end: they wait neither for the pause after "Thinking" nor for its sign. */
+const overtake = () => { newestDraw++; hurry = true; endGap(); };
+/** wait: what is behind it may be there in a moment, and then this is not drawn at all. */
+function cardChanged(draw = () => { thinkNow = null; return showCard({ same: false }); }, wait = 0) {
   if (closed) return;                      // the simulator's "closed" screen stays until a tap opens the app again
   liveNew = draw;
   liveLoop ??= (async () => {
-    while (liveNew) { const now = liveNew; liveNew = null; if (!closed) await now(); await sleep(LIVE_GAP_MS); }
+    if (wait) await gap(wait);
+    while (liveNew) { const now = liveNew; liveNew = null; hurry = false; if (!closed) await now(); if (!hurry) await gap(LIVE_GAP_MS); }
     liveLoop = null;
   })();
 }
-async function endLive() { liveNew = null; await drawing; }
+async function endLive() { liveNew = null; overtake(); await drawing; }
 
 // The newest part of the thinking that fits on the display under the "Thinking..." line.
 // A Chinese, Japanese or Korean character takes the room of two Latin letters.
@@ -823,10 +831,11 @@ async function ask(route, init, { question = '', again = '', whole = null } = {}
         known();
         // the thinking is wiped as soon as the answer starts
         if (!card.fresh && card.parts.length) card.at = cardPages(card).length;
+        if (!card.fresh) overtake();
         card.thinking = ''; card.note = ''; card.fresh = ev.answer;
       } else return;
       if (next && card !== before) card.note = menuLabel(card.lang, next);
-      cardChanged();
+      cardChanged(undefined, ev.heard ? HEARD_MS : 0);
     };
     r = await callAsk(route, init, onEvent);
     if (r.resend) r = await callAsk(whole.route, { ...whole.init, headers: init.headers }, onEvent);
