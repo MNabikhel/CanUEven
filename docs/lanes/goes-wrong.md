@@ -60,3 +60,23 @@ Disconnect.
 No glasses, simulator (it needs a sound server this machine has not), phone, Windows or Mac, LM Studio, real cloud account, real service, real hotel
 or company network, real proxy or real power cut. The new Chinese sentences have not been read by a
 native speaker.
+
+## The last three lanes joined here (2026-12-23, after 01:00 UTC)
+
+lane-joined-apps (7338c20), lane-desk (35a1727) and lane-stepbystep (4840ff1) are merged into this branch.
+
+Choices made where two lanes met:
+
+- "Can I call Tokyo now" is answered by the computer's own working-out of the hours, not by the Far Windows app. The app
+  still opens by its name. Written down in `bridge/test/hears-all.test.mjs`, in `TAKEN`.
+- A step out of a paper that has lines of its own is shown as words, not drawn.
+
+Found, not repaired:
+
+- `test/recipes-count-daily.test.mjs`, "a day goes by while the app is open", fails when it is run in the first hours after
+  midnight (UTC here): it lives through every ten minutes up to the next midnight, and that takes longer than a trial run
+  may. It does so on lane-joined-apps alone too. Nothing a person sees.
+- Behind a proxy, the messages about updates, the speech model and the cloud services still say to check the internet. The
+  main chat asked for "This network uses a proxy. CanUEven cannot use it for this yet." That is not done.
+- The second round of searching (20 more things that go wrong) was cut off by a restart of the container and found nothing
+  to report.
