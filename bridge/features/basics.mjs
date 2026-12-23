@@ -219,6 +219,9 @@ export function enough(kind, sofar, not = [], most = QUIZ_QUESTIONS + SPARE) {
   return readList(whole.join('\n')).length >= MOST_WRITTEN || whole.filter((l) => l.trim()).length > MOST_WRITTEN + 15;
 }
 
+// "cancel all timers" and nothing else: these words leave the reminders
+export const ALL_TIMERS = /^(?:(?:(?:can|could|would) you |please )*(?:stop|cancel|clear)(?: all)?(?: (?:of )?(?:my|the))? timers(?: please)?|(?:请|帮我)?(?:取消|停止|删掉|关掉)所有(?:的)?(?:计时器|计时))[.!?。！？]*$/i;
+
 /** What a change does to the list: "Added: butter. Taken off: milk." */
 export function changeText({ add, off, tick, untick, swap }, zh = false) {
   const say = (all, en, cn) => (all?.length ? [zh ? `${cn}：${all.map((x) => (x.to ? `${x.from}换成${x.to}` : x)).join('、')}。` : `${en}: ${all.map((x) => (x.to ? `${x.from} to ${x.to}` : x)).join(', ')}.`] : []);
@@ -296,13 +299,20 @@ export default {
     { group: 'time', en: 'Make a packing list for a weekend', zh: '做一个周末行李清单', command: true, about: { en: 'A list to tick off, line by line.', zh: '一份可以逐项打勾的清单。' } },
     { group: 'learn', en: 'Quiz me on the planets', zh: '考考我行星的知识', command: true, about: { en: 'Five questions. Answer with a tap.', zh: '五道题，轻点回答。' } },
   ],
-  async run(asked, ctx) {
+  async run(wanted, ctx) {
+    let asked = wanted;
     const off = toolOff(ctx, asked);
     if (off) return offSaid(ctx, off);
     const done = (tool) => ({ reply: toolText(tool, ctx.zh), tool });
     if (asked.do === 'unnamed') return { reply: ctx.zh ? '请说出要加什么，例如“把牛奶加到清单里”。' : 'Name what to add, for example "add milk to the list".' };
     const at = asked.kind === 'timer' && clockAnswer(asked, ctx);           // "remind me at three": the hour is looked up on the phone's clock
     if (at) return at;
+    // "stop all timers" leaves the reminders that run, and says so
+    const only = asked.kind === 'timer' && asked.do === 'stop' && asked.all && !asked.both && ALL_TIMERS.test(String(ctx.text ?? '').trim());
+    if (only) asked = { ...asked, only: true };
+    if (only && (ctx.about?.timers ?? ctx.timers ?? []).some((t) => t.at || t.remind)) {
+      return { reply: `${ctx.zh ? '提醒还在。要一起取消，请说“取消所有计时器和提醒”。' : 'Your reminders stay. To stop them too, say: stop all timers and reminders.'}\n${toolText(asked, ctx.zh)}`, tool: asked };
+    }
     if (asked.do !== 'make') return done(asked);
     // about the picture in use: it goes along, and what comes out says that it can be misread
     const write = async (p) => (asked.picture ? withPicture(ctx, (it) => ctx.write({ ...p, ...it })) : { raw: await ctx.write(p) });
