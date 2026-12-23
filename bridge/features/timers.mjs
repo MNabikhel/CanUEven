@@ -75,10 +75,13 @@ function cannot(text) {
   if ((zh ? ZH_BEFORE : BEFORE).test(s)) return { kind: 'timer', do: 'before' };
   return (zh ? ZH_BY_EVENT : BY_EVENT).test(s) ? { kind: 'timer', do: 'event' } : null;
 }
-// The built-in speech model often writes a clock time without its colon: "remind me at 238 pm". Only in a
-// reminder or alarm sentence, only where a time stands, and only digits that make one.
-const BARE_CLOCK = /(\bat|\b(?:alarm|reminder) (?:for|to)) (0?[1-9]|1\d|2[0-3]|00)([0-5]\d)(?=$|[.!?,]*$|,? (?:[ap]\.? ?m\b|to\b|about\b|that\b|and\b|today\b|tonight\b|tomorrow\b|on (?:mon|tues|wednes|thurs|fri|satur|sun)day\b|please\b))/gi;
-export const withColon = (text) => (/\b(?:remind|reminder|alarm|wake me)\b/i.test(String(text ?? '')) ? String(text).replace(BARE_CLOCK, '$1 $2:$3') : text);
+// The built-in speech model often writes a clock time without its colon: "remind me at 238 pm". Only where
+// the time of a reminder or alarm stands, or before am or pm: the thing to do is never rewritten.
+const DIGITS = String.raw`(0?[1-9]|1\d|2[0-3]|00)([0-5]\d)`;
+const TIME_PLACE = new RegExp(String.raw`(\b(?:remind me (?:(?:today|tonight|tomorrow|on (?:mon|tues|wednes|thurs|fri|satur|sun)day) )?at|(?:alarm|reminder) (?:at|for(?! (?:19|20)\d\d(?! ?[ap]\.? ?m\b)))|wake me (?:up )?at)) ` + DIGITS
+  + String.raw`(?=$|[.!?,]*$|,? (?:[ap]\.? ?m\b|to\b|about\b|that\b|and\b|today\b|tonight\b|tomorrow\b|on (?:mon|tues|wednes|thurs|fri|satur|sun)day\b|please\b))`, 'gi');
+const BEFORE_AM = new RegExp(String.raw`(\b(?:at|for)) ` + DIGITS + String.raw`(?=,? ?[ap]\.? ?m\b)`, 'gi');
+export const withColon = (text) => (/\b(?:remind|reminder|alarm|wake me)\b/i.test(String(text ?? '')) ? String(text).replace(TIME_PLACE, '$1 $2:$3').replace(BEFORE_AM, '$1 $2:$3') : text);
 
 export function timerRequest(text) {
   text = withColon(text);

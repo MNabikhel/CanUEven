@@ -145,3 +145,9 @@ test('a clock time the speech model wrote without its colon is read like the wri
   assert.equal(timerRequest('remind me at 3 to call 214').label, 'call 214');
   for (const s of ['remind me to call room 214', 'remind me in 2027 to renew', 'remind me to meet at 214 Baker Street', 'remind me to pay 450 to Sam', 'call me at 214']) assert.equal(timerRequest(s), null, s);
 });
+
+test('only the time of a reminder gets its colon: a number in the thing to do stays as said', async () => {
+  const { withColon } = await import('../features/timers.mjs');
+  for (const s of ['remind me in 10 minutes to set the oven at 200 and put the pie in', 'remind me in 5 minutes to read about the flood at 1953', 'remind me at 5 pm to knock at 212', 'remind me at 5 pm to drop the keys at 214', 'remind me to visit the flat at 221 tonight', 'set a reminder for 2027 to renew the passport', 'remind me to call Sam at 930']) assert.equal(withColon(s), s, s);
+  for (const [s, want] of [['remind me at 214 to call Priya', 'remind me at 2:14 to call Priya'], ['remind me on Friday at 1945 to lock the shed', 'remind me on Friday at 19:45 to lock the shed'], ['remind me to call Priya at 238 pm', 'remind me to call Priya at 2:38 pm'], ['set an alarm for 630', 'set an alarm for 6:30']]) assert.equal(withColon(s), want, s);
+});
