@@ -202,7 +202,8 @@ export async function featureFor(text, ctx, features = FEATURES) {
   // Chinese said in many ways (chinese.mjs): a wish it knows is asked for in plain words, else the sentence as it is
   const plain = !here.length && !ctx.maker?.answering?.() && await inPlainChinese(text, ctx);
   // "should I add milk and set a timer?" changes nothing: the model answers it. A wish chinese.mjs knows is one.
-  if (!plain && onlyAsks(text) && !ctx.maker?.answering?.()) {
+  // (the builder keeps a question about the app being shaped: "what could we add?")
+  if (!plain && onlyAsks(text) && !ctx.maker?.answering?.() && !here.some((f) => f.name === 'builder')) {
     features.find((f) => f.name === 'kept')?.passed?.();                  // "forget that" no longer means the note from before it
     // a question about one's own notes is one too, and is still not for a cloud service
     const held = features.includes(keptWords) ? keptWords.match(text, ctx) : null;
