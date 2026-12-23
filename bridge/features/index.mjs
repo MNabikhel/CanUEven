@@ -184,7 +184,7 @@ export async function featureFor(text, ctx, features = FEATURES) {
     features.find((f) => f.name === 'kept')?.passed?.();                  // "forget that" no longer means the note from before it
     return null;
   }
-  if (plain) { const got = await first(plain, { ...ctx, text: plain, typed: true }, here, features, may); if (got) return got; }
+  if (plain) { const got = await first(plain, { ...ctx, text: plain, typed: true, unplain: text }, here, features, may); if (got) return got; }
   const got = await first(text, ctx, here, features, may);
   if (got) return got;
   const off = await offPart(text, ctx);
