@@ -36,8 +36,8 @@ The stand-in model only repeats the sentence. What a real model would say is not
 
 ## Counting and writing
 
-The head is **941d1a52** on claude/lane-joined (folder for testing: the worktree the lead names). Not in it:
-accessibility, the assistant's newest work, Look Up's repair, memory. Write the commit beside each fault.
+The head is **0c02a36a** (from 04:07; before it 941d1a52) on claude/lane-joined (folder for testing: the worktree the lead names). Not in it:
+memory. Accessibility, the assistant's third head and Look Up are in 0c02a36a. Write the commit beside each fault.
 
 - **a lot**: a wrong thing done, something lost, a claim that something was done and was not, a wrong time, no way out.
 - **somewhat**: it works only the second way, too many touches, unreadable, nothing said when nothing happened.
