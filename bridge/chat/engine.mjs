@@ -71,7 +71,7 @@ const PRAISE = /^(?:(?:that|this|it)(?:'s| is| looks) +)?(?:(?:so|very|really) +
 const NOT_HEAR = /^(?:please )?(?:i (?:don'?t|do not) want (?:it|you) to (?:hear|listen)(?: to)?(?: me)?|stop (?:listening|hearing)(?: to me)?)[\s.!]*$|^(?:我)?不想让它听(?:我)?(?:说话)?[\s。！]*$|^(?:别|不要)(?:再)?听(?:我)?(?:说话)?[了\s。！]*$/i;
 const BARE_OFF = /^(?:please )?(?:(?:turn|switch) (?:it|that|everything) off|(?:turn|switch) off (?:it|that|everything)|close the whole thing|throw that (?:thing )?(?:out|away)|get rid of (?:it|that))(?: please)?[\s.!]*$|^(?:把它)?(?:关掉|关了|扔掉)(?:它|吧)?[\s。！]*$/i;
 /** "Change it back", in words: what the "Take back" button does, for the newest change. */
-const BACK = /^(?:never ?mind[,. ]+)?(?:(?:change|put|set|switch|turn) (?:it|that) back|take (?:it|that) back|undo(?: that| it| the last (?:one|change))?)(?: please)?[\s.!。！]*$|^(?:改回去|撤回|撤销|撤銷|改回来|改回來)[\s.!。！]*$/i;
+const BACK = /^(?:never ?mind[,. ]+)?(?:(?:change|put|set|switch|turn) (?:it|that) back|take (?:it|that) back|undo(?: that| it| the last (?:one|change))?)(?: please)?[\s.!。！]*$|^(?:把?(?:刚才|剛才|刚刚|剛剛)(?:的|那个|那個)*)?(?:改回去|撤回|撤销|撤銷|收回|复原|復原|改回来|改回來)(?:(?:刚才|剛才|刚刚|剛剛)(?:的|那个|那個)*)?[\s.!。！]*$/i;
 
 /** A bare yes: nothing is ever done by it. */
 const YES = /^(?:yes|yeah|yep|ok|okay|sure|do it|go ahead|好|好的|好啊|是|是的|确认|確認)(?: please)?[\s.!。！]*$/i;

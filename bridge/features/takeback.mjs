@@ -12,7 +12,7 @@ import { pictureHeld } from './photo.mjs';
 import { takeHeard } from './hears.mjs';
 import { cancelWord, undoWord } from './calledoff.mjs';
 
-const PHRASE = /^(?:(?:oh|ok|okay|no|nah|yeah|actually|wait|sorry|um+|uh+)[,.!\s]+|(?:哦|啊|哎呀?|嗯)[，,。\s]*)*(never ?mind|cancel that|forget that|scratch that|不用了|取消|撤回|撤销|撤銷|撤消|算了)(?: please)?[吧啦了]?[.!?。！？\s]*$/iu;
+const PHRASE = /^(?:(?:oh|ok|okay|no|nah|yeah|actually|wait|sorry|um+|uh+)[,.!\s]+|(?:哦|啊|哎呀?|嗯)[，,。\s]*)*(never ?mind|cancel that|forget that|scratch that|不用了|取消|撤回|撤销|撤銷|撤消|收回|复原|復原|算了)(?: please)?[吧啦了]?[.!?。！？\s]*$/iu;
 const BACK = /^(?:(?:oh|ok|okay|no|nah|yeah|actually|wait|sorry|um+|uh+)[,.!\s]+|(?:哦|啊|哎呀?|嗯)[，,。\s]*)*(scrap (?:that|it|this))(?: please)?[.!?。！？\s]*$/iu;    // only after an app's addition, or a question
 const JUST_NOW_MS = 3 * 60000;             // as long as the page holds what a tool did last (glasses/index.js)
 const CLOSES = /^(?:never ?mind|不用了|算了)$/i;          // these may close without a word; the others ask for something to be undone
@@ -75,7 +75,7 @@ function reverse(tool, ctx) {
 
 function match(text, ctx) {
   if (!ctx.tools) return null;
-  const said = String(text ?? '').trim(), phrase = said.match(PHRASE)?.[1], scrap = BACK.test(said);
+  const said = String(text ?? '').trim(), phrase = said.match(PHRASE)?.[1] ?? (undoWord(said) && /\p{Script=Han}/u.test(said) ? '撤回' : undefined), scrap = BACK.test(said);
   // "scrap that" right after a line was added to a list takes it back too, and is not left to the model
   const added = scrap && /\bscrap\b/i.test(said) && Boolean(just?.tools.length && just.tools.every((t) => t.kind === 'list' && t.do !== 'show'));
   const undo = undoWord(said) || /^撤/u.test(phrase ?? '') || added;

@@ -8,7 +8,7 @@ import { isOccasion, MOST_ITEMS, changeText, toolText, moreThings, toolRequest }
 
 const capital = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const UNDO = /^(?:no,? )?(?:un-?do|re-?do|revert|(?:take|put|bring|change) (?:that|it|this|them) back(?: (?:how|as|the way) it was)?|un-?do (?:that|it|this|the last (?:one|change|thing))|put (?:it|that) back in|that was (?:a mistake|an accident|wrong)|i (?:did not|didn't) (?:mean|want) (?:that|to do that))(?: again)?$/;
-const ZH_UNDO = /^(?:把|将)?(?:刚才的?|刚刚的?|上一步|那个|它|这个)*(?:撤销|撤消|撤回|还原|恢复|重做|放回去|加回来|加回去|改回去|改回来|退回去)(?:一下|上一步|刚才的?|它|吧|修改|操作)*$/u;
+const ZH_UNDO = /^(?:把|将)?(?:刚才的?|刚刚的?|上一步|那个|它|这个)*(?:撤销|撤消|撤回|收回|复原|还原|恢复|重做|放回去|加回来|加回去|改回去|改回来|退回去)(?:一下|上一步|刚才的?|它|吧|修改|操作)*$/u;
 const ENOUGH = /^(?:never ?mind|stop|(?:close|hide)(?: (?:this|that|it|the list|my list))?|enough|that(?:'s| is) (?:all|it|enough|everything)|go away|(?:i(?:'m| am) )?(?:done|finished) with (?:this|it|that|the list|my list|shopping)|put (?:it|the list|this) away)$/;
 const ZH_ENOUGH = /^(?:算了|关掉|关闭|关上|关了|够了|不用了|收起来|就这些|就这样|退出|停)(?:它|清单|这个|单子)*(?:了|吧)?$/u;
 const LEFT = /^(?:what(?:'s| is| else is)? (?:left|missing|still (?:open|left|missing|to (?:get|buy|do)))(?: on (?:the|my) list| to (?:get|buy|do))?|what (?:else )?do (?:i|we) still (?:need|have)(?: to (?:get|buy|do))?|what else do (?:i|we) need(?: to (?:get|buy))?|(?:我们?|单子上|清单上)?(?:还差|还剩|还缺|还要买|还有)(?:什么|哪些|哪几[样个])(?:没买|没拿|要买|要拿|东西)?)$/u;
@@ -145,6 +145,11 @@ function listed(said, now) {
   // which list is named: "my shopping list", 我的购物清单
   const phrase = loose.match(zh ? /(?:购物|采购|买菜|行李|打包|待办|任务|检查)(?:清单|单子|列表)/u : /\b(?:shopping|grocery|packing|to-? ?do|check ?-?)\s?list\b/)?.[0], type = listType(phrase);
   if (about && type && listType(about.title) && listType(about.title) !== type && CLEAR.test(loose)) return { sure: true, leave: true, reply: zh ? `什么都没删：这不是${phrase}。请先说“显示${phrase}”。` : `Nothing was deleted: this is your ${about.title.toLowerCase()}. Say "show my ${phrase}" first.` };
+  // the list is held but not on the display: the page empties it, as the words of its lines are not here
+  if (!about && has && CLEAR.test(loose) && /list\b|清单|单子|列表/u.test(loose)) return { sure: true, tool: { kind: 'list', do: 'change', clear: true, ...(type ? { name: type } : {}) }, reply: zh ? '清单清空了。说“撤回”可以找回来。' : 'The list is emptied. Say "undo" to get it back.' };
+  // "幫我把雞蛋劃掉" with the list behind the display: said so plainly that it can only be a line of the list
+  const cross = !about && has && loose.match(zh ? /^(?:帮我)?(?:把(.{1,12}?)划掉(?:了|吧)?|划掉(.{1,12}))$/u : /^cross (?:off (.{1,30})|(.{1,30}) off)$/), crossed = cross && things(cross[1] ?? cross[2] ?? cross[3] ?? cross[4]);
+  if (crossed && !(zh ? /清单|单子|列表/u : /\blist\b/).test(loose)) { const tool = { kind: 'list', do: 'change', tick: crossed.map(back) }; return { sure: true, tool, reply: changeText(tool, zh) }; }
   if (about && CLEAR.test(loose)) { const tool = { kind: 'list', do: 'change', off: lines.map((l) => l.text) }; return lines.length ? { tool, reply: changeText(tool, zh) } : show; }
   if (has && (shows(loose, zh) || shows(s, zh))) {
     const old = /\b(?:old|previous|earlier)\b|旧|之前的|上一[个份张]/u.test(loose);

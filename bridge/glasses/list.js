@@ -123,7 +123,10 @@ export default {
           then = () => tellTop('back', was && was.id !== list.id ? list.title || words.list : label);     // what is shown now
         } else if (tool.do === 'show' && list && bring(tool.name, tool.old) === 'none') then = () => tellTop('noList_', tool.name === 'todo' ? 'to-do' : tool.name);
         else if (!list) return tell(words.noList);
-        else if (tool.do === 'change') then = change(tool);
+        else if (tool.do !== 'change') { /* shown as it is */ }
+        else if (!tool.clear) then = change(tool);
+        else if (bring(tool.name, false) === 'none') then = () => tellTop('noList_', tool.name === 'todo' ? 'to-do' : tool.name);
+        else then = change({ off: list.items.map((i) => i.text) });
         list.lang = tool.lang; came = '';
         then?.();
         return open();

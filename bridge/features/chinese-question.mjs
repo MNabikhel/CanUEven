@@ -47,6 +47,9 @@ export function onlyReads({ feature, asked }) {
   if (asked.two) return false;
   if (asked.asked && asked.feature) return onlyReads(asked);
   if (asked.leave) return false;
+  // an app's name may be a question (打开几点下班): opening it by name changes nothing
+  if (feature.name === 'app' && asked.do === 'open') return true;
+  if (asked.order) return true;                                            // an order whose words name what to look for (kept.mjs)
   if (feature.name === 'touch') return !['new', 'forget'].includes(asked.do);
   if (asked.steps) return asked.steps.every((step) => step.ways.every((way) => way.looks || way.of?.id === 'own:looked'));   // the assistant only looks
   if (asked.tool) return READS.has(asked.tool.do);
