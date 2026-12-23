@@ -28,7 +28,7 @@ const offered = (tool) => (tool.kind === 'connect'
   ? [`${tool.connector}: ${tool.title}`, ...(Array.isArray(tool.lines) ? tool.lines : [])]
   : [tool.title ?? tool.text ?? (tool.items ?? []).map((i) => i.text).join(', ')]).map(String);
 
-/** hands: host, go(screen, { app? }), at() -> { screen, app? }, language(), tool(tool), confirm(tool) -> boolean,
+/** hands: host, go(screen, { app? }), at() -> { screen, app? }, language(), tool(tool), confirm(tool) -> boolean or { again: tool },
  *  changed(). Gives back { did, change, look, close }. */
 export function startChat({ host, go, at, language, tool = () => {}, confirm = async () => false, changed = () => {} }) {
   const t = (key) => {
@@ -307,7 +307,9 @@ export function startChat({ host, go, at, language, tool = () => {}, confirm = a
     let ok = false;
     try { ok = await confirm(entry); } catch { ok = false; }
     version += 1;
-    current = local({ said: offered(entry)[0], text: t(ok ? 'done' : entry.kind === 'connect' ? 'unsure' : 'failed') }).id;
+    // it changed under the question: asked again, with how it is now
+    const again = ok?.again;
+    current = local({ said: offered(entry)[0], text: t(ok === true ? 'done' : !again && entry.kind === 'connect' ? 'unsure' : 'failed'), ...(again ? { next: [again] } : {}) }).id;
     draw();
     announce(find(current).text);
     changed();

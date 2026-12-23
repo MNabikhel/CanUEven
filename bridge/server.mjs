@@ -72,8 +72,13 @@ loadSettings(paths.settings);
 
 const env = process.env;
 // The library that runs the speech models would send reports on its use to Microsoft: off, before it is
-// loaded. Mac and Linux only: on Windows it hands them to Windows, and nothing here can stop that (docs/security.md).
+// loaded. ORT_DISABLE_TELEMETRY does it on Mac and Linux. On Windows this version does not read it; there the library
+// does not sign up as a source of reports when it takes itself to be under its own tests. That switch is its own,
+// not one it offers, so test/windows-reports.test.mjs sees that the library still has it. Programs started from here
+// do not get it (settings.mjs, withoutSecrets). It changes nothing else: at 1.30.0 only core/platform/windows/
+// telemetry.cc (the constructor) and core/platform/posix/telemetry.cc ask for it.
 env.ORT_DISABLE_TELEMETRY = '1';
+if (process.platform === 'win32') env.ORT_RUNNING_UNIT_TESTS = '1';
 // ---- fixed while the bridge runs ------------------------------------------------------
 const PORT = Number(env.PORT || 8787);
 const HOST = env.HOST || '0.0.0.0';
@@ -1705,8 +1710,22 @@ function fromAnotherSite(req) {
   return Boolean(url.port) || !cfg.allowedHosts.some((h) => h.toLowerCase() === url.hostname);
 }
 
+/** The same for a plain read, which changes nothing. Opening the page stays possible, however somebody came to it (by
+ *  hand, from the scanned code, from a link): what opens is shown to the person, and the site before cannot read it.
+ *  The browser says where a request comes from (Sec-Fetch-Site); over plain http it does not, and then Origin and
+ *  Referer do, where they are sent. */
+function readFromAnotherSite(req) {
+  const site = req.headers['sec-fetch-site'], mode = req.headers['sec-fetch-mode'];
+  if (site === 'same-origin' || site === 'none') return false;
+  if (mode ? mode === 'navigate' && !/^(?:i?frame|object|embed)$/.test(req.headers['sec-fetch-dest'] ?? '') : /text\/html/.test(req.headers.accept ?? '')) return false;
+  if (site) return true;
+  let from = req.headers.origin;
+  if (!from && req.headers.referer) { try { from = new URL(req.headers.referer).origin; } catch { return true; } }
+  return Boolean(from) && fromAnotherSite({ headers: { ...req.headers, origin: from } });
+}
+
 async function api(req, res, route, query) {
-  if (req.method !== 'GET' && req.method !== 'HEAD' && fromAnotherSite(req)) return send(res, 403, 'text/plain', 'not from this app');
+  if ((req.method === 'GET' || req.method === 'HEAD' ? readFromAnotherSite(req) : fromAnotherSite(req))) return send(res, 403, 'text/plain', 'not from this app');
   const t0 = Date.now(), cameWith = cfg;                                  // the settings as they are when it comes in
   req.cameWith = cameWith;
   const local = onThisPc(req);

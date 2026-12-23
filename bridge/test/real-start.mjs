@@ -163,6 +163,13 @@ async function screenIsUp(app, wanted) {
   assert.equal((await ask(app, 'pc')).version, wanted, 'the running version');
 }
 
+/** What could not be checked is said. Not so on GitHub's Windows: there the speech library runs with a switch
+ *  that stops its reports (server.mjs), and a run counts only when a sentence was heard with it. */
+function unchecked(why) {
+  if (windows && process.env.GITHUB_ACTIONS) throw new Error(`${why}: on Windows a spoken sentence has to be heard`);
+  return `NOT CHECKED: ${why}`;
+}
+
 /** The speech part is a program of its own for each system, so only a start on that system shows
  *  that it runs. Its model comes from another site, which can be down without a fault here. */
 async function speech(app) {
@@ -171,10 +178,10 @@ async function speech(app) {
     if (stt.ok) return `speech-to-text is ready; ${await listen(app)}`;
     if (stt.loading) continue;
     const there = await fetch('https://huggingface.co/api/models/Xenova/whisper-base', { signal: AbortSignal.timeout(20000) }).then((r) => r.ok, () => false);
-    if (/download failed/.test(app.output) && !there) return 'NOT CHECKED: speech-to-text, because huggingface.co does not answer';
+    if (/download failed/.test(app.output) && !there) return unchecked('speech-to-text, because huggingface.co does not answer');
     throw new Error(`speech-to-text does not start: ${stt.error}`);
   }
-  return 'NOT CHECKED: speech-to-text, because its model was not here after 5 minutes';
+  return unchecked('speech-to-text, because its model was not here after 5 minutes');
 }
 
 /** A recording of a voice (a president's speech of 1961, from the samples of whisper.cpp) becomes
@@ -182,7 +189,7 @@ async function speech(app) {
 async function listen(app) {
   const wav = await fetch('https://raw.githubusercontent.com/ggml-org/whisper.cpp/v1.7.4/samples/jfk.wav', { signal: AbortSignal.timeout(30000) })
     .then(async (r) => (r.ok ? Buffer.from(await r.arrayBuffer()) : null), () => null);
-  if (!wav) return 'NOT CHECKED: a recording, because it could not be downloaded';
+  if (!wav) return unchecked('a recording, because it could not be downloaded');
   const r = await fetch(`${app.base}ask-audio?stream=live`, { method: 'POST', body: wav.subarray(wav.indexOf('data') + 8), headers: { 'Content-Type': 'application/octet-stream' }, signal: AbortSignal.timeout(120000) });
   const answer = await r.text();
   assert.match(answer, /ask not what your country can do for you/i, 'the words of the recording');

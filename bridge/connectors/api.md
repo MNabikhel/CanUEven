@@ -60,7 +60,7 @@ its own tools (`shared.mjs`); such a tool has `via`, the name of the one behind 
   being worked on is an answer: `notDone(data)` in `known.mjs` tells `{ later: true }`.
 
 It throws an Error with a plain sentence that may be shown, and a `code`:
-`not-connected`, `sign-in` (sign in again, on the computer), `no-tool`, `off`, `bad-args`, `needs-yes`,
+`not-connected`, `sign-in` (sign in again, on the computer), `no-tool`, `off`, `bad-args`, `needs-yes`, `changed` (the thing is not as it was when it was shown: nothing was sent),
 `said-no`, `not-encrypted`, `refused` (an address or an answer that was not safe to use), `too-big`, `address`, `not-calendar`, `too-many` (30 a minute for each app), `slow`, `unreachable`, `failed`,
 `stopped`, `file`.
 
