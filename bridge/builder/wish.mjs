@@ -92,12 +92,6 @@ const TELLS = /^(?:(?:what|where|when|who)|how(?: (?:many|much|long|often|far)(?
 const ALSO_ASKS = /^(?:do (?:i|we|you)\b|should (?:i|we)\b|i wonder\b|explain\b|take a note\b|play (?:some )?music\b|read (?:that|it) again\b|start (?:a|the) (?:stopwatch|timer)\b|give me (?:a |an |the )?(?:synonym|definition|recipe)\b)|^(?:帮我|幫我)?(?:翻译|翻譯|查一下|记一下|記一下|开始计时|開始計時)|^开始计时|^開始計時|^(?:给我|給我)(?:讲|講)|(?:今天|明天)(?:我)?有什(?:么|麼)/i;
 // An answer, though it starts like a question
 const ANSWERS = /^(?:(?:how|what) about (?!the (?:weather|time)\b)|tell me (?:when to|whenever)\b|什(?:么|麼)都)/i;
-// In the form of a question ("what about my password ..."): it may not have been meant for the builder at all
-const QUESTION = /[?？]$|^(?:(?:and|so|ok|okay|hey)[\s,]+)?(?:how|what|why|which|would|will|can|could|should|shall|may|might|have|has|am|was|were)\b/i;
-export const asksLike = (text) => { const s = tidy(text); return !TELLS.test(s) && QUESTION.test(bare(s)); };
-/** The tap on "Use this as the answer?" says this. */
-export const YES_ANSWER = /^(?:answer|回答)\s*[:：]\s*/i;
-
 /** What is said while an app's question is on the display: 'stop', 'answer', or 'other': a question of its own. */
 export function answerKind(text) {
   const s = tidy(text);

@@ -4,7 +4,7 @@
 import { lookFirst } from '../builder/stays.mjs';
 import crypto from 'node:crypto';
 import { SERVICES } from '../settings.mjs';
-import { wishFor, offerFor, changeFor, answerKind, asksLike, YES_ANSWER, IN_LIFE, stopFor, stopsNamed, deletes, whereFor } from '../builder/wish.mjs';
+import { wishFor, offerFor, changeFor, answerKind, IN_LIFE, stopFor, stopsNamed, deletes, whereFor } from '../builder/wish.mjs';
 import glassapps, { glassApps } from './glassapps.mjs';
 import { appOff, offSaid } from './off.mjs';
 import { connectorsFor } from '../connectors/index.mjs';
@@ -88,11 +88,10 @@ export default {
     const meant = said.length ? under.filter((j) => said.every((x) => `${j.name} ${j.request}`.toLowerCase().includes(x))).at(-1) : null;
     if (meant) return { do: 'stop', id: meant.id, name: meant.name === meant.request ? '' : meant.name };
     if (asking) {
-      if (YES_ANSWER.test(text)) return { do: 'answer', id: asking, text: text.replace(YES_ANSWER, '') };
       const kind = answerKind(text);
       if (kind === 'stop') return { do: 'stop', id: asking, name: '' };
       // "what time is it", "set a timer": the question stays, and comes back on the display
-      if (kind === 'answer' && ((maker.job(asking).open && !FOR_ONCE.test(text)) || !await others(['touch', 'basics', 'app']))) return { do: asksLike(text) ? 'confirm' : 'answer', id: asking, text };
+      if (kind === 'answer' && ((maker.job(asking).open && !FOR_ONCE.test(text)) || !await others(['touch', 'basics', 'app']))) return { do: 'answer', id: asking, text };
     }
     const names = maker.names(), named = changeFor(text, { names });
     if (named) return { do: 'change', ...named };
@@ -136,10 +135,6 @@ export default {
       if (asked.do === 'delete') return await glassapps.run({ do: 'delete', app: glassApps(ctx).store.get(asked.id) }, ctx);
       const to = companyOf(ctx), offer = (wish, id = '') => offered(ctx, wish, id, ctx.cfg?.builder?.workIq === true, ctx.text);
       if (asked.do === 'offer') return offer(asked.wish);
-      if (asked.do === 'confirm') {                                       // nothing has gone anywhere yet, nor will without the tap
-        const yes = `${ctx.zh ? '回答：' : 'answer: '}${asked.text}`;
-        return { reply: ctx.zh ? `要把这句话当作回答吗？要的话请轻点，或输入“${yes}”。\n${asked.text}` : `Use this as the answer? Tap: yes, or type "${yes}".\n${asked.text}`, tool: { kind: 'meant', use: true, lang: ctx.lang, offers: [{ say: yes, label: asked.text }] } };
-      }
       if (asked.do === 'answer') {
         const wish = maker.job(asked.id)?.open ? wishFor(asked.text) : null;  // "an app that counts laps", as the answer to "what should it do?"
         const what = wish && !wish.unclear ? wish.wish : asked.text, job = maker.job(asked.id), made = job?.open ? await maker.atOnce(what, { lang: ctx.lang, stays: job.stays }) : null;   // asked with Work IQ on: it stays
