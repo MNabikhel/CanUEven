@@ -212,7 +212,7 @@ test('timer: "remove two minutes from the pasta timer" takes time off it and doe
     ['remove the two minute timer', { kind: 'timer', do: 'stop', length: 120 }], ['delete the pasta timer', { kind: 'timer', do: 'stop', name: 'pasta' }], ['删掉两分钟的计时器', { kind: 'timer', do: 'stop', length: 120 }]]) assert.deepEqual(toolRequest(said), want, said);
   const g = setUp(), say = (said) => { g.tools.away(); g.tools.take({ ...toolRequest(said), lang: 'en' }); };
   g.tools.take(five); say('remove two minutes from the pasta timer'); assert.equal(g.time, '3:00');
-  say('take five minutes off the pasta timer'); assert.equal(g.time, '0:00', 'never below zero'); g.pass(1); assert.match(g.screen, /Time's up/); assert.doesNotMatch(g.screen, /ago/);
+  say('take five minutes off the pasta timer'); assert.equal(g.time, '0:00', 'never below zero'); g.pass(1); assert.match(g.screen, /Time's up/); assert.doesNotMatch(g.screen, / ago/, 'it has only just rung');
 });
 
 test('timer: more time for one that rings, or the same again, though the question has taken it off the display', () => {

@@ -10,7 +10,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { standIns, ran } from './fixtures/stand-ins.mjs';
 import { cleanEnv, stillRunning } from './helpers.mjs';
-import { reason, codeFrom, forOtherComputer } from '../app/fetch-parts.mjs';
+import { reason, codeFrom, forOtherComputer, endAll, AT_ONCE } from '../app/fetch-parts.mjs';
 
 const bridgeDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const windows = process.platform === 'win32';
@@ -37,7 +37,7 @@ function copy(parts, { deps = '4' } = {}) {
     return { ...all, [name]: `${stubs}${path.delimiter}${all[name]}`, ...(more.ONNXRUNTIME_NODE_INSTALL ? { ONNXRUNTIME_NODE_INSTALL: 'chosen' } : {}) };
   };
   return {
-    base, at, write, env, npm: () => ran(log, 'npm').length, asked: () => ran(log, 'npm').at(-1),
+    base, at, write, env, npm: () => ran(log, 'npm install').length, asked: () => ran(log, 'npm install').at(-1).replace(/ --maxsockets=.*/, ''), flags: () => ran(log, 'npm install').at(-1), tried: () => ran(log, 'npm pack'),
     read: (f) => { try { return fs.readFileSync(at(...f.split('/')), 'utf8'); } catch { return null; } },
     local: () => fs.readdirSync(at('.local')).sort(),
     /** One start; before: Node.js options, such as a file to load first. */
@@ -113,6 +113,18 @@ test("each of npm's codes becomes one plain sentence, and no folder name is show
     assert.deepEqual([fs.existsSync(c.at('node_modules')), c.local()], [false, []], 'nothing half-done is left');
   }
   assert.equal(c.run().code, 0, 'the next start fetches again');
+});
+
+test('a network that says no is found out with one small part, and npm is not set loose on all of them', () => {
+  for (const [code, sentence] of [['E403', /refused[\s\S]*not this computer[\s\S]*ask IT to allow registry\.npmjs\.org/], ['E407', /refused/], ['E451', /refused/], ['ECONNREFUSED', /could not be reached/], ['ENOTFOUND', /could not find/], ['SELF_SIGNED_CERT_IN_CHAIN', /security check/]]) {
+    const c = copy(), r = c.run({ NPM_PACK: code });
+    assert.deepEqual([r.code, c.npm(), c.tried().length, fs.existsSync(c.at('node_modules')), c.local()], [1, 0, 1, false, []], code);
+    assert.match(r.out, sentence);
+  }
+  const c = copy();
+  assert.equal(c.run().code, 0);
+  assert.match(c.flags(), / --maxsockets=100 --fetch-retries=5 /, 'more connections than parts, so npm cannot loop');
+  assert.match(c.tried()[0], /^npm pack ms@[\d.]+ --dry-run --prefer-online --maxsockets=100 --fetch-retries=3 /);
 });
 
 test('in a terminal one line says how much has arrived', () => {
@@ -347,4 +359,17 @@ test('what an old download of Node.js left behind goes; one that may still run s
   for (const name of ['node-new-1', 'node']) fs.utimesSync(c.at('.local', name), long, long);
   c.run();
   assert.deepEqual(c.local(), ['deps-4', 'node', 'node-new-2']);
+});
+
+test('npm gets more connections than the list has parts, or it could loop when a proxy refuses', () => {
+  const parts = Object.keys(JSON.parse(fs.readFileSync(path.join(bridgeDir, 'package-lock.json'), 'utf8')).packages).filter(Boolean).length;
+  assert.ok(Number(AT_ONCE.split('=')[1]) > parts, `${AT_ONCE}, ${parts} parts`);
+});
+
+test('a npm that is given up on is ended with all it started: on Windows the whole tree, not only the shell', () => {
+  const asked = [], child = { pid: 42, kill: (how) => asked.push(how) };
+  endAll(child, 'win32', (program, args) => asked.push(`${program} ${args.join(' ')}`));
+  endAll(child, 'linux', () => asked.push('wrong'));
+  endAll(null, 'win32', () => asked.push('wrong'));
+  assert.deepEqual(asked, ['taskkill /pid 42 /t /f', 'SIGKILL', 'SIGKILL']);
 });

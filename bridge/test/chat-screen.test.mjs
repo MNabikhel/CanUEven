@@ -214,7 +214,12 @@ test('what waits for a yes is shown whole and runs only on its own press', async
   assert.match(s.big(), /Tasks: add a task[\s\S]*buy milk/); assert.equal(s.confirmed.length, 0);
   s.button('Do this').press(); await until(() => s.big() === 'Done.'); assert.deepEqual(s.confirmed, [offer]);
   computer.says.again = { line: { id: 'm2', text: 'Do this?', next: [offer] } }; s.yes = false;
-  await s.say('again'); await until(() => s.button('Do this')); s.button('Do this').press(); await until(() => s.big() === 'That did not work. Nothing was changed.');
+  await s.say('again'); await until(() => s.button('Do this')); s.button('Do this').press(); await until(() => s.big() === 'That may not have been done. Check in the service before you try it again.');
+  // it changed under the question: how it is now stands there, with its own button
+  const now = { ...offer, id: 'y', lines: ['It changed. It is now: buy oat milk', 'text: buy milk'] };
+  computer.says.changed = { line: { id: 'm4', text: 'Do this?', next: [offer] } }; s.yes = { again: now };
+  await s.say('changed'); await until(() => s.button('Do this')); s.button('Do this').press(); await until(() => /It is now: buy oat milk/.test(s.big()));
+  s.yes = true; s.button('Do this').press(); await until(() => s.big() === 'Done.'); assert.equal(s.confirmed.at(-1).id, 'y');
   computer.says.timer = { line: { id: 'm3', text: 'A timer.', tool: { kind: 'timer', seconds: 60 } } };
   await s.say('timer'); await until(() => s.tools.length); assert.deepEqual(s.tools, [{ kind: 'timer', seconds: 60 }]);
 });

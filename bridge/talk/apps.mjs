@@ -105,6 +105,8 @@ function part(clauses, zh, now, wrong) {
     }
     const strong = !kind && c.match(P_OPEN);
     if (!strong) continue;
+    // "open my papers" is what CanUEven keeps, not the app whose name has a paper in it
+    if (/^(?:papers|files)$/.test(strong[1])) continue;
     const heard = strong[1].replace(/ (?:for me|for us|now|again|up|right now|real quick|quickly)$/, ''), got = partly(heard, apps), near = got.apps.length && (got.whole || (got.apps.length < 4 && heard.split(' ').length < 3)) ? got.apps : now.typed ? [] : nearly(heard, apps);
     if (near.length) return open(zh, near, false);
   }

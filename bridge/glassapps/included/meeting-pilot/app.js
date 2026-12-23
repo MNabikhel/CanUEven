@@ -10,7 +10,8 @@ const EN = {
   then: 'Then: {t}', last: 'The last point', all: 'All points done', allSay: 'You could finish early.', quiet: '5 minutes left', wrap: 'Time to wrap up', up: 'Time is up', few: 'Last minute',
   keysTick: 'Tap: done   Up: undo   Down: more', keysFirst: 'Tap: done   Up: change   Down: more', keysUndo: 'Tap: points   Up: undo   Down: more', keysNone: 'Tap: add your points   Swipe: more', keysEnd: 'Tap: finish   Up: undo   Down: more', keysOver: 'Tap: finish   Swipe: more',
   more: 'What now?', finish: 'Tap: end the meeting', add: 'Down: 5 minutes more', again: 'Up: back', keysMore: 'Tap: end   Up: back   Down: +5 min',
-  sum: 'Where the time went', early: '{n} min early', late: '{n} min over', exact: 'Right on time', rest: 'The rest', notDone: 'not reached', well: 'Well done.', keysSum: 'Tap: next meeting   Swipe: go on', remind: 'Your meeting: 5 minutes left', short: '< 1', silent: 'Your calendar did not answer', saidLeft: '{n} left, until {t}', saidOver: 'Time was up at {t}, {n} min ago', points: 'points', onePoint: 'point', forThis: 'For this meeting', forNext: 'For your next meeting', stop: '. ', and: ', ', colon: ': ', silence: 'I heard nothing',
+  sum: 'Where the time went', early: '{n} min early', late: '{n} min over', exact: 'Right on time', rest: 'The rest', notDone: 'not reached', well: 'Well done.', keysSum: 'Tap: next meeting   Swipe: go on', remind: 'Your meeting: 5 minutes left', short: '< 1', silent: 'Your calendar did not answer', silence: 'I heard nothing',
+  saidLeft: '{n} left, until {t}', saidOver: 'Time was up at {t}, {n} min ago', points: 'points', onePoint: 'point', forThis: 'For this meeting', forNext: 'For your next meeting', stop: '. ', and: ', ', colon: ': ',
 };
 const ZH = {
   meeting: '会议', wait: '正在找你的会议……',
@@ -20,7 +21,8 @@ const ZH = {
   then: '接着：{t}', last: '最后一点', all: '都谈完了', allSay: '可以提前结束。', quiet: '还剩5分钟', wrap: '该收尾了', up: '时间到了', few: '最后一分钟',
   keysTick: '轻点：谈完   上滑：撤回   下滑：更多', keysFirst: '轻点：谈完   上滑：修改   下滑：更多', keysUndo: '轻点：要点   上滑：撤回   下滑：更多', keysNone: '轻点：加上要点   滑动：更多', keysEnd: '轻点：结束   上滑：撤回   下滑：更多', keysOver: '轻点：结束   滑动：更多',
   more: '接下来？', finish: '轻点：结束会议', add: '下滑：再加5分钟', again: '上滑：返回', keysMore: '轻点：结束   上滑：返回   下滑：加5分',
-  sum: '时间花在哪里', early: '提前{n}分钟', late: '超出{n}分钟', exact: '准时结束', rest: '其余', notDone: '没谈到', well: '做得好。', keysSum: '轻点：下一个会议   滑动：继续', remind: '你的会议还剩5分钟', short: '< 1', silent: '日历没有回应', saidLeft: '还剩{n}，到{t}', saidOver: '{t}就到时间了，已超出{n}分钟', points: '点', onePoint: '点', forThis: '这次会议要谈', forNext: '下次会议要谈', stop: '。', and: '、', colon: '：', silence: '没有听到',
+  sum: '时间花在哪里', early: '提前{n}分钟', late: '超出{n}分钟', exact: '准时结束', rest: '其余', notDone: '没谈到', well: '做得好。', keysSum: '轻点：下一个会议   滑动：继续', remind: '你的会议还剩5分钟', short: '< 1', silent: '日历没有回应', silence: '没有听到',
+  saidLeft: '还剩{n}，到{t}', saidOver: '{t}就到时间了，已超出{n}分钟', points: '点', onePoint: '点', forThis: '这次会议要谈', forNext: '下次会议要谈', stop: '。', and: '、', colon: '：',
 };
 const HANT = {
   ...ZH, meeting: '會議', wait: '正在找你的會議……', min: '分鐘', left: '剩餘分鐘', leftHours: '剩餘', hours: '一共', long: '{h}小時', both: '{h}小時{m}分', begun: '{t} 已經開始', over: '超出分鐘', soon: '分鐘後開始', soonHours: '後開始',
@@ -29,7 +31,8 @@ const HANT = {
   then: '接著：{t}', last: '最後一點', all: '都談完了', allSay: '可以提前結束。', quiet: '還剩5分鐘', wrap: '該收尾了', up: '時間到了', few: '最後一分鐘',
   keysTick: '輕點：談完   上滑：撤回   下滑：更多', keysFirst: '輕點：談完   上滑：修改   下滑：更多', keysUndo: '輕點：要點   上滑：撤回   下滑：更多', keysNone: '輕點：加上要點   滑動：更多', keysEnd: '輕點：結束   上滑：撤回   下滑：更多', keysOver: '輕點：結束   滑動：更多',
   more: '接下來？', finish: '輕點：結束會議', add: '下滑：再加5分鐘', keysMore: '輕點：結束   上滑：返回   下滑：加5分',
-  sum: '時間花在哪裡', early: '提前{n}分鐘', late: '超出{n}分鐘', exact: '準時結束', rest: '其餘', notDone: '沒談到', well: '做得好。', keysSum: '輕點：下一個會議   滑動：繼續', remind: '你的會議還剩5分鐘', silent: '日曆沒有回應', saidLeft: '還剩{n}，到{t}', saidOver: '{t}就到時間了，已超出{n}分鐘', points: '點', onePoint: '點', forThis: '這次會議要談', forNext: '下次會議要談', silence: '沒有聽到',
+  sum: '時間花在哪裡', early: '提前{n}分鐘', late: '超出{n}分鐘', exact: '準時結束', rest: '其餘', notDone: '沒談到', well: '做得好。', keysSum: '輕點：下一個會議   滑動：繼續', remind: '你的會議還剩5分鐘', silent: '日曆沒有回應', silence: '沒有聽到',
+  saidLeft: '還剩{n}，到{t}', saidOver: '{t}就到時間了，已超出{n}分鐘', points: '點', onePoint: '點', forThis: '這次會議要談', forNext: '下次會議要談',
 };
 const MIN = 60000, LENGTHS = [5, 10, 15, 20, 25, 30, 40, 45, 50, 60, 75, 90, 120], MOST = 6, USUAL = LENGTHS.indexOf(30), EARLY = 30 * MIN;      // EARLY: a tap starts a meeting of the calendar at most so long before its time
 /** The words of a screen, for glasses that take no pictures: lines of 44 letters, seven at most. */
@@ -286,8 +289,8 @@ function answer(g, found) {
   if (found.number && points.length !== found.number) { const each = found.text.split(/\s+(?:and\s+)?|和/).filter(Boolean); if (each.length === found.number && each.length <= MOST) points = each.map((x) => x[0].toUpperCase() + x.slice(1)); }
   if (!points.length) return false;
   if (runs) { m.points = points; m.ticks = []; m.steps = m.steps.filter(Boolean); m.from = now - m.start < 2 * MIN ? m.start : now; keep(g); } else g.save('ahead', { points, on: now });
-  const line = `${runs ? w.forThis : w.forNext}${w.colon}${points.join(w.and)}`, high = Math.min(40, 170 / Math.max(1, points.length - 1)), size = high < 32 ? 20 : 24;
-  show(g, { shapes: [...D.top(`${runs ? w.forThis : w.forNext}   ${points.length} ${points.length > 1 ? w.points : w.onePoint}`), ...points.flatMap((t, i) => [{ circle: [28, 62 + high * i, 8], line: 15, width: 3 }, D.T(t, 64, 62 + high * i, size, { room: 496 })])], words: line });
+  const head = runs ? w.forThis : w.forNext, line = `${head}${w.colon}${points.join(w.and)}`, high = Math.min(32, 140 / Math.max(1, points.length - 1));
+  show(g, { shapes: [...D.top(w.meeting, clock(now)), ...D.ring(0), ...D.middle(points.length, points.length > 1 ? w.points : w.onePoint), D.T(head, 232, 62, D.fit(head, 328, [[24, 1], [20, 1]]).size, { bold: true, room: 328 }), ...points.map((t, i) => D.quiet(t, 232, Math.round(100 + high * i), 20, { room: 328 }))], words: line });
   return line;
 }
 

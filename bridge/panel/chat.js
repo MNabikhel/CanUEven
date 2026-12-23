@@ -28,7 +28,7 @@ const offered = (tool) => (tool.kind === 'connect'
   ? [`${tool.connector}: ${tool.title}`, ...(Array.isArray(tool.lines) ? tool.lines : [])]
   : [tool.title ?? tool.text ?? (tool.items ?? []).map((i) => i.text).join(', ')]).map(String);
 
-/** hands: host, go(screen, { app? }), at() -> { screen, app? }, language(), tool(tool), confirm(tool) -> boolean,
+/** hands: host, go(screen, { app? }), at() -> { screen, app? }, language(), tool(tool), confirm(tool) -> boolean or { again: tool },
  *  changed(). Gives back { did, change, look, close }. */
 export function startChat({ host, go, at, language, tool = () => {}, confirm = async () => false, changed = () => {} }) {
   const t = (key) => {
@@ -306,7 +306,9 @@ export function startChat({ host, go, at, language, tool = () => {}, confirm = a
     let ok = false;
     try { ok = await confirm(entry); } catch { ok = false; }
     version += 1;
-    current = local({ said: offered(entry)[0], text: t(ok ? 'done' : 'failed') }).id;
+    // it changed under the question: asked again, with how it is now
+    const again = ok?.again;
+    current = local({ said: offered(entry)[0], text: t(ok === true ? 'done' : !again && entry.kind === 'connect' ? 'unsure' : 'failed'), ...(again ? { next: [again] } : {}) }).id;
     draw();
     announce(find(current).text);
     changed();
@@ -318,8 +320,10 @@ export function startChat({ host, go, at, language, tool = () => {}, confirm = a
   /** The answer in paragraphs, with where its parts came from and what waits for a yes. */
   function words(line) {
     const box = make('div', 'chat-words');
-    box.append(...String(line.text ?? '').split('\n').map((p) => make('span', '', p)));
-    for (const part of line.parts ?? []) box.append(make('span', part.ok === false ? 'chat-not' : '', part.from ? `${part.from}: ${part.text}` : part.text));
+    const parts = (line.parts ?? []).map((part) => ({ ok: part.ok, text: part.from ? `${part.from}: ${part.text}` : part.text }));
+    // the answer's own lines can be the parts again: each is shown once
+    box.append(...String(line.text ?? '').split('\n').filter((p) => !parts.some((part) => part.text === p)).map((p) => make('span', '', p)));
+    for (const part of parts) box.append(make('span', part.ok === false ? 'chat-not' : '', part.text));
     for (const entry of line.next ?? []) {
       const one = make('div', 'chat-next-one'), what = make('div', 'chat-words');
       what.append(...offered(entry).map((s) => make('span', '', s)));

@@ -7,7 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const there = fs.existsSync(new URL('../features/memory.mjs', import.meta.url));
-const { watched, fakeModel, cloud, filesUnder, sound } = there ? await import('./fixtures/watch.mjs') : {};
+const { watched, fakeModel, cloud, filesUnder, sound, watchEnv } = there ? await import('./fixtures/watch.mjs') : {};
 const store = there ? await import('../memory/store.mjs') : null;
 const { isSecret } = there ? await import('../memory/secrets.mjs') : {};
 const skip = there ? false : 'there is no memory in this version';
@@ -91,15 +91,18 @@ check('Work IQ on: the memory is not looked in and nothing of it is sent', async
 });
 
 check('captions, the interpreter and practice talk: what is said there is not remembered', async (t) => {
-  const w = await watched(t, { marks: ['Sumpfdotter'], heard: 'I am Sumpfdotter', answer: 'Sumpfdotter', before: on() });
+  // what others say is heard by the built-in recognition alone, so its stand-in is loaded; it hears "hello"
+  const hook = `${watchEnv('').NODE_OPTIONS} --import=${new URL('./fixtures/fake-transformers-hook.mjs', import.meta.url).href}`;
+  const w = await watched(t, { marks: ['Sumpfdotter'], heard: 'I am Sumpfdotter', answer: 'Sumpfdotter', before: on(), env: { NODE_OPTIONS: hook } });
   const say = async (route, body) => { const r = await w.post(`do/${route}`, body, Buffer.isBuffer(body) ? {} : { headers: json }); assert.equal(r.status, 200, `${route}: ${r.text}`); return r; };
-  assert.match((await say('captions-hear', sound())).text, /Sumpfdotter/);
+  assert.match((await say('captions-hear', sound())).text, /hello/i);
   await say('captions-missed', { text: 'I am Sumpfdotter, can you send it?' });
   await say('interpret-hear?mine=en&them=es&side=them&yes=1', sound());
   await say('interpret-say', { text: 'I am Sumpfdotter', from: 'es', to: 'en', yes: true });
   await say('practice-hear', sound());
   await say('practice-reply', { about: 'a raise', role: 'the boss', talk: [{ them: 'Hello', me: 'I am Sumpfdotter' }] });
   assert.equal(onDisk(w.dir).includes('Sumpfdotter'), false);
+  assert.doesNotMatch(onDisk(w.dir), /hello/i);
 });
 
 check('"delete my memory" (tapped) and "forget that" leave nothing, also not damaged or half-written files, after a restart too', async (t) => {

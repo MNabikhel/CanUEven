@@ -44,7 +44,11 @@ export function mountChat({ $, go, openTool, post, changed, way, cloudBuild }) {
     host, at, language: pageLanguage,
     go: (name, { app } = {}) => { go(app ? `app-${app}` : name); markPlaces(); },
     tool: (tool) => { go('try'); openTool(tool); },
-    confirm: async (entry) => (await post(`do/${entry.kind === 'connect' ? 'connect-yes' : 'kept-yes'}`, { id: entry.id })).ok !== false,
+    confirm: async (entry) => {
+      const connect = entry.kind === 'connect', lang = pageLanguage();
+      const r = await post(`do/${connect ? 'connect-yes' : 'kept-yes'}`, { id: entry.id, ...(connect && lang.startsWith('zh') ? { lang } : {}) });
+      return r.again ? { again: r.again } : r.ok !== false;
+    },
     changed: () => { changed(); look(); },
   });
   document.body.classList.add('has-chat');

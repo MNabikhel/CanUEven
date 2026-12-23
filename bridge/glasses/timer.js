@@ -176,6 +176,8 @@ export default {
 
     /** What the list asks: "Which one should stop?" */
     const asks = () => fill(w()[view.pick === 'add' && view.seconds < 0 ? 'less' : view.pick], { t: clock(Math.abs(view.seconds ?? 0)) });
+    /** "Back: Pasta", for a moment after "undo". */
+    const said = () => (view.said && now() < view.until ? view.said : '');
 
     return {
       take(tool) {
@@ -186,7 +188,7 @@ export default {
         if (tool.do === 'stop' && !tool.all && !tool.name && !tool.length && !tool.order && !tool.instead) {
           const up = ringing();
           if (up) over(up);
-          if (up ?? late) return tell(fill(t.timerOff, { n: nameOf(up ?? late) }));
+          if (up ?? late) { silenced = null; return tell(fill(t.timerOff, { n: nameOf(up ?? late) })); }      // stopped: nothing brings it back
         }
         // too much was taken off and it rang at once: "undo" brings the time back
         if (tool.do === 'undo' && rang?.was?.was.has(late.id) && (rang.was.did === 'set' || (rang.was.did === 'add' && rang.was.how < 0))) done = rang.was;
@@ -217,6 +219,8 @@ export default {
         }
         if (tool.do === 'undo') return undo();
         if (tool.do === 'other') return other();
+        // "stop" said over the one that rang, which holding to talk has taken off the display: not for another that runs
+        if (late && tool.do === 'stop' && !tool.all && meant(tool, [late]).length) return tell(fill(t.timerOff, { n: nameOf(late) }));
         if (late && ['add', 'restart', 'set'].includes(tool.do)) {         // "two more minutes" to the one that has just rung
           timers.push(late);
           if (!meant(tool).includes(late)) remove(late);
@@ -275,25 +279,24 @@ export default {
         if (!view.one && timers.length === 1 && !view.pick && !view.head) view = { at: timers[0].id, one: true };   // one is left: no list of one
         if (view.one) {
           const it = at(), many = timers.length > 1, n = timers.length, name = nameOf(it);
-          const said = view.said && now() < view.until ? view.said : '';    // "Back: Pasta", for a moment, where the top line is
           if (it.at && !it.pausedAt) {
             const when = [until(it), ...(view.first ? [t.whileOpen] : [])], time = timeText(it.end);
             const keys = waiting() ? back(t.backKeys.split('   ').slice(0, 2).join('   ')) : `${voice() ? `${t.talk}   ` : ''}${fill(many ? t.atMany : t.atOne, { n })}`;
-            const words = [cut(said || name), '', time, ...when, keys];
-            return paint ? clockScene({ title: said || t.reminder, clock: timeText(now()), time, lines: [{ text: name, lit: true }, ...when], foot: [keys], words }) : words;
+            const words = [cut(said() || name), '', time, ...when, keys];
+            return paint ? clockScene({ title: said() || t.reminder, clock: timeText(now()), time, lines: [{ text: name, lit: true }, ...when], foot: [keys], words }) : words;
           }
           const keys = fill(waiting() ? back(many ? t.backMany : it.pausedAt ? t.backPaused : t.backKeys) : many ? (it.pausedAt ? t.manyPaused : t.manyKeys) : it.pausedAt ? t.pausedKeys : t.timerKeys, { n });
           const time = clock(shown(it)), end = it.pausedAt ? t.paused : fill(t.upAt, { t: timeText(it.end) });
-          const head = `${cut(said || (it.label ? big(it.label) : t.timer), LINE_WIDTH - 12)}${it.pausedAt ? `  (${t.paused})` : ''}`;
+          const head = `${cut(said() || (it.label ? big(it.label) : t.timer), LINE_WIDTH - 12)}${it.pausedAt ? `  (${t.paused})` : ''}`;
           const words = [head, '', ...bigDigits(time), keys];               // digits made of text, for glasses that take no picture
-          return paint ? timerScene({ title: said || t.timer, clock: timeText(now()), time, share: Math.min(1, shown(it) / it.seconds), name: lasts(it), up: end, dim: Boolean(it.pausedAt), foot: [keys], words }) : words;
+          return paint ? timerScene({ title: said() || t.timer, clock: timeText(now()), time, share: Math.min(1, shown(it) / it.seconds), name: lasts(it), up: end, dim: Boolean(it.pausedAt), foot: [keys], words }) : words;
         }
         const all = sorted(), here = Math.max(0, all.indexOf(at())), from = Math.max(0, Math.min(here - 2, all.length - ROWS));
         const head = view.head ?? (view.pick ? asks() : fill(t.timers, { n: all.length })), keys = view.pick ? t.pickKeys : waiting() ? t.stepsKeys : t.listKeys;
-        const lead = (each) => (each.at && !each.pausedAt ? timeText(each.end) : clock(shown(each))), said = (each, name = nameOf) => `${name(each)}${each.pausedAt ? `  (${t.paused})` : ''}`;
-        const words = page([cut(head), ...all.slice(from, from + ROWS).map((each, i) => cut(`${from + i === here ? '>' : '  '} ${lead(each)}   ${said(each)}`))], [keys]);
+        const lead = (each) => (each.at && !each.pausedAt ? timeText(each.end) : clock(shown(each))), called = (each, name = nameOf) => `${name(each)}${each.pausedAt ? `  (${t.paused})` : ''}`;
+        const words = page([cut(head), ...all.slice(from, from + ROWS).map((each, i) => cut(`${from + i === here ? '>' : '  '} ${lead(each)}   ${called(each)}`))], [keys]);
         if (!paint || /\n/.test(head)) return words;
-        const row = (each) => each && { lead: lead(each), text: said(each, lasts) };
+        const row = (each) => each && { lead: lead(each), text: called(each, lasts) };
         return listScene({ title: head, count: `${here + 1}/${all.length}`, before: row(all[here - 1]), chosen: row(all[here]), after: all.slice(here + 1).map(row), more: (n) => fill(t.andMore, { n }), keys, words });
       },
       /** The large digits are a picture: this is what they say. */

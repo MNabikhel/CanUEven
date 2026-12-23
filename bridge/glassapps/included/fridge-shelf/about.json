@@ -1,0 +1,25 @@
+{
+  "kind": "glasses",
+  "name": "Fridge Shelf",
+  "about": "See what is in your fridge and what to use first. You say what you put in.",
+  "zh": { "name": "冰箱架子", "about": "看看冰箱里有什么、先吃哪样。放进什么，说一声就行。" },
+  "uses": [],
+  "hears": {
+    "en": [
+      "I [just] (put|stuck) {text} (in|into) [the|my] fridge",
+      "(put|add) {text} (in|into|to) [the|my] fridge",
+      "I [just] (ate|finished) {text} from [the|my] fridge",
+      { "say": "(what's|what is) [left] in [the|my] fridge", "ask": true },
+      { "say": "what should (I|we) use up [first]", "ask": true },
+      { "say": "what should (I|we) (eat|use) first from [the|my] fridge", "ask": true }
+    ],
+    "zh": [
+      "我[刚|刚刚]把{text}(放进|放到|放在|放入|放)冰箱[里|里面][了]",
+      "把{text}(放进|放到|放在|放入|放)冰箱[里|里面][了]",
+      "我[刚|刚刚]把冰箱[里|里面]的{text}(吃了|吃掉了|吃完了|喝了|喝完了)",
+      { "say": "冰箱[里|里面]还有(什么|啥)[东西|吃的]", "ask": true },
+      { "say": "冰箱[里|里面]有(什么|啥)[东西|吃的]", "ask": true },
+      { "say": "冰箱[里|里面][该|应该]先吃(什么|哪个|哪样)", "ask": true }
+    ]
+  }
+}

@@ -1201,8 +1201,8 @@ function aboutApp({ app } = {}) {
 /** An answer that is a tool opens it. False for an ordinary answer. */
 function openTool(r) {
   if (r.tool && glasses) first.opened(r.tool);
-  for (const { tool } of r.also ?? []) tools.behind(tool);                 // an order that came with a question: it runs on behind the answer
   if (r.tool) aboutApp(r.tool);
+  for (const { tool } of r.also ?? []) tools.behind(tool);                 // an order that came with a question: it runs on behind the answer
   const done = Boolean(r.tool) && tools.take(r.tool);
   if (done && r.under) tools.under(r.under);
   toolButtons();

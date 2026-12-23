@@ -414,7 +414,7 @@ export default {
     if (!kept.on && asked.do === 'keepLast' && /^(?:save|store|write)\b(?!.* down\b)/i.test(text.replace(POLITE, ''))) return null;
     if (asked.do === 'keep' || asked.do === 'keepLast') return { ...asked, on: kept.on, already: Boolean(before) && kept.items.some((i) => i.id === before.id) };
     // "forget my locker code" with notes off: the model would say it had forgotten it, and it cannot
-    if (!kept.on) return asked.do === 'forget' && (asked.sure || (/^my\b|^我的/iu.test(asked.about) && !/\b(?:timers?|alarms?|reminders?|lists?|questions?|answers?|chat|conversation)\b|计时|闹钟|提醒|清单|问题|回答|对话/iu.test(asked.about))) ? { ...asked, noteOff: true } : null;
+    if (!kept.on) return asked.do === 'forget' && (asked.sure || (/^my\b|^我的/iu.test(asked.about) && !/\b(?:timers?|alarms?|reminders?|lists?|notes?|questions?|answers?|chat|conversation)\b|计时|闹钟|提醒|清单|问题|回答|对话|笔记|记事/iu.test(asked.about))) ? { ...asked, noteOff: true } : null;
     const hidden = kept.encryptedOnly && !ctx.encrypted;
     if (asked.do === 'forgetLast') {
       const item = before && kept.items.find((i) => i.id === before.id);

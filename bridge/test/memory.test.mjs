@@ -78,9 +78,6 @@ test('a cloud model gets remembered lines only after a tick of its own', async (
   const w = await watched(t, { marks: ['Mondfalter'], env: cloud(far), before: (dir) => { store.setSettings(path.join(dir, 'kept'), { on: true }); store.add(path.join(dir, 'kept'), { said: 'My shoes are 43, Mondfalter' }); } });
   await w.ask('What size should I buy?');
   assert.equal(far.got('Mondfalter'), false);
-  await pc(w, 'assistant-may', { cloudApps: true });
-  await w.ask('What size should I buy?');
-  assert.equal(far.got('Mondfalter'), false, 'the tick for apps is not this one');
   await pc(w, 'memory-switch', { cloudMemory: true });
   await w.ask('What size should I buy?');
   assert.equal(far.got('Mondfalter'), true);

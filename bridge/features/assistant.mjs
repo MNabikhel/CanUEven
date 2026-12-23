@@ -4,7 +4,7 @@
 // The second is asked last, before the model: for what no feature for one order wanted.
 import { planEarly, planWide, planLate, run, undo, seen, forget } from '../assistant/index.mjs';
 import { planNamed } from '../assistant/services.mjs';
-import { rows, setUse, setCloudApps } from '../assistant/allowed.mjs';
+import { rows, setUse } from '../assistant/allowed.mjs';
 import { ways } from '../assistant/split.mjs';
 import { byRule } from '../assistant/own.mjs';
 import { isOff, offSaid } from './off.mjs';
@@ -12,8 +12,7 @@ import { words } from '../assistant/say.mjs';
 import { glassApps, lasting } from './glassapps.mjs';
 
 const BACK = /^(?:please )?(?:undo|undo (?:that|this|it)|take (?:that|it|this) back|no,? undo that)(?: please)?[.!]*$|^(?:撤销|撤銷|撤回|取消刚才的|取消剛才的)[。！]*$/iu;
-const cloudOf = (ctx) => (ctx.cfg.provider.cloud ? ctx.cfg.provider.name : '');
-const list = (ctx) => rows({ folder: ctx.folder, apps: glassApps(ctx).store.list(), cloud: cloudOf(ctx) });
+const list = (ctx) => rows({ folder: ctx.folder, apps: glassApps(ctx).store.list() });
 
 export const several = {
   name: 'assistant', quiet: true, talks: true,                              // talks: talk.mjs does not ask it for half a sentence
@@ -34,8 +33,7 @@ export const several = {
   pc: {
     'GET assistant-may': (ctx) => list(ctx),
     'POST assistant-may': (ctx, { body }) => {
-      if (typeof body?.cloudApps === 'boolean') setCloudApps(ctx.folder, body.cloudApps ? cloudOf(ctx) : '');
-      else setUse(ctx.folder, String(body?.id ?? ''), body?.on === true);
+      setUse(ctx.folder, String(body?.id ?? ''), body?.on === true);
       return list(ctx);
     },
   },

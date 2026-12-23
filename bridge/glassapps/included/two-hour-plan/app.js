@@ -1,11 +1,12 @@
-// Time Plan: what you say becomes blocks of the next two hours. Blocks without said minutes share what is left.
+// Time Plan: what you say becomes blocks of the next two hours. Said minutes are kept, blocks without share what is left.
 // All is worked out from kept moments: the plan goes on while the app is closed.
 const EN = {
   plan: 'Plan', unit: 'min', ask: 'What do you\nwant to do?', like: 'Like: "email 20 minutes, then a walk, then write the report"', ended: 'Your last plan ended at {t}.', older: 'Your last plan was on another day.', waited: 'Your last plan was not started.',
   hint: 'What do you want to do? Like:\n"emails 20 minutes, then a walk"', hintMore: 'Say what to add, "walk 40 minutes",\nor "skip the walk"', nothing: 'I heard nothing. Tap to try again.', failed: 'That did not work. Tap to try again.', what: 'I heard no activity. Tap to try again.', full: '{n} blocks are the most. The rest is left out.',
   start: 'Start', goOn: 'Go on', more: 'Say more', anew: 'Start over', next: 'Your next two hours', ends: 'Until {t}', stays: '{t} left', free: '{t} free at the end', over: '{a} in all: {t} more than two hours',
-  now: 'NOW', left: 'left', until: 'until {t}', then: 'until {t}, then {b}', last: 'until {t}, the last block', thenOnly: 'then {b}', lastOnly: 'the last block', done: 'All done', up: 'Time is up', upSay: 'That was the last block.', freeUntil: 'Free until {t}',
+  now: 'NOW', left: 'left', until: 'until {t}', then: 'until {t}, then {b}', last: 'until {t}, the last block', done: 'All done', up: 'Time is up', upSay: 'That was the last block.', freeUntil: 'Free until {t}',
   keysAsk: 'Tap: talk', keysAskAgain: 'Tap: talk   Up: last plan again', keysStart: 'Tap: start   Swipe: change', keysGoOn: 'Tap: go on   Swipe: change', keysNow: 'Tap: do this now', keysFirst: 'Tap: do this first', keysMove: '   Swipe: move', keysAnew: 'Tap: start over',
+  thenOnly: 'then {b}', lastOnly: 'the last block',
   keysRun: 'Tap: done   Up: 5 min more   Down: plan', keysNew: 'Tap: done   Up: back   Down: plan', keysSoon: 'Up: back   Down: plan', keysDone: 'Tap: new plan   Up: back', keysOver: 'Up: back',
   home: '{b} until {t}', remind: 'Now: {b}, {t}', remindDone: 'Time is up: that was your last block', min: '{m} min', hour: '{h} h', both: '{h} h {m}', comma: ', ', gone: '{b} is off',
 };
@@ -13,8 +14,9 @@ const ZH = {
   plan: '计划', unit: '分钟', thenOnly: '然后{b}', ask: '接下来两小时\n想做什么？', like: '比如：“回邮件20分钟，然后散步，再写报告”', ended: '上一个计划在{t}结束了。', older: '上一个计划不是今天的。', waited: '上一个计划还没有开始。',
   hint: '你想做什么？比如：\n“回邮件20分钟，然后散步”', hintMore: '说要加什么，“散步40分钟”，\n或者“去掉散步”', nothing: '没有听到。轻点再试。', failed: '没有成功。轻点再试。', what: '没听出要做什么。轻点再试。', full: '最多{n}段，其余的没有加进去。',
   start: '开始', goOn: '继续', more: '再加', anew: '重来', next: '接下来的两小时', ends: '到{t}', stays: '剩{t}', free: '最后还空{t}', over: '一共{a}，比两小时多{t}',
-  now: '现在', left: '剩余', until: '到{t}', then: '到{t}，接着：{b}', last: '到{t}，最后一段', lastOnly: '最后一段', done: '都做完了', up: '时间到了', upSay: '这是最后一段。', freeUntil: '{t}之前都有空',
+  now: '现在', left: '剩余', until: '到{t}', then: '到{t}，接着：{b}', last: '到{t}，最后一段', done: '都做完了', up: '时间到了', upSay: '这是最后一段。', freeUntil: '{t}之前都有空',
   keysAsk: '轻点：说话', keysAskAgain: '轻点：说话   上滑：再用上次的', keysStart: '轻点：开始   滑动：修改', keysGoOn: '轻点：继续   滑动：修改', keysNow: '轻点：现在做这个', keysFirst: '轻点：先做这个', keysMove: '   滑动：移动', keysAnew: '轻点：重来',
+  lastOnly: '最后一段',
   keysRun: '轻点：做完   上滑：加5分   下滑：计划', keysNew: '轻点：做完   上滑：返回   下滑：计划', keysSoon: '上滑：返回   下滑：计划', keysDone: '轻点：新计划   上滑：返回', keysOver: '上滑：返回',
   home: '{b}，到{t}', remind: '现在：{b}，{t}', remindDone: '时间到了，这是最后一段', min: '{m}分钟', hour: '{h}小时', both: '{h}小时{m}分', comma: '，', gone: '{b}去掉了',
 };
@@ -23,7 +25,7 @@ const MIN = 60000, SPAN = 120, MOST = 8, LEAST = 5, OLD = 30 * MIN; // OLD: then
 const fill = (s, o = {}) => s.replace(/\{(\w)\}/g, (_, k) => o[k]);
 const han = (s) => /[\u3400-\u9fff]/.test(s), list = (words) => new Set(words.split(' '));
 
-// ---- sentence to blocks: each length of time becomes <minutes>, then it is cut into things
+// ---- from a sentence to blocks: every length of time becomes <minutes>, then it is cut into things to do
 const ONES = 'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' '), TENS = 'twenty thirty forty fifty sixty seventy eighty ninety'.split(' ');
 const NUM = `(\\d+(?:\\.\\d+)?|(?:${TENS.join('|')})(?:[ -](?:${ONES.slice(1, 10).join('|')}))?\\b|(?:${ONES.slice(1).reverse().join('|')})\\b)`, HOUR = '[ -]?(?:hours?|hrs?|h)\\b', MINUTE = '[ -]?(?:minutes?|mins?)\\b', HOURS = '(?:小[时時]|[钟鐘][头頭])', ZNUM = '(\\d+(?:\\.\\d+)?|[一二两兩三四五六七八九十百]+)';
 function value(s) {
@@ -69,7 +71,6 @@ const begins = (s) => { const [a, b] = wordsOf(s); return DOES.has(a) || (MAYBE.
 const event = (s) => { const x = wordsOf(s).filter((v) => !/^(?:an?|some|my|the|short|quick|long|little)$/.test(v)); return x.length > 0 && x.length < 3 && (EVENTS.has(x[0]) || EVENTS.has(x.at(-1))) ? (FOOD.has(x.at(-1)) ? 2 : 1) : 0; };
 const ZDO = /^(?:[去给給写寫回打买買做看读讀跑洗吃喝练練发發订訂取寄付遛喂餵睡浇澆修画畫弹彈]|散步|整理|准备|準備|开会|開會|休息|学习|學習|复习|複習|收拾|锻炼|鍛鍊|健身|冥想|拖地|扫地|掃地|完成|检查|檢查)/;
 
-/** A name without its minutes and "I want to". */
 function clean(part) {
   let t = part.replace(/(?:\b(?:for|about|around|maybe|roughly|spend|spending|takes?|needs?|(?<!\b(?:log|sign|check) )in|within|to|only|just)\s+)*(?:花|用|只要?|大概|大约|大約|差不多|各|每[个個])*\s*<\d+>\s*(?:each\b|左右|的)?/gi, ' ').replace(/[<>"“”「」]|[:：](?!\d)/g, ' ').replace(/\s+/g, ' ').trim(), before;
   do {
@@ -104,7 +105,7 @@ function runOn(s) {
   });
   return out.map((x) => x.join(' '));
 }
-/** The minutes stand after the thing, or before it. */
+/** "email <20> a walk <30>" or "<20> email <30> a walk". */
 function byTimes(s) {
   const ahead = !clean(s.split('<')[0].replace(/[花用]\s*$/, ''));
   return s.split(ahead ? /(?=[花用]\s*<)|(?<![花用]\s*)(?=<)/ : /(?<=>)(?!\s*(?:on|of|with|about|each|for|to|左右)(?:\s|$))/);
@@ -116,7 +117,7 @@ function bought(before, parts) {
   return /^(?:(?:buy|get|bring)\b|去?[买買])/i.test(clean(before)) && k >= 0 && parts.slice(0, k + 1).flatMap((x) => x.split(/(?:^|\s+)and\s+|和/i).slice(0, 2)).map(clean).filter(Boolean)
     .every((x) => !begins(x) && event(x) !== 1 && !MAYBE.has(x.toLowerCase()) && !PAPER.test(x) && !/lunch|dinner|breakfast/i.test(x));
 }
-/** After a comma, only saying more: "the report, the long one", "a quick, easy walk". */
+/** After a comma, and only says more: "the report, the long one", "call Sam, my brother". */
 const saysMore = (before, s) => /^\s*(?:the|that|this) (?:.+ )?ones?\b|^\s*[^\s]{1,6}的那[份个個篇封本张張件]/i.test(s)
   || (/^(?:call|phone|ring|e?mail|text|message|meet|visit)\b|\bwith \S+$/i.test(clean(before)) && /\s[A-Z]\S*\s*$/.test(before) && /^\s*(?:my|our|his|her) (?:brother|sister|mum|mom|dad|mother|father|wife|husband|partner|son|daughter|boss|friend|colleague|cousin|uncle|aunt|neighbou?r)\b/i.test(s))
   || (/[给給找见見约約]/.test(before) && /^\s*(?:我|他|她)(?:的)?(?:([弟哥姐妹妈媽爸])\1|老婆|太太|老公|先生|儿子|兒子|女儿|女兒|老板|老闆|朋友|同事)\s*(?:<|$)/.test(s))
@@ -195,9 +196,8 @@ function putAside(g, ended, waited = false) {
   view = 'main'; pick = 'go'; g.save('plan', plan); remind(g);
 }
 function changed(g) { plan.at = ms(g); g.save('plan', plan); remind(g); }
-/** Reminds at each block's end. CanUEven takes 300 calls in ten minutes: near that, tick tries later. */
+/** Tells the wearer at the end of each block. CanUEven takes 300 such calls in ten minutes: near that the old ones stay, and tick tries again. */
 let calls = [], set = '', again = 0, left = null;
-/** The first screen says what is on now. */
 function leave(g) {
   const now = ms(g), all = plan.begin ? plan.blocks.filter((b) => end(b) > now).map((b) => ({ text: fill(w.home, { b: short(b.title, 10), t: clock(end(b)) }), until: end(b) })) : [], key = JSON.stringify(all), [first, ...then] = all;
   if (key === left) return;
@@ -303,9 +303,9 @@ function listScreen(g, running) {
   const go = on.is === 'go' || (running && it === now), bottom = go ? (running ? w.keysGoOn : w.keysStart) : ((it ? (running ? w.keysNow : on.i ? w.keysFirst : '') : on.is === 'more' ? w.keysAsk : w.keysAnew) + w.keysMove).trim();
   return { shapes, bottom, words: `${head}\n${it ? `> ${short(it.title, 18)}, ${much(it)}` : short(blocks.map((r) => `${short(plan.blocks[r.i].title, 11)} ${long(plan.blocks[r.i].min)}`).join(', '), 88)}` };
 }
-/** A block just begun after another: its name is the news. */
+/** Just begun: its name is the news, and the one before can still go on. */
 const isNew = (g) => { const i = nowAt(g); return i > 0 && ms(g) - plan.blocks[i].from < 1.5 * MIN && !plan.blocks[i].seen; };
-/** A "done" just after a block ended by itself was meant for that one. */
+/** A block has just ended by itself: a "done" now was meant for it. */
 const justOver = (g, b) => Boolean(b) && !b.was && ms(g) >= end(b) && ms(g) - end(b) < 3000;
 /** The large ring is how much of this block is left. A block that has just begun has a bell in it. */
 function runScreen(g) {
@@ -324,7 +324,7 @@ function doneScreen(g) {
   const early = plan.blocks.at(-1).was, head = early ? w.done : w.up, more = note || (plan.until > ms(g) + MIN ? fill(w.freeUntil, { t: clock(plan.until) }) : early ? '' : w.upSay);
   return { shapes: [...head_(g), ...D.ring(1), { icon: early ? 'check' : 'bell', at: [108, 138], size: 88, width: 6 }, ...D.beside(head, [more])], bottom: justOver(g, plan.blocks.at(-1)) ? w.keysOver : w.keysDone, words: more ? `${head}\n${more}` : head };
 }
-/** Draws only a changed picture. */
+/** Draws only another picture than before: tick asks every second. */
 function draw(g) {
   const at = phase(g);
   if (at === 'done' || at === 'ask') view = 'main';
@@ -339,13 +339,14 @@ const HEAD = /^(?:make|set|put|change|extend|lengthen|shorten|reduce|cut|take|re
 const MORE = /longer|more|extra|extend|lengthen|add|加|多|延/i, LESS = /shorte|less|reduce|cut|take|remove|[短少减減]/i;
 const OFF = /^(?:no more|no|remove|delete|drop|skip|cancel|take off|cross off)\s+(.+)$|^(?:不[要用]|[去删刪]掉|取消)(.+?)了?$|^不(.+)了$/i;
 const ADD = /^add\s+(?!.*\bto\b)|^加(?![班油急入热熱密强強快固盖蓋湿濕工仓倉拿])/i;
-/** The block a name means. Its end is enough if only one fits: "the report". */
+/** The block meant by a name. Its end is enough when that fits one block: "the report" is "Write the report". */
 function known(there, title) {
   const bare = (s) => s.toLowerCase().replace(/^(?:the|my|some|go for an?|take an?|have an?) /, ''), name = bare(title), gap = han(name) ? '' : ' ';
   const all = name ? there.filter((b) => (gap + bare(b.title)).endsWith(gap + name)) : [];
   return all.find((b) => bare(b.title) === name) ?? (all.length === 1 ? all[0] : undefined);
 }
-/** A piece: { what: 'remove'|'set'|'more'|'less', block, minutes } or { text } (new). last: the piece before. null: meant for a block that is not there. */
+/** One piece: { what: 'remove', 'set', 'more' or 'less', block, minutes }, or { text } for something new. last: the piece before, its verb still counts.
+ * null: meant for a block that is not there. */
 function read(there, piece, last, by = '') {
   let s = piece.trim().replace(/^(?:(?:and|then|please|can you|could you)\s+|[请請]|[帮幫]我)+/i, '').replace(/\s*(?:\bplease|吧)$/i, '');
   if (!s) return { text: '' };
@@ -413,7 +414,7 @@ function add(g, words) {
   pick = 'go'; changed(g);
   for (const b of off) if (plan.blocks.includes(b)) takeOff(g, plan.blocks.indexOf(b));
 }
-/** This one now, the current one behind it with its minutes left. */
+/** This one now, the block of now behind it with the minutes it has left. */
 function doNow(g, i) {
   const m = minute(g), k = nowAt(g), on = plan.blocks[k], it = plan.blocks[i], gone = Math.round((m - on.from) / MIN);
   plan.blocks.splice(i, 1);
@@ -436,7 +437,7 @@ function takeOff(g, i) {
   else if (running && i !== now) lay(now + 1, end(plan.blocks[now])); else lay(Math.max(0, now), minute(g));
   changed(g);
 }
-/** The block before goes on, five minutes at least. */
+/** The block before goes on, until its own end or for five minutes. */
 function back(g, i) {
   const b = plan.blocks[i], to = Math.max(b.was ?? 0, minute(g) + 5 * MIN);
   b.min = Math.round((to - b.from) / MIN); delete b.was; b.seen = true; // seen: show its time, not its name as news

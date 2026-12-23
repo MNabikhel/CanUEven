@@ -6,13 +6,15 @@ const WORDS = {
     title: 'Next Meeting', head: 'Next meeting', wait: 'Looking at your calendar...', missing: ['No calendar connected yet', 'On the computer, open Connectors in CanUEven and add your calendar.'], stillMissing: 'Still no calendar',
     in: 'In {t}', soon: 'Starting now', left: 'NOW   {t} left', wrap: '{t} left: who does what, by when?', over: 'It is over.', min: '{n} min', day: '{n} days', after: 'Straight after: {e}', free: 'Then free for {t}', same: 'At the same time: {e}', read: 'Calendar last read at {t}', last: 'LAST TIME: "{s}"', noted: 'FOR NEXT TIME: "{s}"',
     keys: 'Tap: add a note', keysAfter: 'Tap: note on {e}', keysMove: '   Swipe: next', hint: 'A note to see next time, like:\n"bring the new numbers"', hintGone: '\nor "delete it"', about: '{e}, for next time', keysKeep: 'Tap: keep   Swipe: say it again', delete: '{e}: delete this note?', keysDelete: 'Tap: delete   Swipe: leave it', noNote: 'There is no note on this meeting yet.', deaf: 'I did not hear anything. Tap to try again.', keysDeaf: 'Tap: talk again   Swipe: back', none: 'No meetings in the next 7 days.', keysAgain: 'Tap: look again', week: 'Sun Mon Tue Wed Thu Fri Sat'.split(' '), tomorrow: 'tomorrow', allDay: 'All day, {d}: {e}', today: 'today',
-    minutes: 'min to go', hours: 'to go', days: 'days', daysLeft: 'days left', until: 'until {t}', minLeft: 'min left', hoursLeft: 'left', long: '{h} h', both: '{h} h {m}', comma: ', ', headLast: 'Last time: {s}', headNext: 'Next time: {s}', mine: 'YOUR NOTE: "{s}"', headMine: 'Your note: {s}', headAhead: 'NEXT MEETING', kept: 'Noted for your next meeting', where: 'It waits in Next Meeting.', yours: 'For your next meeting', noneYet: 'No note for your next meeting', unread: 'Open Next Meeting for that: it has to look at your calendar.', full: 'No more room in this note',
+    minutes: 'min to go', hours: 'to go', days: 'days', daysLeft: 'days left', until: 'until {t}', minLeft: 'min left', hoursLeft: 'left', long: '{h} h', both: '{h} h {m}', comma: ', ', headLast: 'Last time: {s}', headNext: 'Next time: {s}',
+    mine: 'YOUR NOTE: "{s}"', headMine: 'Your note: {s}', headAhead: 'NEXT MEETING', kept: 'Noted for your next meeting', where: 'It waits in Next Meeting.', yours: 'For your next meeting', noneYet: 'No note for your next meeting', unread: 'Open Next Meeting for that: it has to look at your calendar.', full: 'No more room in this note',
   },
   zh: {
     title: '下个会议', head: '下个会议', wait: '正在看你的日历……', missing: ['还没有连接日历', '请在电脑上打开 CanUEven 的“连接”，添加你的日历。'], stillMissing: '还是没有日历',
     in: '还有{t}', soon: '现在开始', left: '进行中   还剩{t}', wrap: '还剩{t}：谁做什么，何时完成？', over: '结束了。', min: '{n}分钟', day: '{n}天', after: '紧接着：{e}', free: '之后空闲{t}', same: '同时还有：{e}', read: '日历上次读取：{t}', last: '【上次】“{s}”', noted: '【留给下次】“{s}”',
     keys: '轻点：记一句', keysAfter: '轻点：给“{e}”记一句', keysMove: '   滑动：下一个', hint: '下次想看到的话，比如：\n“带上新数字”', hintGone: '\n或者“删掉”', about: '{e}，留给下次', keysKeep: '轻点：保存   滑动：重说', delete: '{e}：删掉这一句？', keysDelete: '轻点：删掉   滑动：留着', noNote: '这个会议还没有记过话。', deaf: '什么也没听到。轻点再试一次。', keysDeaf: '轻点：再说一次   滑动：返回', none: '未来7天没有会议。', keysAgain: '轻点：再看一次', week: ['周日', '周一', '周二', '周三', '周四', '周五', '周六'], tomorrow: '明天', allDay: '{d}全天：{e}', today: '今天',
-    minutes: '分钟后', hours: '后开始', days: '天后', daysLeft: '天剩余', until: '到{t}', minLeft: '分钟剩余', hoursLeft: '剩余', long: '{h}小时', both: '{h}小时{m}分', comma: '，', headLast: '上次：{s}', headNext: '留给下次：{s}', mine: '【你记的】“{s}”', headMine: '你记的：{s}', headAhead: '下个会议', kept: '给下个会议记下了', where: '打开“下个会议”就能看到。', yours: '下个会议', noneYet: '下个会议还没有记过话', unread: '请打开“下个会议”：要先看你的日历。', full: '这一句放不下更多了',
+    minutes: '分钟后', hours: '后开始', days: '天后', daysLeft: '天剩余', until: '到{t}', minLeft: '分钟剩余', hoursLeft: '剩余', long: '{h}小时', both: '{h}小时{m}分', comma: '，', headLast: '上次：{s}', headNext: '留给下次：{s}',
+    mine: '【你记的】“{s}”', headMine: '你记的：{s}', headAhead: '下个会议', kept: '给下个会议记下了', where: '打开“下个会议”就能看到。', yours: '下个会议', noneYet: '下个会议还没有记过话', unread: '请打开“下个会议”：要先看你的日历。', full: '这一句放不下更多了',
   },
 };
 const MIN = 60000, AFTER = 10 * MIN, SHOWN = 5000;
@@ -211,8 +213,8 @@ function settle(g) {
 function answer(g, found) {
   const now = ms(g), ahead = g.load('ahead', null), zh = w.comma === '，', end = zh ? '' : '.', q = (s) => (zh ? `“${s}”` : `"${s}"`);
   const tell = (head, text, small = '') => {
-    const said = D.fit(text, 544, [[36, 3], [24, 4], [20, 5]]);
-    g.draw({ shapes: [...D.top(head), D.T(text, 16, 62 + (said.rows * said.size * 1.22) / 2, said.size, { bold: true, room: 544, lines: said.lines }), ...(small ? [D.quiet(small, 16, 234, 20, { room: 544 })] : [])], words: [head, text, small].filter(Boolean).join('\n') });
+    const said = D.fit(text, 544, [[36, 3], [24, 5], [20, 6]]);
+    g.draw({ shapes: [...D.top(head), D.T(text, 16, Math.round(56 + (said.rows * said.size * 1.22) / 2), said.size, { bold: true, room: 544, lines: said.lines }), ...(small ? [D.quiet(small, 16, 236, 20, { room: 544 })] : [])], words: [head, text, small].filter(Boolean).join('\n') });
     return `${head}${zh ? '：' : ': '}${text}`;
   };
   const only = (text) => { g.draw({ shapes: [...D.top(w.head), ...D.sign('speech', text)], words: text }); return text; };
