@@ -45,3 +45,12 @@ test('"we are out of milk, add bread" adds both to the list', async () => {
     }
   }
 });
+
+test('帮我加一个任务预算30分钟 is left to the AI, and a clear thing to do still goes on the list', async () => {
+  for (const way of WAYS) {
+    for (const s of ['帮我加一个任务预算30分钟', '幫我加一個任務預算30分鐘', '加一个任务时长两小时', '新建一个任务优先级高', '加一个任务，预计半小时', '添加一个任务预算']) assert.equal((await say(s, { way }))?.tool, undefined, `${way} ${s}`);
+    for (const [s, task] of [['加一个任务给老板回邮件', '给老板回邮件'], ['帮我加一个任务做预算', '做预算'], ['加一个任务预算会议纪要发给老板', '预算会议纪要发给老板'], ['加一个任务时间表发给老板', '时间表发给老板'], ['加一个任务跑步30分钟', '跑步30分钟']]) {
+      assert.deepEqual((await say(s, { way }))?.tool?.items, [task], `${way} ${s}`);
+    }
+  }
+});
