@@ -774,3 +774,7 @@ test('a computer too small for any model: Home says so and offers the settings, 
   const is = setup.homeState({ health, pc: { targets: [{}] }, lm: { inUse: true, suggestion: null } });
   assert.deepEqual([is.state, is.lead], ['fault', error]);
 });
+
+test('an Escape that only shuts an input method\'s characters throws no typed words away', () => {
+  for (const file of ['builder.js', 'kept.js', 'papers.js', 'connect.js']) for (const line of read(`panel/${file}`).split('\n').filter((l) => /key (!==|===) 'Escape'/.test(l) && /shut\(true\)|stop\(\)|back\(\)|draft/.test(l))) assert.match(line, /isComposing/, `${file}: ${line.trim()}`);
+});

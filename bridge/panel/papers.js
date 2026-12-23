@@ -132,7 +132,7 @@ export default {
           field.setAttribute('aria-label', `New name: ${p.name}`); field.dataset.renaming = '1';
           const save = async () => { try { const { name } = await post('papers-rename', { id: p.id, name: field.value }); note(`It is called “${name}” now.`, 'good'); naming = ''; await load(); draw(`renamed ${p.id}`); } catch (e) { note(e.message, 'bad'); } };
           field.oninput = () => { typed = field.value; };
-          field.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) save(); else if (e.key === 'Escape') back(); };
+          field.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) save(); else if (e.key === 'Escape' && !e.isComposing) back(); };
           does.append(el('div', { className: 'field plain' }, field), button('Save the name', save), button('Cancel', back));
           if (focus === `name ${p.id}`) setTimeout(() => { field.focus(); field.select(); });
           // drawn again while the name was being typed (a file was finished): the keyboard goes back where it was

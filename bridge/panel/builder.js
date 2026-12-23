@@ -273,7 +273,7 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
   function left(byHand) { if (byHand) back(); else if (here()) begin(); }
   $('app-back').onclick = () => back();
   $('app-one').addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape') return;
+    if (e.key !== 'Escape' || e.isComposing) return;           // it only shuts an input method's list of characters
     if (part === 'ask' && $('app-part').contains(e.target)) { part = draft = ''; draw(); find('app-end', one, 'change')?.focus(); } else if (!e.target.matches?.('input')) back();
   });
   async function change(text) {
@@ -493,7 +493,7 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
   }
   function shut(focus = false) { formOpen = false; $('build-key').value = ''; note2(''); if (builder) drawForm(); if (focus) ($('app-want').value.trim() ? $('app-build-glasses') : $('build-choose')).focus(); }
   $('build-choose').onclick = () => choose();
-  $('build-form').addEventListener('keydown', (e) => { if (e.key === 'Escape') shut(true); });
+  $('build-form').addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.isComposing) shut(true); });
   for (const r of document.getElementsByName('build')) r.onchange = () => { pick = r.value; note2(''); drawForm(); };
   $('build-model').onchange = () => { price(); $('build-name-row').hidden = $('build-model').value !== OTHER; if (!$('build-name-row').hidden) $('build-model-name').focus(); };
   $('build-other').onclick = () => { service = service === 'anthropic' ? 'openai' : 'anthropic'; $('build-key').value = ''; note2(''); drawForm(); };

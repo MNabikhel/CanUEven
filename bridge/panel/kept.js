@@ -77,7 +77,7 @@ export default {
           editing = item.id; draw(); focusOn(item.id, 'field');            // the words stay in the box, to try again
         };
         field.addEventListener('input', () => { draft = field.value; });
-        field.addEventListener('keydown', (e) => { if (e.key === 'Escape') stop(); });
+        field.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.isComposing) stop(); });
         buttons.append(button('Save', save), button('Cancel', stop));
       } else if (asking === item.id) {
         li.querySelector('.detail').textContent = "Delete it for good? It can't be brought back.";
