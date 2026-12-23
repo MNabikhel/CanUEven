@@ -5,7 +5,7 @@
 // only be courtesies, or tell something. As soon as one of them asks or wants something, the sentence is not
 // for here: "never mind the price, which one is better?" goes to the model whole.
 import { loosen } from './words.mjs';
-import { alike, correction } from '../answers.mjs';
+import { alike, correction, bringsText } from '../answers.mjs';
 import { isChinese } from '../lib.mjs';
 import { zhNumber } from '../features/said.mjs';
 
@@ -69,6 +69,7 @@ const sortOf = (p, english, chinese) => (p.whole.length > 120 ? null : HAN.test(
 
 /** Another way to say "shorter", "more simply" ...: 'shorter' | 'simply' | 'more' | 'mandarin' | 'english' | 'wrong', or null. Asked only when an answer is there. */
 export function again(said, now) {
+  if (bringsText(said.raw)) return null;                                  // its own text is worked on, not the last answer
   if (now?.about || /\bno more\b/i.test(said.raw)) return null;                                            // "shorter" is then about the timer, the list ...
   let how = null, tale = false;
   for (const p of parts(said.raw)) {

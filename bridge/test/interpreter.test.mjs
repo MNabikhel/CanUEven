@@ -309,7 +309,7 @@ test('a language can be chosen on the glasses, and one sentence leads to hearing
   const g = setUp(conversation), french = { ...spanish, code: 'fr', name: 'French' };
   g.tools.take({ kind: 'interpreter', do: 'choose', mine: 'en', languages: [spanish, french], lang: 'en' }); g.tools.down(); assert.match(g.screen, /> French/); g.tools.tap(); assert.match(g.screen, /French and English/);
   g.tools.take({ ...start, do: 'phrase', asked: 'Where is the station?', text: '¿Dónde está la estación?', parts: [] }); await settle();
-  assert.match(g.screen, /¿Dónde[\s\S]*Means: Where[\s\S]*Tap: hear an answer/); await g.speak(); assert.match(g.screen, /Spanish > English[\s\S]*Where is the station/);
+  assert.match(g.screen, /¿Dónde[\s\S]*Means: Where[\s\S]*Tap: talk {3}Double tap: end/); await g.speak(); assert.match(g.screen, /Spanish > English[\s\S]*Where is the station/);
 });
 test('every screen fits on the display, in each language, however long the sentence', async () => {
   const long = 'a very long sentence that goes on and on and on '.repeat(12), zh = '很长的一句话一直说下去没有停下来的意思'.repeat(12);
@@ -356,9 +356,10 @@ test('after one translated sentence, what the wearer says next is asked, not tra
     const g = setUp({ 'interpret-hear': { heard: said, side: 'me' }, 'interpret-say': { text: 'x' } }, { ask: (t) => asked.push(t) });
     g.tools.take({ kind: 'interpreter', do: 'phrase', mine: zh ? 'zh' : 'en', them: spanish, online: '', mark: '', lang: zh ? 'zh' : 'en', asked: 'pharmacy', text: 'farmacia', parts: [] });
     await settle();
-    assert.match(g.screen, zh ? /点两下：结束/ : /Double tap: end/, 'the screen says how to leave');
+    assert.match(g.screen, zh ? /轻点：说话 {3}点两下：结束/ : /Tap: talk {3}Double tap: end/, 'the screen says how to leave');
     g.tools.tap(); await settle(); assert.match(g.screen, zh ? /就当作新问题/ : /asked as a new question/);
     g.onSound(new Uint8Array(3200), 'self'); g.tools.tap(); await settle(); await settle();
+    assert.match(g.posts.at(-1)[0], /turn=me&role=self$/, 'no side is forced: the language decides');
     assert.deepEqual(asked, [said]); assert.equal(g.tools.open, ''); assert.equal(g.mic, false); assert.equal(g.sheet, null);
     assert.equal(g.posts.filter(([n]) => n === 'interpret-say').length, 1, 'only the meaning of the first sentence');
   }
@@ -374,12 +375,24 @@ test('after the other person has answered it is a conversation, and a conversati
   g.tools.take(start); await g.speak(); await settle(); assert.match(g.screen, /Gracias/); assert.deepEqual(asked, []);
 });
 
+test('"stop translating" and its like leave a conversation, said or typed', async () => {
+  for (const said of ['Stop translating.', 'End the conversation', 'Please stop interpreting', '停止翻译', '结束对话。', '別再翻譯了']) {
+    for (const typed of [false, true]) {
+      const g = setUp({ 'interpret-hear': { heard: said, side: 'me' }, 'interpret-say': { text: 'x' } });
+      g.tools.take(start); if (typed) assert.equal(g.tools.typed(said), true); else await g.speak();
+      assert.equal(g.tools.open, '', said); assert.equal(g.sheet, null); assert.equal(g.mic, false); assert.deepEqual(g.posts.filter(([n]) => n === 'interpret-say'), []);
+    }
+  }
+});
+
 test('through the real server: a question about a word is answered, and none of 40 follow-ups opens the interpreter', async (t) => {
+  const seen = [];                                                       // the last message of each request to the model
   // a stand-in for a small model: it translates when told to, and otherwise likes to call an interpreter
   const lm = http.createServer(async (req, res) => {
     let raw = ''; for await (const c of req) raw += c;
     if (req.url.endsWith('/models')) return res.end(JSON.stringify({ data: [{ id: 'made-up-1.5b' }] }));
-    const q = JSON.parse(raw), translating = /You are an interpreter/.test(q.messages[0].content);
+    const q = JSON.parse(raw); seen.push(q.messages.at(-1).content);
+    const translating = /You are an interpreter/.test(q.messages[0].content);
     const content = translating ? '薬局はどこですか' : 'It means enjoy your meal. {"kind":"interpreter","do":"start"}';
     const message = { role: 'assistant', content, ...(translating ? {} : { tool_calls: [{ id: '1', type: 'function', function: { name: 'interpreter', arguments: '{"do":"start","to":"ja"}' } }] }) };
     if (!q.stream) return res.end(JSON.stringify({ choices: [{ message }] }));
@@ -399,6 +412,13 @@ test('through the real server: a question about a word is answered, and none of 
     const r = await call('ask-text', { text: said });
     assert.ok(r.tool?.kind !== 'interpreter', `${said} opened the interpreter: ${JSON.stringify(r)}`);
     if (said === FOLLOW[0]) assert.match(r.reply, /enjoy your meal/);
+  }
+  // after an answer, a sentence that brings its own text is asked as it is, not taken as "change the last answer"
+  for (const said of ['Translate into English: je voudrais un café', '翻译成英文：我很想你', 'Make it shorter: we are pleased to announce that we are open']) {
+    await call('ask-text', { text: 'Why is the sky blue' });
+    seen.length = 0;
+    await call('ask-text', { text: said });
+    assert.ok(seen.at(-1).includes(said.split(/[:：]/)[1].trim()), `${said} -> ${seen.at(-1)}`);
   }
 });
 
