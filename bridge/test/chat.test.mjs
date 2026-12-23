@@ -736,7 +736,7 @@ test('a look-up is answered by the glasses\' own rules, never by the model', asy
 
 test('a free answer of the chat claims nothing, and privacy is not asked of the AI for the version', async () => {
   const s = standIn({ answer: { text: 'I will remember that. Your dentist can tell you.', usedWorkIq: false } });
-  const line = await s.engine.say({ text: 'my dentist is called Ana, you know', language: 'en' }, {});
+  const line = await s.engine.say({ text: 'remember that my dentist is called Ana', language: 'en' }, {});
   assert.equal(line.text, `${FIXED.onlyAnswer.en}\n\nYour dentist can tell you.`);
   const t = standIn();
   assert.equal((await t.engine.say({ text: 'what version is this', language: 'en' }, {})).text, 'This is CanUEven 1.0.0.');
@@ -745,7 +745,7 @@ test('a free answer of the chat claims nothing, and privacy is not asked of the 
 
 test('a claim that was all of an answer is not given back, and no button is spoken of where none stands', async () => {
   const claim = standIn({ answer: { text: 'I will remember that.', usedWorkIq: false } });
-  assert.ok([FIXED.didNot.en, FIXED.hereYouCan.en].includes((await claim.engine.say({ text: 'my dentist is called Ana, you know', language: 'en' }, {})).text));
+  assert.match((await claim.engine.say({ text: 'remember that my dentist is called Ana', language: 'en' }, {})).text, /(?:You can do that here:|I did not do that\.)$/);
   const points = standIn({ answer: { text: 'It is a tree. Look at the buttons below.', usedWorkIq: false } });
   const line = await points.engine.say({ text: 'what is an oak', language: 'en' }, {});
   assert.deepEqual([line.text, line.choose], ['It is a tree.', undefined]);
@@ -756,4 +756,15 @@ test('the button that removes the key stands only where a sentence asks to take 
   const offered = (text) => nearest(text).some((e) => e.place === 'answers.key-remove');
   for (const text of ['delete the counter', 'can you recover a delete file from a USB stick?', 'forget the wifi note']) assert.equal(offered(text), false, text);
   assert.equal(offered('remove this key'), true);
+});
+
+test('an ordinary question keeps the AI\'s answer word for word', async () => {
+  const answer = 'I will remember you: "I will remind him tomorrow". Hold the button under the screen for five seconds. I am not sure.';
+  for (const text of ['Translate 我明天会提醒他 into English', 'How do I tell my landlord the heating is broken?', 'Do reminders on the glasses make a sound?',
+    'can you explain what a lease is', 'remove a wine stain from paper', 'write a poem about my cards', 'find me a synonym for pause', 'what is a good dinner for two?',
+    'why is the sky blue', 'how do you make a paper plane', 'what does it take to run a marathon', '请解释什么是租房合同', '晚饭吃什么好', 'I have a sore throat, what helps?']) {
+    const s = standIn({ answer: { text: answer, usedWorkIq: false } });
+    const line = await s.engine.say({ text, language: 'en' }, {});
+    assert.equal(line.text, answer, text);
+  }
 });

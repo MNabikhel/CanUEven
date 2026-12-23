@@ -160,7 +160,7 @@ function listed(said, now) {
   const fresh = zh ? new RegExp(`(?:写|做|列|开|建|新)(?:一|个|份|张|的)*${ZH_LIST}`, 'u').test(s) : /\b(?:new|make|start|write|create|another|do|draw|draft|give|prepare)\b[^.,]*list\b/.test(s);
   // "make a to do list: call the dentist, pay rent": after the colon every comma is between two lines, whatever word follows it
   const spelt = /^(?:please )?(?:make|start|create)(?: me)? (?:a|my) ([\w -]{0,20}?) ?list ?: ?(.+?)[.!]*$/i.exec(said.raw.trim());
-  if (spelt) {
+  if (spelt && /to-? ?do|task/i.test(spelt[1])) {
     const items = spelt[2].split(/[,;]+/).map((i) => i.trim().replace(/^and /i, '')).filter(Boolean).slice(0, MOST_ITEMS), title = spelt[1] ? `${capital(spelt[1].trim())} list` : 'List';
     if (items.length > 1) return { sure: true, whole: true, tool: { kind: 'list', do: 'start', title, items }, reply: [title, ...items.map((i) => `- ${i}`)].join('\n') };
   }
