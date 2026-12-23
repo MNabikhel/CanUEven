@@ -67,7 +67,7 @@ export function daysOf(when, now = Date.now()) {
   const some = w.match(/^the next (\w+) days$/);
   if (some) return from(0, COUNTS.includes(some[1]) ? COUNTS.indexOf(some[1]) + 2 : Math.min(62, Number(some[1])) || 1);
   const later = w.match(/^in (\w+) days$/);
-  if (later) return from(COUNTS.indexOf(later[1]) + 2 || Number(later[1]) || 1);
+  if (later) return from(COUNTS.includes(later[1]) ? COUNTS.indexOf(later[1]) + 2 : Number(later[1]) || 1);
   if (/this month|这个月|next month|下个月/.test(w)) {
     const d = new Date(now), next = /next|下/.test(w) ? 1 : 0, last = new Date(d.getFullYear(), d.getMonth() + 1 + next, 0).getDate();
     return next ? { from: dayText(new Date(d.getFullYear(), d.getMonth() + 1, 1)), days: last } : from(0, last - d.getDate() + 1);
@@ -454,7 +454,9 @@ const fresh = (o) => (o && o.until > Date.now() ? o : null);
 /** The lines the glasses show under their question. With a to-do in words the question names it already. */
 const offered = (tool, lines) => (tool.todo ? tool : { ...tool, lines });
 /** more: what the question on the glasses says in words of its own (glasses/connect.js). What is sent stays in lines, whole. */
-function offer(conn, tool, args, plan, more = {}) { return waiting({ conn: conn.id, made: conn.made, tool, args, mark: plan.mark }, plan, { ...(conn.kind === 'example' ? { sample: true } : {}), ...more }); }
+function offer(conn, tool, args, plan, more = {}) {
+  return waiting({ conn: conn.id, made: conn.made, tool, args, mark: plan.mark }, plan, { ...(conn.kind === 'example' ? { sample: true } : {}), ...more });
+}
 /** For the assistant: the same question before something of our own that takes something away. does() answers { ok, en?, zh? }. */
 const offerOwn = (plan, does) => waiting({ does }, plan);
 function waiting(what, plan, more = {}) {
@@ -695,4 +697,4 @@ const connect = {
 };
 export default connect;
 // for the assistant (assistant/services.mjs)
-export { calendarAnswer, theList, todosPlain, todoRequest, offer, offerOwn, easyTodo, squash, onlyOn, lentTo };
+export { calendarAnswer, theList, todosPlain, todoRequest, offer, offerOwn, easyTodo, squash, onlyOn, lentTo, dayIn };

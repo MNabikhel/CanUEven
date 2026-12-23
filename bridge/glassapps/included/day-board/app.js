@@ -13,7 +13,8 @@ const EN = {
   board: 'Your day', keysGo: 'Tap: start', keysSortAll: 'Up: sort', keysBack: 'Up: undo', keysAdd: 'Down: add', keysFinish: 'Tap: end',
   hero: 'NOW', stamp: 'Done', next: 'Then', last: 'The last one', keysNow: 'Tap: done   Up: board   Down: later', asking: 'Ticking it off...', left: 'Still here, as it was', failed: 'Not ticked off. Tap to try again.', only: 'It is the only card left', keysWait: 'One moment',
   ends: 'done', endLine: 'Well done.', endOne: 'And it counts.', endNone: 'A free day', endNoneLine: 'Nothing has to happen today.', rest: '{n} waiting for another day', more: '{n} more on your list', keysEndOwn: 'Tap: add a card', keysEnd: 'Tap: look for new ones',
-  today: 'due today', tomorrow: 'due tomorrow', due: 'due {d}', late: 'was due {d}', noCards: 'No cards on your board yet', listed: 'Your to-do list is read when you open it.', months: 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' '),
+  today: 'due today', tomorrow: 'due tomorrow', due: 'due {d}', late: 'was due {d}', months: 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' '),
+  noCards: 'No cards on your board yet', listed: 'Your to-do list is read when you open it.',
 };
 const ZH = {
   name: '今日卡片', wait: '正在取你的卡片……',
@@ -25,14 +26,16 @@ const ZH = {
   board: '你的一天', keysGo: '轻点：开始', keysSortAll: '上滑：整理', keysBack: '上滑：撤回', keysAdd: '下滑：添加', keysFinish: '轻点：结束',
   hero: '现在', stamp: '完成', next: '接着', last: '最后一张', keysNow: '轻点：完成   上滑：总览   下滑：稍后', asking: '正在勾掉……', left: '还在这里，没有改动', failed: '没有勾掉。轻点再试。', only: '只剩这一张了', keysWait: '请稍等',
   ends: '张完成', endLine: '干得好。', endOne: '一张也算数。', endNone: '自由的一天', endNoneLine: '今天没有非做不可的事。', rest: '{n}张留到以后', more: '清单上还有{n}件', keysEndOwn: '轻点：添加卡片', keysEnd: '轻点：看看有没有新的',
-  today: '今天到期', tomorrow: '明天到期', due: '{d}到期', late: '原定{d}', noCards: '板上还没有卡片', listed: '打开时才会读你的清单。',
+  today: '今天到期', tomorrow: '明天到期', due: '{d}到期', late: '原定{d}',
+  noCards: '板上还没有卡片', listed: '打开时才会读你的清单。',
 };
 const HANT = {
   ...ZH, hello: '今天想做\n什麼？', helloSay: '說幾件事，中間說「下一個」。', keysHello: '輕點：說出任務', keysReturn: '滑動：返回', helloWords: '還沒有卡片。輕點，說出想做的事。', nothing: '沒有聽到。輕點再試。',
   hint: '中間說「下一個」：給媽媽打電話，下一個，買牛奶', hintOne: '重新說一遍，或者說「刪掉」', heard: '張卡片', heardOne: '張卡片', wrong: '不對？滑到那張，重新說。', keysHeard: '輕點：看今天   滑動：改一張', keysChange: '輕點：重新說   滑動：下一張', over: '還有{n}件放不下', full: '一天有這些就夠了。', clearSay: '清單上沒有事了，真好。', keysClear: '輕點：再看一次   滑動：自己說', trouble: '清單沒有回應', keysTrouble: '輕點：再試一次   滑動：自己說',
   now: '現在', later: '稍後', no: '今天不做', keysSort: '輕點：今天不做   滑動：現在、稍後', sortWords: '第{a}張，共{b}張：{t}', keysGo: '輕點：開始', keysAdd: '下滑：新增', keysFinish: '輕點：結束',
   hero: '現在', next: '接著', last: '最後一張', keysNow: '輕點：完成   上滑：總覽   下滑：稍後', asking: '正在勾掉……', left: '還在這裡，沒有改動', failed: '沒有勾掉。輕點再試。', only: '只剩這一張了', keysWait: '請稍等',
-  ends: '張完成', endLine: '做得好。', endOne: '一張也算數。', endNoneLine: '今天沒有非做不可的事。', rest: '{n}張留到以後', more: '清單上還有{n}件', keysEndOwn: '輕點：新增卡片', keysEnd: '輕點：看看有沒有新的', today: '今天到期', tomorrow: '明天到期', due: '{d}到期', noCards: '板上還沒有卡片', listed: '打開時才會讀你的清單。',
+  ends: '張完成', endLine: '做得好。', endOne: '一張也算數。', endNoneLine: '今天沒有非做不可的事。', rest: '{n}張留到以後', more: '清單上還有{n}件', keysEndOwn: '輕點：新增卡片', keysEnd: '輕點：看看有沒有新的', today: '今天到期', tomorrow: '明天到期', due: '{d}到期',
+  noCards: '板上還沒有卡片', listed: '打開時才會讀你的清單。',
 };
 const MOST = 12, FIRST = 3, STEP = 350;
 /** The words of a screen, for glasses that take no pictures: lines of 44 letters, seven at most. */

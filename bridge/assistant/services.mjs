@@ -3,12 +3,13 @@
 // read; go() then calls exactly that, once. A change is never made here: it comes back as "Do this?" for a tap.
 // tells(): may the model that answers be shown what this one finds? What it may not be told is shown by code.
 import { connectorsFor } from '../connectors/index.mjs';
-import { calendarRequest, namedCalendar, namedRequest, calendars, eventsFrom, calendarAnswer, theList, todosPlain, todoRequest, offer, easyTodo, squash, onlyOn, lentTo } from '../features/connect.mjs';
-import { choose, flat } from '../features/connect-service.mjs';
+import { calendarRequest, namedCalendar, namedRequest, calendars, eventsFrom, calendarAnswer, theList, todosPlain, todoRequest, offer, easyTodo, squash, onlyOn, lentTo, dayIn } from '../features/connect.mjs';
+import { choose, flat, serviceAnswer } from '../features/connect-service.mjs';
 import { fits, plain, HAN } from './phrases.mjs';
 import { mayUse } from './allowed.mjs';
 import { within, LOOK_MS } from './run.mjs';
 import { words } from './say.mjs';
+import { ONLY_POINTS } from '../features/basics.mjs';
 
 const MOST = 1500;                         // characters of one source that go on to a model
 const ofService = (s) => ({ id: `service:${s.id}`, kind: 'service', name: s.name, zh: s.name });
@@ -63,6 +64,8 @@ function oneStep(said, o, ctx, id = '') {
   const cal = namedCalendar(said, o.every.filter((x) => x.kind === 'calendar'));
   if (cal) { const one = o.every.find((x) => x.id === cal.id); return o.all.includes(one) ? calendarStep({ ...o, cals: [one] }, cal, ctx) : offStep(one, ctx); }
   const todo = todoRequest(said);
+  // "add that to my to-do list": "that" is not a thing to do
+  if (todo?.do === 'unnamed') return o.list ? { of: ofService(o.list), looks: true, go: async () => ({ trouble: lentTo(ctx).say.unnamed }) } : null;
   if (todo && o.list) return serviceStep(o, o.list, todo, ctx);
   const inCal = /^(.+?)\s+in (?:my |the )?calendar$/i.exec(said) ?? /^在?我?的?日历(?:里|中|上)?(.+)$/u.exec(said), about = inCal && lookedFor(inCal[1]);
   if (about) { const off = o.every.find((x) => x.kind === 'calendar'); return o.cals.length ? calendarStep(o, { do: 'find', about, loose: true }, ctx) : off ? offStep(off, ctx) : null; }
@@ -109,9 +112,10 @@ function serviceStep({ c }, conn, asked, ctx) {
       const tools = await within(LOOK_MS, c.tools(conn.id, { signal: ctx.cancel }), ctx.cancel), has = (name) => tools.some((t) => t.on && t.name === name);
       const easy = asked.plain || asked.task ? asked : (c.find('todos').some((x) => x.id === conn.id) && easyTodo(asked.want)) || {};
       if (easy.plain && has('todos')) { plainly = () => todosPlain(c, conn, easy.when, ctx); return; }
-      if (easy.task && has('add_todo')) { const args = { text: easy.task.replace(/^./u, (x) => x.toUpperCase()) }; picked = { tool: { name: 'add_todo', reads: false }, args, plan: await c.plan(conn.id, 'add_todo', args) }; return; }
+      if (easy.task && ONLY_POINTS.test(dayIn(easy.task)?.bare ?? easy.task)) { plainly = () => lentTo(ctx).say.unnamed; return; }
+      if (easy.task && has('add_todo')) { const day = dayIn(easy.task), args = { text: (day?.text ?? easy.task).replace(/^./u, (x) => x.toUpperCase()), ...(day ? { due: day.due } : {}) }; picked = { tool: { name: 'add_todo', reads: false }, args, plan: await c.plan(conn.id, 'add_todo', args) }; return; }
       if (tells()) {
-        picked = await choose(c, conn, { want: asked.want, changes }, ctx, lentTo(ctx));
+        picked = await choose(c, conn, { ...asked, changes }, ctx, lentTo(ctx));
         if (picked.find) picked = {};                                      // a thing known only by its name needs a look-up of its own: said as not worked out
         return;
       }
@@ -123,7 +127,9 @@ function serviceStep({ c }, conn, asked, ctx) {
       c.mayShow({ encrypted: ctx.encrypted });
       if (plainly) return { reply: await plainly() };
       if (!picked) return { cloud: true };
-      if (picked.none) return { trouble: say.noReads(conn.name) };
+      if (picked.none === 'off') return { trouble: say.noReads(conn.name) };
+      // why something cannot be done, and a thing named without its number (looked up once): as for one service alone
+      if (picked.none || picked.find) { const r = await serviceAnswer(c, conn, { ...asked, changes }, ctx, { ...lentTo(ctx), picked }); return r.tool ? { next: r.tool } : { trouble: r.reply }; }
       if (!picked.tool) return { trouble: say.unsure(conn.name) };
       if (!picked.tool.reads) return { next: offer(conn, picked.tool.name, picked.args, picked.plan) };
       return material(await c.call(conn.id, picked.tool.name, picked.args, { signal: ctx.cancel, encrypted: ctx.encrypted }));

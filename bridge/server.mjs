@@ -41,6 +41,7 @@ import { dataPaths, loadSettings, withoutSecrets, saveSettings, readSettings, se
 import { startLmStudio, lmStudioStarting, lmStudioState, lmStudioForHere, isTranslated, onThisComputer, NOT_OPENED, suggestModel, smallerModel, freeSpace, tooFull, memoryHere, wantedContext } from './lmstudio.mjs';
 import { NOTE_NAME, programOnDisk, windowChoice, windowView, windowNodeProblem, noted, noteReason, forgetNoWindow } from './app/window.mjs';
 import { runningText, stateText } from './app/print.mjs';
+import { say } from './app/say.mjs';
 import { runningCopyAnswers, againNote, AGAIN_FRESH_MS } from './app/again.mjs';
 import { checkForUpdate, downloadUpdate, updateState, forgetUpdate, isCheckout, updateSource } from './update.mjs';
 import {
@@ -52,6 +53,7 @@ import { makeMaker, DECLINED } from './builder/maker.mjs';
 import { whoBuilds } from './builder/stays.mjs';
 import { makeBuilder, buildChanges, chosen as chosenBuilder, builderView, bestOf, nameOf, sameBuilder, chosenModel as chosenBuildModel } from './builder/model.mjs';
 import { wishFor, answerKind, changeFor, whereFor } from './builder/wish.mjs';
+import { mayUse, OWN } from './assistant/allowed.mjs';   // chat: off means off
 import { noMoreOf, pictureAgain, pictureHeld } from './features/photo.mjs';
 import { onStep } from './features/steps.mjs';
 import { whereIs } from './features/said.mjs';
@@ -534,8 +536,8 @@ const maker = makeMaker({
 // chat: the line at the foot of the computer's page (chat/index.mjs), and all it may use of the bridge. Nothing here
 // deletes, takes a key, or hands out the bridge key, an address or a path.
 const CHAT_PC = new Set(['setup', 'own-apps', 'connect', 'shortcut', 'words', 'assistant-may'].map((n) => `GET ${n}`).concat(
-  ['words', 'shortcut', 'own-apps-build', 'own-apps-change', 'own-apps-repair', 'own-apps-undo', 'own-apps-redo', 'own-apps-drop', 'glassapps-back', 'connect-example', 'connect-remove', 'connect-set', 'kept-switch', 'assistant-may'].map((n) => `POST ${n}`)));
-const CHAT_DO = new Set(['POST did-undo', 'POST did-seen']);                                  // the assistant's, when it is there
+  ['assistant-may', 'words', 'shortcut', 'own-apps-build', 'own-apps-change', 'own-apps-repair', 'own-apps-undo', 'own-apps-redo', 'own-apps-drop', 'glassapps-back', 'connect-example', 'connect-remove', 'connect-set', 'kept-switch'].map((n) => `POST ${n}`)));
+const CHAT_DO = new Set(['POST did-undo', 'POST did-seen']);              // the assistant's
 async function chatFeature(method, name, body) {
   const key = `${method} ${name}`, where = CHAT_PC.has(key) ? 'pc' : CHAT_DO.has(key) ? 'phone' : '';
   // for Take back only: the made-up sample can be disconnected again, and one word removed, never anything else
@@ -547,8 +549,13 @@ async function chatFeature(method, name, body) {
 /** The glasses' own rules for a typed sentence: they only match here, and the chat decides whether to run. */
 async function chatRules(text, at = {}) {
   const ctx = featureContext({ text, typed: true, tools: true, here: true, encrypted: true, cancel: at.signal ?? null, zone: at.zone ?? '', turn: newTurn() });
+  // an English screen is answered in English, also when speech is set to Mandarin only
+  if (!ctx.zh && at.language === 'en') ctx.cfg = { ...ctx.cfg, languages: ['en'] };
   const wanted = await featureFor(text, ctx).catch(fromQuestion);
   if (!wanted) return null;
+  // What is switched off under "What the assistant may use" is left alone when typed here too.
+  const off = chatOff(wanted);
+  if (off) return { off };
   return {
     name: wanted.feature.name,
     spends: wanted.feature.name === 'builder' && ['build', 'change', 'answer', 'offer'].includes(wanted.asked.do) && !wanted.asked.undo && !wanted.asked.redo,
@@ -560,6 +567,16 @@ async function chatRules(text, at = {}) {
       return { reply: await ctx.script(reply), ...(tool ? { tool: { ...tool, lang: tool.lang ?? ctx.lang, ...(COMES_BACK.includes(tool.kind) ? { since: ctx.since } : {}) } } : {}) };
     },
   };
+}
+/** What of the things this rule would use is switched off: { en, zh }, or null. Connected services say so themselves. */
+function chatOff({ feature, asked }) {
+  const app = asked?.app?.id ?? (feature.name === 'builder' && asked?.do === 'change' ? asked.id : '') ?? '';
+  const id = feature.name === 'kept' ? 'own:notes' : feature.name === 'papers' ? 'own:papers'
+    : feature.name === 'basics' ? ({ timer: 'own:timers', list: 'own:lists' })[asked?.kind] : feature.name === 'app' && app && asked.do !== 'close' ? `app:${app}` : '';
+  if (!id || mayUse(paths.kept)(id)) return null;
+  const own = OWN.find((o) => o.id === id);
+  const named = own ? null : asked.app ?? appList().concat(maker.names()).find((a) => a.id === app);
+  return own ? { en: own.en, zh: own.zh } : { en: named?.name ?? 'That app', zh: named?.zh?.name ?? named?.name ?? '这个应用' };
 }
 /** An ordinary question, as one typed on this computer. */
 async function chatAsk(text, { signal = null, onWords, language, came = chatMark() } = {}) {
@@ -577,6 +594,8 @@ const chatWhere = () => (cfg.provider.cloud ? (serviceOf(env) === 'anthropic' ? 
 const chatMark = () => ({ forgotten, where: chatWhere() });
 const helper = makeChat({
   save: applySettings,
+  /** Removes the address for away from home; answers how to put it back. The address stays here. */
+  away: { async remove() { const was = (await settingsNow()).remoteUrl; await applySettings({ remoteUrl: '' }); return () => applySettings({ remoteUrl: was }); } },
   async settings() {
     const { keys, remoteUrl, ...rest } = await settingsNow();             // without the ends of keys and the away address
     return { ...rest, keys: Object.fromEntries(Object.entries(keys).map(([k, v]) => [k, Boolean(v)])), away: Boolean(remoteUrl), builds: { ...rest.builds, chosen: chosenBuilder(env), model: chosenBuildModel(env) } };
@@ -1268,7 +1287,7 @@ async function health() {
     const m = await provider.model();
     Object.assign(out.llm, { ok: true, model: m.id, loaded: m.loaded, note: m.note, loading: loading === m.id });
     if (m.loaded === true) loadFailed = false;
-    else if (loadFailed && !out.llm.loading && m.loaded === false) Object.assign(out.llm, { ok: false, code: 'not loaded', error: NOT_LOADED });
+    else if ((loadFailed || provider.loadFailed?.()) && !out.llm.loading && m.loaded === false) Object.assign(out.llm, { ok: false, code: 'not loaded', error: NOT_LOADED });
   } catch (e) { out.llm.error = e.message; if (e.code) out.llm.code = e.code; if (e.none) out.llm.none = e.none; }   // code: "token", "no model", "model gone" or "unreachable", for the screen; none: nothing was chosen yet (providers.mjs)
   if (!provider.cloud && (out.llm.ok || (out.llm.code && out.llm.code !== 'unreachable'))) { lmStartWhy = ''; lmAwaited = false; }   // its server answered: why it could not be started is out of date
   try {
@@ -1997,8 +2016,8 @@ server.on('error', async (e) => {
     }
     // The running copy may be in the app's own window, which opens no browser, and this
     // start cannot tell: so promise nothing, only give the way in.
-    if (wantsScreen) console.log('CanUEven is already running. If its screen does not come back by itself, copy this address into a web browser on this computer:');
-    else console.log('CanUEven is already running in another window. To see its screen, copy this address into a web browser on this computer:');
+    if (wantsScreen) console.log(say('CanUEven is already running. If its screen does not come back by itself, copy this address into a web browser on this computer:'));
+    else console.log(say('CanUEven is already running in another window. To see its screen, copy this address into a web browser on this computer:'));
     console.log(`  ${startPage.replace(TOKEN, () => key)}\n`);
     process.exit(0);
   }

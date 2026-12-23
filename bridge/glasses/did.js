@@ -6,8 +6,8 @@ import kept from './kept.js';
 import { wrap, clock, inLanguage, timeText, page as paged, LINE_WIDTH, LINES, PASS, STAY } from './text.js';
 import { canPaint, picture } from './pick.js';
 import { saidScene } from './scenes.js';
-import { L, MARK } from './lens.js';
 import { LINE } from './draw.js';
+import { L, MARK, mark } from './lens.js';
 import { keys as touches } from './menu.js';
 
 const WORDS = {
@@ -40,7 +40,7 @@ const ASKS = { connect, kept }, NO = { connect: 'connect-no', kept: 'kept-no' };
 const PLACES = { timer: ['Timers', '计时', '計時'], list: ['Checklists', '清单', '清單'] };   // what the computer calls them (assistant/own.mjs)
 const OPENS = /(?:^|\n)[(（](?:Opens on the glasses\.|在眼镜上打开|在眼鏡上打開)[)）]\s*$/;
 const fill = (s, values) => s.replace(/\{(\w)\}/g, (all, name) => values[name] ?? all);
-const EDGE = 256, TOP = 12, SIDE = 60, WIDE = 508, NARROW = 39;   // beside the signs a line has 480 dots
+const TOP = 12, SIDE = L.mark, WIDE = 504, NARROW = 39, EDGE = L.foot;   // beside the signs a line has 480 dots
 
 /** Rows [{ from, text, no }] as lines [{ text, no, first }], with nothing cut off: a word longer than a line goes on on the next. */
 function linesOf(rows, width, colon) {
@@ -49,7 +49,7 @@ function linesOf(rows, width, colon) {
 }
 /** Each row with its sign (a tick: done; a cross: not done; a dot: something to read), and a little room between a few of them. The glasses take 8 texts on a
  *  page and two are the page's own, so 6 at most (Even's simulator 0.9.5 refuses a ninth). */
-const sign = (g, y) => (g.no ? { icon: 'cross', at: [MARK, y], size: L.icon.mark, width: L.line, light: L.quiet } : g.done ? { icon: 'check', at: [MARK, y], size: L.icon.mark, width: L.line, light: L.on } : { circle: [MARK, y, 8], line: L.on, width: L.line, fill: L.on });
+const sign = (g, y) => (g.no ? { icon: 'cross', at: [MARK, y], size: L.icon.mark, width: L.line, light: L.quiet } : g.done ? mark(y, { done: true, lit: true }) : { circle: [MARK, y, 8], line: L.on, width: L.line, fill: L.on });
 function rowsScene({ lines, more, keys, words, page }) {
   const groups = [];
   for (const l of lines) if (l.first || !groups.length) groups.push({ ...l, lines: [l.text] }); else groups.at(-1).lines.push(l.text);
@@ -60,7 +60,7 @@ function rowsScene({ lines, more, keys, words, page }) {
   return {
     words, page,
     texts: [...(loose ? signs.map((g) => text(SIDE, g.y, WIDE, g.lines)) : [text(SIDE, TOP, WIDE, lines.map((l) => l.text))]), ...(more ? [text(SIDE, EDGE - LINE - 6, WIDE, [more], true)] : []), text(8, EDGE, 560, [keys], true)],
-    pictures: [picture(12, TOP, 36, 2 * Math.ceil((y - TOP) / 2), [{ group: signs.filter((g) => g.first).map((g) => sign(g, g.y - TOP + 14)), at: [-12, 0] }])],
+    pictures: [picture(0, TOP, 48, 2 * Math.ceil((y - TOP) / 2), signs.filter((g) => g.first).map((g) => sign(g, g.y - TOP + 14)))],
   };
 }
 

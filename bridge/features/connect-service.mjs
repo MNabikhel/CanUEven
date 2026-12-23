@@ -443,7 +443,7 @@ export async function serviceAnswer(c, conn, asked, ctx, lent) {
   if (asked.thing && asked.made !== conn.made) return { reply: say.whichOne };
   // "turn it off", with nothing shown before: there is no "it"
   if (asked.changes && !asked.thing && /^(?:\w+ ){1,2}(?:it|that|this|them)(?: (?:on|off|up|down|to\b.*|as\b.*))?$/i.test(asked.want)) return { reply: say.whichOne };
-  const picked = await choose(c, conn, asked, ctx, lent);
+  const picked = lent.picked ?? await choose(c, conn, asked, ctx, lent);      // picked: chosen already, by the assistant
   if (picked.none) return { reply: picked.none === 'lacks' ? (picked.what === 'thing' ? say.cannot(conn.name) : say.lacks(conn.name, picked.what)) : ({ silent: say.silent, prepares: say.prepares }[picked.none] ?? say.noReads)(conn.name) };
   if (!picked.tool) return { reply: (asked.changes ? say.cannot : say.unsure)(conn.name) };
   const unit = unitOf(picked.on);

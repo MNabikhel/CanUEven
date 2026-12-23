@@ -320,7 +320,7 @@ function drawDay(g, day, name, wanted) {
   if (all.length > MOST) list.push({ name: w.others, time: all.slice(MOST - 1).reduce((n, x) => n + x.time, 0) });
   const full = scale(Math.max(0, ...list.map((x) => x.time)));
   return g.draw({
-    shapes: [...D.top(sum ? `${name}   ${long(sum)}` : name, clock(now)), ...(list.length ? jobs(list, 0, true, full) : D.sign('clock', w.nothing))],
+    shapes: [...D.top(sum ? `${name}   ${long(sum)}` : name, clock(now)), ...(list.length ? jobs(list, 0, !!wanted, full) : D.sign('clock', w.nothing))],
     words: inLines([`${name}: ${sum ? long(sum) : w.nothing}`, ...list.map((x) => `${short(x.name, 26)}: ${long(x.time)}`)]),
   });
 }

@@ -137,7 +137,7 @@ const FIGURES = 'Orion|猎户座|919 148 886 203 910 201 930 142 906 96 888 74 8
 const ms = (g) => g.now().getTime();
 const say = (s, o) => s.replace(/\{(\w)\}/g, (_, k) => o[k]);
 const PLANET_WORDS = { moon: /\bmoon\b|月亮/i, mercury: /\bmercury\b|水星/i, venus: /\bvenus\b|金星/i, mars: /\bmars\b|火星/i, jupiter: /\bjupiter\b|木星/i, saturn: /\bsaturn\b|土星/i };
-let wanted = '', w, zh, sight = null, seenAt = 0, seenNow = 0, chosen = false, place = null, page = 0, cards = [], drawn = 0, wrong = '', busy = false, visit = false, guess = null;   // guess: a city that was only guessed, not yet taken: { city, said }
+let wanted = '', w, zh, sight = null, seenAt = 0, seenNow = 0, chosen = false, place = null, page = 0, cards = [], drawn = 0, wrong = '', busy = false, visit = false, guess = null;      // visit: shown for a moment, without swipes; guess: a city that was only guessed, not yet taken: { city, said }
 /** Far from where the clock of the computer is: its time says nothing there, so "in 3:10 h" instead. */
 const abroad = () => { const d = new Date(seenNow), gap = Math.abs(place.lon / 15 + d.getTimezoneOffset() / 60); return Math.min(gap, 24 - gap) > 3; };
 const clock = (t) => { if (place && abroad()) { const m = Math.max(0, Math.round((t - seenNow) / MIN)); return m < 2 ? w.nowWord : say(w.inTime, { h: Math.floor(m / 60), m: String(m % 60).padStart(2, '0') }); } return `${w.atWord}${hour(t)}`; };

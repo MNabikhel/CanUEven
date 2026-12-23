@@ -77,12 +77,15 @@ export function appsMeant(state, asked, at) {
   if (is.length) return is.slice(0, 1);
   return apps.filter((a) => a.name && (a.name.toLowerCase().includes(want) || want.includes(a.name.toLowerCase())));
 }
+/** What is switched off under "What the assistant may use": the answer, with the way to the switch. */
+export const offSaid = (en, zh = en) => say(`${en} is switched off for the assistant. You can switch it on in Settings.`, `“${zh}”对助手是关闭的。可以在设置里打开。`);
 /** Runs fn with the one app that is meant; otherwise asks which. */
 async function onApp(hands, id, values, fn) {
   const found = appsMeant(hands.state, values.app, hands.at);
-  if (found.length === 1) {                                               // switched off for the assistant: not opened, changed or undone by typing
-    const [app] = found;
-    return (hands.state.off ?? []).includes(`app:${app.id}`) ? say(OFF.en(app.name), OFF.zh(app.name)) : fn(app);
+  if (found.length === 1) {
+    // off means off: it is not read, opened or changed
+    if (hands.state.off?.includes(`app:${found[0].id}`)) return { ...offSaid(found[0].name), place: 'assistant.may' };
+    return fn(found[0]);
   }
   if (!found.length) return say('I do not see which app you mean. Say its name.', '不知道是哪个应用。请说出它的名字。', { place: 'apps.list' });
   return say('Which app do you mean?', '是哪个应用？', {
@@ -136,7 +139,7 @@ function lookAt(state, ids, good) {
 const look = (about, label, ids, good) => ({ kind: 'chat', place: 'home.trouble', about, label, run: async (hands) => lookAt(hands.state, ids, good) });
 
 // ---- the ones that only open a place ----------------------------------------------------
-const NEEDS_PRESS = say('That needs your own press. Read what stands there, then press.', '这一步要你自己按。请先阅读旁边的说明，再按按钮。');
+const NEEDS_PRESS = say('Read it, then press the button yourself.', '请先阅读说明，再亲自按按钮。');
 const press = (place, notice, about, label, more = {}) => ({ kind: 'press', place, notice, about, label, en: NEEDS_PRESS.en, zh: NEEDS_PRESS.zh, done: () => say('Done.', '好了。'), ...more });
 const show = (place, about, en, zh) => ({ kind: 'show', place, about, label: say('Show me', '打开看看'), en, zh });
 const done = (en, zh) => () => say(en, zh);
@@ -185,8 +188,13 @@ export const ACTIONS = {
   },
   'lm.reload': {
     kind: 'chat', place: 'answers.model', about: 'Load the model into memory again', label: say('Load the model again', '重新加载模型'),
-    can: (s) => (s.lm === 'ready' ? true : 'lm-server'),
-    async run(hands) { await hands.lm.reload(); return say('The model was loaded again.', '模型已重新加载。'); },
+    can: (s) => (s.lm === 'ready' || s.answers === 'claude' || s.answers === 'chatgpt' ? true : 'lm-server'),
+    async run(hands) {
+      const far = { claude: 'Claude', chatgpt: 'ChatGPT' }[hands.state.answers];
+      if (far) return say(`${far} answers at the moment, so there is no model on this computer to load.`, `现在由 ${far} 回答，这台电脑上没有要加载的模型。`);
+      await hands.lm.reload();
+      return say('The model was loaded again.', '模型已重新加载。');
+    },
   },
   'answers.local': {
     kind: 'chat', place: 'answers.from', about: 'Answer questions with the model on this computer', label: say('Keep questions on this computer', '让提问留在这台电脑上'),
@@ -235,7 +243,7 @@ export const ACTIONS = {
     kind: 'chat', place: 'work.iq', about: 'Turn Work IQ off', label: say('Turn off Work IQ', '关闭 Work IQ'),
     async run(hands) {
       await hands.save({ workIq: false });                                  // on again needs its tick: no Take back
-      return say('Work IQ is off.', 'Work IQ 已关闭。');
+      return say('Work IQ is off. You can switch it on again in Settings.', 'Work IQ 已关闭。可以在设置里再打开。');
     },
   },
 
@@ -298,9 +306,12 @@ export const ACTIONS = {
   // ---- window, away, updates ------------------------------------------------------------
   'window.own-off': {
     kind: 'chat', place: 'window.own', about: 'Open in the web browser instead of a window of its own', label: say('Use the web browser', '用浏览器打开'),
+    ask: say('Stop using a window of its own? CanUEven then opens in your web browser.', '不再用单独的窗口吗？之后 CanUEven 在浏览器里打开。'), takes: (s) => s.window === 'own',
     async run(hands) {
+      const was = Boolean((await hands.settings()).window?.on);
       await hands.save({ ownWindow: false });
-      return say('From the next start, CanUEven opens in your web browser.', '下次启动起，CanUEven 在浏览器里打开。');
+      const change = was ? { is: false, read: async () => Boolean((await hands.settings()).window?.on), undo: () => hands.save({ ownWindow: true }) } : undefined;
+      return say('From the next start, CanUEven opens in your web browser.', '下次启动起，CanUEven 在浏览器里打开。', { change });
     },
   },
   'window.shortcut': {
@@ -318,6 +329,7 @@ export const ACTIONS = {
   },
   'window.shortcut-remove': {
     kind: 'chat', place: 'window.shortcut', about: "Take CanUEven's icon away; CanUEven itself stays", label: say('Take the icon away', '把图标去掉'),
+    ask: say("Take CanUEven's icon off the desktop? CanUEven itself stays.", '把桌面上的 CanUEven 图标去掉吗？CanUEven 本身还在。'), takes: (s) => s.shortcut,
     async run(hands) {
       if ((await call(hands, 'GET', 'shortcut')).state !== 'here') return say('There is no icon of CanUEven to take away.', '没有可以去掉的 CanUEven 图标。');
       await call(hands, 'POST', 'shortcut', { do: 'remove' });
@@ -327,9 +339,12 @@ export const ACTIONS = {
   },
   'away.off': {
     kind: 'chat', place: 'away.address', about: 'Stop using the address for away from home', label: say('Remove the away address', '去掉外出用的地址'),
+    ask: say('Remove the address for away from home? A phone that is out cannot reach this computer then.', '要去掉外出用的地址吗？之后在外面的手机就连不上这台电脑了。'), takes: (s) => s.away,
     async run(hands) {
-      await hands.save({ remoteUrl: '' });                                  // the address is typed again by hand: no Take back
-      return say('The address for away from this Wi-Fi is gone.', '外出用的地址已经去掉。');
+      if (!hands.state.away) return say('There is no address for away from home to remove.', '没有外出用的地址可以去掉。');
+      const undo = await hands.away.remove();                               // the address stays in the bridge: the chat never holds it
+      const read = async () => Boolean((await hands.settings()).away);
+      return say('The address for away from this Wi-Fi is gone.', '外出用的地址已经去掉。', { change: { is: false, read, undo } });
     },
   },
   'update.check': {
@@ -342,7 +357,12 @@ export const ACTIONS = {
   },
   'update.forget': {
     kind: 'chat', place: 'update', about: 'Do not install the downloaded update', label: say("Don't install the update", '不安装更新'),
-    async run(hands) { await hands.update('forget'); return say('The downloaded version will not be installed.', '下载好的版本不会安装。'); },
+    ask: say('Throw away the downloaded update? To get it again you press "Update".', '把下载好的更新丢掉吗？想要时再按“更新”。'), takes: (s) => s.updateWaiting,
+    async run(hands) {
+      if (!hands.state.updateWaiting) return say('No update is waiting, so there is nothing to cancel.', '现在没有等待安装的更新，没有可取消的。');
+      await hands.update('forget');
+      return say('The downloaded version will not be installed.', '下载好的版本不会安装。');
+    },
   },
 
   // ---- phone and trying ------------------------------------------------------------------
