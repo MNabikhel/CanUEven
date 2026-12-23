@@ -36,6 +36,7 @@ const WORDS = {
     close: 'Double tap: close', more: 'Swipe: more', opening: 'Opening...', nothing: '(Nothing to show yet)', slow: 'It took too long and was stopped.', bug: 'It has a mistake in it and was stopped.', slip: 'That did not work. The app has a mistake.', notSaved: 'Not saved. The disk on the computer may be full. It is tried again while CanUEven runs.', held: 'A file of this app could not be opened. Another program on the computer may be using it. Nothing was changed. Try again in a moment.',
     again: 'Tap: start again   Double tap: close', on: 'Tap: go on   Double tap: close', look: '{app} wants to look at', add: '{app} wants to use', lookIn: '{app} wants to look at {what}', addIn: '{app} wants to use {what}', why: 'Why: {why}.', calledCalendar: 'Calendar: {name}.', calledTodos: 'To-do list: {name}.', calendar: 'your calendar', todos: 'your to-do list',
     addTodo: '{app}: add this to your to-do list ({where})?', tick: '{app}: tick this off in your to-do list ({where})?', due: 'Due: {day}', only: 'your connector', reads: 'It may look from now on and keep what it finds on this computer.', changes: 'It asks before each change.', stopped: 'I stopped listening, so nothing was heard. Go on, and say it again.',
+    late: 'The question waited too long, so nothing was changed.',
     passes: 'What it finds there can be sent on to {others}, and the other way round.', allow: "Tap: allow   Double tap: don't", change: '{app} wants to change something in {where}:', removes: '{app} wants to DELETE something in {where}:', does: "Tap: do it   Double tap: don't", rest: "Tap: read on   Double tap: don't",
     speak: 'Tap: talk   Double tap: skip', hearing: 'Listening...   Tap: done   Double tap: skip', moment: 'One moment...', listens: '{app} wants to listen', typing: 'Type it in the box below.', typingKeys: 'Double tap: skip', said: 'You said no to that.', sample: 'Sample', which: 'Which one may {app} look at?', pick: 'Tap: choose   Swipe: move',
     notConnected: '{app} needs "{what}", and that is not connected. Open Connectors in CanUEven on the computer.', cloud: '{app} has looked at what you connected, and the AI in use is a cloud service. Allow that first, under Connectors in CanUEven on the computer.', stays: '{app} was made, changed or used while Work IQ was on, so it asks only an AI on this computer, and the AI in use is somewhere else.', noModel: 'The AI did not answer.', mic: 'The microphone did not start.',
@@ -46,6 +47,7 @@ const WORDS = {
     close: '点两下：关闭', more: '滑动：更多', opening: '正在打开……', nothing: '（还没有内容）', slow: '运行太久，已停止。', bug: '这个应用有错误，已停止。', slip: '没有成功，这个应用有错误。', notSaved: '没有保存。电脑的磁盘可能已满。CanUEven 运行期间会继续尝试保存。', held: '这个应用的一个文件暂时打不开，可能正被电脑上的另一个程序使用。什么都没有改动，请稍后再试。',
     again: '轻点：重新开始   点两下：关闭', on: '轻点：继续   点两下：关闭', look: '“{app}”想查看', add: '“{app}”想使用', lookIn: '“{app}”想查看{what}', addIn: '“{app}”想使用{what}', why: '原因：{why}。', calledCalendar: '日历：{name}。', calledTodos: '待办清单：{name}。', calendar: '你的日历', todos: '你的待办清单',
     addTodo: '“{app}”：把这一项放进你的待办清单（{where}）吗？', tick: '“{app}”：在你的待办清单（{where}）里把这一项勾掉吗？', due: '期限：{day}', only: '你连接的服务', reads: '以后它都可以查看，并把看到的内容保存在这台电脑上。', changes: '每次改动之前都会先问你。', stopped: '刚才停止了收听，什么也没听到。请继续，再说一次。',
+    late: '这个问题等得太久了，什么都没有改动。',
     passes: '它在那里看到的内容可能会发送到 {others}，反过来也一样。', allow: '轻点：允许   点两下：不允许', change: '“{app}”想改动 {where} 里的内容：', removes: '“{app}”想删除 {where} 里的内容：', does: '轻点：执行   点两下：不要', rest: '轻点：继续看   点两下：不要',
     speak: '轻点：说话   点两下：跳过', hearing: '正在听……   轻点：说完   点两下：跳过', moment: '请稍等……', listens: '“{app}”想听你说话', typing: '请在下面的框里输入。', typingKeys: '点两下：跳过', said: '你没有同意。', sample: '示例', which: '“{app}”可以查看哪一个？', pick: '轻点：选择   滑动：移动',
     notConnected: '“{app}”需要“{what}”，但还没有连接。请在电脑上的 CanUEven 里打开“连接”。', cloud: '“{app}”看过你连接的内容，而现在用的 AI 是云服务。请先在电脑上的 CanUEven 的“连接”里允许。', stays: '“{app}”是在 Work IQ 开着时制作、修改或用过的，只能问这台电脑上的 AI，而现在用的 AI 不在这台电脑上。', noModel: 'AI 没有回答。', mic: '麦克风没有打开。',
@@ -170,7 +172,18 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
       draw(s);
     });
   }
-  const yesNo = (s, head, body, foot, icon = '') => { const drawn = icon ? questionShapes({ icon, head: exact(head), body: body.filter(Boolean).map(exact) }) : null; head = linesOf(head).slice(0, 3); return put(s, { kind: 'yes', head, pages: onFew(linesOf(body.map(exact)), LINES - 1 - head.length), foot, drawn }); };
+  const yesNo = (s, head, body, foot, icon = '') => {
+    const drawn = icon ? questionShapes({ icon, head: exact(head), body: body.filter(Boolean).map(exact) }) : null;
+    head = linesOf(head).slice(0, 3);
+    const answered = put(s, { kind: 'yes', head, pages: onFew(linesOf(body.map(exact)), LINES - 1 - head.length), foot, drawn });
+    // it does not wait for a tap for ever: then it is a no, and the screen says that nothing was changed
+    const d = s.dialogs.at(-1), over = setTimeout(() => {
+      if (s.closed || !s.dialogs.includes(d)) return;
+      s.problem = { text: s.words.late, soft: true, late: true }; s.noAt = now(); d.lapsed = true; d.done(false);
+    }, ASK_MS);
+    over.unref?.();
+    return answered.then((yes) => { clearTimeout(over); return d.lapsed ? null : yes; });    // null: nobody said either
+  };
   /** Empty lines go before a second page comes. */
   const onFew = (lines, room) => { const p = pagesOf(lines, room); return p.length > 1 ? pagesOf(lines.filter(Boolean), room) : p; };
 
@@ -237,7 +250,8 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
     if (plan.tool === 'finish_todo' && only('id') && known.length === 1) return { head: fill(w.tick, at), lines: known };
     return null;
   }
-  async function useConnector(s, { connector, tool, args }) {
+  /** The connector an app may use this tool of, after the wearer's yes: asked for if it was not given yet. */
+  async function allowedTo(s, connector, tool) {
     const w = s.words, app = s.about.name, use = s.about.uses.find((u) => u.connector === connector);
     if (!use || !use.tools.includes(tool)) throw fail(`This app may not use "${oneLine(tool)}" of "${oneLine(connector)}": "uses" in about.json does not name it.`, 'not-allowed');
     const all = await connectors(), c = all && await find(s, all, use);
@@ -255,11 +269,29 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
         if (yes) {
           const a = store.allowed(s.app), had = a.yes.find((y) => y.connector === c.id);
           store.allow(s.app, { ...a, yes: [...a.yes.filter((y) => y !== had), { connector: c.id, made: c.made, name: c.name, kind: c.kind, wants: [...new Set([...(had?.made === c.made ? had.wants ?? [] : []), use.connector])], tools: [...new Set([...(had?.made === c.made ? had.tools : []), ...use.tools])], at: now() }] });
-        } else if (!s.closed) s.refused.add(which);
+        } else if (!s.closed && yes !== null) s.refused.add(which);                  // one that ran out is asked again after a touch
       })().finally(() => { delete s.allowing[which]; });
       await s.allowing[which];
       if (s.closed || !covers()) throw fail(w.said, 'said-no');
     }
+    return { all, c };
+  }
+  /** It has now looked at something connected: kept off a connection that is not encrypted, if the owner wants that. */
+  function looks(s, all, c) {
+    all.mayShow?.({ encrypted: Boolean(s.ctx.encrypted) });                      // refused before it counts as having looked
+    const a = store.allowed(s.app);
+    if (!a.looked) store.allow(s.app, { ...a, looked: true });                   // from here on it can know something from a connector
+    if (c.kind === 'example') s.sample = true;                                   // from here on every screen says that this is made up
+  }
+  /** The choices of a field, which a model in the cloud that writes an app is not told: they can be the person's own names. */
+  async function choicesOf(s, { connector, tool, field }) {
+    const { all, c } = await allowedTo(s, connector, tool);
+    looks(s, all, c);
+    const at = (await all.tools(c.id)).find((t) => t.name === tool)?.args ?? [];
+    return String(field).split('.').reduce((found, name) => { const f = found.fields?.find((x) => x.name === name); return f ?? {}; }, { fields: at }).choices ?? [];
+  }
+  async function useConnector(s, { connector, tool, args }) {
+    const w = s.words, app = s.about.name, { all, c } = await allowedTo(s, connector, tool);
     const confirm = async (plan) => {
       if (s.closed || (s.noAt && s.noAt >= s.touchAt)) return false;            // after a no, the next question needs a touch in the app
       const said = connector === 'todos' ? inWordsOf(s, plan, args, meant(s, c.id, args)) : null;
@@ -268,10 +300,7 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
       if (!yes) s.noAt = now();
       return yes === true;
     };
-    all.mayShow?.({ encrypted: Boolean(s.ctx.encrypted) });                      // refused before it counts as having looked
-    const a = store.allowed(s.app);
-    if (!a.looked) store.allow(s.app, { ...a, looked: true });                   // from here on it can know something from a connector
-    if (c.kind === 'example') s.sample = true;                                   // from here on every screen says that this is made up
+    looks(s, all, c);
     const r = await all.call(c.id, tool, args, { by: { app: s.app, name: app }, confirm, signal: s.stop.signal, encrypted: Boolean(s.ctx.encrypted) });
     const value = r?.data ?? r?.text ?? '';
     learn(s, c.id, r?.data);
@@ -328,7 +357,7 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
     if (words && s.ctx.cfg?.workIq) store.heardWork(s.app);                      // before the app has them
     return words ?? '';
   }
-  const DOES = { use: useConnector, has: hasConnector, ask: askModel, listen };
+  const DOES = { use: useConnector, choices: choicesOf, has: hasConnector, ask: askModel, listen };
   function call(s, box, { id, op, args }) {
     s.waits.add(id);
     const { waits } = s;
@@ -632,7 +661,7 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
       }
       if (!['tap', 'up', 'down'].includes(what)) return answer(s);
       if (s.problem) {
-        if (what === 'tap' && s.problem.soft) { s.problem = null; draw(s); }
+        if (what === 'tap' && s.problem.soft) { if (onThis || !s.problem.late) { s.problem = null; draw(s); } }    // a late tap was meant for the question
         else if (what === 'tap') { s.problem = null; await Promise.race([begin(s), sleep(2500)]); draw(s); }
         return answer(s);
       }

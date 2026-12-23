@@ -5,7 +5,8 @@
 //
 // What is overheard belongs to other people. It is never written to disk or to the log, and none
 // of it goes to a model or a speech service on the internet, whatever the settings say: the
-// wearer agreed to send their own questions there, not what others say.
+// wearer agreed to send their own questions there, not what others say. Nor to a speech program
+// set up with STT_CMD, which may send it anywhere: the built-in speech model hears it instead.
 import { isChinese, isLocalUrl, cleanTranscript } from '../lib.mjs';
 
 const MOST_SOUND = 32000 * 30;             // the speech model takes 30 seconds at most
@@ -275,7 +276,7 @@ export default {
       if (!Buffer.isBuffer(body) || !body.length || body.length > MOST_SOUND) throw Object.assign(new Error('Send up to 30 seconds of sound.'), { status: 400 });
       if (speechGoesOut(ctx.cfg)) throw Object.assign(new Error(NO_SPEECH.en), { status: 403 });
       const lang = query.get('lang');
-      const { text, language } = await ctx.hear(body, /^[a-z]{2,3}$/.test(lang ?? '') ? [lang] : ctx.cfg.languages ?? []).catch(quietly);
+      const { text, language } = await ctx.hear(body, /^[a-z]{2,3}$/.test(lang ?? '') ? [lang] : ctx.cfg.languages ?? [], { others: true, zh: ctx.zh }).catch(quietly);
       const said = cleanTranscript(text);
       return { text: looped(said) ? '' : said, lang: language ?? '', held: worthHolding(said) };
     },
