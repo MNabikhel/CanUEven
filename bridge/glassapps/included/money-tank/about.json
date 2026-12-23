@@ -1,0 +1,31 @@
+{
+  "kind": "glasses",
+  "name": "Money Tank",
+  "about": "Your budget as a tank of water that drains as you spend",
+  "zh": {
+    "name": "钱水缸",
+    "about": "预算像一缸水，花一笔就少一点"
+  },
+  "uses": [],
+  "hears": {
+    "en": [
+      "[I] [just] spent [$|€|£|¥] {number} [euros|dollars|pounds|bucks|yuan] on {text}",
+      "[I] [just] spent [$|€|£|¥] {number} [euros|dollars|pounds|bucks|yuan]",
+      "[my] (weekly|monthly) budget is [$|€|£|¥] {number} [euros|dollars|pounds|bucks|yuan]",
+      "[my] budget is [$|€|£|¥] {number} [euros|dollars|pounds|bucks|yuan] (a|per) (week|month)",
+      { "say": "how much money (is|do I have) left [this week|this month]", "ask": true },
+      { "say": "how much [money] is left in (my|the) (budget|tank)", "ask": true },
+      { "say": "how is my budget [looking|doing]", "ask": true }
+    ],
+    "zh": [
+      "[我][刚|刚刚]花了{number}(块钱|块|元){text}",
+      "[我][刚|刚刚]花了{number}(块钱|块|元)",
+      "[我]买{text}花了{number}(块钱|块|元)",
+      "[我的][每月|每周|本月|这周]预算[是][每月|每周|每个月|一个月|一周]{number}[块钱|块|元]",
+      "[我的][每月|每周|本月|这周]预算[是][每月|每周|每个月|一个月|一周](一|两|二|三|四|五|六|七|八|九)千[零][一|两|二|三|四|五|六|七|八|九][百][块钱|块|元]",
+      { "say": "[我]还(剩|有)多少(钱|预算)", "ask": true },
+      { "say": "预算还(剩|有)多少[钱]", "ask": true },
+      "[我][刚|刚刚]花了(一|两|二|三|四|五|六|七|八|九)千[零][一|两|二|三|四|五|六|七|八|九][百][块钱|块|元]"
+    ]
+  }
+}

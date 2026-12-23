@@ -81,6 +81,29 @@ $('menu-open').onclick = () => openMenu(!$('menu').classList.contains('open'));
 $('menu').addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('menu').classList.contains('open')) { openMenu(false); $('menu-open').focus(); } });
 for (const b of document.querySelectorAll('[data-go]')) b.addEventListener('click', () => go(b.dataset.go, b.closest('main') !== null));
 
+// ---- the glasses wait for something to be connected (features/connect.mjs) ----------
+let wantSeen = '';
+const wantLine = document.createElement('p'), wantGo = document.createElement('button');
+wantLine.className = 'warn'; wantLine.id = 'wanted-top'; wantLine.hidden = true; wantLine.setAttribute('role', 'status');
+const wantText = document.createElement('span'); wantGo.type = 'button'; wantGo.className = 'act small';
+wantLine.append(wantText, ' ', wantGo); document.querySelector('main').prepend(wantLine);
+const goToWanted = async (wanted) => { wantLine.hidden = true; if ($('connectors').hidden) go('connectors'); await whenConnect.show(wanted); };
+/** Somebody is in the middle of something here: they are asked, not moved. */
+const inTheMiddle = () => dirty || Boolean(document.querySelector('dialog[open]'))
+  || [...document.querySelectorAll('textarea, input[type=text], input[type=password], input[type=search], input:not([type])')].some((f) => f.offsetParent && f.value && f.value !== f.defaultValue && !f.closest('#settings') && !f.dataset.prefilled);
+async function lookWanted() {
+  if (document.hidden || !whenConnect.wanted) return;
+  const got = await whenConnect.wanted();
+  if (!got.ticket || got.answered) { wantLine.hidden = true; whenConnect.unwanted?.(); return; }
+  const key = `${got.ticket}/${got.tap}`;
+  if (key === wantSeen) return;
+  wantSeen = key;
+  if (!inTheMiddle()) return goToWanted(got);
+  wantText.textContent = inScreen('Your glasses are waiting for this.'); wantGo.textContent = inScreen('Go there'); wantGo.onclick = () => goToWanted(got); wantLine.hidden = false;
+}
+document.addEventListener('visibilitychange', () => { lookWanted().catch(() => {}); });
+setInterval(() => { lookWanted().catch(() => {}); }, 3000);         // only while the page is seen
+
 // ---- Home: one state at a time ----------------------------------------------------------
 let health = null, pc = null, settings = null, setup = null;   // setup: how far the phone got, by its own report
 let lm = null;                                                 // what LM Studio is doing: server, token, model, a download

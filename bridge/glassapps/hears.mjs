@@ -13,7 +13,7 @@ const plain = (message) => Object.assign(new Error(message), { status: 400 });
 /** The apps that take part: those that came with CanUEven, and those made from its own templates. One whose code a
  *  model wrote does not; that is the owner's to decide. The only place where this is settled.
  *  named: the person named this app in the sentence, or it is on the display (assistant/apps.mjs): then any app may. */
-export const mayHear = (app, { named = false } = {}) => Boolean(app && !app.broken && (named === true || app.included === true || (typeof app.recipe === 'string' && app.recipe)));
+export const mayHear = (app, { named = false } = {}) => Boolean(app && !app.broken && (named === true || app.included === true || typeof app.recipe?.kind === 'string'));
 
 // ---- a sentence or a line in pieces: a word, or one Chinese character ------------------------------
 const PIECE = /\p{Script=Han}|(?:(?!\p{Script=Han})[\p{L}\p{N}])(?:(?!\p{Script=Han})[\p{L}\p{N}\p{M}]|['.:&/%+,-](?=(?!\p{Script=Han})[\p{L}\p{N}]))*%?|\S/gu;
@@ -101,7 +101,7 @@ function holds(gap, said, at, to) {
   const here = said.all.slice(at, to);
   if (here.some((p) => ENDS.test(p.is) && !(gap === 'text' && SOFT.test(p.is)))) return false;
   if (gap === 'text') return longOf(said, at, to) <= MOST_TEXT;
-  if (gap === 'name') return here.some((p) => HAN.test(p.is)) ? longOf(said, at, to) <= 8 : here.length <= 3 && here.every((p, i) => (i ? /^[\p{L}\p{N}]/u : /^\p{L}/u).test(p.is));   // "player 2"
+  if (gap === 'name') return here.some((p) => HAN.test(p.is)) ? longOf(said, at, to) <= 8 && !/[帮幫]|我想|想要/u.test(here.map((p) => p.is).join('')) : here.length <= 3 && here.every((p, i) => (i ? /^[\p{L}\p{N}]/u : /^\p{L}/u).test(p.is));   // "player 2"
   return Number.isFinite(numberIn(said, at, to));
 }
 function numberIn(said, at, to) {
@@ -139,6 +139,7 @@ const ANSWER = new RegExp([
   '(?<!(?:教|告诉|看看|问|想|商量).{0,4})怎么|咋办|什么(?:好|$)|为什么|为啥|什么意思|有什么|应该|该不该|能不能|可不可以|可以吗|是不是|会不会|要不要|有没有|多少|错|太多|但|可是|结果(?=我|他|她|它|还|却|没)|还是|不舒服|难受|[疼痛](?![药风])',
 ].join('|'), 'iu');
 /** "I promised Anna to call her, remind me at five": the part after the comma is an order of its own, which a note would lose. */
+const ORDER_FIRST = /^\s*(?:(?:please|can you|could you|will you|would you)\s+)*(?:remind|wake) (?:me|us)\b(?!\s+(?:when|how|what)\b)|^\s*(?:(?:请|請|麻烦|麻煩|帮我|幫我)[\s，,]*)*(?:到时候|到時候)?(?:提醒我|记得|記得|别忘|別忘|叫醒我|叫我)/iu;
 const AND_ORDER = /[,:;，、：；]\s*(?:(?:and|then|so|also|please)\s+)*(?:(?:remind|tell|give|show|read|wake|send|text) (?:me|us)\b|set (?:a|an) (?:timer|alarm|reminder)\b)|[，、：；,]\s*(?:然后|然後|再|请|請)?(?:提醒我|告诉我|告訴我|帮我|幫我|给我|給我|定个|定個|设个|設個)/iu;
 // Before an order to an app, "please" and "for me" say nothing more: "帮我停止工作". Before anything else they make it a request.
 const ZH_ASKING = /^(?:(?:请|請|麻烦|麻煩)[\s，,]*)?(?:(?:帮我|幫我|给我|給我)[\s，,]*)?(?=开始|開始|继续|繼續|接着|接著|停|结束|結束|收工|切换|切換|换到|換到)/u;
@@ -156,6 +157,8 @@ function plainly(text) {
 export async function whatFits(text, app, { script = async (t) => t, named = false } = {}) {
   const lines = hearsOf(app, { named });
   if (!lines.length || typeof text !== 'string' || !text.trim() || text.length > MOST_SAID) return null;
+  // an order to be reminded or woken is the clock's, whatever words follow it
+  if (ORDER_FIRST.test(text)) return null;
   const zh = HAN.test(text);
   if (zh) await loadSimple();
   const clean = plainly(text), asks = QUESTION.test(text) || ANSWER.test(zh ? [...clean].map(simplify).join('') : clean) || AND_ORDER.test(clean);
