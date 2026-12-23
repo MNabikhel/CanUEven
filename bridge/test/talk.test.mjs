@@ -279,3 +279,47 @@ test('where it is not sure, a rule takes nothing: "another one, …", and a sum 
   for (const t of ['another one, eggs, six and a half minutes', "a litre over eight hours, what's that per hour"]) assert.equal(meaning(t, { about, has: ['timer'], apps: [] }), null, t);
   assert.equal(meaning('another minute', { about, has: ['timer'], apps: [] })?.tool?.do, 'add');
 });
+
+test('several reminders or timers in one sentence: all set and listed, or none and the part is named', async () => {
+  const { featureFor } = await import('../features/index.mjs');
+  const morning = Date.parse('2026-12-22T08:00:00Z');
+  const say = (text, now = morning) => clockAnswer(timerRequest(text), { zone: 'UTC', zh: /[\u3400-\u9fff]/u.test(text), cfg: { workIq: true } }, now);
+  const set = (text, ...want) => assert.deepEqual(say(text)?.tool?.timers?.map((t) => [t.clock ?? t.seconds, t.label]), want, text);
+  set('remind me I\'ve got Henderson at nine fifteen, Kapoor at eleven and, er, the Blue Anchor at half one', [555, 'Henderson'], [660, 'Kapoor'], [810, 'the Blue Anchor']);
+  set('remind me at two to call Sam and at four to lock up', [840, 'call Sam'], [960, 'lock up']);
+  set('remind me to call Sam at two and lock up at four', [840, 'call Sam'], [960, 'lock up']);
+  set('remind me in ten minutes to call Sam and in twenty to lock up', [600, 'call Sam'], [1200, 'lock up']);
+  set('提醒我两点给小王打电话，四点锁门', [840, '给小王打电话'], [960, '锁门']);
+  set('两点提醒我打电话，四点提醒我锁门', [840, '打电话'], [960, '锁门']);
+  assert.match(say('remind me at two to call Sam and at four to lock up').reply, /14:00 Call Sam\n16:00 Lock up\n/);
+  assert.match(say('remind me at two to call Sam and at four to lock up', Date.parse('2026-12-22T20:00:00Z')).reply, /14:00 tomorrow Call Sam\n[^]*CanUEven closes/);
+
+  for (const [text, part] of [['remind me at two to call Sam and after lunch to lock up', 'after lunch to lock up'], ['remind me to call Sam at two, lock up at four and feed the cat', 'feed the cat'],
+    ['remind me tomorrow at two to call Sam and at four to lock up', 'tomorrow at two to call Sam'], ['timers for pasta nine minutes and eggs', 'eggs'], ['计时器：面九分钟，鸡蛋', '鸡蛋']]) {
+    const got = say(text);
+    assert.equal(got?.tool, undefined, text);
+    assert.ok(got.reply.includes(part), `${text}: ${got.reply}`);
+  }
+
+  // passed already: none of them
+  const late = say('remind me today at two to call Sam and at four to lock up', Date.parse('2026-12-22T15:00:00Z'));
+  assert.deepEqual([late.tool, /today at two to call Sam/.test(late.reply)], [undefined, true], late.reply);
+
+  for (const [text, label] of [['remind me at five to buy bread and milk', 'buy bread and milk'], ['remind me at five to meet at gate 4', 'meet at gate 4'],
+    ['remind me at five to tell Tom and Jane the meeting is at six', ''], ['remind me to ring mum and dad at six', 'ring mum and dad'], ['提醒我五点买面包和牛奶', '买面包和牛奶']]) {
+    const got = timerRequest(text);
+    assert.equal(got.do, 'clock', text);
+    if (label) assert.equal(got.label, label, text);
+  }
+
+  const zh = { kind: 'timer', do: 'start', timers: [{ seconds: 540, label: '面' }, { seconds: 360, label: '蛋' }] };
+  assert.deepEqual(timerRequest('面九分钟，蛋六分钟计时'), zh);
+  assert.deepEqual(timerRequest('计时器：面九分钟，蛋六分钟'), zh);
+
+  // as the computer takes it: nothing before the timer rules gets there first
+  const ctx = { text: '', zh: false, lang: 'en', typed: true, about: null, has: [], apps: [], cfg: { workIq: true }, zone: 'UTC', script: (t) => t, maker: { answering: () => '', current: () => ({ id: '', open: false }), names: () => [], look() {}, passed() {}, jobs: () => [], job: () => null, news: () => ({ state: 'gone' }) } };
+  for (const [text, n] of [['remind me at two to call Sam and at four to lock up', 2], ['timers for pasta nine minutes and eggs six', 2]]) {
+    const got = await featureFor(text, { ...ctx, text }), done = await got.feature.run(got.asked, { ...ctx, text });
+    assert.equal(done.tool.timers.length, n, text);
+  }
+});

@@ -22,6 +22,7 @@ import { isChinese } from '../lib.mjs';
 import { lengthOfTime, number, short, tidy, bare, bareZh } from './said.mjs';
 import { HOUR, T, ZH_HOUR, clockOf, zhClockOf, nextTime, timeIn } from './hours.mjs';
 import connect from './connect.mjs';
+import { severalRequest } from './several.mjs';
 
 const LONGEST_TIMER = 24 * 3600;           // seconds
 const LONGEST_NAME = 40;                   // characters
@@ -58,6 +59,8 @@ function cannot(text) {
 export function timerRequest(text) {
   const s = isChinese(String(text ?? '')) ? String(text) : asSpoken(String(text ?? ''));
   if (!s.trim() || s.length > 300) return null;
+  const many = severalRequest(s, timerRequest);                             // several in one sentence (several.mjs)
+  if (many) return many.timers?.some((t) => t.seconds > LONGEST_TIMER) ? { kind: 'timer', do: 'tooLong' } : many;
   const asked = cannot(s) ?? (isChinese(s) ? zhTimer(s) : enTimer(s));
   // "start captions and a timer for ten minutes" is two orders, not a timer called "captions and a"
   const two = asked && !/remind|提醒/i.test(s) && [asked, ...(asked.timers ?? [])].some((t) => TWO_ORDERS.test(t.label ?? t.name ?? ''));
@@ -353,10 +356,30 @@ const SAY = {
     when: '什么时候？例如：三点提醒我打电话回家。', far: '时间太远了：CanUEven 关闭后提醒就没了。', todo: (l) => `可以说：把${l}加到待办清单。`,
     passed: (t) => `今天的${t}已经过了。`, tomorrow: (t) => `明天${t}`, night: (at) => `CanUEven 关闭后提醒就没了。如果是今晚，可以说：凌晨${at}提醒我。` },
 };
-/** The answer to what names a time of day, or cannot be done (do: 'clock', 'far', 'wake', 'alarm', 'when', 'repeat' or 'before'), or null for the other requests. */
+const NONE = {
+  en: { unclear: (p) => `Nothing set. I did not understand "${p}". Say all of them again.`, not: (why, p) => `Nothing set. "${p}": ${why}`, set: (n) => `${n} reminders:` },
+  zh: { unclear: (p) => `一个也没设。没听懂“${p}”。请把全部再说一遍。`, not: (why, p) => `一个也没设。“${p}”：${why}`, set: (n) => `${n}个提醒：` },
+};
+/** Several in one sentence: all of them, each listed with its time and name, or none. */
+function severalAnswer(asked, ctx, now) {
+  const none = NONE[ctx.zh ? 'zh' : 'en'], lines = [], timers = [];
+  if (asked.do === 'unclear') return { reply: none.unclear(asked.part) };
+  let other = '';
+  for (const { part, asked: it } of asked.items) {
+    const got = it.do === 'start' ? { tool: { seconds: it.seconds, label: it.label } } : clockAnswer(it, ctx, now);
+    if (!got.tool) return { reply: none.not(got.reply.split('\n')[0], part) };
+    const { seconds, label, at, clock: minutes } = got.tool, said = got.reply?.split('\n') ?? [];
+    timers.push({ seconds, label, ...(at ? { at, clock: minutes } : {}) });
+    lines.push([at ? said[0] : timeIn(now + seconds * 1000, ctx), label && label[0].toUpperCase() + label.slice(1)].filter(Boolean).join(' '));
+    if (at && nextTime(it, { zone: ctx.zone, now }).night) other ||= said.at(-2);                // "Lost if CanUEven closes. For tonight, say: ..."
+  }
+  return { reply: [none.set(timers.length), ...lines, other, ctx.zh ? '（在眼镜上打开）' : '(Opens on the glasses.)'].filter(Boolean).join('\n'), tool: { kind: 'timer', do: 'start', timers } };
+}
+/** The answer to what names a time of day or cannot be done (do: 'clock', 'far', 'wake', 'alarm', 'when', 'repeat' or 'before'), or null for the other requests. */
 export function clockAnswer(asked, ctx, now = Date.now()) {
   const say = ctx.zh ? SAY.zh : SAY.en, hasList = () => !ctx.cfg?.workIq && !connect.lacks(ctx).includes('todos');
   const far = () => ({ reply: [say.far, ...(asked.label && hasList() ? [say.todo(asked.label)] : [])].join('\n') });
+  if (asked.do === 'several' || asked.do === 'unclear') return severalAnswer(asked, ctx, now);
   if (asked.do === 'far') return far();
   if (asked.do !== 'clock') return ['wake', 'alarm', 'when', 'repeat', 'before'].includes(asked.do) ? { reply: say[asked.do] } : null;
   const { at, passed, night } = nextTime(asked, { zone: ctx.zone, now });
