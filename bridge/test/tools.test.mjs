@@ -320,3 +320,13 @@ test('a tap or a double tap right as a screen comes by itself is not for that sc
   tools.close(); assert.ok(tools.rings, 'nor does a double tap put it away');
   t += 1000; tools.tap(); assert.ok(!tools.rings, 'a tap a second later does');
 });
+
+test('timer: a paused one removed with a double tap can be brought back with a tap, for five seconds', () => {
+  for (const bring of [true, false]) {
+    const g = setUp();
+    g.tools.take(five); g.tools.tap(); g.tools.close();
+    assert.match(g.screen, /Removed: Pasta[\s\S]*Tap: bring back/i);
+    if (bring) { g.pass(1); g.tools.tap(); assert.match(g.screen, /paused/); assert.equal(g.tools.open, 'timer'); }
+    else { g.pass(6); assert.equal(g.tools.open, ''); assert.equal(g.tools.note, ''); }
+  }
+});

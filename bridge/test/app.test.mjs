@@ -2049,7 +2049,7 @@ test('glasses: a tool has its line with the touches dim at the lower edge, alway
   } });
   const page = calls.findLast((c) => c.method === 'rebuildPageContainer').data, at = (name) => page.textObject.find((t) => t.containerName === name);
   assert.deepEqual(page.textObject.map((t) => t.containerName), ['touch', 'main', 'bottom']);
-  assert.match(at('bottom').content, /^Tap: tick {3}Swipe: move/); assert.ok(at('bottom').textColor < at('main').textColor); assert.equal(at('bottom').yPosition, 256);
+  assert.match(at('bottom').content, /^Tap: tick {3}Hold: talk {3}Swipe: move/); assert.ok(at('bottom').textColor < at('main').textColor); assert.equal(at('bottom').yPosition, 256);
   assert.doesNotMatch(at('main').content, /Swipe/);
   const after = calls.slice(calls.findLastIndex((c) => c.method === 'rebuildPageContainer') + 1).filter((c) => c.method === 'textContainerUpgrade');
   assert.deepEqual(after.map((c) => c.data.containerName), ['main'], 'a tick changes the list, not the line below');
