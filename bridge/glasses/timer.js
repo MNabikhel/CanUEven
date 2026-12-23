@@ -197,7 +197,7 @@ export default {
       if (exact.length) return exact;
       // "egg" and "eggs", "pasta" and "the pasta water", "Jade's timer" and "toner for Jade": whole words, so that
       // "steak" is not "tea". Chinese has no spaces between words, so there one inside the other counts.
-      const words = (s) => ` ${plain(s.replace(/['’]s(?![\p{L}\p{N}])/gu, '')).split(' ').map((w) => w.replace(/(?<=..)s$/, '')).join(' ')} `;
+      const words = (s) => ` ${plain(s.replace(/['’]s(?![\p{L}\p{N}])/gu, '')).split(' ').map((w) => w.replace(/(?<=(?:tat|mat)o)es$|(?<=..)s$/, '')).join(' ')} `;
       const inside = (a, b) => (/\p{Script=Han}/u.test(a + b) ? plain(a).includes(plain(b)) : words(a).includes(words(b)));
       const near = among.filter((t) => t.label && (inside(t.label, name) || (!/\p{Script=Han}/u.test(t.label + name) && inside(name, t.label))));
       return near;
@@ -420,7 +420,7 @@ export default {
       },
       forget() { timers = []; asked = []; done = rangOut = silenced = null; ranOut.clear(); },
       /** Work IQ went off: they run on and ring, and nothing about them goes with a question from now on. */
-      older: () => timers.filter((t) => t.held).length,
+      older: () => ({ timers: timers.filter((t) => t.held && !t.at && !t.remind).length, reminders: timers.filter((t) => t.held && (t.at || t.remind)).length }),
       shelve() { for (const t of timers) t.held = true; asked = []; done = silenced = null; },
       swipes: () => timers.some((t) => !t.rang),
       fromHome() { view = { at: sorted()[0].id, one: timers.length === 1 }; },

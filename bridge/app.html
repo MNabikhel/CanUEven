@@ -908,6 +908,8 @@ async function ask(route, init, { question = '', again = '', whole = null } = {}
     throw problem;
   }
   if (r.heard) replacing = '';
+  // a work answer: Work IQ is on, so from now on its switching off is asked about every few seconds
+  if (r.workIq && !health?.workIq?.on) checkHealth().then(upToDate);
   if (r.lang ?? r.tool?.lang) spokenIn(r.lang ?? r.tool.lang);
   if (r.forget || (r.tool?.kind === 'touch' && ['new', 'forget'].includes(r.tool.do))) { card = null; lastAsked = { q: '', turn: '' }; }
   if (r.tool?.wiped) wipedSeen = r.tool.wiped;   // said here: this page clears itself

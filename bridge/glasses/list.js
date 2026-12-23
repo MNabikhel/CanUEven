@@ -22,7 +22,7 @@ const WORDS = {
   },
 };
 
-const TYPES = { shopping: /shopping|grocer|购物|購物|采购|採購|买菜|買菜/i, packing: /packing|行李|打包/i, todo: /to-? ?do|待办|待辦/i, check: /check|检查|檢查/i };
+const TYPES = { shopping: /shopping|grocer|购物|購物|采购|採購|买菜|買菜/i, packing: /packing|行李|打包|旅行|出差/i, todo: /to-? ?do|待办|待辦/i, check: /check|检查|檢查/i };
 /** The kind of list a title or a spoken name is of, or ''. Also used by features/basics.mjs and talk/list.mjs. */
 export const listType = (s) => Object.keys(TYPES).find((k) => TYPES[k].test(String(s ?? ''))) ?? '';
 const TITLES = { shopping: ['Shopping list', '购物清单', '購物清單'], packing: ['Packing list', '行李清单', '行李清單'], todo: ['To-do list', '待办清单', '待辦清單'], check: ['Checklist', '检查清单', '檢查清單'] };
@@ -131,7 +131,7 @@ export default {
           older = older.filter((o) => o.id !== list.id);
           if (was && was.id !== list.id) setAside(was);
           then = () => tellTop('back', was && was.id !== list.id ? list.title || words.list : label);     // what is shown now
-        } else if (tool.do === 'show' && list && bring(tool.name, tool.old) === 'none') then = () => tellTop('noList_', tool.name === 'todo' ? 'to-do' : tool.name);
+        } else if (tool.do === 'show' && list && bring(tool.name, tool.old, true) === 'none') then = () => tellTop('noList_', tool.name === 'todo' ? 'to-do' : tool.name);
         else if (!list) return tell(words.noList);
         else if (tool.do !== 'change') { /* shown as it is */ }
         else if (!tool.clear) then = change(tool);

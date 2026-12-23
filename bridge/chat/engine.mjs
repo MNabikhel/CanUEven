@@ -502,7 +502,8 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
         const line = newLine({ said, text: got.text });
         return forgets === came.era ? keep(line) : line;
       }
-      const where = { screen: String(at?.screen ?? ''), ...(/^[\w-]{1,64}$/.test(at?.app ?? '') ? { app: at.app } : {}) };
+      const around = at?.around && typeof at.around === 'object' && JSON.stringify(at.around).length < 20000 ? at.around : null;
+      const where = { screen: String(at?.screen ?? ''), ...(around ? { around } : {}), ...(/^[\w-]{1,64}$/.test(at?.app ?? '') ? { app: at.app } : {}) };
       if (BACK.test(said)) {
         // only the last thing: typed "undo" must not reach an older change and, say, set an address again
         const newest = [...lines].reverse().find((l) => l.back || l.did);

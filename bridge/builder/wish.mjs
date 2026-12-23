@@ -58,6 +58,9 @@ export function whereFor(wish) {
   return NEEDS_A_SCREEN.test(s) ? 'computer' : 'glasses';
 }
 
+// A remark about an app, a complaint or what somebody showed, asks for nothing
+const MERELY = /[,;] but (?:they|it|that|there)\b|\bis what\b|^another app to install\b|\bworks for once$|[，,](?:可是|但是|不过|不過)/i;
+
 /** What a sentence asks to have built: { wish, where: 'glasses' | 'computer', unclear }, or null for an
  *  ordinary question. unclear: an app is wanted, but not what it should do. */
 export function wishFor(text) {
@@ -65,8 +68,8 @@ export function wishFor(text) {
   if (!s || s.length > MAX_REQUEST) return null;
   if (BARE.test(s) || ZH_BARE.test(s)) return { wish: s, where: 'glasses', unclear: true };
   if (ZH_ABOUT_APPS.test(s)) return null;
-  const wish = appRequest(s) ?? (/[?？]$/.test(s) ? null
-    : (s.match(WANT) ?? s.match(FOR_GLASSES) ?? s.match(ONE_THAT) ?? s.match(SOMETHING) ?? s.match(ZH_MAKE) ?? s.match(ZH_WANT) ?? s.match(ZH_ONE_THAT) ?? s.match(ZH_SOMETHING))?.[1]?.trim()) ?? null;
+  const wish = appRequest(s) ?? (/[?？]$/.test(s) || MERELY.test(s) ? null
+    : (s.match(WANT) ?? s.match(FOR_GLASSES) ?? s.match(SOMETHING) ?? s.match(ZH_MAKE) ?? s.match(ZH_WANT) ?? s.match(ZH_SOMETHING))?.[1]?.trim()) ?? null;
   return wish ? { wish, where: whereFor(wish), unclear: false } : null;
 }
 
@@ -76,8 +79,8 @@ const ZH_OFFER = /^(?:请|請|麻烦|麻煩|帮我|幫我|给我|給我|你能|�
 /** What could be built, when a sentence only sounds like a wish for an app: the words for it, or ''. */
 export function offerFor(text) {
   const whole = bare(text), s = /^(?:can|could|would|will) you\b/i.test(whole) ? whole.replace(/\?$/, '') : whole;
-  if (!s || s.length > MAX_REQUEST || wishFor(s)) return '';
-  return (s.match(OFFER) ?? s.match(ZH_OFFER))?.[1]?.trim().replace(/ for (?:me|us)$/i, '') ?? '';
+  if (!s || s.length > MAX_REQUEST || wishFor(s) || MERELY.test(s)) return '';
+  return (s.match(OFFER) ?? s.match(ZH_OFFER) ?? s.match(ONE_THAT) ?? s.match(ZH_ONE_THAT))?.[1]?.trim().replace(/ for (?:me|us)$/i, '') ?? '';
 }
 
 // ---- the answer to the one question ----
@@ -163,6 +166,8 @@ const about = (s, near) => {
 /** Is this sentence about an app that is there? names: [{ id, name }] of all glasses apps; current: the
  *  id of the one looked at last, or ''; open: it is on the display, or was a moment ago.
  *  { id, undo } or { id, redo } or { id, change }, or null. told: "change this: ...", which can mean nothing else. */
+// Their day, not the app's screen: "move my meeting with Dana to four o'clock". "This app" or "the app" says otherwise.
+export const IN_LIFE = /^(?!.*(?:\bapp\b|应用|應用)).*(?:\bmy (?:(?:next|first|last) )?(?:meetings?|appointments?|calendar|reminders?|alarm|flight|call|lunch|dinner)\b|\b(?:move|reschedule|cancel|postpone|book|schedule|push back|put off)\b.*\b(?:meeting|appointment|reminder|alarm|flight)\b|\b(?:move|reschedule|push|put off)\b.*\b(?:to|until) (?:\d{1,2}(?::\d\d)?(?: ?[ap]\.?m\.?)?|(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?: o'?clock| thirty| fifteen| [ap]m)|noon|midnight)\b|(?:会议|會議|开会|開會|提醒|闹钟|鬧鐘|日程)[^，,]*(?:改到|挪到|推迟|推遲|取消)|(?:把|将|將)[^，,]*(?:会议|會議|开会|開會|提醒|闹钟|鬧鐘)[^，,]*(?:改|挪|移))/i;
 export function changeFor(text, { names = [], current = '', open = false } = {}) {
   const whole = bare(text);
   if (!whole || whole.length > MAX_REQUEST) return null;
@@ -192,5 +197,5 @@ export function changeFor(text, { names = [], current = '', open = false } = {})
   if (told) return { id: current, change: told, told: true };
   if (UNDO.test(s) || ZH_UNDO.test(s)) return { id: current, undo: true };
   if (REDO.test(s)) return { id: current, redo: true };
-  return about(s, open) ? { id: current, change: s } : null;
+  return !IN_LIFE.test(s) && about(s, open) ? { id: current, change: s } : null;
 }

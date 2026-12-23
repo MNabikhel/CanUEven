@@ -54,8 +54,8 @@ test('through the whole program: none of them reaches the cloud service that ans
     for (const o of openings) for (const [q] of questions) { const before = sent.length; await ask(o + q); if (sent.slice(before).some((b) => /Vera|王芳/.test(b))) early.push(o + q); }
     assert.deepEqual(early, []);
     // through the program too: asked with the number a page sends, the answer is the line and nothing goes out
-    const tools = Buffer.from(JSON.stringify({ about: null, has: ['timer', 'list'], timers: [], older: { timers: 1, list: true } })).toString('base64'), count = sent.length;
-    for (const [text, want] of [['what reminders do I have', /1 older timer runs/], ['cancel all timers', /1 older timer runs/], ['what is on my to-do list', /list from before is on the glasses/]]) {
+    const tools = Buffer.from(JSON.stringify({ about: null, has: ['timer', 'list'], timers: [], older: { timers: 1, reminders: 0, list: true } })).toString('base64'), count = sent.length;
+    for (const [text, want] of [['what are my timers', /1 older timer runs/], ['what is on my to-do list', /list from before is on the glasses/]]) {
       const got = await (await fetch(`http://127.0.0.1:${port}/k/${key}/ask-text`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-tools': tools }, body: JSON.stringify({ text }) })).text();
       assert.match(got, want, `${text}: ${got}`);
     }
@@ -115,21 +115,26 @@ test('Work IQ off: the wearer\'s own timers and lists stay and ring, and nothing
   assert.doesNotMatch(JSON.stringify([tools.about, tools.has, tools.timers, tools.list]), /Zulu9/);
   assert.deepEqual(tools.has, ['timer', 'list']); assert.match(tools.note, /Zulu9/, 'still here');
   // asked about them, the computer knows their number only, and never says there are none
-  assert.deepEqual(tools.older, { timers: 1, list: true });
+  assert.deepEqual(tools.older, { timers: 1, reminders: 0, list: true });
   const { featureFor } = await import('../features/index.mjs');
-  for (const [text, want] of [['what are my timers', /1 older timer runs/], ['cancel all timers', /1 older timer runs/], ['stop the timer', /1 older timer runs/], ['how long is left', /1 older timer runs/], ['what are my reminders', /1 older timer runs/], ["what's on my list", /list from before is on the glasses/], ['我有什么计时器', /1 个之前的计时器/]]) {
+  for (const [text, want] of [['what are my timers', /1 older timer runs/], ['how long is left', /1 older timer runs/], ["what's on my list", /list from before is on the glasses/], ['我有什么计时器', /1 个之前的计时器/]]) {
     const ctx = { text, zh: /[一-鿿]/.test(text), older: tools.older, timers: tools.timers, cfg: { provider: { cloud: true } } }, got = await featureFor(text, ctx);
     assert.equal(got?.feature.name, 'older', text); assert.match((await got.feature.run(got.asked, ctx)).reply, want, text);
+    assert.equal((await got.feature.run(got.asked, ctx)).tool.do, 'show', 'the glasses open it: something to see');
   }
   tools.take({ kind: 'list', do: 'add', items: ['eggs'] }); tools.away();
   assert.doesNotMatch(JSON.stringify([tools.about, tools.list]), /Zulu9/, 'a line added later does not bring the old ones along');
+  // a question about reminders is not answered with a timer, in either language
+  for (const text of ['what are my reminders', 'what reminders do I have', '我有什么提醒']) assert.notEqual((await featureFor(text, { text, zh: /[一-鿿]/.test(text), older: tools.older, timers: [], cfg: { provider: { cloud: true } } }))?.feature.name, 'older', text);
   // with a newer timer or a dated reminder there is an ordinary answer, and the line goes under it
   const { olderLine } = await import('../features/older.mjs'), older = (await import('../features/older.mjs')).default;
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-older-'));
   fs.writeFileSync(path.join(folder, 'reminders.json'), JSON.stringify({ items: [{ id: 'a1', text: 'dentist', at: Date.now() + 1e8 }] }));
-  const some = { older: { timers: 1, list: true }, timers: [{ label: 'tea', seconds: 60 }], folder };
-  assert.equal(older.match('what are my timers', some), null); assert.match(olderLine('what are my timers', some), /1 older timer/);
-  assert.equal(older.match('what are my reminders', { ...some, timers: [] }), null, 'the dated ones answer');
+  const some = { older: { timers: 1, reminders: 0, list: true }, timers: [{ label: 'tea', seconds: 60 }], folder };
+  assert.equal(older.match('what are my timers', some), null); assert.match(olderLine('what are my timers', some), /1 older timer also runs/);
+  assert.equal(older.match('what are my reminders', { ...some, older: { reminders: 1 }, timers: [] }), null, 'the dated ones answer');
+  assert.match(olderLine('what are my reminders', { ...some, older: { reminders: 1 } }), /1 older reminder also runs/);
+  assert.match(olderLine('我有什么提醒', { ...some, zh: true, older: { reminders: 2 } }), /2 个之前的提醒/);
   assert.equal(olderLine('why is the sky blue', some), '');
   fs.rmSync(folder, { recursive: true, force: true });
   tools.take({ kind: 'timer', do: 'start', timers: [{ seconds: 60, label: 'tea' }] }); tools.away();
@@ -225,4 +230,39 @@ test('after Work IQ, words go to a company only from a page that shows that comp
     assert.match((await ask('why is the sky blue', 'OpenAI')).text, /An answer/);
     assert.match((await ask('forget everything', 'OpenAI')).text, /already sent to OpenAI/);
   } finally { await stopped(child); cloud.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('Work IQ off, through the real server and the glasses\' own tools: a line only with something to see, in English and Chinese', async () => {
+  const { makeTools } = await import('../glasses/index.js');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-seen-')), port = await freePort(), key = 'try-key-0123456789abcdefgh';
+  const child = spawn(process.execPath, [fileURLToPath(new URL('../server.mjs', import.meta.url))], { env: cleanEnv({ DATA_DIR: dir, SETTINGS_FILE: path.join(dir, 'settings.env'), HOST: '127.0.0.1', PORT: String(port), BRIDGE_TOKEN: key, OPEN_BROWSER: '0', STT_CMD: 'x', PROVIDER: 'openai', OPENAI_API_KEY: 'sk-made-up', OPENAI_BASE_URL: 'http://127.0.0.1:9/v1' }) });
+  try {
+    for (let i = 0; i < 300 && !(await fetch(`http://127.0.0.1:${port}/k/${key}/health`).catch(() => null))?.ok; i++) await new Promise((r) => { setTimeout(r, 100); });
+    let shown = '';
+    const made = () => makeTools({ draw: (text) => { shown = String(text); }, now: () => 1e6 });
+    const asked = async (tools, text) => {
+      tools.away();
+      const header = Buffer.from(JSON.stringify({ about: tools.about ?? null, has: tools.has, timers: tools.timers ?? [], older: tools.older })).toString('base64');
+      const raw = await (await fetch(`http://127.0.0.1:${port}/k/${key}/ask-text`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-tools': header }, body: JSON.stringify({ text }) })).text();
+      return JSON.parse(raw.trim().split('\n').pop());
+    };
+    const tools = made();
+    tools.take({ kind: 'timer', do: 'start', timers: [{ seconds: 600, label: 'tea' }] });
+    tools.take({ kind: 'list', do: 'start', title: 'To-do', items: ['call the client back'] });
+    tools.leaveWorkIq();
+    for (const text of ['what are my reminders', '我有什么提醒']) assert.doesNotMatch(JSON.stringify(await asked(tools, text)), /older|之前|Swipe|滑动/i, text);
+    for (const [text, line, see] of [['what are my timers', /1 older timer runs/, /tea/i], ['我有什么计时器', /之前的计时器/, /tea/i], ['show my to-do list', /list from before/, /call the client back/i], ['我的清单上有什么', /之前的清单/, /call the client back/i]]) {
+      tools.away(); const got = await asked(tools, text);
+      assert.match(got.reply, line, text); assert.doesNotMatch(got.reply, /Swipe|滑动/, text);
+      tools.take(got.tool);
+      assert.match(shown, see, `${text}: it is on the display`);
+    }
+    // and they are stopped by voice
+    for (const text of ['stop the timer', 'cancel all timers', '取消所有计时器']) {
+      const one = made(); one.take({ kind: 'timer', do: 'start', timers: [{ seconds: 600, label: 'tea' }] }); one.leaveWorkIq(); one.away();
+      const got = await asked(one, text);
+      assert.doesNotMatch(got.reply, /older|之前/, text); one.take(got.tool);
+      assert.equal(one.older, undefined, `${text}: it is stopped (${got.reply})`);
+    }
+  } finally { await stopped(child); fs.rmSync(dir, { recursive: true, force: true }); }
 });
