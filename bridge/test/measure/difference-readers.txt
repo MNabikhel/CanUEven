@@ -130,3 +130,14 @@ and we need lemons too
 clear the shopping list
 Summarize this: the meeting moved to Friday
 Translate into English, je suis fatigué
+Summarize this, because I am in a hurry
+Summarize this, please
+Summarize this, I did not catch it
+Summarize this, the meeting moved to Friday at three and the report is due Monday
+Summarize this, the boss said no
+Translate this, so my mum can read it
+Summarize that, in two lines
+总结一下，因为我很忙
+总结一下，会议改到星期五下午三点，报告下周一交
+翻译成英文，我今天很累
+翻译一下，谢谢
