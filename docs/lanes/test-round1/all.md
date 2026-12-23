@@ -1,6 +1,6 @@
 # Test round 1: what holds for every tester
 
-The round runs from the head until **04:45 UTC**; repairs are in by **05:15**; round 2 has new testers.
+The round runs from the head until **04:50 UTC**; the first list goes to the main chat at **04:30**; round 2 has new testers.
 The one list of faults, with who repairs what, is `docs/lanes/faults/round1.md` (lane-people writes it).
 The author of a part repairs it, and nobody repairs a file somebody else is repairing.
 
@@ -36,10 +36,13 @@ The stand-in model only repeats the sentence. What a real model would say is not
 
 ## Counting and writing
 
-- **hurts**: a wrong thing done, something lost, a claim that something was done and was not, a wrong time, no way out.
-- **annoys**: it works only the second way, too many touches, unreadable, nothing said when nothing happened.
-- **taste**: you would do it otherwise.
+The head is **941d1a52** on claude/lane-joined (folder for testing: the worktree the lead names). Not in it:
+accessibility, the assistant's newest work, Look Up's repair, memory. Write the commit beside each fault.
 
-Write to `docs/lanes/faults/round1/<your name>.md` in the worktree the lead names as yours to write in:
-one finding per heading: kind, person, exact steps (words said, touches), expected, seen (screen text or
-picture path), and `repeated: no`. Write each finding when you find it. Stop at the time the lead gives.
+- **a lot**: a wrong thing done, something lost, a claim that something was done and was not, a wrong time, no way out.
+- **somewhat**: it works only the second way, too many touches, unreadable, nothing said when nothing happened.
+- **little**: you would do it otherwise.
+
+One finding per heading: how much (a lot / somewhat / little), person, commit, exact steps (words said, touches),
+expected, seen (screen text or picture path), and `repeated: no`. Write each finding when you find it, and
+message the lead at once about an "a lot" that a second agent has seen too.
