@@ -398,7 +398,7 @@ test(canRunMac
       });
       const lines = fs.readFileSync(log, 'utf8').split('\n');
       const count = (word) => lines.filter((l) => l.startsWith(`${word} `)).length;
-      return { code: r.status, out: r.stdout + r.stderr, curl: count('curl'), npm: count('npm'),
+      return { code: r.status, out: r.stdout + r.stderr, curl: count('curl'), npm: count('npm install'),
         launched: lines.some((l) => l === 'node app/launch.mjs') };
     };
     const marker = path.join(bridge, '.local', `deps-${deps}`);
