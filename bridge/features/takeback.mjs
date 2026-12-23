@@ -82,7 +82,9 @@ function match(text, ctx) {
   const touched = about?.last && about.last.at !== asked;
   if (!just && back && ctx.last?.answered && !ctx.last.ordered && !touched && [undefined, ...MINE].includes(about?.kind)) return { nothing: true, phrase, none: true };
   // "undo" and "take that back" are otherwise for the rules that had them
-  if (!heard && !PHRASE.test(said)) return null;
+  // "scrap that" right after a line was added to a list takes it back too, and is not left to the model
+  const added = /^scrap/i.test(phrase) && Boolean(just?.tools.every((t) => t.kind === 'list' && t.do !== 'show'));
+  if (!heard && !PHRASE.test(said) && !added) return null;
   if (just && Date.now() - just.at <= JUST_NOW_MS) return just.feature === 'builder' || just.tools.every((tool) => itsOwn(tool, ctx, phrase)) ? null : {};
   // nothing was just ordered
   if (pictureHeld() || kept.claims(text, ctx)) return null;                // "forget that" about a note just shown
