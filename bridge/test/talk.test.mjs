@@ -579,3 +579,14 @@ test('words of waiting pause no reminder, "timer for …" changes none, and "bin
   const list = said('add soap, bin sacks, tea', { kind: 'list', items: [{ text: 'milk' }], last: { kind: 'list', did: 'start' } });
   assert.deepEqual(list?.tool?.add ?? list?.tool?.items, ['soap', 'bin sacks', 'tea']);
 });
+
+test('lengths beside several things start no timer unasked: it says what would', async () => {
+  const { featureFor } = await import('../features/index.mjs');
+  const ctx = { text: '', zh: false, lang: 'en', typed: true, about: null, has: [], apps: [], cfg: { workIq: true }, zone: 'UTC', script: (t) => t, maker: { answering: () => '', current: () => ({ id: '', open: false }), names: () => [], look() {}, passed() {}, jobs: () => [], job: () => null, news: () => ({ state: 'gone' }) } };
+  for (const [text, zh, want] of [['budget 45 minutes, email 20', false, /^Nothing was started/], ['预算四十五分钟，邮件二十分钟', true, /^没有开始计时/]]) {
+    const at = { ...ctx, zh, lang: zh ? 'zh' : 'en', text }, got = await featureFor(text, at), done = await got.feature.run(got.asked, at);
+    assert.equal(done.tool, undefined, `${text}: ${JSON.stringify(done)}`);
+    assert.match(done.reply, want);
+  }
+  assert.match(meaning('eggs, ten minutes', { about: null, has: [], apps: [] })?.say ?? '', /10 minutes/);
+});
