@@ -198,8 +198,9 @@ export default {
       was.taken = true;
       let got;
       try { got = await post('builder-idea', { id: was.id }); } catch (e) { got = { why: failure(was.lang, e.message) }; }
-      if (got?.id) watched.set(got.id, { lang: was.lang, since: now(), seenAt: now() });
+      if (got?.id && !got.made) watched.set(got.id, { lang: was.lang, since: now(), seenAt: now() });
       if (shown !== was || !isOpen()) return;
+      if (got?.made) { shown = null; other('app').take({ kind: 'app', do: 'run', app: { id: got.id, name: got.name }, lang: was.lang }); return; }
       if (got?.tool) { tool.take(got.tool); return; }
       if (got?.id) { shown = { id: got.id, lang: was.lang, state: 'building', step: 'writing', since: now(), change: true, request: was.idea }; held = null; askedAt = 0; look(); }
       else if (got?.why || got?.late) shown = { lang: was.lang, state: 'failed', late: true, why: got.why ?? w(was.lang).late };
@@ -227,6 +228,7 @@ export default {
       const mine = watched.get(id);
       if (!mine) return;
       const s = { ...news, id, lang: mine.lang, since: mine.since };
+      if (s.state === 'ready' && s.say) s.state = 'said';                  // no new version: words about the app
       mine.last = s;
       if (news.drawn) mine.sketch = news.drawn; else if (!news.sketch) mine.sketch = null;       // the shapes come only when they are new
       if (news.then && news.then !== mine.then) { mine.then = news.then; mine.thenAt = now(); }
@@ -278,7 +280,7 @@ export default {
         }
         const before = watched.get(tool.id);
         watched.set(tool.id, { lang: tool.lang, since: before?.since ?? now(), told: before?.told, seenAt: now(), times: before?.times, sketch: before?.sketch, then: tool.then ?? before?.then, thenAt: tool.then ? now() : before?.thenAt });
-        shown = { id: tool.id, lang: tool.lang, state: 'building', step: 'writing', since: before?.since ?? now(), change: tool.change, ...(before?.last?.state === 'building' ? before.last : {}), ...(tool.then ? { then: tool.then, thenAt: now() } : {}) };
+        shown = { id: tool.id, lang: tool.lang, state: 'building', step: 'writing', since: before?.since ?? now(), change: tool.change, ...(tool.request ? { request: tool.request } : {}), ...(before?.last?.state === 'building' ? before.last : {}), ...(tool.then ? { then: tool.then, thenAt: now() } : {}) };
         held = null;
         askedAt = 0; look();
         return open();

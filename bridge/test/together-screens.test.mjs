@@ -150,3 +150,20 @@ test('a failed build still says which app it was about, so that the next sentenc
     g.tools.away(); assert.deepEqual(g.tools.about, { kind: 'builder', id: 'a' });
   }
 });
+
+test('a ready app that carries words is no new version: the words are shown', async () => {
+  const g = glasses([ready({ say: 'It counts to your goal and starts again.', idea: 'show my best day' })]);
+  g.tools.take({ kind: 'builder', do: 'watch', id: 'a', lang: 'en' }); await g.pass(2);
+  assert.match(g.on(), /^It counts to your goal and starts again\.\n\nIdea: show my best day\n\nDown: try it/);
+  assert.doesNotMatch(g.on(), /is changed/);
+});
+
+test('an idea that needed no model opens at once, and a spoken yes shows the words it builds', async () => {
+  const g = glasses([ready({ idea: 'goal 30' })], { 'builder-idea': { made: true, id: 'a', name: 'Push-Ups' } });
+  g.tools.take({ kind: 'builder', do: 'watch', id: 'a', lang: 'en' }); await g.pass(1);
+  g.tools.down(); await g.pass(1);
+  assert.deepEqual(g.posts.find(([n]) => n === 'app-open')?.[1].id, 'a');
+  const y = glasses([{ id: 'b', state: 'building', step: 'writing' }]);
+  y.tools.take(offer()); y.tools.take({ kind: 'builder', do: 'watch', id: 'b', lang: 'en', request: 'count my push-ups', change: false });
+  assert.match(y.on(), /^Building your app\n\ncount my push-ups/);
+});
