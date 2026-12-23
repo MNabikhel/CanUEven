@@ -512,3 +512,15 @@ test('half a minute is a length, and "remind us" in a quotation is no reminder',
   const ctx = { zh: true, lang: 'zh', typed: true, about: null, cfg: {}, script: (t) => t, maker: { answering: () => '', current: () => ({ id: '', open: false }), names: () => [], look() {}, passed() {}, jobs: () => [] } };
   assert.equal(await featureFor('提醒我们要珍惜时间的名言', { ...ctx, text: '提醒我们要珍惜时间的名言' }), null);
 });
+
+test('a new timer put right in one breath, a bare "no wait", and "bin bags" are not taken for something else', async () => {
+  const { meaning } = await import('../features/talk.mjs');
+  const { calledOffOrder } = await import('../features/calledoff.mjs');
+  const about = { kind: 'timer', timers: [{ seconds: 3600, label: 'call Mrs Patel', left: 3000, at: 1, clock: 900 }], last: { kind: 'timer', did: 'start' } };
+  const said = (t, a = about) => meaning(t, { about: a, has: [a.kind], timers: a.timers ?? [], apps: [] });
+  assert.equal(said('set a timer for twenty minutes... no wait, ten')?.say, 'Set a timer for 10 minutes', 'the reminder is not turned into it');
+  assert.equal(said('no wait')?.reply, 'Nothing was changed.', 'and the reminder is not paused');
+  const list = said('add tea, coffee, bin bags, sugar', { kind: 'list', items: [{ text: 'bin bags' }], last: { kind: 'list', did: 'start' } });
+  assert.deepEqual([list?.tool?.off, list?.tool?.add], [undefined, ['tea', 'coffee', 'bin bags', 'sugar']]);
+  assert.equal(await calledOffOrder('add ladder wax, never mind, to the shopping list', {}), true);
+});
