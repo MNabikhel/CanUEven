@@ -37,12 +37,23 @@ after a change stays 6 s instead of 3.
 **Glasses.** A question no longer throws a flash-card round away. Holding the touchpad on "Do this?"
 no longer cancels what was to be confirmed (double tap still says no).
 
+**Stopping a build without speaking.** On the glasses a tap on the building screen asks "Stop building
+this app?" and a second tap stops it; a double tap only hides the screen. On the phone page the button
+says "Stop".
+
+**Answering an app without speaking.** An app that is listening can be typed to on the phone page.
+
+**An order and a question in one sentence, on Try it.** The page now takes both, as the phone does.
+
 ## Left, and why
 
 - Some actions have only touch or only voice: "close", "go back", bare "stop" and "next" go to the
   model; no words remove a shopping list. Told to lane-talk, which owns the spoken rules.
-- A build can be cancelled only by saying "stop", and the line that says so goes after 10 s (a check
-  states that this is meant). Worth the owner's or main chat's decision: there is no touch way.
+- The chat box on the computer still loses the question in "set a timer for 10 minutes and what is
+  basil": the timer starts and nothing is said about basil (bridge/chat/engine.mjs, seen in Chromium).
+  Told to the main chat.
+- Six faults in the joined screens (memory card under the chat, focus after Remember or No, among
+  others) were sent to lane-joined-apps, whose files they are in; not rechecked here.
 - A finished timer and focus redraw each second for a while (the only signal: there is no sound).
 - "Asking..." is not read out while an answer is on its way (the page speaks only when a turn ends).
 - On the phone page's "Do this?", the Talk button still asks a question, which counts as no.
