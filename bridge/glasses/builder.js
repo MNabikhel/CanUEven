@@ -304,6 +304,7 @@ export default {
       picture() {
         const s = shown, t = w(), words = () => [this.screen()].flat().filter(Boolean).join('\n');
         if (s?.state === 'offer' && long(s)) return null;      // read as text, page by page
+        if (s?.state === 'offer' && s.covers && rowsOf(s.wish).length > 1) return null;   // drawn, it would be cut
         if (s?.state === 'offer') return { words: words(), ...offerPicture({ title: titleOf(s, t), wish: s.wish, covers: s.covers ? t.covers : '', bottom: s.step === 'busy' ? t.starting : keysOf(s, t) }) };
         if (asks()) return null;                              // a question is read: text
         if (s?.state === 'building') {
