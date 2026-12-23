@@ -1,62 +1,70 @@
 <p align="right"><a href="README.zh-CN.md">简体中文</a></p>
-<h1 align="center">Ask your glasses anything.</h1>
+<h1 align="center">CanUEven</h1>
+<h3 align="center">Ask your glasses anything.</h3>
+<p align="center">Answers on your <b>Even Realities G2</b> glasses, by default from an AI on <b>your own computer</b>.</p>
 
-<p align="center">CanUEven answers on your <b>Even Realities G2</b> glasses, by default from an AI on <b>your own computer</b>.</p>
+<p align="center"><picture><source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/readme/banner-tall-dark.png"><source media="(max-width: 600px)" srcset="docs/readme/banner-tall-light.png"><source media="(prefers-color-scheme: dark)" srcset="docs/readme/banner-dark.png"><img src="docs/readme/banner-light.png" width="830" alt="CanUEven: ask your glasses anything. For Even Realities G2. A glasses screen counts down to coffee with Priya."></picture></p>
 
-<p align="center"><a href="https://github.com/MNabikhel/CanUEven/archive/HEAD.zip"><b>Download (ZIP)</b></a>
-&nbsp;·&nbsp; <a href="#start">How to start</a>
-&nbsp;·&nbsp; <a href="docs/guide.md">Guide</a></p>
+<p align="center"><a href="https://github.com/MNabikhel/CanUEven/archive/HEAD.zip"><b>Download (ZIP)</b></a> · <a href="#start">How to start</a> · <a href="docs/guide.md">Guide</a></p>
 
-<p align="center"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/readme/hero-dark.png">
-  <img src="docs/readme/hero-light.png" alt="The question What is on my calendar today and its answer, on the glasses and on the computer. Simulated, with a made-up calendar" width="100%">
-</picture></p>
-
-**Nobody has tried it on real glasses yet.** It was tried with Even's own simulator, and the pictures here are simulated. [What was tested](#what-was-tested-and-what-was-not).
+<p align="center"><b>Nobody has tried it on real glasses yet.</b> The pictures are simulated, with made-up data. <a href="#what-was-tested-and-what-was-not">What was tested</a></p>
 
 <!-- moving picture -->
 
 ## Tap. Speak. Tap.
 
-Say what you want in your own words, also several things at once: "Put milk on my list and give me ten minutes for the pasta." The glasses show what was done, and a swipe up takes it back. Sending, deleting, spending and any change in a connected service wait for your tap.
+<p align="center">
+<img src="docs/readme/say-1.png" width="410" alt="How does rain form? A circle of four signs, with Evaporation explained">
+<img src="docs/readme/say-2.png" width="410" alt="How do you write thank you in Chinese? Thank you in large characters, with how to say it">
+<img src="docs/readme/say-3.png" width="410" alt="Set a timer for ten minutes: a timer with 9:55 left">
+<img src="docs/readme/say-4.png" width="410" alt="Open Time Plan: a ring with 25 minutes for email, then the report">
+<img src="docs/readme/say-5.png" width="410" alt="Open Next Meeting: 24 minutes until coffee with Priya, from a calendar">
+<img src="docs/readme/say-6.png" width="410" alt="When can we meet? Three free hours, from a connected calendar">
+</p>
 
-<p align="center"><img src="docs/readme/say-1.png" alt="Glasses screen with a question and its answer" width="640"><br>"Explain inflation in simple words." Ask in English or Mandarin.</p>
+Ask in English or Mandarin. **"What can you do?"** tells you the rest, and so does [this page](docs/glasses.md). Calendar answers need [your calendar connected](docs/connect.md). The AI can be wrong: do not rely on it for medicine, contracts or an emergency.
 
-<p align="center"><img src="docs/readme/say-2.png" alt="Glasses screen with a small picture that answers How does rain form" width="640"><br>"How does rain form?" An answer you can swipe through as a picture.</p>
+## Apps that draw
 
-<p align="center"><img src="docs/readme/say-5.png" alt="Glasses screen with free times from a calendar, made-up data" width="640"><br>"When can we meet?" after you <a href="docs/connect.md">connect your calendar</a>.</p>
+<p align="center"><a href="docs/apps.md"><picture><source media="(max-width: 600px)" srcset="docs/readme/apps-tall.png"><img src="docs/readme/apps.png" width="830" alt="Sample screens of eight included apps: Next Meeting, Time Plan, Speaking Time, Day Board, Friend Sky, Focus Tree, Look Up and Spin It"></picture></a></p>
 
-<details>
-<summary><b>More: a timer, apps, captions</b></summary>
+**Say what you want, get your own app.** Try "Make me an app that counts my push-ups". A small model on your computer often fails at this (3 of 8 simple wishes came out right in our test), and no Claude or ChatGPT has been tried. [All the apps](docs/apps.md)
 
-<p align="center"><img src="docs/readme/say-3.png" alt="Glasses screen with a running timer" width="640"><br>"Set a timer for ten minutes"</p>
+## More than answers
 
-<p align="center"><img src="docs/readme/say-4.png" alt="Glasses screen with the Time Plan app: three jobs and how long each takes" width="640"><br>"Open Time Plan." 19 <a href="docs/apps.md">apps</a> come with it. "Make me an app that counts my push-ups" asks the AI to write one; small models often fail at this.</p>
+<p align="center">
+<img src="docs/readme/assist.png" width="270" alt="One assistant for everything: put milk on my list and give me ten minutes for the pasta">
+<img src="docs/readme/connect.png" width="270" alt="Your calendar and to-do list: Day Board sorts sample to-dos into Now and Later">
+<img src="docs/readme/chat.png" width="270" alt="Ask the chat on the computer: where do I add my calendar?">
+</p>
 
-<p align="center"><img src="docs/readme/say-6.png" alt="Glasses screen with a Spanish sentence shown in English" width="640"><br>"Interpret Spanish", or "Start captions". Ask the people first.</p>
-
-</details>
-
-Ask **"What can you do?"** for the rest, or read [everything the glasses can do](docs/glasses.md). The AI can be wrong. Do not rely on it for medicine, contracts or an emergency.
+Say several things at once; a swipe up then takes back changes to your lists, timers and apps. Sending, spending, deleting apps or notes, and any change in a connected service wait for your tap. The chat line on the computer works without the glasses.
 
 ## Start
 
 You need G2 glasses, a phone with the Even app, a computer, and about 1.5 GB free plus room for an AI model. **Work computer? [Read this first](docs/guide.md#on-a-company-computer).**
 
-**Windows**
+<details open>
+<summary><b>Windows</b></summary>
+
 1. [Download](https://github.com/MNabikhel/CanUEven/archive/HEAD.zip), then **Extract All** into your own user folder (not Documents or Desktop, which are often copied to the internet).
 2. Double-click `windows-start.bat`. If Windows says it protected your PC: **More info**, **Run anyway**. No such button? See the [guide](docs/guide.md#step-2-start-canueven).
 3. Your web browser opens. Choose who answers and connect the phone.
+</details>
+<details>
+<summary><b>Mac</b> (Apple silicon, macOS 14 or newer): click to open</summary>
 
-**Mac** (Apple silicon, macOS 14 or newer)
 1. [Download](https://github.com/MNabikhel/CanUEven/archive/HEAD.zip) and unpack into your own user folder (not Documents or Desktop).
 2. Double-click `mac-start.command`. If the Mac refuses: **Done**, then **System Settings**, **Privacy & Security**, **Open Anyway**.
 3. Your web browser opens. Choose who answers and connect the phone.
+</details>
+<details>
+<summary><b>Linux</b>: click to open</summary>
 
-**Linux**
 1. [Download](https://github.com/MNabikhel/CanUEven/archive/HEAD.zip) and unpack into your own user folder.
 2. Right-click `linux-start.sh`, **Run as a Program** (or type `bash linux-start.sh`).
 3. Your web browser opens. Choose who answers and connect the phone.
+</details>
 
 The first start takes a few minutes. Leave the small start window open. CanUEven uses Node.js 20.17 or newer, or fetches its own copy. If asked, let **Node.js** accept connections on your private network.
 
@@ -71,7 +79,7 @@ Each day: double-click the start file and scan the code. Keep the computer awake
 
 <p align="center"><picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/readme/computer-dark.png">
-  <img src="docs/readme/computer-light.png" alt="The computer screen, with three steps and the code the phone scans, blurred here" width="640">
+  <img src="docs/readme/computer-light.png" alt="The Apps screen on the computer, with three apps shown as they look on the glasses" width="830">
 </picture></p>
 
 ### From anywhere
@@ -85,7 +93,7 @@ The same Wi-Fi is not encrypted, so use a network you trust. For any internet co
 
 ## What was tested, and what was not
 
-Automated checks with stand-ins run on Linux, Windows and macOS. The glasses were tried in Even's simulator on Linux. **Nobody has tried:** real G2 glasses or the Even app on a real phone, CanUEven by hand on a Mac or Windows PC, LM Studio's own window, a real VPN, a paid cloud key, a real calendar or other account, a real Microsoft sign-in, or a deliberate attack on the box that apps run in. No native reader has read the Chinese words. [The details](docs/tested.md).
+Automated checks with stand-ins run on Linux, Windows and macOS. The glasses were tried in Even's simulator on Linux. **Nobody has tried:** real G2 glasses or the Even app on a real phone, CanUEven by hand on a Mac or Windows PC, LM Studio's own window, a real VPN, a paid cloud key, a real calendar or other account, a real Microsoft sign-in, or a deliberate attack on the box that apps run in. No native reader has read the Chinese words. The assistant and the chat have not been tried with a real model. [The details](docs/tested.md).
 
 ## Updating CanUEven
 

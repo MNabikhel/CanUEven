@@ -1,62 +1,70 @@
 <p align="right"><a href="README.md">English</a></p>
-<h1 align="center">对着眼镜问，什么都行。</h1>
+<h1 align="center">CanUEven</h1>
+<h3 align="center">对着眼镜问，什么都行。</h3>
+<p align="center">在你的 <b>Even Realities G2</b> 眼镜上回答问题，默认由<b>你自己电脑上</b>的 AI 来答。</p>
 
-<p align="center">CanUEven 在你的 <b>Even Realities G2</b> 眼镜上回答问题，默认由<b>你自己电脑上</b>的 AI 来答。</p>
+<p align="center"><picture><source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/readme/banner-tall-dark.png"><source media="(max-width: 600px)" srcset="docs/readme/banner-tall-light.png"><source media="(prefers-color-scheme: dark)" srcset="docs/readme/banner-dark.png"><img src="docs/readme/banner-light.png" width="830" alt="CanUEven：对着眼镜问，什么都行。适用于 Even Realities G2。眼镜屏幕上显示离和 Priya 喝咖啡还有多久。"></picture></p>
 
-<p align="center"><a href="https://github.com/MNabikhel/CanUEven/archive/HEAD.zip"><b>下载（ZIP）</b></a>
-&nbsp;·&nbsp; <a href="#开始使用">怎么开始</a>
-&nbsp;·&nbsp; <a href="docs/guide.md">使用指南（英文）</a></p>
+<p align="center"><a href="https://github.com/MNabikhel/CanUEven/archive/HEAD.zip"><b>下载（ZIP）</b></a> · <a href="#开始使用">怎么开始</a> · <a href="docs/guide.md">使用指南（英文）</a></p>
 
-<p align="center"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/readme/hero-dark.png">
-  <img src="docs/readme/hero-light.png" alt="问题“我今天日历上有什么”和它的回答，左边是眼镜，右边是电脑。模拟画面，日历是虚构的" width="100%">
-</picture></p>
-
-**还没有人在真的眼镜上试过。** 它是用 Even 官方的模拟器试的，这里的图片都是模拟画面。[测试过什么](#测试过什么没测过什么)。
+<p align="center"><b>还没有人在真的眼镜上试过。</b> 图片都是模拟画面（图中文字为英文），数据是虚构的。<a href="#测试过什么没测过什么">测试过什么</a></p>
 
 <!-- moving picture -->
 
 ## 轻点，说话，再轻点
 
-用你自己的话说想做什么，一句话里说几件事也行：“Put milk on my list and give me ten minutes for the pasta.” 眼镜会显示做了什么，向上滑动即可撤销。发送、删除、花钱，以及对已连接服务的任何改动，都要等你轻点确认。
+<p align="center">
+<img src="docs/readme/say-1.png" width="410" alt="“How does rain form?” 四个图标围成一圈，解释蒸发">
+<img src="docs/readme/say-2.png" width="410" alt="“How do you write thank you in Chinese?” 大字显示“谢谢”和读音">
+<img src="docs/readme/say-3.png" width="410" alt="“Set a timer for ten minutes” 计时器还剩 9:55">
+<img src="docs/readme/say-4.png" width="410" alt="“Open Time Plan” 圆环显示先处理邮件 25 分钟，再写报告">
+<img src="docs/readme/say-5.png" width="410" alt="“Open Next Meeting” 根据日历，离和 Priya 喝咖啡还有 24 分钟">
+<img src="docs/readme/say-6.png" width="410" alt="“When can we meet?” 根据已连接的日历列出三个空闲时间">
+</p>
 
-<p align="center"><img src="docs/readme/say-1.png" alt="眼镜屏幕上的一个问题和回答" width="640"><br>“Explain inflation in simple words”。可以用英语或普通话提问。</p>
+可以用英语或普通话提问。问 **“What can you do?”** 了解其余功能，或看[这一页](docs/glasses.md)。日历类问题需要先[连接日历](docs/connect.md)。AI 可能出错：看病、合同和紧急情况不要依赖它。
 
-<p align="center"><img src="docs/readme/say-2.png" alt="眼镜屏幕上用一张小图回答“雨是怎么形成的”" width="640"><br>“How does rain form?” 回答是一张可以滑动翻看的图。</p>
+## 会画图的应用
 
-<p align="center"><img src="docs/readme/say-5.png" alt="眼镜屏幕上根据日历列出的空闲时间，数据是虚构的" width="640"><br><a href="docs/connect.md">连接日历</a>之后，问“When can we meet?”。</p>
+<p align="center"><a href="docs/apps.md"><picture><source media="(max-width: 600px)" srcset="docs/readme/apps-tall.png"><img src="docs/readme/apps.png" width="830" alt="八个自带应用的示例画面：Next Meeting、Time Plan、Speaking Time、Day Board、Friend Sky、Focus Tree、Look Up 和 Spin It"></picture></a></p>
 
-<details>
-<summary><b>更多：计时器、应用、字幕</b></summary>
+**说出你想要的，得到你自己的应用。** 试试 “Make me an app that counts my push-ups”。电脑上的小模型常常做不成（我们的测试里 8 个简单愿望做对了 3 个），Claude 和 ChatGPT 还没有试过。[全部应用](docs/apps.md)
 
-<p align="center"><img src="docs/readme/say-3.png" alt="眼镜屏幕上正在走的计时器" width="640"><br>“Set a timer for ten minutes”</p>
+## 不只是回答
 
-<p align="center"><img src="docs/readme/say-4.png" alt="眼镜屏幕上的 Time Plan 应用：三件事和各自所需的时间" width="640"><br>“Open Time Plan”。自带 19 个<a href="docs/apps.md">应用</a>。说“Make me an app that counts my push-ups”，让 AI 写一个；小模型常常写不成。</p>
+<p align="center">
+<img src="docs/readme/assist.png" width="270" alt="一个助手办所有事：把牛奶加到清单，再给意面计时十分钟">
+<img src="docs/readme/connect.png" width="270" alt="你的日历和待办清单：Day Board 把示例待办分成“现在”和“以后”">
+<img src="docs/readme/chat.png" width="270" alt="在电脑上问聊天框：在哪里添加日历？">
+</p>
 
-<p align="center"><img src="docs/readme/say-6.png" alt="眼镜屏幕上把一句西班牙语显示成英语" width="640"><br>“Interpret Spanish”，或“Start captions”。先征得对方同意。</p>
-
-</details>
-
-问 **“What can you do?”** 了解其余功能，或看[眼镜能做的所有事](docs/glasses.md)。AI 可能出错。看病、合同和紧急情况不要依赖它。
+可以一次说几件事；之后向上滑动，撤回对清单、计时器和应用的改动。发送、花钱、删除应用或笔记，以及对已连接服务的任何改动，都要等你轻点确认。电脑上的聊天框不用眼镜也能用。
 
 ## 开始使用
 
 你需要 G2 眼镜、装了 Even 应用的手机、一台电脑，约 1.5 GB 可用空间，外加放 AI 模型的空间。**用公司电脑？[请先读这里](docs/guide.md#on-a-company-computer)。**
 
-**Windows**
+<details open>
+<summary><b>Windows</b></summary>
+
 1. [下载](https://github.com/MNabikhel/CanUEven/archive/HEAD.zip)，然后“全部解压缩”到你自己的用户文件夹（不要放在“文档”或“桌面”，它们常常会同步到网上）。
 2. 双击 `windows-start.bat`。如果 Windows 提示已保护你的电脑：点“更多信息”，再点“仍要运行”。没有这个按钮？看[指南](docs/guide.md#step-2-start-canueven)。
 3. 浏览器会打开。选择由谁回答，然后连接手机。
+</details>
+<details>
+<summary><b>Mac</b>（Apple 芯片，macOS 14 或更新）：点击展开</summary>
 
-**Mac**（Apple 芯片，macOS 14 或更新）
 1. [下载](https://github.com/MNabikhel/CanUEven/archive/HEAD.zip)并解压到你自己的用户文件夹（不要放在“文稿”或“桌面”）。
 2. 双击 `mac-start.command`。如果 Mac 不让打开：点“完成”，再到“系统设置”、“隐私与安全性”、“仍要打开”。
 3. 浏览器会打开。选择由谁回答，然后连接手机。
+</details>
+<details>
+<summary><b>Linux</b>：点击展开</summary>
 
-**Linux**
 1. [下载](https://github.com/MNabikhel/CanUEven/archive/HEAD.zip)并解压到你自己的用户文件夹。
 2. 右键点 `linux-start.sh`，选“作为程序运行”（或输入 `bash linux-start.sh`）。
 3. 浏览器会打开。选择由谁回答，然后连接手机。
+</details>
 
 第一次启动要几分钟。小的启动窗口请一直开着。CanUEven 使用 Node.js 20.17 或更新版本，没有的话会自己下载一份。如果系统询问，请允许 **Node.js** 在你的专用网络上接受连接。
 
@@ -71,7 +79,7 @@
 
 <p align="center"><picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/readme/computer-dark.png">
-  <img src="docs/readme/computer-light.png" alt="电脑屏幕：三个步骤和手机要扫的二维码（图中已打码）" width="640">
+  <img src="docs/readme/computer-light.png" alt="电脑上的 Apps 页面，三个应用按眼镜上的样子显示" width="830">
 </picture></p>
 
 ### 随处使用
@@ -85,7 +93,7 @@
 
 ## 测试过什么，没测过什么
 
-用模拟程序做的自动检查在 Linux、Windows 和 macOS 上运行。眼镜部分只在 Linux 上用 Even 的模拟器试过。**没有人试过：** 真的 G2 眼镜或真手机上的 Even 应用、在 Mac 或 Windows 电脑上亲手使用 CanUEven、LM Studio 自己的窗口、真实的 VPN、付费的云端密钥、真实的日历或其他账号、真实的微软登录，也没有人故意攻击过应用所在的隔离环境。中文文字没有母语者读过。[详情](docs/tested.md)。
+用模拟程序做的自动检查在 Linux、Windows 和 macOS 上运行。眼镜部分只在 Linux 上用 Even 的模拟器试过。**没有人试过：** 真的 G2 眼镜或真手机上的 Even 应用、在 Mac 或 Windows 电脑上亲手使用 CanUEven、LM Studio 自己的窗口、真实的 VPN、付费的云端密钥、真实的日历或其他账号、真实的微软登录，也没有人故意攻击过应用所在的隔离环境。中文文字没有母语者读过。助手和聊天框还没有用真实模型试过。[详情](docs/tested.md)。
 
 ## 更新 CanUEven
 
