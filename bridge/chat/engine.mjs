@@ -6,7 +6,8 @@ import { makeAssistant } from './assistant.mjs';
 import { makeBacks } from './back.mjs';
 import { look, forCloud } from './state.mjs';
 import { caught } from '../panel/caught.js';
-import { nothingDone, honest } from '../assistant/nothing.mjs';
+import { nothingDone } from '../assistant/nothing.mjs';
+import { meantLine } from '../assistant/meant.mjs';
 import * as OpenCC from 'opencc-js';
 import { wordsIn } from '../glasses/language.js';
 import { ZH as CHINESE, FORMS as CHINESE_FORMS } from '../panel/words.js';
@@ -268,11 +269,11 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     if (ABOUT_CANUEVEN.test(text)) return add({ said: text, text: pick(language, FIXED.dontKnow) });
 
     // an ordinary question. What Work IQ found is shown here and given to nothing else: no later step reads a line.
-    // an order that nobody took: the model can only answer, so it is said first, in our own words, that nothing was done
-    const note = script(language, nothingDone(text)), under = (words) => (note ? `${note}\n\n${words}` : words);
-    const got = await hands.ask(text, { signal, onWords: onWords && ((words) => onWords(under(words))), language, came: came.mark });
-    const after = honest(text, got.text);                                    // nor may it say that it did something
-    const line = newLine({ said: text, text: [script(language, after.note), after.reply].filter(Boolean).join('\n\n') });
+    // an order that nobody took is not answered in the model's words: it is said that it was not done (assistant/meant.mjs)
+    const clear = Boolean(nothingDone(text));
+    const got = await hands.ask(text, { signal, onWords: clear ? undefined : onWords, language, came: came.mark });
+    const order = got.order ?? clear, meant = got.meant ?? [];
+    const line = newLine({ said: text, text: order ? script(language, meantLine(text, meant)) : got.text, ...(meant.length ? { choose: meant.map((o) => ({ label: o.say, say: o.say })) } : {}) });
     return forgets === came.era ? keep(line) : line;                      // forgotten meanwhile: answered, not kept
   }
 

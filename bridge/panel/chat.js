@@ -382,7 +382,7 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
   function actions(line, style) {
     if (line.back) return [button(style, t('back'), () => takeBack(line.id))];
     if (line.open) return [button(style, t('open'), () => { open(line.open.place, line.show?.values).then(() => { draw(); toField(); }); })];
-    return (line.choose ?? []).slice(0, 3).map((c) => button(style, c.label, () => { answered(line.id); change(c.do.action, c.do.values); }));
+    return (line.choose ?? []).slice(0, 3).map((c) => button(style, c.label, () => { answered(line.id); if (c.say) say(c.say); else change(c.do.action, c.do.values); }));
   }
   function closeLine() { current = null; shownFor += 1; unmark(); draw(); toField(); }
   function dock() {
