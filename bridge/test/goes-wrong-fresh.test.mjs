@@ -307,7 +307,7 @@ test('what another phone ticks while this one is listening is not written over, 
     tap(g) { this.list.push('tick'); g.save('list', this.list); this.draw(g); },
     async down(g) { const words = await g.listen(); if (words) { this.list.push(words); g.save('list', this.list); this.draw(g); } },
   });`);
-  const runner = makeRunner({ store }), ctx = { cfg: {}, script: async (x) => x, encrypted: true, mark: '' };
+  const runner = makeRunner({ store, limits: { saidMs: 20000 } }), ctx = { cfg: {}, script: async (x) => x, encrypted: true, mark: '' };
   t.after(() => { runner.end(); fs.rmSync(dir, { recursive: true, force: true }); });
   const phone = async () => {
     let { view } = await runner.open(id, { lang: 'en', ctx });
