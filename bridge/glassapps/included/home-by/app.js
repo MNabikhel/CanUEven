@@ -2,35 +2,33 @@
 // Kept: what you said, and numbers. Never a title from a calendar or a to-do list.
 const WORDS = {
   en: {
-    by: 'Home by', about: 'Home by about', noCal: 'Home by, no calendar', sample: 'Home by, a sample day', asOf: 'as of {t}', over: '{t} over', spare: '{t} to spare', past: '{t}|past {l}', before: '{t}|before {l}', right: 'right on time', done: 'Done for today', min: '{n} min', hours: '{h} h {m} min', whole: '{h} h',
-    guess: 'guess', without: 'Without {name}: {t}', dropped: '{name} is off today. It fits', off: '{name} is off today', keysOwn: 'Tap: say your own day   Swipe: next', keysUndo: 'Tap: say your own day   Up: take it back', keysTake: 'Tap: change   Up: take it back', more: '{n} more', unnamed: '{n} with no day not counted', meeting: 'Meeting', task: 'Task', came: 'Came up',
-    now: 'now', comma: ', ', keys: 'Tap: change   Swipe: next piece', keysMeet: 'Tap: see it   Swipe: next piece', keysAdd: 'Tap: talk   Swipe: next piece', keysTalk: 'Tap: not today   Swipe: next', keysBack: 'Tap: back', keysPick: 'Tap: do it   Swipe: move',
-    add: 'Add: say a task and how long', empty: 'Tap, then say a task and how long', like: 'Like: "budget 45 minutes, email 20, leave at six"', noTodos: 'No to-do list connected: say your tasks.', hint: 'What is still to do? Like:\n"budget 45 minutes, email 20"', deaf: 'I did not hear anything. Tap to try again.',
-    choices: ['Done', 'Start', '15 min longer', '15 min shorter', 'Not today', 'Back'], planned: 'planned {t}', running: 'running', not: 'Not ticked off.', home: 'Home by {t}, at {now}', wait: 'Looking at your day...',
-    added: 'Added: {t}', leaves: 'You leave at {t}', see: 'Tap to see your home time', ask: 'When can you go home?',
-    del: 'Delete', isDone: '{name}: done?', keysUp: 'Tap: done   Up: 15 min more', tomorrow: 'Not for today: kept for tomorrow', other: 'Home By only plans today and tomorrow', later: 'A leaving time is only for today', heard: 'Heard: “{t}”. Nothing added.',
-    ask2: 'When do you want to leave? Say: leave at six', sure: 'Leave at {t}?', onNext: ' tomorrow', keysOther: 'Tap: yes   Swipe: other time', which2: 'Say the time with am or pm: leave at 6 pm', keysSure: 'Tap: yes   Swipe: no, it is a task', notTaken: 'Not taken: {t}', ticked: 'Done: {name}', appt: 'Appointment', passed: '{t} is already past today. Nothing added. When is it?', apptLater: 'A set time is only kept for today. Nothing added.', which: '“{a}” or “{b}”? Say the full name. Nothing ticked off.',
+  by: 'Home by', about: 'Home by about', noCal: 'Home by, no calendar', sample: 'Home by, a sample day', asOf: 'as of {t}', over: '{t} over', spare: '{t} to spare', past: '{t}|past {l}', before: '{t}|before {l}', right: 'right on time', done: 'Done for today', min: '{n} min', hours: '{h} h {m} min', whole: '{h} h',
+  guess: 'guess', without: 'Without {name}: {t}', dropped: '{name} is off today. It fits', off: '{name} is off today', keysOwn: 'Tap: say your own day   Swipe: next', keysUndo: 'Tap: say your own day   Up: take it back', keysTake: 'Tap: change   Up: take it back', more: '{n} more', unnamed: '{n} with no day not counted', meeting: 'Meeting', task: 'Task', came: 'Came up',
+  now: 'now', comma: ', ', keys: 'Tap: change   Swipe: next piece', keysMeet: 'Tap: see it   Swipe: next piece', keysAdd: 'Tap: talk   Swipe: next piece', keysTalk: 'Tap: not today   Swipe: next', keysBack: 'Tap: back', keysPick: 'Tap: do it   Swipe: move',
+  add: 'Add: say a task and how long', empty: 'Tap, then say a task and how long', like: 'Like: "budget 45 minutes, email 20, leave at six"', noTodos: 'No to-do list connected: say your tasks.', hint: 'What is still to do? Like:\n"budget 45 minutes, email 20"', deaf: 'I did not hear anything. Tap to try again.',
+  choices: ['Done', 'Start', '15 min longer', '15 min shorter', 'Not today', 'Back'], planned: 'planned {t}', running: 'running', not: 'Not ticked off.', home: 'Home by {t}, at {now}', wait: 'Looking at your day...',
+  added: 'Added: {t}', leaves: 'You leave at {t}', see: 'Tap to see your home time', ask: 'When can you go home?',
+  del: 'Delete', isDone: '{name}: done?', keysUp: 'Tap: done   Up: 15 min more', tomorrow: 'Not for today: kept for tomorrow', other: 'Home By only plans today and tomorrow', later: 'A leaving time is only for today', heard: 'Heard: “{t}”. Nothing added.',
+  ask2: 'When do you want to leave? Say: leave at six', sure: 'Leave at {t}?', onNext: ' tomorrow', keysOther: 'Tap: yes   Swipe: other time', which2: 'Say the time with am or pm: leave at 6 pm', keysSure: 'Tap: yes   Swipe: no, it is a task', notTaken: 'Not taken: {t}', ticked: 'Done: {name}', appt: 'Appointment', passed: '{t} is already past today. Nothing added. When is it?', apptLater: 'A set time is only kept for today. Nothing added.', which: '“{a}” or “{b}”? Say the full name. Nothing ticked off.',
   },
   zh: {
-    by: '可以下班', about: '大约下班', noCal: '下班时间（没有日历）', sample: '下班时间（示例）', asOf: '{t} 的数据', over: '超时{t}', spare: '富余{t}', past: '比{l}|晚{t}', before: '比{l}|早{t}', right: '刚刚好', done: '今天做完了', min: '{n}分钟', hours: '{h}小时{m}分钟', whole: '{h}小时',
-    guess: '估计', without: '不做“{name}”，{t}下班', dropped: '今天不做{name}，来得及', off: '今天不做{name}', keysOwn: '轻点：说说你的一天   滑动：下一项', keysUndo: '轻点：说说你的一天   上滑：撤回', keysTake: '轻点：修改   上滑：撤回', more: '还有{n}项', unnamed: '{n}项没有日期，没算进去', meeting: '会议', task: '任务', came: '临时有事',
-    now: '现在', comma: '，', keys: '轻点：修改   滑动：下一项', keysMeet: '轻点：查看   滑动：下一项', keysAdd: '轻点：说话   滑动：下一项', keysTalk: '轻点：今天不做   滑动：下一项', keysBack: '轻点：返回', keysPick: '轻点：确定   滑动：选择',
-    add: '添加：说一件事和要多久', empty: '轻点，说一件事和要多久', like: '比如：“预算45分钟，邮件20分钟，六点下班”', noTodos: '没有连接待办清单：直接说出来。', hint: '还有什么要做？比如：\n“预算45分钟，邮件20分钟”', deaf: '什么也没听到。轻点再试一次。',
-    choices: ['做完了', '现在开始', '多15分钟', '少15分钟', '今天不做', '返回'], planned: '安排在 {t}', running: '进行中', not: '没能勾掉。', home: '{t} 下班（{now} 算的）', wait: '正在看今天的安排……',
-    added: '已加上：{t}', leaves: '记下了：打算{t}走', see: '轻点看几点能下班', ask: '几点能下班？',
-    del: '删除', isDone: '{name}做完了吗？', keysUp: '轻点：做完了   上滑：再给15分钟', tomorrow: '不算今天：已留到明天', other: '几点下班只排今天和明天', later: '下班时间只记今天的', heard: '听到的是“{t}”，什么也没添加。',
-    ask2: '打算几点走？说：六点下班', sure: '{t}走吗？', onNext: '（明天）', keysOther: '轻点：是   滑动：换个时间', which2: '说时间时加上上午或下午：下午六点下班', keysSure: '轻点：是   滑动：不，是一件事', notTaken: '没记下：{t}', ticked: '做完了：{name}', appt: '约会', passed: '今天{t}已经过了，什么也没添加。是几点？', apptLater: '定好时间的事只记今天的，什么也没添加。', which: '是“{a}”还是“{b}”？请说全名。什么也没勾掉。',
+  by: '可以下班', about: '大约下班', noCal: '下班时间（没有日历）', sample: '下班时间（示例）', asOf: '{t} 的数据', over: '超时{t}', spare: '富余{t}', past: '比{l}|晚{t}', before: '比{l}|早{t}', right: '刚刚好', done: '今天做完了', min: '{n}分钟', hours: '{h}小时{m}分钟', whole: '{h}小时',
+  guess: '估计', without: '不做“{name}”，{t}下班', dropped: '今天不做{name}，来得及', off: '今天不做{name}', keysOwn: '轻点：说说你的一天   滑动：下一项', keysUndo: '轻点：说说你的一天   上滑：撤回', keysTake: '轻点：修改   上滑：撤回', more: '还有{n}项', unnamed: '{n}项没有日期，没算进去', meeting: '会议', task: '任务', came: '临时有事',
+  now: '现在', comma: '，', keys: '轻点：修改   滑动：下一项', keysMeet: '轻点：查看   滑动：下一项', keysAdd: '轻点：说话   滑动：下一项', keysTalk: '轻点：今天不做   滑动：下一项', keysBack: '轻点：返回', keysPick: '轻点：确定   滑动：选择',
+  add: '添加：说一件事和要多久', empty: '轻点，说一件事和要多久', like: '比如：“预算45分钟，邮件20分钟，六点下班”', noTodos: '没有连接待办清单：直接说出来。', hint: '还有什么要做？比如：\n“预算45分钟，邮件20分钟”', deaf: '什么也没听到。轻点再试一次。',
+  choices: ['做完了', '现在开始', '多15分钟', '少15分钟', '今天不做', '返回'], planned: '安排在 {t}', running: '进行中', not: '没能勾掉。', home: '{t} 下班（{now} 算的）', wait: '正在看今天的安排……',
+  added: '已加上：{t}', leaves: '记下了：打算{t}走', see: '轻点看几点能下班', ask: '几点能下班？',
+  del: '删除', isDone: '{name}做完了吗？', keysUp: '轻点：做完了   上滑：再给15分钟', tomorrow: '不算今天：已留到明天', other: '几点下班只排今天和明天', later: '下班时间只记今天的', heard: '听到的是“{t}”，什么也没添加。',
+  ask2: '打算几点走？说：六点下班', sure: '{t}走吗？', onNext: '（明天）', keysOther: '轻点：是   滑动：换个时间', which2: '说时间时加上上午或下午：下午六点下班', keysSure: '轻点：是   滑动：不，是一件事', notTaken: '没记下：{t}', ticked: '做完了：{name}', appt: '约会', passed: '今天{t}已经过了，什么也没添加。是几点？', apptLater: '定好时间的事只记今天的，什么也没添加。', which: '是“{a}”还是“{b}”？请说全名。什么也没勾掉。',
   },
 };
 const PLAIN = '时间历据会议务临进连还点计划动说项删选择轻标记过办单听钟预邮长现开没结对认开终设气试应该约数余话确来么几刚户电灯评审独谈报销吗给经请', FULL = '時間曆據會議務臨進連還點計劃動說項刪選擇輕標記過辦單聽鐘預郵長現開沒結對認開終設氣試應該約數餘話確來麼幾剛戶電燈評審獨談報銷嗎給經請';
 const hant = (v) => (Array.isArray(v) ? v.map(hant) : v.replace(/./gu, (c) => FULL[PLAIN.indexOf(c)] ?? c));
 WORDS['zh-Hant'] = Object.fromEntries(Object.entries(WORDS.zh).map(([k, v]) => [k, hant(v)]));
-
 const MIN = 60000, LEAST_GAP = 15, LEFT_OVER = 5, GUESS = 30, STEP = 15, MOST = 8, STRIP = 5 * MIN;
 const say = (s, o) => s.replace(/\{(\w+)\}/g, (_, k) => o[k]);
 const dayOf = (t) => { const d = new Date(t), two = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`; };
 const atMinute = (now, m) => { const d = new Date(now); d.setHours(0, m, 0, 0); return d.getTime(); };
-// minutes by the clock on the wall, also on a day the clocks are changed
 const wall = (now, t) => { const d = new Date(t); return Math.round((new Date(t).setHours(12, 0, 0, 0) - new Date(now).setHours(12, 0, 0, 0)) / 86400000) * 1440 + d.getHours() * 60 + d.getMinutes(); };
 function nextTime(h, min, words, from) {
   const night = /midnight|午夜|半夜|零[点點]/i.test(words), noon = /\bnoon\b|\bmidday\b|中午/i.test(words);
@@ -54,7 +52,6 @@ function corrected(said) {
     .replace(new RegExp(`${ZT}((?:要|得)?(?:下班|回家|走)?)[，,。\\s]*(?:不对|不對|不是|哦不|改成|应该是|應該是)[，,\\s]*(${ZT})`, 'g'), '$2$1')
     .replace(new RegExp(`(\\b(?:at|by) ${EN_TIME}${EN_WHEN})\\s+and\\s+`, 'gi'), '$1, ');
 }
-
 function busyTimes(now, leave, meetings, until = new Date(now).setHours(24, 0, 0, 0)) {
   const list = meetings.filter((m) => !m.allDay && m.end > now && m.start < until && m.end > m.start).sort((a, b) => a.start - b.start), out = [];
   for (const m of list) {
@@ -87,7 +84,6 @@ function plan(now, leave, meetings, tasks, until = new Date(now).setHours(24, 0,
   pieces.sort((a, b) => a.start - b.start);
   return { pieces, finish: Math.ceil(finish / MIN) * MIN, guess: tasks.some((x) => x.guess), empty: !pieces.length };
 }
-
 const CAME = /\b(?:came up|comes up|urgent)\b|临时|臨時|突然|急事/i, GOES = /\b(?:(?:shift|my day|my work) (?:ends|finishes|is over) at|i (?:finish|clock off|clock out)(?: work)? at|\bgo (?:at|by)|be out (?:at|by)|out of here (?:at|by)|到家|leav(?:e|ing)|go(?:ing)? home|head(?:ing)? (?:home|out)|off at|be home|home by|(?:done|finished) (?:at|by)|(?:work(?:ing)?|here|stay(?:ing)?|office) (?:until|till)|^(?:until|till)|^(?:and )?i(?:'ll| will)? (?:finish|get off) (?:at|by))\b|加班到|干到|(?:下班|回家)(?![前后後之])|走人|离开|離開|(?:\d:\d\d|[点點](?:半|钟|鐘|[\d一二三四五六七八九十]+分?)?)\s*(?:之?前)?(?:就|我)?(?:要|得)?走(?![查廊访訪])/i;
 const NOT_TASK = /\bi left\b|yesterday|\bpercent\b|\d\s*%|百分之|电量|電量|^timer\b|\bwake me\b|\b(?:set (?:a |an )?(?:timer|alarm|reminder)|remind me|(?:minute|hour|second) timer|timer for)\b|计时|計時|定时|定時|提醒我|\bnever ?mind\b|\bdelete (?:it|that|everything|all|the last)\b|\bforget (?:it|that)\b|\bwhat time\b|\bwhen can i\b|算了|撤销|撤銷|几点能|幾點能|现在几点|現在幾點|改成|做完了|\btake (?:it|that) back\b|\bundo\b|\bnot today\b|\bi(?:'m| am) done\b|^(?:move|postpone|push|reschedule)\b|撤回|不做了|挪到|改到|推到|推迟|推遲|\b(?:is|are|it's|that's) (?:all )?done\b|^(?:i(?:'ve| have)? )?(?:just )?(?:done with|finished)\b|\bi(?:'m| am) leaving now\b|\btake the (?:afternoon|day|morning|evening) off\b|^(?:can|could|may|am|is|should|will|do|does) (?:i|we)\b|写完了|寫完了|搞定|弄好了|做好了|下班了|完成了$/i;
 const UNDOES = /^\W*(?:no\b|nothing\b|cancel\b|stop\b|remove\b|delete\b)|删掉|刪掉|删除|刪除|取消|不要那|没事|沒事/i;
@@ -135,6 +131,16 @@ function pieces(said) {
   said = said.replace(/\b(i(?:'ll| will)? (?:finish|get off) (?:at|by))\b/gi, ', $1').replace(/\band\s*,/gi, ',');
   return zhCut(enCut(said)).split(/[,，、;；。!?！？]+|\.(?!\d)|\b(?:and )?then\b|然后|然後|接着|接著/i).map((s) => s.trim()).filter(Boolean);
 }
+const BARE = /(?<!\b(?:room|chapter|form|page|floor|gate|building|number|no\.?|flat|unit|suite|line|bus|flight|version|item|ticket|order|level|section|unit)\s*|第|房间|房間|表|章|楼|樓)(?<![\d.#A-Za-z-])(\b(?:ten|fifteen|twenty|thirty|forty[- ]five|forty|fifty|sixty|ninety)|\d+)\s*$/i;
+const COUNT = { ten: 10, fifteen: 15, twenty: 20, thirty: 30, 'forty five': 45, 'forty-five': 45, forty: 40, fifty: 50, sixty: 60, ninety: 90 };
+const bareLength = (s) => { const m = BARE.exec(s), n = m ? COUNT[m[1].toLowerCase()] ?? Number(m[1]) : 0; return n >= 5 && n <= 240 && n % 5 === 0 ? n : undefined; };
+const SPANS = new RegExp(`\\b(?:(?:\\d+(?:\\.\\d+)?|(?!\\d)${NUM}(?:[ -](?!\\d)${NUM})?|an?|half an)\\s*(?:and a half )?(?:hours?|hrs?|minutes?|mins?)\\b(?: and a half\\b)?|half an hour\\b|half hour\\b)|(?:${ZLONG.source})|[一三两]刻[钟鐘]`, 'gi');
+function nameOf(said, p, bare) {
+  let t = said.replace(SPANS, ' ');
+  if (bare !== undefined) t = t.replace(BARE, ' ');
+  t = t.replace(/\b(?:at|from|by|until) \d[\d:]*(?: ?[ap]\.?m\.?)?(?![\w:])/gi, ' ').replace(/(?:上午|下午|晚上)?(?:\d{1,2}|[一二三四五六七八九十两]{1,3})[点點](?:半|\d{1,2}分?)?/g, ' ').replace(/\s+(?:for|takes?|needs?|about)\s*$/i, '');
+  return tidyName(new RegExp(`\\d|\\b${NUM}\\b|第[一二三四五六七八九十百]`, 'i').test(t) ? t : p.words);
+}
 const tidyName = (s) => {
   let t = s.replace(/\s+/g, ' ').trim(), before;
   do {
@@ -170,7 +176,7 @@ function takeApart(g, said) {
       continue;
     }
     if (when === 'other') { out.push({ other: true }); continue; }
-    const p = g.parts(s), number = p.minutes ?? (!p.times.length && p.units.every((u) => !u || u === 'minutes' || u === 'min') ? (p.numbers[0] <= 240 ? p.numbers[0] : undefined) : undefined);
+    const p = g.parts(s), bare = p.minutes === null && !p.times.length ? bareLength(s) : undefined, number = p.minutes ?? bare;
     const plain = whole.replace(/[.!?。！？]+$/, '').replace(/\s+/g, ' ').trim(), closed = EN_LEAVE.test(plain) || ZH_LEAVE.test(plain.replace(/\s/g, ''));
     if (!closed && (NOT_TASK.test(s) || (!GOES.test(s) && finishedName(s) !== null))) { out.lost.push(whole); continue; }
     if (closed || GOES.test(s)) {
@@ -178,22 +184,21 @@ function takeApart(g, said) {
       const h = p.times[0]?.getHours() ?? (p.minutes === null && p.numbers[0] <= 23 ? p.numbers[0] : /midnight|午夜|半夜/i.test(plain) ? 0 : /\bnoon\b/i.test(plain) ? 12 : undefined);
       const ts = long ? now + p.minutes * MIN : h === undefined ? null : nextTime(Math.floor(h), p.times[0]?.getMinutes() ?? 0, plain, now);
       if (ts !== null) {
-        const at = wall(now, ts);
-        // with no word for the half of the day, a time over eight hours away is a guess
-        const guess = closed && !long && h < 13 && ts - now > 8 * 60 * MIN && !/\d\s*[ap]\.?\s?m\b|\b[ap]\.m\b|morning|night|evening|afternoon|noon|早上|早晨|上午|凌晨|晚上|今晚|夜里|夜裡|下午|傍晚|半夜|午夜|中午|零[点點]/i.test(plain);
-        out.push(when === 'tomorrow' ? { later: true } : closed && !guess ? { leave: at } : { ask: at, text: whole, ...(guess ? { guess: true } : {}) });
-        continue;
+      const at = wall(now, ts);
+      const guess = closed && !long && !/(?<!\d)(?:1[3-9]|2[0-3])(?!\d)/.test(plain) && ts - now > 8 * 60 * MIN && (dayOf(ts) !== dayOf(now) || new Date(ts).getHours() >= 22 || new Date(ts).getHours() < 6) && !/\d\s*[ap]\.?\s?m\b|\b[ap]\.m\b|morning|night|evening|afternoon|noon|早上|早晨|上午|凌晨|晚上|今晚|夜里|夜裡|下午|傍晚|半夜|午夜|中午|零[点點]/i.test(plain);
+      out.push(when === 'tomorrow' ? { later: true } : closed && !guess ? { leave: at } : { ask: at, text: whole, ...(guess ? { guess: true } : {}) });
+      continue;
       }
     }
     if (p.times.length && !GOES.test(s) && !UNDOES.test(s) && !UNSURE.test(s) && !CAME.test(s)) {
       let at = p.times[0].getTime();
       if (p.times[0].getHours() < 7 && !/\d\s*a\.?m\b|\bmorning\b|\d:\d\d\s*a|早上|早晨|上午|凌晨/i.test(s)) at += 12 * 60 * MIN;
-      const long = p.minutes ?? (p.times[1] ? (p.times[1] - p.times[0]) / MIN : null), name = tidyName(p.words.replace(/^i\s+/i, '').replace(/\s+(?:at|from)$/i, ''));
+      const long = p.minutes ?? (p.times[1] ? (p.times[1] - p.times[0]) / MIN : null), name = nameOf(s, { words: p.words.replace(/^i\s+/i, '').replace(/\s+(?:at|from)$/i, '') }).replace(/^i\s+/i, '').replace(/\s+(?:at|from)$/i, '');
       out.push({ name, at, min: long > 0 ? Math.min(600, Math.round(long)) : GUESS, guess: !(long > 0), ...(when === 'tomorrow' ? { later: 'appt' } : {}) });
       continue;
     }
     if (!(number > 0) && UNDOES.test(s)) { out.lost.push(whole); continue; }
-    const came = CAME.test(s), name = came ? '' : tidyName(p.words);
+    const came = CAME.test(s), name = came ? '' : nameOf(s, p, bare);
     if (!came && !name) {
       const last = out.at(-1);
       if (number > 0 && last?.guess) Object.assign(last, { min: Math.min(600, Math.round(number)), guess: false }); else out.lost.push(whole);
@@ -209,7 +214,6 @@ function takeApart(g, said) {
   }
   return out;
 }
-
 const FINISHED = [/^(?:(?:i|we)(?:'ve| have|'m| am)? )?(?:just )?(?:finished|completed|done with)\s+(.+)$/i, /^(.+?)\s+(?:is|are) (?:all )?(?:done|finished)$/i,
   /^(?:我)?(?:刚|剛)?(?:写完|寫完|做完|弄好|做好|搞定|完成)(?:了(.+?)了?|(.+?)了)$/, /^(?:我)?(?:把)?(.+?)(?:写完|寫完|做完|弄完|弄好|做好|搞定|完成)了$/];
 function finishedName(said) {
@@ -224,7 +228,6 @@ function fitting(tasks, said) {
   const same = tasks.filter((t) => bare(t.name) === x);
   return same.length ? same : tasks.filter((t) => bare(t.name) && (has(bare(t.name), x) || has(x, bare(t.name))));
 }
-
 let w, now = 0, own = [], todo = {}, leaveAt = null, run = null, events = [], list = [], read = 0, stale = false, calendar = false, todos = false, loaded = false, busy = false, asked = 0, leaveTs = null, pending = null, heardBack = '';
 let broke = false;
 let rolling = false;
@@ -300,7 +303,6 @@ function firstChoice(d) {
   if (d.leave === null || d.finish <= d.leave) return d.tasks[0].id;
   return [...d.tasks].sort((a, b) => a.min - b.min).find((t) => without(d, t.id) <= d.leave)?.id ?? d.tasks[0]?.id ?? null;
 }
-
 const D = (() => {
   const T = (text, x, y, size = 24, more = {}) => ({ text: String(text), at: [x, y], size, ...(size > 24 ? { bold: true } : {}), ...more }), quiet = (text, x, y, size, more) => T(text, x, y, size, { light: 4, ...more });
   const thin = 1.05;
@@ -582,9 +584,8 @@ async function look(g) {
   if (first) { chosen = null; if (failed) note = failed; }
   draw(g); homeLine(g);
 }
-// these words are never a task, also when there is nothing to take back
 const TAKE_BACK = /^(?:(?:ok|okay|no|wait|sorry|please|actually),? )*(?:take (?:it|that|this) back|take back (?:it|that|this)|scrap (?:it|that|this)|undo(?: (?:that|it|this))?|(?:撤销|撤銷|撤回|撤消)(?:刚才的|剛才的|一下)?)(?: please)?[吧啦了]?[.!。！]?$/i;
-let spokeBack = null;                                                          // what was last said can be taken back by saying so, after swipes too
+let spokeBack = null;
 async function talk(g, undo = null) {
   let said = '';
   busy = true;
@@ -650,7 +651,6 @@ function answer(g, yes) {
   });
 }
 function begin(g) { heardBack = ''; spokeBack = null; ticked = ''; stood = null; asking = true; w = WORDS[g.lang] ?? WORDS.en; clock = (t) => g.time(t); now = g.now().getTime(); load(g); }
-
 app({
   start(g) { begin(g); draw(g); return look(g); },
   tap(g) {

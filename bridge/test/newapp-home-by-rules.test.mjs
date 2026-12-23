@@ -303,3 +303,35 @@ test('someone else, "not", a second thought: asked, never set; numbers that are 
   assert.deepEqual((await said('code review takes an hour and a quarter'))[1], ['Code review/75']);
   assert.ok((await said('meet me in room 630'))[1].every((x) => !x.endsWith('/600')));
 });
+
+test('a bare hour, at every hour of saying it: set unless it is over eight hours away and another day or in the night', async () => {
+  const a = open('home-by', { at: new Date(2026, 11, 22, 12), use: null, inside: ['takeApart'] });
+  const { parts } = await import('../glassapps/spoken.mjs'), WORDS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
+  const wrong = [];
+  for (let from = 0; from < 24; from += 1) {
+    const b = open('home-by', { at: new Date(2026, 11, 22, from, 10), use: null, inside: ['takeApart'] });
+    await b.start();
+    const now = +new Date(2026, 11, 22, from, 10), g = { parts: (s) => { const p = parts(s, now); return { ...p, times: p.times.map((t) => new Date(t)) }; } };
+    for (let h = 1; h <= 12; h += 1) {
+      const next = [0, 1].flatMap((d) => [h % 12, h % 12 + 12].map((x) => +new Date(2026, 11, 22 + d, x, 0))).filter((t) => t > now).sort((x, y) => x - y)[0];
+      const when = new Date(next), ask = next - now > 8 * 3600000 && (when.getDate() !== 22 || when.getHours() >= 22 || when.getHours() < 6);
+      const got = b.inside.takeApart(g, `leave at ${WORDS[h - 1]}`)[0], minute = (when.getDate() - 22) * 1440 + when.getHours() * 60;
+      if (got?.[ask ? 'ask' : 'leave'] !== minute) wrong.push(`at ${from}:10 "${WORDS[h - 1]}": ${JSON.stringify(got)}, wanted ${ask ? 'ask' : 'leave'} ${minute}`);
+    }
+  }
+  assert.ok(a);
+  assert.deepEqual(wrong, []);
+});
+test('numbers stay in names; only a unit of time, or a round number at the end, is a length', async () => {
+  const said = async (text) => {
+    const a = open('home-by', { at: new Date(2026, 11, 22, 13), lang: /[一-鿿]/.test(text) ? 'zh' : 'en', use: null });
+    await a.start(); await a.down(); await a.say(text); await a.wait(1);
+    return (a.kept.day?.own ?? []).map((x) => `${x.name}/${x.min}${x.guess ? '?' : ''}`).join(';');
+  };
+  for (const [text, want] of [['walk to room 302', 'Walk to room 302/30?'], ['call 2 suppliers 20 minutes', 'Call 2 suppliers/20'], ['chapter 7', 'Chapter 7/30?'], ['chapter 7 for 30 minutes', 'Chapter 7/30'], ['form 1040', 'Form 1040/30?'],
+    ['Q3 report', 'Q3 report/30?'], ['Q3 report 45', 'Q3 report/45'], ['email 20', 'Email/20'], ['email twenty', 'Email/20'], ['fill in form 1040 for an hour', 'Fill in form 1040/60'], ['review 3 slides', 'Review 3 slides/30?'], ['review 3 slides 15', 'Review 3 slides/15'],
+    ['read page 45', 'Read page 45/30?'], ['gate 25', 'Gate 25/30?'], ['reply to 12 emails', 'Reply to 12 emails/30?'], ['sign 4 contracts 10 minutes', 'Sign 4 contracts/10'], ['meeting notes for room 5 half an hour', 'Meeting notes for room 5/30'], ['order 500 badges', 'Order 500 badges/30?'],
+    ['plan sprint 14', 'Plan sprint 14/30?'], ['update version 10', 'Update version 10/30?'], ['audit floor 3 20 minutes', 'Audit floor 3/20'], ['prep for 10k run 30 minutes', 'Prep for 10k run/30'],
+    ['302房间开会', '302房间开会/30?'], ['去302房间30分钟', '去302房间/30'], ['给2个供应商打电话', '给2个供应商打电话/30?'], ['第7章', '第7章/30?'], ['第7章30分钟', '第7章/30'], ['填1040表', '填1040表/30?'], ['写Q3报告45分钟', '写Q3报告/45'], ['邮件20', '邮件/20'], ['预算45分钟', '预算/45'],
+    ['回12封邮件半小时', '回12封邮件/30'], ['看3页合同', '看3页合同/30?'], ['签4份合同10分钟', '签4份合同/10'], ['整理5号楼资料一小时', '整理5号楼资料/60'], ['订500个胸牌', '订500个胸牌/30?'], ['改版本10', '改版本/10'], ['准备第三章2个小时', '准备第三章/120']]) assert.equal(await said(text), want, text);
+});
