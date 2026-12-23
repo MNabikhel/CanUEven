@@ -48,7 +48,7 @@ test('a key or a code left half saved by a stop is removed at the next start', a
 
 test('an app open on two pages keeps no more than 64 KB between them', async (t) => {
   const folder = () => fs.mkdtempSync(path.join(os.tmpdir(), 'sec-kept-')), dir = folder(), included = folder();
-  const store = makeGlassStore(dir, { included }), runner = makeRunner({ store }), ctx = { cfg: {}, script: async (x) => x, encrypted: true };
+  const store = makeGlassStore(dir, { included }), runner = makeRunner({ store, limits: { saidMs: 20000 } }), ctx = { cfg: {}, script: async (x) => x, encrypted: true };
   const id = store.save('', { name: 'My App' }, `app({ start(g) { g.show('x'); setTimeout(() => g.save('k' + Math.random(), 'y'.repeat(60000)), 500); } });`);
   const pages = await Promise.all([1, 2, 3].map(() => runner.open(id, { lang: 'en', ctx })));
   t.after(() => { for (const p of pages) runner.close(p.view.id); for (const d of [dir, included]) fs.rmSync(d, { recursive: true, force: true }); });

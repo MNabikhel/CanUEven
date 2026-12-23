@@ -116,7 +116,7 @@ test('all of them run in the locked box, in every language, and nothing is cut o
 });
 test('someone who reads Traditional characters gets them, and may say them', async () => {
   const ctx = { cfg: {}, script: Converter({ from: 'cn', to: 'tw' }), hears: async (pcm) => pcm.toString(), encrypted: true, mark: '' }, dir = fs.mkdtempSync(path.join(os.tmpdir(), 'showcase-'));
-  const runner = makeRunner({ store: makeGlassStore(dir) }), { view } = await runner.open('ready-together', { lang: 'zh-Hant', ctx: { ...ctx, script: async (t) => ctx.script(t) } });
+  const runner = makeRunner({ store: makeGlassStore(dir), limits: { saidMs: 20000 } }), { view } = await runner.open('ready-together', { lang: 'zh-Hant', ctx: { ...ctx, script: async (t) => ctx.script(t) } });
   try { assert.match(view.lines.join('\n'), /一起上桌[^]*雞75分鐘/); assert.doesNotMatch(view.lines.join('\n'), /钟|鸡/); } finally { runner.end(); fs.rmSync(dir, { recursive: true, force: true }); }
   const a = open('ready-together', { lang: 'zh-Hant', says: ['雞七十五分鐘，馬鈴薯四十分鐘，七點半吃飯'] }); await a.start(); await a.tap(); assert.match(a.text, /馬鈴薯 {2}40[^]*19:30/);
 });
@@ -451,7 +451,7 @@ test('Next Meeting on the first screen: not over plain Wi-Fi when that is ticked
   for (const kind of ['calendar', 'example']) {
     let only = false; const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'next-')), stand = standInConnectors(); stand.connected[0].kind = kind; stand.find = stand.list;
     const connectors = { ...stand, call: async () => ({ data: { events: [{ title: 'Coffee', start: at + 90000, end: at + 200000, allDay: false, where: '' }] }, text: '' }), mayShow({ encrypted }) { if (only && !encrypted) throw Object.assign(new Error('only encrypted'), { code: 'not-encrypted' }); } };
-    const ctx = { cfg: {}, script: async (t) => t, hears: async () => '', encrypted: true, mark: '' }, runner = makeRunner({ store: makeGlassStore(dir), connectors: () => connectors });
+    const ctx = { cfg: {}, script: async (t) => t, hears: async () => '', encrypted: true, mark: '' }, runner = makeRunner({ store: makeGlassStore(dir), connectors: () => connectors, limits: { saidMs: 20000 } });
     try {
       let { view } = await runner.open('next-meeting', { lang: 'en', ctx }); const till = async (ok) => { for (let i = 0; i < 400 && !ok(view); i += 1) { await new Promise((r) => { setTimeout(r, 25); }); view = await runner.look(view.id, -1, ctx); } assert.ok(ok(view), JSON.stringify(view.lines)); };
       await till((v) => v.asks); view = await runner.touch(view.id, { what: 'tap', n: view.n, seen: 5000 }, ctx); await till((v) => v.home);

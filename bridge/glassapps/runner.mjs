@@ -28,7 +28,8 @@ const AWAY_MS = 3000, GONE_MS = 2 * 60000; // no sign of the page: the app stand
 const NEWS_MS = 60000;                     // a save this long after a touch is news to the app's other pages
 const YES_MS = 800;                        // a yes sooner than this after the question appeared was meant for something else
 const MOST_SENTENCE = 200;                 // characters of the sentence said() may answer
-const SAID_MS = 1500, SAID_START_MS = 5000, UNDO_MS = 10 * 60000;   // for a sentence an app takes without being opened; for its box to be there; to take it back
+export const SAID_MS = 1500;
+const SAID_START_MS = 5000, UNDO_MS = 10 * 60000;   // for a sentence an app takes without being opened; for its box to be there; to take it back
 /** A tap the person has confirmed runs the sentence again and may take longer: they are waiting for that one thing.
  *  confirmed.run(told, ...): told.late says afterwards that an app was still too slow. */
 export const confirmed = new AsyncLocalStorage();
@@ -594,7 +595,7 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
       const ready = await within(SAID_START_MS, box.ready);
       if (ready === null) return late();
       if (!ready.ok || !ready.has.includes('said')) return null;
-      if (await within(tap ? TAPPED.ms : SAID_MS, Promise.all([box.said(words, found), over]).then(() => true)) === null) return late();
+      if (await within(tap ? TAPPED.ms : limits.saidMs ?? SAID_MS, Promise.all([box.said(words, found), over]).then(() => true)) === null) return late();
       if (!ok || !(out.screen || out.said)) return null;
       const turned = (x) => new Promise((r) => { inScript(s, x, r); });
       if (out.said) out.said = (await turned({ text: out.said })).text;

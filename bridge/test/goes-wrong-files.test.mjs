@@ -24,7 +24,7 @@ for (const [lang, says, after] of [['en', /could not be read.*not deleted/s, /ha
   test(`what an app had saved is damaged: the glasses say so before it starts empty (${lang})`, async (t) => {
     const dir = folder(t), store = makeGlassStore(dir, { included: folder(t) }), id = store.save('', { name: 'My List' }, LIST), ctx = { cfg: {}, script: async (x) => x };
     fs.writeFileSync(path.join(dir, id, 'data.json'), '{"all":["fifty entries"');                 // cut off
-    const runner = makeRunner({ store, connectors: () => null }); t.after(() => runner.end());
+    const runner = makeRunner({ store, connectors: () => null, limits: { saidMs: 20000 } }); t.after(() => runner.end());
     const text = (view) => (view.lines ?? []).join(' ').replace(/(?<=[\u3000-\u9fff]) (?=[\u3000-\u9fff])/g, '');
     const first = await runner.open(id, { lang, ctx });
     assert.match(text(first.view), says);

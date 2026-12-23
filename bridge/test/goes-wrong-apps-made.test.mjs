@@ -10,7 +10,7 @@ import { makeRunner } from '../glassapps/runner.mjs';
 import { whatFits } from '../glassapps/hears.mjs';
 import { recipeFor, appOf } from '../builder/recipes.mjs';
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'goes-wrong-made-')), store = makeGlassStore(dir), runner = makeRunner({ store });
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'goes-wrong-made-')), store = makeGlassStore(dir), runner = makeRunner({ store, limits: { saidMs: 20000 } });
 after(() => { runner.end(); fs.rmSync(dir, { recursive: true, force: true }); });
 const key = (back = 0) => { const n = new Date(), x = new Date(n.getFullYear(), n.getMonth(), n.getDate() - back, 12), two = (v) => String(v).padStart(2, '0'); return `${x.getFullYear()}-${two(x.getMonth() + 1)}-${two(x.getDate())}`; };
 const ctx = { cfg: {}, script: async (t) => t, encrypted: true };

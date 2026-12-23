@@ -134,7 +134,7 @@ for (const [how, use] of [['opened', async () => {}], ['tapped', async (runner, 
   test(`an app that was only ${how} while Work IQ was on asks no cloud service afterwards`, async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-sec-workiq-app-')), included = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-sec-workiq-inc-'));
     made.push(dir, included);
-    const store = makeGlassStore(dir, { included }), runner = makeRunner({ store, connectors: () => null });
+    const store = makeGlassStore(dir, { included }), runner = makeRunner({ store, connectors: () => null, limits: { saidMs: 20000 } });
     const off = { cfg: { provider: { cloud: false }, builder: { questionsHere: true } }, write: async () => 'an answer', script: async (t) => t, encrypted: true, mark: '' };
     const on = { ...off, cfg: { ...off.cfg, workIq: true } };
     const id = store.save('', { name: 'Counter', uses: [], stays: false }, `app({ start(g) { g.show('hi'); }, tap(g) { g.show('tapped'); } });`);

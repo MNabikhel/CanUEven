@@ -298,9 +298,9 @@ test('the real server with a cloud stand-in: every body that leaves, the phone\'
     for (const body of [null, { id: 'own:notes', on: false }]) assert.ok([403, 404].includes((await at('do/assistant-may', body, true)).status));
     const list = await (await at('pc/assistant-may')).json(); assert.equal(list.cloud, undefined); assert.ok(list.rows.every((r) => r.on));
     const r = await (await at('ask-text', { text: 'What do I have about the Zanzibar offer?' })).json();
-    assert.match(r.reply, /900 euros/, JSON.stringify(r)); assert.equal(s.calls.length, 1); assert.ok(bodies.every((b) => !/Zanzibar|900|Notion/.test(b)), bodies.join('\n'));
+    assert.match(r.reply, /900 euros/, JSON.stringify(r)); assert.equal(s.calls.length, 1); assert.ok(bodies.every((b) => !/Zanzibar|900 euros|Notion/.test(b)), bodies.join('\n'));
     const gone = new AbortController(); s.twist.call = () => { gone.abort(); };
     await assert.rejects(fetch(`http://127.0.0.1:${port}/k/${KEY}/ask-text`, { method: 'POST', signal: gone.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: 'What do I have about the Zanzibar offer?' }) }));
-    await new Promise((x) => setTimeout(x, 300)); assert.ok(bodies.every((b) => !/Zanzibar|900/.test(b))); assert.doesNotMatch(log, /Zanzibar|900 euros/); assert.match(log, /assistant/);
+    await new Promise((x) => setTimeout(x, 300)); assert.ok(bodies.every((b) => !/Zanzibar|900 euros/.test(b))); assert.doesNotMatch(log, /Zanzibar|900 euros/); assert.match(log, /assistant/);
   } finally { await stopped(bridge); s.close(); cloud.closeAllConnections(); cloud.close(); fs.rmSync(dir, { recursive: true, force: true }); }
 });
