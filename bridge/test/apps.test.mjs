@@ -153,7 +153,7 @@ test('a question that only mentions apps, games or tools does not start a build'
     'can you make a living from games?', 'can you make friends through a game?', 'can you make a website without a tool?',
     'can you generate income from an app?', 'can you build a business around an app?',
     'can you build muscle with a fitness app?', 'can you make money by building an app?',
-    'can you make money with my app?', 'Can you make a living writing apps?', 'Can you build a career making apps?',
+    'can you make money with my app?', 'Can you make a living writing apps?', 'Can you make a living writing an app?', 'Can you make a living building a game?', 'Can you make two hundred a month writing apps?', 'Can you build a career making apps?',
     'can you build a business selling apps?']) assert.equal(appRequest(no), null, no);
 });
 

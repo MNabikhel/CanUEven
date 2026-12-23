@@ -113,6 +113,8 @@ export function appRequest(text) {
     if (before.some((word) => NOT_THE_THING.has(word))) return null;
     if (before.some((word, i) => ONLY_MENTIONED.has(word) && (i === before.length - 1 || MENTION.test(before[i + 1])
       || (/ing$/.test(before[i + 1]) && MENTION.test(before[i + 2] ?? ''))))) return null;
+  // "Can you make a living writing an app?" asks about a living: unsure is never a build
+  if (/\b(?:make|earn)\b.{0,40}\b(?:living|career|business|money|income|fortune|(?:a|per) (?:day|week|month|year))\b.{0,20}\b(?:writing|building|making|creating|selling|coding)\b/i.test(String(text))) return null;
     if (/s$/i.test(noun[1]) && !COUNT.test(before[0] ?? '')) return null;
     // "a living writing apps", "a career making apps": one thing, then many. Nobody asks for "a apps"
     if (/s$/i.test(noun[1]) && /^an?$/.test(before[0]) && before[1] !== 'few') return null;

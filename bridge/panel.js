@@ -29,7 +29,14 @@ async function call(route, init = {}) {
   if (!r.ok || body.error) throw Object.assign(new Error(body.error || `Something went wrong (code ${r.status}). Close this page and use the one the start file opens.`), { status: r.status });
   return body;
 }
-const post = (route, data) => call(route, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data ?? {}) });
+// Since when this page has been clean: Work IQ off and nothing in any field for a wish or a change. A wish says so
+// with itself, and words that were in a field while Work IQ was on never go to a cloud service that builds.
+let cleanSince = Date.now();
+const WISH = /^(apps(\/\w+\/change)?|pc\/own-apps-(build|change))$/;
+const post = (route, data) => call(route, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(WISH.test(route) ? { ...data, stays: data?.stays === true, since: cleanSince } : data ?? {}) });
+setInterval(() => {
+  if (!health?.workIq?.on && ![...document.querySelectorAll('#apps input[type=text], #apps textarea, #app-want, #app-change')].some((f) => f.value)) cleanSince = Date.now();
+}, 1000);
 
 // ---- the menu -----------------------------------------------------------------------
 const screens = ['home', 'try', 'apps', 'things', 'connectors', 'settings'];
