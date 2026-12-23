@@ -818,6 +818,7 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
     hidden,
     openNow: () => [...sessions.values()].map((s) => ({ session: s.id, app: s.app })),
     flush,
+    kept: (id, key) => dataOf(id).map.get(key),                                 // as it is now, saved or not yet
     end() { clearInterval(sweeper); for (const id of [...sessions.keys()]) close(id); for (const s of [...leaving]) gone(s); flush(); },
   };
 }

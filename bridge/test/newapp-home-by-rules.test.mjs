@@ -3,6 +3,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { open, hears } from './fixtures/glassapp.mjs';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 
 const at = (h, m = 0, day = 22) => +new Date(2026, 11, day, h, m);
 const own = (id, name, min) => ({ id, name, min, guess: false, came: false, day: '2026-12-22' });
@@ -209,4 +212,25 @@ test('time marked free is no meeting; a timer or reminder said inside is no task
   await a.down(); await a.say('set a timer for five minutes'); await a.wait(1);
   await a.tap(); await a.say('remind me to call Sam at four'); await a.wait(1);
   assert.equal(a.kept.day.own.length, 1, JSON.stringify(a.kept.day.own));
+});
+
+test('"I\'m leaving at seven" goes to Home By with a day from today, otherwise to Door Run, and says which', async () => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'leave-'));
+  const appsFolder = path.join(folder, 'apps');
+  const ctx = (text) => ({ text, zh: false, lang: 'en', typed: false, tools: true, about: null, zone: 'Europe/Berlin', since: 'x', aside: false, mark: '', encrypted: true,
+    cfg: { provider: { cloud: false }, workIq: null, chinese: 'simplified' }, script: async (t) => t, talk: () => [], kept: () => false, keepInTalk() {}, stay() {}, forget() {}, apps: () => 0, builder: () => null, has: [], timers: [], here: false, cancel: null, turn: '', folder, appsFolder });
+  const { glassApps } = await import('../features/glassapps.mjs');
+  const c = ctx("I'm leaving at seven"); c.later = () => c;
+  const { runner, store } = glassApps(c);
+  const hears = (await import('../features/hears.mjs')).default;
+  const run = async () => { const got = await hears.match(c.text, c); return [got.waits.map((w) => w.app), (await hears.run(got, c)).reply]; };
+  const [first, a] = await run();
+  assert.deepEqual(first, ['door-run'], a);
+  assert.match(a, /^Door Run took it\./);
+  const now = new Date(), today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  store.keep('home-by', { day: { own: [{ id: 's', name: 'Slides', min: 30, day: today }] } });
+  const [second, b] = await run();
+  assert.deepEqual(second, ['home-by'], b);
+  assert.match(b, /^Home By took it\./);
+  runner.end(); fs.rmSync(folder, { recursive: true, force: true });
 });

@@ -37,6 +37,15 @@ async function ask(waits, it, ctx) {
   return { reply: await ctx.script(SAY[ctx.lang === 'en' ? 'en' : 'zh'].ask.replace('{app}', it.app.name)), tool: { kind: 'app', do: 'visit', lang: ctx.lang, app: it.app, view: it.view, ticket, asks: true } };
 }
 
+/** "I'm leaving at seven" is Home By's when it has a day from today, and Door Run's otherwise. */
+function oneOfTheLeavers(mine, runner) {
+  if (!['home-by', 'door-run'].every((id) => mine.some((w) => w.app === id))) return mine;
+  const day = runner.kept('home-by', 'day'), now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const has = Boolean(day) && (day.leaveDay === today || day.done === today || (day.askedOn ?? []).includes(today) || (day.own ?? []).some((t) => t.day === today));
+  return mine.filter((w) => w.app !== (has ? 'door-run' : 'home-by')).map((w) => ({ ...w, chosen: true }));
+}
+
 /** Does what waits: { reply, tool }, the visit for the page. The app may have kept something else in between: then it is asked once more.
  *  yes: the person has tapped on what it would do. */
 async function visit(waits, ctx, yes = false) {
@@ -53,7 +62,8 @@ async function visit(waits, ctx, yes = false) {
   } catch { return { reply: await ctx.script(t.notSaved.replace('{app}', waits.it.app.name)) }; }
   if (!it || (done ? !done.ok : !it.sealed)) return { reply: await ctx.script(t.failed.replace('{app}', waits.it.app.name)) };
   const view = done?.view ?? it.view, ticket = it.changes ? hold({ it, app: it.app.id }, UNDO_MS) : '';
-  return { reply: it.said || (view.picture?.words ?? view.lines.slice(0, -1).filter(Boolean).join('\n')), tool: { kind: 'app', do: 'visit', lang: ctx.lang, app: it.app, view, ticket } };
+  const took = waits.chosen ? await ctx.script(zh ? `交给了“${it.app.name}”。` : `${it.app.name} took it.`) : '';
+  return { reply: (took ? `${took}\n` : '') + (it.said || (view.picture?.words ?? view.lines.slice(0, -1).filter(Boolean).join('\n'))), tool: { kind: 'app', do: 'visit', lang: ctx.lang, app: it.app, view, ticket } };
 }
 
 export default {
@@ -78,7 +88,7 @@ export default {
     const c = lasting(ctx, ctx.lang), waits = [];
     const ask = ({ app, words, found }) => runner.say(app.id, words, found, { lang: ctx.lang, hour12: ctx.hour12, ctx: c }).catch(() => null);   // its file is held: it hears nothing
     for (let i = 0; i < fits.length; i += AT_ONCE) waits.push(...await Promise.all(fits.slice(i, i + AT_ONCE).map(async (f) => ({ it: await ask(f), app: f.app.id, about: f.app, again: () => ask(f) }))));
-    const mine = waits.filter((w) => w.it), open = mine.filter((w) => !w.it.sealed);
+    const mine = oneOfTheLeavers(waits.filter((w) => w.it), runner), open = mine.filter((w) => !w.it.sealed);
     return mine.length ? { waits: open.length ? open : mine.slice(0, 1) } : null;
   },
   async run({ waits, off }, ctx) {
