@@ -301,7 +301,12 @@ const ZH_KEEP = /(?:别|不要|不用|不能|不准|不许|甭)[^，,。；;！!
 const TWO_HERE = /\b(?:and|then|plus)\b[^.?!]*\b(?:(?:a|an|another|new) (?:[\w-]+ ){0,2}(?:timer|countdown|alarm)\b|another one\b)|\b(?:stop|cancel|clear|kill|delete|remove)\b.*\b(?:and|then)\b.*(?:\b(?:start|set|make)\b.*\b(?:timer|countdown|alarm|one|minutes?|seconds?|hours?)\b|\b(?:another|new) one\b)|(?:取消|停掉?|关掉|删掉?).*(?:重新计时|(?:再|另)(?:计时|定|设|开))/u;
 
 // "set a timer for twenty minutes... no wait, ten": a new one with its length put right, never a change to one that runs
-const A_NEW_ONE = /^(?:(?:ok|okay|hey|please|can you|could you|now) )*(?:set|start|put on|give me) (?:a|an|another)\b[^,.…]*\b(?:timer|countdown)\b|^(?:帮我|请)?(?:定|设置?|开)(?:一)?个[^，,。]{0,12}(?:计时|定时|倒计时|闹钟)/i;
+const A_NEW_ONE = /^(?:(?:ok|okay|hey|please|can you|could you|now) )*(?:set|start|put on|give me) (?:a|an|another)\b[^,.…]*\b(?:timer|countdown)\b|^(?:a )?timer for\b|^(?:帮我|请)?(?:定|设置?|开)(?:一)?个[^，,。]{0,12}(?:计时|定时|倒计时|闹钟)/i;
+// the first group: it began as a putting right ("no", "sorry") or was said twice
+const WAIT = /^((?:(?:no|oh|sorry|actually)[,. ]+)+|(?=(?:wait|hang on|hold on)[,. ]+(?:wait|hang on|hold on)))?(?:(?:wait|hang on|hold on|hold up|(?:just )?(?:one|a) (?:sec|second|minute|moment|mo))(?: (?:a|one) (?:sec|second|minute|moment|mo|bit))?[,. ]*)+[.!…]*$/i;
+const ZH_WAIT = /^((?:(?:不对|不|哎)[，, ]*)+)?(?:(?:等一?下|等等|等一会儿?)[，, ]*)+[。！…]*$/u;
+// with nothing but reminders running, "timer for ten minutes" is a new one and never changes a reminder
+const TIMER_FOR = /^(?:(?:ok|okay|hey|please|can you|now) )*(?:set |start |put on )?(?:a |the |another )?(?:timer|countdown) (?:for|of)\b/i;
 export function means(heard, now) {
   // "给我一分钟" asks a person to wait, and "得一分还是两分" asks about points: neither starts a timer
   if (/^给我一分钟[。.！!]*$|[得给扣][一二两三四五六七八九十\d]+分还是/u.test(heard.raw.trim())) return null;
@@ -327,8 +332,9 @@ export function means(heard, now) {
   // after an answer, "undo" does not take a timer away that was only just started
   if (last?.did === 'start' && now.last?.answered && !now.last.ordered && (said.zh ? ZH_UNDO : UNDO).test(said.s)) return null;
   const each = parts(said.s), only = each.filter((c) => !THIS.test(c));
-  // a bare "no wait" is somebody about to put something right: nothing is paused, so that a reminder still rings
-  if (runs && /^(?:(?:no|oh|sorry|actually)[,. ]+)+(?:wait|hang on|hold on)[\s.!…]*$/i.test(said.raw.trim())) return { reply: 'Nothing was changed.' };
+  // "no wait", "sorry, wait wait" are somebody about to put something right; with a reminder there, no word of waiting pauses anything, so that it still rings
+  const waiting = runs && (said.zh ? ZH_WAIT : WAIT).exec(said.raw.trim());
+  if (waiting && (waiting[1] || (now.about?.timers ?? now.timers ?? []).some((t) => t.at))) return { reply: said.zh ? '什么都没有改。' : 'Nothing was changed.' };
   if (only.length === 1) {
     const [c] = only, tool = (what, reply) => ({ tool: { kind: 'timer', do: what }, reply });
     if ((last || here) && (said.zh ? ZH_UNDO : UNDO).test(c)) return tool('undo', said.zh ? '已恢复。' : 'Back as it was.');
@@ -337,5 +343,5 @@ export function means(heard, now) {
   // "stop the timer, no wait, pause it": the last word holds, and nothing is ended
   if (runs && PAUSE_AFTER_ALL.test(said.s)) return { sure: true, say: 'Pause the timer' };
   if (runs && /^(?:stop|cancel|clear) everything,? (?:all )?(?:the|my) timers(?:,? i mean)?$/.test(said.s)) return { say: 'Stop all timers' };
-  return calledOff(said, now.about?.timers ?? now.timers ?? []) ?? byName(said, now.about?.timers ?? now.timers ?? []) ?? (runs ? still(said, (now.about?.timers ?? now.timers ?? []).length) : null) ?? (runs && !A_NEW_ONE.test(said.s) ? running(said, now, Boolean(here)) : null) ?? (now.about?.kind === 'app' && !TIMER_WORD.test(said.s) ? null : several(said) ?? starts(said, now));
+  return calledOff(said, now.about?.timers ?? now.timers ?? []) ?? byName(said, now.about?.timers ?? now.timers ?? []) ?? (runs ? still(said, (now.about?.timers ?? now.timers ?? []).length) : null) ?? (runs && !A_NEW_ONE.test(said.s) && !(TIMER_FOR.test(said.s) && (now.about?.timers ?? now.timers ?? []).every((t) => t.at)) ? running(said, now, Boolean(here)) : null) ?? (now.about?.kind === 'app' && !TIMER_WORD.test(said.s) ? null : several(said) ?? starts(said, now));
 }
