@@ -75,6 +75,12 @@ test('on the glasses: a tap keeps it here, a swipe asks the service after all, a
   assert.deepEqual(await run('close'), { posts: ['kept-no'], asked: [] });
 });
 
+test('a question about the notes is not offered to be kept, and can be sent with one tap', async () => {
+  const { keptWords } = await import('../features/kept.mjs');
+  const got = await keptWords.run({ text: 'what do my notes say about owing' }, { cfg: { provider: { cloud: true, name: 'OpenAI' } }, folder: path.join(os.tmpdir(), 'no-such-folder') });
+  assert.match(got.reply, /Not sent to ChatGPT: it asks about your notes/); assert.equal(got.tool.do, 'send');
+});
+
 test('on the glasses with notes off: it says so, a tap asks the service, a double tap does not', async () => {
   const run = async (touch) => {
     const posts = [], asked = [];
@@ -151,6 +157,10 @@ test('after Work IQ, words go to a company only from a page that shows that comp
     assert.doesNotMatch((await ask('forget everything', 'OpenAI')).text, /already sent/, 'nothing has been sent');
     for (const shown of ['', 'here', 'Claude']) { const no = await ask('why is the Heron sky blue', shown); assert.equal(no.status, 409, shown); assert.match(no.text, /Your AI is OpenAI now/); }
     assert.equal(sentOut.length, 0, 'nothing went');
+    // the phone comes in under the computer's network name, not as this computer: the same, typed and spoken
+    const phone = (route, type, body) => new Promise((done, fail) => { const r = http.request({ host: '127.0.0.1', port, method: 'POST', path: `/k/${key}/${route}`, headers: { host: `192.168.0.9:${port}`, 'content-type': type, 'x-canueven-shown': 'here' } }, (res) => { let text = ''; res.on('data', (c) => { text += c; }); res.on('end', () => done({ status: res.statusCode, text })); }); r.on('error', fail); r.end(body); });
+    for (const got of [await phone('ask-text', 'application/json', JSON.stringify({ text: 'why is the Heron sky blue' })), await phone('ask-audio', 'audio/wav', Buffer.alloc(3200))]) { assert.equal(got.status, 409, got.text); assert.match(got.text, /Your AI is OpenAI now/); }
+    assert.equal(sentOut.length, 0, 'nothing went from the phone');
     assert.match((await ask('why is the sky blue', 'OpenAI')).text, /An answer/);
     assert.match((await ask('forget everything', 'OpenAI')).text, /already sent to OpenAI/);
   } finally { await stopped(child); cloud.close(); fs.rmSync(dir, { recursive: true, force: true }); }

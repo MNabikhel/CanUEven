@@ -163,6 +163,20 @@ test('a change is a new version that can be undone, what the app kept stays, and
   assert.match(w.store.code(id), /Tap: more/); assert.deepEqual(w.store.kept(id), { n: 3 });
   w.maker.undo(id); assert.equal(w.store.code(id), COUNTER);
 });
+test('the day after Work IQ, a repair shows its words first, sends them once for the press, and asks again the next time', async () => {
+  const { holdsBack, looksWith } = await import('../builder/stays.mjs'), { default: builder } = await import('../features/builder.mjs');
+  const w = workshop([reply(), reply(), reply()]), shown = [];
+  const { id } = w.maker.begin('count'); await w.settled(id);
+  holdsBack(() => true);
+  looksWith((body, words) => { if (body?.look === 'yes') return true; shown.push(words); throw Object.assign(new Error('look'), { status: 409 }); });
+  const repair = async (body) => { w.faults.set(id, { message: 'TypeError: x', line: 2, what: 'tap' }); await builder.pc['POST own-apps-repair']({ maker: w.maker }, { body: { id, ...body } }); await w.settled(id); };
+  try {
+    await assert.rejects(repair(), /look/); assert.equal(w.asked.length, 1, 'nothing sent'); assert.match(shown[0], /Correct the mistake/);
+    await repair({ look: 'yes' }); assert.equal(w.asked.length, 2, 'sent once');
+    await assert.rejects(repair(), /look/); assert.equal(w.asked.length, 2);
+  } finally { holdsBack(() => false); looksWith(() => false); }
+});
+
 test('after a real mistake the model hears where, never the message', async () => {
   const w = workshop([reply(), reply()]);
   const { id } = w.maker.begin('count'); await w.settled(id);

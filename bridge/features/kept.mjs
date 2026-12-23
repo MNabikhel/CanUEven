@@ -147,6 +147,12 @@ export const keptWords = {
     const not = ctx.zh ? `没有发送给 ${company}：这句话像是要记下的内容。` : `Not sent to ${company}: it sounds like something to keep.`;
     // asking the AI anyway is one tap away, also when the note cannot be kept: that tap is the person's choice
     const anyway = { kind: 'kept', do: 'send', text: asked.text, ask: asked.text, company };
+    // a question about the notes is not offered to be kept: it is said why it was not sent, and can be sent
+    if (ASKS_FIRST.test(asked.text.trim()) || /什么|什麼|哪|[吗嗎？] *$/.test(asked.text)) {
+      let on = false; try { on = readKept(ctx.folder).on; } catch { /* said as switched off */ }
+      const why = ctx.zh ? `没有发送给 ${company}：这句话问的是你的记事。` : `Not sent to ${company}: it asks about your notes.`;
+      return { still: true, reply: off ? `${why}\n${offSaid(ctx, off).reply}` : on ? why : `${why}\n${say.off}`, tool: anyway };
+    }
     if (off) return { still: true, reply: `${not}\n${offSaid(ctx, off).reply}`, tool: anyway };
     let on = false; try { on = readKept(ctx.folder).on; } catch { /* said as switched off */ }
     if (!on || [...asked.text].length > LONGEST) return { still: true, reply: `${not}\n${on ? say.long : say.off}`, tool: anyway };
