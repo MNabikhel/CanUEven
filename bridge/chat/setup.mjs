@@ -54,13 +54,24 @@ const TOPICS = [
   [/set(?:ting)? ?(?:it |this )?up|get(?:ting)? started|install|instal\b|configure|where do i start|安装|设置|开始用|不会用|怎么用|教我/u, [], 'first-step'],
 ];
 
+/* A common word alone is no plea about CanUEven ("what colour glasses should a welder wear", "a neural
+ * network"): the sentence must also say something about this set-up. */
+const NEEDS = {
+  'connect-phone': /canueven|even (?:app|hub)|computer|\bpc\b|\bconne?ct|\bpair|\bscan|hook|phone|fone|iphone|android|\bqr\b|\b(?:the|this|my) code\b|code (?:is|too|wo)|can'?t|cannot|won'?t|\bnot\b|nothing|blank|disconnect|install|手机|扫|二维码|配对|连|电脑|不|没|安卓/u,
+};
+/** Words of a general question that a topic word can stand in. */
+const ELSEWHERE = /\b(?:python|java(?:script)?|postal|zip|area|morse|discount|loop|function|song|welder|wear|role model|neural|song|piano|what company (?:makes|owns)|which company (?:makes|owns))\b|邮编|焊/u;
+
 /** The id of the passage for a sentence that asks for help with setting up, or ''. */
 export function setupHelp(text) {
   const said = simplified(String(text ?? '').normalize('NFKC').toLowerCase()).trim();
-  if (!said || said.length > 300 || !(ASKS.test(said) || PLAIN.test(said)) || ORDER.test(said) || OTHER.test(said)) return '';
+  if (!said || said.length > 300 || !(ASKS.test(said) || PLAIN.test(said)) || ORDER.test(said) || OTHER.test(said) || ELSEWHERE.test(said)) return '';
   for (const [topic, parts, otherwise] of TOPICS) {
     if (!topic.test(said)) continue;
     const part = parts.find(([re]) => re.test(said));
+    const needs = NEEDS[otherwise];
+    // "... on the glasses" is something to show there, unless it says that something is wrong
+    if (needs && (!needs.test(said) || (otherwise === 'connect-phone' && /on (?:the|my) glasses\W*$/u.test(said)))) return '';
     return part ? part[1] : otherwise;
   }
   return '';
