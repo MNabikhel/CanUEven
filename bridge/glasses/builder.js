@@ -15,7 +15,7 @@ const WORDS = {
     offer: 'Build this as an app?', offerTo: 'Send to {c} and build?', offerKeys: 'Tap: build it   Double tap: just answer', moreKeys: 'Tap: the rest   Double tap: just answer', more: '… ({n} more words)', starting: 'One moment...', late: 'That was too long ago. Say it once more.', change: 'To change it, just say how',
     forName: 'For your app {n}?', forNameTo: 'Send to {c} for {n}?', yesKeys: 'Tap: yes   Double tap: just answer',
     covers: 'What you say about this app goes there too, until you close it.', coverKeys: 'Tap or say yes   Double tap: just answer',
-    idea: 'Idea: {t}', ideaKeys: 'Tap: open   Down: try the idea', tryKeys: 'Down: try it   Double tap: close', closeKeys: 'Double tap: close',
+    idea: 'Idea: {t}', ideaKeys: 'Tap: open   Down: try the idea', tryKeys: 'Down: try it   Double tap: close', closeKeys: 'Double tap: close', restKeys: 'Down: the rest   Double tap: close', unchanged: 'Nothing was changed.',
   },
   zh: {
     making: '正在制作应用', changing: '正在修改应用', waiting: '在排队', writing: '模型正在写', trying: '正在试运行', fixing: '正在改正', buildKeys: '轻点：停止   点两下：隐藏', stopBuild: '停止制作这个应用吗？', stopChange: '停止修改这个应用吗？', stopKeys: '轻点：是   滑动：继续', stopped: '已停止，没有制作应用。', finished: '已经做好了。', takeBack: '要改回去，说“撤销”。', takeAway: '不要的话，说“删除这个应用”。', kept: '已停止，应用没有改动。', sent: '你的要求会发送给 {c}',
@@ -25,7 +25,7 @@ const WORDS = {
     offer: '要做成应用吗？', offerTo: '发给 {c} 制作？', offerKeys: '轻点：开始制作   点两下：直接回答', moreKeys: '轻点：看下面   点两下：直接回答', more: '……（还有 {n} 个字）', starting: '请稍等……', late: '时间太久了，请再说一次。', change: '想改的话，直接说',
     forName: '用在“{n}”上？', forNameTo: '发给 {c} 改“{n}”？', yesKeys: '轻点：是   点两下：直接回答',
     covers: '之后关于这个应用的话也会发过去，直到你关闭应用。', coverKeys: '轻点或说“好的”   点两下：直接回答',
-    idea: '建议：{t}', ideaKeys: '轻点：打开   下滑：试试建议', tryKeys: '下滑：试试   点两下：关闭', closeKeys: '点两下：关闭',
+    idea: '建议：{t}', ideaKeys: '轻点：打开   下滑：试试建议', tryKeys: '下滑：试试   点两下：关闭', closeKeys: '点两下：关闭', restKeys: '下滑：看下面   点两下：关闭', unchanged: '什么都没有改。',
   },
   'zh-Hant': {
     making: '正在製作應用', changing: '正在修改應用', waiting: '在排隊', writing: '模型正在寫', trying: '正在試運行', fixing: '正在改正', buildKeys: '輕點：停止   點兩下：隱藏', stopBuild: '停止製作這個應用嗎？', stopChange: '停止修改這個應用嗎？', stopKeys: '輕點：是   滑動：繼續', stopped: '已停止，沒有製作應用。', finished: '已經做好了。', takeBack: '要改回去，說「撤銷」。', takeAway: '不要的話，說「刪除這個應用」。', kept: '已停止，應用沒有改動。', sent: '你的要求會發送給 {c}',
@@ -35,7 +35,7 @@ const WORDS = {
     offer: '要做成應用嗎？', offerTo: '發給 {c} 製作？', offerKeys: '輕點：開始製作   點兩下：直接回答', moreKeys: '輕點：看下面   點兩下：直接回答', more: '……（還有 {n} 個字）', starting: '請稍等……', late: '時間太久了，請再說一次。', change: '想改的話，直接說',
     forName: '用在「{n}」上？', forNameTo: '發給 {c} 改「{n}」？', yesKeys: '輕點：是   點兩下：直接回答',
     covers: '之後關於這個應用的話也會發過去，直到你關閉應用。', coverKeys: '輕點或說「好的」   點兩下：直接回答',
-    idea: '建議：{t}', ideaKeys: '輕點：打開   下滑：試試建議', tryKeys: '下滑：試試   點兩下：關閉', closeKeys: '點兩下：關閉',
+    idea: '建議：{t}', ideaKeys: '輕點：打開   下滑：試試建議', tryKeys: '下滑：試試   點兩下：關閉', closeKeys: '點兩下：關閉', restKeys: '下滑：看下面   點兩下：關閉', unchanged: '什麼都沒有改。',
   },
 };
 
@@ -137,6 +137,12 @@ function wishPage(s, t) {
 const unseen = (s) => long(s) && (s.seen ?? 0) < pagesOf(s) - 1;
 const turn = (s, by) => { s.page = Math.max(0, Math.min(pagesOf(s) - 1, (s.page ?? 0) + by)); s.seen = Math.max(s.seen ?? 0, s.page); };
 
+/** The words that came back, a page of them: all of it is read, the idea stands under the last page. */
+function sayPage(s) {
+  const rows = wrap(String(s.say).replace(/\s*\n\s*/g, ' '), LINE_WIDTH, 99), size = s.idea ? 3 : 4;
+  const page = Math.min(s.page ?? 0, Math.ceil(rows.length / size) - 1), from = page * size;
+  return { rows: rows.slice(from, from + size), page, more: rows.length > from + size };
+}
 /** The card's question, with the app's name when it is about one that is there. */
 const titleOf = (s, t) => (s.to ? (s.name ? t.forNameTo : t.offerTo).replace('{c}', () => s.to) : s.name ? t.forName : t.offer).replace('{n}', () => cut(s.name ?? '', 20));
 const keysOf = (s, t) => (s.covers ? t.coverKeys : s.name ? t.yesKeys : t.offerKeys);
@@ -294,7 +300,10 @@ export default {
         if (s.state === 'building') return [s.change ? t.changing : t.making, cut(noted(s)), ...(s.request ? wrap(s.request, LINE_WIDTH, 3) : []), '', cut(`${doing(s)}  ${since(s)}`), ...(s.to ? [cut(t.sent.replace('{c}', s.to))] : []), keys(s)];
         if (s.state === 'asking') return [t.question, '', ...wrap(s.question, LINE_WIDTH, room), '', s.open ? t.openAskKeys : t.askKeys];
         if (s.finished) return [t.finished, ...wrap((s.change ? t.changed : t.ready).replace('{n}', s.name), LINE_WIDTH, 2), '', ...wrap(s.change ? t.takeBack : t.takeAway, LINE_WIDTH, 2), '', t.openKeys];
-        if (s.state === 'said') return [...wrap(String(s.say).replace(/\s*\n\s*/g, ' '), LINE_WIDTH, 3), ...(s.idea ? ['', cut(ideaLine(s, t))] : []), '', s.idea ? t.tryKeys : t.closeKeys];
+        if (s.state === 'said') {                                      // a model's words may claim a change: the line under them is always true
+          const { rows, more } = sayPage(s);
+          return [...rows, '', t.unchanged, ...(more || !s.idea ? [] : [cut(ideaLine(s, t))]), '', more ? t.restKeys : s.idea ? t.tryKeys : t.closeKeys];
+        }
         if (s.state === 'ready') return [...wrap(s.text ?? (s.change ? t.changed : t.ready).replace('{n}', s.name), LINE_WIDTH, s.idea ? 3 : 4), ...(s.then ? ['', cut(noted(s))] : s.idea ? ['', cut(ideaLine(s, t))] : s.hint && !s.first?.shapes ? ['', t.change] : []), '', readyKeys(s, t)];
         if (s.late) return [...wrap(s.why, LINE_WIDTH, room), '', t.failKeys];
         if (s.kind === 'small' && !s.change) return [...wrap(t.small, LINE_WIDTH, 2), '', ...wrap(t.waits, LINE_WIDTH, 2), '', t.simplerKeys];
@@ -335,11 +344,12 @@ export default {
         return PASS;                                                       // the microphone: the answer, or the wish once more
       },
       /** On the ready screen of an app for which a change was said meanwhile: make it now. Never by itself: it costs time, and money with a cloud service. */
-      up() { if (asks()) stopping = null; else if (shown?.state === 'offer' && long(shown)) { turn(shown, -1); redraw(); } },
+      up() { if (asks()) stopping = null; else if (shown?.state === 'said') { shown.page = Math.max(0, sayPage(shown).page - 1); redraw(); } else if (shown?.state === 'offer' && long(shown)) { turn(shown, -1); redraw(); } },
       down() {
         if (asks()) { stopping = null; return; }
         const s = shown;
         if (s?.state === 'offer' && long(s)) { turn(s, 1); redraw(); return; }
+        if (s?.state === 'said' && sayPage(s).more) { s.page = sayPage(s).page + 1; redraw(); return; }
         if ((s?.state === 'ready' || s?.state === 'said') && s.idea && !s.then) { tryIdea(this); return; }
         if (s?.state !== 'ready' || !s.then) return;
         const mine = shown = { id: s.id, lang: s.lang, state: 'building', step: 'waiting', since: now(), change: true, request: s.then }; held = null;
