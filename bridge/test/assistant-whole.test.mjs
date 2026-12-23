@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { FEATURES, featureFor } from '../features/index.mjs';
+import { FEATURES, featureFor, featureRoute } from '../features/index.mjs';
 import { timerRequest } from '../features/timers.mjs';
 import { nothingDone } from '../assistant/nothing.mjs';
 import { forget } from '../assistant/index.mjs';
@@ -127,5 +127,12 @@ test('two orders said without a comma: both happen', async () => {
   for (const [text, did] of [['计时十分钟把牛奶加到清单', ['add 牛奶', 'start 600']], ['十分钟计时把牛奶加到清单', ['add 牛奶', 'start 600']], ['设一个十分钟的计时器把牛奶加到清单', ['add 牛奶', 'start 600']],
     ['把牛奶加到清单计时十分钟', ['add 牛奶', 'start 600']], ['set a timer for ten minutes add milk to my list', ['add milk', 'start 600']], ['add milk to my list set a timer for ten minutes', ['add milk', 'start 600']]]) {
     const r = await say(text); assert.deepEqual([...r.did].sort(), [...did].sort(), text); assert.doesNotMatch(r.reply, /Not done|没有做/, text);
+  }
+});
+test('a timer and a reminder for another day, in one sentence: both', async (t) => {
+  const kept = (on) => featureRoute('pc', 'POST', 'kept-switch')({ folder }, { body: { on } });
+  kept(true); t.after(() => kept(false));
+  for (const text of ['set a timer for five minutes and remind me tomorrow at nine to call Sam', 'remind me tomorrow at nine to call Sam and set a timer for five minutes']) {
+    const r = await say(text); assert.match(r.reply, /call Sam/i, text); assert.doesNotMatch(r.reply, /too far ahead/, text); assert.ok(r.did.includes('start 300'), text);
   }
 });

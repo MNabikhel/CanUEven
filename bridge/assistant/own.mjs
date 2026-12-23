@@ -3,6 +3,7 @@
 // say the same, each with the sentence (`as`) that its feature takes. A phrase whose `as` no rule takes is a
 // fault that a check finds.
 import basics, { toolRequest } from '../features/basics.mjs';
+import reminders from '../features/reminders.mjs';
 import sure from '../features/sure.mjs';
 import kept, { keptRequest, tried } from '../features/kept.mjs';
 import papers, { papersWant } from '../features/papers.mjs';
@@ -59,6 +60,8 @@ export const RULES = [
   { of: () => APPS, opens: true, match: async (t, ctx) => { const a = await glassapps.match(t, ctx); return a?.do === 'list' ? a : null; }, run: (a, ctx) => glassapps.run(a, ctx) },
   // a focus session and a breathing exercise count time: the switch of the timers is theirs too
   { of: (a) => (a.kind === 'steps' ? STEPS : TIMERS), opens: (a) => ['start', 'make', 'show'].includes(a.do), match: async (t, ctx) => { const a = await stepsFeature.match(t, ctx); return a?.do === 'go' ? null : a; }, run: (a, ctx) => stepsFeature.run(a, ctx) },
+  // "... and remind me tomorrow at nine to call Sam": another day is the reminders', also beside another order
+  { of: () => TIMERS, match: (t, ctx) => { const a = reminders.match(t, ctx); return a?.do === 'set' ? a : null; }, run: (a, ctx) => reminders.run(a, ctx) },
   { of: () => TIMERS, opens: (a) => a.do === 'show', about: aboutTimer, match: tool('timer'), run: (a, ctx) => basics.run(a, ctx) },
   // "my to-do list" is the connected one, when there is one
   { of: () => LISTS, opens: (a, t, ctx) => a.do === 'show' && !connectedTodos.match(t, ctx), about: (a, ctx) => (a.do === 'add' ? a.items.join(ctx.zh ? '和' : ' and ') : ctx.zh ? '清单' : 'my list'), match: tool('list', ['start', 'add', 'show', 'make']), run: (a, ctx) => basics.run(a, ctx) },
