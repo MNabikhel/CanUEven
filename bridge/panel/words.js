@@ -67,6 +67,7 @@ export const ZH = {
   Open: '打开', 'Open again': '重新打开', Close: '关闭', 'Press Esc to leave the app with the keyboard.': '用键盘时，按 Esc 离开应用。', 'Ask the AI to fix it': '让 AI 修好', 'Change something': '修改', 'Make the ball faster': '让球快一点',
   "Click inside the app before using the keyboard. It runs in a locked box: it can't use the internet, and can't see your files, your settings or anything else on this computer.": '使用键盘前，请先点击应用里面。它在一个锁住的盒子里运行：不能上网，也看不到你的文件、设置和这台电脑上的其他内容。',
   'The app hit a problem: {e}': '应用出错了：{e}', 'The model is changing it. The new version opens here when it is done.': '模型正在修改。改好后会在这里打开新版本。', 'The last change is undone.': '上次修改已撤回。',
+  'Copy your words, reload this page, then press again.': '请先复制你写的内容，刷新这个页面，然后再按一次。',
   'Type nothing secret into apps for the computer.': '不要往给电脑做的应用里输入任何机密内容。',
   "Click inside the app to use the keyboard. Press Esc to leave the app. It has no internet and can't see your files.": '要用键盘，请先点击应用里面；按 Esc 离开应用。它不能上网，也看不到你的文件。',
   // the model that builds
