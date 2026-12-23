@@ -230,7 +230,9 @@ test('the question: a tap goes to the microphone, a double tap says "you decide"
 // ---- through the bridge ----
 const here = path.dirname(fileURLToPath(import.meta.url)), KEY = 'builder-check-key-0123456789', CLOUD_KEY = 'made-up-cloud-key';
 let bridge, port, dir, server; const seen = []; let answers = [];
-const page = (route, body) => fetch(`http://127.0.0.1:${port}/k/${KEY}/${route}`, body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(async (r) => ({ status: r.status, ...(await r.json()) }));
+// a wish from the screen Apps says, as the page does, that its field was never open while Work IQ was on
+const asSent = (route, body) => (/^(apps(\/\w+\/change)?|pc\/own-apps-(build|change))$/.test(route) && body ? { stays: false, since: Date.now() + 1, ...body } : body);
+const page = (route, body) => fetch(`http://127.0.0.1:${port}/k/${KEY}/${route}`, body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(asSent(route, body)) }).then(async (r) => ({ status: r.status, ...(await r.json()) }));
 before(async () => {
   // LM Studio, OpenAI and Anthropic in one: every request is written down
   server = http.createServer(async (req, res) => {
@@ -584,7 +586,8 @@ async function twoModels(settings) {
     await until(async () => (await fetch(`http://127.0.0.1:${port}/k/${key}/health`).catch(() => null))?.ok, 15000).catch(() => { throw new Error(out); });
     return { stop: () => stopped(child), log: () => out };
   }
-  const call = async (name, body) => { const r = await fetch(`http://127.0.0.1:${port}/k/${key}/${name}`, body === undefined ? {} : { method: 'POST', headers: { 'content-type': 'application/json', origin: `http://127.0.0.1:${port}` }, body: JSON.stringify(body) }); return { status: r.status, ...(await r.json().catch(() => ({}))) }; };
+  const call = async (name, body) => { if (/^(apps(\/\w+\/change)?|pc\/own-apps-(build|change))$/.test(name) && body) body = { stays: false, since: Date.now() + 1, ...body };   // as the page sends it
+    const r = await fetch(`http://127.0.0.1:${port}/k/${key}/${name}`, body === undefined ? {} : { method: 'POST', headers: { 'content-type': 'application/json', origin: `http://127.0.0.1:${port}` }, body: JSON.stringify(body) }); return { status: r.status, ...(await r.json().catch(() => ({}))) }; };
   return { dir, lm, cloud, start, call, url: (name) => `http://127.0.0.1:${port}/k/${key}/${name}`, end: () => { for (const k of kids) k(); fs.rmSync(dir, { recursive: true, force: true }); }, settings };
 }
 test('Work IQ, the whole program: apps and pages made while it was on never reach the cloud service that builds later', async () => {
@@ -896,5 +899,21 @@ test('a change to a page on the computer that failed under Work IQ stays here wh
     await w.call(`apps/${p}/change`, { request: `say ${SECRET}` }); await page(p);
     await w.call(`apps/${p}/change`, { request: 'say it shorter', stays: true }); await page(p);
     assert.equal(w.cloud.sent.length, sofar, 'neither reaches the cloud service');
+  } finally { await run.stop().catch(() => {}); w.end(); }
+});
+
+test('words for a cloud builder are free only with a page\'s own word for it: no mark, or a page older than Work IQ going off, stays here', async () => {
+  const w = await twoModels();
+  const run = await w.start({ PROVIDER: 'lmstudio', BUILD_PROVIDER: 'openai', WORK_IQ: '1' });
+  const settled = () => until(async () => { const s = await w.call('apps'); return !s.apps.some((a) => a.state !== 'ready' && !a.error); }, 20000);
+  try {
+    const before = Date.now() - 1000;
+    await w.call('settings', { workIq: false });
+    await w.call('apps', { request: 'a page from an old window Wolkenspecht', since: undefined }); await settled();
+    await w.call('apps', { request: 'a page from a field that held words Wolkenspecht', stays: false, since: before }); await settled();
+    await w.call('pc/own-apps-build', { request: 'a glasses counter Wolkenspecht', where: 'glasses', since: undefined });
+    assert.equal(w.cloud.sent.filter((x) => JSON.stringify(x).includes('Wolkenspecht')).length, 0);
+    await w.call('apps', { request: 'a page about tea', stays: false, since: Date.now() + 1 }); await settled();
+    assert.ok(w.cloud.sent.some((x) => JSON.stringify(x).includes('about tea')), 'a clean page is served as before');
   } finally { await run.stop().catch(() => {}); w.end(); }
 });

@@ -359,6 +359,9 @@ with the company's name and your words, and nothing leaves until you tap. A wish
 computer is built from the screen Apps. When the builder asks you one question back, your spoken
 answer goes to it without another tap.
 
+A field that held words while Work IQ was on stays on this computer until every field is empty
+again, and a wish that says nothing either way (an old open window) stays too.
+
 | It gets | It does not get |
 | --- | --- |
 | your wish, your changes, and your answer to its question | your questions and the conversation |
