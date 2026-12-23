@@ -153,7 +153,8 @@ for (const words of sentences) {
     else {
       const got_ = [];
       for (const s of state.setup ?? []) {
-        if (s === 'TAP') { tools.tap(); await settle(); } else got_.push((await sentence(s, true)).answer?.tool);
+        // a tap a moment after the card came up, as a person taps: one that comes at once does not count
+        if (s === 'TAP') { globalThis.__tick(); globalThis.__tick(); deeds = []; tools.tap(); await settle(); if (!deeds.some((d) => d.startsWith('post builder-start'))) throw new Error(`the tap did not start the change: ${screen.slice(0, 80)} ${deeds}`); } else got_.push((await sentence(s, true)).answer?.tool);
         if (state.wish) await built();
       }
       if (state.setupKeeps) keptTools = got_.filter(Boolean);

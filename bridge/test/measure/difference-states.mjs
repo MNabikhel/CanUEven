@@ -8,10 +8,12 @@ const OWN = { only: [...ASIDES, ...SHAPING], wish: 'Make me an app that counts m
 const cloudBuilder = ({ at }) => ({ OPENAI_BASE_URL: `${at}/cloud/v1` });
 export const STATES = {
   'own-app': { ...OWN, setup: ['open Push-Ups'] },
-  'own-app-changed': { ...OWN, setup: ['open Push-Ups', 'goal thirty'] },
-  // a cloud builder, before anything was said yes to, and after one yes to a change
+  // a change the model makes, so that the app is being shaped ("goal thirty" alone is the app's own doing)
+  'own-app-changed': { ...OWN, setup: ['open Push-Ups', 'make the numbers bigger', 'open Push-Ups'] },
+  // a cloud builder: before anything was said yes to, with the card up, and after one tapped yes to a change
   'own-app-cloud': { ...OWN, env: cloudBuilder, cloud: true, setup: ['open Push-Ups'] },
-  'own-app-cloud-yes': { ...OWN, env: cloudBuilder, cloud: true, setup: ['open Push-Ups', 'goal thirty', 'TAP', 'open Push-Ups'] },
+  'own-app-card': { ...OWN, env: cloudBuilder, cloud: true, setup: ['open Push-Ups', 'make the numbers bigger'] },
+  'own-app-cloud-yes': { ...OWN, env: cloudBuilder, cloud: true, setup: ['open Push-Ups', 'make the numbers bigger', 'TAP', 'open Push-Ups'] },
   'apps-on': { env: cloud, files: APPS_ON },
   'apps-on-data': { env: cloud, files: APPS_ON, setup: ['open habits'] },
   // a timer and a list from before Work IQ was switched off are only kept; the old side has ordinary ones
