@@ -437,7 +437,7 @@ test('bridge: help needs no model, and "forget everything" empties the conversat
   await say('what comes after three'); assert.match((await say('what do you hold')).reply, /last question and its answer/);
   assert.match((await say('forget everything')).reply, /last question and its answer are gone/); assert.match((await say('what do you hold')).reply, /No questions are remembered/);
   assert.equal(asked, 1); assert.ok(!log.includes('what comes after three') && !/what do you hold/.test(log), 'the log has no words'); assert.match(log, /-> touch/);
-  assert.deepEqual(fs.readdirSync(dir).filter((f) => f === 'kept'), [], 'nothing is written down');
+  assert.deepEqual(fs.existsSync(path.join(dir, 'kept')) ? fs.readdirSync(path.join(dir, 'kept')) : [], ['forgot-at'], 'nothing you said is written down, only when you said "forget everything"');
 });
 
 test("bridge: the phone's report reaches Home, the simulator's does not, and the phone can't read it", async () => {
