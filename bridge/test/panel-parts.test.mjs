@@ -126,13 +126,11 @@ test('What the assistant may use: there only when the computer has the list, one
   const rows = [{ id: 'app:promises', kind: 'app', name: 'Promises', zh: '承诺', on: true }, { id: 'kept', kind: 'own', name: 'Notes', zh: '记事', on: true }];
   const s = part(t, () => {}, {}), page = s.page, line = page.createElement('details'), how = page.createElement('span'), box = page.createElement('div'), posts = [];
   how.className = 'how'; line.append(how, box); line.hidden = true;
-  const open = mountMay({ line, box, say() {}, get: async () => { if (!list) throw new Error('not found'); return list; }, post: async (name, body) => { posts.push([name, body]); if (body.id) list = { ...list, rows: list.rows.map((r) => (r.id === body.id ? { ...r, on: body.on } : r)) }; else list = { ...list, cloudApps: body.cloudApps }; return list; } });
+  const open = mountMay({ line, box, say() {}, get: async () => { if (!list) throw new Error('not found'); return list; }, post: async (name, body) => { posts.push([name, body]); if (body.id) list = { ...list, rows: list.rows.map((r) => (r.id === body.id ? { ...r, on: body.on } : r)) }; return list; } });
   await open(); assert.equal(line.hidden, true, 'no list on this computer: no line');
-  list = { damaged: false, cloud: 'Claude', cloudApps: false, rows }; await open();
+  list = { damaged: false, rows }; await open();
   const ticks = () => box.querySelectorAll('input');
-  assert.equal(line.hidden, false); assert.equal(how.textContent, 'All on'); assert.deepEqual(ticks().map((i) => i.checked), [true, true, false], 'all on, and the cloud is not told anything yet');
+  assert.equal(line.hidden, false); assert.equal(how.textContent, 'All on'); assert.deepEqual(ticks().map((i) => i.checked), [true, true], 'all on, and no tick for a cloud service');
   ticks()[0].checked = false; ticks()[0].say('change'); await settle();
   assert.deepEqual(posts, [['assistant-may', { id: 'app:promises', on: false }]]); assert.equal(how.textContent, '1 off'); assert.equal(ticks()[0].checked, false);
-  ticks()[2].checked = true; ticks()[2].say('change'); await settle(); assert.deepEqual(posts.at(-1), ['assistant-may', { cloudApps: true }]); assert.equal(ticks()[2].checked, true);
-  list = { ...list, damaged: true }; await open(); assert.equal(ticks().length, 2, 'while the file is damaged the computer refuses the cloud box, so it is not offered');
 });

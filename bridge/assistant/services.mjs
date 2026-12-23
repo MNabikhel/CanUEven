@@ -114,7 +114,11 @@ function serviceStep({ c }, conn, asked, ctx) {
       if (easy.plain && has('todos')) { plainly = () => todosPlain(c, conn, easy.when, ctx); return; }
       if (easy.task && ONLY_POINTS.test(dayIn(easy.task)?.bare ?? easy.task)) { plainly = () => lentTo(ctx).say.unnamed; return; }
       if (easy.task && has('add_todo')) { const day = dayIn(easy.task), args = { text: (day?.text ?? easy.task).replace(/^./u, (x) => x.toUpperCase()), ...(day ? { due: day.due } : {}) }; picked = { tool: { name: 'add_todo', reads: false }, args, plan: await c.plan(conn.id, 'add_todo', args) }; return; }
-      if (tells()) { picked = await choose(c, conn, { ...asked, changes }, ctx, lentTo(ctx)); return; }
+      if (tells()) {
+        picked = await choose(c, conn, { ...asked, changes }, ctx, lentTo(ctx));
+        if (picked.find) picked = {};                                      // a thing known only by its name needs a look-up of its own: said as not worked out
+        return;
+      }
       // the model may not be told: code looks for the person's own words, when that is what was asked
       const about = changes ? '' : lookedFor(asked.want), search = about && searchOf(tools);
       if (search) picked = { tool: search.tool, args: { [search.field]: about } };

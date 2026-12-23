@@ -96,7 +96,7 @@ const SAID = [
   ['mandarin', new RegExp(`^(?:(?:say|repeat|translate|give me|show me|put)?(?: ?${IT})?(?: again)? ?(?:in|into|to) (?:mandarin|chinese)(?: chinese)?)$`, 'i')],
   ['english', new RegExp(`^(?:(?:say|repeat|translate|give me|show me|put)?(?: ?${IT})?(?: again)? ?(?:in|into|to) english)$`, 'i')],
   ['more', /^(?:(?:tell|show|give) me more(?: about (?:it|that|this))?|say more(?: about (?:it|that|this))?|more(?: details?)?|more about (?:it|that|this)|go on|keep going|continue|and then)$/i],
-  ['new', /^(?:(?:start |begin )?(?:a )?new conversation|start over|start again from the beginning|new topic|change (?:the )?(?:topic|subject))$/i],
+  ['new', /^(?:(?:start |begin )?(?:a )?new conversation|start over|start again from the beginning|new topic|change (?:the )?(?:topic|subject)|forget what i(?: have|'ve)?(?: just)? (?:said|told you))$/i],
   ['wrong', /^(?:no[\s,]+)?(?:that'?s|that is|this is|it'?s) not what i (?:said|asked|meant)$|^(?:no[\s,]+)?i didn'?t (?:say|ask) (?:that|this)$|^you (?:misheard|heard) (?:me|that|me wrong|that wrong)$/i],
 ];
 const ZH_SAID = [

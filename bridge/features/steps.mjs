@@ -14,6 +14,7 @@ import { isChinese, tidyForGlasses } from '../lib.mjs';
 import { papersWant } from './papers.mjs';
 import { leadThrough, doing } from '../talk/steps.mjs';
 import { BY_STEP, ZH_STEPWISE, lengthOfTime, short, tidy, bare, bareZh, settingsChanged } from './said.mjs';
+import { toolOff, ownOff, offSaid } from './off.mjs';
 
 export const MOST_STEPS = 15;
 const LONGEST_STEP = 200;                  // in Latin letters; a Chinese character counts as two
@@ -290,6 +291,8 @@ export default {
   },
   async run(asked, ctx) {
     // asking anything takes the exercise off the display, and that ends it (glasses/breathe.js): only say so
+    const off = toolOff(ctx, asked);
+    if (off) return offSaid(ctx, off);
     if (asked.kind === 'breathe' && asked.do === 'stop') return { reply: ctx.zh ? '呼吸练习已结束。' : 'The breathing exercise has ended.' };
     if (asked.do !== 'make') {
       const say = asked.kind === 'focus' && asked.do === 'start' ? (ctx.zh ? `专注 ${asked.work} 分钟，休息 ${asked.rest} 分钟，然后重复。\n` : `${asked.work} minutes of work, ${asked.rest} of rest, and again.\n`) : '';
@@ -355,6 +358,8 @@ export const aboutStep = {
     return asked.do === 'ask' && asWork(text, ctx) ? null : asked;
   },
   async run(asked, ctx) {
+    const off = asked.do === 'timer' && ownOff(ctx, 'own:timers');
+    if (off) return offSaid(ctx, off);
     if (asked.do !== 'ask') return { reply: onGlasses(ctx.zh), tool: { kind: 'steps', ...asked } };
     const over = settingsChanged(ctx, ctx.about.since);
     if (over) { const text = await ctx.script(over); return { reply: text, tool: { kind: 'steps', do: 'stop', text } }; }   // the page lets go of them
