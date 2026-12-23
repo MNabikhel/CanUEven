@@ -307,6 +307,7 @@ test('Work IQ off, a kept list and timer: what is done to them can be undone, an
     for (const [text, items] of [['add tea, coffee, bin bags, sugar', 4], ['add sugar, mum', 2], ['we need bread', 1], ['buy milk, haircut, slides', 3], ['ham, never mind, add soap', 1]]) {
       const got = await say(made(), text); assert.equal(got.tool?.add?.length ?? got.tool?.items?.length, items, `${text}: ${JSON.stringify(got.tool)} ${got.reply}`);
     }
+    { const tools = made(); await say(tools, 'start a shopping list with milk, eggs and bread'); tools.leaveWorkIq(); const got = await say(tools, 'No, I said 15.'); assert.notEqual(got.tool?.do, 'start', `the order is not run again: ${got.reply}`); }
     { const got = await say(made(), '加鸡蛋'); assert.deepEqual(got.tool?.add ?? got.tool?.items, ['鸡蛋'], got.reply); }
     { const got = await say(made(), 'tick milk'); assert.equal(got.reply, '(Opens on the glasses.)'); }
     { const tools = made(); await say(tools, 'add butter to my list'); const got = await say(tools, 'actually make that jam'); assert.deepEqual(got.tool?.swap, [{ from: 'butter', to: 'jam' }], got.reply); tools.away(); assert.match(tools.note, /3 left/); }
