@@ -1,6 +1,6 @@
-From 4e48827365477110471913a7447ed0d47fbdfecf Mon Sep 17 00:00:00 2001
+From 9bc5265135badc92b81420b97981577dcda8db8b Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
-Date: Wed, 23 Dec 2026 04:20:06 +0000
+Date: Wed, 23 Dec 2026 04:29:14 +0000
 Subject: [PATCH] Memory's paragraph: join only when memory is in
 
 Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
@@ -38,7 +38,7 @@ index 00ce866f..4f963d4f 100644
  - **我们无法保证的：** 声音和文字经过 Even 应用，而 Even 没有说明它会转发什么。公司信息经过眼镜之前请先问 IT。[完整说明](docs/security.md)。
  
 diff --git a/docs/security.md b/docs/security.md
-index 0faa93ef..e6af89bb 100644
+index 0faa93ef..81dc993f 100644
 --- a/docs/security.md
 +++ b/docs/security.md
 @@ -152,7 +152,7 @@ cloud services, Microsoft's program and connected services.
@@ -57,7 +57,7 @@ index 0faa93ef..e6af89bb 100644
 +
 +## Memory
 +
-+Off until you say yes. While it is on, what you say or type to CanUEven is written down on this computer, in `kept/memory/`, with the time and a short form of the answer. What other people say in captions, listen along or the interpreter is not. CanUEven tries to leave out passwords, codes and card and account numbers, but it can only go by how a sentence is worded and will miss some: do not rely on it for a secret, say "don't remember this" or switch it off. An answer that came from a connected service or from your papers is not written down, only that it was looked up. While Work IQ is on, nothing is written down and nothing remembered is shown or used; you can still see and delete it under My things. Notes ("remember that ...") are never given to a model. A few remembered lines that fit a question are given to a model only if it runs on this computer; ChatGPT or Claude get them only after a tick of their own. An app gets only lines about the subjects it names, after your tap. To delete: My things, or say "forget that" or "delete my memory".
++Off until you say yes. While it is on, what you say or type to CanUEven is written down on this computer, in `kept/memory/`, with the time and a short form of the answer. What other people say in captions, listen along or the interpreter is not. CanUEven tries to leave out passwords, codes and card and account numbers, but it can only go by how a sentence is worded and will miss some: do not rely on it for a secret, say "don't remember this" or switch it off. An answer that came from a connected service or from your papers is not written down, only that it was looked up. While Work IQ is on, nothing is written down and nothing remembered is shown or used; you can still see and delete it under My things. Notes ("remember that ...") are never given to a model. A few remembered lines that fit a question are given to a model only if it runs on this computer. Memory works only with that model: any other model gets nothing of what is remembered. An app gets only lines about the subjects it names, after your tap. To delete: My things, or say "forget that" or "delete my memory".
 -- 
 2.43.0
 
