@@ -570,11 +570,15 @@ function fromTools(header) {
   try { const said = JSON.parse(Buffer.from(header, 'base64').toString()); about = said.about ?? null; if (Array.isArray(said.has)) has = said.has.filter((k) => typeof k === 'string').slice(0, 40); if (Array.isArray(said.timers)) timers = said.timers.filter((t) => t && typeof t === 'object' && typeof t.label === 'string').slice(0, 8); if (typeof said.hour12 === 'boolean') hour12 = said.hour12; } catch { /* not ours: an ordinary question */ }
   return { tools: true, about, has, timers, hour12 };
 }
+/** Started by a tap, not by a sentence: "forget that" after it is not about what was said before it. Only real
+ *  starts: what a page sends by itself must not be here. */
+const STARTS_BY_TAP = new Set(['photo', 'captions-hear', 'interpret-hear', 'interpret-say', 'practice-hear', 'practice-reply', 'stage-hear', 'touch-hear', 'app-open', 'app-said', 'quiz-more', 'papers-ask', 'kept-ask']);
 /** The answer of a feature's own address ("do/name"), for the phone or for this computer's screens. */
 async function featureAnswer(where, req, res, name, query) {
   const fn = featureRoute(where, req.method, name);
   if (!fn) return notFound(res);
   const cameWith = cfg;
+  if (where === 'phone' && req.method === 'POST' && STARTS_BY_TAP.has(name)) turnDone(null);
   let body = null;
   if (req.method === 'POST') {
     const raw = await readBody(req, fn.most ?? MAX_BODY, 'That is too big to send.');
@@ -1994,6 +1998,10 @@ async function api(req, res, route, query) {
       ? await readBody(req, MAX_AUDIO_BODY, 'That recording is longer than 30 seconds. Ask a shorter question.')
       : await readBody(req);
     const cameIn = forgotten;
+    // "forget that" is about the sentence just before: one that failed, was stopped, was never heard or left no line
+    // ends the one before it too. From here on, before anything can fail.
+    let noted = false;
+    res.once('close', () => { if (!noted && route !== 'ask-again') turnDone(null); });
     const gone = new AbortController();                                  // the phone left: stop the model
     res.on('close', () => { if (!res.writableEnded) gone.abort(); });    // before anything that waits: a close is told once
     if (route === 'ask-audio' && query.has('id')) {                       // the computer listened along: this is only the last piece
@@ -2049,9 +2057,6 @@ async function api(req, res, route, query) {
     // of a question asked, or answered, while Work IQ was on.
     see(null);                                  // what an earlier, unfinished answer showed is not this sentence's
     const askedUnder = cfg, via = route === 'ask-text' ? (onThisPc(req) ? 'computer' : 'typed') : 'spoken';
-    // "forget that" is about the sentence just before: one that failed, or left no line, ends the one before it too
-    let noted = false;
-    res.once('close', () => { if (!noted && text && route !== 'ask-again') turnDone(null); });
     const noteSaid = (what) => {
       noted = true;
       const line = rememberTurn(paths.kept, askedUnder.workIq || cfg.workIq ? { workIq: true } : cfg, turn, wasOn && what && { ...what, via, ...(pictureHeld() ? { answer: '' } : {}) }, { log, askedAt });      // what a picture says is not written down
