@@ -235,7 +235,12 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
       opening = true;
       try { done = tool(line.tool); } finally { opening = false; }
       screenWas = where();
-      if (await done !== false) screened.set(line.id, { told: line.tool.told, refused: line.tool.refused, none: onPage(line.tool) && lacks(before, line.tool), list: line.tool.kind === 'list' ? (await held())?.list : null });
+      if (await done !== false) {
+        const after = line.tool.kind === 'list' ? await held() : null;
+        // "show" brings the list that was named: whether there is one is seen afterwards, not on the one that was up
+        const there = line.tool.kind === 'list' && line.tool.do === 'show' ? after : before;
+        screened.set(line.id, { told: line.tool.told, refused: line.tool.refused, none: onPage(line.tool) && lacks(there, line.tool), list: after?.list ?? null });
+      }
       if (gone) return;
     }
     upsert(line);

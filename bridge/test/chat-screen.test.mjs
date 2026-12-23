@@ -385,6 +385,15 @@ test('said with another order in Chinese: not done is said in Chinese', async (t
   const s = await ordering(t, '两件事', ordered({ kind: 'timer', do: 'stop', name: '意面' }, '计时', '停止意面计时', 'zh'), { lang: 'zh' });
   assert.ok(s.big().includes('没有做：停止意面计时。现在没有计时。'), s.big());
 });
+test('a list that is shown in place of an empty one is said, not "none on this page"', async (t) => {
+  const s = await screen(t, { lang: 'zh' });
+  let up = { title: '旅行清单', items: [] };
+  s.chat = startChat({ host: s.host, go() {}, at: () => s.at, language: () => s.lang, tool: async () => { up = { title: '购物清单', items: [{ text: '牛奶' }] }; return true; }, held: async () => ({ list: up }) });
+  s.field = s.host.querySelector('input');
+  await until(() => computer.asked.some(([a]) => a === 'GET chat')); await rest();
+  computer.says['购物清单上有什么'] = { line: { id: 'l1', text: '在本页画出的眼镜上。', tool: { kind: 'list', do: 'show', name: 'shopping', lang: 'zh' } } };
+  await s.say('购物清单上有什么'); await until(() => s.big().includes('牛奶'), 'the list'); await rest();
+});
 test('what the screen did do is said as the screen says it', async (t) => {
   const s = await ordering(t, 'both', ordered({ kind: 'timer', do: 'stop', name: 'pasta' }, 'Timers', 'Stop the pasta timer'), { timers: ['pasta'] });
   assert.ok(s.big().includes('Pasta: stopped') && s.big().includes('On your list: milk') && !s.big().includes('Not done'), s.big());
