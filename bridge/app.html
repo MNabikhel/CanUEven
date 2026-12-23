@@ -675,8 +675,9 @@ function sayingHold(text, drawn) {
   return { text: low(text), drawn: drawn && { ...drawn, ...(drawn.words ? { words: low([drawn.words].flat().join('\n')).split('\n') } : {}), texts: drawn.texts?.map((t) => ({ ...t, text: low(t.text) })) } };
 }
 function drawTool(text, full = true, picture = null, drawn = null, talks = false, voice = null, told = false) {
+  const wrote = text;                  // the tool is told that its own words are on the glasses: it knows them without the line put in
   ({ text, drawn } = sayingHold(text, drawn));
-  toolText = { text, full, picture, drawn, talks, voice, told, at: draws };
+  toolText = { text, wrote, full, picture, drawn, talks, voice, told, at: draws };
   if (unseen()) onPhone(text, drawn, picture);   // the phone shows it all the same
   drawWaiting();
 }
@@ -694,7 +695,7 @@ function drawWaiting() {
     for (let lost = 0; toolText !== null && !unseen();) {
       const t = toolText; toolText = null;
       const taken = show(t.text, { full: t.full, limit: DRAW_MS, picture: t.picture, drawn: t.drawn, voice: t.voice && paints() ? t.voice : null, talks: t.talks, stays: false, told: t.told }), count = draws;   // counted now: what is drawn while this one is on its way is newer
-      if (await taken) { lost = 0; if (coming) arrived(newFor); if (toolText === null) tools.shown(t.text, t.picture ?? t.voice ?? undefined); continue; }
+      if (await taken) { lost = 0; if (coming) arrived(newFor); if (toolText === null) tools.shown(t.wrote ?? t.text, t.picture ?? t.voice ?? undefined); continue; }
       if (++lost >= DRAW_TRIES && onSound) { tools.rest('display'); toolButtons(); }
       if (lost >= DRAW_GIVE_UP) break;     // the display is away; the app coming back to the front draws again
       if (toolText === null) await sleep(Math.min(DRAW_AGAIN_MS * lost, 2000));
