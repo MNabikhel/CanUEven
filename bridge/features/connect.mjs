@@ -440,7 +440,7 @@ function offer(conn, tool, args, plan, more = {}) {
   for (const [k, o] of offers) if (!fresh(o)) offers.delete(k);
   while (offers.size >= 10) offers.delete(offers.keys().next().value);
   const id = crypto.randomBytes(8).toString('hex');
-  offers.set(id, { conn: conn.id, made: conn.made, tool, args, mark: plan.mark, until: Date.now() + WAITS_MS });
+  offers.set(id, { conn: conn.id, made: conn.made, tool, args, mark: plan.mark, saw: plan.saw, more, until: Date.now() + WAITS_MS });
   setTimeout(() => { if (!fresh(offers.get(id))) offers.delete(id); }, WAITS_MS + 1000).unref();
   return { kind: 'connect', id, connector: plan.connector, title: plan.title, lines: plan.lines, removes: plan.removes, ...(conn.kind === 'example' ? { sample: true } : {}), ...more };
 }
@@ -621,10 +621,20 @@ const connect = {
       o.doing ??= (async () => {
         try {
           if (c.list().find((x) => x.id === o.conn)?.made !== o.made) return { ok: false, en: SAY.en.late, zh: await ctx.script(SAY.zh.late) };
-          const r = await c.call(o.conn, o.tool, o.args, { encrypted: ctx.encrypted, confirm: async (plan) => plan.mark === o.mark });
+          const r = await c.call(o.conn, o.tool, o.args, { encrypted: ctx.encrypted, saw: o.saw, confirm: async (plan) => plan.mark === o.mark });
           if (notDone(r.data)?.later) { const n = c.list().find((x) => x.id === o.conn)?.name ?? ''; return { ok: false, en: SAY.en.later(n), zh: await ctx.script(SAY.zh.later(n)) }; }
           return { ok: true };
-        } catch (e) { return { ok: false, en: told(e), zh: await ctx.script(e.status ? chineseError(e.message) : SAY.zh.failed) }; }
+        } catch (e) {
+          const no = { ok: false, en: told(e), zh: await ctx.script(e.status ? chineseError(e.message) : SAY.zh.failed) };
+          if (e.code !== 'changed' || e.gone) return no;
+          // it is shown as it is now, and asked again
+          try {
+            const conn = c.list().find((x) => x.id === o.conn), plan = await c.plan(o.conn, o.tool, o.args);
+            const zh = String(body?.lang ?? '').startsWith('zh'), first = zh ? await ctx.script(`已经有变化，现在是：${e.now}`) : `It changed. It is now: ${e.now}`;
+            const { todo, ...more } = o.more;
+            return { ...no, again: offer(conn, o.tool, o.args, plan, { ...more, lines: [first, ...plan.lines], lang: body?.lang }) };
+          } catch { return no; }
+        }
       })();
       return o.doing;
     },

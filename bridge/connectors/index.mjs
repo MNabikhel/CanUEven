@@ -19,6 +19,7 @@ import { beginSignIn, renew, giveBack, stale } from './signin.mjs';
 import { typedAddress } from './web.mjs';
 import { SERVICES } from './catalog.mjs';
 import { hasTodos, withShared } from './shared.mjs';
+import { named, found, shown, sayThing } from './looked.mjs';
 
 const MOST_TEXT = 200000;                  // characters of one answer
 const PER_MINUTE = 30;                     // uses of connectors by one app, or by questions
@@ -197,6 +198,40 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS, slow
     return { c, tool };
   }
 
+  // What the last reads showed, by id: that is what the person was told, and the same read is asked again after a yes.
+  const SHOWN_MS = 15 * 60000, shownBy = new Map();                     // connection -> Map(id -> { now, read, args, at })
+  function remember(c, read, args, answer) {
+    const key = `${c.id} ${c.made}`, had = shownBy.get(key) ?? new Map();
+    shownBy.set(key, had);
+    for (const [id, x] of had) if (now() - x.at >= SHOWN_MS) had.delete(id);
+    for (const [id, seenNow] of shown(answer)) { had.delete(id); had.set(id, { now: seenNow, read, args, at: now() }); }
+    while (had.size > 500) had.delete(had.keys().next().value);
+  }
+  const asking = (c, signal) => async (name, args) => seenAll(await at(c, (o) => within(c, signal, null, (s) => o.driver.call(name, args, { signal: s }))), (x) => hider(store.find(c.id), false)(x));
+  /** The things this change names, as a read last showed them: [{ field, id, now, read, args }]; only those a read has shown. */
+  async function look(c, tool, sent, signal) {
+    const had = shownBy.get(`${c.id} ${c.made}`), things = named(tool, sent).filter((t) => had && now() - (had.get(t.id)?.at ?? -Infinity) < SHOWN_MS);
+    if (!things.length) return [];
+    const reading = (await rawTools(c, { signal })).filter((t) => readsNow(c, t) && isOn(c, t));
+    return things.map((thing) => { const { at: _, ...was } = had.get(thing.id); return { ...thing, ...was }; }).filter((x) => reading.some((t) => t.name === x.read));
+  }
+  /** Nothing goes out when one of them is not as it was when the person was asked. */
+  async function unchanged(c, saw, signal) {
+    const ask = asking(c, signal), once = new Map();
+    for (const was of saw ?? []) {
+      const key = JSON.stringify([was.read, was.args]);
+      if (!once.has(key)) once.set(key, ask(was.read, was.args));
+      const got = await once.get(key).catch(() => null);
+      if (!got || got.failed) throw Object.assign(plain(`Not done: ${c.name} could not be asked whether "${was.now.title}" is still the same, so nothing was sent. Try again.`, 'changed', 409), { gone: true });
+      const is = found(got, was.id);
+      if (!is) throw Object.assign(plain(`Not done: "${was.now.title}" could not be found in ${c.name} any more, so nothing was sent. Look in ${c.name}.`, 'changed', 409), { gone: true });
+      if (JSON.stringify(is) !== JSON.stringify(was.now)) {
+        shownBy.get(`${c.id} ${c.made}`)?.set(was.id, { now: is, read: was.read, args: was.args, at: now() });
+        throw Object.assign(plain(`Not done: it changed in ${c.name} meanwhile, so nothing was sent. It is now: ${sayThing(is)}.`, 'changed', 409), { now: sayThing(is) });
+      }
+    }
+  }
+
   const api = {
     /** What is connected: [{ id, name, kind, made, state }]; state: 'ready', or 'sign-in' when the owner has to sign in again. */
     list: () => store.read().list.map(({ id, name, kind, made, needs }) => ({ id, name, kind, made, state: needs ? 'sign-in' : 'ready' })),
@@ -218,7 +253,7 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS, slow
     },
 
     /** Use a tool: { text, data }. See api.md. */
-    async call(id, name, args = {}, { by = null, confirm = null, signal = null, encrypted = false, onSlow = null } = {}) {
+    async call(id, name, args = {}, { by = null, confirm = null, signal = null, encrypted = false, onSlow = null, saw = null } = {}) {
       api.mayShow({ encrypted });
       let { c, tool } = await usable(id, name, signal, false, onSlow);
       // before a change the list is asked for again: the service may have changed the tool since the owner was shown it
@@ -227,10 +262,12 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS, slow
       count(who);
       if (!reads) {
         if (typeof confirm !== 'function') throw plain('This changes something, so it needs a yes on the glasses first.', 'needs-yes', 403);
-        const plan = planOf(c, tool, sent, by);
+        // what the person is shown: as it was when they were first asked (plan), or as it is now
+        const seenThen = saw ?? await look(c, tool, sent, signal), plan = planOf(c, tool, sent, by);
         if (await confirm(plan) !== true) throw plain('Not done: there was no yes.', 'said-no', 403);
         const still = store.find(c.id);                                    // it may have been disconnected, or switched off, meanwhile
         if (!still || still.made !== c.made || !isOn(still, tool)) throw plain('Not done: this was disconnected or switched off meanwhile.', 'not-connected', 409);
+        await unchanged(c, seenThen, signal);
       }
       if (signal?.aborted) throw plain('Stopped.', 'stopped');
       let r;
@@ -248,11 +285,15 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS, slow
       if (no?.partly) throw plain(`${c.name} did it only in part. Not done for: ${oneLine(secretsIn(seen(no.partly), true), 200)}.`, 'failed', 502);
       if (no && !no.later) throw plain(`${c.name} did not do that.${no.why ? ` It said: ${oneLine(secretsIn(seen(no.why), true), 300)}` : ` Look in ${c.name}.`}`, 'failed', 502);
       if (r?.failed) throw plain(`${c.name} could not do that. It said: ${whyNot(seenAll(r.data ?? null, secretsIn), text) || 'nothing'}`, 'failed', 502);
+      if (reads) remember(c, name, sent, { data: r?.data === undefined || long ? null : seenAll(r.data, (x) => secretsIn(x)), text });
       return { text: long ? `${text.slice(0, MOST_TEXT)}\n[The rest was cut off.]` : text, data: r?.data === undefined || long ? null : seenAll(r.data, (x) => secretsIn(x)) };
     },
 
     /** What a tool that changes something would do, without doing it: the same plan confirm() is given. */
-    async plan(id, name, args = {}, { by = null, signal = null } = {}) { const { c, tool } = await usable(id, name, signal); return planOf(c, tool, checkArgs(tool, args), by); },
+    async plan(id, name, args = {}, { by = null, signal = null } = {}) {
+      const { c, tool } = await usable(id, name, signal), sent = checkArgs(tool, args);
+      return Object.freeze({ ...planOf(c, tool, sent, by), saw: await look(c, tool, sent, signal) });
+    },
 
     /** Throws when the owner wants what is connected shown only over an encrypted connection, and this one is not. */
     mayShow({ encrypted = false } = {}) {
@@ -354,6 +395,7 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS, slow
       const c = store.find(id);
       store.change((d) => { d.list = d.list.filter((x) => x.id !== id); });
       close(id);
+      if (c) shownBy.delete(`${c.id} ${c.made}`);
       if (c) for (const fn of gone) { try { await fn({ id, made: c.made }); } catch { /* the others are still told */ } }
       return c?.secret?.auth ? giveBack(c.secret.address, c.secret.auth) : false;
     },
