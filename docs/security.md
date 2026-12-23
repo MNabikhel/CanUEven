@@ -199,7 +199,8 @@ Off until you answer yes to "Shall I remember what you say?". Then your own sent
 Work IQ is on.
 
 - **Only a model on this computer gets them.** A few sentences that fit a question are put beside it. ChatGPT, Claude,
-  a model on another computer, apps and the program that builds apps get nothing from the memory.
+  a model on another computer, apps and the program that builds apps get nothing from the memory. If you have LM Studio
+  itself run its model on another device of yours, CanUEven cannot see that: keep the memory off then.
 - **A sentence that takes something back is not kept**, nor a note, a password or a code. This goes by wording, so an
   unusual way of saying it can be missed. Look under My things when it matters.
 - **Nothing is deleted by itself.** "Forget that" shows the sentence just said, if it is short, and a tap deletes it.

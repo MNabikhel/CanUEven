@@ -763,7 +763,7 @@ const tools = makeTools({
   free: (by) => started && !listening && !starting && !busy && !closed && (!onSound || (by === 'timer' && tools.open === 'captions')),
   get: (name, limit) => call(`do/${name}`, {}, limit), post: (name, body, signal, limit) => call(`do/${name}`, { method: 'POST', signal, ...(body instanceof Uint8Array ? { headers: { 'Content-Type': 'application/octet-stream' }, body }
     : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}) }) }, limit).then((r) => { if (name === 'app-open') aboutApp(r); return r; }),
-  ask: (text) => askText(text), finish, unfinished: () => Boolean(finishing), hear, deaf, voice: () => glasses, sheet: (what) => { sheet(what); sheetBox = what?.page ?? null; typeBox(); },
+  ask: (text) => askText(text, true), finish, unfinished: () => Boolean(finishing), hear, deaf, voice: () => glasses, sheet: (what) => { sheet(what); sheetBox = what?.page ?? null; typeBox(); },
   again: () => glasses && first.again(), closing: { known: () => first.closes(), done: () => first.closed() }, forgot: () => { $('q').value = ''; }, sure,
   photo: ({ note = '', url = '', held = Boolean(url), busy: sending = false }) => {   // what the phone shows about the picture (glasses/photo.js)
     pictured = held; if (!held && !url && !sending && !$('photo-off').hidden) note = '';   // the line in place of the button says it
@@ -1281,7 +1281,7 @@ function letterSize({ tool, reply, lang }) {
   return true;
 }
 
-async function askText(text) {
+async function askText(text, canned = false) {       // canned: an example that was pressed, or a sentence sent again: not remembered
   touched = true; inFront = true; leaving = false;
   text = String(text || '').trim();
   if (!text || busy) return;
@@ -1297,7 +1297,7 @@ async function askText(text) {
   endTool();
   working(true); st('Asking the model...', 'asking');
   try {
-    await turn(`ask-text${replaces()}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) }, { question: text });
+    await turn(`ask-text${replaces()}`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(canned === true ? { 'X-Canned': '1' } : {}) }, body: JSON.stringify({ text }) }, { question: text });
   } finally { working(false); }
 }
 
@@ -1367,7 +1367,7 @@ async function menu(does) {
   if (listening) await dropRecording();
   replacing = ''; finishing = null;
   if (does === 'close') { toolDoes('close'); return; }
-  if (does === 'help' || does === 'apps') { endTool(); return askText(menuLang === 'en' ? { help: 'help', apps: 'show my apps' }[does] : menuLabel(menuLang, does)); }
+  if (does === 'help' || does === 'apps') { endTool(); return askText(menuLang === 'en' ? { help: 'help', apps: 'show my apps' }[does] : menuLabel(menuLang, does), true); }
   if (does === 'new') {
     endTool();
     working(true);
@@ -1413,7 +1413,7 @@ for (const [id, does] of [['a-more', () => 'more'], ['a-shorter', () => 'shorter
 /** An example from the list on the phone: always a question, so it ends the interpreter first. */
 function tryIt(text) {
   if (!busy && !micWanted()) { endTool(); }
-  return askText(text);
+  return askText(text, true);
 }
 
 // A double tap on the first screen leaves the app, as in any app for the glasses; anywhere else it goes

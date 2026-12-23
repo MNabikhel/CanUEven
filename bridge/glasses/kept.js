@@ -123,7 +123,7 @@ export default {
         const { item } = here(), done = it.step === 'done' || it.step === 'not', top = words[0];
         // a tick: done. A cross: not kept. A pin: something that is kept, or is asked about; a cross there would look like a failure
         const icon = it.step === 'done' ? 'check' : it.step === 'not' && it.mode === 'keep' ? 'cross' : it.mode === 'show' ? 'speech' : 'pin';
-        return saidScene({ icon, light: icon === 'cross' ? 9 : 15, top, said: item.text, note: done ? (it.task && it.step === 'done' ? words[1] : '') : item.question ? `${w().asked}${item.question}` : '', keys: words.at(-1), page: `${it.mode} ${it.step === 'busy' ? 'ask' : it.step} ${it.page}`, words }) ?? words;
+        return saidScene({ icon, light: icon === 'cross' ? 9 : 15, top, said: it.step === 'done' && String(item.id).startsWith('mem:') ? '' : item.text, note: done ? (it.task && it.step === 'done' ? words[1] : '') : item.question ? `${w().asked}${item.question}` : '', keys: words.at(-1), page: `${it.mode} ${it.step === 'busy' ? 'ask' : it.step} ${it.page}`, words }) ?? words;
       },
       /** The same in lines: for a screen reader, for the phone, and where nothing can be painted. */
       lines() {
@@ -133,7 +133,8 @@ export default {
         const { item, lines } = here(), many = it.pages.length > 1, count = many ? `   ${it.page + 1}/${it.pages.length}` : '';
         if (it.step === 'over' || it.step === 'failed') return [...wrap(it.why, LINE_WIDTH, 6), '', it.step === 'over' ? talk : touches(it.lang, 'again', 'close')];
         if (it.step === 'not') return [it.mode === 'keep' ? t.no : t.stays, '', ...wrap(item.text, LINE_WIDTH, 3), '', talk];
-        if (it.step === 'done') return [it.mode === 'keep' ? t.kept : t.forgotten, ...(it.task ? [t.task] : []), '', ...wrap(item.text, LINE_WIDTH, 3), '', it.mode === 'keep' ? t.undo : talk];
+        // (a remembered sentence that was deleted is not shown again)
+        if (it.step === 'done') return [it.mode === 'keep' ? t.kept : t.forgotten, ...(it.task ? [t.task] : []), '', ...(String(item.id).startsWith('mem:') ? [] : wrap(item.text, LINE_WIDTH, 3)), '', it.mode === 'keep' ? t.undo : talk];
         const after = it.pages[it.page + 1];
         const question = item.question ? [cut(`${t.asked}${item.question}`)] : [];
         const words = lines.length + question.length < 6 ? ['', ...question, ...lines, ''] : [...question, ...lines, ''];

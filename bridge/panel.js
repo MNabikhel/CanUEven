@@ -584,7 +584,7 @@ function tryThis(text) {
   if ($('try').hidden) go('try', true);                         // a sentence on Try it itself is answered in place: nothing moves
   if (!busy) look?.away();                                      // an example is a question, also while an app waits for words
   $('q').value = text;
-  if (busy) note('try-note', 'The question before it is still being answered. Press Ask when it is done.'); else askTyped();
+  if (busy) note('try-note', 'The question before it is still being answered. Press Ask when it is done.'); else askTyped(true);
   if (innerWidth <= 800) $('lens').parentElement.scrollIntoView({ block: 'nearest' });      // the sentences stand below the display there
 }
 const lookFile = () => (looking ??= import('./panel/look.js').then((m) => (look = m.makeLook({
@@ -603,12 +603,12 @@ const openTool = (r) => lookFile().then((l) => l.answer(r)).catch(() => false);
 
 // A question is answered piece by piece as the model writes it.
 const STOPPED = 'CanUEven has stopped. Double-click the start file again and leave its window open.';
-async function ask(text, onEvent) {
+async function ask(text, onEvent) {          // onEvent.pressed: an example that was pressed, not remembered
   let r;
   try {
     // as the phone does: what is on the display, and whether the time is written with twelve hours here
     const asking = look ? { 'X-Tools': btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(look.asking)))) } : {};
-    r = await fetch('ask-text?stream=live', { method: 'POST', headers: { 'Content-Type': 'application/json', ...asking }, body: JSON.stringify({ text }) });
+    r = await fetch('ask-text?stream=live', { method: 'POST', headers: { 'Content-Type': 'application/json', ...asking, ...(onEvent.pressed ? { 'X-Canned': '1' } : {}) }, body: JSON.stringify({ text }) });
   } catch { throw new Error(STOPPED); }
   if (!(r.headers.get('content-type') || '').includes('ndjson')) {
     const body = await r.json().catch(() => ({}));
@@ -635,7 +635,7 @@ async function ask(text, onEvent) {
 }
 
 let busy = false;
-async function askTyped() {
+async function askTyped(pressed) {          // true: an example that was pressed (not remembered)
   const text = $('q').value.trim();
   if (!text || busy) return;
   const took = look?.typed(text) ?? null;                       // said to the app that is open
@@ -648,10 +648,10 @@ async function askTyped() {
   look?.away();
   lens(inScreen('Thinking'));
   try {
-    const r = await ask(text, (ev) => {
+    const r = await ask(text, Object.assign((ev) => {
       if (ev.thinking) lens(`${inScreen('Thinking')}\n${ev.thinking.slice(-330)}`);
       else if (ev.answer) lens(`Q: ${text}\n\n${ev.answer}`);
-    });
+    }, { pressed: pressed === true }));
     if (!await openTool(r)) lens(`Q: ${text}\n\n${[r.reply, r.under].filter(Boolean).join('\n\n')}`);
     note('try-note', '');
     $('ask').classList.toggle('next', Boolean($('q').value.trim()) && $('q').value.trim() !== text);      // other words were put there meanwhile

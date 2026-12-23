@@ -81,7 +81,7 @@ function match(text, ctx) {
   if (ctx.about?.kind === 'did') return null;                             // the result card takes itself back (assistant.mjs)
   const about = ctx.about, fresh = just && Date.now() - just.at <= JUST_NOW_MS;
   // "forget that" with the memory on: the memory answers it (features/memory.mjs), unless something waits for a tap
-  if (ctx.saidBefore !== undefined && read(ctx.folder).on && order(said) === 'forgetLast' && !['timer', 'steps', 'list', 'app'].includes(about?.kind) && !(fresh && just.tools.some(offer))) return null;
+  if (ctx.saidBefore !== undefined && read(ctx.folder).on && order(said) === 'forgetLast' && !['timer', 'steps', 'list', 'app'].includes(about?.kind) && !(fresh && just.tools.some((t) => t.kind === 'reminders' || (t.kind === 'kept' && t.do === 'keep')))) return null;
   // an app's question, and a timer that rings, come first
   if (ctx.maker?.answering?.() || about?.kind === 'builder' || about?.last?.did === 'rang') return null;
   if (just?.tools.some((t) => t.kind === 'reminders' && t.do === 'set' && reminderDone(t.id))) return null;

@@ -8,7 +8,16 @@ import { mayUse } from '../assistant/allowed.mjs';
 /** Is the model that answers on this very computer? (Not merely in the own network.) */
 export function modelHere(cfg) {
   if (!cfg?.provider || cfg.provider.cloud) return false;
-  try { return ['localhost', '127.0.0.1', '[::1]'].includes(new URL(cfg.llmUrl).hostname); } catch { return false; }
+  try {
+    const host = new URL(cfg.llmUrl).hostname;
+    return ['localhost', '127.0.0.1', '[::1]'].includes(host) && !byProxy(host);
+  } catch { return false; }
+}
+// Node can be told to send its requests through a proxy, also those meant for this computer: that is another place.
+function byProxy(host) {
+  const env = process.env, told = env.NODE_USE_ENV_PROXY === '1' || `${process.execArgv.join(' ')} ${env.NODE_OPTIONS ?? ''}`.includes('--use-env-proxy');
+  if (!told || !(env.HTTP_PROXY || env.http_proxy || env.HTTPS_PROXY || env.https_proxy)) return false;
+  return !String(env.NO_PROXY ?? env.no_proxy ?? '').split(',').map((s) => s.trim()).some((s) => s === '*' || s === host || s === host.replace(/^\[|\]$/g, ''));
 }
 const usable = (folder, cfg) => !cfg?.workIq && read(folder).on && mayUse(folder)('own:memory');
 

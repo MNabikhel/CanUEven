@@ -13,8 +13,9 @@ export function read(folder) {
   try { text = readText(path.join(folder, FILE)); }
   catch (e) { return e.code === 'ENOENT' ? { ...EMPTY } : { ...EMPTY, damaged: true }; }
   try { d = JSON.parse(text); } catch { return { ...EMPTY, damaged: true }; }
-  if (!Array.isArray(d?.lines)) return { ...EMPTY, damaged: true };
-  return { on: d.on === true, asked: d.asked === true, lines: d.lines.filter((l) => l && typeof l.id === 'string' && typeof l.said === 'string') };
+  // one line that is not as this program writes it: the file stays as it is, so that nothing of it is lost
+  if (!Array.isArray(d?.lines) || !d.lines.every((l) => typeof l?.id === 'string' && typeof l.said === 'string')) return { ...EMPTY, damaged: true };
+  return { on: d.on === true, asked: d.asked === true, lines: d.lines };
 }
 function write(folder, d) {
   try { writeText(path.join(folder, FILE), `${JSON.stringify({ on: d.on, asked: d.asked, lines: d.lines })}\n`); }
@@ -33,7 +34,7 @@ export function add(folder, said, at = Date.now()) {
   const d = read(folder);
   if (d.damaged || !d.on || d.lines.length >= MOST) return null;
   const id = crypto.randomBytes(8).toString('hex');
-  d.lines.push({ id, at, said });
+  d.lines = [...d.lines.filter((l) => l.said !== said), { id, at, said }];      // said again: one line, the newest
   write(folder, d);
   return id;
 }

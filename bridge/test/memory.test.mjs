@@ -126,3 +126,66 @@ test('the screen is this computer\'s own: not the phone, not another page', asyn
   assert.equal((await w.post('pc/memory-delete', { all: true }, { from: 'computer', headers: { ...json, Origin: 'http://evil.example' } })).status, 403);
   assert.deepEqual(said(w), ['My boat is red']);
 });
+
+test('a follow-up to an answer that had a line beside it is such an answer too', async (t) => {
+  const w = await watched(t, { env: { LOG_TEXT: '1' }, before: on('My bicycle stands behind Quastelhof'), answer: 'Behind Quastelhof.' });
+  await w.ask('Where is my bicycle?');
+  await w.ask('And how do I walk there?');
+  await w.ask('Keep that', phone());
+  assert.equal((await w.post('pc/desk', {}, pc)).text.includes('Quastelhof'), false);
+  assert.equal(w.printed().includes('Quastelhof'), false);
+});
+
+test('one line for a sentence said twice, and after the tap no copy of it', async (t) => {
+  const w = await watched(t, { before: on() });
+  await w.ask('My boat is red', phone());
+  await w.ask('My boat is red', phone());
+  const r = await w.ask('forget that', { ...phone(), tap: false });
+  await tap(w, r.tool.items[0].id);
+  assert.deepEqual(said(w), []);
+});
+
+test('not kept: a sentence put right out of two, an example that was pressed, spoken codes and private words', async (t) => {
+  const w = await watched(t, { before: on() });
+  await w.ask('Is there a clinic in Austria?', phone());
+  await w.ask('No, I said Australia, but do not remember this', phone());
+  await w.ask('No, I said Belgium', phone());
+  await w.ask('I just watered the plants', { headers: { ...phone().headers, 'x-canned': '1' } });
+  assert.deepEqual(said(w), ['Is there a clinic in Austria?']);
+  for (const s of ["I am pregnant, it's a secret", "I am pregnant, it's private", "I am pregnant, don't add it to memory", "Don't tell a soul but I am pregnant", '我怀孕了，不要告诉别人', '这是秘密', '别告诉我妈', 'the alarm is four four seven one', 'the keypad is 4471', 'our internet key is BlueHorse99', 'for the door it is 4471', 'Confidentially, I am leaving', 'forget you heard that']) assert.equal(worthKeeping(s), false, s);
+  for (const s of ['The door is red', 'We have one dog and two cats', 'My private school was in Leeds']) assert.equal(worthKeeping(s), true, s);
+});
+
+test('offered for a tap only what one page shows whole; a line that is not ours leaves the file alone', async (t) => {
+  for (const long of ['ฉันจอดรถไว้ที่ชั้นสามข้างลิฟต์สีเขียวใกล้ร้านกาแฟในอาคารใหญ่หลังนั้นเอง'.repeat(2), Array(8).fill('W'.repeat(17)).join(' ')]) {
+    const w = await watched(t, { before: on() });
+    await w.ask(long, phone());
+    const r = await w.ask('forget that', { ...phone(), tap: false });
+    assert.equal(r.tool, undefined, r.reply);
+  }
+  const text = JSON.stringify({ on: true, asked: true, lines: [{ said: 'no id here' }] });
+  const w = await watched(t, { before: (d) => { fs.mkdirSync(folder(d), { recursive: true }); fs.writeFileSync(path.join(folder(d), 'memory.json'), text); } });
+  await w.ask('My boat is red');
+  assert.equal(fs.readFileSync(path.join(folder(w.dir), 'memory.json'), 'utf8'), text);
+});
+
+test('the tap sent twice is still yes; a note shown before an app wish is not what "forget that" means', async (t) => {
+  const w = await watched(t, { before: on() });
+  await w.ask('My boat is red', phone());
+  const r = await w.ask('forget that', { ...phone(), tap: false });
+  await tap(w, r.tool.items[0].id);
+  assert.equal((await tap(w, r.tool.items[0].id)).json.ok, true);
+  await w.ask('Remember that the spare chair is in the shed', phone());
+  await w.ask('Where is the spare chair?', phone());
+  await w.ask('Create a chess game', phone());
+  const after = await w.ask('forget that', { ...phone(), tap: false });
+  assert.deepEqual(after.tool?.items.map((i) => i.text), ['Create a chess game'], after.reply);
+});
+
+test('through a proxy nothing remembered is sent', () => {
+  const here = { provider: { cloud: false }, llmUrl: 'http://127.0.0.1:1234/v1' };
+  const was = { ...process.env };
+  Object.assign(process.env, { NODE_USE_ENV_PROXY: '1', HTTP_PROXY: 'http://proxy.example:80', NO_PROXY: '' });
+  try { assert.equal(modelHere(here), false); process.env.NO_PROXY = '127.0.0.1'; assert.equal(modelHere(here), true); }
+  finally { for (const k of ['NODE_USE_ENV_PROXY', 'HTTP_PROXY', 'NO_PROXY']) if (k in was) process.env[k] = was[k]; else delete process.env[k]; }
+});

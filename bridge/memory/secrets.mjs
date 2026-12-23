@@ -28,6 +28,10 @@ const EN = [
   /\bcard\b(?=.*?\b(?:ends?(?: in)?|digits)\b)(?=.*?\d{3,})/i,
   /\b(?:pwd|passwd|recovery words?|security (?:answer|question)|unlock (?:pattern|code))\b/i,
   /\b(?:wi-?fi|wlan)(?: network)? (?:key\b|(?:is|:) *(?=\S*\d)\S{6,})/i,
+  // ... or with the number said in words
+  new RegExp(`\\b(?:alarm|safe|key ?safe|lock ?box|locker|padlock|lock|keypad|garage|gate|door|entry)\\b(?=.*?(?:\\b${DIGIT_WORD}\\b[ ,-]*){3,})`, 'i'),
+  /\bkeypad\b[^.!?]*\d{3,}|\b(?:for|to) the (?:door|gate|alarm|lock|safe|garage)\b[^.!?]*\b(?:it is|it's|use) \d{3,}/i,
+  /\b(?:internet|network|router|wi-?fi|wlan) key\b/i,
   // what opens something, with its number: "the alarm is 4471", "the key safe is 12-34-56"
   new RegExp(`\\b(?:alarm|safe|key ?safe|lock ?box|locker|padlock|lock|garage|gate|door|entry)(?: number)? *(?:is|:) *\\d(?:[ -]?\\d){2,}\\b${NOT_AMOUNT}`, 'i'),
   /\b(?:punch|key|tap|type|press|enter|dial)(?: in)? \d{3,}\b.*\b(?:get in|open|unlock)/i,

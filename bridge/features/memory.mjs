@@ -2,6 +2,7 @@
 // before, shown whole on the display, with a tap on it. Everything else is deleted on the computer.
 import crypto from 'node:crypto';
 import { isChinese } from '../lib.mjs';
+import { pagesOf } from '../glasses/kept.js';
 import { read, setOn, remove, removeAll, FILE, MOST } from '../memory/store.mjs';
 import { order } from '../memory/words.mjs';
 import { modelHere } from '../memory/index.mjs';
@@ -16,20 +17,23 @@ const SAY = {
   count: ['I remember {n} sentences you said. Open My things on the computer to see them.', '我记得你说过的 {n} 句话。请在电脑上打开“我的内容”查看。'],
   late: ['Nothing was deleted: that was too long ago. Say it once more.', '什么都没有删除：时间太久了，请再说一遍。'],
 };
-const WHOLE = 150;                                       // what one screen of the glasses shows whole (a Chinese letter counts twice)
-const wide = (s) => [...s].reduce((n, c) => n + (c.codePointAt(0) > 0x2e7f ? 2 : 1), 0);
+// Only what one page of the card shows whole, cut nowhere, is offered for a tap (glasses/kept.js lays it out the same way).
+const whole = (s) => { const pages = pagesOf(s, 4); return pages.length === 1 && pages[0].join('').replace(/\s/g, '') === s.replace(/\s/g, ''); };
 
 const WAITS_MS = 10 * 60000;
 const offers = new Map();                                // id -> { line, until }: what a tap may delete
+const done = new Set();                                  // taps already carried out: sent again, they are still "yes"
 const gone = new Set();                                  // called after something was deleted (server.mjs: nothing keeps a copy)
 export const onDeleted = (fn) => gone.add(fn);
 const told = () => { offers.clear(); for (const fn of gone) fn(); };
 
 /** The tap on "Forget this?" (features/kept.mjs sends it here). */
 export function forgetOffered(folder, id) {
+  if (done.has(String(id))) return { ok: true };
   const o = offers.get(String(id));
   if (!o || o.until < Date.now()) return { ok: false, en: SAY.late[0], zh: SAY.late[1] };
   remove(folder, o.line);
+  done.add(String(id));
   told();
   return { ok: true };
 }
@@ -53,7 +57,7 @@ export default {
     if (asked.do === 'delete' || ctx.saidBefore === undefined) return { reply: await say('computer') };      // a wider order, or not from the glasses
     const line = read(ctx.folder).lines.find((l) => l.id === ctx.saidBefore);
     if (!line) return { reply: await say('notKept') };
-    if (ctx.cfg.workIq || !mayUse(ctx.folder)('own:memory') || wide(line.said) > WHOLE) return { reply: await say('computer') };
+    if (ctx.cfg.workIq || !mayUse(ctx.folder)('own:memory') || !whole(line.said)) return { reply: await say('computer') };
     const id = `mem:${crypto.randomBytes(6).toString('hex')}`;
     offers.clear();
     offers.set(id, { line: line.id, until: Date.now() + WAITS_MS });

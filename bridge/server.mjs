@@ -275,7 +275,16 @@ function markWiped() {
   try { fs.mkdirSync(paths.kept, { recursive: true }); fs.writeFileSync(wipedFile, wiped, { mode: 0o600 }); } catch { /* as said */ }
 }
 function forgetAll(why) { if (why === 'everything') markWiped(); forgetAt = 0; dueThen = 0; heldUntil = 0; history = []; lastAsked = null; workIqError = ''; forgotten++; forgetting.stop(); if (why === 'settings') since = crypto.randomUUID(); forgetFeatures(why); maker.forget(why); helper.forget(why); }   // chat: helper
-onDeleted(() => forgetAll('new'));     // something was deleted from the memory: a new conversation, so that nothing keeps a copy
+// Requests under way that carry remembered words: a deletion stops them, so that no retry sends the words again.
+const telling = new Set();
+function untilDeleted(cancel, recalled) {
+  if (!recalled) return { cancel, end() {} };
+  const c = new AbortController();
+  telling.add(c);
+  return { cancel: cancel ? AbortSignal.any([cancel, c.signal]) : c.signal, end: () => telling.delete(c) };
+}
+// something was deleted from the memory: a new conversation, so that nothing keeps a copy
+onDeleted(() => { for (const c of telling) c.abort(); telling.clear(); forgetAll('new'); });
 
 // Work IQ through Microsoft's own program (WORK_IQ_VIA=program): started when first needed,
 // kept running between questions, and stopped when it is no longer wanted.
@@ -337,6 +346,7 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
   talk.push(mine);
   let sofar = '';                                                         // the answer as far as it has come
   const until = untilWorkIqChanges(workIq, cancel);
+  let recalled = false, stops = null;     // does this request carry remembered words, or an earlier answer that had them?
   while (talk.length > 10 || talk[0].role !== 'user') talk.shift();       // keep it short; always start with a question
   try {
     const asBefore = forModel(talk);
@@ -344,11 +354,13 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
     // what the person said before and fits: to a model on this computer only, never with Work IQ (memory/index.mjs)
     const earlier = recall ? memory.recall(paths.kept, { provider, llmUrl: cfg.llmUrl, workIq }, text, recall.not) : '';
     if (earlier) mine.recalled = true;
+    recalled = talk.some((m) => m.recalled);
+    stops = untilDeleted(until.cancel, recalled);
     const asked = note || earlier ? [...asBefore.slice(0, -1), { role: 'user', content: text + note + earlier }] : asBefore;
     await loadScripts();                                                  // the answer is written in the chosen characters, also while it streams
     const progress = onProgress && ((p) => { sofar = p.answer && !opening(p.answer) ? scriptNow(straight(p.answer), chinese) : ''; onProgress({ ...p, answer: sofar }); });
     // a look-up in Work IQ is left to the model's own way of working; a plain question skips the thinking unless it is wanted
-    const { message, model, tools, canThinkLess, refused, left = 0 } = await provider.ask({ system, history: asked, onProgress: progress, cancel: until.cancel, needs: 1, ...(workIq ? { workIq, lookUp: lookUpFor(workIq) } : { think }) });
+    const { message, model, tools, canThinkLess, refused, left = 0 } = await provider.ask({ system, history: asked, onProgress: progress, cancel: stops.cancel, needs: 1, ...(workIq ? { workIq, lookUp: lookUpFor(workIq) } : { think }) });
     until.check();
     // the oldest turns that the model had no room for are forgotten: with them, the next question would not fit either
     talk.splice(0, left);
@@ -361,27 +373,28 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
     // no answer came, only a note for the wearer (also when the service declined): keep neither it nor
     // the question, so the model does not see the note as its own words and copy it next time
     if (refused || noAnswer(message)) talk.splice(talk.indexOf(mine), 1);
-    else { talk.push({ role: 'assistant', content: reply, turn, workIq: Boolean(tools?.used?.length), ...(earlier ? { recalled: true } : {}) }); aside = false; }
+    else { talk.push({ role: 'assistant', content: reply, turn, workIq: Boolean(tools?.used?.length), ...(recalled ? { recalled } : {}) }); aside = false; }
     if (workIq) workIqError = '';
     // while Work IQ is on, every answer says whether it was looked up or is the model's own words
-    return { reply: scriptNow(withSource(reply, tools, Boolean(workIq)), chinese), model, usedWorkIq: Boolean(tools?.used?.length) };
+    return { reply: scriptNow(withSource(reply, tools, Boolean(workIq)), chinese), model, usedWorkIq: Boolean(tools?.used?.length), recalled };
   } catch (thrown) {
     const e = until.end(thrown);
     // Stopped with a tap (or the phone went away) while the answer was being written: what the
     // wearer has read stays part of the conversation, so that "why?" is understood. A question
     // that got no answer is not kept.
     const cut = !cancel?.aborted && sofar && (e.tooLong || e.slow);       // no room or no time left in the middle of its answer
-    if ((cancel?.aborted || cut) && sofar) { talk.push({ role: 'assistant', content: `${sofar}...`, turn, workIq: Boolean(workIq) }); aside = false; }
+    if ((cancel?.aborted || cut) && sofar) { talk.push({ role: 'assistant', content: `${sofar}...`, turn, workIq: Boolean(workIq), ...(recalled ? { recalled } : {}) }); aside = false; }
     else if (talk.includes(mine)) talk.splice(talk.indexOf(mine), 1);
     // The wearer goes on reading it, marked as unfinished. With Work IQ on, nobody can say whether it was looked up: then the error is shown.
     if (e.tooLong && cut) talk.splice(0, talk.indexOf(mine));             // the next answer needs that room
-    if (cut && !workIq) return { reply: `${sofar}...`, model: 'an answer that was cut off', usedWorkIq: false };
+    if (cut && !workIq) return { reply: `${sofar}...`, model: 'an answer that was cut off', usedWorkIq: false, recalled };
     // Not after Reset, the Work IQ switch or another model: what they forgot stays forgotten.
     // A question under way when Work IQ was switched off ends here too, with a plain sentence
     // for the wearer from mcp.mjs and no answer from Work IQ, and leaves no note on Home.
     if (workIq && !cancel?.aborted && era === forgotten) workIqError = e.message;
     throw e;
   } finally {
+    stops?.end();
     usedNow();                                                // the idle time counts from the end of the answer
     endAnswer(forgetAfterMs);
   }
@@ -413,7 +426,7 @@ function changeAnswer(how, turn, { onProgress = null, cancel = null, encrypted =
     const { system: rules, want } = askAgain(how, { question, answer: old.content });
     const more = how === 'more';
     let sofar = '';
-    const until = untilWorkIqChanges(workIq, cancel);
+    const until = untilWorkIqChanges(workIq, cancel), stops = untilDeleted(until.cancel, talk.some((m) => m.recalled));
     try {
       await loadScripts();
       const said = (words, partial) => { const s = scriptNow(straight(words), chinese); return more ? onlyNew(old.content, s, partial) : s; };
@@ -423,7 +436,7 @@ function changeAnswer(how, turn, { onProgress = null, cancel = null, encrypted =
         system: again?.rules ?? (more ? system : rules),
         history: [...before, { role: 'user', content: want + extra }],
         needs: more ? 3 : 1,                                              // for more: the question, its answer and what is wanted
-        onProgress: progress, cancel: again ? AbortSignal.any([until.cancel, again.gone].filter(Boolean)) : until.cancel, ...(more && workIq ? { workIq, lookUp: lookUpFor(workIq) } : { think: more && think }),
+        onProgress: progress, cancel: again ? AbortSignal.any([stops.cancel, again.gone].filter(Boolean)) : stops.cancel, ...(more && workIq ? { workIq, lookUp: lookUpFor(workIq) } : { think: more && think }),
       });
       const declined = () => new Error(`${decliner(provider)} declined to do that. The answer stays as it was.`);
       let { message, model, tools, refused, left = 0 } = await send();
@@ -441,6 +454,7 @@ function changeAnswer(how, turn, { onProgress = null, cancel = null, encrypted =
       if (nothingNew(how, old.content, reply) || !rightLanguage(how, reply)) return { nothing: true, reply: scriptNow(nothingText(how, question), chinese), model, question };
       // company information stays marked as that, however often it is put in other words
       const looked = Boolean(tools?.used?.length) || Boolean(old.workIq);
+      if (talk.some((m) => m.recalled)) old.recalled = true;
       if (more && !again) talk.splice(0, left);                             // what the model had no room for, as in answer()
       old.content = more ? `${old.content}\n\n${reply}` : reply;
       old.workIq = looked;
@@ -456,6 +470,7 @@ function changeAnswer(how, turn, { onProgress = null, cancel = null, encrypted =
       if (cut && !workIq) return { reply: `${sofar}...${seen ? `\n${seen.note}` : ''}`, model: 'an answer that was cut off', question };
       throw e;
     } finally {
+      stops.end();
       usedNow();
       endAnswer(forgetAfterMs);
     }
@@ -2093,10 +2108,12 @@ async function api(req, res, route, query) {
     }
     live?.write({ heard: text, ...about(text), ...open() });
     // the person's own sentence goes into the memory, when it was on and Work IQ off both when it came and now. No answer does.
-    const kept = wasOn && !askedWithWorkIq ? memory.keep(paths.kept, cfg, text, log) : null;
+    // Nor an example that was pressed (x-canned), nor a sentence put right out of two.
+    const kept = wasOn && !askedWithWorkIq && !corrected && req.headers['x-canned'] !== '1' ? memory.keep(paths.kept, cfg, text, log) : null;
     // An app for the glasses is made by features/builder.mjs. One for the computer (a game that moves, for example) is a page here.
     const answers = !desk && maker.answering() && answerKind(text) !== 'other', wish = answers || desk ? null : wishFor(text), want = desk || answers || wish?.where === 'glasses' ? '' : wish?.wish ?? appRequest(text);
     if (want) {                                                           // "create a ping pong game": build it, don't chat about it
+      noteOrder(null); FEATURES.find((f) => f.name === 'kept')?.passed();     // a note shown before is not what "forget that" means now
       let reply;
       aside = true;
       try {
@@ -2161,7 +2178,7 @@ async function api(req, res, route, query) {
     }
     aside = true;                                                         // until its answer is in the conversation (answer)
     noteOrder(null, ctx);
-    const { reply, model, usedWorkIq, refused: refusedLater } = await chat(text, { onProgress: progress, cancel: gone.signal, encrypted, cameIn, zone: ctx.zone, turn, cameWith, recall: { not: kept } }).catch((e) => {
+    const { reply, model, usedWorkIq, refused: refusedLater, recalled: quotes } = await chat(text, { onProgress: progress, cancel: gone.signal, encrypted, cameIn, zone: ctx.zone, turn, cameWith, recall: { not: kept } }).catch((e) => {
       // asked while CanUEven is still starting LM Studio's server: say so, as the health answer
       // does, rather than ask for a button the computer's screen says not to press (a new error:
       // a model load that failed the same way can share this one, and keeps its own words)
