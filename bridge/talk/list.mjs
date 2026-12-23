@@ -146,7 +146,7 @@ function listed(said, now) {
   const lone = !has && !unseen && (!now.about || now.about.kind === 'timer') && loose.match(zh ? /^(?:删掉|删除|去掉)(.{1,20})$/u : /^(?:remove|delete|cross off) (.{1,40})$/);
   const wanted = lone && things(lone[1]);
   if (wanted && wanted.every((x) => thing(x) >= 0) && !wanted.includes('key')) {   // a key of a cloud service is removed elsewhere
-    return { reply: zh ? '还没有清单，什么都没有改。' : 'There is no list yet. Nothing was changed.' };
+    return { reply: zh ? '还没有清单，什么都没有改。' : 'There is no list yet. Nothing was changed.', none: true };
   }
   const show = { tool: { kind: 'list', do: 'show' }, reply: zh ? '（在眼镜上打开）' : '(Opens on the glasses.)' };
   if (about && LEFT.test(loose)) return show;
