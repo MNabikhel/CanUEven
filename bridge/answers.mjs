@@ -114,7 +114,7 @@ const MARKED = /(?:(?<!\d)[:：]|[:：](?!\d))\s*\S|["“「『][^"“”」』]
 /** Spoken words have no colon: a comma or a pause after the request, and at least four words that are
  *  not about how to do it ("make it shorter, please"), are the text just as well. */
 const REQUEST = /^(?:(?:please|can you|could you)\s+)*(?:summari[sz]e|translate|shorten|rewrite|rephrase|reword|proofread|polish|fix|correct|make (?:this|it|that)\b|(?:give me|tell me|what(?:'s|’s| is)) the gist\b)|^(?:这|這)段(?:话|話)?的?大意|^(?:请|請|帮我|幫我|麻烦|麻煩)*(?:把.{0,6}?)?(?:翻译|翻譯|翻成|译成|譯成|总结|總結|概括|改写|改寫|润色|潤色|缩短|縮短|精简|精簡|改短|改正)/iu;
-const ABOUT_IT = /^(?:and|but|also|make|keep|use|with|without|not|no|please|so|in|into|to|if|as|the last|your last|the one|what you|thank)\b|^(?:但|别|別|不要|不用|再|请(?!问)|請(?!問)|并|並|而且|用|更|然后|然後|谢|謝|麻烦|麻煩|你刚|你剛|刚才|剛才|上一)/iu;
+const ABOUT_IT = /^(?:and|but|also|make|keep|use|with|without|not|no|please|so|in|into|to (?:make|be|keep)|if|as|(?:the|your) last (?:answer|reply|response|one|thing)|the one|what you|thank)\b|^(?:但|别|別|不要|不用|再|请(?!问)|請(?!問)|并|並|而且|用|更|然后|然後|谢|謝|麻烦|麻煩|你刚|你剛|刚才|剛才|上一)/iu;
 function spokenWithText(text) {
   const m = /^(.{2,40}?)(?:[,，、;；.。—–]|…|\s-\s)+\s*(\S[\s\S]*)$/u.exec(text);
   if (!m || !REQUEST.test(m[1]) || ABOUT_IT.test(m[2])) return false;
