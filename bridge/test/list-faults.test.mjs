@@ -74,23 +74,20 @@ test('"undo" after an order that changed nothing, with nothing taken off before 
   assert.deepEqual(back, { reply: 'That cannot be taken back.' });
 });
 
-test('"add bread" with no list starts one, and "remove milk" says that there is none', async () => {
+test('"remove milk" with no list says that there is none; adding starts no list', async () => {
   for (const way of WAYS) {
-    for (const [words, items] of [['add bread', ['bread']], ['add some milk and eggs', ['milk', 'eggs']], ['添加面包', ['面包']], ['加牛奶', ['牛奶']], ['添加麵包', ['麵包']]]) {
-      assert.deepEqual((await say(words, { way }))?.tool, { kind: 'list', do: 'add', items }, `${way}: ${words}`);
-    }
     for (const [words, reply] of [['remove milk', 'There is no list yet. Nothing was changed.'], ['delete the eggs', 'There is no list yet. Nothing was changed.'], ['删掉牛奶', '还没有清单，什么都没有改。']]) {
       assert.deepEqual(await say(words, { way }), { reply }, `${way}: ${words}`);
     }
   }
-  for (const words of ['add kombucha flavour', 'add them up', 'add bread to the soup', 'remove the splinter', 'take the jacket off', 'remove the key', '加油', '加班', '添加好友']) assert.equal(await say(words), null, words);
+  for (const words of ['add salt', 'add water?', 'now add the eggs', 'can you add salt', 'add some milk and eggs', '加水', '加盐', '加一点盐', '添加面包', 'remove the splinter', 'remove the key']) assert.equal((await say(words))?.tool?.kind, undefined, words);
 });
 
 test('加一个任务给老板回邮件 puts the task on the to-do list', async () => {
   for (const way of WAYS) for (const [words, task] of [['加一个任务给老板回邮件', '给老板回邮件'], ['帮我添加一个待办：交房租', '交房租'], ['新增一项任务，订机票', '订机票']]) {
     assert.deepEqual((await say(words, { way }))?.tool?.items, [task], `${way}: ${words}`);
   }
-  for (const words of ['加一个任务栏', '加一个任务管理功能', '加一个任务的提醒', '加一个任务', '怎么加一个任务', '加一个任务吗', '加一个任务算了']) assert.equal((await say(words))?.tool?.kind, undefined, words);
+  for (const words of ['加一个任务栏', '加一个任务管理功能', '加一个任务的提醒', '加一个任务', '怎么加一个任务', '加一个任务吗', '加一个任务算了', '加个任务按钮', '加一个任务图标', '加个任务页面']) assert.equal((await say(words))?.tool?.kind, undefined, words);
 });
 
 test('"clear the shopping list" from home asks before it empties', async () => {
@@ -117,4 +114,37 @@ test('"clear the shopping list" from home asks before it empties', async () => {
   two.take({ kind: 'list', do: 'start', title: 'Packing list', items: ['passport'], lang: 'en' });
   two.take({ ...got.tool, lang: 'en' });
   assert.match(two.screen().join('\n'), /^Delete Shopping list\? 2 things\./);
+});
+
+test('"we are out of milk, call a plumber" writes no line of the rest', async () => {
+  for (const way of WAYS) for (const words of ['we are out of milk, call a plumber', 'we are out of milk, clear the list', 'we are out of milk, any suggestions?', 'we are out of milk, sadly']) {
+    assert.equal((await say(words, { way, lines: ['eggs'] }))?.tool?.add, undefined, `${way}: ${words}`);
+  }
+  for (const [words, add] of [['oh we are out of milk, thanks', ['milk']], ['we are out of milk, eggs and bread too', ['milk', 'bread']], ['we are out of milk, please', ['milk']]]) {
+    assert.deepEqual((await say(words, { lines: ['jam'] }))?.tool?.add?.includes(add[0]), true, words);
+  }
+});
+
+test('"we are out of milk, set a timer for 5 minutes" still sets the timer', async () => {
+  for (const way of WAYS) {
+    const got = await say('we are out of milk, set a timer for 5 minutes', { way, lines: ['eggs'] });
+    assert.match(JSON.stringify(got), /"seconds":300/, way);
+  }
+});
+
+test('加一个任务试试 writes no task', async () => {
+  for (const words of ['加一个任务试试', '加一个任务看看', '加个任务试一下']) assert.equal((await say(words))?.tool?.kind, undefined, words);
+});
+
+test('a sentence that begins with cancel or stop never starts a timer', async () => {
+  const timers = [{ label: 'pasta', seconds: 600 }];
+  for (const way of WAYS) {
+    for (const words of ['cancel timer 930', 'stop the timer for 9', 'turn off timer 10 minutes', 'please delete timer 9:30', 'cancel alarm 930', 'can you stop the 10 minutes', '取消计时器930', '把闹钟9点取消', '可以关掉定时930']) {
+      const got = await say(words, { way, more: { timers: [] } });
+      assert.ok(got?.reply && got.tool?.do !== 'start', `${way}: ${words}: ${JSON.stringify(got)}`);
+    }
+    assert.deepEqual((await say('cancel timer 10 minutes', { way, more: { timers } }))?.tool, { kind: 'timer', do: 'stop', length: 600 });
+    assert.deepEqual((await say('cancel timer pasta', { way, more: { timers } }))?.tool, { kind: 'timer', do: 'stop', name: 'pasta' });
+    assert.equal((await say('cancel timer 930', { way, more: { timers } }))?.reply, 'Nothing is set for 9:30.');
+  }
 });

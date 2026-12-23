@@ -2,6 +2,8 @@
 // (and a third, for a question that looks everywhere, before the notes.)
 // The first is asked early, and only takes a sentence with several orders in it when it surely understands each one.
 // The second is asked last, before the model: for what no feature for one order wanted.
+import { STOPPED_OFF } from '../builder/maker.mjs';
+import { together } from '../builder/together.mjs';
 import crypto from 'node:crypto';
 import { isChinese } from '../lib.mjs';
 import takeback from './takeback.mjs';
@@ -50,7 +52,14 @@ export const several = {
     'GET assistant-may': (ctx) => list(ctx),
     'POST assistant-may': (ctx, { body }) => {
       if (typeof body?.appsSeen === 'boolean') setSight(ctx.folder, ctx.cfg, body.appsSeen, body.company);
-      else setUse(ctx.folder, String(body?.id ?? ''), body?.on === true);
+      else {
+        const id = String(body?.id ?? '');
+        setUse(ctx.folder, id, body?.on === true);
+        // off means off: a change of that app under way stops too, and with all own apps off every build
+        if (body?.on !== true) ctx.maker?.halt?.((job) => id === 'own:apps' || [`app:${job.id}`, `app:${job.base}`].includes(id), () => STOPPED_OFF);
+        // switched off, the app being shaped is not the subject any more, also if it is switched on again at once
+        if (body?.on !== true && (together.of(id.replace(/^app:/, '')) || id === 'own:apps')) together.end();
+      }
       return list(ctx);
     },
   },

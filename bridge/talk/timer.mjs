@@ -87,7 +87,11 @@ function calledOff(said, timers) {
   if (!got || NO_ONE.test(got[1])) return null;
   const plain = (t) => loosen(t).s.replace(/^(?:the|my) /, ''), has = rx(`(?:^| )${got[1].replace(/[^\w' -]/g, '')}(?:'s)?(?: |$)`);
   const found = timers.filter((t) => t.label && (got[2] ? has.test(plain(t.label)) : plain(t.label) === got[1]));
-  return found.length === 1 ? { sure: true, tool: { kind: 'timer', do: 'stop', name: found[0].label }, reply: `${found[0].label}: stopped.` } : null;
+  if (found.length !== 1) return null;
+  // found by a part of its name: stopped only when the name begins so, and it is the one timer or two words were said
+  const [one] = found, its = plain(one.label), some = (s) => s.replace(/(?<=..)s$/, '');
+  if (got[2] && !/^\d+$/.test(got[1]) && some(its) !== some(got[1]) && !((timers.length === 1 || got[1].includes(' ')) && its.startsWith(`${got[1]} `))) return { sure: true, tool: { kind: 'timer', do: 'stop', name: got[1] }, reply: 'Which one should stop? Look at the glasses.' };
+  return { sure: true, tool: { kind: 'timer', do: 'stop', name: one.label }, reply: `${one.label}: stopped.` };
 }
 /** Only the whole sentence, and only with the name of a timer that runs: otherwise "how long left on the lease" is a question. */
 function byName(said, timers) {
@@ -319,7 +323,8 @@ const PAUSE_AFTER_ALL = /\b(?:stop|cancel)\b[^,.]*[,.] ?(?:no,? wait|no|wait|act
 /** Traditional characters that the rules above need and said.mjs does not turn into Simplified ones. */
 const HAN = new Map([...'銷錯應該換對過減長時間總結醒響關閉謝煩飯燒雞餅湯調變縮'].map((c, i) => [c, [...'销错应该换对过减长时间总结醒响关闭谢烦饭烧鸡饼汤调变缩'][i]]));
 // "别停计时器" keeps it running
-const ZH_KEEP = /(?:别|不要|不用|不能|不准|不许|甭)[^，,。；;！!了]{0,6}?(?:停|取消|关|删|清)/u;
+// ... and "我没有取消" says that it was not done, which is no order to do it
+const ZH_KEEP = /(?:(?:别|不要|不用|不能|不准|不许|甭)[^，,。；;！!了]{0,6}?|(?:[没沒]有?|未)(?:要|想|叫你|让你)?(?:把[^，,。；;！!了]{0,8}?)?)(?:停|取消|关|删|清)/u;
 // two orders about timers in one breath: one of them would be lost, so it goes on whole
 const TWO_HERE = /\b(?:and|then|plus)\b[^.?!]*\b(?:(?:a|an|another|new) (?:[\w-]+ ){0,2}(?:timer|countdown|alarm)\b|another one\b)|\b(?:stop|cancel|clear|kill|delete|remove)\b.*\b(?:and|then)\b.*(?:\b(?:start|set|make)\b.*\b(?:timer|countdown|alarm|one|minutes?|seconds?|hours?)\b|\b(?:another|new) one\b)|(?:取消|停掉?|关掉|删掉?).*(?:重新计时|(?:再|另)(?:计时|定|设|开))/u;
 
@@ -383,13 +388,13 @@ export function means(heard, now) {
   const told = heard.raw.trim(), stoppedNow = now.about?.last?.did === 'stop' || now.about?.last?.did === 'off';
   // one is ringing, or rang as holding to talk took it off the display
   if (now.about?.last?.kind === 'timer' && now.about.last.did === 'rang') {
-    const snooze = told.match(/^(?:(?:ok|okay|please)[, ]+)?snooze(?: (?:it|that|the (?:timer|alarm)))?(?: (?:for )?(\d{1,2}|[a-z]+) (?:more )?minutes?)?(?: please)?[.!]*$/i);
+    const snooze = told.match(/^(?:(?:ok|okay|please)[, ]+)?snooze(?: (?:(?:the|that) (?:timer|alarm|reminder)|it|that))?(?: (?:for )?(?:another )?(\d{1,2}|[a-z]+) (?:more )?minutes?)?(?: please)?[.!]*$/i);
     const n = !snooze ? 0 : !snooze[1] ? 5 : /^\d+$/.test(snooze[1]) ? Number(snooze[1]) : number(snooze[1].toLowerCase());
-    if (n > 0) return { sure: true, whole: true, tool: { kind: 'timer', do: 'add', seconds: n * 60, it: true }, reply: `${n} ${n === 1 ? 'minute' : 'minutes'} more.` };
+    if (n > 0) return { sure: true, whole: true, tool: { kind: 'timer', do: 'add', seconds: n * 60, it: true, snooze: true }, reply: `${n} ${n === 1 ? 'minute' : 'minutes'} more.` };
     if (/^(?:please )?(?:stop|turn off|silence) (?:the |that )?(?:beeping|beep|ringing|noise)(?: please)?[.!]*$/i.test(told)) return { sure: true, whole: true, tool: { kind: 'timer', do: 'stop' }, reply: '(Opens on the glasses.)' };
   }
   // "不用了，谢谢你" turns down an offer, not the timer that runs
-  if (/^(?:不用了|不要了)[，,\s]*(?:谢谢|謝謝)(?:你|您)?(?:啦)?[。！!.\s]*$/u.test(told) && now.about?.last?.did !== 'rang' && (!now.about?.kind || now.about.kind === 'timer') && (now.about?.timers ?? now.timers ?? []).length) return { sure: true, leave: true, reply: '好的。' };
+  if (/^(?:(?:不用了|不要了)[，,\s]*(?:谢谢|謝謝|多谢|多謝)(?:你|您)?(?:啦|啊|了|哈)?|(?:谢谢|謝謝|多谢|多謝)(?:你|您)?(?:啊)?[，,\s]*(?:不用了|不要了))[。！!.\s]*$/u.test(told) && now.about?.last?.did !== 'rang' && (!now.about?.kind || now.about.kind === 'timer') && (now.about?.timers ?? now.timers ?? []).length) return { sure: true, leave: true, reply: '好的。' };
   // "no, keep them" right after a cancel is that cancel taken back
   if (stoppedNow && !now.last?.answered && /^(?:(?:no|oh|wait|actually)[, ]+)*(?:keep (?:it|them|that)|don'?t cancel(?: (?:it|them|that))?)[.!]*$/i.test(told)) return { sure: true, say: 'undo' };
   // "make that two instead" may mean the second one: a bare number that would cut a timer to under a third is not done

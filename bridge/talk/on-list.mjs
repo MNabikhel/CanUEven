@@ -19,6 +19,10 @@ export const ZH_ASKS = /为什么|怎么|是什么|什么是|什么意思|多少
 export const FIX = /^(?:(?:oh |ah )?(?:(?:no|sorry|wait|hang on|hold on|i mean|i meant|rather|correction|actually)(?: |$))+|不|不是|不对|错了|说错了|等等|等一下|哦不|啊不|呃不是|应该是)$/;
 
 const words = (s) => s.split(/\s+/).length;
+// "…, add bread": beside "we are out of milk", an order for more of what everybody buys
+const ADD_TOO = /^(?:(?:oh|so|and|also|then),? )*(?:(?:can|could) you |please )?(?:add|put|get|buy|grab|pick up)(?: some| more| a| an)? (.+?)(?: (?:(?:to|on|onto) (?:the|my|our) (?:shopping )?list|on there|too|as well|please))*$/i;
+const OUT_OF = /^(?:(?:oh|so|and|also),? )?(?:we|i)(?:'re|'m| are| am) (?:\w+ ){0,2}?(?:out of|outta|low on) /i;
+const COURTESY = /^(?:oh|so|too|also|as well|please|thanks|thank you)$/i;
 export const clean = (x) => String(x).trim()
   .replace(/^(?:(?:and|also|plus|then|the|an?(?! (?:dozen|pair|box|bag|bottle|pack|can|jar)\b)|some|any|maybe|like|just|another|more|a bit of|a few|a couple of|some of|that|those|my|our|of|loads of|a lot of|with|(?:i|we)(?:'ll)? (?:also )?need|need)(?:\s+|$)|(?:刚才加的|刚刚加的|还有|也有|有(?!机)|以及|另外|然后|再[割切称打拿弄来买加要]|(?:我们?|还|再|也)*(?:需要|得买|要买|要|买|加|来)|那[个些]?|家里|还(?=[要得需]))\s*)+/u, '')
   .replace(/^(?:一?[个些]|一?点儿?(?!心))(?=[\u3400-\u9fffa-z])/u, '').replace(/[\s,]*(?:\b(?:too|also|as well|please|instead|there|on there|on it|to it|to that|already|again|lah|lor|ah)|也|吧|啊|哈|都|好了|就好|了)$/u, '').trim();
@@ -150,6 +154,8 @@ export function changes(raw, lines, at = 0, lastly = null) {
     froms = how === 'from';
     return put(does, list);
   };
+  // "we are out of milk, call a plumber": what is said beside it is no line, so the whole is the model's
+  if (!zh && clauses.some((c) => OUT_OF.test(c)) && !clauses.every((c) => OUT_OF.test(c) || COURTESY.test(c) || things(c.match(ADD_TOO)?.[1] ?? c)?.every((t) => thing(t) >= 0))) return null;
   for (const c of clauses) {
     if (zh ? ZH_ASKS.test(c) : ASKS.test(c) && !SMALL_TALK.test(c)) return null;
     if (FIX.test(c)) { fix = did; continue; }

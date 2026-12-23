@@ -293,6 +293,17 @@ test('the computer\'s chat speaks only of what it knows: a sentence for the glas
   assert.equal((await chat('cancel the rice timer')).text, 'It is on the drawn glasses on this page.', 'never "(Opens on the glasses.)": the page says when it has none');
 });
 
+test('typed on the computer, a reminder the page holds is stopped by its time', async () => {
+  setClock(NOW);
+  const alarms = [{ label: '', clock: 17 * 60 }], origin = { Origin: `http://localhost:${port}` };
+  const chat = async (at) => (await request('POST', 'chat/say', { text: 'cancel my 5 pm alarm', language: 'en', zone: 'UTC', at: { screen: 'home', ...at } }, false, origin)).json.line;
+  const typed = async (tools) => (await request('POST', 'ask-text?zone=UTC', { text: 'cancel my 5 pm alarm' }, false, { 'X-Tools': Buffer.from(JSON.stringify(tools)).toString('base64') })).json;
+  assert.equal((await chat({})).text, 'Nothing is set for 5:00 PM.');
+  const line = await chat({ around: { alarms } });
+  assert.deepEqual([line.tool?.do, line.tool?.clock], ['stop', [17 * 60]], JSON.stringify(line));
+  assert.deepEqual((await typed({ about: null, alarms })).tool?.clock, [17 * 60]);
+});
+
 // Last: it spoils the file of what is kept and puts it back.
 test('a damaged file of what is kept does not switch reminders off', async () => {
   const notes = path.join(dataDir, 'kept', 'remembered.json'), good = fs.readFileSync(notes, 'utf8'), bad = good.slice(0, good.lastIndexOf('}'));

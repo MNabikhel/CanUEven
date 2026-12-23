@@ -163,7 +163,8 @@ without a model, cost nothing, and nothing of your wish leaves the computer:
 | Days until | "Make me an app that counts down to June 14, our wedding" | It shows the days that are left. |
 | A choice by chance | "Make me an app that picks one: pizza, sushi or tacos" | A tap picks one. |
 
-Change what is in them the same way, at once: "goal 50", "add water", "call it Morning". Any other wish or change goes to
+Change what is in them the same way, at once: "make the goal 50", "also add water", "one more round",
+"call it Morning". Any other wish or change goes to
 the AI. That holds too for a wish with something extra, such as a graph by month, or with a word it does not know, such as an
 unusual thing to count: better a slower app than the wrong one.
 
@@ -191,6 +192,35 @@ fails. That cannot tell whether the app is pleasant or its facts are right. Chec
 weather, scores or prices, and it draws about once a second. A wish that needs them is refused at once, and the
 glasses say why, unless you connected something that might know. If the model is too small for an app, they say so too. Fast games
 are built as [pages on the computer](#pages-on-the-computer).
+
+## Build it with me
+
+Make an app and go on shaping it, all by talking to the glasses. Say **"Let's make an app together"**
+(我们一起做个应用吧), then say what it should do.
+
+| Say | What happens |
+| --- | --- |
+| "Count my push-ups, goal twenty." | The app is there at once. |
+| "Goal thirty." | It is changed at once. What it has counted stays. |
+| "Can you show how many days in a row?" | A card asks **For your app Push-Ups?** Tap or say yes to make the change. Double tap to get an ordinary answer. |
+| "What else could it do?" | The same card, and then a short answer in words. The app stays as it is. |
+| "Undo that", "Redo that" | Takes the last change back, or puts it on again. |
+| "That's it" (好了) | Keeps the app. Say "open Push-Ups" any time. |
+
+The app stays the subject while you are at it: a question about something else is answered as usual, and you
+can go on afterwards. When the glasses are not sure that you meant the app, they ask with a card first.
+
+Sometimes one idea appears, such as **Idea: cheer at the goal**. Swipe down to try it. Ignore it and it goes;
+after two ignored ones there are no more.
+
+**With a model on your computer** nothing you say leaves it. **With a cloud service** (Claude or ChatGPT)
+building your apps, the first card names the company and shows your words, and nothing is sent before your tap
+or your yes. That one yes then covers what you say about this app until you say "that's it", or after ten quiet
+minutes. What goes: the change you ask for, the app's code, and the last things you said about this app. Your
+other questions, your lists, notes and what the app has saved do not go. Words that sound private are asked about
+again. See [security.md](security.md).
+
+A model on your computer can take some minutes for a change. The glasses show how long it has been.
 
 ## Which AI should build it?
 

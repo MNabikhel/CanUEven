@@ -13,12 +13,12 @@ export const PLACES = {
   ...on('', 'page.language'),
   // one for each control the map names (chat/map.mjs)
   ...on('', 'menu.open privacy'),
-  ...on('home', 'go.home home.lm-get home.key home.key-ok home.key-use home.use-cloud home.start-lm home.get-model home.get-smaller home.open-settings home.cannot home.cannot-settings home.way home.build home.running'),
+  ...on('home', 'go.home home.lm-get home.key home.key-use home.use-cloud home.start-lm home.get-model home.get-smaller home.open-settings home.cannot home.cannot-settings home.way home.build home.running'),
   ...on('try', 'go.try try.ask try.touch try.more try.home'),
   ...on('apps', 'go.apps apps.player-close apps.change apps.undo apps.fix apps.ideas apps.build-start apps.build-get apps.build-cloud apps.build-choose apps.for-computer apps.show-all apps.bring-back apps.computer-games apps.back'),
   ...on('things', 'go.things'),
   ...on('connectors', 'go.connectors connect.calendar connect.seen connect.other connect.program'),
-  ...on('settings', 'go.settings answers.key-check answers.key-remove answers.cloud-model answers.cloud-ok answers.lm-start answers.lm-do answers.token answers.build-goes update.check update.get update.forget work.ok work.via work.server settings.save settings.undo'),
+  ...on('settings', 'go.settings answers.key-check answers.key-remove answers.cloud-model answers.lm-start answers.lm-do answers.token answers.build-goes update.check update.get update.forget work.ok work.via work.server settings.save settings.undo'),
   // a button on a screen: it is marked where it stands, on the screen that holds it
   'home.show-code': { screen: 'home' },
 };
@@ -30,7 +30,6 @@ PLACES['home.connect-help'] = { screen: 'home', reveal: 'works-code' };   // ins
 
 PLACES['apps.builder'] = { screen: 'apps', reveal: 'build-choose' };   // the builder's form opens with its button
 PLACES['apps.builder-key'] = { screen: 'apps', reveal: 'build-choose' };   // the builder's form opens with its button
-PLACES['apps.builder-ok'] = { screen: 'apps', reveal: 'build-choose' };   // the builder's form opens with its button
 PLACES['apps.builder-model'] = { screen: 'apps', reveal: 'build-choose' };   // the builder's form opens with its button
 PLACES['apps.builder-other'] = { screen: 'apps', reveal: 'build-choose' };   // the builder's form opens with its button
 PLACES['things.notes-on'] = { screen: 'things', open: ['things-kept'] };

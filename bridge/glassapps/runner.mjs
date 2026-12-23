@@ -841,6 +841,7 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
       return null;
     },
     /** Of one app, or all of them. */
+    reminderCount: () => reminders.length,
     forgetReminders(app) { for (const x of [...leaving]) if (app === undefined || x.app === app) gone(x); if (app === undefined) homes.clear(); else homes.delete(app); reminders = app === undefined ? [] : reminders.filter((r) => r.app !== app); },
     /** What went wrong last in an app: { message, line, what, at }, or null. For whoever builds it. */
     fault: (app) => faults.get(app) ?? null,
@@ -848,6 +849,7 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
     hidden,
     openNow: () => [...sessions.values()].map((s) => ({ session: s.id, app: s.app })),
     flush,
+    keptAll: (id) => structuredClone(Object.fromEntries(dataOf(id).map)),
     kept: (id, key) => dataOf(id).map.get(key),                                 // as it is now, saved or not yet
     end() { clearInterval(sweeper); for (const id of [...sessions.keys()]) close(id); for (const s of [...leaving]) gone(s); flush(); },
   };
