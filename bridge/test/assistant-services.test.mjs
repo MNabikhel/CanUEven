@@ -140,10 +140,10 @@ test('notes and papers are read only by a model on this very computer', async ()
   for (const cfg of [CLOUD, OTHER]) { asked.length = 0; const r = await say('Find everything about the Berlin offer', { cfg }); assert.match(sentOut(), /900 euros/); assert.doesNotMatch(sentOut(), /Friday|lease/i); assert.match(r.reply, /ends on Friday/); assert.match(r.reply, /lease of the flat/); }
   asked.length = 0; await say('Find everything about the Berlin offer'); assert.match(sentOut(), /Friday/); assert.match(sentOut(), /lease of the flat/);
 });
-test('with Work IQ on no service takes part, and the model\'s words carry the mark', async () => {
+test('with Work IQ on no service takes part, and a question looked for everywhere is left to Work IQ', async () => {
   const cfg = { ...NEAR, workIq: { via: 'program' } }, mark = '(not from Work IQ)'; notes('The Berlin offer ends on Friday');
-  const r = await say('Find everything about the Berlin offer', { cfg, mark }); assert.deepEqual(calls(), []); assert.match(r.reply, /\(not from Work IQ\)/); assert.doesNotMatch(sentOut(), /900 euros/);
-  assert.ok(asked.every((q) => !('workIq' in q) && !('lookUp' in q)), 'and that question has no look-up');
+  const r = await say('Find everything about the Berlin offer', { cfg, mark }); assert.notEqual(r?.by, 'assistant'); assert.deepEqual(calls(), []); assert.doesNotMatch(sentOut(), /900 euros|Friday/);
+  assert.equal(asked.length, 0, 'and the model is not asked for the assistant');
   assert.equal(await say('What is on my calendar tomorrow, and find the Berlin offer in Notion and in Todoist', { cfg, mark }).then((x) => x?.by === 'assistant'), false);
 });
 test('over plain Wi-Fi: nothing of services, of apps that looked, or of notes kept from it; the rest answers', async () => {
