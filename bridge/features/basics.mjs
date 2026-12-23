@@ -311,7 +311,7 @@ export default {
       const { reply, raw, check } = await write({ system: LIST_RULES + (asked.picture ? LIST_SEEN : ''), want: ctx.text, enough: (t) => enough('list', t) });
       if (reply) return { reply };
       if (declines(raw)) return { reply: ctx.zh ? await ctx.script('模型不愿意写这个清单。请换个说法。') : 'The model declined to make that list. Say it in other words.' };
-      const items = readList(raw, Infinity), more = items.length > MOST_WRITTEN || enough('list', raw);
+      const items = readList(raw, Infinity), more = items.length >= MOST_WRITTEN;                   // there, the model is stopped: more may have been coming
       if (items.length) return made({ kind: 'list', do: 'start', title: title(asked.topic), items: items.slice(0, MOST_WRITTEN), ...(more ? { cut: true } : {}) }, check);
       return { reply: ctx.zh ? '模型没有写出清单，请换个说法。' : 'The model did not come up with a list. Say it another way.' };
     }
