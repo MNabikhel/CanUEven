@@ -343,3 +343,21 @@ test('"move it to five" after several reminders in one sentence asks which one',
   assert.equal(got.say ?? got.tool, undefined);
   assert.match(got.reply, /^Which one\? Nothing was changed\. You set: call Sam, lock up\./);
 });
+
+test('a sentence only partly about what is on the display does nothing to it', () => {
+  const on = (about) => ({ about, has: about ? [about.kind] : [], apps: [] });
+  const timer = on({ kind: 'timer', timers: [{ seconds: 600 }] }), list = on({ kind: 'list', items: [{ text: 'milk' }, { text: 'eggs' }] }), none = on(null);
+  const is = (there, said) => for_(said, (t) => assert.equal(meaning(t, there), null, t));
+  const for_ = (all, check) => all.forEach(check);
+  is(timer, ['好了，给我讲个笑话', '完了，我钱包丢了', '好了', '完了', 'I\'m good, thanks', 'that\'s fine', 'Never mind, tell me about Mars', 'Done, that was easy']);
+  for (const t of ['好了，停吧', 'okay, stop it', 'stop the timer, the pasta is ready', 'never mind, I\'ll watch it']) assert.ok(meaning(t, timer), t);
+  is(list, ['加油', '加班好累', '加薪了', '忘了带钥匙了', 'Remove the lid first, then what?', 'Add me on LinkedIn, how do I say that in French?']);
+  assert.deepEqual(meaning('加牛奶', list)?.tool?.add, ['牛奶']);
+  is(none, ['Captions or no captions when learning a language?', 'Subtitles help my kids learn to read', 'Give me a minute to think', 'Give me a minute, to think', 'give me a minute']);
+});
+
+test('half a minute is a length, and "remind us" in a quotation is no reminder', async () => {
+  for (const t of ['定一个半分钟的计时器', '半分钟后提醒我关火']) assert.equal(timerRequest(t)?.seconds, 30, t);
+  const ctx = { zh: true, lang: 'zh', typed: true, about: null, cfg: {}, script: (t) => t, maker: { answering: () => '', current: () => ({ id: '', open: false }), names: () => [], look() {}, passed() {}, jobs: () => [] } };
+  assert.equal(await featureFor('提醒我们要珍惜时间的名言', { ...ctx, text: '提醒我们要珍惜时间的名言' }), null);
+});

@@ -11,10 +11,10 @@ export const ZH = /[\u3400-\u9fff]/u;
 export const ZH_LIST = '(?:(?:购物|采购|买菜|行李|打包|待办|任务|检查|准备)?(?:清单|单子|列表|(?<=[个份张])单(?![子位元词身人独]))|(?:(?:shopping|packing|check|to-?do) ?)?list)';
 const REF = /^(?:it|that|this|them|those|these|(?:that|this) one|它们?|这个|那个|这些|那些)?$/;
 // what is no thing to buy, bring or do: a clause with one of these is talk, or a question
-const NO_THING = /\b(?:i|you|he|she|we|they|it|is|are|was|were|be|am|do|does|did|can|could|would|should|will|have|has|had|what|why|how|when|where|who|which|if|because|than|to|into|in|at|this|that|there|here|no|not|never|yes|yeah|okay|ok|gave|got|said|say|think|about|sure|thanks?|please|sorry|wait|else|nothing|everything|anything|something|less|much|instead|really|joke|minutes?|hours?|seconds?|timer|calendar|meeting|apps?|list|steps?|tomorrow|today|next|back|again|stop|mind|enough|idea|story|answer|sentence|word|question|all|times?|from|outta|down|on|off|with me|ideas|password|house|money|luck|shorter|longer|simpler|louder|slower|mistake|dear|fine|wrong|bad|again|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b|^(?:the )?phone$|^(?:me|us|things?|stuff|items?)$|\bme of\b|^let\b|^(?:right|alright|well|like|hey|so|oh|hm+|ooh|yep|baby|love|mate|dear|good|great|cool)$|n't\b|'(?:s|re|ve|ll|m|d)(?: |$)/;
+const NO_THING = /\b(?:i|you|he|she|we|they|it|is|are|was|were|be|am|do|does|did|can|could|would|should|will|have|has|had|what|why|how|when|where|who|which|if|because|than|to|into|in|at|this|that|there|here|no|not|never|yes|yeah|okay|ok|gave|got|said|say|think|about|sure|thanks?|please|sorry|wait|else|nothing|everything|anything|something|less|much|instead|really|joke|minutes?|hours?|seconds?|timer|calendar|meeting|apps?|list|steps?|tomorrow|today|next|back|again|stop|mind|enough|idea|story|answer|sentence|word|question|all|times?|from|outta|down|on|off|with me|ideas|password|house|money|luck|shorter|longer|simpler|louder|slower|mistake|dear|fine|wrong|bad|again|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b|^(?:the )?phone$|^(?:me|us|things?|stuff|items?)$|\bme of\b|\bfirst$|^let\b|^(?:right|alright|well|like|hey|so|oh|hm+|ooh|yep|baby|love|mate|dear|good|great|cool)$|n't\b|'(?:s|re|ve|ll|m|d)(?: |$)/;
 const ZH_NO_THING = /[我你他她它吗呢吧就很太不没会能是了说讲想哪谁]|什么|怎么|多少|几点|还是|一遍|一次|告诉|解释|觉得|应该|可以|分钟|小时|秒|计时|明天|今天|问题|笑话|[诗歌]$|故事|星期|周[一二三四五六日末]|下午|上午|晚上|[好多很太]久|有多|多[长大高]|拿大|看[看懂完明]|以后|有(?!机)|^(?:见|油|来|好|班|上|个|点|些|对)$/u;
-export const ASKS = /^(?:(?:and|but|so|well|oh|also),? )*(?:(?:what|why|how|when|where|who|which|whose|is|are|do|does|did|should|shall|was|were|has|would it|could it|have you)(?![\w'](?!s\b))|(?:can|could|may|might|must) (?:i|we|you) (?!(?:please |just |also |maybe )*(?:add|put|have|take|remove|include|cross|tick|delete|get rid|see|get|write|make|also|note|give|do|draw|draft|prepare|list|help|throw|change|stick|chuck|pop|jot|scratch|strike|drop|mark|untick|check|clear|buy|grab|replace|switch|pick up|set up|pull|bring|open)\b))/;
-export const SMALL_TALK = /^(?:what else$|what(?:'s| is) left|what was (?:the other|it|that)|what(?:'s| is) (?:it|that|the word)|how (?:to|do you|do i) (?:say|call))/;
+export const ASKS = /^(?:(?:and|but|so|well|oh|also|then),? )*(?:(?:what|why|how|when|where|who|which|whose|is|are|do|does|did|should|shall|was|were|has|would it|could it|have you)(?![\w'](?!s\b))|(?:can|could|may|might|must) (?:i|we|you) (?!(?:please |just |also |maybe )*(?:add|put|have|take|remove|include|cross|tick|delete|get rid|see|get|write|make|also|note|give|do|draw|draft|prepare|list|help|throw|change|stick|chuck|pop|jot|scratch|strike|drop|mark|untick|check|clear|buy|grab|replace|switch|pick up|set up|pull|bring|open)\b))/;
+export const SMALL_TALK = /^(?:what else$|what(?:'s| is) left|what was (?:the other|it|that)|what(?:'s| is) (?:it|that|the word)|how (?:to|do you|do i) (?:say|call)(?!.* in [a-z]+$))/;
 export const ZH_ASKS = /为什么|怎么|是什么|什么是|什么意思|多少|哪[个里种些儿]|是不是|有没有|要不要|好不好吃|还是.*[好呢]|[吗呢]$/u;
 export const FIX = /^(?:(?:oh |ah )?(?:(?:no|sorry|wait|hang on|hold on|i mean|i meant|rather|correction|actually)(?: |$))+|不|不是|不对|错了|说错了|等等|等一下|哦不|啊不|呃不是|应该是)$/;
 
@@ -74,7 +74,8 @@ const ZH_RULES = [
   ['off', `(?<x>.+?)${WHO}(?:不要|不用|别|甭|不买|不需要|不想|用不着|免了|算了|家里${WHO}(?:有|多)|${WHO}家里${WHO}有).*`],
   ['tick', `${WHO}(?:${V}(?:到|好|完|掉|上|齐|着|下)了?|${V}了|有了)(?:那个)?(?<x>.+?)(?:了)?`], ['tick', `(?:打勾|勾选)(?<x>.+)`, 1],
   ['tick', `(?<x>.*?)${WHO}(?:${V}(?:到|好|完|掉|上|齐|着|下)*了?|有了|好了|搞定了?|完成了?|打勾|勾选|齐了|get了?|done|(?:已经)?(?:放[进到]?|在|进)(?:了)?(?:购物)?(?:车|篮子?|袋子?|包|箱子?)里?面?了?)`],
-  ['add', '(?:我们?|咱们?|对了|那)*(?:还有|还要|还得|还需要?|还差|还缺|还想|也要|也得|也需要|再|另外|顺便|多?加|多买|添|忘了|忘记|漏了?|别忘了?|记得|记上|写上|add)(?:买|加|来|带|要|写|记|上|入|进|一下)*(?<y>.+?)'],
+  ['add', '(?:我们?|咱们?|对了|那)*(?:还有|还要|还得|还需要?|还差|还缺|还想|也要|也得|也需要|再|另外|顺便|多买|添|忘了|忘记|漏了?|别忘了?|记得|记上|写上|add)(?:买|加|来|带|要|写|记|上|入|进|一下)*(?<y>.+?)'],
+  ['add', '(?:我们?|咱们?|对了|那)*多?加(?!油(?:$|[啊呀哦哇鸭！!])|班|薪)(?:上|个|一个|点儿?)?(?<y>.+?)', 0, 'known'],
   ['add', '(?:我们?|家里|咱们?|对了|那)*(?:需要|得|要|缺|少了?|差|放|没有?|买|来)(?:买|加|来|带)*(?<y>.+?)', 0, 'known'],
   ['add', '(?<y>.*?)(?:也|都|给我|还|一起|再)*(?:加上|加进去|加进来|加入|加|放进去|放上|写上|记上|写进去|也要买?|也需要|也得买|没有?了|用完了|快没了|吃完了|喝完了|add)(?:去|了|also)*'],
 ].map(([does, r, sure, how]) => ({ does, r: new RegExp(`^${r}$`, 'u'), sure: Boolean(sure), how }));
@@ -148,6 +149,9 @@ export function changes(raw, lines, at = 0, lastly = null) {
   for (const c of clauses) {
     if (zh ? ZH_ASKS.test(c) : ASKS.test(c) && !SMALL_TALK.test(c)) return null;
     if (FIX.test(c)) { fix = did; continue; }
+    if (/^add (?:me|us) on /i.test(c)) return null;                          // a way to reach somebody
+    if (zh && /^加(?:油$|油[啊呀哦哇鸭！!]|班|薪)/u.test(c)) { talk = true; continue; }        // no 油, 班 or 薪 to buy
+    if (zh && /(?<!别|不要)忘(?:了|记).+了$/u.test(c)) { talk = true; continue; }   // 忘了带钥匙了 tells what happened
     const too = zh ? /^(?:还有|还要|也|再|另外)|^and\b/u.test(c) : /^(?:oh )?(?:and|also|plus)\b|\b(?:too|also|as well)$/.test(c), where = c.match(ON_LIST)?.[1];
     let b = c.replace(zh ? ZH_ON_LIST : ON_LIST, (m) => (m.startsWith(',') ? '' : ' ')).replace(/\s+/g, ' ').trim();
     if (!zh) b = `${b}${/off|from|out/.test(where ?? '') && !/^(?:remove|delete|cross|tick|strike|scratch)/.test(b) ? ' off' : ''}`.replace(/\boff off\b/, 'off');
