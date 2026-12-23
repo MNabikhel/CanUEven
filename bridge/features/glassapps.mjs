@@ -88,7 +88,7 @@ export function appWish(text, apps, { heard = false } = {}) {
       if (whole) return found(whole);
       const w = said.match(APP_WORD), inner = w && (w[1] ?? w[2] ?? w[3] ?? w[4])?.trim();
       // "open store", "open dead board": a name heard with one letter or one sound wrong is offered, not opened
-      if (!inner && how.heard && how.sure && !/^(?:显|顯)/.test(s)) { const slip = apps.filter((a) => sounds(a).some((n) => /^[a-z]{5}/.test(n) && apart(n, soundOf(said)) === 1)), close = slip.length ? slip : byEar(apps, said, 1); if (close.length) return { do: 'several', what: 'near', apps: close }; }
+      if (!inner && how.heard && how.sure && !/^(?:显|顯)/.test(s) && !/^(?:my|our) /i.test(said)) { const slip = apps.filter((a) => sounds(a).some((n) => /^[a-z]{5}/.test(n) && apart(n, soundOf(said)) === 1)), close = slip.length ? slip : byEar(apps, said, 1); if (close.length) return { do: 'several', what: 'near', apps: close }; }
       if (!inner) continue;
       const app = named(apps, inner, how);
       if (app) return found(app);

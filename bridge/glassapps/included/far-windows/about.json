@@ -1,0 +1,19 @@
+{
+  "kind": "glasses",
+  "name": "Far Windows",
+  "about": "Can I call there now? Two skylines, here and there, with a bridge when both are awake",
+  "zh": {
+    "name": "远方的窗",
+    "about": "现在能打过去吗？两座城市的天空，两边都醒着时有一座光桥"
+  },
+  "uses": [],
+  "hears": {
+    "en": [
+      { "say": "can I call {text} [now]", "ask": true },
+      { "say": "is it (too late|too early|ok|okay) to call {text}", "ask": true }
+    ],
+    "zh": [
+      { "say": "现在(能|可以)给{text}打电话吗", "ask": true }
+    ]
+  }
+}
