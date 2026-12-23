@@ -162,7 +162,7 @@ export function makeScreens({ $, win = globalThis }) {
     }
   });
   for (const [part] of parts()) later.observe(part, { childList: true, subtree: true, attributes: true, attributeFilter: ['placeholder', 'aria-label', 'alt'] });
-  for (const l of ['en', 'zh']) $(`menu-${l}`).onclick = () => { keepLanguage(l); win.dispatchEvent(new win.Event('page-language')); $(l === 'en' ? 'menu-zh' : 'menu-en').focus(); };
+  for (const l of ['en', 'zh']) $(`menu-${l}`).onclick = () => { keepLanguage(l); win.dispatchEvent(new win.Event('page-language')); $(l === 'en' ? 'menu-zh' : 'menu-en').focus({ preventScroll: true }); };
   win.addEventListener('page-language', draw);
   draw();
   return { t: (text, values) => t(text, values), get lang() { return lang; } };

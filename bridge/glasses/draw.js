@@ -18,8 +18,7 @@
 //   - black hides the text behind it. A new arrangement of texts and pictures redraws the whole
 //     page, with a flicker: keep the places the same from one screen to the next.
 import { makePicture, DIM, HALF, BRIGHT } from './raster.js';
-import { glued, keepCompany, seen } from './text.js';
-import { oneLine } from './card.js';
+import { cut, cutDots, glued, keepCompany, seen } from './text.js';
 
 export const LINE = 27;                    // from one line of text to the next, in pixels
 const LEFT = 16, WIDE = 552;
@@ -47,7 +46,7 @@ export function bars(rows, { top = [], bottom = [], words }) {
   const { texts } = around(top, [], bottom);
   return {
     words,
-    texts: [...texts, { x: LEFT, y, w: 163, h: h + 2, text: rows.map((r) => oneLine(seen(r.name), 160)).join('\n') }, { x: 428, y, w: 140, h: h + 2, text: rows.map((r) => oneLine(seen(r.text), 138)).join('\n') }],
+    texts: [...texts, { x: LEFT, y, w: 163, h: h + 2, text: rows.map((r) => cutDots(seen(r.name), 158)).join('\n') }, { x: 428, y, w: 140, h: h + 2, text: rows.map((r) => cutDots(seen(r.text), 134)).join('\n') }],
     pictures: [{ x: 180, y, w, h, key: JSON.stringify(rows.map((r) => r.value)), draw }],
   };
 }

@@ -15,7 +15,7 @@ export const MOST_ITEMS = 20;              // lines in a list
 
 // ---- what was asked for ---------------------------------------------------------------
 /** Words that name nothing by themselves: no line for a list. */
-const ONLY_POINTS = /^(?:(?:all (?:of )?)?(?:this|that|it|these|those|them)(?: all)?(?: (?:ones?|things?|items?|stuff|ingredients?))?(?: (?:here|too|as well))?|[这這那它](?:个|個|些|个东西|個東西|些东西|些東西)?|[这這那](?:些|个|個|种|種)?(?:材料|食材|配料)|它们|它們)$/iu;
+export const ONLY_POINTS = /^(?:(?:all (?:of )?)?(?:this|that|it|these|those|them)(?: all)?(?: (?:ones?|things?|items?|stuff|ingredients?))?(?: (?:here|too|as well))?|[这這那它](?:个|個|些|个东西|個東西|些东西|些東西)?|[这這那](?:些|个|個|种|種)?(?:材料|食材|配料)|它们|它們)$/iu;
 /** With a picture held, is a list or a quiz about what is in it ("quiz me on this page")? */
 function aboutPicture({ kind, topic }) {
   const it = kind === 'quiz' ? topic : isChinese(topic) ? topic.replace(/的?(?:购物|購物|采购|採購|行李|待办|待辦|检查|檢查)?(?:清单|清單)$/u, '') : topic.match(/list for (.+)$/i)?.[1] ?? '';
@@ -97,6 +97,10 @@ const QUIZ_SEEN = `${QUIZ_RULES.replace('about well-known facts you are sure of'
 
 const BULLET = /^\s*(?:[-*•·–—]|\[[ xX]?\]|☐|□|\(?\d{1,2}[.):、]|[a-z][.)])\s*/u;
 /** The lines of a list out of the model's reply; [] if there are none to use. */
+/** "I'm sorry, but I can't help with that": a model that declines in words, with no list after it. */
+const DECLINES = /^(?:i['’]?m (?:sorry|not able|unable)|i am (?:sorry|not able|unable)|sorry[,.]|unfortunately,? i |i (?:can['’]?t|cannot|can not|won['’]?t|will not) (?:help|assist|make|create|provide|do|write|comply|list)|as an ai\b|(?:很|非常)?抱歉|对不起|對不起|我(?:无法|無法|不能)(?:帮|幫|协助|協助|提供|列|做|满足|滿足))/iu;
+export const declines = (reply) => { const lines = String(reply ?? '').split('\n').map((l) => l.trim()).filter(Boolean); return lines.filter((l) => BULLET.test(l)).length < 2 && DECLINES.test(lines[0] ?? ''); };
+
 export function readList(reply) {
   const lines = String(reply ?? '').split('\n').map((l) => l.trim()).filter(Boolean);
   const marked = lines.filter((l) => BULLET.test(l));
@@ -240,6 +244,7 @@ export default {
     if (asked.kind === 'list') {
       const { reply, raw, check } = await write({ system: LIST_RULES + (asked.picture ? LIST_SEEN : ''), want: ctx.text, enough: (t) => enough('list', t) });
       if (reply) return { reply };
+      if (declines(raw)) return { reply: ctx.zh ? await ctx.script('模型不愿意写这个清单。请换个说法。') : 'The model declined to make that list. Say it in other words.' };
       const items = readList(raw);
       if (items.length) return made({ kind: 'list', do: 'start', title: title(asked.topic), items }, check);
       return { reply: ctx.zh ? '模型没有写出清单，请换个说法再试一次。' : 'The model did not come up with a list. Say it another way and try again.' };

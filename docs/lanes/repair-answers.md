@@ -35,16 +35,24 @@ Choices the main chat may want to change:
 - While a model is loading a tap records too; the answer is only later.
 - The first tap after the connection is back can still be refused until the check it starts has answered.
 
+## Repaired after a third reading
+
+A stream that ends early is no longer shown as the whole answer (also with Work IQ inside LM Studio, and
+Claude); the library's "stream ended without producing a Message" is said in plain words; a model that
+declines in words is no longer made into a checklist; the reason in a reply that holds an error is kept;
+OpenAI's refusals are said as Claude's are; the time to load a model counts toward the answer's time; a
+"thank you" at the end of a sentence from Help is kept; no credit and "ask again in a moment" are in Chinese;
+the phone no longer says "Ready." while a model loads. Checks: bridge/test/repairs.test.mjs, cloud.test.mjs.
+The builder's "not an app" for a Claude refusal had been repaired already (73fe9e7).
+
 ## Left
 
-- OpenAI's refusals (`message.refusal`, `content_filter`) are not known to the code.
-- The builder for computer apps calls a Claude refusal "not an app".
-- touch-hear (features/touch.mjs) drops "thank you" as practice did.
+- A server that ends a stream with neither a finish reason nor "[DONE]" is now said to have stopped.
+- A refusal in words is recognised only for checklists, and only by how it begins.
+- Questions waiting behind another answer can still pass the phone's 330 s.
 - The interpreter's unlooped() leaves "4-4-4-4" alone.
 - "Too long" is recognised by the wording of the server's refusal, taken from memory for some services.
 - A proxy that rewrites Host without X-Forwarded-Host, over plain http, would get 403 for the phone page.
-- The 260 s limit for an answer does not count the time to load a model, so a load, speech and a very long
-  answer together can pass the phone's 330 s (from reading only).
 - The hunts with fresh eyes (long talks, two phones, stopping at every moment) were not run.
 
 ## Not tried

@@ -72,7 +72,7 @@ async function screen(t, { lang = 'en', on = 'home', places = [] } = {}) {
   const shown = () => host.querySelectorAll('button, p, span, h1').filter((e) => page.seen(e, host));
   Object.assign(s, {
     start: async () => {
-      s.chat = startChat({ host, go: (to, more) => { s.went.push([to, more]); s.at = { screen: to, ...more }; }, at: () => s.at, language: () => s.lang, tool: (x) => s.tools.push(x), confirm: async (x) => { s.confirmed.push(x); return s.yes; }, changed: () => { s.changed += 1; } });
+      s.chat = startChat({ host, go: (to, more) => { s.went.push([to, more]); s.at = { screen: to, ...more }; if (s.pageLooks) s.chat.look(); }, at: () => s.at, language: () => s.lang, tool: (x) => s.tools.push(x), confirm: async (x) => { s.confirmed.push(x); return s.yes; }, changed: () => { s.changed += 1; } });
       s.field = host.querySelector('input');
       s.send = host.querySelector('.chat-field button');
       await until(() => computer.asked.some(([a]) => a === 'GET chat')); await rest();
@@ -123,6 +123,14 @@ test('a sentence: what is sent, the words as they come, the place opened and mar
   takeBack.press(); await until(() => s.big() === 'Both are heard again (l3).');
   assert.equal(s.button('Take back'), undefined);
   await rest(); s.button('Earlier').press(); assert.equal(s.button('Take back'), undefined, 'nor in the conversation');
+});
+
+test('the line stays when the chat itself moves to another screen and the page looks again while it moves', async (t) => {
+  const s = await screen(t, { places: ['hearing.language'] }); await s.start(); s.pageLooks = true;
+  computer.says['Only listen for Mandarin'] = { line: { id: 'l3', text: 'Questions are heard in Mandarin only.', show: { place: 'hearing.language' }, back: true } };
+  s.button('Only listen for Mandarin').press();
+  await until(() => s.button('Take back')); await rest();
+  assert.equal(s.big(), 'Questions are heard in Mandarin only.');
 });
 
 test('a key is caught in the field: it is emptied at once and nothing of it goes anywhere', async (t) => {
@@ -228,6 +236,30 @@ test('every place of the design is known, marked where it is on the page, and on
   await show('work.iq', undefined, go); assert.equal(details.open, true);
   inside.remove(); went.length = 0; assert.equal(await show('work.iq', undefined, go), null); assert.deepEqual(went, ['settings']);
   assert.equal(await show('no.such', undefined, go), null);
+});
+
+test('on the computer\'s page every place has a mark, on an element the page has', async () => {
+  const { MARKS } = await import(pathToFileURL(at('panel/chat-page.js')).href);
+  assert.deepEqual(Object.keys(MARKS).sort(), Object.keys(PLACES).sort());
+  const written = fs.readFileSync(at('panel.html'), 'utf8') + fs.readFileSync(at('panel.js'), 'utf8')
+    + fs.readdirSync(at('panel')).filter((f) => !f.startsWith('chat')).map((f) => fs.readFileSync(at(`panel/${f}`), 'utf8')).join('');
+  for (const [place, [selector]] of Object.entries(MARKS)) {
+    const id = /^#([\w-]+)/.exec(selector)?.[1];
+    if (id?.startsWith('things-')) { assert.match(written, /id: `things-\$\{part\.id\}`/); assert.match(written, new RegExp(`id: '${id.slice(7)}'`), place); }
+    else if (id) assert.match(written, new RegExp(`(\\bid="${id}"|\\.id = '${id}'|id: '${id}')`), place);
+  }
+});
+
+test('the company a sentence names is marked as a choice until the person has picked it: nothing is picked for them', async (t) => {
+  const s = await screen(t, { places: ['answers.cloud'] });
+  const label = s.page.createElement('label'), radio = s.page.createElement('input'); let clicked = 0;
+  radio.click = () => { clicked += 1; }; label.append(radio); s.main.append(label);
+  const find = s.page.querySelector;
+  s.page.querySelector = (q) => (q === 'input[value="anthropic"]' ? radio : find(q));
+  assert.equal(await show('answers.cloud', { company: 'anthropic' }, () => {}), label);
+  assert.equal(clicked, 0); assert.notEqual(radio.checked, true); assert.deepEqual(s.said(), []);
+  radio.checked = true;
+  assert.equal(await show('answers.cloud', { company: 'anthropic' }, () => {}), s.marks['answers.cloud']);
 });
 
 test('only text is put on the page, and nothing is loaded from anywhere or kept in the browser', () => {

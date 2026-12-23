@@ -19,7 +19,7 @@ export const STYLE = `
 .chat .chat-btn.chat-next:hover { background: var(--c-next-over); }
 .chat .chat-link { text-decoration: underline; text-decoration-color: var(--c-edge); text-underline-offset: 5px; flex: none; }
 .chat .chat-quiet { position: relative; color: var(--c-soft); flex: none; }
-.chat .chat-quiet::after { content: ""; position: absolute; inset: -12px -8px; }
+.chat .chat-quiet::after { content: ""; position: absolute; inset: -12px 0 -12px -8px; }
 .chat .chat-quiet:hover { color: var(--c-ink); }
 /* what was said, small; what came of it, large; its button at the right edge */
 .chat-came { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 32px; align-items: end; padding-bottom: 16px; }
@@ -48,6 +48,16 @@ export const STYLE = `
 .chat .chat-field .chat-btn[aria-disabled="true"] { color: var(--c-soft); background: var(--c-fill); cursor: default; }
 /* while words stand in the field, its button is the one blue one */
 .chat-typing .btn.next { background: var(--c-fill, var(--fill, #eceeef)) !important; color: var(--c-ink, var(--ink, #16181a)) !important; }
+/* in the computer's page: the chat at the foot of the screen, and the only empty field for a wish */
+body.has-chat main { display: flex; flex-direction: column; min-height: 100vh; padding-bottom: 0; }
+body.has-chat .chat { margin-top: auto; flex: none; }
+body.has-chat .save { bottom: var(--chat-h, 0px); }
+/* a field somebody is typing in never goes, also when it is emptied */
+body.has-chat #home-build > :is(label, .field:has(input:placeholder-shown:not(:focus))):not(:has(~ .field input:focus)) { display: none; }
+body.has-chat:not(.chat-cloud-build) #wish:has(#app-want:placeholder-shown:not(:focus)) > :is(label, .field) { display: none; }
+body.has-chat:not(.chat-cloud-build) #wish:has(#app-want:placeholder-shown) > #app-ideas:has(li) { display: block !important; }
+body.has-chat #glasses:has(#tool-row[hidden]) > .field:has(input:placeholder-shown:not(:focus)) { display: none; }
+@media (max-width: 800px) { body.has-chat main { min-height: calc(100vh - 60px); } }
 /* the pointer of the menu, upright, beside the place meant */
 .chat-here { position: relative; }
 .chat-here::after { content: ""; position: absolute; left: -20px; top: 0; bottom: 0; width: 2px; background: var(--c-ink); transform-origin: top; animation: chat-grow 220ms cubic-bezier(.2, 0, 0, 1); }
