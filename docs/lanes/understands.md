@@ -119,6 +119,18 @@ The same 200 sentences again, still unseen by anyone who changed the code except
 All 200: 67 right (33.5%). The repairs did not make it right more often on new sentences; it is wrong less often
 and says more often that it did nothing. **About one in three did what was meant the first time.**
 
+## Candidate 3 (2ab02755, 23 December, 08:55 UTC)
+
+The same 200, again four new blind readers. On the 189: **67 right (35.4%)**, 46 wrong, 64 said "not done", 10
+silent, 2 claimed done, 7 wrong or half-done changes. All 200: 69 right (34.5%). The readers marked no answer as
+useful where nothing was done. Flat against the first run (66) within noise: about one in three.
+
+On 60 everyday requests in English and Chinese: 46 went to the model as ordinary answers and all 46 reached the
+screen word for word; 14 were handled by the app itself (drafts, translations, sums) and not compared.
+
+One thing to check, seen only in the test harness on af8c8e35: with a translation left on the screen, a following
+question opened the two-language listening screen, and everything after it stayed there.
+
 ## Not tried
 
 - Real glasses, LM Studio itself, a Mac or Windows PC.
