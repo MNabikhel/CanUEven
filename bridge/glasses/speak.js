@@ -30,6 +30,12 @@ const ASKED = /^(?:(?:hey|ok|okay|so|please)[\s,]+)*(?:what(?:'s|\s+(?:is|are|do
 const ORDER = /^(?:(?:hey|ok|okay|so|please)[\s,]+)*(?:(?:(?:can|could|will|would) you )?(?:please )?(?:tell me a joke|set (?:a|an|the|my) |start (?:a |the )?(?:timer|stopwatch)|open \S|remind me\b|turn (?:on|off)\b|translate\b|add .+ (?:to|on) (?:my|the) )|what time is it)/i;
 const ZH_ASKED = /^(?:请|請|那)?(?:告诉我|告訴我|什么是|什麼是|怎么(?!说呢)|怎麼(?!說呢)|为什么|為什麼|谁是|誰是)/u;
 const ZH_ORDER = /^(?:请|請)?(?:(?:给我|給我)?(?:讲|講|说|說)(?:个|個|一个|一個)笑话|(?:给我|給我)?(?:讲|講|说|說)(?:个|個|一个|一個)笑話|现在几点|現在幾點|打开|打開|帮我(?:设|定)|幫我(?:設|定)|(?:设|設|定)(?:个|個|一个|一個)|提醒我|翻译|翻譯)/u;
+// An app that listens has its own words ("stop the round", "add five"): only these leave it.
+const APP_ORDER = /^(?:(?:hey|ok|okay|so|please)[\s,]+)*(?:(?:(?:can|could|will|would) you )?(?:please )?(?:(?:set|start) (?:(?:a|an|the|my|another) )?(?:[\w-]+[ -]){0,3}?(?:timer|alarm|stopwatch|reminder)\b|remind me (?:to|in|at|tomorrow|tonight)\b|(?:stop|cancel|close|quit|exit|pause) (?:(?:the|this|my|that|all|all my|all the) )?(?:app|timers?|alarm|reminders?|stopwatch|(?:shopping )?list)\b|add .+ (?:to|on) (?:my|the) (?:[\w-]+ )?list\b|(?:show|open|read) (?:me )?(?:my|the) (?:[\w-]+ )?(?:list|reminders|timers)\b|open (?!it\b|up\b)\S))/i;
+const ZH_APP_ORDER = /^(?:请|請|帮我|幫我|给我|給我)*(?:(?:设|設|定|开始|開始)(?:一?个|一?個)?[^，。]{0,8}?(?:计时|計時|闹钟|鬧鐘|定时|定時)|提醒我|打开|打開|(?:关闭|關閉|关掉|關掉|停止|取消|暂停|暫停)(?:这个|這個|所有的?)?(?:应用|應用|计时器?|計時器?|闹钟|鬧鐘|提醒|清单|清單)|把[^，。]{1,20}(?:加到|加入|放进|放進)[^，。]{0,6}(?:清单|清單))/u;
+/** A spoken or typed order an open app does not take. */
+export const leavesApp = (text) => { const s = String(text ?? '').replace(/’/g, "'").trim(); return APP_ORDER.test(s) || ZH_APP_ORDER.test(s); };
+
 /** orders: only what is plainly meant for CanUEven, for a screen where one talks to somebody and asks them things. */
 export function meantElsewhere(text, { orders = false } = {}) {
   const s = String(text ?? '').replace(/’/g, "'").trim();
