@@ -216,7 +216,7 @@ export default {
      *  the only timer: "potato" of "potato salad". Two words or more of its beginning say enough by themselves
      *  ("the blood pressure one" of "blood pressure recheck"). Anything else is asked about first. */
     function surely(t, name) {
-      const words = (s) => String(s).toLowerCase().replace(/['’]s(?![\p{L}\p{N}])/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim().replace(/^(?:the|my) /, '').split(' ').map((w) => w.replace(/(?<=(?:tat|mat)o)es$/, '').replace(/(?<=..)s$/, '')).join(' ');
+      const words = (s) => String(s).toLowerCase().replace(/['’]s(?![\p{L}\p{N}])/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim().replace(/^(?:the|my) /, '').replace(/^[后後]?(?:要|去|该|該)?(?=\p{Script=Han}{2})/u, '').split(' ').map((w) => w.replace(/(?<=(?:tat|mat)o)es$/, '').replace(/(?<=..)s$/, '')).join(' ');
       const its = words(t.label), said = words(name);
       // "Jade's timer" says whose it is, wherever the name stands in "Toner for Jade"
       if (/['’]s(?![\p{L}\p{N}])/u.test(name) && ` ${its} `.includes(` ${said} `)) return true;

@@ -1,8 +1,11 @@
 // "Which one should stop?" stands with the cursor on one that was asked about, and "I have not cancelled it" stops nothing.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { watched } from './fixtures/watch.mjs';
 import { makeTools } from '../glasses/index.js';
 import { featureFor, FEATURES } from '../features/index.mjs';
+
+const kinds = await Promise.all(['timer'].map(async (n) => (await import(`../glasses/${n}.js`)).default));
 
 const setUp = () => {
   const g = { drawn: [], t: 1_000_000 };
@@ -60,4 +63,18 @@ test('"I have not cancelled it" stops nothing', async () => {
     assert.ok(!['stop', 'change'].includes(got?.tool?.do), `${words}: ${JSON.stringify(got)}`);
   }
   for (const words of ['没用的计时器取消掉', '还没好，取消计时', '取消十一点的闹钟', '把闹钟关掉']) assert.equal((await say(words))?.tool?.do, 'stop', words);
+});
+
+test("a reminder named in full is stopped at once, also while others run", async (t) => {
+  const w = await watched(t, { answer: 'MODEL' });
+  for (const [make, stop] of [['十分钟后提醒我刷牙', '取消刷牙的提醒'], ['十分鐘後提醒我刷牙', '取消刷牙的提醒'], ['十分钟后提醒我去刷牙', '取消刷牙的提醒'], ['十分钟后提醒我要刷牙', '取消刷牙的提醒'], ['定一个十分钟后刷牙的提醒', '取消刷牙的提醒'], ['remind me in 10 minutes to brush teeth', 'cancel the brush teeth reminder'], ['remind me in 10 minutes to brush my teeth', 'cancel the brush my teeth reminder']]) {
+    const drawn = [], tools = makeTools({ draw: (s) => drawn.push(s), kinds, post: async () => ({}) });
+    const say = async (text) => {
+      tools.away();
+      const got = await w.ask(text, { query: 'zone=UTC', headers: { 'x-tools': Buffer.from(JSON.stringify({ about: tools.about, has: tools.has, timers: tools.timers })).toString('base64') } });
+      if (got.tool && !['reminders', 'meant'].includes(got.tool.kind)) tools.take(got.tool);
+    };
+    await say(make); await say('set a timer for 5 minutes'); await say(stop);
+    assert.equal(tools.timers.length, 1, `${make} / ${stop}: ${drawn.at(-1)}`);
+  }
 });
