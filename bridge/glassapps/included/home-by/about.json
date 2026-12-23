@@ -1,0 +1,27 @@
+{
+  "kind": "glasses",
+  "name": "Home By",
+  "about": "One big time says when you can really go home, and every change moves it in front of you",
+  "zh": {
+    "name": "几点下班",
+    "about": "一个大大的时间告诉你今天几点能走，每改一下它都当场跟着变"
+  },
+  "uses": [
+    { "connector": "calendar", "tools": ["events"], "why": "to see when your meetings are", "whyZh": "查看你的会议时间" },
+    { "connector": "todos", "tools": ["todos", "finish_todo"], "why": "to count what is due today and tick it off when you say Done", "whyZh": "把今天到期的事算进去，你点完成时帮你勾掉" }
+  ],
+  "hears": {
+    "en": [
+      { "say": "when can I go home", "ask": true },
+      "I need {number} minutes for {text}",
+      "I leave at {text} today",
+      "something came up for {number} minutes"
+    ],
+    "zh": [
+      { "say": "我(几点|什么时候)(能|可以)(下班|回家|走)", "ask": true },
+      "{text}要[花]{number}分钟",
+      "我今天{text}下班",
+      "临时有事[要]{number}分钟"
+    ]
+  }
+}
