@@ -130,7 +130,10 @@ test('nothing connected: a sample day until something of your own is there, and 
   const a = await started(null);
   assert.match(a.text, /a sample day[\s\S]*25 min over[\s\S]*Without Slides[\s\S]*Tap: not today/);
   await a.tap(); await settle(a);                                              // one tap: the slides are not done today, and it fits
-  assert.match(a.text, /20 min to spare\nWithout Slides it fits\nTap: say your own/);
+  assert.match(a.text, /20 min to spare\nWithout Slides it fits\nTap: your day   Up: take it back/);
+  await a.up(); await settle(a);                                               // taken back
+  assert.match(a.text, /25 min over\nWithout Slides:[\s\S]*Tap: not today/);
+  await a.tap(); await settle(a);
   assert.deepEqual(plain(a.kept.day?.own ?? []), [], 'nothing of the sample is kept');
   await a.say('budget 45 minutes'); await settle(a);
   assert.match(a.text, /no calendar/); assert.equal(bigTime(a), '15:45');
@@ -197,7 +200,7 @@ test('twelve-hour times', async () => {
   assert.match(await beside(a, 'Email', 2), /^5:20\s?PM$/i);
 });
 
-const strip = (a) => a.screen.shapes.filter((s) => (s.box && (s.box[3] === 24 || s.box[3] === 32)) || (s.dash && s.path?.length === 10));
+const strip = (a) => a.screen.shapes.filter((s) => (s.box && s.fill !== 0 && (s.box[3] === 24 || s.box[3] === 32)) || s.fill === 0 && s.line || (s.dash && s.path?.length === 10));
 test('a swipe reaches every piece and "+", with twenty tasks and long names', async () => {
   const names = Array.from({ length: 20 }, (_, i) => `${String.fromCharCode(65 + i)}: a very long name of a thing that has to be done some day soon`);
   const a = await started(world({ events: [meet('A meeting with a title far too long to stand on one line of any screen at all', at(16), at(17))], todos: names.map((n, i) => todoOf(i, n)) }), { hour12: true });
@@ -271,4 +274,30 @@ test('what came up yesterday is gone also when the app was open over midnight', 
   assert.match(a.text, /Came up/);
   await a.wait(2);
   assert.doesNotMatch(a.text, /Came up/);
+});
+
+test('"Not today" can be taken back with a swipe up, until the next touch', async () => {
+  const a = await started(oneMeeting(), { kept: { day: three() } });
+  const own = plain(a.kept.day?.own ?? three().own);
+  await beside(a, 'Email', 4); await a.tap(); await settle(a);
+  assert.equal(bigTime(a), '16:45'); assert.match(a.text, /Up: take it back/);
+  await a.up(); await settle(a);
+  assert.equal(bigTime(a), '17:05'); assert.deepEqual(plain(a.kept.day.own), own); assert.doesNotMatch(a.text, /take it back/);
+  await beside(a, 'Email', 4); await a.tap(); await settle(a);
+  await a.down(); await a.up(); await settle(a);                               // another touch first: it stays left out
+  assert.equal(bigTime(a), '16:45');
+});
+
+test('an evening meeting decides the home time, and is never "done for today"', async () => {
+  const alone = await started(world({ events: [meet('Board', at(20), at(21))] }));
+  assert.equal(bigTime(alone), '21:00', alone.text);
+  const after = await started(world({ events: [meet('Call', at(22), at(24, 30))], todos: [todoOf('1', 'Report')] }));
+  assert.match(bigTime(after), /^0:30$/, after.text);
+});
+test('a leaving time past midnight is tonight; a question or a second thought is no task', async () => {
+  const a = await started(world());
+  const g = { parts: (s) => ({ minutes: null, times: /1 am/.test(s) ? [new Date(at(1, 0, 23))] : [], numbers: [], units: [], words: s }) };
+  assert.deepEqual(plain(a.inside.takeApart(g, 'leave at 1 am')), [{ leave: 25 * 60 }]);
+  for (const s of ['never mind', 'delete everything', 'what time', '算了', '删掉写周报', '我几点能下班']) assert.deepEqual(plain(a.inside.takeApart(g, s)), [], s);
+  assert.equal(a.inside.takeApart(g, 'delete old emails 20')[0]?.name !== undefined, true);
 });
