@@ -148,6 +148,23 @@ function tunnel(proxy, host, port, signal, ca) {
   });
 }
 
+/** The answer as a web stream. Node's own Readable.toWeb closes it twice on Node 20.17 and ends the program. */
+function webStream(stream) {
+  let over = false;
+  const end = (how) => { if (!over) { over = true; how(); } };
+  return new ReadableStream({
+    start(c) {
+      stream.on('data', (d) => { if (over) return; c.enqueue(new Uint8Array(d)); if (c.desiredSize <= 0) stream.pause(); });
+      stream.on('end', () => end(() => c.close()));
+      stream.on('error', (e) => end(() => c.error(e)));
+      stream.on('close', () => end(() => c.error(new TypeError('terminated'))));
+      stream.pause();
+    },
+    pull() { stream.resume(); },
+    cancel() { over = true; stream.destroy(); },
+  }, new ByteLengthQueuingStrategy({ highWaterMark: 65536 }));
+}
+
 /** One request over that connection, answered as fetch answers it. */
 async function once(url, { method = 'GET', headers, body, signal }, proxy, ca, idle = IDLE_MS) {
   const u = new URL(url), host = u.hostname.replace(/^\[|\]$/g, ''), port = Number(u.port || 443);
@@ -178,7 +195,7 @@ async function once(url, { method = 'GET', headers, body, signal }, proxy, ca, i
       if (empty) res.resume();
       const answer = new Headers();
       for (let i = 0; i < res.rawHeaders.length; i += 2) answer.append(res.rawHeaders[i], res.rawHeaders[i + 1]);
-      done(new Response(empty ? null : Readable.toWeb(stream), { status: res.statusCode, headers: answer }));
+      done(new Response(empty ? null : webStream(stream), { status: res.statusCode, headers: answer }));
     });
     if (body != null) req.write(body);
     req.end();
