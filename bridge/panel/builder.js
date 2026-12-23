@@ -169,13 +169,15 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
   }
   /** The app a change is for, as far as the page knows it: a version of one's own is made of one with the same name. */
   const changed = (j) => apps.find((a) => a.id === j.id) ?? apps.find((a) => a.name === j.name);
+  /** To the field for a wish. While the chat's line stands for it, it is not on the screen and takes no keyboard: then to the title. */
+  const toWant = () => { const want = $('app-want'); want.focus(); if (document.activeElement !== want) $('apps').querySelector('h1')?.focus(); };
   /** Stops a build or a change, or takes a failed one off the list; the wish goes back where it can be written on. */
   async function drop(j, back = true) {
     if (watching === j.id) { watching = ''; seen = null; }
     if (!await act('own-apps-drop', { id: j.id })) return false;
     const at = back && j.change && !one && changed(j);
     if (at) { open(at.id); part = 'ask'; draft = j.request; draw(); find('app-part', at.id, 'change-text')?.focus(); return true; }
-    if (one) { draft = back ? j.request : ''; part = back ? 'ask' : ''; draw(); find(back ? 'app-part' : 'app-end', one, back ? 'change-text' : 'change')?.focus(); } else if (back && !j.change) { putWish(j.request, j.stays); $('app-want').focus(); $('app-ideas').hidden = true; } else if (!j.change) $('app-want').focus();
+    if (one) { draft = back ? j.request : ''; part = back ? 'ask' : ''; draw(); find(back ? 'app-part' : 'app-end', one, back ? 'change-text' : 'change')?.focus(); } else if (back && !j.change) { putWish(j.request, j.stays); $('app-want').focus(); $('app-ideas').hidden = true; } else toWant();
     return true;
   }
   /** What is being made: how far it is, its one question, or why it was not built. */

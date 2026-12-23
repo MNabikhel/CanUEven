@@ -864,7 +864,12 @@ async function removeApp(a) {
   askingDelete = '';
   await refreshApps();
   drawApps();                                     // the question goes away, also when the delete was refused
-  if (gone) { note('app-note', t('"{n}" is deleted.', { n: a.name }), 'good'); $('app-want').focus(); }
+  if (gone) { note('app-note', t('"{n}" is deleted.', { n: a.name }), 'good'); toWant(); }
+}
+/** The field for a wish is not on the screen while the chat's line stands for it: then the keyboard goes to the title. */
+function toWant() {
+  $('app-want').focus();
+  if (document.activeElement !== $('app-want')) $('apps').querySelector('h1').focus();
 }
 
 // ---- Settings -----------------------------------------------------------------------

@@ -424,11 +424,9 @@ test('opening or reloading a screen by its name in the address leaves the menu i
 
 test("the room kept clear for Settings' Save bar is kept only on Settings, so Try it opens at its top", () => {
   const html = fs.readFileSync(path.join(here, '..', 'panel.html'), 'utf8').replace(/\/\*[^]*?\*\//g, '');
-  const rules = [...html.matchAll(/([^{}]*)\{[^{}]*scroll-padding[\w-]*\s*:/g)].map((m) => m[1].trim().split(/\s*,\s*/));
-  assert.match(html, /scroll-padding-bottom:\s*[1-9]\d*px/, 'Settings keeps a field reached with Tab clear of its Save bar');
-  for (const selectors of rules) {
-    for (const s of selectors) assert.match(s, /^(main|html):has\(#settings:not\(\[hidden\]\)\)$/, s);
-  }
+  assert.match(html, /#settings :is\([^{}]*\{ scroll-margin-bottom: calc\(var\(--chat-h, 0px\) \+ 120px\)/, 'Settings keeps a field reached with Tab clear of its Save bar');
+  // as scroll padding of the whole page it also moved screens that have no Save bar, and the page when the chat's field was used
+  assert.doesNotMatch(html, /scroll-padding/);
 });
 
 test('the screen links to the guides it names and promises only what CanUEven does', () => {

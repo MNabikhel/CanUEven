@@ -254,6 +254,7 @@ export function startChat({ host, go, at, language, tool = () => {}, confirm = a
       await arrived(line);
     } catch (e) { await failed(e); }
     changed();
+    toField();                          // the button that was pressed is gone
     look();
   }
   async function did(action) {

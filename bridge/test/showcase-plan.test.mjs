@@ -235,6 +235,14 @@ test('more, shorter, instead, two at once, and start over', async () => {
   const a = await planned('write the report, a walk, email'); await more(a, 'remove the walk and the report'); assert.equal(blocks(a), 'Email 120');
   for (const said of ['start over', 'Start over.', '重来']) { const b = await running('report, a walk'); await more(b, said); assert.match(painted(b), /What do you want to do/); assert.deepEqual(told(b), []); assert.equal(b.screen.bottom, 'Tap: talk   Up: last plan again'); }
 });
+test('more of a block that is over is one new block of just those minutes', async () => {
+  const before = 'Walk 20 | Write the report 100';
+  for (const [first, said, want, lang] of [
+    ...['walk 10 minutes more', 'walk ten more minutes', 'walk 10 minutes longer', 'extend the walk by 10 minutes', 'add 10 minutes to the walk', 'ten more minutes for the walk'].map((s) => ['a walk 20 minutes, write the report', s, `${before} | Walk 10`]),
+    ['a walk 20 minutes, write the report', 'walk 10 minutes more, email', `${before} | Walk 10 | Email 5`],
+    ...['散步加十分钟', '散步再加10分钟', '散步延长十分钟'].map((s) => ['散步二十分钟，写报告', s, '散步 20 | 写报告 100 | 散步 10', 'zh']),
+  ]) { const a = await running(first, { lang }); await a.wait(25); await more(a, said); assert.equal(blocks(a), want, said); }
+});
 test('one correction may name several blocks, in the words people use', async () => {
   const plan = 'Email 20 | Walk 50 | Write the report 50';
   for (const [said, want] of [

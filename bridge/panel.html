@@ -207,8 +207,11 @@
   .save:not(:has(> :not([hidden]))), #unsaved:has(~ #saved:not([hidden])) { display: none; }
   #save-bar span { overflow-wrap: anywhere; min-width: 0; } #saved { flex: 1 1 280px; } #saved.busy::before { content: ""; display: inline-block; width: 14px; height: 14px; margin-right: 8px; vertical-align: -2px; border: 2px solid var(--edge); border-right-color: transparent; border-radius: 50%; animation: spin 1s linear infinite; }
   @media (prefers-reduced-motion: reduce) { #saved.busy::before { animation: none; border: 2px dotted var(--ink); } }
-  html:has(#settings:not([hidden])) { scroll-padding-bottom: 120px; }   /* a field reached with Tab stays clear of the Save bar */
-  @media (max-height: 560px) { .save { position: static; } html:has(#settings:not([hidden])) { scroll-padding-bottom: 0; } }
+  /* what is reached with Tab stays clear of the chat's line at the foot (--chat-h: panel/chat-page.js), in Settings also of the Save bar.
+     On the things themselves, not as the page's scroll padding: with that, the page jumps when the chat's own field is used. */
+  .screen :is(a, button, input, select, textarea, summary, [tabindex]) { scroll-margin-bottom: calc(var(--chat-h, 0px) + 16px); }
+  #settings :is(a, button, input, select, textarea, summary):not(.save *) { scroll-margin-bottom: calc(var(--chat-h, 0px) + 120px); }
+  @media (max-height: 560px) { .save { position: static; } #settings :is(a, button, input, select, textarea, summary):not(.save *) { scroll-margin-bottom: calc(var(--chat-h, 0px) + 16px); } }
 
   /* closed lines of My things and Connectors: on the first, what a line is about stands on the second edge; on the other, under its name */
   .closed .about { margin-right: auto; }
