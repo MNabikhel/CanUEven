@@ -239,6 +239,7 @@ function tasksNow() {
   const due = list.filter((t) => !t.done && t.due && String(t.due).slice(0, 10) <= today).map((t) => ({ id: `t${t.id}`, name: t.text, ref: t.id, min: todo[t.id]?.min ?? GUESS, guess: todo[t.id]?.min === undefined }))
     .filter((t) => todo[t.ref]?.done !== today && todo[t.ref]?.skip !== today);
   const all = [...mine.filter((t) => t.came), ...mine.filter((t) => !t.came), ...due];
+  if (run && run.since > now) run = { ...run, since: now };                 // never more left than there was
   const running = run && dayOf(run.since) === today && all.find((t) => t.id === run.id);
   if (!running) return all;
   return [{ ...running, min: Math.max(LEFT_OVER, running.min - Math.floor((now - run.since) / MIN)), running: true, up: running.min <= Math.floor((now - run.since) / MIN) }, ...all.filter((t) => t !== running)];
@@ -657,7 +658,10 @@ app({
   down(g) { return move(g, 1); },
   tick(g) {
     if (busy || !loaded || rolling) return undefined;                          // the picture on the way is not drawn over
-    if (g.now().getTime() - asked > 5 * MIN) return look(g);
+    const t = g.now().getTime();
+    // a new day, or a clock that was set back, asks again at once: what was read no longer says what is so
+    if (run && run.since > t) { run = { ...run, since: t }; keep(g); }         // a clock set back adds nothing to a running task
+    if (Math.abs(t - asked) > 5 * MIN || dayOf(t) !== dayOf(asked)) return look(g);
     return draw(g);
   },
   // a sentence said while the app is closed. The calendar cannot be read here, so no time is ever answered.

@@ -143,3 +143,15 @@ test('a task ticked by saying so is named on the line until the next touch', asy
   await a.down();
   assert.doesNotMatch(a.text, /Done: Email/);
 });
+
+test('over midnight and after the clock is set back, the calendar is read again at once; a running task does not grow', async () => {
+  let reads = 0;
+  const a = open('home-by', { at: new Date(2026, 11, 22, 23, 59), kept: { day: { own: [], leave: 1080 } }, use: async (tool) => { if (tool === 'events') reads += 1; return tool === 'events' ? { events: [] } : { todos: [] }; } });
+  await a.start();
+  const before = reads;
+  await a.wait(2);
+  assert.ok(reads > before, `${before} ${reads}`);
+  const b = open('home-by', { at: new Date(2026, 11, 22, 13, 1), kept: { day: { own: [{ id: 's', name: 'Slides', min: 60, guess: false, came: false, day: '2026-12-22' }], leave: 1080, run: { id: 's', since: +new Date(2026, 11, 22, 14) } } }, use: null });
+  await b.start();
+  assert.match(b.text, /14:01/, b.text);
+});
