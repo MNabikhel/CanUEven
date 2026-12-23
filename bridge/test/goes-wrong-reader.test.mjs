@@ -45,3 +45,20 @@ test('the chat on the computer, in Chinese, gives the reason a company does not 
   const said = await (await fetch(`${route}chat/say`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: base }, body: JSON.stringify({ text: '法国的首都是哪里', language: 'zh' }) })).text();
   assert.match(said, /OpenAI 没有接受这个 API 密钥/, said);
 });
+
+test('Home on the computer, in Chinese: a speech server that fails is said in Chinese', async () => {
+  const screens = await import('../panel/screens.js'), t = wordsIn('zh', screens.ZH, screens.FORMS);
+  for (const why of [
+    'The speech-to-text server did not accept STT_API_KEY. Check it in bridge/.env.',
+    'The speech-to-text server asks for a key. Put it in STT_API_KEY in bridge/.env.',
+    'The speech-to-text server could not turn the recording into text (it answered 500).',
+    'The speech-to-text server sent something that is not a transcript. Check STT_URL.',
+    'The speech-to-text server took more than a minute. Try a shorter question or a smaller speech model.',
+    "Can't reach the speech-to-text server at http://192.168.0.5:9000.",
+    'The speech-to-text server at http://192.168.0.5:9000 tried to pass the recording on to another address, so it was not sent. Set STT_URL to the speech server\'s own address.',
+  ]) for (const said of [`The last recording was not turned into text. ${why}`, `Ready, on this computer. The last recording was not turned into text. ${why}`]) {
+    const shown = t(said);
+    assert.doesNotMatch(shown, /[a-z]{3,} [a-z]{3,}/, shown);
+    assert.match(shown, /^(?:就绪，在这台电脑上。)?上一段录音没有转成文字。/);
+  }
+});

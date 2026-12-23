@@ -77,6 +77,8 @@ export const ZH = {
 };
 /** Lines that come with something in them already. */
 export const FORMS = {
+  // first: a form further down ("..., on {y}-{m}-{d}") takes "Ready, on ... speech-to-text ..." for a date
+  'Ready, {w}. The last recording was not turned into text. {r}': '就绪，{w}。上一段录音没有转成文字。{r}', 'The last recording was not turned into text. {r}': '上一段录音没有转成文字。{r}',
   ...MORE_FORMS, ...SHARED_FORMS,
   // Home: a model that works. 'Download anyway' stands before 'Download {m}', which would take it for a model's name
   'Download anyway ({n} GB)': '仍然下载（{n} GB）', 'Quicker, but makes more mistakes: {m} ({n} GB)': '更快，但错误更多：{m}（{n} GB）',
@@ -96,6 +98,10 @@ export const FORMS = {
   '{g} of {t} GB, about {n} minutes left': '已下载 {g}，共 {t} GB，大约还要 {n} 分钟', '{g} of {t} GB, about a minute left': '已下载 {g}，共 {t} GB，大约还要 1 分钟', '{g} of {t} GB': '已下载 {g}，共 {t} GB',
   "A good fit for this computer's {n} GB of memory. LM Studio downloads it from its own catalogue, and CanUEven loads it when it is here. Any other chat model works too: download it in LM Studio's Discover tab.": '适合这台电脑的 {n} GB 内存。LM Studio 会从自己的目录下载，下载好后 CanUEven 会载入它。也可以在 LM Studio 的 Discover 页下载别的聊天模型。',
   // 'Ready, ...' of the model and of the hearing, with what comes after it
+  'The speech-to-text server did not accept STT_API_KEY. Check it in bridge/.env.': '语音转文字服务器不接受 STT_API_KEY。请在 bridge/.env 里检查。', 'The speech-to-text server asks for a key. Put it in STT_API_KEY in bridge/.env.': '语音转文字服务器需要密钥。请把它写在 bridge/.env 的 STT_API_KEY 里。',
+  'The speech-to-text server could not turn the recording into text (it answered {n}).': '语音转文字服务器没能把录音转成文字（它回应了 {n}）。', 'The speech-to-text server sent something that is not a transcript. Check STT_URL.': '语音转文字服务器发来的不是转写的文字。请检查 STT_URL。',
+  'The speech-to-text server took more than a minute. Try a shorter question or a smaller speech model.': '语音转文字服务器超过一分钟没有回应。请说短一点，或者换一个小一点的语音识别模型。', "Can't reach the speech-to-text server at {u}.": '连不上语音转文字服务器：{u}。',
+  "The speech-to-text server at {u} tried to pass the recording on to another address, so it was not sent. Set STT_URL to the speech server's own address.": '语音转文字服务器 {u} 想把录音转到另一个地址，所以没有发送。请把 STT_URL 设为语音服务器自己的地址。',
   'Ready, {w}. {r}': '就绪，{w}。{r}', 'Ready, at {c}, over the internet': '就绪，在 {c}，通过互联网',
   'The last question could not use it. {e}': '上一个问题没有用上它。{e}',
   'On. Questions about your work are looked up in Microsoft 365, through {p}. Every answer ends with "(from Work IQ)" or "(not from Work IQ)".': '已打开。关于工作的问题会通过 {p} 在 Microsoft 365 里查找。每个回答的结尾都会注明是否来自 Work IQ。',
