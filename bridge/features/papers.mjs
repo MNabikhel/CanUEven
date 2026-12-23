@@ -375,6 +375,11 @@ async function look(ctx, question, only) {
 }
 
 /** What a sentence wants from the papers, also one that asks for it step by step; null when it is not for them. */
+/** For the assistant: the sentences of the papers that are about this, two at most, each with where it stands. */
+export async function findInPapers(ctx, about) {
+  await loadSimple();
+  return find(await openPapers(ctx), about, { simple: simple.of }).slice(0, 2).map((p) => `"${p.key}" (${placeOf(p, ctx.zh)})`);
+}
 export async function papersWant(text, ctx) {
   let list = []; try { list = listPapers(ctx); } catch { /* the folder cannot be opened: said when the question is for the papers (run) */ }
   if (/[\u3400-\u9fff]/.test(text)) await loadSimple();

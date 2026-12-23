@@ -6,5 +6,31 @@
     "name": "发言时间",
     "about": "会上谁说了多久。谁说话就滑到谁：它听不出是谁"
   },
-  "uses": []
+  "uses": [],
+  "hears": {
+    "en": [
+      {
+        "say": "who (talked|spoke|has talked|has spoken|is talking) [the] (most|least) [so far|in my meeting|in the meeting]",
+        "ask": true
+      },
+      {
+        "say": "how long (did|has) {name} (talk|speak|talked|spoken) [so far|in my meeting|in the meeting]",
+        "ask": true
+      },
+      {
+        "say": "how long have I (talked|spoken) [so far|in my meeting|in the meeting]",
+        "ask": true
+      }
+    ],
+    "zh": [
+      {
+        "say": "[会上|这次会上|会议上](谁说|谁讲|谁发言)[得|的]最(多|久|少)",
+        "ask": true
+      },
+      {
+        "say": "[会上|这次会上|会议上]{name}(说|讲|发言)了(多久|多长时间|几分钟)",
+        "ask": true
+      }
+    ]
+  }
 }
