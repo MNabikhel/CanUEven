@@ -9,11 +9,12 @@ async function story(cloud) {
   const see = (step, ok, screen = g.screen()) => { if (!ok) wrong.push(`${step}\n    ${String(screen).replace(/\n+/g, ' | ').slice(0, 220)}`); };
   const flat = (s) => String(s).replace(/\s*\n\s*/g, ' ');
   let r = await g.say('Let\'s make an app together.');
-  see('1 the opener asks what the app should do', /What should the app do\?/.test(flat(r.screen)), r.screen);
+  // (waited for by their words: a slow machine answers later than a fixed moment)
+  see('1 the opener asks what the app should do', await g.shows(/What should the app do\?|What should\s+the app do\?/));
   r = await g.say('Count my push-ups, goal twenty.');
-  see('2 the app is there at once', /0 of 20 today/.test(flat(r.screen)), r.screen);
+  see('2 the app is there at once', await g.shows(/0 of 20 today/));
   // without the opener the rest is still tried: the wish is said in full
-  if (!/0 of 20 today/.test(flat(r.screen))) r = await g.say('Make me an app that counts my push-ups, goal twenty.');
+  if (!/0 of 20 today/.test(flat(g.screen()))) { await g.say('Make me an app that counts my push-ups, goal twenty.'); await g.shows(/0 of 20 today/); }
   see('2 nothing was sent to build it', g.builds() === 0, `builds: ${g.builds()}`);
   await g.tap(); await g.tap();
   see('3 two taps count two', /2 of 20 today/.test(flat(g.screen())));
@@ -27,7 +28,7 @@ async function story(cloud) {
   } else see('5 a card asks, with the app\'s name', /For your app Push-Ups\?/.test(card) && /Double tap: just answer/.test(card), r.screen);
   g.answers.push(reply('Push-Ups', 'days in a row', 'cheer at the goal'));
   await g.tap();
-  see('6 the screen says it is being changed', /Changing your app|is changed/.test(flat(g.screen())));
+  see('6 the screen says it is being changed', await g.shows(/Changing your app|is changed/));
   see('6 ready, with the idea', await g.shows(/Idea: cheer at the goal/) && /Down: try the idea/.test(flat(g.screen())));
   await g.tap();
   const before = g.builds();

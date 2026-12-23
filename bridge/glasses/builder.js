@@ -187,6 +187,7 @@ export default {
     /** Changes every five seconds: each change is a message to the glasses. */
     const since = (s) => clock(Math.floor(Math.max(0, now() - s.since) / 5000) * 5);
     const settled = (s) => s.state !== 'building';
+    let turns = 0;                                 // counts what took the display from here: what was asked before is old
     const keys = (s) => w(s.lang).buildKeys;
     /** Building can cost money, so it waits until the tap was surely one, and not the start of Even's menu. */
     async function start() {
@@ -255,7 +256,13 @@ export default {
         waiting.push(s); tellNext(); return;                               // something else was said or came in between
       }
       if (!settled(s)) { if (shown?.id === id) { shown = s; redraw(); } return; }
-      if (s.state === 'stopped' && shown?.id !== id) return;               // stopped on the computer: nothing to say
+      // stopped on the computer, or dropped by what the wearer said next: nothing to say unless its screen is looked at
+      if (s.state === 'stopped' && (shown?.id !== id || !isOpen())) {
+        const at = waiting.findIndex((x) => x.id === id);
+        if (at >= 0) waiting.splice(at, 1);
+        if (shown?.id === id) shown = null;
+        return;
+      }
       waiting.push(s);
       tellNext();
     }
@@ -273,7 +280,11 @@ export default {
       asking = true; askedAt = now();
       for (const [id, mine] of [...watched]) {
         if (now() - mine.since > GIVE_UP) { watched.delete(id); continue; }
-        try { heard(id, await get(`builder-news?id=${id}${mine.sketch ? `&sketch=${mine.sketch.n}` : ''}`)); } catch { /* no answer right now: ask again in a moment, and go on with the next one */ }
+        try {
+          const before = turns, news = await get(`builder-news?id=${id}${mine.sketch ? `&sketch=${mine.sketch.n}` : ''}`);
+          // asked before the wearer said something else, answered after: it may be about a question that is answered by now
+          if (turns === before) heard(id, news);
+        } catch { /* no answer right now: ask again in a moment, and go on with the next one */ }
       }
       asking = false;
     }
@@ -388,7 +399,7 @@ export default {
       covered() { stopping = null; if (shown?.state === 'asking') post('builder-asked', { id: shown.id, off: true }).catch(() => {}); saidAt = -Infinity; },
       comesUp() { if (shown?.state === 'asking' && watched.get(shown.id)?.told === shown.question) here(); },
       asks: () => shown?.state === 'offer' && shown.step === 'ask',
-      away() { shown = null; stopping = null; },
+      away() { turns += 1; shown = null; stopping = null; },
       /** What is said while it is made or has just become ready can be about it: "stop", "make the text bigger". */
       // also: the card that waits (a spoken yes is for it), and the app that words or a failure were about
       about: () => (shown?.state === 'offer' && shown.step === 'ask' ? { kind: 'builder', offer: shown.ticket, ...(unseen(shown) ? { unread: true, page: (shown.seen ?? 0) + 1 } : {}) }
