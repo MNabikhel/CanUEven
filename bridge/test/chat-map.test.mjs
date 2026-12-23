@@ -64,3 +64,7 @@ test('badly typed words still find the control, and only offer it', () => {
   const mend = mender(['shopping list', 'set up the calendar']);
   assert.equal(mend('Shoping lsit, calend'), 'shopping list, calendar'); assert.equal(mend('setupthe calendar'), 'set up the calendar'); assert.equal(mend('zzzz qq'), 'zzzz qq');
 });
+
+test('an ordinary question gets no buttons from a word put right', () => {
+  for (const asked of ['why is the sky blue', 'where do I begin with gardening', 'how do I charge a customer', 'what is a fair rent increase']) assert.deepEqual(nearest(asked), [], asked);
+});

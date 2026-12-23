@@ -136,7 +136,13 @@ const worth = (p) => Math.log(1 + KNOWN.length / (rare.get(p) ?? KNOWN.length));
 const mend = mender(KNOWN.flatMap((k) => [...k.entry.en, k.entry.does]));
 /** Up to `n` controls whose everyday words are nearest the sentence; [] when nothing shares a telling word. */
 export function nearest(text, n = 3) {
-  const said = parts(mend(text));                              // badly typed words too: this only offers
+  // badly typed words too: this only offers. A question that names no control as it stands is left to be one,
+  // or "why is the sky blue" would be read as "say" and be offered buttons
+  const typed = near(text, n);
+  return !typed.length && /^\s*(?:why|what|how|where|who|when)\b/i.test(text) ? typed : near(mend(text), n);
+}
+function near(text, n) {
+  const said = parts(text);
   const scored = KNOWN.map((k) => {
     const shared = [...said].filter((p) => k.all.has(p));
     const whole = Math.max(0, ...k.phrases.map((ph) => [...ph].filter((p) => said.has(p)).reduce((sum, p) => sum + worth(p), 0) / Math.sqrt(ph.size)));
