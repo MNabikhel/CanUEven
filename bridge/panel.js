@@ -36,7 +36,6 @@ const screens = ['home', 'try', 'apps', 'things', 'connectors', 'settings'];
 const whenThings = [];                                        // what the parts of My things do each time it opens
 let whenConnect = () => {}, whenMay = () => {};
 let drawShortcut = () => {}, hasShortcut = () => false;
-let askMemory = () => {};                                       // panel/memory-ask.js
 let chat = null;                                               // panel/chat-page.js, once it is there
 // fromPage: a button on the page itself, which the new screen hides; the keyboard goes to the new screen's heading
 // #app-<id> is the screen of one app, under Apps (panel/builder.js)
@@ -202,7 +201,6 @@ function drawStatus() {
   drawFacts(state); asNext('home-want', 'home-build-go');
   if (state === 'glasses' || state === 'question') drawGlass();
   drawShortcut(state === 'daily');
-  askMemory(Boolean(h?.llm.ok));                               // only once something answers
   if (h) drawHomeApps();
   drawPrivacy(state);
   drawStopped();
@@ -1417,9 +1415,6 @@ await import('./panel/connect.js').then(({ mountConnect }) => {
 }).catch((e) => { const box = $('connect-part'); if (box) box.textContent = `This part did not open: ${e.message}`; });
 await import('./panel/shortcut.js').then(({ mountShortcut }) => {
   ({ draw: drawShortcut, there: hasShortcut } = mountShortcut({ boxes: [$('shortcut-home'), $('shortcut-settings')], get: (name) => call(`pc/${name}`), post: (name, body) => post(`pc/${name}`, body), say: (text) => { $('say').textContent = text; } }));
-}).catch(() => {});
-await import('./panel/memory-ask.js').then(({ mountMemoryAsk }) => {
-  askMemory = mountMemoryAsk({ box: $('memory-ask'), get: (name) => call(`pc/${name}`), post: (name, body) => post(`pc/${name}`, body), say: (text) => { $('say').textContent = text; } });
 }).catch(() => {});
 await import('./panel/may.js').then(({ mountMay }) => {
   whenMay = mountMay({ line: $('line-may'), box: $('assistant-may'), get: (name) => call(`pc/${name}`), post: (name, body) => post(`pc/${name}`, body), say: (text) => { $('say').textContent = text; }, language: pageLanguage });
