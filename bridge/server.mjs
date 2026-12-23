@@ -731,8 +731,11 @@ async function chatFeature(method, name, body) {
   return (await fn(featureContext({ here: true, encrypted: true }), { query: new URLSearchParams(), body: body ?? null })) ?? {};
 }
 /** The glasses' own rules for a typed sentence: they only match here, and the chat decides whether to run. */
+// a sentence about a list's lines: only then is the chat's rule told of the list this page holds
+const LIST_TALK = /\b(?:remove|delete|cross off|take|tick|check off|bought|got)\b|\boff\b|\blist\b|清单|清單|删|刪|去掉|拿掉|划掉|勾|买了|買了/i;
 async function chatRules(text, at = {}) {
-  const ctx = featureContext({ text, typed: true, tools: true, here: true, encrypted: true, cancel: at.signal ?? null, zone: at.zone ?? '', turn: newTurn() });
+  const list = at.around?.list?.kind === 'list' && LIST_TALK.test(text) ? at.around.list : null;
+  const ctx = featureContext({ text, typed: true, tools: true, ...(list ? { about: list, has: ['list'] } : {}), here: true, encrypted: true, cancel: at.signal ?? null, zone: at.zone ?? '', turn: newTurn() });
   // an English screen is answered in English, also when speech is set to Mandarin only
   if (!ctx.zh && at.language === 'en') ctx.cfg = { ...ctx.cfg, languages: ['en'] };
   const wanted = await featureFor(text, ctx).catch(fromQuestion);
