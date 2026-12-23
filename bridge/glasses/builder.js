@@ -312,6 +312,7 @@ export default {
       },
       covered() { stopping = null; if (shown?.state === 'asking') post('builder-asked', { id: shown.id, off: true }).catch(() => {}); saidAt = -Infinity; },
       comesUp() { if (shown?.state === 'asking' && watched.get(shown.id)?.told === shown.question) here(); },
+      asks: () => shown?.state === 'offer' && shown.step === 'ask',
       away() { shown = null; stopping = null; },
       /** What is said while it is made or has just become ready can be about it: "stop", "make the text bigger". */
       about: () => (shown?.id && ['building', 'asking', 'ready'].includes(shown.state) ? { kind: 'builder', id: shown.id } : null),

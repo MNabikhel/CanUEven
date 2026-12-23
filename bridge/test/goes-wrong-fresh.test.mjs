@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeTools } from '../glasses/index.js';
+import { featureFor } from '../features/index.mjs';
 
 const NOW = Date.parse('2026-12-23T14:00:00Z');
 const page = (answers = {}) => {
@@ -156,4 +157,57 @@ test('"Which one?" and "Delete it?" keep a reminder waiting for a short while on
     await p.wait(1000); p.tools.tap(); await p.wait(10);
     assert.equal(p.text, asked, `${tool.do}: and the question is there again`);
   }
+});
+
+// ---- only what was really shown can be confirmed ----
+const LONG_NOTE = Array.from({ length: 14 }, (_, i) => `line ${i + 1} of the note about the boat`).join('. ');
+const forget = (text = 'the car is on level 3') => ({ kind: 'kept', do: 'forget', id: 'n1', items: [{ id: 'n1', text, at: NOW }], lang: 'en' });
+const touch = async (p, ms = 700) => { await p.wait(ms); p.tools.tap(); await p.wait(10); };
+
+test('"Forget this?" of a long note: the yes counts only after the last page', async () => {
+  const p = page();
+  p.tools.take(forget(LONG_NOTE));
+  assert.match(p.text, /1\/\d/);
+  await touch(p);
+  assert.ok(!p.sent.includes('kept-forget'), 'a tap on page 1 reads on');
+  assert.match(p.text, /2\/\d/);
+  for (let i = 0; i < 5 && !p.sent.includes('kept-forget'); i++) await touch(p);
+  assert.ok(p.sent.includes('kept-forget'), p.text);
+});
+
+test('after a forget or a reminder that failed, "try again" shows the words before anything is done', async () => {
+  for (const [tool, route, words] of [[forget(), 'kept-forget', /level 3/], [{ kind: 'reminders', do: 'cancel', id: 'r', text: 'Friday 9:00\ncall Sam', lang: 'en' }, 'reminders-yes', /call Sam/]]) {
+    let down = true;
+    const p = page({ [route]: () => { if (down) throw new Error('down'); return { ok: true }; } });
+    p.tools.take(tool);
+    await touch(p); await p.wait(10);
+    assert.match(p.text, /try again/i);
+    down = false;
+    const before = p.sent.length;
+    await touch(p);
+    assert.equal(p.sent.length, before, `${route}: nothing is done without the words on the display`);
+    assert.match(p.text, words);
+    await touch(p);
+    assert.ok(p.sent.includes(route) && p.sent.length > before, p.text);
+  }
+});
+
+test('a tap does not say yes to a question that never reached the glasses', async () => {
+  for (const [tool, route] of [[forget(), 'kept-forget'], [{ kind: 'app', do: 'delete', ticket: 't', name: 'Score', lang: 'en' }, 'app-delete'], ...offers.map((o) => [o[1], o[2]])]) {
+    const sent = []; let time = NOW, drawn = [];
+    const tools = makeTools({ now: () => time, confirms: true, draw: (...a) => { drawn = a; }, post: async (name) => { sent.push(name); return { ok: true }; }, get: async () => ({}) });
+    tools.take(tool);
+    time += 2000; tools.tap(); await new Promise((r) => setImmediate(r));
+    assert.ok(!sent.includes(route), `${route}: ${sent}`);
+    tools.shown(drawn[0], drawn[2] ?? drawn[4] ?? undefined);
+    time += 2000; tools.tap(); await new Promise((r) => setImmediate(r));
+    assert.ok(sent.includes(route), `${route}, once it is shown: ${sent}`);
+  }
+});
+
+test('"forget that" after a question for the AI does not offer the note from before it', async () => {
+  const passed = [];
+  const fake = [{ name: 'kept', match: () => null, passed: () => passed.push(1) }];
+  assert.equal(await featureFor('should I add milk and set a timer?', { features: fake, cfg: {}, zh: false }, fake), null);
+  assert.ok(passed.length);
 });

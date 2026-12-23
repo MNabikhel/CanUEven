@@ -23,6 +23,7 @@
 //   picture()         shapes instead of the text of screen(): { shapes, bottom, words } for glasses/paint.js, or null
 //   voice()           the same as CanUEven's own listening screen: { shapes, main, bottom } (voice.js), or null
 //   shown()           what screen() or picture() answered last is on the display now (a page with confirms: true)
+//   asks()            true while a tap says yes to a question: it counts only once the question is on the display
 //   covered(by)       another tool took the display, and the microphone went off with it
 //   words()           what a screen reader on the phone says instead of screen(). For a tool that shows
 //                     what must not stay in the page.
@@ -151,6 +152,7 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
   let cameAt = -Infinity, held = '';
   const early = () => { const ago = now() - cameAt; return ago >= 0 && ago < CAME_MS; };      // not after the clock is set back
   { const [d, s] = [draw, say]; draw = (...a) => { if (!quiet) d(...a); }; say = (...a) => { if (!quiet) s(...a); }; }
+  const unseen = () => Boolean(more.confirms && open && there !== last && tools[open].asks?.());   // a question nobody has seen
   const deaf = () => more.deaf?.();
   const waits = () => (under && tools[under].comesBack?.() ? under : (under = ''));   // it can have been closed by the question
   const keyOf = (text, picture) => (picture ? `${text}\n${JSON.stringify(picture)}` : text);
@@ -221,7 +223,7 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
       return Object.values(tools).some((t) => t.back?.());
     }
     const was = open;
-    if (what === 'tap' && early()) return true;
+    if (what === 'tap' && (early() || unseen())) return true;
     if (tools[open][what]?.() === PASS) return false;
     if (open === was) { show(); if (what !== 'close') aloud('new'); }
     return true;
@@ -257,7 +259,7 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     /** The lines of the first screen: what runs on while something else is on the display, two at most. */
     get notes() { return notes(open).map(({ text, opens, ends }) => ({ text, opens, ends })); },
     get note() { return notes(open).map((n) => n.text).join('\n'); },
-    tap() { const was = open, ignored = open && early(), done = does('tap'); tapped = done && !ignored ? was : ''; return done; },
+    tap() { const was = open, ignored = open && (early() || unseen()), done = does('tap'); tapped = done && !ignored ? was : ''; return done; },
     up: () => touch('up'), down: () => touch('down'),
     /** These are the open tool's only when it has a use for them. */
     hold: () => Boolean(meant()?.hold) && touch('hold'), letGo: () => Boolean(meant()?.letGo) && touch('letGo'), talk: () => Boolean(meant()?.talk) && touch('talk'),
