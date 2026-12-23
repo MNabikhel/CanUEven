@@ -867,7 +867,7 @@ async function ask(route, init, { question = '', again = '', whole = null } = {}
   if (again) { card = beginAgain(again); cardChanged(); } else if (question) { begin(question); cardChanged(); }
   let r, problem = null, how = again;
   // the computer is told that tools can open here, and what is on the display (a step, for example)
-  init.headers = { ...init.headers, 'X-Tools': btoa(String.fromCharCode(...utf8.encode(JSON.stringify({ about: tools.about, has: tools.has, timers: tools.timers, hour12: twelve() })))) };
+  init.headers = { ...init.headers, 'X-Tools': btoa(String.fromCharCode(...utf8.encode(JSON.stringify({ about: tools.about, has: tools.has, timers: tools.timers, older: tools.older, hour12: twelve() })))) };
   try {
     const onEvent = (ev) => {
       if (ev.heard) {
