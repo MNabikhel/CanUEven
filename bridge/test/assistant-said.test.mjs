@@ -78,3 +78,8 @@ test('one part switched off: the other is done, and that one is named with the r
     assert.deepEqual(r.did, did, text); assert.match(r.reply, says, text);
   }
 });
+
+test('"remind me at 11 to order gloves" is one order, not cut at "order"', async () => {
+  const { notUsed } = await import('../assistant/nothing.mjs');
+  assert.deepEqual(notUsed('remind me tonight at 11 to order gloves', { reply: 'ok', tool: { kind: 'reminders', do: 'set', label: 'order gloves' } }), []);
+});

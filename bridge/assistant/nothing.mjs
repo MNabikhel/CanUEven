@@ -28,7 +28,7 @@ const NAMED = /^(?:[Cc]all|[Pp]hone|[Rr]ing) (?!It\b|Me\b|This\b|That\b)[A-Z]\w*
 // ---- what was said and not used ----------------------------------------------------------
 // One check at the end, whatever feature did the work: the words used are compared with the words said, and a part
 // that asked for something and left no trace in what was done is named. No feature can drop a rest in silence.
-const CUT = /[,;!?，。；！？]|\.(?!\d)|\b(?:and|then|plus|also)\b|然后|然後|接着|接著|并且|並且|顺便|順便|同时|同時|再(?=把|设|設|加|计|計|定|提醒|给|給|打开|打開)|(?<=.{3})(?=(?:昨天|前天)提醒)|(?<=[钟鐘秒时時])\s*(?=提醒|把|打开|打開|关掉|關掉|给|給|发|發)|(?<=.{3})[ ](?=(?:add|put|send|order|email|turn (?:on|off)|remind me yesterday)\b)/iu;
+const CUT = /[,;!?，。；！？]|\.(?!\d)|\b(?:and|then|plus|also)\b|然后|然後|接着|接著|并且|並且|顺便|順便|同时|同時|再(?=把|设|設|加|计|計|定|提醒|给|給|打开|打開)|(?<=.{3})(?=(?:昨天|前天)提醒)|(?<=[钟鐘秒时時])\s*(?=提醒|把|打开|打開|关掉|關掉|给|給|发|發)|(?<=.{3})(?<!\bto)[ ](?=(?:add|put|send|order|email|turn (?:on|off)|remind me yesterday)\b)/iu;
 const SKIP = /^(?:(?:and|also|then|plus|please|ok(?:ay)?|now|oh|um+|uh)\b[ ]*)+/i;
 const WISH = /^(?:set|start|add|put|stick|throw|chuck|pop|remind|wake|open|show|stop|cancel|pause|resume|clear|remove|delete|tick|cross|move|send|email|order|buy|call|text|book|pay|reply|forward|turn|switch|give me|tell (?!me\b)|schedule|make (?!it\b|that\b)|create|write|note|play|another)\b|^(?:\S+ (?:for|on) (?:the |my )?\S)/i;
 const ZH_WISH = /^(?:(?:昨天|前天)提醒|设|設|定|加|添|把|提醒|计时|計時|打开|打開|停|取消|发|發|打电话|打電話|给|給|买|買|订|訂|删|刪|记|記|写|寫|放)/u;
