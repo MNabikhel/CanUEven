@@ -139,7 +139,7 @@ const glassapps = {
     const { store: apps } = glassApps(ctx);
     if (!/\p{Script=Han}/u.test(text)) return appWish(text, apps.list(), { heard: !ctx.typed });
     // both in the same Chinese script: 喝水记录 is the app 喝水記錄
-    const all = apps.list(), script = async (t) => (await ctx.script?.(t)) ?? t;
+    const all = apps.list(), script = async (t) => (await ctx.script?.(t.replace(/計畫/g, '計劃'))) ?? t;
     const same = await Promise.all(all.map(async (a) => ({ ...a, name: await script(a.name), ...(a.zh ? { zh: { name: await script(a.zh.name) } } : {}) }))), wish = appWish(await script(text), same, { heard: !ctx.typed });
     const own = (a) => all.find((x) => x.id === a.id);
     return wish && { ...wish, ...(wish.app ? { app: own(wish.app) } : {}), ...(wish.apps ? { apps: wish.apps.map(own) } : {}) };

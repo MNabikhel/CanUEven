@@ -7,7 +7,8 @@ import { inPlainChinese } from './chinese.mjs';
 // the whole of what was said, without its commas and full stops. A question (吗, ？, ?) is none of these
 const WORD = /^(?:啊|哎呀?|唉|呃|嗯+|哦|噢|那个|那個|那|还是|還是|好吧|好了)*(?:(?:帮我|幫我)?取消(?:掉|它|吧)?|算(?:了|啦)|不要(?:了|啦)|不用(?:了|啦)|当我没说|當我沒說)+(?:啊|呀|啦|吧|了|喔|哦|噢|咯|囉)*$/u;
 const EN_WORD = /^(?:(?:oh|ok|okay|um+|uh+|er+|no|nah|yeah|wait|sorry|actually|please) )*(?:never ?mind(?: that)?|(?:cancel|scratch|forget|delete|remove) (?:that|this|it)|forget about (?:that|it))(?: (?:please|thanks|thank you|then|actually))*$/i;
-const UNDO = /^(?:帮我|幫我|请|請)?(?:撤回|撤销|撤銷|撤消)(?:一下)?(?:(?:刚才|剛才|刚刚|剛剛|上一步)(?:的|那个|那個|那条|那條|那一步|操作)?|那个|那個|操作)?[吧啦了]?$/u;
+const NOW = '(?:(?:刚才|剛才|刚刚|剛剛|上一步)(?:的|那个|那個|那条|那條|那一步|操作)*|那个|那個|操作)';
+const UNDO = new RegExp(`^(?:帮我|幫我|请|請)?(?:把?${NOW})?(?:撤回|撤销|撤銷|撤消|收回|复原|復原)(?:一下)?${NOW}?[吧啦了]?$`, 'u');
 const EN_UNDO = /^(?:(?:oh|ok|okay|um+|uh+|er+|no|wait|sorry|actually|please) )*(?:take (?:that|it) back|take back (?:that|it)|undo(?: (?:that|this|it|the last one))?)(?: (?:please|thanks|thank you))*$/i;
 const plain = (text) => String(text ?? '').replace(/[\s，,。.、！!…~～]+/gu, ' ').trim();
 export const undoWord = (text) => UNDO.test(plain(text).replace(/ /g, '')) || EN_UNDO.test(plain(text));
