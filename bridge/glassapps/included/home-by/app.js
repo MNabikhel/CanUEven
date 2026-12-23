@@ -1,7 +1,6 @@
-// Home By: no AI; no calendar or to-do title is kept.
 const WORDS = {
  en: {
- by: 'Home by', about: 'All done about', noCal: 'All done by', sample: 'Home by, a sample day', asOf: 'as of {t}', over: '{t} over', past: 'Leave {l}|{t} too long', before: 'Leave {l}|{t} spare', right: 'Leave {l}|right on time', done: 'Done for today', min: '{n} min', hours: '{h} h {m} min', whole: '{h} h',
+ by: 'Home by', about: 'All done about', noCal: 'All done by', sample: 'Home by, a sample day', asOf: 'as of {t}', past: 'Leave {l}|{t} too long', before: 'Leave {l}|{t} spare', right: 'Leave {l}|right on time', done: 'Done for today', min: '{n} min', hours: '{h} h {m} min', whole: '{h} h',
  guess: 'guess', cur: 'Now: {name}', nc: 'no calendar', without: 'If you skip {name}: done by {t}', dropped: '{name} is off today. It fits', off: '{name} is off today', keysOwn: 'Tap: say your own day   Swipe: next', keysUndo: 'Tap: say your own day   Up: take it back', keysTake: 'Tap: change   Up: take it back', more: '{n} more', unnamed: '{n} with no day not counted', meeting: 'Meeting', task: 'Task', came: 'Came up',
  now: 'now', comma: ', ', keys: 'Tap: change   Swipe: next piece', keysMeet: 'Tap: see it   Swipe: next piece', keysAdd: 'Tap: talk   Swipe: next piece', keysTalk: 'Tap: not today   Swipe: next', keysBack: 'Tap: back', keysPick: 'Tap: do it   Swipe: move',
  add: 'Add: say a task and how long', empty: 'Tap, then say a task and how long', like: 'Like: "budget 45 minutes, email 20, leave at six"', noTodos: 'No to-do list connected: say your tasks.', hint: 'What is still to do? Like:\n"budget 45 minutes, email 20"', deaf: 'I did not hear anything. Tap to try again.',
@@ -11,7 +10,7 @@ const WORDS = {
  ask2: 'When do you want to leave? Swipe to +, tap', sure: 'Leave at {t}?', onNext: ' tomorrow', keysOther: 'Tap: yes   Swipe: other time', which2: 'Say the time with am or pm: leave at 6 pm', keysSure: 'Tap: yes   Swipe: no, it is a task', notTaken: 'Not taken: {t}', ticked: 'Done: {name}', appt: 'Appointment', passed: '{t} is already past today. Nothing added. When is it?', apptLater: 'A set time is only kept for today. Nothing added.', which: '“{a}” or “{b}”? Say the full name. Nothing ticked off.',
  },
  zh: {
- by: '可以下班', about: '大约做完', noCal: '预计做完', sample: '下班时间（示例）', asOf: '{t} 的数据', over: '超时{t}', past: '{l}走|超出{t}', before: '{l}走|富余{t}', right: '{l}走|刚刚好', done: '今天做完了', min: '{n}分钟', hours: '{h}小时{m}分钟', whole: '{h}小时',
+ by: '可以下班', about: '大约做完', noCal: '预计做完', sample: '下班时间（示例）', asOf: '{t} 的数据', past: '{l}走|超出{t}', before: '{l}走|富余{t}', right: '{l}走|刚刚好', done: '今天做完了', min: '{n}分钟', hours: '{h}小时{m}分钟', whole: '{h}小时',
  guess: '估计', cur: '现在：{name}', nc: '没有日历', without: '如果不做{name}，{t}做完', dropped: '今天不做{name}，来得及', off: '今天不做{name}', keysOwn: '轻点：说说你的一天   滑动：下一项', keysUndo: '轻点：说说你的一天   上滑：撤回', keysTake: '轻点：修改   上滑：撤回', more: '还有{n}项', unnamed: '{n}项没有日期，没算进去', meeting: '会议', task: '任务', came: '临时有事',
  now: '现在', comma: '，', keys: '轻点：修改   滑动：下一项', keysMeet: '轻点：查看   滑动：下一项', keysAdd: '轻点：说话   滑动：下一项', keysTalk: '轻点：今天不做   滑动：下一项', keysBack: '轻点：返回', keysPick: '轻点：确定   滑动：选择',
  add: '添加：说一件事和要多久', empty: '轻点，说一件事和要多久', like: '比如：“预算45分钟，邮件20分钟，六点下班”', noTodos: '没有连接待办清单：直接说出来。', hint: '还有什么要做？比如：\n“预算45分钟，邮件20分钟”', deaf: '什么也没听到。轻点再试一次。',
@@ -73,7 +72,7 @@ function plan(now, leave, meetings, tasks, until = new Date(now).setHours(24, 0,
  const gap = next ? next.start - t : Infinity;
  if (gap < left && gap < LEAST_GAP * MIN) { t = next.end; continue; }
  const take = Math.min(gap, left), last = pieces.at(-1);
- if (last && last.id === task.id && last.end === t) last.end = t + take; else pieces.push({ kind: 'task', id: task.id, name: task.name, start: t, end: t + take, guess: Boolean(task.guess) });
+ if (last && last.id === task.id && last.end === t) last.end = t + take; else pieces.push({ kind: 'task', id: task.id, name: task.name, start: t, end: t + take, guess: !!task.guess });
  t += take; left -= take; finish = t;
  }
  }
@@ -289,7 +288,7 @@ function sampleDay() {
  const named = (en, cn) => (!zh ? en : w === WORDS['zh-Hant'] ? hant(cn) : cn);
  const meetings = [['Team meeting', '例会', 30, 60], ['Client call', '客户电话', 105, 135], ['Design review', '设计评审', 165, 195], ['One to one', '单独面谈', 225, 240]]
  .map(([en, cn, from, to]) => ({ title: named(en, cn), start: h(from), end: h(to), allDay: false }));
- const tasks = [['Budget', '预算', 60], ['Email', '邮件', 20], ['Slides', '幻灯片', 45, true], ['Report', '报告', 90]].map(([en, cn, min, guess], i) => ({ id: `x${i + 1}`, name: named(en, cn), min, guess: Boolean(guess) }));
+ const tasks = [['Budget', '预算', 60], ['Email', '邮件', 20], ['Slides', '幻灯片', 45, true], ['Report', '报告', 90]].map(([en, cn, min, guess], i) => ({ id: `x${i + 1}`, name: named(en, cn), min, guess: !!guess }));
  return { meetings, tasks: tasks.filter((t) => t.id !== left?.id), leave: plan(now, h(360), meetings, tasks).finish - 25 * MIN };
 }
 function day() {
@@ -415,7 +414,7 @@ function titleOf(d) {
  const title = d.sample ? w.sample : d.guess ? w.about : w.noCal;
  return stale ? `${title}, ${say(w.asOf, { t: clock(read) })}` : title;
 }
-const WIDE = [0.674, 0.431, 0.63, 0.646, 0.676, 0.639, 0.649, 0.582, 0.651, 0.649];
+const WIDE = [0.67, 0.43, 0.63, 0.65, 0.68, 0.64, 0.65, 0.58, 0.65, 0.65];
 function head(d, shown) {
  const late = Math.round((shown - d.leave) / MIN), said = clock(shown);
  const [, before, digits, after] = /^(\D*?)\s*(\d{1,2}[:.]\d\d)\s*(\D*)$/.exec(said) ?? [null, '', said, ''];
@@ -430,6 +429,7 @@ function head(d, shown) {
  const lines = means ? means.split('|') : [], fits = () => [24, 20].find((s) => lines.every((l) => 546 - D.wide(l, s) >= x));
  let size = fits();
  if (!size && tail) { x -= Math.round(D.wide(after, 36)); tail.at = [x, 52]; size = fits(); }
+ if (!size && before) { const c = Math.round(D.wide(before, 12)); out[2].size = 24; out[3].at[0] -= c; x -= c; size = fits(); }
  lines.forEach((text, i) => out.push(D.T(text, 560, 116 - (lines.length - 1 - i) * 28, size ?? 20, { align: 'right' })));
  return out;
 }
@@ -571,7 +571,7 @@ async function look(g) {
  let failed = '', old = false;
  try {
  const answer = await g.use('calendar', 'events', { days: 2, most: 60 });
- events = (answer?.events ?? []).filter((e) => !e.open).map((e) => ({ title: String(e.title || '').trim(), start: Number(e.start), end: Number(e.end), allDay: Boolean(e.allDay) }));
+ events = (answer?.events ?? []).filter((e) => !e.open).map((e) => ({ title: String(e.title || '').trim(), start: Number(e.start), end: Number(e.end), allDay: !!e.allDay }));
  const age = Number(answer?.old) || 0;
  calendar = true; read = g.now().getTime() - age * MIN; old = age > 0 || Boolean(answer?.missing);
  } catch (error) {
@@ -579,7 +579,7 @@ async function look(g) {
  }
  try {
  const answer = await g.use('todos', 'todos', {});
- list = (answer?.todos ?? []).map((t) => ({ id: String(t.id), text: String(t.text ?? ''), due: t.due, done: Boolean(t.done) }));
+ list = (answer?.todos ?? []).map((t) => ({ id: String(t.id), text: String(t.text ?? ''), due: t.due, done: !!t.done }));
  todos = true;
  if (!calendar) read = g.now().getTime();
  const there = new Set(list.map((t) => t.id));
@@ -588,7 +588,7 @@ async function look(g) {
  if (error.code === 'not-connected' || !todos) { todos = false; list = []; if (error.code !== 'not-connected' && error.code !== 'said-no') failed = error.message; } else old = true;
  }
  stale = old;
- broke = Boolean(failed) && !calendar && !todos;
+ broke = !!failed && !calendar && !todos;
  busy = false;
  const first = !loaded;
  loaded = true; now = g.now().getTime();
