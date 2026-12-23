@@ -150,9 +150,9 @@ export default {
     }
     /** Closed on the computer: a new one takes its place, which is opened when it is on the display again. */
     function anew(run) { run.over = 'there'; return newRun(run.app, run.lang); }
-    function visit({ app, view, ticket = '', lang = 'en', asks = false }) {
+    function visit({ app, view, ticket = '', lang = 'en', asks = false, changed = false }) {
       const run = behind([app.id]);
-      under = run && run.app.id === app.id && ((ticket && !asks) || run.shut) ? anew(run) : run;
+      under = run && run.app.id === app.id && ((ticket && !asks) || changed || run.shut) ? anew(run) : run;
       if (under) under.drawn = '';
       if (!passing) passingAt = now();
       passing = true;

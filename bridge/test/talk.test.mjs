@@ -450,6 +450,34 @@ test('"never mind", "cancel that", "scratch that", "撤销": the order just give
   assert.match((await say('cancel that')).reply, /cannot be taken back/i); assert.ok(tools.has.includes('counter'));
   // something that cannot be taken back: said so, and nothing else happens
   assert.match((await say('make the letters bigger')).reply, /./); assert.match((await say('scratch that')).reply, /cannot be taken back/i); assert.deepEqual(timers(), ['pasta']);
+  await clear();
+
+  // after only a question there is nothing to take back: a list from before keeps its lines, and one of one line stays
+  for (const [make, want] of [['make a shopping list with milk and eggs', ['milk', 'eggs']], ['make a shopping list with soap', ['soap']]]) {
+    for (const said of ['take that back', 'undo', '撤销刚才的']) {
+      await say(make); await say('why are bananas good for you');
+      for (const again of [1, 2]) assert.doesNotMatch((await say(said)).reply, /^(?:OK\.|好的。)$/, `${said} ${again}`);
+      assert.deepEqual(lines(), want, said); await clear(); tools.take({ kind: 'list', do: 'clear' });
+    }
+    await say(make); await say('why are bananas good for you');
+    assert.match((await say('undo')).reply, /nothing to take back/i); assert.deepEqual(lines(), want); await clear();
+  }
+
+  // a reminder put right, then taken back: the one from before stands again
+  await say('提醒我五点开会'); const five = (tools.away(), tools.timers.map((x) => x.seconds));
+  await say('不对，是六点'); await say('撤回'); tools.away();
+  assert.equal(tools.timers.length, 1, 'the five o\'clock one is back'); assert.ok(Math.abs(tools.timers[0].seconds - five[0]) < 5); await clear();
+
+  // an app was given a sentence: these do what a swipe up on its picture does
+  const keptByApp = async () => (await request('GET', 'pc/glassapps', undefined, '', false)).json.apps.find((a) => a.id === 'last-time').kept;
+  for (const said of ['take that back', 'take it back', 'scrap that', 'undo', 'never mind', 'cancel that', '撤销', '撤销刚才的']) {
+    const added = await say('I just watered the plants'); assert.equal(added.tool?.do, 'visit', added.reply); assert.ok(await keptByApp(), said);
+    const r = await say(said);
+    assert.match(r.reply, /Taken back|撤销了/, said); assert.equal(await keptByApp(), 0, said); assert.equal(r.tool?.do, 'visit');
+    if (said !== 'never mind') assert.doesNotMatch((await say(said)).reply, /^(?:OK\.|好的。)$/, `${said} twice`); assert.equal(await keptByApp(), 0);
+  }
+  // only looked at: nothing was changed, and that is said
+  await say('when did I last water the plants'); assert.match((await say('take that back')).reply, /Nothing was changed/);
 });
 
 test('"stop" and "don\'t" end nothing that was not meant, and the last word holds', () => {
