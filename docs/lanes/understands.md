@@ -1,7 +1,9 @@
 # lane-understands: the chosen model reads an order when no rule is sure
 
-Branch `claude/lane-understands`. State at 00:35 UTC on 23 December: working, being measured with a real model;
-**not yet ready to join** (the numbers are not in, and the second review is running).
+Branch `claude/lane-understands`. State at 01:55 UTC on 23 December: the full `npm test` (2980 passed, 0 failed,
+13 skipped) and `node test/real-day.mjs` pass with the development branch of 00:55 merged in. A second reader
+reviewed it and tried the yes-or-no screen in a browser, before the last changes to when the model is asked.
+**The number that matters, all 426 sentences with the form, is not in yet.**
 
 ## What a person can do now
 
@@ -35,7 +37,22 @@ A person's computer with a graphics card will be many times faster; that was not
 
 ## Numbers
 
-In progress.
+Real Qwen3 4B Q4_K_M, lane-people's 426 sentences, verdicts from their script (with one correction: the form's
+own request is not counted as "left to the model"). The verdicts have **not** yet been checked by hand.
+
+| | right the first time | wrong | said it did not | silent |
+|---|---|---|---|---|
+| without the form | 29.1% (124 of 426) | 170 | 90 | 42 |
+| with the form | being measured | | | |
+
+The first 136 sentences, with an older version of the form: 38% with, 35% without. Median time from the end of
+speaking to a finished screen on 4 processor cores and no graphics card: 7 to 11 seconds.
+
+The goal of 85% is far off. Much of what is left is not a matter of words: moving a reminder to another time,
+a stopwatch, a tally or a score, and sums that lane-people's script counts as wrong whenever the model answers
+them.
+
+Other models (Qwen3 1.7B, Qwen3.5 2B, Gemma 4 E2B and E4B) were downloaded and **not** measured.
 
 ## Not tried
 
