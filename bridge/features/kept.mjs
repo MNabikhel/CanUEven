@@ -214,10 +214,11 @@ function zhRequest(said) {
   const inOneWord = /(?:能不能|可不可以|你能|可以|能).*(?:记住|记一下|记下)/u.test(plainZh(said));
   if (keep && asked && inOneWord && /吗$/u.test(s)) { s = s.slice(0, -1); own = own.slice(0, -1); keep[1] = keep[1].replace(/吗$/u, ''); }
   // "记住单词的方法有哪些" asks, mark or none
-  if (keep && (!asked || inOneWord) && !/(?:有哪些|有什么)$|^(?!我).{0,12}的(?:方法|技巧|窍门|办法)$/u.test(keep[1]) && !/^(?:你|您|用(?:中文|英文|简单)|回答)/u.test(keep[1]) && !/(?:什么|哪里|哪儿|怎么|多少|谁)$/u.test(keep[1])) return { do: 'keep', text: tidy(own.slice(keep[0].length)) };
+  if (keep && (!asked || inOneWord) && !/(?:有哪些|有什么)$|^(?!我).{0,12}的(?:方法|技巧|窍门|办法)$/u.test(keep[1]) && !/^(?:你|您|用(?:中文|英文|简单)|回答)/u.test(keep[1]) && !/(?:什么|哪里|哪儿|哪|哪了|几楼|几层|怎么|多少|谁)$/u.test(keep[1])) return { do: 'keep', text: tidy(own.slice(keep[0].length)) };
   let m = s.match(/^(?:忘掉|忘记|忘了|删掉|删除)(?:我(?:说|记|保存)(?:过|了)?的?)?(?:关于|有关)(.+?)(?:的(?:事情?|记录|笔记|内容|话|东西))?$/u);
   if (m) return { do: 'forget', about: m[1], sure: true };
-  m = s.match(/^(?:忘掉|忘记|删掉|删除)(?!一切|所有|全部|密码)(.{2,12})$/u);
+  const forgot = /^(?:忘记|忘了).*(?:了$|哪|什么|多少|几)/u.test(s);        // "忘记我把车停在哪了": "I forgot where ...", a question
+  m = forgot ? null : s.match(/^(?:忘掉|忘记|删掉|删除)(?!一切|所有|全部|密码)(.{2,12})$/u);
   if (m) return { do: 'forget', about: m[1] };
   m = s.match(/^(今天|昨天)?(?:我(今天|昨天)?(?:让|叫)你(?:都)?记(?:住|下)?(?:了|过)?(?:些)?(?:什么|哪些(?:东西|事)?)|我(?:都)?记(?:了|过|住了|下了)(?:些)?(?:什么|哪些(?:东西|事)?)|你(?:都)?记(?:住|得|下)(?:了)?(?:些)?什么|(?:看看?|显示|打开)(?:我)?(?:的)?(?:笔记|记录|记住的(?:东西|事情?|内容)|保存的(?:东西|内容)))$/u);
   if (m) return { do: 'all', day: { 今天: 'today', 昨天: 'yesterday' }[m[1] ?? m[2]] ?? '' };
@@ -293,7 +294,9 @@ function zhWithin(run, there) {
  *  part: things that hold at least half of the question's words will do when none holds all. */
 export function find(items, about, { part = false, others = false, parking = false } = {}) {
   if (parking) {
-    const where = items.filter((i) => i.kind === 'said' && (isChinese(i.text) ? /停在|停到|停了|车.{0,4}在/u.test(plainZh(i.text)) : /\bpark(?:ed|ing)\b|\bcar\b(?:'s| is| was)\b.*\b(?:on|in|at|near|by|outside|behind|under|opposite|next)\b/i.test(i.text)));
+    let where = items.filter((i) => i.kind === 'said' && (isChinese(i.text) ? /停在|停到|停了|车.{0,4}在/u.test(plainZh(i.text)) : /\bpark(?:ed|ing)\b|\bcar\b(?:'s| is| was)\b.*\b(?:on|in|at|near|by|outside|behind|under|opposite|next)\b/i.test(i.text)));
+    const car = where.filter((i) => !/\bparking (?:fee|fine|ticket|permit|cost|charge|meter|app)\b|停车(?:费|票|证|券)/iu.test(isChinese(i.text) ? plainZh(i.text) : i.text));
+    if (car.length) where = car;                                            // what a car park costs is not where the car is
     // "where did I park at the airport": what names the airport, if anything does
     const more = isChinese(about) ? [] : telling(about).filter((w) => !['park', 'car'].includes(w)), named = more.length ? where.filter((i) => more.some((w) => within(w, stems(i.text)))) : [];
     return (named.length ? named : where).sort((a, b) => b.at - a.at);
@@ -421,7 +424,10 @@ export default {
     }
     // Chinese is compared in one kind of characters, whichever it was kept in
     const items = ctx.zh ? await Promise.all(kept.items.map(async (i) => ({ ...i, text: await ctx.script(i.text), question: i.question && await ctx.script(i.question), was: i }))) : kept.items;
-    const found = find(items, asked.about, { part: Boolean(asked.sure), others: Boolean(asked.others), parking: Boolean(asked.parking) }).map((i) => i.was ?? i);
+    const how = { part: Boolean(asked.sure), others: Boolean(asked.others), parking: Boolean(asked.parking) };
+    let found = find(items, asked.about, how).map((i) => i.was ?? i);
+    // "forget my locker code", kept as "my locker number": it is offered, and only a tap takes it out
+    if (!found.length && asked.do === 'forget') found = find(items, asked.about.replace(/\b(?:code|pin|combination|password)\b/i, 'number'), how).map((i) => i.was ?? i);
     if (!found.length && !asked.sure) return null;
     const toAi = asked.do === 'show' && (pictureHeld() || asked.others || (asked.own ? !asked.sure && !asked.plain : !found.length) || (asked.own && ctx.cfg.workIq));
     // not said in as many words: a tap sends the question on to the AI. The same while Work IQ is on, which may know more, and

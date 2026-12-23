@@ -74,6 +74,7 @@ function zh(text, now) {
   const t = when(whole, now), s = t.rest.replace(/^[，, ]+|[，, ]+$/gu, ''), time = t.from === undefined ? {} : { from: t.from, to: t.to };
   let m = s.match(new RegExp(`^(?:忘掉|忘记|删掉|删除)(?:我)?${ZH_SAID}(?:过|的)*(?:关于|有关)?(.*?)(?:的)?(?:话|事情?|内容|东西)?$`, 'u'));
   if (m && (m[1] || time.from !== undefined)) return { do: 'forget', about: m[1], ...time };
+  if (/^(?:忘记|忘了).*(?:了$|哪|什么|多少|几)/u.test(s) && !/我(?:说|讲|提)/u.test(s)) return null;      // "I forgot where ...": a question
   m = s.match(/^(?:忘掉|忘记|删掉|删除)(?:关于|有关)?(.{1,10}?)(?:的(?:内容|事情?|话|东西))?$/u);
   if (m && !/这|那|它|一切|所有|全部|密码|记忆|计时|闹钟|提醒|清单|图片|照片|对话|聊天|刚才/u.test(m[1])) return { do: 'forget', about: m[1], loose: true, ...time };
   if (/^(?:你(?:还)?记得)?我(?:都)?(?:跟你)?(?:说|讲|提)(?:过|了)(?:些)?(?:什么|啥)(?:吗)?$/u.test(s)) return { do: 'recall', about: '', sure: true, ...time };
