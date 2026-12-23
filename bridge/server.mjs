@@ -235,7 +235,10 @@ function goOnTo(when) {
 }
 const forgetIfOld = () => { if (forgetAt && Date.now() > forgetAt) forgetAll('idle'); };
 /** why: 'idle' (the time ran out), 'new' (a new conversation), 'everything' (asked for) or 'settings' (another model, Work IQ). */
-function forgetAll(why) { forgetAt = 0; dueThen = 0; heldUntil = 0; history = []; lastAsked = null; workIqError = ''; forgotten++; forgetting.stop(); if (why === 'settings') since = crypto.randomUUID(); forgetFeatures(why); maker.forget(why); helper.forget(why); }   // chat: helper
+// Another one with each "forget everything". A page that sees it change clears its timers, lists and steps, also one
+// that was asleep when it was said.
+let wiped = '';
+function forgetAll(why) { if (why === 'everything') wiped = crypto.randomUUID(); forgetAt = 0; dueThen = 0; heldUntil = 0; history = []; lastAsked = null; workIqError = ''; forgotten++; forgetting.stop(); if (why === 'settings') since = crypto.randomUUID(); forgetFeatures(why); maker.forget(why); helper.forget(why); }   // chat: helper
 
 // Work IQ through Microsoft's own program (WORK_IQ_VIA=program): started when first needed,
 // kept running between questions, and stopped when it is no longer wanted.
@@ -434,6 +437,7 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
     talk: () => forModel(history),
     kept: () => kept,
     forget: forgetAll,
+    wiped: () => wiped,
     apps: () => appList().length + maker.names().filter((a) => !a.included).length,
     maker, builderView: () => builderView(env, now.builder), cameBuilder: cameWith.builder,   // a wish goes where it went when it was said
     model: async () => (await now.provider.model()).id,
@@ -1766,6 +1770,7 @@ async function api(req, res, route, query) {
       h.llm.error = LM_STARTING;
       h.llm.starting = true;
     }
+    if (wiped) h.wiped = wiped;
     if (!local) delete h.workIq.error;                                   // Work IQ's own words can hold company text: only this computer's screen shows them
     if (refused) h.workIq.needsEncryption = true;
     // The phone gives this sign of life while the app is open on the glasses. If LM Studio has

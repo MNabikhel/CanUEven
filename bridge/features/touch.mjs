@@ -249,7 +249,7 @@ export default {
     if (ctx.cfg.logText && n) lines.push(zh ? 'LOG_TEXT 已打开：电脑上 CanUEven 的窗口里还看得到之前的问题。' : "LOG_TEXT is on, so CanUEven's window on the computer still shows earlier questions.");
     if (far) lines.push(zh ? `已经发给 ${far} 的内容无法从这里删除。` : `What was already sent to ${far} can't be deleted from here.`);
     if (!ctx.cfg.provider.cloud) lines.push(zh ? 'LM Studio 可能有自己的日志。' : 'LM Studio may keep logs of its own.');
-    return done(lines.join('\n'), { do: 'forget', lines });
+    return done(lines.join('\n'), { do: 'forget', lines, wiped: ctx.wiped?.() });
   },
   phone: {
     /** The end of a sentence that Help has begun, as words: the page puts the two together and asks. */
