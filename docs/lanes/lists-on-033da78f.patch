@@ -1,7 +1,7 @@
 From d9f131831c11160806bcf2fa1345f41e707f173c Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 23 Dec 2026 16:25:54 +0000
-Subject: [PATCH 1/6] "We are out of butter" puts butter on the list and takes
+Subject: [PATCH 1/7] "We are out of butter" puts butter on the list and takes
  no line off
 
 "we" was read as the name of a line, so it took off a line that had "we" in it
@@ -96,7 +96,7 @@ index 00000000..f820bf4e
 From be9500df6a0180988b2f5dee69b8932efe7a352f Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 23 Dec 2026 16:26:27 +0000
-Subject: [PATCH 2/6] =?UTF-8?q?"And=20we=20need=20lemons=20too"=20adds=20l?=
+Subject: [PATCH 2/7] =?UTF-8?q?"And=20we=20need=20lemons=20too"=20adds=20l?=
  =?UTF-8?q?emons,=20and=20=E8=BF=98=E8=A6=81=E4=B9=B0=E9=9D=A2=E5=8C=85=20?=
  =?UTF-8?q?adds=20=E9=9D=A2=E5=8C=85?=
 MIME-Version: 1.0
@@ -182,7 +182,7 @@ index f820bf4e..c47619fd 100644
 From f4f12c67c841a56b589406ce4a775c2af8842742 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 23 Dec 2026 16:30:11 +0000
-Subject: [PATCH 3/6] "Undo" after "take the eggs off" said twice offers the
+Subject: [PATCH 3/7] "Undo" after "take the eggs off" said twice offers the
  eggs back
 
 The second time changed nothing, and "undo" said that it could not be taken
@@ -268,7 +268,7 @@ index c47619fd..81fdb468 100644
 From dbf7876dfff4484352ff6b2b4b9a7abc773fb3a4 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 23 Dec 2026 16:30:16 +0000
-Subject: [PATCH 4/6] "Add bread" with no list starts one, and "remove milk"
+Subject: [PATCH 4/7] "Add bread" with no list starts one, and "remove milk"
  says that there is none
 
 Both went to the AI, which could only answer "I did not do that".
@@ -341,7 +341,7 @@ index 81fdb468..d161825d 100644
 From 73793bd2173ce83d911ba75d419b07655ef0e77a Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 23 Dec 2026 16:32:45 +0000
-Subject: [PATCH 5/6] =?UTF-8?q?=E5=8A=A0=E4=B8=80=E4=B8=AA=E4=BB=BB?=
+Subject: [PATCH 5/7] =?UTF-8?q?=E5=8A=A0=E4=B8=80=E4=B8=AA=E4=BB=BB?=
  =?UTF-8?q?=E5=8A=A1=E7=BB=99=E8=80=81=E6=9D=BF=E5=9B=9E=E9=82=AE=E4=BB=B6?=
  =?UTF-8?q?=20puts=20the=20task=20on=20the=20to-do=20list?=
 MIME-Version: 1.0
@@ -392,7 +392,7 @@ index d161825d..42446fb2 100644
 From 3b5de973188043081e91201d6a3d9ebc596fab1b Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 23 Dec 2026 16:36:25 +0000
-Subject: [PATCH 6/6] "Clear the shopping list" from the first screen asks
+Subject: [PATCH 6/7] "Clear the shopping list" from the first screen asks
  before it empties it
 
 Deleting a whole list asked first only while the list was on the display. Now it
@@ -468,6 +468,113 @@ index 42446fb2..026d9f6b 100644
 +  two.take({ ...got.tool, lang: 'en' });
 +  assert.match(two.screen().join('\n'), /^Delete Shopping list\? 2 things\./);
 +});
+-- 
+2.43.0
+
+
+From bc364333e70b84594c019e315236dc3eee1ca059 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 23 Dec 2026 16:58:35 +0000
+Subject: [PATCH 7/7] =?UTF-8?q?No=20list=20is=20started=20by=20"add=20salt?=
+ =?UTF-8?q?",=20and=20=E5=8A=A0=E4=B8=AA=E4=BB=BB=E5=8A=A1=E6=8C=89?=
+ =?UTF-8?q?=E9=92=AE=20is=20no=20task?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+"Add salt" or 加水 is often said while cooking, and goes to the model as before.
+"Remove milk" with no list still says that there is none.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QPFq2F6pfirJj1nf1xdSdc
+---
+ bridge/features/chinese/lists.mjs   |  2 +-
+ bridge/talk/list.mjs                | 13 +++++--------
+ bridge/test/assistant-said.test.mjs |  2 +-
+ bridge/test/list-faults.test.mjs    |  9 +++------
+ 4 files changed, 10 insertions(+), 16 deletions(-)
+
+diff --git a/bridge/features/chinese/lists.mjs b/bridge/features/chinese/lists.mjs
+index da49ed95..6bc3d9ad 100644
+--- a/bridge/features/chinese/lists.mjs
++++ b/bridge/features/chinese/lists.mjs
+@@ -22,7 +22,7 @@ function todo(said) {
+   const add = read(said, `^(?:在)?(?:我的)?${TODO}(?:里面?|上|中)?(?:再)?(?:新增|添加|加上|加|add)(?:多)?(?:一(?:条|个|项))?${COMMA}*(?<task>.+)$`)
+     ?? read(said, `^(?:把)?(?<task>.+?)(?:这件?事(?:儿|情)?)?(?:也)?(?:放进|放到|加到|加进|添加到|记到|写进)(?:我的)?${TODO}(?:里面?|上|中)?(?:去)?$`)
+     // "加一个任务给老板回邮件": not a task bar, a task list to open or a remark about tasks
+-    ?? read(said, `^(?:帮我)?(?:添加|新增|新建|加上|加)(?:一)?(?:个|条|项)(?:新的?)?(?:任务|待办(?:事项)?)(?![栏列管功提清计进表])${COMMA}*(?<task>(?![的到了会很太]|做完)(?!.*(?:提醒我|什么|吗|麻烦$|了$))[^？?]+)$`);
++    ?? read(said, `^(?:帮我)?(?:添加|新增|新建|加上|加)(?:一)?(?:个|条|项)(?:新的?)?(?:任务|待办(?:事项)?)(?![栏列管功提清计进表]|按钮|图标|页|框|选项|分类|界面)${COMMA}*(?<task>(?![的到了会很太]|做完)(?!.*(?:提醒我|什么|吗|麻烦$|了$))[^？?]+)$`);
+   if (!add || /^(?:了|过|什么|啥|哪)|吗$|怎么|如何/u.test(add.g.task)) return null;
+   // "我不要把这个放进待办", "在待办里加上，算了"
+   if (/^(?:不了|不上|不进|功能|算了)|把|^(?:我|你)?(?:不|别(?!墅)|没|先别|千万)/u.test(add.g.task)) return null;
+diff --git a/bridge/talk/list.mjs b/bridge/talk/list.mjs
+index edd91c83..b6f295fe 100644
+--- a/bridge/talk/list.mjs
++++ b/bridge/talk/list.mjs
+@@ -142,14 +142,11 @@ function listed(said, now) {
+     const items = moreThings(spoken.replace(/[.!\s]+$/, ''));
+     if (items) return { tool: { kind: 'list', do: 'add', ...(before.name ? { name: before.name } : {}), items }, reply: changeText({ add: items }, zh), sure: true };
+   }
+-  // "add bread", "remove milk" with no list anywhere: only of what everybody buys, as "add them up" is something else
+-  const lone = !has && !unseen && (!now.about || now.about.kind === 'timer') && loose.match(zh ? /^(?:(添加|加上?(?!油))|删掉|删除|去掉)(.{1,20})$/u : /^(?:(add)|remove|delete|cross off) (.{1,40})$/);
+-  const wanted = lone && things(lone[2]);
+-  if (wanted && wanted.every((x) => thing(x) >= 0)) {
+-    if (!lone[1] && wanted.includes('key')) return null;           // a key of a cloud service is removed elsewhere
+-    if (!lone[1]) return { reply: zh ? '还没有清单，什么都没有改。' : 'There is no list yet. Nothing was changed.' };
+-    const items = wanted.slice(0, MOST_ITEMS).map(back);
+-    return { tool: { kind: 'list', do: 'add', items }, reply: changeText({ add: items }, zh) };
++  // "remove milk" with no list anywhere: only of what everybody buys. "Add salt" may be cooking, and goes to the model
++  const lone = !has && !unseen && (!now.about || now.about.kind === 'timer') && loose.match(zh ? /^(?:删掉|删除|去掉)(.{1,20})$/u : /^(?:remove|delete|cross off) (.{1,40})$/);
++  const wanted = lone && things(lone[1]);
++  if (wanted && wanted.every((x) => thing(x) >= 0) && !wanted.includes('key')) {   // a key of a cloud service is removed elsewhere
++    return { reply: zh ? '还没有清单，什么都没有改。' : 'There is no list yet. Nothing was changed.' };
+   }
+   const show = { tool: { kind: 'list', do: 'show' }, reply: zh ? '（在眼镜上打开）' : '(Opens on the glasses.)' };
+   if (about && LEFT.test(loose)) return show;
+diff --git a/bridge/test/assistant-said.test.mjs b/bridge/test/assistant-said.test.mjs
+index b7f44753..82587340 100644
+--- a/bridge/test/assistant-said.test.mjs
++++ b/bridge/test/assistant-said.test.mjs
+@@ -41,7 +41,7 @@ const TABLE = [
+   // polite openings
+   ['请你把牛奶加到清单然后计时十分钟', both], ['麻烦你把牛奶加到清单', ['add 牛奶']], ['我需要你帮我把牛奶加到清单', ['add 牛奶']],
+   ['我想让你帮我设一个十分钟的计时器', ['start 600']], ['给我五分钟', ['start 300']], ['give me five minutes', ['start 300']],
+-  ['I need you to set a timer for ten minutes', ['start 600']], ['Can you please go ahead and add milk', ['add milk']],
++  ['I need you to set a timer for ten minutes', ['start 600']], ['Can you please go ahead and add milk', [], /did not do that/],
+   // two timers
+   ['ten minutes on the pasta, six on the eggs', two], ['set a timer for ten minutes for the pasta and another for five', ['start 600 pasta', 'start 300']],
+   ['timer for the pasta for ten minutes and the eggs for six', two],
+diff --git a/bridge/test/list-faults.test.mjs b/bridge/test/list-faults.test.mjs
+index 026d9f6b..0fdc4cc4 100644
+--- a/bridge/test/list-faults.test.mjs
++++ b/bridge/test/list-faults.test.mjs
+@@ -74,23 +74,20 @@ test('"undo" after an order that changed nothing, with nothing taken off before
+   assert.deepEqual(back, { reply: 'That cannot be taken back.' });
+ });
+ 
+-test('"add bread" with no list starts one, and "remove milk" says that there is none', async () => {
++test('"remove milk" with no list says that there is none; adding starts no list', async () => {
+   for (const way of WAYS) {
+-    for (const [words, items] of [['add bread', ['bread']], ['add some milk and eggs', ['milk', 'eggs']], ['添加面包', ['面包']], ['加牛奶', ['牛奶']], ['添加麵包', ['麵包']]]) {
+-      assert.deepEqual((await say(words, { way }))?.tool, { kind: 'list', do: 'add', items }, `${way}: ${words}`);
+-    }
+     for (const [words, reply] of [['remove milk', 'There is no list yet. Nothing was changed.'], ['delete the eggs', 'There is no list yet. Nothing was changed.'], ['删掉牛奶', '还没有清单，什么都没有改。']]) {
+       assert.deepEqual(await say(words, { way }), { reply }, `${way}: ${words}`);
+     }
+   }
+-  for (const words of ['add kombucha flavour', 'add them up', 'add bread to the soup', 'remove the splinter', 'take the jacket off', 'remove the key', '加油', '加班', '添加好友']) assert.equal(await say(words), null, words);
++  for (const words of ['add salt', 'add water?', 'now add the eggs', 'can you add salt', 'add some milk and eggs', '加水', '加盐', '加一点盐', '添加面包', 'remove the splinter', 'remove the key']) assert.equal((await say(words))?.tool?.kind, undefined, words);
+ });
+ 
+ test('加一个任务给老板回邮件 puts the task on the to-do list', async () => {
+   for (const way of WAYS) for (const [words, task] of [['加一个任务给老板回邮件', '给老板回邮件'], ['帮我添加一个待办：交房租', '交房租'], ['新增一项任务，订机票', '订机票']]) {
+     assert.deepEqual((await say(words, { way }))?.tool?.items, [task], `${way}: ${words}`);
+   }
+-  for (const words of ['加一个任务栏', '加一个任务管理功能', '加一个任务的提醒', '加一个任务', '怎么加一个任务', '加一个任务吗', '加一个任务算了']) assert.equal((await say(words))?.tool?.kind, undefined, words);
++  for (const words of ['加一个任务栏', '加一个任务管理功能', '加一个任务的提醒', '加一个任务', '怎么加一个任务', '加一个任务吗', '加一个任务算了', '加个任务按钮', '加一个任务图标', '加个任务页面']) assert.equal((await say(words))?.tool?.kind, undefined, words);
+ });
+ 
+ test('"clear the shopping list" from home asks before it empties', async () => {
 -- 
 2.43.0
 
