@@ -118,3 +118,8 @@ test('every thing said for the list is added', async () => {
     ['put a smoke alarm on my list and a tube of sealant', 'add smoke alarm, tube of sealant']]) assert.deepEqual((await say(text)).did, [did], text);
   assert.equal(await say('add milk to my list, and a timer for ten minutes'), null);       // never a line "a timer"
 });
+test('a timer with no length and a remark: how long is asked', async () => {
+  for (const [text, reply] of [["Start a timer, she's gone down for her nap.", /How long for the timer\?/], ['Set a timer for the roast, it just went in', /How long for the roast\?/], ['开一个计时器，她睡午觉了', /要计时多久/]]) {
+    const r = await say(text); assert.deepEqual(r.did, [], text); assert.match(r.reply, reply, text);
+  }
+});

@@ -24,6 +24,7 @@ import { HOUR, T, ZH_HOUR, clockOf, zhClockOf, nextTime, timeIn } from './hours.
 import connect from './connect.mjs';
 import { severalRequest } from './several.mjs';
 import { toolOff, offSaid } from './off.mjs';
+import { words } from '../assistant/say.mjs';
 
 const LONGEST_TIMER = 24 * 3600;           // seconds
 const LONGEST_NAME = 40;                   // characters
@@ -419,16 +420,28 @@ export function clockAnswer(asked, ctx, now = Date.now()) {
   const when = night ? say.tomorrow(timeIn(at, ctx)) : timeIn(at, ctx), other = night ? say.night(ctx.zh ? `${asked.h % 12}点${asked.m ? `${asked.m}分` : ''}` : timeIn(night, { ...ctx, hour12: true })) : '';
   return { reply: [when, label, other, ctx.zh ? '（在眼镜上打开）' : '(Opens on the glasses.)'].filter(Boolean).join('\n'), tool: { kind: 'timer', do: 'start', seconds: Math.max(1, Math.round((at - now) / 1000)), at, clock: minutesIn(at, ctx), label: asked.label } };
 }
+// "Start a timer, she's gone down for her nap": a timer with no length, and a remark. The length is asked for, for
+// nobody may make one up. With another order beside it the sentence is not for here.
+const LENGTHLESS = /^(?:set|start|run)(?: me)? (?:a|another) (?:new )?timer(?: (?:for|on) (?:the |my )?([\p{L}][\p{L} ]{0,28}?))?(?=$|\s*[,.;!])/iu;
+const ZH_LENGTHLESS = /^(?:设定|设置?|設定|設置?|定|开|開|开始|開始)(?:一)?(?:个|個)(?:计时器|計時器|定时器|定時器)(?=$|[，,。！!])/u;
+const MORE_ORDERS = /\b(?:and|then|also|add|put|remind|set|start|stop|cancel|send|call|text|list|at|until|till)\b|\d|然后|然後|并|並|再|加|提醒|点|點/iu;
+function lengthless(text) {
+  const s = text.trim().replace(/[.!。！\s]+$/u, ''), got = LENGTHLESS.exec(s) ?? ZH_LENGTHLESS.exec(s);
+  if (!got || lengthOfTime(s) || MORE_ORDERS.test(s.slice(got[0].length))) return null;
+  return got[1] ?? '';
+}
 /** Asked after all that could know better: whoever says "remind me" waits for it, so the AI must not answer as if it was done. */
 export const lostReminder = {
   name: 'basics',
   match(text) {
+    const noLength = lengthless(String(text ?? ''));
+    if (noLength !== null) return { kind: 'timer', do: 'howLong', label: noLength };
     const zh = isChinese(String(text ?? ''));
     if (zh) { const { s } = zhOrder(bareZh(text)); return new RegExp(`^(?:(?:到时候?|请|早上|上午|中午|下午|傍晚|晚上|半夜|夜里|今晚|睡前|.{1,6}(?:之前|之后|以后|的时候))[，, ]*)?提醒我(?!们)|^${ZH_SET}提醒`, 'u').test(s) && !ZH_ASKS.test(s) && !/[为為]什|什[么麼]|怎[么麼]|如何|多少|哪|[谁誰]|[几幾][点點号號个個]|[吗嗎]$/u.test(s) ? { kind: 'timer', do: 'when' } : null; }
     const s = order(bare(text)), rest = (s.match(/^(?:(?:in the (?:morning|afternoon|evening)|later|(?:after|before|when|once|as soon as) .{2,40}?),? (?<!\b(?:would|could|did|said|to) )(?=remind me (?:to|about)\b))?remind me\b[\s,]*(.*)$/i) ?? s.match(new RegExp(`^${VERB}${A}reminder\\b(?! app)[\\s,]*(.*)$`, 'i')))?.[1];
     return rest === undefined || TELLS.test(rest) ? null : { kind: 'timer', do: 'when' };
   },
-  run: async (asked, ctx) => { const off = toolOff(ctx, asked); return off ? offSaid(ctx, off) : clockAnswer(asked, ctx); },
+  run: async (asked, ctx) => { const off = toolOff(ctx, asked); return off ? offSaid(ctx, off) : asked.do === 'howLong' ? { reply: await ctx.script(words(ctx).howLong(asked.label)) } : clockAnswer(asked, ctx); },
 };
 
 // ---- as plain text --------------------------------------------------------------------
