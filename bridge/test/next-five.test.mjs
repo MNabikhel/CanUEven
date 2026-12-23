@@ -41,3 +41,8 @@ test('加五分钟 and 再加五分钟 add to the timer just set', async (t) => 
     assert.ok(a.timers()[0].left > 800 || a.timers()[0].seconds === 900, said);
   }
 });
+
+test('"不用了，谢谢你" leaves the timer running', async (t) => {
+  const page = await phone(t);
+  for (const said of ['不用了，谢谢你', '不用了谢谢', '不要了，谢谢']) assert.equal((await after(page, '设一个十分钟的计时器', said)).a.timers().length, 1, said);
+});
