@@ -256,6 +256,7 @@ Object.assign(ZH, {
   'This talk was changed somewhere else, so it was not saved. Your words are still here. Press Save again to put them in its place, or Cancel to keep the other one.': '这篇讲稿在别处被改过，所以没有保存。你写的内容还在这里。再按一次“保存”，用你的版本替换它；或按“取消”，保留那个版本。',
   'These cards were changed somewhere else, so they were not saved. What you wrote is still here. Press Save cards again to put it in their place, or Cancel to keep the others.': '这些卡片在别处被改过，所以没有保存。你写的内容还在这里。再按一次“保存卡片”，用你的版本替换；或按“取消”，保留那个版本。',
   'What you saw is deleted. Something was kept since then, and it is still here.': '你看到的那些已删除。之后又记下了内容，它们还在这里。',
+  'This note was changed somewhere else since you began. Your words are still in the box. Copy them, then press Cancel to see the newer note.': '开始修改之后，这条内容在别处改过了。你写的字还在框里。先复制下来，再按“取消”查看较新的内容。',
   'Write something first.': '请先写点内容。',
   // talks
   Talks: '演讲', 'Speak without notes': '不用看稿', 'Your points or your script move along as you talk. Say "open my talk" to the glasses.': '你讲话时，要点或讲稿会跟着移动。对眼镜说“打开我的演讲”。', Points: '要点', Script: '讲稿', 'One on each line. Any order, in your own words.': '每行一个。顺序不限，用自己的话说。', 'The whole text, word for word.': '完整的文字，一字不差。', 'What kind of talk': '哪种演讲',

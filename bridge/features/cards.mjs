@@ -272,6 +272,6 @@ export default {
       store.save({ id: body?.id || '', title: String(body?.title ?? ''), cards: list });
       return { ...summary(store), left: Math.max(0, cardLines(text).length - list.length) };
     },
-    'POST cards-delete': async (ctx, { body }) => { const store = cardStore(ctx.folder); if (body?.all === true) store.removeAll(); else store.remove(body?.id); return summary(store); },
+    'POST cards-delete': async (ctx, { body }) => { const store = cardStore(ctx.folder); if (Array.isArray(body?.ids)) body.ids.forEach((id) => store.remove(id)); else if (body?.all === true) store.removeAll(); else store.remove(body?.id); return summary(store); },
   },
 };

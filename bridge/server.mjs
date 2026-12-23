@@ -1857,7 +1857,12 @@ async function pcOnly(req, res, route, query, version) {
       if (jobs.get(id)?.state === 'failed') jobs.delete(id);              // a change that failed has been seen
       return json(res, 200, { ok: true, url: `/t/${ticketFor(id)}/` });
     }
-    if (what === 'undo') { undoPage(id); return json(res, 200, { ok: true }); }
+    if (what === 'undo') {
+      // seen: when the app that the window shows was last changed. An old window takes nothing back that it has not shown
+      const { seen } = await readJson(req).catch(() => ({})), now = appStore.list().find((a) => a.id === id)?.updated;
+      if (seen !== undefined && now !== undefined && seen !== now) throw Object.assign(new Error('This app was changed somewhere else since you opened it. Open it again, look, and undo then if you still want to.'), { status: 409 });
+      undoPage(id); return json(res, 200, { ok: true });
+    }
     if (jobs.get(id)?.state === 'building') throw Object.assign(new Error('It is still being built. Delete it when that is done.'), { status: 409 });
     jobs.delete(id);
     appStore.remove(id);

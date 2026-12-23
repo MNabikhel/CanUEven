@@ -926,7 +926,7 @@ $('player-undo').onclick = async () => {
   const id = openApp.id;
   $('player-undo').disabled = true;
   try {
-    await post(`apps/${id}/undo`);
+    await post(`apps/${id}/undo`, { seen: openApp.updated });
     await refreshApps();
     await showApp(id);
     note('player-note', t('The last change is undone.'), 'good');

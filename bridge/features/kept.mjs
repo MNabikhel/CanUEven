@@ -600,6 +600,7 @@ export default {
       change(ctx.folder, (kept) => {
         const item = kept.items.find((i) => i.id === body.id);
         if (!item) throw plain('That one is not there any more.', 404);
+        if (typeof body.was === 'string' && item.text !== body.was && item.text !== text) throw plain('This note was changed somewhere else since you began. Your words are still in the box. Copy them, then press Cancel to see the newer note.', 409);
         if (item.text !== text) Object.assign(item, { text, changed: Date.now() });
       });
       return { ok: true };
