@@ -67,3 +67,12 @@ A first evening with a local model found nothing that works worse than in 98db00
 - "stop the beeping" and "snooze" at a ringing timer.
 - "Try it" says "Ask in your own words" with no box on a fresh load.
 - "clear the shopping list" from home without "Delete?".
+
+## The new switch (planb/2.md), with ChatGPT and a stand-in cloud
+Held: nothing from an app left before the tap; one request per tap, with only that app's lines; no list,
+reminder, timer or other app went along; "Sent to OpenAI: …" was shown.
+- False or misleading: the times in an app's lines reach the model as raw numbers (milliseconds) with no
+  date for today, so "when did I water the plant?" is likely answered wrongly (not tried with a real model).
+- Worse than 98db0011: with the switch on, asking about an app that holds nothing says only "Nothing was
+  sent. Your … app holds nothing that may go to OpenAI." where 98db0011 answered the question.
+- Smaller: "why is that?" after an app answer goes to the model without the answer, and the screen does not say so.
