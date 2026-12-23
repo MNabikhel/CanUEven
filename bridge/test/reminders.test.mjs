@@ -148,6 +148,24 @@ test('it survives a restart, rings on time, and what was missed while closed is 
   setClock(NOW);
 });
 
+test('a tap sent again after a restart is not said to have failed when it was done', async () => {
+  const yes = async (id) => (await request('POST', 'do/reminders-yes', { id })).json;
+  const done = await say('remind me on Friday at nine to call Sam'), not = await say('remind me on Friday at ten to pay rent');
+  assert.deepEqual(await yes(done.tool.id), { ok: true });
+  const c = await say('cancel the reminder to call Sam');
+  await stopped(bridge); await start();
+  assert.deepEqual(await yes(done.tool.id), { ok: true }, 'it is set');
+  const lost = await yes(c.tool.id);
+  assert.equal(lost.ok, false, 'never removed, and the question is forgotten');
+  assert.equal(lost.en, 'Not done. Say it once more.');
+  assert.equal((await yes(not.tool.id)).ok, false, 'never set');
+  const again = await say('cancel the reminder to call Sam');
+  assert.deepEqual(await yes(again.tool.id), { ok: true });
+  await stopped(bridge); await start();
+  assert.deepEqual(await yes(again.tool.id), { ok: true }, 'it is removed');
+  assert.equal(items().length, 0);
+});
+
 test('"forget everything" removes them, and nothing of them is logged', async () => {
   const p = page();
   await set(p, 'remind me on Friday at nine to call Zebedee');
