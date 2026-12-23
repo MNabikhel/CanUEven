@@ -422,7 +422,8 @@ export async function typedHere(got, asked, ctx, now = Date.now()) {
   lines.splice(end < 0 ? lines.length : end, 0, say.runs, ...(tool.at || tool.timers?.some((t) => t.at) ? (kept.on ? [] : [say.keep]) : []));
   // until: the screen that was reloaded within this time says that the timer is not running in it
   const last = Math.max(...(tool.timers ?? [tool]).map((t) => t.seconds));
-  return { ...got, reply: lines.join('\n'), tool: { ...tool, until: now + last * 1000 } };
+  // a time of day is shown as it was said: the whole seconds counted from here end just short of it
+  return { ...got, reply: lines.join('\n'), tool: { ...tool, until: tool.at || now + last * 1000 } };
 }
 
 const offers = new Map();                  // id -> { item } or { ids }, until: what waits for a tap, in memory only
