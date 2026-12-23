@@ -7,7 +7,8 @@ import { homePicture } from '../../../glasses/voice.js';
 const wait = () => new Promise((r) => setTimeout(r, 0));
 const settle = async () => { for (let i = 0; i < 4; i++) await wait(); };
 const never = () => new Promise(() => {});
-const GONE = () => new Error("Can't reach the computer.");
+// the words app.html's own call() throws, in English also on a Chinese screen
+const GONE = () => new Error("Can't reach the computer. Is the app running there, is it awake, and is the phone on the same Wi-Fi?");
 
 /** A sound of a voice (ms long), or of a quiet room. */
 function pcm(ms, level) {
@@ -314,13 +315,13 @@ async function stage(lang, zh, L, snap, add) {
   g = await run(POINTS, 'mic', { mic: never }); snap('run-starting', g);
   g = await run(); snap('run-on', g, 'mic on, first point');
   g.tools.tap(); snap('run-ticked', g);
-  g.tools.tap(); g.t += 3000; g.tools.up(); snap('run-on-done-point', g, 'looking at a ticked point');
+  g.t += 3000; g.tools.up(); snap('run-on-done-point', g, 'looking at a ticked point');
   g = await run(POINTS, 'silent'); snap('run-silent', g, 'mic off');
   g = await run(POINTS, 'mic', { mic: false }); snap('run-nomic', g);
   g = await run(); g.t += 100000; g.onSound(voice(100)); g.tools.tick(); snap('run-left-2min', g);
   g = await run(); g.t += 372000; g.onSound(voice(100)); g.tools.tick(); snap('run-over', g);
   g = await run({ ...POINTS, minutes: 0 }); g.t += 754000; g.onSound(voice(100)); g.tools.tick(); snap('run-noplan', g);
-  g = await run(); for (let i = 0; i < 6; i++) { g.t += 3000; g.tools.tap(); } snap('run-all-done', g);
+  g = await run(); for (let i = 0; i < 6; i++) { g.t += 3000; g.tools.tap(); } g.onSound(voice(100)); g.tools.tick(); snap('run-all-done', g);
   g = await run(LONG); g.tools.down(); snap('run-long-point', g);
   g.tools.down(); g.tools.down(); g.tools.down(); g.tools.down(); snap('run-last-point', g);
   g = await run(); g.pass(7); snap('run-nosound', g);

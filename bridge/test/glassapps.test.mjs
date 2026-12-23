@@ -1119,3 +1119,12 @@ test('an app gets the real choices of a field when it runs, after the same yes a
   const { page } = await opened(code, { connectors, uses: [{ connector: 'example', tools: ['events'], why: 'x' }] });
   await page.shows(/wants to look/); await page.touch('tap'); await page.shows(/Zwetschgenweg and Quastelhof/);
 });
+test('the list on the glasses: the eight picture apps stand in their groups', async () => {
+  const { runner, ctx } = await opened("app({ start(g) { g.show('hi'); } });"), p = phone(runner, ctx);
+  const own = ['far-windows', 'paper-kites', 'big-climb', 'door-run', 'money-tank', 'fridge-shelf'].map((id) => ({ id, name: id, about: 'x' }));
+  const apps = [...own, ...['fair-split', 'coffee-round'].map((id) => ({ id, name: id, about: 'x', fun: true }))];
+  p.tools.take({ kind: 'app', do: 'list', lang: 'en', apps });
+  p.tools.tap(); assert.match(p.shown, /^Your apps: Work[^]*far-windows[^]*paper-kites[^]*big-climb/); assert.doesNotMatch(p.shown, /door-run/); p.tools.close();
+  p.tools.down(); p.tools.tap(); assert.match(p.shown, /^Your apps: Your day[^]*door-run[^]*money-tank[^]*fridge-shelf/); p.tools.close();
+  p.tools.down(); p.tools.tap(); assert.match(p.shown, /fair-split[^]*coffee-round/);
+});
