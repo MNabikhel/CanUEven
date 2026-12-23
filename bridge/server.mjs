@@ -58,7 +58,7 @@ import { onStep } from './features/steps.mjs';
 import { whereIs } from './features/said.mjs';
 import { FEATURES, featureFor, featureRoute, forgetFeatures } from './features/index.mjs';
 import { wordsToHear as readWords, putRight } from './features/speech.mjs';
-import { MODEL, hearsAll, modelHere, fetchModel, removeDamaged, openModel, loadSparingly } from './speech.mjs';
+import { MODEL, hearsAll, modelHere, fetchModel, removeDamaged, openModel } from './speech.mjs';
 import { makeListening, finished, steady, soFar } from './listening.mjs';
 import { makeChat } from './chat/index.mjs';   // chat:
 import { AGAIN, askAgain, rightLanguage, nothingNew, nothingText, onlyNew, spokenAgain, correction, straight, opening } from './answers.mjs';
@@ -985,9 +985,7 @@ async function whisper(name, force, started) {
   try { tf = await import('@huggingface/transformers'); } catch (e) { throw await noSpeechPart(e); }
   hearFileErrors();
   tf.env.cacheDir = paths.models;
-  let ort;
-  try { ort = await import('onnxruntime-node'); ort = ort.default ?? ort; } catch (e) { throw await noSpeechPart(e); }
-  const load = () => loadSparingly(ort, () => tf.pipeline('automatic-speech-recognition', name, { dtype: 'q8' }));
+  const load = () => tf.pipeline('automatic-speech-recognition', name, { dtype: 'q8' });
   tf.env.allowRemoteModels = false;                                       // use the copy on disk: no network at all
   const standard = name === WHISPER && !env.STT_MODEL;                    // a model somebody named in STT_MODEL is theirs: never judged or deleted
   let asr, fetched = false;

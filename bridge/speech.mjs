@@ -9,7 +9,6 @@
 // sound into the numbers the model reads (fbank), and turning the model's scores into text
 // (readScores), where "My words" get their say.
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 
@@ -102,23 +101,6 @@ export function whereToCut(audio, start) {
     if (!best || level < best.level) best = { level, i };
   }
   return { at: Math.round(start + (best.i + width / 2) * slice), pause: best.level < loud / 8 };
-}
-
-/** Whisper on a computer with little memory (12 GB or less). The program that runs the model keeps the working
- *  memory of each half (its "arena") for the next question. The first half, the encoder, holds most of it, about
- *  0.7 GB beside the chat model; without it, that half asks for its memory again each time, which costs a little
- *  processor time. The second half keeps its own: without it, writing the words is much slower. ort: onnxruntime-node,
- *  the same one the speech library uses. load: loads the model through the library. */
-export const LITTLE_MEMORY = 12.5 * 2 ** 30;
-export async function loadSparingly(ort, load, memory = os.totalmem()) {
-  if (memory >= LITTLE_MEMORY) return load();
-  const sessions = ort.InferenceSession, create = sessions.create;
-  const sparing = function (file, options, ...rest) {
-    const encoder = typeof file === 'string' && /encoder_model[^\\/]*$/.test(file);
-    return create.call(this, file, encoder ? { ...options, enableCpuMemArena: false } : options, ...rest);
-  };
-  sessions.create = sparing;
-  try { return await load(); } finally { if (sessions.create === sparing) sessions.create = create; }
 }
 
 /** Open the model. Answers hear(audio, { languages, words, parts }) -> { text, language, ahead, until }:

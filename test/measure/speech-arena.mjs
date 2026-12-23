@@ -1,4 +1,7 @@
-// What the encoder's memory arena is worth (bridge/speech.mjs, loadSparingly): the real bridge with the real
+// What the encoder's memory arena is worth. Switching it off on computers with 12 GB or less was tried (commit
+// "the speech model keeps about 0.6 GB less memory") and taken back: about 0.7 GB less memory, but about 0.3 s more
+// for a short question (16% of the hearing, 4 cores). This compares the two only on a tree with that commit
+// (loadSparingly in bridge/speech.mjs): the real bridge with the real
 // standard speech model, told that the computer has 8 GB (arena off) or 64 GB (arena on), one after the other.
 // Each recording is timed until the model is asked (hearing done) and until the answer is back; the bridge's
 // memory is read after the questions and 10 s later. One run is one pair; alternate with "off-first". Linux only.
