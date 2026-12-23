@@ -74,21 +74,3 @@ test('2c "put that on my computer" after forgetting puts the forgotten words the
   assert.ok(!(await desk(w)).some((x) => x.includes('Quastelhof')));
 });
 
-for (const [name, take] of [['cloud tick off', (w) => w.post('pc/memory-switch', { cloudMemory: false }, pc)], ['memory switched off for the assistant', (w) => w.post('pc/assistant-may', { id: 'own:memory', on: false }, pc)]]) {
-  test(`3 "shorter" after ${name} sends the quoting answer to the cloud`, async (t) => {
-    const far = await fakeModel((q) => (q.includes('Where') ? 'At Quastelhof, locker nine, on the left side of the hall.' : 'Short.'));
-    t.after(() => far.close());
-    const w = await on(t, { env: cloud(far) });
-    await w.ask('My locker is at Quastelhof');       // said in this conversation
-    await w.post('reset');                            // a new conversation: only the memory holds it now
-    await w.post('pc/memory-switch', { cloudMemory: true }, pc);
-    const a = await w.ask('Where is my locker?');
-    assert.ok(far.got('Quastelhof'), 'with the tick the line goes along');
-    const s = await take(w);
-    assert.equal(s.status, 200, s.text);
-    const n = far.asked.length;
-    const r = await w.ask('shorter');
-    t.diagnostic(`${a.reply} | ${r.reply}`);
-    assert.ok(!JSON.stringify(far.asked.slice(n)).includes('Quastelhof'), 'the remembered words went to the cloud again');
-  });
-}

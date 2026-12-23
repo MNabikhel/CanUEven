@@ -4,18 +4,17 @@ import { settings, all, add, remove, removeWhere, wipedSince } from './store.mjs
 import { notToKeep, isMemoryOrder, memoryRequest } from './sentences.mjs';
 import { turnDone, lastTurn } from './shown.mjs';
 import { isSecret } from './secrets.mjs';
-import { mayUse, cloudMemory } from '../assistant/allowed.mjs';
+import { mayUse } from '../assistant/allowed.mjs';
+import { onThisComputer } from './recall.mjs';
 
 /** Is the model that answers on this very computer? (Not merely in the own network.) */
 export function modelHere(cfg) {
-  if (!cfg?.provider || cfg.provider.cloud) return false;
-  try { return /^(?:localhost|127(?:\.\d+){3}|\[::1\])$/.test(new URL(cfg.llmUrl).hostname); } catch { return false; }
+  return Boolean(cfg?.provider) && !cfg.provider.cloud && onThisComputer(cfg.llmUrl);
 }
 /** May remembered lines be put into a question for the model that answers now? Never while Work IQ is on. */
 export function mayTellModel(cfg, folder) {
   if (!cfg?.provider || cfg.workIq) return false;
-  if (!mayUse(folder)('own:memory')) return false;
-  return modelHere(cfg) || (Boolean(cfg.provider.cloud) && cloudMemory(folder) === cfg.provider.name);
+  return mayUse(folder)('own:memory') && modelHere(cfg);
 }
 /** Is anything being remembered now? */
 export const remembering = (cfg, folder) => !cfg?.workIq && settings(folder).on && mayUse(folder)('own:memory');      // off under "What the assistant may use" means off

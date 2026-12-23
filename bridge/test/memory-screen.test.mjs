@@ -15,7 +15,7 @@ async function open(more = {}) {
   const page = fakePage(), had = globalThis.document;
   globalThis.document = page;
   const box = page.createElement('div'), asked = [], sent = [], numbers = [], show = [];
-  const state = { on: true, keep: 'year', total: 2, damaged: 0, damagedSettings: false, cloud: '', cloudMemory: false, workIq: false, days: [{ day: '2026-12-21', count: 2 }], lines: lines(), ...more };
+  const state = { on: true, keep: 'year', total: 2, damaged: 0, damagedSettings: false, here: true, workIq: false, days: [{ day: '2026-12-21', count: 2 }], lines: lines(), ...more };
   memory.mount(box, { get: async (name) => { asked.push(name); return structuredClone(state); }, post: async (name, body) => { sent.push([name, body]); return { ok: true }; }, say() {}, shown: (fn) => show.push(fn), count: (t) => numbers.push(t), call() {} });
   show[0]();
   await settle();
@@ -38,23 +38,21 @@ test('the words are shown as text and never translated, and a looked-up answer s
     assert.match(s.$('[data-id="b2"]').textContent, /was looked up/);
     assert.equal(s.$('#memory-on').checked, true);
     assert.equal(s.numbers.at(-1), '2');
-    assert.ok(!s.seen('#memory-cloud-row'), 'no cloud tick without a cloud model');
+    assert.ok(!s.seen('#memory-away'), 'nothing to say with the model on this computer');
     assert.ok(!s.seen('#memory-damaged'));
   } finally { s.done(); }
 });
 
-test('the switch, how long, and the cloud tick', async () => {
-  const s = await open({ on: false, cloud: 'Claude', damaged: 2, damagedSettings: true });
+test('the switch, how long, and what a cloud model is told', async () => {
+  const s = await open({ on: false, here: false, damaged: 2, damagedSettings: true });
   try {
     assert.equal(s.$('#memory-on').checked, false);
-    assert.ok(s.seen('#memory-cloud-row'));
-    assert.match(s.$('#memory-cloud-row').textContent, /Claude may get remembered lines/);
-    assert.equal(s.$('#memory-cloud').checked, false);
+    assert.ok(s.seen('#memory-away'));
+    assert.match(s.$('#memory-away').textContent, /only with the model on this computer/);
     assert.ok(s.seen('#memory-damaged') && s.seen('#memory-damaged-switch'));
     s.$('#memory-on').checked = true; s.$('#memory-on').say('change'); await settle();
     s.$('#memory-keep').value = 'month'; s.$('#memory-keep').say('change'); await settle();
-    s.$('#memory-cloud').checked = true; s.$('#memory-cloud').say('change'); await settle();
-    assert.deepEqual(s.sent, [['memory-switch', { on: true }], ['memory-switch', { keep: 'month' }], ['memory-switch', { cloudMemory: true }]]);
+    assert.deepEqual(s.sent, [['memory-switch', { on: true }], ['memory-switch', { keep: 'month' }]]);
   } finally { s.done(); }
 });
 

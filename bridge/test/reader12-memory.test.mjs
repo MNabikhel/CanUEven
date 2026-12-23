@@ -116,19 +116,3 @@ test('a cloud service without the tick: the app may not ask', async (t) => {
   console.log(text(v), r.asked); assert.equal(r.asked.length, 0);
 });
 
-for (const [name, take] of [
-  ['the cloud tick is removed', (w) => w.post('pc/memory-switch', { cloudMemory: false }, { from: 'computer', ...J })],
-  ['"Memory: what you said" is switched off for the assistant', (w) => fs.writeFileSync(path.join(w.dir, 'kept', 'assistant.json'), JSON.stringify({ off: ['own:memory'] }))],
-]) {
-  test(`FAULT? after ${name}, the next question to the cloud carries no remembered words`, async (t) => {
-    const openai = await fakeModel((q) => (q.includes('Quastelhof') ? 'The hallway is Quastelhof green.' : 'Four.'));
-    t.after(() => openai.close());
-    const w = await watched(t, { env: cloud(openai), before: (d) => { on(d); add(path.join(d, 'kept'), { said: 'my hallway paint is Quastelhof green' }); } });
-    await w.post('pc/memory-switch', { cloudMemory: true }, { from: 'computer', ...J });
-    await w.ask('what colour is my hallway paint');
-    assert.ok(openai.got('Quastelhof'), 'set-up: with the tick the line is sent');
-    await take(w);
-    await w.ask('and what comes after three');
-    assert.ok(!JSON.stringify(openai.asked.at(-1)).includes('Quastelhof'), 'the request after that still holds the remembered words');
-  });
-}

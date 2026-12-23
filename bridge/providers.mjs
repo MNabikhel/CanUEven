@@ -25,6 +25,7 @@
 //   look()                          -> what LM Studio is doing: server, token, chosen model (LM Studio only)
 //   sees()                          -> { can, model, other }: can the chosen model see pictures (LM Studio only)
 //   fetchModel(id), fetched(jobId)  have LM Studio download a model from its catalogue (LM Studio only)
+import { withoutRecalled } from './memory/recall.mjs';
 import { pickModel, chatModels, modelFacts, fitsMemory, contextsToTry, readChatStream, splitReply, isLocalUrl, claudePartMessage, oddKey, oddKeyWords, looksOutOfDate, outOfDateWords } from './lib.mjs';
 import { proxyInWay, PROXY } from './update.mjs';
 import { memoryHere, wantedContext, lmStudioHere } from './lmstudio.mjs';
@@ -341,6 +342,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
   async function ask({ system, history, onProgress = null, cancel = null, most = 0, timeoutMs = answerMs, workIq = null, lookUp = null, think = true, count = false, needs = 0 }) {
     const began = Date.now();                                            // a load counts too: the phone's wait has begun
     if (loadingNow) await loadingNow.catch(() => {});
+    if (cloud || !onThisComputer(url)) history = withoutRecalled(history);      // remembered lines stay on this computer
     let id, effort = '', canThinkLess = false;
     if (cloud) ({ id } = await model({ retry: true }));
     else {
@@ -753,6 +755,7 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkM
 
   async function ask({ system, history, onProgress = null, cancel = null, most = 0, timeoutMs = answerMs, effort = 'low', count = false, needs = 0 }) {
     await start();
+    history = withoutRecalled(history);                                         // remembered lines stay on this computer
     const end = Date.now() + Math.max(timeoutMs, mostMs);
     return asFits({ history, needs, onProgress, plain: `That is too much for ${name} to read at once. Ask something shorter.` }, async (talk, show) => {
       const time = patience(timeoutMs, end, cancel);

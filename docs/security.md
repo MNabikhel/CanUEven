@@ -174,7 +174,8 @@ everything under My things, and "forget that", said alone, takes out the last th
   Some harmless sentences are left out for the same reason ("I never forget it").
 - **What looks like a password, a code or a card number is not kept**, again by its wording.
 - **Nothing is kept while Work IQ is on**, and nothing other people say in an app where they speak.
-- **A cloud service gets remembered lines only after a tick of its own** under My things.
+- **Remembered lines go only to a model on this computer.** ChatGPT, Claude and a model on another computer get
+  nothing of what is remembered, and there is no switch for it.
 
 ### When the microphone is on
 

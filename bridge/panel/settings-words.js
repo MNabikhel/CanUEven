@@ -298,7 +298,7 @@ Object.assign(ZH, {
   'Until I delete it': '直到我删除',
   'How long it is kept': '保存多久',
   'Choosing a shorter time deletes what is older at once.': '选择更短的时间，会立刻删除超过这个时间的内容。',
-  'With this ticked, those lines go over the internet to that service, together with your question.': '打勾后，这些记录会连同你的问题一起通过互联网发送给该服务。',
+  'Memory works only with the model on this computer: the model you use now gets nothing of what is remembered.': '记忆只配合这台电脑上的模型使用：你现在用的模型拿不到任何记住的内容。',
   'Work IQ is on now, so nothing new is kept.': 'Work IQ 现在开着，所以不会记下新的内容。',
   'The file with these memory choices cannot be read, so nothing new is kept. Tick "Remember what I say" to set it again.': '保存记忆设置的文件无法读取，所以不会记下新的内容。请勾选“记住我说的话”重新设置。',
   'Search what is remembered': '查找记住的内容',
@@ -322,7 +322,6 @@ Object.assign(ZH, {
   'Switched off. What was remembered is still here until you delete it.': '已关闭。记住的内容还在这里，直到你删除。',
 });
 Object.assign(FORMS, {
-  '{n} may get remembered lines that fit my question': '{n} 可以拿到与我的问题相关的记录',
   'Said {d}.': '{d} 说的。',
   '{n} lines in the memory cannot be read. "Delete everything" removes them too.': '记忆里有 {n} 行无法读取。“全部删除”也会删掉它们。',
   'Delete all {n} lines from this day for good?': '要永久删除这一天的全部 {n} 条记录吗？',

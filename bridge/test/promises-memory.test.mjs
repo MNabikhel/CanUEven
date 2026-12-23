@@ -49,7 +49,7 @@ check('switched off: what is on disk is not found again and not given to the mod
 check('another web page and another device can neither switch it on nor read it', async (t) => {
   const w = await watched(t, { before: (dir) => store.setSettings(kept(dir), { keep: 'year' }) });
   const evil = { Origin: 'http://evil.example' };
-  for (const [route, body] of [['memory-answer', { yes: true }], ['memory-switch', { on: true, cloudMemory: true }], ['memory-delete', { all: true }]]) assert.equal((await pc(w, route, body, evil)).status, 403, route);
+  for (const [route, body] of [['memory-answer', { yes: true }], ['memory-switch', { on: true }], ['memory-delete', { all: true }]]) assert.equal((await pc(w, route, body, evil)).status, 403, route);
   assert.equal((await w.post('pc/memory-switch', { on: true }, { headers: json })).status, 404, 'the phone');
   assert.equal((await w.get('pc/memory')).status, 404, 'the phone');
   assert.notEqual((await w.get('pc/memory', { from: 'computer', headers: { Host: 'evil.example' } })).status, 200, 'a look-alike name');

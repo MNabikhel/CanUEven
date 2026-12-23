@@ -28,7 +28,7 @@
 ## Addresses for the computer's screens
 
 `GET pc/memory-ask` -> `{ ask }`, `POST pc/memory-answer { yes }`, `GET pc/memory?q=&day=`,
-`POST pc/memory-switch { on?, keep?, cloudMemory? }`, `POST pc/memory-delete { id | day | all }`.
+`POST pc/memory-switch { on?, keep? }`, `POST pc/memory-delete { id | day | all }`.
 The chat on the computer (lane-chat) keeps what is typed to it with `remember()` of `memory/note.mjs`.
 
 ## Words for docs/security.md
@@ -55,8 +55,8 @@ A new part after the table:
 > secret, say "don't remember this" or switch it off. An answer that came from a connected service or from your papers
 > is not written down, only that it was looked up. While Work IQ is on, nothing is written down and nothing remembered
 > is shown or used; you can still see and delete it under My things. Notes ("remember that ...") are never given to a
-> model. A few remembered lines that fit a question are given to a model only if it runs on this computer; ChatGPT or
-> Claude get them only after a tick of their own. An app gets only lines about the subjects it names, after your tap.
+> model. A few remembered lines that fit a question are given to a model only if it runs on this computer; ChatGPT,
+> Claude and a model on another computer never get them. An app gets only lines about the subjects it names, after your tap.
 > It is asked not to keep them and copying them is blocked, but an app could still keep them in other words. What you
 > forget is taken out of the file, with answers that had it beside the question. What an app made of a line, what a
 > cloud service already got and LM Studio's own logs cannot be taken back. A remembered line is given to the model as

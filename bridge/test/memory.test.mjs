@@ -1,5 +1,6 @@
 // The memory with the real bridge, watched from outside (fixtures/watch.mjs): what is remembered and found
 // again, what is forgotten is gone from the disk, and what never goes in or out.
+import { RECALL, withoutRecalled } from '../memory/recall.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -73,14 +74,18 @@ test('Work IQ on: nothing said or answered is remembered, and nothing remembered
   assert.equal(JSON.stringify(w.model.asked).includes('Hagelzucker'), false);
 });
 
-test('a cloud model gets remembered lines only after a tick of its own', async (t) => {
+test('a cloud model never gets remembered lines, also where an older tick file says it may', async (t) => {
   const far = await fakeModel('Four.'); t.after(() => far.close());
-  const w = await watched(t, { marks: ['Mondfalter'], env: cloud(far), before: (dir) => { store.setSettings(path.join(dir, 'kept'), { on: true }); store.add(path.join(dir, 'kept'), { said: 'My shoes are 43, Mondfalter' }); } });
-  await w.ask('What size should I buy?');
-  assert.equal(far.got('Mondfalter'), false);
+  const w = await watched(t, { marks: ['Mondfalter'], env: cloud(far), before: (dir) => { const k = path.join(dir, 'kept'); store.setSettings(k, { on: true }); store.add(k, { said: 'My shoes are 43, Mondfalter' }); fs.writeFileSync(path.join(k, 'assistant.json'), JSON.stringify({ off: [], cloudMemory: 'ChatGPT' })); } });
   await pc(w, 'memory-switch', { cloudMemory: true });
   await w.ask('What size should I buy?');
-  assert.equal(far.got('Mondfalter'), true);
+  assert.equal(far.got('Mondfalter'), false);
+  assert.equal((await see(w, 'memory')).here, false);
+});
+
+test('the last look before a request leaves takes remembered lines out for a model elsewhere', () => {
+  const sent = withoutRecalled([{ role: 'user', content: `What size?\n\n${RECALL} It is background only.\n- today: "Mondfalter"\n]` }]);
+  assert.deepEqual(sent, [{ role: 'user', content: 'What size?' }]);
 });
 
 test('asked once: nothing is remembered until somebody says yes, and a no is not asked again', async (t) => {

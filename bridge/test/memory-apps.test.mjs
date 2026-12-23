@@ -9,7 +9,7 @@ import { makeRunner } from '../glassapps/runner.mjs';
 import { tryApp } from '../glassapps/trial.mjs';
 import { readReply, instructions } from '../builder/prompt.mjs';
 import { add, all, setSettings } from '../memory/store.mjs';
-import { setUse, setCloudMemory } from '../assistant/allowed.mjs';
+import { setUse } from '../assistant/allowed.mjs';
 
 const folders = [], runners = [];
 const folder = () => { const f = fs.mkdtempSync(path.join(os.tmpdir(), 'memory-apps-')); folders.push(f); return f; };
@@ -155,14 +155,11 @@ test('nothing while remembering is off; refused while Work IQ is on or memory is
   assert.equal(await shut.step('all'), 'not-allowed');
 });
 
-test('a cloud model is asked only with the tick for memory, also by an app that read it before', async () => {
+test('a cloud model is never asked by an app that reads what was said, or once did', async () => {
   const code = `app({ start(g) { g.show('ready'); }, async tap(g) { try { g.save('out_ask', await g.ask('Say hello.')); } catch (e) { g.save('out_ask', e.code); } } });`;
   const free = { ...ABOUT, stays: false };
-  for (const [ticked, expected] of [[false, 'not-allowed'], [true, 'hello']]) {
-    const a = await open({ cfg: { ...CLOUD }, about: free, code });
-    if (ticked) setCloudMemory(a.home, 'Example');
-    assert.equal(await a.step('ask'), expected);
-  }
+  const now = await open({ cfg: { ...CLOUD }, about: free, code });
+  assert.equal(await now.step('ask'), 'not-allowed');
   // the app no longer names the memory, but it has read it
   const before = await open({ cfg: { ...CLOUD }, about: { ...free, uses: [] }, code });
   before.store.allow(before.id, { looked: false, memory: true, yes: [] });

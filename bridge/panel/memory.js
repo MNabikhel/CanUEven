@@ -15,10 +15,7 @@ export default {
     const onHelp = make('p', { className: 'small soft', id: 'memory-on-help' });
     const keep = make('select', { id: 'memory-keep' }, ...[['month', '30 days'], ['year', '1 year'], ['always', 'Until I delete it']].map(([value, textContent]) => make('option', { value, textContent })));
     const keeper = make('div', {}, make('label', { className: 'small soft over', htmlFor: 'memory-keep', textContent: 'How long it is kept' }), make('div', { className: 'pick' }, keep, chevron()), help('Choosing a shorter time deletes what is older at once.'));
-    const cloud = make('input', { type: 'checkbox', id: 'memory-cloud' });
-    const cloudText = make('span');
-    const cloudRow = make('div', { id: 'memory-cloud-row' }, make('label', { className: 'option' }, cloud, cloudText),
-      help('With this ticked, those lines go over the internet to that service, together with your question.'));
+    const away = make('p', { className: 'small soft', id: 'memory-away', textContent: 'Memory works only with the model on this computer: the model you use now gets nothing of what is remembered.' });
     const note = make('p', { className: 'note', id: 'memory-note', hidden: true });
     const workIq = make('p', { className: 'note bad', id: 'memory-workiq', textContent: 'Work IQ is on now, so nothing new is kept.' });
     const damaged = make('p', { className: 'note bad', id: 'memory-damaged' });
@@ -36,7 +33,7 @@ export default {
       help("It is kept only on this computer, in CanUEven's folder. Anyone who can use your account here can read it. What looks like a password, a code or a card number is not kept."),
       help('Nothing is kept while Work IQ is on. Answers from your calendar, mail and notes are not kept, only that they were looked up.'),
       help('Say "forget that" and the last thing is gone. You can read and delete everything here.'),
-      workIq, damagedSwitch, keeper, cloudRow, note, damaged, searcher, list, none, more, thisDay, all);
+      workIq, damagedSwitch, keeper, away, note, damaged, searcher, list, none, more, thisDay, all);
 
     const tell = (text, bad = false) => { note.hidden = !text; note.textContent = text; note.className = bad ? 'note bad' : 'note good'; if (text) say(text); };
     /** One thing at a time; then the memory as the computer has it. */
@@ -93,9 +90,7 @@ export default {
       onHelp.textContent = !data ? '' : data.on ? 'On. What you say to it is kept.' : total ? 'Off. Nothing new is kept. What is below stays until you delete it.' : 'Off. Nothing you say is kept.';
       keeper.hidden = !data || (!data.on && !total);
       keep.value = data?.keep ?? 'year';
-      cloudRow.hidden = !data?.cloud;
-      cloudText.textContent = data?.cloud ? `${data.cloud} may get remembered lines that fit my question` : '';
-      cloud.checked = Boolean(data?.cloudMemory);
+      away.hidden = !data || data.here !== false;
       workIq.hidden = !(data?.on && data.workIq);
       damagedSwitch.hidden = !data?.damagedSettings;
       damaged.hidden = !data?.damaged;
@@ -118,7 +113,6 @@ export default {
 
     tick.addEventListener('change', () => act('memory-switch', { on: tick.checked }, tick.checked ? 'Switched on.' : 'Switched off. What was remembered is still here until you delete it.'));
     keep.addEventListener('change', () => act('memory-switch', { keep: keep.value }, 'Saved.'));
-    cloud.addEventListener('change', () => act('memory-switch', { cloudMemory: cloud.checked }, 'Saved.'));
     search.addEventListener('input', () => { find = search.value; asking = ''; load(); });
     days.addEventListener('change', () => { day = days.value; asking = ''; load(); });
     shown(() => { asking = ''; tell(''); load(); });
