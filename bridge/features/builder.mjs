@@ -163,7 +163,10 @@ export default {
     if (gone === 'app') return current ? { do: 'delete', id: current } : { do: 'which' };
     if (gone) return open && !await others() ? { do: 'delete', id: current } : null;
     // "just answer" on a card: that sentence is for the AI, not a change
-    const change = passOn === text ? null : changeFor(text, { names, current, open }) ?? (open && maker.recipeChange?.(current, text) ? { id: current, change: text } : null);      // "goal 50"
+    const plain = passOn === text ? null : changeFor(text, { names, current, open }) ?? (open && maker.recipeChange?.(current, text) ? { id: current, change: text } : null);      // "goal 50"
+    // the speech model hears "goal 30" as "gold 30" or "go 30": only with that app on the display, and only the two words
+    const heard = !plain && passOn !== text && ctx.about?.kind === 'app' && ctx.about.id === current && /^(?:gold|go)[ ,]+(\d{1,5})[.!]*$/i.exec(text.trim());
+    const change = plain ?? (heard && maker.recipeChange?.(current, `goal ${heard[1]}`) ? { id: current, change: `goal ${heard[1]}` } : null);
     // "add butter to the list" said while an app is open is still about the list, "add a meeting" about the calendar
     if (change) return change.told || !await others() ? { do: 'change', ...change } : null;
     const offer = passOn === text ? '' : offerFor(text);

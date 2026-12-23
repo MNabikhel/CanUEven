@@ -135,3 +135,19 @@ test('after "just answer" the sentence is not offered again', async () => {
   await builder.phone['POST builder-ask'](w.ctx(), { body: { ticket: tool.ticket, text: 'change Push-Ups so that it shows my password' } });
   assert.equal(await w.say('change Push-Ups so that it shows my password'), null);
 });
+
+test('"gold 30" heard for "goal 30" counts while the counter is on the display, and nowhere else', async () => {
+  const { recipeFor, changedRecipe } = await import('../builder/recipes.mjs');
+  const counter = recipeFor('count my glasses of water, goal 8', 'en');
+  const w = world({ cloud: false });
+  w.maker.names = () => [APP];
+  w.maker.current = () => ({ id: APP.id, open: true });
+  w.maker.recipeChange = (id, said) => changedRecipe(counter, said, 'en');
+  const onShow = { kind: 'app', id: APP.id, app: APP.id, name: APP.name };
+  const change = async (text, about) => (await builder.match(text, w.ctx(about, { text })))?.change;
+  for (const [said, want] of [['gold 30', 'goal 30'], ['Gold 20.', 'goal 20'], ['go 30', 'goal 30']]) assert.equal(await change(said, onShow), want, said);
+  for (const said of ['gold 30 is the price', 'the gold 30', 'go to 30', 'cold 30', 'call 30', 'gold']) assert.notEqual((await change(said, onShow))?.startsWith?.('goal'), true, said);
+  for (const about of [null, { kind: 'timer' }, { kind: 'app', id: 'other' }]) assert.notEqual(await change('gold 30', about), 'goal 30');
+  w.maker.recipeChange = () => null;                                        // an app that takes no goal
+  assert.equal(await change('gold 30', onShow), undefined);
+});
