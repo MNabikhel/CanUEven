@@ -17,7 +17,7 @@ fs.writeFileSync(path.join(folder, 'remembered.json'), JSON.stringify({ on: true
 
 async function say(text, { trad = false, has = ['list'], shown = false } = {}) {
   const ctx = { text, zh: true, lang: trad ? 'zh-Hant' : 'zh', cfg: { provider: { cloud: false, name: 'LM Studio' }, llmUrl: 'http://127.0.0.1:1234/v1', builder: {} }, script: async (t) => (trad ? tw(t) : cn(t)), encrypted: true, tools: true, typed: true,
-    about: shown ? { kind: 'list', title: '清单', items: [{ text: '牛奶' }, { text: '鸡蛋' }] } : null, has, mark: '', zone: '', folder, appsFolder: path.join(folder, 'apps'), talk: () => [], keepInTalk() {}, stay() {}, features: FEATURES, apps: () => 0, maker: { names: () => [], answering: () => false, passed() {}, jobs: () => [], current: () => ({}) }, write: async () => 'NONE' };
+    about: !shown ? null : typeof shown === 'object' ? shown : { kind: 'list', title: '清单', items: [{ text: '牛奶' }, { text: '鸡蛋' }] }, has, mark: '', zone: '', folder, appsFolder: path.join(folder, 'apps'), talk: () => [], keepInTalk() {}, stay() {}, features: FEATURES, apps: () => 0, maker: { names: () => [], answering: () => false, passed() {}, jobs: () => [], current: () => ({}) }, write: async () => 'NONE' };
   ctx.later = (more) => ({ ...ctx, ...more });
   const hit = await featureFor(text, ctx);
   if (!hit) return null;
@@ -129,4 +129,40 @@ test('lines taken back with 撤销 are said to be taken back, not restored', asy
   const ctx = { tools: true, zh: true, lang: 'zh', has: ['list'], about: { kind: 'list', last: { kind: 'list', did: 'add', at: 5 } } };
   assert.equal((await takeback.run(takeback.match('撤销', ctx), ctx)).reply, '已撤回。');
   takeback.forget();
+});
+
+test('half an hour is half an hour, also after the measure word; Cantonese 個半鐘 stays an hour and a half', async () => {
+  const long = async (text) => (await say(text, { has: ['timer'] }))?.tool?.seconds;
+  for (const words of ['定个半小时的计时器', '过个半小时叫我', '过个半小时提醒我', '半小时后提醒我', '过个半个小时叫我', '加个半小时']) for (const [text] of both(words)) assert.equal(await long(text), 1800, text);
+  for (const text of ['過個半鐘叫我', '过个半钟叫我', '加個半鐘', '加个半钟', '过一个半小时叫我', '定個一個半小時的計時器', '個半鐘後叫我', '个半小时后叫我']) assert.equal(await long(text), 5400, text);
+  for (const [text] of both('好几个半小时后叫我')) assert.notEqual(await long(text), 1800, text);
+});
+
+test('emptying the shopping list leaves a list of another name, shown or not', async () => {
+  const { default: list } = await import('../glasses/list.js');
+  const made = (title) => { const l = list.create({ open: () => true, tell() {}, now: () => 1 }); l.take({ kind: 'list', do: 'start', title, items: ['雨伞', '鞋'], lang: 'zh' }); return l; };
+  for (const [title, text, trad] of [['旅行清单', '清空购物清单', false], ['旅行清單', '清空購物清單', true]]) {
+    for (const shown of [true, false]) {
+      const held = made(title), got = await say(text, { trad, shown: shown ? held.about() : false });
+      if (got.tool) held.take({ ...got.tool, ask: false, lang: trad ? 'zh-Hant' : 'zh' });
+      assert.equal(held.about().items.length, 2, `${text} shown ${shown} ${JSON.stringify(got)}`);
+    }
+  }
+  for (const title of ['超市清单', '清单', '购物清单']) {
+    const held = made(title);
+    held.take({ kind: 'list', do: 'change', clear: true, name: 'shopping', lang: 'zh' });
+    assert.equal(held.about().items.length, 0, title);
+  }
+});
+
+test('"cancel the reminder" with only a kitchen timer running leaves the timer and says there is none', async () => {
+  fs.rmSync(path.join(folder, 'reminders.json'), { force: true });
+  const timers = [{ seconds: 300, label: '' }], about = { kind: 'timer', timers };
+  for (const words of ['取消提醒', '取消那个提醒', '把提醒删掉']) for (const [text, trad] of both(words)) {
+    const got = await say(text, { trad, has: ['timer'], shown: about });
+    assert.equal(got.tool, undefined, text); assert.match(got.reply, /没有提醒|沒有提醒/u, text);
+  }
+  for (const [text, trad] of both('取消计时器')) assert.equal((await say(text, { trad, has: ['timer'], shown: about }))?.tool?.do, 'stop', text);
+  const named = { kind: 'timer', timers: [{ seconds: 300, label: '关火' }] };
+  for (const [text, trad] of both('取消提醒')) assert.equal((await say(text, { trad, has: ['timer'], shown: named }))?.tool?.do, 'stop', text);
 });

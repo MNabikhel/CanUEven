@@ -362,7 +362,7 @@ const SAY = {
     cannot: 'Nothing was changed. Say the whole reminder again, with its day and time.', unset: 'Not set.', stays: 'Not changed. The reminder from before stays.', instead: 'Instead of:',
     second: (p) => `Nothing set. "${p}" sounds like a second reminder. Say each one by itself.`,
     head: 'Your reminders:', none: 'There is no reminder like that.', which: 'More than one reminder is like that. Say more of its words.', nothing: 'Reminder', missed: ' (missed)',
-    timers: 'For what runs today, say: show my timers.', stopToday: 'This leaves what runs today. To stop that, say: cancel all timers.',
+    timers: 'For what runs today, say: show my timers.', stopToday: 'This leaves what runs today. To stop that, say: stop all timers and reminders.',
   },
   zh: {
     off: '没有设置：其他日子的提醒要保存在电脑上，而记事功能没有打开。请在电脑上打开“我的内容”并开启。',
@@ -382,7 +382,7 @@ const SAY = {
     cannot: '什么都没改。请把提醒连同日期和时间再完整说一遍。', unset: '没有设置。', stays: '没有改动。原来的提醒还在。', instead: '替换：',
     second: (p) => `一个也没设。“${p}”像是第二个提醒。请一个一个地说。`,
     head: '你的提醒：', none: '没有这样的提醒。', which: '不止一个提醒符合。请多说几个字。', nothing: '提醒', missed: '（错过了）',
-    timers: '今天正在计时的，可以说“显示计时器”。', stopToday: '今天正在计时的不会取消。要停止，请说“取消所有计时器”。',
+    timers: '今天正在计时的，可以说“显示计时器”。', stopToday: '今天正在计时的不会取消。要停止，请说“取消所有计时器和提醒”。',
   },
 };
 /** "Friday 25 December, 9:00 AM" / "12月25日星期五 09:00". */
@@ -422,7 +422,7 @@ export async function typedHere(got, asked, ctx, now = Date.now()) {
   lines.splice(end < 0 ? lines.length : end, 0, say.runs, ...(tool.at || tool.timers?.some((t) => t.at) ? (kept.on ? [] : [say.keep]) : []));
   // until: the screen that was reloaded within this time says that the timer is not running in it
   const last = Math.max(...(tool.timers ?? [tool]).map((t) => t.seconds));
-  return { ...got, reply: lines.join('\n'), tool: { ...tool, until: now + last * 1000 } };
+  return { ...got, reply: lines.join('\n'), tool: { ...tool, until: tool.at || now + last * 1000 } };   // a time of day is shown as said
 }
 
 const offers = new Map();                  // id -> { item } or { ids }, until: what waits for a tap, in memory only
@@ -500,6 +500,13 @@ const reminders = {
   quiet: true,                             // its sentences stay out of the log, also with LOG_TEXT=1
 
   match(text, ctx) {
+    // "取消提醒" is never a kitchen timer's order: with no reminder at all, a timer with no name runs on
+    if (ctx.tools && !follow(text, ctx) && /^(?:请|請|帮我|幫我)?(?:(?:取消|删掉|刪掉|删除|刪除)(?:掉)?(?:那个|那個|这个|這個|我的)?提醒|把(?:那个|那個|这个|這個|我的)?提醒(?:取消|删掉|刪掉|删除|刪除)(?:掉|了)?)[吧啦]?[.!。！\s]*$/u.test(String(text ?? '').trim())) {
+      const timers = ctx.about?.timers ?? ctx.timers ?? [];
+      let kept = [];
+      try { kept = readReminders(ctx.folder); } catch { kept = null; }
+      if (kept && !kept.length && timers.length && timers.every((t) => !t.label && !t.at)) return { do: 'none' };
+    }
     let asked = follow(text, ctx) ?? reminderRequest(text);
     // chinese.mjs leaves "下班前" out of its plain words: a time was said, so it is asked and not made 9:00
     if (asked?.do === 'set' && !asked.time && !asked.second && /(?:下班|放工|午饭|晚饭)(?:以后|之后|以前|之前|后|前)/u.test(ctx.unplain ?? '')) asked = { ...asked, unread: true };
@@ -518,6 +525,7 @@ const reminders = {
   },
 
   async run(asked, ctx) {
+    if (asked.do === 'none') return { reply: await ctx.script('没有提醒。计时器没有动。') };
     const say = ctx.zh ? SAY.zh : SAY.en, now = Date.now(), kept = switches(ctx.folder);
     if (asked.problem) throw asked.problem;
     const line = (i) => `${whenText(i.at, ctx, now)}\n${i.label || say.nothing}${i.at <= now ? say.missed : ''}`;

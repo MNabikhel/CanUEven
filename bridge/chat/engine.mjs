@@ -121,7 +121,7 @@ const AWAY_SAID = /(?:on|at) the computer|open canueven|在电脑/i;
 const NOTE = /^(?:please )?(?:(?:add|write|put|jot|save) (?:this )?(?:down )?(?:to|in|into) (?:my |the )?notes?|add a note|make a note|new note|note(?: that)?(?=\s*:))\s*[:,，：]?\s+([\s\S]{2,})$|^(?:记到笔记|记一条笔记|添加笔记|加到笔记)[:,，：\s]*([\s\S]{2,})$/i;
 /** Questions about what the glasses hold, asked in the words the glasses' rules know. */
 // an order about a list's line with no AI: it is never answered with how to delete CanUEven
-const OFF_A_LIST_RE = /^(?:please )?(?:remove|delete|cross off) (?:the |some )?(?!(?:app|key|timers?|reminders?|alarm|notes?|shortcut|paper|list|canueven|everything|it|that)\b)[a-z'-]+[.!]?$|^(?:please )?(?:remove|delete|clear|cross off|take)\b(?=.*\blist\b)(?!.*\b(?:canueven|app|apps|key|timers?|reminders?|alarm|notes?|shortcut|paper|connection)\b)|^(?:把.{1,10}?(?:删了|删掉|划掉)|(?:删掉|划掉|清空)(?!.*(?:应用|程序|密钥|记事|文件)).{1,10})[。.!！]?$/i;
+const OFF_A_LIST_RE = /^(?:please )?(?:remove|delete|cross off) (?:the |some )?(?!(?:phone|password|code|connection|photos?|account|app|key|timers?|reminders?|alarm|notes?|shortcut|paper|list|canueven|everything|it|that)\b)[a-z'-]+[.!]?$|^(?:please )?(?:remove|delete|clear|cross off|take)\b(?=.*\blist\b)(?!.*\b(?:phone|password|code|photos?|account|canueven|app|apps|key|timers?|reminders?|alarm|notes?|shortcut|paper|connection)\b)|^(?!.*(?:手机|密码|连接|照片|账号))(?:把.{1,10}?(?:删了|删掉|划掉)|(?:删掉|划掉|清空)(?!.*(?:应用|程序|密钥|记事|文件)).{1,10})[。.!！]?$/i;
 const LOOKUPS = [
   [/^what(?:'?s| is| do i have)? on (?:the|my) (?:(shopping|grocery|packing|to-?do) )?list\s*\??$/i, (m) => `show my ${m[1] ? `${m[1]} ` : ''}list`],
   [/^(?:what'?s|what are)? ?my timers\s*\??$|^what timers (?:are|do i have)\b.{0,20}$/i, () => 'show my timers'],
@@ -370,17 +370,17 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     // set-up help is written down: it needs no model, and no model words it
     // with an AI ready, only a sentence about this program: one that just shares a word is the AI's
     // the app on this page's glasses asks to be talked to ("Tap: talk"): what is no question and nothing of CanUEven's is for it
-    const app = at?.around?.talk ? String(at.around.talk) : '';
+    const app = at?.screen === 'try' && at.around?.talk ? String(at.around.talk) : '';
     if (app && !asks(text) && !ours(text)) return keep(newLine({ said: text, text: pick(language, say(`Given to ${app}.`, `已交给“${app}”。`)), tool: { kind: 'app', do: 'words', words: text } }));
 
     const mine = ours(text), topic = setupHelp(text);
     // an account with no credit: only a question shows that it has some again, so a question is still sent
-    const retry = state.noCredit && !mine && !OFF_A_LIST_RE.test(text.trim());
+    const retry = state.noCredit && !mine && !OFF_A_LIST_RE.test(text.trim()) && !topic && !found(text, state, 3).some((f) => f.sure);
     if (topic && (mine || (state.ai === 'none' && !retry))) {
       const id = found(text, state, 3).find((f) => f.sure)?.id ?? topic;
       const line = helpLine(text, id, state, language);
       if (line) {
-        const said = mine ? line : unsure(line, id, text, state, language), no = !mine && state.ai === 'none' && asks(text);
+        const said = mine ? line : unsure(line, id, text, state, language), no = !mine && state.ai === 'none' && !state.noCredit && asks(text);
         return keep(newLine(no ? { ...said, text: `${pick(language, FIXED.noAi)}\n${said.text}`, choose: chooseAi(said.choose, language), offer: true } : said));
       }
     }
@@ -451,7 +451,8 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     let got;
     try { got = await hands.ask(text, { signal, onWords: nothingDone(text) ? undefined : onWords, language, came: came.mark }); }
     catch (e) {
-      if (!retry) throw e;                                                 // still no credit: why, and one press to try again
+      // no credit, the first time or still: why, and one press to try again
+      if (!retry && !e.noCredit && !/out of credit/.test(e.message)) throw e;
       return add({ said: text, text: script(language, language === 'en' ? e.message : inChinese(e.message)), choose: [{ label: pick(language, say('Ask again', '再问一次')), say: text }] });
     }
     // "Send what your app holds?": nothing has gone anywhere, and only the buttons under the line send it

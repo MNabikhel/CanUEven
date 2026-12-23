@@ -1,6 +1,7 @@
 // The computer page's dead ends: no AI chosen, no list, an app that waits for words.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { watched } from './fixtures/watch.mjs';
 
 const says = async (t, options) => {
@@ -28,8 +29,22 @@ test('with no connection for a phone, no code is announced', async (t) => {
 });
 
 test('a line typed for the app that asks to be talked to goes to it, a question does not', async (t) => {
-  const say = await says(t, NONE), at = { around: { talk: 'Time Plan' } };
+  const say = await says(t, NONE), at = { screen: 'try', around: { talk: 'Time Plan' } };
   const text = 'email 20 minutes, then a walk, then write the report';
   assert.deepEqual((await say(text, at)).tool, { kind: 'app', do: 'words', words: text });
   assert.equal((await say('why is the sky blue?', at)).tool, undefined);
+});
+
+test('on another screen than Try it, a line is never given to the app behind', async (t) => {
+  const say = await says(t, NONE);
+  for (const screen of ['home', 'settings']) assert.equal((await say('write a poem about the sea', { screen, around: { talk: 'Time Plan' } })).tool, undefined, screen);
+});
+
+test('removing a phone, a password or photos is not answered as a list sentence', async (t) => {
+  const say = await says(t, NONE);
+  for (const text of ['remove the phone', 'remove password', 'delete photos', 'remove code', 'delete account', '删掉手机', '删掉密码', '把照片删了']) assert.doesNotMatch((await say(text)).text, /there is no list|还没有清单/, text);
+});
+
+test('the Try it screen knows "Tap: talk" in both Chinese scripts', () => {
+  assert.match(readFileSync(new URL('../panel/look.js', import.meta.url), 'utf8'), /轻点：说话\|輕點：說話/);
 });

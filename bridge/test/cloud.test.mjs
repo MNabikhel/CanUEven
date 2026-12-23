@@ -631,9 +631,18 @@ test('the computer\'s chat: with no credit it says why with "Ask again", and tha
   const say = async (text) => (await request(b.port, 'POST', k('chat/say'), { headers: { 'Content-Type': 'application/json', Origin: `http://localhost:${b.port}`, Host: `localhost:${b.port}` }, body: JSON.stringify({ text, language: 'en' }) })).text.trim().split('\n').map((l) => JSON.parse(l)).at(-1);
   try {
     Object.assign(openai, { status: 429, code: 'insufficient_quota' });
-    await ask(b.port, 'hi');
+    // the very first one, before anything knows that the account is empty
+    for (const [text, language, label] of [['who wrote Hamlet?', 'en', 'Ask again']]) {
+      const first = (await say(text)).line;
+      assert.match(first?.text ?? '', /out of credit/);
+      assert.deepEqual(first.choose, [{ label, say: text }]);
+    }
     const none = (await say('what is the capital of France?')).line;
     assert.match(none.text, /^The OpenAI account is out of credit\./);
+    for (const asked of ['how do I change the language?', 'how do I get a new code?', 'why is it so slow?', 'can I use it offline?', 'how do I update?']) {
+      const { text } = (await say(asked)).line;
+      assert.doesNotMatch(text, /^The OpenAI account is out of credit|^No AI is chosen/, asked);   // the written help, as ever
+    }
     assert.deepEqual(none.choose, [{ label: 'Ask again', say: 'what is the capital of France?' }]);
     Object.assign(openai, { status: 200, code: '' });
     assert.match((await say('what is the capital of France?')).line.text, /Paris\./);
