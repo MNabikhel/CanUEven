@@ -421,3 +421,26 @@ test('a "Do this" that the computer refuses is said as not done, with its reason
   await press('off', { why: 'Switched off for the assistant: Tasks.', unsure: false }, 'Not done. Switched off for the assistant: Tasks.');
   await press('slow', { why: 'Tasks is still working on it. Look there in a moment.', unsure: true }, 'Tasks is still working on it. Look there in a moment.');
 });
+
+test('a part of My things is opened, not only marked: its buttons can be seen', async (t) => {
+  const s = await screen(t, { on: 'things', places: ['things.notes', 'hearing.words', 'things.cards', 'things.talks', 'things.papers'] });
+  for (const [place, id] of [['things.notes', 'things-kept'], ['things.cards', 'things-cards'], ['things.talks', 'things-talks'], ['things.papers', 'things-papers'], ['hearing.words', 'things-words']]) {
+    const details = s.page.createElement('details');
+    details.id = id; s.marks[place].append(details);
+    await show(place, undefined, () => {}, { at: () => s.at });
+    assert.equal(details.open, true, place);
+  }
+});
+
+test('My notes: the Delete button that is drawn a moment later is scrolled into view, and not pressed', async (t) => {
+  const s = await screen(t, { on: 'things', places: ['things.notes'] });
+  const details = s.page.createElement('details'); details.id = 'things-kept'; s.marks['things.notes'].append(details);
+  await show('things.notes', undefined, () => {}, { at: () => s.at, below: 100 });
+  const button = s.page.createElement('button'), seen = [];
+  button.dataset.name = 'delete';
+  button.scrollIntoView = (how) => { seen.push([how.block, button.style.scrollMarginBottom]); };
+  button.addEventListener('click', () => assert.fail('pressed by the chat'));
+  details.append(button);
+  await until(() => seen.length);
+  assert.deepEqual(seen, [['nearest', '124px']]);
+});

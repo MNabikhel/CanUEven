@@ -736,6 +736,11 @@ test('nothing in the frame jumps or is squeezed: room is kept while things load,
   assert.match(panel, /\.menu \.news \{[^}]*display: inline-block/, 'read out as two words, not "Try itnew"');
 });
 
+test('a phone-sized window with very large text: the four touches share the width, and do not push the page sideways (everybody 6)', () => {
+  const from = panel.indexOf('@media (max-width: 800px)'), narrow = panel.slice(from, panel.indexOf('@media (prefers-reduced-motion', from));
+  assert.match(narrow, /\.touches \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \} \.touches \.btn \{ white-space: normal; \}/);
+});
+
 test('Settings does not move when the saved settings arrive: the line under "Send by itself" has its room, as most will see it', () => {
   assert.match(read('panel.html'), /<small id="after-pause-note">/, 'there from the start; drawHearing takes it away only with "Hears better" ticked');
   assert.match(read('panel.html'), /id="speech-goes" hidden>/, 'an empty line takes no room before the computer has answered');

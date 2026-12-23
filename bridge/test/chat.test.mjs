@@ -557,3 +557,25 @@ test('"no phone has reached this computer" leads to "It does not connect", where
   const written = fs.readFileSync(new URL('../chat/actions.mjs', import.meta.url), 'utf8');
   assert.match(written, /firewall: say\('No phone has reached this computer yet\.'[^\n]*place: 'home\.connect-help'/);
 });
+
+test('a press says which button to press, or that nothing is connected', async () => {
+  const world = { services: [] };
+  const say = async (action, language = 'en') => {
+    const s = standIn({ rules: () => ({ action }) }), feature = s.hands.feature;
+    s.hands.feature = async (method, name, body) => (name === 'connect' ? { list: world.services } : feature(method, name, body));
+    const line = await s.engine.say({ text: 'frobnicate it', language }, {});
+    assert.deepEqual([s.did.saved, s.did.featured.filter(([r]) => r.startsWith('POST'))], [[], []], `${action} changes nothing`);
+    return line;
+  };
+  for (const [action, language, text] of [['connect.remove', 'en', 'Nothing is connected.'], ['connect.again', 'en', 'Nothing is connected.'], ['connect.tool', 'zh', '还没有连接任何服务。']]) {
+    const line = await say(action, language);
+    assert.deepEqual([line.text, line.press, line.show], [text, undefined, undefined], action);
+  }
+  let line = await say('notes.delete');
+  assert.deepEqual([line.text, line.press.place], ['Each note has a "Delete" button under it. With two or more, "Delete all notes" is below them.', 'things.notes']);
+  assert.match((await say('notes.delete', 'zh')).text, /“删除”.*“删除全部记事”/);
+  world.services = [{ id: 's1', name: 'Sample', kind: 'example' }];
+  line = await say('connect.remove');
+  assert.deepEqual([line.text, line.press.place], ['Press "Change" beside the one you mean, then "Disconnect".', 'connect.list']);
+  assert.equal((await say('connect.remove', 'zh')).text, '请按要断开的那一项旁边的“更改”，再按“断开”。');
+});

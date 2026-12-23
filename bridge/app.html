@@ -143,6 +143,7 @@
   @media (max-height: 350px) and (max-width: 559px) {
     body { height: auto; min-height: 100dvh; overflow: visible; }
     main { flex: none; overflow: visible; }
+    #lens { overscroll-behavior: auto; }
   }
   @media (max-width: 350px) { #tool-row .btn:not(.large) { padding: 8px 0; font-size: 14px; line-height: 20px; } }
   @media (prefers-reduced-motion: reduce) { *, ::before { transition: none !important; } #next, #cloud, #answer-row, #tool-more, #rest { animation: none; } }
@@ -1387,11 +1388,13 @@ function answerButtons() {
   $('a-other').textContent = menuChinese ? 'In English' : 'In Mandarin';
 }
 // a button that is hidden while it works takes the keyboard with it: it gets it back, or else the answer does
-$('lens').tabIndex = -1;
 async function pressed(id, does) {
   const had = document.activeElement === $(id);
   await menu(does);
-  if (had && document.activeElement === document.body) ($(id).offsetParent ? $(id) : $('lens')).focus();
+  // meanwhile the keyboard is on nothing, on the middle of the page or on Talk (glasses/phone.js)
+  if (!had || ![document.body, $('middle'), $('b')].includes(document.activeElement)) return;
+  if (!$(id).offsetParent) $('lens').tabIndex = -1;                             // the display takes it only so
+  ($(id).offsetParent ? $(id) : $('lens')).focus();
 }
 for (const [id, does] of [['a-more', () => 'more'], ['a-shorter', () => 'shorter'], ['a-simply', () => 'simply'], ['a-other', () => (menuChinese ? 'english' : 'mandarin')], ['a-wrong', () => 'wrong'], ['a-new', () => 'new']]) $(id).onclick = () => pressed(id, does());
 

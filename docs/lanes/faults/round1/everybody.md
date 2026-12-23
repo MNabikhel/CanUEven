@@ -71,6 +71,11 @@ repeated: no
 ## Not repeated, so not counted
 "Old glasses text is read out again after Send to glasses": the second tester heard it only while sending.
 
+## Repairs (after the round)
+1, 2, 3, 5, 6, 7, 8, 10, 11 are repaired, each with a check that failed first. 9 is not a fault: a ring is
+drawn around the whole display (the second look). 14 is left: the only repair tried made the text smaller.
+4, 12 and 13 are left.
+
 ## Taste
 Space does nothing on a focused list on Try it. "Remove" on a failed build takes the typed wish at once.
 The phone page ignores the browser's text size. Wide screens leave the right side empty.
