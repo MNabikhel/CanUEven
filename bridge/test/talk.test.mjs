@@ -1406,3 +1406,10 @@ test('a reminder is named by whole words, a question that names no list goes to 
   const at = Date.UTC(2030, 0, 1, 9), got = await typedHere({ reply: 'x', tool: { kind: 'timer', do: 'start', seconds: 3599, at } }, { kind: 'timer' }, { typed: true, here: true, folder: 'none-there', zone: 'UTC' }, at - 3599_700);
   if (got.tool) assert.equal(got.tool.until, at);
 });
+
+test('"is it on the list" does not look for a line called "it"', async (t) => {
+  const { watched } = await import('./fixtures/watch.mjs');
+  const w = await watched(t, { answer: 'MODEL' });
+  const about = { kind: 'list', title: 'Shopping list', items: [{ text: 'milk' }] };
+  assert.equal((await w.ask('is it on the list', { headers: { 'x-tools': Buffer.from(JSON.stringify({ about, has: ['list'], timers: [] })).toString('base64') } })).reply, 'MODEL');
+});
