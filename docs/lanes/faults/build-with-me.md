@@ -32,3 +32,12 @@ Mostly no. The app screen never says to hold and talk; the ready screen says it 
 
 Nothing worse (clock numbers and pictures). Fixed: a child's "Yes." no longer changes the app; "no undo that"; "go back"
 no longer closes; "can you make me something to keep score for cards" gets a card. Still: "Stop it." closes the app.
+
+## Candidate 11 (749e105c) beside 10b, 27 evenings and the switch to ChatGPT, 21:39
+
+- Switch from Home without deleting: list, timer, reminder, note and conversation stay here; none goes to ChatGPT.
+- With "All of it": all gone, nothing sent. The glasses drop list and timer at their next check (up to 30 s); asked
+  before that they still show (twice).
+- Evenings: one small thing worse: 取消刷牙的提醒 now asks "停止哪一个？" with only one to choose (it stopped it before).
+  "Delete List? 1 thing." is right now; the "money tank" sentence no longer offers to change the open app.
+- A company set in the settings file shows the screen once on the computer page; a line typed behind it is not taken.
