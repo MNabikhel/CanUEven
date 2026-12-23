@@ -1,4 +1,6 @@
 // Home By: one big time says when you can go home. All of it is counted here: no AI is asked.
+// Home By: when can you go home? No AI; no calendar or to-do title is kept.
+// A leaving time comes only from takeApart() and nextTime().
 const WORDS = {
   en: {
   by: 'Home by', about: 'Home by about', noCal: 'Home by, no calendar', sample: 'Home by, a sample day', asOf: 'as of {t}', over: '{t} over', spare: '{t} to spare', past: '{t}|past {l}', before: '{t}|before {l}', right: 'right on time', done: 'Done for today', min: '{n} min', hours: '{h} h {m} min', whole: '{h} h',
@@ -68,13 +70,13 @@ function plan(now, leave, meetings, tasks, until = new Date(now).setHours(24, 0,
   for (const task of tasks) {
     let left = task.min * MIN;
     while (left > 0) {
-      const next = busy.find((b) => b.end > t);
-      if (next && next.start <= t) { t = next.end; continue; }
-      const gap = next ? next.start - t : Infinity;
-      if (gap < left && gap < LEAST_GAP * MIN) { t = next.end; continue; }
-      const take = Math.min(gap, left), last = pieces.at(-1);
-      if (last && last.id === task.id && last.end === t) last.end = t + take; else pieces.push({ kind: 'task', id: task.id, name: task.name, start: t, end: t + take, guess: Boolean(task.guess) });
-      t += take; left -= take; finish = t;
+    const next = busy.find((b) => b.end > t);
+    if (next && next.start <= t) { t = next.end; continue; }
+    const gap = next ? next.start - t : Infinity;
+    if (gap < left && gap < LEAST_GAP * MIN) { t = next.end; continue; }
+    const take = Math.min(gap, left), last = pieces.at(-1);
+    if (last && last.id === task.id && last.end === t) last.end = t + take; else pieces.push({ kind: 'task', id: task.id, name: task.name, start: t, end: t + take, guess: Boolean(task.guess) });
+    t += take; left -= take; finish = t;
     }
   }
   const there = Math.max(finish, ...busy.map((b) => b.end));
@@ -169,45 +171,47 @@ function takeApart(g, said) {
     const d = whenOf(whole), s = d.rest, when = d.when ?? sticky;
     if (d.when && d.first) sticky = d.when;
     if (d.when && /^(?:i|we|and|also|我|还有|還有|再?(?:做|弄|写|寫|说|說)|do (?:it|that))?$/i.test(s)) {
-      sticky = d.when;
-      if (d.when === 'other') out.push({ other: true });
-      else if (d.when === 'tomorrow' && i === clauses.length - 1 && out.at(-1)?.name !== undefined) out.at(-1).day = 'tomorrow';
-      continue;
+    sticky = d.when;
+    if (d.when === 'other') out.push({ other: true });
+    else if (d.when === 'tomorrow' && i === clauses.length - 1 && out.at(-1)?.name !== undefined) out.at(-1).day = 'tomorrow';
+    continue;
     }
     if (when === 'other') { out.push({ other: true }); continue; }
     const p = g.parts(s), bare = p.minutes === null && !p.times.length ? bareLength(s) : undefined, number = p.minutes ?? bare;
     const plain = whole.replace(/[.!?。！？]+$/, '').replace(/\s+/g, ' ').trim(), closed = EN_LEAVE.test(plain) || ZH_LEAVE.test(plain.replace(/\s/g, ''));
     if (!closed && (NOT_TASK.test(s) || (!GOES.test(s) && finishedName(s) !== null))) { out.lost.push(whole); continue; }
     if (closed || GOES.test(s)) {
-      const long = /(?:\bin\b|[过過]|[后後])/i.test(plain) && !p.times.length && p.minutes > 0;
-      const h = p.times[0]?.getHours() ?? (p.minutes === null && p.numbers[0] <= 23 ? p.numbers[0] : /midnight|午夜|半夜/i.test(plain) ? 0 : /\bnoon\b/i.test(plain) ? 12 : undefined);
-      const ts = long ? now + p.minutes * MIN : h === undefined ? null : nextTime(Math.floor(h), p.times[0]?.getMinutes() ?? 0, plain, now);
-      if (ts !== null) {
-      const at = wall(now, ts);
-      const guess = closed && !long && !/(?<!\d)(?:1[3-9]|2[0-3])(?!\d)/.test(plain) && ts - now > 8 * 60 * MIN && (dayOf(ts) !== dayOf(now) || new Date(ts).getHours() >= 22 || new Date(ts).getHours() < 6) && !/\d\s*[ap]\.?\s?m\b|\b[ap]\.m\b|morning|night|evening|afternoon|noon|早上|早晨|上午|凌晨|晚上|今晚|夜里|夜裡|下午|傍晚|半夜|午夜|中午|零[点點]/i.test(plain);
-      out.push(when === 'tomorrow' ? { later: true } : closed && !guess ? { leave: at } : { ask: at, text: whole, ...(guess ? { guess: true } : {}) });
-      continue;
-      }
+    const long = /(?:\bin\b|[过過]|[后後])/i.test(plain) && !p.times.length && p.minutes > 0;
+    const h = p.times[0]?.getHours() ?? (p.minutes === null && p.numbers[0] <= 23 ? p.numbers[0] : /midnight|午夜|半夜/i.test(plain) ? 0 : /\bnoon\b/i.test(plain) ? 12 : undefined);
+    // parts() hands some hours over as PM already: only nextTime() decides that
+    const hour = /(?<!\d)(?:1[3-9]|2[0-3])(?!\d)|十[三四五六七八九]|二十|零[点點]/.test(plain) ? h : h % 12 || 12;
+    const ts = long ? now + p.minutes * MIN : h === undefined ? null : nextTime(Math.floor(hour), p.times[0]?.getMinutes() ?? 0, plain, now);
+    if (ts !== null) {
+    const at = wall(now, ts);
+    const guess = closed && !long && !/(?<!\d)(?:1[3-9]|2[0-3])(?!\d)/.test(plain) && ts - now > 8 * 60 * MIN && (dayOf(ts) !== dayOf(now) || new Date(ts).getHours() >= 22 || new Date(ts).getHours() < 6) && !/\d\s*[ap]\.?\s?m\b|\b[ap]\.m\b|morning|night|evening|afternoon|noon|早上|早晨|上午|凌晨|晚上|今晚|夜里|夜裡|下午|傍晚|半夜|午夜|中午|零[点點]/i.test(plain);
+    out.push(when === 'tomorrow' ? { later: true } : closed && !guess ? { leave: at } : { ask: at, text: whole, ...(guess ? { guess: true } : {}) });
+    continue;
+    }
     }
     if (p.times.length && !GOES.test(s) && !UNDOES.test(s) && !UNSURE.test(s) && !CAME.test(s)) {
-      let at = p.times[0].getTime();
-      if (p.times[0].getHours() < 7 && !/\d\s*a\.?m\b|\bmorning\b|\d:\d\d\s*a|早上|早晨|上午|凌晨/i.test(s)) at += 12 * 60 * MIN;
-      const long = p.minutes ?? (p.times[1] ? (p.times[1] - p.times[0]) / MIN : null), name = nameOf(s, { words: p.words.replace(/^i\s+/i, '').replace(/\s+(?:at|from)$/i, '') }).replace(/^i\s+/i, '').replace(/\s+(?:at|from)$/i, '');
-      out.push({ name, at, min: long > 0 ? Math.min(600, Math.round(long)) : GUESS, guess: !(long > 0), ...(when === 'tomorrow' ? { later: 'appt' } : {}) });
-      continue;
+    let at = p.times[0].getTime();
+    if (p.times[0].getHours() < 7 && !/\d\s*a\.?m\b|\bmorning\b|\d:\d\d\s*a|早上|早晨|上午|凌晨/i.test(s)) at += 12 * 60 * MIN;
+    const long = p.minutes ?? (p.times[1] ? (p.times[1] - p.times[0]) / MIN : null), name = nameOf(s, { words: p.words.replace(/^i\s+/i, '').replace(/\s+(?:at|from)$/i, '') }).replace(/^i\s+/i, '').replace(/\s+(?:at|from)$/i, '');
+    out.push({ name, at, min: long > 0 ? Math.min(600, Math.round(long)) : GUESS, guess: !(long > 0), ...(when === 'tomorrow' ? { later: 'appt' } : {}) });
+    continue;
     }
     if (!(number > 0) && UNDOES.test(s)) { out.lost.push(whole); continue; }
     const came = CAME.test(s), name = came ? '' : nameOf(s, p, bare);
     if (!came && !name) {
-      const last = out.at(-1);
-      if (number > 0 && last?.guess) Object.assign(last, { min: Math.min(600, Math.round(number)), guess: false }); else out.lost.push(whole);
-      continue;
+    const last = out.at(-1);
+    if (number > 0 && last?.guess) Object.assign(last, { min: Math.min(600, Math.round(number)), guess: false }); else out.lost.push(whole);
+    continue;
     }
     if (!came && !(number > 0) && (UNSURE.test(s) || s.split(/\s+/).length > 8 || (s.match(/\p{Script=Han}/gu)?.length ?? 0) > 16)) { out.lost.push(whole); continue; }
     const min = number > 0 ? Math.min(600, Math.round(number)) : GUESS;
     out.push({ name, min, guess: !(number > 0), came, ...(when === 'tomorrow' ? { day: 'tomorrow' } : {}) });
   }
-  if (/\bnot\b|n't\b|\bnever\b|\bif\b|\bwas\b|别|不要|不用|不是|算了|老板|[他她]|\bmight\b|\bmaybe\b|\bperhaps\b|可能|也许|也許|大概/i.test(said) && out.some((x) => x.leave !== undefined || x.ask !== undefined)) {
+  if (/\bnot\b|n't\b|\bnever\b|\bif\b|\bwas\b|别|不要|不用|不是|算了|老板|[他她]|\bmight\b|\bmaybe\b|\bperhaps\b|可能|也许|也許|大概|如果|想|\bcould\b|probably|thinking of|hoping|\bunless\b/i.test(said) && out.some((x) => x.leave !== undefined || x.ask !== undefined)) {
     const junk = out.filter((x) => x.guess && x.name !== undefined);
     return Object.assign(out.filter((x) => !junk.includes(x)).map((x) => (x.leave !== undefined ? { ask: x.leave, text: said } : x)), { lost: [...out.lost, ...junk.map((x) => x.name)] });
   }
@@ -355,11 +359,11 @@ function strip(d, pick, slide, at) {
   for (const p of d.pieces) {
     if (!shown.includes(p.id)) continue;
     for (const [s, e] of !none && p.start < d.leave && x(p.end) - x(d.leave) >= 12 ? [[p.start, d.leave], [d.leave, p.end]] : [[p.start, p.end]]) {
-      const on = p.id === pick, a = x(s) + 1, b = Math.max(a + 4, x(e) - 1), late = !none && s >= d.leave, top = Y - 12 + (late ? 8 : 0) - (slide === p.id ? 14 : 0);
-      if (on) out.push({ box: [a, top - 4, b - a, 32], fill: 15 });
-      else if (p.kind === 'meeting') out.push({ box: [a, top, b - a, 24], fill: 4 });
-      else if (p.guess) out.push({ box: [a, top, b - a, 24], fill: 0 }, { path: [a + 1, top + 1, b - 1, top + 1, b - 1, top + 23, a + 1, top + 23, a + 1, top + 1], line: 4, width: 2, dash: [6, 5] });
-      else out.push({ box: [a + 1, top + 1, Math.max(2, b - a - 2), 22], fill: 0, line: 4, width: 2 });
+    const on = p.id === pick, a = x(s) + 1, b = Math.max(a + 4, x(e) - 1), late = !none && s >= d.leave, top = Y - 12 + (late ? 8 : 0) - (slide === p.id ? 14 : 0);
+    if (on) out.push({ box: [a, top - 4, b - a, 32], fill: 15 });
+    else if (p.kind === 'meeting') out.push({ box: [a, top, b - a, 24], fill: 4 });
+    else if (p.guess) out.push({ box: [a, top, b - a, 24], fill: 0 }, { path: [a + 1, top + 1, b - 1, top + 1, b - 1, top + 23, a + 1, top + 23, a + 1, top + 1], line: 4, width: 2, dash: [6, 5] });
+    else out.push({ box: [a + 1, top + 1, Math.max(2, b - a - 2), 22], fill: 0, line: 4, width: 2 });
     }
   }
   const house = () => out.push({ path: [505, Y - 1, 532, Y - 26, 559, Y - 1], line: 4, width: 3 }, { path: [512, Y - 5, 512, Y + 20, 552, Y + 20, 552, Y - 5], line: 4, width: 3 }, { box: [525, Y, 13, 13], fill: 15 });
@@ -462,7 +466,7 @@ function draw(g, moving = null) {
   const was = standing(d);
   return put(g, { words: [`${titleOf(d)} ${clock(d.finish)}`, oneLine(howFar(d, late)), looking ? line : short([line, rest].filter(Boolean).join(w.comma), 80)].filter(Boolean).join('\n'), bottom: keys },
     [...head(d, shown), ...strip(was.d, chosen, moving?.slide, was.at), D.T(line, X, 238, 20, { room: 544 }),
-      ...(rest ? [D.quiet(rest, X + Math.round(D.wide(line, 20)) + 14, 238, 20)] : [])]);
+    ...(rest ? [D.quiet(rest, X + Math.round(D.wide(line, 20)) + 14, 238, 20)] : [])]);
 }
 function change(g, what, roll = 600) {
   now = g.now().getTime();
@@ -498,7 +502,7 @@ function appointment(g, d, a) {
   const home = plan(now, d.leave, d.meetings.filter((m) => m !== a), d.tasks).finish;
   return put(g, { words: `${short(a.title, 40)}\n${about}\n> ${choices[at]}\n${w.by} ${clock(at ? d.finish : home)}`, bottom: w.keysPick },
     [name(a.title), D.quiet(about, X, 74, 20, { room: 360 }), ...D.choice(choices, at, 102),
-      D.quiet(w.by, 560, 108, 20, { align: 'right' }), D.T(clock(at ? d.finish : home), 560, 154, 60, { align: 'right', room: 260 })]);
+    D.quiet(w.by, 560, 108, 20, { align: 'right' }), D.T(clock(at ? d.finish : home), 560, 154, 60, { align: 'right', room: 260 })]);
 }
 function task(g, d) {
   const t = d.tasks.find((x) => x.id === open), a = !t && apptOf(d, open);
@@ -508,7 +512,7 @@ function task(g, d) {
   const home = after(d, actOf(t, at)), late = Math.round((home - d.leave) / MIN), means = oneLine(howFar(d, late));
   return put(g, { words: `${short(t.name || w.task, 40)}\n${about}\n> ${choicesFor(t)[at]}\n${w.by} ${clock(home)}`, bottom: w.keysPick },
     [name(t.name || w.task), D.quiet(about, X, 74, 20, { room: 360 }), ...D.choice(choicesFor(t), at, 102),
-      D.quiet(w.by, 560, 108, 20, { align: 'right' }), D.T(clock(home), 560, 154, 60, { align: 'right', room: 260 }), ...(means ? [(late > 0 ? D.T : D.quiet)(means, 560, 204, 24, { align: 'right' })] : [])]);
+    D.quiet(w.by, 560, 108, 20, { align: 'right' }), D.T(clock(home), 560, 154, 60, { align: 'right', room: 260 }), ...(means ? [(late > 0 ? D.T : D.quiet)(means, 560, 204, 24, { align: 'right' })] : [])]);
 }
 async function choose(g, i, spoken = false) {
   if (apptOf(day(), open)) {
@@ -522,9 +526,9 @@ async function choose(g, i, spoken = false) {
   if (i === 1) {
     if (t.running) return draw(g);
     return change(g, () => {
-      const before = day().tasks.find((x) => x.running);
-      if (before) setMinutes(before, before.min);
-      run = { id, since: minuteNow() }; chosen = id; keep(g);
+    const before = day().tasks.find((x) => x.running);
+    if (before) setMinutes(before, before.min);
+    run = { id, since: minuteNow() }; chosen = id; keep(g);
     });
   }
   if (i === 2 || i === 3) return change(g, () => {
@@ -691,35 +695,32 @@ app({
     const all = takeApart(g, words);
     const going = all.filter((x) => x.leave !== undefined || x.ask !== undefined);
     if (going.length) {
-      const tasks = all.filter((x) => x.name !== undefined && x.at === undefined && !x.day);
-      add(g, [...tasks, ...going]);
-      const first = going.at(-1);
-      return tell([...tasks.map((x) => `${x.name || w.came}${w.comma}${say(w.min, { n: x.min })}`), first.ask === undefined ? say(w.leaves, { t: ampm(atMinute(now, first.leave)) }) : question(atMinute(now, first.ask))].join(w.comma === '，' ? '；' : '; '));
+    const tasks = all.filter((x) => x.name !== undefined && x.at === undefined && !x.day);
+    add(g, [...tasks, ...going]);
+    const first = going.at(-1);
+    return tell([...tasks.map((x) => `${x.name || w.came}${w.comma}${say(w.min, { n: x.min })}`), first.ask === undefined ? say(w.leaves, { t: ampm(atMinute(now, first.leave)) }) : question(atMinute(now, first.ask))].join(w.comma === '，' ? '；' : '; '));
     }
     const several = all.filter((x) => x.name !== undefined && !x.day && x.at === undefined);
     if (several.length > 1) {
-      add(g, several);
-      return tell(say(w.added, { t: several.map((x) => `${x.name || w.came}${w.comma}${say(w.min, { n: x.min })}`).join(w.comma === '，' ? '；' : '; ') }));
+    add(g, several);
+    return tell(say(w.added, { t: several.map((x) => `${x.name || w.came}${w.comma}${say(w.min, { n: x.min })}`).join(w.comma === '，' ? '；' : '; ') }));
     }
     const number = (/hours?\b|小时|小時|钟头|鐘頭/i.test(words) ? g.parts(zhCut(words)).minutes ?? undefined : undefined) ?? found.number ?? (/half|quarter|半|刻[钟鐘]/.test(found.say) ? g.parts(zhCut(words)).minutes : undefined);
     const timed = !/下班|走|leav|go(?:ing)? home/i.test(words) && takeApart(g, words).find((x) => x.at !== undefined);
     if (timed) {
-      if (when === 'other' || when === 'tomorrow' || timed.later) return tell(w.apptLater);
-      if (timed.at < Math.floor(now / MIN) * MIN || dayOf(timed.at) !== dayOf(now)) return tell(say(w.passed, { t: clock(timed.at) }));
-      add(g, [timed]);
-      return tell(say(w.added, { t: `${timed.name || w.appt}${w.comma}${clock(timed.at)}` }));
+    if (when === 'other' || when === 'tomorrow' || timed.later) return tell(w.apptLater);
+    if (timed.at < Math.floor(now / MIN) * MIN || dayOf(timed.at) !== dayOf(now)) return tell(say(w.passed, { t: clock(timed.at) }));
+    add(g, [timed]);
+    return tell(say(w.added, { t: `${timed.name || w.appt}${w.comma}${clock(timed.at)}` }));
     }
     if (number !== undefined && number !== null) {
-      if (when === 'other') return tell(w.other);
-      const came = found.text === undefined, name = came ? w.came : tidyName(whenOf(found.text).rest);
-      if (!name || !(number > 0)) return false;
-      add(g, [{ name, min: Math.min(600, Math.round(number)), guess: false, came, day: when }]);
-      return tell(when === 'tomorrow' ? w.tomorrow : say(w.added, { t: `${name}${w.comma}${say(w.min, { n: Math.round(number) })}` }));
+    if (when === 'other') return tell(w.other);
+    const came = found.text === undefined, name = came ? w.came : tidyName(whenOf(found.text).rest);
+    if (!name || !(number > 0)) return false;
+    add(g, [{ name, min: Math.min(600, Math.round(number)), guess: false, came, day: when }]);
+    return tell(when === 'tomorrow' ? w.tomorrow : say(w.added, { t: `${name}${w.comma}${say(w.min, { n: Math.round(number) })}` }));
     }
     if (when === 'other' || when === 'tomorrow') return tell(when === 'other' ? w.other : w.later);
-    const at1 = takeApart(g, /下班|走/.test(words) ? words : `leave at ${found.text}`).find((x) => x.leave !== undefined);
-    if (!at1) return false;
-    add(g, [at1]);
-    return tell(say(w.leaves, { t: ampm(atMinute(now, at1.leave)) }));
+    return false;
   },
 });

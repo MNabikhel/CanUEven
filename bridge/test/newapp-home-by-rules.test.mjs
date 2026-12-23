@@ -348,3 +348,13 @@ test('"I might leave at six" is asked and makes no task; 六点下班 held over 
     assert.ok(r.kept.day.leaveTs, text);
   }
 });
+
+test('any doubt in the words: the leaving time is asked, never set, by tap and held', async () => {
+  for (const text of ['I could leave at six', 'I will probably leave at six', 'thinking of leaving at six', 'hoping to leave at six', 'unless it rains I leave at six', '也许六点下班', '大概六点下班', '如果没事六点下班', '想六点下班']) {
+    const a = open('home-by', { at: new Date(2026, 11, 22, 13), lang: /[一-鿿]/.test(text) ? 'zh' : 'en', use: null });
+    await a.start(); await a.down(); await a.say(text); await a.wait(1);
+    assert.deepEqual([a.kept.day?.leaveTs, Boolean(a.kept.day?.pending)], [undefined, true], text);
+    const r = await hears('home-by', text, { at: new Date(2026, 11, 22, 13) });
+    assert.equal(r?.kept?.day?.leaveTs, undefined, `held: ${text}`);
+  }
+});
