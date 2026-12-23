@@ -271,7 +271,7 @@ async function day(person, moments) {
       }
       if (REAL) { await modelDone(); got.screen = r.screen(); }
       got.changed = kept(r.data) !== before;
-      got.request = r.asked.slice(asked).map((q) => q.messages.map((x) => (typeof x.content === 'string' ? x.content : JSON.stringify(x.content))).join('\n')).pop() ?? '';
+      got.request = r.asked.slice(asked).filter((q) => !q.response_format).map((q) => q.messages.map((x) => (typeof x.content === 'string' ? x.content : JSON.stringify(x.content))).join('\n')).pop() ?? '';
       const why = judge(m, got);
       results.push({ person, say: m.say, want: m.want, kind: m.kind, order: Boolean(m.order), extra: Boolean(m.extra), modelOk: Boolean(m.expect.model), right: !why, outcome: outcome(m, got, why), why,
         reached: reachedModel(got), guard: GUARD.test(got.screen + got.reply), screen: got.screen, reply: got.reply, tool: got.tool });
