@@ -147,6 +147,9 @@ function match(text, ctx) {
   const added = scrap && /\bscrap\b/i.test(said) && Boolean(just?.tools.length && just.tools.every((t) => t.kind === 'list' && t.do !== 'show'));
   // "put it back" right after a note or a reminder is that one's, not the list's or the timer's behind it
   const undo = undoWord(said) || /^撤/u.test(phrase ?? '') || Boolean(just && Date.now() - just.at <= JUST_NOW_MS && asksBack(said) && !just.tools.some((t) => MINE.includes(t.kind))) || added;
+  // "cancel that" right after a reminder was set on the glasses takes that reminder back
+  const set = just && Date.now() - just.at <= JUST_NOW_MS && just.tools.length === 1 && just.tools[0].kind === 'timer' && just.tools[0].do === 'start' && (just.tools[0].remind || just.tools[0].at) ? just.tools[0] : null;
+  if (set && ctx.about?.kind !== 'did' && ctx.about?.last?.did !== 'rang' && /(?:cancel|forget|scratch|delete|remove) (?:that|it|this)(?: (?:one|reminder))?(?: please)?[.!]*$|(?:取消|删掉|刪掉|不要)(?:这个|這個|那个|那個)/i.test(said)) return { phrase: said, remind: set };
   if (!phrase && !undo && !scrap && !cancelWord(said)) return null;
   if (ctx.about?.kind === 'did') return null;                             // the result card takes itself back (assistant.mjs)
   const about = ctx.about, fresh = just && Date.now() - just.at <= JUST_NOW_MS;
@@ -198,6 +201,12 @@ export default {
       done();
       if (!got.ok) return { reply: said(got.nothing ? SAY.unchanged : SAY.notBack) };
       return { reply: said(SAY.taken), tool: { kind: 'app', do: 'visit', app: got.app, view: got.view, changed: true } };
+    }
+    if (asked.remind) {
+      const { at, clock, seconds, label } = asked.remind, m = typeof clock === 'number' ? clock : null, two = (n) => String(n).padStart(2, '0');
+      const when = at && m !== null ? (ctx.zh ? `${Math.floor(m / 60)}:${two(m % 60)}` : `${Math.floor(m / 60) % 12 || 12}:${two(m % 60)} ${m < 720 ? 'am' : 'pm'}`) : `${Math.floor(seconds / 60)}:${two(seconds % 60)}`;
+      done();
+      return { reply: ctx.zh ? `已取消：${when}${label ? `，${label}` : ''}。` : `Removed: ${when}${label ? `, ${label}` : ''}.`, tool: { kind: 'timer', do: 'undo', lang: ctx.lang } };
     }
     if (asked.none) {
       done();                                                            // said twice: still nothing
