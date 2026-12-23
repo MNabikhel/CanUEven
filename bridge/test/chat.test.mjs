@@ -584,7 +584,7 @@ test('a press says which button to press, or that nothing is connected', async (
     assert.deepEqual([line.text, line.press, line.show], [text, undefined, undefined], action);
   }
   let line = await say('notes.delete');
-  assert.deepEqual([line.text, line.press.place], ['Each note has a "Delete" button under it. With two or more, "Delete all notes" is below them.', 'things.notes']);
+  assert.deepEqual([line.text, line.press.place], ['Press "Delete" under a note, or "Delete all notes" below them. With no notes there is nothing to delete.', 'things.notes']);
   assert.match((await say('notes.delete', 'zh')).text, /“删除”.*“删除全部记事”/);
   world.services = [{ id: 's1', name: 'Sample', kind: 'example' }];
   line = await say('connect.remove');
