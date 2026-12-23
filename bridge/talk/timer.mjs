@@ -283,6 +283,8 @@ const ZH_KEEP = /(?:别|不要|不用|不能|不准|不许|甭)[^，,。；;！!
 // two orders about timers in one breath: one of them would be lost, so it goes on whole
 const TWO_HERE = /\b(?:and|then|plus)\b[^.?!]*\b(?:(?:a|an|another|new) (?:[\w-]+ ){0,2}(?:timer|countdown|alarm)\b|another one\b)|\b(?:stop|cancel|clear|kill|delete|remove)\b.*\b(?:and|then)\b.*(?:\b(?:start|set|make)\b.*\b(?:timer|countdown|alarm|one|minutes?|seconds?|hours?)\b|\b(?:another|new) one\b)|(?:取消|停掉?|关掉|删掉?).*(?:重新计时|(?:再|另)(?:计时|定|设|开))/u;
 
+// "set a timer for twenty minutes... no wait, ten": a new one with its length put right, never a change to one that runs
+const A_NEW_ONE = /^(?:(?:ok|okay|hey|please|can you|could you|now) )*(?:set|start|put on|give me) (?:a|an|another)\b[^,.…]*\b(?:timer|countdown)\b|^(?:帮我|请)?(?:定|设置?|开)(?:一)?个[^，,。]{0,12}(?:计时|定时|倒计时|闹钟)/i;
 export function means(heard, now) {
   // "给我一分钟" asks a person to wait, and "得一分还是两分" asks about points: neither starts a timer
   if (/^给我一分钟[。.！!]*$|[得给扣][一二两三四五六七八九十\d]+分还是/u.test(heard.raw.trim())) return null;
@@ -308,6 +310,8 @@ export function means(heard, now) {
   // after an answer, "undo" does not take a timer away that was only just started
   if (last?.did === 'start' && now.last?.answered && !now.last.ordered && (said.zh ? ZH_UNDO : UNDO).test(said.s)) return null;
   const each = parts(said.s), only = each.filter((c) => !THIS.test(c));
+  // a bare "no wait" is somebody about to put something right: nothing is paused, so that a reminder still rings
+  if (runs && /^(?:(?:no|oh|sorry|actually)[,. ]+)+(?:wait|hang on|hold on)[\s.!…]*$/i.test(said.raw.trim())) return { reply: 'Nothing was changed.' };
   if (only.length === 1) {
     const [c] = only, tool = (what, reply) => ({ tool: { kind: 'timer', do: what }, reply });
     if ((last || here) && (said.zh ? ZH_UNDO : UNDO).test(c)) return tool('undo', said.zh ? '已恢复。' : 'Back as it was.');
@@ -316,5 +320,5 @@ export function means(heard, now) {
   // "stop the timer, no wait, pause it": the last word holds, and nothing is ended
   if (runs && PAUSE_AFTER_ALL.test(said.s)) return { sure: true, say: 'Pause the timer' };
   if (runs && /^(?:stop|cancel|clear) everything,? (?:all )?(?:the|my) timers(?:,? i mean)?$/.test(said.s)) return { say: 'Stop all timers' };
-  return calledOff(said, now.about?.timers ?? now.timers ?? []) ?? byName(said, now.about?.timers ?? now.timers ?? []) ?? (runs ? still(said, (now.about?.timers ?? now.timers ?? []).length) : null) ?? (runs ? running(said, now, Boolean(here)) : null) ?? several(said) ?? starts(said, now);
+  return calledOff(said, now.about?.timers ?? now.timers ?? []) ?? byName(said, now.about?.timers ?? now.timers ?? []) ?? (runs ? still(said, (now.about?.timers ?? now.timers ?? []).length) : null) ?? (runs && !A_NEW_ONE.test(said.s) ? running(said, now, Boolean(here)) : null) ?? several(said) ?? starts(said, now);
 }
