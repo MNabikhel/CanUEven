@@ -16,6 +16,11 @@ import captions, { lastAsked } from '../features/captions.mjs';
 import { bestPlaces } from '../features/papers.mjs';
 import { takeApart } from '../papers/find.mjs';
 import { overheard, coreOf } from '../papers/overheard.mjs';
+import http from 'node:http';
+import { spawn } from 'node:child_process';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { cleanEnv, stopped } from './helpers.mjs';
+import { freePort } from './fixtures/port.mjs';
 import { confirmed } from '../papers/confirm.mjs';
 import { setUse } from '../assistant/allowed.mjs';
 import { watched, sound } from './fixtures/watch.mjs';
@@ -242,4 +247,31 @@ test('two papers that say two things: both are judged and shown, one sentence of
   const places = [{ name: 'Old.pdf', key: 'Three months.' }, { name: 'Old.pdf', key: 'Again.' }, { name: 'New.pdf', key: 'Six months.' }, { name: 'Third.pdf', key: 'Nine.' }], asked = [];
   const got = await confirmed(async ({ want }) => { asked.push(want.split('\n')[0]); return 'YES'; }, 'How much notice?', places);
   assert.deepEqual(got.map((p) => p.name), ['Old.pdf', 'New.pdf']); assert.equal(asked.length, 2);
+});
+
+test('the wearer asks while a sentence is being checked: the check is stopped at once and the answer comes', async (t) => {
+  const here = path.dirname(fileURLToPath(import.meta.url)), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'overheard-gives-way-')), key = 'test-key-0123456789abcdefghijklmn';
+  const at = path.join(dir, 'kept', 'papers'); fs.mkdirSync(at, { recursive: true });
+  fs.writeFileSync(path.join(at, 'aaaaaaaaaaaa.txt'), `${JSON.stringify({ name: 'Office lease.pdf', kind: 'pdf', pages: 1, note: '', added: 1, chars: LEASE.length })}\n${LEASE}`);
+  let checks = 0, stoppedChecks = 0, checking; const asked = new Promise((r) => { checking = r; });
+  const model = http.createServer((req, res) => { let b = ''; req.on('data', (c) => { b += c; }); req.on('end', () => {
+    res.setHeader('Content-Type', 'application/json');
+    if (req.url === '/api/v1/models') return res.end(JSON.stringify({ models: [{ type: 'llm', key: 'm', loaded_instances: [{ id: 'm' }] }] }));
+    if (b.includes('Does the sentence answer')) { checks++; res.on('close', () => { stoppedChecks++; }); checking(); return; }     // never answers
+    res.end(JSON.stringify({ choices: [{ message: { role: 'assistant', content: 'Otters swim.' } }] }));
+  }); });
+  await new Promise((r) => model.listen(0, '127.0.0.1', r));
+  const port = await freePort(); let log = '';
+  const child = spawn(process.execPath, ['--import', pathToFileURL(path.join(here, 'fixtures', 'fake-transformers-hook.mjs')).href, path.join(here, '..', 'server.mjs')], {
+    env: cleanEnv({ SETTINGS_FILE: path.join(dir, 'settings.env'), DATA_DIR: dir, HOST: '127.0.0.1', PORT: String(port), BRIDGE_TOKEN: key, LLM_URL: `http://127.0.0.1:${model.address().port}/v1` }) });
+  for (const from of [child.stdout, child.stderr]) from.on('data', (d) => { log += d; });
+  t.after(async () => { await stopped(child); model.closeAllConnections(); model.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+  for (let i = 0; i < 300 && !log.includes('Privacy:') && child.exitCode === null; i++) await new Promise((r) => setTimeout(r, 100));
+  assert.match(log, /Privacy:/, `the bridge did not start:\n${log}`);
+  const go = async (route, body) => (await fetch(`http://127.0.0.1:${port}/k/${key}/${route}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).text();
+  const check = go('do/captions-places', { words: ASKED });
+  await asked;
+  const from = Date.now(), answer = await go('ask-text', { text: 'Tell me about otters.' });
+  assert.match(answer, /Otters swim/); assert.ok(Date.now() - from < 3000, `the answer waited ${Date.now() - from} ms`);
+  assert.deepEqual(JSON.parse(await check), { places: [] }); assert.equal(checks, 1, 'nothing is asked in front of the wearer'); assert.equal(stoppedChecks, 1, 'the request to the model is ended');
 });
