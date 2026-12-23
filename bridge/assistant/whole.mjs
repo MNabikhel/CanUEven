@@ -16,7 +16,7 @@ const OPENING = new RegExp(`${BEFORE}(?:(?:(?:can|could|would|will) you(?= (?:pl
 const GIVE = new RegExp(`${BEFORE}give me (?:another )?(?=\\S)`, 'gi');
 const ZH_AT = '(?<=^|[,，。；;！!]\\s*|然后|然後|再|并且|並且|并|並|同时|同時)';
 const ZH_OPENING = new RegExp(`${ZH_AT}(?:(?:请|請|麻烦|麻煩|劳驾|勞駕)(?:你|您)?|我(?:现在|現在)?(?:需要|想要?|要)(?:让|讓|请|請)?(?:你|您)|(?:帮|幫)(?:我|忙)(?:一下)?)+(?=设|設|定|开|開|打开|打開|把|加|添|提醒|计时|計時|给我|給我|在|往|记|記|停|取消|暂停|暫停|继续|繼續|显示|顯示|做|列|写|寫|帮我|幫我)`, 'gu');
-const ZH_GIVE = new RegExp(`${ZH_AT}(?:给|給)我(?!一(?:分|秒))(?=(?:[一二两兩三四五六七八九十半\\d]+)(?:个|個)?半?(?:分钟|分鐘|秒钟|秒鐘|秒|小时|小時|钟头)(?:\\s*$|\\s*[，,。！!]|然后|然後))`, 'gu');
+const ZH_GIVE = new RegExp(`${ZH_AT}(?<!再)(?:给|給)我(?!一(?:分|秒))(?=(?:[一二两兩三四五六七八九十半\\d]+)(?:个|個)?半?(?:分钟|分鐘|秒钟|秒鐘|秒|小时|小時|钟头)(?:\\s*$|\\s*[，,。！!]\\s*(?:$|然后|然後|把|再|并|並)|然后|然後))`, 'gu');
 /** "Give me ten minutes (for the pasta)" is a timer; "give me a minute" is "hang on", "give me five minutes of ..." neither. */
 function given(s) {
   return s.replace(GIVE, (all, at, whole) => {
