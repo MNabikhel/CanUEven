@@ -20,3 +20,10 @@ Stand-in models only; no real model, glasses or simulator. "Twice" = seen by a h
 
 ## Found by themselves?
 Mostly no. The app screen never says to hold and talk; the ready screen says it once; help says nothing about changing.
+
+## Candidate 10a (9f2249d6) beside 9b, 27 evenings, 19:35
+
+- Worse: with Cups of Tea open (ChatGPT), "Track that I spent 4 pounds on coffee in my money tank" gets a yes card for
+  Cups of Tea; a tap sends it as a change to that app. 9b answered it as chat.
+- Better: typed "add stamps as well please" adds again; 把洗衣机的定时器也取消了 is answered on the computer.
+- Still there: a child's "Yes." after "Just a minute sweetie." changes the app; "Stop it." closes it.
