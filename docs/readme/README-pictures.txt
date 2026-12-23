@@ -49,3 +49,6 @@ Banner markup (tall on a phone):
 
 Apps markup:
 <picture><source media="(max-width: 600px)" srcset="docs/readme/apps-tall.png"><img src="docs/readme/apps.png" width="830" alt="..."></picture>
+
+assistant.webp      600    Moving picture, plays once: one sentence, three things done. The real app's glasses
+                           screens from Even's simulator, a stand-in in place of the AI model, waiting shortened.

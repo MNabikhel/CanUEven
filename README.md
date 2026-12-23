@@ -9,7 +9,7 @@
 
 <p align="center"><b>Nobody has tried it on real glasses yet.</b> The pictures are simulated, with made-up data. <a href="#what-was-tested-and-what-was-not">What was tested</a></p>
 
-<!-- moving picture -->
+<p align="center"><img src="docs/readme/assistant.webp" width="600" alt="Say it once: set a ten minute timer for the pasta, add milk to my list, and remind me at five to call Priya. The glasses show all three done."></p>
 
 ## Tap. Speak. Tap.
 

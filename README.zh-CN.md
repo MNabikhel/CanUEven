@@ -9,7 +9,7 @@
 
 <p align="center"><b>还没有人在真的眼镜上试过。</b> 图片都是模拟画面（图中文字为英文），数据是虚构的。<a href="#测试过什么没测过什么">测试过什么</a></p>
 
-<!-- moving picture -->
+<p align="center"><img src="docs/readme/assistant.webp" width="600" alt="一句话说三件事：给意面定十分钟计时器，把牛奶加到清单，五点提醒我给 Priya 打电话。眼镜显示三件都已完成。（英文画面）"></p>
 
 ## 轻点，说话，再轻点
 
