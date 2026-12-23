@@ -187,8 +187,11 @@ export default {
       }
       return gone;
     }
-    /** The timers a request means: by name, by length, or all of them. */
-    function meant({ name, length, order }, among = timers) {
+    /** The time of day a reminder is up, in minutes after midnight on this phone. */
+    const clockOf = (t) => { const d = new Date(t.end); return d.getHours() * 60 + d.getMinutes(); };
+    /** The timers a request means: by name, by length, by the time of day, or all of them. */
+    function meant({ name, length, order, clock: times }, among = timers) {
+      if (times) return among.filter((t) => t.at && times.includes(clockOf(t)));
       if (order) return among.slice(order - 1, order);
       if (length) return among.filter((t) => t.seconds === length);
       const plain = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(), wanted = plain(name ?? '');
@@ -219,7 +222,7 @@ export default {
         const t = w(), rang = rangOut && now() - rangOut.at < RANG_MS ? rangOut : null, late = rang?.t ?? null;
         rangOut = null;
         // "stop" while one rings means that one, and no other
-        if (tool.do === 'stop' && !tool.all && !tool.name && !tool.length && !tool.order && !tool.instead) {
+        if (tool.do === 'stop' && !tool.all && !tool.name && !tool.length && !tool.order && !tool.clock && !tool.instead) {
           const up = ringing();
           if (up) over(up);
           if (up ?? late) { silenced = null; return tell(fill(t.timerOff, { n: nameOf(up ?? late) })); }      // stopped: nothing brings it back
@@ -278,14 +281,14 @@ export default {
         const same = tool.it && (view.one ? at() : lastDone()?.was.size === 1 && timers.find((each) => done.was.has(each.id)));
         const found = same ? [same] : meant(tool);
         if (!found.length) {
-          const head = fill(t.noSuch, { n: `"${fill(t.named, { t: tool.length ? clock(tool.length) : tool.name ?? `#${tool.order}` })}"` });
+          const head = fill(t.noSuch, { n: `"${fill(t.named, { t: tool.length ? clock(tool.length) : tool.name ?? (tool.clock ? tool.clock.map((c) => timeText(new Date(2000, 0, 1, 0, c), { lang })).join(' / ') : `#${tool.order}`) })}"` });
           tool.refused = head.split(/[.。]/)[0];
           return showAll({ head });
         }
         if (found.length === 1) return act(tool.do, found[0], tool.do === 'name' ? tool.label : tool.seconds);
         return showAll(tool.do === 'show' ? {} : { pick: tool.do, seconds: tool.seconds });
       },
-      about: () => (timers.some((t) => !t.held) ? { kind: 'timer', timers: sorted().filter((t) => !t.held).map((t) => ({ seconds: t.seconds, label: t.label, left: Math.round(left(t)), paused: Boolean(t.pausedAt), ...(t.at ? { at: true } : {}), ...(t.remind ? { remind: true } : {}) })) } : null),
+      about: () => (timers.some((t) => !t.held) ? { kind: 'timer', timers: sorted().filter((t) => !t.held).map((t) => ({ seconds: t.seconds, label: t.label, left: Math.round(left(t)), paused: Boolean(t.pausedAt), ...(t.at ? { at: true, clock: clockOf(t) } : {}), ...(t.remind ? { remind: true } : {}) })) } : null),
       // asked before away(): what is said while one rings is about that one
       didLast: () => (ringing() ? { kind: 'timer', did: 'rang', label: ringing().held ? '' : ringing().label, at: now() } : lastDone() ? { kind: 'timer', did: done.did, label: [...done.was.values()].some((it) => it.t.held) ? '' : done.label, at: done.at, ...([...done.was.values()].some((it) => it.t.at) ? { clock: true } : {}) } : null),
       empty: () => !timers.length,

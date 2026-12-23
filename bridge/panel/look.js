@@ -159,6 +159,8 @@ export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, 
   }, 1000);
 
   if (!$('lens').textContent) drawHome();
+  // the reminders for a time of day this page holds: "cancel my 9:30 alarm" is typed when the display shows something else
+  const alarms = () => { const got = tools.timers.filter((t) => t.at).map(({ label, clock }) => ({ label, clock })); return got.length ? { alarms: got } : {}; };
   return {
     sayings,
     /** Opens what the computer sent for the glasses. False when this page does not know it. */
@@ -176,7 +178,7 @@ export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, 
      *  words that come when it leaves. False when nothing was opened, and the answer's words are to be shown. */
     held: () => {
       const screen = $('lens').textContent, talk = tools.open === 'app' && /Tap: talk|轻点：说话|輕點：說話/.test(screen) ? screen.split('\n')[0].trim() : '';
-      return { list: tools.list, timers: tools.timers, around: { ...(tools.list ? { list: tools.list } : {}), ...(talk ? { talk } : {}) } };
+      return { list: tools.list, timers: tools.timers, around: { ...(tools.list ? { list: tools.list } : {}), ...(talk ? { talk } : {}), ...alarms() } };
     },
     /** The open app waits for a tap before it listens: tapped, and the words are typed to it. */
     async speakTo(words) {
@@ -212,7 +214,7 @@ export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, 
     /** What was typed, for an app or a tool that waits for words: true when it was taken, null when it is a question. */
     typed(text) { const took = heard(() => tools.typed(text)); if (!took) owed = null; buttons(); return took; },
     /** What the computer wants to know with a question: what is on the display, and how the time is written here. */
-    get asking() { return { about: tools.about, hour12: twelve() }; },
+    get asking() { return { about: tools.about, hour12: twelve(), ...alarms() }; },
     /** A question takes the black box; a running timer runs on. */
     away() { owed = null; tools.away(); buttons(); $('lens').setAttribute('aria-live', 'polite'); },
   };

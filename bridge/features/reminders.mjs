@@ -56,13 +56,13 @@ function write(folder, items) {
 /** The two switches of My things, which stand in the file of what is kept. A file that is damaged or cannot be
  *  opened is not "switched off": what was set still rings. Whether words may go over plain Wi-Fi is not known
  *  then, so they do not. unread names the trouble, for SAY. */
-function switches(folder) {
+export function switches(folder) {
   try { const { on, encryptedOnly } = readKept(folder); return { on, encryptedOnly }; }
   catch (e) { return { on: true, encryptedOnly: true, unread: e.damaged ? 'damaged' : 'shut' }; }
 }
 
 // ---- the clock of the phone ----------------------------------------------------------------
-function wallClock(zone) {
+export function wallClock(zone) {
   const f = new Intl.DateTimeFormat('en-GB', { timeZone: zoneName(zone) || undefined, year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' });
   return (t) => Object.fromEntries(f.formatToParts(t).filter((p) => p.type !== 'literal').map((p) => [p.type, Number(p.value)]));
 }
@@ -76,7 +76,7 @@ function momentOf({ y, mo, d, h, m }, zone) {
 
 /** The day that was meant, as { y, mo, d } in the zone, or null when there is no such date.
  *  day: { plus } days from today, { weekday }, or { date, month, year }. */
-function dayMeant(day, now, zone) {
+export function dayMeant(day, now, zone) {
   const c = wallClock(zone)(now), today = Date.UTC(c.year, c.month - 1, c.day);
   const as = (t) => { const x = new Date(t); return { y: x.getUTCFullYear(), mo: x.getUTCMonth() + 1, d: x.getUTCDate() }; };
   if (day.plus !== undefined) return as(today + day.plus * 864e5);
@@ -126,7 +126,7 @@ const nthOf = (w) => Number(w.match(/^\d+/)?.[0]) || ORDINALS.findIndex((o) => n
 const PART = '(?:\\s+(?<part>morning|afternoon|evening|night))?';
 const COUNT = '(?:\\d{1,2}|a|one|two|three|four|five|six|seven|eight|nine|ten)';
 const MONTH = `(?<month>${MONTHS.join('|')})`;
-const DAY_EN = [
+export const DAY_EN = [
   [`(?:on )?the day after tomorrow${PART}`, () => ({ plus: 2 })],
   [`tomorrow${PART}`, () => ({ plus: 1 })],
   [`(?:(?:on|next|this|this coming|on this|on next) )?(?<weekday>${WEEKDAYS.join('|')})(?! ?'s)${PART}`, (g, all) => ({ weekday: WEEKDAYS.indexOf(g.weekday.toLowerCase()), thisOne: /this/i.test(all) })],
@@ -222,7 +222,7 @@ const DAY_ZH = [
   [`下?(?:个)?周末|下(?:个)?(?:周|星期|礼拜|月)(?![\\d一二三四五六七八九十])`, () => ({ vague: true })],
 ];
 /** The day and time at the start of a piece of Chinese: { day, part, time, used } (used: how many characters). */
-function zhWhen(s) {
+export function zhWhen(s) {
   const got = { day: null, part: '', time: null, used: 0 };
   for (;;) {
     const rest = s.slice(got.used), skip = rest.match(/^(?:[，,、\s]|在|的时候|于)+/u);
