@@ -240,6 +240,7 @@ export const ACTIONS = {
   },
   'work.off': {
     kind: 'chat', place: 'work.iq', about: 'Turn Work IQ off', label: say('Turn off Work IQ', '关闭 Work IQ'),
+    ask: say('Turn Work IQ off? To switch it on again you tick it yourself in Settings.', '要关闭 Work IQ 吗？再打开需要你在设置里亲自勾选。'), takes: (s) => s.workIq,
     async run(hands) {
       await hands.save({ workIq: false });                                  // on again needs its tick: no Take back
       return say('Work IQ is off. You can switch it on again in Settings.', 'Work IQ 已关闭。可以在设置里再打开。');
@@ -305,9 +306,12 @@ export const ACTIONS = {
   // ---- window, away, updates ------------------------------------------------------------
   'window.own-off': {
     kind: 'chat', place: 'window.own', about: 'Open in the web browser instead of a window of its own', label: say('Use the web browser', '用浏览器打开'),
+    ask: say('Stop using a window of its own? CanUEven then opens in your web browser.', '不再用单独的窗口吗？之后 CanUEven 在浏览器里打开。'), takes: (s) => s.window === 'own',
     async run(hands) {
+      const was = Boolean((await hands.settings()).window?.on);
       await hands.save({ ownWindow: false });
-      return say('From the next start, CanUEven opens in your web browser.', '下次启动起，CanUEven 在浏览器里打开。');
+      const change = was ? { is: false, read: async () => Boolean((await hands.settings()).window?.on), undo: () => hands.save({ ownWindow: true }) } : undefined;
+      return say('From the next start, CanUEven opens in your web browser.', '下次启动起，CanUEven 在浏览器里打开。', { change });
     },
   },
   'window.shortcut': {
@@ -325,6 +329,7 @@ export const ACTIONS = {
   },
   'window.shortcut-remove': {
     kind: 'chat', place: 'window.shortcut', about: "Take CanUEven's icon away; CanUEven itself stays", label: say('Take the icon away', '把图标去掉'),
+    ask: say("Take CanUEven's icon off the desktop? CanUEven itself stays.", '把桌面上的 CanUEven 图标去掉吗？CanUEven 本身还在。'), takes: (s) => s.shortcut,
     async run(hands) {
       if ((await call(hands, 'GET', 'shortcut')).state !== 'here') return say('There is no icon of CanUEven to take away.', '没有可以去掉的 CanUEven 图标。');
       await call(hands, 'POST', 'shortcut', { do: 'remove' });
@@ -334,9 +339,12 @@ export const ACTIONS = {
   },
   'away.off': {
     kind: 'chat', place: 'away.address', about: 'Stop using the address for away from home', label: say('Remove the away address', '去掉外出用的地址'),
+    ask: say('Remove the address for away from home? A phone that is out cannot reach this computer then.', '要去掉外出用的地址吗？之后在外面的手机就连不上这台电脑了。'), takes: (s) => s.away,
     async run(hands) {
-      await hands.save({ remoteUrl: '' });                                  // the address is typed again by hand: no Take back
-      return say('The address for away from this Wi-Fi is gone.', '外出用的地址已经去掉。');
+      if (!hands.state.away) return say('There is no address for away from home to remove.', '没有外出用的地址可以去掉。');
+      const undo = await hands.away.remove();                               // the address stays in the bridge: the chat never holds it
+      const read = async () => Boolean((await hands.settings()).away);
+      return say('The address for away from this Wi-Fi is gone.', '外出用的地址已经去掉。', { change: { is: false, read, undo } });
     },
   },
   'update.check': {
@@ -349,6 +357,7 @@ export const ACTIONS = {
   },
   'update.forget': {
     kind: 'chat', place: 'update', about: 'Do not install the downloaded update', label: say("Don't install the update", '不安装更新'),
+    ask: say('Throw away the downloaded update? To get it again you press "Update".', '把下载好的更新丢掉吗？想要时再按“更新”。'), takes: (s) => s.updateWaiting,
     async run(hands) {
       if (!hands.state.updateWaiting) return say('No update is waiting, so there is nothing to cancel.', '现在没有等待安装的更新，没有可取消的。');
       await hands.update('forget');

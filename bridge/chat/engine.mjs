@@ -124,6 +124,8 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     if (kind === 'show') return add({ said, text: pick(language, action, values), show: shown(action.place) });
     const can = action.can?.(state) ?? true;
     if (can !== true) return keep(newLine(helpLine(said, can, state, language) ?? { said, text: pick(language, FIXED.failed) }));
+    // what takes something away is asked first: the button (chat/do, which says nothing) is the yes
+    if (said && action.ask && action.takes(state)) return add({ said, text: pick(language, action.ask), choose: [{ label: pick(language, action.label), do: { action: id, values } }] });
     let out;
     try { out = await action.run({ ...hands, language, state, at }, values); } catch (e) { return add({ said, text: sentence(e, language) }); }
     const own = out.help ? words(out.help, state, language) : null;

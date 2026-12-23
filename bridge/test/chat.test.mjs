@@ -21,6 +21,7 @@ function standIn(over = {}) {
   };
   const hands = {
     async save(body) { did.saved.push(body); Object.assign(world.settings, body); },
+    away: { remove: async () => { world.settings.away = false; did.other.push('away off'); return async () => { world.settings.away = true; did.other.push('away back'); }; } },
     settings: async () => structuredClone(world.settings),
     health: async () => ({ llm: { ok: world.ready, provider: 'LM Studio', cloud: false }, stt: { ok: true }, workIq: { on: false } }),
     lm: { view: async () => ({ inUse: true, server: true, code: '' }), start: async () => ({ running: true }), reload: async () => did.other.push('reload') },
@@ -412,4 +413,17 @@ test('an English screen is answered in English, also when speech is set to Manda
   const got = await w.post('chat/say', { text: 'what do you hold?', language: 'en' }, { from: 'computer', headers: { 'Content-Type': 'application/json', Origin: `http://localhost:${w.port}` } });
   const line = JSON.parse(got.text.trim().split('\n').at(-1)).line;
   assert.doesNotMatch(line.text, /[\u4e00-\u9fff]/, line.text);
+});
+
+test('what takes something away is asked first, and can be taken back', async () => {
+  const s = standIn({ rules: (text) => (text === 'remove the away address' ? { action: 'away.off', values: {} } : null) });
+  s.world.settings.away = true;
+  const asked = await s.engine.say({ text: 'remove the away address', language: 'en' }, {});
+  assert.deepEqual(s.did.other, []);
+  const done = await s.engine.act(asked.choose[0].do);
+  assert.deepEqual(s.did.other, ['away off']);
+  assert.equal(done.back, true);
+  await s.engine.back({ id: done.id });
+  assert.deepEqual(s.did.other, ['away off', 'away back']);
+  for (const [id, a] of Object.entries(ACTIONS)) assert.equal(Boolean(a.ask), ['away.off', 'window.own-off', 'window.shortcut-remove', 'update.forget', 'work.off'].includes(id), id);
 });

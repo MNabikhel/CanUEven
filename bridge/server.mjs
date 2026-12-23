@@ -554,6 +554,8 @@ const chatWhere = () => (cfg.provider.cloud ? (serviceOf(env) === 'anthropic' ? 
 const chatMark = () => ({ forgotten, where: chatWhere() });
 const helper = makeChat({
   save: applySettings,
+  /** Removes the address for away from home; answers how to put it back. The address stays here. */
+  away: { async remove() { const was = (await settingsNow()).remoteUrl; await applySettings({ remoteUrl: '' }); return () => applySettings({ remoteUrl: was }); } },
   async settings() {
     const { keys, remoteUrl, ...rest } = await settingsNow();             // without the ends of keys and the away address
     return { ...rest, keys: Object.fromEntries(Object.entries(keys).map(([k, v]) => [k, Boolean(v)])), away: Boolean(remoteUrl), builds: { ...rest.builds, chosen: chosenBuilder(env), model: chosenBuildModel(env) } };
