@@ -5,6 +5,7 @@
 // The tools themselves are CanUEven's own code (glasses/, on the page). The model only
 // fills in words, such as the lines of a list; nothing it writes is ever run. What is asked for
 // is recognised here by its wording, so a timer starts at once and needs no model at all.
+import { calledByName } from './reminders.mjs';
 import { listType } from '../glasses/list.js';
 import { isChinese } from '../lib.mjs';
 import { lengthOfTime, NUMBER, number, zhNumber, POLITE, ZH_POLITE, tidy, short, settingsChanged } from './said.mjs';
@@ -291,7 +292,8 @@ export default {
     const asked = pictureHeld() ? fromPicture(String(text ?? '')) : toolRequest(text);
     // "cancel my alarm for 930" with no timer of that number: "No timer or reminder called …", not "No timer is running"
     const number = ctx?.tools && asked?.kind === 'timer' && asked.do === 'stop' && /^\D{0,2}?(\d{3,4})$/u.exec(asked.name ?? '')?.[1];
-    if (number && !(ctx.about?.timers ?? ctx.timers ?? []).some((t) => String(t.label ?? '').includes(number))) return isChinese(String(text)) ? { kind: 'none' } : null;
+    // what reminders.mjs knows by its words is left to it; the rest is answered here and never sent on ("stop my 930 timer")
+    if (number && !(ctx.about?.timers ?? ctx.timers ?? []).some((t) => String(t.label ?? '').includes(number))) return !isChinese(String(text)) && calledByName.match(text, ctx) ? null : { kind: 'none', number };
     // "budget 45 minutes, email 20" said to an open app is its own: a timer starts there only when a timer is asked for
     if (ctx?.about?.kind === 'app' && asked?.kind === 'timer' && asked.do === 'start' && !TIMER_WORD.test(text)) return null;
     // 提前二十分钟提醒我, with a reminder for a time of day running, moves that one (talk/timer.mjs)
@@ -303,7 +305,7 @@ export default {
     { group: 'learn', en: 'Quiz me on the planets', zh: '考考我行星的知识', command: true, about: { en: 'Five questions. Answer with a tap.', zh: '五道题，轻点回答。' } },
   ],
   async run(wanted, ctx) {
-    if (wanted.kind === 'none') return { reply: await ctx.script('没有这样的提醒或计时器，什么都没有改。') };
+    if (wanted.kind === 'none') return { reply: ctx.zh ? await ctx.script('没有这样的提醒或计时器，什么都没有改。') : `No timer or reminder called ${wanted.number}.` };
     let asked = wanted;
     const off = toolOff(ctx, asked);
     if (off) return offSaid(ctx, off);
