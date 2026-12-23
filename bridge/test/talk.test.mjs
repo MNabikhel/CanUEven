@@ -1059,6 +1059,35 @@ test('round six, with the glasses\' own tools: words at "Delete the list?" answe
   }
 });
 
+test('"undo" at "Delete the list?" says that nothing was deleted', async (t) => {
+  const { watched } = await import('./fixtures/watch.mjs');
+  const w = await watched(t, { answer: 'MODEL' });
+  const about = { kind: 'list', asking: 'change', title: 'Shopping list', items: [{ text: 'milk' }], last: { kind: 'list', did: 'add', at: 1 } };
+  const headers = { 'x-tools': Buffer.from(JSON.stringify({ about, has: ['list'], timers: [] })).toString('base64') };
+  for (const [said, reply] of [['undo', 'Nothing was deleted.'], ['undo that', 'Nothing was deleted.'], ['撤销', '什么都没有删。']]) {
+    const got = await w.ask(said, { headers });
+    assert.deepEqual([got.reply, got.tool?.do], [reply, 'no'], said);
+  }
+});
+
+test('list talk in a long breath: nothing named is silently dropped, a name with "and" stays whole, and a list to come is not made', async (t) => {
+  const { watched } = await import('./fixtures/watch.mjs');
+  const w = await watched(t, { answer: 'MODEL' });
+  const about = { kind: 'list', title: 'Shopping list', items: [{ text: 'rice' }], last: { kind: 'list', did: 'add', at: 1 } };
+  const headers = { 'x-tools': Buffer.from(JSON.stringify({ about, has: ['list'], timers: [] })).toString('base64') };
+  const got = async (said) => { const g = await w.ask(said, { headers }); return { reply: g.reply, items: [...(g.tool?.items ?? []), ...(g.tool?.add ?? [])].join('|'), tool: g.tool }; };
+  assert.equal((await got('add fish and chips')).items, 'fish and chips');
+  assert.equal((await got('番茄、土豆、洋葱，对了还有胡萝卜')).items.split('|').sort().join(), '番茄,土豆,洋葱,胡萝卜'.split(',').sort().join());
+  assert.equal((await got('加和牛，还有和面用的面粉')).items, '和牛|和面用的面粉');
+  assert.equal((await got('put down chicken thighs, um, a bag of spinach, spinach, yeah, and yogurt')).items, 'chicken thighs|a bag of spinach|yogurt');
+  assert.equal((await got('I want coffee beans and also, actually make that ground coffee, and filters')).items, 'ground coffee|filters');
+  const kind = await got('we need butter and flour and, oh, sugar, the brown kind');
+  assert.ok(kind.items === 'butter|flour|sugar' && /Not added: .*brown kind/.test(kind.reply), `${kind.items} / ${kind.reply}`);
+  const camp = await got('start a new list called camping: tent, two sleeping bags, matches, and bug spray');
+  assert.deepEqual([camp.items, camp.tool.title], ['tent|two sleeping bags|matches|bug spray', 'Camping list']);
+  for (const said of ['晚点我要做个购物清单', 'I should make a shopping list later']) assert.equal((await got(said)).tool, undefined, said);
+});
+
 test('round six recheck, with the glasses\' own tools: a refusal between keeps "take that back", and a fish timer that is not there stops nothing', async (t) => {
   const { watched } = await import('./fixtures/watch.mjs');
   const { makeTools } = await import('../glasses/index.js');

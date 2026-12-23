@@ -180,8 +180,11 @@ const TEXT_ZH = /^(?:请|請|麻烦|麻煩|帮我|幫我|帮忙|幫忙|给我|�
 // still an order: "write milk on my list", "write down: call Sam", "write a shopping list", 写下, 写到清单上
 const STILL_EN = /\bwrite (?:(?:this|that|it) )?down\b|^(?![^,]*\b(?:message|note|e-?mail|letter|apology|reply|poem|story|because|saying|asking|telling)\b)[^,]*\bwrite\b.{0,60}\b(?:on|to|onto|in|into) (?:my|the|our) (?:[\w-]+ )?list(?: please)?[.!]*$|\bwrite (?:(?:me|us) )?(?:a|my|the) (?:[\w-]+ ){0,2}list\b(?! of (?:reasons|ideas))/i;
 const STILL_ZH = /(?:写|寫)(?:下|到|进|進|在|上)|(?:写|寫)(?:一)?(?:个|個|张|張|份)[^，,。]{0,8}(?:清单|清單|单子|單子)/u;
+// "I should make a shopping list later" tells of a list to come: none is made now
+const SOME_TIME = /^(?:(?:later|tomorrow|sometime),? i(?:'ll| will| should| need to| have to)? (?:make|write) [^,:]*\blist|i (?:should|need to|have to|must) (?:make|write) [^,:]*\blist (?:later|tomorrow|sometime))[.!]*$|^(?:晚点|晚點|回头|回頭|待会儿?|等会儿?|改天|下次|有空)我?(?:要|得|想|该)?(?:去)?(?:做|写|寫|列|弄)(?:一)?(?:个|個|份|张|張)?.{0,4}(?:清单|清單|单子)(?:吧|了)?[。.！!]*$/iu;
 function asksForText(text) {
   const s = String(text ?? '').trim();
+  if (SOME_TIME.test(s)) return true;
   if (TEXT_EN.test(s)) return !STILL_EN.test(s);
   return TEXT_ZH.test(s) && !STILL_ZH.test(s);
 }

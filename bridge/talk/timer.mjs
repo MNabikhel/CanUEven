@@ -370,7 +370,8 @@ export function means(heard, now) {
     const back = /^(?:(?:no|oh|wait|actually)[, ]+)?(?:put (?:it|them) back|undo(?: (?:that|it))?|恢复|放回去|撤销|撤回)$/iu.test(said);
     const no = /^(?:no|nope|don'?t|cancel|never ?mind|(?:no[, ]+)?(?:keep (?:it|them)|leave (?:it|them)))$|^(?:不用?了?|不要|算了|取消)$/i.test(said);
     if (yes || back || no) { const answer = yes || (back && now.about.asking === 'undo') ? 'yes' : 'no';
-      return { sure: true, whole: true, tool: { kind: 'list', do: answer }, reply: heard.zh ? '好的。' : 'OK.' }; }
+      const kept = back && answer === 'no';                  // "undo" at "Delete the list?": it was not deleted
+      return { sure: true, whole: true, tool: { kind: 'list', do: answer }, reply: kept ? (heard.zh ? '什么都没有删。' : 'Nothing was deleted.') : heard.zh ? '好的。' : 'OK.' }; }
   }
   const told = heard.raw.trim(), stoppedNow = now.about?.last?.did === 'stop' || now.about?.last?.did === 'off';
   // "no, keep them" right after a cancel is that cancel taken back
