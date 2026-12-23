@@ -288,10 +288,11 @@ app({
   },
   /** "What can I see in the sky tonight", with no app open. Only once it knows the place. */
   said(g, words) {
-    visit = true; this.start(g);
+    visit = true;
+    // a planet that was named is noted before the first screen: the sky is worked out once, not twice (a sentence has half a second)
+    wanted = Object.entries(PLANET_WORDS).find(([, r]) => r.test(words))?.[0] ?? '';
+    this.start(g);
     if (!place) return false;
-    const id = Object.entries(PLANET_WORDS).find(([, r]) => r.test(words))?.[0];
-    if (id) { wanted = id; cards = []; draw(g); }
     return cards[page].body.filter((l) => l && l !== w.fist).map((l) => (/[.。]$/.test(l) ? l : `${l}${zh ? '。' : '.'}`)).join(zh ? '' : ' ');
   },
   async tap(g) {
