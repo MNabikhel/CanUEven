@@ -13,7 +13,6 @@ export const ZH = {
   'An app that counts my push-ups': '一个数俯卧撑的应用',
   'What to build': '要做什么',
   'Build it': '开始制作',
-  'I want it on this computer instead': '我想在这台电脑上用',
   'There is no model to build apps with yet. Choose one:': '还没有可以制作应用的模型。请选一种：',
   "Start LM Studio's server": '启动 LM Studio 的服务器', 'Starting...': '正在启动……',
   'Use Claude or ChatGPT': '使用 Claude 或 ChatGPT',
@@ -25,13 +24,10 @@ export const ZH = {
   'Bring back the ones you put away': '找回收起来的应用', 'They are back.': '已经找回来了。',
   'Games and apps for this computer': '在这台电脑上用的游戏和应用',
   'For games that move, drawing, and anything that needs a keyboard or a big screen.': '适合会动的游戏、画图，以及需要键盘或大屏幕的应用。',
-  'Nothing has been built yet.': '还没有做过。',
   'What you wrote here before is still in the field, so nothing is being built yet. Your new wish is still on Home.': '这里还有你之前写的内容，所以还没有开始制作。你的新想法还留在“主页”页。',
   'Your own description is still here, so the example was not filled in.': '这里还有你自己写的内容，所以没有换成别的。',
   // an app that is being made
-  'This one moves or needs a bigger screen, so it is being built for this computer: under "Games and apps for this computer", below. It opens here when it is done.': '这个应用会动，或者需要更大的屏幕，所以正在为这台电脑制作，见下面的“在这台电脑上用的游戏和应用”。做好后会在这里打开。',
   'The model is building it. This screen says when it is ready. Meanwhile you can keep using CanUEven.': '模型正在制作。做好后这个页面会告诉你。这期间可以继续使用 CanUEven。',
-  'The model is building it. It opens here when it is done. Meanwhile you can keep using CanUEven and the glasses.': '模型正在制作。做好后会在这里打开。这期间可以继续使用 CanUEven 和眼镜。',
   ', {n} minute so far': '，已经 {n} 分钟', ', {n} minutes so far': '，已经 {n} 分钟', ', {n} characters': '，已写 {n} 个字符',
   'One question first:': '先问一个问题：',
   'The change did not work, so the app is as it was.': '修改没有成功，应用还是原来的样子。', 'No model answered, so nothing was built.': '没有模型回应，所以没有做成。', 'Could not be built.': '没有做成。', 'Choose above what builds your apps. Then press Try again.': '请先在上面选择用什么来制作应用，然后按“再试一次”。', 'Get LM Studio': '下载 LM Studio',
@@ -46,11 +42,11 @@ export const ZH = {
   // the apps
   '"{n}" is ready': '“{n}”做好了', '"{n}" is changed': '“{n}”改好了', 'On the glasses, say "open {n}".': '对眼镜说：“打开{n}”。', 'The pictures show it with made-up data.': '图片里是虚构的数据。',
   'Try it': '试一试', 'Try "{n}" on this computer': '在这台电脑上试试“{n}”',
-  'Make it my own': '改成我的', 'Make "{n}" my own': '把“{n}”改成我的', Change: '修改', 'Change it': '修改', 'Change "{n}"': '修改“{n}”',
+  'Make "{n}" my own': '把“{n}”改成我的', Change: '修改', 'Change it': '修改', 'Change "{n}"': '修改“{n}”',
   'Put away': '收起来', 'Put away "{n}"': '把“{n}”收起来', 'Put it away': '收起来', 'Put "{n}" away? What it has kept is deleted.': '要把“{n}”收起来吗？它保存的内容会删除。', 'Put it away? What it has kept is deleted.': '要收起来吗？它保存的内容会删除。', '"{n}" is put away. It can be brought back below the list.': '“{n}”已收起来。在列表下面可以找回。',
   Delete: '删除', 'Delete "{n}"': '删除“{n}”', 'Keep it': '留着', '"{n}" is deleted.': '“{n}”已删除。', 'Delete "{n}" for good? What it has kept goes too.': '要永久删除“{n}”吗？它保存的内容也会删除。',
   "Delete it for good? What it has kept goes too. It can't be brought back.": '要永久删除吗？它保存的内容也会删除，而且不能恢复。', "Delete it for good? It can't be brought back.": '要永久删除吗？不能恢复。', 'Delete "{n}" for good? It can\'t be brought back.': '要永久删除“{n}”吗？不能恢复。',
-  'Have it repaired': '让模型修好', 'Have "{n}" repaired': '让模型修好“{n}”', 'It stopped with a mistake the last time it was used.': '上次使用时它出错停下了。',
+  'Have it repaired': '让模型修好', 'Have "{n}" repaired': '让模型修好“{n}”',
   'Remembers what you entered.': '会记住你输入的内容。', 'Remembers what you entered ({size}).': '会记住你输入的内容（{size}）。', 'Built by {m} for {cost}.': '由 {m} 制作，花费{cost}。', 'Built by {m}.': '由 {m} 制作。', 'Made at once, without AI.': '立即做好，没有用 AI。',
   'Only a model on this computer changes it, because it may hold company words from Work IQ.': '只有这台电脑上的模型可以修改它，因为它可能含有来自 Work IQ 的公司内容。',
   'Uses {n}': '会用到 {n}', 'Uses your calendar': '会用到你的日历', 'Uses your to-do list': '会用到你的待办清单', 'Connect your calendar': '连接日历', 'Connect your to-do list': '连接待办清单',
@@ -67,19 +63,17 @@ export const ZH = {
   'Stop it using {x}': '不再让它使用 {x}', '"{n}" has to ask again before it uses {x}.': '“{n}”要再次使用 {x} 之前，必须重新问你。',
   'Delete what it kept': '删除它保存的内容', "Delete it? It can't be brought back": '要删除吗？不能恢复', 'What "{n}" kept is deleted.': '“{n}”保存的内容已删除。',
   // games and apps for this computer
-  Open: '打开', 'Open again': '重新打开', Close: '关闭', 'Press Esc to leave the app with the keyboard.': '用键盘时，按 Esc 离开应用。', 'Ask the AI to fix it': '让 AI 修好', 'Change something': '修改', 'Make the ball faster': '让球快一点',
-  "Click inside the app before using the keyboard. It runs in a locked box: it can't use the internet, and can't see your files, your settings or anything else on this computer.": '使用键盘前，请先点击应用里面。它在一个锁住的盒子里运行：不能上网，也看不到你的文件、设置和这台电脑上的其他内容。',
+  Open: '打开', 'Open again': '重新打开', Close: '关闭', 'Ask the AI to fix it': '让 AI 修好', 'Change something': '修改', 'Make the ball faster': '让球快一点',
+  "Click inside the app to use the keyboard. Press Esc to leave the app. It has no internet and can't see your files.": '要用键盘，请先点击应用里面；按 Esc 离开应用。它不能上网，也看不到你的文件。',
   'The app hit a problem: {e}': '应用出错了：{e}', 'The model is changing it. The new version opens here when it is done.': '模型正在修改。改好后会在这里打开新版本。', 'The last change is undone.': '上次修改已撤销。',
   // the model that builds
   'Built by: {m}.': '制作者：{m}。', 'the model on this computer': '这台电脑上的模型', 'An app costs roughly {cost}.': '每个应用大约 {cost}。', 'The wish is sent to {c}.': '你的要求会发送给 {c}。',
   'Better apps: Claude or ChatGPT, roughly {cents} each.': '想要更好的应用：用 Claude 或 ChatGPT，每个大约 {cents}。', '{m} may build better apps.': '{m} 可能做得更好。', Choose: '选择',
-  'What it costs': '费用', 'What leaves this computer': '会离开这台电脑的内容', More: '更多',
+  'What leaves this computer': '会离开这台电脑的内容', More: '更多',
   "Your description of the app, its code, what went wrong when it was tried with made-up data, and what your connectors can do. Never what is in your calendar, mail or notes.": '你对应用的描述、应用的代码、用编造的数据试运行时出的错，以及你的连接器能做什么。绝不包括你的日历、邮件或笔记里的内容。',
-  Why: '为什么', 'Claude from Anthropic and the GPT models from OpenAI write better code than a model that fits on most computers, so more apps work the first time.': 'Anthropic 的 Claude 和 OpenAI 的 GPT 写代码比大多数电脑能运行的模型更好，所以更多应用一次就能用。',
-  'Everything that leaves this computer': '离开这台电脑的全部内容', "Your description of the app, the app's code, what went wrong in a trial run with made-up data, and the names and descriptions of what your connectors can do. The finished app runs here.": '你对应用的描述、应用的代码、用虚构数据试运行时出的错，以及你连接的服务能做什么（只有名称和说明）。做好的应用在这台电脑上运行。',
+ 
   'Your questions': '你的提问', 'The model that answers your questions does not change. If that is LM Studio on this computer, your questions stay on this computer.': '回答问题的模型不变。如果用的是这台电脑上的 LM Studio，你的提问就留在这台电脑上。',
   'What the company keeps': '公司会保留什么', 'Anthropic and OpenAI both say they delete what an API account sends within about 30 days, with some exceptions, such as when the law requires them to keep it.': 'Anthropic 和 OpenAI 都表示，会在大约 30 天内删除 API 账户发送的内容，但有例外，例如法律要求保留时。',
-  'Or keep it all here': '也可以全部留在这里', 'The model in LM Studio builds apps too, at no charge. It is slower on most computers, and simple apps work best.': 'LM Studio 里的模型也能制作应用，不收费。在大多数电脑上会慢一些，适合简单的应用。',
   'The model that builds': '制作应用的模型', 'The model that answers my questions': '回答我提问的模型', 'Whatever is chosen in Settings.': '在“设置”里选的那个。',
   'LM Studio on this computer': '这台电脑上的 LM Studio', 'Private and at no charge. Best for simple apps.': '私密，不收费。适合简单的应用。',
   'One of the strongest models. Needs your own Anthropic API key.': '最强的模型之一。需要你自己的 Anthropic API 密钥。', 'One of the strongest models. Needs your own OpenAI API key.': '最强的模型之一。需要你自己的 OpenAI API 密钥。',
@@ -108,6 +102,10 @@ export const ZH = {
   'This computer has too little memory to run a model itself. You can use ChatGPT or Claude with your own key: choose it in Settings.': '这台电脑的内存太小，自己运行不了模型。可以用你自己的密钥使用 ChatGPT 或 Claude：在“设置”里选择。',
   'LM Studio has no chat model yet. Home offers to download one; any chat model from LM Studio works too.': 'LM Studio 里还没有聊天模型。可以在“主页”页下载一个，也可以用 LM Studio 里的任何聊天模型。',
   // the rebuilt screen and an app's own screen
+  'For this computer instead': '改为在这台电脑上用',
+  'Building it. It opens here when it is done. You can keep using CanUEven.': '正在制作。做好后会在这里打开。这期间可以继续使用 CanUEven。',
+  'This needs a bigger screen than the glasses, so it is being built for this computer. It opens here when it is done.': '这个需要比眼镜更大的屏幕，所以正在为这台电脑制作。做好后会在这里打开。',
+  'Better apps. Paid, with your own key.': '应用做得更好。收费，需要你自己的密钥。',
   'Building: {n}': '正在制作：{n}',
   'On the glasses, say “open {n}”.': '对眼镜说“打开{n}”。',
   'Until then the app stays as it is.': '改好之前，应用保持原样。',
@@ -123,8 +121,7 @@ export const ZH = {
   'Show all {n}': '显示全部 {n} 个',
   '{n} is as it was before the last change.': '“{n}”已恢复到上次修改之前。',
   'Make the text larger': '把文字改大一点',
-  'You get your own version. The original stays.': '你会得到自己的版本，原来的不变。',
-  'You can undo it.': '可以撤销。',
+  'You get your own version. The original stays.': '你会得到自己的版本，原来的不变。', 'You can undo it.': '可以撤销。',
   'Changed: {n}': '改好了：{n}',
   'Undo': '撤销',
   'Change it again': '再改一下',
@@ -136,10 +133,9 @@ export const ZH = {
   'Built by {m}, {cost} each.': '由 {m} 制作，每个 {cost}。',
   'Built on this computer.': '在这台电脑上制作。',
   'Built by the model that answers your questions.': '由回答你提问的模型制作。',
-  'Want better apps?': '想要更好的应用？',
-  'Better apps, about {cents} each. Needs your own key.': '应用做得更好，每个大约 {cents}。需要你自己的密钥。',
+ 
   'Your key from {c}': '你的 {c} 密钥',
-  'A key is a long password for programs, from your account there. A ChatGPT or Claude subscription is not a key.': '密钥是一串给程序用的长密码，在你那边的账户里获得。ChatGPT 或 Claude 的订阅不是密钥。',
+  'A key is a password for programs. A ChatGPT or Claude subscription is not a key.': '密钥是给程序用的密码。ChatGPT 或 Claude 的订阅不是密钥。',
   'It is saved on this computer only and never shown again. Make one:': '它只保存在这台电脑上，以后不会再显示。在这里创建：',
   'Sent to {c}:': '发送给 {c}：',
   'Use {n} instead: a key is saved': '改用 {n}：已保存密钥',
@@ -154,27 +150,18 @@ export const ZH = {
   'On this computer': '在这台电脑上',
   'Free and private. Good for simple apps.': '免费、私密。适合简单的应用。',
   'Claude or ChatGPT': 'Claude 或 ChatGPT',
-  'Connect them': '去连接',
-  '{n} of these uses your calendar.': '其中{n}个会用到日历。',
-  '{n} of these use your calendar.': '其中{n}个会用到日历。',
-  '{n} of these uses your to-do list.': '其中{n}个会用到待办清单。',
-  '{n} of these use your to-do list.': '其中{n}个会用到待办清单。',
-  '{n} of these uses your calendar or to-do list.': '其中{n}个会用到日历或待办清单。',
-  '{n} of these use your calendar or to-do list.': '其中{n}个会用到日历或待办清单。',
+ 
+ 
+ 
   'CanUEven was closed meanwhile, so the build stopped.': '这期间 CanUEven 被关闭了，所以制作停止了。',
   'CanUEven was closed meanwhile, so the change stopped.': '这期间 CanUEven 被关闭了，所以修改停止了。',
   'The build was stopped.': '制作已停止。',
   'The change was stopped.': '修改已停止。',
-  'One': '一',
-  'Two': '两',
-  'Three': '三',
-  'Four': '四',
-  'Five': '五',
-  'Six': '六',
-  'Seven': '七',
-  'Eight': '八',
-  'Nine': '九',
-  'Ten': '十',
+ 
+ 
+ 
+ 
+ 
   'This one is too much for the model on this computer.': '这个应用对这台电脑上的模型来说太难了。',
   'This change is too much for the model on this computer.': '这个修改对这台电脑上的模型来说太难了。',
   'It was made or changed while Work IQ was on, so it is not sent to a cloud service.': '它是在 Work IQ 开着时制作或修改的，所以不会发送给云服务。',
@@ -185,7 +172,7 @@ export const ZH = {
   'Load a stronger model in LM Studio': '在 LM Studio 里装更强的模型',
   'Make it simpler': '说简单一点',
   'Trying it out with made-up data': '正在用虚构的数据试运行',
-  'Correcting a fault that the trial found': '正在改正试运行发现的问题',
+  'Fixing a mistake found while trying it out': '正在改正试运行发现的问题',
   'The model is writing it': '模型正在写',
   '.': '。',
 };
@@ -212,7 +199,6 @@ export const FORMS = {
   'The {c} account is out of credit. Add credit at {d}, or choose LM Studio in Settings. After adding credit, ask a question under Try it, so that CanUEven tries again.': '{c} 账户的余额用完了。请在 {d} 充值，或者在“设置”里选择 LM Studio。充值后请在“试一试”里问一个问题，让 CanUEven 再试一次。',
   '{a} to {b} cents': '{a} 到 {b} 美分', 'about {a} cents': '约 {a} 美分', 'about ${a}': '约 ${a}', 'less than 1 cent': '不到 1 美分',
   'Roughly {cost} for each app and each change. The company charges your own API account.': '每做一个应用、每改一次，大约 {cost}，由该公司从你自己的 API 账户收取。',
-  '{a} with {m}, {b} with {n}, by the prices of {day}. A ChatGPT or Claude subscription does not cover it.': '用 {m} 大约 {a}，用 {n} 大约 {b}，按 {day} 的价格计算。ChatGPT 或 Claude 的订阅不包括这项费用。',
 };
 /** The one line under each app that came with CanUEven: [English, Chinese]. */
 export const SHORT = {

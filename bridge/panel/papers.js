@@ -112,7 +112,7 @@ export default {
     q.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) find(); };
     let plain = false;
     const whyNoLine = 'The sentence in plain words is left out: only a model on this computer gets to read from your papers, and the model chosen in Settings runs elsewhere.';
-    const tryBox = el('div', { hidden: true }, el('h3', { textContent: 'Try a question here' }), tryRow, answer);
+    const tryBox = el('div', { hidden: true }, el('h3', { textContent: 'Try a question' }), tryRow, answer);
 
     // ---- what is here ----
     const items = el('ul', { className: 'things' }), all = el('div', { className: 'buttons' }), here = el('div', { hidden: true }, el('h3', { textContent: 'Your papers' }), items, all);
@@ -183,8 +183,8 @@ export default {
       try { const r = await get('papers'); list = r.papers; count(list.length || ''); plain = r.plain; most = r.most; draw(); } catch (e) { note(e.message, 'bad'); }
     }
 
-    box.append(el('p', { textContent: 'Add your lease, a contract or a manual. Then ask the glasses: “In my papers, how long is the notice period?”' }), drop, form, status, tryBox, here,
-      el('p', { className: 'small soft', textContent: 'The glasses show the sentence that fits best, word for word, with the name of the paper. Only the text is kept, in CanUEven’s folder on this computer, until you delete it here. Your papers are never sent to a cloud service. What the glasses show travels to your phone like any other answer.' }));
+    box.append(el('p', { textContent: 'Add one, then ask the glasses: “In my papers, how long is the notice period?”' }), drop, form, status, tryBox, here,
+      el('p', { className: 'small soft', textContent: 'Only the text is kept, on this computer. Your papers are never sent to a cloud service. What the glasses show travels to your phone like any other answer.' }));
     shown(load);
   },
 };

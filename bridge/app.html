@@ -90,9 +90,10 @@
   /* the touchpad is on the glasses: without them there is nothing to touch */
   body:has(#low:is([data-glasses="browser"], [data-glasses="refused"])) #touch { display: none; }
   #checks { display: grid; gap: 4px; }
-  .bad::before { content: "Not ready  "; font-weight: 600; color: var(--stop); }
-  :lang(zh) .bad::before { content: "未就绪  "; }
-  :lang(zh-Hant) .bad::before { content: "未就緒  "; }
+  /* while something is not ready, only that is listed */
+  #checks:has(.bad) .ok { display: none; }
+  /* opened with the phone's camera: the way on to the glasses comes alone */
+  body:has(#next:not([hidden])) :is(#sayings, #more-say) { display: none; }
   .lang { min-height: 48px; min-width: 44px; text-align: left; color: var(--soft); }
 
   /* ---- the buttons, always in view. data-show says which of them (glasses/phone.js) ---- */
@@ -154,13 +155,12 @@
 <main id="middle" tabindex="-1">
 <!-- opened with the phone's camera: the way on to the Even app -->
 <section id="next" aria-labelledby="next-head" hidden>
-  <h2 id="next-head">This phone reaches your computer. Now the glasses:</h2>
+  <h2 id="next-head">Connected. Now the glasses:</h2>
   <ol>
     <li><span>Sign in once at <a href="https://hub.evenrealities.com" target="_blank" rel="noopener noreferrer">hub.evenrealities.com</a> with your Even account.</span></li>
     <li><span>Close the Even app fully and open it again.</span></li>
-    <li><span>In the Even app: Even Hub, Scan QR. Scan the same code.</span></li>
+    <li><span>In the Even app, open Even Hub, tap Scan QR and scan the same code.</span></li>
   </ol>
-  <p class="soft">Then close this page.</p>
 </section>
 <p id="cloud" hidden></p>
 <p id="photo-off" class="small soft" hidden>Pictures work only with LM Studio on your computer.</p>
@@ -1449,7 +1449,7 @@ async function checkHealth() {
     if (off) check('c-clock', false, "The date or time differs between the computer and this phone. Set both to set the time automatically, then look again.");
     else $('c-clock').className = 'ok';       // not shown; "Everything works" asks every line of the list
     check('c-stt', health.stt.ok, health.stt.ok ? 'Hearing: ready' : `Hearing: ${health.stt.error}`);
-  } catch (e) { health = null; check('c-llm', false, `Model: ${e.message}`); check('c-stt', false, 'Hearing: unknown'); }
+  } catch (e) { health = null; check('c-llm', false, e.message); check('c-stt', true, ''); }
   wayOn();
   return health;
 }
@@ -1502,8 +1502,8 @@ if (glasses) check('c-glasses', true, 'Glasses: connected');
 else {
   $('talk-row').hidden = true;
   $('hint').textContent = 'The answer appears here, as it would on the glasses:';
-  if (state === 'refused') check('c-glasses', false, 'Glasses: the Even app is open, but the glasses did not take the page. Check in the Even app that the glasses are connected, then scan the code again.');
-  else $('c-glasses').textContent = 'Glasses: not connected. This is an ordinary browser, which is fine for a test. For the glasses, scan the QR code that the app on the computer shows, with the Even app.';
+  if (state === 'refused') check('c-glasses', false, 'Glasses: not showing CanUEven. Check in the Even app that they are connected, then scan the code again.');
+  else $('c-glasses').textContent = 'Glasses: not connected. To use them, scan the QR code on your computer with the Even app.';
 }
 wayOn();
 

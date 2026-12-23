@@ -193,8 +193,8 @@ Nothing of the old one was sent to the new model. Ask for it again.
 At the top is what the glasses show, at the bottom the buttons: **Talk**, and under it **Type**, for
 where you cannot speak, and **Picture**. While a tool or an app is open, the buttons are the touches
 of the glasses instead; **Ask something else** brings Talk back. Between them are sentences to tap, and
-after an answer what can be done with it. **Everything works** lists the model, the hearing and the
-glasses; it opens by itself when one of them is not ready. In an ordinary browser, without glasses,
+after an answer what can be done with it. When the model, the hearing or the glasses are not ready,
+the page says which and what to do. In an ordinary browser, without glasses,
 you type. The page follows the phone's light or dark setting.
 
 ## The screen My things

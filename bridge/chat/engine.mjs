@@ -29,7 +29,7 @@ export const FIXED = {
   tooLate: say('That can no longer be taken back.', '这个已经不能撤回了。'),
   meant: say('Do you mean this?', '是要这样做吗？'),
   asks: say('One question before it is built.', '制作前有一个问题。'),
-  answerThere: say('The app builder asked you something. Answer it where the question stands.', '做应用时问了你一个问题，请在问题那里回答。'),
+  answerThere: say('The app builder asked you something. Answer it on the Apps screen.', '做应用时问了你一个问题，请在“应用”页面回答。'),
   notYet: say('That is not built yet.', '这个还没有做好。'),
   notBuilt: say('The app was not made. The Apps screen says why.', '应用没有做成。原因在“应用”页面上。'),
   dropped: say('Forgotten before it was answered.', '回答之前已经忘掉了。'),

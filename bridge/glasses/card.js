@@ -89,7 +89,7 @@ export const WORDS = {
       stopped: 'Recording stopped.\nTap to talk.', nothing: 'I heard nothing', short: 'Hold, speak, then let go', noAnswer: 'No answer yet' },
     thinking: 'Thinking...', stopped: 'Stopped', cut: 'Cut off', source: '(source not known yet)',
     again: 'Say it again.\nTap to send.', fresh: 'New conversation.\nTap to talk.', problem: 'Up: back to the answer', stoppedAll: 'Stopped.\nTap to talk.',
-    talk: 'Tap to talk.', retry: 'Tap to try again.', gone: 'That conversation has been forgotten. Ask the question again.',
+    talk: 'Tap to talk.', retry: 'Tap to try again.', gone: 'That conversation is forgotten. Ask again.',
     notThis: "The menu can't change this screen.\nAsk for it in your own words.",
     menu: ['Shorter', 'Explain simply', 'In Mandarin', "That's not what I said", 'New conversation', 'Help', 'In English', 'Close this', 'My apps', 'Close this app'],
   },

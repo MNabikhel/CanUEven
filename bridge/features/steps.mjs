@@ -303,7 +303,7 @@ export default {
     }
     let job = await writeSteps(ctx, ctx.tools);
     if (!job.steps.length && !ctx.cancel?.aborted) job = await writeSteps(ctx, ctx.tools);     // a small model often does it the second time
-    if (!job.steps.length) return { reply: ctx.zh ? '模型没有写出步骤，请换个说法再试一次。' : 'The model did not come up with steps. Say it another way and try again.' };
+    if (!job.steps.length) return { reply: ctx.zh ? '模型没有写出步骤，请换个说法。' : 'The model did not come up with steps. Say it another way.' };
     aiStepsBegun();
     const tool = { kind: 'steps', do: 'start', title: asked.topic, urgent: asked.urgent, need: job.need, steps: job.steps, mark: ctx.mark, ...(job.done ? { broken: job.broken } : { id: job.id }) };
     return { reply: `${stepsText(asked.topic, job.need, job.steps, ctx.zh)}${ctx.mark ? `\n${ctx.mark}` : ''}`, tool };

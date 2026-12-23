@@ -448,8 +448,8 @@ test('the screen links to the guides it names and promises only what CanUEven do
   // LM Studio's server is started once, at start, or by the button: never again by itself.
   assert.doesNotMatch(js, /starts it by itself/);
   assert.match(html, /id=\"own-window\"[\s\S]{0,500}Used from the next start/);
-  // On the Apps screen "the app" is the one being built, so say what can be used meanwhile.
-  assert.match(js, /Meanwhile you can keep using CanUEven and the glasses\./);
+  // On the Apps screen "the app" is the one being built, so say that the rest can still be used.
+  assert.match(js, /You can keep using CanUEven\./);
 });
 
 test('a typed question goes to the loaded chat model, not the embedding model', async () => {

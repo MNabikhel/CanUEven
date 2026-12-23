@@ -16,7 +16,7 @@ export default {
     const write = button('Write cards', () => { edit(null); open(true); title.focus(); });
     /** The form, or the button that opens it. */
     const open = (on) => { form.hidden = !on; write.hidden = on; };
-    box.append(el('p', { textContent: 'Say "practise my cards" to the glasses: each card comes back on the day it is due, sooner if you missed it.' }), list, note, write, form);
+    box.append(list, note, write, form);
 
     const tell = (words, bad = false) => { note.replaceChildren(...[words].flat().flatMap((w) => [w, ' '])); note.className = bad ? 'note bad' : 'note good'; note.hidden = !words; say([words].flat()[0]); };
     function edit(set) {
@@ -47,17 +47,18 @@ export default {
     };
     function draw() {
       const day = (d) => dateOf(`${d}T12:00`, { day: 'numeric', month: 'short' });
-      list.replaceChildren(...sets.map((set) => {
+      const how = sets.length ? [el('p', { textContent: 'Say "practise my cards" to the glasses. Cards you miss come back sooner.' })] : [];
+      list.replaceChildren(...how, ...sets.map((set) => {
         if (set.damaged) return el('details', { className: 'short' }, el('summary', {}, el('span', { textContent: set.title }), chevron()), el('div', { className: 'in' }, el('p', { className: 'small bad', textContent: set.note }), el('div', { className: 'buttons' }, deleting('Delete', 'Delete this set of cards?', () => doing(() => post('cards-delete', { id: set.id }), 'The damaged file is deleted.')))));
-        const n = set.cards.length, cards = el('ul', { className: 'plain' }, ...set.cards.map((c) => el('li', {}, el('span', { textContent: `${c.front} = ${c.back}`, translate: false }), ' ', el('span', { className: 'small soft', textContent: c.due <= today ? '(due today)' : `(comes back ${day(c.due)})` }))));
+        const n = set.cards.length, cards = el('ul', { className: 'plain' }, ...set.cards.map((c) => el('li', {}, el('span', { textContent: `${c.front} = ${c.back}`, translate: false }), ' ', el('span', { className: 'small soft', textContent: c.due <= today ? '(practise today)' : `(comes back ${day(c.due)})` }))));
         const remove = deleting('Delete', 'Delete this set of cards?', async () => { await doing(() => post('cards-delete', { id: set.id }), `"${set.title}" is deleted.`); if (editing === set.id) edit(null); });
         const change = button('Change', () => edit(set));
         change.setAttribute('aria-label', `Change: ${set.title}`);
-        return el('details', { className: 'short' }, el('summary', {}, el('span', {}, el('span', { textContent: set.title, translate: false }), ' ', el('span', { className: 'small soft', textContent: `${n === 1 ? '1 card' : `${n} cards`}, ${set.due ? `${set.due} due today` : 'none due today'}` })), chevron()), el('div', { className: 'in' }, cards, el('div', { className: 'buttons' }, change, remove)));
+        return el('details', { className: 'short' }, el('summary', {}, el('span', {}, el('span', { textContent: set.title, translate: false }), ' ', el('span', { className: 'small soft', textContent: `${n === 1 ? '1 card' : `${n} cards`}${set.due ? `, ${set.due} to practise today` : ''}` })), chevron()), el('div', { className: 'in' }, cards, el('div', { className: 'buttons' }, change, remove)));
       }));
       const n = sets.reduce((sum, s) => sum + s.cards.length, 0), due = sets.reduce((sum, s) => sum + (s.due || 0), 0);
-      count(n && due ? `${n}, ${due} due today` : n || '');
-      if (!sets.length) list.append(el('p', { className: 'small soft', textContent: 'Say "teach me ten Spanish words" to the glasses and choose "Keep these cards" at the end, or write some here.' }));
+      count(due ? `${due} to practise today` : n || '');
+      if (!sets.length) list.append(el('p', { className: 'small soft', textContent: 'Say "teach me ten Spanish words" to the glasses and choose "Keep these cards" at the end.' }));
       if (sets.length > 1) list.append(el('div', {}, deleting('Delete all cards', 'Delete all cards?', async () => { if (await doing(() => post('cards-delete', { all: true }), 'All cards are deleted.')) edit(null); })));
     }
     edit(null);
