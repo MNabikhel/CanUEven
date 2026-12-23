@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { watched } from './fixtures/watch.mjs';
+import { makeTools } from '../glasses/index.js';
 import { FEATURES, featureFor } from '../features/index.mjs';
 import { reminderRequest } from '../features/reminders.mjs';
 import { timerRequest, withColon } from '../features/timers.mjs';
@@ -52,5 +54,55 @@ test('帮我加一个任务预算30分钟 is left to the AI, and a clear thing t
     for (const [s, task] of [['加一个任务给老板回邮件', '给老板回邮件'], ['帮我加一个任务做预算', '做预算'], ['加一个任务预算会议纪要发给老板', '预算会议纪要发给老板'], ['加一个任务时间表发给老板', '时间表发给老板'], ['加一个任务跑步30分钟', '跑步30分钟']]) {
       assert.deepEqual((await say(s, { way }))?.tool?.items, [task], `${way} ${s}`);
     }
+  }
+});
+
+const kinds = [(await import('../glasses/timer.js')).default, (await import('../glasses/list.js')).default];
+/** The bridge and a page whose clock is turned by hand. 'WAIT 4' lets four minutes pass, 'TAP' is a tap on the glasses. */
+async function phone(t) {
+  const w = await watched(t, { answer: 'MODEL' });
+  return () => {
+    let time = Date.now();
+    const tools = makeTools({ draw() {}, kinds, now: () => time, post: async () => ({}) });
+    return { tools, async say(text) {
+      const wait = text.match(/^WAIT (\d+)$/);
+      time += wait ? wait[1] * 60000 : 1000;
+      if (wait) { tools.tick(); tools.tick(); return null; }
+      if (text === 'TAP') { tools.tap(); return null; }
+      tools.away();
+      const got = await w.ask(text, { query: 'zone=UTC', headers: { 'x-tools': Buffer.from(JSON.stringify({ about: tools.about, has: tools.has, timers: tools.timers })).toString('base64') } });
+      if (got.tool) tools.take(got.tool);
+      got.about = tools.about;
+      return got;
+    } };
+  };
+}
+const last = async (page, said) => { const a = page(); let got; for (const s of said) got = (await a.say(s)) ?? got; return { got, a }; };
+
+test('a list cleared by its yes-question can be brought back for ten minutes, and its words go along for three only', async (t) => {
+  const page = await phone(t);
+  for (const [clear, yes, undo] of [['clear the list', 'TAP', 'undo'], ['clear the list', 'yes', 'undo'], ['清空清单', 'TAP', '撤销']]) {
+    for (const wait of [1, 4, 9]) {
+      const { got, a } = await last(page, ['add milk and eggs to my list', clear, yes, `WAIT ${wait}`, undo]);
+      assert.deepEqual([got.tool?.kind, got.tool?.do], ['list', 'undo'], `${clear} ${yes} ${wait}: ${got.reply}`);
+      if (got.tool.ask) await a.say('TAP');
+      a.tools.away();
+      assert.equal(a.tools.about.items.length, 2, `${clear} ${yes} ${wait}`);
+    }
+  }
+  const { a } = await last(page, ['add milk and eggs to my list', 'clear the list', 'TAP', 'WAIT 4']);
+  a.tools.away();
+  assert.deepEqual([a.tools.about.last.did, a.tools.about.last.label], ['off', '']);
+  const { got } = await last(page, ['add milk and eggs to my list', 'clear the list', 'TAP', 'WAIT 11', 'undo']);
+  assert.equal(got.tool, undefined, got.reply);
+});
+
+test('"undo" after a snooze says what happens now, and the timer runs on', async (t) => {
+  const page = await phone(t);
+  for (const [undo, reply] of [['undo', /snooze cannot be taken back.*say: stop the timer/i], ['take that back', /snooze cannot be taken back/i], ['撤销', /小睡.*停止计时器/]]) {
+    const { got, a } = await last(page, ['set a timer for 10 minutes', 'WAIT 11', 'snooze', undo]);
+    assert.match(got.reply, reply, undo);
+    assert.equal(got.tool, undefined, undo);
+    assert.equal(a.tools.timers.length, 1, undo);
   }
 });

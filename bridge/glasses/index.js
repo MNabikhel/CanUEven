@@ -323,8 +323,8 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
       if (!from || tools[from].holds?.()) { from = waits(); if (tools[from]?.onlyShown) from = ''; }      // a draft behind a newer answer is not meant
       about = (from && tools[from].about?.()) || null;
       // "undo", "make it fifteen" said soon after: about the last thing a tool did, whatever is on the display
-      const did = Object.values(tools).map((t) => t.didLast?.()).filter((l) => l && now() - l.at < JUST_NOW_MS).sort((a, b) => b.at - a.at)[0];
-      if (did) about = { ...about, last: { ...did, label: String(did.label ?? '').slice(0, 40) } };
+      const did = Object.values(tools).map((t) => t.didLast?.()).filter((l) => l && now() - l.at < (l.keep ?? JUST_NOW_MS)).sort((a, b) => b.at - a.at)[0];
+      if (did) about = { ...about, last: { ...did, keep: undefined, label: String(did.label ?? '').slice(0, 40) } };
       if (open) deaf(); open = ''; last = ''; covered = null; for (const t of Object.values(tools)) t.away?.();
     },
     /** The app went to the background. Answers whether a tool stays open there. */

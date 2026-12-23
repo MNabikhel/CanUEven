@@ -51,6 +51,7 @@ export function findLine(items, name) {
   const part = only((a) => (/[\u3400-\u9fff]/u.test(want) ? a.includes(want) : ` ${a} `.includes(` ${want} `)));
   return part !== -1 ? part : only((a) => slip(a, want));
 }
+const WORDS_MS = 3 * 60000, CLEARED_MS = 10 * 60000;
 const NOTE_MS = 8000;                      // how long the line about what was just said stays at the top
 
 export default {
@@ -174,7 +175,12 @@ export default {
         return { missing, undo: () => { if (list !== mine) return; for (const g of [...gone].reverse()) list.items.splice(g.at, 0, g.item); if (done === change) done = null; } };
       },
       // of a list kept from before, that something was done and when, so that "undo" works: never its words
-      didLast: () => (done ? { kind: 'list', did: done.did, label: list?.held && !['add', 'swap'].includes(done.did) ? '' : done.label, at: done.at } : null),
+      // a list that was cleared is said for ten minutes (keep), so that "undo" still brings it back; its words for three, as any
+      didLast: () => {
+        if (!done) return null;
+        const cleared = done.did === 'off' && !list?.items.length && Boolean(done.was);
+        return { kind: 'list', did: done.did, label: (list?.held && !['add', 'swap'].includes(done.did)) || (cleared && now() - done.at >= WORDS_MS) ? '' : done.label, at: done.at, ...(cleared ? { keep: CLEARED_MS } : {}) };
+      },
       screen() {
         if (asking) { const t = inLanguage(WORDS, list.lang), name = list.title || t.list; return [...wrap((asking.do === 'undo' ? t.bring : t.del).replace('{x}', name).replace('{n}', list.items.length), LINE_WIDTH, 3), '', t.yesNo]; }
         const t = inLanguage(WORDS, list.lang), done = list.items.filter((i) => i.done).length, all = list.items.length;
