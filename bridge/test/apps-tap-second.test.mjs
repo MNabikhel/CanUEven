@@ -138,3 +138,14 @@ test('after an order about an app, the line speaks of the question, which named 
   assert.equal(far.asked.length, at, got);
   assert.match(got, /Your question was not sent: ask it in a sentence of its own\./, got);
 });
+
+test('a single order that names an app is one thing: it is asked about, not told to say one thing at a time', async (t) => {
+  const { far, w } = await on(t);
+  for (const q of ['Add milk to my Garden Log app', 'Add milk and eggs to my Garden Log app']) {
+    await w.post('reset');
+    const got = await w.ask(q);
+    assert.match(got.reply ?? '', /Send what your Garden Log app holds/, `${q}: ${JSON.stringify(got)}`);
+    assert.ok(got.sight?.ticket, q);
+  }
+  assert.ok(!JSON.stringify(far.asked).includes('Quastelhof'));
+});

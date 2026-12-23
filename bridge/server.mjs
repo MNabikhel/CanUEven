@@ -74,6 +74,7 @@ import { makeChat } from './chat/index.mjs';   // chat:
 import { makePages } from './pages.mjs';
 import { AGAIN, askAgain, rightLanguage, nothingNew, nothingText, onlyNew, spokenAgain, correction, straight, opening } from './answers.mjs';
 import { nothingDone } from './assistant/nothing.mjs';
+import { wishes } from './talk/two.mjs';
 import { SORT, untag, untagPartial, untagMessage, isOrder, offers, meantLine, above, lineAbove, didYouMean } from './assistant/meant.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -512,7 +513,7 @@ function sightFirst(text, { system, joined }) {
       : joined ? say('Your question was not sent: ask it in a sentence of its own.', '你的问题没有发送：请单独用一句话问它。')
         : say(`Send what your ${app} holds to ${provider.name}? ${got.cut ? `The newest ${got.count} of ${got.total} entries` : `${got.count} ${got.count === 1 ? 'line' : 'lines'}`}${got.part ? ', long texts only their end' : ''}.`, `把你的${appZh}里保存的内容发给 ${provider.name} 吗？${got.cut ? `共 ${got.total} 条，只发最新的 ${got.count} 条` : `共 ${got.count} 行`}${got.part ? '，长的文字只发末尾部分' : ''}。`);
   // an order in the same breath was not carried out here: it is said, and there is nothing to tap
-  if (got.ticket && !joined && nothingDone(text)) return { reply: say('Nothing was changed or sent. Say one thing at a time.', '什么都没有改动，也没有发送。请一次说一件事。'), model: '', usedWorkIq: false, unsent: true };
+  if (got.ticket && !joined && wishes(text) > 1 && nothingDone(text)) return { reply: say('Nothing was changed or sent. Say one thing at a time.', '什么都没有改动，也没有发送。请一次说一件事。'), model: '', usedWorkIq: false, unsent: true };
   aside = true; unkept = false;
   idleFromNow();
   return { reply, model: '', usedWorkIq: false, unsent: true, ...(got.ticket && !joined ? { sight: { ticket: got.ticket } } : {}) };
