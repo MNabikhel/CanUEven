@@ -104,7 +104,7 @@ function set({ recipe = { kind: 'daily', fields: {} }, code = EATS, connectors =
   const say = async (text, c = ctx) => { const f = await whatFits(text, store.get(id)); return f && runner.say(id, f.words, f.found, { ctx: c }); };
   return { dir, store, runner, id, ctx, say, file: path.join(dir, id, 'data.json') };
 }
-test('an app whose code a model wrote is not asked, whatever its file says', async () => {
+test('an app whose code a model wrote is not asked unless it is named, whatever its file says', async () => {
   const { store, id, runner, ctx } = set({ recipe: '' });
   assert.ok(store.get(id).hears); assert.equal(mayHear(store.get(id)), false); assert.deepEqual(hearsOf(store.get(id)), []);
   assert.equal(await whatFits('I ate bread', store.get(id)), null);
@@ -115,7 +115,7 @@ test('an app whose code a model wrote is not asked, whatever its file says', asy
   assert.doesNotMatch(fs.readFileSync(new URL('../features/hears.mjs', import.meta.url), 'utf8'), /\bnamed\b/);
   assert.equal(mayHear({ recipe: true }), false); assert.equal(mayHear({ included: true, broken: true }), false);
   const { about } = readReply('NAME: Eats\nABOUT: x\nUSES: none\nHEARS: I ate {text}\nRECIPE: daily\n```js\napp({ start(g) { g.show("x"); }, said() {} });\n```');
-  assert.equal('hears' in about || 'recipe' in about, false);
+  assert.deepEqual(about.hears, { en: ['I ate {text}'] }); assert.equal('recipe' in about, false, 'never from a model'); assert.equal(mayHear(about), false);
 });
 test('a new version written by a model no longer hears, and going back to the old one does', () => {
   const { store, id } = set();

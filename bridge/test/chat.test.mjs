@@ -21,6 +21,7 @@ function standIn(over = {}) {
   };
   const hands = {
     async save(body) { did.saved.push(body); Object.assign(world.settings, body); },
+    away: { remove: async () => { world.settings.away = false; did.other.push('away off'); return async () => { world.settings.away = true; did.other.push('away back'); }; } },
     settings: async () => structuredClone(world.settings),
     health: async () => ({ llm: { ok: world.ready, provider: 'LM Studio', cloud: false }, stt: { ok: true }, workIq: { on: false } }),
     lm: { view: async () => ({ inUse: true, server: true, code: '' }), start: async () => ({ running: true }), reload: async () => did.other.push('reload') },
@@ -360,4 +361,77 @@ test('with a cloud service answering, the chat never switches on what the assist
   const said = await ACTIONS['assistant.may'].run(hands, { id: 'notes', on: 'yes' });
   assert.deepEqual(sent, []);
   assert.ok(!said.change);
+});
+
+test('a model with a long name is saved whole', async () => {
+  const long = 'deepseek-r1-distill-qwen-14b-abliterated-v2-gguf', s = standIn();
+  s.world.settings.models = [{ id: long }];
+  await s.engine.act({ action: 'answers.model-local', values: { model: 'deepseek' } });
+  assert.deepEqual(s.did.saved, [{ model: long }]);
+});
+
+test('a bare yes or undo is answered here: no model is asked and nothing is done', async () => {
+  const s = standIn();
+  for (const text of ['yes', 'undo', '好的', '撤回']) await s.engine.say({ text, language: 'en' }, {});
+  assert.deepEqual([s.did.asked, s.did.written, s.did.saved], [[], [], []]);
+});
+
+test('"Do you mean this?" says what a yes would set', async () => {
+  const s = standIn({ reply: '{"action":"answers.think","values":{"on":"no"}}' });
+  assert.equal((await s.engine.say({ text: 'quicker please', language: 'en' }, {})).choose[0].label, 'Change thinking: off');
+});
+
+test('with no update waiting there is nothing to cancel, and with a cloud service nothing to load', async () => {
+  const s = standIn();
+  assert.match((await s.engine.act({ action: 'update.forget' })).text, /^No update is waiting/);
+  assert.deepEqual(s.did.other, []);
+  s.world.settings.provider = 'anthropic';
+  assert.match((await s.engine.act({ action: 'lm.reload' })).text, /^Claude answers/);
+  assert.deepEqual(s.did.other, []);
+});
+
+test('a question changes nothing; "can you ...?" is an order', async () => {
+  const { rulesFor } = await import('../chat/understand.mjs');
+  for (const q of ['thinking on?', 'work iq off?', '关闭思考？', '打开思考?']) assert.equal(rulesFor(q, {}), null, q);
+  for (const q of ['can you turn on thinking?', 'turn on thinking', '关闭思考']) assert.equal(rulesFor(q, {})?.action, 'answers.think', q);
+});
+
+test('the starter about the glasses is answered from the written help, not with a long list', async () => {
+  const { rulesFor } = await import('../chat/understand.mjs');
+  for (const q of ['What can my glasses do?', '我的眼镜能做什么']) assert.deepEqual(rulesFor(q, {}), { help: 'what-can-glasses' }, q);
+  for (const q of ['what can you do', '你能做什么']) assert.deepEqual(rulesFor(q, {}), { help: 'what-can-you-do' }, q);
+});
+
+test('a wish about letter size with no app open is answered plainly, and no model says it was done', async () => {
+  const s = standIn();
+  for (const text of ['make the letters bigger', '把字调大一点']) assert.match((await s.engine.say({ text, language: 'en' }, {})).text, /^The size of the letters/);
+  assert.deepEqual(s.did.written, []);
+});
+
+test('an English screen is answered in English, also when speech is set to Mandarin only', async (t) => {
+  const w = await watched(t, { env: { STT_LANGUAGE: 'zh' } });
+  const got = await w.post('chat/say', { text: 'what do you hold?', language: 'en' }, { from: 'computer', headers: { 'Content-Type': 'application/json', Origin: `http://localhost:${w.port}` } });
+  const line = JSON.parse(got.text.trim().split('\n').at(-1)).line;
+  assert.doesNotMatch(line.text, /[\u4e00-\u9fff]/, line.text);
+});
+
+test('what takes something away is asked first, and can be taken back', async () => {
+  const s = standIn({ rules: (text) => (text === 'remove the away address' ? { action: 'away.off', values: {} } : null) });
+  s.world.settings.away = true;
+  const asked = await s.engine.say({ text: 'remove the away address', language: 'en' }, {});
+  assert.deepEqual(s.did.other, []);
+  const done = await s.engine.act(asked.choose[0].do);
+  assert.deepEqual(s.did.other, ['away off']);
+  assert.equal(done.back, true);
+  await s.engine.back({ id: done.id });
+  assert.deepEqual(s.did.other, ['away off', 'away back']);
+  for (const [id, a] of Object.entries(ACTIONS)) assert.equal(Boolean(a.ask), ['away.off', 'window.own-off', 'window.shortcut-remove', 'update.forget'].includes(id), id);
+});
+
+test('the made-up calendar is 示例 to a Chinese screen', async () => {
+  const s = standIn();
+  const feature = s.hands.feature;
+  s.hands.feature = async (m, name, b) => (name === 'connect' ? { list: [{ id: 'example', name: 'Sample', kind: 'example' }] } : feature(m, name, b));
+  assert.deepEqual((await look(s.hands, { language: 'zh' })).names.services, [{ id: 'example', name: '示例' }]);
+  assert.deepEqual((await look(s.hands, { language: 'en' })).names.services, [{ id: 'example', name: 'Sample' }]);
 });

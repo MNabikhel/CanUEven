@@ -42,6 +42,7 @@ const TIMER = 'basics:timer.', BUILD = 'builder:build', OFFER = 'builder:offer',
 
 const ORDERS = {
   bare: [
+    ['stop', 'talk:leave'], ['never mind', 'talk:leave'],
     // a wish for an app that does not say "make me an app"
     ['An app that counts my push-ups', BUILD], ['an app to track my water', BUILD], ['make something to track my water', BUILD], ['build me something that reminds me to drink', BUILD], ['create something that lists my books', BUILD],
     ['一个记录俯卧撑的应用', BUILD], ['做个东西帮我记喝水', BUILD], ['做个东西提醒我喝水', BUILD],
@@ -77,6 +78,8 @@ const ORDERS = {
     ['I want it to stop at ten', CHANGE], ['start counting at 20', CHANGE], ['start at five', CHANGE], ['change this: delete this app', DELETE], ['这个应用删掉', DELETE], ['不要这个应用了', DELETE],
   ],
   steps: [['what is next', 'steps:go']],
+  // nothing on the display to stop: a short OK, not an answer of the AI
+  away: ['stop', 'never mind', 'cancel', '停'].map((said) => [said, 'talk:leave']),
   making: [['stop', STOP], ['never mind', STOP], ['stop it', STOP], ['cancel', STOP], ['停', STOP], ['算了', STOP], ['stop building the app', STOP], ['stop please', STOP], ['please stop', STOP], ['ok stop', STOP], ['stop now', STOP], ['stop making it', STOP], ['停吧', STOP], ['不要做了', STOP], ['别制作了', STOP]],
   away: [['stop building the app', STOP], ['cancel the app', STOP], ['stop changing the app', STOP], ['停止制作', STOP], ['stop building the water app', STOP], ['停止修改', STOP]],
 };
@@ -85,7 +88,7 @@ const ORDINARY = {
     'how do I build a tracker', 'how do I build an app', 'What is a habit tracker?', 'make a list of habit trackers', 'build a calculator into a spreadsheet formula?', 'what app counts push-ups', 'an app that I liked was called Clue', 'make something to eat', 'make something that rhymes with orange', 'build me a bigger vocabulary', 'make a stopwatch',
     'an app that everyone uses is WhatsApp', 'an app for that', 'make something to show at the fair', 'make something to remind people of peace', '一个好用的应用', '一个很老的应用',
     'which tracker is best', '计数器是什么', '怎么做一个记分板', '做个蛋糕', '应用是什么意思',
-    'Get rid of the title', 'how do I delete an app', 'remove red wine from a carpet', 'delete it', 'start at 20', 'bigger numbers', 'I want it to rain', 'count down instead', 'stop', 'never mind', 'how do I stop building muscle', '从20开始', '数字大一点', '删掉它',
+    'Get rid of the title', 'how do I delete an app', 'remove red wine from a carpet', 'delete it', 'start at 20', 'bigger numbers', 'I want it to rain', 'count down instead', 'how do I stop building muscle', '从20开始', '数字大一点', '删掉它',
     'remind me why the sky is blue', 'remind me who wrote Hamlet', 'remind me of the plot of Hamlet', 'what does remind me mean', 'who wakes me up at 7', 'What happened at noon', 'at 3 pm what time is it in Paris', 'remind me when Mozart was born', 'remind me when is Easter', 'remind me if we have milk', 'when I was a boy my mother would remind me to pray', '提醒我为什么天是蓝的', '提醒我什么是量子',
     'Make notes for my talk', 'write a note to my boss', 'make a note for my boss', 'make a note card', 'write a note thanking Ann', 'What is a note', '写一封信给老板', 'take notes',
     'what is next', 'What is next?', 'what is on today', 'what is next in the recipe', 'What is on TV today', 'am I free to go', 'how do calendars connect to phones', 'connect the dots', '今天有什么新闻', '接下来有什么',
@@ -94,7 +97,7 @@ const ORDINARY = {
   notes: ['Make notes for my talk', 'write a note to my boss', 'What is a note'],
   app: ['why does it start at 20', 'what is bigger than a whale', 'I want to go to Paris', 'turn the lights down in the living room', 'more about whales', 'how do I count down in French', '从上海到北京多远', '客厅的灯亮一点', 'write a poem instead', 'say it in French instead', 'change it, please', '别删这个应用', 'What does delete mean'],
   steps: ['what is on today', '接下来有什么'],
-  away: ['stop building muscle', 'stop', 'never mind', 'cancel', '停'],
+  away: ['stop building muscle'],
 };
 
 test('every plain order goes to what can carry it out, in English and in both ways of writing Chinese', async () => {
@@ -123,7 +126,7 @@ const at = (iso) => Date.parse(iso);
 test('three o\'clock is the next time the clock shows it, on the clock of the phone', () => {
   const next = (h, m, half, iso, zone = 'UTC', day = '') => { const got = nextTime({ h, m, half, day }, { zone, now: at(iso) }); return got.at ? new Date(got.at).toISOString().slice(0, 16) : got.passed ? 'passed' : 'far'; };
   assert.equal(next(3, 0, 'pm', '2026-12-22T12:50:00Z'), '2026-12-22T15:00');
-  assert.equal(next(3, 0, '', '2026-12-22T12:50:00Z'), '2026-12-22T15:00'); assert.equal(next(3, 0, '', '2026-12-22T15:00:20Z'), '2026-12-23T03:00', 'nobody said which three: the next one');
+  assert.equal(next(3, 0, '', '2026-12-22T12:50:00Z'), '2026-12-22T15:00'); assert.equal(next(3, 0, '', '2026-12-22T15:00:20Z'), '2026-12-23T15:00', 'nobody said which three, and the next one is at night (test/talk.test.mjs)');
   assert.equal(next(12, 0, 'exact', '2026-12-22T23:59:00Z'), 'far', '11:59 at night to noon: 12 hours and a minute'); assert.equal(next(12, 0, 'exact', '2026-12-23T00:00:30Z'), '2026-12-23T12:00', 'and a little later it is near enough');
   assert.equal(next(15, 1, 'exact', '2026-12-22T03:00:00Z'), 'far', '12 hours and one minute'); assert.equal(next(15, 0, 'exact', '2026-12-22T03:00:00Z'), '2026-12-22T15:00', 'just 12 hours');
   // Berlin goes from 2:00 to 3:00 on 28 March 2027 (01:00 UTC), and from 3:00 back to 2:00 on 31 October

@@ -43,17 +43,23 @@ On the page:
   > can do and passages of the written help: no names, addresses, keys or folders from this computer. What came from
   > Work IQ goes only to the model on this computer.
 
+## Since the chat went on the page
+
+- What a second reader, lane-promises, lane-hunt and a fresh tester found is repaired, each with a check where one
+  could be written without a browser.
+- lane-assistant is merged here. Off means off: what is switched off for the assistant is not read, changed or named
+  to a model from the chat, and the answer has a button to the switch.
+- A service (Claude, ChatGPT) is never picked for the person: the choice is marked until they press it.
+
 ## Left
 
 - The written help follows the new look's drawing: read it once more against the screens as they are now.
-- A place that is hidden in the present state (a field behind a choice) opens its screen without a mark.
-- The page asks for `pc/assistant-may`, which answers 404 until lane-assistant is merged (the page's own code does that).
-- `assistant.may` waits for lane-assistant: the chat says "not built yet" until its address is there. Check the names
-  in `chat/assistant.mjs` when that lane is merged. With a cloud service the chat only switches things off.
-- No typed rules for making, changing or opening apps: those are the glasses' rules. None for renaming or switching a
-  connected service's tools.
-- With an app open, a sentence no rule knows changes that app (design 4.3), also a complaint. "Take back" is there.
-- With a model, a question about the phone or the Wi-Fi that the help does not match gets the model's own answer.
+- A place that is hidden in the present state opens its screen without a mark.
+- Turning Work IQ off has no "Take back": on again needs its own tick. The line says where.
+- "Make me an app" and then an order ("open time plan"): the order is taken as the wish, as on the phone.
+- The made-up calendar is called "Sample" in Chinese too (`connectors/index.mjs`, not the chat's file).
+- With an app open, only a sentence that says what to do changes it. With a model, a question about the phone or the
+  Wi-Fi that the help does not match gets the model's own answer.
 - Set-up facts are not given to a cloud model (decided: `{}` until the owner says otherwise).
 
 ## Not tried
@@ -62,6 +68,7 @@ On the page:
 - The page with the chat was tried in Chromium only, against stand-ins (1440 and 390 wide, English and Chinese, light
   and dark): no Safari, Firefox, screen reader or Chinese input method.
 - Windows, macOS and other Node versions than 22 (no pull request, so GitHub ran nothing).
+- After the lane-assistant merge: the new cards and screens on the glasses (no simulator run here).
 - No native speaker has read the Chinese.
 - Sentences: about 430 orders and 120 non-orders were written by the builder of the rules, so they flatter them.
   Of lane-talk's 720 questions none became an order; of its 400 held-back lines, run once, one acted.
