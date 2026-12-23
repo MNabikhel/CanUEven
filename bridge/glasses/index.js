@@ -278,6 +278,9 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
       if (tools[open].close?.() !== STAY) return leave();
       if (open) { show(); aloud(); } return true;
     },
+    /** What a tap and a double tap would do on a message of a tool, as does() and close() above carry them out:
+     *  back: to what a question was asked over; forgets: a double tap is taken by a picture in use. */
+    get onMessage() { const back = Boolean(!open && waits() && free()); return { back, forgets: !back && free() && notes().some((n) => n.ends) }; },
     /** Would closing, or a tap, go back to a tool that a question was asked over? */
     get waiting() { return Boolean(!open && waits()); },
     /** A question was called off: the tool it was asked over is back. False when there is none. */
