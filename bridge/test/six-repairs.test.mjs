@@ -33,3 +33,15 @@ test('"remind me to call mum at 1530" is for half past three, and a number of th
   assert.deepEqual(reminderRequest('remind me to call mum at 1530 tomorrow').time, { h: 15, m: 30, half: 'exact' });
   for (const way of WAYS) assert.equal((await say('remind me to call mum at 1530', { way }))?.reply.startsWith('When?'), false, way);
 });
+
+test('"we are out of milk, add bread" adds both to the list', async () => {
+  for (const way of WAYS) {
+    for (const s of ['we are out of milk, add bread', "we're out of milk and add bread", 'we are out of milk, please get some bread too']) {
+      const got = await say(s, { lines: ['eggs'], way });
+      assert.deepEqual(got?.tool, { kind: 'list', do: 'change', add: ['milk', 'bread'] }, `${way} ${s}`);
+    }
+    for (const s of ['we are out of milk, call a plumber', 'we are out of milk, sadly', 'we are out of milk, clear the list', 'we are out of milk, add it up', 'we are out of milk, get the car', 'we are out of milk, add bread and call a plumber', 'we are out of milk, do not add bread']) {
+      assert.equal((await say(s, { lines: ['eggs'], way }))?.tool, undefined, `${way} ${s}`);
+    }
+  }
+});
