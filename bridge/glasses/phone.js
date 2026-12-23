@@ -229,4 +229,4 @@ function start() {
   if (globalThis.ResizeObserver) { new ResizeObserver(() => page.style.setProperty('--low', `${low.offsetHeight}px`)).observe(low); new ResizeObserver(dress).observe(lens); }
   draw(); if (lang !== 'en' && lens.textContent === 'Starting...') lens.textContent = t('Starting...');
 }
-if (globalThis.document?.getElementById('lang-zh')) start();
+if (globalThis.document?.getElementById?.('lang-zh')) start();
