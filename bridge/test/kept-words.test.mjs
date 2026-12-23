@@ -299,11 +299,17 @@ test('Work IQ off, a kept list and timer: what is done to them can be undone, an
     }
     // ordinary talk is not taken for a change of a list whose lines the computer cannot see
     const taken = [];
-    for (const text of ['no one came', 'no such date', 'No Scan QR button?', '不要散步', '别做了', 'I finished the invoices', 'make a note for my boss', 'Cancel the 13:50 reminder', 'Forget the game', 'Put the plums, the sugar and the water in a big pan and boil them', 'delete the first one', 'we need to talk', 'lose the attitude']) {
+    for (const text of ['no one came', 'no such date', 'No Scan QR button?', '不要散步', '别做了', 'I finished the invoices', 'make a note for my boss', 'Cancel the 13:50 reminder', 'Forget the game', 'Put the plums, the sugar and the water in a big pan and boil them', 'delete the first one', 'we need to talk', 'lose the attitude', 'I got the job', 'I bought a new car', 'we got married last week', 'delete my account', 'forget the whole thing', '我买了一辆新车']) {
       const tools = made(), got = await say(tools, text);
       if (got.tool?.kind === 'list' && got.tool.do !== 'show') taken.push(`${text}: ${got.reply}`);
     }
     assert.deepEqual(taken, []);
+    { const got = await say(made(), 'tick milk'); assert.equal(got.reply, '(Opens on the glasses.)'); }
+    { const tools = made(); await say(tools, 'add butter to my list'); const got = await say(tools, 'actually make that jam'); assert.deepEqual(got.tool?.swap, [{ from: 'butter', to: 'jam' }], got.reply); tools.away(); assert.match(tools.note, /3 left/); }
+    { const got = await say(made(), 'do I have any timers?'); assert.match(got.reply, /1 timer from before/); }
+    // one that rings as Work IQ is switched off is not left stuck: it rings again, and the others after it
+    { let at = 1e6; const tools = makeTools({ draw: (t) => { shown = String(t); }, now: () => at }); tools.take({ kind: 'timer', do: 'start', timers: [{ seconds: 1, label: 'first' }, { seconds: 60, label: 'second' }] });
+      at += 2000; tools.tick(); tools.leaveWorkIq(); shown = ''; at += 1000; tools.tick(); assert.match(shown, /first/i); at += 90000; tools.tick(); assert.match(shown, /One more is up too|second/i); }
     // the line named as one of the list is found on the glasses
     { const tools = made(); tools.take({ kind: 'list', do: 'start', title: '买菜清单', items: ['鸡蛋', '面包'] }); tools.leaveWorkIq(); const got = await say(tools, '删掉清单里的鸡蛋'); tools.away(); assert.match(tools.note, /1/, got.reply); }
     for (const text of ['empty my list', 'remove Zulu9 milk from my list', 'stop the timer', 'pause the timer', '清空清单']) {
