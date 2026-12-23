@@ -414,13 +414,7 @@ test('"undo", "撤销" take back the order just given and nothing older; "never 
   for (const said of ['cancel that', 'scratch that', '取消']) assert.match((await say(said)).reply, /To stop the timer, say: stop the timer|停止计时器/, said);
   await clear();
 
-  // "cancel that" as the very next words takes the one just set, and only that one
-  await say('set a pasta timer for ten minutes'); await say('set a rice timer for twenty minutes');
-  assert.match((await say('cancel that')).reply, /^Removed: rice\./);
-  assert.deepEqual(timers(), ['pasta']);
-  await clear();
-
-  for (const said of ['never mind', 'scratch that', '取消', '不用了', '算了']) {
+  for (const said of ['never mind', 'cancel that', 'scratch that', '取消', '不用了', '算了']) {
     await say('set a pasta timer for ten minutes'); await say('set a rice timer for twenty minutes');
     const r = await say(said);
     assert.deepEqual(timers(), ['pasta', 'rice'], `${said} stops no timer: ${JSON.stringify(r)}`);
@@ -1284,32 +1278,6 @@ test('round eight: a rung timer is snoozed, "unpause" only unpauses, a timer by 
   for (const said of ['I mean two', 'wait, two']) assert.match((await day('set a timer for 20 minutes', 'add five minutes', said)).got.reply, /Nothing was changed/, said);
 });
 
-test('"cancel that" takes back the reminder just set and names it, and nothing after an answer', async (t) => {
-  const { watched } = await import('./fixtures/watch.mjs');
-  const { makeTools } = await import('../glasses/index.js');
-  const kinds = [(await import('../glasses/timer.js')).default];
-  const w = await watched(t, { answer: 'MODEL' });
-  const day = async (...said) => {
-    let got;
-    const tools = makeTools({ draw() {}, kinds, post: async () => ({}) });
-    for (const text of said) {
-      tools.away();
-      got = await w.ask(text, { headers: { 'x-tools': Buffer.from(JSON.stringify({ about: tools.about, has: tools.has, timers: tools.timers })).toString('base64') } });
-      if (got.tool) tools.take(got.tool);
-    }
-    return { reply: got.reply, left: tools.timers.length };
-  };
-  const set = 'set a reminder to call home at 3pm';
-  assert.deepEqual(await day('set a timer for 9 minutes', set, 'cancel that'), { reply: 'Removed: 3:00 pm, call home. To bring it back, say: undo.', left: 1 });
-  assert.deepEqual(await day(set, 'forget that'), { reply: 'Removed: 3:00 pm, call home. To bring it back, say: undo.', left: 0 });
-  assert.deepEqual(await day('提醒我下午三点给家里打电话', '取消这个'), { reply: '已取消：15:00，给家里打电话。要恢复，请说：撤销。', left: 0 });
-  assert.equal((await day(set, 'what is the capital of France', 'cancel that')).left, 1);
-  assert.deepEqual(await day('set a timer for 10 minutes for pasta', 'cancel that'), { reply: 'Removed: pasta. To bring it back, say: undo.', left: 0 });
-  assert.equal((await day('set a timer for 10 minutes for pasta', 'cancel that', 'undo')).left, 1);
-  assert.equal((await day('set a timer for 10 minutes for pasta', 'pause it', 'cancel that')).left, 1);
-  assert.equal((await day('set a timer for 10 minutes for pasta', 'forget that', 'undo')).left, 1);
-});
-
 test('a bare "Stop." just after a second timer says which one went and which run on', async (t) => {
   const { watched } = await import('./fixtures/watch.mjs');
   const { makeTools } = await import('../glasses/index.js');
@@ -1396,4 +1364,19 @@ test('"is it on the list" does not look for a line called "it"', async (t) => {
   const w = await watched(t, { answer: 'MODEL' });
   const about = { kind: 'list', title: 'Shopping list', items: [{ text: 'milk' }] };
   assert.equal((await w.ask('is it on the list', { headers: { 'x-tools': Buffer.from(JSON.stringify({ about, has: ['list'], timers: [] })).toString('base64') } })).reply, 'MODEL');
+});
+
+test('words about cancelling that are no order remove nothing: a "don\'t", a question, "cancel that" itself', async (t) => {
+  const { watched } = await import('./fixtures/watch.mjs');
+  const { makeTools } = await import('../glasses/index.js');
+  const kinds = await Promise.all(['timer', 'list'].map(async (n) => (await import(`../glasses/${n}.js`)).default));
+  const w = await watched(t, { answer: 'MODEL' });
+  const tools = makeTools({ draw() {}, kinds, post: async () => ({}) });
+  const say = async (text) => { tools.away(); const got = await w.ask(text, { headers: { 'x-tools': Buffer.from(JSON.stringify({ about: tools.about, has: tools.has, timers: tools.timers })).toString('base64') } }); if (got.tool) tools.take(got.tool); return got; };
+  for (const said of ["don't cancel that", "don't forget that", '不要取消这个', 'did you cancel that', 'cancel that', 'forget that']) {
+    await say('set a timer for ten minutes for pasta');
+    await say(said);
+    assert.equal(tools.timers.length, 1, said);
+    tools.take({ kind: 'timer', do: 'stop', all: true });
+  }
 });
