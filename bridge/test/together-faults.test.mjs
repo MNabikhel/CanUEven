@@ -92,7 +92,7 @@ test('closed by voice, with or without its name, the yes ends at once', async ()
 // ---- the cards ----
 const APP = { id: 'a1', name: 'Push-Ups' };
 function world({ cloud = true, jobs = [], marked = false, canUndo = true } = {}) {
-  const maker = { answering: () => '', jobs: () => jobs, job: () => null, names: () => [APP], current: () => ({ id: '', open: false }), news: () => ({ state: 'ready' }), passed() {}, look() {}, expect() {}, waits: () => 0,
+  const maker = { answering: () => '', jobs: () => jobs, job: () => null, names: () => [APP, { id: 'm1', name: 'Money Tank' }, { id: 'h1', name: 'My Habits' }], current: () => ({ id: '', open: false }), news: () => ({ state: 'ready' }), passed() {}, look() {}, expect() {}, waits: () => 0,
     atOnce: async () => null, marked: () => marked, recipeChange: () => null, canUndo: () => canUndo, later() {}, begin: (words, how) => ({ id: how.id || 'n1' }) };
   const ctx = (about, more = {}) => ({ maker, lang: 'en', zh: false, tools: true, text: '', about, features: [], cfg: { builder: { provider: { cloud }, service: cloud ? 'openai' : '' } }, ...more });
   const say = async (text, about = { kind: 'builder', id: APP.id }, more) => { const c = ctx(about, { ...more, text }), got = await builder.match(text, c); return got ? { got, ...(await builder.run(got, c)) } : null; };
@@ -176,4 +176,15 @@ test('undo after a no, try again, rubbish and go back', async () => {
     const got = await f.say(text, { kind: 'builder', id: 'f1' });
     assert.equal(got?.got.do, 'offer', text); assert.equal(got.got.wish, 'count the laps I swim', text);
   }
+});
+
+test('with the app on the display, a card needs a sign that the sentence is about it', async () => {
+  const w = world(); builder.forget('new'); session.start(APP.id);
+  for (const said of ['dinner is ready', 'the kids are asleep', 'put your shoes on', '晚饭好了', 'that is a shame', 'too bad', "that's too bad", '真可惜', '好吧']) assert.equal(await w.say(said), null, said);
+  for (const said of ['could it show my best day?', 'show the number first', 'I would like it simpler']) assert.equal((await w.say(said))?.tool?.do, 'offer', said);
+});
+
+test('a sentence that names another app is never about the open one', async () => {
+  builder.forget('new'); const w = world(); session.start(APP.id);
+  for (const said of ['Track that I spent 4 pounds on coffee in my money tank', 'put a goal in my habits app']) assert.equal(await w.say(said), null, said);
 });
