@@ -151,3 +151,12 @@ test('only the time of a reminder gets its colon: a number in the thing to do st
   for (const s of ['remind me in 10 minutes to set the oven at 200 and put the pie in', 'remind me in 5 minutes to read about the flood at 1953', 'remind me at 5 pm to knock at 212', 'remind me at 5 pm to drop the keys at 214', 'remind me to visit the flat at 221 tonight', 'set a reminder for 2027 to renew the passport', 'remind me to call Sam at 930']) assert.equal(withColon(s), s, s);
   for (const [s, want] of [['remind me at 214 to call Priya', 'remind me at 2:14 to call Priya'], ['remind me on Friday at 1945 to lock the shed', 'remind me on Friday at 19:45 to lock the shed'], ['remind me to call Priya at 238 pm', 'remind me to call Priya at 2:38 pm'], ['set an alarm for 630', 'set an alarm for 6:30']]) assert.equal(withColon(s), want, s);
 });
+
+
+const afterwards = async (page, first, said) => { const a = page(); for (const s of first) await a.say(s); await a.say(said); return a.names(); };
+test('"all my timers and my reminders" takes the reminders too, in English and Chinese', async (t) => {
+  const page = await phone(t);
+  for (const said of ['cancel all of my timers and my reminders', 'clear all my timers and my reminders', '取消所有的计时器和我的提醒']) {
+    for (const second of ['remind me in 20 minutes to call', 'set a pasta timer for 5 minutes']) assert.deepEqual(await afterwards(page, ['set a timer for 10 minutes', second], said), [], said);
+  }
+});
