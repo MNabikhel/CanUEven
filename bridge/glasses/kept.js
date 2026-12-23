@@ -10,7 +10,7 @@ const PASS = 'pass', STAY = 'stay';        // as in index.js, which imports this
 
 const WORDS = {
   en: {
-    keep: 'Keep this?', keepKeys: "Tap: keep   Double tap: don't", asked: 'You asked: ',
+    keep: 'Keep this?', keepKeys: "Tap: keep   Double tap: don't", hereKeys: 'Tap: keep it here   Swipe: ask {c}', asked: 'You asked: ',
     forget: 'Forget this?', forgetKeys: "Tap: forget   Double tap: don't", said: 'You said, {t}', answer: 'From the AI, {t}', none: 'Nothing is kept about that.', task: 'I cannot remind you of it by myself.',
     busy: 'One moment...', kept: 'Kept.', undo: 'Tap: talk   Down: undo   Double tap: close', no: 'Not kept.', stays: 'It stays kept.', keepAll: "Tap: keep all {n} pages   Double tap: don't",
     forgotten: 'Forgotten.',
@@ -18,7 +18,7 @@ const WORDS = {
     today: 'today {t}', yesterday: 'yesterday {t}',
   },
   zh: {
-    keep: '要记下这个吗？', keepKeys: '轻点：记下   点两下：不记', asked: '你问的是：',
+    keep: '要记下这个吗？', keepKeys: '轻点：记下   点两下：不记', hereKeys: '轻点：记在这里   滑动：问 {c}', asked: '你问的是：',
     forget: '要忘掉这个吗？', forgetKeys: '轻点：忘掉   点两下：不忘', said: '你说过，{t}', answer: 'AI 的回答，{t}', none: '没有记过这件事。', task: '我不会主动提醒你。',
     busy: '请稍等……', kept: '记下了。', undo: '轻点：说话   下滑：撤回   点两下：关闭', no: '没有记下。', stays: '还留着。', keepAll: '轻点：记下全部 {n} 页   点两下：不记',
     forgotten: '忘掉了。',
@@ -26,7 +26,7 @@ const WORDS = {
     today: '今天 {t}', yesterday: '昨天 {t}',
   },
   'zh-Hant': {
-    keep: '要記下這個嗎？', keepKeys: '輕點：記下   點兩下：不記', asked: '你問的是：',
+    keep: '要記下這個嗎？', keepKeys: '輕點：記下   點兩下：不記', hereKeys: '輕點：記在這裡   滑動：問 {c}', asked: '你問的是：',
     forget: '要忘掉這個嗎？', forgetKeys: '輕點：忘掉   點兩下：不忘', said: '你說過，{t}', answer: 'AI 的回答，{t}', none: '沒有記過這件事。', task: '我不會主動提醒你。',
     busy: '請稍等……', kept: '記下了。', undo: '輕點：說話   下滑：撤回   點兩下：關閉', no: '沒有記下。', stays: '還留著。', keepAll: '輕點：記下全部 {n} 頁   點兩下：不記',
     forgotten: '忘掉了。',
@@ -100,6 +100,16 @@ export default {
         (e) => { was.step = 'failed'; was.why = failure(was.lang, e.message); }).then(() => { clearTimeout(slow); again(was); });
     }
 
+    /** Words offered as a note instead of being sent: a swipe sends them after all, to the service named. */
+    const swipeAsks = () => it.mode === 'keep' && Boolean(it.ask) && it.step === 'ask';
+    function toAi() {
+      if (now() - it.at < EARLY_MS) return;
+      const was = it, question = it.ask;
+      it.step = 'busy';
+      quietly('kept-no', { id: it.id });
+      send('kept-ask', { text: question }).then(() => { if (it === was && isOpen()) ask(question); }, (e) => { was.step = 'over'; was.why = failure(was.lang, e.message); again(was); });
+    }
+
     function move(by) {
       if (it.step !== 'ask' || !it.pages.length) return;
       const from = here().item, page = Math.max(0, Math.min(it.pages.length - 1, it.page + by));
@@ -111,7 +121,7 @@ export default {
       take(tool) {
         const items = tool.do === 'keep' ? [{ text: tool.text, question: tool.question }] : tool.items;
         it = {
-          mode: tool.do, id: tool.id, task: Boolean(tool.task), hidden: false, lang: tool.lang ?? 'en', ask: tool.ask ?? '', step: 'ask', page: 0, at: now(), why: '',
+          mode: tool.do, id: tool.id, task: Boolean(tool.task), hidden: false, lang: tool.lang ?? 'en', ask: tool.ask ?? '', company: tool.company ?? '', step: 'ask', page: 0, at: now(), why: '',
           pages: items.flatMap((item) => pagesOf(item.text, item.question ? 5 : 6).map((lines) => ({ item, lines }))),
         };
         return open();
@@ -139,7 +149,7 @@ export default {
         const words = lines.length + question.length < 6 ? ['', ...question, ...lines, ''] : [...question, ...lines, ''];
         const keys = (usual) => (it.step === 'ask' ? usual : t.busy);      // the words stay while the computer does it
         if (it.mode === 'show') return [(item.question ? t.answer : t.said).replace('{t}', dayOf(item.at, now(), it.lang)) + count, ...words, keys(touches(it.lang, it.ask ? 'askAi' : 'talk', many ? 'move' : 'close'))];
-        return [`${it.mode === 'keep' ? t.keep : t.forget}${count}${after ? `  ${t.more}` : ''}`, ...words, keys(it.mode === 'keep' ? (many ? t.keepAll.replace('{n}', it.pages.length) : t.keepKeys) : t.forgetKeys)];
+        return [`${it.mode === 'keep' ? t.keep : t.forget}${count}${after ? `  ${t.more}` : ''}`, ...words, keys(it.mode === 'keep' ? (it.company ? t.hereKeys.replace('{c}', it.company) : many ? t.keepAll.replace('{n}', it.pages.length) : t.keepKeys) : t.forgetKeys)];
       },
       tap() {
         if (it.step === 'busy' || it.step === 'undo') return undefined;
@@ -154,8 +164,8 @@ export default {
         return undefined;
       },
       untap,
-      up: () => move(-1),
-      down() { if (it.mode === 'keep' && it.step === 'done') undo(); else move(1); },
+      up() { if (swipeAsks() && it.page === 0) return toAi(); return move(-1); },
+      down() { if (it.mode === 'keep' && it.step === 'done') undo(); else if (swipeAsks() && it.page === it.pages.length - 1) toAi(); else move(1); },
       /** A double tap is a no, and the display says what became of it. */
       close() {
         if (it.mode === 'keep' && (it.step === 'busy' || (it.step === 'failed' && it.redo === yes))) { undo(); return STAY; }

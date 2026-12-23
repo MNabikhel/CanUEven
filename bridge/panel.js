@@ -51,6 +51,9 @@ function emptyFields(say) {
   }
   cleanSince = Date.now();
 }
+// what a browser fills in by itself after a reload goes too
+emptyFields(false);
+window.addEventListener('pageshow', () => setTimeout(() => emptyFields(false), 0));
 
 // ---- the menu -----------------------------------------------------------------------
 const screens = ['home', 'try', 'apps', 'things', 'connectors', 'settings'];
@@ -404,7 +407,7 @@ async function refreshHealth() {
         health = await call('health', { signal: patience });
       } else health = soon?.llm ? soon : await call('health', { signal: patience });
     } else health = await call('health', { signal: patience });
-    if (!health.workIq?.on && health.workIqAt > cleanSince) emptyFields(true);
+    if (health.workIqAt && !health.workIq?.on && health.workIqAt > cleanSince) emptyFields(true);
   } catch {
     // busy, not frozen (a long load of the speech model): what needs no waiting is still answered, and the screen stays
     if (patience.aborted && await call('update', { signal: AbortSignal.timeout(5000) }).then(() => true, () => false)) return;
@@ -1472,7 +1475,3 @@ const allWell = () => Boolean(health?.ok) && health.llm.loaded !== false;
 every(3000, refreshPc, () => (allWell() ? Infinity : 30000));                  // has the phone connected? did the network change?
 every(6000, refreshHealth, () => (allWell() ? Infinity : 30000));              // e.g. LM Studio was started after this screen opened; also asks LM Studio how it is doing
 every(2500, async () => { if (!$('apps').hidden || watching) await refreshApps(); if (!$('apps').hidden || ownApps?.busy()) await ownApps?.refresh(); }, () => Infinity);   // builds finish in the background
-
-// what a browser fills in by itself after a reload goes too
-emptyFields(false);
-window.addEventListener('pageshow', () => setTimeout(() => emptyFields(false), 0));

@@ -104,7 +104,7 @@ import papers from './papers.mjs';
 import sure from './sure.mjs';
 import interpreter from './interpreter.mjs';
 import connect, { connectedTodos, waitingQuestion } from './connect.mjs';
-import kept from './kept.mjs';
+import kept, { keptWords } from './kept.mjs';
 import hears from './hears.mjs';
 import reminders from './reminders.mjs';
 import { lostReminder } from './timers.mjs';
@@ -155,6 +155,7 @@ export const FEATURES = [
   kept,                                    // after the others: a question about something kept is one only when nothing else wants it
   hears,                                   // after kept: only what none of the others wants goes to an app that listens for it
   talk,                                    // what no feature knows word for word, said the way people talk
+  keptWords,                               // last: with a cloud service, what asks to be kept is not sent
   lostReminder,                            // after kept, which has "remind me that ..."; before the AI, which would say that it is done
   aboutStep,                               // after all of them: whatever else is asked while a step is on the display
   aboutShape,
