@@ -596,6 +596,8 @@ async function look(g) {
   if (first) { chosen = null; if (failed) note = failed; }
   draw(g); homeLine(g);
 }
+// these words are never a task, also when there is nothing to take back
+const TAKE_BACK = /^(?:(?:ok|okay|no|wait|sorry|please|actually),? )*(?:take (?:it|that|this) back|take back (?:it|that|this)|scrap (?:it|that|this)|undo(?: (?:that|it|this))?|(?:撤销|撤銷|撤回|撤消)(?:刚才的|剛才的|一下)?)(?: please)?[吧啦了]?[.!。！]?$/i;
 let spokeBack = null;                                                          // what was last said can be taken back by saying so, after swipes too
 async function talk(g, undo = null) {
   let said = '';
@@ -603,9 +605,10 @@ async function talk(g, undo = null) {
   try { said = String(await g.listen(w.hint) ?? '').trim(); } finally { busy = false; }
   now = g.now().getTime();
   const taken = undo ?? spokeBack;
-  if (taken && /^(?:(?:please )?(?:take (?:it|that) back|undo(?: that| it)?)|撤销|撤回|撤銷)[.!。！]?$/i.test(said)) { spokeBack = null; return change(g, taken); }
-  const over = said ? finishedName(said) : null;
-  const items = said ? takeApart(g, said) : [];
+  const takes = TAKE_BACK.test(said);
+  if (takes && taken) { spokeBack = null; return change(g, taken); }
+  const over = said && !takes ? finishedName(said) : null;
+  const items = said && !takes ? takeApart(g, said) : [];
   const gone = items.filter((x) => x.at !== undefined && !x.later && (x.at < minuteNow() || dayOf(x.at) !== dayOf(now)));
   const kept = items.filter((x) => !x.other && !x.later && !gone.includes(x));
   if (over !== null && !kept.length) {

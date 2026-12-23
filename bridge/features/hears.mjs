@@ -39,12 +39,13 @@ async function ask(waits, it, ctx) {
 }
 
 /** For "take that back" (takeback.mjs), said after a sentence an app was given: what "Up: undo" does.
+ *  onlyWaiting: drop what waits for a tap and undo nothing.
  *  { nothing: true } when nothing was changed, and then nothing waits for a tap any more; { ok: false } when it can't
  *  be done; else { ok: true, app, view }. */
-export async function takeHeard(ctx) {
+export async function takeHeard(ctx, onlyWaiting = false) {
   const order = latest;
   for (const [t, h] of [...held]) if (h.again && order && h.order === order) drop(t);
-  if (!order?.ticket) return { nothing: true };
+  if (onlyWaiting || !order?.ticket) return { nothing: true };
   const h = held.get(order.ticket), r = h && await h.it.undo(lasting(ctx, ctx.lang));
   return r?.ok ? { ok: true, app: h.it.app, view: r.view } : { ok: false };
 }

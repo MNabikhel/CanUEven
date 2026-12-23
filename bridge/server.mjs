@@ -540,6 +540,11 @@ function fromTools(header) {
   return { tools: true, about, has, timers, hour12 };
 }
 /** The answer of a feature's own address ("do/name"), for the phone or for this computer's screens. */
+/** Is a typed wish free to go to a cloud service that builds? Only with the page's own word for it: stays: false, from a
+ *  page whose fields have all been empty (since) after Work IQ was last on. No mark, as from an old window, stays here. */
+const freeWords = (body) => body?.stays === false && Number(body.since) > workIqLeftAt;
+const stays = (body) => Boolean(cfg.builder?.provider.cloud) && !freeWords(body);
+
 async function featureAnswer(where, req, res, name, query) {
   const fn = featureRoute(where, req.method, name);
   if (!fn) return notFound(res);
@@ -550,6 +555,7 @@ async function featureAnswer(where, req, res, name, query) {
     try { body = /json/.test(req.headers['content-type'] || '') ? JSON.parse(raw.toString() || '{}') : raw; }    // an object, or the bytes as they came
     catch { throw Object.assign(new Error('That was not valid JSON.'), { status: 400 }); }              // its own message would put what was sent in the log
   }
+  if (where === 'pc' && /^own-apps-(build|change)$/.test(name) && stays(body)) body = { ...body, stays: true };
   const gone = new AbortController();                                    // the phone left: stop the model
   res.on('close', () => { if (!res.writableEnded) gone.abort(); });
   // what went wrong can repeat what was said: it goes back to the asker, never into the log, LOG_TEXT=1 or not
@@ -561,6 +567,8 @@ async function featureAnswer(where, req, res, name, query) {
 // a locked frame on this computer's screen (see apps.mjs). Builds run one at a time, in
 // the background: a description comes in, and the app turns up in the list when it is done.
 const appStore = makeStore(paths.apps);
+const stayed = new Set();                  // marks of words for pages that failed under Work IQ: sent again, they stay. No words are held
+const mark = (words) => crypto.createHash('sha256').update(words).digest('base64');
 const jobs = new Map();                    // id -> { id, request, state: 'building' | 'failed', error, written, thinking, waiting, began, startedAt, change }
 let buildQueue = Promise.resolve();
 // The reply hit the length a build may have, so the app in it is unfinished. Room in LM Studio
@@ -700,7 +708,7 @@ function startBuild(request, id = '', { stays = false, tapped = false, then = cf
   if ([...jobs.values()].filter((j) => j.state === 'building').length >= 3) {
     throw Object.assign(new Error('Three apps are being built already. Wait for one to finish.'), { status: 429 });
   }
-  const job = { id: id || newAppId(), request: want, state: 'building', error: '', written: 0, thinking: 0, waiting: true, startedAt: Date.now(), change: Boolean(id), here: null, tapped, stays: stays === true || Boolean(before && pageStays(before)) };
+  const job = { id: id || newAppId(), request: want, state: 'building', error: '', written: 0, thinking: 0, waiting: true, startedAt: Date.now(), change: Boolean(id), here: null, tapped, stays: stays === true || stayed.has(mark(want)) || Boolean(before && pageStays(before)) };
   whoBuilds(job, cfg.builder);                                            // refuses when it has to stay here and there is no model here
   jobs.set(job.id, job);
   buildInTurn(async () => {
@@ -753,6 +761,7 @@ function startBuild(request, id = '', { stays = false, tapped = false, then = cf
       log(`app ${before ? 'changed' : 'built'} by ${model}: ${html.length} chars, ${Date.now() - t0} ms`, job.stays ? '' : `| "${want}"`);
     } catch (e) {
       job.state = 'failed';
+      if (job.stays) stayed.add(mark(want));
       job.error = SAVE_FAILED.has(e.code) ? plainSaveError(e, paths.apps)               // the app could not be saved
         : /context|token/i.test(e.message) && !provider.cloud
           ? `${e.message} Giving the model a longer context length in LM Studio may help.` : e.message;
@@ -1851,13 +1860,19 @@ async function pcOnly(req, res, route, query, version) {
   if (!fromOwnScreen(req)) return send(res, 403, 'text/plain', 'not from this app');
   if (app) {
     const [, id, what] = app;
-    if (!id) { const asked = await readJson(req); return json(res, 200, { ok: true, id: startBuild(asked.request, '', { stays: asked.stays === true, tapped: true }).id }); }
-    if (what === 'change') return json(res, 200, { ok: true, id: startBuild((await readJson(req)).request, id, { tapped: true }).id });
+    if (!id) { const asked = await readJson(req); return json(res, 200, { ok: true, id: startBuild(asked.request, '', { stays: asked.stays === true || stays(asked), tapped: true }).id }); }
+    let asked;
+    if (what === 'change') return json(res, 200, { ok: true, id: startBuild((asked = await readJson(req)).request, id, { stays: asked.stays === true || stays(asked), tapped: true }).id });
     if (what === 'open') {
       if (jobs.get(id)?.state === 'failed') jobs.delete(id);              // a change that failed has been seen
       return json(res, 200, { ok: true, url: `/t/${ticketFor(id)}/` });
     }
-    if (what === 'undo') { undoPage(id); return json(res, 200, { ok: true }); }
+    if (what === 'undo') {
+      // seen: when the app that the window shows was last changed. An old window takes nothing back that it has not shown
+      const { seen } = await readJson(req).catch(() => ({})), now = appStore.list().find((a) => a.id === id)?.updated;
+      if (seen !== undefined && now && seen !== now) throw Object.assign(new Error('This app was changed somewhere else since you opened it. Open it again, look, and undo then if you still want to.'), { status: 409 });
+      undoPage(id); return json(res, 200, { ok: true });
+    }
     if (jobs.get(id)?.state === 'building') throw Object.assign(new Error('It is still being built. Delete it when that is done.'), { status: 409 });
     jobs.delete(id);
     appStore.remove(id);

@@ -39,6 +39,17 @@ const FIRST_FEW = 3;                       // own apps that are ready with "To c
 const offers = new Map();                  // ticket -> { wish, lang, until }: nothing is built before the tap
 let passOn = '';                           // a sentence the wearer sends on to the AI: it is not offered a second time
 const words = (ctx) => WORDS[ctx.lang] ?? WORDS.en;
+/** The builder as it is chosen now, and the company a build would be sent to with it: '' while it is built here. */
+const chosenIn = (ctx) => ctx.cameBuilder ?? ctx.cfg?.builder;
+const companyOf = (ctx) => (chosenIn(ctx)?.provider.cloud && !ctx.cfg?.builder?.workIq ? SERVICES[chosenIn(ctx).service]?.company ?? 'a cloud service' : '');
+/** "Build this as an app?" with the company's name, if the words would leave: nothing is sent before the tap. */
+function offered(ctx, wish, id, stays, ask) {
+  for (const [t, o] of offers) if (o.until < Date.now()) offers.delete(t);
+  const ticket = crypto.randomBytes(9).toString('base64url'), to = companyOf(ctx), asks = to ? words(ctx).offerTo(to) : words(ctx).offer;
+  offers.set(ticket, { wish, id, to, lang: ctx.lang, stays, ask, until: Date.now() + WAITS_MS });
+  setTimeout(() => offers.delete(ticket), WAITS_MS).unref?.();             // the wish does not stay when nobody taps
+  return { reply: `${asks}\n${wish}`, tool: { kind: 'builder', do: 'offer', ticket, wish, to, ask, lang: ctx.lang } };
+}
 // what stands on the app's first picture: what it should do, without "make me an app that", which would push the end off
 const ASKING = /^(?:please )?(?:(?:make|build|create)(?: me)? )?(?:an? )?(?:(?:small |little |simple )?app(?: that| which| to)? )?|^(?:请|帮我|给我)?做一?个(?:小)?/i;
 const heard = (said) => (String(said).replace(ASKING, '').trim() || String(said)).slice(0, 120);
@@ -119,15 +130,7 @@ export default {
       if (asked.do === 'idle') return { reply: w.nothing };
       if (asked.do === 'which') { const all = glassApps(ctx).store.list(), app = all.find((a) => !a.broken && !a.included) ?? all.find((a) => !a.broken); return { reply: w.which((ctx.zh && app?.zh?.name) || app?.name || 'Next Up') }; }
       if (asked.do === 'delete') return await glassapps.run({ do: 'delete', app: glassApps(ctx).store.get(asked.id) }, ctx);
-      // the company a build would be sent to, or '' while it is built here. With one, a sentence alone starts nothing: it is offered
-      const chosen = ctx.cameBuilder ?? ctx.cfg?.builder, to = chosen?.provider.cloud && !ctx.cfg?.builder?.workIq ? SERVICES[chosen.service]?.company ?? 'a cloud service' : '';
-      const offer = (wish, id = '') => {
-        for (const [t, o] of offers) if (o.until < Date.now()) offers.delete(t);
-        const ticket = crypto.randomBytes(9).toString('base64url'), asks = to ? w.offerTo(to) : w.offer;
-        offers.set(ticket, { wish, id, lang: ctx.lang, stays: ctx.cfg?.builder?.workIq === true, until: Date.now() + WAITS_MS });
-        setTimeout(() => offers.delete(ticket), WAITS_MS).unref?.();         // the wish does not stay when nobody taps
-        return { reply: `${asks}\n${wish}`, tool: { kind: 'builder', do: 'offer', ticket, wish, to, ask: ctx.text, lang: ctx.lang } };
-      };
+      const to = companyOf(ctx), offer = (wish, id = '') => offered(ctx, wish, id, ctx.cfg?.builder?.workIq === true, ctx.text);
       if (asked.do === 'offer') return offer(asked.wish);
       if (asked.do === 'answer') {
         const wish = maker.job(asked.id)?.open ? wishFor(asked.text) : null;  // "an app that counts laps", as the answer to "what should it do?"
@@ -215,10 +218,13 @@ export default {
       const ticket = String(body?.ticket ?? ''), o = offers.get(ticket);
       offers.delete(ticket);
       if (!o || o.until < Date.now()) return { late: true };
+      // another service was chosen since: the tap was for the name that stood there, so the new one is asked about first
+      const to = o.stays ? '' : companyOf(ctx);
+      if (to && to !== o.to) return { again: offered({ ...ctx, lang: o.lang }, o.wish, o.id, o.stays, o.ask).tool };
       const how = { id: o.id, lang: o.lang, stays: o.stays };      // said while Work IQ was on: it stays, also if that is off by now
       const made = await ctx.maker.atOnce(o.wish, how);
       if (made) return { id: made.id, name: made.name, made: true };
-      try { return { id: ctx.maker.begin(o.wish, { ...how, from: 'glasses', tapped: true }).id }; } catch (e) { if (e.status) return { why: e.message }; throw e; }
+      try { return { id: ctx.maker.begin(o.wish, { ...how, from: 'glasses', tapped: true, then: chosenIn(ctx) }).id }; } catch (e) { if (e.status) return { why: e.message }; throw e; }
     },
     /** Two taps on the building screen: the same as "stop", for somebody who does not speak. */
     'POST builder-stop': (ctx, { body }) => {
