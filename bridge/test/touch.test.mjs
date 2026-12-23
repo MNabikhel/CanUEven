@@ -9,6 +9,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import touch, { touchRequest, helpItems, helpGroups, heldLines, heldPages, report, furthest } from '../features/touch.mjs';
 import { FEATURES, featureFor } from '../features/index.mjs';
+import { sent } from '../providers.mjs';
 import { connectorsFor } from '../connectors/index.mjs';
 import { sayingsFor } from '../glasses/sayings.js';
 import { appRequest } from '../apps.mjs';
@@ -203,7 +204,11 @@ test('"forget everything" forgets at once, says what went and what stays; a new 
   assert.equal(ctx.forgot, 1); assert.match(r.reply, /last 2 questions and the answers are gone[^]*Still on the computer: what 14 apps have kept, 3 notes, 1 app\. Delete them there: Apps and My things\.\nStill on the computer:\nA file is damaged\./);
   assert.doesNotMatch(r.reply, /you asked for it/, 'nobody asked an app to keep something');
   assert.equal(r.tool.do, 'forget');
-  assert.match((await touch.run({ do: 'forget' }, context('x', CLOUD), [])).reply, /already sent to OpenAI can't/);
+  // said only when something did go to the company, and never beside "there were no questions"
+  const asked = { ...CLOUD, talk }, told = async (c) => (await touch.run({ do: 'forget' }, context('x', c), [])).reply, was = sent.toCompany;
+  sent.toCompany = false; assert.doesNotMatch(await told(asked), /already sent/);
+  sent.toCompany = true; assert.match(await told(asked), /already sent to OpenAI can't/); assert.doesNotMatch(await told(CLOUD), /already sent/);
+  sent.toCompany = was;
   assert.match((await touch.run({ do: 'forget' }, context('x', { logText: true, talk: [{ role: 'user', content: 'a' }] }), [])).reply, /window on the computer still shows/);
   const only = context('new conversation', { talk }), n = await touch.run({ do: 'new' }, only);
   assert.equal(only.forgot, 1); assert.equal(n.tool.do, 'new'); assert.doesNotMatch(n.reply, /log files/);
