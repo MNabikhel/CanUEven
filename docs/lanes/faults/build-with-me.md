@@ -46,3 +46,8 @@ no longer closes; "can you make me something to keep score for cards" gets a car
 
 27 evenings: nothing worse (clock numbers, the order of two timers, the known en5 step). 取消刷牙的提醒 stops at once
 again. The switch to ChatGPT, with and without deleting: nothing earlier is sent, and deleting removes it.
+
+## Candidate 13 (0b95925c, release), 22:49
+
+Evenings beside 53bbf6cb, a refusals evening in English and Chinese, and the switch to ChatGPT with "delete all": no
+crash, leak, lost data or wrong deed. "I didn't buy the eggs" / 鸡蛋没买 leaves the list as it is.
