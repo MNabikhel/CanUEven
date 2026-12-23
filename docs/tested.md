@@ -50,10 +50,9 @@ computer voice is not understood at all, so most Mandarin screens were tried by 
 ## The automated checks
 
 `npm test` in `bridge` runs them. The last full count written down is from Linux, on the joined version of the
-afternoon of 23 December 2026, with both the oldest and the usual Node.js: 4,307 passed, 0 failed, 5 left out.
-A few small repairs joined after that are not in this count. On that version 12,404 made-up cases were also run
-side by side with the version of the night before, and 20 made-up evenings were played on both, always with
-stand-ins and without glasses. What is still wrong is in [the list of known faults](lanes/faults/open-tonight.md).
+evening of 23 December 2026: 4,493 passed, 0 failed, 5 left out. On the versions of that afternoon about 13,900
+made-up cases were also run side by side with the version before, and 27 made-up evenings were played on both,
+always with stand-ins and without glasses. What is still wrong is in [the list of known faults](lanes/faults/open-tonight.md).
 The stand-ins are for LM Studio, the cloud services, GitHub, Work IQ, the Even app, the connected services
 and the window program. For most faults that were found, a check was shown to fail before the fix and to
 pass after it. GitHub is set up to run the checks on its own Linux, Windows and Mac machines for every proposed change, and

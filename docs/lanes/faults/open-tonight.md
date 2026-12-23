@@ -51,8 +51,13 @@ Checked on commit 033da78f by running the sentences through the real server and 
 - Not understood as a change: "say it more simply", 说简单一点, 恢复, 能加一行提醒吗, "get rid of it"; on the next day an opened app is not yet the subject.
 - With an answer shown over the app, "close the app" says "Kept. ..." instead of "... is closed" (it does close).
 - The picture shown while an app is being changed can show 0 for something it could only partly read; the saved count is not touched.
-- Switching an app off while it is being built: that build still finishes.
 - The checks in together-bytes.test.mjs can fail on a very busy computer and pass alone.
+
+## Timers and lists
+- "Stop it." closes the open app, also when it was said to somebody in the room.
+- "cancel the potato timer" said twice can stop "potato salad" the second time (alone, it is taken at once).
+- After "add reading to my to-dos and take email off", "undo" can say that it cannot be taken back, when a minute of the clock passed in between.
+- After "delete" on the screen before ChatGPT or Claude, timers and lists stay on the glasses for up to 30 seconds.
 
 ## Privacy and smaller things
 - A private-looking app wish is only spotted by a word list: "I have diabetes", answering the builder's question, goes to the chosen company.
