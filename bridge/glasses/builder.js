@@ -15,7 +15,7 @@ const WORDS = {
     offer: 'Build this as an app?', offerTo: 'Send to {c} and build?', offerKeys: 'Tap: build it   Double tap: just answer', moreKeys: 'Tap: the rest   Double tap: just answer', more: '… ({n} more words)', starting: 'One moment...', late: 'That was too long ago. Say it once more.', change: 'To change it, just say how',
     forName: 'For your app {n}?', forNameTo: 'Send to {c} for {n}?', yesKeys: 'Tap: yes   Double tap: just answer',
     covers: 'What you say about this app goes there too, until you close it.', coverKeys: 'Tap or say yes   Double tap: just answer',
-    idea: 'Idea: {t}', ideaKeys: 'Tap: open   Down: try the idea', tryKeys: 'Down: try it   Double tap: close', closeKeys: 'Double tap: close', restKeys: 'Down: the rest   Double tap: close', unchanged: 'Nothing was changed.',
+    idea: 'Idea: {t}', ideaKeys: 'Tap: open   Down: try the idea', tryKeys: 'Down: try it   Double tap: close', closeKeys: 'Double tap: close', restKeys: 'Down: the rest   Double tap: close', sendName: 'Send to {c}?', forShort: 'For your app?', unchanged: 'Nothing was changed.',
   },
   zh: {
     making: '正在制作应用', changing: '正在修改应用', waiting: '在排队', writing: '模型正在写', trying: '正在试运行', fixing: '正在改正', buildKeys: '轻点：停止   点两下：隐藏', stopBuild: '停止制作这个应用吗？', stopChange: '停止修改这个应用吗？', stopKeys: '轻点：是   滑动：继续', stopped: '已停止，没有制作应用。', finished: '已经做好了。', takeBack: '要改回去，说“撤销”。', takeAway: '不要的话，说“删除这个应用”。', kept: '已停止，应用没有改动。', sent: '你的要求会发送给 {c}',
@@ -25,7 +25,7 @@ const WORDS = {
     offer: '要做成应用吗？', offerTo: '发给 {c} 制作？', offerKeys: '轻点：开始制作   点两下：直接回答', moreKeys: '轻点：看下面   点两下：直接回答', more: '……（还有 {n} 个字）', starting: '请稍等……', late: '时间太久了，请再说一次。', change: '想改的话，直接说',
     forName: '用在“{n}”上？', forNameTo: '发给 {c} 改“{n}”？', yesKeys: '轻点：是   点两下：直接回答',
     covers: '之后关于这个应用的话也会发过去，直到你关闭应用。', coverKeys: '轻点或说“好的”   点两下：直接回答',
-    idea: '建议：{t}', ideaKeys: '轻点：打开   下滑：试试建议', tryKeys: '下滑：试试   点两下：关闭', closeKeys: '点两下：关闭', restKeys: '下滑：看下面   点两下：关闭', unchanged: '什么都没有改。',
+    idea: '建议：{t}', ideaKeys: '轻点：打开   下滑：试试建议', tryKeys: '下滑：试试   点两下：关闭', closeKeys: '点两下：关闭', restKeys: '下滑：看下面   点两下：关闭', sendName: '发给 {c}？', forShort: '用在这个应用上？', unchanged: '什么都没有改。',
   },
   'zh-Hant': {
     making: '正在製作應用', changing: '正在修改應用', waiting: '在排隊', writing: '模型正在寫', trying: '正在試運行', fixing: '正在改正', buildKeys: '輕點：停止   點兩下：隱藏', stopBuild: '停止製作這個應用嗎？', stopChange: '停止修改這個應用嗎？', stopKeys: '輕點：是   滑動：繼續', stopped: '已停止，沒有製作應用。', finished: '已經做好了。', takeBack: '要改回去，說「撤銷」。', takeAway: '不要的話，說「刪除這個應用」。', kept: '已停止，應用沒有改動。', sent: '你的要求會發送給 {c}',
@@ -35,7 +35,7 @@ const WORDS = {
     offer: '要做成應用嗎？', offerTo: '發給 {c} 製作？', offerKeys: '輕點：開始製作   點兩下：直接回答', moreKeys: '輕點：看下面   點兩下：直接回答', more: '……（還有 {n} 個字）', starting: '請稍等……', late: '時間太久了，請再說一次。', change: '想改的話，直接說',
     forName: '用在「{n}」上？', forNameTo: '發給 {c} 改「{n}」？', yesKeys: '輕點：是   點兩下：直接回答',
     covers: '之後關於這個應用的話也會發過去，直到你關閉應用。', coverKeys: '輕點或說「好的」   點兩下：直接回答',
-    idea: '建議：{t}', ideaKeys: '輕點：打開   下滑：試試建議', tryKeys: '下滑：試試   點兩下：關閉', closeKeys: '點兩下：關閉', restKeys: '下滑：看下面   點兩下：關閉', unchanged: '什麼都沒有改。',
+    idea: '建議：{t}', ideaKeys: '輕點：打開   下滑：試試建議', tryKeys: '下滑：試試   點兩下：關閉', closeKeys: '點兩下：關閉', restKeys: '下滑：看下面   點兩下：關閉', sendName: '發給 {c}？', forShort: '用在這個應用上？', unchanged: '什麼都沒有改。',
   },
 };
 
@@ -144,15 +144,24 @@ function sayPage(s) {
   return { rows: rows.slice(from, from + size), page, more: rows.length > from + size };
 }
 /** The card's question, with the app's name when it is about one that is there. */
-const titleOf = (s, t) => (s.to ? (s.name ? t.forNameTo : t.offerTo).replace('{c}', () => s.to) : s.name ? t.forName : t.offer).replace('{n}', () => cut(s.name ?? '', 20));
+const titleOf = (s, t, most = 20) => (s.to ? (s.name ? t.forNameTo : t.offerTo).replace('{c}', () => s.to) : s.name ? t.forName : t.offer).replace('{n}', () => cut(s.name ?? '', most));
 const keysOf = (s, t) => (s.covers ? t.coverKeys : s.name ? t.yesKeys : t.offerKeys);
 /** "Idea: add a goal", or '': a change that was said meanwhile goes first. */
 const ideaLine = (s, t) => (s.idea && !s.then ? t.idea.replace('{t}', () => s.idea) : '');
+/** For the drawn card: the company and the question stay whole and large; a long name goes under them. */
+function drawnTitle(s, t) {
+  const whole = titleOf({ ...s, name: s.name }, t, 99);
+  if (!s.name || lengthOf(whole, TITLE, true) <= TITLE_ROOM) return { title: whole };
+  return { title: (s.to ? t.sendName : t.forShort).replace('{c}', () => s.to), name: s.name };
+}
 /** "Build this as an app?" in large letters, and the wish under it. */
-export const offerPicture = ({ title, wish, covers = '', bottom }) => ({ bottom, shapes: [
+const TITLE = 38, TITLE_ROOM = 470;
+/** name: the app's, on a line of its own, when the question with it in would not be whole. */
+export const offerPicture = ({ title, name = '', wish, covers = '', bottom }) => ({ bottom, shapes: [
   { icon: 'plus', at: [50, 52], size: 48 },
-  { text: title, at: [92, 50], size: 38, bold: true, room: 470 },
-  { text: wish, at: [28, covers ? 122 : 144], size: 27, light: 11, room: 520, lines: covers ? 2 : 3 },
+  { text: title, at: [92, 50], size: Math.min(TITLE, Math.floor((TITLE * TITLE_ROOM) / lengthOf(title, TITLE, true))), bold: true, room: TITLE_ROOM },
+  ...(name ? [{ text: name, at: [28, 94], size: 21, light: 15, room: 520, lines: 2 }] : []),
+  { text: wish, at: [28, name ? (covers ? 152 : 172) : covers ? 122 : 144], size: 27, light: 11, room: 520, lines: covers ? 2 : name ? 2 : 3 },
   ...(covers ? [{ text: covers, at: [28, 204], size: 21, light: 8, room: 520, lines: 2 }] : []),
 ] });
 /** The app that is ready: its own first picture out of the trial run, as it will look. */
@@ -193,7 +202,7 @@ export default {
       if (got.id) { askedAt = 0; look(); }
       if (shown !== was) return;                                           // something else is on the display: it says when it is ready
       startedAt = now();
-      shown = got.id ? { id: got.id, lang: was.lang, state: 'building', step: 'writing', since: now(), request: was.wish } : { lang: was.lang, state: 'failed', late: got.late, why: got.late ? w().late : got.why };
+      shown = got.id ? { id: got.id, lang: was.lang, change: Boolean(was.name || got.change), state: 'building', step: 'writing', since: now(), request: was.wish } : { lang: was.lang, state: 'failed', late: got.late, why: got.late ? w().late : got.why };
       redraw();
     }
 
@@ -314,7 +323,7 @@ export default {
         const s = shown, t = w(), words = () => [this.screen()].flat().filter(Boolean).join('\n');
         if (s?.state === 'offer' && long(s)) return null;      // read as text, page by page
         if (s?.state === 'offer' && s.covers && rowsOf(s.wish).length > 1) return null;   // drawn, it would be cut
-        if (s?.state === 'offer') return { words: words(), ...offerPicture({ title: titleOf(s, t), wish: s.wish, covers: s.covers ? t.covers : '', bottom: s.step === 'busy' ? t.starting : keysOf(s, t) }) };
+        if (s?.state === 'offer') return { words: words(), ...offerPicture({ ...drawnTitle(s, t), wish: s.wish, covers: s.covers ? t.covers : '', bottom: s.step === 'busy' ? t.starting : keysOf(s, t) }) };
         if (asks()) return null;                              // a question is read: text
         if (s?.state === 'building') {
           if (held && now() - held.at < EVERY) return held.picture;        // one picture every two seconds at most, whatever has changed
