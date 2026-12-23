@@ -70,7 +70,7 @@ import { makeListening, finished, steady, soFar } from './listening.mjs';
 import { makeChat } from './chat/index.mjs';   // chat:
 import { makePages } from './pages.mjs';
 import { AGAIN, askAgain, rightLanguage, nothingNew, nothingText, onlyNew, spokenAgain, correction, straight, opening } from './answers.mjs';
-import { SORT, untag, untagPartial, untagMessage, isOrder, offers, meantLine } from './assistant/meant.mjs';
+import { SORT, untag, untagPartial, untagMessage, isOrder, claimsDeed, offers, meantLine } from './assistant/meant.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const paths = dataPaths(here);
@@ -341,7 +341,7 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
     const asked = note ? [...asBefore.slice(0, -1), { role: 'user', content: text + note }] : asBefore;
     await loadScripts();                                                  // the answer is written in the chosen characters, also while it streams
     const sorts = sort && !workIq;                                        // the model says "order" or "question" first (assistant/meant.mjs)
-    const progress = onProgress && ((p) => { const said = sort && isOrder(text, sorts ? untag(p.answer).said : '') ? '' : sorts ? untagPartial(p.answer) : p.answer; sofar = said && !opening(said) ? scriptNow(straight(said), chinese) : ''; onProgress({ ...p, answer: sofar }); });
+    const progress = onProgress && ((p) => { const said = sort && (isOrder(text, sorts ? untag(p.answer).said : '') || (!workIq && claimsDeed(text, untag(p.answer).text))) ? '' : sorts ? untagPartial(p.answer) : p.answer; sofar = said && !opening(said) ? scriptNow(straight(said), chinese) : ''; onProgress({ ...p, answer: sofar }); });
     // a look-up in Work IQ is left to the model's own way of working; a plain question skips the thinking unless it is wanted
     const { message: written, model, tools, canThinkLess, refused, left = 0 } = await provider.ask({ system: sorts ? system + SORT : system, history: asked, onProgress: progress, cancel: until.cancel, needs: 1, ...(workIq ? { workIq, lookUp: lookUpFor(workIq) } : { think }) });
     const { said: verdict, message } = sorts ? untagMessage(written) : { said: '', message: written };
@@ -357,7 +357,7 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
     // no answer came, only a note for the wearer (also when the service declined): keep neither it nor
     // the question, so the model does not see the note as its own words and copy it next time
     // an order nobody carried out: the model's words are not shown, and neither they nor the order are kept
-    const order = sort && !refused && isOrder(text, verdict);
+    const order = sort && !refused && (isOrder(text, verdict) || (!tools?.used?.length && claimsDeed(text, message?.content)));
     if (order || refused || noAnswer(message)) talk.splice(talk.indexOf(mine), 1);
     else { talk.push({ role: 'assistant', content: reply, turn, workIq: Boolean(tools?.used?.length) }); aside = false; }
     if (workIq) workIqError = '';

@@ -73,7 +73,7 @@ const DOUBT = /^(?:i am|i'm|i’m|i feel|i've been|my [a-z]+ (?:is|was))\b|\b(?:
 export function isOrder(text, said = '') {
   if (nothingDone(text)) return true;
   const own = cleaned(String(text ?? '').trim());
-  return said === 'order' && !(asks(own) || WRITING.test(own) || WORDS_ONLY.test(own) || EITHER.test(own) || DOUBT.test(own));
+  return said === 'order' && !(/[?？]\s*$/u.test(own) || asks(own) || WRITING.test(own) || WORDS_ONLY.test(own) || EITHER.test(own) || DOUBT.test(own));
 }
 
 /** The one or two things to offer for a sentence the model called an order: [{ say }]. may(id): not switched off. */
@@ -86,3 +86,23 @@ export function offers(text, may = () => true) {
 export const meantLine = (text, found = []) => (/\p{Script=Han}/u.test(text)
   ? `这件事我没有做。${found.length ? `你是不是想说：${found.map((f) => `“${f.say}”`).join('还是')}？` : ''}`
   : `I did not do that.${found.length ? ` Did you mean: ${found.map((f) => `“${f.say}”`).join(' or ')}?` : ''}`);
+
+// ---- the second net under the tag -----------------------------------------------------------
+// No feature did anything, so an answer that says something was done is untrue, with or without the model's tag.
+const DEED = '(?:cancell?ed|deleted|removed|erased|cleared|added|created|set|started|stopped|paused|resumed|reset|updated|changed|moved|sent|booked|ordered|scheduled|saved|marked|turned (?:on|off))';
+const THING = '(?:timers?|alarms?|reminders?|countdown|interval|list)';
+const OWN = new RegExp(`\\bI(?:'ve|’ve| have)?(?: (?:now|also|already|just|successfully))* ${DEED}\\b[^.!?]*\\b${THING}\\b|\\b(?:your|the|all(?: the| your)?) (?:[\\w-]+ )?${THING} (?:(?:has|have)(?: now| already| successfully)* been|(?:is|are) now) ${DEED}\\b|\\byour (?:[\\w-]+ )?${THING} (?:is|are) ${DEED}\\b|(?:我已经?|我已經|已经?|已經)[^。！？]{0,8}(?:取消|删|刪|清空|添加|加入|加到|设置|設置|设定|設定|启动|啟動|开始|開始|停止)[^。！？]{0,8}(?:计时|計時|定时|定時|闹钟|鬧鐘|提醒|清单|清單)|(?:计时器?|計時器?|定时器|闹钟|鬧鐘|提醒|清单|清單)[^。！？]{0,6}(?:已经?|已經)(?:成功)?(?:取消|删除|刪除|清空|设置|設置|设定|設定|启动|啟動|停止|添加)`, 'i');
+const ANY = new RegExp(`\\bI(?:'ve|’ve| have)?(?: (?:now|also|already|just|successfully|gone ahead and))* ${DEED}\\b|\\bI(?:'ll|’ll| will| am|'m|’m)(?: now)? (?:cancel|delete|remove|clear|add|set|start|stop|pause|send|book|order|schedule|cancell?ing|deleting|removing|clearing|adding|setting|starting|stopping)\\b|\\b(?:has|have) (?:now |already |just |successfully )*been ${DEED}\\b|^\\W*(?:(?:ok|okay|sure|yes|alright)[\\s,.!]+)?(?:done|all set|cancell?ing|${DEED})\\b|\\b(?:is|are) (?:now )?(?:all )?(?:done|set|cancell?ed)\\b|我(?:已经?|已經)?(?:帮你|幫你|帮您|幫您|为你|为您|替你)?(?:把.{1,20}?)?(?:取消|删|刪|清空|添加|加入|设置|設置|设定|設定|发送|發送|停止)|^[\\s好的，。,!！]*(?:完成了|搞定|(?:已经?|已經)(?:成功|为您|为你|帮你|帮您)?(?:取消|删|刪|清空|添加|加入|设置|設置|设定|設定|发送|發送|停止))`, 'i');
+const PROMISE = new RegExp(`\\bI(?:'ll|’ll| will| shall|'m going to|’m going to| am going to|'m|’m| am)(?: (?:now|also|then|be sure to|make sure to))* (?:remind(?:ing)? you|tell(?:ing)? you (?:at|when|in|once)\\b|let(?:ting)? you know (?:at|when|in|once)\\b|put(?:ting)? (?:that|it|this) (?:down|on)\\b|mak(?:e|ing) a note|not(?:e|ing) (?:that|it|this)|keep(?:ing)? (?:that|it|this|track)(?!\s+(?:short|brief|simple|quick|light|concise))|remember(?:ing)? (?:that|it|this)|add(?:ing)? |set(?:ting)? (?!out\\b)|start(?:ing)? (?!with\\b|by\\b)|cancel|schedul|sav(?:e|ing) |record|log(?:ging)? |wake|alert|notify)|\\bI(?:'ve|’ve| have)?(?: (?:now|also|already|just))* (?:made a note|noted|(?:put|written|jotted) (?:that|it|this) down|logged|recorded)\\b|^\\W*(?:(?:ok|okay|sure|yes|alright|got it|right)[\\s,.!]+)?(?:noted\\b|(?:starting|setting|adding|cancell?ing|noting)\\b[^.!?]*(?:\\bnow\\b|\\b${THING}\\b)|(?:timer|reminder|alarm) (?:set|started)\\b|will do\\b)|我(?:会|會|将|將)[^。！？]{0,12}?(?:提醒|叫你|叫您|告诉你|告訴你|记下|記下|记住|記住|设置|設置|添加)|^[\\s好的，。,!！]*(?:记下了|記下了|记住了|記住了|已记下|已記下|已记录|已記錄)`, 'i');
+const WANTS = /^(?:(?:(?:can|could|will|would) you |please )*(?:tell me (?:at|in|when|once)|note|remember|save|add|put|write|jot|take|set|start|run|change|make (?:it|that))\b|(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|twelve|fifteen|twenty|thirty|forty|fifty|sixty|ninety) (?:minutes?|seconds?|hours?)\b)|\b(?:at|by) (?:half |(?:a )?quarter (?:past |to )?)?(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\d{1,2})\b|\bintervals? please\b|[点點]|分[钟鐘]|记|記|提醒|清单|清單|计时|計時|闹钟|鬧鐘|取消/i;
+const DIDIT = new RegExp(`\\bI(?:'ve|’ve| have)?(?: (?:now|also|already|just|successfully|gone ahead and))* (?:${DEED}|written|put|jotted|noted) (?:it|that|this|them)\\b`, 'i');
+const AGREES = /^(?:\W*(?:ok(?:ay)?|sure(?: thing)?|yes|yep|alright|all right|got it|no problem|will do|of course|absolutely|certainly|right|(?:i )?can do(?: that| this)?|i can do that)\b)+\W*$|^[\s。，,!！]*(?:(?:好的?|行|可以|没问题|沒問題|嗯|收到)[\s。，,!！]*)+$/i;
+/** Whether the model's answer to this sentence claims a deed (or promises one). A question, or a sentence that asks
+ *  for words only, is never judged: its answer is shown whole. */
+export function claimsDeed(text, reply) {
+  const own = cleaned(String(text ?? '').trim());
+  if (/[?？]\s*$/u.test(own) || asks(own) || WRITING.test(own) || WORDS_ONLY.test(own) || EITHER.test(own) || DOUBT.test(own)) return false;
+  const whole = String(reply ?? '').trim();
+  if (AGREES.test(whole) && WANTS.test(own)) return true;
+  return whole.split(/(?<=[.!?](?=\s|$)|[。！？\n])/u).some((x) => { const t = x.trim(); return OWN.test(t) || DIDIT.test(t) || PROMISE.test(t) || ANY.test(t); });
+}
