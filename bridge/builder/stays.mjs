@@ -21,3 +21,12 @@ export function whoBuilds(job, b) {
   if (!job.here) throw Object.assign(new Error(NO_LOCAL), { status: 409, code: 'stays' });
   return { ...b, provider: job.here, service: 'lmstudio' };
 }
+
+export const NOT_TAPPED = 'Nothing was sent. A cloud service builds only after you press for it, so press Build on the screen Apps on the computer.';
+
+/** The one place where a request leaves for the model that builds. A cloud service gets it only for a job that was
+ *  started by a tap (job.tapped), never from a sentence alone, and never for one that has to stay here. */
+export function sendToBuild(provider, job, request) {
+  if (provider.cloud && (job.stays || job.tapped !== true)) throw Object.assign(new Error(job.stays ? NO_LOCAL : NOT_TAPPED), { status: 409, code: job.stays ? 'stays' : 'tap' });
+  return provider.ask(request);
+}

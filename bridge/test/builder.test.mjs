@@ -97,6 +97,8 @@ function workshop(replies, { connected = [], looksUp, cloud = true } = {}, now =
   let queue = Promise.resolve();
   const w = { builder: () => ({ provider, service: 'anthropic' }) };
   const maker = makeMaker({ store, runner, now, log, builder: () => w.builder(), connected: async () => connected, looksUp, inTurn: (fn) => (queue = queue.then(fn)) });
+  // these checks press for their builds; the one below on a sentence alone does not
+  const begin = maker.begin; maker.begin = (request, how = {}) => begin(request, { tapped: true, ...how }); w.unpressed = begin;
   const settled = (id) => until(() => { const n = maker.news(id); return n.state !== 'building' && n; });
   return Object.assign(w, { dir, store, maker, asked, dropped, faults, settled, runner, provider });
 }
@@ -190,6 +192,11 @@ test('a cloud service builds only after a key and a yes, and never while Work IQ
   assert.doesNotMatch(JSON.stringify(builderView(env, makeBuilder(env, local))), /made-up-key/);
   assert.equal(bestOf('openai', ['gpt-6.2-sol', 'other']), 'gpt-6.2-sol'); assert.equal(bestOf('openai', ['other']), '');
   assert.ok(costOf('anthropic', 'claude-opus-5-6', { in: 10000, out: 5000 }).includes('14')); assert.match(ADVICE.leaves, /description.*code.*made-up data.*connectors.*Never what is in your calendar/); assert.match(ADVICE.costs, /cents.*your own API account/);
+});
+
+test('nothing reaches a cloud service that builds, unless a press started it', async () => {
+  const w = workshop([reply()]), job = w.unpressed('count my water');
+  assert.equal((await w.settled(job.id)).state, 'failed'); assert.equal(w.asked.length, 0);
 });
 
 // ---- on the glasses ----
@@ -784,7 +791,10 @@ test('"forget everything" takes a wish that waits for an answer, and a build und
   const w = await twoModels(), WISH = 'my ZORBLAX pills'; w.cloud.says = () => 'QUESTION: Which medicine is it?';
   const run = await w.start({ PROVIDER: 'lmstudio', BUILD_PROVIDER: 'openai' }), jobs = async () => (await w.call('pc/own-apps')).jobs;
   try {
-    const { tool } = await w.call('ask-text', { text: `make me an app that reminds me of ${WISH}` });
+    const said = await w.call('ask-text', { text: `make me an app that reminds me of ${WISH}` });
+    assert.equal(said.tool.do, 'offer'); assert.equal(said.tool.to, 'OpenAI'); assert.match(said.reply, /OpenAI[\s\S]*ZORBLAX/);
+    assert.deepEqual([await jobs(), w.cloud.sent.join().includes('ZORBLAX')], [[], false], 'a sentence alone starts nothing and sends nothing');
+    const tool = await w.call('do/builder-start', { ticket: said.tool.ticket });
     await until(async () => (await jobs())[0]?.state === 'asking'); await w.call('do/builder-asked', { id: tool.id });
     assert.match((await w.call('ask-text', { text: 'What do you know about me?' })).reply, /what you asked for in an app \(1 waiting for your answer\)/);
     const gone = await w.call('ask-text', { text: 'Forget everything' }); assert.match(gone.reply, /What you asked for in an app that is not finished is gone/);
@@ -793,7 +803,8 @@ test('"forget everything" takes a wish that waits for an answer, and a build und
     await new Promise((r) => setTimeout(r, 300)); assert.equal(w.cloud.sent.length, 0, 'what is said next is no answer to it');
     // a new conversation keeps the wish, but what is said next is no answer to it either
     w.cloud.says = () => 'QUESTION: Which medicine is it?';
-    const again = await w.call('ask-text', { text: `make me an app that reminds me of ${WISH}` }); await until(async () => (await jobs())[0]?.state === 'asking');
+    const offered = await w.call('ask-text', { text: `make me an app that reminds me of ${WISH}` });
+    const again = { tool: await w.call('do/builder-start', { ticket: offered.tool.ticket }) }; await until(async () => (await jobs())[0]?.state === 'asking');
     await w.call('do/builder-asked', { id: again.tool.id }); await w.call('ask-text', { text: 'New conversation' }); w.cloud.sent.length = 0;
     await w.call('ask-text', { text: 'the blue ones' }); await new Promise((r) => setTimeout(r, 300)); assert.equal(w.cloud.sent.length, 0); assert.equal((await jobs()).length, 1);
   } finally { await run.stop().catch(() => {}); w.end(); }
@@ -853,8 +864,8 @@ test('room is made in the model that does the work, not in the one of the settin
   const maker = makeMaker({ store: w.store, runner: w.runner, builder: () => w.builder(), inTurn: (fn) => fn(), before: async (p) => { room.push(p); } });
   const ready = (id) => until(() => maker.news(id).state !== 'building');
   w.builder = () => ({ provider: w.provider, service: 'anthropic', local });
-  const { id } = maker.begin('count my water'); await ready(id);
+  const { id } = maker.begin('count my water', { tapped: true }); await ready(id);
   w.builder = () => ({ provider: local, service: 'lmstudio', workIq: true, local }); maker.begin('bigger', { id }); await ready(id);
-  w.builder = () => ({ provider: w.provider, service: 'anthropic', local }); maker.begin('smaller', { id }); await ready(id);
+  w.builder = () => ({ provider: w.provider, service: 'anthropic', local }); maker.begin('smaller', { id, tapped: true }); await ready(id);
   assert.deepEqual(room.map((p) => p === local), [false, true, true]); assert.equal(w.asked.length, 1);
 });
