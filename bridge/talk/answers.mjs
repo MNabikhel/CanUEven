@@ -112,7 +112,7 @@ const ONLY_ASKED = /^(?:i (?:was|am|'m) (?:just )?(?:going|about) to (?:ask|say)
 const HERE = /\bthat was (?:just |only )?(?:me|my \w+)$|\bi (?:just |only )?(?:touched|pressed|tapped|bumped|hit) (?:it|that|something|my \w+|the \w+)\b|\b(?:i was|i'm|i am) (?:just )?(?:talking|speaking|chatting) (?:to|with) (?!you\b)/;                 // "sorry, I was talking with my friend"
 // "close the app", "go back": the display goes to the first screen. Nothing is stopped or deleted, so no tap is asked
 const AWAY = /^(?:(?:close|shut|exit|quit|leave|hide|dismiss|get out of)(?: down)? (?:the|this|that|my) (app|list|quiz|screen|display)|go back)$/;
-const ZH_AWAY = /^(?:(?:关闭|关掉|关了|退出|收起)(?:这个)?(应用|清单|列表|测验|问答|屏幕)|把(?:这个)?(应用|清单|列表|测验|问答)(?:关掉|关闭|关了|收起来)|返回)$/u;
+const ZH_AWAY = /^(?:(?:停止|结束|关闭|关掉|关了|退出|收起)(?:这个)?(应用|清单|列表|小测验|测验|问答|屏幕)|把(?:这个)?(应用|清单|列表|测验|问答)(?:关掉|关闭|关了|收起来)|返回)$/u;
 function away(said, now) {
   const got = said.s.match(said.zh ? ZH_AWAY : AWAY), kind = now?.about?.kind, what = got?.[1] ?? got?.[2];
   // an open app and the steps have their own words for this; with nothing there it is for the model

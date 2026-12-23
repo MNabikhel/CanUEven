@@ -8,7 +8,7 @@ import { findLine } from '../glasses/list.js';
 
 export const TYPE = '(?:shopping|grocery|groceries|packing|check|to-?\\s?do|task)';
 export const ZH = /[\u3400-\u9fff]/u;
-export const ZH_LIST = '(?:(?:购物|采购|买菜|行李|打包|待办|任务|检查|准备)?(?:清单|单子|列表|(?<=[个份张])单(?![子位元词身人独]))|(?:(?:shopping|packing|check|to-?do) ?)?list)';
+export const ZH_LIST = '(?:(?:购物|采购|买菜|行李|打包|待办|任务|检查|准备|旅行|出差|露营)?(?:清单|单子|列表|(?<=[个份张])单(?![子位元词身人独]))|(?:(?:shopping|packing|check|to-?do) ?)?list)';
 const REF = /^(?:it|that|this|them|those|these|(?:that|this) one|它们?|这个|那个|这些|那些)?$/;
 // what is no thing to buy, bring or do: a clause with one of these is talk, or a question
 const NO_THING = /\b(?:i|you|he|she|we|they|it|is|are|was|were|be|am|do|does|did|can|could|would|should|will|have|has|had|what|why|how|when|where|who|which|if|because|than|to|into|in|at|this|that|there|here|no|not|never|yes|yeah|okay|ok|gave|got|said|say|think|about|sure|thanks?|please|sorry|wait|else|nothing|everything|anything|something|less|much|instead|really|joke|minutes?|hours?|seconds?|timer|calendar|meeting|apps?|list|steps?|tomorrow|today|next|back|again|stop|mind|enough|idea|story|answer|sentence|word|question|all|times?|from|outta|down|on|off|with me|ideas|password|house|money|luck|shorter|longer|simpler|louder|slower|mistake|dear|fine|wrong|bad|again|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b|^(?:the )?phone$|^(?:me|us|things?|stuff|items?)$|\bme of\b|\bfirst$|^let\b|^(?:right|alright|well|like|hey|so|oh|hm+|ooh|yep|baby|love|mate|dear|good|great|cool)$|n't\b|'(?:s|re|ve|ll|m|d)(?: |$)/;

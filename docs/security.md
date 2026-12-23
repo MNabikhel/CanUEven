@@ -127,8 +127,10 @@ anything.
 - **How much.** At most 2,000 characters, in lines of one entry each, also for lists an app keeps
   inside other lists. If the app has saved more, the newest stay and older entries are left out: by the
   time noted in them, and where none is noted, those nearest the start of their list are taken as the
-  oldest. A long text keeps only its end, after "...". The question says so ("The newest 40 of 80
-  entries.", "long texts only their end") and so does what the AI is told. The number asked about is
+  oldest. The day something is due is not taken for the time it was noted. A few of the apps that come
+  with CanUEven are read their own way, so that what is newest stays; of Promises, which keeps its list
+  by the day each is due, nothing is sent once it does not all fit. A long text keeps only its end,
+  after "...". The question says so ("The newest 40 of 80 entries.", "long texts only their end") and so does what the AI is told. The number asked about is
   the number sent.
 - **Never sent:** an app that was made or listened while Work IQ was on, an app that has used a
   connected service, an app switched off under **What the assistant may use**, your notes, papers,
