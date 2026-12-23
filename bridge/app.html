@@ -736,9 +736,11 @@ setInterval(() => {
 /** What is in the way of an answer, or '' when there is nothing. For the glasses in their language, where it has words in it. */
 const LOADING = 'The model is loading. You can ask already; the first answer takes longer.';
 const NOTHING_RECORDED = { en: 'Nothing was recorded.', zh: '没有录音。', 'zh-Hant': '沒有錄音。' };
-/** Nothing can be heard: a recording would only be lost. With hearing ready it is taken even with no AI: much needs
- *  none, and what does gets the computer's own words about it. */
-const cannotAnswer = () => Boolean(!health || (!health.ok && !health.llm.starting && !health.stt.ok) || health.workIq?.needsEncryption);
+/** A tap records nothing: hearing is not ready, or an AI elsewhere is not working. With no AI, or one on this computer
+ *  that is not working, it records: much needs none, and what does gets the computer's own words about it. */
+const cannotAnswer = () => Boolean(!health || (!health.ok && !health.llm.starting && !(health.stt.ok && (heardStaysHere() || ['not loaded', 'no credit'].includes(health.llm.code)))) || health.workIq?.needsEncryption);
+/** The AI is this computer's own, or none is chosen: what was heard goes nowhere else when it does not work. */
+const heardStaysHere = () => !health.llm.cloud && (health.llm.at ?? 'here') === 'here';
 /** Not ready, and not only because a model is loading: then the swipe down does not open the apps. */
 const inTheWay = () => notReady() !== '' && notReady() !== LOADING;
 const notReady = (lang = 'en') => (health?.ok && !health.workIq?.needsEncryption ? (health.llm.loading ? wordsIn(lang, ZH, FORMS)(LOADING) : '') : health?.ok ? wordsIn(lang, ZH, FORMS)('Work IQ is on, and this connection is not encrypted. In CanUEven on the computer, open Home and scan the code again.')
