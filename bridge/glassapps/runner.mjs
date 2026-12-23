@@ -11,6 +11,7 @@
 //   - An app that hangs or fails is stopped, and its place on the display says so.
 //   - Without a sign of the page an app stands still, and after two minutes it is closed.
 //   - A touch sent before the app was closed is still carried out, as far as the app goes at once.
+import { AsyncLocalStorage } from 'node:async_hooks';
 import crypto from 'node:crypto';
 import { openBox, LIMITS } from './box.mjs';
 import { layout, under, linesOf, pagesOf, oneLine, exact, seen } from './screen.mjs';
@@ -28,6 +29,10 @@ const NEWS_MS = 60000;                     // a save this long after a touch is 
 const YES_MS = 800;                        // a yes sooner than this after the question appeared was meant for something else
 const MOST_SENTENCE = 200;                 // characters of the sentence said() may answer
 const SAID_MS = 1500, SAID_START_MS = 5000, UNDO_MS = 10 * 60000;   // for a sentence an app takes without being opened; for its box to be there; to take it back
+/** A tap the person has confirmed runs the sentence again and may take longer: they are waiting for that one thing.
+ *  confirmed.run(told, ...): told.late says afterwards that an app was still too slow. */
+export const confirmed = new AsyncLocalStorage();
+export const TAPPED = { ms: 5000 };
 const SPEAK_MS = 300, STUCK_MS = 1000;
 const TOUCH_MS = 8000;                     // a touch allows a recording for this long
 const HEAR_MS = 60000, TYPE_MS = 10 * 60000, ASK_MS = 2 * 60000;
@@ -558,18 +563,21 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
   async function hearOut(s, words, found) {
     const out = { screen: null, said: '', saves: new Map(), asked: [] };
     let ok = true, isOver;
+    const tap = confirmed.getStore(), late = () => { if (tap) tap.late = true; return null; };
     const over = new Promise((r) => { isOver = r; }), no = () => { ok = false; isOver(); };
     const box = openBox({
-      code: store.code(s.app), lang: s.lang, hour12: s.hour12, said: true, kept: Object.fromEntries(dataOf(s.app).map), limits,
-      on: { show: (x) => { out.screen = x; }, save: (changed) => { for (const [k, v] of changed) out.saves.set(k, v); }, remind: (x) => out.asked.push(['remind', x]), home: (x) => out.asked.push(['home', x]), notMine: no, sentence: ({ text }) => { out.said = [...seen(text).replace(/\s+/g, ' ').trim()].slice(0, MOST_SENTENCE).join(''); }, failed: no, late: no, ended: no, settled: (what) => { if (what === 'said') isOver(); } },
+      code: store.code(s.app), lang: s.lang, hour12: s.hour12, said: true, kept: Object.fromEntries(dataOf(s.app).map), limits: tap ? { turnMs: TAPPED.ms, ...limits } : limits,
+      on: { show: (x) => { out.screen = x; }, save: (changed) => { for (const [k, v] of changed) out.saves.set(k, v); }, remind: (x) => out.asked.push(['remind', x]), home: (x) => out.asked.push(['home', x]), notMine: no, sentence: ({ text }) => { out.said = [...seen(text).replace(/\s+/g, ' ').trim()].slice(0, MOST_SENTENCE).join(''); }, failed: no, late: () => { late(); no(); }, ended: (why) => { if (why === 'slow') late(); no(); }, settled: (what) => { if (what === 'said') isOver(); } },
     });
     letGo(s.app);
     try {
       let timer;
       const within = (ms, what) => Promise.race([what, new Promise((r) => { timer = setTimeout(() => r(null), ms); })]).finally(() => clearTimeout(timer));
       const ready = await within(SAID_START_MS, box.ready);
-      if (!ready?.ok || !ready.has.includes('said')) return null;
-      if (await within(SAID_MS, Promise.all([box.said(words, found), over]).then(() => true)) === null || !ok || !(out.screen || out.said)) return null;
+      if (ready === null) return late();
+      if (!ready.ok || !ready.has.includes('said')) return null;
+      if (await within(tap ? TAPPED.ms : SAID_MS, Promise.all([box.said(words, found), over]).then(() => true)) === null) return late();
+      if (!ok || !(out.screen || out.said)) return null;
       const turned = (x) => new Promise((r) => { inScript(s, x, r); });
       if (out.said) out.said = (await turned({ text: out.said })).text;
       out.screen = out.screen ? await turned(out.screen) : { top: null, body: out.said };      // a sentence and no picture: then that is what is shown

@@ -10,6 +10,7 @@ import { mayTellApps, mayUse } from './allowed.mjs';
 import { modelIsHere } from '../features/papers.mjs';
 import { offerOwn } from '../features/connect.mjs';
 import { glassApps } from '../features/glassapps.mjs';
+import { confirmed } from '../glassapps/runner.mjs';
 import { connectorsFor } from '../connectors/index.mjs';
 
 export const LOOK_MS = 20000;
@@ -109,7 +110,8 @@ export async function carryOut(planned, ctx) {
       out.next.push(offerOwn({ connector: nameOf(r.of, ctx), title: ctx.zh ? '会删除内容' : 'This takes something away', lines: [steps[i].part ?? ''], removes: true }, async (c) => {
         const no = (what) => ({ ok: false, en: words({ zh: false })[what](r.of.name), zh: words({ zh: true })[what](r.of.zh || r.of.name) });
         if (!mayUse(c.folder)(r.of.id)) return no('off');
-        try { return await tapped(i, r, c) ? { ok: true } : no('newer'); } catch { return no('notSaved'); }   // not written: not "it may have been done"
+        const told = {};
+        try { return await confirmed.run(told, () => tapped(i, r, c)) ? { ok: true } : no(told.late ? 'slow' : 'newer'); } catch { return no('notSaved'); }   // not written: not "it may have been done"
       }));
       r.reply = say.tap;
       return;
