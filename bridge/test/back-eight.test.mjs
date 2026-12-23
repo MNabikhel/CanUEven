@@ -26,3 +26,8 @@ test('"we are out of butter" removes no line', async (t) => {
     assert.deepEqual(a.lines(), ['eggs', 'butter'], said);
   }
 });
+
+test('"unpause it" lets the timer go on', async (t) => {
+  const a = (await phone(t))(); await a.say('set a timer for 10 minutes'); await a.say('pause it'); await a.say('unpause it');
+  assert.ok(!a.tools.timers[0].paused);
+});
