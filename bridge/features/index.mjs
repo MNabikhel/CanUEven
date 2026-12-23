@@ -83,7 +83,8 @@
 //   hears(pcm)        the words in a recording (16 kHz, 16-bit, mono), '' when there are none
 //   encrypted, cancel did the request come over an encrypted connection; the phone has gone away
 import builder from './builder.mjs';
-import assistant, { several, everywhere, offPart, withOff, switchedOff } from './assistant.mjs';
+import assistant, { several, everywhere, offPart, withOff, switchedOff, wholly } from './assistant.mjs';
+import { onlyAsks } from '../assistant/whole.mjs';
 import touch from './touch.mjs';
 import basics from './basics.mjs';
 import drawn from './drawn.mjs';
@@ -108,6 +109,7 @@ import shortcut from './shortcut.mjs';
 import talk, { surely } from './talk.mjs';
 
 export const FEATURES = [
+  wholly,                                  // a sentence with several orders and a take-back in it: before anything sees a half of it
   surely,                                  // before all: two wishes in one sentence, and what nobody else can mean
   builder,                                 // first: it may be waiting for the answer to its question
   several,                                 // "... and ...": only when each part is surely an order (assistant/)
@@ -145,6 +147,8 @@ export const FEATURES = [
 /** The first feature that wants this question: { feature, asked }, or null. */
 export async function featureFor(text, ctx, features = FEATURES) {
   ctx.features ??= FEATURES;                                              // talk.mjs asks them again, in plain words
+  // "should I add milk and set a timer?" changes nothing: the model answers it
+  if (onlyAsks(text) && !ctx.maker?.answering?.()) return null;
   const here = features.filter((f) => f.onDisplay?.(text, ctx));           // what the wearer looks at comes first
   for (const feature of here.length ? here : [...features.filter((f) => !f.last), ...features.filter((f) => f.last)]) {
     const asked = await feature.match?.(text, ctx);

@@ -67,7 +67,8 @@ async function wanted(text, ctx, sure) {
     const got = meaning(part, there);
     return got && !got.leave ? doer(got, ctx) : null;
   };
-  if (sure && !BUSY.includes(there.about?.kind)) { const two = await orderAndQuestion(text, order); if (two) return { two }; }
+  if (sure && !BUSY.includes(there.about?.kind)) { const hears = (part) => ctx.features.find((f) => f.name === 'hears')?.match(part, { ...ctx, text: part });
+    const two = await orderAndQuestion(text, order, hears); if (two) return { two }; }
   const got = meaning(text, there, sure);
   // with a picture held, what ends it is the picture's (features/photo.mjs, asked after this one)
   const photo = got && await ctx.features.find((f) => f.name === 'photo')?.match(text, ctx);
