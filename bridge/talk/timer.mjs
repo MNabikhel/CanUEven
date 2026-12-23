@@ -79,7 +79,9 @@ const NO_ONE = /^(?:one|first|second|third|last|next|other|that|this|same|new|al
 function calledOff(said, timers) {
   // "cancel the reminder to baste the turkey" for one of today's; and "the rice is done, get rid of that timer" is the rice's
   const of = !said.zh && said.s.match(/^(?:cancel|delete|remove|stop|clear) (?:the |my |that )?reminder (?:to|about|for) (.+)$/);
-  const named = of ? timers.filter((t) => t.at && t.label && t.label.toLowerCase().includes(of[1].replace(/^(?:the|my) /, '')))
+  // "about calling the client" is the reminder "call the client"
+  const bare = (s) => s.toLowerCase().replace(/\b(?:the|a|an|my) /g, '').replace(/(?:ing|e)\b/g, '');
+  const named = of ? timers.filter((t) => t.at && t.label && bare(t.label).includes(bare(of[1])))
     : !said.zh && /\b(?:get rid of|stop|cancel|delete|remove|clear|kill) (?:that|the|this|its) timer\b/.test(said.s) ? timers.filter((t) => t.label && rx(`(?:^| )${t.label.toLowerCase().replace(/[^\w' -]/g, '')}(?:'s)?(?=$| |,)`).test(said.s)) : [];
   if (named.length === 1) return { sure: true, tool: { kind: 'timer', do: 'stop', name: named[0].label }, reply: `${named[0].label}: stopped.` };
   const got = !said.zh && said.s.match(CANCEL);
@@ -422,7 +424,7 @@ export function means(heard, now) {
   // "no, keep them" right after a cancel is that cancel taken back
   if (stoppedNow && !now.last?.answered && /^(?:(?:no|oh|wait|actually)[, ]+)*(?:keep (?:it|them|that)|don'?t cancel(?: (?:it|them|that))?)[.!]*$/i.test(told)) return { sure: true, say: 'undo' };
   // after "add five minutes" or "take off five", "make that two" or "no, ten" may mean the five: nothing is changed
-  const fixed = /^(?:(?:no|oh|actually|sorry)[, ]+)?(?:make that|i meant) ([\w-]+?)(?: minutes?)?(?: instead)?[.!]*$|^(?:no|sorry)[, ]+([\w-]+?)(?: minutes?)?[.!]*$|^(?:不对[，,]?)?改成([零一二两三四五六七八九十百\d]+)分钟?[。！]*$/iu.exec(told);
+  const fixed = /^(?:(?:no|oh|actually|sorry)[, ]+)?(?:make that|i meant) ([\w-]+?)(?: minutes?)?(?: instead)?[.!]*$|^(?:no|sorry|actually)[, ]+([\w-]+?)(?: minutes?)?[.!]*$|^(?:不对[，,]?)?改成([零一二两三四五六七八九十百\d]+)分钟?[。！]*$/iu.exec(told);
   const want = fixed && (fixed[1] ?? fixed[2] ?? fixed[3]);
   if (want && now.about?.last?.kind === 'timer' && now.about.last.did === 'add' && (now.about?.timers ?? now.timers ?? []).length && (fixed[3] || /^\d+$/.test(want) || number(want.toLowerCase()) > 0)) {
     const n = /^\d+$/.test(want) || fixed[3] ? want : number(want.toLowerCase());

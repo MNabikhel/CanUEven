@@ -1229,6 +1229,27 @@ test('questions about the list and the timers are answered from them, and never 
   assert.match((await ask('is the timer still running', null, timers)).reply, /pasta: 8:20 left/);
 });
 
+test('round eight: "unpause it" unpauses, "actually two" after adding changes nothing, a reminder is found by "calling", a comparison is no list', async (t) => {
+  const { watched } = await import('./fixtures/watch.mjs');
+  const { makeTools } = await import('../glasses/index.js');
+  const kinds = await Promise.all(['timer', 'list'].map(async (n) => (await import(`../glasses/${n}.js`)).default));
+  const w = await watched(t, { answer: 'MODEL' });
+  const day = async (...said) => {
+    const tools = makeTools({ draw() {}, kinds, post: async () => ({}) });
+    let got;
+    for (const text of said) {
+      tools.away();
+      got = await w.ask(text, { headers: { 'x-tools': Buffer.from(JSON.stringify({ about: tools.about, has: ['timer'], timers: tools.timers })).toString('base64') } });
+      if (got.tool) tools.take(got.tool);
+    }
+    return { got, timers: tools.timers };
+  };
+  assert.equal((await day('set a timer for 10 minutes for pasta', 'pause it', 'unpause it')).got.tool?.do, 'resume');
+  assert.match((await day('set a timer for 20 minutes', 'add five minutes', 'actually two')).got.reply, /Nothing was changed/);
+  assert.equal((await day('set a reminder to call the client at 5pm', 'delete the reminder about calling the client')).timers.length, 0);
+  assert.equal((await day('note the differences between a crocodile and an alligator')).got.reply, 'MODEL');
+});
+
 test('a bare "Stop." just after a second timer says which one went and which run on', async (t) => {
   const { watched } = await import('./fixtures/watch.mjs');
   const { makeTools } = await import('../glasses/index.js');
