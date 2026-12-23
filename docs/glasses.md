@@ -196,7 +196,8 @@ when you pause or end the talk.
 
 **Remember that.** Off until you press **Switch on** beside **Notes** on **My things** and tick **Keep what I ask it to keep**. The
 display shows the words, and only a tap keeps them. "Forget that" removes the last one. It
-keeps, it does not remind: for that, say "Remind me at three to ...". No model sees what is kept.
+keeps, it does not remind: for that, say "Remind me at three to ...". When a question needs a note,
+the model on this very computer may read it; no cloud service and no other computer does.
 
 **Ask my papers.** Add PDF, Word (.docx), Markdown or text files on **My things**. You see the
 sentence that answers, word for word, with the paper's name and page. Scans (photographed
