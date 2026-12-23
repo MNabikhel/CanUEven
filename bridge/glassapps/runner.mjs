@@ -69,9 +69,10 @@ const SYSTEM = 'You answer for a small app on smart glasses. Reply with the answ
 const sleep = (ms) => new Promise((r) => { setTimeout(r, ms).unref?.(); });
 const newId = () => crypto.randomBytes(12).toString('base64url');
 
-/** connectors(): the object of connectors/index.mjs, or null while there is none; may be async. log(line): never with an app's texts. */
-// may(id): may the assistant use it ("What the assistant may use")? No sentence reaches an app that is off, and no app looks in a service that is off.
-export function makeRunner({ store, connectors = () => null, may = () => true, now = Date.now, log = () => {}, limits = {} }) {
+/** connectors(): the object of connectors/index.mjs, or null while there is none; may be async. log(line): never with an app's texts.
+ *  may(id): may the assistant use it ("What the assistant may use")? No sentence reaches an app that is off, and no app looks in a service that is off.
+ *  soon: how long (ms) an app that is being opened may take for what it asks for at once, before its waiting screen is shown. */
+export function makeRunner({ store, connectors = () => null, may = () => true, now = Date.now, log = () => {}, limits = {}, soon = 150 }) {
   const sessions = new Map(), faults = new Map(), datas = new Map();
   const leaving = new Set();                 // closed, and the box still at the last touch
   let reminders = [];
@@ -702,6 +703,10 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
       };
       sessions.set(s.id, s);
       if (!await seal(s)) await Promise.race([begin(s), sleep(2500)]);
+      // What start(g) asked for is often there at once: nothing is connected, or the list is short. A waiting screen
+      // that is replaced right away is not shown: its pictures would be sent to the glasses for nothing.
+      for (const until = performance.now() + soon; s.box && !s.problem && !s.dialogs.length && (s.waits.size || s.box.waiting) && performance.now() < until;) await sleep(10);
+      await s.turning;
       draw(s);
       return { app: { id: app, name: about.name, about: about.about }, view: await answer(s) };
     },

@@ -260,7 +260,7 @@ function draw(g) {
       T(last ? hero(last, now) : w.never, 268, 64, last ? 42 : 30, { bold: true, room: 300 }), ...(last ? [T(day(last, now), 268, 101, 20, { light: 4, room: 300 })] : []), ...facts.map((f, n) => T(f, 268, 138 + n * 24, 20, { light: 4, room: 300 })),
       { box: [262, 192, 308, 58], round: 16, line: 14, width: 2, fill: view === 'noted' ? 14 : 1 }, ...(view === 'noted' ? [{ icon: 'check', at: [290, 221], size: 30, light: 0, width: 4 }] : []), T(question, view === 'noted' ? 314 : 416, 221, 20, { align: view === 'noted' ? 'left' : 'center', bold: true, light: view === 'noted' ? 0 : 15, room: view === 'noted' ? 246 : 290, lines: 2 })]);
   }
-  if (!things.length) return put(g, { top: w.title, body: w.hello, bottom: w.helloKeys }, [...pond([2.2, 7, 26, 80, 200].map((h) => now - h * HOUR), now), T(w.hello[0], 268, 66, 24, { bold: true, room: 300, lines: 2 }), T(w.hello.slice(2).join(zh ? '' : ' '), 268, 176, 20, { light: 4, room: 300, lines: 5 })]);
+  if (!things.length) return put(g, { top: w.title, body: w.hello, bottom: w.helloKeys }, [...pond([2.2, 7, 26, 80, 200].map((h) => Math.floor(now / MIN) * MIN - h * HOUR), now), T(w.hello[0], 268, 66, 24, { bold: true, room: 300, lines: 2 }), T(w.hello.slice(2).join(zh ? '' : ' '), 268, 176, 20, { light: 4, room: 300, lines: 5 })]);
   // the chosen thing takes a second line: how long ago, and the time of day
   const all = rows(), from = Math.max(0, Math.min(at - 2, all.length - 5)), bottom = view === 'remove' ? w.keysRemove : w.keysList;
   const body = all.slice(from, from + 5).flatMap((name, i) => {

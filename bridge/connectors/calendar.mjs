@@ -35,8 +35,9 @@ export function calendarDriver({ connection, now = Date.now }) {
   }
   /** { at, calendar }: the time goes with it, for the day can be over before the answer is made. */
   async function calendar(signal) {
-    if (held && now() - held.at < FRESH_MS) return held;
-    const copy = held && now() - held.at < KEEP_MS ? held : null;
+    // (a copy from after "now" is from before the computer's clock was set back: how old it is, nobody knows)
+    if (held && now() >= held.at && now() - held.at < FRESH_MS) return held;
+    const copy = held && Math.abs(now() - held.at) < KEEP_MS ? held : null;
     // already being read and there is a copy: answered from the copy, not waited for again
     if (asking && slow && copy) return copy;
     asking ??= load(null).finally(() => { asking = null; slow = false; });
@@ -49,7 +50,7 @@ export function calendarDriver({ connection, now = Date.now }) {
     try { return await (stop ? Promise.race([mine, stop]) : mine); }
     catch (e) {
       // off the internet for a while: yesterday's copy is better than none, and says so
-      if (held && ['unreachable', 'slow'].includes(e.code) && now() - held.at < KEEP_MS) return held;
+      if (held && ['unreachable', 'slow'].includes(e.code) && Math.abs(now() - held.at) < KEEP_MS) return held;
       throw e;
     } finally { clearTimeout(timer); }
   }

@@ -69,7 +69,7 @@ test('while a step is on the display, short words move, and anything else is a q
 
 test('a reminder is a timer in whatever order it is said, and a time of day is answered in plain words', async () => {
   for (const [said, seconds, label] of [['提醒我十分钟后关火', 600, '关火'], ['提醒我十分鐘後關火', 600, '關火'], ['十分钟后提醒我关火', 600, '关火'], ['提醒我十分钟后给妈妈打电话', 600, '给妈妈打电话'], ['二十分钟后叫醒我', 1200, ''],
-    ['In ten minutes, remind me to turn off the oven', 600, 'turn off the oven'], ['Wake me up in 20 minutes', 1200, 'Wake up'], ['定时十分钟', 600, ''], ['设个闹钟，十分钟', 600, ''], ['Pasta timer eight minutes', 480, 'Pasta']]) assert.deepEqual(timerRequest(said), T('start', { seconds, label }), said);
+    ['In ten minutes, remind me to turn off the oven', 600, 'turn off the oven'], ['Wake me up in 20 minutes', 1200, 'Wake up'], ['定时十分钟', 600, ''], ['设个闹钟，十分钟', 600, ''], ['Pasta timer eight minutes', 480, 'Pasta']]) assert.deepEqual(timerRequest(said), T('start', { seconds, label, ...(/remind|提醒/i.test(said) ? { remind: true } : {}) }), said);
   const basics = FEATURES.find((f) => f.name === 'basics');
   const C = (h, m, half, label, day = '') => T('clock', { h, m, half, day, label });
   for (const [said, want, zh] of [['Set an alarm for 7 am', 'alarm'], ['設一個七點的鬧鐘', 'alarm', true], ['wake me up at half past seven', 'wake'], ['明天早上七点叫醒我', 'wake', true]]) {
@@ -349,7 +349,7 @@ test('amounts and times are read as they are written', () => {
 
 test('more sentences: some are requests, some are not', () => {
   for (const [said, want] of [['Cancel the timer for the pasta', T('stop', { name: 'pasta' })], ['how much time is left on the timer for the eggs', T('show', { name: 'eggs' })], ['set a timer for five minutes. Thank you.', T('start', { seconds: 300, label: '' })],
-    ['extend the timer by 5 minutes', T('add', { seconds: 300 })], ['stop the first timer', T('stop', { order: 1 })], ['stop the other timer', T('stop')], ['再过五分钟提醒我', T('start', { seconds: 300, label: '' })], ['设定闹钟五分钟', T('start', { seconds: 300, label: '' })],
+    ['extend the timer by 5 minutes', T('add', { seconds: 300 })], ['stop the first timer', T('stop', { order: 1 })], ['stop the other timer', T('stop')], ['再过五分钟提醒我', T('start', { seconds: 300, label: '', remind: true })], ['设定闹钟五分钟', T('start', { seconds: 300, label: '' })],
     ['设一个一刻钟的计时器', T('start', { seconds: 900, label: '' })]]) assert.deepEqual(timerRequest(said), want, said);
   for (const said of ['Tell me about the French Revolution in two minutes', 'Create a 10 minute presentation about timers', 'make a 5 minute video with a timer']) assert.equal(timerRequest(said), null, said);
   for (const [said, want] of [['I want to make pancakes step by step', make('Make pancakes')], ['walk me through building a shed', make('Building a shed')], ['walk me through training a puppy', make('Training a puppy')], ['I want to focus for 30 minutes', focus(30, 5)]]) assert.deepEqual(stepsRequest(said), want, said);

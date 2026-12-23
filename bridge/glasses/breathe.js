@@ -34,6 +34,7 @@ export default {
     const run = () => { stop(); frames = setInterval(() => { if (!isOpen() || it.pausedAt || where().done) stop(); redraw(); }, FRAME_MS); frames.unref?.(); };
     return {
       empty: () => !it,
+      stepped(by) { if (it) { it.from += by; if (it.pausedAt) it.pausedAt += by; } },   // the clock was set back
       take(tool) { it = { lang: tool.lang, pattern: tool.pattern, breaths: tool.breaths, from: now(), pausedAt: 0 }; run(); return open(); },
       screen() {
         const t = w(), at = where();

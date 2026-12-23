@@ -197,7 +197,7 @@ let history = [], lastUsed = 0;
 // question, answered by the model or not, for "No, I said ...": in memory only, like the rest.
 let lastAsked = null;                      // { turn, text, timers }: timers: the ones it has started, [{ seconds, label }]
 /** The idle time counts from now: something was asked that did not go to the model as a question. */
-const idleFromNow = () => { lastUsed = Date.now(); idleFrom(cfg.forgetAfterMs); };
+const idleFromNow = () => { usedNow(); idleFrom(cfg.forgetAfterMs); };
 const newTurn = () => crypto.randomBytes(6).toString('hex');
 const answerOf = (turn) => (turn ? history.find((m) => m.turn === turn && m.role === 'assistant') : null);
 /** The conversation as the model gets it: without what CanUEven notes on it. */
@@ -224,16 +224,30 @@ const COMES_BACK = ['practice', 'steps', 'quiz', 'shape'];              // the t
 // its question. answering: how many answers are being written; the idle time starts after the last.
 // dueThen: when it is to be forgotten once nothing is being answered any more (0: nothing is held).
 let forgetAt = 0, heldUntil = 0, answering = 0, dueThen = 0;
-function startAnswer() { if (!answering++) dueThen = forgetAt; forgetAt = 0; forgetting.busy(); }
+// These are times of the computer's clock, which can be set back: they move back with it (measured
+// against time that only goes forward), or what is held would be kept for as long as the jump.
+let clockSeen = Date.now(), clockRan = performance.now();
+function caughtUp() {
+  const at = Date.now(), ran = performance.now(), by = at - clockSeen - (ran - clockRan);
+  clockSeen = at; clockRan = ran;
+  if (by >= -2000) return;
+  lastUsed += by;
+  if (forgetAt) forgetAt += by;
+  if (dueThen) dueThen += by;
+  if (heldUntil) heldUntil += by;
+}
+/** Now, on the clock as it is after any such jump. */
+function usedNow() { caughtUp(); lastUsed = Date.now(); }
+function startAnswer() { caughtUp(); if (!answering++) dueThen = forgetAt; forgetAt = 0; forgetting.busy(); }
 /** ms: the idle time starts again. Without it, for what is not part of the conversation, the time that was left goes on. */
-function endAnswer(ms) { answering--; if (ms === undefined) goOnTo(dueThen); else idleFrom(ms); }
-function idleFrom(ms) { goOnTo(Date.now() + Math.max(ms, heldUntil - Date.now())); }
+function endAnswer(ms) { caughtUp(); answering--; if (ms === undefined) goOnTo(dueThen); else idleFrom(ms); }
+function idleFrom(ms) { caughtUp(); goOnTo(Date.now() + Math.max(ms, heldUntil - Date.now())); }
 function goOnTo(when) {
   if (answering) { dueThen = when; return; }
   forgetAt = when;
   if (when) forgetting.idle(when - Date.now());
 }
-const forgetIfOld = () => { if (forgetAt && Date.now() > forgetAt) forgetAll('idle'); };
+const forgetIfOld = () => { caughtUp(); if (forgetAt && Date.now() > forgetAt) forgetAll('idle'); };
 /** why: 'idle' (the time ran out), 'new' (a new conversation), 'everything' (asked for) or 'settings' (another model, Work IQ). */
 function forgetAll(why) { forgetAt = 0; dueThen = 0; heldUntil = 0; history = []; lastAsked = null; workIqError = ''; forgotten++; forgetting.stop(); if (why === 'settings') since = crypto.randomUUID(); forgetFeatures(why); maker.forget(why); helper.forget(why); }   // chat: helper
 
@@ -276,7 +290,7 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
   startAnswer();                                                          // no timer forgets the conversation while it is in use
   const era = forgotten;
   if (Date.now() - lastUsed > forgetAfterMs) history = [];                // forget an old conversation
-  lastUsed = Date.now();
+  usedNow();
   // cameIn: what forgotten was when the question came in. Forgotten since then, while it waited its
   // turn: it still gets its answer, but it does not become part of the new conversation.
   const talk = cameIn === forgotten ? history : [];
@@ -323,7 +337,7 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
     if (workIq && !cancel?.aborted && era === forgotten) workIqError = e.message;
     throw e;
   } finally {
-    lastUsed = Date.now();                                                // the idle time counts from the end of the answer
+    usedNow();                                                // the idle time counts from the end of the answer
     endAnswer(forgetAfterMs);
   }
 }
@@ -350,7 +364,7 @@ function changeAnswer(how, turn, { onProgress = null, cancel = null, encrypted =
     const noMore = () => ({ nothing: true, reply: scriptNow(noMoreOf(isChinese(question)), chinese), model: '', question });
     if (seen && how === 'more' && !again) { await loadScripts(); idleFromNow(); return noMore(); }
     startAnswer();
-    lastUsed = Date.now();
+    usedNow();
     const { system: rules, want } = askAgain(how, { question, answer: old.content });
     const more = how === 'more';
     let sofar = '';
@@ -394,7 +408,7 @@ function changeAnswer(how, turn, { onProgress = null, cancel = null, encrypted =
       if (cut && !workIq) return { reply: `${sofar}...${seen ? `\n${seen.note}` : ''}`, model: 'an answer that was cut off', question };
       throw e;
     } finally {
-      lastUsed = Date.now();
+      usedNow();
       endAnswer(forgetAfterMs);
     }
   });
@@ -429,11 +443,11 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
         if (cameIn !== forgotten) return;
         history.push({ role: 'user', content: q, turn }, answered);
         while (history.length > 10) history.shift();
-        lastUsed = Date.now(); idleFrom(now.forgetAfterMs);
+        usedNow(); idleFrom(now.forgetAfterMs);
       });
       return (a2) => { answered.content = a2; };                            // the rest of an answer that is still being written
     },
-    stay(atLeast = 0) { lastUsed = Date.now(); heldUntil = Math.max(heldUntil, Date.now() + atLeast); idleFrom(now.forgetAfterMs); },
+    stay(atLeast = 0) { usedNow(); heldUntil = Math.max(heldUntil, Date.now() + atLeast); idleFrom(now.forgetAfterMs); },
     folder: paths.kept, appsFolder: paths.apps,
     shows: (words) => progress?.({ thinking: '', answer: scriptNow(words, chinese) }),   // connect-more: a line while a service is slow
     hear: (pcm, languages, how) => hearIn(pcm, languages, cancel, how),
@@ -797,7 +811,7 @@ async function lmStudioView() {
   if (seen.server) lmStartWhy = '';                // it is running now: the reason is out of date
   const { name, gb, state, got, total, perSecond, error } = lmFetch ?? {};
   // nowhere to be found on this computer: the screens then offer the choice instead of a button that cannot work
-  const is = lmStudioNow(seen.server), missing = !seen.server && is === 'none', unopened = !seen.server && is === 'unopened';
+  const is = seen.server ? (lmAwaited = false, '') : lmStudioNow(false), missing = !seen.server && is === 'none', unopened = !seen.server && is === 'unopened';
   const offer = lmOffer(seen), free = offer && freeSpace();
   return {
     inUse: true, ...seen, missing, unopened, get: missing || unopened ? await lmStudioForHere() : null, loading: Boolean(seen.model && loading === seen.model.id),
@@ -866,7 +880,16 @@ function builtInAsr(name = cfg.sttModel, { force = false } = {}) {
   const ready = (name === MODEL.name ? betterSpeech : whisper)(name, force, started).finally(() => downloading.delete(name));
   speechModels.set(name, ready);
   ready.catch(() => speechModels.delete(name));                           // try again next time
+  // week of use: once the better model is here the standard one is let go, or both would stay in memory
+  // (about 1 GB for Whisper after its first recording). Needed for another language, it is opened again.
+  if (name === MODEL.name) ready.then(letStandardGo, () => {});
   return ready;
+}
+/** One that is still being opened or downloaded is let go once it is here: taken out of the map before, the
+ *  next recording in another language would open it, or download it, a second time beside the first. */
+function letStandardGo() {
+  const standard = speechModels.get(WHISPER);
+  standard?.then(() => { if (cfg.sttModel === MODEL.name && speechModels.get(WHISPER) === standard) speechModels.delete(WHISPER); }, () => {});
 }
 /** One download of a speech model: said in the start window, and tried again only after a pause. */
 async function fetchSpeech(name, force, started, get) {
@@ -1112,6 +1135,22 @@ async function inChosenScript(text, chinese) {
   return scriptNow(text, chinese);
 }
 
+/** The first question after a start waited half a second before the model saw it: the converter of Chinese characters was
+ *  loaded and the rules were made ready while the wearer waited. That is done once the start is over, with two ordinary
+ *  questions that no feature wants, one feature at a time, so that a page that asks for something is not held up.
+ *  Not once somebody has asked: the features remember what was asked last. */
+async function warmUp() {
+  await speechModels.get(cfg.sttModel)?.catch(() => {});
+  await loadScripts();
+  for (const text of ['What is the capital of France?', '法国的首都是什么？']) {
+    for (let twice = 0; twice < 2; twice++) for (const feature of FEATURES) {     // twice: a rule is made fast the second time it is used
+      await new Promise(setImmediate);
+      if (lastAsked) return;
+      await featureFor(text, featureContext({ text }), [feature]);
+    }
+  }
+}
+
 const oneRecording = oneAtATime();        // one recording at a time
 let recordingsWaiting = 0;
 function transcribe(pcm) {
@@ -1273,7 +1312,12 @@ function removeLeftHalves(dir) {
 function servicesNow() {
   try { const c = connectorsFor(paths.kept); return { outside: cfg.workIq ? [] : c.outside(), told: c.mayTell(cfg) }; } catch { return { outside: [], told: false }; }   // a damaged file: its screen says so
 }
-async function health() {
+// quick: for the first look of this computer's screen, which is not kept waiting for a slow or silent LM Studio,
+// nor for a speech model still being opened. What the settings alone say is in the answer; llm.checking,
+// stt.checking: that one is not known yet, and the screen asks again.
+const SOON_MS = 300;
+let stillAsking = null;                  // the question for the model that a quick answer did not wait for: the next look takes it over
+async function health(quick = false) {
   const { provider, llmUrl, sttMode, sttModel, sttUrl, languages, chinese, showThinking, workIq, sendAfterPause } = cfg;
   const out = {
     ok: false, showThinking,
@@ -1283,17 +1327,29 @@ async function health() {
     llm: { provider: provider.name, cloud: provider.cloud, ...(provider.cloud ? {} : { url: llmUrl, at: whereIs(llmUrl) }), ok: false },
     stt: { mode: sttMode, at: sttMode === 'server' ? whereIs(sttUrl) : 'here', model: sttMode === 'command' ? undefined : sttModel, languages, chinese, sendAfterPause: false, ok: false },
   };
+  let timer;
+  const soon = quick ? new Promise((r) => { timer = setTimeout(r, SOON_MS, null); }) : null;   // one wait for both
   try {
-    const m = await provider.model();
-    Object.assign(out.llm, { ok: true, model: m.id, loaded: m.loaded, note: m.note, loading: loading === m.id });
-    if (m.loaded === true) loadFailed = false;
-    else if ((loadFailed || provider.loadFailed?.()) && !out.llm.loading && m.loaded === false) Object.assign(out.llm, { ok: false, code: 'not loaded', error: NOT_LOADED });
+    const asked = stillAsking?.provider === provider ? stillAsking.asked : provider.model();
+    const m = await (quick ? Promise.race([asked, soon]) : asked);
+    if (!m) {
+      out.llm.checking = true;
+      const mine = stillAsking = { provider, asked }, over = () => { if (stillAsking === mine) stillAsking = null; };
+      asked.then(over, over);
+    } else {
+      Object.assign(out.llm, { ok: true, model: m.id, loaded: m.loaded, note: m.note, loading: loading === m.id });
+      if (m.loaded === true) loadFailed = false;
+      else if ((loadFailed || provider.loadFailed?.()) && !out.llm.loading && m.loaded === false) Object.assign(out.llm, { ok: false, code: 'not loaded', error: NOT_LOADED });
+    }
   } catch (e) { out.llm.error = e.message; if (e.code) out.llm.code = e.code; if (e.none) out.llm.none = e.none; }   // code: "token", "no model", "model gone" or "unreachable", for the screen; none: nothing was chosen yet (providers.mjs)
   if (!provider.cloud && (out.llm.ok || (out.llm.code && out.llm.code !== 'unreachable'))) { lmStartWhy = ''; lmAwaited = false; }   // its server answered: why it could not be started is out of date
   try {
     if (sttMode === 'built-in') {
       const speech = builtInAsr(sttModel);
-      await Promise.race([speech.catch(() => {}), downloadStarts.get(sttModel)]);   // a load from disk is waited for; a download is not
+      const opened = Promise.race([speech.catch(() => {}), downloadStarts.get(sttModel)]).then(() => true);   // a load from disk is waited for; a download is not
+      // (the pause lets one that is open already be seen as open, also when the wait is over)
+      if (quick && !await Promise.race([opened, soon.then(() => new Promise((r) => { setImmediate(r, null); }))])) { out.stt.checking = true; return out; }
+      await opened;
       const standard = sttModel === MODEL.name && standardHere();         // it does the work meanwhile
       if (downloading.has(sttModel)) {
         const part = downloading.get(sttModel), done = part ? `, ${Math.floor(part * 100)}% done` : '', mb = megabytes(sttModel);
@@ -1318,6 +1374,7 @@ async function health() {
     out.stt.ok = true;
     out.stt.sendAfterPause = sendAfterPause && await liveSpeech();        // what the display says while listening
   } catch (e) { out.stt.error = sttMode === 'server' ? `Can't reach the speech-to-text server at ${sttUrl}.` : e.message; }
+  finally { clearTimeout(timer); }
   out.ok = out.llm.ok && out.stt.ok;
   return out;
 }
@@ -1453,11 +1510,17 @@ async function applySettingsNow(input, overtaken) {
   log(`settings changed: ${Object.keys(changes).filter((n) => !/KEY/.test(n)).join(', ')}`);
 }
 
+// quick: for the first look at the screen Settings. models: null then, and the screen asks again for the list.
 /** What is saved, as a short mark: a page sends it back with its save. Not the keys, and not the model that builds apps: those are saved apart. */
 const markOf = ({ keys, usual, ...saved }) => crypto.createHash('sha256').update(JSON.stringify([saved, windowNow().on])).digest('hex').slice(0, 16);
-const settingsNow = async () => {
+const settingsNow = async (quick = false) => {
   let models, asked;
-  do { asked = cfg; models = await asked.provider.list(); } while (asked !== cfg);   // a save finished meanwhile: the list of the service now in use
+  do {
+    asked = cfg;
+    let soon;
+    models = await (quick ? Promise.race([asked.provider.list(), new Promise((r) => { soon = setTimeout(r, SOON_MS, null); })]) : asked.provider.list());
+    clearTimeout(soon);
+  } while (asked !== cfg);   // a save finished meanwhile: the list of the service now in use
   const view = settingsView(env), { cloud, name, company } = builderView(env, cfg.builder);
   return { ...view, mark: markOf(view), names: Object.fromEntries([view.model, ...Object.values(view.usual)].filter(Boolean).map((id) => [id, nameOf(id)])), builds: { cloud, name, company }, window: windowNow(), models, saving: savesUnderWay > 0 };
 };
@@ -1643,7 +1706,7 @@ async function pcOnly(req, res, route, query) {
       const target = (await targets())[Number(query.get('t')) || 0];
       return target ? send(res, 200, 'image/svg+xml', qrSvg(target.url)) : notFound(res);
     }
-    if (route === 'settings') return json(res, 200, await settingsNow());
+    if (route === 'settings') return json(res, 200, await settingsNow(query.has('quick')));
     if (route === 'lmstudio') return json(res, 200, await lmStudioView());
     if (route === 'apps') return json(res, 200, { apps: appList() });
     if (route === 'update') return json(res, 200, updateView());
@@ -1731,7 +1794,7 @@ async function api(req, res, route, query) {
   if (part && fs.existsSync(path.join(here, 'glasses', part[1]))) return send(res, 200, 'text/javascript; charset=utf-8', fs.readFileSync(path.join(here, 'glasses', part[1])));
   if (req.method === 'GET' && route === 'sdk.js') return send(res, 200, 'text/javascript; charset=utf-8', fs.readFileSync(sdkPath));
   if (req.method === 'GET' && route === 'health') {
-    const h = await health();
+    const h = await health(local && query.has('quick'));
     // CanUEven is starting LM Studio's server (the bridge answers before it is done): the
     // phone and the glasses say so, rather than ask for a button the computer says not to press
     if (!h.llm.cloud && h.llm.code === 'unreachable' && lmStudioStarting(cfg.llmUrl)) {
@@ -2075,5 +2138,6 @@ export const ready = new Promise((resolve) => {
     if (state) console.log(state);
     lookUpFor(workIq)?.offered().catch(() => {});                         // start the Work IQ program now, not at the first question
     resolve({ port: PORT, health: h, startPage, appPage, targets: ways, opened });
+    warmUp().catch(() => {});            // a sentence that cannot be tried now is tried with the first question, as before
   });
 });

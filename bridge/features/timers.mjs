@@ -5,6 +5,7 @@
 //
 //   { kind: 'timer', do: 'start', seconds, label }            one timer
 //   { kind: 'timer', do: 'start', timers: [{ seconds, label }] }   two or more, said in one sentence
+//       remind: true on one that was asked for as a reminder ("remind me in half an hour")
 //   { kind: 'timer', do: 'tooLong' }
 //   { kind: 'timer', do: 'clock', h, m, half, day, label }    "remind me at three to call home": a timer until the clock
 //       shows that time. half: 'am', 'pm', 'exact' (15:30) or '' (the next one that comes); day: 'today' or ''
@@ -43,10 +44,15 @@ function asSpoken(said) {
 export function timerRequest(text) {
   const s = isChinese(String(text ?? '')) ? String(text) : asSpoken(String(text ?? ''));
   if (!s.trim() || s.length > 300) return null;
-  const asked = isChinese(s) ? zhTimer(s) : enTimer(s);
+  const found = isChinese(s) ? zhTimer(s) : enTimer(s);
   // "start captions and a timer for ten minutes" is two orders, not a timer called "captions and a"
-  const two = asked && !/remind|提醒/i.test(s) && [asked, ...(asked.timers ?? [])].some((t) => TWO_ORDERS.test(t.label ?? t.name ?? ''));
-  return two ? null : asked;
+  const two = found && !/remind|提醒/i.test(s) && [found, ...(found.timers ?? [])].some((t) => TWO_ORDERS.test(t.label ?? t.name ?? ''));
+  if (two) return null;
+  // asked for as a reminder and not as a timer: the page counts it in whole minutes until the last one
+  const reminded = /\bremind me\b|提醒我/i.test(s) || (/\breminders?\b|\btell me\b|提醒/i.test(s) && !/\btimers?\b|\bcount ?down|计时|計時|定时|定時|倒数|倒數/i.test(s));
+  if (found?.do !== 'start' || !reminded) return found;
+  const marked = (t) => ({ ...t, remind: true });
+  return found.timers ? { ...found, timers: found.timers.map(marked) } : marked(found);
 }
 // what no name of a timer holds, though "fish and chips" and "wash and dry" do
 const TWO_ORDERS = /(?:^|\s)(?:and|then|plus)(?:\s+(?:also|then))?\s+(?:(?:set|start|run|give|make|create|add|put|open)\b|(?:a|an)$)|(?:and|plus)\s+(?:(?:another|one more)\b|(?:a|an)\s+(?:[\w-]+\s+){0,2}(?:timer|countdown|alarm)\b|tell\s+me\b)|[.!?]\s+(?:and|also|then)\b|^please\b|然后|接着|[并並](?:且)?[定设設开開]|再[定设設开開来來]/i;

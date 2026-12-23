@@ -98,8 +98,9 @@ async function asFits({ history, needs = 0, onProgress, plain }, ask) {
 function remembered(check, { okMs = MINUTE, failMs = 30000 } = {}) {
   let value = null, error = null, at = 0, pending = null;
   return async ({ retry = false } = {}) => {
-    if (value && Date.now() - at < okMs) return value;
-    if (!retry && error && Date.now() - at < failMs) throw error;
+    const age = Math.abs(Date.now() - at);                                 // the computer's clock can be set back
+    if (value && age < okMs) return value;
+    if (!retry && error && age < failMs) throw error;
     pending ??= (async () => {
       try { value = await check(); error = null; return value; }
       catch (e) { value = null; error = e; throw e; }
@@ -239,8 +240,8 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
   }
 
   /** The model to ask, with LM Studio's list it was picked from (null for another kind of server). */
-  async function chosen() {
-    const native = await nativeList();
+  async function chosen(listed = null) {
+    const native = listed ?? await nativeList();
     let openai = null;
     if (!native && !wanted) {
       const r = await call(`${url}/models`);                            // any OpenAI-compatible server
@@ -537,11 +538,13 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
    *  and which model would answer. Never throws. */
   async function look() {
     const out = { server: false, token: 'none', models: 0, model: null, problem: '', code: '' };
+    let listed = null;                                                  // the list, when the first request brought it: not asked for twice
     try {
       // asked without a token first: LM Studio only wants one when Require Authentication is on
       const bare = await fetch(`${nativeBase}/api/v1/models`, { signal: AbortSignal.timeout(5000), redirect: 'manual' });
-      await bare.arrayBuffer().catch(() => {});
+      const said = await bare.json().catch(() => null);
       out.server = true;
+      if (bare.ok && Array.isArray(said?.models) && !(apiKey && oddKey(apiKey))) listed = said;
       if (bare.status === 401 || bare.status === 403) {
         out.token = 'needed';
         if (apiKey) {
@@ -552,7 +555,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
       }
     } catch { out.problem = unreachable().message; out.code = 'unreachable'; return out; }
     try {
-      const { native, picked } = await chosen();
+      const { native, picked } = await chosen(listed);
       out.models = chatModels(native).length;
       const facts = modelFacts(native, picked.id);
       out.model = { id: picked.id, loaded: picked.loaded, name: facts?.name ?? picked.id, context: facts?.context ?? 0, maxContext: facts?.maxContext ?? 0,
