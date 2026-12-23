@@ -20,7 +20,7 @@ export const FIX = /^(?:(?:oh |ah )?(?:(?:no|sorry|wait|hang on|hold on|i mean|i
 
 const words = (s) => s.split(/\s+/).length;
 export const clean = (x) => String(x).trim()
-  .replace(/^(?:(?:and|also|plus|then|the|an?(?! (?:dozen|pair|box|bag|bottle|pack|can|jar)\b)|some|any|maybe|like|just|another|more|a bit of|a few|a couple of|some of|that|those|my|our|of|loads of|a lot of|with|(?:i|we)(?:'ll)? (?:also )?need|need)(?:\s+|$)|(?:还有|也有|有(?!机)|以及|另外|然后|再[割切称打拿弄来买加要]|(?:我们?|还|再|也)*(?:需要|得买|要买|要|买|加|来)|那[个些]?|家里|还(?=[要得需]))\s*)+/u, '')
+  .replace(/^(?:(?:and|also|plus|then|the|an?(?! (?:dozen|pair|box|bag|bottle|pack|can|jar)\b)|some|any|maybe|like|just|another|more|a bit of|a few|a couple of|some of|that|those|my|our|of|loads of|a lot of|with|(?:i|we)(?:'ll)? (?:also )?need|need)(?:\s+|$)|(?:刚才加的|刚刚加的|还有|也有|有(?!机)|以及|另外|然后|再[割切称打拿弄来买加要]|(?:我们?|还|再|也)*(?:需要|得买|要买|要|买|加|来)|那[个些]?|家里|还(?=[要得需]))\s*)+/u, '')
   .replace(/^(?:一?[个些]|一?点儿?(?!心))(?=[\u3400-\u9fffa-z])/u, '').replace(/[\s,]*(?:\b(?:too|also|as well|please|instead|there|on there|on it|to it|to that|already|again|lah|lor|ah)|也|吧|啊|哈|都|好了|就好|了)$/u, '').trim();
 /** The things in "rice and the toilet paper", or null when it is something else. */
 export function things(x) {
@@ -81,7 +81,7 @@ const ZH_RULES = [
 ].map(([does, r, sure, how]) => ({ does, r: new RegExp(`^${r}$`, 'u'), sure: Boolean(sure), how }));
 const ALL = /^(?:everything|all(?: of (?:it|them))?|them all|the lot|全部|所有(?:的|东西)?|都)(?:(?:'s| is| are)? (?:in|done|here))?(?: (?:except|but|apart from|other than)(?: for)? (?<but>.+))?$/;
 
-const ON_LIST = new RegExp(`,? ?(?:\\b(to|on|onto|in|into|from|off|off of|out of) )?(?:the|my|that|this|our) (?:${TYPE} ?)?list\\b(?! of\\b)`), ZH_ON_LIST = new RegExp(`(?:在|到|往|从)?(?:我的|这个|那个|这张|那张)?${ZH_LIST}(?:里面?|上面?|中)?`, 'u');
+const ON_LIST = new RegExp(`,? ?(?:\\b(to|on|onto|in|into|from|off|off of|out of) )?(?:the|my|that|this|our) (?:${TYPE} ?)?list\\b(?! of\\b)`), ZH_ON_LIST = new RegExp(`(?:在|到|往|从)?(?:我的|这个|那个|这张|那张)?${ZH_LIST}(?:里面?|上面?|中)?的?`, 'u');
 /** What the clauses do to the list: { add, off, tick, untick, swap }, or null. lines: what is on it (null: not known here). */
 export function changes(raw, lines, at = 0, lastly = null) {
   const zh = ZH.test(raw), out = { add: [], off: [], tick: [], untick: [], swap: [] }, text = (i) => lines[i].text;

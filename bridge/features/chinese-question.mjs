@@ -77,6 +77,15 @@ export async function remarked(text) {
   const given = s.match(GIVEN);
   return (given !== null && !ASKED.test(given[1])) || LEFT.test(s);
 }
+// what was done earlier, told about: "我昨天设了一个十分钟的计时器", "我刚才把牛奶加到清单里了". Nothing is made or changed by it.
+const EARLIER = '(?:昨天|昨晚|前天|上次|刚才|刚刚|刚(?=[设定开加计])|已经)';
+const DID = new RegExp(`${EARLIER}[^，,。；;]*?(?:(?:设|定|开|加|记|放|计时|定时|倒数)(?:了|过)|(?:设|定|开|加|记|放|计时|定时|倒数|开始|提醒)[^，,。；;]{0,16}(?:了|过)$)|(?:设|定|开)过[^，,。；;]{0,10}(?:计时|闹钟|定时|秒表)|^(?:我)?${EARLIER}(?:已经)?把[^，,。；;]*(?:删|去|划)掉?了$`, 'u');
+const STILL_ORDER = /[加记定设开]的.*(?:删|去|划|停|关)|请|帮|麻烦|给我|再|重新|撤|取消|停|关|改|吧$/u;
+export async function toldOfEarlier(text) {
+  if (!HAN.test(text)) return false;
+  const clauses = (await simplifier())(String(text)).split(/[，,。.；;！!？?]+/u).map((c) => c.trim()).filter(Boolean);
+  return clauses.length > 0 && clauses.every((c) => DID.test(c) && !STILL_ORDER.test(c));
+}
 /** Does carrying this out start a timer, or make one longer? */
 export function timesSomething({ asked }) {
   if (asked.two) return timesSomething(asked.two.order);
