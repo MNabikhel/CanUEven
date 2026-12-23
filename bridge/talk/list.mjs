@@ -31,15 +31,21 @@ const HEAD = new RegExp(`^(?:${MAKE} )?(?:(?:a|an|one|the|my|some|another|new|qu
 const JOT = /^(?:(?:note|jot|write|take|put)(?: (?:this|that|these|those|the following|it|them|all that|all of that|there|for me|a note))* down(?: for me)?(?: (?:the following|this|these))?|(?:note|take a note)(?: there| this| the following| for me| down)*)(?: (?<rest>.+))?$/;
 const ZH_HEAD = new RegExp(`^(?:(?:写|做|列|开|建|来|记|弄|整|make|new)(?:下|出)?(?:一|个|张|份|a)*)?\\s*(?:新的?)?(?<type>${ZH_LIST})(?:上|里)?(?:有|写)?(?<rest>.*)$`, 'u');
 const ZH_JOT = /^(?:我们?|今天)*(?:记(?:一下|下来|下|到|住|个东西|几样东西|几样)+|(?:要|需要|得)(?:去)?(?:买|进货|带|采购|拿)的(?:东西)?(?:有|是)?)(?<rest>.*)$/u;
-/** What is named for a new list: { type, items }, or null. */
+// "the rattle from the back": on a list that is asked for, a thing with its place is a line too
+const PLACED = /^(.+?) (?:from|in|on|at|under|behind|near) (?:the|my|our|his|her) [a-z'-]+(?: [a-z'-]+)?$/;
+function placed(x) {
+  const all = x.split(/\band then\b|\band\b|\bplus\b/).map(clean).filter(Boolean).map((p) => (things(p.match(PLACED)?.[1] ?? '') ? [p] : things(p)));
+  return all.length && all.every(Boolean) ? all.flat() : null;
+}
+/** What is named for a new list: { type, purpose, items }, or null. */
 function named(raw, zh) {
   const clauses = raw.split(zh ? /[，,。；;！!？?：:…、]+/u : /[.,;:!?]+(?=\s|$)/).map((c) => c.trim()).filter(Boolean), items = [];
-  let head = null, jot = false, fix = false, wanted = false, swapped = false;
+  let head = null, jot = false, fix = false, wanted = false, swapped = false, lost = false;
   const take = (x) => {
     const no = x.match(zh ? /^(?:不是|不要)(.+)$/u : /^not (.+)$/), gone = no && things(no[1]);
     if (gone && items.includes(gone[0])) { items.splice(items.indexOf(gone[0]), 1); swapped = true; return; }
-    const all = things(fix || swapped ? x.replace(/^是/u, '') : x);
-    if (!all) return;
+    const all = things(fix || swapped ? x.replace(/^是/u, '') : x) ?? (head && !jot ? placed(x) : null);
+    if (!all) { lost ||= Boolean(clean(x)); return; }
     if (fix) items.pop();
     fix = swapped = false; for (const i of all) if (!items.includes(i)) items.push(i);
   };
@@ -51,15 +57,20 @@ function named(raw, zh) {
       if (h && /^of$/.test(h.groups.of ?? '') && !(things(h.groups.rest ?? '') ?? []).some((i) => thing(i) >= 0)) return null;     // "a list of games" is a question
       if (h && h.groups.rest && !things(h.groups.rest)) return null;
       head = h ?? j; jot = Boolean(j);
-      if (!wanted) items.length = 0;                              // said before it: only talk
+      if (!wanted) { items.length = 0; lost = false; }            // said before it: only talk
       if (head.groups.rest) take(head.groups.rest);
       continue;
     }
     if (/^(?:(?:i|we)(?:'ll)? )?(?:need|have|got)(?: to (?:get|buy|pick up))? |^(?:我们?)?(?:要|需要|得)买/u.test(c)) wanted = true;
     take(clean(b.replace(/^(?:(?:i|we)(?:'ll)? )?(?:need|have|got)? ?(?:to )?(?:get|buy|pick up) /, '')));
   }
+  // "note for Ann, the lease is ..." is a note: a list would keep a few of its words and drop the rest
+  if (jot && lost) return null;
+  // "a list for the car, tyres, ..." is the car's list, and "for the car" no line of it
+  const purpose = head && !jot && !zh && items.length > 2 ? items[0].match(/^for (?:(?:the|my|our) )?([a-z'-]+(?: [a-z'-]+)?)$/)?.[1] : undefined;
+  if (purpose) items.shift();
   if (!head || !items.length || (items.length === 1 && thing(items[0]) < 0) || (!head.groups.type && !zh && !jot && items.length < 2)) return null;
-  return { type: head.groups.type ?? '', sure: jot && items.length > 1 && (wanted || items.filter((i) => thing(i) >= 0).length * 2 >= items.length), items: items.slice(0, MOST_ITEMS) };
+  return { type: head.groups.type ?? '', purpose, sure: jot && items.length > 1 && (wanted || items.filter((i) => thing(i) >= 0).length * 2 >= items.length), items: items.slice(0, MOST_ITEMS) };
 }
 
 // ---- "write me a checklist for ..." ------------------------------------------------------------
@@ -127,7 +138,7 @@ export function means(said, now) {
   }
   const made = about && !fresh && !new RegExp(zh ? ZH_LIST : 'list\\b', 'u').test(s) ? null : named(s, zh);
   if (made) {
-    const type = made.type.trim(), title = zh ? (/购物|买菜|采购|行李|待办/.test(type) ? type : '清单') : type ? `${capital(type.replace(/^groceries/, 'grocery'))}${/^check/.test(type) ? '' : ' '}list` : 'List', tool = { kind: 'list', do: 'start', title, items: made.items.map(back) };
+    const type = made.type.trim(), title = zh ? (/购物|买菜|采购|行李|待办/.test(type) ? type : '清单') : type ? `${capital(type.replace(/^groceries/, 'grocery'))}${/^check/.test(type) ? '' : ' '}list` : made.purpose ? `${capital(back(made.purpose))} list` : 'List', tool = { kind: 'list', do: 'start', title, items: made.items.map(back) };
     return { tool, reply: toolText(tool, zh), ...(made.sure ? { sure: true } : {}) };
   }
   const say = wish(s, zh, back);

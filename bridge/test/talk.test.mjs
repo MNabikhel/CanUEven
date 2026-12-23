@@ -174,3 +174,61 @@ test('"a minute thirty" before a word for the timer is ninety seconds', () => {
   is('an hour twenty nap timer', 4800, 'nap');
   is('set a ten minute one egg timer', 600, 'one egg');
 });
+
+test('a long dictated note stays whole, with its "not", commas and "and"', async () => {
+  const { keptRequest } = await import('../features/kept.mjs');
+  const there = { about: null, has: [], apps: [] };
+  for (const [said, want] of [
+    ['jot down that the meeting is on Friday, not Thursday, and bring milk, eggs and bread', 'The meeting is on Friday, not Thursday, and bring milk, eggs and bread'],
+    ['Note for Henderson, the lease, the deed and the keys are with Ann.', 'For Henderson, the lease, the deed and the keys are with Ann'],
+    ['Note for Henderson. Client says the lease was signed on the third of March, not the thirteenth.', 'For Henderson. Client says the lease was signed on the third of March, not the thirteenth'],
+    ['Make a note for Henderson: client says the lease was signed on the third of March, not the thirteenth.', 'For Henderson: client says the lease was signed on the third of March, not the thirteenth'],
+  ]) {
+    assert.equal(meaning(said, there), null, said);
+    assert.equal(keptRequest(said)?.text, want, said);
+  }
+  assert.equal(meaning('jot down milk, eggs and bread', there)?.tool?.kind, 'list', 'things alone are still a list');
+});
+
+test('every line of a list that is asked for is kept, and the list that made room is named', async () => {
+  const there = { about: null, has: [], apps: [] };
+  for (const said of ['make a new list for the car, tyres, wiper blades and, the rattle from the back', 'make a list for the car: tyres, wiper blades and the rattle from the back']) {
+    const { tool } = meaning(said, there);
+    assert.deepEqual([tool.title, tool.items], ['Car list', ['tyres', 'wiper blades', 'rattle from the back']], said);
+  }
+  const { makeTools } = await import('../glasses/index.js');
+  let shown = '';
+  const tools = makeTools({ draw: (x) => { shown = x; }, home: () => {} });
+  tools.take({ kind: 'list', do: 'start', title: 'Shopping list', items: ['milk'], lang: 'en' });
+  tools.take({ kind: 'list', do: 'start', title: 'Car list', items: ['tyres'], lang: 'en' });
+  assert.match(shown, /Say "undo" for Shopping list/);
+  tools.take({ kind: 'list', do: 'undo', lang: 'en' });
+  assert.match(shown, /milk/);
+});
+
+test('"no, make it ..." puts right the note or the list line just made', async (t) => {
+  const fs = await import('node:fs'), os = await import('node:os'), path = await import('node:path');
+  const { corrected, readKept } = await import('../features/kept.mjs'), kept = (await import('../features/kept.mjs')).default;
+  for (const [said, was, want] of [['no, make it oat milk', 'Buy milk', 'Buy oat milk'], ['not Tuesday, Wednesday', 'The dentist is on Tuesday', 'The dentist is on Wednesday'],
+    ['no, it\'s 4417', 'The gate code is 4471', 'The gate code is 4417'], ['I mean Wednesday not Tuesday', 'The meeting is Tuesday', 'The meeting is Wednesday']]) assert.equal(corrected(said, was), want, said);
+  for (const said of ['no, make it shorter', 'no, it\'s raining', 'what is the time', 'is it not raining, or is it', 'make a shopping list']) assert.equal(corrected(said, 'The meeting is Tuesday'), null, said);
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-fix-'));
+  t.after(() => fs.rmSync(folder, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(folder, 'remembered.json'), JSON.stringify({ on: true, items: [] }));
+  const ctx = { folder, zh: false, lang: 'en', cfg: {}, talk: () => [] };
+  const say = async (text) => { const got = await kept.run(await kept.match(text, ctx), ctx); kept.phone['POST kept-yes'](ctx, { body: { id: got.tool.id } }); };
+  await say('take a note: the dentist is on Tuesday');
+  assert.ok(kept.onDisplay('no, not Tuesday, Wednesday'));
+  await say('no, not Tuesday, Wednesday');
+  assert.deepEqual(readKept(folder).items.map((i) => i.text), ['The dentist is on Wednesday']);
+  kept.forget('everything');
+  const list = { kind: 'list', items: ['apples', 'bread'].map((text) => ({ text, done: false })) };
+  assert.deepEqual(meaning('no, I meant brown bread', { about: list, has: ['list'], apps: [] })?.tool?.swap, [{ from: 'bread', to: 'brown bread' }]);
+});
+
+test('an "um" in a spelling question is not spelled', async () => {
+  for (const [said, word] of [['how do you spell, um, Siobhan', 'Siobhan'], ['how is Siobhan, um, spelled', 'Siobhan'], ['how do you spell um', 'um']]) {
+    const { asked } = await featureFor(said, { text: said, zh: false, lang: 'en', typed: true, cfg: {}, script: (x) => x, folder: 'none' });
+    assert.deepEqual([asked.kind, asked.text], ['spell', word], said);
+  }
+});
