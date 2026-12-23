@@ -20,7 +20,9 @@ import zlib from 'node:zlib';
 const HOPS = 10, CONNECT_MS = 15000, IDLE_MS = 300000;   // as long as fetch waits for the next piece
 
 /** What a person reads when the proxy is what stopped it. */
-export const proxyWords = (kind, name) => (kind === 'refused'
+export const proxyWords = (kind, name) => (kind === 'unread'
+  ? `The proxy address set on this computer cannot be read, so ${name} was not reached. Check the proxy setting, or ask IT.`
+  : kind === 'refused'
   ? `The proxy on this network did not let CanUEven reach ${name}, so nothing was sent. CanUEven does not go around it: IT decides.`
   : `The proxy set on this computer did not answer, so ${name} was not reached. Check the proxy setting, or ask IT.`);
 const failed = (code, kind) => Object.assign(new TypeError('fetch failed', { cause: Object.assign(new Error(code), { code }) }), kind ? { proxyKind: kind } : {});
@@ -48,6 +50,8 @@ export function readAddress(text) {
   try {
     const u = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(text) ? text : `http://${text}`);
     if (!['http:', 'https:'].includes(u.protocol) || !u.hostname) return null;
+    // a "#", "?" or "/" in a name or password cuts the address short, and a piece of it would be looked up as a computer
+    if (/[#?/\\].*@/.test(text.replace(/^[a-z][a-z0-9+.-]*:\/\//i, '')) || u.hash || u.search || u.pathname !== '/') return null;
     const auth = u.username ? `Basic ${Buffer.from(`${decodeURIComponent(u.username)}:${decodeURIComponent(u.password)}`).toString('base64')}` : '';
     return { host: u.hostname.replace(/^\[|\]$/g, ''), port: Number(u.port || (u.protocol === 'https:' ? 443 : 80)), tls: u.protocol === 'https:', auth };
   } catch { return null; }
@@ -215,7 +219,7 @@ async function once(url, { method = 'GET', headers, body, signal }, proxy, ca, i
 export async function netFetch(input, init, seams = {}) {
   const url = typeof input === 'string' || input instanceof URL ? String(input) : input.url;
   let proxy = await proxyFor(url, seams);
-  if (proxy?.broken) throw failed('PROXY_ADDRESS', 'dead');
+  if (proxy?.broken) throw failed('PROXY_ADDRESS', 'unread');
   if (!proxy || proxy.unsupported) return init === undefined ? fetch(input) : fetch(input, init);
   const how = init?.redirect ?? 'follow', body = init?.body;
   if (body != null && typeof body !== 'string' && !(body instanceof Uint8Array)) throw failed('PROXY_BODY', 'dead');
@@ -231,7 +235,7 @@ export async function netFetch(input, init, seams = {}) {
     if (r.status === 303 || ((r.status === 301 || r.status === 302) && method === 'POST')) { method = 'GET'; sent = undefined; }
     now = String(next);
     proxy = await proxyFor(now, seams);
-    if (proxy?.broken) throw failed('PROXY_ADDRESS', 'dead');
+    if (proxy?.broken) throw failed('PROXY_ADDRESS', 'unread');
     if (!proxy || proxy.unsupported) return fetch(now, { ...init, method, headers, body: sent });
   }
   throw failed('TOO_MANY_REDIRECTS');

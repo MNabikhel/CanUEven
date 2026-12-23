@@ -145,6 +145,8 @@ Object.assign(ZH, {
   'Move the CanUEven folder into your own user folder (not Documents or Desktop), then start CanUEven again. On a company computer, ask IT whether a security tool stopped it. Typed questions on Try it still work.': '请把 CanUEven 文件夹移到你自己的用户文件夹里（不要放在“文档”或“桌面”）。如果是公司电脑，请问 IT 部门是不是安全软件拦住了它。在“试一试”里仍然可以打字提问。',
   'Check the name in STT_MODEL in bridge/.env, or remove that line to use the standard speech model, then start CanUEven again. Typed questions on Try it still work.': '请检查 bridge/.env 里 STT_MODEL 的名称，或者删除那一行来使用标准的模型，然后重新启动 CanUEven。在“试一试”里仍然可以打字提问。',
   'The proxy on this network did not let CanUEven reach GitHub, so nothing was sent. CanUEven does not go around it: IT decides.': '这个网络的代理服务器不让 CanUEven 连接 GitHub，所以什么都没有发送。CanUEven 不会绕过它：由 IT 部门决定。',
+  'The proxy address set on this computer cannot be read, so huggingface.co was not reached. Check the proxy setting, or ask IT.': '这台电脑设置的代理服务器地址无法读取，所以没有连上 huggingface.co。请检查代理设置，或请问 IT 部门。',
+  'The proxy address set on this computer cannot be read, so GitHub was not reached. Check the proxy setting, or ask IT.': '这台电脑设置的代理服务器地址无法读取，所以没有连上 GitHub。请检查代理设置，或请问 IT 部门。',
   'The proxy set on this computer did not answer, so GitHub was not reached. Check the proxy setting, or ask IT.': '这台电脑设置的代理服务器没有回应，所以没有连上 GitHub。请检查代理设置，或请问 IT 部门。',
   'The proxy on this network did not let CanUEven reach huggingface.co, so nothing was sent. CanUEven does not go around it: IT decides.': '这个网络的代理服务器不让 CanUEven 连接 huggingface.co，所以什么都没有发送。CanUEven 不会绕过它：由 IT 部门决定。',
   'The proxy set on this computer did not answer, so huggingface.co was not reached. Check the proxy setting, or ask IT.': '这台电脑设置的代理服务器没有回应，所以没有连上 huggingface.co。请检查代理设置，或请问 IT 部门。',
