@@ -15,7 +15,7 @@ export const WORDS = {
     failed: 'That did not work. Nothing was changed.',
     unsure: 'That may not have been done. Check in the service before you try it again.',
     lost: 'CanUEven did not answer, so it is not known whether that was done. Look, before you try it again.',
-    doIt: 'Do this', notThere: 'That is not on the screen just now.', done: 'Done.', notDone: 'Not done: {x}. ', wasNot: 'Not done: ',
+    doIt: 'Do this', notThere: 'That is not on the screen just now.', inApp: 'In CanUEven:', done: 'Done.', notDone: 'Not done: {x}. ', wasNot: 'Not done: ',
   },
   zh: {
     field: '提问，或者说出你想要的',
@@ -30,6 +30,6 @@ export const WORDS = {
     failed: '没有成功，什么都没有改。',
     unsure: '可能没有做成。请先到那个服务里看一看，再重试。',
     lost: 'CanUEven 没有回应，所以不知道刚才是否做成了。请先看一看，再决定要不要重做。',
-    doIt: '执行', notThere: '这个现在不在屏幕上。', done: '完成了。', notDone: '没有做：{x}。', wasNot: '没有做：',
+    doIt: '执行', notThere: '这个现在不在屏幕上。', inApp: '在 CanUEven 里：', done: '完成了。', notDone: '没有做：{x}。', wasNot: '没有做：',
   },
 };
