@@ -129,6 +129,8 @@ export async function carryOut(planned, ctx) {
     if (!r && steps[i].ways.length === 1 && steps[i].ways[0].of.kind === 'service') { out.lines.push({ from: '', text: say.foundNone(nameOf(steps[i].ways[0].of, ctx)), no: true }); continue; }
     if (!r) { out.lines.push({ from: '', text: say.none(cut(steps[i].part ?? '', 60)), no: true }); continue; }
     if (r.trouble && out.lines.some((l) => l.text === r.trouble)) continue;                 // the same for all of them: said once
+    // where it was looked is no order that went wrong: it stands under the answer, without a cross (index.mjs)
+    if (r.trouble && r.of.id === 'own:looked') { out.looked = r.trouble; continue; }
     if (r.trouble) { out.lines.push({ from: '', text: r.trouble, no: true }); continue; }
     if (r.cloud) { out.lines.push({ from: '', text: say.cloud(ctx.cfg.provider.name), no: true }); continue; }
     if (r.which) { out.lines.push({ from: '', text: say.which(r.which.map((o) => nameOf(o, ctx)).join(ctx.zh ? '、' : ', ')), no: true }); continue; }
@@ -150,6 +152,8 @@ export async function carryOut(planned, ctx) {
     try { said = await inWords(told.map((t) => ({ from: t.line.from, text: t.text })), question, ctx); } catch { /* then code shows it */ }
     if (said && !over()) out.lines = [{ from: '', text: said }, ...out.lines.filter((l) => l.of?.id === 'own:notes' || !told.some((t) => t.line === l))];
   }
+  // "Sample: - Buy oat milk": one line goes without its dash, and a list begins on the line below its name
+  for (const l of out.lines) if (l.from && l.text.startsWith('- ')) l.text = l.text.includes('\n') ? `\n${l.text}` : l.text.slice(2);
   return out;
 }
 /** May the model that answers be shown this finding? The same as for what an app asks it (glassapps/runner.mjs, askModel), or stricter.

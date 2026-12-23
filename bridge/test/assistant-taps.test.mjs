@@ -112,3 +112,12 @@ test('a service that was asked and had nothing is named, beside the ordinary ans
   const own = await say('where did I write something about the door code', { cfg: CLOUD });
   assert.match(own.reply, /on the fridge/); assert.match(own.reply, /Looked in: .*Notion/);
 });
+
+test('where it was looked stands under the answer, and neither is marked as not done', async (t) => {
+  const service = await fakeService({ tools: [{ name: 'search_pages', description: 'Search', annotations: { readOnlyHint: true }, inputSchema: { type: 'object', required: ['query'], properties: { query: { type: 'string' } } } }] });
+  service.twist.call = (m, res, answer) => answer({ content: [{ type: 'text', text: '' }], structuredContent: { results: [] } });
+  const { id } = await c.addService({ address: service.address, name: 'Notion' });
+  t.after(async () => { await c.remove(id); service.close(); });
+  const r = await say('find Rome everywhere'), lines = r.tool.lines;
+  assert.deepEqual(lines.map((l) => [l.text.slice(0, 7), Boolean(l.no)]), [['Nothing', false], ['Looked ', false]]);
+});

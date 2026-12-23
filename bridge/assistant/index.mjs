@@ -229,7 +229,8 @@ export async function run(plan, ctx) {
   const got = await carryOut(plan.steps, ctx), id = crypto.randomBytes(8).toString('hex');
   for (const text of plan.lines ?? []) got.lines.push({ from: '', text, no: true });
   if (plan.left) got.lines.push({ from: '', text: say.left(plan.left), no: true });
-  if (plan.nothing) got.lines.push({ from: '', text: say.everywhere(plan.nothing), no: true });       // under the places that could not be looked in
+  if (plan.nothing) got.lines.push({ from: '', text: say.everywhere(plan.nothing) });                  // under the places that could not be looked in
+  if (got.looked) got.lines.push({ from: '', text: got.looked });
   const own = got.also.length > 0;                                         // timers and lines the page itself takes back
   if (got.undos.length || own) { for (const [k, v] of done) if (v.until < Date.now()) done.delete(k); done.set(id, { own, undos: got.undos, until: Date.now() + UNDO_MS, undone: null }); }
   const lines = await Promise.all(got.lines.map(async (l) => ({ from: l.from, text: await ctx.script(l.text), ...(l.no ? { no: true } : {}), ...(l.done ? { done: true } : {}) })));

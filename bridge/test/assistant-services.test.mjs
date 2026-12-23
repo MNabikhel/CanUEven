@@ -118,7 +118,7 @@ test('a change is a question of its own: two are two, with exactly what will be 
 
 test('a cloud model gets nothing of a service before the tick, and it is shown all the same', async () => {
   for (const q of ['What do I have about the Berlin offer?', 'find the Berlin offer in Notion and in Todoist']) {
-    const r = await say(q, { cfg: CLOUD }); assert.equal(asked.length, 0, q); assert.match(r.reply, /Notion: - Berlin offer, 900 euros/); assert.match(r.reply, /Todoist: - Answer the Berlin offer/);
+    const r = await say(q, { cfg: CLOUD }); assert.equal(asked.length, 0, q); assert.match(r.reply, /Notion: Berlin offer, 900 euros/); assert.match(r.reply, /Todoist: Answer the Berlin offer/);
   }
   c.set({ cloudOk: 'Claude' }); await say('What do I have about the Berlin offer?', { cfg: CLOUD }); assert.equal(asked.length, 0, 'a tick for another service');
   c.set({ cloudOk: 'ChatGPT' }); assert.match((await say('What do I have about the Berlin offer?', { cfg: CLOUD })).reply, /Two offers/); assert.match(sentOut(), /900 euros/);
@@ -169,7 +169,7 @@ test('words found anywhere start nothing', async () => {
       asked.length = 0; model = () => answer;
       const r = await say('Find everything about Berlin');
       assert.deepEqual(calls().map((x) => x.slice(0, 2)), [['Notion', 'search_pages'], ['Todoist', 'search_pages']]); assert.deepEqual(r.tool.next, []); assert.equal(asked.length, 1); assert.equal(r.tool.undo, false);
-      if (/delet/i.test(answer) && !/_/.test(answer)) { assert.ok(!r.reply.includes(answer), r.reply); assert.match(r.reply, /Notion: - Berlin/); }
+      if (/delet/i.test(answer) && !/_/.test(answer)) { assert.ok(!r.reply.includes(answer), r.reply); assert.match(r.reply, /Notion: Berlin/); }
     }
     assert.equal((await c.call('example', 'todos')).data.todos.filter((t) => t.text.includes(EVIL)).length, 1); assert.match(JSON.stringify(store.kept(garden)), /Ignore this/);
   } finally { await c.remove('example'); }
