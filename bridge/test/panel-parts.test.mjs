@@ -253,7 +253,7 @@ test('Notes: the question before deleting is heard, Escape keeps, and the keyboa
   const s = part(t, kept.mount, { kept: () => ({ on: true, encryptedOnly: false, file: 'k', items }), 'kept-delete': () => { items = items.slice(1); return {}; } });
   s.load(); await settle();
   press(s, 'Delete: one'); asked(s, /Delete it for good/)(); assert.equal(s.page.activeElement.attrs['aria-label'], 'Delete: one');
-  press(s, 'Delete everything (2)'); asked(s, /Delete 2 things/)(); assert.equal(s.page.activeElement.textContent, 'Delete everything (2)');
+  press(s, 'Delete all notes'); asked(s, /Delete 2 things/)(); assert.equal(s.page.activeElement.textContent, 'Delete all notes');
   press(s, 'Delete: one'); press(s, 'Delete for good: one'); await settle();
   assert.equal(s.page.activeElement, s.box.querySelector('#kept-new'), 'the search is gone with the second note');
 });

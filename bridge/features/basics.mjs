@@ -81,7 +81,8 @@ function zhRequest(whole) {
   const seen = s.match(/^(?:看看?|显示|顯示|打开|打開)(?:我的)?((?:购物|購物|行李|待办|待辦|检查|檢查)?(?:清单|清單|列表))$/u);
   if (seen) return { kind: 'list', do: 'show', ...named_(seen[1]) };
   const add = s.match(/^(?:把)?(.+?)(?:加到|加入|放到|添加到)(?:我的)?((?:购物|購物|行李|待办|待辦)?(?:清单|清單|列表))(?:里|裡|中|上)?$/u);
-  if (add) return /(?:加到|加入|放到|添加到)(?:我的)?(?:购物|購物|行李|待办|待辦)?(?:清单|清單)/u.test(add[1]) ? null : withItems({ kind: 'list', do: 'add', title: '', ...named_(add[2]), items: saidItems(add[1]) });
+  // "昨天提醒我……，把牛奶加到清单" is two things, never two lines of a list
+  if (add) return /(?:提醒|计时|計時).*[，,；;。]\s*把|(?:加到|加入|放到|添加到)(?:我的)?(?:购物|購物|行李|待办|待辦)?(?:清单|清單)/u.test(add[1]) ? null : withItems({ kind: 'list', do: 'add', title: '', ...named_(add[2]), items: saidItems(add[1]) });
   const named = s.match(/^(?:做|列|写|寫|建|来|來)?(?:一)?(?:个|個|份|张|張)?((?:购物|購物|行李|待办|待辦|检查|檢查)(?:清单|清單))\s*[:：，,]\s*(.+)$/u);
   if (named && !/^[购購]/u.test(named[1]) && isOccasion(named[1], named[2])) return { kind: 'list', do: 'make', topic: short(`${named[2]}${named[1]}`, 200) };
   if (named) return withItems({ kind: 'list', do: 'start', title: named[1], items: saidItems(named[2]) });
@@ -271,7 +272,7 @@ export default {
       if (declines(raw)) return { reply: ctx.zh ? await ctx.script('模型不愿意写这个清单。请换个说法。') : 'The model declined to make that list. Say it in other words.' };
       const items = readList(raw);
       if (items.length) return made({ kind: 'list', do: 'start', title: title(asked.topic), items }, check);
-      return { reply: ctx.zh ? '模型没有写出清单，请换个说法再试一次。' : 'The model did not come up with a list. Say it another way and try again.' };
+      return { reply: ctx.zh ? '模型没有写出清单，请换个说法。' : 'The model did not come up with a list. Say it another way.' };
     }
     const about = asked.picture ? (ctx.zh ? '图片里的内容' : 'what the picture shows') : asked.topic || (ctx.zh ? '常识' : 'general knowledge'), level = asked.level ?? '';
     const { reply, raw, check } = asked.picture ? await write({ system: QUIZ_SEEN, want: quizWant({ about, level, zh: ctx.zh }), enough: (t) => enough('quiz', t) }) : {};

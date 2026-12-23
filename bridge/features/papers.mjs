@@ -35,6 +35,7 @@ function headOf(text) {
   try { const h = JSON.parse(text.replace(/^\ufeff/, '').split('\n')[0]); if (h && typeof h.name === 'string') return h; } catch { /* damaged */ }
   return { name: 'Damaged paper', kind: 'damaged', pages: 0, note: 'The file in CanUEven’s folder was changed or cut off. Delete this and add your paper again.', added: 0, chars: 0 };
 }
+const PAPER = /^([a-f0-9]{12})\.txt$/;
 const heads = new Map();                   // file -> { at, size, head }: the first lines read so far
 /** What there is: [{ id, name, kind, pages, note, added, chars }], the newest first. */
 export function listPapers(ctx) {
@@ -45,7 +46,7 @@ export function listPapers(ctx) {
   }
   const out = [];
   for (const name of names) {
-    const id = name.match(/^([a-f0-9]{12})\.txt$/)?.[1];
+    const id = name.match(PAPER)?.[1];
     if (!id) continue;
     const file = path.join(dirOf(ctx), name);
     try {
@@ -424,7 +425,8 @@ export default {
     { en: 'In my papers, when is the rent due?', zh: '在我的文件里，通知期是多久？', about: { en: 'Shows the sentence from the papers you added on My things.', zh: '显示你在“我的内容”里添加的文件中的原句。' } },
     { en: 'What papers do I have?', zh: '我有哪些文件？', command: true, about: { en: 'Lists the papers you added.', zh: '列出你添加的文件。' } },
   ],
-  ready(ctx) { try { return listPapers(ctx).length > 0; } catch { return false; } },
+  // by the names alone: this is asked at every status check of a screen, and no paper is looked into for it
+  ready(ctx) { try { return fs.readdirSync(dirOf(ctx)).some((n) => PAPER.test(n)); } catch { return false; } },
   async match(text, ctx) {
     questionFirst();
     if (ownOff(ctx, 'own:papers')) { shown = null; return papersWant(text, ctx); }

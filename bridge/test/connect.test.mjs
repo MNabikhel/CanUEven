@@ -346,3 +346,13 @@ test('a calendar is held in memory for a day and no longer, also when nobody ask
   now += day - 1000; t.mock.timers.tick(day - 1000); assert.equal(await read(), '"v1"', 'the day starts again with each reading');
   now += day; t.mock.timers.tick(day); assert.equal(await read(), '', 'a day without a reading: gone, so it is fetched whole');
 });
+
+test('a long to-do is shortened on the glasses, never that it is on the list', async () => {
+  const { default: tool } = await import('../glasses/connect.js'), text = 'Ask the landlord whether the lease can be ended three months early and what it would cost if not. '.repeat(3);
+  for (const [lang, done, fact] of [['en', 'add', 'is on your list'], ['en', 'tick', 'is ticked off'], ['zh', 'add', '已加到清单']]) {
+    let now = 0; const it = tool.create({ now: () => now, open: () => true, isOpen: () => true, leave() {}, redraw() {}, sure: () => true, post: async () => ({ ok: true }) });
+    it.take({ kind: 'connect', id: 'c', lang, connector: 'Todoist', title: 'x', lines: [], todo: { do: done, text: lang === 'zh' ? '问房东旧办公室的租约能不能提前结束。'.repeat(12) : text } });
+    for (let i = 0; i < 9; i++) it.down(); now += 1000; it.tap(); await new Promise((r) => { setTimeout(r, 5); });
+    const said = it.screen(); assert.ok(said.join('').replace(/\s+/g, ' ').includes(fact), said.join('\n')); assert.ok(said.join('').includes('...'), 'the name is what was shortened'); assert.ok(said.length <= LINES);
+  }
+});

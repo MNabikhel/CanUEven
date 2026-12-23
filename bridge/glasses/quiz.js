@@ -11,7 +11,7 @@ import { labelled } from './language.js';
 const WORDS = {
   en: {
     question: 'Question', quizKeys: 'Tap: answer   Swipe: move', right: 'Right!', wrong: 'Not quite. It is:', next: 'Tap: next', yours: 'You said:',
-    score: 'Your score', all: 'All right, well done!', ended: 'The AI wrote this quiz and can be wrong.', missed: 'The missed ones again', more: 'New questions', close: 'Close', writing: 'Writing new questions...', coming: 'Writing question {n} of {k}', shut: 'Double tap: close',
+    score: 'Your score', all: 'All correct, well done!', ended: 'The AI wrote this quiz and can be wrong.', missed: 'The missed ones again', more: 'New questions', close: 'Close', writing: 'Writing new questions...', coming: 'Writing question {n} of {k}', shut: 'Double tap: close',
   },
   zh: {
     question: '问题', quizKeys: '轻点：回答   滑动：移动', right: '答对了！', wrong: '不对，答案是：', next: '轻点：下一题', yours: '你选了：',

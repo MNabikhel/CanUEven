@@ -48,7 +48,9 @@ export function mountChat({ $, go, openTool, post, changed, way, cloudBuild }) {
     confirm: async (entry) => {
       const connect = entry.kind === 'connect', lang = pageLanguage();
       const r = await post(`do/${connect ? 'connect-yes' : 'kept-yes'}`, { id: entry.id, ...(connect && lang.startsWith('zh') ? { lang } : {}) });
-      return r.again ? { again: r.again } : r.ok !== false;
+      if (r.again) return { again: r.again };
+      // the computer answered: its reason is shown, and unless it says itself that nobody knows, it was not done
+      return r.ok !== false || { why: (lang === 'en' ? r.en : r.zh) ?? '', unsure: r.unsure === true };
     },
     changed: () => { changed(); look(); },
   });

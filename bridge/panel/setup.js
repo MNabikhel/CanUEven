@@ -34,7 +34,7 @@ export function setupSteps({ health, pc, setup, nowhere = false, openFor = 0, no
     browser: "The page is open in an ordinary browser, not in the Even app. The phone's camera does that. In the Even app, open Even Hub and tap Scan QR there.",
     refused: 'The Even app has the page, but the glasses did not take it. Put the glasses on, check in the Even app that they are connected, then scan the code again.',
     lost: 'The Even app lost the glasses. Take them out of the case and keep them near the phone. If they do not come back, scan the code again.',
-  }[glasses] ?? 'Put the glasses on. The display lights up when the page is open.');
+  }[glasses] ?? 'Put the glasses on. They light up when the page is open.');
 
   step('Your first question was answered', asked === 'answered', asked ? 'bad' : '', {
     microphone: 'The microphone did not start. Allow the microphone for the Even app in the phone\'s settings, then tap the touchpad again.',
@@ -67,7 +67,7 @@ export function homeState({ health: h, pc, setup, lm = null, getting = '', platf
   if ((none || tooBig) && lm.download?.error) return is('no model', 'The download did not work', lm.download.error, true);
   if (tooBig) return is('no model', 'This model is too large', `The model in LM Studio needs more memory than this computer has. ${lm.suggestion.name} (${lm.suggestion.gb} GB) fits.`);
   if (none && !lm.suggestion) return is('fault', 'A model is missing', llm.error);      // none that fits can be offered: the reason, and the settings
-  if (none) return is('no model', 'One thing is missing: a model', 'LM Studio is running. It needs a model that answers.');
+  if (none) return is('no model', 'One thing is missing: a model', 'LM Studio is running.');
   if (!llm.ok && own && (lm?.starting || llm.starting)) return is('loading', 'Almost ready', 'LM Studio is starting. That takes a minute and needs nothing from you.');
   if (!llm.ok && own && llm.code === 'unreachable') return is('fault', 'LM Studio is not answering', lm?.startWhy || (llm.at && llm.at !== 'here' ? llm.error : 'Its server is off. The glasses wait until it is back.'));
   if (!llm.ok) return is('fault', llm.code === 'token' && own ? 'LM Studio asks for a token' : 'The AI is not answering', llm.error);
@@ -80,15 +80,15 @@ export function homeState({ health: h, pc, setup, lm = null, getting = '', platf
   if (phone.state !== 'ok') {
     if (!pc.targets?.length) {
       return pc.localOnly ? is('blocked', "The phone can't connect yet", 'This computer accepts no connections from other devices.')
-        : pc.encryptedOnly ? is('no safe way', 'The phone needs an encrypted way in', 'Work IQ is on, so the phone needs an encrypted connection, and none is set up.')
+        : pc.encryptedOnly ? is('no safe way', 'The phone needs an encrypted way in', 'Work IQ is on, and no encrypted connection is set up.')
           : is('no network', 'No network connection', 'Connect this computer to Wi-Fi. The code appears by itself.');
     }
     if (pc.phoneSeenAt || before) return is('away', 'Ready for the glasses', phone.state === 'bad' && pc.phoneSeenAt ? phone.detail : 'The page stops when the phone locks. Scan the code again.', phone.state === 'bad' && Boolean(pc.phoneSeenAt));
-    return is('first', 'Connect your glasses', phone.state === 'bad' ? phone.detail : 'This computer is ready. Three steps are left.', phone.state === 'bad');
+    return is('first', 'Connect your glasses', phone.state === 'bad' ? phone.detail : 'This computer is ready.', phone.state === 'bad');
   }
   if (glasses.state !== 'ok') {
     if (setup?.glasses === 'browser') return is('first', 'Connect your glasses', glasses.detail, true);       // the code has to be scanned again, in the Even app
-    return is('glasses', 'Put your glasses on', glasses.state === 'bad' ? glasses.detail : 'The phone is connected. The display lights up when CanUEven is open.', glasses.state === 'bad');
+    return is('glasses', 'Put your glasses on', glasses.state === 'bad' ? glasses.detail : 'The phone is connected. Your glasses light up when CanUEven is open on it.', glasses.state === 'bad');
   }
   if (asked.state === 'bad') return is('question', 'The last question did not work', asked.detail, true);
   if (asked.state !== 'ok' && !before) return is('question', 'Ask your first question', 'Tap the touchpad, ask “Why is the sky blue?”, and tap again.');
@@ -104,7 +104,7 @@ export function homeFacts({ health: h, pc, setup, now = Date.now() }) {
     ['Model', !llm.ok ? 'Not ready' : `Ready, ${llm.cloud ? `at ${llm.provider}, over the internet` : llm.at && llm.at !== 'here' ? at(llm.at) : 'on this computer'}${llm.loaded === false && !llm.loading ? '. The first question will be slow while LM Studio loads it.' : ''}`, llm.ok],
     ['Hearing', !stt.ok ? stt.error : `Ready, ${stt.mode === 'command' ? 'by a program you set up' : stt.at && stt.at !== 'here' ? at(stt.at) : 'on this computer'}${stt.note ? `. ${stt.note}` : ''}`, stt.ok],
     ...(workIq?.on ? [['Work IQ', workIq.error ? `The last question could not use it. ${workIq.error}` : `On. Questions about your work are looked up in Microsoft 365, through ${workIq.via === 'program' ? "Microsoft's Work IQ program" : 'LM Studio'}. Every answer ends with "(from Work IQ)" or "(not from Work IQ)".`, !workIq.error]] : []),
-    ...(here ? [['Phone', 'Connected', true], ...(shows ? [['Glasses', 'Show CanUEven', true]] : [])] : []),
+    ...(here ? [['Phone', 'Connected', true], ...(shows ? [['Glasses', 'Showing CanUEven', true]] : [])] : []),
   ];
 }
 

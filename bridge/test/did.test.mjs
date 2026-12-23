@@ -162,9 +162,35 @@ test('drawn: one line large, several with a sign each, all of it within the disp
       assert.ok(s, note); assert.ok(s.texts.length <= 6, `${note}: the page has two texts of its own, and 8 is the most`); assert.ok(s.pictures.flatMap(pieces).length <= 4, note);
       for (const p of [...s.texts, ...s.pictures]) assert.ok(p.x + p.w <= 576 && p.y + p.h <= 288, `${note} ${JSON.stringify(p)}`);
       for (const t of s.texts) { const l = t.text.split('\n'); assert.ok(l.length * 27 <= t.h); for (const x of l) assert.ok(pixelsOf(x) <= t.w, `${note} ${x}`); }
-      const ys = s.texts.map((t) => [t.y, t.y + t.h - 2]).sort((a, b) => a[0] - b[0]); ys.slice(1).forEach((y, i) => assert.ok(ys[i][1] <= y[0] || n === 1, `${note} ${JSON.stringify(ys)}`));
+      // one under the other; only the page count stands beside the first row, past where its words end
+      const ys = s.texts.filter((t) => !/^\d+\/\d+$/.test(t.text)).map((t) => [t.y, t.y + t.h - 2]).sort((a, b) => a[0] - b[0]); ys.slice(1).forEach((y, i) => assert.ok(ys[i][1] <= y[0] || n === 1, `${note} ${JSON.stringify(ys)}`));
+      for (const c of s.texts.filter((t) => /^\d+\/\d+$/.test(t.text))) for (const t of s.texts) if (t !== c && t.y < c.y + c.h && c.y < t.y + t.h) assert.ok(t.x + t.w <= c.x, `${note} ${c.text} over ${t.text}`);
+      assert.ok(s.texts.every((t) => t.x >= 16 || t.text === ''), `${note}: one left edge`);
       assert.match(s.texts.at(-1).text, /^(?:Tap: talk|轻点：说话)/);
     }
+  } finally { delete globalThis.document; }
+});
+
+test('the sign of a card says what is known: no tick beside "not", a ring while nobody knows', async () => {
+  const pen = { font: '', measureText: (t) => ({ width: (pixelsOf(t) * parseFloat(pen.font.match(/([\d.]+)px/)[1])) / 17 }) };
+  globalThis.document = { createElement: () => ({ getContext: () => pen }) };
+  try {
+    const signs = (g) => g.scene.pictures.map((p) => p.key).join('');
+    for (const [also, sign] of [[[], 'cross'], [[start], 'flag']]) {
+      const g = await worn({ post: (name) => (name === 'did-undo' ? { ok: false } : {}) });
+      g.tools.take(card({ undo: true, also, lines: [line('Water', '4 glasses today.')] })); await g.wait(700); g.tools.up(); await soon();
+      assert.ok(signs(g).includes(`"icon":"${sign}"`), sign); assert.ok(!signs(g).includes('"icon":"check"'), 'no tick');
+    }
+  } finally { delete globalThis.document; }
+});
+test('a row of a few lines is not split over two pages, and the count stands at the top', async () => {
+  const pen = { font: '', measureText: (t) => ({ width: (pixelsOf(t) * parseFloat(pen.font.match(/([\d.]+)px/)[1])) / 17 }) };
+  globalThis.document = { createElement: () => ({ getContext: () => pen }) };
+  try {
+    const g = await worn(), rows = Array.from({ length: 14 }, (_, i) => line('Tasks', i % 3 === 2 ? `Order ${i + 1} was not done: the service did not answer.` : `Order ${i + 1} is done.`));
+    g.tools.take(card({ lines: rows })); g.tools.down();
+    const [first, count] = [g.scene.texts[0], g.scene.texts.find((t) => /^2\/\d$/.test(t.text))];
+    assert.match(first.text, /^Tasks: /); assert.equal(count.y, 12); assert.match(g.scene.texts.at(-1).text, /Down: read on$/);
   } finally { delete globalThis.document; }
 });
 test('a stop says what happened and never the order again; with no timer at all, that is what it says', async () => {
@@ -204,4 +230,13 @@ test('lines come off the list quietly, one that is not there is said, and Up put
   g.tools.take(card({ undo: true, also: [{ kind: 'list', do: 'change', off: ['milk', 'tea'] }], lines: [line('Checklists', 'Taken off: milk.')] }));
   assert.deepEqual(g.text.split('\n').filter(Boolean), ['Off your list: milk', 'Not on your list: tea', 'Tap: talk   Up: take back']);
   assert.match(g.tools.note, /2 left/); await g.wait(700); g.tools.up(); assert.match(g.tools.note, /3 left/);
+});
+
+test('a focus session that comes after the lines is named, and a card closed before it says that it was not started', async () => {
+  const focus = { kind: 'focus', do: 'start', work: 25, rest: 5 }, pepper = card({ undo: true, lines: [line('Checklists', 'pepper')], open: focus });
+  const g = await worn(); g.tools.take(pepper);
+  assert.match(g.text, /Focus session: starts next/);
+  g.tools.close(); assert.equal(g.tools.open, 'did', 'the card stays to say so'); assert.match(g.text, /Focus session: not started/); assert.doesNotMatch(g.text, /starts next/);
+  await g.pass(5); assert.equal(g.tools.note, ''); g.tools.close(); assert.ok(!g.tools.open);
+  const h = await worn(); h.tools.take(pepper); await h.pass(4); assert.equal(h.tools.open, 'focus');
 });

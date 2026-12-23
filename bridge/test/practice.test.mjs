@@ -13,6 +13,8 @@ import { featureFor } from '../features/index.mjs';
 import { makeTools } from '../glasses/index.js';
 import { reasons } from '../glasses/decide.js';
 import { LINES, pixelsOf } from '../glasses/text.js';
+import cardsPart from '../panel/cards.js';
+import { fakePage } from './fixtures/dom.mjs';
 
 const about = (s) => practiceRequest(s)?.about ?? null;
 test('practice: a talk with somebody is recognised, as people say it', () => {
@@ -470,4 +472,28 @@ test('every screen fits on the display, in each language, with the longest words
       assert.ok(Buffer.byteLength(s) <= 999, s);
     }
   }
+});
+
+/** A window of the screen My things: the part's own file, on a page of stand-ins, with the feature itself as the computer. */
+function thingsWindow(part, feature, ctx) {
+  globalThis.addEventListener ??= () => {};                                // the part asks before the page is left
+  const page = fakePage(), box = (globalThis.document = page).createElement('div');
+  let open;
+  const run = async (method, name, body) => { const [route, query] = name.split('?'); return structuredClone(await feature.pc[`${method} ${route}`](ctx, { body, query: new URLSearchParams(query) })); };
+  part.mount(box, { get: (name) => run('GET', name), post: (name, body) => run('POST', name, body), say() {}, count() {}, call() {}, shown: (fn) => { open = fn; } });
+  const settle = () => new Promise((r) => { setTimeout(r, 20); });
+  return { box, open: async () => { globalThis.document = page; await open(); await settle(); }, press: async (words) => { globalThis.document = page; box.querySelectorAll('button').find((b) => b.textContent === words).press(); await settle(); } };
+}
+
+test('cards saved in one window are not written over by a window opened before', async (t) => {
+  t.after(() => { delete globalThis.document; });
+  const ctx = context([], { folder: temp() }), stored = async () => (await cards.pc['GET cards'](ctx)).sets[0].cards.map((c) => c.front);
+  await cards.pc['POST cards-save'](ctx, { body: { title: 'Spanish', text: 'gato = cat' } });
+  const a = thingsWindow(cardsPart, cards, ctx), b = thingsWindow(cardsPart, cards, ctx);
+  await a.open(); await b.open();
+  await b.press('Change'); b.box.querySelector('textarea').value = 'gato = cat\nperro = dog'; await b.press('Save cards'); assert.deepEqual(await stored(), ['gato', 'perro']);
+  await a.press('Change'); await a.press('Save cards');
+  assert.deepEqual(await stored(), ['gato', 'perro']); assert.match(a.box.textContent, /changed somewhere else/);
+  await a.press('Save cards'); assert.deepEqual(await stored(), ['gato'], 'a second Save is meant');
+  fs.rmSync(ctx.folder, { recursive: true });
 });

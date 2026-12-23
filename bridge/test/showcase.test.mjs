@@ -168,6 +168,12 @@ test('Ready Together: correcting a dish keeps the dish', async () => {
     const a = open('ready-together', { says: ['chicken 75, beans 8', said] }); await a.start(); await a.tap(); await a.many('up', 2); await a.tap(); assert.ok(a.text.includes(is), `${said}: ${a.text}`);
   }
 });
+test('Ready Together: minutes more or less, a dish taken out, and "not that"', async () => {
+  const try1 = async (first, said, lang) => { const a = open('ready-together', { lang, says: [first, said] }); await a.start(); await a.tap(); await a.many('up', 2); await a.tap(); return a.text; };
+  for (const [said, is] of [['5 more minutes', 'Beans  13'], ['add 5 minutes', 'Beans  13'], ['2 minutes less', 'Beans  6'], ['50 minutes not 40', 'Beans  50']]) assert.ok((await try1('chicken 75, beans 8', said)).includes(is), said);
+  for (const said of ['delete this one', 'remove that one', 'take this one out']) { const is = await try1('chicken 75, beans 8', said); assert.doesNotMatch(is, /Beans|Delete|Remove|Take/, said); assert.match(is, /Chicken/, said); }
+  assert.match(await try1('鸡75分钟，豆角8分钟', '再加五分钟', 'zh'), /豆角 {2}13/);
+});
 test('Ready Together: the example says what it is, and is not kept until it is started', async () => {
   const a = open('ready-together', { says: ['rice 20'] }); await a.start(); await a.down(); assert.match(a.text, /^EXAMPLE/); assert.equal(a.kept.plan ?? null, null);
   await a.many('down', 1); await a.tap(); assert.doesNotMatch(a.text, /EXAMPLE|Roast/); assert.match(a.text, /Rice/);
@@ -184,6 +190,13 @@ test('Look Up finds the sky where it is', () => {
   for (const [city, when, id, high, wind] of JSON.parse(fs.readFileSync(new URL('./fixtures/sky.json', import.meta.url), 'utf8'))) {
     const s = inside.look(id, Date.parse(when), inside.cityIn(city));
     assert.ok(Math.abs(s.high - high) < 0.3 && Math.abs(((s.wind - wind + 540) % 360) - 180) * Math.cos((high * Math.PI) / 180) < 0.3, `${id} over ${city}: ${s.high} ${s.wind}, not ${high} ${wind}`);
+  }
+});
+test('Look Up: a sentence with no app open draws once, a named planet too', async () => {
+  for (const [lang, said] of [['en', 'What can I see in the sky tonight'], ['en', 'Where is Mars in the sky'], ['zh', '金星现在在哪里']]) {
+    const a = open('look-up', { lang, at: new Date(Date.UTC(2026, 11, 22, 22, 0)), kept: { city: 'London' } });
+    assert.ok(await a.said(said, {}), said);
+    assert.equal(a.drawn.length, 1, said);
   }
 });
 test('Look Up knows the city in what was said', () => {
@@ -471,6 +484,10 @@ test('Promises: the days people say, on any day of the week and at the end of a 
     ['2026-12-22 10:00', '买5号电池', { '买5号电池': '' }], ['2026-12-22 10:00', '两三天内交报告', { '两三天内交报告': '' }], ['2026-12-22 10:00', '买二十斤苹果', { '买二十斤苹果': '' }], ['2026-12-22 10:00', '十几天后交报告', { '十几天后交报告': '' }],
   ]) for (const [words, due] of Object.entries(said)) { const got = all[/[a-z]/i.test(words) ? 'en' : 'zh'].understand(words, moment(clockIs)); if (got.text !== text || got.due !== due) wrong.push(`${clockIs} ${words} -> ${got.text} ${got.due}, not ${text} ${due}`); }
   assert.deepEqual(wrong, []);
+});
+test('Promises: a week from a day is that day a week later', () => {
+  const now = +new Date(2026, 11, 23, 15, 0), heard = (s) => inBox(open('promises', { inside: ['understand'] }).inside.understand(s, new Date(now)));
+  for (const [said, due] of [['send the report a week from Friday', '2027-01-01'], ['send the report a week from today', '2026-12-30'], ['send the report a week tomorrow', '2026-12-31'], ['send the report a week on Monday', '2027-01-04'], ['send the report two weeks from today', '2027-01-06']]) assert.deepEqual(heard(said), { text: 'Send the report', due }, said);
 });
 test('Promises: a day of the month that this month does not have is kept for the next one that does', () => {
   const { inside } = open('promises', { inside: ['understand'] });

@@ -32,13 +32,15 @@ export default {
     let it = null;                         // phase: 'work', 'rest' or 'ready' (rested, waiting for a tap)
     const w = () => inLanguage(WORDS, it?.lang);
     const left = () => (it.end - (it.pausedAt || now())) / 1000;
-    const begin = (phase, minutes) => { it.phase = phase; it.end = now() + minutes * 60000; it.since = now(); it.pausedAt = 0; };
+    const begin = (phase, minutes) => { it.phase = phase; it.end = now() + minutes * 60000; it.since = now(); it.pausedAt = 0; it.seen = 0; it.slept = false; };
     const pause = () => { if (it.phase === 'work') it.pausedAt ||= now(); };
     const goOn = () => { if (it.pausedAt) it.end += now() - it.pausedAt; it.pausedAt = 0; };
     const dark = () => { const s = Math.floor((now() - it.since) / 1000); return s < BLINKS && s % 2 === 1; };   // the ring blinks as a whole; without pictures a bar does
     const blink = () => (dark() ? '\u3000'.repeat(3) : '█'.repeat(3));
     return {
       empty: () => !it,
+      /** The clock was set back (by is below zero): what was left of the round stays left. */
+      stepped(by) { if (it) { it.end += by; it.since += by; if (it.seen) it.seen += by; if (it.pausedAt) it.pausedAt += by; } },
       /** Work or rest has ended behind a talk's notes: the line that says so (stage.js). */
       due: () => (it?.owed ? [{ id: `focus ${it.round} ${it.phase}`, text: it.phase === 'rest' ? w().restNow : w().readyShort }] : []),
       keeps() { return this.note(); },
@@ -69,9 +71,9 @@ export default {
           return paint ? ringScene({ ...top, share: left() > 0 ? Math.ceil(left() / 60) / it.rest : 0, icon: 'cup', blank: dark(), name: t.restNow, lines: [{ text: time, lit: true }, fill(t.doneRound, { n })], keys: t.restKeys, words, page: 'rest' }) : words;
         }
         const minutes = Math.ceil(left() / 60), off = Boolean(it.pausedAt), keys = off ? joined(t.pausedKeys, t.closeEnd) : joined(t.keys, t.hide), title = off ? t.paused : fill(t.work, { n });
-        const words = page([title, '', '', minutes > 1 || off ? fill(t.left, { n: minutes }) : t.soon], [keys]);
+        const words = page([title, off ? fill(t.round, { n }) : '', '', minutes > 1 || off ? fill(t.left, { n: minutes }) : t.soon], [keys]);
         // once a minute the ring and the number change, and nothing else does
-        return paint ? ringScene({ ...top, share: minutes / it.work, number: String(minutes), unit: t.min, name: off ? t.stands : fill(t.round, { n }), lines: off ? [] : [fill(t.until, { t: timeText(it.end, { lang: it.lang }) })], dim: off, keys, words, page: 'work' }) : words;
+        return paint ? ringScene({ ...top, share: minutes / it.work, number: String(minutes), unit: t.min, name: off ? t.stands : fill(t.round, { n }), lines: off ? [fill(t.round, { n })] : [fill(t.until, { t: timeText(it.end, { lang: it.lang }) })], dim: off, keys, words, page: 'work' }) : words;
       },
       words() {
         const t = w(), n = it.round;
@@ -97,9 +99,14 @@ export default {
       tick() {
         if (it?.owed && takeOver()) it.owed = false;                       // the talk is paused or over: now as a whole
         if (!it || it.pausedAt || it.phase === 'ready' || left() > 0) return;
+        // A phone that slept: nobody looked for longer than a rest lasts since the round ended. A busy
+        // display or a ringing timer is not that: this is looked at every second, and the rest waits.
+        it.slept ||= now() - Math.max(it.end, it.seen) > it.rest * 60000;
+        it.seen = now();
         if (other('timer').ringing()) return;                              // it waits for a timer that is up
-        // work ends in rest, rest in waiting for a tap; both show themselves as soon as the display is free
-        const next = () => begin(it.phase === 'work' ? 'rest' : 'ready', it.rest);
+        // work ends in rest, rest in waiting for a tap; both show themselves as soon as the display is free.
+        // A rest that is over as well (the phone slept) is not begun now.
+        const next = () => begin(it.phase === 'work' && !it.slept ? 'rest' : 'ready', it.rest);
         // behind a talk the next part starts on time all the same
         if (keptClear()) { next(); it.owed = true; } else if (takeOver(next)) it.owed = false;
       },

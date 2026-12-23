@@ -111,7 +111,7 @@ function createWindow() {
     });
     if (choice === 1) e.preventDefault();
   });
-  // Settings has a change that is not saved (panel.js): the window would otherwise stay as it is and not say why.
+  // Something on the screen is not saved (panel.js, panel/): the window would otherwise stay as it is and not say why.
   // While CanUEven stops, or has stopped, nothing can be saved any more: then it goes on without asking.
   win.webContents.on('will-prevent-unload', (e) => {
     if (quitting || !bridge || process.env.G2_NO_CONFIRM === '1' || dialog.showMessageBoxSync(win, {

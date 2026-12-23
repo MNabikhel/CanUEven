@@ -346,7 +346,7 @@ const ASKS_OF = /\b(e-?mail|phone|address|birthday)(?: address| number)? (?:of|f
 export async function choose(c, conn, asked, ctx, { dates, dayName }) {
   // A question is offered only what looks. What changes something is offered only to an order to change it.
   const tools0 = await c.tools(conn.id, { signal: ctx.cancel }), on = tools0.filter((t) => t.on && !t.via), all = on.filter((t) => t.reads || asked.changes);
-  if (!all.length) return { none: on.length && !tools0.some((t) => t.reads) ? 'silent' : 'off' };
+  if (!all.length) return { none: on.length && !tools0.some((t) => t.reads) ? 'silent' : tools0.some((t) => t.isNew && t.reads) ? 'new' : 'off' };
   const want = asked.want, thing = asked.thing ?? null, now = Date.now(), changing = all.filter((t) => !t.reads), subject0 = thing ? '' : asked.changes ? subjectOf(want) || intoOf(want) : '';
   // what is saved only by a press in the service's own app can not be done from here
   if (asked.changes && (thing || subject0) && likely(changing, want, 1).some(onlyPrepares)) return { none: 'prepares' };
@@ -450,7 +450,7 @@ export async function serviceAnswer(c, conn, asked, ctx, lent) {
   // "turn it off", with nothing shown before: there is no "it"
   if (asked.changes && !asked.thing && /^(?:\w+ ){1,2}(?:it|that|this|them)(?: (?:on|off|up|down|to\b.*|as\b.*))?$/i.test(asked.want)) return { reply: say.whichOne };
   const picked = lent.picked ?? await choose(c, conn, asked, ctx, lent);      // picked: chosen already, by the assistant
-  if (picked.none) return { reply: picked.none === 'lacks' ? (picked.what === 'thing' ? say.cannot(conn.name) : say.lacks(conn.name, picked.what)) : ({ silent: say.silent, prepares: say.prepares }[picked.none] ?? say.noReads)(conn.name) };
+  if (picked.none) return { reply: picked.none === 'lacks' ? (picked.what === 'thing' ? say.cannot(conn.name) : say.lacks(conn.name, picked.what)) : ({ silent: say.silent, prepares: say.prepares, new: say.newOnes }[picked.none] ?? say.noReads)(conn.name) };
   if (!picked.tool) return { reply: (asked.changes ? say.cannot : say.unsure)(conn.name) };
   const unit = unitOf(picked.on);
   const offered = async (args, plan, thing) => { const lines = shownLines(plan.lines, thing, say, unit); return { reply: say.offer({ ...plan, lines, text: [`${plan.connector}: ${plan.title}`, ...lines].join('\n') }), tool: ((t) => (t.todo ? t : { ...t, lines }))(offer(conn, picked.tool.name, args, plan, await lent.asTodo?.(c, conn, picked.tool.name, args, ctx))) }; };

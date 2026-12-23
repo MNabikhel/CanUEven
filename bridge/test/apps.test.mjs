@@ -42,6 +42,9 @@ const fakeLm = http.createServer((req, res) => {
       if (/too long/.test(said)) { reply = '<!doctype html><html><body><script>let a = 1;'; finish = 'length'; }   // stopped by the length limit
       else if (/broken/.test(said)) reply = 'Sure! You could use a canvas and move two paddles with the keyboard.';
       else if (/cut off/.test(said)) reply = '<!doctype html><html><body><script>let a = 1;';
+      else if (/add a slip/.test(said)) reply = SLIP.replace('<title>Pong</title>', '<title>Twice</title>');   // and its correction is no better
+      else if (/answer in words/.test(said)) reply = 'I cannot add sound here. To change the colour, edit the <body> style yourself.';
+      else if (/send only a button/.test(said)) reply = '```html\n<button onclick="start()">Again</button>\n```';
       else if (/with a slip/.test(said) && !said.startsWith('Here is an app:')) reply = SLIP.replace('<title>Pong</title>', /slip twice/.test(said) ? '<title>Twice</title>' : /cut short/.test(said) ? '<title>Short</title>' : '<title>Once</title>');
       else if (said.startsWith('Here is an app:') && said.includes('<title>Twice</title>')) reply = SLIP;
       else if (said.startsWith('Here is an app:') && said.includes('<title>Short</title>')) { reply = PONG; finish = 'length'; }   // a correction stopped by the length limit
@@ -299,7 +302,7 @@ test('a person using the keyboard can always leave an app: the game skeleton kee
   assert.match(handler, /e\.source !== frame\.contentWindow/);
   assert.match(handler, /canueven === 'leave'\) \{ if \(document\.activeElement === frame\) \$\('player-close'\)\.focus\(/, 'only an Esc pressed in the app moves the keyboard');
   assert.match(handler, /canueven !== 'error'/);
-  assert.match(fs.readFileSync(path.join(here, '..', 'panel.html'), 'utf8'), /Press Esc to leave the app with the keyboard/);
+  assert.match(fs.readFileSync(path.join(here, '..', 'panel.html'), 'utf8'), /Press Esc to leave the app\./);
 });
 
 test('the Apps list keeps the keyboard where it was while it is polled, and Delete asks first', async () => {
@@ -353,7 +356,7 @@ test('the Apps list keeps the keyboard where it was while it is polled, and Dele
   page.document.on.pointerup?.();
   await new Promise((r) => setTimeout(r, 10));
   assert.notEqual(list.children[1], held, 'redrawn once it is let go');
-  assert.match(list.children[0].text(), /Built by T\./);
+  assert.doesNotMatch(list.children[0].text(), /characters/);          // it is ready: no progress any more
   assert.equal(page.document.activeElement, button('aaa', 'open'), 'and the keyboard is back on the same button');
   show(400);
 
@@ -679,6 +682,21 @@ test('the model corrects a slip in its own code once; if that does not work, the
   assert.equal(lm.requests.length, 2, 'one correction was tried');
   assert.match(codeProblem(fs.readFileSync(path.join(dataDir, 'apps', `${short.id}.html`), 'utf8')), /function score/, 'the first version is the one kept');
   assert.equal((await post(port, `apps/${short.id}/delete`)).status, 200);
+  assert.equal(filesOnDisk().length, count);
+});
+
+test('a change that cannot start, or that is not a whole app, leaves the app as it was', async () => {
+  const count = filesOnDisk().length;
+  const made = await settled(port, (await post(port, 'apps', { request: 'a ping pong game' })).json.id);
+  const file = path.join(dataDir, 'apps', `${made.id}.html`), was = fs.readFileSync(file, 'utf8');
+  for (const request of ['add a slip', 'answer in words', 'send only a button']) {
+    await post(port, `apps/${made.id}/change`, { request });
+    const after = await settled(port, made.id);
+    assert.equal(fs.readFileSync(file, 'utf8'), was, request);
+    assert.ok(after.error, `${request}: the person is told`);
+    assert.equal(after.canUndo, false, 'nothing was changed, so there is nothing to undo');
+  }
+  assert.equal((await post(port, `apps/${made.id}/delete`)).status, 200);
   assert.equal(filesOnDisk().length, count);
 });
 
