@@ -243,6 +243,13 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
       for (const t of Object.values(tools)) t.forget?.();
       more.forgot?.(); if (was) home('');
     },
+    /** Work IQ went off: what came from it goes. What the wearer set themselves (timers, lists) stays, on this page only. */
+    leaveWorkIq() {
+      const was = open;
+      tapped = ''; deaf(); covered = null; under = ''; about = null; open = ''; last = '';
+      for (const t of Object.values(tools)) (t.shelve ?? t.forget)?.call(t);
+      more.forgot?.(); if (was) home('');
+    },
     /** A tool from the computer. True when this page knows it and has shown it. */
     take(tool) { tapped = ''; return Object.hasOwn(tools, tool?.kind ?? '') ? Boolean(tools[tool.kind].take(tool)) : false; },
     /** A tool from the computer that is not to be looked at now: a timer that starts while an answer is read. */
