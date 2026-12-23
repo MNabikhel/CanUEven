@@ -42,3 +42,15 @@ test('glasses: with no AI a tap records, and the line stands under what was hear
   } });
   assert.ok(!mic(deaf).includes(true));
 });
+
+test('glasses: what is recorded while the AI does not work goes no further than this computer', async () => {
+  const state = (llm) => ({ ok: false, llm: { ok: false, error: 'Made up.', code: 'token', ...llm }, stt: { ok: true }, workIq: { on: false } });
+  for (const [llm, records] of [[{ at: 'here' }, true], [{ at: 'network' }, false], [{ at: 'internet' }, false], [{ cloud: true }, false], [{ cloud: true, code: 'unreachable' }, false]]) {
+    const r = await runPage({ recheckMs: 60000, health: [{ say: state(llm) }, { say: state(llm) }, { say: state(llm) }], steps: async (page) => {
+      await page.until('not ready', () => page.drawn().at(-1).startsWith('Not ready: '));
+      page.tap(); await page.until('answered the tap', () => /^Listening|Nothing was recorded\.$/.test(page.drawn().at(-1)));
+      page.doubleTap(); await page.wait(100);
+    } });
+    assert.equal(mic(r).includes(true), records, JSON.stringify(llm));
+  }
+});
