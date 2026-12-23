@@ -56,6 +56,7 @@ import { noMoreOf, pictureAgain, pictureHeld } from './features/photo.mjs';
 import { onStep } from './features/steps.mjs';
 import { whereIs } from './features/said.mjs';
 import { againIn, putRightIn } from './features/talk.mjs';
+import { fixesNote } from './features/kept.mjs';
 import { FEATURES, featureFor, featureRoute, forgetFeatures } from './features/index.mjs';
 import { wordsToHear as readWords, putRight } from './features/speech.mjs';
 import { MODEL, hearsAll, modelHere, fetchModel, removeDamaged, openModel } from './speech.mjs';
@@ -1668,7 +1669,9 @@ async function api(req, res, route, query) {
       }
       if (said && said !== 'new' && last && answerOf(last.turn)) { again = said; turn = last.turn; }
       else {
-        const meant = correction(text, last?.text) || putRightIn(text, cameBefore?.answered ? last.text : '');          // only a question, never an order                       // "No, I said Australia"
+        // "no, make it oat milk" after a note or a change to the list is for that note or list, not the sentence before it said again
+        const theirs = fixesNote(text) || (!cameBefore?.answered && tools.about?.last?.kind === 'list');
+        const meant = !theirs && (correction(text, last?.text) || putRightIn(text, cameBefore?.answered ? last.text : ''));          // only a question, never an order: "No, I said Australia"
         if (meant) { instead = last.timers; await dropTurn(last.turn); text = await inChosenScript(meant, cfg.chinese); }
         if (misheard) { if (lastAsked?.turn === misheard) instead = lastAsked.timers; await dropTurn(misheard); }
         lastAsked = { turn, text };
