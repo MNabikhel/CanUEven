@@ -66,12 +66,14 @@ export function homeState({ health: h, pc, setup, lm = null, getting = '', platf
   if (!llm.ok && own && (lm?.missing || lm?.unopened)) return is('choose', 'Choose your AI', 'You can change this later in Settings.');
   if ((none || tooBig) && lm.download?.error) return is('no model', 'The download did not work', lm.download.error, true);
   if (tooBig) return is('no model', 'This model is too large', `The model in LM Studio needs more memory than this computer has. ${lm.suggestion.name} (${lm.suggestion.gb} GB) fits.`);
+  if (none && !lm.suggestion) return is('fault', 'A model is missing', llm.error);      // none that fits can be offered: the reason, and the settings
   if (none) return is('no model', 'One thing is missing: a model', 'LM Studio is running. It needs a model that answers.');
   if (!llm.ok && own && (lm?.starting || llm.starting)) return is('loading', 'Almost ready', 'LM Studio is starting. That takes a minute and needs nothing from you.');
   if (!llm.ok && own && llm.code === 'unreachable') return is('fault', 'LM Studio is not answering', lm?.startWhy || (llm.at && llm.at !== 'here' ? llm.error : 'Its server is off. The glasses wait until it is back.'));
   if (!llm.ok) return is('fault', llm.code === 'token' && own ? 'LM Studio asks for a token' : 'The AI is not answering', llm.error);
   if (llm.loading) return is('loading', 'Almost ready', 'The model is loading. That takes a minute and needs nothing from you.');
-  if (!stt.ok) return stt.loading ? is('loading', 'Almost ready', stt.error) : is('fault', 'The hearing is not ready', stt.error);
+  if (!stt.ok) return stt.loading ? is('loading', 'Almost ready', stt.error)
+    : { ...is('fault', 'The hearing is not ready', stt.error), code: Boolean(pc?.targets?.length && !pc.phoneSeenAt && !before) };   // typed questions work: the phone can still come
   if (!pc) return is('starting', 'Starting...', 'Checking the phone and the glasses.');
 
   const [, phone, glasses, asked] = setupSteps({ health: { ok: true }, pc, setup, openFor, now });
@@ -100,7 +102,7 @@ export function homeFacts({ health: h, pc, setup, now = Date.now() }) {
   const here = Boolean(pc?.phoneSeenAt) && now - pc.phoneSeenAt < HERE_MS, shows = here && setup?.glasses === 'glasses';
   return [
     ['Model', !llm.ok ? 'Not ready' : `Ready, ${llm.cloud ? `at ${llm.provider}, over the internet` : llm.at && llm.at !== 'here' ? at(llm.at) : 'on this computer'}${llm.loaded === false && !llm.loading ? '. The first question will be slow while LM Studio loads it.' : ''}`, llm.ok],
-    ['Hearing', !stt.ok ? stt.error : `Ready, ${stt.at && stt.at !== 'here' ? at(stt.at) : 'on this computer'}${stt.note ? `. ${stt.note}` : ''}`, stt.ok],
+    ['Hearing', !stt.ok ? stt.error : `Ready, ${stt.mode === 'command' ? 'by a program you set up' : stt.at && stt.at !== 'here' ? at(stt.at) : 'on this computer'}${stt.note ? `. ${stt.note}` : ''}`, stt.ok],
     ...(workIq?.on ? [['Work IQ', workIq.error ? `The last question could not use it. ${workIq.error}` : `On. Questions about your work are looked up in Microsoft 365, through ${workIq.via === 'program' ? "Microsoft's Work IQ program" : 'LM Studio'}. Every answer ends with "(from Work IQ)" or "(not from Work IQ)".`, !workIq.error]] : []),
     ...(here ? [['Phone', 'Connected', true], ...(shows ? [['Glasses', 'Show CanUEven', true]] : [])] : []),
   ];

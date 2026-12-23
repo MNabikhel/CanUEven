@@ -41,6 +41,7 @@ import { dataPaths, loadSettings, withoutSecrets, saveSettings, readSettings, se
 import { startLmStudio, lmStudioStarting, lmStudioState, lmStudioForHere, isTranslated, onThisComputer, NOT_OPENED, suggestModel, smallerModel, freeSpace, tooFull, memoryHere, wantedContext } from './lmstudio.mjs';
 import { NOTE_NAME, programOnDisk, windowChoice, windowView, windowNodeProblem, noted, noteReason, forgetNoWindow } from './app/window.mjs';
 import { runningText, stateText } from './app/print.mjs';
+import { say } from './app/say.mjs';
 import { runningCopyAnswers, againNote, AGAIN_FRESH_MS } from './app/again.mjs';
 import { checkForUpdate, downloadUpdate, updateState, forgetUpdate, isCheckout, updateSource } from './update.mjs';
 import {
@@ -434,7 +435,7 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
     stay(atLeast = 0) { lastUsed = Date.now(); heldUntil = Math.max(heldUntil, Date.now() + atLeast); idleFrom(now.forgetAfterMs); },
     folder: paths.kept, appsFolder: paths.apps,
     shows: (words) => progress?.({ thinking: '', answer: scriptNow(words, chinese) }),   // connect-more: a line while a service is slow
-    hear: (pcm, languages) => hearIn(pcm, languages, cancel),
+    hear: (pcm, languages, how) => hearIn(pcm, languages, cancel, how),
     later: (more = {}) => featureContext({ text, typed, encrypted, here, hour12, ...more }),       // the same, with the settings as they are then, and not over when this request is
     hears: async (pcm) => (hasSpeech(pcm).speech ? cleanTranscript(await transcribe(pcm)) : ''),
     write: ({ system, want, enough = () => false, most = 2000, history: before = [], picture = '', show = false, unless = null, asIs = false, whole = false, ranOut = null }) => inTurn(async () => {
@@ -1143,18 +1144,23 @@ async function liveSpeech() {
   return Boolean(ready && (await Promise.race([ready.then((s) => s.live, () => false), new Promise((r) => setTimeout(r, 0, false))])));
 }
 /** A recording for a feature, in one of these languages whatever Settings says: { text, language, ahead }.
- *  Only the built-in speech model can tell which of several it is; language is then null elsewhere. */
-function hearIn(pcm, languages, cancel = null) {
+ *  Only the built-in speech model can tell which of several it is; language is then null elsewhere.
+ *  others: what other people say. A program set up with STT_CMD may send sound anywhere, so it does
+ *  not get theirs: the built-in model hears it, or nothing does. */
+function hearIn(pcm, languages, cancel = null, { others = false, zh = false } = {}) {
   recordingsWaiting++;
   return oneRecording(async () => {
     if (cancel?.aborted) throw new Error('The phone has gone away.');     // nobody waits for this any more
-    const now = cfg, only = languages.length === 1 ? languages[0] : null;
+    const own = others && cfg.sttMode === 'command';
+    const now = own ? { ...cfg, sttMode: 'built-in' } : cfg, only = languages.length === 1 ? languages[0] : null;
     // only Chinese is put in the chosen characters: Japanese uses some of them too
     const chinese = (language) => (!language || language === 'zh' ? now.chinese : 'as it is');
     if (now.sttMode !== 'built-in') return { language: only, ahead: 0, text: await transcribeNow(pcm, { ...now, languages, chinese: chinese(only) }) };
     // the one that hears better knows five languages: for any other one Whisper does it, downloaded when it is first needed
     const other = now.sttModel === MODEL.name && !hearsAll(languages), words = readWords(paths.kept);
-    const out = await (await (other ? readyAtOnce(WHISPER) : speechNow(now.sttModel))).hear(pcmToFloat32(pcm), { languages, words });
+    // with a speech program nothing fetched the built-in model at the start: nobody waits minutes for it here
+    const asr = other ? readyAtOnce(WHISPER) : own && now.sttModel !== MODEL.name ? readyAtOnce(now.sttModel) : speechNow(now.sttModel);
+    const out = await (await asr.catch((e) => { throw own ? needsBuiltIn(e, zh) : e; })).hear(pcmToFloat32(pcm), { languages, words });
     const language = only ?? out.language ?? null;
     return { language, ahead: only ? 0 : out.ahead ?? 0, text: await inChosenScript(putRight(out.text, words), chinese(language)) };
   }).finally(() => { recordingsWaiting--; });
@@ -1209,7 +1215,14 @@ async function transcribeNow(pcm, { sttMode, sttModel, sttUrl, sttCmd, sttApiKey
   try {
     heard = await new Promise((res, rej) => {
       // execFile can also throw at once (an empty command; on Windows a .bat or .cmd file)
-      try { recordings.set(f, execFile(cmd, [...args, f], { timeout: 60000, env: withoutSecrets(process.env) }, (e, out) => (e ? rej(failed(e)) : res(out)))); }
+      // SIGKILL: a program that lets the other signals pass would hold the recording for as long as it likes. The minute is
+      // kept here, and what it prints is let go of with it, so that a program it started cannot hold the answer back either.
+      try {
+        let over = null;
+        const child = execFile(cmd, [...args, f], { env: withoutSecrets(process.env), killSignal: 'SIGKILL' }, (e, out) => { clearTimeout(over); if (e) rej(failed(e)); else res(out); });
+        over = setTimeout(() => { child.stdout?.destroy(); child.stderr?.destroy(); child.kill('SIGKILL'); }, 60000);
+        recordings.set(f, child);
+      }
       catch (e) { rej(failed(e)); }
     });
   } finally {
@@ -1220,12 +1233,16 @@ async function transcribeNow(pcm, { sttMode, sttModel, sttUrl, sttCmd, sttApiKey
   }
   return inChosenScript(putRight(heard, words), chinese);
 }
+function needsBuiltIn(e, zh) {
+  return new Error(zh ? `别人说的话只用 CanUEven 内置的语音识别，不会交给你的语音程序。内置的还没有准备好。${e.message}`
+    : `What others say is heard only by the speech recognition built into CanUEven, not by your speech program. The built-in one is not ready. ${e.message}`);
+}
 // Recordings handed to the speech-to-text command right now, with the command reading each.
 // If the bridge is stopped meanwhile, both go with it.
 const recordings = new Map();
 process.on('exit', () => {
   for (const [file, child] of recordings) {
-    try { child?.kill(); } catch { /* already gone */ }
+    try { child?.kill('SIGKILL'); } catch { /* already gone */ }
     try { fs.rmSync(file, { force: true }); } catch { /* nothing more can be done on the way out */ }
   }
 });
@@ -1269,7 +1286,7 @@ async function health() {
     const m = await provider.model();
     Object.assign(out.llm, { ok: true, model: m.id, loaded: m.loaded, note: m.note, loading: loading === m.id });
     if (m.loaded === true) loadFailed = false;
-    else if (loadFailed && !out.llm.loading && m.loaded === false) Object.assign(out.llm, { ok: false, code: 'not loaded', error: NOT_LOADED });
+    else if ((loadFailed || provider.loadFailed?.()) && !out.llm.loading && m.loaded === false) Object.assign(out.llm, { ok: false, code: 'not loaded', error: NOT_LOADED });
   } catch (e) { out.llm.error = e.message; if (e.code) out.llm.code = e.code; if (e.none) out.llm.none = e.none; }   // code: "token", "no model", "model gone" or "unreachable", for the screen; none: nothing was chosen yet (providers.mjs)
   if (!provider.cloud && (out.llm.ok || (out.llm.code && out.llm.code !== 'unreachable'))) { lmStartWhy = ''; lmAwaited = false; }   // its server answered: why it could not be started is out of date
   try {
@@ -1997,8 +2014,8 @@ server.on('error', async (e) => {
     }
     // The running copy may be in the app's own window, which opens no browser, and this
     // start cannot tell: so promise nothing, only give the way in.
-    if (wantsScreen) console.log('CanUEven is already running. If its screen does not come back by itself, copy this address into a web browser on this computer:');
-    else console.log('CanUEven is already running in another window. To see its screen, copy this address into a web browser on this computer:');
+    if (wantsScreen) console.log(say('CanUEven is already running. If its screen does not come back by itself, copy this address into a web browser on this computer:'));
+    else console.log(say('CanUEven is already running in another window. To see its screen, copy this address into a web browser on this computer:'));
     console.log(`  ${startPage.replace(TOKEN, () => key)}\n`);
     process.exit(0);
   }
