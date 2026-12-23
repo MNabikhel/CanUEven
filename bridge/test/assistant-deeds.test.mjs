@@ -46,3 +46,9 @@ test('several sentences after a list order: every thing goes on', async () => {
   assert.deepEqual((await say('and some bread and butter', after)).did, ['add bread, butter']);
   for (const text of ['and why is the sky blue', 'and water the plants']) assert.deepEqual((await say(text, after)).did, [], text);
 });
+test('a name that is given to somebody goes on no list', async () => {
+  const there = { about: { kind: 'list', title: 'Shopping list', items: [{ text: 'milk' }] }, has: ['list'] };
+  for (const text of ['call them the Smiths', 'and call them Bob', 'this is Sarah']) assert.deepEqual((await say(text, there)).did, [], text);
+  const r = await say('add bread and call them the Smiths', there);
+  assert.deepEqual(r.did, ['change bread']); assert.match(r.reply, /Not done: call them the Smiths\./);
+});

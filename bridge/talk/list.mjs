@@ -105,7 +105,19 @@ function wish(raw, zh, back) {
   return '';
 }
 
+// "Call them the Smiths", "this is Sarah": a name for somebody, and no line of a list
+const NAMING = /^(?:(?:and|also|oh)[, ]+)*(?:call (?:them|it|him|her|this|these)\b|this is\b|(?:叫|管)(?:他|她|它)们?|这是)/iu;
 export function means(said, now) {
+  const got = listed(said, now), tool = got?.tool, field = tool?.do === 'change' ? 'add' : 'items';
+  const at = tool?.[field]?.findIndex((x) => NAMING.test(x)) ?? -1;
+  if (at < 0) return got;
+  const kept = tool[field].slice(0, at), rest = { ...tool, [field]: kept };
+  if (!kept.length) delete rest[field];
+  if (!kept.length && Object.keys(rest).every((k) => ['kind', 'do', 'name', 'title'].includes(k))) return null;
+  const left = tool[field].slice(at).join(', ');
+  return { ...got, tool: rest, reply: `${changeText({ add: kept }, ZH.test(said.raw))} ${ZH.test(said.raw) ? `没有做：${left}。` : `Not done: ${left}.`}`.trim() };
+}
+function listed(said, now) {
   const whole = String(said.raw).normalize('NFC').replace(/[’‘`]/g, "'").replace(/\s+/g, ' ').trim(), zh = ZH.test(whole);
   const spoken = whole.replace(/^(?:naw|nah|nope)\b[,.]?\s*/i, '').replace(/\band ?u[hm]+\b/gi, 'and').replace(/(?:^|(?<=[\s,.]))(?:u+h+m*|u+m+|e+r+m*|e+h+|a+h+|etto|hm+)(?=$|[\s,.])[,.]?\s*/gi, '').replace(/(?:^|(?<=[，,。、\s]))(?:嗯+|呃+|额+|哦+|噢+|哎呀?|啊(?=[，,\s]))[，,。、\s]*/gu, '').replace(LOST, '$1 ').trim();
   const s = plain(spoken), loose = plain(said.s), about = now.about?.kind === 'list' ? now.about : null, lines = (Array.isArray(about?.items) ? about.items : []).filter((i) => typeof i?.text === 'string').slice(0, 60);
