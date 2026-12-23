@@ -32,19 +32,19 @@ const alive = (pid) => { try { return Boolean(process.kill(pid, 0)); } catch (e)
 
 // ---- what went wrong -------------------------------------------------------------------------
 const FULL = ['The disk is full.', `Free about 1 GB, then ${again}.`];
-const OFFLINE = ['This computer could not find the internet.', `Connect to Wi-Fi, then ${again}. If websites open in your browser, this network uses a proxy that CanUEven does not know: on a company computer, ask IT.`];
-const NOT_REACHED = ['registry.npmjs.org, where the app parts come from, could not be reached, or the download was cut off.', 'Try again. On a company computer, ask IT whether registry.npmjs.org is allowed.'];
-const REFUSED = ['The download was refused.', 'On a company computer, ask IT whether registry.npmjs.org is allowed.'];
+const OFFLINE = ['This computer could not find the internet.', `Connect to Wi-Fi, then ${again}. If websites open in your browser, the network is stopping this download: on a company computer, ask IT to allow registry.npmjs.org, where the app parts come from. CanUEven does not try to get around it.`];
+const NOT_REACHED = ['registry.npmjs.org, where the app parts come from, could not be reached, or the download was cut off.', `Try again. On a company computer, ask IT to allow registry.npmjs.org: CanUEven does not try to get around a block.`];
+const REFUSED = ['The download was refused.', `The network refused it, not this computer, and CanUEven does not try to get around that. On a company computer, ask IT to allow registry.npmjs.org, where the app parts come from. Then ${again}.`];
 const NOT_SAVED = ['CanUEven may not save in this folder.', `Move the CanUEven folder into your own user folder, then start it there.`];
 const HELD = ['Another program is holding a file.', 'Wait a minute, then start again.'];
-const CHECKED = ['A security check on this network stands in between, so the download was not used.', 'On a company computer, ask IT whether registry.npmjs.org is allowed.'];
+const CHECKED = ['A security check on this network stands in between, so the download was not used.', `CanUEven does not try to get around it. On a company computer, ask IT to let registry.npmjs.org through unchanged. Then ${again}.`];
 // EINTEGRITY: what arrived is not the part that was asked for, which is what a network's sign-in page in its place gives
 const SIGN_IN = ['What arrived was not the app parts, so it was not used. A hotel or company network\'s sign-in page does this.', `Open any website in your browser, sign in if it asks, then ${again}. On a company computer, ask IT whether registry.npmjs.org is allowed.`];
 const REASONS = {
   EINTEGRITY: SIGN_IN,
   ENOSPC: FULL, EDQUOT: FULL, ENOTFOUND: OFFLINE, EAI_AGAIN: OFFLINE,
   ECONNREFUSED: NOT_REACHED, ECONNRESET: NOT_REACHED, ETIMEDOUT: NOT_REACHED, ERR_SOCKET_TIMEOUT: NOT_REACHED, ENETUNREACH: NOT_REACHED, EHOSTUNREACH: NOT_REACHED,
-  E401: REFUSED, E403: REFUSED, E407: REFUSED, EACCES: NOT_SAVED, EROFS: NOT_SAVED, EPERM: HELD, EBUSY: HELD,
+  E401: REFUSED, E403: REFUSED, E407: REFUSED, E451: REFUSED, EACCES: NOT_SAVED, EROFS: NOT_SAVED, EPERM: HELD, EBUSY: HELD,
 };
 /** npm's short code for a failure, as two sentences: what happened, and what to do. */
 export function reason(code) {
@@ -166,18 +166,51 @@ async function sizeOf(dir) {
 }
 
 let npm = null;
+// npm tries again only so often and so soon: enough for a line that drops, and a refusal ends in seconds
+const patient = (retries) => [`--fetch-retries=${retries}`, '--fetch-retry-mintimeout=1000', '--fetch-retry-maxtimeout=8000', '--no-update-notifier'];
+/** More connections than there are parts. With fewer, npm (seen with 10.9) never ends when a proxy
+ *  refuses: the downloads that wait for a connection are tried without end, thousands a second. */
+const AT_ONCE = '--maxsockets=200';
+const TRY_MS = 120000;                                                    // one small part that takes longer is not coming
+function startNpm(args, place, env) {
+  return windows ? spawn(`npm ${args.join(' ')}`, { cwd: place, env, shell: true, stdio: ['ignore', 'pipe', 'pipe'] })
+    : spawn('npm', args, { cwd: place, env, stdio: ['ignore', 'pipe', 'pipe'] });
+}
+function whenDone(child) {
+  let text = '';
+  for (const s of [child.stdout, child.stderr]) s.setEncoding('utf8').on('data', (t) => { text = (text + t).slice(-200000); });
+  const end = new Promise((r) => { child.once('error', (e) => r(e.code)); child.once('close', (code) => r(code === 0 ? '' : '?')); });
+  return { end, text: () => text };
+}
+/** Before all the parts, one small one of them is asked for. When the network says no, that is
+ *  known after a few requests, and not after one for every part. Answers like runNpm. */
+async function tryOne(place) {
+  let spec = '';
+  try {
+    const list = Object.entries(JSON.parse(read(path.join(place, 'package-lock.json'))).packages);
+    const [at, part] = list.find(([k]) => k === 'node_modules/ms') ?? list.find(([k, p]) => k && !p.dev && !p.optional && !p.link) ?? [];
+    spec = `${at.slice(at.lastIndexOf('node_modules/') + 13)}@${part.version}`;
+  } catch { /* no list: npm says what it makes of that */ }
+  if (!/^(@[\w.-]+\/)?[\w.-]+@\d[\w.+-]*$/.test(spec)) return '';
+  npm = startNpm(['pack', spec, '--dry-run', '--prefer-online', AT_ONCE, ...patient(3)], place, { ...process.env });
+  const run = whenDone(npm);
+  let slow = false;
+  const limit = setTimeout(() => { slow = true; npm?.kill('SIGKILL'); }, TRY_MS);
+  const failed = await run.end;
+  clearTimeout(limit);
+  npm = null;
+  return slow ? 'ETIMEDOUT' : failed && (codeFrom(run.text()) || failed);
+}
 /** Runs npm in that folder. Answers with '' when all went well, else with a code ('?' for none).
  *  had: bytes that were in the folder before, and so are not counted as fetched. */
 async function runNpm(place, window, had = 0) {
-  const args = ['install', '--no-audit', '--no-fund', ...(window ? [] : ['--omit=dev'])];
+  const args = ['install', '--no-audit', '--no-fund', ...(window ? [] : ['--omit=dev']), AT_ONCE, ...patient(5)];
   const env = { ...process.env };
   // Linux: without 270 MB for graphics cards, which are not used and come from yet another site
   if (process.platform === 'linux') env.ONNXRUNTIME_NODE_INSTALL ??= 'skip';
-  npm = windows ? spawn(`npm ${args.join(' ')}`, { cwd: place, env, shell: true, stdio: ['ignore', 'pipe', 'pipe'] })
-    : spawn('npm', args, { cwd: place, env, stdio: ['ignore', 'pipe', 'pipe'] });
-  let text = '', ended = false, most = 0;
-  for (const s of [npm.stdout, npm.stderr]) s.setEncoding('utf8').on('data', (t) => { text = (text + t).slice(-200000); });
-  const end = new Promise((r) => { npm.once('error', (e) => r(e.code)); npm.once('close', (code) => r(code === 0 ? '' : '?')); }).finally(() => { ended = true; });
+  npm = startNpm(args, place, env);
+  let ended = false, most = 0;
+  const run = whenDone(npm), end = run.end.finally(() => { ended = true; });
   if (process.stdout.isTTY) (async () => {
     // npm's copies of downloads count too, when they are kept in this folder (the start files see to that)
     const cache = /[\\/]\.local[\\/]npm-cache$/.test(env.npm_config_cache ?? '') ? env.npm_config_cache : path.join(place, 'none'), before = await sizeOf(cache);
@@ -190,7 +223,7 @@ async function runNpm(place, window, had = 0) {
   const failed = await end;
   npm = null;
   if (process.stdout.isTTY) process.stdout.write(`\r${' '.repeat(40)}\r`);
-  const code = codeFrom(text);
+  const code = codeFrom(run.text());
   return failed || code === 'ENOSPC' ? code || failed : '';               // with a full disk npm can say that all went well
 }
 
@@ -269,7 +302,9 @@ async function fetchParts(base, window, meanwhile = () => false) {
   try {
     await prepare();
     const had = whole(modules) ? useAgain(modules, fresh, path.join(local, 'parts.json')) : 0;
-    let failed = await runNpm(place, window, had);
+    let failed = await tryOne(place);
+    if (failed) return failed;
+    failed = await runNpm(place, window, had);
     // With what was here, npm can stumble where an empty folder works: then once more from nothing.
     // Not without internet, a refusal or a full disk: that would only take as long again.
     const noUse = [FULL, OFFLINE, NOT_REACHED, REFUSED, CHECKED].includes(reason(failed));
@@ -347,7 +382,7 @@ async function run({ base, deps = '', window }) {
 
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) {
   // the window was closed, or Ctrl+C: npm stops too
-  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => { npm?.kill(); process.exit(1); });
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => { npm?.kill('SIGKILL'); process.exit(1); });   // outright: a busy npm does not hear the polite way
   const [, , how, what, window] = process.argv;
   const ok = await run(how === 'start' ? { base: path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), deps: what } : { base: path.resolve(what), window: window === 'with-window' });
   process.exit(ok ? 0 : 1);

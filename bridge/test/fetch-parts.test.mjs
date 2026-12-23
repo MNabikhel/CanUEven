@@ -37,7 +37,7 @@ function copy(parts, { deps = '4' } = {}) {
     return { ...all, [name]: `${stubs}${path.delimiter}${all[name]}`, ...(more.ONNXRUNTIME_NODE_INSTALL ? { ONNXRUNTIME_NODE_INSTALL: 'chosen' } : {}) };
   };
   return {
-    base, at, write, env, npm: () => ran(log, 'npm').length, asked: () => ran(log, 'npm').at(-1),
+    base, at, write, env, npm: () => ran(log, 'npm install').length, asked: () => ran(log, 'npm install').at(-1).replace(/ --maxsockets=.*/, ''), flags: () => ran(log, 'npm install').at(-1), tried: () => ran(log, 'npm pack'),
     read: (f) => { try { return fs.readFileSync(at(...f.split('/')), 'utf8'); } catch { return null; } },
     local: () => fs.readdirSync(at('.local')).sort(),
     /** One start; before: Node.js options, such as a file to load first. */
@@ -113,6 +113,18 @@ test("each of npm's codes becomes one plain sentence, and no folder name is show
     assert.deepEqual([fs.existsSync(c.at('node_modules')), c.local()], [false, []], 'nothing half-done is left');
   }
   assert.equal(c.run().code, 0, 'the next start fetches again');
+});
+
+test('a network that says no is found out with one small part, and npm is not set loose on all of them', () => {
+  for (const [code, sentence] of [['E403', /refused[\s\S]*not this computer[\s\S]*ask IT to allow registry\.npmjs\.org/], ['E407', /refused/], ['E451', /refused/], ['ECONNREFUSED', /could not be reached/], ['ENOTFOUND', /could not find/], ['SELF_SIGNED_CERT_IN_CHAIN', /security check/]]) {
+    const c = copy(), r = c.run({ NPM_PACK: code });
+    assert.deepEqual([r.code, c.npm(), c.tried().length, fs.existsSync(c.at('node_modules')), c.local()], [1, 0, 1, false, []], code);
+    assert.match(r.out, sentence);
+  }
+  const c = copy();
+  assert.equal(c.run().code, 0);
+  assert.match(c.flags(), / --maxsockets=200 --fetch-retries=5 /, 'more connections than parts, so npm cannot loop');
+  assert.match(c.tried()[0], /^npm pack ms@[\d.]+ --dry-run --prefer-online --maxsockets=200 --fetch-retries=3 /);
 });
 
 test('in a terminal one line says how much has arrived', () => {

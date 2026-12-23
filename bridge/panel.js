@@ -36,6 +36,7 @@ const screens = ['home', 'try', 'apps', 'things', 'connectors', 'settings'];
 const whenThings = [];                                        // what the parts of My things do each time it opens
 let whenConnect = () => {}, whenMay = () => {};
 let drawShortcut = () => {}, hasShortcut = () => false;
+let askMemory = () => {};                                       // panel/memory-ask.js
 let chat = null;                                               // panel/chat-page.js, once it is there
 // fromPage: a button on the page itself, which the new screen hides; the keyboard goes to the new screen's heading
 // #app-<id> is the screen of one app, under Apps (panel/builder.js)
@@ -149,7 +150,7 @@ function drawStatus() {
   // the parts of this state, and nothing else. What a person is typing in is not taken away under their hands
   const parts = HOME_PARTS[state], opens = ['glasses', 'question', 'daily'].includes(state);
   if (state !== shownState) { if (!opens) codeOpen = false; shownState = state; $('home').dataset.state = state; }
-  for (const id of new Set(Object.values(HOME_PARTS).flat())) $(id).hidden = !(parts.includes(id) || (id === 'connect' && opens && codeOpen) || (id !== 'where-from' && !$(id).hidden && using($(id))));
+  for (const id of new Set(Object.values(HOME_PARTS).flat())) $(id).hidden = !(parts.includes(id) || (id === 'connect' && (now.code || (opens && codeOpen))) || (id !== 'where-from' && !$(id).hidden && using($(id))));
   $('connect').classList.toggle('near', opens); $('connect').classList.toggle('gap', !opens);
   for (const b of document.querySelectorAll('.show-code')) { news(b, codeOpen ? 'Hide the code' : 'Show the code for the phone'); b.setAttribute('aria-expanded', String(codeOpen)); }
   $('works-code').hidden = state !== 'daily';
@@ -176,6 +177,7 @@ function drawStatus() {
   drawFacts(state); asNext('home-want', 'home-build-go');
   if (state === 'glasses' || state === 'question') drawGlass();
   drawShortcut(state === 'daily');
+  askMemory(Boolean(h?.llm.ok));                               // only once something answers
   if (h) drawHomeApps();
   drawPrivacy(state);
   drawStopped();
@@ -208,7 +210,7 @@ function drawPrivacy(state) {
   if ($('privacy-all').textContent !== goes.text) $('privacy-all').textContent = goes.text;
 }
 for (const b of document.querySelectorAll('.show-code')) {
-  b.onclick = () => { codeOpen = !codeOpen; drawStatus(); if (codeOpen) $('connect').scrollIntoView({ block: 'end' }); };
+  b.onclick = () => { codeOpen = !codeOpen; drawStatus(); if (codeOpen) $('connect').querySelector('.code').scrollIntoView({ block: 'center' }); };
 }
 
 // A wish for an app, and how some look: shown once this computer is ready.
@@ -304,7 +306,9 @@ for (const p of ['anthropic', 'openai']) $(`keys-${p}`).href = KEYS_AT[p];
 $('home-key').oninput = () => {
   const key = homeKey();
   $('home-key-ok').checked = false;                            // the yes was for the key and the company that stood there
-  note('home-key-note', whoseKey(key) || 'sk-'.startsWith(key) ? '' : 'CanUEven does not recognise this key. Check that all of it was copied, or choose the service in Settings.', 'bad');
+  const stray = /[^\x00-\x7e]/.test(key);                     // a curly quote from a chat, say: before the key it hides whose it is
+  note('home-key-note', stray ? 'That key has a character in it that no key has, often a quote mark from a chat or a document. Copy it again.'
+    : whoseKey(key) || 'sk-'.startsWith(key) ? '' : 'CanUEven does not recognise this key. Check that all of it was copied, or choose the service in Settings.', 'bad');
   drawHomeKey();
 };
 $('home-key-ok').onchange = drawHomeKey;
@@ -331,7 +335,7 @@ $('use-cloud').onclick = async () => {
   go('settings', true);
   await loadSettings();
   if (!SERVICES[chosen()]) { form.elements.provider.value = 'anthropic'; drawProviderPart(); drawLm(); changed(); }
-  form.elements.provider[2].closest('.box').scrollIntoView({ block: 'start' });
+  form.elements.provider[2].scrollIntoView({ block: 'center' });
   document.querySelector('[name=provider]:checked').focus({ preventScroll: true });
 };
 
@@ -1317,6 +1321,9 @@ await import('./panel/connect.js').then(({ mountConnect }) => {
 }).catch((e) => { const box = $('connect-part'); if (box) box.textContent = `This part did not open: ${e.message}`; });
 await import('./panel/shortcut.js').then(({ mountShortcut }) => {
   ({ draw: drawShortcut, there: hasShortcut } = mountShortcut({ boxes: [$('shortcut-home'), $('shortcut-settings')], get: (name) => call(`pc/${name}`), post: (name, body) => post(`pc/${name}`, body), say: (text) => { $('say').textContent = text; } }));
+}).catch(() => {});
+await import('./panel/memory-ask.js').then(({ mountMemoryAsk }) => {
+  askMemory = mountMemoryAsk({ box: $('memory-ask'), get: (name) => call(`pc/${name}`), post: (name, body) => post(`pc/${name}`, body), say: (text) => { $('say').textContent = text; } });
 }).catch(() => {});
 await import('./panel/may.js').then(({ mountMay }) => {
   whenMay = mountMay({ line: $('line-may'), box: $('assistant-may'), get: (name) => call(`pc/${name}`), post: (name, body) => post(`pc/${name}`, body), say: (text) => { $('say').textContent = text; }, language: pageLanguage });
