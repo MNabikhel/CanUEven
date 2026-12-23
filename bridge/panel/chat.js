@@ -128,7 +128,14 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
     const places = tool?.kind === 'did' ? (tool.also ?? []).flatMap((a) => PLACES[a.kind] ?? []) : [];
     if (!one && !places.length) return line;
     const got = screened.get(line.id), not = (x, why = '') => `${t('notDone').replace('{x}', () => x)}${why}`.trim();
-    if (one) return got && !got.refused ? line : { ...line, text: not(line.said, got?.refused) };
+    if (one) {
+      if (!got || got.refused) return { ...line, text: not(line.said, got?.refused) };
+      if (!tool.until || tool.timers) return line;
+      // no ticking: the moment it rings, as this computer writes the time
+      const at = new Date(tool.until).toLocaleTimeString(language() === 'en' ? undefined : 'zh-CN', { hour: 'numeric', minute: '2-digit' });
+      const [first, ...rest] = String(line.text).split('\n');
+      return { ...line, text: [first, t('ringsAt').replace('{x}', () => at), ...rest].join('\n') };
+    }
     const parts = got?.told
       ? got.told.map((r) => ({ from: r.from, ok: !r.no, text: r.no && r.own ? not(r.asked ?? r.text, r.asked ? r.text : '') : r.text }))
       : (line.parts ?? []).map((p) => (places.includes(p.from) && p.ok !== false ? { from: '', ok: false, text: not(p.text) } : p));
