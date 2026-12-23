@@ -50,7 +50,7 @@ computer voice is not understood at all, so most Mandarin screens were tried by 
 ## The automated checks
 
 `npm test` in `bridge` runs them. The last full count written down is from Linux, on the joined version of the
-evening of 23 December 2026: 4,493 passed, 0 failed, 5 left out. On the versions of that afternoon about 13,900
+evening of 23 December 2026: 4,500 passed, 0 failed, 5 left out. On the versions of that afternoon about 13,900
 made-up cases were also run side by side with the version before, and 27 made-up evenings were played on both,
 always with stand-ins and without glasses. What is still wrong is in [the list of known faults](lanes/faults/open-tonight.md).
 The stand-ins are for LM Studio, the cloud services, GitHub, Work IQ, the Even app, the connected services
