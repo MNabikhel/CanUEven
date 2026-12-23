@@ -559,6 +559,12 @@ How an update is handled:
 - A page built with an older version while Work IQ was on cannot always be told apart from others. If
   that matters, delete it before you choose a cloud service for building.
 
+### Going back to 0.5.0
+
+Close CanUEven, unzip 0.5.0 over your folder and start it as usual: your settings, the phone's code
+and the pages the AI built stay. 0.5.0 does not show your glasses apps, your connections or **My
+things**; their files stay where they are and show again when you update.
+
 ### Coming from a version before 0.4.0
 
 Earlier versions have no **Updates** box, so the move to 0.4.0 is done by hand, once.

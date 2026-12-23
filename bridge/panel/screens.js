@@ -10,6 +10,7 @@ import { wordsIn, inPlace, pageLanguage, keepLanguage } from '../glasses/languag
 
 export const MENU = { Home: '主页', 'Try it': '试一试', Apps: '应用', 'My things': '我的内容', Connectors: '连接', Settings: '设置' };
 export const ZH = {
+  'Built by {m}.': '由 {m} 制作。',
   ...SHARED, ...PRIVACY, ...MORE, ...MENU,
   // the menu
   Menu: '菜单', new: '有新内容', 'Private, on this computer': '私密，只在这台电脑上', 'Work IQ is on. Its answers pass through the Even app.': 'Work IQ 已打开，它的回答会经过 Even 应用。',

@@ -246,7 +246,8 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
     const b = button('', '', a.id, 'open', () => open(a.id), `${t('Try {n} on this computer', { n: name })}${example ? `${zh() ? '，' : ', '}${t('Example')}` : ''}`), title = make('span', { className: 'title' }, make('b', { textContent: name }));
     if (example) title.append(make('small', { className: 'small soft', textContent: t('Example') }));
     b.append(pictureOf(a, later), title);
-    return make('li', { className: 'card' }, b, make('p', { textContent: a.fault ? t('It stopped with a mistake.') : !a.broken && a.included && short ? (lang === 'en' ? short[0] : lang === 'zh' ? short[1] : traditional(short[1])) : aboutOf(a) }));
+    const by = !a.included && a.model ? [make('p', { className: 'small soft', textContent: t('Built by {m}.', { m: a.modelName ?? a.model }) })] : [];
+    return make('li', { className: 'card' }, b, make('p', { textContent: a.fault ? t('It stopped with a mistake.') : !a.broken && a.included && short ? (lang === 'en' ? short[0] : lang === 'zh' ? short[1] : traditional(short[1])) : aboutOf(a) }), ...by);
   }
   function drawAll() {
     const later = [], first = apps.find((a) => a.id === fresh && !jobs.some((j) => j.id === a.id));
@@ -262,7 +263,8 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
     if (was && !taken) typed();
     const own = apps.filter((a) => !a.included && a !== first), came = apps.filter((a) => a.included).sort((a, b) => place(a) - place(b)), work = came.filter((a) => !a.fun), fun = came.filter((a) => a.fun);
     const more = !all && work.length > FEW || !all && fun.length > 0, shown = more ? work.slice(0, FEW) : work;
-    $('own-box').hidden = !own.length; $('came-head').className = own.length ? '' : 'sr-only'; $('came-head').style.marginBottom = own.length ? '24px' : '';
+    const yours = own.length || $('page-apps')?.hidden === false;           // made by this person: then what came with CanUEven has a heading
+    $('own-box').hidden = !own.length; $('came-head').className = yours ? '' : 'sr-only'; $('came-head').style.marginBottom = yours ? '24px' : '';
     $('came-box').hidden = !work.length; $('fun-box').hidden = more || !fun.length; $('own-back').hidden = !putAway;
     $('came-all').hidden = !more; $('came-all').textContent = t('Show all {n}', { n: came.length });
     $('came-end').hidden = !more;

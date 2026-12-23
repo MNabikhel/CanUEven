@@ -543,8 +543,12 @@ test('before the computer has answered, the screen Apps shows no empty button an
   for (const id of ['came-end', 'build-line', 'own-box', 'own-back']) assert.match(screen('apps'), new RegExp(`id="${id}"[^>]* hidden`), id);
 });
 
-test('"Games and apps for this computer" is a short closed line: its name on one line, its list from the left edge', () => {
-  assert.match(screen('apps'), /<details class="short gap" id="page-apps" hidden><summary><span>Games and apps for this computer<\/span><svg/);
+test('the apps a person built stand first and open, above the ones that came with CanUEven', () => {
+  const apps = screen('apps');
+  assert.match(apps, /<details class="short" id="page-apps"[^>]* open hidden><summary><span>Games and apps for this computer<\/span><svg/);
+  assert.ok(apps.indexOf('id="own-box"') < apps.indexOf('id="page-apps"') && apps.indexOf('id="page-apps"') < apps.indexOf('id="came-box"'));
+  const written = fs.readFileSync(new URL('../panel.js', import.meta.url), 'utf8') + fs.readFileSync(new URL('../panel/builder.js', import.meta.url), 'utf8');
+  assert.equal(written.match(/t\('Built by \{m\}\.', \{ m: a\.(?:modelName \?\? a\.)?model \}\)/g).length >= 2, true);
 });
 
 test('a second failure of the same build is drawn anew: what is said is why it failed now', () => ownScreen(async ({ own, pc, $, words }) => {
