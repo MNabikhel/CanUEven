@@ -129,7 +129,7 @@ const bottomLine = (a) => a.screen.shapes.find((s) => s.size === 20 && s.at?.[0]
 const asks = (line) => /: done\?$/.test(line);
 // beside the big time it is "25 min past 6:50" or "20 min before 6:50", in one line or two; on a task's screen "over" or "to spare"
 const meansOf = (a) => a.screen.shapes.filter((s) => s.at?.[0] === 560 && /over$|to spare$|right on time$| spare$|too long$|(?:past|before) \d|^\d+ (?:h|min)(?: \d+ min)?$/.test(s.text ?? '')).map((s) => s.text).join(' ') || undefined;
-const nameOn = (line) => /^(?:Now: |Skip )?(N\d\d)\b/.exec(line)?.[1];
+const nameOn = (line) => /^(?:Now: |If you skip )?(N\d\d)\b/.exec(line)?.[1];
 
 let compared = 0;
 const where = (a, d, why) => `${why}\nnow ${new Date(a.now).toString()}\nshould finish ${new Date(d.finish).toString()} leave ${new Date(d.leave).toString()}\ntasks ${JSON.stringify(d.tasks.map((t) => [t.name, t.ms / MIN, t.came ? 'came' : t.ref ?? '', t.running ? 'running' : '']))}\nmeetings ${JSON.stringify(d.blocks.map((b) => [new Date(b.start).toString().slice(0, 21), new Date(b.end).toString().slice(0, 21)]))}\n${a.text}`;
