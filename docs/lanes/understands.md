@@ -172,6 +172,18 @@ check the weather"), 5 wrong or half-done changes (10 over all 200; none deleted
 One real fault: after "Summarize this, ..." a following "Give me the gist of this, <new text>" shows the first
 summary again; the new text never reaches the model. The tap after a translation now asks the next question.
 
+## Candidate 7 (42d6481d, 23 December, 11:36 UTC): the final figures
+
+The same 200 never-seen sentences, Qwen3 4B on this computer, four new blind readers.
+
+- Claims that something was done when it was not, with no "Nothing was done" line above: **2 of 200**.
+- Wrong or half-done changes: **11 of 200**. None deleted or sent anything.
+- What the person wanted, the first time: **66 of 189 (34.9%)**; 68 of all 200.
+
+The readers are not exact. Candidate 6 scored 73 on the same sentences; on the 82 whose screen was the same in both
+runs, the two sets of readers disagreed on 7. So the honest figure is **a bit over one in three (about 35 to 39%)**,
+and the right count did not measurably change between candidates 4 and 7, or from the first run (66).
+
 ## Not tried
 
 - Real glasses, LM Studio itself, a Mac or Windows PC.
