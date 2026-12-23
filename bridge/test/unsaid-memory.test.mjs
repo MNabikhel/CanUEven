@@ -55,3 +55,15 @@ test('through the bridge: what was said before is never deleted, and the taken-b
     assert.deepEqual(now.filter((l) => l.includes('Zorblat')), [], `"${s}" was remembered; answered: ${got.reply}`);
   }
 });
+
+test('"forget that" said alone right after takes the last thing out, also right after an order', async (t) => {
+  const w = await watched(t, { before: yes });
+  const lines = async () => (await w.get('pc/memory', { from: 'computer' })).json.lines.map((l) => l.said);
+  await w.ask('My sister Anna lives in Quastelhof');
+  for (const [said, off] of [['My boss Zorblat is late', 'forget that'], ['set a timer for five minutes', 'forget that'], ['add milk to my list', 'delete that'], ['我老板Zorblat迟到了', '忘掉这个'], ['定一个五分钟的计时器', '忘掉这个']]) {
+    await w.ask(said);
+    assert.ok((await lines()).includes(said), said);
+    const got = await w.ask(off);
+    assert.deepEqual(await lines(), ['My sister Anna lives in Quastelhof'], `${said} / ${off}: ${got.reply}`);
+  }
+});

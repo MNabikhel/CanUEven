@@ -159,6 +159,20 @@ cloud services, Microsoft's program and connected services.
   It deletes no files, and says which are still there. It cannot clear LM Studio's log files or
   what a cloud service already got.
 
+### What you said (the memory)
+
+Off until you answer yes to "Shall I remember what you say?". Then what you say is written to
+`bridge/kept/memory/` on your computer, so that you can ask for it later. You can read and delete
+everything under My things, and "forget that", said alone, takes out the last thing.
+
+- **A sentence that takes something back is not kept**, nor one with a note in it: "forget that",
+  "don't remember this", "off the record", "别记" and similar, anywhere in the sentence. This goes
+  by wording, so **an unusual way of saying it can be missed**. Look under My things when it matters.
+  Some harmless sentences are left out for the same reason ("I never forget it").
+- **What looks like a password, a code or a card number is not kept**, again by its wording.
+- **Nothing is kept while Work IQ is on**, and nothing other people say in an app where they speak.
+- **A cloud service gets remembered lines only after a tick of its own** under My things.
+
 ### When the microphone is on
 
 The display says so for as long as it is on. No sound is saved. The one exception is the

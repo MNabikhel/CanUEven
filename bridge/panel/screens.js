@@ -135,7 +135,7 @@ Object.assign(ZH, {
   'Done. Next time, open CanUEven from Applications in your home folder, or search for it with Spotlight.': '好了。下次请从个人文件夹里的“应用程序”打开 CanUEven，或者用“聚焦”搜索它。',
   'Done. Next time, look for CanUEven in the app menu.': '好了。下次请在应用菜单里找 CanUEven。',
   'Shall I remember what you say? It stays on this computer.': '要我记住你说的话吗？只保存在这台电脑上。',
-  'You can see or erase it in My things.': '可以在“我的内容”里查看或删除。',
+  'Say "forget that" and the last thing is gone. You can read and delete everything in My things.': '说“忘掉这个”，刚才那句就删除。全部内容都可以在“我的内容”里查看和删除。',
   'Remember': '记住',
   'No': '不用',
   'The CanUEven shortcut points to another folder. Point it to this one?': 'CanUEven 的快捷方式指向另一个文件夹。要改为指向这个文件夹吗？',

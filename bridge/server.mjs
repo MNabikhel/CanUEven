@@ -64,7 +64,7 @@ import { fixesNote } from './features/kept.mjs';
 import { FEATURES, featureFor, featureRoute, forgetFeatures } from './features/index.mjs';
 import { material, warm } from './features/memory.mjs';
 import { memoryRequest } from './memory/sentences.mjs';
-import { rememberTurn, misheardTurn, fromFeature, answerIsOwn, remembering, mayTellModel } from './memory/note.mjs';
+import { rememberTurn, misheardTurn, fromFeature, answerIsOwn, remembering, mayTellModel, unkeepLast } from './memory/note.mjs';
 import { noteOrder } from './features/takeback.mjs';
 import { wordsToHear as readWords, putRight } from './features/speech.mjs';
 import { MODEL, hearsAll, modelHere, fetchModel, removeDamaged, openModel } from './speech.mjs';
@@ -216,6 +216,12 @@ const newTurn = () => crypto.randomBytes(6).toString('hex');
 const answerOf = (turn) => (turn ? history.find((m) => m.turn === turn && m.role === 'assistant') : null);
 /** The conversation as the model gets it: without what CanUEven notes on it. */
 const forModel = (talk) => talk.map(({ role, content }) => ({ role, content }));
+/** The tick or the permission for remembered words was taken away: the conversation that holds them starts afresh.
+ *  Asked before every use of the conversation. */
+function shutTalk(settings) {
+  if (!toldInTalk || mayTellModel(settings, paths.kept)) return;
+  history = []; toldInTalk = false; usedInTalk.clear(); helper.unsaid();
+}
 /** Takes a question that was misheard, and its answer, out of the conversation. */
 const dropTurn = (turn) => inTurn(() => { for (let i = history.length - 1; i >= 0; i--) if (history[i].turn === turn) history.splice(i, 1); });
 const inTurn = oneAtATime();
@@ -295,8 +301,7 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
   lastUsed = Date.now();
   // cameIn: what forgotten was when the question came in. Forgotten since then, while it waited its
   // turn: it still gets its answer, but it does not become part of the new conversation.
-  // the tick or the permission for remembered words was taken away: the conversation that holds them starts afresh
-  if (toldInTalk && !mayTellModel({ provider, llmUrl: cfg.llmUrl, workIq }, paths.kept)) { history = []; toldInTalk = false; usedInTalk.clear(); helper.unsaid(); }
+  shutTalk({ provider, llmUrl: cfg.llmUrl, workIq });
   const talk = cameIn === forgotten ? history : [];
   const mine = { role: 'user', content: text, turn };
   talk.push(mine);
@@ -368,6 +373,7 @@ function changeAnswer(how, turn, { onProgress = null, cancel = null, encrypted =
     const { provider, system, chinese, forgetAfterMs, workIq, think } = cfg;
     if (workIq && !encrypted) return { reply: NEEDS_ENCRYPTION, model: '', refused: true };
     if (Date.now() - lastUsed > forgetAfterMs) history = [];
+    shutTalk(cfg);
     const talk = history, old = answerOf(turn), at = talk.indexOf(old), question = talk[at - 1]?.content ?? '';
     if (!old) return { gone: true, reply: '', model: '' };
     // an answer from a picture: more of it comes from the picture, and every version says that it can be misread
@@ -438,7 +444,7 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
     lang: zh ? (chinese === 'traditional' ? 'zh-Hant' : 'zh') : 'en',
     mark: now.workIq ? withSource(zh ? '字' : 'x', null, true).split('\n').at(-1) : '',
     script: (t) => inChosenScript(t, chinese),
-    talk: () => forModel(history),
+    talk: () => { shutTalk(now); return forModel(history); },
     clearTalk: () => inTurn(() => { history = []; lastAsked = null; helper.unsaid(); }),   // something in it was forgotten
     kept: () => kept,
     forget: forgetAll,
@@ -1896,7 +1902,7 @@ async function api(req, res, route, query) {
     // of a question asked, or answered, while Work IQ was on.
     const askedUnder = cfg, via = route === 'ask-text' ? (onThisPc(req) ? 'computer' : 'typed') : 'spoken';
     const noteSaid = (what) => {
-      const line = rememberTurn(paths.kept, askedUnder.workIq || cfg.workIq ? { workIq: true } : cfg, turn, wasOn && what && { ...what, via, ...(pictureHeld() ? { answer: '' } : {}) }, { log, askedAt });      // what a picture says is not written down
+      const line = rememberTurn(paths.kept, askedUnder.workIq || cfg.workIq ? { workIq: true } : cfg, turn, wasOn && what && { ...what, via, ...(pictureHeld() ? { answer: '' } : {}) }, { log, askedAt, forgot: () => inTurn(() => { history = []; lastAsked = null; helper.unsaid(); }) });      // what a picture says is not written down
       if (line) usedInTalk.add(line.id);       // its words are in this conversation: a later answer may quote them
     };
     notElsewhere(cameWith, isChinese(text));
@@ -1941,6 +1947,7 @@ async function api(req, res, route, query) {
         // and what is said about the memory ("forget what I said about shoes") is never a correction of the question before
         const theirs = Boolean(memoryRequest(text)) || fixesNote(text) || (!cameBefore?.answered && tools.about?.last?.kind === 'list');
         const meant = !theirs && !onDraft(tools.about) && (correction(text, last?.text) || putRightIn(text, cameBefore?.answered ? last.text : ''));          // only a question, never an order: "No, I said Australia"
+        if (onDraft(tools.about) && correction(text, last?.text ?? '-')) unkeepLast(paths.kept);      // the misheard words of a draft do not stay remembered
         if (meant) { instead = last.timers; misheardTurn(paths.kept, last.turn); await dropTurn(last.turn); text = await inChosenScript(meant, cfg.chinese); }
         if (misheard) { if (lastAsked?.turn === misheard) instead = lastAsked.timers; await dropTurn(misheard); misheardTurn(paths.kept, misheard); }
         lastAsked = { turn, text };

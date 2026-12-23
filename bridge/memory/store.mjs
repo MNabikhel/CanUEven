@@ -198,7 +198,14 @@ export function removeWhere(folder, goes) {
   takenOut += 1;
   return gone.length;
 }
-export const remove = (folder, ids) => { const set = new Set(ids); return removeWhere(folder, (l) => set.has(l.id)); };
+// who else holds a copy of a line's words (features/desk.mjs) drops it when a person has it deleted: null for everything
+const listeners = new Set();
+export const onRemoved = (fn) => { listeners.add(fn); };
+export const remove = (folder, ids) => {
+  const set = new Set(ids), gone = load(folder).lines.filter((l) => set.has(l.id)), count = removeWhere(folder, (l) => set.has(l.id));
+  if (gone.length) for (const fn of listeners) fn(gone);
+  return count;
+};
 
 /** Older than is kept, and beyond the most: gone from the disk. */
 export function prune(folder, now = Date.now()) {
@@ -219,5 +226,6 @@ export function removeAll(folder) {
   try { for (const name of filesIn(folder)) if (name !== SETTINGS) fs.rmSync(path.join(dir, name), { force: true, recursive: true }); }
   catch (e) { throw fail(e, folder); }
   finally { cache.delete(folder); }
+  for (const fn of listeners) fn(null);
   return count;
 }

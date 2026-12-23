@@ -299,7 +299,7 @@ Object.assign(ZH, {
   'Only the newest 200 are shown here. Search or choose a day to see older ones.': '这里只显示最新的 200 条。要看更早的，请查找或选择日期。',
   "It is kept only on this computer, in CanUEven's folder. Anyone who can use your account here can read it. What looks like a password, a code or a card number is not kept.": '只保存在这台电脑的 CanUEven 文件夹里。能使用你这台电脑账户的人都能看到。看起来像密码、验证码或银行卡号的内容不会记下。',
   'Nothing is kept while Work IQ is on. Answers from your calendar, mail and notes are not kept, only that they were looked up.': 'Work IQ 开着时什么都不记。来自你的日历、邮件和笔记的回答不会保存，只记下查过。',
-  'To take something out, say "forget that" or "forget what I said about the party" to the glasses.': '要删掉某条内容，对眼镜说“忘掉这个”或“忘掉我说的关于聚会的话”。',
+  'Say "forget that" and the last thing is gone. You can read and delete everything here.': '说“忘掉这个”，刚才那句就删除。这里的内容都可以查看和删除。',
   'On. What you say to it is kept.': '已开启。你对它说的话会保存下来。',
   'Off. Nothing new is kept. What is below stays until you delete it.': '已关闭。不会记下新的内容。下面的内容会一直保留，直到你删除。',
   'Off. Nothing you say is kept.': '已关闭。你说的话不会保存。',

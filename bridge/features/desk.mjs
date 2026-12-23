@@ -16,6 +16,7 @@ import { isChinese } from '../lib.mjs';
 import { connectorsFor } from '../connectors/index.mjs';
 import { deskRequest, draftChange } from './desk-said.mjs';
 import { invented } from './desk-facts.mjs';
+import { onRemoved } from '../memory/store.mjs';
 
 export { invented };
 
@@ -65,6 +66,15 @@ function put(item) {
 }
 function dropCopied(id) { clearTimeout(copied.get(id)?.timer); copied.delete(id); }
 
+// Remembered lines were deleted ("forget that", My things): no copy of their words stays here. gone: the lines, or null for all.
+onRemoved((gone) => {
+  const holds = (line, item) => [item.text, item.draft?.words].filter(Boolean).some((words) => [line.said, line.answer].filter(Boolean).some((t) => t.toLowerCase().includes(words.toLowerCase())));
+  const goes = (item) => !gone || gone.some((line) => holds(line, item));
+  era++; seen = null; drafts.clear(); sweep();
+  texts = texts.filter((item) => !goes(item));
+  for (const [id, c] of [...copied]) if (goes(c.item)) dropCopied(id);
+});
+
 // CanUEven saying that something did not work is not an answer: "that" stays what it was before.
 const NOT_DONE = /^(?:not (?:kept|done|changed|saved|started)\b|the model (?:did not|could not|cannot)\b|(?:that|it) did not work\b|sorry\b|没有(?:记|放|做|改|保存)|沒有(?:記|放|做|改|儲存)|模型[没沒]|抱歉)/i;
 /** The answer that is there: the last one of the conversation, or what a feature answered beside it. */
@@ -74,7 +84,7 @@ const lastAnswer = (ctx) => (ctx.aside ? ctx.before : { text: ctx.talk().findLas
 export function deskSaw(answered, ctx) {
   seen = null;
   const { feature, asked, reply, tool } = answered ?? {};
-  if (!feature) return;
+  if (!feature || (feature === 'memory' && String(asked?.do).startsWith('forget'))) return;       // "Forgotten: ..." repeats the words
   if (feature === 'desk') { seen = tool?.do === 'draft' ? { draft: tool.id, desk: true } : { ...ctx.before, desk: true }; return; }                                 // "put that" again, after "5 texts wait already", is still about the same
   if (tool?.kind === 'timer') { seen = lastAnswer(ctx); return; }          // set beside what was asked, which "that" still is
   if (!reply || (tool && !['list', 'papers'].includes(tool.kind))) return;                    // "Do this?", a timer, an app: not an answer
