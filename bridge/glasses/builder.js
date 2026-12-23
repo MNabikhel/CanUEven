@@ -1,6 +1,7 @@
 // An app that is being made: how far it is, the one question there may be, and "Next Up is ready.
 // Tap to open." It goes on behind other screens, and takes the display when there is something to say.
 import { cut, wrap, clock, inLanguage, pixelsOf, LINE_WIDTH, LINES, PASS, STAY } from './text.js';
+import { failure } from './phone.js';
 
 const ASK_EVERY = 3000, GIVE_UP = 3 * 3600000;   // three apps in a row, each corrected three times by a slow model
 const EARLY_MS = 600;                      // a tap this soon was meant for what was on the display before
@@ -16,14 +17,14 @@ const WORDS = {
   },
   zh: {
     making: '正在制作应用', changing: '正在修改应用', waiting: '在排队', writing: '模型正在写', trying: '正在试运行', fixing: '正在改正', goesOn: '点两下：隐藏', canStop: '点两下：隐藏   说“停”就取消', sent: '你的要求会发送给 {c}',
-    ready: '“{n}”做好了。', changed: '“{n}”改好了。', openKeys: '轻点：打开   点两下：以后', question: '关于你的应用：', askKeys: '轻点：回答   点两下：你来决定', openAskKeys: '轻点：回答   点两下：算了',
+    ready: '“{n}”做好了。', changed: '“{n}”改好了。', openKeys: '轻点：打开   点两下：稍后', question: '关于你的应用：', askKeys: '轻点：回答   点两下：让它决定', openAskKeys: '轻点：回答   点两下：算了',
     failed: '应用没有做成。', notChanged: '没有改成。', asItWas: '应用还是原来的样子。', cannot: '这个应用做不了。', failKeys: '轻点：再说一次   点两下：关闭', small: '对你电脑上的模型来说太难了。', waits: '你的要求留在电脑的“应用”页面。', simplerKeys: '轻点：说简单一点   点两下：关闭', backKeys: '轻点：打开   点两下：关闭', note: '应用：{t}', lost: '这个应用已经不在制作了。\n请再说一次。',
     sketch: '草图', sentTo: '已发送给 {c}', then: '然后：{t}', hintKeys: '轻点：打开   想改的话，直接说', thenKeys: '轻点：打开   下滑：做这个修改',
     offer: '要做成应用吗？', offerKeys: '轻点：开始制作   点两下：直接回答', starting: '请稍等……', late: '时间太久了，请再说一次。', change: '想改的话，直接说',
   },
   'zh-Hant': {
     making: '正在製作應用', changing: '正在修改應用', waiting: '在排隊', writing: '模型正在寫', trying: '正在試運行', fixing: '正在改正', goesOn: '點兩下：隱藏', canStop: '點兩下：隱藏   說「停」就取消', sent: '你的要求會發送給 {c}',
-    ready: '「{n}」做好了。', changed: '「{n}」改好了。', openKeys: '輕點：打開   點兩下：以後', question: '關於你的應用：', askKeys: '輕點：回答   點兩下：你來決定', openAskKeys: '輕點：回答   點兩下：算了',
+    ready: '「{n}」做好了。', changed: '「{n}」改好了。', openKeys: '輕點：打開   點兩下：稍後', question: '關於你的應用：', askKeys: '輕點：回答   點兩下：讓它決定', openAskKeys: '輕點：回答   點兩下：算了',
     failed: '應用沒有做成。', notChanged: '沒有改成。', asItWas: '應用還是原來的樣子。', cannot: '這個應用做不了。', failKeys: '輕點：再說一次   點兩下：關閉', small: '對你電腦上的模型來說太難了。', waits: '你的要求留在電腦的「應用」頁面。', simplerKeys: '輕點：說簡單一點   點兩下：關閉', backKeys: '輕點：打開   點兩下：關閉', note: '應用：{t}', lost: '這個應用已經不在製作了。\n請再說一次。',
     sketch: '草圖', sentTo: '已發送給 {c}', then: '然後：{t}', hintKeys: '輕點：打開   想改的話，直接說', thenKeys: '輕點：打開   下滑：做這個修改',
     offer: '要做成應用嗎？', offerKeys: '輕點：開始製作   點兩下：直接回答', starting: '請稍等……', late: '時間太久了，請再說一次。', change: '想改的話，直接說',
@@ -145,7 +146,7 @@ export default {
       was.step = 'busy';
       if (!await sure()) { was.step = 'ask'; if (shown === was) redraw(); return; }
       let got;
-      try { got = await post('builder-start', { ticket: was.ticket }); } catch (e) { got = { why: e.message }; }
+      try { got = await post('builder-start', { ticket: was.ticket }); } catch (e) { got = { why: failure(was.lang, e.message) }; }
       if (got.made && shown === was) { shown = null; other('app').take({ kind: 'app', do: 'run', app: { id: got.id, name: got.name }, lang: was.lang, said: was.wish }); return; }   // it needed no model
       if (got.id) watched.set(got.id, { lang: was.lang, since: now(), seenAt: now() });
       if (got.made) { heard(got.id, { state: 'ready', name: got.name, change: false }); return; }

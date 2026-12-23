@@ -155,15 +155,15 @@ test('"what do you know about me?" keeps every fact in every setting, and what i
   // [setting, words in English, words in Chinese]; each of them alone and all that can be together
   const FACTS = [
     [CLOUD, /OpenAI over the internet\. Its terms say what it keeps/, /互联网发给 OpenAI，由它的条款决定保存什么/], [{ llmUrl: 'https://models.example.com/v1' }, /over the internet to the model server you set up, models\.example\.com/, /互联网发给你设置的模型服务器 models\.example\.com/],
-    [{ llmUrl: 'http://192.168.1.9:1234/v1' }, /only to the model on your own network/, /只交给你网络里的模型/], [{ workIq: {} }, /looked up in Microsoft 365, through Work IQ/, /Work IQ 在 Microsoft 365/],
+    [{ llmUrl: 'http://192.168.1.9:1234/v1' }, /only to the model on your own network/, /只交给你局域网里的模型/], [{ workIq: {} }, /looked up in Microsoft 365, through Work IQ/, /Work IQ 在 Microsoft 365/],
     [{ logText: true }, /window on the computer \(LOG_TEXT is on\)/, /窗口里（LOG_TEXT 已打开）/], [SPEECH, /speech server you set up/, /你设置的语音服务器/], [{ sttMode: 'command' }, /by the command you set up/, /你设置的命令/],
   ];
   for (const zh of [false, true]) for (const [n, [more]] of [...FACTS, [{ ...FACTS[1][0], ...SPEECH, workIq: {}, logText: true }]].entries()) for (const encrypted of [true, false]) {
     const ctx = Object.assign(context(zh ? '你保存了什么' : 'x', { talk, apps: 2, ...more }), { encrypted }), { lines, more: rest } = await heldPages(ctx, []), all = [...lines, ...rest].join('\n');
     for (const f of n < FACTS.length ? [FACTS[n]] : [1, 3, 4, 5].map((i) => FACTS[i])) assert.match(all, f[zh ? 2 : 1]);
     assert.equal((zh ? /没有加密/ : /not encrypted/).test(all), !encrypted); assert.equal(/LM Studio/.test(all), more !== CLOUD);
-    assert.match(lines[0], zh ? /^保存在电脑上：2 个应用。$/ : /^Saved on your computer: 2 apps\.$/); assert.match(lines[1], zh ? /记住/ : /remembered for/);
-    assert.match(rest[0], zh ? /^只有画面上写着时，麦克风才开着。$/ : /^The microphone is on only while the display says so\.$/); assert.match(all, zh ? /不保存声音/ : /does not keep it/); assert.match(all, zh ? /你要求时说的话/ : /with the words you asked for them in/);
+    assert.match(lines[0], zh ? /^保存在电脑上：2 个应用。$/ : /^Saved on your computer: 2 apps\.$/); assert.match(lines[1], zh ? /保留/ : /remembered for/);
+    assert.match(rest[0], zh ? /^麦克风只在屏幕上有提示时才开着。$/ : /^The microphone is on only while the display says so\.$/); assert.match(all, zh ? /不保存声音/ : /does not keep it/); assert.match(all, zh ? /你要求时说的话/ : /with the words you asked for them in/);
   }
   // on the glasses the microphone begins a new screen
   const g = setUp(); g.tools.take((await touch.run({ do: 'hold' }, context('x', { talk }), [])).tool); assert.match(g.screen, /1\/2\nNothing you said[^]*remembered for[^]*Tap: talk {3}Swipe: move {3}Double tap: close$/); assert.doesNotMatch(g.screen, /microphone/);
@@ -175,11 +175,11 @@ test('every kind of file that is kept has its line in "what do you hold?", in bo
   const put = (name, text) => { fs.mkdirSync(path.dirname(path.join(folder, name)), { recursive: true }); fs.writeFileSync(path.join(folder, name), text); };
   const KINDS = [
     ['remembered.json', JSON.stringify({ on: true, items: [{ id: 'a1', text: 'ZORB', at: 1 }] }), /1 thing you asked it to keep/, /让它记住的 1 条/],
-    [`cards/${id}.json`, JSON.stringify({ title: 'ZORB', cards: [{ front: 'ZORB', back: 'b', box: 0, due: '2026-12-22' }] }), /1 set of flash cards/, /1 组记忆卡片/],
+    [`cards/${id}.json`, JSON.stringify({ title: 'ZORB', cards: [{ front: 'ZORB', back: 'b', box: 0, due: '2026-12-22' }] }), /1 set of flash cards/, /1 组卡片/],
     ['my-words.txt', 'ZORB\n', /1 name or word you added/, /1 个名字或词语/],
-    [`talks/${id}.txt`, 'Title: ZORB\nKind: points\nMinutes: 1\n\nZORB\n', /1 talk on disk/, /1 份演讲/],
+    [`talks/${id}.txt`, 'Title: ZORB\nKind: points\nMinutes: 1\n\nZORB\n', /1 talk on disk/, /1 个演讲/],
     [`papers/${id}.txt`, `${JSON.stringify({ name: 'ZORB', kind: 'text', pages: 1, note: '', added: 1, chars: 4 })}\nZORB`, /1 paper you added/, /1 份文件/],
-    ['connectors.json', JSON.stringify({ list: [{ id: 'cal', kind: 'ics', name: 'ZORB', url: 'https://example.com/x.ics' }] }), /how to reach the service you connected/, /你连接的 1 个服务/],
+    ['connectors.json', JSON.stringify({ list: [{ id: 'cal', kind: 'ics', name: 'ZORB', url: 'https://example.com/x.ics' }] }), /how to reach the service you connected/, /1 个服务的设置/],
     ['reminders.json', JSON.stringify({ items: [{ id: 'r1', at: 1, label: 'ZORB' }] }), /1 reminder for other days/, /1 个其他日子的提醒/],
   ];
   try {
@@ -437,7 +437,7 @@ test('bridge: help needs no model, and "forget everything" empties the conversat
   await say('what comes after three'); assert.match((await say('what do you hold')).reply, /last question and its answer/);
   assert.match((await say('forget everything')).reply, /last question and its answer are gone/); assert.match((await say('what do you hold')).reply, /No questions are remembered/);
   assert.equal(asked, 1); assert.ok(!log.includes('what comes after three') && !/what do you hold/.test(log), 'the log has no words'); assert.match(log, /-> touch/);
-  assert.deepEqual(fs.readdirSync(dir).filter((f) => f === 'kept'), [], 'nothing is written down');
+  assert.deepEqual(fs.existsSync(path.join(dir, 'kept')) ? fs.readdirSync(path.join(dir, 'kept')) : [], ['forgot-at'], 'nothing you said is written down, only when you said "forget everything"');
 });
 
 test("bridge: the phone's report reaches Home, the simulator's does not, and the phone can't read it", async () => {

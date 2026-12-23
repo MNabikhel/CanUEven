@@ -146,7 +146,7 @@ const ZH_LINK = new RegExp(`^(?:怎么|如何)?(?:连接|连上|绑定|接入|�
 /** To change the calendar itself: it can only be looked at, and an order must not be answered with a list as if it was done. */
 const ALTER = new RegExp(`^(?:add|put|create|make|save|note|schedule|book|delete|remove|cancel|move|change|update|write) .*\\b(?:to|in|into|on|onto|from|out of) my ${CAL}\\b|^(?:in|on|from) my ${CAL} (?:please )?(?:add|put|create|make|save|note|schedule|book|delete|remove|cancel|move|change|update|write)\\b`, 'i');
 const ZH_ALTER = /(?:加到|加进|添加到|放到|写进|写到|记到|记在|存到).*日历|日历(?:里|上|中)?(?:添加|加上|加|新建|删除|删掉|取消|记下|改)|^(?:从|把).*日历.*(?:删|取消|改|移)/u;
-export const plainZh = (s) => [...s].map((c) => ({ 曆: '历', 會: '会', 議: '议', 麼: '么', 時: '时', 幾: '几', 點: '点', 個: '个', 這: '这', 後: '后', 週: '周', 禮: '礼', 們: '们', 開: '开', 顯: '显', 場: '场', 動: '动', 約: '约', 裡: '里', 樣: '样', 嗎: '吗', 請: '请', 問: '问', 辦: '办', 單: '单', 還: '还', 歷: '历', 號: '号', 閒: '闲', 幫: '帮', 給: '给', 訴: '诉', 務: '务', 買: '买', 進: '进', 寫: '写', 加: '加', 檢: '检', 沒: '没', 課: '课', 預: '预', 來: '来', 間: '间', 鐘: '钟', 連: '连', 綁: '绑', 關: '关', 聯: '联', 裏: '里' }[c] ?? c)).join('');
+export const plainZh = (s) => [...s].map((c) => ({ 曆: '历', 會: '会', 議: '议', 麼: '么', 時: '时', 幾: '几', 點: '点', 個: '个', 這: '这', 後: '后', 週: '周', 禮: '礼', 們: '们', 開: '开', 顯: '显', 場: '场', 動: '动', 約: '约', 裡: '里', 樣: '样', 嗎: '吗', 請: '请', 問: '问', 辦: '办', 單: '单', 還: '还', 歷: '历', 號: '号', 閒: '闲', 幫: '帮', 給: '给', 訴: '诉', 務: '务', 買: '买', 進: '进', 寫: '写', 加: '加', 檢: '检', 沒: '没', 課: '课', 預: '预', 來: '来', 間: '间', 鐘: '钟', 連: '连', 綁: '绑', 關: '关', 聯: '联', 裏: '里' }[c] ?? c)).join('').replace(/行事历/g, '日历'); // Taiwan's word for a calendar is 行事曆
 
 /** What a sentence asks of a calendar: { do: 'day' | 'next' | 'find' | 'free', when, about, at, sure }, or null. sure: it says so in as many
  *  words. connected: only somebody with a calendar can mean it ("what is next"); for all others it stays an ordinary question. */
@@ -306,8 +306,8 @@ const SAY = {
     noTodos: '还没有连接待办清单。\n\n请在电脑上打开 CanUEven，进入“连接”添加一个。',
     slowly: (c) => `${c} 回应较慢，还在等……`,
     none: '看不到你的日历。请在电脑上的“连接”里添加。', link: '请在电脑上操作：打开 CanUEven，再打开“连接”。',
-    isFree: (t, e) => `有空。到${t}，然后是${e}。`, restFree: '有空。这天之后没有安排了。', isBusy: (all) => `没空。${all.map(([e, t]) => `${e}到${t}`).join('，然后')}。`, wholeDay: (e) => `全天：${e}`,
-    free: (d) => `${d}日历上没有安排。`, onlyLook: 'CanUEven 只能查看你的日历，不能修改。没有做任何更改。', whichDay: '哪一天？可以说“星期五日历上有什么”或“12月24日有什么安排”。', elsewhen: '当天其他时间：', online: '线上', broken: (m) => `无法读取你的日历。${m}`, brokenList: (m) => `无法读取你的待办清单，没有做任何更改。${m}`, slow: '它回答得很慢，请稍后再问。', then: '之后：', more: (n) => `还有 ${n} 项`, allDay: '全天', now: '正在进行', until: (t) => `到 ${t}`, inMin: (n) => `${n} 分钟后`, old: (n) => `（${n} 分钟前的数据）`,
+    isFree: (t, e) => `有空。${t}之前没有安排，之后是${e}。`, restFree: '有空。当天后面没有安排了。', isBusy: (all) => `没空。${all.map(([e, t]) => `${e}（到${t}）`).join('，接着是')}。`, wholeDay: (e) => `全天：${e}`,
+    free: (d) => `${d}日历上没有安排。`, onlyLook: 'CanUEven 只能查看你的日历，不能修改。没有做任何更改。', whichDay: '哪一天？可以说“星期五日历上有什么”或“12月24日有什么安排”。', elsewhen: '当天其他时间：', online: '线上', broken: (m) => `无法读取你的日历。${m}`, brokenList: (m) => `无法读取你的待办清单，没有做任何更改。${m}`, slow: '对方回应太慢，请稍后再问。', then: '之后：', more: (n) => `还有 ${n} 项`, allDay: '全天', now: '正在进行', until: (t) => `到 ${t}`, inMin: (n) => `${n} 分钟后`, old: (n) => `（${n} 分钟前的数据）`,
     noNext: '接下来两个月日历上没有安排。', noneRead: (w) => `能读取的日历里没有找到“${w}”。`, notSafe: '你连接的内容只在加密连接下显示，而现在的连接没有加密。请在电脑上的 CanUEven 里打开“主页”，扫描“在任何地方”的二维码。',
     cloud: (c, p) => `要用 ${c} 回答，查到的内容会发送给 ${p}。如果你同意，请在电脑上的 CanUEven 里打开“连接”勾选。`,
     off: OFF.zh,
@@ -396,7 +396,7 @@ export async function eventsFrom(c, args, ctx, { id = '', signal = ctx.cancel } 
   // the short wait of a search ends as "Stopped.", which says nothing: it is slow
   const missing = !why ? '' : ctx.zh ? `内容不全：无法读取“${from[out].name}”。${why.code === 'stopped' ? SAY.zh.slow : chineseError(why.message)}` : `Not all is here: "${from[out].name}" could not be read. ${why.code === 'stopped' ? SAY.en.slow : why.message}`;
   // the time as the phone writes it
-  for (const e of events) if (!e.allDay && ctx.hour12) { e.at = phoneTime(e.start, { hour12: true }); e.till = phoneTime(e.end, { hour12: true }); }
+  for (const e of events) if (!e.allDay && ctx.hour12) { e.at = phoneTime(e.start, { hour12: true, lang: ctx.lang }); e.till = phoneTime(e.end, { hour12: true, lang: ctx.lang }); }
   return { events, sample: from[0].kind === 'example', old: Math.max(0, ...good.map((g) => g.old ?? 0)), missing, more: good.reduce((n, g) => n + (g.more ?? 0), 0), silent: from.filter((_, i) => all[i].status === 'rejected').map((x) => x.name) };
 }
 const HOUR = 3600000, cut = (t, most) => { const all = [...String(t)]; return all.length > most ? `${all.slice(0, most - 3).join('').trimEnd()}...` : String(t); };
@@ -436,7 +436,7 @@ async function freeAnswer(c, asked, ctx, tail) {
   const next = timed.find((e) => e.start > at);
   if (!busy.length && next?.start < endMoment(asked.end, at)) busy.push(next);
   const name = (e) => cut(e.title, 60);
-  return [...(day === dayText(now) ? [] : [`${dayName(day, ctx.zh)}${ctx.zh ? ' ' : ', '}${phoneTime(at, { hour12: Boolean(ctx.hour12) })}`]),
+  return [...(day === dayText(now) ? [] : [`${dayName(day, ctx.zh)}${ctx.zh ? ' ' : ', '}${phoneTime(at, { hour12: Boolean(ctx.hour12), lang: ctx.lang })}`]),
     busy.length ? say.isBusy(busy.map((e) => [name(e), e.till ?? e.until])) : next ? say.isFree(next.at ?? next.time, name(next)) : say.restFree,
     ...(whole.length ? [say.wholeDay(whole.map(name).join(', '))] : []), ...tail(got)].join('\n');
 }
@@ -545,7 +545,7 @@ export function datesIn(text, now = Date.now()) {
   }
   return [...out].slice(0, 3).map(([k, v]) => `"${k}" is ${v}`).join(', ');
 }
-const lentTo = (ctx) => ({ say: words(ctx), offer, asTodo, WHEN, daysOf, dayName, dates: datesIn, clock: (m) => (ctx.hour12 ? phoneTime(new Date(`${m.day}T${m.time}`).getTime(), { hour12: true }) : m.time) });
+const lentTo = (ctx) => ({ say: words(ctx), offer, asTodo, WHEN, daysOf, dayName, dates: datesIn, clock: (m) => (ctx.hour12 ? phoneTime(new Date(`${m.day}T${m.time}`).getTime(), { hour12: true, lang: ctx.lang }) : m.time) });
 
 /** A sentence for the screen or the glasses; anything not made for a person is not shown. */
 const told = (e) => (e.status ? e.message : 'That did not work. Try again.');
@@ -635,14 +635,14 @@ const connect = {
       return [
         ...(!ctx.cfg?.workIq && calendars(c).length ? [{ en: 'What is on my calendar tomorrow?', zh: '我明天有什么安排？', command: true, about: { en: 'Looked up in your calendar, never changed.', zh: '在你的日历里查看，不会修改。' } }] : []),
         ...(!ctx.cfg?.workIq && theList(c) ? [{ en: 'What is on my to-do list?', zh: '我的待办清单上有什么？', command: true, about: { en: 'You can add to it too: "add milk to my to-do list".', zh: '也可以添加：“把买牛奶加到我的待办清单”。' } }] : []),
-        ...(other ? [{ en: `In ${other.name}, find ...`, zh: `在${other.name}里找……`, about: { en: `Looks it up in ${other.name}.`, zh: `在 ${other.name} 里查找。` } }] : []),
+        ...(other ? [{ en: `In ${other.name}, find ...`, zh: `在 ${other.name} 里找……`, about: { en: `Looks it up in ${other.name}.`, zh: `在 ${other.name} 里查找。` } }] : []),
       ];
     } catch { return []; }                                                  // a file that cannot be read: the screen Connectors says so
   },
   /** For "what do you know about me?" */
   held(ctx) {
-    let n; try { n = connectorsFor(ctx.folder).list().filter((c) => c.kind !== 'example').length; } catch { return { en: 'On the computer: how to reach the services you connected. The file cannot be read: see Connectors.', zh: '电脑上：你连接的服务的连接方式。文件无法读取，请看“连接”。' }; }
-    return n ? { en: `On the computer: how to reach ${n === 1 ? 'the service' : `the ${n} services`} you connected (under Connectors). What they answer is not saved.`, zh: `电脑上：你连接的 ${n} 个服务的连接方式（在“连接”里）。它们的回答不会保存。`, few: { en: `how to reach ${n === 1 ? '1 service' : `${n} services`}`, zh: `${n} 个服务的连接方式`, at: 'Connectors' } } : null;
+    let n; try { n = connectorsFor(ctx.folder).list().filter((c) => c.kind !== 'example').length; } catch { return { en: 'On the computer: how to reach the services you connected. The file cannot be read: see Connectors.', zh: '电脑上：所连服务的设置。文件无法读取，请看“连接”。' }; }
+    return n ? { en: `On the computer: how to reach ${n === 1 ? 'the service' : `the ${n} services`} you connected (under Connectors). What they answer is not saved.`, zh: `电脑上：你连接的 ${n} 个已连接服务的设置（在“连接”里）。它们的回答不会保存。`, few: { en: `how to reach ${n === 1 ? '1 service' : `${n} services`}`, zh: `${n} 个服务的设置`, at: 'Connectors' } } : null;
   },
   passed() { followable = 0; forgetThings(); slotsOver(); },
   forget(why) { if (why === 'idle') return; followable = 0; offers.clear(); forgetThings(); slotsOver(); },      // when only the time ran out, FOLLOW_MS and WAITS_MS end them

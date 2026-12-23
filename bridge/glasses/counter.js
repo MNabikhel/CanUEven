@@ -32,7 +32,7 @@ export default {
       },
       screen() {
         const t = w(), words = page([t.title, '', ...bigDigits(String(n)), t.counted], [t.keys]);
-        return canPaint() ? clockScene({ title: t.title, clock: timeText(now()), time: String(n), lines: [t.counted], foot: [t.keys], words }) : words;
+        return canPaint() ? clockScene({ title: t.title, clock: timeText(now(), { lang }), time: String(n), lines: [t.counted], foot: [t.keys], words }) : words;
       },
       words: () => fill(w().note, n),
       tap() { before = n; add(1); },

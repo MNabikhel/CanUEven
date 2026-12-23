@@ -3,7 +3,7 @@
 // another, each by the tool that asks it everywhere else (connect.js, kept.js), here inside the card.
 import connect from './connect.js';
 import kept from './kept.js';
-import { wrap, clock, inLanguage, timeText, page as paged, LINE_WIDTH, LINES, PASS, STAY } from './text.js';
+import { wrap, clock, inLanguage, timeText, pixelsOf, page as paged, LINE_WIDTH, LINES, PASS, STAY } from './text.js';
 import { canPaint, picture } from './pick.js';
 import { saidScene } from './scenes.js';
 import { LINE } from './draw.js';
@@ -51,21 +51,24 @@ const TOP = 12, SIDE = L.mark, WIDE = 504, NARROW = 39, EDGE = L.foot;   // besi
 /** Rows [{ from, text, no }] as lines [{ text, no, first }], with nothing cut off: a word longer than a line goes on on the next. */
 function linesOf(rows, width, colon) {
   const long = new RegExp(`[^\\s\\u2e80-\\ua4cf\\uac00-\\ud7a3\\uf900-\\ufaff\\uff00-\\uff60]{${Math.floor(width * 0.7)}}(?=\\S)`, 'gu');
-  return rows.flatMap((r) => `${r.from ? `${r.from}${colon}` : ''}${r.text}`.replace(long, '$& ').split('\n').flatMap((part) => wrap(part, width, Infinity)).map((text, i) => ({ text, no: Boolean(r.no), done: Boolean(r.done), first: !i })));
+  return rows.flatMap((r) => `${r.from ? `${r.from}${colon}` : ''}${r.text}`.replace(long, '$& ').split('\n').flatMap((part) => wrap(part, width, Infinity)).map((text, i) => ({ text, no: Boolean(r.no), done: Boolean(r.done), open: Boolean(r.open), part: Boolean(r.part), first: !i })));
 }
-/** Each row with its sign (a tick: done; a cross: not done; a dot: something to read), and a little room between a few of them. The glasses take 8 texts on a
+/** Each row with its sign (a tick: done; a cross: not done; a ring: nobody knows yet; a flag: only a part; a dot: something to read), and a little room between a few of them. The glasses take 8 texts on a
  *  page and two are the page's own, so 6 at most (Even's simulator 0.9.5 refuses a ninth). */
-const sign = (g, y) => (g.no ? { icon: 'cross', at: [MARK, y], size: L.icon.mark, width: L.line, light: L.quiet } : g.done ? mark(y, { done: true, lit: true }) : { circle: [MARK, y, 8], line: L.on, width: L.line, fill: L.on });
-function rowsScene({ lines, more, keys, words, page }) {
+const sign = (g, y) => (g.no ? { icon: 'cross', at: [MARK, y], size: L.icon.mark, width: L.line, light: L.quiet } : g.done ? mark(y, { done: true, lit: true })
+  : g.part ? { icon: 'flag', at: [MARK, y], size: L.icon.mark, width: L.line, light: L.on } : g.open ? mark(y, { lit: true }) : { circle: [MARK, y, 8], line: L.on, width: L.line, fill: L.on });
+/** count: "2/3", at the right of the top line, where a screen says how many there are. */
+function rowsScene({ lines, count, keys, words, page }) {
   const groups = [];
   for (const l of lines) if (l.first || !groups.length) groups.push({ ...l, lines: [l.text] }); else groups.at(-1).lines.push(l.text);
-  const loose = groups.length + (more ? 2 : 1) <= 6, all = lines.length + (more ? 1 : 0), gap = loose && groups.length > 1 ? Math.min(14, Math.floor((EDGE - 8 - TOP - all * LINE) / groups.length)) : 0;
+  const loose = groups.length + (count ? 2 : 1) <= 6, all = lines.length, gap = loose && groups.length > 1 ? Math.min(14, Math.floor((EDGE - 8 - TOP - all * LINE) / groups.length)) : 0;
   let y = TOP;
   const signs = groups.map((g) => { const at = y; y += g.lines.length * LINE + gap; return { ...g, y: at }; });
+  const wide = count ? L.right - pixelsOf(count) - SIDE : WIDE;
   const text = (x, top, w, rows, dim = false) => ({ x, y: top, w, h: rows.length * LINE + 2, text: rows.join('\n'), dim });
   return {
     words, page,
-    texts: [...(loose ? signs.map((g) => text(SIDE, g.y, WIDE, g.lines)) : [text(SIDE, TOP, WIDE, lines.map((l) => l.text))]), ...(more ? [text(SIDE, EDGE - LINE - 6, WIDE, [more], true)] : []), text(8, EDGE, 560, [keys], true)],
+    texts: [...(loose ? signs.map((g) => text(SIDE, g.y, wide, g.lines)) : [text(SIDE, TOP, wide, lines.map((l) => l.text))]), ...(count ? [text(L.right - pixelsOf(count), TOP, pixelsOf(count) + 12, [count], true)] : []), text(L.left, EDGE, L.wide + 8, [keys], true)],
     pictures: [picture(0, TOP, 48, 2 * Math.ceil((y - TOP) / 2), signs.filter((g) => g.first).map((g) => sign(g, g.y - TOP + 14)))],
   };
 }
@@ -95,8 +98,19 @@ export default {
     }
     const can = () => !it.busy && !it.rec.over && (it.rec.computer || it.rec.own);
     function pages() {
-      const all = linesOf(rows(), canPaint() ? NARROW : LINE_WIDTH, w().colon), most = all.length > LINES - 1 ? LINES - 2 : LINES - 1, out = [];
-      for (let i = 0; i < all.length; i += most) out.push(all.slice(i, i + most));
+      const wide = canPaint() ? NARROW : LINE_WIDTH, one = linesOf(rows(), wide, w().colon);
+      // where there are pages, the count stands beside the first row, which ends before it
+      const all = one.length > LINES - 1 && canPaint() ? linesOf(rows(), NARROW - 4, w().colon) : one, most = all.length > LINES - 1 ? LINES - 2 : LINES - 1, out = [];
+      // a row of a few lines is not split over two pages
+      for (let i = 0; i < all.length;) {
+        let end = i + 1;
+        while (end < all.length && !all[end].first) end++;
+        const row = all.slice(i, end), fits = out.length && out.at(-1).length + row.length <= most;
+        if (fits) out.at(-1).push(...row);
+        else if (row.length <= most && (row.length <= 3 || !out.length || out.at(-1).length === most)) out.push(row);
+        else { const room = out.length ? most - out.at(-1).length : 0; if (room) out.at(-1).push(...row.splice(0, room)); while (row.length) out.push(row.splice(0, most)); }
+        i = end;
+      }
       return out.length ? out : [[]];
     }
 
@@ -158,13 +172,13 @@ export default {
     }
     function undo() {
       const was = it, { rec } = it;
-      const over = (text) => { rec.over = true; rec.main = [{ from: '', text }]; was.note = ''; ended(); };
+      const over = (text, how) => { rec.over = true; rec.main = [{ from: '', text, ...how }]; was.note = ''; ended(); };
       const ended = () => { was.busy = false; was.page = 0; if (it === was) { mark(); if (isOpen()) open(); } };
       unask(); takeBack(rec);
       if (!rec.computer) return over(w().back);
       was.busy = true; was.page = 0;
       const t = w();
-      send('did-undo', { id: was.id }, UNDO_WAIT).then((r) => (r.again ? (was.note = t.unsaved, ended()) : over(r.ok ? t.back : rec.own ? t.part : t.late)), () => { was.note = t.lost; ended(); });
+      send('did-undo', { id: was.id }, UNDO_WAIT).then((r) => (r.again ? (was.note = t.unsaved, ended()) : r.ok ? over(t.back) : rec.own ? over(t.part, { part: true }) : over(t.late, { no: true })), () => { was.note = t.lost; ended(); });
       return undefined;
     }
 
@@ -198,7 +212,7 @@ export default {
     function settle(q, how, why = '', draw = true) {
       const { card, ask } = q, { rec } = card, t = w(card.lang), done = how === 'yes' && { add: t.added, tick: t.ticked }[ask.todo?.do];
       const said = done ? done.replace('{t}', () => ask.todo.text) : fill(t[how], { x: about(ask, t) }).trimEnd();
-      const row = { from: '', text: `${said}${why ? `\n${why}` : ''}`, no: how !== 'yes', done: how === 'yes' };
+      const row = { from: '', text: `${said}${why ? `\n${why}` : ''}`, no: how === 'no', done: how === 'yes', open: how === 'unsure' };
       if (q.row) Object.assign(q.row, row); else { rec.results.push(q.row = row); const i = rec.main.findIndex((l) => l.from === ask.connector && l.text === t.waits); if (i >= 0) rec.main.splice(i, 1); }
       if (it !== card) return;
       if (card.q === q || !card.q && !q.tool) {
@@ -252,8 +266,10 @@ export default {
         const keys = `${it.next.length ? t.go : touches(it.lang, it.open ? 'open' : 'talk')}${can() && !at ? `   ${t.undo}` : ''}`, more = many ? `${at + 1}/${all.length}   ${at < all.length - 1 ? t.more : t.up}` : '';
         const words = paged([...lines.map((l) => l.text), ...(more ? [more] : [])], [keys]);
         if (!canPaint()) return words;
-        const large = only.length === 1 && !many && saidScene({ icon: only[0].no ? 'cross' : can() || it.rec.over ? 'check' : 'speech', lit: !only[0].no, top: only[0].from || ' ', said: only[0].text, keys, page: 'one', words });
-        return large || rowsScene({ lines, more, keys, words, page: `card ${at}` });
+        const unsure = only[0]?.open || only[0]?.part;                   // nobody knows yet, or only a part of it: neither a tick nor a cross
+        const large = only.length === 1 && !many && saidScene({ icon: only[0].no ? 'cross' : unsure ? 'flag' : can() || it.rec.over ? 'check' : 'speech', lit: !only[0].no && !unsure, top: only[0].from || ' ', said: only[0].text, keys, page: 'one', words });
+        const count = many ? `${at + 1}/${all.length}` : '', below = many ? `   ${at < all.length - 1 ? t.more : t.up}` : '';
+        return large || rowsScene({ lines, count, keys: `${keys}${below}`, words, page: `card ${at}` });
       },
       shown() {
         if (!it) return;

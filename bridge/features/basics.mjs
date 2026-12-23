@@ -250,9 +250,9 @@ export default {
     return asked?.do === 'before' && isChinese(text) && (ctx?.about?.timers ?? ctx?.timers)?.some((t) => t.at) ? null : asked;
   },
   says: [
-    { group: 'time', en: 'Set a timer for five minutes', zh: '五分钟计时', command: true, about: { en: 'It runs on behind other screens, and shows when time is up.', zh: '在后台继续走，时间到了会显示出来。' } },
+    { group: 'time', en: 'Set a timer for five minutes', zh: '五分钟计时', command: true, about: { en: 'It runs on behind other screens, and shows when time is up.', zh: '后台继续计时，时间到会提示。' } },
     { group: 'time', en: 'Make a packing list for a weekend', zh: '做一个周末行李清单', command: true, about: { en: 'A list to tick off, line by line.', zh: '一份可以逐项打勾的清单。' } },
-    { group: 'learn', en: 'Quiz me on the planets', zh: '考考我太阳系', command: true, about: { en: 'Five questions. Answer with a tap.', zh: '五道题，轻点回答。' } },
+    { group: 'learn', en: 'Quiz me on the planets', zh: '考考我行星的知识', command: true, about: { en: 'Five questions. Answer with a tap.', zh: '五道题，轻点回答。' } },
   ],
   async run(asked, ctx) {
     const off = toolOff(ctx, asked);
@@ -264,7 +264,7 @@ export default {
     if (asked.do !== 'make') return done(asked);
     // about the picture in use: it goes along, and what comes out says that it can be misread
     const write = async (p) => (asked.picture ? withPicture(ctx, (it) => ctx.write({ ...p, ...it })) : { raw: await ctx.write(p) });
-    const made = (tool, check) => { const all = done({ ...tool, mark: check || ctx.mark }); return check ? { ...all, reply: `${all.reply}\n${check}` } : all; };
+    const made = (tool, check) => { const all = done({ ...tool, mark: check || ctx.mark }); return check || ctx.mark ? { ...all, reply: `${all.reply}\n${check || ctx.mark}` } : all; };
     if (asked.kind === 'list') {
       const { reply, raw, check } = await write({ system: LIST_RULES + (asked.picture ? LIST_SEEN : ''), want: ctx.text, enough: (t) => enough('list', t) });
       if (reply) return { reply };

@@ -426,3 +426,13 @@ test('"Delete everything" deletes what the window showed, not what was kept sinc
   await a.press('Delete all notes'); await a.press('Delete all'); assert.deepEqual(await stored(), []); assert.match(a.box.textContent, /Everything is deleted/);
   fs.rmSync(ctx.folder, { recursive: true });
 });
+
+test('"One moment..." with nothing kept stands on the lowest line, and forgetting is not drawn as a failure', async () => {
+  const { default: tool } = await import('../glasses/kept.js'), { parted } = await import('../glasses/text.js');
+  const make = (more) => { const t = { now: 0 }; t.it = tool.create({ now: () => t.now, open: () => true, isOpen: () => true, leave() {}, redraw() {}, ask() {}, sure: () => true, post: () => new Promise(() => {}) }); t.it.take({ kind: 'kept', lang: 'en', ...more }); return t; };
+  const none = make({ do: 'show', items: [], ask: 'x' }); none.now = 1000; none.it.tap();
+  assert.match(parted(none.it.lines().join('\n'))?.foot ?? '', /^One moment\.\.\./);
+  const pen = { font: '', measureText: (t) => ({ width: (t.length * parseFloat(pen.font.match(/([\d.]+)px/)[1])) / 2 }) };
+  globalThis.document = { createElement: () => ({ getContext: () => pen }) };
+  try { assert.doesNotMatch(make({ do: 'forget', items: [{ id: 'n', at: 0, text: 'I parked on level 5' }] }).it.screen().pictures.map((p) => p.key).join(''), /"icon":"cross"/); } finally { delete globalThis.document; }
+});

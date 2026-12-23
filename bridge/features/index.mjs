@@ -109,6 +109,8 @@ import photo from './photo.mjs';
 import speech from './speech.mjs';
 import glassapps, { byName } from './glassapps.mjs';
 import shortcut from './shortcut.mjs';
+import { inPlainChinese } from './chinese.mjs';
+import { sameBreath } from './calledoff.mjs';
 import size from './size.mjs';
 import desk from './desk.mjs';
 import talk, { surely } from './talk.mjs';
@@ -116,6 +118,7 @@ import takeback from './takeback.mjs';
 import { stopwatch, counter } from './counting.mjs';
 
 export const FEATURES = [
+  sameBreath,                              // "三点提醒我开会，算了": first of all, before what would set it
   wholly,                                  // a sentence with several orders and a take-back in it: before anything sees a half of it
   takeback,                                // "never mind" right after an order: that order, and no older one
   surely,                                  // before all: two wishes in one sentence, and what nobody else can mean
@@ -160,9 +163,18 @@ export const FEATURES = [
 /** The first feature that wants this question: { feature, asked }, or null. */
 export async function featureFor(text, ctx, features = FEATURES) {
   ctx.features ??= FEATURES;                                              // talk.mjs asks them again, in plain words
-  // "should I add milk and set a timer?" changes nothing: the model answers it
-  if (onlyAsks(text) && !ctx.maker?.answering?.()) return null;
   const here = features.filter((f) => f.onDisplay?.(text, ctx));           // what the wearer looks at comes first
+  // Chinese said in many ways (chinese.mjs): a wish it knows is asked for in plain words, else the sentence as it is
+  const plain = !here.length && !ctx.maker?.answering?.() && await inPlainChinese(text, ctx);
+  // "should I add milk and set a timer?" changes nothing: the model answers it. A wish chinese.mjs knows is one.
+  if (!plain && onlyAsks(text) && !ctx.maker?.answering?.()) return null;
+  if (plain) { const got = await first(plain, { ...ctx, text: plain, typed: true }, here, features); if (got) return got; }
+  const got = await first(text, ctx, here, features);
+  if (got) return got;
+  const off = await offPart(text, ctx);
+  return off ? { feature: switchedOff, asked: off } : null;
+}
+async function first(text, ctx, here, features) {
   for (const feature of here.length ? here : [...features.filter((f) => !f.last), ...features.filter((f) => f.last)]) {
     const asked = await feature.match?.(text, ctx);
     if (asked) {
@@ -172,8 +184,7 @@ export async function featureFor(text, ctx, features = FEATURES) {
       return { feature: off ? withOff(feature, off) : feature, asked };
     }
   }
-  const off = await offPart(text, ctx);
-  return off ? { feature: switchedOff, asked: off } : null;
+  return null;
 }
 
 /** The conversation is forgotten: features drop what they hold in memory of it. */

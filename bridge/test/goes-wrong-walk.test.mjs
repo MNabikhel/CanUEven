@@ -34,7 +34,7 @@ function setUp(ctx) {
   };
   return g;
 }
-const walking = async () => { const g = setUp(own()); await g.ask('Walk me through closing the shop'); g.tools.down(); assert.match(g.screen, /^2 of 3[\s\S]*Boil the cloths/); return g; };
+const walking = async () => { const g = setUp(own()); await g.ask('Walk me through closing the shop'); g.tools.down(); assert.match(g.screen, /^2\/3[\s\S]*Boil the cloths/); return g; };
 
 test('"where was I?" never shows again what a deleted or replaced paper said', async () => {
   for (const [how, spoil] of [['deleted', (f) => fs.rmSync(f)], ['changed', (f) => fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace('4471', '9902'))]]) {
@@ -55,13 +55,13 @@ test('"where was I?" never shows again what a deleted or replaced paper said', a
 test('"where was I?" does not throw away steps of the AI that were begun since, for an older paper', async () => {
   const g = await walking();
   await g.ask('Walk me through changing a tyre', steps);
-  g.tools.down(); g.tools.down(); assert.match(g.screen, /^3 of 3[\s\S]*Lift the car/);
+  g.tools.down(); g.tools.down(); assert.match(g.screen, /^3\/3[\s\S]*Lift the car/);
   g.tools.close();
   const got = await g.ask('Where was I?');
-  assert.match(g.screen, /^3 of 3[\s\S]*Lift the car/);
+  assert.match(g.screen, /^3\/3[\s\S]*Lift the car/);
   assert.doesNotMatch(got.reply, /Lock the front door/, 'the phone does not say other steps than the glasses show');
   // asked for by name, the paper is what they get
-  await g.ask('continue with my closing checklist'); assert.match(g.screen, /^2 of 3[\s\S]*Boil the cloths/);
+  await g.ask('continue with my closing checklist'); assert.match(g.screen, /^2\/3[\s\S]*Boil the cloths/);
 });
 
 test('after steps of the AI that are over, "where was I?" is the paper again', async () => {
@@ -69,7 +69,7 @@ test('after steps of the AI that are over, "where was I?" is the paper again', a
   await g.ask('Walk me through changing a tyre', steps);
   for (let i = 0; i < 3; i++) g.tools.down();
   g.tools.tap();
-  await g.ask('Where was I?'); assert.match(g.screen, /^2 of 3[\s\S]*Boil the cloths/);
+  await g.ask('Where was I?'); assert.match(g.screen, /^2\/3[\s\S]*Boil the cloths/);
 });
 
 test('a paper that is damaged is not said to be no paper at all', async () => {

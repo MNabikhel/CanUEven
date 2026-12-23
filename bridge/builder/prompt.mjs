@@ -5,9 +5,9 @@
 import fs from 'node:fs';
 import { splitReply } from '../lib.mjs';
 import { kindsOf } from './kinds.mjs';
+import { checkHears, hearsOf } from '../glassapps/hears.mjs';
 import { SKETCH_RULE, withSketches, withoutSketch } from './sketch.mjs';
 import { keptForm } from './recipes.mjs';
-import { checkHears, hearsOf } from '../glassapps/hears.mjs';
 
 export const MAX_CODE = 100 * 1024;
 let api = '';

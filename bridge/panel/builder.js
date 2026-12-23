@@ -13,10 +13,17 @@ const make = (tag, props = {}, ...inside) => { const { style, ...rest } = props,
 const COMPANY = { anthropic: 'Anthropic', openai: 'OpenAI' }, SHOWN = { anthropic: 'Claude', openai: 'GPT' };
 const OTHER = '*', FEW = 6;
 /** The order of the cards: the six that show best what the glasses are for come first. Any other comes after them. */
-const ORDER = ['two-hour-plan', 'next-meeting', 'day-board', 'work-bars', 'focus-tree', 'promises', 'my-week', 'meeting-pilot', 'habits', 'fair-talk', 'last-time', 'ready-together', 'look-up', 'friend-sky', 'score', 'spin-it', 'draw-this', 'mind-reader', 'three-cards'];
+const ORDER = ['home-by', 'two-hour-plan', 'next-meeting', 'day-board', 'work-bars', 'focus-tree', 'promises', 'my-week', 'meeting-pilot', 'habits', 'fair-talk', 'last-time', 'ready-together', 'look-up', 'friend-sky', 'score', 'spin-it', 'draw-this', 'mind-reader', 'three-cards'];
 const place = (a) => ORDER.indexOf(a.id) + 1 || ORDER.length + 1;
 /** Their pictures show made-up people, meetings or to-dos, and say so. */
-const PEOPLE = new Set(['next-meeting', 'day-board', 'promises', 'my-week', 'meeting-pilot', 'friend-sky']);
+const PEOPLE = new Set(['home-by', 'next-meeting', 'day-board', 'promises', 'my-week', 'meeting-pilot', 'friend-sky']);
+const NUMBERS = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
+/** The line under the list, while some of these wait for something to be connected: [one of them, several]. */
+const NEEDS = {
+  calendar: ['{n} of these uses your calendar.', '{n} of these use your calendar.'],
+  todos: ['{n} of these uses your to-do list.', '{n} of these use your to-do list.'],
+  both: ['{n} of these uses your calendar or to-do list.', '{n} of these use your calendar or to-do list.'],
+};
 /** What happened to a build that is gone: [a build, a change]. */
 export const STOPPED = { closed: ['CanUEven was closed meanwhile, so the build stopped.', 'CanUEven was closed meanwhile, so the change stopped.'], other: ['The build was stopped.', 'The change was stopped.'] };
 const USES = { calendar: 'Uses your calendar', todos: 'Uses your to-do list' }, CONNECT = { calendar: 'Connect your calendar', todos: 'Connect your to-do list' };
