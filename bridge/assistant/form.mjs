@@ -18,9 +18,9 @@ export const ACTIONS = [
   { do: 'stopwatch', of: 'own:timers', gaps: ['name'], means: 'time how long something takes (not counting things)' },
   { do: 'timer_stop', of: 'own:timers', gaps: ['name'], means: 'cancel or stop a timer or reminder that runs' },
   { do: 'timer_pause', of: 'own:timers', gaps: ['name'], means: 'pause a timer' },
-  { do: 'timer_resume', of: 'own:timers', gaps: ['name'], means: 'let a paused timer go on' },
+  { do: 'timer_resume', of: 'own:timers', gaps: ['name'], means: 'let a paused timer go on ("carry on", "keep going")' },
   { do: 'timer_add', of: 'own:timers', gaps: ['time', 'name'], means: 'give a running timer more time' },
-  { do: 'timer_left', of: 'own:timers', gaps: ['name'], means: 'how long is left, or which timers and reminders there are' },
+  { do: 'timer_left', of: 'own:timers', gaps: ['name'], means: 'how long is left or how long until one, or which timers and reminders there are' },
   { do: 'list_add', of: 'own:lists', gaps: ['items'], means: 'put things on their list or shopping' },
   { do: 'list_off', of: 'own:lists', gaps: ['items'], means: 'take things off the list, or they have them now' },
   { do: 'list_show', of: 'own:lists', gaps: [], means: 'see the list' },
@@ -279,7 +279,8 @@ export function plainly(o, low, zh) {
       return out(day ? t(`what's on my calendar ${day[0]}`, `${day[0]}有什么安排`) : t("what's my next meeting", '我下一个会议是什么时候'), 'any', t('Your calendar', '日历'));
     }
     case 'captions_on': return out(t('start captions', '打开字幕'), 'captions', t('Captions on', '打开字幕'));
-    case 'captions_off': return out(t('stop captions', '关掉字幕'), 'captions', t('Captions off', '关掉字幕'));
+    // "keep the screen off" is no order about captions: the words have to be about them
+    case 'captions_off': return !/caption|subtitle|listen|writing|transcri|record|字幕|记录|记了|听/.test(low) ? { fail: 'words', kind: '', canon: '', line: '' } : out(t('stop captions', '关掉字幕'), 'captions', t('Captions off', '关掉字幕'));
     case 'translate': return o.text ? out(t(`be my ${o.text} interpreter`, `${o.text}翻译`), 'interpreter', `${t('Interpret', '翻译')} ${o.text}`) : out(t('start the interpreter', '打开翻译'), 'interpreter', t('Interpreter', '翻译'));
     case 'open': return o.text ? out(t(`open ${o.text}`, `打开${o.text}`), 'any', `${t('Open', '打开')} ${o.text}`) : { fail: 'text' };
     case 'stopwatch': case 'undo': return { fail: 'nobody' };                // no rule takes it: said as not done

@@ -208,3 +208,9 @@ test('a look-up that does not pass gets an ordinary answer, not "nothing was don
   assert.equal(onlyLooks([{ do: 'note_find' }, { do: 'ask' }]), true);
   assert.equal(onlyLooks([{ do: 'note_find' }, { do: 'note' }]), false);
 });
+
+test('captions are stopped only for words that are about them', async () => {
+  const off = (text) => checkForm([{ do: 'captions_off', time: '', name: '', text: '', items: [] }], text);
+  assert.equal((await off("keep the screen off, I'm up the ladder")).do, 'unclear');
+  assert.equal((await off('you can stop listening now')).do, 'run');
+});
