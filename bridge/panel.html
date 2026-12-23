@@ -109,7 +109,6 @@
   .pick select:focus-visible { border-radius: 12px; outline-offset: -1px; }
   .pick svg { position: absolute; right: 14px; top: calc(50% - 10px); pointer-events: none; }
 
-  hr.may-line { border: 0; border-top: 1px solid var(--edge); margin: 16px 0; }
   /* one of several, or yes and no */
   .option { display: grid; grid-template-columns: 20px 1fr; gap: 0 12px; padding: 8px 0; cursor: pointer; }
   .option:first-child { padding-top: 2px; }
@@ -244,6 +243,9 @@
   #things .in .field + .over { margin-top: 20px; }
   #things .in .field + p { margin-top: 12px; }
   #line-may p + :is(.option, div) { margin-top: 12px; }
+  .may-cloud { display: grid; grid-template-columns: var(--third) minmax(0, 1fr); column-gap: 24px; padding: 12px 0 16px; }
+  .may-cloud[hidden] { display: none; }
+  @media (max-width: 700px) { .may-cloud { grid-template-columns: minmax(0, 1fr); row-gap: 4px; } }
   .kept-text { white-space: pre-wrap; }
   .drop.over { outline: 2px dashed var(--ink); outline-offset: 8px; }
   blockquote { margin-top: 12px; padding-left: 16px; } blockquote p { white-space: pre-wrap; }
