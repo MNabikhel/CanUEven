@@ -80,6 +80,18 @@ form. On the 28 sentences that differed, a blind reader counted 14 right against
 also found two "Not done" lines above a timer that was running, and two model answers that claimed something
 which was not done. Both were sent to the main chat and lane-assistant.
 
+## The number on sentences nobody had used
+
+lane-assistant's 4904d01a, Qwen3 4B, without the form, 23 December about 05:00.
+
+- **200 new sentences**, written before the run by four helpers who read no code, documents or old sentences (a
+  parent cooking, a nurse on shift, a joiner, a student), and marked by four other readers: **68 right (34%)**,
+  68 wrong, 52 said not done, 11 silent, 1 claimed done, 15 unasked or half-done changes.
+- Second number, quarters 2 and 3 of the old sentences (214, marked by the script): 73 right (34.1%). Some had
+  been read by lanes during the night, though not used for repairs as far as this lane knows.
+
+The new set is not in the repository; it is in this session's scratch folder and goes when the session does.
+
 ## Not tried
 
 - Real glasses, LM Studio itself, a Mac or Windows PC.
