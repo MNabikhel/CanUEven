@@ -384,7 +384,7 @@ export function means(heard, now) {
   // only after a sentence that was about a timer: "no, make it two" after a list or an answer is about that
   if (less > 0 && now.last?.timers?.length && (now.about?.timers ?? now.timers ?? []).some((t) => t.left > 0 && less * 60 < t.seconds / 3)) return { sure: true, whole: true, reply: `Nothing was changed. For ${less} ${less === 1 ? 'minute' : 'minutes'}, say: make it ${less} ${less === 1 ? 'minute' : 'minutes'}.` };
   // "Fish is up, kill the fish timer": the news before the order is not part of it
-  const news = /^[^,.!?]{1,30}(?:\b(?:is|are)|'s|'re) (?:up|done|ready|out|cooked)[,.!]+ +((?:please )?(?:kill|stop|cancel|clear|delete|remove|end|turn off)\b.+\btimer\b.*)$/i.exec(heard.raw.trim());
+  const news = /^[^,.!?]{1,30}(?:\b(?:is|are)|'s|'re) (?:up|done|ready|out|cooked)(?:[,.!]+ +(?:(?:so|and|then)[, ]+)?| +(?:so|and|then) +)((?:please )?(?:kill|stop|cancel|clear|delete|remove|end|turn off)\b.+\btimer\b.*)$/i.exec(heard.raw.trim());
   if (news) return { sure: true, say: news[1] };
   const afresh = !heard.zh && heard.raw.trim().match(NEW_AFTER_ALL);
   if (afresh) return { sure: true, reply: `Nothing was changed. Say it in one go, for example: remind me in ${afresh[1]} ${afresh[2]} to feed the cat.` };
