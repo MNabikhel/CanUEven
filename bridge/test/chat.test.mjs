@@ -670,3 +670,28 @@ test('"stop listening" and a bare "turn it off" are answered truthfully, not wit
   }
   assert.deepEqual(s.did.saved, []);
 });
+
+test('no rule and no AI: the nearest controls are buttons, and a press only opens one', async () => {
+  const s = standIn({ ready: false });
+  const line = await s.engine.say({ text: 'it takes ages to reply' }, {});
+  assert.equal(line.text, FIXED.oneOfThese.en);
+  assert.ok(line.choose.some((b) => b.do.action === 'map.show' && b.do.values.id === 'answers.think'), JSON.stringify(line.choose));
+  const shown = await s.engine.act({ action: 'map.show', values: { id: 'answers.think' } });
+  assert.deepEqual([shown.show, s.did.saved], [{ place: 'answers.think' }, []]);
+});
+
+test('an AI on this computer may name a control, from the list only', async () => {
+  for (const [reply, shown] of [['{"place":"answers.think"}', { place: 'answers.think' }], ['{"place":"not.there"}', undefined]]) {
+    const s = standIn({ reply });
+    const line = await s.engine.say({ text: 'it takes ages to reply' }, {});
+    assert.deepEqual(line.show, shown, reply);
+    assert.deepEqual(s.did.saved, []);
+  }
+});
+
+test('"yes" while something waits to be kept points at its button', async () => {
+  const s = standIn({ rule: { name: 'kept', run: async () => ({ reply: 'Keep this?', tool: { kind: 'kept', do: 'keep', id: 'k1', text: 'my locker is 112' } }) } });
+  await s.engine.say({ text: 'note: my locker is 112' }, {});
+  s.world.rule = null;
+  for (const word of ['yes', 'ok']) assert.equal((await s.engine.say({ text: word }, {})).text, FIXED.pressKeep.en, word);
+});
