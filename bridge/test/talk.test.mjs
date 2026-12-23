@@ -1228,3 +1228,35 @@ test('"cancel the reminder to call the client" stops it however it was set, and 
   await say('snooze');
   assert.deepEqual(tools.timers.map((x) => Math.round(x.left / 60)), [5]);
 });
+
+test('questions about the list and the timers are answered from them, and never by the model', async (t) => {
+  const { watched } = await import('./fixtures/watch.mjs');
+  const w = await watched(t, { answer: 'MODEL' });
+  const ask = (said, about, more = {}) => w.ask(said, { headers: { 'x-tools': Buffer.from(JSON.stringify({ about, has: [], timers: [], ...more })).toString('base64') } });
+  const list = { kind: 'list', title: 'Shopping list', items: [{ text: 'milk' }, { text: 'bread' }] };
+  const has = { has: ['list'] };
+  for (const [said, re] of [['is milk on my list', /^Yes: milk/], ['did I put eggs on the list', /^No, eggs is not/], ['did I add it', /milk, bread/], ['what did I put on there', /milk, bread/], ['清单上有鸡蛋吗', /没有/]]) assert.match((await ask(said, list, has)).reply, re, said);
+  for (const said of ['is milk on my list', 'what did I put on there', '我加了牛奶没有']) assert.match((await ask(said, null)).reply, /There is no list yet|现在还没有清单/, said);
+  const timers = { has: ['timer'], timers: [{ seconds: 600, label: 'pasta', left: 500 }] };
+  for (const said of ['how long is left on the pasta', 'do I have any timers']) assert.match((await ask(said, null, timers)).reply, /pasta: 8:20 left/, said);
+  for (const said of ['do I have any timers', '有没有计时器']) assert.match((await ask(said, null)).reply, /No timer is running|现在没有计时器/, said);
+  assert.match((await ask('do I have a reminder for tomorrow', null)).reply, /no reminders/);
+  for (const said of ['is there anything on my to-do list', 'how many things are on my list', 'what is left on the list', '我在清单上写了什么', '待办清单上还有几件事']) assert.match((await ask(said, list, has)).reply, /milk/, said);
+  assert.match((await ask('is the timer still running', null, timers)).reply, /pasta: 8:20 left/);
+});
+
+test('"cancel the first one" just after a second timer stops the first, not the new one', async (t) => {
+  const { watched } = await import('./fixtures/watch.mjs');
+  const { makeTools } = await import('../glasses/index.js');
+  const kinds = [(await import('../glasses/timer.js')).default];
+  const w = await watched(t, { answer: 'MODEL' });
+  for (const [said, left] of [['Cancel the first one.', [300]], ['cancel the second one', [120]]]) {
+    const tools = makeTools({ draw() {}, kinds, post: async () => ({}) });
+    for (const text of ['set a timer for 2 minutes', 'set a timer for 5 minutes', said]) {
+      tools.away();
+      const got = await w.ask(text, { headers: { 'x-tools': Buffer.from(JSON.stringify({ about: tools.about, has: ['timer'], timers: tools.timers })).toString('base64') } });
+      if (got.tool) tools.take(got.tool);
+    }
+    assert.deepEqual(tools.timers.map((x) => x.seconds), left, said);
+  }
+});
