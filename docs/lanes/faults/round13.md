@@ -25,3 +25,12 @@ typed "add stamps as well please" with no AI.
   again stops potato salad.
 - Chinese 贪睡 and 别响了 on a ringing timer go to the model.
 - 还要买面包 and "不清了，撤销" with no list / after the clear question go to the model.
+
+## Candidate 9b (b06619e2) beside 9, 2026-12-23 17:57
+
+All 27 evenings. Two things worse, the rest the same (clock numbers, pictures, the known en5 step).
+
+- Typed on the computer, "Could you add stamps as well please" no longer adds: with an AI it goes to the model, with
+  none it says no AI is chosen. Candidate 9 added it. Spoken, it still adds.
+- "cancel my alarm for 930" with no such timer goes to ChatGPT ("Nothing was done. This is only an answer");
+  candidate 9 kept it here with "No timer is running".
