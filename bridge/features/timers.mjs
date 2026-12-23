@@ -21,7 +21,7 @@
 // misheard request. A start takes their place; a stop only takes them away, and the page shows the reply.
 import { isChinese } from '../lib.mjs';
 import { lengthOfTime, number, short, tidy, bare, bareZh } from './said.mjs';
-import { HOUR, T, ZH_HOUR, clockOf, zhClockOf, nextTime, timeIn } from './hours.mjs';
+import { HOUR, T, ZH_HOUR, clockOf, zhClockOf, nextTime, timeIn, halfPast } from './hours.mjs';
 import connect from './connect.mjs';
 import { tableInTaiwan } from './taiwan.mjs';
 import { severalRequest } from './several.mjs';
@@ -66,7 +66,7 @@ function cannot(text) {
   return (zh ? ZH_BY_EVENT : BY_EVENT).test(s) ? { kind: 'timer', do: 'event' } : null;
 }
 export function timerRequest(text) {
-  const s = isChinese(String(text ?? '')) ? String(text) : asSpoken(String(text ?? ''));
+  const s = isChinese(String(text ?? '')) ? String(text) : halfPast(asSpoken(String(text ?? '')));
   if (!s.trim() || s.length > 300) return null;
   const many = severalRequest(s, timerRequest);                             // several in one sentence (several.mjs)
   if (many?.timers?.some((t) => t.seconds > LONGEST_TIMER)) return { kind: 'timer', do: 'tooLong' };

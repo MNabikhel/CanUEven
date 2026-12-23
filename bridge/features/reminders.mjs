@@ -12,7 +12,7 @@ import crypto from 'node:crypto';
 import { isChinese, plainSaveError, readText } from '../lib.mjs';
 import { replaceFile } from '../update.mjs';
 import { number, zhNumber, bare, bareZh, simplified, tidy, short } from './said.mjs';
-import { T, ZH_HOUR, clockOf, zhClockOf, timeIn } from './hours.mjs';
+import { T, ZH_HOUR, clockOf, zhClockOf, timeIn, halfPast } from './hours.mjs';
 import { TIME, OTHER_DAY, ZH_TIME, ZH_DAY } from '../talk/redo.mjs';
 import { zoneName } from './sure/times.mjs';
 import { readKept, find } from './kept.mjs';
@@ -283,7 +283,7 @@ function asksFor(text) {
 
 /** What a sentence wants of the reminders for other days, by its wording, or null. */
 export function reminderRequest(text) {
-  const said = String(text ?? '').trim();
+  const said = halfPast(String(text ?? '').trim());
   if (!said || said.length > 300) return null;
   return asksFor(said) ?? (isChinese(said) ? zhSet(said) : enSet(said));
 }

@@ -636,3 +636,11 @@ test('"what are my reminders" is answered here, not by the model', async () => {
   const { timerRequest } = await import('../features/timers.mjs');
   for (const said of ['what are my reminders', 'What are my reminders?', 'do I have any reminders', 'my reminders']) assert.equal(timerRequest(said)?.do, 'show', said);
 });
+
+test('"at half six" is half past six, also on another day and after the task', async () => {
+  const { reminderRequest } = await import('../features/reminders.mjs');
+  for (const [said, h] of [['remind me tomorrow at half seven to water the basil', 7], ['remind me to water the basil on Friday at half nine', 9], ['remind me on monday at half 4 to collect the keys', 4]]) {
+    const got = reminderRequest(said);
+    assert.deepEqual([got.do, got.time?.h, got.time?.m], ['set', h, 30], `${said}: ${JSON.stringify(got)}`);
+  }
+});
