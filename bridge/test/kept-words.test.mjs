@@ -75,6 +75,14 @@ test('through the whole program: none of them reaches the cloud service that ans
     const after = await chat('chat/say', { text: kestrel, language: 'en', anyway: true }), times = () => sent.filter((b) => b.includes('Kestrel')).length;
     assert.match(after, /Sent to ChatGPT\./); assert.doesNotMatch(after, /"anyway"/);
     assert.equal(times(), 1, 'sent once');
+    // as the computer chat's button does it: do/kept-ask, then the press. Said again, it is held again.
+    for (const fence of ['between you and me, the Plover fence is blue', '私下说，Plover 的栅栏是蓝色的']) {
+      const plover = () => sent.filter((b) => b.includes('Plover')).length, was = plover();
+      await chat('chat/say', { text: fence, language: 'en' });
+      await chat('do/kept-ask', { text: fence, company: 'ChatGPT' }); await chat('chat/say', { text: fence, language: 'en', anyway: true }); assert.equal(plover(), was + 1, 'one tap, one sending');
+      assert.match(await chat('chat/say', { text: fence, language: 'en' }), /"anyway"/, 'held again, with the button'); assert.equal(plover(), was + 1);
+      assert.match(await chat('chat/say', { text: fence, language: 'en' }), /"anyway"/); assert.equal(plover(), was + 1);
+    }
     await ask('Why is the sky blue?');
     assert.ok(sent.some((b) => b.includes('sky blue')), 'a question is still asked');
     for (const word of ['Aidan', 'under the mat', 'Gus', 'Priti', 'Sam was crying', 'Raj', '4411', '小王', '李雷']) assert.ok(!sent.some((b) => b.includes(word)), `${word} left the computer`);

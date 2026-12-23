@@ -64,7 +64,7 @@ import { countingTakes } from './features/counting.mjs';
 import { deskBefore, deskSaw, onDraft, forDesk } from './features/desk.mjs';
 import { whereIs } from './features/said.mjs';
 import { againIn, putRightIn } from './features/talk.mjs';
-import { fixesNote } from './features/kept.mjs';
+import { fixesNote, passUsed } from './features/kept.mjs';
 import { FEATURES, featureFor, featureRoute, forgetFeatures } from './features/index.mjs';
 import { noteDeed, noteOrder, takeDeed } from './features/takeback.mjs';
 import { ofAThing } from './features/thread.mjs';
@@ -783,6 +783,7 @@ const CHAT_SYSTEM = 'You are the chat inside the app CanUEven on the person\'s c
 async function chatAsk(text, { signal = null, onWords, language, came = chatMark(), joined = false } = {}) {
   // chosen while the sentence was being worked on: what was typed for this computer does not go to a service
   if (came.where !== chatWhere()) throw Object.assign(new Error(language === 'en' ? 'The AI was changed meanwhile. Send it again.' : '这期间换了 AI。请再发一次。'), { status: 409, said: true });
+  passUsed(text);                                                        // so the same sentence said again is held again
   aside = true;
   const got = await chat(text, { joined, system: cfg.system === DEFAULT_SYSTEM ? CHAT_SYSTEM : '', onProgress: onWords ? (p) => { if (p.answer) onWords(p.answer); } : null, cancel: signal, encrypted: true, cameIn: came.forgotten, turn: newTurn(), sort: true }).catch((e) => {
     if (e.code === 'unreachable' && !cfg.provider.cloud && lmStudioStarting(cfg.llmUrl)) e = Object.assign(new Error(LM_STARTING_ASKED), { code: e.code });
