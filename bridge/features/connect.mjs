@@ -8,6 +8,7 @@
 // something is shown on the glasses exactly as it will be sent, and only a tap there sends it.
 //
 // Nothing a connector says becomes part of the conversation: that could go to a cloud service later.
+import { tableInTaiwan } from './taiwan.mjs';
 import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { isChinese } from '../lib.mjs';
@@ -305,7 +306,7 @@ const SAY = {
   zh: {
     noTodos: '还没有连接待办清单。\n\n请在电脑上打开 CanUEven，进入“连接”添加一个。',
     slowly: (c) => `${c} 回应较慢，还在等……`,
-    none: '看不到你的日历。请在电脑上的“连接”里添加。', link: '请在电脑上操作：打开 CanUEven，再打开“连接”。',
+    none: '看不到你的日历。请在电脑上的“连接”里加入。', link: '请在电脑上操作：打开 CanUEven，再打开“连接”。',
     isFree: (t, e) => `有空。${t}之前没有安排，之后是${e}。`, restFree: '有空。当天后面没有安排了。', isBusy: (all) => `没空。${all.map(([e, t]) => `${e}（到${t}）`).join('，接着是')}。`, wholeDay: (e) => `全天：${e}`,
     free: (d) => `${d}日历上没有安排。`, onlyLook: 'CanUEven 只能查看你的日历，不能修改。没有做任何更改。', whichDay: '哪一天？可以说“星期五日历上有什么”或“12月24日有什么安排”。', elsewhen: '当天其他时间：', online: '线上', broken: (m) => `无法读取你的日历。${m}`, brokenList: (m) => `无法读取你的待办清单，没有做任何更改。${m}`, slow: '对方回应太慢，请稍后再问。', then: '之后：', more: (n) => `还有 ${n} 项`, allDay: '全天', now: '正在进行', until: (t) => `到 ${t}`, inMin: (n) => `${n} 分钟后`, old: (n) => `（${n} 分钟前的数据）`,
     noNext: '接下来两个月日历上没有安排。', noneRead: (w) => `能读取的日历里没有找到“${w}”。`, notSafe: '你连接的内容只在加密连接下显示，而现在的连接没有加密。请在电脑上的 CanUEven 里打开“主页”，扫描“在任何地方”的二维码。',
@@ -316,7 +317,8 @@ const SAY = {
     unnamed: '请说出要加什么，例如“把牛奶加到我的待办清单”。', sample: '示例：内容是虚构的。', todos: (n) => `清单上还有 ${n} 项`, clear: '到那时没有要做的事。', part: '清单太长，没有全部读完，可能还有别的。', zone: (z) => `时间按电脑的时区（${z}）。`,
   },
 };
-const words = (ctx) => (ctx.zh ? SAY.zh : SAY.en);
+let taiwan = null;
+const words = (ctx) => (ctx.lang === 'zh-Hant' ? (taiwan ??= tableInTaiwan(SAY.zh)) : ctx.zh ? SAY.zh : SAY.en);
 
 /** What went wrong, for a Chinese sentence: in Chinese where it is known, else a plain Chinese sentence, never English alone. */
 const inChinese = wordsIn('zh', CHINESE, CHINESE_FORMS);

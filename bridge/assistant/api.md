@@ -15,7 +15,7 @@ For whoever builds on it (the glasses, the chat on the computer, the screen Sett
    That holds for all that is said or typed, a direct order too (`features/off.mjs`: the one sentence that says so).
    A timer that runs can still be stopped, and what a person opens by hand is not the assistant.
 6. No cloud model gets app content or app names: there is no tick for it. It gets content of services after `cloudOk`. Notes and papers go only to a model on this
-   very computer. An app that heard Work IQ is never named to a model elsewhere. While Work IQ is on, connected services take no part.
+   very computer. An app that heard Work IQ is never named to a model elsewhere. While Work IQ is on, connected services take no part, and nothing is looked for everywhere: "what do we know about X" is a question for Work IQ.
 7. An app whose code a model wrote gets words only when the person names it in that sentence, or when it is on the display. Never because a phrase fits.
 8. Nothing found enters the conversation, and the sentences stay out of the log.
 

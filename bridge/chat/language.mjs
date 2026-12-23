@@ -9,7 +9,8 @@ const ENGLISH = /\b(?:the|a|an|my|is|are|am|do|does|can|could|what|how|why|where
 export function languageOf(text, page = 'en') {
   if (isChinese(text)) {
     if (page !== 'en') return page;
-    return simplified(text) === String(text) ? 'zh' : 'zh-Hant';
+    // character by character: simplified() also reads one word for another, which says nothing about the script
+    return [...String(text)].every((c) => simplified(c) === c) ? 'zh' : 'zh-Hant';
   }
   if (page === 'en' || /[^\p{Script=Latin}\p{N}\p{P}\p{S}\s]/u.test(text)) return page;
   return String(text).match(/[A-Za-z']+/g)?.length >= 3 && ENGLISH.test(text) ? 'en' : page;

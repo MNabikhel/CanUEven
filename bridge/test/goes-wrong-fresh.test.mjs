@@ -1,8 +1,15 @@
 // A touch meant for the screen before does nothing on the one that has just taken its place; an app's reminder
 // waits for what the wearer is in the middle of; a phone clock set back does not stop the asking.
 import test from 'node:test';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import assert from 'node:assert/strict';
 import { makeTools } from '../glasses/index.js';
+import { featureFor, featureRoute } from '../features/index.mjs';
+import { makeGlassStore } from '../glassapps/store.mjs';
+import { cardStore } from '../features/cards.mjs';
+import { looksRight } from '../features/interpreter.mjs';
 
 const NOW = Date.parse('2026-12-23T14:00:00Z');
 const page = (answers = {}) => {
@@ -38,6 +45,28 @@ for (const [what, tool, route] of offers) {
   });
 }
 
+test('a tap or a double tap made for the screen before does not stop a timer that has just started to ring', async () => {
+  for (const touch of ['tap', 'close']) {
+    const p = page();
+    p.tools.take({ kind: 'timer', do: 'start', seconds: 60, label: 'tea' });
+    await p.wait(61000);
+    await p.wait(100);
+    p.tools[touch]();
+    assert.equal(p.tools.rings, true, `${touch}: ${p.text}`);
+    await p.wait(700);
+    p.tools[touch]();
+    assert.equal(p.tools.rings, false, `${touch}: ${p.text}`);
+  }
+});
+
+test('the next timer that is up is not stopped by the second of two quick taps', async () => {
+  const p = page();
+  p.tools.take({ kind: 'timer', do: 'start', seconds: 60, label: 'tea' });
+  p.tools.take({ kind: 'timer', do: 'start', seconds: 60, label: 'eggs' });
+  await p.wait(61000); await p.wait(1000);
+  p.tools.tap(); await p.wait(250); p.tools.tap();
+  assert.equal(p.tools.rings, true, p.text);
+});
 
 // ---- an app's reminder ----
 const due = (extra = {}) => ({ 'app-reminders': () => ({ reminders: [{ id: 'r', in: 5000 }] }), 'app-due': () => ({ name: 'Tea', text: 'stand up', lang: 'en' }), ...extra });
@@ -81,10 +110,135 @@ test('reminders are still asked for after the phone clock is set back', async ()
   assert.ok(p.gets.filter((r) => r === 'reminders-due').length > before, `${before} ${p.gets}`);
 });
 
+test('a touch that was ignored is not taken back by Even\'s menu as if it had done something', async () => {
+  const p = page();
+  p.tools.take({ kind: 'timer', do: 'start', seconds: 60, label: 'tea' });
+  await p.wait(61000); await p.wait(100);
+  p.tools.tap(); p.tools.untap();
+  assert.equal(p.tools.rings, true, p.text);
+});
+
 test('taps are not lost after the phone clock is set back', async () => {
   const p = page();
   await ring(p); await p.wait(61000); await p.wait(1000); p.tools.tap();
   p.time -= 3600000; await p.wait(1000);
   p.tools.take(offers[1][1]); await p.wait(2000); p.tools.tap(); await p.wait(10);
   assert.ok(p.sent.includes('reminders-yes'), `${p.sent}`);
+});
+
+test('the second of two quick taps does not stop a timer on "Which one should stop?" when the ring ends', async () => {
+  const p = page();
+  p.tools.take({ kind: 'timer', do: 'start', seconds: 600, label: 'eggs' });
+  p.tools.take({ kind: 'timer', do: 'start', seconds: 900, label: 'rice' });
+  p.tools.take({ kind: 'timer', do: 'start', seconds: 60, label: 'tea' });
+  p.tools.take({ kind: 'timer', do: 'stop' });
+  await p.wait(61000); await p.wait(1000);
+  p.tools.tap(); await p.wait(250); p.tools.tap(); await p.wait(10);
+  assert.match(p.text, /Eggs/); assert.match(p.text, /Rice/);
+});
+
+// every screen, not a list of some: a new one cannot be forgotten
+test('a reminder covers the question before a cloud service hears anybody: the second of two quick taps does not say yes', async () => {
+  let due = false;
+  const p = page({ 'reminders-due': () => ({ due: due ? [{ id: 'r', at: NOW, label: 'call Sam' }] : [] }) });
+  p.tools.take({ kind: 'interpreter', do: 'start', them: 'es', mine: 'en', online: 'OpenAI', lang: 'en' });
+  assert.match(p.text, /over the internet/);
+  due = true;
+  await p.wait(11000); await p.wait(1000); await p.wait(1000);
+  assert.match(p.text, /call Sam/);
+  p.tools.tap(); await p.wait(200); p.tools.tap(); await p.wait(10);
+  assert.match(p.text, /over the internet/);
+});
+
+test('"Which one?" and "Delete it?" keep a reminder waiting for a short while only, and come back after it', async () => {
+  for (const tool of [{ kind: 'app', do: 'list', apps: [{ id: 'a', name: 'Score', group: 'fun' }] }, { kind: 'app', do: 'delete', ticket: 't', name: 'Score' }]) {
+    const p = page(due());
+    await p.wait(1000);
+    p.tools.take({ ...tool, lang: 'en' });
+    const asked = p.text;
+    await p.wait(10000);
+    assert.equal(p.text, asked, `${tool.do}: not at once`);
+    await p.wait(12000); await p.wait(1000);
+    assert.match(p.text, /stand up/, `${tool.do}: then it comes`);
+    await p.wait(1000); p.tools.tap(); await p.wait(10);
+    assert.equal(p.text, asked, `${tool.do}: and the question is there again`);
+  }
+});
+
+// ---- only what was really shown can be confirmed ----
+const LONG_NOTE = Array.from({ length: 14 }, (_, i) => `line ${i + 1} of the note about the boat`).join('. ');
+const forget = (text = 'the car is on level 3') => ({ kind: 'kept', do: 'forget', id: 'n1', items: [{ id: 'n1', text, at: NOW }], lang: 'en' });
+const touch = async (p, ms = 700) => { await p.wait(ms); p.tools.tap(); await p.wait(10); };
+
+test('"Forget this?" of a long note: the yes counts only after the last page', async () => {
+  const p = page();
+  p.tools.take(forget(LONG_NOTE));
+  assert.match(p.text, /1\/\d/);
+  await touch(p);
+  assert.ok(!p.sent.includes('kept-forget'), 'a tap on page 1 reads on');
+  assert.match(p.text, /2\/\d/);
+  for (let i = 0; i < 5 && !p.sent.includes('kept-forget'); i++) await touch(p);
+  assert.ok(p.sent.includes('kept-forget'), p.text);
+});
+
+test('after a forget or a reminder that failed, "try again" shows the words before anything is done', async () => {
+  for (const [tool, route, words] of [[forget(), 'kept-forget', /level 3/], [{ kind: 'reminders', do: 'cancel', id: 'r', text: 'Friday 9:00\ncall Sam', lang: 'en' }, 'reminders-yes', /call Sam/]]) {
+    let down = true;
+    const p = page({ [route]: () => { if (down) throw new Error('down'); return { ok: true }; } });
+    p.tools.take(tool);
+    await touch(p); await p.wait(10);
+    assert.match(p.text, /try again/i);
+    down = false;
+    const before = p.sent.length;
+    await touch(p);
+    assert.equal(p.sent.length, before, `${route}: nothing is done without the words on the display`);
+    assert.match(p.text, words);
+    await touch(p);
+    assert.ok(p.sent.includes(route) && p.sent.length > before, p.text);
+  }
+});
+
+test('a tap does not say yes to a question that never reached the glasses', async () => {
+  for (const [tool, route] of [[forget(), 'kept-forget'], [{ kind: 'app', do: 'delete', ticket: 't', name: 'Score', lang: 'en' }, 'app-delete'], ...offers.map((o) => [o[1], o[2]])]) {
+    const sent = []; let time = NOW, drawn = [];
+    const tools = makeTools({ now: () => time, confirms: true, draw: (...a) => { drawn = a; }, post: async (name) => { sent.push(name); return { ok: true }; }, get: async () => ({}) });
+    tools.take(tool);
+    time += 2000; tools.tap(); await new Promise((r) => setImmediate(r));
+    assert.ok(!sent.includes(route), `${route}: ${sent}`);
+    tools.shown(drawn[0], drawn[2] ?? drawn[4] ?? undefined);
+    time += 2000; tools.tap(); await new Promise((r) => setImmediate(r));
+    assert.ok(sent.includes(route), `${route}, once it is shown: ${sent}`);
+  }
+});
+
+test('"forget that" after a question for the AI does not offer the note from before it', async () => {
+  const passed = [];
+  const fake = [{ name: 'kept', match: () => null, passed: () => passed.push(1) }];
+  assert.equal(await featureFor('should I add milk and set a timer?', { features: fake, cfg: {}, zh: false }, fake), null);
+  assert.ok(passed.length);
+});
+
+// ---- a full disk, a lost reply, junk from a model ----
+const temp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'gw-'));
+
+test('an app that came with CanUEven keeps what it kept when it cannot be put away', () => {
+  const dir = temp(), store = makeGlassStore(dir), { id } = store.list().find((a) => a.included);
+  store.keep(id, { score: 7 });
+  fs.mkdirSync(path.join(dir, 'hidden.json'));                              // stands in for a disk that takes no more
+  assert.throws(() => store.remove(id));
+  assert.deepEqual(store.kept(id), { score: 7 });
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('"Keep these cards" sent twice keeps one set', async () => {
+  const ctx = { cfg: {}, folder: temp() }, body = { title: 'Spanish', cards: [['apple', 'manzana'], ['bread', 'pan']] };
+  const keep = featureRoute('phone', 'POST', 'cards-keep'), a = await keep(ctx, { body }), b = await keep(ctx, { body });
+  assert.equal(a.id, b.id);
+  assert.equal(cardStore(ctx.folder).all().length, 1);
+  fs.rmSync(ctx.folder, { recursive: true, force: true });
+});
+
+test('a model\'s own marks and broken JSON are not a translation', () => {
+  for (const junk of ['<|im_start|>assistant', '{"error": "context overflow", "code": 3', '}}}]] <|im_end|> ###']) assert.equal(looksRight(junk, 'Where is the station at 5?', 'en', 'es'), false, junk);
+  assert.equal(looksRight('¿Dónde está la estación a las 5?', 'Where is the station at 5?', 'en', 'es'), true);
 });

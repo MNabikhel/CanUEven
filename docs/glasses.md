@@ -134,7 +134,10 @@ CanUEven itself.
 its ring blinks. A swipe up puts a minute on; with one timer a swipe down takes one off, with several it
 shows them all. Heard wrong? Say "No, I said fifty minutes" and the right one takes its place. "Remind
 me at three to call home" is a timer too: it is up the next time your phone's clock shows three,
-at most twelve hours ahead. The glasses make no sound, so they cannot wake you: use an alarm on your
+at most twelve hours ahead. If that would be on another day, or late at night, it sets nothing and
+asks: AM or PM? One typed in the chat on the computer is instead kept like a reminder for another
+day, for today too, when keeping things is switched on under My things: the page can then be closed.
+Otherwise it says that it runs only while the page is open. The glasses make no sound, so they cannot wake you: use an alarm on your
 phone. The phone has to stay unlocked with the page open, so do not rely on a timer or a reminder
 for anything that matters.
 

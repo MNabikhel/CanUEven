@@ -18,7 +18,7 @@ test('one Chinese sentence fills the day, with commas or without, in either scri
     ['预算半小时邮件一个半小时下午五点半走', ['预算/30', '邮件/90', '17:30']],
     ['預算四十五分鐘，郵件二十分鐘，六點下班', ['預算/45', '郵件/20', '18:00']],
     ['临时有事30分钟', ['临时有事/30', 'unsaid']],
-    ['写报告六点下班', ['写报告/30?', '18:00']],
+    ['写报告六点下班', ['unsaid']],                    // something is left over, so the time is asked
     ['一小时十五分钟预算', ['预算/75', 'unsaid']],
     ['一个半小时的幻灯片', ['幻灯片/90', 'unsaid']],
     ['开会前准备要半小时还有邮件十分钟', ['开会前准备/30', '邮件/10', 'unsaid']],
@@ -38,7 +38,7 @@ test('closed: a note or a question is answered, never with a home time', async (
     ['预算要花45分钟', '已加上：预算，45分钟'],
     ['我需要20分钟回邮件', '已加上：邮件，20分钟'],
     ['临时有事三十分钟', '已加上：临时有事，30分钟'],
-    ['我今天下午五点半走', '记下了：打算17:30走'],
+    ['我今天下午五点半走', '记下了：打算下午5:30走'],
   ]) {
     const r = await hears('home-by', said, { at });
     assert.ok(r?.mine, said);

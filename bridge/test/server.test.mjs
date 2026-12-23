@@ -554,6 +554,19 @@ test('show thinking: the reply arrives live, thinking first, and the final answe
   await request(port, 'POST', k('reset'), { headers: asPhone(port) });
 });
 
+test('the line a length limit broke off is no card and no step', async () => {
+  const ask = (text) => request(port, 'POST', k('ask-text?stream=1'), { headers: { ...asPhone(port), 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
+  lm.stream = [[{ content: 'apple = manzana\nbread = pan\nwater = ag' }, 0], [{}, 0, 'length']];
+  const cards = await ask('Teach me five Spanish words');
+  lm.stream = [[{ content: 'Change a tyre\nNeed: jack\n1. Park on flat ground.\n2. Loosen the nuts.\n3. Put the new' }, 0], [{}, 0, 'length']];
+  const steps = await ask('Walk me through changing a tyre');
+  lm.stream = null;
+  assert.doesNotMatch(lines(cards.text).at(-1).reply, /water = ag\b/);
+  assert.match(lines(cards.text).at(-1).reply, /bread = pan/);
+  assert.doesNotMatch(JSON.stringify(lines(steps.text).at(-1)), /Put the new/);
+  await request(port, 'POST', k('reset'), { headers: asPhone(port) });
+});
+
 test('an answer cut off by the length limit ends with "...", so it is not taken for the whole answer', async () => {
   lm.stream = [[{ content: 'The capital of France is' }, 0], [{}, 0, 'length']];
   const r = await request(port, 'POST', k('ask-text?stream=1'), { headers: { ...asPhone(port), 'Content-Type': 'application/json' }, body: JSON.stringify({ text: 'capital of France?' }) });
@@ -797,6 +810,8 @@ test("the model's Chinese answer is written in the characters chosen in Settings
     assert.equal(streamed.at(-1).reply, '今天天氣很好。');
     lm.reply = { content: '新版本里的账号在台湾，版本里程碑和这个程序的文件不变。' };
     assert.equal((await ask('今天天气怎么样？')).json.reply, '新版本裡的帳號在台灣，版本里程碑和這個程序的文件不變。', 'characters are put right, words are left');
+    lm.reply = { content: '他说“好”。' };
+    assert.equal((await ask('今天天气怎么样？')).json.reply, '他說「好」。', 'the quotation marks of Traditional writing');
     lm.reply = { content: 'これは東京です。' };
     assert.equal((await ask('ここはどこ？')).json.reply, 'これは東京です。', 'Japanese is left as it is');
     assert.equal((await choose('simplified')).status, 200);

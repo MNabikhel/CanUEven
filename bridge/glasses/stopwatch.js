@@ -29,7 +29,7 @@ const exact = (ms) => `${whole(ms)}.${Math.floor((ms % 1000) / 100)}`;
 
 export default {
   kind: 'stopwatch',
-  create({ now, open, leave, tell }) {
+  create({ now, open, isOpen, leave, tell }) {
     let it = null, lang = 'en', before = null;      // it: { started (the clock), from (null: stands), held (ms before from), laps: [ms at each] }
     const w = () => inLanguage(WORDS, lang);
     const elapsed = () => it.held + (it.from === null ? 0 : now() - it.from);
@@ -85,7 +85,7 @@ export default {
       about: () => (it ? { kind: 'stopwatch' } : null),
       empty: () => !it,
       keeps: () => (it && !fresh() ? `${w().title} ${whole(elapsed())}` : ''),
-      forget() { it = before = null; leave(); },
+      forget() { it = before = null; if (isOpen()) leave(); },
       swipes: () => Boolean(it) && !fresh(),
       note: () => (!it || fresh() ? '' : running() ? w().noteRun : fill(w().noteStop, { t: whole(elapsed()) })),
     };

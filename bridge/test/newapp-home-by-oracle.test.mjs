@@ -20,6 +20,7 @@ const minuteOf = (t) => Math.floor(t / MIN) * MIN;
 
 // ---- the second calculation
 const dayName = (t) => { const d = new Date(t); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-'); };
+const lasting = (s, now) => { if (s.leaveTs === undefined) s.leaveTs = leaveOf(now, s.leave); return s.leaveTs !== null && now > new Date(s.leaveTs).setHours(28, 0, 0, 0) ? null : s.leaveTs; };
 const leaveOf = (now, m) => { if (m === null) return null; const d = new Date(now); if (m >= 24 * 60 && d.getHours() < 4) m -= 24 * 60; return +new Date(d.getFullYear(), d.getMonth(), d.getDate(), Math.floor(m / 60), m % 60); };
 
 /** The tasks of today in their order, from what is kept and what the to-do list says. */
@@ -75,7 +76,7 @@ function walk(at, leave, meetings, tasks) {
 }
 
 function truth(s, now) {
-  const tasks = tasksOf(s, now), leave = leaveOf(now, s.leave);
+  const tasks = tasksOf(s, now), leave = lasting(s, now);
   return { ...walk(now, leave, fixedOf(s, now), tasks), tasks, leave };
 }
 
