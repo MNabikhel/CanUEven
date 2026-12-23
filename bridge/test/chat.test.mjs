@@ -427,3 +427,11 @@ test('what takes something away is asked first, and can be taken back', async ()
   assert.deepEqual(s.did.other, ['away off', 'away back']);
   for (const [id, a] of Object.entries(ACTIONS)) assert.equal(Boolean(a.ask), ['away.off', 'window.own-off', 'window.shortcut-remove', 'update.forget'].includes(id), id);
 });
+
+test('the made-up calendar is 示例 to a Chinese screen', async () => {
+  const s = standIn();
+  const feature = s.hands.feature;
+  s.hands.feature = async (m, name, b) => (name === 'connect' ? { list: [{ id: 'example', name: 'Sample', kind: 'example' }] } : feature(m, name, b));
+  assert.deepEqual((await look(s.hands, { language: 'zh' })).names.services, [{ id: 'example', name: '示例' }]);
+  assert.deepEqual((await look(s.hands, { language: 'en' })).names.services, [{ id: 'example', name: 'Sample' }]);
+});
