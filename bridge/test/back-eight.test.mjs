@@ -133,3 +133,15 @@ test('"forget everything" with please, thanks or good night around it still clea
   for (const s of ['forget everything, please. Good night', 'Good night. Forget everything.', 'thanks, forget everything', '忘掉一切，晚安', '请忘掉一切，谢谢', '請忘掉一切，謝謝', '晚安，忘掉一切']) assert.equal(touchRequest(s)?.do, 'forget', s);
   for (const s of ['forget everything I said about Priya', "don't forget everything", 'did I forget everything?', 'forget everything else', 'forget everything and start a timer', '不要忘掉一切', 'good night', '晚安']) assert.notEqual(touchRequest(s)?.do, 'forget', s);
 });
+
+test('a clock time the speech model wrote without its colon is read like the written one, in reminders only', async (t) => {
+  const w = await watched(t, { answer: 'MODEL' });
+  for (const [bare, colon] of [['remind me at 238 pm to call Priya', 'remind me at 2:38 pm to call Priya'], ['remind me at 214 to call Priya', 'remind me at 2:14 to call Priya'], ['remind me tomorrow at 930 to call Sam', 'remind me tomorrow at 9:30 to call Sam']]) {
+    const one = await w.ask(bare, { query: 'zone=UTC' }); await w.ask('new conversation');
+    const two = await w.ask(colon, { query: 'zone=UTC' }); await w.ask('new conversation');
+    assert.deepEqual([one.reply, one.tool], [two.reply, two.tool], bare);
+  }
+  const { timerRequest } = await import('../features/timers.mjs');
+  assert.equal(timerRequest('remind me at 3 to call 214').label, 'call 214');
+  for (const s of ['remind me to call room 214', 'remind me in 2027 to renew', 'remind me to meet at 214 Baker Street', 'remind me to pay 450 to Sam', 'call me at 214']) assert.equal(timerRequest(s), null, s);
+});

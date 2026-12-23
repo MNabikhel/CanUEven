@@ -722,8 +722,9 @@ test('"at half six" is half past six, also on another day and after the task', a
 
 test('a time that was said and not read asks "at what time", and is never 9:00', async () => {
   const { reminderRequest } = await import('../features/reminders.mjs');
-  for (const said of ['remind me tomorrow at nineteen hundred to ring Jo', 'remind me on Friday at 1945 to lock the shed', 'remind me tomorrow after dinner to lock the shed']) assert.equal(reminderRequest(said)?.unread, true, said);
+  for (const said of ['remind me tomorrow at nineteen hundred to ring Jo', 'remind me tomorrow after dinner to lock the shed']) assert.equal(reminderRequest(said)?.unread, true, said);
   for (const said of ['remind me tomorrow to buy half a dozen eggs', 'remind me on Friday to meet at gate 4', '明天提醒我买一点糖']) assert.equal(reminderRequest(said)?.unread, undefined, said);
+  assert.deepEqual(reminderRequest('remind me on Friday at 1945 to lock the shed')?.time, reminderRequest('remind me on Friday at 19:45 to lock the shed')?.time);
 });
 
 test('a reminder time put right with "never mind", 算了 or 说错了 is the one that is set', () => {
