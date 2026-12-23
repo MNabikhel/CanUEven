@@ -29,7 +29,14 @@ async function call(route, init = {}) {
   if (!r.ok || body.error) throw Object.assign(new Error(body.error || `Something went wrong (code ${r.status}). Close this page and use the one the start file opens.`), { status: r.status });
   return body;
 }
-const post = (route, data) => call(route, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data ?? {}) });
+// Since when this page has been clean: Work IQ off and nothing in any field for a wish or a change. A wish says so
+// with itself, and words that were in a field while Work IQ was on never go to a cloud service that builds.
+let cleanSince = Date.now();
+const WISH = /^(apps(\/\w+\/change)?|pc\/own-apps-(build|change))$/;
+const post = (route, data) => call(route, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(WISH.test(route) ? { ...data, stays: data?.stays === true, since: cleanSince } : data ?? {}) });
+setInterval(() => {
+  if (!health?.workIq?.on && ![...document.querySelectorAll('#apps input[type=text], #apps textarea, #app-want, #app-change')].some((f) => f.value)) cleanSince = Date.now();
+}, 1000);
 
 // ---- the menu -----------------------------------------------------------------------
 const screens = ['home', 'try', 'apps', 'things', 'connectors', 'settings'];
@@ -881,6 +888,7 @@ async function showApp(id) {
   $('player-name').textContent = a.name;
   note('player-note', '');
   $('player-fix-row').hidden = true;
+  $('player-fix-to').hidden = Boolean(a.stays);      // its words go to no company, so none is named
   $('app-change').value = '';
   $('player').hidden = false;
   document.querySelector('main').scrollTop = 0;
@@ -926,7 +934,7 @@ $('player-undo').onclick = async () => {
   const id = openApp.id;
   $('player-undo').disabled = true;
   try {
-    await post(`apps/${id}/undo`);
+    await post(`apps/${id}/undo`, { seen: openApp.updated });
     await refreshApps();
     await showApp(id);
     note('player-note', t('The last change is undone.'), 'good');
@@ -1306,7 +1314,7 @@ form.addEventListener('submit', async (e) => {
   e.preventDefault();
   if (!dirty) return;                                          // Enter in a field, with nothing to save
   const [missing] = lacking();
-  if (missing) { if (missing === 'workiq-ok') $('line-workiq').open = true; $(missing).focus(); $('say').textContent = $('unsaved').textContent; return; }
+  if (missing) { if (missing === 'workiq-ok') $('line-workiq').open = true; $('say').textContent = $('unsaved').textContent; $(missing).focus(); return; }
   const data = filledIn(), p = data.provider, cloud = Boolean(SERVICES[p]);
   const viaProgram = data.workIq && data.workIqVia === 'program';
   const sent = edits;

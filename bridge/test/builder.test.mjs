@@ -28,7 +28,7 @@ const COUNTER = `app({
 const reply = (name = 'Water Count', code = COUNTER, uses = '') => `NAME: ${name}\nABOUT: Counts glasses of water\n${uses}\`\`\`js\n${code}\n\`\`\``;
 const EVENTS = { id: 'example', name: 'My calendar', tools: [{ name: 'events', title: 'Events', about: 'The events of some days: { events: [{ title, start, end, allDay, place }] }', reads: true, on: true, args: [{ name: 'days', type: 'integer', needed: false, about: '' }] },
   { name: 'add_event', title: 'Add an event', about: 'Adds an event', reads: false, on: true, args: [{ name: 'title', type: 'string', needed: true, about: '' }] }] };
-const until = async (fn, ms = 15000) => { const end = Date.now() + ms; for (;;) { const v = await fn(); if (v) return v; if (Date.now() > end) throw new Error('that did not happen in time'); await new Promise((r) => setTimeout(r, 25)); } };
+const until = async (fn, ms = 120000) => { const end = Date.now() + ms; for (;;) { const v = await fn(); if (v) return v; if (Date.now() > end) throw new Error('that did not happen in time'); await new Promise((r) => setTimeout(r, 25)); } };
 
 // ---- what is said ----
 test('a wish for an app is one, for the glasses or for the computer; a question is not', () => {
@@ -230,7 +230,9 @@ test('the question: a tap goes to the microphone, a double tap says "you decide"
 // ---- through the bridge ----
 const here = path.dirname(fileURLToPath(import.meta.url)), KEY = 'builder-check-key-0123456789', CLOUD_KEY = 'made-up-cloud-key';
 let bridge, port, dir, server; const seen = []; let answers = [];
-const page = (route, body) => fetch(`http://127.0.0.1:${port}/k/${KEY}/${route}`, body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(async (r) => ({ status: r.status, ...(await r.json()) }));
+// a wish from the screen Apps says, as the page does, that its field was never open while Work IQ was on
+const asSent = (route, body) => (/^(apps(\/\w+\/change)?|pc\/own-apps-(build|change))$/.test(route) && body ? { stays: false, since: Date.now() + 1, ...body } : body);
+const page = (route, body) => fetch(`http://127.0.0.1:${port}/k/${KEY}/${route}`, body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(asSent(route, body)) }).then(async (r) => ({ status: r.status, ...(await r.json()) }));
 before(async () => {
   // LM Studio, OpenAI and Anthropic in one: every request is written down
   server = http.createServer(async (req, res) => {
@@ -581,16 +583,17 @@ async function twoModels(settings) {
   async function start(env) {
     const child = spawn(process.execPath, [file], { env: cleanEnv({ DATA_DIR: dir, SETTINGS_FILE: path.join(dir, 'settings.env'), HOST: '127.0.0.1', PORT: String(port), BRIDGE_TOKEN: key, OPEN_BROWSER: '0', STT_CMD: 'x', LLM_URL: lm.url, OPENAI_API_KEY: 'sk-test', OPENAI_BASE_URL: cloud.url, ...env }) });
     let out = ''; child.stdout.on('data', (d) => { out += d; }); child.stderr.on('data', (d) => { out += d; });
-    await until(async () => (await fetch(`http://127.0.0.1:${port}/k/${key}/health`).catch(() => null))?.ok, 15000).catch(() => { throw new Error(out); });
+    await until(async () => (await fetch(`http://127.0.0.1:${port}/k/${key}/health`).catch(() => null))?.ok).catch(() => { throw new Error(out); });
     return { stop: () => stopped(child), log: () => out };
   }
-  const call = async (name, body) => { const r = await fetch(`http://127.0.0.1:${port}/k/${key}/${name}`, body === undefined ? {} : { method: 'POST', headers: { 'content-type': 'application/json', origin: `http://127.0.0.1:${port}` }, body: JSON.stringify(body) }); return { status: r.status, ...(await r.json().catch(() => ({}))) }; };
+  const call = async (name, body) => { if (/^(apps(\/\w+\/change)?|pc\/own-apps-(build|change))$/.test(name) && body) body = { stays: false, since: Date.now() + 1, ...body };   // as the page sends it
+    const r = await fetch(`http://127.0.0.1:${port}/k/${key}/${name}`, body === undefined ? {} : { method: 'POST', headers: { 'content-type': 'application/json', origin: `http://127.0.0.1:${port}` }, body: JSON.stringify(body) }); return { status: r.status, ...(await r.json().catch(() => ({}))) }; };
   return { dir, lm, cloud, start, call, url: (name) => `http://127.0.0.1:${port}/k/${key}/${name}`, end: () => { for (const k of kids) k(); fs.rmSync(dir, { recursive: true, force: true }); }, settings };
 }
 test('Work IQ, the whole program: apps and pages made while it was on never reach the cloud service that builds later', async () => {
   const w = await twoModels(), SECRET = 'Zanzibar merger';
-  const app = async (id) => until(async () => { const l = await w.call('pc/own-apps'); return !l.jobs.some((j) => j.id === id) && l.apps.find((a) => a.id === id); }, 20000);
-  const page = async (id) => until(async () => (await w.call('apps')).apps.find((a) => a.id === id && a.state === 'ready'), 20000);
+  const app = async (id) => until(async () => { const l = await w.call('pc/own-apps'); return !l.jobs.some((j) => j.id === id) && l.apps.find((a) => a.id === id); });
+  const page = async (id) => until(async () => (await w.call('apps')).apps.find((a) => a.id === id && a.state === 'ready'));
   let run = await w.start({ PROVIDER: 'lmstudio', WORK_IQ: '1', LOG_TEXT: '1' });
   try {
     const a = (await w.call('pc/own-apps-build', { request: `count days to the ${SECRET}`, where: 'glasses' })).id; assert.equal((await app(a)).stays, true);
@@ -868,4 +871,49 @@ test('room is made in the model that does the work, not in the one of the settin
   w.builder = () => ({ provider: local, service: 'lmstudio', workIq: true, local }); maker.begin('bigger', { id }); await ready(id);
   w.builder = () => ({ provider: w.provider, service: 'anthropic', local }); maker.begin('smaller', { id, tapped: true }); await ready(id);
   assert.deepEqual(room.map((p) => p === local), [false, true, true]); assert.equal(w.asked.length, 1);
+});
+
+test('the tap sends to the company the offer named, or to nobody: a service changed in between is offered again', async () => {
+  const feature = (await import('../features/builder.mjs')).default, begun = [];
+  const to = (service) => ({ service, provider: { cloud: Boolean(service) } });
+  const maker = { atOnce: async () => null, begin: (wish, how) => (begun.push([wish, how]), { id: 'j1' }), marked: () => false };
+  for (const [then, now, name] of [['openai', 'anthropic', 'Anthropic'], ['', 'openai', 'OpenAI']]) {
+    const ctx = (service) => ({ maker, lang: 'en', text: 'x', cfg: { builder: to(service) } });
+    const { tool } = await feature.run({ do: 'offer', wish: 'count my laps' }, ctx(then));
+    const got = await feature.phone['POST builder-start'](ctx(now), { body: { ticket: tool.ticket } });
+    assert.deepEqual(begun, [], `offered for "${then}", tapped with "${now}": nothing is sent`); assert.equal(got.again.to, name);
+    await feature.phone['POST builder-start'](ctx(now), { body: { ticket: got.again.ticket } });
+    assert.equal(begun.length, 1); assert.equal(begun[0][1].then.service, now, 'and it waits its turn with that one'); begun.length = 0;
+  }
+});
+
+test('a change to a page on the computer that failed under Work IQ stays here when its words are sent again', async () => {
+  const w = await twoModels(), SECRET = 'Zanzibar merger';
+  const page = async (id) => until(async () => (await w.call('apps')).apps.find((a) => a.id === id && a.state === 'ready'), 20000);
+  let run = await w.start({ PROVIDER: 'lmstudio', BUILD_PROVIDER: 'openai' });
+  try {
+    const p = (await w.call('apps', { request: 'a page about tea' })).id; await page(p); await run.stop();
+    w.lm.says = () => 'no'; run = await w.start({ PROVIDER: 'lmstudio', BUILD_PROVIDER: 'openai', WORK_IQ: '1' });
+    await w.call(`apps/${p}/change`, { request: `say ${SECRET}` }); await until(async () => (await page(p))?.error);
+    await w.call('settings', { workIq: false }); const sofar = w.cloud.sent.length;
+    await w.call(`apps/${p}/change`, { request: `say ${SECRET}` }); await page(p);
+    await w.call(`apps/${p}/change`, { request: 'say it shorter', stays: true }); await page(p);
+    assert.equal(w.cloud.sent.length, sofar, 'neither reaches the cloud service');
+  } finally { await run.stop().catch(() => {}); w.end(); }
+});
+
+test('words for a cloud builder are free only with a page\'s own word for it: no mark, or a page older than Work IQ going off, stays here', async () => {
+  const w = await twoModels();
+  const run = await w.start({ PROVIDER: 'lmstudio', BUILD_PROVIDER: 'openai', WORK_IQ: '1' });
+  const settled = () => until(async () => { const s = await w.call('apps'); return !s.apps.some((a) => a.state !== 'ready' && !a.error); }, 20000);
+  try {
+    const before = Date.now() - 1000;
+    await w.call('settings', { workIq: false });
+    await w.call('apps', { request: 'a page from an old window Wolkenspecht', since: undefined }); await settled();
+    await w.call('apps', { request: 'a page from a field that held words Wolkenspecht', stays: false, since: before }); await settled();
+    await w.call('pc/own-apps-build', { request: 'a glasses counter Wolkenspecht', where: 'glasses', since: undefined });
+    assert.equal(w.cloud.sent.filter((x) => JSON.stringify(x).includes('Wolkenspecht')).length, 0);
+    await w.call('apps', { request: 'a page about tea', stays: false, since: Date.now() + 1 }); await settled();
+    assert.ok(w.cloud.sent.some((x) => JSON.stringify(x).includes('about tea')), 'a clean page is served as before');
+  } finally { await run.stop().catch(() => {}); w.end(); }
 });

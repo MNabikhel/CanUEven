@@ -190,7 +190,12 @@ export default {
       pick.focus();
     }
     const drop1 = (p) => gone(`“${p.name}” is deleted.`, () => post('papers-delete', { id: p.id }));
-    const clear = () => gone('All papers are deleted.', () => post('papers-clear'));
+    const clear = async () => {
+      const ids = list.map((p) => p.id);
+      let left = 0;
+      await gone('All papers are deleted.', async () => { left = (await post('papers-clear', { ids })).left; });
+      if (left) note('What you saw is deleted. Something was kept since then, and it is still here.', 'good');
+    };
     async function load() {
       try { const r = await get('papers'); list = r.papers; count(list.length || ''); plain = r.plain; most = r.most; draw(); } catch (e) { note(e.message, 'bad'); }
     }

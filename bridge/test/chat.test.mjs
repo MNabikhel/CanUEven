@@ -9,6 +9,7 @@ import { makeBacks, TAKE_BACK_MS } from '../chat/back.mjs';
 import { look, trouble, forCloud } from '../chat/state.mjs';
 import { watched } from './fixtures/watch.mjs';
 import { setupHelp } from '../chat/setup.mjs';
+import * as helpBook from '../chat/help.mjs';
 import { makeTools } from '../glasses/index.js';
 import timer from '../glasses/timer.js';
 import list from '../glasses/list.js';
@@ -52,7 +53,7 @@ function standIn(over = {}) {
     pickPrompt: ({ text, state, actions, passages }) => ({ system: JSON.stringify({ actions: actions.map((a) => a.id), passages }), user: JSON.stringify({ text, state }) }),
     pickFrom: (reply) => JSON.parse(reply),
   };
-  const help = { book: {}, find: () => [], words: () => null };
+  const help = over.realHelp ? { book: helpBook.load(fs.readFileSync(new URL('../chat/help.md', import.meta.url), 'utf8')), find: helpBook.find, words: helpBook.words } : { book: {}, find: () => [], words: () => null };
   const engine = makeEngine({ hands, understand, help });
   return { engine, hands, world, did };
 }
@@ -550,7 +551,7 @@ test('praise with an app open changes nothing', async () => {
 test('an order that nobody took: the model\'s "Done" stands under words that say nothing was done', async () => {
   const { engine } = standIn({ answer: { text: 'Done.', usedWorkIq: false } });
   const seen = [], line = await engine.say({ text: 'delete my meeting with Bob', language: 'en' }, { onWords: (t) => seen.push(t) });
-  assert.equal(line.text, 'Nothing was done.', 'its "Done." is not shown');
+  assert.equal(line.text, 'Nothing was done.\n\nDone.', 'the line stands above its "Done."');
   assert.match((await engine.say({ text: '取消和小王的会议', language: 'zh' })).text, /^什么都没有做/);
   assert.equal((await engine.say({ text: 'what is two and two', language: 'en' })).text, 'Done.', 'a question is only answered');
 });
@@ -590,4 +591,16 @@ test('a press says which button to press, or that nothing is connected', async (
   line = await say('connect.remove');
   assert.deepEqual([line.text, line.press.place], ['Press "Change" beside the one you mean, then "Disconnect".', 'connect.list']);
   assert.equal((await say('connect.remove', 'zh')).text, '请按要断开的那一项旁边的“更改”，再按“断开”。');
+});
+
+test('with no AI the nearest help is shown, its buttons show the others, and nothing is done', async () => {
+  const s = standIn({ understand: await import('../chat/understand.mjs'), ready: false, realHelp: true });
+  Object.assign(s.world.settings, { provider: '', model: '', models: [] });
+  s.hands.lm.view = async () => ({ inUse: false, server: false, code: 'none' });
+  const line = await s.engine.say({ text: 'i wear glasses, how do i connect them', language: 'en' }, {});
+  assert.doesNotMatch(line.text, /don't know|need an AI/);
+  const help = await s.engine.say({ text: 'what colour is the sky', language: 'en' }, {});
+  const shown = await s.engine.act(help.choose[0].do);
+  assert.ok(shown.text);
+  assert.deepEqual(s.did.saved, []);
 });

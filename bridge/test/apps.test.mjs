@@ -153,7 +153,7 @@ test('a question that only mentions apps, games or tools does not start a build'
     'can you make a living from games?', 'can you make friends through a game?', 'can you make a website without a tool?',
     'can you generate income from an app?', 'can you build a business around an app?',
     'can you build muscle with a fitness app?', 'can you make money by building an app?',
-    'can you make money with my app?', 'Can you make a living writing apps?', 'Can you build a career making apps?',
+    'can you make money with my app?', 'Can you make a living writing apps?', 'Can you make a living writing an app?', 'Can you make a living building a game?', 'Can you make two hundred a month writing apps?', 'Can you build a career making apps?',
     'can you build a business selling apps?']) assert.equal(appRequest(no), null, no);
 });
 
@@ -549,7 +549,11 @@ test('an app can be changed: the model gets the app and the wish, and the new ve
 test('a change can be undone, once', async () => {
   assert.equal((await list(port)).find((a) => a.id === pong).canUndo, true);
   assert.equal((await post(port, `apps/${pong}/undo`, {}, phone)).status, 404, 'not from the phone');
-  assert.equal((await post(port, `apps/${pong}/undo`)).status, 200);
+  const stale = await post(port, `apps/${pong}/undo`, { seen: 1 });
+  assert.equal(stale.status, 409, 'a window that shows an older app takes nothing back');
+  assert.match(stale.json.error, /changed somewhere else/);
+  assert.equal((await list(port)).find((a) => a.id === pong).canUndo, true);
+  assert.equal((await post(port, `apps/${pong}/undo`, { seen: (await list(port)).find((a) => a.id === pong).updated })).status, 200);
   const back = (await list(port)).find((a) => a.id === pong);
   assert.equal(back.name, 'Pong');
   assert.equal(back.canUndo, false);
