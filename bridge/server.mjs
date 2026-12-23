@@ -1908,8 +1908,11 @@ const WRONG_HOST = 'This address uses a name, and the bridge answers only at a n
 
 const server = http.createServer(async (req, res) => {
   try {
-    if (!hostAllowed(req.headers.host, cfg.allowedHosts)) return send(res, 421, 'text/plain', WRONG_HOST);
-    const { pathname, searchParams } = new URL(req.url, 'http://bridge');
+    // how to reach CanUEven is explained only to somebody who has the key: without it nothing tells that it runs here
+    if (!hostAllowed(req.headers.host, cfg.allowedHosts)) return send(res, 421, 'text/plain', tokenOk(req.url.match(/^\/k\/([^/?]+)/)?.[1], TOKEN) ? WRONG_HOST : 'not found');
+    let url;
+    try { url = new URL(req.url, 'http://bridge'); } catch { return notFound(res); }     // "//[" is no address: not an error to tell about
+    const { pathname, searchParams } = url;
     const m = pathname.match(/^\/k\/([^/]+)\/(.*)$/);
     if (m && !tokenOk(m[1], TOKEN) && !onThisPc(req)) phoneOldCodeAt = Date.now();
     if (opensPage(req, pathname) && !tokenOk(pathname.split('/')[2] ?? '', TOKEN)) return send(res, 404, 'text/html; charset=utf-8', OLD_CODE, { 'Content-Security-Policy': "default-src 'none'" });
