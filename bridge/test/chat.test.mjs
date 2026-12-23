@@ -781,3 +781,13 @@ test('sixty ordinary requests and every writing request keep the AI\'s words', a
     assert.equal(line.text.replace(/\s+/g, ''), answer.replace(/\s+/g, ''), text);
   }
 });
+
+test('with no AI chosen, something that needs one says so in Home\'s words, in all three languages', async () => {
+  const none = { en: 'No AI is chosen yet. Open Home and choose where the answers come from.', zh: '还没有选择 AI。请打开“主页”，选择由谁来回答。', 'zh-Hant': '還沒有選擇 AI。請打開「主頁」，選擇由誰來回答。' };
+  for (const [language, said] of [['en', 'Walk me through changing a tyre'], ['zh', '一步一步教我换轮胎'], ['zh-Hant', '一步一步教我換輪胎']]) {
+    const s = standIn(), fail = () => Promise.reject(Object.assign(new Error(none.en), { code: 'unreachable', none }));
+    s.hands.ask = fail; s.hands.write = fail;
+    const line = await s.engine.say({ text: said, language }, {}).catch((e) => ({ text: e.message }));
+    assert.equal(line.text.includes(none[language]), true, `${language}: ${line.text}`);
+  }
+});

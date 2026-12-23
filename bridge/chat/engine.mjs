@@ -170,8 +170,9 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
   const pick = (lang, t, values) => own(lang, lang === 'en' ? t.en : t.zh ?? t.en, values);
   /** An error as a sentence for the person. One that a screen would show is shown as it is. */
   function sentence(e, lang) {
-    const made = e?.status || e?.said;
-    if (lang !== 'en' && e?.none) return e.none[lang] ?? own(lang, e.none.zh);
+    // no AI chosen, or the chosen one not reachable: its own words say what to do, never "That did not work"
+    if (e?.none) return lang === 'en' ? e.none.en : e.none[lang] ?? own(lang, e.none.zh);
+    const made = e?.status || e?.said || e?.code === 'unreachable' || e?.code === 'slow';
     if (!made || !e.message) return pick(lang, FIXED.failed);
     return here(lang === 'en' ? e.message : `${pick(lang, FIXED.failed)}\n${script(lang, e.message)}`).text;
   }

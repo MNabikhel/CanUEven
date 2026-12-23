@@ -451,7 +451,8 @@ export default {
         if (it?.shut && it.asked && !isOpen() && now() - it.shut > SHUT_MS) it = null;     // it had ended by itself
         remind();
       },
-      keeps: () => (session() ? name(w().holds, session().app.name) : ''),
+      // "forget everything" only closes the app: it is still under Apps, so it is not said to be gone
+      keeps: (forgetting) => (session() && !forgetting ? name(w().holds, session().app.name) : ''),
       forget() { since++; passing = false; drop(session()); under = null; aside = null; it = null; reminders = []; line = null; quietly('app-forget', {}); },
     };
   },
