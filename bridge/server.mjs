@@ -41,6 +41,7 @@ import { dataPaths, loadSettings, withoutSecrets, saveSettings, readSettings, se
 import { startLmStudio, lmStudioStarting, lmStudioState, lmStudioForHere, isTranslated, onThisComputer, NOT_OPENED, suggestModel, smallerModel, freeSpace, tooFull, memoryHere, wantedContext } from './lmstudio.mjs';
 import { NOTE_NAME, programOnDisk, windowChoice, windowView, windowNodeProblem, noted, noteReason, forgetNoWindow } from './app/window.mjs';
 import { runningText, stateText } from './app/print.mjs';
+import { say } from './app/say.mjs';
 import { runningCopyAnswers, againNote, AGAIN_FRESH_MS } from './app/again.mjs';
 import { checkForUpdate, downloadUpdate, updateState, forgetUpdate, isCheckout, updateSource } from './update.mjs';
 import {
@@ -1266,7 +1267,7 @@ async function health() {
     const m = await provider.model();
     Object.assign(out.llm, { ok: true, model: m.id, loaded: m.loaded, note: m.note, loading: loading === m.id });
     if (m.loaded === true) loadFailed = false;
-    else if (loadFailed && !out.llm.loading && m.loaded === false) Object.assign(out.llm, { ok: false, code: 'not loaded', error: NOT_LOADED });
+    else if ((loadFailed || provider.loadFailed?.()) && !out.llm.loading && m.loaded === false) Object.assign(out.llm, { ok: false, code: 'not loaded', error: NOT_LOADED });
   } catch (e) { out.llm.error = e.message; if (e.code) out.llm.code = e.code; if (e.none) out.llm.none = e.none; }   // code: "token", "no model", "model gone" or "unreachable", for the screen; none: nothing was chosen yet (providers.mjs)
   if (!provider.cloud && (out.llm.ok || (out.llm.code && out.llm.code !== 'unreachable'))) { lmStartWhy = ''; lmAwaited = false; }   // its server answered: why it could not be started is out of date
   try {
@@ -1977,8 +1978,8 @@ server.on('error', async (e) => {
     }
     // The running copy may be in the app's own window, which opens no browser, and this
     // start cannot tell: so promise nothing, only give the way in.
-    if (wantsScreen) console.log('CanUEven is already running. If its screen does not come back by itself, copy this address into a web browser on this computer:');
-    else console.log('CanUEven is already running in another window. To see its screen, copy this address into a web browser on this computer:');
+    if (wantsScreen) console.log(say('CanUEven is already running. If its screen does not come back by itself, copy this address into a web browser on this computer:'));
+    else console.log(say('CanUEven is already running in another window. To see its screen, copy this address into a web browser on this computer:'));
     console.log(`  ${startPage.replace(TOKEN, () => key)}\n`);
     process.exit(0);
   }
