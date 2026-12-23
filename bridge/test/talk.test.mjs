@@ -789,7 +789,7 @@ test('retest: "stop all the timers" keeps today\'s reminder behind the screen, a
 
 test('retest again: a word beside "put it back" takes nothing, the sentence the app tells stops everything, 下班前 is asked', async () => {
   const soap = { kind: 'timer', timers: [{ seconds: 600, label: 'soap', left: 500 }], last: { kind: 'timer', did: 'start' } };
-  const now = { about: soap, has: ['timer'], timers: soap.timers, apps: [], last: { text: 'tell me about squid' } };
+  const now = { about: soap, has: ['timer'], timers: soap.timers, apps: [], last: { text: 'tell me about squid', answered: true } };
   for (const said of ['actually no, put it back', 'no, change it back', 'no, put it back']) assert.equal(meaning(said, now)?.tool, undefined, said);
   assert.deepEqual(timerRequest('stop all timers and reminders'), { kind: 'timer', do: 'stop', all: true });
   const ctx = { text: '明天下班前提醒我锁门', zh: true, lang: 'zh', typed: true, about: null, has: [], apps: [], cfg: {}, folder: 'none', zone: 'UTC', script: (t) => t };
@@ -844,4 +844,13 @@ test('round three: a half-said "stop the" and "forget it" after half a reminder 
 test('round three: "can you stop all timers and reminders now" stops all; "actually quarter past" is asked, not kept as words', () => {
   assert.deepEqual(timerRequest('can you stop all timers and reminders now'), { kind: 'timer', do: 'stop', all: true });
   for (const said of ['remind me at eight to ring Bo, actually quarter past', 'remind me at eight to ring Bo, sorry, ten past']) assert.match(meaning(said, { about: null, has: [], apps: [] })?.reply ?? '', /^Nothing was set/, said);
+});
+
+test('through the bridge: "put it back" undoes a timer stopped by a plain order', async (t) => {
+  const { watched } = await import('./fixtures/watch.mjs');
+  const w = await watched(t, { answer: 'Fine.' });
+  const timers = [{ seconds: 600, label: 'soap', left: 500 }];
+  const headers = { 'x-tools': Buffer.from(JSON.stringify({ about: { kind: 'timer', timers, last: { kind: 'timer', did: 'stop', at: 2 } }, has: ['timer', 'list'], timers })).toString('base64') };
+  await w.ask('stop the timer', { headers });
+  assert.equal((await w.ask('put it back', { headers })).tool?.do, 'undo');
 });
