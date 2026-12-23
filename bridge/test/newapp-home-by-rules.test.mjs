@@ -246,7 +246,7 @@ test('a task not ticked is carried one day over, not a week', async () => {
 
 test('round 1 retest: midnight by any name, quarter to, "be out by", "wake me", a task and a finish time in one closed sentence', async () => {
   const said = async (text) => {
-    const a = open('home-by', { at: new Date(2026, 11, 22, 21), lang: /[一-鿿]/.test(text) ? 'zh' : 'en', use: null });
+    const a = open('home-by', { at: new Date(2026, 11, 22, 13), lang: /[一-鿿]/.test(text) ? 'zh' : 'en', use: null });
     await a.start(); await a.down(); await a.say(text); await a.wait(1);
     return [a.kept.day?.leave ?? null, (a.kept.day?.own ?? []).length];
   };
@@ -256,4 +256,24 @@ test('round 1 retest: midnight by any name, quarter to, "be out by", "wake me", 
   assert.deepEqual(await said('wake me in twenty minutes'), [null, 0]);
   const r = await hears('home-by', 'I need half an hour for the price check and I finish at five', { at: new Date(2026, 11, 22, 15) });
   assert.match(r.text, /Price check, 30 min/, r.text);
+});
+
+test('one rule for every clock time, a short list of sure forms, and a question for all else', async () => {
+  const said = async (text) => {
+    const a = open('home-by', { at: new Date(2026, 11, 22, 13), lang: /[一-鿿]/.test(text) ? 'zh' : 'en', use: null });
+    await a.start(); await a.down(); await a.say(text); await a.wait(1);
+    const k = a.kept.day ?? {}, when = (t) => (t ? `${new Date(t).getDate()} ${new Date(t).toTimeString().slice(0, 5)}` : '');
+    return [when(k.leaveTs), when(k.pending?.ts), a];
+  };
+  for (const [text, leave] of [['I finish at 6 am', '23 06:00'], ['凌晨两点下班', '23 02:00'], ['leave at 12 tonight', '23 00:00'], ['leave at 1 am tonight', '23 01:00'], ['leave at 5, no, 6', '22 18:00'], ['leave at 5.30', '22 17:30'],
+    ['I leave in half an hour', '22 13:30'], ['leave at 6 and email 20 minutes', '22 18:00'], ['六点下班，不对，七点', '22 19:00'], ['报告还差30分钟5点走', '22 17:00']]) assert.equal((await said(text))[0], leave, text);
+  for (const text of ['go by room 12', 'go by the pharmacy at 3', '这个表我干到一半了']) {
+    const [leave, asked, a] = await said(text);
+    assert.equal(leave, '', text); assert.ok(asked, text); assert.match(a.text, /\?|？|吗/, text);
+    await a.down(); await a.wait(1);
+    assert.equal(a.kept.day.leaveTs, undefined, text); assert.equal(a.kept.day.own.length, 1, text);
+  }
+  const [, , a] = await said('go by the pharmacy at 3');
+  await a.tap(); await a.wait(1);
+  assert.match(a.text, /You leave at 3:00 PM/, a.text);
 });

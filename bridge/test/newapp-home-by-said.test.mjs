@@ -46,7 +46,7 @@ test('closed: what is said is kept, and the answer says where to look, never whe
   assert.match(a.text, /Tap to see your home time/); assert.doesNotMatch(a.text, /\d/);
   assert.equal(await a.said('I need 45 minutes for the budget', { ask: false, number: 45, text: 'the budget' }), 'Added: Budget, 45 min');
   assert.equal(await a.said('something came up for 30 minutes', { ask: false, number: 30 }), 'Added: Came up, 30 min');
-  assert.equal(await a.said('I leave at half past five today', { ask: false, text: 'half past five' }), 'You leave at 17:30');
+  assert.equal(await a.said('I leave at half past five today', { ask: false, text: 'half past five' }), 'You leave at 5:30 PM');
 });
 
 const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'home-by-said-'));
