@@ -16,6 +16,11 @@ const WORDS = {
     first: 'Delete personal info first?', already: 'Delete personal info?', all: 'All of it', gone: 'Deleted from this computer. This cannot be undone.',
     stay: 'Stay with LM Studio', use: (p) => `Use ${p}`, both: (p) => `Delete what I ticked and use ${p}`, nothing: (words) => `${words}, delete nothing`,
     del: 'Delete what I ticked', keep: 'Keep it as it is', back: 'Back to LM Studio',
+    also: {
+      talk: () => 'This conversation', texts: (n) => `${n} ${n === 1 ? 'text' : 'texts'} waiting on Home`, appReminders: (n) => `${n} ${n === 1 ? 'reminder' : 'reminders'} set by an app`,
+      building: (n) => `${n} ${n === 1 ? 'app' : 'apps'} being built`, picture: () => 'the picture in use',
+    },
+    withGlasses: (names) => (names.length > 1 ? `${names.join(', ')}, and any timers, lists and steps on the glasses` : `${names[0]}, and any timers and lists on the glasses`),
     wait: 'One moment...', failed: (names) => `Not switched. Still on this computer: ${names}.`, left: (names) => `Still on this computer: ${names}.`,
     unread: 'cannot be read', and: ', ',
     talk: 'This conversation, and any timers and lists on the glasses', notes: 'Notes and remembered lines', reminders: 'Reminders for other days',
@@ -31,6 +36,8 @@ const WORDS = {
     first: '要先删除个人信息吗？', already: '要删除个人信息吗？', all: '全部', gone: '从这台电脑上删除，无法恢复。',
     stay: '继续用 LM Studio', use: (p) => `使用 ${p}`, both: (p) => `删除勾选的并使用 ${p}`, nothing: (words) => `${words}，什么都不删`,
     del: '删除勾选的', keep: '保持原样', back: '改回 LM Studio',
+    also: { talk: () => '本次对话', texts: (n) => `${n} 段在主页等着的文字`, appReminders: (n) => `${n} 个应用设的提醒`, building: (n) => `${n} 个正在制作的应用`, picture: () => '正在使用的图片' },
+    withGlasses: (names) => (names.length > 1 ? `${names.join('、')}，以及眼镜上的计时、清单和步骤` : `${names[0]}，以及眼镜上的计时和清单`),
     wait: '请稍候……', failed: (names) => `没有切换。这些还在电脑上：${names}。`, left: (names) => `这些还在电脑上：${names}。`,
     unread: '无法读取', and: '、',
     talk: '本次对话，以及眼镜上的计时和清单', notes: '笔记和记住的话', reminders: '其他日子的提醒',
@@ -46,7 +53,7 @@ export function holdings({ get, post }) {
   const each = (name, ids) => async () => { for (const id of ids) await post(name, { id }); };
   return Promise.all([
     // forget everything: the timers and lists live on the glasses, which this computer cannot count, so this row is always there
-    get('holding').then((h) => ({ id: 'talk', n: h.questions, wipe: () => post('holding/forget', {}) })),
+    get('holding').then((h) => ({ id: 'talk', n: h.questions, more: ['texts', 'appReminders', 'building', 'picture'].filter((k) => h[k]).map((k) => [k, Number(h[k])]), wipe: () => post('holding/forget', {}) })),
     ...[
       ['notes', 'pc/kept', (d) => d.items.map((i) => i.id), (ids) => () => gone('pc/kept-delete-all', { ids })],
       ['reminders', 'pc/reminders', (d) => d.ids, (ids) => () => gone('pc/reminders-clear', { ids })],
@@ -62,7 +69,15 @@ export function holdings({ get, post }) {
 /** to: 'openai' | 'anthropic'. local: the AI is LM Studio now (else: from one company to another, the warning only).
  *  builds: only the model that builds apps changes. info: it is already so (chosen in the settings file).
  *  check(): tried before anything is deleted, such as the key. Answers true, false (stay), or in info mode 'back' | 'keep'. */
-export function leaving({ to, local = true, builds = false, info = false, language = 'en', get, post, check, forgotten }) {
+const showing = new WeakSet();               // the page on which the screen is being made or is open
+/** null: it is there already, and the one who asked first gets the answer. */
+export function leaving(asked) {
+  const page = globalThis.document;
+  if (showing.has(page)) return Promise.resolve(null);
+  showing.add(page);
+  return screen(asked).finally(() => showing.delete(page));
+}
+function screen({ to, local = true, builds = false, info = false, language = 'en', get, post, check, forgotten }) {
   const zh = language !== 'en', W = WORDS[zh ? 'zh' : 'en'], text = (s) => (language === 'zh-Hant' ? traditional(s) : s);
   const [product, company] = PRODUCT[to];
   return new Promise((done) => {
@@ -85,11 +100,13 @@ export function leaving({ to, local = true, builds = false, info = false, langua
     };
     const line = (words, more) => { const tick = make('input', { type: 'checkbox' }); return [tick, make('label', { className: 'option' }, tick, make('span', { textContent: text(more ? `${words} · ${more}` : words) }))]; };
     const counted = (r) => (r.unread ? W.unread : !r.n ? '' : zh ? `${r.n} ${W.count[r.id]}` : `${r.n} ${W.count[r.id][r.n === 1 ? 0 : 1]}`);
+    // the conversation line names everything that goes with it: all of it is what "forget everything" takes
+    const name = (r) => (r.id === 'talk' ? W.withGlasses(['talk', ...(r.more ?? []).map(([k]) => k)].map((k) => W.also[k](r.more?.find(([x]) => x === k)?.[1]))) : W[r.id]);
     async function draw() {
       try { rows = await holdings({ get, post }); } catch { rows = []; }
       ticks = []; all = null;
       if (!rows.length) return part.replaceChildren();
-      const lines = rows.map((r) => { const [tick, label] = line(W[r.id], counted(r)); tick.disabled = Boolean(r.unread); tick.dataset.id = r.id; tick.onchange = drawButtons; ticks.push(tick); return label; });
+      const lines = rows.map((r) => { const [tick, label] = line(name(r), counted(r)); tick.disabled = Boolean(r.unread); tick.dataset.id = r.id; tick.onchange = drawButtons; ticks.push(tick); return label; });
       const [every, label] = line(W.all); all = every; all.dataset.id = 'all';
       all.onchange = () => { for (const t of ticks) if (!t.disabled) t.checked = all.checked; drawButtons(); };
       part.replaceChildren(make('h4', { textContent: text(info ? W.already : W.first) }), ...lines, label, make('p', { className: 'small soft', textContent: text(W.gone) }));
@@ -100,7 +117,7 @@ export function leaving({ to, local = true, builds = false, info = false, langua
       const failed = [];
       let talk = false;
       for (const r of picked()) {
-        try { await r.wipe(); if (r.id === 'talk') talk = true; } catch { failed.push(W[r.id]); }
+        try { await r.wipe(); if (r.id === 'talk') talk = true; } catch { failed.push(name(r)); }
       }
       if (talk) forgotten?.();
       return failed;
