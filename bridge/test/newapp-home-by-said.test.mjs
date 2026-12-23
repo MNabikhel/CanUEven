@@ -9,9 +9,10 @@ import { FEATURES, featureFor } from '../features/index.mjs';
 import { glassApps } from '../features/glassapps.mjs';
 
 const at = new Date(2026, 11, 23, 9, 0);
+const a = open('home-by', { at, inside: ['takeApart'] });
+await a.start();                                                              // the app reads its clock
 /** "Budget 45, Email 20?, leave 18:00": ? is a guessed length. */
 function read(said) {
-  const a = open('home-by', { at, inside: ['takeApart'] });
   const g = { parts: (s) => partsAt(s) };
   return a.inside.takeApart(g, said).map((x) => (x.leave !== undefined ? `leave ${Math.floor(x.leave / 60)}:${String(x.leave % 60).padStart(2, '0')}` : `${x.came ? 'came' : x.name} ${x.min}${x.guess ? '?' : ''}`)).join(', ');
 }
