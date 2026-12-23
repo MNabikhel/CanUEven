@@ -85,6 +85,12 @@ const NEVER = /^(?:never ?mind|cancel(?: (?:it|that|this|the app))?|stop(?: (?:i
 const ASKS = /[?？吗嗎呢]$|^(?:what(?:'s| is| are| was| time| day)?|who|whose|when|where|why|how|is|are|does|did|can you|could you|tell me)\b|^(?:什么|什麼|为什么|為什麼|怎么|怎麼|谁|誰|几点|幾點|现在几点|現在幾點)/iu;
 // "How many glasses I drink" says what to count; "how many glasses did I drink" asks
 const TELLS = /^(?:(?:what|where|when|who)|how(?: (?:many|much|long|often|far)(?: (?!(?:is|are|was|were|do|does|did|can|could|will|would|shall|should|may|might|must|have|has|had)\b)[\w'-]+){0,3})?) (?:i|we)\b[^?？]*$/i;
+// Plainly no answer to a question about an app: something private, or "what about my ...". Short on purpose.
+const PRIVATE = /\b(?:password|passcode|pass ?word|pin(?: code| number)? is|social security|(?:account|card|credit card|phone|passport) number)\b|^(?:(?:and|so|ok|okay)[\s,]+)?(?:how|what) about (?:my|our)\b|密码|密碼|卡号|卡號|账号|帳號|身份证|身分證/i;
+export const notForBuilder = (text) => PRIVATE.test(tidy(text));
+/** The tap on "Use this as the answer?" says this, and it can be typed. */
+export const YES_ANSWER = /^(?:answer|回答)\s*[:：]\s*/i;
+
 /** What is said while an app's question is on the display: 'stop', 'answer', or 'other': a question of its own. */
 export function answerKind(text) {
   const s = tidy(text);
