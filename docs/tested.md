@@ -241,6 +241,11 @@ Work IQ, what an app kept after a Disconnect, and the own window fetching a spel
 here all ten passed, so the list in promises.md, which calls some of them broken, is older than the repairs.
 Nobody has gone through them again by hand.
 
+- **What apps keep, with a cloud service:** stand-ins that record every request. Questions, orders and the
+  chat on the computer sent none of it; an app's own question to the AI did carry what it keeps. Models on
+  this computer and on another one (the same machine under another name) read what was found. No real
+  cloud service or second computer.
+
 ## Windows paths in answers
 
 CanUEven tidies formulas in an answer and tries to leave Windows file paths alone. The care has limits. A

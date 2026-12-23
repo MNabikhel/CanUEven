@@ -67,12 +67,16 @@ Anthropic over an encrypted connection, with your API key. They get:
 - what an app asks the AI;
 - what you and the other person say through the interpreter, but only after your yes on the glasses;
 - what your connected services answer, but only after a tick under Connectors;
-- what your apps hold, when you ask about it, but only after a tick of its own under **What the
-  assistant may use**. An app that uses or has looked at a connected service needs both ticks. After
-  that first tick, the names of your apps and the sentences they listen for also go to the service,
-  when what you say could be meant for one. What an app that heard Work IQ, or was made or changed
-  with it on, holds is never sent. (What an app itself asks the AI is the line "what an app asks"
-  above; it does not wait for this tick.)
+What apps keep is not on that list. Asking what you have about something, giving an order or using
+the chat on the computer sends a cloud service nothing of what your apps keep, and not the sentences
+they listen for. There is no tick for it. CanUEven shows you what it found. Two things do go:
+
+- **Your own words.** A sentence that no app takes is a question like any other, with any app name or
+  other word in it.
+- **What an app itself asks the AI** (the line "what an app asks" above). That question can hold what
+  the app keeps. Of the apps that come with CanUEven only Three Cards asks: it sends the cards drawn
+  and their texts. An app you had built can put anything it keeps into its question. One made or used
+  with Work IQ on asks no cloud service.
 
 The sound does not go to them. While its screen or the phone page is open, CanUEven also asks
 the service about once a minute whether the model is available. That sends the key and the
@@ -169,7 +173,7 @@ cloud services, Microsoft's program and connected services.
 | `apps/` | Apps, the words you asked for them in, and earlier versions. Also [what an app keeps](#what-the-apps-for-work-keep), which can include things from your calendar | You ask for an app, or use one | Apps |
 | `.env` | Your settings and the cloud services' keys | You save Settings | A cloud key: Settings, **Remove this key**. The rest: by hand |
 | `.bridge-token` | The bridge key | The first start | By hand; the next start makes a new one |
-| `kept/assistant.json` | What you switched off under **What the assistant may use**, and the cloud service you ticked there | You change a switch or the tick | What the assistant may use: switch it on again, or take the tick away |
+| `kept/assistant.json` | What you switched off under **What the assistant may use** | You change a switch | What the assistant may use: switch it on again |
 
 - **No model that answers gets the cards and talks that you kept.** CanUEven's own code finds
   your notes and papers. When you ask what you have about something, the notes that fit are given
@@ -268,8 +272,9 @@ Nothing is connected until you do it, one at a time.
   reads what was found. If that is a cloud service, nothing that was found goes to it, and it picks
   no look-up in a service, until you tick that under Connectors; without the tick, CanUEven shows you
   what it found where it can. The tick counts for that one cloud service, and for everything you
-  connected. If the model is in an LM Studio on another computer of yours, what was found goes there,
-  and so does what your apps hold, without a tick.
+  connected. This tick is for connected services only: what your apps keep goes to no cloud service. If
+  the model is in an LM Studio on another computer of yours, what was found goes there, and so can
+  what your apps keep, without a tick.
 - **To the disk:** nothing of what the service answers, from CanUEven. A calendar is held in
   memory for up to a day. It does not become part of the conversation or the log. LM Studio may
   write what its model read into its own log files. An app that you allowed can keep what it saw. The titles and numbers of what was
@@ -412,10 +417,11 @@ hold other people's names. **Delete what it kept** on the screen Apps deletes it
 None of the eight asks a model or reaches the internet: their own code works out what they show. That is
 not the same as saying their words never reach a model:
 
-- **When you ask what you have about something** ("what do I have about Sam?"), CanUEven looks through what
-  apps have kept, these eight included. The model that answers can be given what fits: the one on your
-  computer, or in LM Studio on another computer of yours, without a tick; a cloud service only after the
-  tick under **What the assistant may use**. LM Studio may write it to its log files.
+- **When you ask CanUEven to look everywhere** ("find everything about Sam"), it looks through what
+  apps have kept, these eight included. The model on your computer may read what fits, and so may an
+  LM Studio on another computer of yours. A cloud service gets none of it. LM Studio may write it to
+  its log files. ("What do I have about Sam?" can be answered by "Brief me" instead, which does not
+  look in apps.)
 - **A sentence that none of the apps takes** is answered like any other question, so the model gets it. For
   example "I spent 8 on lunch" before Money Tank has a budget, or "I paid 40" while Fair Split has nobody to
   share with.

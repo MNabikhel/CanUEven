@@ -423,7 +423,8 @@ Settings. A saved key alone changes nothing. **Remove this key**, beside it, del
 computer. The key itself still works until you delete it at the company.
 
 Some things never go to a cloud service, whatever you choose: your papers, pictures you send,
-what you asked CanUEven to keep, what other people say in captions, and, unless you allow it on
+what you asked CanUEven to keep, what other people say in captions, what your apps keep when you ask
+about it or give an order (an app's own question to the AI [does go](security.md#what-travels-where)), and, unless you allow it on
 the screen Connectors, what your connected services answer.
 
 ## Work IQ: questions about your own work

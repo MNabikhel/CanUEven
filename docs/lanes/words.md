@@ -14,8 +14,8 @@ Each goes further, or says less, than before. Old and new words are in the table
 
 1. THE OWNER DECIDES BEFORE A RELEASE. "If the service changed anything meanwhile, nothing is sent." becomes "Before it is sent, what is being changed is read once more: if its name, day or state is no longer what CanUEven read before, nothing is sent. Where a service gives no number to find the thing by, as Home Assistant does, or when nothing has shown it in the last 15 minutes, this cannot be checked." (lane-promises; the page changes when lane-promises-2 fc7c8f7 is joined)
 2. A model on this computer reads your notes that fit "what do I have about ...".
-3. A cloud model may get what your apps hold, app names and listening sentences, after a new tick.
-4. An LM Studio on another computer of yours gets app contents without that tick.
+3. (Withdrawn: what apps keep goes to no cloud service through a question, an order or the chat, and there is no tick for it. An app's own question to the AI can still carry what it keeps, as before.)
+4. An LM Studio on another computer of yours can get what apps keep, without a tick.
 5. "What do I have about ..." sends the words looked for to every connected service that can be searched.
 6. One question may look in several services, notes, papers and apps.
 7. Your own lists, timers and apps change without a tap.
@@ -106,13 +106,13 @@ Checked against the code of 994ff401, and the switches also by trying them again
 | old | new |
 | --- | --- |
 | **Goes further.** "No model that answers gets the notes, cards and talks that you kept." and "No AI that answers gets the files." | "No model ... gets the cards and talks." Notes that fit "what do I have about ..." are read by a model, only one on this computer. No cloud service gets them. |
-| **Goes further.** The cloud list ends at connected services. | Adds what apps hold, after a tick of its own (both ticks for an app with a service). After that tick also app names and the sentences they listen for, whenever a request could be meant for one, not only "when you ask about them". Never what an app that heard or was made with Work IQ holds. What an app itself asks the AI does not wait for this tick. |
-| **Goes further.** (nothing about app content on another computer) | An LM Studio on another computer of yours gets what apps hold without a tick. Not in the lane's words. |
+| (Withdrawn: the cloud list still ends at connected services.) | Nothing apps keep reaches a cloud service through a question, an order or the chat. What an app itself asks the AI goes as before. |
+| **Goes further.** (nothing about app content on another computer) | An LM Studio on another computer of yours can get what apps keep, without a tick (not what an app marked for Work IQ keeps). Not in the lane's words. |
 | **Goes further.** "Nothing is looked up, unless a service you connected holds the answer." | "What do I have about ..." sends the words looked for to every connected service that can be searched. |
 | **Goes further.** One question was one look-up. | One question can look in several services, notes, papers and apps. |
 | "If that is a cloud service, nothing goes to it until you tick that" | "nothing that was found goes to it, and it picks no look-up in a service, until you tick". Narrower words: the sentence itself and the menu (which can name a to-do service) do go. |
 | "Adding, changing, sending or deleting needs a tap" | "... in a service needs a tap". Own lists, timers and apps change without one. Narrower words. |
-| "what you ask it to keep or change is saved, as from the glasses" (chat) | Adds: an order or look-up typed there is carried out as from the glasses, with the same ticks. |
+| "what you ask it to keep or change is saved, as from the glasses" (chat) | Adds: an order or look-up typed there is carried out as from the glasses, with the same ticks (for connected services). |
 | "nothing that is found starts another look-up or change" | Stronger: also what and where is settled from your words before anything is read. The lane's "Each service is asked once" was left out: a thing named without its number is looked up first. |
 | (nothing) | New row `kept/assistant.json`; Next Meeting's start times and waiting line; a row for Meeting Pilot (also the started meeting's times, not only the points). |
 
@@ -151,3 +151,18 @@ Faults in code (the page says what happens now; lines in it can go once they are
   to the model or to any service" was not used: "what do I have about ..." reads what apps keep and can give it
   to the model, and a sentence no app takes goes to the model as a question. No older promise was reworded.
 - docs/glasses-apps-all.png still shows 19 apps: no script that draws it was found. The page says so.
+
+## What apps keep and a cloud service: tried (December 23)
+
+`words-apps-cloud-check.mjs` (copy it into `bridge/test/` and run it with `node --test`; it needs a name
+for this computer without a dot, "vm" here) was run on commit 99a29465 with stand-ins, five of five
+passing. No real model, cloud service or second computer.
+
+Faults and limits it showed:
+
+1. An app of one's own that asks the AI can send what it keeps to a cloud service. Only apps that used or
+   looked at a service, or are marked for Work IQ, are held back.
+2. "What do I have about Lisbon?" was answered by "Brief me", which does not look in apps. "... about the
+   Lisbon trip?" and "find everything about Lisbon" did.
+3. By reading, not tried: comments in `assistant/apps.mjs` and `assistant/run.mjs` still speak of a tick
+   for apps.

@@ -122,8 +122,8 @@ connected one and say yes on the glasses. What the ones for work keep, and for h
 [security.md](security.md#what-the-apps-for-work-keep). See [connect.md](connect.md). 26 of the 27 never ask the AI: what you
 say to them becomes text, and the app's own code does the rest. Only **Three Cards** has the AI write its
 short story. It sends the three cards and their texts, nothing you said. With a cloud service chosen for
-questions, they go there. What apps have kept can still be read by the AI when you ask what you have about
-something: see [security.md](security.md#what-the-eight-picture-apps-keep).
+questions, they go there. Asking CanUEven for what your apps keep ("find everything about Sam") sends a
+cloud service none of it; a model on your computer may read what fits. See [security.md](security.md#what-the-eight-picture-apps-keep).
 
 ## Have your own app built
 
