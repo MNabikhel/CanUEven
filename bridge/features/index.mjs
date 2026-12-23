@@ -97,12 +97,14 @@ import photo from './photo.mjs';
 import speech from './speech.mjs';
 import glassapps, { byName } from './glassapps.mjs';
 import shortcut from './shortcut.mjs';
+import size from './size.mjs';
 import talk, { surely } from './talk.mjs';
 
 export const FEATURES = [
   surely,                                  // before all: two wishes in one sentence, and what nobody else can mean
   builder,                                 // first: it may be waiting for the answer to its question
   byName,                                  // "open Tea Timer" is the app of that name, not the timer
+  size,                                    // bigger letters: before the AI, which would say that it did it
   touch,
   steps,
   connectedTodos,                          // before basics: "add milk to my to-do list" is for the list the owner connected, when there is one
