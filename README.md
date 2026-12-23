@@ -432,6 +432,9 @@ Habits, Last Time, Ready Together, Far Windows, Paper Kites, Big Climb, Door Run
 Shelf. With friends, and for fun: Friend Sky, Score, Spin It, Draw This, Three Cards, Mind Reader,
 Look Up, Fair Split, Coffee Round. A double tap closes an app.
 
+**When an app is listening, you can type the answer instead.** Type it in the box on the phone and
+press **Say it**. The microphone goes off as soon as you start typing. Begin within 30 seconds.
+
 **Want another one? Say so.** "Make me an app that counts my push-ups." You can go on asking other
 things; the display says when it is ready. To change it, hold the touchpad while it is open and say
 "make the text shorter". "Undo that" takes a change back. The screen **Apps** on the computer does

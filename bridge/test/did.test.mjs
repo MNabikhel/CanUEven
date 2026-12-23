@@ -231,3 +231,12 @@ test('lines come off the list quietly, one that is not there is said, and Up put
   assert.deepEqual(g.text.split('\n').filter(Boolean), ['Off your list: milk', 'Not on your list: tea', 'Tap: talk   Up: take back']);
   assert.match(g.tools.note, /2 left/); await g.wait(700); g.tools.up(); assert.match(g.tools.note, /3 left/);
 });
+
+test('a focus session that comes after the lines is named, and a card closed before it says that it was not started', async () => {
+  const focus = { kind: 'focus', do: 'start', work: 25, rest: 5 }, pepper = card({ undo: true, lines: [line('Checklists', 'pepper')], open: focus });
+  const g = await worn(); g.tools.take(pepper);
+  assert.match(g.text, /Focus session: starts next/);
+  g.tools.close(); assert.equal(g.tools.open, 'did', 'the card stays to say so'); assert.match(g.text, /Focus session: not started/); assert.doesNotMatch(g.text, /starts next/);
+  await g.pass(5); assert.equal(g.tools.note, ''); g.tools.close(); assert.ok(!g.tools.open);
+  const h = await worn(); h.tools.take(pepper); await h.pass(4); assert.equal(h.tools.open, 'focus');
+});

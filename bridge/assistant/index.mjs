@@ -17,6 +17,7 @@ import { words } from './say.mjs';
 import { glassApps } from '../features/glassapps.mjs';
 import { connectorsFor } from '../connectors/index.mjs';
 import { flat } from '../features/connect-service.mjs';
+import { todoRequest } from '../features/connect.mjs';
 import { readKept } from '../features/kept.mjs';
 import { listPapers } from '../features/papers.mjs';
 
@@ -24,16 +25,17 @@ const UNDO_MS = 10 * 60000, AGAIN_MS = 2 * 60000;
 const EVERYWHERE = { en: ['what do (I|we) have (about|on) {text}', 'what have (I|we) got (about|on) {text}', 'what do (I|we) know about {text}', '(find|search|look for) {text} everywhere', '(find|look up) everything (about|on) {text}', '(look|search) everywhere for {text}', 'where did I (write|note|put) [something] about {text}'],
   zh: ['我[这里|这儿|手上][都]有(什么|哪些)(关于|有关){text}的(东西|内容|信息|资料|记录|事|事情)', '(关于|有关){text}我[这里|这儿|手上][都]有(什么|哪些)(东西|内容|信息|资料|记录|事|事情|安排)', '(到处|全部|在所有地方)(找|查|搜索)[一下]{text}', '(找|查)[一下](所有|全部)(关于|有关){text}的(东西|内容|信息|资料)'] };
 const THEM = /\b(?:her|him|them|it|that|this one)\b|[她他它]们?/iu;
+const PERSON = /^(?:her|him|them|[他她]们?)$/i;
 // asked for, not ordered: a question keeps its ordinary answer also when the model could not be used to choose
 const ASKED = /[?？]\s*$|[吗嗎呢][。.]?\s*$|什么|什麼|怎么|怎麼|多少|哪|几[个點点分]|幾|^(?:what|who|when|where|why|how|which)\b/iu;
 const VERBS = 'order|buy|pay|send|email|message|delete|book|cancel', VERBS_ZH = '订|訂|买|買|付|发送|發送|发邮件|發郵件|发短信|發短信|删|刪|预订|預訂|取消';
 const MORE = new RegExp(`(?:[,;] *|[ ](?:and|then|also|plus) +)(?:(?:and|then|also|please) +)*(${VERBS})\\b[^,.;]*|(?:然后|然後|并且|並且|并|並|再|，|,)\\s*(${VERBS_ZH})[^，,。；]*`, 'giu');
 const JOINT = /^(?:[,;，]\s*|\s*(?:and|then|also|plus|然后|然後|并且|並且|并|並|再)\s*)+/iu;
 // an order of its own that nobody here took: said as not done, beside the parts that are sure
-const CANNOT = new RegExp(`^(?:(?:please|also) )*(?:(?:${VERBS}|add|put|text|call(?! it\\b)|phone|ring|post|share|unlock|lock|remove|clear|reply|forward|schedule|reschedule|move|turn|switch|tell(?! me\\b)|stop|pause|resume|open|show(?! me\\b)|tick|cross|check off|take|mark|rename|snooze|remind|set|start|give me) |(?:${VERBS_ZH}|[给給].{1,12}(?:发|發|打)|把.{1,12}[放加倒发發送扔删刪划劃移清拿关關]|打电话|打電話|清空|划掉|劃掉|移|挪|停|关掉|關掉|打开|打開|提醒|叫我|告诉|告訴|回复|回覆|转发|轉發|(?:加|添)(?!.*(?:分|秒|小时|小時|时间|時間|钟|鐘))))`, 'iu');
+const CANNOT = new RegExp(`^(?:(?:please|also) )*(?:(?:${VERBS}|add|put|text|call(?! it\\b)|phone|ring|post|share|unlock|lock|remove|clear|reply|forward|schedule|reschedule|move|turn|switch|tell(?! me\\b)|stop|pause|resume|open|show(?! me\\b)|tick|cross|check off|take|mark|rename|snooze|remind|set|start|stick|throw|chuck|pop|give me) |(?:${VERBS_ZH}|[给給].{1,12}(?:发|發|打)|把.{1,12}[放加倒发發送扔删刪划劃移清拿关關]|打电话|打電話|清空|划掉|劃掉|移|挪|停|关掉|關掉|打开|打開|提醒|叫我|告诉|告訴|回复|回覆|转发|轉發|(?:加|添)(?!.*(?:分|秒|小时|小時|时间|時間|钟|鐘))))`, 'iu');
 // a timer with no length: asked for, not passed over
 const NO_LENGTH = /^(?:(?:please|also) )*(?:(?:set|start|put on|give me) (?:a |an |the )?)(?:([\p{L}-]+) )?timer(?: (?:for|on) (?:the |my )?([\p{L} -]{2,30}))?$|^(?:给|給)?(.{0,8}?)(?:计时|計時|设个?计时器|定个?计时器)$/iu;
-const TAKES_REST = /\b(?:remind|remember|note|write|jot|say|tell)\b|\b(?:minutes?|mins?|hours?|seconds?)\s+to\s+\p{L}|叫我|喊我|提醒|记|記|写|寫|告诉|告訴/iu;      // what follows these belongs to their words
+const TAKES_REST = /\b(?:promised?|remind|remember|note|write|jot|say|tell)\b|\b(?:minutes?|mins?|hours?|seconds?)\s+to\s+\p{L}|叫我|喊我|提醒|记|記|写|寫|告诉|告訴|答应|答應|承诺|承諾/iu;      // what follows these belongs to their words
 const done = new Map();                    // id -> { undos, until, undone }
 let last = null;                           // the order before, until the page says that its result was seen: { text, until, result, seen }
 
@@ -47,7 +49,9 @@ async function waysOf(part, ctx, may, before = {}, how = {}) {
   const named = before.app ? await byApp(part, c, { ...opts, app: before.app }) : [];
   const own = named.length ? null : await byRule(part, c, may, { ...how, it: before.about });
   if (own?.opens) return [own];
-  const app = named.length ? named : await byApp(part, c, opts), service = app.length ? null : await byService(part, c, may);
+  const app = named.length ? named : await byApp(part, c, opts), service = (todoRequest(part) ? !app.some((a) => a.named) : !app.length) ? await byService(part, c, may) : null;
+  // "... and when do I see her next": the calendar is not searched for "her" when a person was named just before
+  if (before.about && PERSON.test(service?.about ?? '')) return waysOf(part.replace(THEM, before.about), ctx, may, { app: before.app }, how);
   // "add milk to my to-do list" is for the connected one; an app that listens for the whole sentence comes before a guess of ours
   const all = [...app.filter((a) => a.named), ...(service ? [service] : []), ...(own ? [own] : []), ...app.filter((a) => !a.named)];
   if (all.length) return all;
@@ -113,7 +117,7 @@ async function partly(parts, ctx, may, named) {
     // switched off is not "not understood": the whole order then says which switch (features/assistant.mjs)
     if (await byRule(part, { ...ctx, text: part }, () => true)) return null;
     if (bare && !/\d|minute|hour|second|分|秒|小时/i.test(p)) lines.push(say.howLong((bare[2] ?? bare[1] ?? bare[3] ?? '').trim()));
-    else if (CANNOT.test(p) || /(?:calendar|日历|日曆)/i.test(p)) { if (/^(?:(?:please|also) )*remind\b|^提醒/i.test(p)) lines.push(say.when); left.push(p); }
+    else if (CANNOT.test(p.replace(/^(?:昨天|前天)/u, '')) || /(?:calendar|日历|日曆)/i.test(p)) { if (/^(?:(?:please|also) )*remind\b|^(?:昨天|前天)?提醒/i.test(p)) lines.push(say.when); left.push(p); }
     else return null;
   }
   if (!sure.length || !(left.length || lines.length)) return null;
@@ -226,7 +230,8 @@ export async function run(plan, ctx) {
   const got = await carryOut(plan.steps, ctx), id = crypto.randomBytes(8).toString('hex');
   for (const text of plan.lines ?? []) got.lines.push({ from: '', text, no: true });
   if (plan.left) got.lines.push({ from: '', text: say.left(plan.left), no: true });
-  if (plan.nothing) got.lines.push({ from: '', text: say.everywhere(plan.nothing), no: true });       // under the places that could not be looked in
+  if (plan.nothing) got.lines.push({ from: '', text: say.everywhere(plan.nothing) });                  // under the places that could not be looked in
+  if (got.looked) got.lines.push({ from: '', text: got.looked });
   const own = got.also.length > 0;                                         // timers and lines the page itself takes back
   if (got.undos.length || own) { for (const [k, v] of done) if (v.until < Date.now()) done.delete(k); done.set(id, { own, undos: got.undos, until: Date.now() + UNDO_MS, undone: null }); }
   const lines = await Promise.all(got.lines.map(async (l) => ({ from: l.from, text: await ctx.script(l.text), ...(l.no ? { no: true } : {}), ...(l.done ? { done: true } : {}) })));

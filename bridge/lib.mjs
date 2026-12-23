@@ -857,10 +857,27 @@ export function cleanReply(message, { question = '', script = 'simplified', less
   return lessHelps ? notes.thought : notes.thoughtModel;
 }
 
+/** The bytes of a reply as they arrive. signal: what can stop the request; once it has, the reading ends with its reason.
+ *  Node.js 20, and 22 before 22.23.4, can leave the next read unanswered for good when a request is stopped after its
+ *  reply has arrived in full. Cancelling the reader answers it. */
+export async function* replyBytes(body, signal) {
+  if (!signal || !body.getReader) { yield* body; return; }
+  const reader = body.getReader(), stop = () => { reader.cancel().catch(() => {}); };
+  if (signal.aborted) stop(); else signal.addEventListener('abort', stop, { once: true });
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      signal.throwIfAborted();
+      if (done) return;
+      yield value;
+    }
+  } finally { signal.removeEventListener('abort', stop); stop(); }
+}
+
 /** Read a streamed chat completion (server-sent events) and report progress.
  *  body: the response body (async iterable of bytes). onProgress({ thinking, answer }) is
- *  called as text arrives. Resolves to a message object like a non-streamed reply. */
-export async function readChatStream(body, onProgress) {
+ *  called as text arrives. signal: what stops the request. Resolves to a message object like a non-streamed reply. */
+export async function readChatStream(body, onProgress, signal) {
   const decoder = new TextDecoder();
   let buffer = '', content = '', reasoning = '', finish = '', errorNext = false, usage = null, declined = false, ended = false;
   const calls = [];                          // tool requests, which arrive in pieces: [{ id, name, arguments }]
@@ -902,7 +919,7 @@ export async function readChatStream(body, onProgress) {
     reasoning += delta.reasoning_content ?? delta.reasoning ?? '';
     if (content.length + reasoning.length !== before) onProgress?.(splitReply(content, reasoning, { partial: true }));
   };
-  for await (const chunk of body) {
+  for await (const chunk of replyBytes(body, signal)) {
     buffer += decoder.decode(chunk, { stream: true });
     const lines = buffer.split('\n');
     buffer = lines.pop();

@@ -63,12 +63,16 @@ test('nothing of the computer is inside the box', async () => {
 test('code that does not end is stopped, and cannot catch that', async () => {
   const [loop, jobs, load, regex] = await Promise.all([
     box('app({ start(g) { for (;;) { try { for (;;); } catch { } finally { } } } });'),
-    box('app({ start(g) { const again = () => Promise.resolve().then(again); again(); } });'),
+    box('app({ start(g) { const again = () => { Promise.resolve().then(again); }; again(); } });'),
     box('for (;;);'),
     box(`app({ start(g) { /^(a+)+$/.test('a'.repeat(40) + 'b'); } });`),
   ]);
   for (const [name, r] of Object.entries({ loop, jobs, regex })) { assert.ok(r.late >= 1, `${name}: ${JSON.stringify(r)}`); assert.equal(r.ended, '', name); }
   assert.equal(load.ready.ok, false);
+  // Jobs that each wait for the next are all kept, so these fill the box's memory. Whether that or the time ends them
+  // depends on how fast the computer is: either way the turn is over, inside the box.
+  const kept = await box('app({ start(g) { const again = () => Promise.resolve().then(again); again(); } });');
+  assert.equal(kept.ready.ok, true); assert.equal(kept.ended, '', JSON.stringify(kept));
 });
 
 test('a function of the engine itself that does not come back is ended from outside', async () => {
@@ -925,6 +929,17 @@ test('on a page without a microphone the box answers an app that listens: what i
   p.tools.tap(); await sleep(30); assert.match(p.shown, /Type it in the box/, 'a tap does not end it: nothing was typed yet');
   assert.equal(p.tools.typed('buy tea'), true); await p.shows(/heard buy tea/); assert.equal(p.tools.wantsWords, false);
   p.tools.tap(); await p.shows(/Type it in the box/); p.tools.close(); await p.shows(/heard nothing/); assert.equal(p.tools.open, 'app', 'a double tap skips it');
+});
+test('on the phone: with a microphone too, the box answers an app that listens: not everybody can speak', async () => {
+  const { runner, ctx, id } = await opened(`app({ start(g) { g.show('hi'); }, async tap(g) { g.show('heard ' + (await g.listen('Say the amount') || 'nothing')); } });`);
+  const p = phone(runner, ctx); p.tools.take({ kind: 'app', do: 'run', ...await runner.open(id, { lang: 'en', ctx }) });
+  // typed and sent while the microphone is on: it goes off, and only the typed words reach the app
+  p.tools.tap(); await until(() => p.mic); p.mic(new Uint8Array(Buffer.from('noise'))); assert.equal(p.tools.wantsWords, true);
+  assert.equal(p.tools.typed('twelve'), true); assert.equal(p.mic, null); await p.shows(/heard twelve/); assert.equal(p.tools.wantsWords, false);
+  // the first key switches the microphone off: typing may take longer than speaking
+  p.tools.tap(); await until(() => p.mic); p.tools.typing(); assert.equal(p.mic, null); await p.shows(/Type it in the box below/);
+  p.tools.tap(); await sleep(30); assert.match(p.shown, /Type it in the box/); assert.equal(p.tools.wantsWords, true);
+  p.tools.typing(); assert.equal(p.tools.typed('thirteen'), true); await p.shows(/heard thirteen/);
 });
 test('on the phone: the computer goes away and comes back, and a forgotten app opens again', async () => {
   const { runner, ctx, id } = await opened(`app({ start(g) { this.n = 0; g.show('fresh'); }, tap(g) { g.show('n ' + ++this.n); } });`);
