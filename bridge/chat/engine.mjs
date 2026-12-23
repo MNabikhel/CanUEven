@@ -1,5 +1,6 @@
 // What happens to a sentence (design 4.3), and what the chat holds of it: the lines and the take-backs, in memory
 // only. Nothing here is written to a file, and the log gets "chat: <action id>" and nothing else.
+import { setupHelp } from './setup.mjs';
 import { ACTIONS, WRONG, checked, kindOf, offSaid } from './actions.mjs';
 import { makeAssistant } from './assistant.mjs';
 import { makeBacks } from './back.mjs';
@@ -205,6 +206,14 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     if (at.app && CHANGE.test(text) && !QUESTION.test(text) && !NO_WISH.test(text)) {
       const c = checked('apps.change', { app: at.app, change: text.slice(0, 600) });
       if (c) return perform(c, context);
+    }
+
+    // set-up help is written down: it needs no model, and no model words it
+    const topic = setupHelp(text);
+    if (topic) {
+      const id = found(text, state, 3).find((f) => f.sure)?.id ?? topic;
+      const line = helpLine(text, id, state, language);
+      if (line) return keep(newLine(line));
     }
 
     if (state.ai === 'none') {
