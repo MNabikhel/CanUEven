@@ -4,7 +4,7 @@
 
 // ---- Settings ---------------------------------------------------------------------------------------------------
 export const ZH = {
-  'Where the answers come from': '回答来自哪里', 'LM Studio on this computer': '这台电脑上的 LM Studio', 'Private. Questions and answers never leave this computer.': '私密。问题和回答不会离开这台电脑。',
+  Sample: '示例', 'Where the answers come from': '回答来自哪里', 'LM Studio on this computer': '这台电脑上的 LM Studio', 'Private. Questions and answers never leave this computer.': '私密。问题和回答不会离开这台电脑。',
   'Needs the internet and your own key from OpenAI.': '需要网络，以及你自己在 OpenAI 的密钥。', 'Needs the internet and your own key from Anthropic.': '需要网络，以及你自己在 Anthropic 的密钥。', 'The model that answers': '回答问题的模型',
   'LM Studio is ready.': 'LM Studio 已就绪。', "LM Studio's server": 'LM Studio 的服务器', 'API token': 'API 令牌', 'Model in memory': '载入内存的模型', 'LM Studio API token': 'LM Studio 的 API 令牌',
   'Make one in LM Studio: Developer tab, Server Settings, Manage Tokens. It is saved on this computer only and is never shown again.': '在 LM Studio 里创建：Developer 页，Server Settings，Manage Tokens。它只保存在这台电脑上，以后不会再显示。',
@@ -79,7 +79,7 @@ export const ZH = {
   'Choose the language from the list.': '请从列表里选择语言。', 'Choose Simplified or Traditional.': '请选择简体或繁体。', "That doesn't look like a web address. It should look like https://my-pc.example.ts.net": '这不像网址。它应该像这样：https://my-pc.example.ts.net',
   'The address must start with https://, so that questions and answers are encrypted on the way.': '地址必须以 https:// 开头，这样问题和回答在途中才有加密。', 'The question was cancelled.': '问题已取消。', 'The check was called off.': '检查已取消。',
   // Work IQ, when it cannot be switched on
-  "Work IQ's licence terms have not been accepted on this computer. Open a terminal there and run: npx -y @microsoft/workiq accept-eula": '这台电脑上还没有接受 Work IQ 的许可条款。请在那里打开终端并运行：npx -y @microsoft/workiq accept-eula',
+  "Work IQ's licence terms have not been accepted on this computer. Read Microsoft's terms for Work IQ at https://github.com/microsoft/work-iq and decide whether you accept them (on a company computer: ask IT). If you do, open a terminal there and run this command, which accepts them: npx -y @microsoft/workiq accept-eula": '这台电脑上还没有接受 Work IQ 的许可条款。请先在 https://github.com/microsoft/work-iq 阅读 Microsoft 的 Work IQ 条款，决定你是否接受（公司电脑：请问 IT）。如果接受，在那台电脑上打开终端，运行这条命令，它会接受条款：npx -y @microsoft/workiq accept-eula',
   'LM Studio asks for an API token. Create one in LM Studio (Developer, Server Settings, Manage Tokens) and add it in Settings.': 'LM Studio 需要 API 令牌。请在 LM Studio 里创建一个（Developer，Server Settings，Manage Tokens），再到“设置”里添加。',
   'LM Studio did not let CanUEven use Work IQ. In LM Studio\'s Server Settings, switch on "Require Authentication" and "Allow calling servers from mcp.json", and use an API token that is allowed to use them.': 'LM Studio 不允许 CanUEven 使用 Work IQ。请在 LM Studio 的 Server Settings 里打开 “Require Authentication” 和 “Allow calling servers from mcp.json”，并使用有权使用它们的 API 令牌。',
   'This LM Studio is too old for Work IQ. Update LM Studio to version 0.4 or newer.': '这个 LM Studio 太旧，不能使用 Work IQ。请把 LM Studio 更新到 0.4 或更新的版本。', 'The Work IQ program did not start in time. The first start downloads it, which needs the internet and can take a few minutes. Try again.': 'Work IQ 程序没有及时启动。第一次启动要下载它，需要网络，可能要几分钟。请再试一次。',
@@ -132,7 +132,7 @@ Object.assign(ZH, {
   'the download was refused (a company network may block it)': '下载被拒绝（可能是公司网络不允许）', 'the speech model was not found there': '在那里找不到语音识别模型', 'huggingface.co could not be reached from this computer': '这台电脑连不上 huggingface.co', 'a part of it did not arrive': '有一部分没有下载到',
   'Free some space on the disk, and CanUEven tries again in a few minutes or when you ask a spoken question. Typed questions on Try it still work.': '请腾出一些磁盘空间，CanUEven 会在几分钟后或你说话提问时再试。在“试一试”里仍然可以打字提问。',
   'this computer did not let CanUEven save it in its folder': '这台电脑不让 CanUEven 把它保存在自己的文件夹里',
-  'Move the CanUEven folder somewhere you can save files, such as Documents, then start CanUEven again. On a company computer, ask IT whether a security tool stopped it. Typed questions on Try it still work.': '请把 CanUEven 文件夹移到可以保存文件的地方，比如“文稿”或“文档”，然后重新启动 CanUEven。如果是公司电脑，请问 IT 部门是不是安全软件拦住了它。在“试一试”里仍然可以打字提问。',
+  'Move the CanUEven folder into your own user folder (not Documents or Desktop), then start CanUEven again. On a company computer, ask IT whether a security tool stopped it. Typed questions on Try it still work.': '请把 CanUEven 文件夹移到你自己的用户文件夹里（不要放在“文档”或“桌面”）。如果是公司电脑，请问 IT 部门是不是安全软件拦住了它。在“试一试”里仍然可以打字提问。',
   'Check the name in STT_MODEL in bridge/.env, or remove that line to use the standard speech model, then start CanUEven again. Typed questions on Try it still work.': '请检查 bridge/.env 里 STT_MODEL 的名称，或者删除那一行来使用标准的模型，然后重新启动 CanUEven。在“试一试”里仍然可以打字提问。',
   'Connect to the internet, and CanUEven tries again in a few minutes or when you ask a spoken question. On a company computer, ask IT whether huggingface.co is allowed. Typed questions on Try it still work.': '请连接网络，CanUEven 会在几分钟后或你说话提问时再试。如果是公司电脑，请问 IT 部门是否允许访问 huggingface.co。在“试一试”里仍然可以打字提问。',
   "Spoken questions can't be turned into text yet: this Mac has Apple silicon, but the Node.js that runs CanUEven is one for Intel chips. Typed questions on Try it still work. To put it right: install the LTS version of Node.js from https://nodejs.org, then close CanUEven, delete the folder node_modules inside the bridge folder, and start CanUEven again while connected to the internet (this takes a few minutes). If this message comes back: in Finder, select Terminal (Applications, Utilities), press Command-I, untick \"Open using Rosetta\" and start CanUEven again.": '现在还不能把说的话变成文字：这台 Mac 用的是 Apple 芯片，但运行 CanUEven 的 Node.js 是给 Intel 芯片用的。在“试一试”里仍然可以打字提问。解决方法：从 https://nodejs.org 安装 Node.js 的 LTS 版本，然后关闭 CanUEven，删除 bridge 文件夹里的 node_modules 文件夹，连上互联网，再启动 CanUEven（需要几分钟）。如果又看到这条消息：在 Finder 里选中“终端”（应用程序，实用工具），按 Command-I，取消勾选“使用 Rosetta 打开”，再启动 CanUEven。',
@@ -334,6 +334,9 @@ Object.assign(FORMS, {
   "{h} answers, but offers nothing that can be used. Look in your account there what it lets an AI do, or ask your company's administrator, and try again.": '{h} 有回应，但没有可以使用的功能。请到那里的账号里看看它允许 AI 做什么，或问公司的管理员，然后再试。',
   'You signed in, but {h} still does not let you in. Your plan may not include it, or your company has not allowed it: look in your account there, or ask its administrator.': '你已经登录，但 {h} 仍不让你使用。可能你的套餐不包含，或公司没有允许：请到那里的账号里看看，或问它的管理员。',
   '{h} did it only in part. Not done for: {w}.': '{h} 只做了一部分。没有做到的：{w}。',
+  'Not done: {h} could not be asked whether "{w}" is still the same, so nothing was sent. Try again.': '没有执行：无法向 {h} 确认“{w}”是否还是原样，所以什么都没有发送。请再试一次。',
+  'Not done: "{w}" could not be found in {h} any more, so nothing was sent. Look there.': '没有执行：{h} 里找不到“{w}”了，所以什么都没有发送。请到那里看一下。',
+  'Not done: it changed in {h} meanwhile, so nothing was sent. It is now: {w}.': '没有执行：{h} 里的内容在此期间有了变化，所以什么都没有发送。现在是：{w}。',
   'It said: {w}': '它说：{w}',
   'Look in {h}.': '请到 {h} 里看一下。',
   '{h} did not do that.{w}': '{h} 没有照做。{w}',

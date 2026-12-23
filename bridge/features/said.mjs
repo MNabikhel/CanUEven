@@ -26,7 +26,7 @@ export function number(text) {
   const s = String(text).toLowerCase().trim();
   const part = s.match(/^(\d+)?\s*(?:(\d)\/(\d)|([½¼¾]))$/);                // "1 1/2", "½"
   if (part) return Number(part[1] ?? 0) + (part[4] ? { '½': 0.5, '¼': 0.25, '¾': 0.75 }[part[4]] : part[2] / part[3]);
-  if (/^\d/.test(s)) return Number(s.replace(',', '.'));
+  if (/^\d/.test(s)) return Number(/^[1-9]\d{0,2},\d{3}$/.test(s) ? s.replace(',', '') : s.replace(',', '.'));      // "1,200 seconds", but "2,5 minutes"
   const hundred = s.match(/^(?:(.+?)\s+)?hundred(?:(?:\s+and)?\s+(.+))?$/);
   if (hundred) return (hundred[1] ? number(hundred[1]) : 1) * 100 + (hundred[2] ? number(hundred[2]) : 0);
   if (s === 'a' || s === 'an') return 1;
@@ -67,7 +67,12 @@ export function lengthOfTime(text) {
       seconds += zhNumber(n) * per + (half1 || half2 || unit.includes('半') ? per / 2 : 0);
       void part;
     }
-    return Number.isFinite(seconds) && seconds > 0 ? { seconds: Math.round(seconds), from: zh.index, to: zh.index + zh[0].length } : null;
+    // "一小时二十" is eighty minutes, "两分三十" two and a half
+    let to = zh.index + zh[0].length;
+    const unit = zh[0].match(/(小时|小時|钟头|鐘頭|分钟|分鐘|分)$/u)?.[1];
+    const tail = unit && s.slice(to).match(/^\s*(?!一(?![十]))(零?[二两兩三四五六七八九十][一二三四五六七八九十]{0,2}|零[一二三四五六七八九]|\d{1,2})(?=\s*(?:$|[，,。！？!?]|后|後|的?(?:计时|計時|定时|定時|倒计|倒計|提醒|闹钟|鬧鐘)))/u);
+    if (tail) { seconds += zhNumber(tail[1].replace(/^零/u, '')) * (/[时時头頭]/u.test(unit) ? 60 : 1); to += tail[0].length; }
+    return Number.isFinite(seconds) && seconds > 0 ? { seconds: Math.round(seconds), from: zh.index, to } : null;
   }
   const unit = '(hours?|hrs?|minutes?|mins?|seconds?|secs?)';
   const half = s.match(/\b(?:a\s+)?half(?:\s+an?|-an)?[\s-]+(hour|minute)\b/i);

@@ -8,7 +8,9 @@
 import { isChinese } from '../lib.mjs';
 import { lengthOfTime, NUMBER, number, zhNumber, POLITE, ZH_POLITE, tidy, short, settingsChanged } from './said.mjs';
 import { timerRequest, timerText, clockAnswer } from './timers.mjs';
+import { apart, thing } from '../talk/things.mjs';
 import { pictureHeld, pointsAt, pointsAtPicture, withPicture } from './photo.mjs';
+import { toolOff, offSaid } from './off.mjs';
 export { lengthOfTime, NUMBER, number, zhNumber };
 
 export const MOST_ITEMS = 20;              // lines in a list
@@ -26,8 +28,11 @@ function aboutPicture({ kind, topic }) {
 export function saidItems(text) {
   const zh = isChinese(text);
   const parts = String(text ?? '').split(zh ? /[，,、；;]|(?:还有|還有|以及|和)/u : /[,;]|\band then\b|\band\b|\bplus\b/i);
-  return [...new Set(parts.map((p) => short(p.replace(/^\s*(?:some|an?|the)\s+/i, ''))).filter(Boolean))].slice(0, MOST_ITEMS);
+  return [...new Set(parts.flatMap((p) => apart(p)).map((p) => short(p.replace(/^\s*(?:some|an?|the)\s+/i, ''))).filter((p) => p && !/^(?:um+|uh+|erm?|嗯+|呃+)$/i.test(p)))].slice(0, MOST_ITEMS);
 }
+const OCCASION = /\b(?:weekends?|(?:one|two|three|four|five|six|seven|\d+|a few|couple of|long|half) (?:nights?|days?|weeks?|months?|kids|children|people|adults)|trips?|travel(?:l?ing)?|holidays?|vacation|getaway|flight|journey|tour|camping|hiking|skiing|fishing|festival|wedding|party|picnic|barbecue|bbq|conference|move|moving|(?:in|at|to|for|before|by|near) (?!case\b|go\b)[\p{L}])|周末|旅行|旅游|出差|度假|露营|搬家|婚礼|[一二两三四五六七八九十\d][天晚周]|去/iu;
+/** "Packing list, weekend in Whitby, two kids": what the list is for, and nothing to put on it. A list of things to do names them. */
+export const isOccasion = (list, rest) => (/do|待办|待辦/iu.test(list) ? /^(?:for|before)\b/i.test(rest) : OCCASION.test(rest)) && !saidItems(rest).some((i) => thing(i) >= 0);
 
 const withItems = (tool) => (tool.items.some((i) => ONLY_POINTS.test(i) || pointsAt(i) === 'this') ? { kind: 'list', do: 'unnamed' } : tool);
 /** With a picture held, "a checklist of this page" is one to write from it, as "a checklist for this page" is. */
@@ -55,6 +60,7 @@ function enRequest(whole) {
   const add = s.match(/^(?:add|put)\s+(.+?)\s+(?:to|on)\s+(?:the |my )?(?:check|to-?do |shopping |packing |grocery )?\s?list$/i);
   if (add) return withItems({ kind: 'list', do: 'add', title: '', items: saidItems(add[1]) });
   const named = s.match(/^(?:(?:make|create|start|write|build|give|begin)(?: me| us)?\s+)?(?:an?\s+|my\s+|the\s+|new\s+)*((?:shopping|grocery|packing|to-?\s?do|check)\s?-?list)\s*(?:with|:|,|of)\s*(.+)$/i);
+  if (named && /pack|do|check/i.test(named[1]) && /,|:|packing list of/i.test(s.slice(named[1].length, -named[2].length)) && isOccasion(named[1], named[2])) return { kind: 'list', do: 'make', topic: short(`${tidy(named[1])} for ${named[2]}`, 200) };
   if (named && saidItems(named[2]).length) return withItems({ kind: 'list', do: 'start', title: short(named[1].charAt(0).toUpperCase() + named[1].slice(1), 30), items: saidItems(named[2]) });
   const list = s.match(/^(?:make|create|write|build|give|start|prepare)(?: me| us)?\s+(?:an?\s+|my\s+|the\s+|new\s+)*((?:[\w'-]+\s+){0,4}?)(check\s?-?list|packing list|shopping list|grocery list|to-?\s?do list)(?:\s+(?:for|to|about|of|on)\s+(.+))?$/i);
   if (list && (tidy(list[1]) || list[3] || !/^check|^to/i.test(list[2]))) return { kind: 'list', do: 'make', topic: short(`${tidy(list[1])} ${list[2]}${list[3] ? ` for ${list[3]}` : ''}`, 200) };
@@ -71,8 +77,9 @@ function zhRequest(whole) {
   const add = s.match(/^(?:把)?(.+?)(?:加到|加入|放到|添加到)(?:我的)?(?:购物|購物|行李|待办|待辦)?(?:清单|清單|列表)(?:里|裡|中|上)?$/u);
   if (add) return withItems({ kind: 'list', do: 'add', title: '', items: saidItems(add[1]) });
   const named = s.match(/^(?:做|列|写|寫|建|来|來)?(?:一)?(?:个|個|份|张|張)?((?:购物|購物|行李|待办|待辦|检查|檢查)(?:清单|清單))\s*[:：，,]\s*(.+)$/u);
+  if (named && !/^[购購]/u.test(named[1]) && isOccasion(named[1], named[2])) return { kind: 'list', do: 'make', topic: short(`${named[2]}${named[1]}`, 200) };
   if (named) return withItems({ kind: 'list', do: 'start', title: named[1], items: saidItems(named[2]) });
-  const list = s.match(/^(?:做|列出?|写|寫|建|准备|準備|生成)(?:一)?(?:个|個|份|张|張)?(.{0,40}?(?:清单|清單))$/u);
+  const list = s.match(/^(?:做|列出?|写|寫|建|准备|準備|生成)(?:一)?(?:个|個|份|张|張)?(.{0,120}?(?:清单|清單))$/u);
   if (list && !/^(?:检查|檢查)?(?:清单|清單)$/u.test(list[1])) return { kind: 'list', do: 'make', topic: list[1] };
   const quiz = s.match(/^(?:考考?|测试|測試)我(?:一下)?(?!的(?!.*(?:知识|知識|水平)))的?(.*)$/u) ?? s.match(/^(?:出|做|来|來)(?:一)?(?:个|個|份)?(?:关于|關於)?(.{0,40}?)的?(?:小测验|小測驗|测验|測驗|问答|問答)$/u);
   if (quiz) return { kind: 'quiz', do: 'make', topic: tidy(quiz[1].replace(/^(?:关于|關於)/u, '').replace(/的?(?:知识|知識)$|的$/u, '')) };
@@ -107,7 +114,7 @@ export function readList(reply) {
   // where the model marks its lines, those without a mark are its introduction and goodbye
   const use = marked.length >= 2 ? marked : lines.filter((l) => !/[:：]$/u.test(l) && [...l].length <= 90);
   const items = use.map((l) => { let was; do { was = l; l = l.replace(BULLET, ''); } while (l !== was); return short(l.replace(/\*\*/g, '')); });
-  return [...new Set(items.filter(Boolean))].slice(0, MOST_ITEMS);
+  return [...new Set(items.filter((p) => p && !/^(?:um+|uh+|erm?|嗯+|呃+)$/i.test(p)))].slice(0, MOST_ITEMS);
 }
 
 const SMALL = /\b(?:what|which|who|is|are|was|were|the|an?|of|known|for|having|has|have|does|do|called|named)\b/g;      // "Which planet has the most moons" is "What planet is known for having the most moons"
@@ -169,11 +176,18 @@ export function enough(kind, sofar, not = [], most = QUIZ_QUESTIONS + SPARE) {
   return readList(whole.join('\n')).length >= 12 || whole.filter((l) => l.trim()).length > 25;
 }
 
+/** What a change does to the list: "Added: butter. Taken off: milk." */
+export function changeText({ add, off, tick, untick, swap }, zh = false) {
+  const say = (all, en, cn) => (all?.length ? [zh ? `${cn}：${all.map((x) => (x.to ? `${x.from}换成${x.to}` : x)).join('、')}。` : `${en}: ${all.map((x) => (x.to ? `${x.from} to ${x.to}` : x)).join(', ')}.`] : []);
+  return [...say(add, 'Added', '已加上'), ...say(swap, 'Changed', '已改'), ...say(off, 'Taken off', '已去掉'), ...say(tick, 'Ticked', '已打勾'), ...say(untick, 'Open again', '重新打开')].join(zh ? '' : ' ');
+}
+
 // ---- the same thing as plain text ------------------------------------------------------
 // For a screen without the tools (Try it on the computer), and for a screen reader.
 export function toolText(tool, zh = false) {
   const onGlasses = zh ? '（在眼镜上打开）' : '(Opens on the glasses.)';
   if (tool.kind === 'timer') return timerText(tool, zh, onGlasses);
+  if (tool.kind === 'list' && tool.do === 'change') return changeText(tool, zh);
   if (tool.kind === 'list' && tool.items) return `${tool.title ? `${tool.title}\n` : ''}${tool.items.map((i) => `- ${i}`).join('\n')}\n${onGlasses}`;
   if (tool.kind === 'quiz') return `${tool.title}\n${tool.questions.map((q, i) => `${i + 1}. ${q.ask}\n${q.choices.map((c, n) => `   ${'ABCD'[n]}. ${c}`).join('\n')}`).join('\n')}\n${onGlasses}`;
   return onGlasses;
@@ -233,6 +247,8 @@ export default {
     { group: 'learn', en: 'Quiz me on the planets', zh: '考考我太阳系', command: true, about: { en: 'Five questions. Answer with a tap.', zh: '五道题，轻点回答。' } },
   ],
   async run(asked, ctx) {
+    const off = toolOff(ctx, asked);
+    if (off) return offSaid(ctx, off);
     const done = (tool) => ({ reply: toolText(tool, ctx.zh), tool });
     if (asked.do === 'unnamed') return { reply: ctx.zh ? '请说出要加什么，例如“把牛奶加到清单里”。' : 'Name what to add, for example "add milk to the list".' };
     const at = asked.kind === 'timer' && clockAnswer(asked, ctx);           // "remind me at three": the hour is looked up on the phone's clock

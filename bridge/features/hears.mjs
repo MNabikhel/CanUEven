@@ -8,6 +8,8 @@
 import crypto from 'node:crypto';
 import { glassApps, lasting } from './glassapps.mjs';
 import { mayHear, whatFits } from '../glassapps/hears.mjs';
+import { namedIn } from '../assistant/apps.mjs';
+import { appOff, offSaid, OFF } from './off.mjs';
 
 const WAIT_MS = 5 * 60000, UNDO_MS = 10 * 60000, MOST_HELD = 40, AT_ONCE = 2;
 const held = new Map();                    // ticket -> { it, app, again, timer }: again() asks the app once more
@@ -62,15 +64,23 @@ export default {
   async match(text, ctx) {
     if (!text || text.length > 200) return null;
     const { store, runner } = glassApps(ctx), fits = [];
-    for (const app of store.list().filter(mayHear)) { const f = await whatFits(text, app, { script: ctx.script }); if (f) fits.push({ app, ...f }); }
-    if (!fits.length) return null;
+    const all = store.list(), off = all.filter((a) => !a.broken && appOff(ctx, a));
+    for (const app of all.filter((a) => !off.includes(a)).filter(mayHear)) { const f = await whatFits(text, app, { script: ctx.script }); if (f) fits.push({ app, ...f }); }
+    if (!fits.length) {
+      // the sentence was for an app that is switched off (it says which, or the app listens for it): said, and nothing is asked of it
+      const called = off.length ? namedIn(text, off) : null;
+      if (called?.sure) return { off: called.app };
+      for (const app of off.filter(mayHear)) if (await whatFits(text, app, { script: ctx.script })) return { off: app };
+      return null;
+    }
     const c = lasting(ctx, ctx.lang), waits = [];
-    const ask = ({ app, words, found }) => runner.say(app.id, words, found, { lang: ctx.lang, hour12: ctx.hour12, ctx: c });
+    const ask = ({ app, words, found }) => runner.say(app.id, words, found, { lang: ctx.lang, hour12: ctx.hour12, ctx: c }).catch(() => null);   // its file is held: it hears nothing
     for (let i = 0; i < fits.length; i += AT_ONCE) waits.push(...await Promise.all(fits.slice(i, i + AT_ONCE).map(async (f) => ({ it: await ask(f), app: f.app.id, about: f.app, again: () => ask(f) }))));
     const mine = waits.filter((w) => w.it), open = mine.filter((w) => !w.it.sealed);
     return mine.length ? { waits: open.length ? open : mine.slice(0, 1) } : null;
   },
-  async run({ waits }, ctx) {
+  async run({ waits, off }, ctx) {
+    if (off) return offSaid(ctx, { en: off.name, zh: off.zh?.name ?? off.name });
     if (waits.length === 1) return visit(waits[0], ctx);
     const note = await ctx.script(SAY[ctx.zh ? 'zh' : 'en'].which);
     const apps = waits.map((w) => ({ id: w.app, name: w.it.app.name, about: w.it.app.about, ticket: hold(w, WAIT_MS) }));
@@ -82,6 +92,8 @@ export default {
     'POST app-said': async (ctx, { body }) => {
       const { ticket, lang } = need(body), h = held.get(ticket), l = langOf(lang), c = lasting(ctx, l);
       if (!h?.again) return { reply: await c.script(SAY[l === 'en' ? 'en' : 'zh'].late) };
+      const app = glassApps(ctx).store.list().find((a) => a.id === h.app), off = app && appOff(ctx, app);      // switched off since it was asked
+      if (off) return { reply: l === 'en' ? OFF.en(off.en) : await c.script(OFF.zh(off.zh)) };
       return h.visit ??= visit(h.shown ?? h, { ...c, lang: l }, Boolean(h.shown));
     },
     /** "Up: undo" under the picture: { ok, view }. Asked twice: done once, and answered the same. */
