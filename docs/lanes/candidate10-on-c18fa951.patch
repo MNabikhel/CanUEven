@@ -1,7 +1,7 @@
 From 3692939ad23d8d8c42dd279a6ede87cc6c7848b2 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 23 Dec 2026 17:58:42 +0000
-Subject: [PATCH 1/2] "Stop my 930 timer" with no such timer is answered here,
+Subject: [PATCH 1/3] "Stop my 930 timer" with no such timer is answered here,
  not sent on to the AI
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
@@ -67,7 +67,7 @@ index 78d47c4d..5d8317f3 100644
 From 857f528113644c03c59d3c946cc07db0fffa7a61 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 23 Dec 2026 18:00:51 +0000
-Subject: [PATCH 2/2] Typed on the computer, "could you add jam as well" goes
+Subject: [PATCH 2/3] Typed on the computer, "could you add jam as well" goes
  to the list that is open again
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
@@ -121,6 +121,138 @@ index 20a7e426..e8031abe 100644
 +    assert.match(JSON.stringify(line.tool), new RegExp(item), text);
 +  }
 +  for (const text of ['add salt', 'add jam too']) assert.equal((await say(text)).tool, undefined, text);
++});
+-- 
+2.43.0
+
+
+From 1f340bff0abad7ad194be59d9e651c029bdb4b4b Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 23 Dec 2026 18:07:02 +0000
+Subject: [PATCH 3/3] "Cancel timer 930" never starts a timer: what begins with
+ cancel or stop stops the one meant, or says there is none
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QPFq2F6pfirJj1nf1xdSdc
+---
+ bridge/features/basics.mjs       | 30 ++++++++++++++++++++++++++++++
+ bridge/features/index.mjs        |  3 ++-
+ bridge/features/talk.mjs         |  5 ++++-
+ bridge/test/list-faults.test.mjs | 13 +++++++++++++
+ 4 files changed, 49 insertions(+), 2 deletions(-)
+
+diff --git a/bridge/features/basics.mjs b/bridge/features/basics.mjs
+index 5d3b1d02..9fbf4a20 100644
+--- a/bridge/features/basics.mjs
++++ b/bridge/features/basics.mjs
+@@ -275,6 +275,35 @@ async function sure(ctx, { ask, choices, right }) {
+   return named !== -1 ? named === right : inside.length !== 1 || inside[0] === right;
+ }
+ const text = (s, most) => [...(typeof s === 'string' ? s : '')].slice(0, most).join('').trim();
++// A sentence that begins with cancel, stop, turn off, 取消 … never starts a timer, whatever stands after it
++const STOPS = /^(?:(?:please|can you|could you|would you|will you|ok|okay)[, ]+)*(?:cancel|stop|delete|remove|turn off|switch off|kill|clear)(?! ?watch)\s+(.+?)(?: please)?$|^(?:请|帮我|麻烦|可以|能不能|能)*(?:取消|关掉|关闭|删掉|删除|停掉|停止)(?:一下)?(.+?)[吧啊]?$|^(?:请|帮我)?把(.+?)(?:给我?)?(?:取消|关掉|删掉|删除|停掉)[了吧]?$/i;
++export const stopped = (text) => { const m = STOPS.exec(String(text ?? '').trim().replace(/[.!?。！？\s]+$/u, '')), rest = m && (m[1] ?? m[2] ?? m[3]); return rest && !/[,;，；]|\b(?:and|then)\b|然后|再|吗|以后|还能|怎么|会不会/i.test(rest) ? rest : null; };
++const NUMBERS = { one: 1, two: 2, three: 3, five: 5, ten: 10, fifteen: 15, twenty: 20, thirty: 30, 一: 1, 两: 2, 三: 3, 五: 5, 十: 10, 十五: 15, 二十: 20, 三十: 30 };
++/** What is left of such a sentence when nothing else knew it: the one meant is stopped, or it is said that there is none. */
++export const stopsOnly = {
++  name: 'stops', quiet: true,
++  match(text, ctx) {
++    const rest = ctx.tools && ctx.about?.kind !== 'list' && ctx.about?.kind !== 'app' && stopped(text);
++    if (!rest || /\b(?:lists?|app|button|all|every|meeting|appointment)\b|清单|应用|按钮|所有|全部|会议/i.test(rest)) return null;
++    if (!/\b(?:timers?|alarms?|reminders?)\b|计时|闹钟|提醒|定时|\b\d+ ?(?:minutes?|mins?|hours?|seconds?)\b|分钟|小时|秒/i.test(rest) && toolRequest(rest)?.kind !== 'timer' && !/^\d{3,4}$/.test(rest)) return null;
++    const name = rest.replace(/\b(?:the|my|a|an|that|this|for|at|number|of|to|timers?|alarms?|reminders?)\b|计时器|计时|闹钟|提醒我?|定时器?|的|个/gi, ' ').replace(/\s+/g, ' ').trim();
++    if (!name) return null;
++    const timers = ctx.about?.timers ?? ctx.timers ?? [], long = /^(\d+|[a-z]+|[一两三五十二]+)[ -]?(minutes?|mins?|hours?|seconds?|secs?|分钟|小时|秒钟?)$/i.exec(name);
++    const length = long ? (Number(long[1]) || NUMBERS[long[1].toLowerCase()] || 0) * (/^(?:h|小)/i.test(long[2]) ? 3600 : /^(?:s|秒)/i.test(long[2]) ? 1 : 60) : 0;
++    const low = name.toLowerCase(), found = timers.filter((t) => (length ? t.seconds === length : t.label && (String(t.label).toLowerCase().includes(low) || low.includes(String(t.label).toLowerCase()))));
++    return { name, length, count: found.length, label: found[0]?.label ?? '', byTime: /^\d{1,2}(?:[:.]?\d{2})?(?: ?[ap]\.?m\.?)?$|[点點]/i.test(name) && timers.some((t) => t.at) };
++  },
++  async run({ name, length, count, label, byTime }, ctx) {
++    const off = toolOff(ctx, { kind: 'timer', do: 'stop' });
++    if (off) return offSaid(ctx, off);
++    const say = async (en, zh) => ({ reply: ctx.zh ? await ctx.script(zh) : en });
++    if (count === 1) { const tool = { kind: 'timer', do: 'stop', ...(length ? { length } : { name: label }) }; return { reply: toolText(tool, ctx.zh), tool }; }
++    if (count) return say(`More than one is called ${name}. Say more of its words.`, '不止一个，什么都没有改。请多说几个字。');
++    if (byTime) return say('Nothing was changed. Say the words of the reminder, not its time.', '什么都没有改。请说提醒的内容，不要说时间。');
++    return say(`No timer or reminder called ${name}.`, '没有这样的提醒或计时器，什么都没有改。');
++  },
++};
++
+ export default {
+   name: 'basics',
+   phone: {
+@@ -290,6 +319,7 @@ export default {
+   },
+   match(text, ctx) {
+     const asked = pictureHeld() ? fromPicture(String(text ?? '')) : toolRequest(text);
++    if (asked?.kind === 'timer' && asked.do === 'start' && stopped(text)) return null;
+     // "cancel my alarm for 930" with no timer of that number: "No timer or reminder called …", not "No timer is running"
+     const number = ctx?.tools && asked?.kind === 'timer' && asked.do === 'stop' && /^\D{0,2}?(\d{3,4})$/u.exec(asked.name ?? '')?.[1];
+     // what reminders.mjs knows by its words is left to it; the rest is answered here and never sent on ("stop my 930 timer")
+diff --git a/bridge/features/index.mjs b/bridge/features/index.mjs
+index 340387ad..bb61fa61 100644
+--- a/bridge/features/index.mjs
++++ b/bridge/features/index.mjs
+@@ -90,7 +90,7 @@ import { onlyAsks, cleaned } from '../assistant/whole.mjs';
+ import { notUsed, inParts } from '../assistant/nothing.mjs';
+ import { words } from '../assistant/say.mjs';
+ import touch from './touch.mjs';
+-import basics from './basics.mjs';
++import basics, { stopsOnly } from './basics.mjs';
+ import drawn from './drawn.mjs';
+ import shape, { aboutShape } from './shape.mjs';
+ import captions from './captions.mjs';
+@@ -166,6 +166,7 @@ export const FEATURES = [
+   keptWords,                               // near the end: with a cloud service, what asks to be kept is not sent
+   lostReminder,                            // after kept, which has "remind me that ..."; before the AI, which would say that it is done
+   calledByName,                            // "forget the bins", when nothing else wants it
++  stopsOnly,                               // "cancel timer 930" that nobody knew: stopped or said here, never started
+   aboutStep,                               // after all of them: whatever else is asked while a step is on the display
+   aboutShape,
+   assistant,                               // what no feature for one order wanted: another way to say it, or the model picks the steps
+diff --git a/bridge/features/talk.mjs b/bridge/features/talk.mjs
+index 155d7a13..fa3f28aa 100644
+--- a/bridge/features/talk.mjs
++++ b/bridge/features/talk.mjs
+@@ -20,6 +20,7 @@
+ //   sure: true         nobody else can mean something with this sentence: it is asked before the other features
+ // An ordinary question must never be taken for a wish (test/talk.test.mjs has hundreds). Whatever deletes, sends
+ // or costs something still asks: a rule may only say the words that make the feature ask.
++import { stopped } from './basics.mjs';
+ import { loosen } from '../talk/words.mjs';
+ import * as redo from '../talk/redo.mjs';
+ import * as timer from '../talk/timer.mjs';
+@@ -74,7 +75,9 @@ async function wanted(text, ctx, sure) {
+   };
+   if (sure && !BUSY.includes(there.about?.kind)) { const hears = (part) => ctx.features.find((f) => f.name === 'hears')?.match(part, { ...ctx, text: part });
+     const two = await orderAndQuestion(text, order, hears); if (two) return { two }; }
+-  const got = meaning(text, there, sure);
++  let got = meaning(text, there, sure);
++  // "cancel timer 930" is never read as a timer to start (features/basics.mjs answers it)
++  if (got && stopped(text) && ((got.tool?.kind === 'timer' && got.tool.do === 'start') || /^set a\b|计时|后提醒我|計時/iu.test(got.say ?? ''))) got = null;
+   // with a picture held, what ends it is the picture's (features/photo.mjs, asked after this one)
+   const photo = got && await ctx.features.find((f) => f.name === 'photo')?.match(text, ctx);
+   if (photo && photo.do !== 'ask') return null;
+diff --git a/bridge/test/list-faults.test.mjs b/bridge/test/list-faults.test.mjs
+index d96e8afb..bcc81b1a 100644
+--- a/bridge/test/list-faults.test.mjs
++++ b/bridge/test/list-faults.test.mjs
+@@ -135,3 +135,16 @@ test('"we are out of milk, set a timer for 5 minutes" still sets the timer', asy
+ test('加一个任务试试 writes no task', async () => {
+   for (const words of ['加一个任务试试', '加一个任务看看', '加个任务试一下']) assert.equal((await say(words))?.tool?.kind, undefined, words);
+ });
++
++test('a sentence that begins with cancel or stop never starts a timer', async () => {
++  const timers = [{ label: 'pasta', seconds: 600 }];
++  for (const way of WAYS) {
++    for (const words of ['cancel timer 930', 'stop the timer for 9', 'turn off timer 10 minutes', 'please delete timer 9:30', 'cancel alarm 930', 'can you stop the 10 minutes', '取消计时器930', '把闹钟9点取消', '可以关掉定时930']) {
++      const got = await say(words, { way, more: { timers: [] } });
++      assert.ok(got?.reply && got.tool?.do !== 'start', `${way}: ${words}: ${JSON.stringify(got)}`);
++    }
++    assert.deepEqual((await say('cancel timer 10 minutes', { way, more: { timers } }))?.tool, { kind: 'timer', do: 'stop', length: 600 });
++    assert.deepEqual((await say('cancel timer pasta', { way, more: { timers } }))?.tool, { kind: 'timer', do: 'stop', name: 'pasta' });
++    assert.equal((await say('cancel timer 930', { way, more: { timers } }))?.reply, 'No timer or reminder called 930.');
++  }
 +});
 -- 
 2.43.0
