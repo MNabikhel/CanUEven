@@ -3,6 +3,7 @@
 import { setupHelp, setupNear, TITLES } from './setup.mjs';
 import { here } from './here.mjs';
 import { walkTo } from './walk-to.mjs';
+import { ours } from './ours.mjs';
 import { MAP, nearest, entryAt } from './map.mjs';
 import { paperWish } from './papers.mjs';
 import { languageOf } from './language.mjs';
@@ -132,6 +133,11 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     return { label: script(language, language === 'en' ? `Help with setting up: ${title}` : `查看帮助：${title}`), do: { action: 'help.show', values: { id } } };
   }
   const placeButton = (e, language) => ({ label: script(language, language === 'en' ? e.does : e.zh[0]), do: { action: 'map.show', values: { id: e.place } } });
+  /** A passage that may not be what was meant: asked, with two more to press. */
+  function unsure(line, id, text, state, language) {
+    const more = found(text, state, 3).map((f) => f.id).concat('first-step', 'what-can-you-do').filter((x) => x !== id && words(x, state, language));
+    return { ...line, text: `${line.text}\n${pick(language, FIXED.didYouMean)}`, choose: [...new Set(more)].slice(0, 2).map((x) => helpButton(x, language)), offer: true };
+  }
   function helpLine(said, id, state, language) {
     const w = words(id, state, language) ?? FALLBACK[id];
     if (!w) return null;
@@ -270,18 +276,19 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     if (to) return keep(newLine({ said: text, text: pick(language, to.place ? FIXED.there : FIXED.cannot), ...(to.place ? { show: { place: to.place } } : {}) }));
 
     // set-up help is written down: it needs no model, and no model words it
-    const topic = setupHelp(text);
-    if (topic) {
+    // with an AI ready, only a sentence about this program: one that just shares a word is the AI's
+    const mine = ours(text), topic = setupHelp(text);
+    if (topic && (mine || state.ai === 'none')) {
       const id = found(text, state, 3).find((f) => f.sure)?.id ?? topic;
       const line = helpLine(text, id, state, language);
-      if (line) return keep(newLine(line));
+      if (line) return keep(newLine(mine ? line : unsure(line, id, text, state, language)));
     }
 
     if (state.ai === 'none') {
       const sure = found(text, state, 3).find((f) => f.sure);
       // a company that was set up and cannot answer now (no credit, a key that stopped working): its reason, not "set one up"
       const why = state.company && state.modelSays ? (language === 'en' ? state.modelSays : `${pick(language, FIXED.noAnswer)}\n${script(language, inChinese(state.modelSays))}`) : '';
-      if (sure) { const line = helpLine(text, sure.id, state, language); if (line) return keep(newLine(line)); }
+      if (sure) { const line = helpLine(text, sure.id, state, language); if (line) return keep(newLine(mine || why ? line : unsure(line, sure.id, text, state, language))); }
       // the controls whose everyday words are nearest, each a button that opens it
       const close = why ? [] : nearest(text);
       if (close.length) {
@@ -311,13 +318,13 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     if (chosen.place && entryAt(chosen.place)) return keep(newLine({ said: text, text: pick(language, FIXED.there), show: { place: chosen.place } }));
     // a model that names nothing does not lose a question the written help answers for sure
     // only a passage the model was shown: another one may say what is not so here
-    const id = (chosen.help && found(text, state, 3).some((f) => f.id === chosen.help) ? chosen.help : '') || (chosen.none || chosen.help ? found(text, state, 3).find((f) => f.sure)?.id : '');
+    const id = !mine ? '' : (chosen.help && found(text, state, 3).some((f) => f.id === chosen.help) ? chosen.help : '') || (chosen.none || chosen.help ? found(text, state, 3).find((f) => f.sure)?.id : '');
     if (id) {
       const line = helpLine(text, id, state, language);
       if (line) return keep(newLine(line));
     }
     // half sure it is about setting up: the model answers, and the help is one press away
-    const near = setupNear(text);
+    const near = setupNear(text) || topic || (mine ? '' : found(text, state, 3).find((f) => f.sure)?.id);
     const also = near && words(near, state, language) ? { choose: [helpButton(near, language)], offer: true } : {};
     if (ABOUT_CANUEVEN.test(text)) return add({ said: text, text: pick(language, FIXED.dontKnow), ...also });
 
