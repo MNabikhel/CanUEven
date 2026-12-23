@@ -425,5 +425,5 @@ test('what takes something away is asked first, and can be taken back', async ()
   assert.equal(done.back, true);
   await s.engine.back({ id: done.id });
   assert.deepEqual(s.did.other, ['away off', 'away back']);
-  for (const [id, a] of Object.entries(ACTIONS)) assert.equal(Boolean(a.ask), ['away.off', 'window.own-off', 'window.shortcut-remove', 'update.forget', 'work.off'].includes(id), id);
+  for (const [id, a] of Object.entries(ACTIONS)) assert.equal(Boolean(a.ask), ['away.off', 'window.own-off', 'window.shortcut-remove', 'update.forget'].includes(id), id);
 });

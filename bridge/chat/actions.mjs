@@ -240,7 +240,6 @@ export const ACTIONS = {
   },
   'work.off': {
     kind: 'chat', place: 'work.iq', about: 'Turn Work IQ off', label: say('Turn off Work IQ', '关闭 Work IQ'),
-    ask: say('Turn Work IQ off? To switch it on again you tick it yourself in Settings.', '要关闭 Work IQ 吗？再打开需要你在设置里亲自勾选。'), takes: (s) => s.workIq,
     async run(hands) {
       await hands.save({ workIq: false });                                  // on again needs its tick: no Take back
       return say('Work IQ is off. You can switch it on again in Settings.', 'Work IQ 已关闭。可以在设置里再打开。');
