@@ -108,3 +108,21 @@ test('the day after Work IQ: every way to start a build asks first, and only the
     }
   } finally { await stopped(child); cloud.close(); fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('after Work IQ, words go to a company only from a page that shows that company; "forget everything" claims nothing untrue', async () => {
+  const sentOut = [];
+  const cloud = http.createServer(async (req, res) => { let body = ''; for await (const c of req) body += c; if (req.method === 'POST') sentOut.push(body); res.setHeader('content-type', 'application/json'); res.end(JSON.stringify(req.method === 'GET' ? { data: [{ id: 'gpt-6.3-astra' }] } : { choices: [{ message: { role: 'assistant', content: 'An answer.' }, finish_reason: 'stop' }] })); });
+  await new Promise((r) => { cloud.listen(0, '127.0.0.1', r); });
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-shown-')), port = await freePort(), key = 'try-key-0123456789abcdefgh';
+  fs.mkdirSync(path.join(dir, '.local')); fs.writeFileSync(path.join(dir, '.local', 'workiq-on-at'), String(Date.now() - 3600_000));
+  const child = spawn(process.execPath, [fileURLToPath(new URL('../server.mjs', import.meta.url))], { env: cleanEnv({ DATA_DIR: dir, SETTINGS_FILE: path.join(dir, 'settings.env'), HOST: '127.0.0.1', PORT: String(port), BRIDGE_TOKEN: key, OPEN_BROWSER: '0', STT_CMD: 'x', PROVIDER: 'openai', OPENAI_API_KEY: 'sk-made-up', OPENAI_BASE_URL: `http://127.0.0.1:${cloud.address().port}/v1` }) });
+  const ask = async (text, shown) => { const r = await fetch(`http://127.0.0.1:${port}/k/${key}/ask-text`, { method: 'POST', headers: { 'content-type': 'application/json', ...(shown ? { 'x-canueven-shown': shown } : {}) }, body: JSON.stringify({ text }) }); return { status: r.status, text: await r.text() }; };
+  try {
+    for (let i = 0; i < 300 && !(await fetch(`http://127.0.0.1:${port}/k/${key}/health`).catch(() => null))?.ok; i++) await new Promise((r) => { setTimeout(r, 100); });
+    assert.doesNotMatch((await ask('forget everything', 'OpenAI')).text, /already sent/, 'nothing has been sent');
+    for (const shown of ['', 'here', 'Claude']) { const no = await ask('why is the Heron sky blue', shown); assert.equal(no.status, 409, shown); assert.match(no.text, /Your AI is OpenAI now/); }
+    assert.equal(sentOut.length, 0, 'nothing went');
+    assert.match((await ask('why is the sky blue', 'OpenAI')).text, /An answer/);
+    assert.match((await ask('forget everything', 'OpenAI')).text, /already sent to OpenAI/);
+  } finally { await stopped(child); cloud.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+});

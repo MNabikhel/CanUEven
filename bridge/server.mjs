@@ -1870,6 +1870,15 @@ function undoPage(id) {
 
 /** What only this PC may see and do: the app's screen, the QR code, the settings, the simulator. */
 async function pcOnly(req, res, route, query, version) {
+  if (req.method === 'POST' && (route === 'ask-audio' || route === 'ask-text' || route === 'ask-again' || route.startsWith('chat/'))) {
+    // In the day after Work IQ, words go to a company only from a page that shows that company as the one answering:
+    // a page that still says "this computer" holds words that were meant for it.
+    if (cfg.provider.cloud && !cfg.workIq && Date.now() - workIqLeftAt < DAY_MS && req.headers['x-canueven-shown'] !== cfg.provider.name) {
+      const who = decliner(cfg.provider);
+      req.resume();
+      return json(res, 409, { error: `Your AI is ${who} now. Ask again to send this there. 现在回答的是 ${who}。请再问一次，才会发过去。` });
+    }
+  }
   if (route === 'chat' || route.startsWith('chat/')) return helper.serve(req, res, route);   // chat:
   if (req.method === 'GET') {
     if (route === 'panel') return page(req, res, 'panel.html', PANEL_RULES);

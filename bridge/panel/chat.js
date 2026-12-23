@@ -139,7 +139,7 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
 
   // ---- the computer ----
   async function ask(route, body, signal) {
-    const res = await fetch(route, body === undefined ? { signal } : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal });
+    const res = await fetch(route, body === undefined ? { signal } : { method: 'POST', headers: { 'Content-Type': 'application/json', ...(document.documentElement?.dataset?.shownAi ? { 'X-CanUEven-Shown': document.documentElement.dataset.shownAi } : {}) }, body: JSON.stringify(body), signal });
     if (res.ok) return res;
     const why = await res.json().catch(() => ({}));
     throw Object.assign(new Error(why.error || t('failed')), { status: res.status, said: Boolean(why.error) });

@@ -60,6 +60,7 @@ function readFirst({ to, words, until }) {
 const wishFields = () => [...document.querySelectorAll('#home-want, #q, #app-change, #app-want, input[id^="own-"], .chat-field input')];
 function emptyFields(say) {
   if (say) ownApps?.empty();                               // and words kept for a field that is not on the screen
+  if (say) lens('');                                       // and the last answer on Try it goes from the screen
   for (const field of wishFields()) {
     const words = field.value;
     if (!words) continue;
@@ -430,6 +431,7 @@ async function refreshHealth() {
         health = await call('health', { signal: patience });
       } else health = soon?.llm ? soon : await call('health', { signal: patience });
     } else health = await call('health', { signal: patience });
+    if (health.llm && globalThis.document?.documentElement?.dataset) document.documentElement.dataset.shownAi = health.llm.cloud ? health.llm.provider : 'here';
     if (health.workIqAt && !health.workIq?.on && health.workIqAt > cleanSince) emptyFields(true);
   } catch {
     // busy, not frozen (a long load of the speech model): what needs no waiting is still answered, and the screen stays
@@ -648,6 +650,9 @@ async function ask(text, onEvent) {
   try {
     // as the phone does: what is on the display, and whether the time is written with twelve hours here
     const asking = look ? { 'X-Tools': btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(look.asking)))) } : {};
+    // which AI this page says is answering: compared before words go to a company (server.mjs)
+    const shown = globalThis.document?.documentElement.dataset.shownAi;
+    if (shown) asking['X-CanUEven-Shown'] = shown;
     r = await fetch('ask-text?stream=live', { method: 'POST', headers: { 'Content-Type': 'application/json', ...asking }, body: JSON.stringify({ text }) });
   } catch { throw new Error(STOPPED); }
   if (!(r.headers.get('content-type') || '').includes('ndjson')) {

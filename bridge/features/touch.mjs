@@ -1,6 +1,7 @@
 // The first hour and every day: "help" and "what can you do", "what do you hold?" and "forget
 // everything", answered at once from facts, without the model. So they work while the model is
 // not ready too. How far the phone got is kept here as well, for the steps on Home.
+import { sent } from '../providers.mjs';
 import { hostOnInternet, lanInterfaces, hasSpeech } from '../lib.mjs';
 import { isHere } from './said.mjs';
 import { heardWords } from './interpreter.mjs';
@@ -248,7 +249,7 @@ export default {
     if (stays.what) lines.push(zh ? `还留在电脑上：${stays.what}。在电脑上删除：${stays.at}。` : `Still on the computer: ${stays.what}. Delete ${/^1 [a-z]+$/.test(stays.what) ? 'it' : 'them'} there: ${stays.at}.`);
     if (stays.rest.length) lines.push(zh ? '还留在电脑上：' : 'Still on the computer:', ...stays.rest);
     if (ctx.cfg.logText && n) lines.push(zh ? 'LOG_TEXT 已打开：电脑上 CanUEven 的窗口里还看得到之前的问题。' : "LOG_TEXT is on, so CanUEven's window on the computer still shows earlier questions.");
-    if (far) lines.push(zh ? `已经发给 ${far} 的内容无法从这里删除。` : `What was already sent to ${far} can't be deleted from here.`);
+    if (far && n && (sent.toCompany || !ctx.cfg.provider.cloud)) lines.push(zh ? `已经发给 ${far} 的内容无法从这里删除。` : `What was already sent to ${far} can't be deleted from here.`);
     if (!ctx.cfg.provider.cloud) lines.push(zh ? 'LM Studio 可能有自己的日志。' : 'LM Studio may keep logs of its own.');
     return done(lines.join('\n'), { do: 'forget', lines, wiped: ctx.wiped?.() });
   },
