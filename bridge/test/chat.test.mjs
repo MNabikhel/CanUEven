@@ -491,7 +491,7 @@ test('the made-up calendar is 示例 to a Chinese screen', async () => {
 
 test('a plea for help with setting up is answered from the written help, and an order is left alone', () => {
   for (const [said, id] of [['How do I set up LM Studio?', 'lm-setup'], ['Which model should I choose?', 'which-model'], ['What can the assistant do?', 'what-can-you-do'],
-    ['api kye where', 'api-key'], ['手机连不上啊', 'wrong-wifi'], ['我电脑16G内存能跑多大的模型', 'model-size']]) assert.equal(setupHelp(said), id, said);
+    ['api kye where', 'api-key'], ['手机连不上啊', 'wrong-wifi'], ['我电脑16G内存能跑多大的模型', 'model-size'], ['can claude see what is in my apps?', 'apps-cloud']]) assert.equal(setupHelp(said), id, said);
   for (const said of ['add lm studio to my list', 'remind me to update the report', '提醒我更新报告', 'what is the capital of France', 'tell me a joke']) assert.equal(setupHelp(said), '', said);
 });
 

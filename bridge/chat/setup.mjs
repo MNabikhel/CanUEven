@@ -14,6 +14,7 @@ const OTHER = /\b(?:cars?|tesla|iphone update|ios|windows update|router password
 
 /** [topic words, [[words, passage], ...], the passage when none of those fits]. The first topic that fits wins. */
 const TOPICS = [
+  [/(?:claude|chat ?gpt|cloud|云端).*(?:\bapps?\b|应用)|(?:\bapps?\b|应用).*(?:claude|chat ?gpt|cloud|云端)/u, [], 'apps-cloud'],
   [/api ?k(?:ey|ye)|\bkeys?\b|密钥|秘钥|\bkey\b|key(?=[^a-z]|$)|sk开头/u, [
     [/safe|安全|in here|填在这|发给你/u, 'key-safe'], [/invalid|wrong|refused|error|not work|无效|错|不对|不能用(?!吗)/u, 'key-refused'],
     [/remove|delete|go back|switch back|删|去掉|换回/u, 'remove-key'], [/plus|subscription|log ?in|订阅|会员|国内/u, 'use-cloud'], [/填|paste|put|enter|放在哪|sk开头/u, 'api-key'],

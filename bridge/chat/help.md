@@ -667,3 +667,10 @@ ask: can you see my screen; do you see what is on my computer; can you watch my 
 问: 你能看到我的屏幕吗; 你能看见我的电脑吗
 en: No. I see only what you type here, and what CanUEven itself is set to. I cannot see your screen, your mouse or other programs.
 zh: 看不到。我只看得到你在这里打的字，以及 CanUEven 自己的设置。看不到你的屏幕、鼠标和其他程序。
+
+## apps-cloud
+ask: can claude see what is in my apps; can chatgpt read my apps; does the cloud see my app data
+问: claude 能看到我应用里的内容吗; chatgpt 会读我的应用吗; 应用里的东西会发到云端吗
+en: No setting lets Claude or ChatGPT read what your apps hold. An app that asks the AI itself sends that question to whichever AI you chose.
+zh: 没有任何设置能让 Claude 或 ChatGPT 读取应用里保存的内容。应用自己问 AI 时，问的话会发给你选的那个 AI。
+place: apps.list
