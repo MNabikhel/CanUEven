@@ -60,3 +60,17 @@ Not repaired, said by lane-promises: a program that only wraps Work IQ under an 
 The README's Windows and Mac dialog words, on a real Mac or PC. `docs/guide.md`'s settings table against the
 screens in a browser: it was written from the code of the page. The pictures are the new look's own.
 Nobody has tried real glasses, a real Microsoft sign-in or a real cloud key.
+
+## The front page (December 23, about 01:00 UTC)
+
+- README.md is new, and README.zh-CN.md beside it. Four designs (readme/design-a.md to d.md), three judges
+  (a glasses wearer, a strict designer, a buyer checking claims). A won, with D's privacy lines and the
+  judges' corrections. Pictures: readme/four-designs.jpg, readme/winner-light.jpg, readme/winner-dark.jpg.
+- The pictures in docs/readme/ come from the real app in Even's simulator, with a stand-in model, a stand-in
+  speech-to-text and the sample calendar. No real model answered and nobody has tried real glasses.
+- The old walkthrough video link is gone (it showed an earlier version). `<!-- moving picture -->` marks the
+  place for the new one.
+- Looked at as GitHub's own HTML renders it, in GitHub's styles, 390 and 1280 wide, light and dark. Not seen
+  on github.com itself. On a phone the text inside the first picture is small.
+- The download link gives the default branch, so it matches this page only once this version is released.
+- Waits: lane-chinese's reading of README.zh-CN.md; pictures again when assistant, apps and memory are joined.
