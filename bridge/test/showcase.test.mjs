@@ -186,6 +186,13 @@ test('Look Up finds the sky where it is', () => {
     assert.ok(Math.abs(s.high - high) < 0.3 && Math.abs(((s.wind - wind + 540) % 360) - 180) * Math.cos((high * Math.PI) / 180) < 0.3, `${id} over ${city}: ${s.high} ${s.wind}, not ${high} ${wind}`);
   }
 });
+test('Look Up: a sentence with no app open draws once, a named planet too', async () => {
+  for (const [lang, said] of [['en', 'What can I see in the sky tonight'], ['en', 'Where is Mars in the sky'], ['zh', '金星现在在哪里']]) {
+    const a = open('look-up', { lang, at: new Date(Date.UTC(2026, 11, 22, 22, 0)), kept: { city: 'London' } });
+    assert.ok(await a.said(said, {}), said);
+    assert.equal(a.drawn.length, 1, said);
+  }
+});
 test('Look Up knows the city in what was said', () => {
   const { inside } = open('look-up', { inside: ['cityIn'] });
   for (const [said, city] of [['London.', 'London'], ["I'm near New York City", 'New York'], ['São Paulo', 'Sao Paulo'], ['St. Louis', 'Saint Louis'], ['我在北京', 'Beijing'], ['東京', 'Tokyo'], ['紐約', 'New York'], ['Zürich', 'Zurich'], ['München', 'Munich'], ['Edin Borov.', 'Edinburgh'], ['NYC', 'New York'], ['Malmö', 'Malmo'], ['雪梨', 'Sydney'], ['紐奧良', 'New Orleans'], ['聖地牙哥', 'San Diego'], ['Little Snoring', null], ['What time is it', null], ['Yorkshire', null]]) assert.equal(inside.cityIn(said)?.en ?? null, city, said);
