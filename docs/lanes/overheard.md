@@ -12,6 +12,9 @@ take the sentence out of your papers out of the app" brings it back, and the dev
 merging by hand where they touch the same screens. It included: `papers/overheard.mjs` (rules), `papers/confirm.mjs` (the
 model check), a priority in `server.mjs` that stops such a check the moment the wearer asks anything, and the screens.
 
+An attempt at 1 in 20 (show a sentence only when two independent checks agree and it holds the question's rare words) was
+begun on 2026-12-23 and stopped for other work before it had a result. Nothing is known about whether it can work.
+
 ## What a person gets
 
 In Listen along, one tap writes out the last things said, and the question that was asked follows by itself, in their words,
