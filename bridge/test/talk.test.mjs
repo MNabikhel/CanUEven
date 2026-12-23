@@ -697,7 +697,7 @@ test('a reminder that is due over plain Wi-Fi is not deleted by the tap on a scr
   const reminders = (await import('../features/reminders.mjs')).default, folder = fs.mkdtempSync(path.join(os.tmpdir(), 'due-'));
   (await import('../features/kept.mjs')).default.pc['POST kept-switch']({ folder }, { body: { on: true, encryptedOnly: true } });
   fs.writeFileSync(path.join(folder, 'reminders.json'), JSON.stringify({ items: [{ id: 'a', at: Date.now() - 1000, label: 'call Bo', lang: 'en' }], encryptedOnly: true }));
-  const items = () => JSON.parse(fs.readFileSync(path.join(folder, 'reminders.json'), 'utf8')).items.length;
+  const items = () => (fs.existsSync(path.join(folder, 'reminders.json')) ? JSON.parse(fs.readFileSync(path.join(folder, 'reminders.json'), 'utf8')).items.length : 0);
   reminders.phone['POST reminders-seen']({ folder, encrypted: false }, { body: { ids: ['a'] } });
   const got = reminders.phone['GET reminders-due']({ folder, encrypted: false }).due;
   assert.deepEqual([items(), got[0]?.hidden, got[0]?.label], [1, true, ''], JSON.stringify(got));
