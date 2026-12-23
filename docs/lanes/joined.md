@@ -5,13 +5,13 @@ the start of the joining; this page is newer).
 
 **In, at 32ee288 and since:** the development branch up to d83234f; lane-wishes (the earlier head),
 repair-keeping, repair-answers, hears, connect-more, shapes, promises (with its later
-heads), chat, calendar, hunt (up to 64a22ae), firstday, assistant (303968c), talk
+heads), chat, calendar, hunt (up to 64a22ae), firstday, assistant (00d1afc), talk
 (ccbee91), firstday again (555618f), and lane-joined-apps as of 7f892e9 (the eight new apps among it).
 
 **Not in:** lane-understands and lane-memory (both wait for the main chat's word), and
 what lane-joined-apps has taken since 7f892e9.
 
-**Checked:** npm test on Linux, 3252 pass, 0 fail, 5 skipped, 0 todo; test/real-day.mjs
+**Checked:** npm test on Linux, 3264 pass, 0 fail, 5 skipped, 0 todo; test/real-day.mjs
 all worked. `git grep -l cloudApps -- bridge` names the two checks only: no setting lets a
 cloud service read what apps hold.
 
