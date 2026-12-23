@@ -367,7 +367,9 @@ test('after a tap in an open app, every way of saying undo says a tap cannot be 
 });
 test('with a step on the display, every way of saying undo names the gesture that goes back', async () => {
   for (const said of BACK) {
-    const ctx = { tools: true, page: 'on-a-step', about: { kind: 'steps' }, has: ['steps'], lastDeed: null }, asked = takeback.match(said, ctx);
+    const ctx = { tools: true, page: 'on-a-step', about: { kind: 'steps' }, has: ['steps'], lastDeed: null };
+    noteOrder({ feature: 'steps', tools: [{ kind: 'steps' }] }, ctx);
+    const asked = takeback.match(said, ctx);
     assert.equal(asked?.cannot, 'step', said);
     assert.match((await takeback.run(asked, ctx)).reply, /swipe up/);
   }
