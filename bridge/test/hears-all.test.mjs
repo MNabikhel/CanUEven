@@ -215,6 +215,7 @@ When was the last time I saw Anna?
   'home-by': `When can I go home
 When am I done?
 Am I done today?
+When can I leave?
 I need 45 minutes for the budget
 I need twenty minutes for email
 I leave at 6 today
@@ -231,6 +232,7 @@ Tomorrow I need 30 minutes for taxes
 预算要花45分钟
 我需要20分钟回邮件
 我什么时候能走
+今天干完了吗
 我今天6点下班
 临时有事30分钟
 临时有事一个小时

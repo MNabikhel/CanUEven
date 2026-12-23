@@ -176,3 +176,14 @@ test('by hand: "done?" left alone counts five minutes on, by the minute; Delete 
   await b.up(); await settle(b);
   assert.deepEqual([names(b), finish(b)], [['Slides', 'Email'], '15:50']);
 });
+
+test('a length before its name, reports that something is done, and questions', async () => {
+  for (const said of ['half an hour email, an hour of slides', '30 minutes email, 60 minutes slides', 'half an hour email and an hour slides', 'email half an hour, slides an hour']) {
+    const got = added(await spoke(said)).join(' ').toLowerCase();
+    assert.ok(/email\/30/.test(got) && /slides\/60/.test(got), `${said}: ${got}`);
+  }
+  for (const [said, lang] of [['I finished the report', 'en'], ['book flights is done', 'en'], ['done with book flights', 'en'], ['can I leave by five', 'en'], ['周报写完了', 'zh'], ['报销弄好了', 'zh'], ['下班了', 'zh']]) {
+    const a = await spoke(said, lang);
+    assert.deepEqual([added(a), a.kept.day.leave], [[], 1080], said);
+  }
+});

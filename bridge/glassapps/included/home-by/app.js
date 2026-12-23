@@ -70,7 +70,7 @@ function plan(now, leave, meetings, tasks, until = new Date(now).setHours(24, 0,
 
 // ---- what was said, taken apart: one sentence can hold the whole day
 const CAME = /\b(?:came up|comes up|urgent)\b|临时|臨時|突然|急事/i, GOES = /\b(?:leav(?:e|ing)|go(?:ing)? home|head(?:ing)? (?:home|out)|off at|be home|home by|(?:done|finished) (?:at|by)|(?:work(?:ing)?|here|stay(?:ing)?|office) (?:until|till)|^(?:until|till))\b|(?:下班|回家)(?![前后後之])|走人|离开|離開|(?:\d:\d\d|[点點](?:半|钟|鐘|[\d一二三四五六七八九十]+分?)?)\s*(?:之?前)?(?:就|我)?(?:要|得)?走(?![查廊访訪])/i;
-const NOT_TASK = /\bnever ?mind\b|\bdelete (?:it|that|everything|all|the last)\b|\bforget (?:it|that)\b|\bwhat time\b|\bwhen can i\b|算了|撤销|撤銷|几点能|幾點能|现在几点|現在幾點|改成|做完了|\btake (?:it|that) back\b|\bundo\b|\bnot today\b|\bi(?:'m| am) done\b|^(?:move|postpone|push|reschedule)\b|撤回|不做了|挪到|改到|推到|推迟|推遲/i;
+const NOT_TASK = /\bnever ?mind\b|\bdelete (?:it|that|everything|all|the last)\b|\bforget (?:it|that)\b|\bwhat time\b|\bwhen can i\b|算了|撤销|撤銷|几点能|幾點能|现在几点|現在幾點|改成|做完了|\btake (?:it|that) back\b|\bundo\b|\bnot today\b|\bi(?:'m| am) done\b|^(?:move|postpone|push|reschedule)\b|撤回|不做了|挪到|改到|推到|推迟|推遲|\b(?:is|are|it's|that's) (?:all )?done\b|^(?:i(?:'ve| have)? )?(?:just )?(?:done with|finished)\b|\bi(?:'m| am) leaving now\b|\btake the (?:afternoon|day|morning|evening) off\b|^(?:can|could|may|am|is|should|will|do|does) (?:i|we)\b|写完了|寫完了|弄好了|做好了|下班了|完成了$/i;
 const UNDOES = /^\W*(?:no\b|nothing\b|cancel\b|stop\b|remove\b|delete\b)|删掉|刪掉|删除|刪除|取消|不要那|没事|沒事/i;
 // Chinese is often said with no comma: a cut goes before the time of leaving, and after a length that has its name.
 const ZN = '(?:\\d+(?:\\.\\d+)?|[零一二两兩三四五六七八九十百]+)';
@@ -94,6 +94,8 @@ function zhCut(said) {
 const NUM = '(?:\\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty|sixty|ninety)';
 const FIVES = '(?:\\d*[05]|ten|fifteen|twenty(?:[ -]five)?|thirty(?:[ -]five)?|forty(?:[ -]five)?|fifty(?:[ -]five)?|sixty|ninety)';
 const LONG = '(?:minutes?|mins?|hours?(?: and a half)?|half an hour|half hour)';
+/** Whether these words, without their lengths, still name something. */
+const named = (s) => Boolean(tidyName(s.replace(new RegExp(`\\b(?:${NUM}(?:[ -]${NUM})?\\s*${LONG}?|an? hour|${LONG}|and|then|also|half|an?)\\b`, 'gi'), ' ')));
 const UNITS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
 const HALVES = new RegExp(`\\b(\\d{1,2}|${UNITS.join('|')}) and a half hours?\\b|\\b(\\d{1,2}|${UNITS.join('|')}) hours? and a half\\b`, 'gi');
 function enCut(said) {
@@ -102,7 +104,7 @@ function enCut(said) {
     .replace(/,?\s*\b(?:that|it|which)(?: will|'ll)? (?=takes?\b)/gi, ' ')
     .replace(/\b(?:(?:i|we)(?:'ve| have)? (?:need|have|want|got|should)(?: to)?|(?:i )?gotta|got to|i'd like to|i should|i'll|i will)\s+/gi, '')
     .replace(/\banother (half )?(an )?hour\b/gi, (_, half) => (half ? 'half an hour' : 'an hour'))
-    .replace(new RegExp(`\\b${LONG}\\b(?![,.;]|\\s*(?:(?:and )?(?:a half|${NUM}(?:[ -]${NUM})? ?(?:minutes?|mins?)\\b)|and \\d+\\s*$|(?:for|on|of|to)\\b))`, 'gi'), '$&, ')
+    .replace(new RegExp(`(?<=^(.*?))\\b${LONG}\\b(?![,.;]|\\s*(?:(?:and )?(?:a half|${NUM}(?:[ -]${NUM})? ?(?:minutes?|mins?)\\b)|and \\d+\\s*$|(?:for|on|of|to)\\b))`, 'gi'), (long, before) => (named(before.split(/[,.;]|\bthen\b|\band\b/i).at(-1)) ? `${long}, ` : long))
     .replace(new RegExp(`(?<!hours?)\\s+and\\s+(?=(?:${NUM}(?:[ -]${NUM})?|an?|half an) (?:hours?|minutes?|mins?|half)\\b)`, 'gi'), ', ')
     .replace(new RegExp(`(\\b${FIVES})\\s+(?!(?:five|minutes?|mins?|hours?|and|am|pm)\\b)(?=[a-z]+(?: (?!minutes?\\b)[a-z]+){0,2} ${FIVES}\\s*(?:$|[,.]))`, 'gi'), '$1, ')
     .replace(/(?<!\b(?:i|i'm|we|we're|and))\s+(?=(?:and )?(?:(?:i|i'm|we|we're) )?(?:(?:leav(?:e|ing)|go(?:ing)? home|head(?:ing)? home|be home) (?:at|by|around)|(?:work(?:ing)?|here|stay(?:ing)?) (?:until|till)|done (?:at|by))\b)/gi, ', ')
@@ -138,7 +140,8 @@ function whenOf(s) {
 }
 /** [{ leave: minute of the day } | { name, min, guess, came, day? } | { other: true } | { later: true }] */
 function takeApart(g, said) {
-  const out = [], clauses = pieces(said);
+  // a question as a whole: cut into pieces it would read as things to do
+  const asked = /^\s*(?:can|could|may|am|is|should|will) (?:i|we)\b[^,.]*$/i.test(said), out = [], clauses = asked ? [] : pieces(said);
   let sticky = 'today';
   for (const [i, whole] of clauses.entries()) {
     const d = whenOf(whole), s = d.rest, when = d.when ?? sticky;
@@ -152,6 +155,7 @@ function takeApart(g, said) {
     }
     if (when === 'other') { out.push({ other: true }); continue; }
     const p = g.parts(s), number = p.minutes ?? (!p.times.length && p.units.every((u) => !u || u === 'minutes' || u === 'min') ? p.numbers[0] : undefined);
+    if (NOT_TASK.test(s)) continue;                       // "can I leave by five" is a question, not a new leaving time
     if (GOES.test(s)) {
       let m = null;
       if (p.times.length) m = p.times[0].getHours() * 60 + p.times[0].getMinutes(); else if (p.minutes === null && p.numbers.length && p.numbers[0] <= 23) m = (p.numbers[0] < 10 ? p.numbers[0] + 12 : p.numbers[0]) * 60;
@@ -161,7 +165,7 @@ function takeApart(g, said) {
       if (m !== null) { out.push(when === 'tomorrow' ? { later: true } : { leave: m }); continue; }
     }
     // a question, a second thought or a correction is not a thing to do
-    if (NOT_TASK.test(s) || (!(number > 0) && UNDOES.test(s))) continue;
+    if (!(number > 0) && UNDOES.test(s)) continue;
     const came = CAME.test(s), name = came ? '' : tidyName(p.words);
     if (!came && !name) {
       // "something came up, 30 minutes": a length on its own belongs to what was just said without one
@@ -393,7 +397,7 @@ function draw(g, moving = null) {
   if (due && prompted !== `${due.id}@${run.since}`) { prompted = `${due.id}@${run.since}`; chosen = due.id; }   // brought up once
   if (looking) chosen = looking.id;
   if (due && chosen === due.id) shownAsk = due.id;
-  const shown = moving ? moving.from + Math.round((d.finish - moving.from) / 2 / MIN) * MIN : d.finish;
+  const shown = moving ? moving.from : d.finish;                              // never a time that is not true
   shownFinish = d.finish;
   const [line, rest = ''] = looking ? [meetingLine(looking)] : shownAsk ? [say(w.isDone, { name: short(due.name || w.task, 26) })] : lower(d, chosen), kind = d.pieces.find((p) => p.id === chosen)?.kind;
   const keys = looking ? w.keysBack : shownAsk ? w.keysUp : back ? (d.sample ? w.keysUndo : w.keysTake) : d.sample ? (!left && d.tasks.some((t) => t.id === chosen) ? w.keysTalk : w.keysOwn) : chosen === '+' ? w.keysAdd : kind === 'meeting' ? w.keysMeet : w.keys;
@@ -405,7 +409,7 @@ function draw(g, moving = null) {
 /** After a change the piece slides in and the time rolls to its new value: one picture on the way, then the new one. */
 function change(g, what, roll = 600) {
   now = g.now().getTime();
-  const before = shownFinish, had = new Set(day().pieces.map((p) => p.id));
+  const was = day(), before = was.sample ? 0 : shownFinish, had = new Set(was.pieces.map((p) => p.id));
   what();
   const d = day(), slide = d.pieces.find((p) => !had.has(p.id))?.id ?? null;
   if (before && !open && !note && !d.empty && (d.finish !== before || slide)) { draw(g, { from: before, slide }); rolling = true; setTimeout(() => { rolling = false; draw(g); }, roll); } else draw(g);

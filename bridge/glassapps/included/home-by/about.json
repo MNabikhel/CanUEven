@@ -12,7 +12,8 @@
   ],
   "hears": {
     "en": [
-      { "say": "(when can I go home|when am I done|am I done today)", "ask": true },
+      { "say": "(when can I go home|when can I leave|can I go home yet)", "ask": true },
+      { "say": "(when am I done|am I done today|when do I finish|when will I be done)", "ask": true },
       "I need {number} minutes for {text}",
       "I leave at {text} today",
       "something came up for {number} minutes",
@@ -21,7 +22,7 @@
       "tomorrow I need {number} minutes for {text}"
     ],
     "zh": [
-      { "say": "[我][今天](几点|什么时候)(能|可以)(下班|回家|走)", "ask": true },
+      { "say": "[我][今天](几点能下班|几点可以下班|什么时候能下班|几点能走|什么时候能走|几点能回家|几点下班|现在能走了吗|还有多久下班|今天干完了吗)", "ask": true },
       "临时有事[要]{number}分钟",
       "{text}要花{number}分钟",
       "我需要{number}分钟(做|写|回|弄){text}",
