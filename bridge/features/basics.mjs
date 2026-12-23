@@ -32,6 +32,19 @@ export function saidItems(text) {
   const parts = String(text ?? '').split(zh ? /[，,、；;]|(?:还有|還有|以及|和)/u : /[,;]|\band then\b|\band\b|\bplus\b/i);
   return [...new Set(parts.flatMap((p) => apart(p)).map((p) => short(p.replace(/^\s*(?:some|an?|the)\s+/i, ''))).filter((p) => p && !/^(?:um+|uh+|erm?|嗯+|呃+)$/i.test(p)))].slice(0, MOST_ITEMS);
 }
+/** What goes on with a list order: "and bread", "Butter. And some eggs too." Only things that are surely things
+ *  (known by name, or said with "a" or "some"); null when anything else is in it. */
+export function moreThings(text) {
+  const all = [];
+  for (const sentence of String(text ?? '').split(/[.!;,]|\b(?:and then|and|plus)\b/i)) {
+    const p = sentence.trim().replace(/^(?:(?:also|then|oh)\b[\s,]*)*(?:(?:add|put)\s+)?/i, '').replace(/\s+(?:too|as well|please)$/i, '');
+    if (!p || /^(?:also|too|please)$/i.test(p)) continue;
+    const items = saidItems(p);
+    if (!items.length || /\b(?:to|on|my|list|timers?|it|them|that|this)\b/i.test(p) || !(/^(?:a|an|some)\s+[\w'-]+(?: [\w'-]+)?$/i.test(p) || items.every((i) => thing(i) >= 0))) return null;
+    all.push(...items);
+  }
+  return all.length ? all : null;
+}
 const OCCASION = /\b(?:weekends?|(?:one|two|three|four|five|six|seven|\d+|a few|couple of|long|half) (?:nights?|days?|weeks?|months?|kids|children|people|adults)|trips?|travel(?:l?ing)?|holidays?|vacation|getaway|flight|journey|tour|camping|hiking|skiing|fishing|festival|wedding|party|picnic|barbecue|bbq|conference|move|moving|(?:in|at|to|for|before|by|near) (?!case\b|go\b)[\p{L}])|周末|旅行|旅游|出差|度假|露营|搬家|婚礼|[一二两三四五六七八九十\d][天晚周]|去/iu;
 /** "Packing list, weekend in Whitby, two kids": what the list is for, and nothing to put on it. A list of things to do names them. */
 export const isOccasion = (list, rest) => (/do|待办|待辦/iu.test(list) ? /^(?:for|before)\b/i.test(rest) : OCCASION.test(rest)) && !saidItems(rest).some((i) => thing(i) >= 0);
@@ -65,6 +78,10 @@ function enRequest(whole) {
   const add = s.match(/^(?:add|put)\s+(.+?)\s+(?:to|on)\s+(?:the |my )?((?:check|to-?do |shopping |packing |grocery )?\s?list)$/i);
   // "bread on my to-do list and milk on my shopping list" is two orders, never one line
   if (add) return /\b(?:on|onto|into|to) (?:my|the) (?:[\w-]+ )?list\b/i.test(add[1]) ? null : withItems({ kind: 'list', do: 'add', title: '', ...named_(add[2]), items: saidItems(add[1]) });
+  // several sentences in one breath, "add eggs to my list. Bread. And butter.": every thing goes on
+  const on = (/^i (?:need|want) /i.test(whole) ? whole : s).match(/^(?:add|put|i need|i want)\s+(.+?)\s+(?:to|on)\s+(?:the |my )?((?:check|to-?do |shopping |packing |grocery )?\s?list)(?:\s*[.!;,]\s*|\s+(?=(?:and|plus)\b))(.+)$/i);
+  const after = on && !/\blist\b/i.test(on[1]) && moreThings(on[3]);
+  if (after) return withItems({ kind: 'list', do: 'add', title: '', ...named_(on[2]), items: [...new Set([...saidItems(on[1]), ...after])].slice(0, MOST_ITEMS) });
   // "add to my list, umbrellas, and, and the tickets": the list first. And "add umbrellas to my list, and the tickets":
   // what is named after the list, with "a" or "the" before it, is a line too, unless it is an order of its own
   const first = s.match(/^(?:add|put) (?:to|on) (?:the |my )?((?:check|to-?do |shopping |packing |grocery )?\s?list)\s*[,:]\s*(.+)$/i);

@@ -118,6 +118,7 @@ import size from './size.mjs';
 import desk from './desk.mjs';
 import talk, { surely } from './talk.mjs';
 import takeback from './takeback.mjs';
+import bare from '../assistant/bare.mjs';
 import { stopwatch, counter } from './counting.mjs';
 
 export const FEATURES = [
@@ -125,6 +126,7 @@ export const FEATURES = [
   wholly,                                  // a sentence with several orders and a take-back in it: before anything sees a half of it
   takeback,                                // "never mind" right after an order: that order, and no older one
   partOff,                                 // one part is switched off: the rest is done, and that part named
+  bare,                                    // "add three hundred": nothing for a shopping list
   surely,                                  // before all: two wishes in one sentence, and what nobody else can mean
   builder,                                 // first: it may be waiting for the answer to its question
   several,                                 // "... and ...": only when each part is surely an order (assistant/)
