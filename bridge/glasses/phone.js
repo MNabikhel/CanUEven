@@ -51,13 +51,19 @@ export const ZH = {
   'Work IQ is on, and this connection is not encrypted. In CanUEven on the computer, open Home and scan the code again.': 'Work IQ 开着，但这个连接没有加密。请在电脑上的 CanUEven 里打开“主页”，再扫一次二维码。',
   'No AI is chosen yet. Open Home and choose where the answers come from.': '还没有选择 AI。请打开“主页”，选择由谁来回答。',
   'That is too much for the model to read at once. Ask something shorter, or give the model a longer context length in LM Studio.': '内容太长，模型一次读不完。请问得短一点，或者在 LM Studio 里调大模型的上下文长度。',
+  'The model server sent something that is not an answer. Try again. If it goes on, restart the model server.': '模型服务器发来的不是回答。请再试一次。如果一直这样，请重新启动模型服务器。',
+  'The model server stopped in the middle of its reply.': '模型服务器回答到一半就停了。',
+  'LM Studio put the model away before the answer was finished. Try again: CanUEven loads it again.': '回答还没写完，LM Studio 就把模型卸下了。请再试一次：CanUEven 会重新载入。',
+  'The model in LM Studio stopped working. Try again. If it happens again, choose a smaller model in Settings.': 'LM Studio 里的模型停止工作了。请再试一次。如果还是这样，请在“设置”里换一个小一点的模型。',
   'LM Studio is not answering yet. It may be starting or updating. Wait a minute, then try again.': 'LM Studio 还没有回应。它可能正在启动或更新。请等一分钟再试。',
   'The model server is not answering yet. It may be starting or updating. Wait a minute, then try again.': '模型服务器还没有回应。它可能正在启动或更新。请等一分钟再试。',
+  'OpenAI declined to answer that.': 'OpenAI 不愿意回答这个。', 'OpenAI declined to do that. The answer stays as it was.': 'OpenAI 不愿意这样做。原来的回答没有变。',
   'Claude declined to answer that.': 'Claude 不愿意回答这个。', 'Claude declined to do that. The answer stays as it was.': 'Claude 不愿意这样做。原来的回答没有变。',
   "LM Studio's server isn't answering on the computer. Press Start LM Studio's server on CanUEven's Home screen, or open LM Studio and switch the server on in its Developer tab.": '电脑上的 LM Studio 服务器没有回应。请在 CanUEven 的“主页”里按“启动 LM Studio 的服务器”，或者打开 LM Studio，在 Developer 页里打开服务器。',
   // the other reasons the computer gives for not being ready
   'The model is loading. You can ask already; the first answer takes longer.': '模型正在载入。现在已经可以提问，只是第一个回答要久一点。',
   'LM Studio could not load the model. Choose a smaller one in CanUEven on the computer, or close some other programs. Then ask again.': 'LM Studio 载入不了这个模型。请在电脑上的 CanUEven 里换一个小一点的模型，或者关掉一些别的程序。然后再问一次。',
+  'The Anthropic account is out of credit. Add credit at Anthropic, or choose LM Studio in Settings.': 'Anthropic 账户没有余额了。请到 Anthropic 充值，或者在“设置”里改用 LM Studio。', 'The Anthropic account is out of credit. Add credit at Anthropic, or choose LM Studio in Settings. After adding credit, ask a question, so that CanUEven tries again.': 'Anthropic 账户没有余额了。请到 Anthropic 充值，或者在“设置”里改用 LM Studio。充值后问一个问题，CanUEven 就会再试。', 'Anthropic stopped in the middle of its reply.': 'Anthropic 回答到一半就停了。', 'The OpenAI account is out of credit. Add credit at OpenAI, or choose LM Studio in Settings.': 'OpenAI 账户没有余额了。请到 OpenAI 充值，或者在“设置”里改用 LM Studio。', 'The OpenAI account is out of credit. Add credit at OpenAI, or choose LM Studio in Settings. After adding credit, ask a question, so that CanUEven tries again.': 'OpenAI 账户没有余额了。请到 OpenAI 充值，或者在“设置”里改用 LM Studio。充值后问一个问题，CanUEven 就会再试。', 'OpenAI stopped in the middle of its reply.': 'OpenAI 回答到一半就停了。', 'The model server stopped in the middle of its reply.': '模型服务器回答到一半就停了。', 'LM Studio is starting its server on the computer. This can take a minute. Ask again in a moment.': 'LM Studio 正在电脑上启动服务器。可能要一分钟。请过一会儿再问。',
   'LM Studio is starting its server on the computer. This can take a minute, and there is nothing to press.': 'LM Studio 正在电脑上启动服务器。可能要一分钟，不用按什么。',
   'LM Studio has no chat model yet. Home offers to download one; any chat model from LM Studio works too.': 'LM Studio 里还没有聊天模型。可以在“主页”页下载一个，也可以用 LM Studio 里的任何聊天模型。',
   'This computer has too little memory to run a model itself. You can use ChatGPT or Claude with your own key: choose it in Settings.': '这台电脑的内存太小，自己运行不了模型。可以用你自己的密钥使用 ChatGPT 或 Claude：在“设置”里选择。',
@@ -70,14 +76,23 @@ export const ZH = {
 };
 /** Lines that come with something in them already. */
 export const FORMS = {
+  'Not ready: {why}': '还没有就绪：{why}',   // first: a reason that begins with a name ({c} took too long) would take these words for the name
   ...Object.fromEntries(goes.filter(withNames)),
+  'This network sent a web page of its own in place of {c}, as sign-in and block pages do. Open any website in your browser and sign in if it asks. On a company network, ask IT whether that service is allowed.': '这个网络代替 {c} 发来了它自己的网页，登录页面和拦截页面就是这样。请在浏览器里随便打开一个网站，如果要求登录就登录。在公司网络上，请问 IT 是否允许使用这项服务。',
+  '{c} could not prove who it is, so nothing was sent. On hotel Wi-Fi, open any website in your browser and sign in. On a company network, ask IT.': '{c} 不能证明自己的身份，所以什么都没有发送。在酒店 Wi-Fi 上，请在浏览器里随便打开一个网站并登录。在公司网络上，请问 IT。',
+  '{c} could not be reached safely: its certificate looks out of date to this computer. Check that the date and time on the computer are right (switch on automatic time), then try again.': '无法安全地连接 {c}：在这台电脑看来，它的证书已经过期或还没生效。请确认电脑的日期和时间正确（打开自动设置时间），然后再试。',
+  '{c} sent something that is not an answer. Check the internet connection (a guest Wi-Fi may want you to sign in first), then try again.': '{c} 发来的不是回答。请检查网络连接（访客 Wi-Fi 可能要你先登录），然后再试。',
+  '{c} says: too many requests, or the account is out of credit. Try again in a moment. If it goes on, look at your account at {d}.': '{c} 说：请求太多，或者账户余额用完了。请稍后再试。如果一直这样，请到 {d} 查看你的账户。',
+  '{c} had a problem answering (error {d}). Try again in a minute.': '{c} 回答时出了问题（错误 {d}）。请一分钟后再试。',
+  '{c} stopped in the middle of its reply.': '{c} 回答到一半就停了。',
+  'That is too much for this {c} account to take at once. Ask something shorter.': '这个问题对这个 {c} 账户来说太长了。请问得短一些。',
   'That is too much for {c} to read at once. Ask something shorter.': '内容太长，{c} 一次读不完。请问得短一点。',
   'Getting the speech model ready (a one-time download of about {n} MB, {p}% done). Typed questions already work.': '正在准备语音识别模型（只需下载一次，约 {n} MB，已完成 {p}%）。现在已经可以打字提问。',
   'Getting the speech model ready (a one-time download of about {n} MB). Typed questions already work.': '正在准备语音识别模型（只需下载一次，约 {n} MB）。现在已经可以打字提问。',
   "Can't reach the speech-to-text server at {u}.": '连不上语音转文字服务器：{u}。', "Can't reach the model server at {u}. Check that it is running on that computer.": '连不上模型服务器：{u}。请确认它在那台电脑上开着。',
   "Can't reach {c}. Check this PC's internet connection.": '连不上 {c}。请检查这台电脑的网络连接。', '{c} took too long to answer.': '{c} 太久没有回答。', '{c} did not accept the API key. Check it in the settings.': '{c} 没有接受这个 API 密钥。请在设置里检查。',
   '{c} has no model called "{m}". Check the model name in the settings.': '{c} 没有名为“{m}”的模型。请在设置里检查模型的名称。', 'LM Studio no longer has the model chosen in Settings ({m}). Choose another one in Settings.': 'LM Studio 里已经没有在“设置”选的模型（{m}）。请在“设置”里另选一个。',
-  'Model: {m} (cloud: {c})': '模型：{m}（云端：{c}）', 'Model: {m}': '模型：{m}', 'Hearing: {m}': '语音识别：{m}', 'Not ready: {why}': '还没有就绪：{why}', 'Something went wrong on the computer ({n}). Try again.': '电脑出错了（{n}）。请再试一次。',
+  'Model: {m} (cloud: {c})': '模型：{m}（云端：{c}）', 'Model: {m}': '模型：{m}', 'Hearing: {m}': '语音识别：{m}', 'Something went wrong on the computer ({n}). Try again.': '电脑出错了（{n}）。请再试一次。',
 };
 
 /** Paints the picture of an app, { shapes, bottom }, in the green of the glasses. Answers whether that worked. */

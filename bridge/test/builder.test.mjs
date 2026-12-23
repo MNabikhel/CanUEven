@@ -439,7 +439,7 @@ test('drawn screens: the four examples the model gets run as they are, and what 
   const example = [{ id: 'x', name: 'Example', kind: 'example', tools: (await (await import('../connectors/example.mjs')).exampleDriver({ now: Date.now }).tools()).map((t) => ({ name: t.name, about: t.description, reads: t.name === 'events', on: true, args: Object.entries(t.inputSchema.properties ?? {}).map(([name, a]) => ({ name, type: a.type, needed: Boolean(t.inputSchema.required?.includes(name)), about: '' })) })) }];
   for (const part of parts) {
     const r = readReply(part), seen = await checkApp({ code: r.code, about: r.about, connected: example, draws: true });
-    assert.deepEqual(seen.problems, [], r.about.name); assert.ok(seen.preview[0].shapes.length > 2 && seen.preview[0].words && seen.preview[0].bottom);
+    assert.deepEqual(seen.problems, [], r.about.name); assert.ok(seen.preview[0].shapes.length >= 2 && seen.preview[0].words && seen.preview[0].bottom);   // two: late in the day "Day Left" has only its moon and "Nothing more today"
   }
   const t = (text, at, more) => ({ text, at, size: 30, ...more });
   assert.match(drawingProblems([t('Coffee with Priya', [20, 100]), t('In 24 minutes', [40, 104])]).over, /over each other/);
