@@ -72,7 +72,7 @@ export default {
       if (!old && (!type || !list || listType(list.title) === type)) return 'same';
       let at = older.findLastIndex((o) => o.id !== list?.id && (!type || listType(o.title) === type));
       // lines added with no list named are what "my shopping list" means, when no list is called that
-      if (at === -1 && type === 'shopping' && list && listType(list.title)) at = older.findLastIndex((o) => o.id !== list.id && !o.title);
+      if (at === -1 && type === 'shopping' && list?.title) at = older.findLastIndex((o) => o.id !== list.id && !o.title);
       if (at === -1) return old || !listType(list.title) ? 'same' : 'none';
       const [next] = older.splice(at, 1);
       setAside(copy()); list = next; before = null;
@@ -107,6 +107,8 @@ export default {
         const card = asking ?? left; left = null;
         if (tool.do === 'yes' || tool.do === 'no') { asking = tool.do === 'yes' ? card : null; if (asking) this.tap(); return list ? open() : false; }
         asking = null;
+        // a list that is emptied unseen is asked about first, and by its own name
+        if (tool.ask && tool.clear && (!list || bring(tool.name, false) === 'none' || list.items.length < 2)) tool = { ...tool, ask: false };
         if (tool.ask && list) { asking = tool; list.lang = tool.lang; line = null; return open(); }
         const words = inLanguage(WORDS, tool.lang);
         let then = null;
