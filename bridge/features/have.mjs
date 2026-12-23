@@ -2,10 +2,10 @@
 // never by the model, which cannot see them. A list that is held but not on the display is shown, as its lines are not here.
 const EN = (p) => new RegExp(`^(?:(?:and|so|hey|ok(?:ay)?|wait)[, ]+)?(?:${p})[\\s.?!]*$`, 'i');
 const ZH = (p) => new RegExp(`^(?:那个|那個|对了|對了|请问|請問)?(?:${p})[\\s。？?！!]*$`, 'u');
-const LIST = '(?:(?:my|the|that) (?:(?:shopping|grocery|packing|to-?do) )?list|there)';
+const LIST = '(?:(?:my|the|that) (?:(?:shopping|grocery|packing|to[- ]?do) )?list|there)';
 const ZLIST = '(?:我的)?(?:购物|購物|采购|採購|买菜|買菜|行李|待办|待辦)?(?:清单|清單|单子|單子)';
 const ONE = [
-  EN(`(?:is|are) (?:there )?(?:any |some )?(?<x>.{1,30}?) (?:already )?on ${LIST}`),
+  EN(`(?:is|are) (?:there )?(?:any |some )?(?<x>(?!there\\b)(?!anything$|something$|everything$)(?!anything |something ).{1,30}?) (?:already )?on ${LIST}`),
   EN(`(?:did|have) i (?:already )?(?:put|add(?:ed)?|got|get|have|write|written) (?<x>.{1,30}?) (?:(?:on|to) ${LIST}|already)`),
   EN(`do i (?:already )?have (?<x>.{1,30}?) on ${LIST}`),
   EN('did i (?:already )?add (?<x>(?!it$|that$|them$)[\\w -]{1,30})'),
@@ -13,18 +13,25 @@ const ONE = [
   ZH(`我(?:加|记|記|放)(?:了)?(?<x>(?!什么|什麼).{1,12}?)(?:了)?(?:没有|沒有|吗|嗎)`),
 ];
 const ALL = [
+  EN(`(?:is|are) (?:there )?(?:anything|something|any things?|any items?) on ${LIST}`),
+  EN(`how many (?:things|items) (?:are |do i have |have i got )?(?:there )?(?:(?:left )?on ${LIST})`),
+  EN('what(?: is|\\\'s)? (?:still )?left on (?:my|the) (?:[\\w-]+ )?list'),
+  ZH(`我(?:在)?(?:${ZLIST})(?:上|里|裡)(?:写|寫|加|记|記|放)(?:了)?(?:些)?(?:什么|什麼)`),
+  ZH(`(?:${ZLIST})(?:上|里|裡)(?:还|還)?(?:有)?(?:几|幾)(?:件事|样东西|樣東西|项|項|个|個)`),
   EN(`what (?:did|have) i (?:just )?(?:put|add(?:ed)?|write|written)(?: (?:on|to) ${LIST}| there)?`),
   EN('did i (?:already )?add (?:it|that|them)'),
   ZH('我(?:刚才|剛才|刚刚|剛剛)?(?:加|记|記|放)(?:了)?(?:些)?(?:什么|什麼)'),
 ];
 const LEFT = [
+  EN('is (?:the|my) timer still (?:running|going|on)'),
+  ZH('(?<x>.{1,8}?)(?:的)?(?:计时器|計時器)?(?:还有|還有|还剩|還剩)多(?:长时间|長時間|少时间|少時間)'),
   EN('how (?:long|much time)(?: is|\\\'s)? (?:there )?left(?: (?:on|for) (?:the |my )?(?<x>[\\w -]{1,30}?)(?: timer)?)?'),
   EN('do i have (?:a|any) timers?(?: (?:on|running|going|set))?'),
   ZH('(?<x>.{1,8}?)(?:的)?(?:计时器|計時器)?还有多久|(?<y>.{1,8}?)(?:的)?(?:计时器|計時器)?還有多久'),
   ZH('(?:现在|現在)?(?:有没有|有沒有)(?:计时器|計時器)|(?:有)(?:计时器|計時器)(?:吗|嗎)'),
 ];
 // "do I have a reminder for tomorrow" is asked of the reminders as "what reminders do I have"
-const REMINDERS = [EN('do i have (?:a|any) reminders?(?: (?:set )?(?:for )?(?:today|tonight|tomorrow|this week))?'), ZH('(?:我)?(?:今天|今晚|明天)?(?:有没有|有沒有|有)(?:什么|什麼)?提醒(?:吗|嗎|没有|沒有)?')];
+const REMINDERS = [EN('did (?:you|i) (?:set|make|add) (?:a|any) reminders? (?:for|about|to) .{1,40}'), EN('do i have (?:a|any) reminders?(?: (?:set )?(?:for )?(?:today|tonight|tomorrow|this week))?'), ZH('(?:我)?(?:今天|今晚|明天)?(?:有没有|有沒有|有)(?:什么|什麼)?提醒(?:吗|嗎|没有|沒有)?')];
 export const askedOfReminders = (text) => { const said = String(text ?? '').trim(); return hit(REMINDERS, said) ? (/\p{Script=Han}/u.test(said) ? '有什么提醒' : 'what reminders do I have') : null; };
 const PLAIN = (s) => String(s).toLowerCase().replace(/^(?:the|a|an|any|some) /, '').trim();
 const clock = (s) => `${s >= 3600 ? `${Math.floor(s / 3600)}:` : ''}${String(Math.floor((s % 3600) / 60)).padStart(s >= 3600 ? 2 : 1, '0')}:${String(s % 60).padStart(2, '0')}`;
