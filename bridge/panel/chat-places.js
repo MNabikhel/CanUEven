@@ -13,6 +13,7 @@ export const PLACES = {
   ...on('settings', 'answers.from answers.cloud answers.key answers.model answers.think hearing.language hearing.chinese hearing.better hearing.pause assistant.may work.iq away.address window.own window.shortcut update'),
   ...on('', 'page.language'),
 };
+PLACES['home.connect-help'] = { screen: 'home', reveal: 'works-code' };   // inside the code's block, which a day's Home hides
 
 const WAIT = 50, TRIES = 30;                                   // a screen draws its parts after it opens
 const classes = (el) => String(el.className ?? '').split(' ').filter(Boolean);
