@@ -34,9 +34,11 @@ async function call(route, init = {}) {
 let cleanSince = Date.now();
 const WISH = /^(apps(\/\w+\/change)?|pc\/own-apps-(build|change))$/;
 const post = (route, data) => call(route, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(WISH.test(route) ? { ...data, stays: data?.stays === true, since: cleanSince } : data ?? {}) });
-// every text field there is, but those of the settings and connections, so that a field added later is emptied too
-const wishFields = () => [...document.querySelectorAll('input[type=text], input:not([type]), textarea')].filter((f) => !f.closest('#settings, #connectors'));
+// the fields whose words can go to a builder: a new wish, a change, an answer to its question, a question or chat line.
+// Fields that show something saved (notes, names, words to hear) are not here: a Save must never store an emptied one.
+const wishFields = () => [...document.querySelectorAll('#home-want, #q, #app-change, #app-want, input[id^="own-"], .chat-field input')];
 function emptyFields(say) {
+  if (say) ownApps?.empty();                               // and words kept for a field that is not on the screen
   for (const field of wishFields()) {
     const words = field.value;
     if (!words) continue;

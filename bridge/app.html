@@ -1458,6 +1458,7 @@ $('b').onclick = () => { if (!tapTooLate() && !toolDoes('talk')) toggle(); };
 async function sendTyped() {
   const text = $('q').value;
   if (!text?.trim()) return $('q').focus?.();
+  if (health?.workIq?.on || health?.workIqAt) { await checkHealth(); if (!$('q').value) return; }   // words from a time with Work IQ on are not sent after it
   await askText(text);
   if ($('st').textContent === 'Answered.' && $('q').value === text) $('q').value = '';
 }
@@ -1472,7 +1473,9 @@ window.askText = askText; window.tryIt = tryIt; window.toggleMic = toggle;
 window.addEventListener('pagehide', () => { if (onSound || micWanted()) micOff(); });
 
 // ---- status -------------------------------------------------------------------------
-let health = null;
+let health = null, seenWorkIqAt = null;
+$('q').value = '';                        // nor what a browser fills in by itself after a reload
+window.addEventListener('pageshow', () => setTimeout(() => { $('q').value = ''; }, 0));
 const readyKind = () => (health?.llm.cloud || ![undefined, 'here', 'network'].includes(health?.llm.at) ? 1 : health?.workIq?.on ? 2 : 0);
 const readyText = () => voiceWords(menuLang).ready[readyKind()];
 /** Is this the first screen, in whatever language and with whichever AI it was drawn? */
@@ -1514,6 +1517,10 @@ async function checkHealth() {
     if (failed) throw failed;
     if (!now?.llm || !now?.stt) throw new Error(CANT_REACH);        // another program answers at this address
     health = now;
+    // typed while Work IQ was on: not left in the box once it is off, for what is typed there can go to a cloud builder
+    seenWorkIqAt ??= health.workIqAt ?? 0;
+    if ((health.workIqAt ?? 0) > seenWorkIqAt && !health.workIq?.on) $('q').value = '';
+    if (!health.workIq?.on) seenWorkIqAt = health.workIqAt ?? 0;
     heardWiped(health.wiped);
     const cloud = health.llm.cloud ? health.llm.provider : '', far = cloud || ![undefined, 'here', 'network'].includes(health.llm.at);   // a cloud service instead of LM Studio
     check('c-llm', health.llm.ok, health.llm.ok ? `Model: ${health.llm.model}${cloud ? ` (cloud: ${cloud})` : ''}` : `Model: ${health.llm.error}`);

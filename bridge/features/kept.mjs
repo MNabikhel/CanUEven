@@ -119,7 +119,7 @@ export function asksToKeep(text) {
 }
 const COMPANY = { openai: 'ChatGPT', anthropic: 'Claude' };
 export const keptWords = {
-  name: 'keptWords', quiet: true, last: true,
+  name: 'keptWords', quiet: true,
   match(text, ctx) {
     if (!ctx.cfg?.provider?.cloud || askAnyway === text || !asksToKeep(text)) return null;
     return { text };

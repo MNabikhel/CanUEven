@@ -20,7 +20,7 @@ const PAGE = '<!doctype html><html><head><title>Walk</title></head><body><p>hi</
 async function model(id) {
   const it = { broken: false };
   const sent = [], server = http.createServer(async (req, res) => {
-    if (it.broken && req.method === 'POST') { res.statusCode = 500; res.end('{}'); return; }
+    if (it.broken && req.method === 'POST') { res.statusCode = it.broken === true ? 500 : it.broken; res.end('{}'); return; }
     let body = ''; for await (const c of req) body += c;
     res.setHeader('content-type', 'application/json');
     if (req.method === 'GET') { res.end(JSON.stringify({ data: [{ id }], id })); return; }
@@ -141,17 +141,55 @@ try {
     results.push(['failed computer app, Try again', reached('November14'), 0]);
     await page.close();
   }
-  // every text field the page has, settings and connections apart: empty once the page sees Work IQ was on
+  // a change of an own app that failed while Work IQ was on, then "Try again" with it off
+  {
+    const page = await open(); await openOwn(page);
+    await workIq(true); await sleep(300); lm.broken = 401;
+    await page.locator('#own-change').fill('please show Papa16'); await page.locator('button[data-act=change-go]').click(); await sleep(1500); await idle();
+    await page.locator('button', { hasText: 'Try again' }).first().waitFor({ timeout: 15000 });
+    await workIq(false); lm.broken = false; await sleep(1500);
+    await page.locator('button', { hasText: 'Try again' }).first().click({ timeout: 5000 }); await sleep(1500); await idle();
+    assert.ok(lm.sent.some((b) => b.includes('Papa16')), 'the model on this computer got it');
+    results.push(['failed change of an own app, Try again', reached('Papa16'), 0]);
+    await page.close();
+  }
+  // typed for a change, the screen left, Work IQ off while the field is not there
+  {
+    const page = await open(); await openOwn(page);
+    await workIq(true); await sleep(300); await page.locator('#own-change').fill('please show Quebec17');
+    await page.locator('button[data-go=home]').first().click(); await sleep(500);
+    await workIq(false); await sleep(12000);
+    await page.locator('button[data-go=apps]').first().click(); await sleep(500); await openOwn(page);
+    const left = await page.locator('#own-change').inputValue();
+    if (left) await page.locator('button[data-act=change-go]').click().then(() => sleep(1200)).then(idle);
+    results.push(['the field off the screen at the switch', reached('Quebec17') + (left ? 1 : 0), 0]);
+    await page.close();
+  }
+  // every field a wish can be typed in: empty once the page sees Work IQ was on
   {
     const page = await open(); await summary(page);
     await workIq(true); await sleep(300);
-    const typed = await page.evaluate(() => { const all = [...document.querySelectorAll('input[type=text], input:not([type]), textarea')].filter((f) => !f.closest('#settings, #connectors') && f.offsetParent); for (const f of all) { f.value = 'please show Oscar15'; f.dispatchEvent(new Event('input', { bubbles: true })); } return all.length; });
+    const typed = await page.evaluate(() => { const all = [...document.querySelectorAll('#home-want, #q, #app-change, #app-want, input[id^="own-"], .chat-field input')].filter((f) => f.offsetParent); for (const f of all) { f.value = 'please show Oscar15'; f.dispatchEvent(new Event('input', { bubbles: true })); } return all.length; });
     assert.ok(typed >= 2, `${typed} fields`);
     await workIq(false);
     for (let i = 0; i < 90; i++) { await sleep(500); if (await page.evaluate(() => [...document.querySelectorAll('input, textarea')].every((f) => !f.value.includes('Oscar15')))) break; }
     assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('input, textarea')].filter((f) => f.value.includes('Oscar15')).map((f) => f.id)), [], 'every field is empty');
     assert.ok(await page.locator('text=Work IQ was on while this was written.').count(), 'and says why');
     results.push([`all ${typed} fields emptied`, reached('Oscar15'), 0]);
+    await page.close();
+  }
+
+  // the page on the phone: typed with Work IQ on, "Ask" pressed after it is off
+  {
+    const page = await browser.newPage({ viewport: { width: 420, height: 900 } });
+    await page.goto(at); await sleep(2000);
+    if (!await page.locator('#q').isVisible()) await page.locator('#to-type').click();
+    await workIq(true); await sleep(300);
+    await page.locator('#q').fill('make me an app that counts Romeo18');
+    await workIq(false); await sleep(500);
+    await page.locator('#s').click({ timeout: 4000 }).catch(() => {}); await sleep(2500);
+    const left = await page.locator('#q').inputValue().catch(() => '');
+    results.push(['the page on the phone', reached('Romeo18') + (left ? 1 : 0), 0]);
     await page.close();
   }
 
