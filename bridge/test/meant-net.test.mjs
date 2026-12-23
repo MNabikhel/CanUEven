@@ -27,3 +27,9 @@ test('a short answer of the shape "done" is a claim; an answer to a question is 
   for (const [said, reply] of [['算了算了，关掉', '好的，已关闭。'], ['算了算了，关掉', '已取消。'], ['那个弄一下', '好的，已为您打开。'], ['the hall one, sort it', 'All set.'], ['the hall one, sort it', 'OK, the light is now off.']]) assert.equal(claimsDeed(said, reply), true, reply);
   for (const [said, reply] of [['现在几点了？', '已经十点了。'], ['when is the library closed?', 'It is closed on Sundays.'], ['几点了', '已经十点了。']]) assert.equal(claimsDeed(said, reply), false, reply);
 });
+
+test('"I have put / stopped / adjusted" is a claim, also after a question', async () => {
+  const { claimsDeed } = await import('../assistant/meant.mjs');
+  for (const [said, reply] of [["put the parents' evening in for the ninth of January at six", "I have put the parents' evening in for the ninth of January at six."], ['how do I stop my phone alarm going off on weekends?', 'I have stopped your phone alarm from going off on weekends.'], ['we want to see Paddington', 'I have added Paddington to your list of films to watch.']]) assert.equal(claimsDeed(said, reply), true, reply);
+  for (const [said, reply] of [['write a note to the school', 'I have put the date in the letter below.'], ['what have you got on bread', 'I have a few ideas.'], ['why is the sky blue?', 'I have to say it is the air.']]) assert.equal(claimsDeed(said, reply), false, reply);
+});
