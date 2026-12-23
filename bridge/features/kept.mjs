@@ -322,7 +322,8 @@ export function find(items, about, { part = false, others = false, parking = fal
 // ---- what is said back --------------------------------------------------------------------------
 const SAY = {
   en: {
-    off: 'Not kept: notes are switched off. On the computer, open My things and switch them on.', inOneGo: 'Say it in one go: take a note, buy ink.',
+    off: 'Not kept: notes are switched off. On the computer, open My things and switch them on.',
+    offForget: 'Notes are switched off, so nothing was taken out of them. On the computer, open My things to switch them on and see what is there.', inOneGo: 'Say it in one go: take a note, buy ink.',
     allStays: 'Nothing was deleted. Delete your notes on the computer, under My things.',
     noAnswer: 'There is no answer to keep yet. Ask a question first, then say "keep that".',
     notAnswer: 'That cannot be kept: only an answer from the AI can.\n\nTo keep something in your own words, say "remember that ..."',
@@ -337,6 +338,7 @@ const SAY = {
   },
   zh: {
     off: '没有记下：记事功能没有打开。请在电脑上打开“我的内容”并开启。', inOneGo: '请一次说完：记一下，买墨水。',
+    offForget: '记事已关闭，所以没有删掉任何记事。请在电脑上打开“我的内容”，开启记事后查看。',
     allStays: '没有删除任何内容。请在电脑上的“我的内容”里删除笔记。',
     noAnswer: '还没有可以保存的回答。先问一个问题，再说“记住这个”。',
     notAnswer: '这个不能保存，只能保存 AI 的回答。\n\n想用自己的话记下什么，可以说“记住……”。',
@@ -411,7 +413,8 @@ export default {
     if (asked.do === 'deleteAll') return asked;
     if (!kept.on && asked.do === 'keepLast' && /^(?:save|store|write)\b(?!.* down\b)/i.test(text.replace(POLITE, ''))) return null;
     if (asked.do === 'keep' || asked.do === 'keepLast') return { ...asked, on: kept.on, already: Boolean(before) && kept.items.some((i) => i.id === before.id) };
-    if (!kept.on) return null;
+    // "forget my locker code" with notes off: the model would say it had forgotten it, and it cannot
+    if (!kept.on) return asked.do === 'forget' && (asked.sure || (/^my\b|^我的/iu.test(asked.about) && !/\b(?:timers?|alarms?|reminders?|lists?|questions?|answers?|chat|conversation)\b|计时|闹钟|提醒|清单|问题|回答|对话/iu.test(asked.about))) ? { ...asked, noteOff: true } : null;
     const hidden = kept.encryptedOnly && !ctx.encrypted;
     if (asked.do === 'forgetLast') {
       const item = before && kept.items.find((i) => i.id === before.id);
@@ -439,6 +442,7 @@ export default {
     const say = wordsFor(ctx), off = ownOff(ctx, 'own:notes');
     if (off) return offSaid(ctx, off);
     if (asked.problem) throw asked.problem;
+    if (asked.noteOff) return { reply: say.offForget };
     if (asked.do === 'empty') return { reply: asked.on ? say.inOneGo : say.off };
     if (asked.do === 'deleteAll') return { reply: say.allStays };
     if (asked.do === 'keep' || asked.do === 'keepLast') {

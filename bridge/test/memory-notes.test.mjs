@@ -33,3 +33,10 @@ test('"forget my locker code" offers the note about the locker number', async (t
   const r = await w.ask('forget my locker code');
   assert.equal(r.tool?.do, 'forget', r.reply);
 });
+
+test('"forget my locker code" with notes off is not sent to the model', async (t) => {
+  const w = await watched(t);
+  const r = await w.ask('forget my locker code');
+  assert.equal(w.model.asked.length, 0, r.reply);
+  assert.match(r.reply, /Notes are switched off/);
+});
