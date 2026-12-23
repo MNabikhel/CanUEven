@@ -1,6 +1,6 @@
 // The states difference.mjs puts each sentence into. setup: sentences sent first, the same way a person would.
 import path from 'node:path';
-import { ASIDES, SHAPING } from './difference-shaping.mjs';
+import { ASIDES, SHAPING, CLOSING } from './difference-shaping.mjs';
 const cloud = ({ at }) => ({ PROVIDER: 'openai', OPENAI_API_KEY: 'sk-made-up-0000000000000000000000', OPENAI_BASE_URL: `${at}/cloud/v1` });
 const APPS_ON = { 'kept/assistant.json': { off: [], cloudApps: 'OpenAI', appsSeen: true } };
 // an app made by talking is open: built once on this computer (no model is real), then the state begins
@@ -14,6 +14,10 @@ export const STATES = {
   'own-app-cloud': { ...OWN, env: cloudBuilder, cloud: true, setup: ['open Push-Ups'] },
   'own-app-card': { ...OWN, env: cloudBuilder, cloud: true, setup: ['open Push-Ups', 'make the numbers bigger'] },
   'own-app-cloud-yes': { ...OWN, env: cloudBuilder, cloud: true, setup: ['open Push-Ups', 'make the numbers bigger', 'TAP', 'open Push-Ups'] },
+  // something else is on the display and an app being shaped is behind it: which one does "close it" mean?
+  'behind-timer': { ...OWN, only: CLOSING, setup: ['open Push-Ups', 'make the numbers bigger', 'open Push-Ups', 'set a timer for 10 minutes'] },
+  'behind-list': { ...OWN, only: CLOSING, setup: ['open Push-Ups', 'make the numbers bigger', 'open Push-Ups', 'start a shopping list with milk, eggs and bread'] },
+  'behind-answer': { ...OWN, only: CLOSING, setup: ['open Push-Ups', 'make the numbers bigger', 'open Push-Ups', 'what is the capital of France?'] },
   'apps-on': { env: cloud, files: APPS_ON },
   'apps-on-data': { env: cloud, files: APPS_ON, setup: ['open habits'] },
   // a timer and a list from before Work IQ was switched off are only kept; the old side has ordinary ones

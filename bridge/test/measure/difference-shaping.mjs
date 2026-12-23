@@ -13,3 +13,5 @@ export const SHAPING = ['goal thirty', 'make the numbers bigger', 'can you show 
   '再加一个玩家', '波浪大一点', '分数能不能减', '我不喜欢', '显示最高分', '说简单一点', '就这样',
   'uh make it uh bigger', 'goal um goal twenty five', 'no the other way round', 'the thing, the number, bigger', 'can it just not do that', 'ugh put it back', 'add add a line at the bottom', 'bit less busy please'];
 export const APP_REPLY = "NAME: Push-Ups\nABOUT: counts push-ups\n```js\napp({\n  start(g) { this.n = g.load('n') || 0; this.draw(g); },\n  draw(g) { g.draw({ shapes: [{ text: String(this.n), at: [288, 120], size: 120, align: 'center' }], words: 'Count: ' + this.n, bottom: 'Tap: one more' }); },\n  tap(g) { this.n++; g.save('n', this.n); this.draw(g); },\n});\n```";
+// closing words, said with something on the display
+export const CLOSING = ['close it', 'leave it', 'go home', 'close the app', 'close this', 'turn it off', 'stop it', 'that is it', 'done', '关掉它', '把它关掉', '关了吧', '回主页', '关闭应用', '算了'];

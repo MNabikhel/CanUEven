@@ -149,3 +149,10 @@ for another five minutes
 cancel my alarm for 930
 cancel the reminder 930
 取消930的提醒
+close it
+leave it
+go home
+关掉它
+把它关掉
+把它停掉
+关了吧
