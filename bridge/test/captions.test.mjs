@@ -616,3 +616,15 @@ test('a screen reader on the phone is told that what was missed has come onto th
   assert.match(g.aloud.at(-1), /^● MIC ON\nWhat you missed\n/);
   assert.ok(!g.aloud.join(' ').includes('ecret'), 'what others said is not read out');
 });
+
+test('a screen reader is told that the computer is not answering', async () => {
+  const g = setUp(); await g.begin(); await g.say('Secret one.'); g.down = true;
+  await g.hear(2000, VOICE); await g.hear(1200, ROOM); assert.match(g.screen, /computer not answering/);
+  assert.match(g.aloud.at(-1), /computer not answering/);
+});
+
+test('along: with all the words on the screen, a screen reader is not told it is what was missed', async () => {
+  const g = setUp({ answer: { 'captions-missed': { lines: ['x'], here: true, words: '' } } }); await g.begin(true); await g.say('Secret one.');
+  g.tools.tap(); await settle(); await g.pass(3000);
+  assert.match(g.aloud.at(-1), /All words/); assert.doesNotMatch(g.aloud.at(-1), /missed|ecret/);
+});
