@@ -86,7 +86,7 @@ in Chromium in the new look, English and Chinese, 390 and 1440 wide: no sideways
 - lane-promises from outside: eight faults (`test/promises-memory.test.mjs`).
 - A second privacy check: ten (`test/review-memory.test.mjs`).
 - Fresh readers, one after another, told only the promises: seven, five, two, one, two and three faults
-  (`test/reader-memory` to `reader6-memory`).
+  (`test/reader-memory` to `reader6-memory`). A seventh found no serious fault, and the rounds stopped there.
 - lane-hunt, on note keeping: four (`test/memory-notes`).
 
 All are fixed, each with a check.
@@ -107,6 +107,8 @@ runs. A recalled line holding an order was not tried against a model that obeys 
 - Lines an app shows are not held back on a connection that is not encrypted.
 - The `own:memory` tick under "What the assistant may use" has no screen of its own here.
 - With `LOG_TEXT=1`, once a remembered line has been put beside a question, no text of that conversation is printed.
+- Lines older than the chosen time are removed when the memory is next read, not on the day.
+- "Forget what I said about therapy" does not find "I'm seeing a therapist": it deletes nothing.
 - An app where someone else speaks must say `"others": true` in about.json (Mind Reader does). An app a model
   builds will not, unless asked.
 - "Delete that" with a timer, steps, list or app on the display, just after ordering it, is about that and not
