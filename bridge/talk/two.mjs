@@ -75,6 +75,8 @@ export async function orderAndQuestion(text, order) {
     for (const [asked, done] of [[halves[1], halves[0]], [halves[0], halves[1]]]) {
       const question = part(asked.from, asked.to), wish = part(done.from, done.to);
       if (!question || !wish || !asksModel(question) || asksModel(wish)) continue;
+      // "a litre over eight hours, what's that per hour": the question is about the first half, which is then no order
+      if (/^(?:so |and )?(?:what(?:'s| is| does) (?:that|it)|how (?:much|many) is (?:that|it))\b|\bper (?:hour|minute|day)\b/i.test(question)) continue;
       // nothing in the question's half may be an order itself: it would be lost
       let free = true;
       for (const p of [asked, ...(asked.has.length > 1 ? asked.has : [])]) { const taken = await order(part(p.from, p.to) || question); free &&= !taken || taken.feature?.name === 'sure'; }       // "how many cups in a quart" is a question, whoever knows it

@@ -58,14 +58,13 @@ export function lengthOfTime(text) {
     return { seconds: many * 900, from: quarter.index, to: quarter.index + quarter[0].length };
   }
   const zhPart = '(?:\\d+(?:\\.\\d+)?|[零〇一二两兩三四五六七八九十百]+)';
-  const zh = s.match(new RegExp(`(?:半个?小时|半個?小時|半个钟头|半個鐘頭|${zhPart}\\s*(?:个|個)?半?\\s*(?:小时|小時|钟头|鐘頭|分钟|分鐘|分半钟|分半鐘|分|秒钟|秒鐘|秒)(?:半)?)(?:\\s*(?:零|又)?\\s*${zhPart}\\s*(?:分钟|分鐘|分|秒钟|秒鐘|秒))*`));
+  const zh = s.match(new RegExp(`(?:(?:一[个個])?半分[钟鐘]|半个?小时|半個?小時|半个钟头|半個鐘頭|${zhPart}\\s*(?:个|個)?半?\\s*(?:小时|小時|钟头|鐘頭|分钟|分鐘|分半钟|分半鐘|分|秒钟|秒鐘|秒)(?:半)?)(?:\\s*(?:零|又)?\\s*${zhPart}\\s*(?:分钟|分鐘|分|秒钟|秒鐘|秒))*`));
   if (zh) {
     let seconds = 0;
-    for (const [part, n = '', half1 = '', unit = '', half2 = ''] of zh[0].matchAll(new RegExp(`半[个個]?(?:小时|小時|钟头|鐘頭)|(${zhPart})\\s*[个個]?(半)?\\s*(小时|小時|钟头|鐘頭|分钟|分鐘|分半钟|分半鐘|分|秒钟|秒鐘|秒)(半)?`, 'g'))) {
-      if (!n) { seconds += 1800; continue; }
+    for (const [part, n = '', half1 = '', unit = '', half2 = ''] of zh[0].matchAll(new RegExp(`(?:一[个個])?半分[钟鐘]|半[个個]?(?:小时|小時|钟头|鐘頭)|(${zhPart})\\s*[个個]?(半)?\\s*(小时|小時|钟头|鐘頭|分钟|分鐘|分半钟|分半鐘|分|秒钟|秒鐘|秒)(半)?`, 'g'))) {
+      if (!n) { seconds += part.includes('分') ? 30 : 1800; continue; }
       const per = /[时時头頭]/.test(unit) ? 3600 : unit.startsWith('秒') ? 1 : 60;
       seconds += zhNumber(n) * per + (half1 || half2 || unit.includes('半') ? per / 2 : 0);
-      void part;
     }
     // "一小时二十" is eighty minutes, "两分三十" two and a half
     let to = zh.index + zh[0].length;
@@ -87,7 +86,9 @@ export function lengthOfTime(text) {
   for (;;) {                                                             // "... and twenty minutes", "one hour twenty"
     const next = s.slice(to).match(new RegExp(`^(?:\\s*,)?\\s*(?:and\\s+)?(${NUMBER})[\\s-]*${unit}\\b`, 'i'));
     if (next && of(next[2]) < last) { seconds += number(next[1]) * of(next[2]); last = of(next[2]); to += next[0].length; continue; }
-    const bare = last > 1 && s.slice(to).match(new RegExp(`^\\s+(\\d{1,2}|${WORD})(?=\\s*(?:$|[.,!?]|timer\\b|for\\b))`, 'i'));
+    let bare = last > 1 && s.slice(to).match(new RegExp(`^\\s+(\\d{1,2}|${WORD})(?=\\s*(?:$|[.,!?]|timer\\b|for\\b))`, 'i'));
+    // "a minute thirty rest timer": a word for what it times stands before "timer" (ten or more: "one egg timer" is one egg)
+    if (!bare && last > 1) { const got = s.slice(to).match(new RegExp(`^\\s+(\\d\\d|${WORD})(?=\\s+[a-z]+\\s+timer\\b)`, 'i')); if (got && number(got[1]) >= 10) bare = got; }
     if (bare) { seconds += number(bare[1]) * (last / 60); to += bare[0].length; }
     break;
   }

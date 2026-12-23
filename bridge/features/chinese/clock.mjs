@@ -21,6 +21,15 @@ const DAY = new RegExp(`大后天|后天|明天|明早|明晚|明儿个?|明日|
 // said of a day, or of a part of it, when no hour is named
 const AROUND = /(?<=[\u0002])(?:早上|早晨|上午|中午|下午|傍晚|晚上|夜里)?(?:(?:after|before)\s*(?:lunch|dinner|work|school)|(?:午饭|晚饭|下班|放工)(?:后|前|以后|之后)?)?|(?:after|before)\s*(?:lunch|dinner|work|school)/giu;
 
+// the days features/reminders.mjs can read. Of any other ("过两天", "月底") it is asked which day, never guessed
+const KNOWN_DAY = new RegExp(`^(?:大后天|后天|明天|明日|每.+|下+(?:个)?(?:月|末|${WEEK}末?)|(?:下(?:个)?)?${WEEK}[一二三四五六日天]|(?:明年)?[\\d一二三四五六七八九十]{1,3}月[\\d一二三四五六七八九十]{1,3}[号日]|[\\d一二三四五六七八九十]{1,3}号|[\\d一二两三四五六七八九十]{1,3}天(?:后|之后|以后))$`, 'u');
+/** "后天下午3:00" for a reminder that is for another day. */
+function dayWords(days, at, half, said) {
+  const word = days.length === 1 ? said.replace(/^明(早|晚)$/u, (w, p) => `明天${p === '早' ? '早上' : '晚上'}`).replace('明儿个', '明天').replace('明儿', '明天') : '';
+  const [, day = word, early = ''] = word.match(/^(明天)(早上|晚上)$/u) ?? [];
+  if (!KNOWN_DAY.test(day)) return '下周末';
+  return `${day}${at ? timeWords({ ...at, part: at.part.replace(/^(?:今天|今日)/u, '') || early || half }) : early || half}`;
+}
 const minutes = (m) => (m === '一刻' ? 15 : m === '三刻' ? 45 : zhNumber(m.replace(/^过|分$/gu, '')));
 /** A match of CLOCK as { part, h, m }, or null when it is no time of day. */
 function timeOf(got) {
@@ -100,7 +109,7 @@ export function means(said) {
     return '\u0001'.repeat(args[0].length);
   });
   const days = [];
-  m = m.replace(DAY, (word, ...rest) => { days.push({ at: rest.at(-3), end: rest.at(-3) + word.length }); return '\u0002'.repeat(word.length); });
+  m = m.replace(DAY, (word, ...rest) => { days.push({ at: rest.at(-2), end: rest.at(-2) + word.length }); return '\u0002'.repeat(word.length); });
   m = m.replace(AROUND, (word) => '\u0002'.repeat(word.length));
 
   // "闹钟，定一个，快", "alarm帮我放一个可以吗": the alarm first, the rest in any order
@@ -189,7 +198,10 @@ export function means(said) {
   if (kind === 'alarm') return !what || /^(?:提醒|叫)我/u.test(plain) ? '设个闹钟' : null;
   if (wake) return !what || /^(?:起床|起来|起)$/u.test(plain) ? '叫我起床' : null;
   if (nap && !what && kind === 'call') return '叫我起床';
-  if (later) return `明天提醒我${what}`;
+  if (later) {
+    const named = days.filter(mine), part = (at.length ? '' : counted.map(([a, b]) => s.slice(a, b)).join(' ').match(/早上|早晨|上午|中午|下午|傍晚|晚上|夜里/u)?.[0]) || half.replace(/^(?:今天|今日)/u, '');
+    return `${dayWords(named, at[0], part, named[0] ? s.slice(named[0].at, named[0].end) : '')}提醒我${what}`;
+  }
   if (at.length) {
     if (half && !at[0].part) at[0].part = half.replace('今早', '今天早上').replace(/清晨|一早/u, '早上').replace('晚间', '晚上').replace('半夜', '夜里').replace('今日', '今天');
     return `${timeWords(at[0])}提醒我${what || why}`;

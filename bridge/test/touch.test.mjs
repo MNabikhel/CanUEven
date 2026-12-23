@@ -180,6 +180,7 @@ test('every kind of file that is kept has its line in "what do you hold?", in bo
     [`talks/${id}.txt`, 'Title: ZORB\nKind: points\nMinutes: 1\n\nZORB\n', /1 talk on disk/, /1 个演讲/],
     [`papers/${id}.txt`, `${JSON.stringify({ name: 'ZORB', kind: 'text', pages: 1, note: '', added: 1, chars: 4 })}\nZORB`, /1 paper you added/, /1 份文件/],
     ['connectors.json', JSON.stringify({ list: [{ id: 'cal', kind: 'ics', name: 'ZORB', url: 'https://example.com/x.ics' }] }), /how to reach the service you connected/, /1 个服务的设置/],
+    ['reminders.json', JSON.stringify({ items: [{ id: 'r1', at: 1, label: 'ZORB' }] }), /1 reminder for other days/, /1 个其他日子的提醒/],
   ];
   try {
     for (const [name, text, en, zh] of KINDS) {
@@ -193,7 +194,7 @@ test('every kind of file that is kept has its line in "what do you hold?", in bo
   } finally { fs.rmSync(folder, { recursive: true, force: true }); }
   // a new feature that keeps files needs a line, and an entry above
   const writes = fs.readdirSync(path.join(here, '../features')).filter((f) => f.endsWith('.mjs') && f !== 'index.mjs' && /writeFileSync|writeText\(/.test(fs.readFileSync(path.join(here, '../features', f), 'utf8')));
-  assert.deepEqual(writes.sort(), ['cards.mjs', 'kept.mjs', 'papers.mjs', 'speech.mjs', 'stage.mjs']);
+  assert.deepEqual(writes.sort(), ['cards.mjs', 'kept.mjs', 'papers.mjs', 'reminders.mjs', 'speech.mjs', 'stage.mjs']);
   for (const f of writes) assert.equal(typeof (await import(`../features/${f}`)).default.held, 'function', f);
 });
 test('"forget everything" forgets at once, says what went and what stays; a new conversation leaves the tools alone', async () => {

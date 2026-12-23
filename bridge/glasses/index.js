@@ -100,6 +100,7 @@ import slots from './slots.js';
 import brief from './brief.js';
 import plug from './plug.js';
 import kept from './kept.js';
+import reminders from './reminders.js';
 import did from './did.js';
 import photo from './photo.js';
 import builder from './builder.js';
@@ -111,12 +112,15 @@ import bars from './bars.js';
 import shape from './shape.js';
 import words from './words.js';
 import face from './clock.js';
+import zones from './zones.js';
+import stopwatch from './stopwatch.js';
+import counter from './counter.js';
 import { PASS, STAY } from './text.js';
 
 export { makeFirst, finished, inTheBox } from './touch.js';
 // The lines of the first screen, in this order. What cannot wait comes first; a list waits for as long as it is there.
 const FIRST = ['timer', 'focus', 'stage', 'steps', 'app', 'list'], MOST_LINES = 2;
-const TOOLS = [timer, list, quiz, steps, focus, breathe, captions, practice, cards, decide, interpreter, connect, plug, slots, brief, kept, photo, touch, stage, papers, app, write, bars, shape, words, face, builder, did];
+const TOOLS = [timer, list, quiz, steps, focus, breathe, captions, practice, cards, decide, interpreter, connect, plug, slots, brief, kept, reminders, photo, touch, stage, papers, app, write, bars, shape, words, face, builder, zones, stopwatch, counter, did];
 export { PASS, STAY };
 const JUST_NOW_MS = 3 * 60000;               // how long "undo" is about what a tool did last
 export { makeSheet } from './sheet.js';      // words in large letters over the whole phone
@@ -226,6 +230,8 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     under(text) { if (open) covered = { text }; },
     /** The kinds of tools that hold something, on the display or behind it: goes with a question. */
     get has() { return Object.keys(tools).filter((kind) => tools[kind].keeps?.()); },
+    /** The timers that run, on the display or behind it: their names go with a question too. */
+    get timers() { return tools.timer?.about?.()?.timers ?? []; },
     get open() { return open; },
     /** The lines of the first screen: what runs on while something else is on the display, two at most. */
     get notes() { return notes(open).map(({ text, opens, ends }) => ({ text, opens, ends })); },

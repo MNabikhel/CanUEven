@@ -90,6 +90,7 @@ import drawn from './drawn.mjs';
 import shape, { aboutShape } from './shape.mjs';
 import captions from './captions.mjs';
 import steps, { aboutStep } from './steps.mjs';
+import walk from './walk.mjs';
 import stage from './stage.mjs';
 import practice from './practice.mjs';
 import cards from './cards.mjs';
@@ -100,23 +101,32 @@ import interpreter from './interpreter.mjs';
 import connect, { connectedTodos, waitingQuestion } from './connect.mjs';
 import kept from './kept.mjs';
 import hears from './hears.mjs';
+import reminders from './reminders.mjs';
 import { lostReminder } from './timers.mjs';
 import photo from './photo.mjs';
 import speech from './speech.mjs';
 import glassapps, { byName } from './glassapps.mjs';
 import shortcut from './shortcut.mjs';
 import { inPlainChinese } from './chinese.mjs';
-import calledOff, { sameBreath } from './calledoff.mjs';
+import { sameBreath } from './calledoff.mjs';
+import size from './size.mjs';
 import talk, { surely } from './talk.mjs';
+import takeback from './takeback.mjs';
+import { stopwatch, counter } from './counting.mjs';
 
 export const FEATURES = [
   sameBreath,                              // "三点提醒我开会，算了": first of all, before what would set it
+  takeback,                                // "undo" right after an order takes it back; "never mind" drops only what waits for its tap
   surely,                                  // before all: two wishes in one sentence, and what nobody else can mean
   builder,                                 // first: it may be waiting for the answer to its question
   several,                                 // "... and ...": only when each part is surely an order (assistant/)
   byName,                                  // "open Tea Timer" is the app of that name, not the timer
+  stopwatch, counter,                      // before touch: "start counting again" is not a new conversation
+  size,                                    // bigger letters: before the AI, which would say that it did it
   touch,
+  walk,                                    // before steps: what stands in the wearer's own papers is shown, not made up
   steps,
+  reminders,                               // before basics: a reminder for another day; times within today stay timers
   waitingQuestion,                         // connect-more: only held() and forget(), for a question that waits for a connection
   connectedTodos,                          // before basics: "add milk to my to-do list" is for the list the owner connected, when there is one
   basics,
@@ -135,7 +145,6 @@ export const FEATURES = [
   everywhere,                              // before kept: "what do I have about ..." looks in more than the notes
   kept,                                    // after the others: a question about something kept is one only when nothing else wants it
   hears,                                   // after kept: only what none of the others wants goes to an app that listens for it
-  calledOff,                               // "算了", "never mind" right after an order: after all that may be waiting for that word, before talk, which would only close
   talk,                                    // what no feature knows word for word, said the way people talk
   lostReminder,                            // after kept, which has "remind me that ..."; before the AI, which would say that it is done
   aboutStep,                               // after all of them: whatever else is asked while a step is on the display

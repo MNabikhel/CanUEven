@@ -598,3 +598,79 @@ zh: 它自己做不到：没有实时天气、新闻和价格，没有声音，�
 ## not-yet
 en: That is not built yet.
 zh: 这个功能还没有做出来。
+
+## lm-setup
+ask: how do i set up lm studio; how to install lm studio; help me with lm studio; walk me through lm studio
+问: 怎么安装 lm studio; 怎么设置 lm studio
+en: Get LM Studio from lmstudio.ai, install it and open it once. Home then shows the next step, which is getting a model: one button. I can point, you press.
+zh: 从 lmstudio.ai 下载 LM Studio，装好后打开一次。主页会显示下一步：下载一个模型，只要按一个按钮。
+place: home.choose
+
+## model-size
+ask: how much memory do i need; how big is the model download; how big a model can i run
+问: 多大内存能用; 模型有多大
+en: A model has to fit in this computer's memory, and a download is usually 4 to 8 GB. Home and Settings offer ones that fit; more memory allows bigger, better ones.
+zh: 模型要能放进这台电脑的内存，下载通常是 4 到 8 GB。主页和设置会推荐放得下的；内存越大，能用越大、越好的模型。
+place: answers.model
+
+## api-key
+ask: how do i get an api key; where do i get a key; where is the api key from; make an api key
+问: 怎么弄到密钥; 密钥在哪里拿
+en: Make a key on the company's website for developers: platform.claude.com/settings/keys or platform.openai.com/api-keys. Add credit there. Paste it in Settings, never here.
+zh: 到公司开发者网站建密钥并充值：platform.claude.com/settings/keys 或 platform.openai.com/api-keys。只粘贴到设置里。
+place: answers.key
+
+## key-safe
+ask: is my key safe; is it safe to put my api key here; who can see my key
+问: 密钥安全吗; 密钥可以填在这里吗
+en: Not here: type a key only in its own field in Settings. It is saved on this computer only and is never shown again.
+zh: 不要填在这里：密钥只填在设置里它自己的输入框。它只保存在这台电脑上，以后不会再显示。
+place: answers.key
+
+## two-phones
+ask: can two phones use it; more than one phone; can my partner use it too
+问: 两个手机可以一起用吗; 另一个手机能用吗
+en: Every phone that scans the code can use this computer, so show it only to people you trust.
+zh: 扫过这个码的手机都能使用这台电脑，所以只给你信任的人看。
+place: home.connect
+
+## scan-again
+ask: do i have to scan every time; must i scan again; scan the code again each time
+问: 每次都要重新扫码吗; 还要再扫一次吗
+en: After the phone locked or the Even app was closed, scan the code on Home again. The code stays the same until you change it.
+zh: 手机锁屏或关掉 Even 应用之后，请再扫一次主页上的码。码本身不变，除非你去换。
+place: home.connect
+
+## code-hard-to-scan
+ask: the camera cannot read the code; the code is too small; the qr code will not scan
+问: 二维码扫不出来; 二维码太小; 扫不上二维码
+en: Make the code bigger by zooming the browser (Ctrl and +, or Command and +), turn the screen bright, and scan from inside the Even app: Even Hub, Scan QR.
+zh: 放大浏览器（Ctrl 加 +，或 Command 加 +），把屏幕调亮，再在 Even 应用里扫：Even Hub，Scan QR。
+place: home.connect
+
+## cable
+ask: the computer is on a cable; does it work with ethernet; wired computer; my pc is not on wifi
+问: 电脑插网线可以吗; 台式机没有 Wi-Fi
+en: A computer on a network cable is fine if it is on the same home network as the phone's Wi-Fi. If the phone cannot reach it, try the other connection under the code on Home.
+zh: 电脑插网线也可以，只要和手机的 Wi-Fi 在同一个家庭网络。手机连不上时，换主页码下面的另一个连接试试。
+place: home.connect
+
+## no-internet
+ask: does it work without internet; can i use it offline; no internet; offline use
+问: 没有网络能用吗; 离线能用吗; 不联网能用吗
+en: With LM Studio, answers need no internet, but the phone and computer still need one network between them. Claude, ChatGPT and updates need the internet.
+zh: 用 LM Studio 回答不需要上网，但手机和电脑仍要在同一个网络里。Claude、ChatGPT 和更新需要上网。
+place: answers.from
+
+## cannot-see
+ask: can you see my screen; do you see what is on my computer; can you watch my screen
+问: 你能看到我的屏幕吗; 你能看见我的电脑吗
+en: No. I see only what you type here, and what CanUEven itself is set to. I cannot see your screen, your mouse or other programs.
+zh: 看不到。我只看得到你在这里打的字，以及 CanUEven 自己的设置。看不到你的屏幕、鼠标和其他程序。
+
+## apps-cloud
+ask: can claude see what is in my apps; can chatgpt read my apps; does the cloud see my app data
+问: claude 能看到我应用里的内容吗; chatgpt 会读我的应用吗; 应用里的东西会发到云端吗
+en: No setting lets Claude or ChatGPT read what your apps hold. An app that asks the AI itself sends that question to whichever AI you chose.
+zh: 没有任何设置能让 Claude 或 ChatGPT 读取应用里保存的内容。应用自己问 AI 时，问的话会发给你选的那个 AI。
+place: apps.list

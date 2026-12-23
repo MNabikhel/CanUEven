@@ -9,16 +9,18 @@ import { ways } from '../assistant/split.mjs';
 import { byRule } from '../assistant/own.mjs';
 import { isOff, offSaid } from './off.mjs';
 import { words } from '../assistant/say.mjs';
+import { reminderRequest } from './reminders.mjs';
 import { glassApps, lasting } from './glassapps.mjs';
 
 const BACK = /^(?:please )?(?:undo|undo (?:that|this|it)|take (?:that|it|this) back|no,? undo that)(?: please)?[.!]*$|^(?:撤销|撤銷|撤回|取消刚才的|取消剛才的)[。！]*$/iu;
+const backs = (text) => BACK.test(text.trim());           // "never mind" takes nothing back (takeback.mjs)
 const list = (ctx) => rows({ folder: ctx.folder, apps: glassApps(ctx).store.list() });
 
 export const several = {
   name: 'assistant', quiet: true, talks: true,                              // talks: talk.mjs does not ask it for half a sentence
   /** "Undo that" while a result is on the display means that result, and not the last change of an app's code. */
-  onDisplay: (text, ctx) => ctx.about?.kind === 'did' && BACK.test(text.trim()),
-  match: async (text, ctx) => (ctx.about?.kind === 'did' && BACK.test(text.trim()) ? { back: String(ctx.about.id ?? '') } : await planEarly(text, ctx) ?? planNamed(text, ctx)),
+  onDisplay: (text, ctx) => ctx.about?.kind === 'did' && backs(text),
+  match: async (text, ctx) => (ctx.about?.kind === 'did' && backs(text) ? { back: String(ctx.about.id ?? '') } : reminderRequest(text)?.second ? null : await planEarly(text, ctx) ?? planNamed(text, ctx)),     // two reminders, one for another day: reminders.mjs sets neither and says so
   async run(plan, ctx) {
     if (plan.back === undefined) { const { reply, tool } = await run(plan, ctx); return { reply, ...(ctx.tools && tool ? { tool } : {}) }; }
     const { ok, own } = await undo(plan.back, lasting(ctx, ctx.lang)), say = words(ctx);

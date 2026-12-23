@@ -9,6 +9,7 @@
 // never reaches the page.
 import { TOUCH } from './menu.js';
 import { glued, keepCompany } from './text.js';
+import { letters, bigPages } from './big.js';
 
 export const PAGE_WIDTH = 540;
 export const PAGE_LINES = 7;               // lines of an answer on one page
@@ -162,7 +163,7 @@ export const waitingLang = (q, last, script) => (!isChinese(q) ? 'en' : last.sta
  *    tip               one line for someone new, under a finished answer (touch.js)
  *    mark note at      the Work IQ line; a short remark for the bottom line; the page on the display */
 export const newCard = (q, more = {}) => ({ q, lang: 'en', turn: '', parts: [], fresh: '', thinking: '', mark: '', note: '', tip: '', at: 0, writing: true, ended: false, ...more });
-export const cardPages = (card) => [...card.parts, card.fresh].filter(Boolean).flatMap(pagesOf);
+export const cardPages = (card) => [...card.parts, card.fresh].filter(Boolean).flatMap(letters.big ? bigPages : pagesOf);      // bigger letters: fewer words on a page (big.js)
 
 /** What the phone shows, whole, and what a screen reader finds there. */
 export function cardText(card) {

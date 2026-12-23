@@ -398,7 +398,9 @@ On a company computer or phone, ask IT before installing a VPN.
 
 Ask in your own words. Your question appears first, so you see if it was misheard. A long answer
 has pages: swipe down to turn them. Tap to stop an answer. Say "shorter", "tell me more" or "No, I
-said Australia" to change it.
+said Australia" to change it. Say "take that back" or "undo" right after asking for a timer, a
+list, a note or a stopwatch, and that one thing is taken back. "Never mind" drops only what still
+waits for your tap, such as "Keep this?".
 
 Some things are better as a tool than as an answer:
 
@@ -912,6 +914,8 @@ The short version. The full description is in [docs/security.md](docs/security.m
 - **On your computer by default.** After the one-time downloads, CanUEven makes no internet
   connections by itself. It contacts a cloud service, a connected service or GitHub (for updates) only
   after you chose that. The box at the side of its screen says where your questions and your voice go now.
+- **No reports to Microsoft from the speech library.** It would send reports on its own use; CanUEven
+  switches them off, on Windows too.
 - **Needs a key.** Every request must carry the bridge key, a long random value in the code the phone
   scans. For a new one, delete `bridge/.bridge-token` and start again.
 - **Settings only on the computer itself.** Its screens are never served to the phone or the network.
