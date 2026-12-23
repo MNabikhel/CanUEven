@@ -471,14 +471,14 @@ test('three at a time, "2/9" after the title; a swipe stays at the end, a tap is
   const { tool } = await ask('Find half an hour this week', [busy(12, '12:00', '13:00')]); assert.equal(tool.slots.length, 9);
   const it = worn({ ...tool, lang: 'en' }), rows = () => it.picture().shapes.filter((s) => s.size === 36), texts = () => it.picture().shapes.filter((s) => s.text !== undefined).map((s) => s.text), bright = () => rows().findIndex((r) => r.light === 15);
   assert.match(texts()[0], /^Half an hour, /); assert.ok(texts().includes('1/9')); assert.equal(rows().length, 3); assert.equal(bright(), 0); assert.deepEqual(rows().map((r) => r.light < 15), [false, true, true]);
-  assert.match(it.picture().bottom, /Swipe: move\s+Tap: talk/); const start = rows()[0].text; it.up(); assert.equal(rows()[bright()].text, start, 'nothing above the first');
+  assert.match(it.picture().bottom, /Tap: talk\s+Swipe: move/); const start = rows()[0].text; it.up(); assert.equal(rows()[bright()].text, start, 'nothing above the first');
   it.down(); assert.ok(texts().includes('2/9')); assert.equal(bright(), 1); it.down(); const page = rows().map((r) => r.text); it.down(); assert.ok(texts().includes('4/9')); assert.equal(bright(), 0); assert.ok(rows().every((r) => !page.includes(r.text)), 'the next three');
   for (let i = 0; i < 12; i++) it.down(); assert.ok(texts().includes('9/9')); assert.doesNotMatch(it.picture().bottom, /Swipe/); assert.match(it.picture().bottom, /Tap: talk/); assert.equal(it.tap(), PASS);
   it.up(); assert.ok(texts().includes('8/9'));
   assert.ok(!it.picture().shapes.some((s) => s.circle), 'no dots'); assert.ok(!texts().some((t) => /Swipe|Tap/.test(t)), 'the touch line stands apart');
   // the bars: the time that is offered stands out from what is taken and from what is empty
   const [slot] = tool.slots, bars = slotShapes({ ...tool, slots: [{ ...slot, busy: [[600, 660]] }], at: 0, title: slot.title }).filter((s) => s.box); assert.equal(bars.length, 3); assert.equal(bars.at(-1).fill, 15); assert.ok(bars[0].fill < bars[1].fill && bars[1].fill < 15);
-  for (const lang of ['zh', 'zh-Hant']) { const z = worn({ ...tool, lang }); assert.match(z.picture().bottom, lang === 'zh' ? /滑动：移动\s+轻点：说话/ : /滑動：移動\s+輕點：說話/); }
+  for (const lang of ['zh', 'zh-Hant']) { const z = worn({ ...tool, lang }); assert.match(z.picture().bottom, lang === 'zh' ? /轻点：说话\s+滑动：移动/ : /輕點：說話\s+滑動：移動/); }
   const none = worn({ ...(await ask('Find an hour this week', allWeek('08:00', '19:00'))).tool, lang: 'en' }); none.down(); none.up(); assert.equal(none.tap(), PASS); assert.doesNotMatch(none.picture().bottom, /Swipe/); assert.ok(none.words().length > 0);
 });
 

@@ -36,7 +36,7 @@ export default {
   create({ open, now = Date.now }) {
     let it = null, until = 0;              // until: the times come back after a question for so long. it: { lang, title, slots, at, big, under, notes }
     const view = () => ({ ...it, title: it.slots[it.at]?.title ?? '' });
-    const bottom = () => (it.at < it.slots.length - 1 ? keys(it.lang, 'move', 'talk') : keys(it.lang, 'talk', 'close'));
+    const bottom = () => (it.at < it.slots.length - 1 ? keys(it.lang, 'talk', 'move') : keys(it.lang, 'talk', 'close'));
     const lines = () => {
       if (!it.slots.length) return [it.big, it.under, it.notes].filter(Boolean);
       const first = Math.floor(it.at / ROWS) * ROWS;
