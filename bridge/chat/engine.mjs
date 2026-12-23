@@ -1,6 +1,7 @@
 // What happens to a sentence (design 4.3), and what the chat holds of it: the lines and the take-backs, in memory
 // only. Nothing here is written to a file, and the log gets "chat: <action id>" and nothing else.
 import { setupHelp, setupNear, TITLES } from './setup.mjs';
+import { here } from './here.mjs';
 import { ACTIONS, WRONG, checked, kindOf, offSaid } from './actions.mjs';
 import { makeAssistant } from './assistant.mjs';
 import { makeBacks } from './back.mjs';
@@ -85,7 +86,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     const made = e?.status || e?.said;
     if (lang !== 'en' && e?.none) return e.none[lang] ?? own(lang, e.none.zh);
     if (!made || !e.message) return pick(lang, FIXED.failed);
-    return lang === 'en' ? e.message : `${pick(lang, FIXED.failed)}\n${script(lang, e.message)}`;
+    return here(lang === 'en' ? e.message : `${pick(lang, FIXED.failed)}\n${script(lang, e.message)}`).text;
   }
 
   // ---- lines ----------------------------------------------------------------------------
@@ -212,8 +213,12 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     if (part) {
       const tool = part.tool, building = tool?.kind === 'builder' && tool.do === 'watch';
       if (building) jobs.set(tool.id, { page: false, language });
+      // what the rules wrote for the phone or the glasses is read here, at the computer: the screen it names opens
+      const said = [part.text, ...(part.parts ?? []).map((p) => p.text)].map((x) => here(script(language, x)));
+      const place = said.find((x) => x.place)?.place;
       const line = newLine({
-        said: text, text: script(language, part.text), parts: part.parts?.map((p) => ({ ...p, from: script(language, p.from), text: script(language, p.text) })), next: part.next, ...(building ? { work: { id: tool.id }, show: { place: 'apps.building' } } : { tool }),
+        said: text, text: said[0].text, parts: part.parts?.map((p, i) => ({ ...p, from: script(language, p.from), text: said[i + 1].text })), next: part.next,
+        ...(building ? { work: { id: tool.id }, show: { place: 'apps.building' } } : { tool, ...(place && !tool ? { show: { place } } : {}) }),
       });
       if (part.parts?.length || tool) line.did = true;
       if (part.back) {
