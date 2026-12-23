@@ -18,6 +18,8 @@ export function makeTogether({ now = Date.now } = {}) {
     end,
     /** The app that is the subject: its id, or ''. An app that was just closed is not. */
     id: () => (live() && !s.closedAt ? s.id : ''),
+    /** Is it this app's session, also one that was closed a moment ago? (switching it off ends that one too) */
+    of: (id) => live()?.id === id,
     /** Something else is over the app; and it is on the display again (the page looks at it, or touches it). */
     away() { if (s) s.away = true; },
     back(id) { if (s?.id === id) s.away = false; },
@@ -114,5 +116,17 @@ export const FEEDBACK = /^(?:(?:a )?(?:bit |little )?(?:smaller|bigger)|(?:the )
 const WHAT_ELSE = /\bwhat (?:else )?(?:could|can|should) (?:it|we)\b|\b(?:could|can|should) (?:it|we) (?:also |else )?(?:do|add|show|have|count|put|make)\b|\bthe app\b|它还能|它還能|还能(?:加|做)什么|還能(?:加|做)什麼/i;
 // what an app is made of: a change that names one of these clearly speaks of the app
 const PARTS = /\b(?:app|screen|display|numbers?|digits?|title|name|buttons?|colou?rs?|font|text|letters?|goal|score|count(?:er)?|total|picture|icon|lines?|tap|swipe|days?|streak)\b|^(?:please )?make (?:it|that) (?:bigger|smaller)\b|应用|應用|屏幕|螢幕|数字|數字|标题|標題|名字|按钮|按鈕|颜色|顏色|字|目标|目標|分数|分數|次数|次數|总数|總數|图|圖|天数|天數/i;
+// Under the yes a sentence goes with no card only if it is an order about something the app is made of. In doubt, the card.
+const AIMED = /^(?:(?:and|also|now|then|please|ok|okay)[, ]+)*(?:(?:can|could|would) you (?:please )?)?(?:make|turn|put|show|add|remove|move|change|hide|use|keep|count)\b|^(?:请|請|帮我|幫我|再)?(?:把|加|放|改|换|換|去掉|删|刪|显示|顯示)/i;
+const THE_APP = /\bthe (?:app|screen)\b|应用|應用|屏幕|螢幕/i;
+// one's own affairs, a day to come, somebody's name after "from": these are asked about, whatever else they say
+const DOUBT = /\b(?:secret|until|till|password|him|her|them|phone)\b|\bfrom [A-Z]/;
 /** Does the tap that was made cover this sentence? Only when it clearly speaks of the app; else one card asks again. */
-export const clearly = (text, name = '') => PARTS.test(text) || WHAT_ELSE.test(text) || FEEDBACK.test(text) || (Boolean(name) && String(text).toLowerCase().includes(String(name).toLowerCase()));
+export function clearly(text, name = '') {
+  const t = String(text).trim();
+  if (FEEDBACK.test(t)) return true;
+  if (DOUBT.test(t) || ELSEWHERE.test(t)) return false;
+  if (WHAT_ELSE.test(t) || THE_APP.test(t) || (name && t.toLowerCase().includes(String(name).toLowerCase()))) return true;
+  const aimed = AIMED.exec(t);
+  return Boolean(aimed) && PARTS.test(t.slice(aimed[0].length));
+}
