@@ -23,12 +23,6 @@ import { OFF } from '../features/off.mjs';
 import { papersMeant } from './papers.mjs';
 
 /** With a cloud service that builds apps, these spend money: a press (design 4.4). */
-/** No sentence announces a code that is not there: nothing to scan while this computer takes no connection. */
-async function noCode(hands) {
-  const pc = await hands.phone?.();
-  return pc && !pc.targets?.length ? say('There is no code to show: a phone cannot reach this computer yet. Home says why.', '现在没有可以扫的码：手机还连不上这台电脑。主页上写了原因。') : null;
-}
-
 const SPENDS = new Set(['apps.build', 'apps.change', 'apps.repair']);
 export const kindOf = (id, state) => (SPENDS.has(id) && state?.builder === 'cloud' ? 'press' : ACTIONS[id].kind);
 
@@ -176,6 +170,13 @@ const onCloud = (s) => s.answers === 'claude' || s.answers === 'chatgpt';
 
 const GO = { home: 'home.trouble', apps: 'apps.list', things: 'things.notes', connectors: 'connect.list', settings: 'answers.from', sayings: 'home.sayings' };
 const HEARD = { 'en,zh': say('English or Mandarin', '英语或普通话'), en: say('English', '英语'), zh: say('Mandarin', '普通话') };
+
+/** With a cloud service that builds apps, these spend money: a press (design 4.4). */
+/** No sentence announces a code that is not there: nothing to scan while this computer takes no connection. */
+async function noCode(hands) {
+  const pc = await hands.phone?.();
+  return pc && !pc.targets?.length ? say('There is no code to show: a phone cannot reach this computer yet. Home says why.', '现在没有可以扫的码：手机还连不上这台电脑。主页上写了原因。') : null;
+}
 
 export const ACTIONS = {
   // ---- papers -------------------------------------------------------------------------

@@ -5,7 +5,7 @@
 // The sound of the last turn stays in this page's memory until the next one, for "it was the other
 // one who spoke" (a swipe up), and to send it again when it did not get through. Closing the interpreter forgets everything.
 import { cut, wrap, widthOf, inLanguage, LINE_WIDTH, LINES } from './text.js';
-import { keys } from './menu.js';
+import { keys, touchWords } from './menu.js';
 import { canPaint } from './pick.js';
 import { listenScreen, startScreen, thinkScreen, pairPicture } from './voice.js';
 import { failure } from './phone.js';
@@ -24,7 +24,7 @@ const WORDS = {
     nothing: 'No words were heard.\nSpeak close by, then tap.', failed: 'Could not translate that.\nSay less at once, or use a bigger\nmodel on the computer.',
     noMic: "The microphone didn't start.\nCheck its permission in the Even app.", typeIt: 'Voice needs the glasses.\nType on the phone instead.', stopped: 'The microphone went off.\nWhat it heard was thrown away.',
     numbers: 'Numbers: ', lost: 'CHECK: ', same: 'Not translated: ', ask: 'What you both say will be sent to\n{name} over the internet.\nAsk the other person first.', yes: "Tap: yes, go on   Double tap: don't",
-    which: 'Which language?', or: 'Speak {name}, and it is\nasked as a new question.',
+    which: 'Which language?', answer: 'Tap: hear an answer', or: 'Speak {name}, and it is\nasked as a new question.',
     buttons: { sheet: 'For the other person', talk: 'Talk', send: 'Translate', turn: 'Turn around', hide: 'Hide', back: 'Show large words', yes: 'Yes, go on', type: 'Or type here', say: 'Say something in {name}' },
   },
   zh: {
@@ -35,7 +35,7 @@ const WORDS = {
     nothing: '没有听到说话。\n请靠近一点说，再轻点一下。', failed: '模型没能翻译这句话。\n请说短一点，或在电脑上换大一点的模型。',
     noMic: '麦克风没有打开。\n请在 Even 应用里检查麦克风权限。', typeIt: '说话需要眼镜。\n请在手机上打字。', stopped: '麦克风已关闭。\n刚才听到的已丢弃。',
     numbers: '数字：', lost: '请核对：', same: '没有翻译：', ask: '你们说的话会通过网络发送给\n{name}。\n请先问问对方。', yes: '轻点：同意   点两下：不同意',
-    which: '哪种语言？', or: '说{name}，就当作新问题来问。',
+    which: '哪种语言？', answer: '轻点：听对方回答', or: '说{name}，就当作新问题来问。',
     buttons: { sheet: '给对方看', talk: '说话', send: '翻译', turn: '转过来', hide: '隐藏', back: '显示大字', yes: '同意', type: '也可以打字', say: '用{name}说一句话' },
   },
   'zh-Hant': {
@@ -46,13 +46,10 @@ const WORDS = {
     nothing: '沒有聽到說話。\n請靠近一點說，再輕點一下。', failed: '模型沒能翻譯這句話。\n請說短一點，或在電腦上換大一點的模型。',
     noMic: '麥克風沒有打開。\n請在 Even 應用程式裡檢查麥克風權限。', typeIt: '說話需要眼鏡。\n請在手機上打字。', stopped: '麥克風已關閉。\n剛才聽到的已丟棄。',
     numbers: '數字：', lost: '請核對：', same: '沒有翻譯：', ask: '你們說的話會透過網路傳送給\n{name}。\n請先問問對方。', yes: '輕點：同意   點兩下：不同意',
-    which: '哪種語言？', or: '說{name}，就當作新問題來問。',
+    which: '哪種語言？', answer: '輕點：聽對方回答', or: '說{name}，就當作新問題來問。',
     buttons: { sheet: '給對方看', talk: '說話', send: '翻譯', turn: '轉過來', hide: '隱藏', back: '顯示大字', yes: '同意', type: '也可以打字', say: '用{name}說一句話' },
   },
 };
-
-// Said or typed by the wearer, these leave a conversation; a double tap does too.
-const LEAVE = /^(?:(?:ok(?:ay)?|please|you can)[\s,]+)*(?:(?:stop|end|quit|exit|close)(?: the)? (?:translating|translation|interpreting|interpreter|conversation))(?:(?: now)?(?:[\s,]+please)?)[.!]*$|^(?:请|請)?(?:停止|结束|結束|退出|关闭|關閉|不要再?|别再?|別再?|不用再?)(?:翻译|翻譯|对话|對話)(?:了|吧)?[。！!.]*$/iu;
 
 /** Pieces to read aloud, in rows of two lines: what is written, and under it how it sounds. */
 export function rows(parts, width = LINE_WIDTH - 6) {
@@ -170,7 +167,6 @@ export default {
           if (off()) return;
           if (r.online) return askFirst(r.online, side);
           if (!r.heard) { turn = was; phase = 'ready'; says = w().nothing; return show(); }
-          if (!side && r.side === 'me' && LEAVE.test(r.heard.trim())) { forget(); return leave(true); }
           if (talk.once && !side && r.side === 'me') { forget(); leave(true); return ask(r.heard); }
           turn.heard = r.heard; turn.side = r.side; phase = 'translating'; show();
         }
@@ -249,9 +245,9 @@ export default {
         forget();
         talk = { lang, mine, them, online: tool.online, yes: '', mark: tool.mark };
         if (tool.do === 'phrase') {
-          talk.once = true; next = 'me';                                   // a tap is for the wearer's next words
+          talk.once = true;
           turn = { side: 'me', heard: tool.asked, text: tool.text, parts: tool.parts, phrase: true };
-          const t = turn;
+          const t = turn; next = 'them';
           open(); show();
           // the wearer's own question went to the same service just now: turning it back needs no other yes
           const was = talk.yes; talk.yes = talk.online; turnBack(t); talk.yes = was;
@@ -280,7 +276,7 @@ export default {
         const all = pages(), me = turn.side === 'me';
         page = Math.min(page, all.length - 1);
         const head = `${me ? names(t.you, talk.them.name) : names(talk.them.name, t.you)}${all.length > 1 ? `   ${page + 1}/${all.length}` : ''}`;
-        return whole(head, all[page], turn.phrase ? keys(l, 'talk', page ? 'move' : 'end') : page === all.length - 1 && all.length > 1 ? `${talks}   ${me ? t.wasThem : t.wasMe}` : keys(l, 'talk', page ? 'move' : 'end'));
+        return whole(head, all[page], turn.phrase ? `${t.answer}   ${touchWords(l)[page ? 'move' : 'end']}` : page === all.length - 1 && all.length > 1 ? `${talks}   ${me ? t.wasThem : t.wasMe}` : keys(l, 'talk', page ? 'move' : 'end'));
       },
       /** Before the first word: what to do, large. */
       picture() {
@@ -331,8 +327,7 @@ export default {
       /** A sentence typed on the phone while the interpreter is open. */
       typed(text, side) {
         // something else is on the display, or only one sentence was asked for and this was not typed on its sheet: a question
-        if (hidden || talk?.once && !side && !LEAVE.test(String(text).trim())) return null;
-        if (talk && side !== 'them' && LEAVE.test(String(text).trim())) { forget(); leave(true); return true; }
+        if (hidden || talk?.once && !side) return null;
         side ||= 'me';
         if (!talk || phase !== 'ready' || !String(text).trim()) return false;
         go(() => take({ typed: String(text).trim(), side }));

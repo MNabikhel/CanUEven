@@ -243,13 +243,6 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
       for (const t of Object.values(tools)) t.forget?.();
       more.forgot?.(); if (was) home('');
     },
-    /** Work IQ went off: what came from it goes. What the wearer set themselves (timers, lists) stays, on this page only. */
-    leaveWorkIq() {
-      const was = open;
-      tapped = ''; deaf(); covered = null; under = ''; about = null; open = ''; last = '';
-      for (const t of Object.values(tools)) (t.shelve ?? t.forget)?.call(t);
-      more.forgot?.(); if (was) home('');
-    },
     /** A tool from the computer. True when this page knows it and has shown it. */
     take(tool) { tapped = ''; return Object.hasOwn(tools, tool?.kind ?? '') ? Boolean(tools[tool.kind].take(tool)) : false; },
     /** A tool from the computer that is not to be looked at now: a timer that starts while an answer is read. */
@@ -264,18 +257,8 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     get has() { return Object.keys(tools).filter((kind) => tools[kind].keeps?.()); },
     /** The timers that run, on the display or behind it: their names go with a question too. */
     get timers() { return tools.timer?.about?.()?.timers ?? []; },
-    /** How many timers, and whether a list, are kept from before and say nothing about themselves: a number, no words. */
-    get older() { const { timers = 0, reminders = 0 } = tools.timer?.older?.() ?? {}, list = Boolean(tools.list?.older?.()); return timers || reminders || list ? { timers, reminders, list } : undefined; },
     /** The list this page holds, for the computer's chat to show on its card. */
     get list() { return tools.list?.about?.() ?? null; },
-    /** What a sentence typed into the computer's chat is told of this page, as a question is told it (ask() above),
-     *  with nothing changed here: what is on the display, what was done just now, what is held. */
-    get around() {
-      let about = (open && tools[open].about?.()) || null;
-      const did = Object.values(tools).map((t) => t.didLast?.()).filter((l) => l && now() - l.at < JUST_NOW_MS).sort((a, b) => b.at - a.at)[0];
-      if (did) about = { ...about, last: { ...did, label: String(did.label ?? '').slice(0, 40) } };
-      return { about: about?.kind === 'list' ? about : tools.list?.about?.() ? { ...tools.list.about(), ...about } : about, has: this.has, timers: this.timers };
-    },
     get open() { return open; },
     /** The lines of the first screen: what runs on while something else is on the display, two at most. */
     get notes() { return notes(open).map(({ text, opens, ends }) => ({ text, opens, ends })); },

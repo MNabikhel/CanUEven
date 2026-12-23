@@ -53,7 +53,8 @@ const OTHER = /^(?:(?:what|which|who|whom|whose|when|where|how|why|by|for|later|
 const WHETHER = /^(?:whether|if)(?: or not)? (?=(?:to|i|we|my|our|it|this|that|the|he|she|they)\b)/i;
 /** What is to be decided: { topic, options: [] or [one, other] }, or null. */
 function decision(s) {
-  const m = s.match(new RegExp(`${LEAD}(?:(?:(?:can|could|will|would) you )?(?:please )?(help me)(?: to| with)?|i need (?:some )?help(?: to| with)?|let me|let's) (?:(decide|deciding|make up my mind)|(?:(?:make|making|think through) )?(?:a|my|this|the)(?: (?:big|hard|difficult|tough|important))? decision)(?: (.+))?$`, 'i'));
+  const m = s.match(new RegExp(`${LEAD}(?:(?:(?:can|could|will|would) you )?(?:please )?(help me)(?: to| with)?|i need (?:some )?help(?: to| with)?|i need to|let me|let's) (?:(decide|deciding|make up my mind)|(?:(?:make|making|think through) )?(?:a|my|this|the)(?: (?:big|hard|difficult|tough|important))? decision)(?: (.+))?$`, 'i'))
+    ?? s.match(new RegExp(`${LEAD}()(i (?:can't|cannot|can not) decide) (.+)$`, 'i'));
   if (!m) return null;
   const [, help, decide, rest = ''] = m;
   if (!rest && !help) return null;                                         // "let me decide"
@@ -85,13 +86,6 @@ function zhAsked(s) {
   if (/游戏|遊戲|推荐|推薦|演讲|演講|报告|報告|发音|發音|口语|口語/u.test(about)) return null;
   if (!new RegExp(`^(?:和|跟|向|对|對|同|给|給)${ZH_WHO}.{0,10}(?:说|說|谈|談|聊|讲|講|提|道歉|要|请|請|解释|解釋|开口|開口|借|问|問|表白|求婚|打电话|打電話)|面试|面試|谈判|談判|道歉|辞职|辭職|加薪|涨工资|漲工資|请假|請假|退货|退貨|退款|投诉|投訴|点餐|點餐|点菜|點菜|相亲|相親|约会|約會|拒绝|拒絕|自我介绍|自我介紹`, 'u').test(about)) return null;
   return { kind: 'practice', about: some(about, 60) };
-}
-
-/** A sentence that says a choice is hard, without asking for the helper: what to say to get it, to be offered with a tap. */
-export function decideOffer(text) {
-  const s = String(text ?? '').replace(/’/g, "'").replace(/\s+/g, ' ').trim().replace(/[.!?\s]+$/, '');
-  const about = s.match(/^(?:i (?:can't|cannot|can not) decide|i (?:need|have) to decide)((?: (?:about|between|whether|if|on)) .+)$/i)?.[1];
-  return about && s.length <= 200 ? [{ say: `Help me decide${about}` }] : [];
 }
 
 /** What a sentence asks this feature for, or null:

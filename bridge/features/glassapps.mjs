@@ -45,11 +45,6 @@ const WHICH = /^(?:which app|哪个应用|哪個應用)[:：] ?(.+)$/iu;
 const NUMBERS = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
 /** A name as it sounds, more or less: no case, spaces, marks or "the", numbers as digits. */
 export const soundOf = (name) => String(name).normalize('NFKC').toLowerCase().replace(/&/g, ' and ').replace(/\b(?:the|my|a)\b/g, ' ').replace(/\p{L}+/gu, (w) => NUMBERS[w] ?? digits(w)).replace(/[^\p{L}\p{N}]+/gu, '');
-/** A name for finding its app: also without accents, "my", "the", "app" or "counter" at the end, and the s of many. */
-export const nameKey = (name) => soundOf(String(name).normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().trim()
-  .replace(/^(?:the|my) |^我的/u, '').replace(/(?:[ -]+(?:app|counter)| ?(?:应用|應用|计数器|計數器))$/u, '')
-  .replace(/(?<=\p{L}{2}(?:x|ch|sh|ss))es\b/gu, '').replace(/(?<=\p{L}{2})(?<!s)s\b/gu, ''));
-const sameKey = (apps, said) => { const want = nameKey(said); return want ? apps.filter((a) => [a.name, a.zh?.name].some((n) => n && nameKey(n) === want)) : []; };
 function apart(a, b) {
   let row = Array.from({ length: b.length + 1 }, (_, i) => i);
   for (let i = 1; i <= a.length; i++) {
@@ -67,9 +62,8 @@ const alike = (apps, app) => apps.filter((a) => sounds(a).some((n) => sounds(app
 export function named(apps, said, { heard = false, sure = false } = {}) {
   const want = soundOf(said);
   if (!want) return null;
-  const same = apps.find((a) => sounds(a).includes(want)), keyed = same ? [] : sameKey(apps, said);
-  if (same || keyed.length === 1) return same ?? keyed[0];
-  if (keyed.length || !heard) return null;
+  const same = apps.find((a) => sounds(a).includes(want));
+  if (same || !heard) return same ?? null;
   const most = (name) => (name.length < 8 ? 0 : name.length < 12 ? 1 : 2) + (sure && name.length > 5 && want.slice(0, name.length < 8 ? 2 : 4) === name.slice(0, name.length < 8 ? 2 : 4) ? 1 : 0);
   const near = apps.map((a) => ({ a, ...sounds(a).map((n) => ({ d: apart(n, want), most: most(n) })).sort((x, y) => (x.d - x.most) - (y.d - y.most))[0] })).filter((x) => x.d <= x.most).sort((x, y) => x.d - y.d);
   if (near.length) return near.length === 1 || near[0].d < near[1].d ? near[0].a : null;
@@ -93,8 +87,7 @@ export function appWish(text, apps, { heard = false } = {}) {
       if (!said) continue;
       // Deleting takes the name as it is, and so does "open the last tin", which is hardly the app Last Time; and two apps of one name are for the wearer to tell apart.
       const how = { heard: heard && what !== 'delete' && !/^(?:the|a|an) /i.test(said), sure: what === 'open' && (way === OPEN_ZH || /^(?:open|launch)[ ,]/i.test(s)) }, found = (app) => (alike(apps, app).length > 1 && what !== 'close' ? { do: 'several', what, apps: alike(apps, app) } : { do: what, app });
-      const whole = named(apps, said, how), both = whole ? [] : sameKey(apps, said);
-      if (both.length > 1) return { do: 'several', what: 'near', apps: both };
+      const whole = named(apps, said, how);
       if (whole) return found(whole);
       const w = said.match(APP_WORD), inner = w && (w[1] ?? w[2] ?? w[3] ?? w[4])?.trim();
       // "open store", "open dead board": a name heard with one letter or one sound wrong is offered, not opened

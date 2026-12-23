@@ -209,11 +209,7 @@ export async function planLate(text, ctx) {
   // No usable choice: an ordinary answer could claim that it was done, so it is said that nothing was. A question stays one,
   // and while Work IQ is on so does all that is no plain order: it may be about work, and its answer is marked.
   const nothingDone = (failed) => (ASKED.test(text) || (atWork && !CANNOT.test(plain(text))) ? null : { text, ...failed });
-  try { picked = await choose(text, menu, ctx); } catch (e) {
-    if (ctx.cancel?.aborted) throw e;
-    // no AI to be had at all: "say it again" cannot help, so the answer is the ordinary one, which says why
-    return e.code === 'unreachable' || e.code === 'no model' ? null : nothingDone({ silent: true });
-  }
+  try { picked = await choose(text, menu, ctx); } catch (e) { if (ctx.cancel?.aborted) throw e; return nothingDone({ silent: true }); }
   if (picked.lost) return nothingDone({ unclear: true });
   const steps = [];
   for (const p of picked) {

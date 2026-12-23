@@ -6,8 +6,6 @@ import { keys as touches } from './menu.js';
 
 const HEAD = { en: 'I did not do that. Did you mean:', zh: '这件事我没有做。你是不是想说：', 'zh-Hant': '這件事我沒有做。你是不是想說：' };
 
-const OPEN = { en: 'A tap opens a helper for it:', zh: '轻点可以打开帮手：', 'zh-Hant': '輕點可以打開幫手：' };
-
 export default {
   kind: 'meant',
   create(page) {
@@ -16,7 +14,7 @@ export default {
     const rows = () => [...it.head, ...it.offers.map((o, i) => `${i === it.on ? '>' : ' '} ${o.label ?? o.say}`)];
     return {
       take(tool) {
-        it = { lang: tool.lang ?? 'en', head: wrap(inLanguage(tool.open ? OPEN : HEAD, tool.lang ?? 'en'), LINE_WIDTH, 2), offers: tool.offers ?? [], on: 0 };
+        it = { lang: tool.lang ?? 'en', head: wrap(inLanguage(HEAD, tool.lang ?? 'en'), LINE_WIDTH, 2), offers: tool.offers ?? [], on: 0 };
         return open();
       },
       screen() {

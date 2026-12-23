@@ -1,7 +1,7 @@
 // What people say about timers: "pasta, eight minutes please", "no, make that twenty", "how are we doing on time?".
 // features/timers.mjs knows the plain sentences and glasses/timer.js the timers. A new one is said again in
 // plain words; what is about a timer that runs goes to the page, for "that" is settled there (it: true).
-import { namesClock, timerRequest } from '../features/timers.mjs';
+import { namesClock } from '../features/timers.mjs';
 import { loosen } from './words.mjs';
 import { REMARK } from './answers.mjs';
 import { measured, putRight, inWords } from './times.mjs';
@@ -76,20 +76,11 @@ const ZH_NAMED_ADD = /^(?:给|帮)?@(?:的)?(?:计时器?)?(?:再)?(?:多?加|�
 const CANCEL = /^(?:cancel|stop|delete|remove) (?:the |my |that )?([\w' -]{3,40}?)( (?:timer|reminder|one|thing))?(?:[,.] (?:i|i've|he|he's|she|she's|they|they've|her|his|it's|that's|we|we've)\b(?!.*\b(?:not|but|wait|don't|also|add|set|start|timer|reminder)\b)[^?]*)?$/;
 const NO_ONE = /^(?:one|first|second|third|last|next|other|that|this|same|new|all|everything)(?: one)?$/;
 /** One that runs, called off by its name. Without "one" or "timer" after it, the whole name has to be said. */
-// the words of a reminder that say what it is, with the forms people use for the same deed
-const FORMS = Object.fromEntries(['call calls calling called', 'ring rings ringing rang', 'phone phoning phoned', 'pay paying paid', 'take taking took', 'send sending sent', 'buy buying bought', 'make making made',
-  'feed feeding fed', 'water watering watered', 'check checking checked', 'pick picking picked', 'email emailing emailed', 'text texting texted', 'book booking booked', 'collect collecting collected', 'walk walking walked', 'clean cleaning cleaned']
-  .flatMap((line) => line.split(' ').map((w, i, all) => [w, all[0]])));
-const wordsOf = (s) => String(s).toLowerCase().replace(/[^\p{L}\p{N}' ]+/gu, ' ').split(' ').filter((w) => w && !/^(?:the|a|an|my|to|about|for|of)$/.test(w)).map((w) => FORMS[w] ?? w);
 function calledOff(said, timers) {
   // "cancel the reminder to baste the turkey" for one of today's; and "the rice is done, get rid of that timer" is the rice's
   const of = !said.zh && said.s.match(/^(?:cancel|delete|remove|stop|clear) (?:the |my |that )?reminder (?:to|about|for) (.+)$/);
-  // "about calling the client" is the reminder "call the client": whole words, never a word cut short
-  const said0 = of ? wordsOf(of[1]) : [];
-  const named = of ? timers.filter((t) => t.at && t.label && said0.length && said0.every((w) => wordsOf(t.label).includes(w)))
+  const named = of ? timers.filter((t) => t.at && t.label && t.label.toLowerCase().includes(of[1].replace(/^(?:the|my) /, '')))
     : !said.zh && /\b(?:get rid of|stop|cancel|delete|remove|clear|kill) (?:that|the|this|its) timer\b/.test(said.s) ? timers.filter((t) => t.label && rx(`(?:^| )${t.label.toLowerCase().replace(/[^\w' -]/g, '')}(?:'s)?(?=$| |,)`).test(said.s)) : [];
-
-  if (of && named.length > 1) return { sure: true, whole: true, reply: `Which one? Say: cancel the reminder to ${named.map((t) => t.label).join(', or to ')}.` };
   if (named.length === 1) return { sure: true, tool: { kind: 'timer', do: 'stop', name: named[0].label }, reply: `${named[0].label}: stopped.` };
   const got = !said.zh && said.s.match(CANCEL);
   if (!got || NO_ONE.test(got[1])) return null;
@@ -173,15 +164,6 @@ function several(said) {
 
 // ---- one that runs -------------------------------------------------------------------------
 const clock = (s) => (s >= 3600 ? `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:` : `${Math.floor(s / 60)}:`) + String(s % 60).padStart(2, '0');
-/** Which one a bare "stop" took back, and which run on, where the sentence before says which it was. */
-function gone(timers, before, zh) {
-  const made = timerRequest(String(before ?? '')), plain = zh ? '已撤回。' : 'Back as it was.';
-  if (made?.do !== 'start' || !made.seconds) return plain;
-  const at = timers.findIndex((t) => t.seconds === made.seconds && (t.label || '') === (made.label || ''));
-  if (at === -1) return plain;
-  const name = (t) => t.label || clock(t.seconds), rest = timers.filter((t, i) => i !== at).map(name).join(zh ? '、' : ', ');
-  return zh ? `已取消：${name(timers[at])}。${rest} 还在走。` : `Removed: ${name(timers[at])}. Still running: ${rest}.`;
-}
 const MORE = /\b(?:more|another|extra|extend|extended|add|push|prolong|have|additional|plus|on top|longer|increase|(?:stick|bung|bum|chuck|throw|whack|tack|pop|put|slap|take|give)\b[^~]*~[^~]*\b(?:on|onto|long)(?: (?:it|that|there|top))?$)\b/;
 const LESS = /~ (?:less|shorter|off|sooner|earlier)\b|\b(?:less|minus|shorter) (?:by )?~|\b(?:take|knock|shave|cut|drop)(?: off)?(?: it| that)?(?: (?:by|down by|off))? ~|\b(?:reduce|shorten|decrease|lower)\b[^~]* by ~|(?:[少减]|短(?!了))[^，,。~]{0,3}~|提前~/u;
 const ZH_MORE = /加|[再多][^，,。~]{0,6}~|延|续|~(?:更多|多)|extend|\bmore\b|久一点~|家~/iu;
@@ -275,13 +257,10 @@ function running(said, now, here) {
     // after an answer, "never mind" is about the answer: the timer behind it stays
     if (now.last?.answered && last?.did !== 'rang' && REMARK.test(said.raw.trim())) return null;
     // "cancel them all" means every one, also right after one was started
+    if (timers.length > 1 && (zh ? ZH_ALL : ALL).test(said.s) && timers.some((t) => t.at) && !/remind|提醒/i.test(said.s)) return { reply: zh ? '什么都没有改：这样会把提醒也删掉。要全删，请说“取消所有计时器和提醒”。' : 'Nothing was changed: that would remove your reminders too. To remove everything, say: stop all timers and reminders.' };
     if (timers.length > 1 && (zh ? ZH_ALL : ALL).test(said.s)) return { say: zh ? '取消所有计时器' : 'Stop all timers' };
-    // "cancel the first one" says which, so it is not the one just started
-    const nth = /\b(first|second|third)\b/i.exec(said.s)?.[1].toLowerCase();
-    if (timers.length > 1 && nth && !/timer/i.test(said.s)) return { say: `stop the ${nth} timer` };
-    if (timers.length > 1 && (nth || /\b(?:oldest|other)\b|第[一二三]/i.test(said.s))) return null;
     // right after a second one was started, it is that one
-    if (last?.kind === 'timer' && last.did === 'start' && timers.length > 1) return to('undo', {}, gone(timers, now.last?.text, zh));
+    if (last?.kind === 'timer' && last.did === 'start' && timers.length > 1) return to('undo', {}, zh ? '已撤回。' : 'Back as it was.');
     return { say: zh ? '停止计时器' : 'Stop the timer' };
   }
   if (here && !zh && got([/^(?:give it |it needs |needs |need |just |add |let |go |cook |make |extend |stretch |it |this |that |by |for )*(?:a (?:little|bit|little bit|tiny bit|touch)(?: bit)?)(?: longer| more(?: time)?| extra)$|^(?:add|extend|lengthen|prolong)(?: it| that| this| the timer)?(?: by)? a (?:little|bit|little bit)(?: longer| more)?$/])) return to('add', { seconds: 60 }, '1 minute more.');
@@ -393,70 +372,11 @@ export function means(heard, now) {
     const back = /^(?:(?:no|oh|wait|actually)[, ]+)?(?:put (?:it|them) back|undo(?: (?:that|it))?|恢复|放回去|撤销|撤回)$/iu.test(said);
     const no = /^(?:no|nope|don'?t|cancel|never ?mind|(?:no[, ]+)?(?:keep (?:it|them)|leave (?:it|them)))$|^(?:不用?了?|不要|算了|取消)$/i.test(said);
     if (yes || back || no) { const answer = yes || (back && now.about.asking === 'undo') ? 'yes' : 'no';
-      const kept = back && answer === 'no';                  // "undo" at "Delete the list?": it was not deleted
-      return { sure: true, whole: true, tool: { kind: 'list', do: answer }, reply: kept ? (heard.zh ? '什么都没有删。' : 'Nothing was deleted.') : heard.zh ? '好的。' : 'OK.' }; }
+      return { sure: true, whole: true, tool: { kind: 'list', do: answer }, reply: heard.zh ? '好的。' : 'OK.' }; }
   }
-  const word = heard.raw.trim(), going = now.about?.timers ?? now.timers ?? [];
-  const onlyOne = (x) => { const found = going.filter((t) => t.label && t.label.toLowerCase() === x.toLowerCase()); return found.length === 1 ? found[0].label : null; };
-  // "cancel the reminder to call the client" is the one of that name, set as a length of time too
-  const about = /^(?:please )?(?:cancel|delete|stop|remove) (?:the |my )?reminder (?:to|about|for) (.{2,60}?)(?: please)?[.!]*$/i.exec(word);
-  if (about && onlyOne(about[1]) && !going.find((t) => t.label === onlyOne(about[1])).at) return { sure: true, say: `stop the ${onlyOne(about[1])} timer` };
-  // one has just rung: asking about it has silenced it already, so it is gone from what is held
-  const rang = now.about?.last?.kind === 'timer' && now.about.last.did === 'rang';
-  const snooze = /^snooze(?: (?:it|that))?(?: (?:for )?([\w-]+) minutes?)?[.!]*$/i.exec(word);
-  if (snooze && rang) {
-    const n = !snooze[1] ? 5 : /^\d+$/.test(snooze[1]) ? Number(snooze[1]) : number(snooze[1].toLowerCase());
-    if (n > 0) return { sure: true, whole: true, tool: { kind: 'timer', do: 'add', seconds: n * 60, it: true }, reply: `${n} ${n === 1 ? 'minute' : 'minutes'} more.` };
-  }
-  if (snooze && now.has.includes('timer')) return { sure: true, whole: true, reply: 'Nothing is ringing. For a new timer, say: set a timer for five minutes.' };
-  if (rang && /^(?:please )?(?:stop|turn off|silence|cancel|shut off|switch off) (?:the |that )?(?:beeping|beep|ringing|noise|alarm)(?: please)?[.!]*$/i.test(word)) return { sure: true, whole: true, reply: 'It has stopped ringing.' };
-  // "unpause" only ever takes a pause back
-  if (/^(?:please )?un-?pause(?: (?:it|that|the timer))?(?: please)?[.!]*$/i.test(word)) {
-    const held = going.filter((t) => t.paused);
-    if (!held.length) return { sure: true, whole: true, reply: 'Nothing is paused.' };
-    if (held.length > 1) return { sure: true, whole: true, reply: `Which one? Say: ${held.map((t) => `resume ${t.label || 'the timer'}`).join(', or ')}.` };
-  }
-  // "hold the pasta", "continue the egg": a timer of that name
-  const byWord = /^(?:please )?(hold|continue) (?:the |my )?(.{2,30}?)(?: please)?[.!]*$/i.exec(word);
-  if (byWord && onlyOne(byWord[2])) return { sure: true, say: `${byWord[1].toLowerCase() === 'hold' ? 'pause' : 'resume'} ${onlyOne(byWord[2])} timer` };
-  // "put the pasta on for ten minutes" starts its timer; "set a potato timer" has no length yet
-  const cooked = /^(?:please )?(?:put|start) (?:the |some )?(pasta|rice|eggs?|potato(?:es)?|noodles|soup|pizza|chicken|beans|oven|kettle|bread|cake)(?: on)? for ([\w-]+|an?) (seconds?|minutes?|hours?)(?: please)?[.!]*$/i.exec(word);
-  if (cooked) return { sure: true, say: `set a timer for ${cooked[2]} ${cooked[3]} for ${cooked[1].toLowerCase()}` };
-  const unsized = /^(?:please )?(?:set|start) an? (pasta|rice|egg|potato|noodle|soup|pizza|chicken|bean|oven|bread|cake|tea|laundry) timer(?: please)?[.!]*$/i.exec(word);
-  if (unsized) return { sure: true, whole: true, reply: `How long? Say: set a ${unsized[1].toLowerCase()} timer for ten minutes.` };
-  const forgot = /^(?:please )?(?:don'?t|do not) (?:forget to tell me|let me forget) (in [\w -]{1,30}? (?:seconds?|minutes?|hours?)) to (.+?)[.!]*$/i.exec(word);
-  if (forgot) return { sure: true, say: `remind me ${forgot[1]} to ${forgot[2]}` };
-  // "cancel the second one" of two timers: by its place, and not a name
-  const placed = going.length > 1 && /^(?:please )?(?:cancel|stop|delete) the (first|second|third) one(?: please)?[.!]*$/i.exec(word);
-  if (placed) return { sure: true, say: `stop the ${placed[1].toLowerCase()} timer` };
-  // "another timer for five minutes" is a second one
-  const again = /^(?:and )?(?:(?:set|start) )?another (?:timer (?:for )?|for )([\w-]+(?: and a half)? (?:seconds?|minutes?|hours?))(?: please)?[.!]*$/i.exec(word);
-  if (again) return { sure: true, say: `set a timer for ${again[1]}` };
-  // "pause the pasta", and "pasta" or "the second one" after it was asked which: the one timer of that name
-  const halt = /^(pause|resume) (?:the |my )?([\w' -]{2,30}?)(?: please)?[.!]*$/i.exec(word);
-  if (halt && onlyOne(halt[2])) return { sure: true, say: `${halt[1].toLowerCase()} the ${onlyOne(halt[2])} timer` };
-  const which = going.length > 1 && /^(?:please )?(stop|cancel|pause|resume)(?: the| my)?(?: timer)?[.!]*$/i.exec(String(now.last?.text ?? '').trim());
-  if (which) {
-    const answer = word.replace(/[.!]+$/, '').replace(/^(?:the )/i, '').replace(/ (?:one|timer)$/i, '');
-    const nth = ['first', 'second', 'third', 'fourth'].indexOf(answer.toLowerCase()), label = onlyOne(answer) ?? (nth >= 0 && nth < going.length ? going[nth].label : null);
-    if (label) return { sure: true, say: `${which[1].toLowerCase()} the ${label} timer` };
-    if (nth >= 0 && nth < going.length) return { sure: true, say: `${which[1].toLowerCase()} the ${answer.toLowerCase()} timer` };
-  }
-  // "set a timer for ten bananas": a length word that is not understood is asked about, and never read as a time of day
-  const odd = /^(?:set|start) (?:a |an )?timer for (?:\d+|two|three|four|five|six|seven|eight|nine|ten|fifteen|twenty|thirty) ([a-z]{3,})[.!]*$/i.exec(word);
-  if (odd && /^(?:m[aiu]n|sec|ho?u)[a-z]*$/i.test(odd[1]) && !/^(?:minutes?|seconds?|hours?|secs?|mins?)$/i.test(odd[1])) return { sure: true, whole: true, reply: 'How long? Say for example: ten minutes.' };
   const told = heard.raw.trim(), stoppedNow = now.about?.last?.did === 'stop' || now.about?.last?.did === 'off';
   // "no, keep them" right after a cancel is that cancel taken back
   if (stoppedNow && !now.last?.answered && /^(?:(?:no|oh|wait|actually)[, ]+)*(?:keep (?:it|them|that)|don'?t cancel(?: (?:it|them|that))?)[.!]*$/i.test(told)) return { sure: true, say: 'undo' };
-  // after "add five minutes" or "take off five", "make that two" or "no, ten" may mean the five: nothing is changed
-  const fixed = /^(?:(?:no|oh|actually|sorry|wait)[, ]+){0,2}(?:make that|i meant|i mean) ([\w-]+?)(?: minutes?)?(?: instead)?[.!]*$|^(?:(?:no|sorry|actually|wait)[, ]+){1,2}([\w-]+?)(?: minutes?)?[.!]*$|^(?:不对[，,]?)?改成([零一二两三四五六七八九十百\d]+)分钟?[。！]*$/iu.exec(told);
-  const want = fixed && (fixed[1] ?? fixed[2] ?? fixed[3]);
-  if (want && now.about?.last?.kind === 'timer' && now.about.last.did === 'add' && (now.about?.timers ?? now.timers ?? []).length && (fixed[3] || /^\d+$/.test(want) || number(want.toLowerCase()) > 0)) {
-    const n = /^\d+$/.test(want) || fixed[3] ? want : number(want.toLowerCase());
-    return { sure: true, whole: true, reply: fixed[3] ? `什么都没有改。要改成${n}分钟，请说：计时器改成${n}分钟。` : `Nothing was changed. For ${n} ${n === 1 ? 'minute' : 'minutes'} in all, say: make it ${n} ${n === 1 ? 'minute' : 'minutes'}.` };
-  }
-  // a stopped timer is not changed by a correction
-  if (want && now.about?.last?.kind === 'timer' && ['stop', 'off'].includes(now.about.last.did) && !(now.about?.timers ?? now.timers ?? []).length) return { sure: true, whole: true, reply: fixed[3] ? '什么都没有改：计时器已经停了。' : 'Nothing was changed. That timer was stopped. To bring it back, say: undo.' };
   // "make that two instead" may mean the second one: a bare number that would cut a timer to under a third is not done
   const bare = /^(?:(?:no|oh|actually)[, ]+)?make (?:it|that) (\d{1,3}|[a-z]+)(?: instead)?[.!]*$/i.exec(told);
   const less = bare ? (/^\d+$/.test(bare[1]) ? Number(bare[1]) : number(bare[1].toLowerCase())) : 0;
@@ -464,9 +384,9 @@ export function means(heard, now) {
   const named8 = /^(?:set|start|put on) (?:a|an) ([a-z]+) timer for (\d{1,3}|[a-z]+)[.!]*$/i.exec(told);
   if (named8 && !/^(?:new|second|another|little|quick|short|long)$/i.test(named8[1]) && (/^\d+$/.test(named8[2]) || number(named8[2].toLowerCase()) > 0)) return { sure: true, say: `set a ${named8[1]} timer for ${named8[2]} minutes` };
   // only after a sentence that was about a timer: "no, make it two" after a list or an answer is about that
-  if (less > 0 && (now.last?.timers?.length || (now.about?.last?.kind === 'timer' && ['start', 'add', 'set', 'pause', 'resume'].includes(now.about.last.did))) && (now.about?.timers ?? now.timers ?? []).some((t) => t.left > 0 && less * 60 < t.seconds / 3)) return { sure: true, whole: true, reply: `Nothing was changed. For ${less} ${less === 1 ? 'minute' : 'minutes'}, say: make it ${less} ${less === 1 ? 'minute' : 'minutes'}.` };
+  if (less > 0 && now.last?.timers?.length && (now.about?.timers ?? now.timers ?? []).some((t) => t.left > 0 && less * 60 < t.seconds / 3)) return { sure: true, whole: true, reply: `Nothing was changed. For ${less} ${less === 1 ? 'minute' : 'minutes'}, say: make it ${less} ${less === 1 ? 'minute' : 'minutes'}.` };
   // "Fish is up, kill the fish timer": the news before the order is not part of it
-  const news = /^(?:(?:right|ok(?:ay)?|oh|so|alright)[, ]+)?[^,.!?]{1,30}(?:\b(?:is|are)|'s|'re) (?:up|done|ready|out|cooked)(?:[,.!]+ +(?:(?:so|and|then)[, ]+)?| +(?:so|and|then) +)((?:please )?(?:kill|stop|cancel|clear|delete|remove|end|turn off)\b.+\btimer\b.*)$/i.exec(heard.raw.trim());
+  const news = /^[^,.!?]{1,30}(?:\b(?:is|are)|'s|'re) (?:up|done|ready|out|cooked)(?:[,.!]+ +(?:(?:so|and|then)[, ]+)?| +(?:so|and|then) +)((?:please )?(?:kill|stop|cancel|clear|delete|remove|end|turn off)\b.+\btimer\b.*)$/i.exec(heard.raw.trim());
   if (news) return { sure: true, say: news[1] };
   const afresh = !heard.zh && heard.raw.trim().match(NEW_AFTER_ALL);
   if (afresh) return { sure: true, reply: `Nothing was changed. Say it in one go, for example: remind me in ${afresh[1]} ${afresh[2]} to feed the cat.` };
@@ -562,6 +482,7 @@ export function means(heard, now) {
     if ((last || here) && (said.zh ? ZH_UNDO : UNDO).test(c)) return tool('undo', !said.zh ? 'Back as it was.' : last?.did === 'start' ? '已撤回。' : '已恢复。');
     if ((last && !['start', 'rang'].includes(last.did)) || (kind === 'timer' && now.about.timers?.length > 1)) if ((said.zh ? ZH_OTHER : OTHER).test(c)) return tool('other', said.zh ? '换成另一个。' : 'The other one.');
   }
+  if (/\b(?:stop|cancel|clear|kill|delete|remove|end)\b[^.]*\b(?:all|every)\b[^.]*\btimers?\b|(?:停|取消|删|关)[^。]*(?:所有|全部)[^。]*(?:计时|定时)|(?:所有|全部)[^。]*(?:计时|定时)[^。]*(?:停|取消|删|关)/i.test(said.s) && !/remind|提醒/i.test(said.s) && (now.about?.timers ?? now.timers ?? []).some((t) => t.at)) return { sure: true, reply: said.zh ? '什么都没有改：这样会把提醒也删掉。要全删，请说“取消所有计时器和提醒”。' : 'Nothing was changed: that would remove your reminders too. To remove everything, say: stop all timers and reminders.' };
   // "stop the timer, no wait, pause it": the last word holds, and nothing is ended
   if (runs && PAUSE_AFTER_ALL.test(said.s)) return { sure: true, say: 'Pause the timer' };
   if (runs && /^(?:stop|cancel|clear) everything,? (?:all )?(?:the|my) timers(?:,? i mean)?$/.test(said.s)) return { say: 'Stop all timers' };

@@ -2,7 +2,7 @@
 // answers: one thing that worked and one to try. All of it is held here and gone when it closes.
 import { cut, wrap, inLanguage, LINE_WIDTH, PASS, STAY } from './text.js';
 import { makeMenu, MENU_KEYS, spaced, touchWords } from './menu.js';
-import { makeSpeaker, meantElsewhere, SPEAK } from './speak.js';
+import { makeSpeaker, SPEAK } from './speak.js';
 import { thinkScreen } from './voice.js';
 import { failure } from './phone.js';
 import { labelled } from './language.js';
@@ -32,7 +32,7 @@ export default {
     const { post, open, leave, redraw } = page;
     let p = null;                          // the practice; a new one is a new object, so that a late answer to an old one is seen as such
     const w = () => inLanguage(WORDS, p.lang);
-    const speaker = makeSpeaker(page, (text) => said(text), { orders: true });
+    const speaker = makeSpeaker(page, (text) => said(text));
     const begin = (scene, hard = false) => { speaker.stop(); speaker.drop(); speaker.speak(scene.lang); p = { ...scene, hard, talk: [], them: hard ? inLanguage(WORDS, scene.lang).toughHello : scene.opener, last: scene.turns, at: 'talk', problem: '', menu: null, result: null }; };
 
     /** The wearer has answered: what does the other person say to that? */
@@ -129,7 +129,6 @@ export default {
         if (p.at === 'talk' && speaker.state === 'ready' && p.talk.length) { speaker.drop(); finish(); }
       },
       typed(text) {
-        if (meantElsewhere(text, { orders: true })) return null;
         if (p.at === 'reply' && p.problem) { p.them = p.talk.pop().them; p.at = 'talk'; p.problem = ''; }   // in place of the answer that did not arrive
         if (p.at === 'reply' || (p.at === 'wait' && !p.problem)) return false;
         if (p.at !== 'talk') return null;

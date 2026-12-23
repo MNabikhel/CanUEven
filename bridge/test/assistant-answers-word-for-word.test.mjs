@@ -164,7 +164,7 @@ what is the tallest mountain
 how do planes fly`.split('\n');
 const REPLY = "I've added a note. Sure, done. They do it when content.";
 
-test('150 ordinary questions: the answer whole, under the line when it claims a deed', async (t) => {
+test('150 ordinary questions: the answer word for word, even when the model calls each one an order', async (t) => {
   assert.ok(QUESTIONS.length >= 150, `${QUESTIONS.length}`);
   for (const q of QUESTIONS) for (const text of [q, `${q}?`]) for (const said of ['order', 'question', '']) assert.equal(isOrder(text, said), false, `${text} ${said}`);
   const w = await watched(t, { answer: `[order] ${REPLY}` });
@@ -172,7 +172,7 @@ test('150 ordinary questions: the answer whole, under the line when it claims a 
   for (const q of QUESTIONS) {
     const before = w.model.asked.length, got = await w.ask(q);
     if (w.model.asked.length === before) continue;                        // a feature answered it
-    asked++; assert.ok(got.reply.endsWith(REPLY), `${q}: ${got.reply}`); assert.equal(got.tool, undefined, q);
+    asked++; assert.equal(got.reply, REPLY, q); assert.equal(got.tool, undefined, q);
   }
   assert.ok(asked >= 140, `${asked}`);
 });

@@ -867,7 +867,7 @@ async function ask(route, init, { question = '', again = '', whole = null } = {}
   if (again) { card = beginAgain(again); cardChanged(); } else if (question) { begin(question); cardChanged(); }
   let r, problem = null, how = again;
   // the computer is told that tools can open here, and what is on the display (a step, for example)
-  init.headers = { ...init.headers, 'X-Tools': btoa(String.fromCharCode(...utf8.encode(JSON.stringify({ about: tools.about, has: tools.has, timers: tools.timers, older: tools.older, hour12: twelve() })))) };
+  init.headers = { ...init.headers, 'X-Tools': btoa(String.fromCharCode(...utf8.encode(JSON.stringify({ about: tools.about, has: tools.has, timers: tools.timers, hour12: twelve() })))) };
   try {
     const onEvent = (ev) => {
       if (ev.heard) {
@@ -908,8 +908,6 @@ async function ask(route, init, { question = '', again = '', whole = null } = {}
     throw problem;
   }
   if (r.heard) replacing = '';
-  // a work answer: Work IQ is on, so from now on its switching off is asked about every few seconds
-  if (r.workIq && !health?.workIq?.on) checkHealth().then(upToDate);
   if (r.lang ?? r.tool?.lang) spokenIn(r.lang ?? r.tool.lang);
   if (r.forget || (r.tool?.kind === 'touch' && ['new', 'forget'].includes(r.tool.do))) { card = null; lastAsked = { q: '', turn: '' }; }
   if (r.tool?.wiped) wipedSeen = r.tool.wiped;   // said here: this page clears itself
@@ -1527,7 +1525,7 @@ function heardWiped(wiped = '') {
 }
 /** Work IQ went off: its answers go from the display, from a swipe back, and from the tools, at that moment. */
 function leaveWorkIq() {
-  card = null; lastAsked = { q: '', turn: '' }; tools.leaveWorkIq(); toolButtons();
+  card = null; lastAsked = { q: '', turn: '' }; tools.forgetAll(); toolButtons();
   if (started && !listening && !starting && !closed && !leaving) setTimeout(goHome, 0);   // after this check has drawn the rest
 }
 async function checkHealth() {
