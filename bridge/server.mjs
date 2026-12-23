@@ -50,7 +50,7 @@ import {
 import { glassApps } from './features/glassapps.mjs';
 import { connectorsFor } from './connectors/index.mjs';
 import { makeMaker, DECLINED } from './builder/maker.mjs';
-import { whoBuilds, sendToBuild } from './builder/stays.mjs';
+import { whoBuilds, sendToBuild, holdsBack, DAY_MS } from './builder/stays.mjs';
 import { makeBuilder, buildChanges, chosen as chosenBuilder, builderView, bestOf, nameOf, sameBuilder, chosenModel as chosenBuildModel } from './builder/model.mjs';
 import { wishFor, answerKind, changeFor, whereFor } from './builder/wish.mjs';
 import { mayUse, OWN } from './assistant/allowed.mjs';   // chat: off means off
@@ -289,10 +289,10 @@ let workIqChanged = new AbortController();
 let workIqLeftAt = 0;                                                   // when it was last switched off or changed
 // The moment Work IQ was last on (a time, nothing else) is kept beside the settings, so that a restart does not forget
 // it. With it on at the start, or a note that cannot be read: now.
-const workIqNote = path.join(path.dirname(paths.settings), 'workiq-on-at');
+const workIqNote = path.join(paths.local, 'workiq-on-at');
 function noteWorkIq() {
   workIqLeftAt = Date.now();
-  try { fs.writeFileSync(workIqNote, String(workIqLeftAt)); } catch { /* it holds until CanUEven is closed */ }
+  try { fs.mkdirSync(paths.local, { recursive: true }); fs.writeFileSync(workIqNote, String(workIqLeftAt)); } catch { /* it holds until CanUEven is closed */ }
 }
 /** For one question. cancel: what the model is to be called off by. end(e): the error to show for e. */
 function untilWorkIqChanges(workIq, cancel) {
@@ -702,7 +702,12 @@ function markPages() {
 const pageStays = (page) => page.stays === true || (page.stays !== false && workIqKnown);
 markPages();
 if (cfg.workIq) noteWorkIq();
-else try { workIqLeftAt = Number(fs.readFileSync(workIqNote, 'utf8')) || Date.now(); } catch (e) { if (e.code !== 'ENOENT') workIqLeftAt = Date.now(); }
+else try { workIqLeftAt = Number(fs.readFileSync(workIqNote, 'utf8')) || Date.now(); } catch (e) {
+  // no note, but Work IQ has been set up here (by a version that wrote none): taken as today, once
+  if (e.code !== 'ENOENT') workIqLeftAt = Date.now();
+  else try { if (/^\s*WORK_IQ\w*=(?!\s*(?:0|false|off|no)?\s*$)/mi.test(fs.readFileSync(paths.settings, 'utf8'))) noteWorkIq(); } catch { /* no settings file yet */ }
+}
+holdsBack(() => Boolean(cfg.workIq) || Date.now() - workIqLeftAt < DAY_MS);
 
 /** Start building an app, or changing the app with this id. Returns at once. */
 const CANNOT_START = 'The new version had a mistake in its code and could not start. Ask again, or ask for something smaller.';

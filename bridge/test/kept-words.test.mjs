@@ -63,3 +63,16 @@ test('on the glasses: a tap keeps it here, a swipe asks the service after all, a
   assert.deepEqual(await run('down'), { posts: ['kept-no', 'kept-ask'], asked: ['private note, buy ink'] });
   assert.deepEqual(await run('close'), { posts: ['kept-no'], asked: [] });
 });
+
+test('for a day after Work IQ was on, nothing at all leaves for a cloud service that builds', async () => {
+  const { sendToBuild, holdsBack } = await import('../builder/stays.mjs');
+  let sent = 0;
+  const cloudBuilder = { cloud: true, ask: () => ++sent }, here = { cloud: false, ask: () => ++sent };
+  holdsBack(() => true);
+  assert.throws(() => sendToBuild(cloudBuilder, { tapped: true }, {}), /in the last day/);
+  assert.equal(sent, 0);
+  sendToBuild(here, { tapped: true }, {});
+  holdsBack(() => false);
+  sendToBuild(cloudBuilder, { tapped: true }, {});
+  assert.equal(sent, 2);
+});
