@@ -50,7 +50,7 @@ import {
 import { typedHere } from './features/reminders.mjs';
 import { glassApps } from './features/glassapps.mjs';
 import { connectorsFor } from './connectors/index.mjs';
-import { makeMaker, DECLINED } from './builder/maker.mjs';
+import { makeMaker, DECLINED, stoppedByWorkIq } from './builder/maker.mjs';
 import { olderLine } from './features/older.mjs';
 import { whoBuilds, sendToBuild, holdsBack, looksWith, lookFirst, DAY_MS, TODAY } from './builder/stays.mjs';
 import { makeBuilder, buildChanges, chosen as chosenBuilder, builderView, bestOf, nameOf, sameBuilder, chosenModel as chosenBuildModel } from './builder/model.mjs';
@@ -1818,6 +1818,7 @@ async function applySettingsNow(input, overtaken) {
   sightOn(paths.kept, cfg);                                               // another service, address or key: the switch for the apps is off again
   markPages();
   if (otherWorkIq) { workIqChanged.abort(); workIqChanged = new AbortController(); }
+  if (otherWorkIq && cfg.workIq) maker.halt((job) => job.to, (job) => stoppedByWorkIq(job.to));   // a cloud service at work on an app
   if (cfg.workIq?.via !== 'program') stopWorkIqProgram();
   // Work IQ is on: a phone that was let in over plain Wi-Fi until now gets no more answers. Home
   // says so at once, not only after the phone's next sign of life, up to half a minute later.
