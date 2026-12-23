@@ -62,6 +62,8 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
   }
 
   const busy = (job) => job && (job.state === 'building' || job.state === 'asking');
+  // a question of its own would never be "done": say what it waits for
+  const inHand = (id, building) => (jobs.get(id)?.state === 'asking' ? 'It is waiting for your answer to a question. Answer that first, under Apps on the computer.' : building);
   let under = '';                          // an app that is still open, with an answer over it on the display
   function look(id) { current = { id, at: now() }; under = ''; }
   /** The app a sentence can be about without naming it: { id, open }. open: on the display, or a moment ago. */
@@ -77,7 +79,7 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
     if (wish.length > MAX_REQUEST) throw fail(`Keep the description under ${MAX_REQUEST} characters.`);
     if (!id) mayWish(wish, lang, looksUp);
     const was = id ? store.get(id) : null;                                  // "not here any more" if it was deleted
-    if (id && busy(jobs.get(id))) throw fail('It is being changed right now. Wait for that to finish, then ask for the next change.', 409);
+    if (id && busy(jobs.get(id))) throw fail(inHand(id, 'It is being changed right now. Wait for that to finish, then ask for the next change.'), 409);
     if ([...jobs.values()].filter((j) => j.state === 'building').length >= MOST_JOBS) throw fail('Three apps are being built already. Wait for one to finish.', 429);
     // One that came with CanUEven is not changed: the change becomes an app of the owner's own
     const mine = was && !was.included;
@@ -234,7 +236,7 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
     marked: (id) => { try { return jobs.get(id)?.stays === true || store.stays(id); } catch (e) { return e.status !== 404; } },      // cannot be read: rather too careful
     names: () => store.list().map(({ id, name, included }) => ({ id, name, included })),
     undo(id) {
-      if (busy(jobs.get(id))) throw fail('It is being changed right now. Undo when that is done.', 409);
+      if (busy(jobs.get(id))) throw fail(inHand(id, 'It is being changed right now. Undo when that is done.'), 409);
       let was = null;                                                      // damaged: nothing to put back later
       try { was = { about: store.get(id), code: store.code(id) }; } catch (e) { if (e.code === 'held') throw e; }
       store.undo(id, (name) => freeName(name, id)); if (was) undone.set(id, [...(undone.get(id) ?? []), was]); else undone.delete(id);      // it can refuse: only then is an open one closed
@@ -244,7 +246,7 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
     redo(id) {
       const was = undone.get(id)?.at(-1);
       if (!was) throw fail('There is no undone change to put back.', 409);
-      if (busy(jobs.get(id))) throw fail('It is being changed right now. Wait for that to finish.', 409);
+      if (busy(jobs.get(id))) throw fail(inHand(id, 'It is being changed right now. Wait for that to finish.'), 409);
       store.save(id, { ...was.about, name: freeName(was.about.name, id) }, was.code);
       undone.get(id).pop(); if (!undone.get(id).length) undone.delete(id);
       return changed(id);
@@ -261,7 +263,7 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
       return begin(`Correct the mistake that stopped the app while it was used: ${kind}${/^[a-z]{2,12}$/i.test(f.what ?? '') ? ` in ${f.what}` : ''}${line ? `, line ${f.line}: ${line}` : ''}`.slice(0, MAX_REQUEST), { id, lang });
     },
     remove(id) {
-      if (busy(jobs.get(id))) throw fail('It is being changed right now. Delete it when that is done.', 409);
+      if (busy(jobs.get(id))) throw fail(inHand(id, 'It is being changed right now. Delete it when that is done.'), 409);
       store.remove(id); runner.drop(id); jobs.delete(id); done.delete(id); undone.delete(id);
     },
     /** For the glasses: how is it going? { state: 'building' | 'asking' | 'failed' | 'ready' | 'stopped' | 'gone', ... } */

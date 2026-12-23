@@ -144,6 +144,12 @@ test('one question at most: the answer goes to the model, a second question gets
   assert.equal(v.maker.news(job.id).state, 'asking'); assert.equal(v.asked.length, 0);
   v.maker.answer(job.id, ''); assert.equal(v.maker.news(job.id).state, 'stopped', 'nothing was said about it: nothing is built');
 });
+test('a change that is waiting for an answer says so, not that it is being made', async () => {
+  const w = workshop([reply(), 'QUESTION: Which sport?']);
+  const { id } = w.maker.begin('count my water'); await w.settled(id);
+  w.maker.begin('make it count sport', { id }); await until(() => w.maker.job(id)?.state === 'asking');
+  for (const ask of [() => w.maker.begin('shorter', { id }), () => w.maker.undo(id), () => w.maker.remove(id)]) assert.throws(ask, /waiting for your answer/);
+});
 test('a change is a new version that can be undone, what the app kept stays, and an open one is closed first', async () => {
   const w = workshop([reply(), reply('Water Count', COUNTER.replace('one more', 'more'))]);
   const { id } = w.maker.begin('count my water'); await w.settled(id); w.store.keep(id, { n: 3 });
