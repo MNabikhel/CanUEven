@@ -164,7 +164,7 @@ function takeApart(g, said) {
       // "leave at six" or 六点下班, said after six in the morning, is the evening, not tomorrow morning
       if (m !== null && m < 10 * 60 && !/\d\s*a\.?m\b|\bmorning\b|早上|早晨|上午|凌晨/i.test(s)) m += 12 * 60;
       if (m !== null && /midnight|午夜|半夜|零点|零點/i.test(s)) m = 24 * 60; else if (m !== null && m < 4 * 60) m += 24 * 60;   // past midnight is tonight
-      if (m !== null) { out.push(when === 'tomorrow' ? { later: true } : { leave: m }); continue; }
+      if (m !== null) { out.push(when === 'tomorrow' ? { later: true } : { leave: m, ...(TODAY.test(whole) ? { today: true } : {}) }); continue; }
     }
     // a clock time that is no leaving time: an appointment, which stands where it was said to be
     if (p.times.length && !GOES.test(s) && !UNDOES.test(s) && !UNSURE.test(s) && !CAME.test(s)) {
@@ -209,24 +209,24 @@ function fitting(tasks, said) {
 }
 
 // ---- what is kept
-let w, now = 0, own = [], todo = {}, leaveAt = null, run = null, events = [], list = [], read = 0, stale = false, calendar = false, todos = false, loaded = false, busy = false, asked = 0;
+let w, now = 0, own = [], todo = {}, leaveAt = null, run = null, events = [], list = [], read = 0, stale = false, calendar = false, todos = false, loaded = false, busy = false, asked = 0, leaveDay = '';
 let broke = false;                                                             // connected, and could not be read: that is no sample day
 let rolling = false;                                                          // the picture on the way is up
 let back = null;                                                              // "Not today" can be taken back until the next touch
 let doneDay = '', chosen = null, open = null, at = 0, note = '', looking = null, drawn = '', shownFinish = 0, again = 0;
 function load(g) {
   const k = g.load('day', {});
-  own = Array.isArray(k.own) ? k.own : []; todo = k.todo && typeof k.todo === 'object' ? k.todo : {}; leaveAt = Number.isFinite(k.leave) ? k.leave : null; run = k.run ?? null; doneDay = k.done ?? ''; askedOn = Array.isArray(k.askedOn) ? k.askedOn.slice(0, 2) : [];
+  own = Array.isArray(k.own) ? k.own : []; todo = k.todo && typeof k.todo === 'object' ? k.todo : {}; leaveDay = k.leaveDay ?? ''; leaveAt = Number.isFinite(k.leave) && (!leaveDay || leaveDay === dayOf(g.now().getTime())) ? k.leave : null; run = k.run ?? null; doneDay = k.done ?? ''; askedOn = Array.isArray(k.askedOn) ? k.askedOn.slice(0, 2) : [];
   const today = dayOf(g.now().getTime());
   own = own.filter((t) => !(t.came || t.at) || t.day >= today);                      // something that came up yesterday is over
 }
-const keep = (g) => g.save('day', { own: own.slice(0, 40), todo, leave: leaveAt, run, done: doneDay, askedOn });
+const keep = (g) => g.save('day', { own: own.slice(0, 40), todo, leave: leaveAt, ...(leaveDay ? { leaveDay } : {}), run, done: doneDay, askedOn });
 let count = 0;
 const newId = () => `s${now.toString(36)}${(count += 1)}`;
 function add(g, items) {
   const today = dayOf(now);
   for (const x of items) {
-    if (x.leave !== undefined) leaveAt = x.leave;
+    if (x.leave !== undefined) { leaveAt = x.leave; leaveDay = x.today ? today : ''; }
     else if (x.at !== undefined) own.push({ id: newId(), name: x.name || w.appt, at: x.at, min: x.min, guess: x.guess, day: today });
     else own.push({ id: newId(), name: x.name || w.came, min: x.min, guess: x.guess, came: x.came, day: x.day === 'tomorrow' ? dayOf(atMinute(now, 0) + 36 * 60 * MIN) : today });
   }
@@ -260,6 +260,7 @@ function sampleDay() {
 function day() {
   const sample = loaded && !calendar && !todos && !broke && !own.length && leaveAt === null && doneDay !== dayOf(now);
   if (sample) { const s = sampleDay(); return { ...plan(now, s.leave, s.meetings, s.tasks), leave: s.leave, meetings: s.meetings, tasks: s.tasks, sample }; }
+  if (leaveDay && leaveDay !== dayOf(now)) { leaveAt = null; leaveDay = ''; }   // also with the app open over midnight
   const tasks = tasksNow(), leave = leaveAt === null ? null : atMinute(now, leaveAt);
   const meetings = [...events, ...own.filter((t) => t.at && t.day === dayOf(now)).map((t) => ({ title: t.name, start: t.at, end: t.at + t.min * MIN, allDay: false, own: t.id, guess: t.guess }))];
   return { ...plan(now, leave, meetings, tasks), leave, meetings, tasks, sample };
@@ -429,7 +430,7 @@ function draw(g, moving = null) {
   const d = day();
   if (open) return task(g, d);
   if (d.empty) {
-    const done = (doneDay === dayOf(now) || Object.values(todo).some((t) => t.done === dayOf(now)) || events.length);
+    const done = (doneDay === dayOf(now) || Object.values(todo).some((t) => t.done === dayOf(now)) || events.some((m) => m.start < new Date(now).setHours(24, 0, 0, 0)));
     const title = done ? w.done : w.empty, under = [done ? w.empty : w.like, ...(!todos && !broke ? [w.noTodos] : []), ...(undated() ? [say(w.unnamed, { n: undated() })] : [])].join(w.comma === '，' ? '' : ' ');
     return put(g, { words: `${title}\n${under}`, bottom: back ? w.keysTake : w.keysAdd.split('   ')[0] }, [...D.top(w.by, clock(now)), ...D.sign(done ? 'check' : 'clock', title, under, true)]);
   }
@@ -556,7 +557,7 @@ async function look(g) {
   busy = true; asked = g.now().getTime();
   let failed = '', old = false;
   try {
-    const answer = await g.use('calendar', 'events', { days: 1, most: 40 });
+    const answer = await g.use('calendar', 'events', { days: 2, most: 60 });
     events = (answer?.events ?? []).map((e) => ({ title: String(e.title || '').trim(), start: Number(e.start), end: Number(e.end), allDay: Boolean(e.allDay) }));
     calendar = true; read = g.now().getTime();
   } catch (error) {
@@ -580,11 +581,14 @@ async function look(g) {
   if (first) { chosen = null; if (failed) note = failed; }
   draw(g); homeLine(g);
 }
-async function talk(g) {
+let spokeBack = null;                                                          // what was last said can be taken back by saying so, after swipes too
+async function talk(g, undo = null) {
   let said = '';
   busy = true;
   try { said = String(await g.listen(w.hint) ?? '').trim(); } finally { busy = false; }
   now = g.now().getTime();
+  const taken = undo ?? spokeBack;
+  if (taken && /^(?:(?:please )?(?:take (?:it|that) back|undo(?: that| it)?)|撤销|撤回|撤銷)[.!。！]?$/i.test(said)) { spokeBack = null; return change(g, taken); }
   const over = said ? finishedName(said) : null;
   const items = said ? takeApart(g, said) : [];
   const gone = items.filter((x) => x.at !== undefined && !x.later && (x.at < minuteNow() || dayOf(x.at) !== dayOf(now)));
@@ -608,7 +612,7 @@ async function talk(g) {
     add(g, kept);
     // exactly what was just added can be taken back until the next touch
     const ids = new Set(own.slice(had).map((x) => x.id)), leaves = kept.some((x) => x.leave !== undefined);
-    back = () => { own = own.filter((x) => !ids.has(x.id)); if (leaves) leaveAt = was; chosen = null; keep(g); };
+    back = spokeBack = () => { own = own.filter((x) => !ids.has(x.id)); if (leaves) leaveAt = was; chosen = null; keep(g); };
     chosen = null;
   }, 1200);                                                                    // after listening the picture on the way needs its second
 }
@@ -631,7 +635,7 @@ function move(g, by) {
   chosen = all[(Math.max(0, all.indexOf(chosen)) + by + all.length) % all.length];
   return draw(g);
 }
-function begin(g) { ticked = ''; stood = null; asking = true; w = WORDS[g.lang] ?? WORDS.en; clock = (t) => g.time(t); now = g.now().getTime(); load(g); }
+function begin(g) { spokeBack = null; ticked = ''; stood = null; asking = true; w = WORDS[g.lang] ?? WORDS.en; clock = (t) => g.time(t); now = g.now().getTime(); load(g); }
 
 app({
   start(g) { begin(g); draw(g); return look(g); },
@@ -639,6 +643,7 @@ app({
     if (busy || !loaded) return undefined;
     now = g.now().getTime();
     if (note) { note = ''; return draw(g); }                                 // closing what was said leaves "take it back"
+    const undo = back;
     back = null; ticked = '';
     if (looking) { looking = null; return draw(g); }
     if (open) return choose(g, at);
@@ -647,9 +652,9 @@ app({
     // the sample shows what a tap can do: the chosen thing is not done today, and the time moves. The next tap is for your own
     const sampled = d.sample && !left && d.tasks.find((t) => t.id === chosen);
     if (sampled) return change(g, () => { left = sampled; chosen = null; back = () => { left = null; chosen = null; }; });
-    if (d.sample || d.empty || chosen === '+') return talk(g);
+    if (d.sample || d.empty || chosen === '+') return talk(g, undo);
     const piece = d.pieces.find((p) => p.id === chosen);
-    if (!piece) return talk(g);
+    if (!piece) return talk(g, undo);
     const mine = piece.titles?.find((m) => m.own);
     if (mine) { open = mine.own; at = 0; } else if (piece.kind === 'meeting') looking = piece; else { open = piece.id; at = 0; }
     return draw(g);
@@ -670,8 +675,14 @@ app({
     const tell = (title) => { g.draw({ shapes: [...D.top(w.by), ...D.sign('clock', title, w.see, true)], words: `${title}\n${w.see}` }); return title; };
     if (found.ask) return tell(w.ask);
     const { when } = whenOf(words);
+    const all = takeApart(g, words), several = all.filter((x) => x.name !== undefined && !x.day && x.at === undefined);
+    if (several.length > 1) {
+      add(g, [...several, ...all.filter((x) => x.leave !== undefined)]);
+      return tell(say(w.added, { t: several.map((x) => `${x.name || w.came}${w.comma}${say(w.min, { n: x.min })}`).join(w.comma === '，' ? '；' : '; ') }));
+    }
     // 半小时 or "an hour and a half" is written out in the line that heard it, with no {number}
-    const number = found.number ?? (/half|quarter|半|刻[钟鐘]/.test(found.say) ? g.parts(zhCut(words)).minutes : undefined);
+    // "two hours": the number heard is not the minutes
+    const number = (/hours?\b|小时|小時|钟头|鐘頭/i.test(words) ? g.parts(zhCut(words)).minutes ?? undefined : undefined) ?? found.number ?? (/half|quarter|半|刻[钟鐘]/.test(found.say) ? g.parts(zhCut(words)).minutes : undefined);
     const timed = !/下班|走|leav|go(?:ing)? home/i.test(words) && takeApart(g, words).find((x) => x.at !== undefined);
     if (timed) {
       if (when === 'other' || when === 'tomorrow' || timed.later) return tell(w.apptLater);

@@ -155,3 +155,17 @@ test('over midnight and after the clock is set back, the calendar is read again 
   await b.start();
   assert.match(b.text, /14:01/, b.text);
 });
+
+test('round 1: two tasks in one closed sentence, hours, "today" ends at midnight, take it back said aloud', async () => {
+  const r = await hears('home-by', 'I need twenty minutes for the oven quote and forty five minutes for the parts order', { at: new Date(2026, 11, 22, 15) });
+  assert.match(r.text, /Oven quote, 20 min; Forty five|Oven quote, 20 min; Parts order, 45 min/i, r.text);
+  const h = await hears('home-by', 'I need two hours for reports', { at: new Date(2026, 11, 22, 15) });
+  assert.match(h.text, /Reports, 120 min/, h.text);
+  const next = open('home-by', { at: new Date(2026, 11, 23, 9), kept: { day: { own: [{ id: 's', name: 'Slides', min: 30, guess: false, came: false, day: '2026-12-23' }], leave: 1020, leaveDay: '2026-12-22' } }, use: null });
+  await next.start();
+  assert.doesNotMatch(next.text, /before|past/, next.text);
+  const a = open('home-by', { at: new Date(2026, 11, 22, 15), kept: { day: { own: [{ id: 's', name: 'Slides', min: 30, guess: false, came: false, day: '2026-12-22' }], leave: 1080 } }, use: null });
+  await a.start(); await a.down(); await a.say('email 20 minutes'); await a.wait(1);
+  await a.down(); await a.down(); await a.say('take it back'); await a.wait(1);
+  assert.deepEqual(a.kept.day.own.map((x) => x.name), ['Slides'], a.text);
+});

@@ -216,6 +216,8 @@ When was the last time I saw Anna?
   'home-by': `When can I go home
 When am I done?
 Am I done today?
+Leave at six
+I need two hours for reports
 When can I leave?
 I need 45 minutes for the budget
 I need twenty minutes for email
