@@ -84,6 +84,7 @@ Only start, tap, up, down and tick are called by the glasses; other functions ru
 
 `;
 
+// ---- the sketch (lane-instant-apps) ---- SKETCH_RULE before the examples, and withSketches() adds one to each; readReply() reads the app without it: builder/sketch.mjs has the words
 // ---- what an app declares for the assistant (glassapps/api.md, "hears"): this part, declared() and hearsIn() ----
 // Short: a model on this computer has little room (test/assistant-kit.test.mjs counts it).
 export const HEARS_PART = `# Sentences with the app's name
@@ -124,7 +125,6 @@ function hearsIn(lines) {
 }
 
 
-// ---- the sketch (lane-instant-apps) ---- SKETCH_RULE before the examples, and withSketches() adds one to each; readReply() reads the app without it: builder/sketch.mjs has the words
 // A wish for something the wearer tells: then the one example of a small model is the app that listens
 const TELLS = /\b(?:says?|tells?|speak|talk|dictate|call out|log|notes?|notebook|write down|jot|lists?|records?|diary|journal|spen[dt]|expenses?|names?|who|remember)\b|[说說讲講记記]|告[诉訴]|清[单單]|花了/i;
 const example = (n) => `# A complete answer\n\nThe wish: ${EXAMPLES.split('\n\nThe wish: ')[n]}`;
