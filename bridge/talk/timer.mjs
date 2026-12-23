@@ -352,6 +352,7 @@ export function means(heard, now) {
   if (afresh) return { sure: true, reply: `Nothing was changed. Say it in one go, for example: remind me in ${afresh[1]} ${afresh[2]} to feed the cat.` };
   if (ALL_BUT_ONE.test(heard.raw) && (now.has.includes('timer') || now.about?.kind === 'timer')) return { sure: true, reply: heard.zh ? '什么都没有改。要停哪一个？例如：停止煮面的计时器。' : 'Nothing was changed. Say which one to stop, for example: stop the pasta timer.' };
   // said twice in a row, "undo" puts it forward again; after anything else in between, nothing comes back by it
+  if (/,\s*(?:(?:no|sorry|wait|i mean|change (?:that|it) to|make (?:it|that))[, ]+)+(?:a )?(?:quarter|half) (?:past|to)[.!]*$/i.test(heard.raw)) return { sure: true, reply: 'Nothing was set. Say it all again with the new time.' };
   const undoes = (t) => (heard.zh ? ZH_UNDO : UNDO).test(String(t ?? '').toLowerCase().replace(/[.!?。！？\s]+$/u, ''));
   if (now.about?.last?.kind === 'timer' && now.about.last.did === 'undo' && now.last?.text && !undoes(now.last.text) && undoes(heard.s)) return { reply: heard.zh ? '什么都没有改。' : 'Nothing was changed.' };
   if (NOT_AN_ORDER.some((r) => r.test(heard.raw.trim()))) return null;
@@ -386,13 +387,15 @@ export function means(heard, now) {
   // "another one, eggs, six minutes" may be a new timer or more time: the model's form reads it, nothing is guessed
   if (/^(?:and |plus )?another one\b(?!,? (?:more )?(?:minutes?|hours?|seconds?|min|sec)\b)/i.test(said.s)) return null;
   // after an answer, "undo" does not take a timer away that was only just started
-  if (last?.did === 'start' && now.last?.answered && !now.last.ordered && (said.zh ? ZH_UNDO : UNDO).test(said.s)) return null;
   const each = parts(said.s), only = each.filter((c) => !THIS.test(c));
+  const asksBack = [said.s, ...(only.length === 1 ? only : [])].some((c) => (said.zh ? ZH_UNDO : UNDO).test(c));       // "no, put it back" too
+  if (last?.did === 'start' && now.last?.answered && !now.last.ordered && asksBack) return null;
   // "no wait", "sorry, wait wait" are somebody about to put something right; with a reminder there, no word of waiting pauses anything, so that it still rings
   const waiting = runs && (said.zh ? ZH_WAIT : WAIT).exec(said.raw.trim());
   if (waiting && (waiting[1] || (now.about?.timers ?? now.timers ?? []).some((t) => t.at))) return { reply: said.zh ? '什么都没有改。' : 'Nothing was changed.' };
   // undo belongs to the last sentence: if that one did nothing, nothing older is touched
-  if (now.last && !now.last.ordered && (said.zh ? ZH_UNDO : UNDO).test(said.s) && now.about?.last?.kind === 'timer') return { reply: said.zh ? '刚才什么都没有改。' : 'Nothing was changed just now.' };
+  // the same after a sentence about a list: "put it back" is not for the timer behind it
+  if (now.last?.text && asksBack && now.about?.last?.kind === 'timer' && (!now.last.ordered || (now.about.last.did === 'start' && /\blist\b|清单/i.test(now.last.text)))) return { reply: said.zh ? '刚才什么都没有改。' : 'Nothing was changed just now.' };
   if (only.length === 1 && last?.did === 'rang' && (said.zh ? ZH_UNDO : UNDO).test(only[0])) return { reply: said.zh ? '什么都没有改。' : 'Nothing was changed.' };
   if (only.length === 1) {
     const [c] = only, tool = (what, reply) => ({ tool: { kind: 'timer', do: what }, reply });

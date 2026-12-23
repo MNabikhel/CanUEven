@@ -720,3 +720,12 @@ test('retest: "stop all the timers" keeps today\'s reminder behind the screen, a
   const got = clockAnswer(timerRequest('remind me at eleven to lock the shed'), { zone: 'UTC', cfg: { workIq: true } }, Date.parse('2026-12-22T21:50:00Z'));
   assert.equal(got.tool?.at, Date.parse('2026-12-22T23:00:00Z'), got.reply);
 });
+
+test('retest again: a word beside "put it back" takes nothing, the sentence the app tells stops everything, 下班前 is asked', async () => {
+  const soap = { kind: 'timer', timers: [{ seconds: 600, label: 'soap', left: 500 }], last: { kind: 'timer', did: 'start' } };
+  const now = { about: soap, has: ['timer'], timers: soap.timers, apps: [], last: { text: 'tell me about squid' } };
+  for (const said of ['actually no, put it back', 'no, change it back', 'no, put it back']) assert.equal(meaning(said, now)?.tool, undefined, said);
+  assert.deepEqual(timerRequest('stop all timers and reminders'), { kind: 'timer', do: 'stop', all: true });
+  const ctx = { text: '明天下班前提醒我锁门', zh: true, lang: 'zh', typed: true, about: null, has: [], apps: [], cfg: {}, folder: 'none', zone: 'UTC', script: (t) => t };
+  assert.equal((await featureFor(ctx.text, ctx))?.asked?.unread, true);
+});

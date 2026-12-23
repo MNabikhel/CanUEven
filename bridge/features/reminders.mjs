@@ -402,7 +402,9 @@ export default {
   quiet: true,                             // its sentences stay out of the log, also with LOG_TEXT=1
 
   match(text, ctx) {
-    const asked = follow(text, ctx) ?? reminderRequest(text);
+    let asked = follow(text, ctx) ?? reminderRequest(text);
+    // chinese.mjs leaves "下班前" out of its plain words: a time was said, so it is asked and not made 9:00
+    if (asked?.do === 'set' && !asked.time && !asked.second && /(?:下班|放工|午饭|晚饭)(?:以后|之后|以前|之前|后|前)/u.test(ctx.unplain ?? '')) asked = { ...asked, unread: true };
     if (!asked || ['set', 'back', 'cannot'].includes(asked.do)) return asked;
     let items;
     try { items = readReminders(ctx.folder); } catch (problem) { return { ...asked, problem }; }

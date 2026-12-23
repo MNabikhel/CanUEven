@@ -168,7 +168,7 @@ export async function featureFor(text, ctx, features = FEATURES) {
   const plain = !here.length && !ctx.maker?.answering?.() && await inPlainChinese(text, ctx);
   // "should I add milk and set a timer?" changes nothing: the model answers it. A wish chinese.mjs knows is one.
   if (!plain && onlyAsks(text) && !ctx.maker?.answering?.()) return null;
-  if (plain) { const got = await first(plain, { ...ctx, text: plain, typed: true }, here, features); if (got) return got; }
+  if (plain) { const got = await first(plain, { ...ctx, text: plain, typed: true, unplain: text }, here, features); if (got) return got; }
   const got = await first(text, ctx, here, features);
   if (got) return got;
   const off = await offPart(text, ctx);
