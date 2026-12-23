@@ -135,7 +135,7 @@ test('an app opens after the lines, at once on a tap, and never when the person 
 test('a timer that rings covers it, and the card is there again after it, with nothing agreed to', async () => {
   const g = await worn(); g.tools.take({ kind: 'timer', do: 'start', seconds: 5, label: 'egg', lang: 'en' }); g.tools.close();
   g.tools.take(card({ next: [ask('q')], lines: [line('Water', 'ok')] })); await soon(); await g.pass(4); assert.match(g.text, /^Do this/); await g.pass(1); assert.match(g.text, /Time's up/);
-  g.tools.tap(); assert.match(g.text, /^Do this/); await soon(); g.tools.tap(); await soon(); assert.ok(!g.names().includes('connect-yes'));
+  await g.wait(700); g.tools.tap(); assert.match(g.text, /^Do this/); await soon(); g.tools.tap(); await soon(); assert.ok(!g.names().includes('connect-yes'));
   g.tools.away(); g.tools.take(card({ id: 'z' })); assert.equal(g.tools.open, '', 'a card with nothing on it: the page shows the reply');
 });
 test('nine lines at most in every language, the bottom line is ours, and nothing is left out over the pages', async () => {
