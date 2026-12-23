@@ -160,12 +160,7 @@ const MEMORY = {
     const lines = linesOf(ctx.folder), on = usable(ctx), any = lines.length > 0 || unreadable(ctx.folder) > 0;
     if (asked.do === 'start') return settings(ctx.folder).on ? null : asked;
     if (asked.do === 'stop') return settings(ctx.folder).on ? asked : null;
-    if (asked.do === 'forgetLast') {
-      if (asked.plain && kept.claims(text, ctx)) return null;                 // "forget that" about a note just shown
-      // "delete that" with a timer, steps or a list on the display, just after the words that put it there, is about that
-      if (asked.plain && ['timer', 'steps', 'list', 'app'].includes(ctx.about?.kind) && orderedIt(lines.at(-1)?.said)) return null;
-      return on || any ? asked : null;
-    }
+    if (asked.do === 'forgetLast') return !aboutSomethingElse(asked, text, ctx, lines) && (on || any) ? asked : null;
     if (asked.do === 'forgetAll') return on || any ? asked : null;
     if (asked.do === 'forget') {
       // "forget about ..." and "forget Priya" are about the memory only when something in it is about that
@@ -278,6 +273,15 @@ const MEMORY = {
 };
 
 export default MEMORY;
+
+/** "Forget that" about a note just shown, or "delete that" about the timer, steps or list the words before put on the display. */
+const aboutSomethingElse = (asked, text, ctx, lines) => asked.plain && (kept.claims(text, ctx) || (['timer', 'steps', 'list', 'app'].includes(ctx.about?.kind) && orderedIt(lines.at(-1)?.said)));
+
+/** Would "forget that" be answered from the memory? For features/takeback.mjs, which is asked first. */
+export function forgetsLast(text, ctx) {
+  const asked = memoryRequest(text);
+  return asked?.do === 'forgetLast' && !asked.more && settings(ctx.folder).on && !aboutSomethingElse(asked, text, ctx, linesOf(ctx.folder));
+}
 
 /** "Set a timer and forget that": before the features that take two orders apart, so that the forgetting is not dropped. */
 export const forgetFirst = { name: 'memory', quiet: true, match: (text, ctx) => (memoryRequest(text)?.more ? MEMORY.match(text, ctx) : null), run: (asked, ctx) => MEMORY.run(asked, ctx) };

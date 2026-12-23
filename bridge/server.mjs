@@ -2007,7 +2007,7 @@ async function api(req, res, route, query) {
     if (route === 'ask-audio' && query.has('id')) {                       // the computer listened along: this is only the last piece
       const { id, from } = recordingPart(query);
       const all = await listening.take(id, from, body);
-      if (!all) return json(res, 200, { resend: true });                   // it does not have the rest (any more): the page sends all of it
+      if (!all) { noted = true; return json(res, 200, { resend: true }); }   // not a sentence yet. It does not have the rest (any more): the page sends all of it
       ({ pcm: body, text: known } = all);
     }
     let again = '', turn = newTurn();

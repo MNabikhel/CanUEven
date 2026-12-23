@@ -8,7 +8,16 @@ import kept, { noteKept, withdrawNote } from './kept.mjs';
 import { reminderDone, withdrawReminder } from './reminders.mjs';
 import { pictureHeld } from './photo.mjs';
 import { cancelWord, undoWord } from './calledoff.mjs';
+import { forgetsLast } from './memory.mjs';
+import { lastTurn } from '../memory/shown.mjs';
 
+/** "Forget that" while the memory holds something of the sentence just before (its line, or lines it showed): that is
+ *  the memory's to answer (features/memory.mjs), whatever else the sentence did. */
+function memorys(said, ctx) {
+  const turn = lastTurn();
+  if (!(turn?.id || turn?.shown?.length)) return false;
+  try { return forgetsLast(said, ctx); } catch { return false; }
+}
 const PHRASE = /^(?:(?:oh|ok|okay|no|nah|yeah|actually|wait|sorry|um+|uh+)[,.!\s]+|(?:哦|啊|哎呀?|嗯)[，,。\s]*)*(never ?mind|cancel that|forget that|scratch that|不用了|取消|撤回|撤销|撤銷|撤消|算了)(?: please)?[吧啦了]?[.!?。！？\s]*$/iu;
 const JUST_NOW_MS = 3 * 60000;             // as long as the page holds what a tool did last (glasses/index.js)
 const CLOSES = /^(?:never ?mind|不用了|算了)$/i;          // these may close without a word; the others ask for something to be undone
@@ -77,6 +86,8 @@ function match(text, ctx) {
   // "take that back", "forget it" and the like: only for the order just given. Anything else has its own meaning for them
   if (!phrase && !(fresh && (just.feature === 'takeback' || (undo ? just.tools.every(reversible) : just.tools.some(offer))))) return null;
   const asked = { phrase: phrase ?? said, undo };
+  // what waits for a tap is dropped here; anything else of "forget that" is the memory's, when it has something of it
+  if (!(fresh && just.tools.some((t) => offer(t) && t.do !== 'show')) && memorys(said, ctx)) return null;
   if (fresh && just.feature === 'takeback') return { ...asked, nothing: true };     // said twice: nothing older
   if (fresh) return just.feature === 'builder' || just.tools.every((tool) => itsOwn(tool, ctx, asked.phrase)) ? null : asked;
   // nothing was just ordered
