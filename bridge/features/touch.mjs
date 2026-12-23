@@ -37,6 +37,8 @@ const ITS_MODEL = /^(?:(?:which|what) model is this|这是(?:什么|哪个)模�
 const USE_IT = /\b(?:it|this|these)(?: thing)?(?: work)?$|^(?:这个|这)?(?:要)?怎么(?:用|使用)$/i;
 // One short word gives Whisper little to go on: "help" came out as "Hell" with three computer voices of
 // three, and "hold" as "fold" (above) with two. Only as the whole of what was said, never typed.
+const COURTESY = /^(?:(?:please|thanks|thank you|ok|okay|good ?night|请|請|谢谢|謝謝|晚安|好的?)[\s,.!，。！、]+|(?:请|請|谢谢|謝謝|晚安)(?=[忘删刪清把]))+/iu;
+const COURTESY_END = /(?:[\s,.!，。！、]+(?:please|thanks|thank you|ok|okay|good ?night|请|請|谢谢|謝謝|晚安)|(?:谢谢|謝謝|晚安)(?:你)?)+$/iu;
 const MISHEARD = /^(?:hell|helps|helped)$/i;
 const ZH_POLITE = /^(?:请|麻烦你?|帮我|你?能不能|可以|可不可以|我想|我要)+/u;
 const ZH_DROP = '(?:忘掉|忘记|忘了|删掉|删除|删了|清除|清空)', ZH_ALL = '(?:一切|所有|全部|所有的?(?:东西|内容|事|事情|数据|记录)|我的(?:所有)?数据)', ZH_TALK = '(?:对话|谈话|聊天|聊天记录)';
@@ -64,6 +66,9 @@ export function touchRequest(text, talking = false, spoken = false, picture = fa
   const whole = String(text ?? '').replace(/[’‘]/g, "'").replace(/\s+/g, ' ').trim().replace(/[\s.!?,。！？，…]+$/u, '');
   if (!whole || whole.length > 80) return null;
   const early = (list, s) => { const found = first(list, s); return picture && found?.do === 'leave' ? found : talking || (picture && found?.do === 'help' && USE_IT.test(s)) ? null : found; };
+  // "forget everything, please. Good night": manners around the order must not send it to a model instead
+  const bare = whole.replace(COURTESY, '').replace(COURTESY_END, '').trim();
+  if (bare !== whole && touchRequest(bare, talking, spoken, picture)?.do === 'forget') return { do: 'forget' };
   if (/[\u3400-\u9fff]/.test(whole)) {
     const s = plain(whole).replace(/\s/g, '').replace(ZH_POLITE, '').replace(/(?:吧|吗|呢|啊|谢谢)+$/u, '');
     return picture && ITS_MODEL.test(s) ? null : first(ZH, s) ?? early(ZH_FIRST, s);

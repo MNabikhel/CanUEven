@@ -127,3 +127,9 @@ test('a bare "stop" goes to the page when it holds older timers, and is "OK." wh
     assert.equal((await say(text)).tool, undefined, text);
   }
 });
+
+test('"forget everything" with please, thanks or good night around it still clears here, and reaches no model', async () => {
+  const { touchRequest } = await import('../features/touch.mjs');
+  for (const s of ['forget everything, please. Good night', 'Good night. Forget everything.', 'thanks, forget everything', '忘掉一切，晚安', '请忘掉一切，谢谢', '請忘掉一切，謝謝', '晚安，忘掉一切']) assert.equal(touchRequest(s)?.do, 'forget', s);
+  for (const s of ['forget everything I said about Priya', "don't forget everything", 'did I forget everything?', 'forget everything else', 'forget everything and start a timer', '不要忘掉一切', 'good night', '晚安']) assert.notEqual(touchRequest(s)?.do, 'forget', s);
+});
