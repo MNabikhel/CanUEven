@@ -1,78 +1,64 @@
-# Serious faults still in tonight's version (plan B, 5320acff)
+# Known faults of the version of 23 December 2026, afternoon
 
-Known "a lot" faults from rounds 7 to 10 that are also in tonight's version, worst first. Those that
-only existed in the later versions are left out. Each was run once, on 2026-12-23, with stand-ins for
-the model, speech, Work IQ and ChatGPT and with made-up data. Nothing was tried on real glasses or with
-a real model, so what a real model does with a sentence that reaches it is not known.
+Checked on commit 033da78f by running the sentences through the real server and the real glasses code (a few on the computer page in a browser), with a stand-in model and made-up data. No real glasses and no real model were used, so what a real model does with a sentence that reaches it is not known.
 
-A first evening with a local model found nothing that works worse than in 98db0011 (planb/1.md).
+## Wrong deed or data lost (worst first)
+- 不用了，谢谢你 with a timer running: the timer is stopped.
+- "we are out of butter" with a line "we need lemons" on the list: the lemons line is taken off, butter is not added.
+- A timer rings, say "snooze" or "stop the beeping": the ringing ends, no snooze is set, the words go to the AI.
+- After an answer, say "Summarize this: ..." or "Translate into English, ...": the earlier answer is changed (or "It is already short."), the new words are ignored.
+- "oh and we need lemons too": the list gets "we need lemons".
+- 还要买面包 right after adding to a list: saves 买面包.
+- "clear my shopping list" or 清空购物清单 with to-dos too: it is one list, and a yes empties both (it asks first and says how many).
+- "clear the shopping list" from the home screen: emptied without asking ("undo" brings it back).
+- 新建一个旅行清单 with a list open: the AI's new list takes its place on the screen (撤销 brings the old one back).
 
-## Data lost or wrong deed
-- Work IQ on, set a reminder, then switch Work IQ off or choose ChatGPT: the reminder is gone and never rings (waited 90 s for a one-minute one; with no switch it is listed).
-- Type "cancel all timers" on the computer page with a 3 pm reminder set: the reminder is removed too; it says only "All timers stopped."
-- Say "we are out of butter" with "we need lemons" on the list: the lemons are removed, butter is not added, nothing is said.
-- Set a 25 minute timer, "add five minutes", then "make that two": the 30 minute timer becomes 2 minutes, nothing said. "actually two" does the same.
-- Set 2 and 5 minute timers, "cancel the first one": "Back as it was.", and the 5 minute timer is gone.
-- With two named timers say "stop": "Back as it was.", one timer is gone and not named.
-- Say "unpause it" with one running timer: the timer is paused.
-- Time Plan opened earlier, a to-do list, "Move my meeting with Dana to four o'clock": the model is asked to change the Time Plan app.
-- 新建一个旅行清单 with a shopping list: the model's answer replaces the list on the screen (says 说"撤销"找回清单).
-- 清空购物清单 with a to-do item too: asks to delete one list holding both (2 things; not confirmed with a tap).
-- Say "oh and we need lemons too": the list gets "we need lemons".
-- 还要买面包: saves "买面包".
-- 定个半小时的计时器: sets 1:30:00.
-- 取消提醒 with only a kitchen timer running: stops the timer (it says so).
-- "note the differences between a crocodile and an alligator", "note the difference between affect and effect": each makes a list.
-
-## Privacy
-- Switch Work IQ off, then swipe up: the whole earlier answer marked "(from Work IQ)" is shown again.
-
-## False claim
+## Untrue words
 - "that is not what I said", then "undo that": "Nothing was changed just now.", the wrong item stays.
+- "scratch that" says "To take it back, say: undo.", then "undo" says "Nothing was changed just now."
 - "take the eggs off" twice, then "undo": "That cannot be taken back."
-- "scratch that" answers "say: undo", and undo then says "Nothing was changed just now."
-- Work IQ on, a timer and a to-do item, switch Work IQ off, "show my to-do list": "There is no list yet." (seen once).
-- Type "cancel that" on the computer page after a reminder: "OK.", the reminder stays. Spoken, it answers about stopping a timer and keeps the reminder.
-- "Remind me at eight tonight": says "Rings at 7:59 PM."
 
-## Dead end
-- ChatGPT out of credit, computer page: it says to ask again under Try it; asked again after the credit is back, the same message and "That is not on the screen just now." (On the glasses a tap does try again.)
-- ChatGPT chosen, type an app wish in the computer's bottom line: "Press the button to start", and the wish box is empty.
-- No AI, a timer on the drawn glasses, type "take eggs off my shopping list": "I did not do that."
-- No AI, type "remove milk": answers how to delete CanUEven.
-- No AI, type "take milk off my list": "I did not do that."
-- No AI, type "connect my phone": "Here is the code for the phone." (whether a code is shown was not looked at this time).
-
-## Everyday sentence ignored
-- "add bread" from the home screen: "I did not do that.", nothing added.
-- "put the eggs back on the list": nothing happens, no words.
-- "cancel the reminder to call the client": only a model answer, the reminder stays.
-- "delete the push-up app": 'There is no app called "push-up".'
-- "pause the pasta" with two timers, "pasta" to "Which one should stop?", "snooze" (tried with no timer ringing): only a model answer.
+## Dead ends
+- 加五分钟 right after setting a timer: 没有"计时器 计时", nothing is added.
 - "another timer for five minutes": "How long for the five minutes?", no timer.
 - "pause the potato timer" with a timer "Potatoes": there is no "potato timer".
-- Spoken "Summarize this: ..." or "Translate into English, ..." after an answer: taken as changing that answer.
-- 加五分钟, 再加五分钟, 给计时器加五分钟: 没有"计时器 计时", nothing added.
-- 我有哪些计时器 with a timer running (spoken): goes to the model.
-- 交电费做完了: nothing ticked, goes to the model.
-- "move the call mum reminder to 6", 把关火的提醒改到四点: only a model answer.
-- 加一个任务给老板回邮件: goes to the model, nothing added.
-- Time Plan open, type its own example line on the computer: goes to ChatGPT, "Nothing was done". (Spoken on the glasses it works.)
-- No AI, type "why is the sky blue?": setup steps, nothing says no AI is chosen.
+- "delete the push-up app" or "open my push-up app" with an app "Push-Up Counter": there is no app "push-up".
+- "add bread" or "remove milk" with no list yet: "I did not do that."
 
-## Not tried on this version
+## Everyday sentences not understood (the AI gets them, or nothing happens)
+- "cancel the reminder to call the client": the reminder stays.
+- "move the call mum reminder to 9 pm", 把关火的提醒改到晚上十一点: the reminder is not moved.
+- "actually make that ten o'clock" after a reminder: asks AM or PM, or goes to the AI; not moved.
+- 加一个任务给老板回邮件: nothing added, also with the to-do list shown.
+- 交电费做完了: nothing ticked.
+- 我有哪些计时器 with a timer running: goes to the AI.
+- "pause the pasta" with two timers, or "pasta" to "Which one should stop?": goes to the AI.
+- 把拍嗝那个关掉 with a timer 拍嗝: goes to the AI.
+- "put the eggs back on the list": only shows the list.
+- 不清了，撤销 after emptying a list: not brought back (撤销 alone does).
+- 煮面八分钟 (no 计时) is a reminder, so 取消所有计时器 leaves it (the answer says so).
+
+- "cancel my alarm for 930" with a timer "catch bus 930" running: not stopped.
+- "cancel all my timers, and my reminders" with a comma, or with "thanks" at the end: only the timers stop (the answer says so).
+- The app builder has asked something and timers run: "cancel both" or "stop everything" goes to the builder as the answer, the timers stay.
+- "cancel everything" leaves reminders saved for another day and does not say so.
+
+## After switching Work IQ off
+- List kept from before: "delete the first one", "the eggs are done", "got eggs" do nothing there ("we need bread" now adds).
+- Paused timer kept from before: "resume" or "continue" alone do not resume it ("resume the timer" does).
+
+## ChatGPT out of credit (computer page)
+- 怎么添加日历 and 怎么加日历: only the credit message (the English question is answered).
+- "how do I connect my phone", when a phone cannot reach the computer: "Home says why", but Home shows the credit fault instead.
+- "how do I add credit?": only the credit message, none of the set-up steps.
+- "can you help me write a sick note": the built-in help offers unrelated things ("where are my notes", "an app for shopping").
+
+## Privacy and smaller things
+- A private-looking app wish is only spotted by a word list: "I have diabetes", answering the builder's question, goes to the chosen company.
+- With an app open that asks to be talked to, a line typed in the computer chat on Try it (for example "write a poem about the sea") goes to that app.
+- "why is that?" after an app answer reaches the AI without that answer, and the screen does not say so.
+- Home By's permission card says "sent on to todos" where the service is called "To-do" elsewhere (found by a tester, not run again).
+
+## Not checked
 - Money Tank "only the newest" sending the oldest entries (needs about 50 spends).
-- "add one glass of water" with the water counter open (without it: says no AI is chosen).
-- "open my push-up app", "add one push-up".
-- "stop the beeping" and "snooze" at a ringing timer.
-- "Try it" says "Ask in your own words" with no box on a fresh load.
-- "clear the shopping list" from home without "Delete?".
-
-## The new switch (planb/2.md), with ChatGPT and a stand-in cloud
-Held: nothing from an app left before the tap; one request per tap, with only that app's lines; no list,
-reminder, timer or other app went along; "Sent to OpenAI: …" was shown.
-- False or misleading: the times in an app's lines reach the model as raw numbers (milliseconds) with no
-  date for today, so "when did I water the plant?" is likely answered wrongly (not tried with a real model).
-- Worse than 98db0011: with the switch on, asking about an app that holds nothing says only "Nothing was
-  sent. Your … app holds nothing that may go to OpenAI." where 98db0011 answered the question.
-- Smaller: "why is that?" after an app answer goes to the model without the answer, and the screen does not say so.
+- "add one glass of water" with the water counter app open (no real water counter app was at hand).
