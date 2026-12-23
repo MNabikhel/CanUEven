@@ -811,6 +811,7 @@ Don't share them.
 | `bridge/kept/cards/` | Flash cards you kept | My things |
 | `bridge/kept/my-words.txt` | Names and words it should hear correctly | My things |
 | `bridge/kept/connectors.json` | What you connected, with its address, key or sign-in | Connectors |
+| `bridge/kept/assistant.json` | What you switched off under What the assistant may use | That screen; switch it back on |
 
 These are ordinary files and not encrypted. Whoever can use your account on the computer can read
 them, so keep no passwords or card numbers there.

@@ -4,6 +4,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { runPage, drawn, LIST } from './page.mjs';
 import { watched } from './fixtures/watch.mjs';
+import { mayHear } from '../glassapps/hears.mjs';
+import { mayTellApps } from '../assistant/allowed.mjs';
 
 const ready = { ok: true, llm: { ok: true, model: 'stand-in', cloud: false }, stt: { ok: true }, workIq: { on: false } };
 
@@ -28,4 +30,13 @@ test('a list on this screen goes when "forget everything" was said on another', 
     await page.until('the list is gone', () => !page.drawn().at(-1).includes('milk'));
   } });
   assert.match(drawn(r).at(-1), /ready/);
+});
+
+// docs/security.md: which apps take a sentence without being opened, and that no cloud AI is told what apps listen for.
+test('only apps that came with CanUEven or were made from its designs take a sentence unasked; a cloud AI is shown none', () => {
+  assert.equal(mayHear({ included: true }), true);
+  assert.equal(mayHear({ recipe: { kind: 'count' } }), true);
+  assert.equal(mayHear({}), false);                                                   // its code is a model's
+  assert.equal(mayHear({}, { named: true }), true);
+  assert.equal(mayTellApps({ llmUrl: 'http://127.0.0.1:1234/v1', provider: { cloud: true, name: 'OpenAI' } }), false);
 });
