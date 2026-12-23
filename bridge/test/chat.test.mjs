@@ -533,3 +533,9 @@ test('an order that nobody took: the model\'s "Done" stands under words that say
   assert.match((await engine.say({ text: '取消和小王的会议', language: 'zh' })).text, /^什么都没有做。下面只是回答。\n\n/);
   assert.equal((await engine.say({ text: 'what is two and two', language: 'en' })).text, 'Done.', 'a question is only answered');
 });
+});
+
+test('"no phone has reached this computer" leads to "It does not connect", where Home says what to allow', () => {
+  const written = fs.readFileSync(new URL('../chat/actions.mjs', import.meta.url), 'utf8');
+  assert.match(written, /firewall: say\('No phone has reached this computer yet\.'[^\n]*place: 'home\.connect-help'/);
+});
