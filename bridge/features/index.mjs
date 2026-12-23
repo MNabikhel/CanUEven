@@ -122,6 +122,7 @@ import cant from './cant.mjs';
 import takeback from './takeback.mjs';
 import bare from '../assistant/bare.mjs';
 import thread from './thread.mjs';
+import have, { askedOfReminders } from './have.mjs';
 import { stopwatch, counter } from './counting.mjs';
 
 export const FEATURES = [
@@ -199,6 +200,11 @@ export async function featureFor(text, ctx, features = FEATURES) {
   if (bare !== text) { text = bare; ctx.text = bare; }
   // "write a message because I forgot to add Sam to the list" asks for a text: its later words order nothing
   if (asksForText(text)) features = features.filter((f) => !ORDERS.includes(f.name));
+  // a question about one's own list or timers is answered from them, before the rule that hands questions to the model
+  const reminders = features === FEATURES ? askedOfReminders(text) : null;
+  if (reminders && reminders !== text) { text = reminders; ctx.text = reminders; }
+  const there = features === FEATURES ? have.match(text, ctx) : null;
+  if (there) return { feature: have, asked: there };
   const here = features.filter((f) => f.onDisplay?.(text, ctx));           // what the wearer looks at comes first
   // Chinese said in many ways (chinese.mjs): a wish it knows is asked for in plain words, else the sentence as it is
   const plain = !here.length && !ctx.maker?.answering?.() && await inPlainChinese(text, ctx);
