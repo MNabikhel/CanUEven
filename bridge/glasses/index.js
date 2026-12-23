@@ -204,9 +204,13 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     takeOver(before = () => {}, { bringBack = true } = {}) {
       if (open !== kind && (tools[open]?.keepsClear?.() || !free(kind))) return false;
       if (open !== kind && tools[open]?.holds?.()) return null;
-      if (open !== kind) covered = open ? { which: open, then: covered } : bringBack ? { text: current() } : null;
+      const fresh = open !== kind;
+      if (fresh) covered = open ? { which: open, then: covered } : bringBack ? { text: current() } : null;
       before();
-      return openUp(kind);
+      openUp(kind);
+      // it rings or asks for a yes, and came by itself: a touch right now was meant for what was there before (early())
+      if (fresh && (tools[kind].holds?.() || ASKS.has(kind))) cameAt = now();
+      return true;
     },
   })]));
   const does = (what) => {

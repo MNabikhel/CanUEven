@@ -108,8 +108,14 @@ test('glasses: a timer that rings while the app is away stays on the display, an
     page.doubleTap(); await page.until('the first screen', () => last().endsWith('Tap to talk.')); page.tap(); await page.until('listening', () => last().startsWith('Listening'));
     page.foregroundExit(); await page.until('the alarm', () => last().includes("Time's up")); page.foregroundEnter(); await page.wait(100);
     if (!last().includes("Time's up")) throw new Error('covered by: ' + last());
+<<<<<<< ours
     await page.wait(700);
     page.tap(); await page.until('what was there before', () => last() === 'Recording stopped.\nTap to talk.');
+||||||| base
+    page.tap(); await page.until('what was there before', () => last() === 'Recording stopped.\nTap to talk.');
+=======
+    await page.wait(600); page.tap();   // a tap right as it came would be for the screen before await page.until('what was there before', () => last() === 'Recording stopped.\nTap to talk.');
+>>>>>>> theirs
   }) });
   assert.equal(r.elements.st.textContent, 'Recording stopped. Tap to talk.');
 });
@@ -169,9 +175,19 @@ test('a picture chosen while the interpreter is open takes its large letters awa
   tools.tick(); assert.equal(sheet, null); tools.close();
   assert.equal(tools.open, 'interpreter'); assert.match(drawn.at(-1), /Spanish and English/); assert.equal(sheet.text, 'Hola'); assert.equal(sheet.on, undefined);
   // also when a timer rang over the picture meanwhile
+<<<<<<< ours
   tools.take(TIMER(5)); tools.take(TALK); tools.take({ kind: 'photo', do: 'send', file: {} }); await settle(); t += 6000; tools.tick(); assert.equal(tools.open, 'timer'); t += 700;
   tools.tap(); assert.equal(tools.open, 'photo'); t += 700; tools.close(); assert.equal(tools.open, 'interpreter'); assert.equal(sheet.text, 'Hola');
   t += 700; tools.close(); assert.equal(tools.open, '', 'and nothing is left under it');
+||||||| base
+  tools.take(TIMER(5)); tools.take(TALK); tools.take({ kind: 'photo', do: 'send', file: {} }); await settle(); t += 6000; tools.tick(); assert.equal(tools.open, 'timer');
+  tools.tap(); assert.equal(tools.open, 'photo'); tools.close(); assert.equal(tools.open, 'interpreter'); assert.equal(sheet.text, 'Hola');
+  tools.close(); assert.equal(tools.open, '', 'and nothing is left under it');
+=======
+  tools.take(TIMER(5)); tools.take(TALK); tools.take({ kind: 'photo', do: 'send', file: {} }); await settle(); t += 6000; tools.tick(); assert.equal(tools.open, 'timer');
+  t += 600; tools.tap(); assert.equal(tools.open, 'photo'); tools.close(); assert.equal(tools.open, 'interpreter'); assert.equal(sheet.text, 'Hola');
+  tools.close(); assert.equal(tools.open, '', 'and nothing is left under it');
+>>>>>>> theirs
   tools.take(TALK); tools.take({ kind: 'photo', do: 'send', file: {} }); await settle(); tools.away(); assert.equal(sheet, null); assert.equal(tools.open, '');
 });
 
@@ -179,7 +195,7 @@ test('a timer that rings only covers the interpreter for a moment: typing still 
   let t = 1e6, sheet; const posts = [], tools = makeTools({ draw() {}, now: () => t, sheet: (what) => { sheet = what; }, post: async (name, body) => { posts.push(body.text); return { text: 'Hola', parts: [] }; } });
   tools.take(TIMER(5)); tools.take(TALK); t += 6000; tools.tick(); assert.equal(tools.open, 'timer'); t += 700;
   assert.ok(sheet, 'its large letters stay'); assert.equal(tools.hold(), true); assert.equal(tools.typed('Hello'), true); assert.deepEqual(posts, ['Hello']);
-  tools.tap(); assert.equal(tools.open, 'interpreter');
+  t += 600; tools.tap(); assert.equal(tools.open, 'interpreter');
 });
 
 test('the tip that a double tap closes an answer is not shown where a double tap does something else', async () => {
@@ -219,8 +235,16 @@ test("glasses: a swipe between the tap and the hold of Even's menu leaves nothin
   // the same after a tap that stopped a timer ringing over the interpreter
   const { tools, posts, seen, last, answer, settle } = waiting();
   tools.take(TIMER(5)); tools.take(TALK); tools.tap(); await settle(); tools.tap(); assert.match(last(), /Writing it out/);
+<<<<<<< ours
   seen.t += 6000; tools.tick(); seen.t += 700; tools.tap(); assert.equal(tools.open, 'interpreter'); tools.untap(); await answer(false); tools.tick(); assert.match(last(), /Time's up/);
   seen.t += 700; tools.tap(); assert.match(last(), /microphone went off/); assert.deepEqual(posts, []);
+||||||| base
+  seen.t += 6000; tools.tick(); tools.tap(); assert.equal(tools.open, 'interpreter'); tools.untap(); await answer(false); tools.tick(); assert.match(last(), /Time's up/);
+  tools.tap(); assert.match(last(), /microphone went off/); assert.deepEqual(posts, []);
+=======
+  seen.t += 6000; tools.tick(); seen.t += 600; tools.tap(); assert.equal(tools.open, 'interpreter'); tools.untap(); await answer(false); tools.tick(); assert.match(last(), /Time's up/);
+  seen.t += 600; tools.tap(); assert.match(last(), /microphone went off/); assert.deepEqual(posts, []);
+>>>>>>> theirs
 });
 
 test("glasses: a timer that rings while the microphone is going off is not covered by 'Recording stopped'", async () => {
@@ -394,7 +418,13 @@ test('glasses: an alarm whose screen was lost is not drawn again over the answer
   const r = await runPage({ tool: TIMER(2), steps: scene(`async (page, { last, asks, says }) => {
     await asks(null); await says('Paris is it.'); let lose = 1;
     page.draw = async (c) => { if (c.includes("Time's up") && lose-- > 0) { await page.wait(400); return false; } return true; };
+<<<<<<< ours
     await says("Time's up"); await page.wait(700); page.tap(); await page.wait(1500);
+||||||| base
+    await says("Time's up"); await page.wait(150); page.tap(); await page.wait(1500);
+=======
+    await says("Time's up"); await page.wait(750); page.tap(); await page.wait(1500);
+>>>>>>> theirs
   }`) });
   assert.match(drawn(r).at(-1), /Paris is it\./);
 });
