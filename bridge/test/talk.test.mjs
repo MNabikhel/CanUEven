@@ -1352,7 +1352,12 @@ test('a reminder is named by whole words, a question that names no list goes to 
     return { reply: got.reply, left: tools.timers.length };
   };
   const set = 'set a reminder for 9pm to take the rubbish out';
-  for (const said of ['cancel the reminder about the ring', 'cancel the reminder to sing']) assert.equal((await day(set, said)).left, 1, said);
+  // not among today's: nothing is stopped, and it is never said that there is none (a saved one may still ring)
+  for (const said of ['cancel the reminder about the ring', 'cancel the reminder to sing', 'cancel the reminder to call mum']) {
+    const got = await day(set, said);
+    assert.equal(got.left, 1, said);
+    assert.doesNotMatch(got.reply, /There is no reminder/, said);
+  }
   for (const said of ['cancel the reminder about taking the rubbish out', 'cancel the reminder about the rubbish']) assert.equal((await day(set, said)).left, 0, said);
   for (const said of ['did I add salt to the dough', 'did I add enough water?', 'have I got the job already']) assert.equal((await day(said)).reply, 'MODEL', said);
   const at = Date.UTC(2030, 0, 1, 9), got = await typedHere({ reply: 'x', tool: { kind: 'timer', do: 'start', seconds: 3599, at } }, { kind: 'timer' }, { typed: true, here: true, folder: 'none-there', zone: 'UTC' }, at - 3599_700);
