@@ -4,6 +4,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import v8 from 'node:v8';
+import { text } from 'node:stream/consumers';
+import { holdList } from '../features/connect-service.mjs';
 import builder from '../features/builder.mjs';
 import { makeGlassStore } from '../glassapps/store.mjs';
 import { makeRunner } from '../glassapps/runner.mjs';
@@ -53,4 +56,15 @@ test('an app open on two pages keeps no more than 64 KB between them', async (t)
   for (const end = Date.now() + 20000; !store.keptSize(id) && Date.now() < end;) await new Promise((r) => { setTimeout(r, 100); });
   await new Promise((r) => { setTimeout(r, 2000); });
   assert.ok(store.keptSize(id) > 60000 && store.keptSize(id) < 66 * 1024, `${store.keptSize(id)} bytes are kept`);
+});
+
+test('the names on a list that was looked up leave memory when "the second one" is no longer good', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  // made anew each time, so that this check itself holds no copy to be found
+  const title = () => Buffer.from('UXVhc3RlbGhvZi1vbi10aGUtbGlzdA==', 'base64').toString();
+  holdList({ folder: 'made-up' }, { id: 'c1', made: 1 }, [{ id: 1, text: title() }]);
+  const inMemory = async () => { const snapshot = await text(v8.getHeapSnapshot()); return snapshot.includes(title()); };
+  assert.equal(await inMemory(), true, 'the check cannot see what is held');
+  t.mock.timers.tick(6 * 60000);
+  assert.equal(await inMemory(), false, 'still in memory after its time');
 });
