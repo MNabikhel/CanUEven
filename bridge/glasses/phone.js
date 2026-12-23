@@ -47,6 +47,7 @@ export const ZH = {
   'Finish the sentence, then press Ask.': '把这句话写完，再按“提问”。', 'Put your question right, then press Ask.': '请改好问题，再按“提问”。', 'Recording stopped. Tap to talk.': '录音已停止。轻点说话。', 'Recording stopped. Nothing was sent.': '录音已停止，什么也没有发送。',
   'The glasses are out of reach, so the recording was stopped and thrown away.': '眼镜离得太远，录音已停止并丢弃。', 'The glasses were taken off, so the recording was stopped and thrown away.': '眼镜已摘下，录音已停止并丢弃。',
   // what can be wrong
+  "Can't reach the computer. It may have been done: look before you say it again.": '连不上电脑。可能已经做了：再说一次之前先看一看。',
   [NO_COMPUTER]: '连不上电脑。CanUEven 在电脑上开着吗？电脑没有睡眠吧？手机连的是同一个 Wi-Fi 吗？', "Can't reach the computer.": '连不上电脑。', "This code is old. Scan the one on CanUEven's Home screen.": '这个二维码已失效。请扫描电脑上 CanUEven“主页”里的二维码。',
   'The computer took too long to answer. It may still be loading the model.': '电脑太久没有回答。它可能还在加载模型。', 'The connection to the computer was lost. Try again.': '和电脑的连接断开了。请再试一次。',
   'Work IQ is on, and this connection is not encrypted. In CanUEven on the computer, open Home and scan the code again.': 'Work IQ 开着，但这个连接没有加密。请在电脑上的 CanUEven 里打开“主页”，再扫一次二维码。',
@@ -133,10 +134,11 @@ export function sentences(health, lang) {
 
 /** Which buttons stand at the thumb. where: 'glasses', 'browser', 'refused' or '' while that is not known; tool: one is
  *  on the display; asking: something else is to be asked than what a touch does; types: the box was asked for; words:
- *  the tool waits for words in it, or shows a picture to ask about; picture: a picture can be sent. Without the glasses there is no microphone. */
-export function buttonsFor({ where = '', tool = false, asking = false, types = false, words = false, busy = false, hears = false, picture = true }) {
+ *  the tool waits for words in it, or shows a picture to ask about; stops: a tap stops something (a ringing timer), so its
+ *  button stands there also beside the box; picture: a picture can be sent. Without the glasses there is no microphone. */
+export function buttonsFor({ where = '', tool = false, asking = false, types = false, words = false, stops = false, busy = false, hears = false, picture = true }) {
   const mic = where !== 'browser' && where !== 'refused', box = types || !mic;
-  if (tool && !asking && !busy && !hears) return words ? 'touch type' : 'touch';
+  if (tool && (!asking || stops) && !busy && !hears) return words || (asking && box) ? 'touch type' : 'touch';
   if (busy || hears) return box ? 'type talk' : 'talk more';               // whatever else is there: the way to stop or to send
   return [box ? 'type' : 'talk', ...(mic || picture ? ['more'] : [])].join(' ');
 }
@@ -172,7 +174,7 @@ function start() {
     if (!open) asking = false;
     // the display can be marked busy and get the question in one go: what it showed before is what was seen last
     if (!busy) { before = null; last = lens.textContent; } else before ??= last;
-    const show = buttonsFor({ where, tool, asking, types, words: $('typed').dataset.for === 'tool' || $('tool-row').dataset.tool === 'photo', busy, hears, picture: !$('photo-take').hidden }), mic = where !== 'browser' && where !== 'refused';
+    const show = buttonsFor({ where, tool, asking, types, words: $('typed').dataset.for === 'tool' || $('tool-row').dataset.tool === 'photo', stops: $('t-tap').dataset.says === 'Stop', busy, hears, picture: !$('photo-take').hidden }), mic = where !== 'browser' && where !== 'refused';
     const was = page.dataset.view, view = tool ? 'tool' : !$('answer-row').hidden ? 'answer' : (busy || hears) && was !== 'rest' ? 'wait' : 'rest';
     const at = document.activeElement;
     low.dataset.show = show; low.dataset.now = busy ? 'busy' : hears ? 'hears' : 'rest';
@@ -206,7 +208,7 @@ function start() {
       }
       newest = from;
     }
-    if (lens.className !== 'sr-only' && lens.scrollHeight > lens.clientHeight + 1) lens.tabIndex = 0; else lens.removeAttribute('tabindex');   // the keyboard can scroll it
+    if (lens.className !== 'sr-only' && lens.scrollHeight > lens.clientHeight + 1) lens.tabIndex = 0; else if (document.activeElement !== lens) lens.removeAttribute('tabindex');   // the keyboard can scroll it
   }
   // nothing while all is well. It opens by itself when something is not ready, and closes again after that. What the
   // display already says, all of it in view, is not said a second time

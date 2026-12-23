@@ -106,7 +106,7 @@ export default {
     /** Ask the computer to open it: from the list, or once more when the computer has forgotten it (it was started again). */
     function openThere(run) {
       run.view = null; run.fails = 0; run.opening = true;
-      Promise.resolve(run.after).then(() => (run.over ? {} : post('app-open', { id: run.app.id, lang: run.lang, hour12: twelve() }))).then((r) => { run.opening = false; arrived(run, r.view); }, (e) => { run.opening = false; failed(run, e.message); });
+      Promise.resolve(run.after).then(() => (run.over ? {} : post('app-open', { id: run.app.id, lang: run.lang, hour12: twelve(), zone: Intl.DateTimeFormat().resolvedOptions().timeZone }))).then((r) => { run.opening = false; arrived(run, r.view); }, (e) => { run.opening = false; failed(run, e.message); });
     }
     function failed(run, why = '') {
       if (run.over) return;
@@ -153,9 +153,9 @@ export default {
     }
     /** Closed on the computer: a new one takes its place, which is opened when it is on the display again. */
     function anew(run) { run.over = 'there'; return newRun(run.app, run.lang); }
-    function visit({ app, view, ticket = '', lang = 'en', asks = false }) {
+    function visit({ app, view, ticket = '', lang = 'en', asks = false, changed = false }) {
       const run = behind([app.id]);
-      under = run && run.app.id === app.id && ((ticket && !asks) || run.shut) ? anew(run) : run;
+      under = run && run.app.id === app.id && ((ticket && !asks) || changed || run.shut) ? anew(run) : run;
       if (under) under.drawn = '';
       if (!passing) passingAt = now();
       passing = true;
@@ -247,9 +247,11 @@ export default {
     function remind() {
       // one that has no words yet comes first: a talk that keeps the display clear says them all in its line
       const ready = (r) => r.at <= now() && !r.busy, due = reminders.find((r) => ready(r) && !r.text) ?? reminders.find(ready);
-      if (!due || it?.mode === 'remind' || (it?.mode === 'visit' && isOpen())) return;   // a visit is over in a moment
+      // It waits for what is being said to an app, and for a question of the app's own that is on the display.
+      const busy = () => Boolean(session()?.hearing) || (isOpen() && ['visit', 'list', 'delete'].includes(it?.mode));
+      if (!due || it?.mode === 'remind' || busy()) return;                               // a visit is over in a moment
       const show = () => {
-        if (it?.mode === 'visit' && isOpen()) return;
+        if (busy()) return;
         const shown = takeOver(() => { under = it?.mode === 'run' && !it.over && isOpen() ? it : passing ? under : null; if (under) under.drawn = ''; if (it?.mode === 'run' && !under) drop(it); it = { mode: 'remind', lang: due.text.lang, reminder: due.text, shownAt: now() }; });
         if (shown) reminders = reminders.filter((r) => r !== due);         // otherwise on the next second
       };

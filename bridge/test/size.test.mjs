@@ -24,6 +24,11 @@ test('the computer answers in one true sentence, and the AI is not asked', async
   assert.equal(found.feature.name, 'size');
   const out = await found.feature.run(found.asked, ctx);
   assert.deepEqual(out.tool, { kind: 'letters', big: true });
+  assert.match(out.reply, /There is no button for this: say "normal letters"/);
+  const writing = await featureFor('make the writing bigger', ctx), told = await writing.feature.run(writing.asked, ctx);
+  assert.equal(told.tool.again, undefined);                                 // the sentence is shown, not an earlier answer
+  const cannot = await featureFor("I can't read that", ctx);
+  assert.equal((await cannot.feature.run(cannot.asked, ctx)).tool.again, true);
   assert.match(out.reply, /Other screens stay as they are/);
   const plain = await found.feature.run(found.asked, { ...ctx, tools: false });
   assert.equal(plain.tool, undefined);
@@ -79,7 +84,7 @@ const steps = async (page) => {
 };
 
 test('glasses: "bigger letters" after an answer draws that answer large and keeps the choice', async () => {
-  const r = await runPage({ paints: true, steps, asks: [said('why', { reply: LONG, turn: 't1' }), said('bigger letters', { reply: 'Answers on the glasses are now in bigger letters.', tool: { kind: 'letters', big: true } })] });
+  const r = await runPage({ paints: true, steps, asks: [said('why', { reply: LONG, turn: 't1' }), said("I can't read that", { reply: 'Answers on the glasses are now in bigger letters.', tool: { kind: 'letters', big: true, again: true } })] });
   const page = r.calls.filter((c) => c.method === 'rebuildPageContainer' && c.data.textObject.some((t) => t.containerName === 'text2')).at(-1).data;
   assert.equal(page.imageObject.length, 4);
   assert.match(page.textObject.find((t) => t.containerName === 'text2').content, /^Water boils/);

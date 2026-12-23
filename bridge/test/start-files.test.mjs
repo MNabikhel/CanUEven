@@ -439,3 +439,51 @@ test(canRunMac
     await fsp.rm(tmp, { recursive: true, force: true });
   }
 });
+
+// Imports are resolved before the first line runs: one that an old Node.js does not have ends the
+// start with a code error, and the sentence that says to update is never reached.
+test('an old Node.js reaches the sentence that says to update', () => {
+  const source = fs.readFileSync(new URL('../app/launch.mjs', import.meta.url), 'utf8');
+  const OLD = { 'node:child_process': ['spawn', 'spawnSync'], 'node:url': ['fileURLToPath'] };   // names that were always there
+  for (const [line, names, from] of source.matchAll(/^import\s+(.*?)\s*from\s*'([^']+)';|^import\s+'[^']+';/gm)) {
+    assert.ok(from?.startsWith('node:'), `a file of its own would bring imports with it: ${line}`);
+    for (const name of names.match(/\{(.*)\}/)?.[1].split(',').map((n) => n.trim().split(/\s/)[0]).filter(Boolean) ?? [])
+      assert.ok(OLD[from]?.includes(name), `${name} from ${from} may be missing: import the module whole`);
+  }
+});
+
+// The screen words that the guide and the front pages quote on the way to the first question are the app's own.
+test('What Home and the glasses are quoted as saying in README and the guide is what the app says', () => {
+  const home = read('bridge/panel/setup.js'), glasses = read('bridge/glasses/voice.js');
+  const found = { home: 0, glasses: 0 };
+  for (const name of ['README.md', 'README.zh-CN.md', 'docs/guide.md']) {
+    const text = read(name).replace(/\s+/g, ' ');
+    for (const [, words] of text.matchAll(/Home (?:says|shows) \*\*([^*]+)\*\*/g)) {
+      found.home++;
+      assert.ok(home.includes(`'${words}'`), `${name}: Home never says "${words}"`);
+    }
+    for (const [, english, chinese] of text.matchAll(/glasses (?:show|say)s? \*\*([^*]+)\*\*|眼镜上显示“([^”]+)”/g)) {
+      found.glasses++;
+      const words = english ?? chinese;
+      assert.ok(glasses.includes(`'${words}'`), `${name}: the glasses never say "${words}"`);
+    }
+  }
+  assert.ok(found.home >= 2 && found.glasses >= 3, `the quoted words were found: ${JSON.stringify(found)}`);
+  // and on a first set-up it is these two, not the words of a later day
+  assert.ok(read('docs/guide.md').includes('**Connect your glasses**') && read('README.md').includes('**Tap and ask**'));
+});
+
+// docs/apps.md counts the included apps and names the ones that listen while closed. An app added later changes both.
+test('docs/apps.md counts and names the included apps, and those that listen while closed, as the code has them', () => {
+  const dir = path.join(root, 'bridge', 'glassapps', 'included');
+  const apps = fs.readdirSync(dir).map((id) => JSON.parse(fs.readFileSync(path.join(dir, id, 'about.json'), 'utf8')));
+  // features/hears.mjs gives a closed app a sentence when it may hear and has lines in "hears": every included app may
+  const listen = apps.filter((a) => [...(a.hears?.en ?? []), ...(a.hears?.zh ?? [])].length).map((a) => a.name).sort();
+  const doc = read('docs/apps.md'), all = String(apps.length);
+  assert.equal(doc.match(/comes with (\d+) small apps/)?.[1], all, 'the first line counts the included apps');
+  assert.equal(doc.match(/^## The (\d+) apps that are included/m)?.[1], all, 'the heading counts them');
+  for (const m of doc.matchAll(/(\d+) of the (\d+)\b/g)) assert.equal(m[2], all, `"${m[0]}" counts them`);
+  assert.deepEqual(doc.match(/^(\d+) of the (\d+) included apps also do what you say while they are closed/m)?.slice(1), [String(listen.length), all], 'how many listen while closed');
+  const table = doc.split('### Say it without opening the app')[1]?.split('While you see the picture')[0] ?? '';
+  assert.deepEqual([...table.matchAll(/^\| \*\*(.+?)\*\* \|/gm)].map((m) => m[1]).sort(), listen, 'the table names the apps that listen while closed');
+});

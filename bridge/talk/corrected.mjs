@@ -1,7 +1,7 @@
 // "Remind me at three to call home, no, at four": the time or the day taken back inside one sentence.
 // { text } is the sentence with the one that is meant, { unsure: true } when it cannot be told which
 // that is (then nothing is set), and null when nothing is taken back.
-import { T, ZH_HOUR } from '../features/hours.mjs';
+import { T, HOUR as HOURS, ZH_HOUR } from '../features/hours.mjs';
 import { NUMBER } from '../features/said.mjs';
 
 const plain = (s) => s.replace(/\?<\w+>/g, '?:');
@@ -16,11 +16,21 @@ const half = (s) => s.match(/ ?(?:[ap]\.? ?m\.?|in the (?:morning|afternoon|even
 /** The new time in the place of the old one, which keeps its unit or its "pm" when none was said again. */
 const meant = (was, is) => (unit(was) || unit(is) ? (unit(is) ? is : `${is}${unit(was)}`) : half(is) ? is : `${is}${half(was)}`);
 
+// "at half three... no that's gone, at half four": the time is called wrong or over, and not just put right
+const OVER = `(?:(?:that|it)(?:'s| is| has)?(?: time(?:'s| is| has)?)? (?:already )?(?:gone(?: by)?|passed|past|been and gone|wrong|too (?:late|early|soon))(?: now| already)?|(?:scrap|scratch|forget|ignore|cancel) that)`;
+const SAYS = "(?:(?:no(?: wait)?|nope|oh|oops|wait|sorry|actually)(?![\\w'])[\\s,.…;!-]*)";
+const BACK = `(?:${SAYS}+|[,.…;!-]\\s*${SAYS}*)${OVER}(?=$|\\s*[,.…;!-]|\\s+(?:at|by|make|remind)\\b)`;
+const GAP = '[\\s,.…;!-]*';
+
 function english(text) {
   const s = text.replace(/[.!\s]+$/, '');
   if (!REMIND.test(s)) return null;
+  // the other time stands right after: that one is meant. Anything else that was called off is not guessed
+  const time = `(?:half (?:${HOURS}|\\d{1,2})(?![\\w'])|${WHEN})`;                          // "half three", as timers.mjs hears it
+  const put = s.replace(rx(`\\b(at|by) (${time})${GAP}${BACK}${GAP}(?:(?:make (?:it|that)|at|by) )?(${time})`), (all, at, was, is) => `${at} ${meant(was, is).replace(/^half (?!past )/i, 'half past ')}`);
+  if (rx(BACK).test(put)) return { unsure: true };
   // "at nine, no, ten to call Sam"
-  let out = s.replace(rx(`\\b(at|by|in) (${WHEN}),?\\s+${MARK}(?:(?:at|by|in) )?(${WHEN})`), (all, at, was, is) => `${at} ${meant(was, is)}`);
+  let out = put.replace(rx(`\\b(at|by|in) (${WHEN}),?\\s+${MARK}(?:(?:at|by|in) )?(${WHEN})`), (all, at, was, is) => `${at} ${meant(was, is)}`);
   const tail = out.match(rx(`^(.*?)(?:[,.]\\s*|\\s+(?=(?:no|i mean|sorry)\\b))${MARK}(?:(at|by|in|on) )?(${DAY}|${WHEN})(?: instead| please)?$`));
   if (!tail) return out === s ? null : { text: out };
   const [, before, word, is] = tail, day = rx(`^${DAY}$`).test(is);

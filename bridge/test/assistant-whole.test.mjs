@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { FEATURES, featureFor } from '../features/index.mjs';
+import { FEATURES, featureFor, featureRoute } from '../features/index.mjs';
 import { timerRequest } from '../features/timers.mjs';
 import { nothingDone } from '../assistant/nothing.mjs';
 import { forget } from '../assistant/index.mjs';
@@ -112,5 +112,30 @@ test('a "don\'t" of its own is left out and the rest is done; else nothing, and 
   for (const text of ["don't add milk to my list, set a timer for one minute", "set a timer for one minute, don't add milk, eggs", "set a timer for one minute, don't add it to my list",
     "set a timer for one minute, don't add milk or set another", '别设计时器，把牛奶加到清单', '计时十分钟，然后别把面包加到清单']) {
     const r = await say(text); assert.deepEqual(r.did, [], text); assert.match(r.reply, /^(?:You said don't\. Nothing was done\.|你说了不要。什么都没有做。)$/, text);
+  }
+});
+test('every thing said for the list is added', async () => {
+  for (const [text, did] of [['add to my list, umbrellas, and, and the tickets for the Jorvik', 'add umbrellas, tickets for the Jorvik'],
+    ['add to my list, a smoke alarm, and, and a tube of sealant', 'add smoke alarm, tube of sealant'],
+    ['add umbrellas to my list, and, and the tickets for the Jorvik', 'add umbrellas, tickets for the Jorvik'],
+    ['put a smoke alarm on my list and a tube of sealant', 'add smoke alarm, tube of sealant']]) assert.deepEqual((await say(text)).did, [did], text);
+  assert.equal(await say('add milk to my list, and a timer for ten minutes'), null);       // never a line "a timer"
+});
+test('a timer with no length and a remark: how long is asked', async () => {
+  for (const [text, reply] of [["Start a timer, she's gone down for her nap.", /How long for the timer\?/], ['Set a timer for the roast, it just went in', /How long for the roast\?/], ['开一个计时器，她睡午觉了', /要计时多久/]]) {
+    const r = await say(text); assert.deepEqual(r.did, [], text); assert.match(r.reply, reply, text);
+  }
+});
+test('two orders said without a comma: both happen', async () => {
+  for (const [text, did] of [['计时十分钟把牛奶加到清单', ['add 牛奶', 'start 600']], ['十分钟计时把牛奶加到清单', ['add 牛奶', 'start 600']], ['设一个十分钟的计时器把牛奶加到清单', ['add 牛奶', 'start 600']],
+    ['把牛奶加到清单计时十分钟', ['add 牛奶', 'start 600']], ['set a timer for ten minutes add milk to my list', ['add milk', 'start 600']], ['add milk to my list set a timer for ten minutes', ['add milk', 'start 600']]]) {
+    const r = await say(text); assert.deepEqual([...r.did].sort(), [...did].sort(), text); assert.doesNotMatch(r.reply, /Not done|没有做/, text);
+  }
+});
+test('a timer and a reminder for another day, in one sentence: both', async (t) => {
+  const kept = (on) => featureRoute('pc', 'POST', 'kept-switch')({ folder }, { body: { on } });
+  kept(true); t.after(() => kept(false));
+  for (const text of ['set a timer for five minutes and remind me tomorrow at nine to call Sam', 'remind me tomorrow at nine to call Sam and set a timer for five minutes']) {
+    const r = await say(text); assert.match(r.reply, /call Sam/i, text); assert.doesNotMatch(r.reply, /too far ahead/, text); assert.ok(r.did.includes('start 300'), text);
   }
 });

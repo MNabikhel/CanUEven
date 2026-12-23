@@ -143,6 +143,7 @@
   @media (max-height: 350px) and (max-width: 559px) {
     body { height: auto; min-height: 100dvh; overflow: visible; }
     main { flex: none; overflow: visible; }
+    #lens { overscroll-behavior: auto; }
   }
   @media (max-width: 350px) { #tool-row .btn:not(.large) { padding: 8px 0; font-size: 14px; line-height: 20px; } }
   @media (prefers-reduced-motion: reduce) { *, ::before { transition: none !important; } #next, #cloud, #answer-row, #tool-more, #rest { animation: none; } }
@@ -262,6 +263,8 @@ const KEY_WRONG = "This code is old. Scan the one on CanUEven's Home screen.";
 // The page's own time limit ran out. Not a Wi-Fi problem: the computer may still be working.
 const TOO_SLOW = 'The computer took too long to answer. It may still be loading the model.';
 const LOST = 'The connection to the computer was lost. Try again.';
+// an app is in use and the answer never came: the computer may have counted what was said all the same
+const MAY_BE_DONE = "Can't reach the computer. It may have been done: look before you say it again.";
 const STOPPED = 'Stopped.';                // the person stopped it with a tap
 let asking = null;                         // stops the question that is on its way: an AbortController
 
@@ -508,7 +511,7 @@ const inSimulator = Boolean(window.__TAURI_INTERNALS__ || window.__TAURI__);
 // neither and stay word for word, as do all messages in the simulator, whose test reads them.
 const errorNote = (message) => {
   message = String(message ?? '');
-  const own = [CANT_REACH, KEY_WRONG, TOO_SLOW, LOST, STOPPED].includes(message) || /^Something went wrong on the computer \(\d+\)\. Try again\.$/.test(message);
+  const own = [CANT_REACH, MAY_BE_DONE, KEY_WRONG, TOO_SLOW, LOST, STOPPED].includes(message) || /^Something went wrong on the computer \(\d+\)\. Try again\.$/.test(message);
   return 'error: ' + (inSimulator || own ? message : `${message.length} chars`);
 };
 /** What the page itself says, for the glasses in their language. What the computer says stays as it came. */
@@ -917,7 +920,7 @@ let sentItself = false;                    // the question went out without a ta
 /** One question from start to end: what is shown and said, whatever comes of it. */
 async function turn(route, init, { question = '', again = '', spoken = false, whole = null, first: heard = null } = {}) {
   let typedIt = Boolean(question); cancelled = false;
-  const retry = spoken ? `\n${wordsFor(menuLang).retry}` : '';
+  const retry = spoken ? `\n${wordsFor(menuLang).retry}` : '', inApp = tools.has.includes('app');
   try {
     if (heard) { question = await heard(); typedIt = Boolean(question); init = { ...init, body: JSON.stringify({ text: question }) }; }
     const r = heard && !question ? { silent: true } : await ask(route, init, { question, again, whole });
@@ -944,6 +947,7 @@ async function turn(route, init, { question = '', again = '', spoken = false, wh
     }
     if (r.nothing) st(r.reply, 'answered'); else st('Answered.', 'answered');
   } catch (e) {
+    if (inApp && [CANT_REACH, LOST].includes(e.message)) e.message = MAY_BE_DONE;      // LOST: it had arrived, and the answer broke off
     next = ''; mayBeWrong = Boolean(card || lastAsked.turn);
     const stopped = e.message === STOPPED;
     let back = stopped && cancelled && !closed; if (back && !goBack()) goHome(); cancelled = false;
@@ -952,7 +956,7 @@ async function turn(route, init, { question = '', again = '', spoken = false, wh
       else await show(stopped ? wordsFor(menuLang).stoppedAll : retry ? problemText(e.message) : inOwn(e.message), { rest: true, talks: stopped || spoken, top: stopped ? oneLine(e.asked ?? '') : '' });
     }
     if (!closed && !stopped) arrived(e.shown ? LATE_MS : LATE_LONG_MS);      // whoever stopped it has had that tap
-    if (spoken && !stopped && ![CANT_REACH, KEY_WRONG].includes(e.message)) report({ asked: 'failed' });
+    if (spoken && !stopped && ![CANT_REACH, MAY_BE_DONE, KEY_WRONG].includes(e.message)) report({ asked: 'failed' });
     if (!stopped) checkHealth().then(upToDate);    // what went wrong may last (no credit, no model): a double tap must not say "ready"
     if (!closed) say(e.message);
     st(e.message, stopped ? 'stopped' : errorNote(e.message));
@@ -1273,11 +1277,11 @@ function openTool(r) {
   return done;
 }
 
-/** Bigger or normal letters. Asked over an answer that changes with it: the answer again. Else the sentence that says what changed. */
+/** Bigger or normal letters. "I can't read that" over an answer that changes with it: the answer again. Else the sentence, which says where the setting is. */
 function letterSize({ tool, reply, lang }) {
   const changed = setLetters(bridge, tool.big);
   say(reply);
-  if (changed && askedOver && card) { card.at = 0; showCard(); } else show(`${reply}\n${wordsFor(lang ?? menuLang).talk}`, { rest: true, talks: true });
+  if (changed && tool.again && askedOver && card) { card.at = 0; showCard(); } else show(`${reply}\n${wordsFor(lang ?? menuLang).talk}`, { rest: true, talks: true });
   return true;
 }
 
@@ -1400,11 +1404,13 @@ function answerButtons() {
   $('a-other').textContent = menuChinese ? 'In English' : 'In Mandarin';
 }
 // a button that is hidden while it works takes the keyboard with it: it gets it back, or else the answer does
-$('lens').tabIndex = -1;
 async function pressed(id, does) {
   const had = document.activeElement === $(id);
   await menu(does);
-  if (had && document.activeElement === document.body) ($(id).offsetParent ? $(id) : $('lens')).focus();
+  // meanwhile the keyboard is on nothing, on the middle of the page or on Talk (glasses/phone.js)
+  if (!had || ![document.body, $('middle'), $('b')].includes(document.activeElement)) return;
+  if (!$(id).offsetParent) $('lens').tabIndex = -1;                             // the display takes it only so
+  ($(id).offsetParent ? $(id) : $('lens')).focus();
 }
 for (const [id, does] of [['a-more', () => 'more'], ['a-shorter', () => 'shorter'], ['a-simply', () => 'simply'], ['a-other', () => (menuChinese ? 'english' : 'mandarin')], ['a-wrong', () => 'wrong'], ['a-new', () => 'new']]) $(id).onclick = () => pressed(id, does());
 

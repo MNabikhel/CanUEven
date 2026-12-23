@@ -41,7 +41,7 @@ export const ZH = {
   'The phone needs an encrypted way in': '手机需要加密连接', 'Work IQ is on, and no encrypted connection is set up.': 'Work IQ 开着，但还没有设置加密连接。', 'Open Settings': '打开“设置”',
   'Add an address under': '请在“设置”里的 ', 'Away from this Wi-Fi': '“不在同一个 Wi-Fi 时”', 'in Settings, or switch on Tailscale on this computer.': ' 添加一个地址，或者在这台电脑上打开 Tailscale。', 'The guide': '说明书', 'explains both. The code appears by itself.': '里有这两种做法。二维码会自动出现。',
   // Home: which AI answers
-  'This computer': '这台电脑', 'Free and private: nothing you ask leaves this computer. It needs LM Studio.': '免费、私密：你问的内容不会离开这台电脑。需要 LM Studio。',
+  'This computer': '这台电脑', 'Free and private: what you ask is answered on this computer. It needs LM Studio.': '免费、私密：你问的内容在这台电脑上回答。需要 LM Studio。',
   'Download LM Studio': '下载 LM Studio', 'About 700 MB, from lmstudio.ai. Install it and open it once.': '约 700 MB，来自 lmstudio.ai。安装后打开一次。',
   'Get it from': '从这里下载：', 'and install it.': '，然后安装。', 'Open it once.': '打开一次。',
   'Claude or ChatGPT': 'Claude 或 ChatGPT', 'Works at once, also on a small computer. Your questions go to Anthropic or OpenAI, and the company charges you for each one.': '马上就能用，配置低的电脑也可以。你的问题会发送到 Anthropic 或 OpenAI，每次都由该公司向你收费。',
@@ -136,9 +136,6 @@ Object.assign(ZH, {
   'Done. Next time, double-click CanUEven on the desktop.': '好了。下次请双击桌面上的 CanUEven。',
   'Done. Next time, open CanUEven from Applications in your home folder, or search for it with Spotlight.': '好了。下次请从个人文件夹里的“应用程序”打开 CanUEven，或者用“聚焦”搜索它。',
   'Done. Next time, look for CanUEven in the app menu.': '好了。下次请在应用菜单里找 CanUEven。',
-  'Shall I remember what you say? It stays on this computer.': '要我记住你说的话吗？只保存在这台电脑上。',
-  'You can see or erase it in My things.': '可以在“我的内容”里查看或删除。',
-  'Remember': '记住',
   'No': '不用',
   'The CanUEven shortcut points to another folder. Point it to this one?': 'CanUEven 的快捷方式指向另一个文件夹。要改为指向这个文件夹吗？',
   'There is a second copy of CanUEven on this computer, and the shortcut starts the other one. Point it to this one? The other copy keeps its own settings.': '这台电脑上还有另一份 CanUEven，快捷方式启动的是那一份。要改为启动这一份吗？那一份保留它自己的设置。',
