@@ -20,7 +20,7 @@ function at(ms, zone) {
 function dayOf(y, m, d) { const t = new Date(0); t.setUTCFullYear(y, m - 1, d); return Math.round(t.getTime() / DAY); }
 function dateOf(day) { const t = new Date(day * DAY); return { y: t.getUTCFullYear(), m: t.getUTCMonth() + 1, d: t.getUTCDate(), week: t.getUTCDay() }; }
 const exists = (y, m, d) => { const t = dateOf(dayOf(y, m, d)); return y >= 1583 && y <= 9999 && t.y === y && t.m === m && t.d === d; };
-const offset = (ms, zone) => { const p = at(ms, zone); return p.day * 1440 + p.h * 60 + p.min - Math.floor(ms / 60000); };   // minutes ahead of UTC
+export const offset = (ms, zone) => { const p = at(ms, zone); return p.day * 1440 + p.h * 60 + p.min - Math.floor(ms / 60000); };   // minutes ahead of UTC
 /** The moment a clock in a zone shows this; null in the hour that is skipped or comes twice. */
 function moment(day, minutes, zone) {
   const wall = (day * 1440 + minutes) * 60000, hits = new Set();
