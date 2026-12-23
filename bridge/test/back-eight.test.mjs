@@ -100,3 +100,12 @@ test('"取消所有计时器和提醒" answers as neutrally as the English, save
   const a = (await phone(t))(); await a.say('设一个十分钟的计时器');
   assert.equal((await a.say('取消所有计时器和提醒')).reply, '（在眼镜上打开）');
 });
+
+test('a bare "stop" goes to the page when it holds older timers, and is "OK." when it holds none', async (t) => {
+  const w = await watched(t, { answer: 'MODEL' });
+  const say = (text, older) => w.ask(text, { headers: { 'x-tools': Buffer.from(JSON.stringify({ about: null, has: older ? ['timer'] : [], timers: [], older })).toString('base64') } });
+  for (const text of ['stop', 'stop everything', 'turn it off', '停止']) {
+    assert.equal((await say(text, { timers: 1, reminders: 0 })).tool?.do, 'stop', text);
+    assert.equal((await say(text)).tool, undefined, text);
+  }
+});
