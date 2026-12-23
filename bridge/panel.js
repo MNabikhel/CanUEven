@@ -31,12 +31,12 @@ async function call(route, init = {}) {
 }
 // Since when this page has been clean: Work IQ off and nothing in any field for a wish or a change. A wish says so
 // with itself, and words that were in a field while Work IQ was on never go to a cloud service that builds.
-let cleanSince = Date.now();
+let cleanSince = 0;                        // not known to be clean until it has been seen so
 const WISH = /^(apps(\/\w+\/change)?|pc\/own-apps-(build|change))$/;
 const post = (route, data) => call(route, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(WISH.test(route) ? { ...data, stays: data?.stays === true, since: cleanSince } : data ?? {}) });
 setInterval(() => {
-  if (!health?.workIq?.on && ![...document.querySelectorAll('#glasses input[type=text], #glasses textarea, #apps input[type=text], #apps textarea, #app-want, #app-change')].some((f) => f.value)) cleanSince = Date.now();
-}, 1000);
+  if (health && !health.workIq?.on && ![...document.querySelectorAll('#glasses input[type=text], #glasses textarea, #apps input[type=text], #apps textarea, #app-want, #app-change')].some((f) => f.value)) cleanSince = Date.now();
+}, 500);
 
 // ---- the menu -----------------------------------------------------------------------
 const screens = ['home', 'try', 'apps', 'things', 'connectors', 'settings'];
