@@ -149,3 +149,21 @@ test('a single order that names an app is one thing: it is asked about, not told
   }
   assert.ok(!JSON.stringify(far.asked).includes('Quastelhof'));
 });
+
+test('a long answer after "Send" is all there on the glasses, over several pages, with "Sent to" last', async () => {
+  const { default: sight } = await import('../glasses/sight.js');
+  for (const [lang, reply] of [['en', `${Array.from({ length: 30 }, (_, i) => `Water plant number ${i + 1} in the morning.`).join('\n')}\n(Sent to OpenAI: Garden Log)`], ['zh', `${'早上给番茄和罗勒浇水，晚上看看土是不是干了。'.repeat(20)}\n(已发送给 OpenAI：菜园记录)`], ['en', undefined]]) {
+    let at = 0;
+    const tool = sight.create({ now: () => at, open: () => ({}), redraw: () => {}, isOpen: () => true, sure: () => true, post: async () => ({ reply }) });
+    tool.take({ ticket: 'a', ask: 'Send it?', lang });
+    at = 1000; tool.tap();
+    await new Promise((r) => { setImmediate(r); });
+    const seen = [];
+    for (let i = 0, was = ''; i < 40; i++, tool.down()) { const now = tool.screen(); if (now.join('\n') === was) break; was = now.join('\n'); assert.ok(now.length <= 9, was); seen.push(...now.slice(0, -2)); }
+    if (reply === undefined) continue;
+    const bare = (s) => s.replace(/\s+/g, '');
+    assert.equal(bare(seen.join('')), bare(reply), `${lang}: ${seen.join('|')}`);
+    assert.ok(seen.length > 7, `${lang}: one page only`);
+    assert.ok(seen.some((l) => l.startsWith('(')), `${lang}: "Sent to" begins no line of its own`);
+  }
+});
