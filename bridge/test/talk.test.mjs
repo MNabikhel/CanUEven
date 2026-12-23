@@ -1242,7 +1242,7 @@ test('questions about the list and the timers are answered from them, and never 
   const list = { kind: 'list', title: 'Shopping list', items: [{ text: 'milk' }, { text: 'bread' }] };
   const has = { has: ['list'] };
   for (const [said, re] of [['is milk on my list', /^Yes: milk/], ['did I put eggs on the list', /^No, eggs is not/], ['did I add it', /milk, bread/], ['what did I put on there', /milk, bread/], ['清单上有鸡蛋吗', /没有/]]) assert.match((await ask(said, list, has)).reply, re, said);
-  for (const said of ['is milk on my list', 'what did I put on there', '我加了牛奶没有']) assert.match((await ask(said, null)).reply, /There is no list yet|现在还没有清单/, said);
+  for (const said of ['is milk on my list', '清单上有鸡蛋吗']) assert.match((await ask(said, null)).reply, /There is no list yet|现在还没有清单/, said);
   const timers = { has: ['timer'], timers: [{ seconds: 600, label: 'pasta', left: 500 }] };
   for (const said of ['how long is left on the pasta', 'do I have any timers']) assert.match((await ask(said, null, timers)).reply, /pasta: 8:20 left/, said);
   for (const said of ['do I have any timers', '有没有计时器']) assert.match((await ask(said, null)).reply, /No timer is running|现在没有计时器/, said);
@@ -1381,4 +1381,28 @@ test('round nine: "the potato timer" is the Potatoes, "we are out of bin bags" a
   const twice = await day(list, 'take the eggs off', 'take the eggs off');
   assert.match(twice.got.reply, /no eggs on this list/);
   assert.deepEqual((await day(list, 'take the eggs off', 'remove eggs', 'undo')).tools.list?.items.map((i) => i.text), ['eggs', 'milk']);
+});
+
+test('a reminder is named by whole words, a question that names no list goes to the model, and the time said is the time shown', async (t) => {
+  const { watched } = await import('./fixtures/watch.mjs');
+  const { makeTools } = await import('../glasses/index.js');
+  const { typedHere } = await import('../features/reminders.mjs');
+  const kinds = [(await import('../glasses/timer.js')).default];
+  const w = await watched(t, { answer: 'MODEL' });
+  const day = async (...said) => {
+    let got;
+    const tools = makeTools({ draw() {}, kinds, post: async () => ({}) });
+    for (const text of said) {
+      tools.away();
+      got = await w.ask(text, { headers: { 'x-tools': Buffer.from(JSON.stringify({ about: tools.about, has: tools.has, timers: tools.timers })).toString('base64') } });
+      if (got.tool) tools.take(got.tool);
+    }
+    return { reply: got.reply, left: tools.timers.length };
+  };
+  const set = 'set a reminder for 9pm to take the rubbish out';
+  for (const said of ['cancel the reminder about the ring', 'cancel the reminder to sing']) assert.equal((await day(set, said)).left, 1, said);
+  for (const said of ['cancel the reminder about taking the rubbish out', 'cancel the reminder about the rubbish']) assert.equal((await day(set, said)).left, 0, said);
+  for (const said of ['did I add salt to the dough', 'did I add enough water?', 'have I got the job already']) assert.equal((await day(said)).reply, 'MODEL', said);
+  const at = Date.UTC(2030, 0, 1, 9), got = await typedHere({ reply: 'x', tool: { kind: 'timer', do: 'start', seconds: 3599, at } }, { kind: 'timer' }, { typed: true, here: true, folder: 'none-there', zone: 'UTC' }, at - 3599_700);
+  if (got.tool) assert.equal(got.tool.until, at);
 });
