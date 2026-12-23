@@ -185,9 +185,23 @@ test('the offer on the display: a tap builds once, a second quick tap opens no m
   offer(); assert.match(drawn.at(-1), /^Build this as an app\?[^]*Tap: build it {3}Double tap: just answer$/);
   assert.equal(tools.tap(), true); await settle(); assert.deepEqual(posts, [], 'a tap this soon was for what was there before');
   t += 1000; answer = { id: 'j1' }; tools.tap(); tools.tap(); await settle(); assert.deepEqual(posts, ['builder-start'], 'two taps, one app');
-  assert.match(drawn.at(-1), /Say "stop" to cancel$/); assert.equal(tools.tap(), true, 'still the tap for the offer'); t += 1000; assert.equal(tools.tap(), false, 'now it is one to talk');
-  t += 10000; tools.tick(); assert.match(drawn.at(-1), /Double tap: hide$/); tools.close();
+  assert.match(drawn.at(-1), /Tap: stop {3}Double tap: hide$/); assert.equal(tools.tap(), true, 'still the tap for the offer'); assert.doesNotMatch(drawn.at(-1), /Stop building/);
+  t += 20000; tools.tick(); assert.match(drawn.at(-1), /Tap: stop {3}Double tap: hide$/, 'the way to stop stays'); tools.close();
   offer(); answer = { ok: true }; tools.close(); await settle(); assert.deepEqual(asked, ['Build me a habit tracker']);
   offer(); answer = new Error('No connection.'); tools.close(); await settle(); assert.equal(asked.length, 2, 'the question is asked all the same, and says what is wrong');
   offer(); answer = { late: true }; tools.close(); await settle(); assert.equal(asked.length, 2); assert.match(drawn.at(-1), /^That was too long ago\. Say it once more\./);
+});
+
+// A person who does not speak: two taps stop a build, never one.
+test('a build is stopped by touch: a tap asks, a swipe goes on, the second tap stops, a double tap only hides', async () => {
+  let t = 1000000; const drawn = [], posts = [], settle = () => new Promise((done) => setTimeout(done, 5));
+  const tools = makeTools({ draw: (s) => drawn.push([s].flat().join('\n')), now: () => t, sure: async () => true, get: async () => ({ state: 'building', step: 'writing' }), post: async (name, body) => { posts.push([name, body]); return {}; } });
+  const open = async () => { tools.take({ kind: 'builder', do: 'watch', id: 'j1', lang: 'en' }); await settle(); };
+  await open(); tools.tap();
+  assert.match(drawn.at(-1), /^Stop building this app\?\n\nTap: yes {3}Swipe: go on$/);
+  tools.tap(); await settle(); assert.deepEqual(posts, [], 'a second tap at once is not a yes');
+  tools.down(); assert.match(drawn.at(-1), /Tap: stop/, 'a swipe goes on'); 
+  tools.tap(); t += 1000; tools.close(); await settle(); assert.deepEqual(posts, [], 'a double tap hides, the build goes on');
+  await open(); tools.tap(); t += 1000; tools.tap(); await settle();
+  assert.deepEqual(posts, [['builder-stop', { id: 'j1' }]]); assert.equal(drawn.at(-1), 'Stopped. No app is built.');
 });

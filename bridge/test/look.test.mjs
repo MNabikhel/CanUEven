@@ -341,3 +341,9 @@ test('behind the large letters nothing can be reached with the keyboard', () => 
   assert.deepEqual([main.inert, said.inert], [true, false], 'the status line is still read out');
   sheet(null); assert.equal(main.inert, false);
 });
+
+test('phone: where a tap stops something (a build, a ringing timer), the Tap button says Stop', () => {
+  const src = read('glasses/phone.js'), says = new RegExp(src.match(/does = \/(.+?)\/m\.test/)[1], 'm');
+  for (const line of ['Tap: stop   Double tap: hide', 'Tap: stop   Up: +1 min', '轻点：停止   点两下：隐藏', '輕點：停止   點兩下：隱藏']) assert.match(line, says);
+  for (const line of ['Tap: yes   Swipe: go on', 'Tap: pause   Double tap: close', 'Tap: stopwatch']) assert.doesNotMatch(line, says);
+});

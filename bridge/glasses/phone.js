@@ -165,6 +165,9 @@ function start() {
   // the line of the touches is the quiet one, and so is the question over its answer
   function dress() {
     const text = lens.textContent;
+    // where a tap stops something (a build, a ringing timer), the button says so: nobody has to speak to stop it
+    const tap = $('t-tap'), does = /(?:Tap: stop|轻点：停止|輕點：停止)(?:\s|$)/m.test(text) ? 'Stop' : 'Tap';
+    if (tap.dataset.says !== does) { tap.dataset.says = does; tap.textContent = t(does); }
     if (!lens.firstElementChild && lens.className !== 'sr-only' && $('tool-row').hidden) {
       const [, asked = '', gap = '', rest] = /^(?:Q: ([^\n]+)(\n\n))?([^]*)$/.exec(text), [, said, touch = ''] = /^([^]*?)((?:\n(?:Tap to |轻点|輕點)[^\n]*)?)$/.exec(rest);
       const part = (name, words, hidden = false) => { const el = document.createElement('span'); el.className = name; el.textContent = words; el.hidden = hidden; return el; };
