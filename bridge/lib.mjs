@@ -1,4 +1,5 @@
 // Pure helpers for the bridge, kept apart from server.mjs so they can be unit-tested.
+import { AsyncLocalStorage } from 'node:async_hooks';
 import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
 import dgram from 'node:dgram';
@@ -1116,3 +1117,10 @@ export function openInBrowser(url, env = process.env) {
     return Boolean(p.pid) && seen;
   } catch { return false; }
 }
+
+/** Which phone page a request comes from: the X-Page header, a name each page makes up when it is loaded. server.mjs runs
+ *  each request in it. '' without one (the computer's own screens, an older page): then everything is everybody's. */
+export const phonePages = new AsyncLocalStorage();
+export const phonePage = () => phonePages.getStore() ?? '';
+/** Is what waits (o) another phone's? A new conversation on this one leaves that alone. */
+export const othersWait = (o) => Boolean(phonePage() && o?.page && o.page !== phonePage());

@@ -32,8 +32,7 @@ import {
   hostOnInternet, hasSpeech, pcmToFloat32, cleanTranscript, cleanReply, noAnswer, phoneTargets, onlyEncrypted, onlyFromAnywhere, isLocalOnlyHost, qrSvg, isLocalHost, speechLanguages,
   likeliest, lanInterfaces, languageNote, nowNote, isChinese, forgetAfterMs, makeForgetting, cameOverVpn, splitReply,
   speechModelProblem, isWebPage, retryLater, oneAtATime, sttServerError, sttCommandError, isBatchFile, speechPartMessage, withoutPaths,
-  openInBrowser, plainSaveError, writeText, fitsMemory, tooSmallForAModel, savedKey, whisperFeatures,
-} from './lib.mjs';
+  openInBrowser, plainSaveError, writeText, fitsMemory, tooSmallForAModel, savedKey, whisperFeatures, phonePage, phonePages } from './lib.mjs';
 import { workIqConfig, withSource, programLookUp, NEEDS_ENCRYPTION } from './workiq.mjs';
 import { toolProgram, stopAllNow, STOPPED as WORK_IQ_STOPPED } from './mcp.mjs';
 import { makeProvider } from './providers.mjs';
@@ -47,6 +46,7 @@ import { checkForUpdate, downloadUpdate, updateState, forgetUpdate, isCheckout, 
 import {
   APP_RULES, BUILDER, MAX_REQUEST, appRequest, appName, buildMessages, extractHtml, NOT_AN_APP, codeProblem, appProblem, withReporter, makeStore, newAppId,
 } from './apps.mjs';
+import { typedHere } from './features/reminders.mjs';
 import { glassApps } from './features/glassapps.mjs';
 import { connectorsFor } from './connectors/index.mjs';
 import { makeMaker, DECLINED } from './builder/maker.mjs';
@@ -62,7 +62,7 @@ import { whereIs } from './features/said.mjs';
 import { againIn, putRightIn } from './features/talk.mjs';
 import { fixesNote } from './features/kept.mjs';
 import { FEATURES, featureFor, featureRoute, forgetFeatures } from './features/index.mjs';
-import { noteOrder } from './features/takeback.mjs';
+import { noteDeed, noteOrder, takeDeed } from './features/takeback.mjs';
 import { wordsToHear as readWords, putRight } from './features/speech.mjs';
 import { MODEL, hearsAll, modelHere, fetchModel, removeDamaged, openModel } from './speech.mjs';
 import { makeListening, finished, steady, soFar } from './listening.mjs';
@@ -464,7 +464,7 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
   let kept = false;                                                        // did the feature make its answer part of the conversation
   const now = cfg, zh = isChinese(text), chinese = now.chinese;            // the settings as they are when the question starts
   return {
-    text, zh, typed, tools, about, has, timers, last, hour12, encrypted, here, cancel, zone, aside, before, cfg: now, since, turn, features: FEATURES,
+    page: phonePage(), text, zh, typed, tools, about, has, timers, last, hour12, encrypted, here, cancel, zone, aside, before, cfg: now, since, turn, features: FEATURES,
     lang: zh ? (chinese === 'traditional' ? 'zh-Hant' : 'zh') : 'en',
     mark: now.workIq ? withSource(zh ? '字' : 'x', null, true).split('\n').at(-1) : '',
     script: (t) => inChosenScript(t, chinese),
@@ -526,6 +526,8 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
         content = cut ? `${sofar}...` : sofar.slice(0, sofar.lastIndexOf('\n') + 1);           // without the line it was in the middle of
       } finally { endAnswer(); }
       if (stopped === 'length') ranOut?.();                              // the longest length allowed: the end is missing
+      // the line it was in the middle of is no card, row, item or step
+      if (stopped === 'length' && !show && !asIs && content.includes('\n')) content = content.slice(0, content.lastIndexOf('\n') + 1);
       if (whole && stopped === 'length') return '';
       const { answer: said } = splitReply(content, '', { tidy: false });
       return asIs ? said : inChosenScript(said, chinese);
@@ -602,13 +604,14 @@ const maker = makeMaker({
 
 // chat: the line at the foot of the computer's page (chat/index.mjs), and all it may use of the bridge. Nothing here
 // deletes, takes a key, or hands out the bridge key, an address or a path.
-const CHAT_PC = new Set(['setup', 'own-apps', 'connect', 'shortcut', 'words', 'assistant-may', 'papers'].map((n) => `GET ${n}`).concat(
-  ['assistant-may', 'words', 'shortcut', 'own-apps-build', 'own-apps-change', 'own-apps-repair', 'own-apps-undo', 'own-apps-redo', 'own-apps-drop', 'glassapps-back', 'connect-example', 'connect-remove', 'connect-set', 'kept-switch'].map((n) => `POST ${n}`)));
+const CHAT_PC = new Set(['setup', 'own-apps', 'connect', 'shortcut', 'words', 'assistant-may', 'papers', 'kept'].map((n) => `GET ${n}`).concat(
+  ['assistant-may', 'words', 'shortcut', 'own-apps-build', 'own-apps-change', 'own-apps-repair', 'own-apps-undo', 'own-apps-redo', 'own-apps-drop', 'glassapps-back', 'connect-example', 'connect-remove', 'connect-set', 'kept-switch', 'kept-save'].map((n) => `POST ${n}`)));
 const CHAT_DO = new Set(['POST did-undo', 'POST did-seen']);              // the assistant's
 async function chatFeature(method, name, body) {
   const key = `${method} ${name}`, where = CHAT_PC.has(key) ? 'pc' : CHAT_DO.has(key) ? 'phone' : '';
   // for Take back only: the made-up sample can be disconnected again, and one word removed, never anything else
-  const tooMuch = (key === 'POST connect-remove' && !/^example(?:-\d+)?$/.test(body?.id)) || (key === 'POST words' && body?.removeAll !== undefined);
+  const tooMuch = (key === 'POST connect-remove' && !/^example(?:-\d+)?$/.test(body?.id)) || (key === 'POST words' && body?.removeAll !== undefined)
+    || (key === 'POST kept-save' && body?.id !== undefined);                  // a new note only: none is changed
   const fn = !tooMuch && where && featureRoute(where, method, name);
   if (!fn) throw new Error('That is not something the chat can do.');
   return (await fn(featureContext({ here: true, encrypted: true }), { query: new URLSearchParams(), body: body ?? null })) ?? {};
@@ -630,7 +633,7 @@ async function chatRules(text, at = {}) {
     does: wanted.asked.do, app: wanted.asked.do === 'change' ? wanted.asked.id : undefined,
     async run() {
       aside = true;                                                       // as in ask-text
-      const { reply, tool, still, also, ask } = await wanted.feature.run(wanted.asked, ctx).finally(idleFromNow).catch(fromQuestion);
+      const { reply, tool, still, also, ask } = await typedHere(await wanted.feature.run(wanted.asked, ctx).finally(idleFromNow).catch(fromQuestion), wanted.asked, ctx);
       if (still) aside = ctx.aside;
       const shown = (t) => ({ ...t, lang: t.lang ?? ctx.lang, ...(COMES_BACK.includes(t.kind) ? { since: ctx.since } : {}) });
       // the whole of what the rule made, for chat/assistant.mjs: also, an order done behind; ask, the question said with it
@@ -1514,6 +1517,7 @@ async function health(quick = false) {
 
 // ---- the app's own screen on this PC ----------------------------------------------------
 let phoneSeenAt = 0;                       // when another device last used the bridge key
+let phoneHost = '';                        // the address of this computer it asked for
 let phoneSeenSafelyAt = 0;                 // the same, but only over an encrypted connection
 let phoneOldCodeAt = 0;                    // when another device last came with a key that is not this bridge's: an old code
 let phoneRefusedAt = 0;                    // when another device was last turned away: Work IQ is on, and it came in over plain Wi-Fi
@@ -1674,8 +1678,8 @@ async function cloudChoices(input) {
 // Updates. Nothing here runs by itself: GitHub is contacted only when the owner presses a
 // button on the Settings screen. A downloaded version is installed at the next start.
 const projectDir = path.join(here, '..');
-let fetchingUpdate = false;
-const updateView = () => ({ version: VERSION, checkout: isCheckout(projectDir), busy: fetchingUpdate, ...updateState(paths.local, VERSION) });
+let fetchingUpdate = false, updateCount = null;                              // updateCount: files checked so far, of how many
+const updateView = () => ({ version: VERSION, checkout: isCheckout(projectDir), busy: fetchingUpdate, ...(fetchingUpdate && updateCount ? { count: updateCount } : {}), ...updateState(paths.local, VERSION) });
 async function update(what) {
   const fail = (e, status = 400) => Object.assign(new Error(e.message ?? e), { status });
   if (fetchingUpdate) throw fail('A new version is being downloaded right now.', 409);
@@ -1687,10 +1691,10 @@ async function update(what) {
   if (what === 'forget') { forgetUpdate(paths.local); log('update: the downloaded version was thrown away'); return {}; }
   fetchingUpdate = true;
   try {
-    const got = await downloadUpdate({ current: VERSION, projectDir, localDir: paths.local, source });
+    const got = await downloadUpdate({ current: VERSION, projectDir, localDir: paths.local, source, onProgress: (done, total) => { updateCount = { done, total }; } });
     log(`update: version ${got.version} is downloaded and checked; it is installed at the next start`);
     return {};
-  } catch (e) { log(`update: not downloaded (${e.message})`); throw fail(e); } finally { fetchingUpdate = false; }
+  } catch (e) { log(`update: not downloaded (${e.message})`); throw fail(e); } finally { fetchingUpdate = false; updateCount = null; }
 }
 
 // Even's simulator: virtual glasses on this PC, for trying the app without the real ones.
@@ -1812,8 +1816,11 @@ function fromOwnScreen(req) {
 // chat: the next four were inside pcOnly: the chat does the same things
 /** How the phone reaches this computer, and what else the screen looks at. No address with the key. */
 async function pcView() {
+  const ways = await targets();
   return {
-    targets: (await targets()).map(({ label, step, kind, otherVpn }) => ({ label, step, kind, otherVpn })), phoneSeenAt, phoneRefusedAt, phoneOldCodeAt,
+    // the address the phone used is none of this computer's any more: it went to another network
+    addressChanged: Boolean(phoneHost && ways.length && !ways.some((t) => new URL(t.url).hostname === phoneHost)),
+    targets: ways.map(({ label, step, kind, otherVpn }) => ({ label, step, kind, otherVpn })), phoneSeenAt, phoneRefusedAt, phoneOldCodeAt,
     encryptedOnly: Boolean(cfg.workIq), localOnly: LOCAL_ONLY, port: PORT, platform: process.platform,
     simulator: { available: Boolean(simulatorProgram()), open: Boolean(simulator) }, version: VERSION,
     wishesTo: cfg.builder?.provider.cloud ? SERVICES[cfg.builder.service]?.company ?? '' : '',      // wishes for apps leave this computer for this company
@@ -1939,7 +1946,7 @@ async function api(req, res, route, query) {
   const refused = Boolean(cfg.workIq) && !encrypted;
   if (/^(?:do\/|ask-|chat(?:\/|$))/.test(route)) forgetIfOld();           // chat/: a sentence typed on the computer
   // a device that is turned away is not "connected": Home says why instead
-  if (!local) { if (refused) phoneRefusedAt = Date.now(); else phoneSeenAt = Date.now(); if (encrypted) phoneSeenSafelyAt = phoneSeenAt; }
+  if (!local) { if (refused) phoneRefusedAt = Date.now(); else phoneSeenAt = Date.now(); if (encrypted) phoneSeenSafelyAt = phoneSeenAt; if (!refused) phoneHost = String(req.headers.host || '').toLowerCase().replace(/:\d+$/, ''); }
   else if (await pcOnly(req, res, route, query, version) !== false) return;
   if (req.method === 'GET' && (route === '' || route === 'index.html')) return page(req, res, 'app.html');
   if (req.method === 'GET' && /^(?:sdk|glasses\/.*)\.js$/.test(route)) return script(req, res, route, version);
@@ -2029,6 +2036,7 @@ async function api(req, res, route, query) {
     if (gone.signal.aborted) return res.end();                           // stopped before the words were known: nothing is started
     notElsewhere(cameWith, isChinese(text));
     const tools = fromTools(req.headers['x-tools']);
+    const lastDeed = takeDeed();                                          // what "undo" may take back: this sentence clears it
     for (const f of FEATURES) f.comesNext?.(text ?? '', route === 'ask-again' || misheard ? null : tools.about);   // what still writes for an earlier question makes way
     // "shorter" said to an open app, or "no, about birds" as the answer to its question, is for the app and not for the last answer
     const desk = route !== 'ask-again' && forDesk(text, tools.about);     // words for the computer are no answer to an app's question
@@ -2107,16 +2115,19 @@ async function api(req, res, route, query) {
       return finish({ heard: text, reply });
     }
     const ctx = featureContext({ text, typed: route === 'ask-text', ...tools, encrypted, here: local, cancel: gone.signal, progress, zone: query.get('zone') ?? '', turn, cameIn, cameWith, before, last: cameBefore });
+    ctx.lastDeed = lastDeed;
     const wanted = await featureFor(text, ctx).catch(fromQuestion);
     if (wanted) {                                                         // "set a timer for five minutes": a tool on the glasses
       const secret = wanted.feature.quiet || wanted.feature.secret?.(wanted.asked, ctx);
       aside = true;                                                       // unless it goes into the conversation (keepInTalk)
-      let { reply, tool, still, leave, also, under, ask } = await wanted.feature.run(wanted.asked, ctx).finally(idleFromNow).catch((e) => fromQuestion(Object.assign(e, { unlogged: Boolean(secret) })));
+      const ran = await wanted.feature.run(wanted.asked, ctx).finally(idleFromNow).catch((e) => fromQuestion(Object.assign(e, { unlogged: Boolean(secret) })));
+      let { reply, tool, still, leave, also, under, ask } = await typedHere(ran, wanted.asked, ctx);
       if (still) aside = ctx.aside;
       if (!ctx.kept() && cameIn === forgotten) deskSaw({ feature: wanted.feature.name, asked: wanted.asked, reply, tool }, ctx);
       // what "never mind" would take back next; with a question asked along, the words are about its answer
       const done = [tool, ...(tool?.kind === 'did' ? tool.also ?? [] : []), ...(also ?? []).map((a) => a.tool)].filter((t) => t && t.kind !== 'did');
       if (wanted.feature.name !== 'takeback') noteOrder(ask ? null : { feature: (wanted.asked.two?.order ?? wanted.asked).feature?.name ?? wanted.feature.name, tools: done }, ctx);
+      noteDeed(done);
       const started = done.filter((t) => t.kind === 'timer' && t.do === 'start');      // several orders in one sentence too
       // "no, make that twelve" (talk/redo.mjs): the reminder said again takes the old one's place, and can be corrected in turn
       if (wanted.asked.redo && lastAsked?.turn === turn) {
@@ -2211,7 +2222,11 @@ const WRONG_HOST = 'This address uses a name, and the bridge answers only at a n
   + 'so that web pages cannot reach it. Open the CanUEven window on the computer and use the address shown under the code on Home. '
   + 'To use a name, such as a Tailscale https:// address, add it in Settings under Away from this Wi-Fi.';
 
-const server = http.createServer(async (req, res) => {
+const server = http.createServer((req, res) => {
+  const page = String(req.headers['x-page'] ?? '');
+  phonePages.run(/^[a-z0-9]{4,32}$/.test(page) ? page : '', handle, req, res);
+});
+async function handle(req, res) {
   try {
     // how to reach CanUEven is explained only to somebody who has the key: without it nothing tells that it runs here
     if (!hostAllowed(req.headers.host, cfg.allowedHosts)) return send(res, 421, 'text/plain', tokenOk(req.url.match(/^\/k\/([^/?]+)/)?.[1], TOKEN) ? WRONG_HOST : 'not found');
@@ -2237,7 +2252,7 @@ const server = http.createServer(async (req, res) => {
     if (!res.headersSent) json(res, e.status || 500, { error: e.message });
     else if (!res.writableEnded) res.end(JSON.stringify({ error: e.message }) + '\n');   // a live reply that failed part-way
   }
-});
+}
 
 /** How to give CanUEven another port by hand. */
 function otherPort(port) {

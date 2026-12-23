@@ -57,6 +57,16 @@ Made-up speakers, through the real bridge and the real glasses tools, with stand
 - From lane-hunt and lane-people: timer lengths and times that were read wrongly ("three, no, four", "ten, um, minutes", "half two"), "forget everything I told you", "delete my notes" (says where to do it), a gate code, a point in a game taken for a minute, notes starting "note the…".
 - The new screens of the development branch are merged in: the spoken follow-ups on timers and lists are drawn the new way. A try as a wearer found eight faults ("stop" while one rings stopped another, "undo" could stop a running timer, a Chinese change hit the wrong timer…); all eight are repaired.
 
+## 23 December, repairs from the main chat and lane-people
+
+- **Undo** takes back only what the sentence just before did; otherwise it says "Nothing was changed just now." After a change made by tapping the glasses, saying "undo" no longer takes it back.
+- A whole list is deleted only after a tap. Lines taken off a moment earlier are offered back by a tap.
+- A due reminder shown without its words (not encrypted) is no longer deleted by the tap.
+- "Cancel all the timers, no wait, just the bath one", a half-said "stop the" and "forget the bins" no longer do something else than was meant.
+- A check (`test/said-back.test.mjs`) says every sentence these rules tell the wearer to say.
+- Still wrong: after a corrected time, "cancel it" can bring the old reminder back; speaking with the Timer screen up only pauses or resumes; a bare "twenty" after "When?" goes to the model.
+- The new question before a list is deleted was checked with a stand-in only, not in the simulator.
+
 ## Not done, or still misunderstood
 
 - Several reminders in one sentence are not carried out; "how long left on the blood pressure" goes to the model; "close the list" and "go back" are not words yet (asked for by lane-everybody).

@@ -186,7 +186,9 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
   /** Stops a build or a change, or takes a failed one off the list; the wish goes back where it can be written on. */
   async function drop(j, back = true) {
     if (watching === j.id) { watching = ''; seen = null; }
-    if (!await act('own-apps-drop', { id: j.id })) return false;
+    const was = await act('own-apps-drop', { id: j.id });
+    if (!was) return false;
+    if (was.finished) { open(j.id); note(t('It was already finished: {n}', { n: was.name })); say(t('It was already finished: {n}', { n: was.name })); return false; }
     const at = back && j.change && !one && changed(j);
     if (at) { open(at.id); part = 'ask'; draft = j.request; draftStays = j.stays === true; draw(); find('app-part', at.id, 'change-text')?.focus(); return true; }
     if (one) { draft = back ? j.request : ''; draftStays = back && j.stays === true; part = back ? 'ask' : ''; draw(); find(back ? 'app-part' : 'app-end', one, back ? 'change-text' : 'change')?.focus(); } else if (back && !j.change) { putWish(j.request, j.stays); $('app-want').focus(); $('app-ideas').hidden = true; } else toWant();
@@ -246,7 +248,8 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
     const b = button('', '', a.id, 'open', () => open(a.id), `${t('Try {n} on this computer', { n: name })}${example ? `${zh() ? '，' : ', '}${t('Example')}` : ''}`), title = make('span', { className: 'title' }, make('b', { textContent: name }));
     if (example) title.append(make('small', { className: 'small soft', textContent: t('Example') }));
     b.append(pictureOf(a, later), title);
-    return make('li', { className: 'card' }, b, make('p', { textContent: a.fault ? t('It stopped with a mistake.') : !a.broken && a.included && short ? (lang === 'en' ? short[0] : lang === 'zh' ? short[1] : traditional(short[1])) : aboutOf(a) }));
+    const by = !a.included && a.model ? [make('p', { className: 'small soft', textContent: t('Built by {m}.', { m: a.modelName ?? a.model }) })] : [];
+    return make('li', { className: 'card' }, b, make('p', { textContent: a.fault ? t('It stopped with a mistake.') : !a.broken && a.included && short ? (lang === 'en' ? short[0] : lang === 'zh' ? short[1] : traditional(short[1])) : aboutOf(a) }), ...by);
   }
   function drawAll() {
     const later = [], first = apps.find((a) => a.id === fresh && !jobs.some((j) => j.id === a.id));
@@ -262,7 +265,8 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
     if (was && !taken) typed();
     const own = apps.filter((a) => !a.included && a !== first), came = apps.filter((a) => a.included).sort((a, b) => place(a) - place(b)), work = came.filter((a) => !a.fun), fun = came.filter((a) => a.fun);
     const more = !all && work.length > FEW || !all && fun.length > 0, shown = more ? work.slice(0, FEW) : work;
-    $('own-box').hidden = !own.length; $('came-head').className = own.length ? '' : 'sr-only'; $('came-head').style.marginBottom = own.length ? '24px' : '';
+    const yours = own.length || $('page-apps')?.hidden === false;           // made by this person: then what came with CanUEven has a heading
+    $('own-box').hidden = !own.length; $('came-head').className = yours ? '' : 'sr-only'; $('came-head').style.marginBottom = yours ? '24px' : '';
     $('came-box').hidden = !work.length; $('fun-box').hidden = more || !fun.length; $('own-back').hidden = !putAway;
     $('came-all').hidden = !more; $('came-all').textContent = t('Show all {n}', { n: came.length });
     $('came-end').hidden = !more;
@@ -306,6 +310,7 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
   async function change(text) {
     const id = one, r = await act('own-apps-change', { id, request: text, stays: draftStays });
     if (!r) return;
+    if (r.same) { part = draft = ''; draw(); note(t('It is already like that.')); say(t('It is already like that.')); find('app-end', one, 'change')?.focus(); return; }
     from = r.id === id ? '' : id; watching = r.id; seen = { id: r.id, request: text, stays: draftStays, change: true, updated: here()?.updated }; wish = text; part = draft = '';
     await refresh(); find('app-part', r.id, 'drop')?.focus();
   }

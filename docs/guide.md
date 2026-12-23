@@ -121,7 +121,8 @@ already work, and the start window says when the speech model is ready.
   a window for typed commands (press Command and Space, type Terminal, press Return). Type `bash ` (with
   the space), drag the file into that window, and press Return.
 - If macOS asks whether **node** (or, with the window of its own, perhaps **Electron**)
-  may accept incoming connections, allow it. That is the program that runs CanUEven; the
+  may accept incoming connections: on a computer from work, stop here and ask IT first. On your
+  own, allow it. That is the program that runs CanUEven; the
   phone can't reach the computer without this.
 
 </details>
@@ -137,7 +138,8 @@ already work, and the start window says when the speech model is ready.
   Security**, **App & browser control**, **Smart App Control settings**; that lowers the
   protection for everything you download. On a work computer, ask whoever looks after it.
 - Windows Firewall asks whether **Node.js** may accept connections (with the window of
-  its own, it may name **Electron** instead). Allow it for **Private** networks, and make
+  its own, it may name **Electron** instead). On a computer from work: stop here and ask IT
+  first. On your own, allow it for **Private** networks, and make
   sure your Wi-Fi is set to Private (**Settings**, **Network & internet**, **Wi-Fi**, your network). Pressed
   **Cancel**? Open **Windows Security**, **Firewall & network protection**, **Allow an app through firewall**,
   and tick Node.js for Private. On a work computer, press **Cancel** or leave these as they are, and ask IT.
@@ -559,6 +561,12 @@ How an update is handled:
 - A page built with an older version while Work IQ was on cannot always be told apart from others. If
   that matters, delete it before you choose a cloud service for building.
 
+### Going back to 0.5.0
+
+Close CanUEven, unzip 0.5.0 over your folder and start it as usual: your settings, the phone's code
+and the pages the AI built stay. 0.5.0 does not show your glasses apps, your connections or **My
+things**; their files stay where they are and show again when you update.
+
 ### Coming from a version before 0.4.0
 
 Earlier versions have no **Updates** box, so the move to 0.4.0 is done by hand, once.
@@ -710,6 +718,7 @@ Don't share them.
 | `bridge/.bridge-token` | The secret key that is part of the code the phone scans | Delete the file; the next start makes a new one |
 | `bridge/apps/` | Apps and pages the AI built, with the words you asked for them in and up to ten earlier versions. Also [what each app has kept](security.md#what-the-apps-for-work-keep), the included ones too, what each may look at, and which included ones you put away | Apps |
 | `bridge/kept/remembered.json` | What you asked it to remember | My things |
+| `bridge/kept/reminders.json` | Reminders for another day, with their words. **Forget everything** deletes them | Say "cancel the ... reminder" |
 | `bridge/kept/papers/` | The text of the papers you added, not the files themselves | My things |
 | `bridge/kept/talks/` | Your talks | My things |
 | `bridge/kept/cards/` | Flash cards you kept | My things |
@@ -730,8 +739,8 @@ them, so keep no passwords or card numbers there.
 | `bridge/.local/` | The private copy of Node.js, if one was needed (`node/`). A downloaded update that waits for the next start (`update/`), the files the last update replaced (`previous/`), and small notes about both. A list of the app's parts with their sizes (`parts.json`), to notice damaged ones, and while they are repaired the new ones (`parts-...`). What you answered about the shortcut, and where it is (`shortcut.json`). npm's own copies of downloads, and Microsoft's Work IQ program if you chose it (`npm-cache/`). The window's own data. With a speech command of your own (`STT_CMD`), each recording for as long as the command reads it (`tmp/`) |
 | `bridge/window-not-available.txt` | Only where the window of its own was switched on and the computer did not allow it: the reason, and what stops another try at every start |
 
-**On the phone**, the page keeps a small note of which first steps and tips it has shown. It holds
-nothing you said.
+**On the phone**, the page keeps a small note of the language, the letter size, and which first steps
+and tips it has shown. It holds nothing you said.
 
 Outside the folder, and not under CanUEven's control:
 

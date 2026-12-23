@@ -33,8 +33,8 @@ const PLACES = [
 /** A reply written for elsewhere, as said at this computer: { text, place? }. */
 export function here(text) {
   const was = String(text ?? '');
-  let now = was;
-  for (const [re, to] of [...EN, ...ZH]) now = now.replace(re, to);
+  // words in quotes are somebody's own, or a name on a screen: they stay as they are
+  const now = was.split(/("[^"\n]*"|“[^”\n]*”)/).map((piece, i) => (i % 2 ? piece : [...EN, ...ZH].reduce((all, [re, to]) => all.replace(re, to), piece))).join('');
   if (now === was) return { text: was };
   const place = PLACES.find(([, re]) => re.test(was))?.[0];
   return place ? { text: now, place } : { text: now };

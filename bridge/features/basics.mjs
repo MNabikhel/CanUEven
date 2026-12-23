@@ -40,7 +40,7 @@ export function moreThings(text) {
     const p = sentence.trim().replace(/^(?:(?:also|then|oh)\b[\s,]*)*(?:(?:add|put)\s+)?/i, '').replace(/\s+(?:too|as well|please)$/i, '');
     if (!p || /^(?:also|too|please)$/i.test(p)) continue;
     const items = saidItems(p);
-    if (!items.length || /\b(?:to|on|my|list|timers?|it|them|that|this)\b/i.test(p) || !(/^(?:a|an|some)\s+[\w'-]+(?: [\w'-]+)?$/i.test(p) || items.every((i) => thing(i) >= 0))) return null;
+    if (!items.length || /\b(?:to|on|my|list|timers?|it|them|that|this)\b/i.test(p) || /\b(?:time|today|tonight|tomorrow|later|soon|morning|afternoon|evening|week|month|moment|while|point|day)s?\b/i.test(p) || !(/^(?:a|an|some)\s+[\w'-]+(?: [\w'-]+)?$/i.test(p) || items.every((i) => thing(i) >= 0))) return null;
     all.push(...items);
   }
   return all.length ? all : null;

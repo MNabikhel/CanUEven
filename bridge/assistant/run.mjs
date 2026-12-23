@@ -10,6 +10,7 @@ import { mayTellApps, mayUse } from './allowed.mjs';
 import { modelIsHere } from '../features/papers.mjs';
 import { offerOwn } from '../features/connect.mjs';
 import { glassApps } from '../features/glassapps.mjs';
+import { confirmed } from '../glassapps/runner.mjs';
 import { connectorsFor } from '../connectors/index.mjs';
 
 export const LOOK_MS = 20000;
@@ -22,6 +23,8 @@ const cut = (s, most) => { const all = [...String(s)]; return all.length > most 
 /** The same data: the clock times an app notes while it writes may be a moment apart. */
 const alike = (a, b) => a === b || (typeof a === 'number' && typeof b === 'number' && a > 1e12 && Math.abs(a - b) < 60000)
   || (Boolean(a && b) && typeof a === 'object' && typeof b === 'object' && Object.keys({ ...a, ...b }).every((k) => k in a && k in b && alike(a[k], b[k])));
+/** Six hundred characters of an answer. What it says at its end about Work IQ is never cut off. */
+const short = (reply, { mark }) => (mark && reply.endsWith(mark) ? `${cut(reply.slice(0, -mark.length).trimEnd(), 600)}\n${mark}` : cut(reply, 600));
 const stopped = (ctx) => { if (ctx.cancel?.aborted) throw Object.assign(new Error('The question was cancelled.'), { code: 'stopped' }); };
 const nameOf = (of, ctx) => (ctx.zh && of.zh) || of.name;
 
@@ -107,7 +110,8 @@ export async function carryOut(planned, ctx) {
       out.next.push(offerOwn({ connector: nameOf(r.of, ctx), title: ctx.zh ? '会删除内容' : 'This takes something away', lines: [steps[i].part ?? ''], removes: true }, async (c) => {
         const no = (what) => ({ ok: false, en: words({ zh: false })[what](r.of.name), zh: words({ zh: true })[what](r.of.zh || r.of.name) });
         if (!mayUse(c.folder)(r.of.id)) return no('off');
-        try { return await tapped(i, r, c) ? { ok: true } : no('newer'); } catch { return no('notSaved'); }   // not written: not "it may have been done"
+        const told = {};
+        try { return await confirmed.run(told, () => tapped(i, r, c)) ? { ok: true } : no(told.late ? 'slow' : 'newer'); } catch { return no('notSaved'); }   // not written: not "it may have been done"
       }));
       r.reply = say.tap;
       return;
@@ -147,7 +151,7 @@ export async function carryOut(planned, ctx) {
     else if (r.tool?.kind === 'kept' && r.tool.do === 'keep') { out.next.push(r.tool); continue; }
     else if (r.tool && !['kept', 'papers', 'sure'].includes(r.tool.kind)) opens(r);
     if (r.material) { const line = { from, text: r.shown, of: r.of, way: r.way }; out.lines.push(line); if (mayTell(line, ctx)) tell.push({ line, text: r.material }); continue; }
-    out.lines.push({ from: r.of.id === 'own:sums' ? '' : from, text: r.whole ? r.reply : cut(r.reply ?? '', 600), of: r.of, way: r.way, ...(r.commit && !r.less ? { done: true } : {}) });
+    out.lines.push({ from: r.of.id === 'own:sums' ? '' : from, text: r.whole ? r.reply : short(r.reply ?? '', ctx), of: r.of, way: r.way, ...(r.commit && !r.less ? { done: true } : {}) });
   }
   // more than one finding for an open question, or one that is no text for a person: into words. What was told goes, but for
   // notes: those are the person's own words. What the model may not be told, and what went wrong, stays as code shows it.

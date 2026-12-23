@@ -53,9 +53,9 @@ const fake = http.createServer((req, res) => {
 });
 let bridge, port, log = '', time = NOW;
 const setClock = (t) => { time = t; fs.writeFileSync(clock, String(t)); };
-function request(method, route, body, phone = true) {
+function request(method, route, body, phone = true, more = {}) {
   return new Promise((resolve, reject) => {
-    const r = http.request({ host: '127.0.0.1', port, method, path: `/k/${KEY}/${route}`, headers: { Host: phone ? `192.168.1.20:${port}` : `localhost:${port}`, ...(body ? { 'Content-Type': 'application/json' } : {}), 'X-Tools': Buffer.from('{"hour12":false}').toString('base64') } }, (res) => {
+    const r = http.request({ host: '127.0.0.1', port, method, path: `/k/${KEY}/${route}`, headers: { Host: phone ? `192.168.1.20:${port}` : `localhost:${port}`, ...(body ? { 'Content-Type': 'application/json' } : {}), 'X-Tools': Buffer.from('{"hour12":false}').toString('base64'), ...more } }, (res) => {
       const parts = []; res.on('data', (c) => parts.push(c));
       res.on('end', () => resolve({ status: res.statusCode, json: JSON.parse(Buffer.concat(parts).toString() || 'null') }));
     });
@@ -148,6 +148,24 @@ test('it survives a restart, rings on time, and what was missed while closed is 
   setClock(NOW);
 });
 
+test('a tap sent again after a restart is not said to have failed when it was done', async () => {
+  const yes = async (id) => (await request('POST', 'do/reminders-yes', { id })).json;
+  const done = await say('remind me on Friday at nine to call Sam'), not = await say('remind me on Friday at ten to pay rent');
+  assert.deepEqual(await yes(done.tool.id), { ok: true });
+  const c = await say('cancel the reminder to call Sam');
+  await stopped(bridge); await start();
+  assert.deepEqual(await yes(done.tool.id), { ok: true }, 'it is set');
+  const lost = await yes(c.tool.id);
+  assert.equal(lost.ok, false, 'never removed, and the question is forgotten');
+  assert.equal(lost.en, 'Not done. Say it once more.');
+  assert.equal((await yes(not.tool.id)).ok, false, 'never set');
+  const again = await say('cancel the reminder to call Sam');
+  assert.deepEqual(await yes(again.tool.id), { ok: true });
+  await stopped(bridge); await start();
+  assert.deepEqual(await yes(again.tool.id), { ok: true }, 'it is removed');
+  assert.equal(items().length, 0);
+});
+
 test('"forget everything" removes them, and nothing of them is logged', async () => {
   const p = page();
   await set(p, 'remind me on Friday at nine to call Zebedee');
@@ -220,6 +238,53 @@ test('a day after "about" is part of the words', async () => {
   assert.deepEqual(when('remind me about Monday at nine'), ['2026-12-28T09:00', '']);
 });
 
+test('a time of day typed on this computer is kept: it outlives the page, and rings once', async () => {
+  assert.equal((await request('POST', 'pc/kept-switch', { on: true }, false)).status, 200);
+  const typed = async (text) => (await request('POST', 'ask-text?zone=UTC', { text }, false)).json;
+  const chat = async (text, language = 'en') => { const r = await request('POST', 'chat/say', { text, language, zone: 'UTC', at: { screen: 'home' } }, false, { Origin: `http://localhost:${port}` }); assert.equal(r.status, 200, JSON.stringify(r.json)); return r.json.line; };
+  for (const [ask, text, stamp, at] of [
+    [chat, 'remind me at five to call Sam', /22 December, 17:00\nCall Sam$/, '2026-12-22T17:00'],
+    [(t) => chat(t, 'zh'), '下午五点提醒我给小李打电话', /12月22日星期二 17:00\n给小李打电话$/, '2026-12-22T17:00'],
+    [typed, 'remind me at 11 pm to lock up', /22 December, 23:00\nLock up$/, '2026-12-22T23:00'],            // too far for a page's timer
+  ]) {
+    fs.rmSync(file, { force: true }); setClock(Date.parse('2026-12-22T09:00:00Z') + (at.includes('17') ? 5 * 3600000 : 0));
+    const got = await ask(text);
+    assert.equal(got.tool?.kind, 'reminders', JSON.stringify(got));
+    assert.match(got.tool.text, stamp);
+    assert.equal(fs.existsSync(file), false, 'nothing is kept before the press');
+    await request('POST', 'do/reminders-yes', { id: got.tool.id }, false);
+    assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')).items.map((i) => new Date(i.at).toISOString().slice(0, 16)), [at]);
+    setClock(Date.parse(`${at}:05Z`));
+    const one = page(); await one.tick();                                     // a page opened anew: reloaded, or a new tab
+    assert.match(one.screen, /^Reminder\n|^提醒\n/);
+    await one.tap(); assert.equal(fs.existsSync(file), false);
+    const two = page(); await two.tick(); assert.doesNotMatch(two.screen, /Reminder|提醒/, 'once');
+  }
+  setClock(NOW);
+  assert.equal((await say('remind me at five to call Sam')).tool.kind, 'timer', 'typed on the phone: as before');
+  setClock(NOW);
+  const line = await chat('remind me at five to call Sam');
+  assert.equal(line.next[0].kind, 'reminders', 'its button stands under the line');
+  assert.doesNotMatch(line.text, /tap on the glasses|17:00/);
+});
+
+test('a timer of the computer\'s page says that it stops with the page', async () => {
+  const typed = async (text) => (await request('POST', 'ask-text?zone=UTC', { text }, false)).json;
+  const ten = await typed('set a timer for ten minutes');
+  assert.match(ten.reply, /Runs while this page is open\./);
+  assert.doesNotMatch(ten.reply, /My things/);
+  const card = (await request('POST', 'chat/say', { text: 'set a timer for five minutes', language: 'en', zone: 'UTC' }, false, { Origin: `http://localhost:${port}` })).json.line;
+  assert.equal(card.text, 'Timer 5:00\nRuns while this page is open.');
+  assert.ok(Math.abs(ten.tool.until - NOW - 600000) < 5000);
+  assert.match((await typed('十分钟计时')).reply, /页面打开时才会计时/);
+  assert.doesNotMatch((await say('set a timer for ten minutes')).reply, /this page/, 'the phone keeps its own');
+  assert.equal((await request('POST', 'pc/kept-switch', { on: false }, false)).status, 200);
+  const five = await typed('remind me at five to call Sam');
+  assert.equal(five.tool.kind, 'timer');
+  assert.match(five.reply, /Runs while this page is open\.\nTo keep it when the page closes, open My things/);
+  assert.equal((await request('POST', 'pc/kept-switch', { on: true }, false)).status, 200);
+});
+
 // Last: it spoils the file of what is kept and puts it back.
 test('a damaged file of what is kept does not switch reminders off', async () => {
   const notes = path.join(dataDir, 'kept', 'remembered.json'), good = fs.readFileSync(notes, 'utf8'), bad = good.slice(0, good.lastIndexOf('}'));
@@ -247,5 +312,12 @@ test('a damaged file of what is kept does not switch reminders off', async () =>
     await q.tap(); assert.equal(fs.existsSync(file), true, 'shown without its words, so it waits to be read');
     assert.match((await ask('show my reminders', false)).reply, /is damaged/, 'also with no reminder left');
     assert.equal(fs.readFileSync(notes, 'utf8'), bad);
-  } finally { fs.writeFileSync(notes, good); setClock(NOW); }
+  } finally { fs.writeFileSync(notes, good); setClock(NOW); fs.rmSync(file, { force: true }); }     // it was never read: not left for the checks after
+});
+
+test('"cancel my last reminder" offers a reminder to remove, and leaves a running timer alone', async () => {
+  assert.equal((await request('POST', 'pc/kept-switch', { on: true }, false)).status, 200);
+  const p = page(); await set(p, 'Remind me tomorrow at 9 to call the dentist');
+  const r = await say('Cancel my last reminder.');
+  assert.equal(r.tool?.kind, "reminders", JSON.stringify([r.reply, r.tool])); assert.match(r.reply, /dentist/);
 });

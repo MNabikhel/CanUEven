@@ -598,6 +598,7 @@ const lookFile = () => (looking ??= import('./panel/look.js').then((m) => (look 
 const showSayings = () => lookFile().then((l) => l.sayings(health)).catch(() => {});
 lookFile().catch(() => lens(inScreen('The answer appears here.')));                                       // it also keeps the keyboard and a screen reader in their place
 const openTool = (r) => lookFile().then((l) => l.answer(r)).catch(() => false);
+const heldList = () => lookFile().then((l) => l.list()).catch(() => null);
 
 // A question is answered piece by piece as the model writes it.
 const STOPPED = 'CanUEven has stopped. Double-click the start file again and leave its window open.';
@@ -709,7 +710,8 @@ function appStatus(a) {
   if (a.error) return t('The change did not work, so the app is as it was. ') + t(a.error);
   if (a.broken) return t(a.about);                 // its files are damaged or held by another program (apps.mjs)
   const stays = a.stays ? ` ${t('Only a model on this computer changes it, because it may hold company words from Work IQ.')}` : '';
-  return `${a.name.toLowerCase() === a.request.toLowerCase() ? '' : `"${a.request}".`}${stays}`.trim();
+  const by = a.model ? ` ${t('Built by {m}.', { m: a.model })}` : '';
+  return `${a.name.toLowerCase() === a.request.toLowerCase() ? '' : `"${a.request}".`}${by}${stays}`.trim();
 }
 
 // The list is polled every few seconds. Rebuilding it takes the keyboard (and a screen reader)
@@ -730,6 +732,8 @@ const appButton = (id, act) => [...$('app-list').querySelectorAll('button')].fin
 function drawApps() {
   const list = $('app-list');
   $('page-apps').hidden = !apps.length;                        // the line is there only when there is something under it
+  const head = apps.length && $('came-head');
+  if (head?.style) { head.className = ''; head.style.marginBottom = '24px'; }   // what came with CanUEven is told apart from them
   const open = openApp && apps.find((a) => a.id === openApp.id);
   $('player-undo-row').hidden = !(open?.canUndo && open.state === 'ready');
   // one change at a time: the next one can be asked for when this one is done
@@ -1364,6 +1368,7 @@ function drawUpdate() {
   const busy = Boolean(updDoing) || upd.busy;
   let text = '', kind = '';
   if (updDoing === 'forget') text = '';
+  else if ((updDoing === 'download' || upd.busy) && upd.count) { text = `Checking the new version: ${upd.count.done} of ${upd.count.total} files...`; kind = 'busy'; }
   else if (updDoing === 'download' || upd.busy) { text = newer ? `Downloading version ${newer} and checking it. This can take a minute...` : 'Downloading the new version and checking it. This can take a minute...'; kind = 'busy'; }
   else if (updDoing === 'check') { text = 'Asking GitHub...'; kind = 'busy'; }
   else if (updError) { text = updError; kind = 'bad'; }
@@ -1391,11 +1396,15 @@ async function updateStep(what) {
   if (updDoing) return;
   updDoing = what; updError = '';
   drawUpdate();
+  const look = what === 'download' && setInterval(async () => {   // how far it is
+    try { const now = await call('update'); if (updDoing === 'download') { upd = now; drawUpdate(); } } catch { /* the download itself says what is wrong */ }
+  }, 700);
   try {
     const r = await post(`update/${what}`);
     upd = r;
     if (what === 'check') found = { latest: r.latest, newer: r.newer };
   } catch (e) { updError = e.message; }
+  clearInterval(look);
   updDoing = '';
   drawUpdate();
 }
@@ -1431,7 +1440,7 @@ await import('./panel/may.js').then(({ mountMay }) => {
 go(location.hash.slice(1) || 'home');
 // The line at the foot of every screen, where a wish is typed (panel/chat.js). Without it the page is as before.
 await import('./panel/chat-page.js').then(({ mountChat }) => {
-  chat = mountChat({ $, go, openTool: (tool) => openTool({ tool }), post,
+  chat = mountChat({ $, go, openTool: (tool) => openTool({ tool }), heldList, post,
     changed: () => { refreshPc(); refreshHealth(); loadSettings(); if (!$('apps').hidden) { refreshApps(); ownApps?.refresh(); } whenMay(); drawShortcut(); },
     way: (kind) => { const i = pc?.targets?.findIndex((w) => w.kind === kind) ?? -1; if (i >= 0) { $('way').value = String(i); $('way').onchange(); } },
     cloudBuild: () => Boolean(pc?.wishesTo) });

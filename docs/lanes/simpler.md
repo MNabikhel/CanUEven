@@ -111,3 +111,23 @@ Where the assistant met the new apps, the checks found five faults. Fixed:
 - Two checks made their test apps in the old form of `recipe`.
 
 Tried with stand-ins only. No model, glasses or phone.
+
+## Reminders typed on the computer (asked by the main chat, 23 December)
+
+A clock-time reminder typed on the computer ("remind me at five to call Sam") now goes the way a
+reminder for another day goes, when keeping things is on: offered, one press ("Do this" under the
+chat line), in `kept/reminders.json`, rings on glasses and computer. With keeping off it stays a
+timer of the page, and the card says "Runs while this page is open." and how to keep it. A plain
+timer says the first sentence; after a reload or in another window the card says no timer is running
+in that page. Typed on the phone or said on the glasses: unchanged.
+
+Not done: several reminders in one sentence stay page timers (and say so). "No, make that six" typed
+in the computer's chat does not move a kept reminder (nor did it for another day). Two open windows
+each show a due reminder once; the press in either removes it for good.
+`docs/security.md`'s table of files does not list `kept/reminders.json` (it did not before either).
+Tried in a browser with stand-ins, English and Chinese; not on glasses or the simulator.
+
+Lists typed in the chat (the main chat's "done only if the person can see it"): the card shows the
+whole list and "Stays while this page is open."; after a reload or in another window it says the
+list is not there. Chosen over sessionStorage, so the "not saved" promise is not touched. A timer's
+card shows its length and when it rings ("Rings at 2:24 PM"), not a running clock; that runs on Try it.

@@ -127,10 +127,11 @@ async function heldBy(ctx, features, why = '') {
   for (const feature of features) { const held = await (async () => feature.held?.(ctx, why))().catch(() => null); if (say(held)) all.push(held); }
   return { lines: all.map(say), disk: all.filter((h) => !h.memory), gone: all.map((h) => say(h.gone)).filter(Boolean), questions: all.reduce((n, h) => n + (h.questions ?? 0), 0) };
 }
+const SCREENS = { 'My things': '“我的内容”', Apps: '“应用”', Connectors: '“连接”' };   // as the Chinese screens call them
 /** What stays on the computer, in one line: "what 14 apps have kept, 1 note", and the screens to delete it on. rest: what has only a sentence of its own. */
 function inShort(disk, apps, zh) {
-  const few = [...disk.filter((h) => h.few).map((h) => h.few), ...(apps ? [{ en: many(apps, 'app'), zh: `${apps} 个应用`, at: 'Apps' }] : [])], at = [...new Set(few.map((f) => f.at))];
-  return { what: few.map((f) => (zh ? f.zh : f.en)).join(zh ? '、' : ', '), at: at.length < 2 ? at.join('') : `${at.slice(0, -1).join(zh ? '、' : ', ')}${zh ? '和 ' : ' and '}${at.at(-1)}`, rest: disk.filter((h) => !h.few).map((h) => (zh ? h.zh : h.en)) };
+  const few = [...disk.filter((h) => h.few).map((h) => h.few), ...(apps ? [{ en: many(apps, 'app'), zh: `${apps} 个应用`, at: 'Apps' }] : [])], at = [...new Set(few.map((f) => (zh ? SCREENS[f.at] : f.at)))];
+  return { what: few.map((f) => (zh ? f.zh : f.en)).join(zh ? '、' : ', '), at: at.length < 2 ? at.join('') : `${at.slice(0, -1).join(zh ? '、' : ', ')}${zh ? '和' : ' and '}${at.at(-1)}`, rest: disk.filter((h) => !h.few).map((h) => (zh ? h.zh : h.en)) };
 }
 const questions = (ctx) => ctx.talk().filter((m) => m.role === 'user').length;
 
@@ -245,7 +246,7 @@ export default {
     const lines = [n ? (zh ? `${n} 个问题和回答已经清除。` : n === 1 ? 'Your last question and its answer are gone.' : `Your last ${n} questions and the answers are gone.`) : (zh ? '没有问题需要忘掉。' : 'There were no questions to forget.'), ...gone];
     const { disk: kept } = await heldBy(ctx, features), far = farAway(ctx.cfg), apps = ctx.apps?.() ?? 0;
     const stays = inShort(kept, apps, zh);
-    if (stays.what) lines.push(zh ? `还留在电脑上：${stays.what}。在电脑上删除：${stays.at}。` : `Still on the computer: ${stays.what}. Delete ${/^1 [a-z]+$/.test(stays.what) ? 'it' : 'them'} there: ${stays.at}.`);
+    if (stays.what) lines.push(zh ? `还留在电脑上：${stays.what}。在电脑上删除：${stays.at}。` : `Still on the computer: ${stays.what}. Delete ${/^1 [^,]+$/.test(stays.what) ? 'it' : 'them'} there: ${stays.at}.`);
     if (stays.rest.length) lines.push(zh ? '还留在电脑上：' : 'Still on the computer:', ...stays.rest);
     if (ctx.cfg.logText && n) lines.push(zh ? 'LOG_TEXT 已打开：电脑上 CanUEven 的窗口里还看得到之前的问题。' : "LOG_TEXT is on, so CanUEven's window on the computer still shows earlier questions.");
     if (far) lines.push(zh ? `已经发给 ${far} 的内容无法从这里删除。` : `What was already sent to ${far} can't be deleted from here.`);

@@ -50,14 +50,14 @@
 <summary><b>Windows</b></summary>
 
 1. [下载](https://github.com/MNabikhel/CanUEven/archive/HEAD.zip)，然后“全部解压缩”到你自己的用户文件夹（不要放在“文档”或“桌面”，它们常常会同步到网上）。
-2. 双击 `windows-start.bat`。如果 Windows 提示已保护你的电脑：点“更多信息”，再点“仍要运行”。没有这个按钮？看[指南](docs/guide.md#step-2-start-canueven)。
+2. 双击 `windows-start.bat`。如果 Windows 提示已保护你的电脑：点“更多信息”，再点“仍要运行”。如果是工作单位的电脑：请到此为止，先问 IT 部门。没有这个按钮？看[指南](docs/guide.md#step-2-start-canueven)。
 3. 浏览器会打开。选择由谁回答，然后连接手机。
 </details>
 <details>
 <summary><b>Mac</b>（Apple 芯片，macOS 14 或更新）：点击展开</summary>
 
 1. [下载](https://github.com/MNabikhel/CanUEven/archive/HEAD.zip)并解压到你自己的用户文件夹（不要放在“文稿”或“桌面”）。
-2. 双击 `mac-start.command`。如果 Mac 不让打开：点“完成”，再到“系统设置”、“隐私与安全性”、“仍要打开”。
+2. 双击 `mac-start.command`。如果 Mac 不让打开：点“完成”，再到“系统设置”、“隐私与安全性”、“仍要打开”。如果是工作单位的电脑：请到此为止，先问 IT 部门。
 3. 浏览器会打开。选择由谁回答，然后连接手机。
 </details>
 <details>
@@ -68,7 +68,7 @@
 3. 浏览器会打开。选择由谁回答，然后连接手机。
 </details>
 
-第一次启动要几分钟。小的启动窗口请一直开着。CanUEven 使用 Node.js 20.17 或更新版本，没有的话会自己下载一份。如果系统询问，请允许 **Node.js** 在你的专用网络上接受连接。
+第一次启动要几分钟。小的启动窗口请一直开着。CanUEven 使用 Node.js 20.17 或更新版本，没有的话会自己下载一份。如果系统询问，请允许 **Node.js** 在你的专用网络上接受连接。如果是工作单位的电脑：请到此为止，先问 IT 部门。
 
 **谁来回答？** 安装 [LM Studio](https://lmstudio.ai)（免费，有它自己的条款），打开一次，再按下载推荐模型的按钮。也可以用你自己的 API 密钥使用 ChatGPT 或 Claude，按问题收费（[OpenAI 密钥](https://platform.openai.com/api-keys)，[Claude 密钥](https://platform.claude.com/settings/keys)）。聊天订阅不是密钥。
 
@@ -116,6 +116,7 @@
 | `bridge/.bridge-token` | 手机二维码里的访问口令 |
 | `bridge/apps/` | 你的应用，以及应用保存的内容 |
 | `bridge/kept/remembered.json` | 你让它记住的事 |
+| `bridge/kept/reminders.json` | 其他日子的提醒 |
 | `bridge/kept/papers/` | 你添加的资料文字 |
 | `bridge/kept/talks/` | 你的演讲稿 |
 | `bridge/kept/cards/` | 记忆卡片 |

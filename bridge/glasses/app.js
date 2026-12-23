@@ -347,6 +347,7 @@ export default {
       },
       /** On a visit the bottom line is read out too: it says what was done, or taken back. */
       words: () => (it?.mode === 'visit' && it.view.picture ? `${it.view.picture.words}\n${it.busy ? w().busy : it.view.picture.bottom}` : undefined),
+      asks: () => it?.mode === 'delete' && it.step === 'ask',
       shown() { if (it?.mode === 'visit') it.seenAt ||= now(); if (it?.mode === 'run' && it.view) seenNow(it); },
       tap() {
         if (it.mode === 'run') {

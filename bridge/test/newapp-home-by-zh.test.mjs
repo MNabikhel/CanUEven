@@ -18,7 +18,7 @@ test('one Chinese sentence fills the day, with commas or without, in either scri
     ['预算半小时邮件一个半小时下午五点半走', ['预算/30', '邮件/90', '17:30']],
     ['預算四十五分鐘，郵件二十分鐘，六點下班', ['預算/45', '郵件/20', '18:00']],
     ['临时有事30分钟', ['临时有事/30', 'unsaid']],
-    ['写报告六点下班', ['写报告/30?', '18:00']],
+    ['写报告六点下班', ['unsaid']],                    // something is left over, so the time is asked
     ['一小时十五分钟预算', ['预算/75', 'unsaid']],
     ['一个半小时的幻灯片', ['幻灯片/90', 'unsaid']],
     ['开会前准备要半小时还有邮件十分钟', ['开会前准备/30', '邮件/10', 'unsaid']],
