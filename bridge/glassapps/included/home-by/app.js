@@ -190,9 +190,10 @@ const span = (ms) => { const m = Math.round(ms / MIN); return m < 60 ? say(w.min
 const short = (s, n) => { let out = '', wide = 0; for (const c of s) { wide += c > '\u2e7f' ? 2 : 1; if (wide > n) return `${out.slice(0, -2).trim()}...`; out += c; } return out; };
 const put = (g, { words, bottom }, shapes) => {
   const key = JSON.stringify([shapes, bottom]);
-  if (key === drawn) return;
+  if (key === drawn) return undefined;
   drawn = key;
-  if (g.draw) g.draw({ shapes, bottom, words }); else g.show({ top: w.by, body: words.split('\n'), bottom });
+  const top = w.by, body = words.split('\n');
+  return g.draw ? g.draw({ shapes, bottom, words }) : g.show({ top, body, bottom });
 };
 const Y = 178, X = 16, W = 544;
 /** What can be chosen on the strip, from left to right: each meeting and task once, then "+". */
@@ -238,7 +239,7 @@ function head(d, shown) {
 function draw(g, moving = null) {
   now = g.now().getTime();
   if (!loaded) return put(g, { words: w.wait, bottom: '' }, [...D.top(w.by), ...D.sign('clock', w.wait)]);
-  if (note) return put(g, { words: note, bottom: w.keysBack }, [...D.top(w.by, clock(now)), ...D.sign('speech', note)]);
+  if (note) return put(g, { words: `${w.by}\n${note}`, bottom: w.keysBack }, [...D.top(w.by, clock(now)), ...D.sign('speech', note)]);
   const d = day();
   if (looking) {
     const list2 = looking.titles.map((m) => `${short(m.title || w.meeting, 30)}`), when = `${clock(looking.start)} - ${clock(looking.end)}`;
@@ -257,7 +258,7 @@ function draw(g, moving = null) {
   const line = lower(d, chosen), kind = d.pieces.find((p) => p.id === chosen)?.kind;
   const keys = d.sample ? w.keysTalk : chosen === '+' ? w.keysAdd : kind === 'meeting' ? w.keysMeet : w.keys;
   const late = Math.round((d.finish - d.leave) / MIN);
-  return put(g, { words: `${d.sample ? w.sample : w.by} ${clock(d.finish)}, ${late > 0 ? say(w.over, { t: span(late * MIN) }) : say(w.spare, { t: span(-late * MIN) })}\n${line}`, bottom: keys },
+  return put(g, { words: `${d.sample ? w.sample : w.by} ${clock(d.finish)}\n${late > 0 ? say(w.over, { t: span(late * MIN) }) : say(w.spare, { t: span(-late * MIN) })}\n${short(line, 80)}`, bottom: keys },
     [...head(d, shown), ...strip(d, chosen, moving?.slide), D.T(line, X, 238, 20, { room: 544 })]);
 }
 /** After a change the piece slides in and the time rolls to its new value: one picture on the way, then the new one. */
@@ -286,7 +287,7 @@ function task(g, d) {
   if (!t) { open = null; return draw(g); }
   const first = d.pieces.find((p) => p.id === open), about = [say(w.min, { n: t.min }), ...(t.guess ? [w.guess] : []), t.running ? w.running : first ? say(w.planned, { t: clock(first.start) }) : ''].filter(Boolean).join(', ');
   const home = after(d, at), late = Math.round((home - d.leave) / MIN), means = late > 0 ? say(w.over, { t: span(late * MIN) }) : late < 0 ? say(w.spare, { t: span(-late * MIN) }) : w.right;
-  return put(g, { words: `${t.name}: ${about}\n> ${w.choices[at]}\n${w.by} ${clock(home)}`, bottom: w.keysPick },
+  return put(g, { words: `${short(t.name || w.task, 40)}\n${about}\n> ${w.choices[at]}\n${w.by} ${clock(home)}`, bottom: w.keysPick },
     [D.T(short(t.name || w.task, 30), X, 30, 36, { room: 544 }), D.quiet(about, X, 74, 20, { room: 360 }), ...D.choice(w.choices, at, 108),
       D.quiet(w.by, 560, 108, 20, { align: 'right' }), D.T(clock(home), 560, 154, 60, { align: 'right', room: 260 }), (late > 0 ? D.T : D.quiet)(means, 560, 204, 24, { align: 'right' })]);
 }
