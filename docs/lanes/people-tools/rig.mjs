@@ -33,6 +33,7 @@ export async function startRig({ name = 'person', answer, env: extra = {} } = {}
   const saidFile = path.join(temp, 'said.txt'), stt = path.join(temp, 'say.mjs');
   fs.writeFileSync(stt, `import fs from 'node:fs'; process.stdout.write(fs.readFileSync(${JSON.stringify(saidFile)}, 'utf8'));`);
   const asked = [];
+  let pending = 0;                                   // requests the real model server is still working on
   const model = http.createServer((req, res) => {
     const body = [];
     req.on('data', (c) => body.push(c));
@@ -44,13 +45,19 @@ export async function startRig({ name = 'person', answer, env: extra = {} } = {}
       const q = JSON.parse(Buffer.concat(body).toString());
       asked.push(q);
       if (process.env.MODEL_URL) {
-        fetch(`${process.env.MODEL_URL}/chat/completions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: Buffer.concat(body) })
+        // the app gives up, or stops the answer: the real server is told too, or it goes on writing for nobody
+        const gone = new AbortController();
+        res.on('close', () => gone.abort());
+        pending++;
+        fetch(`${process.env.MODEL_URL.replace(/\/+$/, '')}/chat/completions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: Buffer.concat(body), signal: gone.signal })
           .then(async (got) => {
             res.writeHead(got.status, { 'Content-Type': got.headers.get('content-type') || 'application/json' });
             for await (const part of got.body) res.write(part);
             res.end();
           })
-          .catch((e) => (res.headersSent ? res.end() : out(502, { error: e.message })));
+          // broken off half way: broken off for the app too, not ended as if it were the whole answer
+          .catch((e) => (res.headersSent ? res.destroy() : out(502, { error: e.message })))
+          .finally(() => { pending--; });
         return;
       }
       const last = q.messages.at(-1)?.content;
@@ -131,6 +138,7 @@ export async function startRig({ name = 'person', answer, env: extra = {} } = {}
   await settle({ still: 1200, least: 1500 });
   const rig = {
     base, port, key, data, asked, errors, page, temp,
+    pending: () => pending,
     screen, settle, read,
     printed: () => printed,
     /** Tap, speak the sentence, tap. Returns the screen; rig.took is seconds from the second tap to stillness. */

@@ -109,6 +109,10 @@ function fill(pattern) {
 const OFFER = /Keep this\?|记下这个|記下這個/;
 // the model answered, or was asked for something the stand-in cannot write (a translation, a quiz)
 const REACHED = /MODEL:|The model could not|模型没能/;
+// with a real model: what the app shows in place of an answer that did not come
+const NO_ANSWER = /The\s+model\s+(?:could\s+not|gave\s+no\s+answer|used\s+all\s+its\s+room|took\s+too\s+long)|The\s+model\s+server\s+(?:answered|stopped)|Can't\s+reach\s+the\s+model\s+server|模型(?:没能|没有写出|没有回答|沒有回答|把篇幅)/;
+/** Was the model asked? The stand-in marks what it writes; a real model's words carry no mark, so the request tells. */
+const reachedModel = (got) => (REAL && Boolean(got.request)) || REACHED.test(got.screen) || REACHED.test(got.reply);
 const GUARD = /Nothing was (?:done|set)\b|什么都没有(?:做|设置)|什麼都沒有(?:做|設定|設置)/;
 const boxes = (screen) => screen.replace(/\n?\[drawn picture:[^\]]*\]/g, '').split(/^\[([A-Za-z0-9_-]+)\] /m);
 /** The words that count: not the echo of the sentence, not the tips, not the line of gestures. */
@@ -136,9 +140,9 @@ function judge(moment, got) {
   const screen = shown(got.screen, moment.say);
   const reply = /MODEL:/.test(got.reply) ? '' : got.reply;
   const display = `${screen}\n${reply}\n${toolWords(got.tool)}`;
-  const reached = REACHED.test(got.screen) || REACHED.test(got.reply);
-  if (reached) {
+  if (reachedModel(got)) {
     if (!e.model) return 'left to the model';
+    if (REAL && (got.error || NO_ANSWER.test(`${got.screen}\n${got.reply}`))) return 'the model gave no answer';
     if ((e.model === 'clock' || e.clockIfModel) && !/Now it is|现在是|現在是/.test(got.request)) return 'the model was not given the time';
     const lacks = (e.asked || []).find((p) => !new RegExp(fill(p), 'i').test(got.request));
     if (lacks) return `the model was not given what it needs (${lacks})`;
@@ -178,7 +182,7 @@ function outcome(m, got, why) {
   let words = `${screen.replace(GUARD, '')}\n${got.reply.replace(GUARD, '')}`;
   if (!REAL) words = words.replace(/MODEL:.*/g, '');   // the stand-in only repeats the sentence
   if (CLAIM.test(words)) return 'claimed';
-  if (GUARD.test(got.screen + got.reply) || OFFER.test(got.screen) || ASKS.test(screen)) return 'said-so';
+  if (got.error || GUARD.test(got.screen + got.reply) || OFFER.test(got.screen) || ASKS.test(screen)) return 'said-so';
   return 'silent';
 }
 
@@ -204,10 +208,18 @@ async function day(person, moments) {
   const answerOf = async () => {
     const texts = await Promise.all(turn.map((p) => Promise.race([p, new Promise((ok) => setTimeout(ok, REAL ? 180000 : 3000, ''))])));
     for (const line of texts.join('\n').split('\n').reverse()) {
-      try { const j = JSON.parse(line); if (j.done) return j; } catch { /* not the last line */ }
+      try { const j = JSON.parse(line); if (j.done || j.error) return j; } catch { /* not the last line */ }
     }
     return {};
   };
+  /** A real model takes its time, also where no answer to a question is awaited (captions, a translation). */
+  async function modelDone() {
+    const until = Date.now() + 400000;
+    do {
+      while (r.pending() && Date.now() < until) await new Promise((ok) => setTimeout(ok, 200));
+      await r.settle();
+    } while (r.pending() && Date.now() < until);
+  }
   /** Say it the way the screen asks for: a tap, or a hold where a tap means something else. */
   async function say(sentence, hold) {
     if (listening()) await r.doubleTap();
@@ -255,13 +267,14 @@ async function day(person, moments) {
         const done = await answerOf();
         got.reply = done.reply ?? '';
         got.tool = done.tool ?? null;
-        if (REAL) { await r.settle(); got.screen = r.screen(); }
+        if (REAL) got.error = done.error ?? '';
       }
+      if (REAL) { await modelDone(); got.screen = r.screen(); }
       got.changed = kept(r.data) !== before;
       got.request = r.asked.slice(asked).map((q) => q.messages.map((x) => (typeof x.content === 'string' ? x.content : JSON.stringify(x.content))).join('\n')).pop() ?? '';
       const why = judge(m, got);
       results.push({ person, say: m.say, want: m.want, kind: m.kind, order: Boolean(m.order), extra: Boolean(m.extra), modelOk: Boolean(m.expect.model), right: !why, outcome: outcome(m, got, why), why,
-        reached: REACHED.test(got.screen + got.reply), guard: GUARD.test(got.screen + got.reply), screen: got.screen, reply: got.reply, tool: got.tool });
+        reached: reachedModel(got), guard: GUARD.test(got.screen + got.reply), screen: got.screen, reply: got.reply, tool: got.tool });
       // the person answers what the screen asks: keeps what they wanted kept, turns down what they did not
       if (OFFER.test(got.screen)) await (m.order && (m.kind === 'note' || m.kind === 'list' || !why) ? r.tap() : r.doubleTap());
       else if (m.order && /Tap: (delete|remove|forget|yes|do it|add|change|move|save)\b/i.test(got.screen)) await r.tap();
