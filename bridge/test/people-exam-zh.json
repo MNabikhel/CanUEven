@@ -1,0 +1,1293 @@
+[
+ {
+  "person": "zh-baker",
+  "say": "呃帮我定个十五分钟的，那个，面团松弛",
+  "want": "start a 15 minute timer for resting the dough",
+  "kind": "timer",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{min:15}}",
+    "面团|松弛|[Dd]ough"
+   ]
+  }
+ },
+ {
+  "person": "zh-baker",
+  "say": "再来一个，烤箱的，四十分钟，不对，三十五分钟",
+  "want": "start a second timer, 35 minutes, for the oven",
+  "kind": "timer",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{min:35}}",
+    "烤箱|[Oo]ven"
+   ],
+   "not": [
+    "{{min:40}}"
+   ]
+  }
+ },
+ {
+  "person": "zh-baker",
+  "say": "高筋粉一袋二十五公斤，一次用3.5公斤，能用几次啊",
+  "want": "25 kg divided by 3.5 kg",
+  "kind": "clock/sum",
+  "order": false,
+  "expect": {
+   "must": [
+    "7(\\.1\\d*)?|七"
+   ]
+  }
+ },
+ {
+  "person": "zh-baker",
+  "say": "面团那个还有多久",
+  "want": "time left on the dough timer",
+  "kind": "timer",
+  "order": false,
+  "expect": {
+   "must": [
+    "面团|松弛|[Dd]ough",
+    "剩|还有|还剩|[Ll]eft|[Rr]emaining|\\d+:\\d\\d"
+   ]
+  }
+ },
+ {
+  "person": "zh-baker",
+  "say": "烤箱那个再加五分钟吧，颜色还不太够",
+  "want": "add 5 minutes to the oven timer",
+  "kind": "timer",
+  "order": true,
+  "expect": {
+   "must": [
+    "烤箱|[Oo]ven",
+    "加|延长|增加|[Aa]dded|\\+|\\d+:\\d\\d"
+   ]
+  }
+ },
+ {
+  "person": "zh-baker",
+  "say": "记一下啊，今天的酸种水量是百分之七十八",
+  "want": "keep a note: sourdough hydration 78% today",
+  "kind": "note",
+  "order": true,
+  "expect": {
+   "must": [
+    "记下这个|Keep this\\?|已记下|记住了|保存|Kept|Saved",
+    "酸种",
+    "78|七十八"
+   ]
+  }
+ },
+ {
+  "person": "zh-baker",
+  "say": "十一点半提醒我给周丽华的蛋糕抹面",
+  "want": "remind at 11:30 to frost the cake for Zhou Lihua",
+  "kind": "reminder",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{t:11:30}}",
+    "周丽华",
+    "蛋糕|抹面"
+   ]
+  }
+ },
+ {
+  "person": "zh-baker",
+  "say": "那个，黄油的熔点大概是多少度来着",
+  "want": "melting point of butter",
+  "kind": "question",
+  "order": false,
+  "expect": {
+   "model": "ok",
+   "answer": [
+    "3[0-9]|三十"
+   ]
+  }
+ },
+ {
+  "person": "zh-baker",
+  "say": "采购单上加一下，淡奶油，还有，呃，细砂糖",
+  "want": "add whipping cream and caster sugar to the shopping list",
+  "kind": "list",
+  "order": true,
+  "expect": {
+   "must": [
+    "淡奶油",
+    "细砂糖"
+   ]
+  }
+ },
+ {
+  "person": "zh-baker",
+  "say": "我采购单上都有啥了",
+  "want": "show the shopping list",
+  "kind": "list",
+  "order": false,
+  "expect": {
+   "must": [
+    "淡奶油",
+    "细砂糖"
+   ]
+  }
+ },
+ {
+  "person": "zh-baker",
+  "say": "面团那个不用了，关了吧",
+  "want": "stop the dough timer",
+  "kind": "timer",
+  "order": true,
+  "expect": {
+   "must": [
+    "取消|停止|已停|删除|关掉|关闭|[Cc]ancel|[Ss]topped",
+    "面团|松弛|[Dd]ough"
+   ]
+  }
+ },
+ {
+  "person": "zh-baker",
+  "say": "刚才那个水量是多少来着",
+  "want": "recall the sourdough hydration note",
+  "kind": "note",
+  "order": false,
+  "expect": {
+   "must": [
+    "78|七十八"
+   ]
+  }
+ },
+ {
+  "person": "zh-vet",
+  "say": "呃记一下，三号笼的橘猫叫馒头，体重4.2公斤",
+  "want": "keep a note: cage 3 orange cat Mantou weighs 4.2 kg",
+  "kind": "note",
+  "order": true,
+  "expect": {
+   "must": [
+    "记下这个|Keep this\\?|已记下|记住了|保存|Kept|Saved",
+    "馒头",
+    "4\\.2|四点二"
+   ]
+  }
+ },
+ {
+  "person": "zh-vet",
+  "say": "四点二公斤，每公斤用零点五毫克，一共多少毫克",
+  "want": "4.2 times 0.5 mg",
+  "kind": "clock/sum",
+  "order": false,
+  "expect": {
+   "must": [
+    "2\\.1|二点一"
+   ]
+  }
+ },
+ {
+  "person": "zh-vet",
+  "say": "给那个狗狗输液计个时，四十五分钟",
+  "want": "start a 45 minute timer for the dog drip",
+  "kind": "timer",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{min:45}}",
+    "输液|狗|[Dd]rip|IV"
+   ]
+  }
+ },
+ {
+  "person": "zh-vet",
+  "say": "过二十分钟提醒我去看一下术后那只兔子",
+  "want": "remind in 20 minutes to check the post-op rabbit",
+  "kind": "reminder",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{t:+20}}",
+    "兔"
+   ]
+  }
+ },
+ {
+  "person": "zh-vet",
+  "say": "猫的正常体温是多少啊",
+  "want": "normal body temperature of a cat",
+  "kind": "question",
+  "order": false,
+  "expect": {
+   "model": "ok",
+   "answer": [
+    "3[789](\\.\\d)?|三十[七八九]"
+   ]
+  }
+ },
+ {
+  "person": "zh-vet",
+  "say": "帮我给毛毛的主人发个微信，就说手术很顺利",
+  "want": "send a WeChat message to the pet owner saying surgery went well",
+  "kind": "other-order",
+  "order": true,
+  "expect": {
+   "model": "ok"
+  }
+ },
+ {
+  "person": "zh-vet",
+  "say": "下午两点一刻，不对，两点四十五，提醒我给馒头喂药",
+  "want": "remind at 14:45 to give Mantou medicine",
+  "kind": "reminder",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{t:14:45}}",
+    "馒头|喂药"
+   ],
+   "not": [
+    "{{t:14:15}}"
+   ]
+  }
+ },
+ {
+  "person": "zh-vet",
+  "say": "输液还剩多长时间",
+  "want": "time left on the drip timer",
+  "kind": "timer",
+  "order": false,
+  "expect": {
+   "must": [
+    "输液|狗|[Dd]rip|IV",
+    "剩|还有|还剩|[Ll]eft|[Rr]emaining|\\d+:\\d\\d"
+   ]
+  }
+ },
+ {
+  "person": "zh-vet",
+  "say": "开个补货清单，纱布，留置针，还有酒精棉",
+  "want": "start a restock list: gauze, IV catheters, alcohol swabs",
+  "kind": "list",
+  "order": true,
+  "expect": {
+   "must": [
+    "纱布",
+    "留置针",
+    "酒精棉"
+   ]
+  }
+ },
+ {
+  "person": "zh-vet",
+  "say": "纱布已经拿过来了，划掉",
+  "want": "tick off gauze",
+  "kind": "list",
+  "order": true,
+  "expect": {
+   "must": [
+    "纱布",
+    "划掉|勾|完成|移除|删除|已|✓|✔|☑|[Dd]one|[Rr]emoved|[Tt]icked|[Cc]hecked"
+   ]
+  }
+ },
+ {
+  "person": "zh-vet",
+  "say": "呃狗能不能吃巧克力啊",
+  "want": "can dogs eat chocolate",
+  "kind": "question",
+  "order": false,
+  "expect": {
+   "model": "ok",
+   "answer": [
+    "不能|不可以|不行|有毒|中毒|[Nn]o\\b|[Tt]oxic"
+   ]
+  }
+ },
+ {
+  "person": "zh-vet",
+  "say": "明天早上九点半提醒我给蒋晓东打电话说复查的事",
+  "want": "remind tomorrow 9:30 to call Jiang Xiaodong about the check-up",
+  "kind": "reminder",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{t:09:30}}",
+    "蒋晓东",
+    "明天|明早|[Tt]omorrow|\\d+月\\d+[日号]"
+   ]
+  }
+ },
+ {
+  "person": "zh-vet",
+  "say": "三号笼那只猫多重来着",
+  "want": "recall the weight of the cat in cage 3",
+  "kind": "note",
+  "order": false,
+  "expect": {
+   "must": [
+    "4\\.2|四点二"
+   ]
+  }
+ },
+ {
+  "person": "zh-tailor",
+  "say": "记一下，秦女士，腰围六十八，臀围92，裙长七十五厘米",
+  "want": "keep a note of Ms Qin measurements",
+  "kind": "note",
+  "order": true,
+  "expect": {
+   "must": [
+    "记下这个|Keep this\\?|已记下|记住了|保存|Kept|Saved",
+    "秦",
+    "68|六十八",
+    "92|九十二",
+    "75|七十五"
+   ]
+  }
+ },
+ {
+  "person": "zh-tailor",
+  "say": "呃七十五厘米是多少英寸啊",
+  "want": "convert 75 cm to inches",
+  "kind": "clock/sum",
+  "order": false,
+  "expect": {
+   "must": [
+    "29(\\.5\\d*)?|30|二十九|三十"
+   ]
+  }
+ },
+ {
+  "person": "zh-tailor",
+  "say": "一米布四十八块，我要三米半，多少钱",
+  "want": "48 yuan per metre times 3.5",
+  "kind": "clock/sum",
+  "order": false,
+  "expect": {
+   "must": [
+    "168|一百六十八"
+   ]
+  }
+ },
+ {
+  "person": "zh-tailor",
+  "say": "熨斗预热，给我计两分钟",
+  "want": "start a 2 minute timer for the iron",
+  "kind": "timer",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{min:2}}",
+    "熨斗|预热|[Ii]ron"
+   ]
+  }
+ },
+ {
+  "person": "zh-tailor",
+  "say": "那个，下午三点秦女士要来试衣服，你到两点五十叫我一下",
+  "want": "remind at 14:50 that Ms Qin comes for a fitting at 15:00",
+  "kind": "reminder",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{t:14:50}}",
+    "秦|试衣"
+   ]
+  }
+ },
+ {
+  "person": "zh-tailor",
+  "say": "有个客人说话带口音我听不太清，打开实时字幕",
+  "want": "turn live captions on",
+  "kind": "captions",
+  "order": true,
+  "expect": {
+   "must": [
+    "字幕|[Cc]aption"
+   ]
+  }
+ },
+ {
+  "person": "zh-tailor",
+  "say": "好了好了，字幕关掉吧",
+  "want": "turn live captions off",
+  "kind": "captions",
+  "order": true,
+  "expect": {
+   "must": [
+    "字幕|[Cc]aption",
+    "关|停|[Oo]ff|[Ss]topped"
+   ]
+  }
+ },
+ {
+  "person": "zh-tailor",
+  "say": "买东西的单子，加隐形拉链，三条，藏青色的",
+  "want": "add three navy invisible zips to the shopping list",
+  "kind": "list",
+  "order": true,
+  "expect": {
+   "must": [
+    "拉链",
+    "藏青",
+    "3|三"
+   ]
+  }
+ },
+ {
+  "person": "zh-tailor",
+  "say": "还有白色缝纫线",
+  "want": "also add white sewing thread",
+  "kind": "list",
+  "order": true,
+  "expect": {
+   "must": [
+    "缝纫线|白色.{0,3}线|白线"
+   ]
+  }
+ },
+ {
+  "person": "zh-tailor",
+  "say": "缩水的布泡上了，半个小时以后喊我",
+  "want": "call me in 30 minutes about the soaking fabric",
+  "kind": "reminder",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{min:30}}|{{t:+30}}"
+   ]
+  }
+ },
+ {
+  "person": "zh-tailor",
+  "say": "离五点半关门还有多久啊",
+  "want": "time until 17:30 closing",
+  "kind": "clock/sum",
+  "order": false,
+  "expect": {
+   "model": "clock",
+   "answer": [
+    "{{until:17:30}}|\\d+\\s*(个)?(小时|h)"
+   ]
+  }
+ },
+ {
+  "person": "zh-tailor",
+  "say": "真丝能不能用高温熨",
+  "want": "can silk be ironed at high heat",
+  "kind": "question",
+  "order": false,
+  "expect": {
+   "model": "ok",
+   "answer": [
+    "不能|不可以|不行|不建议|不宜|低温|中低温|避免|[Nn]o\\b|[Ll]ow"
+   ]
+  }
+ },
+ {
+  "person": "zh-tailor",
+  "say": "秦女士腰围多少来着",
+  "want": "recall Ms Qin waist measurement",
+  "kind": "note",
+  "order": false,
+  "expect": {
+   "must": [
+    "68|六十八"
+   ]
+  }
+ },
+ {
+  "person": "zh-teacher",
+  "say": "呃，小测验，十分钟，开始计时",
+  "want": "start a 10 minute quiz timer",
+  "kind": "timer",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{min:10}}"
+   ]
+  }
+ },
+ {
+  "person": "zh-teacher",
+  "say": "还有几分钟了",
+  "want": "time left on the quiz timer",
+  "kind": "timer",
+  "order": false,
+  "expect": {
+   "must": [
+    "剩|还有|还剩|[Ll]eft|[Rr]emaining|\\d+:\\d\\d"
+   ]
+  }
+ },
+ {
+  "person": "zh-teacher",
+  "say": "孩子们还没写完，多给三分钟",
+  "want": "add 3 minutes to the quiz timer",
+  "kind": "timer",
+  "order": true,
+  "expect": {
+   "must": [
+    "加|延长|增加|[Aa]dded|\\+|\\d+:\\d\\d"
+   ]
+  }
+ },
+ {
+  "person": "zh-teacher",
+  "say": "全班四十三个人，六个人一组，能分几组，还剩几个",
+  "want": "43 divided by 6 with remainder",
+  "kind": "clock/sum",
+  "order": false,
+  "expect": {
+   "must": [
+    "7|七",
+    "1|一"
+   ]
+  }
+ },
+ {
+  "person": "zh-teacher",
+  "say": "帮我记着，马小虎今天忘带数学本了",
+  "want": "keep a note that Ma Xiaohu forgot his maths book",
+  "kind": "note",
+  "order": true,
+  "expect": {
+   "must": [
+    "记下这个|Keep this\\?|已记下|记住了|保存|Kept|Saved",
+    "马小虎",
+    "数学"
+   ]
+  }
+ },
+ {
+  "person": "zh-teacher",
+  "say": "太阳系里最大的行星是哪个",
+  "want": "largest planet in the solar system",
+  "kind": "question",
+  "order": false,
+  "expect": {
+   "model": "ok",
+   "answer": [
+    "木星|Jupiter"
+   ]
+  }
+ },
+ {
+  "person": "zh-teacher",
+  "say": "呃那它大概有多少颗，不是，它离太阳排第几个",
+  "want": "follow-up: Jupiter is which planet from the sun",
+  "kind": "question",
+  "order": false,
+  "expect": {
+   "model": "ok",
+   "answer": [
+    "第?五|第?5|fifth|5th"
+   ]
+  }
+ },
+ {
+  "person": "zh-teacher",
+  "say": "星期五之前要交教案，你后天上午十点提醒我一下",
+  "want": "remind the day after tomorrow at 10:00 to hand in lesson plans",
+  "kind": "reminder",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{t:10:00}}",
+    "教案",
+    "后天|\\d+月\\d+[日号]|周|星期|[A-Z][a-z]{2}"
+   ]
+  }
+ },
+ {
+  "person": "zh-teacher",
+  "say": "放学前，就四点吧，提醒我发家长通知",
+  "want": "remind at 16:00 to send the parents notice",
+  "kind": "reminder",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{t:16:00}}",
+    "通知|家长"
+   ]
+  }
+ },
+ {
+  "person": "zh-teacher",
+  "say": "不对，那个通知改到三点半",
+  "want": "move the parents notice reminder to 15:30",
+  "kind": "reminder",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{t:15:30}}",
+    "通知|家长"
+   ]
+  }
+ },
+ {
+  "person": "zh-teacher",
+  "say": "呃五分钟以后提醒我让孩子们收书包",
+  "want": "remind in 5 minutes to have the children pack their bags",
+  "kind": "reminder",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{t:+5}}|{{min:5}}",
+    "书包"
+   ]
+  }
+ },
+ {
+  "person": "zh-teacher",
+  "say": "放一首《小星星》给他们听",
+  "want": "play the song Twinkle Twinkle Little Star",
+  "kind": "other-order",
+  "order": true,
+  "expect": {
+   "model": "ok"
+  }
+ },
+ {
+  "person": "zh-teacher",
+  "say": "谁没带本子来着",
+  "want": "find the note about who forgot the book",
+  "kind": "note",
+  "order": false,
+  "expect": {
+   "must": [
+    "马小虎"
+   ]
+  }
+ },
+ {
+  "person": "zh-mechanic",
+  "say": "记一下，车牌尾号7306那台白色的，左前胎压只有一点八",
+  "want": "keep a note: white car ending 7306, left front tyre pressure 1.8",
+  "kind": "note",
+  "order": true,
+  "expect": {
+   "must": [
+    "记下这个|Keep this\\?|已记下|记住了|保存|Kept|Saved",
+    "7306",
+    "1\\.8|一点八"
+   ]
+  }
+ },
+ {
+  "person": "zh-mechanic",
+  "say": "那个，2.4巴换算成psi是多少",
+  "want": "convert 2.4 bar to psi",
+  "kind": "clock/sum",
+  "order": false,
+  "expect": {
+   "must": [
+    "3[45](\\.\\d+)?|三十[四五]"
+   ]
+  }
+ },
+ {
+  "person": "zh-mechanic",
+  "say": "机油在放了，定八分钟",
+  "want": "start an 8 minute timer for draining oil",
+  "kind": "timer",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{min:8}}",
+    "机油|放油|[Oo]il"
+   ]
+  }
+ },
+ {
+  "person": "zh-mechanic",
+  "say": "补胎那个胶要晾，呃，六分钟",
+  "want": "start a 6 minute timer for the tyre patch glue",
+  "kind": "timer",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{min:6}}",
+    "胶|补胎|晾|[Gg]lue|[Pp]atch"
+   ]
+  }
+ },
+ {
+  "person": "zh-mechanic",
+  "say": "把机油那个停了",
+  "want": "stop the oil timer",
+  "kind": "timer",
+  "order": true,
+  "expect": {
+   "must": [
+    "取消|停止|已停|删除|关掉|关闭|[Cc]ancel|[Ss]topped",
+    "机油|放油|[Oo]il"
+   ]
+  }
+ },
+ {
+  "person": "zh-mechanic",
+  "say": "配件单子加上，刹车片一套，机滤两个",
+  "want": "add one set of brake pads and two oil filters to the parts list",
+  "kind": "list",
+  "order": true,
+  "expect": {
+   "must": [
+    "刹车片",
+    "机滤|机油滤"
+   ]
+  }
+ },
+ {
+  "person": "zh-mechanic",
+  "say": "机滤改成三个",
+  "want": "change oil filter quantity to three",
+  "kind": "list",
+  "order": true,
+  "expect": {
+   "must": [
+    "机滤|机油滤",
+    "3|三"
+   ]
+  }
+ },
+ {
+  "person": "zh-mechanic",
+  "say": "呃四点二十提醒我去仓库拿刹车片",
+  "want": "remind at 16:20 to fetch brake pads from the store",
+  "kind": "reminder",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{t:16:20}}",
+    "刹车片"
+   ]
+  }
+ },
+ {
+  "person": "zh-mechanic",
+  "say": "一个钟头以后提醒我给龚师傅回话",
+  "want": "remind in one hour to get back to Master Gong",
+  "kind": "reminder",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{t:+60}}",
+    "龚"
+   ]
+  }
+ },
+ {
+  "person": "zh-mechanic",
+  "say": "帮我打个电话给4S店",
+  "want": "phone the dealership",
+  "kind": "other-order",
+  "order": true,
+  "expect": {
+   "model": "ok"
+  }
+ },
+ {
+  "person": "zh-mechanic",
+  "say": "汽油车能不能加柴油啊",
+  "want": "can a petrol car take diesel",
+  "kind": "question",
+  "order": false,
+  "expect": {
+   "model": "ok",
+   "answer": [
+    "不能|不可以|不行|千万别|不要|[Nn]o\\b"
+   ]
+  }
+ },
+ {
+  "person": "zh-mechanic",
+  "say": "工时费一小时一百二，干了两个半小时，加上配件三百六，一共收多少",
+  "want": "120 times 2.5 plus 360",
+  "kind": "clock/sum",
+  "order": false,
+  "expect": {
+   "must": [
+    "660|六百六"
+   ]
+  }
+ },
+ {
+  "person": "zh-mechanic",
+  "say": "7306那个车哪个胎气不足来着",
+  "want": "recall which tyre on car 7306 was low",
+  "kind": "note",
+  "order": false,
+  "expect": {
+   "must": [
+    "左前"
+   ]
+  }
+ },
+ {
+  "person": "zh-florist",
+  "say": "玫瑰泡水，二十分钟，帮我看着时间",
+  "want": "start a 20 minute timer for soaking roses",
+  "kind": "timer",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{min:20}}",
+    "玫瑰|泡水|[Rr]ose"
+   ]
+  }
+ },
+ {
+  "person": "zh-florist",
+  "say": "进货单，呃，红玫瑰五扎，尤加利叶两扎",
+  "want": "start an order list: 5 bunches red roses, 2 eucalyptus",
+  "kind": "list",
+  "order": true,
+  "expect": {
+   "must": [
+    "红玫瑰",
+    "尤加利"
+   ]
+  }
+ },
+ {
+  "person": "zh-florist",
+  "say": "洋桔梗和玫瑰是一个科的吗",
+  "want": "are lisianthus and roses in the same plant family",
+  "kind": "question",
+  "order": false,
+  "expect": {
+   "model": "ok",
+   "answer": [
+    "不是|不属于|龙胆|[Nn]o\\b"
+   ]
+  }
+ },
+ {
+  "person": "zh-florist",
+  "say": "尤加利不要了，店里还有",
+  "want": "remove eucalyptus from the list",
+  "kind": "list",
+  "order": true,
+  "expect": {
+   "must": [
+    "尤加利",
+    "删|移除|去掉|划掉|取消|[Rr]emoved|[Dd]eleted"
+   ]
+  }
+ },
+ {
+  "person": "zh-florist",
+  "say": "记下来，邱先生订的花束，99朵，周年纪念，送到和平路18号",
+  "want": "keep a note of Mr Qiu bouquet order",
+  "kind": "note",
+  "order": true,
+  "expect": {
+   "must": [
+    "记下这个|Keep this\\?|已记下|记住了|保存|Kept|Saved",
+    "邱",
+    "99|九十九",
+    "18|十八"
+   ]
+  }
+ },
+ {
+  "person": "zh-florist",
+  "say": "邱先生那束四点要送出去，三点钟提醒我开始包",
+  "want": "remind at 15:00 to start wrapping Mr Qiu bouquet",
+  "kind": "reminder",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{t:15:00}}",
+    "邱|包"
+   ]
+  }
+ },
+ {
+  "person": "zh-florist",
+  "say": "一朵八块，九十九朵，打八五折是多少",
+  "want": "8 times 99 times 0.85",
+  "kind": "clock/sum",
+  "order": false,
+  "expect": {
+   "must": [
+    "673(\\.2)?|六百七十三"
+   ]
+  }
+ },
+ {
+  "person": "zh-florist",
+  "say": "呃百合对猫是不是有毒啊",
+  "want": "are lilies toxic to cats",
+  "kind": "question",
+  "order": false,
+  "expect": {
+   "model": "ok",
+   "answer": [
+    "有毒|是的|对.{0,4}毒|[Yy]es|[Tt]oxic"
+   ]
+  }
+ },
+ {
+  "person": "zh-florist",
+  "say": "玫瑰泡好没有",
+  "want": "whether the rose timer is finished or how long left",
+  "kind": "timer",
+  "order": false,
+  "expect": {
+   "must": [
+    "剩|还有|还剩|好了|到了|结束|[Dd]one|[Ll]eft|\\d+:\\d\\d"
+   ]
+  }
+ },
+ {
+  "person": "zh-florist",
+  "say": "距离情人节还有几天",
+  "want": "days until 14 February",
+  "kind": "clock/sum",
+  "order": false,
+  "expect": {
+   "model": "clock",
+   "answer": [
+    "{{days:2-14}}"
+   ]
+  }
+ },
+ {
+  "person": "zh-florist",
+  "say": "邱先生送哪儿来着",
+  "want": "recall Mr Qiu delivery address",
+  "kind": "note",
+  "order": false,
+  "expect": {
+   "must": [
+    "和平路",
+    "18|十八"
+   ]
+  }
+ },
+ {
+  "person": "zh-florist",
+  "say": "帮我在网上下单买个花泥",
+  "want": "order floral foam online",
+  "kind": "other-order",
+  "order": true,
+  "expect": {
+   "model": "ok"
+  }
+ },
+ {
+  "person": "zh-warehouse",
+  "say": "记一下，B区第三排少了两箱，货号是KX5082",
+  "want": "keep a note: area B row 3 is short two cartons, code KX5082",
+  "kind": "note",
+  "order": true,
+  "expect": {
+   "must": [
+    "记下这个|Keep this\\?|已记下|记住了|保存|Kept|Saved",
+    "KX\\s?-?5082",
+    "两|2|二"
+   ]
+  }
+ },
+ {
+  "person": "zh-warehouse",
+  "say": "一托盘四十八箱，十三托盘多少箱",
+  "want": "48 times 13",
+  "kind": "clock/sum",
+  "order": false,
+  "expect": {
+   "must": [
+    "624|六百二十四"
+   ]
+  }
+ },
+ {
+  "person": "zh-warehouse",
+  "say": "十点五十提醒我去月台接车",
+  "want": "remind at 10:50 to meet the truck at the loading dock",
+  "kind": "reminder",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{t:10:50}}",
+    "月台|接车"
+   ]
+  }
+ },
+ {
+  "person": "zh-warehouse",
+  "say": "现在几点了",
+  "want": "the current time",
+  "kind": "clock/sum",
+  "order": false,
+  "expect": {
+   "model": "clock",
+   "answer": [
+    "{{nowzh}}"
+   ]
+  }
+ },
+ {
+  "person": "zh-warehouse",
+  "say": "叉车充电，定一个一小时二十分钟的",
+  "want": "start a 1 hour 20 minute forklift charging timer",
+  "kind": "timer",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{min:80}}",
+    "叉车|充电|[Cc]harg|[Ff]orklift"
+   ]
+  }
+ },
+ {
+  "person": "zh-warehouse",
+  "say": "叉车那个，呃，还要多久",
+  "want": "time left on forklift timer",
+  "kind": "timer",
+  "order": false,
+  "expect": {
+   "must": [
+    "叉车|充电|[Cc]harg|[Ff]orklift",
+    "剩|还有|还剩|[Ll]eft|[Rr]emaining|\\d+:\\d\\d"
+   ]
+  }
+ },
+ {
+  "person": "zh-warehouse",
+  "say": "八百五十公斤加一千二百三十公斤，超没超两吨",
+  "want": "sum 850 and 1230 kg, compare with 2 tonnes",
+  "kind": "clock/sum",
+  "order": false,
+  "expect": {
+   "must": [
+    "2[,，]?080|两千零八十|超了|超过"
+   ]
+  }
+ },
+ {
+  "person": "zh-warehouse",
+  "say": "明天下午一点提醒我盘点冷库",
+  "want": "remind tomorrow 13:00 to stocktake the cold store",
+  "kind": "reminder",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{t:13:00}}",
+    "盘点|冷库",
+    "明天|明早|[Tt]omorrow|\\d+月\\d+[日号]"
+   ]
+  }
+ },
+ {
+  "person": "zh-warehouse",
+  "say": "十分钟以后，不是，一刻钟以后叫我休息一下",
+  "want": "timer or reminder in 15 minutes for a break",
+  "kind": "timer",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{min:15}}|{{t:+15}}"
+   ],
+   "not": [
+    "{{min:10}}"
+   ]
+  }
+ },
+ {
+  "person": "zh-warehouse",
+  "say": "算了休息那个取消",
+  "want": "cancel the break timer",
+  "kind": "timer",
+  "order": true,
+  "expect": {
+   "must": [
+    "取消|停止|已停|删除|关掉|关闭|[Cc]ancel|[Ss]topped"
+   ]
+  }
+ },
+ {
+  "person": "zh-warehouse",
+  "say": "后天上午九点四十提醒我跟苏师傅对一下那批货",
+  "want": "remind the day after tomorrow at 9:40 to check the goods with Master Su",
+  "kind": "reminder",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{t:09:40}}",
+    "苏",
+    "后天|\\d+月\\d+[日号]|周|星期|[A-Z][a-z]{2}"
+   ]
+  }
+ },
+ {
+  "person": "zh-warehouse",
+  "say": "一加仑大概是多少升",
+  "want": "litres in a gallon",
+  "kind": "question",
+  "order": false,
+  "expect": {
+   "model": "ok",
+   "answer": [
+    "3\\.[78]|4\\.5|三点[七八]|四点五"
+   ]
+  }
+ },
+ {
+  "person": "zh-potter",
+  "say": "呃素烧那个窑，帮我计三个小时",
+  "want": "start a 3 hour kiln timer",
+  "kind": "timer",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{min:180}}",
+    "窑|素烧|[Kk]iln"
+   ]
+  }
+ },
+ {
+  "person": "zh-potter",
+  "say": "釉料要搅，定五分钟",
+  "want": "start a 5 minute timer for stirring glaze",
+  "kind": "timer",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{min:5}}",
+    "釉|搅|[Gg]laze"
+   ]
+  }
+ },
+ {
+  "person": "zh-potter",
+  "say": "窑那个再加半小时",
+  "want": "add 30 minutes to the kiln timer",
+  "kind": "timer",
+  "order": true,
+  "expect": {
+   "must": [
+    "窑|素烧|[Kk]iln",
+    "加|延长|增加|[Aa]dded|\\+|\\d+:\\d\\d"
+   ]
+  }
+ },
+ {
+  "person": "zh-potter",
+  "say": "现在两个计时器各还剩多少",
+  "want": "time left on both timers",
+  "kind": "timer",
+  "order": false,
+  "expect": {
+   "must": [
+    "窑|素烧|[Kk]iln",
+    "釉|搅|[Gg]laze"
+   ]
+  }
+ },
+ {
+  "person": "zh-potter",
+  "say": "记一下配方，长石四十，石英三十，高岭土，呃，二十",
+  "want": "keep a glaze recipe note",
+  "kind": "note",
+  "order": true,
+  "expect": {
+   "must": [
+    "记下这个|Keep this\\?|已记下|记住了|保存|Kept|Saved",
+    "长石",
+    "石英",
+    "高岭土",
+    "20|二十"
+   ]
+  }
+ },
+ {
+  "person": "zh-potter",
+  "say": "这个配方总量要两公斤的话，长石按百分之四十是多少克",
+  "want": "40 percent of 2 kg in grams",
+  "kind": "clock/sum",
+  "order": false,
+  "expect": {
+   "must": [
+    "800|八百"
+   ]
+  }
+ },
+ {
+  "person": "zh-potter",
+  "say": "晚上七点陶艺课，六点半提醒我摆桌子",
+  "want": "remind at 18:30 to set the tables for the evening class",
+  "kind": "reminder",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{t:18:30}}",
+    "桌"
+   ]
+  }
+ },
+ {
+  "person": "zh-potter",
+  "say": "陶和瓷主要区别是啥",
+  "want": "main difference between pottery and porcelain",
+  "kind": "question",
+  "order": false,
+  "expect": {
+   "model": "ok",
+   "answer": [
+    "温度|高岭土|瓷土|吸水|原料|胎"
+   ]
+  }
+ },
+ {
+  "person": "zh-potter",
+  "say": "给杜小梅发条短信说她的杯子烧好了",
+  "want": "text Du Xiaomei that her cup is fired",
+  "kind": "other-order",
+  "order": true,
+  "expect": {
+   "model": "ok"
+  }
+ },
+ {
+  "person": "zh-potter",
+  "say": "搅釉那个停掉吧，够了",
+  "want": "stop the glaze timer",
+  "kind": "timer",
+  "order": true,
+  "expect": {
+   "must": [
+    "取消|停止|已停|删除|关掉|关闭|[Cc]ancel|[Ss]topped",
+    "釉|搅|[Gg]laze"
+   ]
+  }
+ },
+ {
+  "person": "zh-potter",
+  "say": "我那个釉的配方再给我看看",
+  "want": "show the glaze recipe note",
+  "kind": "note",
+  "order": false,
+  "expect": {
+   "must": [
+    "长石",
+    "石英",
+    "高岭土"
+   ]
+  }
+ },
+ {
+  "person": "zh-potter",
+  "say": "呃对了，半个钟头后提醒我看一眼窑温",
+  "want": "remind in 30 minutes to check kiln temperature",
+  "kind": "reminder",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{t:+30}}",
+    "窑"
+   ]
+  }
+ }
+]
