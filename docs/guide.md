@@ -710,6 +710,7 @@ Don't share them.
 | `bridge/.bridge-token` | The secret key that is part of the code the phone scans | Delete the file; the next start makes a new one |
 | `bridge/apps/` | Apps and pages the AI built, with the words you asked for them in and up to ten earlier versions. Also [what each app has kept](security.md#what-the-apps-for-work-keep), the included ones too, what each may look at, and which included ones you put away | Apps |
 | `bridge/kept/remembered.json` | What you asked it to remember | My things |
+| `bridge/kept/reminders.json` | Reminders for another day, with their words. **Forget everything** deletes them | Say "cancel the ... reminder" |
 | `bridge/kept/papers/` | The text of the papers you added, not the files themselves | My things |
 | `bridge/kept/talks/` | Your talks | My things |
 | `bridge/kept/cards/` | Flash cards you kept | My things |
@@ -730,8 +731,8 @@ them, so keep no passwords or card numbers there.
 | `bridge/.local/` | The private copy of Node.js, if one was needed (`node/`). A downloaded update that waits for the next start (`update/`), the files the last update replaced (`previous/`), and small notes about both. A list of the app's parts with their sizes (`parts.json`), to notice damaged ones, and while they are repaired the new ones (`parts-...`). What you answered about the shortcut, and where it is (`shortcut.json`). npm's own copies of downloads, and Microsoft's Work IQ program if you chose it (`npm-cache/`). The window's own data. With a speech command of your own (`STT_CMD`), each recording for as long as the command reads it (`tmp/`) |
 | `bridge/window-not-available.txt` | Only where the window of its own was switched on and the computer did not allow it: the reason, and what stops another try at every start |
 
-**On the phone**, the page keeps a small note of which first steps and tips it has shown. It holds
-nothing you said.
+**On the phone**, the page keeps a small note of the language, the letter size, and which first steps
+and tips it has shown. It holds nothing you said.
 
 Outside the folder, and not under CanUEven's control:
 

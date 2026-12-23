@@ -166,6 +166,7 @@ cloud services, Microsoft's program and connected services.
 | File, in `bridge/` | What is in it | Written when | Where to delete it |
 | --- | --- | --- | --- |
 | `kept/remembered.json` | What you asked it to remember | You tap on the words it shows, after switching this on under My things | My things |
+| `kept/reminders.json` | Reminders for another day: the words, the day and time | You tap on the words it shows, with notes switched on under My things | Say "cancel the ... reminder" or "forget everything". One that has rung goes once your phone has shown it. The file goes with the last one |
 | `kept/cards/` | Flash cards | You choose "Keep these cards", or write them on My things | My things |
 | `kept/talks/` | Your talks | You save one on My things | My things |
 | `kept/papers/` | The text of papers you added, not the files | You add one on My things | My things |
@@ -173,10 +174,17 @@ cloud services, Microsoft's program and connected services.
 | `kept/connectors.json` | Addresses, keys and sign-ins of connected services | You connect a service | Connectors, **Disconnect** |
 | `kept/assistant.json` | What you switched off under What the assistant may use | You change a switch there | Switch it back on; the file: by hand |
 | `kept/forgot-at` | When you last said "forget everything": the time, nothing else | You say it | By hand |
-| `apps/` | Apps, the words you asked for them in, and earlier versions. Also [what an app keeps](#what-the-apps-for-work-keep), which can include things from your calendar | You ask for an app, or use one | Apps |
+| `apps/` | Apps, the words you asked for them in, and earlier versions. Also [what an app keeps](#what-the-apps-for-work-keep), which can include things from your calendar, and what each app may look at, with the name you gave that connection | You ask for an app, or use one | Apps |
 | `.env` | Your settings and the cloud services' keys | You save Settings | A cloud key: Settings, **Remove this key**. The rest: by hand |
 | `.bridge-token` | The bridge key | The first start | By hand; the next start makes a new one |
-| `kept/assistant.json` | What you switched off under **What the assistant may use** | You change a switch | What the assistant may use: switch it on again |
+
+The phone page, and the screen in your computer's browser, also remember a few things in the browser's
+or the Even app's own storage: the language, the letter size on the glasses, and which first steps and
+tips were shown. Nothing you said is in them.
+
+Two more files are not in the table. With a speech program of your own (`STT_CMD`), one recording is
+in `bridge/.local/tmp/` until the program has read it. `bridge/.local/shortcut.json` notes where the
+shortcut is, or that you did not want one; it holds nothing you said.
 
 - **No model that answers gets the cards and talks that you kept.** CanUEven's own code finds
   your notes and papers. When you ask what you have about something, the notes that fit are given
@@ -189,7 +197,8 @@ cloud services, Microsoft's program and connected services.
   everything"** clears the conversation, the picture, the timers, lists and steps, and the
   reminders and first-screen lines of apps. It also stops an app for the glasses that is being built or waits for your answer, and
   drops your wish for it. A page for the computer that is being built is still finished and saved.
-  It deletes no files, and says which are still there. It cannot clear LM Studio's log files or
+  Your reminders for another day are deleted too, and their file with them. It deletes no other file
+  of yours, and says what is still there. It cannot clear LM Studio's log files or
   what a cloud service already got.
 
 ### When the microphone is on

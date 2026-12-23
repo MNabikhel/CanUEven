@@ -116,6 +116,7 @@
 | `bridge/.bridge-token` | 手机二维码里的访问口令 |
 | `bridge/apps/` | 你的应用，以及应用保存的内容 |
 | `bridge/kept/remembered.json` | 你让它记住的事 |
+| `bridge/kept/reminders.json` | 其他日子的提醒 |
 | `bridge/kept/papers/` | 你添加的资料文字 |
 | `bridge/kept/talks/` | 你的演讲稿 |
 | `bridge/kept/cards/` | 记忆卡片 |

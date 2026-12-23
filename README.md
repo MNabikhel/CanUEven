@@ -116,6 +116,7 @@ To remove CanUEven, disconnect your services, press **Remove it** in **Settings*
 | `bridge/.bridge-token` | The secret in the phone's code |
 | `bridge/apps/` | Your apps, and what apps have kept |
 | `bridge/kept/remembered.json` | What you asked it to remember |
+| `bridge/kept/reminders.json` | Reminders for another day |
 | `bridge/kept/papers/` | The text of papers you added |
 | `bridge/kept/talks/` | Your talks |
 | `bridge/kept/cards/` | Flash cards |
