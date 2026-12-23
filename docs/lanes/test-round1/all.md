@@ -1,6 +1,6 @@
 # Test round 1: what holds for every tester
 
-The round runs from the head until **04:30 UTC**; repairs are in by **05:00**; round 2 has new testers.
+The round runs from the head until **04:45 UTC**; repairs are in by **05:15**; round 2 has new testers.
 The one list of faults, with who repairs what, is `docs/lanes/faults/round1.md` (lane-people writes it).
 The author of a part repairs it, and nobody repairs a file somebody else is repairing.
 
