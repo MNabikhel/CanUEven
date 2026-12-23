@@ -60,6 +60,8 @@ const LACKED = [
   ['点外卖', '把外卖加到购物清单'],
   ['音量调大一点', '字大一点'],
   ['录视频', '拍一张照片'],
+  ['打電話給媽媽', '六点提醒我给妈妈打电话'],
+  ['打開客廳的燈', '六点提醒我打开客厅的灯'],
 ];
 LACKED.splice(LACKED.findIndex(([s]) => s === '订一个披萨'), 1, ['订一张机票', '六点提醒我订机票']);
 
@@ -117,10 +119,10 @@ test('where something connected could do it, nothing new is said', async () => {
   await connected(home, 'home');
   await connected(tasks, 'todoist');
   const takes = (said, folder) => cant.match(said, ctxFor(said, folder));
-  assert.equal(takes('turn on the lights', home), null);
-  assert.ok(takes('call mum', home));
-  assert.ok(takes('turn on the lights', tasks));
+  assert.equal(await takes('turn on the lights', home), null);
+  assert.ok(await takes('call mum', home));
+  assert.ok(await takes('turn on the lights', tasks));
   const own = path.join(root, 'own');
   await connected(own, 'my-server.example');
-  assert.equal(takes('call mum', own), null);
+  assert.equal(await takes('call mum', own), null);
 });

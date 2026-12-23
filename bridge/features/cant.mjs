@@ -5,7 +5,8 @@
 // words, a connected service and "switched off" all come first. Where a connected service could still do it (Home
 // Assistant for the lights, one added by its own address for anything), this says nothing and the sentence goes on
 // as before. Only a whole order is taken: a question ("how do I call an option?") never is.
-import { simplified, bareZh } from './said.mjs';
+import { bareZh } from './said.mjs';
+import { heard } from './chinese.mjs';
 import { connectorsFor } from '../connectors/index.mjs';
 import { SERVICES } from '../connectors/catalog.mjs';
 
@@ -93,9 +94,10 @@ function mayBeDone(ctx, could) {
 
 export default {
   name: 'cant', talks: true,                                               // talks: talk.mjs never asks it for a part of a sentence
-  match(text, ctx) {
+  async match(text, ctx) {
     if (ctx.maker?.answering?.() || ctx.about?.kind === 'app') return null;
-    const got = lacking(zhText(text));
+    // Chinese in either kind of characters, without what is said around it (chinese.mjs)
+    const got = lacking(/\p{Script=Han}/u.test(text) ? (await heard(text)).s : text);
     return got && !mayBeDone(ctx, got.could) ? got : null;
   },
   async run(got, ctx) {
@@ -103,4 +105,3 @@ export default {
     return { reply: got.zh ? await ctx.script(first + got.say) : first + got.say, still: true };
   },
 };
-const zhText = (text) => (/\p{Script=Han}/u.test(text) ? simplified(text) : text);
