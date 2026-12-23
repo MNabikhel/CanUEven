@@ -336,7 +336,7 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
   // "shorter" after an answer made from an app: it would work on the answer before, which is not the one meant
   if (unkept && aside && AGAIN.includes(spokenAgain(text))) return { reply: await inChosenScript(notKept(text), cfg.chinese), model: '', usedWorkIq: false, unsent: true };
   const first = sightFirst(text, { system: own, joined });                // a sentence that names an app, while the switch is on
-  if (first) return first;
+  if (first && !first.under) return first;
   startAnswer();                                                          // no timer forgets the conversation while it is in use
   const era = forgotten;
   if (Date.now() - lastUsed > forgetAfterMs) history = [];                // forget an old conversation
@@ -380,7 +380,9 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
     if (workIq) workIqError = '';
     // while Work IQ is on, every answer says whether it was looked up or is the model's own words
     const whole = kind === 'line' ? [lineAbove(text), reply, didYouMean(text, offers(text, mayUse(paths.kept)))].filter(Boolean).join('\n\n') : reply;
-    return { reply: scriptNow(withSource(whole, tools, Boolean(workIq)), chinese), model, usedWorkIq: Boolean(tools?.used?.length), order, offered: kind === 'line' };
+    const said = scriptNow(withSource(whole, tools, Boolean(workIq)), chinese);
+    // bare: without the line under it, which is CanUEven's own and no claim of the model's
+    return { reply: first?.under ? `${said}\n${first.under}` : said, ...(first?.under ? { bare: said } : {}), model, usedWorkIq: Boolean(tools?.used?.length), order, offered: kind === 'line' };
   } catch (thrown) {
     const e = until.end(thrown);
     // Stopped with a tap (or the phone went away) while the answer was being written: what the
@@ -497,6 +499,8 @@ function sightFirst(text, { system, joined }) {
   if (!got) return null;
   const zh = isChinese(text), say = (en, cn) => (zh ? scriptNow(cn, chinese) : en), name = got.name ?? '';
   const app = /\bapp$/i.test(name) ? name : `${name} app`, appZh = /(?:应用|應用)$/.test(name) ? `“${name}”` : `“${name}”应用`;
+  // nothing saved in it: an ordinary question, with a line under its answer. Nothing of any app goes with it
+  if (got.empty) return { under: say(`(Nothing from your ${app} was sent: it has nothing saved.)`, `（没有发送${appZh}里的任何内容：它没有保存任何东西。）`) };
   const reply = got.two ? say('That names more than one app. Ask about one app at a time. Nothing was sent.', '这句话提到了不止一个应用。请一次只问一个应用。什么都没有发送。')
     : got.long ? say(`Nothing was sent. Your ${app} holds too much to send at once, and which of it is newest cannot be told.`, `没有发送任何内容。你的${appZh}里内容太多，一次发不完，也无法分辨哪些是最新的。`)
     : got.nothing ? say(`Nothing was sent. Your ${app} holds nothing that may go to ${provider.name}.`, `没有发送任何内容。你的${appZh}里没有可以发给 ${provider.name} 的内容。`)
@@ -799,7 +803,7 @@ async function chatAsk(text, { signal = null, onWords, language, came = chatMark
   });
   const meant = got.order || got.offered ? offers(text, mayUse(paths.kept)) : [];
   if (got.unsent) return { text: got.reply, usedWorkIq: false, unsent: true, send: got.sight?.ticket };
-  return { text: got.order ? meantLine(text, meant) : got.reply, raw: got.reply, usedWorkIq: got.usedWorkIq, order: Boolean(got.order), meant };
+  return { text: got.order ? meantLine(text, meant) : got.reply, raw: got.bare ?? got.reply, usedWorkIq: got.usedWorkIq, order: Boolean(got.order), meant };
 }
 const chatWhere = () => (cfg.provider.cloud ? (serviceOf(env) === 'anthropic' ? 'claude' : 'chatgpt') : whereIs(cfg.llmUrl) === 'here' ? 'here' : 'far');
 const chatMark = () => ({ forgotten, where: chatWhere() });

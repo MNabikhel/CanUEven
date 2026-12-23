@@ -58,3 +58,32 @@ test('the ways an app is named, and words that name none', () => {
     for (const q of ['I drink water', 'How much water is in my body?', 'my water bottle leaks', 'a wine cellar is cold', 'Which app is best for water?', 'What is a cafe log?']) assert.equal(named(q), 0, q);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('an app with nothing saved: the question is answered as before, with a line that says nothing of the app went', async (t) => {
+  const far = await fakeModel('Four.'), bare = await fakeModel('Four.'); t.after(() => { far.close(); bare.close(); });
+  const apps = (dir) => { const s = makeGlassStore(path.join(dir, 'apps')); s.keep(s.save('', { name: 'Wine Cellar', stays: false }, CODE), { bottles: [] }); s.keep(s.save('', { name: 'Garden Log', stays: false }, CODE), { a: 'Quastelhof' }); s.save('', { name: '菜园记录', stays: false }, CODE); };
+  const w = await watched(t, { env: cloud(far), before: apps, marks: ['Quastelhof'] }), none = await watched(t, { env: cloud(bare), before: apps });
+  await w.post('pc/assistant-may', { appsSeen: true, company: 'OpenAI' }, { from: 'computer', headers: JSONED });
+  const q = 'Which wine from my Wine Cellar app goes with fish?';
+  for (const [text, line] of [[q, '(Nothing from your Wine Cellar app was sent: it has nothing saved.)'], ['我的菜园记录应用里该浇什么？', '（没有发送“菜园记录”应用里的任何内容：它没有保存任何东西。）'], ['我的菜園記錄應用裡該澆什麼？', /菜园记录|菜園記錄/]]) {
+    await w.post('reset'); await none.post('reset');
+    const [a, b] = [far.asked.length, bare.asked.length];
+    const got = await w.ask(text), was = await none.ask(text);
+    assert.equal(got.sight, undefined);
+    const [answer, last] = [got.reply.slice(0, got.reply.lastIndexOf('\n')), got.reply.slice(got.reply.lastIndexOf('\n') + 1)];
+    assert.equal(answer, was.reply, text);
+    if (typeof line === 'string') assert.equal(last, line); else assert.match(last, line);
+    assert.equal(JSON.stringify(far.asked.slice(a)), JSON.stringify(bare.asked.slice(b)), `not what was sent before the switch: ${text}`);
+  }
+  const ours = { from: 'computer', headers: { ...JSONED, Origin: `http://localhost:${w.port}` } };
+  const chat = (await w.post('chat/say', { text: q, language: 'en' }, ours)).text.trim().split('\n').map((l) => JSON.parse(l)).find((x) => x.t === 'line').line;
+  assert.equal(chat.text, 'Four.\n(Nothing from your Wine Cellar app was sent: it has nothing saved.)');
+  assert.equal(far.got('Quastelhof'), false);
+});
+
+test('the line for an app with nothing saved is in Traditional characters where those are chosen', async (t) => {
+  const far = await fakeModel('好。'); t.after(() => far.close());
+  const w = await watched(t, { env: { ...cloud(far), STT_CHINESE: 'traditional' }, before: (dir) => { makeGlassStore(path.join(dir, 'apps')).save('', { name: '菜园记录', stays: false }, CODE); } });
+  await w.post('pc/assistant-may', { appsSeen: true, company: 'OpenAI' }, { from: 'computer', headers: JSONED });
+  assert.match((await w.ask('我的菜園記錄應用裡該澆什麼？')).reply, /\n（沒有發送「菜園記錄」應用裡的任何內容：它沒有保存任何東西。）$/);
+});

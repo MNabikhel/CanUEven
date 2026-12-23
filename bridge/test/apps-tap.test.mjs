@@ -167,7 +167,7 @@ test('asked about, then changed: the content, the app, the switch or the convers
   await refused(() => w.post('reset'));
   await refused(() => fs.rmSync(data));
   fs.writeFileSync(data, was);
-  // damaged, then forgotten: a plain sentence, no question, nothing sent; and what follows carries nothing of before
+  // damaged, then forgotten: it holds nothing now, so an ordinary question, said so; and nothing of before goes
   for (const spoil of [() => fs.writeFileSync(data, `{ "beds": ["${MARK.garden}`), () => makeGlassStore(path.join(w.dir, 'apps')).forgetKept(ids.garden)]) {
     fs.writeFileSync(data, was);
     await w.post('reset');
@@ -175,7 +175,7 @@ test('asked about, then changed: the content, the app, the switch or the convers
     spoil();
     const from = far.asked.length, got = await w.ask(Q);
     assert.equal(got.sight, undefined);
-    assert.equal(got.reply, 'Nothing was sent. Your Garden Log app holds nothing that may go to OpenAI.');
+    assert.match(got.reply, /\n\(Nothing from your Garden Log app was sent: it has nothing saved\.\)$/);
     await w.ask('why is that?');
     clean(far, from, 'after the data was gone');
   }
