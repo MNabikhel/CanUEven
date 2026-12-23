@@ -106,3 +106,17 @@ test('"undo" after a snooze says what happens now, and the timer runs on', async
     assert.equal(a.tools.timers.length, 1, undo);
   }
 });
+
+test('one thing, one app, one point and one word are not said in the plural', async () => {
+  for (const [items, want] of [[['milk'], 'Delete List? 1 thing.'], [['milk', 'eggs'], 'Delete List? 2 things.']]) {
+    const drawn = [], tools = makeTools({ draw: (x) => drawn.push(x), kinds, post: async () => ({}) });
+    tools.take({ kind: 'list', do: 'add', items, lang: 'en' });
+    tools.take({ kind: 'list', do: 'change', clear: true, ask: true, lang: 'en' });
+    assert.equal(String(drawn.at(-1)).split('\n')[0], want);
+  }
+  // the folder of apps and the start of a talk need a whole page to be opened: their words are looked up in the file
+  for (const [file, words] of [['app.js', ["oneApp: '1 app'", 't.oneApp']], ['stage.js', ["onePoint: '1 point'", "oneWord: '1 word'", 'w.onePoint', 'w.oneWord']]]) {
+    const source = fs.readFileSync(new URL(`../glasses/${file}`, import.meta.url), 'utf8');
+    for (const each of words) assert.ok(source.includes(each), `${file}: ${each}`);
+  }
+});
