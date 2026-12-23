@@ -361,3 +361,8 @@ test('with a cloud service answering, the chat never switches on what the assist
   assert.deepEqual(sent, []);
   assert.ok(!said.change);
 });
+
+test('"no phone has reached this computer" leads to "It does not connect", where Home says what to allow', () => {
+  const written = fs.readFileSync(new URL('../chat/actions.mjs', import.meta.url), 'utf8');
+  assert.match(written, /firewall: say\('No phone has reached this computer yet\.'[^\n]*place: 'home\.connect-help'/);
+});

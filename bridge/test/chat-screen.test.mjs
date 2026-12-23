@@ -265,3 +265,13 @@ test('the company a sentence names is marked as a choice until the person has pi
 test('only text is put on the page, and nothing is loaded from anywhere or kept in the browser', () => {
   for (const file of FILES) assert.doesNotMatch(fs.readFileSync(at(`panel/${file}`), 'utf8'), /innerHTML|insertAdjacentHTML|outerHTML|document\.write|localStorage|sessionStorage|https?:\/\/|@import|url\(/, file);
 });
+
+test('the answer about a phone that does not connect opens that fold, also when the day\'s Home hides the code', async (t) => {
+  const s = await screen(t, { places: ['home.connect-help'] }), button = s.page.createElement('button');
+  button.setAttribute('id', 'works-code'); button.setAttribute('aria-expanded', 'false'); button.id = 'works-code';
+  const block = s.page.createElement('div'), fold = s.marks['home.connect-help'], details = s.page.createElement('details');
+  block.hidden = true; details.append(fold); block.append(details); s.main.append(button, block);
+  button.click = () => { block.hidden = false; };
+  assert.equal(await show('home.connect-help', undefined, () => {}), fold);
+  assert.deepEqual([block.hidden, details.open], [false, true]);
+});
