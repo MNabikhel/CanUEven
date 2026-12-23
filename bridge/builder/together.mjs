@@ -56,12 +56,12 @@ export const together = makeTogether();
 
 // ---- what is said about the app, beyond the changes the builder already knows ----
 /** "that's it": the app is kept as it is, and is not the subject any more. */
-export const ENDS = /^(?:ok(?:ay)?[,. ]+)?(?:that['’]?s it|that['’]?s all|done|i['’]?m done|好了|就这样|就這樣|完成了)[.!。！]?$/i;
-export const DISLIKES = /^(?:(?:no,? )?(?:i )?(?:do not|don['’]?t) like (?:it|that)|not like that|that['’]?s (?:not right|wrong|worse)|我不喜欢|我不喜歡|不是这样|不是這樣|不要这样|不要這樣)[.!。！]?$/i;
+export const ENDS = /^(?:ok(?:ay)?[,. ]+)?(?:that(?:['’]?s| is) (?:it|all)|done|i['’]?m done|好了|就这样|就這樣|完成了)[.!。！]?$/i;
+export const DISLIKES = /^(?:(?:no|ugh),? )?(?:(?:i )?(?:do not|don['’]?t) like (?:it|that)|not like that|that['’]?s (?:not right|wrong|worse)|put it back|我不喜欢|我不喜歡|不是这样的?|不是這樣的?|不要这样|不要這樣)[.!。！]?$/i;
 export const HOW_LONG = /^(?:how long(?: (?:will|does|is) (?:it|this)(?: going to)?(?: take)?| left| now)?|is it (?:ready|done)(?: yet)?|还要多久|還要多久|要多久|好了吗|好了嗎)[?.!。！？]?$/i;
 // what only the app on the display can be meant by; lists, timers and the calendar keep their own words
 const ELSEWHERE = /\b(?:lists?|timers?|alarms?|calendar|meetings?|reminders?|remind|shopping|notes?|messages?|e-?mails?)\b|清单|清單|计时|計時|闹钟|鬧鐘|日历|日曆|会议|會議|提醒|笔记|筆記|邮件|郵件/i;
-const SHAPES = /\b(?:make|move|put|show)\b.{0,30}\b(?:names?|title|numbers?|buttons?)\b|^no,? the other one[.!]?$|\bwhat (?:else )?(?:could|can|should) (?:we|it) (?:add|do|show)\b|\bwhy is it (?:blank|empty)\b|^(?:把)?(?:标题|標題|数字|數字)(?:放|大|小|改)|还能加什么|還能加什麼/i;
+const SHAPES = /\b(?:make|move|put|show)\b.{0,30}\b(?:names?|title|numbers?|buttons?)\b|^no,? the other one[.!]?$|\bwhat (?:else )?(?:could|can|should) (?:we|it) (?:add|do|show)\b|\bwhy is it (?:blank|empty|showing)\b|^(?:把)?(?:标题|標題|数字|數字)(?:放|大|小|改)|还能加什么|還能加什麼/i;
 /** Surely about the screen: the builder is asked before the other features. */
 export const shapes = (text) => SHAPES.test(text) && !ELSEWHERE.test(text);
 const ORDER = /^(?:(?:and|also|now|then|please|ok|okay)[, ]+)*(?:(?:can|could|would) you (?:please )?)?(?:make|turn|put|show|add|remove|move|change|hide|use|keep|count)\b/i;
@@ -72,12 +72,17 @@ const ZH_PART = /应用|應用|屏幕上|螢幕上|标题|標題|数字|數字|(
 const ZH_ORDER = /^(?:再)?(?:加上|加一个|加一個|去掉)/;
 /** Only perhaps about it: one card asks. A question, a wish to know how, and everyday talk are not. */
 export function mightShape(text) {
-  const t = String(text).trim();
+  const t = String(text).trim().replace(/\b(?:um+|uh+|er+)\b[, ]*/gi, '');
   if (shapes(t)) return true;
   if (ASKS.test(t) || /\bhow to\b/i.test(t)) return false;
-  if (/\p{Script=Han}/u.test(t)) return !ZH_ASKS.test(t) && (ZH_ORDER.test(t) || (ZH_PART.test(t) && ZH_DO.test(t)));
+  if (/\p{Script=Han}/u.test(t)) return (!ZH_ASKS.test(t) && (ZH_ORDER.test(t) || (ZH_PART.test(t) && ZH_DO.test(t)))) || (!ZH_WHAT.test(t) && ZH_WANTS.test(t));
+  if (MORE.test(t)) return true;
   return (ORDER.test(t) && OF_IT.test(t)) || /^(?:add|show|hide|remove) \S/i.test(t) || WOULD.test(t);
 }
+// the ways people shape what is on the display without naming it
+const MORE = /^(?:(?:and|also|add)[, ]+)*(?:can|could|would) (?:you|we|the \w+) (?:please )?(?:make|show|add|put|count|call|go|drop)\b.*\b(?:it|that|one|goal|bigger|smaller|days|streak|score|line|wave|player|total|count|two)\b|^(?:call|name|rename) it\b|^count\b.*\bat a time\b|^(?:one|two|three|five|ten|twelve|twenty|\d+) \w+ (?:is|would be) better\b|\b(?:a )?bit (?:less|more) \w+|\bgoal\b.{0,12}\bgoal\b|\b(?:numbers?|title|name|text),? (?:bigger|smaller)\b|^(?:add )+a\b|\bthe other way (?:round|around)\b/i;
+const ZH_WANTS = /^(?:能不能|能)?(?:再)?(?:加|放|显示|顯示|去掉|改|换|換)(?:一|个|個|上|连|連|最)|(?:分数|分數|天|行|玩家|图案|圖案|目标|目標).{0,6}(?:加|放|改|大|小|减|減|显示|顯示)|(?:加|放|改|减|減|显示|顯示).{0,6}(?:分数|分數|玩家|图案|圖案|目标|目標|天)|^[一二两兩三四五六七八九十]+\S{0,3}(?:比较好|比較好|更好)|^一次加/;
+const ZH_WHAT = /什么|什麼|怎么|怎麼|多少|哪|几点|幾點|天气|天氣|明天|衣服/;
 // what an app is made of: a change that names one of these clearly speaks of the app
 const PARTS = /\b(?:app|screen|display|numbers?|digits?|title|name|buttons?|colou?rs?|font|text|letters?|goal|score|count(?:er)?|total|picture|icon|lines?|tap|swipe|days?|streak)\b|^(?:please )?make (?:it|that) (?:bigger|smaller)\b|应用|應用|屏幕|螢幕|数字|數字|标题|標題|名字|按钮|按鈕|颜色|顏色|字|目标|目標|分数|分數|次数|次數|总数|總數|图|圖|天数|天數/i;
 /** Does the tap that was made cover this sentence? Only when it clearly speaks of the app; else one card asks again. */
