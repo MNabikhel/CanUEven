@@ -65,6 +65,7 @@ import { FEATURES, featureFor, featureRoute, forgetFeatures } from './features/i
 import { material, warm } from './features/memory.mjs';
 import { memoryRequest } from './memory/sentences.mjs';
 import { rememberTurn, misheardTurn, fromFeature, answerIsOwn, remembering, mayTellModel, unkeepLast } from './memory/note.mjs';
+import { see } from './memory/shown.mjs';
 import { noteOrder } from './features/takeback.mjs';
 import { wordsToHear as readWords, putRight } from './features/speech.mjs';
 import { MODEL, hearsAll, modelHere, fetchModel, removeDamaged, openModel } from './speech.mjs';
@@ -626,7 +627,7 @@ async function chatAsk(text, { signal = null, onWords, language, came = chatMark
     if (e.code === 'unreachable' && !cfg.provider.cloud && lmStudioStarting(cfg.llmUrl)) e = Object.assign(new Error(LM_STARTING_ASKED), { code: e.code });
     else if (e.none && language !== 'en') e = Object.assign(new Error(e.none[language] ?? e.none.zh), { code: e.code });
     throw Object.assign(e, { said: true, question: true });
-  });
+  }).finally(() => see(null));          // nothing of this window is on the glasses: "forget that" there is not about it
   return { text: got.reply, usedWorkIq: got.usedWorkIq };
 }
 const chatWhere = () => (cfg.provider.cloud ? (serviceOf(env) === 'anthropic' ? 'claude' : 'chatgpt') : whereIs(cfg.llmUrl) === 'here' ? 'here' : 'far');
@@ -1900,6 +1901,7 @@ async function api(req, res, route, query) {
     if (gone.signal.aborted) return res.end();                           // stopped before the words were known: nothing is started
     // what was said goes into the memory, when the person has switched it on (memory/note.mjs). Never anything
     // of a question asked, or answered, while Work IQ was on.
+    see(null);                                  // what an earlier, unfinished answer showed is not this sentence's
     const askedUnder = cfg, via = route === 'ask-text' ? (onThisPc(req) ? 'computer' : 'typed') : 'spoken';
     const noteSaid = (what) => {
       const line = rememberTurn(paths.kept, askedUnder.workIq || cfg.workIq ? { workIq: true } : cfg, turn, wasOn && what && { ...what, via, ...(pictureHeld() ? { answer: '' } : {}) }, { log, askedAt, forgot: () => inTurn(() => { history = []; lastAsked = null; helper.unsaid(); }) });      // what a picture says is not written down

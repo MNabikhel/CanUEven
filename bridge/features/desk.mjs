@@ -68,8 +68,10 @@ function dropCopied(id) { clearTimeout(copied.get(id)?.timer); copied.delete(id)
 
 // Remembered lines were deleted ("forget that", My things): no copy of their words stays here. gone: the lines, or null for all.
 onRemoved((gone) => {
-  const holds = (line, item) => [item.text, item.draft?.words].filter(Boolean).some((words) => [line.said, line.answer].filter(Boolean).some((t) => t.toLowerCase().includes(words.toLowerCase())));
-  const goes = (item) => !gone || gone.some((line) => holds(line, item));
+  // An answer can quote any line, in other words or cut short: every answer goes. Other texts go when the words overlap, either way round.
+  const low = (t) => String(t ?? '').toLowerCase(), overlaps = (a, b) => Boolean(a && b) && (a.includes(b) || (b.length >= 8 && b.includes(a) && a.length >= 8));
+  const holds = (line, item) => [item.text, item.draft?.words].some((words) => [line.said, line.answer].some((t) => overlaps(low(t), low(words)) || overlaps(low(words), low(t))));
+  const goes = (item) => !gone || item.kind === 'answer' || gone.some((line) => holds(line, item));
   era++; seen = null; drafts.clear(); sweep();
   texts = texts.filter((item) => !goes(item));
   for (const [id, c] of [...copied]) if (goes(c.item)) dropCopied(id);
