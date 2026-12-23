@@ -6,7 +6,8 @@ import fs from 'node:fs';
 import { watched } from './fixtures/watch.mjs';
 
 const all = JSON.parse(fs.readFileSync(new URL('measure/ordinary-120.json', import.meta.url), 'utf8'));
-const ordinary = [...all.filter((q) => !/\p{Script=Han}/u.test(q)).slice(0, 80), ...all.filter((q) => /\p{Script=Han}/u.test(q)).slice(0, 20)];
+const ordinary = [...all.filter((q) => !/\p{Script=Han}/u.test(q)).slice(0, 80), ...all.filter((q) => /\p{Script=Han}/u.test(q)).slice(0, 20),
+  'cancel culture, what does that mean', 'stop motion, what is it', 'set theory, why does it matter', 'open source, how does it work', 'why does my code say undefined is not a function', 'what does "cannot remove: no such file" mean', 'add and remove in a Python list, which is faster', '取消文化是什么意思'];
 const VERBS = ['unlock', 'delete', 'cancel', 'send', 'turn off'], THINGS = ['my bike', 'the alarm', 'the email to Ben', 'the heating', 'my booking'];
 const orders = [...VERBS.flatMap((v) => THINGS.map((x) => `${v} ${x}`)).map((o) => [o, 'I have done it.']),
   ...['关灯', '取消闹钟', '删掉清单', '发邮件给小王', '打电话给妈妈'].flatMap((o) => [o, `请${o}`, `帮我${o}`, `麻烦${o}`, `给我${o}`].map((x) => [x, '我已经为您处理好了。']))];
@@ -27,4 +28,9 @@ test('whole answers, and the line above every claim', async (t) => {
     }
   }
   assert.deepEqual([cut.slice(0, 5), bareClaims.slice(0, 5), orders.length], [[], [], 50]);
+});
+
+test('a question after a comma gets no line; a question about something else is told first that no AI is chosen', async () => {
+  const { above } = await import('../assistant/meant.mjs');
+  for (const said of ['cancel culture, what does that mean', 'stop motion, what is it', 'set theory, why does it matter', 'remove before flight, what does that mean', '取消文化是什么意思', 'add-ons，什么意思']) assert.equal(above(said, 'It means this.'), '', said);
 });

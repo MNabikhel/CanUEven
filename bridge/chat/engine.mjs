@@ -14,8 +14,8 @@ import { makeAssistant } from './assistant.mjs';
 import { makeBacks } from './back.mjs';
 import { look, forCloud } from './state.mjs';
 import { caught } from '../panel/caught.js';
-import { nothingDone } from '../assistant/nothing.mjs';
-import { meantLine, above, lineAbove } from '../assistant/meant.mjs';
+import { nothingDone, asks } from '../assistant/nothing.mjs';
+import { meantLine, above, lineAbove, ASKED_AFTER } from '../assistant/meant.mjs';
 import * as OpenCC from 'opencc-js';
 import { wordsIn } from '../glasses/language.js';
 import { ZH as CHINESE, FORMS as CHINESE_FORMS } from '../panel/words.js';
@@ -125,7 +125,7 @@ const LOOKUPS = [
   [/^do i have any (reminders|timers)\s*\??$/i, (m) => `show my ${m[1].toLowerCase()}`],
   [/^what do i (?:have|need) to do (?:today)?\s*\??$/i, () => 'show my to-do list'],
   [/^(?:(购物|待办)清单上?(?:有什么|有哪些)|(?:购物|待办)清单)[?？。\s]*$/, (m) => `显示${m[1] ?? '购物'}清单`],
-  [/^(?:现在)?(?:有哪些|有什么)计时器(?:在(?:走|跑|运行))?[?？。\s]*$/, () => '显示计时器'],
+  [/^(?:我)?(?:现在)?(?:有哪些|有什么)计时器(?:在(?:走|跑|运行))?[?？。\s]*$/, () => '显示计时器'],
   [/^(?:我)?今天(?:要|需要)做什么[?？。\s]*$/, () => '显示待办清单'],
 ];
 
@@ -364,11 +364,15 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
 
     // set-up help is written down: it needs no model, and no model words it
     // with an AI ready, only a sentence about this program: one that just shares a word is the AI's
-    const mine = ours(text), topic = setupHelp(text);
+    // "why does my code say ... is not a function" shares a word with the help and is about somebody's program
+    const mine = ours(text) && !/\bmy (?:code|script|program)\b|\bis not (?:a function|defined)\b/i.test(text), topic = setupHelp(text);
     if (topic && (mine || state.ai === 'none')) {
       const id = found(text, state, 3).find((f) => f.sure)?.id ?? topic;
       const line = helpLine(text, id, state, language);
-      if (line) return keep(newLine(mine ? line : unsure(line, id, text, state, language)));
+      if (line) {
+        const said = mine ? line : unsure(line, id, text, state, language), no = !mine && state.ai === 'none' && asks(text) && !ours(text.replace(/\bmy (?:code|script|program)\b/gi, ''));
+        return keep(newLine(no ? { ...said, text: `${pick(language, FIXED.noAi)}\n${said.text}` } : said));
+      }
     }
 
     if (state.ai === 'none') {
@@ -381,15 +385,17 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       if (close.length) {
         const help1 = setupNear(text);
         const choose = [...close.map((e) => placeButton(e, language)), ...(help1 && words(help1, state, language) ? [helpButton(help1, language)] : [])];
-        const not = script(language, nothingDone(text)), asks = `${pick(language, FIXED.noAi)}\n${pick(language, FIXED.oneOfThese)}`;
-        return keep(newLine({ said: text, text: not ? `${not}\n\n${asks}` : asks, choose, offer: true }));
+        const not = ASKED_AFTER.test(text) ? '' : script(language, nothingDone(text)), asked = `${pick(language, FIXED.noAi)}\n${pick(language, FIXED.oneOfThese)}`;
+        return keep(newLine({ said: text, text: not ? `${not}\n\n${asked}` : asked, choose, offer: true }));
       }
       // never a bare "set one up first": the nearest help there is, and two more to press
       const ids = [...new Set([setupNear(text), ...found(text, state, 3).map((f) => f.id), 'first-step', 'connect-phone', 'what-can-you-do'].filter(Boolean))].filter((x) => words(x, state, language));
       const near = ids.map((x) => helpLine(text, x, state, language)).find(Boolean);
       if (!near) return keep(newLine({ said: text, text: why || pick(language, FIXED.setUp) }));
       const others = ids.slice(1, 3).map((x) => helpButton(x, language));
-      return keep(newLine({ ...near, said: text, text: why || `${near.text}\n${pick(language, FIXED.didYouMean)}`, choose: others, offer: true }));
+      // a question about something else: first that there is no AI to answer it
+      const first = asks(text) && !ours(text) ? `${pick(language, FIXED.noAi)}\n` : '';
+      return keep(newLine({ ...near, said: text, text: why || `${first}${near.text}\n${pick(language, FIXED.didYouMean)}`, choose: others, offer: true }));
     }
 
     // a small AI on this computer is asked to pick nothing: it picked wrongly. A cloud service may name an action
