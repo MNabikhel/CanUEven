@@ -6,6 +6,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { FEATURES, featureFor } from '../features/index.mjs';
 import { noteThing } from '../features/thread.mjs';
+import takeback, { noteOrder } from '../features/takeback.mjs';
+import listTool from '../glasses/list.js';
 
 const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'list-faults-'));
 after(() => fs.rmSync(folder, { recursive: true, force: true }));
@@ -41,4 +43,33 @@ test('"oh and we need lemons too" after an order for a list adds lemons, and 还
   }
   // nothing that everybody buys, or nothing to buy at all: left as it was said
   for (const [words, item] of [['还要买车', '买车'], ['and the oat milk too', 'oat milk']]) assert.deepEqual((await say(words, { behind: true }))?.tool?.items, [item], words);
+});
+
+// The list itself, as the glasses hold it, and what the computer remembers of each order (server.mjs)
+async function glassesWith(...orders) {
+  const list = listTool.create({ open: () => true, tell: () => false });
+  list.take({ kind: 'list', do: 'start', title: 'List', items: ['milk', 'eggs'], lang: 'en' });
+  takeback.forget();
+  const context = () => ({ ...list.about(), last: list.didLast() });
+  for (const words of orders) {
+    const about = context(), got = await say(words, { lines: about.items.map((i) => i.text), more: { about } });
+    noteOrder({ feature: 'talk', tools: [got.tool] }, { about, has: ['list'] });
+    list.take({ ...got.tool, lang: 'en' });
+    await new Promise((done) => setTimeout(done, 5));
+  }
+  const about = context(), back = await say('undo', { more: { about, lastDeed: { at: Date.now(), kinds: ['list'] } } });
+  return { list, back };
+}
+
+test('"undo" after "take the eggs off" said twice offers the eggs back, by a tap', async () => {
+  const { list, back } = await glassesWith('take the eggs off', 'take the eggs off');
+  assert.match(back.reply, /^Bring back what was taken off the list\?/);
+  assert.deepEqual(back.tool, { kind: 'list', do: 'undo', ask: true });
+  list.take({ ...back.tool, lang: 'en' }); list.tap();
+  assert.deepEqual(list.about().items.map((i) => i.text), ['milk', 'eggs']);
+});
+
+test('"undo" after an order that changed nothing, with nothing taken off before it, takes nothing back', async () => {
+  const { back } = await glassesWith('take the jam off');
+  assert.deepEqual(back, { reply: 'That cannot be taken back.' });
 });
