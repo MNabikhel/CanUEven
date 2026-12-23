@@ -103,3 +103,54 @@ stay on the computer when it is older than the switch-off.
 
 Never-used controls (run on 3bd017c9 only), "Use a stronger model", a lost build, a restart, real
 glasses or services.
+
+---
+
+# Newer head, d96c2a03
+
+## Leak C: words typed with Work IQ on reach the cloud **answer** service (not the builder)
+
+One Save in Settings can switch Work IQ off and choose a cloud service for questions. Same stand-ins;
+Claude chosen as the answer service, with a made-up key.
+
+**C1, computer "Try it" (two windows):**
+1. Second window: switch Work IQ on.
+2. First window: type "what did the MARMOTJUNE merger review say". Do not send.
+3. Second window, Settings: choose Claude, tick the box, Save.
+4. First window: press Enter before its next look (up to 6 s).
+
+**C2, phone page, not yet having seen that Work IQ was ever on:** the same, typing in the phone's box,
+then pressing Ask.
+
+Result both times: the stand-in cloud got the sentence (two `POST /v1/messages`).
+
+Cause: `ask-text` carries no `since`, and the day's hold after Work IQ covers only the builder
+(`holdsBack` / `looksWith` in `bridge/server.mjs`). C2 is the same gap in `sendTyped` as leak A.
+The sentence about the cloud builder is not broken by this. The wider one ("never to a cloud AI
+service") is.
+
+## Leak D: private wordings still go to a cloud answer service
+
+ChatGPT chosen, notes off, typed (`ask-text` and `chat/say`). **No crash**, nothing printed as an
+error. Sent by both: "log that Perrin failed probation", "make a record that Sefton hit a colleague",
+"for my records, Ysolde is being made redundant", "this is confidential but Lorcan has cancer",
+"don't repeat this, Maelis is leaving in May", "just so you have it, Rhoswen lied on her form",
+"I need you to hold on to this: Ansel was suspended", "please keep a record of Hollis being late
+again", "secretly, Greer is looking for another job", "put a note on file that Ingram swore at the
+manager", "别跟任何人说，赵敏怀孕了", "帮我在笔记里写上张伟迟到了", "forget the Delphine one",
+"what notes do you have on Kerensa".
+
+Kept back by both: "keep this to yourself ...", "off the record ...", "delete the Priyanka note",
+"note that ...". With notes on, said on the glasses: "off the record", "keep this to yourself",
+"别告诉别人" and "note that" asked "Keep this?" and nothing was sent.
+
+## Held on d96c2a03
+
+- Leak 1 ("Try again"), same and second window: `stays:true`, nothing to the cloud.
+- Leak A and leak B, steps unchanged: the tap on the offer sent nothing to the cloud builder.
+- The chat line with a stale window, wish for an app: nothing to the cloud.
+
+## Not tried
+
+The new "read these words first" question on the computer (press Send, a changed word, an old
+ticket), a restart, more than a day later, real services or glasses.
