@@ -114,8 +114,8 @@ export function runningText({ opened, screen, ways = [], localOnly, workIq, comi
 export function firstStartNote({ platform, localOnly, firstTime, lang }) {
   if (platform !== 'win32' || localOnly || !firstTime) return '';
   return ['', ...['Windows may now ask whether Node.js may be reached over the network. That is CanUEven, for your phone.',
-    'Allow it for Private networks. On a company computer where you may not, press Cancel:',
-    'everything on this computer still works.'].map((line) => say(line, lang)), ''].join('\n');
+    'On a computer from work: stop here and ask IT first. On your own, allow it for Private',
+    'networks. If you press Cancel, everything on this computer still works.'].map((line) => say(line, lang)), ''].join('\n');
 }
 
 /** What follows once the model and speech-to-text were asked. With the screen open: only what is not
