@@ -375,12 +375,12 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
 
     const mine = ours(text), topic = setupHelp(text);
     // an account with no credit: only a question shows that it has some again, so a question is still sent
-    const retry = state.noCredit && !mine && !OFF_A_LIST_RE.test(text.trim());
+    const retry = state.noCredit && !mine && !OFF_A_LIST_RE.test(text.trim()) && !topic && !found(text, state, 3).some((f) => f.sure);
     if (topic && (mine || (state.ai === 'none' && !retry))) {
       const id = found(text, state, 3).find((f) => f.sure)?.id ?? topic;
       const line = helpLine(text, id, state, language);
       if (line) {
-        const said = mine ? line : unsure(line, id, text, state, language), no = !mine && state.ai === 'none' && asks(text);
+        const said = mine ? line : unsure(line, id, text, state, language), no = !mine && state.ai === 'none' && !state.noCredit && asks(text);
         return keep(newLine(no ? { ...said, text: `${pick(language, FIXED.noAi)}\n${said.text}`, choose: chooseAi(said.choose, language), offer: true } : said));
       }
     }
