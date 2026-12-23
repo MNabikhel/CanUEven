@@ -259,7 +259,12 @@ const proposed = (ctx, words) => Promise.resolve().then(() => (words && mayConfi
 /** The question is shown at once: with something to confirm, late: true makes the page ask once more, with captions-places. */
 const placesLater = async (ctx, words) => ((await soon(proposed(ctx, words))).length ? { places: [], late: true } : { places: [] });
 /** The proposals that were confirmed: { places }. Whatever goes wrong, the question stands alone. */
-const placesFor = async (ctx, words) => ({ places: await confirmed(ctx.write, words, await proposed(ctx, words)).catch(() => []) });
+const placesFor = async (ctx, words) => {
+  const places = await confirmed(ctx.write, words, await proposed(ctx, words)).catch(() => []);
+  // the model took its time: a paper that was deleted or switched off meanwhile is not shown after all
+  const still = places.length ? await proposed(ctx, words) : [];
+  return { places: places.filter((p) => still.some((s) => s.name === p.name && s.key === p.key)) };
+};
 /** The proposals, or a made-up one when opening the papers takes longer: whether there are any is then found out later. */
 async function soon(found) {
   let timer;

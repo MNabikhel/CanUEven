@@ -16,18 +16,20 @@ const RULES = 'You check whether a sentence answers a question that somebody was
   + 'Sentence: 周一至周五九点开门。 Question: 周末几点开门？ NO';
 const yes = (reply) => /^[\s\p{P}\p{S}]*(?:yes|是|是的)[\s\p{P}\p{S}]*$/iu.test(String(reply));     // "不是" is no yes
 
-/** The first of places ({ name, key, ... }) that the model confirms for the question: [it] or []. write: ctx.write of a
+/** Those of places ({ name, key, ... }) that the model confirms for the question: at most two, the second out of another
+ *  paper (an older lease can say something else, and the wearer has to see both). write: ctx.write of a
  *  feature. It is only ever called for a model on this computer: the caller sees to that. */
 export async function confirmed(write, question, places, ms = CONFIRM_MS) {
   const stop = new AbortController(), timer = setTimeout(() => stop.abort(), ms), late = stop.signal, out = [];
   const over = new Promise((done) => { late.addEventListener('abort', () => done(''), { once: true }); });
   try {
     for (const place of places) {
-      if (late.aborted) break;
+      if (late.aborted || out.length === 2) break;
+      if (out.length && place.name === out[0].name) continue;
       // the sentence first, the question after it and no name of the paper: put otherwise, a small model says NO to everything
       const want = `Sentence: ${place.key}\nQuestion: ${question}\nDoes the sentence answer the question? Answer YES or NO.`;
       const said = Promise.resolve().then(() => write({ system: RULES, want, most: 400, asIs: true, unless: late })).catch(() => '');
-      if (yes(await Promise.race([said, over]))) { out.push(place); break; }
+      if (yes(await Promise.race([said, over]))) out.push(place);
     }
   } finally { clearTimeout(timer); }
   return out;

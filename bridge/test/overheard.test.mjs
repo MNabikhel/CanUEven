@@ -237,3 +237,9 @@ test('a question is one without its question mark, and with other talk in the sa
   for (const s of ['What we need is more time.', 'I asked when the lease ends.', 'When we left, it was raining.', 'Which is fine by me.', 'I know how it works.', '有几个人没来。', '没什么问题。', '什么都行。']) assert.equal(lastAsked(s), '', s);
   assert.equal(coreOf("I'm booking for the fair, what's the limit for a hotel room, the cheap one is full."), "what's the limit for a hotel room");
 });
+
+test('two papers that say two things: both are judged and shown, one sentence of each, and not after its paper is gone', async () => {
+  const places = [{ name: 'Old.pdf', key: 'Three months.' }, { name: 'Old.pdf', key: 'Again.' }, { name: 'New.pdf', key: 'Six months.' }, { name: 'Third.pdf', key: 'Nine.' }], asked = [];
+  const got = await confirmed(async ({ want }) => { asked.push(want.split('\n')[0]); return 'YES'; }, 'How much notice?', places);
+  assert.deepEqual(got.map((p) => p.name), ['Old.pdf', 'New.pdf']); assert.equal(asked.length, 2);
+});

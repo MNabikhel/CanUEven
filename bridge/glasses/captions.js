@@ -292,8 +292,9 @@ export default {
         // more of the same one is worth a change when it was cut in the middle of a sentence, or when only the whole of it is found in a paper
         const cutOff = !/[.!?。！？]$/.test(r.words.slice(0, Math.max(0, r.words.length - was.words.length)).trim());
         // the whole of it is found in no paper, though its end was: what stands there answers half a question, and goes
-        const half = fuller && was.places.length && !places.length;
-        if (!later && !half && !(fuller && panel.stop <= 0 && (places.length ? cutOff || !was.places.length : cutOff && !was.places.length))) return;
+        const some = places.length || r.late;      // late: there are sentences the computer is still looking at
+        const half = fuller && was.places.length && !some;
+        if (!later && !half && !(fuller && panel.stop <= 0 && (some ? cutOff || !was.places.length : cutOff && !was.places.length))) return;
       }
       panel.q = question(r.words, r.after ?? '', places, { late: Boolean(r.late), waiting: Boolean(r.late) });
       if (!panel.reading && !(panel.stop < 0 && s.up)) Object.assign(panel, { stop: 0, at: now() });
@@ -304,7 +305,9 @@ export default {
       const mine = round, q = panel.q;
       const r = await post('captions-places', { words: q.words }, panel.off.signal, WORDS_WAIT).catch(() => null);
       if (mine !== round || s.panel !== panel || panel.q !== q) return;    // closed meanwhile, or another question took its place
-      panel.q = question(q.words, q.after, placesIn(r), { late: true });
+      const places = placesIn(r);
+      // no sentence after all: a question too long for the two lines over a sentence gets the whole display back
+      panel.q = question(q.words, q.after, places, { late: places.length > 0 || !askedLines(q.words)[0].startsWith('...') });
       redraw();
     }
 
