@@ -92,6 +92,16 @@ lane-assistant's 4904d01a, Qwen3 4B, without the form, 23 December about 05:00.
 
 The new set is not in the repository; it is in this session's scratch folder and goes when the session does.
 
+## Where the failures are (the 200, counts only)
+
+Of 132 not right, CanUEven had the feature for 90 and should have done it: follow-up without a noun 28, not
+recognised as an order 22, a question answered wrongly or the answer withheld 14, other 13, a correction inside the
+sentence 7, a time or number misread 4, one of several orders lost 2. The other 42 asked for something it lacks or
+that was not set up (calendar and to-do among them): 17 were told so honestly, 25 were not.
+
+The 34% may be slightly low: that version also swallowed some good answers, repaired since. **Nobody who changes the
+code may see the 200 sentences**, so that they can be run once more on the final version.
+
 ## Not tried
 
 - Real glasses, LM Studio itself, a Mac or Windows PC.
