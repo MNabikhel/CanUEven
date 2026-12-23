@@ -8,6 +8,7 @@
 //   sure/times.mjs    the time, dates, counting days                     sure/cities.mjs  places and their clocks
 import { createHash } from 'node:crypto';
 import { isChinese } from '../lib.mjs';
+import { lengthOfTime } from './said.mjs';
 import { enSum, zhSum, goOn, zhGoOn, first, isMoney } from './sure/sums.mjs';
 import { enUnits, zhUnits } from './sure/units.mjs';
 import { enTimes, zhTimes, zoneName } from './sure/times.mjs';
@@ -105,6 +106,8 @@ export function changed(text, before) {
   if (!en && !zh) return '';
   const part = (en ? en[2] : zh[1]).trim(), PERCENT = /\d+(?:\.\d+)?\s?(?:%|percent)|百分之[\d一二三四五六七八九十]+/giu;
   if (new RegExp(`^(?:${PERCENT.source})$`, 'iu').test(part)) return was.match(PERCENT)?.length === 1 ? was.replace(PERCENT, part) : '';
+  // "and in 2 hours?" asks about another time, not another place
+  if (lengthOfTime(part) || /\d|\b(?:later|ago|tomorrow|yesterday|tonight)\b|后|後|前|明天|昨天|今晚/iu.test(part)) return '';
   if (en && /^(?:(?:hey|ok|okay|so|and|please)[, ]+)*(?:what time is it|what(?:'s| is) the time)(?: right now| now)? in [^,]+$/i.test(was)) return `What time is it in ${part}?`;
   // "5 miles in km", "and in feet?"
   const last = en && /^in$/i.test(en[1] ?? '') && was.match(/^(.+ (?:in|to|into) )[a-z .'-]+$/i);

@@ -222,6 +222,7 @@ import { cut, parted, timeText, twelve } from './glasses/text.js';
 import { privacyOnPhone } from './glasses/privacy.js';
 import { pageLanguage, wordsIn } from './glasses/language.js';
 import { ZH, FORMS, paintOn } from './glasses/phone.js';
+import { letters, bigScreen, loadLetters, setLetters } from './glasses/big.js';
 
 const $ = (id) => document.getElementById(id);
 // The status line shows plain words; the console keeps its short notes, which the simulator test reads.
@@ -522,7 +523,7 @@ function put(content, screen, { stays = false, ...options } = {}) {
 async function putOnce(content, screen, options) {
   draws++;
   neverTaken = null;
-  const drawn = options?.drawn, picture = tools.open && !options?.picture?.home && canPaint && options?.picture;   // the picture of an app
+  const drawn = options?.drawn?.big ? null : options?.drawn, picture = tools.open && !options?.picture?.home && canPaint && options?.picture;   // the picture of an app
   mirror($('lens'), content);
   const painted = drawn ? (mirrorDrawn($('lens-drawn'), drawn), true) : Boolean(picture) && paintOn($('lens-drawn'), picture);
   $('lens-drawn').hidden = !painted;
@@ -565,7 +566,8 @@ function showCard(options) {
   const screen = cardScreen(card, { back: !tools.open && tools.waiting, wait: waited() }), word = voiceWords(card.lang).thinking;
   // before the first word there is the question to read, or the model's own thinking
   const voice = card.writing && !cardPages(card).length && paints() ? { shapes: thinkShapes(word, beat()), main: card.thinking ? fewLines(card.thinking, { end: true }) : fewLines(card.q), bottom: screen.bottom } : null;
-  return put(text, screen, { limit: DRAW_MS, stays: !card.writing, voice, ...options });
+  const drawn = letters.big && !card.writing && cardPages(card).length && paints() ? bigScreen(screen) : null;      // bigger letters
+  return put(text, screen, { limit: DRAW_MS, stays: !card.writing, voice, drawn, ...options });
 }
 
 // An answer that changes while the model works. Only its newest state is drawn, never two
@@ -790,7 +792,7 @@ async function ask(route, init, { question = '', again = '', whole = null } = {}
   if (again) { card = beginAgain(again); cardChanged(); } else if (question) { begin(question); cardChanged(); }
   let r, problem = null, how = again;
   // the computer is told that tools can open here, and what is on the display (a step, for example)
-  init.headers = { ...init.headers, 'X-Tools': btoa(String.fromCharCode(...utf8.encode(JSON.stringify({ about: tools.about, has: tools.has, hour12: twelve() })))) };
+  init.headers = { ...init.headers, 'X-Tools': btoa(String.fromCharCode(...utf8.encode(JSON.stringify({ about: tools.about, has: tools.has, timers: tools.timers, hour12: twelve() })))) };
   try {
     const onEvent = (ev) => {
       if (ev.heard) {
@@ -871,7 +873,7 @@ async function turn(route, init, { question = '', again = '', spoken = false, wh
       // one line for someone new, under a short answer that can be gone on from (not a message of CanUEven's, which can ask
       // for something); for the eyes only: a screen reader hears the answer
       if (spoken && r.card && !r.again) {
-        const pages = cardPages(card), fits = Boolean(card.turn) && !card.mark && pages.length === 1 && linesOf(pages[0]).length <= TIP_LINES;
+        const pages = cardPages(card), fits = !letters.big && Boolean(card.turn) && !card.mark && pages.length === 1 && linesOf(pages[0]).length <= TIP_LINES;
         card.tip = first.answered(pages[0], { lang: card.lang, byHold, picture: pictured, fits });
       }
       await showCard({ same: false });
@@ -1200,6 +1202,7 @@ function aboutApp({ app } = {}) {
 }
 /** An answer that is a tool opens it. False for an ordinary answer. */
 function openTool(r) {
+  if (r.tool?.kind === 'letters') return letterSize(r);                      // bigger letters (glasses/big.js)
   if (r.tool && glasses) first.opened(r.tool);
   if (r.tool) aboutApp(r.tool);
   for (const { tool } of r.also ?? []) tools.behind(tool);                 // an order that came with a question: it runs on behind the answer
@@ -1207,6 +1210,14 @@ function openTool(r) {
   if (done && r.under) tools.under(r.under);
   toolButtons();
   return done;
+}
+
+/** Bigger or normal letters. Asked over an answer that changes with it: the answer again. Else the sentence that says what changed. */
+function letterSize({ tool, reply, lang }) {
+  const changed = setLetters(bridge, tool.big);
+  say(reply);
+  if (changed && askedOver && card) { card.at = 0; showCard(); } else show(`${reply}\n${wordsFor(lang ?? menuLang).talk}`, { rest: true, talks: true });
+  return true;
 }
 
 async function askText(text) {
@@ -1482,6 +1493,7 @@ async function upToDate() {
   await (ready ? showHome() : show(text)); say(ready ? readyText() : why);
 }
 state = await startGlasses();
+if (state === 'glasses') loadLetters(bridge);      // bigger letters, if this phone chose them
 glasses = state === 'glasses';
 report({ glasses: state });
 $('low').setAttribute('data-glasses', state);

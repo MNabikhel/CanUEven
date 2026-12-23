@@ -242,3 +242,9 @@ test('the computer answers at once without asking the model, and by the clock of
   await ask('Why is grass green?');
   assert.ok(!bodies.at(-1).includes('Now it is'), 'the date is not kept in the conversation');
 });
+
+test('"and in 2 hours?" after the time somewhere is not asked of a place called "2 hours"', async () => {
+  const { changed } = await import('../features/sure.mjs');
+  for (const [said, was] of [['and in 2 hours?', 'what time is it in Tokyo'], ['那两个小时后呢', '东京现在几点']]) assert.equal(changed(said, was), '', said);
+  assert.equal(changed('and in Paris?', 'what time is it in Tokyo'), 'What time is it in Paris?');
+});

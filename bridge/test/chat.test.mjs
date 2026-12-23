@@ -354,6 +354,12 @@ describe('the routes of the real bridge', () => {
     assert.match((await said('what is LM Studio')).line.text, /lmstudio\.ai/);
     assert.match((await said('只听英语', 'zh')).line.text, /英语/);
   });
+
+  test('an order and a question in one sentence: the timer starts and the question is answered too', async () => {
+    const { line } = await said('set a timer for five minutes, and why is the sky blue?');
+    assert.equal(line.tool?.kind, 'timer', JSON.stringify(line));
+    assert.match(line.text, /Four\./);
+  });
 });
 
 test('with a cloud service answering, the chat never switches on what the assistant may use', async () => {
