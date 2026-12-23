@@ -7,3 +7,7 @@ edc8f6fc. Checked with stand-ins only; no full run since its last rule; no secon
 Still sends: a refusal worded as a question ("can you keep my Water app to yourself?"), and "what is the water
 app I should get" when an app is called Water. The "Sent to" line shows it. Copying the whole data folder, or
 editing CanUEven's own files, keeps or turns the switch on; docs/security.md says so.
+
+**Read by lane-joined-apps, 07:40: does not hold. It is not in.** When an app's data is damaged or forgotten, the
+earlier answer still goes with a follow-up ("why is that?"). "What is two and two? Keep my Water Log app out of
+it" sends the app: "keep ... out" is not among the no-words.
