@@ -8,6 +8,29 @@
 - `docs/glasses.md`, `docs/apps.md`, `docs/tested.md` are brought up to the joined version.
 - Joined up to lane-joined with lane-calendar, the new look, lane-repair-answers and lane-chat on the page.
 
+## For the owner: yes or no, one line each
+
+Each goes further, or says less, than before. Old and new words are in the tables below.
+
+1. THE OWNER DECIDES BEFORE A RELEASE. "If the service changed anything meanwhile, nothing is sent." becomes "Before it is sent, what is being changed is read once more: if its name, day or state is no longer what CanUEven read before, nothing is sent. Where a service gives no number to find the thing by, as Home Assistant does, or when nothing has shown it in the last 15 minutes, this cannot be checked." (lane-promises; the page changes when lane-promises-2 fc7c8f7 is joined)
+2. A model on this computer reads your notes that fit "what do I have about ...".
+3. A cloud model may get what your apps hold, app names and listening sentences, after a new tick.
+4. An LM Studio on another computer of yours gets app contents without that tick.
+5. "What do I have about ..." sends the words looked for to every connected service that can be searched.
+6. One question may look in several services, notes, papers and apps.
+7. Your own lists, timers and apps change without a tap.
+8. A plain question may look something up when a service you connected holds the answer.
+9. An app you allowed may look in its service whenever it is open.
+10. Some apps note what you say without being opened.
+11. Titles of the last look-up are held in memory for five minutes.
+12. A line on the first screen with no time stays until the app takes it away.
+13. A Claude sign-in already on this computer counts as a key.
+14. Names under My things are told to the speech model.
+15. Other reading tools of Work IQ are offered if you name them by hand.
+16. The shortcut and an update can also be asked for by typing, not only with their buttons.
+17. A phone page that opens with an old key is shown a short "This code is old" page, not "not found".
+18. A calendar or to-do list read out as it is does not always name its service.
+
 ## Changed promises and statements in docs/security.md, for the owner to look at
 "(nothing)" means the sentence is new.
 
