@@ -159,6 +159,20 @@ test('two starts fetch Node.js at once: the slower one leaves the copy of the ot
   assert.deepEqual(c.local(), ['deps-5', 'node']);
 });
 
+test('the other start puts its Node.js there between the look and the move: that one is used, and nothing is said of a full disk', { skip: skip || (windows && 'the Windows file tries again') }, async () => {
+  const race = path.join(tmp, 'race');
+  standIns(race);
+  const mv = (other) => fs.writeFileSync(path.join(race, 'mv'), `#!/bin/sh\n${other}\necho "mv: rename $1 to $2: Directory not empty" >&2\nexit 1\n`, { mode: 0o755 });
+  mv('cp -R "$1" "$2"');
+  const r = await copy().run({}, { stand: race });
+  assert.deepEqual([r.code, r.launched], [0, 1], r.out);
+  assert.doesNotMatch(r.out, /could not be saved|not empty/);
+  mv(':');                                                                // nothing is there after it: that is still said
+  const none = await copy().run({}, { stand: race });
+  assert.match(none.out, /The file could not be saved\./);
+  assert.deepEqual([none.code, none.launched], [1, 0]);
+});
+
 test('two first starts at once: both open the app, and the parts are fetched once', { skip }, async () => {
   const c = copy(), other = `${c.dir}.second`;
   fs.writeFileSync(other, '');
