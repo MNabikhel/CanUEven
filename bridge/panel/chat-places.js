@@ -67,6 +67,7 @@ async function bring(selector, wanted, below) {
  *  wanted(): false once there is a newer thing to show, and this one is left. null: only the screen opened. */
 export async function show(place, values, go, { at, wanted = () => true, below = 0 } = {}) {
   unmark();
+  if (values?.change && values.app && place === 'apps.build') place = 'apps.open';   // a change is asked on the app's own page
   const known = Object.hasOwn(PLACES, place) ? PLACES[place] : null;
   if (!known) return null;
   const app = values?.app, now = at?.();
