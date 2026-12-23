@@ -76,3 +76,9 @@ test('a time of day still to come is not when an entry was made, and a long numb
   assert.match(lines, /^at: 2065-\d\d-\d\d \d\d:\d\d$/m);
   assert.match(lines, /^seen: 20\d\d-\d\d-\d\d \d\d:\d\d$/m);
 });
+
+test('"my" and two words is an everyday phrase, not the name of an app', () => {
+  makeGlassStore(path.join(d, 'apps')).save('', { name: 'Wine Cellar', stays: false }, CODE);
+  assert.equal(appsNamed('Does my Wine Cellar have a red one?', ctxOf(d)).length, 0);
+  assert.equal(appsNamed('Does my Wine Cellar app have a red one?', ctxOf(d)).length, 1);
+});

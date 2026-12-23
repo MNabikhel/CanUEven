@@ -190,9 +190,9 @@ const hashOf = (q, got) => crypto.createHash('sha256').update(JSON.stringify([q.
 const wordsOf = (s) => s.normalize('NFKD').replace(/[\p{M}'’‘ʼ´`]/gu, '').toLowerCase().replace(/(\p{Script=Han})/gu, ' $1 ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
   .split(' ').map((w) => w.replace(/(?<=\p{L}{2}(?:x|ch|sh|ss))es$/u, '').replace(/(?<=\p{L}{2})(?<!s)s$/u, '')).join(' ');
 /** More ways to name an app than the assistant takes for an order: its whole name, however long, beside "app" or
- *  "application" ("my X apps", "the app called X", "X应用"), or a name of two words or more after "my". */
+ *  "application" ("my X apps", "the app called X", "X应用"). */
 function saidAsApp(said, name) {
-  const all = wordsOf(said).split(' '), want = wordsOf(name), flat = want.replaceAll(' ', ''), han = /\p{Script=Han}/u.test(want), two = !han && want.includes(' ');
+  const all = wordsOf(said).split(' '), want = wordsOf(name), flat = want.replaceAll(' ', '');
   if (!flat) return false;
   for (let from = 0; from < all.length; from++) {
     let got = '';
@@ -200,7 +200,7 @@ function saidAsApp(said, name) {
       got += all[to];
       if (got !== flat) continue;
       const before = ` ${all.slice(0, from).join(' ')}`, after = `${all.slice(to + 1).join(' ')} `;
-      if (/^(?:s )?(?:app|application) |^(?:应 用|應 用)/u.test(after) || / (?:app|application)(?: called| named)?$|(?:应 用|應 用)(?: 程 序| 程 式)?$/u.test(before) || (two && / my$/.test(before))) return true;
+      if (/^(?:s )?(?:app|application) |^(?:应 用|應 用)/u.test(after) || / (?:app|application)(?: called| named)?$|(?:应 用|應 用)(?: 程 序| 程 式)?$/u.test(before)) return true;
     }
   }
   return false;
