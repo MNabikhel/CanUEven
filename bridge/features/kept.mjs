@@ -11,7 +11,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { isChinese, plainSaveError, readText } from '../lib.mjs';
+import { isChinese, othersWait, phonePage, plainSaveError, readText } from '../lib.mjs';
 import { replaceFile } from '../update.mjs';
 import { dayOf } from '../glasses/kept.js';
 import { photoRequest, pictureHeld } from './photo.mjs';
@@ -75,7 +75,7 @@ function add(folder, item, replaces = []) {
     kept.items = kept.items.filter((i) => !again.includes(i));             // said again: the new day counts
     if (kept.items.length >= MOST) throw plain(`${MOST} things are kept already. Delete some under My things on the computer first.`, 400);
     kept.items.push(item);
-    undo.set(item.id, { again, until: until() });
+    undo.set(item.id, { again, until: until(), page: phonePage() });
     return item;
   });
 }
@@ -105,12 +105,14 @@ export function withdrawNote(ctx, id) {
   if (fixable?.id === id) fixable = null;
   return 'gone';
 }
-const meant = (id) => { last = id ? { id, until: until() } : null; sweep(); };
+const meant = (id) => { last = id ? { id, until: until(), page: phonePage() } : null; sweep(); };
+/** What "forget that" means on this phone: not what another one was shown. */
+const lastHere = () => (othersWait(last) ? null : fresh(last));
 /** Only to try whether a sentence is for this feature (assistant/own.mjs): afterwards "forget that" means what it meant before. */
 export const tried = async (look) => { const was = [last, passOn]; try { return await look(); } finally { [last, passOn] = was; sweep(); } };
 function offer(o) {
   const id = crypto.randomBytes(8).toString('hex');
-  offers.set(id, { ...o, until: until() });
+  offers.set(id, { ...o, until: until(), page: phonePage() });
   while (offers.size > 20) offers.delete(offers.keys().next().value);
   sweep();
   return id;
@@ -455,7 +457,7 @@ export default {
   ],
   ready: (ctx) => { try { return readKept(ctx.folder).on; } catch { return false; } },
   /** "What do you remember?" is about the things kept while that is on; "forget what I just said" is while one was just kept or shown. */
-  claims(text, ctx) { const what = keptRequest(text)?.do; return what === 'all' ? this.ready(ctx) : what === 'forgetLast' && Boolean(fresh(last)); },
+  claims(text, ctx) { const what = keptRequest(text)?.do; return what === 'all' ? this.ready(ctx) : what === 'forgetLast' && Boolean(lastHere()); },
   /** For "what do you hold?": how much, never what. */
   held(ctx) {
     let n; try { n = readKept(ctx.folder).items.length; } catch (e) { return e.damaged ? { en: 'On disk: what you asked it to keep. The file is damaged: see My things.', zh: '电脑上：你让它记住的内容。文件已损坏，请看“我的内容”。' } : { en: 'On disk: what you asked it to keep. The file cannot be read: see My things.', zh: '电脑上：你让它记住的内容。文件无法读取，请看“我的内容”。' }; }
@@ -467,13 +469,21 @@ export default {
   onDisplay: (text) => fixesNote(text) || noteFirst(text),
   /** The conversation is forgotten: so is what was offered and not kept. Not when only its time ran out: the offer is still
    *  on the glasses, and WAITS_MS ends it. */
-  forget(why) { passOn = ''; if (why === 'idle') return; fixable = null; offers.clear(); undo.clear(); last = null; sweep(); },
+  forget(why) {
+    passOn = '';
+    if (why === 'idle') return;
+    const others = (o) => why === 'new' && othersWait(o);                 // a new conversation is this phone's only
+    for (const map of [offers, undo]) for (const [id, o] of map) if (!others(o)) map.delete(id);
+    if (!others(fixable)) fixable = null;
+    if (!others(last)) last = null;
+    sweep();
+  },
 
   /** Only what is meant for this feature. A question becomes one for the things kept only when
    *  something kept answers to all of it, or when it says so in as many words. */
   async match(text, ctx) {
     if (pictureHeld() && photoRequest(text) === 'done') return null;       // "forget the picture" is the one in use, not a note about one
-    const note = fresh(fixable), put = note && corrected(text, note.text), sentOn = passOn && passOn === text, before = fresh(last);
+    const note = fresh(fixable), put = note && corrected(text, note.text), sentOn = passOn && passOn === text, before = lastHere();
     const lost = note && !put && unclear(text, note.text);
     const asked = put ? { do: 'keep', text: put, replaces: [note.id, ...note.replaces] } : lost ? { do: 'unclear', note } : keptRequest(text);
     passOn = ''; fixable = lost ? note : null;
@@ -538,7 +548,7 @@ export default {
       }
       if ([...what.text].length > LONGEST) return { reply: say.long, still };
       const id = offer({ ...what, replaces: asked.replaces });
-      if (what.kind === 'said') fixable = { id, text: what.text, replaces: asked.replaces ?? [], until: until() };
+      if (what.kind === 'said') fixable = { id, text: what.text, replaces: asked.replaces ?? [], until: until(), page: phonePage() };
       return { still, reply: say.offer(what.text), tool: { kind: 'kept', do: 'keep', id, text: what.text, ...(asked.task ? { task: true } : {}), ...(what.question ? { question: what.question } : {}) } };
     }
     if (asked.hidden) return { reply: say.hidden };

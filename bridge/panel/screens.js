@@ -63,6 +63,7 @@ export const ZH = {
   // Home: how far the phone and the glasses got, and what is stuck
   'This computer is ready': '这台电脑已就绪', 'The phone opened CanUEven': '手机打开了 CanUEven', 'The glasses show it': '眼镜上显示了', 'Your first question was answered': '第一个问题得到了回答',
   'CanUEven listens only to this computer, so the phone cannot reach it.': 'CanUEven 只接受这台电脑的连接，所以手机连不上。', 'It came over plain Wi-Fi. While Work IQ is on it needs an encrypted connection. Choose that way under the steps, then scan the code again.': '它用的是普通 Wi-Fi。Work IQ 开着时需要加密连接，请在步骤下面选择那种方式，再重新扫描二维码。',
+  'The address has changed. Scan the code again on your phone.': '地址变了。请用手机重新扫描二维码。',
   'A phone came with an old code. Scan the code on this screen.': '有手机用了旧的二维码。请扫描这个页面上的二维码。', 'It was connected before and is not now. The page stops when the phone locks: scan the code again.': '之前连接过，现在断开了。手机锁屏后页面会停止，请重新扫描二维码。',
   "Nothing has reached this computer yet. Check that the phone is on this computer's Wi-Fi (not a guest network, and not on mobile data). If it is, this computer's firewall is the usual reason: open \"It does not connect\".": '还没有手机连上这台电脑。请确认手机连的是这台电脑的 Wi-Fi（不是访客网络，也不是移动数据）。如果没错，通常是这台电脑的防火墙挡住了，请打开“连不上？”。',
   'Nothing has reached this computer yet. Check which way in is chosen under the steps, and that it is switched on at the phone too.': '还没有手机连上这台电脑。请看一下步骤下面选的是哪种连接方式，手机上也要打开它。', 'Scan the code on this screen with the Even app.': '用 Even 应用扫描这个页面上的二维码。',

@@ -666,7 +666,8 @@ test('Work IQ: a save that stops half way leaves the mark, for apps and for page
   /** The first write to a file like this goes through "times" times, then the disk is full. */
   const full = (which, times, fn) => { let n = 0; const stop = (to) => { if (which.test(String(to)) && n++ >= times) throw Object.assign(new Error('full'), { code: 'ENOSPC' }); }; fs.renameSync = (a, b) => { stop(b); return real(a, b); }; try { assert.throws(fn, /full/); } finally { fs.renameSync = real; } };
   full(new RegExp(`${id}.about\\.json$`), 1, () => store.save(id, { ...about, stays: true }, COUNTER + '// secret'));
-  assert.match(store.code?.(id) ?? fs.readFileSync(path.join(dir, 'g', id, 'app.js'), 'utf8'), /secret/); assert.equal(store.stays(id), true);
+  // the code goes back as it was (all or nothing); the mark, written first, stays all the same
+  assert.doesNotMatch(store.code(id), /secret/); assert.equal(store.stays(id), true);
   full(new RegExp(`${p}\\.json$`), 1, () => pages.save(p, { name: 'P', stays: true }, '<p>secret', true));
   assert.equal(pages.html(p), '<p>secret'); assert.equal(pages.get(p).stays, true);
   for (const x of [p, q]) pages.save(x, { name: 'Old', updated: x === p ? 2 : 1 }, '<p>');
