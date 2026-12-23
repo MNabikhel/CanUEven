@@ -193,7 +193,8 @@ export async function featureFor(text, ctx, features = FEATURES) {
   // Chinese: a question changes nothing, and a length of time only told about starts no timer (chinese-question.mjs)
   const question = !ctx.maker?.answering?.() && await asks(text), remark = await remarked(text), order = question && await orderFirst(text);
   const earlier = await toldOfEarlier(text);
-  const may = (got) => got.feature === keptWords || got.feature === older || !(earlier && !onlyReads(got)) && !(question && !onlyReads(got) && !(order && (got.asked.two || got.feature.talks))) && !(remark && timesSomething(got));
+  const builds = features.find((f) => f.name === 'builder'), shaping = builds?.keeps?.(text, ctx) === true;
+  const may = (got) => (shaping && got.feature.name === 'builder') || got.feature === keptWords || got.feature === older || !(earlier && !onlyReads(got)) && !(question && !onlyReads(got) && !(order && (got.asked.two || got.feature.talks))) && !(remark && timesSomething(got));
   // the one cleaning step, for every way in: from here on every rule sees the bare order
   const bare = cleaned(text);
   if (bare !== text) { text = bare; ctx.text = bare; }
@@ -204,7 +205,8 @@ export async function featureFor(text, ctx, features = FEATURES) {
   const plain = !here.length && !ctx.maker?.answering?.() && await inPlainChinese(text, ctx);
   // "should I add milk and set a timer?" changes nothing: the model answers it. A wish chinese.mjs knows is one.
   // (the builder keeps a question about the app being shaped: "what could we add?")
-  if (!plain && onlyAsks(text) && !ctx.maker?.answering?.() && !here.some((f) => f.name === 'builder')) {
+  if (!plain && onlyAsks(text) && !ctx.maker?.answering?.() && !here.some((f) => f.name === 'builder') && !shaping) {
+    builds?.passed?.();
     features.find((f) => f.name === 'kept')?.passed?.();                  // "forget that" no longer means the note from before it
     // a question about one's own notes is one too, and is still not for a cloud service
     const held = features.includes(keptWords) ? keptWords.match(text, ctx) : null;

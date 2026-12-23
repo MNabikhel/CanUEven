@@ -33,10 +33,12 @@ async function story(cloud) {
   const before = g.builds();
   g.answers.push('SAY: It could show your best day, or count sit-ups too.\nNEXT: show my best day');
   r = await g.say('What else could it do?');
-  // only perhaps about the app, so it is asked about each time, also after the tap (the plan, "Still asked first")
-  see('7 a card asks', cloud ? /Send to OpenAI/.test(flat(r.screen)) : /For your app Push-Ups\?/.test(flat(r.screen)), r.screen);
-  see('7 nothing has left before the tap', g.builds() === before, `builds: ${g.builds()} after ${before}`);
-  await g.tap();
+  // on this computer a card asks; with a company the yes that was given covers a question that speaks of the app
+  if (!cloud) {
+    see('7 a card asks', /For your app Push-Ups\?/.test(flat(r.screen)), r.screen);
+    see('7 nothing has left before the tap', g.builds() === before, `builds: ${g.builds()} after ${before}`);
+    await g.tap();
+  } else see('7 the one tap covers it: no second card', !/Send to OpenAI for/.test(flat(r.screen)), r.screen);
   see('7 words come back, not a new version', await g.shows(/best day, or count sit-ups/) && /Idea: show my best day/.test(flat(g.screen())));
   see('7 one request, after the yes', g.builds() === before + 1, `builds: ${g.builds()} after ${before}`);
   await g.doubleTap();
