@@ -1,0 +1,15 @@
+// The states difference.mjs puts each sentence into. setup: sentences sent first, the same way a person would.
+import path from 'node:path';
+export const STATES = {
+  nothing: {},
+  timer: { setup: ['set a timer for 10 minutes'] },
+  'two-timers': { setup: ['set a pasta timer for 10 minutes', 'set an egg timer for 5 minutes'] },
+  reminders: { setup: ['remind me at 6pm to call the bank', 'remind me tomorrow at 9 to water the plants'], setupKeeps: true },
+  list: { setup: ['start a shopping list with milk, eggs and bread'] },
+  'two-lists': { setup: ['start a shopping list with milk and eggs', 'start a packing list with socks and a charger'] },
+  app: { setup: ['open habits'] },
+  answered: { setup: ['what is the capital of France?'] },
+  builder: { setup: ['make me an app'] },
+  workiq: { env: ({ folder }) => ({ WORK_IQ: '1', WORK_IQ_VIA: 'program', WORK_IQ_CMD: `"${process.execPath}" "${path.join(folder, 'test', 'fixtures', 'fake-workiq.mjs')}"` }) },
+  chatgpt: { env: ({ at }) => ({ PROVIDER: 'openai', OPENAI_API_KEY: 'sk-made-up-0000000000000000000000', OPENAI_BASE_URL: `${at}/cloud/v1` }) },
+};
