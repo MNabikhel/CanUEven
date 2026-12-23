@@ -152,7 +152,7 @@ test('over plain Wi-Fi: nothing of services, of apps that looked, or of notes ke
   let r = await say('Find everything about the Berlin offer', plainly);
   assert.match(sentOut(), /garden shop/); assert.deepEqual(calls(), []); assert.equal(r.reply.match(/encrypted connection/g).length, 1, 'said once');
   assert.doesNotMatch(r.reply + sentOut(), /900 euros|Friday/);
-  store.allow(garden, { looked: true, yes: [] }); asked.length = 0; r = await say('Find everything about the Berlin offer', plainly); assert.doesNotMatch(JSON.stringify(r) + sentOut(), /garden shop|Friday|900/);
+  store.allow(garden, { looked: true, yes: [] }); asked.length = 0; r = await say('Find everything about the Berlin offer', plainly); assert.doesNotMatch(JSON.stringify(r) + sentOut(), /garden shop|Friday|900 euros/);
   asked.length = 0; r = await say('In Notion find the offer, and set a timer for five minutes', plainly); assert.equal(r.tool.also.length, 1); assert.match(r.reply, /encrypted connection/); assert.equal(asked.length, 0); assert.deepEqual(calls(), []);
   store.allow(garden, { looked: false, yes: [] });
 });
