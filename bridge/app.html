@@ -592,17 +592,28 @@ const report = (news) => {
 // glasses do not take the screen that says so, the microphone goes off.
 const DRAW_MS = 3000, DRAW_TRIES = 3, DRAW_AGAIN_MS = 300, DRAW_GIVE_UP = 40;
 let toolText = null, toolLoop = null;
+let cased = false;                         // the glasses lie in their case: nobody sees what changes by itself, so it is not sent
 function drawTool(text, full = true, picture = null, drawn = null, talks = false, voice = null) {
-  toolText = { text, full, picture, drawn, talks, voice };
+  toolText = { text, full, picture, drawn, talks, voice, at: draws };
+  drawWaiting();
+}
+/** The glasses are out of the case: the newest screen of a tool goes there, unless something newer was put there meanwhile. */
+function uncased() {
+  cased = false;
+  if (toolText && toolText.at !== draws) toolText = null;
+  drawWaiting();
+}
+function drawWaiting() {
+  if (cased || !toolText) return;
   toolLoop ??= (async () => {
-    for (let lost = 0; toolText !== null;) {
+    for (let lost = 0; toolText !== null && !cased;) {
       const t = toolText; toolText = null;
       const taken = show(t.text, { full: t.full, limit: DRAW_MS, picture: t.picture, drawn: t.drawn, voice: t.voice && paints() ? t.voice : null, talks: t.talks, stays: false }), count = draws;   // counted now: what is drawn while this one is on its way is newer
       if (await taken) { lost = 0; if (coming) arrived(newFor); if (toolText === null) tools.shown(t.text, t.picture ?? t.voice ?? undefined); continue; }
       if (++lost >= DRAW_TRIES && onSound) { tools.rest('display'); toolButtons(); }
       if (lost >= DRAW_GIVE_UP) break;     // the display is away; the app coming back to the front draws again
       if (toolText === null) await sleep(Math.min(DRAW_AGAIN_MS * lost, 2000));
-      if (draws === count) toolText ??= t;
+      if (draws === count) toolText ??= { ...t, at: count };
     }
     toolLoop = null;
   })();
@@ -622,7 +633,7 @@ const homeKeyOf = (picture) => (picture ? JSON.stringify(picture) : homeText());
 const showHome = (options = {}) => { const picture = homeDrawn(); homeKey = homeKeyOf(picture); return show(homeText(), { talks: true, ...(picture ? { picture } : {}), ...options }); };
 const isHome = () => !cardShown && !tools.open && (/^(?:Not ready: |还没有选择 AI|還沒有選擇 AI|Work IQ is on, )/.test($('lens').textContent) || saysReady($('lens').textContent));
 setInterval(() => {
-  if (!homeKey || !isHome() || busy || micWanted() || closed || leaving || toolLoop) return;
+  if (!homeKey || !isHome() || busy || micWanted() || closed || leaving || toolLoop || cased) return;
   const picture = homeDrawn();
   if (homeKeyOf(picture) !== homeKey && !notReady()) showHome({ stays: false });
 }, 1000);
@@ -1430,7 +1441,7 @@ if (glasses) {
     if (type === undefined) return;
     // a tap that comes with letting go is part of the hold, not a new question
     if (type === OsEventTypeList.CLICK_EVENT && letGoAt && performance.now() - letGoAt < 400) return;
-    if ([OsEventTypeList.CLICK_EVENT, OsEventTypeList.LONG_PRESS_EVENT, OsEventTypeList.SCROLL_TOP_EVENT, OsEventTypeList.SCROLL_BOTTOM_EVENT].includes(type)) { inFront = true; leaving = false; }   // a touch reaches only the app in front
+    if ([OsEventTypeList.CLICK_EVENT, OsEventTypeList.LONG_PRESS_EVENT, OsEventTypeList.SCROLL_TOP_EVENT, OsEventTypeList.SCROLL_BOTTOM_EVENT].includes(type)) { inFront = true; leaving = false; if (cased) uncased(); }   // a touch reaches only the app in front
     if (type === OsEventTypeList.LONG_PRESS_EVENT) holdStart();
     else if (type === OsEventTypeList.LONG_PRESS_RELEASE_EVENT) holdEnd();
     else if (type === OsEventTypeList.CLICK_EVENT) { tappedAt = performance.now(); tools.clicked(); if (closed) openAgain(); else if (!tapTooLate() && !toolDoes('tap')) toggle(); }
@@ -1468,14 +1479,15 @@ if (glasses) {
   }
   bridge.onDeviceStatusChanged((s) => {
     if (sn && s.sn && s.sn !== sn) return;
-    const wearing = pickLoose(told, 'isWearing'), cased = pickLoose(told, 'isInCase');
+    const wearing = pickLoose(told, 'isWearing'), boxed = pickLoose(told, 'isInCase');
     if (wearing === true && s.sn) sn = s.sn;
     const away = [DeviceConnectType.Disconnected, DeviceConnectType.ConnectionFailed].includes(s.connectType);
-    const off = worn && wearing === false, stop = off || (cased === true && !inCase) || (away && near);
+    const off = worn && wearing === false, stop = off || (boxed === true && !inCase) || (away && near);
     if (away !== !near) report({ glasses: away ? 'lost' : 'glasses' });
-    if (off || cased === true) offHead = true; else if (wearing === true || cased === false && inCase) offHead = false;
+    if (off || boxed === true) offHead = true; else if (wearing === true || boxed === false && inCase) offHead = false;
     if (typeof wearing === 'boolean') worn = wearing;
-    if (typeof cased === 'boolean') inCase = cased;
+    if (typeof boxed === 'boolean') inCase = boxed;
+    if (boxed === true) cased = true; else if (cased && (boxed === false || wearing === true)) uncased();
     near = !away;
     if (!offHead) toldOffAt = -Infinity;
     if (!stop) return;

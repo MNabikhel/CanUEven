@@ -34,7 +34,8 @@ function evenApp({ lz4 }) {
   } };
   const get = window.fetch;
   window.fetch = async (route, init) => {
-    const long = /app-look/.test(String(route));
+    const long = /app-look|stage-wait/.test(String(route));                 // long polls: not waited for
+    (rig.open ??= new Map()); const id = (rig.n = (rig.n || 0) + 1); rig.open.set(id, String(route));
     if (!long) rig.busy++;
     try {
       const r = await get(route, init);
@@ -43,7 +44,7 @@ function evenApp({ lz4 }) {
       const [mine, theirs] = r.body.tee();
       (async () => { const reader = mine.getReader(); for (;;) { if ((await reader.read().catch(() => ({ done: true }))).done) break; } rig.busy--; })();
       return new Response(theirs, { status: r.status, headers: r.headers });
-    } finally { if (!long) rig.busy--; }
+    } finally { rig.open.delete(id); if (!long) rig.busy--; }
   };
 }
 

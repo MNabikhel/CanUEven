@@ -84,7 +84,7 @@ if (one) {
 const all = [];
 for (const name of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(USES)) {
   for (let tries = 0; ; tries++) {
-    while (os.freemem() < 2e9 && tries < 40) { await new Promise((r) => setTimeout(r, 3000)); tries++; }
+    for (let i = 0; os.freemem() < Number(process.env.MEASURE_FREE || 2e9) && i < 200; i++) await new Promise((r) => setTimeout(r, 3000));
     const out = await new Promise((done) => {
       const child = spawn(process.execPath, [fileURLToPath(import.meta.url)], { env: { ...process.env, ONE_USE: name } });
       let text = ''; child.stdout.on('data', (d) => { text += d; }); child.stderr.on('data', (d) => { text += d; });
@@ -92,7 +92,7 @@ for (const name of process.argv.length > 2 ? process.argv.slice(2) : Object.keys
     });
     const rows = /^ROWS (.*)$/m.exec(out);
     if (rows) { if (process.env.DUMP) console.log(out); all.push(...JSON.parse(rows[1])); console.log(rows[1]); break; }
-    if (tries > 40) { console.log(name, 'failed', out.slice(-2000)); break; }
+    if (tries > 30) { console.log(name, 'failed', out.slice(-2000)); break; }
     await new Promise((r) => setTimeout(r, 5000));
   }
 }
