@@ -52,7 +52,6 @@ const HOLDS = {
   "chat/understand.mjs": ["back", "no words of the person: settings, clocks, states or tables"],
   "memory/find.mjs": ["sets alike prepared frame", "word tables"],
   "memory/holders.mjs": ["forgetters", "the list itself"],
-  "memory/note.mjs": ["latest", "an id"],
   "memory/shown.mjs": ["offers pending last", "ids of lines"],
   "memory/store.mjs": ["cache deleted takenOut wiped", "the memory itself"],
   "builder/prompt.mjs": ["api", "no words of the person: settings, clocks, states or tables"],

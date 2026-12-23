@@ -37,15 +37,6 @@ test('1b "delete that" on the "On your computer" screen', async (t) => {
   assert.deepEqual(await desk(w), []);
 });
 
-test('1c a misheard draft corrected with "no, I said ..." does not stay remembered', async (t) => {
-  const w = await on(t);
-  const d = await w.ask('Write a reply to Priya: the Quastelhof rash is back');
-  const r = await w.ask('no, I said the cash is back', onDraft(d));
-  t.diagnostic(r.reply);
-  const kept = await lines(w);
-  assert.ok(!kept.some((l) => l.includes('Quastelhof')), JSON.stringify(kept));
-});
-
 test('2a after "forget that", a draft of those words can still be put on the computer', async (t) => {
   const w = await on(t, { answer: 'I leave Quastelhof in May.' });
   const d = await w.ask('Write a reply to Priya: I leave Quastelhof in May');

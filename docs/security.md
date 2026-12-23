@@ -167,7 +167,8 @@ cloud services, Microsoft's program and connected services.
 Off until you answer yes to "Shall I remember what you say?". Then what you say is written to
 `bridge/kept/memory/` on your computer, so that you can ask for it later. You can read and delete
 everything under My things, and "forget that", said alone, shows
-the last thing: a tap deletes it. Nothing is deleted without that tap.
+the last thing: a tap deletes it. No sentence deletes anything by itself, so a sentence that was
+heard wrong stays too, until you delete it.
 
 - **A sentence that takes something back is not kept**, nor one with a note in it: "forget that",
   "don't remember this", "off the record", "别记" and similar, anywhere in the sentence. This goes

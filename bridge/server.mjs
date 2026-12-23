@@ -64,7 +64,7 @@ import { fixesNote } from './features/kept.mjs';
 import { FEATURES, featureFor, featureRoute, forgetFeatures } from './features/index.mjs';
 import { material, warm } from './features/memory.mjs';
 import { memoryRequest } from './memory/sentences.mjs';
-import { rememberTurn, misheardTurn, fromFeature, answerIsOwn, remembering, mayTellModel, unkeepLast } from './memory/note.mjs';
+import { rememberTurn, fromFeature, answerIsOwn, remembering, mayTellModel } from './memory/note.mjs';
 import { see, turnDone } from './memory/shown.mjs';
 import { holds } from './memory/holders.mjs';
 import { noteOrder } from './features/takeback.mjs';
@@ -2079,7 +2079,7 @@ async function api(req, res, route, query) {
       const paused = tools.about?.kind === 'timer' ? tools.about.timers : !tools.about?.kind && !cameBefore?.answered && !tools.has?.includes('steps') ? tools.timers : null;
       if (said === 'more' && paused?.some((t) => t?.paused) && /继续|繼續|keep going|go on|carry on|continue|resume/i.test(text)) said = null;
       if (said === 'wrong') {
-        if (last) { await dropTurn(last.turn); misheardTurn(paths.kept, last.turn); }
+        if (last) await dropTurn(last.turn);
         const started = last?.timers;                                     // it must not ring for something that was never said
         lastAsked = null;
         aside = true;
@@ -2104,9 +2104,8 @@ async function api(req, res, route, query) {
         // and what is said about the memory ("forget what I said about shoes") is never a correction of the question before
         const theirs = Boolean(memoryRequest(text)) || fixesNote(text) || (!cameBefore?.answered && tools.about?.last?.kind === 'list');
         const meant = !theirs && !onDraft(tools.about) && (correction(text, last?.text) || putRightIn(text, cameBefore?.answered ? last.text : ''));          // only a question, never an order: "No, I said Australia"
-        if (onDraft(tools.about) && correction(text, last?.text ?? '-')) unkeepLast(paths.kept);      // the misheard words of a draft do not stay remembered
-        if (meant) { instead = last.timers; misheardTurn(paths.kept, last.turn); await dropTurn(last.turn); text = await inChosenScript(meant, cfg.chinese); }
-        if (misheard) { if (lastAsked?.turn === misheard) instead = lastAsked.timers; await dropTurn(misheard); misheardTurn(paths.kept, misheard); }
+        if (meant) { instead = last.timers; await dropTurn(last.turn); text = await inChosenScript(meant, cfg.chinese); }
+        if (misheard) { if (lastAsked?.turn === misheard) instead = lastAsked.timers; await dropTurn(misheard); }
         lastAsked = { turn, text };
       }
     }

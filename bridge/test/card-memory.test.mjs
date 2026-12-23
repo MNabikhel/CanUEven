@@ -44,3 +44,12 @@ test('the tap works with notes switched off for the assistant', async (t) => {
   await tap(r.tool.items[0].id);
   assert.deepEqual(said(), []);
 });
+
+test('a correction of what was heard deletes nothing from the memory', async (t) => {
+  const { w, said } = await start(t);
+  for (const next of ['No, I said my boat is green', 'You heard me wrong', 'That is not what I said']) {
+    await w.ask('My boat is red', phone()); const before = said().length;
+    await w.ask(next, phone());
+    assert.ok(said().length >= before && said().includes('My boat is red'), next);
+  }
+});
