@@ -15,10 +15,14 @@ import { likely, choose } from './pick.mjs';
 import { carryOut, within, LOOK_MS } from './run.mjs';
 import { words } from './say.mjs';
 import { glassApps } from '../features/glassapps.mjs';
+import { connectorsFor } from '../connectors/index.mjs';
+import { flat } from '../features/connect-service.mjs';
+import { readKept } from '../features/kept.mjs';
+import { listPapers } from '../features/papers.mjs';
 
 const UNDO_MS = 10 * 60000, AGAIN_MS = 2 * 60000;
-const EVERYWHERE = { en: ['what do (I|we) have (about|on) {text}', 'what do (I|we) know about {text}', '(find|search|look for) {text} everywhere', '(find|look up) everything (about|on) {text}', '(look|search) everywhere for {text}', 'where did I (write|note|put) [something] about {text}'],
-  zh: ['我有(什么|哪些)(关于|有关){text}的(东西|内容|信息|资料)', '(到处|全部|在所有地方)(找|查|搜索)[一下]{text}', '(找|查)[一下](所有|全部)(关于|有关){text}的(东西|内容|信息|资料)'] };
+const EVERYWHERE = { en: ['what do (I|we) have (about|on) {text}', 'what have (I|we) got (about|on) {text}', 'what do (I|we) know about {text}', '(find|search|look for) {text} everywhere', '(find|look up) everything (about|on) {text}', '(look|search) everywhere for {text}', 'where did I (write|note|put) [something] about {text}'],
+  zh: ['我[这里|这儿|手上][都]有(什么|哪些)(关于|有关){text}的(东西|内容|信息|资料|记录|事|事情)', '(关于|有关){text}我[这里|这儿|手上][都]有(什么|哪些)(东西|内容|信息|资料|记录|事|事情|安排)', '(到处|全部|在所有地方)(找|查|搜索)[一下]{text}', '(找|查)[一下](所有|全部)(关于|有关){text}的(东西|内容|信息|资料)'] };
 const THEM = /\b(?:her|him|them|it|that|this one)\b|[她他它]们?/iu;
 // asked for, not ordered: a question keeps its ordinary answer also when the model could not be used to choose
 const ASKED = /[?？]\s*$|[吗嗎呢][。.]?\s*$|什么|什麼|怎么|怎麼|多少|哪|几[个點点分]|幾|^(?:what|who|when|where|why|how|which)\b/iu;
@@ -121,26 +125,61 @@ async function partly(parts, ctx, may, named) {
 }
 /** Looks through everything for the same words, a few places at a time: a step for each place that has something. */
 async function lookEverywhere(about, ctx, may) {
-  const all = [...await ownThings(about, ctx, may), ...await everywhere(about, ctx, may)], out = [];
+  const looked = new Set(), all = [...await ownThings(about, ctx, may), ...await everywhere(about, ctx, may)], out = [];
   for (const w of all) if (w.prepare) { try { await w.prepare(); } catch (e) { if (ctx.cancel?.aborted) throw e; w.failed = e; } }
   const look = async (w) => {
-    try { if (w.failed) throw w.failed; const r = await within(LOOK_MS, w.go(), ctx.cancel); if (r) out.push({ found: true, part: about, ways: [{ ...w, prepare: undefined, go: async () => r }] }); }
+    try { if (w.failed) throw w.failed; const r = await within(LOOK_MS, w.go(), ctx.cancel); if (r || await wasRead(w.of, ctx)) looked.add(w); if (r) out.push({ found: true, part: about, ways: [{ ...w, prepare: undefined, go: async () => r }] }); }
     catch (e) { if (ctx.cancel?.aborted) throw e; out.push({ part: about, ways: [{ ...w, prepare: undefined, go: async () => { throw e; } }] }); }
   };
   for (let i = 0; i < all.length; i += 4) await Promise.all(all.slice(i, i + 4).map(look));
-  return out.sort((a, b) => order(all, a) - order(all, b));
+  return Object.assign(out.sort((a, b) => order(all, a) - order(all, b)), { looked: all.filter((w) => looked.has(w)).map((w) => w.of) });
 }
+/** A place that answered with nothing: was there anything it read? A service without a search, or notes that are
+ *  switched off, were not looked in and are not named. */
+async function wasRead(of, ctx) {
+  if (of.id === 'own:notes') { const kept = readKept(ctx.folder); return kept.on && !(kept.encryptedOnly && !ctx.encrypted); }
+  if (of.id === 'own:papers') return listPapers(ctx).some((p) => p.kind !== 'damaged');
+  const [kind, id] = [of.id.slice(0, of.id.indexOf(':')), of.id.slice(of.id.indexOf(':') + 1)];
+  if (kind === 'app') { const { store, runner } = glassApps(ctx); return Boolean(store.keptSize(id)) && !await runner.hidden(id, ctx.encrypted); }
+  const c = connectorsFor(ctx.folder);
+  if (id === 'calendar' || [...c.find('calendar'), ...c.find('todos')].some((x) => x.id === id)) return true;
+  // the same tool that services.mjs looks with: it reads, and needs only the words
+  return (await c.tools(id, { signal: ctx.cancel })).some((t) => t.on && t.reads && !t.via && /search|find|query/i.test(t.name) && flat(t.args).some((a) => a.type === 'string' && /^(?:q|query|search|text|keywords?|searchtext|search_query)$/i.test(a.name)));
+}
+/** Where it was looked, as the last line of the answer. */
+const lookedIn = (places, ctx) => {
+  const names = [...new Set(places.map((of) => (ctx.zh && of.zh) || of.name))];
+  return { part: '', ways: [{ of: { id: 'own:looked', kind: 'own', name: '' }, go: async () => ({ trouble: ctx.zh ? `查过：${names.join('、')}` : `Looked in: ${names.join(', ')}` }) }] };
+};
+/** Nothing of one's own has it: the ordinary answer of the model. It is given the question and the talk so far, nothing that was looked in. */
+const ordinary = (text, ctx) => ({ part: '', ways: [{ of: { id: 'own:answer', kind: 'own', name: '' }, async go() {
+  let said = '';
+  try { said = String(await ctx.write({ system: ctx.cfg.system, history: ctx.talk(), want: text, show: true })).trim(); } catch (e) { if (ctx.cancel?.aborted) throw e; }
+  if (!said) return { trouble: words(ctx).silent };
+  ctx.keepInTalk(text, said);
+  return { reply: said, whole: true };
+} }] });
 const order = (all, s) => all.findIndex((w) => w.of.id === s.ways[0].of.id);
 /** "What do I have about the Berlin trip?": looked for everywhere. Asked before the notes, which would answer it alone.
- *  null when nothing but notes has it (kept.mjs shows those as they are), or nothing at all: a question like any other. */
+ *  null when no service or app was looked in and nothing but notes has it (kept.mjs shows those as they are). Else the
+ *  answer says where it was looked, also when nothing was found. */
 export async function planWide(text, ctx) {
-  const lang = ctx.zh ? 'zh' : 'en', wide = await fits(text, EVERYWHERE[lang], lang, ctx.script);
+  const wide = await asksEverywhere(text, ctx);
   if (!wide) return null;
   const about = wide.values.text, steps = await lookEverywhere(about, ctx, mayUse(ctx.folder)), all = /everywhere|everything|到处|到處|所有|全部/iu.test(text);
   const theirs = async () => (await byRule(text, { ...ctx, text }, mayUse(ctx.folder)))?.of.id === 'own:notes';      // the notes know this sentence
-  if (steps.some((s) => s.found && (all || s.ways[0].of.id !== 'own:notes')) || (steps.some((s) => s.found) && !await theirs())) return { text, steps: Object.assign(steps, { wording: true }) };
-  if (!all) return null;
-  return steps.length ? { text, steps, nothing: about } : { text, nothing: about };
+  const { looked } = steps, away = looked.some((of) => of.kind !== 'own');     // a service was asked, or an app's things were read
+  const last = looked.length ? [lookedIn(looked, ctx)] : [];
+  const plan = (more) => ({ text, steps: Object.assign([...steps, ...more, ...last], { wording: true }) });
+  if (steps.some((s) => s.found && (all || s.ways[0].of.id !== 'own:notes')) || (steps.some((s) => s.found) && (away || !await theirs()))) return plan([]);
+  if (all) return steps.length || last.length ? { text, steps: [...steps, ...last], nothing: about } : { text, nothing: about };
+  // words went to a service: that is said, with the ordinary answer
+  return away ? { text, steps: [...steps, ordinary(text, ctx), ...last] } : null;
+}
+/** Is this a question that is looked for everywhere? { values: { text } } or null. */
+export function asksEverywhere(text, ctx) {
+  const lang = ctx.zh ? 'zh' : 'en';
+  return fits(text, EVERYWHERE[lang], lang, ctx.script);
 }
 /** What no feature for one order wanted: a new way to say it, and at last the model's choice. */
 export async function planLate(text, ctx) {
@@ -202,7 +241,13 @@ export function seen(id) { if (last?.result.tool?.id === id) last.seen = true; }
 export function undo(id, ctx) {
   const d = done.get(String(id));
   if (!d || d.until < Date.now()) return Promise.resolve({ ok: false });
-  return d.undone ??= (async () => { let ok = true; for (const u of d.undos) if (!(await u.undo(ctx)).ok) ok = false; if (last?.result.tool?.id === id) last = null; return { ok, ...(d.own ? { own: true } : {}) }; })();
+  return d.undone ??= (async () => {
+    // all of what was written to apps, or none of it: "that can not be taken back" must not be said of a half that was
+    const tops = new Map();
+    for (const u of d.undos) if (!u.gone?.() && !tops.has(u.app)) tops.set(u.app, u);              // the newest first
+    let ok = !d.undos.some((u) => u.buried?.() && !u.gone());
+    for (const u of tops.values()) if (ok && !await u.stands(ctx)) ok = false;
+    if (ok) for (const u of d.undos) if (!(await u.undo(ctx)).ok) ok = false; if (last?.result.tool?.id === id) last = null; return { ok, ...(d.own ? { own: true } : {}) }; })();
 }
 export function forget(why) { if (why === 'idle') return; done.clear(); last = null; }
 export { mayUse, near, isNamed };
