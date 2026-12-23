@@ -1,7 +1,7 @@
 // What people say about timers: "pasta, eight minutes please", "no, make that twenty", "how are we doing on time?".
 // features/timers.mjs knows the plain sentences and glasses/timer.js the timers. A new one is said again in
 // plain words; what is about a timer that runs goes to the page, for "that" is settled there (it: true).
-import { namesClock } from '../features/timers.mjs';
+import { namesClock, timerRequest } from '../features/timers.mjs';
 import { loosen } from './words.mjs';
 import { REMARK } from './answers.mjs';
 import { measured, putRight, inWords } from './times.mjs';
@@ -164,6 +164,15 @@ function several(said) {
 
 // ---- one that runs -------------------------------------------------------------------------
 const clock = (s) => (s >= 3600 ? `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:` : `${Math.floor(s / 60)}:`) + String(s % 60).padStart(2, '0');
+/** Which one a bare "stop" took back, and which run on, where the sentence before says which it was. */
+function gone(timers, before, zh) {
+  const made = timerRequest(String(before ?? '')), plain = zh ? '已撤回。' : 'Back as it was.';
+  if (made?.do !== 'start' || !made.seconds) return plain;
+  const at = timers.findIndex((t) => t.seconds === made.seconds && (t.label || '') === (made.label || ''));
+  if (at === -1) return plain;
+  const name = (t) => t.label || clock(t.seconds), rest = timers.filter((t, i) => i !== at).map(name).join(zh ? '、' : ', ');
+  return zh ? `已取消：${name(timers[at])}。${rest} 还在走。` : `Removed: ${name(timers[at])}. Still running: ${rest}.`;
+}
 const MORE = /\b(?:more|another|extra|extend|extended|add|push|prolong|have|additional|plus|on top|longer|increase|(?:stick|bung|bum|chuck|throw|whack|tack|pop|put|slap|take|give)\b[^~]*~[^~]*\b(?:on|onto|long)(?: (?:it|that|there|top))?$)\b/;
 const LESS = /~ (?:less|shorter|off|sooner|earlier)\b|\b(?:less|minus|shorter) (?:by )?~|\b(?:take|knock|shave|cut|drop)(?: off)?(?: it| that)?(?: (?:by|down by|off))? ~|\b(?:reduce|shorten|decrease|lower)\b[^~]* by ~|(?:[少减]|短(?!了))[^，,。~]{0,3}~|提前~/u;
 const ZH_MORE = /加|[再多][^，,。~]{0,6}~|延|续|~(?:更多|多)|extend|\bmore\b|久一点~|家~/iu;
@@ -264,7 +273,7 @@ function running(said, now, here) {
     if (timers.length > 1 && nth && !/timer/i.test(said.s)) return { say: `stop the ${nth} timer` };
     if (timers.length > 1 && (nth || /\b(?:oldest|other)\b|第[一二三]/i.test(said.s))) return null;
     // right after a second one was started, it is that one
-    if (last?.kind === 'timer' && last.did === 'start' && timers.length > 1) return to('undo', {}, zh ? '已撤回。' : 'Back as it was.');
+    if (last?.kind === 'timer' && last.did === 'start' && timers.length > 1) return to('undo', {}, gone(timers, now.last?.text, zh));
     return { say: zh ? '停止计时器' : 'Stop the timer' };
   }
   if (here && !zh && got([/^(?:give it |it needs |needs |need |just |add |let |go |cook |make |extend |stretch |it |this |that |by |for )*(?:a (?:little|bit|little bit|tiny bit|touch)(?: bit)?)(?: longer| more(?: time)?| extra)$|^(?:add|extend|lengthen|prolong)(?: it| that| this| the timer)?(?: by)? a (?:little|bit|little bit)(?: longer| more)?$/])) return to('add', { seconds: 60 }, '1 minute more.');

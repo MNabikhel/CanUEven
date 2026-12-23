@@ -1229,6 +1229,24 @@ test('questions about the list and the timers are answered from them, and never 
   assert.match((await ask('is the timer still running', null, timers)).reply, /pasta: 8:20 left/);
 });
 
+test('a bare "Stop." just after a second timer says which one went and which run on', async (t) => {
+  const { watched } = await import('./fixtures/watch.mjs');
+  const { makeTools } = await import('../glasses/index.js');
+  const kinds = [(await import('../glasses/timer.js')).default];
+  const w = await watched(t, { answer: 'MODEL' });
+  for (const [one, two, reply] of [['set a timer for 2 minutes', 'set a timer for 5 minutes', 'Removed: 5:00. Still running: 2:00.'], ['set a timer for 10 minutes for pasta', 'set a timer for 3 minutes for tea', 'Removed: tea. Still running: pasta.']]) {
+    const tools = makeTools({ draw() {}, kinds, post: async () => ({}) });
+    let got;
+    for (const text of [one, two, 'Stop.']) {
+      tools.away();
+      got = await w.ask(text, { headers: { 'x-tools': Buffer.from(JSON.stringify({ about: tools.about, has: ['timer'], timers: tools.timers })).toString('base64') } });
+      if (got.tool) tools.take(got.tool);
+    }
+    assert.equal(got.reply, reply);
+    assert.equal(tools.timers.length, 1);
+  }
+});
+
 test('"cancel the first one" just after a second timer stops the first, not the new one', async (t) => {
   const { watched } = await import('./fixtures/watch.mjs');
   const { makeTools } = await import('../glasses/index.js');
