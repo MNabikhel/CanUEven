@@ -102,6 +102,7 @@ export const ZH = {
 };
 /** Lines that come with something in them already. A longer one stands before a shorter one it begins with. */
 export const FORMS = {
+  'Not saved. The card "{n}" is too long for the glasses: the word can have 80 characters and the meaning 120. Shorten it, then save again.': '没有保存。卡片“{n}”太长，眼镜上放不下：词最多 80 个字符，意思最多 120 个。请改短后再保存。',
   'The usual one ({m})': '常用的那个（{m}）', 'Settings file ({l})': '设置文件（{l}）',
   'A key is saved, ends in ...{n}. Leave empty to keep it.': '已保存一个密钥，结尾是 ...{n}。留空就继续用它。', 'A key is saved. Leave empty to keep it.': '已保存一个密钥。留空就继续用它。', 'A token is saved, ends in ...{n}. Leave empty to keep it.': '已保存一个令牌，结尾是 ...{n}。留空就继续用它。', 'A token is saved. Leave empty to keep it.': '已保存一个令牌。留空就继续用它。',
   'As set in the settings file ({l})': '按设置文件里的设定（{l}）', '{m} (loaded now)': '{m}（已载入）',
@@ -195,7 +196,7 @@ Object.assign(ZH, {
   'Stopped.': '已停止。', 'This calendar is too complicated to read in time.': '这个日历太复杂，来不及读完。', 'There is no calendar at that address, but something else. Copy the address of the calendar itself, as the steps say, and paste it.': '这个地址上不是日历，而是别的内容。请按步骤复制日历本身的地址，再粘贴。', 'The calendar at that address could not be read.': '无法读取这个地址上的日历。', 'The calendar came only in part. Try again in a minute.': '日历只收到了一部分。请一分钟后再试。',
   'Write the day like 2026-12-24.': '日期请写成 2026-12-24 这样。', 'Write the start like 2026-12-24T15:30.': '开始时间请写成 2026-12-24T15:30 这样。', 'That is not connected. Open Connectors in CanUEven on the computer.': '这个还没有连接。请在电脑上的 CanUEven 里打开“连接”。', 'That asks a connected service too often. Wait a minute.': '询问得太频繁了。请等一分钟。', 'That is the most that can be connected. Disconnect something first.': '连接的数量已经到上限。请先断开一个。',
   'It is there, but it offers nothing that can be used.': '它在，但没有提供可以使用的内容。', 'That was just connected.': '这个刚刚已经连接了。', 'Work IQ is not a connector: it has rules of its own. Switch it on in Settings.': 'Work IQ 不在这里连接：它有自己的规则。请在“设置”里打开。', 'The sign-in was stopped.': '登录已停止。', 'This changes something, so it needs a yes on the glasses first.': '这会更改内容，所以要先在眼镜上同意。',
-  'Not done: there was no yes.': '没有执行：没有得到同意。', 'Not done: this was disconnected or switched off meanwhile.': '没有执行：它在这期间被断开或关闭了。', 'This was disconnected meanwhile.': '它在这期间被断开了。', 'That calendar is connected already.': '这个日历已经连接了。', 'That service is not on the list.': '这个服务不在列表里。', 'A key has no spaces in it. Paste it again.': '密钥里没有空格。请重新粘贴。',
+  'Not done: there was no yes.': '没有做：没有得到同意。', 'Not done: this was disconnected or switched off meanwhile.': '没有做：它在这期间被断开或关闭了。', 'This was disconnected meanwhile.': '它在这期间被断开了。', 'That calendar is connected already.': '这个日历已经连接了。', 'That service is not on the list.': '这个服务不在列表里。', 'A key has no spaces in it. Paste it again.': '密钥里没有空格。请重新粘贴。',
   'What is connected is shown only over an encrypted connection, and this one is not. In CanUEven on the computer, open Home and scan the code for "From anywhere".': '你连接的内容只在加密连接下显示，而现在的连接没有加密。请在电脑上的 CanUEven 里打开“主页”，扫描“在任何地方”的二维码。',
   'The service did not accept that key.': '对方不接受这个密钥。', 'Write the command that starts the program, on one line.': '请写上启动程序的命令，写在一行里。', 'Tick the box to say that you trust this program.': '请勾选方框，表示你信任这个程序。', 'Disconnect it and connect it again with the new address or key.': '请断开它，再用新的地址或密钥重新连接。', 'That one is not there any more.': '这个已经不在了。', 'Write a name first.': '请先写上名称。',
   'That is nested too deeply.': '内容的层次太多。', 'That is too much to send at once.': '一次发送的内容太多。', 'The service sent too much at once.': '对方一次发来的内容太多。', 'What the service says about signing in is about another address. It was not used.': '对方给出的登录信息属于另一个地址，所以没有使用。', 'The service does not say where to sign in.': '对方没有说明在哪里登录。',
@@ -288,44 +289,6 @@ Object.assign(FORMS, {
   '{n} was removed.': '已移除 {n}。', '{n} is on the list. Try it: ask something with it on the glasses.': '{n} 已在列表里。试一试：在眼镜上问一个含有它的问题。', 'Keep it under {n} characters: a name or a word, not a sentence.': '请少于 {n} 个字符：写名字或词语，不要写句子。', 'There is room for {n} words. Remove one you no longer need first.': '最多可以有 {n} 个词。请先移除一个不再需要的。',
 });
 Object.assign(ZH, { 'pictures of text': '文字的图片', 'unusual letters or pictures of text': '特殊的字或文字的图片' });
-// memory
-Object.assign(ZH, {
-  Memory: '记忆',
-  'What you said to it': '你对它说过的话',
-  'Remember what I say': '记住我说的话',
-  '30 days': '30 天',
-  '1 year': '1 年',
-  'Until I delete it': '直到我删除',
-  'How long it is kept': '保存多久',
-  'Choosing a shorter time deletes what is older at once.': '选择更短的时间，会立刻删除超过这个时间的内容。',
-  'Memory works only with the model on this computer: the model you use now gets nothing of what is remembered.': '记忆只配合这台电脑上的模型使用：你现在用的模型拿不到任何记住的内容。',
-  'Work IQ is on now, so nothing new is kept.': 'Work IQ 现在开着，所以不会记下新的内容。',
-  'The file with these memory choices cannot be read, so nothing new is kept. Tick "Remember what I say" to set it again.': '保存记忆设置的文件无法读取，所以不会记下新的内容。请勾选“记住我说的话”重新设置。',
-  'Search what is remembered': '查找记住的内容',
-  Day: '日期',
-  'All days': '所有日期',
-  'Only the newest 200 are shown here. Search or choose a day to see older ones.': '这里只显示最新的 200 条。要看更早的，请查找或选择日期。',
-  "It is kept only on this computer, in CanUEven's folder. Anyone who can use your account here can read it. What looks like a password, a code or a card number is not kept.": '只保存在这台电脑的 CanUEven 文件夹里。能使用你这台电脑账户的人都能看到。看起来像密码、验证码或银行卡号的内容不会记下。',
-  'Nothing is kept while Work IQ is on. Answers from your calendar, mail and notes are not kept, only that they were looked up.': 'Work IQ 开着时什么都不记。来自你的日历、邮件和笔记的回答不会保存，只记下查过。',
-  'Say "forget that", then tap, and the last thing is gone. You can read and delete everything here.': '说“忘掉这个”再轻点，刚才那句就删除。这里的内容都可以查看和删除。',
-  'On. What you say to it is kept.': '已开启。你对它说的话会保存下来。',
-  'Off. Nothing new is kept. What is below stays until you delete it.': '已关闭。不会记下新的内容。下面的内容会一直保留，直到你删除。',
-  'Off. Nothing you say is kept.': '已关闭。你说的话不会保存。',
-  'The answer was looked up, and what it said is not kept.': '这个回答是查来的，内容没有保存。',
-  'Answered:': '回答：',
-  '1 line in the memory cannot be read. "Delete everything" removes it too.': '记忆里有 1 行无法读取。“全部删除”也会删掉它。',
-  'Nothing is remembered yet.': '还没有记住任何内容。',
-  'Delete this day': '删除这一天',
-  'Delete the 1 line from this day for good?': '要永久删除这一天的 1 条记录吗？',
-  'That day is deleted.': '这一天已删除。',
-  'Delete the whole memory for good? Only the memory goes: your notes, your papers and what apps keep stay.': '要永久删除全部记忆吗？只删除记忆：你的记事、文件和应用保存的内容都会保留。',
-  'Switched off. What was remembered is still here until you delete it.': '已关闭。记住的内容还在这里，直到你删除。',
-});
-Object.assign(FORMS, {
-  'Said {d}.': '{d} 说的。',
-  '{n} lines in the memory cannot be read. "Delete everything" removes them too.': '记忆里有 {n} 行无法读取。“全部删除”也会删掉它们。',
-  'Delete all {n} lines from this day for good?': '要永久删除这一天的全部 {n} 条记录吗？',
-});
 // files that are busy, damaged or cannot be written
 Object.assign(FORMS, {
   'The settings file is damaged, so nothing was changed. Correct it in a text editor, or move it somewhere else to start with new settings: {f}': '设置文件已损坏，所以什么都没有改动。请用文本编辑器改正，或把它移到别处以使用新的设置：{f}',
@@ -393,9 +356,9 @@ Object.assign(FORMS, {
   "{h} answers, but offers nothing that can be used. Look in your account there what it lets an AI do, or ask your company's administrator, and try again.": '{h} 有回应，但没有可以使用的功能。请到那里的账号里看看它允许 AI 做什么，或问公司的管理员，然后再试。',
   'You signed in, but {h} still does not let you in. Your plan may not include it, or your company has not allowed it: look in your account there, or ask its administrator.': '你已经登录，但 {h} 仍不让你使用。可能你的套餐不包含，或公司没有允许：请到那里的账号里看看，或问它的管理员。',
   '{h} did it only in part. Not done for: {w}.': '{h} 只做了一部分。没有做到的：{w}。',
-  'Not done: {h} could not be asked whether "{w}" is still the same, so nothing was sent. Try again.': '没有执行：无法向 {h} 确认“{w}”是否还是原样，所以什么都没有发送。请再试一次。',
-  'Not done: "{w}" could not be found in {h} any more, so nothing was sent. Look there.': '没有执行：{h} 里找不到“{w}”了，所以什么都没有发送。请到那里看一下。',
-  'Not done: it changed in {h} meanwhile, so nothing was sent. It is now: {w}.': '没有执行：{h} 里的内容在此期间有了变化，所以什么都没有发送。现在是：{w}。',
+  'Not done: {h} could not be asked whether "{w}" is still the same, so nothing was sent. Try again.': '没有做：无法向 {h} 确认“{w}”是否还是原样，所以什么都没有发送。请再试一次。',
+  'Not done: "{w}" could not be found in {h} any more, so nothing was sent. Look there.': '没有做：{h} 里找不到“{w}”了，所以什么都没有发送。请到那里看一下。',
+  'Not done: it changed in {h} meanwhile, so nothing was sent. It is now: {w}.': '没有做：{h} 里的内容在此期间有了变化，所以什么都没有发送。现在是：{w}。',
   'It said: {w}': '它说：{w}',
   'Look in {h}.': '请到 {h} 里看一下。',
   '{h} did not do that.{w}': '{h} 没有照做。{w}',

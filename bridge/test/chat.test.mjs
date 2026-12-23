@@ -524,10 +524,10 @@ test('a question that failed leaves the page with the idle time, also when the c
 
 test('a plea for help with setting up is answered from the written help, and an order is left alone', () => {
   for (const [said, id] of [['How do I set up LM Studio?', 'lm-setup'], ['Which model should I choose?', 'which-model'], ['What can the assistant do?', 'what-can-you-do'],
-    ['api kye where', 'api-key'], ['手机连不上啊', 'wrong-wifi'], ['我电脑16G内存能跑多大的模型', 'model-size'], ['can claude see what is in my apps?', 'apps-cloud']]) assert.equal(setupHelp(said), id, said);
+    ['api kye where', 'api-key'], ['how do I use this on my phone', 'connect-phone'], ['how do I set up my phone', 'connect-phone'], ['where do I scan', 'connect-phone'], ['how do I get it on my iphone', 'connect-phone'], ['my iphone shows a blank page', 'connect-phone'], ['it stopped working on my phone today', 'address-changed'], ['手机连不上啊', 'wrong-wifi'], ['我电脑16G内存能跑多大的模型', 'model-size'], ['can claude see what is in my apps?', 'apps-cloud']]) assert.equal(setupHelp(said), id, said);
   for (const said of ['add lm studio to my list', 'remind me to update the report', '提醒我更新报告', 'what is the capital of France', 'tell me a joke',
     'what colour glasses should a welder wear', 'what is the latest version of python', 'what company makes the tesla', 'what is a neural network', 'what key is this song in',
-    'where can i find the postal code', 'show my list on the glasses', '戴什么眼镜焊接比较好']) assert.equal(setupHelp(said), '', said);
+    'where can i find the postal code', "why won't my phone charge", 'is it bad to sleep with my phone by my head', 'show my list on the glasses', '戴什么眼镜焊接比较好']) assert.equal(setupHelp(said), '', said);
 });
 
 test('typed "undo" takes back the last thing done, and never reaches past it', async () => {
@@ -550,12 +550,44 @@ test('praise with an app open changes nothing', async () => {
 test('an order that nobody took: the model\'s "Done" stands under words that say nothing was done', async () => {
   const { engine } = standIn({ answer: { text: 'Done.', usedWorkIq: false } });
   const seen = [], line = await engine.say({ text: 'delete my meeting with Bob', language: 'en' }, { onWords: (t) => seen.push(t) });
-  assert.equal(line.text, 'Nothing was done. This is only an answer.\n\nDone.');
-  assert.match((await engine.say({ text: '取消和小王的会议', language: 'zh' })).text, /^什么都没有做。下面只是回答。\n\n/);
+  assert.equal(line.text, 'Nothing was done.', 'its "Done." is not shown');
+  assert.match((await engine.say({ text: '取消和小王的会议', language: 'zh' })).text, /^什么都没有做/);
   assert.equal((await engine.say({ text: 'what is two and two', language: 'en' })).text, 'Done.', 'a question is only answered');
 });
 
 test('"no phone has reached this computer" leads to "It does not connect", where Home says what to allow', () => {
   const written = fs.readFileSync(new URL('../chat/actions.mjs', import.meta.url), 'utf8');
   assert.match(written, /firewall: say\('No phone has reached this computer yet\.'[^\n]*place: 'home\.connect-help'/);
+});
+
+test('an ordinary question that names glasses or a phone is answered by the model', async () => {
+  for (const text of ['what colour glasses should a welder wear', 'are blue light glasses worth it', "why won't my phone charge", 'is it bad to sleep with my phone by my head', 'what are the best settings for night photos', '焊接应该戴什么眼镜', 'where can I get my glasses repaired', 'how do I install a shelf',
+    'why do my glasses fog up', 'how do I clean my glasses', 'are reading glasses bad for my eyes', 'where did I put my glasses', 'what wine glasses go with port',
+    'how do I stop my glasses slipping down my nose', 'how do I connect a hose to a tap', 'can I scan a fax for viruses']) {
+    const s = standIn({ understand: await import('../chat/understand.mjs') });
+    const line = await s.engine.say({ text, language: 'en' }, {});
+    assert.equal(line.text, 'Four.', text);
+  }
+});
+
+test('a press says which button to press, or that nothing is connected', async () => {
+  const world = { services: [] };
+  const say = async (action, language = 'en') => {
+    const s = standIn({ rules: () => ({ action }) }), feature = s.hands.feature;
+    s.hands.feature = async (method, name, body) => (name === 'connect' ? { list: world.services } : feature(method, name, body));
+    const line = await s.engine.say({ text: 'frobnicate it', language }, {});
+    assert.deepEqual([s.did.saved, s.did.featured.filter(([r]) => r.startsWith('POST'))], [[], []], `${action} changes nothing`);
+    return line;
+  };
+  for (const [action, language, text] of [['connect.remove', 'en', 'Nothing is connected.'], ['connect.again', 'en', 'Nothing is connected.'], ['connect.tool', 'zh', '还没有连接任何服务。']]) {
+    const line = await say(action, language);
+    assert.deepEqual([line.text, line.press, line.show], [text, undefined, undefined], action);
+  }
+  let line = await say('notes.delete');
+  assert.deepEqual([line.text, line.press.place], ['Each note has a "Delete" button under it. With two or more, "Delete all notes" is below them.', 'things.notes']);
+  assert.match((await say('notes.delete', 'zh')).text, /“删除”.*“删除全部记事”/);
+  world.services = [{ id: 's1', name: 'Sample', kind: 'example' }];
+  line = await say('connect.remove');
+  assert.deepEqual([line.text, line.press.place], ['Press "Change" beside the one you mean, then "Disconnect".', 'connect.list']);
+  assert.equal((await say('connect.remove', 'zh')).text, '请按要断开的那一项旁边的“更改”，再按“断开”。');
 });

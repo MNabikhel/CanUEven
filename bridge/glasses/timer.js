@@ -87,7 +87,7 @@ export default {
     const at = () => timers.find((t) => t.id === view.at) ?? sorted()[0];
     const remove = (t) => { timers = timers.filter((other) => other !== t); };
     /** It rang and was seen, or another tool let go of it: that is no change, and nothing brings it back. */
-    const over = (t) => { remove(t); if (done?.was.has(t.id)) done = null; };
+    const over = (t) => { remove(t); if (done?.was.has(t.id) || t.rang) done = null; };   // one that rang: "take it back" must not reach another
     const asNow = (which) => new Map(which.map((t) => { const there = timers.find((each) => each.id === t.id); return [t.id, { t: there ?? t, as: there ? { ...there } : null }]; }));
     /** Called before a change. how: the seconds that go with it, for doing the same to another one. */
     const changes = (did, which, how) => { done = { did, how, label: which.length === 1 ? which[0].label : '', at: now(), was: asNow(which) }; };
@@ -176,10 +176,12 @@ export default {
     let asked = [];                        // the timers of the last request to start some, which can turn out to be misheard
     /** Those of the last request go, and not another one like it. */
     function misheard(instead = []) {
+      const gone = [];
       for (const { seconds, label } of instead) {
         const was = asked.find((each) => each.seconds === seconds && each.label === label);
-        if (was) { over(was); asked = asked.filter((each) => each !== was); }
+        if (was) { if (timers.includes(was)) gone.push(was); over(was); asked = asked.filter((each) => each !== was); }
       }
+      return gone;
     }
     /** The timers a request means: by name, by length, or all of them. */
     function meant({ name, length, order }, among = timers) {
@@ -189,8 +191,11 @@ export default {
       if (!wanted) return among;
       const exact = among.filter((t) => plain(t.label) === wanted);
       if (exact.length) return exact;
-      // "egg" and "eggs", "pasta" and "the pasta water"
-      const near = among.filter((t) => t.label && (plain(t.label).includes(wanted.replace(/s$/, '')) || wanted.includes(plain(t.label).replace(/s$/, ''))));
+      // "egg" and "eggs", "pasta" and "the pasta water", "Jade's timer" and "toner for Jade": whole words, so that
+      // "steak" is not "tea". Chinese has no spaces between words, so there one inside the other counts.
+      const words = (s) => ` ${plain(s.replace(/['’]s(?![\p{L}\p{N}])/gu, '')).split(' ').map((w) => w.replace(/(?<=..)s$/, '')).join(' ')} `;
+      const inside = (a, b) => (/\p{Script=Han}/u.test(a + b) ? plain(a).includes(plain(b)) : words(a).includes(words(b)));
+      const near = among.filter((t) => t.label && (inside(t.label, name) || inside(name, t.label)));
       return near;
     }
 
@@ -214,7 +219,7 @@ export default {
         }
         // too much was taken off and it rang at once: "undo" brings the time back
         if (tool.do === 'undo' && rang?.was?.was.has(late.id) && (rang.was.did === 'set' || (rang.was.did === 'add' && rang.was.how < 0))) done = rang.was;
-        misheard(tool.instead);                                            // misheard: just those, not another one like it
+        const gone = misheard(tool.instead);                               // misheard: just those, not another one like it
         if (tool.do === 'stop' && tool.instead) return false;              // the page shows the reply: "Please say it again"
         // tool.refused: for the chat on the computer (panel/chat.js), which must not say done what was not
         const no = (text) => tell((tool.refused = text));
@@ -222,10 +227,13 @@ export default {
         if (tool.do === 'start') {
           const wanted = tool.timers ?? [tool];
           asked = [];
+          // put right ("no, at six"), not misheard: "undo" brings back what stood before
+          const replaced = tool.corrected ? gone : [];
           if (timers.length + wanted.length > MOST) return no(fill(t.tooMany, { n: MOST }));
           const made = asked = wanted.map(({ seconds, label, at, clock, remind }) => start(seconds, label, '', meantAt(at, seconds, clock), remind));
           changes('start', made);
           for (const it of done.was.values()) it.as = null;
+          for (const old of replaced) done.was.set(old.id, { t: old, as: { ...old } });
           view = { at: made[0].id, one: timers.length === 1 || Boolean(made[0].at), first: Boolean(made[0].at) && !once.said };
           if (made[0].at) once.now();
           return open();
@@ -381,7 +389,7 @@ export default {
       },
       close() { const up = ringing(); if (up) over(up); else if (view.one && at()?.pausedAt && !waiting()) { changes('stop', [at()]); remove(at()); } },
       away() { const up = ringing(); if (up) { const was = done; over(up); rangOut = { t: up, at: now(), was }; silenced = { t: up, when: now() }; } },
-      holds: () => Boolean(ringing()),
+      holds: () => (ringing() ? `${ringing().id} ${ringing().rang}` : ''),
       keeps() {
         if (!timers.length) return '';
         const each = sorted().map((t) => `${clock(Math.max(0, left(t)))}${t.label ? ` (${t.label})` : ''}`).join(', ');

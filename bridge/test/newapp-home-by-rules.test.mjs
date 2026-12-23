@@ -3,6 +3,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { open, hears } from './fixtures/glassapp.mjs';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 
 const at = (h, m = 0, day = 22) => +new Date(2026, 11, day, h, m);
 const own = (id, name, min) => ({ id, name, min, guess: false, came: false, day: '2026-12-22' });
@@ -209,4 +212,48 @@ test('time marked free is no meeting; a timer or reminder said inside is no task
   await a.down(); await a.say('set a timer for five minutes'); await a.wait(1);
   await a.tap(); await a.say('remind me to call Sam at four'); await a.wait(1);
   assert.equal(a.kept.day.own.length, 1, JSON.stringify(a.kept.day.own));
+});
+
+test('"I\'m leaving at seven" goes to Home By with a day from today, otherwise to Door Run, and says which', async () => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'leave-'));
+  const appsFolder = path.join(folder, 'apps');
+  const ctx = (text) => ({ text, zh: false, lang: 'en', typed: false, tools: true, about: null, zone: 'Europe/Berlin', since: 'x', aside: false, mark: '', encrypted: true,
+    cfg: { provider: { cloud: false }, workIq: null, chinese: 'simplified' }, script: async (t) => t, talk: () => [], kept: () => false, keepInTalk() {}, stay() {}, forget() {}, apps: () => 0, builder: () => null, has: [], timers: [], here: false, cancel: null, turn: '', folder, appsFolder });
+  const { glassApps } = await import('../features/glassapps.mjs');
+  const c = ctx("I'm leaving at seven"); c.later = () => c;
+  const { runner, store } = glassApps(c);
+  const hears = (await import('../features/hears.mjs')).default;
+  const run = async () => { const got = await hears.match(c.text, c); return [got.waits.map((w) => w.app), (await hears.run(got, c)).reply]; };
+  const [first, a] = await run();
+  assert.deepEqual(first, ['door-run'], a);
+  assert.match(a, /^Door Run took it\./);
+  const now = new Date(), today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  store.keep('home-by', { day: { own: [{ id: 's', name: 'Slides', min: 30, day: today }] } });
+  const [second, b] = await run();
+  assert.deepEqual(second, ['home-by'], b);
+  assert.match(b, /^Home By took it\./);
+  runner.end(); fs.rmSync(folder, { recursive: true, force: true });
+});
+
+test('a task not ticked is carried one day over, not a week', async () => {
+  const kept = (day) => ({ day: { own: [{ id: 's', name: 'Budget', min: 45, guess: false, came: false, day }] } });
+  for (const [day, there] of [['2026-12-16', false], ['2026-12-22', true]]) {
+    const a = open('home-by', { at: new Date(2026, 11, 23, 9), kept: kept(day), use: null });
+    await a.start(); await a.wait(1);
+    assert.equal(/9:4/.test(a.text), there, `${day} ${a.text}`);
+  }
+});
+
+test('round 1 retest: midnight by any name, quarter to, "be out by", "wake me", a task and a finish time in one closed sentence', async () => {
+  const said = async (text) => {
+    const a = open('home-by', { at: new Date(2026, 11, 22, 21), lang: /[一-鿿]/.test(text) ? 'zh' : 'en', use: null });
+    await a.start(); await a.down(); await a.say(text); await a.wait(1);
+    return [a.kept.day?.leave ?? null, (a.kept.day?.own ?? []).length];
+  };
+  for (const text of ['I finish at twelve tonight', '半夜十二点走', '夜里12点下班', '我晚上12点才走']) assert.deepEqual(await said(text), [1440, 0], text);
+  assert.deepEqual(await said('差十五分钟六点下班'), [1065, 0]);
+  assert.deepEqual(await said('I have to be out by 2'), [840, 0]);
+  assert.deepEqual(await said('wake me in twenty minutes'), [null, 0]);
+  const r = await hears('home-by', 'I need half an hour for the price check and I finish at five', { at: new Date(2026, 11, 22, 15) });
+  assert.match(r.text, /Price check, 30 min/, r.text);
 });

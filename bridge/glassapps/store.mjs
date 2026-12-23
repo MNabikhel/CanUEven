@@ -13,9 +13,6 @@ import { LIMITS } from './box.mjs';
 import { tidyCode } from './hints.mjs';
 import { checkHears } from './hears.mjs';
 import { joined } from '../builder/stays.mjs';
-import { isChinese } from '../lib.mjs';
-import { mentions } from '../memory/find.mjs';
-import { telling, zhTelling, split, plainZh } from '../features/kept.mjs';
 
 // The order of those that come with CanUEven: for work and the day first. FUN stand after them, under a heading of their own.
 const FIRST = ['home-by', 'two-hour-plan', 'work-bars', 'my-week', 'fair-talk', 'next-meeting', 'meeting-pilot', 'day-board', 'promises', 'focus-tree', 'habits', 'last-time', 'ready-together', 'far-windows', 'paper-kites', 'big-climb', 'door-run', 'money-tank', 'fridge-shelf'];
@@ -27,18 +24,6 @@ const plain = (message, status = 400) => Object.assign(new Error(message), { sta
 const gone = () => plain('That app is not here any more.', 404);
 const OWN = /^[a-f0-9]{12}$/, COMES_WITH = /^[a-z][a-z0-9-]{0,40}$/;
 
-/** A subject an app may ask the memory about: telling words only, so that "the" or "my" does not stand for all of it. */
-function isSubject(s) {
-  if (isChinese(s)) return /^\p{Script=Han}{2,}$/u.test(s) && zhTelling(s).join('') === plainZh(s) && mentions({ said: s }, s);
-  const words = split(s);
-  return words.length > 0 && words.every((w) => /^\p{L}{3,}$/u.test(w)) && telling(s).length === words.length && mentions({ said: s }, s);
-}
-/** "about" of the memory: 1 to 6 subjects, or an error in plain words. */
-function subjects(list) {
-  const all = [...new Set((Array.isArray(list) ? list : []).map((s) => (typeof s === 'string' ? s.replace(/\s+/g, ' ').trim() : '')))];
-  if (!all.length || all.length > 6 || !all.every((s) => s.length <= 30 && isSubject(s))) throw plain('"memory" needs "about": one to six short subjects, such as "kitchen" (three letters or more, or two Chinese characters).');
-  return all;
-}
 /** "hears" with the lines that cannot be used left out, or null when nothing of it is left. */
 function goodHears(hears) {
   const lines = (lang) => (Array.isArray(hears?.[lang]) ? hears[lang] : []).filter((l) => { try { return Boolean(checkHears({ [lang]: [l] })); } catch { return false; } }).slice(0, 8);
@@ -58,14 +43,11 @@ export function checkAbout(about) {
     if (!/^[\w.:-]{1,100}$/.test(connector)) throw plain('Each entry in "uses" needs the id of a connector.');
     if (!tools.length) throw plain(`"uses" has to name the tools of "${connector}" that the app needs.`);
     const before = uses.get(connector);
-    // CanUEven's own memory is no connector: it has one tool, and the app names what it is about (api.md)
-    if (connector === 'memory' && tools.some((t) => t !== 'lines')) throw plain('"memory" has one tool: "lines".');
-    const own = connector === 'memory' ? { about: subjects([...(before?.about ?? []), ...(Array.isArray(u.about) ? u.about : [])]) } : {};
-    uses.set(connector, { connector, tools: [...new Set([...(before?.tools ?? []), ...tools])], why: before?.why || oneLine(typeof u.why === 'string' ? u.why : '', 120), whyZh: before?.whyZh || oneLine(typeof u.whyZh === 'string' ? u.whyZh : '', 120) || undefined, ...own });
+    uses.set(connector, { connector, tools: [...new Set([...(before?.tools ?? []), ...tools])], why: before?.why || oneLine(typeof u.why === 'string' ? u.why : '', 120), whyZh: before?.whyZh || oneLine(typeof u.whyZh === 'string' ? u.whyZh : '', 120) || undefined });
   }
   const zh = about.zh && typeof about.zh === 'object' ? { name: oneLine(typeof about.zh.name === 'string' ? about.zh.name : '', 40), about: oneLine(typeof about.zh.about === 'string' ? about.zh.about : '', 160) } : null;
   const hears = goodHears(about.hears), recipe = tidyRecipe(about.recipe);
-  return { ...(zh?.name ? { zh } : {}), ...(hears ? { hears } : {}), ...(recipe ? { recipe } : {}), ...(about.others === true ? { others: true } : {}), kind: 'glasses', name, about: oneLine(typeof about.about === 'string' ? about.about : '', 160), uses: [...uses.values()] };
+  return { ...(zh?.name ? { zh } : {}), ...(hears ? { hears } : {}), ...(recipe ? { recipe } : {}), kind: 'glasses', name, about: oneLine(typeof about.about === 'string' ? about.about : '', 160), uses: [...uses.values()] };
 }
 
 /** The same app as somebody who reads Chinese sees it: its Chinese name, sentence and reasons, where it has them. */
@@ -211,10 +193,10 @@ export function makeGlassStore(dir, { included = INCLUDED } = {}) {
     forgetKept(id) { setAside.delete(id); for (const f of ['data.json', 'data.damaged.json', 'data.damaged.2.json', 'workiq.json']) away(path.join(folder(id), f)); },
     allowed(id) {
       const text = readKept(path.join(folder(id), 'allowed.json')), a = parsed(text);
-      if (!isObject(a)) return { looked: text !== null, damaged: text !== null, ...(text !== null ? { memory: true } : {}), yes: [], from: [] };   // damaged: it may have looked, so the rule for cloud models stays
+      if (!isObject(a)) return { looked: text !== null, damaged: text !== null, yes: [], from: [] };   // damaged: it may have looked, so the rule for cloud models stays
       const yes = (Array.isArray(a.yes) ? a.yes : []).filter((y) => y && typeof y.connector === 'string' && Array.isArray(y.tools));
       // every yes is in from, also in a file written before there was a from: one that is taken back now stays there
-      return { looked: a.looked === true, ...(a.memory === true ? { memory: true } : {}), yes, from: [...(Array.isArray(a.from) ? a.from : []), ...yes].filter((y) => y && typeof y.connector === 'string') };
+      return { looked: a.looked === true, yes, from: [...(Array.isArray(a.from) ? a.from : []), ...yes].filter((y) => y && typeof y.connector === 'string') };
     },
     /** What it may use, for the screens: they do without for a moment when the file cannot be opened. */
     mayUse(id) { try { return this.allowed(id).yes.map(({ connector, name }) => ({ connector, name })); } catch { return []; } },

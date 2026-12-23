@@ -97,6 +97,5 @@ export function makeChat(hands, parts = {}) {
       }
     },
     forget: (why) => engine.forget(why),
-    unsaid: () => engine.unsaid(),
   };
 }

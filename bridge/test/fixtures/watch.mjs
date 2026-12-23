@@ -116,19 +116,11 @@ export async function watched(t, { marks = [], env = {}, answer, heard = 'what c
     const f = short(file), name = f.replace(/(^|\/)\.(?=[^/]+$)/, '$1');
     return allowed.some((a) => (a.endsWith('/') ? f.startsWith(a) : [f, name].some((n) => n === a || n.startsWith(`${a}.`))));
   };
-  // "forget that" only shows the line, and a tap deletes it (features/memory.mjs): here the person taps at once,
-  // unless how says { tap: false }. r.tapped then says what was offered.
-  const tapped = async (r, said, { tap = true, from } = {}) => {
-    const first = r?.tool?.kind === 'kept' && r.tool.do === 'forget' && r.tool.items?.[0];
-    if (!tap || !first || !first.id.startsWith('mem:') || !/forget (?:that|this)|delete that|erase that|what i (?:just )?(?:said|told)|忘掉|删掉|删除|刚才/i.test(said ?? '') || /forget (?:what i said )?about|忘掉我说的关于|everything|全部|所有/i.test(said ?? '')) return r;
-    await send('POST', 'do/kept-forget', { id: first.id }, { from, headers: { 'content-type': 'application/json' } });
-    return { ...r, tapped: first };
-  };
   const w = {
     dir, root, port, model, child, printed: () => out,
     get: (route, how) => send('GET', route, undefined, how), post: (route, body = {}, how = {}) => send('POST', route, body, how),
-    ask: (text, how = {}) => send('POST', `ask-text${how.query ? `?${how.query}` : ''}`, { text }, how).then((r) => tapped(r.json ?? r.text, text, how)),
-    listen: (how = {}) => send('POST', `ask-audio${how.query ? `?${how.query}` : ''}`, sound(), how).then((r) => tapped(r.json ?? r.text, r.json?.heard, how)),
+    ask: (text, how = {}) => send('POST', `ask-text${how.query ? `?${how.query}` : ''}`, { text }, how).then((r) => r.json ?? r.text),
+    listen: (how = {}) => send('POST', `ask-audio${how.query ? `?${how.query}` : ''}`, sound(), how).then((r) => r.json ?? r.text),
     connections: () => events('connect', 'lookup', 'udp', 'pipe'), writes: () => events('write'), programs: () => events('start'),
     files(mark) {
       for (let again = 50; ; again--) {                                    // a file that got its real name in between: look at all of them once more

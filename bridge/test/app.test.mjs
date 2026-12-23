@@ -1235,6 +1235,17 @@ test('glasses: an answer that is a tool opens it; taps and swipes go to the tool
   assert.ok(r.logs.every((l) => !l.join(' ').includes('milk')), 'what is on the list is not written to the console on the phone');
 });
 
+test('glasses: under a long answer and under a message of a tool the lowest line says that a tap talks', async () => {
+  const { newCard, cardScreen } = await import('../glasses/card.js');
+  assert.match(cardScreen(newCard('q', { parts: ['A sentence of a long answer. '.repeat(60)], writing: false })).bottom, /^1\/\d+ {3}Tap: talk {3}Swipe: move$/);
+  const r = await runPage({ tool: { kind: 'timer', do: 'stop', all: true, lang: 'en' }, steps: async (page) => {
+    await page.until('ready', () => page.drawn().some((t) => t.includes('Tap to talk')));
+    await askText('cancel all timers');
+    await page.until('the message with its lowest line', () => page.drawn().some((t) => t.startsWith('No timer is running.') && t.endsWith('Tap: talk   Double tap: close')));
+  } });
+  assert.equal(r.failed, null);
+});
+
 test('glasses: on the first screen a swipe up changes nothing, a swipe down asks for the apps, and a double tap leaves the app', async () => {
   const r = await runPage({ steps: async (page) => {
     await page.until('ready', () => page.drawn().some((t) => t.includes('Tap to talk')));
@@ -1268,6 +1279,7 @@ test('glasses: a timer that is up does not draw over the microphone, and gives b
     if (!lens().startsWith('Listening')) throw new Error('the timer drew over the microphone');
     page.doubleTap();                                       // stops the recording: the display is free
     await page.until('the timer rings', () => lens().includes("Time's up"));
+    await new Promise((done) => setTimeout(done, 700));      // a person takes a moment to see the ring
     page.tap(); await page.until('what was there before', () => lens() === 'Local AI ready.\nTap to talk.');
   } });
 });
@@ -1322,6 +1334,7 @@ test('glasses: a timer that rang over the first screen gives back one that is tr
     await page.until('the timer', () => /█/.test(document.getElementById('lens').textContent));
     page.doubleTap(); await page.until('the timer runs on', () => page.drawn().at(-1).startsWith('Tea: up at '));
     await page.until('the timer rings', () => page.drawn().at(-1).includes("Time's up"));
+    await new Promise((done) => setTimeout(done, 700));      // a person takes a moment to see the ring
     page.tap(); await page.until('the first screen', () => page.drawn().at(-1).includes('Tap to talk'));
     if (page.drawn().at(-1).includes('Tea')) throw new Error('it still says that the timer runs');
   } });
@@ -1440,6 +1453,7 @@ test('glasses: in the background a practice loses the microphone and stays open;
     await page.wait(2200); if (!page.drawn().at(-1).includes('Listening')) throw new Error('the timer drew over the microphone');
     page.foregroundExit(); await page.until('stopped', () => page.drawn().some((t) => t.includes('Recording stopped')));
     await page.until('the timer', () => document.getElementById('lens').textContent.includes("Time's up"));   // drawn as a picture
+    await new Promise((done) => setTimeout(done, 700));      // a person takes a moment to see the ring
     page.tap(); await page.until('the practice again', () => page.drawn().at(-1).includes('You wanted to see me?') || page.drawn().at(-1).includes('Recording stopped'));
   } });
   assert.deepEqual(mic(r)[0], true); assert.equal(mic(r).at(-1), false);
@@ -2241,7 +2255,8 @@ test('tools: a timer that rings takes the display from captions, which are off a
     const says = (part) => page.until(part, () => document.getElementById('lens').textContent.includes(part));     // the timer is a picture on the glasses
     const captions = page.opts.tool; page.opts.tool = { kind: 'timer', do: 'start', seconds: 2, label: '', lang: 'en' }; window.askText('timer'); await says('Tap: pause');
     page.opts.tool = captions; window.askText('start captions'); await page.shows('Tap: start'); page.tap(); await page.shows('MIC ON');
-    await says("Time's up"); page.tap(); await page.shows('A timer rang');
+    await says("Time's up"); await new Promise((done) => setTimeout(done, 700));      // a person takes a moment to see the ring
+    page.tap(); await page.shows('A timer rang');
   });
   assert.deepEqual(mic(r), [true, false]);
 });

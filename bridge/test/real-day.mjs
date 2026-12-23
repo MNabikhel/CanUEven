@@ -485,10 +485,7 @@ await step('"Forget everything", and deleting what was kept', async () => {
   tidy('after deleting');
 });
 
-await step('the screens in a browser', async () => {
-  await ok('pc/memory-answer', { yes: false });   // "Shall I remember what you say?": every button is pressed here, and a yes would keep the evening's question
-  await browser();
-});
+await step('the screens in a browser', async () => { await browser(); });
 
 await step('the evening', async () => {
   shows((await ask('What a day. Tell me a short poem.')).reply, /The model says/, 'the last question');

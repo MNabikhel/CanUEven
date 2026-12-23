@@ -16,9 +16,6 @@ const ours = (file) => fs.readFileSync(new URL(file, import.meta.url), 'utf8').r
 // Without the part about about.json (NAME, ABOUT and USES stand for it here) and its small example (there are better ones below)
 const theApi = () => (api ||= ours('../glassapps/api.md').replace(/\n## (?:about\.json|Example)\n[^]*?(?=\n## |$)/g, '').trim());
 
-// What the wearer said earlier (glassapps/api.md, "memory")
-const MEMORY_PART = `To read what the wearer said earlier about the app's own subject, add this line, with the subjects last: USES: memory | lines | why | kitchen, renovation`;
-
 const RULES = `You write small personal apps for smart glasses. The wearer said in one sentence what they want. You answer with a finished app that works the first time. They are not a developer and never see the code.
 
 # How to answer
@@ -131,20 +128,13 @@ function hearsIn(lines) {
 // ---- the sketch (lane-instant-apps) ---- SKETCH_RULE before the examples, and withSketches() adds one to each; readReply() reads the app without it: builder/sketch.mjs has the words
 // A wish for something the wearer tells: then the one example of a small model is the app that listens
 const TELLS = /\b(?:says?|tells?|speak|talk|dictate|call out|log|notes?|notebook|write down|jot|lists?|records?|diary|journal|spen[dt]|expenses?|names?|who|remember)\b|[说說讲講记記]|告[诉訴]|清[单單]|花了/i;
-// ... and the part about the memory is for a wish about what was said (small models have little room)
-const ABOUT_SAID = /\b(?:remember(?:ed)?|memory|said|told|mention(?:ed)?)\b|记得|記得|记住|記住|说过|說過/i;
 const example = (n) => `# A complete answer\n\nThe wish: ${EXAMPLES.split('\n\nThe wish: ')[n]}`;
 // The table of limits is the longest part a small model can do without: the trial run tells it when an app goes over one.
 const fewLimits = (text) => text.replace(/\n## Limits\n[^]*?(?=\n## )/, '\n## Limits\n\nHalf a second of work for each call (waiting for `await g...` does not count). An app that hangs is stopped.\n');
 /** short: for a model on this computer, which has less room: one of the examples, the one nearest to the wish. */
 /** A model on this computer is told the names of the choices, so it is not told how to fetch them: it has less room. */
 const ownApi = () => theApi().replace(/^\| `await g\.choices\(.*\n/m, '').replace('`g.use`, `g.choices`, `g.has`', '`g.use`, `g.has`').replace(' It asks the wearer nothing: offer what needs it only then.', '');
-export function instructions({ short = false, wish = '' } = {}) {
-  const memory = !short || ABOUT_SAID.test(wish);
-  const own = short ? ownApi() : theApi();
-  const api = memory ? own : own.replace(/\n### `memory`[^]*?(?=\n###? |$)/, '');
-  return `${RULES}${short ? fewLimits(api) : api}\n\n${HEARS_PART}\n\n${SKETCH_RULE}\n\n${memory ? `${MEMORY_PART}\n\n` : ''}${short ? example(TELLS.test(wish) ? 4 : 1) : EXAMPLES}`;
-}
+export const instructions = ({ short = false, wish = '' } = {}) => `${RULES}${short ? fewLimits(ownApi()) : theApi()}\n\n${HEARS_PART}\n\n${SKETCH_RULE}\n\n${short ? example(TELLS.test(wish) ? 4 : 1) : EXAMPLES}`;
 
 // All are run by the checks (test/builder.test.mjs), like any app a model writes.
 export const EXAMPLES = withSketches(ours('./examples.md').trim());
@@ -185,7 +175,7 @@ export function firstMessage({ wish, lang = 'en', connected = [], current = null
   const lines = [connectorText(kindsOf(connected).told, wish, most), `The wearer's language: ${LANGUAGE[lang] ?? 'English'}.`, ''];
   if (current) {
     lines.push('Here is an app that exists:', '', `NAME: ${current.name}`, `ABOUT: ${current.about}`,
-      ...current.uses.flatMap((u) => u.tools.map((t) => `USES: ${u.connector} | ${t} | ${u.why}${u.about ? ` | ${u.about.join(', ')}` : ''}`)), ...declared(current), '```js', current.code.trim(), '```', '',
+      ...current.uses.flatMap((u) => u.tools.map((t) => `USES: ${u.connector} | ${t} | ${u.why}`)), ...declared(current), '```js', current.code.trim(), '```', '',
       `The wearer wants this changed: ${wish}`, '',
       'Change only that and what follows from it, and keep the name unless they ask for another. Keep reading what the app has already saved: the same keys, the same form. Answer with the complete new app in the same form as before.');
     if (current.recipe) lines.push('', keptForm(current.recipe));            // lane-instant-apps: made without a model, and it has kept something
@@ -232,7 +222,6 @@ export function readReply(reply, { wish = '', known = null } = {}) {
     const [connector, tool, ...why] = said.split('|').map((s) => s.trim().replace(/^[`"']+|[`"']+$/g, ''));
     if (!connector || /^(?:none|nothing|no|n\/a|-)\b/i.test(connector) || !tool) continue;
     const mine = uses.find((u) => u.connector === connector) ?? (uses.push({ connector, tools: [], why: '' }), uses.at(-1));
-    if (connector === 'memory') { mine.about = String(why.pop() ?? '').split(/[,，、]/).map((s) => s.trim()).filter(Boolean); }
     // "add_todo: to put it on your list": the reason written after a colon instead of a line
     const [, names, rest] = tool.match(/^([\w.\/-]+(?:\s*,\s*[\w.\/-]+)*)(?:\s*[:(]\s*(.*?)\)?)?$/) ?? [null, tool, ''];
     // Two tools of one connector: the wearer hears both reasons in the one question ("to see which lights are on; to turn them off")

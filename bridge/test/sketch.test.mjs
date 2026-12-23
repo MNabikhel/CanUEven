@@ -121,6 +121,7 @@ function workshop(answers, { cloud = true, now = Date.now } = {}) {
   const maker = makeMaker({ store, runner, now, log: (...x) => w.logs.push(x), builder: () => ({ provider, service: 'anthropic', workIq: w.workIq, local: w.local }), inTurn: (fn) => (queue = queue.then(fn)) });
   const next = async () => { await until(() => go); const f = go; go = null; f(); await new Promise((r) => { setTimeout(r, 5); }); };
   const writes = () => until(() => go);
+  const begin = maker.begin; maker.begin = (request, how = {}) => begin(request, { tapped: true, ...how });      // these press for their builds
   return Object.assign(w, { dir, store, maker, next, writes, settled: (id) => until(() => { const n = maker.news(id); return n.state !== 'building' && n; }) });
 }
 const HALF = `${HEAD}SKETCH:\n${LINE[0]}\n${LINE[1]}\n`, FAULTY = whole().replace('this.n++;', 'nothing.there;');
@@ -157,7 +158,9 @@ function glasses(w, clock) {
     get: async (route) => { const [name, q] = route.split('?'); return name === 'builder-news' ? JSON.parse(JSON.stringify(builder.phone['GET builder-news'](ctx, { query: new URLSearchParams(q) }))) : {}; },
     post: async (name, body) => { g.posts.push([name, body]); const f = builder.phone[`POST ${name}`]; if (!f) throw new Error('not in this check'); return f(ctx, { body }); }, hear: async () => false, deaf() {} });
   const pass = async (s) => { for (let i = 0; i < s; i++) { clock.now += 1000; tools.tick(); await new Promise((r) => { setTimeout(r, 3); }); } };
-  const say = async (text) => { tools.away(); ctx.about = tools.about; const asked = await builder.match(text, ctx); if (!asked) return null; const { reply, tool } = await builder.run(asked, ctx); if (tool) tools.take(tool); await new Promise((r) => { setTimeout(r, 3); }); return { asked, reply }; };
+  const say = async (text) => { tools.away(); ctx.about = tools.about; const asked = await builder.match(text, ctx); if (!asked) return null; const { reply, tool } = await builder.run(asked, ctx); if (tool) tools.take(tool); await new Promise((r) => { setTimeout(r, 3); });
+    if (tool?.do === 'offer') { clock.now += 2000; tools.tap(); await new Promise((r) => { setTimeout(r, 20); }); }      // a cloud service builds: the wearer presses
+    return { asked, reply }; };
   return Object.assign(g, { tools, pass, say, ctx, on: () => g.drawn.at(-1), shows: () => g.pictures.at(-1) });
 }
 const wordsOf = (p) => p.shapes.flatMap((s) => (s.text !== undefined ? [s.text] : []));

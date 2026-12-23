@@ -101,8 +101,9 @@ function cardLines(reply) {
   }
   return out.map((l) => l.text);
 }
-/** The cards out of a model's reply, or of what the owner pasted: [[front, back], ...]. */
-export function readCards(reply, most = MOST) {
+/** The cards out of a model's reply, or of what the owner pasted: [[front, back], ...].
+ *  typed: what the owner wrote is taken as it is: nothing is cut short, and "taxi = taxi" is a card. */
+export function readCards(reply, most = MOST, { typed = false } = {}) {
   const lines = cardLines(reply);
   // the mark most lines have between the sides; "=" is what was asked for
   const marks = [/\s*(?:=|→|=>|\t)\s*/u, /\s+[-–—]\s+/u, /\s*[:：]\s*/u];
@@ -111,9 +112,9 @@ export function readCards(reply, most = MOST) {
   for (const line of mark ? lines : []) {
     const at = line.match(/\s+(?:=|→|=>)\s+/u) ?? line.match(mark);          // "a=b = c" is a card about a=b
     if (!at?.index) continue;
-    const front = cut(line.slice(0, at.index), FRONT), back = cut(line.slice(at.index + at[0].length), BACK), key = front.toLowerCase();
-    if (/^(?:(?:中文)?意思|答案|meaning|answer)$/iu.test(back)) continue;       // the pattern itself, written out as a title
-    if (!front || !back || key === back.toLowerCase() || seen.has(key)) continue;
+    const front = cut(line.slice(0, at.index), typed ? Infinity : FRONT), back = cut(line.slice(at.index + at[0].length), typed ? Infinity : BACK), key = front.toLowerCase();
+    if (!typed && /^(?:(?:中文)?意思|答案|meaning|answer)$/iu.test(back)) continue;       // the pattern itself, written out as a title
+    if (!front || !back || (!typed && key === back.toLowerCase()) || seen.has(key)) continue;
     seen.add(key); out.push([front, back]);
   }
   return out.slice(0, most);
@@ -263,7 +264,10 @@ export default {
     'GET cards': async (ctx) => summary(cardStore(ctx.folder)),
     'POST cards-save': async (ctx, { body }) => {
       const store = cardStore(ctx.folder);
-      const text = String(body?.text ?? ''), list = readCards(text, IN_A_SET);
+      const text = String(body?.text ?? ''), list = readCards(text, IN_A_SET, { typed: true });
+      // never cut short without saying so: nothing is saved, and what was typed stays in the box
+      const long = list.find(([f, b]) => [...f].length > FRONT || [...b].length > BACK);
+      if (long) throw problem(`Not saved. The card "${cut(long[0], 40)}" is too long for the glasses: the word can have 80 characters and the meaning 120. Shorten it, then save again.`);
       // was: the set as the form got it. Changed since, and not to these very cards: nothing is written over it
       if (body?.id && body.was) {
         const now = store.read(body.id), mark = (title, cards) => JSON.stringify([title, cards]), there = mark(now.title, now.cards.map((c) => [c.front, c.back]));

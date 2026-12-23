@@ -144,6 +144,11 @@ const NEEDS_PRESS = say('Read it, then press the button yourself.', '请先阅�
 const press = (place, notice, about, label, more = {}) => ({ kind: 'press', place, notice, about, label, en: NEEDS_PRESS.en, zh: NEEDS_PRESS.zh, done: () => say('Done.', '好了。'), ...more });
 const show = (place, about, en, zh) => ({ kind: 'show', place, about, label: say('Show me', '打开看看'), en, zh });
 const done = (en, zh) => () => say(en, zh);
+// What a press says of this computer as it is: which button, by its name on the screen, or that there is nothing to press
+// it for (none).
+const connected = (words, nothing) => (state) => (state.names.services.length ? words : nothing);
+const DISCONNECT = connected(say('Press "Change" beside the one you mean, then "Disconnect".', '请按要断开的那一项旁边的“更改”，再按“断开”。'), say('Nothing is connected.', '还没有连接任何服务。', { none: true }));
+const NOTHING_CONNECTED = connected(null, say('Nothing is connected.', '还没有连接任何服务。', { none: true }));
 const onCloud = (s) => s.answers === 'claude' || s.answers === 'chatgpt';
 
 const GO = { home: 'home.trouble', apps: 'apps.list', things: 'things.notes', connectors: 'connect.list', settings: 'answers.from', sayings: 'home.sayings' };
@@ -539,13 +544,16 @@ export const ACTIONS = {
   'apps.put-away': press('apps.list', 'N13', 'Put an included app away', say('Put an app away', '收起应用'), { values: APP }),
   'apps.forget-kept': press('apps.list', 'N13', 'Delete what an app has saved', say('Clear what an app saved', '清除应用保存的内容'), { values: APP }),
   'apps.builder': press('apps.build', 'N2', 'Let a cloud service build the apps', say('Choose who builds apps', '选择谁来做应用'), { holds: (s) => s.builder === 'cloud', done: done('Apps are built by the cloud service now.', '应用现在由云端服务来做。') }),
-  'notes.delete': press('things.notes', 'N13', 'Delete notes', say('Delete notes', '删除笔记')),
+  'notes.delete': press('things.notes', 'N13', 'Delete notes', say('Delete notes', '删除笔记'), {
+    // how many notes there are is not the chat's to read (server.mjs), and "Delete all notes" is there from two on
+    en: 'Each note has a "Delete" button under it. With two or more, "Delete all notes" is below them.', zh: '每条记事下面都有“删除”按钮。有两条以上时，最下面还有“删除全部记事”。',
+  }),
   'connect.calendar': press('connect.add', 'N7', 'Connect a calendar', say('Connect a calendar', '连接日历'), { holds: (s) => s.calendar, done: done('Your calendar is connected.', '日历已连接。') }),
   'connect.service': press('connect.add', 'N8', 'Connect a service such as a to-do list', say('Connect a service', '连接服务'), { holds: (s) => s.names.services.length > 0, done: done('It is connected.', '已经连接好。') }),
-  'connect.again': press('connect.list', 'N8', 'Sign in to a service again', say('Sign in again', '重新登录')),
-  'connect.remove': press('connect.list', 'N12', 'Disconnect a service', say('Disconnect', '断开连接')),
+  'connect.again': press('connect.list', 'N8', 'Sign in to a service again', say('Sign in again', '重新登录'), { tell: NOTHING_CONNECTED }),
+  'connect.remove': press('connect.list', 'N12', 'Disconnect a service', say('Disconnect', '断开连接'), { tell: DISCONNECT }),
   'connect.cloud-reads': press('connect.list', 'N11', 'Let the cloud service read what connected services answer', say('Let the cloud read my services', '允许云端读取我的服务')),
-  'connect.tool': press('connect.list', 'N10', 'Switch what a service may do on or off', say('Change a service tool', '更改服务能做的事')),
+  'connect.tool': press('connect.list', 'N10', 'Switch what a service may do on or off', say('Change a service tool', '更改服务能做的事'), { tell: NOTHING_CONNECTED }),
   'connect.encrypted-off': press('connect.list', '', 'Show the calendar over any connection', say('Allow any connection', '任何连接都可以')),
   'notes.encrypted-off': press('things.notes', '', 'Show notes over any connection', say('Allow any connection', '任何连接都可以')),
 

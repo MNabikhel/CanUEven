@@ -130,7 +130,7 @@ test('everything on Connectors has its Chinese words, also what a calendar or a 
 });
 
 test('everything on My things has its Chinese words, also what the computer answers there', () => {
-  const NAMES = ['Word', 'Markdown', 'Files', 'Enter', 'Escape', 'Content-Type', '7 small'], FILES = ['index', 'rows', 'papers', 'kept', 'memory', 'stage', 'cards', 'speech'].map((f) => read(`panel/${f}.js`));
+  const NAMES = ['Word', 'Markdown', 'Files', 'Enter', 'Escape', 'Content-Type', '7 small'], FILES = ['index', 'rows', 'papers', 'kept', 'stage', 'cards', 'speech'].map((f) => read(`panel/${f}.js`));
   const said = [...seenIn(screen('things')), ...FILES.flatMap((code) => sentencesIn(code))]; assert.ok(said.length > 150, String(said.length));
   assert.deepEqual(stillEnglish(said).filter((x) => !NAMES.includes(x)), []);
   const answers = [...refusedIn(...['kept', 'papers', 'cards', 'stage', 'speech'].map((f) => `features/${f}.mjs`)), ...sentencesIn(/const SAY = \{[^]*?\n\};/.exec(read('papers/read.mjs'))[0])]; assert.ok(answers.length > 30, String(answers.length));
@@ -141,7 +141,7 @@ test('everything on My things has its Chinese words, also what the computer answ
 });
 
 test('the notices on My things say everything they said, in both languages', () => {
-  const t = wordsIn('zh', screens.ZH, screens.FORMS), said = [...seenIn(screen('things')), ...['kept', 'memory', 'papers', 'stage', 'index'].flatMap((f) => sentencesIn(read(`panel/${f}.js`)))];
+  const t = wordsIn('zh', screens.ZH, screens.FORMS), said = [...seenIn(screen('things')), ...['kept', 'papers', 'stage', 'index'].flatMap((f) => sentencesIn(read(`panel/${f}.js`)))];
   for (const [en, zh] of [[/do not keep passwords or card numbers/, /不要记密码或银行卡号/], [/Anyone who can use your account on this computer can read what is kept/, /能使用你这台电脑账户的人都能看到/], [/The glasses show the words first, and a tap keeps them/, /先显示文字，轻点才会记下/], [/No AI model is shown what is kept/, /不会给任何 AI 模型看/],
     [/travels to the phone unencrypted/, /不加密地传到手机/], [/Your papers are never sent to a cloud service/, /你的文件绝不会发送给云端服务/], [/travels to your phone like any other answer/, /和其他回答一样，会传到你的手机/], [/It is not saved\.$/, /不会保存/], [/It stays on this computer\.$/, /只留在这台电脑上/]]) {
     const one = said.find((x) => en.test(x)); assert.ok(one, String(en)); assert.match(t(one), zh);
@@ -536,7 +536,7 @@ test('a change that failed while its app was not open: the ways out lead to that
   // no model answered: "Try again" asks for the change to that app, not to none
   own.show(''); pc.jobs = [{ ...failed[0], kind: 'noModel' }]; await own.refresh();
   const again = act('app-now', 'again').onclick; pc.jobs = []; again(); await settle();
-  assert.deepEqual(pc.bodies.at(-1), { id: 'push', request: 'bigger' });
+  assert.deepEqual(pc.bodies.at(-1), { id: 'push', request: 'bigger', stays: false });
 }));
 
 test('before the computer has answered, the screen Apps shows no empty button and no line that waits for its words', () => {
@@ -734,6 +734,11 @@ test('nothing in the frame jumps or is squeezed: room is kept while things load,
   assert.match(narrow, /summary \{ grid-template-columns: fit-content\(60%\) minmax\(0, 1fr\)/);
   assert.match(panel, /#home-wait \{[^}]*flex-wrap: nowrap/);
   assert.match(panel, /\.menu \.news \{[^}]*display: inline-block/, 'read out as two words, not "Try itnew"');
+});
+
+test('a phone-sized window with very large text: the four touches share the width, and do not push the page sideways (everybody 6)', () => {
+  const from = panel.indexOf('@media (max-width: 800px)'), narrow = panel.slice(from, panel.indexOf('@media (prefers-reduced-motion', from));
+  assert.match(narrow, /\.touches \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \} \.touches \.btn \{ white-space: normal; \}/);
 });
 
 test('Settings does not move when the saved settings arrive: the line under "Send by itself" has its room, as most will see it', () => {

@@ -6,7 +6,7 @@ const HAN = /\p{Script=Han}/u;
 /** A timer's answer on one line. It runs on the screen beside the chat, so nothing is said about the glasses. */
 const oneLine = (reply) => reply.replace(OPENS, '').split('\n').filter(Boolean).join(HAN.test(reply) ? '，' : ', ') || reply;
 // Captions listen, and the computer's screens have no microphone for them.
-const NEEDS_GLASSES = { captions: { en: 'Not done: captions. Say it on the glasses, which can listen.', zh: '没有执行：字幕。请在眼镜上说，眼镜能听到声音。' } };
+const NEEDS_GLASSES = { captions: { en: 'Not done: captions. Say it on the glasses, which can listen.', zh: '没有做：字幕。请在眼镜上说，眼镜能听到声音。' } };
 
 export function makeAssistant(hands) {
   return {

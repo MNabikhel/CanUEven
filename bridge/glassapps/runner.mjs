@@ -17,11 +17,6 @@ import { layout, under, linesOf, pagesOf, oneLine, exact, seen } from './screen.
 import { questionShapes } from './question.mjs';
 import { inWords } from './store.mjs';
 import { mayHear } from './hears.mjs';
-import { all as remembered, settings as memorySettings, removals } from '../memory/store.mjs';
-import { mentions } from '../memory/find.mjs';
-import { rememberTurn, mayTellModel } from '../memory/note.mjs';
-import { turnDone } from '../memory/shown.mjs';
-import { mayUse } from '../assistant/allowed.mjs';
 import { OFF } from '../features/off.mjs';
 import { LINES, LINE_WIDTH, nextLine } from '../glasses/text.js';
 
@@ -51,8 +46,6 @@ const WORDS = {
     notConnected: '{app} needs "{what}", and that is not connected. Open Connectors in CanUEven on the computer.', cloud: '{app} has looked at what you connected, and the AI in use is a cloud service. Allow that first, under Connectors in CanUEven on the computer.', stays: '{app} was made, changed or used while Work IQ was on, so it asks only an AI on this computer, and the AI in use is somewhere else.', noModel: 'The AI did not answer.', mic: 'The microphone did not start.',
     sealed: 'This app has looked at what you connected. That is shown only over an encrypted connection, and this one is not. In CanUEven on the computer, open Home and scan the code for "From anywhere".', sealedNote: 'What it says is shown only over an encrypted connection. Use the code for "From anywhere" on Home.',
     visit: 'Tap: open   Up: undo', visitAsk: "Tap: do it   Double tap: don't", visitLook: 'Tap: open', takenBack: 'Taken back', notDone: 'Nothing was noted.',
-    lookMemory: '{app} wants to know what you said about {subjects}', readsMemory: 'It may read those lines from now on, but not keep them.',
-    memoryShut: 'Memory cannot be used: Work IQ is on, or remembering is switched off.', memoryAsk: '{app} reads what you said, so the AI in use may not be asked. To allow it: on the computer, My things, Memory.', memoryKeep: 'What was said is not kept by an app. Ask again instead.',
   },
   zh: {
     off: OFF.zh('{name}'),
@@ -66,8 +59,6 @@ const WORDS = {
     notConnected: '“{app}”需要“{what}”，但还没有连接。请在电脑上的 CanUEven 里打开“连接”。', cloud: '“{app}”看过你连接的内容，而现在用的 AI 是云端服务。请先在电脑上的 CanUEven 的“连接”里允许。', stays: '“{app}”是在 Work IQ 开着时制作、修改或用过的，只能问这台电脑上的 AI，而现在用的 AI 不在这台电脑上。', noModel: 'AI 没有回答。', mic: '麦克风没有打开。',
     sealed: '这个应用看过你连接的内容。这些内容只在加密连接下显示，而现在的连接没有加密。请在电脑上的 CanUEven 里打开“主页”，扫描“在任何地方”的二维码。', sealedNote: '提醒的内容只在加密连接下显示。请使用“主页”里“在任何地方”的二维码。',
     visit: '轻点：打开   上滑：撤回', visitAsk: '轻点：执行   点两下：不要', visitLook: '轻点：打开', takenBack: '已撤回', notDone: '什么也没有记下。',
-    lookMemory: '“{app}”想知道你说过哪些关于{subjects}的话', readsMemory: '以后它都可以读取这些话，但不能保存。',
-    memoryShut: '现在不能使用记忆：Work IQ 开着，或者记忆已关掉。', memoryAsk: '“{app}”读取你说过的话，所以现在用的 AI 不能问。要允许的话，请在电脑上打开“我的内容”里的“记忆”。', memoryKeep: '应用不能保存你说过的话。需要时请再读取一次。',
   },
 };
 const fill = (s, values) => s.replace(/\{(\w+)\}/g, (_, k) => values[k] ?? '');
@@ -78,10 +69,6 @@ const SYSTEM = 'You answer for a small app on smart glasses. Reply with the answ
 
 const sleep = (ms) => new Promise((r) => { setTimeout(r, ms).unref?.(); });
 const newId = () => crypto.randomBytes(12).toString('base64url');
-const MOST_LINES_TOLD = 10;
-const bare = new WeakMap();                // a remembered line -> its own words without the answer, which no app gets
-const saidOnly = (line) => bare.get(line) ?? bare.set(line, { said: line.said }).get(line);
-const dayOf = (at) => { const d = new Date(at); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
 /** connectors(): the object of connectors/index.mjs, or null while there is none; may be async. log(line): never with an app's texts.
  *  may(id): may the assistant use it ("What the assistant may use")? No sentence reaches an app that is off, and no app looks in a service that is off.
@@ -140,11 +127,11 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
       const { shapes, words, bottom } = s.screen;
       Object.assign(s, { page: 0, pages: 1, marked: false });
       // words that have to be there (while Work IQ is on) stand over the picture, not under what an app may paint
-      const over = s.mark ? [{ box: [0, 222, 576, 34], fill: 0 }, { text: oneLine(s.mark), at: [288, 239], size: 20, align: 'center', light: 10, room: 560 }] : [];
-      s.picture = { shapes: [...shapes, ...over], bottom: under(bottom, w.close, s.sample ? w.sample : ''), words: [...(s.sample && !words.includes(w.sample) ? [w.sample] : []), words, ...(s.mark ? [s.mark] : [])].join('. ') };
-      return layout({ top: null, body: words || name, bottom }, { name, close: w.close, more: w.more, mark: s.mark, tag: s.sample ? w.sample : '' }).lines;
+      const over = [s.mark, s.zoneLine].filter(Boolean).flatMap((t, i) => [{ box: [0, 222 - 34 * i, 576, 34], fill: 0 }, { text: oneLine(t), at: [288, 239 - 34 * i], size: 20, align: 'center', light: 10, room: 560 }]);
+      s.picture = { shapes: [...shapes, ...over], bottom: under(bottom, w.close, s.sample ? w.sample : ''), words: [...(s.sample && !words.includes(w.sample) ? [w.sample] : []), words, ...[s.mark, s.zoneLine].filter(Boolean)].join('. ') };
+      return layout({ top: null, body: words || name, bottom }, { name, close: w.close, more: w.more, mark: s.mark, note: s.zoneLine, tag: s.sample ? w.sample : '' }).lines;
     }
-    const l = layout(s.screen ?? { top: null, body: s.started ? w.nothing : w.opening, bottom: null }, { page: s.page, follow: s.has.includes('up') && s.has.includes('down'), name, close: w.close, more: w.more, mark: s.mark, tag: s.sample ? w.sample : '' });
+    const l = layout(s.screen ?? { top: null, body: s.started ? w.nothing : w.opening, bottom: null }, { page: s.page, follow: s.has.includes('up') && s.has.includes('down'), name, close: w.close, more: w.more, mark: s.mark, note: s.zoneLine, tag: s.sample ? w.sample : '' });
     s.page = l.page; s.pages = l.pages; s.marked = l.marked;
     return l.lines;
   }
@@ -251,7 +238,6 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
   async function hasConnector(s, { connector }) {
     const use = s.about.uses.find((u) => u.connector === connector), all = await connectors();
     if (!use) throw fail(`"uses" in about.json does not name "${oneLine(connector)}".`, 'not-allowed');
-    if (connector === 'memory') return memoryOpen(s);
     for (const c of all?.find?.(connector) ?? all?.list().filter((x) => x.id === connector) ?? []) {
       if (!isOn(c)) continue;
       const tools = await all.tools(c.id).catch(() => []);
@@ -288,40 +274,6 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
     if (plan.tool === 'finish_todo' && only('id') && known.length === 1) return { head: fill(w.tick, at), lines: known };
     return null;
   }
-  // ---- the memory: the lines about the app's own subjects, never all of it (api.md) ----
-  const memoryOpen = (s) => !s.ctx.cfg?.workIq && mayUse(s.ctx.folder)('own:memory');
-  // an open app holds the lines it was given: it is closed when they may no longer be shown, or some were taken out
-  const stale = (s) => { if (s.given === undefined || (memoryOpen(s) && removals() === s.given)) return false; close(s.id); return true; };
-  async function useMemory(s, use, { tool, args }, box) {
-    const w = s.words, app = s.about.name, wanted = args?.about;
-    if (tool !== 'lines') throw fail('"memory" has one tool: "lines".', 'not-allowed');
-    if (!memoryOpen(s)) throw fail(w.memoryShut, 'not-allowed');
-    if (wanted !== undefined && !use.about.includes(wanted)) throw fail('"about" has to be one of the subjects in about.json.', 'not-allowed');
-    if (!memorySettings(s.ctx.folder).on) return { lines: [] };
-    const key = (list) => JSON.stringify([...(list ?? [])].sort()), which = `memory ${key(use.about)}`;
-    const covers = () => store.allowed(s.app).yes.some((y) => y.kind === 'memory' && y.connector === 'memory' && key(y.about) === key(use.about));
-    if (!covers()) {
-      if (s.refused.has(which)) throw fail(w.said, 'said-no');
-      s.allowing[which] ??= (async () => {
-        const subjects = s.lang === 'zh-Hant' ? await Promise.all(use.about.map((x) => s.ctx.script(x))) : use.about;
-        const others = s.about.uses.filter((u) => u !== use).map((u) => u.connector);
-        const yes = await yesNo(s, fill(w.lookMemory, { app, subjects: subjects.join(s.lang === 'en' ? ', ' : '、') }), [...(use.why ? [fill(w.why, { why: use.why.replace(/[.。]$/, '') })] : []), '', w.readsMemory, ...(others.length ? [fill(w.passes, { others: others.join(', ') })] : [])], w.allow);
-        if (yes) { const a = store.allowed(s.app); store.allow(s.app, { ...a, memory: true, yes: [...a.yes.filter((y) => y.connector !== 'memory'), { connector: 'memory', kind: 'memory', name: `Memory: ${use.about.join(', ')}`, about: use.about, tools: ['lines'], at: now() }] }); }
-        else if (!s.closed) s.refused.add(which);
-      })().finally(() => { delete s.allowing[which]; });
-      await s.allowing[which];
-      if (s.closed || !covers()) throw fail(w.said, 'said-no');
-      if (!memoryOpen(s)) throw fail(w.memoryShut, 'not-allowed');               // switched while the question stood
-      if (!memorySettings(s.ctx.folder).on) return { lines: [] };
-    }
-    const kept = remembered(s.ctx.folder, now()), about = wanted === undefined ? use.about : [wanted], lines = [];
-    for (let i = kept.length - 1; i >= 0 && lines.length < MOST_LINES_TOLD; i--) {
-      if (about.some((subject) => mentions(saidOnly(kept[i]), subject))) lines.push({ said: kept[i].said, at: kept[i].at, day: dayOf(kept[i].at) });
-    }
-    box.guard(lines.map((l) => l.said), w.memoryKeep);                           // before the app has them
-    if (lines.length) s.given ??= removals();
-    return { lines };
-  }
   /** The connector an app may use this tool of, after the wearer's yes: asked for if it was not given yet. */
   async function allowedTo(s, connector, tool) {
     const w = s.words, app = s.about.name, use = s.about.uses.find((u) => u.connector === connector);
@@ -335,7 +287,7 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
       // two calls at once ask one question
       s.allowing[which] ??= (async () => {
         const known = await all.tools(c.id).catch(() => []), reads = (t) => known.find((x) => x.name === t)?.reads === true, changes = use.tools.some((t) => !reads(t)), looks = use.tools.some(reads);
-        const others = s.about.uses.filter((u) => u !== use && u.connector !== 'memory').map((u) => all.list().find((x) => x.id === u.connector)?.name ?? u.connector);
+        const others = s.about.uses.filter((u) => u !== use).map((u) => all.list().find((x) => x.id === u.connector)?.name ?? u.connector);
         // and what it was allowed before a change took that out of "uses": it can still have kept something of it
         const named = new Set(s.about.uses.flatMap((u) => (all.find?.(u.connector) ?? [{ id: u.connector }]).map((x) => x.id)));
         for (const y of store.allowed(s.app).from) { const x = all.list().find((o) => o.id === y.connector && o.made === y.made); if (x && x.id !== c.id && x.kind !== 'example' && !named.has(x.id)) others.push(x.name); }
@@ -365,9 +317,7 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
     const at = (await all.tools(c.id)).find((t) => t.name === tool)?.args ?? [];
     return String(field).split('.').reduce((found, name) => { const f = found.fields?.find((x) => x.name === name); return f ?? {}; }, { fields: at }).choices ?? [];
   }
-  async function useConnector(s, { connector, tool, args }, box) {
-    const mem = connector === 'memory' && s.about.uses.find((u) => u.connector === 'memory');      // CanUEven's own: no connector
-    if (mem) return useMemory(s, mem, { tool, args }, box);
+  async function useConnector(s, { connector, tool, args }) {
     const w = s.words, app = s.about.name, { all, c } = await allowedTo(s, connector, tool);
     let changed = '';                                                            // how the thing is now, when it changed under the question
     const confirm = async (plan) => {
@@ -393,7 +343,7 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
   function sourceGone(isGone, removed) {
     for (const { id: app } of store.list()) {
       try {
-        const a = store.allowed(app), here = (y) => y.kind === 'memory' || !isGone(y), yes = a.yes.filter(here), from = (a.from ?? []).filter(here);
+        const a = store.allowed(app), here = (y) => !isGone(y), yes = a.yes.filter(here), from = (a.from ?? []).filter(here);
         // a damaged file does not say what the app looked at: a connection it asks for that is removed now counts
         const unsure = a.damaged && removed && (store.get(app).uses ?? []).some((u) => ['calendar', 'todos', removed].includes(u.connector));
         if (!unsure && yes.length === a.yes.length && from.length === (a.from ?? []).length) continue;
@@ -404,11 +354,9 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
   /** The codes of connectors/ as the few an app has to know. */
   const CODES = { 'said-no': 'said-no', 'not-connected': 'not-connected', 'sign-in': 'not-connected', 'no-tool': 'not-connected', off: 'not-connected', 'not-allowed': 'not-allowed', 'too-many': 'limit', limit: 'limit' };
   async function askModel(s, { text }) {
-    const { cfg } = s.ctx, all = await connectors(), a = store.allowed(s.app);
-    // an app that reads what was said, or did: it may have the lines in what it asks
-    if ((a.memory || s.about.uses.some((u) => u.connector === 'memory')) && !mayTellModel(cfg, s.ctx.folder)) throw fail(fill(s.words.memoryAsk, { app: s.about.name }), 'not-allowed');
+    const { cfg } = s.ctx, all = await connectors();
     // Asked of connectors/ whenever the app can know something from one, now or from an earlier time; without that part, only this computer's model counts as safe.
-    if ((s.about.uses.some((u) => u.connector !== 'memory') || a.looked) && !(all?.mayTell ? all.mayTell(cfg) : !cfg?.provider?.cloud)) throw fail(fill(s.words.cloud, { app: s.about.name }), 'not-allowed');
+    if ((s.about.uses.length || store.allowed(s.app).looked) && !(all?.mayTell ? all.mayTell(cfg) : !cfg?.provider?.cloud)) throw fail(fill(s.words.cloud, { app: s.about.name }), 'not-allowed');
     // what it asks is made of its own code, and that stays on this computer (builder/stays.mjs)
     const away = cfg?.provider?.cloud || cfg?.builder?.questionsHere === false;       // a cloud service, or an LM Studio on another machine
     if (away && (store.stays(s.app) || store.knowsWork(s.app))) throw fail(fill(s.words.stays, { app: s.about.name }), 'not-allowed');
@@ -437,15 +385,13 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
     if (problem) throw fail(problem, 'failed');
     s.heardLast = Boolean(words);
     if (words && s.ctx.cfg?.workIq) store.heardWork(s.app);                      // before the app has them
-    if (words && s.about.others) turnDone(null);                               // not kept, and it ends the sentence before all the same
-    if (words && !s.about.others) rememberTurn(s.ctx.folder, s.ctx.cfg, undefined, { said: words, via: 'app', app: s.about.name }, { log });     // the person said it, but in an app where someone else speaks ("others" in about.json)
     return words ?? '';
   }
   const DOES = { use: useConnector, choices: choicesOf, has: hasConnector, ask: askModel, listen };
   function call(s, box, { id, op, args }) {
     s.waits.add(id);
     const { waits } = s;
-    DOES[op](s, args, box).finally(() => waits.delete(id)).then((value) => s.closed || box.answer(id, value), (e) => s.closed || box.refuse(id, e?.code === 'held' ? s.words.held : e?.message ?? 'That did not work.', CODES[e?.code] ?? 'failed'))
+    DOES[op](s, args).finally(() => waits.delete(id)).then((value) => s.closed || box.answer(id, value), (e) => s.closed || box.refuse(id, e?.code === 'held' ? s.words.held : e?.message ?? 'That did not work.', CODES[e?.code] ?? 'failed'))
       .then(() => draw(s));
   }
 
@@ -455,9 +401,9 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
   function noteFault(s, { message, hint = '', line = 0, what = '', code = '', own = false }) {
     if (message === s.words.held) return;                                      // another program had its file open: no mistake of the app, so no repair is offered
     let looked = true;
-    try { const a = store.allowed(s.app); looked = a.looked || Boolean(a.memory); } catch { /* then rather too little */ }
+    try { looked = store.allowed(s.app).looked; } catch { /* then rather too little */ }
     const kind = String(message).match(/^\w*Error(?=:)/)?.[0] ?? 'An error', codes = ['said-no', 'not-connected', 'not-allowed', 'limit', 'failed'];
-    faults.set(s.app, { message: `${own || !looked ? message : `${kind}${codes.includes(code) ? ` (${code})` : ''}. Its words are left out, because the app has looked at something connected or remembered.`}${hint ? ` ${hint}` : ''}`, line, what, at: now() });
+    faults.set(s.app, { message: `${own || !looked ? message : `${kind}${codes.includes(code) ? ` (${code})` : ''}. Its words are left out, because the app has looked at something connected.`}${hint ? ` ${hint}` : ''}`, line, what, at: now() });
   }
   function trouble(s, { text, soft = false, message = '', hint = '', line = 0, what = '', code = '', own = false }) {
     noteFault(s, { message: message || text, hint, line, what, code, own });
@@ -633,11 +579,11 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
   }
   /** Its screen as the page gets it, with a bottom line that is CanUEven's. */
   function visitView(s, screen, bottom) {
-    const w = s.words, tag = s.sample ? w.sample : '', more = { name: s.about.name, close: w.close, more: w.more, tag };
+    const w = s.words, tag = s.sample ? w.sample : '', more = { name: s.about.name, close: w.close, more: w.more, tag, note: s.zoneLine };
     if (!screen?.shapes) return { lines: layout({ ...screen, bottom }, more).lines };
     return {
       lines: layout({ top: null, body: screen.words || s.about.name, bottom }, more).lines,
-      picture: { shapes: screen.shapes, bottom: under(bottom, w.close, tag), words: [...(tag && !screen.words.includes(tag) ? [tag] : []), screen.words].join('. ') },
+      picture: { shapes: [...screen.shapes, ...(s.zoneLine ? [{ box: [0, 222, 576, 34], fill: 0 }, { text: oneLine(s.zoneLine), at: [288, 239], size: 20, align: 'center', light: 10, room: 560 }] : [])], bottom: under(bottom, w.close, tag), words: [...(tag && !screen.words.includes(tag) ? [tag] : []), screen.words, ...(s.zoneLine ? [s.zoneLine] : [])].join('. ') },
     };
   }
   /** Would there be less than before: something kept is empty now, or a list in it is shorter or a part of it gone? Looked at here, for an app can be wrong about it. */
@@ -672,12 +618,12 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
   /** The app's name and CanUEven's own words, in the wearer's language. */
   async function wordsFor(app, lang, ctx) {
     const about = await inWords(store.get(app), lang, ctx.script), own = lang === 'en' ? WORDS.en : WORDS.zh;
-    return { about, words: lang === 'en' ? own : Object.fromEntries(await Promise.all(Object.entries(own).map(async ([k, v]) => [k, await ctx.script(v)]))) };
+    const zoneLine = ctx.zoneLine && lang !== 'en' ? await ctx.script(ctx.zoneLine) : ctx.zoneLine ?? '';
+    return { about, zoneLine, words: lang === 'en' ? own : Object.fromEntries(await Promise.all(Object.entries(own).map(async ([k, v]) => [k, await ctx.script(v)]))) };
   }
 
   /** One touch for an open app. When the app is closed meanwhile (s is in leaving), it still goes to the app, but not one that was meant for a question. */
   async function take(s, { what, n, seen: shownFor }) {
-    if (stale(s)) return { id: s.id, gone: true };
     const asked = s.dialogs.length;
     const sealed = await seal(s), carried = leaving.has(s) && !asked && !s.problem && !behind(s);
     if (sealed || (s.closed && !carried)) return sent(s);
@@ -772,10 +718,10 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
     },
     /** Opens an app for a page. ctx: what a feature works with (features/index.mjs), not tied to one request. */
     async open(app, { lang = 'en', hour12, ctx }) {
-      const { about, words } = await wordsFor(app, lang, ctx);
+      const { about, words, zoneLine } = await wordsFor(app, lang, ctx);
       while (sessions.size >= SESSIONS) close([...sessions.values()].sort((a, b) => a.seenAt - b.seenAt)[0].id);
       const s = {
-        id: newId(), app, about, lang, hour12: typeof hour12 === 'boolean' ? hour12 : undefined, words, ctx, n: 0, key: '', lines: null, sentAt: 0, seenAt: now(), lookers: new Set(), bell: null, dialogs: [],
+        id: newId(), app, about, lang, hour12: typeof hour12 === 'boolean' ? hour12 : undefined, words, zoneLine, ctx, n: 0, key: '', lines: null, sentAt: 0, seenAt: now(), lookers: new Set(), bell: null, dialogs: [],
         touchAt: 0, tapAt: 0, touchUsed: true, noAt: 0, fresh: false, closed: false, sealed: false, stop: new AbortController(), asks: new AbortController(), box: null,
       };
       sessions.set(s.id, s);
@@ -794,7 +740,6 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
       const s = there(id);
       if (!s) return { id, gone: true };
       contact(s, ctx);
-      if (stale(s)) return { id, gone: true };
       await seal(s);
       if (s.n === Number(n) && !s.closed) {
         await new Promise((resolve) => {
@@ -806,7 +751,7 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
         });
         if (!cancel?.aborted) s.seenAt = now();
       }
-      return stale(s) ? { id, gone: true } : answer(s);
+      return answer(s);
     },
     /** what: tap, up, down, or no (a double tap on a question). n: the screen it was meant for; seen: for how many ms that one was there. */
     async touch(id, touched, ctx) {
@@ -874,6 +819,7 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
     hidden,
     openNow: () => [...sessions.values()].map((s) => ({ session: s.id, app: s.app })),
     flush,
+    kept: (id, key) => dataOf(id).map.get(key),                                 // as it is now, saved or not yet
     end() { clearInterval(sweeper); for (const id of [...sessions.keys()]) close(id); for (const s of [...leaving]) gone(s); flush(); },
   };
 }

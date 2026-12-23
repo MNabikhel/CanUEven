@@ -162,23 +162,6 @@ cloud services, Microsoft's program and connected services.
   It deletes no files, and says which are still there. It cannot clear LM Studio's log files or
   what a cloud service already got.
 
-### What you said (the memory)
-
-Off until you answer yes to "Shall I remember what you say?". Then what you say is written to
-`bridge/kept/memory/` on your computer, so that you can ask for it later. You can read and delete
-everything under My things, and "forget that", said alone, shows
-the last thing: a tap deletes it. No sentence deletes anything by itself, so a sentence that was
-heard wrong stays too, until you delete it.
-
-- **A sentence that takes something back is not kept**, nor one with a note in it: "forget that",
-  "don't remember this", "off the record", "别记" and similar, anywhere in the sentence. This goes
-  by wording, so **an unusual way of saying it can be missed**. Look under My things when it matters.
-  Some harmless sentences are left out for the same reason ("I never forget it").
-- **What looks like a password, a code or a card number is not kept**, again by its wording.
-- **Nothing is kept while Work IQ is on**, and nothing other people say in an app where they speak.
-- **Remembered lines go only to a model on this computer.** ChatGPT, Claude and a model on another computer get
-  nothing of what is remembered, and there is no switch for it.
-
 ### When the microphone is on
 
 The display says so for as long as it is on. No sound is saved. The one exception is the
@@ -354,16 +337,27 @@ screen Apps.
 ### Apps that open on the computer
 
 Games that move, for example, are pages. You can ask for one from the glasses, but it opens only
-on the computer, inside a frame in the browser. The browser refuses it every connection, file,
+on the computer, inside a frame in the browser. The browser is told to refuse it every connection, file,
 pop-up and look at the screen around it. A script that CanUEven adds first also takes away WebRTC,
 a way for pages to connect directly to other computers. The page's address is a throwaway
 ticket, not the bridge key. Such a page keeps nothing and cannot use connected services. If it
 fails and you ask for a repair, the error message goes to the model that builds.
 
+**One gap, in some browsers.** A page can try to leave for an address, or ask the browser to get
+ready for one. The page at that address is never loaded, but the browser looks the name up and may
+greet it, so a few typed words put into a name can leave the computer. A recent Chrome or Chromium
+is told to refuse that too, and Chromium 159 did. Firefox, Safari and older browsers do not know
+that rule. Type nothing secret into a page app there.
+
 ### What the model that builds gets
 
 By default it is the model that answers your questions. On the screen Apps you can choose a cloud
 service only for building. That takes your own key and a tick. Your questions do not go there.
+
+**Nothing goes to a cloud builder unless you press for it.** Said or typed, a wish is only offered,
+with the company's name and your words, and nothing leaves until you tap. A wish for an app on the
+computer is built from the screen Apps. When the builder asks you one question back, your spoken
+answer goes to it without another tap.
 
 | It gets | It does not get |
 | --- | --- |

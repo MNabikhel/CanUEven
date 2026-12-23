@@ -2,7 +2,7 @@
 // Only once something can answer, so it never stands before the first answer. It blocks nothing: left alone,
 // nothing is remembered. Where the computer has no such address (yet), no card is shown.
 export const ASK = 'Shall I remember what you say? It stays on this computer.';
-export const LATER = 'Say "forget that", then tap, and the last thing is gone. You can read and delete everything in My things.';
+export const LATER = 'You can see or erase it in My things.';
 
 /** get(route) and post(route, data) speak to this computer's own screens. Answers what Home calls with "is it ready". */
 export function mountMemoryAsk({ box, get, post, say, make = (tag, props) => Object.assign(document.createElement(tag), props) }) {

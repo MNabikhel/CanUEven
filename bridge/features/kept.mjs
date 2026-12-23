@@ -50,10 +50,6 @@ export function readKept(folder, tries = 0) {
   return { on: on === true, encryptedOnly: encryptedOnly === true, items, strange, ...(Object.keys(more).length ? { more } : {}) };
 }
 
-/** "Forget these?" from the memory is tapped on the same screen; memory.mjs, which imports this file, puts its two here. */
-export const fromMemory = {};
-/** Takes notes out, for the memory's "forget what I said about ...". */
-export const dropKept = (folder, ids) => change(folder, (kept) => { kept.items = kept.items.filter((i) => !ids.includes(i.id)); });
 /** Written next to the old file and then put in its place: a full disk or a crash leaves the old one whole. */
 function writeKept(folder, kept) {
   const file = path.join(folder, FILE), fresh = `${file}.${process.pid}.new`;
@@ -273,7 +269,7 @@ function enRequest(said) {
 // Read with the traditional forms of the characters used below written as simplified ones, one
 // for one, so that the wearer's own words are cut out of the text as it was.
 const FORMS = Object.fromEntries('記记 這这 個个 條条 來来 刪删 對对 說说 過过 關关 於于 麼么 嗎吗 裡里 裏里 兒儿 誰谁 幾几 點点 時时 讓让 顯显 開开 筆笔 錄录 東东 內内 們们 問问 請请 幫帮 給给 別别 車车 號号 剛刚 煩烦 應应 該该 還还 樣样 訴诉 複复 寫写 覆复 話话 將将 後后'.split(' ').map((p) => [...p]));
-export const plainZh = (s) => [...s].map((c) => FORMS[c] ?? c).join('');
+const plainZh = (s) => [...s].map((c) => FORMS[c] ?? c).join('');
 const ZH_POLITE = /^(?:嗯+|呃|啊|好的?|那|哦|请问|请你?|麻烦|你?能不能|你?可不可以|你?可以|帮我|给我|帮忙|你?帮我|你能|你(?=记住|记下|记一下)|我要你|我想让你|[，, ])+/u;
 const ZH_THIS = '(?:这个|这条|这|它|那个|那条|这个回答|这个答案|刚才的(?:回答|答案|那个)?|刚才说的(?:话)?|上一个(?:回答|答案)|回答|答案)';
 
@@ -294,11 +290,10 @@ function zhRequest(said) {
   if (keep && !/[：:，, ]$/u.test(keep[0]) && /(?:的(?:方法|办法|技巧|秘诀|诀窍|窍门|撇步)|有(?:什么|啥)(?:好处|坏处|撇步|方法|办法|技巧|风险|用))$/u.test(keep[1])) return null;   // about remembering, not to be kept
   if (keep && asked && inOneWord && /吗$/u.test(s)) { s = s.slice(0, -1); own = own.slice(0, -1); keep[1] = keep[1].replace(/吗$/u, ''); }
   // "记住单词的方法有哪些" asks, mark or none
-  if (keep && (!asked || inOneWord) && !/(?:有哪些|有什么)$|^(?!我).{0,12}的(?:方法|技巧|窍门|办法)$/u.test(keep[1]) && !/^(?:你|您|用(?:中文|英文|简单)|回答)/u.test(keep[1]) && !/(?:什么|哪里|哪儿|哪|哪了|几楼|几层|怎么|多少|谁)$/u.test(keep[1])) return { do: 'keep', text: tidy(own.slice(keep[0].length)) };
+  if (keep && (!asked || inOneWord) && !/(?:有哪些|有什么)$|^(?!我).{0,12}的(?:方法|技巧|窍门|办法)$/u.test(keep[1]) && !/^(?:你|您|用(?:中文|英文|简单)|回答)/u.test(keep[1]) && !/(?:什么|哪里|哪儿|怎么|多少|谁)$/u.test(keep[1])) return { do: 'keep', text: tidy(own.slice(keep[0].length)) };
   let m = s.match(/^(?:忘掉|忘记|忘了|删掉|删除)(?:我(?:说|记|保存)(?:过|了)?的?)?(?:关于|有关)(.+?)(?:的(?:事情?|记录|笔记|内容|话|东西))?$/u);
   if (m) return { do: 'forget', about: m[1], sure: true };
-  const forgot = /^(?:忘记|忘了).*(?:了$|哪|什么|多少|几)/u.test(s);        // "忘记我把车停在哪了": "I forgot where ...", a question
-  m = forgot ? null : s.match(/^(?:忘掉|忘记|删掉|删除)(?!一切|所有|全部|密码)(.{2,12})$/u);
+  m = s.match(/^(?:忘掉|忘记|删掉|删除)(?!一切|所有|全部|密码)(.{2,12})$/u);
   if (m) return { do: 'forget', about: m[1] };
   m = s.match(/^(今天|昨天)?(?:我(今天|昨天)?(?:让|叫)你(?:都)?记(?:住|下)?(?:了|过)?(?:些)?(?:什么|哪些(?:东西|事)?)|我(?:都)?记(?:了|过|住了|下了)(?:些)?(?:什么|哪些(?:东西|事)?)|你(?:都)?记(?:住|得|下)(?:了)?(?:些)?什么|(?:看看?|显示|打开)(?:我)?(?:的)?(?:笔记|记录|记住的(?:东西|事情?|内容)|保存的(?:东西|内容)))$/u);
   if (m) return { do: 'all', day: { 今天: 'today', 昨天: 'yesterday' }[m[1] ?? m[2]] ?? '' };
@@ -328,7 +323,7 @@ const LOOSE = new Set(('a an the i me my mine we us our you your it its this tha
   + 'please again ago still just last put leave left go went going get got keep kept remember forget tell know store hide called name\'s everything anything something some any all not no come came say tell think yesterday today tonight morning afternoon evening night week earlier off').split(' '));
 const ALIKE = [['mum', 'mom', 'mother'], ['dad', 'father'], ['wifi', 'internet', 'network'], ['phone', 'mobile', 'cell'], ['code', 'pin', 'combination', 'password'], ['flat', 'apartment'], ['doctor', 'gp']];
 
-export function stem(word) {
+function stem(word) {
   if (word in NUMBERS) return String(NUMBERS[word]);
   if (Object.hasOwn(IRREGULAR, word)) return IRREGULAR[word];
   let w = word;
@@ -339,12 +334,12 @@ export function stem(word) {
   if (/([bdgklmnprt])\1$/.test(w) && w !== word) w = w.slice(0, -1);
   return w.length > 3 && w.endsWith('e') ? w.slice(0, -1) : w;
 }
-export const split = (text) => String(text).toLowerCase().replace(/[’‘]/g, "'").replace(/wi[- ]?fi/g, 'wifi').replace(/'s\b/g, '').match(/[\p{L}\p{N}]+(?:'\p{L}+)?/gu) ?? [];
-export const stems = (text) => split(text).map(stem);
-export const telling = (text) => [...new Set(split(text).filter((w) => !LOOSE.has(w) && !/'(?:m|re|ve|ll|d|t)$/.test(w)).map(stem))];
+const split = (text) => String(text).toLowerCase().replace(/[’‘]/g, "'").replace(/wi[- ]?fi/g, 'wifi').replace(/'s\b/g, '').match(/[\p{L}\p{N}]+(?:'\p{L}+)?/gu) ?? [];
+const stems = (text) => split(text).map(stem);
+const telling = (text) => [...new Set(split(text).filter((w) => !LOOSE.has(w) && !/'(?:m|re|ve|ll|d|t)$/.test(w)).map(stem))];
 
 /** One letter more, less or different: a name the way speech-to-text heard it another day. */
-export function nearly(a, b) {
+function nearly(a, b) {
   if (a[0] !== b[0] || Math.max(a.length, b.length) < 5 || Math.min(a.length, b.length) < 4 || Math.abs(a.length - b.length) > 1 || /\d/.test(a + b)) return false;
   let i = 0;
   while (i < a.length && i < b.length && a[i] === b[i]) i++;
@@ -358,7 +353,7 @@ function within(word, there) {
 }
 
 const ZH_LOOSE = /什么时候|什么地方|哪里|哪儿|哪天|哪个|哪|什么|多少|何时|几点|几号|几月|几个|谁|我们|咱们|我|你|的|把|将|在|是|了|吗|呢|有|放|到|过|关于|知道|说|还记得|记得|记|请问|叫|[\s\p{P}]/gu;
-export function zhTelling(text) {
+function zhTelling(text) {
   const left = plainZh(text).replace(ZH_LOOSE, ' ').split(' ').map((r) => r.replace(/^停|停$/u, '')).filter(Boolean);
   return left.length ? left : /停/u.test(text) ? ['停'] : [];
 }
@@ -374,9 +369,7 @@ function zhWithin(run, there) {
  *  part: things that hold at least half of the question's words will do when none holds all. */
 export function find(items, about, { part = false, others = false, parking = false } = {}) {
   if (parking) {
-    let where = items.filter((i) => i.kind === 'said' && (isChinese(i.text) ? /停在|停到|停了|车.{0,4}在/u.test(plainZh(i.text)) : /\bpark(?:ed|ing)\b|\bcar\b(?:'s| is| was)\b.*\b(?:on|in|at|near|by|outside|behind|under|opposite|next)\b/i.test(i.text)));
-    const car = where.filter((i) => !/\bparking (?:fee|fine|ticket|permit|cost|charge|meter|app)\b|停车(?:费|票|证|券)/iu.test(isChinese(i.text) ? plainZh(i.text) : i.text));
-    if (car.length) where = car;                                            // what a car park costs is not where the car is
+    const where = items.filter((i) => i.kind === 'said' && (isChinese(i.text) ? /停在|停到|停了|车.{0,4}在/u.test(plainZh(i.text)) : /\bpark(?:ed|ing)\b|\bcar\b(?:'s| is| was)\b.*\b(?:on|in|at|near|by|outside|behind|under|opposite|next)\b/i.test(i.text)));
     // "where did I park at the airport": what names the airport, if anything does
     const more = isChinese(about) ? [] : telling(about).filter((w) => !['park', 'car'].includes(w)), named = more.length ? where.filter((i) => more.some((w) => within(w, stems(i.text)))) : [];
     return (named.length ? named : where).sort((a, b) => b.at - a.at);
@@ -402,8 +395,7 @@ export function find(items, about, { part = false, others = false, parking = fal
 // ---- what is said back --------------------------------------------------------------------------
 const SAY = {
   en: {
-    off: 'Not kept: notes are switched off. On the computer, open My things and switch them on.',
-    offForget: 'Notes are switched off, so nothing was taken out of them. On the computer, open My things to switch them on and see what is there.', inOneGo: 'Say it in one go: take a note, buy ink.',
+    off: 'Not kept: notes are switched off. On the computer, open My things and switch them on.', inOneGo: 'Say it in one go: take a note, buy ink.',
     allStays: 'Nothing was deleted. Delete your notes on the computer, under My things.',
     noAnswer: 'There is no answer to keep yet. Ask a question first, then say "keep that".',
     notAnswer: 'That cannot be kept: only an answer from the AI can.\n\nTo keep something in your own words, say "remember that ..."',
@@ -420,7 +412,6 @@ const SAY = {
   },
   zh: {
     off: '没有记下：记事功能没有打开。请在电脑上打开“我的内容”并开启。', inOneGo: '请一次说完：记一下，买墨水。',
-    offForget: '记事已关闭，所以没有删掉任何记事。请在电脑上打开“我的内容”，开启记事后查看。',
     allStays: '没有删除任何内容。请在电脑上的“我的内容”里删除笔记。',
     noAnswer: '还没有可以保存的回答。先问一个问题，再说“记住这个”。',
     notAnswer: '这个不能保存，只能保存 AI 的回答。\n\n想用自己的话记下什么，可以说“记住……”。',
@@ -503,8 +494,7 @@ export default {
     if (asked.do === 'deleteAll') return asked;
     if (!kept.on && asked.do === 'keepLast' && /^(?:save|store|write)\b(?!.* down\b)/i.test(text.replace(POLITE, ''))) return null;
     if (asked.do === 'keep' || asked.do === 'keepLast') return { ...asked, on: kept.on, already: Boolean(before) && kept.items.some((i) => i.id === before.id) };
-    // "forget my locker code" with notes off: the model would say it had forgotten it, and it cannot
-    if (!kept.on) return asked.do === 'forget' && (asked.sure || (/^my\b|^我的/iu.test(asked.about) && !/\b(?:timers?|alarms?|reminders?|lists?|notes?|questions?|answers?|chat|conversation)\b|计时|闹钟|提醒|清单|问题|回答|对话|笔记|记事/iu.test(asked.about))) ? { ...asked, noteOff: true } : null;
+    if (!kept.on) return null;
     const hidden = kept.encryptedOnly && !ctx.encrypted;
     if (asked.do === 'forgetLast') {
       const item = before && kept.items.find((i) => i.id === before.id);
@@ -517,10 +507,7 @@ export default {
     }
     // Chinese is compared in one kind of characters, whichever it was kept in
     const items = ctx.zh ? await Promise.all(kept.items.map(async (i) => ({ ...i, text: await ctx.script(i.text), question: i.question && await ctx.script(i.question), was: i }))) : kept.items;
-    const how = { part: Boolean(asked.sure), others: Boolean(asked.others), parking: Boolean(asked.parking) };
-    let found = find(items, asked.about, how).map((i) => i.was ?? i);
-    // "forget my locker code", kept as "my locker number": it is offered, and only a tap takes it out
-    if (!found.length && asked.do === 'forget') found = find(items, asked.about.replace(/\b(?:code|pin|combination|password)\b/i, 'number'), how).map((i) => i.was ?? i);
+    const found = find(items, asked.about, { part: Boolean(asked.sure), others: Boolean(asked.others), parking: Boolean(asked.parking) }).map((i) => i.was ?? i);
     if (!found.length && !asked.sure) return null;
     const toAi = asked.do === 'show' && (pictureHeld() || asked.others || (asked.own ? !asked.sure && !asked.plain : !found.length) || (asked.own && ctx.cfg.workIq));
     // not said in as many words: a tap sends the question on to the AI. The same while Work IQ is on, which may know more, and
@@ -532,7 +519,6 @@ export default {
     const say = wordsFor(ctx), off = ownOff(ctx, 'own:notes');
     if (off) return offSaid(ctx, off);
     if (asked.problem) throw asked.problem;
-    if (asked.noteOff) return { reply: say.offForget };
     if (asked.do === 'empty') return { reply: asked.on ? say.inOneGo : say.off };
     if (asked.do === 'unclear') return { reply: (asked.saved ? say.unchanged : say.unsaved)(asked.note.text) };
     if (asked.do === 'deleteAll') return { reply: say.allStays };
@@ -589,16 +575,15 @@ export default {
       return { ok: true };
     },
     'POST kept-forget': (ctx, { body }) => {
-      const id = String(body?.id ?? '');
-      if (id.startsWith('mem:')) return fromMemory.forget(ctx, id);                 // "Forget these?" from the memory
       const off = ownOff(ctx, 'own:notes');
       if (off) return tapOff(ctx, off);
+      const id = String(body?.id ?? '');
       if (readKept(ctx.folder).items.some((i) => i.id === id)) change(ctx.folder, (kept) => { kept.items = kept.items.filter((i) => i.id !== id); });
       meant('');
       return { ok: true };
     },
     /** Which of several is on the display, for "forget that". */
-    'POST kept-seen': (ctx, { body }) => { const id = String(body?.id ?? ''); meant(id.startsWith('mem:') ? '' : id); return { ok: true }; },
+    'POST kept-seen': (ctx, { body }) => { meant(String(body?.id ?? '')); return { ok: true }; },
     /** "Ask the AI instead": the same question comes once more, and is not for here. */
     'POST kept-ask': (ctx, { body }) => { passOn = String(body?.text ?? ''); return { ok: true }; },
   },

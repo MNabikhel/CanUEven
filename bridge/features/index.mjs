@@ -74,7 +74,6 @@
 //   aside             true when the last thing answered is not in the conversation (a list, a timer)
 //   before            what that was, for "put that on my computer" (deskSaw in desk.mjs), or null
 //   features          FEATURES, for the one that lists what can be said
-//   clearTalk()       the conversation so far is emptied, when something in it is forgotten
 //   forget(why), apps()  forget the conversation ('new' or 'everything'); how many apps are under Apps, those being built too
 //   model()           the name of the model that answers now; fails when there is none
 //   here              did the request come from this computer itself (the simulator, Try it)
@@ -106,7 +105,6 @@ import sure from './sure.mjs';
 import interpreter from './interpreter.mjs';
 import connect, { connectedTodos, waitingQuestion } from './connect.mjs';
 import kept from './kept.mjs';
-import memory, { forgetFirst } from './memory.mjs';
 import hears from './hears.mjs';
 import reminders from './reminders.mjs';
 import { lostReminder } from './timers.mjs';
@@ -124,13 +122,11 @@ import { stopwatch, counter } from './counting.mjs';
 
 export const FEATURES = [
   sameBreath,                              // "三点提醒我开会，算了": first of all, before what would set it
-  forgetFirst,                             // "... and forget that": the forgetting is not to be lost among two orders
   wholly,                                  // a sentence with several orders and a take-back in it: before anything sees a half of it
   takeback,                                // "never mind" right after an order: that order, and no older one
   partOff,                                 // one part is switched off: the rest is done, and that part named
   surely,                                  // before all: two wishes in one sentence, and what nobody else can mean
   builder,                                 // first: it may be waiting for the answer to its question
-  memory,                                  // before touch and the notes: what was said, and forgetting it
   several,                                 // "... and ...": only when each part is surely an order (assistant/)
   byName,                                  // "open Tea Timer" is the app of that name, not the timer
   stopwatch, counter,                      // before touch: "start counting again" is not a new conversation
