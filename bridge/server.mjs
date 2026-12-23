@@ -35,7 +35,7 @@ import {
   openInBrowser, plainSaveError, writeText, fitsMemory, savedKey,
 } from './lib.mjs';
 import { workIqConfig, withSource, programLookUp, NEEDS_ENCRYPTION } from './workiq.mjs';
-import { toolProgram, stopAllNow } from './mcp.mjs';
+import { toolProgram, stopAllNow, STOPPED as WORK_IQ_STOPPED } from './mcp.mjs';
 import { makeProvider } from './providers.mjs';
 import { dataPaths, loadSettings, withoutSecrets, saveSettings, readSettings, settingsView, settingsChanges, keyRemoval, keyToTry, chineseOf, DEFAULT_SYSTEM, SERVICES, serviceOf } from './settings.mjs';
 import { startLmStudio, lmStudioStarting, lmStudioState, lmStudioForHere, isTranslated, onThisComputer, NOT_OPENED, suggestModel, smallerModel, freeSpace, tooFull, memoryHere, wantedContext } from './lmstudio.mjs';
@@ -244,6 +244,18 @@ function lookUpFor(workIq) {
   return programLookUp(workIqProgram, workIq);
 }
 function stopWorkIqProgram() { workIqProgram?.stop(); workIqProgram = null; }
+// Work IQ switched off or changed in Settings: a question that may use it ends at once, at the model too. Stopping
+// the program is not enough: LM Studio looks up by itself, and an answer may be in the making from what was found.
+let workIqChanged = new AbortController();
+/** For one question. cancel: what the model is to be called off by. end(e): the error to show for e. */
+function untilWorkIqChanges(workIq, cancel) {
+  const off = workIq ? workIqChanged.signal : null;
+  return {
+    cancel: off ? AbortSignal.any([cancel, off].filter(Boolean)) : cancel,
+    check() { if (off?.aborted && !cancel?.aborted) throw new Error(WORK_IQ_STOPPED); },
+    end: (e) => (off?.aborted && !cancel?.aborted ? new Error(WORK_IQ_STOPPED) : e),
+  };
+}
 // The bridge is exiting: timers no longer run, so the program is killed at once, and so is
 // one that was told to stop a moment ago (Settings, a failed start) and is still running.
 process.on('exit', () => { workIqProgram?.stop({ now: true }); workIqProgram = null; stopAllNow(); });
@@ -280,6 +292,7 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
   const mine = { role: 'user', content: text, turn };
   talk.push(mine);
   let sofar = '';                                                         // the answer as far as it has come
+  const until = untilWorkIqChanges(workIq, cancel);
   while (talk.length > 10 || talk[0].role !== 'user') talk.shift();       // keep it short; always start with a question
   try {
     const asBefore = forModel(talk);
@@ -288,7 +301,8 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
     await loadScripts();                                                  // the answer is written in the chosen characters, also while it streams
     const progress = onProgress && ((p) => { sofar = p.answer && !opening(p.answer) ? scriptNow(straight(p.answer), chinese) : ''; onProgress({ ...p, answer: sofar }); });
     // a look-up in Work IQ is left to the model's own way of working; a plain question skips the thinking unless it is wanted
-    const { message, model, tools, canThinkLess, refused, left = 0 } = await provider.ask({ system, history: asked, onProgress: progress, cancel, needs: 1, ...(workIq ? { workIq, lookUp: lookUpFor(workIq) } : { think }) });
+    const { message, model, tools, canThinkLess, refused, left = 0 } = await provider.ask({ system, history: asked, onProgress: progress, cancel: until.cancel, needs: 1, ...(workIq ? { workIq, lookUp: lookUpFor(workIq) } : { think }) });
+    until.check();
     // the oldest turns that the model had no room for are forgotten: with them, the next question would not fit either
     talk.splice(0, left);
     // a note about a model that only thought names "Thinking" only where switching it off would help:
@@ -304,7 +318,8 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
     if (workIq) workIqError = '';
     // while Work IQ is on, every answer says whether it was looked up or is the model's own words
     return { reply: scriptNow(withSource(reply, tools, Boolean(workIq)), chinese), model, usedWorkIq: Boolean(tools?.used?.length) };
-  } catch (e) {
+  } catch (thrown) {
+    const e = until.end(thrown);
     // Stopped with a tap (or the phone went away) while the answer was being written: what the
     // wearer has read stays part of the conversation, so that "why?" is understood. A question
     // that got no answer is not kept.
@@ -351,6 +366,7 @@ function changeAnswer(how, turn, { onProgress = null, cancel = null, encrypted =
     const { system: rules, want } = askAgain(how, { question, answer: old.content });
     const more = how === 'more';
     let sofar = '';
+    const until = untilWorkIqChanges(workIq, cancel);
     try {
       await loadScripts();
       const said = (words, partial) => { const s = scriptNow(straight(words), chinese); return more ? onlyNew(old.content, s, partial) : s; };
@@ -360,7 +376,7 @@ function changeAnswer(how, turn, { onProgress = null, cancel = null, encrypted =
         system: again?.rules ?? (more ? system : rules),
         history: [...before, { role: 'user', content: want + extra }],
         needs: more ? 3 : 1,                                              // for more: the question, its answer and what is wanted
-        onProgress: progress, cancel: again ? AbortSignal.any([cancel, again.gone].filter(Boolean)) : cancel, ...(more && workIq ? { workIq, lookUp: lookUpFor(workIq) } : { think: more && think }),
+        onProgress: progress, cancel: again ? AbortSignal.any([until.cancel, again.gone].filter(Boolean)) : until.cancel, ...(more && workIq ? { workIq, lookUp: lookUpFor(workIq) } : { think: more && think }),
       });
       const declined = () => new Error(`${decliner(provider)} declined to do that. The answer stays as it was.`);
       let { message, model, tools, refused, left = 0 } = await send();
@@ -372,6 +388,7 @@ function changeAnswer(how, turn, { onProgress = null, cancel = null, encrypted =
         if (refused) throw declined();
         text = splitReply(message?.content, message?.reasoning_content || message?.reasoning).answer;
       }
+      until.check();
       if (!text) throw new Error('The model wrote no answer this time. Try again.');
       const words = said(text, false), reply = words + (words && message?.stopped === 'length' ? '...' : '');
       if (nothingNew(how, old.content, reply) || !rightLanguage(how, reply)) return { nothing: true, reply: scriptNow(nothingText(how, question), chinese), model, question };
@@ -383,7 +400,8 @@ function changeAnswer(how, turn, { onProgress = null, cancel = null, encrypted =
       if (seen) seen.turn.a = old.content;
       aside = history.findLast((m) => m.role === 'assistant') !== old;     // "keep that": this one, when it is the last
       return { reply: scriptNow(withSource(seen ? `${reply}\n${seen.note}` : reply, looked ? { used: ['earlier'] } : null, Boolean(workIq)), chinese), model, question, usedWorkIq: looked };
-    } catch (e) {
+    } catch (thrown) {
+      const e = until.end(thrown);
       if (again?.gone.aborted && !cancel?.aborted) return noMore();
       const cut = more && sofar && !cancel?.aborted && (e.tooLong || e.slow);   // as in answer()
       if (more && sofar && (cancel?.aborted || cut)) { old.content = `${old.content}\n\n${sofar}...`; old.workIq ||= Boolean(workIq); }   // stopped: what was read counts, and it may hold company information
@@ -1423,6 +1441,7 @@ async function applySettingsNow(input, overtaken) {
   if (wantsWindow) forgetNoWindow(windowNote);                            // asked for again: the next start tries once more
   cfg = fresh;
   markPages();
+  if (otherWorkIq) { workIqChanged.abort(); workIqChanged = new AbortController(); }
   if (cfg.workIq?.via !== 'program') stopWorkIqProgram();
   // Work IQ is on: a phone that was let in over plain Wi-Fi until now gets no more answers. Home
   // says so at once, not only after the phone's next sign of life, up to half a minute later.

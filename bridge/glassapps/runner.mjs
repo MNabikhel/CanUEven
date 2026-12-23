@@ -628,6 +628,7 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
         touchAt: 0, tapAt: 0, touchUsed: true, noAt: 0, fresh: false, closed: false, sealed: false, stop: new AbortController(), asks: new AbortController(), box: null,
       };
       sessions.set(s.id, s);
+      if (ctx.cfg?.workIq) store.heardWork(app);                              // only used while Work IQ is on: no cloud service later either
       if (!await seal(s)) await Promise.race([begin(s), sleep(2500)]);
       draw(s);
       return { app: { id: app, name: about.name, about: about.about }, view: await answer(s) };
@@ -655,6 +656,7 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
       const s = there(id);
       if (!s) return { id, gone: true };
       contact(s, ctx);
+      if (ctx.cfg?.workIq) store.heardWork(s.app);
       if (await seal(s) || s.closed) return sent(s);
       const d = s.dialogs[0], onThis = Number(n) === s.n;
       if (d) {
