@@ -419,11 +419,13 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
     await Promise.race([begin(s), sleep(2500)]);
     s.mark ||= mark; draw(s);
   }
+  /** How long since the page was heard of. Heard of later than now: the clock was set back, and it counts from here. */
+  const quietFor = (s) => now() - (s.seenAt = Math.min(s.seenAt, now()));
   /** Once a second, while the page is there. An app that takes long for it gets its turn less often. */
   function beat(s, box, wait) {
     s.beat = setTimeout(async () => {
       if (s.box !== box || s.closed) return;
-      const quiet = now() - s.seenAt, here = s.lookers.size > 0 || quiet < AWAY_MS;
+      const quiet = quietFor(s), here = s.lookers.size > 0 || quiet < AWAY_MS;
       if (!here && quiet > GONE_MS) { close(s.id); return; }
       if (here === s.paused) { s.paused = !here; box.pause(s.paused); if (!here) { s.asks.abort(); s.asks = new AbortController(); } }   // nobody waits for the answer: the model stops
       if (here && behind(s)) { await renew(s); return; }
@@ -435,7 +437,7 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
     s.beat.unref?.();
   }
   // An app that was stopped has no beat: its session goes here when the page is gone.
-  const sweeper = setInterval(() => { for (const s of sessions.values()) if (!s.lookers.size && now() - s.seenAt > GONE_MS) close(s.id); }, 30000);
+  const sweeper = setInterval(() => { for (const s of sessions.values()) if (!s.lookers.size && quietFor(s) > GONE_MS) close(s.id); }, 30000);
   sweeper.unref?.();
 
   function close(id) {

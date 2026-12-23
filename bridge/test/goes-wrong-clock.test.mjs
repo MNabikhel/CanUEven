@@ -255,3 +255,17 @@ test('a cloud service that could not be reached is asked again after the compute
   clock.set(8 * HOUR);
   assert.equal((await ai.model()).id, 'gpt-x');
 });
+
+test("the computer's clock set back does not leave an app running that nobody looks at", async (t) => {
+  const clock = clockOf(t);
+  const store = makeGlassStore(folder(), { included: folder() }), runner = makeRunner({ store, connectors: () => null });
+  runners.push(runner);
+  const ctx = { cfg: {}, script: async (x) => x, encrypted: true, mark: '' };
+  const id = store.save('', { name: 'Count' }, `app({ start(g) { this.n = 0; g.show('n0'); }, tick(g) { g.show('n' + (++this.n)); } });`);
+  const { view } = await runner.open(id, { lang: 'en', ctx });
+  clock.set(-86400e3);                                                    // and the page has gone away
+  await sleep(9000);
+  const after = await runner.look(view.id, view.n, ctx);
+  const count = Number(/n(\d+)/.exec((after.lines ?? []).join())?.[1]);
+  assert.ok(count <= 5, `it stands still after a few seconds without the page: it counted to ${count}`);
+});
