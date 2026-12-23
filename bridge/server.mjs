@@ -815,7 +815,7 @@ async function chatAsk(text, { signal = null, onWords, language, came = chatMark
   aside = true;
   const got = await chat(text, { joined, whole, system: cfg.system === DEFAULT_SYSTEM ? CHAT_SYSTEM : '', onProgress: onWords ? (p) => { if (p.answer) onWords(p.answer); } : null, cancel: signal, encrypted: true, cameIn: came.forgotten, turn: newTurn(), sort: true }).catch((e) => {
     if (e.code === 'unreachable' && !cfg.provider.cloud && lmStudioStarting(cfg.llmUrl)) e = Object.assign(new Error(LM_STARTING_ASKED), { code: e.code });
-    else if (e.none && language !== 'en') e = Object.assign(new Error(e.none[language] ?? e.none.zh), { code: e.code });
+    else if (e.none && language !== 'en') e = Object.assign(new Error(e.none[language] ?? e.none.zh), { code: e.code, none: e.none });
     throw Object.assign(e, { said: true, question: true });
   });
   const meant = got.order || got.offered ? offers(text, mayUse(paths.kept)) : [];
@@ -2281,6 +2281,7 @@ async function api(req, res, route, query) {
         lastAsked = { turn, text };
       }
     }
+    if (page) req.glassesText = text;      // a question that fails for want of an AI says what works without one
     if (again) {
       noteOrder(null);
       const before = answerOf(turn), q = before ? history[history.indexOf(before) - 1]?.content ?? '' : '';
@@ -2371,8 +2372,7 @@ async function api(req, res, route, query) {
       // does, rather than ask for a button the computer's screen says not to press (a new error:
       // a model load that failed the same way can share this one, and keeps its own words)
       if (e.code === 'unreachable' && !cfg.provider.cloud && lmStudioStarting(cfg.llmUrl)) e = Object.assign(new Error(LM_STARTING_ASKED), { code: e.code });
-      else if (page && e.code === 'unreachable' && !cfg.provider.cloud) e = Object.assign(new Error(needsAi(e, text)), { code: e.code, noAi: true });
-      else if (e.none && isChinese(text)) e = Object.assign(new Error(e.none[cfg.chinese === 'traditional' ? 'zh-Hant' : 'zh']), { code: e.code });
+      else if (e.none && isChinese(text)) e = Object.assign(new Error(e.none[cfg.chinese === 'traditional' ? 'zh-Hant' : 'zh']), { code: e.code, none: e.none });
       return fromQuestion(e);
     });
     if (refusedLater) {                                                   // Work IQ was switched on while the question waited
@@ -2433,7 +2433,7 @@ function needsAi(e, text) {
     '这个问题要用 AI，还没有选好：请在电脑上打开 CanUEven 的“主页”选一个。', '這個問題要用 AI，還沒有選好：請在電腦上打開 CanUEven 的「主頁」選一個。']
     : ['That needs the AI, and it is not answering: on CanUEven\'s Home screen on the computer, press Start LM Studio\'s server.',
       '这个问题要用 AI，但它没有回应：请在电脑上 CanUEven 的“主页”按“启动 LM Studio 的服务器”。', '這個問題要用 AI，但它沒有回應：請在電腦上 CanUEven 的「主頁」按「啟動 LM Studio 的伺服器」。'];
-  const now = ['These work now: “set a timer for 5 minutes”, “add milk to my list”.', '现在可以说：“定一个5分钟的计时器”“把牛奶加到清单”。', '現在可以說：「定一個5分鐘的計時器」「把牛奶加到清單」。'];
+  const now = ['These work now: “set a timer for 5 minutes”, “what time is it”.', '现在可以说：“定一个5分钟的计时器”“现在几点”。', '現在可以說：「定一個5分鐘的計時器」「現在幾點」。'];
   return `${what[script]}\n${now[script]}`;
 }
 
@@ -2483,6 +2483,8 @@ async function handle(req, res) {
   } catch (e) {
     // Why a question failed can repeat the question, or what Work IQ found: the asker gets the
     // reason, the window only says that it happened (the details need LOG_TEXT=1, Work IQ off).
+    if (e.question && e.code === 'unreachable' && req.glassesText !== undefined && !cfg.provider.cloud && e.message !== LM_STARTING_ASKED)
+      e = Object.assign(new Error(needsAi(e, req.glassesText)), { code: e.code, question: true, noAi: true, unlogged: e.unlogged });
     if (res.destroyed) log('a question was stopped before the answer was finished');
     else if (e.question) log(`error: a question could not be answered (code ${e.status || 500}). The reason goes back to where it was asked.`, e.unlogged ? '' : `| ${e.message}`, req.cameWith);
     else log(`error: ${e.message}`);
