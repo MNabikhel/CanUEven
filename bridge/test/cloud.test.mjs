@@ -614,7 +614,7 @@ test('after a question fails for no credit, the screens stop saying ready and sa
       assert.match((await ask(b.port, 'hi')).json.error, new RegExp(`^The ${company} account is out of credit\\.`));
       const after = await llm(b);
       assert.equal(after.ok, false, company);
-      assert.equal(after.error, `The ${company} account is out of credit. Add credit at ${company}, or choose LM Studio in Settings. After adding credit, ask a question, so that CanUEven tries again.`);
+      assert.equal(after.error, `The ${company} account is out of credit. Add credit at ${company}, or choose LM Studio in Settings. After adding credit, ask a question under Try it, so that CanUEven tries again.`);
       paid();
       assert.equal((await ask(b.port, 'hi')).json.reply, 'Paris.', 'a question is still tried');
       assert.equal((await llm(b)).ok, true, company);
