@@ -1260,11 +1260,11 @@ function openTool(r) {
   return done;
 }
 
-/** Bigger or normal letters. Asked over an answer that changes with it: the answer again. Else the sentence that says what changed. */
+/** Bigger or normal letters. "I can't read that" over an answer that changes with it: the answer again. Else the sentence, which says where the setting is. */
 function letterSize({ tool, reply, lang }) {
   const changed = setLetters(bridge, tool.big);
   say(reply);
-  if (changed && askedOver && card) { card.at = 0; showCard(); } else show(`${reply}\n${wordsFor(lang ?? menuLang).talk}`, { rest: true, talks: true });
+  if (changed && tool.again && askedOver && card) { card.at = 0; showCard(); } else show(`${reply}\n${wordsFor(lang ?? menuLang).talk}`, { rest: true, talks: true });
   return true;
 }
 
