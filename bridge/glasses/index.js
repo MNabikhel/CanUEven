@@ -50,6 +50,9 @@
 //   dismiss()         a double tap while no tool is open, before it closes the app: true when it was for
 //                     this tool, which then says so with tell()
 //   holds()           true while nothing may take over from this tool (a timer that rings)
+//   keepsClear()      true while nothing may draw over this tool (the notes of a talk that runs): takeOver
+//                     answers false, so what cannot wait is tried again later
+//   due()             what is waiting to take the display: [{ id, text }], text being one short line
 //   tick()            called every second, open or not
 //   keeps()           what it holds now, in a few words ("a list with 5 lines"), or ''; for "what do you hold?"
 //   forget()          let go of all of it: "forget everything"
@@ -62,6 +65,8 @@
 //   before()          only used here, after a tool that passes(): shows the answer again that the question was asked
 //                     over, and answers whether it did. A page may leave it out: then it is as after any other tool.
 //   others()          one line about what runs on behind this tool, or ''
+//   dues()            what the other tools are waiting to show (their due()), for a tool that keeps clear
+//   keptClear()       true while the tool on the display keeps it clear
 //   isOpen() now()    is this tool on the display; the time in milliseconds
 //   get(name, ms) post(name, body, signal, ms)   (body: an object, or bytes; ms: how long to wait) the feature's own address on the computer ("do/name")
 //   waiting()         the tool that gets the display back when this one leaves (comesBack), or ''
@@ -126,6 +131,7 @@ export { makeSheet } from './sheet.js';      // words in large letters over the 
 export function makeTools({ draw, say = () => {}, home = () => {}, current = () => '', free = () => true, now = Date.now, kinds = TOOLS, ...more }) {
   let open = '';                           // the kind of the tool on the display, or ''
   let last = '';                           // what was drawn last, so that nothing is drawn twice
+  let shownText = '';                      // its words alone, without the shapes that the key holds
   let there = '';                          // what the page has said is really on the display (confirms)
   let covered = null;                      // what a tool that took over has covered: { which, then } or { text }
   let under = '';                          // the tool that gets the display back after a question
@@ -138,11 +144,16 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
   const show = () => {
     if (!open) return;
     const screen = tools[open].screen(), drawn = screen?.pictures ? screen : null, lines = drawn ? drawn.words : screen;
-    const text = Array.isArray(lines) ? lines.join('\n') : lines, picture = tools[open].picture?.() ?? null, voice = tools[open].voice?.() ?? null, key = keyOf(text, picture ?? voice);
+    const text = shownText = Array.isArray(lines) ? lines.join('\n') : lines, picture = tools[open].picture?.() ?? null, voice = tools[open].voice?.() ?? null, key = keyOf(text, picture ?? voice);
     if (key !== last) { last = key; there = ''; if (picture) draw(text, true, picture); else if (drawn) draw(text, true, null, drawn); else if (voice) draw(text, true, null, null, voice); else draw(text); }
     else if (there === key) tools[open].shown?.();
   };
-  const aloud = () => say(tools[open]?.words?.() ?? tools[open]?.picture?.()?.words ?? last);
+  let said = '';
+  const aloud = (how) => {
+    const text = tools[open]?.words?.() ?? tools[open]?.picture?.()?.words ?? shownText, plain = (s) => s.replace(/\d+/g, '');
+    if (how && (how === 'words' ? plain(text) === plain(said) : text === said)) return;
+    said = text; say(text);
+  };
   const openUp = (which) => {
     if (open && open !== which) { const was = tools[open]; open = ''; deaf(); was.covered?.(which); if (!tools[which].holds?.()) was.aside?.(true); }
     if (open !== which) tools[which].comesUp?.();
@@ -167,12 +178,14 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
   };
   const tools = Object.fromEntries(kinds.map(({ kind, create }) => [kind, create({
     sure: () => true, ...more, now, leave, open: () => openUp(kind), other: (which) => tools[which], waiting: () => { const which = waits(); return which && which !== kind ? which : ''; }, isOpen: () => open === kind, others: () => notes(kind)[0]?.text ?? '',
-    redraw: () => { if (open === kind) show(); },
+    redraw: (how) => { if (open === kind) { show(); if (how) aloud(how); } },
     keeps: () => Object.values(tools).map((t) => t.keeps?.() ?? '').filter(Boolean),
+    dues: () => Object.values(tools).flatMap((t) => t.due?.() ?? []),
+    keptClear: () => Boolean(tools[open]?.keepsClear?.()),
     forget() { deaf(); covered = null; for (const t of Object.values(tools)) t.forget?.(); under = ''; about = null; if (open !== kind) { open = ''; last = ''; } more.forgot?.(); },
     tell(text) { if (open) deaf(); open = ''; last = ''; draw(text); say(text); return true; },
     takeOver(before = () => {}, { bringBack = true } = {}) {
-      if (open !== kind && !free(kind)) return false;
+      if (open !== kind && (tools[open]?.keepsClear?.() || !free(kind))) return false;
       if (open !== kind && tools[open]?.holds?.()) return null;
       if (open !== kind) covered = open ? { which: open, then: covered } : bringBack ? { text: current() } : null;
       before();
@@ -192,7 +205,7 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     }
     const was = open;
     if (tools[open][what]?.() === PASS) return false;
-    if (open === was) { show(); if (what !== 'close') aloud(); }
+    if (open === was) { show(); if (what !== 'close') aloud('new'); }
     return true;
   };
   let tapped = '';                         // the tool that the last tap acted on

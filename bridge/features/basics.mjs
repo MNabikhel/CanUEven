@@ -17,7 +17,7 @@ export const MOST_ITEMS = 20;              // lines in a list
 
 // ---- what was asked for ---------------------------------------------------------------
 /** Words that name nothing by themselves: no line for a list. */
-const ONLY_POINTS = /^(?:(?:all (?:of )?)?(?:this|that|it|these|those|them)(?: all)?(?: (?:ones?|things?|items?|stuff|ingredients?))?(?: (?:here|too|as well))?|[这這那它](?:个|個|些|个东西|個東西|些东西|些東西)?|[这這那](?:些|个|個|种|種)?(?:材料|食材|配料)|它们|它們)$/iu;
+export const ONLY_POINTS = /^(?:(?:all (?:of )?)?(?:this|that|it|these|those|them)(?: all)?(?: (?:ones?|things?|items?|stuff|ingredients?))?(?: (?:here|too|as well))?|[这這那它](?:个|個|些|个东西|個東西|些东西|些東西)?|[这這那](?:些|个|個|种|種)?(?:材料|食材|配料)|它们|它們)$/iu;
 /** With a picture held, is a list or a quiz about what is in it ("quiz me on this page")? */
 function aboutPicture({ kind, topic }) {
   const it = kind === 'quiz' ? topic : isChinese(topic) ? topic.replace(/的?(?:购物|購物|采购|採購|行李|待办|待辦|检查|檢查)?(?:清单|清單)$/u, '') : topic.match(/list for (.+)$/i)?.[1] ?? '';

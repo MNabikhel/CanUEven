@@ -736,9 +736,9 @@ $('photo-take').onclick = () => $('photo').click();
 $('photo').onchange = () => {
   const file = $('photo').files?.[0];
   $('photo').value = '';                   // so that the same picture can be chosen again
-  if (file) { touched = true; notice = null; tools.take({ kind: 'photo', do: 'send', file }); toolButtons(); }
+  if (file) { if (!notReady()) st('Ready.', 'ready'); touched = true; notice = null; tools.take({ kind: 'photo', do: 'send', file }); toolButtons(); }
 };
-$('photo-done').onclick = () => { touched = true; notice = null; tools.take({ kind: 'photo', do: 'forget' }); toolButtons(); };
+$('photo-done').onclick = () => { if (!notReady()) st('Ready.', 'ready'); $('photo-take').focus?.(); touched = true; notice = null; tools.take({ kind: 'photo', do: 'forget' }); toolButtons(); };
 // The microphone for a tool that listens while it is open. Not the one for questions: a tap
 // that asks a question closes the tool first, and this goes off with it.
 let onSound = null, hearGen = 0;
@@ -769,7 +769,7 @@ function deaf() {
   if (!micWanted()) micOff();
 }
 const toolDoes = (what) => {
-  touched = true;
+  touched = true; inFront = true;          // a press on the phone too: the person is back
   if (noticeOver() && what !== 'close') return true;   // the display did not say what a touch does to the tool: it only brings that back
   if (['tap', 'hold', 'talk'].includes(what) && tools.listens && notWorn()) return true;
   const done = tools[what](); toolButtons(); return done;
@@ -1327,7 +1327,14 @@ function answerButtons() {
   for (const id of ['a-shorter', 'a-simply', 'a-other']) $(id).hidden = !card.turn;
   $('a-other').textContent = menuChinese ? 'In English' : 'In Mandarin';
 }
-for (const [id, does] of [['a-more', () => 'more'], ['a-shorter', () => 'shorter'], ['a-simply', () => 'simply'], ['a-other', () => (menuChinese ? 'english' : 'mandarin')], ['a-wrong', () => 'wrong'], ['a-new', () => 'new']]) $(id).onclick = () => menu(does());
+// a button that is hidden while it works takes the keyboard with it: it gets it back, or else the answer does
+$('lens').tabIndex = -1;
+async function pressed(id, does) {
+  const had = document.activeElement === $(id);
+  await menu(does);
+  if (had && document.activeElement === document.body) ($(id).offsetParent ? $(id) : $('lens')).focus();
+}
+for (const [id, does] of [['a-more', () => 'more'], ['a-shorter', () => 'shorter'], ['a-simply', () => 'simply'], ['a-other', () => (menuChinese ? 'english' : 'mandarin')], ['a-wrong', () => 'wrong'], ['a-new', () => 'new']]) $(id).onclick = () => pressed(id, does());
 
 /** An example from the list on the phone: always a question, so it ends the interpreter first. */
 function tryIt(text) {
