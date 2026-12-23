@@ -204,6 +204,8 @@ const MEMORY = {
     if (asked.do === 'workiq') return done({ reply: say.workIq });
     // with Work IQ on nothing remembered is shown, also not to ask what to forget
     if (ctx.cfg.workIq && (asked.do === 'forgetLast' || asked.do === 'forget')) return done({ reply: say.workIq });
+    // "My boss is a liar, and forget that": "that" is what was just said with it, which is not kept. Nothing older goes.
+    if (asked.do === 'forgetLast' && asked.after) return done({ reply: ctx.zh ? '这句话没有记下。' : 'That was not kept.' });
     if (asked.do === 'forgetLast') {
       // only the sentence just before this one, or the lines it showed: never something older by guess
       const turn = lastTurn(), lines = together(folder), by = (id) => lines.find((l) => l.id === id);

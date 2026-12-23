@@ -65,12 +65,17 @@ const NOISE = /^\s*(?:(?:oh |um+ |uh+ )?(?:never ?mind|scratch that|forget it|no
 const NOTE = /(?:^|[,;.] *|\b(?:and|then|also) )(?:please )?(?:(?:remember|don't forget|do not forget|keep in mind) (?:that|this|to)\b|(?:make|take|write|add)(?: me)?(?: down)? a (?:quick |little )?note\b|(?:jot|write|note) (?:(?:that|this|it) )?down\b|note (?:to self|that)\b)|(?:^|[，,。]|然后|然後|还有|還有) *(?:请|請)?(?:记住|記住|记下|記下|记一下|記一下|别忘了|別忘了|(?:做|记)个笔记|(?:做|記)個筆記)/i;
 // Also one said together with other words, however the two are joined: then nothing of the sentence is kept. That is so
 // for a note the notes would take, and for "forget that" or "don't remember this" said after the thing.
-const JOINS = /[,;.!?，；。！？、]| and (?:then |also )?| then | also | plus |然后|然後|还有|還有|并且|並且|顺便|順便|另外|再/i;
+const JOINS = /[,;.!?，；。！？、]| and (?:then |also )?| then | also | plus | but | so |然后|然後|还有|還有|并且|並且|顺便|順便|另外|但是|但|可是|不过|不過|所以|再/i;
+// "... delete that" at the end of a longer sentence, however it was joined on. "Don't forget that" means the opposite.
+const AT_END = [
+  /(?<!\b(?:don't|do not|never|not|didn't|can't|won't) )\b(?:forget|delete|erase|scratch|remove|wipe|strike)(?: about)? (?:that|this|it|what i(?:'ve| have)? (?:just )?said)(?:,? please)?[.!\s]*$/i,
+  /(?<![别別不勿]|不要)(?:忘掉|忘了|忘记|忘記|删掉|删除|刪掉|刪除|抹掉|去掉)(?:这句话?|這句話?|这个|這個|它)(?:吧|啊|了)?[。！.!\s]*$/u,
+];
 const TAKEN_BACK = /^(?:and |but |so |oh |no,? )?(?:please )?(?:forget|(?:don't|do not) (?:remember|keep|save|note)) (?:that|this|it|what i(?:'ve| have)? (?:just )?said)(?:,? please)?$/i;
 const TAKEN_BACK_ZH = /^(?:请)?(?:(?:不要|别|不用)(?:记住|记下来?|记|保存)(?:这句话?|这个|它|了)?|忘(?:掉|了)(?:这句话?|这个|它))(?:吧|啊)?$/u;
 const holdsANote = (said) => {
   const parts = String(said).split(JOINS).map((x) => x.trim()).filter(Boolean);
-  return [said, ...parts].some((part) => ['keep', 'keepLast'].includes(keptRequest(part)?.do))
+  return AT_END.some((end) => end.test(String(said).trim())) || [said, ...parts].some((part) => ['keep', 'keepLast'].includes(keptRequest(part)?.do))
     || parts.some((part) => TAKEN_BACK.test(part) || TAKEN_BACK_ZH.test(part.replace(/請/g, '请').replace(/記/g, '记').replace(/別/g, '别')) || notToKeep(part));
 };
 let latest = null;                         // { turn, id, at }: so that a misheard sentence does not stay
