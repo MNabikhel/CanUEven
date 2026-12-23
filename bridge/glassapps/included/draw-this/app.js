@@ -196,6 +196,7 @@ app({
   down(g) { this.swipe(g); },
   swipe(g) {
     if (this.view === 'home') {
+      this.since = +g.now();                               // touched: the pencil draws again
       if (this.game && !this.fresh) { this.fresh = true; return this.home(g); }   // the old game stays until the new one starts
       this.secs = { 60: 90, 90: 45 }[this.secs] ?? 60; g.save('secs', this.secs); return this.home(g);
     }
@@ -207,6 +208,7 @@ app({
   tick(g) {
     if (this.view === 'play') { if (this.clock(g)) this.play(g); } else if (this.view === 'got') { if (g.now() - this.since >= 3000) this.tap(g); }
     else if (this.view === 'home') {
+      if (this.ticks >= 6 && g.now() - this.since >= 20000) return;   // left alone: the pencil rests, on a drawing that is finished
       if (++this.ticks > 12) { this.ticks = 1; this.face = (this.face + 7) % PICTURES.length; }
       if (this.ticks <= 6) this.home(g);                             // the sixth lays the pencil aside
     }
