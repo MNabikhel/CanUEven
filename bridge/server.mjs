@@ -747,7 +747,7 @@ async function chatRules(text, at = {}) {
     does: wanted.asked.do, app: wanted.asked.do === 'change' ? wanted.asked.id : undefined,
     async run() {
       aside = true;                                                       // as in ask-text
-      const { reply, tool, still, also, ask } = await typedHere(await wanted.feature.run(wanted.asked, ctx).finally(idleFromNow).catch(fromQuestion), wanted.asked, ctx);
+      const { reply, tool, still, also, ask } = await typedHere(await ran(wanted, ctx).finally(idleFromNow).catch(fromQuestion), wanted.asked, ctx);
       if (still) aside = ctx.aside;
       const shown = (t) => ({ ...t, lang: t.lang ?? ctx.lang, ...(COMES_BACK.includes(t.kind) ? { since: ctx.since } : {}) });
       // the whole of what the rule made, for chat/assistant.mjs: also, an order done behind; ask, the question said with it
@@ -2283,8 +2283,8 @@ async function api(req, res, route, query) {
       const secret = wanted.feature.quiet || wanted.feature.secret?.(wanted.asked, ctx);
       unkept = false;
       aside = true;                                                       // unless it goes into the conversation (keepInTalk)
-      const ran = await wanted.feature.run(wanted.asked, ctx).finally(idleFromNow).catch((e) => fromQuestion(Object.assign(e, { unlogged: Boolean(secret) })));
-      let { reply, tool, still, leave, also, under, ask } = await typedHere(ran, wanted.asked, ctx);
+      const answered_ = await ran(wanted, ctx).finally(idleFromNow).catch((e) => fromQuestion(Object.assign(e, { unlogged: Boolean(secret) })));
+      let { reply, tool, still, leave, also, under, ask } = await typedHere(answered_, wanted.asked, ctx);
       if (still) aside = ctx.aside;
       if (!ctx.kept() && cameIn === forgotten) deskSaw({ feature: wanted.feature.name, asked: wanted.asked, reply, tool }, ctx);
       // what "never mind" would take back next; with a question asked along, the words are about its answer
@@ -2379,7 +2379,14 @@ const LM_STARTING = 'LM Studio is starting its server on the computer. This can 
 const LM_STARTING_ASKED = 'LM Studio is starting its server on the computer. This can take a minute. Ask again in a moment.';
 
 /** Marks an error from answering a question, so the window does not print what it says. */
+/** A feature may give back a value or a promise, or throw: the caller takes all three alike. */
+const ran = (wanted, ctx) => new Promise((resolve) => { resolve(wanted.feature.run(wanted.asked, ctx)); });
 const fromQuestion = (e) => {
+  // a mistake in the program is for the window; the person reads a sentence
+  if ((e.name === 'TypeError' || e.name === 'ReferenceError') && /is not (?:a function|defined|iterable)|Cannot (?:read|set|convert)|undefined/.test(e.message)) {
+    log(`a fault in CanUEven: ${e.name}`);
+    e = new Error('That did not work. Try again. 没有成功，请再试一次。');
+  }
   // The question found the model put away, and it would not load: the screens' own sentence rather than
   // LM Studio's words, and the health answer agrees until a load works (the reason goes to the window).
   if (e.noLoad && !e.code && !e.slow) {
