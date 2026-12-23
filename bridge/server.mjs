@@ -766,7 +766,7 @@ async function chatRules(text, at = {}) {
   if (off) return { off };
   return {
     name: wanted.feature.name,
-    spends: wanted.feature.name === 'builder' && ['build', 'change', 'answer', 'offer'].includes(wanted.asked.do) && !wanted.asked.undo && !wanted.asked.redo,
+    spends: wanted.feature.name === 'builder' && ['build', 'change', 'answer', 'confirm', 'offer'].includes(wanted.asked.do) && !wanted.asked.undo && !wanted.asked.redo,
     does: wanted.asked.do, app: wanted.asked.do === 'change' ? wanted.asked.id : undefined,
     async run() {
       aside = true;                                                       // as in ask-text

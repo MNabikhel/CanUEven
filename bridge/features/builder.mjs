@@ -35,6 +35,8 @@ const WORDS = {
   },
 };
 const languageOf = (text, ctx) => (!isChinese(String(text ?? '')) ? 'en' : ctx.cfg.chinese === 'traditional' ? 'zh-Hant' : 'zh');
+const SAID_YES = /^(?:yes|yeah|yep|yes,? please|ok|okay|sure|use it|send it|好|好的|是|是的|对|對|要|可以)[.!。！]?$/i;
+const SAID_NO = /^(?:no|nope|no,? thanks?|don't|never ?mind|cancel|不|不要|不用|别|別|否|取消|算了)[.!。！]?$/i;
 const WAITS_MS = 5 * 60000;                // how long a tap on "Build this as an app?" is good for
 const FIRST_FEW = 3;                       // own apps that are ready with "To change it, just say how" under them
 const offers = new Map();                  // ticket -> { wish, lang, until }: nothing is built before the tap
@@ -87,13 +89,18 @@ export default {
     if (meant) return { do: 'stop', id: meant.id, name: meant.name === meant.request ? '' : meant.name };
     const waiting = asking || under.filter((j) => j.state === 'asking').at(-1)?.id;
     if (waiting && YES_ANSWER.test(text)) return { do: 'answer', id: waiting, text: text.replace(YES_ANSWER, '') };
+    // While "Use this as the answer?" is up (glasses/meant.js), yes is that sentence and no puts it away: neither is the answer
+    const card = waiting && ctx.about?.kind === 'meant' && typeof ctx.about.held === 'string' ? ctx.about.held : '';
+    if (card && SAID_YES.test(text.trim())) return { do: 'answer', id: waiting, text: card };
+    if (card && SAID_NO.test(text.trim())) return { do: 'keep', id: waiting };
     if (asking) {
-      const held = companyOf(ctx) && notForBuilder(text) ? 'confirm' : '';      // nothing of it leaves without a tap
-      if (held) return { do: held, id: asking, text };
       const kind = answerKind(text);
       if (kind === 'stop') return { do: 'stop', id: asking, name: '' };
       // "what time is it", "set a timer": the question stays, and comes back on the display
-      if (kind === 'answer' && (maker.job(asking).open || !await others(['touch', 'basics', 'app']))) return { do: companyOf(ctx) && !maker.job(asking).open && looksAsked(text) ? 'confirm' : 'answer', id: asking, text };
+      if (kind === 'answer' && (maker.job(asking).open || !await others(['touch', 'basics', 'app']))) {
+        // with a cloud builder, something private or meant for somebody in the room does not leave without a tap
+        return { do: companyOf(ctx) && (notForBuilder(text) || (!maker.job(asking).open && looksAsked(text))) ? 'confirm' : 'answer', id: asking, text };
+      }
     }
     const names = maker.names(), named = changeFor(text, { names });
     if (named) return { do: 'change', ...named };
@@ -137,6 +144,7 @@ export default {
       if (asked.do === 'delete') return await glassapps.run({ do: 'delete', app: glassApps(ctx).store.get(asked.id) }, ctx);
       const to = companyOf(ctx), offer = (wish, id = '') => offered(ctx, wish, id, ctx.cfg?.builder?.workIq === true, ctx.text);
       if (asked.do === 'offer') return offer(asked.wish);
+      if (asked.do === 'keep') { maker.expect(asked.id); return { reply: ctx.zh ? '好的，没有发送。应用要做什么？' : 'All right, not sent. What should the app do?', tool: watch(asked.id) }; }
       if (asked.do === 'confirm') {
         const yes = `${ctx.zh ? '回答：' : 'answer: '}${asked.text}`;
         maker.expect(asked.id);
@@ -147,7 +155,7 @@ export default {
         const what = wish && !wish.unclear ? wish.wish : asked.text, job = maker.job(asked.id), made = job?.open ? await maker.atOnce(what, { lang: ctx.lang, stays: job.stays }) : null;   // asked with Work IQ on: it stays
         if (made) { maker.drop(asked.id); return await opened(made, ctx, what); }
         // the question to a bare wish: nothing was pressed for yet, so the answer is offered like a wish, and that tap sends it
-        if (companyOf(ctx) && job?.open) { maker.drop(asked.id); return offered(ctx, what, '', job.stays || ctx.cfg?.builder?.workIq === true, ctx.text); }
+        if (companyOf(ctx) && job?.open) { maker.drop(asked.id); return offered(ctx, what, '', job.stays || ctx.cfg?.builder?.workIq === true, asked.text); }
         maker.answer(asked.id, what);
         return { reply: w.going, tool: watch(asked.id) };
       }
