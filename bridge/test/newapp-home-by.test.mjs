@@ -130,7 +130,7 @@ test('nothing connected: a sample day until something of your own is there, and 
   const a = await started(null);
   assert.match(a.text, /a sample day[\s\S]*25 min over[\s\S]*Without Slides[\s\S]*Tap: not today/);
   await a.tap(); await settle(a);                                              // one tap: the slides are not done today, and it fits
-  assert.match(a.text, /20 min to spare\nSlides is off today\. It fits\nTap: your day   Up: take it back/);
+  assert.match(a.text, /20 min to spare\nSlides is off today\. It fits\nTap: say your own day   Up: take it back/);
   await a.up(); await settle(a);                                               // taken back
   assert.match(a.text, /25 min over\nWithout Slides:[\s\S]*Tap: not today/);
   await a.tap(); await settle(a);

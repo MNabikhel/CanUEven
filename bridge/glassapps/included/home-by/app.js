@@ -5,7 +5,7 @@
 const WORDS = {
   en: {
     by: 'Home by', about: 'Home by about', noCal: 'Home by, no calendar', sample: 'Home by, a sample day', asOf: 'as of {t}', over: '{t} over', spare: '{t} to spare', past: '{t}|past {l}', before: '{t}|before {l}', right: 'right on time', done: 'Done for today', min: '{n} min', hours: '{h} h {m} min', whole: '{h} h',
-    guess: 'guess', without: 'Without {name}: {t}', dropped: '{name} is off today. It fits', off: '{name} is off today', keysOwn: 'Tap: say your own day   Swipe: next', keysUndo: 'Tap: your day   Up: take it back', keysTake: 'Tap: change   Up: take it back', more: '{n} more', unnamed: '{n} with no day not counted', meeting: 'Meeting', task: 'Task', came: 'Came up',
+    guess: 'guess', without: 'Without {name}: {t}', dropped: '{name} is off today. It fits', off: '{name} is off today', keysOwn: 'Tap: say your own day   Swipe: next', keysUndo: 'Tap: say your own day   Up: take it back', keysTake: 'Tap: change   Up: take it back', more: '{n} more', unnamed: '{n} with no day not counted', meeting: 'Meeting', task: 'Task', came: 'Came up',
     now: 'now', comma: ', ', keys: 'Tap: change   Swipe: next piece', keysMeet: 'Tap: see it   Swipe: next piece', keysAdd: 'Tap: talk   Swipe: next piece', keysTalk: 'Tap: not today   Swipe: next', keysBack: 'Tap: back', keysPick: 'Tap: do it   Swipe: move',
     add: 'Add: say a task and how long', empty: 'Tap, then say a task and how long', like: 'Like: "budget 45 minutes, email 20, leave at six"', noTodos: 'No to-do list connected: say your tasks.', hint: 'What is still to do? Like:\n"budget 45 minutes, email 20"', deaf: 'I did not hear anything. Tap to try again.',
     choices: ['Done', 'Start', '15 min longer', '15 min shorter', 'Not today', 'Back'], planned: 'planned {t}', running: 'running', not: 'Not ticked off.', home: 'Home by {t}, at {now}', wait: 'Looking at your day...',
@@ -355,7 +355,7 @@ function titleOf(d) {
   const title = d.sample ? w.sample : !calendar ? w.noCal : d.guess ? w.about : w.by;
   return stale ? `${title}, ${say(w.asOf, { t: clock(read) })}` : title;
 }
-const WIDE = [0.66, 0.45, 0.61, 0.63, 0.66, 0.61, 0.63, 0.57, 0.63, 0.63];       // 0 to 9, in ems
+const WIDE = [0.674, 0.431, 0.63, 0.646, 0.676, 0.639, 0.649, 0.582, 0.651, 0.649];       // 0 to 9, in ems
 /** The big time, and what it means: the digits large, AM or PM small beside them, the rest at the right. */
 function head(d, shown) {
   const late = Math.round((shown - d.leave) / MIN), said = clock(shown);
@@ -364,7 +364,7 @@ function head(d, shown) {
   let x = X;
   if (before) { out.push(D.T(before, x, 112, 36)); x += Math.round(D.wide(before, 36)) + 10; }
   out.push(D.T(digits, x, 86, 112, { bold: true }));
-  x += Math.round([...digits].reduce((n, c) => n + (w === WORDS.en ? WIDE[c] ?? 0.29 : WIDE[c] ? 0.61 : 0.29), 0) * 112) + 12;   // the digits of this font are not equally wide
+  x += Math.round([...digits].reduce((n, c) => n + (w === WORDS.en ? WIDE[c] ?? 0.334 : WIDE[c] ? 0.61 : 0.29), 0) * 112) + (w === WORDS.en ? 4 : 12);   // the digits of this font are not equally wide
   if (after) { out.push(D.T(after, x, 112, 36)); x += Math.round(D.wide(after, 36)); }
   // beside the time: how far it is from the leaving time, in one line, or in two where the time is wide
   const leave = clock(d.leave).replace(/^\D*|\s*\D*$/g, '');
