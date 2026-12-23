@@ -26,7 +26,7 @@ export async function together({ cloud = false } = {}) {
   const sent = [], answers = [];                                        // every request to a model; the builder's replies, in turn
   const model = http.createServer(async (req, res) => {
     let raw = ''; for await (const c of req) raw += c;
-    const body = raw ? JSON.parse(raw) : null, who = req.headers.authorization?.includes(CLOUD_KEY) ? 'cloud' : 'local';
+    const body = raw ? JSON.parse(raw) : null, who = req.headers.authorization?.includes(CLOUD_KEY) || req.headers.authorization?.includes('another-cloud-key') || req.headers['x-api-key'] ? 'cloud' : 'local';
     const building = /smart glasses\. The wearer/.test(raw);
     if (body && body.max_tokens !== 1) sent.push({ who, building, raw });
     const send = (o) => { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(o)); };
@@ -42,7 +42,7 @@ export async function together({ cloud = false } = {}) {
   await new Promise((r) => model.listen(0, '127.0.0.1', r));
   const at = `http://127.0.0.1:${model.address().port}`, port = await freePort();
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-together-'));
-  const bridge = spawn(process.execPath, [path.join(here, '../../server.mjs')], { env: cleanEnv({ DATA_DIR: dir, PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_URL: `${at}/v1`, OPENAI_BASE_URL: `${at}/v1`, STT_URL: 'http://127.0.0.1:1/v1', OPEN_BROWSER: '0', START_LM_STUDIO: '0' }), stdio: ['ignore', 'pipe', 'pipe'] });
+  const bridge = spawn(process.execPath, [path.join(here, '../../server.mjs')], { env: cleanEnv({ DATA_DIR: dir, PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_URL: `${at}/v1`, OPENAI_BASE_URL: `${at}/v1`, ANTHROPIC_BASE_URL: at, STT_URL: 'http://127.0.0.1:1/v1', OPEN_BROWSER: '0', START_LM_STUDIO: '0' }), stdio: ['ignore', 'pipe', 'pipe'] });
   let out = ''; bridge.stdout.on('data', (d) => { out += d; }); bridge.stderr.on('data', (d) => { out += d; });
   const call = async (route, body, headers = {}) => {
     const r = await fetch(`http://127.0.0.1:${port}/k/${KEY}/${route}`, body === undefined ? { headers } : { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) });
