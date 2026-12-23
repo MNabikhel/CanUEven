@@ -232,3 +232,11 @@ test('the computer clock set back a day: the calendar is read again, not taken f
   now -= 86400e3;
   assert.match((await driver.call('events', { from: '2026-12-23', days: 1 })).text, /Haircut/);
 });
+
+test('clocks that agree: the line about the clock does not stand in the way of "Everything works", and an answer read late is no wrong clock', async () => {
+  const ready = () => ({ ok: true, llm: { ok: true, model: 'stand-in', cloud: false }, stt: { ok: true }, workIq: { on: false }, now: Date.now() });
+  const [right, late] = await Promise.all([runPage({ healthAfterStarting: ready() }), runPage({ healthAfterStarting: ready(), healthLateBy: HOUR })]);
+  // the summary says "Everything works" only when every line of the list is "ok", the one that is not shown too
+  assert.equal(right.elements['c-clock']?.className, 'ok');
+  assert.equal(late.elements['c-clock']?.className, 'ok', 'the phone slept between the question and the answer');
+});

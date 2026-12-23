@@ -196,6 +196,8 @@ globalThis.fetch = async (route, init = {}) => {
     if (starting) {
       return json({ ok: false, llm: { ok: false, code: 'unreachable', starting: true, error: STARTING_LM }, stt: { ok: true }, workIq: { on: false } });
     }
+    // the answer lay around that long before the page got to read it: the phone was asleep
+    if (opts.healthLateBy && record.fetches.filter((f) => f.route === 'health').length === 1) { const real = Date.now.bind(Date); Date.now = () => real() + opts.healthLateBy; }
     // or the start did not work out: the computer then says something else
     if (opts.healthAfterStarting) return json(opts.healthAfterStarting);
     return json({ ok: true, llm: { ok: true, model: 'stand-in', cloud: false }, stt: { ok: true }, workIq: { on: false } });

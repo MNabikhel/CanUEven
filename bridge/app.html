@@ -1421,6 +1421,7 @@ let healthAsked = 0, healthSeen = 0;
 async function checkHealth() {
   const mine = ++healthAsked;
   let now = null, failed = null;
+  const asked = Date.now();
   try { now = await call('health', {}, 60000); } catch (e) { failed = e; }
   if (mine < healthSeen) return health;
   healthSeen = mine;
@@ -1440,10 +1441,11 @@ async function checkHealth() {
     goesTo = goes.join();
     ownLanguage();
     // a wrong clock makes reminders, "today" on the calendar and secure connections go wrong, and nothing else names it
-    const off = Number.isFinite(health.now) && Math.abs(health.now - Date.now()) > 10 * 60000;
+    // the computer read its clock between the question and now: a phone that slept in between has not found a wrong one
+    const off = Number.isFinite(health.now) && (health.now < asked - 10 * 60000 || health.now > Date.now() + 10 * 60000);
     $('c-clock').hidden = !off;
     if (off) check('c-clock', false, "The date or time differs between the computer and this phone. Set both to set the time automatically, then look again.");
-    else $('c-clock').className = '';
+    else $('c-clock').className = 'ok';       // not shown; "Everything works" asks every line of the list
     check('c-stt', health.stt.ok, health.stt.ok ? 'Hearing: ready' : `Hearing: ${health.stt.error}`);
   } catch (e) { health = null; check('c-llm', false, `Model: ${e.message}`); check('c-stt', false, 'Hearing: unknown'); }
   wayOn();
