@@ -237,7 +237,8 @@ function running(said, now, here) {
   }
   if (does('left')) return { say: zh ? '计时器还剩多久' : 'How much time is left on the timer?' };
   if (asks(said, each, !here) || read.times.some((t) => !t.bare && t.seconds > 60)) return null;
-  if (does('pause') && !(does('stop') && !each.some((c) => !weak.test(c) && [...talk.pause.far, ...talk.pause.here].some((r) => r.test(c))))) return { say: zh ? '暂停计时器' : 'Pause the timer' };
+  // "clear the list. No. Wait." takes back what was said about something else: the timer goes on
+  if (does('pause') && !(each.some((c) => /^(?:clear|delete|remove|erase|forget)\b/.test(c)) && each.some((c) => weak.test(c))) && !(does('stop') && !each.some((c) => !weak.test(c) && [...talk.pause.far, ...talk.pause.here].some((r) => r.test(c))))) return { say: zh ? '暂停计时器' : 'Pause the timer' };
   if (does('restart') || (here && timers.some((t) => !t.paused) && !timers.some((t) => t.paused) && got([/^(?:start|go) again$/]))) return { say: zh ? '重新开始计时器' : 'Restart the timer' };
   // a paused one that waits behind the first screen: "unpause" can only be meant for it
   const waits = !now.about?.kind && !now.has.includes('steps') && timers.some((t) => t.paused) && got([zh ? talk.resume.here[0] : /^(?:resume|continue|unpause|un-pause|carry on|go on|keep going)(?: it| that)?$/]);

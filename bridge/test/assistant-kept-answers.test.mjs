@@ -30,3 +30,9 @@ test('the length said, and said again with "start", is a timer', () => {
 test('"can you put that down" with nothing on the display is not answered "OK." by a rule', () => {
   assert.equal(meaning('can you put that down', { about: null, has: [], apps: [], last: null }), null);
 });
+
+test('a word said twice is said once, and a thirty said with a t is thirty', () => {
+  for (const [heard, meant] of [['Add add bread to my shopping list.', 'Add bread to my shopping list.'], ['Put put eggs on on shopping list.', 'Put eggs on shopping list.'],
+    ['Set set a timer for ten minutes.', 'Set a timer for ten minutes.'], ['Remind me at five turdy to leave.', 'Remind me at five thirty to leave.'], ['把把牛奶加到购物清单。', '把牛奶加到购物清单。']]) assert.equal(cleaned(heard), meant);
+  for (const same of ['Add New York New York to my list.', 'I had had enough.', '一把把钥匙放在哪里']) assert.equal(cleaned(same), same);
+});

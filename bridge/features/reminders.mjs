@@ -408,7 +408,9 @@ export default {
     // nothing here: timers.mjs answers as before, unless a damaged file has to be told of
     if (!items.length) return asked.do === 'list' && switches(ctx.folder).unread ? asked : null;
     if (asked.do === 'cancel' && !asked.all) {
-      const found = named(items, asked.name);
+      // "my last reminder" is no name: the one set last is offered, and nothing goes without the tap
+      const newest = /^(?:last|latest|newest|most recent)$/i.test(asked.name ?? '');
+      const found = newest ? [items.at(-1)] : named(items, asked.name);
       return found.length || asked.sure ? { ...asked, found } : null;       // "cancel the pasta reminder" is a timer
     }
     return asked;
