@@ -54,7 +54,8 @@ function reverse(tool, ctx) {
     // the page says what it did last: nothing new there means that the order changed nothing
     const changed = CHANGES[kind].includes(tool.do) && last?.kind === kind && last.at !== just.before
       && (tool.do === 'other' || tool.do === 'change' ? last.did !== 'undo' : last.did === tool.do);
-    return changed ? { say: SAY.back, tool: { kind, do: 'undo' } } : { say: SAY.cannot };
+    // a new timer or line is taken back: in Chinese 恢复 would say that it is there again
+    return changed ? { say: last.did === 'start' ? [SAY.back[0], '已撤回。'] : SAY.back, tool: { kind, do: 'undo' } } : { say: SAY.cannot };
   }
   if (kind === 'stopwatch' || kind === 'counter') {
     if (tool.do === 'show') return { say: SAY.ok };
