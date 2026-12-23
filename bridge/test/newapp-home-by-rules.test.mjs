@@ -372,3 +372,17 @@ test('a leaving time is set only from a plain sentence: anything else around it 
     assert.deepEqual(await day(text), [true, false, ''], text);
   for (const text of ['budget 45 minutes email 20 leave at six', '预算45分钟邮件20六点下班']) assert.equal((await day(text))[0], true, text);
 });
+
+test('old unfinished tasks leave the saved list, and a new one is never the one dropped', async () => {
+  const at = new Date(2026, 11, 22, 9), old = Array.from({ length: 40 }, (_, i) => ({ id: `o${i}`, name: `Old ${i}`, min: 5, guess: false, day: '2026-12-18' }));
+  for (const list of [old, old.map((x) => ({ ...x, day: '2026-12-22' }))]) {
+    const a = await started({ own: list }, 'en', null, +at);
+    if (list === old) await a.tap();                                       // nothing of today: the sample day, its first tap is its own
+    for (let i = 0; i < 60 && /Tap: change/.test(a.screen.bottom); i += 1) await a.down();   // past the forty pieces
+    await talk(a, 'budget 45 minutes');
+    const names = a.kept.day.own.map((x) => x.name);
+    assert.ok(names.includes('Budget'), names.join());
+    assert.ok(names.length <= 40);
+    if (list === old) assert.deepEqual(names, ['Budget']);
+  }
+});

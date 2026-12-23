@@ -23,7 +23,7 @@ const WORDS = {
  ask2: '打算几点走？说：六点下班', sure: '{t}走吗？', onNext: '（明天）', keysOther: '轻点：是   滑动：换个时间', which2: '说时间时加上上午或下午：下午六点下班', keysSure: '轻点：是   滑动：不，是一件事', notTaken: '没记下：{t}', ticked: '做完了：{name}', appt: '约会', passed: '今天{t}已经过了，什么也没添加。是几点？', apptLater: '定好时间的事只记今天的，什么也没添加。', which: '是“{a}”还是“{b}”？请说全名。什么也没勾掉。',
  },
 };
-const PLAIN = '时间历据会议务临进连还点计划动说项删选择轻标记过办单听钟预邮长现开没结对认开终设气试应该约数余话确来么几刚户电灯评审独谈报销吗给经请', FULL = '時間曆據會議務臨進連還點計劃動說項刪選擇輕標記過辦單聽鐘預郵長現開沒結對認開終設氣試應該約數餘話確來麼幾剛戶電燈評審獨談報銷嗎給經請';
+const PLAIN = '换时间历据会议务临进连还点计划动说项删选择轻标记过办单听钟预邮长现开没结对认开终设气试应该约数余话确来么几刚户电灯评审独谈报销吗给经请', FULL = '換時間曆據會議務臨進連還點計劃動說項刪選擇輕標記過辦單聽鐘預郵長現開沒結對認開終設氣試應該約數餘話確來麼幾剛戶電燈評審獨談報銷嗎給經請';
 const hant = (v) => (Array.isArray(v) ? v.map(hant) : v.replace(/./gu, (c) => FULL[PLAIN.indexOf(c)] ?? c));
 WORDS['zh-Hant'] = Object.fromEntries(Object.entries(WORDS.zh).map(([k, v]) => [k, hant(v)]));
 const MIN = 60000, LEAST_GAP = 15, LEFT_OVER = 5, GUESS = 30, STEP = 15, MOST = 8, STRIP = 5 * MIN;
@@ -186,7 +186,6 @@ function takeApart(g, said) {
   if (closed || GOES.test(s)) {
   const long = /(?:\bin\b|[过過]|[后後])/i.test(plain) && !p.times.length && p.minutes > 0;
   const h = p.times[0]?.getHours() ?? (p.minutes === null && p.numbers[0] <= 23 ? p.numbers[0] : /midnight|午夜|半夜/i.test(plain) ? 0 : /\bnoon\b/i.test(plain) ? 12 : undefined);
-  // parts() hands some hours over as PM already: only nextTime() decides that
   const hour = /(?<!\d)(?:1[3-9]|2[0-3])(?!\d)|十[三四五六七八九]|二十|零[点點]/.test(plain) ? h : h % 12 || 12;
   const ts = long ? now + p.minutes * MIN : h === undefined ? null : nextTime(Math.floor(hour), p.times[0]?.getMinutes() ?? 0, plain, now);
   if (ts !== null) {
@@ -251,9 +250,9 @@ function load(g) {
  pending = k.pending?.ts > t - 12 * 60 * MIN ? k.pending : null;
  lives(t);
  const today = dayOf(g.now().getTime());
- own = own.filter((t) => !(t.came || t.at) || t.day >= today);
+ own = own.filter((t) => (t.came || t.at ? t.day >= today : !(t.day < dayOf(g.now() - 86400000))));
 }
-const keep = (g) => g.save('day', { own: own.slice(0, 40), todo, leave: leaveAt, ...(leaveTs === null ? {} : { leaveTs, leaveDay: dayOf(leaveTs) }), ...(pending ? { pending } : {}), run, done: doneDay, askedOn });
+const keep = (g) => g.save('day', { own: own.slice(-40), todo, leave: leaveAt, ...(leaveTs === null ? {} : { leaveTs, leaveDay: dayOf(leaveTs) }), ...(pending ? { pending } : {}), run, done: doneDay, askedOn });
 function lives(t) {
  if (leaveTs !== null && t > atMinute(leaveTs, 28 * 60)) leaveTs = null;
  leaveAt = leaveTs === null ? null : wall(t, leaveTs);
