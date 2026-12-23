@@ -12,6 +12,9 @@ const QUESTION = /吗|什么|啥|怎么|怎样|如何|哪|谁|多少|几时|为�
 const PARTICLE = '(?:啊|呀|喔|哦|噢|啦|leh|lah|lor)';
 const COMMA = '[，,：:、 ]';
 
+/** The list an order names, kept by its kind, so that "clear the shopping list" finds that one and no other. */
+const into = (words) => (/购物|买菜|采购|采买|年货|shopping/u.test(words) ? '购物清单' : /行李|打包|packing/u.test(words) ? '行李清单' : '清单');
+
 // ---- the to-do list ---------------------------------------------------------------------------
 const TODO = '(?:待办(?:事项|清单)?|to[- ]?do(?:[- ]?list)?|提醒事项)';
 
@@ -20,7 +23,9 @@ function todo(said) {
   const day = read(said, `^(?:我)?(?<day>今天|明天)的?(?:我的)?${TODO}(?:还)?有(?:什么|啥|哪些)$`);
   if (day) return `看看我的${day.g.day}的待办事项`;
   const add = read(said, `^(?:在)?(?:我的)?${TODO}(?:里面?|上|中)?(?:再)?(?:新增|添加|加上|加|add)(?:多)?(?:一(?:条|个|项))?${COMMA}*(?<task>.+)$`)
-    ?? read(said, `^(?:把)?(?<task>.+?)(?:这件?事(?:儿|情)?)?(?:也)?(?:放进|放到|加到|加进|添加到|记到|写进)(?:我的)?${TODO}(?:里面?|上|中)?(?:去)?$`);
+    ?? read(said, `^(?:把)?(?<task>.+?)(?:这件?事(?:儿|情)?)?(?:也)?(?:放进|放到|加到|加进|添加到|记到|写进)(?:我的)?${TODO}(?:里面?|上|中)?(?:去)?$`)
+    // "加一个任务给老板回邮件"
+    ?? read(said, `^(?:帮我)?(?:添加|新增|新建|加上|加)(?:一)?(?:个|条|项)(?:新的?)?(?:任务|待办(?:事项)?)(?![栏列管功提清])${COMMA}*(?<task>(?!的).+)$`);
   if (!add || /^(?:了|过|什么|啥|哪)|吗$|怎么|如何/u.test(add.g.task)) return null;
   // "我不要把这个放进待办", "在待办里加上，算了"
   if (/^(?:不了|不上|不进|功能|算了)|把|^(?:我|你)?(?:不|别(?!墅)|没|先别|千万)/u.test(add.g.task)) return null;
@@ -94,7 +99,7 @@ function add(said) {
   // "清单上加了牛奶" tells, "清单加什么好" asks, "清单添加功能" is about the list
   if (!item || /^(?:了|过|班|油|功能)/u.test(item) || QUESTION.test(item) || /[吗呢没]$|比较|应该/u.test(item)) return null;
   if (NOT_A_LINE.test(item)) return null;
-  return `把${said.cut(a, b)}加到清单里`;
+  return `把${said.cut(a, b)}加到${into(said.s.replace(item, ''))}里`;
 }
 
 function show(said) {
@@ -259,13 +264,13 @@ function added(said) {
   // "还有生抽" and then where it goes
   if (parts.length === 2) {
     const a = parts[0].t.match(/^(?:还有|还要|再来|再加)(?<item>.{1,12})$/du);
-    if (a && plain(a.groups.item) && new RegExp(`^(?:也|都)?${ADD_VERB}(?:在|到)?(?:${where})${inside}(?:去)?$`, 'u').test(parts[1].t)) return `把${cut(a, parts[0])}加到清单里`;
+    if (a && plain(a.groups.item) && new RegExp(`^(?:也|都)?${ADD_VERB}(?:在|到)?(?:${where})${inside}(?:去)?$`, 'u').test(parts[1].t)) return `把${cut(a, parts[0])}加到${into(parts[1].t)}里`;
   }
   if (parts.length !== 1) return null;
   const c = parts[0];
   const m = c.t.match(new RegExp(`^把(?<item>.{1,12}?)(?:也|都)?(?:列上去?|列进去|加上去|加进去|写上去)$`, 'du'))
     ?? c.t.match(new RegExp(`^(?:${FOR})+(?:清单|单子|list)${inside}(?:再|也)?(?:加|添|add)(?:多|上)?(?:一[个样]|个)?(?<item>.{1,12})$`, 'du'));
-  return m && plain(m.groups.item) ? `把${cut(m, c)}加到清单里` : null;
+  return m && plain(m.groups.item) ? `把${cut(m, c)}加到${into(c.t.replace(m.groups.item, ''))}里` : null;
 }
 
 function made(said) {

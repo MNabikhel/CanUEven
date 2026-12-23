@@ -117,7 +117,7 @@ export default {
         else if (tool.do === 'add') {
           // "add bananas to my shopping list" with the packing list up: not on that one
           const got = bring(tool.name, false);
-          if (got === 'none') { setAside(copy()); list = { id: ++lists, title: titleOf(tool.name, tool.lang), items: [], at: 0 }; }
+          if (got === 'none' || (!list && tool.name)) { setAside(copy()); list = { id: ++lists, title: titleOf(tool.name, tool.lang), items: [], at: 0 }; }
           then = change({ add: tool.items });
           if (got !== 'same') { const say = then, to = list.title || words.list; then = () => { say(); tellTop('addedTo', to); }; }
         }
