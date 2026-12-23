@@ -24,7 +24,14 @@ const plain = (message, status = 400) => Object.assign(new Error(message), { sta
 const gone = () => plain('That app is not here any more.', 404);
 const OWN = /^[a-f0-9]{12}$/, COMES_WITH = /^[a-z][a-z0-9-]{0,40}$/;
 
-/** about.json, tidied: { kind, name, about, uses: [{ connector, tools, why }] }, or an error in plain words. */
+/** "hears" with the lines that cannot be used left out, or null when nothing of it is left. */
+function goodHears(hears) {
+  const lines = (lang) => (Array.isArray(hears?.[lang]) ? hears[lang] : []).filter((l) => { try { return Boolean(checkHears({ [lang]: [l] })); } catch { return false; } }).slice(0, 8);
+  return checkHears({ en: lines('en'), zh: lines('zh') });
+}
+/** What an app was made from without a model (builder/recipes.mjs): { kind, fields }, or undefined. */
+const tidyRecipe = (r) => (r && typeof r === 'object' && /^[a-z]{1,20}$/.test(r.kind) && r.fields && typeof r.fields === 'object' && !Array.isArray(r.fields) ? { kind: r.kind, fields: r.fields } : undefined);
+/** about.json, tidied: { kind, name, about, uses: [{ connector, tools, why }], hears?, recipe? }, or an error in plain words. */
 export function checkAbout(about) {
   if (!about || typeof about !== 'object' || Array.isArray(about)) throw plain('about.json has to be an object with a name.');
   const name = oneLine(typeof about.name === 'string' ? about.name : '', 40);
@@ -39,8 +46,8 @@ export function checkAbout(about) {
     uses.set(connector, { connector, tools: [...new Set([...(before?.tools ?? []), ...tools])], why: before?.why || oneLine(typeof u.why === 'string' ? u.why : '', 120), whyZh: before?.whyZh || oneLine(typeof u.whyZh === 'string' ? u.whyZh : '', 120) || undefined });
   }
   const zh = about.zh && typeof about.zh === 'object' ? { name: oneLine(typeof about.zh.name === 'string' ? about.zh.name : '', 40), about: oneLine(typeof about.zh.about === 'string' ? about.zh.about : '', 160) } : null;
-  const hears = checkHears(about.hears);
-  return { ...(zh?.name ? { zh } : {}), ...(hears ? { hears } : {}), kind: 'glasses', name, about: oneLine(typeof about.about === 'string' ? about.about : '', 160), uses: [...uses.values()] };
+  const hears = goodHears(about.hears), recipe = tidyRecipe(about.recipe);
+  return { ...(zh?.name ? { zh } : {}), ...(hears ? { hears } : {}), ...(recipe ? { recipe } : {}), kind: 'glasses', name, about: oneLine(typeof about.about === 'string' ? about.about : '', 160), uses: [...uses.values()] };
 }
 
 /** The same app as somebody who reads Chinese sees it: its Chinese name, sentence and reasons, where it has them. */
@@ -80,7 +87,7 @@ export function makeGlassStore(dir, { included = INCLUDED } = {}) {
     if (raw?.kind !== 'glasses') throw isOwn(id) && (text !== null || fs.existsSync(path.join(home(id), 'app.js'))) ? damaged() : gone();
     // a line of "hears" that cannot be used keeps no app from opening: it then hears nothing
     let tidy; try { tidy = checkAbout(raw); } catch (e) { if (!raw.hears) throw e; tidy = checkAbout({ ...raw, hears: undefined }); }
-    return { ...raw, hears: undefined, ...tidy, id, included: !isOwn(id), fun: !isOwn(id) && FUN.includes(id), canUndo: isOwn(id) && versions(id).length > 0 };
+    return { ...raw, hears: undefined, recipe: undefined, ...tidy, id, included: !isOwn(id), fun: !isOwn(id) && FUN.includes(id), canUndo: isOwn(id) && versions(id).length > 0 };
   }
   const names = (where, good) => { try { return fs.readdirSync(where, { withFileTypes: true }).filter((e) => e.isDirectory() && good.test(e.name)).map((e) => e.name); } catch { return []; } };
   return {
