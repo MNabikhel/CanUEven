@@ -904,6 +904,13 @@ test('a stopped timer comes back also with a list up, and "只要洗澡那个" s
   for (const said of ['取消全部计时器，等一下，只要洗澡那个', '把计时器都停掉，不，只停洗澡的']) assert.equal(meaning(said, two)?.tool ?? meaning(said, two)?.say, undefined, said);
 });
 
+test('"forget it" leaves a running timer alone; "make it twenty" answers "set a timer"; a Chinese time answers "When?"', () => {
+  const bath = { about: { kind: 'timer', timers: [{ seconds: 600, label: 'bath', left: 500 }] }, has: ['timer'], apps: [] };
+  assert.match(meaning('forget it', bath)?.reply ?? '', /^Nothing was changed/);
+  assert.equal(meaning('make it twenty', { about: null, has: ['timer'], apps: [], last: { text: 'set a timer' } })?.tool?.seconds, 1200);
+  assert.equal(meaning('明天早上八点', { about: null, has: ['timer'], apps: [], last: { text: 'remind me the bins' } })?.say, 'remind me the bins tomorrow at 8am');
+});
+
 test('through the bridge: "put it back" undoes a timer stopped by a plain order', async (t) => {
   const { watched } = await import('./fixtures/watch.mjs');
   const w = await watched(t, { answer: 'Fine.' });
