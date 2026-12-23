@@ -123,6 +123,9 @@ const FIRST = /^\W*(?:(?:ok(?:ay)?|sure|done|yes|alright|right|got it)[,.!\s]+)*
 const VOW = /^\W*(?:(?:ok(?:ay)?|sure(?: thing)?|yes|alright|all right|right|got it|no problem|certainly|of course|absolutely)[,.!\s]+)*(?:i(?:'ll|’ll| will| shall|'m going to|’m going to| am going to)|let me)(?: (?:now|also|then|just|quickly|go ahead and|be sure to|make sure to))*(?! (?:not|never|be|need|explain|tell|describe|say|know|help|try|have to)\b) [a-z]+/i;
 const VOW_ZH = /^[\s。，,!！]*(?:(?:好的?|行|嗯|没问题|沒問題)[\s。，,!！]*)*(?:我(?:会|會|来|來|这就|這就|马上|馬上)|马上(?:为您|为你|帮您|帮你)|馬上(?:為您|為你|幫您|幫你))(?!(?:解释|解釋|告诉|告訴|说|說|需要|是))/u;
 
+// a message written for the person begins by greeting somebody: "I will finish the report first" in it is theirs to say
+const LETTER = /^\s*(?:(?:hi|hello|dear)\b[^\n.!?]{0,40},|[^\n。！？]{0,12}(?:您好|你好)[，,：:！!]?)[ \t]*\n/iu;
+
 /** Whether the model's answer to this sentence claims a deed (or promises one). A question, or a sentence that asks
  *  for words only, is never judged: its answer is shown whole. */
 export function claimsDeed(text, reply) {
@@ -134,6 +137,7 @@ export function claimsDeed(text, reply) {
   if (did && /^\W*can (?:it|that|this)\b/i.test(own)) return true;       // "can it go up in halves" asks for a change
   if (/[?？]\s*$/u.test(own) || asks(own) || WRITING.test(own)) return false;
   const whole = String(reply ?? '').trim();
+  if (LETTER.test(whole)) return OWN.test(whole);
   if (!WRITING.test(own) && !WORDS_ONLY.test(own) && whole.split(/(?<=[.!?](?=\s|$)|[。！？\n])/u).some((x) => VOW.test(x.trim()) || VOW_ZH.test(x.trim()))) return true;
   if (/\blist\b/i.test(own) && LISTED.test(whole)) return true;
   if (WORDS_ONLY.test(own) || EITHER.test(own) || DOUBT.test(own)) return false;
