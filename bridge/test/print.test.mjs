@@ -242,7 +242,7 @@ test('nothing chosen is said plainly, and Windows\'s question is announced befor
   assert.match(said, /AI model: not chosen yet\. Choose on the Home screen/);
   assert.doesNotMatch(said, /NOT READY/);
   const win = { platform: 'win32', localOnly: false, firstTime: true };
-  assert.match(firstStartNote(win), /Windows may now ask[^]*Private networks[^]*company computer/);
+  assert.match(firstStartNote(win), /Windows may now ask[^]*computer from work[^]*ask IT first[^]*Private/);
   for (const other of [{ platform: 'darwin' }, { localOnly: true }, { firstTime: false }]) assert.equal(firstStartNote({ ...win, ...other }), '');
 });
 

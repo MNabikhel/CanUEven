@@ -27,7 +27,7 @@ function copy(parts, { deps = '4' } = {}) {
   const root = fs.mkdtempSync(path.join(tmp, "José's & (copy) ")), base = path.join(root, 'bridge'), at = (...p) => path.join(base, ...p), log = path.join(root, 'log');
   fs.mkdirSync(at('app'), { recursive: true });
   fs.mkdirSync(at('.local'));
-  for (const f of ['app/fetch-parts.mjs', 'update.mjs', 'package.json', 'package-lock.json']) fs.copyFileSync(path.join(bridgeDir, f), at(f));
+  for (const f of ['app/fetch-parts.mjs', 'update.mjs', 'proxy.mjs', 'package.json', 'package-lock.json']) fs.copyFileSync(path.join(bridgeDir, f), at(f));
   const write = (files) => { for (const [f, text] of Object.entries(files)) { fs.mkdirSync(path.dirname(at(f)), { recursive: true }); fs.writeFileSync(at(f), text); } };
   if (parts) write({ ...Object.fromEntries(Object.entries({ '.package-lock.json': '{"packages":{}}', ...parts }).map(([f, t]) => [`node_modules/${f}`, t])), ...(deps ? { [`.local/deps-${deps}`]: '' } : {}) });
   const env = (more = {}) => {

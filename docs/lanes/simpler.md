@@ -130,4 +130,12 @@ Tried in a browser with stand-ins, English and Chinese; not on glasses or the si
 Lists typed in the chat (the main chat's "done only if the person can see it"): the card shows the
 whole list and "Stays while this page is open."; after a reload or in another window it says the
 list is not there. Chosen over sessionStorage, so the "not saved" promise is not touched. A timer's
-card shows its length, not a running clock; the clock runs on Try it.
+card shows its length and when it rings ("Rings at 2:24 PM"), not a running clock; that runs on Try it.
+
+The page and the glasses keep timers and lists apart, and the chat now says so: with nothing of the
+kind on the page it answers "None on this page. What runs on your glasses is shown there.", and a
+sentence "on my glasses" about a timer or a list is not done, but quoted back to be said there.
+
+Three repairs asked for afterwards: the Work IQ refusal of a draft and the guide now say that switching
+Work IQ off brings drafts back; docs/glasses.md says that a list is gone when its screen is closed;
+"Forget everything" in Help and the guide says it cannot be undone (its answer already names what went).

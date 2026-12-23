@@ -77,7 +77,7 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
     return { id, open: Boolean(id) && (Boolean(shown) || now() - current.at <= JUST_NOW) };
   };
 
-  function begin(request, { id = '', lang = 'en', unclear = false, from = 'computer', stays = false, tapped = false, then = builder() } = {}) {
+  function begin(request, { id = '', lang = 'en', unclear = false, from = 'computer', stays = false, tapped = false, looked = false, then = builder() } = {}) {
     const wish = String(request ?? '').replace(/\s+/g, ' ').trim();
     if (!wish) throw fail('Describe what to build first.');
     if (wish.length > MAX_REQUEST) throw fail(`Keep the description under ${MAX_REQUEST} characters.`);
@@ -88,7 +88,7 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
     // One that came with CanUEven is not changed: the change becomes an app of the owner's own
     const mine = was && !was.included;
     const job = { id: mine ? id : newId(), base: id, wish, lang, from, change: Boolean(mine), name: was?.name ?? '', state: 'building', step: 'waiting', round: 0, written: 0, thinking: 0,
-      tapped, question: '', asked: null, error: '', cannot: false, startedAt: now(), began: 0, stop: new AbortController(), here: null,
+      tapped, looked, question: '', asked: null, error: '', cannot: false, startedAt: now(), began: 0, stop: new AbortController(), here: null,
       stays: stays === true || (id !== '' && store.stays(id)) };               // it goes to no cloud service (stays.mjs)
     job.chosen = then;                                                        // what was chosen when it was wished (sameBuilder)
     goesTo(job, whoBuilds(job, job.chosen));                                // refuses when it has to stay here and there is no model here
@@ -149,7 +149,7 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
   const answering = () => (waiting.id && now() < waiting.until && jobs.get(waiting.id)?.state === 'asking' ? waiting.id : '');
 
   /** The answer to the one question; '' means "you decide". */
-  function answer(id, text) {
+  function answer(id, text, looked = false) {
     const job = jobs.get(id);
     if (job?.state !== 'asking') throw fail('That question is not open any more.', 409);
     const said = String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, MAX_REQUEST);
@@ -160,6 +160,7 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
       if (!said) { drop(id); return null; }
       job.wish = said; job.open = false;
     }
+    if (said) job.looked = looked;                                          // new words: the yes to the old ones does not cover them (stays.mjs)
     job.asked = { question: job.question, answer: said }; job.question = ''; job.stop = new AbortController();
     queue(job);
     return job;
@@ -324,11 +325,12 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
       id, name, about, zh, uses, included, fun, request, asked, model, cost, preview, lang, updated, canUndo, canRedo: undone.has(id), broken, atOnce: Boolean(recipe) && !model, stays: !broken && !included && stays !== false, kept: store.keptSize(id), fault: Boolean(runner.fault(id)), allowed: store.mayUse(id) })),
     /** It stopped with a mistake while it was really used. The model hears where and what kind, never the
      *  message: that can quote what a connector sent. */
-    repair(id, lang = store.get(id).lang ?? 'en') {
+    repair(id, lang = store.get(id).lang ?? 'en', looks = () => false) {
       const f = runner.fault(id), line = f?.line > 0 ? store.code(id).split('\n')[f.line - 1]?.trim().slice(0, 200) : '';
       if (!f) throw fail('This app has not stopped with a mistake.');
       const kind = String(f.message).match(/\b([A-Z][a-z]+Error)\b/)?.[1] ?? 'an error';
-      return begin(`Correct the mistake that stopped the app while it was used: ${kind}${/^[a-z]{2,12}$/i.test(f.what ?? '') ? ` in ${f.what}` : ''}${line ? `, line ${f.line}: ${line}` : ''}`.slice(0, MAX_REQUEST), { id, lang, tapped: true });      // only the button that says so comes here
+      const words = `Correct the mistake that stopped the app while it was used: ${kind}${/^[a-z]{2,12}$/i.test(f.what ?? '') ? ` in ${f.what}` : ''}${line ? `, line ${f.line}: ${line}` : ''}`.slice(0, MAX_REQUEST);
+      return begin(words, { id, lang, tapped: true, looked: looks(words) });      // only the button that says so comes here
     },
     remove(id) {
       if (busy(jobs.get(id))) throw fail(inHand(id, 'It is being changed right now. Delete it when that is done.'), 409);

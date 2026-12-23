@@ -223,7 +223,7 @@ import { linesOf, ROOM_LINES, isChinese, waitingLang, wordsFor, menuFor, menuDoe
 import { makeTiles, imageObject, WIDTH, HEIGHT } from './glasses/tiles.js';
 import { mirror } from './glasses/blocks.js';
 import { VOICE, VOICE_TEXT, fewLines, listenShapes, thinkShapes, homePicture, firstPicture, shortPicture, homeKeys, voiceWords } from './glasses/voice.js';
-import { keys } from './glasses/menu.js';
+import { keys, withHold } from './glasses/menu.js';
 import { L } from './glasses/lens.js';
 import { cut, parted, timeText, twelve, seen } from './glasses/text.js';
 import { privacyOnPhone } from './glasses/privacy.js';
@@ -268,6 +268,8 @@ const MAY_BE_DONE = "Can't reach the computer. It may have been done: look befor
 const STOPPED = 'Stopped.';                // the person stopped it with a tap
 let asking = null;                         // stops the question that is on its way: an AbortController
 
+// a name for this page, made once: what waits for a tap and "take that back" are this phone's alone (phonePage in lib.mjs)
+const PAGE = Math.random().toString(36).slice(2, 12).padEnd(4, '0');
 async function send(route, init, timeoutMs, read, stop = null) {
   const ctl = new AbortController(), halt = () => ctl.abort();
   if (stop?.aborted) throw new Error(STOPPED);
@@ -277,8 +279,11 @@ async function send(route, init, timeoutMs, read, stop = null) {
   const timer = setTimeout(() => ctl.abort(), timeoutMs);
   try {
     let r;
-    try { r = await fetch(route, { ...init, signal: ctl.signal }); } catch { throw ctl.signal.aborted ? over() : new Error(CANT_REACH); }
+    // which AI this page says is answering: compared before words go to a company (server.mjs)
+    const headers = { ...init?.headers, 'X-Page': PAGE, ...(health?.llm ? { 'X-CanUEven-Shown': health.llm.cloud ? health.llm.provider : 'here' } : {}) };
+    try { r = await fetch(route, { ...init, headers, signal: ctl.signal }); } catch { throw ctl.signal.aborted ? over() : new Error(CANT_REACH); }
     if (r.status === 404) throw new Error(KEY_WRONG);
+    if (r.status === 409) setTimeout(checkHealth, 0);      // "Your AI is ... now": the page looks, and says so
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `Something went wrong on the computer (${r.status}). Try again.`);
     // The time limit can also run out while the answer is coming in: then the reply was cut off.
     let out;
@@ -666,8 +671,16 @@ const report = (news) => {
 const DRAW_MS = 3000, DRAW_TRIES = 3, DRAW_AGAIN_MS = 300, DRAW_GIVE_UP = 40;
 let toolText = null, toolLoop = null;
 let cased = false;                         // the glasses lie in their case: nobody sees what changes by itself, so it is not sent
+// The lowest line of a tool's screen says how to talk there, where a tap is taken for something else.
+function sayingHold(text, drawn) {
+  if (!glasses || onSound || !tools.holdTalks) return { text, drawn };
+  const low = (s) => String(s).replace(/[^\n]+$/, (line) => withHold(line));
+  return { text: low(text), drawn: drawn && { ...drawn, ...(drawn.words ? { words: low([drawn.words].flat().join('\n')).split('\n') } : {}), texts: drawn.texts?.map((t) => ({ ...t, text: low(t.text) })) } };
+}
 function drawTool(text, full = true, picture = null, drawn = null, talks = false, voice = null, told = false) {
-  toolText = { text, full, picture, drawn, talks, voice, told, at: draws };
+  const wrote = text;                  // the tool is told that its own words are on the glasses: it knows them without the line put in
+  ({ text, drawn } = sayingHold(text, drawn));
+  toolText = { text, wrote, full, picture, drawn, talks, voice, told, at: draws };
   if (unseen()) onPhone(text, drawn, picture);   // the phone shows it all the same
   drawWaiting();
 }
@@ -685,7 +698,7 @@ function drawWaiting() {
     for (let lost = 0; toolText !== null && !unseen();) {
       const t = toolText; toolText = null;
       const taken = show(t.text, { full: t.full, limit: DRAW_MS, picture: t.picture, drawn: t.drawn, voice: t.voice && paints() ? t.voice : null, talks: t.talks, stays: false, told: t.told }), count = draws;   // counted now: what is drawn while this one is on its way is newer
-      if (await taken) { lost = 0; if (coming) arrived(newFor); if (toolText === null) tools.shown(t.text, t.picture ?? t.voice ?? undefined); continue; }
+      if (await taken) { lost = 0; if (coming) arrived(newFor); if (toolText === null) tools.shown(t.wrote ?? t.text, t.picture ?? t.voice ?? undefined); continue; }
       if (++lost >= DRAW_TRIES && onSound) { tools.rest('display'); toolButtons(); }
       if (lost >= DRAW_GIVE_UP) break;     // the display is away; the app coming back to the front draws again
       if (toolText === null) await sleep(Math.min(DRAW_AGAIN_MS * lost, 2000));
@@ -1458,6 +1471,7 @@ $('b').onclick = () => { if (!tapTooLate() && !toolDoes('talk')) toggle(); };
 async function sendTyped() {
   const text = $('q').value;
   if (!text?.trim()) return $('q').focus?.();
+  if (health?.workIq?.on || health?.workIqAt) { await checkHealth(); if (!$('q').value) return; }   // words from a time with Work IQ on are not sent after it
   await askText(text);
   if ($('st').textContent === 'Answered.' && $('q').value === text) $('q').value = '';
 }
@@ -1472,7 +1486,9 @@ window.askText = askText; window.tryIt = tryIt; window.toggleMic = toggle;
 window.addEventListener('pagehide', () => { if (onSound || micWanted()) micOff(); });
 
 // ---- status -------------------------------------------------------------------------
-let health = null;
+let health = null, seenWorkIqAt = null;
+$('q').value = '';                        // nor what a browser fills in by itself after a reload
+window.addEventListener('pageshow', () => setTimeout(() => { $('q').value = ''; }, 0));
 const readyKind = () => (health?.llm.cloud || ![undefined, 'here', 'network'].includes(health?.llm.at) ? 1 : health?.workIq?.on ? 2 : 0);
 const readyText = () => voiceWords(menuLang).ready[readyKind()];
 /** Is this the first screen, in whatever language and with whichever AI it was drawn? */
@@ -1503,6 +1519,11 @@ function heardWiped(wiped = '') {
   wipedSeen = wiped;
   if (clear) { card = null; lastAsked = { q: '', turn: '' }; tools.forgetAll(); toolButtons(); }
 }
+/** Work IQ went off: its answers go from the display, from a swipe back, and from the tools, at that moment. */
+function leaveWorkIq() {
+  card = null; lastAsked = { q: '', turn: '' }; tools.forgetAll(); toolButtons();
+  if (started && !listening && !starting && !closed && !leaving) setTimeout(goHome, 0);   // after this check has drawn the rest
+}
 async function checkHealth() {
   const mine = ++healthAsked;
   let now = null, failed = null;
@@ -1514,7 +1535,13 @@ async function checkHealth() {
     if (failed) throw failed;
     if (!now?.llm || !now?.stt) throw new Error(CANT_REACH);        // another program answers at this address
     health = now;
+    // typed while Work IQ was on: not left in the box once it is off, for what is typed there can go to a cloud builder
+    seenWorkIqAt ??= health.workIqAt ?? 0;
+    const workIqLeft = (health.workIqAt ?? 0) > seenWorkIqAt && !health.workIq?.on;
+    if (workIqLeft) $('q').value = '';
+    if (!health.workIq?.on) seenWorkIqAt = health.workIqAt ?? 0;
     heardWiped(health.wiped);
+    if (workIqLeft) leaveWorkIq();
     const cloud = health.llm.cloud ? health.llm.provider : '', far = cloud || ![undefined, 'here', 'network'].includes(health.llm.at);   // a cloud service instead of LM Studio
     check('c-llm', health.llm.ok, health.llm.ok ? `Model: ${health.llm.model}${cloud ? ` (cloud: ${cloud})` : ''}` : `Model: ${health.llm.error}`);
     const work = Boolean(health.workIq?.on);                               // answers can hold company information
@@ -1554,6 +1581,8 @@ setInterval(async () => {
   await checkHealth();
   await upToDate();
 }, BEAT_MS);
+// while Work IQ is on, its switching off is heard of within seconds, also on a page nobody looks at
+setInterval(() => { if (health?.workIq?.on && !closed) checkHealth().then(upToDate); }, 3000);
 /** After a check: the first screen, and a "not ready" of CanUEven's own that is on the display, say how it
  *  is now, whichever check saw it first. An answer or a problem from a question stays in view. */
 async function upToDate() {

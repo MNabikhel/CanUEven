@@ -4,7 +4,9 @@ import { setupHelp, setupNear, TITLES } from './setup.mjs';
 import { here } from './here.mjs';
 import { walkTo } from './walk-to.mjs';
 import { ours, aboutUs } from './ours.mjs';
-import { MAP, nearest, entryAt } from './map.mjs';
+import { NAMES } from './names.mjs';
+import { traditional } from '../glasses/traditional.js';
+import { MAP, nearest, entryAt, mayOffer } from './map.mjs';
 import { paperWish } from './papers.mjs';
 import { languageOf } from './language.mjs';
 import { ACTIONS, WRONG, checked, kindOf, offSaid } from './actions.mjs';
@@ -12,7 +14,8 @@ import { makeAssistant } from './assistant.mjs';
 import { makeBacks } from './back.mjs';
 import { look, forCloud } from './state.mjs';
 import { caught } from '../panel/caught.js';
-import { nothingDone, honest } from '../assistant/nothing.mjs';
+import { nothingDone } from '../assistant/nothing.mjs';
+import { meantLine, above, lineAbove } from '../assistant/meant.mjs';
 import * as OpenCC from 'opencc-js';
 import { wordsIn } from '../glasses/language.js';
 import { ZH as CHINESE, FORMS as CHINESE_FORMS } from '../panel/words.js';
@@ -52,7 +55,8 @@ export const FIXED = {
   stillOn: say('Not taken back. To stop a timer, say: stop the timer.', '没有撤回。要停止计时器，请说“停止计时器”。'),
   stillListed: say('Not taken back. Say what to take off the list.', '没有撤回。请说要从清单里去掉什么。'),
   noBack: say('Nothing was changed just now.', '刚才没有改动任何东西。'),
-  onScreen: say('It is on the glasses drawn under Try it.', '在“试一试”里画出的眼镜上。'),
+  onScreen: say('It is on the drawn glasses on this page.', '在本页画出的眼镜上。'),
+  notMine: say((v) => `I cannot reach your glasses from here. Say it there: “${v.x}”.`, (v) => `这里连不到你的眼镜。请对眼镜说：“${v.x}”。`),
   keepNote: say('Keep this note?', '要保存这条记事吗？'),
   notesOff: say('Notes are off. Turn them on and keep this? Notes stay on this computer.', '记事功能没有打开。要打开并保存这条吗？记事只存在这台电脑上。'),
   keep: say('Keep', '保存'), turnAndKeep: say('Turn on and keep', '打开并保存'),
@@ -78,10 +82,38 @@ const PRAISE = /^(?:(?:that|this|it)(?:'s| is| looks) +)?(?:(?:so|very|really) +
 const NOT_HEAR = /^(?:please )?(?:i (?:don'?t|do not) want (?:it|you) to (?:hear|listen)(?: to)?(?: me)?|stop (?:listening|hearing)(?: to me)?)[\s.!]*$|^(?:我)?不想让它听(?:我)?(?:说话)?[\s。！]*$|^(?:别|不要)(?:再)?听(?:我)?(?:说话)?[了\s。！]*$/i;
 const BARE_OFF = /^(?:please )?(?:(?:turn|switch) (?:it|that|everything) off|(?:turn|switch) off (?:it|that|everything)|close the whole thing|throw that (?:thing )?(?:out|away)|get rid of (?:it|that))(?: please)?[\s.!]*$|^(?:把它)?(?:关掉|关了|扔掉)(?:它|吧)?[\s。！]*$/i;
 /** "Change it back", in words: what the "Take back" button does, for the newest change. */
-const BACK = /^(?:(?:never ?mind|no|oh|oops|please|pls|can you|could you)[,. ]+)*(?:(?:change|put|set|switch|turn) (?:it|that|them|things) back|(?:take|change) (?:it|that) back|undo(?: that| it| this| the last (?:one|change|thing))?|revert(?: that| it)?|scrap (?:that|what i (?:just )?(?:did|changed|fiddled with))|go back to how it was)(?: (?:to )?(?:how|the way|as|like) (?:it|things) (?:was|were)(?: before)?| (?:like|as) before)?(?: please)?[\s.!?]*$|^(?:请|帮我)?(?:把它)?(?:改回去|撤回|撤销|撤銷|改回来|改回來|变回去|恢复原样|恢复原来的样子|改回原来的样子)(?:一下)?(?:吧)?[\s.!。！]*$/i;
+const BACK = /^(?:(?:never ?mind|no|oh|oops|please|pls|can you|could you)[,. ]+)*(?:(?:change|put|set|switch|turn) (?:it|that|them|things) back|(?:take|change) (?:it|that) back|undo(?: that| it| this| the last (?:one|change|thing))?|revert(?: that| it)?|scrap (?:that|what i (?:just )?(?:did|changed|fiddled with))|go back to how it was)(?: (?:to )?(?:how|the way|as|like) (?:it|things) (?:was|were)(?: before)?| (?:like|as) before)?(?: please)?[\s.!?]*$|^(?:请|帮我)?(?:把它)?(?:改回去|撤回|撤销|撤銷|改回来|改回來|变回去|恢复原样|恢复原来的样子|改回原来的样子)(?:一下)?(?:吧)?[\s.!。！]*$|^(?:把?(?:刚才|剛才|刚刚|剛剛)(?:的|那个|那個)*)?(?:改回去|撤回|撤销|撤銷|收回|复原|復原|改回来|改回來)(?:(?:刚才|剛才|刚刚|剛剛)(?:的|那个|那個)*)?[\s.!。！]*$/i;
 
+/** Who sees a question, what is kept, which AI: asked of this program, answered by its written help. */
+const SAID_HERE = [
+  [/\bwho (?:can|could|will|gets? to|is able to)? ?(?:see|sees|read|reads|hear|hears)\b.*\b(?:i|my)\b|\b(?:is|are) (?:this|it|what i (?:ask|say|type)|my (?:questions?|voice|words|data)) (?:private|safe|sent|shared|recorded|saved|stored)\b|\b(?:does|do) (?:this|it|you) (?:record|save|store|keep|send|share)\b.*\b(?:i|my|me)\b|where (?:does|do) (?:what i (?:ask|say)|my (?:questions?|voice|data)) go|谁(?:能|可以|会)?(?:看到|看见|听到)|我(?:问|说)的.*(?:保存|记录|发到|传到)|隐私.*(?:你|它|这)|(?:你|它|这).*隐私/i, 'what-leaves'],
+  [/\b(?:what|which) (?:ai |language )?model (?:are you|is (?:this|it|that)|do you|should i|am i)\b|\bare you (?:chatgpt|claude|gpt|gemini)\b|你是(?:什么|哪个)(?:模型|AI)|(?:应该|该)(?:用|选)哪个模型/i, 'which-model'],
+];
+const VERSION_ASKED = /^(?:what|which) version (?:is (?:this|it)|am i (?:on|using)|of (?:this app|canueven)(?: is this)?)\W*$|^(?:这是)?(?:什么|哪个)版本[?？。]?$/i;
+const OTHERS_APP = /\b(?:iphone|ipad|android|windows|word|excel|outlook|gmail|chrome|instagram|whatsapp|facebook|netflix|samsung|alexa|siri|google)\b/i;
+/** What an AI in the chat may not say: that it did, will do or remembers something. It can change nothing from there. */
+const UNSURE = /\bnot sure\b|\bbuttons?\b|不确定|按钮/i;
+/** Words asked for, or handed over (after a colon): what the AI writes then is never cut and never replaced. */
+const WRITTEN = /\b(?:rewrite|rephrase|reword|proofread|politer|translat\w*|draft|write|compose|reply to|(?:turn|make) (?:this|that|it) (?:into|sound)|future tense|past tense)\b|[:：]\s*\S|改写|润色|翻译|写|回复|换个说法|改成/i;
+/** Asked for the written help although no word of this program is in it. */
+const HOW_HELP = /^how (?:do|can) i (?:update|start|restart|connect|install|set)(?: it| this| up)*(?: again)?\W*$|^(?:怎么|如何)(?:做.{0,3}应用|更新|启动|连接|安装)/i;
+/** An order by its form. Only the answer to one may lose a sentence: a question, a translation or a draft never. */
+const ORDER_FORM = /^(?:(?:ok(?:ay)?|hey|so|now|and|please|pls|(?:can|could|will|would) you)\b[ ,]*)*(?:set|start|stop|cancel|add|remove|show|remind|delete|turn|switch|save|remember|note|clear|forget|put|keep|change|pause|resume|tick|cross)\b|^(?:请|帮我|麻烦)*(?:设|开始|停|取消|加|添加|删|去掉|移除|显示|提醒|记住|记下|打开|关掉|关闭|把|保存|忘)/i;
+const ON_GLASSES = /\s*\b(?:up )?on (?:my|the) (?:glasses|g2)\b|\s*(?:在|到)(?:我的?)?眼镜(?:上|里)/i;
+const THEIRS = /\b(?:timers?|alarms?|remind(?:er)?s?|list|stopwatch)\b|计时|定时|提醒|清单|闹钟/i;
+/** The order as it is said to the glasses themselves, or '' when the sentence is no order about their timers or lists. */
+function onGlasses(text) {
+  if (!ON_GLASSES.test(text) || !THEIRS.test(text)) return '';
+  const said = text.replace(ON_GLASSES, '').replace(/^\s*(?:(?:please|can|could|would|will) (?:you )?)+/i, '').replace(/[.!?。！？\s]+$/u, '').trim();
+  // by its form an order; "do reminders on the glasses make a sound?" is a question
+  return ORDER_FORM.test(said) && !/吗|什么|怎么/.test(said) ? said : '';
+}
 /** "the lease paper", "my tax file": one of the person's own papers is meant. */
 const OF_MINE = /\b(?:the|my) (?:[\w'-]+ ){1,3}(?:paper|document|file)\b|文件|文档/i;
+/** A request for something else than this program: no line under its answer. */
+const OTHERS = /^(?:please |pls )?(?:(?:can|could|would) you )?(?:please )?(?:write|explain|summari[sz]e|translate|tell me|give me|find me|recommend|suggest|draft|compose|list|help me (?:write|with|understand|plan|cook|learn)|what(?:'s| is| are| does| was| were)\b|who|why (?:is|are|do|does|did) (?!it\b|this\b|my glasses)|how (?:do|does|can|should|would) (?:i|you|we)\b.*\b(?:iphone|ipad|android|windows|mac|word|excel|outlook|gmail|chrome|instagram|whatsapp|facebook|netflix|samsung|usb|tv|car|kitchen|garden))|^(?:what|which) \\w+(?: model)? (?:is|are|holds)\\b|^(?:did|does|should) (?:you|i) |^(?:remove|connect) (?:a|the) (?!phone|calendar|service)|^(?:请)?(?:解释|写|翻译|总结|推荐|告诉我|什么是|为什么(?!它)|如何|怎样)/i;
+/** How near a control's words must be for that line, when no wish about a screen is read in the sentence. */
+const UNDER = 16;
 /** The person's own words about a computer: a reply that repeats them is left as it is. */
 const AWAY_SAID = /(?:on|at) the computer|open canueven|在电脑/i;
 /** "add to notes …": the words are shown on a card, and kept by its button. */
@@ -90,6 +122,7 @@ const NOTE = /^(?:please )?(?:(?:add|write|put|jot|save) (?:this )?(?:down )?(?:
 const LOOKUPS = [
   [/^what(?:'?s| is| do i have)? on (?:the|my) (?:(shopping|grocery|packing|to-?do) )?list\s*\??$/i, (m) => `show my ${m[1] ? `${m[1]} ` : ''}list`],
   [/^(?:what'?s|what are)? ?my timers\s*\??$|^what timers (?:are|do i have)\b.{0,20}$/i, () => 'show my timers'],
+  [/^do i have any (reminders|timers)\s*\??$/i, (m) => `show my ${m[1].toLowerCase()}`],
   [/^what do i (?:have|need) to do (?:today)?\s*\??$/i, () => 'show my to-do list'],
   [/^(?:(购物|待办)清单上?(?:有什么|有哪些)|(?:购物|待办)清单)[?？。\s]*$/, (m) => `显示${m[1] ?? '购物'}清单`],
   [/^(?:现在)?(?:有哪些|有什么)计时器(?:在(?:走|跑|运行))?[?？。\s]*$/, () => '显示计时器'],
@@ -119,8 +152,9 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
   const pick = (lang, t, values) => own(lang, lang === 'en' ? t.en : t.zh ?? t.en, values);
   /** An error as a sentence for the person. One that a screen would show is shown as it is. */
   function sentence(e, lang) {
-    const made = e?.status || e?.said;
-    if (lang !== 'en' && e?.none) return e.none[lang] ?? own(lang, e.none.zh);
+    // no AI chosen, or the chosen one not reachable: its own words say what to do, never "That did not work"
+    if (e?.none) return lang === 'en' ? e.none.en : e.none[lang] ?? own(lang, e.none.zh);
+    const made = e?.status || e?.said || e?.code === 'unreachable' || e?.code === 'slow';
     if (!made || !e.message) return pick(lang, FIXED.failed);
     return here(lang === 'en' ? e.message : `${pick(lang, FIXED.failed)}\n${script(lang, e.message)}`).text;
   }
@@ -162,7 +196,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     return keep(newLine({ said, text: `${pick(language, on ? FIXED.keepNote : FIXED.notesOff)}\n“${words_}”`,
       choose: [{ label: pick(language, on ? FIXED.keep : FIXED.turnAndKeep), do: { action: 'note.keep', values: { text: words_ } } }] }));
   }
-  const placeButton = (e, language) => ({ label: script(language, language === 'en' ? e.does : e.zh[0]), do: { action: 'map.show', values: { id: e.place } } });
+  const placeButton = (e, language) => ({ label: ((name) => (language === 'zh-Hant' ? traditional(name) : name))(NAMES[e.place]?.[language === 'en' ? 0 : 1] ?? e.does), do: { action: 'map.show', values: { id: e.place } } });
   /** A passage that may not be what was meant: asked, with two more to press. */
   function unsure(line, id, text, state, language) {
     const more = found(text, state, 3).map((f) => f.id).concat('first-step', 'what-can-you-do').filter((x) => x !== id && words(x, state, language));
@@ -218,15 +252,10 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
   async function modelPick(text, state, signal, mark) {
     // the AI was changed since the sentence was sent: it is not sorted by the new one (hands.ask says so)
     if (mark && hands.mark().where !== mark.where) return { none: true };
-    const near = state.ai === 'here';
-    // what is switched off is not named to the model
-    const names = state.names && Object.fromEntries(Object.entries(state.names).map(([k, v]) => [k, v.filter((x) => !state.off?.includes(`${k === 'apps' ? 'app' : 'service'}:${x?.id}`))]));
     const passages = found(text, state, 3).map((f) => ({ id: f.id, ...words(f.id, state, 'en') }));
     const actions = Object.entries(ACTIONS).filter(([id]) => kindOf(id, state) !== 'press').map(([id, a]) => ({ id, kind: a.kind, about: a.about, values: a.values }));
     try {
-      // the list of controls is shown only to an AI on this computer
-      const places = near ? MAP.filter((e) => e.place) : undefined;
-      const prompt = understand.pickPrompt({ text, state: near ? { ...state, names, papers: undefined } : forCloud(state), actions, passages, places });
+      const prompt = understand.pickPrompt({ text, state: forCloud(state), actions, passages });
       return understand.pickFrom(await hands.write(prompt, { signal }), text);
     } catch (e) {
       if (signal?.aborted) throw e;
@@ -237,6 +266,9 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
   async function sentenceOf(text, { language, zone, at }, { signal, onWords, came }) {
     const state = await look(hands, { language, now: now() });
     const context = { said: text, state, language, at };
+    // a timer or a list "on my glasses": they keep their own, and nothing is sent to them from here
+    const there = !at.app && onGlasses(text);
+    if (there) return add({ said: text, text: pick(language, FIXED.notMine, { x: there }) });
     // with an AI ready, "no paper by that name" is said only of a sentence about this program
     const paper = () => { const p = paperWish(text, state); return p && (p.values.paper || state.ai === 'none' || aboutUs(text) || OF_MINE.test(text)) ? p : null; };
     const rule = understand.rulesFor(text, state, at) ?? paper();
@@ -280,8 +312,13 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
         const first = here(all.slice(0, -answered.length)); return { ...first, text: first.text + answered }; };
       const said = [part.text, ...(part.parts ?? []).map((p) => p.text)].map(reword);
       const place = said.find((x) => x.place)?.place;
-      if (['timer', 'list'].includes(part.tool?.kind) && part.tool.do === 'show') said[0] = { text: pick(language, FIXED.onScreen) };
+      // "(Opens on the glasses.)" alone would say that the glasses have it
+      const kind = part.tool?.kind, bare = /^[(（][^)）]*(?:glasses|眼[镜鏡])[^)）]*[)）]$/.test(said[0].text);
+      if (['timer', 'list'].includes(kind) && (part.tool.do === 'show' || bare)) said[0] = { text: pick(language, FIXED.onScreen) };
+      // words that were not sent: the button that sends them after all
+      const held = part.tool?.kind === 'kept' && part.tool.ask && part.tool.company ? part.tool : null;
       const line = newLine({
+        ...(held ? { choose: [{ label: script(language, language === 'en' ? `Ask ${held.company}` : `问 ${held.company}`), anyway: held.ask, company: held.company }] } : {}),
         said: text, text: said[0].text, parts: part.parts?.map((p, i) => ({ ...p, from: script(language, p.from), text: said[i + 1].text })), next: part.next,
         ...(building ? { work: { id: tool.id }, show: { place: 'apps.building' } } : { tool, ...(place && !tool ? { show: { place } } : {}) }),
       });
@@ -318,7 +355,8 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
 
     // a wish about something on a screen: it is opened there, and nothing is changed for the person
     const to = walkTo(text), strict = aboutUs(text);
-    if (to && strict) {
+    // or one surely about this program that the chat can answer by opening the screen: then no AI is asked
+    if (to && (strict || (to.place && ours(text) && !OTHERS.test(text.trim()) && !OTHERS_APP.test(text) && !/^怎么/.test(text.trim())))) {
       // an order nobody took is said first to be one: opening a screen is not doing it
       const note = script(language, nothingDone(text)), words = pick(language, to.place ? FIXED.there : FIXED.cannot);
       return keep(newLine({ said: text, text: note ? `${note}\n\n${words}` : words, ...(to.place ? { show: { place: to.place } } : {}) }));
@@ -354,7 +392,8 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       return keep(newLine({ ...near, said: text, text: why || `${near.text}\n${pick(language, FIXED.didYouMean)}`, choose: others, offer: true }));
     }
 
-    const chosen = await modelPick(text, state, signal, came.mark);
+    // a small AI on this computer is asked to pick nothing: it picked wrongly. A cloud service may name an action
+    const chosen = state.ai === 'here' ? { none: true } : await modelPick(text, state, signal, came.mark);
     // "New conversation" while it was being sorted: nothing more is done with it, and it is not kept
     if (forgets !== came.era) return newLine({ said: text, text: pick(language, FIXED.dropped) });
     if (chosen.action) {
@@ -364,34 +403,53 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       if (kind === 'show' || (kind === 'press' && ACTIONS[c.id].kind === 'chat')) return perform(c, context);
       if (kind === 'chat') return add({ said: text, text: pick(language, FIXED.meant), choose: [{ label: labelled(c.id, c.values, language), do: { action: c.id, values: c.values } }] });
     }
-    // a control it named is opened and marked; an id that is not on the list counts as nothing
-    const named = chosen.place ? entryAt(chosen.place) : null;
-    if (named && strict) return keep(newLine({ said: text, text: pick(language, FIXED.there), show: { place: chosen.place } }));
-    // a model that names nothing does not lose a question the written help answers for sure
-    // only a passage the model was shown: another one may say what is not so here
-    const id = !mine ? '' : (chosen.help && found(text, state, 3).some((f) => f.id === chosen.help) ? chosen.help : '') || (chosen.none || chosen.help ? found(text, state, 3).find((f) => f.sure)?.id : '');
-    if (id) {
-      const line = helpLine(text, id, state, language);
+    // what is sure is read from the written help
+    const sure = mine ? found(text, state, 3).find((f) => f.sure)?.id : '';
+    if (sure) {
+      const line = helpLine(text, sure, state, language);
+      if (line) return keep(newLine(line));
+    }
+    if (state.version && VERSION_ASKED.test(text.trim())) return add({ said: text, text: pick(language, say(`This is CanUEven ${state.version}.`, `这是 CanUEven ${state.version}。`)) });
+    // privacy and which AI: the written help says it, an AI would guess
+    const asked = SAID_HERE.find(([re]) => re.test(text))?.[1];
+    if (asked && !OTHERS_APP.test(text)) {
+      const line = helpLine(text, asked, state, language);
       if (line) return keep(newLine(line));
     }
     // half sure it is about setting up: the model answers, and the help is one press away
     const near = setupNear(text) || topic || (mine ? '' : found(text, state, 3).find((f) => f.sure)?.id);
-    // and for what sounds like a wish about a control, the nearest ones: small, under the answer
-    const close_ = [...new Set([named, ...(to ? [entryAt(to.place), ...nearest(text)] : [])].filter(Boolean))].slice(0, 3);
-    const under_ = [...close_.map((e) => placeButton(e, language)), ...(near && words(near, state, language) ? [helpButton(near, language)] : [])];
-    const also = under_.length ? { choose: under_, offer: true } : {};
+    // words to write, or a question that ends in "how?": nothing of an order
+    const written = WRITTEN.test(text) || /\bhow\s*\?\s*$|\bhow (?:do|can) (?:i|you)\b/i.test(text), helps = HOW_HELP.test(text.trim()) || (mine && !OTHERS.test(text.trim()));
+    // and the controls of this program the sentence may mean: a small line under the answer, which stays whole
+    const closest = (least) => (written || OTHERS.test(text.trim()) ? [] : [...new Set([entryAt(to?.place), ...nearest(text, 3, to?.place ? 4 : least)].filter((e) => e && mayOffer(e.place, text)))].slice(0, 3));
+    // the ones the chat without an AI would show, for a sentence about this program; else only very near ones
+    const close_ = closest(ours(text) && !OTHERS_APP.test(text) && !/^怎么/.test(text.trim()) ? 4 : UNDER);
+    const under_ = [...close_.map((e) => placeButton(e, language)), ...(!written && near && helps && words(near, state, language) ? [helpButton(near, language)] : [])].slice(0, 3);
+    const also = under_.length ? { choose: under_, offer: true, also: true } : {};
     if (ABOUT_CANUEVEN.test(text)) return add({ said: text, text: pick(language, FIXED.dontKnow), ...also });
 
     // an ordinary question. What Work IQ found is shown here and given to nothing else: no later step reads a line.
-    // an order that nobody took: the model can only answer, so it is said first, in our own words, that nothing was done
-    const note = script(language, nothingDone(text)), under = (words) => (note ? `${note}\n\n${words}` : words);
-    const got = await hands.ask(text, { signal, onWords: onWords && ((words) => onWords(under(words))), language, came: came.mark });
-    const after = honest(text, got.text);                                    // nor may it say that it did something
-    const line = newLine({ said: text, text: [script(language, after.note), after.reply].filter(Boolean).join('\n\n'), ...also });
+    // the answer arrives whole (assistant/meant.mjs); while it may still get the line above, it is not streamed
+    const got = await hands.ask(text, { signal, onWords: nothingDone(text) ? undefined : onWords, language, came: came.mark });
+    const answered = got.raw ?? got.text, kind = got.usedWorkIq ? '' : above(text, answered);
+    const order = Boolean(got.order) || kind === 'all', meant = got.meant ?? [];
+    const taps = meant.map((o) => ({ label: o.say, say: o.say }));
+    let line;
+    if (order) line = newLine({ said: text, text: script(language, meantLine(text, meant)), ...(taps.length ? { choose: taps } : {}) });
+    else {
+      const lined = /^(?:Nothing was done\.|什么都没有做。|什麼都沒有做。)/.test(got.text);     // the bridge may have put it there
+      const words_ = kind && !lined ? `${script(language, lineAbove(text))}\n\n${got.text}` : got.text;
+      // an AI that is not sure, or speaks of buttons, gets the ones the chat without an AI would show
+      const doubts = UNSURE.test(answered) && aboutUs(text) && !OTHERS_APP.test(text) && !/^怎么/.test(text.trim());
+      const some = doubts && !under_.length ? closest(4).map((e) => placeButton(e, language)) : under_;
+      // how something is done on the glasses: the nearest one is enough
+      const buttons = /^how do i\b.*\bglasses\b/i.test(text.trim()) ? some.slice(0, 1) : some;
+      line = newLine({ said: text, text: words_, ...(taps.length ? { choose: taps } : buttons.length ? { choose: buttons, offer: true, also: true } : {}) });
+    }
     return forgets === came.era ? keep(line) : line;                      // forgotten meanwhile: answered, not kept
   }
 
-  async function sayIt({ text, language = 'en', zone = '', at = {} }, { signal, onWords } = {}) {
+  async function sayIt({ text, language = 'en', zone = '', at = {}, anyway = false }, { signal, onWords } = {}) {
     const said = String(text ?? '').trim().slice(0, MOST_TEXT);
     language = languageOf(said, language);                  // answered in the language of the sentence
     if (!said) throw Object.assign(new Error(language === 'en' ? 'Type something first.' : '请先输入内容。'), { status: 400 });
@@ -406,6 +464,13 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       if (key) {
         const values = key === 'anthropic' || key === 'openai' ? { company: key } : null;
         return add({ said: pick(language, FIXED.keySaid), text: pick(language, FIXED.key), press: { place: 'answers.key', notice: 'N1' }, show: { place: 'answers.key', ...(values ? { values } : {}) } });
+      }
+      // held back as something to keep, and the person pressed "Ask": it goes to the AI, past every rule of the chat
+      if (anyway === true) {
+        let got;
+        try { got = await hands.ask(said, { signal, onWords, language, came: came.mark }); } catch (e) { return add({ said, text: sentence(e, language) }); }
+        const line = newLine({ said, text: got.text });
+        return forgets === came.era ? keep(line) : line;
       }
       const where = { screen: String(at?.screen ?? ''), ...(/^[\w-]{1,64}$/.test(at?.app ?? '') ? { app: at.app } : {}) };
       if (BACK.test(said)) {

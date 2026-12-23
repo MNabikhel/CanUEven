@@ -128,6 +128,11 @@ CanUEven itself.
 | Your apps | "Show my apps", "Open Look Up", "Make me an app that counts my push-ups", "Change this: bigger numbers", "Delete this app" | 给我做一个记俯卧撑的应用 | Yes, for apps it builds |
 | About CanUEven | "What do you know about me?", "Which model is this?", "Forget everything" | 你知道我什么？ | No |
 
+**What it cannot do.** Ask it to call, play music, switch a light or order something and it says that
+it cannot yet, with the nearest thing it can do, such as a reminder or a line on your shopping list.
+Nothing is done by that answer. It says "cannot yet" for common wordings only; anything else goes to
+the AI, which can only answer.
+
 ## More about some of them
 
 **Timers.** A timer runs on while you do other things, takes the display when time is up, and
@@ -140,6 +145,10 @@ day, for today too, when keeping things is switched on under My things: the page
 Otherwise it says that it runs only while the page is open. The glasses make no sound, so they cannot wake you: use an alarm on your
 phone. The phone has to stay unlocked with the page open, so do not rely on a timer or a reminder
 for anything that matters.
+
+**Lists.** A list, like a timer, lives on the screen it was made on: CanUEven on your phone, or the
+page on your computer. Close or reload that and it is gone, whether or not keeping things is on.
+Only a reminder for another day (or one typed on the computer) is kept, with keeping switched on.
 
 **Taking it back.** Right after a timer, a list, a stopwatch or a count, say "take that back" or "undo"
 (撤销). "Never mind" or "cancel that" (算了) changes nothing that is done: it only drops what still waits
@@ -221,7 +230,8 @@ you answer, and no longer when you close it. With a cloud service they come all 
 **Sums.** Answers end with "(worked out)". Cups and gallons are American ones unless it says
 otherwise. It knows no exchange rates.
 
-**Forget everything.** The conversation, timers, lists and steps are gone at once. An app for the
+**Forget everything.** The conversation, timers, lists and steps are gone at once, and cannot be
+brought back. An app for the
 glasses that is still being built is stopped, and your wish for it is dropped. Things you asked
 CanUEven to keep, and your finished apps, stay; the display says where to delete them.
 

@@ -1,6 +1,7 @@
 // "Make me an app that ...", "make the text shorter", "undo that": apps for the glasses, asked for by
 // voice. The work is done in builder/maker.mjs, in the background; the tool "builder" on the
 // glasses (glasses/builder.js) asks how it goes and says when the app is ready.
+import { lookFirst } from '../builder/stays.mjs';
 import crypto from 'node:crypto';
 import { SERVICES } from '../settings.mjs';
 import { wishFor, offerFor, changeFor, answerKind, stopFor, stopsNamed, deletes, whereFor } from '../builder/wish.mjs';
@@ -8,7 +9,7 @@ import glassapps, { glassApps } from './glassapps.mjs';
 import { appOff, offSaid } from './off.mjs';
 import { connectorsFor } from '../connectors/index.mjs';
 import { ideasFor } from '../builder/ideas.mjs';
-import { isChinese } from '../lib.mjs';
+import { isChinese, othersWait, phonePage } from '../lib.mjs';
 
 const WORDS = {
   en: {
@@ -46,7 +47,7 @@ const companyOf = (ctx) => (chosenIn(ctx)?.provider.cloud && !ctx.cfg?.builder?.
 function offered(ctx, wish, id, stays, ask) {
   for (const [t, o] of offers) if (o.until < Date.now()) offers.delete(t);
   const ticket = crypto.randomBytes(9).toString('base64url'), to = companyOf(ctx), asks = to ? words(ctx).offerTo(to) : words(ctx).offer;
-  offers.set(ticket, { wish, id, to, lang: ctx.lang, stays, ask, until: Date.now() + WAITS_MS });
+  offers.set(ticket, { wish, id, to, lang: ctx.lang, stays, ask, until: Date.now() + WAITS_MS, page: phonePage() });
   setTimeout(() => offers.delete(ticket), WAITS_MS).unref?.();             // the wish does not stay when nobody taps
   return { reply: `${asks}\n${wish}`, tool: { kind: 'builder', do: 'offer', ticket, wish, to, ask, lang: ctx.lang } };
 }
@@ -107,7 +108,7 @@ export default {
     const offer = passOn === text ? '' : offerFor(text);
     return offer && !await others() ? { do: 'offer', wish: offer } : null;
   },
-  forget(why) { passOn = ''; if (why !== 'idle') offers.clear(); },
+  forget(why) { passOn = ''; if (why !== 'idle') for (const [t, o] of offers) if (why !== 'new' || !othersWait(o)) offers.delete(t); },
   /** For "what do you know about me?": wishes that are no app yet. "Forget everything" drops them (maker.forget). */
   held({ maker }, why) {
     const jobs = maker?.jobs() ?? [], all = jobs.length, n = (state) => jobs.filter((j) => j.state === state).length, asks = n('asking'), builds = n('building'), failed = n('failed');
@@ -182,20 +183,21 @@ export default {
       if (!body?.where && whereFor(String(body?.request ?? '')) === 'computer') return { computer: true };   // Enter in the field: where such an app belongs
       const made = asked?.unclear ? null : await ctx.maker.atOnce(body?.request, { lang: languageOf(body?.request, ctx), stays: body?.stays === true });
       if (made) return { id: made.id, made: true };
-      return { id: ctx.maker.begin(body?.request, { lang: languageOf(body?.request, ctx), unclear: asked?.unclear, stays: body?.stays === true, tapped: true }).id };      // pressed on the screen
+      return { id: ctx.maker.begin(body?.request, { lang: languageOf(body?.request, ctx), unclear: asked?.unclear, stays: body?.stays === true, tapped: true, looked: lookFirst(body, body?.request) }).id };      // pressed on the screen
     },
     'POST own-apps-change': async (ctx, { body }) => {
       // stays: the words are ones that were asked with Work IQ on, filled in again by the screen after they failed
       const how = { id: String(body?.id), lang: languageOf(body?.request, ctx), stays: body?.stays === true }, made = await ctx.maker.atOnce(body?.request, how);
       if (made?.same) return { id: made.id, name: made.name, same: true };      // "goal 20" when it is 20: nothing was built
-      return made ? { id: made.id, made: true } : { id: ctx.maker.begin(body?.request, { ...how, tapped: true }).id };      // pressed on the screen
+      return made ? { id: made.id, made: true } : { id: ctx.maker.begin(body?.request, { ...how, tapped: true, looked: lookFirst(body, body?.request) }).id };      // pressed on the screen
     },
     'POST own-apps-answer': async (ctx, { body }) => {
       const id = String(body?.id), job = ctx.maker.job(id), made = job?.open ? await ctx.maker.atOnce(body?.text, { lang: languageOf(body?.text, ctx), stays: job.stays }) : null;
       if (made) { ctx.maker.drop(id); return { id: made.id, made: true }; }
-      ctx.maker.answer(id, body?.text); return {};
+      const said = String(body?.text ?? '').trim();
+      ctx.maker.answer(id, body?.text, Boolean(job && !job.stays && said) && lookFirst(body, body?.text)); return {};
     },
-    'POST own-apps-repair': (ctx, { body }) => ({ id: ctx.maker.repair(String(body?.id)).id }),
+    'POST own-apps-repair': (ctx, { body }) => ({ id: ctx.maker.repair(String(body?.id), undefined, (words) => lookFirst(body, words)).id }),
     'POST own-apps-redo': (ctx, { body }) => { ctx.maker.redo(String(body?.id)); },
     'POST own-apps-undo': (ctx, { body }) => { ctx.maker.undo(String(body?.id)); },
     'POST own-apps-drop': (ctx, { body }) => ctx.maker.stop(String(body?.id)),

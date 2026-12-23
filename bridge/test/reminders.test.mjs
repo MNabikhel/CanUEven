@@ -148,6 +148,24 @@ test('it survives a restart, rings on time, and what was missed while closed is 
   setClock(NOW);
 });
 
+test('a tap sent again after a restart is not said to have failed when it was done', async () => {
+  const yes = async (id) => (await request('POST', 'do/reminders-yes', { id })).json;
+  const done = await say('remind me on Friday at nine to call Sam'), not = await say('remind me on Friday at ten to pay rent');
+  assert.deepEqual(await yes(done.tool.id), { ok: true });
+  const c = await say('cancel the reminder to call Sam');
+  await stopped(bridge); await start();
+  assert.deepEqual(await yes(done.tool.id), { ok: true }, 'it is set');
+  const lost = await yes(c.tool.id);
+  assert.equal(lost.ok, false, 'never removed, and the question is forgotten');
+  assert.equal(lost.en, 'Not done. Say it once more.');
+  assert.equal((await yes(not.tool.id)).ok, false, 'never set');
+  const again = await say('cancel the reminder to call Sam');
+  assert.deepEqual(await yes(again.tool.id), { ok: true });
+  await stopped(bridge); await start();
+  assert.deepEqual(await yes(again.tool.id), { ok: true }, 'it is removed');
+  assert.equal(items().length, 0);
+});
+
 test('"forget everything" removes them, and nothing of them is logged', async () => {
   const p = page();
   await set(p, 'remind me on Friday at nine to call Zebedee');
@@ -267,6 +285,14 @@ test('a timer of the computer\'s page says that it stops with the page', async (
   assert.equal((await request('POST', 'pc/kept-switch', { on: true }, false)).status, 200);
 });
 
+test('the computer\'s chat speaks only of what it knows: a sentence for the glasses is not done here', async () => {
+  const chat = async (text) => (await request('POST', 'chat/say', { text, language: 'en', zone: 'UTC', at: { screen: 'home' } }, false, { Origin: `http://localhost:${port}` })).json.line;
+  const not = await chat('set a 30 minute timer on my glasses to drink water');
+  assert.equal(not.text, 'I cannot reach your glasses from here. Say it there: “set a 30 minute timer to drink water”.');
+  assert.equal(not.tool, undefined);
+  assert.equal((await chat('cancel the rice timer')).text, 'It is on the drawn glasses on this page.', 'never "(Opens on the glasses.)": the page says when it has none');
+});
+
 // Last: it spoils the file of what is kept and puts it back.
 test('a damaged file of what is kept does not switch reminders off', async () => {
   const notes = path.join(dataDir, 'kept', 'remembered.json'), good = fs.readFileSync(notes, 'utf8'), bad = good.slice(0, good.lastIndexOf('}'));
@@ -302,4 +328,28 @@ test('"cancel my last reminder" offers a reminder to remove, and leaves a runnin
   const p = page(); await set(p, 'Remind me tomorrow at 9 to call the dentist');
   const r = await say('Cancel my last reminder.');
   assert.equal(r.tool?.kind, "reminders", JSON.stringify([r.reply, r.tool])); assert.match(r.reply, /dentist/);
+});
+
+test('"刚才那个不要了" takes back the reminder just set, and with nothing set it changes nothing', async () => {
+  for (const [on, no] of [['周五九点提醒我给小王打电话', '刚才那个不要了'], ['周五九點提醒我給小王打電話', '剛才那個不要了']]) {
+    fs.rmSync(file, { force: true });
+    const p = page();
+    await set(p, on);
+    const r = await say(no);
+    assert.equal(r.tool?.do, 'cancel', `${no}: ${r.reply}`);
+    p.tools.take(r.tool); await p.tap();
+    assert.equal(items().length, 0, no);
+  }
+  await say('what time is it');
+  assert.equal((await say('刚才那个不要了')).tool, undefined);
+});
+
+test('a reminder or timer called off in Chinese by its words or length, and none is said plainly', async () => {
+  fs.rmSync(file, { force: true });
+  const p = page();
+  await set(p, '明天九点提醒我开会');
+  assert.match((await say('我明天有什么提醒')).reply, /开会/);
+  for (const words of ['把明天开会的提醒取消掉', '把明天開會的提醒取消掉']) assert.equal((await say(words)).tool?.do, 'cancel', words);
+  for (const words of ['把洗衣服的取消掉', '不用提醒我喂猫了']) { const r = await say(words); assert.equal(r.tool, undefined, words); assert.match(r.reply, /没有这样|沒有這樣/, words); }
+  assert.equal(items().length, 1, 'nothing before a tap');
 });

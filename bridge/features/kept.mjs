@@ -11,7 +11,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { isChinese, plainSaveError, readText } from '../lib.mjs';
+import { isChinese, othersWait, phonePage, plainSaveError, readText } from '../lib.mjs';
 import { replaceFile } from '../update.mjs';
 import { dayOf } from '../glasses/kept.js';
 import { photoRequest, pictureHeld } from './photo.mjs';
@@ -75,7 +75,7 @@ function add(folder, item, replaces = []) {
     kept.items = kept.items.filter((i) => !again.includes(i));             // said again: the new day counts
     if (kept.items.length >= MOST) throw plain(`${MOST} things are kept already. Delete some under My things on the computer first.`, 400);
     kept.items.push(item);
-    undo.set(item.id, { again, until: until() });
+    undo.set(item.id, { again, until: until(), page: phonePage() });
     return item;
   });
 }
@@ -105,12 +105,70 @@ export function withdrawNote(ctx, id) {
   if (fixable?.id === id) fixable = null;
   return 'gone';
 }
-const meant = (id) => { last = id ? { id, until: until() } : null; sweep(); };
+// With a cloud service chosen, a sentence that asks to keep something and that no feature took is not sent: it is
+// offered as a note on this computer, and the AI is asked only by a swipe. Unsure is offered; a question stays one.
+let askAnyway = '';                        // the sentence the swipe sends on
+const SENDS_NOT = /\bbetween (?:you and me|us|ourselves)\b|\boff the record\b|^(?:private|confidential|note to self)(?= *[,:])|\bdon['’]?t (?:send|share|tell)\b|\bdo not (?:send|share|tell)\b|\bprivate note\b|\bfor the file\b|\bmy notes?\b|\b(?:delete|forget|remove|erase) (?:the|that|my) (?:[\p{L}'’-]+ ){0,3}note\b/iu;
+const KEEPS = /^(?:(?:please|ok(?:ay)?|so|hey|and|also)[, ]+)*(?:(?:can|could|would|will) you (?:please )?)?(?:remember(?! when\b)|note(?: (?:that|down))?\b|jot\b|write (?:(?:this|that|it) )?down\b|keep (?:a note|this|that|in mind)\b|save (?:this|that|a note)\b|(?:make|take|add) a note\b)|[,;:.] *(?:please )?(?:make a note(?: of (?:that|this|it))?|remember (?:that|this|it)|note (?:that|this)|write (?:that|this|it) down|keep (?:that|this|it) (?:private|to yourself|between us))\b|^(?:(?:please )?(?:remember this|private|confidential|note to self|off the record)\b)|[,;] *off the record\b/iu;
+const ASKS = /^(?:how|what|who|whose|when|where|why|which|is|are|am|was|were|do|does|did|can|could|would|will|should|shall|may|might|has|have|had)\b(?! you (?:please )?(?:remember|note|keep|save|jot|write|make|add|take|put)\b)|[?？] *$/i;
+const ZH_SENDS_NOT = /保密|私下|别告诉|别發|别发出去|不要告诉|不要发|別告訴|不要告訴|不要發|我的(?:笔记|筆記|备忘|備忘)|(?:删掉|删除|刪掉|刪除|忘掉).{0,8}(?:笔记|筆記)/;
+const ZH_KEEPS = /^(?:请|請|帮我|幫我|麻烦|麻煩|你)*(?:记住|記住|记一下|記一下|记下|記下|记个|記個|备注|備註|记到|記到|写下来|寫下來)|[，。；,;] *(?:请|請|帮我|幫我)?(?:记住|記住|记一下|記一下|记下来|記下來|备注一下|備註一下)/;
+const ZH_ASKS = /^(?:怎么|怎麼|如何|为什么|為什麼|什么|什麼|谁|誰|哪|你知道|有没有|有沒有)|[吗嗎呢？?] *[。.]?$/;
+// Such words count where they open the sentence or stand off by punctuation, and never in a plain question:
+// "how do I organize my notes?" and "don't tell me the ending" are for the AI.
+const ASKS_FIRST = /^(?:how|what|who|whose|when|where|why|which|is|are|am|was|were|does|did|do(?! not\b)|can|could|would|will|should|may|might|has|have|had)\b(?! you (?:please )?(?:keep|remember|note|save|delete|forget|remove|erase)\b)/i;
+const ZH_ASKS_FIRST = /^(?:怎么|怎麼|如何|为什么|為什麼|什么|什麼|谁|誰|哪|你知道|有没有|有沒有)/;
+// an order to put something in the notes, and the question what is in them
+const MY_NOTES = /^(?:(?:please|ok(?:ay)?|so|hey|and|also|(?:can|could|would|will) you(?: please)?)[, ]+)*(?:put|add|file|stick|save|write|log|pop|drop)\b.*\bmy notes?\b|^what(?:['’]s| is) in my notes?\b|^what do my notes? say\b/i;
+const OPENING = /(?:^(?:(?:please|ok(?:ay)?|so|hey|and|also|but|just|(?:can|could|would|will) you(?: please)?|请|請|麻烦|麻煩|帮我|幫我|你)[, ]*)*|[,;:.!—–，。；：！、] *)$/i;
+function saysNotToSend(s, words, asks) {
+  if (asks.test(s)) return false;
+  for (const m of s.matchAll(new RegExp(words.source, `g${words.flags.replace('g', '')}`))) {
+    const after = s.slice(m.index + m[0].length);
+    if (/^(?: me\b|我)/i.test(after)) continue;
+    if (OPENING.test(s.slice(0, m.index)) || /^ *(?:$|[,;:.!—–，。；：！])/.test(after)) return true;
+  }
+  return false;
+}
+export function asksToKeep(text) {
+  const s = String(text).trim();
+  if (MY_NOTES.test(s) || saysNotToSend(s, SENDS_NOT, ASKS_FIRST) || saysNotToSend(s, ZH_SENDS_NOT, ZH_ASKS_FIRST)) return true;
+  return (KEEPS.test(s) && !(ASKS.test(s))) || (ZH_KEEPS.test(s) && !ZH_ASKS.test(s));
+}
+const COMPANY = { openai: 'ChatGPT', anthropic: 'Claude' };
+export const keptWords = {
+  name: 'keptWords', quiet: true,
+  match(text, ctx) {
+    if (!ctx.cfg?.provider?.cloud || askAnyway === text || !asksToKeep(text)) return null;
+    return { text };
+  },
+  async run(asked, ctx) {
+    const say = wordsFor(ctx), off = ownOff(ctx, 'own:notes'), company = COMPANY[String(ctx.cfg.provider.name).toLowerCase()] ?? 'the AI';
+    const not = ctx.zh ? `没有发送给 ${company}：这句话像是要记下的内容。` : `Not sent to ${company}: it sounds like something to keep.`;
+    // asking the AI anyway is one tap away, also when the note cannot be kept: that tap is the person's choice
+    const anyway = { kind: 'kept', do: 'send', text: asked.text, ask: asked.text, company };
+    // a question about the notes is not offered to be kept: it is said why it was not sent, and can be sent
+    if (ASKS_FIRST.test(asked.text.trim()) || /什么|什麼|哪|[吗嗎？] *$/.test(asked.text)) {
+      let on = false; try { on = readKept(ctx.folder).on; } catch { /* said as switched off */ }
+      const why = ctx.zh ? `没有发送给 ${company}：这句话问的是你的记事。` : `Not sent to ${company}: it asks about your notes.`;
+      return { still: true, reply: off ? `${why}\n${offSaid(ctx, off).reply}` : on ? why : `${why}\n${say.off}`, tool: anyway };
+    }
+    if (off) return { still: true, reply: `${not}\n${offSaid(ctx, off).reply}`, tool: anyway };
+    let on = false; try { on = readKept(ctx.folder).on; } catch { /* said as switched off */ }
+    if (!on || [...asked.text].length > LONGEST) return { still: true, reply: `${not}\n${on ? say.long : say.off}`, tool: anyway };
+    const id = offer({ kind: 'said', text: asked.text });
+    return { still: true, reply: `${not}\n${say.offer(asked.text)}`, tool: { kind: 'kept', do: 'keep', id, text: asked.text, ask: asked.text, company } };
+  },
+};
+
+const meant = (id) => { last = id ? { id, until: until(), page: phonePage() } : null; sweep(); };
+/** What "forget that" means on this phone: not what another one was shown. */
+const lastHere = () => (othersWait(last) ? null : fresh(last));
 /** Only to try whether a sentence is for this feature (assistant/own.mjs): afterwards "forget that" means what it meant before. */
 export const tried = async (look) => { const was = [last, passOn]; try { return await look(); } finally { [last, passOn] = was; sweep(); } };
 function offer(o) {
   const id = crypto.randomBytes(8).toString('hex');
-  offers.set(id, { ...o, until: until() });
+  offers.set(id, { ...o, until: until(), page: phonePage() });
   while (offers.size > 20) offers.delete(offers.keys().next().value);
   sweep();
   return id;
@@ -285,6 +343,11 @@ function zhRequest(said) {
   if (/^(?:删除|删掉|清空|清除)(?:掉)?(?:我的)?(?:所有的?|全部的?)?(?:笔记|记事)$|^把(?:我的)?(?:所有的?|全部的?)?(?:笔记|记事)(?:都|全部?)?(?:删除|删掉|清空|清除)(?:掉)?$/u.test(s)) return { do: 'deleteAll' };
   if (new RegExp(`^(?:记住|记下|保存|留下|存下)(?:来)?${ZH_THIS}$|^把${ZH_THIS}(?:记住|记下来?|保存(?:下来|起来)?|存(?:下来|起来)|留下来?)$|^(?:记下来|保存下来|存下来|留下来)$`, 'u').test(s)) return { do: 'keepLast' };
   if (new RegExp(`^(?:忘掉|忘了|忘记|删掉|删除|去掉)${ZH_THIS}$|^把${ZH_THIS}(?:忘掉|忘了|忘记|删掉|删除|去掉)$|^(?:别|不要)(?:记|记住|保存)${ZH_THIS}$`, 'u').test(s)) return { do: 'forgetLast' };
+  // "忘记刚刚记的事" is "forget the last note", and "忘掉我的车停在哪里" is "forget where my car is parked": forgetting is asked
+  // with a tap, so the question word in it does not make it a question (order). 忘了 and 忘记 there say what was forgotten.
+  if (/^(?:(?:忘掉|忘记|忘了|删掉|删除)(?:我)?(?:刚刚|刚才|最后|上一次)(?:让你)?(?:记|说)(?:下|住|过|了)?的(?:那)?(?:(?:一)?[件条个])?(?:事情?|东西|笔记|记事|话)?|把(?:刚刚|刚才)(?:记|说)(?:下|住|过|了)?的(?:那)?(?:(?:一)?[件条个])?(?:事情?|东西|笔记|记事|话)?(?:忘掉|删掉|删除))$/u.test(s)) return { do: 'forgetLast' };
+  if (/^(?:忘掉|删掉|删除)(?:我的?)?车(?:停(?:在)?(?:哪里|哪儿|哪|什么地方)|停的(?:地方|位置))$|^(?:(?:忘掉|忘记|删掉|删除)(?:我的?)?停车的?(?:位置|地方)|把(?:我的?)?停车的?(?:位置|地方)(?:忘掉|删掉|删除))$/u.test(s)) return { do: 'forget', about: '我的车停在哪里', parking: true, sure: true, order: true };
+  if (/^(?:我的?)?(?:笔记|记事)(?:本)?(?:里面?|中)?(?:都)?(?:有|记了|写了)(?:些)?(?:什么|哪些(?:东西|事情?)?)$/u.test(s)) return { do: 'all', day: '' };
   const after = s.match(/^(.{4,}?)[，,。 ]\s*(?:请|你|麻烦|帮我|给我)*(?:记住|记一下|记下来?|别忘了|不要忘了)(?:这个|它)?$/u);
   if (after && !/哪|什么|怎么|多少|谁/u.test(after[1])) return { do: 'keep', text: tidy(own.slice(0, after[1].length)) };
   const keep = s.match(/^(?:(?:记住|记下来?|记一下|别忘了|别忘记|不要忘记|不要忘了|记得)(?:这个|这件事)?[：:，, ]*|(?:做个笔记|记个笔记|新笔记|写下来|记录一下)(?:这个)?[：:，, ]+)(?=(.+)$)/u);
@@ -455,7 +518,7 @@ export default {
   ],
   ready: (ctx) => { try { return readKept(ctx.folder).on; } catch { return false; } },
   /** "What do you remember?" is about the things kept while that is on; "forget what I just said" is while one was just kept or shown. */
-  claims(text, ctx) { const what = keptRequest(text)?.do; return what === 'all' ? this.ready(ctx) : what === 'forgetLast' && Boolean(fresh(last)); },
+  claims(text, ctx) { const what = keptRequest(text)?.do; return what === 'all' ? this.ready(ctx) : what === 'forgetLast' && Boolean(lastHere()); },
   /** For "what do you hold?": how much, never what. */
   held(ctx) {
     let n; try { n = readKept(ctx.folder).items.length; } catch (e) { return e.damaged ? { en: 'On disk: what you asked it to keep. The file is damaged: see My things.', zh: '电脑上：你让它记住的内容。文件已损坏，请看“我的内容”。' } : { en: 'On disk: what you asked it to keep. The file cannot be read: see My things.', zh: '电脑上：你让它记住的内容。文件无法读取，请看“我的内容”。' }; }
@@ -467,16 +530,24 @@ export default {
   onDisplay: (text) => fixesNote(text) || noteFirst(text),
   /** The conversation is forgotten: so is what was offered and not kept. Not when only its time ran out: the offer is still
    *  on the glasses, and WAITS_MS ends it. */
-  forget(why) { passOn = ''; if (why === 'idle') return; fixable = null; offers.clear(); undo.clear(); last = null; sweep(); },
+  forget(why) {
+    passOn = '';
+    if (why === 'idle') return;
+    const others = (o) => why === 'new' && othersWait(o);                 // a new conversation is this phone's only
+    for (const map of [offers, undo]) for (const [id, o] of map) if (!others(o)) map.delete(id);
+    if (!others(fixable)) fixable = null;
+    if (!others(last)) last = null;
+    sweep();
+  },
 
   /** Only what is meant for this feature. A question becomes one for the things kept only when
    *  something kept answers to all of it, or when it says so in as many words. */
   async match(text, ctx) {
     if (pictureHeld() && photoRequest(text) === 'done') return null;       // "forget the picture" is the one in use, not a note about one
-    const note = fresh(fixable), put = note && corrected(text, note.text), sentOn = passOn && passOn === text, before = fresh(last);
+    const note = fresh(fixable), put = note && corrected(text, note.text), sentOn = passOn && passOn === text, before = lastHere();
     const lost = note && !put && unclear(text, note.text);
     const asked = put ? { do: 'keep', text: put, replaces: [note.id, ...note.replaces] } : lost ? { do: 'unclear', note } : keptRequest(text);
-    passOn = ''; fixable = lost ? note : null;
+    askAnyway = sentOn ? text : ''; passOn = ''; fixable = lost ? note : null;
     if (!asked || !asked.do.startsWith('forget')) meant('');               // "forget that" is about the thing just before it
     if (!asked || sentOn) return null;
     // Switched off for the assistant: nothing is read. Only what is surely meant for the notes is answered; any other question stays one.
@@ -538,7 +609,7 @@ export default {
       }
       if ([...what.text].length > LONGEST) return { reply: say.long, still };
       const id = offer({ ...what, replaces: asked.replaces });
-      if (what.kind === 'said') fixable = { id, text: what.text, replaces: asked.replaces ?? [], until: until() };
+      if (what.kind === 'said') fixable = { id, text: what.text, replaces: asked.replaces ?? [], until: until(), page: phonePage() };
       return { still, reply: say.offer(what.text), tool: { kind: 'kept', do: 'keep', id, text: what.text, ...(asked.task ? { task: true } : {}), ...(what.question ? { question: what.question } : {}) } };
     }
     if (asked.hidden) return { reply: say.hidden };
@@ -587,7 +658,14 @@ export default {
     /** Which of several is on the display, for "forget that". */
     'POST kept-seen': (ctx, { body }) => { meant(String(body?.id ?? '')); return { ok: true }; },
     /** "Ask the AI instead": the same question comes once more, and is not for here. */
-    'POST kept-ask': (ctx, { body }) => { passOn = String(body?.text ?? ''); return { ok: true }; },
+    'POST kept-ask': (ctx, { body }) => {
+      // the button named a company: if another one answers by now, nothing is passed on
+      const now = COMPANY[String(ctx.cfg?.provider?.name).toLowerCase()];
+      if (body?.company && ctx.cfg?.provider?.cloud && body.company !== (now ?? 'the AI')) {
+        return { ok: false, en: `Your AI is ${now ?? 'another one'} now. Ask again.`, zh: `现在回答的是 ${now ?? '另一个 AI'}。请再问一次。` };
+      }
+      passOn = String(body?.text ?? ''); return { ok: true };
+    },
   },
 
   pc: {

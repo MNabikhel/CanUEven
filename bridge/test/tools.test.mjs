@@ -54,7 +54,7 @@ test("the lines of a list come out of a model's reply however it marks them", ()
   assert.deepEqual(readList('Towel\nSunscreen\nTowel'), ['Towel', 'Sunscreen']);
   assert.deepEqual(readList('1、毛巾\n2、防晒霜'), ['毛巾', '防晒霜']);
   assert.deepEqual(readList(''), []);
-  assert.equal(readList(Array.from({ length: 50 }, (_, i) => `- thing ${i}`).join('\n')).length, 20);
+  assert.equal(readList(Array.from({ length: 70 }, (_, i) => `- thing ${i}`).join('\n')).length, 60);      // the list scrolls; a model that repeats without end is stopped
 });
 
 const QUIZ = 'Q: Which planet is the largest?\nA: Mars\nB: Jupiter\nC: Venus\nRIGHT: B\n\nQ2. Which is red?\nA) Mars\nB) Earth\nC) Saturn\nAnswer: A';
@@ -319,4 +319,14 @@ test('a tap or a double tap right as a screen comes by itself is not for that sc
   t += 50; assert.equal(tools.tap(), true); assert.ok(tools.rings, 'a tap 50 ms later does not stop it');
   tools.close(); assert.ok(tools.rings, 'nor does a double tap put it away');
   t += 1000; tools.tap(); assert.ok(!tools.rings, 'a tap a second later does');
+});
+
+test('timer: a paused one removed with a double tap can be brought back with a tap, for five seconds', () => {
+  for (const bring of [true, false]) {
+    const g = setUp();
+    g.tools.take(five); g.tools.tap(); g.tools.close();
+    assert.match(g.screen, /Removed: Pasta[\s\S]*Tap: bring back/i);
+    if (bring) { g.pass(1); g.tools.tap(); assert.match(g.screen, /paused/); assert.equal(g.tools.open, 'timer'); }
+    else { g.pass(6); assert.equal(g.tools.open, ''); assert.equal(g.tools.note, ''); }
+  }
 });

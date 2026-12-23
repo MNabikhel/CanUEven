@@ -120,7 +120,7 @@ test('"only over an encrypted connection", ticked after a brief was made, holds 
 test('the question for an app says where what it kept from an earlier yes can be sent', async (t) => {
   const list = [{ id: 'work', name: 'Workplan', kind: 'web', made: 1 }, { id: 'pinboard', name: 'Pinboard', kind: 'web', made: 2 }];
   const connectors = { list: () => list, tools: async () => [{ name: 'find', reads: true, args: [] }], call: async () => ({ data: 'x' }), mayShow() {}, mayTell: () => true };
-  const store = makeGlassStore(folder(t), { included: folder(t) }), runner = makeRunner({ store, connectors: () => connectors });
+  const store = makeGlassStore(folder(t), { included: folder(t) }), runner = makeRunner({ store, connectors: () => connectors, limits: { saidMs: 20000 } });
   t.after(() => runner.end());
   // it used to look at Workplan, and keeps what it saw; it was changed, and now uses the other one
   const id = store.save('', { name: 'My App', uses: [{ connector: 'pinboard', tools: ['find'], why: 'to look' }], stays: false }, "app({ async start(g) { await g.use('pinboard', 'find'); g.show('x'); } });");

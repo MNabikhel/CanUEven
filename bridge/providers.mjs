@@ -27,6 +27,7 @@
 //   fetchModel(id), fetched(jobId)  have LM Studio download a model from its catalogue (LM Studio only)
 import { pickModel, chatModels, modelFacts, fitsMemory, contextsToTry, readChatStream, splitReply, isLocalUrl, claudePartMessage, oddKey, oddKeyWords, looksOutOfDate, outOfDateWords } from './lib.mjs';
 import { proxyInWay, PROXY } from './update.mjs';
+import { netFetch, proxyWords } from './proxy.mjs';
 import { memoryHere, wantedContext, lmStudioHere } from './lmstudio.mjs';
 import { workIqRequest, workIqCheck, workIqProblem, readToolStream, fromOutput, writtenToolCall, readWrittenCall,
   WROTE_IT_OUT, WORK_IQ_SYSTEM, MOST_LOOKUPS, NOTHING_ASKED, LOOKUPS_USED_UP, TOO_MANY_LOOKUPS } from './workiq.mjs';
@@ -141,6 +142,8 @@ function creditAware(company, check, ask, isOut, forget = check.forget) {
 }
 
 /** OpenAI lists every kind of model it has. Keep the ones that answer a question in text. */
+/** Has anything gone to a company since the program started? "Forget everything" says so only then. */
+export const sent = { toCompany: false };
 export const isChatModel = (id) => /^(gpt-|chatgpt-|o\d)/i.test(id)
   && !/embed|whisper|tts|audio|realtime|transcribe|image|dall-e|moderation|instruct|search|sora|computer-use/i.test(id)
   // "pro" and "codex" models answer only through OpenAI's other address (v1/responses), never
@@ -154,7 +157,7 @@ const onThisComputer = (url) => { try { return ['localhost', '127.0.0.1', '[::1]
 const NO_AI = { en: 'No AI is chosen yet. Open Home and choose where the answers come from.', zh: '还没有选择 AI。请打开“主页”，选择由谁来回答。', 'zh-Hant': '還沒有選擇 AI。請打開「主頁」，選擇由誰來回答。' };
 
 /** A company's service on a network whose proxy CanUEven cannot go through (update.mjs). */
-const behindProxy = (url) => !isLocalUrl(url) && proxyInWay(url);
+const behindProxy = async (url) => !isLocalUrl(url) && proxyInWay(url);
 const proxyCloud = (name) => `${PROXY} To use ${name}, ask IT whether this computer may reach it without the proxy, or choose LM Studio in Settings.`;
 /** A service's own words are passed on. Should they repeat the key or token it was sent, that is taken out. */
 const keyHidden = (key) => (said) => (key && key.length >= 8 ? String(said).replaceAll(key, '(the key)') : String(said));
@@ -202,9 +205,9 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
   const notThereYet = () => new Error(`${onThisComputer(url) ? 'LM Studio' : 'The model server'} ${NOT_THERE_YET}`);
 
   /** No answer from the server. The screen offers to start LM Studio on this code; none: there is no LM Studio to start, so nothing was chosen yet; its words in each language. */
-  function unreachable() {
+  async function unreachable() {
     const none = !cloud && onThisComputer(url) && !here();
-    return Object.assign(new Error(none ? NO_AI.en : cloud && behindProxy(url) ? proxyCloud(name) : says.unreachable), { code: 'unreachable', ...(none ? { none: NO_AI } : {}) });
+    return Object.assign(new Error(none ? NO_AI.en : cloud && await behindProxy(url) ? proxyCloud(name) : says.unreachable), { code: 'unreachable', ...(none ? { none: NO_AI } : {}) });
   }
 
   /** plain: hand back a 401 or 403 as it is, for a caller that explains it itself.
@@ -216,13 +219,15 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     try {
       // A redirect is not followed: it would carry the question, the conversation and the key
       // to an address the settings never named.
-      r = await fetch(target, { ...init, headers: { ...headers, ...init.headers }, signal, redirect: 'manual' });
+      // only a company's service goes through the computer's proxy: never a model server of your own
+      r = await (cloud ? netFetch : fetch)(target, { ...init, headers: { ...headers, ...init.headers }, signal, redirect: 'manual' });
     } catch (e) {
+      if (e.proxyKind && !cancel?.aborted) throw Object.assign(new Error(proxyWords(e.proxyKind, name)), { code: 'unreachable' });
       if (e.name === 'TimeoutError') throw tooSlow(says.slow);
       if (cancel?.aborted) throw new Error('The question was cancelled.');
       if (cloud && looksOutOfDate(e)) throw Object.assign(new Error(outOfDateWords(name)), { code: 'unreachable' });
       if (cloud && badCertificate(e)) throw Object.assign(new Error(NOT_PROVEN(name)), { code: 'unreachable' });
-      throw unreachable();
+      throw await unreachable();
     }
     if ((r.status >= 300 && r.status < 400) || r.type === 'opaqueredirect') {
       await r.body?.cancel().catch(() => {});
@@ -339,6 +344,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
   let couldNotLoad = false;                  // the last load did not work, whoever asked for it: the screens do not say it is ready
 
   async function ask({ system, history, onProgress = null, cancel = null, most = 0, timeoutMs = answerMs, workIq = null, lookUp = null, think = true, count = false, needs = 0 }) {
+    if (cloud) sent.toCompany = true;
     const began = Date.now();                                            // a load counts too: the phone's wait has begun
     if (loadingNow) await loadingNow.catch(() => {});
     let id, effort = '', canThinkLess = false;
@@ -593,7 +599,8 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     let listed = null;                                                  // the list, when the first request brought it: not asked for twice
     try {
       // asked without a token first: LM Studio only wants one when Require Authentication is on
-      const bare = await fetch(`${nativeBase}/api/v1/models`, { signal: AbortSignal.timeout(5000), redirect: 'manual' });
+      // a company's service is reached through the computer's proxy from the first request on: nothing goes around it
+      const bare = await (cloud ? netFetch : fetch)(`${nativeBase}/api/v1/models`, { signal: AbortSignal.timeout(5000), redirect: 'manual' });
       const said = await bare.json().catch(() => null);
       out.server = true;
       if (bare.ok && Array.isArray(said?.models) && !(apiKey && oddKey(apiKey))) listed = said;
@@ -605,7 +612,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
           out.token = r.status === 401 || r.status === 403 ? 'refused' : 'accepted';
         }
       }
-    } catch { out.problem = unreachable().message; out.code = 'unreachable'; return out; }
+    } catch (e) { out.problem = e.proxyKind ? proxyWords(e.proxyKind, name) : (await unreachable()).message; out.code = 'unreachable'; return out; }
     try {
       const { native, picked } = await chosen(listed);
       out.models = chatModels(native).length;
@@ -658,13 +665,18 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
 export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkMs = 15000, answerMs = ANSWER_MS, mostMs = MOST_MS }) {
   const name = 'Anthropic', BROKE_OFF = 'Anthropic stopped in the middle of its reply.';
   const id = wanted || 'claude-opus-5-5';
-  let sdk = null, client = null;
-  const A_PAGE = 'canueven: a web page';
+  let sdk = null, client = null, behind = false;
+  const A_PAGE = 'canueven: a web page', A_PROXY = 'canueven: the proxy';
   const hide = keyHidden(apiKey);
 
   /** fetch, with a network's page turned into an answer the library passes on: it would otherwise try to read it. */
   const seen = async (input, init) => {
-    const r = await fetch(input, init);
+    let r;
+    try { r = await netFetch(input, init); } catch (e) {
+      if (!e.proxyKind) throw e;
+      // answered as a refusal of the request, so that the library does not try it again
+      return new Response(JSON.stringify({ type: 'error', error: { type: 'invalid_request_error', message: `${A_PROXY} ${e.proxyKind}` } }), { status: 400, headers: { 'content-type': 'application/json' } });
+    }
     if (baseURL) return r;                                                // an address of your own is read as it is
     const redirected = r.status >= 300 && r.status < 400;
     if (!redirected && !(r.status === 511 || ((r.ok || r.status === 401 || r.status === 403) && /^text\/html/i.test(r.headers.get('content-type') ?? '')))) return r;
@@ -674,6 +686,7 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkM
   async function start() {
     if (apiKey && oddKey(apiKey)) throw new Error(oddKeyWords());           // see lib.mjs
     if (client) return;
+    behind = await behindProxy(baseURL || 'https://api.anthropic.com');
     try { sdk = (await import('@anthropic-ai/sdk')).default; } catch (e) {
       throw new Error(claudePartMessage(e));
     }
@@ -698,6 +711,7 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkM
     // Only the service's own sentence is shown: the SDK's message adds the status, request id
     // and address, which mean nothing on the glasses.
     if (reasonOf(e) === A_PAGE) return notReached(NETWORK_PAGE(name));
+    if (reasonOf(e).startsWith(A_PROXY)) return notReached(proxyWords(reasonOf(e).slice(A_PROXY.length + 1), name));
     const reason = (reasonOf(e) || 'no reason given').slice(0, 200);
     if (outOfCredit(e)) return Object.assign(new Error('The Anthropic account is out of credit. Add credit at Anthropic, or choose LM Studio in Settings.'), { noCredit: true });
     // A streamed answer that breaks off reports the trouble without a status, only its type.
@@ -708,7 +722,7 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkM
     if (e instanceof sdk.RateLimitError) return new Error('Anthropic says: too many requests right now. Try again in a moment.');
     if (e instanceof sdk.APIConnectionError && looksOutOfDate(e)) return notReached(outOfDateWords('Anthropic'));   // before: the clock is the likelier cause
     if (e instanceof sdk.APIConnectionError && badCertificate(e)) return notReached(NOT_PROVEN(name));
-    if (e instanceof sdk.APIConnectionError) return notReached(behindProxy(baseURL || 'https://api.anthropic.com') ? proxyCloud(name) : "Can't reach Anthropic. Check this PC's internet connection.");
+    if (e instanceof sdk.APIConnectionError) return notReached(behind ? proxyCloud(name) : "Can't reach Anthropic. Check this PC's internet connection.");
     if (e instanceof sdk.APIError) return mark(new Error(`Anthropic could not answer: ${reason}`.slice(0, 300)), reason);
     // the SDK's own words for a stream that ended with nothing whole in it
     if (e instanceof sdk.AnthropicError && !e.noStream && /stream ended|without sending any chunks|message_stop/i.test(e.message)) return new Error(BROKE_OFF);
@@ -752,6 +766,7 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkM
   }
 
   async function ask({ system, history, onProgress = null, cancel = null, most = 0, timeoutMs = answerMs, effort = 'low', count = false, needs = 0 }) {
+    sent.toCompany = true;
     await start();
     const end = Date.now() + Math.max(timeoutMs, mostMs);
     return asFits({ history, needs, onProgress, plain: `That is too much for ${name} to read at once. Ask something shorter.` }, async (talk, show) => {
@@ -801,7 +816,7 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkM
     try {
       try { reply = await run(full); } catch (e) {
         // An older Claude model can reject the extras above; ask again without them.
-        if (!(e instanceof sdk.BadRequestError) || cancel?.aborted || deadline.aborted || outOfCredit(e) || TOO_LONG.test(reasonOf(e)) || reasonOf(e) === A_PAGE) throw e;
+        if (!(e instanceof sdk.BadRequestError) || cancel?.aborted || deadline.aborted || outOfCredit(e) || TOO_LONG.test(reasonOf(e)) || reasonOf(e) === A_PAGE || reasonOf(e).startsWith(A_PROXY)) throw e;
         reply = await run(base);
       }
       if (!Array.isArray(reply?.content)) throw new Error('not a reply');

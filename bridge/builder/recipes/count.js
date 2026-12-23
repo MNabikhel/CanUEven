@@ -117,7 +117,9 @@ app({
     if (found?.text && !numberIn(`1 ${found.text}`)) return false;
     const given = typeof found?.number === 'string' ? numberIn(found.number) : found?.number, n = given ?? numberIn(words);
     if (!Number.isInteger(n) || n < 1 || n > MOST) return false;
-    this.read(g); this.change(g, n); return true;
+    this.read(g);
+    if (found?.ask) this.draw(g); else this.change(g, n);        // only looking: not counted once more
+    return true;
   },
   draw(g) {
     const w = wordsOf(g), now = g.now(), n = this.n, done = GOAL > 0 && n >= GOAL, [x, y, r] = RING, name = String(FIELDS.name || w.name), number = String(n);

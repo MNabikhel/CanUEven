@@ -26,17 +26,59 @@ async function call(route, init = {}) {
   // "all is well" with nothing CanUEven would say: another program answers at its address
   if (!body) away = true;
   if (!body) throw new Error("CanUEven has stopped. Double-click the start file again and leave its window open.");
-  if (!r.ok || body.error) throw Object.assign(new Error(body.error || `Something went wrong (code ${r.status}). Close this page and use the one the start file opens.`), { status: r.status });
+  if (!r.ok || body.error) throw Object.assign(new Error(body.error || `Something went wrong (code ${r.status}). Close this page and use the one the start file opens.`), { status: r.status, look: body.look });
   return body;
 }
-// Since when this page has been clean: Work IQ off and nothing in any field for a wish or a change. A wish says so
-// with itself, and words that were in a field while Work IQ was on never go to a cloud service that builds.
-let cleanSince = 0;                        // not known to be clean until it has been seen so
+// Words do not cross from the time with Work IQ on: every field is emptied when this page sees it was on, and when the
+// page is loaded. A wish says since when its fields have been so (CanUEven believes no older word for it).
+let cleanSince = Date.now();
 const WISH = /^(apps(\/\w+\/change)?|pc\/own-apps-(build|change))$/;
-const post = (route, data) => call(route, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(WISH.test(route) ? { ...data, stays: data?.stays === true, since: cleanSince } : data ?? {}) });
-setInterval(() => {
-  if (health && !health.workIq?.on && ![...document.querySelectorAll('#glasses input[type=text], #glasses textarea, #apps input[type=text], #apps textarea, #app-want, #app-change')].some((f) => f.value)) cleanSince = Date.now();
-}, 500);
+/** In the day after Work IQ was on, a cloud builder gets the words only after the person has read them and pressed. */
+const post = async (route, data) => {
+  try { return await posted(route, data); } catch (e) {
+    if (!e.look) throw e;
+    if (!await readFirst(e.look)) throw new Error('Nothing was sent.');
+    return posted(route, { ...data, look: e.look.look });
+  }
+};
+const posted = (route, data) => call(route, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(WISH.test(route) ? { ...data, stays: data?.stays === true, since: cleanSince } : data ?? {}) });
+function readFirst({ to, words, until }) {
+  return new Promise((done) => {
+    const box = document.createElement('dialog'), make = (tag, text, className = '') => Object.assign(document.createElement(tag), { textContent: text, className });
+    const yes = make('button', t('Send these words'), 'btn'), no = make('button', t('Keep here'), 'btn next'), shown = make('p', words);
+    yes.type = no.type = 'button'; shown.style.cssText = 'white-space:pre-wrap;overflow-wrap:anywhere';
+    box.className = 'look'; box.style.cssText = 'margin:auto;max-width:32rem;padding:24px';
+    box.append(make('h3', t('Work IQ was on today. Send exactly these words to {c}?', { c: to })), shown,
+      make('p', t('Or wait until {n}.', { n: new Date(until).toLocaleString([], { weekday: 'long', hour: 'numeric', minute: '2-digit' }) }), 'small soft'), no, ' ', yes);
+    yes.onclick = () => box.close('send'); no.onclick = () => box.close('');
+    box.onclose = () => { box.remove(); done(box.returnValue === 'send'); };
+    document.body.append(box); box.showModal();
+  });
+}
+// the fields whose words can go to a builder: a new wish, a change, an answer to its question, a question or chat line.
+// Fields that show something saved (notes, names, words to hear) are not here: a Save must never store an emptied one.
+const wishFields = () => [...document.querySelectorAll('#home-want, #q, #app-change, #app-want, input[id^="own-"], .chat-field input')];
+function emptyFields(say) {
+  if (say) ownApps?.empty();                               // and words kept for a field that is not on the screen
+  if (say) lens('');                                       // and the last answer on Try it goes from the screen
+  if (say) chat?.wipe?.();                                 // and "This conversation", which the computer has forgotten
+  for (const field of wishFields()) {
+    const words = field.value;
+    if (!words) continue;
+    field.value = ''; field.dispatchEvent(new Event('input', { bubbles: true }));
+    if (!say) continue;                                      // at loading: only what the browser filled in by itself
+    const at = field.closest('.field') ?? field, note = document.createElement('p'), copy = document.createElement('button');
+    at.parentNode.querySelector(':scope > .emptied')?.remove();
+    note.className = 'small soft emptied'; copy.type = 'button'; copy.className = 'text'; copy.textContent = t('Copy the words');
+    copy.onclick = () => navigator.clipboard.writeText(words).then(() => { note.remove(); }, () => { note.textContent = words; });
+    note.append(t('Work IQ was on while this was written.'), ' ', copy);
+    at.after(note);
+  }
+  cleanSince = Date.now();
+}
+// what a browser fills in by itself after a reload goes too
+emptyFields(false);
+window.addEventListener('pageshow', () => setTimeout(() => emptyFields(false), 0));
 
 // ---- the menu -----------------------------------------------------------------------
 const screens = ['home', 'try', 'apps', 'things', 'connectors', 'settings'];
@@ -390,6 +432,8 @@ async function refreshHealth() {
         health = await call('health', { signal: patience });
       } else health = soon?.llm ? soon : await call('health', { signal: patience });
     } else health = await call('health', { signal: patience });
+    if (health.llm && globalThis.document?.documentElement?.dataset) document.documentElement.dataset.shownAi = health.llm.cloud ? health.llm.provider : 'here';
+    if (health.workIqAt && !health.workIq?.on && health.workIqAt > cleanSince) emptyFields(true);
   } catch {
     // busy, not frozen (a long load of the speech model): what needs no waiting is still answered, and the screen stays
     if (patience.aborted && await call('update', { signal: AbortSignal.timeout(5000) }).then(() => true, () => false)) return;
@@ -598,7 +642,7 @@ const lookFile = () => (looking ??= import('./panel/look.js').then((m) => (look 
 const showSayings = () => lookFile().then((l) => l.sayings(health)).catch(() => {});
 lookFile().catch(() => lens(inScreen('The answer appears here.')));                                       // it also keeps the keyboard and a screen reader in their place
 const openTool = (r) => lookFile().then((l) => l.answer(r)).catch(() => false);
-const heldList = () => lookFile().then((l) => l.list()).catch(() => null);
+const held = () => lookFile().then((l) => l.held()).catch(() => null);
 
 // A question is answered piece by piece as the model writes it.
 const STOPPED = 'CanUEven has stopped. Double-click the start file again and leave its window open.';
@@ -607,6 +651,9 @@ async function ask(text, onEvent) {
   try {
     // as the phone does: what is on the display, and whether the time is written with twelve hours here
     const asking = look ? { 'X-Tools': btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(look.asking)))) } : {};
+    // which AI this page says is answering: compared before words go to a company (server.mjs)
+    const shown = globalThis.document?.documentElement.dataset.shownAi;
+    if (shown) asking['X-CanUEven-Shown'] = shown;
     r = await fetch('ask-text?stream=live', { method: 'POST', headers: { 'Content-Type': 'application/json', ...asking }, body: JSON.stringify({ text }) });
   } catch { throw new Error(STOPPED); }
   if (!(r.headers.get('content-type') || '').includes('ndjson')) {
@@ -710,7 +757,8 @@ function appStatus(a) {
   if (a.error) return t('The change did not work, so the app is as it was. ') + t(a.error);
   if (a.broken) return t(a.about);                 // its files are damaged or held by another program (apps.mjs)
   const stays = a.stays ? ` ${t('Only a model on this computer changes it, because it may hold company words from Work IQ.')}` : '';
-  return `${a.name.toLowerCase() === a.request.toLowerCase() ? '' : `"${a.request}".`}${stays}`.trim();
+  const by = a.model ? ` ${t('Built by {m}.', { m: a.model })}` : '';
+  return `${a.name.toLowerCase() === a.request.toLowerCase() ? '' : `"${a.request}".`}${by}${stays}`.trim();
 }
 
 // The list is polled every few seconds. Rebuilding it takes the keyboard (and a screen reader)
@@ -731,6 +779,8 @@ const appButton = (id, act) => [...$('app-list').querySelectorAll('button')].fin
 function drawApps() {
   const list = $('app-list');
   $('page-apps').hidden = !apps.length;                        // the line is there only when there is something under it
+  const head = apps.length && $('came-head');
+  if (head?.style) { head.className = ''; head.style.marginBottom = '24px'; }   // what came with CanUEven is told apart from them
   const open = openApp && apps.find((a) => a.id === openApp.id);
   $('player-undo-row').hidden = !(open?.canUndo && open.state === 'ready');
   // one change at a time: the next one can be asked for when this one is done
@@ -791,7 +841,7 @@ async function refreshApps() {
   if (!now && was) {
     watching = '';
     const changing = was.state === 'changing', words = closed ? ['CanUEven was closed meanwhile, so the build stopped.', 'CanUEven was closed meanwhile, so the change stopped.'] : ['The build was stopped.', 'The change was stopped.'], stopped = t(words[changing ? 1 : 0]);
-    const free = !changing && !$('app-want').value.trim();
+    const free = !changing && !was.stays && !$('app-want').value.trim();      // words that stay here are not put back
     if (free) { $('app-want').value = was.request; ownApps?.typed(); }
     const said = free ? `${stopped}${pageLanguage() === 'en' ? ' ' : ''}${t('Your wish is in the field again.')}` : stopped;
     note('app-note', said); $('say').textContent = said;
@@ -1437,7 +1487,7 @@ await import('./panel/may.js').then(({ mountMay }) => {
 go(location.hash.slice(1) || 'home');
 // The line at the foot of every screen, where a wish is typed (panel/chat.js). Without it the page is as before.
 await import('./panel/chat-page.js').then(({ mountChat }) => {
-  chat = mountChat({ $, go, openTool: (tool) => openTool({ tool }), heldList, post,
+  chat = mountChat({ $, go, openTool: (tool) => openTool({ tool }), held, post,
     changed: () => { refreshPc(); refreshHealth(); loadSettings(); if (!$('apps').hidden) { refreshApps(); ownApps?.refresh(); } whenMay(); drawShortcut(); },
     way: (kind) => { const i = pc?.targets?.findIndex((w) => w.kind === kind) ?? -1; if (i >= 0) { $('way').value = String(i); $('way').onchange(); } },
     cloudBuild: () => Boolean(pc?.wishesTo) });

@@ -134,7 +134,7 @@ test('Speaking Time: who talked the most and the least, and how long one did', a
 });
 
 // ---- the real box ----------------------------------------------------------------------------------------------
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'work-hears-')), store = makeGlassStore(dir), runner = makeRunner({ store, connectors: () => ({ mayShow() {}, list: () => [] }) });
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'work-hears-')), store = makeGlassStore(dir), runner = makeRunner({ store, connectors: () => ({ mayShow() {}, list: () => [] }), limits: { saidMs: 20000 } });
 after(() => { runner.end(); fs.rmSync(dir, { recursive: true, force: true }); });
 test('in a real box: it is done at commit, taken back by undo, and answers a sentence', async () => {
   const ctx = { cfg: {}, script: async (t) => t, encrypted: true }, say = async (id, text, zh = false) => { const f = await whatFits(text, store.get(id)); assert.ok(f, text); return runner.say(id, f.words, f.found, { ctx, lang: zh ? 'zh' : 'en', hour12: false }); };

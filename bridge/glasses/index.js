@@ -104,6 +104,7 @@ import plug from './plug.js';
 import desk from './desk.js';
 import kept from './kept.js';
 import reminders from './reminders.js';
+import meant from './meant.js';
 import did from './did.js';
 import photo from './photo.js';
 import builder from './builder.js';
@@ -123,7 +124,7 @@ import { PASS, STAY } from './text.js';
 export { makeFirst, finished, inTheBox } from './touch.js';
 // The lines of the first screen, in this order. What cannot wait comes first; a list waits for as long as it is there.
 const FIRST = ['timer', 'focus', 'stage', 'steps', 'app', 'list'], MOST_LINES = 2;
-const TOOLS = [timer, list, quiz, steps, focus, breathe, captions, practice, cards, decide, interpreter, connect, desk, plug, slots, brief, kept, reminders, photo, touch, stage, papers, app, write, bars, shape, words, face, builder, stopwatch, counter, zones, did];
+const TOOLS = [timer, list, quiz, steps, focus, breathe, captions, practice, cards, decide, interpreter, connect, desk, plug, slots, brief, kept, reminders, photo, touch, stage, papers, app, write, bars, shape, words, face, builder, stopwatch, counter, zones, did, meant];
 export { PASS, STAY };
 const JUST_NOW_MS = 3 * 60000;               // how long "undo" is about what a tool did last
 export { makeSheet } from './sheet.js';      // words in large letters over the whole phone
@@ -198,7 +199,7 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
   const tools = Object.fromEntries(kinds.map(({ kind, create }) => [kind, create({
     sure: () => true, ...more, now, leave, open: () => openUp(kind), other: (which) => tools[which], waiting: () => { const which = waits(); return which && which !== kind ? which : ''; }, isOpen: () => open === kind, others: () => notes(kind)[0]?.text ?? '',
     redraw: (how) => { if (open === kind) { show(); if (how) aloud(how); } },
-    keeps: () => Object.values(tools).map((t) => t.keeps?.() ?? '').filter(Boolean),
+    keeps: (forgetting) => Object.values(tools).map((t) => t.keeps?.(forgetting) ?? '').filter(Boolean),
     dues: () => Object.values(tools).flatMap((t) => t.due?.() ?? []),
     keptClear: () => Boolean(tools[open]?.keepsClear?.()),
     forget() { deaf(); covered = null; for (const t of Object.values(tools)) t.forget?.(); under = ''; about = null; if (open !== kind) { open = ''; last = ''; } more.forgot?.(); },
@@ -206,13 +207,9 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     takeOver(before = () => {}, { bringBack = true } = {}) {
       if (open !== kind && (tools[open]?.keepsClear?.() || !free(kind))) return false;
       if (open !== kind && tools[open]?.holds?.()) return null;
-      const fresh = open !== kind;
-      if (fresh) covered = open ? { which: open, then: covered } : bringBack ? { text: current() } : null;
+      if (open !== kind) covered = open ? { which: open, then: covered } : bringBack ? { text: current() } : null;
       before();
-      openUp(kind);
-      // it rings or asks for a yes, and came by itself: a touch right now was meant for what was there before (early())
-      if (fresh && (tools[kind].holds?.() || ASKS.has(kind))) cameAt = now();
-      return true;
+      return openUp(kind);
     },
   })]));
   const does = (what) => {
@@ -269,6 +266,8 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     up: () => touch('up'), down: () => touch('down'),
     /** These are the open tool's only when it has a use for them. */
     hold: () => Boolean(meant()?.hold) && touch('hold'), letGo: () => Boolean(meant()?.letGo) && touch('letGo'), talk: () => Boolean(meant()?.talk) && touch('talk'),
+    /** Does holding the touchpad talk here, or has the open tool a use of its own for it? */
+    get holdTalks() { return Boolean(open) && !meant()?.hold; },
     /** Is a timer ringing on the display? */
     get rings() { return Boolean(tools[open]?.holds?.()); },
     /** Would a tap switch the microphone on for a tool? */

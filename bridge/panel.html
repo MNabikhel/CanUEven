@@ -171,7 +171,7 @@
   #lens:focus-visible { outline: 2px solid var(--lens); outline-offset: -6px; border-radius: 8px; }
   .lens.drawn:has(#lens:focus-visible) { outline: 2px solid var(--ink); outline-offset: 4px; }   /* the words are one point then: the display shows the keyboard */
   .lens.empty #lens { opacity: .72; } .lens.drawn #lens { width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
-  .touches { display: grid; grid-template-columns: repeat(4, auto); gap: 8px; margin-top: 16px; }
+  .touches { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
   .touches .btn { padding: 8px 12px; }
 
   /* sentences to say: the quotation marks say what they are, distance keeps them apart */
@@ -284,7 +284,7 @@
     .cards .title { display: block; } .cards .title small { display: block; } .cards p { display: none; }
     summary { grid-template-columns: fit-content(60%) minmax(0, 1fr); min-height: 3.25rem; } details > .in { margin-left: 0; }
     summary > span:last-child { justify-content: flex-end; text-align: right; }
-    .touches { grid-template-columns: repeat(2, minmax(0, 1fr)); } .touches .btn { white-space: normal; }
+    .touches { display: grid; } .touches { grid-template-columns: repeat(2, minmax(0, 1fr)); } .touches .btn { white-space: normal; }
     #things-send textarea { font-size: 1rem; }
     #things summary { grid-template-columns: minmax(0, 1fr) auto; } #things summary > .title { grid-column: 1; } #things summary .about { display: none; }
     .mine > li { grid-template-columns: minmax(0, 1fr) auto; } .mine .about { grid-column: 1 / -1; grid-row: 2; } .mine .under { grid-column: 1 / -1; }
@@ -456,6 +456,8 @@
     .screen[data-old] .apps li { grid-template-columns: minmax(0, 1fr); }
     .screen[data-old] .apps .row-buttons { grid-column: 1; grid-row: auto; order: 1; margin-top: 8px; }
   }
+  /* digits drawn as blocks stand in letters of one width: the line under them is made to fit the display */
+  .lens { container-type: inline-size; } .lens #lens[style*="monospace"] { font-size: max(.55rem, min(1.25rem, 2.6cqw)); line-height: 1.5; padding-inline: 14px; }
 </style>
 </head>
 <body>
@@ -678,6 +680,8 @@
         <h2 style="margin-bottom:24px">Made by you</h2>
         <ul class="three cards" id="own-list"></ul>
       </div>
+      <details class="short" id="page-apps" style="margin-top:36px" open hidden><summary><span>Games and apps for this computer</span><svg class="i turn" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8l4.5 4.5L14.5 8"/></svg></summary>
+        <div class="in"><ul id="app-list"></ul></div></details>
       <div id="came-box" style="margin-top:36px">
         <h2 class="sr-only" id="came-head">Came with CanUEven</h2>
         <ul class="three cards" id="came-list"></ul>
@@ -688,8 +692,6 @@
       </div>
       <p id="came-end" style="margin-top:40px" hidden><button type="button" class="btn" id="came-all"></button></p>
       <p id="own-back" style="margin-top:24px" hidden><button type="button" class="text">Bring back the ones you put away</button></p>
-      <details class="short gap" id="page-apps" hidden><summary><span>Games and apps for this computer</span><svg class="i turn" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8l4.5 4.5L14.5 8"/></svg></summary>
-        <div class="in"><ul id="app-list"></ul></div></details>
     </div>
 
     <!-- one app: the display and the touchpad of Try it (#glasses) stand here meanwhile, so it is the app itself that runs -->

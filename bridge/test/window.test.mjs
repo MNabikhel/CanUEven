@@ -330,7 +330,7 @@ function project({ parts = false, program = false, settings = '', npm = 'works',
   const root = tempDir('launch');
   const bridge = path.join(root, 'CanUEven', 'bridge'), electron = path.join(bridge, 'node_modules', 'electron'), bin = path.join(root, 'bin');
   fs.mkdirSync(path.join(bridge, 'app'), { recursive: true });
-  for (const file of ['app/launch.mjs', 'app/window.mjs', 'app/parts.mjs', 'app/again.mjs', 'update.mjs', 'settings.mjs', 'lib.mjs']) fs.copyFileSync(path.join(bridgeDir, file), path.join(bridge, file));
+  for (const file of ['app/launch.mjs', 'app/window.mjs', 'app/parts.mjs', 'app/again.mjs', 'update.mjs', 'proxy.mjs', 'settings.mjs', 'lib.mjs']) fs.copyFileSync(path.join(bridgeDir, file), path.join(bridge, file));
   fs.writeFileSync(path.join(bridge, 'package.json'), '{ "name": "canueven", "version": "0.5.0", "type": "module" }\n');
   fs.copyFileSync(path.join(bridgeDir, 'app', 'fetch-parts.mjs'), path.join(bridge, 'app', 'fetch-parts.mjs'));
   // what the fetching parts ask of Node.js: any version, unless a check says otherwise
@@ -361,7 +361,7 @@ function project({ parts = false, program = false, settings = '', npm = 'works',
   const programStarts = () => { try { return fs.readFileSync(path.join(root, 'program-starts.txt'), 'utf8').trim().split('\n').length; } catch { return 0; } };
   return { root, bridge, electron, note: path.join(bridge, NOTE_NAME), start, npmCalls, programStarts };
 }
-const leftBehind = (p) => fs.readdirSync(p.bridge).filter((n) => !['app', 'node_modules', 'package.json', 'package-lock.json', 'start.mjs', 'update.mjs', 'settings.mjs', 'lib.mjs', '.env'].includes(n));
+const leftBehind = (p) => fs.readdirSync(p.bridge).filter((n) => !['app', 'node_modules', 'package.json', 'package-lock.json', 'start.mjs', 'update.mjs', 'proxy.mjs', 'settings.mjs', 'lib.mjs', '.env'].includes(n));
 
 test('a new copy starts in the web browser: nothing is fetched for a window and nothing is said about one', { skip: notOnWindows }, () => {
   const p = project();

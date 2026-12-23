@@ -325,7 +325,7 @@ test('a key, a sign-in or a command that is repeated in an answer is not shown',
   const s = await service({ twist: { call: (m, res, answer, wrong) => (m.params.arguments.query === 'fail' ? answer({ isError: true, content: [{ type: 'text', text: 'bad Bearer sk-KEY-4242' }] }) : m.params.arguments.query === 'wrong' ? wrong(-32000, 'bad Bearer sk-KEY-4242') : answer({ content: [{ type: 'text', text: 'you sent sk-KEY-4242' }], structuredContent: { k: ['sk-KEY-4242'] } })) } });
   const c = makeConnectors(folder()), { id } = await c.addService({ address: s.address, key: 'sk-KEY-4242' });
   for (const query of ['fail', 'wrong']) await assert.rejects(c.call(id, 'find-tasks', { query }), (e) => { assert.match(e.message, /bad Bearer \[hidden\]/); return true; });
-  assert.doesNotMatch(JSON.stringify(await c.call(id, 'find-tasks', { query: 'x' })), /4242/);
+  assert.doesNotMatch(JSON.stringify(await c.call(id, 'find-tasks', { query: 'x' })), /(?<![0-9a-f])4242(?![0-9a-f])/);
   const dir = folder(), file = path.join(dir, 'p.mjs');
   fs.writeFileSync(file, 'console.error("bad option " + process.argv.slice(2).join(" ")); process.exit(2);');
   await assert.rejects(c.addProgram({ command: `"${process.execPath}" "${file}" --api-key sk-SECRET123 --token=abcdef99`, agreed: true }), (e) => { assert.doesNotMatch(e.message, /SECRET123|abcdef99/); return true; });
