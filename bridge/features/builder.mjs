@@ -144,7 +144,11 @@ export default {
       if (asked.do === 'delete') return await glassapps.run({ do: 'delete', app: glassApps(ctx).store.get(asked.id) }, ctx);
       const to = companyOf(ctx), offer = (wish, id = '') => offered(ctx, wish, id, ctx.cfg?.builder?.workIq === true, ctx.text);
       if (asked.do === 'offer') return offer(asked.wish);
-      if (asked.do === 'keep') { maker.expect(asked.id); return { reply: ctx.zh ? '好的，没有发送。应用要做什么？' : 'All right, not sent. What should the app do?', tool: watch(asked.id) }; }
+      if (asked.do === 'keep') {                                        // nothing is being built: the question is put back on the display
+        maker.expect(asked.id);
+        const job = maker.job(asked.id), question = job?.question ?? '', reply = `${ctx.zh ? '好的，没有发送。' : 'All right, not sent.'} ${question}`;
+        return { reply, tool: { kind: 'builder', do: 'ask', id: asked.id, question, open: job?.open === true, lang: ctx.lang } };
+      }
       if (asked.do === 'confirm') {
         const yes = `${ctx.zh ? '回答：' : 'answer: '}${asked.text}`;
         maker.expect(asked.id);
