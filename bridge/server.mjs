@@ -54,6 +54,7 @@ import { makeMaker, DECLINED } from './builder/maker.mjs';
 import { whoBuilds, sendToBuild, holdsBack, looksWith, lookFirst, DAY_MS, TODAY } from './builder/stays.mjs';
 import { makeBuilder, buildChanges, chosen as chosenBuilder, builderView, bestOf, nameOf, sameBuilder, chosenModel as chosenBuildModel } from './builder/model.mjs';
 import { wishFor, answerKind, changeFor, whereFor } from './builder/wish.mjs';
+import { decideOffer } from './features/practice.mjs';
 import { mayUse, OWN } from './assistant/allowed.mjs';   // chat: off means off
 import { noMoreOf, pictureAgain, pictureHeld } from './features/photo.mjs';
 import { onStep } from './features/steps.mjs';
@@ -2238,7 +2239,9 @@ async function api(req, res, route, query) {
       return finish({ heard: text, reply: await ctx.script(meantLine(text, found)), ...tool });
     }
     const near = offered ? offers(text, mayUse(paths.kept)) : [];         // answered, not done: the same taps under it
-    const taps = near.length ? { tool: { kind: 'meant', lang: ctx.lang, offers: await Promise.all(near.map(async ({ say }) => ({ say, label: await ctx.script(say) }))) } } : {};
+    const helper = near.length || !page ? [] : decideOffer(text);         // a hard choice: the helper is offered, not opened
+    near.push(...helper);
+    const taps = near.length ? { tool: { kind: 'meant', ...(helper.length ? { open: true } : {}), lang: ctx.lang, offers: await Promise.all(near.map(async ({ say }) => ({ say, label: await ctx.script(say) }))) } } : {};
     return finish({ heard: text, reply, ...taps, ...(usedWorkIq ? { workIq: true } : {}), ...(answerOf(turn) ? about(text) : {}) });
   }
   notFound(res);
