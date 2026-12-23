@@ -113,6 +113,20 @@ Small, left: at 320 and 360 wide a tool's tenth line is half hidden in the phone
 display (`app.html`, `body[data-view="tool"] #lens` minimum sizes). After an update, apps built
 before are under a closed line at the bottom of Apps (as designed).
 
+### Round 6 (on claude/lane-hunt)
+
+Repaired: a change to an app for the computer replaced a working one with broken code or a sentence;
+a glasses app waiting for an answer was called "being changed"; Home lost the reason a model
+download failed; a computer too small for any model was told to install LM Studio; a recording
+whose question was given up was still listened to.
+
+Sent to the memory lane (`features/kept.mjs`): "忘记…了" ("I forgot where...") offers to delete the
+note; "记得我护照放哪了" offers to keep the question; "forget my locker code" goes to the model, which
+says it forgot; "where did I park?" lists other notes first.
+
+For the main chat: README.md says pages are kept with up to ten earlier versions; an app for the
+computer keeps one.
+
 ## Not looked at, or not tried
 
 - Real glasses, Even's simulator, a real model, real services, Windows and macOS.
