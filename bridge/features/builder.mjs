@@ -85,6 +85,12 @@ function inHand(ctx, id = together.id()) {
 }
 /** Is that app what the wearer looks at, with nothing over it? */
 const onTop = (ctx) => inHand(ctx) && (ctx.about?.kind === 'builder' || !together.isAway());
+/** What a misheard sentence meant for the app on the display, or ''. */
+async function misheard(ctx, id, text) {
+  const goal = /^(?:gold|go)[ ,]+(\d{1,5})[.!]*$/i.exec(text.trim());
+  if (goal) return `goal ${goal[1]}`;
+  try { return (await import('../builder/next.mjs')).nearMiss(glassApps(ctx).store.get(id).recipe, text); } catch { return ''; }
+}
 /** The one idea for an app that needed no model, as a line to show over it; '' for none. */
 async function ideaFor(ctx, id) {
   const shown = together.ideasFor(id);
@@ -190,10 +196,12 @@ export default {
     if (gone) return open && !await others() ? { do: 'delete', id: current } : null;
     // "just answer" on a card: that sentence is for the AI, not a change
     const plain = passOn === text ? null : changeFor(text.replace(/^no[, ]+(?=(?:undo|redo)\b)/i, ''), { names, current, open }) ?? (open && maker.recipeChange?.(current, text) ? { id: current, change: text } : null);      // "goal 50"
-    // the speech model hears "goal 30" as "gold 30" or "go 30": only with that app on the display, and only the two words
-    const heard = !plain && passOn !== text && ctx.about?.kind === 'app' && ctx.about.id === current && /^(?:gold|go)[ ,]+(\d{1,5})[.!]*$/i.exec(text.trim());
+    // Short sentences the speech model mishears ("gold 30" for "goal 30", "ad vitamins"): mended only with that app on
+    // the display, and only the whole sentence.
+    const heard = passOn !== text && ctx.about?.kind === 'app' && ctx.about.id === current ? await misheard(ctx, current, text) : '';
+    const mended = heard && maker.recipeChange?.(current, heard) ? { id: current, change: heard } : null;
     const aside = plain && !plain.told && IN_THE_ROOM.test(text) && !clearly(text, names.find((a) => a.id === current)?.name);   // "add the butter"
-    const change = (aside ? null : plain) ?? (heard && maker.recipeChange?.(current, `goal ${heard[1]}`) ? { id: current, change: `goal ${heard[1]}` } : null);
+    const change = mended ?? (aside ? null : plain);
     // "add butter to the list" said while an app is open is still about the list, "add a meeting" about the calendar
     if (change) return change.told || !await others() ? { do: 'change', ...change } : null;
     const offer = passOn === text ? '' : offerFor(text);
