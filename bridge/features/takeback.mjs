@@ -76,6 +76,7 @@ const SAY = {
   removed: ['That reminder is removed. To have it again, say the whole reminder.', '这个提醒已经取消了。要恢复，请把提醒再完整说一遍。'],
   cannot: ['That cannot be taken back.', '这个没法撤销。'], ok: ['OK.', '好的。'],
   lines: ['Nothing was changed. To take it back, say: undo.', '什么都没有改。要撤回，请说：撤销。'],
+  kept2: ['Nothing was taken back. To remove a line, say which one to take off the list.', '什么都没有撤回。要删掉某一项，请说从清单上去掉哪一项。'],
   unchanged: ['Nothing was changed.', '什么都没有改。'], notBack: ['Not taken back. Open the app to see.', '没有撤回。请打开应用看看。'], tap: ['A tap in an app cannot be taken back by voice.', '在应用里轻点做的事，不能用语音撤销。'], step: ['To go back a step, swipe up.', '要回到上一步，请向上滑动。'], none: ['There is nothing to take back.', '没有可以撤销的。'], justNow: ['Nothing was changed just now.', '刚才什么都没有改。'], timer: ['Nothing was changed. To stop the timer, say: stop the timer.', '什么都没有改。要停止计时器，请说“停止计时器”。'],
 };
 
@@ -197,7 +198,8 @@ export default {
     }
     if (asked.none) {
       done();                                                            // said twice: still nothing
-      return { reply: said(SAY.none) };
+      // with a list there, a line added before the question stays: "nothing to take back" would not be true
+      return { reply: said(ctx.has?.includes('list') || ctx.about?.kind === 'list' ? SAY.kept2 : SAY.none) };
     }
     const real = asked.nothing ? [] : just.tools.filter((t) => asked.undo || offer(t)).map((tool) => reverse(tool, ctx, just, asked.phrase));
     if (asked.back) return { reply: said(SAY.back), tool: { kind: asked.back, do: 'undo' } };
