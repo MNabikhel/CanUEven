@@ -41,6 +41,7 @@ async function choose(a, begins) {
 async function beside(a, name, i) {
   await choose(a, name); await a.tap();
   for (let k = 0; k < i; k += 1) await a.down();
+  if (i === 5) for (let k = 0; k < 3 && !a.text.includes('> Back'); k += 1) await a.down();   // your own has "Delete" before it
   return a.screen.shapes.find((s) => s.size === 60).text;
 }
 
@@ -101,10 +102,10 @@ test('"without" is what Done then gives', async () => {
 
 test('when the day is too full, the one suggested is the smallest that makes it fit', async () => {
   const a = await started(world(), { kept: { day: { own: spoken(['Report', 120], ['Call', 15], ['Review', 45]), leave: 17 * 60 + 30 } } });
-  assert.equal(bigTime(a), '18:00'); assert.match(a.text, /30 min over/);
+  assert.equal(bigTime(a), '18:00'); assert.match(a.text, /30 min past 17:30/);
   assert.match(line(a), /^Without Review: 17:15 \| 45 min/);
   await a.tap(); await a.tap(); await settle(a);
-  assert.match(a.text, /15 min to spare/);
+  assert.match(a.text, /15 min before /);
 });
 
 test('a task that runs: it counts down, and starting it again or another one moves nothing that was not shown', async () => {
@@ -128,11 +129,11 @@ test('something started yesterday does not run today', async () => {
 
 test('nothing connected: a sample day until something of your own is there, and never again that day', async () => {
   const a = await started(null);
-  assert.match(a.text, /a sample day[\s\S]*25 min over[\s\S]*Without Slides[\s\S]*Tap: not today/);
+  assert.match(a.text, /a sample day[\s\S]*25 min past [\s\S]*Without Slides[\s\S]*Tap: not today/);
   await a.tap(); await settle(a);                                              // one tap: the slides are not done today, and it fits
-  assert.match(a.text, /20 min to spare\nSlides is off today\. It fits\nTap: say your own day   Up: take it back/);
+  assert.match(a.text, /20 min before \d+:\d\d[^\n]*\nSlides is off today\. It fits\nTap: say your own day   Up: take it back/);
   await a.up(); await settle(a);                                               // taken back
-  assert.match(a.text, /25 min over\nWithout Slides:[\s\S]*Tap: not today/);
+  assert.match(a.text, /25 min past [^\n]*\nWithout Slides:[\s\S]*Tap: not today/);
   await a.tap(); await settle(a);
   assert.deepEqual(plain(a.kept.day?.own ?? []), [], 'nothing of the sample is kept');
   await a.say('budget 45 minutes'); await settle(a);

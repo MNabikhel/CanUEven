@@ -50,7 +50,7 @@ test('time up: a tap is done, a swipe up gives 15 minutes, a swipe down goes on 
 test('one task: your own has Delete, a to-do keeps Not today only', async () => {
   for (const [lang, word] of [['en', 'Delete'], ['zh', '删除'], ['zh-Hant', '刪除']]) {
     const a = await started({ day: { own: [own('s', 'Slides', 30)], leave: 1080 } }, lang);
-    await a.tap(); await a.up();                                             // the last choice
+    await a.tap(); await a.up(); await a.up();                               // the one above "Back", which is last
     assert.ok(a.text.includes(`> ${word}`), a.text);
     await a.tap(); await settle(a);
     assert.deepEqual(names(a), []);

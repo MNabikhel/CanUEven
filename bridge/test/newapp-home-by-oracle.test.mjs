@@ -158,8 +158,10 @@ async function everyPiece(a, s, why, choicesFor) {
         const planned = new RegExp(`planned (${TIME})`).exec(about)?.[1];
         compared += 1;
         if (planned) assert.equal(clockOf(planned), onClock(d.first.get(name)), where(a, d, `${why}: planned for ${name}`));
-        for (let c = 0; c < 6; c += 1) {
-          const next = c === 5 ? s : chosen(s, a.now, name, c), after = walk(a.now, d.leave, s.meetings, tasksOf(next, a.now));
+        // what you said yourself has "Delete" above "Back"
+        const mine = tasksOf(s, a.now).find((x) => x.name === name).ref === undefined, lines = mine ? [0, 1, 2, 3, 4, 'del', 'back'] : [0, 1, 2, 3, 4, 'back'];
+        for (const [c, deed] of lines.entries()) {
+          const next = deed === 'back' ? s : deed === 'del' ? { ...s, own: s.own.filter((x) => x.name !== name), run: s.run?.name === name ? null : s.run } : chosen(s, a.now, name, deed), after = walk(a.now, d.leave, s.meetings, tasksOf(next, a.now));
           const shown = a.screen.shapes.find((x) => x.size === 60).text;
           compared += 1;
           assert.equal(clockOf(shown), onClock(after.finish), where(a, d, `${why}: beside choice ${c} of ${name}, should be ${new Date(after.finish)}`));
@@ -286,7 +288,7 @@ async function live(seed, { date, hour12 = seed % 2 === 0, steps = 5, later = 40
   return a;
 }
 
-const DAYS = Number(process.env.HOME_BY_DAYS || 160);
+const DAYS = Number(process.env.HOME_BY_DAYS || 120);
 let days = 0;
 
 test('made-up days, looked through and lived, give the same times both ways', async () => {

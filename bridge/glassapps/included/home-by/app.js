@@ -325,7 +325,6 @@ function strip(d, pick, slide) {
   const rest = ids.length - MOST;
   // beside what the time means, so that neither runs into the leaving mark
   if (rest > 0) out.push(D.quiet(say(w.more, { n: rest }), pick === '+' ? 524 : 560, 146, 20, { align: 'right' }));
-  if (!d.sample && pick && pick !== '+' && d.tasks.some((t) => t.id === pick)) { const other = without(d, pick), wx = x(other); if (other !== d.finish && Math.abs(wx - gx) >= 16) out.push({ area: [wx - 7, Y - 34, wx + 7, Y - 34, wx, Y - 22], fill: 8 }); }
   if (pick === '+') out.push({ icon: 'plus', at: [546, 146], size: 28, width: 3, light: 15 });
   return out;
 }
@@ -367,8 +366,7 @@ function head(d, shown) {
   x += Math.round([...digits].reduce((n, c) => n + (w === WORDS.en ? WIDE[c] ?? 0.334 : WIDE[c] ? 0.61 : 0.29), 0) * 112) + (w === WORDS.en ? 4 : 12);   // the digits of this font are not equally wide
   if (after) { out.push(D.T(after, x, 112, 36)); x += Math.round(D.wide(after, 36)); }
   // beside the time: how far it is from the leaving time, in one line, or in two where the time is wide
-  const leave = clock(d.leave).replace(/^\D*|\s*\D*$/g, '');
-  const means = late ? say(late > 0 ? w.past : w.before, { t: span(Math.abs(late) * MIN), l: leave }) : w.right, one = means.replace('|', w === WORDS.en ? ' ' : '');
+  const means = howFar(d, late), one = oneLine(means);
   const size = [24, 20].find((s) => 560 - D.wide(one, s) >= x + 14), lines = size ? [one] : means.split('|');
   lines.forEach((text, i) => out.push((late > 0 ? D.T : D.quiet)(text, 560, 116 - (lines.length - 1 - i) * 28, size ?? 20, { align: 'right' })));
   return out;
@@ -398,7 +396,7 @@ function draw(g, moving = null) {
   const [line, rest = ''] = looking ? [meetingLine(looking)] : shownAsk ? [say(w.isDone, { name: short(due.name || w.task, 26) })] : lower(d, chosen), kind = d.pieces.find((p) => p.id === chosen)?.kind;
   const keys = looking ? w.keysBack : shownAsk ? w.keysUp : back ? (d.sample ? w.keysUndo : w.keysTake) : d.sample ? (!left && d.tasks.some((t) => t.id === chosen) ? w.keysTalk : w.keysOwn) : chosen === '+' ? w.keysAdd : kind === 'meeting' ? w.keysMeet : w.keys;
   const late = Math.round((d.finish - d.leave) / MIN);
-  return put(g, { words: `${titleOf(d)} ${clock(d.finish)}\n${late > 0 ? say(w.over, { t: span(late * MIN) }) : say(w.spare, { t: span(-late * MIN) })}\n${looking ? line : short([line, rest].filter(Boolean).join(w.comma), 80)}`, bottom: keys },
+  return put(g, { words: `${titleOf(d)} ${clock(d.finish)}\n${oneLine(howFar(d, late))}\n${looking ? line : short([line, rest].filter(Boolean).join(w.comma), 80)}`, bottom: keys },
     [...head(d, shown), ...strip(d, chosen, moving?.slide), D.T(line, X, 238, 20, { room: 544 }),
       ...(rest ? [D.quiet(rest, X + Math.round(D.wide(line, 20)) + 14, 238, 20)] : [])]);
 }
@@ -423,6 +421,8 @@ function startedNow(d, t) {
   const tasks = tasksNow(); run = was;
   return tasks.map((x) => { const old = d.tasks.find((y) => y.id === x.id); return old?.running && x.id !== t.id ? { ...x, min: old.min } : x; });
 }
+const howFar = (d, late) => (late ? say(late > 0 ? w.past : w.before, { t: span(Math.abs(late) * MIN), l: clock(d.leave).replace(/^\D*|\s*\D*$/g, '') }) : w.right);
+const oneLine = (means) => means.replace('|', w === WORDS.en ? ' ' : '');
 /** The day as it would be after each of the choices. */
 function after(d, i) {
   const t = d.tasks.find((x) => x.id === open);
@@ -430,20 +430,23 @@ function after(d, i) {
   return plan(now, d.leave, d.meetings, tasks).finish;
 }
 /** The choices for one task: what you said yourself can also be deleted; a to-do of a connected list cannot. */
-const choicesFor = (t) => (t && t.ref === undefined ? [...w.choices, w.del] : w.choices);
+const choicesFor = (t) => (t && t.ref === undefined ? [...w.choices.slice(0, 5), w.del, w.choices[5]] : w.choices);
+/** What the line at a place does: 0 Done .. 4 Not today, 5 Back, 6 Delete. */
+const actOf = (t, i) => (t && t.ref === undefined ? [0, 1, 2, 3, 4, 6, 5][i] : i);
 /** A task's name on its own screen: large, and when that is too long, smaller on two lines. */
 const name = (s) => (D.wide(s, 36) <= 520 ? D.T(s, X, 30, 36, { room: 544 }) : D.T(short(s, 80), X, 32, 24, { bold: true, room: 544, lines: 2 }));
 function task(g, d) {
   const t = d.tasks.find((x) => x.id === open);
   if (!t) { open = null; return draw(g); }
   const first = d.pieces.find((p) => p.id === open), about = [span(t.min * MIN), ...(t.guess ? [w.guess] : []), t.running ? w.running : first ? say(w.planned, { t: clock(first.start) }) : ''].filter(Boolean).join(w.comma);
-  const home = after(d, at), late = Math.round((home - d.leave) / MIN), means = late > 0 ? say(w.over, { t: span(late * MIN) }) : late < 0 ? say(w.spare, { t: span(-late * MIN) }) : w.right;
+  const home = after(d, actOf(t, at)), late = Math.round((home - d.leave) / MIN), means = oneLine(howFar(d, late));
   return put(g, { words: `${short(t.name || w.task, 40)}\n${about}\n> ${choicesFor(t)[at]}\n${w.by} ${clock(home)}`, bottom: w.keysPick },
     [name(t.name || w.task), D.quiet(about, X, 74, 20, { room: 360 }), ...D.choice(choicesFor(t), at, 102),
       D.quiet(w.by, 560, 108, 20, { align: 'right' }), D.T(clock(home), 560, 154, 60, { align: 'right', room: 260 }), (late > 0 ? D.T : D.quiet)(means, 560, 204, 24, { align: 'right' })]);
 }
 async function choose(g, i) {
   const id = open, t = day().tasks.find((x) => x.id === id), today = dayOf(now);
+  i = actOf(t, i);
   open = null; at = 0;
   if (!t || i === 5) return draw(g);
   if (i === 1) {
