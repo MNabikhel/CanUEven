@@ -6,6 +6,7 @@ you can see what happens without glasses. On the glasses, ask **"What can you do
 (你能做什么).
 
 - [Touches](#touches)
+- [The rules of a screen](#the-rules-of-a-screen)
 - [Reading and changing an answer](#reading-and-changing-an-answer)
 - [Every tool, and what to say](#every-tool-and-what-to-say)
 - [More about some of them](#more-about-some-of-them)
@@ -53,6 +54,27 @@ stops a recording. The glasses have no speaker, so nothing makes a sound.
 
 When something you ask needs a calendar or a service that is not connected, a plug shows. Tap to have
 the button for it opened on the computer; after connecting, tap again to have your question answered.
+
+## The rules of a screen
+
+A screen is read in one second, while walking. Every screen, ours and any new one, keeps these.
+
+1. **One thing is largest**: the time, the number, the answer. Everything else is smaller and quieter.
+2. **The same place for the same thing.** Top line: where you are, quiet. Middle: the thing. Lowest line: the touches.
+3. **Three steps of light.** Bright is what counts now. Quiet is everything else that is read. The faintest is only the
+   empty part of a ring or a bar, never words and never the only mark of anything.
+4. **One left edge** (16 dots), and nothing past the other one (560). A field's name never touches a sign.
+5. **The fact is never cut.** When a line is too long, the name in it is shortened, not the time, the count or
+   "not done". "..." stands only where the rest can be reached.
+6. **A picture before words**: a ring or a bar for how much is left, large digits for a time or a count.
+7. **One sign, one meaning.** A tick is done. A cross is not done. A ring is waiting or chosen. No tick beside "not".
+8. **The lowest line lists the touches in one order** (tap, swipe, double tap), with the words of `glasses/menu.js`.
+9. **A page count is "2/3"**, never "2 of 3".
+10. **Lines break where the language allows**: no line begins with a comma or a full stop, in either language.
+11. **What waits for something says so at the bottom**, where the eyes already are, not in the middle of the text.
+12. **Built from `glasses/lens.js`**, and checked: nothing outside the edge, nothing on top of anything else.
+
+`node test/screens/render.mjs <folder>` paints every screen into PNG files, to look at them side by side.
 
 ## Reading and changing an answer
 
