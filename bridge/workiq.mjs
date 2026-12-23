@@ -24,7 +24,7 @@
 //   - Apps the AI builds never use it.
 //   - With it on, answers go to another device only over an encrypted connection, and
 //     questions and answers are never printed in the bridge's output (server.mjs).
-import { splitReply, isLoopbackAddress, parseCommand } from './lib.mjs';
+import { splitReply, isLoopbackAddress, parseCommand, replyBytes } from './lib.mjs';
 
 /** Work IQ's own tools that create, change, delete or send, under the names its online server
  *  and its program give them, and the one that accepts licence terms. CanUEven never offers them. */
@@ -245,7 +245,7 @@ export function fromOutput(output) {
  *  allowed: the tool names the model may use. Any other tool stops the reading with an error,
  *  and onForbidden() is called so that the request can be cut off.
  *  Resolves to { content, reasoning_content, used: [tool names], failed: [{ tool, reason }] }. */
-export async function readToolStream(body, { onProgress = null, allowed = [], onForbidden = null } = {}) {
+export async function readToolStream(body, { onProgress = null, allowed = [], onForbidden = null, signal = null } = {}) {
   const decoder = new TextDecoder();
   let buffer = '', content = '', reasoning = '', waiting = '', result = null, failure = null, forbidden = '';
   const used = [], failed = [];
@@ -276,7 +276,7 @@ export async function readToolStream(body, { onProgress = null, allowed = [], on
     try { event(JSON.parse(data)); } catch { /* not for us */ }
   };
   try {
-    for await (const chunk of body) {
+    for await (const chunk of replyBytes(body, signal)) {
       buffer += decoder.decode(chunk, { stream: true });
       const lines = buffer.split('\n');
       buffer = lines.pop();
