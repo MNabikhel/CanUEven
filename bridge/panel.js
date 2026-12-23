@@ -1364,6 +1364,7 @@ function drawUpdate() {
   const busy = Boolean(updDoing) || upd.busy;
   let text = '', kind = '';
   if (updDoing === 'forget') text = '';
+  else if ((updDoing === 'download' || upd.busy) && upd.count) { text = `Checking the new version: ${upd.count.done} of ${upd.count.total} files...`; kind = 'busy'; }
   else if (updDoing === 'download' || upd.busy) { text = newer ? `Downloading version ${newer} and checking it. This can take a minute...` : 'Downloading the new version and checking it. This can take a minute...'; kind = 'busy'; }
   else if (updDoing === 'check') { text = 'Asking GitHub...'; kind = 'busy'; }
   else if (updError) { text = updError; kind = 'bad'; }
@@ -1391,11 +1392,15 @@ async function updateStep(what) {
   if (updDoing) return;
   updDoing = what; updError = '';
   drawUpdate();
+  const look = what === 'download' && setInterval(async () => {   // how far it is
+    try { const now = await call('update'); if (updDoing === 'download') { upd = now; drawUpdate(); } } catch { /* the download itself says what is wrong */ }
+  }, 700);
   try {
     const r = await post(`update/${what}`);
     upd = r;
     if (what === 'check') found = { latest: r.latest, newer: r.newer };
   } catch (e) { updError = e.message; }
+  clearInterval(look);
   updDoing = '';
   drawUpdate();
 }
