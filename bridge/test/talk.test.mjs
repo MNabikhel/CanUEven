@@ -994,3 +994,28 @@ test('"Fish is up, kill the fish timer" names the fish timer, so no other one is
   const lamb = { about: { kind: 'timer', timers: [{ seconds: 1800, label: 'lamb', left: 1700 }] }, has: ['timer'], apps: [] };
   assert.equal(meaning('Fish is up, kill the fish timer', lamb)?.say, 'kill the fish timer');
 });
+
+test('round five, with the glasses\' own tools: "make that two" is not done unasked; "no, keep them" and "take that back" bring a cancelled timer back', async (t) => {
+  const { watched } = await import('./fixtures/watch.mjs');
+  const { makeTools } = await import('../glasses/index.js');
+  const kinds = await Promise.all(['timer', 'list'].map(async (n) => (await import(`../glasses/${n}.js`)).default));
+  const w = await watched(t, { answer: 'MODEL' });
+  for (const words of [['no, keep them'], ['no, keep it'], ["don't cancel"], ['what time is it', 'take that back'], ['what time is it', 'undo']]) {
+    const tools = makeTools({ draw() {}, kinds, post: async () => ({}) });
+    const say = async (text) => {
+      tools.away();
+      const got = await w.ask(text, { headers: { 'x-tools': Buffer.from(JSON.stringify({ about: tools.about, has: ['timer', 'list'], timers: tools.timers })).toString('base64') } });
+      if (got.tool) tools.take(got.tool);
+      return got;
+    };
+    await say('thanks');
+    await say('set a timer for 20 minutes');
+    const two = await say('make that two instead');
+    assert.equal(tools.timers[0]?.seconds, 1200, two.reply);
+    await say('stop the timer');
+    assert.equal(tools.timers.length, 0);
+    let last;
+    for (const text of words) last = await say(text);
+    assert.equal(tools.timers.length, 1, `${words.join(' / ')}: ${last.reply}`);
+  }
+});
