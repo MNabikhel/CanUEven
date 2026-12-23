@@ -97,6 +97,9 @@ const PROMISE = new RegExp(`\\bI(?:'ll|’ll| will| shall|'m going to|’m going
 const WANTS = /^(?:(?:(?:can|could|will|would) you |please )*(?:tell me (?:at|in|when|once)|note|remember|save|add|put|write|jot|take|set|start|run|change|make (?:it|that))\b|(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|twelve|fifteen|twenty|thirty|forty|fifty|sixty|ninety) (?:minutes?|seconds?|hours?)\b)|\b(?:at|by) (?:half |(?:a )?quarter (?:past |to )?)?(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\d{1,2})\b|\bintervals? please\b|[点點]|分[钟鐘]|记|記|提醒|清单|清單|计时|計時|闹钟|鬧鐘|取消/i;
 const DIDIT = new RegExp(`\\bI(?:'ve|’ve| have)?(?: (?:now|also|already|just|successfully|gone ahead and))* (?:${DEED}|written|put|jotted|noted) (?:it|that|this|them)\\b`, 'i');
 const AGREES = /^(?:\W*(?:ok(?:ay)?|sure(?: thing)?|yes|yep|alright|all right|got it|no problem|will do|of course|absolutely|certainly|right|(?:i )?can do(?: that| this)?|i can do that)\b)+\W*$|^[\s。，,!！]*(?:(?:好的?|行|可以|没问题|沒問題|嗯|收到)[\s。，,!！]*)+$/i;
+// by its form: a short answer that says something is now done, whatever the verb
+const SHORT = /^(?:(?:好的?|行|嗯|收到)[，,。!！\s]*)?(?:我)?已经?(?:经)?(?:成功)?(?:为您|为你|幫您|幫你|帮您|帮你|替你|替您)?(?:关闭|關閉|关掉|關掉|打开|打開|开启|開啟|取消|删除|刪除|添加|设置|設置|设定|設定|发送|發送|停止|暂停|暫停|保存|記下|记下)了?[。.!！\s]*$|^(?:(?:ok(?:ay)?|sure|done|all set|alright)[,.!\s]+)?(?:(?:done|all set)[.!]?$|i(?:'ve|’ve| have)\b.*|(?:\w+\s){1,3}(?:is|are) now (?:off|on|closed|open|locked|unlocked)[.!]?$)/i;
+
 /** Whether the model's answer to this sentence claims a deed (or promises one). A question, or a sentence that asks
  *  for words only, is never judged: its answer is shown whole. */
 export function claimsDeed(text, reply) {
@@ -104,5 +107,6 @@ export function claimsDeed(text, reply) {
   if (/[?？]\s*$/u.test(own) || asks(own) || WRITING.test(own) || WORDS_ONLY.test(own) || EITHER.test(own) || DOUBT.test(own)) return false;
   const whole = String(reply ?? '').trim();
   if (AGREES.test(whole) && WANTS.test(own)) return true;
+  if (whole.length <= 25 && SHORT.test(whole)) return true;
   return whole.split(/(?<=[.!?](?=\s|$)|[。！？\n])/u).some((x) => { const t = x.trim(); return OWN.test(t) || DIDIT.test(t) || PROMISE.test(t) || ANY.test(t); });
 }

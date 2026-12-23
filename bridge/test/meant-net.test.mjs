@@ -21,3 +21,9 @@ test('a question is answered, whatever word the model put first', async (t) => {
     assert.doesNotMatch(got, /I did not do that|这件事我没有做/, said);
   }
 });
+
+test('a short answer of the shape "done" is a claim; an answer to a question is not', async () => {
+  const { claimsDeed } = await import('../assistant/meant.mjs');
+  for (const [said, reply] of [['算了算了，关掉', '好的，已关闭。'], ['算了算了，关掉', '已取消。'], ['那个弄一下', '好的，已为您打开。'], ['the hall one, sort it', 'All set.'], ['the hall one, sort it', 'OK, the light is now off.']]) assert.equal(claimsDeed(said, reply), true, reply);
+  for (const [said, reply] of [['现在几点了？', '已经十点了。'], ['when is the library closed?', 'It is closed on Sundays.'], ['几点了', '已经十点了。']]) assert.equal(claimsDeed(said, reply), false, reply);
+});
