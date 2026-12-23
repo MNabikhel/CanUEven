@@ -786,8 +786,14 @@ function builtInAsr(name = cfg.sttModel, { force = false } = {}) {
   ready.catch(() => speechModels.delete(name));                           // try again next time
   // week of use: once the better model is here the standard one is let go, or both would stay in memory
   // (about 1 GB for Whisper after its first recording). Needed for another language, it is opened again.
-  if (name === MODEL.name) ready.then(() => { if (cfg.sttModel === name) speechModels.delete(WHISPER); }, () => {});
+  if (name === MODEL.name) ready.then(letStandardGo, () => {});
   return ready;
+}
+/** One that is still being opened or downloaded is let go once it is here: taken out of the map before, the
+ *  next recording in another language would open it, or download it, a second time beside the first. */
+function letStandardGo() {
+  const standard = speechModels.get(WHISPER);
+  standard?.then(() => { if (cfg.sttModel === MODEL.name && speechModels.get(WHISPER) === standard) speechModels.delete(WHISPER); }, () => {});
 }
 /** One download of a speech model: said in the start window, and tried again only after a pause. */
 async function fetchSpeech(name, force, started, get) {

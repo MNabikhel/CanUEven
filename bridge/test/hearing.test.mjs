@@ -516,6 +516,23 @@ test('bridge: once the other model is chosen and here, the standard one is let g
   assert.equal(opened(), 3);
 });
 
+test('bridge: the standard model that is still being opened when the better one is here is not opened a second time', async () => {
+  const log = path.join(tmp, 'opening.jsonl');
+  const b = await bridge({ BETTER_HEARING: '', FAKE_ASR_LOG: log, FAKE_ASR_DELAY_MS: '1500' }, { model: true, whisper: true });
+  const opened = () => fs.readFileSync(log, 'utf8').split('\n').filter((l) => l.includes('"call":"pipeline"')).length;
+  const choose = (betterHearing) => b.call('POST', 'settings', { betterHearing });
+  const better = async () => { await choose(true); await ready(b, (stt) => stt.ok && stt.model === 'SenseVoice Small'); };
+  assert.equal(opened(), 1, 'at the start');
+  await better();                                                         // let go
+  await choose(false);
+  const opening = b.call('GET', 'health');                                 // the screen's look opens it again: it takes a while
+  for (let i = 0; i < 200 && opened() < 2; i++) await sleep(10);
+  await better();
+  assert.equal((await b.call('POST', 'do/interpret-hear?mine=en&them=de', sound(1))).json.heard, 'hello');
+  await opening;
+  assert.equal(opened(), 2);
+});
+
 test('bridge: a choice that is taken back stops its download, and can be made again', async () => {
   files.way = 'held';
   const b = await bridge({ BETTER_HEARING: '' }, { model: false, whisper: true });

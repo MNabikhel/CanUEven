@@ -9,6 +9,7 @@ import { plainSaveError, readText } from '../lib.mjs';
 import { replaceFile } from '../update.mjs';
 
 export const FILE = 'connectors.json';
+const SETTLED = 2500;
 export const plain = (message, code = 'failed', status = 400) => Object.assign(new Error(message), { code, status });
 
 export function makeStore(folder) {
@@ -19,7 +20,8 @@ export function makeStore(folder) {
   function load(tries) {
     const s = fs.statSync(file, { throwIfNoEntry: false }), mark = s ? `${s.mtimeMs} ${s.ctimeMs} ${s.size} ${s.ino}` : '';
     if (!s) { seen = null; throw Object.assign(new Error('not there'), { code: 'ENOENT' }); }
-    if (seen?.mark !== mark) seen = { mark, data: JSON.parse(readText(file, tries)) };
+    // a file written a moment ago is opened again: some disks keep times to 2 seconds only, and a change of the same length would not show
+    if (seen?.mark !== mark || Date.now() - s.mtimeMs < SETTLED) seen = { mark, data: JSON.parse(readText(file, tries)) };
     return structuredClone(seen.data);                                     // the caller may change its copy
   }
   /** Throws for a file that is there and cannot be read, so that it is never written over with an empty one. */

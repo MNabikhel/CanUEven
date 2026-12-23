@@ -27,6 +27,8 @@ test('the file with the connections is opened once while it stays the same, and 
   const dir = folder(t), file = path.join(dir, 'connectors.json'), store = makeStore(dir);
   assert.deepEqual(store.read().list, []);
   store.change((d) => d.list.push({ id: 'a', name: 'One', kind: 'example', off: [] }));
+  const long = new Date(Date.now() - 60_000);
+  fs.utimesSync(file, long, long);                                         // written a while ago
   const opened = counted(t, ['readFileSync'], (p) => p === file, () => { for (let i = 0; i < 20; i++) assert.equal(store.read().list[0].name, 'One'); });
   assert.equal(opened, 1);
   const mine = store.read(); mine.list[0].name = 'changed by the caller'; mine.list[0].off.push('x');
@@ -39,6 +41,17 @@ test('the file with the connections is opened once while it stays the same, and 
   assert.throws(() => store.read(), /damaged|could not be read/);
   fs.rmSync(file);
   assert.deepEqual(store.read().list, []);
+});
+
+test('on a disk that keeps times roughly, a change of the same length just after a look is still seen', (t) => {
+  const dir = folder(t), file = path.join(dir, 'connectors.json'), store = makeStore(dir);
+  const write = (name) => fs.writeFileSync(file, JSON.stringify({ list: [{ id: 'a', name, kind: 'example' }] }));
+  write('One');
+  const rough = fs.statSync(file), stat = fs.statSync;                     // what such a disk goes on saying
+  t.mock.method(fs, 'statSync', (p, o) => (p === file ? rough : stat(p, o)));
+  assert.equal(store.read().list[0].name, 'One');
+  write('Two');
+  assert.equal(store.read().list[0].name, 'Two');
 });
 
 test('listing the apps opens the list of put-away ones once, and the apps that came along not again', (t) => {
