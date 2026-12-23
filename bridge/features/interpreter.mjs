@@ -326,7 +326,12 @@ export default {
       if (!hasSpeech(body).speech) return { heard: '' };
       const known = side === 'me' ? [mine] : side === 'them' ? [them] : [mine, them];
       const how = { others: true, zh: ctx.zh };          // the other person's words never go to a speech program (STT_CMD)
-      let out = await ctx.hear(body, known, how);
+      let out;
+      try { out = await ctx.hear(body, known, how); } catch (e) {
+        // after one translation, or on a tap after this failed: the usual way of listening, as for any question
+        if (!query.get('fallback')) throw e;
+        return { heard: heardWords((await ctx.hear(body, [mine], { zh: ctx.zh })).text).slice(0, MAX_TEXT), side: 'me', plain: true };
+      }
       const who = known.length === 1 ? side : whoSpoke(out, { mine, role: query.get('role'), turn: query.get('turn') });
       const spoken = who === 'me' ? mine : them;
       // heard as the language of the other one: once more, as the right one
