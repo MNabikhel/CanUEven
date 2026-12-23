@@ -196,7 +196,7 @@ test('a first start by the start file, with stand-ins: nothing lands outside the
   });
   assert.equal(r.code, 0, r.out);
   assert.match(ran(log, 'curl').join('\n'), /^curl .* https:\/\/nodejs\.org\/dist\/v\d+\.\d+\.\d+\/node-v\S+$/, 'Node.js comes from nodejs.org, in one download');
-  assert.deepEqual(ran(log, 'npm'), ['npm install --no-audit --no-fund --omit=dev'], 'the parts, from the registry npm is set to, nothing about them sent along');
+  assert.deepEqual(ran(log, 'npm').map((l) => l.replace(/ --(prefer-online|maxsockets=).*/, '')), ['npm pack ms@2.1.3 --dry-run', 'npm install --no-audit --no-fund --omit=dev'], 'the parts, from the registry npm is set to, nothing about them sent along');
   const cache = ran(log, 'launched')[0].slice('launched '.length);
   assert.equal(fs.realpathSync.native(path.dirname(cache)), fs.realpathSync.native(path.join(dir, 'bridge', '.local')), 'what npm keeps, also later, stays in the folder');
   assert.deepEqual([all(home), all(temp)], [[], []], 'nothing in the home or temporary folder');
