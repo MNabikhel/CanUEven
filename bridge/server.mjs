@@ -45,7 +45,7 @@ import { say } from './app/say.mjs';
 import { runningCopyAnswers, againNote, AGAIN_FRESH_MS } from './app/again.mjs';
 import { checkForUpdate, downloadUpdate, updateState, forgetUpdate, isCheckout, updateSource } from './update.mjs';
 import {
-  APP_RULES, BUILDER, MAX_REQUEST, appRequest, appName, buildMessages, extractHtml, codeProblem, appProblem, withReporter, makeStore, newAppId,
+  APP_RULES, BUILDER, MAX_REQUEST, appRequest, appName, buildMessages, extractHtml, NOT_AN_APP, codeProblem, appProblem, withReporter, makeStore, newAppId,
 } from './apps.mjs';
 import { glassApps } from './features/glassapps.mjs';
 import { connectorsFor } from './connectors/index.mjs';
@@ -603,6 +603,7 @@ const pageStays = (page) => page.stays === true || (page.stays !== false && work
 markPages();
 
 /** Start building an app, or changing the app with this id. Returns at once. */
+const CANNOT_START = 'The new version had a mistake in its code and could not start. Ask again, or ask for something smaller.';
 function startBuild(request, id = '', { stays = false, then = cfg.builder } = {}) {
   const want = String(request ?? '').replace(/\s+/g, ' ').trim();
   if (!want) throw Object.assign(new Error('Describe what to build first.'), { status: 400 });
@@ -638,6 +639,10 @@ function startBuild(request, id = '', { stays = false, then = cfg.builder } = {}
       if (refused) throw new Error(DECLINED);
       if (message?.stopped === 'length') throw new Error(RAN_OUT);
       let html = extractHtml(message?.content, { local });
+      // A change to a whole page comes back as a whole page: a sentence with a tag in it, or one
+      // button, would take the app's place.
+      const WHOLE = /<!doctype html|<html\b/i;
+      if (before && WHOLE.test(current) && !WHOLE.test(html)) throw new Error(NOT_AN_APP);
       const slip = codeProblem(html) || appProblem(html);
       if (slip) {
         // E.g. a missing bracket, or a library from the internet. The model gets one go at correcting
@@ -654,6 +659,8 @@ function startBuild(request, id = '', { stays = false, then = cfg.builder } = {}
           else log('the correction has a mistake in it too; the first version is kept');
         } catch (e) { log('the correction did not work out; the first version is kept', job.stays ? '' : `| ${e.message}`); }
       }
+      // A new app is kept with its mistake, and offers the fix. A change does not replace what worked.
+      if (before && codeProblem(html)) throw new Error(CANNOT_START);
       const now = Date.now();
       appStore.save(job.id, {
         name: appName(html, before?.name || want), request: before?.request || want,
