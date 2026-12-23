@@ -2371,6 +2371,7 @@ async function api(req, res, route, query) {
       // does, rather than ask for a button the computer's screen says not to press (a new error:
       // a model load that failed the same way can share this one, and keeps its own words)
       if (e.code === 'unreachable' && !cfg.provider.cloud && lmStudioStarting(cfg.llmUrl)) e = Object.assign(new Error(LM_STARTING_ASKED), { code: e.code });
+      else if (page && e.code === 'unreachable' && !cfg.provider.cloud) e = Object.assign(new Error(needsAi(e, text)), { code: e.code, noAi: true });
       else if (e.none && isChinese(text)) e = Object.assign(new Error(e.none[cfg.chinese === 'traditional' ? 'zh-Hant' : 'zh']), { code: e.code });
       return fromQuestion(e);
     });
@@ -2422,6 +2423,20 @@ const LM_STARTING_ASKED = 'LM Studio is starting its server on the computer. Thi
 /** Marks an error from answering a question, so the window does not print what it says. */
 /** A feature may give back a value or a promise, or throw: the caller takes all three alike. */
 const ran = (wanted, ctx) => new Promise((resolve) => { resolve(wanted.feature.run(wanted.asked, ctx)); });
+/** A question from the glasses that needs the AI that is not there: what to do, and two things that work without it. */
+function needsAi(e, text) {
+  const script = isChinese(text) ? (cfg.chinese === 'traditional' ? 2 : 1) : 0;
+  const elsewhere = !e.none && !onThisComputer(cfg.llmUrl);     // nothing on Home starts a server on another computer
+  const what = elsewhere ? ['That needs the AI, and it is not answering: check that it is running on its computer.',
+    '这个问题要用 AI，但它没有回应：请检查它所在的电脑上它是否在运行。', '這個問題要用 AI，但它沒有回應：請檢查它所在的電腦上它是否在執行。']
+    : e.none ? ['That needs an AI, and none is chosen yet: choose one on CanUEven\'s Home screen on the computer.',
+    '这个问题要用 AI，还没有选好：请在电脑上打开 CanUEven 的“主页”选一个。', '這個問題要用 AI，還沒有選好：請在電腦上打開 CanUEven 的「主頁」選一個。']
+    : ['That needs the AI, and it is not answering: on CanUEven\'s Home screen on the computer, press Start LM Studio\'s server.',
+      '这个问题要用 AI，但它没有回应：请在电脑上 CanUEven 的“主页”按“启动 LM Studio 的服务器”。', '這個問題要用 AI，但它沒有回應：請在電腦上 CanUEven 的「主頁」按「啟動 LM Studio 的伺服器」。'];
+  const now = ['These work now: “set a timer for 5 minutes”, “add milk to my list”.', '现在可以说：“定一个5分钟的计时器”“把牛奶加到清单”。', '現在可以說：「定一個5分鐘的計時器」「把牛奶加到清單」。'];
+  return `${what[script]}\n${now[script]}`;
+}
+
 const fromQuestion = (e) => {
   // a mistake in the program is for the window; the person reads a sentence
   if ((e.name === 'TypeError' || e.name === 'ReferenceError') && /is not (?:a function|defined|iterable)|Cannot (?:read|set|convert)|undefined/.test(e.message)) {
@@ -2471,8 +2486,8 @@ async function handle(req, res) {
     if (res.destroyed) log('a question was stopped before the answer was finished');
     else if (e.question) log(`error: a question could not be answered (code ${e.status || 500}). The reason goes back to where it was asked.`, e.unlogged ? '' : `| ${e.message}`, req.cameWith);
     else log(`error: ${e.message}`);
-    if (!res.headersSent) json(res, e.status || 500, { error: e.message, ...(e.look ? { look: e.look } : {}) });
-    else if (!res.writableEnded) res.end(JSON.stringify({ error: e.message }) + '\n');   // a live reply that failed part-way
+    if (!res.headersSent) json(res, e.status || 500, { error: e.message, ...(e.look ? { look: e.look } : {}), ...(e.noAi ? { noAi: true } : {}) });
+    else if (!res.writableEnded) res.end(JSON.stringify({ error: e.message, ...(e.noAi ? { noAi: true } : {}) }) + '\n');   // a live reply that failed part-way
   }
 }
 
