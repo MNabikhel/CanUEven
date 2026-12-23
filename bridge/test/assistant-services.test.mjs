@@ -196,6 +196,19 @@ test('the calendar and the to-do list obey their switch also when they are asked
     setUse(folder, 'service:example', true); assert.match((await say('What is on my calendar tomorrow?')).reply, /Dentist/);
   } finally { await c.remove('example'); }
 });
+test('a to-do as one of two orders: the same switch and the same question as for that order alone', async () => {
+  await c.addExample();
+  try {
+    for (const q of ['Add milk to my to-do list and set a timer for three minutes', 'Set a timer for three minutes and add milk to my to-do list', '把牛奶加到我的待办清单，然后计时三分钟']) {
+      const zh = /牛奶/.test(q), alone = await say(zh ? '把牛奶加到我的待办清单' : 'Add milk to my to-do list'), r = await say(q), [one] = r.tool.next, { id, ...was } = alone.tool, { id: other, ...is } = one;
+      assert.deepEqual(is, was, q); assert.equal(is.todo.do, 'add');
+      setUse(folder, 'service:example', false);
+      const off = await say(q);
+      assert.match(off.reply, zh ? /Sample[^\n]*已关闭/ : /Sample is switched off/, q); assert.deepEqual(off.tool.also.map((t) => t.kind), ['timer'], `not on a list of our own: ${q}`); assert.deepEqual(off.tool.next, []);
+      setUse(folder, 'service:example', true); assistant.forget('new');
+    }
+  } finally { await c.remove('example'); }
+});
 test('the switches: new ones are on, a damaged file means nothing may be used, and only the computer has the address', () => {
   assert.ok(mayUse(folder)('service:made-later')); setUse(folder, 'own:notes', false); assert.deepEqual(JSON.parse(fs.readFileSync(path.join(folder, FILE), 'utf8')), { off: ['own:notes'] });
   for (const bad of ['{', 'null', '{"off":1}']) { fs.writeFileSync(path.join(folder, FILE), bad); assert.equal(mayUse(folder)('service:x'), false); const v = rows({ folder, apps: [] }); assert.equal(v.damaged, true); assert.ok(v.rows.every((r) => !r.on)); }

@@ -213,3 +213,8 @@ test('after "open" and a name, the rest is for that app, also with a verb of its
     const r = await say('open Kettle and pour milk'); assert.equal(r.by, 'assistant'); assert.equal(store.kept(id).last, 'milk');
   } finally { runner.drop(id); store.remove(id); }
 });
+test('the card says the name of an app once, not again from the heading of its screen', async () => {
+  const r = await say('add ten to Push-ups');
+  assert.equal(r.reply, 'Push-ups: 10 today'); assert.deepEqual(r.tool.lines.map((l) => [l.from, l.text]), [['Push-ups', '10 today']]);
+  assistant.seen(r.tool.id); store.forgetKept(pushups); runner.drop(pushups);
+});
