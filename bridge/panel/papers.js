@@ -8,7 +8,7 @@ export default {
   id: 'papers',
   name: 'Papers', about: 'Ask about a lease or a manual',
   mount(box, { get, post, shown, count }) {
-    let list = [], naming = '', typed = '', asking = '', most = 30 * 1024 * 1024, openId = '', busy = false;
+    let list = [], naming = '', typed = '', asking = '', most = 30 * 1024 * 1024, openId = '', busy = false, meant = '';
     const status = el('div', { role: 'status' }), // several sentences are several pieces, so that each finds its Chinese words
       line = (text, kind) => el('div', { className: `note ${kind}` }, ...[text].flat().flatMap((t) => [t, ' ']));
     const note = (text, kind = '') => { status.replaceChildren(line(text, kind)); };
@@ -124,7 +124,7 @@ export default {
       const at = document.activeElement, had = at?.dataset?.renaming ? [at.selectionStart, at.selectionEnd] : null;
       here.hidden = tryBox.hidden = !list.length;
       items.replaceChildren(...list.map((p) => {
-        const row = el('li', {}), about = `${KIND[p.kind] ?? 'Text'}, ${size(p)}, added ${dateOf(p.added)}`;
+        const row = el('li', { className: meant === p.id ? 'chat-here' : '' }), about = `${KIND[p.kind] ?? 'Text'}, ${size(p)}, added ${dateOf(p.added)}`;
         const title = el('b', { textContent: p.name, translate: false, className: 'title' });
         const does = el('div', { className: 'buttons' });
         if (naming === p.id) {
@@ -183,6 +183,15 @@ export default {
       try { shownText = (await get(`papers-text?id=${p.id}`)).text.replace(/\f/g, '\n\n----------\n\n'); openId = p.id; } catch (e) { note(e.message, 'bad'); }
       draw(`text ${p.id}`);
     }
+    // the chat opened one paper by its name: it is marked, and its text shown when that was asked for
+    addEventListener('chat-show', async ({ detail }) => {
+      meant = detail?.paper ?? '';
+      if (!meant) return;
+      await load();
+      const p = list.find((x) => x.id === meant);
+      if (p && detail.text && openId !== p.id) await toggle(p);
+      items.querySelector?.('.chat-here')?.scrollIntoView?.({ block: 'nearest' });
+    });
     async function gone(what, does) {
       asking = '';
       try { await does(); note(what, 'good'); openId = ''; shownText = null; turn++; answer.replaceChildren(); ask.disabled = false; } catch (e) { note(e.message, 'bad'); }
@@ -190,7 +199,12 @@ export default {
       pick.focus();
     }
     const drop1 = (p) => gone(`“${p.name}” is deleted.`, () => post('papers-delete', { id: p.id }));
-    const clear = () => gone('All papers are deleted.', () => post('papers-clear'));
+    const clear = async () => {
+      const ids = list.map((p) => p.id);
+      let left = 0;
+      await gone('All papers are deleted.', async () => { left = (await post('papers-clear', { ids })).left; });
+      if (left) note('What you saw is deleted. Something was kept since then, and it is still here.', 'good');
+    };
     async function load() {
       try { const r = await get('papers'); list = r.papers; count(list.length || ''); plain = r.plain; most = r.most; draw(); } catch (e) { note(e.message, 'bad'); }
     }

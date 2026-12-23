@@ -69,11 +69,12 @@ export default {
   },
   pc: {
     'GET words': (ctx) => view(ctx.folder),
-    /** { add: 'Priya', heard: 'prayer' }, { remove: 'Priya' } or { removeAll: true } */
+    /** { add: 'Priya', heard: 'prayer' }, { remove: 'Priya' } or { removeAll: true }, with `words` for those the window showed */
     'POST words'(ctx, { body }) {
-      const lines = body?.removeAll === true ? [] : linesOf(ctx.folder), notes = lines.filter((l) => l.trim().startsWith('#'));
+      const shown = Array.isArray(body?.words) ? body.words.map(String) : null;     // a word added since then stays
+      const lines = body?.removeAll === true && !shown ? [] : linesOf(ctx.folder), notes = lines.filter((l) => l.trim().startsWith('#'));
       let words = lines.map(readLine).filter(Boolean);
-      if (body?.removeAll === true) words = [];
+      if (body?.removeAll === true) words = shown ? words.filter((w) => !shown.includes(w.word)) : [];
       else if (body?.remove !== undefined) words = words.filter((w) => w.word !== String(body.remove));
       else {
         const word = tidy(body?.add);

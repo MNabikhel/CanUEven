@@ -8,7 +8,7 @@ import { watched, filesUnder } from './fixtures/watch.mjs';
 
 const PC = { from: 'computer', headers: { 'Content-Type': 'application/json' } };
 const PHONE = { headers: { 'X-Tools': Buffer.from('{}').toString('base64') } };
-const OFF = /Switched off for the assistant: |对助手已?关闭|對助手已?關閉|switched off/i;
+const OFF = /Switched off for the assistant: |对助手[是已]?关闭|對助手[是已]?關閉|switched off/i;
 const SECRET = /Quastelhof|Mondfalter|Hagelzucker|Corner Caf/;
 const INCLUDED = new URL('../glassapps/included/', import.meta.url);
 

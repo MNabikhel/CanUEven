@@ -10,6 +10,7 @@ import { isChinese } from '../lib.mjs';
 import { lengthOfTime, NUMBER, number, zhNumber, POLITE, ZH_POLITE, tidy, short, settingsChanged } from './said.mjs';
 import { timerRequest, timerText, clockAnswer } from './timers.mjs';
 import { apart, thing } from '../talk/things.mjs';
+import { TIMER_WORD } from '../talk/timer.mjs';
 import { pictureHeld, pointsAt, pointsAtPicture, withPicture } from './photo.mjs';
 import { toolOff, offSaid } from './off.mjs';
 export { lengthOfTime, NUMBER, number, zhNumber };
@@ -30,6 +31,19 @@ export function saidItems(text) {
   const zh = isChinese(text);
   const parts = String(text ?? '').split(zh ? /[，,、；;]|(?:还有|還有|以及|和)/u : /[,;]|\band then\b|\band\b|\bplus\b/i);
   return [...new Set(parts.flatMap((p) => apart(p)).map((p) => short(p.replace(/^\s*(?:some|an?|the)\s+/i, ''))).filter((p) => p && !/^(?:um+|uh+|erm?|嗯+|呃+)$/i.test(p)))].slice(0, MOST_ITEMS);
+}
+/** What goes on with a list order: "and bread", "Butter. And some eggs too." Only things that are surely things
+ *  (known by name, or said with "a" or "some"); null when anything else is in it. */
+export function moreThings(text) {
+  const all = [];
+  for (const sentence of String(text ?? '').split(/[.!;,]|\b(?:and then|and|plus)\b/i)) {
+    const p = sentence.trim().replace(/^(?:(?:also|then|oh)\b[\s,]*)*(?:(?:add|put)\s+)?/i, '').replace(/\s+(?:too|as well|please)$/i, '');
+    if (!p || /^(?:also|too|please)$/i.test(p)) continue;
+    const items = saidItems(p);
+    if (!items.length || /\b(?:to|on|my|list|timers?|it|them|that|this)\b/i.test(p) || !(/^(?:a|an|some)\s+[\w'-]+(?: [\w'-]+)?$/i.test(p) || items.every((i) => thing(i) >= 0))) return null;
+    all.push(...items);
+  }
+  return all.length ? all : null;
 }
 const OCCASION = /\b(?:weekends?|(?:one|two|three|four|five|six|seven|\d+|a few|couple of|long|half) (?:nights?|days?|weeks?|months?|kids|children|people|adults)|trips?|travel(?:l?ing)?|holidays?|vacation|getaway|flight|journey|tour|camping|hiking|skiing|fishing|festival|wedding|party|picnic|barbecue|bbq|conference|move|moving|(?:in|at|to|for|before|by|near) (?!case\b|go\b)[\p{L}])|周末|旅行|旅游|出差|度假|露营|搬家|婚礼|[一二两三四五六七八九十\d][天晚周]|去/iu;
 /** "Packing list, weekend in Whitby, two kids": what the list is for, and nothing to put on it. A list of things to do names them. */
@@ -64,6 +78,19 @@ function enRequest(whole) {
   const add = s.match(/^(?:add|put)\s+(.+?)\s+(?:to|on)\s+(?:the |my )?((?:check|to-?do |shopping |packing |grocery )?\s?list)$/i);
   // "bread on my to-do list and milk on my shopping list" is two orders, never one line
   if (add) return /\b(?:on|onto|into|to) (?:my|the) (?:[\w-]+ )?list\b/i.test(add[1]) ? null : withItems({ kind: 'list', do: 'add', title: '', ...named_(add[2]), items: saidItems(add[1]) });
+  // several sentences in one breath, "add eggs to my list. Bread. And butter.": every thing goes on
+  const on = (/^i (?:need|want) /i.test(whole) ? whole : s).match(/^(?:add|put|i need|i want)\s+(.+?)\s+(?:to|on)\s+(?:the |my )?((?:check|to-?do |shopping |packing |grocery )?\s?list)(?:\s*[.!;,]\s*|\s+(?=(?:and|plus)\b))(.+)$/i);
+  const after = on && !/\blist\b/i.test(on[1]) && moreThings(on[3]);
+  if (after) return withItems({ kind: 'list', do: 'add', title: '', ...named_(on[2]), items: [...new Set([...saidItems(on[1]), ...after])].slice(0, MOST_ITEMS) });
+  // "add to my list, umbrellas, and, and the tickets": the list first. And "add umbrellas to my list, and the tickets":
+  // what is named after the list, with "a" or "the" before it, is a line too, unless it is an order of its own
+  const first = s.match(/^(?:add|put) (?:to|on) (?:the |my )?((?:check|to-?do |shopping |packing |grocery )?\s?list)\s*[,:]\s*(.+)$/i);
+  const also = first ? null : s.match(/^(?:add|put)\s+(.+?)\s+(?:to|on)\s+(?:the |my )?((?:check|to-?do |shopping |packing |grocery )?\s?list)(?:\s*,\s*(?:and\b[\s,]*)*|\s+and\b[\s,]*(?:and\b[\s,]*)*)((?:also\s+)?(?:a|an|the|some)\s+.+)$/i);
+  const more = first ? first[2] : also && !/\b(?:timers?|alarms?|countdown|reminder|list|set|start|add|put|remind|call|send|text|email|order|buy|cancel|stop|open|show|what|when|where|how|why|who)\b/i.test(also[3]) ? `${also[1]}, ${also[3].replace(/^also\s+/i, '')}` : '';
+  if (more && !/\b(?:set|start|remind me|timer for|what|when|how)\b/i.test(more)) {
+    const items = saidItems(more.replace(/\band\b(?:[\s,]*\band\b)+/gi, 'and'));
+    if (items.length) return withItems({ kind: 'list', do: 'add', title: '', ...named_(first ? first[1] : also[2]), items });
+  }
   const named = s.match(/^(?:(?:make|create|start|write|build|give|begin)(?: me| us)?\s+)?(?:an?\s+|my\s+|the\s+|new\s+)*((?:shopping|grocery|packing|to-?\s?do|check)\s?-?list)\s*(?:with|:|,|of)\s*(.+)$/i);
   if (named && /pack|do|check/i.test(named[1]) && /,|:|packing list of/i.test(s.slice(named[1].length, -named[2].length)) && isOccasion(named[1], named[2])) return { kind: 'list', do: 'make', topic: short(`${tidy(named[1])} for ${named[2]}`, 200) };
   if (named && saidItems(named[2]).length) return withItems({ kind: 'list', do: 'start', title: short(named[1].charAt(0).toUpperCase() + named[1].slice(1), 30), items: saidItems(named[2]) });
@@ -80,6 +107,9 @@ function zhRequest(whole) {
   const s = whole.replace(ZH_POLITE, '').replace(/(?:吧|吗|嗎|好吗|好嗎|谢谢|謝謝)$/u, '');
   const seen = s.match(/^(?:看看?|显示|顯示|打开|打開)(?:我的)?((?:购物|購物|行李|待办|待辦|检查|檢查)?(?:清单|清單|列表))$/u);
   if (seen) return { kind: 'list', do: 'show', ...named_(seen[1]) };
+  // "加到清单：牛奶": where it goes is said first
+  const first = s.match(/^(?:加到|加入|放到|添加到)(?:我的)?((?:购物|購物|行李|待办|待辦)?(?:清单|清單|列表))(?:里|裡|中|上)?\s*[:：，,]\s*(.+)$/u);
+  if (first) return withItems({ kind: 'list', do: 'add', title: '', ...named_(first[1]), items: saidItems(first[2]) });
   const add = s.match(/^(?:把)?(.+?)(?:加到|加入|放到|添加到)(?:我的)?((?:购物|購物|行李|待办|待辦)?(?:清单|清單|列表))(?:里|裡|中|上)?$/u);
   // "昨天提醒我……，把牛奶加到清单" is two things, never two lines of a list
   if (add) return /(?:提醒|计时|計時).*[，,；;。]\s*把|(?:加到|加入|放到|添加到)(?:我的)?(?:购物|購物|行李|待办|待辦)?(?:清单|清單)/u.test(add[1]) ? null : withItems({ kind: 'list', do: 'add', title: '', ...named_(add[2]), items: saidItems(add[1]) });
@@ -247,6 +277,8 @@ export default {
   },
   match(text, ctx) {
     const asked = pictureHeld() ? fromPicture(String(text ?? '')) : toolRequest(text);
+    // "budget 45 minutes, email 20" said to an open app is its own: a timer starts there only when a timer is asked for
+    if (ctx?.about?.kind === 'app' && asked?.kind === 'timer' && asked.do === 'start' && !TIMER_WORD.test(text)) return null;
     // 提前二十分钟提醒我, with a reminder for a time of day running, moves that one (talk/timer.mjs)
     return asked?.do === 'before' && isChinese(text) && (ctx?.about?.timers ?? ctx?.timers)?.some((t) => t.at) ? null : asked;
   },

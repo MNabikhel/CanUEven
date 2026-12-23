@@ -50,7 +50,7 @@ import {
 import { glassApps } from './features/glassapps.mjs';
 import { connectorsFor } from './connectors/index.mjs';
 import { makeMaker, DECLINED } from './builder/maker.mjs';
-import { whoBuilds } from './builder/stays.mjs';
+import { whoBuilds, sendToBuild } from './builder/stays.mjs';
 import { makeBuilder, buildChanges, chosen as chosenBuilder, builderView, bestOf, nameOf, sameBuilder, chosenModel as chosenBuildModel } from './builder/model.mjs';
 import { wishFor, answerKind, changeFor, whereFor } from './builder/wish.mjs';
 import { mayUse, OWN } from './assistant/allowed.mjs';   // chat: off means off
@@ -69,7 +69,7 @@ import { makeListening, finished, steady, soFar } from './listening.mjs';
 import { makeChat } from './chat/index.mjs';   // chat:
 import { makePages } from './pages.mjs';
 import { AGAIN, askAgain, rightLanguage, nothingNew, nothingText, onlyNew, spokenAgain, correction, straight, opening } from './answers.mjs';
-import { nothingDone } from './assistant/nothing.mjs';
+import { honest } from './assistant/nothing.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const paths = dataPaths(here);
@@ -540,6 +540,14 @@ function fromTools(header) {
   return { tools: true, about, has, timers, hour12 };
 }
 /** The answer of a feature's own address ("do/name"), for the phone or for this computer's screens. */
+/** Is a typed wish free to go to a cloud service that builds? Only with the page's own word for it: stays: false, from a
+ *  page whose fields have all been empty (since) after Work IQ was last on. No mark, as from an old window, stays here. */
+const freeWords = (body) => body?.stays === false && Number(body.since) > workIqLeftAt;
+const stays = (body) => Boolean(cfg.builder?.provider.cloud) && !freeWords(body);
+// A window that was open before this rule says nothing: nothing is sent, and it is told what to do. Its field keeps the words.
+const OLD_WINDOW = 'Copy your words, reload this page, then press again.';
+const newWindow = (body) => { if (cfg.builder?.provider.cloud && body?.since === undefined) throw Object.assign(new Error(OLD_WINDOW), { status: 409 }); };
+
 async function featureAnswer(where, req, res, name, query) {
   const fn = featureRoute(where, req.method, name);
   if (!fn) return notFound(res);
@@ -550,6 +558,7 @@ async function featureAnswer(where, req, res, name, query) {
     try { body = /json/.test(req.headers['content-type'] || '') ? JSON.parse(raw.toString() || '{}') : raw; }    // an object, or the bytes as they came
     catch { throw Object.assign(new Error('That was not valid JSON.'), { status: 400 }); }              // its own message would put what was sent in the log
   }
+  if (where === 'pc' && /^own-apps-(build|change)$/.test(name)) { newWindow(body); if (stays(body)) body = { ...body, stays: true }; }
   const gone = new AbortController();                                    // the phone left: stop the model
   res.on('close', () => { if (!res.writableEnded) gone.abort(); });
   // what went wrong can repeat what was said: it goes back to the asker, never into the log, LOG_TEXT=1 or not
@@ -561,6 +570,8 @@ async function featureAnswer(where, req, res, name, query) {
 // a locked frame on this computer's screen (see apps.mjs). Builds run one at a time, in
 // the background: a description comes in, and the app turns up in the list when it is done.
 const appStore = makeStore(paths.apps);
+const stayed = new Set();                  // marks of words for pages that failed under Work IQ: sent again, they stay. No words are held
+const mark = (words) => crypto.createHash('sha256').update(words).digest('base64');
 const jobs = new Map();                    // id -> { id, request, state: 'building' | 'failed', error, written, thinking, waiting, began, startedAt, change }
 let buildQueue = Promise.resolve();
 // The reply hit the length a build may have, so the app in it is unfinished. Room in LM Studio
@@ -591,7 +602,7 @@ const maker = makeMaker({
 
 // chat: the line at the foot of the computer's page (chat/index.mjs), and all it may use of the bridge. Nothing here
 // deletes, takes a key, or hands out the bridge key, an address or a path.
-const CHAT_PC = new Set(['setup', 'own-apps', 'connect', 'shortcut', 'words', 'assistant-may'].map((n) => `GET ${n}`).concat(
+const CHAT_PC = new Set(['setup', 'own-apps', 'connect', 'shortcut', 'words', 'assistant-may', 'papers'].map((n) => `GET ${n}`).concat(
   ['assistant-may', 'words', 'shortcut', 'own-apps-build', 'own-apps-change', 'own-apps-repair', 'own-apps-undo', 'own-apps-redo', 'own-apps-drop', 'glassapps-back', 'connect-example', 'connect-remove', 'connect-set', 'kept-switch'].map((n) => `POST ${n}`)));
 const CHAT_DO = new Set(['POST did-undo', 'POST did-seen']);              // the assistant's
 async function chatFeature(method, name, body) {
@@ -663,7 +674,7 @@ const helper = makeChat({
     return { ...rest, keys: Object.fromEntries(Object.entries(keys).map(([k, v]) => [k, Boolean(v)])), away: Boolean(remoteUrl), builds: { ...rest.builds, chosen: chosenBuilder(env), model: chosenBuildModel(env) } };
   },
   health, lm: { view: lmStudioView, start: startLm, reload: reloadLm }, update, updateView: () => updateView(), phone: pcView, simulator: openSimulator,
-  pages: { list: appList, build: (wish) => startBuild(wish), undo: undoPage },
+  pages: { list: appList, build: (wish) => startBuild(wish, '', { tapped: true }), undo: undoPage },       // a press in the chat
   feature: chatFeature, rules: chatRules, ask: chatAsk,
   write: ({ system, user }, { signal } = {}) => featureContext({ here: true, encrypted: true, cancel: signal ?? null }).write({ system, want: user, asIs: true }),
   where: chatWhere, mark: chatMark,
@@ -686,7 +697,7 @@ markPages();
 
 /** Start building an app, or changing the app with this id. Returns at once. */
 const CANNOT_START = 'The new version had a mistake in its code and could not start. Ask again, or ask for something smaller.';
-function startBuild(request, id = '', { stays = false, then = cfg.builder } = {}) {
+function startBuild(request, id = '', { stays = false, tapped = false, then = cfg.builder } = {}) {
   const want = String(request ?? '').replace(/\s+/g, ' ').trim();
   if (!want) throw Object.assign(new Error('Describe what to build first.'), { status: 400 });
   if (want.length > MAX_REQUEST) throw Object.assign(new Error(`Keep the description under ${MAX_REQUEST} characters.`), { status: 400 });
@@ -700,7 +711,7 @@ function startBuild(request, id = '', { stays = false, then = cfg.builder } = {}
   if ([...jobs.values()].filter((j) => j.state === 'building').length >= 3) {
     throw Object.assign(new Error('Three apps are being built already. Wait for one to finish.'), { status: 429 });
   }
-  const job = { id: id || newAppId(), request: want, state: 'building', error: '', written: 0, thinking: 0, waiting: true, startedAt: Date.now(), change: Boolean(id), here: null, stays: stays === true || Boolean(before && pageStays(before)) };
+  const job = { id: id || newAppId(), request: want, state: 'building', error: '', written: 0, thinking: 0, waiting: true, startedAt: Date.now(), change: Boolean(id), here: null, tapped, stays: stays === true || stayed.has(mark(want)) || Boolean(before && pageStays(before)) };
   whoBuilds(job, cfg.builder);                                            // refuses when it has to stay here and there is no model here
   jobs.set(job.id, job);
   buildInTurn(async () => {
@@ -711,7 +722,7 @@ function startBuild(request, id = '', { stays = false, then = cfg.builder } = {}
       await roomForBuilding(provider);
       const current = before ? appStore.html(job.id) : '';
       // asked again each time: with Work IQ switched on meanwhile, nothing more goes to a cloud service
-      const write = async (messages) => (provider = sameBuilder(then, whoBuilds(job, cfg.builder)).provider).ask({
+      const write = async (messages) => sendToBuild(provider = sameBuilder(then, whoBuilds(job, cfg.builder)).provider, job, {
         system: BUILDER, history: messages,
         // streamed, so a long build doesn't look stuck; a model that thinks first writes no code for a while
         onProgress: ({ thinking, answer }) => { job.thinking = thinking?.length || 0; job.written = answer?.length || 0; },
@@ -753,6 +764,7 @@ function startBuild(request, id = '', { stays = false, then = cfg.builder } = {}
       log(`app ${before ? 'changed' : 'built'} by ${model}: ${html.length} chars, ${Date.now() - t0} ms`, job.stays ? '' : `| "${want}"`);
     } catch (e) {
       job.state = 'failed';
+      if (job.stays) stayed.add(mark(want));
       job.error = SAVE_FAILED.has(e.code) ? plainSaveError(e, paths.apps)               // the app could not be saved
         : /context|token/i.test(e.message) && !provider.cloud
           ? `${e.message} Giving the model a longer context length in LM Studio may help.` : e.message;
@@ -1213,7 +1225,7 @@ async function languageGuess({ tf, asr }, sound, allowed) {
 let scripts = null;
 // Where the converter writes a wrong or unusual character. Answers and a person's own notes pass through here: only what
 // cannot change what a sentence means belongs in this list, never one word for another (the screens have their own list).
-const CHARACTERS = [[/臺/g, '台'], [/賬/g, '帳'], [/版本里(?!程)/g, '版本裡'], [/加里面(?!包)/g, '加裡面']];
+const CHARACTERS = [[/臺/g, '台'], [/賬/g, '帳'], [/版本里(?!程)/g, '版本裡'], [/加里面(?!包)/g, '加裡面'], [/“/g, '「'], [/”/g, '」']];
 async function loadScripts() {
   try {
     scripts ??= await import('opencc-js').then((o) => ({
@@ -1851,13 +1863,19 @@ async function pcOnly(req, res, route, query, version) {
   if (!fromOwnScreen(req)) return send(res, 403, 'text/plain', 'not from this app');
   if (app) {
     const [, id, what] = app;
-    if (!id) { const asked = await readJson(req); return json(res, 200, { ok: true, id: startBuild(asked.request, '', { stays: asked.stays === true }).id }); }
-    if (what === 'change') return json(res, 200, { ok: true, id: startBuild((await readJson(req)).request, id).id });
+    if (!id) { const asked = await readJson(req); newWindow(asked); return json(res, 200, { ok: true, id: startBuild(asked.request, '', { stays: asked.stays === true || stays(asked), tapped: true }).id }); }
+    let asked;
+    if (what === 'change') return newWindow(asked = await readJson(req)), json(res, 200, { ok: true, id: startBuild(asked.request, id, { stays: asked.stays === true || stays(asked), tapped: true }).id });
     if (what === 'open') {
       if (jobs.get(id)?.state === 'failed') jobs.delete(id);              // a change that failed has been seen
       return json(res, 200, { ok: true, url: `/t/${ticketFor(id)}/` });
     }
-    if (what === 'undo') { undoPage(id); return json(res, 200, { ok: true }); }
+    if (what === 'undo') {
+      // seen: when the app that the window shows was last changed. An old window takes nothing back that it has not shown
+      const { seen } = await readJson(req).catch(() => ({})), now = appStore.list().find((a) => a.id === id)?.updated;
+      if (seen !== undefined && now && seen !== now) throw Object.assign(new Error('This app was changed somewhere else since you opened it. Open it again, look, and undo then if you still want to.'), { status: 409 });
+      undoPage(id); return json(res, 200, { ok: true });
+    }
     if (jobs.get(id)?.state === 'building') throw Object.assign(new Error('It is still being built. Delete it when that is done.'), { status: 409 });
     jobs.delete(id);
     appStore.remove(id);
@@ -1971,6 +1989,7 @@ async function api(req, res, route, query) {
     let again = '', turn = newTurn();
     const misheard = (query.get('instead') || '').slice(0, 40);           // the misheard question this one takes the place of
     let instead = null;                                                   // ... and the timers that one has started
+    let corrected = false;                                                // they are put right, not misheard: "undo" brings them back
     if (route === 'ask-text') {
       try { text = String(JSON.parse(body.toString() || '{}').text ?? '').trim().slice(0, 4000); } catch { /* bad JSON */ }
       if (!text) return json(res, 400, { error: 'Type a question first.' });
@@ -2049,7 +2068,7 @@ async function api(req, res, route, query) {
         // "no, make it oat milk" after a note or a change to the list is for that note or list, not the sentence before it said again
         const theirs = fixesNote(text) || (!cameBefore?.answered && tools.about?.last?.kind === 'list');
         const meant = !theirs && !onDraft(tools.about) && (correction(text, last?.text) || putRightIn(text, cameBefore?.answered ? last.text : ''));          // only a question, never an order: "No, I said Australia"
-        if (meant) { instead = last.timers; await dropTurn(last.turn); text = await inChosenScript(meant, cfg.chinese); }
+        if (meant) { corrected = true; instead = last.timers; await dropTurn(last.turn); text = await inChosenScript(meant, cfg.chinese); }
         if (misheard) { if (lastAsked?.turn === misheard) instead = lastAsked.timers; await dropTurn(misheard); }
         lastAsked = { turn, text };
       }
@@ -2071,10 +2090,17 @@ async function api(req, res, route, query) {
       let reply;
       aside = true;
       try {
-        startBuild(want, '', { then: cameWith.builder });
-        reply = isChinese(text)
-          ? await inChosenScript('好的，正在制作。几分钟后，在电脑上的 CanUEven 里打开“应用”就能用。', cfg.chinese)
-          : `Building it now. In a few minutes it will be under Apps in CanUEven on the computer.`;
+        // a sentence alone starts no build at a cloud service: that takes a press where its name and the words stand
+        const company = cameWith.builder?.provider.cloud && !cfg.builder.workIq ? SERVICES[cameWith.builder.service]?.company ?? 'a cloud service' : '';
+        if (company) reply = isChinese(text)
+          ? await inChosenScript(`还没有制作。请在电脑上打开“应用”，按“制作”。到那时这些话才会发给 ${company}。`, cfg.chinese)
+          : `Nothing is built yet. On the computer, open Apps and press Build: only then are your words sent to ${company}.`;
+        else {
+          startBuild(want, '', { then: cameWith.builder });
+          reply = isChinese(text)
+            ? await inChosenScript('好的，正在制作。几分钟后，在电脑上的 CanUEven 里打开“应用”就能用。', cfg.chinese)
+            : `Building it now. In a few minutes it will be under Apps in CanUEven on the computer.`;
+        }
       } catch (e) { reply = e.message; }
       idleFromNow();
       log(`${route === 'ask-text' ? 'typed' : how} -> asked for an app`, `| "${text}"`, cameWith);
@@ -2095,10 +2121,10 @@ async function api(req, res, route, query) {
       // "no, make that twelve" (talk/redo.mjs): the reminder said again takes the old one's place, and can be corrected in turn
       if (wanted.asked.redo && lastAsked?.turn === turn) {
         Object.assign(lastAsked, { text: started.length ? wanted.asked.redo : ctx.last.text, timers: ctx.last.timers });
-        if (started.length) instead = ctx.last.timers;
+        if (started.length) { instead = ctx.last.timers; corrected = true; }
       }
       if (started.length) {
-        if (instead) started[0].instead = instead;                        // the page takes those away (glasses/timer.js)
+        if (instead) Object.assign(started[0], { instead, ...(corrected ? { corrected } : {}) });   // the page takes those away (glasses/timer.js)
         if (lastAsked?.turn === turn) lastAsked.timers = started.flatMap((t) => t.timers ?? [t]).map(({ seconds, label }) => ({ seconds, label }));
       }
       // an order and a question in one sentence (features/talk.mjs): the order is done, now the question
@@ -2124,7 +2150,7 @@ async function api(req, res, route, query) {
       return finish({ heard: text, reply, ...(page ? { forget: true, lang: about(text).lang } : {}) });
     }
     aside = true;                                                         // until its answer is in the conversation (answer)
-    noteOrder(null);
+    noteOrder(null, ctx);
     const { reply, model, usedWorkIq, refused: refusedLater } = await chat(text, { onProgress: progress, cancel: gone.signal, encrypted, cameIn, zone: ctx.zone, turn, cameWith }).catch((e) => {
       // asked while CanUEven is still starting LM Studio's server: say so, as the health answer
       // does, rather than ask for a button the computer's screen says not to press (a new error:
@@ -2138,8 +2164,8 @@ async function api(req, res, route, query) {
       return finish({ heard: text, reply: NEEDS_ENCRYPTION, refused: true });
     }
     log(`${route === 'ask-text' ? `typed ${text.length} chars` : `${how} -> ${text.length} chars`} -> ${model}${usedWorkIq ? ' with Work IQ' : ''} -> ${reply.length} chars, ${Date.now() - t0} ms`, `| "${text}" -> "${reply}"`, cameWith);
-    const note = nothingDone(text);                                        // an order nobody took: the model only answered
-    return finish({ heard: text, reply: note ? `${await ctx.script(note)}\n\n${reply}` : reply, ...(usedWorkIq ? { workIq: true } : {}), ...(answerOf(turn) ? about(text) : {}) });
+    const { note, reply: said } = honest(text, reply);                     // an order nobody took: the model only answered
+    return finish({ heard: text, reply: note ? [await ctx.script(note), said].filter(Boolean).join('\n\n') : said, ...(usedWorkIq ? { workIq: true } : {}), ...(answerOf(turn) ? about(text) : {}) });
   }
   notFound(res);
 }

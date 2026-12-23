@@ -440,6 +440,18 @@ test(canRunMac
   }
 });
 
+// Imports are resolved before the first line runs: one that an old Node.js does not have ends the
+// start with a code error, and the sentence that says to update is never reached.
+test('an old Node.js reaches the sentence that says to update', () => {
+  const source = fs.readFileSync(new URL('../app/launch.mjs', import.meta.url), 'utf8');
+  const OLD = { 'node:child_process': ['spawn', 'spawnSync'], 'node:url': ['fileURLToPath'] };   // names that were always there
+  for (const [line, names, from] of source.matchAll(/^import\s+(.*?)\s*from\s*'([^']+)';|^import\s+'[^']+';/gm)) {
+    assert.ok(from?.startsWith('node:'), `a file of its own would bring imports with it: ${line}`);
+    for (const name of names.match(/\{(.*)\}/)?.[1].split(',').map((n) => n.trim().split(/\s/)[0]).filter(Boolean) ?? [])
+      assert.ok(OLD[from]?.includes(name), `${name} from ${from} may be missing: import the module whole`);
+  }
+});
+
 // The screen words that the guide and the front pages quote on the way to the first question are the app's own.
 test('What Home and the glasses are quoted as saying in README and the guide is what the app says', () => {
   const home = read('bridge/panel/setup.js'), glasses = read('bridge/glasses/voice.js');

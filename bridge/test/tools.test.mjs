@@ -125,10 +125,10 @@ test('timer: it runs on behind other screens, waits for the microphone, and give
   assert.match(g.tools.note, /^Pasta: up at \d/);
   g.pass(400); assert.equal(g.drawn.length, 1, 'nothing is drawn over the microphone');
   free = true; g.pass(1); assert.match(g.screen, /Time's up/);
-  g.tools.tap(); assert.equal(g.home.at(-1), 'Q: why\n\nBecause.');
+  g.pass(1); g.tools.tap(); assert.equal(g.home.at(-1), 'Q: why\n\nBecause.');
   // the same over an open list: the list comes back
   g.tools.take(five); g.tools.take({ kind: 'list', do: 'start', title: 'List', items: ['a'], lang: 'en' });
-  g.pass(301); assert.match(g.screen, /Time's up/); g.tools.tap(); assert.match(g.screen, /^List/);
+  g.pass(301); assert.match(g.screen, /Time's up/); g.pass(1); g.tools.tap(); assert.match(g.screen, /^List/);
 });
 
 test('timer: stop and show say so when there is none', () => {
@@ -217,7 +217,7 @@ test('a quiz or a practice talk from before the settings changed, refused while 
     go(t); assert.ok(answer, `${kind} waits for the computer`);
     at += 61000; t.tick(); assert.ok(t.rings, 'the timer covers it');
     answer({ over: OLD }); await soon(); assert.ok(t.rings, 'and goes on ringing');
-    t.tap(); assert.equal(t.open, kind); assert.match(on.replace(/\s+/g, ' '), /settings were changed/, kind);
+    at += 700; t.tap(); assert.equal(t.open, kind); assert.match(on.replace(/\s+/g, ' '), /settings were changed/, kind);
   }
 });
 

@@ -9,9 +9,10 @@ import { FEATURES, featureFor } from '../features/index.mjs';
 import { glassApps } from '../features/glassapps.mjs';
 
 const at = new Date(2026, 11, 23, 9, 0);
+const a = open('home-by', { at, inside: ['takeApart'] });
+await a.start();                                                              // the app reads its clock
 /** "Budget 45, Email 20?, leave 18:00": ? is a guessed length. */
 function read(said) {
-  const a = open('home-by', { at, inside: ['takeApart'] });
   const g = { parts: (s) => partsAt(s) };
   return a.inside.takeApart(g, said).map((x) => (x.leave !== undefined ? `leave ${Math.floor(x.leave / 60)}:${String(x.leave % 60).padStart(2, '0')}` : `${x.came ? 'came' : x.name} ${x.min}${x.guess ? '?' : ''}`)).join(', ');
 }
@@ -46,7 +47,7 @@ test('closed: what is said is kept, and the answer says where to look, never whe
   assert.match(a.text, /Tap to see your home time/); assert.doesNotMatch(a.text, /\d/);
   assert.equal(await a.said('I need 45 minutes for the budget', { ask: false, number: 45, text: 'the budget' }), 'Added: Budget, 45 min');
   assert.equal(await a.said('something came up for 30 minutes', { ask: false, number: 30 }), 'Added: Came up, 30 min');
-  assert.equal(await a.said('I leave at half past five today', { ask: false, text: 'half past five' }), 'You leave at 17:30');
+  assert.equal(await a.said('I leave at half past five today', { ask: false, text: 'half past five' }), 'You leave at 5:30 PM');
 });
 
 const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'home-by-said-'));
@@ -67,5 +68,19 @@ test('"open Home By" opens it; "when can I go home" is its question and opens no
   for (const said of ['when can I go home', 'When can I go home?']) {
     const got = await featureFor(said, ctxFor(said), FEATURES);
     assert.equal(got?.feature.name, 'hears', said); assert.deepEqual(got.asked.waits.map((w) => w.app), ['home-by'], said);
+  }
+});
+
+test('open: every way of taking back takes what was just added, and none of them becomes a task', async () => {
+  for (const back of ['take it back', 'take back that', 'undo please', 'scrap that', '撤回', '撤消', '撤销刚才的', '撤回刚才的']) {
+    const a = open('home-by', { at });
+    const names = () => (a.kept.day?.own ?? []).map((o) => o.name);
+    const toTalk = async () => { for (let i = 0; i < 8 && !/Tap: (talk|say)/.test(a.text); i++) { await a.down(); await a.wait(0.05); } };
+    await a.start(); await a.tap(); await a.wait(1); await a.say('budget 45 minutes, email 20'); await a.wait(0.05); await toTalk();
+    assert.deepEqual(names(), ['Budget', 'Email'], back);
+    await a.say(back); await a.wait(0.05);
+    assert.deepEqual(names(), [], back);
+    await toTalk(); await a.say(back); await a.wait(0.05);                   // nothing is left to take back
+    assert.deepEqual(names(), [], `${back}, said again`);
   }
 });

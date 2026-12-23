@@ -536,7 +536,7 @@ test('a change that failed while its app was not open: the ways out lead to that
   // no model answered: "Try again" asks for the change to that app, not to none
   own.show(''); pc.jobs = [{ ...failed[0], kind: 'noModel' }]; await own.refresh();
   const again = act('app-now', 'again').onclick; pc.jobs = []; again(); await settle();
-  assert.deepEqual(pc.bodies.at(-1), { id: 'push', request: 'bigger' });
+  assert.deepEqual(pc.bodies.at(-1), { id: 'push', request: 'bigger', stays: false });
 }));
 
 test('before the computer has answered, the screen Apps shows no empty button and no line that waits for its words', () => {
@@ -734,6 +734,11 @@ test('nothing in the frame jumps or is squeezed: room is kept while things load,
   assert.match(narrow, /summary \{ grid-template-columns: fit-content\(60%\) minmax\(0, 1fr\)/);
   assert.match(panel, /#home-wait \{[^}]*flex-wrap: nowrap/);
   assert.match(panel, /\.menu \.news \{[^}]*display: inline-block/, 'read out as two words, not "Try itnew"');
+});
+
+test('a phone-sized window with very large text: the four touches share the width, and do not push the page sideways (everybody 6)', () => {
+  const from = panel.indexOf('@media (max-width: 800px)'), narrow = panel.slice(from, panel.indexOf('@media (prefers-reduced-motion', from));
+  assert.match(narrow, /\.touches \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \} \.touches \.btn \{ white-space: normal; \}/);
 });
 
 test('Settings does not move when the saved settings arrive: the line under "Send by itself" has its room, as most will see it', () => {

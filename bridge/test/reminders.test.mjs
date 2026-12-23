@@ -73,12 +73,21 @@ async function start() {
 /** The page, as it is when CanUEven is opened on the phone, with the real tools. */
 function page() {
   const got = { screen: '', home: 0 };
+  // what the glasses have asked the computer and not had back: the check waits for that, never for a time
+  const under = new Set();
+  const asked = (work) => { const p = work(); under.add(p); p.catch(() => {}).then(() => under.delete(p)); return p; };
   got.tools = makeTools({
     draw: (s) => { got.screen = s; }, home: () => { got.screen = ''; got.home++; }, now: () => time,
-    get: async (name) => { const r = await request('GET', `do/${name}?zone=UTC`); assert.equal(r.status, 200); return r.json; },
-    post: async (name, body) => (await request('POST', `do/${name}`, body)).json,
+    get: (name) => {
+      const work = async () => { const r = await request('GET', `do/${name}?zone=UTC`); assert.equal(r.status, 200); return r.json; };
+      return name.startsWith('stage-wait') ? work() : asked(work);      // that one the computer holds until there is news
+    },
+    post: (name, body) => asked(async () => (await request('POST', `do/${name}`, body)).json),
   });
-  got.wait = () => new Promise((r) => setTimeout(r, 150));
+  got.wait = async () => {
+    // a turn of the loop lets the tools start asking, and afterwards take the answer
+    do { await new Promise((r) => setImmediate(r)); await Promise.allSettled([...under]); await new Promise((r) => setImmediate(r)); } while (under.size);
+  };
   got.tick = async () => { got.tools.tick(); await got.wait(); got.tools.tick(); await got.wait(); };
   got.tap = async () => { time += 1000; setClock(time); got.tools.tap(); await got.wait(); };
   got.fits = () => { const lines = got.screen.split('\n'); assert.ok(lines.length <= LINES, got.screen); for (const l of lines) assert.ok(widthOf(l) <= LINE_WIDTH + 4, l); };
@@ -187,4 +196,56 @@ test('"no, make that ten" after a reminder for another day is about that reminde
   await only('cancel that', /./);
   assert.equal(items().length, 2, 'nothing without a tap');
   fs.rmSync(file, { force: true });
+});
+
+test('a time that is called off sets nothing of its own', async () => {
+  for (const said of ["remind me at half three... no that's gone, at half four to ring Sam", "remind me at half three no that's gone at half four to ring Sam", 'remind me at half three, scrap that, at half four to ring Sam']) {
+    const r = await say(said);
+    assert.deepEqual([r.tool?.label, r.tool?.clock, r.tool?.timers], ['ring Sam', 16 * 60 + 30, undefined], `${said}: ${r.reply}`);
+  }
+  for (const said of ["remind me at half three... no that's gone", "remind me at half three to ring Sam, no that's gone, remind me at half four to lock up", "set a reminder for half three... no that's gone, half four to ring Sam"]) {
+    const r = await say(said);
+    assert.equal(r.tool, undefined, `${said}: ${r.reply}`); assert.match(r.reply, /^Nothing set\./, said);
+  }
+});
+
+test('a day after "about" is part of the words', async () => {
+  assert.equal((await request('POST', 'pc/kept-switch', { on: true }, false)).status, 200);
+  for (const said of ['Tomorrow remind me at eight to ring Devlin about Monday', 'remind me at eight tomorrow to ring Devlin about Monday']) {
+    const r = await say(said);
+    assert.match(r.tool?.text ?? r.reply, /23 December, 8:00\nRing Devlin about Monday$/, said);
+  }
+  const today = await say('remind me at eight to ring Devlin about Monday');
+  assert.deepEqual([today.tool?.label, today.tool?.clock], ['ring Devlin about Monday', 20 * 60], today.reply);
+  assert.deepEqual(when('remind me about Monday at nine'), ['2026-12-28T09:00', '']);
+});
+
+// Last: it spoils the file of what is kept and puts it back.
+test('a damaged file of what is kept does not switch reminders off', async () => {
+  const notes = path.join(dataDir, 'kept', 'remembered.json'), good = fs.readFileSync(notes, 'utf8'), bad = good.slice(0, good.lastIndexOf('}'));
+  const p = page();
+  await set(p, 'remind me on Friday at nine to call Zebedee');
+  fs.writeFileSync(notes, bad);
+  const ask = async (text, phone) => (await request('POST', 'ask-text?zone=UTC', { text }, phone)).json;
+  try {
+    const list = (await ask('show my reminders', false)).reply;
+    assert.match(list, /is damaged: .*remembered\.json.*still ring.*move that file.*switch notes on again/s);
+    assert.match(list, /Your reminders:\nFriday 25 December, 9:00\nCall Zebedee/);
+    const plainWifi = (await ask('show my reminders', true)).reply;
+    assert.match(plainWifi, /is damaged[\s\S]*only over an encrypted connection/);
+    assert.doesNotMatch(plainWifi, /Zebedee/);
+    assert.match((await ask('我有什么提醒', false)).reply, /损坏.*remembered\.json[\s\S]*移到别处[\s\S]*Zebedee/);
+    const not = await ask('remind me on Friday at ten to call Sam', false);
+    assert.equal(not.tool, undefined); assert.match(not.reply, /is damaged/); assert.doesNotMatch(not.reply, /switched off/);
+
+    setClock(Date.parse('2026-12-25T09:00:05Z'));
+    const due = async (phone) => (await request('GET', 'do/reminders-due?zone=UTC', undefined, phone)).json.due;
+    assert.deepEqual((await due(true)).map((d) => [d.label, d.hidden]), [['', true]], 'it rings, without its words over plain Wi-Fi');
+    assert.deepEqual((await due(false)).map((d) => [d.label, d.hidden]), [['Call Zebedee', false]]);
+    const q = page(); await q.tick(); assert.match(q.screen, /^Reminder\n[\s\S]*From anywhere/);
+    assert.equal(fs.readFileSync(notes, 'utf8'), bad, 'neither written over nor removed');
+    await q.tap(); assert.equal(fs.existsSync(file), true, 'shown without its words, so it waits to be read');
+    assert.match((await ask('show my reminders', false)).reply, /is damaged/, 'also with no reminder left');
+    assert.equal(fs.readFileSync(notes, 'utf8'), bad);
+  } finally { fs.writeFileSync(notes, good); setClock(NOW); }
 });

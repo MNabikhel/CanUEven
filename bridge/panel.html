@@ -284,7 +284,7 @@
     .cards .title { display: block; } .cards .title small { display: block; } .cards p { display: none; }
     summary { grid-template-columns: fit-content(60%) minmax(0, 1fr); min-height: 3.25rem; } details > .in { margin-left: 0; }
     summary > span:last-child { justify-content: flex-end; text-align: right; }
-    .touches { grid-template-columns: 1fr 1fr; }
+    .touches { grid-template-columns: repeat(2, minmax(0, 1fr)); } .touches .btn { white-space: normal; }
     #things-send textarea { font-size: 1rem; }
     #things summary { grid-template-columns: minmax(0, 1fr) auto; } #things summary > .title { grid-column: 1; } #things summary .about { display: none; }
     .mine > li { grid-template-columns: minmax(0, 1fr) auto; } .mine .about { grid-column: 1 / -1; grid-row: 2; } .mine .under { grid-column: 1 / -1; }
@@ -580,8 +580,6 @@
         </div>
       </div>
     </div>
-    <!-- asked once, when something can answer: panel/memory-ask.js -->
-    <div class="gap" id="memory-ask" style="max-width:34em" hidden></div>
   </section>
 
   <!-- ================= Try it: without the glasses; the sentences come from glasses/sayings.js (panel/look.js) ================= -->
@@ -622,8 +620,9 @@
         <div class="ends"><h2 id="player-name"></h2><button type="button" class="btn" id="player-close">Close</button></div>
         <div id="frame-holder"></div>
         <p class="small soft">Click inside the app to use the keyboard. Press Esc to leave the app. It has no internet and can't see your files.</p>
+        <p class="small soft">Type nothing secret into apps for the computer.</p>
         <p class="note" id="player-note" hidden></p>
-        <p id="player-fix-row" hidden><button type="button" class="btn" id="player-fix">Ask the AI to fix it</button></p>
+        <p id="player-fix-row" hidden><button type="button" class="btn" id="player-fix">Ask the AI to fix it</button><span class="small soft" id="player-fix-to"></span></p>
         <label class="above" for="app-change" style="margin-top:16px">Change something</label>
         <div class="field"><input type="text" id="app-change" maxlength="600" placeholder="Make the ball faster" autocomplete="off"><button type="button" class="btn" id="app-change-go">Change it</button></div>
         <p id="player-undo-row" style="margin-top:12px" hidden><button type="button" class="text" id="player-undo">Undo the last change</button></p>
@@ -882,7 +881,7 @@ npx -y @microsoft/workiq ask -q "When is my next meeting?"</pre>
       <div class="save arrive" id="save-bar">
         <span id="unsaved"></span><span id="saved" role="status" hidden></span>
         <button class="btn" type="button" id="undo">Undo</button>
-        <button class="btn next" type="submit" id="save">Save</button>
+        <button class="btn next" type="submit" id="save" aria-describedby="unsaved">Save</button>
       </div>
     </form>
   </section>

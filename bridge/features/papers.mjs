@@ -175,7 +175,7 @@ export function papersRequest(text, papers = []) {
 }
 
 /** The papers whose name holds all these words ("rental agreement"), or null. */
-function named(words, papers) {
+export function named(words, papers) {
   const want = wordsOf(words.replace(/\b(?:the|my|our|paper|document|file|pdf|word|new|old)\b/gi, ' '));
   if (!want.length || want.join('').length < 3) return null;
   // one word of a longer name is enough only when it is a kind of paper: "my contract", not "my job"
@@ -474,7 +474,8 @@ export default {
     'POST papers-paste': Object.assign(async (ctx, { body }) => keep(ctx, body?.name, await readApart('', String(body?.text ?? ''), { pasted: true })), { most: 8 * 1024 * 1024 }),
     'POST papers-rename': (ctx, { body }) => rename(ctx, body?.id, body?.name),
     'POST papers-delete': (ctx, { body }) => { remove(ctx, body?.id); return {}; },
-    'POST papers-clear': (ctx) => { for (const p of listPapers(ctx)) remove(ctx, p.id); sweep(ctx, 0); return {}; },
+    /** ids: what the screen showed when the yes was given. A paper added since then stays; left: how many that is. */
+    'POST papers-clear': (ctx, { body } = {}) => { const seen = Array.isArray(body?.ids) ? new Set(body.ids) : null; for (const p of listPapers(ctx)) if (!seen || seen.has(p.id)) remove(ctx, p.id); sweep(ctx, 0); return seen ? { left: listPapers(ctx).length } : {}; },
     'POST papers-ask': async (ctx, { body }) => {
       const question = String(body?.question ?? '').trim().slice(0, 600);
       if (!question) throw Object.assign(new Error('Type a question first.'), { status: 400 });
