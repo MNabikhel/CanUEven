@@ -403,7 +403,7 @@ let aside = false;
 
 // ---- features: what CanUEven does besides answering ("set a timer for five minutes") -------
 /** What a feature gets to work with: see features/index.mjs. */
-function featureContext({ text = '', typed = true, tools = false, about = null, has = [], last = null, hour12, encrypted = false, here = false, zone = '', cancel = null, progress = null, turn = '', cameIn = forgotten, cameWith = cfg } = {}) {
+function featureContext({ text = '', typed = true, tools = false, about = null, has = [], last = null, hour12, encrypted = false, here = false, chat = false, zone = '', cancel = null, progress = null, turn = '', cameIn = forgotten, cameWith = cfg } = {}) {
   let kept = false;                                                        // did the feature make its answer part of the conversation
   const now = cfg, zh = isChinese(text), chinese = now.chinese;            // the settings as they are when the question starts
   return {
@@ -432,7 +432,7 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
       return (a2) => { answered.content = a2; };                            // the rest of an answer that is still being written
     },
     stay(atLeast = 0) { lastUsed = Date.now(); heldUntil = Math.max(heldUntil, Date.now() + atLeast); idleFrom(now.forgetAfterMs); },
-    folder: paths.kept, appsFolder: paths.apps,
+    folder: paths.kept, appsFolder: paths.apps, chat,           // chat: typed into the computer's own chat
     shows: (words) => progress?.({ thinking: '', answer: scriptNow(words, chinese) }),   // connect-more: a line while a service is slow
     hear: (pcm, languages) => hearIn(pcm, languages, cancel),
     later: (more = {}) => featureContext({ text, typed, encrypted, here, hour12, ...more }),       // the same, with the settings as they are then, and not over when this request is
@@ -546,7 +546,7 @@ async function chatFeature(method, name, body) {
 }
 /** The glasses' own rules for a typed sentence: they only match here, and the chat decides whether to run. */
 async function chatRules(text, at = {}) {
-  const ctx = featureContext({ text, typed: true, tools: true, here: true, encrypted: true, cancel: at.signal ?? null, zone: at.zone ?? '', turn: newTurn() });
+  const ctx = featureContext({ text, typed: true, tools: true, here: true, chat: true, encrypted: true, cancel: at.signal ?? null, zone: at.zone ?? '', turn: newTurn() });
   const wanted = await featureFor(text, ctx).catch(fromQuestion);
   if (!wanted) return null;
   return {

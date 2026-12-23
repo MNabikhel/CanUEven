@@ -16,6 +16,7 @@ import { carryOut, within, LOOK_MS } from './run.mjs';
 import { words } from './say.mjs';
 import { glassApps } from '../features/glassapps.mjs';
 import { tried } from '../features/kept.mjs';
+import { changeFor } from '../builder/wish.mjs';
 import { fillForm, checkForm, worthAsking, onlyLooks } from './form.mjs';
 
 const UNDO_MS = 10 * 60000, AGAIN_MS = 2 * 60000;
@@ -165,7 +166,10 @@ export async function planLate(text, ctx) {
 /** A plan from the model's form; null: an ordinary question; undefined: no form, or it is about an app: the menu below. */
 async function understood(text, ctx, may, named) {
   // the form is for what a wearer says: the computer's own chat keeps what is typed there for its own answers
-  if (ctx.here || !await worthAsking(text) || await claimedLater(text, ctx)) return undefined;
+  if (ctx.chat || !await worthAsking(text) || await claimedLater(text, ctx)) return undefined;
+  // a change to an app is the builder's, and may have to stay on this computer: it goes to no model from here
+  const maker = ctx.maker, app = maker?.current?.();
+  if (maker && changeFor(text, { names: maker.names(), current: app?.id, open: app?.open })) return undefined;
   // meetings with no calendar connected: nothing here could do it, and Work IQ or the model answers as before
   if (MEETINGS.test(text) && !serviceDeeds(ctx, may).length) return undefined;
   ctx.asks?.();
