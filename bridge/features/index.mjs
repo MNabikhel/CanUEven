@@ -105,6 +105,7 @@ import sure from './sure.mjs';
 import interpreter from './interpreter.mjs';
 import connect, { connectedTodos, waitingQuestion } from './connect.mjs';
 import kept, { keptWords } from './kept.mjs';
+import older from './older.mjs';
 import hears from './hears.mjs';
 import reminders, { calledByName } from './reminders.mjs';
 import { lostReminder } from './timers.mjs';
@@ -125,6 +126,7 @@ import thread from './thread.mjs';
 import { stopwatch, counter } from './counting.mjs';
 
 export const FEATURES = [
+  older,                                   // timers and a list kept from before: only their number is known here
   sameBreath,                              // "三点提醒我开会，算了": first of all, before what would set it
   wholly,                                  // a sentence with several orders and a take-back in it: before anything sees a half of it
   takeback,                                // "never mind" right after an order: that order, and no older one
@@ -193,7 +195,7 @@ export async function featureFor(text, ctx, features = FEATURES) {
   // Chinese: a question changes nothing, and a length of time only told about starts no timer (chinese-question.mjs)
   const question = !ctx.maker?.answering?.() && await asks(text), remark = await remarked(text), order = question && await orderFirst(text);
   const earlier = await toldOfEarlier(text);
-  const may = (got) => got.feature === keptWords || !(earlier && !onlyReads(got)) && !(question && !onlyReads(got) && !(order && (got.asked.two || got.feature.talks))) && !(remark && timesSomething(got));
+  const may = (got) => got.feature === keptWords || got.feature === older || !(earlier && !onlyReads(got)) && !(question && !onlyReads(got) && !(order && (got.asked.two || got.feature.talks))) && !(remark && timesSomething(got));
   // the one cleaning step, for every way in: from here on every rule sees the bare order
   const bare = cleaned(text);
   if (bare !== text) { text = bare; ctx.text = bare; }
