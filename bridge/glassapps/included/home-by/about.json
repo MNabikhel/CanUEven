@@ -12,7 +12,7 @@
   ],
   "hears": {
     "en": [
-      { "say": "when can I go home", "ask": true },
+      { "say": "(when can I go home|when am I done|am I done today)", "ask": true },
       "I need {number} minutes for {text}",
       "I leave at {text} today",
       "something came up for {number} minutes",
