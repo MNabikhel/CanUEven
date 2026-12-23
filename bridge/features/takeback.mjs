@@ -7,6 +7,7 @@
 // After a sentence an app was given without being opened (hears.mjs), the clear words (and "scrap that") do what
 // "Up: undo" does, and the others drop only what still waits for its tap. After only a question nothing is removed.
 import { phonePage } from '../lib.mjs';
+import { glassApps } from './glassapps.mjs';
 import kept, { noteKept, withdrawNote } from './kept.mjs';
 import { reminderDone, withdrawReminder } from './reminders.mjs';
 import { pictureHeld } from './photo.mjs';
@@ -72,7 +73,7 @@ const SAY = {
   set: ['That reminder is already set. To remove it, say "cancel the reminder" and what it is about.', '这个提醒已经设好了。要取消，请说“取消提醒”和提醒的内容。'],
   removed: ['That reminder is removed. To have it again, say the whole reminder.', '这个提醒已经取消了。要恢复，请把提醒再完整说一遍。'],
   cannot: ['That cannot be taken back.', '这个没法撤销。'], ok: ['OK.', '好的。'],
-  unchanged: ['Nothing was changed.', '什么都没有改。'], notBack: ['Not taken back. Open the app to see.', '没有撤回。请打开应用看看。'], none: ['There is nothing to take back.', '没有可以撤销的。'], justNow: ['Nothing was changed just now.', '刚才什么都没有改。'], timer: ['Nothing was changed. To stop the timer, say: stop the timer.', '什么都没有改。要停止计时器，请说“停止计时器”。'],
+  unchanged: ['Nothing was changed.', '什么都没有改。'], notBack: ['Not taken back. Open the app to see.', '没有撤回。请打开应用看看。'], tap: ['A tap in an app cannot be taken back by voice.', '在应用里轻点做的事，不能用语音撤销。'], step: ['To go back a step, swipe up.', '要回到上一步，请向上滑动。'], none: ['There is nothing to take back.', '没有可以撤销的。'], justNow: ['Nothing was changed just now.', '刚才什么都没有改。'], timer: ['Nothing was changed. To stop the timer, say: stop the timer.', '什么都没有改。要停止计时器，请说“停止计时器”。'],
 };
 
 /** An order whose own words do it: what is on the display (steps, a focus session, an app) knows what "never mind" is to
@@ -110,6 +111,11 @@ function match(text, ctx) {
   if (!ctx.tools) return null;
   const { just, lastAsked } = mine();
   const said = String(text ?? '').trim(), phrase = said.match(PHRASE)?.[1] ?? (undoWord(said) && /\p{Script=Han}/u.test(said) ? '撤回' : undefined), scrap = BACK.test(said);
+  const wants = (undoWord(said) || asksBack(said) || /^撤/u.test(said)) && !ctx.maker?.answering?.();
+  // the last change of the open app was a tap: nothing older is taken for it, neither a list line nor a change to the app
+  if (wants && ctx.about?.kind === 'app' && glassApps(ctx).runner.tappedAt(ctx.about.id) > (just?.at ?? 0)) return { phrase: said, undo: true, cannot: 'tap' };
+  // a step has its own way back
+  if (wants && ctx.about?.kind === 'steps' && !(just && Date.now() - just.at <= JUST_NOW_MS && just.tools.some((t) => t.kind !== 'steps' && t.kind !== 'kept'))) return { phrase: said, undo: true, cannot: 'step' };
   // something done at a service (a task added, a light switched) is not taken back by words: said, and nothing older is taken for it
   if (just && Date.now() - just.at <= JUST_NOW_MS && just.tools.some((t) => t.kind === 'connect') && asksBack(said) && !ctx.maker?.answering?.()) return { phrase: said, undo: true, cannot: true };
   // a timer was just changed with a list up, or the other way round: that is what comes back, whatever is on the display
@@ -184,7 +190,7 @@ export default {
     }
     const real = asked.nothing ? [] : just.tools.filter((t) => asked.undo || offer(t)).map((tool) => reverse(tool, ctx, just, asked.phrase));
     if (asked.back) return { reply: said(SAY.back), tool: { kind: asked.back, do: 'undo' } };
-    if (asked.cannot) return { reply: said(SAY.cannot) };
+    if (asked.cannot) return { reply: said(SAY[asked.cannot === true ? 'cannot' : asked.cannot]) };
     if (asked.gone) {
       // lines of a list went a little earlier: offered back by a tap, never by itself
       const last = ctx.about?.last;

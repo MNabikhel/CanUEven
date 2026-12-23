@@ -110,6 +110,10 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
   }
   const flush = () => { for (const id of datas.keys()) writeData(id); };
 
+  const tapped = new Map(), madeAt = (app) => { try { return store.get(app).updated; } catch { return null; } };
+  /** When a touch last changed what the app keeps (0: a sentence did, or the app itself was changed since). */
+  const tappedAt = (app) => { const t = tapped.get(app); return t && madeAt(app) === t.of ? t.at : 0; };
+
   // ---- the display --------------------------------------------------------------------------------------
   function compose(s) {
     const w = s.words, name = s.about.name, d = s.dialogs[0];
@@ -454,6 +458,8 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
           // the same app on another page has its own copy, and its next save would undo this one. Only what follows a touch counts: a clock that saves would set two pages against each other
           // one in the middle of something (a question, the microphone, a wait) is behind too: what it was doing is then said to be lost
           if (news && now() - s.touchAt < NEWS_MS) for (const o of sessions.values()) if (o !== s && o.app === s.app) { o.midway ||= Boolean(o.waits.size || o.dialogs.length); o.stale = true; }
+          // the last change of what it keeps was a touch: "undo" must then not reach for something older
+          if (news && now() - s.touchAt < NEWS_MS) tapped.set(s.app, { at: Date.now(), of: madeAt(s.app) });
           d.fresh = true; if (!d.timer) { d.timer = setTimeout(() => writeData(s.app), 1500); d.timer.unref?.(); } }),
         call: mine((c) => call(s, box, c)),
         remind: lasts((r) => inScript(s, r, lasts((x) => { if (!s.stale) remind(s, x); else if (s.midway) elsewhere(s); }))),
@@ -684,6 +690,7 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
   }
 
   return {
+    tappedAt,
     /** A sentence for an app that is not open: null, or what waits for commit() (api.md, "hears"). Nothing lasts before that. */
     async say(app, words, found, { lang = 'en', hour12, ctx, named = false }) {
       let info;
@@ -714,7 +721,7 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
       const commit = async (over = ctx) => {
         if (await hidden(app, over.encrypted) || !sameAs(before.kept)) return { ok: false };
         if (!changes) return { ok: true, view };
-        endOpen(app);
+        endOpen(app); tapped.delete(app);
         if (ctx.cfg?.workIq) store.heardWork(app);
         if (out.saves.size) put({ ...before.data, ...Object.fromEntries([...out.saves].map(([k, v]) => [k, JSON.parse(v)])) });
         for (const [what, x] of out.asked) if (what === 'remind') remind(s, x); else leaveLine(s, x);
