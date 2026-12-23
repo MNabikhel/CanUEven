@@ -2,7 +2,7 @@
 //
 // An app is one HTML file, written by the model and kept in the "apps" folder inside the
 // project. It is only ever shown in a locked frame on this computer's own screen:
-//   - it cannot load or send anything over the network (APP_RULES below, and the script
+//   - it loads and sends nothing over the network (APP_RULES below, which says where that has a gap, and the script
 //     withReporter adds for what those rules do not cover),
 //   - it cannot see the bridge key, the settings or any other page: the frame has no
 //     origin of its own, and its address is a throwaway ticket, not the bridge key,
@@ -16,10 +16,13 @@ import { replaceFile } from './update.mjs';
 import { joined } from './builder/stays.mjs';
 
 /** The rules the browser enforces on a built app: scripts and styles from its own file
- *  only, pictures and fonts only if they are inside the file, and no connections at all. */
+ *  only, pictures and fonts only if they are inside the file, and no connections at all.
+ *  Connection-Allowlist: a policy alone still lets a page greet a name (a link, a move of the page, preconnect), which
+ *  carries whatever is in the name. This header stops that too, in browsers that know it: tried in Chromium 159. */
 export const APP_RULES = {
   'Content-Security-Policy': "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
     + "img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'",
+  'Connection-Allowlist': '()',
 };
 
 const MAX_APP = 400 * 1024;                // bytes; a small game is a few thousand
@@ -110,7 +113,11 @@ export function appRequest(text) {
     if (before.some((word) => NOT_THE_THING.has(word))) return null;
     if (before.some((word, i) => ONLY_MENTIONED.has(word) && (i === before.length - 1 || MENTION.test(before[i + 1])
       || (/ing$/.test(before[i + 1]) && MENTION.test(before[i + 2] ?? ''))))) return null;
+  // "Can you make a living writing an app?" asks about a living: unsure is never a build
+  if (/\b(?:make|earn)\b.{0,40}\b(?:living|career|business|money|income|fortune|(?:a|per) (?:day|week|month|year))\b.{0,20}\b(?:writing|building|making|creating|selling|coding)\b/i.test(String(text))) return null;
     if (/s$/i.test(noun[1]) && !COUNT.test(before[0] ?? '')) return null;
+    // "a living writing apps", "a career making apps": one thing, then many. Nobody asks for "a apps"
+    if (/s$/i.test(noun[1]) && /^an?$/.test(before[0]) && before[1] !== 'few') return null;
     return en[1].replace(/^(an?|the|some)\s+/i, '').trim();
   }
   if (ZH_QUESTION.test(s)) return null;
@@ -178,6 +185,8 @@ export function appProblem(html) {
   return '';
 }
 
+export const NOT_AN_APP = "The model's reply was not an app. Try again, or use a model that is better at writing code.";
+
 /** The HTML file out of the model's reply. Throws a sentence a person can act on.
  *  local: the model runs in LM Studio, whose context length is then worth raising. */
 export function extractHtml(reply, { local = true } = {}) {
@@ -196,7 +205,7 @@ export function extractHtml(reply, { local = true } = {}) {
   if (end !== -1) text = text.slice(0, end + 7);
   text = text.trim();
   if (!/<(?:script|canvas|body|button|svg)\b/i.test(text)) {
-    throw new Error("The model's reply was not an app. Try again, or use a model that is better at writing code.");
+    throw new Error(NOT_AN_APP);
   }
   const opened = (text.match(/<script\b/gi) || []).length, closed = (text.match(/<\/script>/gi) || []).length;
   if (opened !== closed) {
@@ -324,7 +333,7 @@ export function makeStore(dir) {
     const fresh = `${target}.${process.pid}.new`;
     try {
       fs.mkdirSync(dir, { recursive: true });
-      fs.writeFileSync(fresh, text, { mode: 0o600 });
+      fs.writeFileSync(fresh, text, { mode: 0o600, flush: true });
       replaceFile(fresh, target);
     } catch (e) { try { fs.rmSync(fresh, { force: true }); } catch { /* the first problem is the one to tell */ } throw Object.assign(new Error(plainSaveError(e, dir)), { status: 500 }); }
   };

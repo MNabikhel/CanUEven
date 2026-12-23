@@ -5,8 +5,8 @@ import { keys } from './menu.js';
 
 const WORDS = {
   en: { byAi: 'The AI translated this and can be wrong.', heard: 'Spelled as the computer heard it.', keys: keys('en', 'talk', 'close') },
-  zh: { byAi: '由 AI 翻译，可能有错。', heard: '按电脑听到的拼写。', keys: keys('zh', 'talk', 'close') },
-  'zh-Hant': { byAi: '由 AI 翻譯，可能有錯。', heard: '按電腦聽到的拼寫。', keys: keys('zh-Hant', 'talk', 'close') },
+  zh: { byAi: '由 AI 翻译，可能有错。', heard: '按电脑听到的词拼写。', keys: keys('zh', 'talk', 'close') },
+  'zh-Hant': { byAi: '由 AI 翻譯，可能有錯。', heard: '按電腦聽到的詞拼寫。', keys: keys('zh-Hant', 'talk', 'close') },
 };
 
 export default {

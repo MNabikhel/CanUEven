@@ -2,13 +2,15 @@
 // painting them: they fit on the display, take no more than the glasses allow, and leave nothing out.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { listScene, stepScene, questionScene, answerScene, scoreScene, talkScene, ringScene, saidScene, cardScene, yesScene } from '../glasses/scenes.js';
+import { listScene, stepScene, questionScene, answerScene, scoreScene, talkScene, ringScene, saidScene, askedScene, cardScene, yesScene, severalScene } from '../glasses/scenes.js';
 import { pickOne } from '../glasses/pick.js';
-import { L, MARK, SIGN, RING } from '../glasses/lens.js';
+import { L, MARK, SIGN, RING, sign } from '../glasses/lens.js';
+import { linesOf, pagesOf, cardScreen, newCard, widthOf as dotsOf, PAGE_WIDTH } from '../glasses/card.js';
+import chartTool from '../glasses/bars.js';
 import { homePicture, firstPicture, shortPicture, pairPicture, listenShapes, thinkShapes } from '../glasses/voice.js';
 import { pieces } from '../glasses/display.js';
 import { makeTools } from '../glasses/index.js';
-import { parted, pixelsOf, widthOf, wrap, LINE_WIDTH } from '../glasses/text.js';
+import { parted, pixelsOf, widthOf, wrap, wrapDots, LINE_WIDTH } from '../glasses/text.js';
 
 const LONG = 'a very long line that goes on and on until it has been cut off somewhere, and then a little more of the same', ZH = '很长的一行字一直写下去写到电脑把它截断为止所以这里已经很长很长了还要再长一点点';
 /** What in a picture has a size, a width, a light or a left edge that is not in lens.js, or stands too low: every screen is made of the same few numbers. */
@@ -47,6 +49,7 @@ test('every drawn screen fits, with short words and with the longest ones', () =
     fits(answerScene({ title: w, count: '1/5', ask: w, right: false, said: 'Not quite. It is:', answer: w, yours: `You said: ${w}`, keys, page: 'a', words: [] }), note);
     for (const lines of [[], [w], [{ text: w, lit: true, most: 2 }, w, w]]) fits(ringScene({ title: w, clock: '10:59 PM', share: 0.4, number: '120', unit: 'min', name: w, lines, keys, words: [] }), note);
     fits(ringScene({ title: w, clock: '1:00', share: 1, icon: 'bell', blank: true, name: w, keys, words: [] }), note);
+    fits(severalScene({ rows: [{ icon: 'clock', words: w, state: 'done' }, { icon: 'list', words: w, state: 'back' }, { words: w, state: 'not' }, { words: w, state: 'asks' }], at: 1, keys, words: [] }), note);
     { const s = saidScene({ icon: 'check', top: w, said: w, note: w, keys, page: 'k', words: [] }); if (s) fits(s, note); }
     fits(scoreScene({ title: w, score: 3, of: 5, lines: ['The AI wrote this quiz', '> New questions'], keys, words: [] }), note);
     fits(talkScene({ time: '12:30 left', late: false, count: '1/5', now: w, done: false, next: [w, w], mic: 'Mic on', keys, words: [] }), note);
@@ -71,13 +74,45 @@ test('the line with the touches is a line of its own at the lower edge, and a li
   assert.ok(widthOf(line) <= LINE_WIDTH);
 });
 
+test('no line begins with a comma, a full stop or a closing mark, in either language', () => {
+  const said = ['一二三四五六七八九十，一二三四五六七八九十。好！真的？对：是；', '我们用Python，然后用Excel。（好的）他说“可以”、「行」', '中文,中文.中文!中文?中文)中文'].map((s) => s.repeat(3));
+  const clean = (lines, s, why) => { for (const l of lines) assert.doesNotMatch(l.trim(), /^[，。、！？：；,.!?)）」”]|[（「“]$/, `${why}: ${s}: ${lines.join(' / ')}`); };
+  for (const s of said) {
+    for (let w = 8; w <= 30; w++) clean(wrap(s, w, 99), s, `wrap ${w}`);
+    for (let d = 140; d <= 540; d += 7) { clean(wrapDots(s, d, 99), s, `wrapDots ${d}`); const lines = linesOf(s, d); clean(lines, s, `card ${d}`); assert.equal(lines.join(''), s); }
+    clean(pagesOf(s.repeat(8)).flatMap((p) => linesOf(p)), s, 'pages');
+  }
+});
+test('a long title of a chart is one line, and the sign that is off can be seen', () => {
+  const tool = chartTool.create({ open: () => true }), title = 'Comparison of the energy used by household appliances in a year';
+  for (const [lang, name] of [['en', title], ['zh', '各类家用电器每年耗电量的详细比较和说明（千瓦时），按房间分开']]) {
+    tool.take({ lang, title: name, byAi: true, rows: [{ name: 'Oven', value: 1, text: '1' }] });
+    const s = tool.screen(); assert.ok(pixelsOf(s.texts[0].text) <= 540 && /\.\.\.$/.test(s.texts[0].text), s.texts[0].text);
+  }
+  for (const icon of ['cross', 'micOff']) assert.deepEqual(sign(icon, false).map((s) => s.line ?? s.light), [L.quiet, L.quiet]);
+});
+test('a bottom line that is too long keeps the mark and the remark; what a tap does gives way, then the page count', () => {
+  const long = { en: ['(not from Work IQ)', 'The model could not say it in Mandarin.', /Down: tell me more$/], zh: ['（未使用 Work IQ）', '模型没能用中文说，请换个说法再问一次试试看。', /下滑：说得更多$/] };
+  for (const [lang, [mark, note, hint]] of Object.entries(long)) {
+    const { bottom } = cardScreen(newCard('q', { lang, writing: false, turn: 't', parts: ['word '.repeat(200)], at: 9, mark, note }));
+    assert.doesNotMatch(bottom, hint); assert.ok(bottom.includes(mark) && (bottom.includes(note) || /\d\/\d.*\.\.\.$/.test(bottom)) && dotsOf(bottom) <= PAGE_WIDTH, bottom);
+  }
+});
+test('the yes: the first field name stays clear of the sign, and as much still fits', () => {
+  const at = (s, name) => JSON.parse(s.pictures[0].key)[0].group.find((x) => x.text === name).at[1];
+  const ask = (value, foot = ['k']) => yesScene({ icon: 'list', title: 'Do this?', head: 'Send a message', fields: [['channel', value]], all: ['a'], foot, words: [] });
+  assert.ok(at(ask('#team'), 'channel') - L.size.small / 2 >= SIGN.y + SIGN.r + L.line / 2 + 8);
+  let most = 0; while (ask('word '.repeat(most + 1).trim())) most++;          // a full screen still comes up where it did
+  assert.ok(at(ask('word '.repeat(most).trim()), 'channel') >= SIGN.y + SIGN.r + 14 && most > 30, `${most}`);
+});
+
 // ---- the tools where the glasses can take pictures (a stand-in canvas; nothing is painted here)
 function worn(more = {}) {
   const pen = { font: '', measureText: (t) => ({ width: (pixelsOf(t) * parseFloat(pen.font.match(/([\d.]+)px/)[1])) / 17 }) };
   globalThis.document ??= { createElement: () => ({ getContext: () => pen }) };
   const it = { now: new Date(2026, 11, 22, 14, 0).getTime(), text: '', scene: null, voice: null, sent: [], home: 0 };
   it.tools = makeTools({ draw: (text, full, picture, scene, voice) => Object.assign(it, { text, scene: scene ?? null, voice: voice ?? null }), home: () => { it.home++; it.text = it.tools.note; it.scene = null; }, current: () => it.text, now: () => it.now,
-    get: async () => ({}), post: async (name, body) => { it.sent.push([name, body]); return more.post ? more.post(name, body) : { ok: true }; }, ask: () => {}, hear: async () => true, deaf: () => {}, sheet: () => {}, voice: () => true });
+    get: async () => ({}), post: async (name, body) => { it.sent.push([name, body]); return more.post ? more.post(name, body) : { ok: true }; }, ask: () => {}, hear: async (on) => more.hear?.(on) ?? true, deaf: () => {}, sheet: () => {}, voice: () => true });
   it.all = () => it.scene.texts.map((t) => t.text).join('\n'); it.shapes = () => JSON.stringify(it.scene.pictures.map((p) => p.key)); it.bottom = () => it.scene.texts.at(-1).text; it.pass = (s) => { for (let i = 0; i < s; i++) { it.now += 1000; it.tools.tick(); } };
   return it;
 }
@@ -110,9 +145,23 @@ test('the open list says how much is left on the first screen, and a swipe down 
   g.tools.take({ kind: 'steps', do: 'start', title: 'Tyre', steps: ['Stop', 'Lift'], at: 0, lang: 'en' }); g.tools.close(); assert.match(g.tools.note, /Shopping list/); g.tools.down(); assert.equal(g.tools.open, 'steps');
 });
 test('a timer without a name is not mistaken for a time of day on the first screen', () => {
-  for (const [lang, seconds, want] of [['en', 1200, /^20 min timer: up at \d/], ['zh', 1200, /^20分钟计时：.+到时$/], ['zh-Hant', 1200, /^20分鐘計時：.+到時$/], ['zh', 90, /^1分30秒计时：/], ['en', 20, /^0:20 timer: up at/]]) {
+  for (const [lang, seconds, want] of [['en', 1200, /^20 min timer: up at \d/], ['zh', 1200, /^20分钟计时：.+到点$/], ['zh-Hant', 1200, /^20分鐘計時：.+到點$/], ['zh', 90, /^1分30秒计时：/], ['en', 20, /^0:20 timer: up at/]]) {
     const g = worn(); g.tools.take({ kind: 'timer', do: 'start', seconds, label: '', lang }); g.tools.close(); assert.match(g.tools.note, want);
   }
+});
+test('what somebody asked: it fits and keeps to its edges, also a very long question with what followed it', () => {
+  for (const w of ['Milk?', LONG, ZH, LONG.repeat(3), ZH.repeat(6), 'x'.repeat(200)]) for (const after of ['', w]) {
+    const s = askedScene({ top: `● MIC ON   ${w}`, asked: w, after, keys: 'Tap: back', words: [] });
+    fits(s, w.slice(0, 9)); assert.match(s.texts[0].text, /^● MIC ON/); assert.ok(!s.texts[0].dim); assert.equal(s.texts.at(-1).y, 256);
+  }
+});
+test('listening along where the glasses take pictures: MIC ON is a text of its own, and no other screen is left without it', async () => {
+  let heard; const g = worn({ post: (name) => (name.startsWith('captions-hear') ? { text: 'How much notice do we give?' } : { words: 'How much notice do we give?', after: '' }), hear: (on) => { heard = on; return true; } });
+  const soon = () => new Promise((r) => { setTimeout(r, 5); }), voice = Uint8Array.from({ length: 3200 }, (_, i) => (i % 2 ? (i % 80 < 40 ? 12 : 244) : 0));
+  g.tools.take({ kind: 'captions', do: 'start', listen: true, lang: 'en' }); g.tools.tap(); await soon(); for (let i = 0; i < 40; i++) { heard(i > 5 && i < 28 ? voice : new Uint8Array(3200)); g.now += 100; }
+  g.tools.tap(); await soon(); fits(g.scene, 'asked'); assert.match(g.scene.texts[0].text, /^● MIC ON/); assert.match(g.shapes(), /How much notice/); assert.equal(g.bottom(), 'Tap: back   Up: all words');
+  g.tools.up(); assert.equal(g.scene, null); assert.match(g.text, /^● MIC ON/); g.tools.down(); assert.ok(g.scene);
+  g.tools.rest(); assert.equal(g.scene, null); assert.match(g.text, /^Microphone off/);
 });
 const TIMER = { kind: 'timer', do: 'start', lang: 'en' }, LANGS = ['en', 'zh', 'zh-Hant'];
 test('timer: digits, bar and name fit in every language, short, over an hour and with a long name; the digits do not take the bar along', () => {
@@ -143,7 +192,7 @@ test("time's up: the ring blinks as a whole, the name and the words stay, and a 
   const over = worn(); over.tools.take({ ...TIMER, seconds: 60, label: 'tea' }); over.tools.take({ kind: 'list', do: 'start', title: 'Shopping', items: ['milk'], lang: 'en' }); over.pass(61); assert.match(over.shapes(), /bell|Time's up/); over.tools.tap(); assert.match(over.shapes(), /milk/);
 });
 test('the clock is drawn in every language, and says what runs on behind it', () => {
-  for (const lang of LANGS) { const g = worn(); g.tools.take({ kind: 'clock', lang }); fits(g.scene, lang); g.tools.take({ ...TIMER, lang, seconds: 60, label: LONG }); g.tools.take({ kind: 'clock', lang }); fits(g.scene, lang); assert.match(g.text, /up at|到时|到時/); }
+  for (const lang of LANGS) { const g = worn(); g.tools.take({ kind: 'clock', lang }); fits(g.scene, lang); g.tools.take({ ...TIMER, lang, seconds: 60, label: LONG }); g.tools.take({ kind: 'clock', lang }); fits(g.scene, lang); assert.match(g.text, /up at|到点|到點/); }
 });
 test('cards: a letter, a sentence and Chinese are drawn whole; a very long answer is shown in words', () => {
   const g = worn(), deck = (cards, lang = 'en') => g.tools.take({ kind: 'cards', lang, title: 'Words', cards, keep: true });
@@ -177,7 +226,7 @@ test('the yes: every word that is sent is drawn, and stands in the text that is 
   const g = worn(), soon = () => new Promise((r) => { setTimeout(r, 5); }), ask = (more) => { g.sent.length = 0; g.tools.take({ kind: 'connect', id: 'a', connector: 'My tasks', title: 'Create a page', lines: [], lang: 'en', ...more }); g.now += 700; };
   const shown = (words) => { fits(g.scene, words[0]); const under = g.scene.texts.find((t) => t.under).text.replace(/\s+/g, ' '); for (const w of words) { assert.ok(g.shapes().includes(w) || g.all().includes(w), `drawn: ${w}`); assert.ok(under.includes(w), `under it: ${w}`); } };
   ask({ lines: ['text: Buy milk', 'due: 2026-12-24'], todo: { do: 'add', text: 'Buy milk' } }); shown(['Buy milk', '2026-12-24', 'My tasks']); assert.match(g.all(), /^Add to your to-do list\?/); assert.equal(g.bottom(), "Tap: add it   Double tap: don't"); assert.match(g.text, /^Add to your to-do list\?\nBuy milk\ndue: 2026-12-24\nMy tasks/);
-  g.tools.tap(); await soon(); assert.deepEqual(g.sent, [['connect-yes', { id: 'a' }]]); assert.match(g.shapes(), /Buy milk is on your list/); fits(g.scene, 'added'); g.pass(2); assert.equal(g.home, 0); g.pass(2); assert.equal(g.home, 1, 'it closes by itself');
+  g.tools.tap(); await soon(); assert.deepEqual(g.sent, [['connect-yes', { id: 'a' }]]); assert.match(g.shapes(), /Buy milk is on your list/); fits(g.scene, 'added'); g.pass(5); assert.equal(g.home, 0); g.pass(2); assert.equal(g.home, 1, 'it closes by itself');
   ask({ connector: 'Sample', sample: true, lines: ['id: t3'], todo: { do: 'tick', text: 'Water the plants' } }); shown(['Water the plants', 't3', 'Sample']); g.tools.close(); await soon(); assert.deepEqual(g.sent, [['connect-no', { id: 'a' }]]); fits(g.scene, 'no'); g.pass(9); assert.equal(g.home, 1, 'a no stays until it is closed');
   ask({ connector: 'Home', sample: true, title: 'Add' }); assert.match(g.all(), /Home \(Sample\)/); ask({ connector: 'Sample', sample: true, title: 'Add', lang: 'zh' }); assert.match(g.all(), /示例/);
   ask({ removes: true, lines: ['title: Wifi note', 'content: The guest network is called Garden'] }); shown(['Wifi note', 'The guest network is called Garden', 'Create a page']); assert.match(g.all(), /This can not be undone here/);

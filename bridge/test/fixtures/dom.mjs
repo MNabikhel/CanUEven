@@ -5,8 +5,14 @@ const camel = (s) => s.replace(/-(\w)/g, (_, c) => c.toUpperCase());
 
 export function fakePage() {
   const page = { activeElement: null };
+  /** As a browser: what is switched off, hidden or taken off the page cannot have the keyboard, and does not get it back. */
+  const drops = (e) => { if (page.activeElement && e.contains(page.activeElement)) page.activeElement = null; };
   class El {
-    constructor(tag) { Object.assign(this, { tag, childNodes: [], parentElement: null, dataset: {}, attrs: {}, on: {}, style: {}, hidden: false, value: '', className: '', id: '', words: '' }); }
+    constructor(tag) { Object.assign(this, { tag, childNodes: [], parentElement: null, dataset: {}, attrs: {}, on: {}, style: {}, value: '', className: '', id: '', words: '' }); }
+    get hidden() { return Boolean(this.isHidden); }
+    set hidden(on) { this.isHidden = on; if (on) drops(this); }
+    get disabled() { return Boolean(this.isOff); }
+    set disabled(on) { this.isOff = on; if (on) drops(this); }
     get children() { return this.childNodes.filter((n) => n instanceof El); }
     get firstChild() { return this.childNodes[0]; }
     get lastChild() { return this.childNodes.at(-1); }
@@ -23,8 +29,8 @@ export function fakePage() {
     get textContent() { return this.words + this.childNodes.map((n) => (n instanceof El ? n.textContent : n)).join(' '); }
     set textContent(text) { this.replaceChildren(); this.words = String(text); }
     append(...all) { for (const n of all) { if (n instanceof El) { n.remove(); n.parentElement = this; } this.childNodes.push(n); } }
-    remove() { const p = this.parentElement; if (p) p.childNodes.splice(p.childNodes.indexOf(this), 1); this.parentElement = null; }
-    replaceChildren(...all) { for (const n of this.children) n.parentElement = null; this.childNodes = []; this.append(...all); }
+    remove() { const p = this.parentElement; if (p) drops(this); if (p) p.childNodes.splice(p.childNodes.indexOf(this), 1); this.parentElement = null; }
+    replaceChildren(...all) { for (const n of this.children) { drops(n); n.parentElement = null; } this.childNodes = []; this.append(...all); }
     contains(n) { for (let e = n; e; e = e.parentElement) if (e === this) return true; return false; }
     fits(one) {
       const checked = one.endsWith(':checked');
@@ -44,7 +50,7 @@ export function fakePage() {
     closest(what) { for (let e = this; e; e = e.parentElement) if (e.fits(what)) return e; return null; }
     setAttribute(name, value) { this.attrs[name] = String(value); }
     addEventListener(type, run) { (this.on[type] ??= []).push(run); }
-    focus() { page.activeElement = this; }
+    focus() { if (this.disabled) return; for (let e = this; e; e = e.parentElement) if (e.hidden) return; page.activeElement = this; }
     scrollIntoView() {}
     /** What a person does with it. */
     say(type, more = {}) { const event = { target: this, preventDefault() {}, ...more }; this[`on${type}`]?.(event); for (const run of this.on[type] ?? []) run(event); }

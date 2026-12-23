@@ -8,9 +8,12 @@
 import crypto from 'node:crypto';
 import { glassApps, lasting } from './glassapps.mjs';
 import { mayHear, whatFits } from '../glassapps/hears.mjs';
+import { namedIn } from '../assistant/apps.mjs';
+import { appOff, offSaid, OFF } from './off.mjs';
 
 const WAIT_MS = 5 * 60000, UNDO_MS = 10 * 60000, MOST_HELD = 40, AT_ONCE = 2;
-const held = new Map();                    // ticket -> { it, app, again, timer }: again() asks the app once more
+const held = new Map();                    // ticket -> { it, app, again, order, timer }: again() asks the app once more
+let latest = null;                         // the last sentence an app was given: { ticket } of what it changed, once it has
 function hold(what, ms) {
   const ticket = crypto.randomBytes(9).toString('base64url'), timer = setTimeout(() => held.delete(ticket), ms);
   timer.unref?.();
@@ -25,14 +28,35 @@ export function dropHeard(app) { for (const [t, h] of held) if (h.app === app) d
 const need = (body) => (body && typeof body === 'object' && !Buffer.isBuffer(body) ? body : {});
 const langOf = (v) => (['zh', 'zh-Hant'].includes(v) ? v : 'en');
 const SAY = {
-  en: { which: 'Which one?', ask: '{app}: this takes something away, so nothing is changed yet. Tap to do it.', late: 'That took too long. Say it again.', failed: '{app} did not note that. Say it again.' },
-  zh: { which: '是哪一个？', ask: '“{app}”：这会删掉一些内容，所以还没有改动。轻点才执行。', late: '时间过了，请再说一次。', failed: '“{app}”没有记下来。请再说一次。' },
+  en: { which: 'Which one?', ask: '{app}: this takes something away, so nothing is changed yet. Tap to do it.', late: 'That took too long. Say it again.', failed: '{app} did not note that. Say it again.', notSaved: '{app}: not saved, so nothing was noted. The computer could not write the file (the disk may be full). Then say it again.' },
+  zh: { which: '是哪一个？', ask: '“{app}”：这会删掉一些内容，所以还没有改动。轻点才执行。', late: '时间太久了，请再说一次。', failed: '“{app}”没有记下来。请再说一次。', notSaved: '“{app}”：没有保存，什么也没有记下。电脑写不进这个文件（磁盘可能已满）。处理好后请再说一次。' },
 };
 
 /** Shows what would be, and does it at the tap. That tap covers only what was shown. */
 async function ask(waits, it, ctx) {
-  const ticket = hold({ it, app: it.app.id, again: waits.again, shown: { ...waits, it } }, WAIT_MS);
+  const ticket = hold({ it, app: it.app.id, again: waits.again, order: waits.order, shown: { ...waits, it } }, WAIT_MS);
   return { reply: await ctx.script(SAY[ctx.lang === 'en' ? 'en' : 'zh'].ask.replace('{app}', it.app.name)), tool: { kind: 'app', do: 'visit', lang: ctx.lang, app: it.app, view: it.view, ticket, asks: true } };
+}
+
+/** For "take that back" (takeback.mjs), said after a sentence an app was given: what "Up: undo" does.
+ *  onlyWaiting: drop what waits for a tap and undo nothing.
+ *  { nothing: true } when nothing was changed, and then nothing waits for a tap any more; { ok: false } when it can't
+ *  be done; else { ok: true, app, view }. */
+export async function takeHeard(ctx, onlyWaiting = false) {
+  const order = latest;
+  for (const [t, h] of [...held]) if (h.again && order && h.order === order) drop(t);
+  if (onlyWaiting || !order?.ticket) return { nothing: true };
+  const h = held.get(order.ticket), r = h && await h.it.undo(lasting(ctx, ctx.lang));
+  return r?.ok ? { ok: true, app: h.it.app, view: r.view } : { ok: false };
+}
+
+/** "I'm leaving at seven" is Home By's when it has a day from today, and Door Run's otherwise. */
+function oneOfTheLeavers(mine, runner) {
+  if (!['home-by', 'door-run'].every((id) => mine.some((w) => w.app === id))) return mine;
+  const day = runner.kept('home-by', 'day'), now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const has = Boolean(day) && (day.leaveDay === today || day.done === today || (day.askedOn ?? []).includes(today) || (day.own ?? []).some((t) => t.day === today));
+  return mine.filter((w) => w.app !== (has ? 'door-run' : 'home-by')).map((w) => ({ ...w, chosen: true }));
 }
 
 /** Does what waits: { reply, tool }, the visit for the page. The app may have kept something else in between: then it is asked once more.
@@ -41,15 +65,19 @@ async function visit(waits, ctx, yes = false) {
   const zh = ctx.lang !== 'en', t = SAY[zh ? 'zh' : 'en'];
   let { it } = waits, done = null;
   if (it.less && !yes) return ask(waits, it, ctx);
-  if (!it.sealed) done = await it.commit(ctx);
-  if (done && !done.ok) {
-    it = await waits.again();
-    if (it?.less) return ask(waits, it, ctx);                              // it is not what was shown any more
-    done = it && !it.sealed ? await it.commit(ctx) : null;
-  }
+  try {
+    if (!it.sealed) done = await it.commit(ctx);
+    if (done && !done.ok) {
+      it = await waits.again();
+      if (it?.less) return ask(waits, it, ctx);                            // it is not what was shown any more
+      done = it && !it.sealed ? await it.commit(ctx) : null;
+    }
+  } catch { return { reply: await ctx.script(t.notSaved.replace('{app}', waits.it.app.name)) }; }
   if (!it || (done ? !done.ok : !it.sealed)) return { reply: await ctx.script(t.failed.replace('{app}', waits.it.app.name)) };
   const view = done?.view ?? it.view, ticket = it.changes ? hold({ it, app: it.app.id }, UNDO_MS) : '';
-  return { reply: it.said || (view.picture?.words ?? view.lines.slice(0, -1).filter(Boolean).join('\n')), tool: { kind: 'app', do: 'visit', lang: ctx.lang, app: it.app, view, ticket } };
+  if (waits.order) waits.order.ticket = ticket;
+  const took = waits.chosen ? await ctx.script(zh ? `交给了“${it.app.name}”。` : `${it.app.name} took it.`) : '';
+  return { reply: (took ? `${took}\n` : '') + (it.said || (view.picture?.words ?? view.lines.slice(0, -1).filter(Boolean).join('\n'))), tool: { kind: 'app', do: 'visit', lang: ctx.lang, app: it.app, view, ticket } };
 }
 
 export default {
@@ -62,26 +90,38 @@ export default {
   async match(text, ctx) {
     if (!text || text.length > 200) return null;
     const { store, runner } = glassApps(ctx), fits = [];
-    for (const app of store.list().filter(mayHear)) { const f = await whatFits(text, app, { script: ctx.script }); if (f) fits.push({ app, ...f }); }
-    if (!fits.length) return null;
+    const all = store.list(), off = all.filter((a) => !a.broken && appOff(ctx, a));
+    for (const app of all.filter((a) => !off.includes(a)).filter(mayHear)) { const f = await whatFits(text, app, { script: ctx.script }); if (f) fits.push({ app, ...f }); }
+    if (!fits.length) {
+      // the sentence was for an app that is switched off (it says which, or the app listens for it): said, and nothing is asked of it
+      const called = off.length ? namedIn(text, off) : null;
+      if (called?.sure) return { off: called.app };
+      for (const app of off.filter(mayHear)) if (await whatFits(text, app, { script: ctx.script })) return { off: app };
+      return null;
+    }
     const c = lasting(ctx, ctx.lang), waits = [];
-    const ask = ({ app, words, found }) => runner.say(app.id, words, found, { lang: ctx.lang, hour12: ctx.hour12, ctx: c });
+    const ask = ({ app, words, found }) => runner.say(app.id, words, found, { lang: ctx.lang, hour12: ctx.hour12, ctx: c }).catch(() => null);   // its file is held: it hears nothing
     for (let i = 0; i < fits.length; i += AT_ONCE) waits.push(...await Promise.all(fits.slice(i, i + AT_ONCE).map(async (f) => ({ it: await ask(f), app: f.app.id, about: f.app, again: () => ask(f) }))));
-    const mine = waits.filter((w) => w.it), open = mine.filter((w) => !w.it.sealed);
+    const mine = oneOfTheLeavers(waits.filter((w) => w.it), runner), open = mine.filter((w) => !w.it.sealed);
     return mine.length ? { waits: open.length ? open : mine.slice(0, 1) } : null;
   },
-  async run({ waits }, ctx) {
+  async run({ waits, off }, ctx) {
+    latest = {};
+    if (off) return offSaid(ctx, { en: off.name, zh: off.zh?.name ?? off.name });
+    waits = waits.map((w) => ({ ...w, order: latest }));
     if (waits.length === 1) return visit(waits[0], ctx);
     const note = await ctx.script(SAY[ctx.zh ? 'zh' : 'en'].which);
     const apps = waits.map((w) => ({ id: w.app, name: w.it.app.name, about: w.it.app.about, ticket: hold(w, WAIT_MS) }));
     return { reply: `${note}\n${apps.map((a) => a.name).join('\n')}`, tool: { kind: 'app', do: 'list', note, apps } };
   },
-  forget(why) { if (why !== 'idle') for (const t of [...held.keys()]) drop(t); },
+  forget(why) { if (why !== 'idle') { latest = null; for (const t of [...held.keys()]) drop(t); } },
   phone: {
     /** The one of several apps that was tapped: { tool }, or { reply } when it can't be done any more. Asked twice: done once. */
     'POST app-said': async (ctx, { body }) => {
       const { ticket, lang } = need(body), h = held.get(ticket), l = langOf(lang), c = lasting(ctx, l);
       if (!h?.again) return { reply: await c.script(SAY[l === 'en' ? 'en' : 'zh'].late) };
+      const app = glassApps(ctx).store.list().find((a) => a.id === h.app), off = app && appOff(ctx, app);      // switched off since it was asked
+      if (off) return { reply: l === 'en' ? OFF.en(off.en) : await c.script(OFF.zh(off.zh)) };
       return h.visit ??= visit(h.shown ?? h, { ...c, lang: l }, Boolean(h.shown));
     },
     /** "Up: undo" under the picture: { ok, view }. Asked twice: done once, and answered the same. */

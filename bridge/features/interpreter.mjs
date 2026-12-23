@@ -218,12 +218,12 @@ export function sameWords(source, text, from) {
 }
 
 // ---- what the page gets ------------------------------------------------------------------
-const onlyEnglish = ({ sttMode, sttModel }) => sttMode === 'built-in' && /\.en$|moonshine/i.test(sttModel ?? '');
+const onlyEnglish = ({ sttMode, sttModel }) => sttMode !== 'server' && /\.en$|moonshine/i.test(sttModel ?? '');
 /** What the page needs to know about a language, with a warning where one is due. */
 function described(code, ctx, small = false) {
   const l = languageOf(code), zh = ctx.zh, { sttMode, sttModel } = ctx.cfg;
   // the one that hears better knows a few languages; Whisper base does the others
-  const usual = sttMode === 'built-in' && (/whisper-base$/.test(sttModel ?? '') || (sttModel === MODEL.name && !hearsAll([code])));
+  const usual = sttMode !== 'server' && (/whisper-base$/.test(sttModel ?? '') || (sttModel === MODEL.name && !hearsAll([code])));
   let note = '';
   if (onlyEnglish(ctx.cfg)) {
     note = zh ? '电脑上的语音模型只懂英语，请让对方在手机上打字。' : `The speech model on the computer knows only English. ${l.en} has to be typed.`;
@@ -231,7 +231,7 @@ function described(code, ctx, small = false) {
     note = zh ? `语音模型几乎听不懂${l.zh}，请让对方在手机上打字。` : `Spoken ${l.en} is hardly understood. Let them type on the phone.`;
   } else {
     const badly = small && !SMALL_MODELS_KNOW.has(code), misheard = usual && l.ear >= 25;
-    if (zh) note = `${misheard ? `${l.zh}常会听错（一百个词约错${l.ear}个）。` : ''}${badly ? `小模型的${l.zh}不好，请核对意思。` : ''}${misheard || badly ? '请说短句。' : ''}`;
+    if (zh) note = `${misheard ? `${l.zh}常会听错（一百个词约错${l.ear}个）。` : ''}${badly ? `小模型翻译${l.zh}效果较差，请核对意思。` : ''}${misheard || badly ? '请说短句。' : ''}`;
     else if (misheard) note = `${l.en} is often misheard: about ${l.ear} words in 100${badly ? ', and a small model translates it badly' : ''}. Keep it short${badly ? ' and check' : ''}.`;
     else if (badly) note = `A small model translates ${l.en} badly. Keep it short, and check what it means.`;
   }
@@ -319,11 +319,12 @@ export default {
       if (!agreed(ctx, query.get('yes'))) return { online: online(ctx) };
       if (!hasSpeech(body).speech) return { heard: '' };
       const known = side === 'me' ? [mine] : side === 'them' ? [them] : [mine, them];
-      let out = await ctx.hear(body, known);
+      const how = { others: true, zh: ctx.zh };          // the other person's words never go to a speech program (STT_CMD)
+      let out = await ctx.hear(body, known, how);
       const who = known.length === 1 ? side : whoSpoke(out, { mine, role: query.get('role'), turn: query.get('turn') });
       const spoken = who === 'me' ? mine : them;
       // heard as the language of the other one: once more, as the right one
-      if (known.length > 1 && out.language !== spoken) out = await ctx.hear(body, [spoken]);
+      if (known.length > 1 && out.language !== spoken) out = await ctx.hear(body, [spoken], how);
       return { heard: unlooped(heardWords(out.text)).slice(0, MAX_TEXT), side: who };
     },
     /** { text, from, to, yes } -> { text, parts, check, same }: in the other language, how it sounds,

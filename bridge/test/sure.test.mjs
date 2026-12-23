@@ -95,7 +95,7 @@ test('the time and the date, here and elsewhere', async () => {
 
 test('sums in Mandarin, Simplified and Traditional', async () => {
   await all([
-    ['十五乘以八等于多少？', '15 × 8 = 120'], ['3加5等于几', '3 + 5 = 8'], ['請問三加五等於多少？', '3 + 5 = 8'], ['80的百分之十五是多少', '80 × 15% = 12'], ['85块打八折是多少', '85元 × 0.8 = 68元\n省 17元'], ['120块四个人平分每人多少钱', '120元 ÷ 4 = 30元（每人）'], ['华氏100度等于摄氏多少度', '100°F ≈ 37.8°C'], ['零下十度是多少华氏度', '-10°C = 14°F'], ['一米八是多少英尺', '1.8 米 ≈ 5 英尺 10.9 英寸\n≈ 5.906 英尺'], ['我身高180厘米是几英尺', '180 厘米 ≈ 5 英尺 10.9 英寸\n≈ 5.906 英尺'], ['100减37', '100 − 37 = 63'], ['100美元是多少人民币', '我没有汇率：那需要联网。'],
+    ['十五乘以八等于多少？', '15 × 8 = 120'], ['3加5等于几', '3 + 5 = 8'], ['請問三加五等於多少？', '3 + 5 = 8'], ['80的百分之十五是多少', '80 × 15% = 12'], ['85块打八折是多少', '85元 × 0.8 = 68元\n省 17元'], ['120块四个人平分每人多少钱', '120元 ÷ 4 = 30元（每人）'], ['华氏100度等于摄氏多少度', '100°F ≈ 37.8°C'], ['零下十度是多少华氏度', '-10°C = 14°F'], ['一米八是多少英尺', '1.8 米 ≈ 5 英尺 10.9 英寸\n≈ 5.906 英尺'], ['我身高180厘米是几英尺', '180 厘米 ≈ 5 英尺 10.9 英寸\n≈ 5.906 英尺'], ['100减37', '100 − 37 = 63'], ['100美元是多少人民币', '查汇率要联网，我做不到。'],
     ['16的平方根是多少', '√16 = 4'], ['64美元加百分之二十的小费是多少', '64美元 + 20% 小费 = 76.80美元\n小费：12.80美元'], ['200的四分之三是多少', '200 × 3/4 = 150'],
   ]);
 });
@@ -142,6 +142,11 @@ test('the model is told the date when a question needs it, and only then', () =>
   assert.equal(nowNote('What day is tomorrow in history?', NOW, 'Europe/Berlin'), ' (Now it is Monday 21 December 2026, 16:24.)');
   assert.equal(nowNote('今年有什么新电影', NOW, 'Asia/Shanghai'), '（现在是2026年12月21日星期一 23:24。）');
   assert.equal(nowNote('Who wrote Dune?', NOW), '');
+  // asking how long there is, or for the time politely, is asking about now: without the clock the model makes it up
+  for (const q of ['how long till quarter past eight', 'could you tell me the time please', 'how long have I got', 'how many minutes till two thirty', 'I need to be back by nine, how long have I got left']) {
+    assert.ok(nowNote(q, NOW, 'Europe/Berlin'), q);
+  }
+  assert.equal(nowNote('how long do I boil an egg', NOW), '');
   assert.ok(nowNote('what happened today', NOW, 'Not/AZone'));
 });
 
@@ -241,4 +246,10 @@ test('the computer answers at once without asking the model, and by the clock of
   assert.match(JSON.parse(bodies.at(-1)).messages.at(-1).content, /history\? \(Now it is .*\)$/);
   await ask('Why is grass green?');
   assert.ok(!bodies.at(-1).includes('Now it is'), 'the date is not kept in the conversation');
+});
+
+test('"and in 2 hours?" after the time somewhere is not asked of a place called "2 hours"', async () => {
+  const { changed } = await import('../features/sure.mjs');
+  for (const [said, was] of [['and in 2 hours?', 'what time is it in Tokyo'], ['那两个小时后呢', '东京现在几点']]) assert.equal(changed(said, was), '', said);
+  assert.equal(changed('and in Paris?', 'what time is it in Tokyo'), 'What time is it in Paris?');
 });

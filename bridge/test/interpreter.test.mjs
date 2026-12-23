@@ -253,7 +253,7 @@ test('when the microphone, the computer or the model does not do it, the display
   g = setUp({}, { voice: () => false }); g.tools.take(start); g.tools.tap(); assert.match(g.screen, /Type on the phone/);
   g = setUp({ 'interpret-hear': new Error("Can't reach the computer.") }); g.tools.take(start); await g.speak(); assert.match(g.screen, /Can't reach the computer\.[\s\S]*Tap: talk/);
   g = setUp({ 'interpret-hear': { heard: '' } }); g.tools.take(start); await g.speak(); assert.match(g.screen, /No words were heard/);
-  g = setUp({ ...conversation, 'interpret-say': { text: '' } }); g.tools.take(start); await g.speak(); assert.match(g.screen, /could not translate[\s\S]*Heard: ¿Dónde[\s\S]*Up: I spoke/);
+  g = setUp({ ...conversation, 'interpret-say': { text: '' } }); g.tools.take(start); await g.speak(); assert.match(g.screen, /Could not translate[\s\S]*Heard: ¿Dónde[\s\S]*Up: I spoke/);
   g.tools.up(); await settle(); assert.match(g.posts.at(-1)[0] + g.posts.at(-2)[0], /side=me/);
 });
 test('a turn that did not get through waits for a swipe up: the same sound, the same speaker, once', async () => {
@@ -320,4 +320,18 @@ test('every screen fits on the display, in each language, however long the sente
     }
   }
   assert.deepEqual(rows([{ text: '车站', say: 'chēzhàn' }, { text: '在', say: 'zài' }, { text: '哪里？', say: 'nǎli' }]), ['车站 在 哪里？', 'chēzhàn  zài  nǎli']);
+});
+
+test('a word that was lost is warned of on the first page, also when the meaning is on the next', async () => {
+  const said = 'I am allergic to peanuts. The train leaves at 9:15 from platform 4, Anna.';
+  const g = setUp({ 'interpret-hear': { heard: said, side: 'me' }, 'interpret-say': (_n, b) => ({ text: b.to === 'es' ? 'Soy alérgico a las almendras. El tren sale a las 9:15 de la vía 4, Anna.' : 'I am allergic to almonds. The train leaves at 9:50 from platform 4, Anna.', same: ['Anna'], parts: [] }) });
+  g.tools.take({ ...start, mark: '(not from Work IQ)' }); await g.speak(); await settle(); await settle();
+  assert.match(g.screen, /1\/\d\nSoy[\s\S]*\nCHECK: peanuts/); g.tools.down(); assert.match(g.screen, /Means:[\s\S]*CHECK: peanuts/);
+});
+
+test('no page holds only the marks under a text', async () => {
+  const long = 'Good morning. I am looking for the nearest station, because my train leaves at 9:15 from platform 4 and I do not know this part of town at all. Somebody told me to go past the church and then turn left, but I cannot find the church either. Could you walk with me for a minute, or draw it on this map? I would be very grateful, and I am sorry to take up your time when you are clearly busy.';
+  const g = setUp({ 'interpret-hear': { heard: '¿Dónde está la estación?', side: 'them' }, 'interpret-say': { text: long, check: ['9:15', '4'] } });
+  g.tools.take({ ...start, mark: '(not from Work IQ)' }); await g.speak(); await settle();
+  g.tools.down(); assert.match(g.screen, /2\/3\n[^\n]*[a-z][^\n]*\n[^\n]*busy\.\nNumbers: 9:15 {2}4\n\(not from Work IQ\)/);
 });

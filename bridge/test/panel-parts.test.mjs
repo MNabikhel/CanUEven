@@ -126,12 +126,290 @@ test('What the assistant may use: there only when the computer has the list, one
   const rows = [{ id: 'app:promises', kind: 'app', name: 'Promises', zh: '承诺', on: true }, { id: 'kept', kind: 'own', name: 'Notes', zh: '记事', on: true }];
   const s = part(t, () => {}, {}), page = s.page, line = page.createElement('details'), how = page.createElement('span'), box = page.createElement('div'), posts = [];
   how.className = 'how'; line.append(how, box); line.hidden = true;
-  const open = mountMay({ line, box, say() {}, get: async () => { if (!list) throw new Error('not found'); return list; }, post: async (name, body) => { posts.push([name, body]); if (body.id) list = { ...list, rows: list.rows.map((r) => (r.id === body.id ? { ...r, on: body.on } : r)) }; else list = { ...list, cloudApps: body.cloudApps }; return list; } });
+  const open = mountMay({ line, box, say() {}, get: async () => { if (!list) throw new Error('not found'); return list; }, post: async (name, body) => { posts.push([name, body]); if (body.id) list = { ...list, rows: list.rows.map((r) => (r.id === body.id ? { ...r, on: body.on } : r)) }; return list; } });
   await open(); assert.equal(line.hidden, true, 'no list on this computer: no line');
-  list = { damaged: false, cloud: 'Claude', cloudApps: false, rows }; await open();
+  list = { damaged: false, rows }; await open();
   const ticks = () => box.querySelectorAll('input');
-  assert.equal(line.hidden, false); assert.equal(how.textContent, 'All on'); assert.deepEqual(ticks().map((i) => i.checked), [true, true, false], 'all on, and the cloud is not told anything yet');
+  assert.equal(line.hidden, false); assert.equal(how.textContent, 'All on'); assert.deepEqual(ticks().map((i) => i.checked), [true, true], 'all on, and no tick for a cloud service');
   ticks()[0].checked = false; ticks()[0].say('change'); await settle();
   assert.deepEqual(posts, [['assistant-may', { id: 'app:promises', on: false }]]); assert.equal(how.textContent, '1 off'); assert.equal(ticks()[0].checked, false);
-  ticks()[2].checked = true; ticks()[2].say('change'); await settle(); assert.deepEqual(posts.at(-1), ['assistant-may', { cloudApps: true }]); assert.equal(ticks()[2].checked, true);
+});
+
+// ---- the keyboard, and what a screen reader hears ----
+const code = (file) => fs.readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
+/** One piece of a file, from where it begins to the first end after that. */
+const piece = (file, from, end) => { const s = code(file), at = s.indexOf(from); assert.ok(at >= 0, from); return s.slice(at, s.indexOf(end, at) + end.length); };
+/** Runs it with these names. */
+const runs = (source, names) => new Function(...Object.keys(names), source)(...Object.values(names));
+/** A page of stand-ins whose parts are found by their id; inside: which part stands in which. */
+function screenOf(inside = {}) {
+  const page = fakePage(), els = {}, $ = (id) => (els[id] ??= Object.assign(page.createElement('div'), { id }));
+  for (const [box, ids] of Object.entries(inside)) $(box).append(...ids.map($));
+  return { page, $ };
+}
+
+test('Home, "More choices in Settings": the keyboard goes to the choice of service, and nothing fails', async () => {
+  const { page, $ } = screenOf(), checked = page.createElement('input'), radios = [0, 1, 2].map(() => page.createElement('input'));
+  runs(piece('panel.js', "$('use-cloud').onclick = async () => {", '\n};'), { $, go() {}, loadSettings: async () => {}, SERVICES: { anthropic: {} }, chosen: () => 'anthropic',
+    form: { elements: { provider: radios } }, document: { querySelector: () => checked }, drawProviderPart() {}, drawLm() {}, changed() {} });
+  await $('use-cloud').onclick(); assert.equal(page.activeElement, checked);
+});
+
+test('the frame of a display that draws shows the keyboard, which its words, one point large, cannot', () => {
+  assert.match(code('panel.html'), /\.lens\.drawn:has\(#lens:focus-visible\) \{ outline: 2px solid var\(--ink\); outline-offset: 4px; \}/);
+});
+
+test('an app that stops waiting for words leaves the keyboard on Tap, not on nothing', async () => {
+  const { page, $ } = screenOf({ field: ['q', 'ask'] });
+  $('app-display').prepend = () => {};
+  let words;
+  const play = runs(`${piece('panel.js', 'function playOnScreen(app, lang, left) {', '\n}')}\nreturn playOnScreen;`, { $, document: page, lookFile: async () => ({ play: (a, b, c, fn) => { words = fn; } }) });
+  play({}, 'en'); await settle(); words(true); assert.equal(page.activeElement, $('q'));
+  words(false); assert.equal(page.activeElement, $('t-tap'));
+  const other = page.createElement('button'); other.focus(); words(false); assert.equal(page.activeElement, other, 'elsewhere, the keyboard stays');
+});
+
+/** The form of Settings, with the keyboard on Save. answer: what the computer says to it. */
+function saving(answer, missing = []) {
+  const { page, $ } = screenOf({ settings: ['save-bar'], 'save-bar': ['undo', 'save'] }), title = page.createElement('h1');
+  $('settings').querySelector = () => title;
+  let submit; const state = { dirty: true };
+  const source = piece('panel.js', "form.addEventListener('submit'", '\n});').replace(/\bdirty\b/g, 'state.dirty');
+  runs(source, { $, state, document: page, form: { addEventListener: (type, fn) => { submit = fn; } }, lacking: () => missing, filledIn: () => ({ provider: 'local' }), SERVICES: {}, edits: 1, note() {},
+    settings: {}, post: async () => answer(), windowSaved: '', drawSettings() { state.dirty = false; $('undo').hidden = $('save').hidden = true; }, drawUnsaved() {}, drawWindow() {}, drawLines() {}, asSaved: '', waysKey: '',
+    refreshHealth() {}, refreshPc() {}, refreshLm() {}, showOtherSave: async () => {}, setTimeout() {} });
+  $('save').focus();
+  return { page, $, title, send: () => submit({ preventDefault() {} }) };
+}
+test('Settings, Save: the title has the keyboard when the buttons are gone, and Save has it back when saving failed', async () => {
+  const good = saving(() => ({})); await good.send(); assert.equal(good.page.activeElement, good.title);
+  const bad = saving(() => { throw new Error('No.'); }); await bad.send(); assert.equal(bad.page.activeElement, bad.$('save'));
+});
+
+test('Settings: why Save does nothing is heard, at the button and when it is pressed (everybody 10)', async () => {
+  assert.match(fs.readFileSync(new URL('../panel.html', import.meta.url), 'utf8'), /id="save" aria-describedby="unsaved"/);
+  const s = saving(() => ({}), ['api-key']); s.$('unsaved').textContent = 'To save, add your key.';
+  await s.send(); assert.equal(s.page.activeElement, s.$('api-key')); assert.equal(s.$('say').textContent, 'To save, add your key.');
+});
+
+test('Settings, Undo: the keyboard goes back to what was changed, not to the top', () => {
+  const { page, $ } = screenOf({ 'save-bar': ['undo'] }), field = page.createElement('input'), top = page.createElement('h1'), hear = {};
+  const form = { addEventListener: (type, fn) => { hear[type] = fn; }, querySelector: () => null };
+  runs(piece('panel.js', 'let lastField = null;', '\n});'), { $, form, dirty: true, note() {}, drawSettings: () => top.focus(), loadSettings() {} });
+  hear.focusin({ target: field }); $('undo').focus(); hear.focusin({ target: $('undo') }); $('undo').say('click');
+  assert.equal(page.activeElement, field);
+});
+
+test('a game for this computer: the keyboard is in the field, not lost with the button that is switched off', async () => {
+  for (const id of ['app-build', 'app-build-glasses']) {
+    const { page, $ } = screenOf();
+    const build = runs(`${piece('panel.js', "async function build(request, failedId = ''", '\n}')}\nreturn build;`, { $, document: page, post: async () => ({ id: 'g' }), note() {}, t: (x) => x, watching: '', watchTurn: 0, refreshApps: async () => {} });
+    $(id).focus(); await build('pong'); assert.equal(page.activeElement, $('app-want'), id);
+  }
+});
+
+/** The screen Apps and an app's own screen, on a page of stand-ins. */
+async function appsScreen(t, computer) {
+  const { makeOwnApps } = await import('../panel/builder.js'), { builderView, makeBuilder } = await import('../builder/model.mjs');
+  const { page, $ } = screenOf({ 'app-one': ['app-part', 'app-end'], 'own-back': ['back-button'], wish: ['app-want', 'app-build-glasses'], 'app-here': ['app-build'] });
+  const was = { document: globalThis.document, Option: globalThis.Option };
+  globalThis.document = Object.assign(page, { getElementsByName: () => [], querySelector: () => null });
+  globalThis.Option = class { constructor(text, value) { Object.assign(this, { text, value }); } };
+  t.after(() => Object.assign(globalThis, was));
+  const get = async (name) => (name === 'own-apps' ? { apps: [], jobs: [], putAway: 0, ideas: [], connectors: [], has: [], builder: builderView({}, makeBuilder({}, { cloud: false })), ...computer() } : { samples: {} });
+  const own = makeOwnApps({ $, get, call() {}, say() {}, buildPage: async () => true, tryIt() {}, typedEnter: () => false, post: async () => ({}), back() {} });
+  await own.refresh();
+  return { own, page, $, act: (box, name) => $(box).querySelectorAll('button').find((b) => b.dataset.act === name) };
+}
+
+test('Escape on "Put away" keeps the app and stays on its screen, with the keyboard on "Put away"', async (t) => {
+  const s = await appsScreen(t, () => ({ apps: [{ id: 'score', name: 'Score', about: 'Keeps score', included: true, uses: [], allowed: [] }] }));
+  s.own.show('score'); s.act('app-end', 'delete').press(); const keep = s.act('app-end', 'keep');
+  s.$('app-one').say('keydown', { key: 'Escape', target: keep });
+  assert.equal(s.act('app-end', 'keep'), undefined); assert.equal(s.page.activeElement, s.act('app-end', 'delete')); assert.ok(s.page.activeElement);
+});
+
+test('"Bring back the ones you put away" and "on this computer instead": the field has the keyboard after the line is gone', async (t) => {
+  let away = 1;
+  const s = await appsScreen(t, () => ({ putAway: away }));
+  s.$('back-button').focus(); away = 0; await s.$('own-back').onclick(); assert.equal(s.page.activeElement, s.$('app-want'));
+  s.$('app-want').value = 'pong'; s.$('app-build').focus(); await s.$('app-build').onclick(); assert.equal(s.page.activeElement, s.$('app-want'));
+});
+
+test('the apps put away come back with the keyboard on one of them, not on the page (everybody 8)', async (t) => {
+  let away = 1, apps = [];
+  const s = await appsScreen(t, () => ({ apps, putAway: away }));
+  s.$('app-want').focus = () => {};                       // the chat's line stands for the field: it takes no keyboard
+  s.$('back-button').focus(); away = 0; apps = [{ id: 'score', name: 'Score', about: 'Keeps score', included: true, uses: [], allowed: [] }]; await s.$('own-back').onclick();
+  assert.equal(s.page.activeElement, s.act('came-list', 'open')); assert.ok(s.page.activeElement);
+});
+
+test('a card with made-up people says "Example" to a screen reader too, on Apps and on Home', async (t) => {
+  const s = await appsScreen(t, () => ({ apps: [{ id: 'next-meeting', name: 'Next Meeting', about: 'x', included: true, uses: [], allowed: [] }] }));
+  assert.equal(s.$('came-list').querySelector('button').attrs['aria-label'], 'Try Next Meeting on this computer, Example');
+  const { page, $ } = screenOf();
+  const draw = runs(`${piece('panel.js', 'function drawHomeApps() {', '\n}')}\nreturn drawHomeApps;`, { $, homeApps: '', SHOW: [], pageLanguage: () => 'en', inScreen: (x, v = {}) => x.replace('{n}', v.n), tryThis() {}, setTimeout() {},
+    el: (tag, cls, text) => Object.assign(page.createElement(tag), { className: cls, textContent: text ?? '' }), ownApps: { pictures: async () => [{ name: 'Next Meeting', person: true, canvas: page.createElement('canvas') }] } });
+  draw(); await settle();
+  assert.equal($('home-apps').querySelector('button').attrs['aria-label'], 'Try Next Meeting on this computer, Example');
+});
+
+const press = (s, label) => s.box.querySelectorAll('button').find((b) => b.attrs['aria-label'] === label || b.textContent === label).press();
+/** The question is a group that is heard with its buttons; Escape keeps, and the keyboard is back on what asked. */
+function asked(s, words) {
+  const group = s.page.activeElement.closest('[role=group]');
+  assert.ok(group, 'a group'); const name = s.box.querySelector(`#${group.attrs['aria-labelledby']}`); assert.match(name.textContent, words);
+  return (key = 'Escape') => { group.say('keydown', { key }); };
+}
+
+test('Notes: the question before deleting is heard, Escape keeps, and the keyboard is not lost', async (t) => {
+  let items = [{ id: 'k1', text: 'one', at: 1 }, { id: 'k2', text: 'two', at: 2 }];
+  const s = part(t, kept.mount, { kept: () => ({ on: true, encryptedOnly: false, file: 'k', items }), 'kept-delete': () => { items = items.slice(1); return {}; } });
+  s.load(); await settle();
+  press(s, 'Delete: one'); asked(s, /Delete it for good/)(); assert.equal(s.page.activeElement.attrs['aria-label'], 'Delete: one');
+  press(s, 'Delete all notes'); asked(s, /Delete 2 things/)(); assert.equal(s.page.activeElement.textContent, 'Delete all notes');
+  press(s, 'Delete: one'); press(s, 'Delete for good: one'); await settle();
+  assert.equal(s.page.activeElement, s.box.querySelector('#kept-new'), 'the search is gone with the second note');
+});
+
+test('Flash cards: after Cancel and after Delete the keyboard is on "Write cards"', async (t) => {
+  let sets = SETS;
+  const s = part(t, cards.mount, { cards: () => sets, 'cards-delete': () => (sets = { ...SETS, sets: [] }) }); s.load(); await settle(); openAll(s.box);
+  s.button('Write cards').press(); s.button('Cancel').press(); assert.equal(s.page.activeElement, s.button('Write cards'));
+  s.button('Delete').press(); s.button('Delete').press({ detail: 1 }); await settle(); assert.equal(s.page.activeElement, s.button('Write cards'));
+});
+
+test('Papers: the question before deleting is heard, Escape keeps, and "deleted" is said once', async (t) => {
+  const two = { papers: [{ id: 'a', name: 'A', kind: 'text', chars: 10, added: 1 }, { id: 'b', name: 'B', kind: 'text', chars: 10, added: 1 }], plain: false, most: 1000 };
+  const s = part(t, papers.mount, { papers: two, 'papers-delete': {} }), wait = () => new Promise((r) => { setTimeout(r, 5); }); s.load(); await settle();
+  press(s, 'Delete: A'); await wait(); asked(s, /Delete this paper/)(); await wait(); assert.equal(s.page.activeElement.attrs['aria-label'], 'Delete: A');
+  press(s, 'Delete all papers'); await wait(); asked(s, /Delete all 2 papers/)(); await wait(); assert.equal(s.page.activeElement.textContent, 'Delete all papers');
+  assert.doesNotMatch(code('panel/papers.js'), /note\(what, 'good'\); say\(what\)/);
+});
+
+test('Connectors: the question before disconnecting is heard, Escape keeps, and a note has one place that says it', async (t) => {
+  const list = { list: [{ id: 'mine', name: 'My calendar', kind: 'calendar', service: '', state: 'ready', where: '' }], calendars: CALENDARS, services: SERVICES, todos: [], encryptedOnly: false, cloudOk: '', cloud: '', workIq: false };
+  const s = part(t, (box, page) => { mountConnect(box, { ...page, tryIt() {} })(); }, { connect: list, 'connect-tools': { tools: [] } }); await settle();
+  press(s, 'Change: My calendar'); await settle(); press(s, 'Disconnect');
+  asked(s, /Disconnect it\?/)(); assert.equal(s.page.activeElement.textContent, 'Disconnect');
+  assert.equal(s.box.querySelector('#connect-note').attrs.role, undefined, 'say() says it');
+});
+
+test('Names: the question before "Delete all" is heard, and Escape keeps them', async (t) => {
+  const s = part(t, names.mount, { words: { words: [{ word: 'Siobhan', says: [] }, { word: 'Aoife', says: [] }] } }); s.load(); await settle();
+  press(s, 'Remove all'); asked(s, /Remove all of them/)(); assert.equal(s.page.activeElement.textContent, 'Remove all');
+});
+
+/** A page for Try it's own file (panel/look.js). */
+function tryIt(t) {
+  const was = { document: globalThis.document, MutationObserver: globalThis.MutationObserver };
+  t.after(() => Object.assign(globalThis, was));
+  const { page, $ } = screenOf(), said = [];
+  globalThis.document = Object.assign(page, { body: page.createElement('body') }); globalThis.MutationObserver = class { observe() {} };
+  return { page, $, said };
+}
+
+test('Try it: what a tap or typed words change in an app is said once when it comes from the computer; a timer\'s seconds are not said', async (t) => {
+  t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: 1_000_000 });
+  const { $, said } = tryIt(t);
+  const view = (n, words) => ({ view: { id: 's1', n, lines: [words] } });
+  let touched = 0;
+  const look = makeLook({ $, draw: (text) => { $('lens').textContent = text; }, say: (text) => said.push(text), busy: () => false, tryIt() {}, build() {}, call: async () => new Promise(() => {}),
+    post: async (name) => (name === 'do/app-open' ? view(1, 'first screen') : name === 'do/app-touch' ? view(2 + touched++, `screen after tap ${touched}`).view : {}) });
+  look.play({ id: 'plan', name: 'Time Plan' }, 'en', () => {}); await settle();
+  assert.match(said.at(-1), /first screen/, 'its first screen is heard when it is there');
+  said.length = 0; $('t-tap').onclick(); await settle();
+  assert.equal(said.filter((x) => /after tap 1/.test(x)).length, 1, String(said));
+  look.stop(); look.open({ kind: 'timer', do: 'set', seconds: 90, lang: 'en' }); await settle(); said.length = 0;
+  for (let i = 0; i < 5; i++) t.mock.timers.tick(1000);
+  assert.deepEqual(said, []);
+});
+
+test('"Hears better" is not read out again for each percent of its download', () => {
+  const { $ } = screenOf(), wrote = new WeakMap(), language = $('language'); language.value = 'en';
+  const health = { stt: { ok: false, note: 'Downloading 4%.' } };
+  const draw = runs(`${piece('panel.js', 'function drawHearing() {', '\n}')}\nreturn drawHearing;`, { $, health, settings: { betterHearing: true }, pauseWanted: false, BETTER_HEARS: ['en'], wrote, news: (el, text) => { if (wrote.get(el) === text) return false; wrote.set(el, text); el.textContent = text; return true; } });
+  $('better-hearing').checked = true; draw(); const live = () => $('better-note').attrs['aria-live'];
+  health.stt = { ok: false, note: 'Downloading 5%.' }; draw(); assert.equal(live(), 'off');
+  health.stt = { ok: true, note: 'In use.' }; draw(); assert.equal(live(), 'polite');
+});
+
+test('"More to say" has its headings one step under the title', () => {
+  assert.match(code('panel/look.js'), /make\('h2', '', words\[lang\]\[0\]\)/);
+});
+
+// Found with the computer's screens zoomed, with large text set in the browser, in a narrow window and under a finger.
+const sheet = () => fs.readFileSync(new URL('../panel.html', import.meta.url), 'utf8').match(/<style>([^]*?)<\/style>/)[1].replace(/\/\*[^]*?\*\//g, '');
+/** What stands inside every @media block that begins like this, as one text. */
+function media(query) {
+  const css = sheet(); let found = '';
+  for (let at = css.indexOf(`@media ${query}`); at >= 0; at = css.indexOf(`@media ${query}`, at + 1)) {
+    let deep = 0;
+    for (let i = css.indexOf('{', at); i < css.length; i++) {
+      deep += { '{': 1, '}': -1 }[css[i]] ?? 0;
+      if (!deep) { found += css.slice(css.indexOf('{', at) + 1, i); break; }
+    }
+  }
+  return found;
+}
+
+test('zoomed to 400%, the code for the phone is no taller than the window', () => {
+  assert.match(media('(max-width: 800px)'), /\.setup \.code \{ width: min\(240px, calc\(100vh - 48px\)\); \}/);
+});
+
+test("large text set in the browser makes the screens' text larger: sizes and line heights follow it", () => {
+  const fixed = sheet().split(/[;{}]/).filter((d) => /^\s*(font|font-size|line-height)\s*:/.test(d) && /\dpx/.test(d) && !/clamp\(9px/.test(d));       // the small picture of a display is a picture
+  assert.deepEqual(fixed.map((d) => d.trim()), []);
+  // a box around words grows with them; the line that marks the screen one is on keeps step with the menu's rows
+  assert.doesNotMatch(sheet(), /\.(name|menu button|lang|back|tabs button|field input|pick select) \{[^{}]*[ ;{]height: \d+px/);
+  assert.match(sheet(), /\.menu::before \{[^}]*translateY\(calc\(var\(--at, 0\) \* var\(--row\)\)\)/);
+});
+
+test('in a narrow window the choices in Settings are short enough to read, each under its name', () => {
+  const page = fs.readFileSync(new URL('../panel.html', import.meta.url), 'utf8');
+  for (const id of ['language', 'chinese']) assert.match(page, new RegExp(`<label class="small soft over" for="${id}">`), id);
+  const choices = [...page.match(/<select id="language"[^]*?id="better-part"/)[0].matchAll(/<option [^>]*>([^<]+)</g)].map((m) => m[1]);
+  assert.equal(choices.length, 5);
+  choices.push(...[...fs.readFileSync(new URL('../panel.js', import.meta.url), 'utf8').matchAll(/'((?:Whichever|Any )[^'\n]*)'/g)].map((m) => m[1]));
+  for (const words of choices) assert.ok(words.length <= 24, words);
+});
+
+test('in a narrow window the example in a field and a short answer on Try it fit', () => {
+  const narrow = media('(max-width: 480px)');
+  assert.match(narrow, /\.field :is\(input, textarea\) \{ font-size: 1rem;/);
+  assert.match(narrow, /#lens \{ font-size: 1rem; line-height: 1\.375rem; padding: 12px 16px; \}/);
+});
+
+test('under a finger what can be pressed is 44 high and wide; with a mouse nothing changes', () => {
+  const touch = media('(pointer: coarse)');
+  for (const what of ['.menu', '.lang', '.where > summary', '.tabs button', '.back', 'details.short > summary', 'button.text', '.buttons > a.text', '#line-workiq p.small > a.text', '.calendar .numbers a.text', '.option']) assert.ok(touch.includes(what), what);
+  assert.match(touch, /min-height: 44px; min-width: 44px/);
+});
+
+// Found by the second reader: keyboard help must not move a person who clicks or taps.
+test('Settings, Undo and Build with a click or a tap: the page does not jump and no field takes the keyboard', async () => {
+  const { page, $ } = screenOf({ 'save-bar': ['undo'] }), field = page.createElement('input'), top = page.createElement('h1'), hear = {};
+  const form = { addEventListener: (type, fn) => { hear[type] = fn; }, querySelector: () => null };
+  const listeners = {}; $('undo').addEventListener = (type, fn) => { listeners[type] = fn; };
+  runs(piece('panel.js', 'let lastField = null;', '\n});'), { $, form, dirty: true, note() {}, drawSettings: () => top.focus(), loadSettings() {} });
+  hear.focusin({ target: field }); $('undo').focus(); listeners.click({ detail: 1 });
+  assert.equal(page.activeElement, top, 'nothing but the drawing moved the focus');
+
+  const s = screenOf();
+  const build = runs(`${piece('panel.js', "async function build(request, failedId = ''", '\n}')}\nreturn build;`, { $: s.$, document: s.page, post: async () => ({ id: 'g' }), note() {}, t: (x) => x, watching: '', watchTurn: 0, refreshApps: async () => {} });
+  s.$('app-build').matches = () => false;                      // tapped: no focus ring
+  s.$('app-build').focus(); await build('pong'); assert.notEqual(s.page.activeElement, s.$('app-want'));
+});
+
+test('Try it: an order and a question in one sentence: the timer runs on, and the answer is read, before or after the tool', async (t) => {
+  t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: 1_000_000 });
+  const { $ } = tryIt(t);
+  const look = makeLook({ $, draw: (text) => { $('lens').textContent = text; }, say() {}, busy: () => false, tryIt() {}, build() {}, call: async () => new Promise(() => {}), post: async () => ({}) });
+  const timer = { kind: 'timer', do: 'start', seconds: 600, label: '', lang: 'en' };
+  assert.equal(look.answer({ also: [{ reply: 'Timer set.', tool: timer }] }), false, 'the words of the answer are shown');
+  assert.ok(look.asking, 'and the page still works');
+  look.answer({ tool: { do: 'x', kind: 'nothing-known' } });
+  t.mock.timers.tick(601_000); await settle();
+  assert.match($('lens').textContent, /Time/i, 'the timer that came with the question rings');
+  assert.match(fs.readFileSync(new URL('../panel.js', import.meta.url), 'utf8'), /if \(!await openTool\(r\)\) lens\([^\n]*r\.under/);
 });

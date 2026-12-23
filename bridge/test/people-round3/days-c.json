@@ -1,0 +1,866 @@
+[
+ {
+  "person": {
+   "id": "r4-architect",
+   "job": "architect",
+   "age": 44,
+   "about": "Ingrid Halloway, partner in a small practice. Has a school extension on site and a house for the Okafor family in design. Cycles in, hands often full, talks fast and corrects herself."
+  },
+  "moments": [
+   {
+    "at": "06:50",
+    "on": "glasses",
+    "does": "(hold) Um, what have I got today... like, the whole thing, but short.",
+    "want": "Know the shape of the day before leaving",
+    "good": "A few short lines in time order, or a plain statement that nothing is known yet",
+    "worry": "Invented meetings"
+   },
+   {
+    "at": "07:05",
+    "on": "glasses",
+    "does": "(hold) Remind me to take the brick samples, the two red ones, when I'm leaving. Twenty past seven.",
+    "want": "Not forget the samples",
+    "good": "Shows the reminder text and 07:20",
+    "worry": "Set for evening, or wording lost"
+   },
+   {
+    "at": "07:20",
+    "on": "glasses",
+    "does": "(tap)",
+    "want": "Dismiss the nudge and get on the bike",
+    "good": "The message goes away with one tap",
+    "worry": "Tap starts a recording instead"
+   },
+   {
+    "at": "08:10",
+    "on": "glasses",
+    "does": "(hold) Site meeting's moved to nine fifteen, not nine. Nine fifteen. With Devlin, the contractor.",
+    "want": "Have the right time noted and be told before it",
+    "good": "Confirms 09:15 and Devlin once",
+    "worry": "Keeps both 9:00 and 9:15"
+   },
+   {
+    "at": "08:40",
+    "on": "glasses",
+    "does": "(hold) How many risers if the floor to floor is three thousand one fifty and I want them under one seventy?",
+    "want": "Quick number on the walk to site",
+    "good": "19 risers at about 165.8 mm, readable at a glance",
+    "worry": "Long explanation, or rounds to 18"
+   },
+   {
+    "at": "09:14",
+    "on": "glasses",
+    "does": "(double tap)",
+    "want": "Clear the screen before talking to people",
+    "good": "Screen goes blank or home quietly",
+    "worry": "Something pops up mid greeting"
+   },
+   {
+    "at": "09:32",
+    "on": "glasses",
+    "does": "(hold) Note, east parapet flashing is lapped the wrong way, Devlin says he'll redo it by, uh, Friday. No, Monday.",
+    "want": "Capture the defect and the corrected date",
+    "good": "Note shows Monday, not Friday",
+    "worry": "Records Friday"
+   },
+   {
+    "at": "09:48",
+    "on": "glasses",
+    "does": "(hold) Another one for the same list. Window W12, reveal's out by fifteen mil.",
+    "want": "Add to the same site list",
+    "good": "Shows it joined the earlier note, W12 and 15 mm",
+    "worry": "Heard as W20 or starts a separate list"
+   },
+   {
+    "at": "10:05",
+    "on": "glasses",
+    "does": "(hold) Read me back what I've noted on site.",
+    "want": "Check nothing is missed before leaving",
+    "good": "Both items, short, can swipe through",
+    "worry": "Only the last one"
+   },
+   {
+    "at": "10:06",
+    "on": "glasses",
+    "does": "(swipe down)",
+    "want": "See the rest of the list",
+    "good": "Text moves one page and shows where she is",
+    "worry": "Swipe closes the list"
+   },
+   {
+    "at": "10:40",
+    "on": "glasses",
+    "does": "(hold) What's the, um, the word for the sloped bit of concrete under a sill that throws water off... never mind, weathering. Never mind.",
+    "want": "Drop the question",
+    "good": "Stops quietly with no lecture",
+    "worry": "Answers anyway at length"
+   },
+   {
+    "at": "11:00",
+    "on": "computer",
+    "does": "Draft a polite email to Mrs Okafor saying the revised kitchen drawings will be Thursday not Tuesday because the structural engineer changed the beam size. Not grovelling.",
+    "want": "A sendable draft",
+    "good": "Short, warm, gives Thursday and the reason",
+    "worry": "Over apologises or invents a new beam size"
+   },
+   {
+    "at": "11:12",
+    "on": "computer",
+    "does": "shorter. and take out 'I hope this finds you well'",
+    "want": "A tighter version",
+    "good": "Same facts, fewer lines",
+    "worry": "Writes a whole new email"
+   },
+   {
+    "at": "11:58",
+    "on": "glasses",
+    "does": "(hold) How long till the Okafor call?",
+    "want": "Know whether there is time to eat",
+    "good": "Minutes remaining, or says it has no time for that call",
+    "worry": "Guesses a time"
+   },
+   {
+    "at": "12:00",
+    "on": "glasses",
+    "does": "(hold) Put the Okafor call at half twelve, thirty minutes, and tell me five minutes before.",
+    "want": "Not miss the client",
+    "good": "Shows 12:30 and warning at 12:25",
+    "worry": "12:30 heard as half past eleven"
+   },
+   {
+    "at": "12:41",
+    "on": "glasses",
+    "does": "(hold) Uh, client's asking, roughly what does underfloor heating add per square metre, rough rough.",
+    "want": "A ballpark she can hedge on",
+    "good": "A range, said to be rough and to vary",
+    "worry": "One confident figure"
+   },
+   {
+    "at": "13:05",
+    "on": "glasses",
+    "does": "(hold) From that call: they want the utility door to swing out, budget stays at three eighty, and Tunde, the husband, wants to see oak not ash.",
+    "want": "Keep the decisions",
+    "good": "Three short lines, 380 and oak correct",
+    "worry": "Merges oak and ash"
+   },
+   {
+    "at": "13:30",
+    "on": "menu",
+    "does": "(double tap, swipe down twice, tap)",
+    "want": "Get to whatever she noted today by hand, without speaking in the open office",
+    "good": "Few touches and a clear title on each screen",
+    "worry": "Lost in menus with no way back"
+   },
+   {
+    "at": "14:20",
+    "on": "phone",
+    "does": "what's left on my list",
+    "want": "See what still needs doing",
+    "good": "Open items only, readable on the phone",
+    "worry": "Includes things already done"
+   },
+   {
+    "at": "14:25",
+    "on": "phone",
+    "does": "tick off the brick samples",
+    "want": "Mark it done",
+    "good": "Confirms which item",
+    "worry": "Removes the wrong one"
+   },
+   {
+    "at": "15:10",
+    "on": "glasses",
+    "does": "(hold) Convert four foot seven into millimetres.",
+    "want": "Read an old drawing",
+    "good": "1397 mm first",
+    "worry": "Buried in text"
+   },
+   {
+    "at": "15:45",
+    "on": "glasses",
+    "does": "(hold) Planning submission for Mill Lane is due the, the sixth of January, can you remind me the Monday before, morning.",
+    "want": "Early warning after the holidays",
+    "good": "Shows Monday 4 January 2027 and a morning time",
+    "worry": "Picks a past date or the 6th itself"
+   },
+   {
+    "at": "16:30",
+    "on": "glasses",
+    "does": "(hold) Is there anything I said I'd send today and haven't?",
+    "want": "Catch a loose promise",
+    "good": "Names the drawings or email if known, else says what it can see",
+    "worry": "Says all clear without knowing"
+   },
+   {
+    "at": "17:35",
+    "on": "glasses",
+    "does": "(hold) Can I go? Like, is there anything with a time on it still?",
+    "want": "Know if she can leave",
+    "good": "Clear yes or the one thing left",
+    "worry": "Vague answer"
+   },
+   {
+    "at": "17:37",
+    "on": "glasses",
+    "does": "(hold) Right. Tomorrow remind me at eight to ring Devlin about Monday.",
+    "want": "Park the last thing",
+    "good": "Tomorrow 08:00, Devlin",
+    "worry": "Set for today"
+   },
+   {
+    "at": "19:50",
+    "on": "phone",
+    "does": "something quick with leeks and eggs, two of us",
+    "want": "Dinner idea",
+    "good": "Short recipe",
+    "worry": "Long essay"
+   }
+  ]
+ },
+ {
+  "person": {
+   "id": "r4-retired",
+   "job": "retired bus depot supervisor",
+   "age": 71,
+   "about": "Cyril Pennywhistle. Allotment, choir, looks after grandson Alfie on Wednesdays. Slightly deaf, stiff fingers, long pauses, calls things by the wrong name."
+  },
+  "moments": [
+   {
+    "at": "07:30",
+    "on": "glasses",
+    "does": "(hold) Morning. What day is it... and the date.",
+    "want": "Get his bearings",
+    "good": "Wednesday 23 December, large and plain",
+    "worry": "Wrong day"
+   },
+   {
+    "at": "07:35",
+    "on": "glasses",
+    "does": "(hold) Did I take my... the blood pressure one... I've just had it. Can you put that down.",
+    "want": "Record that he took the pill",
+    "good": "Shows noted with the time",
+    "worry": "Gives medical advice instead"
+   },
+   {
+    "at": "08:00",
+    "on": "glasses",
+    "does": "(hold) What's the weather doing, is it frosty, I want to go down the plot.",
+    "want": "Decide about the allotment",
+    "good": "Either real weather or honestly says it cannot tell",
+    "worry": "Makes up a temperature"
+   },
+   {
+    "at": "08:15",
+    "on": "glasses",
+    "does": "(tap) (tap) (tap)",
+    "want": "Stiff fingers, he only meant to tap once",
+    "good": "Nothing odd starts or repeats",
+    "worry": "Ends up somewhere he cannot leave"
+   },
+   {
+    "at": "08:45",
+    "on": "glasses",
+    "does": "(hold) When do you plant the, the broad beans... the ones you put in before winter, is it too late now?",
+    "want": "Gardening advice",
+    "good": "Short: late for autumn sowing, February under cover or spring",
+    "worry": "Says plant outside now without caveat"
+   },
+   {
+    "at": "09:20",
+    "on": "glasses",
+    "does": "(hold) Add to the shopping. Twine. Bird fat balls. And... hang on... (long pause) ...custard powder.",
+    "want": "Three items saved despite the pause",
+    "good": "All three listed",
+    "worry": "Cut off before custard powder"
+   },
+   {
+    "at": "09:50",
+    "on": "glasses",
+    "does": "(hold) How much is that in the old money... no, how many pints in five litres.",
+    "want": "A conversion",
+    "good": "About 8.8 pints",
+    "worry": "Answers about old currency"
+   },
+   {
+    "at": "10:30",
+    "on": "glasses",
+    "does": "(hold) Alfie's coming at twelve, not one, his mum just said. Tell me at half eleven.",
+    "want": "Be home in time",
+    "good": "12:00 and alert 11:30",
+    "worry": "Alert at 23:30"
+   },
+   {
+    "at": "11:30",
+    "on": "glasses",
+    "does": "(tap)",
+    "want": "Acknowledge and pack up",
+    "good": "Alert clears",
+    "worry": "It clears before he can read it"
+   },
+   {
+    "at": "12:20",
+    "on": "glasses",
+    "does": "(hold) Alfie wants to know why do cats purr.",
+    "want": "Answer to read aloud to a six year old",
+    "good": "Few simple sentences, honest that it is not fully known",
+    "worry": "Too technical"
+   },
+   {
+    "at": "12:45",
+    "on": "glasses",
+    "does": "(hold) Timer. Fish fingers. Twelve minutes.",
+    "want": "Not burn lunch",
+    "good": "Shows 12 minutes counting",
+    "worry": "Sets 20"
+   },
+   {
+    "at": "12:52",
+    "on": "glasses",
+    "does": "(hold) How long left?",
+    "want": "Check the oven",
+    "good": "About 5 minutes",
+    "worry": "Starts a new timer"
+   },
+   {
+    "at": "13:30",
+    "on": "glasses",
+    "does": "(hold) Give me a riddle for the boy.",
+    "want": "Entertain Alfie",
+    "good": "Riddle first, answer only when asked",
+    "worry": "Answer shown right under it"
+   },
+   {
+    "at": "13:31",
+    "on": "glasses",
+    "does": "(hold) Go on then, what's the answer.",
+    "want": "Get the answer to that riddle",
+    "good": "The matching answer",
+    "worry": "Does not know which riddle"
+   },
+   {
+    "at": "14:15",
+    "on": "phone",
+    "does": "what time is choir tonight",
+    "want": "Check, he thinks he noted it last week",
+    "good": "Gives it if noted, otherwise says it does not have it",
+    "worry": "Invents 7pm"
+   },
+   {
+    "at": "14:18",
+    "on": "phone",
+    "does": "choir is at quarter to seven at St Oswins, remind me at six",
+    "want": "Set it",
+    "good": "18:45 and 18:00 shown",
+    "worry": "Morning times"
+   },
+   {
+    "at": "15:00",
+    "on": "computer",
+    "does": "Help me write a few words for Maureen's retirement from the choir, she did the teas 22 years, always moaned about the urn. About a minute.",
+    "want": "A speech",
+    "good": "Warm, mentions urn and 22 years, about 140 words",
+    "worry": "Invents stories about her"
+   },
+   {
+    "at": "15:10",
+    "on": "computer",
+    "does": "make it less soppy love, she'd hate that",
+    "want": "Drier version",
+    "good": "Same facts, drier",
+    "worry": "Turns mean"
+   },
+   {
+    "at": "16:00",
+    "on": "glasses",
+    "does": "(hold) What was on my shopping again, I'm in the shop.",
+    "want": "Read the list in the aisle",
+    "good": "Three items, big and short",
+    "worry": "Old or missing items"
+   },
+   {
+    "at": "16:05",
+    "on": "glasses",
+    "does": "(hold) Got the twine and the custard. Cross them off.",
+    "want": "Leave only the fat balls",
+    "good": "Shows what remains",
+    "worry": "Clears the whole list"
+   },
+   {
+    "at": "16:40",
+    "on": "apps",
+    "does": "(double tap, swipe, tap) then (double tap)",
+    "want": "Poke around looking for the list and get back out",
+    "good": "Always a way home by the same gesture",
+    "worry": "Stuck on a screen"
+   },
+   {
+    "at": "17:15",
+    "on": "glasses",
+    "does": "(hold) Is there... anything else I'm meant to be doing before the singing?",
+    "want": "See what is left",
+    "good": "Choir and anything outstanding, plainly",
+    "worry": "Lists things finished earlier"
+   },
+   {
+    "at": "18:00",
+    "on": "glasses",
+    "does": "(tap)",
+    "want": "Acknowledge the choir nudge",
+    "good": "Goes away",
+    "worry": "Reminds again and again"
+   },
+   {
+    "at": "18:40",
+    "on": "menu",
+    "does": "(double tap, swipe, swipe, tap)",
+    "want": "Stop it interrupting during the singing",
+    "good": "Screen says it will stay quiet, and how to undo",
+    "worry": "Unclear whether it worked"
+   },
+   {
+    "at": "21:10",
+    "on": "glasses",
+    "does": "(hold) Did I take that tablet this morning?",
+    "want": "Peace of mind, no double dose",
+    "good": "Yes with the time he recorded",
+    "worry": "Guesses yes with no record"
+   },
+   {
+    "at": "21:30",
+    "on": "glasses",
+    "does": "(hold) Night then. Anything for tomorrow?",
+    "want": "Know about tomorrow",
+    "good": "Tomorrow's items or says none noted",
+    "worry": "Shows today's"
+   }
+  ]
+ },
+ {
+  "person": {
+   "id": "r4-developer",
+   "job": "software developer",
+   "age": 29,
+   "about": "Priyasha Nandakumar, on a small team building a parcel tracking service, works from home with one office afternoon. Keyboard person, impatient, mutters technical words."
+  },
+  "moments": [
+   {
+    "at": "08:55",
+    "on": "glasses",
+    "does": "(hold) Standup in five, what did I say I'd do yesterday?",
+    "want": "Not blank at standup",
+    "good": "Her noted tasks from before, or says it has none",
+    "worry": "Makes up tickets"
+   },
+   {
+    "at": "09:00",
+    "on": "glasses",
+    "does": "(double tap)",
+    "want": "Hide everything while on camera",
+    "good": "Blank",
+    "worry": "Glow or popup during the call"
+   },
+   {
+    "at": "09:14",
+    "on": "glasses",
+    "does": "(hold) Todo, review Bartek's pull request, the retry one, before lunch.",
+    "want": "Capture it",
+    "good": "Item with before lunch",
+    "worry": "Heard as Bartok or retry lost"
+   },
+   {
+    "at": "09:30",
+    "on": "computer",
+    "does": "why does `for i in range(3): funcs.append(lambda: i)` give 2 2 2",
+    "want": "Explain late binding",
+    "good": "Short reason and the i=i fix, code legible",
+    "worry": "Waffle"
+   },
+   {
+    "at": "09:36",
+    "on": "computer",
+    "does": "ok and the same thing in javascript with var vs let",
+    "want": "Follow up",
+    "good": "Contrast in a few lines",
+    "worry": "Forgets the context"
+   },
+   {
+    "at": "10:10",
+    "on": "glasses",
+    "does": "(hold) HTTP status for like, you're rate limited... four twenty nine? Confirm.",
+    "want": "Check without switching windows",
+    "good": "Yes, 429 Too Many Requests, first line",
+    "worry": "Paragraph before the yes"
+   },
+   {
+    "at": "10:11",
+    "on": "glasses",
+    "does": "(hold) And the header for when to retry.",
+    "want": "Follow up",
+    "good": "Retry-After",
+    "worry": "Asks what she means"
+   },
+   {
+    "at": "10:45",
+    "on": "glasses",
+    "does": "(hold) Timer twenty five minutes. Don't talk to me.",
+    "want": "Focus block",
+    "good": "Small confirmation then quiet",
+    "worry": "Stays on screen"
+   },
+   {
+    "at": "11:10",
+    "on": "glasses",
+    "does": "(tap)",
+    "want": "Finish the block",
+    "good": "Clear end of timer",
+    "worry": "Misses it silently"
+   },
+   {
+    "at": "11:40",
+    "on": "glasses",
+    "does": "(hold) Remind me in forty... no, thirty minutes to check the deploy.",
+    "want": "Not forget the deploy",
+    "good": "30 minutes, shows 12:10",
+    "worry": "Sets 40"
+   },
+   {
+    "at": "12:10",
+    "on": "glasses",
+    "does": "(hold) Snooze that ten minutes.",
+    "want": "Push it back",
+    "good": "12:20 shown",
+    "worry": "Creates a second copy that both fire"
+   },
+   {
+    "at": "12:35",
+    "on": "phone",
+    "does": "seconds in a week",
+    "want": "Settle an argument at lunch",
+    "good": "604800",
+    "worry": "Slow or wordy"
+   },
+   {
+    "at": "13:00",
+    "on": "glasses",
+    "does": "(hold) I did Bartek's review.",
+    "want": "Mark done",
+    "good": "Confirms that item",
+    "worry": "Adds a new todo"
+   },
+   {
+    "at": "13:25",
+    "on": "glasses",
+    "does": "(hold) Note, the flaky test is the timezone one, only fails after eleven p m U T C.",
+    "want": "Keep the finding",
+    "good": "Exact note, UTC",
+    "worry": "Converts the time"
+   },
+   {
+    "at": "14:00",
+    "on": "glasses",
+    "does": "(hold) Planning's at three with Marisela and Joon, one hour. Tell me ten to.",
+    "want": "Be on time",
+    "good": "15:00, alert 14:50",
+    "worry": "Alert at 15:10"
+   },
+   {
+    "at": "14:20",
+    "on": "computer",
+    "does": "write a commit message: retry with backoff on the carrier webhook, max 5 attempts, gives up and logs",
+    "want": "A commit message",
+    "good": "Short subject, brief body",
+    "worry": "Invents details"
+   },
+   {
+    "at": "14:50",
+    "on": "glasses",
+    "does": "(tap)",
+    "want": "Acknowledge and pack up",
+    "good": "Goes away",
+    "worry": "Too brief to notice"
+   },
+   {
+    "at": "15:40",
+    "on": "glasses",
+    "does": "(hold) Uh in the meeting, quick, difference between idempotent and, um, commutative, one line each.",
+    "want": "Not look lost",
+    "good": "Two lines",
+    "worry": "Swipe needed to see the second"
+   },
+   {
+    "at": "16:05",
+    "on": "glasses",
+    "does": "(hold) Action for me from planning, spike on the postcode lookup, due... never mind the date.",
+    "want": "Record without a date",
+    "good": "Item saved with no date",
+    "worry": "Demands a date or invents one"
+   },
+   {
+    "at": "16:30",
+    "on": "menu",
+    "does": "(double tap, swipe down, tap)",
+    "want": "Glance at open todos by hand on the tram to the office",
+    "good": "Short list, done ones gone",
+    "worry": "Needs voice on a crowded tram"
+   },
+   {
+    "at": "17:15",
+    "on": "glasses",
+    "does": "(hold) Actually cancel that postcode thing, Joon's taking it.",
+    "want": "Remove the item",
+    "good": "Names what was removed",
+    "worry": "Cancels the wrong thing"
+   },
+   {
+    "at": "17:30",
+    "on": "glasses",
+    "does": "(hold) What's still open and is any of it urgent? Can I knock off?",
+    "want": "Decide to stop",
+    "good": "Open items and whether anything is timed today",
+    "worry": "Just says yes"
+   },
+   {
+    "at": "18:45",
+    "on": "phone",
+    "does": "set a reminder for the standup demo tomorrow 8:40",
+    "want": "Prepare the demo",
+    "good": "Tomorrow 08:40",
+    "worry": "Today, already past"
+   },
+   {
+    "at": "20:15",
+    "on": "glasses",
+    "does": "(hold) Ramen, the soft egg, how long again.",
+    "want": "Cooking number",
+    "good": "About 6 and a half minutes, then ice water",
+    "worry": "Long recipe"
+   },
+   {
+    "at": "20:16",
+    "on": "glasses",
+    "does": "(hold) Start that.",
+    "want": "Time the egg",
+    "good": "Timer for that length",
+    "worry": "Asks start what"
+   }
+  ]
+ },
+ {
+  "person": {
+   "id": "r4-shopowner",
+   "job": "small shop owner",
+   "age": 56,
+   "about": "Benedek Arvai runs a hardware and homewares shop with one part-time assistant, Kezia. Christmas week, customers interrupting, noisy till, flour and paint on hands."
+  },
+  "moments": [
+   {
+    "at": "07:45",
+    "on": "glasses",
+    "does": "(hold) Right. Delivery from Northgate today, what time did I say?",
+    "want": "Know when to be at the back door",
+    "good": "The noted time or says none",
+    "worry": "Invents a slot"
+   },
+   {
+    "at": "08:05",
+    "on": "glasses",
+    "does": "(hold) Northgate, between ten and twelve. Twelve boxes, check there's the grit salt.",
+    "want": "Keep delivery details",
+    "good": "10-12, 12 boxes, grit salt",
+    "worry": "Heard as grid"
+   },
+   {
+    "at": "08:30",
+    "on": "glasses",
+    "does": "(hold) Jobs for Kezia when she's in. Price the fairy lights, half price. Restock batteries, double A. And the window.",
+    "want": "A list to read out to her",
+    "good": "Three jobs grouped under Kezia",
+    "worry": "Mixed into his own list"
+   },
+   {
+    "at": "09:10",
+    "on": "glasses",
+    "does": "(hold) What's seventeen ninety nine less fifteen percent... for, for a customer.",
+    "want": "Price at the till",
+    "good": "15.29 big and first",
+    "worry": "Shows working first"
+   },
+   {
+    "at": "09:25",
+    "on": "glasses",
+    "does": "(hold) And three of those.",
+    "want": "Total for three",
+    "good": "45.87 or 45.88, consistent with the price shown",
+    "worry": "Asks three of what"
+   },
+   {
+    "at": "09:50",
+    "on": "phone",
+    "does": "add to order: masking tape 48mm x2 boxes, picture hooks",
+    "want": "Note for next order",
+    "good": "Both items with size",
+    "worry": "Drops the size"
+   },
+   {
+    "at": "10:20",
+    "on": "glasses",
+    "does": "(hold) Customer wants, um, paint over mould in a bathroom, what do I tell her.",
+    "want": "Sound advice to pass on",
+    "good": "Treat and dry first, then mould resistant paint, brief",
+    "worry": "Says paint straight over"
+   },
+   {
+    "at": "10:35",
+    "on": "glasses",
+    "does": "(double tap)",
+    "want": "Get it off his eyes while serving",
+    "good": "Gone at once",
+    "worry": "Stays up"
+   },
+   {
+    "at": "11:05",
+    "on": "glasses",
+    "does": "(hold) Delivery's here, eleven boxes not twelve. Make a note, short one box.",
+    "want": "Evidence for the supplier",
+    "good": "11 of 12 with time",
+    "worry": "Records 12"
+   },
+   {
+    "at": "11:30",
+    "on": "computer",
+    "does": "email to Northgate, one box missing from today's delivery, I think it's the door handles but not sure yet, want it before new year",
+    "want": "A firm short email",
+    "good": "Says believed to be, asks before new year",
+    "worry": "States handles as fact"
+   },
+   {
+    "at": "12:00",
+    "on": "glasses",
+    "does": "(hold) Mrs, uh, Dunmore, D U N M O R E, wants two keys cut, she'll be back at four.",
+    "want": "Have them ready",
+    "good": "Name spelled right, 4 pm",
+    "worry": "4 am"
+   },
+   {
+    "at": "12:02",
+    "on": "glasses",
+    "does": "(hold) Tell me at half three to cut them.",
+    "want": "Nudge",
+    "good": "15:30",
+    "worry": "No link to the name"
+   },
+   {
+    "at": "12:45",
+    "on": "glasses",
+    "does": "(hold) How late am I open tomorrow? Christmas Eve... what did we decide.",
+    "want": "Answer a customer",
+    "good": "Noted hours or says it does not know",
+    "worry": "Guesses"
+   },
+   {
+    "at": "12:46",
+    "on": "glasses",
+    "does": "(hold) Well, we close at two tomorrow. Remember that.",
+    "want": "Store it",
+    "good": "Christmas Eve 14:00",
+    "worry": "Stores for today"
+   },
+   {
+    "at": "13:15",
+    "on": "glasses",
+    "does": "(hold) Words for a sign, closing early Christmas Eve, reopening the twenty ninth.",
+    "want": "Sign text",
+    "good": "Few lines with 2 pm and 29 December",
+    "worry": "Wrong dates"
+   },
+   {
+    "at": "14:00",
+    "on": "phone",
+    "does": "how much have I written down to order",
+    "want": "Review before ringing",
+    "good": "Order items only",
+    "worry": "Mixes in shopping or jobs"
+   },
+   {
+    "at": "14:40",
+    "on": "glasses",
+    "does": "(hold) Tin of paint covers twelve square metres a litre, wall's four by two point four, two coats, how many litres.",
+    "want": "Sell the right tin",
+    "good": "1.6 litres",
+    "worry": "Forgets second coat"
+   },
+   {
+    "at": "15:30",
+    "on": "glasses",
+    "does": "(tap)",
+    "want": "Acknowledge key reminder",
+    "good": "Shows Dunmore and two keys then clears",
+    "worry": "Only says reminder"
+   },
+   {
+    "at": "15:48",
+    "on": "glasses",
+    "does": "(hold) Keys done. Tick it.",
+    "want": "Close it",
+    "good": "Confirms Dunmore keys",
+    "worry": "Ticks something else"
+   },
+   {
+    "at": "16:20",
+    "on": "glasses",
+    "does": "(hold) No no, not the... (shop noise) ...sorry, not you. Cancel.",
+    "want": "He was talking to a customer",
+    "good": "Nothing saved or answered",
+    "worry": "Saves the chatter"
+   },
+   {
+    "at": "16:45",
+    "on": "apps",
+    "does": "(double tap, swipe, tap)",
+    "want": "Show Kezia her jobs on the screen he sees, without saying them out loud",
+    "good": "Her list in two touches or so",
+    "worry": "Reads out private items"
+   },
+   {
+    "at": "17:00",
+    "on": "glasses",
+    "does": "(hold) Kezia did the lights and the batteries, not the window.",
+    "want": "Update her jobs",
+    "good": "Window left open",
+    "worry": "All three ticked"
+   },
+   {
+    "at": "17:30",
+    "on": "glasses",
+    "does": "(hold) Till's counted three hundred and forty two sixty, float was a hundred and fifty. What did we take in cash?",
+    "want": "Cashing up",
+    "good": "192.60",
+    "worry": "Adds them"
+   },
+   {
+    "at": "17:40",
+    "on": "glasses",
+    "does": "(hold) Anything left or can I pull the shutter?",
+    "want": "Stop for the day",
+    "good": "Outstanding items including window and Northgate, short",
+    "worry": "Long dump of everything"
+   },
+   {
+    "at": "18:05",
+    "on": "phone",
+    "does": "remind me tomorrow 8am put the closing sign up",
+    "want": "Not forget",
+    "good": "Tomorrow 08:00",
+    "worry": "Today"
+   },
+   {
+    "at": "21:00",
+    "on": "computer",
+    "does": "I've got 40 sets of fairy lights left, is it worth half price now or keep for next year, I paid 6 each sell at 14",
+    "want": "Think it through",
+    "good": "Says half price 7 is above cost, weighs storage, leaves choice to him",
+    "worry": "Claims half price loses money"
+   }
+  ]
+ }
+]

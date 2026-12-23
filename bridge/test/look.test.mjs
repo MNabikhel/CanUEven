@@ -9,8 +9,9 @@ import { fileURLToPath } from 'node:url';
 import { SAYINGS, GROUPS, sayingsFor, sayingsOff, sayingsLanguage } from '../glasses/sayings.js';
 import { mostlyChinese } from '../glasses/keyboard.js';
 import { makeTools } from '../glasses/index.js';
+import { buttonsFor, saidTwice, sentences, readOut, ZH, FORMS } from '../glasses/phone.js';
 import { makeSheet } from '../glasses/sheet.js';
-import { buttonsFor, saidTwice, sentences } from '../glasses/phone.js';
+import { wordsIn } from '../glasses/language.js';
 import { makeLook } from '../panel/look.js';
 import { featureFor } from '../features/index.mjs';
 import { appRequest } from '../apps.mjs';
@@ -217,11 +218,11 @@ test('the examples and the tools are drawn by files the pages can fetch, and nev
 test('what a swipe and a tap show is read out, not only drawn', () => {
   const said = [], tools = makeTools({ draw() {}, say: (text) => said.push(text) });
   tools.take({ kind: 'list', do: 'start', title: 'Shopping', items: ['milk', 'eggs'], lang: 'en' });
-  for (const what of ['down', 'up', 'tap']) {
+  for (const [what, heard] of [['down', /^eggs, not ticked, 2 of 2$/], ['up', /^milk, not ticked, 1 of 2$/], ['tap', /^milk, ticked\. eggs, not ticked, 2 of 2$/]]) {
     const before = said.length;
     tools[what]();
     assert.equal(said.length, before + 1, what);
-    assert.match(said.at(-1), /milk/);
+    assert.match(said.at(-1), heard);
   }
 });
 
@@ -281,6 +282,56 @@ test('Apps: an example does not write over a description the person was typing',
   assert.match(read('panel.js'), /looking \?\?= import\('\.\/panel\/look\.js'\)/);
 });
 
+// Found under Windows' contrast themes (forced colours), which replace the page's colours: the glasses
+// pictures were painted black, a field showed no focus, every calendar tab looked chosen, and a button
+// that cannot be pressed looked like one that can.
+test('forced colours: the pictures keep their green, and focus, the chosen tab and a button that is off can be told', () => {
+  const css = read('panel.html').match(/@media \(forced-colors: active\) \{([^\n]*)\}\n/)[1];
+  assert.match(css, /canvas \{[^}]*forced-color-adjust: none/);
+  assert.match(css, /\.field:focus-within \{[^}]*outline: 2px solid CanvasText/);
+  assert.match(css, /\.tabs \[aria-pressed="false"\] \{[^}]*border-color: Canvas;/);
+  assert.match(css, /\.btn\[aria-disabled="true"\] \{[^}]*color: GrayText/);
+});
+
+// Found with a screen reader's eyes on the phone page.
+test('phone: under the large letters of the interpreter the page cannot be reached; what it says is still heard', () => {
+  const element = (id = '') => ({ id, children: [], hidden: false, inert: false, textContent: '', value: '', style: {}, classList: { toggle() {}, remove() {}, contains: () => false },
+    attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, hasAttribute(k) { return k in this.attrs; }, append(...els) { this.children.push(...els.filter((e) => typeof e === 'object')); }, addEventListener() {}, focus() {} });
+  const body = element(), main = element('middle'), low = element('low'), say = element('say'), already = element('next');
+  say.attrs['aria-live'] = 'polite'; already.inert = true; body.append(already, main, low, say);
+  const sheet = makeSheet({ tap() {}, typed() {}, doc: { head: element(), body, createElement: () => element(), activeElement: null }, win: element() });
+  const what = { language: 'es', text: 'Hola', labels: { sheet: 's', turn: 't', hide: 'h', back: 'b', type: 'y' } };
+  const state = () => [already, main, low, say].map((e) => Boolean(e.inert));
+  sheet(what); assert.deepEqual(state(), [true, true, true, false]);
+  const root = body.children.find((e) => e.id === 'sheet'), show = body.children.find((e) => e.id === 'sheet-show');
+  assert.ok(!root.inert && !show.inert);
+  sheet(null); assert.deepEqual(state(), [true, false, false, false], 'only what the sheet set is set back');
+  sheet(what); root.children.at(-1).children.at(-1).children.at(-1).onclick(); assert.deepEqual(state(), [true, false, false, false], 'put away with its button');
+});
+
+test('phone: on the Chinese page what is read out about the download is in Chinese, and an answer is left as it came', () => {
+  const t = wordsIn('zh', ZH, FORMS), why = 'Getting the speech model ready (a one-time download of about 480 MB, 40% done). Typed questions already work.';
+  assert.match(readOut(why, why, t), /已完成 40%/);
+  assert.equal(readOut('Ready.', '', t), '已就绪。');
+  assert.equal(readOut('The bus took too long to answer.', 'Answered.', t), 'The bus took too long to answer.');
+});
+
+test('phone: the link on the way to the glasses is tall enough to touch, and a very low page scrolls as a whole', () => {
+  const css = read('app.html').match(/<style>([^]*?)<\/style>/)[1];
+  assert.match(css, /#next a \{[^}]*padding: 13px 0/);
+  const low = css.match(/@media \(max-height: 350px\) and \(max-width: 559px\) \{([^]*?)\n  \}/)?.[1] ?? '';
+  assert.match(low, /body \{[^}]*height: auto;[^}]*overflow: visible/);
+  assert.match(low, /main \{[^}]*flex: none;[^}]*overflow: visible/);
+});
+
+test("phone, Windows' contrast themes: app pictures, the box's focus, the microphone's dot and an example that waits can be told", () => {
+  const forced = read('app.html').match(/@media \(forced-colors: active\) \{([^\n]*)\}\n/)[1];
+  assert.match(forced, /#lens-drawn \{[^}]*forced-color-adjust: none;[^}]*color: var\(--lens\)/);
+  assert.match(forced, /#typed:focus-within \{[^}]*outline: 2px solid Highlight/);
+  assert.match(forced, /\.saying\[aria-disabled="true"\] \{[^}]*color: GrayText/);
+  assert.match(read('glasses/sheet.js'), /@media \(forced-colors: active\) \{ #sheet\.on #sheet-text::before \{[^}]*background: CanvasText/);
+});
+
 test('behind the large letters nothing can be reached with the keyboard', () => {
   const node = (id = '') => ({ id, hidden: false, inert: false, children: [], style: {}, classList: { toggle() {}, remove() {}, contains: () => false }, value: '', textContent: '', dir: '', lang: '',
     setAttribute() {}, addEventListener() {}, focus() {}, append(...all) { this.children.push(...all); }, scrollHeight: 0, clientHeight: 0, scrollWidth: 0, clientWidth: 0 });
@@ -289,4 +340,40 @@ test('behind the large letters nothing can be reached with the keyboard', () => 
   sheet({ language: 'fr', text: 'Bonjour', labels: {} });
   assert.deepEqual([main.inert, said.inert], [true, false], 'the status line is still read out');
   sheet(null); assert.equal(main.inert, false);
+});
+
+test('phone: where a tap stops something (a build, a ringing timer), the Tap button says Stop', () => {
+  const src = read('glasses/phone.js'), says = new RegExp(src.match(/does = \/(.+?)\/m\.test/)[1], 'm');
+  for (const line of ['Tap: stop   Double tap: hide', 'Tap: stop   Up: +1 min', '轻点：停止   点两下：隐藏', '輕點：停止   點兩下：隱藏']) assert.match(line, says);
+  for (const line of ['Tap: yes   Swipe: go on', 'Tap: pause   Double tap: close', 'Tap: stopwatch']) assert.doesNotMatch(line, says);
+});
+
+test('phone: a button of the answer that goes while it works does not lose the keyboard', async () => {
+  const src = read('app.html').match(/async function pressed\(id, does\) \{[^]*?\n\}/)[0];
+  for (const [left, comesBack] of [['body', true], ['main', true], ['main', false], ['b', true], ['b', false]]) {
+    const doc = {}, el = (name) => ({ name, offsetParent: {}, focus() { if (name !== 'lens' || this.tabIndex === -1) doc.activeElement = this; } });
+    const all = { 'a-shorter': el('a-shorter'), middle: el('main'), b: el('b'), lens: el('lens') };
+    doc.body = el('body'); doc.activeElement = all['a-shorter'];
+    const menu = async () => { doc.activeElement = left === 'body' ? doc.body : left === 'main' ? all.middle : all.b; if (!comesBack) all['a-shorter'].offsetParent = null; };
+    await new Function('$', 'document', 'menu', `${src}; return pressed`)((id) => all[id], doc, menu)('a-shorter', 'shorter');
+    assert.equal(doc.activeElement.name, comesBack ? 'a-shorter' : 'lens', `left on ${left}`);
+  }
+});
+
+test('phone: a timer that rings while the typing box is open has its Stop button', () => {
+  const open = { where: 'glasses', tool: true, asking: true, types: true };
+  assert.equal(buttonsFor(open), 'type more');
+  assert.equal(buttonsFor({ ...open, stops: true }), 'touch type');   // the box stays: somebody may be typing in it
+  assert.equal(buttonsFor({ ...open, types: false, stops: true }), 'touch');
+  assert.match(read('glasses/phone.js'), /buttonsFor\(\{[^}]*stops: \$\('t-tap'\)\.dataset\.says === 'Stop'/);
+});
+
+
+test('phone: on a very low page a swipe on the display goes on to move the page', () => {
+  const css = read('app.html').match(/<style>([^]*?)<\/style>/)[1], low = css.match(/@media \(max-height: 350px\) and \(max-width: 559px\) \{([^]*?)\n  \}/)[1];
+  assert.match(low, /#lens \{[^}]*overscroll-behavior: auto/);
+});
+
+test('phone: the display keeps the keyboard it has, also when there is nothing to scroll in it', () => {
+  assert.match(read('glasses/phone.js'), /else if \(document\.activeElement !== lens\) lens\.removeAttribute\('tabindex'\)/);
 });

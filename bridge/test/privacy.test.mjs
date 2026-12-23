@@ -88,3 +88,27 @@ test('a page of another website is not listened to, even with the key; the pages
     assert.equal((await send('ask-text', headers)).status, 200, JSON.stringify(headers));
   }
 });
+
+test('a page of another website cannot read either, also with the key; opening CanUEven still works', async (t) => {
+  const w = await watched(t, { env: { REMOTE_URL: 'https://my-mac.example.net' } });
+  const own = `http://192.168.1.20:${w.port}`;                       // what the stand-in phone calls it
+  const read = async (route, headers) => (await w.get(route, { headers })).status;
+  for (const headers of [
+    { 'Sec-Fetch-Site': 'cross-site', 'Sec-Fetch-Mode': 'no-cors', 'Sec-Fetch-Dest': 'image' },
+    { 'Sec-Fetch-Site': 'same-site', 'Sec-Fetch-Mode': 'cors', 'Sec-Fetch-Dest': 'empty', Origin: `http://localhost:${w.port + 1}` },
+    { 'Sec-Fetch-Site': 'cross-site', 'Sec-Fetch-Mode': 'navigate', 'Sec-Fetch-Dest': 'iframe' },
+    { Origin: 'https://evil.example' }, { Referer: 'https://evil.example/a-page' }, { Origin: 'null' },
+  ]) {
+    for (const route of ['health', 'do/photo', '']) assert.equal(await read(route, headers), 403, `${route} ${JSON.stringify(headers)}`);
+  }
+  for (const headers of [
+    {},                                                                                        // no browser, or one that says nothing
+    { 'Sec-Fetch-Site': 'none', 'Sec-Fetch-Mode': 'navigate', 'Sec-Fetch-Dest': 'document' },  // typed, or from the scanned code
+    { 'Sec-Fetch-Site': 'cross-site', 'Sec-Fetch-Mode': 'navigate', 'Sec-Fetch-Dest': 'document' },   // a link to it
+    { 'Sec-Fetch-Site': 'same-origin', 'Sec-Fetch-Mode': 'cors', Origin: 'https://proxy.example.net' },
+    { Referer: `${own}/k/x/` }, { Origin: 'https://my-mac.example.net' }, { Referer: 'https://my-mac.example.net/k/x/' },
+    { Referer: 'https://elsewhere.example/', Accept: 'text/html,application/xhtml+xml' },     // over plain http a link says only this
+  ]) {
+    assert.equal(await read('', headers), 200, JSON.stringify(headers));
+  }
+});

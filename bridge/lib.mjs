@@ -7,7 +7,7 @@ import net from 'node:net';
 import os from 'node:os';
 import qrcode from 'qrcode-generator';
 import path from 'node:path';
-import { replaceFile } from './update.mjs';
+import { replaceFile, PROXY } from './update.mjs';
 import { withoutSecrets } from './settings.mjs';            // settings.mjs uses this file too; both only call each other later
 
 /** Split a command line into arguments, honouring "double" and 'single' quotes,
@@ -180,6 +180,25 @@ export function pcmToFloat32(pcm) {
   return out;
 }
 
+/** The numbers Whisper reads, from the speech library's own part for them. Whisper wants 30 seconds, and the library
+ *  works out the silence behind a short question as well. Silence is the same everywhere: one moment of it is enough.
+ *  A moment is one column of 10 ms. With only a few hundred columns some numbers differ in their last digit from
+ *  the library's, so 8 seconds are always worked out (test/measure/hearing-features.mjs compares them). */
+const LEAST_FRAMES = 800;
+export async function whisperFeatures(extractor, audio) {
+  const { hop_length: hop, n_samples: whole, nb_max_frames: most } = extractor.config;
+  const enough = Math.max(LEAST_FRAMES, Math.ceil(audio.length / hop) + 10) * hop;   // 0.1 s behind the sound: the last moment holds none of it
+  const { input_features: short } = await extractor(audio, { max_length: Math.min(whole, enough) });
+  const [, bands, frames] = short.dims;
+  if (frames >= most) return short;
+  const all = new Float32Array(bands * most);
+  for (let b = 0; b < bands; b++) {
+    all.fill(short.data[(b + 1) * frames - 1], b * most, (b + 1) * most);
+    all.set(short.data.subarray(b * frames, (b + 1) * frames), b * most);
+  }
+  return new short.constructor('float32', all, [1, bands, most]);
+}
+
 /** Whisper marks non-speech as [BLANK_AUDIO], (silence), [Music] and so on; drop those.
  *  It also "hears" stock phrases in a recording with no words in it; drop those too. */
 export function cleanTranscript(text) {
@@ -231,6 +250,14 @@ export function forgetAfterMs(setting) {
   return Number.isFinite(n) && n >= 0 ? Math.round(n * 60000) : 600000;
 }
 
+/** A certificate that is not yet or no longer good: far more often this computer's clock than the other end.
+ *  fetch and the service libraries keep the reason in "cause". */
+export function looksOutOfDate(error) {
+  for (let e = error; e; e = e.cause) if (/^CERT_(HAS_EXPIRED|NOT_YET_VALID)$/.test(e.code ?? '')) return true;
+  return false;
+}
+export const outOfDateWords = (name) => `${name} could not be reached safely: its certificate looks out of date to this computer. Check that the date and time on the computer are right (switch on automatic time), then try again.`;
+
 /** Calls forget once the bridge has been idle for the given time, so a conversation leaves
  *  memory when the time runs out, not only when the next question comes.
  *  busy(): a question has started, so no earlier timer cuts it. idle(ms): it has ended.
@@ -257,15 +284,21 @@ export function withoutPaths(message, instead = 'the speech model could not be o
   return /[\\/]/.test(said.replace(/\bhttps?:\/\/[^\s"'`]+/g, '')) ? instead : said;
 }
 
+/** Is this a web page, where something else was asked for? A hotel or company network answers every address with its
+ *  sign-in page until the person has signed in. No model file and no calendar begins like this. */
+export const isWebPage = (text) => /^\uFEFF?\s*<(?:!doctype\s+html|html\b|head\b|body\b|title\b|script\b|meta\b|\?xml|!--)/i.test(String(text).slice(0, 500));
+
 /** One plain sentence, with what to do next, for a speech model that could not be downloaded.
  *  message: the speech library's own error, such as "fetch failed", which says nothing to a
  *  person. Anything not recognised is kept (on one line), so nothing is lost, unless it names a folder. */
-export function speechModelProblem(message, model, { isDefault = false, mb = 77 } = {}) {
+export function speechModelProblem(message, model, { isDefault = false, mb = 77, proxy = false } = {}) {
   const text = String(message ?? '');
   const full = /ENOSPC|EDQUOT/.test(text);
   const noWay = /fetch failed|ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|ENETUNREACH|EHOSTUNREACH|socket hang up|CERT_|certificate/i.test(text);
   const refused = !noWay && /\b(?:EACCES|EPERM|EROFS)\b/.test(text);          // the folder, or a program that guards it; not a connection a firewall refused
+  const page = /\bweb page\b/.test(text);                                        // see isWebPage
   const reason = full ? 'the disk is full'
+    : page ? 'this network showed a web page instead, as a sign-in page or a block page does'
     : refused ? 'this computer did not let CanUEven save it in its folder'
     : /Forbidden access|Unauthorized access|\b40[13]\b/.test(text) ? 'the download was refused (a company network may block it)'
       : /Could not locate file/.test(text) ? (isDefault ? 'the speech model was not found there' : `the speech model named in STT_MODEL (${model}) was not found there`)
@@ -276,6 +309,8 @@ export function speechModelProblem(message, model, { isDefault = false, mb = 77 
   const next = full ? 'Free some space on the disk, and CanUEven tries again in a few minutes or when you ask a spoken question. '
     : refused ? 'Move the CanUEven folder into your own user folder (not Documents or Desktop), then start CanUEven again. On a company computer, ask IT whether a security tool stopped it. '
     : wrongName ? 'Check the name in STT_MODEL in bridge/.env, or remove that line to use the standard speech model, then start CanUEven again. '
+      : page ? 'Open any website in your browser and sign in if it asks, and CanUEven tries again in a few minutes or when you ask a spoken question. On a company computer, ask IT whether huggingface.co is allowed. '
+    : noWay && proxy ? `${PROXY} On a company computer, ask IT whether this computer may reach huggingface.co without the proxy. CanUEven tries again in a few minutes or when you ask a spoken question. `
       : 'Connect to the internet, and CanUEven tries again in a few minutes or when you ask a spoken question. '
         + 'On a company computer, ask IT whether huggingface.co is allowed. ';
   return `The speech model${isDefault ? ` (about ${mb} MB)` : ''} is downloaded once from huggingface.co, and that did not work: ${reason}. `
@@ -378,7 +413,7 @@ export function retryLater({ waitMs, now = Date.now }) {
     failed(name, error) { failures.set(name, { error, until: now() + waitMs }); },
     blocked(name) {
       const f = failures.get(name);
-      if (f && now() < f.until) return f.error;
+      if (f && now() < f.until && f.until - now() <= waitMs) return f.error;    // further off: the clock was set back
       failures.delete(name);
       return null;
     },
@@ -450,6 +485,9 @@ export function chatModels(native) {
   return (native?.models ?? []).filter((m) => m.type === 'llm')
     .map((m) => ({ id: m.key, name: m.display_name || m.key, loaded: Boolean(m.loaded_instances?.length) }));
 }
+
+/** A computer with no room for even the smallest model that is offered. */
+export const tooSmallForAModel = (memory) => !fitsMemory(SMALLEST_OFFERED, memory);
 
 /** Can a model of this size be loaded on a computer with this much memory? Unknown sizes count
  *  as fitting. A model takes about its file size, and the computer needs the rest for itself. */
@@ -765,7 +803,7 @@ export function languageNote(question, script = 'simplified') {
  *  zone: the phone's time zone, used only when this computer knows it; it is not named to the model. */
 export function nowNote(question, now = Date.now(), zone = '', script = 'simplified') {
   const q = String(question ?? '');
-  if (!/\b(?:today|tonight|tomorrow|yesterday|now|this (?:week|month|year|morning|evening|weekend|season)|(?:next|last) (?:week|month|year)|until|ago|how old|what (?:year|day|date|month|time)|upcoming|currently|current|latest)\b|今天|今晚|明天|昨天|后天|後天|前天|现在|現在|目前|这周|這週|本周|本週|下周|下週|上周|上週|这个月|這個月|今年|明年|去年|还有多久|還有多久|几岁|幾歲|多大了/i.test(q)) return '';
+  if (!/\b(?:today|tonight|tomorrow|yesterday|now|this (?:week|month|year|morning|evening|weekend|season)|(?:next|last) (?:week|month|year)|until|ago|how old|what (?:year|day|date|month|time)|upcoming|currently|current|latest|till|the time(?: please)?$|tell me the time|how long have i (?:got|left))\b|今天|今晚|明天|昨天|后天|後天|前天|现在|現在|目前|这周|這週|本周|本週|下周|下週|上周|上週|这个月|這個月|今年|明年|去年|还有多久|還有多久|几岁|幾歲|多大了/i.test(q)) return '';
   const zh = isChinese(q), show = (timeZone) => {
     const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone, weekday: 'long', day: 'numeric', month: zh ? 'numeric' : 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(now).map((x) => [x.type, x.value]));
     if (!zh) return ` (Now it is ${p.weekday} ${p.day} ${p.month} ${p.year}, ${p.hour}:${p.minute}.)`;
@@ -819,10 +857,27 @@ export function cleanReply(message, { question = '', script = 'simplified', less
   return lessHelps ? notes.thought : notes.thoughtModel;
 }
 
+/** The bytes of a reply as they arrive. signal: what can stop the request; once it has, the reading ends with its reason.
+ *  Node.js 20, and 22 before 22.23.4, can leave the next read unanswered for good when a request is stopped after its
+ *  reply has arrived in full. Cancelling the reader answers it. */
+export async function* replyBytes(body, signal) {
+  if (!signal || !body.getReader) { yield* body; return; }
+  const reader = body.getReader(), stop = () => { reader.cancel().catch(() => {}); };
+  if (signal.aborted) stop(); else signal.addEventListener('abort', stop, { once: true });
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      signal.throwIfAborted();
+      if (done) return;
+      yield value;
+    }
+  } finally { signal.removeEventListener('abort', stop); stop(); }
+}
+
 /** Read a streamed chat completion (server-sent events) and report progress.
  *  body: the response body (async iterable of bytes). onProgress({ thinking, answer }) is
- *  called as text arrives. Resolves to a message object like a non-streamed reply. */
-export async function readChatStream(body, onProgress) {
+ *  called as text arrives. signal: what stops the request. Resolves to a message object like a non-streamed reply. */
+export async function readChatStream(body, onProgress, signal) {
   const decoder = new TextDecoder();
   let buffer = '', content = '', reasoning = '', finish = '', errorNext = false, usage = null, declined = false, ended = false;
   const calls = [];                          // tool requests, which arrive in pieces: [{ id, name, arguments }]
@@ -864,14 +919,14 @@ export async function readChatStream(body, onProgress) {
     reasoning += delta.reasoning_content ?? delta.reasoning ?? '';
     if (content.length + reasoning.length !== before) onProgress?.(splitReply(content, reasoning, { partial: true }));
   };
-  for await (const chunk of body) {
+  for await (const chunk of replyBytes(body, signal)) {
     buffer += decoder.decode(chunk, { stream: true });
     const lines = buffer.split('\n');
     buffer = lines.pop();
     lines.forEach((l) => line(l.trimEnd()));
   }
   line(buffer.trimEnd());
-  // neither a reason to finish nor the closing line: the reply is not all of it
+  // ended tidily with no end mark at all: the server was stopped in the middle, and half an answer (or half an app) is not the whole
   if (!finish && !ended) throw Object.assign(new Error('The reply ended early.'), { said: '' });
   const asked = calls.filter((c) => c?.name);
   return { content, reasoning_content: reasoning, ...(asked.length ? { tool_calls: asked } : {}), ...(finish === 'length' ? { stopped: 'length' } : {}), ...(declined || finish === 'content_filter' ? { declined: true } : {}), ...(usage ? { usage } : {}) };

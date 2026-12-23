@@ -62,6 +62,9 @@ export async function fetchModel(folder, { model = MODEL, progress = () => {}, g
       let failed = null;
       try {
         const r = await get(model.from + f.name, { signal: signal ? AbortSignal.any([stop.signal, signal]) : stop.signal });
+        // a network's sign-in page (see isWebPage in lib.mjs)
+        // a refusal with a page (403, 404) is still a refusal
+        if (r.status === 511 || (r.ok && /^text\/html/i.test(r.headers?.get('content-type') ?? ''))) throw new Error('a web page arrived');
         if (!r.ok) throw new Error(r.status === 404 ? 'Could not locate file' : `${r.status} from the server`);
         const sum = crypto.createHash('sha256');
         let got = 0;

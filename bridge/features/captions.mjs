@@ -5,7 +5,8 @@
 //
 // What is overheard belongs to other people. It is never written to disk or to the log, and none
 // of it goes to a model or a speech service on the internet, whatever the settings say: the
-// wearer agreed to send their own questions there, not what others say.
+// wearer agreed to send their own questions there, not what others say. Nor to a speech program
+// set up with STT_CMD, which may send it anywhere: the built-in speech model hears it instead.
 import { isChinese, isLocalUrl, cleanTranscript } from '../lib.mjs';
 
 const MOST_SOUND = 32000 * 30;             // the speech model takes 30 seconds at most
@@ -33,7 +34,7 @@ const ZH = [
   [/^(?:开始|開始|打开|打開|开启|開啟)?(?:旁听|旁聽)(?:模式|一下)?$/u, 'listen'],
   [/^(?:开始|開始)?(?:帮我听着|幫我聽著|跟着听|跟著聽|陪我(?:一起)?(?:听|聽)|(?:跟|和)我一起(?:听|聽))$/u, 'listen'],
   [/^(?:停止|关闭|關閉|关掉|關掉|结束|結束|关|關)(?:实时|實時|即时|即時)?(?:字幕|旁听|旁聽)$/u, 'stop'],
-  [/^把(?:字幕|旁听|旁聽)(?:关掉|關掉|关闭|關閉|关了|關了|停掉)$/u, 'stop'],
+  [/^(?:把)?(?:字幕|旁听|旁聽)(?:关掉|關掉|关闭|關閉|关了|關了|停掉)$/u, 'stop'],
 ];
 const SIT_IN = /(?:我想|能不能|可不可以|可以|能).*(?:旁听|旁聽)/u;   // asking whether one may sit in on a class or in court
 
@@ -257,7 +258,7 @@ export default {
   group: 'people',
   says: [
     { en: 'Start captions', zh: '开始字幕', command: true, about: { en: 'Shows what people around you say, as text. Ask them first.', zh: '把周围的人说的话显示成文字。请先问他们。' } },
-    { en: 'Listen along', zh: '旁听', command: true, about: { en: 'A tap then shows the last 30 seconds. Ask them first.', zh: '轻点就能看最近 30 秒说了什么。请先问他们。' } },
+    { en: 'Listen along', zh: '旁听', command: true, about: { en: 'A tap then shows what you were asked. Ask them first.', zh: '轻点就能看别人问了你什么。请先问他们。' } },
   ],
   ready: ({ cfg }) => !speechGoesOut(cfg),
   match: (text) => { const want = captionsRequest(text); return want && { want }; },
@@ -275,7 +276,7 @@ export default {
       if (!Buffer.isBuffer(body) || !body.length || body.length > MOST_SOUND) throw Object.assign(new Error('Send up to 30 seconds of sound.'), { status: 400 });
       if (speechGoesOut(ctx.cfg)) throw Object.assign(new Error(NO_SPEECH.en), { status: 403 });
       const lang = query.get('lang');
-      const { text, language } = await ctx.hear(body, /^[a-z]{2,3}$/.test(lang ?? '') ? [lang] : ctx.cfg.languages ?? []).catch(quietly);
+      const { text, language } = await ctx.hear(body, /^[a-z]{2,3}$/.test(lang ?? '') ? [lang] : ctx.cfg.languages ?? [], { others: true, zh: ctx.zh }).catch(quietly);
       const said = cleanTranscript(text);
       return { text: looped(said) ? '' : said, lang: language ?? '', held: worthHolding(said) };
     },

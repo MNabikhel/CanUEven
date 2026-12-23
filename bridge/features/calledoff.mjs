@@ -1,0 +1,39 @@
+// The words that call something off, and the order with such a word in the same breath ("三点提醒我开会，算了"), which
+// sets nothing, as nothing is done yet. What they do to an order already given is takeback.mjs.
+import { keptRequest } from './kept.mjs';
+import { toolRequest } from './basics.mjs';
+import { inPlainChinese } from './chinese.mjs';
+
+// the whole of what was said, without its commas and full stops. A question (吗, ？, ?) is none of these
+const WORD = /^(?:啊|哎呀?|唉|呃|嗯+|哦|噢|那个|那個|那|还是|還是|好吧|好了)*(?:(?:帮我|幫我)?取消(?:掉|它|吧)?|算(?:了|啦)|不要(?:了|啦)|不用(?:了|啦)|当我没说|當我沒說)+(?:啊|呀|啦|吧|了|喔|哦|噢|咯|囉)*$/u;
+const EN_WORD = /^(?:(?:oh|ok|okay|um+|uh+|er+|no|nah|yeah|wait|sorry|actually|please) )*(?:never ?mind(?: that)?|(?:cancel|scratch|forget|delete|remove) (?:that|this|it)|forget about (?:that|it))(?: (?:please|thanks|thank you|then|actually))*$/i;
+const UNDO = /^(?:帮我|幫我|请|請)?(?:撤回|撤销|撤銷|撤消)(?:一下)?(?:(?:刚才|剛才|刚刚|剛剛|上一步)(?:的|那个|那個|那条|那條|那一步|操作)?|那个|那個|操作)?[吧啦了]?$/u;
+const EN_UNDO = /^(?:(?:oh|ok|okay|um+|uh+|er+|no|wait|sorry|actually|please) )*(?:take (?:that|it) back|take back (?:that|it)|undo(?: (?:that|this|it|the last one))?)(?: (?:please|thanks|thank you))*$/i;
+const plain = (text) => String(text ?? '').replace(/[\s，,。.、！!…~～]+/gu, ' ').trim();
+export const undoWord = (text) => UNDO.test(plain(text).replace(/ /g, '')) || EN_UNDO.test(plain(text));
+export function cancelWord(text) {
+  const said = plain(text);
+  return WORD.test(said.replace(/ /g, '')) || EN_WORD.test(said);
+}
+
+/** "<an order>，算了": true when what stands before the word is an order that would be carried out. */
+export async function calledOffOrder(said, ctx) {
+  const text = String(said ?? '').replace(/^(?:(?:ok|okay|um+|uh+|hey|now|can you|could you|would you|will you)\b[,. ]*)+/i, '');     // said before the wish itself
+  // "add ladder wax, never mind, to the shopping list": the word stands before the list is named
+  if (/^\s*(?:please )?(?:add|put)\b.*?\S[,.]?\s+(?:never ?mind|scratch that|forget (?:it|that)|cancel that)[,.]?\s+(?:to|on|onto) (?:the|my|that) [\w ]*list[\s.!]*$/i.test(String(text ?? ''))) return true;
+  if (/^\s*(?:please )?(?:add|put)\b.*?\S[,.]?\s+(?:never ?mind|scratch that)[\s.!]*$/i.test(String(text ?? ''))) return true;
+  const got = String(text ?? '').match(/^(.*[^\s，,。.！!…])\s*[，,。.！!…]+\s*([^，,。.！!…]+)[\s。.！!…]*$/su);
+  if (!got || !cancelWord(got[2])) return false;
+  const head = await inPlainChinese(got[1], ctx) ?? got[1];
+  const asked = toolRequest(head);
+  return (asked?.kind === 'timer' && ['start', 'clock', 'far', 'wake', 'alarm'].includes(asked.do))
+    || (asked?.kind === 'list' && ['add', 'start', 'make'].includes(asked.do))
+    || asked?.kind === 'quiz' || keptRequest(head)?.do === 'keep';
+}
+
+/** The order and the word in one breath. Asked before the features that would carry the order out. */
+export const sameBreath = {
+  name: 'calledoff',
+  match: async (text, ctx) => (await calledOffOrder(text, ctx) ? { do: 'nothing' } : null),
+  run: async (asked, ctx) => ({ reply: ctx.zh ? '好的，那就不弄了。' : 'OK, nothing was set.' }),
+};

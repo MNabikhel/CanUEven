@@ -5,7 +5,10 @@ import crypto from 'node:crypto';
 import { makeGlassStore, inWords } from '../glassapps/store.mjs';
 import { makeRunner } from '../glassapps/runner.mjs';
 import { dropHeard } from './hears.mjs';
-import { digits, soundsApart } from '../glassapps/heard-names.mjs';
+import { appOff, offSaid } from './off.mjs';
+import { mayUse } from '../assistant/allowed.mjs';
+import { zoneLine } from './connect.mjs';
+import { digits, namesIn, soundsApart } from '../glassapps/heard-names.mjs';
 
 const MOST_SOUND = 32000 * 31;             // 30 seconds of 16 kHz 16-bit sound, and one to spare
 
@@ -16,7 +19,7 @@ export function glassApps(ctx) {
     store = makeGlassStore(ctx.appsFolder);
     // the part connectors/ is looked for once an app wants it; it may not be there
     const bring = () => import('../connectors/index.mjs').then((m) => m.connectorsFor(ctx.folder), (e) => { if (e.code !== 'ERR_MODULE_NOT_FOUND') console.log(`Connectors could not be used: ${e.message}`); return null; });
-    runner = makeRunner({ store, connectors: () => (connectors ??= bring()), log: (line) => console.log(line) });
+    runner = makeRunner({ store, may: (id) => !ctx.folder || mayUse(ctx.folder)(id), connectors: () => (connectors ??= bring()), log: (line) => console.log(line) });
     process.on('exit', () => runner.flush());
     runner.watchSources().catch((e) => console.log(`Connectors could not be used: ${e.message}`));
   }
@@ -36,6 +39,8 @@ const CLOSE = /^(?:close|quit|exit|stop) (.{1,60})$/i;
 const CLOSE_ZH = /^(?:请|請|帮我|幫我)*(?:关闭|關閉|关掉|關掉|退出)(.{1,30})$/u;
 // "the Next Up app", "the app Next Up", "Next Up应用": the word "app" says that an app is meant
 const APP_WORD = /^(?:(?:the|my) )?app(?: called| named)? (.+)$|^(.+?) app$|^(?:应用程序|應用程式|应用程式|应用|應用|小程序|小程式)(.+)$|^(.+?)(?:这个|這個)?(?:应用程序|應用程式|应用程式|应用|應用|小程序|小程式)$/iu;
+
+const WHICH = /^(?:which app|哪个应用|哪個應用)[:：] ?(.+)$/iu;
 
 const NUMBERS = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
 /** A name as it sounds, more or less: no case, spaces, marks or "the", numbers as digits. */
@@ -73,6 +78,9 @@ export function appWish(text, apps, { heard = false } = {}) {
   const s = tidy(text);
   if (!s || s.length > 90) return null;
   if (LIST.test(s) || LIST_ZH.test(s)) return { do: 'list' };
+  // "Which app: Score / Promises": how talk/apps.mjs says that it is one of these
+  const which = s.match(WHICH)?.[1].split(' / ').map((n) => named(apps, n)).filter(Boolean);
+  if (which?.length) return { do: 'several', what: 'near', apps: which };
   for (const [what, ...ways] of [['open', OPEN, OPEN_ZH], ['delete', DELETE, DELETE_ZH], ['close', CLOSE, CLOSE_ZH]]) {
     for (const way of ways) {
       const m = s.match(way), said = m && (m[1] ?? m[2])?.trim();
@@ -83,10 +91,13 @@ export function appWish(text, apps, { heard = false } = {}) {
       if (whole) return found(whole);
       const w = said.match(APP_WORD), inner = w && (w[1] ?? w[2] ?? w[3] ?? w[4])?.trim();
       // "open store", "open dead board": a name heard with one letter or one sound wrong is offered, not opened
-      if (!inner && how.heard && how.sure && !/^(?:显|顯)/.test(s)) { const slip = apps.filter((a) => sounds(a).some((n) => /^[a-z]{5}/.test(n) && apart(n, soundOf(said)) === 1)), close = slip.length ? slip : byEar(apps, said, 1); if (close.length) return { do: 'several', what: 'near', apps: close }; }
+      if (!inner && how.heard && how.sure && !/^(?:显|顯)/.test(s) && !/^(?:(?:my|our) |我的)/i.test(said)) { const slip = apps.filter((a) => sounds(a).some((n) => /^[a-z]{5}/.test(n) && apart(n, soundOf(said)) === 1)), close = slip.length ? slip : byEar(apps, said, 1); if (close.length) return { do: 'several', what: 'near', apps: close }; }
       if (!inner) continue;
       const app = named(apps, inner, how);
       if (app) return found(app);
+      // "open the Promise app": nearly the name, and the word "app"
+      const bareName = inner.replace(/^(?:the|my) /i, ''), like = what === 'open' && how.sure ? namesIn(bareName.toLowerCase(), apps).filter((m) => m.to - m.from === bareName.length) : [];
+      if (like.length === 1) return found(like[0].app);
       // "open the pizza app": surely an app, but none of these. "start an app business" is a question.
       if (what !== 'close' && (/^(?:open|launch|delete|remove|uninstall) (?:the|my) /i.test(s) || /^(?:打|启|啟|开|開|删|刪|卸)/.test(s)) && !/^(?:the |my )?(?:(?:app )?store|.*\b(?:mobile|phone|web|new|other|first|last|same|right|wrong))$|^(?:一个|一個|一下|个|個|手机|手機|新|其他|别的|別的|这个|這個|那个|那個|所有|网页|網頁)/iu.test(inner) && /^(?:(?:the|my) )?[\p{L}\p{N}' -]{2,30}$/iu.test(inner)) return { do: 'none', said: inner.replace(/^(?:the|my) /i, '') };
     }
@@ -107,8 +118,12 @@ async function listed(apps, ctx) {
 }
 const need = (body) => (body && typeof body === 'object' && !Buffer.isBuffer(body) ? body : {});
 const langOf = (v) => (['zh', 'zh-Hant'].includes(v) ? v : 'en');
-/** What an app works with stays when the request that opened it is over, and has the settings as they are now. */
-export const lasting = (ctx, lang) => ctx.later({ text: lang === 'en' ? 'open' : '打开', typed: true });
+/** What an app works with stays when the request that opened it is over, and has the settings as they are now.
+ *  An app keeps to this computer's time of day: zoneLine says so when the phone's clock shows another. */
+export const lasting = (ctx, lang) => {
+  const kept = ctx.later({ text: lang === 'en' ? 'open' : '打开', typed: true });
+  return Object.assign(kept, { zoneLine: zoneLine({ zone: ctx.zone, zh: kept.zh }) });
+};
 
 const glassapps = {
   name: 'app', group: 'apps',
@@ -131,6 +146,13 @@ const glassapps = {
   },
   async run(asked, ctx) {
     const { store: apps, runner: run } = glassApps(ctx), zh = ctx.zh;
+    // switched off for the assistant: saying so neither opens nor deletes it (the list of apps, and a tap there, are by hand)
+    if (asked.app && asked.do !== 'close' && appOff(ctx, asked.app)) return offSaid(ctx, appOff(ctx, asked.app));
+    if (asked.do === 'several') {
+      const on = asked.apps.filter((a) => !appOff(ctx, a));
+      if (!on.length) return offSaid(ctx, appOff(ctx, asked.apps[0]));
+      asked = { ...asked, apps: on };
+    }
     if (asked.app) asked = { ...asked, app: await inWords(asked.app, ctx.lang, ctx.script) };
     if (asked.do === 'open') {
       used(asked.app.id);
@@ -166,9 +188,9 @@ const glassapps = {
 
   phone: {
     'POST app-open': async (ctx, { body }) => {
-      const { runner: run } = glassApps(ctx), { id, lang, hour12 } = need(body), l = langOf(lang);
+      const { runner: run } = glassApps(ctx), { id, lang, hour12, zone } = need(body), l = langOf(lang);
       used(String(id));
-      return run.open(String(id), { lang: l, hour12, ctx: lasting(ctx, l) });
+      return run.open(String(id), { lang: l, hour12, ctx: lasting(Object.assign(ctx, { zone: String(zone ?? '').slice(0, 64) }), l) });
     },
     'GET app-look': async (ctx, { query }) => glassApps(ctx).runner.look(query.get('s'), query.get('n'), lasting(ctx, langOf(query.get('lang'))), ctx.cancel),
     'POST app-touch': async (ctx, { body }) => { const b = need(body); return glassApps(ctx).runner.touch(b.s, b, lasting(ctx, langOf(b.lang))); },
@@ -178,7 +200,7 @@ const glassapps = {
       return glassApps(ctx).runner.sound(b.s, { hear: b.hear, sound, words: b.words, why: b.why }, lasting(ctx, langOf(b.lang)));
     },
     'POST app-close': async (ctx, { body }) => glassApps(ctx).runner.close(need(body).s),
-    'GET app-reminders': async (ctx) => ({ reminders: glassApps(ctx).runner.reminders(), home: await glassApps(ctx).runner.home(ctx) }),
+    'GET app-reminders': async (ctx) => ({ reminders: glassApps(ctx).runner.reminders().map((r) => ({ ...r, in: r.at - Date.now() })), home: await glassApps(ctx).runner.home(ctx) }),
     'POST app-due': async (ctx, { body }) => glassApps(ctx).runner.due(need(body).id, ctx),
     'POST app-forget': async (ctx) => { glassApps(ctx).runner.forgetReminders(); return {}; },         // "forget everything"; what apps keep has its own button
     'POST app-delete': async (ctx, { body }) => {

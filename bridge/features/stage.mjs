@@ -72,7 +72,11 @@ function save(ctx, body) {
   if (!Number.isFinite(wanted) || wanted < 0 || wanted > LONGEST_TALK) throw refuse(`Minutes can be 0 to ${LONGEST_TALK}. Leave it empty to count up.`);
   if (kind === 'points' && !pointLines(text).length) throw refuse('Write at least one point first.');
   const title = oneLine(body.title, LONGEST_TITLE) || oneLine(text.split('\n')[0].replace(/^[-*•]\s*/, '').split('|')[0], 40) || 'Talk';
-  if (body.id) talkOf(ctx, body.id, 5);                                     // it was deleted in another window meanwhile: say so
+  if (body.id) {
+    const now = talkOf(ctx, body.id, 5), mark = (x) => JSON.stringify([x?.title, x?.kind, x?.minutes, x?.text]);   // it was deleted in another window meanwhile: say so
+    // was: the talk as the form got it. Changed since, and not to these very words: nothing is written over it
+    if (body.was && mark(now) !== mark(body.was) && mark(now) !== mark({ title, kind, minutes: Math.round(wanted), text })) return { changed: true, now };
+  }
   else if (allTalks(ctx).length >= MOST_TALKS) throw refuse(`There are ${MOST_TALKS} talks already. Delete one first.`);
   const id = body.id || crypto.randomBytes(6).toString('hex'), file = fileOf(ctx, id);
   try { writeText(file, writeTalk({ title, kind, minutes: Math.round(wanted), text })); }   // never half a talk, also when the computer stops now
@@ -145,8 +149,8 @@ export default {
     let n = 0, shut = false; try { n = allTalks(ctx, true).length; } catch { shut = true; }
     const on = stillSent();
     const en = [shut && 'talks on disk; their folder cannot be opened: see My things', n && `${n} ${n === 1 ? 'talk' : 'talks'} on disk, to delete under My things`, on && 'a text sent to the glasses, in memory for ten minutes at most'].filter(Boolean).join('; ');
-    const zh = [shut && '磁盘上有演讲，但文件夹无法打开，请看“我的内容”', n && `磁盘上有 ${n} 份演讲，在“我的内容”里删除`, on && '内存里有一段发给眼镜的文字，最多留十分钟'].filter(Boolean).join('；');
-    return en ? { en: `From the computer: ${en}.`, zh: `来自电脑：${zh}。`, ...(n ? { few: { en: `${n} ${n === 1 ? 'talk' : 'talks'}`, zh: `${n} 份演讲`, at: 'My things' } } : {}) } : null;
+    const zh = [shut && '存着演讲，但文件夹无法打开，请看“我的内容”', n && `存着 ${n} 个演讲，可在“我的内容”里删除`, on && '暂存着一段发给眼镜的文字，最多留十分钟'].filter(Boolean).join('；');
+    return en ? { en: `From the computer: ${en}.`, zh: `来自电脑：${zh}。`, ...(n ? { few: { en: `${n} ${n === 1 ? 'talk' : 'talks'}`, zh: `${n} 个演讲`, at: 'My things' } } : {}) } : null;
   },
   async match(text, ctx) {
     const asked = stageRequest(text);
@@ -181,7 +185,8 @@ export default {
       if (body.length > MOST_SOUND) throw refuse('That is more than 30 seconds of sound.', 413);
       if (!hasSpeech(body).speech) return { text: '' };
       const languages = ctx.cfg.languages ?? [], others = languages.filter((l) => l !== 'zh');
-      return { text: cleanTranscript((await ctx.hear(body, query.get('lang') === 'zh' ? ['zh'] : others.length ? others : languages)).text) };
+      // the room is heard too: never by a speech program set up with STT_CMD
+      return { text: cleanTranscript((await ctx.hear(body, query.get('lang') === 'zh' ? ['zh'] : others.length ? others : languages, { others: true, zh: ctx.zh })).text) };
     },
     'GET stage-wait': async () => stillSent() ?? new Promise((resolve) => {
       const answer = () => { clearTimeout(over); waiting = waiting.filter((w) => w !== answer); resolve(stillSent() ?? {}); };

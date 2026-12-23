@@ -2,8 +2,10 @@
 // they do with taps and swipes (glasses/), and that their screens fit on the display.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { timerRequest } from '../features/timers.mjs';
 import basics, { toolRequest, lengthOfTime, readList, readQuiz, toolText } from '../features/basics.mjs';
 import { makeTools } from '../glasses/index.js';
+import { meaning } from '../features/talk.mjs';
 import { bigDigits } from '../glasses/blocks.js';
 import { wrap, cut, clock, LINES, pixelsOf } from '../glasses/text.js';
 
@@ -20,14 +22,14 @@ test('a clear request opens a tool, with what it is for', () => {
   const start = (s, label = '') => ({ kind: 'timer', do: 'start', seconds: s, label });
   for (const [said, want] of [
     ['Set a timer for five minutes.', start(300)], ['Can you start a 10 minute timer?', start(600)], ['5 minute timer', start(300)],
-    ['remind me in 20 minutes to check the oven', start(1200, 'check the oven')], ['remind me to call mum in half an hour', start(1800, 'call mum')],
+    ['remind me in 20 minutes to check the oven', { ...start(1200, 'check the oven'), remind: true }], ['remind me to call mum in half an hour', { ...start(1800, 'call mum'), remind: true }],
     ['set a pasta timer for 9 minutes', start(540, 'pasta')], ['set a timer for 30 hours', { kind: 'timer', do: 'tooLong' }],
     ['stop the timer', { kind: 'timer', do: 'stop' }], ['How much time is left on the timer?', { kind: 'timer', do: 'show' }],
     ['make a shopping list with milk, eggs and bread', { kind: 'list', do: 'start', title: 'Shopping list', items: ['milk', 'eggs', 'bread'] }],
-    ['add butter and jam to my list', { kind: 'list', do: 'add', title: '', items: ['butter', 'jam'] }], ['show my shopping list', { kind: 'list', do: 'show' }],
+    ['add butter and jam to my list', { kind: 'list', do: 'add', title: '', items: ['butter', 'jam'] }], ['show my shopping list', { kind: 'list', do: 'show', name: 'shopping' }],
     ['make a packing list for the beach', { kind: 'list', do: 'make', topic: 'packing list for the beach' }], ['Quiz me on the planets', { kind: 'quiz', do: 'make', topic: 'the planets' }],
-    ['设置一个五分钟的计时器', start(300)], ['二十分钟后提醒我关火', start(1200, '关火')], ['取消计时器', { kind: 'timer', do: 'stop' }], ['计时器还剩多久？', { kind: 'timer', do: 'show' }],
-    ['購物清單：牛奶、雞蛋和麵包', { kind: 'list', do: 'start', title: '購物清單', items: ['牛奶', '雞蛋', '麵包'] }], ['把黄油加到购物清单', { kind: 'list', do: 'add', title: '', items: ['黄油'] }],
+    ['设置一个五分钟的计时器', start(300)], ['二十分钟后提醒我关火', { ...start(1200, '关火'), remind: true }], ['取消计时器', { kind: 'timer', do: 'stop' }], ['计时器还剩多久？', { kind: 'timer', do: 'show' }],
+    ['購物清單：牛奶、雞蛋和麵包', { kind: 'list', do: 'start', title: '購物清單', items: ['牛奶', '雞蛋', '麵包'] }], ['把黄油加到购物清单', { kind: 'list', do: 'add', title: '', name: 'shopping', items: ['黄油'] }],
     ['做一个去海边的行李清单', { kind: 'list', do: 'make', topic: '去海边的行李清单' }], ['考考我太阳系的知识', { kind: 'quiz', do: 'make', topic: '太阳系' }],
   ]) assert.deepEqual(toolRequest(said), want, said);
 });
@@ -80,6 +82,22 @@ function setUp(more = {}) {
   return got;
 }
 const five = { kind: 'timer', do: 'start', seconds: 300, label: 'pasta', lang: 'en' };
+
+test('a reminder shows whole minutes until the last one, then seconds; a timer keeps its seconds', () => {
+  for (const [said, lang, minutes] of [['remind me in 30 minutes to stir', 'en', '30 min'], ['半小时后提醒我关火', 'zh', '30分钟']]) {
+    const g = setUp(), seen = new Set();
+    g.tools.take({ ...timerRequest(said), lang });
+    assert.ok(g.screen.includes(minutes), g.screen);
+    const from = g.drawn.length;
+    for (let i = 0; i < 29 * 60 - 1; i++) { g.pass(1); seen.add(g.screen); }
+    assert.ok(seen.size <= 62 && g.drawn.length - from <= 62, `one picture a minute, and the clock: ${seen.size}`);   // the time of day in words is not in this screen
+    g.pass(1); assert.equal(g.time, '1:00');
+    g.pass(1); assert.equal(g.time, '0:59');
+  }
+  const t = setUp(); t.tools.take({ ...timerRequest('set a timer for 30 minutes'), lang: 'en' });
+  assert.equal(t.time, '30:00'); t.pass(5); assert.equal(t.time, '29:55');
+  const paused = setUp(); paused.tools.take({ ...timerRequest('remind me in 30 minutes'), lang: 'en' }); paused.pass(30); paused.tools.tap(); assert.equal(paused.time, '29:30', 'paused, it says what is left exactly');
+});
 
 test('timer: it counts down, pauses, goes on, takes a minute more, and rings', () => {
   const g = setUp();
@@ -201,4 +219,78 @@ test('a quiz or a practice talk from before the settings changed, refused while 
     answer({ over: OLD }); await soon(); assert.ok(t.rings, 'and goes on ringing');
     t.tap(); assert.equal(t.open, kind); assert.match(on.replace(/\s+/g, ' '), /settings were changed/, kind);
   }
+});
+
+test('timer: "remove two minutes from the pasta timer" takes time off it and does not stop it', () => {
+  const less = (seconds, which = {}) => ({ kind: 'timer', do: 'add', seconds: -seconds, ...which });
+  for (const [said, want] of [['Remove two minutes from the pasta timer', less(120, { name: 'pasta' })], ['delete one minute from the egg timer', less(60, { name: 'egg' })],
+    ['clear 5 minutes from the timer', less(300)], ['Take two minutes off the pasta timer, please', less(120, { name: 'pasta' })], ['take a minute off of the timer', less(60)],
+    ['从意面计时器减掉两分钟', less(120, { name: '意面' })], ['把计时器减少一分钟', less(60)], ['從計時器去掉兩分鐘', less(120)],
+    ['remove the two minute timer', { kind: 'timer', do: 'stop', length: 120 }], ['delete the pasta timer', { kind: 'timer', do: 'stop', name: 'pasta' }], ['删掉两分钟的计时器', { kind: 'timer', do: 'stop', length: 120 }]]) assert.deepEqual(toolRequest(said), want, said);
+  const g = setUp(), say = (said) => { g.tools.away(); g.tools.take({ ...toolRequest(said), lang: 'en' }); };
+  g.tools.take(five); say('remove two minutes from the pasta timer'); assert.equal(g.time, '3:00');
+  say('take five minutes off the pasta timer'); assert.equal(g.time, '0:00', 'never below zero'); g.pass(1); assert.match(g.screen, /Time's up/); assert.doesNotMatch(g.screen, / ago/, 'it has only just rung');
+});
+
+test('timer: more time for one that rings, or the same again, though the question has taken it off the display', () => {
+  const rings = () => { const g = setUp(); g.tools.take({ ...five, seconds: 60 }); g.pass(65); assert.ok(g.tools.rings); g.say = (said) => { g.tools.away(); g.tools.take({ ...toolRequest(said), lang: 'en' }); }; return g; };
+  let g = rings(); g.say('add 2 minutes to the pasta timer'); assert.equal(g.time, '2:00');
+  g = rings(); g.say('restart the timer'); assert.equal(g.time, '1:00');
+  g = rings(); g.say('add 2 minutes to the egg timer'); assert.match(g.screen, /No timer is running/);
+  g = rings(); g.tools.away(); g.pass(121); g.say('add 2 minutes'); assert.match(g.screen, /No timer is running/, 'too long ago');
+  g = rings(); g.say('show the timer'); g.say('add 2 minutes'); assert.match(g.screen, /No timer is running/, 'only the first thing asked after it');
+});
+
+test('"make it ten" changes what was just started, and "undo" puts it back, a timer and a line on a list', () => {
+  const g = setUp();
+  const say = (said) => {
+    g.pass(1);                                                          // which tool did something last goes by the clock
+    g.tools.away();
+    const got = meaning(said, { about: g.tools.about, has: g.tools.has, last: null, apps: [], calendar: false });
+    g.tools.take({ ...(got.tool ?? toolRequest(got.say)), lang: 'en' });
+  };
+  g.tools.take(five);
+  say('make it ten minutes'); assert.match(g.time, /^(10:00|9:5)/);
+  say('undo'); assert.match(g.time, /^(5:00|4:5)/);
+  say('undo'); assert.match(g.time, /^(10:00|9:5)/, 'once more puts it forward again');
+  g.tools.take({ kind: 'list', do: 'start', title: 'Shopping list', items: ['milk', 'eggs'], lang: 'en' });
+  say('chuck some bread on there'); assert.match(g.screen, /bread/);
+  say('undo'); assert.doesNotMatch(g.screen, /\] bread/); assert.match(g.screen, /\] eggs/);
+});
+
+test('a long name gives way, never the fact: that a timer is paused and at what, on the first screen and in the list', () => {
+  const long = "grandmother's slow beef stew in the oven with all the vegetables";
+  const g = setUp();
+  g.tools.take({ ...five, label: long });
+  g.tools.tap(); g.tools.away();
+  assert.match(g.tools.note, /\.\.\.: paused at 5:00$/);
+  g.tools.take({ kind: 'timer', do: 'start', seconds: 600, label: 'tea', lang: 'en' });
+  g.tools.take({ kind: 'timer', do: 'show', lang: 'en' });
+  assert.match(g.screen.split('\n').find((l) => l.includes('5:00')), /\.\.\.  \(paused\)$/);
+});
+
+test('timer: a list in words that does not hold them all says how many more there are', () => {
+  const g = setUp();
+  g.tools.take({ kind: 'timer', do: 'start', timers: [1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ seconds: n * 60, label: '' })), lang: 'en' });
+  assert.match(g.screen, /and 2 more/);
+  assert.ok(g.screen.split('\n').length <= LINES);
+});
+
+test('a reminder is still called one while it is paused', () => {
+  const g = setUp();
+  g.tools.take({ kind: 'timer', do: 'start', seconds: 600, label: '', at: g.t + 600000, lang: 'en' });
+  g.tools.take({ kind: 'timer', do: 'pause', lang: 'en' });
+  assert.match(g.screen, /^Reminder  \(paused\)/);
+});
+
+test('focus: a pause keeps the round in sight; breathing: no "last breath" before the first one', () => {
+  const g = setUp();
+  g.tools.take({ kind: 'focus', do: 'start', work: 25, rest: 5, lang: 'en' });
+  g.tools.tap();
+  assert.match(g.screen, /^Focus, paused\nRound 1\n/);
+  const b = setUp();
+  b.tools.take({ kind: 'breathe', do: 'start', pattern: [4, 0, 6, 0], breaths: 1, lang: 'en' });
+  assert.doesNotMatch(b.screen, /Last breath/);
+  b.t += 5000; b.tools.tap();                  // paused, which draws it again
+  assert.match(b.screen, /^Last breath/);
 });

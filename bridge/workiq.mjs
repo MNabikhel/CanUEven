@@ -24,7 +24,7 @@
 //   - Apps the AI builds never use it.
 //   - With it on, answers go to another device only over an encrypted connection, and
 //     questions and answers are never printed in the bridge's output (server.mjs).
-import { splitReply, isLoopbackAddress, parseCommand } from './lib.mjs';
+import { splitReply, isLoopbackAddress, parseCommand, replyBytes } from './lib.mjs';
 
 /** Work IQ's own tools that create, change, delete or send, under the names its online server
  *  and its program give them, and the one that accepts licence terms. CanUEven never offers them. */
@@ -35,6 +35,10 @@ export const WRITE_TOOLS = ['create_entity', 'update_entity', 'delete_entity', '
 const plain = (name) => String(name).toLowerCase().replace(/[-_.]/g, '');
 const WRITES = new Set(WRITE_TOOLS.map(plain));
 const NAME = /^[A-Za-z0-9][\w.-]{0,59}$/;
+/** Words in a tool's name that say it sends, deletes or changes something, also for a tool that is not on the list above. */
+const CHANGES = new Set('send delete remove create update change edit write post reply forward move copy add set patch put upload share cancel accept decline invite schedule mark publish insert archive do draft respond rsvp book'.split(' '));
+const writes = (tool) => WRITES.has(plain(tool)) || /^(?:send|delete|remove|create|update)/.test(plain(tool))
+  || String(tool).split(/[-_.]|(?<=[a-z0-9])(?=[A-Z])/).some((word) => CHANGES.has(word.toLowerCase()));
 
 /** How Microsoft documents starting its Work IQ program for an AI app. */
 export const WORK_IQ_PROGRAM = ['npx', '-y', '@microsoft/workiq', 'mcp'];
@@ -76,7 +80,7 @@ export function workIqConfig(env, { cloud, llmUrl }) {
   if (!tools.length) throw new Error('WORK_IQ_TOOLS is empty. Leave it out to use the usual tool, "ask".');
   for (const tool of tools) {
     if (!NAME.test(tool)) throw new Error(`WORK_IQ_TOOLS has "${tool}", which is not a tool name.`);
-    if (WRITES.has(plain(tool))) throw new Error(`WORK_IQ_TOOLS has "${tool}", a tool that changes things in Microsoft 365. CanUEven only reads.`);
+    if (writes(tool)) throw new Error(`WORK_IQ_TOOLS has "${tool}", a tool that changes things in Microsoft 365. CanUEven only reads.`);
   }
   if (via === 'program') {
     const command = env.WORK_IQ_CMD ? parseCommand(env.WORK_IQ_CMD) : WORK_IQ_PROGRAM;
@@ -117,7 +121,7 @@ function described(tool) {
  *  call(name, args, { signal, onNote }) -> the text that came back; throws what to do if it failed
  *  check()    -> throws what to do if the program cannot be used as it is */
 export function programLookUp(program, workIq) {
-  const allowed = (name) => workIq.tools.includes(name) && !WRITES.has(plain(name));
+  const allowed = (name) => workIq.tools.includes(name) && !writes(name);
   async function offered({ signal } = {}) {
     const all = await program.tools({ signal });
     const mine = all.filter((t) => allowed(t.name) && t.annotations?.destructiveHint !== true);
@@ -246,9 +250,9 @@ export function fromOutput(output) {
  *  allowed: the tool names the model may use. Any other tool stops the reading with an error,
  *  and onForbidden() is called so that the request can be cut off.
  *  Resolves to { content, reasoning_content, used: [tool names], failed: [{ tool, reason }] }. */
-export async function readToolStream(body, { onProgress = null, allowed = [], onForbidden = null } = {}) {
+export async function readToolStream(body, { onProgress = null, allowed = [], onForbidden = null, signal = null } = {}) {
   const decoder = new TextDecoder();
-  let buffer = '', content = '', reasoning = '', waiting = '', result = null, failure = null, forbidden = '';
+  let buffer = '', content = '', reasoning = '', waiting = '', result = null, failure = null, forbidden = '', ended = false;
   const used = [], failed = [];
   const check = (tool) => { if (tool && !allowed.includes(tool) && !forbidden) { forbidden = tool; onForbidden?.(tool); } };
   const tell = () => {
@@ -265,7 +269,7 @@ export async function readToolStream(body, { onProgress = null, allowed = [], on
       case 'tool_call.success': check(nameOf(ev)); used.push(nameOf(ev)); waiting = ''; break;
       case 'tool_call.failure': failed.push({ tool: nameOf(ev), reason: String(ev.reason ?? '') }); waiting = ''; break;
       case 'error': failure = ev.error ?? { message: 'unknown error' }; return;
-      case 'chat.end': result = ev.result ?? null; return;
+      case 'chat.end': ended = true; result = ev.result ?? null; return;
       default: return;
     }
     tell();
@@ -277,7 +281,7 @@ export async function readToolStream(body, { onProgress = null, allowed = [], on
     try { event(JSON.parse(data)); } catch { /* not for us */ }
   };
   try {
-    for await (const chunk of body) {
+    for await (const chunk of replyBytes(body, signal)) {
       buffer += decoder.decode(chunk, { stream: true });
       const lines = buffer.split('\n');
       buffer = lines.pop();
@@ -294,7 +298,9 @@ export async function readToolStream(body, { onProgress = null, allowed = [], on
     throw new Error(`The question was stopped: the model used "${forbidden}", which is not on the list of Work IQ tools it may use.`);
   }
   if (failure) throw Object.assign(new Error(String(failure.message ?? 'unknown error')), { lmStudio: failure });
-  if (!final) throw Object.assign(new Error('The reply ended early.'), { said: '' });   // no chat.end: it is not the whole answer
+  // LM Studio ends every reply with chat.end: one that stops before it is not the whole answer
+  if (!ended) throw Object.assign(new Error('The reply ended early.'), { said: '' });
+  if (!final) return { content, reasoning_content: reasoning, used, failed };
   return {
     content: final.content || content, reasoning_content: final.reasoning_content || reasoning,
     used: final.used.length ? final.used : used, failed: final.failed.length ? final.failed : failed,
