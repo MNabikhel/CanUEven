@@ -213,7 +213,8 @@ export async function featureFor(text, ctx, features = FEATURES) {
     return about ? { feature: old, asked: about } : null;
   }
   if (plain) { const got = await first(plain, { ...ctx, text: plain, typed: true, unplain: text }, here, features, may); if (got) return got; }
-  const got = await first(text, ctx, here, features, may);
+  // the builder alone was asked and had nothing: the others are asked after all ("make it bigger")
+  const got = await first(text, ctx, here, features, may) ?? (here.length === 1 && here[0].name === 'builder' ? await first(text, ctx, [], features.filter((f) => f !== here[0]), may) : null);
   if (got) return got;
   const off = await offPart(text, ctx);
   return off ? { feature: switchedOff, asked: off } : null;

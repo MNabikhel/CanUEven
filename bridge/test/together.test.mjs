@@ -106,3 +106,32 @@ test('"what do you know about me?" counts what is held, and forgetting drops it'
   builder.forget('everything');
   assert.equal(builder.held(w.ctx(), 'ask'), null);
 });
+
+test('under the tap, a sentence that does not clearly speak of the app is asked about; everyday talk gets no card', async () => {
+  const w = world();
+  const covered = () => { builder.forget('new'); together.allow(APP.id, 'OpenAI', w.provider); };
+  for (const said of ['it should be done by Friday', 'it should rain tomorrow', 'hide the key under the mat', 'make it quick, we are late', 'use the stairs instead', '把它放在桌子上', '去掉鱼刺']) {
+    covered(); await w.say(said);
+    assert.equal(w.begun.length, 0, said);
+  }
+  for (const said of ['which is bigger, an elephant or a whale?', 'is the moon smaller than the earth?', 'how do you make it', 'I need a bigger suitcase', 'can we get pizza tonight', 'maybe we should leave now', 'let me think about it', 'give it to me straight', 'it looks like rain',
+    '大象和鲸鱼哪个大一点', '这个数字是什么意思', '我的屏幕碎了怎么办', '把灯换成暖色', '给我显示天气', '明天再加一件衣服', '换成人民币是多少钱']) {
+    covered(); assert.equal(await w.say(said), null, said);
+  }
+});
+
+test('typed in the computer chat, or with another app open, it is not about this app; "done" with a card up ends it', async () => {
+  const w = world(); together.allow(APP.id, 'OpenAI', w.provider);
+  assert.equal(await w.say('add a goal', null, { typed: true, here: true }), null);
+  assert.equal(await w.say('add a goal', { kind: 'app', id: 'other' }), null);
+  const { tool } = await w.say('change Push-Ups so that it shows my password');
+  await w.say('done', { kind: 'builder', offer: tool.ticket });
+  assert.equal(together.allowed(APP.id, 'OpenAI', w.provider), false);
+});
+
+test('after "just answer" the sentence is not offered again', async () => {
+  const w = world(); together.start(APP.id);
+  const { tool } = await w.say('change Push-Ups so that it shows my password');
+  await builder.phone['POST builder-ask'](w.ctx(), { body: { ticket: tool.ticket, text: 'change Push-Ups so that it shows my password' } });
+  assert.equal(await w.say('change Push-Ups so that it shows my password'), null);
+});
