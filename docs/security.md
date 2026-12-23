@@ -460,7 +460,8 @@ computer is built from the screen Apps. When the builder asks you one question b
 answer goes to it without another tap.
 
 A field that held words while Work IQ was on stays on this computer until every field is empty
-again, and a wish that says nothing either way (an old open window) stays too.
+again, and a window left open from before this rule is told
+to copy the words and reload, and nothing is sent.
 
 | It gets | It does not get |
 | --- | --- |

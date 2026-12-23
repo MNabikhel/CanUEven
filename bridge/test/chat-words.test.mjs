@@ -159,7 +159,7 @@ test('rules read only names from the state, and give no address, key or tick', (
 
 // ---- the written help -----------------------------------------------------------------------------------------
 const help = load(fs.readFileSync(new URL('../chat/help.md', import.meta.url), 'utf8'));
-const PLACES = 'home.choose home.model home.connect home.connect-help home.trouble home.sayings apps.list apps.build apps.building apps.open apps.better things.notes things.cards things.talks things.papers connect.list connect.add answers.from answers.cloud answers.key answers.model answers.think hearing.language hearing.chinese hearing.better hearing.pause hearing.words assistant.may work.iq away.address window.own window.shortcut update glasses.virtual page.language'.split(' ');
+const PLACES = 'home.choose home.model home.connect home.connect-help home.trouble home.sayings apps.list apps.build apps.building apps.open apps.better things.notes things.cards things.talks things.papers connect.list connect.add connect.calendar answers.from answers.cloud answers.key answers.model answers.think hearing.language hearing.chinese hearing.better hearing.pause hearing.words assistant.may work.iq away.address window.own window.shortcut update glasses.virtual page.language'.split(' ');
 const KEYS = 'system language version updateWaiting company answers ai lm modelReady modelTooBig workIq step trouble hearing hears chinese better afterPause thinking showsThinking phone glasses apps building calendar todos builder window shortcut'.split(' ');
 const NEEDED = 'no-ai lm-unopened lm-server lm-model lm-too-big stt firewall old-code phone-refused glasses not-yet company what-is-lm-studio what-leaves what-can-glasses uninstall cost speak-other'.split(' ');
 
