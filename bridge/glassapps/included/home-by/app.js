@@ -672,7 +672,9 @@ app({
   // a sentence said while the app is closed. The calendar cannot be read here, so no time is ever answered.
   said(g, words, found) {
     begin(g);
-    const tell = (title) => { g.draw({ shapes: [...D.top(w.by), ...D.sign('clock', title, w.see, true)], words: `${title}\n${w.see}` }); return title; };
+    // what was added while closed makes the first screen's time untrue: it goes until the app is opened again
+    const had = own.length, was = leaveAt;
+    const tell = (title) => { if (own.length !== had || leaveAt !== was) g.home(null); g.draw({ shapes: [...D.top(w.by), ...D.sign('clock', title, w.see, true)], words: `${title}\n${w.see}` }); return title; };
     if (found.ask) return tell(w.ask);
     const { when } = whenOf(words);
     const all = takeApart(g, words), several = all.filter((x) => x.name !== undefined && !x.day && x.at === undefined);

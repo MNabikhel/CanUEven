@@ -169,3 +169,9 @@ test('round 1: two tasks in one closed sentence, hours, "today" ends at midnight
   await a.down(); await a.down(); await a.say('take it back'); await a.wait(1);
   assert.deepEqual(a.kept.day.own.map((x) => x.name), ['Slides'], a.text);
 });
+
+test('a task said while closed takes the old home time off the first screen', async () => {
+  const r = await hears('home-by', 'something came up for 30 minutes', { at: new Date(2026, 11, 22, 15) });
+  assert.match(r.text, /Came up, 30 min/);
+  assert.equal(r.home ?? null, null);
+});
