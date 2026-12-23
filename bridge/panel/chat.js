@@ -117,6 +117,8 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
    *  so (this page reloaded, or Stop was pressed and the line came later), and when it could not, it is not done. */
   function checked(line) {
     const tool = line.tool, one = tool?.kind === 'timer';
+    // reloaded, or another window: a timer that was typed lives only in the page it was set in
+    if (one && tool.until && !screened.has(line.id)) return Date.now() < tool.until ? { ...line, text: t('timerGone') } : line;
     const places = tool?.kind === 'did' ? (tool.also ?? []).flatMap((a) => PLACES[a.kind] ?? []) : [];
     if (!one && !places.length) return line;
     const got = screened.get(line.id), not = (x, why = '') => `${t('notDone').replace('{x}', () => x)}${why}`.trim();

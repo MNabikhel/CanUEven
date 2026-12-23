@@ -400,8 +400,8 @@ describe('the routes of the real bridge', () => {
   });
 
   test('a typed timer is answered in one line', async () => {
-    assert.equal((await said('give me ten minutes for the pasta')).line.text, 'Timer 10:00, pasta');
-    assert.equal((await said('计时十分钟', 'zh')).line.text, '计时 10:00');
+    assert.equal((await said('give me ten minutes for the pasta')).line.text, 'Timer 10:00, pasta\nRuns while this page is open.');
+    assert.equal((await said('计时十分钟', 'zh')).line.text, '计时 10:00\n页面打开时才会计时。');
   });
 });
 

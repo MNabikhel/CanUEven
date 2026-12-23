@@ -1,5 +1,6 @@
 // "Remind me on Friday at nine to call Sam." A reminder for another day. Times within today stay
-// timers (timers.mjs); what names another day comes here.
+// timers (timers.mjs); what names another day comes here. One typed on this computer for a time of
+// day comes here for today too (typedHere): a page's timer would be lost with the page.
 //
 // Kept the way kept things are (kept.mjs): only while notes are switched on under My things, only
 // after a tap on the words the glasses show, in one plain file (reminders.json in ctx.folder), shown
@@ -12,7 +13,7 @@ import crypto from 'node:crypto';
 import { isChinese, plainSaveError, readText } from '../lib.mjs';
 import { replaceFile } from '../update.mjs';
 import { number, zhNumber, bare, bareZh, simplified, tidy, short } from './said.mjs';
-import { T, ZH_HOUR, clockOf, zhClockOf, timeIn, halfPast } from './hours.mjs';
+import { T, ZH_HOUR, clockOf, zhClockOf, nextTime, timeIn, halfPast } from './hours.mjs';
 import { TIME, OTHER_DAY, ZH_TIME, ZH_DAY } from '../talk/redo.mjs';
 import { zoneName } from './sure/times.mjs';
 import { readKept, find, FILE as KEPT_FILE } from './kept.mjs';
@@ -385,6 +386,37 @@ export function whenText(at, ctx, now = Date.now()) {
   return `${cap(WEEKDAYS[weekday])} ${c.day} ${cap(MONTHS[c.month - 1])}${year ? ` ${c.year}` : ''}, ${time}`;
 }
 
+// ---- typed on this computer, for today -----------------------------------------------------------
+const PAGE = {
+  en: { runs: 'Runs while this page is open.', keep: 'To keep it when the page closes, open My things and switch keeping things on.' },
+  zh: { runs: '页面打开时才会计时。', keep: '想在页面关闭后也保留，请打开“我的内容”并开启记事功能。' },
+};
+const OPENS_LINE = /^[(（](?:Opens on the glasses\.|在眼镜上打开)[)）]$/;
+/** What timers.mjs made of a sentence typed on this computer. A reminder for a time of day goes the way one for
+ *  another day does: offered, set by one press, kept on this computer. What stays a timer of the page says so. */
+export async function typedHere(got, asked, ctx, now = Date.now()) {
+  const tool = got.tool, started = tool?.kind === 'timer' && tool.do === 'start';
+  if (!ctx.typed || !ctx.here || got.also || asked?.kind !== 'timer' || (tool && !started)) return got;
+  let at = tool?.at ?? 0;
+  if (!tool) {
+    // "at eleven pm", said in the morning: too far for a page's timer, not for a kept reminder
+    const first = asked.do === 'clock' ? nextTime(asked, { zone: ctx.zone, now }) : { passed: true };
+    if (!first.at && !first.passed) at = nextTime({ ...asked, day: 'today' }, { zone: ctx.zone, now }).at ?? 0;
+    if (!at) return got;
+  }
+  const kept = switches(ctx.folder);
+  if (at && !tool?.timers && kept.on && !kept.unread) {
+    const read = wallClock(ctx.zone), c = read(at), n = read(now), day = (x) => Date.UTC(x.year, x.month - 1, x.day);
+    return reminders.run({ do: 'set', day: { plus: (day(c) - day(n)) / 864e5 }, part: '', time: { h: c.hour, m: c.minute, half: 'exact' }, label: tool?.label ?? asked.label ?? '' }, ctx);
+  }
+  if (!started) return got;
+  const say = ctx.zh ? PAGE.zh : PAGE.en, lines = got.reply.split('\n'), end = lines.findIndex((l) => OPENS_LINE.test(l));
+  lines.splice(end < 0 ? lines.length : end, 0, say.runs, ...(tool.at || tool.timers?.some((t) => t.at) ? (kept.on ? [] : [say.keep]) : []));
+  // until: the screen that was reloaded within this time says that the timer is not running in it
+  const last = Math.max(...(tool.timers ?? [tool]).map((t) => t.seconds));
+  return { ...got, reply: lines.join('\n'), tool: { ...tool, until: now + last * 1000 } };
+}
+
 const offers = new Map();                  // id -> { item } or { ids }, until: what waits for a tap, in memory only
 function offer(o) {
   const id = crypto.randomBytes(8).toString('hex');
@@ -401,7 +433,7 @@ export function withdrawReminder(id) {
   return 'gone';
 }
 
-export default {
+const reminders = {
   name: 'reminders',
   quiet: true,                             // its sentences stay out of the log, also with LOG_TEXT=1
 
@@ -536,3 +568,4 @@ export default {
     'POST reminders-no': (ctx, { body }) => { offers.delete(String(body?.id ?? '')); return { ok: true }; },
   },
 };
+export default reminders;

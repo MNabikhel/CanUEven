@@ -16,6 +16,7 @@ export const WORDS = {
     unsure: 'That may not have been done. Check in the service before you try it again.',
     lost: 'CanUEven did not answer, so it is not known whether that was done. Look, before you try it again.',
     doIt: 'Do this', done: 'Done.', notDone: 'Not done: {x}. ', wasNot: 'Not done: ',
+    timerGone: 'No timer is running in this page. It stops when its page is reloaded or closed.',
   },
   zh: {
     field: '提问，或者说出你想要的',
@@ -31,5 +32,6 @@ export const WORDS = {
     unsure: '可能没有做成。请先到那个服务里看一看，再重试。',
     lost: 'CanUEven 没有回应，所以不知道刚才是否做成了。请先看一看，再决定要不要重做。',
     doIt: '执行', done: '完成了。', notDone: '没有做：{x}。', wasNot: '没有做：',
+    timerGone: '这个页面里没有在计时。页面刷新或关闭后，计时就停了。',
   },
 };
