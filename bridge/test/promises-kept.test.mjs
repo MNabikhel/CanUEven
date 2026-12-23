@@ -64,6 +64,7 @@ fs.writeFileSync = (file, data, ...more) => { if (!String(file).startsWith(proce
 syncBuiltinESMExports();`;
 const NODE_OPTIONS = `${watchEnv('').NODE_OPTIONS} --import=data:text/javascript,${encodeURIComponent(FULL)}`;
 
+const CLOCK = `import fs from 'node:fs'; const real = Date.now; Date.now = () => real() + (fs.existsSync('later') ? Number(fs.readFileSync('later', 'utf8')) : 0);`;
 const JSON_TYPE = { 'Content-Type': 'application/json' }, GLASSES = { 'X-Tools': Buffer.from('{}').toString('base64') };
 const until = async (what, fn) => { for (const end = Date.now() + 30000; ;) { const v = await fn(); if (v) return v; if (Date.now() > end) throw new Error(`${what}: that did not happen in time`); await new Promise((r) => { setTimeout(r, 25); }); } };
 /** The ways a person uses it: say (the glasses), phone (what a tap there sends), pc (the screens on the computer). */
@@ -155,6 +156,7 @@ test('a day of use: what is kept, and where', async (t) => {
     letGo = {}; letGo.wait = new Promise((r) => { letGo.go = r; });
     const late = (await pc('apps', { request: 'a second game with a Ballonkatze' })).id;
     const before = all(), gone = (await say('Forget everything')).reply;
+    assert.equal((await w.get('apps', { from: 'computer' })).json.apps.find((a) => a.id === late)?.state, 'building', 'the page is still being built');
     assert.deepEqual(all(), before); for (const k of [...KINDS, /LM Studio may keep logs of its own/]) assert.match(gone, k);
     assert.match((await say('What do you know about me?')).reply, /No questions are remembered/);
     await say('and why?'); assert.equal(lm.asked.at(-1).messages.filter((m) => m.role !== 'system').length, 1, 'the model gets nothing of before');
@@ -187,16 +189,16 @@ test('the two settings made by hand, and what a full disk or a damaged file leav
     await pc('pc/papers-paste', { name: 'Lease', text: 'The Mietgespenst notice period is three months.' }); await say('In my papers, how long is the notice period?');
     for (const m of ['Quarzglocke', 'Rednerpilz', 'Zitronenfink', 'Mietgespenst']) { assert.ok(w.files(m).length, m); assert.doesNotMatch(w.printed(), new RegExp(m, 'i')); }
   });
-  await t.test('words that did not fit on the disk are gone when all words are removed', { todo: 'features/speech.mjs, saveWords: my-words.txt.new stays' }, async () => {
+  await t.test('words that did not fit on the disk are gone when all words are removed', async () => {
     fs.writeFileSync(full, ''); const r = await pc('pc/words', { add: 'Nachtigallo', heard: 'nightingale oh' }, false).finally(() => fs.rmSync(full)); assert.ok(r.status >= 400);
     await pc('pc/words', { removeAll: true }); assert.deepEqual(w.files('Nachtigallo'), []);
   });
-  await t.test('a page that did not fit on the disk is gone when it is deleted under Apps', { todo: 'apps.mjs, makeStore: <id>.html.tmp stays (or <id>.json.tmp, which holds the wish)' }, async () => {
+  await t.test('a page that did not fit on the disk is gone when it is deleted under Apps', async () => {
     fs.writeFileSync(full, ''); const { id } = await pc('apps', { request: 'a game with a Ballonkatze' });
     await until('the page fails', async () => (await w.get('apps', { from: 'computer' })).json.apps.some((a) => a.id === id && a.state === 'failed')); fs.rmSync(full);
     await pc(`apps/${id}/delete`); assert.deepEqual(filesUnder(path.join(w.dir, 'apps')).filter((f) => path.basename(f).startsWith(id)), []);
   });
-  await t.test('what an app kept in a file that is damaged is named too', { todo: 'glassapps/store.mjs, keptSize: it does not look at data.damaged.json' }, async () => {
+  await t.test('what an app kept in a file that is damaged is named too', async () => {
     await say('open Last Time'); await until('it is set aside', () => w.files('Katzentoast').includes('apps/last-time/data.damaged.json'));
     assert.match((await say('What do you know about me?')).reply, /1 app has kept/);
   });
@@ -209,4 +211,25 @@ test('Git and the updater leave every file in the table alone', (t) => {
   fs.writeFileSync(path.join(dir, '.gitignore'), text('.gitignore'));
   if (spawnSync('git', ['init', '-q'], { cwd: dir }).status !== 0) { t.diagnostic('no Git here: only the updater was checked'); return; }
   for (const f of files) assert.equal(spawnSync('git', ['check-ignore', '-q', f], { cwd: dir }).status, 0, `${f} would be taken by Git`);
+});
+
+test('what waits for a tap, and steps that are still being written, are gone after ten minutes at most', async (t) => {
+  const lm = await model(t), w = await watched(t, { env: { LLM_URL: lm.url, NODE_OPTIONS: `${watchEnv('').NODE_OPTIONS} --import=data:text/javascript,${encodeURIComponent(CLOCK)}` } });
+  const { say, phone, pc } = hands(w);
+  lm.answer = (q, asked) => (/^You guide a person/.test(String(asked.messages[0].content)) ? '1. Fill the pot.\n2. Boil it.\n3. Add the tea.\n4. Wait.' : answer(q, asked));   // enough steps that the first is shown early
+  await pc('pc/kept-switch', { on: true }); await pc('pc/connect-example');
+  const offers = async () => [
+    ['"Keep this?"', 'do/kept-yes', { id: (await say('Remember that the gate is green')).tool.id }],
+    ['"Do this?"', 'do/connect-yes', { id: (await say('Add buy milk to my to-do list')).tool.id }],
+    ['"Delete this app?"', 'do/app-delete', { ticket: (await say('delete Last Time')).tool.ticket }],
+  ];
+  for (const [what, route, body] of await offers()) if (route !== 'do/app-delete') assert.equal((await phone(route, body)).ok, true, `${what} answered at once`);
+  const late = await offers();
+  const steps = (await say('Walk me through baking bread')).tool.id; assert.ok(steps, 'the page has not fetched them all yet');
+  await pc('pc/stage-send', { text: 'On its way' }); assert.match((await say('What do you know about me?')).reply, /a text sent to the glasses/);
+  fs.writeFileSync(path.join(w.dir, 'later'), String(10 * 60000 + 1000));
+  for (const [what, route, body] of late) { const r = await phone(route, body); assert.ok(r.ok === false || r.gone === true, `${what} was still good: ${JSON.stringify(r)}`); }
+  assert.doesNotMatch((await say('What do you know about me?')).reply, /a text sent to the glasses/);
+  await say('Walk me through making tea');                                 // old steps are cleared away when new ones are written
+  assert.deepEqual((await w.get(`do/steps-more?id=${steps}`)).json.steps, []);
 });

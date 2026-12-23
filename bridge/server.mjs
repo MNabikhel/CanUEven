@@ -75,8 +75,13 @@ loadSettings(paths.settings);
 
 const env = process.env;
 // The library that runs the speech models would send reports on its use to Microsoft: off, before it is
-// loaded. Mac and Linux only: on Windows it hands them to Windows, and nothing here can stop that (docs/security.md).
+// loaded. ORT_DISABLE_TELEMETRY does it on Mac and Linux. On Windows this version does not read it; there the library
+// does not sign up as a source of reports when it takes itself to be under its own tests. That switch is its own,
+// not one it offers, so test/windows-reports.test.mjs sees that the library still has it. Programs started from here
+// do not get it (settings.mjs, withoutSecrets). It changes nothing else: at 1.30.0 only core/platform/windows/
+// telemetry.cc (the constructor) and core/platform/posix/telemetry.cc ask for it.
 env.ORT_DISABLE_TELEMETRY = '1';
+if (process.platform === 'win32') env.ORT_RUNNING_UNIT_TESTS = '1';
 // ---- fixed while the bridge runs ------------------------------------------------------
 const PORT = Number(env.PORT || 8787);
 const HOST = env.HOST || '0.0.0.0';
@@ -566,12 +571,11 @@ async function chatRules(text, at = {}) {
     does: wanted.asked.do, app: wanted.asked.do === 'change' ? wanted.asked.id : undefined,
     async run() {
       aside = true;                                                       // as in ask-text
-      const got = await wanted.feature.run(wanted.asked, ctx).finally(idleFromNow).catch(fromQuestion);
-      if (got.still) aside = ctx.aside;
-      // an order and a question in one sentence (features/talk.mjs): there is one line here, so it holds both replies
-      const { reply, tool } = got.also?.[0] ?? got;
-      const answer = got.ask ? (await chatAsk(got.ask, { signal: at.signal, language: at.language }).catch((e) => ({ text: e.message }))).text : '';
-      return { reply: [await ctx.script(reply), answer].filter(Boolean).join('\n\n'), ...(tool ? { tool: { ...tool, lang: tool.lang ?? ctx.lang, ...(COMES_BACK.includes(tool.kind) ? { since: ctx.since } : {}) } } : {}) };
+      const { reply, tool, still, also, ask } = await wanted.feature.run(wanted.asked, ctx).finally(idleFromNow).catch(fromQuestion);
+      if (still) aside = ctx.aside;
+      const shown = (t) => ({ ...t, lang: t.lang ?? ctx.lang, ...(COMES_BACK.includes(t.kind) ? { since: ctx.since } : {}) });
+      // the whole of what the rule made, for chat/assistant.mjs: also, an order done behind; ask, the question said with it
+      return { reply: await ctx.script(reply), ...(tool ? { tool: shown(tool) } : {}), ...(also ? { also: also.map((a) => ({ ...a, tool: shown(a.tool) })) } : {}), ...(ask ? { ask } : {}) };
     },
   };
 }

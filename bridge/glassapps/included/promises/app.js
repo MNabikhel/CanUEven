@@ -189,7 +189,8 @@ function heard(g, words, found) {
   const t = HEARD[zh ? 'zh' : 'en'];
   if (/^what|什么|哪些/.test(found.say)) {
     if (g.load('items', null) === null) return false;                       // never used: a question like any other
-    if (found.name === undefined) return drawAnswer(g, items, t.none);
+    // "我答应了谁什么" asks who and what: it names nobody
+    if (found.name === undefined || /^(?:谁|誰|who|whom|anyone|anybody)$/i.test(found.name)) return drawAnswer(g, items, t.none);
     const name = found.name.replace(/^(?:to|my) /i, ''), list = withName(name);
     // "what did I promise last week" names nobody
     if (!list.length && !/^(?!I\b)\p{Lu}|^\p{Script=Han}{1,4}$/u.test(name)) return false;
