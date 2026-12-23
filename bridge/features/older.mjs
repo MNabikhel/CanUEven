@@ -41,11 +41,12 @@ function about(text, ctx) {
   const timers = reminder && !timer ? 0 : ctx.older?.timers ?? 0, reminders = timer && !reminder ? 0 : ctx.older?.reminders ?? 0;
   return timers || reminders ? { timers, reminders } : null;
 }
-const many = (n, one) => `${n} older ${one}${n === 1 ? '' : 's'}`;
-/** also: under an answer about newer ones. Nothing is said about how to get there: the screen is opened, or already is. */
-function timersLine({ timers, reminders }, zh, also = '') {
-  if (zh) return `眼镜上${also ? '另外' : ''}还有 ${[timers && `${timers} 个之前的计时器`, reminders && `${reminders} 个之前的提醒`].filter(Boolean).join('和 ')}。`;
-  return `${[timers && many(timers, 'timer'), reminders && many(reminders, 'reminder')].filter(Boolean).join(' and ')}${also ? ` ${also}` : ''} ${timers + reminders === 1 ? 'runs' : 'run'} on the glasses.`;
+const many = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
+/** also: under an answer about newer ones. "Older" would be wrong of one set a minute ago: what tells them apart is named. */
+function timersLine({ timers, reminders }, zh, also = false) {
+  if (zh) return `眼镜上${also ? '另外' : ''}还有 ${[timers && `${timers} 个关闭 Work IQ 之前设的计时器`, reminders && `${reminders} 个关闭 Work IQ 之前设的提醒`].filter(Boolean).join('和 ')}。`;
+  const which = [timers && many(timers, also ? 'more timer' : 'timer'), reminders && many(reminders, also ? 'more reminder' : 'reminder')].filter(Boolean).join(' and ');
+  return `${which} from before Work IQ went off ${timers + reminders === 1 ? 'runs' : 'run'} on the glasses.`;
 }
 /** Are there dated reminders on this computer? Then a question about reminders is theirs, and the line goes under it. */
 function dated(ctx) { try { return readReminders(ctx.folder).length > 0; } catch { return false; } }
@@ -53,7 +54,7 @@ function dated(ctx) { try { return readReminders(ctx.folder).length > 0; } catch
 /** The line to put under an ordinary answer about timers, reminders or the list; '' for any other sentence. */
 export function olderLine(text, ctx) {
   const found = about(text, ctx);
-  return found ? timersLine(found, ctx.zh, 'also') : '';
+  return found ? timersLine(found, ctx.zh, true) : '';
 }
 
 export default {
