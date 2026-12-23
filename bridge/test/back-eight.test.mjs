@@ -61,9 +61,12 @@ test('"undo that" takes back the line just added, or says truthfully that it too
 
 test('"Remind me at eight" says eight, and the card holds eight to the millisecond', async (t) => {
   const w = await watched(t, { answer: 'MODEL' });
-  const got = await w.ask('Remind me at eight', { from: 'computer', query: 'zone=UTC' });
+  // Whatever the hour of the run, the phone stands where it is now about noon, so the next eight is in the evening.
+  const east = 12 - new Date().getUTCHours();                          // hours ahead of UTC, -11 to 12
+  const zone = `Etc/GMT${east > 0 ? '-' : '+'}${Math.abs(east)}`;     // these names count the other way round
+  const got = await w.ask('Remind me at eight', { from: 'computer', query: `zone=${encodeURIComponent(zone)}` });
   assert.match(got.reply, /^20:00/);
-  assert.equal(new Date(got.tool.until).toISOString().slice(11), '20:00:00.000Z');
+  assert.equal(new Date(got.tool.until).toISOString().slice(11), `${String((44 - east) % 24).padStart(2, '0')}:00:00.000Z`);
 });
 
 test('"note the differences between ..." makes no list', async (t) => {
