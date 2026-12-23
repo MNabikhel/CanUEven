@@ -370,7 +370,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     // set-up help is written down: it needs no model, and no model words it
     // with an AI ready, only a sentence about this program: one that just shares a word is the AI's
     // the app on this page's glasses asks to be talked to ("Tap: talk"): what is no question and nothing of CanUEven's is for it
-    const app = at?.around?.talk ? String(at.around.talk) : '';
+    const app = at?.screen === 'try' && at.around?.talk ? String(at.around.talk) : '';
     if (app && !asks(text) && !ours(text)) return keep(newLine({ said: text, text: pick(language, say(`Given to ${app}.`, `已交给“${app}”。`)), tool: { kind: 'app', do: 'words', words: text } }));
 
     const mine = ours(text), topic = setupHelp(text);
