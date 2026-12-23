@@ -3,24 +3,26 @@
 Head 941d1a52 on claude/lane-joined, stand-in model and speech. Steps: `round1/t<n>.md` here, and each chat's
 own file on its branch. "Twice" = a second agent saw it too. Updated by lane-people.
 
-| how much | fault | from | twice | who repairs | state |
+| how much | fault | from | twice | who repairs | state 04:22 |
 |---|---|---|---|---|---|
-| a lot | "no wait, ten" after a reminder turns the reminder into a timer; stopping it loses it silently | t2 | yes | lane-talk | sent 04:06 |
-| a lot | "no wait" pauses the reminder or timer just set | t2 | yes | lane-talk | sent 04:06 |
-| a lot | "never mind" inside a list order becomes an item | t2 | yes | lane-talk | sent 04:06 |
-| a lot | "add … bin bags …" takes bin bags OFF the list and drops an item | t7 | yes | lane-talk | sent 04:06 |
-| a lot | two tasks in one Home By sentence: the second is lost | t4 | not yet | flagship | sent 04:06 |
-| a lot | "I need two hours for reports" starts a timer, Home By's time does not move | t1, t4 | yes | flagship | sent 04:06 |
-| a lot | "leave at six", as Home By's screen says, goes to the model | t1, t4 | yes | flagship | sent 04:06 |
-| a lot | "I leave at five" goes to Door Run or asks which app | t1, t3, t4, t6 | yes (t1, t4) | flagship | sent 04:06 |
-| a lot | yesterday's leaving time still counts today | t5 | not yet | flagship | sent 04:06 |
-| a lot | work past midnight ignores tomorrow's early meeting | t5 | not yet | flagship | sent 04:06 |
-| a lot | "I finished the invoices" is not heard | t6 | not yet | flagship | sent 04:06 |
-| a lot | "six minutes, start six minutes", "and four on the bread": no timer, nothing said | t4 | yes | to name | |
-| a lot | "note that …", appointments told for today: not kept, nothing said | t4 | yes | to name | |
-| a lot | a reminder loses the word "Monday" from its text | t6 | not yet | lane-talk | |
-| somewhat | "when can I go home" needs a tap to show the time | t1, t4, t6 | yes (t1, t4) | flagship | sent 04:06 |
-| somewhat | "take that back" does nothing in Home By, on a kept note, on a build | t2, t4, t5 | | flagship, lane-talk | |
-| somewhat | "remind me … before eight", "… at 1530", time in a second sentence: not set | t4, t6 | yes (two) | lane-talk | |
-| somewhat | "make me a metronome" or details after a comma: no offer to build | t3 | yes | to name | |
-| somewhat | phone page: no history and no word that nothing is kept; no settings and no pointer | t3 | yes | to name | |
+| a lot | reminder turned into a timer by "no wait, ten" and lost; "no wait" pauses it | t2, t8 | yes | lane-talk | sent |
+| a lot | "never mind" inside a list order becomes an item | t2, t8 | yes | lane-talk | sent |
+| a lot | "add … bin bags …" takes bin bags off and drops an item | t7, t8 | yes | lane-talk | sent |
+| a lot | a corrected reminder keeps the dropped one too ("No that's gone"); "Monday" lost from a reminder | t4, t6, t8 | yes | lane-talk | sent |
+| a lot | "make that forty five" (portions) or "make it 20" (after a sum) changes the running timer | firstday, hunt | yes | lane-talk | sent |
+| a lot | "cancel them all" stops one; "take it back" after a rung timer deletes another; "stop the steak timer" stops tea (repaired in de238d6, never joined) | steady | yes | lane-talk | sent |
+| a lot | a plain Chinese statement starts a countdown; 我有哪些提醒 goes to the model; tonight's reminder refused in the night; "remind me before my next meeting" sets nothing | hunt | yes | lane-talk | to send |
+| a lot | "take that back"/"undo": removes a list line after an answer; keeps Home By's added time; loses a new list; "OK." after a touch and nothing back | steady, firstday, hunt | yes | lane-assistant | repairing, commit ~04:50 |
+| a lot | a promise or nothing at all where nothing was done ("six minutes, start six minutes", "note that …", appointments told) | t4, firstday, t8 | yes | lane-assistant | repairing |
+| a lot | two orders in one sentence: tomorrow's reminder lost; 两点和四点 loses both after undo; 不对是六点 then 撤回 leaves no reminder | hunt, chinese | yes | lane-assistant | to send |
+| a lot | Home By: second task lost, hours start a timer, "leave at …" missed or to Door Run, yesterday's leaving time, past midnight, invoices, "and I finish at five", shift ends at seven, free time counted, timer said inside it becomes a task, calendar failing shown as current, "budget 45, email 20" | t1,t4,t5,t7,t8, hunt | yes | flagship (budget 45: lane-talk) | most repaired at c64ec7bb, not retested |
+| a lot | Home By in Chinese: midnight, noon, 差一刻, 加班到九点, 俩小时, 以前要走, 半小时后下班; 開始翻譯 in simplified | chinese | yes | flagship | repaired at c64ec7bb (Chinese set), not retested |
+| a lot | old windows: "Undo the last change", "Delete all cards/papers", saving a note overwrite what was not seen; a lost reply makes saying it again count twice | goes-wrong | yes | goes-wrong | to send |
+| a lot | a change asked with Work IQ on can go to the cloud builder on "Try again"; an ordinary question starts an app build | promises | yes | promises | to send |
+| a lot | computer chat answers a question with "glasses" or "code" with the pairing help | t3 | no | lane-chat | sent |
+| somewhat | "when can I go home" needs a tap; "… before eight", "at 1530", time in a second sentence not set; no way to see a build offer after details; phone page keeps and says nothing about history; captions and screen reader (everybody, 2) | several | yes | flagship, lane-talk, everybody | partly sent |
+| somewhat | screens: empty lowest line on walls, long answer footer, two crosses, bare confirmations, silent stopwatch restart | screens | yes | screens | sent |
+
+Little and the rest: each chat's own file under `docs/lanes/faults/round1/`. Simpler: no "a lot". Commits tested:
+941d1a52 (most), 0c02a36a (lane-everybody, t3's chat, t8's repeats). Stand-in model and speech throughout; the
+simulator for t7 only; nothing on real glasses.
