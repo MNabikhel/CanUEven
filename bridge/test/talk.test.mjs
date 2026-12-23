@@ -524,3 +524,24 @@ test('a new timer put right in one breath, a bare "no wait", and "bin bags" are 
   assert.deepEqual([list?.tool?.off, list?.tool?.add], [undefined, ['tea', 'coffee', 'bin bags', 'sugar']]);
   assert.equal(await calledOffOrder('add ladder wax, never mind, to the shopping list', {}), true);
 });
+
+test('a bare number about something else, later, changes no timer; "cancel them all" means every one', () => {
+  const long = { kind: 'timer', timers: [{ label: '', seconds: 7200, left: 3000 }] };
+  const at = (about, last = null) => ({ about, has: ['timer'], apps: [], last });
+  for (const said of ['make that forty five', 'I need five more']) {
+    assert.equal(meaning(said, at(long)), null, said);
+    assert.equal(meaning(said, at({ ...long, last: { kind: 'timer', did: 'start' } }, { text: 'how many portions is that', answered: true })), null, said);
+  }
+  assert.equal(meaning('make that forty five', at({ ...long, last: { kind: 'timer', did: 'start' } }))?.tool?.do, 'set');
+  assert.equal(meaning('make the timer forty five', at(long))?.tool?.do, 'set');
+  const two = { kind: 'timer', timers: [{ label: 'a', seconds: 600, left: 590 }, { label: 'b', seconds: 900, left: 895 }], last: { kind: 'timer', did: 'start' } };
+  for (const said of ['cancel them all', 'stop both timers']) assert.equal(meaning(said, at(two))?.say, 'Stop all timers', said);
+  assert.equal(meaning('全部取消', at(two))?.say, '取消所有计时器');
+});
+
+test('with an app open, lengths are the app\'s own unless a timer is asked for', async () => {
+  const about = { kind: 'app', app: 'home-by', id: 'home-by', name: 'Home By' };
+  const of = (text) => featureFor(text, { text, zh: false, typed: true, about, has: ['app'], cfg: {}, script: (t) => t });
+  for (const said of ['budget 45 minutes, email 20', 'slides 45 minutes, email 20 minutes']) assert.equal(await of(said), null, said);
+  assert.equal((await of('set a timer for 5 minutes'))?.feature.name, 'basics');
+});
