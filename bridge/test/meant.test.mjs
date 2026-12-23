@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { watched, cloud, fakeModel } from './fixtures/watch.mjs';
-import { untag, untagPartial, untagMessage, offers, isOrder } from '../assistant/meant.mjs';
+import { untag, untagPartial, untagMessage, offers, isOrder, claimsDeed } from '../assistant/meant.mjs';
 import meant from '../glasses/meant.js';
 import { featureFor } from '../features/index.mjs';
 
@@ -99,4 +99,9 @@ test('orders that must be answered "I did not do that", with and without the tag
   tag = '[order] ';
   for (const text of ['tell me a joke', 'give me a recipe with leeks', 'list three uses for a brick', 'a recipe for leek soup', '讲个笑话', '翻译一下晚安', '帮我写个请假条'])
     assert.equal((await w.ask(text)).reply, 'Done, I have done that.', text);
+});
+
+test('after an order nobody carried out, "I will" and "I can" are claims too; a question keeps its answer', () => {
+  for (const reply of ["I will do that.", "I'll take care of it.", "I'll handle that.", 'I can cancel them for you.', 'Let me cancel those for you.', 'Okay, I will.', "Sure, I'll get right on it.", 'I will be cancelling them.']) assert.equal(claimsDeed('cancel all my meetings', reply), true, reply);
+  for (const text of ['can you explain how a fridge works', 'what can you do', 'could you help me with my cv']) assert.equal(claimsDeed(text, 'I can do that. I will take care of it.'), false, text);
 });
