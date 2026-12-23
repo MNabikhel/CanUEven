@@ -828,3 +828,12 @@ test('through the bridge: "put it back" undoes a stopped timer, and after a note
   await w.ask('stop the timer', { headers: stopped });
   assert.equal((await w.ask('put it back', { headers: stopped })).tool?.do, 'undo');
 });
+
+test('a stopped timer comes back also with a list up, and "只要洗澡那个" stops nothing', async () => {
+  const about = { kind: 'list', title: 'Shopping', items: [{ text: 'milk' }], last: { kind: 'list', did: 'add', at: 1 } };
+  const ctx = { text: 'put it back', zh: false, lang: 'en', typed: true, tools: true, about, has: ['timer', 'list'], apps: [], timers: [], cfg: {}, folder: 'none', zone: 'UTC', script: (t) => t, lastDeed: { kinds: ['timer'] } };
+  const got = await featureFor(ctx.text, ctx);
+  assert.deepEqual((await got.feature.run(got.asked, got.ctx ?? ctx)).tool, { kind: 'timer', do: 'undo' });
+  const two = { about: { kind: 'timer', timers: [{ seconds: 60, label: '洗澡' }, { seconds: 90, label: '刷牙' }] }, has: ['timer'], apps: [] };
+  for (const said of ['取消全部计时器，等一下，只要洗澡那个', '把计时器都停掉，不，只停洗澡的']) assert.equal(meaning(said, two)?.tool ?? meaning(said, two)?.say, undefined, said);
+});

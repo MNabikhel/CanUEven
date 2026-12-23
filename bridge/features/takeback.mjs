@@ -28,7 +28,10 @@ export function takeDeed() {
   lastDeed = null;
   return was;
 }
-export function noteDeed(tools) { if (tools.some((t) => !['show', 'undo'].includes(t.do))) lastDeed = { at: Date.now() }; }
+export function noteDeed(tools) {
+  const done = tools.filter((t) => !['show', 'undo'].includes(t.do));
+  if (done.length) lastDeed = { at: Date.now(), kinds: [...new Set(done.map((t) => t.kind))] };
+}
 
 /** "undo", "put it back", "撤回", with "no," or "actually" before it. "put the milk back" is an order for a list. */
 function asksBack(text) {
@@ -88,6 +91,10 @@ function reverse(tool, ctx) {
 function match(text, ctx) {
   if (!ctx.tools) return null;
   const said = String(text ?? '').trim(), phrase = said.match(PHRASE)?.[1];
+  // a timer was just changed with a list up, or the other way round: that is what comes back, whatever is on the display
+  const did = ctx.lastDeed?.kinds?.length === 1 && ['timer', 'list'].includes(ctx.lastDeed.kinds[0]) ? ctx.lastDeed.kinds[0] : null;
+  const shown = ['timer', 'list'].includes(ctx.about?.kind) ? ctx.about.kind : ctx.about?.last?.kind;
+  if (did && ['timer', 'list'].includes(shown) && shown !== did && asksBack(said) && ctx.about?.last?.did !== 'rang') return { phrase: said, undo: true, nothing: true, back: did };
   // the sentence before did nothing: no rule, here or elsewhere, takes back something older
   if (ctx.lastDeed === null && asksBack(said) && !ctx.maker?.answering?.() && !['builder', 'did'].includes(ctx.about?.kind) && ctx.about?.last?.did !== 'rang') return { phrase: said, undo: true, nothing: true, gone: true };
   // "put it back" right after a note or a reminder is that one's, not the list's or the timer's behind it
@@ -122,6 +129,7 @@ export default {
   async run(asked, ctx) {
     const said = (say) => say[ctx.zh ? 1 : 0];
     const real = asked.nothing ? [] : just.tools.filter((t) => asked.undo || offer(t)).map((tool) => reverse(tool, ctx));
+    if (asked.back) return { reply: said(SAY.back), tool: { kind: asked.back, do: 'undo' } };
     if (asked.cannot) return { reply: said(SAY.cannot) };
     if (asked.gone) {
       // lines of a list went a little earlier: offered back by a tap, never by itself
