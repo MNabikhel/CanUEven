@@ -37,3 +37,12 @@ test('"add" with only a number or a measure goes on no list', async () => {
   }
   assert.doesNotMatch((await say('add two eggs', there)).reply, /to what/);
 });
+
+test('several sentences after a list order: every thing goes on', async () => {
+  for (const [text, items] of [['add milk to my list and bread', 'milk, bread'], ['add milk to my list. And bread.', 'milk, bread'], ['Add eggs to my list. Bread. Butter.', 'eggs, Bread, Butter'],
+    ['Add milk to my list. And add eggs. Also bread.', 'milk, eggs, bread'], ['I need milk and eggs on my list. And butter.', 'milk, eggs, butter']]) assert.deepEqual((await say(text)).did, [`add ${items}`], text);
+  const after = { has: ['list'], last: { text: 'add milk to my list', answered: false } };
+  assert.deepEqual((await say('and bread', after)).did, ['add bread']);
+  assert.deepEqual((await say('and some bread and butter', after)).did, ['add bread, butter']);
+  for (const text of ['and why is the sky blue', 'and water the plants']) assert.deepEqual((await say(text, after)).did, [], text);
+});
