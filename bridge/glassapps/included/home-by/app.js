@@ -400,7 +400,7 @@ function lower(d, pick) {
  if (!p) return [d.sample && left ? say(d.finish <= d.leave ? w.dropped : w.off, { name: left.name }) : undated() ? say(w.unnamed, { n: undated() }) : ''];
  if (p.kind === 'meeting') return [[short(p.name || w.meeting, 26), ...(p.titles.length > 1 ? [say(w.more, { n: p.titles.length - 1 })] : []), `${clock(p.titles[0].start)} - ${clock(p.end)}`].join(w.comma)];
  const t = d.tasks.find((x) => x.id === pick);
- const other = without(d, pick), rest = [span(t.min * MIN), ...(t.guess ? [w.guess] : []), ...(t.running ? [w.running] : []), ...(calendar ? [] : [w.nc])].join(w.comma);
+ const other = without(d, pick), rest = [span(t.min * MIN), ...(t.guess ? [w.guess] : []), ...(t.running ? [w.running] : []), ...(calendar || t === d.tasks[0] ? [] : [w.nc])].join(w.comma);
  let most = 24, line;
  do { const name = short(t.name || w.task, most); line = t === d.tasks[0] ? say(w.cur, { name }) : other !== d.finish ? say(w.without, { name, t: clock(other) }) : name; }
  while (D.wide(line, 20) + 14 + D.wide(rest, 20) > 560 && (most -= 2) >= 8);

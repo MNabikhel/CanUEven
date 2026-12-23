@@ -30,9 +30,9 @@ Ask in English or Mandarin. **"What can you do?"** tells you the rest, and so do
 
 **28 apps are included.** **Home By** says when you can really go home, with your day as a strip: the meetings, what is left to do, and your leaving time. Others show your week, who talks how long in a meeting, or the planets over your city.
 
-<p align="center"><img src="docs/readme/home-by-day-en.png" width="830" alt="One day in Home By on the glasses: the morning plan said aloud, things ticked off, a meeting, something urgent, and the time you can go home moving with each"></p>
+<p align="center"><img src="docs/readme/home-by-day-en.png" width="830" alt="Home By on the glasses: when you will be done, when you leave and how much time is spare, in the morning, after ticking a task off, after a swipe, and when the day is too full"></p>
 
-*A sample day in Home By, from Even's simulator with made-up tasks ([in Chinese](docs/readme/home-by-day-zh.png)). No real glasses or speech recognition.*
+*Four moments of Home By with made-up tasks ([in Chinese](docs/readme/home-by-day-zh.png)): screens painted by the project's own drawing code, not taken on glasses or in a simulator.*
 
 **Say what you want, get your own app.** Try "Make me an app that counts my push-ups". A small model on your computer often fails at this (3 of 8 simple wishes came out right in our test), and no Claude or ChatGPT has been tried. [All the apps](docs/apps.md)
 
