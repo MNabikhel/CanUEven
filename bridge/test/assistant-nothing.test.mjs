@@ -14,7 +14,7 @@ test('orders are told apart from questions and from work a model can do', () => 
 test('on the display: the plain words stand above a model that claims it did it', async (t) => {
   const w = await watched(t, { answer: 'Done, I have sent it.' });
   const order = await w.ask('send an email to Bob about Friday');
-  assert.equal(order.reply, 'Nothing was done.');                        // the claim itself is not shown
+  assert.equal(order.reply, 'Nothing was done.\n\nDone, I have sent it.');   // never taken away: the line stands above it
   const question = await w.ask('why is the sky blue?');
   assert.doesNotMatch(question.reply, /Nothing was/);
 });

@@ -1,4 +1,4 @@
-// A good answer is never lost to the claim stripper, and a claim or a bare "OK." after an order never stands.
+// A good answer is never lost to the claim stripper; a claim or a bare "OK." after an order gets the line above it.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { honest } from '../assistant/nothing.mjs';
@@ -15,11 +15,11 @@ test('words that are no order keep an answer that only sounds like a deed', () =
     for (const reply of ["I'll keep it short: breathe slowly.", 'Noted, that is hard.', 'Okay, starting now. Breathe in.', 'Sure.'])
       assert.deepEqual(honest(text, reply), { note: '', reply }, `${text}: ${reply}`);
 });
-test('after an order no claim and no bare agreement stands', () => {
+test('after an order a claim or a bare agreement never stands without the line above it', () => {
   for (const text of ['can you put that down', 'could you write that down', 'make it half two', 'change it to half two', 'put it in the diary', 'ten minutes and start', 'dentist at three today'])
     for (const reply of ["Sure, I've written it down.", "I've added it to your calendar.", "I've changed it to half two.", 'Sure.', 'OK.', 'Okay, sure.']) {
       const got = honest(text, reply);
-      assert.equal(got.reply, '', `${text}: ${reply}`); assert.match(got.note, /^Nothing was (?:done|set)/, `${text}: ${reply}`);
+      assert.equal(got.reply, reply, `${text}: ${reply}`); assert.match(got.note, /^Nothing was (?:done|set)/, `${text}: ${reply}`);
     }
   assert.match(honest('can you put that down', 'OK.').note, /What would you like/);
 });
