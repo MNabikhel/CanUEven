@@ -87,7 +87,11 @@ function calledOff(said, timers) {
   if (!got || NO_ONE.test(got[1])) return null;
   const plain = (t) => loosen(t).s.replace(/^(?:the|my) /, ''), has = rx(`(?:^| )${got[1].replace(/[^\w' -]/g, '')}(?:'s)?(?: |$)`);
   const found = timers.filter((t) => t.label && (got[2] ? has.test(plain(t.label)) : plain(t.label) === got[1]));
-  return found.length === 1 ? { sure: true, tool: { kind: 'timer', do: 'stop', name: found[0].label }, reply: `${found[0].label}: stopped.` } : null;
+  if (found.length !== 1) return null;
+  // found by a part of its name: stopped only when the name begins so, and it is the one timer or two words were said
+  const [one] = found, its = plain(one.label), some = (s) => s.replace(/(?<=..)s$/, '');
+  if (got[2] && !/^\d+$/.test(got[1]) && some(its) !== some(got[1]) && !((timers.length === 1 || got[1].includes(' ')) && its.startsWith(`${got[1]} `))) return { sure: true, tool: { kind: 'timer', do: 'stop', name: got[1] }, reply: 'Which one should stop? Look at the glasses.' };
+  return { sure: true, tool: { kind: 'timer', do: 'stop', name: one.label }, reply: `${one.label}: stopped.` };
 }
 /** Only the whole sentence, and only with the name of a timer that runs: otherwise "how long left on the lease" is a question. */
 function byName(said, timers) {
