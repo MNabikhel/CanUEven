@@ -23,7 +23,7 @@ const ASKING = new RegExp([
 ].join('|'), 'u');
 // after these, a question word is what is to be written down or passed on, not what is asked
 // an order to make something of it, wherever it stands: "要买啥年货，帮我拉个单子", "吃啥让它决定"
-const MAKES = /(?:帮我?|幫我?)(?:拉|列|出)[^。？?]{0,12}?(?:单子|清单|题|要买)|列成[^，,。]{0,6}清单|考考我|测测我|(?:让|叫)(?:它|你)决定|(?:做|想要|要)[^，,。？?]{0,8}?(?:应用|app)/iu;
+const MAKES = /(?:帮我?|幫我?)(?:拉|列|出)[^。？?]{0,12}?(?:单子|清单|题|要买)|一步一步|列成[^，,。]{0,6}清单|考考我|测测我|(?:让|叫)(?:它|你)决定|(?:做|想要|要)[^，,。？?]{0,8}?(?:应用|app)/iu;
 const TAKES = /(?:提醒(?:我|一下我)|叫我|记一下|记下|记住|记个|记得|加到[^，,。]{0,6}[:：]|笔记[:：，,]|清单[:：，,]|翻译|教我|考考?我|帮我决定|一步一步|(?:做|写|造|生成)(?:一)?(?:个|款|份|张)?[^，,。？?]{0,12}?(?:应用|游戏|清单|测验|卡片))(?![是的吗么]|功能)/u;
 
 /** Is this Chinese sentence a question? */
@@ -40,13 +40,15 @@ export async function asks(text) {
 
 // what changes nothing: it shows, looks up, works out or says
 const READS = new Set(['show', 'list', 'clock', 'far', 'howLong', 'when', 'find', 'day', 'free', 'next', 'help', 'how', 'which', 'phrase', 'ask',
-  'slots', 'link', 'all', 'none', 'nothing', 'off', 'unclear', 'unnamed', 'before', 'event', 'tooLong', 'again', 'service']);
+  'slots', 'link', 'all', 'none', 'nothing', 'off', 'unclear', 'unnamed', 'no-todos', 'before', 'event', 'tooLong', 'again', 'service']);
 const SHOWS = new Set(['drawn', 'shape', 'sure', 'brief', 'papers', 'hears', 'photo']);   // and what only draws or answers
 /** Does carrying this out change nothing? got: { feature, asked }. */
 export function onlyReads({ feature, asked }) {
   if (asked.two) return false;
   if (asked.asked && asked.feature) return onlyReads(asked);
   if (asked.leave) return false;
+  if (feature.name === 'touch') return !['new', 'forget'].includes(asked.do);
+  if (asked.steps) return asked.steps.every((step) => step.ways.every((way) => way.looks || way.of?.id === 'own:looked'));   // the assistant only looks
   if (asked.tool) return READS.has(asked.tool.do);
   if (!asked.do && asked.reply !== undefined) return true;
   return SHOWS.has(feature.name) || READS.has(asked.do);
@@ -54,7 +56,7 @@ export function onlyReads({ feature, asked }) {
 /** "定十分钟。明天天气怎么样？": an order, and then a question of its own. The order is done. */
 export async function orderFirst(text) {
   const [first, ...rest] = String(text).split(/[，,。；;！!]/u);
-  return rest.length > 0 && !await asks(first);
+  return rest.length > 0 && /[设定开打提记加停关]|计时|帮我/u.test(first) && !await asks(first);
 }
 
 // ---- remarks ----------------------------------------------------------------------------
