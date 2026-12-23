@@ -38,7 +38,8 @@
 The chat can remove the away-from-Wi-Fi address without a press or a way back (`chat/actions.mjs`, `away.off`).
 Two checks fail late in the evening by the clock (`builder.test.mjs` "drawn screens: the four examples...",
 `connectors.test.mjs` "nothing is connected until..."): the made-up calendar has nothing left today. With the clock
-at midday both files pass.
+at midday both files pass. A run at 00:01 UTC: 2,770 passed, 1 failed ("a day with ClickUp", "what am I tracking right now?":
+the made-up entry is a few minutes in the future just after midnight); that file passed 388 of 388 at 00:09.
 
 Decided by the main chat (23:54 UTC): "other websites" and "after the tap" keep the old, stronger words and lane-promises
 repairs the code (its points 9 and 10), so both rows are gone from the table. "Questions and answers never leave /
