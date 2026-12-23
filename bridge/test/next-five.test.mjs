@@ -50,6 +50,8 @@ test('"不用了，谢谢你" leaves the timer running', async (t) => {
 test('"the potato timer" finds the timer called Potatoes', async (t) => {
   const { a } = await after(await phone(t), 'set a timer for 10 minutes for Potatoes', 'set a timer for 5 minutes', 'cancel the potato timer');
   assert.deepEqual(a.names(), ['']);
+  const salad = await after(await phone(t), 'set a timer for 10 minutes for Potatoes', 'set a timer for 5 minutes', 'cancel the potato salad timer');
+  assert.deepEqual(salad.a.names(), ['', 'Potatoes']);
 });
 
 test('"cancel my alarm for 930" stops the reminder that says 930', async (t) => {
@@ -57,4 +59,19 @@ test('"cancel my alarm for 930" stops the reminder that says 930', async (t) => 
   for (const first of ['remind me at 9:30 to catch bus 930', 'remind me to catch bus 930 in 20 minutes']) assert.equal((await after(page, first, 'cancel my alarm for 930')).a.timers().length, 0, first);
   const { withColon } = await import('../features/timers.mjs');
   assert.equal(withColon('set an alarm for 930'), 'set an alarm for 9:30');
+});
+
+test('a snoozed timer or reminder shows its time and rings a second time', async (t) => {
+  const w = await watched(t, { answer: 'MODEL' });
+  for (const first of ['set a timer for 10 minutes for eggs', 'remind me in 10 minutes to call Sam']) {
+    let time = Date.now();
+    const shown = [], tools = makeTools({ draw: (x) => shown.push(typeof x === 'string' ? x : x?.text ?? ''), kinds, now: () => time, post: async () => ({}) });
+    const say = async (text) => { tools.away(); const got = await w.ask(text, { headers: { 'x-tools': Buffer.from(JSON.stringify({ about: tools.about, has: tools.has, timers: tools.timers })).toString('base64') } }); if (got.tool) tools.take(got.tool); };
+    const pass = (ms) => { time += ms; tools.tick(); tools.tick(); };
+    await say(first); pass(10 * 60000 + 2000); await say('snooze'); shown.length = 0; pass(1000);
+    assert.doesNotMatch(shown.join('\n'), /Time's up/, first);
+    pass(5 * 60000 + 2000);
+    assert.match(shown.at(-1), /Time's up/, first);
+    await w.ask('new conversation');
+  }
 });

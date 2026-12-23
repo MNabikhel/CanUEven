@@ -195,9 +195,12 @@ export default {
       if (!wanted) return among;
       const exact = among.filter((t) => plain(t.label) === wanted);
       if (exact.length) return exact;
+      // "the potato timer" and "Potatoes": the whole name only, so "potato salad" is neither
+      const one = (s) => plain(s).replace(/(?<=(?:tat|mat)o)es$/, ''), same = among.filter((t) => t.label && one(t.label) === one(name));
+      if (same.length) return same;
       // "egg" and "eggs", "pasta" and "the pasta water", "Jade's timer" and "toner for Jade": whole words, so that
       // "steak" is not "tea". Chinese has no spaces between words, so there one inside the other counts.
-      const words = (s) => ` ${plain(s.replace(/['’]s(?![\p{L}\p{N}])/gu, '')).split(' ').map((w) => w.replace(/(?<=(?:tat|mat)o)es$|(?<=..)s$/, '')).join(' ')} `;
+      const words = (s) => ` ${plain(s.replace(/['’]s(?![\p{L}\p{N}])/gu, '')).split(' ').map((w) => w.replace(/(?<=..)s$/, '')).join(' ')} `;
       const inside = (a, b) => (/\p{Script=Han}/u.test(a + b) ? plain(a).includes(plain(b)) : words(a).includes(words(b)));
       const near = among.filter((t) => t.label && (inside(t.label, name) || (!/\p{Script=Han}/u.test(t.label + name) && inside(name, t.label))));
       return near;
