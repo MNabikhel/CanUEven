@@ -93,4 +93,5 @@ Sent to the owners of those files, not done here: start window and server messag
 keeps every bottom line on the glasses.
 
 Not tried in this round: a real model, key, phone or glasses; the assistant's list and the memory card were pictured
-with made-up answers; the second reader did not look at this round.
+with made-up answers. A second reader went through this round with the keyboard and repaired four things
+(a hidden link, a button under the chat box, a box that could not be ticked, one Chinese name).
