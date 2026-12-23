@@ -130,3 +130,12 @@ test('lines taken back with 撤销 are said to be taken back, not restored', asy
   assert.equal((await takeback.run(takeback.match('撤销', ctx), ctx)).reply, '已撤回。');
   takeback.forget();
 });
+
+test('"remember to call me" with a time anywhere is a timer or a reminder, never a note', async () => {
+  for (const [words, seconds, label] of [['记得叫我二十分钟后关火', 1200, '关火'], ['记得关火，二十分钟后叫我', 1200, '关火'], ['记得我二十分钟后要关火，到时候叫我', 1200, '关火'], ['记得过十分钟告诉我', 600, ''], ['记得告诉我十分钟到了', 600, ''], ['关火的事记得十分钟后喊我', 600, '关火']]) {
+    for (const [text, trad] of both(words)) { const got = await say(text, { trad, has: [] }); assert.deepEqual([got?.tool?.do, got?.tool?.seconds, cn(got?.tool?.label ?? '')], ['start', seconds, label], `${text} ${JSON.stringify(got)}`); }
+  }
+  for (const words of ['记得叫我交房租', '记得告诉我', '待会儿叫我关火']) for (const [text, trad] of both(words)) { const got = await say(text, { trad, has: [] }); assert.ok(!got.tool && /什[么麼]/u.test(got.reply), `${text} ${JSON.stringify(got)}`); }
+  for (const words of ['你会记得叫我吗', '记得叫我二十分钟后关火吗', '我记得他叫我三点去', '上次记得叫我三点开会的是谁']) for (const [text, trad] of both(words)) assert.equal(await say(text, { trad, has: [] }), null, text);
+  for (const [text, trad] of both('记得我的车停在B2')) assert.equal((await say(text, { trad, has: [] }))?.tool?.do, 'keep', text);
+});

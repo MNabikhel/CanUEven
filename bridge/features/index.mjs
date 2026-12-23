@@ -91,6 +91,7 @@ import { notUsed, inParts } from '../assistant/nothing.mjs';
 import { words } from '../assistant/say.mjs';
 import touch from './touch.mjs';
 import basics from './basics.mjs';
+import reminding from './reminding.mjs';
 import drawn from './drawn.mjs';
 import shape, { aboutShape } from './shape.mjs';
 import captions from './captions.mjs';
@@ -128,6 +129,7 @@ import { stopwatch, counter } from './counting.mjs';
 export const FEATURES = [
   older,                                   // timers and a list kept from before: only their number is known here
   sameBreath,                              // "三点提醒我开会，算了": first of all, before what would set it
+  reminding,                               // "记得叫我二十分钟后关火": a reminder still, never a note, and not two orders
   wholly,                                  // a sentence with several orders and a take-back in it: before anything sees a half of it
   takeback,                                // "never mind" right after an order: that order, and no older one
   partOff,                                 // one part is switched off: the rest is done, and that part named
