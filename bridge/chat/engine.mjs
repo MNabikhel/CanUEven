@@ -260,7 +260,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     // "undo" or "yes" with nothing waiting for it: said here, and no model claims to have done something
     if (BACK.test(text)) return add({ said: text, text: pick(language, FIXED.noBack) });
     if (YES.test(text)) {
-      const last = lines.at(-1), keeps = [last?.tool, ...(last?.next ?? [])].some((t) => t?.kind === 'kept' && t.do === 'keep');
+      const last = lines.findLast((l) => l.text !== pick(language, FIXED.pressKeep)), keeps = [last?.tool, ...(last?.next ?? [])].some((t) => t?.kind === 'kept' && t.do === 'keep');
       if (keeps) return add({ said: text, text: pick(language, FIXED.pressKeep) });
     }
     if (YES.test(text)) { const last = lines.at(-1); return add({ said: text, text: pick(language, (last?.choose && !last.offer) || last?.press ? FIXED.pressIt : FIXED.noYes) }); }
