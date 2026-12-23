@@ -120,3 +120,19 @@ test('one thing, one app, one point and one word are not said in the plural', as
     for (const each of words) assert.ok(source.includes(each), `${file}: ${each}`);
   }
 });
+
+test('"cancel the potato timer" stops "potato salad" only when it is the one timer; otherwise it asks', async (t) => {
+  const page = await phone(t);
+  const set = (name, n) => `set a timer for ${n} minutes for ${name}`;
+  const run = async (names, said) => { const { got, a } = await last(page, [...names.map((n, i) => set(n, 10 + i)), said]); return { got, left: a.tools.timers.map((x) => x.label).sort(), a }; };
+  for (const said of ['cancel the potato timer', 'stop the potato timer', 'turn off the potato timer please']) assert.deepEqual((await run(['potato salad'], said)).left, [], said);
+  for (const [names, said] of [[['rice', 'potato salad'], 'cancel the potato timer'], [['rice', 'potato salad'], 'stop the potato timer'], [['sweet potato'], 'cancel the potato timer'], [['boiled eggs'], 'cancel the egg timer'], [['rice', 'boiled eggs'], 'stop the egg timer please']]) {
+    const { got, left, a } = await run(names, said);
+    assert.deepEqual(left, [...names].sort(), `${said} with ${names}`);
+    assert.doesNotMatch(got.reply, /: stopped/i, said);
+    a.tools.tap();
+    assert.equal(a.tools.timers.length, names.length - 1, `a tap stops the one asked about: ${said} with ${names}`);
+  }
+  assert.deepEqual((await run(['steak'], 'cancel the tea timer')).left, ['steak']);
+  for (const [names, said] of [[['rice', 'potato salad'], 'cancel the potato salad timer'], [['rice', 'eggs'], 'cancel the egg timer'], [['rice', 'potatoes'], 'cancel the potato timer']]) assert.deepEqual((await run(names, said)).left, ['rice'], said);
+});

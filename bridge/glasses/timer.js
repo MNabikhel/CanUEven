@@ -209,6 +209,18 @@ export default {
       return near;
     }
 
+    /** May this one be stopped by these words? The whole name, give or take a plural; or its beginning, when it is
+     *  the only timer: "potato" of "potato salad". Two words or more of its beginning say enough by themselves
+     *  ("the blood pressure one" of "blood pressure recheck"). Anything else is asked about first. */
+    function surely(t, name) {
+      const words = (s) => String(s).toLowerCase().replace(/['’]s(?![\p{L}\p{N}])/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim().replace(/^(?:the|my) /, '').split(' ').map((w) => w.replace(/(?<=(?:tat|mat)o)es$/, '').replace(/(?<=..)s$/, '')).join(' ');
+      const its = words(t.label), said = words(name);
+      // a number that the thing says ("my alarm for 930" of "catch bus 930") is that one's
+      return /^\d+$/.test(said) ? its.split(' ').includes(said) : its === said || ((timers.length === 1 || said.includes(' ')) && its.startsWith(/\p{Script=Han}/u.test(said) ? said : `${said} `));
+    }
+    /** Found by a part of its name only, and not surely the one that is meant. */
+    const unsure = (tool, found) => tool.do === 'stop' && Boolean(tool.name) && found.some((t) => !surely(t, tool.name));
+
     /** What the list asks: "Which one should stop?" */
     const asks = () => fill(w()[view.pick === 'add' && view.seconds < 0 ? 'less' : view.pick], { t: clock(Math.abs(view.seconds ?? 0)) });
     /** "Back: Pasta", for a moment after "undo". */
@@ -285,6 +297,7 @@ export default {
           tool.refused = head.split(/[.。]/)[0];
           return showAll({ head });
         }
+        if (unsure(tool, found)) { view = { at: found[0].id }; tool.refused = fill(t.stop, {}).split(/[?？]/)[0]; return showAll({ pick: 'stop' }); }
         if (found.length === 1) return act(tool.do, found[0], tool.do === 'name' ? tool.label : tool.seconds);
         return showAll(tool.do === 'show' ? {} : { pick: tool.do, seconds: tool.seconds });
       },
@@ -308,7 +321,7 @@ export default {
        *  is not clear which timer is meant. undo() puts these back as they were. */
       quietly(tool) {
         const found = tool.all ? timers.filter((x) => tool.do !== 'stop' || !tool.only || !(x.at || x.remind)) : timers.length ? meant(tool) : [];
-        if (!QUIET[tool.do] || !found.length || (found.length > 1 && !tool.all)) return null;
+        if (!QUIET[tool.do] || !found.length || (found.length > 1 && !tool.all) || (!tool.all && unsure(tool, found))) return null;
         const was = found.map((t) => [t, { ...t }]), names = found.map(nameOf);
         for (const t of found) QUIET[tool.do](t, tool.seconds);
         return { names, undo() { for (const [t, before] of was) if (tool.do === 'stop') { if (!timers.includes(t)) timers.push(t); } else Object.assign(t, { from: before.from, end: before.end, pausedAt: before.pausedAt, at: before.at }); } };
