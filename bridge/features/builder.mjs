@@ -10,7 +10,7 @@ import glassapps, { glassApps } from './glassapps.mjs';
 import { appOff, offSaid } from './off.mjs';
 import { connectorsFor } from '../connectors/index.mjs';
 import { ideasFor } from '../builder/ideas.mjs';
-import { together, ENDS, DISLIKES, HOW_LONG, shapes, mightShape, clearly, plainlyNot, FEEDBACK } from '../builder/together.mjs';
+import { together, ENDS, DISLIKES, CLOSES, HOW_LONG, shapes, mightShape, clearly, plainlyNot, FEEDBACK } from '../builder/together.mjs';
 import { isChinese, othersWait, phonePage } from '../lib.mjs';
 
 const WORDS = {
@@ -132,6 +132,8 @@ export default {
     if (ticket && offers.has(ticket) && SAID_NO.test(text.trim())) return { do: 'no', ticket };
     const mine = together.id(), near = inHand(ctx, mine);
     if (mine && ENDS.test(text.trim()) && (near || ticket || (!ctx.about && !ctx.desk))) return { do: 'end', id: mine };
+    // "close the app", "go home": closed by voice it ends as with the double tap, and at once
+    if (mine && CLOSES.test(text.trim()) && !ctx.desk) return { do: 'end', id: mine, shut: true };
     // "Stop building the app" from anywhere; "stop" and "never mind" only while the screen that shows it is on the display
     const under = maker.jobs().filter((j) => j.state === 'building' || j.state === 'asking'), seen = ctx.about?.kind === 'builder' ? String(ctx.about.id) : '';
     const shown = under.find((j) => j.id === seen), stop = stopFor(text);
@@ -222,7 +224,11 @@ export default {
     try {
       if (asked.do === 'stop') { const was = maker.stop(asked.id); return { reply: was.finished ? w.finished(was.name) : asked.name ? w.kept(asked.name) : w.stopped }; }
       if (asked.do === 'idle') return { reply: w.nothing };
-      if (asked.do === 'end') { const name = maker.names().find((a) => a.id === asked.id)?.name; together.end(); return { reply: name ? w.keptAs(name) : w.kept1 }; }
+      if (asked.do === 'end') {
+        const name = maker.names().find((a) => a.id === asked.id)?.name; together.end();
+        if (asked.shut) { const { runner } = glassApps(ctx); for (const s of runner.openNow()) if (s.app === asked.id) await runner.close(s.session); }
+        return { reply: name ? w.keptAs(name) : w.kept1 };
+      }
       if (asked.do === 'still') return { reply: w.still };
       if (asked.do === 'how') {
         const job = maker.jobs().find((j) => j.id === asked.id), s = Math.max(0, Math.floor((Date.now() - (job?.startedAt ?? Date.now())) / 1000));
