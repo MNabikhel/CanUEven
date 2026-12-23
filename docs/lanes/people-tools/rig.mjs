@@ -1,5 +1,7 @@
 // One person's glasses: the real app (start.mjs) with a stand-in model and stand-in speech-to-text,
 // and the real phone/glasses page in Chromium with a stand-in for the Even app's bridge.
+// MODEL_URL=http://127.0.0.1:8080/v1 puts a real model server behind the stand-in: requests are still
+// kept in r.asked, and passed on to it.
 // Usage:  import { startRig } from '<this file>';
 //   const r = await startRig({ name: 'nurse' });         // fresh data folder
 //   await r.say('set a timer for ten minutes');          // tap, speak, tap; waits for the screen to settle
@@ -41,6 +43,16 @@ export async function startRig({ name = 'person', answer, env: extra = {} } = {}
       if (!req.url.startsWith('/v1/chat/completions')) return out(404, {});
       const q = JSON.parse(Buffer.concat(body).toString());
       asked.push(q);
+      if (process.env.MODEL_URL) {
+        fetch(`${process.env.MODEL_URL}/chat/completions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: Buffer.concat(body) })
+          .then(async (got) => {
+            res.writeHead(got.status, { 'Content-Type': got.headers.get('content-type') || 'application/json' });
+            for await (const part of got.body) res.write(part);
+            res.end();
+          })
+          .catch((e) => (res.headersSent ? res.end() : out(502, { error: e.message })));
+        return;
+      }
       const last = q.messages.at(-1)?.content;
       const text = String(Array.isArray(last) ? last.map((p) => p.text ?? '').join(' ') : last ?? '');
       const content = answer?.(q, text) ?? `MODEL: ${text.split('\n')[0]}`;

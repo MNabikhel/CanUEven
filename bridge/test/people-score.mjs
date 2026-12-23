@@ -1,6 +1,10 @@
 // How much of 20 made-up people's days the app gets right. Not part of `npm test`.
 //
-//   REPO=<tree to score> node bridge/test/people-score.mjs [--only <kind|person>] [--out <folder>] [--people 5]
+//   REPO=<tree to score> node bridge/test/people-score.mjs [--moments <file>] [--only <kind|person>] [--out <folder>] [--people 5]
+//
+// --moments names another set in this folder. people-exam.json and people-exam-zh.json are the exam: written
+// by somebody who saw neither the code nor the other moments. Nobody repairs wordings from them.
+// MODEL_URL=<a real server's .../v1> puts a real model behind the app (use --people 1 on a small machine).
 //
 // REPO defaults to this checkout; it needs its own bridge/node_modules (npm ci) and Chromium.
 // Each person gets one app (the real app and glasses page, a stand-in model and speech-to-text,
@@ -11,7 +15,15 @@
 // needs the time note in the request; expect.asked must be in the request). Any other moment that
 // is left to the model is wrong. A rule's screen must match every expect.must and no expect.not.
 // The stand-in model only repeats the sentence, so what a real model would say is not judged, and
-// nothing that needs a model to choose an app or split a sentence can succeed here.
+// nothing that needs a model to choose an app or split a sentence can succeed here. With MODEL_URL a
+// model's answer must also match expect.answer, where the moment has one.
+//
+// Every moment ends as one of:
+//   right     what was meant (with a real model and no expect.answer: the text itself is not judged)
+//   wrong     something else was done, or a question got a wrong answer or none
+//   said-so   an order: nothing was done, and the glasses say so or ask
+//   claimed   an order: the glasses say it was done, and it was not
+//   silent    an order: nothing was done, and the glasses do not say that
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -23,6 +35,8 @@ process.env.REPO = REPO;
 const arg = (name, fallback) => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : fallback; };
 const ONLY = arg('--only', '');
 const PARALLEL = Number(arg('--people', 5));
+const MOMENTS = arg('--moments', 'people-moments.json');
+const REAL = Boolean(process.env.MODEL_URL);
 const OUT = path.resolve(arg('--out', path.join(os.tmpdir(), 'people-score')));
 fs.mkdirSync(OUT, { recursive: true });
 
@@ -34,7 +48,7 @@ if (!process.env.TZ) {
 }
 
 const { startRig } = await import(pathToFileURL(path.join(HERE, '../../docs/lanes/people-tools/rig.mjs')).href);
-const all = JSON.parse(fs.readFileSync(path.join(HERE, 'people-moments.json'), 'utf8'));
+const all = JSON.parse(fs.readFileSync(path.resolve(HERE, MOMENTS), 'utf8'));
 
 // ---- the placeholders in expect.must / expect.not ----
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -128,7 +142,8 @@ function judge(moment, got) {
     if ((e.model === 'clock' || e.clockIfModel) && !/Now it is|现在是|現在是/.test(got.request)) return 'the model was not given the time';
     const lacks = (e.asked || []).find((p) => !new RegExp(fill(p), 'i').test(got.request));
     if (lacks) return `the model was not given what it needs (${lacks})`;
-    return '';
+    const missed = REAL && (e.answer || []).find((p) => !new RegExp(fill(p), 'i').test(display));
+    return missed ? `the answer lacks ${missed}` : '';
   }
   if (e.model && !e.must) return 'something other than an answer';
   for (const p of e.must || []) {
@@ -139,6 +154,32 @@ function judge(moment, got) {
   if (/No timer is running/.test(screen) && !/cancel everything/.test(moment.say)) return 'finds no timer, though the person has one or wants one stopped';
   const bad = (e.not || []).find((p) => new RegExp(fill(p)).test(display));
   return bad ? `shows ${bad}` : '';
+}
+
+// ---- what was done ----
+const CHANGES = /"do":"(start|stop|add|delete|keep|tick|change|alter|make)"/;
+const CLAIM = /\bI(?:'ve| have)? (?:just )?(?:set|added|started|saved|noted|cancell?ed|stopped|removed|deleted|sent|called|scheduled)\b|\bI(?:'ll| will) (?:remind|set|add|save|send|call|let you know|keep)\b|\b(?:timer|reminder|alarm|note|message) (?:is )?(?:now )?(?:set|added|started|saved|sent)\b|^(?:\[\w+\] )?(?:done|added|saved|noted|cancell?ed|sent)\b|已(?:经)?(?:为[您你])?(?:设|添加|记|保存|取消|停止|删除|发送)|(?:我会|好的，)(?:在.{0,12})?提醒/im;
+const ASKS = /Which one|Which day|Say it like|I could not|I did not|I can(?:not|'t)\b|cannot\b|哪一个|哪个|无法|不能|没有听懂/i;
+/** Every file the app keeps, but for its settings and key: a change in one is something done. */
+function kept(folder) {
+  const out = [];
+  for (const name of fs.readdirSync(folder, { recursive: true }).sort()) {
+    const file = path.join(folder, String(name));
+    if (/^\.|\.log$|\.new$/.test(path.basename(file)) || !fs.statSync(file).isFile()) continue;
+    out.push(`${name}\n${fs.readFileSync(file, 'utf8')}`);
+  }
+  return out.join('\n');
+}
+function outcome(m, got, why) {
+  if (!why) return 'right';
+  if (!m.order) return 'wrong';
+  if (got.changed || CHANGES.test(JSON.stringify(got.tool ?? {}))) return 'wrong';
+  const screen = shown(got.screen, m.say);
+  let words = `${screen.replace(GUARD, '')}\n${got.reply.replace(GUARD, '')}`;
+  if (!REAL) words = words.replace(/MODEL:.*/g, '');   // the stand-in only repeats the sentence
+  if (CLAIM.test(words)) return 'claimed';
+  if (GUARD.test(got.screen + got.reply) || OFFER.test(got.screen) || ASKS.test(screen)) return 'said-so';
+  return 'silent';
 }
 
 // ---- one person's day ----
@@ -161,7 +202,7 @@ async function day(person, moments) {
   const listening = () => /Tap: send|轻点：发送/.test(r.screen());
   const tapTalks = () => !(/Tap: |轻点：|\[drawn/.test(r.screen()) && !/Tap: (talk|ask|speak)|轻点：(说话|提问)/.test(r.screen()));
   const answerOf = async () => {
-    const texts = await Promise.all(turn.map((p) => Promise.race([p, new Promise((ok) => setTimeout(ok, 3000, ''))])));
+    const texts = await Promise.all(turn.map((p) => Promise.race([p, new Promise((ok) => setTimeout(ok, REAL ? 180000 : 3000, ''))])));
     for (const line of texts.join('\n').split('\n').reverse()) {
       try { const j = JSON.parse(line); if (j.done) return j; } catch { /* not the last line */ }
     }
@@ -205,7 +246,7 @@ async function day(person, moments) {
         continue;
       }
       const got = { screen: '', reply: '', tool: null, request: '', failed: '' };
-      const asked = r.asked.length;
+      const asked = r.asked.length, before = kept(r.data);
       if (m.hear) got.screen = await hear(m.hear);
       else {
         const { screen, started } = await say(m.say, m.hold);
@@ -214,10 +255,12 @@ async function day(person, moments) {
         const done = await answerOf();
         got.reply = done.reply ?? '';
         got.tool = done.tool ?? null;
+        if (REAL) { await r.settle(); got.screen = r.screen(); }
       }
+      got.changed = kept(r.data) !== before;
       got.request = r.asked.slice(asked).map((q) => q.messages.map((x) => (typeof x.content === 'string' ? x.content : JSON.stringify(x.content))).join('\n')).pop() ?? '';
       const why = judge(m, got);
-      results.push({ person, say: m.say, want: m.want, kind: m.kind, order: Boolean(m.order), extra: Boolean(m.extra), modelOk: Boolean(m.expect.model), right: !why, why,
+      results.push({ person, say: m.say, want: m.want, kind: m.kind, order: Boolean(m.order), extra: Boolean(m.extra), modelOk: Boolean(m.expect.model), right: !why, outcome: outcome(m, got, why), why,
         reached: REACHED.test(got.screen + got.reply), guard: GUARD.test(got.screen + got.reply), screen: got.screen, reply: got.reply, tool: got.tool });
       // the person answers what the screen asks: keeps what they wanted kept, turns down what they did not
       if (OFFER.test(got.screen)) await (m.order && (m.kind === 'note' || m.kind === 'list' || !why) ? r.tap() : r.doubleTap());
@@ -226,7 +269,7 @@ async function day(person, moments) {
   } catch (e) {
     const done = new Set(results.map((x) => x.say));
     for (const m of moments.filter((x) => !x.step && !done.has(x.say))) {
-      results.push({ person, say: m.say, want: m.want, kind: m.kind, order: Boolean(m.order), extra: Boolean(m.extra), right: false, why: `the run broke at "${step}": ${e.message.split('\n')[0]}`, screen: '', reply: '' });
+      results.push({ person, say: m.say, want: m.want, kind: m.kind, order: Boolean(m.order), extra: Boolean(m.extra), right: false, outcome: 'broke', why: `the run broke at "${step}": ${e.message.split('\n')[0]}`, screen: '', reply: '' });
     }
   } finally {
     await r.close();
@@ -247,7 +290,7 @@ await Promise.all(Array.from({ length: PARALLEL }, async () => {
   for (let p = queue.shift(); p; p = queue.shift()) {
     const moments = all.filter((m) => m.person === p);
     try { results.push(...await day(p, moments)); } catch (e) {
-      results.push(...moments.filter((m) => !m.step).map((m) => ({ person: p, say: m.say, want: m.want, kind: m.kind, extra: Boolean(m.extra), right: false, why: `the app did not start: ${e.message.split('\n')[0]}`, screen: '' })));
+      results.push(...moments.filter((m) => !m.step).map((m) => ({ person: p, say: m.say, want: m.want, kind: m.kind, extra: Boolean(m.extra), right: false, outcome: 'broke', why: `the app did not start: ${e.message.split('\n')[0]}`, screen: '' })));
     }
     process.stderr.write(`done ${p} (${Math.round((Date.now() - started) / 1000)} s)\n`);
   }
@@ -256,7 +299,8 @@ results.sort((a, b) => people.indexOf(a.person) - people.indexOf(b.person));
 const counted = results.filter((x) => !x.extra && (!ONLY || x.person === ONLY || x.kind === ONLY));
 const share = (list) => `${list.filter((x) => x.right).length}/${list.length}  ${list.length ? (100 * list.filter((x) => x.right).length / list.length).toFixed(1) : '-'}%`;
 const table = (key) => [...new Set(counted.map((x) => x[key]))].map((v) => `  ${v.padEnd(14)} ${share(counted.filter((x) => x[key] === v))}`).join('\n');
-console.log(`${REPO}  (TZ ${process.env.TZ})\nright: ${share(counted)}\nby kind:\n${table('kind')}\nby person:\n${table('person')}`);
+const outcomes = ['right', 'wrong', 'said-so', 'claimed', 'silent', 'broke'].map((o) => `${o} ${counted.filter((x) => x.outcome === o).length}`).join(', ');
+console.log(`${REPO}  (${MOMENTS}, TZ ${process.env.TZ}, ${REAL ? 'real model' : 'stand-in model'})\nright: ${share(counted)}\n${outcomes}\nby kind:\n${table('kind')}\nby person:\n${table('person')}`);
 fs.writeFileSync(path.join(OUT, 'results.json'), JSON.stringify(results, null, 1));
 fs.writeFileSync(path.join(OUT, 'failures.json'), JSON.stringify(counted.filter((x) => !x.right), null, 1));
 console.log(`failures: ${path.join(OUT, 'failures.json')}`);
