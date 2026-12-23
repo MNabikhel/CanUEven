@@ -283,15 +283,15 @@ function asksFor(text) {
   const verb = '^(?:cancel|delete|remove|stop|clear|forget(?: about)?)';
   const to = s.match(new RegExp(`${verb}(?: (?:the|my|that))? reminder (?:to|about|for|that|called|named) (.+)$`, 'i'));
   if (to) return { do: 'cancel', name: to[1], sure: true };
-  const named = s.match(new RegExp(`${verb} (?:the|my) (.+?) reminder$`, 'i'));
+  const named = s.match(new RegExp(`${verb} (?:the|my) (.+?) reminder(?: for (?:tomorrow|today|(?:on )?[a-z]+day))?$`, 'i'));
   return named ? { do: 'cancel', name: named[1] } : null;
 }
 
 /** What a sentence wants of the reminders for other days, by its wording, or null. */
 const N = '(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\\d{1,2})';
-const UNREAD_TIME = new RegExp(`\\b(?:at|by|around|about|before|after) (?:about |around )?(?:${N}(?![\\w'-])(?! (?:of|the|pm\\b)\\b)|half\\b|quarter\\b|noon|midnight|midday|lunch ?time|dinner ?time|tea ?time|bed ?time)|\\b(?:half|quarter)[- ](?:past |to )?${N}\\b(?! (?:dozen|hours?|minutes?|of)\\b)|\\b(?:half|quarter) (?:past|to|of) |\\bo'? ?clock\\b|\\bin the (?:morning|afternoon|evening)\\b|\\bat night\\b|\\b\\d{1,2}(?:[:.h]\\d\\d)? ?[ap]\\.? ?m\\b|\\b\\d{1,2}[:h]\\d\\d\\b|\\bat \\d{3,4}\\b|\\bat (?:[a-z]+[- ])?[a-z]+teen hundred\\b|\\bat twenty(?:[- ][a-z]+)? hundred\\b|^(?:after|before) (?:lunch|dinner|tea|work|school|breakfast)\\b|下班[以之]?[后前]|\\b${N}[- ]?ish\\b|^(?:noon|midnight|midday)\\b|[\\d二两三四五六七八九十]+[点點](?![儿心东西])|一[点點](?:钟|半|[一三]刻)|[点點]半|半[点點]|刻钟?|中午|半夜|午夜|凌晨`, 'iu');
+const UNREAD_TIME = new RegExp(`^(?:after|before|when|once|as soon as)\\b|\\bend of (?:the )?(?:day|week|month)\\b|\\b(?:five|ten|a quarter|quarter|twenty(?:[- ]five)?|half) past\\b|\\bbefore (?:i|we) (?:leave|go|set off)\\b|\\b(?:before|after) (?:lunch|dinner|tea|work|school|breakfast|the (?:train|bus|flight|meeting))\\b|午饭[之以]?[后前]|晚饭[之以]?[后前]|睡觉?前|走之前|\\b(?:at|by|around|about|before|after) (?:about |around )?(?:${N}(?![\\w'-])(?! (?:of|the|pm\\b)\\b)|half\\b|quarter\\b|noon|midnight|midday|lunch ?time|dinner ?time|tea ?time|bed ?time)|\\b(?:half|quarter)[- ](?:past |to )?${N}\\b(?! (?:dozen|hours?|minutes?|of)\\b)|\\b(?:half|quarter) (?:past|to|of) |\\bo'? ?clock\\b|\\bin the (?:morning|afternoon|evening)\\b|\\bat night\\b|\\b\\d{1,2}(?:[:.h]\\d\\d)? ?[ap]\\.? ?m\\b|\\b\\d{1,2}[:h]\\d\\d\\b|\\bat \\d{3,4}\\b|\\bat (?:[a-z]+[- ])?[a-z]+teen hundred\\b|\\bat twenty(?:[- ][a-z]+)? hundred\\b|^(?:after|before) (?:lunch|dinner|tea|work|school|breakfast)\\b|下班[以之]?[后前]|\\b${N}[- ]?ish\\b|^(?:noon|midnight|midday)\\b|[\\d二两三四五六七八九十]+[点點](?![儿心东西])|一[点點](?:钟|半|[一三]刻)|[点點]半|半[点點]|刻钟?|中午|半夜|午夜|凌晨`, 'iu');
 export function reminderRequest(text) {
-  const said = halfPast(String(text ?? '').trim());
+  const said = halfPast(String(text ?? '').trim()).replace(/^(?:(?:actually|oh|so|and|also)[,. ]+)+(?=remind me\b)/i, '');
   if (!said || said.length > 300) return null;
   const got = asksFor(said) ?? (isChinese(said) ? zhSet(said) : enSet(said));
   // a time was said that was not read: the usual 9:00 is never put in its place
@@ -349,7 +349,7 @@ const SAY = {
     vague: 'Which day? Say, for example: remind me on Friday at nine to call Sam.',
     bad: 'There is no such date. Say, for example: remind me on the 3rd of January at two to call Sam.',
     passed: 'That time has already passed.', far: 'A reminder can be at most five years ahead.', full: `There are ${MOST} reminders already. Cancel some first.`,
-    late: 'Not done: that was too long ago. Say it once more.', what: 'Not set: at what time? Say it all again with the time, for example: remind me on Friday at 6:30 to call Sam.',
+    late: 'Not done: that was too long ago. Say it once more.', empty: 'You have no reminders.', what: 'Not set: at what time? Say it all again with the time, for example: remind me on Friday at 6:30 to call Sam.',
     cannot: 'Nothing was changed. Say the whole reminder again, with its day and time.', unset: 'Not set.', stays: 'Not changed. The reminder from before stays.', instead: 'Instead of:',
     second: (p) => `Nothing set. "${p}" sounds like a second reminder. Say each one by itself.`,
     head: 'Your reminders:', none: 'There is no reminder like that.', which: 'More than one reminder is like that. Say more of its words.', nothing: 'Reminder', missed: ' (missed)',
@@ -369,7 +369,7 @@ const SAY = {
     bad: '没有这个日期。例如：1月3日两点提醒我给小李打电话。',
     passed: '这个时间已经过了。', far: '提醒最多可以设在五年以内。', full: `已经有 ${MOST} 个提醒了。请先取消一些。`,
     late: '没有完成：时间太久了，请再说一次。',
-    what: '没有设置：几点钟？请连同时间再完整说一遍，例如：周五下午六点半提醒我给Sam打电话。',
+    empty: '你没有提醒。', what: '没有设置：几点钟？请连同时间再完整说一遍，例如：周五下午六点半提醒我给Sam打电话。',
     cannot: '什么都没改。请把提醒连同日期和时间再完整说一遍。', unset: '没有设置。', stays: '没有改动。原来的提醒还在。', instead: '替换：',
     second: (p) => `一个也没设。“${p}”像是第二个提醒。请一个一个地说。`,
     head: '你的提醒：', none: '没有这样的提醒。', which: '不止一个提醒符合。请多说几个字。', nothing: '提醒', missed: '（错过了）',
@@ -410,8 +410,8 @@ export default {
     if (!asked || ['set', 'back', 'cannot'].includes(asked.do)) return asked;
     let items;
     try { items = readReminders(ctx.folder); } catch (problem) { return { ...asked, problem }; }
-    // nothing here: timers.mjs answers as before, unless a damaged file has to be told of
-    if (!items.length) return asked.do === 'list' && switches(ctx.folder).unread ? asked : null;
+    // asked for with none at all: said here, so that the model never makes some up
+    if (!items.length) return asked.do === 'list' && (switches(ctx.folder).unread || !(ctx.about?.timers ?? ctx.timers ?? []).length) ? asked : null;       // else timers.mjs answers as before; a damaged file has to be told of
     if (asked.do === 'cancel' && !asked.all) {
       const found = named(items, asked.name);
       return found.length || asked.sure ? { ...asked, found } : null;       // "cancel the pasta reminder" is a timer
@@ -464,6 +464,7 @@ export default {
       latest = { turn: ctx.turn, asked: { day: asked.day, part: asked.part, time: asked.time, label: asked.label }, item, id, before, until: now + WAITS_MS };
       return { reply: [say.set, words, say.open, say.tapSet].join('\n'), tool: tool({ do: 'set', id, text: words }) };
     }
+    if (asked.do === 'list' && !readReminders(ctx.folder).length) return { reply: say.empty };
     if (!kept.on) return { reply: say.offList };
     const trouble = asked.do === 'list' && kept.unread ? [say[kept.unread](path.join(ctx.folder, KEPT_FILE))] : [];
     if (kept.encryptedOnly && !ctx.encrypted) return { reply: [...trouble, say.hidden].join('\n') };
@@ -507,7 +508,9 @@ export default {
     },
     'POST reminders-seen': (ctx, { body }) => {
       const ids = Array.isArray(body?.ids) ? body.ids : [], items = readReminders(ctx.folder, 5), now = Date.now();
-      const left = items.filter((i) => !(ids.includes(i.id) && i.at <= now));
+      // one that was shown without its words (no encryption) was not read: it waits
+      const kept = switches(ctx.folder), unread = kept.encryptedOnly && !ctx.encrypted;
+      const left = unread ? items : items.filter((i) => !(ids.includes(i.id) && i.at <= now));
       if (left.length !== items.length) write(ctx.folder, left);
       return { ok: true };
     },

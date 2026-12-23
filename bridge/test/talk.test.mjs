@@ -27,9 +27,11 @@ test('"at three", said in the evening, is the next three that is not at night, a
   assert.equal(new Date(next(3, '2026-12-22T11:00:00Z').at).toISOString().slice(11, 16), '15:00');
   assert.equal(new Date(next(7, '2026-12-22T22:00:00Z').at).toISOString().slice(11, 16), '07:00', 'seven, said at ten, is the morning');
   const say = (text, zh, hour12 = !zh) => clockAnswer(timerRequest(text), { zone: 'UTC', zh, hour12, cfg: { workIq: true } }, now('2026-12-22T20:00:00Z'));
-  assert.equal(say('remind me at three to call home').tool.seconds, 19 * 3600);
-  assert.match(say('remind me at three to call home').reply, /^3:00 PM tomorrow\nCall home\n.*CanUEven closes.*3:00 AM/);
-  assert.match(say('三点提醒我打电话回家', true).reply, /^明天15:00\n.*\n.*凌晨3点/);
+  for (const [text, zh] of [['remind me at three to call home', false], ['三点提醒我打电话回家', true]]) {        // another day: which three is asked
+    const got = say(text, zh);
+    assert.equal(got.tool, undefined, text);
+    assert.match(got.reply, zh ? /上午3还是下午3/ : /3 AM or 3 PM/);
+  }
   assert.match(say('remind me at 3 am to call home').reply, /3:00 AM/);
   assert.equal(say('remind me at 3 am to call home').tool.do, 'start');
 });
@@ -308,7 +310,7 @@ test('several reminders or timers in one sentence: all set and listed, or none a
   set('提醒我两点给小王打电话，四点锁门', [840, '给小王打电话'], [960, '锁门']);
   set('两点提醒我打电话，四点提醒我锁门', [840, '打电话'], [960, '锁门']);
   assert.match(say('remind me at two to call Sam and at four to lock up').reply, /14:00 Call Sam\n16:00 Lock up\n/);
-  assert.match(say('remind me at two to call Sam and at four to lock up', Date.parse('2026-12-22T20:00:00Z')).reply, /14:00 tomorrow Call Sam\n[^]*CanUEven closes/);
+  assert.match(say('remind me at two to call Sam and at four to lock up', Date.parse('2026-12-22T20:00:00Z')).reply, /^Nothing set[^]*2 AM or 2 PM/);
 
   for (const [text, part] of [['remind me at two to call Sam and after lunch to lock up', 'after lunch to lock up'], ['remind me to call Sam at two, lock up at four and feed the cat', 'feed the cat'],
     ['remind me tomorrow at two to call Sam and at four to lock up', 'tomorrow at two to call Sam'], ['timers for pasta nine minutes and eggs', 'eggs'], ['计时器：面九分钟，鸡蛋', '鸡蛋']]) {
@@ -605,7 +607,7 @@ test('what was not done is said, a remark starts nothing, and tonight is tonight
   }
   for (const said of ['路上要四十分钟', '路上要四十分钟。', '开车过去大概要半个小时', '整个会议要两个小时']) assert.equal((await on(said))?.tool, undefined, said);
   for (const said of ['煮面要十分钟', '泡面，三分钟']) assert.equal((await on(said))?.tool?.do, 'start', said);
-  assert.equal((await on('我有哪些提醒')).tool?.do, 'show');
+  assert.equal((await on('我有哪些提醒')).reply, '你没有提醒。');                  // none at all: said, never left to the model
   const late = clockAnswer(timerRequest('今天晚上十点提醒我锁门'), { zone: 'UTC', zh: true }, Date.parse('2026-12-23T04:00:00Z'));
   assert.equal(late.tool?.at, Date.parse('2026-12-23T22:00:00Z'), late.reply);
   const sum = { turn: 2, text: 'what is 15 plus 8', answered: true };
@@ -721,4 +723,57 @@ test('a reminder time put right with "never mind", 算了 or 说错了 is the on
   const none = { about: null, has: [], apps: [] };
   for (const [said, want] of [['七点提醒我浇花，算了，八点吧', '八点提醒我浇花'], ['两点提醒我取快递，说错了，三点', '三点提醒我取快递'], ["remind me at eight to feed Bo, actually never mind, nine o'clock", "remind me at nine o'clock to feed Bo"],
     ['an hour from now remind me to feed Bo', 'remind me in an hour to feed Bo']]) assert.equal(meaning(said, none)?.say, want, said);
+});
+
+test('"stop all the timers, but not the rice" stops none, and a take-back is not taken back', () => {
+  const about = { kind: 'timer', timers: [{ seconds: 600, label: 'rice', left: 500 }, { seconds: 300, label: 'tea', left: 200 }], last: { kind: 'timer', did: 'start' } };
+  const said = (t, a = about) => meaning(t, { about: a, has: ['timer'], timers: a.timers, apps: [] });
+  for (const t of ['stop all the timers, no, leave the rice', 'cancel all timers, actually not the rice one', 'clear all the timers but keep the rice going', '除了米饭都停掉']) assert.deepEqual([said(t)?.tool, said(t)?.say], [undefined, undefined], t);
+  assert.equal(meaning('take that back', { about: { ...about, last: { kind: 'timer', did: 'undo' } }, has: ['timer'], timers: about.timers, apps: [], last: { text: 'stop all the timers but not the rice' } })?.tool, undefined);
+  assert.equal(said('stop all timers')?.say, 'Stop all timers');
+});
+
+test('round two: "leave it" stops nothing, "stop all" keeps the reminders, undo touches nothing older, a late bare hour is asked', async () => {
+  const about = { kind: 'timer', timers: [{ seconds: 600, label: 'rice', left: 500 }, { seconds: 3600, label: 'ring Bo', left: 3000, at: 1, clock: 900 }], last: { kind: 'timer', did: 'start', at: Date.now() } };
+  const said = (t, more = {}) => meaning(t, { about, has: ['timer'], timers: about.timers, apps: [], ...more });
+  for (const t of ['leave it', 'no just leave it']) assert.equal(said(t)?.say, undefined, t);
+  for (const t of ['stop all the timers', '停掉所有计时器']) assert.deepEqual([said(t)?.say, said(t)?.tool], [undefined, undefined], t);
+  const after = said('put them back', { last: { text: 'add soap to the list', ordered: false } });
+  assert.deepEqual([after?.tool, after?.say], [undefined, undefined], JSON.stringify(after));
+  assert.equal(meaning('remind me at nine to water the basil, make it half nine', { about: null, has: [], apps: [] })?.say, 'remind me at half past nine to water the basil');
+  const got = clockAnswer(timerRequest('remind me at five to lock the shed'), { zone: 'UTC', cfg: { workIq: true } }, Date.parse('2026-12-22T23:50:00Z'));
+  assert.deepEqual([got.tool, /5 AM or 5 PM/.test(got.reply)], [undefined, true], got.reply);
+});
+
+test('a reminder of today is cancelled by what it is for, and "that timer" after a name is that one', () => {
+  const timers = [{ seconds: 600, label: 'rice', left: 500 }, { seconds: 300, label: 'tea', left: 200 }, { seconds: 3600, label: 'water the basil', left: 3000, at: 1, clock: 900 }];
+  const said = (t) => meaning(t, { about: { kind: 'timer', timers, last: { kind: 'timer', did: 'start', at: Date.now() } }, has: ['timer'], timers, apps: [] })?.tool?.name;
+  assert.equal(said('delete the reminder to water the basil'), 'water the basil');
+  assert.equal(said("the rice is done, get rid of that timer"), 'rice');
+});
+
+test('"before I leave" and its like ask for a time, and a reminder "for tomorrow" can be cancelled', async () => {
+  const { reminderRequest } = await import('../features/reminders.mjs');
+  for (const said of ['remind me tomorrow before I leave to lock the shed', 'remind me on Monday after lunch to post it', 'remind me tomorrow at the end of the day to file it', 'remind me tomorrow at twenty past to ring Bo']) assert.equal(reminderRequest(said)?.unread, true, said);
+  assert.deepEqual(reminderRequest('cancel the gas reminder for tomorrow'), { do: 'cancel', name: 'gas' });
+});
+
+test('a reminder that is due over plain Wi-Fi is not deleted by the tap on a screen without its words', async () => {
+  const fs = await import('node:fs'), os = await import('node:os'), path = await import('node:path');
+  const reminders = (await import('../features/reminders.mjs')).default, folder = fs.mkdtempSync(path.join(os.tmpdir(), 'due-'));
+  (await import('../features/kept.mjs')).default.pc['POST kept-switch']({ folder }, { body: { on: true, encryptedOnly: true } });
+  fs.writeFileSync(path.join(folder, 'reminders.json'), JSON.stringify({ items: [{ id: 'a', at: Date.now() - 1000, label: 'call Bo', lang: 'en' }], encryptedOnly: true }));
+  const items = () => (fs.existsSync(path.join(folder, 'reminders.json')) ? JSON.parse(fs.readFileSync(path.join(folder, 'reminders.json'), 'utf8')).items.length : 0);
+  reminders.phone['POST reminders-seen']({ folder, encrypted: false }, { body: { ids: ['a'] } });
+  const got = reminders.phone['GET reminders-due']({ folder, encrypted: false }).due;
+  assert.deepEqual([items(), got[0]?.hidden, got[0]?.label], [1, true, ''], JSON.stringify(got));
+  reminders.phone['POST reminders-seen']({ folder, encrypted: true }, { body: { ids: ['a'] } });
+  assert.equal(items(), 0);
+});
+
+test('"yes or no by ten" is no correction, "actually, remind me" keeps its words clean, "no, in the morning" moves the time', () => {
+  const none = { about: null, has: [], apps: [] };
+  assert.equal(meaning('remind me at nine to say yes or no by ten', none)?.say, undefined);
+  assert.equal(timerRequest('actually, remind me at nine to ring Bo').label, 'ring Bo');
+  assert.equal(meaning('remind me on Monday at seven to ring Bo, no, in the evening', none)?.say, 'remind me on Monday at seven in the evening to ring Bo');
 });
