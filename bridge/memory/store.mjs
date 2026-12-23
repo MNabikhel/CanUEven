@@ -167,6 +167,8 @@ function traces(lines) {
 }
 
 const deleted = new Set();                 // ids taken out since the start
+let takenOut = 0;                          // how often something was taken out, so that what still holds lines can drop them
+export const removals = () => takenOut;
 /** Takes the lines that goes(line) names out of the files. Answers how many. */
 export function removeWhere(folder, goes) {
   const held = load(folder), gone = held.lines.filter(goes);
@@ -193,6 +195,7 @@ export function removeWhere(folder, goes) {
   } catch (e) { cache.delete(folder); throw fail(e, folder); }
   cache.delete(folder);
   for (const id of ids) deleted.add(id);
+  takenOut += 1;
   return gone.length;
 }
 export const remove = (folder, ids) => { const set = new Set(ids); return removeWhere(folder, (l) => set.has(l.id)); };
@@ -212,6 +215,7 @@ export const wipedSince = (folder, at) => Number.isFinite(at) && (wiped.get(fold
 export function removeAll(folder) {
   const count = load(folder).lines.length, dir = memoryFolder(folder);
   wipe(folder);
+  takenOut += 1;
   try { for (const name of filesIn(folder)) if (name !== SETTINGS) fs.rmSync(path.join(dir, name), { force: true, recursive: true }); }
   catch (e) { throw fail(e, folder); }
   finally { cache.delete(folder); }

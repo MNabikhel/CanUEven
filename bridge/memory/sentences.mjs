@@ -87,12 +87,19 @@ function zh(text, now) {
 // "... and set a timer": a second wish after one to forget. It is not searched for, and not done: said again, it is.
 const THEN = [/,?\s+(?:and then|and also|then|and)\s+(?=(?:set|start|add|put|remind|open|show|make|turn|give|what|how|tell)\b)/i,
   /[，,]?\s*(?:然后|然後|顺便|順便|并且|並且|还有|還有|再)(?=.*(?:定|设|設|打开|打開|提醒|加|开始|開始|告诉|告訴))/u];
+// ... and one to forget after another order: "set a timer and forget that"
+const AFTER = [/,?\s+(?:and then|and also|then|and)\s+(?=forget\b)/i, /[，,]?\s*(?:然后|然後|并且|並且|再)(?=忘)/u];
 export function memoryRequest(text, now = Date.now()) {
   for (const then of THEN) {
     const parts = String(text ?? '').split(then);
     if (parts.length < 2) continue;
     const first = one(parts[0], now);
     if (first && ['forget', 'forgetLast', 'forgetAll'].includes(first.do)) return { ...first, more: true };
+  }
+  for (const then of AFTER) {
+    const parts = String(text ?? '').split(then);
+    const last = parts.length > 1 ? one(parts.at(-1), now) : null;
+    if (last && ['forget', 'forgetLast', 'forgetAll'].includes(last.do)) return { ...last, more: true };
   }
   return one(text, now);
 }
@@ -103,6 +110,6 @@ function one(text, now) {
 }
 /** Said so that it is not remembered: "Don't remember this, ..." */
 // Said anywhere in the sentence: leaving a harmless one out costs little, keeping one that was not to be kept a lot.
-export const notToKeep = (text) => /\b(?:don't|don’t|do not|never) (?:remember|save|keep|record|store|write|note|log) (?:(?:any|all) of (?:this|that|it)\b|(?:this|that|it) down\b)|\bkeep (?:this|that|it) (?:between us|to yourself)\b|\bforget (?:that )?i (?:ever )?said (?:this|that|it)\b|\bstop (?:saving|recording|keeping|logging) what i say\b|^\s*(?:please )?(?:forget everything|(?:delete|clear|erase) (?:my |the )?history)\b|(?:这个|這個|这话|這話|这句|這句)(?:话)?(?:别|別|不要|不用)(?:记|記)|不要[记記][录錄]|(?:别|別|不要)把[^。，]{0,6}(?:记|記)(?:下来|下來)|把?(?:刚才|剛才)(?:说|說)的(?:话)?(?:删|刪)|\boff the record\b|\b(?:don't|don’t|do not) (?:remember|save|keep|record|store|note|log|write down) (?:this|that|it)\b|(?:别|別|不要|不用)(?:记|記|记住|記住|保存|记录|記錄)(?:下来|下來)?(?:这|這|下|了)|私下[说說]/i.test(text);
+export const notToKeep = (text) => /^\s*(?:别|別)(?:记|記)\s*[，,：:]|^\s*(?:please )?(?:don't|don’t|do not) (?:remember|save|keep|record)\s*[:,]|\b(?:this|it) is (?:just )?between (?:us|you and me)\b|\b(?:don't|don’t|do not|never) (?:remember|save|keep|record|store|write|note|log) (?:(?:any|all) of (?:this|that|it)\b|(?:this|that|it) down\b)|\bkeep (?:this|that|it) (?:between us|to yourself)\b|\bforget (?:that )?i (?:ever )?said (?:this|that|it)\b|\bstop (?:saving|recording|keeping|logging) what i say\b|^\s*(?:please )?(?:forget everything|(?:delete|clear|erase) (?:my |the )?history)\b|(?:这个|這個|这话|這話|这句|這句)(?:话)?(?:别|別|不要|不用)(?:记|記)|不要[记記][录錄]|(?:别|別|不要)把[^。，]{0,6}(?:记|記)(?:下来|下來)|把?(?:刚才|剛才)(?:说|說)的(?:话)?(?:删|刪)|\boff the record\b|\b(?:don't|don’t|do not) (?:remember|save|keep|record|store|note|log|write down) (?:this|that|it)\b|(?:别|別|不要|不用)(?:记|記|记住|記住|保存|记录|記錄)(?:下来|下來)?(?:这|這|下|了)|私下[说說]/i.test(text);
 /** A sentence that asks something to be forgotten or stopped: never itself remembered, found or not. */
 export const isMemoryOrder = (text) => ['forget', 'forgetAll', 'forgetLast', 'stop', 'start'].includes(memoryRequest(text)?.do);

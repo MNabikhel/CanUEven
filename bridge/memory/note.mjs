@@ -41,7 +41,7 @@ export function remember(folder, cfg, what, { at = Date.now(), log = () => {} } 
 
 // ---- the questions of the bridge (server.mjs) -------------------------------------------
 // Their answers are kept as they are: made by this program, or from the person's own lists and timers.
-const OWN_ANSWERS = new Set(['basics', 'sure', 'drawn', 'builder', 'captions', 'stage', 'timers', 'lostReminder']);
+const OWN_ANSWERS = new Set(['basics', 'sure', 'drawn', 'builder', 'captions', 'timers', 'lostReminder']);
 // About the memory and the notes themselves, or about CanUEven: not something to remember.
 const NOT_KEPT = new Set(['memory', 'kept', 'touch', 'speech', 'shortcut']);
 const LOOKS = new Set(['connect', 'connectedTodos', 'papers', 'assistant']);

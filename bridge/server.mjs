@@ -312,7 +312,7 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
     // no answer came, only a note for the wearer (also when the service declined): keep neither it nor
     // the question, so the model does not see the note as its own words and copy it next time
     if (refused || noAnswer(message)) talk.splice(talk.indexOf(mine), 1);
-    else { talk.push({ role: 'assistant', content: reply, turn, workIq: Boolean(tools?.used?.length) }); aside = false; }
+    else { talk.push({ role: 'assistant', content: reply, turn, workIq: Boolean(tools?.used?.length), ...(fromOutside ? { outside: true } : {}) }); aside = false; }      // follows from it
     if (workIq) workIqError = '';
     // while Work IQ is on, every answer says whether it was looked up or is the model's own words
     const own = scriptNow(withSource(reply, tools, Boolean(workIq)), chinese);
@@ -1723,7 +1723,7 @@ async function api(req, res, route, query) {
     // of a question asked, or answered, while Work IQ was on.
     const askedUnder = cfg, via = route === 'ask-text' ? (onThisPc(req) ? 'computer' : 'typed') : 'spoken';
     const noteSaid = (what) => {
-      const line = rememberTurn(paths.kept, askedUnder.workIq || cfg.workIq ? { workIq: true } : cfg, turn, wasOn && what && { ...what, via }, { log, askedAt });
+      const line = rememberTurn(paths.kept, askedUnder.workIq || cfg.workIq ? { workIq: true } : cfg, turn, wasOn && what && { ...what, via, ...(pictureHeld() ? { answer: '' } : {}) }, { log, askedAt });      // what a picture says is not written down
       if (line) usedInTalk.add(line.id);       // its words are in this conversation: a later answer may quote them
     };
     notElsewhere(cameWith, isChinese(text));

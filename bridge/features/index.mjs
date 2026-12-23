@@ -99,7 +99,7 @@ import sure from './sure.mjs';
 import interpreter from './interpreter.mjs';
 import connect, { connectedTodos } from './connect.mjs';
 import kept from './kept.mjs';
-import memory from './memory.mjs';
+import memory, { forgetFirst } from './memory.mjs';
 import hears from './hears.mjs';
 import { lostReminder } from './timers.mjs';
 import photo from './photo.mjs';
@@ -109,6 +109,7 @@ import shortcut from './shortcut.mjs';
 import talk, { surely } from './talk.mjs';
 
 export const FEATURES = [
+  forgetFirst,                             // "... and forget that": the forgetting is not to be lost among two orders
   surely,                                  // before all: two wishes in one sentence, and what nobody else can mean
   builder,                                 // first: it may be waiting for the answer to its question
   memory,                                  // before touch and the notes: what was said, and forgetting it

@@ -16,7 +16,7 @@ import { layout, under, linesOf, pagesOf, oneLine, exact, seen } from './screen.
 import { questionShapes } from './question.mjs';
 import { inWords } from './store.mjs';
 import { mayHear } from './hears.mjs';
-import { all as remembered, settings as memorySettings } from '../memory/store.mjs';
+import { all as remembered, settings as memorySettings, removals } from '../memory/store.mjs';
 import { mentions } from '../memory/find.mjs';
 import { rememberTurn, mayTellModel } from '../memory/note.mjs';
 import { mayUse } from '../assistant/allowed.mjs';
@@ -252,6 +252,8 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
   }
   // ---- the memory: the lines about the app's own subjects, never all of it (api.md) ----
   const memoryOpen = (s) => !s.ctx.cfg?.workIq && mayUse(s.ctx.folder)('own:memory');
+  // an open app holds the lines it was given: it is closed when they may no longer be shown, or some were taken out
+  const stale = (s) => { if (s.given === undefined || (memoryOpen(s) && removals() === s.given)) return false; close(s.id); return true; };
   async function useMemory(s, use, { tool, args }, box) {
     const w = s.words, app = s.about.name, wanted = args?.about;
     if (tool !== 'lines') throw fail('"memory" has one tool: "lines".', 'not-allowed');
@@ -279,6 +281,7 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
       if (about.some((subject) => mentions(saidOnly(kept[i]), subject))) lines.push({ said: kept[i].said, at: kept[i].at, day: dayOf(kept[i].at) });
     }
     box.guard(lines.map((l) => l.said), w.memoryKeep);                           // before the app has them
+    if (lines.length) s.given ??= removals();
     return { lines };
   }
   async function useConnector(s, { connector, tool, args }, box) {
@@ -646,6 +649,7 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
       const s = there(id);
       if (!s) return { id, gone: true };
       contact(s, ctx);
+      if (stale(s)) return { id, gone: true };
       await seal(s);
       if (s.n === Number(n) && !s.closed) {
         await new Promise((resolve) => {
@@ -657,13 +661,14 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
         });
         if (!cancel?.aborted) s.seenAt = now();
       }
-      return answer(s);
+      return stale(s) ? { id, gone: true } : answer(s);
     },
     /** what: tap, up, down, or no (a double tap on a question). n: the screen it was meant for; seen: for how many ms that one was there. */
     async touch(id, { what, n, seen: shownFor }, ctx) {
       const s = there(id);
       if (!s) return { id, gone: true };
       contact(s, ctx);
+      if (stale(s)) return { id, gone: true };
       if (await seal(s) || s.closed) return sent(s);
       const d = s.dialogs[0], onThis = Number(n) === s.n;
       if (d) {

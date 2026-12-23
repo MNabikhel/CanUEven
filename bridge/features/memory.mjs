@@ -124,7 +124,7 @@ export function material(question, { folder, cfg, lang = 'en', zh = isChinese(qu
 
 Object.assign(fromMemory, { forget: forgetOffered, seen: seenOnGlasses });
 
-export default {
+const MEMORY = {
   name: 'memory',
   quiet: true,                             // never in the log
   group: 'mine',
@@ -263,3 +263,8 @@ export default {
     },
   },
 };
+
+export default MEMORY;
+
+/** "Set a timer and forget that": before the features that take two orders apart, so that the forgetting is not dropped. */
+export const forgetFirst = { name: 'memory', quiet: true, match: (text, ctx) => (memoryRequest(text)?.more ? MEMORY.match(text, ctx) : null), run: (asked, ctx) => MEMORY.run(asked, ctx) };
