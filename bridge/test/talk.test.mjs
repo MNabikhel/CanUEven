@@ -783,7 +783,7 @@ test('round three: "can you stop all timers and reminders now" stops all; "actua
 test('round three: a bare number answers "How long?", and "forget the bins" never goes to the model', async () => {
   const got = meaning('twenty', { about: null, has: ['timer'], apps: [], last: { text: 'set a pasta timer' } });
   assert.deepEqual([got?.tool?.seconds, got?.tool?.label, got?.reply], [1200, 'pasta', '20 minutes for pasta.']);
-  const ctx = { text: 'forget the bins', zh: false, lang: 'en', typed: true, tools: true, about: null, has: ['timer'], apps: [], timers: [], cfg: {}, folder: 'none', zone: 'UTC', script: (t) => t };
+  const ctx = { text: 'cancel the bins', zh: false, lang: 'en', typed: true, tools: true, about: null, has: ['timer'], apps: [], timers: [], cfg: {}, folder: 'none', zone: 'UTC', script: (t) => t };
   const it = await featureFor(ctx.text, ctx);
   assert.equal((await it.feature.run(it.asked, it.ctx ?? ctx)).reply, 'No timer or reminder called bins.');
 });

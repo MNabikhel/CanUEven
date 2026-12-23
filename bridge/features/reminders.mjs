@@ -403,11 +403,14 @@ export const calledByName = {
   match(text, ctx) {
     if (!ctx.tools || ctx.about?.kind === 'list') return null;
     const word = String(text ?? '').trim().match(/^(?:please )?(?:cancel|forget)(?: about)? (?:the|my) ([\w' -]{2,30}?)(?: (?:timer|reminder))?(?: please)?[.!]*$/i)?.[1].toLowerCase();
-    if (!word || /\b(?:meeting|appointment|order|subscription|booking|flight|list|note|all|timers?|reminders?|last|other)\b/.test(word)) return null;
+    if (!word || /\b(?:meeting|appointment|order|subscription|booking|flight|list|note|notes|picture|photo|image|answer|conversation|chat|question|all|timers?|reminders?|last|other)\b/.test(word)) return null;
     const holds = (label) => String(label ?? '').toLowerCase().includes(word);
-    let kept = [];
-    try { kept = readReminders(ctx.folder).filter((i) => holds(i.label)); } catch { return null; }
-    return { word, found: kept, today: (ctx.about?.timers ?? ctx.timers ?? []).filter((t) => holds(t.label)) };
+    let all = [];
+    try { all = readReminders(ctx.folder); } catch { return null; }
+    const timers = ctx.about?.timers ?? ctx.timers ?? [], found = all.filter((i) => holds(i.label)), today = timers.filter((t) => holds(t.label));
+    // "forget the password" with no timer and no reminder at all is about something else
+    if (!found.length && !today.length && !all.length && !timers.length && /^(?:please )?forget/i.test(String(text).trim())) return null;
+    return { word, found, today };
   },
   async run({ word, found, today }, ctx) {
     if (found.length) return reminders.run({ do: 'cancel', found }, ctx);
