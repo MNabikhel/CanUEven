@@ -779,6 +779,8 @@ test("the model's Chinese answer is written in the characters chosen in Settings
     lm.stream = null;
     assert.deepEqual(streamed.filter((e) => e.answer).map((e) => e.answer), ['今天天氣', '今天天氣很好。']);
     assert.equal(streamed.at(-1).reply, '今天天氣很好。');
+    lm.reply = { content: '新版本里的账号在台湾，版本里程碑和这个程序的文件不变。' };
+    assert.equal((await ask('今天天气怎么样？')).json.reply, '新版本裡的帳號在台灣，版本里程碑和這個程序的文件不變。', 'characters are put right, words are left');
     lm.reply = { content: 'これは東京です。' };
     assert.equal((await ask('ここはどこ？')).json.reply, 'これは東京です。', 'Japanese is left as it is');
     assert.equal((await choose('simplified')).status, 200);

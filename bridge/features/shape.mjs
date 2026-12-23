@@ -339,7 +339,7 @@ const IN_WORDS = 'You answer on a very small display: a few short sentences of p
 export default {
   name: 'shape',
   says: [
-    { group: 'learn', en: 'How does rain form?', zh: '雨是怎么形成的？', command: true, about: { en: 'As a picture that grows. Swipe to move, tap to ask.', zh: '画成一张会长大的图。滑动移动，轻点提问。' } },
+    { group: 'learn', en: 'How does rain form?', zh: '雨是怎么形成的？', command: true, about: { en: 'As a picture that grows. Swipe to move, tap to ask.', zh: '画成一张逐步展开的图。滑动移动，轻点提问。' } },
   ],
   ready: (ctx) => !ctx?.cfg?.workIq,
   match(text, ctx) {

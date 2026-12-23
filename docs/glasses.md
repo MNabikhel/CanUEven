@@ -87,6 +87,13 @@ Mandarin", "tell me more", "new conversation". If one word was heard wrong, say 
 Australia": CanUEven puts the word right and answers again. "That's not what I said" in the
 menu lets you say the whole question again.
 
+**Bigger letters.** Say "bigger letters", "I can't read that" or 字大一点 and answers are written
+larger, with fewer words on a page; "normal letters" (恢复正常字体) goes back. The phone remembers it.
+Only answers change: the glasses have one size for their own text, so a large answer is drawn as
+a picture. While it is being written, and where the glasses take no picture, its pages stand in the
+ordinary size. The first screen, tools, apps and messages stay as they are. Tried with stand-ins
+and in a desktop browser, not in Even's simulator and not on real glasses.
+
 Small models sometimes make things up, above all when asked for more. Rely most on the
 first page, and check what matters.
 

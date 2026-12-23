@@ -4,6 +4,7 @@
 // which goes on taking the taps and swipes, with texts and images in front of it. Pages are changed as a whole; within one, only the texts and
 // the pieces of a picture that differ are sent, one at a time: what is not seen is left out, and the large words go first.
 import { gray4 } from './raster.js';
+import { seen } from './text.js';
 
 const MOST_W = 288, MOST_H = 144, MOST_IMAGES = 4;
 /** The pieces of a picture that fit an image of the glasses. Widths stay even: two pixels share a byte. */
@@ -51,7 +52,7 @@ export function makePictures({ bridge, page, longestMs = 6000, restMs = 60000 })
       layout = '';
       const ok = await within(bridge().rebuildPageContainer({
         ...plain, containerTotalNum: plain.textObject.length + texts.length + images.length,
-        textObject: [...plain.textObject, ...texts.map((t) => ({ ...box(t), content: t.text || ' ', isEventCapture: 0, ...(t.dim ? { textColor: 1 } : {}) }))],
+        textObject: [...plain.textObject, ...texts.map((t) => ({ ...box(t), content: seen(t.text || ' '), isEventCapture: 0, ...(t.dim ? { textColor: 1 } : {}) }))],
         imageObject: images.map(box),
       }));
       if (!ok) return false;
@@ -77,7 +78,7 @@ export function makePictures({ bridge, page, longestMs = 6000, restMs = 60000 })
     for (const [i, p] of images.entries()) if (!stale() && changed.some((c) => c.over === p.n) && !await send(p, i)) return false;
     // the texts are sent also when something newer waits: one of them can say that the microphone is on
     for (const { t, i } of changed.filter((c) => c.over < 0)) {
-      if (!await within(bridge().textContainerUpgrade({ containerID: t.containerID, containerName: t.containerName, content: t.text || ' ' }))) return false;
+      if (!await within(bridge().textContainerUpgrade({ containerID: t.containerID, containerName: t.containerName, content: seen(t.text || ' ') }))) return false;
       shown[i] = t.text;
     }
     for (const [i, p] of images.entries()) {

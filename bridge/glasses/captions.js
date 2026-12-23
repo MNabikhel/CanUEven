@@ -10,6 +10,7 @@ import { cut, wrap, widthOf, clock, inLanguage, LINE_WIDTH, LINES } from './text
 import { makePhrases, BYTES_A_SECOND, PAUSE } from './phrases.js';
 import { canPaint } from './pick.js';
 import { askedScene } from './scenes.js';
+import { failure } from './phone.js';
 
 const MINUTE = 60000;
 export const LONGEST_ON = 30 * MINUTE;     // the microphone goes off after this, whatever happens
@@ -74,9 +75,9 @@ const WORDS = {
     asked: '别人问了你什么', noSummary: '（这次没有总结。）', heard: '听到：', askedIt: '有人问：', noWords: '还没有人说话。',
     upWords: '上滑：所有原话', upMore: '上滑：更多',
     downAsked: '下滑：看问题',
-    noAnswer: '电脑没有回答。', retry: '轻点：再试一次   下滑：返回', olderLost: '（再前面的话没有写出来。）',
+    noAnswer: '电脑没有回应。', retry: '轻点：再试一次   下滑：返回', olderLost: '（再前面的话没有写出来。）',
     off: '麦克风已关', again: '轻点：重新开始   点两下：关闭',
-    why: { time: '满 30 分钟会自动停止。', quiet: '已经 5 分钟没有听到有人说话。', sound: '眼镜不再传来声音。', lost: '连不上电脑。电脑上的 CanUEven 开着吗？', mic: '麦克风没有打开。需要连接眼镜，并在 Even 应用里允许使用麦克风。', covered: '屏幕被别的内容占用了。', timer: '计时器响了，所以麦克风关了。', left: '你离开了这个画面。', worn: '眼镜被摘下了。', display: '眼镜没有显示出麦克风已开。' },
+    why: { time: '满 30 分钟会自动停止。', quiet: '已经 5 分钟没有听到有人说话。', sound: '收不到眼镜传来的声音了。', lost: '连不上电脑。电脑上的 CanUEven 开着吗？', mic: '麦克风没有打开。需要连接眼镜，并在 Even 应用里允许使用麦克风。', covered: '屏幕被别的内容占用了。', timer: '计时器响了，所以麦克风关了。', left: '你离开了这个画面。', worn: '眼镜被摘下了。', display: '眼镜没能显示提示，麦克风已关。' },
   },
   'zh-Hant': {
     captions: '字幕', along: '旁聽',
@@ -88,9 +89,9 @@ const WORDS = {
     asked: '別人問了你什麼', noSummary: '（這次沒有總結。）', heard: '聽到：', askedIt: '有人問：', noWords: '還沒有人說話。',
     upWords: '上滑：所有原話', upMore: '上滑：更多',
     downAsked: '下滑：看問題',
-    noAnswer: '電腦沒有回答。', retry: '輕點：再試一次   下滑：返回', olderLost: '（再前面的話沒有寫出來。）',
+    noAnswer: '電腦沒有回應。', retry: '輕點：再試一次   下滑：返回', olderLost: '（再前面的話沒有寫出來。）',
     off: '麥克風已關', again: '輕點：重新開始   點兩下：關閉',
-    why: { time: '滿 30 分鐘會自動停止。', quiet: '已經 5 分鐘沒有聽到有人說話。', sound: '眼鏡不再傳來聲音。', lost: '連不上電腦。電腦上的 CanUEven 開著嗎？', mic: '麥克風沒有打開。需要連接眼鏡，並在 Even 應用裡允許使用麥克風。', covered: '螢幕被別的內容佔用了。', timer: '計時器響了，所以麥克風關了。', left: '你離開了這個畫面。', worn: '眼鏡被摘下了。', display: '眼鏡沒有顯示出麥克風已開。' },
+    why: { time: '滿 30 分鐘會自動停止。', quiet: '已經 5 分鐘沒有聽到有人說話。', sound: '收不到眼鏡傳來的聲音了。', lost: '連不上電腦。電腦上的 CanUEven 開著嗎？', mic: '麥克風沒有打開。需要連接眼鏡，並在 Even 應用裡允許使用麥克風。', covered: '螢幕被別的內容佔用了。', timer: '計時器響了，所以麥克風關了。', left: '你離開了這個畫面。', worn: '眼鏡被摘下了。', display: '眼鏡沒能顯示提示，麥克風已關。' },
   },
 };
 
@@ -380,7 +381,7 @@ export default {
         if (s.stage === 'ask') return [s.listen ? t.along : t.captions, '', ...wrap(t.ask, LINE_WIDTH, 2), '', ...wrap(s.listen ? t.whatAlong : t.what, LINE_WIDTH, 2), '', t.begin];
         if (s.stage === 'starting') return [s.listen ? t.along : t.captions, '', t.starting];
         if (s.stage === 'off') {
-          const why = wrap(s.why === 'lost' && s.words ? s.words : t.why[s.why], LINE_WIDTH, 3), said = part(lines(), 0, TEXT_LINES - why.length - 1);
+          const why = wrap(s.why === 'lost' && s.words ? failure(s.lang, s.words) : t.why[s.why], LINE_WIDTH, 3), said = part(lines(), 0, TEXT_LINES - why.length - 1);
           return [t.off, ...why, ...(said.length ? ['', ...said] : []), t.again];
         }
         if (s.panel?.stop >= 0) return askedScreen();

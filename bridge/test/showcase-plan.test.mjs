@@ -719,7 +719,7 @@ test('in the real locked box, in three languages', async () => {
   const names = { en: 'Anna, Ben, Carla and Ben', zh: '小李、小王、老张和小李', 'zh-Hant': '小李、小王、老張和小李' };
   for (const lang of Object.keys(names)) {
     const r = await tryApp({ code: codeOf(ID), about: aboutOf(ID), lang, steps: [{ say: '' }, 'tap', { say: names[lang] }, 'tap', 'tap', 'tap', ...Array(130).fill('tick'), 'down', 'down', 'tick', 'tick', 'tap', 'up', 'down', 'tap', { say: names[lang].slice(0, 2) }, 'tap', { say: lang === 'en' ? 'Dora' : '小周' }, 'tap', 'tap', 'up', 'up', 'up', 'tap', 'tap', 'up', 'tap', 'down', 'up', 'tap', 'tap'] });
-    assert.deepEqual([r.error, r.warnings], ['', []], lang); assert.ok(r.screens.every((s) => s.shapes)); assert.ok(r.screens.some((s) => /little so far|还很少|還很少/.test(s.words)), lang);
+    assert.deepEqual([r.error, r.warnings], ['', []], lang); assert.ok(r.screens.every((s) => s.shapes)); assert.ok(r.screens.some((s) => /little so far|说得少|說得少|说得还少|說得還少/.test(s.words)), lang);
   }
 });
 }

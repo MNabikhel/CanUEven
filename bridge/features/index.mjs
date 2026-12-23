@@ -83,7 +83,8 @@
 //   hears(pcm)        the words in a recording (16 kHz, 16-bit, mono), '' when there are none
 //   encrypted, cancel did the request come over an encrypted connection; the phone has gone away
 import builder from './builder.mjs';
-import assistant, { several, everywhere } from './assistant.mjs';
+import assistant, { several, everywhere, offPart, withOff, switchedOff, wholly } from './assistant.mjs';
+import { onlyAsks } from '../assistant/whole.mjs';
 import touch from './touch.mjs';
 import basics from './basics.mjs';
 import drawn from './drawn.mjs';
@@ -101,21 +102,33 @@ import interpreter from './interpreter.mjs';
 import connect, { connectedTodos, waitingQuestion } from './connect.mjs';
 import kept from './kept.mjs';
 import hears from './hears.mjs';
+import reminders from './reminders.mjs';
 import { lostReminder } from './timers.mjs';
 import photo from './photo.mjs';
 import speech from './speech.mjs';
 import glassapps, { byName } from './glassapps.mjs';
 import shortcut from './shortcut.mjs';
+import { inPlainChinese } from './chinese.mjs';
+import { sameBreath } from './calledoff.mjs';
+import size from './size.mjs';
 import talk, { surely } from './talk.mjs';
+import takeback from './takeback.mjs';
+import { stopwatch, counter } from './counting.mjs';
 
 export const FEATURES = [
+  sameBreath,                              // "三点提醒我开会，算了": first of all, before what would set it
+  wholly,                                  // a sentence with several orders and a take-back in it: before anything sees a half of it
+  takeback,                                // "never mind" right after an order: that order, and no older one
   surely,                                  // before all: two wishes in one sentence, and what nobody else can mean
   builder,                                 // first: it may be waiting for the answer to its question
   several,                                 // "... and ...": only when each part is surely an order (assistant/)
   byName,                                  // "open Tea Timer" is the app of that name, not the timer
+  stopwatch, counter,                      // before touch: "start counting again" is not a new conversation
+  size,                                    // bigger letters: before the AI, which would say that it did it
   touch,
   walk,                                    // before steps: what stands in the wearer's own papers is shown, not made up
   steps,
+  reminders,                               // before basics: a reminder for another day; times within today stay timers
   waitingQuestion,                         // connect-more: only held() and forget(), for a question that waits for a connection
   connectedTodos,                          // before basics: "add milk to my to-do list" is for the list the owner connected, when there is one
   basics,
@@ -148,9 +161,25 @@ export const FEATURES = [
 export async function featureFor(text, ctx, features = FEATURES) {
   ctx.features ??= FEATURES;                                              // talk.mjs asks them again, in plain words
   const here = features.filter((f) => f.onDisplay?.(text, ctx));           // what the wearer looks at comes first
+  // Chinese said in many ways (chinese.mjs): a wish it knows is asked for in plain words, else the sentence as it is
+  const plain = !here.length && !ctx.maker?.answering?.() && await inPlainChinese(text, ctx);
+  // "should I add milk and set a timer?" changes nothing: the model answers it. A wish chinese.mjs knows is one.
+  if (!plain && onlyAsks(text) && !ctx.maker?.answering?.()) return null;
+  if (plain) { const got = await first(plain, { ...ctx, text: plain, typed: true }, here, features); if (got) return got; }
+  const got = await first(text, ctx, here, features);
+  if (got) return got;
+  const off = await offPart(text, ctx);
+  return off ? { feature: switchedOff, asked: off } : null;
+}
+async function first(text, ctx, here, features) {
   for (const feature of here.length ? here : [...features.filter((f) => !f.last), ...features.filter((f) => f.last)]) {
     const asked = await feature.match?.(text, ctx);
-    if (asked) { for (const other of features) if (other !== feature) other.passed?.(); return { feature, asked }; }
+    if (asked) {
+      for (const other of features) if (other !== feature) other.passed?.();
+      // "What the assistant may use": the one place every way in passes for a sentence that is not one plain order (spoken, typed, the computer's chat)
+      const off = feature.talks ? await offPart(text, ctx) : null;
+      return { feature: off ? withOff(feature, off) : feature, asked };
+    }
   }
   return null;
 }

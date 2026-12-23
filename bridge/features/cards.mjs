@@ -9,6 +9,7 @@ import crypto from 'node:crypto';
 import { isChinese, plainSaveError, readText, removeFile } from '../lib.mjs';
 import { replaceFile } from '../update.mjs';
 import { number, zhNumber, NUMBER, unbold } from './basics.mjs';
+import { inTaiwan } from './taiwan.mjs';
 
 const MOST = 20, USUAL = 10, FEWEST = 3;    // cards the model is asked for
 const FRONT = 80, BACK = 120, TITLE = 60;   // characters
@@ -73,7 +74,7 @@ function zhAsked(s, known) {
   const make = s.match(new RegExp(`^(?:做|写|寫|制作|製作|生成|来|來|准备|準備)${n}(?:关于|關於)?(.{1,40}?)的?${ZH_CARDS}$`, 'u'));
   if (make && !/生日|贺|賀|圣诞|聖誕|邀请|邀請|感谢|感謝/u.test(make[2])) return { do: 'make', words: new RegExp(ZH_LANGUAGES, 'u').test(make[2]), topic: tidy(make[2]), count: /^一$/.test(make[1] ?? '') ? USUAL : howMany(make[1] ?? '', zhNumber) };
   const teach = s.match(new RegExp(`^教我${n}(.{0,8}?${ZH_LANGUAGES}.{0,12}?(?:单词|單詞|词|詞|短语|短語|句子|数字|數字|问候语|問候語|动词|動詞|字母))$`, 'u'));
-  if (teach) return { do: 'make', words: true, topic: tidy(teach[2].replace(/^(?:常用的?|的)/u, (m) => (m === '的' ? '' : m))), count: howMany(teach[1] ?? '', zhNumber) };
+  if (teach && !/怎么|怎麼|如何/u.test(teach[2])) return { do: 'make', words: true, topic: tidy(teach[2].replace(/^(?:常用的?|的)/u, (m) => (m === '的' ? '' : m))), count: howMany(teach[1] ?? '', zhNumber) };
   return null;
 }
 
@@ -217,10 +218,11 @@ export default {
     if (asked.do === 'open') {
       const store = cardStore(ctx.folder), sets = store.all(), set = whichSet(sets, asked.name, store.due);
       const unread = store.all(true).length - sets.length;
-      const sorry = !unread ? '' : zh ? `有 ${unread} 组卡片无法读取。请看电脑上的“我的内容”。` : `${unread === 1 ? '1 set of cards' : `${unread} sets of cards`} cannot be read. Look under My things on the computer.`;
+      const own = (text) => (ctx.lang === 'zh-Hant' ? inTaiwan(text) : text);
+      const sorry = !unread ? '' : zh ? own(`有 ${unread} 组卡片无法读取。请看电脑上的“我的内容”。`) : `${unread === 1 ? '1 set of cards' : `${unread} sets of cards`} cannot be read. Look under My things on the computer.`;
       if (!sets.length && unread) return { reply: sorry };
-      if (!sets.length) return { reply: zh ? '电脑上还没有保存的卡片。可以说“教我十个西班牙语单词”，最后选“保存这些卡片”。' : 'No cards are kept on the computer yet. Say "teach me ten Spanish words", and at the end choose "Keep these cards".' };
-      if (!set) return { reply: `${zh ? '没有找到这组卡片。现有：' : 'There are no cards by that name. You have: '}${sets.slice(0, 8).map((s) => s.title).join(', ')}${sorry && `\n${sorry}`}` };
+      if (!sets.length) return { reply: zh ? own('电脑上还没有保存的卡片。可以说“教我十个西班牙语单词”，最后选“保存这些卡片”。') : 'No cards are kept on the computer yet. Say "teach me ten Spanish words", and at the end choose "Keep these cards".' };
+      if (!set) return { reply: `${zh ? own('没有找到这组卡片。现有：') : 'There are no cards by that name. You have: '}${sets.slice(0, 8).map((s) => s.title).join(zh ? '、' : ', ')}${sorry && `\n${sorry}`}` };
       const due = store.due(set), cards = (due.length ? due : set.cards).slice(0, MOST).map((c) => [c.front, c.back]);
       return { reply: `${set.title}\n${open}`, tool: { kind: 'cards', do: 'start', id: set.id, title: set.title, cards, early: !due.length } };
     }
@@ -239,11 +241,11 @@ export default {
     }
     if (cards.length < 2) return { reply: zh ? '模型没有写出卡片，请换个主题，或在电脑上换一个大一点的模型。' : 'The model could not write those cards. Try another subject, or a bigger model on the computer.' };
     const title = cut(big(topic), TITLE);
-    return { reply: `${title}\n${cards.map(([f, b]) => `${f} = ${b}`).join('\n')}\n${open}`, tool: { kind: 'cards', do: 'start', title, cards, wanted: count, mark: ctx.mark, keep: !ctx.cfg.workIq } };
+    return { reply: `${title}\n${cards.map(([f, b]) => `${f} = ${b}`).join('\n')}\n${open}${ctx.mark ? `\n${ctx.mark}` : ''}`, tool: { kind: 'cards', do: 'start', title, cards, wanted: count, mark: ctx.mark, keep: !ctx.cfg.workIq } };
   },
   held(ctx) {
-    let n; try { n = cardStore(ctx.folder).all(true).length; } catch { return { en: 'On disk: flash cards. Their folder cannot be opened: see My things.', zh: '磁盘上：记忆卡片。文件夹无法打开，请看“我的内容”。' }; }
-    return n ? { en: `On disk: ${n} ${n === 1 ? 'set' : 'sets'} of flash cards. Delete under My things.`, zh: `磁盘上：${n} 组记忆卡片。在“我的内容”里删除。` } : null;
+    let n; try { n = cardStore(ctx.folder).all(true).length; } catch { return { en: 'On disk: flash cards. Their folder cannot be opened: see My things.', zh: '电脑上：卡片。文件夹无法打开，请看“我的内容”。' }; }
+    return n ? { en: `On disk: ${n} ${n === 1 ? 'set' : 'sets'} of flash cards. Delete under My things.`, zh: `电脑上：${n} 组卡片。可在“我的内容”里删除。` } : null;
   },
   phone: {
     /** The wearer chose "Keep these cards". missed: the fronts that were missed the first time. */

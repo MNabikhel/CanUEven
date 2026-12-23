@@ -8,6 +8,11 @@ import { ACTIONS, checked, kindOf } from '../chat/actions.mjs';
 import { makeBacks, TAKE_BACK_MS } from '../chat/back.mjs';
 import { look, trouble, forCloud } from '../chat/state.mjs';
 import { watched } from './fixtures/watch.mjs';
+import { setupHelp } from '../chat/setup.mjs';
+import { makeTools } from '../glasses/index.js';
+import timer from '../glasses/timer.js';
+import list from '../glasses/list.js';
+import did from '../glasses/did.js';
 
 // ---- stand-ins -----------------------------------------------------------------------
 const PRESS = Object.keys(ACTIONS).filter((id) => ACTIONS[id].kind === 'press');
@@ -230,7 +235,7 @@ test('one sentence at a time, Stop says so, and lines are forgotten with the que
   s.world.forgetAfter = 30;
   await s.engine.act({ action: 'look.sayings' });
   await new Promise((r) => setTimeout(r, 80));
-  assert.deepEqual(s.engine.view(), { lines: [], work: [], state: { ai: 'none', company: '', step: 'choose' }, until: 0 });
+  assert.deepEqual(s.engine.view(), { lines: [], work: [], state: { ai: 'none', company: '', step: 'choose' }, until: 0, keepsMs: 30 });
 });
 
 test('news: an app the chat asked for is ready', async () => {
@@ -353,6 +358,68 @@ describe('the routes of the real bridge', () => {
     assert.match((await said('what is LM Studio')).line.text, /lmstudio\.ai/);
     assert.match((await said('只听英语', 'zh')).line.text, /英语/);
   });
+
+  test('an order and a question in one sentence: the timer starts and the question is answered too', async () => {
+    const { line } = await said('set a timer for five minutes, and why is the sky blue?');
+    assert.equal(line.tool?.kind, 'timer', JSON.stringify(line));
+    assert.match(line.text, /Four\./);
+  });
+
+  /** The tools of the computer's screen, which takes what a line of the chat holds (panel/chat-page.js). */
+  const screenTools = () => makeTools({ draw() {}, kinds: [timer, list, did], post: async () => ({ ok: true }) });
+
+  test('two orders in one sentence: the screen really starts the timer and writes the list, and Take back takes both', async () => {
+    for (const [text, language, running, listed] of [['Put milk on my list and give me ten minutes for the pasta', 'en', /pasta|10:00/i, /1 left/], ['计时十分钟，再把牛奶加到清单', 'zh', /10:00|计时/, /1/]]) {
+      const tools = screenTools(), { line } = await said(text, language);
+      assert.ok(line.tool, `${text}: the screen is given nothing to do`);
+      assert.deepEqual(line.tool.next, [], 'the questions are asked in the chat only');
+      tools.take(line.tool); tools.close();
+      assert.match(tools.note, running, text); assert.match(tools.note, listed, text);
+      const back = (await post('chat/back', { id: line.id, language })).json.line;
+      assert.deepEqual([back.tool?.do, back.tool?.id], ['undone', line.tool.id], back.text);
+      tools.take(back.tool); tools.close();
+      assert.equal(tools.note, '', 'the timer and the list line are gone again');
+    }
+  });
+
+  test('the same order typed again is done again: the chat has shown its result', async () => {
+    const text = 'I promised Sam the notes and add milk to my list';
+    const first = (await said(text)).line, again = (await said(text)).line;
+    assert.ok(first.parts?.length === 2 && first.back, JSON.stringify(first));
+    assert.doesNotMatch(again.text, /^Already done/);
+    assert.ok(again.tool.id !== first.tool.id, 'a new order');
+  });
+
+  test('a timer and a question in one sentence: the timer is started and the question is answered', async () => {
+    const tools = screenTools(), { line } = await said('set a timer for 10 minutes and what is basil');
+    assert.equal(line.text, 'Timer 10:00\n\nFour.');
+    assert.deepEqual([line.tool?.kind, line.tool?.do, line.tool?.seconds], ['timer', 'start', 600]);
+    tools.take(line.tool); tools.close();
+    assert.match(tools.note, /^10 min timer/);
+  });
+
+  test('a typed timer is answered in one line', async () => {
+    assert.equal((await said('give me ten minutes for the pasta')).line.text, 'Timer 10:00, pasta');
+    assert.equal((await said('计时十分钟', 'zh')).line.text, '计时 10:00');
+  });
+});
+
+test('captions cannot listen on the computer: the chat says that part is not done, and does not open them', async () => {
+  const tool = { kind: 'did', id: 'x', lines: [{ from: 'Timers', text: 'Timer 5:00' }], also: [{ kind: 'timer', do: 'start', seconds: 300 }], next: [], open: { kind: 'captions', do: 'start' }, undo: true };
+  const s = standIn({ rule: { name: 'assistant', run: async () => ({ reply: 'Timers: Timer 5:00', tool }) } });
+  const line = await s.engine.say({ text: 'five minutes and captions' }, {});
+  assert.deepEqual(line.parts.map((p) => p.ok), [true, false]);
+  assert.match(line.parts[1].text, /^Not done: captions\./);
+  assert.equal(line.tool.open, null);
+  assert.equal(line.tool.also.length, 1);
+});
+
+test('the card the chat gives the screen holds no question: closing it must not answer no to one the chat still asks', async () => {
+  const offer = { kind: 'connect', id: 'q1', connector: 'Tasks', title: 'add a task', lines: [] };
+  const tool = { kind: 'did', id: 'x', lines: [], also: [{ kind: 'timer', do: 'start', seconds: 300 }], next: [offer], open: null, undo: true };
+  const line = await standIn({ rule: { name: 'assistant', run: async () => ({ reply: 'Do this?', tool }) } }).engine.say({ text: 'five minutes and a task' }, {});
+  assert.deepEqual(line.next, [offer]);
+  assert.deepEqual(line.tool.next, []);
 });
 
 test('with a cloud service answering, the chat never switches on what the assistant may use', async () => {
@@ -434,4 +501,51 @@ test('the made-up calendar is 示例 to a Chinese screen', async () => {
   s.hands.feature = async (m, name, b) => (name === 'connect' ? { list: [{ id: 'example', name: 'Sample', kind: 'example' }] } : feature(m, name, b));
   assert.deepEqual((await look(s.hands, { language: 'zh' })).names.services, [{ id: 'example', name: '示例' }]);
   assert.deepEqual((await look(s.hands, { language: 'en' })).names.services, [{ id: 'example', name: 'Sample' }]);
+});
+
+test('an answer that finishes after "new conversation" is not kept, whatever worked it out', async () => {
+  for (const why of ['new', 'everything']) {
+    let go; const gate = new Promise((r) => { go = r; });
+    const { engine } = standIn({ rule: { name: 'basics', run: async () => { await gate; return { reply: 'Done late.' }; } } });
+    const said = engine.say({ text: 'set a timer for five minutes' });
+    await new Promise((r) => setTimeout(r, 20));
+    engine.forget(why);
+    go();
+    await said;
+    assert.deepEqual(engine.view().lines, [], why);
+  }
+});
+
+test('a question that failed leaves the page with the idle time, also when the computer holds nothing', async () => {
+  const { engine } = standIn();
+  assert.equal(engine.view().keepsMs, 600000);
+  assert.match(fs.readFileSync(new URL('../panel/chat.js', import.meta.url), 'utf8'), /madeAt \+ reply\.keepsMs/);
+});
+
+test('a plea for help with setting up is answered from the written help, and an order is left alone', () => {
+  for (const [said, id] of [['How do I set up LM Studio?', 'lm-setup'], ['Which model should I choose?', 'which-model'], ['What can the assistant do?', 'what-can-you-do'],
+    ['api kye where', 'api-key'], ['手机连不上啊', 'wrong-wifi'], ['我电脑16G内存能跑多大的模型', 'model-size'], ['can claude see what is in my apps?', 'apps-cloud']]) assert.equal(setupHelp(said), id, said);
+  for (const said of ['add lm studio to my list', 'remind me to update the report', '提醒我更新报告', 'what is the capital of France', 'tell me a joke']) assert.equal(setupHelp(said), '', said);
+});
+
+test('typed "undo" takes back the last thing done, and never reaches past it', async () => {
+  const s = standIn();
+  await s.engine.act({ action: 'answers.think', values: { on: 'yes' } });
+  s.world.settings.away = true;
+  await s.engine.act({ action: 'away.off', values: {} });
+  await s.engine.say({ text: 'undo', language: 'en' }, {});
+  assert.deepEqual(s.did.other, ['away off', 'away back']);
+  await s.engine.say({ text: 'undo', language: 'en' }, {});
+  assert.equal(s.world.settings.think, true);
+});
+
+test('praise with an app open changes nothing', async () => {
+  const s = standIn();
+  for (const text of ['great, I love the colors', '太棒了', 'thanks, that is nice']) await s.engine.say({ text, language: 'en', at: { screen: 'apps', app: 'a1' } }, {});
+  assert.deepEqual(s.did.featured.filter(([w]) => w.startsWith('POST')), []);
+});
+
+test('"no phone has reached this computer" leads to "It does not connect", where Home says what to allow', () => {
+  const written = fs.readFileSync(new URL('../chat/actions.mjs', import.meta.url), 'utf8');
+  assert.match(written, /firewall: say\('No phone has reached this computer yet\.'[^\n]*place: 'home\.connect-help'/);
 });

@@ -24,10 +24,27 @@ import { named, found, shown, sayThing } from './looked.mjs';
 const MOST_TEXT = 200000;                  // characters of one answer
 const PER_MINUTE = 30;                     // uses of connectors by one app, or by questions
 const MOST_CONNECTED = 30;
+// A service's address and a program's command can carry a key. Which parts do: what is named like one, and a long mix of
+// letters and digits with no name. The rest (folders, ordinary words) stays readable in an answer.
+const keyed = (name, value) => /key|token|secret|passw|auth|cred|signature/i.test(name) || /^(?=[^\s/\\:]*\d)(?=[^\s/\\:]*[a-z])[^\s/\\:]{16,}$/i.test(value);
+function addressKeys(address) {
+  let u; try { u = new URL(address); } catch { return []; }
+  const path = u.pathname.split('/').filter((x) => keyed('', x)), query = [...u.searchParams].filter(([k, v]) => keyed(k, v)).map(([, v]) => v);
+  return path.length || query.length ? [address, ...path, ...query] : [];
+}
+function commandKeys(command) {
+  return command.slice(1).flatMap((a, i) => {
+    if (/^https?:\/\//i.test(a)) return addressKeys(a);
+    const m = a.match(/^(-{0,2}[\w.-]+)(?:=|:\s+)(.*)$/s), before = command[i], name = m ? m[1] : before.startsWith('-') && i ? before : '', value = m ? m[2] : a;
+    return [value, value.split(/\s+/).at(-1)].filter((v) => !v.startsWith('-') && keyed(name, v));
+  });
+}
 /** Takes every key, sign-in and address of this connection out of a text: a service or a program can repeat what it was given. */
 function hider(connection, all = true) {
   const secret = connection?.secret ?? {}, found = [secret.key, secret.auth?.keys?.access, secret.auth?.keys?.refresh, secret.auth?.client?.secret];
   if (connection?.kind === 'calendar' && secret.address) { const u = new URL(secret.address); found.push(secret.address, u.pathname + u.search, u.pathname, u.search.slice(1)); }
+  if (connection?.kind === 'web' && secret.address) found.push(...addressKeys(secret.address));
+  if (secret.command) found.push(...commandKeys(secret.command));
   if (all) for (const a of secret.command?.slice(1) ?? []) found.push(a, a.slice(a.indexOf('=') + 1));
   const list = [...new Set(found)].filter((s) => typeof s === 'string' && s.length >= 6).sort((a, b) => b.length - a.length);
   return (s) => list.reduce((t, x) => t.replaceAll(x, '[hidden]'), String(s ?? ''));
@@ -41,10 +58,10 @@ function webDriver({ connection, saveAuth }) {
   let auth = secret.auth ?? null, renewing = null;
   const client = serviceClient(secret.address, {
     name: connection.name,
-    async key({ again }) {
+    async key({ again, last = false }) {
       if (!auth && again) throw plain(`${connection.name} does not accept its key any more. On the computer, under Connectors, disconnect it and connect it again with a new key.`, 'sign-in', 401);
       if (!auth) return secret.key ?? '';
-      if (again || stale(auth.keys)) {
+      if (again || (!last && stale(auth.keys))) {                 // last: only to say goodbye, so no new keys are fetched
         // one at a time: a service takes back both keys when an old one is used twice
         renewing ??= renew(secret.address, auth, { name: connection.name }).then((keys) => { auth = { ...auth, keys }; saveAuth(auth); }).finally(() => { renewing = null; });
         await renewing;
@@ -369,6 +386,7 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS, slow
       if (challenge.scope && before) challenge.scope = [...new Set([...before.split(' '), ...challenge.scope.split(/\s+/)])].join(' ');
       return signIn(c.secret.address, { challenge, back: SERVICES.find((s) => s.id === c.service)?.back }, async (auth, wanted) => {
         if (!wanted()) { giveBack(c.secret.address, auth); throw stopped(); }
+        if (store.find(id)?.made !== c.made) giveBack(c.secret.address, auth);              // disconnected meanwhile: nothing keeps these keys
         if (!change(id, (x) => { if (x.made === c.made) { x.secret = { ...x.secret, auth }; delete x.needs; } })) throw plain('This was disconnected meanwhile. To use it, connect it again.');
         close(id);
         if (!(await rawTools(connected(id)).catch(stillShut(c))).length) throw empty(c);

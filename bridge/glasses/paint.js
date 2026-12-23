@@ -6,6 +6,7 @@
 // a number or far too much is left out, so a picture from an app can never stop the page.
 
 import { SIGNS } from './signs.js';
+import { NOT_FIRST, NOT_LAST, keepCompany } from './text.js';
 export const WIDTH = 576, HEIGHT = 288;
 export const MOST_SHAPES = 600, MOST_POINTS = 4000, MOST_DEEP = 6;
 export const FONT = '"Noto Sans", "Segoe UI", system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif';
@@ -63,11 +64,9 @@ function ink(c, path, s, scale = 1) {
   }
 }
 
-// A Chinese line does not begin with one of the first, nor end with one of the second.
-export const NOT_FIRST = /^[、。，．！？：；）］｝」』】》〉〕”’…·%,.!?:;)\]}]/, NOT_LAST = /[（［｛「『【《〈〔“‘(\[{]$/;
 /** A text broken into lines. fits(line): is there room for it. */
 export function linesThatFit(words, fits) {
-  const lines = []; let line = [];
+  const rows = []; let line = [];
   const said = (pieces) => pieces.join('').trim();
   for (const piece of words.match(/[\u2e80-\u9fff\uff00-\uffef]|\s+|[^\s\u2e80-\u9fff\uff00-\uffef]+/g) ?? []) {
     if (said(line) && piece.trim() && !fits(said([...line, piece]))) {
@@ -76,12 +75,12 @@ export function linesThatFit(words, fits) {
       const from = (i) => said([...line.slice(i), piece]);
       while (cut > 0 && (NOT_FIRST.test(from(cut)) || NOT_LAST.test(said(line.slice(0, cut))))) cut--;
       if (!said(line.slice(0, cut))) cut = line.length;                    // nothing else to break at
-      lines.push(said(line.slice(0, cut))); line = line.slice(cut);
+      rows.push(line.slice(0, cut)); line = line.slice(cut);
     }
     line.push(piece);
   }
-  if (said(line)) lines.push(said(line));
-  return lines;
+  if (said(line)) rows.push(line);
+  return keepCompany(rows, fits).map(said);
 }
 
 const KINDS = {

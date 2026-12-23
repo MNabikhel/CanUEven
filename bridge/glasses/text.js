@@ -1,7 +1,39 @@
 // Text for a small display: what fits on a line, breaking and cutting, and the time as a clock.
 // Every screen of a tool has to fit on the display. Text that does not fit makes the glasses
 // scroll it on a swipe, and the swipe then never reaches the page (measured in the simulator).
-import { NOT_FIRST, NOT_LAST } from './paint.js';
+
+// How Chinese is broken into lines. A line does not begin with one of the first, nor end with one of
+// the second. The glasses have no such rule of their own.
+export const NOT_FIRST = /^[、。，．！？：；）］｝」』】》〉〕”’…·%,.!?:;)\]}]/, NOT_LAST = /[（［｛「『【《〈〔“‘(\[{]$/;
+/** The pieces a line may be broken between, a mark that may not stand at an edge joined to its neighbour.
+ *  Pieces with a space between them stay as they are. */
+export function glued(pieces) {
+  const out = [];
+  for (const piece of pieces) {
+    const before = out.at(-1);
+    if (before && piece.trim() && !/\s$/.test(before) && (NOT_FIRST.test(piece) || NOT_LAST.test(before))) out[out.length - 1] += piece;
+    else out.push(piece);
+  }
+  return out;
+}
+const ALONE = /^\p{Script=Han}[^\p{L}\p{N}]*$/u;
+/** rows: the pieces of each line. A last line with one Chinese character on it takes the piece before along. */
+export function keepCompany(rows, fits) {
+  const last = rows.at(-1), before = rows.at(-2);
+  if (!before || !ALONE.test(last.join('').trim())) return rows;
+  let from = before.length - 1;
+  while (from > 0 && !before[from].trim()) from--;
+  const stays = before.slice(0, from).join('').trim();
+  if (stays && !ALONE.test(stays) && fits([...before.slice(from), ...last].join('').trim())) last.unshift(...before.splice(from));
+  return rows;
+}
+
+// Signs the glasses' own letters have nothing for: they show as a blank (seen in Even's simulator 0.9.5).
+const UNSEEN = { '✓': '√', '✔': '√', '☑': '√', '✅': '√', '✗': '×', '✘': '×', '✕': '×', '✖': '×', '❌': '×', '☒': '×', '☐': '□', '►': '▶', '▸': '▶', '➤': '→', '➢': '→', '➜': '→', '➔': '→', '➡': '→',
+  '⚠': '!', '❗': '!', '❓': '?', '⅓': '1/3', '⅔': '2/3', '♫': '♬', '⭐': '★', '◦': '•', '‣': '•', '▪': '•', '▫': '•', '∙': '·' };
+const UNSEEN_SIGNS = new RegExp(`(\\d?)([${Object.keys(UNSEEN).join('')}])\\ufe0f?`, 'gu');
+/** A text as it is sent to the glasses: a sign they cannot show is written with one they can. */
+export const seen = (s) => String(s).replace(UNSEEN_SIGNS, (all, digit, sign) => `${digit}${digit && UNSEEN[sign].length > 1 ? ' ' : ''}${UNSEEN[sign]}`);
 
 // A Chinese, Japanese or Korean character takes the room of two Latin letters.
 const WIDE = /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe4f\uff00-\uff60\uffe0-\uffe6]/;
@@ -13,7 +45,9 @@ export const LINES = 9;                    // lines that surely fit on the displ
 const DOTS = [[4, "l'!:"], [5, ' iIj,.;'], [6, 't"()'], [7, 'fr1[]'], [9, 'Jk'], [10, 'cesz-LEFT'], [12, 'GBCDHKNOPQRU02345678?9Z'], [13, 'AVXY'], [15, 'w%&'], [16, 'mMW']];
 const dots = new Map(DOTS.flatMap(([n, letters]) => [...letters].map((ch) => [ch, n])));
 export const LINE_PIXELS = 540;
-export const pixelsOf = (s) => [...s].reduce((n, ch) => n + (dots.get(ch) ?? (WIDE.test(ch) ? 20 : ch < '\u0250' ? 11 : 16)), 0);
+// signs as wide as a Chinese character
+const SIGN_20 = /[\u2103\u2109\u2160-\u217f\u2460-\u24ff\u25a0-\u25ff\u2605\u2606]/;
+export const pixelsOf = (s) => [...s].reduce((n, ch) => n + (dots.get(ch) ?? (WIDE.test(ch) || SIGN_20.test(ch) ? 20 : ch < '\u0250' ? 11 : 16)), 0);
 export const widthOf = (s) => (pixelsOf(s) * LINE_WIDTH) / LINE_PIXELS;
 export function cut(s, width = LINE_WIDTH) {
   s = String(s ?? '');
@@ -22,27 +56,28 @@ export function cut(s, width = LINE_WIDTH) {
   for (const ch of s) { n += widthOf(ch); if (n > width - widthOf('...')) break; out += ch; }
   return `${out.trimEnd()}...`;
 }
-/** The pieces a line may be broken between, with a comma, a full stop or a closing mark kept on the piece before it, and an
- *  opening one on the piece after it: the rule of paint.js, so that no line begins with "，". fits(piece): short enough for a line. */
-export function held(pieces, fits) {
-  const out = [];
+const PIECES = /[^\s\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\uff00-\uff60]+\s*|\s+|./gu;
+const HAN = /[\u2e80-\ua4cf\uf900-\ufaff\uff00-\uff60]/;
+/** The lines of a text, none longer than `room` as `measure` counts it where a break can be helped. */
+function broken(s, room, measure) {
+  const rows = [[]], fits = (text) => measure(text) <= room;
+  // marks that together are longer than a line are taken apart again
+  const pieces = glued(String(s ?? '').match(PIECES) ?? []).flatMap((p) => (HAN.test(p) && !fits(p.trim()) ? p.match(PIECES) : [p]));
   for (const piece of pieces) {
-    const last = out.at(-1);
-    if (last && !/\s$/.test(last) && !/^\s/.test(piece) && (NOT_FIRST.test(piece) || NOT_LAST.test(last)) && fits((last + piece).trimEnd())) out[out.length - 1] += piece;
-    else out.push(piece);
+    const line = rows.at(-1).join('');
+    if (line && !fits(line + piece.trimEnd())) rows.push([]);
+    rows.at(-1).push(rows.at(-1).length ? piece : piece.trimStart());
   }
-  return out;
+  return keepCompany(rows, fits).map((row) => row.join(''));
+}
+function atMost(lines, most, shorten) {
+  const kept = lines.slice(0, most).map((l) => shorten(l.trimEnd()));
+  if (lines.length > most) kept[most - 1] = shorten(lines.slice(most - 1).join(''));
+  return kept.filter(Boolean);
 }
 /** A text over at most `most` lines, broken between words where there are any. */
 export function wrap(s, width = LINE_WIDTH, most = 3) {
-  const lines = [''];
-  for (const word of held(String(s ?? '').match(/[^\s\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\uff00-\uff60]+\s*|\s+|./gu) ?? [], (t) => widthOf(t) <= width)) {
-    if (widthOf(lines.at(-1) + word.trimEnd()) > width && lines.at(-1)) lines.push('');
-    lines[lines.length - 1] += lines.at(-1) ? word : word.trimStart();
-  }
-  const kept = lines.slice(0, most).map((l) => cut(l.trimEnd(), width));
-  if (lines.length > most) kept[most - 1] = cut(lines.slice(most - 1).join(''), width);
-  return kept.filter(Boolean);
+  return atMost(broken(s, width, widthOf), most, (l) => cut(l, width));
 }
 /** The same by the dots on the display: for a text beside a picture, or one that may use the whole line. */
 export function cutDots(s, dots = LINE_PIXELS) {
@@ -53,14 +88,7 @@ export function cutDots(s, dots = LINE_PIXELS) {
   return `${out.trimEnd()}...`;
 }
 export function wrapDots(s, dots = LINE_PIXELS, most = 3) {
-  const lines = [''];
-  for (const word of held(String(s ?? '').match(/[^\s\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\uff00-\uff60]+\s*|\s+|./gu) ?? [], (t) => pixelsOf(t) <= dots)) {
-    if (pixelsOf(lines.at(-1) + word.trimEnd()) > dots && lines.at(-1)) lines.push('');
-    lines[lines.length - 1] += lines.at(-1) ? word : word.trimStart();
-  }
-  const kept = lines.slice(0, most).map((l) => cutDots(l, dots));
-  if (lines.length > most) kept[most - 1] = cutDots(lines.slice(most - 1).join(''), dots);
-  return kept.filter(Boolean);
+  return atMost(broken(s, dots, pixelsOf), most, (l) => cutDots(l, dots));
 }
 /** The line with the touches, and at its right end one that is always the same ("Double tap: close"); alone when there is no room. */
 export function atTheEnd(line, last) {
@@ -86,8 +114,9 @@ export function clock(seconds) {
 /** Does the phone (or the computer) write the time with twelve hours? */
 export const twelve = () => new Intl.DateTimeFormat([], { hour: 'numeric' }).resolvedOptions().hour12 ?? false;
 /** The time of day, written the same everywhere: "15:07", or "3:07 PM" where the phone does so. short: "3:07". */
-export function timeText(date, { hour12 = twelve(), short = false } = {}) {
+export function timeText(date, { hour12 = twelve(), short = false, lang = 'en' } = {}) {
   const d = new Date(date), h = d.getHours(), m = String(d.getMinutes()).padStart(2, '0');
+  if (hour12 && !short && lang.startsWith('zh')) return `${h < 12 ? '上午' : '下午'}${h % 12 || 12}:${m}`;
   return hour12 ? `${h % 12 || 12}:${m}${short ? '' : h < 12 ? ' AM' : ' PM'}` : `${h}:${m}`;
 }
 

@@ -55,7 +55,7 @@ const WORDS = {
     changed: '它在此期间有了变化，现在是：{now}',
     passes: '它在那里看到的内容可能会发送到 {others}，反过来也一样。', allow: '轻点：允许   点两下：不允许', change: '“{app}”想改动 {where} 里的内容：', removes: '“{app}”想删除 {where} 里的内容：', does: '轻点：执行   点两下：不要', rest: '轻点：继续看   点两下：不要',
     speak: '轻点：说话   点两下：跳过', hearing: '正在听……   轻点：说完   点两下：跳过', moment: '请稍等……', listens: '“{app}”想听你说话', typing: '请在下面的框里输入。', typingKeys: '点两下：跳过', said: '你没有同意。', sample: '示例', which: '“{app}”可以查看哪一个？', pick: '轻点：选择   滑动：移动',
-    notConnected: '“{app}”需要“{what}”，但还没有连接。请在电脑上的 CanUEven 里打开“连接”。', cloud: '“{app}”看过你连接的内容，而现在用的 AI 是云服务。请先在电脑上的 CanUEven 的“连接”里允许。', stays: '“{app}”是在 Work IQ 开着时制作、修改或用过的，只能问这台电脑上的 AI，而现在用的 AI 不在这台电脑上。', noModel: 'AI 没有回答。', mic: '麦克风没有打开。',
+    notConnected: '“{app}”需要“{what}”，但还没有连接。请在电脑上的 CanUEven 里打开“连接”。', cloud: '“{app}”看过你连接的内容，而现在用的 AI 是云端服务。请先在电脑上的 CanUEven 的“连接”里允许。', stays: '“{app}”是在 Work IQ 开着时制作、修改或用过的，只能问这台电脑上的 AI，而现在用的 AI 不在这台电脑上。', noModel: 'AI 没有回答。', mic: '麦克风没有打开。',
     sealed: '这个应用看过你连接的内容。这些内容只在加密连接下显示，而现在的连接没有加密。请在电脑上的 CanUEven 里打开“主页”，扫描“在任何地方”的二维码。', sealedNote: '提醒的内容只在加密连接下显示。请使用“主页”里“在任何地方”的二维码。',
     visit: '轻点：打开   上滑：撤回', visitAsk: '轻点：执行   点两下：不要', visitLook: '轻点：打开', takenBack: '已撤回', notDone: '什么也没有记下。',
   },
@@ -80,6 +80,10 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
   const homeOf = (app) => { const h = nextLine(homes.get(app) ?? null, now()); if (h) homes.set(app, h); else homes.delete(app); return h; };
 
   // ---- what apps keep: written a moment after the last change, and once more when they close ----------
+  const { storage, keys } = { ...LIMITS, ...limits };
+  const keptBytes = (map) => [...map].reduce((n, [k, v]) => n + Buffer.byteLength(k) + Buffer.byteLength(JSON.stringify(v)), 0);
+  /** Over the limit, and more than it was: what only makes it smaller is let through. */
+  const tooMuch = (next, was) => (next.size > keys && next.size > was.size) || (keptBytes(next) > storage && keptBytes(next) > keptBytes(was));
   function dataOf(id) {
     if (!datas.has(id)) datas.set(id, { map: new Map(Object.entries(store.kept(id))), timer: null, fresh: false });
     return datas.get(id);
@@ -280,6 +284,9 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
       s.allowing[which] ??= (async () => {
         const known = await all.tools(c.id).catch(() => []), reads = (t) => known.find((x) => x.name === t)?.reads === true, changes = use.tools.some((t) => !reads(t)), looks = use.tools.some(reads);
         const others = s.about.uses.filter((u) => u !== use).map((u) => all.list().find((x) => x.id === u.connector)?.name ?? u.connector);
+        // and what it was allowed before a change took that out of "uses": it can still have kept something of it
+        const named = new Set(s.about.uses.flatMap((u) => (all.find?.(u.connector) ?? [{ id: u.connector }]).map((x) => x.id)));
+        for (const y of store.allowed(s.app).from) { const x = all.list().find((o) => o.id === y.connector && o.made === y.made); if (x && x.id !== c.id && x.kind !== 'example' && !named.has(x.id)) others.push(x.name); }
         const own = { calendar: w.calendar, todos: w.todos }[connector];
         const yes = await yesNo(s, own ? fill(looks ? w.lookIn : w.addIn, { app, what: own }) : fill(looks ? w.look : w.add, { app }), [...(!own ? [oneLine(c.name, 80), ...(use.why ? [use.why] : [])] : [...(use.why ? [fill(w.why, { why: use.why.replace(/[.。]$/, '') })] : []), fill(connector === 'calendar' ? w.calledCalendar : w.calledTodos, { name: oneLine(c.name, 80) })]), '', ...(looks ? [w.reads] : []), ...(changes ? [w.changes] : []), ...(others.length ? [fill(w.passes, { others: others.join(', ') })] : [])], w.allow, own ? (connector === 'calendar' ? 'calendar' : 'list') : '');
         if (yes) {
@@ -427,6 +434,8 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
         save: lasts((changed) => {
           if (s.stale) return;                                                        // made from a copy that is behind: it would undo the newer one
           const d = dataOf(s.app); let news = false;
+          // each box holds only its own copy to the limit: two pages of one app must not keep more between them
+          if (tooMuch(new Map([...d.map, ...[...changed].map(([k, v]) => [k, JSON.parse(v)])]), d.map)) { s.stale = true; return; }
           for (const [k, v] of changed) { if (JSON.stringify(d.map.get(k)) !== v) news = true; d.map.set(k, JSON.parse(v)); }
           // the same app on another page has its own copy, and its next save would undo this one. Only what follows a touch counts: a clock that saves would set two pages against each other
           if (news && now() - s.touchAt < NEWS_MS) for (const o of sessions.values()) if (o !== s && o.app === s.app && !o.waits.size && !o.dialogs.length) o.stale = true;
@@ -678,8 +687,10 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
         if (out.saves.size) put({ ...before.data, ...Object.fromEntries([...out.saves].map(([k, v]) => [k, JSON.parse(v)])) });
         for (const [what, x] of out.asked) if (what === 'remind') remind(s, x); else leaveLine(s, x);
         after = keptNow(app); letGo(app); until = now() + UNDO_MS;
-        return { ok: true, view: { ...noted, ...news(s) } };
+        return { ok: true, view: { ...noted, ...news(s) }, stands };
       };
+      /** Could it be taken back now? Asked before anything is, so that a sentence is not taken back by halves. */
+      const stands = async (over = ctx) => now() <= until && !await hidden(app, over.encrypted) && sameAs(after);
       const undo = async (over = ctx) => {
         if (!(await done)?.ok || !changes || now() > until || !sameAs(after)) return { ok: false };
         endOpen(app);
@@ -702,6 +713,7 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
         touchAt: 0, tapAt: 0, touchUsed: true, noAt: 0, fresh: false, closed: false, sealed: false, stop: new AbortController(), asks: new AbortController(), box: null,
       };
       sessions.set(s.id, s);
+      if (ctx.cfg?.workIq) store.heardWork(app);                              // only used while Work IQ is on: no cloud service later either
       if (!await seal(s)) await Promise.race([begin(s), sleep(2500)]);
       // What start(g) asked for is often there at once: nothing is connected, or the list is short. A waiting screen
       // that is replaced right away is not shown: its pictures would be sent to the glasses for nothing.
@@ -733,6 +745,7 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
       const s = there(id);
       if (!s) return { id, gone: true };
       contact(s, ctx);
+      if (ctx.cfg?.workIq) store.heardWork(s.app);
       s.coming = (s.coming ?? 0) + 1;
       try { return await take(s, touched); } finally { if (!--s.coming && leaving.has(s)) rest(s); }
     },

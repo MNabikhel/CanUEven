@@ -26,10 +26,10 @@ test('a clear request opens a tool, with what it is for', () => {
     ['set a pasta timer for 9 minutes', start(540, 'pasta')], ['set a timer for 30 hours', { kind: 'timer', do: 'tooLong' }],
     ['stop the timer', { kind: 'timer', do: 'stop' }], ['How much time is left on the timer?', { kind: 'timer', do: 'show' }],
     ['make a shopping list with milk, eggs and bread', { kind: 'list', do: 'start', title: 'Shopping list', items: ['milk', 'eggs', 'bread'] }],
-    ['add butter and jam to my list', { kind: 'list', do: 'add', title: '', items: ['butter', 'jam'] }], ['show my shopping list', { kind: 'list', do: 'show' }],
+    ['add butter and jam to my list', { kind: 'list', do: 'add', title: '', items: ['butter', 'jam'] }], ['show my shopping list', { kind: 'list', do: 'show', name: 'shopping' }],
     ['make a packing list for the beach', { kind: 'list', do: 'make', topic: 'packing list for the beach' }], ['Quiz me on the planets', { kind: 'quiz', do: 'make', topic: 'the planets' }],
     ['设置一个五分钟的计时器', start(300)], ['二十分钟后提醒我关火', { ...start(1200, '关火'), remind: true }], ['取消计时器', { kind: 'timer', do: 'stop' }], ['计时器还剩多久？', { kind: 'timer', do: 'show' }],
-    ['購物清單：牛奶、雞蛋和麵包', { kind: 'list', do: 'start', title: '購物清單', items: ['牛奶', '雞蛋', '麵包'] }], ['把黄油加到购物清单', { kind: 'list', do: 'add', title: '', items: ['黄油'] }],
+    ['購物清單：牛奶、雞蛋和麵包', { kind: 'list', do: 'start', title: '購物清單', items: ['牛奶', '雞蛋', '麵包'] }], ['把黄油加到购物清单', { kind: 'list', do: 'add', title: '', name: 'shopping', items: ['黄油'] }],
     ['做一个去海边的行李清单', { kind: 'list', do: 'make', topic: '去海边的行李清单' }], ['考考我太阳系的知识', { kind: 'quiz', do: 'make', topic: '太阳系' }],
   ]) assert.deepEqual(toolRequest(said), want, said);
 });

@@ -5,6 +5,7 @@ import { cut, wrap, wrapDots, inLanguage, LINE_WIDTH, LINES } from './text.js';
 import { cardScene, scoreScene } from './scenes.js';
 import { canPaint } from './pick.js';
 import { makeMenu, MENU_KEYS, spaced } from './menu.js';
+import { failure } from './phone.js';
 
 const WORDS = {
   en: {
@@ -52,8 +53,8 @@ export default {
         ({ id: mine.id } = await post('cards-keep', { title: c.title, cards: c.cards, missed: c.first, lang: c.lang }));
         mine.say = inLanguage(WORDS, mine.lang).kept;
       } catch (e) {
-        mine.say = String(e?.message ?? e);
-        mine.refused = /Work IQ/.test(mine.say);       // no use asking again. After any other fault it can be tried again
+        mine.say = failure(mine.lang, String(e?.message ?? e));
+        mine.refused = /Work IQ/.test(String(e?.message ?? e));       // no use asking again. After any other fault it can be tried again
       }
       mine.busy = false;
       if (c !== mine) return;

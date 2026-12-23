@@ -15,6 +15,8 @@ import practice from '../features/practice.mjs';
 import cards from '../features/cards.mjs';
 import touch, { touchRequest } from '../features/touch.mjs';
 import { connectedTodos } from '../features/connect.mjs';
+import { means as onList } from '../talk/list.mjs';
+import { loosen } from '../talk/words.mjs';
 import glassapps, { glassApps, byName } from '../features/glassapps.mjs';
 import { isNamed } from './apps.mjs';
 import { fits, fill, plain, simple } from './phrases.mjs';
@@ -29,6 +31,13 @@ function openOf(text, ctx) {
   const m = /^(?:open|launch|show|start) (?:the |my )?(.{1,40}?)( app)?$/i.exec(plain(text)) ?? /^(?:打开|打開)(?:我的)?(.{1,20}?)(应用|應用)?$/u.exec(plain(text));
   const app = m && isNamed(m[1], glassApps(ctx).store.list().filter((a) => !a.broken));
   return app && (m[2] || /^(?:open|launch|打)/i.test(plain(text))) ? { do: 'open', app } : null;
+}
+/** "Take the milk off my list", as the order alone does it (talk/list.mjs): only while there is a list, and only lines
+ *  that are named. Emptying a list stays an order of its own. */
+function struck(t, ctx) {
+  if (!/\blist\b|清单|清單/iu.test(t) || /\b(?:all|everything|clear|empty|wipe)\b|清空|全部|所有/iu.test(t) || connectedTodos.match(t, ctx)) return null;
+  const got = onList({ ...loosen(t), raw: t }, { about: ctx.about, has: ctx.has ?? [], last: null, typed: ctx.typed });
+  return got?.tool?.do === 'change' && Object.keys(got.tool).every((k) => ['kind', 'do', 'off'].includes(k)) && got.tool.off.length ? got : null;
 }
 /** The tool of basics.mjs that is asked for, when it is one of this kind. */
 const tool = (kind, does) => (t) => { const a = toolRequest(t); return a?.kind === kind && (!does || does.includes(a.do)) ? a : null; };
@@ -53,6 +62,7 @@ export const RULES = [
   { of: () => TIMERS, opens: (a) => a.do === 'show', about: aboutTimer, match: tool('timer'), run: (a, ctx) => basics.run(a, ctx) },
   // "my to-do list" is the connected one, when there is one
   { of: () => LISTS, opens: (a, t, ctx) => a.do === 'show' && !connectedTodos.match(t, ctx), about: (a, ctx) => (a.do === 'add' ? a.items.join(ctx.zh ? '和' : ' and ') : ctx.zh ? '清单' : 'my list'), match: tool('list', ['start', 'add', 'show', 'make']), run: (a, ctx) => basics.run(a, ctx) },
+  { of: () => LISTS, match: struck, run: (a) => ({ reply: a.reply, tool: a.tool }) },
   { of: () => QUIZ, opens: true, match: tool('quiz'), run: (a, ctx) => basics.run(a, ctx) },
   ...[[DRAWN, drawn], [CAPTIONS, captions], [TALKS, stage], [PRACTICE, practice], [CARDS, cards]].map(([of, f]) => ({ of: () => of, opens: (a) => a.want !== 'stop', match: (t, ctx) => f.match(t, ctx), run: (a, ctx) => f.run(a, ctx) })),
   { of: () => PLAIN, looks: true, match: (t, ctx) => sure.match(t, ctx), run: (a, ctx) => sure.run(a, ctx) },
@@ -93,7 +103,7 @@ export const PHRASES = [
   // every timer is what runs by itself; what is on the display ends when something else takes it
   { of: TIMERS, near: /everything|all of|一切|所有|全部|都停/, en: [['(stop|cancel|end) everything', 'stop all timers'], ['turn everything off', 'stop all timers'], ['turn off everything', 'stop all timers'], ['pause everything', 'pause all timers']],
     zh: [['(停止|停掉|取消|结束|关掉)(一切|所有|全部)', '停止所有计时'], ['[把](所有|全部)[都](停止|停掉|取消|关掉)', '停止所有计时'], ['都(停掉|停止)', '停止所有计时'], ['暂停(一切|所有|全部)', '暂停所有计时']] },
-  { of: TIMERS, near: /focus|专注|番茄/, menu: true, en: [['start (focusing|focussing)', 'start a focus session'], ['(help me|let me) focus', 'start a focus session'], ['focus', 'start a focus session'], ...goTo('(focus session|focus)', 'show my focus session')],
+  { of: TIMERS, near: /focus|专注|番茄/, menu: true, en: [['start (focusing|focussing)', 'start a focus session'], ['stop (focusing|focussing)', 'stop the focus session'], ['(help me|let me) focus', 'start a focus session'], ['focus', 'start a focus session'], ...goTo('(focus session|focus)', 'show my focus session')],
     zh: [['(我要|我想|让我|进入)专注[模式|时段]', '开始专注'], ...zhGoTo('(专注|番茄钟)', '显示专注')] },
   { of: LISTS, near: /list|grocer|shopping|清单/, menu: true,
     en: [['(put|add|write|note|jot|stick|throw) {text} [down] (on|onto|in|into|to) (my|the) [shopping|grocery|packing|check] list', 'add {text} to my list'], ['add {text} to (my|the) (groceries|shopping)', 'add {text} to my shopping list'],

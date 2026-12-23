@@ -19,7 +19,7 @@ when: ai=none
 ask: why is there no answer; why do i get no answers; nothing answers; no ai; ai not set up; choose your ai; not chosen yet; why does it not answer
 问: 为什么没有回答; 没有ai; 还没选ai; 为什么不回答
 en: There is no AI yet. Choose where the answers come from: LM Studio on this computer, or Claude or ChatGPT with your own key.
-zh: 还没有 AI。请选择由谁回答：这台电脑上的 LM Studio，或用自己密钥的 Claude、ChatGPT。
+zh: 还没有 AI。请选择由谁回答：这台电脑上的 LM Studio，或者用你自己的密钥使用 Claude 或 ChatGPT。
 place: home.choose
 
 ## what-is-lm-studio
@@ -50,7 +50,7 @@ do: lm.start
 ask: still not running; useless start button; the start button does nothing; server will not start; i pressed start and nothing happens; start does not work; still not running after start; server wont start
 问: 按了启动没用; 服务器启动不了; 启动按钮没反应; 服务器起不来
 en: Open LM Studio, go to the Developer tab and switch the server on. If a security setting blocks it on a company computer, ask IT.
-zh: 请打开 LM Studio，进入 Developer 页，把服务器打开。公司电脑上如果被安全设置拦下，请问 IT。
+zh: 请打开 LM Studio，进入 Developer 页，把服务器打开。公司电脑上如果被安全设置拦下，请咨询 IT 部门。
 place: home.model
 
 ## lm-model
@@ -65,7 +65,7 @@ place: home.model
 ask: how long does this take; it stopped; download failed again; how long does the download take; download stuck; model download stopped; download failed; the model is downloading; download is slow
 问: 下载要多久; 下载卡住了; 下载停了; 下载失败; 模型下载很慢
 en: Home shows how far the download is. Paused in LM Studio: continue it there. Failed: check the internet and the free disk space, then press the button again.
-zh: 主页会显示下载进度。在 LM Studio 里暂停了，就在那里继续。失败了，请检查网络和硬盘空间，再点一次按钮。
+zh: 主页会显示下载进度。在 LM Studio 里暂停了，就在那里继续。失败了，请检查网络和磁盘空间，再点一次按钮。
 place: home.model
 
 ## lm-too-big
@@ -94,7 +94,7 @@ place: answers.model
 ask: lm studio version; lm studio is too old; do i need to update lm studio; too old to download; lm studio version
 问: lm studio 太旧; 要更新 lm studio 吗; lm studio 版本
 en: An old LM Studio cannot download a model when asked. Update LM Studio, or get a chat model in its Discover tab.
-zh: 旧版 LM Studio 不能按请求下载模型。请更新它，或在它的 Discover 页里自己下载聊天模型。
+zh: 旧版 LM Studio 不能替你下载模型。请更新它，或在它的 Discover 页里自己下载聊天模型。
 place: home.model
 
 ## old-mac
@@ -142,7 +142,7 @@ zh: 不能在这个页面上改。模型的地址是设置文件里的一行 LLM
 ask: how do i connect my glasses; how do i connect my phone; where is the qr code; pair my glasses; connect phone; connect g2; how to scan; how do i pair
 问: 怎么连接眼镜; 怎么连接手机; 二维码在哪里; 怎么配对; 怎么扫码
 en: Phone and computer on the same Wi-Fi. In the Even app, open Even Hub, press Scan QR and scan the code on Home.
-zh: 手机和电脑连同一个 Wi-Fi。在 Even 应用里打开 Even Hub，点 Scan QR，扫主页上的码。
+zh: 手机和电脑连同一个 Wi-Fi。在 Even 应用里打开 Even Hub，点 Scan QR，扫主页上的二维码。
 place: home.connect
 
 ## phone-camera
@@ -156,7 +156,7 @@ place: home.connect
 ask: there is no scan qr button; i cannot find even hub; hub sign in; do i need a developer account; scan qr is missing; no scan button in the even app
 问: 找不到 scan qr; 找不到 even hub; 需要开发者账号吗; 没有扫码按钮
 en: Sign in once at hub.evenrealities.com with the account of your Even app, close the app fully and open it again. Even says Scan QR is then on the Even Hub tab.
-zh: 用 Even 应用的同一账号在 hub.evenrealities.com 登录一次，再彻底关闭应用后打开。按 Even 的说法，Scan QR 会出现在 Even Hub 页上。
+zh: 用和 Even 应用相同的账号在 hub.evenrealities.com 登录一次，再彻底关闭应用后打开。据 Even 介绍，Scan QR 会出现在 Even Hub 页上。
 place: home.connect
 
 ## firewall
@@ -164,7 +164,7 @@ when: phone=never
 ask: nothing happens after i scan; the phone does not connect; scan does nothing; phone cannot open the page; scanning loads forever; timeout after scanning; phone says no connection; firewall; how do i allow it in the firewall
 问: 扫描后没有反应; 手机连不上; 扫码后一直加载; 手机打不开页面; 防火墙怎么设置
 en: No phone has reached this computer yet. Is it on the same Wi-Fi? Then most often the firewall stops it: Home says what to allow. On a company computer, ask IT.
-zh: 还没有手机连到这台电脑。手机是否在同一个 Wi-Fi？如果是，多半是防火墙拦住了：主页写着要允许什么。公司电脑请问 IT。
+zh: 还没有手机连到这台电脑。手机是否在同一个 Wi-Fi？如果是，多半是防火墙拦住了：主页写着要允许什么。公司电脑请咨询 IT 部门。
 place: home.connect-help
 
 ## old-code
@@ -200,14 +200,14 @@ place: home.connect-help
 ask: it stops when i turn on vpn; vpn breaks it; does it work with a vpn; corporate vpn; nordvpn is on; vpn
 问: 开了 vpn 就连不上; vpn 影响吗; 公司 vpn
 en: A VPN on this computer can keep the phone out. Your own VPN: switch it off and scan again. A company VPN: leave it on and ask IT.
-zh: 电脑上的 VPN 可能把手机挡在外面。自己的 VPN：关掉再扫码。公司的 VPN：不要关，请问 IT。
+zh: 电脑上的 VPN 可能把手机挡在外面。自己的 VPN：关掉再扫码。公司的 VPN：不要关，请咨询 IT 部门。
 place: home.connect-help
 
 ## address-changed
 ask: it worked yesterday not today; stopped working after router restart; new wifi and the glasses stopped; stopped working over night; worked before now the phone cannot connect
 问: 昨天能用今天不行; 重启路由器后不行了; 换了 wifi 连不上了
 en: This computer may have a new address since then. Scan the code on Home again; it always holds the present one.
-zh: 这台电脑的地址可能变了。请重新扫主页上的码，它总是最新的。
+zh: 这台电脑的地址可能变了。请重新扫主页上的二维码，它总是最新的。
 place: home.connect
 
 ## phone-lost
@@ -221,7 +221,7 @@ place: home.connect
 ask: stops after ten minutes; does the computer have to stay on; stops when i close the laptop lid; the computer goes to sleep; can i turn the computer off; does my pc need to be on
 问: 电脑要一直开着吗; 电脑睡眠就不能用了; 合上盖子就停了; 可以关电脑吗
 en: Yes, this computer has to stay on and awake: it does the answering. Set the time until sleep in your system settings; on a company computer keep what the company chose.
-zh: 是的，电脑必须开着且不睡眠，答案由它来算。睡眠时间在系统设置里改；公司电脑请保持公司的设置。
+zh: 对。电脑要一直开着、不能睡眠，回答是在它上面生成的。睡眠时间在系统设置里改；公司电脑请保持公司的设置。
 
 ## from-anywhere
 ask: outdoor use; can i use it outside; can i use it away from home; use it on the train; can i use it on mobile data; tailscale; outdoor use; on the go; use it from anywhere
@@ -241,7 +241,7 @@ place: home.connect
 ask: another program is using; address in use; port 8787 is in use; address in use; another program is using the port; the port number changed
 问: 端口被占用; 8787 被占用; 端口变了
 en: If another program has the usual port, CanUEven may take another number, or not start and say what to change. Read the start window, then scan the code again.
-zh: 常用端口被别的程序占了时，CanUEven 可能换一个号码，或不启动并说明要改哪里。请看启动窗口，再重新扫码。
+zh: 常用端口被别的程序占了时，CanUEven 可能改用另一个端口号，或者不启动，并说明要改哪里。请看启动窗口，再重新扫码。
 
 ## glasses
 when: glasses!=now
@@ -259,9 +259,9 @@ zh: 它是为 Even Realities G2 做的。还没有人在真眼镜上试过，只
 
 ## touchpad
 ask: how do i use the touchpad; how do i ask a question on the glasses; what does a double tap do; how do i stop an answer; how do i turn the page
-问: 触控板怎么用; 怎么在眼镜上提问; 双击是什么; 怎么停止回答; 怎么翻页
+问: 触控板怎么用; 怎么在眼镜上提问; 双击是什么; 点两下是什么; 怎么停止回答; 怎么翻页
 en: Tap to start listening, tap again to send. Swipe down turns the page. A double tap goes one step back.
-zh: 轻点开始听，再点一下发送。向下滑翻页。双击退一步。
+zh: 轻点开始听，再轻点一下发送。向下滑翻页。点两下返回上一步。
 
 ## battery
 ask: battery drains fast; kills my phone battery; battery on g2; does it drain the battery; battery life; how long does the battery last; uses a lot of battery
@@ -300,14 +300,14 @@ zh: 语音模型还没下载好或没有载入。CanUEven 会自己再试，打�
 ask: it mishears me; wrong words; it writes nonsense; it never gets my name right; it hears chinese when i speak english; improve the hearing; it does not understand me
 问: 总是听错; 听错字; 名字总听错; 我说英语它听成中文; 听得不准
 en: Choose only the language you speak, add names under Names on My things, or switch on Hears better in Settings: 243 MB, once, with a licence of its own.
-zh: 只选你说的那种语言；在“我的内容”的名字部分添加名字；或在设置里打开“听得更准”：下载一次 243 MB，它有自己的许可。
+zh: 只选你说的那种语言；在“我的内容”的“让它听对人名”里添加名字；或在设置里打开“听得更准”：下载一次 243 MB，它有自己的许可。
 place: hearing.better
 
 ## speak-chinese
 ask: can it do chinese; does it speak mandarin; can i ask in chinese; does it understand cantonese; which languages does it understand
 问: 能说中文吗; 支持普通话吗; 可以用中文提问吗; 能听懂粤语吗; 支持哪些语言
 en: English and Mandarin are understood from the start, and the answer comes in your language. Hears better is better at Mandarin and also hears Cantonese, Japanese and Korean.
-zh: 一开始就能听懂英语和普通话，用什么语言问就用什么语言答。“听得更准”对普通话更好，还能听粤语、日语和韩语。
+zh: 默认就能听懂英语和普通话，用什么语言问就用什么语言答。“听得更准”对普通话更好，还能听粤语、日语和韩语。
 place: hearing.language
 
 ## speak-other
@@ -342,7 +342,7 @@ place: page.language
 ask: will i be charged; i am worried about the cost; am i paying for every question; stop it from spending money; subscription; is it free; what does it cost; do i pay per question; hidden costs; is there a subscription; how much money; price
 问: 使用要花钱吗; 会不会扣费; 要钱吗; 收费吗; 免费吗; 多少钱; 按次收费吗; 需要订阅吗
 en: CanUEven and LM Studio cost nothing. Claude or ChatGPT, if you choose one, charges your own key for each question and each app. Work IQ is billed to your company.
-zh: CanUEven 和 LM Studio 不收费。如果选了 Claude 或 ChatGPT，会按每个问题、每个应用从你的密钥收费。Work IQ 由微软向公司收费。
+zh: CanUEven 和 LM Studio 不收费。如果选了 Claude 或 ChatGPT，每个提问、每个应用都会记在你密钥所属的账户上收费。Work IQ 由微软向公司收费。
 place: answers.from
 
 ## use-cloud
@@ -385,14 +385,14 @@ zh: 问题只放在内存里，最后一次提问十分钟后忘掉（设置文�
 ask: how do i get a new code; new qr please; somebody else has my code; i posted the qr code; someone scanned my code; how do i get a new qr code; change the code
 问: 二维码被别人看到了; 别人扫了我的码; 怎么换一个二维码
 en: Whoever has the code and can reach this computer can use it. There is no button: close CanUEven, delete the file .bridge-token in the folder bridge, start again and scan.
-zh: 拿到码又能连到这台电脑的人就能使用。没有按钮：关掉 CanUEven，删除 bridge 文件夹里的 .bridge-token 文件，重新启动再扫码。
+zh: 别人只要拿到二维码、又能连到这台电脑，就能使用。没有按钮：关掉 CanUEven，删除 bridge 文件夹里的 .bridge-token 文件，重新启动再扫码。
 place: home.connect
 
 ## work-allowed
 ask: is it safe for company data; will it see my questions; will it department see it; allowed on company laptop; can i use this at work; am i allowed to use this at work; is it gdpr compliant; will it see what i do; is it allowed on a company laptop
 问: 公司允许用吗; 工作中可以用吗; it 会看到吗; 符合公司规定吗
 en: I cannot say: that is your company's decision. Ask IT before you put work matters in it. docs/security.md is written for them.
-zh: 这个我说不了，由公司决定。涉及工作内容前请先问 IT。docs/security.md 就是写给他们看的。
+zh: 这个我说了不算，要由公司决定。涉及工作内容前请先问 IT。docs/security.md 就是写给他们看的。
 
 ## company
 ask: this is a company computer; it is a work computer; my work laptop blocks it; company security blocked it; smart app control; admin rights needed; it blocked this; how do i get around the block
@@ -411,19 +411,19 @@ zh: 请先解压 ZIP：在 Windows 上右键选“全部解压缩”。然后在
 ask: smartscreen blocks it; windows protected your pc; unknown publisher; is it a virus; smartscreen blocks it
 问: windows 已保护你的电脑; 提示未知发布者; 是病毒吗
 en: Windows says this about downloaded start files. If you got it from the project's own GitHub page: More info, then Run anyway. On a company computer, ask IT.
-zh: Windows 对下载的启动文件会这样提示。如果来自本项目的 GitHub 页面，点“更多信息”再点“仍要运行”。公司电脑请问 IT。
+zh: Windows 对下载的启动文件会这样提示。如果来自本项目的 GitHub 页面，点“更多信息”再点“仍要运行”。公司电脑请咨询 IT 部门。
 
 ## mac-warning
 ask: mac says it cannot be opened; apple could not verify; cannot open mac start command; mac wants to move it to the trash
 问: mac 打不开启动文件; 苹果无法验证; mac 提示移到废纸篓
 en: If you got it from the project's own page: System Settings, Privacy & Security, then Open Anyway. On a company Mac, ask IT.
-zh: 如果来自本项目页面：打开“系统设置”的“隐私与安全性”，点“仍要打开”。公司的 Mac 请问 IT。
+zh: 如果来自本项目页面：打开“系统设置”的“隐私与安全性”，点“仍要打开”。公司的 Mac 请咨询 IT 部门。
 
 ## parts-refused
 ask: stuck on downloading; downloading stuck at first start; proxy; stuck on downloading parts; npm error; getting the parts failed; first start fails to download; proxy blocks the download
 问: 下载组件卡住; 下载组件失败; npm 报错; 第一次启动下载失败
 en: The first start needs the internet, and the start window says why it stopped. If the network refuses, ask IT about nodejs.org, registry.npmjs.org and huggingface.co.
-zh: 第一次启动需要联网，启动窗口会写明停下的原因。如果被网络拒绝，请向 IT 提出 nodejs.org、registry.npmjs.org 和 huggingface.co。
+zh: 第一次启动需要联网，启动窗口会写明停下的原因。如果被网络拒绝，请让 IT 放行 nodejs.org、registry.npmjs.org 和 huggingface.co。
 
 ## disk-full
 ask: there is no space left on my computer; delete some files to make space; free up space for me; disk is full; no space left; how big is it; how much disk space does it need; not enough storage
@@ -441,14 +441,14 @@ zh: 再双击一次启动文件。正在运行就打开页面，停了就重新�
 ask: can it be a real app not a browser tab; own window does not work; why does it open in the browser; why does it open in chrome
 问: 能不能用单独的窗口打开; 为什么在浏览器里打开; 单独窗口打不开
 en: Settings can open CanUEven in a window of its own from the next start: about 100 MB more, and many company computers block that program. The browser works just as well.
-zh: 设置里可以让 CanUEven 从下次启动起用单独的窗口：要多下载约 100 MB，很多公司电脑会拦截这个程序。用浏览器完全一样。
+zh: 设置里可以让 CanUEven 从下次启动起用单独的窗口：要多下载约 100 MB，很多公司电脑会拦截这个程序。用浏览器功能完全一样。
 place: window.own
 
 ## moved-folder
 ask: i moved the folder and it broke; can i move the folder; can i put it on a usb stick; can i put it on onedrive or a network drive
 问: 文件夹移动以后坏了; 可以移动文件夹吗; 能放在u盘上吗
 en: Close CanUEven, move the folder, then start it from the new place. Keep it on this computer's own disk. A shortcut can then be pointed to the new folder.
-zh: 先关掉 CanUEven，移动文件夹，再从新位置启动。请放在本机硬盘上。快捷方式可以重新指向新文件夹。
+zh: 先关掉 CanUEven，移动文件夹，再从新位置启动。请放在本机磁盘上。快捷方式可以重新指向新文件夹。
 place: window.shortcut
 
 ## connect-calendar
@@ -518,7 +518,7 @@ place: apps.build
 ask: apps not working; fix the app; the app crashes; the app is broken; it was better before; my app does not work; how do i undo a change to an app
 问: 应用坏了; 应用出错; 改坏了怎么办; 怎么撤销应用的修改
 en: On Apps you can undo the last change of an app, or have it repaired.
-zh: 在“应用”页里可以撤销上一次修改，或让 AI 修好它。
+zh: 在“应用”页里可以撤回上一次修改，或让 AI 修好它。
 place: apps.list
 
 ## app-live-data
@@ -560,7 +560,7 @@ do: update.check
 ask: update did not work; the update did not work; still the old version; updating broke it; github is not answering
 问: 更新失败; 还是旧版本; github 连不上
 en: Settings, Updates, says why. A downloaded version waits until CanUEven and its start window are closed and started again. A blocked GitHub stays blocked: ask IT.
-zh: 设置的更新部分会写原因。已下载的版本要关掉 CanUEven 和启动窗口后重新启动才装上。GitHub 被拦截请问 IT。
+zh: 设置的更新部分会写原因。已下载的版本要关掉 CanUEven 和启动窗口后重新启动才装上。GitHub 被拦截请咨询 IT 部门。
 place: update
 
 ## shortcut
@@ -598,3 +598,79 @@ zh: 它自己做不到：没有实时天气、新闻和价格，没有声音，�
 ## not-yet
 en: That is not built yet.
 zh: 这个功能还没有做出来。
+
+## lm-setup
+ask: how do i set up lm studio; how to install lm studio; help me with lm studio; walk me through lm studio
+问: 怎么安装 lm studio; 怎么设置 lm studio
+en: Get LM Studio from lmstudio.ai, install it and open it once. Home then shows the next step, which is getting a model: one button. I can point, you press.
+zh: 从 lmstudio.ai 下载 LM Studio，装好后打开一次。主页会显示下一步：下载一个模型，只要按一个按钮。
+place: home.choose
+
+## model-size
+ask: how much memory do i need; how big is the model download; how big a model can i run
+问: 多大内存能用; 模型有多大
+en: A model has to fit in this computer's memory, and a download is usually 4 to 8 GB. Home and Settings offer ones that fit; more memory allows bigger, better ones.
+zh: 模型要能放进这台电脑的内存，下载通常是 4 到 8 GB。主页和设置会推荐放得下的；内存越大，能用越大、越好的模型。
+place: answers.model
+
+## api-key
+ask: how do i get an api key; where do i get a key; where is the api key from; make an api key
+问: 怎么弄到密钥; 密钥在哪里拿
+en: Make a key on the company's website for developers: platform.claude.com/settings/keys or platform.openai.com/api-keys. Add credit there. Paste it in Settings, never here.
+zh: 到公司开发者网站建密钥并充值：platform.claude.com/settings/keys 或 platform.openai.com/api-keys。只粘贴到设置里。
+place: answers.key
+
+## key-safe
+ask: is my key safe; is it safe to put my api key here; who can see my key
+问: 密钥安全吗; 密钥可以填在这里吗
+en: Not here: type a key only in its own field in Settings. It is saved on this computer only and is never shown again.
+zh: 不要填在这里：密钥只填在设置里它自己的输入框。它只保存在这台电脑上，以后不会再显示。
+place: answers.key
+
+## two-phones
+ask: can two phones use it; more than one phone; can my partner use it too
+问: 两个手机可以一起用吗; 另一个手机能用吗
+en: Every phone that scans the code can use this computer, so show it only to people you trust.
+zh: 扫过这个码的手机都能使用这台电脑，所以只给你信任的人看。
+place: home.connect
+
+## scan-again
+ask: do i have to scan every time; must i scan again; scan the code again each time
+问: 每次都要重新扫码吗; 还要再扫一次吗
+en: After the phone locked or the Even app was closed, scan the code on Home again. The code stays the same until you change it.
+zh: 手机锁屏或关掉 Even 应用之后，请再扫一次主页上的码。码本身不变，除非你去换。
+place: home.connect
+
+## code-hard-to-scan
+ask: the camera cannot read the code; the code is too small; the qr code will not scan
+问: 二维码扫不出来; 二维码太小; 扫不上二维码
+en: Make the code bigger by zooming the browser (Ctrl and +, or Command and +), turn the screen bright, and scan from inside the Even app: Even Hub, Scan QR.
+zh: 放大浏览器（Ctrl 加 +，或 Command 加 +），把屏幕调亮，再在 Even 应用里扫：Even Hub，Scan QR。
+place: home.connect
+
+## cable
+ask: the computer is on a cable; does it work with ethernet; wired computer; my pc is not on wifi
+问: 电脑插网线可以吗; 台式机没有 Wi-Fi
+en: A computer on a network cable is fine if it is on the same home network as the phone's Wi-Fi. If the phone cannot reach it, try the other connection under the code on Home.
+zh: 电脑插网线也可以，只要和手机的 Wi-Fi 在同一个家庭网络。手机连不上时，换主页码下面的另一个连接试试。
+place: home.connect
+
+## no-internet
+ask: does it work without internet; can i use it offline; no internet; offline use
+问: 没有网络能用吗; 离线能用吗; 不联网能用吗
+en: With LM Studio, answers need no internet, but the phone and computer still need one network between them. Claude, ChatGPT and updates need the internet.
+zh: 用 LM Studio 回答不需要上网，但手机和电脑仍要在同一个网络里。Claude、ChatGPT 和更新需要上网。
+place: answers.from
+
+## cannot-see
+ask: can you see my screen; do you see what is on my computer; can you watch my screen
+问: 你能看到我的屏幕吗; 你能看见我的电脑吗
+en: No. I see only what you type here, and what CanUEven itself is set to. I cannot see your screen, your mouse or other programs.
+zh: 看不到。我只看得到你在这里打的字，以及 CanUEven 自己的设置。看不到你的屏幕、鼠标和其他程序。
+
+## apps-cloud
+ask: can claude see what is in my apps; can chatgpt read my apps; does the cloud see my app data
+问: claude 能看到我应用里的内容吗; chatgpt 会读我的应用吗; 应用里的东西会发到云端吗
+en: No setting lets Claude or ChatGPT read what your apps hold. An app that asks the AI itself sends that question to whichever AI you chose.
+zh: 没有任何设置能让 Claude 或 ChatGPT 读取应用里保存的内容。应用自己问 AI 时，问的话会发给你选的那个 AI。
+place: apps.list

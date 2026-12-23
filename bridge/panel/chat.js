@@ -28,6 +28,9 @@ const offered = (tool) => (tool.kind === 'connect'
   ? [`${tool.connector}: ${tool.title}`, ...(Array.isArray(tool.lines) ? tool.lines : [])]
   : [tool.title ?? tool.text ?? (tool.items ?? []).map((i) => i.text).join(', ')]).map(String);
 
+// What the screen's own tools do for an order, under the names the computer gives them (assistant/own.mjs).
+const PLACES = { timer: ['Timers', '计时', '計時'], focus: ['Timers', '计时', '計時'], list: ['Checklists', '清单', '清單'] };
+
 /** hands: host, go(screen, { app? }), at() -> { screen, app? }, language(), tool(tool), confirm(tool) -> boolean or { again: tool },
  *  changed(). Gives back { did, change, look, close }. */
 export function startChat({ host, go, at, language, tool = () => {}, confirm = async () => false, changed = () => {} }) {
@@ -45,6 +48,7 @@ export function startChat({ host, go, at, language, tool = () => {}, confirm = a
   let poll = null, forgetting = null, drawn = '';
   let opening = false;                  // the chat itself is changing the screen: that is not the person going on
   const known = new Set(), measured = new Set(), away = new Set();
+  const screened = new Map();           // line id -> what the screen's tool said it did with that line
 
   // ---- the parts that stay: the field is never made anew, so what is being typed stays ----
   const top = make('div', 'chat-top-part'), bottom = make('div', 'chat-bottom'), ends = make('div', 'chat-ends');
@@ -98,13 +102,30 @@ export function startChat({ host, go, at, language, tool = () => {}, confirm = a
     known.add(line.id);
     return line;
   }
-  const local = (line) => { made += 1; return upsert({ id: `local-${made}`, said: '', local: true, after: lines.filter((l) => !l.local).at(-1)?.id ?? '', ...line }); };
+  const local = (line) => { made += 1; madeAt = Date.now(); return upsert({ id: `local-${made}`, said: '', local: true, after: lines.filter((l) => !l.local).at(-1)?.id ?? '', ...line }); };
+  let madeAt = 0;                                      // when a line was last made here: a question that failed, say
   function clear() {
     version += 1;
     lines = []; current = null; whole = false;
-    known.clear(); measured.clear();
+    known.clear(); measured.clear(); screened.clear();
     shownFor += 1; unmark();
     clearTimeout(forgetting);
+  }
+
+  /** A line as it may be said. A timer or a list line is the screen's to start or stop: until its tool has said
+   *  so (this page reloaded, or Stop was pressed and the line came later), and when it could not, it is not done. */
+  function checked(line) {
+    const tool = line.tool, one = tool?.kind === 'timer';
+    const places = tool?.kind === 'did' ? (tool.also ?? []).flatMap((a) => PLACES[a.kind] ?? []) : [];
+    if (!one && !places.length) return line;
+    const got = screened.get(line.id), not = (x, why = '') => `${t('notDone').replace('{x}', () => x)}${why}`.trim();
+    if (one) return got && !got.refused ? line : { ...line, text: not(line.said, got?.refused) };
+    const parts = got?.told
+      ? got.told.map((r) => ({ from: r.from, ok: !r.no, text: r.no && r.own ? not(r.asked ?? r.text, r.asked ? r.text : '') : r.text }))
+      : (line.parts ?? []).map((p) => (places.includes(p.from) && p.ok !== false ? { from: '', ok: false, text: not(p.text) } : p));
+    const said = (p) => (p.from ? `${p.from}: ${p.text}` : p.text);
+    const old = new Set((line.parts ?? []).flatMap((p) => said(p).split('\n')));                  // what is left: an answer to a question
+    return { ...line, parts, text: [...parts.map(said), ...String(line.text ?? '').split('\n').filter((x) => !old.has(x))].join('\n') };
   }
 
   // ---- the computer ----
@@ -130,12 +151,14 @@ export function startChat({ host, go, at, language, tool = () => {}, confirm = a
     chat = reply;
     for (const line of fresh) {
       // news (an app is ready), or what a stopped sentence had already done
-      if (loaded && !busy && (!line.said || line.said === find(current)?.said)) { current = line.id; announce(line.text); }
+      if (loaded && !busy && (!line.said || line.said === find(current)?.said)) { current = line.id; announce(checked(line).text); }
     }
     if (current && !find(current)) current = null;
     loaded = true;
     clearTimeout(forgetting);
-    if (reply.until > 0) forgetting = setTimeout(() => { if (!busy) { clear(); draw(); } }, Math.max(0, reply.until - Date.now()));
+    // what only this page holds goes with the idle time too, also when the computer holds nothing
+    const until = reply.until > 0 ? reply.until : reply.keepsMs > 0 && lines.some((l) => l.local) ? madeAt + reply.keepsMs : 0;
+    if (until > 0) forgetting = setTimeout(() => { if (!busy) { clear(); draw(); } }, Math.max(0, until - Date.now()));
   }
   async function look() {
     if (gone) return;
@@ -176,6 +199,14 @@ export function startChat({ host, go, at, language, tool = () => {}, confirm = a
   /** A reply to a sentence, or to a press: shown, and the screen goes to its place. */
   async function arrived(line, { move = true } = {}) {
     version += 1;
+    if (move && line.tool) {
+      let done;
+      opening = true;
+      try { done = tool(line.tool); } finally { opening = false; }
+      screenWas = where();
+      if (await done !== false) screened.set(line.id, { told: line.tool.told, refused: line.tool.refused });
+      if (gone) return;
+    }
     upsert(line);
     current = line.id;
     whole = false;
@@ -184,8 +215,7 @@ export function startChat({ host, go, at, language, tool = () => {}, confirm = a
     else { shownFor += 1; unmark(); }
     screenWas = where();
     draw();
-    announce(line.text);
-    if (move && line.tool) { opening = true; try { tool(line.tool); } finally { opening = false; } screenWas = where(); }
+    announce(checked(line).text);
   }
   const failed = (error, said = '') => arrived(local({ said, text: error?.said ? error.message : t('failed') }), { move: false });
 
@@ -278,6 +308,7 @@ export function startChat({ host, go, at, language, tool = () => {}, confirm = a
       shownFor += 1; unmark();
       draw();
       announce(reply.text);
+      if (reply.tool) { opening = true; try { tool(reply.tool); } finally { opening = false; } screenWas = where(); }
     } catch (e) { line.taken = false; line.back = true; await failed(e); }
     changed();
     toField();
@@ -308,7 +339,7 @@ export function startChat({ host, go, at, language, tool = () => {}, confirm = a
     version += 1;
     // it changed under the question: asked again, with how it is now
     const again = ok?.again;
-    current = local({ said: offered(entry)[0], text: t(ok === true ? 'done' : 'failed'), ...(again ? { next: [again] } : {}) }).id;
+    current = local({ said: offered(entry)[0], text: t(ok === true ? 'done' : !again && entry.kind === 'connect' ? 'unsure' : 'failed'), ...(again ? { next: [again] } : {}) }).id;
     draw();
     announce(find(current).text);
     changed();
@@ -318,10 +349,13 @@ export function startChat({ host, go, at, language, tool = () => {}, confirm = a
 
   // ---- drawing ----
   /** The answer in paragraphs, with where its parts came from and what waits for a yes. */
-  function words(line) {
+  function words(said) {
+    const line = checked(said);
     const box = make('div', 'chat-words');
-    box.append(...String(line.text ?? '').split('\n').map((p) => make('span', '', p)));
-    for (const part of line.parts ?? []) box.append(make('span', part.ok === false ? 'chat-not' : '', part.from ? `${part.from}: ${part.text}` : part.text));
+    const parts = (line.parts ?? []).map((part) => ({ ok: part.ok, text: part.from ? `${part.from}: ${part.text}` : part.text }));
+    // the answer's own lines can be the parts again: each is shown once
+    box.append(...String(line.text ?? '').split('\n').filter((p) => !parts.some((part) => part.text === p)).map((p) => make('span', '', p)));
+    for (const part of parts) box.append(make('span', part.ok === false ? 'chat-not' : '', part.text));
     for (const entry of line.next ?? []) {
       const one = make('div', 'chat-next-one'), what = make('div', 'chat-words');
       what.append(...offered(entry).map((s) => make('span', '', s)));
@@ -410,7 +444,7 @@ export function startChat({ host, go, at, language, tool = () => {}, confirm = a
     input.setAttribute('aria-label', t('field'));
     typed();
     // made anew only when something on it changed: a button that has the keyboard keeps it through a look
-    const now = JSON.stringify([lang, whole, current, at(), chat?.state, busy && [busy.said, busy.words], lines]);
+    const now = JSON.stringify([lang, whole, current, at(), chat?.state, busy && [busy.said, busy.words], lines, screened.size]);
     const same = now === drawn;
     drawn = now;
     if (same) return;

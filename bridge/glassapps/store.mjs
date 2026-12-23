@@ -15,7 +15,7 @@ import { checkHears } from './hears.mjs';
 import { joined } from '../builder/stays.mjs';
 
 // The order of those that come with CanUEven: for work and the day first. FUN stand after them, under a heading of their own.
-const FIRST = ['two-hour-plan', 'work-bars', 'my-week', 'fair-talk', 'next-meeting', 'meeting-pilot', 'day-board', 'promises', 'focus-tree', 'habits', 'last-time', 'ready-together', 'far-windows', 'paper-kites', 'big-climb', 'door-run', 'money-tank', 'fridge-shelf'];
+const FIRST = ['home-by', 'two-hour-plan', 'work-bars', 'my-week', 'fair-talk', 'next-meeting', 'meeting-pilot', 'day-board', 'promises', 'focus-tree', 'habits', 'last-time', 'ready-together', 'far-windows', 'paper-kites', 'big-climb', 'door-run', 'money-tank', 'fridge-shelf'];
 const FUN = ['friend-sky', 'score', 'spin-it', 'draw-this', 'three-cards', 'mind-reader', 'look-up', 'fair-split', 'coffee-round'];
 const place = (id) => { const at = [...FIRST, ...FUN].indexOf(id); return at < 0 ? FIRST.length - 0.5 : at; };      // one that is in neither list: after those for work
 const MOST_VERSIONS = 10;

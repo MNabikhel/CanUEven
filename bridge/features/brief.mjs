@@ -202,13 +202,13 @@ const SAY = {
     calendar: 'calendar', todos: 'to-do list', notes: 'notes', papers: 'papers', todosShort: 'to-dos', today: 'today', tomorrow: 'tomorrow', yesterday: 'yesterday', now: 'now', soon: `in ${LEFT_MIN} min`, allDay: 'all day', until: (d) => `until ${d}`, online: 'Online',
     due: (d) => `due ${d}`, wasDue: (d) => `was due ${d}`, inCalendar: (w) => `In your calendar, ${w}`, onList: 'On your to-do list', noted: (d) => `You noted ${/^\d/.test(d) ? `on ${d}` : d}`, page: (n) => `, page ${n}`, sampleCalendar: (w) => `Sample calendar, ${w}`, sampleList: 'Sample to-do list',
     more: (n) => `+${n} more`, none: (x) => `Nothing here about ${x}`, searched: (l) => `Searched: ${l}`, silent: (l) => `${big(l)} did not answer.`, hidden: (l, many) => `${big(l)} ${many ? 'need' : 'needs'} the encrypted way.`, looking: (l) => `Still looking: ${l}`, part: 'Not all of your calendar could be read.', old: (t) => `Calendar as of ${t}.`, sample: 'Sample: this is made up.', close: 'No exact match. This name is one letter off.',
-    connect: 'Connect your calendar, or say: remember that ...', allShut: 'That is switched off. Switch it on in Settings on the computer, under "What the assistant may use".', until24: (w, t) => `Nothing in your calendar until ${w}: ${t}.`, never: 'Nothing in your calendar in the next two months.', noCalendar: 'Your calendar did not answer. Ask again in a moment.', offCalendar: 'Your calendar is switched off. Switch it on under Connectors on the computer.', shutCalendar: 'Your calendar is switched off for questions. On the computer, switch it on under "What the assistant may use".', rowTodo: 'To-do', rowNote: 'Note', rowPaper: 'Paper', rowEvent: 'Calendar',
+    connect: 'Connect your calendar, or say: remember that ...', allShut: 'That is switched off. Switch it on in Settings on the computer, under "What the assistant may use".', until24: (w, t) => `Nothing in your calendar until ${w}: ${t}.`, never: 'Nothing in your calendar in the next two months.', calendarOff: 'Calendar is switched off for the assistant.', noCalendar: 'Your calendar did not answer. Ask again in a moment.', offCalendar: 'Your calendar is switched off. Switch it on under Connectors on the computer.', shutCalendar: 'Your calendar is switched off for questions. On the computer, switch it on under "What the assistant may use".', rowTodo: 'To-do', rowNote: 'Note', rowPaper: 'Paper', rowEvent: 'Calendar', sampleOf: (l) => `The sample ${l} is made up.`,
   },
   zh: {
     calendar: '日历', todos: '待办清单', notes: '笔记', papers: '文件', todosShort: '待办', today: '今天', tomorrow: '明天', yesterday: '昨天', now: '正在进行', soon: `${LEFT_MIN}分钟后`, allDay: '全天', until: (d) => `到${d}`, online: '线上',
     due: (d) => `${d}到期`, wasDue: (d) => `${d}已到期`, inCalendar: (w) => `在你的日历里，${w}`, onList: '在待办清单上', noted: (d) => (/^\d/.test(d) ? `你在${d}记下` : `你${d}记下`), page: (n) => `，第 ${n} 页`, sampleCalendar: (w) => `示例日历，${w}`, sampleList: '示例待办清单',
     more: (n) => `还有${n}条`, none: (x) => `这里没有关于${x}的内容`, searched: (l) => `查过：${l}`, silent: (l) => `${l}没有回应。`, hidden: (l) => `${l}需要加密连接。`, looking: (l) => `还在查：${l}`, part: '日历没有全部读到。', old: (t) => `日历截至 ${t}。`, sample: '示例：内容是虚构的。', close: '没有完全相同的名字，这是相近的。',
-    connect: '请先连接日历，或者说：记住……', allShut: '这些内容已关闭。可以在电脑上的“设置”里，在“助手可以使用的内容”中打开。', until24: (w, t) => `到${w}的“${t}”之前没有安排。`, never: '接下来两个月日历上没有安排。', noCalendar: '你的日历没有回应，请稍后再问。', offCalendar: '日历已关闭，可在“连接”里重新打开。', shutCalendar: '日历已关闭，不能用来回答问题。请在电脑上的“助手可以使用什么”里打开。', rowTodo: '待办', rowNote: '笔记', rowPaper: '文件', rowEvent: '日历',
+    connect: '请先连接日历，或者说：记住……', allShut: '这些内容已关闭。可以在电脑上的“设置”里，在“助手可以使用的内容”中打开。', until24: (w, t) => `到${w}的“${t}”之前没有安排。`, never: '接下来两个月日历上没有安排。', calendarOff: '“日历”对助手已关闭。', noCalendar: '你的日历没有回应，请稍后再问。', offCalendar: '日历已关闭，可在“连接”里重新打开。', shutCalendar: '日历已关闭，不能用来回答问题。请在电脑上的“助手可以使用的内容”里打开。', rowTodo: '待办', rowNote: '笔记', rowPaper: '文件', rowEvent: '日历', sampleOf: (l) => `示例${l}的内容是虚构的。`,
   },
 };
 const weekday = (day) => new Date(`${day}T12:00Z`).getUTCDay(), apart = (a, b) => Math.round((Date.parse(`${b}T12:00Z`) - Date.parse(`${a}T12:00Z`)) / DAY);
@@ -220,7 +220,7 @@ function dayWord(day, { today, zh, say }, { past = false } = {}) {
   const year = y !== Number(today.slice(0, 4));
   return zh ? `${year ? `${y}年` : ''}${m}月${d}日` : `${d} ${MONTH_NAMES[m - 1]}${year ? ` ${y}` : ''}`;
 }
-function timeWord(ms, { clock, hour12 }) { const n = clock.minute(ms), h = Math.floor(n / 60), m = two(n % 60); return hour12 ? `${h % 12 || 12}:${m} ${h < 12 ? 'AM' : 'PM'}` : `${h}:${m}`; }
+function timeWord(ms, { clock, hour12, zh }) { const n = clock.minute(ms), h = Math.floor(n / 60), m = two(n % 60); return hour12 ? (zh ? `${h < 12 ? '上午' : '下午'}${h % 12 || 12}:${m}` : `${h % 12 || 12}:${m} ${h < 12 ? 'AM' : 'PM'}`) : `${h}:${m}`; }
 
 // ---- the places ------------------------------------------------------------------------------
 // A place: there(env) -> 'yes', 'no' (not connected, nothing kept) or 'hidden' (wants an encrypted
@@ -284,7 +284,7 @@ const CALENDAR = {
       const near = Boolean(e.near), when = whenOf(e, env), where = whereOf(e, env.say), sep = env.zh ? '，' : ', ', title = env.asked.do === 'next' ? [] : [q(e.title)], today = env.clock.day(e.start) === env.today || whole(e);
       const say = (w) => [w, ...title, ...(where ? [where] : [])].join(sep);      // the time first: a long title is cut, never that
       return {
-        near, icon: 'calendar', row: env.say.rowEvent, line: `${when}${sep}${q(e.title)}`, head: got.sample ? env.say.sampleCalendar(when) : env.say.inCalendar(when), text: clean(`${flat(e.title)}${flat(e.where) ? `\n${flat(e.where)}` : ''}`),
+        near, ...(got.sample ? { sample: true } : {}), icon: 'calendar', row: env.say.rowEvent, line: `${when}${sep}${q(e.title)}`, head: got.sample ? env.say.sampleCalendar(when) : env.say.inCalendar(when), text: clean(`${flat(e.title)}${flat(e.where) ? `\n${flat(e.where)}` : ''}`),
         ...(i ? {} : { top: true, sub: say(when), ...(whole(e) || !today && e.start - env.now > 60 * MIN ? {} : { start: e.start, live: say(env.say.soon), on: say(env.say.now) }) }),
       };
     });
@@ -304,7 +304,7 @@ const TODOS = {
     const fit = best(todos, (t) => t.text, env).sort((a, b) => (a.due || '9').localeCompare(b.due || '9'));
     const out = fit.slice(0, MOST.todos).map((t) => {
       const due = /^\d{4}-\d\d-\d\d$/.test(t.due) ? (t.due < today ? say.wasDue(dayWord(t.due, env, { past: true })) : say.due(dayWord(t.due, env))) : '', more = due ? `${zh ? '，' : ', '}${due}` : '';
-      return { near: t.near, icon: 'check', row: say.rowTodo, line: `${q(t.text)}${more}`, head: `${on}${more}`, text: clean(t.text) };
+      return { near: t.near, ...(sample ? { sample: true } : {}), icon: 'check', row: say.rowTodo, line: `${q(t.text)}${more}`, head: `${on}${more}`, text: clean(t.text) };
     });
     return Object.assign(out, { left: fit.length - out.length });
   },
@@ -409,15 +409,20 @@ async function view(job) {
   if (done) { const off = job.held.splice(0); if (!job.items.length && off.length) { job.items.push(...off); job.close = true; } }
   const places = job.over ? job.places.filter((p) => p.id === 'calendar') : job.places;       // over: no meeting to compare the others with
   const names = (state, short) => places.filter((p) => p.state === state).map((p) => (short && p.id === 'todos' ? say.todosShort : say[p.id])), hidden = names('hidden'), silent = names('silent'), looking = names('looking');
-  const calendar = job.places.find((p) => p.id === 'calendar')?.data, sample = places.some((p) => p.data?.sample), one = [...(calendar?.silent ?? []), ...(places.find((p) => p.id === 'todos')?.data?.silent ?? [])];
+  const calendar = job.places.find((p) => p.id === 'calendar')?.data, one = [...(calendar?.silent ?? []), ...(places.find((p) => p.id === 'todos')?.data?.silent ?? [])];
   const top = job.items.find((i) => i.top), rows = job.rows;
+  // only what is shown can be made up, and the line never stands for the wearer's own note: beside it, it names what it means
+  const made = job.items.filter((i) => i.sample), meeting = env.asked.do === 'next' && calendar?.sample;
+  const sample = !made.length && !meeting ? '' : made.length === job.items.length ? say.sample : say.sampleOf(list([...new Set(meeting && !made.length ? [say.calendar] : made.map((i) => say[i.icon === 'calendar' ? 'calendar' : 'todos']))], zh));
   for (const each of [true, false]) for (const [i, x] of job.items.entries()) {      // first one of each kind, so that to-dos do not crowd out the notes
     if (!x.top && rows.length < ROWS && !rows.includes(i) && !rows.some((r) => (each || x.paper) && job.items[r].icon === x.icon)) rows.push(i);
   }
   const more = job.items.length - rows.length - (top ? 1 : 0) + job.left;
   const notes = [
+    // "my meeting with Priya" with the calendar switched off: said, or the meeting is left out without a word
+    ...(env.asked.do === 'about' && /\b(?:meeting|appointment|call|calendar)\b|会议|會議|开会|開會|日历|日曆|约会|約會/iu.test(env.ctx.text ?? '') && job.big !== say.allShut && job.places.some((p) => p.id === 'calendar' && p.state === 'shut') ? [say.calendarOff] : []),
     ...(job.close ? [say.close] : []), ...(looking.length ? [say.looking(list(looking, zh))] : []), ...(silent.length || one.length ? [say.silent(list([...silent, ...one.map(q)], zh))] : []),
-    ...(hidden.length ? [say.hidden(list(hidden, zh), hidden.length > 1 || hidden[0] === say.notes)] : []), ...(calendar?.more && !top ? [say.part] : []), ...(calendar?.old ? [say.old(timeWord(env.now - calendar.old * MIN, env))] : []), ...(sample ? [say.sample] : []),
+    ...(hidden.length ? [say.hidden(list(hidden, zh), hidden.length > 1 || hidden[0] === say.notes)] : []), ...(calendar?.more && !top ? [say.part] : []), ...(calendar?.old ? [say.old(timeWord(env.now - calendar.old * MIN, env))] : []), ...(sample ? [sample] : []),
   ];
   let { big: large, under } = job;
   if (done && !job.items.length && !large) {
@@ -457,6 +462,8 @@ export function makeBrief({ sources = sourcesFor, now = Date.now, mayUse = switc
     return job;
   }
   const none = (job) => job.done && !job.items.length && !job.came.length;
+  /** "Only over an encrypted connection" can be ticked after a brief was made: asked again of every place it looked in. */
+  const shut = (job, ctx) => job.places.some((p) => { try { return !['no', 'shut', 'off', 'hidden'].includes(p.state) && p.place.there({ ctx, mayUse: job.env.mayUse }) === 'hidden'; } catch { return true; } });
 
   return {
     name: 'brief',
@@ -479,6 +486,7 @@ export function makeBrief({ sources = sourcesFor, now = Date.now, mayUse = switc
       // "my next meeting" without a calendar that may be looked in: with Work IQ on, that is a question for Work IQ
       if (asked.do === 'next') return places.some((p) => p.id === 'calendar') ? asked : null;
       if (!places.length || forConnect(text, ctx)) return null;
+      if (await appsHold(asked.about, text, ctx)) return null;                 // the assistant looks in all of them together
       const job = await look(asked, ctx, !ctx.tools);
       if (none(job)) {
         // An AI must not make a person up. Work IQ does not: it looks her up at work.
@@ -497,7 +505,7 @@ export function makeBrief({ sources = sourcesFor, now = Date.now, mayUse = switc
       'GET brief-more': async (ctx, { query }) => {
         drop();
         const job = jobs.get(String(query.get('id') ?? ''));
-        if (!job || (job.encrypted && !ctx.encrypted)) return { gone: true };
+        if (!job || (!ctx.encrypted && (job.encrypted || shut(job, ctx)))) return { gone: true };
         const v = await view(job);
         if (v.done && !job.fetched) { job.fetched = true; job.until = Math.min(job.until, now() + FETCHED_MS); setTimeout(drop, FETCHED_MS + 100).unref(); }
         return v;
@@ -509,6 +517,16 @@ export function makeBrief({ sources = sourcesFor, now = Date.now, mayUse = switc
 function usable(ctx, places, mayUse) {
   const env = { ctx, mayUse };
   return places.filter((p) => { try { return !['no', 'shut'].includes(p.there(env)); } catch { return false; } }).map((p) => p.id);
+}
+/** "What do I have about Lisbon?" when an app holds something of it: a brief does not look in apps, so it is not for here. */
+async function appsHold(about, text, ctx) {
+  if (!switches) return false;
+  try {
+    const [{ asksEverywhere }, { ownThings }] = await Promise.all([import('../assistant/index.mjs'), import('../assistant/things.mjs')]);
+    if (!await asksEverywhere(text, ctx)) return false;
+    for (const w of await ownThings(about, ctx, switches.mayUse(ctx.folder))) if (w.of.kind === 'app' && await w.go()) return true;
+  } catch { /* what an app kept cannot be read: the brief says what the rest has */ }
+  return false;
 }
 /** A sentence for a service by its name, the calendar or free times: not looked up here first, or it would be looked up twice. */
 function forConnect(text, ctx) {

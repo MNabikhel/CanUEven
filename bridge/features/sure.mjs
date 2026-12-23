@@ -9,6 +9,7 @@
 //   sure/bands.mjs    bands of day and night for the glasses: here and up to three cities
 import { createHash } from 'node:crypto';
 import { isChinese } from '../lib.mjs';
+import { lengthOfTime } from './said.mjs';
 import { enSum, zhSum, goOn, zhGoOn, first, isMoney } from './sure/sums.mjs';
 import { enUnits, zhUnits } from './sure/units.mjs';
 import { enTimes, zhTimes, zoneName } from './sure/times.mjs';
@@ -78,7 +79,7 @@ async function chinese(text, ctx) {
   const units = zhUnits(s.replace(/^我(?:的)?身高/u, ''), ctx);
   if (units) return { text: units };
   const rate = first(s, '(?<a>.+?)(?:是|等于|换成|兑换成|换|兑|合)(?:多少|几)(?<to>人民币|美元|美金|欧元|英镑|日元|日圆|港币|台币|韩元)');
-  if (rate && isMoney(rate.a, true)) return { text: '我没有汇率：那需要联网。', plain: true };
+  if (rate && isMoney(rate.a, true)) return { text: '查汇率要联网，我做不到。', plain: true };
   let core = s.replace(/^(?:算一下|算一算|算算|计算一下|计算|算)[,:：]?/u, ''), asked = core !== s;
   const end = core.replace(/(?:,)?(?:一共|总共)?(?:(?:等于|是|得|为|有|要付|要|该付|付|给|=)*(?:多少钱|多少|几块钱|几)|等于|=|的?结果(?:是多少|是什么)?)$/u, '');
   if (end !== core) { asked = true; core = end; }
@@ -123,6 +124,8 @@ export function changed(text, before) {
   if (!en && !zh) return '';
   const part = (en ? en[2] : zh[1]).trim(), PERCENT = /\d+(?:\.\d+)?\s?(?:%|percent)|百分之[\d一二三四五六七八九十]+/giu;
   if (new RegExp(`^(?:${PERCENT.source})$`, 'iu').test(part)) return was.match(PERCENT)?.length === 1 ? was.replace(PERCENT, part) : '';
+  // "and in 2 hours?" asks about another time, not another place
+  if (lengthOfTime(part) || /\d|\b(?:later|ago|tomorrow|yesterday|tonight)\b|后|後|前|明天|昨天|今晚/iu.test(part)) return '';
   if (en && /^(?:(?:hey|ok|okay|so|and|please)[, ]+)*(?:what time is it|what(?:'s| is) the time)(?: right now| now)? in [^,]+$/i.test(was)) return `What time is it in ${part}?`;
   // "5 miles in km", "and in feet?"
   const last = en && /^in$/i.test(en[1] ?? '') && was.match(/^(.+ (?:in|to|into) )[a-z .'-]+$/i);
