@@ -329,7 +329,7 @@ export function startChat({ host, go, at, language, tool = () => {}, confirm = a
   function refused({ why, unsure }) {
     const said = language() === 'zh-Hant' ? traditional(why) : why;
     if (unsure) return said;
-    return `${t('wasNot')} ${said.replace(/^(?:Not done:\s*|(?:没有执行|沒有執行)[：。]\s*)(.)/, (_, c) => c.toUpperCase())}`.trim();
+    return `${t('wasNot')}${said.replace(/^(?:Not done|没有做|沒有做)[：:]\s*/, '')}`.trim();
   }
   async function yes(id, entry) {
     const line = find(id);
