@@ -134,6 +134,7 @@ for (const words of sentences) {
     }
     if (state.page) for (const t of state.page) tools.take(t);
     if (state.shelve && !(state.plainOld && side === 'old')) (tools.leaveWorkIq ?? tools.forgetAll)();
+    if (state.shelve) await call('reset', { method: 'POST' }).then((r) => r.text());      // the computer forgets the talk when Work IQ goes off
     await settle();
     const before = print();
     sent = []; logged = [];
