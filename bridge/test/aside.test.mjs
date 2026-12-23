@@ -67,3 +67,15 @@ test('a remark starts no build; an app described without asking is offered', asy
   assert.ok(offerFor('An app that counts my push-ups'));
   assert.ok(wishFor('Make me an app that counts my push-ups'));
 });
+
+test('under an app builder question only a plain short answer goes to a cloud builder by itself', async () => {
+  const { plainAnswer } = await import('../builder/wish.mjs');
+  for (const s of ['my password is hunter2', 'What about my password hunter2', 'what about push-ups?', 'Should it use my salary', '我的密码是一二三四', 'I was at the doctor this morning and the diagnosis is not good']) assert.equal(plainAnswer(s), false, s);
+  for (const s of ['push-ups', 'count my push-ups', 'How many glasses I drink', 'every 20 minutes', 'a countdown to Friday', '每天八杯水']) assert.equal(plainAnswer(s), true, s);
+});
+
+test('"add one push-up" is heard by a counter made at once', async () => {
+  const { recipeFor, appOf } = await import('../builder/recipes.mjs');
+  const { hears } = appOf(recipeFor('an app that counts my push-ups', 'en', new Date())).about;
+  assert.ok(hears.en.includes('add {number} push-up'), hears.en.join(' | '));
+});

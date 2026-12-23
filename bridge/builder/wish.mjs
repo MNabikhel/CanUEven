@@ -92,6 +92,16 @@ const TELLS = /^(?:(?:what|where|when|who)|how(?: (?:many|much|long|often|far)(?
 const ALSO_ASKS = /^(?:do (?:i|we|you)\b|should (?:i|we)\b|i wonder\b|explain\b|take a note\b|play (?:some )?music\b|read (?:that|it) again\b|start (?:a|the) (?:stopwatch|timer)\b|give me (?:a |an |the )?(?:synonym|definition|recipe)\b)|^(?:帮我|幫我)?(?:翻译|翻譯|查一下|记一下|記一下|开始计时|開始計時)|^开始计时|^開始計時|^(?:给我|給我)(?:讲|講)|(?:今天|明天)(?:我)?有什(?:么|麼)/i;
 // An answer, though it starts like a question
 const ANSWERS = /^(?:(?:how|what) about (?!the (?:weather|time)\b)|tell me (?:when to|whenever)\b|什(?:么|麼)都)/i;
+// Under an app's question only a plain short answer goes on by itself: "push-ups", "every 20 minutes". A question, something
+// about the wearer ("my password is ..."), or a long sentence may not have been meant for the builder at all.
+const UNSURE = /[?？]$|[吗嗎呢]$|^(?:(?:and|so|ok|okay|hey)[\s,]+)?(?:how|what|why|which|would|will|can|could|should|shall|may|might|have|has|am|was|were)\b|^(?:什么|什麼|为什么|為什麼|怎么|怎麼)|\b(?:password|passcode|pin|salary|account number|card number|social security|bank|diagnos\w+)\b|密码|密碼|工资|工資|账号|帳號|卡号|卡號|身份证|身分證|\b(?:my|our) [\w' -]{1,30}\b(?:is|are|was)\b|我的.{1,12}是/i;
+export const plainAnswer = (text) => {
+  const s = tidy(text), words = bare(s).split(/\s+/).length, han = (s.match(/\p{Script=Han}/gu) ?? []).length;
+  return words <= 8 && han <= 16 && (TELLS.test(s) && !/[?？]$/.test(s) || !UNSURE.test(bare(s)) && !/[?？]$/.test(s));
+};
+/** The tap on "Use this as the answer?" says this. */
+export const YES_ANSWER = /^(?:answer|回答)\s*[:：]\s*/i;
+
 /** What is said while an app's question is on the display: 'stop', 'answer', or 'other': a question of its own. */
 export function answerKind(text) {
   const s = tidy(text);
