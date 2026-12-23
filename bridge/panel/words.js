@@ -201,7 +201,7 @@ export const FORMS = {
 };
 /** The one line under each app that came with CanUEven: [English, Chinese]. */
 export const SHORT = {
-'two-hour-plan':['Your next two hours, in blocks','接下来两小时，分成几段'],'next-meeting':['What is next, and when','接下来是什么，还有多久'],'day-board':['Sort your to-dos with a swipe','滑一下，整理待办'],'work-bars':['Time spent on each project','每个项目做了多久'],'focus-tree':['A focus timer that grows a tree','专注计时，长出一棵树'],promises:['What you said you would do','你答应要做的事'],
+'home-by':['When you can really go home','今天几点能走'],'two-hour-plan':['Your next two hours, in blocks','接下来两小时，分成几段'],'next-meeting':['What is next, and when','接下来是什么，还有多久'],'day-board':['Sort your to-dos with a swipe','滑一下，整理待办'],'work-bars':['Time spent on each project','每个项目做了多久'],'focus-tree':['A focus timer that grows a tree','专注计时，长出一棵树'],promises:['What you said you would do','你答应要做的事'],
 'my-week':['Which days are full','哪几天最满'],'meeting-pilot':['The time left in your meeting','会议还剩多久'],habits:['Up to six small habits','最多六个小习惯'],'fair-talk':['Who has talked how long','谁说了多久'],'last-time':['When you last did it','上次是什么时候'],'ready-together':['When to start each dish','每道菜什么时候开始做'],'look-up':['Planets and stars tonight','今晚的行星和亮星'],'friend-sky':['Who to say hello to','该问候谁了'],score:['Tennis, padel and more','网球、乒乓球等'],'spin-it':['A wheel that decides for you','替大家做决定的转盘'],'draw-this':['You describe, a friend draws','你来描述，朋友来画'],'mind-reader':['Four party tricks','四个聚会把戏'],'three-cards':['Three cards, just for fun','三张牌，只是好玩'],
 };
 export const inWords = (lang) => wordsIn(lang, ZH, FORMS);

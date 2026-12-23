@@ -10,12 +10,12 @@ import { keys } from './menu.js';
 import { failure } from './phone.js';
 
 // The signs of the apps that came with CanUEven; an app without one shows its first letter.
-const SIGNS = { 'day-board': 'sun', 'draw-this': 'pencil', 'focus-tree': 'leaf', 'friend-sky': 'people', habits: 'check', 'last-time': 'drop', 'look-up': 'person', 'meeting-pilot': 'flag', 'mind-reader': 'star', 'next-meeting': 'calendar', promises: 'heart', 'ready-together': 'cup', score: 'plus', 'two-hour-plan': 'list', 'my-week': 'calendar', 'fair-talk': 'speech', 'work-bars': 'clock', 'spin-it': 'bolt', 'three-cards': 'moon', 'far-windows': 'moon', 'paper-kites': 'flag', 'big-climb': 'up', 'door-run': 'home', 'money-tank': 'drop', 'fridge-shelf': 'leaf', 'fair-split': 'people', 'coffee-round': 'cup' };
+const SIGNS = { 'home-by': 'clock', 'day-board': 'sun', 'draw-this': 'pencil', 'focus-tree': 'leaf', 'friend-sky': 'people', habits: 'check', 'last-time': 'drop', 'look-up': 'person', 'meeting-pilot': 'flag', 'mind-reader': 'star', 'next-meeting': 'calendar', promises: 'heart', 'ready-together': 'cup', score: 'plus', 'two-hour-plan': 'list', 'my-week': 'calendar', 'fair-talk': 'speech', 'work-bars': 'clock', 'spin-it': 'bolt', 'three-cards': 'moon', 'far-windows': 'moon', 'paper-kites': 'flag', 'big-climb': 'up', 'door-run': 'home', 'money-tank': 'drop', 'fridge-shelf': 'leaf', 'fair-split': 'people', 'coffee-round': 'cup' };
 
 // The list of apps. Up to ALL of them stand in one list. More are found in two steps: the ones used last,
 // which the computer names (app.used), and then groups: the person's own, work, the day, and for fun.
 const ALL = 7, LAST_USED = 3;
-const WORK = new Set(['two-hour-plan', 'work-bars', 'my-week', 'fair-talk', 'next-meeting', 'meeting-pilot', 'far-windows', 'paper-kites', 'big-climb']);
+const WORK = new Set(['home-by', 'two-hour-plan', 'work-bars', 'my-week', 'fair-talk', 'next-meeting', 'meeting-pilot', 'far-windows', 'paper-kites', 'big-climb']);
 const GROUPS = [['yours', 'pencil', (a) => a.own], ['work', 'flag', (a) => !a.own && !a.fun && WORK.has(a.id)], ['day', 'sun', (a) => !a.own && !a.fun && !WORK.has(a.id)], ['friends', 'people', (a) => a.fun]];
 /** What the list holds: { app } or { group, icon, apps }; inside an open group its apps. */
 function entries(list) {

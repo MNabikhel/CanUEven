@@ -283,7 +283,7 @@ test('the Traditional characters are those of the converter', async () => {
 test('each app that came with CanUEven has a picture and a name in both languages, and opens by either name', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-screens-')), store = makeGlassStore(dir), apps = store.list().filter((a) => a.included);
   assert.ok(apps.length >= 19);
-  assert.deepEqual(apps.slice(0, 10).map((a) => a.id), ['two-hour-plan', 'work-bars', 'my-week', 'fair-talk', 'next-meeting', 'meeting-pilot', 'day-board', 'promises', 'focus-tree', 'habits'], 'those for work first');
+  assert.deepEqual(apps.slice(0, 11).map((a) => a.id), ['home-by', 'two-hour-plan', 'work-bars', 'my-week', 'fair-talk', 'next-meeting', 'meeting-pilot', 'day-board', 'promises', 'focus-tree', 'habits'], 'those for work first');
   const fun = apps.map((a) => a.fun); assert.ok(fun.includes(true) && !fun[0] && !fun.slice(fun.indexOf(true)).includes(false), 'those for fun after all others');
   for (const a of apps) {
     assert.ok(chinese(a.zh?.name ?? '') && chinese(a.zh?.about ?? ''), `${a.id} has no Chinese name`);

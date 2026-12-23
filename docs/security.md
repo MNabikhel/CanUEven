@@ -317,11 +317,12 @@ else. The box is made so that:
 
 ### What the apps for work keep
 
-Everything an app keeps is in `bridge/apps/`, on this computer. These six are about your work and can hold
+Everything an app keeps is in `bridge/apps/`, on this computer. These seven are about your work and can hold
 names. The other apps keep what you told them too.
 
 | App | What it keeps | How long |
 | --- | --- | --- |
+| Home By | When you leave. The tasks you said, with their words and minutes, and which one runs since when. Of your to-do list only each to-do's number, the minutes you gave it, and whether it is done or left for today. No title from your calendar or to-do list | A task of your own until you finish it (something that came up: for that day). About a to-do until it is gone from your list |
 | Time Plan | The things you said you want to do, with their times | The plan you are on and the last one, until a newer plan takes its place |
 | Work Time | Your projects, and how long you worked on each, day by day | The times for four weeks. A project stays until you take it off and its times are gone |
 | Speaking Time | The first names of your last meeting, and who talked how long | The names for 15 days. The times until you finish the meeting |
