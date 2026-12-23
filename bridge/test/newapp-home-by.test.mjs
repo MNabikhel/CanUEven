@@ -86,7 +86,7 @@ test('each choice moves the finish by exactly what it should, and the time besid
     assert.equal(await beside(a, 'Email', i), home, `choice ${i}`);
     await a.tap(); await settle(a);
     assert.equal(bigTime(a), home, `after choice ${i}`);
-    assert.match(a.home.text, new RegExp(`Home by ${home}`));
+    assert.match(a.home.text, new RegExp(`^${home}`));
   }
 });
 
@@ -105,7 +105,7 @@ test('when the day is too full, the one suggested is the smallest that makes it 
   assert.equal(bigTime(a), '18:00'); assert.match(a.text, /30 min past 17:30/);
   assert.match(line(a), /^Without Review: 17:15 \| 45 min/);
   await a.tap(); await a.tap(); await settle(a);
-  assert.match(a.text, /15 min before /);
+  assert.match(a.text, /15 min spare before /);
 });
 
 test('a task that runs: it counts down, and starting it again or another one moves nothing that was not shown', async () => {
@@ -131,7 +131,7 @@ test('nothing connected: a sample day until something of your own is there, and 
   const a = await started(null);
   assert.match(a.text, /a sample day[\s\S]*25 min past [\s\S]*Without Slides[\s\S]*Tap: not today/);
   await a.tap(); await settle(a);                                              // one tap: the slides are not done today, and it fits
-  assert.match(a.text, /20 min before \d+:\d\d[^\n]*\nSlides is off today\. It fits\nTap: say your own day   Up: take it back/);
+  assert.match(a.text, /20 min spare before \d+:\d\d[^\n]*\nSlides is off today\. It fits\nTap: say your own day   Up: take it back/);
   await a.up(); await settle(a);                                               // taken back
   assert.match(a.text, /25 min past [^\n]*\nWithout Slides:[\s\S]*Tap: not today/);
   await a.tap(); await settle(a);

@@ -115,7 +115,7 @@ const onClock = (t) => { const d = new Date(t); return d.getHours() * 60 + d.get
 const TIME = String.raw`\d{1,2}:\d\d(?:\s*[AP]M)?`;
 const minutesOf = (said) => { const h = /(\d+) h/.exec(said), m = /(\d+) min/.exec(said); return (h ? h[1] * 60 : 0) + (m ? Number(m[1]) : 0); };
 /** "1 h 5 min over" -> 65, "20 min to spare" -> -20, "right on time" -> 0. */
-const lateOf = (said) => (/right on time/.test(said) ? 0 : /over|past /.test(said) ? 1 : -1) * minutesOf(said.split(/ (?:past|before) /)[0]) || 0;
+const lateOf = (said) => (/right on time/.test(said) ? 0 : /over|past /.test(said) ? 1 : -1) * minutesOf(said.split(/ (?:past|spare before|before) /)[0]) || 0;
 const lateIn = (d, finish) => (d.leave === null ? 0 : Math.round((finish - d.leave) / MIN));
 /** With no leaving time there is nothing before or past it anywhere. */
 const sameMeans = (a, d, finish, why) => { if (d.leave === null) assert.equal(meansOf(a), undefined, where(a, d, `${why}: over or to spare with no leaving time said`)); else assert.equal(lateOf(meansOf(a)), lateIn(d, finish), where(a, d, `${why}: over or to spare`)); };
@@ -128,7 +128,7 @@ const big = (a) => {
 const bottomLine = (a) => a.screen.shapes.find((s) => s.size === 20 && s.at?.[0] === 16 && s.at?.[1] === 238)?.text ?? '';
 const asks = (line) => /: done\?$/.test(line);
 // beside the big time it is "25 min past 6:50" or "20 min before 6:50", in one line or two; on a task's screen "over" or "to spare"
-const meansOf = (a) => a.screen.shapes.filter((s) => s.at?.[0] === 560 && /over$|to spare$|right on time$|(?:past|before) \d|^\d+ (?:h|min)(?: \d+ min)?$/.test(s.text ?? '')).map((s) => s.text).join(' ') || undefined;
+const meansOf = (a) => a.screen.shapes.filter((s) => s.at?.[0] === 560 && /over$|to spare$|right on time$| spare$|(?:past|before) \d|^\d+ (?:h|min)(?: \d+ min)?$/.test(s.text ?? '')).map((s) => s.text).join(' ') || undefined;
 const nameOn = (line) => /^(?:Without )?(N\d\d)\b/.exec(line)?.[1];
 
 let compared = 0;
@@ -252,7 +252,7 @@ function begun({ now, state }, { hour12 }) {
 function sameHome(a, s, at, why) {
   const d = truth(s, at);
   if (d.empty || d.finish <= a.now) return;
-  const m = new RegExp(`^Home by (${TIME}), at (${TIME})$`).exec(a.home?.text ?? '');
+  const m = new RegExp(`^(${TIME}) \\(counted (${TIME})\\)$`).exec(a.home?.text ?? '');
   compared += 1;
   assert.ok(m, `${why}: no line for the first screen: ${a.home?.text}`);
   assert.equal(clockOf(m[1]), onClock(d.finish), where(a, d, `${why}: the first screen's line ${a.home.text}`));
