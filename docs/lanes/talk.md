@@ -22,17 +22,24 @@ Made-up speakers, through the real bridge and the real glasses tools, with stand
 | | before | now |
 |---|---|---|
 | 720 ordinary questions taken for an order | 0 | 0 |
-| 800 working sentences done right | 106 | 774 |
+| 800 working sentences done right | 106 | 772 |
 | 400 held-back sentences done right | 53 | 322 |
 
 - The rules were tuned on the 800, so the held-back number is the honest one: about four in five.
 - The held-back 400 were run **once**, before the last two rounds of repairs, and nobody has tuned on them.
-- Of the 26 not right in the 800: 18 are two orders in one sentence (the assistant's), 6 are faults of the measuring script (it finds "milk" inside "buttermilk"; "Wednesday" was tomorrow that day), 2 are real misses (a note with notes switched off, a Chinese country correction).
-- `npm test`: 1754 pass, 0 fail, 3 skipped, with the development branch up to 309de8a merged.
-- Run again on that code: 720 of 720, and 774 of 800.
+- Before the last repairs, of the 26 not right in the 800: 18 are two orders in one sentence (the assistant's), 6 are faults of the measuring script (it finds "milk" inside "buttermilk"; "Wednesday" was tomorrow that day), 2 are real misses (a note with notes switched off, a Chinese country correction).
+- `npm test` with the development branch at a5367bd merged: two checks fail (builder.test "drawn screens: the four examples…", connectors.test "nothing is connected until the owner connects it…"), and both fail on the development branch by itself. All others pass; 3 are skipped.
+- 720 of 720 and 772 of 800, last run before that last merge.
+
+## Since the first report
+
+- From lane-hunt and lane-people: timer lengths and times that were read wrongly ("three, no, four", "ten, um, minutes", "half two"), "forget everything I told you", "delete my notes" (says where to do it), a gate code, a point in a game taken for a minute, notes starting "note the…".
+- The new screens of the development branch are merged in: the spoken follow-ups on timers and lists are drawn the new way. A try as a wearer found eight faults ("stop" while one rings stopped another, "undo" could stop a running timer, a Chinese change hit the wrong timer…); all eight are repaired.
 
 ## Not done, or still misunderstood
 
+- Several reminders in one sentence are not carried out; "how long left on the blood pressure" goes to the model; "close the list" and "go back" are not words yet (asked for by lane-everybody).
+- A point said in a game ("给我加一分") goes to the model, not to the score.
 - **Two orders in one sentence** are not carried out here. They go to the model whole until lane-assistant is in. `glasses/several.js` (`severalScene`) is redrawn to fit the glasses and is ready as the picture of `did`; **nothing calls it yet**: `glasses/did.js` (lane-assistant's, not on the development branch when this was written) needs that one call.
 - With steps open, "next step and why is the sky blue" goes whole to the model, which answers about the step and does not move.
 - Held-back areas that were weak: a list said in one breath (2 of 10), "am I free" (5 of 10), adding to a list (6), correcting a list (4), translate and focus (6 each).
@@ -42,6 +49,7 @@ Made-up speakers, through the real bridge and the real glasses tools, with stand
 
 ## Checked, and not checked
 
+- Nobody has looked a second time at the repairs listed under "Since the first report". The drawn screens were checked with a stand-in for the canvas only.
 - A helper that built none of it tried it as a wearer and found eight faults. A second one then found five places where the repairs refused ordinary orders. All thirteen are repaired and are in `test/talk.test.mjs`; nobody has looked a third time.
 - **Not tried:** real glasses, Even's simulator, a real LM Studio model, real voices (only a computer voice with noise, earlier), the phone page in a browser, a Mac or Windows PC. `test/fixtures/watch.mjs` was not used: these rules keep and connect nothing new.
 

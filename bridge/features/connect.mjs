@@ -14,6 +14,7 @@ import { isChinese } from '../lib.mjs';
 import { withoutSecrets } from '../settings.mjs';
 import { connectorsFor } from '../connectors/index.mjs';
 import { mayUse } from '../assistant/allowed.mjs';
+import { OFF } from './off.mjs';
 import { CALENDARS, SERVICES } from '../connectors/catalog.mjs';
 import { dayText } from '../connectors/events.mjs';
 import { notDone } from '../connectors/known.mjs';
@@ -116,6 +117,7 @@ const EN = [
   [new RegExp(`^what are my (?:plans|meetings|appointments) (?:for )?(${WHEN})$`, 'i'), 'day', true],
   [new RegExp(`^(?:what|when|what time|where)(?:'s| is| does) my first (?:meeting|appointment|event)(?: start| begin)? (${WHEN})$`, 'i'), 'day', true],
   [/^(?:what|when|what time|where)(?:'s| is| does) (?:my )?next (?:meeting|appointment|event)(?: start| begin)?$/i, 'next', true],
+  [/^(?:what|when|what time|where)(?:'s| is| does) my first (?:meeting|appointment|event)(?: start| begin)?$/i, 'next', true],   // said with no day: the one that comes next
   [new RegExp(`^(?:what|when)(?:'s| is) (?:next|coming up)(?: (?:on|in) my ${CAL})$`, 'i'), 'next', true],
   [/^what do i have next$/i, 'next'],                                                                // not sure: what talk/calendar.mjs says for "what's next?"
   [/^what(?:'s| is) (?:up )?next(?: for me| today)?$|^what(?:'s| is) coming up$/i, 'next', 'connected'], [/^what (?:do i have|have i got) (?:next|coming up)$/i, 'next', true],
@@ -129,6 +131,7 @@ const ZH = [
   [new RegExp(`^我(${ZH_WHEN})(?:会|很)?忙(?:不忙|吗)$`, 'u'), 'day', true], [/^(今天|明天)(?:会|很)?忙(?:不忙|吗)$/u, 'day', 'connected'],
   [/^(?:我)?接下来(?:我)?(?:还)?(?:有(?:什么|哪些)(?:事情?)?|是什么|要做什么)$/u, 'next', 'connected'], [/^(?:我)?接下来(?:我)?(?:还)?有(?:什么|哪些)(?:安排|会议?|日程|活动)$/u, 'next', true],
   [/^(?:我(?:的)?)?下一?(?:个|场|次)(?:会议?|安排|日程|约会|活动)(?:是|在)?(?:什么时候|几点|什么|在几点|哪里|哪儿)?(?:开始)?$/u, 'next', true],
+  [/^我(?:的)?第一(?:个|场|次)(?:会议?|安排|日程|约会)(?:是|在)?(?:什么时候|几点|什么|在几点|哪里|哪儿)?(?:开始)?$/u, 'next', true],
   [new RegExp(`^我(${ZH_WHEN})有什么事$`, 'u'), 'day'],
   [/^我接下来有什么事$/u, 'next'],
   [/^(?:我的?)(.{1,12}?)(预约|会议?|课)?(?:是|在)?(?:什么时候|几点)$/u, 'find'],
@@ -294,7 +297,7 @@ const SAY = {
     free: (d) => `Nothing in your calendar ${d}.`, onlyLook: 'CanUEven can only look at your calendar, not change it. Nothing was done.', whichDay: 'Which day? Say it like "on my calendar on Friday" or "on my calendar on December 24th".', elsewhen: 'The rest of that day:', online: 'Online', broken: (m) => `Your calendar could not be read. ${m}`, brokenList: (m) => `Your to-do list could not be read, so nothing was changed. ${m}`, slow: 'It is slow to answer. Ask again in a moment.', then: 'After that:', more: (n) => `and ${n} more`, allDay: 'All day', now: 'now', until: (t) => `until ${t}`, inMin: (n) => `in ${n} min`, old: (n) => `(as of ${n} min ago)`,
     noNext: 'Nothing in your calendar in the next two months.',
     cloud: (c, p) => `To answer from ${c}, what it finds would be sent to ${p}. If you want that, tick it under Connectors in CanUEven on the computer.`,
-    off: (c) => `${c} is switched off for questions. On the computer, switch it on under "What the assistant may use".`,
+    off: OFF.en,
     unsure: (c) => `I could not work out what to ask ${c}. Say it another way, for example "in ${c}, find ...".`, noReads: (c) => `Everything that could answer that is switched off for ${c}.`,
     source: (c) => `From ${c}`, nothing: (c, q) => `${c} found nothing${q ? ` for "${q}"` : ''}. Say it with other words, or look in ${c} itself.`, which: 'which one', whichOne: 'Which one do you mean? Say its name, for example "finish the offer", with the name of the service.', several: 'More than one fits. Say "the first one", "the second one", and so on:', notFound: (c, q) => `${c} has nothing called "${q}", so nothing was changed. Say the name as it stands there.`, prepares: (c) => `${c} saves such a change only after a press in its own app, so nothing was changed. Do it in ${c} itself.`, later: (c) => `${c} is still working on it. Look there in a moment.`, cannot: (c) => `CanUEven found no way to do that in ${c}, so nothing was changed. Say it another way, or do it in ${c} itself.`, lacks: (c, w) => `${c} wants to know which ${w}. Say it with its name, for example: add the offer to the ${w} Work.`, sayFirst: (c) => `CanUEven cannot find things by their name in ${c}, so nothing was changed. Do it in ${c} itself.`, silent: (c) => `${c} does not say which of its functions only look, so CanUEven does not use them for a question. Look in ${c} itself.`, offer: (p) => `Do this?\n${p.text}\n(Only a tap does it.)`, late: 'Not done: that was too long ago. Say it once more.', done: 'Done.', failed: 'That did not work. Try again.', empty: 'Nothing is on the list.', due: 'due',
     unnamed: 'Name what to add, for example "add milk to my to-do list".', sample: 'Sample: this is made up.', todos: (n) => `${n} more on the list`, clear: 'Nothing is due by then.', part: 'Your list is longer than CanUEven read, so there may be more.', zone: (z) => `Times are the computer's (${z}).`,
@@ -307,7 +310,7 @@ const SAY = {
     free: (d) => `${d}日历上没有安排。`, onlyLook: 'CanUEven 只能查看你的日历，不能修改。没有做任何更改。', whichDay: '哪一天？可以说“星期五日历上有什么”或“12月24日有什么安排”。', elsewhen: '当天其他时间：', online: '线上', broken: (m) => `无法读取你的日历。${m}`, brokenList: (m) => `无法读取你的待办清单，没有做任何更改。${m}`, slow: '它回答得很慢，请稍后再问。', then: '之后：', more: (n) => `还有 ${n} 项`, allDay: '全天', now: '正在进行', until: (t) => `到 ${t}`, inMin: (n) => `${n} 分钟后`, old: (n) => `（${n} 分钟前的数据）`,
     noNext: '接下来两个月日历上没有安排。', notSafe: '你连接的内容只在加密连接下显示，而现在的连接没有加密。请在电脑上的 CanUEven 里打开“主页”，扫描“在任何地方”的二维码。',
     cloud: (c, p) => `要用 ${c} 回答，查到的内容会发送给 ${p}。如果你同意，请在电脑上的 CanUEven 里打开“连接”勾选。`,
-    off: (c) => `${c} 已关闭，不能用来回答问题。请在电脑上的“助手可以使用什么”里打开。`,
+    off: OFF.zh,
     unsure: (c) => `我不确定要向 ${c} 查什么。请换个说法，例如“在 ${c} 里找……”。`, noReads: (c) => `${c} 里能回答这个问题的功能都已关闭。`,
     source: (c) => `来自 ${c}`, nothing: (c, q) => `${c} 没有找到${q ? `“${q}”` : '内容'}。请换个说法，或者直接在 ${c} 里查看。`, which: '哪一个', whichOne: '你指的是哪一个？请说出它的名字和服务的名字。', several: '有多个符合。请说“第一个”“第二个”：', notFound: (c, q) => `${c} 里没有叫“${q}”的内容，没有做任何更改。请按那里的名字说。`, prepares: (c) => `${c} 要在它自己的应用里确认后才会保存，所以没有做任何更改。请直接在 ${c} 里操作。`, later: (c) => `${c} 还在处理，请稍后在那里查看。`, cannot: (c) => `CanUEven 没有找到在 ${c} 里这样做的办法，没有做任何更改。请换个说法，或者直接在 ${c} 里操作。`, lacks: (c) => `${c} 需要知道放在哪里。请连同名字一起说。没有做任何更改。`, sayFirst: (c) => `CanUEven 无法在 ${c} 里按名字查找，没有做任何更改。请直接在 ${c} 里操作。`, silent: (c) => `${c} 没有说明哪些功能只是查看，所以 CanUEven 不用它们回答问题。请直接在 ${c} 里查看。`, offer: (p) => `要这样做吗？\n${p.text}\n（轻点才会执行。）`, late: '没有执行：时间太久了，请再说一次。', done: '完成了。', failed: '没有成功，请再试一次。', empty: '清单上没有内容。', due: '截止',
     unnamed: '请说出要加什么，例如“把牛奶加到我的待办清单”。', sample: '示例：内容是虚构的。', todos: (n) => `清单上还有 ${n} 项`, clear: '到那时没有要做的事。', part: '清单太长，没有全部读完，可能还有别的。', zone: (z) => `时间按电脑的时区（${z}）。`,
@@ -492,7 +495,7 @@ const fresh = (o) => (o && o.until > Date.now() ? o : null);
 const offered = (tool, lines) => (tool.todo ? tool : { ...tool, lines });
 /** more: what the question on the glasses says in words of its own (glasses/connect.js). What is sent stays in lines, whole. */
 function offer(conn, tool, args, plan, more = {}) {
-  return waiting({ conn: conn.id, made: conn.made, tool, args, mark: plan.mark }, plan, { ...(conn.kind === 'example' ? { sample: true } : {}), ...more });
+  return waiting({ conn: conn.id, made: conn.made, tool, args, mark: plan.mark, saw: plan.saw, more }, plan, { ...(conn.kind === 'example' ? { sample: true } : {}), ...more });
 }
 /** For the assistant: the same question before something of our own that takes something away. does() answers { ok, en?, zh? }. */
 const offerOwn = (plan, does) => waiting({ does }, plan);
@@ -556,7 +559,7 @@ function theList(c, may = () => true) {
 // ---- the switches of "What the assistant may use" (assistant/allowed.mjs) hold here too: off is not looked in and not changed ----
 const switches = (ctx) => { const may = mayUse(ctx.folder); return (x) => may(`service:${x.id}`); };
 /** The connectors with only the calendars that are on. The made-up one does not step in for one that is off. */
-const onlyOn = (c, may) => ({ ...c, find: (what) => (what === 'calendar' ? calendars(c).filter(may) : c.find(what)) });      // looked up when asked for: a file that cannot be read fails there
+const onlyOn = (c, may) => ({ ...c, find: (what) => (what === 'calendar' ? calendars(c).filter(may) : c.find(what)) });      // read only when asked: a damaged file is said, not thrown
 /** The name of the to-do list when every one there is is off, or ''. */
 const listOff = (c, may) => { const own = lists(c), all = own.length ? own : c.find('todos').slice(0, 1); return all.length && !all.some(may) ? all[0].name : ''; };
 async function wanted(text, ctx) {
@@ -650,7 +653,7 @@ const connect = {
   },
 
   async run(asked, ctx) {
-    const say = words(ctx), all = connectorsFor(ctx.folder), may = switches(ctx), c = onlyOn(watched(all, ctx), may);
+    const say = words(ctx), all = connectorsFor(ctx.folder), may = switches(ctx), c = watched(onlyOn(all, may), ctx);
     if (asked.do === 'off') return { reply: say.off(asked.name) };
     // "the second one" is about what was last on the display: a calendar or a plain line in between ends it
     if (asked.do !== 'service') forgetThings();
@@ -717,10 +720,20 @@ const connect = {
           if (o.does) return await o.does(ctx);
           if (!switches(ctx)({ id: o.conn })) { const { name } = c.list().find((x) => x.id === o.conn) ?? { name: '' }; return { ok: false, en: SAY.en.off(name), zh: await ctx.script(SAY.zh.off(name)) }; }
           if (c.list().find((x) => x.id === o.conn)?.made !== o.made) return { ok: false, en: SAY.en.late, zh: await ctx.script(SAY.zh.late) };
-          const r = await c.call(o.conn, o.tool, o.args, { encrypted: ctx.encrypted, confirm: async (plan) => plan.mark === o.mark });
+          const r = await c.call(o.conn, o.tool, o.args, { encrypted: ctx.encrypted, saw: o.saw, confirm: async (plan) => plan.mark === o.mark });
           if (notDone(r.data)?.later) { const n = c.list().find((x) => x.id === o.conn)?.name ?? ''; return { ok: false, en: SAY.en.later(n), zh: await ctx.script(SAY.zh.later(n)) }; }
           return { ok: true };
-        } catch (e) { return { ok: false, en: told(e), zh: await ctx.script(e.status ? chineseError(e.message) : SAY.zh.failed) }; }
+        } catch (e) {
+          const no = { ok: false, en: told(e), zh: await ctx.script(e.status ? chineseError(e.message) : SAY.zh.failed) };
+          if (e.code !== 'changed' || e.gone) return no;
+          // it is shown as it is now, and asked again
+          try {
+            const conn = c.list().find((x) => x.id === o.conn), plan = await c.plan(o.conn, o.tool, o.args);
+            const zh = String(body?.lang ?? '').startsWith('zh'), first = zh ? await ctx.script(`已经有变化，现在是：${e.now}`) : `It changed. It is now: ${e.now}`;
+            const { todo, ...more } = o.more;
+            return { ...no, again: offer(conn, o.tool, o.args, plan, { ...more, lines: [first, ...plan.lines], lang: body?.lang }) };
+          } catch { return no; }
+        }
       })();
       return o.doing;
     },
