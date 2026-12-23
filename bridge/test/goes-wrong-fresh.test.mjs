@@ -433,3 +433,18 @@ test('a list that does not take everything says so: more than twenty lines spoke
   tools.take({ kind: 'list', do: 'start', title: 'Long', items: ['a', 'b'], cut: true, lang: 'en' });
   assert.match(shown, /Only the first 2 lines/, shown);
 });
+test('"cancel all timers" leaves the reminders and says how many stay; they go when they are named, and come back on undo', async () => {
+  const { timerRequest } = await import('../features/timers.mjs'), { makeTools } = await import('../glasses/index.js');
+  for (const [lang, set, remind, timersOnly, both, stays] of [['en', 'set a timer for 10 minutes', 'remind me in 20 minutes to call home', 'cancel all timers', 'cancel all timers and reminders', /1 reminder stays/],
+    ['zh', '十分钟计时', '二十分钟后提醒我给家里打电话', '取消所有计时器', '取消所有计时器和提醒', /1 个提醒还在/]]) {
+    let shown = '';
+    const tools = makeTools({ confirms: true, now: () => 1e12, say: () => {}, current: () => shown, draw: (text) => { shown = text; }, home: () => {}, get: async () => ({}), post: async () => ({}) });
+    const say = (s) => { const tool = timerRequest(s); assert.ok(tool, s); tools.take({ ...tool, lang }); return tool; };
+    say(set); say(remind);
+    assert.equal(say(timersOnly).only, 'timers'); assert.match(shown, stays, `${lang}: ${shown}`);
+    tools.take({ kind: 'timer', do: 'undo', lang }); tools.take({ kind: 'timer', do: 'show', lang });
+    assert.match(shown, /10:00|9:5\d/, `the timer is back: ${shown}`);
+    assert.equal(say(both).only, 'both'); assert.doesNotMatch(shown, stays);
+  }
+  assert.equal(timerRequest('cancel all reminders')?.only ?? 'reminders', 'reminders');
+});

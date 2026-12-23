@@ -863,7 +863,7 @@ async function ask(route, init, { question = '', again = '', whole = null } = {}
   if (again) { card = beginAgain(again); cardChanged(); } else if (question) { begin(question); cardChanged(); }
   let r, problem = null, how = again;
   // the computer is told that tools can open here, and what is on the display (a step, for example)
-  init.headers = { ...init.headers, 'X-Tools': btoa(String.fromCharCode(...utf8.encode(JSON.stringify({ about: tools.about, has: tools.has, timers: tools.timers, hour12: twelve() })))) };
+  init.headers = { ...init.headers, 'X-Tools': btoa(String.fromCharCode(...utf8.encode(JSON.stringify({ about: tools.about, has: tools.has, timers: tools.timers, older: tools.older, hour12: twelve() })))) };
   try {
     const onEvent = (ev) => {
       if (ev.heard) {
@@ -1521,7 +1521,7 @@ function heardWiped(wiped = '') {
 }
 /** Work IQ went off: its answers go from the display, from a swipe back, and from the tools, at that moment. */
 function leaveWorkIq() {
-  card = null; lastAsked = { q: '', turn: '' }; tools.forgetAll(); toolButtons();
+  card = null; lastAsked = { q: '', turn: '' }; tools.leaveWorkIq(); toolButtons();
   if (started && !listening && !starting && !closed && !leaving) setTimeout(goHome, 0);   // after this check has drawn the rest
 }
 async function checkHealth() {

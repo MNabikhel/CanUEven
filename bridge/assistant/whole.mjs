@@ -47,10 +47,12 @@ const STUTTER = /\b(add|put|set|start|stop|cancel|delete|remove|clear|take|read|
 const THIRTY = /\b((?:at|by) (?:\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)) (?:turdy|tirdy|tirty|therty)\b/gi;
 
 /** The sentence without what only makes it polite. */
+// "ten minuets", "five mins": a length said after a number
+const MINUTES = /\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty(?:[ -]five)?|fifty|sixty|ninety)[ -](?:minuets?|minits?|minites?|mintues?|mintes?|mins)\b/gi;
 export function cleaned(text) {
   const s = String(text ?? '');
   if (/\p{Script=Han}/u.test(s)) return ZH_RUN_ON.reduce((t, r) => t.replace(r, '$1，'), s.replace(/(^|[，,。])把{2,}/gu, '$1把').replace(ZH_OPENING, '').replace(ZH_GIVE, '计时')) || s;
-  const plainer = s.replace(/[’‘]/g, "'").replace(STUTTER, '$1').replace(THIRTY, '$1 thirty').replace(MINDING, (all, v) => ({ sett: 'set', putt: 'put' })[v.toLowerCase()] ?? v).replace(OPENING, '').replace(TODO, 'add $1 to $2 $3');
+  const plainer = s.replace(MINUTES, '$1 minutes').replace(/[’‘]/g, "'").replace(STUTTER, '$1').replace(THIRTY, '$1 thirty').replace(MINDING, (all, v) => ({ sett: 'set', putt: 'put' })[v.toLowerCase()] ?? v).replace(OPENING, '').replace(TODO, 'add $1 to $2 $3');
   return RUN_ON.reduce((t, r) => t.replace(r, '$1, '), given(plainer.replace(SAID_TWICE, 'set a timer for $1'))).trim() || s;
 }
 // ---- the one rule for questions -----------------------------------------------------------

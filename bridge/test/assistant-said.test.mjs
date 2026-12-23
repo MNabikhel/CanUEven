@@ -9,6 +9,8 @@ import { FEATURES, featureFor } from '../features/index.mjs';
 import { forget } from '../assistant/index.mjs';
 import { nothingDone } from '../assistant/nothing.mjs';
 import { setUse } from '../assistant/allowed.mjs';
+import { SAID } from '../glassapps/runner.mjs';
+SAID.ms = 20000;   // not about slowness: a busy computer must not fail these
 
 const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'assistant-said-'));
 after(() => fs.rmSync(folder, { recursive: true, force: true }));
@@ -46,7 +48,7 @@ const TABLE = [
   // the rest is named
   ['昨天提醒我给小王打电话，把牛奶加到清单', ['add 牛奶'], /没有做：昨天提醒我给小王打电话/],
   ['Set a timer for ten minutes, no, twelve, and add milk to my list', ['start 720', 'add milk']],
-  ['set a timer for one hour and twenty minutes', ['start 4800']], ['add fish and chips to my list', ['add fish, chips']],
+  ['set a timer for one hour and twenty minutes', ['start 4800']], ['add fish and chips to my list', ['add fish and chips']],
 ];
 test('the sentences of the reviews', async () => {
   const bad = [];
