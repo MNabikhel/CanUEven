@@ -34,7 +34,7 @@ const makerFor = ({ current = '', job = false }) => ({
 });
 async function who(text, where) {
   const w = WHERE[where], zh = /[\u3400-\u9fff]/u.test(text), folder = dirs[w.dir ?? 'bare'];
-  const got = await featureFor(text, { text, zh, lang: zh ? 'zh' : 'en', typed: true, folder, appsFolder: path.join(root, 'apps'), script: (t) => t, about: w.about ?? null, cfg: { workIq: false }, maker: makerFor(w) });
+  let ctx; const got = await featureFor(text, ctx = { later: () => ctx, text, zh, lang: zh ? 'zh' : 'en', typed: true, folder, appsFolder: path.join(root, 'apps'), script: (t) => t, about: w.about ?? null, cfg: { workIq: false }, maker: makerFor(w) });
   // the steps on the display take every question about them: for the rest of CanUEven that is an ordinary one
   return !got || got.asked.do === 'ask' ? '' : `${got.feature.name}:${got.asked.kind ? `${got.asked.kind}.` : ''}${got.asked.do}`;
 }

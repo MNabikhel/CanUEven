@@ -3,12 +3,16 @@
 //
 // Only this leaves for the model: the wish, the app's code, what a trial run with made-up data found,
 // and the names of what connectors can do. Never what is in a connector, an app's storage or the talk.
+// A wish that surely fits one of five proven kinds (recipes.mjs) needs no model: atOnce() has it ready about a second later.
 import crypto from 'node:crypto';
 import { instructions, firstMessage, withoutNames, fixMessage, readReply, MAX_CODE } from './prompt.mjs';
 import { checkApp } from './check.mjs';
 import { costOf, nameOf, sameBuilder } from './model.mjs';
 import { whoBuilds } from './stays.mjs';
 import { needsInternet } from './wish.mjs';
+import { sketchReader } from './sketch.mjs';
+import { recipeFor, changedRecipe, appOf } from './recipes.mjs';
+import { tryApp } from '../glassapps/trial.mjs';
 import { MAX_REQUEST } from '../apps.mjs';
 import { SERVICES } from '../settings.mjs';
 
@@ -84,17 +88,49 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
     const job = { id: mine ? id : newId(), base: id, wish, lang, from, change: Boolean(mine), name: was?.name ?? '', state: 'building', step: 'waiting', round: 0, written: 0, thinking: 0,
       question: '', asked: null, error: '', cannot: false, startedAt: now(), began: 0, stop: new AbortController(), here: null,
       stays: stays === true || (id !== '' && store.stays(id)) };               // it goes to no cloud service (stays.mjs)
-    job.then = then;                                                        // what was chosen when it was wished (sameBuilder)
-    goesTo(job, whoBuilds(job, job.then));                                // refuses when it has to stay here and there is no model here
+    job.chosen = then;                                                        // what was chosen when it was wished (sameBuilder)
+    goesTo(job, whoBuilds(job, job.chosen));                                // refuses when it has to stay here and there is no model here
     jobs.set(job.id, job); done.delete(job.id);
     if (unclear) { job.state = 'asking'; job.question = OPEN_QUESTION[lang] ?? OPEN_QUESTION.en; job.open = true; } else queue(job);
     return job;
   }
 
+  // ---- without a model ----
+  /** The fields a sentence would change in this app, when it was made at once and nobody has rewritten it since; or null. */
+  function recipeChange(id, said) {
+    let was;
+    try { was = store.get(id); } catch { return null; }
+    if (was.included || !was.recipe || busy(jobs.get(id))) return null;
+    return changedRecipe({ ...was.recipe, name: was.name }, String(said), was.lang ?? 'en', new Date(now()), { alreadySo: true });
+  }
+  /** A wish, or a change to an app made this way, that needs no model: { id, name, change } once it is saved. null: it is one
+   *  for begin(). Nothing of it leaves this computer, also not with a cloud service chosen. */
+  async function atOnce(request, { id = '', lang = 'en', stays = false } = {}) {
+    const wish = String(request ?? '').replace(/\s+/g, ' ').trim(), t0 = Date.now();
+    if (!wish || wish.length > MAX_REQUEST) return null;
+    const was = id ? store.get(id) : null, recipe = was ? recipeChange(id, wish) : recipeFor(wish, lang, new Date(now()));
+    if (!recipe) return null;
+    if (recipe.same) { look(id); return { id, name: was.name, change: true }; }       // "goal 20" when it is 20: no model, no new version
+    const marked = stays === true || builder().workIq === true;           // as it was said: the settings can change below
+    const speaks = was?.lang ?? lang, { about, code } = appOf(recipe, speaks);
+    const seen = await tryApp({ code, about, lang: speaks, steps: [] }), first = seen.screens[0];      // its first picture; and it is not saved unless it opens
+    if (!seen.ok || !first?.shapes) { log(`an app that needs no model did not open, so a model builds it (${recipe.kind})`); return null; }
+    if (was && busy(jobs.get(id))) return null;
+    if (was && store.get(id).updated !== was.updated) return atOnce(request, { id, lang, stays: marked });   // changed meanwhile: from what is there now
+    // a name it got because another app had the same one stays, unless the change was about the name
+    const same = was && recipe.name === was.name, name = same ? was.name : freeName(about.name, id);
+    if (was) runner.drop(id, { keep: true });
+    const stay = marked || builder().workIq === true;
+    const mine = store.save(id, { ...about, name, request: was?.request || wish, asked: wish, model: '', cost: '', preview: [{ shapes: first.shapes, bottom: first.bottom, words: first.words }], lang: speaks, stays: stay }, code);
+    jobs.delete(mine); done.delete(mine); undone.delete(mine); look(mine);
+    logOf({ stays: stay || store.stays(mine) }, `glasses app ${was ? 'changed' : 'made'} at once, without a model (${recipe.kind}): ${Date.now() - t0} ms`, `| "${wish}"`);
+    return { id: mine, name, change: Boolean(was) };
+  }
+
   /** The company the wish is sent to, or '' while it stays here: said wherever it shows how far it is. */
   function goesTo(job, who) { job.to = who.provider.cloud ? SERVICES[who.service]?.company ?? 'a cloud service' : ''; return who; }
   function queue(job) {
-    job.state = 'building'; job.step = 'waiting';
+    job.state = 'building'; job.step = 'waiting'; job.sketch = job.base ? null : sketchReader(job.sketch?.n);      // only for a new app
     inTurn(() => make(job)).catch((e) => { failed(job, e); });
   }
   /** Why goes to the person. The log gets it only when questions are printed too: a service's error can quote the wish. */
@@ -137,9 +173,10 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
    *  undone changes. Finished apps stay. A new conversation: what is said next is no answer to a question from before. */
   function forget(why) {
     if (why === 'everything') { for (const id of [...jobs.keys()]) drop(id); done.clear(); undone.clear(); }
+    else if (why !== 'idle') for (const d of done.values()) d.then = null;
     if (why === 'everything' || why === 'new') waiting = { id: '', until: 0 };
   }
-  const modelFor = (job) => goesTo(job, sameBuilder(job.then, whoBuilds(job, builder())));
+  const modelFor = (job) => goesTo(job, sameBuilder(job.chosen, whoBuilds(job, builder())));
   /** What is printed only when questions are printed too: never of an app that stays here. */
   const logOf = (job, line, text) => (job.stays ? log(line) : log(line, text));
 
@@ -164,7 +201,7 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
           ({ provider, service } = modelFor(job));                              // Work IQ switched on meanwhile: nothing more goes to a cloud service
           if (provider.cloud && named) { named = false; there = withoutNames(real); talk.splice(0, talk.length, { role: 'user', content: first() }); }
           got = await provider.ask({ system: instructions({ short: !provider.cloud, wish: job.wish }), history: talk, cancel: job.stop.signal,
-            onProgress: ({ thinking, answer: a }) => { job.thinking = thinking?.length || 0; job.written = a?.length || 0; },
+            onProgress: ({ thinking, answer: a }) => { job.thinking = thinking?.length || 0; job.written = a?.length || 0; if (!job.round) job.sketch?.feed(a); },
             most: provider.cloud ? 32000 : 8000, timeoutMs: 15 * 60000, effort: 'medium', count: true });
           model = got.model;
           used.in += got.usage?.in ?? 0; used.out += got.usage?.out ?? 0;
@@ -201,7 +238,7 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
       store.save(job.id, { ...best.about, name, request: was?.request || was?.name || job.wish, asked: job.wish, model, cost, preview: best.preview, lang: job.lang, stays: job.stays }, best.code);
       jobs.delete(job.id); undone.delete(job.id);
       const note = best.problems.length ? 'It works, but the trial run found something small that the model could not put right.' : '';
-      done.set(job.id, { name, change: job.change, note, first: best.preview?.[0]?.shapes ? best.preview[0] : null, at: now() });
+      done.set(job.id, { name, change: job.change, note, first: best.preview?.[0]?.shapes ? best.preview[0] : null, then: job.then, at: now() });
       look(job.id);
       logOf(job, `glasses app ${job.change ? 'changed' : 'built'} by ${model}: ${best.code.length} chars, ${Math.min(job.round, CORRECTIONS)} corrections, ${now() - t0} ms`, `| "${job.wish}"`);
     } catch (e) {
@@ -220,12 +257,33 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
     return free;
   }
 
+  // ---- the sketch, and a change said while it is made (sketch.mjs) ----
+  const sketchOf = (job) => (job?.state === 'building' ? job.sketch?.now ?? null : null);
+  /** A change said meanwhile is kept, one of them, and offered when the app is ready. It never starts by itself. */
+  function later(id, text, lang) {
+    const job = jobs.get(id);
+    if (job?.state !== 'building') throw fail('It is not being built any more.', 409);
+    whoBuilds(job, builder());                                             // said while Work IQ is on: marked now
+    job.then = { text: String(text).replace(/\s+/g, ' ').trim().slice(0, MAX_REQUEST), lang };
+  }
+  /** yes: that change is started now. Otherwise it is forgotten. */
+  function goOn(id, yes = true) {
+    const d = done.get(id), then = changeOf(d);
+    if (!yes) { if (d) d.then = null; return null; }
+    if (!then) throw fail('There is no change waiting for this app.', 409);
+    return begin(then.text, { id, lang: then.lang, from: 'glasses' });
+  }
+
   // why, not error: the pages take an answer with "error" in it for a request that failed
+  const WAITS = 10 * 60000;                // docs/security.md: what waits for a tap waits ten minutes
+  /** The change that waits for this ready app, or null. */
+  const changeOf = (d) => { if (d?.then && now() - d.at > WAITS) d.then = null; return d?.then ?? null; };
   const view = (job) => ({ id: job.id, name: job.name || job.wish, request: job.wish, state: job.state, step: job.step, round: job.round, written: job.written, thinking: job.thinking, change: job.change,
-    question: job.question, open: Boolean(job.open), why: job.error, cannot: job.cannot, began: job.began, startedAt: job.startedAt, lang: job.lang, stays: job.stays, to: job.to ?? '', noModel: job.noModel === true, kind: job.kind ?? '' });      // kind, of a failure: 'small', 'noModel', 'cannot' or 'broken'
+    question: job.question, open: Boolean(job.open), why: job.error, cannot: job.cannot, began: job.began, startedAt: job.startedAt, lang: job.lang, stays: job.stays, to: job.to ?? '', noModel: job.noModel === true, kind: job.kind ?? '',      // kind, of a failure: 'small', 'noModel', 'cannot' or 'broken'
+    sketch: sketchOf(job)?.n ?? 0, then: job.then?.text ?? '' });
 
   return {
-    begin, answer, expect, answering, look, drop, forget, current: currentApp,
+    begin, atOnce, recipeChange, answer, expect, answering, look, drop, forget, current: currentApp,
     /** Something else was said: "make the text shorter" is not about the app from before any more. */
     passed() { current = { id: '', at: 0 }; under = runner.openNow().at(-1)?.app ?? ''; },
     job: (id) => (jobs.has(id) ? view(jobs.get(id)) : null),
@@ -249,8 +307,8 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
       return changed(id);
     },
     /** The apps for the screen, newest first. */
-    list: () => store.list().map(({ id, name, about, zh, uses, included, fun, request, asked, model, cost, preview, lang, updated, canUndo, broken, stays }) => ({ modelName: nameOf(model),
-      id, name, about, zh, uses, included, fun, request, asked, model, cost, preview, lang, updated, canUndo, canRedo: undone.has(id), broken, stays: !broken && !included && stays !== false, kept: store.keptSize(id), fault: Boolean(runner.fault(id)), allowed: store.mayUse(id) })),
+    list: () => store.list().map(({ id, name, about, zh, uses, included, fun, request, asked, model, cost, preview, lang, updated, canUndo, broken, stays, recipe }) => ({ modelName: nameOf(model),
+      id, name, about, zh, uses, included, fun, request, asked, model, cost, preview, lang, updated, canUndo, canRedo: undone.has(id), broken, atOnce: Boolean(recipe) && !model, stays: !broken && !included && stays !== false, kept: store.keptSize(id), fault: Boolean(runner.fault(id)), allowed: store.mayUse(id) })),
     /** It stopped with a mistake while it was really used. The model hears where and what kind, never the
      *  message: that can quote what a connector sent. */
     repair(id, lang = store.get(id).lang ?? 'en') {
@@ -264,11 +322,15 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
       store.remove(id); runner.drop(id); jobs.delete(id); done.delete(id); undone.delete(id);
     },
     /** For the glasses: how is it going? { state: 'building' | 'asking' | 'failed' | 'ready' | 'stopped' | 'gone', ... } */
-    news(id) {
-      const job = jobs.get(id);
-      if (job) return view(job);
+    news(id, { sketch = 0 } = {}) {
+      const job = jobs.get(id), drawn = sketchOf(job);
+      if (job) return { ...view(job), ...(drawn && drawn.n !== sketch ? { drawn } : {}) };      // its shapes only when they are other ones
       const d = done.get(id);
-      return d ? { id, state: 'ready', name: d.name, change: d.change, note: d.note, first: d.first } : { id, state: stopped.has(id) ? 'stopped' : 'gone' };
+      return d ? { id, state: 'ready', name: d.name, change: d.change, note: d.note, first: d.first, then: changeOf(d)?.text ?? '' } : { id, state: stopped.has(id) ? 'stopped' : 'gone' };
     },
+    sketch: (id) => sketchOf(jobs.get(id)),
+    later, goOn,
+    /** Changes that wait for a yes, of apps that are ready. */
+    waits: () => [...done.values()].filter((d) => changeOf(d)).length,
   };
 }

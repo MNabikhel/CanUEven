@@ -51,6 +51,14 @@ const each = (list, fn, at = [...list]) => Promise.all([1, 2, 3, 4].map(async ()
 const today = (() => { const d = new Date(); return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY); })();
 const person = (name, i) => ({ name, circle: '', since: Date.now() - 90 * DAY, last: Date.now() - (i + 2) * DAY, note: '', x: 60 + i * 45, y: 60 + (i % 3) * 40 });
 const KEPT = {
+  'far-windows': () => ({ city: 'Tokyo' }),
+  'door-run': () => ({ state: { run: { set: 0, leave: Date.now() + HOUR, from: Date.now(), taps: [] } } }),
+  'big-climb': () => ({ climb: { total: 30, done: 2, unit: '篇作文 essays', due: Date.now() + 3 * DAY, start: Date.now() - DAY } }),
+  'money-tank': () => ({ tank: { budget: 3000, per: 'month', cur: '', spends: [] } }),
+  'paper-kites': () => ({ kites: ['Anna', '小明'].map((name) => ({ name, what: name === 'Anna' ? 'slides' : '报告', made: Date.now() - DAY, due: 0 })) }),
+  'fridge-shelf': () => ({ items: ['Yogurt', '酸奶'].map((n) => ({ n, by: today + 3 })) }),
+  'fair-split': () => ({ table: { people: ['Anna', 'Tom', '小明'], costs: [{ p: 'Anna', a: 3000 }] } }),
+  'coffee-round': () => ({ round: { by: '', people: ['Anna', '小明'].map((name) => ({ name, drink: 'tea', milk: 'milk', sugar: 0, made: 0, last: 0, away: '' })) } }),
   'last-time': () => ({ things: ['Watered the plants', 'Took my pill', 'Fed the cat', 'Changed the sheets', 'Called Grandma', '浇了花', '吃了药', '喂了猫', '换了床单'].map((name, i) => ({ name, times: [Date.now() - (i + 1) * DAY] })) }),
   'friend-sky': () => ({ people: ['Anna', 'Tom', 'Mary Ann', 'Mum', '小明', '妈妈', '志伟'].map(person) }),
   habits: () => ({ habits: [['Read ten pages', 'book'], ['Workout', 'weight'], ['Go for a walk', 'shoe'], ['Meditate', 'star'], ['冥想', 'star'], ['读十页书', 'book'], ['锻炼', 'weight']].map(([n, i]) => ({ n, i, d: [today - 1] })), away: [] }),
@@ -72,6 +80,95 @@ const empty = () => { for (const id of Object.keys(KEPT)) store.keepNothing(id);
 const listening = () => store.list().filter((a) => a.included && hearsOf(a).length);
 /** What people say to these apps. Each line of about.json needs at least one sentence here that fits it. */
 const SAID = {
+  'far-windows': `Can I call Tokyo now
+Is it too late to call Tokyo
+现在可以给东京打电话吗`,
+  'door-run': `When do we have to leave
+Are we on time to leave
+We have to leave at 8:15
+I'm leaving at nine
+我们几点出门
+出门还来得及
+出门时间改成8点15
+8点出门
+9点出发`,
+  'big-climb': `New climb 40 essays
+I have to grade 30 essays by Friday
+I finished 12 essays
+Another essay done
+How many essays are left to climb
+How is my climb going
+开始爬山三十篇作文
+我要改30篇作文周五交
+周五之前我要改30篇作文
+我又改完了3篇作文
+作文还剩多少篇
+我爬山爬到哪里了`,
+  'money-tank': `I just spent 12 dollars on lunch
+I spent $20
+My weekly budget is 200 dollars
+My budget is 800 a month
+How much money do I have left this month
+How much is left in my budget
+How is my budget looking
+我刚花了35块钱午饭
+我刚花了35块
+我买午饭花了35块
+我的每月预算是3000块
+我的每月预算是三千块
+我还剩多少钱
+预算还剩多少钱
+我刚花了三千块`,
+  'paper-kites': `Who owes me money
+What am I still waiting on
+Anna owes me the slides
+Anna promised me the report
+Tom will send me the invoice
+I'm waiting for Anna to send the slides
+Anna sent me the slides
+I got the slides from Anna
+谁欠我钱
+我还在等什么
+小明还欠我报告
+小明答应给我报告
+小明会发给我报告
+我在等小明的报告
+小明把报告发给我了
+收到小明的报告了`,
+  'fridge-shelf': `I just put milk in the fridge
+Add eggs to the fridge
+I ate the yogurt from the fridge
+What's in the fridge
+What should we use up first
+What should I eat first from the fridge
+我刚把牛奶放进冰箱了
+把鸡蛋放进冰箱
+我刚把冰箱里的酸奶吃了
+冰箱里还有什么
+冰箱里有什么吃的
+冰箱里该先吃什么`,
+  'fair-split': `Anna paid 30 dollars for dinner
+Tom spent 12 on drinks
+Add Priya to the split
+Who owes whom
+小明付了30块钱的晚饭
+小明买晚饭花了30块
+小明付了三千块的房租
+小明买房租花了三千块
+分账里加上小红
+现在谁欠谁钱`,
+  'coffee-round': `Whose turn is it to make the tea
+Who is making the coffee
+Anna made the tea
+Anna takes her tea with milk
+Coffee round Priya likes green tea
+No coffee for Anna today
+今天该谁泡茶了
+轮到谁冲咖啡了
+小明泡了茶
+今天小明不喝咖啡
+小明爱喝绿茶
+轮流泡茶小红喝绿茶`,
   'last-time': `I just watered the plants
 I've fed the cat
 I took my pill
@@ -521,4 +618,14 @@ test('none of the ordinary questions of fixtures/talk.jsonl gets to an app', { s
     for (const q of fits) { const { who, apps: by } = await goes(q.say); if (who !== 'hears') continue; if (q.held) held += 1; else wrong.push(`"${q.say}" goes to ${by}, with the apps ${full ? 'full' : 'empty'}`); }
   }
   assert.deepEqual({ wrong, held }, { wrong: [], held: 0 });
+});
+
+test('a sentence that two apps know is asked about, never guessed', async () => {
+  fill();
+  store.keep('last-time', { things: [{ name: 'Put milk in the fridge', times: [Date.now() - DAY] }] });
+  store.keep('habits', { habits: [{ n: 'Grade essays', i: 'book', d: [today - 1] }], away: [] });
+  for (const [said, two] of [['I put milk in the fridge', ['fridge-shelf', 'last-time']], ['I spent $12.50 on lunch', ['money-tank', 'fair-split']]]) {
+    const { who, apps } = await goes(said);
+    assert.equal(who, 'hears', said); for (const id of two) assert.ok(apps.includes(id), `${said}: ${apps}`);
+  }
 });

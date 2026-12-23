@@ -10,12 +10,12 @@ import { keys } from './menu.js';
 import { failure } from './phone.js';
 
 // The signs of the apps that came with CanUEven; an app without one shows its first letter.
-const SIGNS = { 'day-board': 'sun', 'draw-this': 'pencil', 'focus-tree': 'leaf', 'friend-sky': 'people', habits: 'check', 'last-time': 'drop', 'look-up': 'person', 'meeting-pilot': 'flag', 'mind-reader': 'star', 'next-meeting': 'calendar', promises: 'heart', 'ready-together': 'cup', score: 'plus', 'two-hour-plan': 'list', 'my-week': 'calendar', 'fair-talk': 'speech', 'work-bars': 'clock', 'spin-it': 'bolt', 'three-cards': 'moon' };
+const SIGNS = { 'day-board': 'sun', 'draw-this': 'pencil', 'focus-tree': 'leaf', 'friend-sky': 'people', habits: 'check', 'last-time': 'drop', 'look-up': 'person', 'meeting-pilot': 'flag', 'mind-reader': 'star', 'next-meeting': 'calendar', promises: 'heart', 'ready-together': 'cup', score: 'plus', 'two-hour-plan': 'list', 'my-week': 'calendar', 'fair-talk': 'speech', 'work-bars': 'clock', 'spin-it': 'bolt', 'three-cards': 'moon', 'far-windows': 'moon', 'paper-kites': 'flag', 'big-climb': 'up', 'door-run': 'home', 'money-tank': 'drop', 'fridge-shelf': 'leaf', 'fair-split': 'people', 'coffee-round': 'cup' };
 
 // The list of apps. Up to ALL of them stand in one list. More are found in two steps: the ones used last,
 // which the computer names (app.used), and then groups: the person's own, work, the day, and for fun.
 const ALL = 7, LAST_USED = 3;
-const WORK = new Set(['two-hour-plan', 'work-bars', 'my-week', 'fair-talk', 'next-meeting', 'meeting-pilot']);
+const WORK = new Set(['two-hour-plan', 'work-bars', 'my-week', 'fair-talk', 'next-meeting', 'meeting-pilot', 'far-windows', 'paper-kites', 'big-climb']);
 const GROUPS = [['yours', 'pencil', (a) => a.own], ['work', 'flag', (a) => !a.own && !a.fun && WORK.has(a.id)], ['day', 'sun', (a) => !a.own && !a.fun && !WORK.has(a.id)], ['friends', 'people', (a) => a.fun]];
 /** What the list holds: { app } or { group, icon, apps }; inside an open group its apps. */
 function entries(list) {
@@ -46,6 +46,7 @@ const WORDS = {
     ready: '「{n}」做好了。', readyKeys: '輕點：打開   點兩下：關閉', remindKeys: '輕點：知道了', reminder: '提醒', busy: '請稍等……', notBack: '撤回失敗。請打開應用查看。', holds: '應用「{n}」', fun: '和朋友一起玩', close: '點兩下：關閉',
   },
 };
+const SAID_MS = 2000;                      // an app that was wished for a moment ago: so long the wish stands over its first picture
 const EARLY_MS = 800;                      // a tap this soon was meant for what was on the display before
 const VISIT_MS = 4000, BACK_MS = 2000;     // how long a visit stays, and its picture after "undo", from when they are seen
 const ASK_MS = 20000;                      // one that asks before it takes something away stays longer; unanswered, nothing is done
@@ -279,7 +280,7 @@ export default {
       due: () => reminders.filter((r) => r.text).map((r) => ({ id: `reminder ${r.id}`, text: `${timeText(r.when, { lang: r.text.lang })} ${r.text.text.replace(/\s+/g, ' ')}` })),
       take(tool) {
         const lang = tool.lang ?? 'en';
-        if (tool.do === 'run') return runApp(tool.app, lang, tool.view);
+        if (tool.do === 'run') { begin(tool.app, lang, tool.view); if (tool.said) it.said = { text: tool.said, until: now() + SAID_MS }; return open(); }
         if (tool.do === 'visit') { visit(tool); return open(); }
         passing = tool.do === 'list' && tool.apps.some((a) => a.ticket); passingAt = now();
         if (passing) under = behind(tool.apps.map((a) => a.id)); else { drop(session()); under = null; }
@@ -311,7 +312,8 @@ export default {
         if (it?.mode === 'visit') return it.busy && it.view.picture ? { ...it.view.picture, bottom: w().busy } : it.view.picture ?? null;
         const p = it?.mode === 'run' && !(it.fails >= 2) ? it.view?.picture : null;
         // how to leave is said until the wearer has done it twice
-        return !p ? null : closing.known() || /double tap|点两下|點兩下/i.test(p.bottom) ? p : { ...p, bottom: atTheEnd(p.bottom, w().close) };
+        const q = !p ? null : closing.known() || /double tap|点两下|點兩下/i.test(p.bottom) ? p : { ...p, bottom: atTheEnd(p.bottom, w().close) };
+        return q && it.said ? { ...q, shapes: [...q.shapes, { text: it.said.text, at: [16, 20], size: 20, light: 4, room: 430 }] } : q;
       },
       /** An app that listens has the same screen as a question: CanUEven's own, not the app's. */
       voice() {
@@ -406,6 +408,7 @@ export default {
         // made somewhere else meanwhile (typed on the computer, another page). Lines for the first screen: once.
         if (!asked || now() - asked >= 60000) { const first = !asked; asked = now(); Promise.resolve().then(() => get('app-reminders')).then((r) => { for (const x of r.reminders ?? []) if (!reminders.some((y) => y.id === x.id)) reminders.push(x); if (first && r.home && !line) line = r.home; }).catch(() => {}); }
         if (session()?.hearing && !(it === session() && isOpen())) stopHearing(session(), false, true);   // something covers it: the microphone is off
+        if (it?.said && now() >= it.said.until) { it.said = null; if (isOpen()) redraw(); }
         if (it?.mode === 'run') { if (it.fails && !it.view && !it.opening && isOpen() && now() >= it.retryAt && it.fails < 4) openThere(it); else look(it); }
         else if (it?.mode === 'visit' && isOpen() && !it.busy && it.seenAt && now() - it.seenAt >= it.stays) { endVisit(); leave(); }
         if (it?.shut && it.asked && !isOpen() && now() - it.shut > SHUT_MS) it = null;     // it had ended by itself
