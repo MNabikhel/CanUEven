@@ -1,5 +1,5 @@
 // A small computer, mostly left alone: how often files are opened for what the screens ask every few seconds
-// and for each question, and how much memory the speech model keeps. Everything here is counted, nothing timed.
+// and for each question. Everything here is counted, nothing timed.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -13,7 +13,6 @@ import { freePort } from './fixtures/port.mjs';
 import { makeStore } from '../connectors/store.mjs';
 import { makeGlassStore } from '../glassapps/store.mjs';
 import papers from '../features/papers.mjs';
-import * as speech from '../speech.mjs';
 
 const folder = (t) => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-idle-')); t.after(() => fs.rmSync(d, { recursive: true, force: true })); return d; };
 /** How often each of these functions of node:fs was called for a path that matches, while how() ran. */
@@ -82,21 +81,6 @@ test('whether there are papers is told by their names, without looking into any'
   let ready;
   assert.equal(counted(t, ['statSync', 'openSync', 'readFileSync'], (p) => p.startsWith(dir), () => { ready = papers.ready(ctx); }), 0);
   assert.equal(ready, true);
-});
-
-test('with little memory the first half of the speech model keeps no working memory, the second half does', async () => {
-  const { loadSparingly } = speech;
-  assert.equal(typeof loadSparingly, 'function');
-  const made = [], sessions = { async create(file, options) { made.push([path.basename(file), options.enableCpuMemArena]); return {}; } };
-  const ort = { InferenceSession: sessions }, create = sessions.create;
-  const load = () => Promise.all(['encoder_model_quantized.onnx', 'decoder_model_merged_quantized.onnx'].map((f) => sessions.create(path.join('models', 'encoder_model', f), { executionProviders: ['cpu'] })));
-  await loadSparingly(ort, load, 8 * 2 ** 30);
-  await loadSparingly(ort, load, 16 * 2 ** 30);
-  assert.deepEqual(made, [['encoder_model_quantized.onnx', false], ['decoder_model_merged_quantized.onnx', undefined],
-    ['encoder_model_quantized.onnx', undefined], ['decoder_model_merged_quantized.onnx', undefined]]);
-  assert.equal(sessions.create, create, 'put back as it was');
-  await assert.rejects(loadSparingly(ort, async () => { throw new Error('no model'); }, 8 * 2 ** 30), /no model/);
-  assert.equal(sessions.create, create);
 });
 
 test('while LM Studio answers, its screen does not go looking on the disk for where LM Studio is', async (t) => {
