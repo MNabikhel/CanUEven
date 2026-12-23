@@ -1058,3 +1058,25 @@ test('round six, with the glasses\' own tools: words at "Delete the list?" answe
     assert.equal((tools.list?.items ?? []).map((i) => i.text).join(), left, said.join(' / '));
   }
 });
+
+test('round six recheck, with the glasses\' own tools: a refusal between keeps "take that back", and a fish timer that is not there stops nothing', async (t) => {
+  const { watched } = await import('./fixtures/watch.mjs');
+  const { makeTools } = await import('../glasses/index.js');
+  const kinds = await Promise.all(['timer', 'list'].map(async (n) => (await import(`../glasses/${n}.js`)).default));
+  const w = await watched(t, { answer: 'MODEL' });
+  const after = async (...texts) => {
+    const tools = makeTools({ draw() {}, kinds, post: async () => ({}) });
+    let got;
+    for (const text of ['thanks', ...texts]) {
+      tools.away();
+      got = await w.ask(text, { headers: { 'x-tools': Buffer.from(JSON.stringify({ about: tools.about, has: ['timer', 'list'], timers: tools.timers })).toString('base64') } });
+      if (got.tool) tools.take(got.tool);
+    }
+    return { got, timers: tools.timers };
+  };
+  for (const between of ['make that two instead', 'what time is it']) {
+    const { got, timers } = await after('set a timer for 20 minutes', 'add five minutes', between, 'take that back');
+    assert.equal(timers[0]?.seconds, 1200, `${between}: ${got.reply}`);
+  }
+  for (const said of ['the fish is ready so stop the fish timer', 'Fish is out so cancel the fish timer', 'Fish is up and kill the fish timer']) assert.equal((await after('set a timer for 20 minutes for lamb', said)).timers.length, 1, said);
+});
