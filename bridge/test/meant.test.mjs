@@ -61,7 +61,7 @@ test('one request, the offer instead of the answer, the tag nowhere, and a quest
   assert.doesNotMatch(JSON.stringify(w.model.asked[1].messages.slice(1)), NEVER);          // not in the conversation
   tag = '';
   assert.equal((await w.ask('water the tomatoes')).reply, 'Fine words.');                 // no tag: as before
-  assert.equal((await w.ask('turn off the lights')).reply, 'I did not do that.');
+  assert.equal((await w.ask('unlock my bike')).reply, 'I did not do that.');
   tag = '[order] ';
   assert.equal((await w.ask('why is milk white?')).reply, 'Fine words.');                 // a question stays one
 });
