@@ -60,11 +60,12 @@ export const readLog = (log) => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8
 export const filesUnder = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir, { withFileTypes: true }).flatMap((d) => (d.isDirectory() ? filesUnder(path.join(dir, d.name)) : d.isFile() ? [path.join(dir, d.name)] : [])) : []);
 
 /** A stand-in for LM Studio, which also answers as OpenAI does: give its address as OPENAI_BASE_URL. */
-export async function fakeModel(answer = 'Four.', { names = ['made-up/model'] } = {}) {
+export async function fakeModel(answer = 'Four.', { names = ['made-up/model'], keep = true } = {}) {
   const m = { asked: [], seen: [], answer, got: (mark) => marksIn(JSON.stringify(m.asked), [mark]).length > 0 };
   const server = http.createServer(async (req, res) => {
     let body = ''; for await (const c of req) body += c;
     m.seen.push(`${req.method} ${req.url}`);
+    if (!keep) res.shouldKeepAlive = false;          // every answer ends its connection: once closed, the next one is refused
     const json = (status, o) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(o)); };
     if (req.url === '/api/v1/models') return json(200, { models: names.map((key) => ({ type: 'llm', key, loaded_instances: [{ id: key }] })) });
     if (req.method === 'GET' && /^\/v1\/models/.test(req.url)) return json(200, { object: 'list', data: names.map((id) => ({ id, object: 'model' })) });

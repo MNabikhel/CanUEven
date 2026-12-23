@@ -37,8 +37,8 @@ const pressed = async (w) => (await w.get('pc/assistant-may', { from: 'computer'
 const tap = (w, got, send = true, how = { headers: JSONED }) => w.post('do/sight-send', { ticket: got.sight?.ticket, send }, how);
 const Q = 'What should I water, going by my Garden Log app?';
 const APPS = [MARK.garden, MARK.pantry, MARK.heard, MARK.made, MARK.looked];
-async function started(t, { garden, env = {}, answer = (q) => (q.includes(MARK.garden) ? `Water the ${MARK.answer}.` : 'Four.') } = {}) {
-  const far = await fakeModel(answer), ids = {}; t.after(() => far.close());
+async function started(t, { garden, keep, env = {}, answer = (q) => (q.includes(MARK.garden) ? `Water the ${MARK.answer}.` : 'Four.') } = {}) {
+  const far = await fakeModel(answer, { keep }), ids = {}; t.after(() => far.close());
   const w = await watched(t, { marks: Object.values(MARK), env: { ...cloud(far), ...env }, before: things(ids, garden) });
   return { far, ids, w };
 }
@@ -216,7 +216,8 @@ test('at most 2,000 characters, the newest; the app\'s words are material, and t
 });
 
 test('Sent to is said only when the company answered; a ticket is short lived', async (t) => {
-  const { far, w } = await started(t);
+  // no connection stays open to a service that is then closed: what goes into a dead one counts as sent, rightly
+  const { far, w } = await started(t, { keep: false });
   await press(w, true);
   const got = await w.ask(Q);
   far.close();
