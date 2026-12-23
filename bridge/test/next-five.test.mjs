@@ -46,3 +46,8 @@ test('"不用了，谢谢你" leaves the timer running', async (t) => {
   const page = await phone(t);
   for (const said of ['不用了，谢谢你', '不用了谢谢', '不要了，谢谢']) assert.equal((await after(page, '设一个十分钟的计时器', said)).a.timers().length, 1, said);
 });
+
+test('"the potato timer" finds the timer called Potatoes', async (t) => {
+  const { a } = await after(await phone(t), 'set a timer for 10 minutes for Potatoes', 'set a timer for 5 minutes', 'cancel the potato timer');
+  assert.deepEqual(a.names(), ['']);
+});
