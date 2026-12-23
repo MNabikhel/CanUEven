@@ -137,6 +137,15 @@ cloud services, Microsoft's program and connected services.
   `ANTHROPIC_AUTH_TOKEN`, counts as the key.) The key can be pasted in Settings, or on Home while nothing answers questions yet.
   On Home, how the key begins says which company it is for, the box names that company, and any change of the key takes the tick away. A cloud address that isn't encrypted is refused. A server that tries to pass
   a question or a recording on to another address is refused, and nothing is sent there.
+- **A proxy sees names, not words.** Where the computer has a proxy set, updates, the speech
+  model and a chosen cloud service go through it, each only over an encrypted connection that
+  the proxy passes on: it sees the name of the computer asked, not your question, your key or
+  what comes back. A certificate that is not trusted is refused, also when a company's proxy is
+  the reason. LM Studio, addresses in your home network, the phone, Work IQ, connected services
+  and apps never go through it. A proxy that says no is not gone around. Its address and
+  password are not shown or logged; a name and password that you put into `HTTPS_PROXY`
+  yourself are sent to that proxy, and not stored by CanUEven. Tried only with a stand-in proxy,
+  never on a company network.
 - **API keys stay put.** A cloud service's key is saved only in `bridge/.env` (on a Mac or Linux
   readable only by your user account). The app shows only its last four characters. It is never
   sent to the phone and never logged. The field on Home is emptied when the key is saved and when you leave the screen. The programs CanUEven starts, such as Microsoft's, a

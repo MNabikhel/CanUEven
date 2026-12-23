@@ -207,6 +207,15 @@ is allowed.
   choose, are contacted too. These sites can hand a
   download on to their own download servers, so this list is a starting point for IT,
   not a complete firewall list.
+- **If your network uses a proxy.** Three things go through the proxy set on the computer:
+  updates (GitHub), the speech model (huggingface.co) and a cloud service you choose. Nothing
+  else does: not LM Studio, your home network, the phone, Work IQ or the services you connect.
+  CanUEven uses `HTTPS_PROXY`, `HTTP_PROXY` or `ALL_PROXY` (and `NO_PROXY`); when none is set,
+  the proxy typed by hand into Windows or macOS network settings, which it only reads. It does
+  not run an automatic proxy script (PAC), does not speak SOCKS and never asks for a proxy
+  password. If the proxy says no, it stops there: ask IT. The first start's download of Node.js
+  and the parts is not covered by this. This was tried only with a stand-in proxy, never on a
+  company network.
 - **The window program (Electron) is not among them.** Earlier versions fetched it at
   the first start, and company computers often blocked it. From 0.5.0 it is fetched
   only if you switch it on: see [A window of its own](#a-window-of-its-own-optional).

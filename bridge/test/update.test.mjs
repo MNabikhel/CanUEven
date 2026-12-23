@@ -832,6 +832,7 @@ function copyWithLauncher() {
     'bridge/app/launch.mjs': fs.readFileSync(path.join(bridgeDir, 'app', 'launch.mjs'), 'utf8'),
     'bridge/app/window.mjs': fs.readFileSync(path.join(bridgeDir, 'app', 'window.mjs'), 'utf8'),
     'bridge/update.mjs': fs.readFileSync(path.join(bridgeDir, 'update.mjs'), 'utf8'),
+    'bridge/proxy.mjs': fs.readFileSync(path.join(bridgeDir, 'proxy.mjs'), 'utf8'),
     'bridge/settings.mjs': fs.readFileSync(path.join(bridgeDir, 'settings.mjs'), 'utf8'),
     'bridge/lib.mjs': fs.readFileSync(path.join(bridgeDir, 'lib.mjs'), 'utf8'),
     'bridge/start.mjs': "console.log('THE APP OF 0.4.0 STARTED');\n",

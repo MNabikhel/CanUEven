@@ -8,6 +8,7 @@ import os from 'node:os';
 import qrcode from 'qrcode-generator';
 import path from 'node:path';
 import { replaceFile, PROXY } from './update.mjs';
+import { proxyWords } from './proxy.mjs';
 import { withoutSecrets } from './settings.mjs';            // settings.mjs uses this file too; both only call each other later
 
 /** Split a command line into arguments, honouring "double" and 'single' quotes,
@@ -291,7 +292,8 @@ export const isWebPage = (text) => /^\uFEFF?\s*<(?:!doctype\s+html|html\b|head\b
 /** One plain sentence, with what to do next, for a speech model that could not be downloaded.
  *  message: the speech library's own error, such as "fetch failed", which says nothing to a
  *  person. Anything not recognised is kept (on one line), so nothing is lost, unless it names a folder. */
-export function speechModelProblem(message, model, { isDefault = false, mb = 77, proxy = false } = {}) {
+export function speechModelProblem(message, model, { isDefault = false, mb = 77, proxy = false, proxyKind = '' } = {}) {
+  if (proxyKind) return proxyWords(proxyKind, 'huggingface.co');
   const text = String(message ?? '');
   const full = /ENOSPC|EDQUOT/.test(text);
   const noWay = /fetch failed|ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|ENETUNREACH|EHOSTUNREACH|socket hang up|CERT_|certificate/i.test(text);
