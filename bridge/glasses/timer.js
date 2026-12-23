@@ -59,7 +59,7 @@ export const plainFor = (text) => (text === blocks.art ? blocks.plain : '');
 export default {
   kind: 'timer',
   create({ now, open, isOpen, leave, tell, takeOver, waiting, voice = () => false }) {
-    let timers = [], nextId = 1, lang = 'en', before = null;   // before: as they were when one was last tapped
+    let timers = [], nextId = 1, lang = 'en', before = null, silenced = null;   // silenced: { t, when }, one that rang as something else took the display   // before: as they were when one was last tapped
     const ranOut = new Set();             // the numbers of those that were up: any other that is gone was taken away before
     let view = { at: 0, one: true };       // at: the id of the timer that is meant; one: shown by itself; pick: what the list is choosing for; said, until: a line over the time for a moment
     // the last change, for "undo" and "no, the other one": { did, how, label, at, was }. was: the timers it touched, by id: { t,
@@ -189,9 +189,17 @@ export default {
     const api = {
       take(tool) {
         lang = tool.lang ?? lang;
-        const t = w(), late = rangOut && now() - rangOut.at < RANG_MS ? rangOut.t : null;
+        const t = w(), rang = rangOut && now() - rangOut.at < RANG_MS ? rangOut : null, late = rang?.t ?? null;
         rangOut = null;
-        misheard(tool.instead);
+        // "stop" while one rings means that one, and no other
+        if (tool.do === 'stop' && !tool.all && !tool.name && !tool.length && !tool.order && !tool.instead) {
+          const up = ringing();
+          if (up) over(up);
+          if (up ?? late) { silenced = null; return tell(fill(t.timerOff, { n: nameOf(up ?? late) })); }      // stopped: nothing brings it back
+        }
+        // too much was taken off and it rang at once: "undo" brings the time back
+        if (tool.do === 'undo' && rang?.was?.was.has(late.id) && (rang.was.did === 'set' || (rang.was.did === 'add' && rang.was.how < 0))) done = rang.was;
+        misheard(tool.instead);                                            // misheard: just those, not another one like it
         if (tool.do === 'stop' && tool.instead) return false;              // the page shows the reply: "Please say it again"
         if (tool.do === 'tooLong') return tell(t.tooLong);
         if (tool.do === 'start') {
@@ -204,6 +212,17 @@ export default {
           view = { at: made[0].id, one: timers.length === 1 || Boolean(made[0].at), first: Boolean(made[0].at) && !once.said };
           if (made[0].at) once.now();
           return open();
+        }
+        // The words that stop, lengthen or restart a timer are said over the one that rings, and holding to say
+        // them has already taken it off the display: they are for that one, not for another that runs.
+        const hushed = silenced && now() - silenced.when < 60000 && !tool.all && ['stop', 'add', 'restart'].includes(tool.do) ? silenced.t : null;
+        silenced = null;
+        if (hushed && meant(tool, [hushed]).length) {
+          if (tool.do === 'stop') return tell(fill(t.timerOff, { n: nameOf(hushed) }));
+          if (tool.do === 'add') hushed.end = now();
+          hushed.rang = 0;
+          timers.push(hushed);
+          return act(tool.do, hushed, tool.seconds);
         }
         if (tool.do === 'undo') return undo();
         if (tool.do === 'other') return other();
@@ -264,6 +283,7 @@ export default {
           if (!paint) return words;
           return ringScene({ title: t.timer, clock: timeText(now()), share: 1, icon: 'bell', blank: off, name: t.timeUp, lines: [{ text: name, lit: true, most: rest.length > 1 ? 1 : 2 }, ...rest], keys: t.ringKeys, words, page: 'up' });
         }
+        if (!view.one && timers.length === 1 && !view.pick && !view.head) view = { at: timers[0].id, one: true };   // one is left: no list of one
         if (view.one) {
           const it = at(), many = timers.length > 1, n = timers.length, name = nameOf(it);
           if (it.at && !it.pausedAt) {
@@ -330,14 +350,14 @@ export default {
         if (view.one) { if (all.length > 1) view = { at: at().id, one: false }; else if (at().at) return; else if (waiting()) toggle(at()); else if (left(at()) > 60) { changes('add', [at()], -60); at().end -= 60000; } } else view.at = all[Math.min(all.length - 1, all.indexOf(at()) + 1)].id;
       },
       close() { const up = ringing(); if (up) over(up); else if (view.one && at()?.pausedAt && !waiting()) { changes('stop', [at()]); remove(at()); } },
-      away() { const up = ringing(); if (up) { over(up); rangOut = { t: up, at: now() }; } },
+      away() { const up = ringing(); if (up) { const was = done; over(up); rangOut = { t: up, at: now(), was }; silenced = { t: up, when: now() }; } },
       holds: () => Boolean(ringing()),
       keeps() {
         if (!timers.length) return '';
         const each = sorted().map((t) => `${clock(Math.max(0, left(t)))}${t.label ? ` (${t.label})` : ''}`).join(', ');
         return `${timers.length === 1 ? w().timer : `${fill(w().timers, { n: timers.length })}:`} ${each}`;
       },
-      forget() { timers = []; asked = []; done = rangOut = null; ranOut.clear(); },
+      forget() { timers = []; asked = []; done = rangOut = silenced = null; ranOut.clear(); },
       swipes: () => timers.some((t) => !t.rang),
       fromHome() { view = { at: sorted()[0].id, one: timers.length === 1 }; },
       note() {

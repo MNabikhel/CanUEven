@@ -9,10 +9,23 @@ The contract is `bridge/assistant/api.md`.
 - Say the owner's three: "Move my report to this afternoon and give me 25 minutes for it now." / "What did I
   promise Priya, and when do I see her next?" / "Open my push-up app and add ten."
 - Tell an app something without opening it ("Add an email to my plan", "Who talked the most?").
-- Ask "What do I have about Lisbon?" and get notes, apps and connected services together.
+- Ask "Find everything about Lisbon" and get notes, apps and connected services together. Known fault: "What do I
+  have about Lisbon?" is taken by the older "brief me" when the calendar, to-dos or notes hold something, and that
+  one does not look in apps. Also "找一下关于Lisbon的所有东西" searches nothing ("到处找Lisbon" works).
 - A change in a connected service is shown first ("Do this?") and needs its own tap.
 - When the AI cannot be used to choose, the glasses say that nothing was done. A question gets its ordinary answer.
 - When a part that sends, spends or deletes is left out, the card says "Not done: order a pizza".
+
+## Added on the night of 22 December
+
+- A switch under "What the assistant may use" now holds for everything said or typed, direct orders too. A
+  switched-off thing answers: `<name> is switched off for the assistant. You can switch it on in Settings on the
+  computer, under "What the assistant may use".` Opening it by hand works, and a running timer can be stopped.
+- An order that no feature took gets a line of its own above the model's answer: "Nothing was done. This is only
+  an answer." (or "Nothing was set. Try: remind me at nine to call Sam."). It is a word list in
+  `assistant/nothing.mjs`; orders worded otherwise pass.
+- A second order nobody can do ("... and email Bob", "然后订外卖") is said as not done.
+- Joined in: lane-joined 663f92f and lane-talk 61392d5.
 
 ## Changed since the handover
 
@@ -27,7 +40,9 @@ The contract is `bridge/assistant/api.md`.
 
 ## Tried
 
-- The whole `npm test` on Linux: 1889 checks, 1884 pass, 5 skipped, none fail.
+- The whole `npm test` on Linux on the joined code: 2972 checks, 2957 pass, 3 skipped, 2 failed; both from one
+  word of the new "Nothing was done" list, repaired in d664de5 and their files run again. Two checks in the
+  connector and ClickUp files fail shortly before and after midnight UTC, by the time of day.
 - 65 orders and questions in English and Chinese through the real bridge (`test/assistant-orders.test.mjs`),
   with a stand-in model that answers well; by hand also with a clumsy and a lying one.
 - A review by a helper that built none of it (Sonnet). Its findings are the list above and the known faults.
@@ -45,15 +60,12 @@ The contract is `bridge/assistant/api.md`.
 - When one part of a sentence is understood by nobody (and sends, spends and deletes nothing that the card can
   name), the whole sentence goes to the model as a question. A poor model can then claim that it was done. So it
   was before the assistant too.
-- "Set a timer for five minutes and send an email to Bob" makes a timer with all of that as its name (`basics.mjs`).
-- An app a model wrote can remove its own reminders without a tap.
+- Some questions that mean a switched-off thing without naming it ("what does my lease say") go to the model
+  as ordinary questions. Lines already on an open app's screen and reminders already set stay.
 - "Add milk to my tea" names an app called Tea, because of "my" (the board's "whole word" allows it).
 - "Send Priya a message ..." is left to lane-desk, which keeps a draft. Nothing here sends by a person's name, so
   lane-desk's `ctx.sends` hook is not built.
 - "Look for a job everywhere" answers that nothing about a job was found.
-- "Set a timer for ten minutes and add eggs to the pan" becomes a reminder at ten o'clock.
-- "What is my first meeting?" without a day is not understood.
-- "Stop everything" stops timers, not a focus session.
 - A corrected sentence takes back the timers of the card before, not its list lines or changes in apps.
 - `connect.js` outside a card counts its 600 ms from arrival, not from when the question is shown.
 - With Work IQ on, "what do I have about X" is answered from own notes and apps, marked "(not from Work IQ)".
@@ -64,7 +76,8 @@ The contract is `bridge/assistant/api.md`.
 - "Plan the next two hours around my meetings": unbuilt until the owner decides. The calendar would be settled
   from the words alone and the app would get busy times only. Time Plan would then count as having looked at
   the calendar, so with "only over an encrypted connection" the plan is hidden on plain Wi-Fi.
-- The screen for "What the assistant may use" (the address `pc/assistant-may` is there).
+- The screens joined on 22 December (Next Meeting, Meeting Pilot, Day Board in the new look) have not been
+  looked at.
 
 ## Touched outside `bridge/assistant/`
 
@@ -83,7 +96,7 @@ and in Even's simulator; no real model, service, speech or glasses.
 
 ## Words for docs/security.md
 
-For the main chat, together with the code. **Points 1, 2, 3 and 5 go further than before: a model may read
+For the main chat, together with the code. **Points 1, 2 and 5 go further than before: a model may read
 more, or one question looks in more places. They need the owner's yes.** The owner's "connected to everything"
 (board.md) covers looking in several places and notes for a model on this computer.
 
@@ -94,10 +107,8 @@ more, or one question looks in more places. They need the owner's yes.** The own
    are different in one point: ..." becomes "**No model gets the cards, talks and own words that you kept.**
    CanUEven's own code finds your notes and papers. What fits your question is given to a model only when it runs
    on this same computer. Otherwise it is only shown to you." **Further than before:** notes.
-3. After "what your connected services answer, but only after a tick under Connectors" add: "what your apps hold,
-   and their names, when you ask about them, but only after a tick of its own under What the assistant may use.
-   An app that looked at a service needs both ticks. An app that heard Work IQ, or was made with it on, is never
-   included." **Further than before:** a cloud service can get app content, after that tick.
+3. What apps hold is told to no cloud service: the owner has not agreed to it, and there is no tick, switch or
+   word for it. Nothing to add here. A model on this computer or on your own network may read it.
 4. "For other questions, the model that answers your questions picks what to look up ..." becomes "For a question
    to one service, the model picks what to look up, from your words alone. When you ask what you have about
    something, CanUEven searches each service for your own words, and no model picks. Then the model reads what was
@@ -110,15 +121,18 @@ more, or one question looks in more places. They need the owner's yes.** The own
 6. "Adding, changing, sending or deleting needs a tap for each single time" becomes "Adding, changing, sending or
    deleting in a service needs a tap for each single time", and after that sentence: "Two changes in one sentence
    are two questions." Note: your own lists, timers and apps are changed without a tap and can be taken back for
-   ten minutes; taking something away waits for a tap, except that an app a model wrote can remove its own
-   reminders.
+   ten minutes; taking something away waits for a tap.
 7. "It is treated as material, not as an order: one question is one look-up, and nothing is called after it."
    becomes "It is treated as material, not as an order: what is looked up, and where, is settled from your words
    before anything is read. Each service is asked once, and nothing is called because of what was found."
-8. "What is kept", a new row: "`kept/assistant.json` | What you switched off under What the assistant may use,
-   and the cloud service you ticked there | You change a switch or the tick | What the assistant may use: switch
-   it on again".
+8. "What is kept", a new row: "`kept/assistant.json` | What you switched off under What the assistant may use |
+   You change a switch | What the assistant may use: switch it on again".
 9. "What the apps for work keep", Next Meeting: add "The start times of up to 40 coming meetings, with a number
    for each name and no titles. A line you said for your next meeting, until that meeting is there". Meeting
    Pilot is not in that table: add "Meeting Pilot | Points you said beforehand | For a meeting begun within 12
    hours".
+10. "What the assistant may use": "A switch that is off holds for everything you say or type, not only for the
+   assistant: nothing there is read, written down, changed or started, and apps that are allowed cannot reach it
+   for you. You can still open it by hand, and stop a timer that is running." **Tighter than before.**
+11. "Someone who has the bridge key": add "and take back, for ten minutes, what the assistant did". **Further than
+   before:** two new addresses for the phone (`did-undo`, `did-seen`).
