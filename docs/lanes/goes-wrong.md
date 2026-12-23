@@ -1,6 +1,7 @@
 # Lane goes-wrong: when things go wrong
 
-Branch claude/lane-goes-wrong, on top of claude/lane-joined. **Not finished yet.**
+Branch claude/lane-goes-wrong, on top of claude/lane-joined 4cb22f8. **Finished.** Full `npm test` at 660334a on Linux:
+2908 tests, 2894 pass, 0 fail, 4 skipped, 10 to do.
 
 Tried with the real app and stand-ins. Every repair has a check in `bridge/test/goes-wrong-*.test.mjs`
 that failed before it. A second helper, who built none of it, repeated the faults and attacked the repairs.
