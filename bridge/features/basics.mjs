@@ -303,6 +303,10 @@ export default {
     if (asked.do === 'unnamed') return { reply: ctx.zh ? '请说出要加什么，例如“把牛奶加到清单里”。' : 'Name what to add, for example "add milk to the list".' };
     const at = asked.kind === 'timer' && clockAnswer(asked, ctx);           // "remind me at three": the hour is looked up on the phone's clock
     if (at) return at;
+    // "stop all timers" leaves the reminders that run, and says so
+    if (asked.kind === 'timer' && asked.do === 'stop' && asked.all && !asked.both && (ctx.about?.timers ?? ctx.timers ?? []).some((t) => t.at || t.remind)) {
+      return { reply: `${ctx.zh ? '提醒还在。要一起取消，请说“取消所有计时器和提醒”。' : 'Your reminders stay. To stop them too, say: stop all timers and reminders.'}\n${toolText(asked, ctx.zh)}`, tool: asked };
+    }
     if (asked.do !== 'make') return done(asked);
     // about the picture in use: it goes along, and what comes out says that it can be misread
     const write = async (p) => (asked.picture ? withPicture(ctx, (it) => ctx.write({ ...p, ...it })) : { raw: await ctx.write(p) });

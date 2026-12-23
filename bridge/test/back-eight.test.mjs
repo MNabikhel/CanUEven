@@ -73,3 +73,12 @@ test('"note the differences between ..." makes no list', async (t) => {
     assert.deepEqual(a.lines(), [], said);
   }
 });
+
+test('"cancel all timers" leaves the reminders and says so, "and reminders" takes both', async (t) => {
+  const page = await phone(t);
+  const three = async () => { const a = page(); for (const said of ['set a timer for 10 minutes', 'remind me in 20 minutes to call', 'set a reminder for 9pm to take the rubbish out']) await a.say(said); return a; };
+  const a = await three();
+  assert.match((await a.say('cancel all timers')).reply, /^Your reminders stay/);
+  assert.deepEqual(a.names(), ['call', 'take the rubbish out']);
+  for (const said of ['stop all timers and reminders', '取消所有计时器和提醒']) { const b = await three(); await b.say(said); assert.deepEqual(b.names(), [], said); }
+});
