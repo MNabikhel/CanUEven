@@ -38,7 +38,7 @@ test('closed: a note or a question is answered, never with a home time', async (
     ['预算要花45分钟', '已加上：预算，45分钟'],
     ['我需要20分钟回邮件', '已加上：邮件，20分钟'],
     ['临时有事三十分钟', '已加上：临时有事，30分钟'],
-    ['我今天下午五点半走', '记下了：打算17:30走'],
+    ['我今天下午五点半走', '记下了：打算下午5:30走'],
   ]) {
     const r = await hears('home-by', said, { at });
     assert.ok(r?.mine, said);

@@ -37,12 +37,20 @@ export const MOST_TIMERS = 8;              // at once (glasses/timer.js holds to
 // "cancel the tablets reminder"; and the reason said before "remind me in ten minutes".
 const NUMBER = '(?:\\d{1,2}(?:[:.]\\d\\d)?|(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|twenty|thirty|forty|fifty)(?:[ -](?:one|two|three|four|five|fifteen|twenty|thirty|forty[ -]five|fifty))?)';
 const TAKEN = new RegExp(`\\b${NUMBER},?\\s+(?:no(?: wait)?|i mean|sorry|or rather|actually)[,]?\\s+(?=${NUMBER}\\b)`, 'gi');
+// "for seven, no, half past seven": the time of day that was meant
+const TAKEN_FOR_CLOCK = new RegExp(`\\b${NUMBER},?\\s+(?:no(?: wait)?|i mean|sorry|or rather|actually)[,]?\\s+(?:make (?:it|that) )?(?=(?:half past|half|quarter past|quarter to) ${NUMBER}\\b)`, 'gi');
+/** A time of day, or an alarm being set: never a length of time. "Ten to twelve minutes" is no time of day. */
+export const namesClock = (s) => !/\b(?:hours?|minutes?|mins?|seconds?|secs?)\b|分钟|分鐘|小时|小時|秒/iu.test(s)
+  ? /\b(?:set|put|make|need|want)\b.*\balarm\b|\balarm (?:for|at)\b/i.test(s) || clockPhrase.test(s)
+  : clockPhrase.test(s.replace(/\b(?:half past|quarter (?:past|to)|past|to) [\w-]+ (?:and a half )?(?:hours?|minutes?|mins?|seconds?|secs?)\b/gi, ''));
+const clockPhrase = new RegExp(`\\b(?:(?:half|quarter|a quarter) (?:past|to) (?:${HOUR}|\\d{1,2})|half (?:${HOUR})|(?:five|ten|twenty(?:[- ]five)?) past (?:${HOUR}))\\b`, 'i');
 function asSpoken(said) {
   return said.replace(/(?:,\s*)?\b(?:um+|uh+|erm?)\b(?![-'])(?:\s*,)?/gi, ' ').replace(/\s{2,}/g, ' ').trim()
     .replace(TAKEN, '')
+    .replace(TAKEN_FOR_CLOCK, '')
     .replace(new RegExp(`^(?:make|give) the ([\\w-]+) (?:one|timer) (?:another )?(${NUMBER}) (?:more (minutes?|seconds?)|(minutes?|seconds?) (?:more|longer))$`, 'i'), 'add $2 $3$4 to the $1 timer')
     .replace(/^((?:add|take) .{1,30}\b(?:minutes?|seconds?) (?:to|off|from) the [\w-]+) one$/i, '$1 timer')
-    .replace(new RegExp(`\\b(at|by) half (?=${NUMBER}\\b)`, 'gi'), '$1 half past ')
+    .replace(new RegExp(`\\b(at|by|alarm for) half (?=${NUMBER}\\b)`, 'gi'), '$1 half past ')
     .replace(/^((?:cancel|stop|delete|remove) (?:the|my) [^,]{0,30}\b(?:reminder|timer|alarm)),.*$/i, '$1')
     .replace(/^(?!(?:set|start|add|make|put|run|cancel|stop|please|ok|okay|hey|no|yes|can|could|and|then|so)\b)([^,.?!]{6,60}),\s*(?:(?:please|so) )?remind me ((?:in|at) [^,]{2,30}?)[.!]?$/i, 'remind me $2 about $1');
 }
@@ -296,7 +304,7 @@ function enTimer(text) {
 // ---- Chinese --------------------------------------------------------------------------
 const ZH_TIMER = '(?:计时器|倒计时|倒数计时|定时器|闹钟|计时|提醒(?!我))';
 const ZH_WHICH = '((?:所有|全部|我|那个|这个|[^~，,、。]{1,12}?)?)的?';
-const ZH_DOES = [['stop', '(?:停止|取消|关掉|关闭|停掉|结束|删除|删掉)'], ['pause', '暂停'], ['resume', '(?:继续|恢复)'], ['restart', '(?:重置|重新开始)'], ['show', '(?:看看?|显示|打开|查看)']];
+const ZH_DOES = [['stop', '(?:停止|取消|关掉|关闭|停掉|结束|删除|删掉)'], ['pause', '暂停'], ['resume', '(?:继续|恢复)'], ['restart', '(?:重置|重新开始)'], ['show', '(?:(?:看看?|看一看|显示|查看)(?:一?下)?|打开)']];
 const ZH_LATER = '(?:明天|明早|明晚|后天|後天|大后天|大後天|下?(?:周|週|星期|礼拜|禮拜)[一二三四五六日天末]|下(?:个|個)?(?:周|週|星期|月)|明年|每天|每周|每週|[\\d一二两兩三四五六七八九十]{1,3}天(?:后|之后|以后))';
 const ZH_CLOCK = `(?:今天|今日|今晚|${ZH_LATER})?(?:早上|早晨|上午|中午|下午|傍晚|晚上|夜里|凌晨)?(?:\\d{1,2}(?:[:：]\\d\\d|点)|(?:零|[一二两三四五六七八九十]{1,3})点)(?:半|整|钟|一刻|三刻|[\\d一二三四五六七八九十]{1,3}分?)?`;
 const ZH_T = `(?<day>今天|今日|今晚)?(?<later>${ZH_LATER})?${ZH_HOUR}`;

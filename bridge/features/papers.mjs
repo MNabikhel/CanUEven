@@ -175,7 +175,7 @@ export function papersRequest(text, papers = []) {
 }
 
 /** The papers whose name holds all these words ("rental agreement"), or null. */
-function named(words, papers) {
+export function named(words, papers) {
   const want = wordsOf(words.replace(/\b(?:the|my|our|paper|document|file|pdf|word|new|old)\b/gi, ' '));
   if (!want.length || want.join('').length < 3) return null;
   // one word of a longer name is enough only when it is a kind of paper: "my contract", not "my job"

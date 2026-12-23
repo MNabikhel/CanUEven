@@ -442,9 +442,8 @@ const reminders = {
     if (!asked || ['set', 'back', 'cannot'].includes(asked.do)) return asked;
     let items;
     try { items = readReminders(ctx.folder); } catch (problem) { return { ...asked, problem }; }
-    // asked for with none at all: said here, so that the model never makes some up. A damaged file of what is
-    // kept is told of; else, with timers running, timers.mjs answers as before
-    if (!items.length) return asked.do === 'list' && (switches(ctx.folder).unread || !(ctx.about?.timers ?? ctx.timers ?? []).length) ? asked : null;
+    // asked for with none at all: said here, so that the model never makes some up
+    if (!items.length) return asked.do === 'list' && (switches(ctx.folder).unread || !(ctx.about?.timers ?? ctx.timers ?? []).length) ? asked : null;       // else timers.mjs answers as before; a damaged file has to be told of
     if (asked.do === 'cancel' && !asked.all) {
       const found = named(items, asked.name);
       return found.length || asked.sure ? { ...asked, found } : null;       // "cancel the pasta reminder" is a timer

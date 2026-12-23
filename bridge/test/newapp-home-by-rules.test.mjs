@@ -246,7 +246,7 @@ test('a task not ticked is carried one day over, not a week', async () => {
 
 test('round 1 retest: midnight by any name, quarter to, "be out by", "wake me", a task and a finish time in one closed sentence', async () => {
   const said = async (text) => {
-    const a = open('home-by', { at: new Date(2026, 11, 22, 21), lang: /[一-鿿]/.test(text) ? 'zh' : 'en', use: null });
+    const a = open('home-by', { at: new Date(2026, 11, 22, 13), lang: /[一-鿿]/.test(text) ? 'zh' : 'en', use: null });
     await a.start(); await a.down(); await a.say(text); await a.wait(1);
     return [a.kept.day?.leave ?? null, (a.kept.day?.own ?? []).length];
   };
@@ -256,4 +256,105 @@ test('round 1 retest: midnight by any name, quarter to, "be out by", "wake me", 
   assert.deepEqual(await said('wake me in twenty minutes'), [null, 0]);
   const r = await hears('home-by', 'I need half an hour for the price check and I finish at five', { at: new Date(2026, 11, 22, 15) });
   assert.match(r.text, /Price check, 30 min/, r.text);
+});
+
+test('one rule for every clock time, a short list of sure forms, and a question for all else', async () => {
+  const said = async (text) => {
+    const a = open('home-by', { at: new Date(2026, 11, 22, 13), lang: /[一-鿿]/.test(text) ? 'zh' : 'en', use: null });
+    await a.start(); await a.down(); await a.say(text); await a.wait(1);
+    const k = a.kept.day ?? {}, when = (t) => (t ? `${new Date(t).getDate()} ${new Date(t).toTimeString().slice(0, 5)}` : '');
+    return [when(k.leaveTs), when(k.pending?.ts), a];
+  };
+  for (const [text, leave] of [['I finish at 6 am', '23 06:00'], ['凌晨两点下班', '23 02:00'], ['leave at 12 tonight', '23 00:00'], ['leave at 1 am tonight', '23 01:00'], ['leave at 5, no, 6', '22 18:00'], ['leave at 5.30', '22 17:30'],
+    ['I leave in half an hour', '22 13:30'], ['leave at 6 and email 20 minutes', '22 18:00'], ['六点下班，不对，七点', '22 19:00'], ['报告还差30分钟5点走', '22 17:00']]) assert.equal((await said(text))[0], leave, text);
+  for (const text of ['go by room 12', 'go by the pharmacy at 3', '这个表我干到一半了']) {
+    const [leave, asked, a] = await said(text);
+    assert.equal(leave, '', text); assert.ok(asked, text); assert.match(a.text, /\?|？|吗/, text);
+    await a.down(); await a.wait(1);
+    assert.equal(a.kept.day.leaveTs, undefined, text); assert.equal(a.kept.day.own.length, 1, text);
+  }
+  const [, , a] = await said('go by the pharmacy at 3');
+  await a.tap(); await a.wait(1);
+  assert.match(a.text, /You leave at 3:00 PM/, a.text);
+});
+
+test('a time with no am or pm that is over eight hours away is asked, not set', async () => {
+  const a = open('home-by', { at: new Date(2026, 11, 22, 18, 10), use: null });
+  await a.start(); await a.down(); await a.say('leave at six'); await a.wait(1);
+  assert.match(a.text, /Leave at 6:00 AM tomorrow\?/, a.text);
+  assert.match(a.text, /other time/);
+  await a.down(); await a.wait(1);
+  assert.equal(a.kept.day?.leaveTs, undefined); assert.equal(a.kept.day?.own?.length ?? 0, 0);
+  const b = open('home-by', { at: new Date(2026, 11, 22, 18, 10), use: null });
+  await b.start(); await b.down(); await b.say('leave at 6 am'); await b.wait(1);
+  assert.equal(new Date(b.kept.day.leaveTs).getHours(), 6);
+});
+
+test('someone else, "not", a second thought: asked, never set; numbers that are no length', async () => {
+  const said = async (text) => {
+    const a = open('home-by', { at: new Date(2026, 11, 22, 17), lang: /[一-鿿]/.test(text) ? 'zh' : 'en', use: null });
+    await a.start(); await a.down(); await a.say(text); await a.wait(1);
+    return [a.kept.day?.leaveTs ? new Date(a.kept.day.leaveTs).toTimeString().slice(0, 5) : '', (a.kept.day?.own ?? []).map((x) => `${x.name}/${x.min}`), a];
+  };
+  for (const text of ['do not leave at 6', '别六点走', '老板八点走', '他四点下班', '六点走，算了还是六点半吧']) { const [leave, own] = await said(text); assert.deepEqual([leave, own], ['', []], text); }
+  assert.deepEqual((await said('七点差一刻走'))[0], '18:45');
+  assert.match((await said('I need to be out of here by 5:30'))[2].text, /Leave at 5:30 PM\?/);
+  for (const text of ['I left at 6 yesterday', '电量还剩45%', 'the battery is at 45 percent']) assert.deepEqual((await said(text))[1], [], text);
+  assert.deepEqual((await said('code review takes an hour and a quarter'))[1], ['Code review/75']);
+  assert.ok((await said('meet me in room 630'))[1].every((x) => !x.endsWith('/600')));
+});
+
+test('a bare hour, at every hour of saying it: set unless it is over eight hours away and another day or in the night', async () => {
+  const a = open('home-by', { at: new Date(2026, 11, 22, 12), use: null, inside: ['takeApart'] });
+  const { parts } = await import('../glassapps/spoken.mjs'), WORDS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
+  const wrong = [];
+  for (let from = 0; from < 24; from += 1) {
+    const b = open('home-by', { at: new Date(2026, 11, 22, from, 10), use: null, inside: ['takeApart'] });
+    await b.start();
+    const now = +new Date(2026, 11, 22, from, 10), g = { parts: (s) => { const p = parts(s, now); return { ...p, times: p.times.map((t) => new Date(t)) }; } };
+    for (let h = 1; h <= 12; h += 1) {
+      const next = [0, 1].flatMap((d) => [h % 12, h % 12 + 12].map((x) => +new Date(2026, 11, 22 + d, x, 0))).filter((t) => t > now).sort((x, y) => x - y)[0];
+      const when = new Date(next), ask = next - now > 8 * 3600000 && (when.getDate() !== 22 || when.getHours() >= 22 || when.getHours() < 6);
+      const got = b.inside.takeApart(g, `leave at ${WORDS[h - 1]}`)[0], minute = (when.getDate() - 22) * 1440 + when.getHours() * 60;
+      if (got?.[ask ? 'ask' : 'leave'] !== minute) wrong.push(`at ${from}:10 "${WORDS[h - 1]}": ${JSON.stringify(got)}, wanted ${ask ? 'ask' : 'leave'} ${minute}`);
+    }
+  }
+  assert.ok(a);
+  assert.deepEqual(wrong, []);
+});
+test('numbers stay in names; only a unit of time, or a round number at the end, is a length', async () => {
+  const said = async (text) => {
+    const a = open('home-by', { at: new Date(2026, 11, 22, 13), lang: /[一-鿿]/.test(text) ? 'zh' : 'en', use: null });
+    await a.start(); await a.down(); await a.say(text); await a.wait(1);
+    return (a.kept.day?.own ?? []).map((x) => `${x.name}/${x.min}${x.guess ? '?' : ''}`).join(';');
+  };
+  for (const [text, want] of [['walk to room 302', 'Walk to room 302/30?'], ['call 2 suppliers 20 minutes', 'Call 2 suppliers/20'], ['chapter 7', 'Chapter 7/30?'], ['chapter 7 for 30 minutes', 'Chapter 7/30'], ['form 1040', 'Form 1040/30?'],
+    ['Q3 report', 'Q3 report/30?'], ['Q3 report 45', 'Q3 report/45'], ['email 20', 'Email/20'], ['email twenty', 'Email/20'], ['fill in form 1040 for an hour', 'Fill in form 1040/60'], ['review 3 slides', 'Review 3 slides/30?'], ['review 3 slides 15', 'Review 3 slides/15'],
+    ['read page 45', 'Read page 45/30?'], ['gate 25', 'Gate 25/30?'], ['reply to 12 emails', 'Reply to 12 emails/30?'], ['sign 4 contracts 10 minutes', 'Sign 4 contracts/10'], ['meeting notes for room 5 half an hour', 'Meeting notes for room 5/30'], ['order 500 badges', 'Order 500 badges/30?'],
+    ['plan sprint 14', 'Plan sprint 14/30?'], ['update version 10', 'Update version 10/30?'], ['audit floor 3 20 minutes', 'Audit floor 3/20'], ['prep for 10k run 30 minutes', 'Prep for 10k run/30'],
+    ['302房间开会', '302房间开会/30?'], ['去302房间30分钟', '去302房间/30'], ['给2个供应商打电话', '给2个供应商打电话/30?'], ['第7章', '第7章/30?'], ['第7章30分钟', '第7章/30'], ['填1040表', '填1040表/30?'], ['写Q3报告45分钟', '写Q3报告/45'], ['邮件20', '邮件/20'], ['预算45分钟', '预算/45'],
+    ['回12封邮件半小时', '回12封邮件/30'], ['看3页合同', '看3页合同/30?'], ['签4份合同10分钟', '签4份合同/10'], ['整理5号楼资料一小时', '整理5号楼资料/60'], ['订500个胸牌', '订500个胸牌/30?'], ['改版本10', '改版本/10'], ['准备第三章2个小时', '准备第三章/120']]) assert.equal(await said(text), want, text);
+});
+
+test('"I might leave at six" is asked and makes no task; 六点下班 held over the app is heard', async () => {
+  for (const text of ['I might leave at six', 'maybe I will leave at six', '我可能六点下班']) {
+    const a = open('home-by', { at: new Date(2026, 11, 22, 13), lang: /[一-鿿]/.test(text) ? 'zh' : 'en', use: null });
+    await a.start(); await a.down(); await a.say(text); await a.wait(1);
+    assert.deepEqual([a.kept.day?.leaveTs, a.kept.day?.own?.length ?? 0, Boolean(a.kept.day?.pending)], [undefined, 0, true], text);
+  }
+  for (const text of ['六点下班', '我六点下班', '七点下班']) {
+    const r = await hears('home-by', text, { at: new Date(2026, 11, 22, 13) });
+    assert.ok(r.mine, text);
+    assert.ok(r.kept.day.leaveTs, text);
+  }
+});
+
+test('any doubt in the words: the leaving time is asked, never set, by tap and held', async () => {
+  for (const text of ['I could leave at six', 'I will probably leave at six', 'thinking of leaving at six', 'hoping to leave at six', 'unless it rains I leave at six', '也许六点下班', '大概六点下班', '如果没事六点下班', '想六点下班']) {
+    const a = open('home-by', { at: new Date(2026, 11, 22, 13), lang: /[一-鿿]/.test(text) ? 'zh' : 'en', use: null });
+    await a.start(); await a.down(); await a.say(text); await a.wait(1);
+    assert.deepEqual([a.kept.day?.leaveTs, Boolean(a.kept.day?.pending)], [undefined, true], text);
+    const r = await hears('home-by', text, { at: new Date(2026, 11, 22, 13) });
+    assert.equal(r?.kept?.day?.leaveTs, undefined, `held: ${text}`);
+  }
 });

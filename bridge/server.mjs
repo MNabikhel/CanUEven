@@ -545,6 +545,9 @@ function fromTools(header) {
  *  page whose fields have all been empty (since) after Work IQ was last on. No mark, as from an old window, stays here. */
 const freeWords = (body) => body?.stays === false && Number(body.since) > workIqLeftAt;
 const stays = (body) => Boolean(cfg.builder?.provider.cloud) && !freeWords(body);
+// A window that was open before this rule says nothing: nothing is sent, and it is told what to do. Its field keeps the words.
+const OLD_WINDOW = 'Copy your words, reload this page, then press again.';
+const newWindow = (body) => { if (cfg.builder?.provider.cloud && body?.since === undefined) throw Object.assign(new Error(OLD_WINDOW), { status: 409 }); };
 
 async function featureAnswer(where, req, res, name, query) {
   const fn = featureRoute(where, req.method, name);
@@ -556,7 +559,7 @@ async function featureAnswer(where, req, res, name, query) {
     try { body = /json/.test(req.headers['content-type'] || '') ? JSON.parse(raw.toString() || '{}') : raw; }    // an object, or the bytes as they came
     catch { throw Object.assign(new Error('That was not valid JSON.'), { status: 400 }); }              // its own message would put what was sent in the log
   }
-  if (where === 'pc' && /^own-apps-(build|change)$/.test(name) && stays(body)) body = { ...body, stays: true };
+  if (where === 'pc' && /^own-apps-(build|change)$/.test(name)) { newWindow(body); if (stays(body)) body = { ...body, stays: true }; }
   const gone = new AbortController();                                    // the phone left: stop the model
   res.on('close', () => { if (!res.writableEnded) gone.abort(); });
   // what went wrong can repeat what was said: it goes back to the asker, never into the log, LOG_TEXT=1 or not
@@ -600,7 +603,7 @@ const maker = makeMaker({
 
 // chat: the line at the foot of the computer's page (chat/index.mjs), and all it may use of the bridge. Nothing here
 // deletes, takes a key, or hands out the bridge key, an address or a path.
-const CHAT_PC = new Set(['setup', 'own-apps', 'connect', 'shortcut', 'words', 'assistant-may'].map((n) => `GET ${n}`).concat(
+const CHAT_PC = new Set(['setup', 'own-apps', 'connect', 'shortcut', 'words', 'assistant-may', 'papers'].map((n) => `GET ${n}`).concat(
   ['assistant-may', 'words', 'shortcut', 'own-apps-build', 'own-apps-change', 'own-apps-repair', 'own-apps-undo', 'own-apps-redo', 'own-apps-drop', 'glassapps-back', 'connect-example', 'connect-remove', 'connect-set', 'kept-switch'].map((n) => `POST ${n}`)));
 const CHAT_DO = new Set(['POST did-undo', 'POST did-seen']);              // the assistant's
 async function chatFeature(method, name, body) {
@@ -1223,7 +1226,7 @@ async function languageGuess({ tf, asr }, sound, allowed) {
 let scripts = null;
 // Where the converter writes a wrong or unusual character. Answers and a person's own notes pass through here: only what
 // cannot change what a sentence means belongs in this list, never one word for another (the screens have their own list).
-const CHARACTERS = [[/臺/g, '台'], [/賬/g, '帳'], [/版本里(?!程)/g, '版本裡'], [/加里面(?!包)/g, '加裡面']];
+const CHARACTERS = [[/臺/g, '台'], [/賬/g, '帳'], [/版本里(?!程)/g, '版本裡'], [/加里面(?!包)/g, '加裡面'], [/“/g, '「'], [/”/g, '」']];
 async function loadScripts() {
   try {
     scripts ??= await import('opencc-js').then((o) => ({
@@ -1861,9 +1864,9 @@ async function pcOnly(req, res, route, query, version) {
   if (!fromOwnScreen(req)) return send(res, 403, 'text/plain', 'not from this app');
   if (app) {
     const [, id, what] = app;
-    if (!id) { const asked = await readJson(req); return json(res, 200, { ok: true, id: startBuild(asked.request, '', { stays: asked.stays === true || stays(asked), tapped: true }).id }); }
+    if (!id) { const asked = await readJson(req); newWindow(asked); return json(res, 200, { ok: true, id: startBuild(asked.request, '', { stays: asked.stays === true || stays(asked), tapped: true }).id }); }
     let asked;
-    if (what === 'change') return json(res, 200, { ok: true, id: startBuild((asked = await readJson(req)).request, id, { stays: asked.stays === true || stays(asked), tapped: true }).id });
+    if (what === 'change') return newWindow(asked = await readJson(req)), json(res, 200, { ok: true, id: startBuild(asked.request, id, { stays: asked.stays === true || stays(asked), tapped: true }).id });
     if (what === 'open') {
       if (jobs.get(id)?.state === 'failed') jobs.delete(id);              // a change that failed has been seen
       return json(res, 200, { ok: true, url: `/t/${ticketFor(id)}/` });

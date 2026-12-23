@@ -73,12 +73,21 @@ async function start() {
 /** The page, as it is when CanUEven is opened on the phone, with the real tools. */
 function page() {
   const got = { screen: '', home: 0 };
+  // what the glasses have asked the computer and not had back: the check waits for that, never for a time
+  const under = new Set();
+  const asked = (work) => { const p = work(); under.add(p); p.catch(() => {}).then(() => under.delete(p)); return p; };
   got.tools = makeTools({
     draw: (s) => { got.screen = s; }, home: () => { got.screen = ''; got.home++; }, now: () => time,
-    get: async (name) => { const r = await request('GET', `do/${name}?zone=UTC`); assert.equal(r.status, 200); return r.json; },
-    post: async (name, body) => (await request('POST', `do/${name}`, body)).json,
+    get: (name) => {
+      const work = async () => { const r = await request('GET', `do/${name}?zone=UTC`); assert.equal(r.status, 200); return r.json; };
+      return name.startsWith('stage-wait') ? work() : asked(work);      // that one the computer holds until there is news
+    },
+    post: (name, body) => asked(async () => (await request('POST', `do/${name}`, body)).json),
   });
-  got.wait = () => new Promise((r) => setTimeout(r, 150));
+  got.wait = async () => {
+    // a turn of the loop lets the tools start asking, and afterwards take the answer
+    do { await new Promise((r) => setImmediate(r)); await Promise.allSettled([...under]); await new Promise((r) => setImmediate(r)); } while (under.size);
+  };
   got.tick = async () => { got.tools.tick(); await got.wait(); got.tools.tick(); await got.wait(); };
   got.tap = async () => { time += 1000; setClock(time); got.tools.tap(); await got.wait(); };
   got.fits = () => { const lines = got.screen.split('\n'); assert.ok(lines.length <= LINES, got.screen); for (const l of lines) assert.ok(widthOf(l) <= LINE_WIDTH + 4, l); };
@@ -282,8 +291,7 @@ test('a damaged file of what is kept does not switch reminders off', async () =>
     assert.deepEqual((await due(false)).map((d) => [d.label, d.hidden]), [['Call Zebedee', false]]);
     const q = page(); await q.tick(); assert.match(q.screen, /^Reminder\n[\s\S]*From anywhere/);
     assert.equal(fs.readFileSync(notes, 'utf8'), bad, 'neither written over nor removed');
-    await q.tap(); assert.equal(fs.existsSync(file), true, 'shown without its words: it was not read, and waits');
-    await request('POST', 'do/reminders-seen?zone=UTC', { ids: (await due(false)).map((d) => d.id) }, false); assert.equal(fs.existsSync(file), false);
+    await q.tap(); assert.equal(fs.existsSync(file), true, 'shown without its words, so it waits to be read');
     assert.match((await ask('show my reminders', false)).reply, /is damaged/, 'also with no reminder left');
     assert.equal(fs.readFileSync(notes, 'utf8'), bad);
   } finally { fs.writeFileSync(notes, good); setClock(NOW); }

@@ -62,7 +62,8 @@ function reverse(tool, ctx) {
     // the page says what it did last: nothing new there means that the order changed nothing
     const changed = CHANGES[kind].includes(tool.do) && last?.kind === kind && last.at !== just.before
       && (tool.do === 'other' || tool.do === 'change' ? last.did !== 'undo' : last.did === tool.do);
-    return changed ? { say: SAY.back, tool: { kind, do: 'undo' } } : { say: SAY.cannot };
+    // a new timer or line is taken back: in Chinese 恢复 would say that it is there again
+    return changed ? { say: last.did === 'start' ? [SAY.back[0], '已撤回。'] : SAY.back, tool: { kind, do: 'undo' } } : { say: SAY.cannot };
   }
   if (kind === 'stopwatch' || kind === 'counter') {
     if (tool.do === 'show') return { say: SAY.ok };
@@ -75,7 +76,9 @@ function reverse(tool, ctx) {
 function match(text, ctx) {
   if (!ctx.tools) return null;
   const said = String(text ?? '').trim(), phrase = said.match(PHRASE)?.[1], scrap = BACK.test(said);
-  const undo = undoWord(said) || /^撤/u.test(phrase ?? '');
+  // "scrap that" right after a line was added to a list takes it back too, and is not left to the model
+  const added = scrap && /\bscrap\b/i.test(said) && Boolean(just?.tools.length && just.tools.every((t) => t.kind === 'list' && t.do !== 'show'));
+  const undo = undoWord(said) || /^撤/u.test(phrase ?? '') || added;
   if (!phrase && !undo && !scrap && !cancelWord(said)) return null;
   if (ctx.about?.kind === 'did') return null;                             // the result card takes itself back (assistant.mjs)
   const about = ctx.about, fresh = just && Date.now() - just.at <= JUST_NOW_MS;
