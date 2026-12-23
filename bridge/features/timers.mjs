@@ -32,7 +32,7 @@ export function timerRequest(text) {
   if (!s.trim() || s.length > 300) return null;
   const found = isChinese(s) ? zhTimer(s) : enTimer(s);
   // "start captions and a timer for ten minutes" is two orders, not a timer called "captions and a"
-  const two = asked && !/remind|提醒/i.test(s) && [asked, ...(asked.timers ?? [])].some((t) => TWO_ORDERS.test(t.label ?? t.name ?? ''));
+  const two = found && !/remind|提醒/i.test(s) && [found, ...(found.timers ?? [])].some((t) => TWO_ORDERS.test(t.label ?? t.name ?? ''));
   if (two) return null;
   // asked for as a reminder and not as a timer: the page counts it in whole minutes until the last one
   const reminded = /\bremind me\b|提醒我/i.test(s) || (/\breminders?\b|\btell me\b|提醒/i.test(s) && !/\btimers?\b|\bcount ?down|计时|計時|定时|定時|倒数|倒數/i.test(s));
