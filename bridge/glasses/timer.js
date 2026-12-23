@@ -252,6 +252,8 @@ export default {
       start(seconds, label, language, detail, at = 0, hour = 0) { lang = language ?? lang; return timers.length < MOST ? start(seconds, label, detail, at && onThisClock(at, hour)).id : 0; },
       /** For the result card: the timers of a misheard sentence go; and these are the ones of the last request now. */
       misheard, requested(ids) { asked = timers.filter((t) => ids.includes(t.id)); },
+      /** No timer at all, running or paused. */
+      idle: () => !timers.length,
       /** For the result card: stop, pause, resume, restart or add without opening. Answers { names, undo }, or null when it
        *  is not clear which timer is meant. undo() puts these back as they were. */
       quietly(tool) {
