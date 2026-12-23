@@ -90,6 +90,9 @@ function zhRequest(whole) {
   const s = whole.replace(ZH_POLITE, '').replace(/(?:吧|吗|嗎|好吗|好嗎|谢谢|謝謝)$/u, '');
   const seen = s.match(/^(?:看看?|显示|顯示|打开|打開)(?:我的)?((?:购物|購物|行李|待办|待辦|检查|檢查)?(?:清单|清單|列表))$/u);
   if (seen) return { kind: 'list', do: 'show', ...named_(seen[1]) };
+  // "加到清单：牛奶": where it goes is said first
+  const first = s.match(/^(?:加到|加入|放到|添加到)(?:我的)?((?:购物|購物|行李|待办|待辦)?(?:清单|清單|列表))(?:里|裡|中|上)?\s*[:：，,]\s*(.+)$/u);
+  if (first) return withItems({ kind: 'list', do: 'add', title: '', ...named_(first[1]), items: saidItems(first[2]) });
   const add = s.match(/^(?:把)?(.+?)(?:加到|加入|放到|添加到)(?:我的)?((?:购物|購物|行李|待办|待辦)?(?:清单|清單|列表))(?:里|裡|中|上)?$/u);
   // "昨天提醒我……，把牛奶加到清单" is two things, never two lines of a list
   if (add) return /(?:提醒|计时|計時).*[，,；;。]\s*把|(?:加到|加入|放到|添加到)(?:我的)?(?:购物|購物|行李|待办|待辦)?(?:清单|清單)/u.test(add[1]) ? null : withItems({ kind: 'list', do: 'add', title: '', ...named_(add[2]), items: saidItems(add[1]) });
