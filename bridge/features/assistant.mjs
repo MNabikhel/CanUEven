@@ -55,7 +55,7 @@ export const several = {
         const id = String(body?.id ?? '');
         setUse(ctx.folder, id, body?.on === true);
         // switched off, the app being shaped is not the subject any more, also if it is switched on again at once
-        if (body?.on !== true && (id === `app:${together.id()}` || id === 'own:apps')) together.end();
+        if (body?.on !== true && (together.of(id.replace(/^app:/, '')) || id === 'own:apps')) together.end();
       }
       return list(ctx);
     },

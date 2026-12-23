@@ -226,7 +226,7 @@ export default {
     const { maker } = ctx, w = words(ctx), watch = (id) => ({ kind: 'builder', do: 'watch', id, lang: ctx.lang, change: Boolean(maker.job(id)?.change) });
     // an app that is switched off for the assistant is not changed or deleted by saying so; stopping what is being made goes on
     const at = ['change', 'delete', 'might'].includes(asked.do) && maker.names().find((a) => a.id === asked.id);
-    if (at && appOff(ctx, at)) { if (together.id() === at.id) together.end(); return offSaid(ctx, appOff(ctx, at)); }
+    if (at && appOff(ctx, at)) { if (together.of(at.id)) together.end(); return offSaid(ctx, appOff(ctx, at)); }
     if (asked.do === 'change' && ctx.tools !== false && !ctx.desk) changedByVoice(asked.id);       // no need to say how any more
     try {
       if (asked.do === 'stop') { const was = maker.stop(asked.id); return { reply: was.finished ? w.finished(was.name) : asked.name ? w.kept(asked.name) : w.stopped }; }
@@ -297,7 +297,7 @@ export default {
       if (made) return await opened(made, ctx, asked.change);
       // one tap, or a yes, covers the changes to this app; what sounds private is asked about all the same
       const marked = maker.marked(asked.id), cloud = Boolean(to) && !marked;
-      const covered = cloud && ctx.tools !== false && !notForBuilder(asked.change) && clearly(asked.change, maker.names().find((a) => a.id === asked.id)?.name) && together.allowed(asked.id, to, chosenIn(ctx)?.provider);
+      const covered = cloud && ctx.tools !== false && !notForBuilder(asked.change) && [asked.change, ctx.text || asked.change].some((s) => clearly(s, maker.names().find((a) => a.id === asked.id)?.name)) && together.allowed(asked.id, to, chosenIn(ctx)?.provider);
       if (cloud && !covered) return offer(asked.change, asked.id);
       const job = maker.begin(asked.change, { id: asked.id, lang: ctx.lang, from: 'glasses', then: ctx.cameBuilder, tapped: covered, earlier: together.earlier(asked.id, { cloud }) });
       if (ctx.tools !== false) {

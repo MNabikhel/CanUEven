@@ -286,7 +286,7 @@ export default {
         if (tool.do === 'said') { shown = { ...tool, state: 'said' }; return open(); }     // words about the app: no new version
         if (tool.do === 'changed') { shown = { id: tool.id, lang: tool.lang, state: 'ready', name: tool.name, change: true, text: tool.text }; return open(); }
         if (tool.do === 'offer') {
-          shown = { ...tool, state: 'offer', step: 'ask', at: now() };
+          shown = { ...tool, page: 0, state: 'offer', step: 'ask', at: now() };       // tool.page is turned to below, not copied: no page is skipped
           if (tool.page) turn(shown, tool.page);                             // the same card again, a page on: a yes came before it was read
           return open();
         }
