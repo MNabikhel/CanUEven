@@ -19,7 +19,6 @@ import { questionShapes } from './question.mjs';
 import { inWords } from './store.mjs';
 import { mayHear } from './hears.mjs';
 import { OFF } from '../features/off.mjs';
-import { leavesApp } from '../glasses/speak.js';
 import { LINES, LINE_WIDTH, nextLine } from '../glasses/text.js';
 
 const DRAW_GAP_MS = 1000;                  // between two pictures: they take longer to reach the glasses
@@ -164,7 +163,7 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
     id: s.id, n: s.n, lines: s.lines, ...(s.picture ? { picture: s.picture } : {}), ...(s.voice ? { voice: s.voice } : {}), home: homeFor(s), asks: Boolean(s.dialogs.length), hear: s.dialogs[0]?.kind === 'hear' ? s.dialogs[0].id : '',
     reminders: toCome(s),
   });
-  const sent = (s) => { s.sentAt = now(); const v = view(s); if (s.ask) { v.ask = s.ask; s.ask = ''; } return v; };
+  const sent = (s) => { s.sentAt = now(); return view(s); };
   /** Tell the page that is waiting, but not more often than the glasses can draw. */
   function wake(s, at_once = false) {
     if (!s.lookers.size || s.bell) return;
@@ -805,10 +804,7 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
       if (typeof words === 'string' && words.trim()) { d.done({ words: words.trim().slice(0, 2000) }); await sleep(20); return answer(s); }
       if (!sound) { if (why !== 'mic') s.noAt = now(); if (why === 'covered') s.problem = { text: s.words.stopped, soft: true }; d.done(why === 'mic' ? { problem: s.words.mic } : {}); await sleep(20); return answer(s); }
       d.kind = 'busy'; draw(s);
-      ctx.hears(sound).then((words) => {
-        if (!leavesApp(words)) return d.done({ words });
-        s.ask = words; d.done({}); draw(s); wake(s, true);                  // a timer, a reminder, a list: the page asks it as a question
-      }, (e) => d.done({ problem: e.message }));
+      ctx.hears(sound).then((words) => d.done({ words }), (e) => d.done({ problem: e.message }));
       return answer(s);
     },
     /** By the wearer. {} at once, or a promise of { home, reminders } when a touch was still on its way. */

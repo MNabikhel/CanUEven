@@ -832,7 +832,7 @@ test('opening, listing, closing and deleting by voice', () => {
   for (const said of ['Show my apps', 'What apps do I have?', 'list my apps', 'open my apps', 'my apps', '我有哪些应用？', '打开我的应用']) assert.equal(appWish(said, APPS)?.do, 'list', said);
   assert.deepEqual(appWish('open the pizza app', APPS), { do: 'none', said: 'pizza' });
   assert.equal(appWish('Open tea note.', APPS, { heard: true })?.app.name, 'Tea Notes');
-  assert.equal(appWish('Open tea note.', APPS)?.app.name, 'Tea Notes');       // one for many is the same name, typed too
+  assert.equal(appWish('Open tea note.', APPS)?.app, undefined);
   assert.equal(named([{ name: 'Tea Notes' }, { name: 'Tea Votes' }], 'tea motes', { heard: true }), null, 'two that are as near: neither');
 });
 test('ordinary questions stay questions', () => {

@@ -7,6 +7,8 @@
 // Only the person's own words are remembered (the name of a timer, what they put on a list, what a reminder is about),
 // never anything from an answer, from Work IQ or from a connected service, and none of it reaches a model: what is
 // said again in full words is offered to features only.
+import { thing } from '../talk/things.mjs';
+import { things } from '../talk/on-list.mjs';
 import { reminderRequest } from './reminders.mjs';
 import { toolOff, offSaid } from './off.mjs';
 import { glassApps } from './glassapps.mjs';
@@ -60,7 +62,7 @@ const DONE = /^(?:is (?:it|that)(?: one)? (?:done|ready|up|finished)(?: yet)?|ho
 const STOP = /^(?:(stop|cancel|end|kill) (?:it|that|that one|this one)|(pause|hold) (?:it|that)|(resume|continue|unpause|restart) (?:it|that)|(?:把它)?(停了?|停掉|取消掉?|关掉|關掉|暂停|暫停|继续|繼續)(?:它)?(?:吧)?)$/u;
 const OTHER = /^(?:(?:and |what about |how about )?the other (?:one|timer)(?: then)?|(stop|cancel|pause) the other(?: one)?|(?:那)?另(?:外)?(?:一)?(?:个|個)(?:呢)?|(停|取消|停掉)(?:另(?:外)?(?:一)?(?:个|個)))$/u;
 // "one for the rice" alone, and with a length
-const ONE_FOR = [/^(?:and )?(?:one|another(?: one| timer)?|a second one)(?: for (?:the )?(?!(?:me|you|us|luck)$)(?![\w -]*\b(?:seconds?|minutes?|hours?)$)([\p{L} -]{2,30}?))?$/u, /^(?:再|还|還)?(?:给|給)?((?:(?![再还還帮幫给給我你])\p{Script=Han}){1,8}?)也?(?:来|來|设|設|定)(?:一)?(?:个|個)$/u];
+const ONE_FOR = [/^(?:and )?(?:one|another(?: one| timer)?|a second one)(?: for (?:the )?(?!(?:me|you|us|luck)$)([\p{L} -]{2,30}?))?$/u, /^(?:再|还|還)?(?:给|給)?((?:(?![再还還帮幫给給我你])\p{Script=Han}){1,8}?)也?(?:来|來|设|設|定)(?:一)?(?:个|個)$/u];
 const ONE_FOR_LONG = [new RegExp(`^and (?:one for (?:the )?([\\p{L} -]{2,30}?),? (?:for )?${N} ${U}|(?:another(?: one)?|one) (?:for )?${N} ${U}(?: for (?:the )?([\\p{L} -]{2,30}))?|${N} ${U} for (?:the )?([\\p{L} -]{2,30}))$`, 'u')];
 const PUT_THAT = /^(?:(?:and )?(?:put|add|stick|chuck) (?:that|this|it|those|them)(?: one)?(?: (?:on|to) (?:there|it|the list|my list))?(?: (?:too|as well))?|(?:把)?(?:那个|那個|这个|這個|它)也?(?:加|放|记|記)(?:上|进去|進去)?(?:吧)?)$/u;
 const TAKE_OFF = /^(?:(?:take|cross|tick) (?:it|that|that one) off(?: again)?|(?:remove|delete) (?:it|that|that one)(?: again)?|(?:把)?(?:它|那个|那個)?(?:删掉|刪掉|删了|刪了|去掉|划掉|劃掉))$/u;
@@ -68,9 +70,14 @@ const READ = /^(?:read (?:it|that)(?: (?:back|out))?(?: to me)?|what(?:'s| is) o
 const AGAIN = /^(?:open (?:it|that)(?: again| back up)?|(?:再|重新)(?:打开|打開|开|開)(?:它)?(?:一下)?)$/u;
 const WHEN = /^(?:when (?:is (?:it|that)(?: again)?|was (?:it|that))|(?:是)?(?:什么时候|什麼時候|几点|幾點)(?:来着|來著)?)$/u;
 // "and bread too", "还要鸡蛋": what is added is said, the list is not
-const AND_TOO = [/^(?:and|oh and|also) (?!(?:.*\b)?(?:good|thank|thanks|bye|love|sorry|luck|me|you|him|her|us|i|it|that|this|them|one|we|we're|we've|they|need|needs|put|get|buy|so|then|now|today|tonight|tomorrow|what|how|why|when|is|are)\b)([\p{L}\d' -]{2,30}?),? (?:too|as well)$/u, /^(?:再加|还要|還要|还有|還有)(?![买買])(?!.*(?:别|別|其他|多|就|等|几|幾|谢|謝|吗|嗎|呢|么|麼|什|分|秒|小时|小時|钟|鐘|一[点點下]|它|那|这|這))([\p{Script=Han}\d]{1,8})$/u];
-// "还要买面包": what is to be bought is 面包, for the shopping list. A remark or a question is nothing to buy.
-const BUY_TOO = [/^(?:还要|還要|还得|還得|还有要|還有要|再)多?[买買](?!.*(?:别|別|其他|什|吗|嗎|呢|么|麼|几[天号点时]|多少|分钟|分鐘|小时|小時|很|太|难|難|贵|貴|它|那|这|這))([\p{Script=Han}\d]{1,8})$/u];
+const AND_TOO = [/^(?:and|oh and|also) (?!(?:.*\b)?(?:good|thank|thanks|bye|love|sorry|luck|me|you|him|her|us|i|it|that|this|them|one|so|then|now|today|tonight|tomorrow|what|how|why|when|is|are)\b)([\p{L}\d' -]{2,30}?),? (?:too|as well)$/u, /^(?:再加|还要|還要|还有|還有)(?!.*(?:别|別|其他|多|就|等|几|幾|谢|謝|吗|嗎|呢|么|麼|什|分|秒|小时|小時|钟|鐘|一[点點下]|它|那|这|這))([\p{Script=Han}\d]{1,8})$/u];
+// "and we need lemons too", 还要买面包: the line is lemons, 面包. What it cannot tell is left as it was said.
+function bare(line) {
+  const en = /^(?:also )?we(?:'ll)? (?:also |still )?need (?:to (?:get|buy|pick up) )?(?:(?:some|an?|the|more) )?(.+)$/.exec(line)?.[1];
+  if (en) return things(en) ? en : line;
+  const zh = /^多?[买買](?:一?[点點]儿?|些)?(.+)$/u.exec(line)?.[1];       // only what everybody buys: 买车 can be the thing to do
+  return zh && thing(zh.replace(/^(?:[一二两兩三四五六七八九十半\d]+)[个個盒瓶包斤袋箱块塊罐条條把]/u, '')) >= 0 ? zh : line;
+}
 const first = (res, s) => { for (const r of res) { const got = r.exec(s); if (got) return got.slice(1).filter((x) => x !== undefined); } return null; };
 
 /** The name of a thing, to ask about it. */
@@ -184,8 +191,7 @@ export function follow(text, ctx) {
     return { ask: which(here, a, b) };
   }
   if (READ.test(s)) return t.kind === 'list' ? { say: zh ? '显示清单' : 'show my list' } : null;
-  if (t.kind === 'list' && (got = first(BUY_TOO, s))) return { say: zh ? `把${got[0]}加到购物清单里` : `add ${got[0]} to my shopping list` };
-  if (t.kind === 'list' && (got = first(AND_TOO, s))) return { say: zh ? `把${got[0]}加到清单里` : `add ${got[0]} to my list` };
+  if (t.kind === 'list' && (got = first(AND_TOO, s))) { const line = bare(got[0]); return { say: zh ? `把${line}加到清单里` : `add ${line} to my list` }; }
   if (AGAIN.test(s) && t.kind === 'app') { const name = appName(t, here); return name ? { say: zh ? `打开${name}` : `open ${name}` } : null; }
   if (WHEN.test(s) && t.kind === 'reminder') return { say: zh ? '我有哪些提醒' : 'what are my reminders' };
   return null;

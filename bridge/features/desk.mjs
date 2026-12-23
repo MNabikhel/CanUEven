@@ -178,7 +178,7 @@ async function compose(ctx, id, draft, ask, lang, accept = () => true) {
   const once = async (more = '') => {
     let reply;
     try { reply = await ctx.write({ system: ask.system, want: ask.want + more, most: 400, asIs: true, whole: true }); } catch (e) {
-      if (ctx.cancel?.aborted || KNOWN.includes(e.code)) throw e;
+      if (ctx.cancel?.aborted || KNOWN.includes(e.code) || e.held) throw e;
       throw Object.assign(new Error(await ctx.script(wordsFor(lang !== 'en').failed)), { code: e.code });
     }
     const read = ctx.script(readDraft(reply));

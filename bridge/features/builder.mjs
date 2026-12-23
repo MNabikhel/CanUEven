@@ -4,7 +4,7 @@
 import { lookFirst } from '../builder/stays.mjs';
 import crypto from 'node:crypto';
 import { SERVICES } from '../settings.mjs';
-import { wishFor, offerFor, changeFor, answerKind, IN_LIFE, stopFor, stopsNamed, deletes, whereFor } from '../builder/wish.mjs';
+import { wishFor, offerFor, changeFor, answerKind, notForBuilder, looksAsked, YES_ANSWER, stopFor, stopsNamed, deletes, whereFor } from '../builder/wish.mjs';
 import glassapps, { glassApps } from './glassapps.mjs';
 import { appOff, offSaid } from './off.mjs';
 import { connectorsFor } from '../connectors/index.mjs';
@@ -35,8 +35,8 @@ const WORDS = {
   },
 };
 const languageOf = (text, ctx) => (!isChinese(String(text ?? '')) ? 'en' : ctx.cfg.chinese === 'traditional' ? 'zh-Hant' : 'zh');
-// An order for once (a time, a day, a list): not what an app should do, so the other features are asked first
-const FOR_ONCE = /\b(?:at (?:\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|noon|midnight)\b|tomorrow|tonight|(?:to|on) (?:my|the) (?:[\w'-]+ )?list\b)|[\d一二两兩三四五六七八九十][点點]|明天|今晚|加(?:到|入).{0,6}(?:清单|清單)/i;
+const SAID_YES = /^(?:(?:yes,? )?(?:please,? )?(?:send|use) (?:it|that)|yes(?:,? please| it is)?|yeah|yep|ok|okay|sure|好|好的|好啊|是|是的|对|對|要|可以)[.!。！]?$/i;
+const SAID_NO = /^(?:(?:no,? )?(?:please )?(?:don['’]?t|do not) (?:send|use) (?:it|that)|no(?:,? thanks?(?: you)?)?|nope|nah|(?:no,? )?don['’]?t|never ?mind|cancel|不|不要|不要了|不用|不用了|不要发|不要發|别发|別發|别|別|否|取消|算了)[.!。！]?$/i;
 const WAITS_MS = 5 * 60000;                // how long a tap on "Build this as an app?" is good for
 const FIRST_FEW = 3;                       // own apps that are ready with "To change it, just say how" under them
 const offers = new Map();                  // ticket -> { wish, lang, until }: nothing is built before the tap
@@ -87,11 +87,20 @@ export default {
     const said = (under.length ? stopsNamed(text) : '').split(/[^\p{L}\p{N}]+/u).filter((x) => x && !/^(?:apps?|new|that|this)$/.test(x));
     const meant = said.length ? under.filter((j) => said.every((x) => `${j.name} ${j.request}`.toLowerCase().includes(x))).at(-1) : null;
     if (meant) return { do: 'stop', id: meant.id, name: meant.name === meant.request ? '' : meant.name };
+    const waiting = asking || under.filter((j) => j.state === 'asking').at(-1)?.id;
+    if (waiting && YES_ANSWER.test(text)) return { do: 'answer', id: waiting, text: text.replace(YES_ANSWER, '') };
+    // While "Use this as the answer?" is up (glasses/meant.js), yes is that sentence and no puts it away: neither is the answer
+    const card = waiting && ctx.about?.kind === 'meant' && typeof ctx.about.held === 'string' ? ctx.about.held : '';
+    if (card && SAID_YES.test(text.trim())) return { do: 'answer', id: waiting, text: card };
+    if (card && SAID_NO.test(text.trim())) return { do: 'keep', id: waiting };
     if (asking) {
       const kind = answerKind(text);
       if (kind === 'stop') return { do: 'stop', id: asking, name: '' };
       // "what time is it", "set a timer": the question stays, and comes back on the display
-      if (kind === 'answer' && ((maker.job(asking).open && !FOR_ONCE.test(text)) || !await others(['touch', 'basics', 'app']))) return { do: 'answer', id: asking, text };
+      if (kind === 'answer' && (maker.job(asking).open || !await others(['touch', 'basics', 'app']))) {
+        // with a cloud builder, something private or meant for somebody in the room does not leave without a tap
+        return { do: companyOf(ctx) && (notForBuilder(text) || (!maker.job(asking).open && looksAsked(text))) ? 'confirm' : 'answer', id: asking, text };
+      }
     }
     const names = maker.names(), named = changeFor(text, { names });
     if (named) return { do: 'change', ...named };
@@ -104,7 +113,7 @@ export default {
     const { id: current, open } = shown?.state === 'building' ? { id: '', open: false } : maker.current(), gone = deletes(text);   // the app under the screen is not meant
     if (gone === 'app') return current ? { do: 'delete', id: current } : { do: 'which' };
     if (gone) return open && !await others() ? { do: 'delete', id: current } : null;
-    const change = changeFor(text, { names, current, open }) ?? (open && !IN_LIFE.test(text) && maker.recipeChange?.(current, text) ? { id: current, change: text } : null);      // "goal 50"
+    const change = changeFor(text, { names, current, open }) ?? (open && maker.recipeChange?.(current, text) ? { id: current, change: text } : null);      // "goal 50"
     // "add butter to the list" said while an app is open is still about the list, "add a meeting" about the calendar
     if (change) return change.told || !await others() ? { do: 'change', ...change } : null;
     const offer = passOn === text ? '' : offerFor(text);
@@ -135,10 +144,22 @@ export default {
       if (asked.do === 'delete') return await glassapps.run({ do: 'delete', app: glassApps(ctx).store.get(asked.id) }, ctx);
       const to = companyOf(ctx), offer = (wish, id = '') => offered(ctx, wish, id, ctx.cfg?.builder?.workIq === true, ctx.text);
       if (asked.do === 'offer') return offer(asked.wish);
+      if (asked.do === 'keep') {                                        // nothing is being built: the question is put back on the display
+        maker.expect(asked.id);
+        const job = maker.job(asked.id), question = job?.question ?? '', reply = `${ctx.zh ? '好的，没有发送。' : 'All right, not sent.'} ${question}`;
+        return { reply, tool: { kind: 'builder', do: 'ask', id: asked.id, question, open: job?.open === true, lang: ctx.lang } };
+      }
+      if (asked.do === 'confirm') {
+        const yes = `${ctx.zh ? '回答：' : 'answer: '}${asked.text}`;
+        maker.expect(asked.id);
+        return { reply: ctx.zh ? `要把这句话当作回答吗？要的话请轻点，或输入“${yes}”。\n${asked.text}` : `Use this as the answer? Tap: yes, or type "${yes}".\n${asked.text}`, tool: { kind: 'meant', use: true, lang: ctx.lang, offers: [{ say: yes, label: asked.text }] } };
+      }
       if (asked.do === 'answer') {
         const wish = maker.job(asked.id)?.open ? wishFor(asked.text) : null;  // "an app that counts laps", as the answer to "what should it do?"
         const what = wish && !wish.unclear ? wish.wish : asked.text, job = maker.job(asked.id), made = job?.open ? await maker.atOnce(what, { lang: ctx.lang, stays: job.stays }) : null;   // asked with Work IQ on: it stays
         if (made) { maker.drop(asked.id); return await opened(made, ctx, what); }
+        // the question to a bare wish: nothing was pressed for yet, so the answer is offered like a wish, and that tap sends it
+        if (companyOf(ctx) && job?.open) { maker.drop(asked.id); return offered(ctx, what, '', job.stays || ctx.cfg?.builder?.workIq === true, asked.text); }
         maker.answer(asked.id, what);
         return { reply: w.going, tool: watch(asked.id) };
       }

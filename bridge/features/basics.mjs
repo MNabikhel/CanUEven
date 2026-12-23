@@ -119,9 +119,6 @@ function zhRequest(whole) {
   const named = s.match(/^(?:做|列|写|寫|建|来|來)?(?:一)?(?:个|個|份|张|張)?((?:购物|購物|行李|待办|待辦|检查|檢查)(?:清单|清單))\s*[:：，,]\s*(.+)$/u);
   if (named && !/^[购購]/u.test(named[1]) && isOccasion(named[1], named[2])) return { kind: 'list', do: 'make', topic: short(`${named[2]}${named[1]}`, 200) };
   if (named) return withItems({ kind: 'list', do: 'start', title: named[1], items: allItems(named[2]) });
-  // "开个购物清单" starts an empty list, as named: what goes on it is the wearer's, never the model's
-  const empty = s.match(/^(?:(?:开始记|開始記|开始|開始|新建|开|開|建|列|做|弄|记|記|来|來)(?:一)?(?:个|個|张|張|份)?)(?:新的?)?((?:购物|購物|买菜|買菜|待办|待辦|行李|打包|检查|檢查|旅行|出差|露营|露營)?(?:清单|清單))$/u);
-  if (empty) return { kind: 'list', do: 'start', title: empty[1], items: [] };
   const list = s.match(/^(?:做|列出?|写|寫|建|准备|準備|生成)(?:一)?(?:个|個|份|张|張)?(.{0,120}?(?:清单|清單))$/u);
   if (list && !/^(?:检查|檢查)?(?:清单|清單)$/u.test(list[1])) return { kind: 'list', do: 'make', topic: list[1] };
   const quiz = s.match(/^(?:考考?|测试|測試)我(?:一下)?(?!的(?!.*(?:知识|知識|水平)))的?(.*)$/u) ?? s.match(/^(?:出|做|来|來)(?:一)?(?:个|個|份)?(?:关于|關於)?(.{0,40}?)的?(?:小测验|小測驗|测验|測驗|问答|問答)$/u);
@@ -222,6 +219,9 @@ export function enough(kind, sofar, not = [], most = QUIZ_QUESTIONS + SPARE) {
   return readList(whole.join('\n')).length >= MOST_WRITTEN || whole.filter((l) => l.trim()).length > MOST_WRITTEN + 15;
 }
 
+// "cancel all timers" and nothing else: these words leave the reminders
+export const ALL_TIMERS = /^(?:(?:(?:can|could|would) you |please )*(?:stop|cancel|clear)(?: all)?(?: (?:of )?(?:my|the))? timers(?: please)?|(?:请|帮我)?(?:取消|停止|删掉|关掉)所有(?:的)?(?:计时器|计时))[.!?。！？]*$/i;
+
 /** What a change does to the list: "Added: butter. Taken off: milk." */
 export function changeText({ add, off, tick, untick, swap }, zh = false) {
   const say = (all, en, cn) => (all?.length ? [zh ? `${cn}：${all.map((x) => (x.to ? `${x.from}换成${x.to}` : x)).join('、')}。` : `${en}: ${all.map((x) => (x.to ? `${x.from} to ${x.to}` : x)).join(', ')}.`] : []);
@@ -299,13 +299,20 @@ export default {
     { group: 'time', en: 'Make a packing list for a weekend', zh: '做一个周末行李清单', command: true, about: { en: 'A list to tick off, line by line.', zh: '一份可以逐项打勾的清单。' } },
     { group: 'learn', en: 'Quiz me on the planets', zh: '考考我行星的知识', command: true, about: { en: 'Five questions. Answer with a tap.', zh: '五道题，轻点回答。' } },
   ],
-  async run(asked, ctx) {
+  async run(wanted, ctx) {
+    let asked = wanted;
     const off = toolOff(ctx, asked);
     if (off) return offSaid(ctx, off);
     const done = (tool) => ({ reply: toolText(tool, ctx.zh), tool });
     if (asked.do === 'unnamed') return { reply: ctx.zh ? '请说出要加什么，例如“把牛奶加到清单里”。' : 'Name what to add, for example "add milk to the list".' };
     const at = asked.kind === 'timer' && clockAnswer(asked, ctx);           // "remind me at three": the hour is looked up on the phone's clock
     if (at) return at;
+    // "stop all timers" leaves the reminders that run, and says so
+    const only = asked.kind === 'timer' && asked.do === 'stop' && asked.all && !asked.both && ALL_TIMERS.test(String(ctx.text ?? '').trim());
+    if (only) asked = { ...asked, only: true };
+    if (only && (ctx.about?.timers ?? ctx.timers ?? []).some((t) => t.at || t.remind)) {
+      return { reply: `${ctx.zh ? '提醒还在。要一起取消，请说“取消所有计时器和提醒”。' : 'Your reminders stay. To stop them too, say: stop all timers and reminders.'}\n${toolText(asked, ctx.zh)}`, tool: asked };
+    }
     if (asked.do !== 'make') return done(asked);
     // about the picture in use: it goes along, and what comes out says that it can be misread
     const write = async (p) => (asked.picture ? withPicture(ctx, (it) => ctx.write({ ...p, ...it })) : { raw: await ctx.write(p) });

@@ -3,7 +3,7 @@
 import { LOST, loosen } from './words.mjs';
 import { plain, thing } from './things.mjs';
 import { ASKS, FIX, SMALL_TALK, TYPE, ZH, ZH_ASKS, ZH_LIST, changes, clean, things } from './on-list.mjs';
-import { findLine, listType } from '../glasses/list.js';
+import { findLine, listType, otherThanShopping } from '../glasses/list.js';
 import { isOccasion, MOST_ITEMS, changeText, toolText, moreThings, toolRequest } from '../features/basics.mjs';
 
 const capital = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -40,7 +40,7 @@ function placed(x) {
 /** What is named for a new list: { type, purpose, items }, or null. */
 function named(raw, zh) {
   const clauses = raw.split(zh ? /[，,。；;！!？?：:…、]+/u : /[.,;:!?]+(?=\s|$)/).map((c) => c.trim()).filter(Boolean), items = [];
-  let name = '', head = null, jot = false, fix = false, wanted = false, swapped = false, lost = false;
+  let head = null, jot = false, fix = false, wanted = false, swapped = false, lost = false;
   const take = (x) => {
     const no = x.match(zh ? /^(?:不是|不要)(.+)$/u : /^not (.+)$/), gone = no && things(no[1]);
     if (gone && items.includes(gone[0])) { items.splice(items.indexOf(gone[0]), 1); swapped = true; return; }
@@ -55,11 +55,10 @@ function named(raw, zh) {
     const b = loosen(c).s, h = b.match(zh ? ZH_HEAD : HEAD), j = h ? null : b.match(zh ? ZH_JOT : JOT);
     if ((h || j) && !head) {
       if (h && /^of$/.test(h.groups.of ?? '') && !(things(h.groups.rest ?? '') ?? []).some((i) => thing(i) >= 0)) return null;     // "a list of games" is a question
-      if (h && h.groups.rest && !/^(?:called|named) /.test(h.groups.rest) && !things(h.groups.rest)) return null;
+      if (h && h.groups.rest && !things(h.groups.rest)) return null;
       head = h ?? j; jot = Boolean(j);
       if (!wanted) { items.length = 0; lost = false; }            // said before it: only talk
-      const called = head.groups.rest?.match(/^(?:called|named) (.+)$/);
-      if (called) name = called[1]; else if (head.groups.rest) take(head.groups.rest);
+      if (head.groups.rest) take(head.groups.rest);
       continue;
     }
     if (/^(?:(?:i|we)(?:'ll)? )?(?:need|have|got)(?: to (?:get|buy|pick up))? |^(?:我们?)?(?:要|需要|得)买/u.test(c)) wanted = true;
@@ -68,8 +67,8 @@ function named(raw, zh) {
   // "note for Ann, the lease is ..." is a note: a list would keep a few of its words and drop the rest
   if (jot && lost) return null;
   // "a list for the car, tyres, ..." is the car's list, and "for the car" no line of it
-  const purpose = name ? name : head && !jot && !zh && items.length > 2 ? items[0].match(/^for (?:(?:the|my|our) )?([a-z'-]+(?: [a-z'-]+)?)$/)?.[1] : undefined;
-  if (purpose && !name) items.shift();
+  const purpose = head && !jot && !zh && items.length > 2 ? items[0].match(/^for (?:(?:the|my|our) )?([a-z'-]+(?: [a-z'-]+)?)$/)?.[1] : undefined;
+  if (purpose) items.shift();
   if (!head || !items.length || (items.length === 1 && thing(items[0]) < 0) || (!head.groups.type && !zh && !jot && items.length < 2)) return null;
   return { type: head.groups.type ?? '', purpose, sure: jot && items.length > 1 && (wanted || items.filter((i) => thing(i) >= 0).length * 2 >= items.length), items: items.slice(0, MOST_ITEMS) };
 }
@@ -108,15 +107,11 @@ function wish(raw, zh, back) {
 
 // "Call them the Smiths", "this is Sarah": a name for somebody, and no line of a list
 const NAMING = /^(?:(?:and|also|oh)[, ]+)*(?:call (?:them|it|him|her|this|these)\b|this is\b|(?:叫|管)(?:他|她|它)们?|这是)/iu;
-// one thing with "and" in its name, asked for alone: one line, and no sum ("add half and half")
-const ONE_THING = /^(?:please )?(?:add|put) (?:some )?(half and half|mac(?:aroni)? and cheese|salt and vinegar(?: crisps| chips)?|bread and butter|fish and chips|peanut butter and jelly|gin and tonic|sweet and sour sauce)(?: (?:to|on|onto) (?:my|the|our) (?:(shopping|grocery) )?list)?(?: please)?[.!]*$/i;
-// "note the difference between affect and effect" asks for something to be explained: it is no list
-const ASKED_NOTE = /^(?:please )?(?:note|make a note of) (?:the )?(?:(?:key |main )?(?:differences?|similarit(?:y|ies)|distinctions?|ways|reasons)|how|what|why|when|where|whether|the way)\b/i;
 export function means(said, now) {
-  const raw = String(said.raw).trim(), one = ONE_THING.exec(raw);
-  if (one) { const tool = { kind: 'list', do: 'add', ...(one[2] ? { name: 'shopping' } : {}), items: [one[1]] }; return { sure: true, whole: true, tool, reply: changeText({ add: tool.items }, false) }; }
-  if (ASKED_NOTE.test(raw)) return null;
-  const got = listed(said, now), tool = got?.tool, field = tool?.do === 'change' ? 'add' : 'items';
+  let got = listed(said, now);
+  // of a list whose lines are not here, only the glasses can say what was found on it
+  if (now.about?.held && got?.tool?.do === 'change' && ['off', 'tick', 'untick', 'swap'].some((k) => got.tool[k])) got = { ...got, reply: ZH.test(said.raw) ? '（在眼镜上打开）' : '(Opens on the glasses.)' };
+  const tool = got?.tool, field = tool?.do === 'change' ? 'add' : 'items';
   const at = tool?.[field]?.findIndex((x) => NAMING.test(x)) ?? -1;
   if (at < 0) return got;
   const kept = tool[field].slice(0, at), rest = { ...tool, [field]: kept };
@@ -128,8 +123,10 @@ export function means(said, now) {
 function listed(said, now) {
   const whole = String(said.raw).normalize('NFC').replace(/[’‘`]/g, "'").replace(/\s+/g, ' ').trim(), zh = ZH.test(whole);
   const spoken = whole.replace(/^(?:naw|nah|nope)\b[,.]?\s*/i, '').replace(/\band ?u[hm]+\b/gi, 'and').replace(/(?:^|(?<=[\s,.]))(?:u+h+m*|u+m+|e+r+m*|e+h+|a+h+|etto|hm+)(?=$|[\s,.])[,.]?\s*/gi, '').replace(/(?:^|(?<=[，,。、\s]))(?:嗯+|呃+|额+|哦+|噢+|哎呀?|啊(?=[，,\s]))[，,。、\s]*/gu, '').replace(LOST, '$1 ').trim();
+  // "note the differences between affect and effect" asks for something to be explained: it is no list
+  if (/^(?:(?:oh|ok|okay|so|and|also)[, ]+)?(?:please )?(?:note|make a note of) (?:the )?(?:(?:key|main) )?(?:differences?|similarit(?:y|ies)|distinctions?) between\b/i.test(whole)) return null;
   let s = plain(spoken);
-  const loose = plain(said.s), about = now.about?.kind === 'list' ? now.about : null, lines = (Array.isArray(about?.items) ? about.items : []).filter((i) => typeof i?.text === 'string').slice(0, 60);
+  const loose = plain(said.s), about = now.about?.kind === 'list' && !now.about.held ? now.about : null, unseen = now.about?.kind === 'list' && Boolean(now.about.held), lines = (Array.isArray(about?.items) ? about.items : []).filter((i) => typeof i?.text === 'string').slice(0, 60);
   const last = now.about?.last?.kind === 'list' ? now.about.last : null, has = Boolean(about) || now.has.includes('list');
   /** As it was said: with its capitals and in its own characters. */
   const back = (x) => { const at = s.indexOf(x); return at === -1 || lines.some((l) => l.text === x) ? x : spoken.slice(at, at + x.length); };
@@ -138,12 +135,18 @@ function listed(said, now) {
   // after an answer, "undo" does not take a whole new list away
   if (last?.did === 'start' && now.last?.answered && !now.last.ordered && (UNDO.test(loose) || ZH_UNDO.test(loose))) return null;
   if (last && (UNDO.test(loose) || ZH_UNDO.test(loose))) return { tool: { kind: 'list', do: 'undo' }, reply: zh ? '已恢复。' : 'Back as it was.', sure: true };
-  if (about && (ENOUGH.test(loose) || ZH_ENOUGH.test(loose))) return { leave: true, reply: zh ? '好的，清单还在。' : 'OK. The list is still there.' };
+  if ((about || unseen) && (ENOUGH.test(loose) || ZH_ENOUGH.test(loose))) return { leave: true, reply: zh ? '好的，清单还在。' : 'OK. The list is still there.' };
   // "And bread", right after an order for a list that is not on the display, goes on with that list
   const before = !about && has && !now.last?.answered && /^and\b/i.test(spoken) ? toolRequest(now.last?.text) : null;
   if (before?.kind === 'list' && ['add', 'start'].includes(before.do)) {
     const items = moreThings(spoken.replace(/[.!\s]+$/, ''));
     if (items) return { tool: { kind: 'list', do: 'add', ...(before.name ? { name: before.name } : {}), items }, reply: changeText({ add: items }, zh), sure: true };
+  }
+  // "remove milk" with no list anywhere: only of what everybody buys. "Add salt" may be cooking, and goes to the model
+  const lone = !has && !unseen && (!now.about || now.about.kind === 'timer') && loose.match(zh ? /^(?:删掉|删除|去掉)(.{1,20})$/u : /^(?:remove|delete|cross off) (.{1,40})$/);
+  const wanted = lone && things(lone[1]);
+  if (wanted && wanted.every((x) => thing(x) >= 0) && !wanted.includes('key')) {   // a key of a cloud service is removed elsewhere
+    return { reply: zh ? '还没有清单，什么都没有改。' : 'There is no list yet. Nothing was changed.' };
   }
   const show = { tool: { kind: 'list', do: 'show' }, reply: zh ? '（在眼镜上打开）' : '(Opens on the glasses.)' };
   if (about && LEFT.test(loose)) return show;
@@ -152,18 +155,18 @@ function listed(said, now) {
   const swapTick = off ? [[back(off[1] ?? off[2] ?? off[3])], []] : moved ? [[back(moved[1])], [back(moved[2])]] : null;
   if (swapTick && swapTick.flat().every((x) => findLine(lines, x) !== -1)) { const tool = { kind: 'list', do: 'change', untick: swapTick[0], ...(swapTick[1].length ? { tick: swapTick[1] } : {}) }; return { tool, reply: changeText(tool, zh), sure: true }; }
   // which list is named: "my shopping list", 我的购物清单
-  const phrase = loose.match(zh ? /(?:购物|采购|买菜|行李|打包|旅行|出差|待办|任务|检查)(?:清单|单子|列表)/u : /\b(?:shopping|grocery|packing|to-? ?do|check ?-?)\s?list\b/)?.[0], type = listType(phrase);
-  // another list is named than the one shown: that one is emptied, asked about first by its own name; with none, that is said
-  if (about && type && listType(about.title) && listType(about.title) !== type && CLEAR.test(loose)) return zh
-    ? { sure: true, tool: { kind: 'list', do: 'change', clear: true, ask: true, name: type }, reply: `清空${phrase}，请看眼镜。` }
-    : { sure: true, leave: true, reply: `Nothing was deleted: this is your ${about.title.toLowerCase()}. Say "show my ${phrase}" first.` };
+  const phrase = loose.match(zh ? /(?:购物|采购|买菜|行李|打包|待办|任务|检查)(?:清单|单子|列表)/u : /\b(?:shopping|grocery|packing|to-? ?do|check ?-?)\s?list\b/)?.[0], type = listType(phrase);
+  if (about && type && (type === 'shopping' ? otherThanShopping(about.title) : listType(about.title) && listType(about.title) !== type) && CLEAR.test(loose)) return { sure: true, leave: true, reply: zh ? `什么都没删：这不是${phrase}。请先说“显示${phrase}”。` : `Nothing was deleted: this is your ${about.title.toLowerCase()}. Say "show my ${phrase}" first.` };
   // the list is held but not on the display: the page empties it, as the words of its lines are not here
-  if (!about && has && CLEAR.test(loose) && /list\b|清单|单子|列表/u.test(loose)) return { sure: true, tool: { kind: 'list', do: 'change', clear: true, ...(type ? { name: type } : {}), ...(type && zh ? { ask: true } : {}) }, reply: type ? (zh ? `清空${phrase}，请看眼镜。` : 'Look at the glasses.') : zh ? '清单清空了。说“撤回”可以找回来。' : 'The list is emptied. Say "undo" to get it back.' };
+  // of one kept from before the number of lines is not known either: it asks for the tap, as for any list on the display
+  if (unseen && CLEAR.test(loose)) return { sure: true, tool: { kind: 'list', do: 'change', clear: true, ask: true, ...(type ? { name: type } : {}) }, reply: zh ? '要删除整个清单吗？在眼镜上轻点确认，滑动则保留。' : 'Delete the whole list? Tap the glasses for yes, swipe for no.' };
+  // from home too a whole list waits for the tap
+  if (!about && has && CLEAR.test(loose) && /list\b|清单|单子|列表/u.test(loose)) return { sure: true, tool: { kind: 'list', do: 'change', clear: true, ask: true, ...(type ? { name: type } : {}) }, reply: type ? (zh ? '请看眼镜。' : 'Look at the glasses.') : zh ? '要删除整个清单吗？在眼镜上轻点确认，滑动则保留。' : 'Delete the whole list? Tap the glasses for yes, swipe for no.' };
   // "幫我把雞蛋劃掉" with the list behind the display: said so plainly that it can only be a line of the list
   const cross = !about && has && loose.match(zh ? /^(?:帮我)?(?:把(.{1,12}?)划掉(?:了|吧)?|划掉(.{1,12}))$/u : /^cross (?:off (.{1,30})|(.{1,30}) off)$/), crossed = cross && things(cross[1] ?? cross[2] ?? cross[3] ?? cross[4]);
   if (crossed && !(zh ? /清单|单子|列表/u : /\blist\b/).test(loose)) { const tool = { kind: 'list', do: 'change', tick: crossed.map(back) }; return { sure: true, tool, reply: changeText(tool, zh) }; }
   if (about && CLEAR.test(loose)) { const tool = { kind: 'list', do: 'change', off: lines.map((l) => l.text), ...(lines.length > 1 ? { ask: true } : {}) };
-    return lines.length ? { tool, reply: tool.ask ? (zh ? `要删除整个${about.title || '清单'}吗？共 ${lines.length} 项。在眼镜上轻点确认，滑动则保留。` : `Delete the whole list? ${lines.length} things. Tap the glasses for yes, swipe for no.`) : changeText(tool, zh) } : show; }
+    return lines.length ? { tool, reply: tool.ask ? (zh ? `要删除整个清单吗？共 ${lines.length} 项。在眼镜上轻点确认，滑动则保留。` : `Delete the whole list? ${lines.length} things. Tap the glasses for yes, swipe for no.`) : changeText(tool, zh) } : show; }
   if (has && (shows(loose, zh) || shows(s, zh))) {
     const old = /\b(?:old|previous|earlier)\b|旧|之前的|上一[个份张]/u.test(loose);
     return { ...show, tool: { ...show.tool, ...(type ? { name: type } : {}), ...(old ? { old } : {}) }, sure: true };
@@ -178,20 +181,29 @@ function listed(said, now) {
   // "delete the last one" means the line that is last, not a line of that name
   const nth = about && lines.length && /^(?:please )?(?:delete|remove|cross off|take off|tick(?: off)?|scratch) (?:off )?the (last|first) (?:one|item|line|thing)[.!]*$/i.exec(s);
   if (nth) s = s.replace(/the (?:last|first) \w+[.!]*$/i, lines.at(nth[1].toLowerCase() === 'last' ? -1 : 0).text);
+  // of a list kept from before, whose lines are not here: without the word "list" only the plain "add x", "tick x",
+  // "take x off", with it on the display. Anything else could be ordinary talk and is left as it is.
+  const plainly = unseen && /^(?:please )?(?:take (?<off>.{1,40}?) off|(?:tick|check) off (?<tick>.{1,40}?)|(?:tick|check) (?<tick2>.{1,40}?) off|tick (?<tick3>.{1,40}?))[.!]*$/i.exec(s);
+  if (plainly && !/\blist\b/i.test(s)) {
+    const [does, said_] = Object.entries(plainly.groups).find(([, x]) => x !== undefined), named_ = things(said_);
+    if (named_) { const tool = { kind: 'list', do: 'change', [does.replace(/\d$/, '')]: named_.slice(0, MOST_ITEMS).map(back) }; return { sure: true, tool, reply: changeText(tool, zh) }; }
+  }
   if (!fresh && has) {
-    const { left, ...rest } = changes(s, about ? lines : null, about?.at, last && ['add', 'swap'].includes(last.did) && lines.some((l) => l.text === last.label) ? last.label : null) ?? { left: null };
-    const did = left === null && !Object.keys(rest).length ? null : rest;
-    const over = left?.length ? (zh ? ` 没有加：${left.map(back).join('、')}。` : ` Not added: ${left.map(back).join(', ')}.`) : '';
+    // "make that jam" after "add butter": the one line known here is the one the wearer has just said
+    const fix = unseen && ['add', 'swap'].includes(last?.did) && last.label && /\bmake (?:that|it)\b/i.test(s) ? [{ text: last.label }] : null;
+    let did = changes(s, about ? lines : fix, about?.at, fix ? last.label : last && ['add', 'swap'].includes(last.did) && lines.some((l) => l.text === last.label) ? last.label : null);
+    // lines added are read as for any list; nothing else is, as no name can be checked. "Put the plums in a pan" is cooking
+    if (unseen && !did && !/^put\b/i.test(s)) { const more = changes(s, [], 0, null); if (more && Object.keys(more).join() === 'add') did = more; }
     if (did && !Object.keys(did).length) return show;
     if (did) {
       const own = (x) => (x.from ? { from: back(x.from), to: back(x.to) } : back(x)), tool = { kind: 'list', do: 'change', ...Object.fromEntries(Object.entries(did).map(([k, l]) => [k, l.slice(0, MOST_ITEMS).map(own)])) };
       // only adding, to a list named by its kind: it goes on that one (glasses/list.js)
-      if (type && Object.keys(did).join() === 'add') return { tool: { kind: 'list', do: 'add', ...(type ? { name: type } : {}), items: tool.add }, reply: `${changeText(tool, zh)}${over}` };
+      if (type && Object.keys(did).join() === 'add') return { tool: { kind: 'list', do: 'add', ...(type ? { name: type } : {}), items: tool.add }, reply: changeText(tool, zh) };
       const none = about ? ['off', 'tick', 'untick'].flatMap((k) => (tool[k] ?? []).filter((x) => findLine(lines, x) === -1)) : [], really = Object.fromEntries(Object.entries(tool).map(([k, l]) => [k, Array.isArray(l) ? l.filter((x) => !none.includes(x)) : l]));
-      return { tool, reply: `${none.length ? (zh ? `清单上没有${none.join('、')}。` : `There is no ${none.join(', ')} on this list. `) : ''}${changeText(really, zh)}${over}`.trim() };
+      return { tool, reply: `${none.length ? (zh ? `清单上没有${none.join('、')}。` : `There is no ${none.join(', ')} on this list. `) : ''}${changeText(really, zh)}`.trim() };
     }
   }
-  const made = about && !fresh && !new RegExp(zh ? ZH_LIST : 'list\\b', 'u').test(s) ? null : named(s, zh);
+  const made = (about || unseen) && !fresh && !new RegExp(zh ? ZH_LIST : 'list\\b', 'u').test(s) ? null : named(s, zh);
   if (made) {
     const type = made.type.trim(), title = zh ? (/购物|买菜|采购|行李|待办/.test(type) ? type : '清单') : type ? `${capital(type.replace(/^groceries/, 'grocery'))}${/^check/.test(type) ? '' : ' '}list` : made.purpose ? `${capital(back(made.purpose))} list` : 'List', tool = { kind: 'list', do: 'start', title, items: made.items.map(back) };
     return { tool, reply: toolText(tool, zh), ...(made.sure ? { sure: true } : {}) };
