@@ -393,7 +393,7 @@ export function retryLater({ waitMs, now = Date.now }) {
     failed(name, error) { failures.set(name, { error, until: now() + waitMs }); },
     blocked(name) {
       const f = failures.get(name);
-      if (f && now() < f.until) return f.error;
+      if (f && now() < f.until && f.until - now() <= waitMs) return f.error;    // further off: the clock was set back
       failures.delete(name);
       return null;
     },

@@ -17,6 +17,8 @@ import steps from '../features/steps.mjs';
 import { fetchProgram } from '../app/window.mjs';
 import { calendarDriver } from '../connectors/calendar.mjs';
 import { checkForUpdate } from '../update.mjs';
+import { retryLater } from '../lib.mjs';
+import { makeConnectors } from '../connectors/index.mjs';
 import { makeTools } from '../glasses/index.js';
 import { bigDigits } from '../glasses/blocks.js';
 
@@ -268,4 +270,20 @@ test("the computer's clock set back does not leave an app running that nobody lo
   const after = await runner.look(view.id, view.n, ctx);
   const count = Number(/n(\d+)/.exec((after.lines ?? []).join())?.[1]);
   assert.ok(count <= 5, `it stands still after a few seconds without the page: it counted to ${count}`);
+});
+
+test("the computer's clock set back does not keep 'too often' or a failed download for as long", async (t) => {
+  let now = Date.now();
+  const retry = retryLater({ waitMs: 5 * 60000, now: () => now });
+  retry.failed('speech', 'no network');
+  assert.equal(retry.blocked('speech'), 'no network');
+  now -= 86400e3;
+  assert.equal(retry.blocked('speech'), null);
+
+  const connectors = makeConnectors(folder(), { now: () => now });
+  await connectors.addExample();
+  const read = () => connectors.call('example', 'todos', {}, { by: { app: 'busy' } });
+  await assert.rejects(async () => { for (let i = 0; i < 200; i++) await read(); }, /too often/);
+  now -= 86400e3;
+  await read();
 });
