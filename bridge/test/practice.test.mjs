@@ -13,6 +13,8 @@ import { featureFor } from '../features/index.mjs';
 import { makeTools } from '../glasses/index.js';
 import { reasons } from '../glasses/decide.js';
 import { LINES, pixelsOf } from '../glasses/text.js';
+import cardsPart from '../panel/cards.js';
+import { fakePage } from './fixtures/dom.mjs';
 
 const about = (s) => practiceRequest(s)?.about ?? null;
 test('practice: a talk with somebody is recognised, as people say it', () => {
@@ -339,7 +341,7 @@ test('what is typed during a decision never becomes a question to the model', as
   g.tools.take(job); await g.say(); assert.match(g.screen, /One moment/);
   assert.equal(g.tools.typed('My secret'), true); assert.match(g.screen, /2\/7[\s\S]*Noted: My secret/);
   g.tools.take({ kind: 'timer', do: 'start', seconds: 1, label: '', lang: 'en' }); g.tools.take(job); g.t += 5000; g.tools.tick(); assert.match(g.screen, /Time's up/);
-  assert.equal(g.tools.typed('Another secret'), true, 'also while a timer rings over it'); assert.match(g.screen, /Time's up/); g.tools.tap(); assert.match(g.screen, /Noted: Another secret/);
+  assert.equal(g.tools.typed('Another secret'), true, 'also while a timer rings over it'); assert.match(g.screen, /Time's up/); g.t += 700; g.tools.tap(); assert.match(g.screen, /Noted: Another secret/);
 });
 test('a typed line in a practice: it replaces an answer that did not arrive, and waits its turn otherwise', async () => {
   const replies = [new Error('gone'), new Promise(() => {})], g = setUp({ 'practice-reply': () => replies.shift() });
@@ -396,6 +398,11 @@ test('cards: turn over, know or miss, and what was missed comes back until it is
   assert.deepEqual([g.posts[0][0], g.posts[0][1].missed], ['cards-keep', ['gato']]); assert.match(g.screen, /Kept on the computer/); assert.doesNotMatch(g.screen, /Keep these/);
   g.tools.tap(); assert.match(g.screen, /0\/1 known\n\ngato/);
   g.tools.tap(); g.tools.up(); g.tools.tap(); assert.match(g.screen, /\n\ncat\n/, 'the other way round');
+});
+test('cards: a question takes the display, and the round comes back where it was', () => {
+  const g = setUp(); g.tools.take(DECK); g.tools.tap(); g.tools.up(); g.tools.tap(); assert.match(g.screen, /1\/5 known[^]*perro\n\ndog/);
+  g.tools.away(); assert.equal(g.tools.goBack(), true); assert.match(g.screen, /1\/5 known[^]*perro\n\ndog/);
+  g.tools.close(); g.tools.away(); assert.equal(g.tools.goBack(), false, 'a round that was closed stays closed');
 });
 test('cards: a kept set tells the computer about the first answer to each card, once', async () => {
   let calls = 0; const g = setUp({ 'cards-mark': () => (calls++ ? { ok: true } : new Error('gone')) }); g.tools.take({ ...DECK, cards: DECK.cards.slice(0, 2), id: 'x', keep: undefined });
@@ -465,4 +472,37 @@ test('every screen fits on the display, in each language, with the longest words
       assert.ok(Buffer.byteLength(s) <= 999, s);
     }
   }
+});
+
+/** A window of the screen My things: the part's own file, on a page of stand-ins, with the feature itself as the computer. */
+function thingsWindow(part, feature, ctx) {
+  globalThis.addEventListener ??= () => {};                                // the part asks before the page is left
+  const page = fakePage(), box = (globalThis.document = page).createElement('div');
+  let open;
+  const run = async (method, name, body) => { const [route, query] = name.split('?'); return structuredClone(await feature.pc[`${method} ${route}`](ctx, { body, query: new URLSearchParams(query) })); };
+  part.mount(box, { get: (name) => run('GET', name), post: (name, body) => run('POST', name, body), say() {}, count() {}, call() {}, shown: (fn) => { open = fn; } });
+  const settle = () => new Promise((r) => { setTimeout(r, 20); });
+  return { box, open: async () => { globalThis.document = page; await open(); await settle(); }, press: async (words) => { globalThis.document = page; box.querySelectorAll('button').find((b) => b.textContent === words).press(); await settle(); } };
+}
+
+test('cards saved in one window are not written over by a window opened before', async (t) => {
+  t.after(() => { delete globalThis.document; });
+  const ctx = context([], { folder: temp() }), stored = async () => (await cards.pc['GET cards'](ctx)).sets[0].cards.map((c) => c.front);
+  await cards.pc['POST cards-save'](ctx, { body: { title: 'Spanish', text: 'gato = cat' } });
+  const a = thingsWindow(cardsPart, cards, ctx), b = thingsWindow(cardsPart, cards, ctx);
+  await a.open(); await b.open();
+  await b.press('Change'); b.box.querySelector('textarea').value = 'gato = cat\nperro = dog'; await b.press('Save cards'); assert.deepEqual(await stored(), ['gato', 'perro']);
+  await a.press('Change'); await a.press('Save cards');
+  assert.deepEqual(await stored(), ['gato', 'perro']); assert.match(a.box.textContent, /changed somewhere else/);
+  await a.press('Save cards'); assert.deepEqual(await stored(), ['gato'], 'a second Save is meant');
+  fs.rmSync(ctx.folder, { recursive: true });
+});
+
+test('a typed card is never cut short without a word, and may have the same word on both sides', async () => {
+  const folder = temp(), ctx = context([], { folder }), save = (text) => cards.pc['POST cards-save'](ctx, { body: { title: 'Mine', text } });
+  await assert.rejects(save(`gato = cat\nlong = ${'y'.repeat(121)}`), /Not saved\. The card "long" is too long/);
+  await assert.rejects(save(`${'x'.repeat(81)} = short`), /Not saved/);
+  assert.equal(cardStore(folder).all().length, 0);
+  const got = await save(`taxi = taxi\nlong = ${'y'.repeat(120)}`);
+  assert.equal(got.left, 0); assert.deepEqual(got.sets[0].cards.map((c) => c.front), ['taxi', 'long']);
 });

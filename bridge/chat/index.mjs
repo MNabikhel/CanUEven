@@ -42,7 +42,7 @@ function body(req) {
 }
 const REFUSED = {
   en: { 400: 'That was not understood.', 403: 'Not from this app.', 413: 'That is too long. Say it more shortly.', 415: 'Send JSON.' },
-  zh: { 400: '没有看懂。', 403: '不是从这个应用发来的。', 413: '太长了，请说短一点。', 415: '请发送 JSON。' },
+  zh: { 400: '没有看懂。', 403: '不是从这个应用发来的。', 413: '太长了，请说短一点。', 415: '请求的格式不对。' },
 };
 
 export function makeChat(hands, parts = {}) {
@@ -77,7 +77,7 @@ export function makeChat(hands, parts = {}) {
       let language = 'en';
       try {
         if (req.method === 'GET' && route === 'chat') return send(res, 200, await view(language));
-        const what = req.method === 'POST' && route.match(/^chat\/(say|do|done|back|forget)$/)?.[1];
+        const what = req.method === 'POST' && route.match(/^chat\/(say|do|done|back|forget|send)$/)?.[1];
         if (!what) { res.writeHead(404, { 'Content-Type': 'text/plain', ...HEADERS }); return res.end('not found'); }
         if (!fromOurPage(req)) return send(res, 403, { error: REFUSED.en[403] });
         if (!/^application\/json\b/i.test(req.headers['content-type'] || '')) return send(res, 415, { error: REFUSED.en[415] });
@@ -87,6 +87,8 @@ export function makeChat(hands, parts = {}) {
         input.language = language;
         if (what === 'say') return await sayTo(res, input);
         if (what === 'forget') { hands.forgetAll('new'); return send(res, 200, await view(language)); }
+        // the tap on "Send" or "Don't" (assistant/sight.mjs): its own address, which no sentence and no action of the chat reaches
+        if (what === 'send') return send(res, 200, await hands.sight({ ticket: String(input.ticket ?? ''), send: input.send === true }));
         const line = await engine[what === 'do' ? 'act' : what](input);
         return send(res, 200, { line });
       } catch (e) {

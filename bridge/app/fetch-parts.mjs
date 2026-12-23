@@ -24,6 +24,8 @@ import { fileURLToPath } from 'node:url';
 const windows = process.platform === 'win32', computer = `${process.platform}-${process.arch}`;
 const again = process.platform === 'linux' ? 'start this file again' : 'double-click this file again';
 const LINE = '  App parts:   ';
+// Chinese on a computer set to Chinese. Without the file for it (an update under way), English.
+const { say: words } = await import('./say.mjs').catch(() => ({ say: (english) => english }));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const read = (file) => { try { return fs.readFileSync(file, 'utf8'); } catch { return ''; } };
 const names = (dir) => { try { return fs.readdirSync(dir); } catch { return []; } };
@@ -38,7 +40,10 @@ const REFUSED = ['The download was refused.', `The network refused it, not this 
 const NOT_SAVED = ['CanUEven may not save in this folder.', `Move the CanUEven folder into your own user folder, then start it there.`];
 const HELD = ['Another program is holding a file.', 'Wait a minute, then start again.'];
 const CHECKED = ['A security check on this network stands in between, so the download was not used.', `CanUEven does not try to get around it. On a company computer, ask IT to let registry.npmjs.org through unchanged. Then ${again}.`];
+// EINTEGRITY: what arrived is not the part that was asked for, which is what a network's sign-in page in its place gives
+const SIGN_IN = ['What arrived was not the app parts, so it was not used. A hotel or company network\'s sign-in page does this.', `Open any website in your browser, sign in if it asks, then ${again}. On a company computer, ask IT whether registry.npmjs.org is allowed.`];
 const REASONS = {
+  EINTEGRITY: SIGN_IN,
   ENOSPC: FULL, EDQUOT: FULL, ENOTFOUND: OFFLINE, EAI_AGAIN: OFFLINE,
   ECONNREFUSED: NOT_REACHED, ECONNRESET: NOT_REACHED, ETIMEDOUT: NOT_REACHED, ERR_SOCKET_TIMEOUT: NOT_REACHED, ENETUNREACH: NOT_REACHED, EHOSTUNREACH: NOT_REACHED,
   E401: REFUSED, E403: REFUSED, E407: REFUSED, E451: REFUSED, EACCES: NOT_SAVED, EROFS: NOT_SAVED, EPERM: HELD, EBUSY: HELD,
@@ -104,7 +109,7 @@ async function myTurn(local, say) {
       try { fs.rmSync(file, { force: true }); } catch (e) { await onceMore(e); }
       continue;
     }
-    if (!said) say(`${LINE}another start is fetching them. Waiting for it...`);
+    if (!said) say(`${words(LINE)}${words('another start is fetching them. Waiting for it...')}`);
     said = true;
     await sleep(1000);
   }
@@ -358,9 +363,10 @@ async function run({ base, deps = '', window }) {
         else { await remove(modules); await move(before, modules); }
       }
       if (!here()) {
-        if (start) say(`${LINE}${marked() ? 'made for another kind of computer, downloading them again' : 'not here yet, downloading them into this folder'} (one time, can take a few minutes)...`);
+        if (start) say(`${words(LINE)}${marked() ? 'made for another kind of computer, downloading them again (one time, can take a few minutes)...'
+          : words('not here yet, downloading them into this folder (one time, can take a few minutes)...')}`);
         failed = await fetchParts(base, start ? hasWindow(modules) : window, marked() ? undefined : marked);
-        if (!failed) say(`${LINE}downloaded.`);
+        if (!failed) say(`${words(LINE)}${words('downloaded.')}`);
         waited = true;
       }
     } catch (e) { failed = here() ? '' : e.code || '?'; }                   // only clearing up did not work: the next start tries again
@@ -369,7 +375,7 @@ async function run({ base, deps = '', window }) {
     if (!failed || reason(failed) === FULL) await remove(path.join(local, 'npm-cache', fs.existsSync(path.join(local, 'npm-cache', '_npx')) ? '_cacache' : ''));
     done();
   }
-  if (!failed) { mark(); if (start && !waited) say(`${LINE}already here, nothing to download`); return true; }
+  if (!failed) { mark(); if (start && !waited) say(`${words(LINE)}${words('already here, nothing to download')}`); return true; }
 
   const [what, todo] = reason(failed === '?' ? '' : failed);
   if (!start) {                                                           // the caller says how it goes on

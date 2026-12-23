@@ -41,8 +41,14 @@ computer-light.png  830    The Apps screen on the computer, with three apps show
 computer-dark.png   830    (same, dark)
 
 
+home-by-day-en.png, home-by-day-zh.png (2368x1280), width 830: four moments of Home By, painted by bridge/glasses/paint.js from
+the app with made-up tasks. Not from the simulator: its microphone would not start when they were renewed.
+
 Banner markup (tall on a phone):
 <picture><source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/readme/banner-tall-dark.png"><source media="(max-width: 600px)" srcset="docs/readme/banner-tall-light.png"><source media="(prefers-color-scheme: dark)" srcset="docs/readme/banner-dark.png"><img src="docs/readme/banner-light.png" width="830" alt="..."></picture>
 
 Apps markup:
 <picture><source media="(max-width: 600px)" srcset="docs/readme/apps-tall.png"><img src="docs/readme/apps.png" width="830" alt="..."></picture>
+
+assistant.webp      600    Moving picture, plays once: one sentence, three things done. The real app's glasses
+                           screens from Even's simulator, a stand-in in place of the AI model, waiting shortened.

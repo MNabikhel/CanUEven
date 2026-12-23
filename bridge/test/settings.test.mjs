@@ -636,7 +636,10 @@ test('every setting the bridge reads is explained in .env.example, and nothing t
   const INTERNAL = new Set([
     'ONNXRUNTIME_NODE_INSTALL',       // a setting of one of the parts, read while they are fetched
     'ORT_DISABLE_TELEMETRY',          // set by the bridge itself: the speech library sends no reports
+    'ORT_RUNNING_UNIT_TESTS',         // set by the bridge itself on Windows, for the same
+    'NODE_USE_ENV_PROXY',             // a setting of Node.js itself, only looked at before a sentence about a proxy
     'APP_WINDOW', 'BRIDGE_TOKEN', 'CANUEVEN_UPDATED',
+    'ANTHROPIC_AUTH_TOKEN',           // the Anthropic library reads it itself; looked at only to notice that it changed
     'DATA_DIR',                       // decides where .env itself is, so a line in .env has no effect
     'ANSWER_MOST_MS', 'ANSWER_MS',    // shorter times, for the checks
     'G2_NO_CONFIRM', 'LM_FETCH_EVERY_MS', 'SDK_PATH', 'SETTINGS_FILE', 'SIMULATOR_ARGS', 'SSH_CONNECTION', 'UPDATE_TEST_SOURCE',

@@ -8,7 +8,7 @@ import { makeSpeaker, SPEAK } from './speak.js';
 
 const WORDS = {
   en: {
-    title: 'Your decision', first: 'Tap: talk   Down: skip', keys: 'Tap: talk   Up: back   Down: skip', hint: 'Your words stay on your computer.', you: 'Noted', check: 'Tap: see your reasons   Up: say it again', matters: 'What matters most to you:', sumKeys: 'Up: back   Double tap: close', starNext: 'Tap: matters most   Down: next', starSum: 'Tap: matters most   Down: sum up', none: 'You gave no reasons yet, so there is nothing to weigh.',
+    title: 'Your decision', first: 'Tap: talk   Down: skip', keys: 'Tap: talk   Up: back   Down: skip', hint: 'Your words stay on your computer.', you: 'Noted', check: 'Tap: see your reasons   Up: say it again', matters: 'What matters most to you:', sumKeys: 'Up: back   Double tap: close', starNext: 'Tap: matters most   Down: next', starSum: 'Tap: matters most   Down: sum up', none: 'No reasons yet, so there is nothing to weigh.',
     plus: 'For', minus: 'Against', star: 'Tap: matters most   Double tap: close', friend: 'To a friend',
     one: [['+', 'What is good about it?'], ['-', 'What worries you about it?'], ['+', 'What would you miss if you said no?'], ['-', 'What would you give up if you said yes?'], ['+', 'What could be better a year from now?'], ['-', 'What could go wrong?'], ['=', 'What would you tell a friend to do?']],
     two: [['+', 'What is good about {o}?'], ['-', 'What worries you about {o}?']],

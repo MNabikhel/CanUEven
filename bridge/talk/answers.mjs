@@ -109,7 +109,23 @@ const LEAVE_ZH = [
 const SMALL_LEAVE = /手指?|袖子|头发|这?[一]?段|屏幕|画面|眼镜|页面|眼前|前面|文字|本来|全部看|(?:我)?(?:本来|刚)?(?:想|要)问(?:那个|个|的|一下)?/gu;
 const ONLY_ASKED = /^(?:i (?:was|am|'m) (?:just )?(?:going|about) to (?:ask|say)(?: (?:you )?(?:something|that))?|i (?:wanted|was) to ask(?: (?:you )?something)?|i have pressed|it's nothing)$/;
 const HERE = /\bthat was (?:just |only )?(?:me|my \w+)$|\bi (?:just |only )?(?:touched|pressed|tapped|bumped|hit) (?:it|that|something|my \w+|the \w+)\b|\b(?:i was|i'm|i am) (?:just )?(?:talking|speaking|chatting) (?:to|with) (?!you\b)/;                 // "sorry, I was talking with my friend"
+// "close the app", "go back": the display goes to the first screen. Nothing is stopped or deleted, so no tap is asked
+const AWAY = /^(?:(?:close|shut|exit|quit|leave|hide|dismiss|get out of)(?: down)? (?:the|this|that|my) (app|list|quiz|screen|display)|go back)$/;
+const ZH_AWAY = /^(?:(?:关闭|关掉|关了|退出|收起)(?:这个)?(应用|清单|列表|测验|问答|屏幕)|把(?:这个)?(应用|清单|列表|测验|问答)(?:关掉|关闭|关了|收起来)|返回)$/u;
+function away(said, now) {
+  const got = said.s.match(said.zh ? ZH_AWAY : AWAY), kind = now?.about?.kind, what = got?.[1] ?? got?.[2];
+  // an open app and the steps have their own words for this; with nothing there it is for the model
+  if (!got || (kind && !['list', 'timer', 'quiz'].includes(kind)) || (!kind && (!now?.has?.length || (!what && now.last?.answered)))) return null;
+  const list = /^(?:list|清单|列表)$/.test(what ?? '') || (!what && kind === 'list');
+  return { sure: true, leave: true, reply: said.zh ? (list ? '好的，清单还在。' : '好的。') : list ? 'OK. The list is still there.' : 'OK.' };
+}
 export function means(said, now) {
+  const shut = away(said, now);
+  if (shut) return shut;
+  // "remove it from my computer" is not about the display
+  if (/\bfrom (?:my|the|this) (?:computer|pc|mac|laptop|phone)\b/i.test(said.raw)) return null;
+  // with nothing there "I changed my mind" is told to the model
+  if (!now?.about?.kind && !now?.has?.length && !now?.last && /^(?:i(?:'ve| have)? )?changed my mind[.!]*$/i.test(said.raw.trim())) return null;
   const all = parts(said.raw.replace(/\bpeace and quiet\b/gi, 'peace')), found = new Set();      // not told to be quiet
   // after an answer, "never mind" is about the answer, whatever timer waits behind it
   const about = now?.last?.answered && [undefined, 'timer'].includes(now.about?.kind) && REMARK.test(said.raw.trim()) ? null : now?.about;
@@ -129,6 +145,8 @@ export function means(said, now) {
   if (/\bfrom (?:my |this |the )?(?:computer|laptop|pc|mac|phone)\b/i.test(said.raw) && !has('accident')) return null;
   // with nothing on the display "forget it" is an ordinary sentence, as it was (features/photo.mjs, kept.mjs)
   if (!about && all.every((p) => /^(?:please |just |oh |ok |okay )?(?:forget(?: about)? (?:it|that|this)|忘[掉了]?它?[吧啦]?)(?: please)?$/u.test(p.s))) return null;
+  // "can you put that down", with nothing on the display, asks for it to be written down: a bare "OK." would sound as if it were
+  if (!about && /\bput (?:that|it|this) down\b/i.test(said.raw)) return null;
   const clear = has('accident') || (has('nothing') && about?.kind !== 'app' && !tale);
   // with a tool on the display the others know what "stop" and "never mind" are for, and so when a timer was only just asked for
   const leave = about || (now?.last?.timers && !now.last.ordered && !has('stop')) ? clear : clear || has('nothing', 'never', 'stop') || (!tale && (has('weak') || (has('thanks') && now?.last?.answered)));

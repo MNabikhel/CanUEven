@@ -7,6 +7,8 @@ export const HOUR = '(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|
 /** A time of day in English, with named groups for clockOf: "half past three", "3:30 pm", "noon", "ten in the evening". */
 export const T = `(?:(?<by>${MINUTES}) (?:minutes )?(?<way>past|to) (?<of>${HOUR}|\\d{1,2}|noon|midday|midnight)(?!\\d)|(?<digits>\\d{1,2})(?:[:. ](?<min>[0-5]\\d))?(?![\\d:%])|(?<word>${HOUR})(?: (?:oh |o' ?)?(?<rest>five|ten|fifteen|twenty(?:[- ]five)?|thirty(?:[- ]five)?|forty(?:[- ]five)?|fifty(?:[- ]five)?))?|(?<named>noon|midday|midnight))`
   + "(?<strong>(?: ?(?:(?<half>[ap])\\.? ?m\\b\\.?|o'? ?clock))?)(?: (?:in the (?<part>morning|afternoon|evening)|(?<night>at night)))?";
+/** "at half six" is half past six, as it is said in Britain. */
+export const halfPast = (s) => s.replace(/\b(at|by|for|to|it|that|tomorrow|today|tonight|[a-z]+day) half (?=(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|1[0-2]|[1-9])(?![\w':])(?! (?:hours?|minutes?|of)\b))/gi, '$1 half past ');
 /** A time of day in the words of T: { h, m, half }, or null. half: 'am', 'pm', 'exact', or '' when nobody said. */
 export function clockOf(g) {
   if (g.named) return { h: g.named === 'midnight' ? 0 : 12, m: 0, half: 'exact' };
@@ -42,9 +44,9 @@ export function nextTime({ h, m, half = '', day = '' }, { zone = '', now = Date.
     const c = read(t);
     if (day && c.day !== today) return { passed: true };
     if (!half && !day && from >= 12 && c.minute === m && c.hour === h % 12 && c.hour >= 1 && c.hour < 6) { night ||= t; continue; }
-    if (c.minute === m && (half ? c.hour === hour : c.hour % 12 === h % 12)) return night ? { at: t, night } : t - now <= FAR * 60000 ? { at: t } : {};
+    if (c.minute === m && (half ? c.hour === hour : c.hour % 12 === h % 12)) return night ? { at: t, night } : day || t - now <= FAR * 60000 ? { at: t } : {};     // "tonight", said at four in the morning, is meant
   }
   return {};
 }
-/** That time as the clock writes it there: "3:00 PM" or "15:00". */
-export const timeIn = (at, { zone, hour12 }) => new Intl.DateTimeFormat(hour12 ? 'en-US' : 'en-GB', { timeZone: zoneName(zone) || undefined, hour: 'numeric', minute: '2-digit', ...(hour12 ? { hour12: true } : { hourCycle: 'h23' }) }).format(at).replace(/\u202f/g, ' ').replace(/^0(?=\d:)/, '');
+/** That time as the clock writes it there: "3:00 PM" or "15:00", and "下午3:00" in a Chinese answer. */
+export const timeIn = (at, { zone, hour12, zh }) => new Intl.DateTimeFormat(hour12 ? (zh ? 'zh-CN' : 'en-US') : 'en-GB', { timeZone: zoneName(zone) || undefined, hour: 'numeric', minute: '2-digit', ...(hour12 ? { hour12: true } : { hourCycle: 'h23' }) }).format(at).replace(/\u202f/g, ' ').replace(/^0(?=\d:)/, '');

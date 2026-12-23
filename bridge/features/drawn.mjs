@@ -188,6 +188,8 @@ function english(whole, workIq) {
   m = asked.match(/^(?:show me )?(?:the )?stroke order (?:of|for) (.+?)(?: in (?:chinese|mandarin))?$/i);
   if (m) return written(m[1], 'chinese');
   m = asked.match(/^(?:how (?:do|would) (?:you|i|we) spell|how to spell|spell)(?: out)?(?: the word| the name)? ([\p{L}'’ -]{2,40})$/iu) ?? asked.match(/^how (?:is|are)(?: the word)? ([\p{L}'’ -]{2,40}) (?:spelled|spelt)$/iu);
+  // "how do you spell, um, Siobhan": the "um" is no part of the name; "spell um" asks for that word itself
+  if (m) m[1] = m[1].replace(/(?<![\p{L}'’-])(?:u+h+m*|u+m+|e+r+m*|e+h+|a+h+|hm+)(?![\p{L}'’-])/giu, ' ').replace(/\s+/g, ' ').trim() || m[1];
   if (m) return wordsOf(m[1]) <= 3 && !/\b(?:in|or|and|my|your|his|her|their|it|that|this|check|checker|checking|bee|casting|book|backwards)\b/i.test(m[1]) ? { kind: 'spell', text: tidy(m[1]) } : null;
 
   const measure = new RegExp(`\\b${MEASURE}\\b`, 'i');
@@ -398,7 +400,8 @@ export function readChinese(reply) {
 /** { text, say } out of a reply of two lines. */
 export function readWords(reply) {
   const [text = '', say = ''] = String(reply ?? '').replace(/\*\*|`/g, '').split('\n').filter((l) => !/[:：]\s*$/u.test(l)).map((l) => tidy(l.replace(/^\s*(?:line\s*\d|translation|pronunciation|\d)\s*[:.)]\s*/i, ''))).filter(Boolean);
-  return { text: tidy(text.replace(/\s*[(（].*[)）]$/u, '')), say: short(say.replace(/^[(（[/]+|[)）\]/]+$/gu, ''), 44) };
+  const [, inBrackets = ''] = text.match(/[(（](.*)[)）]$/u) ?? [];      // how it is said, when it came on the same line
+  return { text: tidy(text.replace(/\s*[(（].*[)）]$/u, '')), say: short((say || inBrackets).replace(/^[(（[/]+|[)）\]/]+$/gu, ''), 44) };
 }
 
 async function chineseWord(asked, ctx) {
@@ -409,7 +412,7 @@ async function chineseWord(asked, ctx) {
     if (known) ({ zh: simple, say } = known);
     else { simple = readChinese(await ctx.write({ system: CHINESE_RULES, want: asked.text, history: turns(CHINESE_BEFORE), most: 200, enough: (t) => /[\u3400-\u9fff].*\n/u.test(t) })); byAi = true; }
   }
-  if (!simple) return { reply: ctx.zh ? '模型没有写出来，请换个说法再试一次。' : 'The model did not write it. Say it another way and try again.' };
+  if (!simple) return { reply: ctx.zh ? '模型没有写出来，请换个说法。' : 'The model did not write it. Say it another way.' };
   // the sounds are looked up in Simplified, the strokes are those of the characters that are shown
   const plain = [...await simplified(simple)], shown = [...await ctx.script(simple)];
   say ??= pinyin(plain.length === shown.length ? plain.join('') : shown.join(''));
@@ -429,7 +432,7 @@ async function otherWord(asked, ctx) {
   let { text, say } = readWords(await ctx.write({ system: wordsRules(language, Boolean(LETTERS[asked.to])), want: asked.text, asIs: true, history: turns((/[\u3400-\u9fff]/u.test(asked.text) ? ['晚上好', '朋友'] : ['good evening', 'friend']).map((q, i) => [q, BEFORE[asked.to][i].replace('|', '\n')])), most: 300, enough: (t) => t.split('\n').filter((l) => l.trim()).length > 2 }));
   const title = ctx.zh ? `${asked.text}（${LANGUAGES[asked.to]}）` : `${capital(asked.text)} in ${language}`;
   if (!LETTERS[asked.to]) say = '';                                       // Latin letters need no help
-  if (!looksRight(text, asked.to, asked.text)) return { reply: ctx.zh ? '模型没有写出来，请换个说法再试一次。' : 'The model did not write it. Say it another way and try again.' };
+  if (!looksRight(text, asked.to, asked.text)) return { reply: ctx.zh ? '模型没有写出来，请换个说法。' : 'The model did not write it. Say it another way.' };
   const reply = `${title}: ${text}${say && say !== text ? `\n${say}` : ''}${ctx.mark ? `\n${ctx.mark}` : ''}`;
   if ([...text].length > LONGEST_WORDS) return { reply };
   return { reply, tool: { kind: 'words', title, text, say: say === text ? '' : say, byAi: true, mark: ctx.mark } };
@@ -449,7 +452,7 @@ async function chart(asked, ctx) {
     if (read.unit && !title.toLowerCase().includes(read.unit.toLowerCase())) title = `${short(title, 30)} (${read.unit})`;
     if (!rows.length) {                                                   // nothing to draw: an answer in words is better than none
       const words = (await ctx.write({ system: 'You answer on a very small display: at most three short sentences of plain text, no lists. If you are not sure of a number, say so.', want: ctx.text, most: 400 })).trim();
-      return { reply: `${words || (ctx.zh ? '模型没有给出可以比较的数字，请换个说法再试一次。' : 'The model gave no numbers that can be compared. Ask another way.')}${words && ctx.mark ? `\n${ctx.mark}` : ''}` };
+      return { reply: `${words || (ctx.zh ? '模型没有给出可以比较的数字，请换个说法。' : 'The model gave no numbers that can be compared. Ask another way.')}${words && ctx.mark ? `\n${ctx.mark}` : ''}` };
     }
   }
   const reply = [title, ...rows.map((r) => `${r.name}: ${r.text}`), ...(byAi && ctx.mark ? [ctx.mark] : [])].join('\n');

@@ -10,6 +10,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { cleanEnv, stopped } from './helpers.mjs';
+import { freePort } from './fixtures/port.mjs';
 import shape, { aboutShape, shapeRequest, readShape, plainAnswer, shapeText, signOf, yearOf, SHAPE_RULES } from '../features/shape.mjs';
 import { FEATURES, featureFor } from '../features/index.mjs';
 import { stationScene, wholeScene } from '../glasses/shape.js';
@@ -106,6 +107,8 @@ test('a long date over its dot keeps its whole number and its BC', () => {
     return JSON.parse(s.pictures.at(-1).key).find((x) => x.text)?.text;
   });
   assert.deepEqual(labels('300,000 years ago', '70,000 years ago', '4.6 billion years ago', '10,000 BC', '800-500 BC', '27 BC–AD 476', '14 July 1789'), ['300k ago', '70k ago', '4.6B ago', '10,000 BC', '800 BC', '27 BC', '1789']);
+  // Chinese: ten thousands and "ago" stay with the figures
+  assert.deepEqual(labels('约100万年前', '約7萬年前', '46亿年前', '公元前10000年', '10000年前', '约200万至100万年前', '公元前3200年', '约1440年', '3000年前后'), ['100万年前', '7萬年前', '46亿年前', '前10000年', '10000年前', '200万年前', '前3200年', '1440年', '3000年']);
 });
 test('a time from BC to AD stands where it begins', () => {
   for (const [said, want] of [['27 BC–AD 476', -27], ['30 BCE to 476 CE', -30], ['1,200 BC - 500 BC', -1200], ['公元前27年—公元476年', -27], ['前5-3世纪', yearOf('前5世纪')]]) assert.equal(yearOf(said), want, said);
@@ -144,7 +147,7 @@ function fits(s, note) {
   }
 }
 test('three to seven stations of every shape fit, with the shortest and the longest words, while they grow and when they are whole', () => {
-  const NAMES = ['Rain', 'Internationalisation of communication networks', 'A name that is as long as the reader lets it be, all sixty', '水', '一个非常非常长的站点名字放不下怎么办呢真的很长'], YEARS = ['1237', '27 BC', 'AD 117', '14 July 1789', 'A tiny fraction of a sec...', 'c. 3300 BC', '4.6 billion years ago', '公元前221年', ''];
+  const NAMES = ['Rain', 'Internationalisation of communication networks', 'A name that is as long as the reader lets it be, all sixty', '水', '一个非常非常长的站点名字放不下怎么办呢真的很长'], YEARS = ['1237', '27 BC', 'AD 117', '14 July 1789', 'A tiny fraction of a sec...', 'c. 3300 BC', '4.6 billion years ago', '公元前221年', '约100万年前', '公元前10000年', ''];
   const SAID = `${'Wide words want more room '.repeat(6)}`.slice(0, 147) + '...', SAID_ZH = '很长的一句话一直写下去写到电脑把它截断为止'.repeat(4).slice(0, 75);
   for (const kind of ['chain', 'circle', 'line']) for (const name of NAMES) for (const year of kind === 'line' ? YEARS : ['']) for (const icon of ['sun', '']) for (let n = 2; n <= 7; n++) {
     const stations = Array.from({ length: n }, (_, i) => ({ year, name, icon, text: i % 2 ? SAID : SAID_ZH })), base = { kind, title: name.repeat(3), stations, keys: 'Tap: ask', words: [] }, note = `${kind} ${n} ${name.slice(0, 8)} ${year}`;
@@ -231,7 +234,7 @@ const fake = http.createServer((req, res) => {
 });
 const listen = (server) => new Promise((r) => server.listen(0, '127.0.0.1', () => r(server.address().port)));
 before(async () => {
-  const lmPort = await listen(fake), free = http.createServer(); port = await listen(free); await new Promise((r) => free.close(r));
+  const lmPort = await listen(fake); port = await freePort();
   bridge = spawn(process.execPath, [path.join(here, '..', 'server.mjs')], { env: cleanEnv({ DATA_DIR: dir, SETTINGS_FILE: path.join(dir, 'settings.env'), PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_URL: `http://127.0.0.1:${lmPort}/v1`, LLM_MODEL: 'stand-in', STT_CMD: 'x' }) });
   for (const out of [bridge.stdout, bridge.stderr]) out.on('data', (d) => { log += d; });
   for (let i = 0; i < 100; i++) { try { if ((await fetch(`http://127.0.0.1:${port}/k/${KEY}/health`, { headers: { Connection: 'close' } })).ok) return; } catch { /* not up yet */ } await new Promise((r) => setTimeout(r, 100)); }

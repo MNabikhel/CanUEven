@@ -1,7 +1,9 @@
 # What was tested, in detail
 
 The short version is in [README.md](../README.md#what-was-tested-and-what-was-not). This page says how
-each part was tried, with what, and what nobody has tried. It describes the state on December 22, 2026.
+each part was tried, with what, and what nobody has tried. It was written up on December 22 and 23, 2026.
+The newest version joins work from several teams. What each team tried is in its report under [lanes](lanes);
+most of that was on its own part, before the joining.
 
 "Stand-in" means a small program that answers the way the real one is documented to. "Simulator" means
 Even's simulator (0.9.5): virtual glasses on a computer. "Painted" means a picture made by the drawing
@@ -9,14 +11,14 @@ code and looked at. "Helper" means an AI helper, not a person.
 
 | What | How it was tried |
 | --- | --- |
-| The rules and every tool | 2,655 automated checks, with stand-ins for everything outside CanUEven |
+| The rules and every tool | Automated checks, with stand-ins for everything outside CanUEven |
 | Questions and tools on the glasses | The simulator on Linux, with computer voices, recordings of people and typing |
 | Screens on the computer, the page on the phone | Chromium (a web browser) on Linux |
-| The 27 included apps | Their own checks, random touches, painted pictures; some in the simulator. The newest eight: see [Apps](#apps) |
+| The 28 included apps | Their own checks and painted pictures; most also random touches; some in the simulator. The newest nine: see [Apps](#apps) |
 | Building apps | Helpers in the place of a paid model; one real 7B model |
 | Calendars and other services | Stand-ins and a made-up calendar |
 | LM Studio | Its real server on Linux with small models, up to version 0.5.0; later with small models in another program, or stand-ins |
-| Start files and updates | For real, by a program, on Linux and on GitHub's Windows machine and Mac |
+| Start files and updates | For real, by a program, on Linux; GitHub is set up to do the same on its Windows machine and Mac |
 
 ## Nobody has tried
 
@@ -34,15 +36,27 @@ code and looked at. "Helper" means an AI helper, not a person.
 - A screen reader, Safari, Firefox, or a Chinese input method.
 - Living with it: a noisy kitchen, a real meeting, two people speaking two languages, a whole day's battery.
 
+**No reports from the speech library.** On GitHub's Windows machines, Windows itself lists no source of
+reports for the running library once CanUEven's switch is set, and lists one without it
+(`bridge/test/windows-reports.test.mjs`). The switch is one the library has for its own tests and does not
+promise to keep; the same file checks that the library still has it. The Windows run of the start file
+plays a recorded sentence to the app and compares the words, and fails if it cannot
+(`bridge/test/real-start.mjs`). No PC of a person's own was tried.
+
+**Even's simulator** (0.9.5) is virtual glasses on a computer. It was used on Linux with the real speech
+part. The model there was a small real one (Qwen2.5 of 0.5B or 1.5B, run by another program at LM Studio's
+address) or a stand-in. A computer voice spoke most sentences, and it is often misheard. Mandarin from a
+computer voice is not understood at all, so most Mandarin screens were tried by typing.
 ## The automated checks
 
-`npm test` in `bridge` runs them. On Linux on December 22, 2026: 2,655 checks, 2,641 passed, 0 failed, 4 left out
-(one needs Windows, one GitHub's machines, two a file or program that was not on this computer) and 10 marked
-"waiting for a repair", which are counted apart.
+`npm test` in `bridge` runs them. The last full count written down is from Linux, on the joined version of 23 December
+2026: 3,900 passed, 0 failed, 5 left out. Pieces joined after that are not in this count.
 The stand-ins are for LM Studio, the cloud services, GitHub, Work IQ, the Even app, the connected services
 and the window program. For most faults that were found, a check was shown to fail before the fix and to
-pass after it. GitHub is set up to run the checks on Linux, Windows and a Mac for every proposed change. A
-few are left out on Windows, and the report of a run says why. The run counted here was on Linux only.
+pass after it. GitHub is set up to run the checks on its own Linux, Windows and Mac machines for every proposed change, and
+on each of the three to use the start file for real and to live a day with the app
+(`.github/workflows/checks.yml`). A few checks are left out on Windows, and the report of a run says why.
+This page does not say how the newest version did there: the run's own page on GitHub does.
 
 ## On the glasses
 
@@ -116,6 +130,9 @@ in wrongly; with a computer voice that happened once.
   pictures. The first seven were used by voice in the simulator, and Spin It and My Week were opened there
   by typing. The other twelve were not. Look Up was compared with an astronomy program at 2,000 moments. A
   real night sky and a dinner in real time were not tried.
+- **Home By:** own checks, among them a second calculation written separately that agreed with the app on
+  10,000 made-up days, and pictures from Even's simulator with made-up data. Real glasses, real voices, LM Studio
+  and a real calendar or to-do list were not tried.
 - **The eight picture apps** (Far Windows, Door Run, Big Climb, Money Tank, Paper Kites, Fridge Shelf, Fair
   Split, Coffee Round): own checks, and a check that what is said to the six that take private words stays in
   the app's own file and reaches no model at that moment. A helper who built none of them wore them in Even's
@@ -143,6 +160,16 @@ lets CanUEven register. The sign-ins that go wrong were tried with stand-ins. A 
 the simulator. A small real model (Qwen3 4B, in another program) chose the look-up for a few sentences:
 [what came out](lanes/connect-more.md#what-was-tried-and-with-what). That is far too few to say how often a
 small model picks right. A slow service was checked with short times, not watched with a real one.
+
+## The assistant with a real model
+
+One small model (Qwen3 4B, in another program than LM Studio, on Linux) was given 189 typed instructions that
+the builders had not seen, some with several wishes in one sentence. Helpers who had built none of it read
+the results: 69 right, 49 wrong, 61 not done and said so, 8 with no word about it, and 2 where the
+model claimed to have done something it had not. In 12 of all 200 sentences something was done wrongly or only
+in half, mostly on lists and timers. Nothing was sent without a tap. The apps switch
+in Settings was added after this count. The chat on the computer did 36 of 72 things right with this model and
+48 of 72 with no AI at all. No larger model, no Claude or ChatGPT, and no spoken sentences were measured.
 
 ## Screens on the computer and the phone
 
@@ -233,18 +260,18 @@ which. Some promises have no check, for example that a picture's place and time 
 it uses stand-ins, on Linux. The app's own window, run for real without a network, was seen to ask one outside
 server for a spelling list; that was repaired afterwards and checked with a stand-in.
 
-Ten checks are still marked "waiting for a repair". They stand for faults that were found earlier: a full
-disk leaving a half-written copy, a damaged file not named, a waiting question going to a cloud service chosen
-meanwhile, another website with the key being able to send a question, a change sent although the service
-altered it after "Do this?", a key repeated in a service's description, printing with `LOG_TEXT=1` around
-Work IQ, what an app kept after a Disconnect, and the own window fetching a spelling list. In the run counted
-here all ten passed, so the list in promises.md, which calls some of them broken, is older than the repairs.
-Nobody has gone through them again by hand.
+Checks for earlier faults were once marked "waiting for a repair". No check in `bridge/test` is marked so now.
+The list in promises.md, which calls some of them broken, is older than the repairs. Nobody has gone through
+them again by hand.
 
 - **What apps keep, with a cloud service:** stand-ins that record every request. Questions, orders and the
   chat on the computer sent none of it; an app's own question to the AI did carry what it keeps. Models on
   this computer and on another one (the same machine under another name) read what was found. No real
   cloud service or second computer.
+- **The apps switch and its tap:** stand-ins for OpenAI and Claude that record every request
+  (`bridge/test/apps-tap.test.mjs`), a real browser and Even's simulator. Off, the requests were the
+  same as with no app at all. No real cloud service, no real glasses, and no real model reading what
+  an app saved.
 
 ## Windows paths in answers
 

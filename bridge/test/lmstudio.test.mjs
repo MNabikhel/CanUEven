@@ -394,14 +394,17 @@ test('a model this computer has no room for is not tried again at every sign of 
   assert.equal((await health()).llm.ok, true);
 });
 
-test('a model that a question could not load: the first screen does not stay ready', async () => {
+test('a question that finds the model put away and cannot load it is told so in the screens\' words', async () => {
   const id = suggestModel().id;
   find(id).loaded_instances = [];
   lm.noRoom = true;
   try {
-    assert.notEqual((await ask('Capital of France?')).status, 200);
+    const got = await ask('what is the capital of France');
+    assert.match(got.json.error, /^LM Studio could not load the model\. Choose a smaller one/);
+    assert.doesNotMatch(got.json.error, /insufficient memory/);
+    assert.match(log, /LM Studio could not load the model \(.*insufficient memory.*\)/, 'the reason is in the window');
     const h = await health();
-    assert.deepEqual([h.llm.ok, h.llm.code], [false, 'not loaded']);
+    assert.deepEqual([h.llm.ok, h.llm.code], [false, 'not loaded'], 'the first screen does not say it is ready');
   } finally {
     lm.noRoom = false;
   }
@@ -949,7 +952,7 @@ test('an app that only the model on this computer may change gets the room too, 
       let id = 'a'.repeat(12);
       if (kind === 'page') { fs.mkdirSync(path.join(b.home, 'apps'), { recursive: true }); fs.writeFileSync(path.join(b.home, 'apps', `${id}.json`), JSON.stringify({ name: 'One', request: 'one', model: 'x', stays: true })); fs.writeFileSync(path.join(b.home, 'apps', `${id}.html`), '<p>1</p>'); }
       else id = makeGlassStore(path.join(b.home, 'apps'), { included: path.join(b.home, 'none') }).save('', { kind: 'glasses', name: 'One', about: '', uses: [], stays: true }, code);
-      const r = kind === 'page' ? await b.ask('POST', `apps/${id}/change`, { request: 'bigger' }) : await b.ask('POST', 'pc/own-apps-change', { id, request: 'bigger' });
+      const r = kind === 'page' ? await b.ask('POST', `apps/${id}/change`, { request: 'bigger', stays: false, since: Date.now() + 1 }) : await b.ask('POST', 'pc/own-apps-change', { id, request: 'bigger', stays: false, since: Date.now() + 1 });
       assert.equal(r.status, 200, JSON.stringify(r));
       await until('the change', () => urls.includes('/v1/chat/completions'), 20000);
       assert.deepEqual(urls.slice(0, 3), ['/api/v1/models/unload', '/api/v1/chat', '/v1/chat/completions'], `${kind}: loaded again first`); assert.equal(m.loaded_instances[0].config.context_length, 16384);

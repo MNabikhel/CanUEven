@@ -95,11 +95,13 @@ if (process.argv[2] === HELPER && process.send) {
 // ---- the text ---------------------------------------------------------------------------
 /** What the window says as soon as CanUEven runs. `opened`: the browser was asked to show the screen, which
  *  shows the rest (the phone's code and addresses too), so a few lines do. Otherwise everything is said here. */
-export function runningText({ opened, screen, ways = [], localOnly, workIq, lang }) {
-  if (opened) return ['', say('CanUEven is running. Its screen opens in your web browser.', lang), say('Leave this window open: closing it stops CanUEven.', lang),
+export function runningText({ opened, screen, ways = [], localOnly, workIq, coming, lang }) {
+  // said in one breath with "running": the window must not look finished while a part is still on its way
+  const still = coming ? [say('One part is still coming: the speech model (about {0} MB). You can already set up the rest.', lang).replace('{0}', coming)] : [];
+  if (opened) return ['', say('CanUEven is running. Its screen opens in your web browser.', lang), ...still, say('Leave this window open: closing it stops CanUEven.', lang),
     say('No screen? Copy this address into a browser on this computer:', lang), `  ${screen}`,
     say('Keep that address to yourself: it holds the key to CanUEven.', lang), ''].join('\n');
-  return ['', 'CanUEven is running.', '',
+  return ['', 'CanUEven is running.', ...still, '',
     `  App screen:     ${screen}`,
     '                  (on this computer only; it shows the QR code for the phone and the settings)',
     ...ways.map((w, i) => `  ${i ? '               ' : 'For the phone: '} ${w.url}   [${w.label.split(':')[0]}]`),
@@ -112,8 +114,8 @@ export function runningText({ opened, screen, ways = [], localOnly, workIq, lang
 export function firstStartNote({ platform, localOnly, firstTime, lang }) {
   if (platform !== 'win32' || localOnly || !firstTime) return '';
   return ['', ...['Windows may now ask whether Node.js may be reached over the network. That is CanUEven, for your phone.',
-    'Allow it for Private networks. On a company computer where you may not, press Cancel:',
-    'everything on this computer still works.'].map((line) => say(line, lang)), ''].join('\n');
+    'On a computer from work: stop here and ask IT first. On your own, allow it for Private',
+    'networks. If you press Cancel, everything on this computer still works.'].map((line) => say(line, lang)), ''].join('\n');
 }
 
 /** What follows once the model and speech-to-text were asked. With the screen open: only what is not

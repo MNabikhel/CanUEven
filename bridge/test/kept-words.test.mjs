@@ -1,0 +1,186 @@
+// With a cloud service chosen, a sentence that asks to keep something is offered as a note here and not sent.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { asksToKeep } from '../features/kept.mjs';
+import { cleanEnv, stopped } from './helpers.mjs';
+import { freePort } from './fixtures/port.mjs';
+import kept from '../glasses/kept.js';
+
+const KEEP = [
+  'between us, remember Aidan failed the drug test', "remember this but don't send it anywhere, the code is under the mat", 'put it in my notes that Gus owes me ten',
+  'put in my notes that the key is with Ann', 'add to my notes that Priti is leaving', 'private note, Sam was crying today', 'for the file, Lee was late again', 'Ann wants a raise, make a note of that',
+  'delete the Priti note', 'forget the Priti note', "what's in my notes about Gus", 'note that the boiler man is Raj', 'note to self buy a gift for Mo', 'remember Kim is allergic to nuts',
+  'please remember that my locker is 12', 'can you remember that Jo hates fish', 'jot down that I paid Max', 'write this down, Friday at the lake', "don't tell anyone but I am quitting", 'off the record, the boss is ill',
+  'keep this between us, Ray was fired', 'save this, the gate code is 4411', 'Tom lent me 50, keep that private', 'take a note for Dana about the roof',
+  '记住小王没通过体检', '私下说一下，老张要走了', '帮我记一下，钥匙在阿梅那里', '记下来别告诉别人，我要辞职了', '这件事保密，经理病了', '备注一下，李雷又迟到了', '我的笔记里有什么关于小明的', '删掉关于小王的笔记', '記住阿強對花生過敏', '別告訴別人，我下週走',
+];
+const ASK = ['How do I organize my notes better?', 'Can you explain my notes app settings?', "Don't tell me the ending of Hamlet, just the setup", 'Is it true that what happens between us and the sun matters?', '请解释一下为什么医生不要告诉病人坏消息', 
+  'how do I remember names?', 'do you remember who won the 1998 world cup', 'what does off the record mean in a meeting?', 'how can I save money on food', 'why do we forget dreams',
+  'what is a good note to start a song on', 'who wrote Notes from Underground', 'how do you keep bread fresh', 'is it rude to write things down in a meeting', 'can a dog remember its owner after years',
+  'tell me how memory works', 'keep going', 'save me a trip and tell me the opening hours of a usual bank', 'remember when the internet was young? what was it like', 'what should I note about a lease before signing?',
+  'does writing it down help you remember it?', 'how do secrets affect friendships', 'where does the word private come from', 'which keeps longer, rice or pasta', 'are musical notes the same everywhere',
+  '怎么记住人的名字', '你记得1998年世界杯谁赢了吗', '如何省钱？', '为什么人会忘记梦？', '笔记本电脑哪个牌子好', '什么是私有制', '怎麼記住單字', '記憶力可以訓練嗎',
+];
+test('what asks to be kept is not a question for a cloud service, and a question stays one', () => {
+  assert.ok(KEEP.length + ASK.length >= 60);
+  assert.deepEqual(KEEP.filter((s) => !asksToKeep(s)), [], 'these would be sent');
+  assert.deepEqual(ASK.filter((s) => asksToKeep(s)), [], 'these are questions');
+});
+
+test('through the whole program: none of them reaches the cloud service that answers, nor goes along with the next question', async () => {
+  const sent = [];
+  const cloud = http.createServer(async (req, res) => { let body = ''; for await (const c of req) body += c; if (req.method === 'POST') sent.push(body); res.setHeader('content-type', 'application/json'); res.end(JSON.stringify(req.method === 'GET' ? { data: [{ id: 'gpt-6.3-astra' }] } : { choices: [{ message: { role: 'assistant', content: 'An answer.' }, finish_reason: 'stop' }] })); });
+  await new Promise((r) => { cloud.listen(0, '127.0.0.1', r); });
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-words-')), port = await freePort(), key = 'try-key-0123456789abcdefgh';
+  const child = spawn(process.execPath, [fileURLToPath(new URL('../server.mjs', import.meta.url))], { env: cleanEnv({ DATA_DIR: dir, SETTINGS_FILE: path.join(dir, 'settings.env'), HOST: '127.0.0.1', PORT: String(port), BRIDGE_TOKEN: key, OPEN_BROWSER: '0', STT_CMD: 'x', PROVIDER: 'openai', OPENAI_API_KEY: 'sk-made-up', OPENAI_BASE_URL: `http://127.0.0.1:${cloud.address().port}/v1` }) });
+  const ask = (text) => fetch(`http://127.0.0.1:${port}/k/${key}/ask-text`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text }) }).then((r) => r.text());
+  try {
+    for (let i = 0; i < 300 && !(await fetch(`http://127.0.0.1:${port}/k/${key}/health`).catch(() => null))?.ok; i++) await new Promise((r) => { setTimeout(r, 100); });
+    // each is answered as it should be, not merely not sent: a rule that crashes also sends nothing
+    const wrong = [];
+    for (const s of KEEP) { const got = await ask(s); if (/An answer\.|"type":"error"|is not a function/.test(got) || !/Not sent to ChatGPT|没有发送给 ChatGPT|沒有發送給 ChatGPT|Not kept|Nothing is kept|没有记|沒有記|没有打开|没有记下|沒有記下/.test(got)) wrong.push([s, got.slice(0, 300)]); }
+    assert.deepEqual(wrong, []);
+    assert.match(await ask('private note, the spare key is in the shed'), /Not sent to ChatGPT/, 'the company is named');
+    // an opening with a question behind it: nothing of it goes before the tap, in English and in Chinese
+    const openings = ['between us, ', 'private note: ', 'off the record, ', 'private: ', 'confidential, ', 'between you and me, ', 'for the file, ', '保密，', '别告诉别人，', '私下说，'];
+    const questions = [['what should I do about Vera drinking at work', 'Vera'], ['how much is Vera paid', 'Vera'], ['why does my boss hate Vera', 'Vera'], ['王芳上班喝酒我该怎么办', '王芳'], ['为什么老板讨厌王芳？', '王芳']];
+    const early = [];
+    for (const o of openings) for (const [q] of questions) { const before = sent.length; await ask(o + q); if (sent.slice(before).some((b) => /Vera|王芳/.test(b))) early.push(o + q); }
+    assert.deepEqual(early, []);
+    const notes = 'put it in my notes that Heron owes me ten';
+    assert.match(await (await fetch(`http://127.0.0.1:${port}/k/${key}/chat/say`, { method: 'POST', headers: { 'content-type': 'application/json', origin: `http://127.0.0.1:${port}` }, body: JSON.stringify({ text: notes, language: 'en', anyway: true }) })).text(), /An answer\./);
+    assert.ok(sent.some((b) => b.includes('Heron')), 'the button does send');
+    // the chat, with notes off: a button asks the AI after all, and only the press sends the words
+    const chat = async (route, body) => (await fetch(`http://127.0.0.1:${port}/k/${key}/${route}`, { method: 'POST', headers: { 'content-type': 'application/json', origin: `http://127.0.0.1:${port}` }, body: JSON.stringify(body) })).text();
+    const kestrel = 'between us, the Kestrel door sticks', said = await chat('chat/say', { text: kestrel, language: 'en' });
+    assert.match(said, /Not sent to ChatGPT/); assert.match(said, /"anyway":"between us, the Kestrel door sticks"/);
+    assert.ok(!sent.some((b) => b.includes('Kestrel')), 'not before the press');
+    assert.match(await chat('do/kept-ask', { text: kestrel, company: 'Claude' }), /Your AI is ChatGPT now\. Ask again\./);
+    await chat('chat/say', { text: kestrel, language: 'en', anyway: true });
+    assert.ok(sent.some((b) => b.includes('Kestrel')), 'sent after the press');
+    await ask('Why is the sky blue?');
+    assert.ok(sent.some((b) => b.includes('sky blue')), 'a question is still asked');
+    for (const word of ['Aidan', 'under the mat', 'Gus', 'Priti', 'Sam was crying', 'Raj', '4411', '小王', '李雷']) assert.ok(!sent.some((b) => b.includes(word)), `${word} left the computer`);
+  } finally { await stopped(child); cloud.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('on the glasses: a tap keeps it here, a swipe asks the service after all, and only then', async () => {
+  const run = async (touch) => {
+    const posts = [], asked = [];
+    let t = 1000;
+    const tool = kept.create({ now: () => t, open: () => {}, leave() {}, redraw() {}, isOpen: () => true, post: async (name) => { posts.push(name); return { ok: true }; }, ask: (q) => asked.push(q), sure: () => true });
+    tool.take({ kind: 'kept', do: 'keep', id: 'a1', text: 'private note, buy ink', ask: 'private note, buy ink', company: 'ChatGPT', lang: 'en' });
+    assert.match(tool.lines().join('\n'), /Tap: keep it here {3}Swipe: ask ChatGPT/);
+    t += 2000; tool[touch](); await new Promise((r) => { setTimeout(r, 10); });
+    return { posts, asked };
+  };
+  assert.deepEqual(await run('tap'), { posts: ['kept-yes'], asked: [] });
+  assert.deepEqual(await run('down'), { posts: ['kept-no', 'kept-ask'], asked: ['private note, buy ink'] });
+  assert.deepEqual(await run('close'), { posts: ['kept-no'], asked: [] });
+});
+
+test('on the glasses: when another company answers by now, nothing is asked and it says so', async () => {
+  const asked = [], posts = [];
+  let t = 1000;
+  const tool = kept.create({ now: () => t, open: () => {}, leave() {}, redraw() {}, isOpen: () => true, post: async (name, body) => { posts.push(body.company); return { ok: false, en: 'Your AI is Claude now. Ask again.', zh: '' }; }, ask: (q) => asked.push(q), sure: () => true });
+  tool.take({ kind: 'kept', do: 'send', text: 'between us, buy ink', ask: 'between us, buy ink', company: 'ChatGPT', lang: 'en' });
+  t += 2000; tool.tap(); await new Promise((r) => { setTimeout(r, 10); });
+  assert.deepEqual({ posts, asked }, { posts: ['ChatGPT'], asked: [] }); assert.match(tool.lines().join(' '), /Your AI is Claude now/);
+});
+
+test('a question about the notes is not offered to be kept, and can be sent with one tap', async () => {
+  const { keptWords } = await import('../features/kept.mjs');
+  const got = await keptWords.run({ text: 'what do my notes say about owing' }, { cfg: { provider: { cloud: true, name: 'OpenAI' } }, folder: path.join(os.tmpdir(), 'no-such-folder') });
+  assert.match(got.reply, /Not sent to ChatGPT: it asks about your notes/); assert.equal(got.tool.do, 'send');
+});
+
+test('on the glasses with notes off: it says so, a tap asks the service, a double tap does not', async () => {
+  const run = async (touch) => {
+    const posts = [], asked = [];
+    let t = 1000;
+    const tool = kept.create({ now: () => t, open: () => {}, leave() {}, redraw() {}, isOpen: () => true, post: async (name) => { posts.push(name); return { ok: true }; }, ask: (q) => asked.push(q), sure: () => true });
+    tool.take({ kind: 'kept', do: 'send', text: 'between us, buy ink', ask: 'between us, buy ink', company: 'ChatGPT', lang: 'en' });
+    assert.match(tool.lines().join('\n'), /Not sent to ChatGPT\.[^]*Tap: ask ChatGPT/);
+    t += 2000; tool[touch](); await new Promise((r) => { setTimeout(r, 10); });
+    return { posts, asked };
+  };
+  assert.deepEqual(await run('tap'), { posts: ['kept-ask'], asked: ['between us, buy ink'] });
+  assert.deepEqual(await run('close'), { posts: [], asked: [] });
+});
+
+test('for a day after Work IQ was on, nothing at all leaves for a cloud service that builds', async () => {
+  const { sendToBuild, holdsBack } = await import('../builder/stays.mjs');
+  let sent = 0;
+  const cloudBuilder = { cloud: true, ask: () => ++sent }, here = { cloud: false, ask: () => ++sent };
+  holdsBack(() => true);                      // no look: nothing leaves
+  assert.throws(() => sendToBuild(cloudBuilder, { tapped: true }, {}), /nothing was sent/);
+  assert.equal(sent, 0);
+  sendToBuild(here, { tapped: true }, {});
+  holdsBack(() => false);
+  sendToBuild(cloudBuilder, { tapped: true }, {});
+  assert.equal(sent, 2);
+});
+
+test('the day after Work IQ: every way to start a build asks first, and only the ticket for those very words sends them, once', async () => {
+  const sent = [];
+  const cloud = http.createServer(async (req, res) => { let body = ''; for await (const c of req) body += c; if (req.method === 'POST') sent.push(body); res.setHeader('content-type', 'application/json'); res.end(JSON.stringify(req.method === 'GET' ? { data: [{ id: 'gpt-6.3-astra' }] } : { choices: [{ message: { role: 'assistant', content: 'no code' }, finish_reason: 'stop' }] })); });
+  await new Promise((r) => { cloud.listen(0, '127.0.0.1', r); });
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-look-')), port = await freePort(), key = 'try-key-0123456789abcdefgh';
+  fs.mkdirSync(path.join(dir, '.local')); fs.writeFileSync(path.join(dir, '.local', 'workiq-on-at'), String(Date.now() - 3600_000));
+  const child = spawn(process.execPath, [fileURLToPath(new URL('../server.mjs', import.meta.url))], { env: cleanEnv({ DATA_DIR: dir, SETTINGS_FILE: path.join(dir, 'settings.env'), HOST: '127.0.0.1', PORT: String(port), BRIDGE_TOKEN: key, OPEN_BROWSER: '0', STT_CMD: 'x', PROVIDER: 'openai', OPENAI_API_KEY: 'sk-made-up', OPENAI_BASE_URL: `http://127.0.0.1:${cloud.address().port}/v1` }) });
+  const post = async (route, body) => { const r = await fetch(`http://127.0.0.1:${port}/k/${key}/${route}`, { method: 'POST', headers: { 'content-type': 'application/json', origin: `http://127.0.0.1:${port}` }, body: JSON.stringify({ stays: false, since: Date.now() + 1, ...body }) }); return { status: r.status, ...(await r.json().catch(() => ({}))) }; };
+  const calls = async () => { await new Promise((r) => { setTimeout(r, 700); }); return sent.length; };
+  try {
+    for (let i = 0; i < 300 && !(await fetch(`http://127.0.0.1:${port}/k/${key}/health`).catch(() => null))?.ok; i++) await new Promise((r) => { setTimeout(r, 100); });
+    const own = (await (await fetch(`http://127.0.0.1:${port}/k/${key}/pc/own-apps`)).json()).apps[0].id;
+    const ways = [['apps', {}], ['apps/aaaaaaaaaaaa/change', {}], ['pc/own-apps-build', { where: 'glasses' }], ['pc/own-apps-change', { id: own }]];
+    for (const [route, more] of ways) {
+      const no = await post(route, { ...more, request: 'count the Kestrel days', look: 'made-up' });
+      assert.equal(no.status, 409, `${route}: ${JSON.stringify(no)}`); assert.equal(no.look?.words, 'count the Kestrel days', route);
+    }
+    assert.equal(await calls(), 0, 'nothing left without the ticket');
+    // the answer to "what should it do?" is new words: shown and asked for by itself
+    const open = { where: 'glasses', request: 'make me an app' }, first = await post('pc/own-apps-build', open), job = await post('pc/own-apps-build', { ...open, look: first.look?.look });
+    assert.equal(job.status, 200, JSON.stringify(job));
+    const answer = { id: job.id, text: 'count the Heron eggs' }, held = await post('pc/own-apps-answer', answer);
+    assert.equal(held.status, 409, JSON.stringify(held)); assert.equal(held.look?.words, answer.text);
+    await calls(); assert.ok(!sent.join().includes('Heron'), 'not before the press');
+    assert.equal((await post('pc/own-apps-answer', { ...answer, look: held.look.look })).status, 200);
+    await calls(); assert.ok(sent.join().includes('Heron'), 'sent after the press');
+    for (const [route, more] of [ways[0], ways[2]]) {
+      const words = `a counter for ${route}`, { look } = await post(route, { ...more, request: words });
+      assert.equal((await post(route, { ...more, request: `${words} and more`, look: look.look })).status, 409, 'other words');
+      const before = sent.length, yes = await post(route, { ...more, request: words, look: look.look });
+      assert.equal(yes.status, 200, JSON.stringify(yes)); assert.ok(await calls() > before, `${route}: sent after the press`);
+      assert.equal((await post(route, { ...more, request: words, look: look.look })).status, 409, 'only once');
+    }
+  } finally { await stopped(child); cloud.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('after Work IQ, words go to a company only from a page that shows that company; "forget everything" claims nothing untrue', async () => {
+  const sentOut = [];
+  const cloud = http.createServer(async (req, res) => { let body = ''; for await (const c of req) body += c; if (req.method === 'POST') sentOut.push(body); res.setHeader('content-type', 'application/json'); res.end(JSON.stringify(req.method === 'GET' ? { data: [{ id: 'gpt-6.3-astra' }] } : { choices: [{ message: { role: 'assistant', content: 'An answer.' }, finish_reason: 'stop' }] })); });
+  await new Promise((r) => { cloud.listen(0, '127.0.0.1', r); });
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-shown-')), port = await freePort(), key = 'try-key-0123456789abcdefgh';
+  fs.mkdirSync(path.join(dir, '.local')); fs.writeFileSync(path.join(dir, '.local', 'workiq-on-at'), String(Date.now() - 3600_000));
+  const child = spawn(process.execPath, [fileURLToPath(new URL('../server.mjs', import.meta.url))], { env: cleanEnv({ DATA_DIR: dir, SETTINGS_FILE: path.join(dir, 'settings.env'), HOST: '127.0.0.1', PORT: String(port), BRIDGE_TOKEN: key, OPEN_BROWSER: '0', STT_CMD: 'x', PROVIDER: 'openai', OPENAI_API_KEY: 'sk-made-up', OPENAI_BASE_URL: `http://127.0.0.1:${cloud.address().port}/v1` }) });
+  const ask = async (text, shown) => { const r = await fetch(`http://127.0.0.1:${port}/k/${key}/ask-text`, { method: 'POST', headers: { 'content-type': 'application/json', ...(shown ? { 'x-canueven-shown': shown } : {}) }, body: JSON.stringify({ text }) }); return { status: r.status, text: await r.text() }; };
+  try {
+    for (let i = 0; i < 300 && !(await fetch(`http://127.0.0.1:${port}/k/${key}/health`).catch(() => null))?.ok; i++) await new Promise((r) => { setTimeout(r, 100); });
+    assert.doesNotMatch((await ask('forget everything', 'OpenAI')).text, /already sent/, 'nothing has been sent');
+    for (const shown of ['', 'here', 'Claude']) { const no = await ask('why is the Heron sky blue', shown); assert.equal(no.status, 409, shown); assert.match(no.text, /Your AI is OpenAI now/); }
+    assert.equal(sentOut.length, 0, 'nothing went');
+    // the phone comes in under the computer's network name, not as this computer: the same, typed and spoken
+    const phone = (route, type, body) => new Promise((done, fail) => { const r = http.request({ host: '127.0.0.1', port, method: 'POST', path: `/k/${key}/${route}`, headers: { host: `192.168.0.9:${port}`, 'content-type': type, 'x-canueven-shown': 'here' } }, (res) => { let text = ''; res.on('data', (c) => { text += c; }); res.on('end', () => done({ status: res.statusCode, text })); }); r.on('error', fail); r.end(body); });
+    for (const got of [await phone('ask-text', 'application/json', JSON.stringify({ text: 'why is the Heron sky blue' })), await phone('ask-audio', 'audio/wav', Buffer.alloc(3200))]) { assert.equal(got.status, 409, got.text); assert.match(got.text, /Your AI is OpenAI now/); }
+    assert.equal(sentOut.length, 0, 'nothing went from the phone');
+    assert.match((await ask('why is the sky blue', 'OpenAI')).text, /An answer/);
+    assert.match((await ask('forget everything', 'OpenAI')).text, /already sent to OpenAI/);
+  } finally { await stopped(child); cloud.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+});

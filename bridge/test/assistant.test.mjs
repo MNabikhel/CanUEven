@@ -14,6 +14,8 @@ import { mayUse, setUse, rows, FILE } from '../assistant/allowed.mjs';
 import { PHRASES, byRule } from '../assistant/own.mjs';
 import { fill } from '../assistant/phrases.mjs';
 import * as assistant from '../assistant/index.mjs';
+import { SAID } from '../glassapps/runner.mjs';
+SAID.ms = 20000;   // not about slowness: a busy computer must not fail these
 
 const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'assistant-'));
 const NEAR = { provider: { cloud: false, name: 'LM Studio' }, llmUrl: 'http://127.0.0.1:1234/v1', builder: { questionsHere: true } };
@@ -54,13 +56,13 @@ test('"open my push-up app and add ten": the app that was named gets the rest, a
   const back = await say('undo that', { about: { kind: 'did', id: r.tool.id } }); assert.equal(back.reply, 'Taken back.'); assert.deepEqual(store.kept(pushups), {});
 });
 test('an app a model wrote gets no words because a phrase fits, only when it is named or on the display', async () => {
-  assert.equal(await say('add ten'), null); assert.deepEqual(store.kept(pushups), {});
+  assert.equal((await say('add ten')).reply, 'Add ten to what?'); assert.deepEqual(store.kept(pushups), {});
   const r = await say('add ten to Push-ups'); assert.match(r.reply, /10 today/); assert.deepEqual(store.kept(pushups), { n: 10 });
   assistant.seen(r.tool.id); store.forgetKept(pushups); runner.drop(pushups);
 });
 test('switched off: not named to a model, not changed, not opened', async () => {
   setUse(folder, `app:${pushups}`, false);
-  assert.match((await say('add ten to Push-ups')).reply, /Push-ups is switched off/); assert.deepEqual(store.kept(pushups), {});
+  assert.match((await say('add ten to Push-ups')).reply, /Switched off for the assistant: Push-ups/); assert.deepEqual(store.kept(pushups), {});
   assert.equal(rows({ folder, apps: store.list() }).rows.find((x) => x.id === `app:${pushups}`).on, false);
   setUse(folder, `app:${pushups}`, true); assert.ok(mayUse(folder)('app:made-later'));
   fs.writeFileSync(path.join(folder, FILE), '{'); assert.equal(mayUse(folder)('own:timers'), false); setUse(folder, 'own:notes', true); assert.ok(mayUse(folder)('own:timers'));
@@ -131,7 +133,7 @@ test('an app with an ordinary word as its name is named only when the sentence s
   store.remove(today); store.remove(water);
 });
 test('a model\'s pick between two apps that would both take a change does not skip "which one?"', async () => {
-  const ids = ['One', 'Two'].map((name) => store.save('', { name, stays: false, recipe: 'daily', hears: { en: ['I fed {text}'] } }, `app({ start(g) { g.show('x'); }, said(g, words) { g.save('n', words); g.show('noted'); } });`));
+  const ids = ['One', 'Two'].map((name) => store.save('', { name, stays: false, recipe: { kind: 'daily', fields: {} }, hears: { en: ['I fed {text}'] } }, `app({ start(g) { g.show('x'); }, said(g, words) { g.save('n', words); g.show('noted'); } });`));
   model = () => 'USE 1\ntext: the cat'; const r = await say('I just think I fed the cat this morning, mark it'); model = () => 'NONE';
   assert.ok(asked.length); assert.match(r.reply, /Which one/); for (const id of ids) { assert.deepEqual(store.kept(id), {}); store.remove(id); }
 });
@@ -143,7 +145,7 @@ test('the app on the display counts as named, but only when it really is open he
 });
 
 test('taking something away waits for a tap, in an app that came with CanUEven too', async () => {
-  const { byApp, namedApps, usable } = await import('../assistant/apps.mjs'), id = store.save('', { name: 'Shelf', stays: false, recipe: 'daily', hears: { en: ['drop {text}'] } }, `app({ start(g) { g.show('x'); }, said(g) { g.save('l', ['a']); g.show('gone'); } });`);
+  const { byApp, namedApps, usable } = await import('../assistant/apps.mjs'), id = store.save('', { name: 'Shelf', stays: false, recipe: { kind: 'daily', fields: {} }, hears: { en: ['drop {text}'] } }, `app({ start(g) { g.show('x'); }, said(g) { g.save('l', ['a']); g.show('gone'); } });`);
   store.keep(id, { l: ['a', 'b'] });
   const ctx = ctxOf('drop b'), app = { ...usable(ctx, () => true).find((a) => a.id === id), included: true };
   const [way] = await byApp('drop b', ctx, { may: () => true, app, named: namedApps(['open Shelf'], [app]) });
@@ -162,7 +164,10 @@ test('"what do I have about ...?" with a note that fits still looks in the apps'
   store.keep(pushups, { note: 'Rome trip: train at ten' });
   assert.ok((await wide('What do I have about the Rome trip?', ctxOf('What do I have about the Rome trip?'))).steps.length);
   const at = (name) => FEATURES.findIndex((f) => f.name === name && f.match?.name === 'planWide'); assert.ok(at('assistant') !== -1 && at('assistant') < FEATURES.findIndex((f) => f.name === 'kept'));
-  store.forgetKept(pushups); assert.equal(await wide('What do I have about the Rome trip?', ctxOf('What do I have about the Rome trip?')), null);
+  store.forgetKept(pushups);
+  // the made-up calendar is connected here, and was asked: that is said, beside the ordinary answer
+  const none = await wide('What do I have about the Rome trip?', ctxOf('What do I have about the Rome trip?'));
+  assert.deepEqual(none.steps.map((s) => s.ways[0].of.id), ['own:answer', 'own:looked']);
 });
 test('taking back by voice: only timers and lines, or the app changed since', async () => {
   const back = (id) => say('undo that', { about: { kind: 'did', id } });
@@ -212,4 +217,9 @@ test('after "open" and a name, the rest is for that app, also with a verb of its
     assert.deepEqual(ways('open Kettle and pour milk'), [['open Kettle', 'pour milk']]);
     const r = await say('open Kettle and pour milk'); assert.equal(r.by, 'assistant'); assert.equal(store.kept(id).last, 'milk');
   } finally { runner.drop(id); store.remove(id); }
+});
+test('the card says the name of an app once, not again from the heading of its screen', async () => {
+  const r = await say('add ten to Push-ups');
+  assert.equal(r.reply, 'Push-ups: 10 today'); assert.deepEqual(r.tool.lines.map((l) => [l.from, l.text]), [['Push-ups', '10 today']]);
+  assistant.seen(r.tool.id); store.forgetKept(pushups); runner.drop(pushups);
 });

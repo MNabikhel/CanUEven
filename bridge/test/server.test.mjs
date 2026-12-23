@@ -7,7 +7,9 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
+import { gunzipSync } from 'node:zlib';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { makePages } from '../pages.mjs';
 import { stillRunning, cleanEnv as withoutShellSettings } from './helpers.mjs';
 import { freePort } from './fixtures/port.mjs';
 
@@ -174,6 +176,70 @@ test('with the key, the phone gets the app page, the SDK and the status', async 
     const r = await request(port, method, k(route), { headers: foreign });
     assert.deepEqual(Object.keys(r.headers).filter((h) => h.startsWith('access-control-')), [], `${method} ${route}`);
   }
+});
+
+/** A request as a browser makes it, with the bytes as they came. */
+const bytesOf = (route, headers) => new Promise((resolve, reject) => {
+  http.get({ host: '127.0.0.1', port, path: k(route), headers }, (res) => {
+    const parts = []; res.on('data', (c) => parts.push(c)); res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(parts) }));
+  }).on('error', reject);
+});
+const onDisk = (address) => fs.readFileSync(path.join(here, '..', ...(address === 'sdk.js' ? ['node_modules/@evenrealities/even_hub_sdk/dist/index.js'] : [address])));
+
+test('pages and scripts are sent compressed to a browser that takes it, and answers never are', async () => {
+  for (const route of ['', 'sdk.js', 'glasses/index.js']) {
+    const small = await bytesOf(route, { ...asPhone(port), 'Accept-Encoding': 'gzip, deflate' }), plain = await bytesOf(route, asPhone(port));
+    assert.equal(small.headers['content-encoding'], 'gzip', route); assert.equal(small.headers.vary, 'Accept-Encoding');
+    assert.ok(small.body.length < plain.body.length / 2, route);
+    assert.deepEqual(gunzipSync(small.body), plain.body, route);
+    for (const takes of ['identity', 'gzip;q=0', 'br']) assert.equal((await bytesOf(route, { ...asPhone(port), 'Accept-Encoding': takes })).headers['content-encoding'], undefined, takes);
+  }
+  const health = await bytesOf('health', { ...asPhone(port), 'Accept-Encoding': 'gzip' });
+  const asked = await request(port, 'POST', k('ask-text'), { headers: { ...asPhone(port), 'Content-Type': 'application/json', 'Accept-Encoding': 'gzip' }, body: JSON.stringify({ text: 'What is two plus two?' }) });
+  for (const r of [health, asked]) { assert.equal(r.status, 200); assert.equal(r.headers['content-encoding'], undefined); assert.equal(r.headers['cache-control'], 'no-store'); }
+});
+
+test('each page names all the scripts it needs at once, by version; scripts go out packed and the browser keeps none', async () => {
+  for (const [route, headers] of [['', asPhone(port)], ['panel', onPc(port)]]) {
+    const page = await bytesOf(route, headers), html = page.body.toString();
+    assert.equal(page.headers['cache-control'], 'no-store', 'the page itself is asked for each time');
+    const [, version] = html.match(/["']\.\/v\/([0-9a-f]{16})\//), ahead = [...html.matchAll(/<link rel="modulepreload" href="([^"]+)">/g)].map((m) => m[1]);
+    // what a browser would find, import by import: the same script under two addresses would run twice
+    // needed: before the page can start, not one that import() fetches when the script gets there
+    const found = new Set(), needed = new Set(), look = async (address, now) => {
+      if (found.has(address) && (!now || needed.has(address))) return;
+      found.add(address);
+      if (now) needed.add(address);
+      const r = await bytesOf(address, { ...headers, 'Accept-Encoding': 'gzip' });
+      assert.equal(r.status, 200, address); assert.equal(r.headers['cache-control'], 'no-store', address);
+      assert.equal(r.headers['content-encoding'], 'gzip', address);
+      const body = gunzipSync(r.body);
+      assert.deepEqual(body, onDisk(address.replace(`v/${version}/`, '')), address);
+      for (const [, later, to] of body.toString().matchAll(/(?:^(?:import|export)\b(?!\()[^'"]*?(?:from )?|\bimport(\()\s*)'(\.[^']+)'/gm)) await look(path.posix.join(path.posix.dirname(address), to), now && !later);
+    };
+    for (const [, , to] of html.replace(/<link rel="modulepreload"[^>]*>/g, '').matchAll(/(?:from |src=)(['"])([^'"]+\.js)\1/g)) { assert.ok(to.startsWith(`./v/${version}/`), to); await look(to.slice(2), true); }
+    assert.ok(needed.size >= 5); assert.deepEqual([...ahead].sort(), [...needed].sort(), route);
+  }
+  const old = await bytesOf('v/0123456789abcdef/glasses/index.js', asPhone(port));
+  assert.equal(old.headers['cache-control'], 'no-store', 'a version from before a restart: the script as it is now'); assert.deepEqual(old.body, onDisk('glasses/index.js'));
+  const [, mine] = (await bytesOf('panel', onPc(port))).body.toString().match(/v\/([0-9a-f]{16})\//);
+  for (const route of ['panel.js', 'panel/index.js', 'health', 'glasses/none.js', 'glasses/../server.js']) assert.equal((await bytesOf(`v/${mine}/${route}`, asPhone(port))).status, 404, route);
+});
+
+test('a script that changes has another address, and a page that is open keeps the scripts it came with', () => {
+  const dir = fs.mkdtempSync(path.join(dataDir, 'pages-')), at = (f) => path.join(dir, f), req = { headers: {} };
+  fs.writeFileSync(at('app.html'), '<head></head><script type="module">import "./one.js";</script>');
+  fs.writeFileSync(at('one.js'), "import './two.js'; const later = () => import('./three.js');"); fs.writeFileSync(at('two.js'), '1'); fs.writeFileSync(at('three.js'), '1');
+  const pages = makePages((address) => at(address)), open = () => pages.page(req, at('app.html')).body.toString(), versionOf = (html) => html.match(/v\/(\w+)\/one\.js/)[1];
+  const first = open(), was = versionOf(first);
+  assert.equal(versionOf(open()), was, 'nothing changed: the browser has them all');
+  assert.doesNotMatch(first, /three/, 'what is fetched only when needed is not fetched ahead');
+  fs.writeFileSync(at('two.js'), '2');
+  assert.equal(pages.script(req, 'two.js', was).body.toString(), '1', 'not half of one version and half of another');
+  assert.equal(pages.script(req, 'two.js').body.toString(), '2');
+  const now = versionOf(open()); assert.notEqual(now, was);
+  assert.equal(pages.script(req, 'two.js', now).body.toString(), '2');
+  fs.writeFileSync(at('three.js'), '2'); assert.notEqual(versionOf(open()), now, 'also one that is fetched later');
 });
 
 test('the bridge key is made on first start, readable only by this user, and kept', async () => {
@@ -424,11 +490,9 @@ test('opening or reloading a screen by its name in the address leaves the menu i
 
 test("the room kept clear for Settings' Save bar is kept only on Settings, so Try it opens at its top", () => {
   const html = fs.readFileSync(path.join(here, '..', 'panel.html'), 'utf8').replace(/\/\*[^]*?\*\//g, '');
-  const rules = [...html.matchAll(/([^{}]*)\{[^{}]*scroll-padding[\w-]*\s*:/g)].map((m) => m[1].trim().split(/\s*,\s*/));
-  assert.match(html, /scroll-padding-bottom:\s*[1-9]\d*px/, 'Settings keeps a field reached with Tab clear of its Save bar');
-  for (const selectors of rules) {
-    for (const s of selectors) assert.match(s, /^(main|html):has\(#settings:not\(\[hidden\]\)\)$/, s);
-  }
+  assert.match(html, /#settings :is\([^{}]*\{ scroll-margin-bottom: calc\(var\(--chat-h, 0px\) \+ 120px\)/, 'Settings keeps a field reached with Tab clear of its Save bar');
+  // as scroll padding of the whole page it also moved screens that have no Save bar, and the page when the chat's field was used
+  assert.doesNotMatch(html, /scroll-padding/);
 });
 
 test('the screen links to the guides it names and promises only what CanUEven does', () => {
@@ -448,8 +512,8 @@ test('the screen links to the guides it names and promises only what CanUEven do
   // LM Studio's server is started once, at start, or by the button: never again by itself.
   assert.doesNotMatch(js, /starts it by itself/);
   assert.match(html, /id=\"own-window\"[\s\S]{0,500}Used from the next start/);
-  // On the Apps screen "the app" is the one being built, so say what can be used meanwhile.
-  assert.match(js, /Meanwhile you can keep using CanUEven and the glasses\./);
+  // On the Apps screen "the app" is the one being built, so say that the rest can still be used.
+  assert.match(js, /You can keep using CanUEven\./);
 });
 
 test('a typed question goes to the loaded chat model, not the embedding model', async () => {
@@ -487,6 +551,19 @@ test('show thinking: the reply arrives live, thinking first, and the final answe
   lm.reply = { content: 'ok' };
   await request(port, 'POST', k('ask-text'), { headers: { ...asPhone(port), 'Content-Type': 'application/json' }, body: JSON.stringify({ text: 'next' }) });
   assert.doesNotMatch(JSON.stringify(lm.requests.at(-1).messages), /The user asks about France/);
+  await request(port, 'POST', k('reset'), { headers: asPhone(port) });
+});
+
+test('the line a length limit broke off is no card and no step', async () => {
+  const ask = (text) => request(port, 'POST', k('ask-text?stream=1'), { headers: { ...asPhone(port), 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
+  lm.stream = [[{ content: 'apple = manzana\nbread = pan\nwater = ag' }, 0], [{}, 0, 'length']];
+  const cards = await ask('Teach me five Spanish words');
+  lm.stream = [[{ content: 'Change a tyre\nNeed: jack\n1. Park on flat ground.\n2. Loosen the nuts.\n3. Put the new' }, 0], [{}, 0, 'length']];
+  const steps = await ask('Walk me through changing a tyre');
+  lm.stream = null;
+  assert.doesNotMatch(lines(cards.text).at(-1).reply, /water = ag\b/);
+  assert.match(lines(cards.text).at(-1).reply, /bread = pan/);
+  assert.doesNotMatch(JSON.stringify(lines(steps.text).at(-1)), /Put the new/);
   await request(port, 'POST', k('reset'), { headers: asPhone(port) });
 });
 
@@ -632,6 +709,24 @@ test('speech: when the bridge is stopped while the command is still listening, t
   }
 });
 
+test('speech: a recording whose question was given up while it waited is not listened to', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-given-up-')), ran = path.join(dir, 'ran'), stt = path.join(dir, 'stt.mjs');
+  fs.writeFileSync(stt, `import fs from 'node:fs'; fs.appendFileSync(${JSON.stringify(ran)}, 'x'); await new Promise((r) => setTimeout(r, 1500)); console.log('what is two and two');`);
+  const b = await ownBridge(`"${process.execPath}" "${stt}"`);
+  const runs = () => { try { return fs.readFileSync(ran, 'utf8').length; } catch { return 0; } };
+  const give = () => { const r = http.request({ host: '127.0.0.1', port: b.port, method: 'POST', path: k('ask-audio'), headers: asPhone(b.port) }); r.on('error', () => {}); r.end(testTone()); return r; };
+  try {
+    const first = give();
+    for (let i = 0; i < 100 && !runs(); i++) await new Promise((r) => setTimeout(r, 50));
+    const second = give();                                              // waits for the first
+    await new Promise((r) => setTimeout(r, 300));
+    second.destroy(); first.destroy();
+    const third = await request(b.port, 'POST', k('ask-audio'), { headers: asPhone(b.port), body: testTone() });
+    assert.equal(third.status, 200);
+    assert.equal(runs(), 2, 'the one that was under way, and the one still wanted');
+  } finally { await b.done(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
 test('speech: a command that cannot even be started gives a message, and the recording is removed', async () => {
   const b = await ownBridge('""');
   try {
@@ -713,6 +808,10 @@ test("the model's Chinese answer is written in the characters chosen in Settings
     lm.stream = null;
     assert.deepEqual(streamed.filter((e) => e.answer).map((e) => e.answer), ['今天天氣', '今天天氣很好。']);
     assert.equal(streamed.at(-1).reply, '今天天氣很好。');
+    lm.reply = { content: '新版本里的账号在台湾，版本里程碑和这个程序的文件不变。' };
+    assert.equal((await ask('今天天气怎么样？')).json.reply, '新版本裡的帳號在台灣，版本里程碑和這個程序的文件不變。', 'characters are put right, words are left');
+    lm.reply = { content: '他说“好”。' };
+    assert.equal((await ask('今天天气怎么样？')).json.reply, '他說「好」。', 'the quotation marks of Traditional writing');
     lm.reply = { content: 'これは東京です。' };
     assert.equal((await ask('ここはどこ？')).json.reply, 'これは東京です。', 'Japanese is left as it is');
     assert.equal((await choose('simplified')).status, 200);
@@ -796,7 +895,7 @@ test('"set a timer" and the like come back as a tool for the glasses, with the s
   // a model that does not stop by itself is stopped once the list is long enough
   lm.stream = Array.from({ length: 400 }, (_, i) => [{ content: `- thing ${i}\n` }, 20]); lm.aborted = false;
   const t0 = Date.now(), long = await ask('make a packing list for the moon');
-  assert.equal(long.tool.items.length, 12); assert.ok(Date.now() - t0 < 5000, 'it does not wait for all 400 lines');
+  assert.deepEqual([long.tool.items.length, long.tool.cut], [60, true], 'and the person is told that it was longer'); assert.ok(Date.now() - t0 < 5000, 'it does not wait for all 400 lines');
   for (let i = 0; i < 50 && !lm.aborted; i++) await new Promise((r) => setTimeout(r, 20));
   assert.equal(lm.aborted, true, 'the model is told to stop');
   lm.stream = null;
@@ -1163,4 +1262,10 @@ test('a file that was half written when CanUEven stopped is gone at the next sta
   const half = ['kept/connectors.json.123.new', 'kept/cards/aaaaaaaaaaaa.json.part', 'kept/my-words.txt.new', 'apps/bbbbbbbbbbbb.html.tmp'], all = [...half, 'kept/my-words.txt'];
   const b = await ownBridge('x', (temp) => { for (const f of all) { const at = path.join(temp, '..', '..', f); fs.mkdirSync(path.dirname(at), { recursive: true }); fs.writeFileSync(at, 'x'); } });
   try { assert.deepEqual(all.filter((f) => fs.existsSync(path.join(b.dir, f))), ['kept/my-words.txt']); } finally { await b.done(); }
+});
+test('a typed text over 4,000 characters is refused with a sentence that says so, never cut without a word', async () => {
+  for (const [text, said] of [['a'.repeat(4001), /up to 4,000 characters are read at once/], ['长'.repeat(4001), /一次最多 4000 个字/]]) {
+    const r = await request(port, 'POST', k('ask-text'), { headers: { ...asPhone(port), 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
+    assert.equal(r.status, 400); assert.match(r.json.error, said);
+  }
 });

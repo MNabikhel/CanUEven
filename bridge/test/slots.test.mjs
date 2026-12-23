@@ -359,7 +359,7 @@ test('a calendar that never answers does not keep anybody waiting', { skip: ELSE
 test('the reply has the day, the date and the time as the phone writes it', async () => {
   const events = [busy(11, '08:00', '18:00'), busy(12, '08:00', '18:00'), busy(13, '08:00', '18:00'), busy(14, '08:00', '13:45'), busy(15, '08:00', '09:45')];
   const en = await ask('Find an hour this week', events); assert.match(en.reply, /^Thursday 14 January,? 2:00 PM\nFriday 15 January,? 10:00 AM(?:\n|$)/); assert.deepEqual([en.tool.slots[0].day, en.tool.slots[0].time], ['Thu', '2:00 PM']); assert.match(en.tool.slots[0].title, /^An hour, (?:between )?9(?::00)?(?: AM)? (?:and|to) 6(?::00)?(?: PM)?$/);
-  const zh = await ask('这周哪里能空出一小时？', events); assert.match(zh.reply, /^1月14日 ?星期四 ?14:00\n1月15日 ?星期五 ?10:00/); assert.deepEqual([zh.tool.slots[0].day, zh.tool.slots[0].time], ['周四', '14:00']); assert.match(zh.tool.slots[0].title, /^一小时，9点到18点$/);
+  const zh = await ask('这周哪里能空出一小时？', events); assert.match(zh.reply, /^1月14日 ?星期四 ?14:00\n1月15日 ?星期五 ?10:00/); assert.deepEqual([zh.tool.slots[0].day, zh.tool.slots[0].time], ['周四', '14:00']); assert.match(zh.tool.slots[0].title, /^一小时空档，9点到18点$/);
   assert.equal((await ask('Find an hour this week', events, { hour12: false })).tool.slots[0].time, '14:00');
 });
 
@@ -381,7 +381,7 @@ test('nobody said an hour: half an hour is offered when no hour is free', async 
   const said = await ask('Find an hour tomorrow', day); assert.equal(said.tool.slots.length, 0); assert.match(said.tool.under, /45 minutes, tomorrow 3 ?:?0?0? ?PM/);
   const none = await ask('Find two hours tomorrow', [busy(12, '08:00', '15:00'), busy(12, '16:45', '19:00')]); assert.equal(none.tool.big, 'No two hours free tomorrow'); assert.match(none.tool.under, /^Longest gap: 1 h 45 min, tomorrow/);
   assert.equal((await ask('Find an hour tomorrow', allWeek('08:00', '19:00'))).tool.under, 'Full from 9 AM to 6 PM.');
-  assert.equal((await ask('我明天什么时候有空？', [busy(12, '08:00', '13:00')], { hour12: true })).tool.slots[0].title, '一小时，上午9点到下午6点');
+  assert.equal((await ask('我明天什么时候有空？', [busy(12, '08:00', '13:00')], { hour12: true })).tool.slots[0].title, '一小时空档，上午9点到下午6点');
 });
 
 test('what else was said while the times are shown', async () => {
@@ -471,14 +471,14 @@ test('three at a time, "2/9" after the title; a swipe stays at the end, a tap is
   const { tool } = await ask('Find half an hour this week', [busy(12, '12:00', '13:00')]); assert.equal(tool.slots.length, 9);
   const it = worn({ ...tool, lang: 'en' }), rows = () => it.picture().shapes.filter((s) => s.size === 36), texts = () => it.picture().shapes.filter((s) => s.text !== undefined).map((s) => s.text), bright = () => rows().findIndex((r) => r.light === 15);
   assert.match(texts()[0], /^Half an hour, /); assert.ok(texts().includes('1/9')); assert.equal(rows().length, 3); assert.equal(bright(), 0); assert.deepEqual(rows().map((r) => r.light < 15), [false, true, true]);
-  assert.match(it.picture().bottom, /Swipe: move\s+Tap: talk/); const start = rows()[0].text; it.up(); assert.equal(rows()[bright()].text, start, 'nothing above the first');
+  assert.match(it.picture().bottom, /Tap: talk\s+Swipe: move/); const start = rows()[0].text; it.up(); assert.equal(rows()[bright()].text, start, 'nothing above the first');
   it.down(); assert.ok(texts().includes('2/9')); assert.equal(bright(), 1); it.down(); const page = rows().map((r) => r.text); it.down(); assert.ok(texts().includes('4/9')); assert.equal(bright(), 0); assert.ok(rows().every((r) => !page.includes(r.text)), 'the next three');
   for (let i = 0; i < 12; i++) it.down(); assert.ok(texts().includes('9/9')); assert.doesNotMatch(it.picture().bottom, /Swipe/); assert.match(it.picture().bottom, /Tap: talk/); assert.equal(it.tap(), PASS);
   it.up(); assert.ok(texts().includes('8/9'));
   assert.ok(!it.picture().shapes.some((s) => s.circle), 'no dots'); assert.ok(!texts().some((t) => /Swipe|Tap/.test(t)), 'the touch line stands apart');
   // the bars: the time that is offered stands out from what is taken and from what is empty
   const [slot] = tool.slots, bars = slotShapes({ ...tool, slots: [{ ...slot, busy: [[600, 660]] }], at: 0, title: slot.title }).filter((s) => s.box); assert.equal(bars.length, 3); assert.equal(bars.at(-1).fill, 15); assert.ok(bars[0].fill < bars[1].fill && bars[1].fill < 15);
-  for (const lang of ['zh', 'zh-Hant']) { const z = worn({ ...tool, lang }); assert.match(z.picture().bottom, lang === 'zh' ? /滑动：移动\s+轻点：说话/ : /滑動：移動\s+輕點：說話/); }
+  for (const lang of ['zh', 'zh-Hant']) { const z = worn({ ...tool, lang }); assert.match(z.picture().bottom, lang === 'zh' ? /轻点：说话\s+滑动：移动/ : /輕點：說話\s+滑動：移動/); }
   const none = worn({ ...(await ask('Find an hour this week', allWeek('08:00', '19:00'))).tool, lang: 'en' }); none.down(); none.up(); assert.equal(none.tap(), PASS); assert.doesNotMatch(none.picture().bottom, /Swipe/); assert.ok(none.words().length > 0);
 });
 
@@ -495,4 +495,10 @@ test('the same on a computer in Los Angeles, Berlin and Shanghai', { skip: ELSEW
     const { code, out } = await run(zone, ['--test-reporter=tap', fileURLToPath(import.meta.url)]);
     assert.equal(code, 0, `${zone}:\n${out.split('\n').filter((l) => /^\s*not ok|^\s+error:/.test(l)).join('\n')}`);
   }));
+});
+
+test('many notes under "no free time" get a third line, and what is above moves up', () => {
+  const shapes = (notes) => slotShapes({ slots: [], at: 0, title: '', big: 'No hour free', under: '', notes }), note = (s) => s.at(-1);
+  const long = 'Family calendar did not answer, so check first. As of yesterday 11:00 PM. Only two weeks were looked at. Only your own calendar was looked at.';
+  assert.equal(note(shapes(long)).lines, 3); assert.equal(note(shapes('Only two weeks were looked at.')).lines, 2); assert.ok(shapes(long)[0].at[1] < shapes('x')[0].at[1]);
 });

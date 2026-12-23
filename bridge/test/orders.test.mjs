@@ -53,7 +53,7 @@ const ORDERS = {
     // reminders, for a time of day
     ['Remind me at 3 pm to call home', `${TIMER}clock`], ['Remind me at three to call home', `${TIMER}clock`], ['remind me at 15:30', `${TIMER}clock`], ['Remind me at free to call home.', `${TIMER}clock`], ['Remind me of the 11pm to call home.', `${TIMER}clock`], ['Remind me at noon to eat', `${TIMER}clock`], ['remind me to call Ann at half past five', `${TIMER}clock`],
     ['下午三点提醒我打电话回家', `${TIMER}clock`], ['三点提醒我打电话回家', `${TIMER}clock`], ['提醒我三点半开会', `${TIMER}clock`],
-    ['remind me tomorrow to call Sam', `${TIMER}far`], ['Remind me on Friday to pay the rent', `${TIMER}far`], ['明天提醒我给妈妈打电话', `${TIMER}far`],
+    ['remind me tomorrow to call Sam', 'reminders:set'], ['Remind me on Friday to pay the rent', 'reminders:set'], ['明天提醒我给妈妈打电话', 'reminders:set'],
     ['Wake me at 7', `${TIMER}wake`], ['wake me up at half past six', `${TIMER}wake`], ['Tomorrow at 7 wake me', `${TIMER}wake`], ['七点叫我起床', `${TIMER}wake`], ['叫醒我', `${TIMER}wake`], ['Set an alarm for 7 am', `${TIMER}alarm`],
     ['Remind me to call home', `${TIMER}when`], ['remind me', `${TIMER}when`], ['Remind me when I get home to feed the cat', `${TIMER}when`], ['提醒我打电话', `${TIMER}when`], ['remind me in ten minutes to stir', `${TIMER}start`],
     // notes, while they are switched off
@@ -63,7 +63,7 @@ const ORDERS = {
     ['am I free at 3', 'connect:none'], ['What is my day like', 'connect:none'], ['我三点有空吗', 'connect:none'], ['Connect my calendar', 'connect:link'], ['connect Todoist', 'connect:link'], ['连接我的日历', 'connect:link'],
     ['stop building the app', 'builder:idle'],
     // as people really say it: without the comma, with a word before or after
-    ['I need you to remind me at three to call home', `${TIMER}clock`], ['remind me again at three', `${TIMER}clock`], ['Remind me of the meeting at 3 pm', `${TIMER}clock`], ['remind me at 1530 to call home', `${TIMER}clock`], ["don't forget to remind me at three to call", `${TIMER}clock`], ['new reminder at 3 pm', `${TIMER}clock`], ['remind me at 9 or 10 to call', `${TIMER}when`], ['remind me at 3 and at 5 to drink', `${TIMER}when`], ['reminder at 3 to call home', `${TIMER}clock`], ['set a timer until 5 pm', `${TIMER}clock`], ['中午提醒我吃饭', `${TIMER}clock`], ['零点提醒我关灯', `${TIMER}clock`], ['15点30分提醒我开会', `${TIMER}clock`], ['记得三点提醒我打电话', `${TIMER}clock`], ['别忘了三点提醒我打电话', `${TIMER}clock`], ['设个三点的提醒', `${TIMER}clock`], ['设置提醒三点打电话', `${TIMER}clock`], ['Remind me on the 5th to pay the rent', `${TIMER}far`], ['remind me on March 3rd to pay', `${TIMER}far`], ['remind me of the meeting tomorrow', `${TIMER}far`], ['remind me if it rains to take an umbrella', `${TIMER}when`], ['remind me when the washing is done', `${TIMER}when`], ['in the evening remind me to call Ann', `${TIMER}when`], ['半夜提醒我关窗', `${TIMER}when`], ['set an alarm', `${TIMER}alarm`], ['设个闹钟', `${TIMER}alarm`], ['remind me again in ten minutes', `${TIMER}start`], ['take a note buy ink', 'kept:keep'], ['new note buy ink', 'kept:keep'], ['note down buy ink', 'kept:keep'], ['take a note please', 'kept:empty'], ['take a note for me', 'kept:empty'], ['note to self', 'kept:empty'], ['how do I connect my calendar', 'connect:link'], ['怎么连接我的日历', 'connect:link'], ['am I free from 3 to 4', 'connect:none'], ['make something to list my books', OFFER],
+    ['I need you to remind me at three to call home', `${TIMER}clock`], ['remind me again at three', `${TIMER}clock`], ['Remind me of the meeting at 3 pm', `${TIMER}clock`], ['remind me at 1530 to call home', `${TIMER}clock`], ["don't forget to remind me at three to call", `${TIMER}clock`], ['new reminder at 3 pm', `${TIMER}clock`], ['remind me at 9 or 10 to call', `${TIMER}when`], ['reminder at 3 to call home', `${TIMER}clock`], ['set a timer until 5 pm', `${TIMER}clock`], ['中午提醒我吃饭', `${TIMER}clock`], ['零点提醒我关灯', `${TIMER}clock`], ['15点30分提醒我开会', `${TIMER}clock`], ['记得三点提醒我打电话', `${TIMER}clock`], ['别忘了三点提醒我打电话', `${TIMER}clock`], ['设个三点的提醒', `${TIMER}clock`], ['设置提醒三点打电话', `${TIMER}clock`], ['Remind me on the 5th to pay the rent', 'reminders:set'], ['remind me on March 3rd to pay', 'reminders:set'], ['remind me of the meeting tomorrow', 'reminders:set'], ['remind me if it rains to take an umbrella', `${TIMER}when`], ['remind me when the washing is done', `${TIMER}when`], ['in the evening remind me to call Ann', `${TIMER}when`], ['半夜提醒我关窗', `${TIMER}when`], ['set an alarm', `${TIMER}alarm`], ['设个闹钟', `${TIMER}alarm`], ['remind me again in ten minutes', `${TIMER}start`], ['take a note buy ink', 'kept:keep'], ['new note buy ink', 'kept:keep'], ['note down buy ink', 'kept:keep'], ['take a note please', 'kept:empty'], ['take a note for me', 'kept:empty'], ['note to self', 'kept:empty'], ['how do I connect my calendar', 'connect:link'], ['怎么连接我的日历', 'connect:link'], ['am I free from 3 to 4', 'connect:none'], ['make something to list my books', OFFER], ['remind me at 3 and at 5 to drink', `${TIMER}several`],
   ],
   calendar: [
     ['What is my day like', 'connect:day'], ['what is on today', 'connect:day'], ['show my day', 'connect:day'], ['今天忙吗', 'connect:day'], ['what is next', 'connect:next'], ["What's next?", 'connect:next'], ['接下来有什么', 'connect:next'],
@@ -118,7 +118,7 @@ test('what only sounds like an order stays an ordinary question', async () => {
 
 test('no sentence that begins with "remind me" to do something, or "wake me", is left to the AI', async () => {
   for (const said of ['remind me', 'Remind me later', 'remind me to', 'remind me about the milk', 'Remind me every day to stretch', 'remind me at 25 o clock to run', 'remind me before the meeting to print it', 'Remind me when it is dark to close the window', 'wake me', 'Wake me when we land', 'wake me up please', 'Please remind me to breathe', '提醒我', '提醒我喝水', '到时候提醒我', '叫醒我吧']) {
-    for (const where of ['bare', 'calendar', 'notes', 'app']) assert.match(await who(said, where), /^(?:basics|kept|connect):/, `${where}: ${said}`);
+    for (const where of ['bare', 'calendar', 'notes', 'app']) assert.match(await who(said, where), /^(?:basics|kept|connect|reminders):/, `${where}: ${said}`);
   }
 });
 
@@ -142,7 +142,7 @@ test('a reminder says when it is, and what cannot be done is said in plain words
   assert.match(say('下午三点提醒我打电话回家', { zh: true, lang: 'zh', hour12: false }).reply, /15:00/);
   assert.match(say('remind me tomorrow to call Sam').reply, /^That is too far ahead for a reminder here: it is lost when CanUEven closes\.$/);
   assert.match(say('remind me tomorrow to call Sam', { folder: dirs.calendar }).reply, /too far ahead[^]*\nSay: add call Sam to my to-do list\.$/, 'a list that is connected keeps it');
-  assert.match(say('明天提醒我给Sam打电话', { zh: true, lang: 'zh', folder: dirs.calendar }).reply, /时间太远了[^]*待办清单/);
+  assert.match(say('明天提醒我给Sam打电话', { zh: true, lang: 'zh', folder: dirs.calendar }).reply, /超过 12 小时的提醒这里设不了[^]*待办清单/);
   assert.match(say('Wake me at 7').reply, /make no sound, so they can't wake you\. Use an alarm on your phone/); assert.match(say('七点叫我起床', { zh: true }).reply, /没有声音，叫不醒你/);
   for (const text of ['Wake me at 7', 'remind me tomorrow to call Sam']) assert.equal(say(text).tool, undefined, `${text}: nothing starts`);
 });
@@ -154,8 +154,9 @@ test('on the glasses a reminder shows its hour, says once when it works, and is 
   tools.take({ kind: 'timer', do: 'start', seconds: 7800, at: t + 7800000, clock: clock(t + 7800000), label: 'call home', lang: 'en' });
   assert.match(text(), /^Call home\n/); assert.match(text(), /in 2 h 10\n/); assert.match(text(), /Works while CanUEven is open on the phone\./);
   tools.up(); assert.match(text(), /in 2 h 11/, 'a minute more');
-  t += 7860 * 1000; tools.tick(); assert.match(text(), /^█+  Time's up  █+\n\nCall home\n\d{1,2}:01\b[^]*Tap: stop {3}Up: \+1 min$/);
-  tools.tap();
+  t += 7860 * 1000; tools.tick(); assert.match(text(), /^█+  Time's up  █+\n\nCall home\n\d{1,2}:\d\d\b[^]*Tap: stop {3}Up: \+1 min$/);
+  assert.match(text(), new RegExp(`\n\\d{1,2}:${String(new Date(t).getMinutes()).padStart(2, '0')}\\b`), 'the minute it is now: in some zones half an hour off');
+  t += 700; tools.tap();
   tools.take({ kind: 'timer', do: 'start', seconds: 600, at: t + 600000, clock: clock(t + 600000), label: 'stir', lang: 'zh' });
   assert.match(text(), /还有10分钟/); assert.doesNotMatch(text(), /才会提醒/, 'said once');
   tools.close();
@@ -175,8 +176,8 @@ test('free at three: during, between, back to back, a whole day, and after the l
   assert.match(await say('am I free tomorrow at 1'), /\nNo\. Team lunch until 1:30 PM\./, 'during');
   assert.match(await say('am I free tomorrow at 4 pm'), /No\. Dentist until 4:45 PM, then Review until 5:30 PM\./, 'back to back');
   assert.match(await say('am I free tomorrow at half past five in the afternoon'), /Yes\. Nothing after that/, 'the last one is just over');
-  assert.match(await say('明天下午三点有空吗', { zh: true, hour12: false }), /有空。到16:00，然后是Dentist。/); assert.match(await say('明天下午一点有空吗', { zh: true, hour12: false }), /没空。Team lunch到13:30。/);
-  assert.match(await say('am I free tomorrow from 3 to 4'), /Yes\. Free until 4:00 PM/); assert.match(await say('am I free tomorrow from 3 to 5'), /No\. Dentist until 4:45 PM/, 'free at three, but not until five'); assert.match(await say('明天下午三点到五点有空吗', { zh: true, hour12: false }), /没空。Dentist到16:45。/);
+  assert.match(await say('明天下午三点有空吗', { zh: true, hour12: false }), /有空。16:00之前没有安排，之后是Dentist。/); assert.match(await say('明天下午一点有空吗', { zh: true, hour12: false }), /没空。Team lunch（到13:30）。/);
+  assert.match(await say('am I free tomorrow from 3 to 4'), /Yes\. Free until 4:00 PM/); assert.match(await say('am I free tomorrow from 3 to 5'), /No\. Dentist until 4:45 PM/, 'free at three, but not until five'); assert.match(await say('明天下午三点到五点有空吗', { zh: true, hour12: false }), /没空。Dentist（到16:45）。/);
   const two = new Date(2026, 11, 22, 14).getTime(), hour = (text) => { const x = new Date(askedMoment(calendarRequest(text), two)); return [x.getDate(), x.getHours()]; };
   assert.deepEqual([hour('am I free at 3'), hour('am I free at 1'), hour('am I free at 9 am'), hour('am I free tonight at 8'), hour('am I free at 8 today')], [[22, 15], [23, 13], [23, 9], [22, 20], [22, 20]], 'the next one that comes, and nobody means three in the night');
 });
@@ -188,9 +189,34 @@ test('the offer on the display: a tap builds once, a second quick tap opens no m
   offer(); assert.match(drawn.at(-1), /^Build this as an app\?[^]*Tap: build it {3}Double tap: just answer$/);
   assert.equal(tools.tap(), true); await settle(); assert.deepEqual(posts, [], 'a tap this soon was for what was there before');
   t += 1000; answer = { id: 'j1' }; tools.tap(); tools.tap(); await settle(); assert.deepEqual(posts, ['builder-start'], 'two taps, one app');
-  assert.match(drawn.at(-1), /Say "stop" to cancel$/); assert.equal(tools.tap(), true, 'still the tap for the offer'); t += 1000; assert.equal(tools.tap(), false, 'now it is one to talk');
-  t += 10000; tools.tick(); assert.match(drawn.at(-1), /Double tap: hide$/); tools.close();
+  assert.match(drawn.at(-1), /Tap: stop {3}Double tap: hide$/); assert.equal(tools.tap(), true, 'still the tap for the offer'); assert.doesNotMatch(drawn.at(-1), /Stop building/);
+  t += 20000; tools.tick(); assert.match(drawn.at(-1), /Tap: stop {3}Double tap: hide$/, 'the way to stop stays'); tools.close();
   offer(); answer = { ok: true }; tools.close(); await settle(); assert.deepEqual(asked, ['Build me a habit tracker']);
   offer(); answer = new Error('No connection.'); tools.close(); await settle(); assert.equal(asked.length, 2, 'the question is asked all the same, and says what is wrong');
   offer(); answer = { late: true }; tools.close(); await settle(); assert.equal(asked.length, 2); assert.match(drawn.at(-1), /^That was too long ago\. Say it once more\./);
+});
+
+// A person who does not speak: two taps stop a build, never one.
+test('a build is stopped by touch: a tap asks, a swipe goes on, the second tap stops, a double tap only hides', async () => {
+  let t = 1000000; const drawn = [], posts = [], settle = () => new Promise((done) => setTimeout(done, 5));
+  const tools = makeTools({ draw: (s) => drawn.push([s].flat().join('\n')), now: () => t, sure: async () => true, get: async () => ({ state: 'building', step: 'writing' }), post: async (name, body) => { posts.push([name, body]); return {}; } });
+  const open = async () => { tools.take({ kind: 'builder', do: 'watch', id: 'j1', lang: 'en' }); await settle(); };
+  await open(); tools.tap();
+  assert.match(drawn.at(-1), /^Stop building this app\?\n\nTap: yes {3}Swipe: go on$/);
+  tools.tap(); await settle(); assert.deepEqual(posts, [], 'a second tap at once is not a yes');
+  tools.down(); assert.match(drawn.at(-1), /Tap: stop/, 'a swipe goes on'); 
+  tools.tap(); t += 1000; tools.close(); await settle(); assert.deepEqual(posts, [], 'a double tap hides, the build goes on');
+  await open(); tools.tap(); t += 1000; tools.tap(); await settle();
+  assert.deepEqual(posts, [['builder-stop', { id: 'j1' }]]); assert.equal(drawn.at(-1), 'Stopped. No app is built.');
+});
+
+test('a stop that comes a moment after the app was finished says so, and how to take it back', async () => {
+  let t = 1000000; const drawn = [], settle = () => new Promise((done) => setTimeout(done, 5));
+  for (const [change, line] of [[false, 'To drop it, say “delete this app”.'], [true, 'To take it back, say “undo that”.']]) {
+    const tools = makeTools({ draw: (s) => drawn.push([s].flat().join('\n')), now: () => t, sure: async () => true, get: async () => ({ state: 'building', step: 'writing' }), post: async () => ({ ok: true, finished: true, id: 'j1', name: 'Water Count', change }) });
+    tools.take({ kind: 'builder', do: 'watch', id: 'j1', lang: 'en' }); await settle(); t += 1000; tools.tap(); t += 1000; tools.tap(); await settle();
+    const said = drawn.at(-1).replace(/\n+/g, ' ');
+    assert.ok(said.startsWith('It was already finished.') && said.includes('Water Count') && said.includes('Tap: open'), said);
+    assert.ok(said.replace(/\s+/g, ' ').includes(line), said); assert.doesNotMatch(said, /No app is built/);
+  }
 });

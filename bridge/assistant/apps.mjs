@@ -86,9 +86,14 @@ function step(app, { words, found }, ctx, runner, named) {
   return { of: ofApp(app), app, named, about: found.name ?? found.text ?? '', looks: found.ask, async go() {
     const it = await runner.say(app.id, words, found, { lang: ctx.lang, hour12: ctx.hour12, ctx: lasting(ctx, ctx.lang), named });
     if (!it) return null;
-    const text = it.said || it.view.picture?.words || it.view.lines.slice(0, -1).filter(Boolean).join('\n');
+    const text = unheaded(it.said || it.view.picture?.words || it.view.lines.slice(0, -1).filter(Boolean).join('\n'), app);
     return { reply: text, looked: looked(ctx, app), ...(it.sealed || !it.changes ? {} : { less: it.less === true, commit: () => it.commit(ctx), undo: () => it.undo(ctx) }) };
   } };
+}
+/** The card puts the app's name before its lines: a screen that begins with that name as its heading says it once. */
+function unheaded(text, app) {
+  const [first, ...rest] = text.split('\n'), more = rest.join('\n').trim();
+  return more && isNamed(first.trim(), [app]) ? more : text;
 }
 const looked = (ctx, app) => { const { store } = glassApps(ctx); return store.allowed(app.id).looked || store.stays(app.id) || store.knowsWork(app.id); };
 /** The phrases of the apps for the menu. For a cloud model without the tick: none. One that heard anything of Work IQ is never named to one. */

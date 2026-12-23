@@ -1,12 +1,12 @@
 // "What the assistant may use": every app, connected service and kind of own things, all on until the
 // person switches one off. Only what is OFF is written down (kept/assistant.json), so what is added
 // later starts on. Off means: not looked in, not named to a model, not changed, also not by way of another app.
-// What apps hold is told to no cloud service: there is no tick for it, and a tick an older file holds counts for nothing.
+// Nothing here lets a cloud service see what apps hold. The one switch that does is in sight.mjs, with a file of its
+// own, and needs a tap each time; a tick an older version wrote into this file counts for nothing.
 // (The tick of connectors.json, cloudOk, is about connected services only.)
 import fs from 'node:fs';
 import path from 'node:path';
-import { plainSaveError, isLocalUrl } from '../lib.mjs';
-import { replaceFile } from '../update.mjs';
+import { plainSaveError, isLocalUrl, readText, writeText } from '../lib.mjs';
 import { connectorsFor } from '../connectors/index.mjs';
 
 export const FILE = 'assistant.json';
@@ -16,27 +16,31 @@ export const OWN = [
   { id: 'own:notes', en: 'Notes', zh: '笔记' }, { id: 'own:papers', en: 'Papers', zh: '文件' },
 ];
 const ID = /^(?:own|app|service):[\w.-]{1,80}$/;
-function read(folder) {
-  let d;
-  try { d = JSON.parse(fs.readFileSync(path.join(folder, FILE), 'utf8').replace(/^\uFEFF/, '')); }
-  catch (e) { if (e.code === 'ENOENT') return { off: [] }; return { off: [], damaged: true }; }
+/** tries: 0 where a question waits. held: the file is there and cannot be opened just now; it may hold all that was switched off. */
+function read(folder, tries = 0) {
+  let text, d;
+  try { text = readText(path.join(folder, FILE), tries); }
+  catch (e) { if (e.code === 'ENOENT') return { off: [] }; return { off: [], damaged: true, held: true }; }
+  try { d = JSON.parse(text); } catch { return { off: [], damaged: true }; }
   if (!Array.isArray(d?.off)) return { off: [], damaged: true };
   return { off: d.off.filter((x) => typeof x === 'string' && ID.test(x)) };
 }
 function write(folder, data) {
-  const file = path.join(folder, FILE), fresh = `${file}.${process.pid}.new`;
-  try {
-    fs.mkdirSync(folder, { recursive: true, mode: 0o700 });
-    fs.writeFileSync(fresh, `${JSON.stringify(data, null, 2)}\n`, { mode: 0o600 });
-    replaceFile(fresh, file);
-  } catch (e) { try { fs.rmSync(fresh, { force: true }); } catch { /* the first problem is the one to tell */ } throw Object.assign(new Error(plainSaveError(e, folder)), { status: 500 }); }
+  try { writeText(path.join(folder, FILE), `${JSON.stringify(data, null, 2)}\n`); }
+  catch (e) { throw Object.assign(new Error(plainSaveError(e, folder)), { status: 500 }); }
+}
+/** What is written over must have been read: a held file is left as it is. */
+function forChange(folder) {
+  const d = read(folder, 5);
+  if (d.held) throw Object.assign(new Error('The file with these switches cannot be opened just now, so nothing was changed. Close programs that use it, then try again.'), { status: 500 });
+  return d;
 }
 /** (id) => may the assistant use it? With a file that cannot be read nobody knows what was switched off, so nothing may be used. */
 export function mayUse(folder) { const d = read(folder), off = new Set(d.off); return (id) => !d.damaged && !off.has(id); }
 /** Switch one on or off. A damaged file is written anew, with everything else on. */
 export function setUse(folder, id, on) {
   if (!ID.test(String(id))) throw Object.assign(new Error('That is not on the list.'), { status: 400 });
-  const { off } = read(folder);
+  const { off } = forChange(folder);
   write(folder, { off: on ? off.filter((x) => x !== id) : [...new Set([...off, id])] });
 }
 /** The list for the screen: { damaged, rows: [{ id, kind, name, zh, on }] }. */

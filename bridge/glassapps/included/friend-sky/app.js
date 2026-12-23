@@ -32,7 +32,7 @@ const WORDS = {
 // Our own words in Traditional characters; names stay as they were heard.
 const TRAD = Object.fromEntries([...'说个开这台电脑点动么联系会变来问听关于颗连销没试满刚离过还记简单声乐见谁们着删轻这'].map((c, i) => [c, '說個開這臺電腦點動麼聯繫會變來問聽關於顆連銷沒試滿剛離過還記簡單聲樂見誰們著刪輕這'[i]]));
 const MOST = 24, QUIET = 14, DAY = 86400000;
-let w, zh, people = [], view = 'sky', order = [], at = 0, fresh = '', undo = null, banner = null, phase = 0, busy = false, timer = null, grow = 1, drawnDay = 0, walking = false, heard = '';   // heard: a sentence with the app not open, 'done' or 'look'
+let w, zh, people = [], view = 'sky', order = [], at = 0, fresh = '', undo = null, banner = null, phase = 0, busy = false, timer = null, stirred = 0, grow = 1, drawnDay = 0, walking = false, heard = '';   // heard: a sentence with the app not open, 'done' or 'look'
 
 const say = (s, o = {}) => s.replace(/\{(\w)\}/g, (_, k) => o[k]);
 const short = (s, most) => { let out = '', n = 0; for (const c of s) { n += c > '\u2e7f' ? 2 : 1; if (n > most) return `${out.trim()}…`; out += c; } return out; };
@@ -213,7 +213,7 @@ const draw = (g) => { drawnDay = dayOf(+g.now()); return view === 'star' ? drawS
 const copy = () => JSON.parse(JSON.stringify(people));
 const keep = (g) => g.save('people', people);
 const calm = () => { clearTimeout(timer); timer = null; grow = 1; };
-const toSky = (g, b = null) => { view = 'sky'; walking = false; fresh = ''; banner = b; draw(g); };
+const toSky = (g, b = null) => { stirred = +g.now(); view = 'sky'; walking = false; fresh = ''; banner = b; draw(g); };
 /** The star grows to its new brightness: three pictures, and the last one says it all. */
 function shineUp(g) {
   calm(); grow = 0.45; draw(g);
@@ -426,7 +426,7 @@ function read(g) {
 
 app({
   start(g) {
-    read(g); heard = ''; view = 'sky'; walking = false; order = []; at = 0; fresh = ''; undo = null; banner = null; busy = false; draw(g);
+    read(g); stirred = +g.now(); heard = ''; view = 'sky'; walking = false; order = []; at = 0; fresh = ''; undo = null; banner = null; busy = false; draw(g);
   },
   /** "I just called Anna": only for somebody who is in the sky. Of two Annas none is touched before it is clear which. */
   said(g, words, found) {
@@ -449,6 +449,7 @@ app({
   },
   async tap(g) {
     if (busy) return;
+    stirred = +g.now();
     if (view === 'sky') return hear(g, people.length ? w.hintMore : w.hint, w.wait, (text) => (text ? change(g, understand(text, g.now())) : toSky(g, { big: w.noName, sub: w.noNameSay })), people.length ? w.more : w.speak);
     const p = order[at];
     if (p.last && daysOf(g, p) < 1) {
@@ -459,11 +460,12 @@ app({
     }
     undo = copy(); met(g, p, 0); keep(g); open(g, p, 'lit');
   },
-  up(g) { if (busy) return; if (undo) takeBack(g); else move(g, -1); },
-  down(g) { if (!busy) move(g, 1); },
+  up(g) { if (busy) return; stirred = +g.now(); if (undo) takeBack(g); else move(g, -1); },
+  down(g) { if (!busy) { stirred = +g.now(); move(g, 1); } },
   tick(g) {
     if (!busy && drawnDay && dayOf(+g.now()) !== drawnDay) { calm(); fresh = ''; undo = null; return draw(g); }   // midnight
     if (view !== 'sky' || busy || banner || !people.length || !quietest(g)) return;
+    if (!phase && g.now() - stirred >= 20000) return;                        // left alone: the star rests, until a touch
     if (Math.floor(g.now() / 1000) % 2) return;                             // the twinkle: one picture every two seconds
     phase = 1 - phase; draw(g);
   },

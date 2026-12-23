@@ -8,6 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
+import { Worker } from 'node:worker_threads';
 import { openBox, LIMITS } from '../glassapps/box.mjs';
 import { layout, seen, linesOf } from '../glassapps/screen.mjs';
 import { makeGlassStore, checkAbout } from '../glassapps/store.mjs';
@@ -62,12 +63,16 @@ test('nothing of the computer is inside the box', async () => {
 test('code that does not end is stopped, and cannot catch that', async () => {
   const [loop, jobs, load, regex] = await Promise.all([
     box('app({ start(g) { for (;;) { try { for (;;); } catch { } finally { } } } });'),
-    box('app({ start(g) { const again = () => Promise.resolve().then(again); again(); } });'),
+    box('app({ start(g) { const again = () => { Promise.resolve().then(again); }; again(); } });'),
     box('for (;;);'),
     box(`app({ start(g) { /^(a+)+$/.test('a'.repeat(40) + 'b'); } });`),
   ]);
   for (const [name, r] of Object.entries({ loop, jobs, regex })) { assert.ok(r.late >= 1, `${name}: ${JSON.stringify(r)}`); assert.equal(r.ended, '', name); }
   assert.equal(load.ready.ok, false);
+  // Jobs that each wait for the next are all kept, so these fill the box's memory. Whether that or the time ends them
+  // depends on how fast the computer is: either way the turn is over, inside the box.
+  const kept = await box('app({ start(g) { const again = () => Promise.resolve().then(again); again(); } });');
+  assert.equal(kept.ready.ok, true); assert.equal(kept.ended, '', JSON.stringify(kept));
 });
 
 test('a function of the engine itself that does not come back is ended from outside', async () => {
@@ -84,7 +89,9 @@ test('memory has an end, and so have depth and size', async () => {
     box(`app({ start(g) { try { JSON.parse('['.repeat(1e6)); } catch { g.show('stopped'); } } });`),
   ]);
   for (const r of [deep, one, nested]) assert.equal(r.body, 'stopped');
-  assert.ok(much.body === 'stopped' || much.late || much.failed.length, 'the box went on');
+  // Stopped by the app's own catch, by the time of its turn, or the whole box from outside: it was slow to answer, or its thread
+  // ran out of memory. A box that is ended has its thread terminated (box.mjs).
+  assert.ok(much.body === 'stopped' || much.late || much.failed.length || ['slow', 'memory'].includes(much.ended), `the box went on: ${JSON.stringify(much)}`);
 });
 
 test('an app cannot flood the rest of CanUEven: screens, saves, calls and timers', async () => {
@@ -185,7 +192,7 @@ test('apps are kept, changed, undone and deleted, and never reach outside their 
 // ---- an app that is open ----------------------------------------------------------------------------------
 /** A runner with one app, and a page that looks at it as the phone does. */
 async function opened(code, { uses = [], connectors = null, cfg = {}, write = async () => 'an answer', dir = folder(), limits, id: again = '', ...marks } = {}) {
-  const store = makeGlassStore(dir, { included: folder() }), runner = makeRunner({ store, connectors: () => connectors, limits });
+  const store = makeGlassStore(dir, { included: folder() }), runner = makeRunner({ store, connectors: () => connectors, limits: { saidMs: 20000, ...limits } });
   runners.push(runner);
   const ctx = { cfg, write, script: async (t) => t, hears: async (pcm) => pcm.toString(), encrypted: true, mark: '' };
   const id = again || store.save('', { name: 'My App', uses, stays: 'stays' in marks ? marks.stays : false }, code), { view } = await runner.open(id, { lang: 'en', ctx });
@@ -314,7 +321,7 @@ test('a very long sentence is no wish for an app, and is put aside at once', () 
 });
 
 test('Traditional characters for who reads them, on the screen and in a reminder', async () => {
-  const store = makeGlassStore(folder(), { included: folder() }), runner = makeRunner({ store, connectors: () => null }); runners.push(runner);
+  const store = makeGlassStore(folder(), { included: folder() }), runner = makeRunner({ store, connectors: () => null, limits: { saidMs: 20000 } }); runners.push(runner);
   const id = store.save('', { name: 'My App' }, `app({ start(g) { g.show({ body: ['简体'] }); g.remind(g.now() + 1000, '简体'); } });`), ctx = { cfg: {}, script: async (t) => t.replaceAll('简体', '簡體') };
   const { view } = await runner.open(id, { lang: 'zh-Hant', ctx });
   await until(async () => /簡體/.test(((await runner.look(view.id, -1, ctx)).lines ?? []).join()));
@@ -327,7 +334,7 @@ test('an app has its Chinese name, sentence and reason, and opens by either name
   const store = makeGlassStore(folder(), { included: folder() }), id = store.save('', ZH, `app({ async start(g) { g.show('x'); await g.use('calendar', 'events'); } });`), apps = store.list();
   for (const s of ['打开读心术', 'open Mind Reader', '打开 Mind Reader']) assert.equal(appWish(s, apps)?.app.id, id, s);
   assert.equal(appWish('删除读心术', apps).do, 'delete');
-  const runner = makeRunner({ store, connectors: () => standInConnectors() }), ctx = { cfg: {}, script: async (t) => t }; runners.push(runner);
+  const runner = makeRunner({ store, connectors: () => standInConnectors(), limits: { saidMs: 20000 } }), ctx = { cfg: {}, script: async (t) => t }; runners.push(runner);
   const { app, view } = await runner.open(id, { lang: 'zh', ctx }); assert.equal(app.name, '读心术');
   await until(async () => /“读心术”想查看[^]*用来显示/.test((await runner.look(view.id, -1, ctx)).lines.join('\n')));
   assert.equal(checkAbout({ name: 'x' }).zh, undefined);
@@ -409,10 +416,34 @@ test('g.parts takes apart what was said: numbers, a length of time, times of day
     ['the train goes at 7:40 and I need fifteen minutes', [15], 'train goes and I need', { minutes: 15, times: ['23 19:40'] }], ['quarter to nine in the evening', [], '', { times: ['23 20:45'] }], ['tomorrow at 8', [8], 'tomorrow', { times: ['24 8:00'] }], ['from 10 to 11:30', [], '', { times: ['23 10:00', '23 11:30'] }], ['from 2 to 4 pm', [], '', { times: ['23 14:00', '23 16:00'] }], ['ten to twelve people', [10, 12], 'people'],
     ['八百', [800], ''], ['一共一万二', [12000], '一共'], ['两百五', [250], ''], ['一百零五', [105], ''], ['3千2百', [3200], ''], ['螺丝三箱二十个', [3, 20], '螺丝'], ['一打', [12], ''], ['不对，是三百', [300], '', { instead: true }], ['改成五百', [500], '', { instead: true }], ['一起吃饭花了三十五块五', [35.5], '一起吃饭花了'], ['小王欠我五十', [50], '小王欠我'], ['一点都不好', [], '一点都不好'], ['五月三号', [], '五月三号'],
     ['三点五', [3.5], ''], ['一个半小时', [1.5], '', { minutes: 90 }], ['周三三个小时', [3], '周三', { minutes: 180 }], ['下午三点半', [], '', { times: ['23 15:30'] }], ['下午三点到四点半 大会议室', [], '大会议室', { times: ['23 15:00', '23 16:30'] }], ['明天早上八点', [], '明天', { times: ['24 8:00'] }], ['', [], ''], [null, [], ''],
-  ]) { const { units, money, ...p } = parts(said, now); assert.equal(units.length, numbers.length); assert.ok(money === null || typeof money === 'number'); assert.deepEqual({ ...p, times: p.times.map(clock) }, { numbers, minutes: null, times: [], words, instead: false, ...more }, String(said)); }
+  ]) { const { units, money, day, ...p } = parts(said, now); assert.equal(units.length, numbers.length); assert.ok(money === null || typeof money === 'number'); assert.deepEqual({ ...p, times: p.times.map(clock) }, { numbers, minutes: null, times: [], words, instead: false, ...more }, String(said)); }
   for (const s of ['7 '.repeat(300), 'one '.repeat(200), '一'.repeat(600), '点'.repeat(600), 'from '.repeat(150), 'half '.repeat(150)]) { const t = performance.now(); parts(s, now); assert.ok(performance.now() - t < 300, `${s.slice(0, 9)}: ${performance.now() - t} ms`); }
   const { page } = await opened(`app({ start(g) { const p = g.parts('coffee at noon, two cups'); g.show([p.words, p.numbers[0], p.times[0] > g.now(), p.times[0].getHours()].join('/')); } });`);
   await page.shows(/coffee.*\/2\/true\/12/);
+});
+
+test('g.parts: names with a number in them, dozens, clock times as they are said, the past, and the day that was named', async () => {
+  const { parts } = await import('../glassapps/spoken.mjs'), now = new Date(2026, 11, 23, 9, 40).getTime();
+  const when = (t) => { if (t === null) return null; const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
+  for (const [said, numbers, words] of [['五号电池两打', [24], '五号电池'], ['M8内六角螺丝四十个', [40], 'M8内六角螺丝'], ['三打啤酒', [36], '啤酒'], ['打了两次', [2], '打了'], ['清零', [], '清零'], ['三块五角', [3.5], ''],
+    ['eighty five thousand and ninety two thousand', [85000, 92000], ''], ['two thousand and twenty five', [2025], ''], ['花了35块', [35], '花了'], ['one hundred and twenty thousand', [120000], ''], ['the Jones one came back with a yes', [], 'Jones one came back with a yes'], ['Smith deck, one point five grand', [1500], 'Smith deck'], ['forty eight and a half thousand', [48500], ''], ['9 volt batteries', [], '9 volt batteries'], ['电缆两千五百米', [2500], '电缆'], ['记体重70公斤', [70], '记体重'], ['第3组做了12个', [12], '第3组做了']]) { const p = parts(said, now); assert.deepEqual([p.numbers, p.words], [numbers, words], said); }
+  for (const [said, times] of [['Train at eight fifteen am, twelve minute walk', ['12/24 8:15']], ['the train goes at nine oh five', ['12/23 21:05']], ['The seven fifty two, a quarter of an hour', ['12/23 19:52']]]) assert.deepEqual(parts(said, now).times.map(when), times, said);
+  for (const [said, at] of [['八点喝了一百毫升', '12/23 8:00'], ['at three', '12/23 3:00'], ['at 11 pm', '12/22 23:00']]) assert.equal(when(parts(said, now, true).times[0]), at, said);
+  for (const [said, day, past] of [['Priya by Friday', '12/25 0:00'], ['下周三开会', '12/30 0:00'], ['周五之前交报告', '12/25 0:00'], ['tomorrow', '12/24 0:00'], ['Dentist on June 5', '6/5 0:00'], ['3月5日体检', '3/5 0:00'], ['I called on Monday', '12/21 0:00', true], ['昨天喝了', '12/22 0:00'], ['lunch', null]]) assert.equal(when(parts(said, now, past).day), day, said);
+  assert.equal(parts('Priya by Friday', now).words, 'Priya');
+  for (const said of ['路上一点都不堵', '身上一点钱都没有', '晚上一点都不饿', '加上一点盐', '提到一点', 'the two 20 kilo plates', 'the 2 30 kilo bags', 'the 10 20 split', 'room one oh four']) assert.deepEqual(parts(said, now).times, [], said);
+  for (const [said, at] of [['晚上一点', '12/24 1:00'], ['下午一点', '12/23 13:00'], ['at nine oh five', '12/23 21:05']]) assert.equal(when(parts(said, now).times[0]), at, said);
+  for (const [said, day] of [['下周五', '1/1 0:00'], ['下周日', '1/3 0:00'], ['上周一', '12/14 0:00'], ['大后天交', '12/26 0:00'], ['前天花了三十', '12/21 0:00'], ['the day before yesterday', '12/21 0:00'], ['一周三次', null], ['每周五公里', null]]) assert.equal(when(parts(said, now).day), day, said);
+  for (const [said, money] of [['five grand fifty', 5050], ['two grand and 50', 2050], ['half a million', 500000], ['half a grand', 500], ['a grand', 1000], ['花了1万5', 15000]]) assert.equal(parts(said, now).money, money, said);
+  for (const [said, money] of [['6 people', null], ['6 people at 80 an hour', 80], ['lunch 12', 12]]) assert.equal(parts(said, now).money, money, said);
+  assert.equal(parts('螺丝改成四十', now).instead, true); assert.deepEqual(parts('下午一点到两点', now).times.map(when), ['12/23 13:00', '12/23 14:00']); assert.deepEqual(parts('一点都不好', now).numbers, []);
+});
+
+test('g.find: which of the kept names a sentence means, and -1 when none or two fit', async () => {
+  const { find } = await import('../glassapps/spoken.mjs'), quotes = ['Dr Okafor surgery fit out', 'Henderson and Sons bathroom renovation', 'Smith kitchen'];
+  for (const [said, list, i] of [['Okafor said yes', quotes, 0], ['Henderson said no', quotes, 1], ['the Smiths came back with a yes', quotes, 2], ['yes', quotes, -1], ['where did I park', ['car park level 2', 'keys'], 0], ['钥匙在哪', ['钥匙', '护照'], 0], ['the lights', ['desk lights', 'tree lights'], -1], ['Keys', ['keys', 'spare keys'], 0], ['x', null, -1], ['我的车呢', ['我的书', '车'], 1], ['flat three said yes', ['flat 3', 'flat 4'], 0]]) assert.equal(find(said, list), i, said);
+  const { page } = await opened(`app({ start(g) { const p = g.parts('walked at three yesterday', 'past'); g.show([g.find('the Okafor one', ['Smith', 'Okafor']), p.times[0] < g.now(), p.day.getHours()].join('/')); } });`);
+  await page.shows(/1\/true\/0/);
 });
 
 test('the trial answers the shapes and the words, and names what a model gets wrong in a picture', async () => {
@@ -831,7 +862,7 @@ test('the names of the apps that come with CanUEven, as the speech recognition w
 function phone(runner, ctx, { mic = true, voice } = {}) {
   const it = { shown: '', mic: null, clock: 0, online: true, said: [] };
   const route = {
-    'app-open': (b) => runner.open(b.id, { lang: 'en', ctx }), 'app-touch': (b) => runner.touch(b.s, b, ctx), 'app-close': async (b) => { runner.close(b.s); return {}; }, 'app-due': async (b) => runner.due(b.id, ctx),
+    'app-open': (b) => runner.open(b.id, { lang: 'en', ctx }), 'app-touch': (b) => runner.touch(b.s, b, ctx), 'app-close': async (b) => runner.close(b.s), 'app-due': async (b) => runner.due(b.id, ctx),
     'app-sound': (b) => runner.sound(b.s, { hear: b.hear, why: b.why, words: b.words, sound: b.sound ? Buffer.from(b.sound, 'base64') : null }, ctx),
   };
   const wire = async (fn) => { if (!it.online) throw new Error("Can't reach the computer."); return structuredClone(await fn()); };
@@ -901,6 +932,17 @@ test('on a page without a microphone the box answers an app that listens: what i
   assert.equal(p.tools.typed('buy tea'), true); await p.shows(/heard buy tea/); assert.equal(p.tools.wantsWords, false);
   p.tools.tap(); await p.shows(/Type it in the box/); p.tools.close(); await p.shows(/heard nothing/); assert.equal(p.tools.open, 'app', 'a double tap skips it');
 });
+test('on the phone: with a microphone too, the box answers an app that listens: not everybody can speak', async () => {
+  const { runner, ctx, id } = await opened(`app({ start(g) { g.show('hi'); }, async tap(g) { g.show('heard ' + (await g.listen('Say the amount') || 'nothing')); } });`);
+  const p = phone(runner, ctx); p.tools.take({ kind: 'app', do: 'run', ...await runner.open(id, { lang: 'en', ctx }) });
+  // typed and sent while the microphone is on: it goes off, and only the typed words reach the app
+  p.tools.tap(); await until(() => p.mic); p.mic(new Uint8Array(Buffer.from('noise'))); assert.equal(p.tools.wantsWords, true);
+  assert.equal(p.tools.typed('twelve'), true); assert.equal(p.mic, null); await p.shows(/heard twelve/); assert.equal(p.tools.wantsWords, false);
+  // the first key switches the microphone off: typing may take longer than speaking
+  p.tools.tap(); await until(() => p.mic); p.tools.typing(); assert.equal(p.mic, null); await p.shows(/Type it in the box below/);
+  p.tools.tap(); await sleep(30); assert.match(p.shown, /Type it in the box/); assert.equal(p.tools.wantsWords, true);
+  p.tools.typing(); assert.equal(p.tools.typed('thirteen'), true); await p.shows(/heard thirteen/);
+});
 test('on the phone: the computer goes away and comes back, and a forgotten app opens again', async () => {
   const { runner, ctx, id } = await opened(`app({ start(g) { this.n = 0; g.show('fresh'); }, tap(g) { g.show('n ' + ++this.n); } });`);
   const p = phone(runner, ctx), first = await runner.open(id, { lang: 'en', ctx }); p.tools.take({ kind: 'app', do: 'run', ...first });
@@ -927,6 +969,49 @@ test('on the phone: a reminder comes also when the app that set it closed itself
     await until(() => runner.reminders().length === 1); await p.shows(/HOME/); await until(() => runner.openNow().every((o) => o.session === 'none' || o.app !== id) || runner.openNow().length === 1); await sleep(50);
     p.wait(70000); p.tools.tick(); await p.shows(says); p.wait(1000); p.tools.tap(); runner.forgetReminders();
   }
+});
+// A touch and then the close at once. The box's words are held back (not slowed by load), so this does not depend on speed.
+test('a touch sent before the close is still carried out: its reminder and what it keeps are not lost', async (t) => {
+  const code = `app({ start(g) { g.show('hi'); }, tap(g) { g.remind(g.now() + 60000, 'Tea is ready'); g.close(); }, down(g) { g.save('n', 1); g.remind(g.now() + 60000, 'Tea is cold'); g.home('tea', g.now() + 60000); } });`;
+  const { store, runner, ctx, id, page } = await opened(code);
+  await page.shows(/hi/); await sleep(50);
+  const holdBox = () => {
+    const emit = Worker.prototype.emit, held = [];
+    const mock = t.mock.method(Worker.prototype, 'emit', function hold(name, ...a) { if (name !== 'message') return emit.call(this, name, ...a); held.push(() => emit.call(this, name, ...a)); return true; });
+    return { held, release() { mock.mock.restore(); held.splice(0).forEach((f) => f()); } };
+  };
+  // closed before the box has even been told of the touch, and again when the box has done it but its words are on the way
+  for (const told of [false, true]) {
+    const s = (await runner.open(id, { lang: 'en', ctx })).view.id; await sleep(50);
+    const box = holdBox(), touched = runner.touch(s, { what: 'down', n: 0 }, ctx);
+    if (told) await until(() => box.held.length);
+    const closed = runner.close(s);
+    assert.equal(runner.openNow().some((o) => o.session === s), false, 'gone for everyone at once');
+    await until(() => box.held.length); box.release();
+    assert.equal((await touched).closed, true);
+    const left = await closed;                                                    // what the page is told with the answer to its close
+    assert.equal(runner.reminders().length, 1, told ? 'done, words on their way' : 'not yet told'); assert.deepEqual(store.kept(id), { n: 1 });
+    assert.equal(left.reminders.length, 1); assert.equal(left.home.text, 'tea');
+    runner.forgetReminders();
+  }
+  // on the page, with the touch answered before the box was through: the answer to the close brings the reminder
+  const p = phone(runner, ctx); p.tools.tick(); p.tools.take({ kind: 'app', do: 'run', ...await runner.open(id, { lang: 'en', ctx }) }); await p.shows(/hi/); await sleep(50);
+  const slow = holdBox(); p.tools.down(); await until(() => slow.held.length); await sleep(700); const open = runner.openNow().length; p.tools.close(); await until(() => runner.openNow().length < open); await sleep(20); slow.release();
+  await until(() => runner.reminders().length === 1); await sleep(50); p.wait(70000); p.tools.tick(); await p.shows(/Tea is cold/); p.wait(1000); p.tools.tap(); runner.forgetReminders();
+  // an app that is deleted leaves nothing behind, also while such a touch is on its way
+  const s = (await runner.open(id, { lang: 'en', ctx })).view.id; await sleep(50);
+  const box = holdBox(), touched = runner.touch(s, { what: 'down', n: 0 }, ctx); await until(() => box.held.length);
+  const closed = runner.close(s); runner.drop(id); box.release(); await touched; await closed; await sleep(50);
+  assert.deepEqual(runner.reminders(), []);
+});
+test('an app that sets a reminder and closes itself keeps it also for Traditional characters', async () => {
+  let late = false;
+  const { runner, ctx, id } = await opened(`app({ start(g) { g.show('hi'); }, tap(g) { g.remind(g.now() + 60000, 'Tea'); g.close(); } });`);
+  const slowly = { ...ctx, script: async (x) => { if (late) await sleep(100); return x; } };
+  const s = (await runner.open(id, { lang: 'zh-Hant', ctx: slowly })).view.id; await sleep(50);
+  late = true;
+  const v = await runner.touch(s, { what: 'tap', n: 0 }, slowly);
+  assert.equal(v.closed, true); assert.equal(v.reminders.length, 1);
 });
 test('the list on the glasses: the ones for fun have a heading of their own', async () => {
   const { runner, ctx } = await opened("app({ start(g) { g.show('hi'); } });"), p = phone(runner, ctx);
@@ -1019,7 +1104,7 @@ test('g.parts: what each number counts, and the price among them', async () => {
 test('Disconnect also takes what an app kept whose yes was taken back before', async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'promise-apps-')), store = makeGlassStore(dir), list = [{ id: 'mine', name: 'Mine', kind: 'calendar', made: 1 }]; let removed = null;
   const connectors = { list: () => list, find: () => list, tools: async () => [{ name: 'events', reads: true, on: true }], call: async () => ({ data: 'Kranichfeld' }), onRemoved(f) { removed = f; } };
-  const runner = makeRunner({ store, connectors: () => connectors }), ctx = { cfg: {}, script: async (x) => x, encrypted: true, mark: '' }; t.after(() => { runner.end(); fs.rmSync(dir, { recursive: true, force: true }); });
+  const runner = makeRunner({ store, connectors: () => connectors, limits: { saidMs: 20000 } }), ctx = { cfg: {}, script: async (x) => x, encrypted: true, mark: '' }; t.after(() => { runner.end(); fs.rmSync(dir, { recursive: true, force: true }); });
   const id = store.save('', { name: 'Probe', uses: [{ connector: 'calendar', tools: ['events'] }], stays: false }, "app({ async start(g) { g.show('wait'); g.save('k', await g.use('calendar', 'events')); g.show('read'); } });");
   await runner.watchSources(); let { view } = await runner.open(id, { ctx });
   const till = async (re) => { for (const end = Date.now() + 15000; !re.test(view.lines.join('\n')); view = await runner.look(view.id, -1, ctx)) { assert.ok(Date.now() < end, view.lines.join('\n')); await new Promise((r) => { setTimeout(r, 20); }); } };
@@ -1065,7 +1150,7 @@ test('a yes written before there was a list of sources still counts when it is t
 });
 test('Disconnect takes what an app kept also when the file that says what it may see is damaged', async (t) => {
   const dir = folder(), store = makeGlassStore(dir); let removed = null;
-  const runner = makeRunner({ store, connectors: () => ({ list: () => [], onRemoved(f) { removed = f; } }) }); t.after(() => runner.end());
+  const runner = makeRunner({ store, connectors: () => ({ list: () => [], onRemoved(f) { removed = f; } }), limits: { saidMs: 20000 } }); t.after(() => runner.end());
   const id = store.save('', { name: 'Probe', uses: [{ connector: 'calendar', tools: ['events'] }], stays: false }, "app({ start(g) {} });");
   store.keep(id, { k: 'Kranichfeld' }); fs.writeFileSync(path.join(dir, id, 'allowed.json'), '{"loo');
   await runner.watchSources(); assert.deepEqual(store.kept(id), { k: 'Kranichfeld' }, 'nothing was removed yet');

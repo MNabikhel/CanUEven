@@ -1,11 +1,13 @@
 // The first hour and every day: "help" and "what can you do", "what do you hold?" and "forget
 // everything", answered at once from facts, without the model. So they work while the model is
 // not ready too. How far the phone got is kept here as well, for the steps on Home.
+import { sent } from '../providers.mjs';
 import { hostOnInternet, lanInterfaces, hasSpeech } from '../lib.mjs';
 import { isHere } from './said.mjs';
 import { heardWords } from './interpreter.mjs';
 import { GROUPS, SAYINGS } from '../glasses/sayings.js';
 import { askedBefore, pictureHeld } from './photo.mjs';
+import { inTaiwan } from './taiwan.mjs';
 
 // ---- what was asked for ---------------------------------------------------------------
 const POLITE = /^(?:(?:hey|ok|okay|please|now|so|can you|could you|would you|i want you to|i'd like you to)[\s,]+)*/i;
@@ -95,8 +97,8 @@ export function helpGroups(ctx, features = ctx.features ?? []) {
   if (cfg.workIq) add('mine', { say: zh ? '我的下一个会议是什么时候？' : 'When is my next meeting?', about: zh ? '在 Microsoft 365 里查找。' : 'Looked up in Microsoft 365 with Work IQ.' });
   if (!zh && (!languages.length || languages.includes('zh'))) add('ask', { say: '法国的首都是哪里？', about: 'Mandarin works too. Just speak it.' });
   if (zh && (!languages.length || languages.includes('en'))) add('ask', { say: 'What is the capital of France?', about: '也可以说英语，直接说就行。' });
-  add('about', { say: zh ? '触控板怎么用' : 'How to use the touchpad', about: zh ? '点、按住、滑动。' : 'Tap, hold and swipe.', heading: true,
-    lines: zh ? ['轻点：开始说话。再轻点：发送。', '按住：按着说话，松开就发送。', '滑动：在清单和页面里移动。', '点两下：关闭或返回。没有打开什么时，离开应用。']
+  add('about', { say: zh ? '触控板怎么用' : 'How to use the touchpad', about: zh ? '轻点、按住、滑动。' : 'Tap, hold and swipe.', heading: true,
+    lines: zh ? ['轻点：开始说话。再轻点：发送。', '按住：按着说话，松开就发送。', '滑动：在清单和页面里移动。', '点两下：关闭或返回。在首页点两下：退出应用。']
       : ['Tap: talk. Tap again: send.', 'Hold: talk, and let go to send.', 'Swipe: move. "Up", "Down" are swipes too.', 'Double tap: close or go back. With nothing open, leave the app.'] });
   // the order of the examples on the other screens, which is not that of who is asked first
   const place = (f) => { const at = SAYINGS.findIndex((s) => s.by === f.name); return at < 0 ? 99 : at; };
@@ -113,7 +115,7 @@ export function helpGroups(ctx, features = ctx.features ?? []) {
   add('apps', { say: app, start: app, like: zh ? '数俯卧撑' : 'counts my push-ups', about: zh ? '说出你想要的，就能做成眼镜上的应用。' : 'Say what you wish for, and get an app on your glasses.' });
   add('about', { say: zh ? '你保存了什么？' : 'What do you know about me?', about: zh ? '现在保存了什么，记住了什么。' : 'What is saved or remembered right now.' },
   // a tap only starts the recording: it is the last in the list, and one tap too many must not wipe everything
-    { say: zh ? '忘掉一切' : 'Forget everything', start: '', about: zh ? '清除对话、计时和清单。只想换个话题？说“新对话”。' : 'Clears questions, timers and lists. Only a new subject? Say "new conversation".' });
+    { say: zh ? '忘掉一切' : 'Forget everything', start: '', about: zh ? '清除对话、计时和清单，无法恢复。只想换个话题？说“新对话”。' : 'Clears questions, timers and lists for good. Only a new subject? Say "new conversation".' });
   return GROUPS.map(({ id, icon, words }) => { const [title, about] = words[zh ? 'zh' : 'en']; return { id, icon, title, about, items: groups.get(id) }; }).filter((g) => g.items.length);
 }
 /** The same without the groups. */
@@ -126,10 +128,11 @@ async function heldBy(ctx, features, why = '') {
   for (const feature of features) { const held = await (async () => feature.held?.(ctx, why))().catch(() => null); if (say(held)) all.push(held); }
   return { lines: all.map(say), disk: all.filter((h) => !h.memory), gone: all.map((h) => say(h.gone)).filter(Boolean), questions: all.reduce((n, h) => n + (h.questions ?? 0), 0) };
 }
+const SCREENS = { 'My things': '“我的内容”', Apps: '“应用”', Connectors: '“连接”' };   // as the Chinese screens call them
 /** What stays on the computer, in one line: "what 14 apps have kept, 1 note", and the screens to delete it on. rest: what has only a sentence of its own. */
 function inShort(disk, apps, zh) {
-  const few = [...disk.filter((h) => h.few).map((h) => h.few), ...(apps ? [{ en: many(apps, 'app'), zh: `${apps} 个应用`, at: 'Apps' }] : [])], at = [...new Set(few.map((f) => f.at))];
-  return { what: few.map((f) => (zh ? f.zh : f.en)).join(zh ? '、' : ', '), at: at.length < 2 ? at.join('') : `${at.slice(0, -1).join(zh ? '、' : ', ')}${zh ? '和 ' : ' and '}${at.at(-1)}`, rest: disk.filter((h) => !h.few).map((h) => (zh ? h.zh : h.en)) };
+  const few = [...disk.filter((h) => h.few).map((h) => h.few), ...(apps ? [{ en: many(apps, 'app'), zh: `${apps} 个应用`, at: 'Apps' }] : [])], at = [...new Set(few.map((f) => (zh ? SCREENS[f.at] : f.at)))];
+  return { what: few.map((f) => (zh ? f.zh : f.en)).join(zh ? '、' : ', '), at: at.length < 2 ? at.join('') : `${at.slice(0, -1).join(zh ? '、' : ', ')}${zh ? '和' : ' and '}${at.at(-1)}`, rest: disk.filter((h) => !h.few).map((h) => (zh ? h.zh : h.en)) };
 }
 const questions = (ctx) => ctx.talk().filter((m) => m.role === 'user').length;
 
@@ -142,7 +145,7 @@ function span(ms, zh) {
 /** What CanUEven holds, in sentences: { lines, more }. lines: what is saved, what is remembered, where questions go. more: what
  *  starts a new screen. The page adds what it holds itself (a timer, a list) after the second line. */
 export async function heldPages(ctx, features = ctx.features ?? []) {
-  const zh = inChinese(ctx), { cfg } = ctx, { provider } = cfg, apps = ctx.apps?.() ?? 0, far = farAway(cfg), say = (en, chinese) => (zh ? chinese : en);
+  const zh = inChinese(ctx), { cfg } = ctx, { provider } = cfg, apps = ctx.apps?.() ?? 0, far = farAway(cfg), say = (en, chinese) => (!zh ? en : cfg.chinese === 'traditional' ? inTaiwan(chinese) : chinese);
   const { lines: kept, disk, questions: more } = await heldBy(ctx, features), n = questions(ctx) + more, short = inShort(disk, apps, zh), time = span(cfg.forgetAfterMs, zh);
   const onServer = cfg.sttMode === 'server' && !isHere(cfg.sttUrl), byCommand = cfg.sttMode === 'command', open = ctx.encrypted === false && !ctx.here;
   // what has no short form for the first line stands there itself, when it is all there is
@@ -150,17 +153,17 @@ export async function heldPages(ctx, features = ctx.features ?? []) {
   return {
     lines: [
       ...(short.what ? [say(`Saved on your computer: ${short.what}.`, `保存在电脑上：${short.what}。`)] : alone.length ? [alone.join(zh ? '' : ' ')] : [say('Nothing you said is saved by CanUEven.', 'CanUEven 没有保存你说的话。')]),
-      n ? say(`Your last ${n === 1 ? 'question and its answer' : `${n} questions and answers`} are remembered for ${time}.`, `最近 ${n} 个问题和回答会记住 ${time}。`) : say('No questions are remembered.', '没有记住任何问题。'),
+      n ? say(`Your last ${n === 1 ? 'question and its answer' : `${n} questions and answers`} are remembered for ${time}.`, `最近的 ${n} 组问答会保留 ${time}。`) : say('No questions are remembered.', '没有记住任何问题。'),
       provider.cloud ? say(`Questions go to ${provider.name} over the internet. Its terms say what it keeps.`, `问题会通过互联网发给 ${provider.name}，由它的条款决定保存什么。`)
         : far ? say(`Questions go over the internet to the model server you set up, ${far}.`, `问题会通过互联网发给你设置的模型服务器 ${far}。`)
-          : isHere(cfg.llmUrl) ? say('Questions go only to the model on your computer.', '问题只交给你电脑上的模型。') : say('Questions go only to the model on your own network.', '问题只交给你网络里的模型。'),
+          : isHere(cfg.llmUrl) ? say('Questions go only to the model on your computer.', '问题只交给你电脑上的模型。') : say('Questions go only to the model on your own network.', '问题只交给你局域网里的模型。'),
       ...(cfg.workIq ? [say('Work questions are also looked up in Microsoft 365, through Work IQ.', '工作问题还会通过 Work IQ 在 Microsoft 365 里查找。')] : []),
       ...(open ? [say('The connection between this phone and the computer is not encrypted.', '手机和电脑之间的连接没有加密。')] : []),
       ...(cfg.logText ? [say("Questions and answers also show in CanUEven's window on the computer (LOG_TEXT is on).", '问题和回答还会显示在电脑上 CanUEven 的窗口里（LOG_TEXT 已打开）。')] : []),
     ],
     more: [
-      say('The microphone is on only while the display says so.', '只有画面上写着时，麦克风才开着。'),
-      say(`Your voice becomes text ${onServer ? 'on the speech server you set up' : byCommand ? 'by the command you set up' : 'on your computer'}. CanUEven does not keep it.`, `声音${onServer ? '由你设置的语音服务器' : byCommand ? '由你设置的命令' : '在你的电脑上'}变成文字，CanUEven 不保存声音。`),
+      say('The microphone is on only while the display says so.', '麦克风只在屏幕上有提示时才开着。'),
+      say(`Your voice becomes text ${onServer ? 'on the speech server you set up' : byCommand ? 'by the command you set up' : 'on your computer'}. CanUEven does not keep it.`, `声音${onServer ? '由你设置的语音服务器' : byCommand ? '由你设置的命令' : '在你的电脑上'}转成文字，CanUEven 不保存声音。`),
       ...(provider.cloud ? [] : [say('LM Studio keeps its own log. It can hold your questions.', 'LM Studio 有自己的日志，里面可能有你的问题。')]),
       say('Say "forget everything" to clear questions, timers and lists here.', '说“忘掉一切”就会清除这里的问题、计时和清单。'),
       ...kept.filter((line) => !alone.includes(line)), ...(apps ? [say(`${many(apps, 'app')} under Apps, with the words you asked for ${apps === 1 ? 'it' : 'them'} in.`, `“应用”里有 ${apps} 个应用，以及你要求时说的话。`)] : []),
@@ -244,12 +247,12 @@ export default {
     const lines = [n ? (zh ? `${n} 个问题和回答已经清除。` : n === 1 ? 'Your last question and its answer are gone.' : `Your last ${n} questions and the answers are gone.`) : (zh ? '没有问题需要忘掉。' : 'There were no questions to forget.'), ...gone];
     const { disk: kept } = await heldBy(ctx, features), far = farAway(ctx.cfg), apps = ctx.apps?.() ?? 0;
     const stays = inShort(kept, apps, zh);
-    if (stays.what) lines.push(zh ? `还留在电脑上：${stays.what}。在电脑上删除：${stays.at}。` : `Still on the computer: ${stays.what}. Delete ${/^1 [a-z]+$/.test(stays.what) ? 'it' : 'them'} there: ${stays.at}.`);
+    if (stays.what) lines.push(zh ? `还留在电脑上：${stays.what}。在电脑上删除：${stays.at}。` : `Still on the computer: ${stays.what}. Delete ${/^1 [^,]+$/.test(stays.what) ? 'it' : 'them'} there: ${stays.at}.`);
     if (stays.rest.length) lines.push(zh ? '还留在电脑上：' : 'Still on the computer:', ...stays.rest);
     if (ctx.cfg.logText && n) lines.push(zh ? 'LOG_TEXT 已打开：电脑上 CanUEven 的窗口里还看得到之前的问题。' : "LOG_TEXT is on, so CanUEven's window on the computer still shows earlier questions.");
-    if (far) lines.push(zh ? `已经发给 ${far} 的内容无法从这里删除。` : `What was already sent to ${far} can't be deleted from here.`);
+    if (far && n && (sent.toCompany || !ctx.cfg.provider.cloud)) lines.push(zh ? `已经发给 ${far} 的内容无法从这里删除。` : `What was already sent to ${far} can't be deleted from here.`);
     if (!ctx.cfg.provider.cloud) lines.push(zh ? 'LM Studio 可能有自己的日志。' : 'LM Studio may keep logs of its own.');
-    return done(lines.join('\n'), { do: 'forget', lines });
+    return done(lines.join('\n'), { do: 'forget', lines, wiped: ctx.wiped?.() });
   },
   phone: {
     /** The end of a sentence that Help has begun, as words: the page puts the two together and asks. */

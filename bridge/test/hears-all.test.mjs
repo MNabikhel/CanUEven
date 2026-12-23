@@ -51,6 +51,8 @@ const each = (list, fn, at = [...list]) => Promise.all([1, 2, 3, 4].map(async ()
 const today = (() => { const d = new Date(); return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY); })();
 const person = (name, i) => ({ name, circle: '', since: Date.now() - 90 * DAY, last: Date.now() - (i + 2) * DAY, note: '', x: 60 + i * 45, y: 60 + (i % 3) * 40 });
 const KEPT = {
+  // a day from today: "I leave at six" is then Home By's, not Door Run's
+  'home-by': () => ({ day: { own: [{ id: 's', name: 'Slides', min: 30, guess: false, came: false, day: new Date().toLocaleDateString('en-CA') }], leave: null, askedOn: [] } }),
   'far-windows': () => ({ city: 'Tokyo' }),
   'door-run': () => ({ state: { run: { set: 0, leave: Date.now() + HOUR, from: Date.now(), taps: [] } } }),
   'big-climb': () => ({ climb: { total: 30, done: 2, unit: '篇作文 essays', due: Date.now() + 3 * DAY, start: Date.now() - DAY } }),
@@ -82,6 +84,7 @@ const listening = () => store.list().filter((a) => a.included && hearsOf(a).leng
 const SAID = {
   'far-windows': `Can I call Tokyo now
 Is it too late to call Tokyo
+现在能给伦敦打电话吗
 现在可以给东京打电话吗`,
   'door-run': `When do we have to leave
 Are we on time to leave
@@ -212,6 +215,34 @@ When was the last time I saw Anna?
 我上次见小明是什么时候
 我上次给妈妈打电话是什么时候
 我多久没见妈妈了`,
+  'home-by': `When can I go home
+When am I done?
+Am I done today?
+Leave at six
+I need two hours for reports
+When can I leave?
+I need 45 minutes for the budget
+I need twenty minutes for email
+I leave at 6 today
+I leave at half past five today
+Something came up for 30 minutes
+Something came up for half an hour
+I need an hour and a half for slides
+Something came up for an hour
+I need an hour for email
+Tomorrow I need 30 minutes for taxes
+临时有事半小时
+我需要半小时回邮件
+我几点能下班
+预算要花45分钟
+我需要20分钟回邮件
+我什么时候能走
+今天干完了吗
+我今天6点下班
+临时有事30分钟
+临时有事一个小时
+我需要两个半小时做方案
+明天我需要30分钟写报告`,
   'habits': `I did my workout
 I read ten pages
 I went for a walk
@@ -352,7 +383,11 @@ Can I see Jupiter tonight
 };
 const sentences = (id) => (SAID[id] ?? '').split('\n').filter(Boolean);
 /** 'app: sentence': [the feature that has had it all along and keeps it, why]. */
+// With a day in Home By, the leaving time said is Home By's (features/hears.mjs)
+const YIELDS = { "door-run: I'm leaving at nine": 'home-by' };
 const TAKEN = {
+  'far-windows: Can I call Tokyo now': ['sure', 'the computer works out the hours itself and says them; Far Windows still opens by its name'],
+  'far-windows: 现在可以给东京打电话吗': ['sure', 'the same in Chinese'],
   ...Object.fromEntries(['start focus tree', 'start a focus tree', 'start the focus tree', 'start my focus tree', '启动专注树'].map((t) => [`focus-tree: ${t}`, ['app', 'it opens Focus Tree, as "start" and a name does with every app']])),
   'two-hour-plan: start my time plan': ['app', 'it opens Time Plan, as "start" and a name does with every app'] };
 /** What stands in the gaps when a line is only tried against the other features. */
@@ -387,7 +422,7 @@ test('what people say to an app gets to it, with a sentence for every one of its
       const key = `${app.id}: ${text}`, fits = await whatFits(text, app);
       let { who, apps } = await goes(text);
       if (!who) ({ who, apps } = await goes(text));                         // a busy computer can be too slow for an app once
-      if (who && who === TAKEN[key]?.[0]) { /* it keeps it */ } else if (who !== 'hears' || !apps.includes(app.id)) wrong.push(`${app.id}: "${text}" goes to ${who || 'the model'}${apps.length ? ` (${apps})` : ''}`);
+      if (who && who === TAKEN[key]?.[0]) { /* it keeps it */ } else if (who === 'hears' && apps.includes(YIELDS[key])) { /* meant so */ } else if (who !== 'hears' || !apps.includes(app.id)) wrong.push(`${app.id}: "${text}" goes to ${who || 'the model'}${apps.length ? ` (${apps})` : ''}`);
       lines.delete(fits?.found.say);
       if (/\p{Script=Han}/u.test(text) && (await whatFits(convert(text), app))?.found.say !== fits?.found.say) wrong.push(`${app.id}: "${convert(text)}" does not fit "${fits?.found.say}"`);
     });
@@ -399,7 +434,7 @@ test('with everything written in traditional characters it is the same', async (
   for (const [id, data] of Object.entries(KEPT)) store.keep(id, JSON.parse(convert(JSON.stringify(data()))));
   for (const { id } of listening()) {
     const plain = sentences(id).find((t) => /\p{Script=Han}/u.test(t)), text = convert(plain ?? '');
-    if (plain) assert.ok((await goes(text, inScript(text, plain))).apps.includes(id), `${id}: ${text}`);
+    if (plain && !TAKEN[`${id}: ${plain}`]) assert.ok((await goes(text, inScript(text, plain))).apps.includes(id), `${id}: ${text}`);
   }
 });
 
@@ -617,4 +652,14 @@ test('none of the ordinary questions of fixtures/talk.jsonl gets to an app', { s
     for (const q of fits) { const { who, apps: by } = await goes(q.say); if (who !== 'hears') continue; if (q.held) held += 1; else wrong.push(`"${q.say}" goes to ${by}, with the apps ${full ? 'full' : 'empty'}`); }
   }
   assert.deepEqual({ wrong, held }, { wrong: [], held: 0 });
+});
+
+test('a sentence that two apps know is asked about, never guessed', async () => {
+  fill();
+  store.keep('last-time', { things: [{ name: 'Put milk in the fridge', times: [Date.now() - DAY] }] });
+  store.keep('habits', { habits: [{ n: 'Grade essays', i: 'book', d: [today - 1] }], away: [] });
+  for (const [said, two] of [['I put milk in the fridge', ['fridge-shelf', 'last-time']], ['I spent $12.50 on lunch', ['money-tank', 'fair-split']]]) {
+    const { who, apps } = await goes(said);
+    assert.equal(who, 'hears', said); for (const id of two) assert.ok(apps.includes(id), `${said}: ${apps}`);
+  }
 });

@@ -6,6 +6,7 @@
 // whole file is reported as cancelled. Keep every file far below it: pages or programs that
 // do not depend on each other can be started together, and a long wait belongs only in the
 // one check that is about it.
+import './fixtures/no-proxy.mjs';
 import fs from 'node:fs';
 
 /** True while the program with this process id still runs. One that has ended but has not been
@@ -31,7 +32,9 @@ export const SETTING_NAMES = [
   'SHOW_THINKING', 'SIMULATOR_ARGS', 'SSH_CONNECTION', 'START_LM_STUDIO', 'STT_API_KEY', 'STT_CHINESE', 'STT_CMD', 'STT_LANGUAGE',
   'STT_MODEL', 'STT_URL', 'SYSTEM', 'THINK', 'UPDATE_TEST_SOURCE', 'WORK_IQ', 'WORK_IQ_CMD', 'WORK_IQ_SERVER',
   'WORK_IQ_TOOLS', 'WORK_IQ_VIA',
-  'ORT_DISABLE_TELEMETRY', 'ONNXRUNTIME_NODE_INSTALL',
+  'ORT_DISABLE_TELEMETRY', 'ORT_RUNNING_UNIT_TESTS', 'ONNXRUNTIME_NODE_INSTALL',
+  // a proxy changes what a failed download or a cloud service is said to be
+  'HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'NO_PROXY', 'NODE_USE_ENV_PROXY',
 ];
 
 /** A copy of this process's environment without any of SETTING_NAMES, and without the names
@@ -73,3 +76,11 @@ export function fullDisk(t, code = 'ENOSPC') {
 }
 /** What Windows calls "Unicode": UTF-16 with its mark. */
 export const utf16 = (text) => Buffer.from(`\ufeff${text}`, 'utf16le');
+
+/** Reads a folder that a running program still writes in. A file that is gone between being listed and being read (one
+ *  that got its real name just then) has the whole folder looked at once more, so no file is left unread. */
+export function lookAgain(read) {
+  for (let again = 50; ; again--) {
+    try { return read(); } catch (e) { if (e.code !== 'ENOENT' || !again) throw e; }
+  }
+}

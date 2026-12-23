@@ -41,7 +41,7 @@ const verbsAlike = (a, b) => a === b || Object.values(LIKE).some((s) => s.has(a)
 const joined = (s) => s.toLowerCase().replace(/[’‘]/g, "'").replace(/\bto[- ]?do(?:'?s|[- ]list)?\b|\bmy tasks?(?: list)?\b/g, (m) => (m.startsWith('my') ? 'my todolist' : 'todolist')).replace(/\bbeen (?:busy with|on|at)\b|\bspen[dt] on\b/g, 'worked workon').replace(/\bwork(?:ing|ed)? on\b/g, 'work workon').replace(/\btick off\b/g, 'tickoff asdone').replace(/\btick\b(.{1,60}?)\boff\b/g, 'tickoff asdone$1').replace(/\bas (?:done|finished)\b/g, 'asdone').replace(/\b(?:make|take|add) (?:me )?a (?:quick )?note\b/g, 'note').replace(/下(?:一?个|一?次)(?:会议|會議|会)/gu, '\uE001').replace(/分钟|分鐘/gu, '\uE002').replace(/^(point|figure|find|sort|spell|look|write|work) (?:out|up)\b/, '');
 
 // ---- how it is said --------------------------------------------------------------------------------------
-const ADVICE = /\b(?:should|could|can|might|must|would|shall) (?:i|we|my|a|you)\b|^(?:so )?how (?:do|to|does|would|come)\b|\bwhat do (?:i|we) (?:say|do|call|need|wear|write|tell)\b|\bdo (?:i|we) (?:need|have to|look|sound)\b|^why\b|\bwhat (?:does|do|is meant)\b.*\bmean|\bhave (?:i|we) got (?:to|until|left)\b|\b(?:explain|recommend|suggest|translate|advice|tips?|ideas?|poem|joke|haiku|recipe|essay|wrong with|happens?|(?:what|even) if|if (?:i|we|you|it))\b/i;
+const ADVICE = /\b(?:should|could|can|might|must|would|shall) (?:i|we|my|a|you)\b|^(?:so )?how (?:do|to|does|would|come)\b|\bwhat do (?:i|we) (?:say|do|call|need|wear|write|tell)\b|\bdo (?:i|we) (?:need|have to|look|sound)\b|^why\b|\bwhat (?:does|do|is meant)\b.*\bmean|\bhave (?:i|we) got (?:to|until|left)\b|\b(?:explain|recommend|suggest|translate|advice|tips?|ideas?|poem|joke|haiku|recipe|essay|caption|wrong with|happens?|(?:what|even) if|if (?:i|we|you|it))\b/i;
 /** "I ran 5 km, how fast is that": told only to ask something about it. */
 const AND_ASKS = /[?;,.:]\s*(?:(?:so|and|but|or|then) )?(?:what|how|why|who|whose|which|where|when|is|are|was|does|do|did|can|could|should|would|will|any|help|tell|explain)\b|\b(?:and|but) (?:what|how|why|which|where|can|could|should|is|are)\b/i;
 const SAY_IT = /^(?:tell|show|remind) me (?=(?:when|how|what|which|who|where|if|whether|for how|at what|everything|all|my|our)\b)|^(?:do you (?:know|remember|happen to know)|can you (?:see|tell me)|let me know|let me see|find out|check|look up|i(?:'d like| want| need) to know|i wonder|any idea)[, ]+(?=(?:when|how|what|which|who|where|if|whether)\b)/i;
@@ -55,7 +55,7 @@ const TELLS = new Set(['show', 'list', 'read', 'see', 'check', 'tell', 'look', '
 const ASIDE = /^(?:i(?:'m| am) (?=\w+ing\b)|i(?:'d| would) like to |i want to |let me |let us |go ahead and |(?:can|could|may) (?:i|we) (?=(?:get|have)\b)|i (?=(?:need|want)\b)|quickly |just |now )+/i;
 
 const MY_ASK = /(?<!自)我(?!们|家|国)/u, ASK_ZH = /什么时候|几时|多久|多长|多少|几|哪|谁|什么|吗|呢|没有|是不是|有没有|怎么样|忙不忙|[?？]/u;
-const ADVICE_ZH = /怎么(?!样了?[？?]?$)|怎样|如何|为什么|为何|应该|该(?!项)|能不能|可以|可不可以|要不要|会不会|能.*吗|怎办|意思|翻译|推荐|建议|主意|危险|才算|适合|值得|觉得|关系|好$|好[？?]$|笑话|故事|例子|说到/u;
+const ADVICE_ZH = /怎么(?!样了?[？?]?$)|怎样|如何|为什么|为何|应该|该(?!项)|能不能|可以|可不可以|要不要|会不会|能.*吗|怎办|意思|翻译|推荐|建议|主意|危险|才算|适合|值得|觉得|关系|好$|好[？?]$|笑话|故事|例子|说到|语气|語氣|[\d一二两三四五六七八九十百][块元].*[\d一二两三四五六七八九十百][块元].*多少/u;
 const SAY_IT_ZH = /^(?:告诉我|跟我说|让我看看|帮我看|看看|看一下|看下|查一下|查查|查看|显示|我想知道|你知道|说说)(?:一下)?/u, NOTED_ZH = /记(?:一下|下来?|录|着)|写下来/u;
 const WHEN_ZH = /刚|已经|今天|昨天|今早|早上|现在|终于|又/u, NOT_DONE_ZH = /没|不|别|要|想|打算|如果|假如|应该|明天|之后|以后|之前|的时候/u, TAKES_AWAY_ZH = /删|去掉|拿掉|取消|划掉|清空|移除/u, STOPS_ZH = /停|结束/u;
 const PUTS_ZH = /加|放|写|记|列/u;
@@ -68,6 +68,9 @@ const WEAK_ZH = new Set(['\uE002', '做', '加', '放', '打', '开始', '小时
 const asksFor = (s) => (/\blast time (?:i|we|with)\b|\bwhen (?:did|have) (?:i|we)\b.*\blast\b|\bi last\b|\bhow long (?:ago|since|has it been|is it) |上一?次|最后一次|(?:多久|几天|多少天)没/iu.test(s) ? 'last'
   : /\bhow long\b|\bhow much time\b|\bhow many (?:hours|minutes)\b|多久|多长时间|几个小时|多少(?:时间|小时)/iu.test(s) ? 'long' : /\bhow many\b|几|多少/iu.test(s) ? 'many' : '');
 const NUMBER = /\d|\b(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\w+teen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|half|quarter|an?|once|twice|couple)\b|[一二两三四五六七八九十百半]/i;
+
+const SOFT_ONE = /一(?:点|點|下|些)/gu;                                    // "friendly一点" is no number
+const SUMS = /(?:\d+(?:\.\d+)?|[二两兩三四五六七八九十百]+)\s*(?:块|塊|元)|\$\s?\d+/gu;
 
 // ---- a phrase, taken apart once -----------------------------------------------------------------------------
 const known = new Map();
@@ -124,7 +127,7 @@ export async function likely(text, deeds) {
   const low = (await simple(s)).toLowerCase(), how = formOf(low, zh), out = [];
   if (!how) return [];
   const body = joined(how.body), said = new Set(zh ? [] : wordsOf(body).map(stem)), has = (w) => (zh ? body.includes(w) : said.has(w));
-  const mine = zh ? [] : myWords(body), asks = asksFor(body), digits = NUMBER.test(body), away = (zh ? TAKES_AWAY_ZH : TAKES_AWAY).test(low), stops = (zh ? STOPS_ZH : STOPS).test(low);
+  const mine = zh ? [] : myWords(body), asks = asksFor(body), digits = NUMBER.test(body.replace(SOFT_ONE, '')), away = (zh ? TAKES_AWAY_ZH : TAKES_AWAY).test(low), stops = (zh ? STOPS_ZH : STOPS).test(low);
   for (const d of deeds) {
     if (d.lang !== (zh ? 'zh' : 'en') || (d.of.id === 'own:cards' && OTHER_CARDS.test(low))) continue;
     const p = shapeOf(d), named = Boolean(d.named);   // the person named this app (apps.mjs): only its place on the menu, no permission
@@ -136,6 +139,8 @@ export async function likely(text, deeds) {
     const verb = p.verb.some((v) => (how.verb ? verbsAlike(v, how.verb) : has(v)));
     if (p.kind !== 'look' && !zh && !verb && p.verb.length && !(p.groups[0]?.strong && p.groups[0].any.some((a) => a.every(has)))) continue;
     if (p.kind !== 'look' && p.puts && !(PUTS_ZH.test(body) && /[到进入里上在]|^把/u.test(body))) continue;
+    // an app not named: "how many ... are left" only for a sentence that asks how many, and never for a sum the sentence itself sets out
+    if (p.kind === 'look' && !named && d.of.kind === 'app' && ((p.asks === 'many' && asks !== 'many') || (body.match(SUMS)?.length ?? 0) > 1)) continue;
     let score = named ? 3 : 0, weak = 0, strong = 0;
     for (const g of p.groups) {
       const hit = g.any.some((a) => a.every(has)) || (verb && p.kind === 'order' && g.any.some((a) => p.verb.includes(a[0]))) || (p.puts && p.kind === 'order' && g.any.every((a) => PUTS_ZH.test(a[0])));
@@ -272,7 +277,7 @@ function numbersIn(low, counted) {
     if (to > i) { out.push(is(w.slice(i, to).join(' '))); i = to - 1; }
     else if (/^(?:once|twice)$/.test(w[i])) out.push(w[i] === 'once' ? 1 : 2);
     else if (w[i] === 'couple') out.push(2);
-    else if (/^(?:an?|another)$/.test(w[i]) && w[i + 1] && counted.includes(stem(w[i + 1]))) out.push(1);
+    else if (/^(?:an?|another)$/.test(w[i]) && w[i + 1] && counted.includes(stem(w[i + 1])) && !/^(?:timer|alarm|countdown|reminder)s?$/.test(w[i + 1])) out.push(1);       // "a timer" says no number
   }
   return out;
 }

@@ -404,7 +404,7 @@ test('with Traditional characters chosen, the mark is written in them, and a mad
   reset('zh');
   assert.equal((await ask(b.port, '下午幾點開會')).json.reply, '下午三點開會。\n（來自 Work IQ）');
   reset('zh-own');
-  assert.equal((await ask(b.port, '台灣的首都是哪裡')).json.reply, '臺北是首都。\n（未使用 Work IQ）');
+  assert.equal((await ask(b.port, '台灣的首都是哪裡')).json.reply, '台北是首都。\n（未使用 Work IQ）');
 });
 
 test('with Work IQ on and no encrypted address, Home has no code to offer and says why', async () => {

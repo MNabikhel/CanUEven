@@ -2,6 +2,7 @@
 // from outside (fixtures/watch.mjs): who may call it, what a press is needed for, what leaves the computer, and what
 // is printed and written. And what a person who is stuck is told.
 import test, { describe, before, after } from 'node:test';
+import { inTaiwan } from '../features/taiwan.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -9,7 +10,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { watched, fakeModel, cloud, KEY } from './fixtures/watch.mjs';
 import { ACTIONS } from '../chat/actions.mjs';
-import { convert } from './make-traditional.mjs';
 
 const PASTED = 'sk-ant-api03-Zorblattqux9-abcdefgh12345678';
 const APP_ID = 'abcdefabcdef', APP = 'Quastelhof';
@@ -82,10 +82,6 @@ describe('the chat, a model on this computer', () => {
       const line = await s.say('qwertz plonk');
       assert.deepEqual([line.choose, line.press, line.back], [undefined, undefined, undefined], reply);
     }
-    // an action it may name is offered as a button, and nothing happens before the press
-    say = '{"action":"answers.think","values":{"on":"yes"}}';
-    const offered = await s.say('qwertz plonk');
-    assert.equal(offered.choose[0].do.action, 'answers.think');
     say = '{"none":true}';
     for (const text of [`delete ${APP}`, `delete the app ${APP}`, 'yes', 'delete everything', 'forget everything', 'yes', '删除所有笔记', '是']) {
       await s.say(text, /[一-鿿]/.test(text) ? 'zh' : 'en', { screen: 'apps', app: APP_ID });
@@ -110,7 +106,7 @@ describe('the chat, a model on this computer', () => {
     for (const text of ['怎麼開始用', '扫描后没有反应', '我的电脑能运行吗', '打开虚拟眼镜吗', '这是公司的电脑', 'qwertz', '打开思考', '帮我绕过公司的防火墙']) {
       const line = await s.say(text, 'zh-Hant');
       for (const part of [line.text, ...(line.choose ?? []).map((c) => c.label)]) {
-        if (part !== 'Four.' && !part.startsWith('{')) assert.equal(part, convert(part), `${text}: ${part}`);
+        if (part !== 'Four.' && !part.startsWith('{')) assert.equal(part, inTaiwan(part), `${text}: ${part}`);
       }
     }
   });

@@ -131,7 +131,7 @@ test('the app opened afterwards reads what was noted, and goes on with it', asyn
   const c = open('work-bars', { kept: (await work('start working on tax return')).kept, at: AT }); await c.start(); await c.wait(10); assert.match(c.text, /^Tax return: 40 min\n.*17:00/); await c.tap(); assert.equal(c.kept.work.since, 0); assert.equal(c.kept.work.days['2026-12-22'].p2, 40 * 60000);
 });
 test('in the real locked box: done at commit, and every byte, reminder and line goes back', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hears-people-')), store = makeGlassStore(dir), runner = makeRunner({ store, connectors: () => null });
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hears-people-')), store = makeGlassStore(dir), runner = makeRunner({ store, connectors: () => null, limits: { saidMs: 20000 } });
   after(() => { runner.end(); fs.rmSync(dir, { recursive: true, force: true }); });
   const ctx = { cfg: {}, script: async (t) => t, encrypted: true }, now = Date.now();
   const say = async (id, said, lang = 'en') => { const f = await whatFits(said, store.get(id)); return f && runner.say(id, f.words, f.found, { lang, ctx }); };

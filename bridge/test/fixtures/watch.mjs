@@ -60,11 +60,12 @@ export const readLog = (log) => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8
 export const filesUnder = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir, { withFileTypes: true }).flatMap((d) => (d.isDirectory() ? filesUnder(path.join(dir, d.name)) : d.isFile() ? [path.join(dir, d.name)] : [])) : []);
 
 /** A stand-in for LM Studio, which also answers as OpenAI does: give its address as OPENAI_BASE_URL. */
-export async function fakeModel(answer = 'Four.', { names = ['made-up/model'] } = {}) {
+export async function fakeModel(answer = 'Four.', { names = ['made-up/model'], keep = true } = {}) {
   const m = { asked: [], seen: [], answer, got: (mark) => marksIn(JSON.stringify(m.asked), [mark]).length > 0 };
   const server = http.createServer(async (req, res) => {
     let body = ''; for await (const c of req) body += c;
     m.seen.push(`${req.method} ${req.url}`);
+    if (!keep) res.shouldKeepAlive = false;          // every answer ends its connection: once closed, the next one is refused
     const json = (status, o) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(o)); };
     if (req.url === '/api/v1/models') return json(200, { models: names.map((key) => ({ type: 'llm', key, loaded_instances: [{ id: key }] })) });
     if (req.method === 'GET' && /^\/v1\/models/.test(req.url)) return json(200, { object: 'list', data: names.map((id) => ({ id, object: 'model' })) });
@@ -86,19 +87,23 @@ export function sound(samples = 16000) { const pcm = Buffer.alloc(samples * 2); 
 /** The settings with which ChatGPT answers, played by a stand-in from fakeModel(). */
 export const cloud = (model) => ({ PROVIDER: 'openai', OPENAI_API_KEY: 'sk-made-up-key-0123456789', OPENAI_BASE_URL: model.url, LLM_MODEL: 'made-up/model' });
 
+const running = new WeakMap();                                              // a check -> the bridges it started
 export async function watched(t, { marks = [], env = {}, answer, heard = 'what comes after three', before, program = 'server.mjs', dir: mine } = {}) {
   const root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'watched-'))), dir = mine ?? path.join(root, 'data'), at = (n) => path.join(root, n);
   for (const d of [dir, at('home'), at('tmp')]) fs.mkdirSync(d, { recursive: true });
   const log = at('watched.jsonl'), model = await fakeModel(answer), port = await freePort();
   const stt = at('stt.mjs'); fs.writeFileSync(stt, `console.log(${JSON.stringify(heard)});\n`);
   let out = '', child;
-  t.after(async () => { if (child) await stopped(child); model.close(); fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); });
+  // two of them can share a folder (a restart): on Windows it cannot be cleared while the other one still runs in it
+  const both = running.get(t) ?? []; running.set(t, both);
+  t.after(async () => { await Promise.all(both.map((c) => stopped(c))); model.close(); fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); });
   await before?.(dir);
   child = spawn(process.execPath, [path.join(bridge, program)], { cwd: dir, env: cleanEnv({
     HOME: at('home'), USERPROFILE: at('home'), APPDATA: at('home'), LOCALAPPDATA: at('home'), XDG_CONFIG_HOME: undefined, XDG_DATA_HOME: undefined, TMPDIR: at('tmp'), TEMP: at('tmp'), TMP: at('tmp'),
     DATA_DIR: dir, HOST: '127.0.0.1', PORT: String(port), BRIDGE_TOKEN: KEY, LLM_URL: model.url, START_LM_STUDIO: '0', OPEN_BROWSER: '0',
     STT_CMD: `"${process.execPath}" "${stt}"`, ...watchEnv(log, marks), ...env,
   }) });
+  both.push(child);
   for (const s of [child.stdout, child.stderr]) s.on('data', (d) => { out += d; });
   const send = (method, route, body, { from = 'phone', headers = {} } = {}) => new Promise((resolve, reject) => {
     const r = http.request({ host: '127.0.0.1', port, method, path: `/k/${KEY}/${route}`, headers: { Host: `${from === 'phone' ? '192.168.1.20' : 'localhost'}:${port}`, ...headers } }, (res) => {
@@ -118,7 +123,12 @@ export async function watched(t, { marks = [], env = {}, answer, heard = 'what c
     ask: (text, how = {}) => send('POST', `ask-text${how.query ? `?${how.query}` : ''}`, { text }, how).then((r) => r.json ?? r.text),
     listen: (how = {}) => send('POST', `ask-audio${how.query ? `?${how.query}` : ''}`, sound(), how).then((r) => r.json ?? r.text),
     connections: () => events('connect', 'lookup', 'udp', 'pipe'), writes: () => events('write'), programs: () => events('start'),
-    files: (mark) => filesUnder(root).filter((f) => f !== log && f !== stt && marksIn(fs.readFileSync(f), [mark]).length).map(short),
+    files(mark) {
+      for (let again = 50; ; again--) {                                    // a file that got its real name in between: look at all of them once more
+        try { return filesUnder(root).filter((f) => f !== log && f !== stt && marksIn(fs.readFileSync(f), [mark]).length).map(short); }
+        catch (e) { if (e.code !== 'ENOENT' || !again) throw e; }
+      }
+    },
     stop: () => stopped(child),
     stays(mark, { in: allowed = [], also = [], model: maySee = true } = {}) {
       assert.ok(marks.includes(mark), `"${mark}" has to be named in marks when the bridge is started, or nobody looks for it`);

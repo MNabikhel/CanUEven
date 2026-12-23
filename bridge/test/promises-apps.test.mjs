@@ -55,7 +55,7 @@ test('an app hears, asks, finds and keeps: in its own file and nowhere else, not
   // the service that builds gets the code, the wish and what the calendar can do
   await w.ask('Who is Quittenbart?');
   await does('app-open', { id: PLAIN, lang: 'en' }); await shows(/ready/); await touch(); await shows(/Listening/); await does('app-sound', { s: v.id, hear: v.hear, sound: sound().toString('base64') }); await shows(/has a mistake/); await does('app-close', { s: v.id });
-  for (const [route, body] of [['own-apps-change', { id: ONE, request: 'make it larger' }], ['own-apps-repair', { id: ONE }], ['own-apps-repair', { id: PLAIN }]]) {
+  for (const [route, body] of [['own-apps-change', { id: ONE, request: 'make it larger', stays: false, since: Date.now() + 1 }], ['own-apps-repair', { id: ONE }], ['own-apps-repair', { id: PLAIN }]]) {
     const n = builds.asked.length; assert.ok((await w.post(`pc/${route}`, body, pc)).status === 200, route);
     for (const end = Date.now() + 15000; builds.asked.length === n || (await w.get('pc/own-apps', pc)).json.jobs.some((j) => j.state === 'building');) { assert.ok(Date.now() < end, route); await new Promise((r) => { setTimeout(r, 20); }); }
   }
@@ -73,10 +73,10 @@ test('an app hears, asks, finds and keeps: in its own file and nowhere else, not
 });
 
 // A real breach, found 2026-12-22: runner.mjs, sourceGone, knows an app only by its yes, and that has been taken back.
-test('Disconnect also takes what an app kept whose yes was taken back before', { todo: 'the app is not found any more once its yes is gone (glassapps/runner.mjs, sourceGone)' }, async (t) => {
+test('Disconnect also takes what an app kept whose yes was taken back before', async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'promise-apps-')), store = makeGlassStore(dir), list = [{ id: 'mine', name: 'Mine', kind: 'calendar', made: 1 }]; let removed = null;
   const connectors = { list: () => list, find: () => list, tools: async () => [{ name: 'events', reads: true, on: true }], call: async () => ({ data: 'Kranichfeld' }), onRemoved(f) { removed = f; } };
-  const runner = makeRunner({ store, connectors: () => connectors }), ctx = { cfg: {}, script: async (x) => x, encrypted: true, mark: '' }; t.after(() => { runner.end(); fs.rmSync(dir, { recursive: true, force: true }); });
+  const runner = makeRunner({ store, connectors: () => connectors, limits: { saidMs: 20000 } }), ctx = { cfg: {}, script: async (x) => x, encrypted: true, mark: '' }; t.after(() => { runner.end(); fs.rmSync(dir, { recursive: true, force: true }); });
   const id = store.save('', { name: 'Probe', uses: [{ connector: 'calendar', tools: ['events'] }], stays: false }, "app({ async start(g) { g.show('wait'); g.save('k', await g.use('calendar', 'events')); g.show('read'); } });");
   await runner.watchSources(); let { view } = await runner.open(id, { ctx });
   const till = async (re) => { for (const end = Date.now() + 15000; !re.test(view.lines.join('\n')); view = await runner.look(view.id, -1, ctx)) { assert.ok(Date.now() < end, view.lines.join('\n')); await new Promise((r) => { setTimeout(r, 20); }); } };

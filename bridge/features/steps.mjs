@@ -11,7 +11,8 @@ import { photoRequest, forgetsNow } from './photo.mjs';
 import { spokenAgain } from '../answers.mjs';
 import { randomUUID } from 'node:crypto';
 import { isChinese, tidyForGlasses } from '../lib.mjs';
-import { papersWant } from './papers.mjs';
+import { papersWant, modelIsHere } from './papers.mjs';
+import { aroundStep, saidThere, aiStepsBegun } from './walk.mjs';
 import { leadThrough, doing } from '../talk/steps.mjs';
 import { BY_STEP, ZH_STEPWISE, lengthOfTime, short, tidy, bare, bareZh, settingsChanged } from './said.mjs';
 import { toolOff, ownOff, offSaid } from './off.mjs';
@@ -22,6 +23,8 @@ const SHORTEST_TIMER = 20, LONGEST_TIMER = 4 * 3600;   // seconds: what a step o
 
 // ---- what was asked for ---------------------------------------------------------------
 const URGENT = /\b(?:cpr|chok(?:e|ed|es|ing)|heart attack|cardiac arrest|a stroke|overdos\w*|poison\w*|seizure|unconscious|not breathing|heimlich|severe(?:ly)? bleeding|bleeding (?:badly|heavily)|recovery position|epipen|drown\w*)\b|心肺复苏|心肺復甦|急救|噎|窒息|中毒|昏迷|心脏病发|心臟病發|溺水|大出血|海姆立克/i;
+
+export const isUrgent = (text) => URGENT.test(text);
 
 /** What a sentence asks for, or null when it is an ordinary question.
  *    { kind: 'steps', do: 'make', topic, urgent } | { kind: 'steps', do: 'show' | 'stop' } | { ..., do: 'go', by } | { ..., do: 'go', to }
@@ -52,7 +55,7 @@ function enRequest(whole) {
   if (/^(?:(?:go (?:back )?to |back to |show me )?(?:the )?previous|(?:go )?back to (?:the )?last) step$/i.test(s)) return { kind: 'steps', do: 'go', by: -1 };
   if (/^(?:go to |show (?:me )?|skip to |jump to )(?:the )?(?:very )?last step$/i.test(s)) return { kind: 'steps', do: 'go', to: 'last' };
   const to = s.match(/^(?:go (?:back )?to |show me |back to )?step (?:number )?([\w-]+)$/i), at = to && numbered(to[1]);
-  if (at && at <= MOST_STEPS) return { kind: 'steps', do: 'go', to: at };
+  if (at && at < 100) return { kind: 'steps', do: 'go', to: at };       // a paper of their own can have more than MOST_STEPS
   const breathing = enBreathing(s) ?? enFocus(s);
   if (breathing) return breathing;
 
@@ -116,7 +119,7 @@ function zhRequest(whole) {
   if (/^(?:到)?下一步$/u.test(s)) return { kind: 'steps', do: 'go', by: 1 };
   if (/^(?:回到)?上一步$/u.test(s)) return { kind: 'steps', do: 'go', by: -1 };
   const to = s.match(/^(?:回到|去|到|看|跳到)?第\s*([\d一二两三四五六七八九十]+)\s*步$/u), at = to && lengthOfTime(`${to[1]}秒`)?.seconds;
-  if (at && at <= MOST_STEPS) return { kind: 'steps', do: 'go', to: at };
+  if (at && at < 100) return { kind: 'steps', do: 'go', to: at };       // a paper of their own can have more than MOST_STEPS
 
   const time = lengthOfTime(s), without = time ? s.slice(0, time.from) + s.slice(time.to) : s;
   if (/^(?:停止|结束|取消|关掉|忘掉)(?:专注(?:时段|模式)?|番茄钟)$/u.test(s)) return { kind: 'focus', do: 'stop' };
@@ -246,7 +249,7 @@ const KEEP_MS = 5 * 60 * 1000;
 
 /** Asks the model for the steps. first: answers as soon as the first step is whole, with a job that goes on. */
 function writeSteps(ctx, first) {
-  const job = { id: randomUUID(), need: [], steps: [], done: false, broken: false, asked: Date.now() };
+  const job = { id: randomUUID(), need: [], steps: [], done: false, broken: false, asked: performance.now(), at: Date.now() };
   return new Promise((resolve, reject) => {
     let shown = false, cut = false;        // cut: stopped here before the model was done
     const enough = (sofar) => {
@@ -255,16 +258,17 @@ function writeSteps(ctx, first) {
       job.steps = whole.steps.slice(0, -1);                                // the newest can still get another line
       if (first && !shown && job.steps.length) {
         shown = true;
-        for (const [id, old] of jobs) if (Date.now() - old.asked > KEEP_MS) jobs.delete(id);
+        // the second clock is for a computer that slept, when the first one stands still
+        for (const [id, old] of jobs) if (performance.now() - old.asked > KEEP_MS || (old.done && Date.now() - old.at > KEEP_MS)) jobs.delete(id);
         jobs.set(job.id, job);
         setTimeout(() => jobs.delete(job.id), KEEP_MS).unref();
-        job.asked = Date.now();
+        job.asked = performance.now(); job.at = Date.now();
         resolve({ ...job, need: [...job.need], steps: [...job.steps] });
       }
       // a line without an end is a model that repeats itself
-      return (cut ||= whole.more || sofar.split('\n').length > 80 || sofar.length - sofar.lastIndexOf('\n') > 500 || (shown && Date.now() - job.asked > GONE_MS));
+      return (cut ||= whole.more || sofar.split('\n').length > 80 || sofar.length - sofar.lastIndexOf('\n') > 500 || (shown && performance.now() - job.asked > GONE_MS));
     };
-    ctx.write({ system: STEPS_RULES, want: ctx.text, enough }).then((reply) => {
+    ctx.write({ system: STEPS_RULES, want: ctx.text, enough, ranOut: () => { cut = true; } }).then((reply) => {
       const { need, steps, more } = readSteps(reply);
       if (steps.length >= job.steps.length) Object.assign(job, { need, steps });
       job.done = true; job.broken = cut || more;                           // never "that was the last step" when it was not
@@ -300,18 +304,19 @@ export default {
     }
     let job = await writeSteps(ctx, ctx.tools);
     if (!job.steps.length && !ctx.cancel?.aborted) job = await writeSteps(ctx, ctx.tools);     // a small model often does it the second time
-    if (!job.steps.length) return { reply: ctx.zh ? '模型没有写出步骤，请换个说法再试一次。' : 'The model did not come up with steps. Say it another way and try again.' };
+    if (!job.steps.length) return { reply: ctx.zh ? '模型没有写出步骤，请换个说法。' : 'The model did not come up with steps. Say it another way.' };
+    aiStepsBegun();
     const tool = { kind: 'steps', do: 'start', title: asked.topic, urgent: asked.urgent, need: job.need, steps: job.steps, mark: ctx.mark, ...(job.done ? { broken: job.broken } : { id: job.id }) };
     return { reply: `${stepsText(asked.topic, job.need, job.steps, ctx.zh)}${ctx.mark ? `\n${ctx.mark}` : ''}`, tool };
   },
   /** Steps that are still being written go with "forget everything" and with other settings (asked: 0 stops the model).
    *  A new conversation and the idle time leave them, as they leave the steps on the glasses: KEEP_MS ends them. */
-  forget(why) { if (why === 'new' || why === 'idle') return; for (const job of jobs.values()) job.asked = 0; jobs.clear(); },
+  forget(why) { if (why === 'new' || why === 'idle') return; for (const job of jobs.values()) job.asked = -Infinity; jobs.clear(); },
   phone: {
     'GET steps-more': (ctx, { query }) => {
       const job = jobs.get(query.get('id'));
       if (!job) return { need: [], steps: [], done: true, broken: true };
-      job.asked = Date.now();
+      job.asked = performance.now(); job.at = Date.now();
       if (job.done) setTimeout(() => jobs.delete(job.id), 30000).unref();  // not at once: this answer can get lost on the way
       return { need: job.need, steps: job.steps, done: job.done, broken: job.broken };
     },
@@ -347,6 +352,7 @@ const line = (s, most) => String(s ?? '').replace(/\s+/g, ' ').slice(0, most);
 
 export const aboutStep = {
   name: 'steps',
+  secret: (asked, ctx) => Boolean(ctx.about?.walk),       // a question about their own paper stays out of the log, as in walk.mjs
   /** "Start over" is a new conversation, and "the first step" the tour, only when no step is on the display. */
   claims: (text, ctx) => ctx.about?.kind === 'steps' && (duringSteps(text).do !== 'ask' || !touchRequest(text, true)),
   onDisplay: (text, ctx) => onStep(ctx?.about) && duringSteps(text).do !== 'ask',
@@ -355,20 +361,29 @@ export const aboutStep = {
     if (['done', 'take'].includes(photoRequest(text))) return null;        // "forget the picture" does that; the model would only say so
     const asked = duringSteps(text);
     if (asked.do === 'ask' && forgetsNow(text)) return null;               // "forget it", with a picture held
-    return asked.do === 'ask' && asWork(text, ctx) ? null : asked;
+    if (asked.do === 'ask' && asWork(text, ctx)) return null;
+    // a step out of the wearer's own paper (walk.mjs): only a model on this computer may read it. With another one the
+    // paper is looked through by rules, and what is not in it is an ordinary question, sent without a word of the paper
+    if (asked.do === 'ask' && ctx.about.walk && !modelIsHere(ctx.cfg)) return saidThere(ctx, ctx.about.walk, text).then((found) => found && { do: 'found', found });
+    return asked;
   },
   async run(asked, ctx) {
+    if (asked.do === 'found') return { reply: asked.found.map((p) => `“${p.key}”\n(${p.name})`).join('\n\n'), tool: { kind: 'papers', question: ctx.text, places: asked.found, loose: false, plain: false } };
     const off = asked.do === 'timer' && ownOff(ctx, 'own:timers');
     if (off) return offSaid(ctx, off);
     if (asked.do !== 'ask') return { reply: onGlasses(ctx.zh), tool: { kind: 'steps', ...asked } };
     const over = settingsChanged(ctx, ctx.about.since);
     if (over) { const text = await ctx.script(over); return { reply: text, tool: { kind: 'steps', do: 'stop', text } }; }   // the page lets go of them
-    const { title, need, steps, at, before } = ctx.about, n = Number(at) || 0;
-    const task = [`The task: ${line(title, 200)}`, ...(Array.isArray(need) && need.length ? [`Needed: ${line(need.join(', '), 1000)}`] : []),
+    const { title, need, steps, at, before, walk } = ctx.about, n = Number(at) || 0, own = walk && aroundStep(ctx, walk, n);
+    if (walk && !own) { const text = ctx.zh ? '这份文件已经不在了，或者改过了。' : 'That paper is not here any more, or it was changed.'; return { reply: text, tool: { kind: 'steps', do: 'stop', text: await ctx.script(text) } }; }
+    const task = own ? `The task: ${line(own.title, 200)}\nThe person's own written instructions. When they answer the question, answer from them and keep every number as it is written. When they do not, say so first.\n${own.text}` : [`The task: ${line(title, 200)}`, ...(Array.isArray(need) && need.length ? [`Needed: ${line(need.join(', '), 1000)}`] : []),
       ...steps.slice(0, MOST_STEPS).map((s, i) => `${i + 1}. ${line(s, 400)}${i + 1 === n ? '   <- they are on this step' : ''}`), ...(n ? [] : ['They have not started yet.'])].join('\n');
     const history = before?.q && before?.a ? [{ role: 'user', content: line(before.q, 500) }, { role: 'assistant', content: line(before.a, 1000) }] : [];
-    const answer = tidyForGlasses(await ctx.write({ system: `${ABOUT_RULES}\n\n${task}`, want: ctx.text, history, most: 600, asIs: spokenAgain(ctx.text) === 'english' })).trim();
+    let short = false;
+    const said = tidyForGlasses(await ctx.write({ system: `${ABOUT_RULES}\n\n${task}`, want: ctx.text, history, most: 600, asIs: spokenAgain(ctx.text) === 'english', ranOut: () => { short = true; } })).trim();
+    const answer = said && short ? `${said}...` : said;                    // never taken for the whole advice
     if (!answer) return { reply: ctx.zh ? '模型没有回答，请再问一次。' : 'The model gave no answer. Ask again.' };
-    return { reply: `${answer}${ctx.mark ? `\n${ctx.mark}` : ''}`, tool: { kind: 'steps', do: 'answer', ask: ctx.text, answer, mark: ctx.mark } };
+    const mark = [own?.says, ctx.mark].filter(Boolean).join(' ');
+    return { reply: `${answer}${mark ? `\n${mark}` : ''}`, tool: { kind: 'steps', do: 'answer', ask: ctx.text, answer, mark } };
   },
 };

@@ -102,7 +102,7 @@ test('questions come one after another, and each needs a tap of its own on words
   assert.match(g.text, /Second/); g.now += 5000; g.tools.tap(); await soon(); assert.ok(!g.sent.some(([n, id]) => n === 'connect-yes' && id === 'q2'), 'not on the display yet');
   g.hold = false; g.tools.wake(); await g.pass(10); assert.match(g.text, /Second/, 'a question waits'); assert.ok(!g.sent.some(([, id]) => id === 'q2'));
   g.tools.close(); await soon(); assert.deepEqual(g.sent.at(-1), ['connect-no', 'q2']); assert.equal(g.tools.open, 'did');
-  assert.match(g.text, /Water: 4 glasses today\.\nDone\. Demo tasks: New to-do\nNot done\. Demo tasks: Second/); assert.equal(g.bottom(), 'Tap: talk   Up: take back');
+  assert.match(g.text, /Water: 4 glasses today\.\nDone\. Demo tasks: New to-do\nNot done: Demo tasks: Second/); assert.equal(g.bottom(), 'Tap: talk   Up: take back');
   await g.wait(700); g.tools.up(); await soon(); assert.match(g.text, /^Taken back\.\nDone\. Demo tasks: New to-do/, 'what a tap has sent stays, and is still said');
 });
 test('without a tap the question comes after three seconds; closing or asking something else is a no to all of them', async () => {
@@ -118,11 +118,11 @@ test('a note is asked with its own tool, nothing but a question starts with it, 
   const g = await worn({ sure: () => sure, post: (name) => (name === 'connect-yes' ? { ok: false, en: 'It has changed.', zh: '变了。' } : { ok: true }) });
   g.tools.take(card({ next: [{ kind: 'kept', do: 'keep', id: 'k', text: 'I parked on level 3' }, ask('q')] })); assert.match(g.text, /^Keep this\?/);
   await g.wait(700); g.tools.tap(); await soon(); await soon(); assert.match(g.text, /^Do this/); await g.wait(700); g.tools.tap(); await soon(); await soon();
-  assert.match(g.text, /^Done\. I parked on level 3\nNot done\. Demo tasks: New to-do\nIt has changed\./);
+  assert.match(g.text, /^Done\. I parked on level 3\nNot done: Demo tasks: New to-do\nIt has changed\./);
   // the tap turns out to be the first half of Even's own menu
   sure = new Promise((r) => { setTimeout(r, 40, false); });
   g.tools.take(card({ id: 'n', next: [{ kind: 'kept', do: 'keep', id: 'k2', text: 'Row F' }, ask('q9')] })); await g.wait(700); g.tools.tap(); await soon(); await soon(); assert.match(g.text, /^Do this/); g.tools.untap(); await soon(); await soon();
-  assert.deepEqual(g.sent.at(-1), ['kept-no', 'k2']); g.tools.close(); await soon(); assert.match(g.text, /^Not done\. Row F/);
+  assert.deepEqual(g.sent.at(-1), ['kept-no', 'k2']); g.tools.close(); await soon(); assert.match(g.text, /^Not done: Row F/);
 });
 test('an app opens after the lines, at once on a tap, and never when the person did something else', async () => {
   const app = { kind: 'app', do: 'run', app: { id: 'water', name: 'Water' } }, it = (id, more) => card({ id, undo: true, lines: [line('Water', 'ok')], open: app, ...more });
@@ -135,7 +135,7 @@ test('an app opens after the lines, at once on a tap, and never when the person 
 test('a timer that rings covers it, and the card is there again after it, with nothing agreed to', async () => {
   const g = await worn(); g.tools.take({ kind: 'timer', do: 'start', seconds: 5, label: 'egg', lang: 'en' }); g.tools.close();
   g.tools.take(card({ next: [ask('q')], lines: [line('Water', 'ok')] })); await soon(); await g.pass(4); assert.match(g.text, /^Do this/); await g.pass(1); assert.match(g.text, /Time's up/);
-  g.tools.tap(); assert.match(g.text, /^Do this/); await soon(); g.tools.tap(); await soon(); assert.ok(!g.names().includes('connect-yes'));
+  await g.wait(700); g.tools.tap(); assert.match(g.text, /^Do this/); await soon(); g.tools.tap(); await soon(); assert.ok(!g.names().includes('connect-yes'));
   g.tools.away(); g.tools.take(card({ id: 'z' })); assert.equal(g.tools.open, '', 'a card with nothing on it: the page shows the reply');
 });
 test('nine lines at most in every language, the bottom line is ours, and nothing is left out over the pages', async () => {
@@ -162,8 +162,81 @@ test('drawn: one line large, several with a sign each, all of it within the disp
       assert.ok(s, note); assert.ok(s.texts.length <= 6, `${note}: the page has two texts of its own, and 8 is the most`); assert.ok(s.pictures.flatMap(pieces).length <= 4, note);
       for (const p of [...s.texts, ...s.pictures]) assert.ok(p.x + p.w <= 576 && p.y + p.h <= 288, `${note} ${JSON.stringify(p)}`);
       for (const t of s.texts) { const l = t.text.split('\n'); assert.ok(l.length * 27 <= t.h); for (const x of l) assert.ok(pixelsOf(x) <= t.w, `${note} ${x}`); }
-      const ys = s.texts.map((t) => [t.y, t.y + t.h - 2]).sort((a, b) => a[0] - b[0]); ys.slice(1).forEach((y, i) => assert.ok(ys[i][1] <= y[0] || n === 1, `${note} ${JSON.stringify(ys)}`));
+      // one under the other; only the page count stands beside the first row, past where its words end
+      const ys = s.texts.filter((t) => !/^\d+\/\d+$/.test(t.text)).map((t) => [t.y, t.y + t.h - 2]).sort((a, b) => a[0] - b[0]); ys.slice(1).forEach((y, i) => assert.ok(ys[i][1] <= y[0] || n === 1, `${note} ${JSON.stringify(ys)}`));
+      for (const c of s.texts.filter((t) => /^\d+\/\d+$/.test(t.text))) for (const t of s.texts) if (t !== c && t.y < c.y + c.h && c.y < t.y + t.h) assert.ok(t.x + t.w <= c.x, `${note} ${c.text} over ${t.text}`);
+      assert.ok(s.texts.every((t) => t.x >= 16 || t.text === ''), `${note}: one left edge`);
       assert.match(s.texts.at(-1).text, /^(?:Tap: talk|轻点：说话)/);
     }
   } finally { delete globalThis.document; }
+});
+
+test('the sign of a card says what is known: no tick beside "not", a ring while nobody knows', async () => {
+  const pen = { font: '', measureText: (t) => ({ width: (pixelsOf(t) * parseFloat(pen.font.match(/([\d.]+)px/)[1])) / 17 }) };
+  globalThis.document = { createElement: () => ({ getContext: () => pen }) };
+  try {
+    const signs = (g) => g.scene.pictures.map((p) => p.key).join('');
+    for (const [also, sign] of [[[], 'cross'], [[start], 'flag']]) {
+      const g = await worn({ post: (name) => (name === 'did-undo' ? { ok: false } : {}) });
+      g.tools.take(card({ undo: true, also, lines: [line('Water', '4 glasses today.')] })); await g.wait(700); g.tools.up(); await soon();
+      assert.ok(signs(g).includes(`"icon":"${sign}"`), sign); assert.ok(!signs(g).includes('"icon":"check"'), 'no tick');
+    }
+  } finally { delete globalThis.document; }
+});
+test('a row of a few lines is not split over two pages, and the count stands at the top', async () => {
+  const pen = { font: '', measureText: (t) => ({ width: (pixelsOf(t) * parseFloat(pen.font.match(/([\d.]+)px/)[1])) / 17 }) };
+  globalThis.document = { createElement: () => ({ getContext: () => pen }) };
+  try {
+    const g = await worn(), rows = Array.from({ length: 14 }, (_, i) => line('Tasks', i % 3 === 2 ? `Order ${i + 1} was not done: the service did not answer.` : `Order ${i + 1} is done.`));
+    g.tools.take(card({ lines: rows })); g.tools.down();
+    const [first, count] = [g.scene.texts[0], g.scene.texts.find((t) => /^2\/\d$/.test(t.text))];
+    assert.match(first.text, /^Tasks: /); assert.equal(count.y, 12); assert.match(g.scene.texts.at(-1).text, /Down: read on$/);
+  } finally { delete globalThis.document; }
+});
+test('a stop says what happened and never the order again; with no timer at all, that is what it says', async () => {
+  const g = await worn(), did = (id, also, lines, lang = 'en') => { g.tools.take(card({ id, lang, undo: true, also, lines })); const said = g.text.split('\n').filter(Boolean).slice(0, -1); g.tools.close(); return said; };
+  const stop = (more) => ({ kind: 'timer', do: 'stop', ...more }), was = (text) => line('Timers', text);
+  assert.deepEqual(did('a', [stop({ all: true }), milk], [was('Stop all timers'), line('Checklists', '- milk\n- eggs')]), ['No timer is running.', 'On your list: milk, eggs']);
+  assert.deepEqual(did('b', [stop({ name: 'pasta' })], [was('Stop the pasta timer')]), ['No timer is running.']);
+  assert.deepEqual(did('c', [{ kind: 'focus', do: 'stop' }], [was('Stop the focus session')]), ['Focus session: none is running that this could be done', 'to.']);
+  assert.deepEqual(did('d', [stop({ all: true })], [line('计时', '停止所有计时')], 'zh'), ['现在没有计时。']);
+  g.tools.take({ ...start, lang: 'en' }); g.tools.close();
+  assert.deepEqual(did('e', [stop({ name: 'report' })], [was('Stop the report timer')]), ['Report: stopped']);
+  // the time of day keeps its line, also when a stop stands beside it
+  assert.deepEqual(did('f', [stop({ all: true })], [was('14:00'), was('Stop all timers')]), ['Timers: 14:00', 'No timer is running.']);
+});
+const todo = (id, text = 'Milk', lang) => ({ ...ask(id, 'Add to the to-do list'), connector: 'Sample', lines: [`text: ${text}`], todo: { do: 'add', text }, ...(lang ? { lang } : {}) });
+test('what still waits for a tap is on the card at first sight, and its own words say what became of it', async () => {
+  const g = await worn(), two = (id, lang = 'en', more = {}) => card({ id, lang, undo: true, also: [start], next: [todo(`q${id}`, lang === 'zh' ? '牛奶' : 'Milk')], ...more });
+  g.tools.take(two('a')); assert.match(g.text, /^Timer 25:00 report, running\nNot added yet, waits for your tap: Milk/);
+  await g.wait(700); g.tools.tap(); assert.match(g.text, /^Add to your to-do list\?/); g.tools.close(); await soon();
+  assert.match(g.text, /Not done: Sample: Milk/); assert.doesNotMatch(g.text, /waits for your tap|Add to the to-do/); g.tools.close();
+  g.tools.take(two('b', 'zh')); assert.match(g.text, /还没加上，等你轻点确认：牛奶/); await g.wait(700); g.tools.tap(); g.tools.close(); await soon(); assert.match(g.text, /没有做：Sample：牛奶/); assert.doesNotMatch(g.text, /Add/); g.tools.close();
+  g.tools.take(two('c')); await g.wait(700); g.tools.tap(); await g.wait(700); g.tools.tap(); await soon(); await soon(); assert.match(g.text, /“Milk”|Milk is on your list/); g.tools.close();
+  // on a long card it is not left for the second page
+  g.tools.take(two('d', 'en', { lines: Array.from({ length: 12 }, (_, i) => line('', `line ${i}`)) })); assert.match(g.text, /waits for your tap: Milk/);
+});
+test('after "take back" nothing is asked any more: what waited is a no', async () => {
+  const g = await worn(), gone = { ...ask('q1', 'This takes something away'), connector: 'Time Plan' };
+  g.tools.take(card({ undo: true, also: [start], lines: [line('Time Plan', SAY.en.tap)], next: [gone] })); await g.wait(700); g.tools.up(); await soon();
+  assert.match(g.text, /^Taken back\.\nNot done: Time Plan: This takes something away/); assert.equal(g.bottom(), 'Tap: talk'); assert.deepEqual(g.sent.at(-1), ['did-undo', 'a1']); assert.ok(g.sent.some(([n, id]) => n === 'connect-no' && id === 'q1'));
+  await g.pass(8); assert.doesNotMatch(g.text, /Do this/);
+  // by voice, while the card is there
+  const h = await worn(); h.tools.take(card({ undo: true, lines: [line('Water', 'ok')], next: [ask('q2')] })); await soon();
+  h.tools.take({ kind: 'did', do: 'undone', id: 'a1' }); await h.pass(8); assert.doesNotMatch(h.text, /Do this/); assert.ok(h.sent.some(([n, id]) => n === 'connect-no' && id === 'q2'));
+});
+test('lines come off the list quietly, one that is not there is said, and Up puts them back', async () => {
+  const g = await worn(); g.tools.take({ kind: 'list', do: 'start', title: 'Shopping', items: ['bread', 'milk', 'eggs'], lang: 'en' }); g.tools.close();
+  g.tools.take(card({ undo: true, also: [{ kind: 'list', do: 'change', off: ['milk', 'tea'] }], lines: [line('Checklists', 'Taken off: milk.')] }));
+  assert.deepEqual(g.text.split('\n').filter(Boolean), ['Off your list: milk', 'Not on your list: tea', 'Tap: talk   Up: take back']);
+  assert.match(g.tools.note, /2 left/); await g.wait(700); g.tools.up(); assert.match(g.tools.note, /3 left/);
+});
+
+test('a focus session that comes after the lines is named, and a card closed before it says that it was not started', async () => {
+  const focus = { kind: 'focus', do: 'start', work: 25, rest: 5 }, pepper = card({ undo: true, lines: [line('Checklists', 'pepper')], open: focus });
+  const g = await worn(); g.tools.take(pepper);
+  assert.match(g.text, /Focus session: starts next/);
+  g.tools.close(); assert.equal(g.tools.open, 'did', 'the card stays to say so'); assert.match(g.text, /Focus session: not started/); assert.doesNotMatch(g.text, /starts next/);
+  await g.pass(5); assert.equal(g.tools.note, ''); g.tools.close(); assert.ok(!g.tools.open);
+  const h = await worn(); h.tools.take(pepper); await h.pass(4); assert.equal(h.tools.open, 'focus');
 });

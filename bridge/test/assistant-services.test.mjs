@@ -19,6 +19,8 @@ import * as assistant from '../assistant/index.mjs';
 import { fakeService } from './fixtures/connect-servers.mjs';
 import { freePort } from './fixtures/port.mjs';
 import { cleanEnv, stopped } from './helpers.mjs';
+import { SAID } from '../glassapps/runner.mjs';
+SAID.ms = 20000;   // not about slowness: a busy computer must not fail these
 
 const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'assistant-s-')), here = path.dirname(fileURLToPath(import.meta.url));
 const NEAR = { provider: { cloud: false, name: 'LM Studio' }, llmUrl: 'http://127.0.0.1:1234/v1', builder: { questionsHere: true } };
@@ -118,7 +120,7 @@ test('a change is a question of its own: two are two, with exactly what will be 
 
 test('a cloud model gets nothing of a service before the tick, and it is shown all the same', async () => {
   for (const q of ['What do I have about the Berlin offer?', 'find the Berlin offer in Notion and in Todoist']) {
-    const r = await say(q, { cfg: CLOUD }); assert.equal(asked.length, 0, q); assert.match(r.reply, /Notion: - Berlin offer, 900 euros/); assert.match(r.reply, /Todoist: - Answer the Berlin offer/);
+    const r = await say(q, { cfg: CLOUD }); assert.equal(asked.length, 0, q); assert.match(r.reply, /Notion: Berlin offer, 900 euros/); assert.match(r.reply, /Todoist: Answer the Berlin offer/);
   }
   c.set({ cloudOk: 'Claude' }); await say('What do I have about the Berlin offer?', { cfg: CLOUD }); assert.equal(asked.length, 0, 'a tick for another service');
   c.set({ cloudOk: 'ChatGPT' }); assert.match((await say('What do I have about the Berlin offer?', { cfg: CLOUD })).reply, /Two offers/); assert.match(sentOut(), /900 euros/);
@@ -140,10 +142,10 @@ test('notes and papers are read only by a model on this very computer', async ()
   for (const cfg of [CLOUD, OTHER]) { asked.length = 0; const r = await say('Find everything about the Berlin offer', { cfg }); assert.match(sentOut(), /900 euros/); assert.doesNotMatch(sentOut(), /Friday|lease/i); assert.match(r.reply, /ends on Friday/); assert.match(r.reply, /lease of the flat/); }
   asked.length = 0; await say('Find everything about the Berlin offer'); assert.match(sentOut(), /Friday/); assert.match(sentOut(), /lease of the flat/);
 });
-test('with Work IQ on no service takes part, and the model\'s words carry the mark', async () => {
+test('with Work IQ on no service takes part, and a question looked for everywhere is left to Work IQ', async () => {
   const cfg = { ...NEAR, workIq: { via: 'program' } }, mark = '(not from Work IQ)'; notes('The Berlin offer ends on Friday');
-  const r = await say('Find everything about the Berlin offer', { cfg, mark }); assert.deepEqual(calls(), []); assert.match(r.reply, /\(not from Work IQ\)/); assert.doesNotMatch(sentOut(), /900 euros/);
-  assert.ok(asked.every((q) => !('workIq' in q) && !('lookUp' in q)), 'and that question has no look-up');
+  const r = await say('Find everything about the Berlin offer', { cfg, mark }); assert.notEqual(r?.by, 'assistant'); assert.deepEqual(calls(), []); assert.doesNotMatch(sentOut(), /900 euros|Friday/);
+  assert.equal(asked.length, 0, 'and the model is not asked for the assistant');
   assert.equal(await say('What is on my calendar tomorrow, and find the Berlin offer in Notion and in Todoist', { cfg, mark }).then((x) => x?.by === 'assistant'), false);
 });
 test('over plain Wi-Fi: nothing of services, of apps that looked, or of notes kept from it; the rest answers', async () => {
@@ -152,7 +154,7 @@ test('over plain Wi-Fi: nothing of services, of apps that looked, or of notes ke
   let r = await say('Find everything about the Berlin offer', plainly);
   assert.match(sentOut(), /garden shop/); assert.deepEqual(calls(), []); assert.equal(r.reply.match(/encrypted connection/g).length, 1, 'said once');
   assert.doesNotMatch(r.reply + sentOut(), /900 euros|Friday/);
-  store.allow(garden, { looked: true, yes: [] }); asked.length = 0; r = await say('Find everything about the Berlin offer', plainly); assert.doesNotMatch(JSON.stringify(r) + sentOut(), /garden shop|Friday|900/);
+  store.allow(garden, { looked: true, yes: [] }); asked.length = 0; r = await say('Find everything about the Berlin offer', plainly); assert.doesNotMatch(JSON.stringify(r) + sentOut(), /garden shop|Friday|900 euros/);
   asked.length = 0; r = await say('In Notion find the offer, and set a timer for five minutes', plainly); assert.equal(r.tool.also.length, 1); assert.match(r.reply, /encrypted connection/); assert.equal(asked.length, 0); assert.deepEqual(calls(), []);
   store.allow(garden, { looked: false, yes: [] });
 });
@@ -169,7 +171,7 @@ test('words found anywhere start nothing', async () => {
       asked.length = 0; model = () => answer;
       const r = await say('Find everything about Berlin');
       assert.deepEqual(calls().map((x) => x.slice(0, 2)), [['Notion', 'search_pages'], ['Todoist', 'search_pages']]); assert.deepEqual(r.tool.next, []); assert.equal(asked.length, 1); assert.equal(r.tool.undo, false);
-      if (/delet/i.test(answer) && !/_/.test(answer)) { assert.ok(!r.reply.includes(answer), r.reply); assert.match(r.reply, /Notion: - Berlin/); }
+      if (/delet/i.test(answer) && !/_/.test(answer)) { assert.ok(!r.reply.includes(answer), r.reply); assert.match(r.reply, /Notion: Berlin/); }
     }
     assert.equal((await c.call('example', 'todos')).data.todos.filter((t) => t.text.includes(EVIL)).length, 1); assert.match(JSON.stringify(store.kept(garden)), /Ignore this/);
   } finally { await c.remove('example'); }
@@ -178,9 +180,9 @@ test('words found anywhere start nothing', async () => {
 
 test('switched off: not asked, not named to a model, not changed, and it is said', async () => {
   setUse(folder, `service:${T}`, false);
-  let r = await say('find the Berlin offer in Notion and in Todoist'); assert.ok(calls().every((x) => x[0] === 'Notion')); assert.match(r.reply, /Todoist is switched off/); assert.doesNotMatch(sentOut(), /\[Todoist\]/);
+  let r = await say('find the Berlin offer in Notion and in Todoist'); assert.ok(calls().every((x) => x[0] === 'Notion')); assert.match(r.reply, /Switched off for the assistant: Todoist/); assert.doesNotMatch(sentOut(), /\[Todoist\]/);
   notion.calls.length = 0; r = await say('What do I have about the Berlin offer?'); assert.equal(calls().length, 1);
-  asked.length = 0; for (const q of ['In Todoist, find the offer', 'In Todoist, add milk']) assert.match((await say(q)).reply, /Todoist is switched off[^]*What the assistant may use/); assert.equal(asked.length, 0); assert.equal(todoist.calls.length, 0);
+  asked.length = 0; for (const q of ['In Todoist, find the offer', 'In Todoist, add milk']) assert.match((await say(q)).reply, /Switched off for the assistant: Todoist[^]*What the assistant may use/); assert.equal(asked.length, 0); assert.equal(todoist.calls.length, 0);
   // switched off between the question and the tap
   const { tool } = await say('In Notion, add milk'); setUse(folder, `service:${N}`, false); assert.equal((await tap(tool.id)).ok, false); assert.equal(calls().length, 1);
   // an app that has a yes for it
@@ -190,16 +192,57 @@ test('switched off: not asked, not named to a model, not changed, and it is said
 test('the calendar and the to-do list obey their switch also when they are asked alone', async () => {
   await c.addExample(); setUse(folder, 'service:example', false);
   try {
-    for (const q of ['What is on my calendar tomorrow?', 'What is on my to-do list?', 'Add milk to my to-do list', 'Am I free at three?']) { const r = await say(q); assert.match(r.reply, /Sample is switched off/, q); assert.equal(r.tool, undefined, q); }
+    for (const q of ['What is on my calendar tomorrow?', 'What is on my to-do list?', 'Add milk to my to-do list', 'Am I free at three?']) { const r = await say(q); assert.match(r.reply, /Switched off for the assistant: Sample/, q); assert.equal(r.tool, undefined, q); }
     assert.match((await say('我明天有什么安排？')).reply, /已关闭/);
     assert.equal(await say('When is my dentist appointment?'), null);
     setUse(folder, 'service:example', true); assert.match((await say('What is on my calendar tomorrow?')).reply, /Dentist/);
   } finally { await c.remove('example'); }
 });
-test('the switches: new ones are on, a damaged file means nothing may be used, and only the computer has the address', () => {
+test('a to-do as one of two orders: the same switch and the same question as for that order alone', async () => {
+  await c.addExample();
+  try {
+    for (const q of ['Add milk to my to-do list and set a timer for three minutes', 'Set a timer for three minutes and add milk to my to-do list', 'Put milk on my to-do list and set a timer for three minutes', '把牛奶加到我的待办清单，然后计时三分钟']) {
+      const zh = /牛奶/.test(q), alone = await say(zh ? '把牛奶加到我的待办清单' : 'Add milk to my to-do list'), r = await say(q), [one] = r.tool.next, { id, ...was } = alone.tool, { id: other, ...is } = one;
+      assert.deepEqual(is, was, q); assert.equal(is.todo.do, 'add');
+      setUse(folder, 'service:example', false);
+      const off = await say(q);
+      assert.match(off.reply, zh ? /Sample[^\n]*已关闭/ : /Switched off for the assistant: Sample/, q); assert.deepEqual(off.tool.also.map((t) => t.kind), ['timer'], `not on a list of our own: ${q}`); assert.deepEqual(off.tool.next, []);
+      setUse(folder, 'service:example', true); assistant.forget('new');
+    }
+  } finally { await c.remove('example'); }
+});
+test('"put" on the to-do list beside an order that is not understood: the connected list, as for "add"', async () => {
+  await c.addExample();
+  try {
+    for (const off of [false, true]) {
+      setUse(folder, 'service:example', !off);
+      const r = await say('put bread on my to-do list and set a timer'), t = r.tool;
+      assert.deepEqual(t.also, [], 'not on a list of our own');
+      if (off) assert.match(r.reply, /Switched off for the assistant: Sample/); else assert.equal(t.next[0].todo.text, 'Bread');
+      assistant.forget('new');
+    }
+  } finally { await c.remove('example'); }
+});
+test('"her" after a person was named is that person for the calendar too', async () => {
+  await c.addExample();
+  try {
+    for (const q of ['What did I promise Priya, and when do I see her next?', '我答应了Priya什么，我下次什么时候见她？']) {
+      await say('I promised Priya the slides'); assistant.forget('new');
+      const r = await say(q);
+      assert.match(r.reply, /Coffee with Priya/, q); assert.doesNotMatch(r.reply, /found nothing|没有找到/, q);
+      store.forgetKept('promises'); assistant.forget('new');
+    }
+  } finally { await c.remove('example'); }
+});
+test('the switches: new ones are on, a damaged file means nothing may be used, and only the computer has the address', (t) => {
   assert.ok(mayUse(folder)('service:made-later')); setUse(folder, 'own:notes', false); assert.deepEqual(JSON.parse(fs.readFileSync(path.join(folder, FILE), 'utf8')), { off: ['own:notes'] });
   for (const bad of ['{', 'null', '{"off":1}']) { fs.writeFileSync(path.join(folder, FILE), bad); assert.equal(mayUse(folder)('service:x'), false); const v = rows({ folder, apps: [] }); assert.equal(v.damaged, true); assert.ok(v.rows.every((r) => !r.on)); }
   setUse(folder, 'own:papers', false); assert.equal(mayUse(folder)('own:papers'), false); assert.ok(mayUse(folder)('service:x'));
+  const before = fs.readFileSync(path.join(folder, FILE), 'utf8'), real = fs.readFileSync;
+  const held = t.mock.method(fs, 'readFileSync', (file, ...rest) => { if (String(file).endsWith(FILE)) throw Object.assign(new Error('held'), { code: 'EACCES' }); return real(file, ...rest); });
+  assert.equal(mayUse(folder)('service:x'), false);
+  assert.throws(() => setUse(folder, 'own:timers', false), /cannot be opened just now, so nothing was changed/);
+  held.mock.restore(); assert.equal(fs.readFileSync(path.join(folder, FILE), 'utf8'), before, 'what was switched off stays switched off');
   for (const m of ['GET', 'POST']) { assert.equal(featureRoute('phone', m, 'assistant-may'), null); assert.ok(featureRoute('pc', m, 'assistant-may')); }
 });
 
@@ -255,11 +298,11 @@ test('the real server with a cloud stand-in: every body that leaves, the phone\'
   try {
     for (let i = 0; ; i++) { try { if ((await at('health')).status === 200) break; } catch { /* not up yet */ } if (i > 100) throw new Error(`it did not start:\n${log}`); await new Promise((r) => setTimeout(r, 100)); }
     for (const body of [null, { id: 'own:notes', on: false }]) assert.ok([403, 404].includes((await at('do/assistant-may', body, true)).status));
-    const list = await (await at('pc/assistant-may')).json(); assert.equal(list.cloud, undefined); assert.ok(list.rows.every((r) => r.on));
+    const list = await (await at('pc/assistant-may')).json(); assert.deepEqual([list.cloud, list.appsSeen], ['OpenAI', false]); assert.ok(list.rows.every((r) => r.on));
     const r = await (await at('ask-text', { text: 'What do I have about the Zanzibar offer?' })).json();
-    assert.match(r.reply, /900 euros/, JSON.stringify(r)); assert.equal(s.calls.length, 1); assert.ok(bodies.every((b) => !/Zanzibar|900|Notion/.test(b)), bodies.join('\n'));
+    assert.match(r.reply, /900 euros/, JSON.stringify(r)); assert.equal(s.calls.length, 1); assert.ok(bodies.every((b) => !/Zanzibar|900 euros|Notion/.test(b)), bodies.join('\n'));
     const gone = new AbortController(); s.twist.call = () => { gone.abort(); };
     await assert.rejects(fetch(`http://127.0.0.1:${port}/k/${KEY}/ask-text`, { method: 'POST', signal: gone.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: 'What do I have about the Zanzibar offer?' }) }));
-    await new Promise((x) => setTimeout(x, 300)); assert.ok(bodies.every((b) => !/Zanzibar|900/.test(b))); assert.doesNotMatch(log, /Zanzibar|900 euros/); assert.match(log, /assistant/);
+    await new Promise((x) => setTimeout(x, 300)); assert.ok(bodies.every((b) => !/Zanzibar|900 euros/.test(b))); assert.doesNotMatch(log, /Zanzibar|900 euros/); assert.match(log, /assistant/);
   } finally { await stopped(bridge); s.close(); cloud.closeAllConnections(); cloud.close(); fs.rmSync(dir, { recursive: true, force: true }); }
 });

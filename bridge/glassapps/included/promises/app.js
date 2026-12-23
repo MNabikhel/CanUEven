@@ -40,6 +40,8 @@ const ZN = '(?<![\\d零〇一二两兩三四五六七八九十廿卅百几幾])(
 const D = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'], M = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 const DAY = '((?:sun|mon|tues|wednes|thurs|fri|satur)day)', MONTH = '(january|february|march|april|may|june|july|august|september|october|november|december)', PART = '(?: (morning|afternoon|evening|night))?', YEAR = '(?:,? (20\\d\\d)\\b)?';
 /** The days people say, the longest phrase first: [what it looks like, the day it means]. */
+/** "a week from Friday", "two weeks today": that day, and so many weeks on. */
+const LATER = /\b(a|one|two|three|\d{1,2}) weeks? (?:(?:from|on) )?(today|tomorrow|(?:sun|mon|tues|wednes|thurs|fri|satur)day)\b/i, WEEKS = ['', 'one', 'two', 'three'];
 const DAYS = [
   [`(?:the )?end of next (week|month)`, (now, [k]) => (/week/i.test(k) ? inWeek(now, 5, 1) : endOfMonth(now, 1))], [`(?:the )?end of (?:the |this )?(day|week|month|year)`, (now, [k]) => (/day/i.test(k) ? now : /week/i.test(k) ? (now.getDay() === 5 ? now : ahead(now, 5)) : /year/i.test(k) ? new Date(now.getFullYear(), 11, 31) : endOfMonth(now, 0))],
   ['(?:the )?day after tomorrow()' + PART, (now) => plus(now, 2)], ['tomorrow()' + PART, (now) => plus(now, 1)], ['(?:today()|tonight()|this (?:morning|afternoon|evening)())', (now) => now],
@@ -72,6 +74,8 @@ function ofMonth(now, d, m, yearly, year) {
  *  before it is meant as the day; without, only at the beginning or the end ("send the March 15 report" is no day). */
 function dayIn(text, now) {
   const NOT = "(?!['’]|\\w| (?:report|meeting|notes|figures|numbers|edition|issue|class|lunch|dinner|party|shift|newsletter|menu|paper)s?\\b)", without = (m) => `${text.slice(0, m.index)} ${text.slice(m.index + m[0].length)}`;
+  const later = LATER.exec(text), of = later?.[2].toLowerCase(), weeks = later ? (/^a$/i.test(later[1]) ? 1 : WEEKS.indexOf(later[1].toLowerCase()) > 0 ? WEEKS.indexOf(later[1].toLowerCase()) : Number(later[1])) : 0;
+  if (later) return [without(later), key(plus(of === 'today' ? now : of === 'tomorrow' ? plus(now, 1) : ahead(now, at3(D, of)), 7 * weeks)), ''];
   const tries = [(d) => `\\b(by|before|until|till|due|no later than)(?: on)? ${d}${NOT}`, (d) => `\\b(on|for|in time for) ${d}${NOT}`, (d) => `()\\b${d}${NOT}(?=[\\s.!,]*(?:please)?[\\s.!]*$)`, (d) => `^()${d}${NOT},?`];
   for (const make of tries) {
     for (const [say1, day] of DAYS) {
@@ -189,7 +193,8 @@ function heard(g, words, found) {
   const t = HEARD[zh ? 'zh' : 'en'];
   if (/^what|什么|哪些/.test(found.say)) {
     if (g.load('items', null) === null) return false;                       // never used: a question like any other
-    if (found.name === undefined) return drawAnswer(g, items, t.none);
+    // "我答应了谁什么" asks who and what: it names nobody
+    if (found.name === undefined || /^(?:谁|誰|who|whom|anyone|anybody)$/i.test(found.name)) return drawAnswer(g, items, t.none);
     const name = found.name.replace(/^(?:to|my) /i, ''), list = withName(name);
     // "what did I promise last week" names nobody
     if (!list.length && !/^(?!I\b)\p{Lu}|^\p{Script=Han}{1,4}$/u.test(name)) return false;

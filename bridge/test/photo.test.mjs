@@ -4,12 +4,12 @@ import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import fs from 'node:fs';
-import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { cleanEnv } from './helpers.mjs';
+import { cleanEnv, lookAgain } from './helpers.mjs';
+import { freePort } from './fixtures/port.mjs';
 import { FEATURES, featureFor } from '../features/index.mjs';
 import { toolRequest } from '../features/basics.mjs';
 import photo, { photoRequest, readLook } from '../features/photo.mjs';
@@ -269,7 +269,7 @@ test('glasses: a second picture that fails leaves the first one in use, and the 
 });
 test('glasses: a ringing timer is not covered; the picture shows once it is stopped', async () => {
   const g = setUp(); g.tools.take({ kind: 'timer', do: 'start', seconds: 5, lang: 'en' }); g.t += 6000; g.tools.tick(); assert.match(g.screen, /Time's up/);
-  await g.send(); assert.match(g.screen, /Time's up/); g.tools.tap(); g.tools.tick(); assert.match(g.screen, /Got it/);
+  await g.send(); assert.match(g.screen, /Time's up/); g.t += 700; g.tools.tap(); g.tools.tick(); assert.match(g.screen, /Got it/);
 });
 test('glasses: the look whether a picture is still held does not call off a new one on its way', async () => {
   const slow = later(), answers = { photo: { id: 7 } }; let n = 0;
@@ -347,7 +347,7 @@ const fake = http.createServer((req, res) => {
 let dir; const bridges = [];
 const listen = (s) => new Promise((r) => s.listen(0, '127.0.0.1', () => r(s.address().port)));
 async function startBridge(name, more = {}, node = '') {
-  const probe = net.createServer(), port = await listen(probe); await new Promise((r) => probe.close(r));
+  const port = await freePort();
   const home = path.join(dir, name); fs.mkdirSync(home);
   const child = spawn(process.execPath, [...(node ? ['--import', node] : []), fileURLToPath(new URL('../server.mjs', import.meta.url))], { env: cleanEnv({
     SETTINGS_FILE: path.join(home, 'none.env'), DATA_DIR: home, PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_URL: `http://127.0.0.1:${fake.address().port}/v1`, STT_CMD: 'no-such-program', ...more }) });
@@ -500,8 +500,9 @@ test('bridge: interpreting for someone does not keep the earlier conversation in
   // the time runs out while a turn is being translated
   await short.ask('I have a migraine. What helps?'); await wait(3200); lm.slow = 1500; await turn(); lm.slow = 0; await wait(100); assert.match((await said()).reply, /No questions are remembered/);
   // one sentence to translate is a question of the wearer's: it starts the time again, also when that ran out meanwhile
-  await wait(100); await short.ask('I have a migraine. What helps?'); await wait(3200); lm.slow = 1500; await short.ask('How do I say in Spanish: good morning'); lm.slow = 0;
-  assert.match((await said()).reply, /last 2 questions/); await wait(2500); assert.match((await said()).reply, /last 2 questions/);
+  // on a slow computer every step here may take 2.5 seconds longer than it should, and the translation still ends after the 4.2
+  await wait(100); await short.ask('I have a migraine. What helps?'); await wait(1500); lm.slow = 3500; await short.ask('How do I say in Spanish: good morning'); lm.slow = 0;
+  assert.match((await said()).reply, /last 2 questions/); await wait(1500); assert.match((await said()).reply, /last 2 questions/);
 });
 test('bridge: a sentence that was being translated when everything was forgotten stays forgotten', async () => {
   Object.assign(lm, { slow: 400, pieces: ['Buenos.'] });
@@ -602,6 +603,6 @@ test('bridge: only a JPEG is taken, and an old number ends nothing', async () =>
   await b.call('POST', 'do/photo-done', { id: one.id }); assert.equal((await b.call('GET', 'do/photo')).json.id, two.id);
 });
 test('bridge: nothing of a picture, or of what was read in it, is in the log or on disk', () => {
-  const files = fs.readdirSync(b.home, { recursive: true }).map((f) => path.join(b.home, f)).filter((f) => fs.statSync(f).isFile());
-  for (const text of [b.log, ...files.map((f) => fs.readFileSync(f, 'utf8'))]) assert.doesNotMatch(text, new RegExp(`${SECRET}|${SECRET.slice(0, 5)}|/9j/|made-up picture`));
+  const held = lookAgain(() => fs.readdirSync(b.home, { recursive: true }).map((f) => path.join(b.home, f)).filter((f) => fs.statSync(f).isFile()).map((f) => fs.readFileSync(f, 'utf8')));
+  for (const text of [b.log, ...held]) assert.doesNotMatch(text, new RegExp(`${SECRET}|${SECRET.slice(0, 5)}|/9j/|made-up picture`));
 });

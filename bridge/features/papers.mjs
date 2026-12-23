@@ -35,6 +35,7 @@ function headOf(text) {
   try { const h = JSON.parse(text.replace(/^\ufeff/, '').split('\n')[0]); if (h && typeof h.name === 'string') return h; } catch { /* damaged */ }
   return { name: 'Damaged paper', kind: 'damaged', pages: 0, note: 'The file in CanUEven’s folder was changed or cut off. Delete this and add your paper again.', added: 0, chars: 0 };
 }
+const PAPER = /^([a-f0-9]{12})\.txt$/;
 const heads = new Map();                   // file -> { at, size, head }: the first lines read so far
 /** What there is: [{ id, name, kind, pages, note, added, chars }], the newest first. */
 export function listPapers(ctx) {
@@ -45,7 +46,7 @@ export function listPapers(ctx) {
   }
   const out = [];
   for (const name of names) {
-    const id = name.match(/^([a-f0-9]{12})\.txt$/)?.[1];
+    const id = name.match(PAPER)?.[1];
     if (!id) continue;
     const file = path.join(dirOf(ctx), name);
     try {
@@ -65,7 +66,7 @@ export function listPapers(ctx) {
   }
   return out.sort((a, b) => b.added - a.added);
 }
-function textOf(ctx, id) {
+export function textOf(ctx, id) {
   const file = fileOf(ctx, id);
   let all;
   try { all = readText(file, 0); } catch (e) {
@@ -174,7 +175,7 @@ export function papersRequest(text, papers = []) {
 }
 
 /** The papers whose name holds all these words ("rental agreement"), or null. */
-function named(words, papers) {
+export function named(words, papers) {
   const want = wordsOf(words.replace(/\b(?:the|my|our|paper|document|file|pdf|word|new|old)\b/gi, ' '));
   if (!want.length || want.join('').length < 3) return null;
   // one word of a longer name is enough only when it is a kind of paper: "my contract", not "my job"
@@ -375,6 +376,13 @@ async function look(ctx, question, only) {
   return { papers, loose: loose && places.length > 0, places: places.map(({ id, at, name, page, key, text, line, mark }) => ({ id, at, name, page, key, text, ...(line ? { line, mark } : {}) })) };
 }
 
+/** For walk.mjs: Chinese in Simplified characters, once ready() has loaded what that takes; and the places in one paper, found without a model. */
+export const inSimplified = Object.assign((t) => simple.of(t), { ready: () => loadSimple() });
+export async function placesIn(ctx, question, id) {
+  await loadSimple();
+  return find(await openPapers(ctx, [id]), question, { simple: simple.of }).map(({ at, name, page, key, text }) => ({ id, at, name, page, key, text }));
+}
+
 /** What a sentence wants from the papers, also one that asks for it step by step; null when it is not for them. */
 /** For the assistant: the sentences of the papers that are about this, two at most, each with where it stands. */
 export async function findInPapers(ctx, about) {
@@ -417,7 +425,8 @@ export default {
     { en: 'In my papers, when is the rent due?', zh: '在我的文件里，通知期是多久？', about: { en: 'Shows the sentence from the papers you added on My things.', zh: '显示你在“我的内容”里添加的文件中的原句。' } },
     { en: 'What papers do I have?', zh: '我有哪些文件？', command: true, about: { en: 'Lists the papers you added.', zh: '列出你添加的文件。' } },
   ],
-  ready(ctx) { try { return listPapers(ctx).length > 0; } catch { return false; } },
+  // by the names alone: this is asked at every status check of a screen, and no paper is looked into for it
+  ready(ctx) { try { return fs.readdirSync(dirOf(ctx)).some((n) => PAPER.test(n)); } catch { return false; } },
   async match(text, ctx) {
     questionFirst();
     if (ownOff(ctx, 'own:papers')) { shown = null; return papersWant(text, ctx); }
@@ -465,7 +474,8 @@ export default {
     'POST papers-paste': Object.assign(async (ctx, { body }) => keep(ctx, body?.name, await readApart('', String(body?.text ?? ''), { pasted: true })), { most: 8 * 1024 * 1024 }),
     'POST papers-rename': (ctx, { body }) => rename(ctx, body?.id, body?.name),
     'POST papers-delete': (ctx, { body }) => { remove(ctx, body?.id); return {}; },
-    'POST papers-clear': (ctx) => { for (const p of listPapers(ctx)) remove(ctx, p.id); sweep(ctx, 0); return {}; },
+    /** ids: what the screen showed when the yes was given. A paper added since then stays; left: how many that is. */
+    'POST papers-clear': (ctx, { body } = {}) => { const seen = Array.isArray(body?.ids) ? new Set(body.ids) : null; for (const p of listPapers(ctx)) if (!seen || seen.has(p.id)) remove(ctx, p.id); sweep(ctx, 0); return seen ? { left: listPapers(ctx).length } : {}; },
     'POST papers-ask': async (ctx, { body }) => {
       const question = String(body?.question ?? '').trim().slice(0, 600);
       if (!question) throw Object.assign(new Error('Type a question first.'), { status: 400 });

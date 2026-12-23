@@ -170,6 +170,12 @@ const little = (text, code) => (text.toLowerCase().match(/[\p{L}'’]+/gu) ?? []
 /** Did a translation come, or nonsense? It has to be in the letters of its language, and not be
  *  the sentence itself given back. (A name or one word can be the same in both.) */
 export function looksRight(text, source, from, to) {
+  // "薬局 (yakkyoku)": how it is said, in brackets, is judged apart from the translation and shown with it
+  if (languageOf(to).script !== languageOf('en').script) {
+    const bare = text.replace(/\s*[(（][^()（）]{1,80}[)）]/gu, '').trim();
+    if (/\p{L}/u.test(bare)) text = bare;
+  }
+  if (/<\|/.test(text) || (/^\s*[{\[}\]]/.test(text) && !/^\s*[{\[}\]]/.test(source))) return false;      // a model's own marks, or broken JSON
   text = text.replace(/\S+@\S+|\bhttps?:\S+|\bwww\.\S+|\b(?:wi-?fi|app|email|sms|usb|pdf|gps|atm|km|kg|cm|ml)\b/giu, ' ');     // written the same everywhere
   const all = text.match(/\p{L}/gu) ?? [];
   if (!all.length) return /\d/.test(text) && source.trim().split(/\s+/).length <= 5 || /@|https?:|www\.|\d/.test(source);
@@ -231,7 +237,7 @@ function described(code, ctx, small = false) {
     note = zh ? `语音模型几乎听不懂${l.zh}，请让对方在手机上打字。` : `Spoken ${l.en} is hardly understood. Let them type on the phone.`;
   } else {
     const badly = small && !SMALL_MODELS_KNOW.has(code), misheard = usual && l.ear >= 25;
-    if (zh) note = `${misheard ? `${l.zh}常会听错（一百个词约错${l.ear}个）。` : ''}${badly ? `小模型的${l.zh}不好，请核对意思。` : ''}${misheard || badly ? '请说短句。' : ''}`;
+    if (zh) note = `${misheard ? `${l.zh}常会听错（一百个词约错${l.ear}个）。` : ''}${badly ? `小模型翻译${l.zh}效果较差，请核对意思。` : ''}${misheard || badly ? '请说短句。' : ''}`;
     else if (misheard) note = `${l.en} is often misheard: about ${l.ear} words in 100${badly ? ', and a small model translates it badly' : ''}. Keep it short${badly ? ' and check' : ''}.`;
     else if (badly) note = `A small model translates ${l.en} badly. Keep it short, and check what it means.`;
   }

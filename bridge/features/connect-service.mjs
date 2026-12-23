@@ -189,8 +189,14 @@ const THINGS = '(?:tasks?|issue|ticket|card|meeting|event|note|page|conversation
 
 let held = null;                           // { folder, conn, made, tool, things: [{ id, title, ids, who }], shown, at, order }: numbers and titles of the last look-up, in memory only
 export const forgetThings = () => { held = null; };
+/** They leave memory when their time is up, also when nothing more is said. */
+let dropping = null;
+function remember(next) {
+  held = next; clearTimeout(dropping);
+  if (next) { dropping = setTimeout(forgetThings, HELD_MS); dropping.unref?.(); }
+}
 /** The to-do list as code showed it, without a model: "read me the second one", "finish the first one", "tick off the oat milk". */
-export const holdList = (ctx, conn, todos) => { held = todos.length ? { folder: ctx.folder, conn: conn.id, made: conn.made, tool: 'todos', things: todos.map((t) => ({ id: t.id, title: String(t.text), due: t.due })), shown: true, at: Date.now(), order: '', plain: true } : null; };
+export const holdList = (ctx, conn, todos) => { remember(todos.length ? { folder: ctx.folder, conn: conn.id, made: conn.made, tool: 'todos', things: todos.map((t) => ({ id: t.id, title: String(t.text), due: t.due })), shown: true, at: Date.now(), order: '', plain: true } : null); };
 const LIST_DO = /^(?:(?:please|now|ok|okay)[\s,]+)*(finish|complete|tick off|check off|read(?: me)?|open|show(?: me)?|tell me(?: more)? about|delete|remove|move|change|rename)\s+(?:the\s+)?(.+?)[.!?]*$/i;
 /** By its name: "tick off the oat milk" means the one thing on the list that has those words, or none. */
 function called(text, list) {
@@ -202,7 +208,7 @@ const things = (folder) => (held && held.folder === folder && Date.now() - held.
 const hold = (ctx, conn, found, { shown = false, order = '', tool = '' } = {}) => {
   // some have no numbers: there the name is all there is (Home Assistant)
   const all = found.filter((t) => t.title).slice(0, 50).map((t) => ({ ...(t.id === undefined ? {} : { id: t.id }), ...(t.ids ? { ids: t.ids } : {}), title: t.title, facts: (t.facts ?? []).filter((f) => ['from', 'in', 'who'].includes(f.name)) }));
-  held = all.length ? { folder: ctx.folder, conn: conn.id, made: conn.made, tool, things: all, shown, at: Date.now(), order } : null;
+  remember(all.length ? { folder: ctx.folder, conn: conn.id, made: conn.made, tool, things: all, shown, at: Date.now(), order } : null);
 };
 /** A sentence about something that was just shown: what connect.mjs hands to serviceAnswer, or null. */
 export function aboutShown(text, ctx) {
@@ -340,7 +346,7 @@ const ASKS_OF = /\b(e-?mail|phone|address|birthday)(?: address| number)? (?:of|f
 export async function choose(c, conn, asked, ctx, { dates, dayName }) {
   // A question is offered only what looks. What changes something is offered only to an order to change it.
   const tools0 = await c.tools(conn.id, { signal: ctx.cancel }), on = tools0.filter((t) => t.on && !t.via), all = on.filter((t) => t.reads || asked.changes);
-  if (!all.length) return { none: on.length && !tools0.some((t) => t.reads) ? 'silent' : 'off' };
+  if (!all.length) return { none: on.length && !tools0.some((t) => t.reads) ? 'silent' : tools0.some((t) => t.isNew && t.reads) ? 'new' : 'off' };
   const want = asked.want, thing = asked.thing ?? null, now = Date.now(), changing = all.filter((t) => !t.reads), subject0 = thing ? '' : asked.changes ? subjectOf(want) || intoOf(want) : '';
   // what is saved only by a press in the service's own app can not be done from here
   if (asked.changes && (thing || subject0) && likely(changing, want, 1).some(onlyPrepares)) return { none: 'prepares' };
@@ -444,7 +450,7 @@ export async function serviceAnswer(c, conn, asked, ctx, lent) {
   // "turn it off", with nothing shown before: there is no "it"
   if (asked.changes && !asked.thing && /^(?:\w+ ){1,2}(?:it|that|this|them)(?: (?:on|off|up|down|to\b.*|as\b.*))?$/i.test(asked.want)) return { reply: say.whichOne };
   const picked = lent.picked ?? await choose(c, conn, asked, ctx, lent);      // picked: chosen already, by the assistant
-  if (picked.none) return { reply: picked.none === 'lacks' ? (picked.what === 'thing' ? say.cannot(conn.name) : say.lacks(conn.name, picked.what)) : ({ silent: say.silent, prepares: say.prepares }[picked.none] ?? say.noReads)(conn.name) };
+  if (picked.none) return { reply: picked.none === 'lacks' ? (picked.what === 'thing' ? say.cannot(conn.name) : say.lacks(conn.name, picked.what)) : ({ silent: say.silent, prepares: say.prepares, new: say.newOnes }[picked.none] ?? say.noReads)(conn.name) };
   if (!picked.tool) return { reply: (asked.changes ? say.cannot : say.unsure)(conn.name) };
   const unit = unitOf(picked.on);
   const offered = async (args, plan, thing) => { const lines = shownLines(plan.lines, thing, say, unit); return { reply: say.offer({ ...plan, lines, text: [`${plan.connector}: ${plan.title}`, ...lines].join('\n') }), tool: ((t) => (t.todo ? t : { ...t, lines }))(offer(conn, picked.tool.name, args, plan, await lent.asTodo?.(c, conn, picked.tool.name, args, ctx))) }; };
@@ -473,6 +479,7 @@ export async function serviceAnswer(c, conn, asked, ctx, lent) {
   const only = asked.thing || ctx.zh ? null : asksForList(asked.want, WHEN), list = only && asList(found, only.when, only.open, { ...lent, zh: ctx.zh, now }), tool = picked.tool.name;
   if (list) { hold(ctx, conn, list.things, { shown: true, tool }); return { reply: `${list.text}\n(${say.source(conn.name)})` }; }
   hold(ctx, conn, asked.thing ? [asked.thing] : found.things.length ? found.things : namesIn(found.words).map((title) => ({ title })), { tool: asked.thing ? asked.of : tool });
+  if (!c.mayTell(ctx.cfg)) return { reply: say.cloud(conn.name, ctx.cfg.provider.cloud ? ctx.cfg.provider.name : 'another computer') };   // the tick can be taken back while the service answered
   const mark = crypto.randomUUID().slice(0, 8);
   const reply = await ctx.write({
     show: true, most: 500,

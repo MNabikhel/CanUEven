@@ -17,10 +17,14 @@ Short answers to what people looked for on their first day. Say the words in quo
 | keep a note? | "Remember that the gate code is in the blue folder", then tap. Switch this on first, under **My things** |
 | see what people say as text? | "Start captions", then "Stop captions". Ask the others first |
 | see how to spell something? | "How do you spell Siobhan?" |
-| count things, or use a stopwatch? | There is none built in. Say "Make me a tally counter" and the AI writes one |
+| count things, or use a stopwatch? | "Start a stopwatch", or "Count one" and then tap for one more |
+| take back what you just asked for? | "Take that back" or "Undo" (撤销), right after a timer, a list, a stopwatch or a count. "Never mind" (算了) only drops what still waits for your tap, such as "Keep this?" |
 | open an app, and get out again? | "Open my habits". A double tap closes it; a spoken order inside an app may go to the app itself |
 | change an answer? | "Shorter", "Tell me more", or "No, I said Australia" |
 | know what CanUEven can do? | "What can you do?" |
+
+**When an app is listening, you can type the answer instead.** Type it in the box on the phone and
+press **Say it**. The microphone goes off as soon as you start typing. Begin within 30 seconds.
 
 ## Set it up, step by step
 
@@ -117,7 +121,8 @@ already work, and the start window says when the speech model is ready.
   a window for typed commands (press Command and Space, type Terminal, press Return). Type `bash ` (with
   the space), drag the file into that window, and press Return.
 - If macOS asks whether **node** (or, with the window of its own, perhaps **Electron**)
-  may accept incoming connections, allow it. That is the program that runs CanUEven; the
+  may accept incoming connections: on a computer from work, stop here and ask IT first. On your
+  own, allow it. That is the program that runs CanUEven; the
   phone can't reach the computer without this.
 
 </details>
@@ -133,7 +138,8 @@ already work, and the start window says when the speech model is ready.
   Security**, **App & browser control**, **Smart App Control settings**; that lowers the
   protection for everything you download. On a work computer, ask whoever looks after it.
 - Windows Firewall asks whether **Node.js** may accept connections (with the window of
-  its own, it may name **Electron** instead). Allow it for **Private** networks, and make
+  its own, it may name **Electron** instead). On a computer from work: stop here and ask IT
+  first. On your own, allow it for **Private** networks, and make
   sure your Wi-Fi is set to Private (**Settings**, **Network & internet**, **Wi-Fi**, your network). Pressed
   **Cancel**? Open **Windows Security**, **Firewall & network protection**, **Allow an app through firewall**,
   and tick Node.js for Private. On a work computer, press **Cancel** or leave these as they are, and ask IT.
@@ -203,6 +209,19 @@ is allowed.
   choose, are contacted too. These sites can hand a
   download on to their own download servers, so this list is a starting point for IT,
   not a complete firewall list.
+- **If your network uses a proxy.** Three things go through the proxy set on the computer:
+  updates (GitHub), the speech model (huggingface.co) and a cloud service you choose. Nothing
+  else does: not LM Studio, your home network, the phone, Work IQ or the services you connect.
+  A speech server you set yourself (`STT_URL`) is asked directly, not through the proxy.
+  One exception: if `NODE_USE_ENV_PROXY` is set on the computer, Node.js itself sends everything
+  through the proxy except what `NO_PROXY` names.
+  CanUEven uses `HTTPS_PROXY`, `HTTP_PROXY` or `ALL_PROXY` (and `NO_PROXY`); when none is set,
+  the proxy typed by hand into Windows or macOS network settings, which it only reads. It does
+  not run an automatic proxy script (PAC), does not speak SOCKS and never asks for a proxy
+  password. If the proxy says no, it stops there: ask IT. The first start's downloads (Node.js
+  and the parts) are made by other programs, curl and npm: they follow `HTTPS_PROXY` by their own
+  rules, but not a proxy typed into Windows or macOS network settings. This was tried only with a stand-in proxy, never on a
+  company network.
 - **The window program (Electron) is not among them.** Earlier versions fetched it at
   the first start, and company computers often blocked it. From 0.5.0 it is fetched
   only if you switch it on: see [A window of its own](#a-window-of-its-own-optional).
@@ -423,9 +442,13 @@ Settings. A saved key alone changes nothing. **Remove this key**, beside it, del
 computer. The key itself still works until you delete it at the company.
 
 Some things never go to a cloud service, whatever you choose: your papers, pictures you send,
-what you asked CanUEven to keep, what other people say in captions, what your apps keep when you ask
-about it or give an order (an app's own question to the AI [does go](security.md#what-travels-where)), and, unless you allow it on
-the screen Connectors, what your connected services answer.
+what you asked CanUEven to keep, and what other people say in captions. Two things go only if you
+allow them: what your connected services answer (on the screen Connectors), and what one app has
+saved. For that, switch on **Let OpenAI see what is in your apps, when you tap Send** (Anthropic, for
+Claude) in Settings under **What the assistant may use**; it is off until you press it. Then a question
+that names an app, as in "my Water app", is not sent: CanUEven asks "Send what your Water app holds to
+OpenAI?", and only your tap on **Send** (**Send it** in the computer's chat) sends it, once. The answer is shown and not kept. An app's own
+question to the AI [does go](security.md#what-travels-where), switch or not.
 
 ## Work IQ: questions about your own work
 
@@ -491,6 +514,9 @@ What CanUEven enforces while it is on:
 - **Encrypted, or not at all.** A phone on plain Wi-Fi gets no answers, only a line
   saying why. Home, `npm run qr` and `npm run url` offer only the encrypted ways in, and
   Home says so when a phone came in over plain Wi-Fi.
+- **No drafts.** While Work IQ is on, CanUEven writes no message drafts ("Write a reply to
+  Priya") and puts no answer on your computer; your own words ("Put on my computer: ...") still go.
+  Switch Work IQ off in **Settings** and both are back.
 - **Marked.** While Work IQ is on, every answer ends with `(from Work IQ)` if it was
   looked up, or `(not from Work IQ)` if the model answered on its own. Only CanUEven
   writes that line.
@@ -555,6 +581,22 @@ How an update is handled:
 - A page built with an older version while Work IQ was on cannot always be told apart from others. If
   that matters, delete it before you choose a cloud service for building.
 
+### Going back to 0.5.0
+
+1. Close CanUEven.
+2. Download [0.5.0 as a ZIP](https://github.com/MNabikhel/CanUEven/archive/13904e8af590b6a61a2487fabb5f1e8f5260e0ad.zip)
+   and unzip it next to your folder, not over it.
+3. From your `bridge` folder, copy `.env`, `.bridge-token`, `apps`, `kept` and `models` into the new
+   one (on a Mac the first two are hidden: press **Cmd + Shift + .** in Finder). Some may not be there.
+4. Start the new copy. Keep the old folder.
+
+Your settings, the phone's code and the pages the AI built come along. 0.5.0 does not show your
+glasses apps, your connections or anything kept under **My things**, and no reminder of theirs
+rings. Nothing of it is deleted: it shows again when you update.
+
+0.5.0 has a hearing fault: after a cut-off download of the speech model it can say it is ready and
+then write wrong words. If it does, delete `bridge/models` in that copy and start it again.
+
 ### Coming from a version before 0.4.0
 
 Earlier versions have no **Updates** box, so the move to 0.4.0 is done by hand, once.
@@ -582,6 +624,9 @@ Earlier versions have no **Updates** box, so the move to 0.4.0 is done by hand, 
 A line at the foot of every screen takes anything you want: a question, a timer, a change of
 settings, or what is wrong. It asks for your own press before anything that spends, deletes or
 changes a connected service.
+
+With an AI chosen, the chat answers first; if it is about a setting, a button stands under the
+answer.
 
 | Screen | What it is for |
 | --- | --- |
@@ -706,11 +751,14 @@ Don't share them.
 | `bridge/.bridge-token` | The secret key that is part of the code the phone scans | Delete the file; the next start makes a new one |
 | `bridge/apps/` | Apps and pages the AI built, with the words you asked for them in and up to ten earlier versions. Also [what each app has kept](security.md#what-the-apps-for-work-keep), the included ones too, what each may look at, and which included ones you put away | Apps |
 | `bridge/kept/remembered.json` | What you asked it to remember | My things |
+| `bridge/kept/reminders.json` | Reminders for another day, with their words. **Forget everything** deletes them | Say "cancel the ... reminder" |
 | `bridge/kept/papers/` | The text of the papers you added, not the files themselves | My things |
 | `bridge/kept/talks/` | Your talks | My things |
 | `bridge/kept/cards/` | Flash cards you kept | My things |
 | `bridge/kept/my-words.txt` | Names and words it should hear correctly | My things |
 | `bridge/kept/connectors.json` | What you connected, with its address, key or sign-in | Connectors |
+| `bridge/kept/assistant.json` | What you switched off under What the assistant may use | That screen: switch it back on |
+| `bridge/kept/forgot-at` | When you last said "forget everything": the time, nothing else | By hand |
 
 These are ordinary files and not encrypted. Whoever can use your account on the computer can read
 them, so keep no passwords or card numbers there.
@@ -724,8 +772,8 @@ them, so keep no passwords or card numbers there.
 | `bridge/.local/` | The private copy of Node.js, if one was needed (`node/`). A downloaded update that waits for the next start (`update/`), the files the last update replaced (`previous/`), and small notes about both. A list of the app's parts with their sizes (`parts.json`), to notice damaged ones, and while they are repaired the new ones (`parts-...`). What you answered about the shortcut, and where it is (`shortcut.json`). npm's own copies of downloads, and Microsoft's Work IQ program if you chose it (`npm-cache/`). The window's own data. With a speech command of your own (`STT_CMD`), each recording for as long as the command reads it (`tmp/`) |
 | `bridge/window-not-available.txt` | Only where the window of its own was switched on and the computer did not allow it: the reason, and what stops another try at every start |
 
-**On the phone**, the page keeps a small note of which first steps and tips it has shown. It holds
-nothing you said.
+**On the phone**, the page keeps a small note of the language, the letter size, and which first steps
+and tips it has shown. It holds nothing you said.
 
 Outside the folder, and not under CanUEven's control:
 
@@ -749,6 +797,7 @@ Outside the folder, and not under CanUEven's control:
 
 | What you see | What to do |
 | --- | --- |
+| Times or days are wrong after the computer changed its time zone, on a journey for example | Restart CanUEven: close its window and start it again. |
 | Home: the model is not ready | Open LM Studio, or press **Start LM Studio's server** on Home. Home notices by itself when it is back. |
 | Home: LM Studio has no chat model | Press **Download ...** under it: LM Studio fetches a model that suits the computer, and CanUEven loads it. Or download any chat model in LM Studio's Discover tab. |
 | Home or Settings: `LM Studio asks for an API token` | **Require Authentication** is switched on in LM Studio. On your own computer you can switch it off there (Developer tab, Server Settings). On a work computer leave it on. Either way you can create a token there (**Manage Tokens**) and paste it in Settings. Only a person can create a token, so CanUEven cannot do that part. |
@@ -852,7 +901,7 @@ into it (`test/feeder.py`). `test/try-glasses.sh` tries things there step by ste
 | `bridge/features/` | What CanUEven does besides answering, one file each: recognises "set a timer" and the like, and what the model is asked. `index.mjs` says how to add one |
 | `bridge/glasses/` | The tools on the glasses, one file each: what is drawn, and what taps and swipes do. `index.js` says how to add one |
 | `bridge/panel/` | The parts of **My things**, **Apps**, **Connectors**, **Try it** and the set-up steps on Home, and the Chinese words (`words.js`; `screens.js` for the menu, **Home** and **Try it**; `settings-words.js` for **Settings**, **Connectors** and **My things**) |
-| `bridge/glassapps/` | Apps on the glasses: the locked box, what an app can do (`api.md`), the trial run, and the 27 included ones (`included/`) |
+| `bridge/glassapps/` | Apps on the glasses: the locked box, what an app can do (`api.md`), the trial run, and the 28 included ones (`included/`) |
 | `bridge/builder/` | Has a model write an app: the wish, the instructions, the check of what came back |
 | `bridge/connectors/` | Calendars and other services (`api.md`) |
 | `bridge/papers/` | Reads PDF and Word files and finds the sentence that answers |

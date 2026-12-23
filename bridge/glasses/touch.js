@@ -9,9 +9,9 @@ const WORDS = {
   en: {
     help: 'What you can say', like: 'like: {t}',
     hold: 'What CanUEven holds', forget: 'Forgotten', fresh: 'New conversation', here: 'Kept for you: {t}', gone: 'Also gone: {t}',
-    first: ['Your first question:', '', '1. Tap the touchpad once.', '2. Say: Why is the sky blue?', '3. Tap once more to send it.'],
-    listening: ['Listening...', 'Say: Why is the sky blue?', 'Then tap once to send.'],
-    silent: 'Wait for "Listening...", then speak at your normal volume.',
+    first: ['Your first question:', '', '1. Tap the touchpad once.', '2. Say: Why is the sky blue?', '3. Tap again to send.'],
+    listening: ['Listening...', 'Say: Why is the sky blue?', 'Then tap to send.'],
+    silent: 'Wait for "Listening...", then speak normally.',
     tips: { hold: 'Tip: hold to speak, let go to send.', help: 'Tip: ask "What can you do?"', leave: 'Tip: double tap closes an answer.' },
   },
   zh: {
@@ -24,7 +24,7 @@ const WORDS = {
   },
   'zh-Hant': {
     help: '你可以說', like: '例如：{t}',
-    hold: 'CanUEven 保存了什麼', forget: '已忘掉', fresh: '新對話', here: '為你留著：{t}', gone: '也清除了：{t}',
+    hold: 'CanUEven 儲存了什麼', forget: '已忘掉', fresh: '新對話', here: '為你留著：{t}', gone: '也清除了：{t}',
     first: ['你的第一個問題：', '', '1. 輕點觸控板。', '2. 說：天空為什麼是藍色的？', '3. 再輕點一下傳送。'],
     listening: ['正在聽……', '說：天空為什麼是藍色的？', '然後輕點傳送。'],
     silent: '等顯示「正在聽」後，用平常的音量說話。',
@@ -81,12 +81,12 @@ export default {
     const text = (title, sentences, lang, more = []) => { now = { title, pages: [sentences, more].filter((p) => p.length).flatMap((p) => pagesOf(p, LINES - 3)), at: 0, lang }; return open(); };
     return {
       take(tool) {
-        const t = inLanguage(WORDS, tool.lang), mine = (words) => keeps().map((h) => words.replace('{t}', h));
+        const t = inLanguage(WORDS, tool.lang), mine = (words, forgetting) => keeps(forgetting).map((h) => words.replace('{t}', h));
         if (tool.do === 'help') { now = { groups: tool.groups, at: 0, lang: tool.lang }; return open(); }
         if (tool.do === 'guide') return again() ? leave() : tell(tool.text);
         if (tool.do === 'tell') return tell(tool.text);
         if (tool.do === 'hold') return text(t.hold, [...tool.lines.slice(0, 2), ...mine(t.here), ...tool.lines.slice(2)], tool.lang, tool.more);
-        const gone = tool.do === 'forget' ? mine(t.gone) : [];
+        const gone = tool.do === 'forget' ? mine(t.gone, true) : [];
         if (tool.do === 'forget') forget();
         return text(tool.do === 'new' ? t.fresh : t.forget, [tool.lines[0], ...gone, ...tool.lines.slice(1)], tool.lang);
       },

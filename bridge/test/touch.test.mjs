@@ -9,6 +9,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import touch, { touchRequest, helpItems, helpGroups, heldLines, heldPages, report, furthest } from '../features/touch.mjs';
 import { FEATURES, featureFor } from '../features/index.mjs';
+import { sent } from '../providers.mjs';
 import { connectorsFor } from '../connectors/index.mjs';
 import { sayingsFor } from '../glasses/sayings.js';
 import { appRequest } from '../apps.mjs';
@@ -108,7 +109,7 @@ test('help is short enough to swipe through: the best first, nothing called "Mor
       // nothing is connected: how to do it, and no question that can not be answered yet
       const mine = () => helpGroups(ctx)[1].items, has = () => mine().filter((i) => /calendar|to-do|我明天|待办/.test(i.say));
       assert.equal(has().length, 0); assert.match(JSON.stringify(helpGroups(ctx).at(-1)), text === '帮助' ? /“连接”/ : /Connectors/);
-      fs.writeFileSync(path.join(folder, 'remembered.json'), JSON.stringify({ on: false, items: [] })); assert.ok(!ids().includes('mine'), 'nothing of their own yet: no such group');
+      fs.writeFileSync(path.join(folder, 'remembered.json'), JSON.stringify({ on: false, items: [] })); assert.ok(mine().every((i) => /computer|Priya|电脑|小李/.test(i.say)), 'nothing of their own yet: only the texts for the computer (desk)');
       const c = connectorsFor(folder), id = await c.addExample();
       assert.equal(ids()[1], 'mine', 'then it comes right after the apps'); assert.doesNotMatch(JSON.stringify(helpGroups(ctx)), /Connectors|“连接”/);
       const asks = has(); assert.equal(asks.length, 2);
@@ -155,15 +156,15 @@ test('"what do you know about me?" keeps every fact in every setting, and what i
   // [setting, words in English, words in Chinese]; each of them alone and all that can be together
   const FACTS = [
     [CLOUD, /OpenAI over the internet\. Its terms say what it keeps/, /互联网发给 OpenAI，由它的条款决定保存什么/], [{ llmUrl: 'https://models.example.com/v1' }, /over the internet to the model server you set up, models\.example\.com/, /互联网发给你设置的模型服务器 models\.example\.com/],
-    [{ llmUrl: 'http://192.168.1.9:1234/v1' }, /only to the model on your own network/, /只交给你网络里的模型/], [{ workIq: {} }, /looked up in Microsoft 365, through Work IQ/, /Work IQ 在 Microsoft 365/],
+    [{ llmUrl: 'http://192.168.1.9:1234/v1' }, /only to the model on your own network/, /只交给你局域网里的模型/], [{ workIq: {} }, /looked up in Microsoft 365, through Work IQ/, /Work IQ 在 Microsoft 365/],
     [{ logText: true }, /window on the computer \(LOG_TEXT is on\)/, /窗口里（LOG_TEXT 已打开）/], [SPEECH, /speech server you set up/, /你设置的语音服务器/], [{ sttMode: 'command' }, /by the command you set up/, /你设置的命令/],
   ];
   for (const zh of [false, true]) for (const [n, [more]] of [...FACTS, [{ ...FACTS[1][0], ...SPEECH, workIq: {}, logText: true }]].entries()) for (const encrypted of [true, false]) {
     const ctx = Object.assign(context(zh ? '你保存了什么' : 'x', { talk, apps: 2, ...more }), { encrypted }), { lines, more: rest } = await heldPages(ctx, []), all = [...lines, ...rest].join('\n');
     for (const f of n < FACTS.length ? [FACTS[n]] : [1, 3, 4, 5].map((i) => FACTS[i])) assert.match(all, f[zh ? 2 : 1]);
     assert.equal((zh ? /没有加密/ : /not encrypted/).test(all), !encrypted); assert.equal(/LM Studio/.test(all), more !== CLOUD);
-    assert.match(lines[0], zh ? /^保存在电脑上：2 个应用。$/ : /^Saved on your computer: 2 apps\.$/); assert.match(lines[1], zh ? /记住/ : /remembered for/);
-    assert.match(rest[0], zh ? /^只有画面上写着时，麦克风才开着。$/ : /^The microphone is on only while the display says so\.$/); assert.match(all, zh ? /不保存声音/ : /does not keep it/); assert.match(all, zh ? /你要求时说的话/ : /with the words you asked for them in/);
+    assert.match(lines[0], zh ? /^保存在电脑上：2 个应用。$/ : /^Saved on your computer: 2 apps\.$/); assert.match(lines[1], zh ? /保留/ : /remembered for/);
+    assert.match(rest[0], zh ? /^麦克风只在屏幕上有提示时才开着。$/ : /^The microphone is on only while the display says so\.$/); assert.match(all, zh ? /不保存声音/ : /does not keep it/); assert.match(all, zh ? /你要求时说的话/ : /with the words you asked for them in/);
   }
   // on the glasses the microphone begins a new screen
   const g = setUp(); g.tools.take((await touch.run({ do: 'hold' }, context('x', { talk }), [])).tool); assert.match(g.screen, /1\/2\nNothing you said[^]*remembered for[^]*Tap: talk {3}Swipe: move {3}Double tap: close$/); assert.doesNotMatch(g.screen, /microphone/);
@@ -175,11 +176,12 @@ test('every kind of file that is kept has its line in "what do you hold?", in bo
   const put = (name, text) => { fs.mkdirSync(path.dirname(path.join(folder, name)), { recursive: true }); fs.writeFileSync(path.join(folder, name), text); };
   const KINDS = [
     ['remembered.json', JSON.stringify({ on: true, items: [{ id: 'a1', text: 'ZORB', at: 1 }] }), /1 thing you asked it to keep/, /让它记住的 1 条/],
-    [`cards/${id}.json`, JSON.stringify({ title: 'ZORB', cards: [{ front: 'ZORB', back: 'b', box: 0, due: '2026-12-22' }] }), /1 set of flash cards/, /1 组记忆卡片/],
+    [`cards/${id}.json`, JSON.stringify({ title: 'ZORB', cards: [{ front: 'ZORB', back: 'b', box: 0, due: '2026-12-22' }] }), /1 set of flash cards/, /1 组卡片/],
     ['my-words.txt', 'ZORB\n', /1 name or word you added/, /1 个名字或词语/],
-    [`talks/${id}.txt`, 'Title: ZORB\nKind: points\nMinutes: 1\n\nZORB\n', /1 talk on disk/, /1 份演讲/],
+    [`talks/${id}.txt`, 'Title: ZORB\nKind: points\nMinutes: 1\n\nZORB\n', /1 talk on disk/, /1 个演讲/],
     [`papers/${id}.txt`, `${JSON.stringify({ name: 'ZORB', kind: 'text', pages: 1, note: '', added: 1, chars: 4 })}\nZORB`, /1 paper you added/, /1 份文件/],
-    ['connectors.json', JSON.stringify({ list: [{ id: 'cal', kind: 'ics', name: 'ZORB', url: 'https://example.com/x.ics' }] }), /how to reach the service you connected/, /你连接的 1 个服务/],
+    ['connectors.json', JSON.stringify({ list: [{ id: 'cal', kind: 'ics', name: 'ZORB', url: 'https://example.com/x.ics' }] }), /how to reach the service you connected/, /1 个服务的设置/],
+    ['reminders.json', JSON.stringify({ items: [{ id: 'r1', at: 1, label: 'ZORB' }] }), /1 reminder for other days/, /1 个其他日子的提醒/],
   ];
   try {
     for (const [name, text, en, zh] of KINDS) {
@@ -193,7 +195,7 @@ test('every kind of file that is kept has its line in "what do you hold?", in bo
   } finally { fs.rmSync(folder, { recursive: true, force: true }); }
   // a new feature that keeps files needs a line, and an entry above
   const writes = fs.readdirSync(path.join(here, '../features')).filter((f) => f.endsWith('.mjs') && f !== 'index.mjs' && /writeFileSync|writeText\(/.test(fs.readFileSync(path.join(here, '../features', f), 'utf8')));
-  assert.deepEqual(writes.sort(), ['cards.mjs', 'kept.mjs', 'papers.mjs', 'speech.mjs', 'stage.mjs']);
+  assert.deepEqual(writes.sort(), ['cards.mjs', 'kept.mjs', 'papers.mjs', 'reminders.mjs', 'speech.mjs', 'stage.mjs']);
   for (const f of writes) assert.equal(typeof (await import(`../features/${f}`)).default.held, 'function', f);
 });
 test('"forget everything" forgets at once, says what went and what stays; a new conversation leaves the tools alone', async () => {
@@ -201,8 +203,24 @@ test('"forget everything" forgets at once, says what went and what stays; a new 
   const ctx = context('forget everything', { talk, apps: 1 }), r = await touch.run({ do: 'forget' }, ctx, [{ held: () => ({ en: 'What 14 apps have kept.', zh: '', few: { en: 'what 14 apps have kept', zh: '', at: 'Apps' } }) }, { held: () => ({ en: 'On disk: 3 notes.', zh: '3 条笔记', few: { en: '3 notes', zh: '3 条笔记', at: 'My things' } }) }, { held: () => ({ en: 'A file is damaged.', zh: '文件已损坏。' }) }]);
   assert.equal(ctx.forgot, 1); assert.match(r.reply, /last 2 questions and the answers are gone[^]*Still on the computer: what 14 apps have kept, 3 notes, 1 app\. Delete them there: Apps and My things\.\nStill on the computer:\nA file is damaged\./);
   assert.doesNotMatch(r.reply, /you asked for it/, 'nobody asked an app to keep something');
+  // flash cards and own words stand in the same line as notes, and Chinese names the screens as they are called there
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-stays-'));
+  try {
+    fs.mkdirSync(path.join(folder, 'cards'));
+    fs.writeFileSync(path.join(folder, 'cards', '0123456789ab.json'), JSON.stringify({ title: 'Birds', cards: [{ front: 'a', back: 'b' }] }));
+    fs.writeFileSync(path.join(folder, 'my-words.txt'), 'Nachtigallo\n');
+    const own = FEATURES.filter((f) => ['cards', 'speech'].includes(f.name)), gone = async (text) => (await touch.run({ do: 'forget' }, Object.assign(context(text), { folder }), own)).reply;
+    assert.match(await gone('x'), /Still on the computer: 1 set of flash cards, 1 name or word\. Delete them there: My things\./);
+    assert.match(await gone('忘掉所有'), /还留在电脑上：1 组卡片、1 个名字或词语。在电脑上删除：“我的内容”。/);
+    fs.rmSync(path.join(folder, 'my-words.txt'));
+    assert.match(await gone('x'), /1 set of flash cards\. Delete it there: My things\./);
+  } finally { fs.rmSync(folder, { recursive: true, force: true }); }
   assert.equal(r.tool.do, 'forget');
-  assert.match((await touch.run({ do: 'forget' }, context('x', CLOUD), [])).reply, /already sent to OpenAI can't/);
+  // said only when something did go to the company, and never beside "there were no questions"
+  const asked = { ...CLOUD, talk }, told = async (c) => (await touch.run({ do: 'forget' }, context('x', c), [])).reply, was = sent.toCompany;
+  sent.toCompany = false; assert.doesNotMatch(await told(asked), /already sent/);
+  sent.toCompany = true; assert.match(await told(asked), /already sent to OpenAI can't/); assert.doesNotMatch(await told(CLOUD), /already sent/);
+  sent.toCompany = was;
   assert.match((await touch.run({ do: 'forget' }, context('x', { logText: true, talk: [{ role: 'user', content: 'a' }] }), [])).reply, /window on the computer still shows/);
   const only = context('new conversation', { talk }), n = await touch.run({ do: 'new' }, only);
   assert.equal(only.forgot, 1); assert.equal(n.tool.do, 'new'); assert.doesNotMatch(n.reply, /log files/);
@@ -319,7 +337,7 @@ const A = 'Because.', HOLD = 'Tip: hold to speak, let go to send.';
 test('the first question is guided, once', async () => {
   const f = await starter('');
   assert.match(f.ready('Local AI ready.'), /Your first question:[\s\S]*Why is the sky blue/); fits(f.ready('Local AI with Work IQ ready.'));
-  assert.match(f.listening(false), /Why is the sky blue[\s\S]*tap once to send/); assert.match(f.listening(true), /Let go to send/);
+  assert.match(f.listening(false), /Why is the sky blue[\s\S]*tap to send/); assert.match(f.listening(true), /Let go to send/);
   f.silent(); assert.match(f.ready('R'), /first question/, 'not over until something was answered');
   assert.equal(f.answered(A), HOLD); assert.equal((await starter('')).answered(A, { byHold: true }), 'Tip: ask "What can you do?"', 'who holds already need not be told');
   assert.equal(f.ready('R'), 'R\nTap to talk.');
@@ -436,7 +454,7 @@ test('bridge: help needs no model, and "forget everything" empties the conversat
   await say('what comes after three'); assert.match((await say('what do you hold')).reply, /last question and its answer/);
   assert.match((await say('forget everything')).reply, /last question and its answer are gone/); assert.match((await say('what do you hold')).reply, /No questions are remembered/);
   assert.equal(asked, 1); assert.ok(!log.includes('what comes after three') && !/what do you hold/.test(log), 'the log has no words'); assert.match(log, /-> touch/);
-  assert.deepEqual(fs.readdirSync(dir).filter((f) => f === 'kept'), [], 'nothing is written down');
+  assert.deepEqual(fs.existsSync(path.join(dir, 'kept')) ? fs.readdirSync(path.join(dir, 'kept')) : [], ['forgot-at'], 'nothing you said is written down, only when you said "forget everything"');
 });
 
 test("bridge: the phone's report reaches Home, the simulator's does not, and the phone can't read it", async () => {
@@ -469,4 +487,11 @@ test('bridge: an app being built is named, and stays', async () => {
 test('bridge: a phone that comes with an old code is noticed; this computer with a wrong key is not', async () => {
   assert.equal((await call('GET', '', { key: 'x'.repeat(32) })).status, 404); assert.equal((await call('GET', 'pc')).json.phoneOldCodeAt, 0);
   assert.equal((await call('GET', '', { ...phone(), key: 'x'.repeat(32) })).status, 404); assert.ok((await call('GET', 'pc')).json.phoneOldCodeAt > 0);
+});
+test('"forget everything" counts the apps that are there after it, with where to delete them: none, one and three', async () => {
+  for (const [apps, stays] of [[0, null], [1, /Still on the computer: 1 app\. Delete it there: Apps\./], [3, /Still on the computer: 3 apps\. Delete them there: Apps\./]]) {
+    const r = await touch.run({ do: 'forget' }, context('forget everything', { apps }), []);
+    if (stays) assert.match(r.reply, stays); else assert.doesNotMatch(r.reply, /\bapps?\b/);
+    assert.doesNotMatch(r.reply, /gone: the app/);
+  }
 });

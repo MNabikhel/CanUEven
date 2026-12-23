@@ -4,12 +4,12 @@ import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
-import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { cleanEnv } from './helpers.mjs';
+import { freePort } from './fixtures/port.mjs';
 import { pages as pagesForAll } from '../glasses/pages.js';
 import { spokenAgain, correction, straight, askAgain, nothingNew, onlyNew, rightLanguage } from '../answers.mjs';
 import { TOUCH } from '../glasses/menu.js';
@@ -39,8 +39,8 @@ test('the question is one line, whatever its length or language', () => {
 test('the bottom line says where you are and what a touch does, and always fits', () => {
   const card = newCard('q', { parts: [EN], writing: false, turn: 't' });
   const count = pagesOf(EN).length;
-  assert.equal(cardScreen(card).bottom, `1/${count}   Swipe: move`);
-  assert.equal(cardScreen({ ...card, at: 1 }).bottom, `2/${count}   Swipe: move`);
+  assert.equal(cardScreen(card).bottom, `1/${count}   Tap: talk   Swipe: move`);
+  assert.equal(cardScreen({ ...card, at: 1 }).bottom, `2/${count}   Tap: talk   Swipe: move`);
   assert.equal(cardScreen({ ...card, at: 99 }).bottom, `${count}/${count}   Tap: talk   Down: tell me more`);
   assert.equal(cardScreen({ ...card, at: 99, turn: '' }).bottom, `${count}/${count}   Tap: talk`, 'an answer that cannot go on does not offer it');
   assert.equal(cardScreen({ ...card, at: 99, ended: true }).bottom, `${count}/${count}   Tap: talk`, 'nor one that has said all');
@@ -162,7 +162,7 @@ let bridge, port, log = '', dir;
 const listen = (s) => new Promise((r) => s.listen(0, '127.0.0.1', () => r(s.address().port)));
 before(async () => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-answers-'));
-  const lmPort = await listen(fake), probe = net.createServer(); port = await listen(probe); await new Promise((r) => probe.close(r));
+  const lmPort = await listen(fake); port = await freePort();
   bridge = spawn(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'server.mjs')], { env: cleanEnv({
     SETTINGS_FILE: path.join(dir, 'none.env'), DATA_DIR: dir, PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_URL: `http://127.0.0.1:${lmPort}/v1`,
     STT_CMD: `"${process.execPath}" -e 0`, START_LM_STUDIO: '0', OPEN_BROWSER: '0' }) });

@@ -187,3 +187,21 @@ For the team on `docs/security.md`: "Apps you had built do not" is about hearing
 | The model is offered only the tool that asks. | The model is offered only the tool that asks, unless you set `WORK_IQ_TOOLS` yourself. |
 | Every address starts with `/k/<bridge key>/`. | Every address starts with `/k/<bridge key>/`, except app pages and the return from a sign-in to a service, which carry a throwaway code of their own. |
 | one question is one look-up, and nothing is called after it. | one question is one look-up (ticking a to-do reads the list once more), and nothing the answer says is called. |
+
+## Joined version: the front page, Home By and taking back (December 23)
+
+Merge of lane-joined at 941d1a52. No promise was made weaker. In docs/security.md the three clashes kept this
+side's words; these differ from what lane-joined had.
+
+| old (lane-joined) | new |
+| --- | --- |
+| "unless you set `WORK_IQ_TOOLS` yourself" | "unless you name other reading tools by hand (`WORK_IQ_TOOLS`)" |
+| "one question is one look-up (ticking a to-do reads the list once more), and nothing the answer says is called" | Goes further on the number (one question can use several look-ups, needs the owner's yes, already listed above): "what is looked up, and where, is settled from your words ... nothing that is found starts another look-up or change". "Ticking a to-do reads the list once more" is kept. |
+| (nothing about the eight picture apps) | "eight of them have a table of their own" |
+| Home By keeps "the tasks you said" | Says more: also today's appointments you said, with their times. |
+
+## A changed promise: what apps keep and a cloud service (December 23)
+
+"What your apps keep goes to no cloud service" now has one exception: a switch in Settings, off by default ("Let OpenAI see
+what is in your apps, when you tap Send"). Even with it on, a question that names an app sends nothing until a tap, and the
+answer is not kept. Goes further; old and new words are in the commit that added `bridge/assistant/sight.mjs`.
