@@ -695,7 +695,7 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkM
     if (e instanceof sdk.APIConnectionError) return notReached("Can't reach Anthropic. Check this PC's internet connection.");
     if (e instanceof sdk.APIError) return mark(new Error(`Anthropic could not answer: ${reason}`.slice(0, 300)), reason);
     // the SDK's own words for a stream that ended with nothing whole in it
-    if (e instanceof sdk.AnthropicError && /stream ended|without sending any chunks|message_stop/i.test(e.message)) return new Error(BROKE_OFF);
+    if (e instanceof sdk.AnthropicError && !e.noStream && /stream ended|without sending any chunks|message_stop/i.test(e.message)) return new Error(BROKE_OFF);
     if (/auth|api[ _-]?key|credential/i.test(e?.message ?? '')) return new Error('No Anthropic API key is saved. Add it in the settings.');
     return new Error(began ? `${name} stopped in the middle of its reply.` : notAnAnswer(name));   // what is left comes from reading what arrived
   }
@@ -763,16 +763,23 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkM
       if (!onProgress) return client.beta.messages.create(params, how);
       const stream = client.beta.messages.stream(params, how);
       let thinking = '', answer = '';
-      for await (const event of stream) {
-        if (event.type !== 'content_block_delta') continue;
-        if (event.delta.type === 'thinking_delta') thinking += event.delta.thinking;
-        else if (event.delta.type === 'text_delta') answer += event.delta.text;
-        else continue;
-        time.piece();
-        began = true;
-        onProgress(splitReply(answer, thinking, { partial: true }));      // without the marks, like the finished answer
+      try {
+        for await (const event of stream) {
+          if (event.type !== 'content_block_delta') continue;
+          if (event.delta.type === 'thinking_delta') thinking += event.delta.thinking;
+          else if (event.delta.type === 'text_delta') answer += event.delta.text;
+          else continue;
+          time.piece();
+          began = true;
+          onProgress(splitReply(answer, thinking, { partial: true }));      // without the marks, like the finished answer
+        }
+        return await stream.finalMessage();
+      } catch (e) {
+        // what came was no stream at all (a page, say): that is not a reply that stopped in the middle
+        const type = stream.response?.headers.get('content-type');
+        if (type && !type.includes('text/event-stream') && e && typeof e === 'object') e.noStream = true;
+        throw e;
       }
-      return stream.finalMessage();
     };
     let reply;
     try {
