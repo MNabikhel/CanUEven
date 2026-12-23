@@ -29,10 +29,10 @@ const TIMED = /remind|wake me|timer|alarm|提醒|叫醒|计时|計時|闹钟|鬧
 // ---- what was said and not used ----------------------------------------------------------
 // One check at the end, whatever feature did the work: the words used are compared with the words said, and a part
 // that asked for something and left no trace in what was done is named. No feature can drop a rest in silence.
-const CUT = /[,;!?，。；！？]|\.(?!\d)|\b(?:and|then|plus|also)\b|然后|然後|接着|接著|并且|並且|顺便|順便|同时|同時|再(?=把|设|設|加|计|計|定|提醒|给|給|打开|打開)/iu;
+const CUT = /[,;!?，。；！？]|\.(?!\d)|\b(?:and|then|plus|also)\b|然后|然後|接着|接著|并且|並且|顺便|順便|同时|同時|再(?=把|设|設|加|计|計|定|提醒|给|給|打开|打開)|(?<=.{3})(?=(?:昨天|前天)提醒)|(?<=[钟鐘秒时時])\s*(?=提醒|把|打开|打開|关掉|關掉|给|給|发|發)|(?<=.{3})[ ](?=(?:add|put|send|order|email|turn (?:on|off)|remind me yesterday)\b)/iu;
 const SKIP = /^(?:(?:and|also|then|plus|please|ok(?:ay)?|now|oh|um+|uh)\b[ ]*)+/i;
 const WISH = /^(?:set|start|add|put|stick|throw|chuck|pop|remind|wake|open|show|stop|cancel|pause|resume|clear|remove|delete|tick|cross|move|send|email|order|buy|call|text|book|pay|reply|forward|turn|switch|give me|tell (?!me\b)|schedule|make (?!it\b|that\b)|create|write|note|play|another)\b|^(?:\S+ (?:for|on) (?:the |my )?\S)/i;
-const ZH_WISH = /^(?:设|設|定|加|添|把|提醒|计时|計時|打开|打開|停|取消|发|發|打电话|打電話|给|給|买|買|订|訂|删|刪|记|記|写|寫|放)/u;
+const ZH_WISH = /^(?:(?:昨天|前天)提醒|设|設|定|加|添|把|提醒|计时|計時|打开|打開|停|取消|发|發|打电话|打電話|给|給|买|買|订|訂|删|刪|记|記|写|寫|放)/u;
 const PLAIN = new Set(('set start add put stick throw chuck pop remind wake open show stop cancel pause resume clear remove delete tick cross move send make create write note play turn switch give tell schedule another '
   + 'a an the my our me to for on of in it its them that this please now too well some more one new with at is be timer timers alarm list lists shopping grocery groceries packing check todo to-do do '
   + 'minute minutes min mins hour hours second seconds half quarter two three four five six seven eight nine ten eleven twelve fifteen twenty thirty forty fifty sixty ninety').split(' '));
@@ -40,11 +40,18 @@ const ZH_PLAIN = /[设設定加添把提醒计計时時器分钟鐘秒小个個�
 const COUNT = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, twelve: 12, fifteen: 15, twenty: 20, thirty: 30 };
 
 export const inParts = (text) => String(text ?? '').split(CUT).filter((p) => p?.trim()).length > 1;
-/** The parts of the sentence that ask for something and are in nothing that was done or said. result: { reply, tool, also, ask }. */
+/** The words of the sentence that what was done has used: the names and lines it holds, a question passed on, and
+ *  what a feature says itself (used). Never what the screen shows: that repeats the sentence, done or not. The
+ *  lengths of time are claimed by the timers that run for that long. */
+function claimed(result, tools) {
+  return [result.ask, ...(result.used ?? []), ...tools.flatMap((t) => [t.label, t.name, t.title, ...(t.items ?? []), ...(t.off ?? []), ...(t.timers ?? []).map((x) => x.label)])]
+    .filter((x) => typeof x === 'string').join('\n').toLowerCase();
+}
+/** The parts of the sentence that ask for something and that nothing done has claimed. result: { reply, tool, also, ask, used }. */
 export function notUsed(text, result) {
   const tools = [result.tool, ...(result.also ?? []).map((a) => a.tool)].filter(Boolean);
   const timers = tools.filter((t) => t.kind === 'timer').flatMap((t) => t.timers ?? [t]), seconds = new Set(timers.map((t) => t.seconds));
-  const used = JSON.stringify([result.reply, result.ask, result.under, tools, (result.also ?? []).map((a) => a.reply)]).toLowerCase();
+  const used = claimed(result, tools);
   // every length of time as one mark, so that "one hour and twenty minutes" is not cut in two
   const lengths = [];
   let rest = String(text ?? ''), masked = '';
@@ -63,7 +70,7 @@ export function notUsed(text, result) {
     if (found) done++;
     else if (length.length || count || (zh ? ZH_WISH : WISH).test(plain.trim())) left.push(part.replace(/~(\d+)/g, (_, i) => lengths[Number(i)].said).replace(/\s+/g, ' ').trim());
   }
-  return done ? left : [];
+  return done ? left : left.slice(1);
 }
 
 /** What to say above the model's answer, in the language of the words; '' when they are a question. */
