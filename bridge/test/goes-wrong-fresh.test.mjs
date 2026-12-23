@@ -421,3 +421,15 @@ test('a written list of fourteen long lines loses nothing: every line arrives, a
     }
   }
 });
+test('a list that does not take everything says so: more than twenty lines spoken, more than sixty written', async () => {
+  const basics = (await import('../features/basics.mjs')), { makeTools } = await import('../glasses/index.js');
+  const said = `add ${Array.from({ length: 23 }, (_, i) => `thing${i + 1}`).join(', ')} to my list`, tool = basics.listRequest ? basics.listRequest(said) : basics.default.match(said, { text: said, tools: true });
+  assert.equal(tool.items.length, 20); assert.equal(tool.over, 3);
+  assert.match(basics.toolText({ ...tool, do: 'start' }), /3 more lines were not taken/);
+  let shown = '';
+  const tools = makeTools({ confirms: true, now: () => 1e6, say: () => {}, current: () => shown, draw: (text) => { shown = text; }, home: () => {}, get: async () => ({}), post: async () => ({}) });
+  tools.take({ ...tool, lang: 'en' });
+  assert.match(shown, /Not taken: 3 more/, shown);
+  tools.take({ kind: 'list', do: 'start', title: 'Long', items: ['a', 'b'], cut: true, lang: 'en' });
+  assert.match(shown, /Only the first 2 lines/, shown);
+});

@@ -2052,8 +2052,10 @@ async function api(req, res, route, query) {
     let instead = null;                                                   // ... and the timers that one has started
     let corrected = false;                                                // they are put right, not misheard: "undo" brings them back
     if (route === 'ask-text') {
-      try { text = String(JSON.parse(body.toString() || '{}').text ?? '').trim().slice(0, 4000); } catch { /* bad JSON */ }
+      try { text = String(JSON.parse(body.toString() || '{}').text ?? '').trim(); } catch { /* bad JSON */ }
       if (!text) return json(res, 400, { error: 'Type a question first.' });
+      // never cut without a word: a longer text is refused, and says how to get it read
+      if (text.length > 4000) return json(res, 400, { error: isChinese(text) ? '太长了：一次最多 4000 个字。请分几次发送。' : 'That is too long: up to 4,000 characters are read at once. Send it in parts.' });
     }
     if (route === 'ask-again') {                                          // "Shorter" on the glasses' menu, a swipe past the end: { how, turn }
       let want = {}; try { want = JSON.parse(body.toString() || '{}') ?? {}; } catch { /* bad JSON */ }
