@@ -8,7 +8,7 @@ import crypto from 'node:crypto';
 import { instructions, firstMessage, withoutNames, fixMessage, readReply, MAX_CODE } from './prompt.mjs';
 import { checkApp } from './check.mjs';
 import { costOf, nameOf, sameBuilder } from './model.mjs';
-import { whoBuilds } from './stays.mjs';
+import { whoBuilds, sendToBuild } from './stays.mjs';
 import { needsInternet } from './wish.mjs';
 import { sketchReader } from './sketch.mjs';
 import { recipeFor, changedRecipe, appOf } from './recipes.mjs';
@@ -77,7 +77,7 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
     return { id, open: Boolean(id) && (Boolean(shown) || now() - current.at <= JUST_NOW) };
   };
 
-  function begin(request, { id = '', lang = 'en', unclear = false, from = 'computer', stays = false, then = builder() } = {}) {
+  function begin(request, { id = '', lang = 'en', unclear = false, from = 'computer', stays = false, tapped = false, then = builder() } = {}) {
     const wish = String(request ?? '').replace(/\s+/g, ' ').trim();
     if (!wish) throw fail('Describe what to build first.');
     if (wish.length > MAX_REQUEST) throw fail(`Keep the description under ${MAX_REQUEST} characters.`);
@@ -88,7 +88,7 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
     // One that came with CanUEven is not changed: the change becomes an app of the owner's own
     const mine = was && !was.included;
     const job = { id: mine ? id : newId(), base: id, wish, lang, from, change: Boolean(mine), name: was?.name ?? '', state: 'building', step: 'waiting', round: 0, written: 0, thinking: 0,
-      question: '', asked: null, error: '', cannot: false, startedAt: now(), began: 0, stop: new AbortController(), here: null,
+      tapped, question: '', asked: null, error: '', cannot: false, startedAt: now(), began: 0, stop: new AbortController(), here: null,
       stays: stays === true || (id !== '' && store.stays(id)) };               // it goes to no cloud service (stays.mjs)
     job.chosen = then;                                                        // what was chosen when it was wished (sameBuilder)
     goesTo(job, whoBuilds(job, job.chosen));                                // refuses when it has to stay here and there is no model here
@@ -112,7 +112,7 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
     if (!wish || wish.length > MAX_REQUEST) return null;
     const was = id ? store.get(id) : null, recipe = was ? recipeChange(id, wish) : recipeFor(wish, lang, new Date(now()));
     if (!recipe) return null;
-    if (recipe.same) { look(id); return { id, name: was.name, change: true }; }       // "goal 20" when it is 20: no model, no new version
+    if (recipe.same) { look(id); return { id, name: was.name, change: true, same: true }; }       // "goal 20" when it is 20: no model, no new version
     const marked = stays === true || builder().workIq === true;           // as it was said: the settings can change below
     const speaks = was?.lang ?? lang, { about, code } = appOf(recipe, speaks);
     const seen = await tryApp({ code, about, lang: speaks, steps: [] }), first = seen.screens[0];      // its first picture; and it is not saved unless it opens
@@ -171,6 +171,14 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
     jobs.get(id)?.stop.abort(); jobs.delete(id); done.delete(id);
     stopped.add(id); if (stopped.size > 50) stopped.delete([...stopped][0]);
   }
+  /** "Stop", from a person: what really happened. An app that was finished a moment before stays, with its ready
+   *  screen: { finished: true, id, name, change }. */
+  function stop(id) {
+    const d = !busy(jobs.get(id)) && !jobs.has(id) ? done.get(id) : null;
+    if (d) { look(id); return { finished: true, id, name: d.name, change: d.change }; }
+    drop(id);
+    return {};
+  }
   /** "Forget everything": what is being made, waits for an answer or did not work goes, with the wish in it, and so do
    *  undone changes. Finished apps stay. A new conversation: what is said next is no answer to a question from before. */
   function forget(why) {
@@ -202,7 +210,7 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
         try {
           ({ provider, service } = modelFor(job));                              // Work IQ switched on meanwhile: nothing more goes to a cloud service
           if (provider.cloud && named) { named = false; there = withoutNames(real); talk.splice(0, talk.length, { role: 'user', content: first() }); }
-          got = await provider.ask({ system: instructions({ short: !provider.cloud, wish: job.wish }), history: talk, cancel: job.stop.signal,
+          got = await sendToBuild(provider, job, { system: instructions({ short: !provider.cloud, wish: job.wish }), history: talk, cancel: job.stop.signal,
             onProgress: ({ thinking, answer: a }) => { job.thinking = thinking?.length || 0; job.written = a?.length || 0; if (!job.round) job.sketch?.feed(a); },
             most: provider.cloud ? 32000 : 8000, timeoutMs: 15 * 60000, effort: 'medium', count: true });
           model = got.model;
@@ -266,14 +274,16 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
     const job = jobs.get(id);
     if (job?.state !== 'building') throw fail('It is not being built any more.', 409);
     whoBuilds(job, builder());                                             // said while Work IQ is on: marked now
-    job.then = { text: String(text).replace(/\s+/g, ' ').trim().slice(0, MAX_REQUEST), lang };
+    job.then = { text: String(text).replace(/\s+/g, ' ').trim().slice(0, MAX_REQUEST), lang, chosen: builder() };
   }
   /** yes: that change is started now. Otherwise it is forgotten. */
   function goOn(id, yes = true) {
     const d = done.get(id), then = changeOf(d);
     if (!yes) { if (d) d.then = null; return null; }
     if (!then) throw fail('There is no change waiting for this app.', 409);
-    return begin(then.text, { id, lang: then.lang, from: 'glasses' });
+    const who = builder();
+    if (!who.workIq && !store.stays(id)) sameBuilder(then.chosen, who);      // never a company chosen since it was said: nothing is sent
+    return begin(then.text, { id, lang: then.lang, from: 'glasses', tapped: true });      // the swipe on the ready screen
   }
 
   // why, not error: the pages take an answer with "error" in it for a request that failed
@@ -285,7 +295,7 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
     sketch: sketchOf(job)?.n ?? 0, then: job.then?.text ?? '' });
 
   return {
-    begin, atOnce, recipeChange, answer, expect, answering, look, drop, forget, current: currentApp,
+    begin, atOnce, recipeChange, answer, expect, answering, look, drop, stop, forget, current: currentApp,
     /** Something else was said: "make the text shorter" is not about the app from before any more. */
     passed() { current = { id: '', at: 0 }; under = runner.openNow().at(-1)?.app ?? ''; },
     job: (id) => (jobs.has(id) ? view(jobs.get(id)) : null),
@@ -318,7 +328,7 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
       const f = runner.fault(id), line = f?.line > 0 ? store.code(id).split('\n')[f.line - 1]?.trim().slice(0, 200) : '';
       if (!f) throw fail('This app has not stopped with a mistake.');
       const kind = String(f.message).match(/\b([A-Z][a-z]+Error)\b/)?.[1] ?? 'an error';
-      return begin(`Correct the mistake that stopped the app while it was used: ${kind}${/^[a-z]{2,12}$/i.test(f.what ?? '') ? ` in ${f.what}` : ''}${line ? `, line ${f.line}: ${line}` : ''}`.slice(0, MAX_REQUEST), { id, lang });
+      return begin(`Correct the mistake that stopped the app while it was used: ${kind}${/^[a-z]{2,12}$/i.test(f.what ?? '') ? ` in ${f.what}` : ''}${line ? `, line ${f.line}: ${line}` : ''}`.slice(0, MAX_REQUEST), { id, lang, tapped: true });      // only the button that says so comes here
     },
     remove(id) {
       if (busy(jobs.get(id))) throw fail(inHand(id, 'It is being changed right now. Delete it when that is done.'), 409);

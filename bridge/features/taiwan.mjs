@@ -12,7 +12,7 @@ const HAN = /[\u3400-\u9fff]/;
 export function inTaiwan(make, ...values) {
   const kept = [];
   const aside = (v) => (typeof v === 'string' && HAN.test(v) ? `\u0001${kept.push(v) - 1}\u0001`
-    : v && Object.getPrototypeOf(v) === Object.prototype ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, aside(x)])) : v);
+    : Array.isArray(v) ? v.map(aside) : v && Object.getPrototypeOf(v) === Object.prototype ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, aside(x)])) : v);
   const said = typeof make === 'function' ? make(...values.map(aside)) : make;
   if (typeof said !== 'string') return said;
   return TAIWAN.reduce((t, [a, b]) => t.split(a).join(b), convert(said)).replace(/\u0001(\d+)\u0001/g, (all, i) => convert(kept[i]));

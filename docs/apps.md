@@ -27,25 +27,60 @@ my apps".
 
 ### Say it without opening the app
 
-**Last Time**, **Friend Sky**, **My Habits**, **Promises**, **Work Time** and **Score** also do what you say while
-they are closed. Say "I just watered the plants" (我刚浇了花): Last Time notes it and shows its picture for about four
-seconds. Then what was on the display before is back.
+23 of the 28 included apps also do what you say while they are closed. You see the app's picture for about four
+seconds, then what was on the display before is back.
+
+| App | Say, for example | In Mandarin | It has to know already |
+| --- | --- | --- | --- |
+| **Home By** | "I need 30 minutes for the budget", "When can I go home?" | 几点能下班 | No |
+| **Last Time** | "I just watered the plants", "When did I last water the plants?" | 我刚浇了花 | No, for everyday chores |
+| **My Habits** | "I did my reading", "Which habits are still open?" | 我读了十页书 | The habit |
+| **Friend Sky** | "I just called Anna", "When did I last see Anna?" | 我刚见了小明 | The person |
+| **Promises** | "I promised Anna the report by Friday", "What did I promise Anna?" | 我答应了安娜什么 | No |
+| **Work Time** | "Start working on the report", "I stopped working", "What am I working on?" | 收工 | The project |
+| **Score** | "Point for us", "What's the score?" | 对方得一分 | A match that is going on |
+| **Money Tank** | "I spent 8 on lunch", "How much money do I have left?" | 我花了8块钱 | A budget |
+| **Fridge Shelf** | "I put the soup in the fridge", "What's in my fridge?" | 我把汤放进冰箱了 | No |
+| **Paper Kites** | "Sam owes me the budget", "Who owes me?" | 小王欠我预算 | No |
+| **Fair Split** | "Ben paid 12 pounds for milk", "Who owes who?" | 谁欠谁钱 | No. For "I paid", someone to share with |
+| **Coffee Round** | "Sam made the tea", "Whose turn is it to make tea?" | 现在该谁泡茶 | The person |
+| **Door Run** | "We leave at quarter past eight" | 八点一刻出发 | No |
+| **Time Plan** | "Plan email 20 minutes, then a walk", "What's next in my plan?" | 计划一下邮件20分钟然后散步 | No, to make a plan |
+| **Day Board** | "What is on my day board?", "Move the report to later" | 今日卡片有什么 | A card on the board, to move it |
+| **Focus Tree** | "Start a focus tree for 25 minutes", "How is my tree doing?" | 种一棵专注树 | No |
+| **Ready Together** | "When do we eat?", "Dinner 10 minutes later" | 什么时候开饭 | A meal that you planned |
+| **Speaking Time** | "Who talked most?" | 谁说得最多 | A meeting you timed with it |
+| **Next Meeting** | "Make a note for my next meeting to ask about dates" | 给下个会议记一下问日期 | No |
+| **Meeting Pilot** | "How much time is left in my meeting?", "My meeting points are budget and dates" | 会议还剩多久 | A meeting that is running, for the time left |
+| **Far Windows** | "Can I call Tokyo now?" | 现在能给东京打电话吗 | No |
+| **Big Climb** | "I have to mark 30 essays by Friday", "I marked 5 essays" | 开始爬山改30篇作文周五 | A pile to climb, to count one off |
+| **Look Up** | "What planets are out tonight?" | 今晚天上能看到什么 | Your city |
 
 | While you see the picture | What it does |
 | --- | --- |
-| Swipe up | Takes it back |
+| Swipe up | Takes back what was just noted |
 | Tap | Opens the app |
 | Swipe down or double tap | Closes the picture. What was noted stays |
 
-A question changes nothing: "When did I last water the plants?" (我上次浇花是什么时候？). When two apps fit, the
-glasses ask "Which one?" and wait for your tap. If they say "Not taken back", open the app and look. The app gets
-that one sentence and no other, and no AI is asked. Apps that an AI wrote do not take part.
+If noting it would also remove something the app has kept, nothing changes yet: tap to do it, or double tap to leave
+it. After 20 seconds without an answer, nothing is done.
+
+A question changes nothing. When two apps fit, the glasses ask "Which one?" and wait for your tap. If they say "Not
+taken back", open the app and look. The app gets that one sentence and no other, and no AI is asked.
+
+Apps that an AI wrote for you, and copies you made with **Make it my own**, are different. A sentence never goes to
+one just because it fits. It can go to one when you name the app in that sentence ("add ten to Push-ups"), or while
+the app is open. If the name is an everyday word, such as Water, say "my Water app" or "tell Water to ...". The app
+acts on it only if it listens for such a sentence, and you can say "undo that". If it would take something away, it
+waits for your tap. If you named the app but your words fit none of its sentences, an AI on your own computer or
+network may pick one of them and fill it in. A cloud service is never asked to.
 
 ## The 28 apps that are included
 
-![19 of the included apps, one screen each. Simulated pictures with made-up names and dates](glasses-apps-all.png)
+![19 of the 28 included apps, one screen each. Simulated pictures with made-up names and dates](glasses-apps-all.png)
 
-*Simulated pictures, painted from the apps' own drawing code. Not photographs of real glasses.*
+*Simulated pictures, painted from the apps' own drawing code. Not photographs of real glasses. The picture
+shows 19 of the apps: **Home By** and the eight under **Eight that are pictures** are not in it yet.*
 
 **For your day**
 
@@ -59,14 +94,8 @@ that one sentence and no other, and no AI is asked. Apps that an AI wrote do not
 | **Focus Tree** | Choose 15, 25, 45 or 60 minutes. A tree grows while you work, also while the app is closed, and joins your forest of the week. |
 | **My Habits** | Up to six small habits. A tap closes today's ring and lights a star, and the next open one comes by itself. A missed day takes nothing away. |
 | **Last Time** | "When did I last do that?" Say "I just watered the plants". It gives no medical advice. |
-| **Promises** | Say "send Priya the budget by Friday". It works out the day and shows it before it keeps anything. What is late or due today stands on its first screen. A tap on a promise ends, moves or deletes it, or adds it to your to-do list, if you connected one. |
+| **Promises** | In the app, say "send Priya the budget by Friday". It works out the day and shows it before it keeps anything. What is late or due today stands on its first screen. A tap on a promise ends, moves or deletes it, or adds it to your to-do list, if you connected one. |
 | **Ready Together** | Say "chicken 75 minutes, potatoes 40, beans 8, eat at half past six". It says when to start each dish. |
-| **Far Windows** | Can I call there now? Two skylines, here and there, with a bridge when both are awake. |
-| **Paper Kites** | What others owe you, one kite each. The longer you wait, the higher it flies. |
-| **Big Climb** | A pile of work with a deadline as a mountain that you climb one step at a time. |
-| **Door Run** | Race your own ghost to the front door and see the minutes you have to spare. |
-| **Money Tank** | Your budget as a tank of water that drains as you spend. |
-| **Fridge Shelf** | What is in your fridge and what to use first. You say what you put in. |
 
 **For meetings**
 
@@ -86,8 +115,19 @@ that one sentence and no other, and no AI is asked. Apps that an AI wrote do not
 | **Score** | Table tennis, tennis, padel or badminton. Swipe up for your point, down for theirs. It knows who serves. |
 | **Mind Reader** | Four party tricks: the weekday of any birthday, a perfect memory, an impossible root, a magic square. Tell people afterwards that your glasses listened. |
 | **Three Cards** | Turn three drawn cards for yesterday, today and tomorrow. The AI makes a short story of them. Just for fun. |
-| **Fair Split** | Friends share costs, and a web of debts shrinks to the fewest payments. |
-| **Coffee Round** | Who makes the tea or coffee next, and how everyone takes it. |
+
+**Eight that are pictures**
+
+| App | What it does |
+| --- | --- |
+| **Far Windows** | See whether someone in another city is up: two skylines, day and night. |
+| **Door Run** | Get out of the door on time: a path, your place on it and a ghost that is on schedule. |
+| **Big Climb** | A pile of essays, emails or boxes as a mountain, one step for each one you finish. |
+| **Money Tank** | What is left of the month's (or week's) money, as water in a tank. |
+| **Paper Kites** | Things you are waiting for from people. Late ones fly crooked. |
+| **Fridge Shelf** | What is in the fridge and what to eat first. Its days are a guess: it never says food is safe. |
+| **Fair Split** | Who paid what among friends, and the fewest payments that settle it. |
+| **Coffee Round** | Whose turn it is to make the drinks, and how each person takes theirs. |
 
 **Outside**
 
@@ -98,9 +138,10 @@ that one sentence and no other, and no AI is asked. Apps that an AI wrote do not
 Home By, Next Meeting, Meeting Pilot and My Week use your calendar, Home By, Day Board and Promises your
 to-do list, if you connected one and say yes on the glasses. What the ones for work keep, and for how long, is in
 [security.md](security.md#what-the-apps-for-work-keep). See [connect.md](connect.md). Twenty-seven of the 28 never ask the AI: what you
-say becomes text, and the app's own code does the rest. Only **Three Cards** has the AI write its
+say to them becomes text, and the app's own code does the rest. Only **Three Cards** has the AI write its
 short story. It sends the three cards and their texts, nothing you said. With a cloud service chosen for
-questions, they go there.
+questions, they go there. Asking CanUEven for what your apps keep ("find everything about Sam") sends a
+cloud service none of it; a model on your computer may read what fits. See [security.md](security.md#what-the-eight-picture-apps-keep).
 
 ## Have your own app built
 
@@ -189,7 +230,8 @@ usually produce something broken. Without a graphics chip a build can take ten m
   next lines too, each for its own time: Time Plan shows the next step by itself. A line goes at its
   time, or when you say "forget everything".
 - **It can remind you** when it is closed, as long as CanUEven runs on the computer and is open on the
-  phone. When CanUEven closes, the reminders are gone.
+  phone. When CanUEven closes, the reminders are gone; open an
+  included app again and it sets its own anew.
 - **It can keep things**, 64 KB at most, in a plain file on your computer. An app that may look at your
   calendar can keep what it saw there. The screen Apps shows how much each has kept and deletes it.
 - **If it hangs or fails, it is stopped**, and the glasses say so. **Have it repaired** gives the mistake

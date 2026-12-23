@@ -68,7 +68,7 @@ test('a sentence without its noun goes to what was last spoken of, and nothing i
   if (process.env.THREAD_REPORT) console.log(before, after);
   assert.deepEqual(after.unasked, []);
   // one miss that stays: a reminder that still waits for its tap has no time to be asked about yet
-  assert.deepEqual(after.wrong, ['reminder when: "when is it" -> model (want reminders|ask)']);
+  assert.deepEqual(after.wrong, ['reminder when: "when is it" -> none (want reminders|ask)']);
 });
 
 test('what was spoken of is forgotten after three minutes and with the conversation', (t) => {

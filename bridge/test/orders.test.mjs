@@ -155,7 +155,7 @@ test('on the glasses a reminder shows its hour, says once when it works, and is 
   assert.match(text(), /^Call home\n/); assert.match(text(), /in 2 h 10\n/); assert.match(text(), /Works while CanUEven is open on the phone\./);
   tools.up(); assert.match(text(), /in 2 h 11/, 'a minute more');
   t += 7860 * 1000; tools.tick(); assert.match(text(), /^█+  Time's up  █+\n\nCall home\n\d{1,2}:01\b[^]*Tap: stop {3}Up: \+1 min$/);
-  tools.tap();
+  t += 700; tools.tap();
   tools.take({ kind: 'timer', do: 'start', seconds: 600, at: t + 600000, clock: clock(t + 600000), label: 'stir', lang: 'zh' });
   assert.match(text(), /还有10分钟/); assert.doesNotMatch(text(), /才会提醒/, 'said once');
   tools.close();
@@ -207,4 +207,15 @@ test('a build is stopped by touch: a tap asks, a swipe goes on, the second tap s
   tools.tap(); t += 1000; tools.close(); await settle(); assert.deepEqual(posts, [], 'a double tap hides, the build goes on');
   await open(); tools.tap(); t += 1000; tools.tap(); await settle();
   assert.deepEqual(posts, [['builder-stop', { id: 'j1' }]]); assert.equal(drawn.at(-1), 'Stopped. No app is built.');
+});
+
+test('a stop that comes a moment after the app was finished says so, and how to take it back', async () => {
+  let t = 1000000; const drawn = [], settle = () => new Promise((done) => setTimeout(done, 5));
+  for (const [change, line] of [[false, 'To drop it, say “delete this app”.'], [true, 'To take it back, say “undo that”.']]) {
+    const tools = makeTools({ draw: (s) => drawn.push([s].flat().join('\n')), now: () => t, sure: async () => true, get: async () => ({ state: 'building', step: 'writing' }), post: async () => ({ ok: true, finished: true, id: 'j1', name: 'Water Count', change }) });
+    tools.take({ kind: 'builder', do: 'watch', id: 'j1', lang: 'en' }); await settle(); t += 1000; tools.tap(); t += 1000; tools.tap(); await settle();
+    const said = drawn.at(-1).replace(/\n+/g, ' ');
+    assert.ok(said.startsWith('It was already finished.') && said.includes('Water Count') && said.includes('Tap: open'), said);
+    assert.ok(said.replace(/\s+/g, ' ').includes(line), said); assert.doesNotMatch(said, /No app is built/);
+  }
 });

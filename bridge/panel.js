@@ -29,14 +29,20 @@ async function call(route, init = {}) {
   if (!r.ok || body.error) throw Object.assign(new Error(body.error || `Something went wrong (code ${r.status}). Close this page and use the one the start file opens.`), { status: r.status });
   return body;
 }
-const post = (route, data) => call(route, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data ?? {}) });
+// Since when this page has been clean: Work IQ off and nothing in any field for a wish or a change. A wish says so
+// with itself, and words that were in a field while Work IQ was on never go to a cloud service that builds.
+let cleanSince = 0;                        // not known to be clean until it has been seen so
+const WISH = /^(apps(\/\w+\/change)?|pc\/own-apps-(build|change))$/;
+const post = (route, data) => call(route, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(WISH.test(route) ? { ...data, stays: data?.stays === true, since: cleanSince } : data ?? {}) });
+setInterval(() => {
+  if (health && !health.workIq?.on && ![...document.querySelectorAll('#glasses input[type=text], #glasses textarea, #apps input[type=text], #apps textarea, #app-want, #app-change')].some((f) => f.value)) cleanSince = Date.now();
+}, 500);
 
 // ---- the menu -----------------------------------------------------------------------
 const screens = ['home', 'try', 'apps', 'things', 'connectors', 'settings'];
 const whenThings = [];                                        // what the parts of My things do each time it opens
 let whenConnect = () => {}, whenMay = () => {};
 let drawShortcut = () => {}, hasShortcut = () => false;
-let askMemory = () => {};                                       // panel/memory-ask.js
 let chat = null;                                               // panel/chat-page.js, once it is there
 // fromPage: a button on the page itself, which the new screen hides; the keyboard goes to the new screen's heading
 // #app-<id> is the screen of one app, under Apps (panel/builder.js)
@@ -202,7 +208,6 @@ function drawStatus() {
   drawFacts(state); asNext('home-want', 'home-build-go');
   if (state === 'glasses' || state === 'question') drawGlass();
   drawShortcut(state === 'daily');
-  askMemory(Boolean(h?.llm.ok));                               // only once something answers
   if (h) drawHomeApps();
   drawPrivacy(state);
   drawStopped();
@@ -593,6 +598,7 @@ const lookFile = () => (looking ??= import('./panel/look.js').then((m) => (look 
 const showSayings = () => lookFile().then((l) => l.sayings(health)).catch(() => {});
 lookFile().catch(() => lens(inScreen('The answer appears here.')));                                       // it also keeps the keyboard and a screen reader in their place
 const openTool = (r) => lookFile().then((l) => l.answer(r)).catch(() => false);
+const held = () => lookFile().then((l) => l.held()).catch(() => null);
 
 // A question is answered piece by piece as the model writes it.
 const STOPPED = 'CanUEven has stopped. Double-click the start file again and leave its window open.';
@@ -704,7 +710,8 @@ function appStatus(a) {
   if (a.error) return t('The change did not work, so the app is as it was. ') + t(a.error);
   if (a.broken) return t(a.about);                 // its files are damaged or held by another program (apps.mjs)
   const stays = a.stays ? ` ${t('Only a model on this computer changes it, because it may hold company words from Work IQ.')}` : '';
-  return `${a.name.toLowerCase() === a.request.toLowerCase() ? '' : `"${a.request}".`}${stays}`.trim();
+  const by = a.model ? ` ${t('Built by {m}.', { m: a.model })}` : '';
+  return `${a.name.toLowerCase() === a.request.toLowerCase() ? '' : `"${a.request}".`}${by}${stays}`.trim();
 }
 
 // The list is polled every few seconds. Rebuilding it takes the keyboard (and a screen reader)
@@ -725,6 +732,8 @@ const appButton = (id, act) => [...$('app-list').querySelectorAll('button')].fin
 function drawApps() {
   const list = $('app-list');
   $('page-apps').hidden = !apps.length;                        // the line is there only when there is something under it
+  const head = apps.length && $('came-head');
+  if (head?.style) { head.className = ''; head.style.marginBottom = '24px'; }   // what came with CanUEven is told apart from them
   const open = openApp && apps.find((a) => a.id === openApp.id);
   $('player-undo-row').hidden = !(open?.canUndo && open.state === 'ready');
   // one change at a time: the next one can be asked for when this one is done
@@ -881,6 +890,7 @@ async function showApp(id) {
   $('player-name').textContent = a.name;
   note('player-note', '');
   $('player-fix-row').hidden = true;
+  $('player-fix-to').hidden = Boolean(a.stays);      // its words go to no company, so none is named
   $('app-change').value = '';
   $('player').hidden = false;
   document.querySelector('main').scrollTop = 0;
@@ -926,7 +936,7 @@ $('player-undo').onclick = async () => {
   const id = openApp.id;
   $('player-undo').disabled = true;
   try {
-    await post(`apps/${id}/undo`);
+    await post(`apps/${id}/undo`, { seen: openApp.updated });
     await refreshApps();
     await showApp(id);
     note('player-note', t('The last change is undone.'), 'good');
@@ -1306,7 +1316,7 @@ form.addEventListener('submit', async (e) => {
   e.preventDefault();
   if (!dirty) return;                                          // Enter in a field, with nothing to save
   const [missing] = lacking();
-  if (missing) { if (missing === 'workiq-ok') $('line-workiq').open = true; $(missing).focus(); return; }
+  if (missing) { if (missing === 'workiq-ok') $('line-workiq').open = true; $('say').textContent = $('unsaved').textContent; $(missing).focus(); return; }
   const data = filledIn(), p = data.provider, cloud = Boolean(SERVICES[p]);
   const viaProgram = data.workIq && data.workIqVia === 'program';
   const sent = edits;
@@ -1358,6 +1368,7 @@ function drawUpdate() {
   const busy = Boolean(updDoing) || upd.busy;
   let text = '', kind = '';
   if (updDoing === 'forget') text = '';
+  else if ((updDoing === 'download' || upd.busy) && upd.count) { text = `Checking the new version: ${upd.count.done} of ${upd.count.total} files...`; kind = 'busy'; }
   else if (updDoing === 'download' || upd.busy) { text = newer ? `Downloading version ${newer} and checking it. This can take a minute...` : 'Downloading the new version and checking it. This can take a minute...'; kind = 'busy'; }
   else if (updDoing === 'check') { text = 'Asking GitHub...'; kind = 'busy'; }
   else if (updError) { text = updError; kind = 'bad'; }
@@ -1385,11 +1396,15 @@ async function updateStep(what) {
   if (updDoing) return;
   updDoing = what; updError = '';
   drawUpdate();
+  const look = what === 'download' && setInterval(async () => {   // how far it is
+    try { const now = await call('update'); if (updDoing === 'download') { upd = now; drawUpdate(); } } catch { /* the download itself says what is wrong */ }
+  }, 700);
   try {
     const r = await post(`update/${what}`);
     upd = r;
     if (what === 'check') found = { latest: r.latest, newer: r.newer };
   } catch (e) { updError = e.message; }
+  clearInterval(look);
   updDoing = '';
   drawUpdate();
 }
@@ -1418,9 +1433,6 @@ await import('./panel/connect.js').then(({ mountConnect }) => {
 await import('./panel/shortcut.js').then(({ mountShortcut }) => {
   ({ draw: drawShortcut, there: hasShortcut } = mountShortcut({ boxes: [$('shortcut-home'), $('shortcut-settings')], get: (name) => call(`pc/${name}`), post: (name, body) => post(`pc/${name}`, body), say: (text) => { $('say').textContent = text; } }));
 }).catch(() => {});
-await import('./panel/memory-ask.js').then(({ mountMemoryAsk }) => {
-  askMemory = mountMemoryAsk({ box: $('memory-ask'), get: (name) => call(`pc/${name}`), post: (name, body) => post(`pc/${name}`, body), say: (text) => { $('say').textContent = text; } });
-}).catch(() => {});
 await import('./panel/may.js').then(({ mountMay }) => {
   whenMay = mountMay({ line: $('line-may'), box: $('assistant-may'), get: (name) => call(`pc/${name}`), post: (name, body) => post(`pc/${name}`, body), say: (text) => { $('say').textContent = text; }, language: pageLanguage });
   addEventListener('page-language', () => { if (!$('settings').hidden) whenMay(); });
@@ -1428,7 +1440,7 @@ await import('./panel/may.js').then(({ mountMay }) => {
 go(location.hash.slice(1) || 'home');
 // The line at the foot of every screen, where a wish is typed (panel/chat.js). Without it the page is as before.
 await import('./panel/chat-page.js').then(({ mountChat }) => {
-  chat = mountChat({ $, go, openTool: (tool) => openTool({ tool }), post,
+  chat = mountChat({ $, go, openTool: (tool) => openTool({ tool }), held, post,
     changed: () => { refreshPc(); refreshHealth(); loadSettings(); if (!$('apps').hidden) { refreshApps(); ownApps?.refresh(); } whenMay(); drawShortcut(); },
     way: (kind) => { const i = pc?.targets?.findIndex((w) => w.kind === kind) ?? -1; if (i >= 0) { $('way').value = String(i); $('way').onchange(); } },
     cloudBuild: () => Boolean(pc?.wishesTo) });

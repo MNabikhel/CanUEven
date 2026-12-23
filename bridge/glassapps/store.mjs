@@ -69,6 +69,16 @@ export function makeGlassStore(dir, { included = INCLUDED } = {}) {
       replaceFile(fresh, file);
     } catch (e) { try { fs.rmSync(fresh, { force: true }); } catch { /* the first problem is the one to tell */ } throw plain(plainSaveError(e, dir), 500); }
   }
+  /** The files of one change, all or none: when one cannot be written, those before it go back as they were. */
+  function together(files) {
+    const had = files.map(([file]) => readKept(file));
+    let done = 0;
+    try { for (const [file, text] of files) { write(file, text); done++; } }
+    catch (e) {
+      for (let i = 0; i < done; i++) try { if (had[i] === null) away(files[i][0]); else write(files[i][0], had[i]); } catch { /* the first problem is the one to tell */ }
+      throw e;
+    }
+  }
   /** Windows may hold a file for a moment (a virus scanner): tried a few times. */
   function away(what) { try { fs.rmSync(what, { recursive: true, force: true, maxRetries: 8, retryDelay: 100 }); } catch (e) { throw plain(plainSaveError(e, dir), 500); } }
   const awayVersion = (at) => { away(path.join(at, 'about.json')); away(at); };
@@ -139,8 +149,7 @@ export function makeGlassStore(dir, { included = INCLUDED } = {}) {
       const stays = before || was !== null ? joined(before?.stays, about.stays) : about.stays;      // damaged: not known
       // the mark first: if the rest cannot be written, new code never stands beside an old "free"
       if (before && before.stays !== stays) write(path.join(at, 'about.json'), `${JSON.stringify({ ...before, stays }, null, 1)}\n`);
-      write(path.join(at, 'app.js'), code);
-      write(path.join(at, 'about.json'), `${JSON.stringify({ ...before, recipe: undefined, hears: undefined, ...about, ...tidy, id: undefined, included: undefined, fun: undefined, canUndo: undefined, stays, created: before?.created ?? now, updated: now }, null, 1)}\n`);
+      together([[path.join(at, 'app.js'), code], [path.join(at, 'about.json'), `${JSON.stringify({ ...before, recipe: undefined, hears: undefined, ...about, ...tidy, id: undefined, included: undefined, fun: undefined, canUndo: undefined, stays, created: before?.created ?? now, updated: now }, null, 1)}\n`]]);
       return id;
     },
     /** Back to the version before the last change. named: gives the name it comes back with, since another app can have its old one now. */
@@ -153,18 +162,21 @@ export function makeGlassStore(dir, { included = INCLUDED } = {}) {
       catch { throw plain('The earlier version is damaged, so the app stays as it is.', 409); }
       // what was made while Work IQ was on may have gone into what the app kept or was called: the mark stays
       const old = JSON.parse(files[1][1]); files[1][1] = `${JSON.stringify({ ...old, name: named(old.name), stays: joined(old.stays, stays) }, null, 1)}\n`;
-      for (const [f, text] of files) write(path.join(folder(id), f), text);
+      together(files.map(([f, text]) => [path.join(folder(id), f), text]));
       awayVersion(from);
     },
     /** For good, with what it kept. One that comes with CanUEven is only put away. */
     remove(id) {
       broken(id);                                                          // gone, or held by another program: said before anything is deleted
-      const others = isOwn(id) ? [] : hiddenForSure();
-      // what it kept goes first: if something cannot be deleted, the app is still listed and can be deleted again
-      for (const kept of ['data.json', 'data.damaged.json', 'data.damaged.2.json', 'allowed.json']) away(path.join(folder(id), kept));
-      away(folder(id));
+      const own = isOwn(id), others = own ? [] : hiddenForSure(), note = path.join(dir, 'hidden.json');
+      // one that comes with CanUEven is noted as put away first: a full disk stops here, and nothing is gone yet
+      if (!own) write(note, JSON.stringify([...new Set([...others, id])]));
+      // what it kept goes before the folder: if something cannot be deleted, the app is still listed and can be deleted again
+      try {
+        for (const kept of ['data.json', 'data.damaged.json', 'data.damaged.2.json', 'allowed.json']) away(path.join(folder(id), kept));
+        away(folder(id));
+      } catch (e) { if (!own) try { write(note, JSON.stringify(others)); } catch { /* it stays put away */ } throw e; }
       setAside.delete(id);
-      if (!isOwn(id)) write(path.join(dir, 'hidden.json'), JSON.stringify([...new Set([...others, id])]));
     },
     /** Only the model on this computer may see its words and code. Not known counts as yes; those that come with CanUEven are public. */
     stays: (id) => isOwn(id) && get(id).stays !== false,

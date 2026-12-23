@@ -4,7 +4,7 @@
 
 // ---- Settings ---------------------------------------------------------------------------------------------------
 export const ZH = {
-  Sample: '示例', 'Where the answers come from': '回答来自哪里', 'LM Studio on this computer': '这台电脑上的 LM Studio', 'Private. Questions and answers never leave this computer.': '私密。问题和回答不会离开这台电脑。',
+  Sample: '示例', 'Where the answers come from': '回答来自哪里', 'LM Studio on this computer': '这台电脑上的 LM Studio', 'Answered on this computer.': '在这台电脑上回答。',
   'Needs the internet and your own key from OpenAI.': '需要网络，以及你自己在 OpenAI 的密钥。', 'Needs the internet and your own key from Anthropic.': '需要网络，以及你自己在 Anthropic 的密钥。', 'The model that answers': '回答问题的模型',
   'LM Studio is ready.': 'LM Studio 已就绪。', "LM Studio's server": 'LM Studio 的服务器', 'API token': 'API 令牌', 'Model in memory': '加载到内存的模型', 'LM Studio API token': 'LM Studio 的 API 令牌',
   'Needs your own key from OpenAI.': '需要你自己在 OpenAI 的密钥。', 'Needs your own key from Anthropic.': '需要你自己在 Anthropic 的密钥。', 'The model': '模型',
@@ -102,6 +102,8 @@ export const ZH = {
 };
 /** Lines that come with something in them already. A longer one stands before a shorter one it begins with. */
 export const FORMS = {
+  'Checking the new version: {n} of {m} files...': '正在核对新版本：{m} 个文件中的第 {n} 个……',
+  'Not saved. The card "{n}" is too long for the glasses: the word can have 80 characters and the meaning 120. Shorten it, then save again.': '没有保存。卡片“{n}”太长，眼镜上放不下：词最多 80 个字符，意思最多 120 个。请改短后再保存。',
   'The usual one ({m})': '常用的那个（{m}）', 'Settings file ({l})': '设置文件（{l}）',
   'A key is saved, ends in ...{n}. Leave empty to keep it.': '已保存一个密钥，结尾是 ...{n}。留空就继续用它。', 'A key is saved. Leave empty to keep it.': '已保存一个密钥。留空就继续用它。', 'A token is saved, ends in ...{n}. Leave empty to keep it.': '已保存一个令牌，结尾是 ...{n}。留空就继续用它。', 'A token is saved. Leave empty to keep it.': '已保存一个令牌。留空就继续用它。',
   'As set in the settings file ({l})': '按设置文件里的设定（{l}）', '{m} (loaded now)': '{m}（已载入）',
@@ -256,6 +258,7 @@ Object.assign(ZH, {
   'This talk was changed somewhere else, so it was not saved. Your words are still here. Press Save again to put them in its place, or Cancel to keep the other one.': '这篇讲稿在别处被改过，所以没有保存。你写的内容还在这里。再按一次“保存”，用你的版本替换它；或按“取消”，保留那个版本。',
   'These cards were changed somewhere else, so they were not saved. What you wrote is still here. Press Save cards again to put it in their place, or Cancel to keep the others.': '这些卡片在别处被改过，所以没有保存。你写的内容还在这里。再按一次“保存卡片”，用你的版本替换；或按“取消”，保留那个版本。',
   'What you saw is deleted. Something was kept since then, and it is still here.': '你看到的那些已删除。之后又记下了内容，它们还在这里。',
+  'This note was changed somewhere else since you began. Your words are still in the box. Copy them, then press Cancel to see the newer note.': '开始修改之后，这条内容在别处改过了。你写的字还在框里。先复制下来，再按“取消”查看较新的内容。',
   'Write something first.': '请先写点内容。',
   // talks
   Talks: '演讲', 'Speak without notes': '不用看稿', 'Your points or your script move along as you talk. Say "open my talk" to the glasses.': '你讲话时，要点或讲稿会跟着移动。对眼镜说“打开我的演讲”。', Points: '要点', Script: '讲稿', 'One on each line. Any order, in your own words.': '每行一个。顺序不限，用自己的话说。', 'The whole text, word for word.': '完整的文字，一字不差。', 'What kind of talk': '哪种演讲',

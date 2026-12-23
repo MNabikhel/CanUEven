@@ -8,9 +8,10 @@
 // something is shown on the glasses exactly as it will be sent, and only a tap there sends it.
 //
 // Nothing a connector says becomes part of the conversation: that could go to a cloud service later.
+import { tableInTaiwan } from './taiwan.mjs';
 import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
-import { isChinese } from '../lib.mjs';
+import { isChinese, othersWait, phonePage } from '../lib.mjs';
 import { withoutSecrets } from '../settings.mjs';
 import { connectorsFor } from '../connectors/index.mjs';
 import { mayUse } from '../assistant/allowed.mjs';
@@ -305,7 +306,7 @@ const SAY = {
   zh: {
     noTodos: '还没有连接待办清单。\n\n请在电脑上打开 CanUEven，进入“连接”添加一个。',
     slowly: (c) => `${c} 回应较慢，还在等……`,
-    none: '看不到你的日历。请在电脑上的“连接”里添加。', link: '请在电脑上操作：打开 CanUEven，再打开“连接”。',
+    none: '看不到你的日历。请在电脑上的“连接”里加入。', link: '请在电脑上操作：打开 CanUEven，再打开“连接”。',
     isFree: (t, e) => `有空。${t}之前没有安排，之后是${e}。`, restFree: '有空。当天后面没有安排了。', isBusy: (all) => `没空。${all.map(([e, t]) => `${e}（到${t}）`).join('，接着是')}。`, wholeDay: (e) => `全天：${e}`,
     free: (d) => `${d}日历上没有安排。`, onlyLook: 'CanUEven 只能查看你的日历，不能修改。没有做任何更改。', whichDay: '哪一天？可以说“星期五日历上有什么”或“12月24日有什么安排”。', elsewhen: '当天其他时间：', online: '线上', broken: (m) => `无法读取你的日历。${m}`, brokenList: (m) => `无法读取你的待办清单，没有做任何更改。${m}`, slow: '对方回应太慢，请稍后再问。', then: '之后：', more: (n) => `还有 ${n} 项`, allDay: '全天', now: '正在进行', until: (t) => `到 ${t}`, inMin: (n) => `${n} 分钟后`, old: (n) => `（${n} 分钟前的数据）`,
     noNext: '接下来两个月日历上没有安排。', noneRead: (w) => `能读取的日历里没有找到“${w}”。`, notSafe: '你连接的内容只在加密连接下显示，而现在的连接没有加密。请在电脑上的 CanUEven 里打开“主页”，扫描“在任何地方”的二维码。',
@@ -316,7 +317,8 @@ const SAY = {
     unnamed: '请说出要加什么，例如“把牛奶加到我的待办清单”。', sample: '示例：内容是虚构的。', todos: (n) => `清单上还有 ${n} 项`, clear: '到那时没有要做的事。', part: '清单太长，没有全部读完，可能还有别的。', zone: (z) => `时间按电脑的时区（${z}）。`,
   },
 };
-const words = (ctx) => (ctx.zh ? SAY.zh : SAY.en);
+let taiwan = null;
+const words = (ctx) => (ctx.lang === 'zh-Hant' ? (taiwan ??= tableInTaiwan(SAY.zh)) : ctx.zh ? SAY.zh : SAY.en);
 
 /** What went wrong, for a Chinese sentence: in Chinese where it is known, else a plain Chinese sentence, never English alone. */
 const inChinese = wordsIn('zh', CHINESE, CHINESE_FORMS);
@@ -446,6 +448,9 @@ function zoneNote(ctx, say, now = new Date()) {
   try { const here = Intl.DateTimeFormat().resolvedOptions().timeZone; return ctx.zone && at(ctx.zone) !== at(here) ? [say.zone(here.replace(/_/g, ' '))] : []; } catch { return []; }   // a zone nobody knows
 }
 
+/** The same line for what else goes by this computer's clock (the apps), or ''. */
+export const zoneLine = (ctx) => zoneNote(ctx, words(ctx))[0] ?? '';
+
 async function calendarAnswer(c, asked, ctx) {
   const say = words(ctx), now = Date.now(), tail = ({ old, missing, sample }) => [...(zoneNote(ctx, say)), ...(sample ? [say.sample] : []), ...(old ? [say.old(old)] : []), ...(missing ? [missing] : [])];
   if (asked.do === 'free') return freeAnswer(c, asked, ctx, tail);
@@ -506,7 +511,7 @@ function waiting(what, plan, more = {}) {
   for (const [k, o] of offers) if (!fresh(o)) offers.delete(k);
   while (offers.size >= 10) offers.delete(offers.keys().next().value);
   const id = crypto.randomBytes(8).toString('hex');
-  offers.set(id, { ...what, until: Date.now() + WAITS_MS });
+  offers.set(id, { ...what, until: Date.now() + WAITS_MS, page: phonePage() });
   setTimeout(() => { if (!fresh(offers.get(id))) offers.delete(id); }, WAITS_MS + 1000).unref();
   return { kind: 'connect', id, connector: plan.connector, title: plan.title, lines: plan.lines, removes: plan.removes, ...more };
 }
@@ -645,7 +650,7 @@ const connect = {
     return n ? { en: `On the computer: how to reach ${n === 1 ? 'the service' : `the ${n} services`} you connected (under Connectors). What they answer is not saved.`, zh: `电脑上：你连接的 ${n} 个已连接服务的设置（在“连接”里）。它们的回答不会保存。`, few: { en: `how to reach ${n === 1 ? '1 service' : `${n} services`}`, zh: `${n} 个服务的设置`, at: 'Connectors' } } : null;
   },
   passed() { followable = 0; forgetThings(); slotsOver(); },
-  forget(why) { if (why === 'idle') return; followable = 0; offers.clear(); forgetThings(); slotsOver(); },      // when only the time ran out, FOLLOW_MS and WAITS_MS end them
+  forget(why) { if (why === 'idle') return; followable = 0; for (const [id, o] of offers) if (why !== 'new' || !othersWait(o)) offers.delete(id); forgetThings(); slotsOver(); },      // when only the time ran out, FOLLOW_MS and WAITS_MS end them
 
   async match(text, ctx) {
     const got = await wanted(text, ctx);

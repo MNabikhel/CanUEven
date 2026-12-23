@@ -23,7 +23,7 @@ const HAN = /[㐀-鿿]/u;
 const LONGEST = 120;                       // characters: a longer sentence is a story, not an order
 
 let map = null;
-async function simplifier() {
+export async function simplifier() {
   if (map) return map;
   let convert = (c) => c;
   try { convert = (await import('opencc-js')).Converter({ from: 'tw', to: 'cn' }); } catch { /* the converter is missing: rules see what was said */ }

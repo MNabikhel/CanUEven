@@ -19,7 +19,7 @@ const { code, lang, hour12, kept, trial, said, limits: L } = workerData;
 const tell = (m) => parentPort.postMessage(m);
 const clock = () => performance.now();
 const real = () => Date.now() + skew;
-let skew = 0;                              // a trial run does not wait: it moves the clock
+let skew = workerData.limits?.skew ?? 0;   // a trial run does not wait: it moves the clock. A check starts it at a set time.
 
 // ---- limits ------------------------------------------------------------------------------
 const LONG = L.windowMs, used = { ask: [], use: [], choices: [], has: [], listen: [], remind: [] }, open = new Map();   // open: id -> op
@@ -246,6 +246,7 @@ parentPort.on('message', (m) => {
 until = clock() + 10000;
 const read = vm.unwrapResult(vm.evalCode(fs.readFileSync(new URL('./inside.js', import.meta.url), 'utf8'), 'inside.js'));
 inside = vm.unwrapResult(vm.callFunction(read, vm.undefined, host));
+if (skew) send('skew', skew);                                            // before the app's own code reads the time
 const began = turn(L.loadMs, () => vm.evalCode(code, 'app.js'));
 wind();
 tell({ t: 'ready', ok: began, has });

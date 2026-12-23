@@ -29,7 +29,7 @@ export const SAYINGS = [
     words: {
       en: { title: 'Open an app', about: 'Say its name.', say: ['Open Time Plan', 'Show my apps'] },
       zh: { title: '打开应用', about: '说出它的名字。', say: ['打开两小时计划', '我有哪些应用？'] },
-      'zh-Hant': { title: '打開應用', about: '說出它的名字。', say: ['打開兩小時計劃', '我有哪些應用？'] },
+      'zh-Hant': { title: '打開應用', about: '說出它的名字。', say: ['打開兩小時計畫', '我有哪些應用？'] },
     },
   },
   {
@@ -45,7 +45,7 @@ export const SAYINGS = [
     words: {
       en: { title: 'Look at your calendar', about: 'Looked up in the calendar you connected, never changed.', say: ['What is on my calendar today?', 'When is my next appointment?', 'What meetings do I have tomorrow?'] },
       zh: { title: '看你的日历', about: '在你连接的日历里查看，不会修改。', say: ['我今天有什么安排？', '我的下一个安排是什么时候？'] },
-      'zh-Hant': { title: '看你的日曆', about: '在你連接的日曆裡查看，不會修改。', say: ['我今天有什麼安排？', '我的下一個安排是什麼時候？'] },
+      'zh-Hant': { title: '看你的行事曆', about: '在你連接的行事曆裡查看，不會修改。', say: ['我今天有什麼安排？', '我的下一個安排是什麼時候？'] },
     },
   },
   {
@@ -53,7 +53,7 @@ export const SAYINGS = [
     words: {
       en: { title: 'Look at your to-do list', about: 'You can add to it too, and tick things off.', say: ['What is on my to-do list?'] },
       zh: { title: '看你的待办清单', about: '也可以添加，或者勾掉一件。', say: ['我的待办清单里有什么？'] },
-      'zh-Hant': { title: '看你的待辦清單', about: '也可以添加，或者勾掉一件。', say: ['我的待辦清單裡有什麼？'] },
+      'zh-Hant': { title: '看你的待辦清單', about: '也可以加入，或者勾掉一件。', say: ['我的待辦清單裡有什麼？'] },
     },
   },
   {
@@ -61,7 +61,7 @@ export const SAYINGS = [
     words: {
       en: { title: 'Find a time to meet', about: 'Three free times out of your calendar. Then narrow it: "not on Friday", "only mornings".', say: ['Find an hour this week', 'When am I free tomorrow?', 'When can we meet next week?'] },
       zh: { title: '找见面的时间', about: '从你的日历里找出三个空档。还可以接着说：“不要周五”“只要上午”。', say: ['这周什么时候能空出一小时？', '我明天什么时候有空？', '我们下周什么时候能见面？'] },
-      'zh-Hant': { title: '找見面的時間', about: '從你的日曆裡找出三個空檔。還可以接著說：「不要週五」「只要上午」。', say: ['這週什麼時候能空出一小時？', '我明天什麼時候有空？', '我們下週什麼時候能見面？'] },
+      'zh-Hant': { title: '找見面的時間', about: '從你的行事曆裡找出三個空檔。還可以接著說：「不要週五」「只要上午」。', say: ['這週什麼時候能空出一小時？', '我明天什麼時候有空？', '我們下週什麼時候能見面？'] },
     },
   },
   {

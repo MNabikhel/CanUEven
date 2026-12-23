@@ -35,7 +35,7 @@ export default {
     const w = () => inLanguage(WORDS, view.lang);
     const lines = (text, most) => wrap(text, LINE_WIDTH, most);
     function look() {
-      if (asking || now() - asked < EVERY_MS) return;
+      if (asking || Math.abs(now() - asked) < EVERY_MS) return;
       asking = true; asked = now();
       Promise.resolve().then(() => get('reminders-due')).then((r) => {
         due = (r?.due ?? []).filter((d) => !seen.has(d.id));
@@ -86,10 +86,12 @@ export default {
         if (!view) return leave();
         if (now() - view.at < EARLY_MS) return undefined;
         if (view.mode === 'ring') { seenAll(); leave(); return undefined; }
-        if (view.step === 'ask' || view.step === 'failed') yes();
+        if (view.step === 'failed') { view.step = 'ask'; view.at = now(); }           // the words again, before anything is done
+        else if (view.step === 'ask') yes();
         else if (view.step !== 'busy') { view = null; leave(); }
         return undefined;
       },
+      asks: () => view?.mode === 'offer' && view.step === 'ask',
       close() {
         if (view?.mode === 'ring') { seenAll(); return undefined; }
         if (view?.step === 'ask') { const { id } = view; view.step = 'not'; Promise.resolve().then(() => post('reminders-no', { id })).catch(() => {}); return STAY; }

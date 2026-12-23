@@ -7,7 +7,8 @@ import { inPlainChinese } from './chinese.mjs';
 // the whole of what was said, without its commas and full stops. A question (吗, ？, ?) is none of these
 const WORD = /^(?:啊|哎呀?|唉|呃|嗯+|哦|噢|那个|那個|那|还是|還是|好吧|好了)*(?:(?:帮我|幫我)?取消(?:掉|它|吧)?|算(?:了|啦)|不要(?:了|啦)|不用(?:了|啦)|当我没说|當我沒說)+(?:啊|呀|啦|吧|了|喔|哦|噢|咯|囉)*$/u;
 const EN_WORD = /^(?:(?:oh|ok|okay|um+|uh+|er+|no|nah|yeah|wait|sorry|actually|please) )*(?:never ?mind(?: that)?|(?:cancel|scratch|forget|delete|remove) (?:that|this|it)|forget about (?:that|it))(?: (?:please|thanks|thank you|then|actually))*$/i;
-const UNDO = /^(?:帮我|幫我|请|請)?(?:撤回|撤销|撤銷|撤消)(?:一下)?(?:(?:刚才|剛才|刚刚|剛剛|上一步)(?:的|那个|那個|那条|那條|那一步|操作)?|那个|那個|操作)?[吧啦了]?$/u;
+const NOW = '(?:(?:刚才|剛才|刚刚|剛剛|上一步)(?:的|那个|那個|那条|那條|那一步|操作)*|那个|那個|操作)';
+const UNDO = new RegExp(`^(?:帮我|幫我|请|請)?(?:把?${NOW})?(?:撤回|撤销|撤銷|撤消|收回|复原|復原)(?:一下)?${NOW}?[吧啦了]?$`, 'u');
 const EN_UNDO = /^(?:(?:oh|ok|okay|um+|uh+|er+|no|wait|sorry|actually|please) )*(?:take (?:that|it) back|take back (?:that|it)|undo(?: (?:that|this|it|the last one))?)(?: (?:please|thanks|thank you))*$/i;
 const plain = (text) => String(text ?? '').replace(/[\s，,。.、！!…~～]+/gu, ' ').trim();
 export const undoWord = (text) => UNDO.test(plain(text).replace(/ /g, '')) || EN_UNDO.test(plain(text));
@@ -17,10 +18,11 @@ export function cancelWord(text) {
 }
 
 /** "<an order>，算了": true when what stands before the word is an order that would be carried out. */
-export async function calledOffOrder(text, ctx) {
+export async function calledOffOrder(said, ctx) {
+  const text = String(said ?? '').replace(/^(?:(?:ok|okay|um+|uh+|hey|now|can you|could you|would you|will you)\b[,. ]*)+/i, '');     // said before the wish itself
   // "add ladder wax, never mind, to the shopping list": the word stands before the list is named
-  const inside = String(text ?? '').match(/^\s*(?:please )?(?:add|put)\b[^,.]*,\s*([^,.]+),\s*(?:to|on|onto) (?:the|my|that) [\w ]*list[\s.!]*$/i);
-  if (inside && cancelWord(inside[1])) return true;
+  if (/^\s*(?:please )?(?:add|put)\b.*?\S[,.]?\s+(?:never ?mind|scratch that|forget (?:it|that)|cancel that)[,.]?\s+(?:to|on|onto) (?:the|my|that) [\w ]*list[\s.!]*$/i.test(String(text ?? ''))) return true;
+  if (/^\s*(?:please )?(?:add|put)\b.*?\S[,.]?\s+(?:never ?mind|scratch that)[\s.!]*$/i.test(String(text ?? ''))) return true;
   const got = String(text ?? '').match(/^(.*[^\s，,。.！!…])\s*[，,。.！!…]+\s*([^，,。.！!…]+)[\s。.！!…]*$/su);
   if (!got || !cancelWord(got[2])) return false;
   const head = await inPlainChinese(got[1], ctx) ?? got[1];

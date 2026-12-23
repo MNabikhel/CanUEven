@@ -17,7 +17,7 @@ import { reminderRequest } from './reminders.mjs';
 import { takenBack } from '../assistant/whole.mjs';
 import { glassApps, lasting } from './glassapps.mjs';
 
-const BACK = /^(?:please )?(?:undo|undo (?:that|this|it)|take (?:that|it|this) back|no,? undo that)(?: please)?[.!]*$|^(?:撤销|撤銷|撤回|取消刚才的|取消剛才的)[。！]*$/iu;
+const BACK = /^(?:please )?(?:undo|undo (?:that|this|it)|take (?:that|it|this) back|no,? undo that)(?: please)?[.!]*$|^(?:撤销|撤銷|撤回|收回|复原|復原|取消刚才的|取消剛才的)[。！]*$/iu;
 const backs = (text) => BACK.test(text.trim());           // "never mind" takes nothing back (takeback.mjs)
 const list = (ctx) => rows({ folder: ctx.folder, apps: glassApps(ctx).store.list() });
 

@@ -952,7 +952,7 @@ test('an app that only the model on this computer may change gets the room too, 
       let id = 'a'.repeat(12);
       if (kind === 'page') { fs.mkdirSync(path.join(b.home, 'apps'), { recursive: true }); fs.writeFileSync(path.join(b.home, 'apps', `${id}.json`), JSON.stringify({ name: 'One', request: 'one', model: 'x', stays: true })); fs.writeFileSync(path.join(b.home, 'apps', `${id}.html`), '<p>1</p>'); }
       else id = makeGlassStore(path.join(b.home, 'apps'), { included: path.join(b.home, 'none') }).save('', { kind: 'glasses', name: 'One', about: '', uses: [], stays: true }, code);
-      const r = kind === 'page' ? await b.ask('POST', `apps/${id}/change`, { request: 'bigger' }) : await b.ask('POST', 'pc/own-apps-change', { id, request: 'bigger' });
+      const r = kind === 'page' ? await b.ask('POST', `apps/${id}/change`, { request: 'bigger', stays: false, since: Date.now() + 1 }) : await b.ask('POST', 'pc/own-apps-change', { id, request: 'bigger', stays: false, since: Date.now() + 1 });
       assert.equal(r.status, 200, JSON.stringify(r));
       await until('the change', () => urls.includes('/v1/chat/completions'), 20000);
       assert.deepEqual(urls.slice(0, 3), ['/api/v1/models/unload', '/api/v1/chat', '/v1/chat/completions'], `${kind}: loaded again first`); assert.equal(m.loaded_instances[0].config.context_length, 16384);

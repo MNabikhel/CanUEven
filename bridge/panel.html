@@ -284,7 +284,7 @@
     .cards .title { display: block; } .cards .title small { display: block; } .cards p { display: none; }
     summary { grid-template-columns: fit-content(60%) minmax(0, 1fr); min-height: 3.25rem; } details > .in { margin-left: 0; }
     summary > span:last-child { justify-content: flex-end; text-align: right; }
-    .touches { grid-template-columns: 1fr 1fr; }
+    .touches { grid-template-columns: repeat(2, minmax(0, 1fr)); } .touches .btn { white-space: normal; }
     #things-send textarea { font-size: 1rem; }
     #things summary { grid-template-columns: minmax(0, 1fr) auto; } #things summary > .title { grid-column: 1; } #things summary .about { display: none; }
     .mine > li { grid-template-columns: minmax(0, 1fr) auto; } .mine .about { grid-column: 1 / -1; grid-row: 2; } .mine .under { grid-column: 1 / -1; }
@@ -490,7 +490,7 @@
         <h2>This computer</h2>
         <div>
           <p id="lm-cannot" hidden></p>
-          <p id="lm-about">Free and private: nothing you ask leaves this computer. It needs LM Studio.</p>
+          <p id="lm-about">Free and private: what you ask is answered on this computer. It needs LM Studio.</p>
           <p id="lm-unopened" hidden>LM Studio is installed but has not been opened yet. Open it once, the way you open any program. CanUEven does the rest.</p>
           <p class="small soft" id="lm-opened" style="margin-top:12px" hidden>Opened it already? In LM Studio, go to the Developer tab and switch the server on.</p>
           <div id="lm-direct" hidden>
@@ -580,8 +580,6 @@
         </div>
       </div>
     </div>
-    <!-- asked once, when something can answer: panel/memory-ask.js -->
-    <div class="gap" id="memory-ask" style="max-width:34em" hidden></div>
   </section>
 
   <!-- ================= Try it: without the glasses; the sentences come from glasses/sayings.js (panel/look.js) ================= -->
@@ -622,8 +620,9 @@
         <div class="ends"><h2 id="player-name"></h2><button type="button" class="btn" id="player-close">Close</button></div>
         <div id="frame-holder"></div>
         <p class="small soft">Click inside the app to use the keyboard. Press Esc to leave the app. It has no internet and can't see your files.</p>
+        <p class="small soft">Type nothing secret into apps for the computer.</p>
         <p class="note" id="player-note" hidden></p>
-        <p id="player-fix-row" hidden><button type="button" class="btn" id="player-fix">Ask the AI to fix it</button></p>
+        <p id="player-fix-row" hidden><button type="button" class="btn" id="player-fix">Ask the AI to fix it</button><span class="small soft" id="player-fix-to"></span></p>
         <label class="above" for="app-change" style="margin-top:16px">Change something</label>
         <div class="field"><input type="text" id="app-change" maxlength="600" placeholder="Make the ball faster" autocomplete="off"><button type="button" class="btn" id="app-change-go">Change it</button></div>
         <p id="player-undo-row" style="margin-top:12px" hidden><button type="button" class="text" id="player-undo">Undo the last change</button></p>
@@ -679,6 +678,8 @@
         <h2 style="margin-bottom:24px">Made by you</h2>
         <ul class="three cards" id="own-list"></ul>
       </div>
+      <details class="short" id="page-apps" style="margin-top:36px" open hidden><summary><span>Games and apps for this computer</span><svg class="i turn" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8l4.5 4.5L14.5 8"/></svg></summary>
+        <div class="in"><ul id="app-list"></ul></div></details>
       <div id="came-box" style="margin-top:36px">
         <h2 class="sr-only" id="came-head">Came with CanUEven</h2>
         <ul class="three cards" id="came-list"></ul>
@@ -689,8 +690,6 @@
       </div>
       <p id="came-end" style="margin-top:40px" hidden><button type="button" class="btn" id="came-all"></button></p>
       <p id="own-back" style="margin-top:24px" hidden><button type="button" class="text">Bring back the ones you put away</button></p>
-      <details class="short gap" id="page-apps" hidden><summary><span>Games and apps for this computer</span><svg class="i turn" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8l4.5 4.5L14.5 8"/></svg></summary>
-        <div class="in"><ul id="app-list"></ul></div></details>
     </div>
 
     <!-- one app: the display and the touchpad of Try it (#glasses) stand here meanwhile, so it is the app itself that runs -->
@@ -723,7 +722,7 @@
     <form id="form" autocomplete="off" inert>
       <div class="pair gap"><h2 id="from-title">Where the answers come from</h2><div>
         <div role="radiogroup" aria-labelledby="from-title">
-          <label class="option"><input type="radio" name="provider" value="lmstudio"><span>LM Studio on this computer<small>Private. Questions and answers never leave this computer.</small></span></label>
+          <label class="option"><input type="radio" name="provider" value="lmstudio"><span>LM Studio on this computer<small>Answered on this computer.</small></span></label>
           <label class="option"><input type="radio" name="provider" value="openai"><span>ChatGPT<small>Needs your own key from OpenAI.</small></span></label>
           <label class="option"><input type="radio" name="provider" value="anthropic"><span>Claude<small>Needs your own key from Anthropic.</small></span></label>
         </div>
@@ -882,7 +881,7 @@ npx -y @microsoft/workiq ask -q "When is my next meeting?"</pre>
       <div class="save arrive" id="save-bar">
         <span id="unsaved"></span><span id="saved" role="status" hidden></span>
         <button class="btn" type="button" id="undo">Undo</button>
-        <button class="btn next" type="submit" id="save">Save</button>
+        <button class="btn next" type="submit" id="save" aria-describedby="unsaved">Save</button>
       </div>
     </form>
   </section>

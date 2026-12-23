@@ -8,6 +8,7 @@ import path from 'node:path';
 import { FEATURES, featureFor } from '../features/index.mjs';
 import connect from '../features/connect.mjs';
 import { glassApps } from '../features/glassapps.mjs';
+import { TAPPED } from '../glassapps/runner.mjs';
 import { connectorsFor } from '../connectors/index.mjs';
 import * as assistant from '../assistant/index.mjs';
 import { fakeService } from './fixtures/connect-servers.mjs';
@@ -120,4 +121,17 @@ test('where it was looked stands under the answer, and neither is marked as not 
   t.after(async () => { await c.remove(id); service.close(); });
   const r = await say('find Rome everywhere'), lines = r.tool.lines;
   assert.deepEqual(lines.map((l) => [l.text.slice(0, 7), Boolean(l.no)]), [['Nothing', false], ['Looked ', false]]);
+});
+
+// An app the person's own words are run in can be slow on a busy computer. A confirmed tap waits for it longer
+// than a sentence that is only heard, and when that is not enough the reason given is that one.
+test('a confirmed tap waits for a slow app, and says when it was too slow', async () => {
+  assert.equal(TAPPED.ms, 5000);
+  await plan();
+  const r = await say('add reading for 10 minutes to my plan and take email off my plan');
+  TAPPED.ms = 0;                                          // no app is quick enough for this
+  let no;
+  try { no = await tap(r.tool.next[0].id); } finally { TAPPED.ms = 5000; }
+  assert.deepEqual([no.ok, no.en], [false, 'That took too long. Nothing was changed. Say it again.']);
+  assert.deepEqual(blocks(), ['Email', 'Walk', 'Reading']);
 });

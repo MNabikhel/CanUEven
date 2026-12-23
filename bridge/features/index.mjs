@@ -106,13 +106,14 @@ import interpreter from './interpreter.mjs';
 import connect, { connectedTodos, waitingQuestion } from './connect.mjs';
 import kept from './kept.mjs';
 import hears from './hears.mjs';
-import reminders from './reminders.mjs';
+import reminders, { calledByName } from './reminders.mjs';
 import { lostReminder } from './timers.mjs';
 import photo from './photo.mjs';
 import speech from './speech.mjs';
 import glassapps, { byName } from './glassapps.mjs';
 import shortcut from './shortcut.mjs';
 import { inPlainChinese } from './chinese.mjs';
+import { asks, onlyReads, orderFirst, remarked, timesSomething, toldOfEarlier } from './chinese-question.mjs';
 import { sameBreath } from './calledoff.mjs';
 import size from './size.mjs';
 import desk from './desk.mjs';
@@ -161,6 +162,7 @@ export const FEATURES = [
   hears,                                   // after kept: only what none of the others wants goes to an app that listens for it
   talk,                                    // what no feature knows word for word, said the way people talk
   lostReminder,                            // after kept, which has "remind me that ..."; before the AI, which would say that it is done
+  calledByName,                            // "forget the bins", when nothing else wants it
   aboutStep,                               // after all of them: whatever else is asked while a step is on the display
   aboutShape,
   assistant,                               // what no feature for one order wanted: another way to say it, or the model picks the steps
@@ -173,6 +175,10 @@ export const FEATURES = [
 /** The first feature that wants this question: { feature, asked }, or null. */
 export async function featureFor(text, ctx, features = FEATURES) {
   ctx.features ??= FEATURES;                                              // talk.mjs asks them again, in plain words
+  // Chinese: a question changes nothing, and a length of time only told about starts no timer (chinese-question.mjs)
+  const question = !ctx.maker?.answering?.() && await asks(text), remark = await remarked(text), order = question && await orderFirst(text);
+  const earlier = await toldOfEarlier(text);
+  const may = (got) => !(earlier && !onlyReads(got)) && !(question && !onlyReads(got) && !(order && (got.asked.two || got.feature.talks))) && !(remark && timesSomething(got));
   // the one cleaning step, for every way in: from here on every rule sees the bare order
   const bare = cleaned(text);
   if (bare !== text) { text = bare; ctx.text = bare; }
@@ -180,17 +186,20 @@ export async function featureFor(text, ctx, features = FEATURES) {
   // Chinese said in many ways (chinese.mjs): a wish it knows is asked for in plain words, else the sentence as it is
   const plain = !here.length && !ctx.maker?.answering?.() && await inPlainChinese(text, ctx);
   // "should I add milk and set a timer?" changes nothing: the model answers it. A wish chinese.mjs knows is one.
-  if (!plain && onlyAsks(text) && !ctx.maker?.answering?.()) return null;
-  if (plain) { const got = await first(plain, { ...ctx, text: plain, typed: true }, here, features); if (got) return got; }
-  const got = await first(text, ctx, here, features);
+  if (!plain && onlyAsks(text) && !ctx.maker?.answering?.()) {
+    features.find((f) => f.name === 'kept')?.passed?.();                  // "forget that" no longer means the note from before it
+    return null;
+  }
+  if (plain) { const got = await first(plain, { ...ctx, text: plain, typed: true, unplain: text }, here, features, may); if (got) return got; }
+  const got = await first(text, ctx, here, features, may);
   if (got) return got;
   const off = await offPart(text, ctx);
   return off ? { feature: switchedOff, asked: off } : null;
 }
-async function first(text, ctx, here, features) {
+async function first(text, ctx, here, features, may) {
   for (const feature of here.length ? here : [...features.filter((f) => !f.last), ...features.filter((f) => f.last)]) {
     const asked = await feature.match?.(text, ctx);
-    if (asked) {
+    if (asked && (here.length || may({ feature, asked }))) {          // what is on the display keeps its own commands
       for (const other of features) if (other !== feature) other.passed?.();
       // "What the assistant may use": the one place every way in passes for a sentence that is not one plain order (spoken, typed, the computer's chat)
       const off = feature.talks ? await offPart(text, ctx) : null;

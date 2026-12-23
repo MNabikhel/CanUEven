@@ -12,7 +12,7 @@ export const ZH_LIST = '(?:(?:购物|采购|买菜|行李|打包|待办|任务|�
 const REF = /^(?:it|that|this|them|those|these|(?:that|this) one|它们?|这个|那个|这些|那些)?$/;
 // what is no thing to buy, bring or do: a clause with one of these is talk, or a question
 const NO_THING = /\b(?:i|you|he|she|we|they|it|is|are|was|were|be|am|do|does|did|can|could|would|should|will|have|has|had|what|why|how|when|where|who|which|if|because|than|to|into|in|at|this|that|there|here|no|not|never|yes|yeah|okay|ok|gave|got|said|say|think|about|sure|thanks?|please|sorry|wait|else|nothing|everything|anything|something|less|much|instead|really|joke|minutes?|hours?|seconds?|timer|calendar|meeting|apps?|list|steps?|tomorrow|today|next|back|again|stop|mind|enough|idea|story|answer|sentence|word|question|all|times?|from|outta|down|on|off|with me|ideas|password|house|money|luck|shorter|longer|simpler|louder|slower|mistake|dear|fine|wrong|bad|again|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b|^(?:the )?phone$|^(?:me|us|things?|stuff|items?)$|\bme of\b|\bfirst$|^let\b|^(?:right|alright|well|like|hey|so|oh|hm+|ooh|yep|baby|love|mate|dear|good|great|cool)$|n't\b|'(?:s|re|ve|ll|m|d)(?: |$)/;
-const ZH_NO_THING = /[我你他她它吗呢吧就很太不没会能是了说讲想哪谁]|什么|怎么|多少|几点|还是|一遍|一次|告诉|解释|觉得|应该|可以|分钟|小时|秒|计时|明天|今天|问题|笑话|[诗歌]$|故事|星期|周[一二三四五六日末]|下午|上午|晚上|[好多很太]久|有多|多[长大高]|拿大|看[看懂完明]|以后|有(?!机)|^(?:见|油|来|好|班|上|个|点|些|对)$/u;
+const ZH_NO_THING = /记的|[我你他她它吗呢吧就很太不没会能是了说讲想哪谁]|什么|怎么|多少|几点|还是|一遍|一次|告诉|解释|觉得|应该|可以|分钟|小时|秒|计时|明天|今天|问题|笑话|[诗歌]$|故事|星期|周[一二三四五六日末]|下午|上午|晚上|[好多很太]久|有多|多[长大高]|拿大|看[看懂完明]|以后|有(?!机)|^(?:见|油|来|好|班|上|个|点|些|对)$/u;
 export const ASKS = /^(?:(?:and|but|so|well|oh|also|then),? )*(?:(?:what|why|how|when|where|who|which|whose|is|are|do|does|did|should|shall|was|were|has|would it|could it|have you)(?![\w'](?!s\b))|(?:can|could|may|might|must) (?:i|we|you) (?!(?:please |just |also |maybe )*(?:add|put|have|take|remove|include|cross|tick|delete|get rid|see|get|write|make|also|note|give|do|draw|draft|prepare|list|help|throw|change|stick|chuck|pop|jot|scratch|strike|drop|mark|untick|check|clear|buy|grab|replace|switch|pick up|set up|pull|bring|open)\b))/;
 export const SMALL_TALK = /^(?:what else$|what(?:'s| is) left|what was (?:the other|it|that)|what(?:'s| is) (?:it|that|the word)|how (?:to|do you|do i) (?:say|call)(?!.* in [a-z]+$))/;
 export const ZH_ASKS = /为什么|怎么|是什么|什么是|什么意思|多少|哪[个里种些儿]|是不是|有没有|要不要|好不好吃|还是.*[好呢]|[吗呢]$/u;
@@ -20,7 +20,7 @@ export const FIX = /^(?:(?:oh |ah )?(?:(?:no|sorry|wait|hang on|hold on|i mean|i
 
 const words = (s) => s.split(/\s+/).length;
 export const clean = (x) => String(x).trim()
-  .replace(/^(?:(?:and|also|plus|then|the|an?(?! (?:dozen|pair|box|bag|bottle|pack|can|jar)\b)|some|any|maybe|like|just|another|more|a bit of|a few|a couple of|some of|that|those|my|our|of|loads of|a lot of|with|(?:i|we)(?:'ll)? (?:also )?need|need)(?:\s+|$)|(?:还有|也有|有(?!机)|以及|另外|然后|再[割切称打拿弄来买加要]|(?:我们?|还|再|也)*(?:需要|得买|要买|要|买|加|来)|那[个些]?|家里|还(?=[要得需]))\s*)+/u, '')
+  .replace(/^(?:(?:and|also|plus|then|the|an?(?! (?:dozen|pair|box|bag|bottle|pack|can|jar)\b)|some|any|maybe|like|just|another|more|a bit of|a few|a couple of|some of|that|those|my|our|of|loads of|a lot of|with|(?:i|we)(?:'ll)? (?:also )?need|need)(?:\s+|$)|(?:刚才加的|刚刚加的|还有|也有|有(?!机)|以及|另外|然后|再[割切称打拿弄来买加要]|(?:我们?|还|再|也)*(?:需要|得买|要买|要|买|加|来)|那[个些]?|家里|还(?=[要得需]))\s*)+/u, '')
   .replace(/^(?:一?[个些]|一?点儿?(?!心))(?=[\u3400-\u9fffa-z])/u, '').replace(/[\s,]*(?:\b(?:too|also|as well|please|instead|there|on there|on it|to it|to that|already|again|lah|lor|ah)|也|吧|啊|哈|都|好了|就好|了)$/u, '').trim();
 /** The things in "rice and the toilet paper", or null when it is something else. */
 export function things(x) {
@@ -48,7 +48,7 @@ const RULES = [
   ['tick', `(?:tick|check|cross|mark)(?: off| out)? (?<x>.+?)(?: off| out| as (?:done|bought|got))?`, 1],
   ['off', '(?:remove|delete|scratch|strike|scrap|erase|get rid of|take (?:off|out|away))(?: out| off)? (?<x>.+?)(?: off| out| away)?', 1],
   ['off', '(?:take|knock|kick|get|leave) (?<x>.+?) (?:off|out|away)', 1],
-  ['off', '(?:drop|lose|skip|ditch|bin(?! (?:bags?|liners?)(?![a-z]))|cancel|forget(?: about)?|leave out|cut|never mind)(?: out)? (?<x>.+?)'],
+  ['off', '(?:drop|lose|skip|ditch|bin(?! (?:bags?|liners?|sacks?|lids?|rolls?)(?![a-z]))|cancel|forget(?: about)?|leave out|cut|never mind)(?: out)? (?<x>.+?)'],
   ['off', `${MINE}${SO}${NOT_WANTED} ${SO}(?:need|want|buy|get|require|bother with|take|add|have to (?:buy|get))(?: to (?:buy|get|have))? (?<x>.+?)`],
   ['off', '(?:not|no|no more|no need (?:for|of|to buy|to get)|instead of|without|except) (?<x>.+)', 0, 'from'],
   ['off', `(?<x>.+?) (?:can (?:go|come off|be (?:removed|deleted|dropped))|(?:has|have) to go|(?:is|are) (?:out|off|not needed|unnecessary|no longer needed|not necessary)|isn't needed|aren't needed|not needed|no need|no more|${MINE}(?:don't|do not) (?:want|need|buy)|don't have to be there|${MINE}(?:still )?(?:have|got) .*(?:at home|enough|plenty|loads))(?: .*)?`],
@@ -81,7 +81,7 @@ const ZH_RULES = [
 ].map(([does, r, sure, how]) => ({ does, r: new RegExp(`^${r}$`, 'u'), sure: Boolean(sure), how }));
 const ALL = /^(?:everything|all(?: of (?:it|them))?|them all|the lot|全部|所有(?:的|东西)?|都)(?:(?:'s| is| are)? (?:in|done|here))?(?: (?:except|but|apart from|other than)(?: for)? (?<but>.+))?$/;
 
-const ON_LIST = new RegExp(`,? ?(?:\\b(to|on|onto|in|into|from|off|off of|out of) )?(?:the|my|that|this|our) (?:${TYPE} ?)?list\\b(?! of\\b)`), ZH_ON_LIST = new RegExp(`(?:在|到|往|从)?(?:我的|这个|那个|这张|那张)?${ZH_LIST}(?:里面?|上面?|中)?`, 'u');
+const ON_LIST = new RegExp(`,? ?(?:\\b(to|on|onto|in|into|from|off|off of|out of) )?(?:the|my|that|this|our) (?:${TYPE} ?)?list\\b(?! of\\b)`), ZH_ON_LIST = new RegExp(`(?:在|到|往|从)?(?:我的|这个|那个|这张|那张)?${ZH_LIST}(?:里面?|上面?|中)?的?`, 'u');
 /** What the clauses do to the list: { add, off, tick, untick, swap }, or null. lines: what is on it (null: not known here). */
 export function changes(raw, lines, at = 0, lastly = null) {
   const zh = ZH.test(raw), out = { add: [], off: [], tick: [], untick: [], swap: [] }, text = (i) => lines[i].text;

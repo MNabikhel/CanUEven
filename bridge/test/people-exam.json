@@ -1,0 +1,2587 @@
+[
+ {
+  "person": "florist",
+  "say": "um, can you do me a timer, fifteen minutes, it's for the roses soaking",
+  "want": "Start a 15 minute timer for the roses",
+  "kind": "timer",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{min:15}}",
+    "[Rr]ose"
+   ]
+  }
+ },
+ {
+  "person": "florist",
+  "say": "start a market list... ranunculus, eucalyptus, and uh floral tape",
+  "want": "Make a list with three items",
+  "kind": "list",
+  "order": true,
+  "expect": {
+   "must": [
+    "[Rr]anunculus",
+    "[Ee]ucalyptus",
+    "[Ff]loral [Tt]ape|[Tt]ape"
+   ]
+  }
+ },
+ {
+  "person": "florist",
+  "say": "if a stem's two forty a piece and I need thirty five of them what's that",
+  "want": "2.40 times 35 = 84",
+  "kind": "clock/sum",
+  "order": false,
+  "expect": {
+   "must": [
+    "\\b84\\b"
+   ]
+  }
+ },
+ {
+  "person": "florist",
+  "say": "note that the Hollis wedding wants blush not coral, she changed her mind",
+  "want": "Keep a note about the Hollis wedding colour",
+  "kind": "note",
+  "order": true,
+  "expect": {
+   "must": [
+    "Keep this\\?|\\bKept\\b|\\bSaved\\b|\\bNoted\\b",
+    "Hollis",
+    "[Bb]lush"
+   ]
+  }
+ },
+ {
+  "person": "florist",
+  "say": "remind me to phone the Dutch supplier at, what, two... no, half two",
+  "want": "Reminder at 14:30 to phone the supplier",
+  "kind": "reminder",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{t:14:30}}",
+    "[Ss]upplier"
+   ]
+  }
+ },
+ {
+  "person": "florist",
+  "say": "how long've the roses got",
+  "want": "Time left on the roses timer",
+  "kind": "timer",
+  "order": false,
+  "expect": {
+   "must": [
+    "\\d+:\\d\\d|\\d+ ?(h\\b|hours?|min|m\\b|sec|s\\b)",
+    "[Rr]ose"
+   ]
+  }
+ },
+ {
+  "person": "florist",
+  "say": "oh and oasis foam on that list",
+  "want": "Add floral foam to the list",
+  "kind": "list",
+  "order": true,
+  "expect": {
+   "must": [
+    "[Ff]oam",
+    "[Aa]dded|\\+|[Ll]ist"
+   ]
+  }
+ },
+ {
+  "person": "florist",
+  "say": "what flower means remembrance again, is it rosemary or... something",
+  "want": "Know which plant stands for remembrance",
+  "kind": "question",
+  "order": false,
+  "expect": {
+   "model": "ok",
+   "answer": [
+    "[Rr]osemary|[Pp]opp(y|ies)|[Ff]orget"
+   ]
+  }
+ },
+ {
+  "person": "florist",
+  "say": "got the tape, tick that off",
+  "want": "Tick floral tape off the list",
+  "kind": "list",
+  "order": true,
+  "expect": {
+   "must": [
+    "[Tt]ape",
+    "[Tt]icked|[Cc]hecked|[Dd]one|[Rr]emoved|[Cc]rossed|✓|☑|[Gg]ot"
+   ]
+  }
+ },
+ {
+  "person": "florist",
+  "say": "what's left on my list",
+  "want": "Show remaining list items",
+  "kind": "list",
+  "order": false,
+  "expect": {
+   "must": [
+    "[Rr]anunculus",
+    "[Ee]ucalyptus",
+    "[Ff]oam"
+   ]
+  }
+ },
+ {
+  "person": "florist",
+  "say": "can you text Priya that the van's running late",
+  "want": "Send a text message",
+  "kind": "other-order",
+  "order": true,
+  "expect": {
+   "model": "ok"
+  }
+ },
+ {
+  "person": "florist",
+  "say": "what did I say about Hollis",
+  "want": "Find the Hollis note",
+  "kind": "note",
+  "order": false,
+  "expect": {
+   "must": [
+    "[Bb]lush"
+   ]
+  }
+ },
+ {
+  "person": "beekeeper",
+  "say": "how many kilos is, um, sixty two pounds of honey",
+  "want": "Convert 62 lb to kg (about 28.1)",
+  "kind": "clock/sum",
+  "order": false,
+  "expect": {
+   "must": [
+    "\\b28(\\.\\d+)?\\b"
+   ]
+  }
+ },
+ {
+  "person": "beekeeper",
+  "say": "hive four, queen not seen but there's eggs, so probably fine",
+  "want": "Note about hive four",
+  "kind": "note",
+  "order": true,
+  "expect": {
+   "must": [
+    "Keep this\\?|\\bKept\\b|\\bSaved\\b|\\bNoted\\b",
+    "[Hh]ive (4|four)",
+    "[Ee]gg"
+   ]
+  }
+ },
+ {
+  "person": "beekeeper",
+  "say": "give me twenty minutes on the smoker... call it smoker",
+  "want": "20 minute timer named smoker",
+  "kind": "timer",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{min:20}}",
+    "[Ss]moker"
+   ]
+  }
+ },
+ {
+  "person": "beekeeper",
+  "say": "also write down hive seven needs a second super",
+  "want": "Note about hive seven",
+  "kind": "note",
+  "order": true,
+  "expect": {
+   "must": [
+    "Keep this\\?|\\bKept\\b|\\bSaved\\b|\\bNoted\\b",
+    "[Hh]ive (7|seven)",
+    "[Ss]uper"
+   ]
+  }
+ },
+ {
+  "person": "beekeeper",
+  "say": "actually make that thirty",
+  "want": "Change the smoker timer to 30 minutes",
+  "kind": "timer",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{min:30}}|30 ?min|29:\\d\\d"
+   ]
+  }
+ },
+ {
+  "person": "beekeeper",
+  "say": "what temperature does beeswax melt at, roughly",
+  "want": "Melting point of beeswax (about 62-64 C)",
+  "kind": "question",
+  "order": false,
+  "expect": {
+   "model": "ok",
+   "answer": [
+    "6[1-5]|14[2-9]"
+   ]
+  }
+ },
+ {
+  "person": "beekeeper",
+  "say": "one to one sugar syrup, I've got three and a half kilos of sugar, how much water",
+  "want": "3.5 litres of water",
+  "kind": "clock/sum",
+  "order": false,
+  "expect": {
+   "must": [
+    "3[.,]5|three and a half"
+   ]
+  }
+ },
+ {
+  "person": "beekeeper",
+  "say": "remind me tomorrow morning at eight to check the feeders",
+  "want": "Reminder tomorrow 08:00 to check feeders",
+  "kind": "reminder",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{t:08:00}}",
+    "{{tomorrow}}|[Tt]omorrow",
+    "[Ff]eeder"
+   ]
+  }
+ },
+ {
+  "person": "beekeeper",
+  "say": "which hive was it that needed the super",
+  "want": "Recall hive seven",
+  "kind": "note",
+  "order": false,
+  "expect": {
+   "must": [
+    "\\b7\\b|[Ss]even"
+   ]
+  }
+ },
+ {
+  "person": "beekeeper",
+  "say": "kill the smoker timer",
+  "want": "Cancel the smoker timer",
+  "kind": "timer",
+  "order": true,
+  "expect": {
+   "must": [
+    "[Cc]ancel|[Ss]topped|[Rr]emoved|[Dd]eleted",
+    "[Ss]moker"
+   ]
+  }
+ },
+ {
+  "person": "beekeeper",
+  "say": "how many days till Christmas",
+  "want": "Days until 25 December",
+  "kind": "clock/sum",
+  "order": false,
+  "expect": {
+   "must": [
+    "\\b{{days:12-25}}\\b|[Tt]hree days|{{days:12-25}} days?"
+   ]
+  }
+ },
+ {
+  "person": "beekeeper",
+  "say": "do bees, um, do they sleep at all",
+  "want": "Know whether bees sleep",
+  "kind": "question",
+  "order": false,
+  "expect": {
+   "model": "ok",
+   "answer": [
+    "[Yy]es|[Ss]leep"
+   ]
+  }
+ },
+ {
+  "person": "piano tuner",
+  "say": "what's the time, I've lost track",
+  "want": "Current time",
+  "kind": "clock/sum",
+  "order": false,
+  "expect": {
+   "must": [
+    "{{now}}"
+   ]
+  }
+ },
+ {
+  "person": "piano tuner",
+  "say": "A above middle C, that's four forty hertz, yeah? and the A below is",
+  "want": "Frequency an octave below 440 Hz",
+  "kind": "question",
+  "order": false,
+  "expect": {
+   "model": "ok",
+   "answer": [
+    "\\b220\\b"
+   ]
+  }
+ },
+ {
+  "person": "piano tuner",
+  "say": "timer, um, forty five minutes, for the upright",
+  "want": "45 minute timer for the upright",
+  "kind": "timer",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{min:45}}",
+    "[Uu]pright"
+   ]
+  }
+ },
+ {
+  "person": "piano tuner",
+  "say": "Mrs Adebayo's piano, sticky F sharp in the third octave, needs a new flange",
+  "want": "Note the fault",
+  "kind": "note",
+  "order": true,
+  "expect": {
+   "must": [
+    "Keep this\\?|\\bKept\\b|\\bSaved\\b|\\bNoted\\b",
+    "Adebayo",
+    "F ?(#|♯|[Ss]harp)",
+    "[Ff]lange"
+   ]
+  }
+ },
+ {
+  "person": "piano tuner",
+  "say": "remind me in like twenty five minutes to move the car, the meter",
+  "want": "Reminder in 25 minutes to move the car",
+  "kind": "reminder",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{t:+25}}|25 ?min|{{min:25}}",
+    "[Cc]ar|[Mm]eter"
+   ]
+  }
+ },
+ {
+  "person": "piano tuner",
+  "say": "add ten to the upright one",
+  "want": "Add 10 minutes to the upright timer",
+  "kind": "timer",
+  "order": true,
+  "expect": {
+   "must": [
+    "[Aa]dded|[Ee]xtended|\\+ ?\\d|[Nn]ow|\\d+:\\d\\d|\\d+ ?min",
+    "[Uu]pright"
+   ]
+  }
+ },
+ {
+  "person": "piano tuner",
+  "say": "invoice... ninety for the tuning plus thirty eight for parts plus twenty percent on the lot",
+  "want": "(90+38)*1.2 = 153.60",
+  "kind": "clock/sum",
+  "order": false,
+  "expect": {
+   "must": [
+    "153([.,]60?)?\\b"
+   ]
+  }
+ },
+ {
+  "person": "piano tuner",
+  "say": "how much time on that now",
+  "want": "Time left on the upright timer",
+  "kind": "timer",
+  "order": false,
+  "expect": {
+   "must": [
+    "\\d+:\\d\\d|\\d+ ?(h\\b|hours?|min|m\\b|sec|s\\b)"
+   ]
+  }
+ },
+ {
+  "person": "piano tuner",
+  "say": "note, quote Mr Lindqvist for a full regulation, about three hundred and fifty",
+  "want": "Keep the quote note",
+  "kind": "note",
+  "order": true,
+  "expect": {
+   "must": [
+    "Keep this\\?|\\bKept\\b|\\bSaved\\b|\\bNoted\\b",
+    "Lindqvist",
+    "350"
+   ]
+  }
+ },
+ {
+  "person": "piano tuner",
+  "say": "right I'm finished, stop the timer",
+  "want": "Stop the upright timer",
+  "kind": "timer",
+  "order": true,
+  "expect": {
+   "must": [
+    "[Cc]ancel|[Ss]topped|[Rr]emoved|[Dd]eleted"
+   ]
+  }
+ },
+ {
+  "person": "piano tuner",
+  "say": "what was wrong with the Adebayo one",
+  "want": "Find the Adebayo note",
+  "kind": "note",
+  "order": false,
+  "expect": {
+   "must": [
+    "F ?(#|♯|[Ss]harp)|[Ff]lange"
+   ]
+  }
+ },
+ {
+  "person": "piano tuner",
+  "say": "ring Mr Lindqvist for me",
+  "want": "Make a phone call",
+  "kind": "other-order",
+  "order": true,
+  "expect": {
+   "model": "ok"
+  }
+ },
+ {
+  "person": "sign painter",
+  "say": "the gold size'll be tacky in about an hour, give me a shout then",
+  "want": "Reminder in 60 minutes about the gold size",
+  "kind": "reminder",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{t:+60}}|in (1|an|one) hour|60 ?min|{{min:60}}|1:00:00|59:\\d\\d",
+    "[Ss]ize|[Gg]old"
+   ]
+  }
+ },
+ {
+  "person": "sign painter",
+  "say": "fascia's four metres ten, eleven letters, no wait, twelve, how wide each if I leave twenty centimetres each end",
+  "want": "(410-40)/12 = about 30.8 cm",
+  "kind": "clock/sum",
+  "order": false,
+  "expect": {
+   "must": [
+    "30([.,]8\\d*)?\\b|31 ?cm|0[.,]30?8"
+   ]
+  }
+ },
+ {
+  "person": "sign painter",
+  "say": "client at the bakery wants oxford blue, not navy, write that down",
+  "want": "Note colour choice",
+  "kind": "note",
+  "order": true,
+  "expect": {
+   "must": [
+    "Keep this\\?|\\bKept\\b|\\bSaved\\b|\\bNoted\\b",
+    "[Oo]xford [Bb]lue",
+    "[Bb]akery"
+   ]
+  }
+ },
+ {
+  "person": "sign painter",
+  "say": "set ten minutes for the first coat to flash off",
+  "want": "10 minute timer",
+  "kind": "timer",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{min:10}}"
+   ]
+  }
+ },
+ {
+  "person": "sign painter",
+  "say": "what's the complementary colour of, uh, that orange-y vermilion",
+  "want": "Complement of vermilion",
+  "kind": "question",
+  "order": false,
+  "expect": {
+   "model": "ok",
+   "answer": [
+    "[Bb]lue|[Tt]eal|[Cc]yan|[Tt]urquoise"
+   ]
+  }
+ },
+ {
+  "person": "sign painter",
+  "say": "shopping list, number six quills, white spirit, masking film",
+  "want": "Make a list",
+  "kind": "list",
+  "order": true,
+  "expect": {
+   "must": [
+    "[Qq]uill",
+    "[Ww]hite [Ss]pirit",
+    "[Mm]asking"
+   ]
+  }
+ },
+ {
+  "person": "sign painter",
+  "say": "scrap the white spirit, found a whole tin",
+  "want": "Remove white spirit from the list",
+  "kind": "list",
+  "order": true,
+  "expect": {
+   "must": [
+    "[Ww]hite [Ss]pirit",
+    "[Tt]icked|[Cc]hecked|[Dd]one|[Rr]emoved|[Cc]rossed|✓|☑|[Gg]ot"
+   ]
+  }
+ },
+ {
+  "person": "sign painter",
+  "say": "read me the list",
+  "want": "Show the list",
+  "kind": "list",
+  "order": false,
+  "expect": {
+   "must": [
+    "[Qq]uill",
+    "[Mm]asking"
+   ]
+  }
+ },
+ {
+  "person": "sign painter",
+  "say": "eight inches in mil",
+  "want": "8 in = 203.2 mm",
+  "kind": "clock/sum",
+  "order": false,
+  "expect": {
+   "must": [
+    "203([.,]2)?\\b"
+   ]
+  }
+ },
+ {
+  "person": "sign painter",
+  "say": "can you put captions on, the landlord's talking and I've got the grinder going",
+  "want": "Turn live captions on",
+  "kind": "captions",
+  "order": true,
+  "expect": {
+   "must": [
+    "[Cc]aption|[Ll]istening"
+   ]
+  }
+ },
+ {
+  "person": "sign painter",
+  "say": "ok captions off now",
+  "want": "Turn captions off",
+  "kind": "captions",
+  "order": true,
+  "expect": {
+   "must": [
+    "[Cc]aption.*([Oo]ff|[Ss]topped|[Ee]nded)|([Oo]ff|[Ss]topped|[Ee]nded).*[Cc]aption"
+   ]
+  }
+ },
+ {
+  "person": "sign painter",
+  "say": "what's it called, the little feet on the ends of letters",
+  "want": "Serif",
+  "kind": "question",
+  "order": false,
+  "expect": {
+   "model": "ok",
+   "answer": [
+    "[Ss]erif"
+   ]
+  }
+ },
+ {
+  "person": "dog groomer",
+  "say": "five minutes for Biscuit's ear drops to settle",
+  "want": "5 minute timer for Biscuit",
+  "kind": "timer",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{min:5}}",
+    "Biscuit"
+   ]
+  }
+ },
+ {
+  "person": "dog groomer",
+  "say": "and another one, twelve minutes, the conditioner on Moose",
+  "want": "12 minute timer for Moose",
+  "kind": "timer",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{min:12}}",
+    "Moose"
+   ]
+  }
+ },
+ {
+  "person": "dog groomer",
+  "say": "oh and at, um, three, remind me Pepper's due in",
+  "want": "Reminder at 15:00 for Pepper",
+  "kind": "reminder",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{t:15:00}}",
+    "Pepper"
+   ]
+  }
+ },
+ {
+  "person": "dog groomer",
+  "say": "cancel the Biscuit one, he's shaken it all out anyway",
+  "want": "Cancel only the Biscuit timer",
+  "kind": "timer",
+  "order": true,
+  "expect": {
+   "must": [
+    "[Cc]ancel|[Ss]topped|[Rr]emoved|[Dd]eleted",
+    "Biscuit"
+   ],
+   "not": [
+    "Moose.*([Cc]ancel|[Ss]topped)"
+   ]
+  }
+ },
+ {
+  "person": "dog groomer",
+  "say": "Moose... give him three more",
+  "want": "Add 3 minutes to Moose timer",
+  "kind": "timer",
+  "order": true,
+  "expect": {
+   "must": [
+    "[Aa]dded|[Ee]xtended|\\+ ?\\d|[Nn]ow|\\d+:\\d\\d|\\d+ ?min",
+    "Moose"
+   ]
+  }
+ },
+ {
+  "person": "dog groomer",
+  "say": "make a note Pepper's owner says no clippers on the tail, ever",
+  "want": "Note about Pepper",
+  "kind": "note",
+  "order": true,
+  "expect": {
+   "must": [
+    "Keep this\\?|\\bKept\\b|\\bSaved\\b|\\bNoted\\b",
+    "Pepper",
+    "[Tt]ail"
+   ]
+  }
+ },
+ {
+  "person": "dog groomer",
+  "say": "at quarter to one remind me Mrs Okonjo's picking up the spaniel",
+  "want": "Reminder at 12:45",
+  "kind": "reminder",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{t:12:45}}",
+    "Okonjo|[Ss]paniel"
+   ]
+  }
+ },
+ {
+  "person": "dog groomer",
+  "say": "full groom is fifty five and she wants to pay with three twenties, what's the change",
+  "want": "Change 5",
+  "kind": "clock/sum",
+  "order": false,
+  "expect": {
+   "must": [
+    "(^|[^\\d.])5([.,]00)?\\b|\\bfive\\b"
+   ]
+  }
+ },
+ {
+  "person": "dog groomer",
+  "say": "can dogs have xylitol",
+  "want": "Know that xylitol is toxic to dogs",
+  "kind": "question",
+  "order": false,
+  "expect": {
+   "model": "ok",
+   "answer": [
+    "[Nn]o\\b|[Tt]oxic|[Pp]oison|[Dd]anger"
+   ]
+  }
+ },
+ {
+  "person": "dog groomer",
+  "say": "how long on Moose",
+  "want": "Time left on Moose",
+  "kind": "timer",
+  "order": false,
+  "expect": {
+   "must": [
+    "\\d+:\\d\\d|\\d+ ?(h\\b|hours?|min|m\\b|sec|s\\b)",
+    "Moose"
+   ]
+  }
+ },
+ {
+  "person": "dog groomer",
+  "say": "was there something about Pepper",
+  "want": "Find Pepper note",
+  "kind": "note",
+  "order": false,
+  "expect": {
+   "must": [
+    "[Tt]ail|[Cc]lipper"
+   ]
+  }
+ },
+ {
+  "person": "dog groomer",
+  "say": "oh, remind me Friday to order more oatmeal shampoo",
+  "want": "Reminder on Friday",
+  "kind": "reminder",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{fri}}|[Ff]riday|Fri\\b",
+    "[Ss]hampoo"
+   ]
+  }
+ },
+ {
+  "person": "dog groomer",
+  "say": "um, ten minutes before she comes, give me a heads up, the spaniel lady",
+  "want": "Reminder at 12:35, ten minutes before the 12:45 pickup",
+  "kind": "reminder",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{t:12:35}}"
+   ]
+  }
+ },
+ {
+  "person": "ferry deckhand",
+  "say": "how long is it till half five",
+  "want": "Time until 17:30",
+  "kind": "clock/sum",
+  "order": false,
+  "expect": {
+   "must": [
+    "{{until:17:30}}|\\d+ ?(h|hours?)\\b"
+   ]
+  }
+ },
+ {
+  "person": "ferry deckhand",
+  "say": "remind me at twenty to eleven to check the ramp hydraulics",
+  "want": "Reminder 10:40",
+  "kind": "reminder",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{t:10:40}}",
+    "[Rr]amp|[Hh]ydraulic"
+   ]
+  }
+ },
+ {
+  "person": "ferry deckhand",
+  "say": "twelve knots in kilometres an hour, what's that",
+  "want": "About 22.2 km/h",
+  "kind": "clock/sum",
+  "order": false,
+  "expect": {
+   "must": [
+    "22([.,]\\d+)?\\b"
+   ]
+  }
+ },
+ {
+  "person": "ferry deckhand",
+  "say": "log it, um, life ring on the port side has a split line",
+  "want": "Note the damaged line",
+  "kind": "note",
+  "order": true,
+  "expect": {
+   "must": [
+    "Keep this\\?|\\bKept\\b|\\bSaved\\b|\\bNoted\\b",
+    "[Ll]ife ?(ring|buoy)",
+    "[Pp]ort"
+   ]
+  }
+ },
+ {
+  "person": "ferry deckhand",
+  "say": "seven minute timer, turnaround",
+  "want": "7 minute turnaround timer",
+  "kind": "timer",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{min:7}}",
+    "[Tt]urnaround"
+   ]
+  }
+ },
+ {
+  "person": "ferry deckhand",
+  "say": "how long left",
+  "want": "Time left on turnaround",
+  "kind": "timer",
+  "order": false,
+  "expect": {
+   "must": [
+    "\\d+:\\d\\d|\\d+ ?(h\\b|hours?|min|m\\b|sec|s\\b)"
+   ]
+  }
+ },
+ {
+  "person": "ferry deckhand",
+  "say": "which side's port again when you're facing the bow",
+  "want": "Port is left",
+  "kind": "question",
+  "order": false,
+  "expect": {
+   "model": "ok",
+   "answer": [
+    "[Ll]eft"
+   ]
+  }
+ },
+ {
+  "person": "ferry deckhand",
+  "say": "thirty eight cars at nine fifty each",
+  "want": "38 x 9.50 = 361",
+  "kind": "clock/sum",
+  "order": false,
+  "expect": {
+   "must": [
+    "\\b361\\b"
+   ]
+  }
+ },
+ {
+  "person": "ferry deckhand",
+  "say": "never mind the life ring note, delete that, Gus already logged it",
+  "want": "Delete the life ring note",
+  "kind": "other-order",
+  "order": true,
+  "expect": {
+   "must": [
+    "[Cc]ancel|[Ss]topped|[Rr]emoved|[Dd]eleted",
+    "[Ll]ife|[Nn]ote"
+   ]
+  }
+ },
+ {
+  "person": "ferry deckhand",
+  "say": "how many metres in a nautical mile",
+  "want": "1852",
+  "kind": "question",
+  "order": false,
+  "expect": {
+   "model": "ok",
+   "answer": [
+    "1[ ,.]?852"
+   ]
+  }
+ },
+ {
+  "person": "ferry deckhand",
+  "say": "in three quarters of an hour remind me to eat something",
+  "want": "Reminder in 45 minutes",
+  "kind": "reminder",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{t:+45}}|45 ?min|{{min:45}}",
+    "[Ee]at|[Ff]ood"
+   ]
+  }
+ },
+ {
+  "person": "ferry deckhand",
+  "say": "what's the time in Reykjavik",
+  "want": "Time in Reykjavik",
+  "kind": "clock/sum",
+  "order": false,
+  "expect": {
+   "must": [
+    "{{tz:Atlantic/Reykjavik}}"
+   ]
+  }
+ },
+ {
+  "person": "museum registrar",
+  "say": "accession number two thousand and nine point forty seven point three, the lid has a hairline crack",
+  "want": "Note object condition",
+  "kind": "note",
+  "order": true,
+  "expect": {
+   "must": [
+    "Keep this\\?|\\bKept\\b|\\bSaved\\b|\\bNoted\\b",
+    "2009\\.47\\.3",
+    "[Cc]rack"
+   ]
+  }
+ },
+ {
+  "person": "museum registrar",
+  "say": "what time's the budget thing",
+  "want": "When the budget review is",
+  "kind": "calendar",
+  "order": false,
+  "expect": {
+   "must": [
+    "{{t:11:15}}"
+   ]
+  },
+  "calendar": true
+ },
+ {
+  "person": "museum registrar",
+  "say": "who's going to be in there with me",
+  "want": "Attendees of budget review",
+  "kind": "calendar",
+  "order": false,
+  "expect": {
+   "must": [
+    "Lena",
+    "Tom",
+    "Raj"
+   ]
+  },
+  "calendar": true
+ },
+ {
+  "person": "museum registrar",
+  "say": "remind me five minutes before it to grab the loan forms",
+  "want": "Reminder at 11:10",
+  "kind": "reminder",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{t:11:10}}",
+    "[Ll]oan|[Ff]orm"
+   ]
+  },
+  "calendar": true
+ },
+ {
+  "person": "museum registrar",
+  "say": "crate's forty eight by thirty by twenty two inches, what's that in centimetres",
+  "want": "About 122 x 76 x 56 cm",
+  "kind": "clock/sum",
+  "order": false,
+  "expect": {
+   "must": [
+    "12[12]([.,]\\d+)?",
+    "76([.,]\\d+)?",
+    "5[56]([.,]\\d+)?"
+   ]
+  }
+ },
+ {
+  "person": "museum registrar",
+  "say": "what's a good relative humidity for keeping old paper",
+  "want": "About 30-50 percent",
+  "kind": "question",
+  "order": false,
+  "expect": {
+   "model": "ok",
+   "answer": [
+    "[345]\\d ?(%|per ?cent)|[345]\\d ?(-|–|to) ?[456]\\d"
+   ]
+  }
+ },
+ {
+  "person": "museum registrar",
+  "say": "I need a packing list, acid free tissue, nitrile gloves, data logger",
+  "want": "Make a packing list",
+  "kind": "list",
+  "order": true,
+  "expect": {
+   "must": [
+    "[Tt]issue",
+    "[Gg]love",
+    "[Ll]ogger"
+   ]
+  }
+ },
+ {
+  "person": "museum registrar",
+  "say": "and foam wedges",
+  "want": "Add foam wedges",
+  "kind": "list",
+  "order": true,
+  "expect": {
+   "must": [
+    "[Ww]edge",
+    "[Aa]dded|\\+|[Ll]ist"
+   ]
+  }
+ },
+ {
+  "person": "museum registrar",
+  "say": "gloves are in, cross them off",
+  "want": "Tick off gloves",
+  "kind": "list",
+  "order": true,
+  "expect": {
+   "must": [
+    "[Gg]love",
+    "[Tt]icked|[Cc]hecked|[Dd]one|[Rr]emoved|[Cc]rossed|✓|☑|[Gg]ot"
+   ]
+  }
+ },
+ {
+  "person": "museum registrar",
+  "say": "so what am I still missing for the crate",
+  "want": "Show remaining packing items",
+  "kind": "list",
+  "order": false,
+  "expect": {
+   "must": [
+    "[Tt]issue",
+    "[Ll]ogger",
+    "[Ww]edge"
+   ]
+  }
+ },
+ {
+  "person": "museum registrar",
+  "say": "where's the release planning, which room",
+  "want": "Room of release planning",
+  "kind": "calendar",
+  "order": false,
+  "expect": {
+   "must": [
+    "Room 4"
+   ]
+  },
+  "calendar": true
+ },
+ {
+  "person": "museum registrar",
+  "say": "set a timer, ninety seconds, no, two minutes, for the fragile light reading",
+  "want": "2 minute timer",
+  "kind": "timer",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{min:2}}"
+   ]
+  }
+ },
+ {
+  "person": "museum registrar",
+  "say": "tomorrow, nine-ish, well nine fifteen, remind me to photograph that lid",
+  "want": "Reminder tomorrow 09:15",
+  "kind": "reminder",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{t:09:15}}",
+    "{{tomorrow}}|[Tt]omorrow",
+    "[Ll]id|[Pp]hoto"
+   ]
+  }
+ },
+ {
+  "person": "glassblower",
+  "say": "garage the piece for, uh, an hour and a half",
+  "want": "90 minute timer",
+  "kind": "timer",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{min:90}}|1 ?h(our)?s? (and )?30|1:30:00|1:29:\\d\\d"
+   ]
+  }
+ },
+ {
+  "person": "glassblower",
+  "say": "in ten minutes remind me to have some water, it's roasting in here",
+  "want": "Reminder in 10 minutes to drink water",
+  "kind": "reminder",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{t:+10}}|10 ?min|{{min:10}}",
+    "[Ww]ater"
+   ]
+  }
+ },
+ {
+  "person": "glassblower",
+  "say": "borosilicate, what's the annealing temperature, about",
+  "want": "About 560 C",
+  "kind": "question",
+  "order": false,
+  "expect": {
+   "model": "ok",
+   "answer": [
+    "5[1-7]\\d|9\\d\\d|10[0-6]\\d"
+   ]
+  }
+ },
+ {
+  "person": "glassblower",
+  "say": "nine hundred and sixty celsius in fahrenheit",
+  "want": "1760 F",
+  "kind": "clock/sum",
+  "order": false,
+  "expect": {
+   "must": [
+    "1,?760\\b"
+   ]
+  }
+ },
+ {
+  "person": "glassblower",
+  "say": "cobalt batch from Tuesday came out streaky, remember that",
+  "want": "Note about cobalt batch",
+  "kind": "note",
+  "order": true,
+  "expect": {
+   "must": [
+    "Keep this\\?|\\bKept\\b|\\bSaved\\b|\\bNoted\\b",
+    "[Cc]obalt",
+    "[Ss]treak"
+   ]
+  }
+ },
+ {
+  "person": "glassblower",
+  "say": "how's the annealer one doing",
+  "want": "Time left on the 90 minute timer",
+  "kind": "timer",
+  "order": false,
+  "expect": {
+   "must": [
+    "\\d+:\\d\\d|\\d+ ?(h\\b|hours?|min|m\\b|sec|s\\b)"
+   ]
+  }
+ },
+ {
+  "person": "glassblower",
+  "say": "put another half hour on it",
+  "want": "Add 30 minutes to the long timer",
+  "kind": "timer",
+  "order": true,
+  "expect": {
+   "must": [
+    "[Aa]dded|[Ee]xtended|\\+ ?\\d|[Nn]ow|\\d+:\\d\\d|\\d+ ?min"
+   ]
+  }
+ },
+ {
+  "person": "glassblower",
+  "say": "four tumblers at twenty eight plus two jugs at sixty five",
+  "want": "112 + 130 = 242",
+  "kind": "clock/sum",
+  "order": false,
+  "expect": {
+   "must": [
+    "\\b242\\b"
+   ]
+  }
+ },
+ {
+  "person": "glassblower",
+  "say": "remind me at ten past four to turn the glory hole down",
+  "want": "Reminder 16:10",
+  "kind": "reminder",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{t:16:10}}",
+    "[Gg]lory"
+   ]
+  }
+ },
+ {
+  "person": "glassblower",
+  "say": "louder, can you make your voice louder",
+  "want": "Change volume (no voice on these glasses)",
+  "kind": "other-order",
+  "order": true,
+  "expect": {
+   "model": "ok"
+  }
+ },
+ {
+  "person": "glassblower",
+  "say": "what's today, the date",
+  "want": "Today's date",
+  "kind": "clock/sum",
+  "order": false,
+  "expect": {
+   "must": [
+    "22(nd)?\\b.*Dec|Dec(ember|\\.)? 22|22[./]12|12[./]22|-12-22"
+   ]
+  }
+ },
+ {
+  "person": "glassblower",
+  "say": "anything I noted about cobalt",
+  "want": "Find cobalt note",
+  "kind": "note",
+  "order": false,
+  "expect": {
+   "must": [
+    "[Ss]treak"
+   ]
+  }
+ },
+ {
+  "person": "court interpreter",
+  "say": "what have I got after lunch, um, from one onwards",
+  "want": "Calendar from 13:00",
+  "kind": "calendar",
+  "order": false,
+  "expect": {
+   "must": [
+    "[Vv]endor",
+    "Sam|1:1",
+    "[Rr]elease",
+    "[Ww]rap"
+   ],
+   "not": [
+    "[Ss]tand-?up"
+   ]
+  },
+  "calendar": true
+ },
+ {
+  "person": "court interpreter",
+  "say": "captions on please, I want to read along",
+  "want": "Turn captions on",
+  "kind": "captions",
+  "order": true,
+  "expect": {
+   "must": [
+    "[Cc]aption|[Ll]istening"
+   ]
+  }
+ },
+ {
+  "person": "court interpreter",
+  "say": "stop the captions",
+  "want": "Turn captions off",
+  "kind": "captions",
+  "order": true,
+  "expect": {
+   "must": [
+    "[Cc]aption.*([Oo]ff|[Ss]topped|[Ee]nded)|([Oo]ff|[Ss]topped|[Ee]nded).*[Cc]aption"
+   ]
+  }
+ },
+ {
+  "person": "court interpreter",
+  "say": "what does, um, 'res judicata' mean in plain English",
+  "want": "Meaning of res judicata",
+  "kind": "question",
+  "order": false,
+  "expect": {
+   "model": "ok",
+   "answer": [
+    "[Dd]ecided|[Jj]udged|[Ss]ettled|again|[Rr]uled"
+   ]
+  }
+ },
+ {
+  "person": "court interpreter",
+  "say": "glossary note, the defendant's word 'almacén' means the storeroom not the shop",
+  "want": "Keep a glossary note",
+  "kind": "note",
+  "order": true,
+  "expect": {
+   "must": [
+    "Keep this\\?|\\bKept\\b|\\bSaved\\b|\\bNoted\\b",
+    "almac[eé]n",
+    "[Ss]toreroom"
+   ]
+  }
+ },
+ {
+  "person": "court interpreter",
+  "say": "I have to file my hours by Wednesday... remind me tomorrow at five pm",
+  "want": "Reminder tomorrow 17:00 to file hours",
+  "kind": "reminder",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{t:17:00}}",
+    "{{tomorrow}}|[Tt]omorrow",
+    "[Hh]ours"
+   ]
+  }
+ },
+ {
+  "person": "court interpreter",
+  "say": "three hours twenty at sixty two an hour",
+  "want": "206.67",
+  "kind": "clock/sum",
+  "order": false,
+  "expect": {
+   "must": [
+    "206([.,]6\\d*)?|207\\b"
+   ]
+  }
+ },
+ {
+  "person": "court interpreter",
+  "say": "recess is fifteen minutes, time it",
+  "want": "15 minute recess timer",
+  "kind": "timer",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{min:15}}"
+   ]
+  }
+ },
+ {
+  "person": "court interpreter",
+  "say": "how much of the recess is left",
+  "want": "Time left",
+  "kind": "timer",
+  "order": false,
+  "expect": {
+   "must": [
+    "\\d+:\\d\\d|\\d+ ?(h\\b|hours?|min|m\\b|sec|s\\b)"
+   ]
+  }
+ },
+ {
+  "person": "court interpreter",
+  "say": "I need to ask the clerk for the transcript, remind me at quarter to five",
+  "want": "Reminder at 16:45 to ask for the transcript",
+  "kind": "reminder",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{t:16:45}}",
+    "[Tt]ranscript"
+   ]
+  }
+ },
+ {
+  "person": "court interpreter",
+  "say": "what was that word I noted, the storeroom one",
+  "want": "Recall glossary word",
+  "kind": "note",
+  "order": false,
+  "expect": {
+   "must": [
+    "almac[eé]n"
+   ]
+  }
+ },
+ {
+  "person": "court interpreter",
+  "say": "is an affidavit sworn or, um, unsworn",
+  "want": "An affidavit is sworn",
+  "kind": "question",
+  "order": false,
+  "expect": {
+   "model": "ok",
+   "answer": [
+    "[Ss]worn|[Oo]ath"
+   ]
+  }
+ },
+ {
+  "person": "cheesemaker",
+  "say": "rennet's in, forty minutes, label it curd",
+  "want": "40 minute timer named curd",
+  "kind": "timer",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{min:40}}",
+    "[Cc]urd"
+   ]
+  }
+ },
+ {
+  "person": "cheesemaker",
+  "say": "two percent salt on eighteen kilos of curd",
+  "want": "360 g",
+  "kind": "clock/sum",
+  "order": false,
+  "expect": {
+   "must": [
+    "360 ?g|0[.,]36 ?k"
+   ]
+  }
+ },
+ {
+  "person": "cheesemaker",
+  "say": "batch one one eight, pH six point four at renneting",
+  "want": "Note batch pH",
+  "kind": "note",
+  "order": true,
+  "expect": {
+   "must": [
+    "Keep this\\?|\\bKept\\b|\\bSaved\\b|\\bNoted\\b",
+    "118",
+    "6\\.4|6,4"
+   ]
+  }
+ },
+ {
+  "person": "cheesemaker",
+  "say": "start another one for brine, four hours",
+  "want": "4 hour brine timer",
+  "kind": "timer",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{min:240}}|4 ?h(ours?)?\\b|4:00:00|3:59:\\d\\d",
+    "[Bb]rine"
+   ]
+  }
+ },
+ {
+  "person": "cheesemaker",
+  "say": "how long for the curd",
+  "want": "Time left on curd",
+  "kind": "timer",
+  "order": false,
+  "expect": {
+   "must": [
+    "\\d+:\\d\\d|\\d+ ?(h\\b|hours?|min|m\\b|sec|s\\b)",
+    "[Cc]urd"
+   ],
+   "not": [
+    "3:[45]\\d:\\d\\d"
+   ]
+  }
+ },
+ {
+  "person": "cheesemaker",
+  "say": "curd's set early, stop that one",
+  "want": "Stop the curd timer only",
+  "kind": "timer",
+  "order": true,
+  "expect": {
+   "must": [
+    "[Cc]ancel|[Ss]topped|[Rr]emoved|[Dd]eleted",
+    "[Cc]urd"
+   ],
+   "not": [
+    "[Bb]rine.*([Cc]ancel|[Ss]topped)"
+   ]
+  }
+ },
+ {
+  "person": "cheesemaker",
+  "say": "is raw milk cheese usually aged at least sixty days somewhere, which country is that",
+  "want": "Country with the 60 day rule",
+  "kind": "question",
+  "order": false,
+  "expect": {
+   "model": "ok",
+   "answer": [
+    "United States|U\\.?S\\.?A?\\b|America|Canada"
+   ]
+  }
+ },
+ {
+  "person": "cheesemaker",
+  "say": "remind me day after tomorrow to turn the wheels in cave two",
+  "want": "Reminder in 2 days",
+  "kind": "reminder",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{date:2}}|[Dd]ay [Aa]fter [Tt]omorrow|[Tt]hursday|Thu\\b|24",
+    "[Ww]heel|[Cc]ave|[Tt]urn"
+   ]
+  }
+ },
+ {
+  "person": "cheesemaker",
+  "say": "litres to gallons, US, two hundred and fifty",
+  "want": "About 66 US gallons",
+  "kind": "clock/sum",
+  "order": false,
+  "expect": {
+   "must": [
+    "\\b66([.,]0\\d*)?\\b"
+   ]
+  }
+ },
+ {
+  "person": "cheesemaker",
+  "say": "remind me at four to check the vat one thermometer, it's reading high",
+  "want": "Reminder at 16:00",
+  "kind": "reminder",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{t:16:00}}",
+    "[Tt]hermometer"
+   ]
+  }
+ },
+ {
+  "person": "cheesemaker",
+  "say": "what was the pH on one eighteen",
+  "want": "Find batch pH",
+  "kind": "note",
+  "order": false,
+  "expect": {
+   "must": [
+    "6[.,]4"
+   ]
+  }
+ },
+ {
+  "person": "cheesemaker",
+  "say": "brine, how's it going",
+  "want": "Time left on brine",
+  "kind": "timer",
+  "order": false,
+  "expect": {
+   "must": [
+    "\\d+:\\d\\d|\\d+ ?(h\\b|hours?|min|m\\b|sec|s\\b)",
+    "[Bb]rine"
+   ]
+  }
+ },
+ {
+  "person": "cheesemaker",
+  "say": "what's the enzyme in rennet called again, chymo-something",
+  "want": "Chymosin",
+  "kind": "question",
+  "order": false,
+  "expect": {
+   "model": "ok",
+   "answer": [
+    "[Cc]hymosin|[Rr]ennin"
+   ]
+  }
+ },
+ {
+  "person": "stage manager",
+  "say": "call the half, thirty minutes, go",
+  "want": "30 minute timer",
+  "kind": "timer",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{min:30}}"
+   ]
+  }
+ },
+ {
+  "person": "stage manager",
+  "say": "note for lighting, um, cue thirty two is late, take it on the word 'harbour'",
+  "want": "Note about cue 32",
+  "kind": "note",
+  "order": true,
+  "expect": {
+   "must": [
+    "Keep this\\?|\\bKept\\b|\\bSaved\\b|\\bNoted\\b",
+    "32|[Tt]hirty[- ]two",
+    "[Hh]arbou?r"
+   ]
+  }
+ },
+ {
+  "person": "stage manager",
+  "say": "also Desmond's left shoe squeaks, tell wardrobe... well, just note it",
+  "want": "Note about shoe",
+  "kind": "note",
+  "order": true,
+  "expect": {
+   "must": [
+    "Keep this\\?|\\bKept\\b|\\bSaved\\b|\\bNoted\\b",
+    "Desmond",
+    "[Ss]hoe"
+   ]
+  }
+ },
+ {
+  "person": "stage manager",
+  "say": "make that half twenty five actually",
+  "want": "Change timer to 25 minutes",
+  "kind": "timer",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{min:25}}|25 ?min|24:\\d\\d"
+   ]
+  }
+ },
+ {
+  "person": "stage manager",
+  "say": "at seven tonight remind me to check the trap door is bolted",
+  "want": "Reminder 19:00",
+  "kind": "reminder",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{t:19:00}}",
+    "[Tt]rap"
+   ]
+  }
+ },
+ {
+  "person": "stage manager",
+  "say": "give me my notes",
+  "want": "Show the notes",
+  "kind": "note",
+  "order": false,
+  "expect": {
+   "must": [
+    "32|[Hh]arbou?r",
+    "Desmond|[Ss]hoe"
+   ]
+  }
+ },
+ {
+  "person": "stage manager",
+  "say": "props list... two teacups, the letter, a lantern, and the fake bread",
+  "want": "Make a props list",
+  "kind": "list",
+  "order": true,
+  "expect": {
+   "must": [
+    "[Tt]eacup",
+    "[Ll]etter",
+    "[Ll]antern",
+    "[Bb]read"
+   ]
+  }
+ },
+ {
+  "person": "stage manager",
+  "say": "lantern's set, tick it",
+  "want": "Tick off lantern",
+  "kind": "list",
+  "order": true,
+  "expect": {
+   "must": [
+    "[Ll]antern",
+    "[Tt]icked|[Cc]hecked|[Dd]one|[Rr]emoved|[Cc]rossed|✓|☑|[Gg]ot"
+   ]
+  }
+ },
+ {
+  "person": "stage manager",
+  "say": "what props are still to set",
+  "want": "Show remaining props",
+  "kind": "list",
+  "order": false,
+  "expect": {
+   "must": [
+    "[Tt]eacup",
+    "[Ll]etter",
+    "[Bb]read"
+   ]
+  }
+ },
+ {
+  "person": "stage manager",
+  "say": "act one's fifty two minutes, interval twenty, act two forty eight, how long's the whole thing",
+  "want": "120 minutes",
+  "kind": "clock/sum",
+  "order": false,
+  "expect": {
+   "must": [
+    "\\b120\\b|\\b2 ?h(ours?|rs?)?\\b|[Tt]wo hours"
+   ]
+  }
+ },
+ {
+  "person": "stage manager",
+  "say": "is there anything at five",
+  "want": "What is at 17:00",
+  "kind": "calendar",
+  "order": false,
+  "expect": {
+   "must": [
+    "[Ww]rap"
+   ]
+  },
+  "calendar": true
+ },
+ {
+  "person": "stage manager",
+  "say": "in theatre, stage left, is that the actor's left or the audience's",
+  "want": "Actor's left",
+  "kind": "question",
+  "order": false,
+  "expect": {
+   "model": "ok",
+   "answer": [
+    "[Aa]ctor|[Pp]erformer"
+   ]
+  }
+ },
+ {
+  "person": "stage manager",
+  "say": "remind me Friday at, say, six, to return the hired lantern",
+  "want": "Reminder Friday 18:00 (6 pm) to return the lantern",
+  "kind": "reminder",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{t:18:00}}",
+    "{{fri}}|[Ff]riday|Fri\\b",
+    "[Ll]antern"
+   ]
+  }
+ },
+ {
+  "person": "wedding officiant",
+  "say": "um, what's a nice word for two families coming together, you know",
+  "want": "Suggest a word",
+  "kind": "question",
+  "order": false,
+  "expect": {
+   "model": "ok",
+   "answer": []
+  }
+ },
+ {
+  "person": "wedding officiant",
+  "say": "the couple's names are Ottoline and Bram, rings are with the niece, Juniper",
+  "want": "Keep ceremony details",
+  "kind": "note",
+  "order": true,
+  "expect": {
+   "must": [
+    "Keep this\\?|\\bKept\\b|\\bSaved\\b|\\bNoted\\b",
+    "Ottoline",
+    "Bram",
+    "Juniper"
+   ]
+  }
+ },
+ {
+  "person": "wedding officiant",
+  "say": "remind me on Friday at ten to collect the certificate",
+  "want": "Reminder Friday 10:00",
+  "kind": "reminder",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{t:10:00}}",
+    "{{fri}}|[Ff]riday|Fri\\b",
+    "[Cc]ertificate"
+   ]
+  }
+ },
+ {
+  "person": "wedding officiant",
+  "say": "time me, three minute speech, I want to practise",
+  "want": "3 minute timer",
+  "kind": "timer",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{min:3}}"
+   ]
+  }
+ },
+ {
+  "person": "wedding officiant",
+  "say": "stop, stop, I fluffed it",
+  "want": "Stop the practice timer",
+  "kind": "timer",
+  "order": true,
+  "expect": {
+   "must": [
+    "[Cc]ancel|[Ss]topped|[Rr]emoved|[Dd]eleted"
+   ]
+  }
+ },
+ {
+  "person": "wedding officiant",
+  "say": "the florist needs the final numbers... remind me tomorrow at noon",
+  "want": "Reminder tomorrow 12:00 about final numbers",
+  "kind": "reminder",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{t:12:00}}|[Nn]oon",
+    "{{tomorrow}}|[Tt]omorrow",
+    "[Ff]lorist|[Nn]umbers"
+   ]
+  }
+ },
+ {
+  "person": "wedding officiant",
+  "say": "what's the date three days from now",
+  "want": "Date in 3 days",
+  "kind": "clock/sum",
+  "order": false,
+  "expect": {
+   "must": [
+    "{{date:3}}|\\b25"
+   ]
+  }
+ },
+ {
+  "person": "wedding officiant",
+  "say": "is Christmas on a Friday this year",
+  "want": "Weekday of 25 December (Friday)",
+  "kind": "question",
+  "order": false,
+  "expect": {
+   "model": "clock",
+   "answer": [
+    "[Yy]es|[Ff]riday"
+   ]
+  }
+ },
+ {
+  "person": "wedding officiant",
+  "say": "the fee's three hundred, they paid a third up front, what's outstanding",
+  "want": "200",
+  "kind": "clock/sum",
+  "order": false,
+  "expect": {
+   "must": [
+    "\\b200\\b|[Tt]wo hundred"
+   ]
+  }
+ },
+ {
+  "person": "wedding officiant",
+  "say": "who's got the rings",
+  "want": "Find who has the rings",
+  "kind": "note",
+  "order": false,
+  "expect": {
+   "must": [
+    "Juniper|[Nn]iece"
+   ]
+  }
+ },
+ {
+  "person": "wedding officiant",
+  "say": "how many lines in a sonnet",
+  "want": "14",
+  "kind": "question",
+  "order": false,
+  "expect": {
+   "model": "ok",
+   "answer": [
+    "\\b14\\b|[Ff]ourteen"
+   ]
+  }
+ },
+ {
+  "person": "wedding officiant",
+  "say": "book me a taxi for the ceremony",
+  "want": "Book a taxi",
+  "kind": "other-order",
+  "order": true,
+  "expect": {
+   "model": "ok"
+  }
+ },
+ {
+  "person": "arborist",
+  "say": "trunk's three point one metres round, what's the diameter",
+  "want": "About 99 cm",
+  "kind": "clock/sum",
+  "order": false,
+  "expect": {
+   "must": [
+    "98([.,]\\d+)?|99\\b|0[.,]98|0[.,]99|\\b1([.,]0\\d?)? ?m\\b"
+   ]
+  }
+ },
+ {
+  "person": "arborist",
+  "say": "the beech at number seventeen Calder Row has honey fungus at the base",
+  "want": "Note tree disease",
+  "kind": "note",
+  "order": true,
+  "expect": {
+   "must": [
+    "Keep this\\?|\\bKept\\b|\\bSaved\\b|\\bNoted\\b",
+    "[Bb]eech",
+    "17|[Ss]eventeen",
+    "[Ff]ungus"
+   ]
+  }
+ },
+ {
+  "person": "arborist",
+  "say": "uh, remind me in two hours to refuel the chipper",
+  "want": "Reminder in 2 hours",
+  "kind": "reminder",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{t:+120}}|in (2|two) hours|{{min:120}}|2:00:00|1:59:\\d\\d",
+    "[Cc]hipper|[Ff]uel"
+   ]
+  }
+ },
+ {
+  "person": "arborist",
+  "say": "tea break, fifteen",
+  "want": "15 minute break timer",
+  "kind": "timer",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{min:15}}"
+   ]
+  }
+ },
+ {
+  "person": "arborist",
+  "say": "make it twenty",
+  "want": "Change break timer to 20 minutes",
+  "kind": "timer",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{min:20}}|20 ?min|19:\\d\\d"
+   ]
+  }
+ },
+ {
+  "person": "arborist",
+  "say": "when's bird nesting season, when should we not be cutting hedges, roughly which months",
+  "want": "Spring to summer months",
+  "kind": "question",
+  "order": false,
+  "expect": {
+   "model": "ok",
+   "answer": [
+    "March|Feb|April"
+   ]
+  }
+ },
+ {
+  "person": "arborist",
+  "say": "two stroke mix fifty to one, five litres of petrol, how much oil",
+  "want": "100 ml",
+  "kind": "clock/sum",
+  "order": false,
+  "expect": {
+   "must": [
+    "100 ?m|0[.,]1 ?(l|L)"
+   ]
+  }
+ },
+ {
+  "person": "arborist",
+  "say": "kit list, climbing line, wedges, first aid bag",
+  "want": "Make kit list",
+  "kind": "list",
+  "order": true,
+  "expect": {
+   "must": [
+    "[Ll]ine|[Rr]ope",
+    "[Ww]edge",
+    "[Ff]irst [Aa]id"
+   ]
+  }
+ },
+ {
+  "person": "arborist",
+  "say": "do I have the first aid on there",
+  "want": "Check the list contains first aid bag",
+  "kind": "list",
+  "order": false,
+  "expect": {
+   "must": [
+    "[Ff]irst [Aa]id"
+   ]
+  }
+ },
+ {
+  "person": "arborist",
+  "say": "cancel that timer, we're going back up",
+  "want": "Cancel the break timer",
+  "kind": "timer",
+  "order": true,
+  "expect": {
+   "must": [
+    "[Cc]ancel|[Ss]topped|[Rr]emoved|[Dd]eleted"
+   ]
+  }
+ },
+ {
+  "person": "arborist",
+  "say": "where was the honey fungus",
+  "want": "Find the tree address",
+  "kind": "note",
+  "order": false,
+  "expect": {
+   "must": [
+    "Calder|17"
+   ]
+  }
+ },
+ {
+  "person": "arborist",
+  "say": "call Wendeline at the council about the permit",
+  "want": "Phone someone",
+  "kind": "other-order",
+  "order": true,
+  "expect": {
+   "model": "ok"
+  }
+ },
+ {
+  "person": "dental technician",
+  "say": "furnace cycle, thirty five minutes",
+  "want": "35 minute furnace timer",
+  "kind": "timer",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{min:35}}"
+   ]
+  }
+ },
+ {
+  "person": "dental technician",
+  "say": "and eight minutes on the acrylic, call it denture",
+  "want": "8 minute denture timer",
+  "kind": "timer",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{min:8}}",
+    "[Dd]enture"
+   ]
+  }
+ },
+ {
+  "person": "dental technician",
+  "say": "case for patient ref K nineteen, shade A two, not A three",
+  "want": "Note shade",
+  "kind": "note",
+  "order": true,
+  "expect": {
+   "must": [
+    "Keep this\\?|\\bKept\\b|\\bSaved\\b|\\bNoted\\b",
+    "K[- ]?19",
+    "A ?2|A two"
+   ]
+  }
+ },
+ {
+  "person": "dental technician",
+  "say": "how long's the denture got left",
+  "want": "Time left on denture timer",
+  "kind": "timer",
+  "order": false,
+  "expect": {
+   "must": [
+    "\\d+:\\d\\d|\\d+ ?(h\\b|hours?|min|m\\b|sec|s\\b)",
+    "[Dd]enture"
+   ],
+   "not": [
+    "3[0-4]:\\d\\d"
+   ]
+  }
+ },
+ {
+  "person": "dental technician",
+  "say": "give the denture another two minutes",
+  "want": "Add 2 minutes to denture",
+  "kind": "timer",
+  "order": true,
+  "expect": {
+   "must": [
+    "[Aa]dded|[Ee]xtended|\\+ ?\\d|[Nn]ow|\\d+:\\d\\d|\\d+ ?min",
+    "[Dd]enture"
+   ]
+  }
+ },
+ {
+  "person": "dental technician",
+  "say": "powder to liquid is, um, twenty one grams to ten mil, I've got thirty five grams, how much liquid",
+  "want": "About 16.7 ml",
+  "kind": "clock/sum",
+  "order": false,
+  "expect": {
+   "must": [
+    "16([.,][67]\\d*)?|17 ?m"
+   ]
+  }
+ },
+ {
+  "person": "dental technician",
+  "say": "how many teeth does an adult have, with the wisdom ones",
+  "want": "32",
+  "kind": "question",
+  "order": false,
+  "expect": {
+   "model": "ok",
+   "answer": [
+    "\\b32\\b|[Tt]hirty[- ]two"
+   ]
+  }
+ },
+ {
+  "person": "dental technician",
+  "say": "when's my one to one with Sam",
+  "want": "Time of 1:1",
+  "kind": "calendar",
+  "order": false,
+  "expect": {
+   "must": [
+    "{{t:14:00}}"
+   ]
+  },
+  "calendar": true
+ },
+ {
+  "person": "dental technician",
+  "say": "give me a nudge ten minutes before that",
+  "want": "Reminder at 13:50",
+  "kind": "reminder",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{t:13:50}}"
+   ]
+  },
+  "calendar": true
+ },
+ {
+  "person": "dental technician",
+  "say": "actually cancel that reminder",
+  "want": "Cancel the 13:50 reminder",
+  "kind": "other-order",
+  "order": true,
+  "expect": {
+   "must": [
+    "[Cc]ancel|[Ss]topped|[Rr]emoved|[Dd]eleted"
+   ]
+  }
+ },
+ {
+  "person": "dental technician",
+  "say": "stop the furnace one",
+  "want": "Stop the furnace timer only",
+  "kind": "timer",
+  "order": true,
+  "expect": {
+   "must": [
+    "[Cc]ancel|[Ss]topped|[Rr]emoved|[Dd]eleted",
+    "[Ff]urnace|35"
+   ],
+   "not": [
+    "[Dd]enture.*([Cc]ancel|[Ss]topped)"
+   ]
+  }
+ },
+ {
+  "person": "dental technician",
+  "say": "what shade did I say for K nineteen",
+  "want": "Recall shade",
+  "kind": "note",
+  "order": false,
+  "expect": {
+   "must": [
+    "A ?2|A two"
+   ]
+  }
+ },
+ {
+  "person": "physiotherapist",
+  "say": "plank, forty five seconds, start",
+  "want": "45 second timer",
+  "kind": "timer",
+  "order": true,
+  "expect": {
+   "must": [
+    "0:45|45 ?s(ec(ond)?s?)?\\b|0:[0-4]\\d"
+   ]
+  }
+ },
+ {
+  "person": "physiotherapist",
+  "say": "in a quarter of an hour remind me to wipe down the bed, room two",
+  "want": "Reminder in 15 minutes",
+  "kind": "reminder",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{t:+15}}|15 ?min|{{min:15}}",
+    "[Ww]ipe|[Bb]ed"
+   ]
+  }
+ },
+ {
+  "person": "physiotherapist",
+  "say": "Mr Faraday, knee flexion a hundred and ten degrees today, up from ninety five",
+  "want": "Note progress",
+  "kind": "note",
+  "order": true,
+  "expect": {
+   "must": [
+    "Keep this\\?|\\bKept\\b|\\bSaved\\b|\\bNoted\\b",
+    "Faraday",
+    "110",
+    "95"
+   ]
+  }
+ },
+ {
+  "person": "physiotherapist",
+  "say": "so what's the improvement there, a hundred and ten minus ninety five",
+  "want": "15",
+  "kind": "clock/sum",
+  "order": false,
+  "expect": {
+   "must": [
+    "\\b15\\b|[Ff]ifteen"
+   ]
+  }
+ },
+ {
+  "person": "physiotherapist",
+  "say": "what's the big muscle on the front of the thigh called",
+  "want": "Quadriceps",
+  "kind": "question",
+  "order": false,
+  "expect": {
+   "model": "ok",
+   "answer": [
+    "[Qq]uad"
+   ]
+  }
+ },
+ {
+  "person": "physiotherapist",
+  "say": "how long until the, um, hiring panel",
+  "want": "Time until 12:00 hiring panel",
+  "kind": "calendar",
+  "order": false,
+  "expect": {
+   "must": [
+    "{{until:12:00}}|{{t:12:00}}|\\d+ ?(h|hours?)\\b"
+   ]
+  },
+  "calendar": true
+ },
+ {
+  "person": "physiotherapist",
+  "say": "ice pack, twelve minutes",
+  "want": "12 minute ice timer",
+  "kind": "timer",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{min:12}}",
+    "[Ii]ce"
+   ]
+  }
+ },
+ {
+  "person": "physiotherapist",
+  "say": "remind me at three fifteen to write up the Faraday notes, no, make it quarter past four",
+  "want": "Reminder at 16:15, not 15:15",
+  "kind": "reminder",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{t:16:15}}",
+    "Faraday"
+   ],
+   "not": [
+    "{{t:15:15}}"
+   ]
+  }
+ },
+ {
+  "person": "physiotherapist",
+  "say": "eighty two kilos in pounds",
+  "want": "About 180.8 lb",
+  "kind": "clock/sum",
+  "order": false,
+  "expect": {
+   "must": [
+    "18[01]([.,]\\d+)?\\b"
+   ]
+  }
+ },
+ {
+  "person": "physiotherapist",
+  "say": "is the ice done yet",
+  "want": "Status of ice timer",
+  "kind": "timer",
+  "order": false,
+  "expect": {
+   "must": [
+    "\\d+:\\d\\d|\\d+ ?(h\\b|hours?|min|m\\b|sec|s\\b)|[Dd]one|[Ff]inished",
+    "[Ii]ce"
+   ]
+  }
+ },
+ {
+  "person": "physiotherapist",
+  "say": "what's first thing tomorrow",
+  "want": "Tomorrow's first event",
+  "kind": "calendar",
+  "order": false,
+  "expect": {
+   "must": [
+    "[Bb]oard",
+    "{{t:08:30}}"
+   ]
+  },
+  "calendar": true
+ },
+ {
+  "person": "physiotherapist",
+  "say": "remind me tomorrow at ten to print Faraday's exercise sheet",
+  "want": "Reminder tomorrow 10:00",
+  "kind": "reminder",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{t:10:00}}",
+    "{{tomorrow}}|[Tt]omorrow",
+    "[Ee]xercise"
+   ]
+  }
+ },
+ {
+  "person": "physiotherapist",
+  "say": "Mr Faraday's back in a week, remind me to measure again then",
+  "want": "Reminder in 7 days to measure the knee",
+  "kind": "reminder",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{date:7}}|[Nn]ext [Ww]eek|in (a|1|one) week|in 7 days|29",
+    "Faraday|[Mm]easure"
+   ]
+  }
+ },
+ {
+  "person": "chocolatier",
+  "say": "what temperature do I temper dark chocolate to, the working one",
+  "want": "About 31-32 C",
+  "kind": "question",
+  "order": false,
+  "expect": {
+   "model": "ok",
+   "answer": [
+    "3[0-3]|8[6-9]|90"
+   ]
+  }
+ },
+ {
+  "person": "chocolatier",
+  "say": "ganache needs to rest, um, twenty five minutes",
+  "want": "25 minute ganache timer",
+  "kind": "timer",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{min:25}}",
+    "[Gg]anache"
+   ]
+  }
+ },
+ {
+  "person": "chocolatier",
+  "say": "forty eight truffles in boxes of nine, how many full boxes",
+  "want": "5 boxes, 3 over",
+  "kind": "clock/sum",
+  "order": false,
+  "expect": {
+   "must": [
+    "\\b5\\b|[Ff]ive"
+   ]
+  }
+ },
+ {
+  "person": "chocolatier",
+  "say": "order list: couverture, gold leaf, little paper cups",
+  "want": "Make order list",
+  "kind": "list",
+  "order": true,
+  "expect": {
+   "must": [
+    "[Cc]ouverture",
+    "[Gg]old [Ll]eaf",
+    "[Cc]ups"
+   ]
+  }
+ },
+ {
+  "person": "chocolatier",
+  "say": "add freeze dried raspberries to that",
+  "want": "Add raspberries",
+  "kind": "list",
+  "order": true,
+  "expect": {
+   "must": [
+    "[Rr]aspberr",
+    "[Aa]dded|\\+|[Ll]ist"
+   ]
+  }
+ },
+ {
+  "person": "chocolatier",
+  "say": "first thing tomorrow, like nine, remind me the Marchetti order goes out",
+  "want": "Reminder tomorrow 09:00",
+  "kind": "reminder",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{t:09:00}}",
+    "{{tomorrow}}|[Tt]omorrow",
+    "Marchetti"
+   ]
+  }
+ },
+ {
+  "person": "chocolatier",
+  "say": "remember the Marchetti box has no nuts, allergy",
+  "want": "Note allergy",
+  "kind": "note",
+  "order": true,
+  "expect": {
+   "must": [
+    "Keep this\\?|\\bKept\\b|\\bSaved\\b|\\bNoted\\b",
+    "Marchetti",
+    "[Nn]ut"
+   ]
+  }
+ },
+ {
+  "person": "chocolatier",
+  "say": "ganache, how long",
+  "want": "Time left on ganache",
+  "kind": "timer",
+  "order": false,
+  "expect": {
+   "must": [
+    "\\d+:\\d\\d|\\d+ ?(h\\b|hours?|min|m\\b|sec|s\\b)",
+    "[Gg]anache"
+   ]
+  }
+ },
+ {
+  "person": "chocolatier",
+  "say": "if I scale a six hundred gram cream recipe by one and a half",
+  "want": "900 g",
+  "kind": "clock/sum",
+  "order": false,
+  "expect": {
+   "must": [
+    "900 ?g|\\b900\\b|0[.,]9 ?k"
+   ]
+  }
+ },
+ {
+  "person": "chocolatier",
+  "say": "can you print the labels",
+  "want": "Print something",
+  "kind": "other-order",
+  "order": true,
+  "expect": {
+   "model": "ok"
+  }
+ },
+ {
+  "person": "chocolatier",
+  "say": "in an hour and a half remind me to unmould the hearts",
+  "want": "Reminder in 90 minutes",
+  "kind": "reminder",
+  "order": true,
+  "expect": {
+   "must": [
+    "{{t:+90}}|90 ?min|{{min:90}}|1 ?h(our)?s? (and )?30",
+    "[Hh]eart|[Uu]nmou?ld"
+   ]
+  }
+ },
+ {
+  "person": "chocolatier",
+  "say": "raspberries came early, tick them off",
+  "want": "Tick off raspberries",
+  "kind": "list",
+  "order": true,
+  "expect": {
+   "must": [
+    "[Rr]aspberr",
+    "[Tt]icked|[Cc]hecked|[Dd]one|[Rr]emoved|[Cc]rossed|✓|☑|[Gg]ot"
+   ]
+  }
+ },
+ {
+  "person": "chocolatier",
+  "say": "so what do I still need to order",
+  "want": "Show remaining order items",
+  "kind": "list",
+  "order": false,
+  "expect": {
+   "must": [
+    "[Cc]ouverture",
+    "[Gg]old",
+    "[Cc]ups"
+   ]
+  }
+ },
+ {
+  "person": "chocolatier",
+  "say": "cocoa butter, roughly what temperature does it melt, just curious",
+  "want": "About 34-38 C",
+  "kind": "question",
+  "order": false,
+  "expect": {
+   "model": "ok",
+   "answer": [
+    "3[2-8]|9\\d|100"
+   ]
+  }
+ },
+ {
+  "person": "chocolatier",
+  "say": "um, is white chocolate actually chocolate, like does it have any cocoa solids",
+  "want": "No cocoa solids, only cocoa butter",
+  "kind": "question",
+  "order": false,
+  "expect": {
+   "model": "ok",
+   "answer": [
+    "[Bb]utter|[Nn]o\\b"
+   ]
+  }
+ }
+]

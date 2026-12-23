@@ -183,13 +183,13 @@ test("time's up: the ring blinks as a whole, the name and the words stay, and a 
     const g = worn(), note = `${lang} ${label}`; g.tools.take({ ...TIMER, lang, seconds: 600, label }); g.pass(600); fits(g.scene, note);
     const lit = g.scene; assert.match(g.shapes(), /bell/); assert.doesNotMatch(g.shapes(), /0:0|ago|前/); g.pass(1); fits(g.scene, note); assert.doesNotMatch(g.shapes(), /bell|circle/, 'dark for a second');
     if (g.scene.pictures.length === 3) assert.equal(g.scene.pictures.at(-1).key, lit.pictures.at(-1).key, 'the words beside it are not sent again'); assert.match(g.text, /█|\u3000/);
-    g.pass(15); assert.match(g.shapes(), lang === 'en' ? /0:15 ago/ : /0:15前/); fits(g.scene, note); g.tools.tap(); assert.equal(g.home, 1); assert.equal(g.tools.note, '');
+    g.pass(15); assert.match(g.shapes(), lang === 'en' ? /0:15 ago/ : /0:15前/); fits(g.scene, note); g.pass(1); g.tools.tap(); assert.equal(g.home, 1); assert.equal(g.tools.note, '');
   }
-  const two = worn(); two.tools.take({ ...TIMER, timers: [{ seconds: 60, label: LONG }, { seconds: 60, label: 'eggs' }] }); two.pass(80); fits(two.scene, 'two'); assert.match(two.shapes(), /One more is up too/); assert.match(two.text, /One more is up too/); two.tools.tap(); assert.match(two.shapes(), /Eggs/); assert.doesNotMatch(two.shapes(), /One more/); two.tools.tap(); assert.equal(two.home, 1);
+  const two = worn(); two.tools.take({ ...TIMER, timers: [{ seconds: 60, label: LONG }, { seconds: 60, label: 'eggs' }] }); two.pass(80); fits(two.scene, 'two'); assert.match(two.shapes(), /One more is up too/); assert.match(two.text, /One more is up too/); two.pass(1); two.tools.tap(); assert.match(two.shapes(), /Eggs/); assert.doesNotMatch(two.shapes(), /One more/); two.pass(1); two.tools.tap(); assert.equal(two.home, 1);
   const hour = worn(), at = hour.now + 1800000, d = new Date(at); hour.tools.take({ ...TIMER, seconds: 1800, label: 'call home', at, clock: d.getHours() * 60 + d.getMinutes() }); fits(hour.scene, 'reminder'); assert.match(hour.shapes(), /in 30 min[^]*Works while CanUEven/); assert.match(hour.text, /14:30|2:30 PM/);
   hour.pass(1800); assert.match(hour.shapes(), /Time's up[^]*Call home[^]*(?:14:30|2:30 PM)/); assert.match(hour.text, /Call home\n(?:14:30|2:30 PM)/);
   // over an app's list and over the steps: what was there comes back
-  const over = worn(); over.tools.take({ ...TIMER, seconds: 60, label: 'tea' }); over.tools.take({ kind: 'list', do: 'start', title: 'Shopping', items: ['milk'], lang: 'en' }); over.pass(61); assert.match(over.shapes(), /bell|Time's up/); over.tools.tap(); assert.match(over.shapes(), /milk/);
+  const over = worn(); over.tools.take({ ...TIMER, seconds: 60, label: 'tea' }); over.tools.take({ kind: 'list', do: 'start', title: 'Shopping', items: ['milk'], lang: 'en' }); over.pass(61); assert.match(over.shapes(), /bell|Time's up/); over.pass(1); over.tools.tap(); assert.match(over.shapes(), /milk/);
 });
 test('the clock is drawn in every language, and says what runs on behind it', () => {
   for (const lang of LANGS) { const g = worn(); g.tools.take({ kind: 'clock', lang }); fits(g.scene, lang); g.tools.take({ ...TIMER, lang, seconds: 60, label: LONG }); g.tools.take({ kind: 'clock', lang }); fits(g.scene, lang); assert.match(g.text, /up at|到点|到點/); }

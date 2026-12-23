@@ -55,7 +55,7 @@ test('an app hears, asks, finds and keeps: in its own file and nowhere else, not
   // the service that builds gets the code, the wish and what the calendar can do
   await w.ask('Who is Quittenbart?');
   await does('app-open', { id: PLAIN, lang: 'en' }); await shows(/ready/); await touch(); await shows(/Listening/); await does('app-sound', { s: v.id, hear: v.hear, sound: sound().toString('base64') }); await shows(/has a mistake/); await does('app-close', { s: v.id });
-  for (const [route, body] of [['own-apps-change', { id: ONE, request: 'make it larger' }], ['own-apps-repair', { id: ONE }], ['own-apps-repair', { id: PLAIN }]]) {
+  for (const [route, body] of [['own-apps-change', { id: ONE, request: 'make it larger', stays: false, since: Date.now() + 1 }], ['own-apps-repair', { id: ONE }], ['own-apps-repair', { id: PLAIN }]]) {
     const n = builds.asked.length; assert.ok((await w.post(`pc/${route}`, body, pc)).status === 200, route);
     for (const end = Date.now() + 15000; builds.asked.length === n || (await w.get('pc/own-apps', pc)).json.jobs.some((j) => j.state === 'building');) { assert.ok(Date.now() < end, route); await new Promise((r) => { setTimeout(r, 20); }); }
   }

@@ -11,6 +11,7 @@
 //   - An app that hangs or fails is stopped, and its place on the display says so.
 //   - Without a sign of the page an app stands still, and after two minutes it is closed.
 //   - A touch sent before the app was closed is still carried out, as far as the app goes at once.
+import { AsyncLocalStorage } from 'node:async_hooks';
 import crypto from 'node:crypto';
 import { openBox, LIMITS } from './box.mjs';
 import { layout, under, linesOf, pagesOf, oneLine, exact, seen } from './screen.mjs';
@@ -28,6 +29,10 @@ const NEWS_MS = 60000;                     // a save this long after a touch is 
 const YES_MS = 800;                        // a yes sooner than this after the question appeared was meant for something else
 const MOST_SENTENCE = 200;                 // characters of the sentence said() may answer
 const SAID_MS = 1500, SAID_START_MS = 5000, UNDO_MS = 10 * 60000;   // for a sentence an app takes without being opened; for its box to be there; to take it back
+/** A tap the person has confirmed runs the sentence again and may take longer: they are waiting for that one thing.
+ *  confirmed.run(told, ...): told.late says afterwards that an app was still too slow. */
+export const confirmed = new AsyncLocalStorage();
+export const TAPPED = { ms: 5000 };
 const SPEAK_MS = 300, STUCK_MS = 1000;
 const TOUCH_MS = 8000;                     // a touch allows a recording for this long
 const HEAR_MS = 60000, TYPE_MS = 10 * 60000, ASK_MS = 2 * 60000;
@@ -41,6 +46,7 @@ const WORDS = {
     addTodo: '{app}: add this to your to-do list ({where})?', tick: '{app}: tick this off in your to-do list ({where})?', due: 'Due: {day}', only: 'your connector', reads: 'It may look from now on and keep what it finds on this computer.', changes: 'It asks before each change.', stopped: 'I stopped listening, so nothing was heard. Go on, and say it again.',
     late: 'The question waited too long, so nothing was changed.',
     changed: 'It changed meanwhile. It is now: {now}',
+    elsewhere: 'This changed on another screen. Say it again.',
     passes: 'What it finds there can be sent on to {others}, and the other way round.', allow: "Tap: allow   Double tap: don't", change: '{app} wants to change something in {where}:', removes: '{app} wants to DELETE something in {where}:', does: "Tap: do it   Double tap: don't", rest: "Tap: read on   Double tap: don't",
     speak: 'Tap: talk   Double tap: skip', hearing: 'Listening...   Tap: done   Double tap: skip', moment: 'One moment...', listens: '{app} wants to listen', typing: 'Type it in the box below.', typingKeys: 'Double tap: skip', said: 'You said no to that.', sample: 'Sample', which: 'Which one may {app} look at?', pick: 'Tap: choose   Swipe: move',
     notConnected: '{app} needs "{what}", and that is not connected. Open Connectors in CanUEven on the computer.', cloud: '{app} has looked at what you connected, and the AI in use is a cloud service. Allow that first, under Connectors in CanUEven on the computer.', stays: '{app} was made, changed or used while Work IQ was on, so it asks only an AI on this computer, and the AI in use is somewhere else.', noModel: 'The AI did not answer.', mic: 'The microphone did not start.',
@@ -54,6 +60,7 @@ const WORDS = {
     addTodo: '“{app}”：把这一项放进你的待办清单（{where}）吗？', tick: '“{app}”：在你的待办清单（{where}）里把这一项勾掉吗？', due: '期限：{day}', only: '你连接的服务', reads: '以后它都可以查看，并把看到的内容保存在这台电脑上。', changes: '每次改动之前都会先问你。', stopped: '刚才停止了收听，什么也没听到。请继续，再说一次。',
     late: '这个问题等得太久了，什么都没有改动。',
     changed: '它在此期间有了变化，现在是：{now}',
+    elsewhere: '另一个屏幕上改过了，请再说一次。',
     passes: '它在那里看到的内容可能会发送到 {others}，反过来也一样。', allow: '轻点：允许   点两下：不允许', change: '“{app}”想改动 {where} 里的内容：', removes: '“{app}”想删除 {where} 里的内容：', does: '轻点：执行   点两下：不要', rest: '轻点：继续看   点两下：不要',
     speak: '轻点：说话   点两下：跳过', hearing: '正在听……   轻点：说完   点两下：跳过', moment: '请稍等……', listens: '“{app}”想听你说话', typing: '请在下面的框里输入。', typingKeys: '点两下：跳过', said: '你没有同意。', sample: '示例', which: '“{app}”可以查看哪一个？', pick: '轻点：选择   滑动：移动',
     notConnected: '“{app}”需要“{what}”，但还没有连接。请在电脑上的 CanUEven 里打开“连接”。', cloud: '“{app}”看过你连接的内容，而现在用的 AI 是云端服务。请先在电脑上的 CanUEven 的“连接”里允许。', stays: '“{app}”是在 Work IQ 开着时制作、修改或用过的，只能问这台电脑上的 AI，而现在用的 AI 不在这台电脑上。', noModel: 'AI 没有回答。', mic: '麦克风没有打开。',
@@ -127,11 +134,11 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
       const { shapes, words, bottom } = s.screen;
       Object.assign(s, { page: 0, pages: 1, marked: false });
       // words that have to be there (while Work IQ is on) stand over the picture, not under what an app may paint
-      const over = s.mark ? [{ box: [0, 222, 576, 34], fill: 0 }, { text: oneLine(s.mark), at: [288, 239], size: 20, align: 'center', light: 10, room: 560 }] : [];
-      s.picture = { shapes: [...shapes, ...over], bottom: under(bottom, w.close, s.sample ? w.sample : ''), words: [...(s.sample && !words.includes(w.sample) ? [w.sample] : []), words, ...(s.mark ? [s.mark] : [])].join('. ') };
-      return layout({ top: null, body: words || name, bottom }, { name, close: w.close, more: w.more, mark: s.mark, tag: s.sample ? w.sample : '' }).lines;
+      const over = [s.mark, s.zoneLine].filter(Boolean).flatMap((t, i) => [{ box: [0, 222 - 34 * i, 576, 34], fill: 0 }, { text: oneLine(t), at: [288, 239 - 34 * i], size: 20, align: 'center', light: 10, room: 560 }]);
+      s.picture = { shapes: [...shapes, ...over], bottom: under(bottom, w.close, s.sample ? w.sample : ''), words: [...(s.sample && !words.includes(w.sample) ? [w.sample] : []), words, ...[s.mark, s.zoneLine].filter(Boolean)].join('. ') };
+      return layout({ top: null, body: words || name, bottom }, { name, close: w.close, more: w.more, mark: s.mark, note: s.zoneLine, tag: s.sample ? w.sample : '' }).lines;
     }
-    const l = layout(s.screen ?? { top: null, body: s.started ? w.nothing : w.opening, bottom: null }, { page: s.page, follow: s.has.includes('up') && s.has.includes('down'), name, close: w.close, more: w.more, mark: s.mark, tag: s.sample ? w.sample : '' });
+    const l = layout(s.screen ?? { top: null, body: s.started ? w.nothing : w.opening, bottom: null }, { page: s.page, follow: s.has.includes('up') && s.has.includes('down'), name, close: w.close, more: w.more, mark: s.mark, note: s.zoneLine, tag: s.sample ? w.sample : '' });
     s.page = l.page; s.pages = l.pages; s.marked = l.marked;
     return l.lines;
   }
@@ -427,7 +434,7 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
   // ---- running -----------------------------------------------------------------------------------------------------------
   async function start(s) {
     const w = s.words, code = store.code(s.app);
-    Object.assign(s, { stale: false, screen: null, page: 0, pages: 1, problem: null, started: false, lates: 0, misses: 0, refused: new Set(), known: new Map(), allowing: {}, noAt: 0, stuck: false, picking: {}, sample: samples(s.app), waits: new Set(), startDone: false, heardLast: false, mark: '', has: [], paused: false });
+    Object.assign(s, { stale: false, midway: false, screen: null, page: 0, pages: 1, problem: null, started: false, lates: 0, misses: 0, refused: new Set(), known: new Map(), allowing: {}, noAt: 0, stuck: false, picking: {}, sample: samples(s.app), waits: new Set(), startDone: false, heardLast: false, mark: '', has: [], paused: false });
     let box = null;
     const mine = (fn) => (...a) => { if (s.box === box && !s.closed) fn(...a); };  // a box that was ended says nothing any more
     const lasts = (fn) => (...a) => { if (s.box === box) fn(...a); };             // what stays after a close: kept, reminders, the line
@@ -436,16 +443,20 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
       on: {
         show: mine((screen) => inScript(s, screen, mine((x) => { s.screen = x; s.heardLast = false; if (s.fresh) { s.page = 0; s.fresh = false; } draw(s); }))),
         save: lasts((changed) => {
-          if (s.stale) return;                                                        // made from a copy that is behind: it would undo the newer one
+          if (s.stale) {                                                              // made from a copy that is behind: it would undo the newer one
+            if (s.midway && [...changed].some(([k, v]) => JSON.stringify(dataOf(s.app).map.get(k)) !== v)) elsewhere(s);
+            return;
+          }
           const d = dataOf(s.app); let news = false;
           // each box holds only its own copy to the limit: two pages of one app must not keep more between them
           if (tooMuch(new Map([...d.map, ...[...changed].map(([k, v]) => [k, JSON.parse(v)])]), d.map)) { s.stale = true; return; }
           for (const [k, v] of changed) { if (JSON.stringify(d.map.get(k)) !== v) news = true; d.map.set(k, JSON.parse(v)); }
           // the same app on another page has its own copy, and its next save would undo this one. Only what follows a touch counts: a clock that saves would set two pages against each other
-          if (news && now() - s.touchAt < NEWS_MS) for (const o of sessions.values()) if (o !== s && o.app === s.app && !o.waits.size && !o.dialogs.length) o.stale = true;
+          // one in the middle of something (a question, the microphone, a wait) is behind too: what it was doing is then said to be lost
+          if (news && now() - s.touchAt < NEWS_MS) for (const o of sessions.values()) if (o !== s && o.app === s.app) { o.midway ||= Boolean(o.waits.size || o.dialogs.length); o.stale = true; }
           d.fresh = true; if (!d.timer) { d.timer = setTimeout(() => writeData(s.app), 1500); d.timer.unref?.(); } }),
         call: mine((c) => call(s, box, c)),
-        remind: lasts((r) => inScript(s, r, lasts((x) => { if (!s.stale) remind(s, x); }))),
+        remind: lasts((r) => inScript(s, r, lasts((x) => { if (!s.stale) remind(s, x); else if (s.midway) elsewhere(s); }))),
         home: lasts((h) => inScript(s, h, lasts((x) => {
           if (s.stale) return;
           leaveLine(s, x);
@@ -471,6 +482,12 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
     s.started = true;
     draw(s);
     beat(s, box, 1000);
+  }
+  /** What was said or chosen here cannot go into what another page has kept since. A tap starts again with that. */
+  function elsewhere(s) {
+    if (s.closed || s.problem?.elsewhere) return;
+    s.problem = { text: s.words.elsewhere, soft: true, elsewhere: true };
+    draw(s);
   }
   /** A page that is behind stands still until it is touched: then its box starts again with what is kept now. Never
    *  by itself: two pages would start each other again and again, and a start can end a turn that runs on the other. */
@@ -558,18 +575,21 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
   async function hearOut(s, words, found) {
     const out = { screen: null, said: '', saves: new Map(), asked: [] };
     let ok = true, isOver;
+    const tap = confirmed.getStore(), late = () => { if (tap) tap.late = true; return null; };
     const over = new Promise((r) => { isOver = r; }), no = () => { ok = false; isOver(); };
     const box = openBox({
-      code: store.code(s.app), lang: s.lang, hour12: s.hour12, said: true, kept: Object.fromEntries(dataOf(s.app).map), limits,
-      on: { show: (x) => { out.screen = x; }, save: (changed) => { for (const [k, v] of changed) out.saves.set(k, v); }, remind: (x) => out.asked.push(['remind', x]), home: (x) => out.asked.push(['home', x]), notMine: no, sentence: ({ text }) => { out.said = [...seen(text).replace(/\s+/g, ' ').trim()].slice(0, MOST_SENTENCE).join(''); }, failed: no, late: no, ended: no, settled: (what) => { if (what === 'said') isOver(); } },
+      code: store.code(s.app), lang: s.lang, hour12: s.hour12, said: true, kept: Object.fromEntries(dataOf(s.app).map), limits: tap ? { turnMs: TAPPED.ms, ...limits } : limits,
+      on: { show: (x) => { out.screen = x; }, save: (changed) => { for (const [k, v] of changed) out.saves.set(k, v); }, remind: (x) => out.asked.push(['remind', x]), home: (x) => out.asked.push(['home', x]), notMine: no, sentence: ({ text }) => { out.said = [...seen(text).replace(/\s+/g, ' ').trim()].slice(0, MOST_SENTENCE).join(''); }, failed: no, late: () => { late(); no(); }, ended: (why) => { if (why === 'slow') late(); no(); }, settled: (what) => { if (what === 'said') isOver(); } },
     });
     letGo(s.app);
     try {
       let timer;
       const within = (ms, what) => Promise.race([what, new Promise((r) => { timer = setTimeout(() => r(null), ms); })]).finally(() => clearTimeout(timer));
       const ready = await within(SAID_START_MS, box.ready);
-      if (!ready?.ok || !ready.has.includes('said')) return null;
-      if (await within(SAID_MS, Promise.all([box.said(words, found), over]).then(() => true)) === null || !ok || !(out.screen || out.said)) return null;
+      if (ready === null) return late();
+      if (!ready.ok || !ready.has.includes('said')) return null;
+      if (await within(tap ? TAPPED.ms : SAID_MS, Promise.all([box.said(words, found), over]).then(() => true)) === null) return late();
+      if (!ok || !(out.screen || out.said)) return null;
       const turned = (x) => new Promise((r) => { inScript(s, x, r); });
       if (out.said) out.said = (await turned({ text: out.said })).text;
       out.screen = out.screen ? await turned(out.screen) : { top: null, body: out.said };      // a sentence and no picture: then that is what is shown
@@ -579,11 +599,11 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
   }
   /** Its screen as the page gets it, with a bottom line that is CanUEven's. */
   function visitView(s, screen, bottom) {
-    const w = s.words, tag = s.sample ? w.sample : '', more = { name: s.about.name, close: w.close, more: w.more, tag };
+    const w = s.words, tag = s.sample ? w.sample : '', more = { name: s.about.name, close: w.close, more: w.more, tag, note: s.zoneLine };
     if (!screen?.shapes) return { lines: layout({ ...screen, bottom }, more).lines };
     return {
       lines: layout({ top: null, body: screen.words || s.about.name, bottom }, more).lines,
-      picture: { shapes: screen.shapes, bottom: under(bottom, w.close, tag), words: [...(tag && !screen.words.includes(tag) ? [tag] : []), screen.words].join('. ') },
+      picture: { shapes: [...screen.shapes, ...(s.zoneLine ? [{ box: [0, 222, 576, 34], fill: 0 }, { text: oneLine(s.zoneLine), at: [288, 239], size: 20, align: 'center', light: 10, room: 560 }] : [])], bottom: under(bottom, w.close, tag), words: [...(tag && !screen.words.includes(tag) ? [tag] : []), screen.words, ...(s.zoneLine ? [s.zoneLine] : [])].join('. ') },
     };
   }
   /** Would there be less than before: something kept is empty now, or a list in it is shorter or a part of it gone? Looked at here, for an app can be wrong about it. */
@@ -618,7 +638,8 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
   /** The app's name and CanUEven's own words, in the wearer's language. */
   async function wordsFor(app, lang, ctx) {
     const about = await inWords(store.get(app), lang, ctx.script), own = lang === 'en' ? WORDS.en : WORDS.zh;
-    return { about, words: lang === 'en' ? own : Object.fromEntries(await Promise.all(Object.entries(own).map(async ([k, v]) => [k, await ctx.script(v)]))) };
+    const zoneLine = ctx.zoneLine && lang !== 'en' ? await ctx.script(ctx.zoneLine) : ctx.zoneLine ?? '';
+    return { about, zoneLine, words: lang === 'en' ? own : Object.fromEntries(await Promise.all(Object.entries(own).map(async ([k, v]) => [k, await ctx.script(v)]))) };
   }
 
   /** One touch for an open app. When the app is closed meanwhile (s is in leaving), it still goes to the app, but not one that was meant for a question. */
@@ -628,7 +649,7 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
     if (sealed || (s.closed && !carried)) return sent(s);
     const d = s.dialogs[0], onThis = Number(n) === s.n;
     if (d) {
-      if (what === 'no') { if (onThis) { s.noAt = now(); d.done(d.kind === 'hear' || d.kind === 'busy' ? {} : false); } }
+      if (what === 'no') { if (onThis) { s.noAt = now(); s.midway = false; d.done(d.kind === 'hear' || d.kind === 'busy' ? {} : false); } }
       else if (d.kind === 'pick') {
         if (onThis && what === 'tap' && Number(shownFor) >= YES_MS) d.done(d.options[d.at]);
         else if (what !== 'tap') { d.at = Math.max(0, Math.min(d.options.length - 1, d.at + (what === 'up' ? -1 : 1))); draw(s); }
@@ -640,11 +661,12 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
     }
     if (!['tap', 'up', 'down'].includes(what)) return answer(s);
     if (s.problem) {
-      if (what === 'tap' && s.problem.soft) { if (onThis || !s.problem.late) { s.problem = null; draw(s); } }    // a late tap was meant for the question
+      if (what === 'tap' && s.problem.elsewhere) await renew(s);
+      else if (what === 'tap' && s.problem.soft) { if (onThis || !s.problem.late) { s.problem = null; draw(s); } }    // a late tap was meant for the question
       else if (what === 'tap') { s.problem = null; await Promise.race([begin(s), sleep(2500)]); draw(s); }
       return answer(s);
     }
-    if (behind(s)) { await renew(s); return answer(s); }                        // the touch was meant for what is no longer so
+    if (behind(s)) { const { midway } = s; await renew(s); if (midway) elsewhere(s); return answer(s); }    // the touch was meant for what is no longer so
     if (what !== 'tap' && s.pages > 1 && !s.marked && !(what === 'up' ? s.page === 0 : s.page === s.pages - 1)) { s.page += what === 'up' ? -1 : 1; draw(s); return answer(s); }
     if (s.waits.size && !s.startDone) return answer(s);                       // still waiting for what start(g) asked for: the app is not ready for a touch
     if (!s.box || !s.started || !s.has.includes(what) || s.box.waiting >= 5) return answer(s);
@@ -717,10 +739,10 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
     },
     /** Opens an app for a page. ctx: what a feature works with (features/index.mjs), not tied to one request. */
     async open(app, { lang = 'en', hour12, ctx }) {
-      const { about, words } = await wordsFor(app, lang, ctx);
+      const { about, words, zoneLine } = await wordsFor(app, lang, ctx);
       while (sessions.size >= SESSIONS) close([...sessions.values()].sort((a, b) => a.seenAt - b.seenAt)[0].id);
       const s = {
-        id: newId(), app, about, lang, hour12: typeof hour12 === 'boolean' ? hour12 : undefined, words, ctx, n: 0, key: '', lines: null, sentAt: 0, seenAt: now(), lookers: new Set(), bell: null, dialogs: [],
+        id: newId(), app, about, lang, hour12: typeof hour12 === 'boolean' ? hour12 : undefined, words, zoneLine, ctx, n: 0, key: '', lines: null, sentAt: 0, seenAt: now(), lookers: new Set(), bell: null, dialogs: [],
         touchAt: 0, tapAt: 0, touchUsed: true, noAt: 0, fresh: false, closed: false, sealed: false, stop: new AbortController(), asks: new AbortController(), box: null,
       };
       sessions.set(s.id, s);
@@ -818,6 +840,7 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
     hidden,
     openNow: () => [...sessions.values()].map((s) => ({ session: s.id, app: s.app })),
     flush,
+    kept: (id, key) => dataOf(id).map.get(key),                                 // as it is now, saved or not yet
     end() { clearInterval(sweeper); for (const id of [...sessions.keys()]) close(id); for (const s of [...leaving]) gone(s); flush(); },
   };
 }
