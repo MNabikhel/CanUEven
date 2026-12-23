@@ -284,7 +284,7 @@
     .cards .title { display: block; } .cards .title small { display: block; } .cards p { display: none; }
     summary { grid-template-columns: fit-content(60%) minmax(0, 1fr); min-height: 3.25rem; } details > .in { margin-left: 0; }
     summary > span:last-child { justify-content: flex-end; text-align: right; }
-    .touches { grid-template-columns: 1fr 1fr; }
+    .touches { grid-template-columns: repeat(2, minmax(0, 1fr)); } .touches .btn { white-space: normal; }
     #things-send textarea { font-size: 1rem; }
     #things summary { grid-template-columns: minmax(0, 1fr) auto; } #things summary > .title { grid-column: 1; } #things summary .about { display: none; }
     .mine > li { grid-template-columns: minmax(0, 1fr) auto; } .mine .about { grid-column: 1 / -1; grid-row: 2; } .mine .under { grid-column: 1 / -1; }
@@ -490,7 +490,7 @@
         <h2>This computer</h2>
         <div>
           <p id="lm-cannot" hidden></p>
-          <p id="lm-about">Free and private: nothing you ask leaves this computer. It needs LM Studio.</p>
+          <p id="lm-about">Free and private: what you ask is answered on this computer. It needs LM Studio.</p>
           <p id="lm-unopened" hidden>LM Studio is installed but has not been opened yet. Open it once, the way you open any program. CanUEven does the rest.</p>
           <p class="small soft" id="lm-opened" style="margin-top:12px" hidden>Opened it already? In LM Studio, go to the Developer tab and switch the server on.</p>
           <div id="lm-direct" hidden>
@@ -580,8 +580,6 @@
         </div>
       </div>
     </div>
-    <!-- asked once, when something can answer: panel/memory-ask.js -->
-    <div class="gap" id="memory-ask" style="max-width:34em" hidden></div>
   </section>
 
   <!-- ================= Try it: without the glasses; the sentences come from glasses/sayings.js (panel/look.js) ================= -->
@@ -724,7 +722,7 @@
     <form id="form" autocomplete="off" inert>
       <div class="pair gap"><h2 id="from-title">Where the answers come from</h2><div>
         <div role="radiogroup" aria-labelledby="from-title">
-          <label class="option"><input type="radio" name="provider" value="lmstudio"><span>LM Studio on this computer<small>Private. Questions and answers never leave this computer.</small></span></label>
+          <label class="option"><input type="radio" name="provider" value="lmstudio"><span>LM Studio on this computer<small>Answered on this computer.</small></span></label>
           <label class="option"><input type="radio" name="provider" value="openai"><span>ChatGPT<small>Needs your own key from OpenAI.</small></span></label>
           <label class="option"><input type="radio" name="provider" value="anthropic"><span>Claude<small>Needs your own key from Anthropic.</small></span></label>
         </div>
@@ -883,7 +881,7 @@ npx -y @microsoft/workiq ask -q "When is my next meeting?"</pre>
       <div class="save arrive" id="save-bar">
         <span id="unsaved"></span><span id="saved" role="status" hidden></span>
         <button class="btn" type="button" id="undo">Undo</button>
-        <button class="btn next" type="submit" id="save">Save</button>
+        <button class="btn next" type="submit" id="save" aria-describedby="unsaved">Save</button>
       </div>
     </form>
   </section>

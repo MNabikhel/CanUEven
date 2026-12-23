@@ -142,6 +142,11 @@ test('the model is told the date when a question needs it, and only then', () =>
   assert.equal(nowNote('What day is tomorrow in history?', NOW, 'Europe/Berlin'), ' (Now it is Monday 21 December 2026, 16:24.)');
   assert.equal(nowNote('今年有什么新电影', NOW, 'Asia/Shanghai'), '（现在是2026年12月21日星期一 23:24。）');
   assert.equal(nowNote('Who wrote Dune?', NOW), '');
+  // asking how long there is, or for the time politely, is asking about now: without the clock the model makes it up
+  for (const q of ['how long till quarter past eight', 'could you tell me the time please', 'how long have I got', 'how many minutes till two thirty', 'I need to be back by nine, how long have I got left']) {
+    assert.ok(nowNote(q, NOW, 'Europe/Berlin'), q);
+  }
+  assert.equal(nowNote('how long do I boil an egg', NOW), '');
   assert.ok(nowNote('what happened today', NOW, 'Not/AZone'));
 });
 

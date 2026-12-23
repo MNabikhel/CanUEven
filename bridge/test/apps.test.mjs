@@ -549,7 +549,11 @@ test('an app can be changed: the model gets the app and the wish, and the new ve
 test('a change can be undone, once', async () => {
   assert.equal((await list(port)).find((a) => a.id === pong).canUndo, true);
   assert.equal((await post(port, `apps/${pong}/undo`, {}, phone)).status, 404, 'not from the phone');
-  assert.equal((await post(port, `apps/${pong}/undo`)).status, 200);
+  const stale = await post(port, `apps/${pong}/undo`, { seen: 1 });
+  assert.equal(stale.status, 409, 'a window that shows an older app takes nothing back');
+  assert.match(stale.json.error, /changed somewhere else/);
+  assert.equal((await list(port)).find((a) => a.id === pong).canUndo, true);
+  assert.equal((await post(port, `apps/${pong}/undo`, { seen: (await list(port)).find((a) => a.id === pong).updated })).status, 200);
   const back = (await list(port)).find((a) => a.id === pong);
   assert.equal(back.name, 'Pong');
   assert.equal(back.canUndo, false);

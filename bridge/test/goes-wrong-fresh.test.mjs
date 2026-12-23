@@ -1,0 +1,90 @@
+// A touch meant for the screen before does nothing on the one that has just taken its place; an app's reminder
+// waits for what the wearer is in the middle of; a phone clock set back does not stop the asking.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { makeTools } from '../glasses/index.js';
+
+const NOW = Date.parse('2026-12-23T14:00:00Z');
+const page = (answers = {}) => {
+  const sent = [], gets = [];
+  const p = { time: NOW, text: '', sent, gets };
+  p.tools = makeTools({
+    now: () => p.time, draw: (text) => { p.text = text; }, home: () => { p.text = 'HOME'; },
+    post: async (route, body) => { sent.push(route); return answers[route]?.(body) ?? { ok: true }; },
+    get: async (route) => { gets.push(route); return answers[route]?.() ?? {}; },
+  });
+  p.wait = async (ms) => { p.time += ms; p.tools.tick(); await new Promise((r) => setImmediate(r)); };
+  return p;
+};
+const ring = async (p) => { p.tools.behind({ kind: 'timer', do: 'start', seconds: 60, label: 'tea' }); };
+const offers = [
+  ['a message to send', { kind: 'connect', id: 'a', connector: 'Mail', title: 'Send a message', lines: ['To: Sam', 'Text: hi'] }, 'connect-yes'],
+  ['a reminder to set', { kind: 'reminders', do: 'set', id: 'b', text: 'Friday 9:00\ncall Sam' }, 'reminders-yes'],
+  ['an app to make, which costs time', { kind: 'builder', do: 'offer', ticket: 't', ask: 'a score counter' }, 'builder-start'],
+];
+for (const [what, tool, route] of offers) {
+  test(`a timer rings over ${what}: the second of two quick taps does not say yes`, async () => {
+    const p = page();
+    await ring(p);
+    assert.equal(p.tools.take(tool), true);
+    await p.wait(61000);
+    assert.equal(p.tools.rings, true, p.text);
+    await p.wait(1000);
+    p.tools.tap(); await p.wait(250); p.tools.tap(); await p.wait(10);
+    assert.deepEqual(p.sent.filter((r) => r === route), [], p.text);
+    await p.wait(1000);
+    p.tools.tap(); await p.wait(10);
+    assert.ok(p.sent.includes(route), `a tap meant for it still says yes: ${p.sent}`);
+  });
+}
+
+
+// ---- an app's reminder ----
+const due = (extra = {}) => ({ 'app-reminders': () => ({ reminders: [{ id: 'r', in: 5000 }] }), 'app-due': () => ({ name: 'Tea', text: 'stand up', lang: 'en' }), ...extra });
+
+test('an app\'s reminder does not throw away "Which one?" or "Delete it?"', async () => {
+  for (const tool of [{ kind: 'app', do: 'list', apps: [{ id: 'a', name: 'Score', group: 'fun' }] }, { kind: 'app', do: 'delete', ticket: 't', name: 'Score' }]) {
+    const p = page(due());
+    await p.wait(1000);
+    p.tools.take({ ...tool, lang: 'en' });
+    const asked = p.text;
+    await p.wait(6000); await p.wait(1000);
+    assert.equal(p.text, asked, tool.do);
+    p.tools.close(); await p.wait(2000); await p.wait(1000);
+    assert.match(p.text, /stand up/, `${tool.do}: it comes afterwards`);
+  }
+});
+
+test('an app\'s reminder does not cut off what is being said to an app', async () => {
+  let off = 0;
+  const q = page();
+  q.tools = makeTools({
+    now: () => q.time, draw: (text) => { q.text = text; }, home: () => {}, hear: async () => true, deaf: () => { off++; },
+    post: async (route) => (route === 'app-due' ? { name: 'Tea', text: 'stand up', lang: 'en' } : { view: { id: 's', n: 1, lines: ['Say it'], hear: 'h1' } }),
+    get: (route) => (route.startsWith('app-look') ? new Promise(() => {}) : Promise.resolve({ reminders: [{ id: 'r', in: 5000 }] })),
+  });
+  await q.wait(1000);
+  q.tools.take({ kind: 'app', do: 'run', app: { id: 'a', name: 'Talker' }, lang: 'en' });
+  await q.wait(100); await q.wait(100);
+  off = 0;
+  await q.wait(6000); await q.wait(1000);
+  assert.doesNotMatch(q.text, /stand up/);
+  assert.equal(off, 0, 'the microphone stayed on');
+});
+
+test('reminders are still asked for after the phone clock is set back', async () => {
+  const p = page();
+  await p.wait(1000); await p.wait(11000);
+  const before = p.gets.filter((r) => r === 'reminders-due').length;
+  p.time -= 3600000;
+  await p.wait(11000); await p.wait(11000);
+  assert.ok(p.gets.filter((r) => r === 'reminders-due').length > before, `${before} ${p.gets}`);
+});
+
+test('taps are not lost after the phone clock is set back', async () => {
+  const p = page();
+  await ring(p); await p.wait(61000); await p.wait(1000); p.tools.tap();
+  p.time -= 3600000; await p.wait(1000);
+  p.tools.take(offers[1][1]); await p.wait(2000); p.tools.tap(); await p.wait(10);
+  assert.ok(p.sent.includes('reminders-yes'), `${p.sent}`);
+});

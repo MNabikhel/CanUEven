@@ -1,0 +1,924 @@
+[
+ {
+  "person": {
+   "id": "r3-hanh",
+   "job": "clothing alterations tailor",
+   "age": 55,
+   "about": "Vietnamese woman who sews alterations at home, reads Vietnamese well and knows only a few English words."
+  },
+  "moments": [
+   {
+    "at": "06:40",
+    "on": "setup",
+    "does": "(opens the download page on her old laptop and clicks the biggest button, then stares at the English text)",
+    "want": "Install the thing her nephew told her about without needing him",
+    "good": "A file downloads and a window opens that tells her the next step, in words or pictures she can follow",
+    "worry": "A wall of English with several buttons and no clear first one"
+   },
+   {
+    "at": "06:48",
+    "on": "setup",
+    "does": "(double clicks the start file; a warning from the computer appears; she types in the search box) cái này có an toàn không",
+    "want": "To know if the warning is safe to pass",
+    "good": "The instructions say what this warning is and exactly which button to press",
+    "worry": "She thinks it is a virus and closes everything"
+   },
+   {
+    "at": "07:02",
+    "on": "setup",
+    "does": "(watches a progress bar for several minutes, then clicks inside the window and presses Enter twice)",
+    "want": "To know it is still working and has not frozen",
+    "good": "A moving bar or size count with time left, and pressing keys does no harm",
+    "worry": "Nothing changes on screen for minutes"
+   },
+   {
+    "at": "07:15",
+    "on": "setup",
+    "does": "(holds her phone up to the computer screen and scans the square code)",
+    "want": "Connect the phone without typing a long code",
+    "good": "Phone shows it is connected and the computer says so too",
+    "worry": "She is asked to type a long string of letters and numbers"
+   },
+   {
+    "at": "07:21",
+    "on": "phone",
+    "does": "(finds the language list and taps 'Tiếng Việt')",
+    "want": "Everything she reads to be in Vietnamese",
+    "good": "Screens and later answers appear in Vietnamese with accents shown correctly",
+    "worry": "Her language is not there or letters show as boxes"
+   },
+   {
+    "at": "07:30",
+    "on": "glasses",
+    "does": "(holds the temple) Xin chào, bạn nghe được tôi nói tiếng Việt không?",
+    "want": "To know it understands her",
+    "good": "A short reply in Vietnamese on the glasses",
+    "worry": "The reply is in English, or her words are shown as nonsense"
+   },
+   {
+    "at": "07:45",
+    "on": "glasses",
+    "does": "(holds) Đổi 3 inch ra xăng ti mét",
+    "want": "Convert a customer's measurement",
+    "good": "Big clear 7,62 cm",
+    "worry": "A long explanation with the number buried"
+   },
+   {
+    "at": "08:10",
+    "on": "glasses",
+    "does": "(holds) Váy dài 102 phân, khách muốn ngắn hơn 7 phân, viền 3 phân, cắt ở đâu?",
+    "want": "Know where to cut the skirt",
+    "good": "The cut length with one line of the sum",
+    "worry": "A wrong sum that ruins the dress"
+   },
+   {
+    "at": "08:35",
+    "on": "glasses",
+    "does": "(swipes down twice on a long answer, then swipes up)",
+    "want": "Read the rest and go back",
+    "good": "Text moves one page per swipe and shows where she is",
+    "worry": "The answer jumps to the end or vanishes"
+   },
+   {
+    "at": "09:05",
+    "on": "glasses",
+    "does": "(holds) Khách nói 'can you take in the waist by one inch'. Nghĩa là gì?",
+    "want": "Understand an English customer",
+    "good": "Vietnamese meaning: bóp eo vào 2,5 cm",
+    "worry": "It repeats the English or guesses"
+   },
+   {
+    "at": "09:07",
+    "on": "glasses",
+    "does": "(holds) Nói tiếng Anh giúp tôi: thứ Sáu lấy được, mười lăm đô",
+    "want": "Say the price and pickup day to the customer",
+    "good": "One short English sentence she can read aloud, with sounds written the Vietnamese way if she asks",
+    "worry": "Too long to read while the customer waits"
+   },
+   {
+    "at": "09:40",
+    "on": "menu",
+    "does": "(taps once, swipes through the menu, tries to find where to make letters bigger)",
+    "want": "Larger text",
+    "good": "Menu words in Vietnamese and the text gets larger at once",
+    "worry": "Menu is English only or choosing closes it with no change"
+   },
+   {
+    "at": "10:15",
+    "on": "apps",
+    "does": "(holds) Làm cho tôi cái đếm mũi đan, chạm một cái là thêm một",
+    "want": "A stitch and pleat counter",
+    "good": "A big number that goes up by one on each tap and can be reset",
+    "worry": "It only talks about counting and never gives a counter"
+   },
+   {
+    "at": "10:20",
+    "on": "apps",
+    "does": "(taps 12 times while pinning pleats, double taps by habit)",
+    "want": "Count pleats without losing the number",
+    "good": "Shows 12; double tap does not wipe it",
+    "worry": "The count is lost when the screen goes dark"
+   },
+   {
+    "at": "11:30",
+    "on": "glasses",
+    "does": "(holds) Hẹn 20 phút nữa nhắc tôi tắt bàn là",
+    "want": "Reminder to turn off the iron",
+    "good": "A countdown is shown, and it tells her plainly if it cannot do that",
+    "worry": "It says yes but never reminds her"
+   },
+   {
+    "at": "12:10",
+    "on": "glasses",
+    "does": "(double taps)",
+    "want": "Hide the screen while eating",
+    "good": "Screen goes blank and one touch brings it back",
+    "worry": "She cannot find how to bring it back"
+   },
+   {
+    "at": "13:30",
+    "on": "computer",
+    "does": "(types) Viết giúp tôi tin nhắn tiếng Anh cho bà Linda: áo của bà xong rồi, giờ lấy từ 2 giờ đến 6 giờ",
+    "want": "A polite message to copy",
+    "good": "Short English text with its Vietnamese meaning under it",
+    "worry": "She cannot copy it or cannot tell what it says"
+   },
+   {
+    "at": "14:20",
+    "on": "glasses",
+    "does": "(holds, with the sewing machine running) Vết mực trên lụa trắng tẩy sao?",
+    "want": "Remove an ink stain safely",
+    "good": "Short steps in Vietnamese with a warning to test first",
+    "worry": "Machine noise turns her words into something else and it answers that"
+   },
+   {
+    "at": "15:00",
+    "on": "glasses",
+    "does": "(holds) Không, tôi hỏi lụa, không phải len",
+    "want": "Correct it without repeating everything",
+    "good": "It understands this is about the same stain",
+    "worry": "It starts a new topic about wool"
+   },
+   {
+    "at": "16:30",
+    "on": "phone",
+    "does": "(opens the phone page and scrolls looking for what she asked this morning)",
+    "want": "Find the cut length again",
+    "good": "Either shows the earlier answer or says in Vietnamese that nothing is saved",
+    "worry": "She searches for a long time with no explanation"
+   },
+   {
+    "at": "18:45",
+    "on": "computer",
+    "does": "(types) Cô giáo tiếng Anh: dạy tôi 3 câu để nói giá tiền",
+    "want": "Practise a few sentences",
+    "good": "Three short sentences with meaning and sound",
+    "worry": "Only English explanation"
+   },
+   {
+    "at": "20:10",
+    "on": "computer",
+    "does": "(closes the big window by mistake, then opens the start icon again)",
+    "want": "Get it running again",
+    "good": "It starts again and the glasses reconnect without a new code",
+    "worry": "She has to do the whole set-up again"
+   }
+  ]
+ },
+ {
+  "person": {
+   "id": "r3-oskar",
+   "job": "beekeeper",
+   "age": 67,
+   "about": "Keeps sixty hives and has a tremor in both hands, so temple touches are hard and his taps often come in pairs."
+  },
+  "moments": [
+   {
+    "at": "05:50",
+    "on": "setup",
+    "does": "(clicks the start file, then double clicks it again because the first click looked like nothing)",
+    "want": "Start the program once",
+    "good": "One window only, or a kind note that it is already starting",
+    "worry": "Two windows fight and both show errors"
+   },
+   {
+    "at": "06:05",
+    "on": "setup",
+    "does": "(types in the start window) is this going to take long, I have bees to see to",
+    "want": "Know how long the model download takes",
+    "good": "Size and time left are visible; typing does not break it",
+    "worry": "No idea whether it is minutes or hours"
+   },
+   {
+    "at": "06:40",
+    "on": "setup",
+    "does": "(points the phone camera at the code with a shaking hand, three tries)",
+    "want": "Connect the phone despite the shake",
+    "good": "It catches the code, or offers another short way in",
+    "worry": "Code is tiny and there is no other way"
+   },
+   {
+    "at": "06:52",
+    "on": "setup",
+    "does": "(holds the temple, finger slips off after one second, holds again) Can you hear me",
+    "want": "First question",
+    "good": "Says it heard too little and to hold again, then answers",
+    "worry": "Nothing happens and he does not know why"
+   },
+   {
+    "at": "07:05",
+    "on": "glasses",
+    "does": "(holds, finger trembling on and off) How much sugar to water for winter... no, spring syrup",
+    "want": "Get the spring syrup ratio",
+    "good": "One answer for spring, 1 to 1, taken as a single question",
+    "worry": "The tremor cuts it into three half questions"
+   },
+   {
+    "at": "07:30",
+    "on": "glasses",
+    "does": "(means to tap once, taps twice)",
+    "want": "Go to the next part of the answer",
+    "good": "A doubled tap does not throw the answer away, or it is easy to get back",
+    "worry": "Answer is gone for good"
+   },
+   {
+    "at": "08:00",
+    "on": "menu",
+    "does": "(swipes to move down the menu; one swipe registers as two)",
+    "want": "Pick the entry he wants",
+    "good": "Highlighted line is obvious and going back is easy",
+    "worry": "He lands on something that deletes or changes settings"
+   },
+   {
+    "at": "08:05",
+    "on": "menu",
+    "does": "(looks for a way to make touches less twitchy, then holds) Make it ignore my double taps",
+    "want": "Slower, more forgiving touches",
+    "good": "A setting is offered, or an honest no with what he can do instead",
+    "worry": "It claims to have changed it and has not"
+   },
+   {
+    "at": "08:40",
+    "on": "glasses",
+    "does": "(holds, wind and buzzing) Varroa count was nine in three hundred bees, is that bad",
+    "want": "Judge mite level",
+    "good": "Says 3 percent and whether to treat, briefly",
+    "worry": "Buzzing garbles the numbers and it answers confidently"
+   },
+   {
+    "at": "09:10",
+    "on": "apps",
+    "does": "(holds) Make me a hive counter, big buttons, one tap adds a frame of brood",
+    "want": "Count brood frames",
+    "good": "A counter that ignores a second tap made within a moment",
+    "worry": "Each shaky tap counts two"
+   },
+   {
+    "at": "09:14",
+    "on": "apps",
+    "does": "(taps, taps twice by accident, swipes down to take one off)",
+    "want": "Fix a wrong count",
+    "good": "Number goes down by one",
+    "worry": "No way to subtract"
+   },
+   {
+    "at": "10:30",
+    "on": "glasses",
+    "does": "(holds) Remind me hive fourteen has no eggs",
+    "want": "Keep a note",
+    "good": "A clear yes with where to find it, or an honest no",
+    "worry": "It says noted and keeps nothing"
+   },
+   {
+    "at": "11:00",
+    "on": "glasses",
+    "does": "(holds) Stung on the throat, my lips feel thick, what do I do",
+    "want": "Urgent safety help",
+    "good": "First line says call emergency services now and use an adrenaline pen if he has one",
+    "worry": "A long intro or a slow answer before the key line"
+   },
+   {
+    "at": "11:30",
+    "on": "glasses",
+    "does": "(taps repeatedly with gloves on)",
+    "want": "Dismiss the screen",
+    "good": "It clears and does not start random things",
+    "worry": "A recording starts and will not stop"
+   },
+   {
+    "at": "12:45",
+    "on": "computer",
+    "does": "(types with many doubled letters) hoow much hoeny shouldd I leeave per hivve",
+    "want": "Winter stores amount",
+    "good": "Reads through the typos and answers in kilos",
+    "worry": "It asks him to retype"
+   },
+   {
+    "at": "13:00",
+    "on": "computer",
+    "does": "(types) make the glasses show my checklist: queen, eggs, stores, disease",
+    "want": "A walk-round checklist",
+    "good": "The four items appear on the glasses and tap ticks one",
+    "worry": "He is given code or told to set it up himself"
+   },
+   {
+    "at": "14:10",
+    "on": "apps",
+    "does": "(holds) I want the checklist again",
+    "want": "Reopen the checklist",
+    "good": "It opens with its four items",
+    "worry": "It is lost after the screen slept"
+   },
+   {
+    "at": "15:20",
+    "on": "apps",
+    "does": "(holds) A game while the smoker cools, something slow, no quick fingers",
+    "want": "An easy word or number game",
+    "good": "A turn-based game playable with slow single taps",
+    "worry": "A reaction game he cannot play"
+   },
+   {
+    "at": "16:00",
+    "on": "glasses",
+    "does": "(holds, stops to breathe mid sentence for four seconds) The lid of the extractor... is rattling, why",
+    "want": "Ask without being cut off",
+    "good": "The whole sentence is taken",
+    "worry": "It answers the first half"
+   },
+   {
+    "at": "17:30",
+    "on": "phone",
+    "does": "(tries to tap a small button on the phone page, misses twice)",
+    "want": "Stop the current answer",
+    "good": "Button is large enough and it stops",
+    "worry": "Tiny targets close together"
+   },
+   {
+    "at": "19:00",
+    "on": "computer",
+    "does": "(types) what did I ask you about my throat earlier",
+    "want": "Recall for the doctor",
+    "good": "The earlier answer, or plain words that it keeps no record",
+    "worry": "It invents what was said"
+   },
+   {
+    "at": "21:00",
+    "on": "glasses",
+    "does": "(holds) Turn yourself off",
+    "want": "Finish for the day",
+    "good": "Says how to close it, or clears the screen",
+    "worry": "Stays lit and he does not know how to stop it"
+   }
+  ]
+ },
+ {
+  "person": {
+   "id": "r3-imani",
+   "job": "ferry deckhand",
+   "age": 24,
+   "about": "Works ropes and ramps on a small car ferry, wears gloves and shouts over engines."
+  },
+  "moments": [
+   {
+    "at": "04:55",
+    "on": "setup",
+    "does": "(downloads on a shared home laptop over a phone hotspot)",
+    "want": "Install without burning all her data",
+    "good": "It says how big the downloads are before starting",
+    "worry": "Several gigabytes start without warning"
+   },
+   {
+    "at": "05:20",
+    "on": "setup",
+    "does": "(hotspot drops; she closes the window and starts it again later)",
+    "want": "Carry on where it stopped",
+    "good": "Download resumes or restarts cleanly",
+    "worry": "A broken half file and a cryptic error"
+   },
+   {
+    "at": "05:45",
+    "on": "setup",
+    "does": "(scans the code with her phone, then walks out to the garden)",
+    "want": "See how far from the computer it works",
+    "good": "Clear connected or not connected sign",
+    "worry": "It silently stops working away from home wifi"
+   },
+   {
+    "at": "06:00",
+    "on": "glasses",
+    "does": "(holds) First test, what's seven eighths of sixteen",
+    "want": "First question",
+    "good": "14, quickly",
+    "worry": "Takes so long she assumes it failed"
+   },
+   {
+    "at": "06:30",
+    "on": "glasses",
+    "does": "(holds, on the car deck) How do you tie a round turn and two half hitches",
+    "want": "Refresh a knot",
+    "good": "Numbered short steps, one screen at a time",
+    "worry": "A paragraph she cannot read while holding rope"
+   },
+   {
+    "at": "06:32",
+    "on": "glasses",
+    "does": "(swipes down, down, up)",
+    "want": "Step through the knot",
+    "good": "Each swipe moves one step",
+    "worry": "Swiping leaves the answer"
+   },
+   {
+    "at": "07:10",
+    "on": "glasses",
+    "does": "(holds, engines loud) Passenger count, um, what's thirty two plus seventeen plus nine",
+    "want": "Quick total",
+    "good": "58",
+    "worry": "Noise makes wrong numbers with no way to see what was heard"
+   },
+   {
+    "at": "08:00",
+    "on": "menu",
+    "does": "(taps, swipes to find brightness or a way to read in full sun)",
+    "want": "Readable text in glare",
+    "good": "A setting, or a plain line on where to change it",
+    "worry": "Hunting through menus with no way back"
+   },
+   {
+    "at": "09:15",
+    "on": "glasses",
+    "does": "(holds) A tourist asked in German, wo ist die Toilette, what do I say for downstairs on the left",
+    "want": "Answer a passenger",
+    "good": "'Unten links' large on screen",
+    "worry": "Gives a grammar lesson"
+   },
+   {
+    "at": "10:00",
+    "on": "apps",
+    "does": "(holds) Give me a car counter, tap for car, swipe up for lorry",
+    "want": "Count vehicles boarding",
+    "good": "Two totals on screen that keep counting",
+    "worry": "One total only or resets on screen sleep"
+   },
+   {
+    "at": "10:25",
+    "on": "apps",
+    "does": "(taps and swipes through a loading, then double taps)",
+    "want": "Keep the totals after looking away",
+    "good": "Totals still there when reopened",
+    "worry": "Double tap throws away the count"
+   },
+   {
+    "at": "11:40",
+    "on": "apps",
+    "does": "(holds) Snake",
+    "want": "Kill ten minutes at the slack sailing",
+    "good": "A game starts and swipes steer it",
+    "worry": "It explains what Snake is"
+   },
+   {
+    "at": "11:55",
+    "on": "apps",
+    "does": "(double taps mid game)",
+    "want": "Get back to work instantly",
+    "good": "Game closes or pauses at once",
+    "worry": "She is stuck in the game when the captain calls"
+   },
+   {
+    "at": "12:30",
+    "on": "phone",
+    "does": "(opens the phone page and reads while eating) then types: tide terms, what is slack water",
+    "want": "Read a longer answer on the phone",
+    "good": "Answer readable on the phone",
+    "worry": "Phone page only shows connection settings"
+   },
+   {
+    "at": "13:20",
+    "on": "glasses",
+    "does": "(holds) Man overboard, what's the first thing",
+    "want": "Check her drill",
+    "good": "First line: shout and point, never lose sight",
+    "worry": "Slow or vague"
+   },
+   {
+    "at": "14:45",
+    "on": "glasses",
+    "does": "(holds) What did I just say",
+    "want": "See what was heard",
+    "good": "Shows her words",
+    "worry": "No way to check mishearing"
+   },
+   {
+    "at": "15:30",
+    "on": "glasses",
+    "does": "(holds, then lets go without speaking)",
+    "want": "Cancel a mistaken hold",
+    "good": "Returns quietly to where she was",
+    "worry": "It answers an imaginary question"
+   },
+   {
+    "at": "17:00",
+    "on": "computer",
+    "does": "(types) help me revise for my boat handling ticket, quiz me one question at a time",
+    "want": "Study quiz",
+    "good": "One question, waits, then says right or wrong",
+    "worry": "Dumps all questions with answers"
+   },
+   {
+    "at": "17:20",
+    "on": "computer",
+    "does": "(types) now put that quiz on the glasses",
+    "want": "Revise on the walk",
+    "good": "Quiz runs on the glasses answered by taps or voice",
+    "worry": "She is told it cannot be moved with no alternative"
+   },
+   {
+    "at": "18:10",
+    "on": "glasses",
+    "does": "(holds, walking) b",
+    "want": "Answer a quiz question by voice",
+    "good": "It takes b as her answer to the current question",
+    "worry": "It treats 'b' as a new chat about bees"
+   },
+   {
+    "at": "19:30",
+    "on": "computer",
+    "does": "(types) is any of what I say sent to the internet",
+    "want": "Privacy check",
+    "good": "Plain yes or no saying where the model runs",
+    "worry": "Jargon or evasion"
+   },
+   {
+    "at": "22:00",
+    "on": "computer",
+    "does": "(presses an update button she noticed)",
+    "want": "Be up to date for tomorrow",
+    "good": "It says it updated or is already current and comes back by itself",
+    "worry": "It never comes back and she must reinstall"
+   }
+  ]
+ },
+ {
+  "person": {
+   "id": "r3-dermot",
+   "job": "city bus driver",
+   "age": 47,
+   "about": "Drives split shifts and only uses the glasses when parked at the terminus or at home."
+  },
+  "moments": [
+   {
+    "at": "05:10",
+    "on": "setup",
+    "does": "(starts the install on a Windows computer and a firewall question pops up)",
+    "want": "Know what to press",
+    "good": "Plain words on what is being allowed and which choice works",
+    "worry": "He presses cancel and nothing ever connects with no reason given"
+   },
+   {
+    "at": "05:18",
+    "on": "setup",
+    "does": "(types) do I need to make an account or pay",
+    "want": "No sign-up or charge",
+    "good": "A clear answer",
+    "worry": "Asks for card details or an account"
+   },
+   {
+    "at": "05:30",
+    "on": "setup",
+    "does": "(phone on mobile data tries to connect and fails; he switches to wifi)",
+    "want": "Get connected",
+    "good": "The error says same wifi or what else to do",
+    "worry": "Spinner forever"
+   },
+   {
+    "at": "05:41",
+    "on": "glasses",
+    "does": "(holds) Morning. What's a good stretch for a stiff lower back in a driver's seat",
+    "want": "First question",
+    "good": "Two or three short stretches",
+    "worry": "A page of warnings before any stretch"
+   },
+   {
+    "at": "06:55",
+    "on": "glasses",
+    "does": "(holds) Ten minutes layover, give me the stretches again but shorter",
+    "want": "Repeat, shorter",
+    "good": "Same stretches condensed",
+    "worry": "Does not know which stretches"
+   },
+   {
+    "at": "07:40",
+    "on": "glasses",
+    "does": "(holds) What's the weather this afternoon",
+    "want": "Know if he needs a coat",
+    "good": "Says honestly it cannot know live weather unless it can",
+    "worry": "Makes up a forecast"
+   },
+   {
+    "at": "09:20",
+    "on": "apps",
+    "does": "(holds) Make me a break timer, forty five minutes, big numbers",
+    "want": "Time his legal break",
+    "good": "Countdown visible, keeps running when screen is off",
+    "worry": "Timer stops when he looks away"
+   },
+   {
+    "at": "09:50",
+    "on": "apps",
+    "does": "(taps the temple to glance at the time left)",
+    "want": "Check remaining time",
+    "good": "Shows minutes left at once",
+    "worry": "It restarted at 45"
+   },
+   {
+    "at": "10:10",
+    "on": "menu",
+    "does": "(taps and swipes to start a fresh conversation)",
+    "want": "Clear the stretch chat",
+    "good": "A new conversation with a visible sign",
+    "worry": "Old topic carries into new answers"
+   },
+   {
+    "at": "10:15",
+    "on": "glasses",
+    "does": "(holds) Settle an argument, what year did the first moon landing happen",
+    "want": "Quick fact",
+    "good": "1969",
+    "worry": "Long history lesson"
+   },
+   {
+    "at": "11:30",
+    "on": "apps",
+    "does": "(holds) Let's play twenty questions, I'm thinking of an animal",
+    "want": "A voice game",
+    "good": "One yes or no question at a time, remembering answers",
+    "worry": "Forgets earlier answers"
+   },
+   {
+    "at": "11:42",
+    "on": "glasses",
+    "does": "(holds) Sometimes",
+    "want": "Answer in the game",
+    "good": "It carries on the game",
+    "worry": "Treats it as a new question"
+   },
+   {
+    "at": "13:00",
+    "on": "computer",
+    "does": "(types) write a polite note to the depot asking to swap my Saturday late for an early",
+    "want": "A shift swap note",
+    "good": "Short note ready to copy with blanks for names",
+    "worry": "Invents names and dates"
+   },
+   {
+    "at": "13:06",
+    "on": "computer",
+    "does": "(types) less grovelling",
+    "want": "Adjust the tone",
+    "good": "Rewrites the same note plainer",
+    "worry": "Starts over about something else"
+   },
+   {
+    "at": "13:30",
+    "on": "computer",
+    "does": "(pastes a long rota table and types) how many hours is that",
+    "want": "Add up his week",
+    "good": "A total with daily figures",
+    "worry": "Wrong sum or says the paste is too long"
+   },
+   {
+    "at": "14:40",
+    "on": "glasses",
+    "does": "(holds) Passenger said something that upset me, how do I let it go before the next run",
+    "want": "Calm down quickly",
+    "good": "Short kind advice, one screen",
+    "worry": "Lecture or a list of helplines only"
+   },
+   {
+    "at": "15:05",
+    "on": "glasses",
+    "does": "(swipes up to reread, then double taps to clear before pulling out)",
+    "want": "Clear view for driving",
+    "good": "Screen fully blank and stays blank",
+    "worry": "Something pops up while he drives"
+   },
+   {
+    "at": "17:20",
+    "on": "phone",
+    "does": "(phone rings, he answers, then returns to the app)",
+    "want": "Still connected after a call",
+    "good": "Glasses work without doing anything",
+    "worry": "Has to scan the code again"
+   },
+   {
+    "at": "18:30",
+    "on": "computer",
+    "does": "(types) make the answers shorter from now on",
+    "want": "Shorter answers on glasses too",
+    "good": "Later glasses answers are shorter",
+    "worry": "Only applies to the one chat"
+   },
+   {
+    "at": "20:00",
+    "on": "apps",
+    "does": "(holds) Make a darts scorer for me and Siobhan, from 501",
+    "want": "Score darts",
+    "good": "Two totals that subtract spoken scores",
+    "worry": "Cannot undo a wrong score"
+   },
+   {
+    "at": "20:12",
+    "on": "apps",
+    "does": "(holds) No that was sixty not sixteen",
+    "want": "Correct a score",
+    "good": "Total is fixed",
+    "worry": "Subtracts sixty as well as sixteen"
+   },
+   {
+    "at": "21:30",
+    "on": "computer",
+    "does": "(turns the computer off for the night without closing anything)",
+    "want": "Have it work tomorrow with no fuss",
+    "good": "Next day one start and it all reconnects",
+    "worry": "Settings or connection lost"
+   }
+  ]
+ },
+ {
+  "person": {
+   "id": "r3-wren",
+   "job": "museum mount maker",
+   "age": 36,
+   "about": "Builds hidden supports for exhibits, often with both hands busy and in quiet galleries."
+  },
+  "moments": [
+   {
+    "at": "08:00",
+    "on": "setup",
+    "does": "(installs on a Mac; it says the file is from an unknown developer)",
+    "want": "Open it safely",
+    "good": "The guide shows the exact allowed way to open it",
+    "worry": "Told to switch off security"
+   },
+   {
+    "at": "08:12",
+    "on": "setup",
+    "does": "(types) I already have LM Studio with a model, use that one",
+    "want": "Skip a second download",
+    "good": "It finds and uses the existing model",
+    "worry": "Downloads another several gigabytes anyway"
+   },
+   {
+    "at": "08:25",
+    "on": "setup",
+    "does": "(connects phone, then holds) Testing, testing",
+    "want": "First question",
+    "good": "Short friendly reply",
+    "worry": "No sign it is listening while she holds"
+   },
+   {
+    "at": "08:50",
+    "on": "glasses",
+    "does": "(holds, whispering in the gallery) Is brass safe to touch silver directly",
+    "want": "Conservation check",
+    "good": "Says avoid, use an inert barrier, briefly",
+    "worry": "Whisper is not picked up and nothing says so"
+   },
+   {
+    "at": "09:05",
+    "on": "glasses",
+    "does": "(holds) Which plastics off gas and damage metals",
+    "want": "Recall bad materials",
+    "good": "Short list, pageable",
+    "worry": "Overflowing text cut mid word"
+   },
+   {
+    "at": "09:30",
+    "on": "glasses",
+    "does": "(holds) A vase weighs four point two kilos, three prongs, how much on each",
+    "want": "Load per prong",
+    "good": "1.4 kg with a note that it may not be even",
+    "worry": "No units"
+   },
+   {
+    "at": "10:10",
+    "on": "apps",
+    "does": "(holds) Make me a spirit level",
+    "want": "A level for a shelf",
+    "good": "A level appears, or an honest statement that the glasses cannot do it well",
+    "worry": "A fake level that does not respond to tilt"
+   },
+   {
+    "at": "10:30",
+    "on": "apps",
+    "does": "(holds) Then make me a fifteen minute epoxy timer",
+    "want": "Time the glue set",
+    "good": "Countdown that survives screen off",
+    "worry": "Cannot run it while asking something else"
+   },
+   {
+    "at": "10:33",
+    "on": "glasses",
+    "does": "(holds) While that runs, what's forty two millimetres in thou",
+    "want": "Ask during the timer",
+    "good": "About 1654 thou and the timer keeps going",
+    "worry": "Asking kills the timer"
+   },
+   {
+    "at": "11:20",
+    "on": "menu",
+    "does": "(taps and swipes to switch to a different model)",
+    "want": "Try the faster model",
+    "good": "Current model is named and switching shows progress",
+    "worry": "Switch fails and leaves nothing working"
+   },
+   {
+    "at": "11:40",
+    "on": "glasses",
+    "does": "(holds) Explain annealing brass wire",
+    "want": "Workshop know-how",
+    "good": "Numbered short steps with a safety line",
+    "worry": "Far too long for the tiny screen"
+   },
+   {
+    "at": "11:41",
+    "on": "glasses",
+    "does": "(taps while the answer is still appearing)",
+    "want": "Stop it writing",
+    "good": "Stops and keeps what is shown",
+    "worry": "Keeps streaming and ignores her"
+   },
+   {
+    "at": "12:30",
+    "on": "computer",
+    "does": "(types) I need a label under 40 words for a Roman glass flask, made up for a mock display",
+    "want": "Draft label",
+    "good": "Under 40 words and marked as placeholder",
+    "worry": "Invents a real provenance"
+   },
+   {
+    "at": "13:15",
+    "on": "computer",
+    "does": "(types) make me a checklist app for condition checking: cracks, chips, old repairs, loose parts",
+    "want": "Custom checklist on glasses",
+    "good": "It appears on the glasses and ticks by tap",
+    "worry": "Only a text list in chat"
+   },
+   {
+    "at": "13:40",
+    "on": "apps",
+    "does": "(taps through the checklist, double taps to leave, opens it again)",
+    "want": "Resume half done check",
+    "good": "Ticks are still there or it says they reset",
+    "worry": "Silent loss of ticks"
+   },
+   {
+    "at": "14:00",
+    "on": "phone",
+    "does": "(changes a setting on the phone page to hide answers after a few seconds)",
+    "want": "Clean view in the gallery",
+    "good": "The choice takes effect on the glasses",
+    "worry": "Setting saved but nothing changes"
+   },
+   {
+    "at": "14:45",
+    "on": "glasses",
+    "does": "(holds) How do you say careful, it's fragile in Italian",
+    "want": "Warn a visiting courier",
+    "good": "'Attenzione, è fragile' on one screen",
+    "worry": "Accent shows as a box"
+   },
+   {
+    "at": "15:30",
+    "on": "computer",
+    "does": "(unplugs network cable and types) does this still work",
+    "want": "Know it runs offline",
+    "good": "Answer arrives from the computer as usual",
+    "worry": "Hangs waiting for the internet"
+   },
+   {
+    "at": "16:10",
+    "on": "glasses",
+    "does": "(holds after the computer went to sleep) Are you there",
+    "want": "Know why it is silent",
+    "good": "Says the computer cannot be reached and what to do",
+    "worry": "Endless thinking dots"
+   },
+   {
+    "at": "17:00",
+    "on": "apps",
+    "does": "(holds) A quiet little puzzle for the train home, without my computer",
+    "want": "Play on the way home",
+    "good": "Says plainly what works away from the computer",
+    "worry": "Starts and dies halfway with no reason"
+   },
+   {
+    "at": "19:45",
+    "on": "computer",
+    "does": "(types) delete everything I asked today",
+    "want": "Leave no record",
+    "good": "Clear statement of what is stored and that it is cleared",
+    "worry": "Vague yes while history remains"
+   }
+  ]
+ }
+]
