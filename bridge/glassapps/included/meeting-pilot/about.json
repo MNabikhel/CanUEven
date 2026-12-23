@@ -15,5 +15,32 @@
       "why": "to know when your meeting ends",
       "whyZh": "知道你的会议什么时候结束"
     }
-  ]
+  ],
+  "hears": {
+    "en": [
+      {
+        "say": "how (much time|long|many minutes) (is|are|do I have|have I got) left in (my|this|the) meeting",
+        "ask": true
+      },
+      {
+        "say": "(what is|what's) [the] next [point] in (my|this|the) meeting",
+        "ask": true
+      },
+      "my meeting has {number} points {text}",
+      "[the|my] points for (my|this|the) [next] meeting are {text}",
+      "my meeting points are {text}"
+    ],
+    "zh": [
+      {
+        "say": "[离|我的|这个|这次](会议|会议结束)(还剩|还有)(多久|多长时间|几分钟|多少分钟|多少时间)[结束]",
+        "ask": true
+      },
+      {
+        "say": "[我的|这个|这次]会议(下一点|接下来)(是什么|谈什么|要谈什么)",
+        "ask": true
+      },
+      "我的会议要谈{number}点{text}",
+      "我的会议要谈{text}"
+    ]
+  }
 }

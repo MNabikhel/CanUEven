@@ -78,7 +78,7 @@ test('a reminder is a timer in whatever order it is said, and a time of day is a
   }
   for (const [said, want] of [['Remind me at five to call Ann', C(5, 0, '', 'call Ann')], ['remind me to call Ann at 5 pm', C(5, 0, 'pm', 'call Ann')]]) {
     assert.deepEqual(timerRequest(said), want, said);
-    const got = await basics.run(basics.match(said), { text: said, zone: 'UTC' }); if (got.tool) assert.ok(got.tool.at > Date.now() && got.tool.seconds <= 12 * 3600); else assert.match(got.reply, /too far ahead/);
+    const got = await basics.run(basics.match(said), { text: said, zone: 'UTC' }); if (got.tool) assert.ok(got.tool.at > Date.now() && got.tool.seconds <= 24 * 3600);    // "at five" said in the evening is tomorrow's else assert.match(got.reply, /too far ahead/);
   }
   for (const said of ['in 20 minutes what can I cook', 'remind me what happened at 5 pm', 'How long is a pasta timer eight minutes', 'I sleep in 20 minutes', 'why does the egg timer say 5 minutes', '他叫我十分钟后来', '三点提醒了我什么']) assert.equal(timerRequest(said), null, said);
   // a verb before "timer" is not its name, and the time cannot be set or made less this way
@@ -215,7 +215,7 @@ test('steps: after a question that something else answered, a tap goes back to t
   g.tools.away(); assert.equal(g.tools.tap(), true); assert.match(g.screen, /^1 of 3/, 'after a plain answer');
   g.tools.away(); g.tools.take({ kind: 'steps', do: 'stop', lang: 'en' }); assert.match(g.screen, /The steps are closed/);
   assert.equal(g.tools.tap(), false, 'steps that were closed do not come back');
-  g.tools.away(); assert.equal(g.tools.about, null);
+  g.tools.away(); assert.equal(g.tools.about?.kind, undefined);       // only what was done last goes along
 });
 
 test('steps: left halfway they are mentioned, asked for again, and gone to by number', () => {
@@ -570,6 +570,8 @@ test('a misheard timer: the right one takes its place, and "that is not what I s
     assert.equal((await ask("That's not what I said", null)).tool, undefined, 'only once');
   }
   await ask('show my timers', null); assert.equal((await ask("That's not what I said", null)).tool, undefined, 'nothing was started');
+  const both = await ask('put milk on my list and give me 25 minutes for the report', null); assert.equal(both.tool.kind, 'did');
+  assert.deepEqual((await ask("That's not what I said", null)).tool.instead, [{ seconds: 1500, label: 'report' }], 'a timer that was one of several orders');
 });
 
 test('a misheard timer is taken away exactly, whatever else runs', () => {
