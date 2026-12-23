@@ -278,7 +278,11 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
 
     // a wish about something on a screen: it is opened there, and nothing is changed for the person
     const to = walkTo(text);
-    if (to) return keep(newLine({ said: text, text: pick(language, to.place ? FIXED.there : FIXED.cannot), ...(to.place ? { show: { place: to.place } } : {}) }));
+    if (to) {
+      // an order nobody took is said first to be one: opening a screen is not doing it
+      const note = script(language, nothingDone(text)), words = pick(language, to.place ? FIXED.there : FIXED.cannot);
+      return keep(newLine({ said: text, text: note ? `${note}\n\n${words}` : words, ...(to.place ? { show: { place: to.place } } : {}) }));
+    }
 
     // set-up help is written down: it needs no model, and no model words it
     // with an AI ready, only a sentence about this program: one that just shares a word is the AI's
