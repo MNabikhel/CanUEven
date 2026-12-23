@@ -38,6 +38,28 @@ for (const [what, tool, route] of offers) {
   });
 }
 
+test('a tap or a double tap made for the screen before does not stop a timer that has just started to ring', async () => {
+  for (const touch of ['tap', 'close']) {
+    const p = page();
+    p.tools.take({ kind: 'timer', do: 'start', seconds: 60, label: 'tea' });
+    await p.wait(61000);
+    await p.wait(100);
+    p.tools[touch]();
+    assert.equal(p.tools.rings, true, `${touch}: ${p.text}`);
+    await p.wait(700);
+    p.tools[touch]();
+    assert.equal(p.tools.rings, false, `${touch}: ${p.text}`);
+  }
+});
+
+test('the next timer that is up is not stopped by the second of two quick taps', async () => {
+  const p = page();
+  p.tools.take({ kind: 'timer', do: 'start', seconds: 60, label: 'tea' });
+  p.tools.take({ kind: 'timer', do: 'start', seconds: 60, label: 'eggs' });
+  await p.wait(61000); await p.wait(1000);
+  p.tools.tap(); await p.wait(250); p.tools.tap();
+  assert.equal(p.tools.rings, true, p.text);
+});
 
 // ---- an app's reminder ----
 const due = (extra = {}) => ({ 'app-reminders': () => ({ reminders: [{ id: 'r', in: 5000 }] }), 'app-due': () => ({ name: 'Tea', text: 'stand up', lang: 'en' }), ...extra });
@@ -81,10 +103,29 @@ test('reminders are still asked for after the phone clock is set back', async ()
   assert.ok(p.gets.filter((r) => r === 'reminders-due').length > before, `${before} ${p.gets}`);
 });
 
+test('a touch that was ignored is not taken back by Even\'s menu as if it had done something', async () => {
+  const p = page();
+  p.tools.take({ kind: 'timer', do: 'start', seconds: 60, label: 'tea' });
+  await p.wait(61000); await p.wait(100);
+  p.tools.tap(); p.tools.untap();
+  assert.equal(p.tools.rings, true, p.text);
+});
+
 test('taps are not lost after the phone clock is set back', async () => {
   const p = page();
   await ring(p); await p.wait(61000); await p.wait(1000); p.tools.tap();
   p.time -= 3600000; await p.wait(1000);
   p.tools.take(offers[1][1]); await p.wait(2000); p.tools.tap(); await p.wait(10);
   assert.ok(p.sent.includes('reminders-yes'), `${p.sent}`);
+});
+
+test('the second of two quick taps does not stop a timer on "Which one should stop?" when the ring ends', async () => {
+  const p = page();
+  p.tools.take({ kind: 'timer', do: 'start', seconds: 600, label: 'eggs' });
+  p.tools.take({ kind: 'timer', do: 'start', seconds: 900, label: 'rice' });
+  p.tools.take({ kind: 'timer', do: 'start', seconds: 60, label: 'tea' });
+  p.tools.take({ kind: 'timer', do: 'stop' });
+  await p.wait(61000); await p.wait(1000);
+  p.tools.tap(); await p.wait(250); p.tools.tap(); await p.wait(10);
+  assert.match(p.text, /Eggs/); assert.match(p.text, /Rice/);
 });

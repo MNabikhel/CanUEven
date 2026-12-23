@@ -148,14 +148,17 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
   let quiet = false;                       // a tool is taken without a word: nothing is drawn or said
   // One rule for every screen that asks for a yes: when it is back after something covered it (a timer that rang),
   // a tap or a double tap right then is still meant for what was there before.
-  let cameAt = -Infinity;
+  let cameAt = -Infinity, held = '';
   const early = () => { const ago = now() - cameAt; return ago >= 0 && ago < CAME_MS; };      // not after the clock is set back
   { const [d, s] = [draw, say]; draw = (...a) => { if (!quiet) d(...a); }; say = (...a) => { if (!quiet) s(...a); }; }
   const deaf = () => more.deaf?.();
   const waits = () => (under && tools[under].comesBack?.() ? under : (under = ''));   // it can have been closed by the question
   const keyOf = (text, picture) => (picture ? `${text}\n${JSON.stringify(picture)}` : text);
   const show = () => {
-    if (!open) return;
+    if (!open) { held = ''; return; }
+    const rings = open === 'timer' ? tools[open].holds() : '';       // other tools hold too, for other reasons
+    if (rings !== held) cameAt = now();                   // it rings, the next one does, or what it rang over is back
+    held = rings;
     const screen = tools[open].screen(), drawn = screen?.pictures ? screen : null, lines = drawn ? drawn.words : screen;
     const text = shownText = Array.isArray(lines) ? lines.join('\n') : lines, picture = tools[open].picture?.() ?? null, voice = tools[open].voice?.() ?? null, key = keyOf(text, picture ?? voice);
     if (key !== last) { last = key; there = ''; if (picture) draw(text, true, picture); else if (drawn) draw(text, true, null, drawn); else if (voice) draw(text, true, null, null, voice); else draw(text); }

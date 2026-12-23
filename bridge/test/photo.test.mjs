@@ -269,7 +269,7 @@ test('glasses: a second picture that fails leaves the first one in use, and the 
 });
 test('glasses: a ringing timer is not covered; the picture shows once it is stopped', async () => {
   const g = setUp(); g.tools.take({ kind: 'timer', do: 'start', seconds: 5, lang: 'en' }); g.t += 6000; g.tools.tick(); assert.match(g.screen, /Time's up/);
-  await g.send(); assert.match(g.screen, /Time's up/); g.tools.tap(); g.tools.tick(); assert.match(g.screen, /Got it/);
+  await g.send(); assert.match(g.screen, /Time's up/); g.t += 700; g.tools.tap(); g.tools.tick(); assert.match(g.screen, /Got it/);
 });
 test('glasses: the look whether a picture is still held does not call off a new one on its way', async () => {
   const slow = later(), answers = { photo: { id: 7 } }; let n = 0;
