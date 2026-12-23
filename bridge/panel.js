@@ -1306,7 +1306,7 @@ form.addEventListener('submit', async (e) => {
   e.preventDefault();
   if (!dirty) return;                                          // Enter in a field, with nothing to save
   const [missing] = lacking();
-  if (missing) { if (missing === 'workiq-ok') $('line-workiq').open = true; $(missing).focus(); $('say').textContent = $('unsaved').textContent; return; }
+  if (missing) { if (missing === 'workiq-ok') $('line-workiq').open = true; $('say').textContent = $('unsaved').textContent; $(missing).focus(); return; }
   const data = filledIn(), p = data.provider, cloud = Boolean(SERVICES[p]);
   const viaProgram = data.workIq && data.workIqVia === 'program';
   const sent = edits;
