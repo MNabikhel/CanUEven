@@ -9,7 +9,9 @@ The contract is `bridge/assistant/api.md`.
 - Say the owner's three: "Move my report to this afternoon and give me 25 minutes for it now." / "What did I
   promise Priya, and when do I see her next?" / "Open my push-up app and add ten."
 - Tell an app something without opening it ("Add an email to my plan", "Who talked the most?").
-- Ask "What do I have about Lisbon?" and get notes, apps and connected services together.
+- Ask "Find everything about Lisbon" and get notes, apps and connected services together. Known fault: "What do I
+  have about Lisbon?" is taken by the older "brief me" when the calendar, to-dos or notes hold something, and that
+  one does not look in apps. Also "找一下关于Lisbon的所有东西" searches nothing ("到处找Lisbon" works).
 - A change in a connected service is shown first ("Do this?") and needs its own tap.
 - When the AI cannot be used to choose, the glasses say that nothing was done. A question gets its ordinary answer.
 - When a part that sends, spends or deletes is left out, the card says "Not done: order a pizza".
