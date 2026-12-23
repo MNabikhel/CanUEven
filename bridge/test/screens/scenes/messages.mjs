@@ -36,7 +36,7 @@ const NOT_READY = {
   'remote-server': "Can't reach the model server at http://192.168.178.25:1234/v1. Check that it is running on that computer.",
   'cloud-offline': "Can't reach Anthropic. Check this PC's internet connection.",
   'cloud-key': 'OpenAI did not accept the API key. Check it in the settings.',
-  'cloud-credit': 'The Anthropic account is out of credit. Add credit at Anthropic, or choose LM Studio in Settings. After adding credit, ask your question again.',
+  'cloud-credit': 'The Anthropic account is out of credit. Add credit at Anthropic, or choose LM Studio in Settings. After adding credit, ask a question under Try it, so that CanUEven tries again.',
   'speech-getting': 'Getting the speech model ready (a one-time download of about 77 MB, 42% done). Typed questions already work.',
   'speech-blocked': 'The speech model (about 77 MB) is downloaded once from huggingface.co, and that did not work: the download was refused (a company network may block it). Connect to the internet, and CanUEven tries again in a few minutes or when you ask a spoken question. On a company computer, ask IT whether huggingface.co is allowed. Typed questions on Try it still work.',
   'speech-part-missing': `The speech-to-text part of CanUEven is missing; its download may have been blocked when CanUEven was set up. Typed questions on Try it still work. To fetch it again: ${FETCH_AGAIN} On a company computer, ask IT if it is blocked again.`,

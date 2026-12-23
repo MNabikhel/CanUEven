@@ -60,10 +60,6 @@ function asksBack(text) {
 /** After every sentence. done: { feature, tools } of an order, or null for anything that was answered. */
 export function noteOrder(done, ctx) {
   noteThing(done, ctx);                                                    // thread.mjs: what "it" means next
-  // the same lines taken off a second time change nothing: "undo" is still for the time they went
-  const offOnly = (order) => (order?.tools.length === 1 && order.tools[0].kind === 'list' && order.tools[0].do === 'change' && Object.keys(order.tools[0]).every((k) => ['kind', 'do', 'off', 'lang'].includes(k)) ? order.tools[0].off : null);
-  const again = offOnly(done), first = offOnly(mine().just);
-  if (again && first && again.every((x) => first.includes(x))) return;
   // a sentence an app was given counts also when nothing came of it (not saved): "take it back" is about that one
   keep({ lastAsked: done ? undefined : ctx?.about?.last?.at,
     just: done && (done.tools.length || done.feature === 'hears') ? { ...done, at: Date.now(), before: ctx.about?.last?.at, has: ctx.has ?? [] } : null });
@@ -115,8 +111,6 @@ function reverse(tool, ctx, just, phrase) {
 }
 
 function match(text, ctx) {
-  // at "Delete the list?" these answer the question, which talk/timer.mjs does: nothing has been deleted yet
-  if (ctx.about?.asking === 'change' && /^(?:(?:no|oh|wait|actually)[, ]+)?(?:undo(?: (?:that|it))?|撤销|撤回)[.!。！]*$/iu.test(text.trim())) return null;
   if (!ctx.tools) return null;
   const { just, lastAsked } = mine();
   let said = String(text ?? '').trim();
@@ -144,9 +138,7 @@ function match(text, ctx) {
   // after only a question, with nothing touched since, the rule further down says that there is nothing to take back
   const onlyAsked = !just && ctx.last?.answered && !ctx.last.ordered && !(ctx.about?.last && ctx.about.last.at !== lastAsked) && [undefined, ...MINE].includes(ctx.about?.kind)
     && (scrap || undoWord(said) || said.startsWith('撤'));
-  // after "scratch that" was answered with "say: undo", that "undo" takes the added lines off
-  const told = /\bscratch that\b/i.test(ctx.last?.text ?? '') && Boolean(just?.tools.length && just.tools.every((t) => t.kind === 'list'));
-  if (ctx.lastDeed === null && !told && !onlyAsked && !(just?.feature === 'hears' || just?.heard) && asksBack(said) && !ctx.maker?.answering?.() && !['builder', 'did'].includes(ctx.about?.kind) && ctx.about?.last?.did !== 'rang') return { phrase: said, undo: true, nothing: true, gone: true };
+  if (ctx.lastDeed === null && !onlyAsked && !(just?.feature === 'hears' || just?.heard) && asksBack(said) && !ctx.maker?.answering?.() && !['builder', 'did'].includes(ctx.about?.kind) && ctx.about?.last?.did !== 'rang') return { phrase: said, undo: true, nothing: true, gone: true };
   // "scrap that" right after a line was added to a list takes it back too, and is not left to the model
   const added = scrap && /\bscrap\b/i.test(said) && Boolean(just?.tools.length && just.tools.every((t) => t.kind === 'list' && t.do !== 'show'));
   // "put it back" right after a note or a reminder is that one's, not the list's or the timer's behind it

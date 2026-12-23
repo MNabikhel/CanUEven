@@ -163,7 +163,6 @@ export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, 
     sayings,
     /** Opens what the computer sent for the glasses. False when this page does not know it. */
     open(tool) {
-      if (tool?.kind === 'app' && tool.do === 'words') { this.speakTo(tool.words); return true; }   // typed into the chat for the open app
       if (tool?.kind === 'interpreter') {
         if (tool.do === 'phrase') return false;                 // the answer in words says all of it
         const text = ELSEWHERE[tool.lang] ?? ELSEWHERE.en;
@@ -174,13 +173,7 @@ export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, 
     },
     /** What came with an answer, as on the glasses page (app.html): an order that runs on behind, the tool to open, and
      *  words that come when it leaves. False when nothing was opened, and the answer's words are to be shown. */
-    held: () => ({ list: tools.list, timers: tools.timers, around: tools.around && { ...tools.around, ...(tools.open === 'app' && /Tap: talk|轻点：说话/.test($('lens').textContent) ? { talk: true } : {}) } }),
-    /** The open app waits for a tap before it listens: tapped, and the words are typed to it. */
-    async speakTo(words) {
-      if (!tools.wantsWords) tools.tap();
-      for (let i = 0; i < 50 && !tools.wantsWords; i++) await new Promise((r) => { setTimeout(r, 100); });
-      this.typed(words);
-    },
+    held: () => ({ list: tools.list, timers: tools.timers }),
     answer({ tool, also, under } = {}) {
       for (const one of also ?? []) tools.behind(one.tool);
       const done = Boolean(tool) && this.open(tool);

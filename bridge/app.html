@@ -608,8 +608,6 @@ function touchLine(content, told) {
 // whatever waits behind it. A message that a timer has covered comes back with the same promise.
 let promised = null, upIsAnswer = false;   // upIsAnswer: the bottom line says that a swipe up brings the last answer
 function showCard(options) {
-  // put back by a tap or after a tool: the same question is asked, and the answer goes if Work IQ has
-  if (!cardShown && card.workIq && !card.writing) checkHealth().then(upToDate);
   cardShown = true;
   const text = cardText(card), all = [...card.parts, card.fresh].filter(Boolean), whole = all.join('\n\n');
   $('lens').setAttribute('data-from', String(all.length > 1 ? text.indexOf(whole) + whole.length - all.at(-1).length : 0));   // where the newest part begins: the phone goes there
@@ -869,7 +867,7 @@ async function ask(route, init, { question = '', again = '', whole = null } = {}
   if (again) { card = beginAgain(again); cardChanged(); } else if (question) { begin(question); cardChanged(); }
   let r, problem = null, how = again;
   // the computer is told that tools can open here, and what is on the display (a step, for example)
-  init.headers = { ...init.headers, 'X-Tools': btoa(String.fromCharCode(...utf8.encode(JSON.stringify({ about: tools.about, has: tools.has, timers: tools.timers, older: tools.older, hour12: twelve() })))) };
+  init.headers = { ...init.headers, 'X-Tools': btoa(String.fromCharCode(...utf8.encode(JSON.stringify({ about: tools.about, has: tools.has, timers: tools.timers, hour12: twelve() })))) };
   try {
     const onEvent = (ev) => {
       if (ev.heard) {
@@ -910,9 +908,6 @@ async function ask(route, init, { question = '', again = '', whole = null } = {}
     throw problem;
   }
   if (r.heard) replacing = '';
-  // a work answer: Work IQ is on, so from now on its switching off is asked about every few seconds
-  if (r.workIq && !health?.workIq?.on) checkHealth().then(upToDate);
-  if (r.workIq && card) card.workIq = true;
   if (r.lang ?? r.tool?.lang) spokenIn(r.lang ?? r.tool.lang);
   if (r.forget || (r.tool?.kind === 'touch' && ['new', 'forget'].includes(r.tool.do))) { card = null; lastAsked = { q: '', turn: '' }; }
   if (r.tool?.wiped) wipedSeen = r.tool.wiped;   // said here: this page clears itself
@@ -1366,8 +1361,7 @@ let turnedAt = 0;
 /** A swipe: to another page, past the last one for more, or up from another screen back to the answer. */
 function swipe(by) {
   if (!card || closed || micWanted()) return;
-  // a work answer comes back only once the computer has said that Work IQ was not switched off meanwhile
-  if (!cardShown) { if (by < 0 && !busy) { touched = true; replacing = ''; finishing = null; if (card.workIq) checkHealth().then(() => { if (card && !cardShown && !busy && !micWanted()) showCard(); upToDate(); }); else showCard(); } return; }
+  if (!cardShown) { if (by < 0 && !busy) { touched = true; replacing = ''; finishing = null; showCard(); } return; }
   const last = cardPages(card).length - 1, at = Math.min(card.at, Math.max(0, last)) + by;
   if (at >= 0 && at <= last) { card.at = at; turnedAt = Date.now(); showCard(); return; }
   // Paging fast through an answer does not ask for more by accident.
@@ -1531,7 +1525,7 @@ function heardWiped(wiped = '') {
 }
 /** Work IQ went off: its answers go from the display, from a swipe back, and from the tools, at that moment. */
 function leaveWorkIq() {
-  card = null; lastAsked = { q: '', turn: '' }; tools.leaveWorkIq(); toolButtons();
+  card = null; lastAsked = { q: '', turn: '' }; tools.forgetAll(); toolButtons();
   if (started && !listening && !starting && !closed && !leaving) setTimeout(goHome, 0);   // after this check has drawn the rest
 }
 async function checkHealth() {

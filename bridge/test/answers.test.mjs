@@ -286,19 +286,3 @@ test('with nothing said yet, "shorter" and "that is not what I said" are answere
 });
 
 test('an answer that was stopped is not noted as a fault', () => { assert.match(log, /stopped before the answer was finished/); assert.doesNotMatch(log, /code 500\).*cancelled/); });
-
-test('a sentence that brings its own text is about that text, not about the last answer', () => {
-  for (const said of ['Translate into English: je voudrais un café', '翻译成英文：我很想你', 'Make it shorter: we are open', 'Say it in English: 明天见', 'Make it shorter "we are open"', '翻译成英文「明天见」', '翻译成英文“明天见”', 'Make it shorter\nwe are open']) assert.equal(spokenAgain(said), null, said);
-  for (const said of ['Make it shorter', '翻译成英文', 'Shorter, please.']) assert.ok(spokenAgain(said), said);
-});
-
-test('spoken words after a comma or a pause are the text to work on; how to do it is not', async () => {
-  const { bringsText } = await import('../answers.mjs');
-  const own = ['Give me the gist of this, the meeting moved to Friday noon', 'What\'s the gist of: the meeting moved to Friday', '这段的大意是，会议改到周五中午', '这段的大意是什么：会议改到周五中午', 'Summarize this, the meeting moved to Friday at noon', 'Summarize this… the budget was cut by half', 'Translate into English, je voudrais un café',
-    'Translate into French, I would like a coffee', 'Translate this, where is the train station', 'Make it shorter, we are pleased to tell you the news', 'Rewrite this. I cannot come to the meeting tomorrow',
-    'Please summarize, the shop opens at nine and closes at five', 'Fix this, she do not likes the coffee', '翻译成英文，我很想你', '翻译成日文，请问车站在哪里', '总结一下，会议改到周五中午', '帮我润色，我明天不能来开会', '把这句翻译成英文，今天天气很好', '缩短一下，我们很高兴地通知您这个消息'];
-  const last = ['Make it shorter, please', 'Summarize that, thanks', 'Make it shorter, much shorter', 'Make it shorter, and less formal please', 'Translate that into French, please', 'Translate it, the last answer you gave',
-    'Shorter, I do not have much time', 'No, that is not what I meant', 'Summarize it, but keep the dates in', 'Rewrite it, without the second part', '缩短一点，谢谢', '总结一下，再短一点', '翻译成英文，不要太正式', '改短一点，但保留日期', '翻译一下，你刚才说的那个'];
-  for (const t of own) assert.equal(bringsText(t), true, t);
-  for (const t of last) assert.equal(bringsText(t), false, t);
-});

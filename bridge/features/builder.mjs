@@ -4,7 +4,7 @@
 import { lookFirst } from '../builder/stays.mjs';
 import crypto from 'node:crypto';
 import { SERVICES } from '../settings.mjs';
-import { wishFor, offerFor, changeFor, answerKind, IN_LIFE, stopFor, stopsNamed, deletes, whereFor } from '../builder/wish.mjs';
+import { wishFor, offerFor, changeFor, answerKind, stopFor, stopsNamed, deletes, whereFor } from '../builder/wish.mjs';
 import glassapps, { glassApps } from './glassapps.mjs';
 import { appOff, offSaid } from './off.mjs';
 import { connectorsFor } from '../connectors/index.mjs';
@@ -35,8 +35,6 @@ const WORDS = {
   },
 };
 const languageOf = (text, ctx) => (!isChinese(String(text ?? '')) ? 'en' : ctx.cfg.chinese === 'traditional' ? 'zh-Hant' : 'zh');
-// An order for once (a time, a day, a list): not what an app should do, so the other features are asked first
-const FOR_ONCE = /\b(?:at (?:\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|noon|midnight)\b|tomorrow|tonight|(?:to|on) (?:my|the) (?:[\w'-]+ )?list\b)|[\d一二两兩三四五六七八九十][点點]|明天|今晚|加(?:到|入).{0,6}(?:清单|清單)/i;
 const WAITS_MS = 5 * 60000;                // how long a tap on "Build this as an app?" is good for
 const FIRST_FEW = 3;                       // own apps that are ready with "To change it, just say how" under them
 const offers = new Map();                  // ticket -> { wish, lang, until }: nothing is built before the tap
@@ -91,7 +89,7 @@ export default {
       const kind = answerKind(text);
       if (kind === 'stop') return { do: 'stop', id: asking, name: '' };
       // "what time is it", "set a timer": the question stays, and comes back on the display
-      if (kind === 'answer' && ((maker.job(asking).open && !FOR_ONCE.test(text)) || !await others(['touch', 'basics', 'app']))) return { do: 'answer', id: asking, text };
+      if (kind === 'answer' && (maker.job(asking).open || !await others(['touch', 'basics', 'app']))) return { do: 'answer', id: asking, text };
     }
     const names = maker.names(), named = changeFor(text, { names });
     if (named) return { do: 'change', ...named };
@@ -104,7 +102,7 @@ export default {
     const { id: current, open } = shown?.state === 'building' ? { id: '', open: false } : maker.current(), gone = deletes(text);   // the app under the screen is not meant
     if (gone === 'app') return current ? { do: 'delete', id: current } : { do: 'which' };
     if (gone) return open && !await others() ? { do: 'delete', id: current } : null;
-    const change = changeFor(text, { names, current, open }) ?? (open && !IN_LIFE.test(text) && maker.recipeChange?.(current, text) ? { id: current, change: text } : null);      // "goal 50"
+    const change = changeFor(text, { names, current, open }) ?? (open && maker.recipeChange?.(current, text) ? { id: current, change: text } : null);      // "goal 50"
     // "add butter to the list" said while an app is open is still about the list, "add a meeting" about the calendar
     if (change) return change.told || !await others() ? { do: 'change', ...change } : null;
     const offer = passOn === text ? '' : offerFor(text);
