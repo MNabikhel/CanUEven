@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { cleanEnv, stopped } from './helpers.mjs';
+import { cleanEnv, stopped, lookAgain } from './helpers.mjs';
 import { freePort } from './fixtures/port.mjs';
 import { watched } from './fixtures/watch.mjs';
 import desk, { MOST, LONGEST, invented, readDraft, askDraft, askChange, deskSaw, deskBefore } from '../features/desk.mjs';
@@ -347,7 +347,7 @@ test('only a page of this computer reads the texts: not the phone, not another w
 test('nothing of it is in a file or in the log, and "forget everything" empties the card', async () => {
   await say(`Put on my computer: ${SECRET} again`); assert.ok((await list()).some((x) => x.text.includes(SECRET)));
   const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
-  for (const f of walk(dataDir)) assert.ok(!fs.readFileSync(f).includes(SECRET), f);
+  for (const [f, held] of lookAgain(() => walk(dataDir).map((x) => [x, fs.readFileSync(x)]))) assert.ok(!held.includes(SECRET), f);
   assert.match(log, /-> desk/, 'LOG_TEXT is on, and only the feature is named'); assert.ok(!log.includes(SECRET)); assert.ok(!log.includes('my own words')); assert.ok(!log.includes('Priya'));
   await say('Forget everything'); assert.deepEqual(await list(), []);
 });

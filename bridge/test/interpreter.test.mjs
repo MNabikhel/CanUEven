@@ -8,6 +8,14 @@ import { LANGUAGES, codeOf } from '../features/languages.mjs';
 import { pieces } from '../features/readings.mjs';
 import { toolRequest } from '../features/basics.mjs';
 import { makeTools } from '../glasses/index.js';
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { cleanEnv, stopped } from './helpers.mjs';
+import { freePort } from './fixtures/port.mjs';
 import { rows, lost } from '../glasses/interpreter.js';
 import { LINES, LINE_WIDTH, widthOf } from '../glasses/text.js';
 
@@ -334,4 +342,72 @@ test('no page holds only the marks under a text', async () => {
   const g = setUp({ 'interpret-hear': { heard: '¿Dónde está la estación?', side: 'them' }, 'interpret-say': { text: long, check: ['9:15', '4'] } });
   g.tools.take({ ...start, mark: '(not from Work IQ)' }); await g.speak(); await settle();
   g.tools.down(); assert.match(g.screen, /2\/3\n[^\n]*[a-z][^\n]*\n[^\n]*busy\.\nNumbers: 9:15 {2}4\n\(not from Work IQ\)/);
+});
+
+// ---- after one sentence: what is said next ---------------------------------------------------------
+const FOLLOW = ['What does bon appetit actually mean', 'What time is it', 'How tall is Mount Fuji', 'Set a timer for five minutes', 'Ask for Friday off', 'Why is the sky blue', 'Tell me a joke', 'Add milk to my list',
+  'What is a pharmacy', 'Who wrote Hamlet', 'Spell necessary', 'What is twelve times eight', 'Give me a synonym for happy', 'Is it going to rain', 'Show my list', 'Remind me to call Sam at five', 'Make a note buy stamps', 'What did I just ask', 'Thank you', 'Stop',
+  '这个词是什么意思', '现在几点了', '富士山有多高', '设一个五分钟的计时器', '帮我请周五的假', '天为什么是蓝的', '讲个笑话', '把牛奶加到清单', '药店是什么', '谁写了红楼梦', '十二乘八是多少', '给我一个开心的同义词', '明天会下雨吗', '打开清单', '五点提醒我给小明打电话', '记一下买邮票', '我刚才问了什么', '谢谢', '停', '怎么做番茄炒蛋'];
+
+test('after one translated sentence, what the wearer says next is asked, not translated', async () => {
+  assert.equal(FOLLOW.length, 40);
+  for (const said of FOLLOW) {
+    const zh = /\p{Script=Han}/u.test(said), asked = [];
+    const g = setUp({ 'interpret-hear': { heard: said, side: 'me' }, 'interpret-say': { text: 'x' } }, { ask: (t) => asked.push(t) });
+    g.tools.take({ kind: 'interpreter', do: 'phrase', mine: zh ? 'zh' : 'en', them: spanish, online: '', mark: '', lang: zh ? 'zh' : 'en', asked: 'pharmacy', text: 'farmacia', parts: [] });
+    await settle();
+    assert.match(g.screen, zh ? /点两下：结束/ : /Double tap: end/, 'the screen says how to leave');
+    g.tools.tap(); await settle(); assert.match(g.screen, zh ? /就当作新问题/ : /asked as a new question/);
+    g.onSound(new Uint8Array(3200), 'self'); g.tools.tap(); await settle(); await settle();
+    assert.deepEqual(asked, [said]); assert.equal(g.tools.open, ''); assert.equal(g.mic, false); assert.equal(g.sheet, null);
+    assert.equal(g.posts.filter(([n]) => n === 'interpret-say').length, 1, 'only the meaning of the first sentence');
+  }
+});
+test('after the other person has answered it is a conversation, and a conversation that was asked for stays one', async () => {
+  const asked = [], phrase = { kind: 'interpreter', do: 'phrase', mine: 'en', them: spanish, online: '', mark: '', lang: 'en', asked: 'Where is the station', text: '¿Dónde está la estación?', parts: [] };
+  let side = 'them';
+  const replies = { 'interpret-hear': () => ({ heard: side === 'them' ? 'Allí.' : 'Thank you', side }), 'interpret-say': (_n, b) => ({ text: b.to === 'en' ? 'There.' : 'Gracias', parts: [], check: [] }) };
+  const g = setUp(replies, { ask: (t) => asked.push(t) });
+  g.tools.take(phrase); await settle(); assert.equal(g.tools.typed('a new question'), null, 'typed in the box: a question');
+  await g.speak(); assert.match(g.screen, /There\.[\s\S]*Double tap: end/);
+  side = 'me'; await g.speak(); await settle(); assert.match(g.screen, /Gracias/);
+  g.tools.take(start); await g.speak(); await settle(); assert.match(g.screen, /Gracias/); assert.deepEqual(asked, []);
+});
+
+test('through the real server: a question about a word is answered, and none of 40 follow-ups opens the interpreter', async (t) => {
+  // a stand-in for a small model: it translates when told to, and otherwise likes to call an interpreter
+  const lm = http.createServer(async (req, res) => {
+    let raw = ''; for await (const c of req) raw += c;
+    if (req.url.endsWith('/models')) return res.end(JSON.stringify({ data: [{ id: 'made-up-1.5b' }] }));
+    const q = JSON.parse(raw), translating = /You are an interpreter/.test(q.messages[0].content);
+    const content = translating ? '薬局はどこですか' : 'It means enjoy your meal. {"kind":"interpreter","do":"start"}';
+    const message = { role: 'assistant', content, ...(translating ? {} : { tool_calls: [{ id: '1', type: 'function', function: { name: 'interpreter', arguments: '{"do":"start","to":"ja"}' } }] }) };
+    if (!q.stream) return res.end(JSON.stringify({ choices: [{ message }] }));
+    res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+    res.end(`data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\ndata: [DONE]\n\n`);
+  });
+  await new Promise((r) => lm.listen(0, '127.0.0.1', r));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-words-')), port = await freePort(), KEY = 'words-check-key-0123456789';
+  const url = `http://127.0.0.1:${lm.address().port}/v1`;
+  const bridge = spawn(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), '../server.mjs')], { env: cleanEnv({ DATA_DIR: dir, PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_URL: url, STT_URL: 'http://127.0.0.1:1/v1', OPEN_BROWSER: '0', START_LM_STUDIO: '0' }), stdio: 'ignore' });
+  t.after(async () => { await stopped(bridge); lm.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+  const call = (route, body) => fetch(`http://127.0.0.1:${port}/k/${KEY}/${route}`, body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Tools': '1' }, body: JSON.stringify(body) }).then((r) => r.json());
+  for (const end = Date.now() + 60000; !(await fetch(`http://127.0.0.1:${port}/k/${KEY}/pc`).then((r) => r.ok, () => false));) { assert.ok(Date.now() < end && bridge.exitCode === null, 'the bridge did not start'); await new Promise((r) => setTimeout(r, 50)); }
+  const first = await call('ask-text', { text: 'How do you say pharmacy in Japanese' });
+  assert.equal(first.tool?.do, 'phrase', first.reply);
+  for (const said of FOLLOW) {
+    const r = await call('ask-text', { text: said });
+    assert.ok(r.tool?.kind !== 'interpreter', `${said} opened the interpreter: ${JSON.stringify(r)}`);
+    if (said === FOLLOW[0]) assert.match(r.reply, /enjoy your meal/);
+  }
+});
+
+test('a translation with how it is said in brackets is taken, and what is no translation still is not', () => {
+  for (const [reply, to] of [['薬局 (yakkyoku)', 'ja'], ['薬局 (やっきょく / yakkyoku)', 'ja'], ['おはようございます (ohayou gozaimasu)', 'ja'], ['药店 (yàodiàn)', 'zh'], ['약국 (yakguk)', 'ko'], ['صيدلية (saydaliyya)', 'ar']]) {
+    assert.equal(looksRight(readTranslation(reply, to, 'pharmacy'), 'pharmacy', 'en', to), true, reply);
+    assert.equal(readTranslation(reply, to, 'pharmacy'), reply, 'shown whole');
+  }
+  for (const [reply, to] of [['I cannot translate that (sorry)', 'ja'], ['Sure! The word is used a lot (very common)', 'ko'], ['As an AI, I can not (pharmacy)', 'zh'], ['(yakkyoku)', 'ja'], ['pharmacy (薬局)', 'ja']]) {
+    assert.equal(looksRight(reply, 'pharmacy', 'en', to), false, reply);
+  }
 });
