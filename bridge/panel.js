@@ -731,7 +731,8 @@ const appButton = (id, act) => [...$('app-list').querySelectorAll('button')].fin
 function drawApps() {
   const list = $('app-list');
   $('page-apps').hidden = !apps.length;                        // the line is there only when there is something under it
-  if (apps.length) { $('came-head').className = ''; $('came-head').style.marginBottom = '24px'; }   // what came with CanUEven is told apart from them
+  const head = apps.length && $('came-head');
+  if (head?.style) { head.className = ''; head.style.marginBottom = '24px'; }   // what came with CanUEven is told apart from them
   const open = openApp && apps.find((a) => a.id === openApp.id);
   $('player-undo-row').hidden = !(open?.canUndo && open.state === 'ready');
   // one change at a time: the next one can be asked for when this one is done
