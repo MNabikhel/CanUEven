@@ -325,6 +325,12 @@ export function startChat({ host, go, at, language, tool = () => {}, confirm = a
     if (line) Object.assign(line, { choose: undefined, next: undefined, answered: true });
     draw();
   }
+  /** The computer said no to a "Do this". With no answer at all, `unsure` is said instead. */
+  function refused({ why, unsure }) {
+    const said = language() === 'zh-Hant' ? traditional(why) : why;
+    if (unsure) return said;
+    return `${t('wasNot')} ${said.replace(/^(?:Not done:\s*|(?:没有执行|沒有執行)[：。]\s*)(.)/, (_, c) => c.toUpperCase())}`.trim();
+  }
   async function yes(id, entry) {
     const line = find(id);
     if (!line?.next) return;
@@ -336,7 +342,7 @@ export function startChat({ host, go, at, language, tool = () => {}, confirm = a
     version += 1;
     // it changed under the question: asked again, with how it is now
     const again = ok?.again;
-    current = local({ said: offered(entry)[0], text: t(ok === true ? 'done' : !again && entry.kind === 'connect' ? 'unsure' : 'failed'), ...(again ? { next: [again] } : {}) }).id;
+    current = local({ said: offered(entry)[0], text: ok?.why !== undefined ? refused(ok) : t(ok === true ? 'done' : !again && entry.kind === 'connect' ? 'unsure' : 'failed'), ...(again ? { next: [again] } : {}) }).id;
     draw();
     announce(find(current).text);
     changed();
