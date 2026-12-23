@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { cleanEnv } from './helpers.mjs';
 import { freePort } from './fixtures/port.mjs';
 import { pages as pagesForAll } from '../glasses/pages.js';
-import { spokenAgain, correction, straight, askAgain, nothingNew, onlyNew, rightLanguage } from '../answers.mjs';
+import { spokenAgain, correction, straight, askAgain, nothingNew, onlyNew, rightLanguage , summarizesOwn as bringsNewWords } from '../answers.mjs';
 import { TOUCH } from '../glasses/menu.js';
 import { pagesOf, linesOf, widthOf, oneLine, PAGE_WIDTH, PAGE_LINES, WORDS, menuFor, menuDoes, newCard, cardScreen, splitMark } from '../glasses/card.js';
 
@@ -286,3 +286,13 @@ test('with nothing said yet, "shorter" and "that is not what I said" are answere
 });
 
 test('an answer that was stopped is not noted as a fault', () => { assert.match(log, /stopped before the answer was finished/); assert.doesNotMatch(log, /code 500\).*cancelled/); });
+
+test('new words after "Summarize this:" or "Translate into English," are worked on, not the answer before; without them nothing changes', async () => {
+  const { again } = await import('../talk/answers.mjs');
+  const own = ['Summarize this: the meeting moved to Friday at noon', 'Summarize this, the budget was cut by half', 'Summarise "rain tomorrow"', 'Translate into English, je voudrais un café', 'Translate into English: merci beaucoup',
+    'Translate this into French, I would like a coffee', 'Please translate "bonjour" into English', 'Translate into English "bonjour"', '翻译成英文：我很想你', '翻译成英文，我很想你', '把这句翻译成日文：车站在哪里', '翻譯成英文：我很想你', '总结一下：会议改到周五中午', '總結一下，預算被削減了一半', '翻译成英文“我很想你”'];
+  const before = ['Summarize this', 'Summarize that, thanks', 'Summarize it: shorter', 'Summarize this, please', 'Summarize this, but keep the dates', 'Translate that', 'Translate that into French', 'Translate it into French, please', 'Translate that into English, for my boss',
+    'Translate into English, but make it formal', 'Translate into Chinese', 'In English please', 'Say "that" again', '翻译成英文', '翻译成英文，谢谢', '翻译一下', '把它翻译成日文', '总结一下，再短一点', '总结一下', '翻译成英文，不要太正式'];
+  for (const t of own) assert.deepEqual([spokenAgain(t), again({ raw: t }, {})], [null, null], t);
+  for (const t of before) assert.equal(bringsNewWords(t), false, t);
+});
