@@ -134,3 +134,12 @@ test('the leaving question comes on two days it is opened, then never by itself;
   assert.deepEqual(shown, [true, true, true, false, false]);
   for (const said of ['I finished the report', 'done with slides']) assert.equal(await hears('home-by', said, { at: new Date(2026, 11, 22, 15) }), null, said);
 });
+
+test('a task ticked by saying so is named on the line until the next touch', async () => {
+  const own = [{ id: 's', name: 'Slides', min: 30, guess: false, came: false, day: '2026-12-22' }, { id: 'e', name: 'Email', min: 20, guess: false, came: false, day: '2026-12-22' }];
+  const a = open('home-by', { at: new Date(2026, 11, 22, 15), kept: { day: { own, leave: 1080 } }, use: null });
+  await a.start(); await a.down(); await a.down(); await a.say('I finished the email'); await a.wait(1);
+  assert.match(a.text, /Done: Email/, a.text);
+  await a.down();
+  assert.doesNotMatch(a.text, /Done: Email/);
+});

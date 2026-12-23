@@ -11,7 +11,7 @@ const WORDS = {
     choices: ['Done', 'Start', '15 min longer', '15 min shorter', 'Not today', 'Back'], planned: 'planned {t}', running: 'running', not: 'Not ticked off.', home: 'Home by {t}, at {now}', wait: 'Looking at your day...',
     added: 'Added: {t}', leaves: 'You leave at {t}', see: 'Tap to see your home time', ask: 'When can you go home?',
     del: 'Delete', isDone: '{name}: done?', keysUp: 'Tap: done   Up: 15 min more', tomorrow: 'Not for today: kept for tomorrow', other: 'Home By only plans today and tomorrow', later: 'A leaving time is only for today', heard: 'Heard: “{t}”. Nothing added.',
-    ask2: 'When do you want to leave? Say: leave at six', appt: 'Appointment', passed: '{t} is already past today. Nothing added. When is it?', apptLater: 'A set time is only kept for today. Nothing added.', which: '“{a}” or “{b}”? Say the full name. Nothing ticked off.',
+    ask2: 'When do you want to leave? Say: leave at six', ticked: 'Done: {name}', appt: 'Appointment', passed: '{t} is already past today. Nothing added. When is it?', apptLater: 'A set time is only kept for today. Nothing added.', which: '“{a}” or “{b}”? Say the full name. Nothing ticked off.',
   },
   zh: {
     by: '可以下班', about: '大约下班', noCal: '下班时间（没有日历）', sample: '下班时间（示例）', asOf: '{t} 的数据', over: '超时{t}', spare: '富余{t}', past: '比{l}|晚{t}', before: '比{l}|早{t}', right: '刚刚好', done: '今天做完了', min: '{n}分钟', hours: '{h}小时{m}分钟', whole: '{h}小时',
@@ -21,7 +21,7 @@ const WORDS = {
     choices: ['做完了', '现在开始', '多15分钟', '少15分钟', '今天不做', '返回'], planned: '安排在 {t}', running: '进行中', not: '没能勾掉。', home: '{t} 下班（{now} 算的）', wait: '正在看今天的安排……',
     added: '已加上：{t}', leaves: '记下了：打算{t}走', see: '轻点看几点能下班', ask: '几点能下班？',
     del: '删除', isDone: '{name}做完了吗？', keysUp: '轻点：做完了   上滑：再给15分钟', tomorrow: '不算今天：已留到明天', other: '几点下班只排今天和明天', later: '下班时间只记今天的', heard: '听到的是“{t}”，什么也没添加。',
-    ask2: '打算几点走？说：六点下班', appt: '约会', passed: '今天{t}已经过了，什么也没添加。是几点？', apptLater: '定好时间的事只记今天的，什么也没添加。', which: '是“{a}”还是“{b}”？请说全名。什么也没勾掉。',
+    ask2: '打算几点走？说：六点下班', ticked: '做完了：{name}', appt: '约会', passed: '今天{t}已经过了，什么也没添加。是几点？', apptLater: '定好时间的事只记今天的，什么也没添加。', which: '是“{a}”还是“{b}”？请说全名。什么也没勾掉。',
   },
 };
 // the same words in traditional characters
@@ -349,7 +349,7 @@ function strip(d, pick, slide, at) {
   if (d.finish > d.leave) out.push({ arc: [gx, Y - 22, 9, 270, 450], fill: 15 });
   else {
     out.push({ arc: [gx + 18, Y + 20, 10, 270, 450], fill: 4 });
-    for (const [sx, dy] of [[gx + 16, -26], [gx + 30, -6], [556, -24]]) if (sx > gx + 8) out.push({ circle: [sx, Y + dy, 2], fill: 4 });
+    for (const [sx, dy] of [[gx + 16, -26], [gx + 30, -6], [556, -24]]) if (sx > gx + 8 && !(pick === '+' && sx > 520)) out.push({ circle: [sx, Y + dy, 2], fill: 4 });
     if (pick !== '+' && gx < 494) house();
   }
   }
@@ -414,7 +414,7 @@ function head(d, shown) {
 // a started task whose time is up is asked about on the lower line: shownAsk is its id while that is on the display
 let shownAsk = null, prompted = '';
 // the strip is a picture: it stands as it was at its last step of five minutes, or at the last change to what it shows
-let stood = null, asking = true, askedOn = [];                               // the days the question was shown: two, then never again
+let ticked = '', stood = null, asking = true, askedOn = [];                               // the days the question was shown: two, then never again
 function standing(d) {
   const key = JSON.stringify([events, list, own, todo, run, leaveAt, left?.id, calendar, todos, d.sample]), step = Math.floor(now / STRIP);
   if (stood?.key !== key || stood.step !== step) stood = { key, step, at: now, d };
@@ -443,7 +443,7 @@ function draw(g, moving = null) {
   // no leaving time yet: asked for on the lower line when the app is opened, until the first swipe
   const today = dayOf(now), wanted = d.leave === null && asking && !d.sample && !looking && !shownAsk && (askedOn.includes(today) || askedOn.length < 2);
   if (wanted && !askedOn.includes(today)) { askedOn.push(today); keep(g); }
-  const [line, rest = ''] = looking ? [meetingLine(looking)] : shownAsk ? [say(w.isDone, { name: short(due.name || w.task, 26) })] : wanted ? [w.ask2] : lower(d, chosen), kind = d.pieces.find((p) => p.id === chosen)?.kind;
+  const [line, rest = ''] = looking ? [meetingLine(looking)] : shownAsk ? [say(w.isDone, { name: short(due.name || w.task, 26) })] : ticked ? [say(w.ticked, { name: short(ticked, 26) })] : wanted ? [w.ask2] : lower(d, chosen), kind = d.pieces.find((p) => p.id === chosen)?.kind;
   const keys = looking ? w.keysBack : shownAsk ? w.keysUp : back ? (d.sample ? w.keysUndo : w.keysTake) : d.sample ? (!left && d.tasks.some((t) => t.id === chosen) ? w.keysTalk : w.keysOwn) : chosen === '+' ? w.keysAdd : kind === 'meeting' ? w.keysMeet : w.keys;
   const late = Math.round((d.finish - d.leave) / MIN);
   const was = standing(d);
@@ -590,7 +590,7 @@ async function talk(g) {
   const kept = items.filter((x) => !x.other && !x.later && !gone.includes(x));
   if (over !== null && !kept.length) {
     const fit = fitting(tasksNow(), over);
-    if (fit.length === 1) { open = fit[0].id; return choose(g, 0, true); }
+    if (fit.length === 1) { open = fit[0].id; ticked = fit[0].name || w.task; return choose(g, 0, true); }   // say which one was ticked
     note = fit.length ? say(w.which, { a: short(fit[0].name, 24), b: short(fit[1].name, 24) }) : say(w.heard, { t: short(said, 60) });
     return draw(g);
   }
@@ -622,7 +622,7 @@ function move(g, by) {
   if (busy || !loaded || note || looking) return undefined;
   if (shownAsk && by < 0) return longer(g, shownAsk);
   const undo = back;
-  back = null;
+  back = null; ticked = '';
   if (undo && by < 0 && !open) return change(g, undo);
   asking = false;
   if (open) { const n = apptOf(day(), open) ? 2 : choicesFor(day().tasks.find((x) => x.id === open)).length; at = (at + by + n) % n; return draw(g); }
@@ -630,7 +630,7 @@ function move(g, by) {
   chosen = all[(Math.max(0, all.indexOf(chosen)) + by + all.length) % all.length];
   return draw(g);
 }
-function begin(g) { stood = null; asking = true; w = WORDS[g.lang] ?? WORDS.en; clock = (t) => g.time(t); now = g.now().getTime(); load(g); }
+function begin(g) { ticked = ''; stood = null; asking = true; w = WORDS[g.lang] ?? WORDS.en; clock = (t) => g.time(t); now = g.now().getTime(); load(g); }
 
 app({
   start(g) { begin(g); draw(g); return look(g); },
@@ -638,7 +638,7 @@ app({
     if (busy || !loaded) return undefined;
     now = g.now().getTime();
     if (note) { note = ''; return draw(g); }                                 // closing what was said leaves "take it back"
-    back = null;
+    back = null; ticked = '';
     if (looking) { looking = null; return draw(g); }
     if (open) return choose(g, at);
     if (shownAsk) { open = shownAsk; return choose(g, 0); }
