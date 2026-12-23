@@ -94,7 +94,7 @@ const ALSO_ASKS = /^(?:do (?:i|we|you)\b|should (?:i|we)\b|i wonder\b|explain\b|
 const ANSWERS = /^(?:(?:how|what) about (?!the (?:weather|time)\b)|tell me (?:when to|whenever)\b|什(?:么|麼)都)/i;
 // Under an app's question only a plain short answer goes on by itself: "push-ups", "every 20 minutes". A question, something
 // about the wearer ("my password is ..."), or a long sentence may not have been meant for the builder at all.
-const UNSURE = /[?？]$|[吗嗎呢]$|^(?:(?:and|so|ok|okay|hey)[\s,]+)?(?:how|what|why|which|would|will|can|could|should|shall|may|might|have|has|am|was|were)\b|^(?:什么|什麼|为什么|為什麼|怎么|怎麼)|\b(?:password|passcode|pin|salary|account number|card number|social security|bank|diagnos\w+)\b|密码|密碼|工资|工資|账号|帳號|卡号|卡號|身份证|身分證|\b(?:my|our) [\w' -]{1,30}\b(?:is|are|was)\b|我的.{1,12}是/i;
+const UNSURE = /[?？]$|[吗嗎呢]$|^(?:(?:and|so|ok|okay|hey)[\s,]+)?(?:how|what|why|which|would|will|can|could|should|shall|may|might|have|has|am|was|were)\b|^(?:什么|什麼|为什么|為什麼|怎么|怎麼)|\b(?:password|passcode|pin|salary|account number|card number|social security|bank|diagnos\w+)\b|密码|密碼|工资|工資|账号|帳號|卡号|卡號|身份证|身分證|\b(?:my|our) [\w' -]{1,30}\b(?:is|are|was)\b|\bphone number\b|\d{3}[ -]\d{4}\b|^(?:call|text|email|turn (?:on|off)|send|play|tell|honey|sorry|hold on|excuse me)\b|^show me\b|^(?:把|帮我|幫我|你帮|你幫|不好意思)|裁员|裁員|我的.{1,12}是/i;
 export const plainAnswer = (text) => {
   const s = tidy(text), words = bare(s).split(/\s+/).length, han = (s.match(/\p{Script=Han}/gu) ?? []).length;
   return words <= 8 && han <= 16 && (TELLS.test(s) && !/[?？]$/.test(s) || !UNSURE.test(bare(s)) && !/[?？]$/.test(s));

@@ -93,7 +93,7 @@ export default {
       const kind = answerKind(text);
       if (kind === 'stop') return { do: 'stop', id: asking, name: '' };
       // "what time is it", "set a timer": the question stays, and comes back on the display
-      if (kind === 'answer' && ((maker.job(asking).open && !FOR_ONCE.test(text)) || !await others(['touch', 'basics', 'app']))) return { do: companyOf(ctx) && !plainAnswer(text) ? 'confirm' : 'answer', id: asking, text };
+      if (kind === 'answer' && ((maker.job(asking).open && !FOR_ONCE.test(text)) || !await others(['touch', 'basics', 'app']))) return { do: companyOf(ctx) && !maker.job(asking).open && !plainAnswer(text) ? 'confirm' : 'answer', id: asking, text };
     }
     const names = maker.names(), named = changeFor(text, { names });
     if (named) return { do: 'change', ...named };
@@ -146,6 +146,8 @@ export default {
         const wish = maker.job(asked.id)?.open ? wishFor(asked.text) : null;  // "an app that counts laps", as the answer to "what should it do?"
         const what = wish && !wish.unclear ? wish.wish : asked.text, job = maker.job(asked.id), made = job?.open ? await maker.atOnce(what, { lang: ctx.lang, stays: job.stays }) : null;   // asked with Work IQ on: it stays
         if (made) { maker.drop(asked.id); return await opened(made, ctx, what); }
+        // the question to a bare wish: nothing was pressed for yet, so the answer is offered like a wish, and the tap sends it
+        if (to && job?.open) { maker.drop(asked.id); return offered(ctx, what, '', job.stays || ctx.cfg?.builder?.workIq === true, ctx.text); }
         maker.answer(asked.id, what);
         return { reply: w.going, tool: watch(asked.id) };
       }

@@ -70,7 +70,7 @@ test('a remark starts no build; an app described without asking is offered', asy
 
 test('under an app builder question only a plain short answer goes to a cloud builder by itself', async () => {
   const { plainAnswer } = await import('../builder/wish.mjs');
-  for (const s of ['my password is hunter2', 'What about my password hunter2', 'what about push-ups?', 'Should it use my salary', '我的密码是一二三四', 'I was at the doctor this morning and the diagnosis is not good']) assert.equal(plainAnswer(s), false, s);
+  for (const s of ['my password is hunter2', 'What about my password hunter2', 'what about push-ups?', 'Should it use my salary', '我的密码是一二三四', 'call my mom', 'turn off the lights', "Sarah's phone number is 555 0134", '把音乐关掉', 'I was at the doctor this morning and the diagnosis is not good']) assert.equal(plainAnswer(s), false, s);
   for (const s of ['push-ups', 'count my push-ups', 'How many glasses I drink', 'every 20 minutes', 'a countdown to Friday', '每天八杯水']) assert.equal(plainAnswer(s), true, s);
 });
 
@@ -78,4 +78,10 @@ test('"add one push-up" is heard by a counter made at once', async () => {
   const { recipeFor, appOf } = await import('../builder/recipes.mjs');
   const { hears } = appOf(recipeFor('an app that counts my push-ups', 'en', new Date())).about;
   assert.ok(hears.en.includes('add {number} push-up') && hears.en.includes('add {number} to [my] push-up (counter|app)'), hears.en.join(' | '));
+});
+
+test('a counter of glasses hears one glass', async () => {
+  const { recipeFor, appOf } = await import('../builder/recipes.mjs');
+  const { hears } = appOf(recipeFor('an app that counts my glasses of water', 'en', new Date())).about;
+  assert.ok(hears.en.includes('add {number} glass of water'), hears.en.join(' | '));
 });
