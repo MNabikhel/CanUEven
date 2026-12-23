@@ -1,23 +1,26 @@
 // One next idea for an app that needs no model (recipes.mjs): a sentence to say that changes it, again without a model.
 // The table below only proposes. A sentence is shown only if changedRecipe() takes it as a real change of this app, so
 // what the app already has, or has no room for, is never suggested.
+//
+// The English sentences are ones the speech model was heard to get right with synthetic voices (nobody real): "add
+// vitamins" was heard 1 time in 32, "also add vitamins" 32. What it still makes of the short forms, nearMiss() mends.
 import { changedRecipe } from './recipes.mjs';
 
 const MOST = 2;                            // ideas for one app
 const START = { en: 'Try saying: ', zh: '试试说：', 'zh-Hant': '試試說：' };
 /** A sentence in en, zh and zh-Hant. has: the app has it already, in other words or in the other language. */
 const say = (en, zh, hant, has) => ({ en, zh, 'zh-Hant': hant, has });
-const add = (en, zh, hant, has) => say(`add ${en}`, `加上${zh}`, `加上${hant}`, has);
-const goal = (n) => say(`goal ${n}`, `目标${n}`, `目標${n}`);
+const add = (en, zh, hant, has) => say(`also add ${en}`, `加上${zh}`, `加上${hant}`, has);
+const goal = (n) => say(`make the goal ${n}`, `目标${n}`, `目標${n}`);
 const callIt = (en, zh, hant) => say(`call it ${en}`, `名字改成${zh}`, `名字改成${hant}`);
 
 const FOOD = /pizza|sushi|pasta|tacos|burger|salad|soup|ramen|curry|noodle|rice|steak|fish|chicken|火[锅鍋]|[寿壽]司|披[萨薩]|比[萨薩]|[汉漢]堡|[面麵]条|[面麵]條|拉[面麵]|[饭飯]|[饺餃]/iu;
 const PLACE = /park|zoo|museum|beach|cinema|library|公[园園]|[动動]物[园園]|博物[馆館]|海[边邊]|[电電]影院/iu;
 
 const IDEAS = {
-  count: ({ goal: now }) => (now ? [goal(now + 10), say('no goal', '不要目标', '不要目標')] : [goal(10), goal(20)]),
+  count: ({ goal: now }) => (now ? [goal(now + 10), say('no target', '不要目标', '不要目標')] : [goal(10), goal(20)]),
   rounds: ({ rest }) => [
-    say('add a round', '加1组', '加1組'),
+    say('one more round', '加1组', '加1組'),
     rest ? say('no rest', '不休息', '不休息') : say('set rest to 30 seconds', '休息改成30秒', '休息改成30秒'),
   ],
   daily: () => [
@@ -46,4 +49,16 @@ export function nextIdea(recipe, lang = 'en', shown = []) {
     return Boolean(next) && !next.same;
   };
   return IDEAS[recipe.kind](fields).filter(works).slice(0, MOST).map((idea) => START[tongue] + idea[tongue]).find((line) => !shown.includes(line)) ?? '';
+}
+
+/** What was meant when a short sentence was misheard, or ''. The whole sentence only, and only what fits this kind of
+ *  app: the caller asks only while that app is on the display. */
+export function nearMiss(recipe, text) {
+  const s = String(text ?? '').trim().replace(/[.!]+$/, '').toLowerCase(), kind = recipe?.kind;
+  if (kind === 'count') return /^no (?:golds?|goals|targets)$/.test(s) ? 'no goal' : '';
+  if (kind === 'rounds') return s === 'add around' ? 'add a round' : '';
+  if ((kind !== 'daily' && kind !== 'picker') || !Array.isArray(recipe.fields?.[kind === 'daily' ? 'items' : 'choices'])) return '';
+  const word = /^(?:ad|ed) ?([a-z]+)$/.exec(s)?.[1];
+  const suggested = IDEAS[kind]({ choices: [], ...recipe.fields }).some((idea) => idea.en === `also add ${word}`);
+  return word && suggested ? `add ${word}` : '';
 }
