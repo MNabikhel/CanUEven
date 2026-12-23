@@ -62,6 +62,8 @@ function madeUp(connected, { nothing = false, now = Date.now } = {}) {
     return nothing ? 'No results.' : 'Found 3 results:\n1. Plan the summer party (due 2027-01-08, open)\n2. Send the invoice to Mill Lane (due today, open)\n3. Read chapter four (no date, done)';
   };
 }
+/** The choices of a field, as the app gets them from g.choices. */
+const choicesIn = (connected) => (id, name, field) => String(field).split('.').reduce((at, part) => at.fields?.find((a) => a.name === part) ?? {}, { fields: connected.find((c) => c.id === id)?.tools.find((t) => t.name === name)?.args ?? [] }).choices ?? [];
 const SAID = { en: ['twenty five', 'Maria', 'yes'], zh: ['二十五', '小明', '好的'], 'zh-Hant': ['二十五', '小明', '好的'] };
 const TOLD = { en: 'Here is a short answer.\nIt has two lines, 12 and 7.', zh: '这是一个简短的回答。\n一共两行，12 和 7。', 'zh-Hant': '這是一個簡短的回答。\n一共兩行，12 和 7。' };
 
@@ -151,7 +153,7 @@ export async function checkApp({ code, about, lang = 'en', connected = [], draws
   const failed = (r, how) => `${r.error}${r.line ? ` (line ${r.line}: ${lineOf(code, r.line)})` : ''}${how}${led(r).length ? `. Touches before it: ${led(r).slice(-8).map((t) => t.touch).join(', ')}. Before the last of them the glasses showed ${quoted(led(r).at(-1).on, 200)}.` : ''}`;
 
   // 1. As it should go
-  const good = await goes(steps(NORMAL, said), { ask: async () => told, use: madeUp(connected) });
+  const good = await goes(steps(NORMAL, said), { ask: async () => told, choices: choicesIn(connected), use: madeUp(connected) });
   if (!good.ok) return { problems: [failed(good, '')], broken: true, preview: null, nearly: Boolean(good.screens?.length) };
   const first = good.screens.filter((s) => textOf(s).trim());
   if (!first.length) return { problems: ['Nothing was shown: start() has to call g.draw or g.show at once.'], broken: true, preview: null };
@@ -163,13 +165,13 @@ export async function checkApp({ code, about, lang = 'en', connected = [], draws
   if (draws && !good.screens.some((s) => s.shapes) && !/\bshapes\b/.test(code)) problems.push('The app only shows text. Draw its main screen with g.draw: one large number, ring, line or symbol that is understood at the first glance.');
   const walks = [];
   for (const seed of [7, 4242, 99, 31337, 5]) {
-    const r = await goes(wander(seed, 80, speaks ? [...said, '7', '30', '4 May', '112', 'blue', '9.50', '18:30'] : null), { ask: async () => told, use: madeUp(connected) });
+    const r = await goes(wander(seed, 80, speaks ? [...said, '7', '30', '4 May', '112', 'blue', '9.50', '18:30'] : null), { ask: async () => told, choices: choicesIn(connected), use: madeUp(connected) });
     if (!r.ok && /too often/.test(r.error)) { walks.push(r); continue; }     // these touches are quicker than anyone's
     if (!r.ok) { problems.push(failed(r, ' after a number of taps and swipes')); break; }
     walks.push(r); problems.push(...screenProblems(r.screens, ' and a number of taps and swipes'));
   }
   for (const dead of deadTouches([good, ...walks], speaks).slice(0, 4)) {
-    const said = await surelyDead(dead, (list) => goes(list, { ask: async () => told, use: madeUp(connected) }));
+    const said = await surelyDead(dead, (list) => goes(list, { ask: async () => told, choices: choicesIn(connected), use: madeUp(connected) }));
     if (said) { problems.push(said); break; }
   }
   // Written, and never reached: a "listen(g)" that nothing calls, a calendar in USES that is not asked
@@ -183,7 +185,7 @@ export async function checkApp({ code, about, lang = 'en', connected = [], draws
   // 2. Nothing there, nothing said; 3. everything refused
   if (looks || asks || speaks) {
     const others = [
-      [' when nothing was found or said', { ask: async () => '', use: madeUp(connected, { nothing: true }) }],
+      [' when nothing was found or said', { ask: async () => '', choices: choicesIn(connected), use: madeUp(connected, { nothing: true }) }],
       [' when the answer was no', { ask: async () => { throw refuse('The model did not answer. Try again in a moment.', 'failed'); }, use: async () => { throw refuse('You said no to that.', 'no'); } }],
     ];
     for (const [how, answers] of others) {
@@ -194,7 +196,7 @@ export async function checkApp({ code, about, lang = 'en', connected = [], draws
   }
   // Before the first touch the app may only look
   if (changes.size) {
-    const early = await goes(['tick', { wait: 1500 }, 'tick', 'tick'], { ask: async () => told, use: madeUp(connected) });
+    const early = await goes(['tick', { wait: 1500 }, 'tick', 'tick'], { ask: async () => told, choices: choicesIn(connected), use: madeUp(connected) });
     const did = (early.calls ?? []).find((c) => c.op === 'use' && changes.has(`${c.connector} ${c.tool}`));
     if (did) problems.push(`The app called "${did.tool}", which changes something, before the wearer touched anything. Call it only from a tap that says so.`);
   }

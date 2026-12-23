@@ -324,6 +324,9 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
   }
 }
 
+/** Who is named when a company's model declines. */
+const decliner = (provider) => (provider.name === 'Anthropic' ? 'Claude' : provider.name);
+
 /** Has the model do something with an answer that is there: "more", "shorter", "simply",
  *  "mandarin" or "english" (answers.mjs). The new text takes the old one's place in the
  *  conversation, or is added to it. The answer comes from the conversation in memory, never from
@@ -358,7 +361,7 @@ function changeAnswer(how, turn, { onProgress = null, cancel = null, encrypted =
         needs: more ? 3 : 1,                                              // for more: the question, its answer and what is wanted
         onProgress: progress, cancel: again ? AbortSignal.any([cancel, again.gone].filter(Boolean)) : cancel, ...(more && workIq ? { workIq, lookUp: lookUpFor(workIq) } : { think: more && think }),
       });
-      const declined = () => new Error('Claude declined to do that. The answer stays as it was.');
+      const declined = () => new Error(`${decliner(provider)} declined to do that. The answer stays as it was.`);
       let { message, model, tools, refused, left = 0 } = await send();
       if (refused) throw declined();
       let text = splitReply(message?.content, message?.reasoning_content || message?.reasoning).answer;
@@ -429,7 +432,7 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
     stay(atLeast = 0) { lastUsed = Date.now(); heldUntil = Math.max(heldUntil, Date.now() + atLeast); idleFrom(now.forgetAfterMs); },
     folder: paths.kept, appsFolder: paths.apps,
     shows: (words) => progress?.({ thinking: '', answer: scriptNow(words, chinese) }),   // connect-more: a line while a service is slow
-    hear: (pcm, languages) => hearIn(pcm, languages, cancel),
+    hear: (pcm, languages, how) => hearIn(pcm, languages, cancel, how),
     later: (more = {}) => featureContext({ text, typed, encrypted, here, hour12, ...more }),       // the same, with the settings as they are then, and not over when this request is
     hears: async (pcm) => (hasSpeech(pcm).speech ? cleanTranscript(await transcribe(pcm)) : ''),
     write: ({ system, want, enough = () => false, most = 2000, history: before = [], picture = '', show = false, unless = null, asIs = false, whole = false, ranOut = null }) => inTurn(async () => {
@@ -454,7 +457,7 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
           cancel: AbortSignal.any([off, stop.signal]),
           onProgress: ({ answer }) => { sofar = answer || ''; if (enough(sofar)) stop.abort(); else { const seen = typeof show === 'function' ? show(sofar) : show ? sofar : ''; if (seen) progress?.({ thinking: '', answer: scriptNow(seen, chinese) }); } },
         }));
-        if (refused) throw new Error('Claude declined to answer that.');   // the note about it is no list, translation or line of a talk
+        if (refused) throw new Error(`${decliner(use.provider)} declined to answer that.`);   // the note about it is no list, translation or line of a talk
         stopped = message?.stopped;
         content = `${message?.content ?? ''}${show && message?.stopped === 'length' ? '...' : ''}`;   // cut off: shown as unfinished
       } catch (e) {
@@ -910,19 +913,24 @@ async function withNames(asr, audio, language, words) {
   return tokenizer.decode(out.tolist()[0].slice(start.length).map(Number), { skip_special_tokens: true }).trim();
 }
 const whisperFolder = path.join(paths.models, ...WHISPER.split('/'));
-/** The standard model's files, by facts and not by the library's words: 'damaged', 'missing' (some are not here yet) or 'right'. */
-function whisperFiles() {
-  let missing = false;
-  const damaged = (names, right) => names.some((name) => {
-    try { return !right(path.join(whisperFolder, name), name); } catch (e) {
-      if (e.code === 'ENOENT') missing = true;
-      return e instanceof SyntaxError || e.code === 'EIO';                // a file that another program holds for a moment is not damaged
+/** The standard model's files that are not as they should be, by facts and not by the library's words. */
+function whisperFiles(names = [...Object.keys(WHISPER_BYTES), ...WHISPER_JSON]) {
+  const damaged = [], missing = [];
+  for (const name of names) {
+    const file = path.join(whisperFolder, name);
+    try {
+      if (name in WHISPER_BYTES ? fs.statSync(file).size !== WHISPER_BYTES[name] : !JSON.parse(fs.readFileSync(file, 'utf8'))) damaged.push(name);
+    } catch (e) {
+      if (e.code === 'ENOENT') missing.push(name);
+      else if (e instanceof SyntaxError || e.code === 'EIO') damaged.push(name);   // a file that another program holds for a moment is not damaged
     }
-  });
-  if (damaged(Object.keys(WHISPER_BYTES), (file, name) => fs.statSync(file).size === WHISPER_BYTES[name])) return 'damaged';
-  if (damaged(WHISPER_JSON, (file) => JSON.parse(fs.readFileSync(file, 'utf8')))) return 'damaged';
-  return missing ? 'missing' : 'right';
+  }
+  return { damaged, missing, whole: !damaged.length && !missing.length };
 }
+/** The library goes on without some of the small files, and then writes wrong words without a word about it
+ *  (without generation_config.json: "Commission" for nearly everything). So they are looked at before a load is
+ *  believed. The two large files are not, here: a model that opens has them, also a newer one with other sizes. */
+const whisperSmallFiles = () => whisperFiles(WHISPER_JSON).whole;
 /** Parts of a download that was cut off: the library writes into such files and never comes back to them. */
 function clearHalfDownloads() {
   for (const dir of [whisperFolder, path.join(whisperFolder, 'onnx')]) {
@@ -943,7 +951,8 @@ function hearFileErrors() {
     return stream;
   };
 }
-let whisperRepaired = false;                                              // once per start
+let whisperRepaired = false;                                              // the large files: once per start
+const THEIRS_WAIT_MS = 10000;                                             // for the file a model in STT_MODEL lacks
 async function whisper(name, force, started) {
   const before = force ? null : speechRetry.blocked(name);
   if (before?.notOpened) throw before;                                    // 77 MB are not read again on every status check
@@ -956,25 +965,49 @@ async function whisper(name, force, started) {
   tf.env.allowRemoteModels = false;                                       // use the copy on disk: no network at all
   const standard = name === WHISPER && !env.STT_MODEL;                    // a model somebody named in STT_MODEL is theirs: never judged or deleted
   let asr, fetched = false;
-  try { asr = await load(); } catch (e) {
+  try {
+    if (standard && !whisperSmallFiles()) throw new Error('a file of the speech model is not here, or is damaged');
+    asr = await load();
+  } catch (e) {
     if (standard) {
-      if (whisperFiles() === 'damaged' && !whisperRepaired) {
-        whisperRepaired = true;
+      const { damaged, missing, whole } = whisperFiles();
+      if (before && !whole) throw before;                                 // it failed a moment ago: nothing is touched again yet
+      if (damaged.length) {
+        const large = damaged.some((file) => file in WHISPER_BYTES);
+        if (large && whisperRepaired) throw cannot(e);
+        whisperRepaired ||= large;
         console.log('The speech model on this computer is damaged. Fetching it again...');
-        try { fs.rmSync(whisperFolder, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 }); } catch { /* a file is in use: said below */ }
-      }
-      if (whisperFiles() !== 'missing') throw cannot(e);                  // a download changes nothing: the library opens the files that are here
+        for (const file of damaged) {                                     // those files only: what is good stays
+          try { fs.rmSync(path.join(whisperFolder, file), { force: true }); } catch { /* in use: said below */ }
+        }
+      } else if (missing.length && fs.existsSync(whisperFolder)) console.log('A part of the speech model is not on this computer. Fetching what is missing...');
+      const now = whisperFiles();
+      if (now.damaged.length || !now.missing.length) throw cannot(e);     // a download changes nothing: the library opens the files that are here
       clearHalfDownloads();
     }
     asr = await fetchSpeech(name, force, started, async () => {
       tf.env.allowRemoteModels = true;
       fileError = null;
-      try { return await load(); } catch (e) {
+      try {
+        const loaded = await load();
+        if (standard && !whisperSmallFiles()) throw new Error('a part of it did not arrive');   // refused, and passed over by the library
+        return loaded;
+      } catch (e) {
         if (fileError) throw fileError;
-        throw standard && whisperFiles() === 'right' ? notOpened(e) : e;   // it arrived whole
+        throw standard && whisperFiles().whole ? notOpened(e) : e;        // it arrived whole
       } finally { tf.env.allowRemoteModels = false; }
     });
     fetched = true;
+  }
+  // A model named in STT_MODEL is theirs: nothing of it is judged or deleted. But a Whisper model that was saved
+  // without generation_config.json is asked for it once more; without an answer it is used as it is, as before.
+  const theirs = path.join(paths.models, ...name.split('/')), without = () => fs.existsSync(path.join(theirs, 'config.json')) && !fs.existsSync(path.join(theirs, 'generation_config.json'));
+  if (!standard && (asr.model.config?.model_type ?? 'whisper') === 'whisper' && without()) {
+    tf.env.allowRemoteModels = true;
+    // a network that never answers must not hold speech back: without the file by then, it is used as it is
+    const again = load(), enough = new Promise((r) => setTimeout(r, THEIRS_WAIT_MS).unref());
+    try { asr = await Promise.race([again, enough.then(() => (without() ? asr : again))]); } catch { /* as before */ } finally { tf.env.allowRemoteModels = false; }
+    if (without()) console.log(`The speech model ${name} has no file generation_config.json on this computer, so what it writes may be wrong. To try to fetch it: connect to the internet, then close CanUEven and start it again.`);
   }
   speechRetry.clear(name);
   // warm up so the first question is not slow (a model for many languages is told which, or it says it assumes English)
@@ -1091,18 +1124,23 @@ async function liveSpeech() {
   return Boolean(ready && (await Promise.race([ready.then((s) => s.live, () => false), new Promise((r) => setTimeout(r, 0, false))])));
 }
 /** A recording for a feature, in one of these languages whatever Settings says: { text, language, ahead }.
- *  Only the built-in speech model can tell which of several it is; language is then null elsewhere. */
-function hearIn(pcm, languages, cancel = null) {
+ *  Only the built-in speech model can tell which of several it is; language is then null elsewhere.
+ *  others: what other people say. A program set up with STT_CMD may send sound anywhere, so it does
+ *  not get theirs: the built-in model hears it, or nothing does. */
+function hearIn(pcm, languages, cancel = null, { others = false, zh = false } = {}) {
   recordingsWaiting++;
   return oneRecording(async () => {
     if (cancel?.aborted) throw new Error('The phone has gone away.');     // nobody waits for this any more
-    const now = cfg, only = languages.length === 1 ? languages[0] : null;
+    const own = others && cfg.sttMode === 'command';
+    const now = own ? { ...cfg, sttMode: 'built-in' } : cfg, only = languages.length === 1 ? languages[0] : null;
     // only Chinese is put in the chosen characters: Japanese uses some of them too
     const chinese = (language) => (!language || language === 'zh' ? now.chinese : 'as it is');
     if (now.sttMode !== 'built-in') return { language: only, ahead: 0, text: await transcribeNow(pcm, { ...now, languages, chinese: chinese(only) }) };
     // the one that hears better knows five languages: for any other one Whisper does it, downloaded when it is first needed
     const other = now.sttModel === MODEL.name && !hearsAll(languages), words = readWords(paths.kept);
-    const out = await (await (other ? readyAtOnce(WHISPER) : speechNow(now.sttModel))).hear(pcmToFloat32(pcm), { languages, words });
+    // with a speech program nothing fetched the built-in model at the start: nobody waits minutes for it here
+    const asr = other ? readyAtOnce(WHISPER) : own && now.sttModel !== MODEL.name ? readyAtOnce(now.sttModel) : speechNow(now.sttModel);
+    const out = await (await asr.catch((e) => { throw own ? needsBuiltIn(e, zh) : e; })).hear(pcmToFloat32(pcm), { languages, words });
     const language = only ?? out.language ?? null;
     return { language, ahead: only ? 0 : out.ahead ?? 0, text: await inChosenScript(putRight(out.text, words), chinese(language)) };
   }).finally(() => { recordingsWaiting--; });
@@ -1157,7 +1195,14 @@ async function transcribeNow(pcm, { sttMode, sttModel, sttUrl, sttCmd, sttApiKey
   try {
     heard = await new Promise((res, rej) => {
       // execFile can also throw at once (an empty command; on Windows a .bat or .cmd file)
-      try { recordings.set(f, execFile(cmd, [...args, f], { timeout: 60000, env: withoutSecrets(process.env) }, (e, out) => (e ? rej(failed(e)) : res(out)))); }
+      // SIGKILL: a program that lets the other signals pass would hold the recording for as long as it likes. The minute is
+      // kept here, and what it prints is let go of with it, so that a program it started cannot hold the answer back either.
+      try {
+        let over = null;
+        const child = execFile(cmd, [...args, f], { env: withoutSecrets(process.env), killSignal: 'SIGKILL' }, (e, out) => { clearTimeout(over); if (e) rej(failed(e)); else res(out); });
+        over = setTimeout(() => { child.stdout?.destroy(); child.stderr?.destroy(); child.kill('SIGKILL'); }, 60000);
+        recordings.set(f, child);
+      }
       catch (e) { rej(failed(e)); }
     });
   } finally {
@@ -1168,12 +1213,16 @@ async function transcribeNow(pcm, { sttMode, sttModel, sttUrl, sttCmd, sttApiKey
   }
   return inChosenScript(putRight(heard, words), chinese);
 }
+function needsBuiltIn(e, zh) {
+  return new Error(zh ? `别人说的话只用 CanUEven 内置的语音识别，不会交给你的语音程序。内置的还没有准备好。${e.message}`
+    : `What others say is heard only by the speech recognition built into CanUEven, not by your speech program. The built-in one is not ready. ${e.message}`);
+}
 // Recordings handed to the speech-to-text command right now, with the command reading each.
 // If the bridge is stopped meanwhile, both go with it.
 const recordings = new Map();
 process.on('exit', () => {
   for (const [file, child] of recordings) {
-    try { child?.kill(); } catch { /* already gone */ }
+    try { child?.kill('SIGKILL'); } catch { /* already gone */ }
     try { fs.rmSync(file, { force: true }); } catch { /* nothing more can be done on the way out */ }
   }
 });

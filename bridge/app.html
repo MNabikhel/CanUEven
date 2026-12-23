@@ -648,7 +648,7 @@ let homeKey = '';                          // what the first screen shows: drawn
 const homeKeyOf = (picture) => (picture ? JSON.stringify(picture) : homeText());
 const showHome = (options = {}) => { const picture = homeDrawn(); homeKey = homeKeyOf(picture); return show(homeText(), { talks: true, ...(picture ? { picture } : {}), ...options }); };
 // ("Nothing was recorded" is a message over it: a double tap there goes to the first screen, as from any message)
-const isHome = () => !cardShown && !tools.open && !Object.values(NOTHING_RECORDED).some((t) => $('lens').textContent.endsWith(t)) && (/^(?:Not ready: |还没有就绪：|還沒有就緒：|还没有选择 AI|還沒有選擇 AI|Work IQ is on, |The model is loading|模型正在载入|模型正在載入)/.test($('lens').textContent) || saysReady($('lens').textContent));
+const isHome = () => !cardShown && !tools.open && !Object.values(NOTHING_RECORDED).some((t) => $('lens').textContent.endsWith(t)) && (/^(?:Not ready: |还没有就绪：|還沒有就緒：|还没有选择 AI|還沒有選擇 AI|Work IQ is on, |Work IQ 开着|Work IQ 開著|The model is loading|模型正在载入|模型正在載入)/.test($('lens').textContent) || saysReady($('lens').textContent));
 setInterval(() => {
   if (!homeKey || !isHome() || busy || micWanted() || closed || leaving || toolLoop) return;
   const picture = homeDrawn();
@@ -663,7 +663,7 @@ const NOTHING_RECORDED = { en: 'Nothing was recorded.', zh: '没有录音。', '
 const cannotAnswer = () => Boolean(!health || (!health.ok && !health.llm.starting && !(health.stt.ok && ['not loaded', 'no credit'].includes(health.llm.code))) || health.workIq?.needsEncryption);
 /** Not ready, and not only because a model is loading: then the swipe down does not open the apps. */
 const inTheWay = () => notReady() !== '' && notReady() !== LOADING;
-const notReady = (lang = 'en') => (health?.ok && !health.workIq?.needsEncryption ? (health.llm.loading ? wordsIn(lang, ZH, FORMS)(LOADING) : '') : health?.ok ? 'Work IQ is on, and this connection is not encrypted. In CanUEven on the computer, open Home and scan the code again.'
+const notReady = (lang = 'en') => (health?.ok && !health.workIq?.needsEncryption ? (health.llm.loading ? wordsIn(lang, ZH, FORMS)(LOADING) : '') : health?.ok ? wordsIn(lang, ZH, FORMS)('Work IQ is on, and this connection is not encrypted. In CanUEven on the computer, open Home and scan the code again.')
   : lang !== 'en' && health?.llm.none?.[lang] ? health.llm.none[lang]
     : wordsIn(lang, ZH, FORMS)(`Not ready: ${!health ? "Can't reach the computer." : !health.llm.ok ? health.llm.error : health.stt.error}`));
 /** Is the first screen there, with nothing in the way? Then a swipe down that no line on it is meant by opens the apps. */
@@ -1464,15 +1464,15 @@ async function upToDate() {
   // a question asked while LM Studio was starting got that as its answer: once LM Studio is no
   // longer starting, "ready" takes its place, or why it is not ready (the start can fail, and
   // "Ask again in a moment" would then be the wrong thing to say)
-  const askedTooSoon = was.startsWith('LM Studio is starting its server') && !health?.llm?.starting;
-  if (!/^(?:Not ready: |还没有就绪：|還沒有就緒：|还没有选择 AI|還沒有選擇 AI|Work IQ is on, |The model is loading|模型正在载入|模型正在載入)/.test(was) && !askedTooSoon) {
+  const askedTooSoon = /^LM Studio (?:is starting its server|正在电脑上启动服务器|正在電腦上啟動伺服器)/.test(was) && !health?.llm?.starting;
+  if (!/^(?:Not ready: |还没有就绪：|還沒有就緒：|还没有选择 AI|還沒有選擇 AI|Work IQ is on, |Work IQ 开着|Work IQ 開著|The model is loading|模型正在载入|模型正在載入)/.test(was) && !askedTooSoon) {
     if (notReady() && isHome() && !micWanted()) goHome();
     return;
   }
   const ready = !notReady(), loadingOnly = health?.ok && !health.workIq?.needsEncryption && health.llm.loading;
   const why = ready ? '' : !health ? "Can't reach the computer." : loadingOnly ? LOADING : health.ok ? 'Work IQ is on, and this connection is not encrypted. In CanUEven on the computer, open Home and scan the code again.'
     : !health.llm.ok ? health.llm.error : health.stt.error;
-  const text = ready ? readyScreen() : health?.ok && !loadingOnly ? why : notReady(menuLang);
+  const text = ready ? readyScreen() : notReady(menuLang);
   if (ready) st('Ready.', 'ready');
   // nothing has changed: the glasses are not drawn again, and "Nothing was recorded" stays to be read
   if (text === was || (!ready && was === `${text}\n${NOTHING_RECORDED[menuLang] ?? NOTHING_RECORDED.en}`)) return;
@@ -1599,7 +1599,7 @@ if (h?.ok && !h.workIq?.needsEncryption) tools.take({ kind: 'photo', do: 'check'
 if (h?.ok && h.workIq?.needsEncryption) {
   // Work IQ is on and this connection is not encrypted: the computer will not answer over it
   const why = 'Work IQ is on, and this connection is not encrypted. In CanUEven on the computer, open Home and scan the code again.';
-  if (!quiet) { await show(why); say(why); }
+  if (!quiet) { await show(notReady(menuLang)); say(why); }
   st(why, 'not ready: ' + why);
 } else if (h?.ok && h.llm.loading) { if (!quiet) { await show(notReady(menuLang)); say(LOADING); } st(LOADING, 'not ready: ' + LOADING); }
 else if (h?.ok) { if (!quiet) { await showHome(); say(readyText()); } st('Ready.', 'ready'); }
@@ -1620,7 +1620,7 @@ setInterval(async () => {
   if ((health?.ok && !health.llm.loading) || busy || rechecking) return;
   rechecking = true;
   await checkHealth().finally(() => { rechecking = false; });
-  if (health?.ok && !health.workIq?.needsEncryption && !listening && !starting && !busy && !closed && !tools.open) st('Ready.', 'ready');
+  if (!notReady() && !listening && !starting && !busy && !closed && !tools.open) st('Ready.', 'ready');
   await upToDate();
 }, RECHECK_MS);
 </script>

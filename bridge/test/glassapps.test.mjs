@@ -1038,11 +1038,19 @@ test('the same app on two pages: what one kept is not undone by the other', asyn
   const code = `app({ start(g) { this.n = g.load('n', 0); this.draw(g); }, draw(g) { g.show({ body: 'n is ' + this.n }); }, tap(g) { this.n++; g.save('n', this.n); this.draw(g); } });`;
   const { page, runner, ctx, id, store } = await opened(code), other = (await runner.open(id, { lang: 'en', ctx })).view.id;
   await page.touch('tap'); await page.shows(/n is 1/);
-  // the other page reads anew by itself, and counts on from there
-  const see = () => runner.look(other, -1, ctx), text = async () => (await see()).lines.join('\n');
-  await until(async () => /n is 1/.test(await text()));
-  await runner.touch(other, { what: 'tap', n: (await see()).n, seen: 5000 }, ctx); await until(async () => /n is 2/.test(await text()));
-  await page.shows(/n is 2/); runner.end(); assert.deepEqual(store.kept(id), { n: 2 });
+  // a tap on the page that is behind only brings it up to date; the next one counts on from there
+  const see = () => runner.look(other, -1, ctx), tap = async () => runner.touch(other, { what: 'tap', n: (await see()).n, seen: 5000 }, ctx), text = async () => (await see()).lines.join('\n');
+  await tap(); await until(async () => /n is 1/.test(await text()));
+  await tap(); await until(async () => /n is 2/.test(await text()));
+  await page.touch('tap'); await page.shows(/n is 2/); runner.end(); assert.deepEqual(store.kept(id), { n: 2 });
+});
+test('a page that is behind stands still: it starts nothing again by itself and saves nothing', async () => {
+  const code = `app({ start(g) { this.n = g.load('n', 0); g.save('at', Math.random()); g.show('n ' + this.n); }, tick(g) { g.save('seen', Math.random()); }, tap(g) { this.n++; g.save('n', this.n); g.show('n ' + this.n); } });`;
+  const { page, runner, ctx, id, store } = await opened(code), other = (await runner.open(id, { lang: 'en', ctx })).view.id;
+  let read = 0; const real = store.code; store.code = (x) => { read += 1; return real(x); };
+  await page.touch('tap'); await page.shows(/n 1/);
+  for (let i = 0; i < 25; i += 1) { await sleep(100); await page.look(); await runner.look(other, -1, ctx); }
+  assert.equal(read, 0, 'no box was started again'); runner.end(); assert.equal(store.kept(id).n, 1);
 });
 test('what an app kept in a file that is damaged counts as kept', () => {
   const dir = folder(), store = makeGlassStore(dir), id = store.save('', { name: 'Probe', uses: [], stays: false }, "app({ start(g) {} });");
@@ -1084,4 +1092,30 @@ test('the list the computer sends says which apps the person made and which were
     console.log(JSON.stringify([first.filter((a) => a.own).map((a) => a.name), first.filter((a) => a.used).length, then.filter((a) => a.used).sort((a, b) => a.used - b.used).map((a) => a.name), after.filter((a) => a.used).length])); process.exit(0);`;
   const ran = spawnSync(process.execPath, ['--input-type=module', '-e', code], { encoding: 'utf8' });
   assert.equal(ran.stdout.trim().split('\n').at(-1), '[["Probe"],0,["Probe","My Habits","Score"],0]', ran.stderr);
+});
+
+test('a question about a change does not wait for ever: a late tap changes nothing, and says so', async (t) => {
+  // the two minutes, made short
+  const real = globalThis.setTimeout;
+  globalThis.setTimeout = (f, ms, ...more) => real(f, ms === 120000 ? 400 : ms, ...more);
+  t.after(() => { globalThis.setTimeout = real; });
+  const connectors = standInConnectors(), uses = [{ connector: 'example', tools: ['add_todo'], why: 'to add' }];
+  const code = `app({ start(g) { g.show('ready'); }, async tap(g) { try { await g.use('example', 'add_todo', { text: 'Tea' }); g.show('added'); } catch (e) { g.show('no: ' + e.code); } } });`;
+  const { page } = await opened(code, { connectors, uses });
+  await page.touch('tap'); await page.shows(/wants to look|add this|Tap: allow/); await page.touch('tap');
+  await page.shows(/Tap: do it/);
+  const asked = page.view.n;
+  await sleep(600);
+  await page.shows(/waited too long, so nothing was changed/);
+  await page.touch('tap', 5000, asked);                                   // the late tap, meant for the question
+  assert.match(page.text(), /nothing was changed/);
+  assert.equal(connectors.calls.filter((c) => JSON.stringify(c).includes('add_todo')).length, 0);
+});
+
+test('an app gets the real choices of a field when it runs, after the same yes as a look', async () => {
+  const stand = standInConnectors(), tools = await stand.tools();
+  const connectors = { ...stand, tools: async () => tools.map((x) => (x.name === 'events' ? { ...x, args: [{ name: 'which', type: 'string', choices: ['Zwetschgenweg', 'Quastelhof'] }] } : x)) };
+  const code = `app({ async start(g) { try { g.show((await g.choices('example', 'events', 'which')).join(' and ')); } catch (e) { g.show('no: ' + e.code); } } });`;
+  const { page } = await opened(code, { connectors, uses: [{ connector: 'example', tools: ['events'], why: 'x' }] });
+  await page.shows(/wants to look/); await page.touch('tap'); await page.shows(/Zwetschgenweg and Quastelhof/);
 });
