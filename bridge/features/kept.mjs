@@ -1,7 +1,9 @@
 // "Remember that I parked on level 3, row F." What the wearer asks to keep, in their own words.
 // The glasses show exactly what will be kept, and only a tap there keeps it. "Where did I park?"
-// shows those words again with the day they were said. Everything is found by the code below: the
-// model never sees what is kept, so it is never sent anywhere and nothing is made up about it.
+// shows those words again with the day they were said. Everything is found by the code below, with one
+// place where a model gets notes: when the wearer asks what they have about something (look everywhere,
+// brief me), the notes that fit may be given to a model on this very computer, to word the answer
+// (assistant/run.mjs, mayTell). No other model gets them.
 //
 // Off until the owner switches it on under My things (panel/kept.js). Kept in one plain file,
 // remembered.json, in ctx.folder:

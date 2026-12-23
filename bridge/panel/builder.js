@@ -186,7 +186,9 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
   /** Stops a build or a change, or takes a failed one off the list; the wish goes back where it can be written on. */
   async function drop(j, back = true) {
     if (watching === j.id) { watching = ''; seen = null; }
-    if (!await act('own-apps-drop', { id: j.id })) return false;
+    const was = await act('own-apps-drop', { id: j.id });
+    if (!was) return false;
+    if (was.finished) { open(j.id); note(t('It was already finished: {n}', { n: was.name })); say(t('It was already finished: {n}', { n: was.name })); return false; }
     const at = back && j.change && !one && changed(j);
     if (at) { open(at.id); part = 'ask'; draft = j.request; draftStays = j.stays === true; draw(); find('app-part', at.id, 'change-text')?.focus(); return true; }
     if (one) { draft = back ? j.request : ''; draftStays = back && j.stays === true; part = back ? 'ask' : ''; draw(); find(back ? 'app-part' : 'app-end', one, back ? 'change-text' : 'change')?.focus(); } else if (back && !j.change) { putWish(j.request, j.stays); $('app-want').focus(); $('app-ideas').hidden = true; } else toWant();
@@ -306,6 +308,7 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
   async function change(text) {
     const id = one, r = await act('own-apps-change', { id, request: text, stays: draftStays });
     if (!r) return;
+    if (r.same) { part = draft = ''; draw(); note(t('It is already like that.')); say(t('It is already like that.')); find('app-end', one, 'change')?.focus(); return; }
     from = r.id === id ? '' : id; watching = r.id; seen = { id: r.id, request: text, stays: draftStays, change: true, updated: here()?.updated }; wish = text; part = draft = '';
     await refresh(); find('app-part', r.id, 'drop')?.focus();
   }

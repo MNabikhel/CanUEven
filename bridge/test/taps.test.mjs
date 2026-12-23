@@ -179,7 +179,7 @@ test('a timer that rings only covers the interpreter for a moment: typing still 
   let t = 1e6, sheet; const posts = [], tools = makeTools({ draw() {}, now: () => t, sheet: (what) => { sheet = what; }, post: async (name, body) => { posts.push(body.text); return { text: 'Hola', parts: [] }; } });
   tools.take(TIMER(5)); tools.take(TALK); t += 6000; tools.tick(); assert.equal(tools.open, 'timer'); t += 700;
   assert.ok(sheet, 'its large letters stay'); assert.equal(tools.hold(), true); assert.equal(tools.typed('Hello'), true); assert.deepEqual(posts, ['Hello']);
-  tools.tap(); assert.equal(tools.open, 'interpreter');
+  t += 600; tools.tap(); assert.equal(tools.open, 'interpreter');
 });
 
 test('the tip that a double tap closes an answer is not shown where a double tap does something else', async () => {
