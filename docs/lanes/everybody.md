@@ -20,6 +20,11 @@ and where it is, and nothing under the large letters can be reached.
 **Large text, zoom, small windows.** The computer's screens follow the browser's text size. At 400%
 the phone code fits in the window. Settings choices and example words are no longer cut at 320 px.
 
+**The chat on the computer.** The keyboard is kept after a choice and Escape closes; a question for a
+yes is read whole and once; it follows the text size; nothing is hidden behind it while tabbing.
+One change of design to confirm: in a window 500 px high or less (a phone lying down, high zoom) the
+chat stands at the end of the page instead of over it, so one scrolls to reach the field.
+
 **Touch.** Targets on the computer screens and the phone page are 44 px on a touch screen (a link
 inside a sentence may be smaller).
 
@@ -42,7 +47,15 @@ no longer cancels what was to be confirmed (double tap still says no).
 - "Asking..." is not read out while an answer is on its way (the page speaks only when a turn ends).
 - On the phone page's "Do this?", the Talk button still asks a question, which counts as no.
 - The talk delete question on My things has no group and no Escape.
+- The chat: "Thinking..." and "Forget it now" are not read out; a list order is read twice in different
+  words; "clear my list" goes to the model (chat's own logic, lane-chat's).
 - With 32 px text in a 320 px window, typed words run past the field's edge.
+
+## Checks
+
+Full `npm test` with the development branch of 00:48 UTC merged: 2831 passed, 0 failed, 4 skipped, on
+Linux. No pull request, so no runs on GitHub. A second reader who built none of it read and tried the
+work before the chat page was added; its four faults are repaired. The chat page repairs had one reader.
 
 ## Not tried
 
