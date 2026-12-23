@@ -73,3 +73,15 @@ test('"undo" after an order that changed nothing, with nothing taken off before 
   const { back } = await glassesWith('take the jam off');
   assert.deepEqual(back, { reply: 'That cannot be taken back.' });
 });
+
+test('"add bread" with no list starts one, and "remove milk" says that there is none', async () => {
+  for (const way of WAYS) {
+    for (const [words, items] of [['add bread', ['bread']], ['add some milk and eggs', ['milk', 'eggs']], ['添加面包', ['面包']], ['加牛奶', ['牛奶']], ['添加麵包', ['麵包']]]) {
+      assert.deepEqual((await say(words, { way }))?.tool, { kind: 'list', do: 'add', items }, `${way}: ${words}`);
+    }
+    for (const [words, reply] of [['remove milk', 'There is no list yet. Nothing was changed.'], ['delete the eggs', 'There is no list yet. Nothing was changed.'], ['删掉牛奶', '还没有清单，什么都没有改。']]) {
+      assert.deepEqual(await say(words, { way }), { reply }, `${way}: ${words}`);
+    }
+  }
+  for (const words of ['add kombucha flavour', 'add them up', 'add bread to the soup', 'remove the splinter', 'take the jacket off', 'remove the key', '加油', '加班', '添加好友']) assert.equal(await say(words), null, words);
+});
