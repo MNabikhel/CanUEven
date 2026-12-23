@@ -180,7 +180,7 @@ export const ZH = {
 export const FORMS = {
   "Can't reach {c}. Check this PC's internet connection.": '连不上 {c}。请检查这台电脑的网络连接。', '{c} took too long to answer.': '{c} 太久没有回答。', '{c} is busy right now. Try again in a minute.': '{c} 现在很忙。请一分钟后再试。', '{c} had a problem answering. Try again in a minute.': '{c} 回答时出了问题。请一分钟后再试。',
   'The {c} account is out of credit. Add credit at {d}, or choose LM Studio in Settings.': '{c} 账户的余额用完了。请在 {d} 充值，或者在“设置”里选择 LM Studio。', 'LM Studio no longer has the model chosen in Settings ({m}). Choose another one in Settings.': 'LM Studio 里已经没有在“设置”选的模型（{m}）。请在“设置”里另选一个。',
-  'The {c} account is out of credit. Add credit at {d}, or choose LM Studio in Settings. After adding credit, ask a question, so that CanUEven tries again.': '{c} 账户的余额用完了。请在 {d} 充值，或者在“设置”里选择 LM Studio。充值后请问一个问题，让 CanUEven 再试一次。',
+  'The {c} account is out of credit. Add credit at {d}, or choose LM Studio in Settings. After adding credit, ask a question under Try it, so that CanUEven tries again.': '{c} 账户的余额用完了。请在 {d} 充值，或者在“设置”里选择 LM Studio。充值后请在“试一试”里问一个问题，让 CanUEven 再试一次。',
   '{a} to {b} cents': '{a} 到 {b} 美分', 'about {a} cents': '约 {a} 美分', 'about ${a}': '约 ${a}', 'less than 1 cent': '不到 1 美分',
   'Roughly {cost} for each app and each change. The company charges your own API account.': '每做一个应用、每改一次，大约 {cost}，由该公司从你自己的 API 账户收取。',
 };

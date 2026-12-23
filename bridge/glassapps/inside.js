@@ -120,6 +120,7 @@
     ask: (q) => call('ask', { text: text(q) }),
     listen: (hint) => call('listen', { hint: text(hint).slice(0, 300) }),
     use: (connector, tool, args) => call('use', { connector: text(connector), tool: text(tool), args: args === undefined ? {} : args }),
+    choices: (connector, tool, field) => call('choices', { connector: text(connector), tool: text(tool), field: text(field) }),
     has: (connector) => call('has', { connector: text(connector) }),
     save(key, value) { sure('save', { key: String(key), value: value === undefined ? null : parse(keep(value) || 'null') }); },
     load(key, otherwise = null) { const r = ask('load', String(key)); return r ? back(r.value) : otherwise; },

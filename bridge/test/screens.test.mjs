@@ -382,7 +382,7 @@ test('a key on Home: whose it is, a yes for that company only, one request, and 
   h.type('sk-ant-made-up'); page.lm = { missing: true, get: { can: true, url: '' } }; page.health = { workIq: { on: true } }; h.run('drawWaysToAnswer()'); assert.equal(els['home-key-box'].hidden, true); assert.equal(key(), '');
   assert.ok(screen('home').indexOf('id="home-key-box"') < screen('home').indexOf('id="use-cloud">More choices in Settings')); assert.match(screen('home'), /<\/div>\s*<p[^>]*><button[^>]*id="use-cloud">More choices in Settings/, 'outside the part that goes away');
   for (const x of [...h.run("['OpenAI', 'Anthropic'].flatMap(cloudWarning)"), 'Checking with OpenAI...', 'I understand. Send questions to Anthropic.', 'Tick the box to confirm that questions may be sent to OpenAI.', 'Anthropic did not accept the API key. Check it in the settings.', 'An API key has no spaces in it. Paste it again.', 'That key has a character in it that no key has, often a quote mark from a chat or a document. Copy it again.',
-    'That token has a character in it that no token has, often a quote mark from a chat or a document. Copy it again.', ...['OpenAI', 'Anthropic'].map((c) => `The ${c} account is out of credit. Add credit at ${c}, or choose LM Studio in Settings. After adding credit, ask a question, so that CanUEven tries again.`)]) assert.ok(chinese(t(x)), x);
+    'That token has a character in it that no token has, often a quote mark from a chat or a document. Copy it again.', ...['OpenAI', 'Anthropic'].map((c) => `The ${c} account is out of credit. Add credit at ${c}, or choose LM Studio in Settings. After adding credit, ask a question under Try it, so that CanUEven tries again.`)]) assert.ok(chinese(t(x)), x);
 });
 
 test('Home gives the way that works on this computer, and says how much a download needs', () => {
@@ -723,4 +723,43 @@ test('nothing in the frame jumps or is squeezed: room is kept while things load,
 test('Settings does not move when the saved settings arrive: the line under "Send by itself" has its room, as most will see it', () => {
   assert.match(read('panel.html'), /<small id="after-pause-note">/, 'there from the start; drawHearing takes it away only with "Hears better" ticked');
   assert.match(read('panel.html'), /id="speech-goes" hidden>/, 'an empty line takes no room before the computer has answered');
+});
+
+test('at a large zoom the phone\'s code fits the window and is brought into sight, and a focused button stays there', () => {
+  assert.match(panel, /\.setup \.code \{ width: min\(240px, calc\(100vh - 48px\)\); \}/, 'never taller than the window');
+  assert.match(read('panel.js'), /if \(codeOpen\) \$\('connect'\)\.querySelector\('\.code'\)\.scrollIntoView\(\{ block: 'center' \}\);/);
+  assert.match(read('panel/builder.js'), /\$\('app-ideas'\)\.hidden = true; document\.activeElement\?\.scrollIntoView\?\.\(\{ block: 'nearest' \}\); \}/, 'what moved up is scrolled back to');
+});
+
+test('"More choices in Settings" goes to the chosen service on the screens as they are now', () => {
+  const [, body] = /\$\('use-cloud'\)\.onclick = async \(\) => \{([^]*?)\n\};/.exec(read('panel.js'));
+  assert.doesNotMatch(body, /closest\('\.box'\)/, 'Settings has no boxes any more: this failed, and the keyboard stayed behind');
+  assert.match(body, /form\.elements\.provider\[2\]\.scrollIntoView\(\{ block: 'center' \}\)/);
+});
+
+test('a key pasted with a quote mark before it is told what is wrong, not that it is unknown', () => {
+  const h = homeChoice({ post: async () => ({}) });
+  h.type('“sk-proj-made-up'); assert.match(h.page.$('home-key-note').textContent, /character in it that no key has/);
+  h.type('hello'); assert.match(h.page.$('home-key-note').textContent, /does not recognise this key/);
+});
+
+test('“No Scan QR button?” keeps its own Chinese beside the button that says No', () => {
+  const t = wordsIn('zh', screens.ZH, screens.FORMS), line = seenIn(/<p>[^<]*<b>Scan QR<\/b> button\?[\s\S]*?<\/p>/.exec(read('panel.html'))[0]);
+  assert.match(t(line[0].trim()), /找不到/, line[0]);
+  assert.equal(t('No'), '不用');
+});
+
+test('hearing that does not work hides no way to the phone: the code is there as long as no phone has come', () => {
+  const health = { llm: { ok: true }, stt: { ok: false, error: 'No speech-to-text here.' } }, pc = { targets: [{}] };
+  assert.equal(setup.homeState({ health, pc }).code, true);
+  assert.ok(!setup.homeState({ health, pc: { targets: [{}], phoneSeenAt: 1 } }).code);
+  assert.ok(!setup.homeState({ health, pc: { targets: [] } }).code);
+  assert.match(read('panel.js'), /id === 'connect' && \(now\.code/);
+});
+
+test('a computer too small for any model: Home says so and offers the settings, instead of asking for a model', () => {
+  const error = 'This computer has too little memory to run a model itself. You can use ChatGPT or Claude with your own key: choose it in Settings.';
+  const health = { llm: { ok: false, code: 'no model', error }, stt: { ok: true } };
+  const is = setup.homeState({ health, pc: { targets: [{}] }, lm: { inUse: true, suggestion: null } });
+  assert.deepEqual([is.state, is.lead], ['fault', error]);
 });

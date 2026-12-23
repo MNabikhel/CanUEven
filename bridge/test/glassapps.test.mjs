@@ -1093,3 +1093,29 @@ test('the list the computer sends says which apps the person made and which were
   const ran = spawnSync(process.execPath, ['--input-type=module', '-e', code], { encoding: 'utf8' });
   assert.equal(ran.stdout.trim().split('\n').at(-1), '[["Probe"],0,["Probe","My Habits","Score"],0]', ran.stderr);
 });
+
+test('a question about a change does not wait for ever: a late tap changes nothing, and says so', async (t) => {
+  // the two minutes, made short
+  const real = globalThis.setTimeout;
+  globalThis.setTimeout = (f, ms, ...more) => real(f, ms === 120000 ? 400 : ms, ...more);
+  t.after(() => { globalThis.setTimeout = real; });
+  const connectors = standInConnectors(), uses = [{ connector: 'example', tools: ['add_todo'], why: 'to add' }];
+  const code = `app({ start(g) { g.show('ready'); }, async tap(g) { try { await g.use('example', 'add_todo', { text: 'Tea' }); g.show('added'); } catch (e) { g.show('no: ' + e.code); } } });`;
+  const { page } = await opened(code, { connectors, uses });
+  await page.touch('tap'); await page.shows(/wants to look|add this|Tap: allow/); await page.touch('tap');
+  await page.shows(/Tap: do it/);
+  const asked = page.view.n;
+  await sleep(600);
+  await page.shows(/waited too long, so nothing was changed/);
+  await page.touch('tap', 5000, asked);                                   // the late tap, meant for the question
+  assert.match(page.text(), /nothing was changed/);
+  assert.equal(connectors.calls.filter((c) => JSON.stringify(c).includes('add_todo')).length, 0);
+});
+
+test('an app gets the real choices of a field when it runs, after the same yes as a look', async () => {
+  const stand = standInConnectors(), tools = await stand.tools();
+  const connectors = { ...stand, tools: async () => tools.map((x) => (x.name === 'events' ? { ...x, args: [{ name: 'which', type: 'string', choices: ['Zwetschgenweg', 'Quastelhof'] }] } : x)) };
+  const code = `app({ async start(g) { try { g.show((await g.choices('example', 'events', 'which')).join(' and ')); } catch (e) { g.show('no: ' + e.code); } } });`;
+  const { page } = await opened(code, { connectors, uses: [{ connector: 'example', tools: ['events'], why: 'x' }] });
+  await page.shows(/wants to look/); await page.touch('tap'); await page.shows(/Zwetschgenweg and Quastelhof/);
+});
