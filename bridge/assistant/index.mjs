@@ -260,7 +260,7 @@ export async function run(plan, ctx) {
   }
   if (plan.cannot) return { reply: say.cannot(plan.cannot), lines: [], next: [] };
   if (plan.silent) return { reply: say.silent, lines: [], next: [] };
-  if (plan.unsure) return { reply: say.unsure, lines: [], next: [] };
+  if (plan.unsure) return { reply: say.noIdea, lines: [], next: [] };
   if (plan.unclear) return { reply: say.unclear, lines: [], next: [] };
   if (plan.nothing && !plan.steps) return { reply: say.everywhere(plan.nothing), lines: [], next: [] };
   Object.assign(plan.steps, { question: plan.text });

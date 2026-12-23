@@ -227,3 +227,11 @@ test('a question with two halves changes nothing, and a corrected number is not 
   assert.equal(got.do, 'unclear');
   assert.equal(got.orders.length, 0);
 });
+
+test('every reply of the form path is words, also when nothing was understood', async () => {
+  const { run } = await import('../assistant/index.mjs');
+  for (const zh of [false, true]) for (const plan of [{ unsure: true }, { unclear: true }, { cannot: 'x' }, { silent: true }]) {
+    const got = await run(plan, { zh, tools: true, script: async (t) => t });
+    assert.equal(typeof got.reply, 'string', JSON.stringify(plan));
+  }
+});
