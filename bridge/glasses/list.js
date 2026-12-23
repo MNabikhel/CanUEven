@@ -68,12 +68,12 @@ export default {
     const setAside = (l) => { if (l?.items.length) older = [...older.filter((o) => o.id !== l.id), l].slice(-OLD_LISTS); };
     const titleOf = (type, lang) => TITLES[type][lang === 'zh' ? 1 : lang === 'zh-Hant' ? 2 : 0];
     /** The list that is meant by "my shopping list" (or "my old list") comes forward: 'same', 'brought', or 'none'. */
-    function bring(type, old) {
+    function bring(type, old, strict) {      // strict: to empty one, a list called something else is not it
       if (!old && (!type || !list || listType(list.title) === type)) return 'same';
       let at = older.findLastIndex((o) => o.id !== list?.id && (!type || listType(o.title) === type));
       // lines added with no list named are what "my shopping list" means, when no list is called that
-      if (at === -1 && type === 'shopping' && list && listType(list.title)) at = older.findLastIndex((o) => o.id !== list.id && !o.title);
-      if (at === -1) return old || !listType(list.title) ? 'same' : 'none';
+      if (at === -1 && type === 'shopping' && list?.title) at = older.findLastIndex((o) => o.id !== list.id && !o.title);
+      if (at === -1) return old || !(strict ? list.title && !/^(?:list|清单|清單)$/i.test(list.title) : listType(list.title)) ? 'same' : 'none';
       const [next] = older.splice(at, 1);
       setAside(copy()); list = next; before = null;
       return 'brought';
@@ -107,6 +107,8 @@ export default {
         const card = asking ?? left; left = null;
         if (tool.do === 'yes' || tool.do === 'no') { asking = tool.do === 'yes' ? card : null; if (asking) this.tap(); return list ? open() : false; }
         asking = null;
+        // a list that is emptied unseen is asked about first, and by its own name
+        if (tool.ask && tool.clear && (!list || bring(tool.name, false, true) === 'none' || list.items.length < 2)) tool = { ...tool, ask: false };
         if (tool.ask && list) { asking = tool; list.lang = tool.lang; line = null; return open(); }
         const words = inLanguage(WORDS, tool.lang);
         let then = null;
@@ -133,7 +135,7 @@ export default {
         else if (!list) return tell(words.noList);
         else if (tool.do !== 'change') { /* shown as it is */ }
         else if (!tool.clear) then = change(tool);
-        else if (bring(tool.name, false) === 'none') then = (done = null, () => tellTop('noList_', tool.name === 'todo' ? 'to-do' : tool.name));
+        else if (bring(tool.name, false, true) === 'none') then = (done = null, () => tellTop('noList_', tool.name === 'todo' ? 'to-do' : tool.name));
         else then = change({ off: list.items.map((i) => i.text) });
         list.lang = tool.lang; came = '';
         // what was over the limit is said here, after anything else this order has to say

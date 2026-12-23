@@ -272,3 +272,30 @@ test('"add five minutes" to the timer: the word for a timer is not taken for its
     assert.deepEqual([tool?.do, tool?.name], ['add', undefined], text);
   }
 });
+
+test('a travel list does not take the shopping list away: emptying that one asks first, and only that one', async () => {
+  const { default: list } = await import('../glasses/list.js');
+  const glasses = list.create({ open: () => true, tell() {}, now: () => 1 });
+  const shown = () => glasses.screen().join('\n');
+  glasses.take({ kind: 'list', do: 'add', name: 'shopping', items: ['牛奶', '鸡蛋'], lang: 'zh' });
+  glasses.take({ kind: 'list', do: 'start', title: '旅行清单', items: [], lang: 'zh' });
+  assert.match(shown(), /撤销/u);
+  const got = await say('清空购物清单');
+  assert.equal(got.tool.ask, true);
+  glasses.take({ ...got.tool, lang: 'zh' });
+  assert.match(shown(), /要删除购物清单吗/u);
+  glasses.take({ kind: 'list', do: 'yes', lang: 'zh' });
+  assert.equal(glasses.about().title, '购物清单');
+  assert.deepEqual(glasses.about().items, []);
+  const other = list.create({ open: () => true, tell() {}, now: () => 1 });
+  other.take({ kind: 'list', do: 'start', title: '旅行清单', items: ['雨伞'], lang: 'zh' });
+  other.take({ kind: 'list', do: 'change', clear: true, name: 'shopping', ask: true, lang: 'zh' });
+  assert.equal(other.about().items.length, 1);
+});
+
+test('a line comes off the travel list by its name', async () => {
+  for (const words of ['删掉旅行清单里的雨伞', '把雨伞从旅行清单里删掉']) for (const [text, trad] of both(words)) {
+    const got = await say(text, { trad, shown: true });
+    assert.deepEqual(got?.tool?.off, [(trad ? tw : cn)('雨伞')], `${text} ${JSON.stringify(got)}`);
+  }
+});

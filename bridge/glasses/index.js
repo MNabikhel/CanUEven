@@ -265,7 +265,7 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     /** The timers that run, on the display or behind it: their names go with a question too. */
     get timers() { return tools.timer?.about?.()?.timers ?? []; },
     /** How many timers, and whether a list, are kept from before and say nothing about themselves: a number, no words. */
-    get older() { const timers = tools.timer?.older?.() ?? 0, list = Boolean(tools.list?.older?.()); return timers || list ? { timers, list } : undefined; },
+    get older() { const { timers = 0, reminders = 0 } = tools.timer?.older?.() ?? {}, list = Boolean(tools.list?.older?.()); return timers || reminders || list ? { timers, reminders, list } : undefined; },
     /** The list this page holds, for the computer's chat to show on its card. */
     get list() { return tools.list?.about?.() ?? null; },
     get open() { return open; },

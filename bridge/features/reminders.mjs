@@ -275,9 +275,9 @@ function zhSet(text) {
 function asksFor(text) {
   // "把取快递的提醒改到四点", "move the parcel reminder to four": one that is kept gets another time
   const moved = isChinese(text)
-    ? plainZh(bareZh(text).s).match(/^(?:把)?(?:我的|那个|这个)?(.+?)的(?:那个)?提醒(?:的)?(?:时间)?(?:改到|改成|改为|挪到|调到|移到|换到|换成|推迟到|推到|提前到)(.+)$/u)
+    ? plainZh(bareZh(text).s).match(/^(?:把)?(?:我的|那个|这个)?(?:(.+?)的(?:那个)?)?提醒(?:的)?(?:时间)?(?:改到|改成|改为|挪到|调到|移到|换到|换成|推迟到|推到|提前到)(.+)$/u)
     : bare(text).match(/^(?:move|change|push|reschedule) (?:the|my) (.+?) reminder to (.+)$/i);
-  if (moved) return { do: 'move', name: moved[1], to: moved[2] };
+  if (moved) return { do: 'move', name: moved[1] ?? '', to: moved[2] };
   if (isChinese(text)) {
     const s = plainZh(bareZh(text).s);
     if (/^(?:我)?(?:都)?(?:有|设了|定了)?(?:什么|哪些)提醒$|^(?:我)?(?:今天|明天|后天)(?:我)?(?:都)?(?:有|设了|定了)(?:什么|哪些)提醒$|^(?:我)?有没有提醒$|^(?:看看?|显示|查看|打开)(?:一下)?(?:我的?)?(?:所有的?|全部的?)?提醒(?:事项)?$|^我的提醒(?:有哪些|有什么)?$/u.test(s)) return { do: 'list' };
@@ -521,7 +521,7 @@ const reminders = {
     if (!asked || ['set', 'back', 'cannot'].includes(asked.do)) return asked;
     if (asked.do === 'move') {
       // never left to the model, which would say it was done
-      try { return { ...asked, found: named(readReminders(ctx.folder), asked.name) }; } catch (problem) { return { ...asked, problem }; }
+      try { return { ...asked, found: asked.name ? named(readReminders(ctx.folder), asked.name) : readReminders(ctx.folder) }; } catch (problem) { return { ...asked, problem }; }
     }
     let items;
     try { items = readReminders(ctx.folder); } catch (problem) { return { ...asked, problem }; }

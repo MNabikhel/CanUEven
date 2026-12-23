@@ -484,3 +484,11 @@ test('12-hour Chinese: the big time does not touch the longest spare line', asyn
     }
   }
 });
+
+test('another person or the past is not the wearer\'s plan: heard with the app closed, nothing is kept', async () => {
+  for (const said of ['他昨天三点下班', '他三点下班', '我昨天三点下班', '昨天三点下班', '小王五点走', '妈妈六点下班', '老板说要花40分钟', '他们写报告要花30分钟']) {
+    const h = await hears('home-by', said, { at: new Date(at(9)), kept: {} });
+    assert.equal(h?.mine ?? false, false, said);
+  }
+  for (const said of ['六点下班', '我今天六点下班', '报告要花30分钟']) assert.equal((await hears('home-by', said, { at: new Date(at(9)), kept: {} })).mine, true, said);
+});

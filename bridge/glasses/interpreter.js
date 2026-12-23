@@ -4,7 +4,7 @@
 //
 // The sound of the last turn stays in this page's memory until the next one, for "it was the other
 // one who spoke" (a swipe up), and to send it again when it did not get through. Closing the interpreter forgets everything.
-import { cut, wrap, widthOf, inLanguage, LINE_WIDTH, LINES } from './text.js';
+import { cut, wrap, widthOf, inLanguage, LINE_WIDTH, LINES, PASS } from './text.js';
 import { keys } from './menu.js';
 import { canPaint } from './pick.js';
 import { listenScreen, startScreen, thinkScreen, pairPicture } from './voice.js';
@@ -152,7 +152,7 @@ export default {
     }
     /** One turn from the beginning: a recording or a typed sentence. side: who it was, when that is certain.
      *  heard: the words of the recording, when only the translation did not get through. */
-    async function take({ sound: pcm = null, role = '', typed = '', side = '', heard = '', fallback = Boolean(talk.once || talk.deafened) }) {
+    async function take({ sound: pcm = null, role = '', typed = '', side = '', heard = '' }) {
       const mine = ++round, off = () => mine !== round;
       asking?.abort();                                                   // turning the last one back is no longer needed
       const { signal } = asking = new AbortController();
@@ -166,11 +166,10 @@ export default {
       back = null;
       try {
         if (pcm && !heard) {
-          const r = await post(`interpret-hear?mine=${talk.mine}&them=${talk.them.code}&turn=${next}&role=${role}${side ? `&side=${side}` : ''}${fallback ? '&fallback=1' : ''}${talk.yes ? `&yes=${encodeURIComponent(talk.yes)}` : ''}`, pcm, signal);
+          const r = await post(`interpret-hear?mine=${talk.mine}&them=${talk.them.code}&turn=${next}&role=${role}${side ? `&side=${side}` : ''}${talk.yes ? `&yes=${encodeURIComponent(talk.yes)}` : ''}`, pcm, signal);
           if (off()) return;
           if (r.online) return askFirst(r.online, side);
           if (!r.heard) { turn = was; phase = 'ready'; says = w().nothing; return show(); }
-          if (r.plain) { forget(); leave(true); return ask(r.heard); }      // heard as any question is: it is for the assistant
           if (!side && r.side === 'me' && LEAVE.test(r.heard.trim())) { forget(); return leave(true); }
           if (talk.once && !side && r.side === 'me') { forget(); leave(true); return ask(r.heard); }
           turn.heard = r.heard; turn.side = r.side; phase = 'translating'; show();
@@ -190,8 +189,10 @@ export default {
         if (off()) return;
         // nobody has to say it twice: a swipe up sends the same again, as the same speaker's
         const words = pcm ? it.heard : '';
-        if (pcm && !words) { talk.stuck = fallback; talk.deafened = true; }   // it could not be heard: not the same dead end again
-        it.retry = () => take({ sound: pcm, role, typed, side: it.side, heard: words, fallback });
+        // the built-in recogniser is not ready: nothing here can listen, so the next tap is an ordinary one.
+        // The recording itself goes nowhere else: it may hold what the other person said.
+        if (pcm && !words) talk.stuck = /not ready|没有准备好|沒有準備好/.test(e.message);
+        it.retry = () => take({ sound: pcm, role, typed, side: it.side, heard: words });
         phase = 'ready'; says = `${failure(talk.lang, e.message)}${it.heard && !(it.side === 'them' && talk.them.dark) ? `\n${labelled(w().heard, it.heard)}` : ''}`; show();
       }
     }
@@ -305,7 +306,7 @@ export default {
         else if (phase === 'consent') {
           back = () => { halt(); talk.yes = ''; turn = null; waiting = then; phase = 'consent'; show(); };
           talk.yes = talk.online; phase = 'ready'; waiting = null; if (then) then(); else show();
-        } else if (phase === 'ready' && talk.stuck) { forget(); leave(true); }   // nothing here can listen
+        } else if (phase === 'ready' && talk.stuck) { forget(); leave(true); return PASS; }   // nothing here can listen: the page does
         else if (phase === 'ready') { back = null; go(listen); }
         else if (phase === 'listening') { back = () => { halt(); turn = was; phase = 'ready'; says = w().stopped; show(); }; send(); }
         // while it is at work a tap does nothing: the screen says what it is doing
@@ -318,7 +319,7 @@ export default {
         if (!mic() || held !== round) return;                              // not begun by this hold, or over already
         if (phase === 'listening' && now() - since >= SHORT_MS) send(); else stop(w().tooShort);
       },
-      talk() { if (phase === 'ready' || phase === 'listening') this.tap(); },
+      talk() { if (phase === 'ready' || phase === 'listening') return this.tap(); },
       up() {
         if (phase === 'choose') { choice.at = Math.max(0, choice.at - 1); return; }
         if (phase === 'ready' && turn?.retry) return void turn.retry();
