@@ -228,8 +228,10 @@ export async function run(plan, ctx) {
   if (plan.nothing && !plan.steps) return { reply: say.everywhere(plan.nothing), lines: [], next: [] };
   Object.assign(plan.steps, { question: plan.text });
   const got = await carryOut(plan.steps, ctx), id = crypto.randomBytes(8).toString('hex');
-  for (const text of plan.lines ?? []) got.lines.push({ from: '', text, no: true });
-  if (plan.left) got.lines.push({ from: '', text: say.left(plan.left), no: true });
+  // a reminder that had no time is one failure, one row: the question, and under it what was not done
+  const when = plan.left && plan.lines?.includes(say.when) ? say.when : '';
+  for (const text of plan.lines ?? []) if (text !== when) got.lines.push({ from: '', text, no: true });
+  if (plan.left) got.lines.push({ from: '', text: [when, say.left(plan.left)].filter(Boolean).join('\n'), no: true });
   if (plan.nothing) got.lines.push({ from: '', text: say.everywhere(plan.nothing) });                  // under the places that could not be looked in
   if (got.looked) got.lines.push({ from: '', text: got.looked });
   const own = got.also.length > 0;                                         // timers and lines the page itself takes back

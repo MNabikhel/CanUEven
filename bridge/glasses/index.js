@@ -191,7 +191,7 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     dues: () => Object.values(tools).flatMap((t) => t.due?.() ?? []),
     keptClear: () => Boolean(tools[open]?.keepsClear?.()),
     forget() { deaf(); covered = null; for (const t of Object.values(tools)) t.forget?.(); under = ''; about = null; if (open !== kind) { open = ''; last = ''; } more.forgot?.(); },
-    tell(text) { if (open) deaf(); open = ''; last = ''; draw(text); say(text); return true; },
+    tell(text) { if (open) deaf(); open = ''; last = ''; draw(text, true, null, null, null, true); say(text); return true; },
     takeOver(before = () => {}, { bringBack = true } = {}) {
       if (open !== kind && (tools[open]?.keepsClear?.() || !free(kind))) return false;
       if (open !== kind && tools[open]?.holds?.()) return null;
