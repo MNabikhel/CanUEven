@@ -156,6 +156,12 @@ const about = (s, near) => {
   return ON_SCREEN.test(s) || (THIS_APP.test(s) && ON_IT_NOW.test(s)) || (near && (ON_IT_NOW.test(s) || JUST_NOW.test(s) || WISHES.test(s) || DRAWS.test(s) || LOOKS.test(s)));
 };
 
+// A meeting in their diary that is moved or called off, not a line on the app's screen ("move the meeting list to the top")
+const DIARY = String.raw`(?:meeting|appointment|call|lunch|dinner|flight|reservation)(?! (?:list|title|line|text|button|icon|count|reminder|times?\b))`;
+const WHEN = String.raw`(?:\d{1,2}(?::\d\d)?(?: ?[ap]\.?m\.?)?|(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?: o'?clock| thirty| fifteen| [ap]m)?|noon|midnight|today|tonight|tomorrow|next week|(?:next )?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday))\b`;
+const DIARY_MOVED = new RegExp(String.raw`^(?:(?:can|could|would) you )?(?:(?:move|reschedule|push(?: back)?|put off|postpone|shift)\b.*\b${DIARY}\b.*\b(?:to|until|till) ${WHEN}|(?:cancel|reschedule|postpone|put off) (?:my|the|that|our) (?:[\w':]+ ){0,4}?${DIARY}(?: (?:with [\p{L} ]{1,30}|today|tomorrow|tonight))?$)`
+  + String.raw`|(?:会议|會議|开会|開會|预约|預約)[^，,]{0,6}(?:改到|挪到|推迟到|推遲到|提前到)|^(?:请|請|帮我|幫我)?取消[^，,]{0,8}(?:会议|會議|预约|預約)$`, 'iu');
+
 /** Is this sentence about an app that is there? names: [{ id, name }] of all glasses apps; current: the
  *  id of the one looked at last, or ''; open: it is on the display, or was a moment ago.
  *  { id, undo } or { id, redo } or { id, change }, or null. told: "change this: ...", which can mean nothing else. */
@@ -183,6 +189,7 @@ export function changeFor(text, { names = [], current = '', open = false } = {})
     if (new RegExp(`^(?:make|let|have) ${app} `, 'iu').test(s)) return { id, change: s };
   }
   if (!current) return null;
+  if (DIARY_MOVED.test(s)) return null;
   const told = (s.match(TOLD) ?? s.match(ZH_TOLD))?.[1];
   if (told) return { id: current, change: told, told: true };
   if (UNDO.test(s) || ZH_UNDO.test(s)) return { id: current, undo: true };
