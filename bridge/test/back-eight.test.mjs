@@ -49,3 +49,12 @@ test('"stop" or "cancel the first one" just after a second timer takes neither u
     assert.deepEqual(a.names(), ['pasta', 'rice'], said);
   }
 });
+
+test('"undo that" takes back the line just added, or says truthfully that it took nothing back', async (t) => {
+  const page = await phone(t), a = page();
+  await a.say('make a shopping list: eggs'); await a.say('add bred to the list'); await a.say('undo that');
+  assert.deepEqual(a.lines(), ['eggs']);
+  await a.say('add bred to the list'); await a.say('what is the capital of France');
+  assert.match((await a.say('undo that')).reply, /^Nothing was taken back/);
+  assert.deepEqual(a.lines(), ['eggs', 'bred']);
+});
