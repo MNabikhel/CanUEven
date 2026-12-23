@@ -194,9 +194,10 @@ export default {
     'POST own-apps-answer': async (ctx, { body }) => {
       const id = String(body?.id), job = ctx.maker.job(id), made = job?.open ? await ctx.maker.atOnce(body?.text, { lang: languageOf(body?.text, ctx), stays: job.stays }) : null;
       if (made) { ctx.maker.drop(id); return { id: made.id, made: true }; }
-      ctx.maker.answer(id, body?.text); return {};
+      const said = String(body?.text ?? '').trim();
+      ctx.maker.answer(id, body?.text, Boolean(job && !job.stays && said) && lookFirst(body, body?.text)); return {};
     },
-    'POST own-apps-repair': (ctx, { body }) => ({ id: ctx.maker.repair(String(body?.id)).id }),
+    'POST own-apps-repair': (ctx, { body }) => ({ id: ctx.maker.repair(String(body?.id), undefined, (words) => lookFirst(body, words)).id }),
     'POST own-apps-redo': (ctx, { body }) => { ctx.maker.redo(String(body?.id)); },
     'POST own-apps-undo': (ctx, { body }) => { ctx.maker.undo(String(body?.id)); },
     'POST own-apps-drop': (ctx, { body }) => ctx.maker.stop(String(body?.id)),

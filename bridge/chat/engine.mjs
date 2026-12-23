@@ -328,7 +328,10 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       // "(Opens on the glasses.)" alone would say that the glasses have it
       const kind = part.tool?.kind, bare = /^[(（][^)）]*(?:glasses|眼[镜鏡])[^)）]*[)）]$/.test(said[0].text);
       if (['timer', 'list'].includes(kind) && (part.tool.do === 'show' || bare)) said[0] = { text: pick(language, FIXED.onScreen) };
+      // words that were not sent: the button that sends them after all
+      const held = part.tool?.kind === 'kept' && part.tool.ask && part.tool.company ? part.tool : null;
       const line = newLine({
+        ...(held ? { choose: [{ label: script(language, language === 'en' ? `Ask ${held.company}` : `问 ${held.company}`), anyway: held.ask }] } : {}),
         said: text, text: said[0].text, parts: part.parts?.map((p, i) => ({ ...p, from: script(language, p.from), text: said[i + 1].text })), next: part.next,
         ...(building ? { work: { id: tool.id }, show: { place: 'apps.building' } } : { tool, ...(place && !tool ? { show: { place } } : {}) }),
       });

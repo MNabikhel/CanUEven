@@ -61,6 +61,7 @@ const wishFields = () => [...document.querySelectorAll('#home-want, #q, #app-cha
 function emptyFields(say) {
   if (say) ownApps?.empty();                               // and words kept for a field that is not on the screen
   if (say) lens('');                                       // and the last answer on Try it goes from the screen
+  if (say) chat?.wipe?.();                                 // and "This conversation", which the computer has forgotten
   for (const field of wishFields()) {
     const words = field.value;
     if (!words) continue;
