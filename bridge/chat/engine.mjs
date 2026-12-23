@@ -336,7 +336,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       // words that were not sent: the button that sends them after all
       const held = part.tool?.kind === 'kept' && part.tool.ask && part.tool.company ? part.tool : null;
       const line = newLine({
-        ...(held ? { choose: [{ label: script(language, language === 'en' ? `Ask ${held.company}` : `问 ${held.company}`), anyway: held.ask }] } : {}),
+        ...(held ? { choose: [{ label: script(language, language === 'en' ? `Ask ${held.company}` : `问 ${held.company}`), anyway: held.ask, company: held.company }] } : {}),
         said: text, text: said[0].text, parts: part.parts?.map((p, i) => ({ ...p, from: script(language, p.from), text: said[i + 1].text })), next: part.next,
         ...(building ? { work: { id: tool.id }, show: { place: 'apps.building' } } : { tool, ...(place && !tool ? { show: { place } } : {}) }),
       });
@@ -472,7 +472,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     return forgets === came.era ? keep(line) : line;                      // forgotten meanwhile: answered, not kept
   }
 
-  async function sayIt({ text, language = 'en', zone = '', at = {} }, { signal, onWords } = {}) {
+  async function sayIt({ text, language = 'en', zone = '', at = {}, anyway = false }, { signal, onWords } = {}) {
     const said = String(text ?? '').trim().slice(0, MOST_TEXT);
     language = languageOf(said, language);                  // answered in the language of the sentence
     if (!said) throw Object.assign(new Error(language === 'en' ? 'Type something first.' : '请先输入内容。'), { status: 400 });
@@ -487,6 +487,13 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       if (key) {
         const values = key === 'anthropic' || key === 'openai' ? { company: key } : null;
         return add({ said: pick(language, FIXED.keySaid), text: pick(language, FIXED.key), press: { place: 'answers.key', notice: 'N1' }, show: { place: 'answers.key', ...(values ? { values } : {}) } });
+      }
+      // held back as something to keep, and the person pressed "Ask": it goes to the AI, past every rule of the chat
+      if (anyway === true) {
+        let got;
+        try { got = await hands.ask(said, { signal, onWords, language, came: came.mark }); } catch (e) { return add({ said, text: sentence(e, language) }); }
+        const line = newLine({ said, text: got.text });
+        return forgets === came.era ? keep(line) : line;
       }
       const where = { screen: String(at?.screen ?? ''), ...(/^[\w-]{1,64}$/.test(at?.app ?? '') ? { app: at.app } : {}) };
       if (BACK.test(said)) {
