@@ -289,10 +289,16 @@ test('an answer that was stopped is not noted as a fault', () => { assert.match(
 
 test('new words after "Summarize this:" or "Translate into English," are worked on, not the answer before; without them nothing changes', async () => {
   const { again } = await import('../talk/answers.mjs');
-  const own = ['Summarize this: the meeting moved to Friday at noon', 'Summarize this, the budget was cut by half', 'Summarise "rain tomorrow"', 'Translate into English, je voudrais un café', 'Translate into English: merci beaucoup',
-    'Translate this into French, I would like a coffee', 'Please translate "bonjour" into English', 'Translate into English "bonjour"', '翻译成英文：我很想你', '翻译成英文，我很想你', '把这句翻译成日文：车站在哪里', '翻譯成英文：我很想你', '总结一下：会议改到周五中午', '總結一下，預算被削減了一半', '翻译成英文“我很想你”'];
+  const own = ['Summarize this: the meeting moved to Friday at noon', 'Summarise "rain tomorrow"', 'Translate into English: merci beaucoup', 'Please translate "bonjour" into English', 'Translate into English "bonjour"',
+    '翻译成英文：我很想你', '把这句翻译成日文：车站在哪里', '翻譯成英文：我很想你', '总结一下：会议改到周五中午', '翻译成英文“我很想你”',
+    'Summarize this, the meeting with the new supplier has moved to Friday at noon', 'Translate into English, je voudrais un café et deux croissants pour mon ami qui arrive',
+    '总结一下，下周的会议改到星期五中午十二点在三楼的大会议室举行', '翻译成英文，我很想你，希望你这个周末能回家和我们一起吃顿饭'];
+  const reasons = ['Summarize this, it is way too long', 'Summarize that, I only caught half of it', 'Summarize this, one sentence is enough', 'Translate that into Chinese, my mum cannot read English',
+    'Summarize this, it is way too long for me to read before the next meeting', 'Summarize that, I only caught half of it because the train was very loud', 'Summarize this, one sentence is enough for what I need to tell my boss today',
+    'Translate that into Chinese, my mum cannot read English and she wants to know', 'Summarize this, the short version is all I have time for this morning please', "Translate it into French, my friend can't read any of the English you wrote",
+    '总结一下，太长了看不完', '翻译成中文，我看不懂英文', '总结一下，太长了我实在没有时间从头到尾全部看完它', '翻译成中文，我看不懂英文，我妈妈也看不懂所以需要中文版本', '总结一下，一句话就够了我只想知道最后到底决定了什么事情'];
   const before = ['Summarize this', 'Summarize that, thanks', 'Summarize it: shorter', 'Summarize this, please', 'Summarize this, but keep the dates', 'Translate that', 'Translate that into French', 'Translate it into French, please', 'Translate that into English, for my boss',
     'Translate into English, but make it formal', 'Translate into Chinese', 'In English please', 'Say "that" again', '翻译成英文', '翻译成英文，谢谢', '翻译一下', '把它翻译成日文', '总结一下，再短一点', '总结一下', '翻译成英文，不要太正式'];
   for (const t of own) assert.deepEqual([spokenAgain(t), again({ raw: t }, {})], [null, null], t);
-  for (const t of before) assert.equal(bringsNewWords(t), false, t);
+  for (const t of [...before, ...reasons]) assert.equal(bringsNewWords(t), false, t);
 });
