@@ -3,6 +3,7 @@
 import { setupHelp, setupNear, TITLES } from './setup.mjs';
 import { here } from './here.mjs';
 import { walkTo } from './walk-to.mjs';
+import { MAP, nearest, entryAt } from './map.mjs';
 import { paperWish } from './papers.mjs';
 import { languageOf } from './language.mjs';
 import { ACTIONS, WRONG, checked, kindOf, offSaid } from './actions.mjs';
@@ -32,6 +33,7 @@ export const FIXED = {
   whatOff: say('I have not turned anything off. Say what: a switch, an app, or close the window to stop CanUEven.', '我没有关掉任何东西。请说要关什么：某个开关、某个应用；要停止 CanUEven，请关掉它的窗口。'),
   there: say('Here it is. Set it on this screen.', '在这里。请在这个页面上设置。'),
   cannot: say("I can't do that here.", '这件事我在这里做不到。'),
+  oneOfThese: say('Is it one of these?', '是下面哪一个？'),
   didYouMean: say('Is this what you meant?', '你问的是这个吗？'),
   setUp: say('I can help with setting up now. Other questions need an AI first.', '现在可以帮你设置。其他问题要先有 AI。'),
   stopped: say('Stopped.', '已停止。'),
@@ -129,6 +131,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     const ask = help.book.passages?.get(id), title = TITLES[id]?.[language === 'en' ? 0 : 1] ?? (language === 'en' ? ask?.ask[0] : ask?.askZh[0]) ?? id;
     return { label: script(language, language === 'en' ? `Help with setting up: ${title}` : `查看帮助：${title}`), do: { action: 'help.show', values: { id } } };
   }
+  const placeButton = (e, language) => ({ label: script(language, language === 'en' ? e.does : e.zh[0]), do: { action: 'map.show', values: { id: e.place } } });
   function helpLine(said, id, state, language) {
     const w = words(id, state, language) ?? FALLBACK[id];
     if (!w) return null;
@@ -185,7 +188,9 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     const passages = found(text, state, 3).map((f) => ({ id: f.id, ...words(f.id, state, 'en') }));
     const actions = Object.entries(ACTIONS).filter(([id]) => kindOf(id, state) !== 'press').map(([id, a]) => ({ id, kind: a.kind, about: a.about, values: a.values }));
     try {
-      const prompt = understand.pickPrompt({ text, state: near ? { ...state, names, papers: undefined } : forCloud(state), actions, passages });
+      // the list of controls is shown only to an AI on this computer
+      const places = near ? MAP.filter((e) => e.place) : undefined;
+      const prompt = understand.pickPrompt({ text, state: near ? { ...state, names, papers: undefined } : forCloud(state), actions, passages, places });
       return understand.pickFrom(await hands.write(prompt, { signal }), text);
     } catch (e) {
       if (signal?.aborted) throw e;
@@ -277,6 +282,13 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       // a company that was set up and cannot answer now (no credit, a key that stopped working): its reason, not "set one up"
       const why = state.company && state.modelSays ? (language === 'en' ? state.modelSays : `${pick(language, FIXED.noAnswer)}\n${script(language, inChinese(state.modelSays))}`) : '';
       if (sure) { const line = helpLine(text, sure.id, state, language); if (line) return keep(newLine(line)); }
+      // the controls whose everyday words are nearest, each a button that opens it
+      const close = why ? [] : nearest(text);
+      if (close.length) {
+        const help1 = setupNear(text);
+        const choose = [...close.map((e) => placeButton(e, language)), ...(help1 && words(help1, state, language) ? [helpButton(help1, language)] : [])];
+        return keep(newLine({ said: text, text: pick(language, FIXED.oneOfThese), choose, offer: true }));
+      }
       // never a bare "set one up first": the nearest help there is, and two more to press
       const ids = [...new Set([setupNear(text), ...found(text, state, 3).map((f) => f.id), 'first-step', 'connect-phone', 'what-can-you-do'].filter(Boolean))].filter((x) => words(x, state, language));
       const near = ids.map((x) => helpLine(text, x, state, language)).find(Boolean);
@@ -295,6 +307,8 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       if (kind === 'show' || (kind === 'press' && ACTIONS[c.id].kind === 'chat')) return perform(c, context);
       if (kind === 'chat') return add({ said: text, text: pick(language, FIXED.meant), choose: [{ label: labelled(c.id, c.values, language), do: { action: c.id, values: c.values } }] });
     }
+    // a control it named is opened and marked; an id that is not on the list counts as nothing
+    if (chosen.place && entryAt(chosen.place)) return keep(newLine({ said: text, text: pick(language, FIXED.there), show: { place: chosen.place } }));
     // a model that names nothing does not lose a question the written help answers for sure
     // only a passage the model was shown: another one may say what is not so here
     const id = (chosen.help && found(text, state, 3).some((f) => f.id === chosen.help) ? chosen.help : '') || (chosen.none || chosen.help ? found(text, state, 3).find((f) => f.sure)?.id : '');
@@ -405,6 +419,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     /** A button of the chat, or a control in Settings. Only what the chat may run. */
     async act({ action, values, language = 'en' }) {
       const state = await look(hands, { language, now: now() });
+      if (action === 'map.show' && entryAt(values?.id)) return keep(newLine({ said: '', text: pick(language, FIXED.there), show: { place: values.id } }));
       if (action === 'help.show') {                                        // one passage of the written help: nothing is done
         const line = help.book.passages?.has(values?.id) && helpLine('', values.id, state, language);
         if (line) return keep(newLine(line));

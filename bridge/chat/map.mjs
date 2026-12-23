@@ -113,3 +113,33 @@ export const MAP = [
   // wishes for what the program has not got: said to be so
   at('', '', 'dark mode;night mode;restart;reboot;writing bigger;text bigger;bigger text;bigger writing;font size;letters bigger;writing smaller;text smaller', '深色;夜间模式;重启;重新启动;字大一点;字体大;字太小', 'Not there'),
 ];
+
+// ---- the nearest controls, for a sentence no rule takes ------------------------------------
+
+const DULL = new Set(('a an the i me my we you your it its this that is are was am be to of in on for with and or but not no do does don t s can could would will please want like get make '
+  + 'how what when where why who which there here so too very some any just go thing things something way have has had at from as if then out up off all more much one two').split(' '));
+const DULL_HAN = /[的是什么怎我你它这那个了吗在有要能想给把里]/u;
+/** The telling parts of a text: English words without a plural s, Chinese pairs of characters. */
+const parts = (text) => {
+  const said = String(text ?? '').normalize('NFKC').toLowerCase().replace(/[’']/g, '');
+  const words = (said.match(/[a-z0-9]+/g) ?? []).filter((w) => !DULL.has(w)).map((w) => (w.length > 3 ? w.replace(/(?:ing|ed|es|s)$/, '') : w));
+  const han = (said.match(/[\u3400-\u9fff]+/g) ?? []).flatMap((run) => Array.from({ length: run.length - 1 }, (_, i) => run.slice(i, i + 2))).filter((pair) => !DULL_HAN.test(pair));
+  return new Set([...words, ...han]);
+};
+const KNOWN = MAP.filter((e) => e.place).map((e) => ({ entry: e, phrases: [...e.en, ...e.zh].map(parts).filter((p) => p.size), all: parts([...e.en, ...e.zh, e.does].join(' ; ')) }));
+const rare = new Map();                                        // a word few controls have says more
+for (const k of KNOWN) for (const p of k.all) rare.set(p, (rare.get(p) ?? 0) + 1);
+const worth = (p) => Math.log(1 + KNOWN.length / (rare.get(p) ?? KNOWN.length));
+
+/** Up to `n` controls whose everyday words are nearest the sentence; [] when nothing shares a telling word. */
+export function nearest(text, n = 3) {
+  const said = parts(text);
+  const scored = KNOWN.map((k) => {
+    const shared = [...said].filter((p) => k.all.has(p));
+    const whole = Math.max(0, ...k.phrases.map((ph) => [...ph].filter((p) => said.has(p)).reduce((sum, p) => sum + worth(p), 0) / Math.sqrt(ph.size)));
+    return { entry: k.entry, score: whole * 2 + shared.reduce((sum, p) => sum + worth(p), 0) };
+  }).filter((x) => x.score >= 4).sort((a, b) => b.score - a.score);
+  return scored.filter((x, i) => scored.findIndex((y) => y.entry.place === x.entry.place) === i).slice(0, n).map((x) => x.entry);
+}
+
+export const entryAt = (place) => MAP.find((e) => e.place && e.place === place);
