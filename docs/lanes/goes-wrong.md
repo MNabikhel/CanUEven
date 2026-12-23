@@ -28,13 +28,34 @@ that failed before it. A second helper, who built none of it, repeated the fault
 | CanUEven is frozen | "CanUEven is not answering", not "Ready" | Real browser, process stopped |
 | The browser keeps nothing | The language buttons work all the same | Real browser |
 | The computer sleeps over a reminder | It still comes, and says when it was due | Real runner |
+| The computer's date or time is wrong by years | Reminders still come after the right length of time; the phone page says the computer's clock is wrong; a certificate failure names the date and time | Clocks shifted inside the program, a real browser |
+| The clock is set back or forward while CanUEven runs | Timers, apps, the idle time, calendar copies, downloads and "too often" limits are not frozen, stretched or cut short | Clocks shifted inside the program |
+| The clock is set back after a tap | The tap does not stay good for the microphone | Real runner |
+| Something is cut off while the computer's screen chat works | It no longer says "Nothing was changed"; it says it is not known whether that was done | Stand-in page |
+| These troubles with a Chinese display or screen | Said in Chinese (was English or garbled in places) | Real browser, stand-ins |
 
 ## What is left
 
-See each part's lines below the table as the report is finished.
+- A network that needs a proxy set by hand (`HTTPS_PROXY`): the app's parts download, but updates, the speech model
+  and cloud services say to check the internet. Proxy support is a decision for the owner.
+- A window of its own that was switched on while offline is remembered as blocked until the box is ticked again.
+- A question that takes more than three minutes across a sleep ends with "took too long"; asking again works.
+- A company's 403 for an unsupported country reads as "did not accept the API key".
+- Going back to an older version by hand was not tried: newer included apps may show as broken.
+- If `ready.json` itself is lost after a cut-off update, the half installed copy starts without a word.
+- A program disconnected while a change is in flight: the tap does not say whether it was done.
+- A calendar that answers "not found" for one of several: "Am I free?" still begins "Yes", with "Not all is here" below.
+- Clock: a phone with a wrong time of day and a computer more than 12 hours off make "at three" follow the phone.
+  The idle time is not held if the clock is set back within those ten minutes and the computer then sleeps.
+- Damaged data set aside by a spoken sentence is only told when the app is next opened, and not after a restart.
+
+## Words for README.md and docs/security.md
+
+None needed: no promise in docs/security.md changes. A calendar copy is still held for a day at most, and goes with
+Disconnect.
 
 ## What was not tried
 
-No glasses, simulator, phone, Windows or Mac, LM Studio, real cloud account, real service, real hotel
+No glasses, simulator (it needs a sound server this machine has not), phone, Windows or Mac, LM Studio, real cloud account, real service, real hotel
 or company network, real proxy or real power cut. The new Chinese sentences have not been read by a
 native speaker.
