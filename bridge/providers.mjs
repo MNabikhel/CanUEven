@@ -25,6 +25,7 @@
 //   look()                          -> what LM Studio is doing: server, token, chosen model (LM Studio only)
 //   sees()                          -> { can, model, other }: can the chosen model see pictures (LM Studio only)
 //   fetchModel(id), fetched(jobId)  have LM Studio download a model from its catalogue (LM Studio only)
+import { createHash } from 'node:crypto';
 import { pickModel, chatModels, modelFacts, fitsMemory, contextsToTry, readChatStream, splitReply, isLocalUrl, claudePartMessage, oddKey, oddKeyWords, looksOutOfDate, outOfDateWords } from './lib.mjs';
 import { proxyInWay, PROXY } from './update.mjs';
 import { netFetch, proxyWords } from './proxy.mjs';
@@ -174,6 +175,9 @@ const didLoad = new Set();
 const NETWORK_PAGE = (name) => `This network sent a web page of its own in place of ${name}, as sign-in and block pages do. Open any website in your browser and sign in if it asks. On a company network, ask IT whether that service is allowed.`;
 const NOT_PROVEN = (name) => `${name} could not prove who it is, so nothing was sent. On hotel Wi-Fi, open any website in your browser and sign in. On a company network, ask IT.`;
 const badCertificate = (e) => { for (let x = e; x; x = x.cause) if (/CERT|SELF_SIGNED|UNABLE_TO_VERIFY|LEAF_SIGNATURE|ALTNAME/.test(x.code ?? '')) return true; return false; };
+
+/** What tells one company account from another, without holding the key: a hash of the whole address and the key. */
+const identityOf = (url, key) => createHash('sha256').update(`${url}\n${key}`).digest('hex').slice(0, 32);
 
 export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, retryMs = 2500, memory = 0, context = 0, here = () => true, answerMs = ANSWER_MS, mostMs = MOST_MS }) {
   const headers = apiKey ? { Authorization: `Bearer ${apiKey}` } : {};
@@ -343,7 +347,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
   let loadingNow = null;
   let couldNotLoad = false;                  // the last load did not work, whoever asked for it: the screens do not say it is ready
 
-  async function ask({ system, history, onProgress = null, cancel = null, most = 0, timeoutMs = answerMs, workIq = null, lookUp = null, think = true, count = false, needs = 0 }) {
+  async function ask({ system, history, onProgress = null, cancel = null, most = 0, timeoutMs = answerMs, workIq = null, lookUp = null, think = true, count = false, needs = 0, leaving = null }) {
     if (cloud) sent.toCompany = true;
     const began = Date.now();                                            // a load counts too: the phone's wait has begun
     if (loadingNow) await loadingNow.catch(() => {});
@@ -369,14 +373,14 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     return asFits({ history, needs, onProgress, plain: says.tooLong }, async (talk, show) => {
       const time = patience(timeoutMs, end, cancel);
       try {
-        return await askOnce({ id, system, history: talk, onProgress: show && ((p) => { time.piece(); show(p); }), cancel, signal: time.signal, most, effort, count, canThinkLess });
+        return await askOnce({ id, system, history: talk, onProgress: show && ((p) => { time.piece(); show(p); }), cancel, signal: time.signal, most, effort, count, canThinkLess, leaving });
       } finally { time.done(); }
     });
   }
-  async function askOnce({ id, system, history, onProgress, cancel, signal, most, effort, count, canThinkLess }) {
+  async function askOnce({ id, system, history, onProgress, cancel, signal, most, effort, count, canThinkLess, leaving }) {
     const send = () => call(`${url}/chat/completions`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body(id, [{ role: 'system', content: system }, ...history], Boolean(onProgress), most, effort, count)),
+      body: JSON.stringify(body(id, [{ role: 'system', content: system }, ...(leaving ? leaving(history) : history)], Boolean(onProgress), most, effort, count)),
     }, 0, signal);
     let r = await send();
     if (!cloud && r.status >= 500) {
@@ -657,7 +661,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     return { state: String(said.status || 'failed'), got: Number(said.downloaded_bytes) || 0, total: Number(said.total_size_bytes) || 0, perSecond: Number(said.bytes_per_second) || 0 };
   }
 
-  return { name, cloud, model, ask, load, loadFailed: () => couldNotLoad, list, choices, checkWorkIq, look, sees, fetchModel, fetched, ...(cloud ? creditAware(name, model, ask, (e) => e?.noCredit, cloudModel.forget) : {}) };
+  return { name, cloud, model, ask, load, loadFailed: () => couldNotLoad, list, choices, checkWorkIq, look, sees, fetchModel, fetched, ...(cloud ? { identity: identityOf(url, apiKey) } : {}), ...(cloud ? creditAware(name, model, ask, (e) => e?.noCredit, cloudModel.forget) : {}) };
 }
 
 // ---- Claude, through Anthropic's own SDK --------------------------------------------------------
@@ -765,16 +769,16 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkM
       .map((m) => ({ id: m.id, name: m.display_name || m.id }));
   }
 
-  async function ask({ system, history, onProgress = null, cancel = null, most = 0, timeoutMs = answerMs, effort = 'low', count = false, needs = 0 }) {
+  async function ask({ system, history, onProgress = null, cancel = null, most = 0, timeoutMs = answerMs, effort = 'low', count = false, needs = 0, leaving = null }) {
     sent.toCompany = true;
     await start();
     const end = Date.now() + Math.max(timeoutMs, mostMs);
     return asFits({ history, needs, onProgress, plain: `That is too much for ${name} to read at once. Ask something shorter.` }, async (talk, show) => {
       const time = patience(timeoutMs, end, cancel);
-      try { return await askOnce({ system, history: talk, onProgress: show, cancel, time, most, timeoutMs, effort, count }); } finally { time.done(); }
+      try { return await askOnce({ system, history: talk, onProgress: show, cancel, time, most, timeoutMs, effort, count, leaving }); } finally { time.done(); }
     });
   }
-  async function askOnce({ system, history, onProgress, cancel, time, most, timeoutMs, effort, count }) {
+  async function askOnce({ system, history, onProgress, cancel, time, most, timeoutMs, effort, count, leaving }) {
     const base = { model: id, max_tokens: most || maxTokens || 16000, system, messages: history.map(({ role, content }) => ({ role, content })) };
     // The short answers wanted here need little effort (building an app asks for more). If the
     // model declines a question for safety reasons, Anthropic re-runs it on another Claude
@@ -783,14 +787,16 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkM
     // answer starts, and it tries three times, so a stream that goes quiet would wait forever
     // and a silent service would take three times as long.
     const deadline = time.over;
-    const how = { signal: time.signal, timeout: timeoutMs };
+    // no tries of the library's own where something may be taken back: they would send it again after a switch was turned off
+    const how = { signal: time.signal, timeout: timeoutMs, ...(leaving ? { maxRetries: 0 } : {}) };
     const full = {
       ...base, output_config: { effort },
       betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
       ...(onProgress ? { thinking: { type: 'adaptive', display: 'summarized' } } : {}),
     };
     let began = false;                                                   // some of the answer arrived
-    const run = async (params) => {
+    const run = async (asked) => {
+      const params = leaving ? { ...asked, messages: leaving(history) } : asked;
       if (!onProgress) return client.beta.messages.create(params, how);
       const stream = client.beta.messages.stream(params, how);
       let thinking = '', answer = '';
@@ -814,9 +820,10 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkM
     };
     let reply;
     try {
-      try { reply = await run(full); } catch (e) {
+      // what may be taken back goes once: without the extras, which every Claude model takes, so that there is no second try
+      try { reply = await run(leaving ? base : full); } catch (e) {
         // An older Claude model can reject the extras above; ask again without them.
-        if (!(e instanceof sdk.BadRequestError) || cancel?.aborted || deadline.aborted || outOfCredit(e) || TOO_LONG.test(reasonOf(e)) || reasonOf(e) === A_PAGE || reasonOf(e).startsWith(A_PROXY)) throw e;
+        if (leaving || !(e instanceof sdk.BadRequestError) || cancel?.aborted || deadline.aborted || outOfCredit(e) || TOO_LONG.test(reasonOf(e)) || reasonOf(e) === A_PAGE || reasonOf(e).startsWith(A_PROXY)) throw e;
         reply = await run(base);
       }
       if (!Array.isArray(reply?.content)) throw new Error('not a reply');
@@ -831,7 +838,7 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkM
     return { message: { content: text('text', 'text'), reasoning_content: text('thinking', 'thinking'), ...stopped }, model: reply.model || id, ...usage };
   }
 
-  return { name, cloud: true, ...creditAware(name, model, ask, (e) => e?.noCredit), load: async () => id, list: async () => [], choices };
+  return { name, cloud: true, identity: identityOf(baseURL || 'https://api.anthropic.com', apiKey || process.env.ANTHROPIC_AUTH_TOKEN || ''), ...creditAware(name, model, ask, (e) => e?.noCredit), load: async () => id, list: async () => [], choices };
 }
 
 /** An API key must not cross the internet unencrypted. */

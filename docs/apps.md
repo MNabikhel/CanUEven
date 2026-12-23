@@ -142,6 +142,8 @@ say to them becomes text, and the app's own code does the rest. Only **Three Car
 short story. It sends the three cards and their texts, nothing you said. With a cloud service chosen for
 questions, they go there. Asking CanUEven for what your apps keep ("find everything about Sam") sends a
 cloud service none of it; a model on your computer may read what fits. See [security.md](security.md#what-the-eight-picture-apps-keep).
+A cloud service can see what one app has saved only if you switch that on in Settings: a question that names the app
+then asks you first, and only your tap on **Send** sends it ([how it works](security.md#the-apps-switch-an-app-after-a-tap)).
 
 ## Have your own app built
 

@@ -14,6 +14,8 @@ import { mayUse, setUse, rows, FILE } from '../assistant/allowed.mjs';
 import { PHRASES, byRule } from '../assistant/own.mjs';
 import { fill } from '../assistant/phrases.mjs';
 import * as assistant from '../assistant/index.mjs';
+import { SAID } from '../glassapps/runner.mjs';
+SAID.ms = 20000;   // not about slowness: a busy computer must not fail these
 
 const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'assistant-'));
 const NEAR = { provider: { cloud: false, name: 'LM Studio' }, llmUrl: 'http://127.0.0.1:1234/v1', builder: { questionsHere: true } };

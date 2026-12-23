@@ -27,6 +27,17 @@ function todo(said) {
   return `把${add.own('task')}加到待办清单`;
 }
 
+// going through a list that is there ("开始过清单", "我到超市了，开始买东西清单"): it is shown, never written anew
+const AT_SHOP = '(?:我(?:们)?(?:现在|已经)?(?:到|在)了?(?:超市|商店|店里|市场|菜场|菜市场)(?:里)?了?[，,。 ]*)?';
+function goThrough(said, ctx) {
+  const each = '(?:逐项|逐一|逐个|一项一项|一项项|一个一个|一个个)', which = '(?:我的?)?(?<which>待办(?:事项)?|购物|买菜|买东西|行李|打包|检查)?的?(?:清单|单子|list)';
+  const m = read(said, `^${AT_SHOP}(?:(?:开始|来)${each}?(?:过|念|唸|读|看)(?:一下|一遍)?|${each}(?:过|念|唸|读)(?:一下|一遍)?|(?:过|念|唸|读)一遍)${which}$`);
+  if (m) return /^待办/u.test(m.g.which ?? '') ? '打开待办清单' : '打开清单';
+  if (read(said, `^${AT_SHOP}开始(?:买东西|购物|买菜|采购)的?(?:清单|单子)$`) && !/开始(?:购物|买菜|采购)的?(?:清单|单子)$/u.test(said.s)) return '打开清单';
+  // "开始购物" alone: only where a list is held
+  return ctx?.has?.includes('list') && read(said, `^${AT_SHOP}开始(?:买东西|购物|买菜|采购)$`) ? '打开清单' : null;
+}
+
 // ---- checklists -------------------------------------------------------------------------------
 const KIND = '(?:购物|买菜|行李|打包|装备|检查)';
 const LIST = `(?:(?:shopping|packing) ?list|${KIND}?(?:清单|单子|checklist|list)|购物单)`;
@@ -98,7 +109,7 @@ function show(said) {
 }
 
 function make(said) {
-  const verb = '(?:列成|列出|列|做|弄|整|拉|开|建|写|准备|生成)';
+  const verb = '(?:开始(?:列|做|弄|写)?|列成|列出|列|做|弄|整|拉|开(?!始)|建|写|准备|生成)';
   const some = '(?:一下)?(?:一)?(?:个|张|份)?';
   const thing = '(?:清单|单子|checklist|list)';
   const help = '(?:(?:能不能|可以|可不可以)?(?:帮我|给我|帮忙|你帮我)?)';
@@ -108,7 +119,7 @@ function make(said) {
     ?? read(said, `^${before}${help}(?:列一下|列出|列)(?<body>要(?:买|带|准备)(?:什么|啥|哪些东西))(?<thing>)$`);
   if (!m) return null;
   const { pre = '', body } = m.g;
-  if (/怎么|如何|为什么|吗$|如果|[他她]|老师|老板|记得|记住/u.test(pre) || /^了|了一|什么好|怎么|如何/u.test(body)) return null;
+  if (/怎么|如何|为什么|吗$|如果|[他她]|老师|老板|记得|记住/u.test(pre) || /^了|了一|什么好|怎么|如何|逐|^[过念唸读看买]/u.test(body)) return null;
   if (!pre && !body) return null;                                          // "列个清单": of what?
   // what was said before the wish belongs to the subject: "我要搬家了，弄个打包清单"
   let lead = '';
@@ -334,10 +345,12 @@ function told(said) {
   return `记住：${said.cut(body[0].a, body.at(-1).b)}`;
 }
 
-export function means(heard) {
+export function means(heard, ctx) {
   let s = heard.s;
   s = s.replace(/[，, ]*(?:拜托|麻烦了?)(?:你了?)?$/u, '');
   const said = { s, cut: heard.cut };
+  const there = goThrough(said, ctx);
+  if (there) return there;
   for (const rule of [todo, start, add, show, forget, ask, make, keep, quiz, cards, backlog, looked, added, made, deck, examine, dropped, recalled, told]) { const got = rule(said); if (got) return got; }
   return null;
 }

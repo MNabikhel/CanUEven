@@ -29,7 +29,7 @@ GET reminders-due POST reminders-seen POST reminders-yes POST reminders-no
 POST interpret-hear POST interpret-say POST kept-yes POST kept-no POST kept-forget POST kept-seen POST kept-ask
 POST papers-plain GET photo-ready GET photo POST photo GET photo-read POST photo-done
 POST practice-hear POST practice-reply POST practice-end GET stage-talk POST stage-hear GET stage-wait POST stage-got
-GET shape-more POST connect-want GET connect-state POST connect-drop GET steps-more POST touch-hear POST seen
+GET shape-more POST connect-want GET connect-state POST connect-drop GET steps-more POST touch-hear POST seen POST sight-send
 POST desk-write POST desk-put POST desk-off POST desk-drop POST walk-at`.match(/\S+ \S+/g);
 
 const SCREENS = [
