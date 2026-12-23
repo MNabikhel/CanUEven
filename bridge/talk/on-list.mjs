@@ -19,6 +19,8 @@ export const ZH_ASKS = /为什么|怎么|是什么|什么是|什么意思|多少
 export const FIX = /^(?:(?:oh |ah )?(?:(?:no|sorry|wait|hang on|hold on|i mean|i meant|rather|correction|actually)(?: |$))+|不|不是|不对|错了|说错了|等等|等一下|哦不|啊不|呃不是|应该是)$/;
 
 const words = (s) => s.split(/\s+/).length;
+// "…, add bread": beside "we are out of milk", an order for more of what everybody buys
+const ADD_TOO = /^(?:(?:oh|so|and|also|then),? )*(?:(?:can|could) you |please )?(?:add|put|get|buy|grab|pick up)(?: some| more| a| an)? (.+?)(?: (?:(?:to|on|onto) (?:the|my|our) (?:shopping )?list|on there|too|as well|please))*$/i;
 const OUT_OF = /^(?:(?:oh|so|and|also),? )?(?:we|i)(?:'re|'m| are| am) (?:\w+ ){0,2}?(?:out of|outta|low on) /i;
 const COURTESY = /^(?:oh|so|too|also|as well|please|thanks|thank you)$/i;
 export const clean = (x) => String(x).trim()
@@ -153,7 +155,7 @@ export function changes(raw, lines, at = 0, lastly = null) {
     return put(does, list);
   };
   // "we are out of milk, call a plumber": what is said beside it is no line, so the whole is the model's
-  if (!zh && clauses.some((c) => OUT_OF.test(c)) && !clauses.every((c) => OUT_OF.test(c) || COURTESY.test(c) || things(c)?.every((t) => thing(t) >= 0))) return null;
+  if (!zh && clauses.some((c) => OUT_OF.test(c)) && !clauses.every((c) => OUT_OF.test(c) || COURTESY.test(c) || things(c.match(ADD_TOO)?.[1] ?? c)?.every((t) => thing(t) >= 0))) return null;
   for (const c of clauses) {
     if (zh ? ZH_ASKS.test(c) : ASKS.test(c) && !SMALL_TALK.test(c)) return null;
     if (FIX.test(c)) { fix = did; continue; }
