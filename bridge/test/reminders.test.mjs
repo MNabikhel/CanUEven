@@ -1,0 +1,153 @@
+// Reminders for another day: what is taken for one and on which day it falls, that it is kept only
+// after a tap, survives a restart of the program, rings on the glasses, is shown as missed, and goes
+// with "forget everything". Through the real bridge, on a clock the check sets.
+import test, { before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { reminderRequest, momentFor, FILE } from '../features/reminders.mjs';
+import { makeTools } from '../glasses/index.js';
+import { LINES, LINE_WIDTH, widthOf } from '../glasses/text.js';
+import { cleanEnv, stopped } from './helpers.mjs';
+import { freePort } from './fixtures/port.mjs';
+
+const NOW = Date.parse('2026-12-22T14:00:00Z');       // a Tuesday
+const when = (said, zone = 'UTC', now = NOW) => { const r = reminderRequest(said); if (r?.do !== 'set' || r.day.repeat || r.day.vague) return r; const { at, bad } = momentFor(r, { zone, now }); return [bad ? 'no such date' : new Date(at).toISOString().slice(0, 16), r.label]; };
+
+test('a day and a time, in English and both ways of writing Chinese', () => {
+  for (const [said, at, label] of [
+    ['Remind me on Friday at nine to call Sam.', '2026-12-25T09:00', 'call Sam'], ['remind me to call Sam on Friday at 9', '2026-12-25T09:00', 'call Sam'],
+    ['remind me tomorrow morning to water the plants', '2026-12-23T09:00', 'water the plants'], ['Remind me tomorrow to call Sam', '2026-12-23T09:00', 'call Sam'],
+    ['on the 3rd of January at two remind me to pay rent', '2027-01-03T14:00', 'pay rent'], ['remind me on January 3rd at 2 pm about the dentist', '2027-01-03T14:00', 'the dentist'],
+    ['remind me at three tomorrow to pack', '2026-12-23T15:00', 'pack'], ['remind me on Tuesday at five to six to leave', '2026-12-29T17:55', 'leave'],
+    ['set a reminder for Friday evening to buy wine', '2026-12-25T19:00', 'buy wine'], ['set a reminder to buy wine on the 28th at 10:30', '2026-12-28T10:30', 'buy wine'],
+    ['please remind me in three days at noon to post it', '2026-12-25T12:00', 'post it'], ['remind me the day after tomorrow to ring', '2026-12-24T09:00', 'ring'],
+    ['tomorrow at 8 am, remind me to run', '2026-12-23T08:00', 'run'],
+    ['周五九点提醒我给Sam打电话', '2026-12-25T09:00', '给Sam打电话'], ['提醒我明天早上浇花', '2026-12-23T09:00', '浇花'],
+    ['1月3日两点提醒我交房租', '2027-01-03T14:00', '交房租'], ['下週三下午三點提醒我開會', '2026-12-23T15:00', '開會'],
+    ['明晚八点提醒我看球', '2026-12-23T20:00', '看球'], ['三天后提醒我取快递', '2026-12-25T09:00', '取快递'], ['后天提醒我吃药', '2026-12-24T09:00', '吃药'],
+  ]) assert.deepEqual(when(said), [at, label], said);
+  assert.deepEqual(when('remind me on Friday at nine to call Sam', 'Asia/Shanghai'), ['2026-12-25T01:00', 'call Sam']);
+  assert.deepEqual(when('remind me on the 30th of February to x'), ['no such date', 'x']);
+  assert.equal(when('remind me every Monday to stretch').day.repeat, true);
+  assert.equal(when('remind me next week to stretch').day.vague, true);
+});
+
+test('what is for today, a note, or a question stays what it was', () => {
+  for (const said of ['remind me at three to call home', 'remind me in ten minutes to stretch', 'remind me tonight at 8 to call', 'remind me that the plumber comes on Friday', 'remind me what day is tomorrow', 'remind me to call Sam',
+    'did you remind me to go on Friday', 'add call Sam on Friday to my to-do list', 'what is on Friday', 'set a timer for five minutes', '三点提醒我打电话回家', '提醒我喝水', '明天要下雨吗', '提醒我明天会下雨吗']) assert.equal(reminderRequest(said), null, said);
+});
+
+// ---- the real bridge, on a set clock ------------------------------------------------------
+const here = path.dirname(fileURLToPath(import.meta.url)), KEY = 'test-key-0123456789abcdefghijklmn';
+const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-reminders-test-')), file = path.join(dataDir, 'kept', FILE), clock = path.join(dataDir, 'clock');
+const fake = http.createServer((req, res) => {
+  req.resume(); req.on('end', () => {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify(req.url.endsWith('/models') ? { models: [{ type: 'llm', key: 'test/model', loaded_instances: [{ id: 'test/model' }] }] } : { choices: [{ message: { role: 'assistant', content: 'From the model.' } }] }));
+  });
+});
+let bridge, port, log = '', time = NOW;
+const setClock = (t) => { time = t; fs.writeFileSync(clock, String(t)); };
+function request(method, route, body, phone = true) {
+  return new Promise((resolve, reject) => {
+    const r = http.request({ host: '127.0.0.1', port, method, path: `/k/${KEY}/${route}`, headers: { Host: phone ? `192.168.1.20:${port}` : `localhost:${port}`, ...(body ? { 'Content-Type': 'application/json' } : {}), 'X-Tools': Buffer.from('{"hour12":false}').toString('base64') } }, (res) => {
+      const parts = []; res.on('data', (c) => parts.push(c));
+      res.on('end', () => resolve({ status: res.statusCode, json: JSON.parse(Buffer.concat(parts).toString() || 'null') }));
+    });
+    r.on('error', reject); r.end(body && JSON.stringify(body));
+  });
+}
+const say = async (text) => { const r = await request('POST', 'ask-text?zone=UTC', { text }); assert.equal(r.status, 200, `${JSON.stringify(r.json)}\n${log}`); return r.json; };
+async function start() {
+  port = await freePort();
+  bridge = spawn(process.execPath, ['--import', pathToFileURL(path.join(here, 'fixtures', 'clock.mjs')).href, path.join(here, '..', 'server.mjs')], { env: cleanEnv({ FAKE_CLOCK_FILE: clock, SETTINGS_FILE: path.join(dataDir, 'none.env'), DATA_DIR: dataDir, PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LOG_TEXT: '1', LLM_URL: `http://127.0.0.1:${fake.address().port}/v1`, STT_CMD: `"${process.execPath}" "${path.join(here, 'fixtures', 'fake-stt.mjs')}"` }) });
+  for (const out of [bridge.stdout, bridge.stderr]) out.on('data', (d) => { log += d; });
+  for (let i = 0; i < 200; i++) { try { if ((await request('GET', 'health')).status === 200) return; } catch { /* not up yet */ } await new Promise((r) => setTimeout(r, 100)); }
+  throw new Error(`bridge did not start:\n${log}`);
+}
+/** The page, as it is when CanUEven is opened on the phone, with the real tools. */
+function page() {
+  const got = { screen: '', home: 0 };
+  got.tools = makeTools({
+    draw: (s) => { got.screen = s; }, home: () => { got.screen = ''; got.home++; }, now: () => time,
+    get: async (name) => { const r = await request('GET', `do/${name}?zone=UTC`); assert.equal(r.status, 200); return r.json; },
+    post: async (name, body) => (await request('POST', `do/${name}`, body)).json,
+  });
+  got.wait = () => new Promise((r) => setTimeout(r, 150));
+  got.tick = async () => { got.tools.tick(); await got.wait(); got.tools.tick(); await got.wait(); };
+  got.tap = async () => { time += 1000; setClock(time); got.tools.tap(); await got.wait(); };
+  got.fits = () => { const lines = got.screen.split('\n'); assert.ok(lines.length <= LINES, got.screen); for (const l of lines) assert.ok(widthOf(l) <= LINE_WIDTH + 4, l); };
+  return got;
+}
+const items = () => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')).items : []);
+async function set(p, said) { const r = await say(said); assert.equal(r.tool?.kind, 'reminders', `${said}: ${r.reply}`); p.tools.take(r.tool); p.fits(); await p.tap(); p.fits(); return r; }
+
+before(async () => { await new Promise((r) => fake.listen(0, '127.0.0.1', r)); setClock(NOW); await start(); });
+after(async () => { if (bridge) await stopped(bridge); fake.close(); fs.rmSync(dataDir, { recursive: true, force: true }); });
+
+test('notes off: nothing is set or written, and the glasses say how', async () => {
+  const r = await say('Remind me on Friday at nine to call Sam');
+  assert.match(r.reply, /^Not set: .*notes are switched off.*My things/); assert.equal(r.tool, undefined);
+  assert.match((await say('周五九点提醒我给Sam打电话')).reply, /记事功能没有打开/);
+  assert.equal(fs.existsSync(file), false);
+  assert.equal((await request('POST', 'pc/kept-switch', { on: true }, false)).status, 200);
+});
+
+test('set only after a tap, listed, counted, and cancelled by name after a tap', async () => {
+  const p = page();
+  const r = await say('Remind me on Friday at nine to call Sam');
+  assert.match(r.reply, /Friday 25 December, 9:00\nCall Sam\nIt rings only while CanUEven is open/);
+  assert.equal(items().length, 0, 'nothing before the tap');
+  p.tools.take(r.tool); assert.match(p.screen, /Set this reminder\?/); await p.tap();
+  assert.match(p.screen, /Reminder set\./); assert.equal(items().length, 1);
+  await set(p, '1月3日两点提醒我交房租');
+  const list = (await say('What reminders do I have?')).reply;
+  assert.match(list, /^Your reminders:\nFriday 25 December, 9:00\nCall Sam\nSunday 3 January 2027, 14:00\n交房租\n.*only while CanUEven is open/);
+  assert.match((await say('我有什么提醒')).reply, /1月3日星期日 14:00/);
+  assert.match((await say('what do you hold?')).reply, /2 reminders for other days/);
+  assert.match((await say('cancel the reminder to feed the cat')).reply, /no reminder like that/);
+  const c = await say('Cancel the reminder to call Sam');
+  assert.equal(items().length, 2, 'nothing before the tap');
+  p.tools.take(c.tool); assert.match(p.screen, /Remove this reminder\?/); await p.tap();
+  assert.deepEqual(items().map((i) => i.label), ['交房租']);
+  await set(p, '取消交房租的提醒');
+  assert.equal(items().length, 0);
+});
+
+test('it survives a restart, rings on time, and what was missed while closed is said to be', async () => {
+  const p = page();
+  await set(p, 'remind me tomorrow at 9 to water the plants');
+  await set(p, 'remind me on Friday at nine to call Sam');
+  await stopped(bridge); await start();
+  const q = page();
+  setClock(Date.parse('2026-12-23T08:59:30Z')); await q.tick(); assert.equal(q.screen, '', 'not yet');
+  setClock(Date.parse('2026-12-23T09:00:05Z')); await q.tick();
+  assert.match(q.screen, /^Reminder\n\ntoday .*\nWater the plants\n\nTap: OK$/); q.fits();
+  await q.tap(); assert.equal(q.screen, ''); assert.deepEqual(items().map((i) => i.label), ['Call Sam']);
+  // closed over Friday morning; opened on Saturday
+  setClock(Date.parse('2026-12-26T12:00:00Z'));
+  const later = page(); await later.tick();
+  assert.match(later.screen, /^Missed reminder\n\nyesterday .*\nCall Sam/);
+  assert.equal(items().length, 1, 'kept until it is seen');
+  later.tools.away(); await later.tick(); assert.match(later.screen, /Call Sam/, 'a question in between: it comes again');
+  await later.tap(); assert.equal(fs.existsSync(file), false);
+  setClock(NOW);
+});
+
+test('"forget everything" removes them, and nothing of them is logged', async () => {
+  const p = page();
+  await set(p, 'remind me on Friday at nine to call Zebedee');
+  const r = await say('Forget everything');
+  assert.match(r.reply, /Your reminder for another day is gone\./); assert.equal(fs.existsSync(file), false);
+  assert.doesNotMatch(log, /Zebedee|water the plants|交房租/);
+});
+
+test('times within today are still timers', async () => {
+  const r = await say('remind me at 5 pm to call home');
+  assert.equal(r.tool.kind, 'timer'); assert.equal(fs.existsSync(file), false);
+});

@@ -217,6 +217,7 @@ const OWN = {
   photo: 'Double tap: forget it | 点两下：忘掉它 | 點兩下：忘掉它',
   practice: 'Up: say it again | Down: finish | Tap: how did it go? | Tap: next | 上滑：重说 | 下滑：结束 | 轻点：看看表现如何 | 轻点：继续 | 上滑：重說 | 下滑：結束 | 輕點：看看表現如何 | 輕點：繼續',
   quiz: 'Tap: answer | Tap: next | 轻点：回答 | 轻点：下一题 | 輕點：回答 | 輕點：下一題',
+  reminders: "Tap: set | Double tap: don't | Tap: remove | Tap: OK | 轻点：设置 | 点两下：不设 | 轻点：取消提醒 | 点两下：保留 | 轻点：知道了 | 輕點：設定 | 點兩下：不設 | 輕點：取消提醒 | 點兩下：保留 | 輕點：知道了",
   speak: 'Tap: send again | Up: say it again | 轻点：再发一次 | 上滑：重说 | 輕點：再傳一次 | 上滑：重說',
   stage: 'Double tap: pause | 点两下：暂停 | 點兩下：暫停 | Tap or swipe: move | 轻点或滑动：移动 | 輕點或滑動：移動 | Tap: start | Tap: tick | Swipe: more | Swipe: turn the page | 轻点：开始 | 轻点：打勾 | 滑动：更多 | 滑动：翻页 | 輕點：開始 | 輕點：打勾 | 滑動：更多 | 滑動：翻頁',
   steps: 'Down: next | Down: finish | Down: {t} timer | Up: back | Down: start | Tap: yes | Down: no, next step | Tap: close | Tap: back to step {n} | Tap: back to the steps | Swipe: page {n} of {k} | 下滑：下一步 | 下滑：完成 | 下滑：{t}计时 | 上滑：上一步 | 下滑：开始 | 轻点：开始 | 下滑：不用，下一步 | 轻点：关闭 | 上滑：返回 | 轻点：回到第 {n} 步 | 轻点：回到步骤 | 滑动：第 {n}/{k} 页 | 下滑：{t}計時 | 下滑：開始 | 輕點：開始 | 輕點：關閉 | 輕點：回到第 {n} 步 | 輕點：回到步驟 | 滑動：第 {n}/{k} 頁',
