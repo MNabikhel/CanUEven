@@ -134,7 +134,9 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     const shown = (place) => (place ? { place, ...(Object.keys(values).length ? { values } : {}) } : undefined);
     if (kind === 'press') {
       const place = action.pressPlace ?? action.place;
-      return add({ said, text: pick(language, action, values), press: { place, notice: action.notice ?? '' }, show: shown(place) });
+      const told = await quiet(() => action.tell?.(state, hands), null);
+      if (told?.none) return add({ said, text: pick(language, told) });
+      return add({ said, text: pick(language, told ?? action, values), press: { place, notice: action.notice ?? '' }, show: shown(place) });
     }
     if (kind === 'show') return add({ said, text: pick(language, action, values), show: shown(action.place) });
     const can = action.can?.(state) ?? true;

@@ -133,10 +133,11 @@ export function sentences(health, lang) {
 
 /** Which buttons stand at the thumb. where: 'glasses', 'browser', 'refused' or '' while that is not known; tool: one is
  *  on the display; asking: something else is to be asked than what a touch does; types: the box was asked for; words:
- *  the tool waits for words in it, or shows a picture to ask about; picture: a picture can be sent. Without the glasses there is no microphone. */
-export function buttonsFor({ where = '', tool = false, asking = false, types = false, words = false, busy = false, hears = false, picture = true }) {
+ *  the tool waits for words in it, or shows a picture to ask about; stops: a tap stops something (a ringing timer), so its
+ *  button stands there also beside the box; picture: a picture can be sent. Without the glasses there is no microphone. */
+export function buttonsFor({ where = '', tool = false, asking = false, types = false, words = false, stops = false, busy = false, hears = false, picture = true }) {
   const mic = where !== 'browser' && where !== 'refused', box = types || !mic;
-  if (tool && !asking && !busy && !hears) return words ? 'touch type' : 'touch';
+  if (tool && (!asking || stops) && !busy && !hears) return words || (asking && box) ? 'touch type' : 'touch';
   if (busy || hears) return box ? 'type talk' : 'talk more';               // whatever else is there: the way to stop or to send
   return [box ? 'type' : 'talk', ...(mic || picture ? ['more'] : [])].join(' ');
 }
@@ -172,7 +173,7 @@ function start() {
     if (!open) asking = false;
     // the display can be marked busy and get the question in one go: what it showed before is what was seen last
     if (!busy) { before = null; last = lens.textContent; } else before ??= last;
-    const show = buttonsFor({ where, tool, asking, types, words: $('typed').dataset.for === 'tool' || $('tool-row').dataset.tool === 'photo', busy, hears, picture: !$('photo-take').hidden }), mic = where !== 'browser' && where !== 'refused';
+    const show = buttonsFor({ where, tool, asking, types, words: $('typed').dataset.for === 'tool' || $('tool-row').dataset.tool === 'photo', stops: $('t-tap').dataset.says === 'Stop', busy, hears, picture: !$('photo-take').hidden }), mic = where !== 'browser' && where !== 'refused';
     const was = page.dataset.view, view = tool ? 'tool' : !$('answer-row').hidden ? 'answer' : (busy || hears) && was !== 'rest' ? 'wait' : 'rest';
     const at = document.activeElement;
     low.dataset.show = show; low.dataset.now = busy ? 'busy' : hears ? 'hears' : 'rest';
@@ -206,7 +207,7 @@ function start() {
       }
       newest = from;
     }
-    if (lens.className !== 'sr-only' && lens.scrollHeight > lens.clientHeight + 1) lens.tabIndex = 0; else lens.removeAttribute('tabindex');   // the keyboard can scroll it
+    if (lens.className !== 'sr-only' && lens.scrollHeight > lens.clientHeight + 1) lens.tabIndex = 0; else if (document.activeElement !== lens) lens.removeAttribute('tabindex');   // the keyboard can scroll it
   }
   // nothing while all is well. It opens by itself when something is not ready, and closes again after that. What the
   // display already says, all of it in view, is not said a second time

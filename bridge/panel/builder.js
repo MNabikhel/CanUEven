@@ -105,9 +105,12 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
   $('app-build').onclick = () => build('computer');
   $('app-want').onkeydown = (e) => { if (typedEnter(e)) build(''); };
   $('own-back').onclick = async () => {
-    const had = $('own-back').contains(document.activeElement);
+    const had = $('own-back').contains(document.activeElement), before = new Set(apps.map((a) => a.id));
     await act('glassapps-back', {}, t('They are back.'));
-    if (had && $('own-back').hidden) $('app-want').focus();                 // the line that was pressed is gone
+    if (!had || !$('own-back').hidden) return;
+    // the line that was pressed is gone: to an app that came back. The field may not be on the screen (the chat's line stands for it).
+    const came = apps.find((a) => !before.has(a.id)), card = came && ['came-list', 'fun-list'].map((l) => find(l, came.id, 'open')).find(Boolean);
+    if (card) card.focus(); else toWant();
   };
 
   // ideas: under the empty field, for as long as the keyboard is there
