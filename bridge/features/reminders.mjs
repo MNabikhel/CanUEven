@@ -500,6 +500,13 @@ const reminders = {
   quiet: true,                             // its sentences stay out of the log, also with LOG_TEXT=1
 
   match(text, ctx) {
+    // "取消提醒" is never a kitchen timer's order: with no reminder at all, a timer with no name runs on
+    if (ctx.tools && !follow(text, ctx) && /^(?:请|請|帮我|幫我)?(?:(?:取消|删掉|刪掉|删除|刪除)(?:掉)?(?:那个|那個|这个|這個|我的)?提醒|把(?:那个|那個|这个|這個|我的)?提醒(?:取消|删掉|刪掉|删除|刪除)(?:掉|了)?)[吧啦]?[.!。！\s]*$/u.test(String(text ?? '').trim())) {
+      const timers = ctx.about?.timers ?? ctx.timers ?? [];
+      let kept = [];
+      try { kept = readReminders(ctx.folder); } catch { kept = null; }
+      if (kept && !kept.length && timers.length && timers.every((t) => !t.label && !t.at)) return { do: 'none' };
+    }
     let asked = follow(text, ctx) ?? reminderRequest(text);
     // chinese.mjs leaves "下班前" out of its plain words: a time was said, so it is asked and not made 9:00
     if (asked?.do === 'set' && !asked.time && !asked.second && /(?:下班|放工|午饭|晚饭)(?:以后|之后|以前|之前|后|前)/u.test(ctx.unplain ?? '')) asked = { ...asked, unread: true };
@@ -518,6 +525,7 @@ const reminders = {
   },
 
   async run(asked, ctx) {
+    if (asked.do === 'none') return { reply: await ctx.script('没有提醒。计时器没有动。') };
     const say = ctx.zh ? SAY.zh : SAY.en, now = Date.now(), kept = switches(ctx.folder);
     if (asked.problem) throw asked.problem;
     const line = (i) => `${whenText(i.at, ctx, now)}\n${i.label || say.nothing}${i.at <= now ? say.missed : ''}`;
