@@ -23,7 +23,7 @@ export const until = async (fn, ms = 60000) => { const end = Date.now() + ms; fo
 
 /** cloud: the builder is OpenAI, chosen with a made-up key; else the model "on this computer". */
 /** nodeArgs, env: more for the bridge, such as a clock the check can move or a stand-in for Work IQ. */
-export async function together({ cloud = false, nodeArgs = [], env = {} } = {}) {
+export async function together({ cloud = false, nodeArgs = [], env = {}, slow = null } = {}) {
   const sent = [], answers = [];                                        // every request to a model; the builder's replies, in turn
   const model = http.createServer(async (req, res) => {
     let raw = ''; for await (const c of req) raw += c;
@@ -56,8 +56,11 @@ export async function together({ cloud = false, nodeArgs = [], env = {} } = {}) 
   if (cloud) { const r = await call('settings', { build: { provider: 'openai', model: 'gpt-6.3-astra', apiKey: CLOUD_KEY, cloudOk: true } }); if (r.error) throw new Error(r.error); }
 
   const drawn = []; let clock = 1e6;
-  const tools = makeTools({ draw: (t) => drawn.push(t), now: () => clock, get: (route) => call(`do/${route}`), post: (name, body) => call(`do/${name}`, body ?? {}), ask: (text) => { asked.push(text); }, hear: async () => false, deaf() {} });
+  const tools = makeTools({ draw: (t) => drawn.push(t), now: () => clock, get: (route) => late(() => call(`do/${route}`)), post: (name, body) => late(() => call(`do/${name}`, body ?? {})), ask: (text) => { asked.push(text); }, hear: async () => false, deaf() {} });
   const asked = [];
+  // slow: { up, down } milliseconds, as a poor connection between the glasses and the computer
+  const nap = (ms) => new Promise((r) => setTimeout(r, ms));
+  const late = async (go) => { if (!slow) return go(); await nap(slow.up); const got = await go(); await nap(slow.down); return got; };
   const settle = async (s = 2) => { for (let i = 0; i < s; i++) { clock += 1000; tools.tick(); await new Promise((r) => setTimeout(r, 30)); } };
   const g = {
     tools, sent, answers, call, asked, log: () => out,

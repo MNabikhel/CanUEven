@@ -188,3 +188,18 @@ test('a sentence that names another app is never about the open one', async () =
   builder.forget('new'); const w = world(); session.start(APP.id);
   for (const said of ['Track that I spent 4 pounds on coffee in my money tank', 'put a goal in my habits app']) assert.equal(await w.say(said), null, said);
 });
+
+test('over a slow connection the opener never comes back over the app that was made after it', async () => {
+  for (const [up, down] of [[100, 100], [0, 1500]]) {
+    const g = await together({ slow: { up, down } });
+    try {
+      await g.say("Let's make an app together.");
+      await g.say('Count my push-ups, goal twenty.');
+      const seen = [];
+      for (const end = Date.now() + 6000; Date.now() < end;) { await g.pass(1); seen.push(flat(g.screen())); await new Promise((r) => setTimeout(r, 40)); }
+      const after = seen.slice(seen.findIndex((s) => /0 of 20 today/.test(s)));
+      assert.match(seen.at(-1), /0 of 20 today/, `${up}/${down}`);
+      assert.deepEqual(after.filter((s) => !/0 of 20 today/.test(s)), [], `${up}/${down}`);
+    } finally { await g.close(); }
+  }
+});

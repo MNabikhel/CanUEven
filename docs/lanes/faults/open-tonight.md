@@ -52,6 +52,7 @@ Checked on commit 033da78f by running the sentences through the real server and 
 - With an answer shown over the app, "close the app" says "Kept. ..." instead of "... is closed" (it does close).
 - The picture shown while an app is being changed can show 0 for something it could only partly read; the saved count is not touched.
 - The checks in together-bytes.test.mjs can fail on a very busy computer and pass alone.
+- On a very slow connection (answers 0.4 seconds late), one of two quick taps on an app was not counted, once; not looked into.
 
 ## Timers and lists
 - "Stop it." closes the open app, also when it was said to somebody in the room.
