@@ -1083,6 +1083,13 @@ test('list talk in a long breath: nothing named is silently dropped, a name with
   assert.equal((await got('I want coffee beans and also, actually make that ground coffee, and filters')).items, 'ground coffee|filters');
   const kind = await got('we need butter and flour and, oh, sugar, the brown kind');
   assert.ok(kind.items === 'butter|flour|sugar' && /Not added: .*brown kind/.test(kind.reply), `${kind.items} / ${kind.reply}`);
+  assert.equal((await got('加鸡蛋和牛奶')).items, '鸡蛋|牛奶');
+  assert.equal((await got('加牛肉和面包')).items, '牛肉|面包');
+  assert.equal((await got('加鸡蛋，谢谢')).items, '鸡蛋');
+  assert.equal((await got('call mom, add apples')).items, 'apples');
+  assert.ok(!/快一点|强锻炼/.test((await got('加快一点')).items + (await got('加强锻炼')).items));
+  const two = { 'x-tools': Buffer.from(JSON.stringify({ about: { ...about, items: [{ text: 'fish' }, { text: 'chips' }] }, has: ['list'], timers: [] })).toString('base64') };
+  assert.deepEqual((await w.ask('remove fish and chips', { headers: two })).tool?.off, ['fish', 'chips']);
   const camp = await got('start a new list called camping: tent, two sleeping bags, matches, and bug spray');
   assert.deepEqual([camp.items, camp.tool.title], ['tent|two sleeping bags|matches|bug spray', 'Camping list']);
   for (const said of ['晚点我要做个购物清单', 'I should make a shopping list later']) assert.equal((await got(said)).tool, undefined, said);
