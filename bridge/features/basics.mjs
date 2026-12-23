@@ -5,6 +5,7 @@
 // The tools themselves are CanUEven's own code (glasses/, on the page). The model only
 // fills in words, such as the lines of a list; nothing it writes is ever run. What is asked for
 // is recognised here by its wording, so a timer starts at once and needs no model at all.
+import { listType } from '../glasses/list.js';
 import { isChinese } from '../lib.mjs';
 import { lengthOfTime, NUMBER, number, zhNumber, POLITE, ZH_POLITE, tidy, short, settingsChanged } from './said.mjs';
 import { timerRequest, timerText, clockAnswer } from './timers.mjs';
@@ -53,11 +54,14 @@ export function toolRequest(text) {
   return timerRequest(whole) ?? (isChinese(whole) ? zhRequest(whole) : enRequest(whole));
 }
 
+const named_ = (phrase) => { const name = listType(phrase); return name ? { name } : {}; };     // which list was named
+
 function enRequest(whole) {
   const s = whole.replace(POLITE, '');
-  if (/^(?:show|open|see|go back to|bring up|read)(?: me)? (?:the |my )?(?:check|to-?do |shopping |packing |grocery )?\s?list$/i.test(s)) return { kind: 'list', do: 'show' };
-  const add = s.match(/^(?:add|put)\s+(.+?)\s+(?:to|on)\s+(?:the |my )?(?:check|to-?do |shopping |packing |grocery )?\s?list$/i);
-  if (add) return withItems({ kind: 'list', do: 'add', title: '', items: saidItems(add[1]) });
+  const seen = s.match(/^(?:show|open|see|go back to|bring up|read)(?: me)? (?:the |my )?((?:check|to-?do |shopping |packing |grocery )?\s?list)$/i);
+  if (seen) return { kind: 'list', do: 'show', ...named_(seen[1]) };
+  const add = s.match(/^(?:add|put)\s+(.+?)\s+(?:to|on)\s+(?:the |my )?((?:check|to-?do |shopping |packing |grocery )?\s?list)$/i);
+  if (add) return withItems({ kind: 'list', do: 'add', title: '', ...named_(add[2]), items: saidItems(add[1]) });
   const named = s.match(/^(?:(?:make|create|start|write|build|give|begin)(?: me| us)?\s+)?(?:an?\s+|my\s+|the\s+|new\s+)*((?:shopping|grocery|packing|to-?\s?do|check)\s?-?list)\s*(?:with|:|,|of)\s*(.+)$/i);
   if (named && /pack|do|check/i.test(named[1]) && /,|:|packing list of/i.test(s.slice(named[1].length, -named[2].length)) && isOccasion(named[1], named[2])) return { kind: 'list', do: 'make', topic: short(`${tidy(named[1])} for ${named[2]}`, 200) };
   if (named && saidItems(named[2]).length) return withItems({ kind: 'list', do: 'start', title: short(named[1].charAt(0).toUpperCase() + named[1].slice(1), 30), items: saidItems(named[2]) });
@@ -72,9 +76,10 @@ function enRequest(whole) {
 
 function zhRequest(whole) {
   const s = whole.replace(ZH_POLITE, '').replace(/(?:吧|吗|嗎|好吗|好嗎|谢谢|謝謝)$/u, '');
-  if (/^(?:看看?|显示|顯示|打开|打開)(?:我的)?(?:购物|購物|行李|待办|待辦|检查|檢查)?(?:清单|清單|列表)$/u.test(s)) return { kind: 'list', do: 'show' };
-  const add = s.match(/^(?:把)?(.+?)(?:加到|加入|放到|添加到)(?:我的)?(?:购物|購物|行李|待办|待辦)?(?:清单|清單|列表)(?:里|裡|中|上)?$/u);
-  if (add) return withItems({ kind: 'list', do: 'add', title: '', items: saidItems(add[1]) });
+  const seen = s.match(/^(?:看看?|显示|顯示|打开|打開)(?:我的)?((?:购物|購物|行李|待办|待辦|检查|檢查)?(?:清单|清單|列表))$/u);
+  if (seen) return { kind: 'list', do: 'show', ...named_(seen[1]) };
+  const add = s.match(/^(?:把)?(.+?)(?:加到|加入|放到|添加到)(?:我的)?((?:购物|購物|行李|待办|待辦)?(?:清单|清單|列表))(?:里|裡|中|上)?$/u);
+  if (add) return withItems({ kind: 'list', do: 'add', title: '', ...named_(add[2]), items: saidItems(add[1]) });
   const named = s.match(/^(?:做|列|写|寫|建|来|來)?(?:一)?(?:个|個|份|张|張)?((?:购物|購物|行李|待办|待辦|检查|檢查)(?:清单|清單))\s*[:：，,]\s*(.+)$/u);
   if (named && !/^[购購]/u.test(named[1]) && isOccasion(named[1], named[2])) return { kind: 'list', do: 'make', topic: short(`${named[2]}${named[1]}`, 200) };
   if (named) return withItems({ kind: 'list', do: 'start', title: named[1], items: saidItems(named[2]) });

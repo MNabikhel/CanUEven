@@ -3,7 +3,7 @@
 import { LOST, loosen } from './words.mjs';
 import { plain, thing } from './things.mjs';
 import { ASKS, FIX, SMALL_TALK, TYPE, ZH, ZH_ASKS, ZH_LIST, changes, clean, things } from './on-list.mjs';
-import { findLine } from '../glasses/list.js';
+import { findLine, listType } from '../glasses/list.js';
 import { isOccasion, MOST_ITEMS, changeText, toolText } from '../features/basics.mjs';
 
 const capital = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -124,14 +124,22 @@ export function means(said, now) {
   const off = about && zh && s.match(/^(?:把)?(?:取消(?:打勾|勾选|打钩)(.+)|取消(.+?)的(?:打勾|勾选|打钩)|(.+?)(?:的勾取消|(?:不要|别|取消)(?:打勾|勾选|打钩)了?))$/u), moved = about && last?.did === 'tick' && loose.match(/^(?:(?:no|actually|sorry|wait),? )*not (?:the )?(.+?),? (?:but )?(?:the )?([^,]+)$/);
   const swapTick = off ? [[back(off[1] ?? off[2] ?? off[3])], []] : moved ? [[back(moved[1])], [back(moved[2])]] : null;
   if (swapTick && swapTick.flat().every((x) => findLine(lines, x) !== -1)) { const tool = { kind: 'list', do: 'change', untick: swapTick[0], ...(swapTick[1].length ? { tick: swapTick[1] } : {}) }; return { tool, reply: changeText(tool, zh), sure: true }; }
+  // which list is named: "my shopping list", 我的购物清单
+  const phrase = loose.match(zh ? /(?:购物|采购|买菜|行李|打包|待办|任务|检查)(?:清单|单子|列表)/u : /\b(?:shopping|grocery|packing|to-? ?do|check ?-?)\s?list\b/)?.[0], type = listType(phrase);
+  if (about && type && listType(about.title) && listType(about.title) !== type && CLEAR.test(loose)) return { sure: true, leave: true, reply: zh ? `什么都没删：这不是${phrase}。请先说“显示${phrase}”。` : `Nothing was deleted: this is your ${about.title.toLowerCase()}. Say "show my ${phrase}" first.` };
   if (about && CLEAR.test(loose)) { const tool = { kind: 'list', do: 'change', off: lines.map((l) => l.text) }; return lines.length ? { tool, reply: changeText(tool, zh) } : show; }
-  if (has && (shows(loose, zh) || shows(s, zh))) return { ...show, sure: true };
+  if (has && (shows(loose, zh) || shows(s, zh))) {
+    const old = /\b(?:old|previous|earlier)\b|旧|之前的|上一[个份张]/u.test(loose);
+    return { ...show, tool: { ...show.tool, ...(type ? { name: type } : {}), ...(old ? { old } : {}) }, sure: true };
+  }
   const fresh = zh ? new RegExp(`(?:写|做|列|开|建|新)(?:一|个|份|张|的)*${ZH_LIST}`, 'u').test(s) : /\b(?:new|make|start|write|create|another|do|draw|draft|give|prepare)\b[^.,]*list\b/.test(s);
   if (!fresh && has) {
     const did = changes(s, about ? lines : null, about?.at, last && ['add', 'swap'].includes(last.did) && lines.some((l) => l.text === last.label) ? last.label : null);
     if (did && !Object.keys(did).length) return show;
     if (did) {
       const own = (x) => (x.from ? { from: back(x.from), to: back(x.to) } : back(x)), tool = { kind: 'list', do: 'change', ...Object.fromEntries(Object.entries(did).map(([k, l]) => [k, l.slice(0, MOST_ITEMS).map(own)])) };
+      // only adding, to a list named by its kind: it goes on that one (glasses/list.js)
+      if (type && Object.keys(did).join() === 'add') return { tool: { kind: 'list', do: 'add', ...(type ? { name: type } : {}), items: tool.add }, reply: changeText(tool, zh) };
       const none = about ? ['off', 'tick', 'untick'].flatMap((k) => (tool[k] ?? []).filter((x) => findLine(lines, x) === -1)) : [], really = Object.fromEntries(Object.entries(tool).map(([k, l]) => [k, Array.isArray(l) ? l.filter((x) => !none.includes(x)) : l]));
       return { tool, reply: `${none.length ? (zh ? `清单上没有${none.join('、')}。` : `There is no ${none.join(', ')} on this list. `) : ''}${changeText(really, zh)}`.trim() };
     }
