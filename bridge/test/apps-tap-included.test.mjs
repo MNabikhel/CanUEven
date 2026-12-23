@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { askFirst, takeAsked, stillAsAsked, setSight } from '../assistant/sight.mjs';
+import { askFirst, takeAsked, stillAsAsked, setSight, newest } from '../assistant/sight.mjs';
 import { glassApps } from '../features/glassapps.mjs';
 import { open, aboutOf } from './fixtures/glassapp.mjs';
 
@@ -71,4 +71,46 @@ test('included apps: the projects keep their names when the oldest days are left
   }
   const got = sent('work-bars', kept);
   assert.ok(got.cut && got.text.includes('"Website"') && got.text.includes('2026-11-28') && !got.text.includes('2026-11-01'), got.text.slice(0, 900));
+});
+
+/** As a person writes it, in this computer's time. */
+const when = (t) => { const d = new Date(t), two = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`; };
+test('times go as a date and time a person can read, with today\'s', () => {
+  const at = +new Date(2026, 10, 3, 9, 5), iso = new Date(at).toISOString();
+  const lines = newest({ log: [{ at, v: 'a' }, { when: iso, v: 'b' }, { since: Math.round(at / 1000), v: 'c' }], last: at, due: '2026-11-04', sum: 1500000, phone: 5551234567, seen: [at] }).lines.join('\n');
+  assert.equal(lines.split(when(at)).length - 1, 5, lines);
+  for (const raw of [String(at), iso, String(Math.round(at / 1000))]) assert.ok(!lines.includes(raw), lines);
+  assert.ok(lines.includes('1500000') && lines.includes('5551234567') && lines.includes('2026-11-04'), lines);
+});
+
+test('included apps: the day numbers of Habits and Fridge Shelf go as dates, and today is named', async () => {
+  const a = open('fridge-shelf', { kept: {} }); await a.start(); await a.say('milk'); await a.tap();
+  const fridge = a.kept;
+  const day = (n) => new Date(n * 86400000).toISOString().slice(0, 10);
+  const f = sent('fridge-shelf', fridge);
+  assert.ok(f.text.includes(`"by":"${day(fridge.items[0].by)}"`), f.text);
+  assert.ok(f.text.includes(`, ${when(Date.now()).slice(0, 10)}, and it is `), f.text);
+  const h = sent('habits', { habits: [{ n: 'read', i: 'book', d: [20810, 20811] }], away: [] });
+  assert.ok(h.text.includes(`"d":["${day(20810)}","${day(20811)}"]`), h.text);
+});
+
+test('included apps: Money Tank, with more spends than fit, keeps the newest', async (t) => {
+  let kept = {};
+  for (let i = 0; i < 60; i++) {
+    const a = open('money-tank', { kept, at: new Date(+new Date(2026, 10, 1, 9) + i * 7 * 3600000) }); await a.start();
+    if (!i) await a.say('my budget is 5000 a month');
+    await a.say(`spent 3 on item number ${i}`);
+    kept = a.kept;
+  }
+  const got = sent('money-tank', kept);
+  assert.ok(got.cut && got.text.includes('item number 59"') && !got.text.includes('item number 0"') && got.text.includes('tank.budget: 5000'), got.text.slice(0, 600));
+});
+
+test('a time still to come, or a date inside the words, does not make an old entry the newest', () => {
+  const at = (i) => +new Date(2026, 0, 1) + i * 86400000, rows = Array.from({ length: 60 }, (_, i) => ({ at: at(i), v: `entry number ${i} of a long enough list` }));
+  rows[0].remind = +new Date(2031, 0, 1);
+  rows[1].v = '2031-05-01 passport runs out';
+  const got = newest({ log: rows });
+  const text = got.lines.join('\n');
+  assert.ok(got.cut && text.includes('number 59 ') && !text.includes('number 0 ') && !text.includes('passport'), text.slice(0, 300));
 });

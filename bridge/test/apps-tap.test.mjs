@@ -167,15 +167,16 @@ test('asked about, then changed: the content, the app, the switch or the convers
   await refused(() => w.post('reset'));
   await refused(() => fs.rmSync(data));
   fs.writeFileSync(data, was);
-  // damaged, then forgotten: a plain sentence, no question, nothing sent; and what follows carries nothing of before
-  for (const spoil of [() => fs.writeFileSync(data, `{ "beds": ["${MARK.garden}`), () => makeGlassStore(path.join(w.dir, 'apps')).forgetKept(ids.garden)]) {
+  // damaged: something may be there, so nothing is asked. Forgotten: nothing saved, so an ordinary question. Nothing of before goes
+  const damage = Object.assign(() => fs.writeFileSync(data, `{ "beds": ["${MARK.garden}`), { damaged: true });
+  for (const spoil of [damage, () => makeGlassStore(path.join(w.dir, 'apps')).forgetKept(ids.garden)]) {
     fs.writeFileSync(data, was);
     await w.post('reset');
     assert.equal((await tap(w, await w.ask(Q))).json.ok, true);
     spoil();
     const from = far.asked.length, got = await w.ask(Q);
     assert.equal(got.sight, undefined);
-    assert.equal(got.reply, 'Nothing was sent. Your Garden Log app holds nothing that may go to OpenAI.');
+    assert.match(got.reply, spoil.damaged ? /^Nothing was sent\. Your Garden Log app holds nothing that may go to OpenAI\.$/ : /\n\(Nothing from your Garden Log app was sent: it has nothing saved\.\)$/);
     await w.ask('why is that?');
     clean(far, from, 'after the data was gone');
   }

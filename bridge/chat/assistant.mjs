@@ -21,7 +21,9 @@ export function makeAssistant(hands) {
       if (!wanted) return null;
       if (wanted.off) return { off: wanted.off };
       if (at.cloudBuilder && wanted.name === 'builder' && wanted.spends !== false) return { spends: wanted.does === 'answer' ? 'answer' : true, app: wanted.app };
-      const got = await wanted.run(), { reply = '', ask } = got, tool = got.tool ?? got.also?.[0]?.tool;
+      const got = await wanted.run();
+      if (!got) return null;
+      const { reply = '', ask } = got, tool = got.tool ?? got.also?.[0]?.tool;
       const part = { text: reply, usedWorkIq: false };
       if (tool?.kind !== 'did') {
         if (!tool && NONE_KEPT.test(reply)) return { ...part, tool: { kind: 'timer', do: 'show' } };
