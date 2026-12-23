@@ -15,7 +15,7 @@ export const ZH = {
   // the menu
   Menu: '菜单', new: '有新内容', 'Private, on this computer': '私密，只在这台电脑上', 'Work IQ is on. Its answers pass through the Even app.': 'Work IQ 已打开，它的回答会经过 Even 应用。',
   // Try it (its sentences are in glasses/sayings.js)
-  'Ask in your own words, or press a sentence.': '用自己的话提问，或者点一句话。', 'The answer appears here.': '回答会显示在这里。', Thinking: '正在思考', 'What the glasses show': '眼镜上显示的内容',
+  'Press a sentence to try it. Then you can type your own.': '点一句话试试，之后可以自己输入。', 'The answer appears here.': '回答会显示在这里。', Thinking: '正在思考', 'What the glasses show': '眼镜上显示的内容',
   'Type a question': '输入问题', Question: '问题', Ask: '提问', 'Type what you would say': '输入你想说的话', 'Say it': '发送', 'The app is listening. Type what you would say, then press Say it.': '应用正在听。输入你想说的话，再按“发送”。', 'Open Home': '打开“主页”',
   'The touchpad': '触控板', Tap: '轻点', Swipe: '滑动', 'Swipe up': '上滑', 'Swipe down': '下滑', 'Double tap': '点两下', 'Talk, then send': '说话，再点一次发送', 'Move in a list or a quiz': '在清单或测验里移动', 'Close what is open, or leave CanUEven': '关闭打开的内容，或离开 CanUEven',
   'More to say': '还可以说', 'Timers, lists, steps, a quiz': '计时、清单、步骤、测验', 'Try it by voice': '用语音试试', "With Even's simulator": '用 Even 的模拟器', 'Open the simulator': '打开模拟器',

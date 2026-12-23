@@ -1165,6 +1165,22 @@ test('round seven recheck, with the glasses\' own tools: "make that two" after a
   assert.deepEqual((await after('set a timer for 10 minutes for fish', 'set a timer for 20 minutes for lamb', 'right, the fish is up, stop the fish timer')).timers.map((x) => x.label), ['lamb']);
 });
 
+test('questions about the list and the timers are answered from them, and never by the model', async (t) => {
+  const { watched } = await import('./fixtures/watch.mjs');
+  const w = await watched(t, { answer: 'MODEL' });
+  const ask = (said, about, more = {}) => w.ask(said, { headers: { 'x-tools': Buffer.from(JSON.stringify({ about, has: [], timers: [], ...more })).toString('base64') } });
+  const list = { kind: 'list', title: 'Shopping list', items: [{ text: 'milk' }, { text: 'bread' }] };
+  const has = { has: ['list'] };
+  for (const [said, re] of [['is milk on my list', /^Yes: milk/], ['did I put eggs on the list', /^No, eggs is not/], ['did I add it', /milk, bread/], ['what did I put on there', /milk, bread/], ['清单上有鸡蛋吗', /没有/]]) assert.match((await ask(said, list, has)).reply, re, said);
+  for (const said of ['is milk on my list', 'what did I put on there', '我加了牛奶没有']) assert.match((await ask(said, null)).reply, /There is no list yet|现在还没有清单/, said);
+  const timers = { has: ['timer'], timers: [{ seconds: 600, label: 'pasta', left: 500 }] };
+  for (const said of ['how long is left on the pasta', 'do I have any timers']) assert.match((await ask(said, null, timers)).reply, /pasta: 8:20 left/, said);
+  for (const said of ['do I have any timers', '有没有计时器']) assert.match((await ask(said, null)).reply, /No timer is running|现在没有计时器/, said);
+  assert.match((await ask('do I have a reminder for tomorrow', null)).reply, /no reminders/);
+  for (const said of ['is there anything on my to-do list', 'how many things are on my list', 'what is left on the list', '我在清单上写了什么', '待办清单上还有几件事']) assert.match((await ask(said, list, has)).reply, /milk/, said);
+  assert.match((await ask('is the timer still running', null, timers)).reply, /pasta: 8:20 left/);
+});
+
 test('a correction after "add five minutes", "take off five" or "stop" never lands on the wrong number', async (t) => {
   const { watched } = await import('./fixtures/watch.mjs');
   const { makeTools } = await import('../glasses/index.js');
@@ -1211,4 +1227,103 @@ test('"cancel the reminder to call the client" stops it however it was set, and 
   clock += 11 * 60000; tools.tick?.();
   await say('snooze');
   assert.deepEqual(tools.timers.map((x) => Math.round(x.left / 60)), [5]);
+});
+
+test('questions about the list and the timers are answered from them, and never by the model', async (t) => {
+  const { watched } = await import('./fixtures/watch.mjs');
+  const w = await watched(t, { answer: 'MODEL' });
+  const ask = (said, about, more = {}) => w.ask(said, { headers: { 'x-tools': Buffer.from(JSON.stringify({ about, has: [], timers: [], ...more })).toString('base64') } });
+  const list = { kind: 'list', title: 'Shopping list', items: [{ text: 'milk' }, { text: 'bread' }] };
+  const has = { has: ['list'] };
+  for (const [said, re] of [['is milk on my list', /^Yes: milk/], ['did I put eggs on the list', /^No, eggs is not/], ['did I add it', /milk, bread/], ['what did I put on there', /milk, bread/], ['清单上有鸡蛋吗', /没有/]]) assert.match((await ask(said, list, has)).reply, re, said);
+  for (const said of ['is milk on my list', 'what did I put on there', '我加了牛奶没有']) assert.match((await ask(said, null)).reply, /There is no list yet|现在还没有清单/, said);
+  const timers = { has: ['timer'], timers: [{ seconds: 600, label: 'pasta', left: 500 }] };
+  for (const said of ['how long is left on the pasta', 'do I have any timers']) assert.match((await ask(said, null, timers)).reply, /pasta: 8:20 left/, said);
+  for (const said of ['do I have any timers', '有没有计时器']) assert.match((await ask(said, null)).reply, /No timer is running|现在没有计时器/, said);
+  assert.match((await ask('do I have a reminder for tomorrow', null)).reply, /no reminders/);
+  for (const said of ['is there anything on my to-do list', 'how many things are on my list', 'what is left on the list', '我在清单上写了什么', '待办清单上还有几件事']) assert.match((await ask(said, list, has)).reply, /milk/, said);
+  assert.match((await ask('is the timer still running', null, timers)).reply, /pasta: 8:20 left/);
+});
+
+test('round eight: "unpause it" unpauses, "actually two" after adding changes nothing, a reminder is found by "calling", a comparison is no list', async (t) => {
+  const { watched } = await import('./fixtures/watch.mjs');
+  const { makeTools } = await import('../glasses/index.js');
+  const kinds = await Promise.all(['timer', 'list'].map(async (n) => (await import(`../glasses/${n}.js`)).default));
+  const w = await watched(t, { answer: 'MODEL' });
+  const day = async (...said) => {
+    const tools = makeTools({ draw() {}, kinds, post: async () => ({}) });
+    let got;
+    for (const text of said) {
+      tools.away();
+      got = await w.ask(text, { headers: { 'x-tools': Buffer.from(JSON.stringify({ about: tools.about, has: ['timer'], timers: tools.timers })).toString('base64') } });
+      if (got.tool) tools.take(got.tool);
+    }
+    return { got, timers: tools.timers };
+  };
+  assert.equal((await day('set a timer for 10 minutes for pasta', 'pause it', 'unpause it')).got.tool?.do, 'resume');
+  assert.match((await day('set a timer for 20 minutes', 'add five minutes', 'actually two')).got.reply, /Nothing was changed/);
+  assert.equal((await day('set a reminder to call the client at 5pm', 'delete the reminder about calling the client')).timers.length, 0);
+  assert.equal((await day('note the differences between a crocodile and an alligator')).got.reply, 'MODEL');
+});
+
+test('round eight: a rung timer is snoozed, "unpause" only unpauses, a timer by the name of what cooks', async (t) => {
+  const { watched } = await import('./fixtures/watch.mjs');
+  const { makeTools } = await import('../glasses/index.js');
+  const kinds = [(await import('../glasses/timer.js')).default];
+  const w = await watched(t, { answer: 'MODEL' });
+  const day = async (...said) => {
+    let clock = Date.now(), got;
+    const tools = makeTools({ draw() {}, kinds, post: async () => ({}), now: () => clock });
+    for (const text of said) {
+      if (text === 'RING') { for (let i = 0; i < 62; i++) { clock += 1000; tools.tick(); } continue; }
+      tools.away();
+      got = await w.ask(text, { headers: { 'x-tools': Buffer.from(JSON.stringify({ about: tools.about, has: tools.has, timers: tools.timers })).toString('base64') } });
+      if (got.tool) tools.take(got.tool);
+    }
+    return { got, timers: tools.timers };
+  };
+  const rang = ['set a timer for 1 minute', 'RING'];
+  assert.equal((await day(...rang, 'snooze')).got.reply, '5 minutes more.');
+  assert.equal((await day(...rang, 'stop the beeping')).got.reply, 'It has stopped ringing.');
+  assert.equal((await day('set a timer for 10 minutes for pasta', 'unpause')).got.reply, 'Nothing is paused.');
+  assert.equal((await day('unpause it')).got.reply, 'Nothing is paused.');
+  assert.equal((await day('set a timer for 10 minutes for pasta', 'hold the pasta')).got.tool?.do, 'pause');
+  for (const [said, name] of [['put the pasta on for ten minutes', 'pasta'], ['start the rice for twelve minutes', 'rice']]) assert.equal((await day(said)).timers[0]?.label, name, said);
+  assert.match((await day('set a potato timer')).got.reply, /^How long\?/);
+  assert.equal((await day("don't let me forget in ten minutes to call mum")).timers[0]?.label, 'call mum');
+  for (const said of ['I mean two', 'wait, two']) assert.match((await day('set a timer for 20 minutes', 'add five minutes', said)).got.reply, /Nothing was changed/, said);
+});
+
+test('a bare "Stop." just after a second timer says which one went and which run on', async (t) => {
+  const { watched } = await import('./fixtures/watch.mjs');
+  const { makeTools } = await import('../glasses/index.js');
+  const kinds = [(await import('../glasses/timer.js')).default];
+  const w = await watched(t, { answer: 'MODEL' });
+  for (const [one, two, reply] of [['set a timer for 2 minutes', 'set a timer for 5 minutes', 'Removed: 5:00. Still running: 2:00.'], ['set a timer for 10 minutes for pasta', 'set a timer for 3 minutes for tea', 'Removed: tea. Still running: pasta.']]) {
+    const tools = makeTools({ draw() {}, kinds, post: async () => ({}) });
+    let got;
+    for (const text of [one, two, 'Stop.']) {
+      tools.away();
+      got = await w.ask(text, { headers: { 'x-tools': Buffer.from(JSON.stringify({ about: tools.about, has: ['timer'], timers: tools.timers })).toString('base64') } });
+      if (got.tool) tools.take(got.tool);
+    }
+    assert.equal(got.reply, reply);
+    assert.equal(tools.timers.length, 1);
+  }
+});
+
+test('"cancel the first one" just after a second timer stops the first, not the new one', async (t) => {
+  const { watched } = await import('./fixtures/watch.mjs');
+  const { makeTools } = await import('../glasses/index.js');
+  const kinds = [(await import('../glasses/timer.js')).default];
+  const w = await watched(t, { answer: 'MODEL' });
+  for (const [said, left] of [['Cancel the first one.', [300]], ['cancel the second one', [120]]]) {
+    const tools = makeTools({ draw() {}, kinds, post: async () => ({}) });
+    for (const text of ['set a timer for 2 minutes', 'set a timer for 5 minutes', said]) {
+      tools.away();
+      const got = await w.ask(text, { headers: { 'x-tools': Buffer.from(JSON.stringify({ about: tools.about, has: ['timer'], timers: tools.timers })).toString('base64') } });
+      if (got.tool) tools.take(got.tool);
+    }
+    assert.deepEqual(tools.timers.map((x) => x.seconds), left, said);
+  }
 });

@@ -111,7 +111,7 @@ const NAMING = /^(?:(?:and|also|oh)[, ]+)*(?:call (?:them|it|him|her|this|these)
 // one thing with "and" in its name, asked for alone: one line, and no sum ("add half and half")
 const ONE_THING = /^(?:please )?(?:add|put) (?:some )?(half and half|mac(?:aroni)? and cheese|salt and vinegar(?: crisps| chips)?|bread and butter|fish and chips|peanut butter and jelly|gin and tonic|sweet and sour sauce)(?: (?:to|on|onto) (?:my|the|our) (?:(shopping|grocery) )?list)?(?: please)?[.!]*$/i;
 // "note the difference between affect and effect" asks for something to be explained: it is no list
-const ASKED_NOTE = /^(?:please )?(?:note|make a note of) (?:the )?(?:difference|how|what|why|when|where|whether|the way)\b/i;
+const ASKED_NOTE = /^(?:please )?(?:note|make a note of) (?:the )?(?:(?:key |main )?(?:differences?|similarit(?:y|ies)|distinctions?|ways|reasons)|how|what|why|when|where|whether|the way)\b/i;
 export function means(said, now) {
   const raw = String(said.raw).trim(), one = ONE_THING.exec(raw);
   if (one) { const tool = { kind: 'list', do: 'add', ...(one[2] ? { name: 'shopping' } : {}), items: [one[1]] }; return { sure: true, whole: true, tool, reply: changeText({ add: tool.items }, false) }; }

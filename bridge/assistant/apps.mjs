@@ -4,7 +4,7 @@
 // An app whose code a model wrote gets words only when the person names it in that very sentence, or when it is on
 // the display. Never because one of its phrases happens to fit, and never because a model chose it: which apps are
 // named is worked out once, from the person's own sentence, before any model is asked (namedApps).
-import { glassApps, soundOf, lasting } from '../features/glassapps.mjs';
+import { glassApps, nameKey, lasting } from '../features/glassapps.mjs';
 import { mayHear, hearsOf, whatFits } from '../glassapps/hears.mjs';
 import { HAN, plain } from './phrases.mjs';
 import { near, mayTellApps } from './allowed.mjs';
@@ -41,7 +41,7 @@ function unmistakable(s, said, leads) {
   if (/[\s-]/.test(said.trim()) || /\bapp\b|[“”"]/i.test(around) || /\bmy\s+$/i.test(s.slice(0, at))) return true;
   return leads && (/^(?:tell|ask)\b/i.test(s) || /^\s*[,:]/.test(s.slice(at + said.length)));
 }
-const loose = (n) => soundOf(n).replace(/s$/, '');
+const loose = (n) => nameKey(n);
 export const isNamed = (said, apps) => apps.find((a) => [a.name, a.zh?.name].filter(Boolean).some((n) => loose(n) && loose(n) === loose(said))) ?? null;
 
 /** The ids of the apps that a person's own sentence speaks of as an app: "open Water", "my Water app", "“Water”", "in Water, ...",
