@@ -1780,6 +1780,11 @@ async function api(req, res, route, query) {
         log(`${route === 'ask-text' ? 'typed' : how} -> ${said}: no answer yet`);
         return finish({ heard: text, reply: await inChosenScript(isChinese(text) ? '还没有回答。' : 'There is no answer yet.', cfg.chinese), ...(page ? { forget: true, lang: about(text).lang } : {}) });
       }
+      // "make it shorter" after the calendar or a timer: what is on the display is not the model's, and an older answer is not meant
+      if (said && said !== 'new' && aside && history.length && !pictureHeld()) {
+        log(`${route === 'ask-text' ? 'typed' : how} -> ${said}: not an answer`);
+        return finish({ heard: text, reply: await inChosenScript(isChinese(text) ? '只有 AI 的回答才能这样改。没有做任何更改。' : 'Only an answer from the AI can be changed like that. Nothing was changed.', cfg.chinese), ...(page ? { forget: true, lang: about(text).lang } : {}) });
+      }
       if (said && said !== 'new' && last && answerOf(last.turn)) { again = said; turn = last.turn; }
       else {
         const meant = correction(text, last?.text);                       // "No, I said Australia"

@@ -2,7 +2,7 @@
 // lines it sends and tells it about touches. Also the list of apps, "Delete it?", "It is ready", the
 // reminders that apps set, and the visit: an app did what was said without being opened (features/hears.mjs),
 // shows that for a moment, and what was on the display before is back.
-import { cut, wrap, inLanguage, atTheEnd, twelve, LINE_WIDTH, LINES, STAY, nextLine } from './text.js';
+import { cut, wrap, inLanguage, atTheEnd, twelve, timeText, LINE_WIDTH, LINES, STAY, nextLine } from './text.js';
 import { listenShapes, thinkShapes, voiceWords } from './voice.js';
 import { canPaint } from './pick.js';
 import { shelf, row, ROWS } from './shelf.js';
@@ -68,7 +68,7 @@ export default {
   kind: 'app',
   create({ now, open, leave, redraw, tell, isOpen, takeOver, waiting = () => false, get, post, hear, deaf, voice = () => true, sure, closing = { known: () => true, done() {} }, confirms = false }) {
     let it = null;                         // { mode: 'run' | 'visit' | 'list' | 'delete' | 'ready' | 'remind', lang, shownAt, ... }
-    let reminders = [], asked = false, under = null;   // under: the app that a reminder or a visit has covered
+    let reminders = [], asked = 0, under = null;   // under: the app that a reminder or a visit has covered
     let line = null;                       // what an app left for the first screen: { app, name, text, lang, until, then }
     let passing = false, passingAt = 0;    // a visit, or the list "Which one?" before it: what was there before comes back after it
     let since = 0;                         // counts "forget everything": an answer to something from before it brings nothing back
@@ -109,7 +109,7 @@ export default {
     /** What an answer about an app says of its line on the first screen, and of its reminders. */
     function homeOf(app, view) { if (view.home !== undefined) { if (view.home) line = view.home; else if (line?.app === app) line = null; } }
     function remindersOf(view) { for (const r of view.reminders ?? []) if (!reminders.some((x) => x.id === r.id)) reminders.push({ ...r }); }
-    function arrived(run, view) {
+    function arrived(run, view, asked) {
       remindersOf(view ?? {});                                                       // also of one that is closed by now
       if (run.over) { if (run.over !== 'there' && view?.id && !view.closed && !view.gone) quietly('app-close', { s: view.id }); return; }
       run.fails = 0;
@@ -127,7 +127,7 @@ export default {
       if (it === run && isOpen()) {
         if (view.hear && run.heard !== view.hear) startHearing(run, view.hear);
         else if (!view.hear && run.hearing) stopHearing(run, false);
-        redraw();
+        redraw(asked ? 'new' : 'words');
       }
       look(run);
     }
@@ -207,7 +207,7 @@ export default {
       if ((run.queued ?? 0) >= 6) return;
       if (!run.queued) run.waitsFrom = now();
       run.queued = (run.queued ?? 0) + 1;
-      run.sending = run.sending.then(() => wait).then((ok) => (run.over || !ok ? null : post('app-touch', body, soon(TOUCH_WAIT)))).then((v) => { run.queued--; run.waitsFrom = now(); if (v) arrived(run, v); }, () => { run.queued--; failed(run); });
+      run.sending = run.sending.then(() => wait).then((ok) => (run.over || !ok ? null : post('app-touch', body, soon(TOUCH_WAIT)))).then((v) => { run.queued--; run.waitsFrom = now(); if (v) arrived(run, v, true); }, () => { run.queued--; failed(run); });
     }
 
     // the microphone, for one answer: on only while the screen says "Listening"
@@ -227,7 +227,7 @@ export default {
         sound(run, { hear: id, why: 'mic' });
       });
     }
-    const sound = (run, body) => { Promise.resolve().then(() => post('app-sound', { s: run.view?.id, lang: run.lang, ...body })).then((v) => arrived(run, v), () => { if (!run.over) run.unsent = body; failed(run); }); };   // lost on the way: sent again
+    const sound = (run, body) => { Promise.resolve().then(() => post('app-sound', { s: run.view?.id, lang: run.lang, ...body })).then((v) => arrived(run, v, true), () => { if (!run.over) run.unsent = body; failed(run); }); };   // lost on the way: sent again
     /** done: what was heard is sent; or else it is thrown away. */
     function stopHearing(run, done, tellThere = done, why = 'covered') {
       const h = run.hearing;
@@ -237,7 +237,8 @@ export default {
     }
 
     function remind() {
-      const due = reminders.find((r) => r.at <= now() && !r.busy);
+      // one that has no words yet comes first: a talk that keeps the display clear says them all in its line
+      const ready = (r) => r.at <= now() && !r.busy, due = reminders.find((r) => ready(r) && !r.text) ?? reminders.find(ready);
       if (!due || it?.mode === 'remind' || (it?.mode === 'visit' && isOpen())) return;   // a visit is over in a moment
       const show = () => {
         if (it?.mode === 'visit' && isOpen()) return;
@@ -249,8 +250,8 @@ export default {
       Promise.resolve().then(() => post('app-due', { id: due.id })).then((text) => {
         due.busy = false;
         if (!text.text) { reminders = reminders.filter((r) => r !== due); return; }     // called off meanwhile
-        due.text = text; show();
-      }, () => { due.busy = false; due.at = now() + 10000; if (now() > (due.first ??= now()) + 10 * 60000) reminders = reminders.filter((r) => r !== due); });
+        due.text = text; due.when = due.first ? due.was : due.at; show();
+      }, () => { due.busy = false; due.was ??= due.at; due.at = now() + 10000; if (now() > (due.first ??= now()) + 10 * 60000) reminders = reminders.filter((r) => r !== due); });
     }
 
     /** The list: a picture where there can be one, and always the same in lines. */
@@ -273,6 +274,8 @@ export default {
     }
 
     return {
+      /** Reminders that are due and not shown yet, as one line each (stage.js). */
+      due: () => reminders.filter((r) => r.text).map((r) => ({ id: `reminder ${r.id}`, text: `${timeText(r.when)} ${r.text.text.replace(/\s+/g, ' ')}` })),
       take(tool) {
         const lang = tool.lang ?? 'en';
         if (tool.do === 'run') return runApp(tool.app, lang, tool.view);
@@ -398,8 +401,9 @@ export default {
       note: () => (lineNow() && !(it?.mode === 'run' && isOpen()) ? `${cut(line.name, 20)}: ${line.text}` : ''),
       swipes: () => Boolean(lineNow()),
       tick() {
-        // the page was opened (again): what is still to come is asked for once
-        if (!asked) { asked = true; Promise.resolve().then(() => get('app-reminders')).then((r) => { for (const x of r.reminders ?? []) if (!reminders.some((y) => y.id === x.id)) reminders.push(x); if (r.home && !line) line = r.home; }).catch(() => { asked = 'no'; }); }
+        // what is still to come is asked for when the page is opened, and then once a minute: a reminder may be
+        // made somewhere else meanwhile (typed on the computer, another page). Lines for the first screen: once.
+        if (!asked || now() - asked >= 60000) { const first = !asked; asked = now(); Promise.resolve().then(() => get('app-reminders')).then((r) => { for (const x of r.reminders ?? []) if (!reminders.some((y) => y.id === x.id)) reminders.push(x); if (first && r.home && !line) line = r.home; }).catch(() => {}); }
         if (session()?.hearing && !(it === session() && isOpen())) stopHearing(session(), false, true);   // something covers it: the microphone is off
         if (it?.mode === 'run') { if (it.fails && !it.view && !it.opening && isOpen() && now() >= it.retryAt && it.fails < 4) openThere(it); else look(it); }
         else if (it?.mode === 'visit' && isOpen() && !it.busy && it.seenAt && now() - it.seenAt >= it.stays) { endVisit(); leave(); }

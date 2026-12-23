@@ -98,6 +98,9 @@ test('lengths are said in hours, in the unit the service names, and a running cl
   assert.equal(unitOf([{ about: 'Log time', args: [{ name: 'time', about: 'Time in seconds' }] }]), 's'); assert.equal(unitOf([{ about: 'Create', args: [{ name: 'title', about: 'Seconds matter' }] }]), '');
   const start = new Date(2026, 11, 22, 8, 30).getTime();
   assert.match(materialOf(digest({ data: { id: '1', title: 'Demo', start, duration: -start } }, NOW), ''), /time: 1 h 30 min so far/);
+  // the service's clock is two minutes ahead: a timer that was just started, and no long number
+  const ahead = Number(NOW) + 120000, text = materialOf(digest({ data: { id: '1', title: 'Demo', start: ahead, duration: -ahead } }, NOW), '');
+  assert.match(text, /time: 0 min so far/); assert.doesNotMatch(text, /-\d{10}/);
   assert.deepEqual(shownLines(['time: 10800'], null, {}, 's'), ['time: 10800 (3 h)'], 'the number that is sent stays');
 });
 
