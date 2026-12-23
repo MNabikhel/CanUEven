@@ -301,3 +301,19 @@ test("the computer's clock set back does not keep a tap good for the microphone"
   assert.ok(view.asks, 'it asks something');
   assert.equal(view.hear, '', 'the microphone waits for a tap of its own');
 });
+
+test("the computer's clock set back after a no does not stop the next tap from counting", async (t) => {
+  const clock = clockOf(t);
+  const store = makeGlassStore(folder(), { included: folder() }), runner = makeRunner({ store, connectors: () => null });
+  runners.push(runner);
+  const ctx = { cfg: {}, script: async (x) => x, encrypted: true, mark: '' };
+  const id = store.save('', { name: 'Ask' }, `app({ start(g) { g.show('ready'); }, async tap(g) { g.show('heard:' + await g.listen('Now')); } });`);
+  let { view } = await runner.open(id, { lang: 'en', ctx });
+  const tap = async () => { view = await runner.touch(view.id, { what: 'tap', n: view.n, seen: 1000 }, ctx); };
+  await tap();
+  assert.ok(view.hear, 'it listens after the tap');
+  view = await runner.sound(view.id, { hear: view.hear, why: 'no' }, ctx);
+  clock.set(-86400e3);
+  await tap();
+  assert.ok(view.hear, 'and after the next tap again');
+});

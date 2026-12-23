@@ -643,6 +643,7 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
       if (s.waits.size && !s.startDone) return answer(s);                       // still waiting for what start(g) asked for: the app is not ready for a touch
       if (!s.box || !s.started || !s.has.includes(what) || s.box.waiting >= 5) return answer(s);
       s.fresh = true; s.touchAt = now();
+      s.noAt = Math.min(s.noAt, s.touchAt - 1);                                 // a no from before this touch, also when the clock was set back
       if (what === 'tap') { s.tapAt = now(); s.touchUsed = false; }
       const box = s.box;
       // an app that does not answer for a second: the wearer sees that the touch was felt
