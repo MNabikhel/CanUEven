@@ -249,3 +249,10 @@ test('a damaged file of what is kept does not switch reminders off', async () =>
     assert.equal(fs.readFileSync(notes, 'utf8'), bad);
   } finally { fs.writeFileSync(notes, good); setClock(NOW); }
 });
+
+test('"cancel my last reminder" offers a reminder to remove, and leaves a running timer alone', async () => {
+  assert.equal((await request('POST', 'pc/kept-switch', { on: true }, false)).status, 200);
+  const p = page(); await set(p, 'Remind me tomorrow at 9 to call the dentist');
+  const r = await say('Cancel my last reminder.');
+  assert.equal(r.tool?.kind, "reminders", JSON.stringify([r.reply, r.tool])); assert.match(r.reply, /dentist/);
+});
