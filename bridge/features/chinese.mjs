@@ -38,6 +38,9 @@ const BEFORE = /^(?:(?:那个啊?|那個啊?|嗯+|呃+|欸+|诶+|喂|哎呀?|唉
 // said after it: "啦", "哦", "好吗", "可以吗", "thanks"
 const AFTER = /(?:[，,。、 ]*(?:啊+|呀+|啦+|喔+|哦+|噢+|耶+|呗+|唄+|(?<![干幹])嘛+|咯+|囉+|喽+|吧+|呢+|leh|lor|lah|please|thanks|thank you|谢谢(?:你|啦)?|謝謝(?:你|啦)?|好吗|好嗎|好不好|可以吗|可以嗎|行吗|行嗎|行不行|可不可以))+$/iu;
 
+/** Simplified, once the converter has been loaded: for a rule that cannot wait for it. */
+export const simplifiedNow = (text) => (map ? map(String(text ?? '')) : String(text ?? ''));
+
 /** The sentence without what is said around a wish: { raw, s, cut }. */
 export async function heard(text) {
   const simple = await simplifier();
