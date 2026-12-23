@@ -258,7 +258,9 @@ function running(said, now, here) {
     // after an answer, "never mind" is about the answer: the timer behind it stays
     if (now.last?.answered && last?.did !== 'rang' && REMARK.test(said.raw.trim())) return null;
     // "cancel them all" means every one, also right after one was started
-    if (timers.length > 1 && (zh ? ZH_ALL : ALL).test(said.s) && timers.some((t) => t.at) && !/remind|提醒/i.test(said.s) && !ALL_TIMERS.test(said.raw.trim())) return { reply: zh ? '什么都没有改：这样会把提醒也删掉。要全删，请说“取消所有计时器和提醒”。' : 'Nothing was changed: that would remove your reminders too. To remove everything, say: stop all timers and reminders.' };
+    if (timers.length > 1 && (zh ? ZH_ALL : ALL).test(said.s) && timers.some((t) => t.at) && !/remind|提醒/i.test(said.s) && NAMES_TIMERS.test(said.raw) && !ALL_TIMERS.test(said.raw.trim())) return { reply: zh ? '什么都没有改：这样会把提醒也删掉。要全删，请说“取消所有计时器和提醒”。' : 'Nothing was changed: that would remove your reminders too. To remove everything, say: stop all timers and reminders.' };
+    // "cancel both", "cancel everything": words that do not name timers take the reminders too
+    if (timers.length > 1 && (zh ? ZH_ALL : ALL).test(said.s) && timers.some((t) => t.at || t.remind) && !NAMES_TIMERS.test(said.raw) && !/remind|提醒/i.test(said.raw)) return { sure: true, tool: { kind: 'timer', do: 'stop', all: true, both: true }, reply: zh ? '（在眼镜上打开）' : '(Opens on the glasses.)' };
     if (timers.length > 1 && (zh ? ZH_ALL : ALL).test(said.s)) return { say: zh ? '取消所有计时器' : 'Stop all timers' };
     // right after a second one was started, it is that one
     // a bare "stop" or "the first one" does not say which: asked, not the new one taken in silence
@@ -273,6 +275,7 @@ function running(said, now, here) {
 // words to stop one, or to set one more, give no other length to the one that runs
 const ZH_NOT_A_CHANGE = /停|取消|关掉|关了|删|去掉|不要了|不用了|^(?:再)?(?:给我|帮我)?(?:定|设)(?:一)?个/u;
 const ALL = /\b(?:them|both|timers|countdowns|alarms)\b|\b(?:stop|cancel|clear|kill|delete|remove|scrap|drop|end|turn off|switch off) (?:all|everything)\b/;
+const NAMES_TIMERS = /\b(?:timers?|countdowns?|alarms?)\b|计时|計時|定时|定時|倒数|倒數|闹钟|鬧鐘/i;
 const ZH_ALL = /全部|全都|所有|它们|都(?:取消|停|关|删|不要)/u;
 const IT = "(?: (?:both|it|that|this|them|the|my|this|that|clock|timer|countdown|alarm|one|thing|up|off|please|now|first|here|there|again|already|all|about|lah|ah|after all|anymore|any more|more))*";
 const T = `(?:(?:the|that|this|my|your|a) )?(?:[\\w'-]+ ){0,2}?(?:timers?|countdown|alarm|clock)`, SEC = '(?: (?:for )?(?:~|a|one|just|real|quick|quickly|sec|second|minute|moment|bit|little|little bit|while|shortly|briefly|please))*';
