@@ -100,6 +100,7 @@
   .field.wrong { border-color: var(--stop); }
   .field input { flex: 1; width: 100%; min-width: 0; height: 54px; padding: 0; border: 0; border-radius: 0; background: none; outline: none; font: 400 20px/28px var(--display); letter-spacing: -.01em; }
   .field.plain { padding-right: 16px; }
+  #home-key-use { scroll-margin-bottom: 220px; }                    /* brought into view above the chat's box, which stands over the foot */
   label.above { display: block; margin-bottom: 12px; }
   ::placeholder { color: var(--soft); opacity: 1; text-overflow: ellipsis; }
   .pick { position: relative; display: block; }
@@ -457,14 +458,14 @@
         <h2>This computer</h2>
         <div>
           <p id="lm-cannot" hidden></p>
-          <p id="lm-about">Free and private: nothing you ask leaves this computer. It needs LM Studio, a free program.</p>
+          <p id="lm-about">Free and private: nothing you ask leaves this computer. It needs LM Studio.</p>
           <p id="lm-unopened" hidden>LM Studio is installed but has not been opened yet. Open it once, the way you open any program. CanUEven does the rest.</p>
           <p class="small soft" id="lm-opened" style="margin-top:12px" hidden>Opened it already? In LM Studio, go to the Developer tab and switch the server on.</p>
           <div id="lm-direct" hidden>
             <p style="margin-top:16px"><a class="btn next" id="lm-get" target="_blank" rel="noopener">Download LM Studio</a></p>
-            <p class="small soft" style="margin-top:12px">About 700 MB, from lmstudio.ai. Install it, open it once, and come back here.</p>
+            <p class="small soft" style="margin-top:12px">About 700 MB, from lmstudio.ai. Install it and open it once.</p>
           </div>
-          <ol id="lm-steps" class="numbers tight" style="margin-top:16px"><li><span>Get it from <a class="text" href="https://lmstudio.ai/" target="_blank" rel="noopener">lmstudio.ai</a> and install it.</span></li><li><span>Open it once.</span></li><li><span>Come back here.</span></li></ol>
+          <ol id="lm-steps" class="numbers tight" style="margin-top:16px"><li><span>Get it from <a class="text" href="https://lmstudio.ai/" target="_blank" rel="noopener">lmstudio.ai</a> and install it.</span></li><li><span>Open it once.</span></li></ol>
         </div>
       </div>
       <div class="gap pair" id="way-key">
@@ -473,7 +474,7 @@
           <p>Works at once, also on a small computer. Your questions go to Anthropic or OpenAI, and the company charges you for each one.</p>
           <div id="home-key-box" style="margin-top:16px">
             <label class="sr-only" for="home-key">Paste your key</label>
-            <div class="field" id="home-key-field"><input type="password" id="home-key" autocomplete="new-password" spellcheck="false" placeholder="Paste your key"><button type="button" class="btn" id="home-key-next">Next</button></div>
+            <div class="field plain" id="home-key-field"><input type="password" id="home-key" autocomplete="new-password" spellcheck="false" placeholder="Paste your key"></div>
             <p class="small" id="home-key-note" role="status" style="margin-top:12px" hidden></p>
             <div class="arrive" id="home-key-part" style="margin-top:16px" hidden>
               <div class="care">
@@ -482,10 +483,10 @@
               </div>
               <p style="margin-top:16px"><button type="button" class="btn" id="home-key-use" aria-disabled="true"></button></p>
             </div>
-            <p class="small soft" style="margin-top:12px">A key is a long password for programs, from your account there. A ChatGPT or Claude subscription is not a key.</p>
-            <p class="small soft buttons" style="margin-top:8px"><span>Make one:</span><a class="text" id="keys-anthropic" target="_blank" rel="noopener">platform.claude.com</a><a class="text" id="keys-openai" target="_blank" rel="noopener">platform.openai.com</a></p>
+            <p class="small soft" id="home-key-help" style="margin-top:12px">A key is a long password for programs. A ChatGPT or Claude subscription is not a key.</p>
+            <p class="small soft buttons" id="home-key-make" style="margin-top:8px"><span>Make one:</span><a class="text" id="keys-anthropic" target="_blank" rel="noopener">platform.claude.com</a><a class="text" id="keys-openai" target="_blank" rel="noopener">platform.openai.com</a></p>
           </div>
-          <p class="small soft" style="margin-top:12px"><button type="button" class="text" id="use-cloud">More choices in Settings</button></p>
+          <p class="small soft" id="use-cloud-line" style="margin-top:12px" hidden><button type="button" class="text" id="use-cloud">More choices in Settings</button></p>
         </div>
       </div>
     </div>
@@ -713,7 +714,7 @@
         <div class="more arrive" id="cloud-part" hidden>
           <label class="small soft over" for="api-key" id="key-label"></label>
           <div class="field plain"><input type="password" id="api-key" autocomplete="new-password" spellcheck="false" aria-describedby="key-help"></div>
-          <p class="small soft" id="key-help">A key is a long password for programs, from your account there. A ChatGPT or Claude subscription is not a key.</p>
+          <p class="small soft" id="key-help">A key is a long password for programs. A ChatGPT or Claude subscription is not a key.</p>
           <p class="small soft" id="key-stays">It is saved on this computer only and is never shown again. <a class="text" id="key-at" target="_blank" rel="noopener">Create a key</a></p>
           <p class="small" id="key-note" role="status" hidden></p>
           <p class="small links" id="key-does" hidden><button class="text" type="button" id="key-check">Check the key</button> <button class="text" type="button" id="key-remove" hidden>Remove this key</button></p>

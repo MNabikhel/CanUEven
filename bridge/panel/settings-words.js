@@ -24,7 +24,7 @@ export const ZH = {
   'LM Studio is not in use: a cloud service is chosen in Settings.': '现在没有使用 LM Studio：“设置”里选的是云端服务。', 'LM Studio could not start the download. Download a chat model in its Discover tab instead.': 'LM Studio 无法开始下载。请在它的 Discover 页里下载一个聊天模型。',
   'LM Studio could not finish the download. Check the internet connection and the free disk space, then try again.': 'LM Studio 没能下载完。请检查网络连接和磁盘空间，然后再试。',
   // a cloud service
-  'A key is a long password for programs, from your account there. A ChatGPT or Claude subscription is not a key.': '密钥是给程序用的长密码，在你那边的账户里创建。ChatGPT 或 Claude 的订阅不是密钥。', 'It is saved on this computer only and is never shown again.': '它只保存在这台电脑上，以后不会再显示。', 'Create a key': '创建密钥',
+  'A key is a long password for programs. A ChatGPT or Claude subscription is not a key.': '密钥是给程序用的长密码。ChatGPT 或 Claude 的订阅不是密钥。', 'It is saved on this computer only and is never shown again.': '它只保存在这台电脑上，以后不会再显示。', 'Create a key': '创建密钥',
   'To save, add your key and tick the box.': '要保存，请填写密钥并勾选。', 'To save, add your key.': '要保存，请填写密钥。', 'To save, tick the box.': '要保存，请勾选。',
   'Check the key': '检查密钥', 'Remove this key': '移除这个密钥', 'Paste the token here': '把令牌粘贴到这里',
   "The model's name": '模型的名称', "The model's name, as the service writes it": '模型的名称，照服务网站上的写法',

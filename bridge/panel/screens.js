@@ -40,11 +40,11 @@ export const ZH = {
   'The phone needs an encrypted way in': '手机需要加密连接', 'Work IQ is on, and no encrypted connection is set up.': 'Work IQ 开着，但还没有设置加密连接。', 'Open Settings': '打开“设置”',
   'Add an address under': '请在“设置”里的 ', 'Away from this Wi-Fi': '“不在同一个 Wi-Fi 时”', 'in Settings, or switch on Tailscale on this computer.': ' 添加一个地址，或者在这台电脑上打开 Tailscale。', 'The guide': '说明书', 'explains both. The code appears by itself.': '里有这两种做法。二维码会自动出现。',
   // Home: which AI answers
-  'This computer': '这台电脑', 'Free and private: nothing you ask leaves this computer. It needs LM Studio, a free program.': '免费、私密：你问的内容不会离开这台电脑。需要 LM Studio（一个免费程序）。',
-  'Download LM Studio': '下载 LM Studio', 'About 700 MB, from lmstudio.ai. Install it, open it once, and come back here.': '约 700 MB，来自 lmstudio.ai。安装后打开一次，再回到这里。',
-  'Get it from': '从这里下载：', 'and install it.': '，然后安装。', 'Open it once.': '打开一次。', 'Come back here.': '回到这里。',
+  'This computer': '这台电脑', 'Free and private: nothing you ask leaves this computer. It needs LM Studio.': '免费、私密：你问的内容不会离开这台电脑。需要 LM Studio。',
+  'Download LM Studio': '下载 LM Studio', 'About 700 MB, from lmstudio.ai. Install it and open it once.': '约 700 MB，来自 lmstudio.ai。安装后打开一次。',
+  'Get it from': '从这里下载：', 'and install it.': '，然后安装。', 'Open it once.': '打开一次。',
   'Claude or ChatGPT': 'Claude 或 ChatGPT', 'Works at once, also on a small computer. Your questions go to Anthropic or OpenAI, and the company charges you for each one.': '马上就能用，配置低的电脑也可以。你的问题会发送到 Anthropic 或 OpenAI，每次都由该公司向你收费。',
-  'Paste your key': '粘贴你的密钥', Next: '下一步', 'A key is a long password for programs, from your account there. A ChatGPT or Claude subscription is not a key.': '密钥是给程序用的长密码，在你的账号里获取。ChatGPT 或 Claude 的订阅不是密钥。', 'Make one:': '在这里创建：',
+  'Paste your key': '粘贴你的密钥', 'A key is a long password for programs. A ChatGPT or Claude subscription is not a key.': '密钥是给程序用的长密码。ChatGPT 或 Claude 的订阅不是密钥。', 'Make one:': '在这里创建：',
   'Use Claude': '使用 Claude', 'Use ChatGPT': '使用 ChatGPT', 'More choices in Settings': '在“设置”里有更多选择', 'No AI is chosen yet. Open Home and choose where the answers come from.': '还没有选择 AI。请打开“主页”，选择由谁来回答。',
   'LM Studio is installed but has not been opened yet. Open it once, the way you open any program. CanUEven does the rest.': 'LM Studio 已经安装，但还没有打开过。请像打开别的程序那样打开它一次，其余的由 CanUEven 完成。', 'Opened it already? In LM Studio, go to the Developer tab and switch the server on.': '已经打开过了？请在 LM Studio 的 Developer 页里打开服务器。',
   'LM Studio does not run on a Mac with an Intel chip. Use Claude or ChatGPT with your own key.': 'LM Studio 不能在 Intel 芯片的 Mac 上运行。请用你自己的密钥使用 Claude 或 ChatGPT。', 'LM Studio needs macOS 14 or newer. Use Claude or ChatGPT with your own key.': 'LM Studio 需要 macOS 14 或更新的版本。请用你自己的密钥使用 Claude 或 ChatGPT。',
@@ -94,7 +94,7 @@ export const FORMS = {
   'LM Studio is downloading {m}: {p}. It is loaded by itself when it is here.': 'LM Studio 正在下载 {m}：{p}。下载好会自动载入。', 'LM Studio is downloading {m}: {p}': 'LM Studio 正在下载 {m}：{p}', 'Download {m} ({n} GB)': '下载 {m}（{n} GB）',
   // how far it is ({p} above): the longer ones first
   '{g} of {t} GB, about {n} minutes left': '已下载 {g}，共 {t} GB，大约还要 {n} 分钟', '{g} of {t} GB, about a minute left': '已下载 {g}，共 {t} GB，大约还要 1 分钟', '{g} of {t} GB': '已下载 {g}，共 {t} GB',
-  "A good fit for this computer's {n} GB of memory. LM Studio downloads it from its own catalogue, and CanUEven loads it when it is here. Any other chat model works too: download it in LM Studio's Discover tab.": '适合这台电脑的 {n} GB 内存。LM Studio 会从自己的目录下载，下载好后 CanUEven 会载入它。也可以在 LM Studio 的 Discover 页下载别的聊天模型。',
+  "A good fit for this computer's {n} GB of memory. LM Studio downloads it, and CanUEven loads it by itself.": '适合这台电脑的 {n} GB 内存。由 LM Studio 下载，CanUEven 会自动载入。',
   // 'Ready, ...' of the model and of the hearing, with what comes after it
   'Ready, {w}. {r}': '就绪，{w}。{r}', 'Ready, at {c}, over the internet': '就绪，在 {c}，通过互联网',
   'The last question could not use it. {e}': '上一个问题没有用上它。{e}',

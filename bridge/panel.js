@@ -161,8 +161,7 @@ function drawStatus() {
     news($('get-model'), words.button); news($('get-smaller'), words.smaller);
     $('get-smaller-row').hidden = !words.smaller;
     const help = words.low
-      || `A good fit for this computer's ${lm.memoryGb} GB of memory. LM Studio downloads it from its own catalogue, and CanUEven loads it when it is here. `
-        + "Any other chat model works too: download it in LM Studio's Discover tab.";
+      || `A good fit for this computer's ${lm.memoryGb} GB of memory. LM Studio downloads it, and CanUEven loads it by itself.`;
     modelHelp(help, Boolean(words.low));
   }
   for (const [id, of] of [['local-only', 'blocked'], ['no-safe-way', 'no safe way']]) $(id).hidden = state !== of;
@@ -256,6 +255,7 @@ function drawWaysToAnswer() {
   if (ways.firstElementChild !== first) ways.append($(cannot ? 'way-local' : 'way-key'));
   const workIq = Boolean(health?.workIq?.on);                  // company information: no key is asked for next to it
   $('home-key-box').hidden = workIq;
+  $('use-cloud-line').hidden = !workIq;                        // without the field, the way on is through Settings
   if (workIq) forgetHomeKey();
 }
 /** What stands on the buttons for a download, and what to say when the disk is nearly full.
@@ -278,16 +278,19 @@ const homeKey = () => $('home-key').value.trim();
 function drawHomeKey() {
   const p = whoseKey(homeKey());
   const some = homeKey() !== '', may = !homeKeyBusy && Boolean(p) && $('home-key-ok').checked;
-  $('home-key-part').hidden = !p; $('home-key-next').hidden = Boolean(p);
+  const opening = Boolean(p) && $('home-key-part').hidden;
+  $('home-key-part').hidden = !p;
+  $('home-key-help').hidden = $('home-key-make').hidden = Boolean(p);       // there is a key now: how to get one is read
   $('home-key').readOnly = $('home-key-ok').disabled = homeKeyBusy;
   // one blue button: with something in the field it is this way, and the other one steps back
-  $('home-key-next').classList.toggle('next', some); $('lm-get').classList.toggle('next', !some);
+  $('lm-get').classList.toggle('next', !some);
   $('home-key-use').classList.toggle('next', may); $('home-key-use').setAttribute('aria-disabled', String(!may));
   if (!p) return;
   const said = cloudWarning(SERVICES[p].company), warn = $('home-key-warn');
   if (wrote.get(warn) !== said.join(' ')) { wrote.set(warn, said.join(' ')); warn.replaceChildren(...said.map((s) => `${s} `)); }
   news($('home-key-ok-text'), `I understand. Send questions to ${SERVICES[p].company}.`);
   news($('home-key-use'), p === 'anthropic' ? 'Use Claude' : 'Use ChatGPT');
+  if (opening) $('home-key-use').scrollIntoView?.({ block: 'nearest' });    // the yes and its button came below the window
 }
 /** The key is not left lying in the page: gone once it is saved, and when the screen is left. */
 function forgetHomeKey() {
@@ -307,8 +310,7 @@ $('home-key').oninput = () => {
   drawHomeKey();
 };
 $('home-key-ok').onchange = drawHomeKey;
-$('home-key').onkeydown = (e) => { if (typedEnter(e)) $(whoseKey(homeKey()) ? 'home-key-use' : 'home-key-next').click(); };
-$('home-key-next').onclick = () => $('home-key').focus();       // what is wrong with it stands under the field already
+$('home-key').onkeydown = (e) => { if (typedEnter(e) && whoseKey(homeKey())) $('home-key-use').click(); };   // else what is wrong stands under the field
 $('home-key-use').onclick = async () => {
   const key = homeKey(), p = whoseKey(key), cloudOk = $('home-key-ok').checked;
   if (p && !cloudOk && !homeKeyBusy) $('home-key-ok').focus();   // what is still missing
