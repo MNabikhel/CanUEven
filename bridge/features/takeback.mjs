@@ -111,6 +111,8 @@ function reverse(tool, ctx, just, phrase) {
 }
 
 function match(text, ctx) {
+  // at "Delete the list?" these answer the question, which talk/timer.mjs does: nothing has been deleted yet
+  if (ctx.about?.asking === 'change' && /^(?:(?:no|oh|wait|actually)[, ]+)?(?:undo(?: (?:that|it))?|撤销|撤回)[.!。！]*$/iu.test(text.trim())) return null;
   if (!ctx.tools) return null;
   const { just, lastAsked } = mine();
   let said = String(text ?? '').trim();
