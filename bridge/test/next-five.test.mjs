@@ -1,0 +1,34 @@
+// Five repairs: a ringing timer, more minutes in Chinese, "no thank you", a timer by its food, a cancel with a number.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { watched } from './fixtures/watch.mjs';
+import { makeTools } from '../glasses/index.js';
+
+const kinds = [(await import('../glasses/timer.js')).default];
+/** The bridge and a page whose clock is turned by hand: 'WAIT' lets eleven minutes pass. */
+async function phone(t) {
+  const w = await watched(t, { answer: 'MODEL' });
+  return () => {
+    let time = Date.now();
+    const tools = makeTools({ draw() {}, kinds, now: () => time, post: async () => ({}) });
+    return { async say(text) {
+      if (text === 'WAIT') { time += 11 * 60000; tools.tick(); tools.tick(); return null; }
+      tools.away();
+      const got = await w.ask(text, { query: 'zone=UTC', headers: { 'x-tools': Buffer.from(JSON.stringify({ about: tools.about, has: tools.has, timers: tools.timers })).toString('base64') } });
+      if (got.tool) tools.take(got.tool);
+      return got;
+    }, timers: () => tools.timers, names: () => tools.timers.map((x) => x.label).sort() };
+  };
+}
+const after = async (page, ...said) => { const a = page(); let got; for (const s of said) got = await a.say(s); return { got, a }; };
+
+test('a rung timer is snoozed or silenced, and neither goes to the model', async (t) => {
+  const page = await phone(t);
+  for (const [said, left] of [['snooze', 1], ['snooze for two minutes', 1], ['stop the beeping', 0]]) {
+    const { got, a } = await after(page, 'set a timer for 10 minutes', 'WAIT', said);
+    assert.doesNotMatch(got.reply, /MODEL|Nothing was done/, said);
+    assert.equal(a.timers().length, left, said);
+  }
+  const { a } = await after(page, 'set a timer for 30 minutes for rice', 'set a timer for 10 minutes for eggs', 'WAIT', 'snooze');
+  assert.deepEqual(a.names(), ['eggs', 'rice']);
+});
