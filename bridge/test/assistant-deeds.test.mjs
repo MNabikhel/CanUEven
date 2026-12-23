@@ -24,7 +24,9 @@ test('a time of day is never how long a timer runs, and a corrected alarm is sti
   for (const text of ['set an alarm for seven, no, half past seven', 'set an alarm for seven, actually half seven', 'set an alarm for half past seven no eight', 'set an alarm for half past seven, sorry, eight']) {
     const r = await say(text); assert.deepEqual(r.did, [], text); assert.match(r.reply, /For an alarm, use your phone/, text);
   }
-  assert.match((await say('set a timer for seven, no, half past seven')).did.join(), /^start clock (450|1170)$/);   // morning or evening, whichever comes next
+  // early in the morning: "half past seven" is then the one that comes first; after it, this evening's
+  const real = Date.now; Date.now = () => new Date(2026, 11, 22, 6, 0).getTime();
+  try { assert.match((await say('set a timer for seven, no, half past seven')).did.join(), /^start clock (450|1170)$/);   // whichever comes next } finally { Date.now = real; }
   const there = { about: { kind: 'timer', timers: [{ label: '', seconds: 600 }] }, has: ['timer'] };
   for (const text of ['make it half past seven', 'change it to quarter to eight']) assert.deepEqual((await say(text, there)).did, [], text);
   assert.deepEqual((await say('make it seven minutes', there)).did, ['set 420']);

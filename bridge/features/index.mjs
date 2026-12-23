@@ -104,7 +104,7 @@ import papers from './papers.mjs';
 import sure from './sure.mjs';
 import interpreter from './interpreter.mjs';
 import connect, { connectedTodos, waitingQuestion } from './connect.mjs';
-import kept from './kept.mjs';
+import kept, { keptWords } from './kept.mjs';
 import hears from './hears.mjs';
 import reminders, { calledByName } from './reminders.mjs';
 import { lostReminder } from './timers.mjs';
@@ -161,6 +161,7 @@ export const FEATURES = [
   kept,                                    // after the others: a question about something kept is one only when nothing else wants it
   hears,                                   // after kept: only what none of the others wants goes to an app that listens for it
   talk,                                    // what no feature knows word for word, said the way people talk
+  keptWords,                               // near the end: with a cloud service, what asks to be kept is not sent
   lostReminder,                            // after kept, which has "remind me that ..."; before the AI, which would say that it is done
   calledByName,                            // "forget the bins", when nothing else wants it
   aboutStep,                               // after all of them: whatever else is asked while a step is on the display
@@ -178,7 +179,7 @@ export async function featureFor(text, ctx, features = FEATURES) {
   // Chinese: a question changes nothing, and a length of time only told about starts no timer (chinese-question.mjs)
   const question = !ctx.maker?.answering?.() && await asks(text), remark = await remarked(text), order = question && await orderFirst(text);
   const earlier = await toldOfEarlier(text);
-  const may = (got) => !(earlier && !onlyReads(got)) && !(question && !onlyReads(got) && !(order && (got.asked.two || got.feature.talks))) && !(remark && timesSomething(got));
+  const may = (got) => got.feature === keptWords || !(earlier && !onlyReads(got)) && !(question && !onlyReads(got) && !(order && (got.asked.two || got.feature.talks))) && !(remark && timesSomething(got));
   // the one cleaning step, for every way in: from here on every rule sees the bare order
   const bare = cleaned(text);
   if (bare !== text) { text = bare; ctx.text = bare; }
@@ -188,7 +189,9 @@ export async function featureFor(text, ctx, features = FEATURES) {
   // "should I add milk and set a timer?" changes nothing: the model answers it. A wish chinese.mjs knows is one.
   if (!plain && onlyAsks(text) && !ctx.maker?.answering?.()) {
     features.find((f) => f.name === 'kept')?.passed?.();                  // "forget that" no longer means the note from before it
-    return null;
+    // a question about one's own notes is one too, and is still not for a cloud service
+    const held = features.includes(keptWords) ? keptWords.match(text, ctx) : null;
+    return held ? { feature: keptWords, asked: held } : null;
   }
   if (plain) { const got = await first(plain, { ...ctx, text: plain, typed: true, unplain: text }, here, features, may); if (got) return got; }
   const got = await first(text, ctx, here, features, may);

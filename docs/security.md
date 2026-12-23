@@ -138,6 +138,16 @@ cloud services, Microsoft's program and connected services.
   `ANTHROPIC_AUTH_TOKEN`, counts as the key.) The key can be pasted in Settings, or on Home while nothing answers questions yet.
   On Home, how the key begins says which company it is for, the box names that company, and any change of the key takes the tick away. A cloud address that isn't encrypted is refused. A server that tries to pass
   a question or a recording on to another address is refused, and nothing is sent there.
+- **A proxy sees names, not words.** Where the computer has a proxy set, updates, the speech
+  model and a chosen cloud service go through it, each only over an encrypted connection that
+  the proxy passes on: it sees the name of the computer asked, not your question, your key or
+  what comes back. A certificate that is not trusted is refused, also when a company's proxy is
+  the reason. LM Studio, addresses in your home network, the phone, Work IQ, connected services
+  and apps never go through it. A proxy that says no is not gone around. Its address and
+  password are not shown or logged; a name and password that you put into `HTTPS_PROXY`
+  yourself are sent to that proxy, and not stored by CanUEven. One exception: if `NODE_USE_ENV_PROXY` is set on the
+  computer, Node.js itself sends everything through the proxy except what `NO_PROXY` names, as
+  before. Tried only with a stand-in proxy, never on a company network.
 - **API keys stay put.** A cloud service's key is saved only in `bridge/.env` (on a Mac or Linux
   readable only by your user account). The app shows only its last four characters. It is never
   sent to the phone and never logged. The field on Home is emptied when the key is saved and when you leave the screen. The programs CanUEven starts, such as Microsoft's, a
@@ -160,6 +170,11 @@ cloud services, Microsoft's program and connected services.
   `LOG_TEXT=1` prints questions and answers in CanUEven's window. While Work IQ is on, `LOG_TEXT`
   is ignored. What waits for your tap ("Keep this?", "Do this?"), and steps that are still being
   written, have a short time of their own, ten minutes at most.
+- **With a cloud service chosen, some sentences that ask to keep something are not sent.** They open
+  plainly, for example "remember that ...", "note that ...", "private note, ...", "between us, ...",
+  "... put it in my notes", "记住 ...", "保密 ...". The glasses offer to keep them here or to ask the
+  service. This is a short list and not a filter: **everything else you say goes to the company you
+  chose, as every question does.**
 - **What you ask it to keep stays on your computer.** The table shows every file with something of
   yours in it. None of it is in the log. Git and the updater leave these files alone. On a Mac or Linux only your
   user account can read them; on Windows the rights of the folder apply.
@@ -491,7 +506,9 @@ to copy the words and reload, and nothing is sent.
 | the names and descriptions of what your connected services can do; a cloud service gets how many choices a field has, not their names | their answers, addresses, keys and sign-ins |
 | after a mistake of an app on the glasses: the kind of mistake and the line of code | the words of the error, which could quote your data |
 
-**Apps made with Work IQ on never go to a cloud service.**
+**Apps made with Work IQ on never go to a cloud service.** And for a day after Work IQ was last on, CanUEven sends a cloud service nothing to build
+on its own: only a model on this computer builds then. The one way past is on the computer's screen, after
+it is switched off: it shows the exact words, and sends them once if you press "Send these words".
 
 - While Work IQ is on, only a model on this computer builds. If you switch it on during a build,
   nothing more is sent.

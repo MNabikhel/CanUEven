@@ -96,6 +96,8 @@ export const FORMS = {
   'Getting the speech model ready (a one-time download of about {n} MB). Typed questions already work.': '正在准备语音识别模型（只需下载一次，约 {n} MB）。现在已经可以打字提问。',
   "Can't reach the speech-to-text server at {u}.": '连不上语音转文字服务器：{u}。', "Can't reach the model server at {u}. Check that it is running on that computer.": '连不上模型服务器：{u}。请确认它在那台电脑上开着。',
   'This network uses a proxy. CanUEven cannot use it for this yet. To use {c}, ask IT whether this computer may reach it without the proxy, or choose LM Studio in Settings.': '这个网络使用代理服务器。CanUEven 目前还不能通过它完成这件事。要使用 {c}，请问 IT 部门这台电脑能否不经过代理直接连接它，或者在“设置”里选择 LM Studio。',
+  'The proxy on this network did not let CanUEven reach {c}, so nothing was sent. CanUEven does not go around it: IT decides.': '这个网络的代理服务器不让 CanUEven 连接 {c}，所以什么都没有发送。CanUEven 不会绕过它：由 IT 部门决定。',
+  'The proxy set on this computer did not answer, so {c} was not reached. Check the proxy setting, or ask IT.': '这台电脑设置的代理服务器没有回应，所以没有连上 {c}。请检查代理设置，或请问 IT 部门。',
   "Can't reach {c}. Check this PC's internet connection.": '连不上 {c}。请检查这台电脑的网络连接。', '{c} took too long to answer.': '{c} 太久没有回答。', '{c} is busy right now. Try again in a minute.': '{c} 现在很忙。请一分钟后再试。', '{c} had a problem answering. Try again in a minute.': '{c} 回答时出了问题。请一分钟后再试。',
   '{c} says: too many requests right now. Try again in a moment.': '{c} 说：现在请求太多了。请稍后再试。',
   'The {c} account is out of credit. Add credit at {d}, or choose LM Studio in Settings.': '{c} 账户的余额用完了。请在 {d} 充值，或者在“设置”里选择 LM Studio。',

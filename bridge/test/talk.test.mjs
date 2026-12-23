@@ -12,7 +12,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { makeTools } from '../glasses/index.js';
 import { cleanEnv, stopped } from './helpers.mjs';
 import { freePort } from './fixtures/port.mjs';
@@ -336,10 +336,14 @@ test('several reminders or timers in one sentence: all set and listed, or none a
 
   // as the computer takes it: nothing before the timer rules gets there first
   const ctx = { text: '', zh: false, lang: 'en', typed: true, about: null, has: [], apps: [], cfg: { workIq: true }, zone: 'UTC', script: (t) => t, maker: { answering: () => '', current: () => ({ id: '', open: false }), names: () => [], look() {}, passed() {}, jobs: () => [], job: () => null, news: () => ({ state: 'gone' }) } };
-  for (const [text, n] of [['remind me at two to call Sam and at four to lock up', 2], ['timers for pasta nine minutes and eggs six', 2]]) {
-    const got = await featureFor(text, { ...ctx, text }), done = await got.feature.run(got.asked, { ...ctx, text });
-    assert.equal(done.tool.timers.length, n, text);
-  }
+  // in the morning, so that two and four are still to come today: late in the day they are tomorrow's
+  const real = Date.now; Date.now = () => Date.parse('2026-12-22T08:00:00Z');
+  try {
+    for (const [text, n] of [['remind me at two to call Sam and at four to lock up', 2], ['timers for pasta nine minutes and eggs six', 2]]) {
+      const got = await featureFor(text, { ...ctx, text }), done = await got.feature.run(got.asked, { ...ctx, text });
+      assert.equal(done.tool.timers.length, n, text);
+    }
+  } finally { Date.now = real; }
 });
 
 test('a time taken back inside one sentence: one reminder at the time that is meant, or nothing', () => {
@@ -372,7 +376,10 @@ test('"undo", "撤销" take back the order just given and nothing older; "never 
   });
   await new Promise((r) => model.listen(0, '127.0.0.1', r));
   const port = await freePort();
-  const bridge = spawn(process.execPath, [path.join(here, '..', 'server.mjs')], { env: cleanEnv({ SETTINGS_FILE: path.join(dataDir, 'none.env'), DATA_DIR: dataDir, PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_URL: `http://127.0.0.1:${model.address().port}/v1` }) });
+  // a morning, on a clock the check sets: "at five" is then this afternoon, at whatever hour the checks run
+  const MORNING = new Date(2026, 11, 22, 8, 0).getTime(), clockFile = path.join(dataDir, 'clock');
+  fs.writeFileSync(clockFile, String(MORNING));
+  const bridge = spawn(process.execPath, ['--import', pathToFileURL(path.join(here, 'fixtures', 'clock.mjs')).href, path.join(here, '..', 'server.mjs')], { env: cleanEnv({ FAKE_CLOCK_FILE: clockFile, SETTINGS_FILE: path.join(dataDir, 'none.env'), DATA_DIR: dataDir, PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_URL: `http://127.0.0.1:${model.address().port}/v1` }) });
   let log = '';
   for (const out of [bridge.stdout, bridge.stderr]) out.on('data', (d) => { log += d; });
   t.after(async () => { await stopped(bridge); model.close(); fs.rmSync(dataDir, { recursive: true, force: true }); });
@@ -385,7 +392,7 @@ test('"undo", "撤销" take back the order just given and nothing older; "never 
   for (let i = 0; ; i++) { try { if ((await request('GET', 'health')).status === 200) break; } catch { /* not up yet */ } assert.ok(i < 100, `bridge did not start:\n${log}`); await new Promise((r) => setTimeout(r, 100)); }
   assert.equal((await request('POST', 'pc/kept-switch', { on: true }, '', false)).status, 200);
 
-  let clock = Date.now();
+  let clock = MORNING;
   const tools = makeTools({ draw() {}, home() {}, now: () => (clock += 7), post: async () => ({ ok: true }), get: async () => ({ due: [] }) });
   /** What the page on the phone does with a sentence. */
   const say = async (text) => {
@@ -939,4 +946,16 @@ test('fresh readers: "eggs and bread" are two lines; "forget the tea" is not the
   assert.deepEqual((await said('make a shopping list: milk, eggs and bread'))?.tool?.items, ['milk', 'eggs', 'bread']);
   assert.equal((await said('forget the tea', { timers: [{ seconds: 60, label: 'steak', left: 50 }] }))?.tool, undefined);
   assert.equal((await said('forget the bin', { timers: [{ seconds: 60, label: 'bins', left: 50 }] }))?.tool?.do, 'stop');
+});
+
+test('a list that is not there, asked to be emptied: nothing is emptied and there is nothing to take back', async () => {
+  const { default: list } = await import('../glasses/list.js');
+  const tool = list.create({ open: () => {}, tell: () => {} });
+  tool.take({ kind: 'list', do: 'start', title: 'Packing list', items: ['passport'], lang: 'en' });
+  const got = meaning('delete my shopping list', { about: null, has: ['list'], apps: [] });
+  assert.equal(got.reply, 'Look at the glasses.');
+  tool.take({ ...got.tool, lang: 'en' });
+  tool.take({ kind: 'list', do: 'undo', lang: 'en' });
+  tool.take({ kind: 'list', do: 'show', name: 'packing', lang: 'en' });
+  assert.deepEqual(tool.about().items.map((i) => i.text), ['passport']);
 });

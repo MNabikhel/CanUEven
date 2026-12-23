@@ -105,6 +105,38 @@ export function withdrawNote(ctx, id) {
   if (fixable?.id === id) fixable = null;
   return 'gone';
 }
+// With a cloud service chosen, a sentence that asks to keep something and that no feature took is not sent: it is
+// offered as a note on this computer, and the AI is asked only by a swipe. Unsure is offered; a question stays one.
+let askAnyway = '';                        // the sentence the swipe sends on
+const SENDS_NOT = /\bbetween (?:you and me|us|ourselves)\b|\bdon['’]?t (?:send|share|tell)\b|\bdo not (?:send|share|tell)\b|\bprivate note\b|\bfor the file\b|\bmy notes?\b|\b(?:delete|forget|remove|erase) (?:the|that|my) (?:[\p{L}'’-]+ ){0,3}note\b/iu;
+const KEEPS = /^(?:(?:please|ok(?:ay)?|so|hey|and|also)[, ]+)*(?:(?:can|could|would|will) you (?:please )?)?(?:remember(?! when\b)|note(?: (?:that|down))?\b|jot\b|write (?:(?:this|that|it) )?down\b|keep (?:a note|this|that|in mind)\b|save (?:this|that|a note)\b|(?:make|take|add) a note\b)|[,;:.] *(?:please )?(?:make a note(?: of (?:that|this|it))?|remember (?:that|this|it)|note (?:that|this)|write (?:that|this|it) down|keep (?:that|this|it) (?:private|to yourself|between us))\b|^(?:(?:please )?(?:remember this|private|confidential|note to self|off the record)\b)|[,;] *off the record\b/iu;
+const ASKS = /^(?:how|what|who|whose|when|where|why|which|is|are|am|was|were|do|does|did|can|could|would|will|should|shall|may|might|has|have|had)\b(?! you (?:please )?(?:remember|note|keep|save|jot|write|make|add|take|put)\b)|[?？] *$/i;
+const ZH_SENDS_NOT = /保密|私下|别告诉|别發|别发出去|不要告诉|不要发|別告訴|不要告訴|不要發|我的(?:笔记|筆記|备忘|備忘)|(?:删掉|删除|刪掉|刪除|忘掉).{0,8}(?:笔记|筆記)/;
+const ZH_KEEPS = /^(?:请|請|帮我|幫我|麻烦|麻煩|你)*(?:记住|記住|记一下|記一下|记下|記下|记个|記個|备注|備註|记到|記到|写下来|寫下來)|[，。；,;] *(?:请|請|帮我|幫我)?(?:记住|記住|记一下|記一下|记下来|記下來|备注一下|備註一下)/;
+const ZH_ASKS = /^(?:怎么|怎麼|如何|为什么|為什麼|什么|什麼|谁|誰|哪|你知道|有没有|有沒有)|[吗嗎呢？?] *[。.]?$/;
+export function asksToKeep(text) {
+  const s = String(text).trim();
+  if (SENDS_NOT.test(s) || ZH_SENDS_NOT.test(s)) return true;
+  return (KEEPS.test(s) && !(ASKS.test(s))) || (ZH_KEEPS.test(s) && !ZH_ASKS.test(s));
+}
+const COMPANY = { openai: 'ChatGPT', anthropic: 'Claude' };
+export const keptWords = {
+  name: 'keptWords', quiet: true,
+  match(text, ctx) {
+    if (!ctx.cfg?.provider?.cloud || askAnyway === text || !asksToKeep(text)) return null;
+    return { text };
+  },
+  async run(asked, ctx) {
+    const say = wordsFor(ctx), off = ownOff(ctx, 'own:notes'), company = COMPANY[String(ctx.cfg.provider.name).toLowerCase()] ?? 'the AI';
+    const not = ctx.zh ? `没有发送给 ${company}：这句话像是要记下的内容。` : `Not sent to ${company}: it sounds like something to keep.`;
+    if (off) return offSaid(ctx, off);
+    let on = false; try { on = readKept(ctx.folder).on; } catch { /* said as switched off */ }
+    if (!on || [...asked.text].length > LONGEST) return { reply: `${not}\n${on ? say.long : say.off}`, still: true };
+    const id = offer({ kind: 'said', text: asked.text });
+    return { still: true, reply: `${not}\n${say.offer(asked.text)}`, tool: { kind: 'kept', do: 'keep', id, text: asked.text, ask: asked.text, company } };
+  },
+};
+
 const meant = (id) => { last = id ? { id, until: until(), page: phonePage() } : null; sweep(); };
 /** What "forget that" means on this phone: not what another one was shown. */
 const lastHere = () => (othersWait(last) ? null : fresh(last));
@@ -491,7 +523,7 @@ export default {
     const note = fresh(fixable), put = note && corrected(text, note.text), sentOn = passOn && passOn === text, before = lastHere();
     const lost = note && !put && unclear(text, note.text);
     const asked = put ? { do: 'keep', text: put, replaces: [note.id, ...note.replaces] } : lost ? { do: 'unclear', note } : keptRequest(text);
-    passOn = ''; fixable = lost ? note : null;
+    askAnyway = sentOn ? text : ''; passOn = ''; fixable = lost ? note : null;
     if (!asked || !asked.do.startsWith('forget')) meant('');               // "forget that" is about the thing just before it
     if (!asked || sentOn) return null;
     // Switched off for the assistant: nothing is read. Only what is surely meant for the notes is answered; any other question stays one.

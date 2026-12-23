@@ -83,19 +83,19 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
     $('app-build-glasses').classList.toggle('next', some); $('app-here').hidden = !some; if (some) $('app-ideas').hidden = true;
   };
   function putWish(text, itStays = false) { stays = itStays; $('app-want').value = text; typed(); }
-  async function build(where) {
-    const text = $('app-want').value.trim();
+  async function build(where, given) {                        // given: { text, mark } of a job tried again, not from the field
+    const text = given ? given.text : $('app-want').value.trim();
     if (!text) { $('app-want').focus(); return; }
-    const here = stays;
+    const here = given ? given.mark : stays;
     const page = async () => { if (await buildPage(text, here)) { stays = false; typed(); } };      // refused: the words are still in the field, and so is what is known about them
     if (where === 'computer') { if (byKeys($('app-build'))) $('app-want').focus(); return page(); }      // the button goes once the field is empty
     if (byKeys($('app-build-glasses'))) $('app-want').focus();                                                             // and this one is switched off
     $('app-build-glasses').disabled = true;
     try {
       const r = await post('own-apps-build', { request: text, where, stays: here });
-      if (r.computer) { await page(); if ($('app-want').value.trim()) return; note(t('This needs a bigger screen than the glasses, so it is being built for this computer. It opens here when it is done.')); return; }
+      if (r.computer) { if (given) { putWish(text, here); } await page(); if ($('app-want').value.trim()) return; note(t('This needs a bigger screen than the glasses, so it is being built for this computer. It opens here when it is done.')); return; }
       watching = r.id; seen = { id: r.id, request: text, stays: here }; turn++; fresh = '';
-      putWish(''); shut(); note(''); if (!r.made) say(t('Building: {n}', { n: text }));
+      if (!given) putWish(''); shut(); note(''); if (!r.made) say(t('Building: {n}', { n: text }));
     } catch (e) { note(t(e.message), 'bad'); return; } finally { $('app-build-glasses').disabled = false; }
     await refresh();
     find('app-now', watching, 'drop')?.focus();
@@ -185,6 +185,7 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
   const toWant = () => { const want = $('app-want'); want.focus(); if (document.activeElement !== want) $('apps').querySelector('h1')?.focus(); };
   /** Stops a build or a change, or takes a failed one off the list; the wish goes back where it can be written on. */
   async function drop(j, back = true) {
+    back = back && !(j.stays && builder?.cloud);      // words that stay on this computer are not put back into a field a cloud service reads
     if (watching === j.id) { watching = ''; seen = null; }
     const was = await act('own-apps-drop', { id: j.id });
     if (!was) return false;
@@ -226,7 +227,14 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
           if (one) { go('apps'); putWish(''); } choose('cloud');
         },
         local: () => go('settings'), simpler: () => drop(j), differently: () => drop(j),
-        again: async () => { const text = j.request; if (!await drop(j)) return; if (!j.change) await build(''); else if (one) await change(text); },
+        again: async () => {                                  // the words go with their own mark, whatever the fields hold
+          const text = j.request, mark = j.stays === true, at = j.change ? one || changed(j)?.id : '';
+          if (!await drop(j)) return;
+          if (!j.change) return build('', { text, mark });
+          if (!at) return;
+          if (one !== at) open(at);
+          draftStays = mark; await change(text);
+        },
       };
       return make('div', { className: 'arrive' }, make(j.change ? 'h3' : 'h2', { textContent: title }),
         ...(f.why ? [make('p', { className: 'soft', textContent: t(f.why) })] : []), ...(j.change ? [make('p', { className: 'soft', textContent: t('The app is as it was.') })] : []),
@@ -553,7 +561,7 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
   };
   globalThis.addEventListener?.('pagehide', () => { $('build-key').value = ''; });
   speak(lang);
-  return { refresh, choose, show, build: (text) => { putWish(text); return build(''); }, typed,
+  return { refresh, choose, show, build: (text) => { putWish(text); return build(''); }, typed, empty: () => { draft = ''; draftStays = false; unsent = null; },
     /** How some of the apps that came with CanUEven look, for Home: [{ id, name, open, person, canvas, paint }], in the language
      *  of the screen. open: what to say to open it; person: its picture shows made-up people. Not one that was put away. */
     async pictures(ids) {
