@@ -113,7 +113,7 @@ const WRITING = /\b(?:write|draft|compose|reply|translate|rephrase|story|letter|
 // A question is answered, and nothing in its answer is touched: no sentence of it is a claim worth a lost answer.
 const ASKS = /^(?:why|what|how|who|where|when|which|is|are|was|were|am|does|did|do (?:i|you|we|they)\b|(?:has|have|had) (?:i|you|we|they|the|my)\b|can|could|would|will|should|shall|may|might|any|explain|give me|tell me(?! (?:at|in|when|once)\b))\b/i;
 const REQUEST = /^(?:can|could|would|will) you\b(?!(?: please)? (?:tell me(?! (?:at|in|when|once)\b)|explain|help me understand))/i;
-function asks(said) {
+export function asks(said) {
   if (/\p{Script=Han}/u.test(said)) return /什么|什麼|怎么|怎麼|怎样|怎樣|如何|为何|為何|为啥|多少|多久|哪|谁|誰|能不能|是不是|有没有|有沒有|[吗嗎呢]\s*[?？。]?$|[?？]\s*$/u.test(said);
   const s = said.replace(/^(?:(?:so|and|but|hey|ok(?:ay)?|um+|uh|well|now)\b[ ,]*)+/i, '');
   if (REQUEST.test(s) || /\b(?:remind|wake) me\b/i.test(s)) return false;

@@ -1,0 +1,73 @@
+// A sentence that no feature took goes to the model. The same request asks it to say first, in one tag,
+// whether the sentence was an order or a question. For an order, what CanUEven can do that is nearest to it
+// is offered to be tapped. The model's answer stays; the tag is never shown, spoken or kept.
+import { asks } from './nothing.mjs';
+import { cleaned } from './whole.mjs';
+import { lengthOfTime } from '../features/said.mjs';
+import { reminderRequest } from '../features/reminders.mjs';
+import { toolRequest } from '../features/basics.mjs';
+import { keptRequest } from '../features/kept.mjs';
+
+export const SORT = '\n\nStart every reply with one tag, then answer as usual. [order]: the user asks you to change, send, buy, book, switch, save, remind or control something. [question]: everything else, also when you are asked to write, explain or list something. Write the tag in English exactly so.';
+
+// ---- the tag --------------------------------------------------------------------------------
+const WRAP = '[ \\t*_#>`"\']*';
+const TAG = new RegExp(`^\\s*(?:${WRAP}[\\[【(（<]\\s*(order|question)\\s*[\\]】)）>]${WRAP}[:：.\\-–—]?\\s*`
+  + `|${WRAP}(order|question)${WRAP}[.:：]?[ \\t]*\\r?\\n\\s*)`, 'i');
+const BARE = /^\s*[*_#>`"' \t]*(ORDER|QUESTION)(?![A-Za-z])[*_`"']*[ \t]*[:：.\-–—]?\s*/;       // in capitals: a word of the answer is not
+const THOUGHT = /^(?:\s*<think>[\s\S]*?<\/think>|[\s\S]*?<\/think>)?/i;
+
+/** { said: 'order' | 'question' | '', text: the reply without the tag } */
+export function untag(reply) {
+  let text = String(reply ?? ''), said = '';
+  for (let m = TAG.exec(text) ?? BARE.exec(text); m; m = TAG.exec(text) ?? BARE.exec(text)) { said ||= (m[1] ?? m[2]).toLowerCase(); text = text.slice(m[0].length); }
+  return { said, text };
+}
+/** The same for a reply that is still coming: nothing is shown while it can still turn out to be the tag. */
+export function untagPartial(reply) {
+  const { text } = untag(reply);
+  const rest = text.replace(/^[\s*_#>`"']+/, '').toLowerCase(), word = rest.replace(/^[[【(（<]\s*/, '').replace(/[\s\]】)）>*_`"'.:：]+$/, '');
+  return rest.length <= 14 && ['order', 'question'].some((w) => w.startsWith(word)) ? '' : text;
+}
+/** A model's message without the tag, and what the tag said. Thinking written before it is left as it is. */
+export function untagMessage(message) {
+  if (typeof message?.content !== 'string') return { said: '', message };
+  const before = THOUGHT.exec(message.content)[0], { said, text } = untag(message.content.slice(before.length));
+  return { said, message: { ...message, content: before + text } };
+}
+
+// ---- what is nearest ------------------------------------------------------------------------
+const span = (s) => (s % 3600 === 0 ? [s / 3600, 'hour', '小时'] : s % 60 === 0 ? [s / 60, 'minute', '分钟'] : [s, 'second', '秒']);
+// "nudge me at five to call mum" said the way the reminders take it, or null when there is no time they understand
+const asReminder = (t, zh) => {
+  const say = zh ? t.replace(/^.{0,6}?(?:别让我忘了|別讓我忘了|别忘了叫我|叫我|喊我|记得叫我|催我)/u, (m) => `${m.replace(/(?:别让我忘了|別讓我忘了|别忘了叫我|叫我|喊我|记得叫我|催我)$/u, '')}提醒我`)
+    : t.replace(/^(?:please )?(?:nudge|ping|buzz|poke|prod|alert|tell|warn) me\b|^(?:please )?(?:don'?t|do not) let me forget\b/i, 'remind me').replace(/[.!]+$/, '');
+  return say !== t && (reminderRequest(say)?.do === 'set' || toolRequest(say)?.kind === 'timer') ? say : null;
+};
+const asNote = (t, zh) => { const say = zh ? `记一下：${t}` : `make a note: ${t.replace(/[.!]+$/, '')}`; return keptRequest(say)?.do === 'keep' ? say : null; };
+// [the switch it belongs to, words of the sentence that are near it, what is offered in English, in Chinese]
+const NEAR = [
+  ['own:timers', /\b(?:timer|countdown|eggs?|pasta|rice|oven|boil|bake|brew|steep|simmer|nap)\b|\b(?:minutes?|hours?|seconds?)\b|计时|计个时|分钟|小时后|鸡蛋|烤|煮|焖|蒸|泡茶/i,
+    (t) => { const l = lengthOfTime(t); if (!l) return 'show my timer'; const [n, en] = span(l.seconds); return `set a timer for ${n} ${en}${n === 1 ? '' : 's'}`; },
+    (t) => { const l = lengthOfTime(t); if (!l) return '打开计时器'; const [n, , zh] = span(l.seconds); return `设一个${n}${zh}的计时器`; }],
+  ['own:timers', /\b(?:nudge|ping|buzz|poke|prod|alert|warn|tell) me\b|\bforget\b|叫我|喊我|催我|别让我忘|別讓我忘/i, (t) => asReminder(t, false), (t) => asReminder(t, true)],
+  ['own:lists', /\b(?:list|shopping|groceries|grocery|buy|milk|eggs|bread|ran out|run out|out of|stock up|pick up|packing|to-?dos?|chores?)\b|清单|买|购物|没了|用完|快没|采购|待办/i, () => 'show my list', () => '打开清单'],
+  ['own:notes', /\b(?:note|notes|remember|jot|memo|scribble|save)\b|\bwrite (?:this|that|it) down\b|记一|记下|记住|笔记|备忘/i, (t) => asNote(t, false), (t) => asNote(t, true)],
+  ['own:captions', /\b(?:captions?|subtitles?|hard of hearing|can'?t hear|transcribe)\b|字幕|听不清|听不见/i, () => 'captions', () => '打开字幕'],
+  ['own:interpreter', /\b(?:interpret(?:er)?|translat\w*|french|spanish|german|italian|japanese)\b|翻译|口译|法语|西班牙语|德语|日语/i, () => 'interpreter', () => '开始翻译'],
+  ['', /\b(?:font|letters|text|writing|words)\b.*\b(?:big|bigger|small|larger|size)\b|\b(?:squint\w*|too small|hard to read)\b|字.{0,4}(?:大|小)|看不清/i, () => 'make the words bigger', () => '字大一点'],
+  ['own:timers', /\b(?:stopwatch|time how long|lap time)\b|秒表|计一下时间/i, () => 'start the stopwatch', () => '打开秒表'],
+  ['own:timers', /\b(?:breathe|breathing|calm down|relax|stressed)\b|深呼吸|放松|呼吸/i, () => 'breathing exercise', () => '呼吸练习'],
+];
+// asked of a model, and done by words alone: whatever tag it put
+const WORDS_ONLY = /^(?:(?:please|can you|could you|would you|will you|let'?s|i want you to)\s+)*(?:write|draft|compose|tell (?!.*\bto\b)|give|list|explain|describe|translate|summari[sz]e|suggest|recommend|rephrase|help|name|count|calculate|think|imagine|pretend|teach|compare|define|proofread|improve)\b|^(?:请|帮我|幫我|给我|給我|麻烦)*(?:写|寫|翻译|翻譯|解释|解釋|讲|講|说说|說說|介绍|介紹|推荐|推薦|列出|总结|總結|润色|潤色|教我|想几个|起个)/iu;
+
+/** The one or two things to offer for a sentence the model called an order: [{ say }]. may(id): not switched off. */
+export function offers(text, may = () => true) {
+  const said = cleaned(String(text ?? '').trim()), zh = /\p{Script=Han}/u.test(said);
+  if (asks(said) || WORDS_ONLY.test(said)) return [];
+  return NEAR.filter(([id, near]) => near.test(said) && (!id || may(id))).map(([, , en, inZh]) => (zh ? inZh : en)(said)).filter(Boolean).slice(0, 2).map((say) => ({ say }));
+}
+export const meantLine = (text, found) => (/\p{Script=Han}/u.test(text)
+  ? `这件事我没有做。你是不是想说：${found.map((f) => `“${f.say}”`).join('还是')}？`
+  : `I did not do that. Did you mean: ${found.map((f) => `“${f.say}”`).join(' or ')}?`);

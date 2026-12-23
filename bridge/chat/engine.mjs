@@ -7,6 +7,7 @@ import { makeBacks } from './back.mjs';
 import { look, forCloud } from './state.mjs';
 import { caught } from '../panel/caught.js';
 import { nothingDone, honest } from '../assistant/nothing.mjs';
+import { meantLine } from '../assistant/meant.mjs';
 import * as OpenCC from 'opencc-js';
 import { wordsIn } from '../glasses/language.js';
 import { ZH as CHINESE, FORMS as CHINESE_FORMS } from '../panel/words.js';
@@ -272,7 +273,9 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     const note = script(language, nothingDone(text)), under = (words) => (note ? `${note}\n\n${words}` : words);
     const got = await hands.ask(text, { signal, onWords: onWords && ((words) => onWords(under(words))), language, came: came.mark });
     const after = honest(text, got.text);                                    // nor may it say that it did something
-    const line = newLine({ said: text, text: [script(language, after.note), after.reply].filter(Boolean).join('\n\n') });
+    const meant = got.meant ?? [];                                           // taken for an order (assistant/meant.mjs)
+    const top = script(language, meant.length ? meantLine(text, meant) : after.note);
+    const line = newLine({ said: text, text: [top, after.reply].filter(Boolean).join('\n\n'), ...(meant.length ? { choose: meant.map((o) => ({ label: o.say, say: o.say })) } : {}) });
     return forgets === came.era ? keep(line) : line;                      // forgotten meanwhile: answered, not kept
   }
 
