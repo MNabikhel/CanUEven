@@ -17,7 +17,7 @@ fs.writeFileSync(path.join(folder, 'remembered.json'), JSON.stringify({ on: true
 
 async function say(text, { trad = false, has = ['list'], shown = false } = {}) {
   const ctx = { text, zh: true, lang: trad ? 'zh-Hant' : 'zh', cfg: { provider: { cloud: false, name: 'LM Studio' }, llmUrl: 'http://127.0.0.1:1234/v1', builder: {} }, script: async (t) => (trad ? tw(t) : cn(t)), encrypted: true, tools: true, typed: true,
-    about: shown ? { kind: 'list', title: '清单', items: [{ text: '牛奶' }, { text: '鸡蛋' }] } : null, has, mark: '', zone: '', folder, appsFolder: path.join(folder, 'apps'), talk: () => [], keepInTalk() {}, stay() {}, features: FEATURES, apps: () => 0, maker: { names: () => [], answering: () => false, passed() {}, jobs: () => [], current: () => ({}) }, write: async () => 'NONE' };
+    about: !shown ? null : typeof shown === 'object' ? shown : { kind: 'list', title: '清单', items: [{ text: '牛奶' }, { text: '鸡蛋' }] }, has, mark: '', zone: '', folder, appsFolder: path.join(folder, 'apps'), talk: () => [], keepInTalk() {}, stay() {}, features: FEATURES, apps: () => 0, maker: { names: () => [], answering: () => false, passed() {}, jobs: () => [], current: () => ({}) }, write: async () => 'NONE' };
   ctx.later = (more) => ({ ...ctx, ...more });
   const hit = await featureFor(text, ctx);
   if (!hit) return null;
@@ -297,5 +297,24 @@ test('a line comes off the travel list by its name', async () => {
   for (const words of ['删掉旅行清单里的雨伞', '把雨伞从旅行清单里删掉']) for (const [text, trad] of both(words)) {
     const got = await say(text, { trad, shown: true });
     assert.deepEqual(got?.tool?.off, [(trad ? tw : cn)('雨伞')], `${text} ${JSON.stringify(got)}`);
+  }
+});
+
+test('a list that is named is that list, also with the to-do list shown', async () => {
+  const todo = { kind: 'list', title: '待办清单', items: [{ text: '洗车' }] };
+  for (const [words, name] of [['显示购物清单', 'shopping'], ['打开购物清单', 'shopping'], ['购物清单上有什么', 'shopping'], ['我的购物清单上有什么', 'shopping']]) for (const [text, trad] of both(words)) assert.equal((await say(text, { trad, shown: todo }))?.tool?.name, name, text);
+  for (const [text, trad] of both('清空购物清单')) { const { tool } = await say(text, { trad, shown: todo }); assert.deepEqual([tool.clear, tool.name, tool.off], [true, 'shopping', undefined], text); }
+  for (const [text, trad] of both('把雨伞加到旅行清单')) for (const shown of [false, todo]) assert.equal((await say(text, { trad, shown }))?.tool?.name, 'packing', text);
+  const { listType } = await import('../glasses/list.js');
+  for (const title of ['旅行清单', '旅行清單', '行李清单']) assert.equal(listType(title), 'packing', title);
+});
+
+test('notes off: moving a reminder of today does not say that it will not ring', async () => {
+  fs.writeFileSync(path.join(folder, 'remembered.json'), JSON.stringify({ on: false, items: [] }));
+  const reminders = (await import('../features/reminders.mjs')).default;
+  for (const [zh, lang] of [[true, 'zh'], [true, 'zh-Hant']]) {
+    const got = await reminders.run({ do: 'move', found: [] }, { zh, lang, folder, turn: 1, timers: [{ label: '取快递', seconds: 60 }] });
+    assert.match(got.reply, /时间不能改|時間不能改/u);
+    assert.doesNotMatch(got.reply, /不会响起|不會響起/u);
   }
 });
