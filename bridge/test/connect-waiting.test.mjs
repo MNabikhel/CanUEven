@@ -45,7 +45,7 @@ test('question, tap, connected, tap: the question is asked, and nothing is looke
   assert.deepEqual([r.tool.kind, r.tool.what, r.tool.question], ['plug', 'todos', 'What is on my to-do list?']);
   assert.deepEqual(await wanted(dir), { ok: true }, 'the computer is told nothing before the tap');
   g.tools.take({ ...r.tool, lang: 'en' });
-  assert.match(g.screen(), /No to-do list yet[\s\S]*keep your question[\s\S]*Tap: show it there {3}Double tap: not now/);
+  assert.match(g.screen(), /No to-do list yet[\s\S]*Connectors, then To-dos[\s\S]*keep your question[\s\S]*Tap: show it there {3}Double tap: not now/);
   await g.tap();
   assert.match(g.screen(), /Now on your computer/);
   const w = await wanted(dir);
@@ -94,7 +94,7 @@ test('"connect Todoist" without a question, in both languages, and only what is 
   assert.equal((await say(dir, 'Connect Todoist', { cfg: { ...LOCAL, workIq: true } })).tool.name, 'Todoist');
   const g = glasses(dir), r = await say(dir, '连接 Todoist');
   g.tools.take({ ...r.tool, lang: 'zh' });
-  assert.match(g.screen(), /连接 Todoist[\s\S]*在电脑上连接。/);
+  assert.match(g.screen(), /连接 Todoist[\s\S]*电脑上：“连接”→“Todoist”/);
   assert.doesNotMatch(g.screen(), /问题/);
   await g.tap();
   assert.equal((await wanted(dir)).service, 'todoist');
@@ -166,4 +166,14 @@ test('a tap that may be the first half of Even\'s menu does nothing until it is 
   assert.deepEqual([again.tool.question, again.tool.keep], ['', true]);
   tools.take({ ...again.tool, lang: 'en' });
   assert.ok(tools.open);
+});
+
+test('no calendar: the glasses name what to press on the computer, and after the tap the key line offers only what works', async () => {
+  const dir = folder(), r = await say(dir, 'What is on my calendar?'), g = glasses(dir);
+  g.tools.take({ ...r.tool, lang: 'en' });
+  const all = () => g.screen().replace(/\n/g, ' ');
+  assert.match(all(), /No calendar is connected.*Connectors, then Your calendar, Connect/);
+  await g.tap();
+  assert.match(all(), /Connectors, then Your calendar, Connect.*Double tap: not now$/);
+  assert.doesNotMatch(all(), /button is waiting/i);
 });

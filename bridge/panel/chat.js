@@ -33,7 +33,7 @@ const PLACES = { timer: ['Timers', '计时', '計時'], focus: ['Timers', '计�
 
 /** hands: host, go(screen, { app? }), at() -> { screen, app? }, language(), tool(tool), shows(words) -> the screen says those words itself, confirm(tool) -> boolean or { again: tool },
  *  changed(). Gives back { did, change, look, close }. */
-export function startChat({ host, go, at, language, tool = () => {}, shows = () => false, confirm = async () => false, changed = () => {} }) {
+export function startChat({ host, go, at, language, tool = () => {}, shows = () => false, confirm = async () => false, changed = () => {}, held = async () => null }) {
   const t = (key) => {
     const lang = language();
     if (lang === 'en') return WORDS.en[key];
@@ -113,14 +113,38 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
     clearTimeout(forgetting);
   }
 
+  /** A sentence about a timer or a list that has to be there already. */
+  const onPage = (tool) => (tool?.kind === 'timer' && tool.do !== 'start') || (tool?.kind === 'list' && !['start', 'add'].includes(tool.do));
+  function lacks(before, tool) {
+    if (tool.kind === 'list') return !before?.list?.items.length;
+    const name = String(tool.name ?? '').toLowerCase();
+    return !before?.timers?.some((x) => !name || String(x.label ?? '').toLowerCase().includes(name));
+  }
   /** A line as it may be said. A timer or a list line is the screen's to start or stop: until its tool has said
    *  so (this page reloaded, or Stop was pressed and the line came later), and when it could not, it is not done. */
   function checked(line) {
     const tool = line.tool, one = tool?.kind === 'timer';
+    // "show", "stop", "take off": only what is on this page is known here
+    if (onPage(tool) && (!screened.has(line.id) || screened.get(line.id).none)) return { ...line, text: t('noneHere') };
+    // a list lives only in this page: the card shows all of it, and after a reload says that it is gone
+    if (tool?.kind === 'list') {
+      const list = screened.get(line.id)?.list;
+      if (!screened.has(line.id)) return { ...line, text: t('listGone') };
+      return list ? { ...line, text: [list.title, ...list.items.map((i) => `${i.done ? '✓' : '•'} ${i.text}`), t('listStays')].filter(Boolean).join('\n') } : line;
+    }
+    // reloaded, or another window: a timer that was typed lives only in the page it was set in
+    if (one && tool.until && !screened.has(line.id)) return Date.now() < tool.until ? { ...line, text: t('timerGone') } : line;
     const places = tool?.kind === 'did' ? (tool.also ?? []).flatMap((a) => PLACES[a.kind] ?? []) : [];
     if (!one && !places.length) return line;
     const got = screened.get(line.id), not = (x, why = '') => `${t('notDone').replace('{x}', () => x)}${why}`.trim();
-    if (one) return got && !got.refused ? line : { ...line, text: not(line.said, got?.refused) };
+    if (one) {
+      if (!got || got.refused) return { ...line, text: not(line.said, got?.refused) };
+      if (!tool.until || tool.timers) return line;
+      // no ticking: the moment it rings, as this computer writes the time
+      const at = new Date(tool.until).toLocaleTimeString(language() === 'en' ? undefined : 'zh-CN', { hour: 'numeric', minute: '2-digit' });
+      const [first, ...rest] = String(line.text).split('\n');
+      return { ...line, text: [first, t('ringsAt').replace('{x}', () => at), ...rest].join('\n') };
+    }
     const parts = got?.told
       ? got.told.map((r) => ({ from: r.from, ok: !r.no, text: r.no && r.own ? not(r.asked ?? r.text, r.asked ? r.text : '') : r.text }))
       : (line.parts ?? []).map((p) => (places.includes(p.from) && p.ok !== false ? { from: '', ok: false, text: not(p.text) } : p));
@@ -131,7 +155,7 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
 
   // ---- the computer ----
   async function ask(route, body, signal) {
-    const res = await fetch(route, body === undefined ? { signal } : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal });
+    const res = await fetch(route, body === undefined ? { signal } : { method: 'POST', headers: { 'Content-Type': 'application/json', ...(document.documentElement?.dataset?.shownAi ? { 'X-CanUEven-Shown': document.documentElement.dataset.shownAi } : {}) }, body: JSON.stringify(body), signal });
     if (res.ok) return res;
     const why = await res.json().catch(() => ({}));
     throw Object.assign(new Error(why.error || t('failed')), { status: res.status, said: Boolean(why.error) });
@@ -194,26 +218,31 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
     draw();
     // the screen this opens is not the person's doing
     const goThere = (screen, more) => { opening = true; try { go(screen, more); } finally { opening = false; } screenWas = where(); };
-    await show(place, values, goThere, { at, wanted: () => turn === shownFor && !gone, below: host.offsetHeight ?? 0 });
+    const found = await show(place, values, goThere, { at, wanted: () => turn === shownFor && !gone, below: host.offsetHeight ?? 0 });
     if (turn === shownFor) screenWas = where();
+    return found || turn !== shownFor || gone ? true : false;
   }
   /** A reply to a sentence, or to a press: shown, and the screen goes to its place. */
   async function arrived(line, { move = true } = {}) {
     version += 1;
     if (move && line.tool) {
+      // what this page had before, for a sentence about a timer or a list: it may run on the glasses, which this page cannot see
+      const before = onPage(line.tool) ? await held() : null;
       let done;
       opening = true;
       try { done = tool(line.tool); } finally { opening = false; }
       screenWas = where();
-      if (await done !== false) screened.set(line.id, { told: line.tool.told, refused: line.tool.refused });
+      if (await done !== false) screened.set(line.id, { told: line.tool.told, refused: line.tool.refused, none: onPage(line.tool) && lacks(before, line.tool), list: line.tool.kind === 'list' ? (await held())?.list : null });
       if (gone) return;
     }
     upsert(line);
     current = line.id;
     whole = false;
     const place = line.press?.place ?? line.show?.place;
-    if (move && place) await open(place, line.show?.values);
-    else { shownFor += 1; unmark(); }
+    // a control that is not on the screen just now is not said to be there
+    if (move && place) {
+      if (await open(place, line.show?.values) === false && line.show && !line.tool) { line = { ...line, text: t('notThere') }; upsert(line); }
+    } else { shownFor += 1; unmark(); }
     screenWas = where();
     draw();
     const now = checked(line);
@@ -242,7 +271,7 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
     input.value = '';
     say(text);
   }
-  async function say(text) {
+  async function say(text, anyway = false) {          // anyway: held back as something to keep, and its button was pressed
     if (busy) return;
     const stopper = new AbortController();
     const mine = { said: text, words: '', stopped: false };
@@ -254,7 +283,7 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
     toField();
     let line = null, error = null;
     try {
-      const res = await ask('chat/say', { text, language: language(), zone: zoneNow(), at: at() ?? {} }, stopper.signal);
+      const res = await ask('chat/say', { text, language: language(), zone: zoneNow(), at: at() ?? {}, ...(anyway ? { anyway: true } : {}) }, stopper.signal);
       const reader = res.body.getReader(), decoder = new TextDecoder();
       for (let rest = ''; ;) {
         const { value, done } = await reader.read();
@@ -382,7 +411,9 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
   function actions(line, style) {
     if (line.back) return [button(style, t('back'), () => takeBack(line.id))];
     if (line.open) return [button(style, t('open'), () => { open(line.open.place, line.show?.values).then(() => { draw(); toField(); }); })];
-    return (line.choose ?? []).slice(0, 3).map((c) => button(style, c.label, () => { answered(line.id); change(c.do.action, c.do.values); }));
+    const some = (line.choose ?? []).slice(0, 3).map((c) => button(line.also ? 'chat-link chat-also' : style, c.label, () => { answered(line.id); if (c.anyway) ask('do/kept-ask', { text: c.anyway, company: c.company }).then((res) => res.json()).then((r) => (r.ok === false ? Promise.reject(Object.assign(new Error(language() === 'en' ? r.en : r.zh), { said: true })) : say(c.anyway, true))).catch(failed); else if (c.say) say(c.say); else change(c.do.action, c.do.values); }));
+    // under an AI's answer: a small line, not a question
+    return line.also && some.length ? [make('span', 'chat-inapp', t('inApp')), ...some] : some;
   }
   function closeLine() { current = null; shownFor += 1; unmark(); draw(); toField(); }
   function dock() {
@@ -525,6 +556,7 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
     did,
     change,
     look,
+    wipe() { clear(); draw(); },       // Work IQ went off: what it answered leaves this screen too
     close() {
       gone = true;
       busy?.stop();

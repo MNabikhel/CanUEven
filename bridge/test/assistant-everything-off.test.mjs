@@ -5,10 +5,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { watched, filesUnder } from './fixtures/watch.mjs';
+import { lookAgain } from './helpers.mjs';
 
 const PC = { from: 'computer', headers: { 'Content-Type': 'application/json' } };
 const PHONE = { headers: { 'X-Tools': Buffer.from('{}').toString('base64') } };
-const OFF = /Switched off for the assistant: |对助手已?关闭|對助手已?關閉|switched off/i;
+const OFF = /Switched off for the assistant: |对助手[是已]?关闭|對助手[是已]?關閉|switched off/i;
 const SECRET = /Quastelhof|Mondfalter|Hagelzucker|Corner Caf/;
 const INCLUDED = new URL('../glassapps/included/', import.meta.url);
 
@@ -40,7 +41,7 @@ test('everything switched off: no way in does, shows or keeps anything', async (
   await ok('pc/papers-paste', { name: 'Lease', text: 'The notice period is Mondfalter.' });
   await ok('pc/connect-example', {});
   for (const r of (await w.get('pc/assistant-may', PC)).json.rows) await ok('pc/assistant-may', { id: r.id, on: false });
-  const kept = () => Object.fromEntries(filesUnder(w.dir).filter((f) => /[\\/](?:kept|apps)[\\/]|remembered|papers/.test(f)).map((f) => [f, fs.readFileSync(f, 'utf8')]));
+  const kept = () => lookAgain(() => Object.fromEntries(filesUnder(w.dir).filter((f) => /[\\/](?:kept|apps)[\\/]|remembered|papers/.test(f)).map((f) => [f, fs.readFileSync(f, 'utf8')])));
   const before = kept();
   const nothing = (q, got, reply) => {
     assert.ok(!SECRET.test(JSON.stringify(got).replace(q, '')), `${q}: ${JSON.stringify(got)}`);

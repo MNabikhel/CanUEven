@@ -97,8 +97,8 @@ const EATS = `app({ start(g) { g.show('start'); },
     g.save('list', list);
     g.draw({ shapes: [{ text: list.join(' '), at: [288, 100], size: 40 }], words: 'Eaten: ' + list.join(' '), bottom: 'mine' });
   } });`;
-function set({ recipe = { kind: 'daily', fields: {} }, code = EATS, connectors = () => null, more = {} } = {}) {
-  const dir = folder(), store = makeGlassStore(dir, { included: path.join(dir, 'none') }), runner = makeRunner({ store, connectors }); runners.push(runner);
+function set({ recipe = { kind: 'daily', fields: {} }, code = EATS, connectors = () => null, more = {}, limits = { saidMs: 20000 } } = {}) {
+  const dir = folder(), store = makeGlassStore(dir, { included: path.join(dir, 'none') }), runner = makeRunner({ store, connectors, limits }); runners.push(runner);
   const id = store.save('', { name: 'Eats', stays: false, hears: HEARS, ...(recipe ? { recipe } : {}), ...more }, code);
   const ctx = { cfg: {}, script: same, encrypted: true };
   const say = async (text, c = ctx) => { const f = await whatFits(text, store.get(id)); return f && runner.say(id, f.words, f.found, { ctx: c }); };
@@ -155,7 +155,7 @@ test('a look saves nothing, not even when the app tries', async () => {
   assert.ok((await it.commit()).ok); assert.equal(fs.existsSync(file), false); assert.deepEqual(await it.undo(), { ok: false });
 });
 test('not mine, a mistake, no picture, too long: null, and nothing is left behind', async () => {
-  const { say, file } = set();
+  const { say, file } = set({ limits: {} });   // the real wait: "too long" is one of them
   for (const what of ['nothing', 'wrong', 'silence', 'forever', 'late']) { const t = Date.now(); assert.equal(await say(`I ate ${what}`), null, what); assert.ok(Date.now() - t < 9000, what); }
   assert.equal(fs.existsSync(file), false);
   const none = set({ code: `app({ start(g) { g.show('x'); } });` }); assert.equal(await none.say('I ate bread'), null);

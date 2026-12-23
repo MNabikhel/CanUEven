@@ -1,0 +1,6 @@
+[
+  { "s": "看一下提醒", "want": "reminders:list" },
+  { "s": "停表", "want": "stopwatch:stopwatch.stop" },
+  { "s": "秒表停一下", "want": "stopwatch:stopwatch.stop" },
+  { "s": "加到清单：牛奶", "want": "basics:list.add", "has": { "items": ["牛奶"] } }
+]

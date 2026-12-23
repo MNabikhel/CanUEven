@@ -104,20 +104,24 @@ import papers from './papers.mjs';
 import sure from './sure.mjs';
 import interpreter from './interpreter.mjs';
 import connect, { connectedTodos, waitingQuestion } from './connect.mjs';
-import kept from './kept.mjs';
+import kept, { keptWords } from './kept.mjs';
 import hears from './hears.mjs';
-import reminders from './reminders.mjs';
+import reminders, { calledByName } from './reminders.mjs';
 import { lostReminder } from './timers.mjs';
 import photo from './photo.mjs';
 import speech from './speech.mjs';
 import glassapps, { byName } from './glassapps.mjs';
 import shortcut from './shortcut.mjs';
 import { inPlainChinese } from './chinese.mjs';
+import { asks, onlyReads, orderFirst, remarked, timesSomething, toldOfEarlier } from './chinese-question.mjs';
 import { sameBreath } from './calledoff.mjs';
 import size from './size.mjs';
 import desk from './desk.mjs';
 import talk, { surely } from './talk.mjs';
+import cant from './cant.mjs';
 import takeback from './takeback.mjs';
+import bare from '../assistant/bare.mjs';
+import thread from './thread.mjs';
 import { stopwatch, counter } from './counting.mjs';
 
 export const FEATURES = [
@@ -125,8 +129,10 @@ export const FEATURES = [
   wholly,                                  // a sentence with several orders and a take-back in it: before anything sees a half of it
   takeback,                                // "never mind" right after an order: that order, and no older one
   partOff,                                 // one part is switched off: the rest is done, and that part named
+  bare,                                    // "add three hundred": nothing for a shopping list
   surely,                                  // before all: two wishes in one sentence, and what nobody else can mean
   builder,                                 // first: it may be waiting for the answer to its question
+  thread,                                  // "make it longer", "is it done yet": what was last spoken of
   several,                                 // "... and ...": only when each part is surely an order (assistant/)
   byName,                                  // "open Tea Timer" is the app of that name, not the timer
   stopwatch, counter,                      // before touch: "start counting again" is not a new conversation
@@ -155,36 +161,61 @@ export const FEATURES = [
   kept,                                    // after the others: a question about something kept is one only when nothing else wants it
   hears,                                   // after kept: only what none of the others wants goes to an app that listens for it
   talk,                                    // what no feature knows word for word, said the way people talk
+  keptWords,                               // near the end: with a cloud service, what asks to be kept is not sent
   lostReminder,                            // after kept, which has "remind me that ..."; before the AI, which would say that it is done
+  calledByName,                            // "forget the bins", when nothing else wants it
   aboutStep,                               // after all of them: whatever else is asked while a step is on the display
   aboutShape,
   assistant,                               // what no feature for one order wanted: another way to say it, or the model picks the steps
+  cant,                                    // what nothing above does: said, with the nearest thing there is
   photo,                                   // it says last: true, with a picture held it wants every question
   speech,
   shortcut,                                // no sentences: a button on Home and in Settings
 ];
 
 /** The first feature that wants this question: { feature, asked }, or null. */
+const ORDERS = ['talk', 'basics', 'reminders', 'takeback', 'calledoff', 'assistant'];
+const TEXT_EN = /^(?:(?:please|pls|can you|could you|would you|will you|help me(?: to)?|i need you to|hey|ok(?:ay)?)[, ]+)*(?:write|draft|compose|rewrite|rephrase|reword|proofread|translate|explain|summari[sz]e)\b/i;
+const TEXT_ZH = /^(?:请|請|麻烦|麻煩|帮我|幫我|帮忙|幫忙|给我|給我|你|能不能|可以)*(?:写|寫|起草|撰写|撰寫|翻译|翻譯|解释|解釋|总结|總結|改写|改寫|润色|潤色|概括)/u;
+// still an order: "write milk on my list", "write down: call Sam", "write a shopping list", 写下, 写到清单上
+const STILL_EN = /\bwrite (?:(?:this|that|it) )?down\b|^(?![^,]*\b(?:message|note|e-?mail|letter|apology|reply|poem|story|because|saying|asking|telling)\b)[^,]*\bwrite\b.{0,60}\b(?:on|to|onto|in|into) (?:my|the|our) (?:[\w-]+ )?list(?: please)?[.!]*$|\bwrite (?:(?:me|us) )?(?:a|my|the) (?:[\w-]+ ){0,2}list\b(?! of (?:reasons|ideas))/i;
+const STILL_ZH = /(?:写|寫)(?:下|到|进|進|在|上)|(?:写|寫)(?:一)?(?:个|個|张|張|份)[^，,。]{0,8}(?:清单|清單|单子|單子)/u;
+function asksForText(text) {
+  const s = String(text ?? '').trim();
+  if (TEXT_EN.test(s)) return !STILL_EN.test(s);
+  return TEXT_ZH.test(s) && !STILL_ZH.test(s);
+}
 export async function featureFor(text, ctx, features = FEATURES) {
   ctx.features ??= FEATURES;                                              // talk.mjs asks them again, in plain words
+  // Chinese: a question changes nothing, and a length of time only told about starts no timer (chinese-question.mjs)
+  const question = !ctx.maker?.answering?.() && await asks(text), remark = await remarked(text), order = question && await orderFirst(text);
+  const earlier = await toldOfEarlier(text);
+  const may = (got) => got.feature === keptWords || !(earlier && !onlyReads(got)) && !(question && !onlyReads(got) && !(order && (got.asked.two || got.feature.talks))) && !(remark && timesSomething(got));
   // the one cleaning step, for every way in: from here on every rule sees the bare order
   const bare = cleaned(text);
   if (bare !== text) { text = bare; ctx.text = bare; }
+  // "write a message because I forgot to add Sam to the list" asks for a text: its later words order nothing
+  if (asksForText(text)) features = features.filter((f) => !ORDERS.includes(f.name));
   const here = features.filter((f) => f.onDisplay?.(text, ctx));           // what the wearer looks at comes first
   // Chinese said in many ways (chinese.mjs): a wish it knows is asked for in plain words, else the sentence as it is
   const plain = !here.length && !ctx.maker?.answering?.() && await inPlainChinese(text, ctx);
   // "should I add milk and set a timer?" changes nothing: the model answers it. A wish chinese.mjs knows is one.
-  if (!plain && onlyAsks(text) && !ctx.maker?.answering?.()) return null;
-  if (plain) { const got = await first(plain, { ...ctx, text: plain, typed: true }, here, features); if (got) return got; }
-  const got = await first(text, ctx, here, features);
+  if (!plain && onlyAsks(text) && !ctx.maker?.answering?.()) {
+    features.find((f) => f.name === 'kept')?.passed?.();                  // "forget that" no longer means the note from before it
+    // a question about one's own notes is one too, and is still not for a cloud service
+    const held = features.includes(keptWords) ? keptWords.match(text, ctx) : null;
+    return held ? { feature: keptWords, asked: held } : null;
+  }
+  if (plain) { const got = await first(plain, { ...ctx, text: plain, typed: true, unplain: text }, here, features, may); if (got) return got; }
+  const got = await first(text, ctx, here, features, may);
   if (got) return got;
   const off = await offPart(text, ctx);
   return off ? { feature: switchedOff, asked: off } : null;
 }
-async function first(text, ctx, here, features) {
+async function first(text, ctx, here, features, may) {
   for (const feature of here.length ? here : [...features.filter((f) => !f.last), ...features.filter((f) => f.last)]) {
     const asked = await feature.match?.(text, ctx);
-    if (asked) {
+    if (asked && (here.length || may({ feature, asked }))) {          // what is on the display keeps its own commands
       for (const other of features) if (other !== feature) other.passed?.();
       // "What the assistant may use": the one place every way in passes for a sentence that is not one plain order (spoken, typed, the computer's chat)
       const off = feature.talks ? await offPart(text, ctx) : null;

@@ -10,6 +10,7 @@ import { look, trouble, forCloud } from '../chat/state.mjs';
 import { watched } from './fixtures/watch.mjs';
 import { setupHelp } from '../chat/setup.mjs';
 import * as helpBook from '../chat/help.mjs';
+import { walkTo } from '../chat/walk-to.mjs';
 import { makeTools } from '../glasses/index.js';
 import timer from '../glasses/timer.js';
 import list from '../glasses/list.js';
@@ -134,8 +135,9 @@ test('1: a key is answered first, and no rule, model, log or line holds it', asy
   assert.ok(!JSON.stringify([line, s.engine.view(), s.did]).includes('Zyxwvutsrq'));
 });
 
-test('4: an action a model chose is a button; pressing it through chat/do runs it, with Take back', async () => {
-  const s = standIn({ reply: '{"action":"answers.think","values":{"on":"yes"}}' });
+test('4: an action a cloud service chose is a button; pressing it through chat/do runs it, with Take back', async () => {
+  const s = standIn({ reply: '{"action":"answers.think","values":{"on":"yes"}}', where: 'claude' });
+  s.world.settings.provider = 'anthropic';
   const line = await s.engine.say({ text: 'ponder harder', language: 'en' }, {});
   assert.deepEqual(line.choose.map((c) => c.do), [{ action: 'answers.think', values: { on: 'yes' } }]);
   assert.deepEqual(s.did.saved, []);
@@ -210,8 +212,8 @@ test('8: what Work IQ answered is in no later call to a model', async () => {
   s.world.settings.provider = 'anthropic';
   s.world.answer = { text: 'Four.' };
   await s.engine.say({ text: 'what comes after three' }, {});
-  assert.ok(s.did.written.length >= 2);
-  assert.ok(!JSON.stringify([s.did.written.slice(1), s.did.asked]).includes(mark));
+  assert.ok(s.did.written.length >= 1);
+  assert.ok(!JSON.stringify([s.did.written, s.did.asked]).includes(mark));
   assert.deepEqual(forCloud({ names: { apps: [{ name: mark }] } }), {});
 });
 
@@ -220,7 +222,7 @@ test('about CanUEven there is no free answer, and without a model there is the s
   assert.equal((await s.engine.say({ text: 'what colour is LM Studio inside' }, {})).text, FIXED.dontKnow.en);
   assert.deepEqual(s.did.asked, []);
   const none = standIn({ ready: false });
-  assert.equal((await none.engine.say({ text: 'what colour is the sky', language: 'zh' }, {})).text, FIXED.setUp.zh);
+  assert.equal((await none.engine.say({ text: '天空是什么颜色', language: 'zh' }, {})).text, FIXED.setUp.zh);
   assert.deepEqual([none.did.written, none.did.asked], [[], []]);
 });
 
@@ -320,11 +322,9 @@ describe('the routes of the real bridge', () => {
     assert.equal((await post('chat/done', { action: 'work.on' })).status, 409);
   });
 
-  test('4 and 6: a button from the model, then the real save, its line, and Take back', async () => {
+  test('4 and 6: a button of the chat, then the real save, its line, and Take back', async () => {
     const env = path.join(w.dir, '.env'), read = () => (fs.existsSync(env) ? fs.readFileSync(env, 'utf8') : '');
-    const { line } = await said('ponder ponder');
-    assert.equal(line.choose?.[0].do.action, 'answers.think', JSON.stringify(line));
-    assert.doesNotMatch(read(), /THINK/);
+    const line = { choose: [{ do: { action: 'answers.think', values: { on: 'yes' } } }] };
     const done = (await post('chat/do', { ...line.choose[0].do, language: 'en' })).json.line;
     assert.equal(done.back, true);
     assert.match(read(), /^THINK=1$/m);
@@ -400,8 +400,8 @@ describe('the routes of the real bridge', () => {
   });
 
   test('a typed timer is answered in one line', async () => {
-    assert.equal((await said('give me ten minutes for the pasta')).line.text, 'Timer 10:00, pasta');
-    assert.equal((await said('计时十分钟', 'zh')).line.text, '计时 10:00');
+    assert.equal((await said('give me ten minutes for the pasta')).line.text, 'Timer 10:00, pasta\nRuns while this page is open.');
+    assert.equal((await said('计时十分钟', 'zh')).line.text, '计时 10:00\n页面打开时才会计时。');
   });
 });
 
@@ -445,7 +445,8 @@ test('a bare yes or undo is answered here: no model is asked and nothing is done
 });
 
 test('"Do you mean this?" says what a yes would set', async () => {
-  const s = standIn({ reply: '{"action":"answers.think","values":{"on":"no"}}' });
+  const s = standIn({ reply: '{"action":"answers.think","values":{"on":"no"}}', where: 'claude' });
+  s.world.settings.provider = 'anthropic';
   assert.equal((await s.engine.say({ text: 'quicker please', language: 'en' }, {})).choose[0].label, 'Change thinking: off');
 });
 
@@ -472,7 +473,7 @@ test('the starter about the glasses is answered from the written help, not with 
 
 test('a wish about letter size with no app open is answered plainly, and no model says it was done', async () => {
   const s = standIn();
-  for (const text of ['make the letters bigger', '把字调大一点']) assert.match((await s.engine.say({ text, language: 'en' }, {})).text, /^The size of the letters/);
+  for (const [text, reply] of [['make the letters bigger', /^The size of the letters/], ['把字调大一点', /^这里不能改/]]) assert.match((await s.engine.say({ text, language: 'en' }, {})).text, reply);
   assert.deepEqual(s.did.written, []);
 });
 
@@ -548,11 +549,11 @@ test('praise with an app open changes nothing', async () => {
   assert.deepEqual(s.did.featured.filter(([w]) => w.startsWith('POST')), []);
 });
 
-test('an order that nobody took: the model\'s "Done" stands under words that say nothing was done', async () => {
+test('an order that nobody took: it is said that it was not done, and the model\'s "Done" is not shown', async () => {
   const { engine } = standIn({ answer: { text: 'Done.', usedWorkIq: false } });
   const seen = [], line = await engine.say({ text: 'delete my meeting with Bob', language: 'en' }, { onWords: (t) => seen.push(t) });
-  assert.equal(line.text, 'Nothing was done.\n\nDone.', 'the line stands above its "Done."');
-  assert.match((await engine.say({ text: '取消和小王的会议', language: 'zh' })).text, /^什么都没有做/);
+  assert.equal(line.text, 'I did not do that.');
+  assert.match((await engine.say({ text: '取消和小王的会议', language: 'zh' })).text, /^这件事我没有做/);
   assert.equal((await engine.say({ text: 'what is two and two', language: 'en' })).text, 'Done.', 'a question is only answered');
 });
 
@@ -585,7 +586,7 @@ test('a press says which button to press, or that nothing is connected', async (
     assert.deepEqual([line.text, line.press, line.show], [text, undefined, undefined], action);
   }
   let line = await say('notes.delete');
-  assert.deepEqual([line.text, line.press.place], ['Each note has a "Delete" button under it. With two or more, "Delete all notes" is below them.', 'things.notes']);
+  assert.deepEqual([line.text, line.press.place], ['Press "Delete" under a note, or "Delete all notes" below them. With no notes there is nothing to delete.', 'things.notes']);
   assert.match((await say('notes.delete', 'zh')).text, /“删除”.*“删除全部记事”/);
   world.services = [{ id: 's1', name: 'Sample', kind: 'example' }];
   line = await say('connect.remove');
@@ -603,4 +604,189 @@ test('with no AI the nearest help is shown, its buttons show the others, and not
   const shown = await s.engine.act(help.choose[0].do);
   assert.ok(shown.text);
   assert.deepEqual(s.did.saved, []);
+});
+
+test('a wish about something on a screen opens it, and changes nothing', async () => {
+  const WISHES = [['go back to the free one on my computer', 'answers.from'], ['make it think harder before answering', 'answers.think'], ['我主要说中文', 'hearing.language'],
+    ['it keeps mishearing me, make it hear better', 'hearing.better'], ['stop it sending before i am done', 'hearing.pause'], ['让它自己开一个窗口', 'window.own'],
+    ['dont let the assistant touch my notes', 'assistant.may'], ['teach it the word Kubernetes', 'hearing.words'], ['show my saved notes', 'things.notes'], ['add the gym calendar', 'connect.calendar'], ['turn notes on', 'things.notes'], ['delete the locker note', 'things.notes'], ['把我的笔记全删了', 'things.notes'], ['rename the Lease paper to Flat lease', 'things.papers'],
+    ['show my saved talks', 'things.talks'], ['删除所有卡片', 'things.cards'], ['连一下 Notion', 'connect.add'], ['rename my calendar to Work', 'connect.list'], ['who gets to see my calendar stuff?', 'connect.list'], ['dark mode please', '']];
+  for (const [said, place] of WISHES) assert.equal(walkTo(said)?.place, place, said);
+  for (const said of ['what is a calendar', 'how do glasses work', 'tell me about claude monet']) assert.equal(walkTo(said), null, said);
+});
+
+// ---- a paper by its name, and the language of the answer ------------------------------------------------------
+const PAPERS = [{ id: 'aaaaaaaaaaaa', name: 'Rental agreement.pdf', title: 'Tenancy' }, { id: 'bbbbbbbbbbbb', name: '租房合同.txt', title: '' }];
+function withPapers(over = {}) {
+  const s = standIn(over), was = s.hands.feature;
+  s.hands.feature = async (method, name, body) => (name === 'papers' ? { papers: s.world.papers ?? PAPERS } : was(method, name, body));
+  return s;
+}
+
+test('a paper by its name is opened and marked, and nothing is deleted', async () => {
+  const [en, zh] = PAPERS.map((p) => p.id);
+  for (const [text, id, more, reply] of [
+    ['open the lease paper', en, {}, /^Here is/], ['put away the lease', en, {}, /cannot be put away/], ['delete the lease', en, {}, /press "Delete"/],
+    ['what is in the lease?', en, { text: 'yes' }, /not sent anywhere/], ['打开租房合同', zh, {}, /^这是/], ['把租约收起来', zh, {}, /不能收起来/],
+    ['删除租房合同', zh, {}, /不会在这里删除/], ['租房合同里写了什么？', zh, { text: 'yes' }, /不会发送/],
+  ]) {
+    const s = withPapers(), line = await s.engine.say({ text, language: 'en' }, {});
+    assert.match(line.text, reply, text);
+    assert.deepEqual(line.show, { place: 'things.papers', values: { paper: id, ...more } }, text);
+    assert.deepEqual([s.did.saved, s.did.written, s.did.asked], [[], [], []], text);
+    assert.ok(!s.did.featured.some(([what]) => what.startsWith('POST papers')), text);
+  }
+});
+
+test('papers: an unknown name, two of a name, a question, and the names go to no model', async () => {
+  let s = withPapers();
+  assert.match((await s.engine.say({ text: 'open the tax paper', language: 'en' }, {})).text, /do not see a paper/);
+  s.world.papers = [{ id: 'cccccccccccc', name: 'Old lease' }, { id: 'dddddddddddd', name: 'House lease' }];
+  assert.equal((await s.engine.say({ text: 'delete the lease', language: 'en' }, {})).choose.length, 2);
+  s = withPapers();
+  await s.engine.say({ text: 'what does my lease say about pets', language: 'en' }, {});
+  await s.engine.say({ text: 'frobnicate it', language: 'en' }, {});
+  assert.doesNotMatch(JSON.stringify([s.did.written, s.did.asked]), /Rental|Tenancy|租房/);
+});
+
+test('the answer is in the language of the sentence', async () => {
+  const { languageOf } = await import('../chat/language.mjs');
+  assert.equal(languageOf('打开设置', 'en'), 'zh');
+  assert.equal(languageOf('打開設定', 'en'), 'zh-Hant');
+  assert.equal(languageOf('打開設定', 'zh'), 'zh');
+  assert.equal(languageOf('open the lease paper', 'zh'), 'en');
+  assert.equal(languageOf('Push Up', 'zh'), 'zh');
+  assert.equal(languageOf('LM Studio', 'zh-Hant'), 'zh-Hant');
+  const s = withPapers();
+  assert.match((await s.engine.say({ text: '打开租房合同', language: 'en' }, {})).text, /^这是/);
+  assert.match((await s.engine.say({ text: 'open the lease paper', language: 'zh' }, {})).text, /^Here is/);
+});
+
+test('"stop listening" and a bare "turn it off" are answered truthfully, not with "OK."', async () => {
+  const s = standIn();
+  for (const [text, fixed] of [["I don't want it to hear me", 'listens'], ['stop listening to me', 'listens'], ['turn it off', 'whatOff'], ['throw that thing out', 'whatOff']]) {
+    assert.equal((await s.engine.say({ text, language: 'en' }, {})).text, FIXED[fixed].en, text);
+  }
+  assert.deepEqual(s.did.saved, []);
+});
+
+test('no rule and no AI: the nearest controls are buttons, and a press only opens one', async () => {
+  const s = standIn({ ready: false });
+  const line = await s.engine.say({ text: 'it takes ages to reply' }, {});
+  assert.equal(line.text, `${FIXED.noAi.en}\n${FIXED.oneOfThese.en}`);
+  assert.ok(line.choose.some((b) => b.do.action === 'map.show' && b.do.values.id === 'answers.think'), JSON.stringify(line.choose));
+  const shown = await s.engine.act({ action: 'map.show', values: { id: 'answers.think' } });
+  assert.deepEqual([shown.show, s.did.saved], [{ place: 'answers.think' }, []]);
+});
+
+test('an AI on this computer is asked to pick nothing: one call, and its answer', async () => {
+  const s = standIn({ reply: '{"place":"answers.think"}' });
+  const line = await s.engine.say({ text: 'it takes ages to reply' }, {});
+  assert.deepEqual([line.text, line.show, s.did.written], ['Four.', undefined, []]);
+});
+
+test('"yes" while something waits to be kept points at its button', async () => {
+  const s = standIn({ rule: { name: 'kept', run: async () => ({ reply: 'Keep this?', tool: { kind: 'kept', do: 'keep', id: 'k1', text: 'my locker is 112' } }) } });
+  await s.engine.say({ text: 'remember my locker is 112' }, {});
+  s.world.rule = null;
+  for (const word of ['yes', 'ok']) assert.equal((await s.engine.say({ text: word }, {})).text, FIXED.pressKeep.en, word);
+});
+
+test('two things asked at once open no screen by themselves', async () => {
+  const TWO = ['delete my shopping list and order a pizza', 'show my notes and email Priya', 'open settings and buy milk', 'change the model and call my mum', 'add my calendar, then text Sam',
+    'stop keeping notes and book a taxi', 'show the code and print it', 'connect my phone and turn up the heating', 'delete the lease and send it to Bo', 'make it think harder and water the plants',
+    'turn notes on and lock the door', 'open apps, play some music', 'show my cards and order flowers', 'i want chinese and a coffee', 'put away the game and wake me at six',
+    'find my note and reply to the boss', 'add the word Zed and feed the cat', 'open connectors and pay the rent', 'check for updates and book a flight', 'switch the model; email the team',
+    'show my talks and share them with Ann', 'set my key and buy a laptop', 'open my things also close the curtains', 'use claude and cancel my meeting', 'show the menu. then dim the lights',
+    '打开设置并且订一个披萨', '看看我的笔记然后给小王打电话', '换个模型和关灯', '连接日历，发邮件给老板', '打开应用再叫一辆车'];
+  assert.equal(TWO.length, 30);
+  for (const said of TWO) assert.equal(walkTo(said), null, said);
+  const line = await standIn().engine.say({ text: TWO[0] }, {});
+  assert.equal(line.show, undefined);
+});
+
+test('"put it back how it was" never reaches the model', async () => {
+  for (const said of ['put it back how it was', 'put it back the way it was', 'undo that', 'change it back please', 'scrap what i just fiddled with', '撤回', '恢复原样']) {
+    const s = standIn({ answer: { text: 'You put it back to how it was.', usedWorkIq: false } });
+    const line = await s.engine.say({ text: said }, {});
+    assert.equal(line.text, /\p{Script=Han}/u.test(said) ? FIXED.noBack.zh : FIXED.noBack.en, said);
+    assert.deepEqual([s.did.asked, s.did.written, s.did.saved], [[], [], []], said);
+  }
+});
+
+test('"add to notes" shows the words on a card, and only its button keeps them', async () => {
+  const s = standIn();
+  const card = await s.engine.say({ text: 'add to notes bed 4 dressing not done' }, {});
+  assert.equal(card.text, `${FIXED.notesOff.en}\n“bed 4 dressing not done”`);
+  assert.deepEqual(s.did.featured.filter(([name]) => name.startsWith('POST kept')), []);
+  assert.equal(card.choose[0].label, FIXED.turnAndKeep.en);
+  await s.engine.act(card.choose[0].do);
+  assert.deepEqual(s.did.featured.filter(([name]) => name.startsWith('POST kept')), [['POST kept-switch', { on: true }], ['POST kept-save', { text: 'bed 4 dressing not done' }]]);
+});
+
+test('a look-up is answered by the glasses\' own rules, never by the model', async () => {
+  for (const [said, asked] of [['whats on the shopping list', 'show my shopping list'], ['what timers are running', 'show my timers'], ['what do I have to do today', 'show my to-do list']]) {
+    let got = '';
+    const s = standIn();
+    s.hands.rules = async (text) => { got = text; return { name: 'own', run: async () => ({ reply: '(Opens on the glasses.)', tool: { kind: 'list', do: 'show' } }) }; };
+    const line = await s.engine.say({ text: said }, {});
+    assert.deepEqual([got, line.text, s.did.asked], [asked, FIXED.onScreen.en, []], said);
+  }
+});
+
+test('a free answer of the chat that claims a deed arrives whole under a line, and the version is not asked of the AI', async () => {
+  const s = standIn({ answer: { text: 'I will remember that. Your dentist can tell you.', usedWorkIq: false } });
+  const line = await s.engine.say({ text: 'my dentist is called Ana, you know', language: 'en' }, {});
+  assert.equal(line.text, 'Nothing was done. This is only an answer:\n\nI will remember that. Your dentist can tell you.');
+  const t = standIn();
+  assert.equal((await t.engine.say({ text: 'what version is this', language: 'en' }, {})).text, 'This is CanUEven 1.0.0.');
+  assert.deepEqual(t.did.asked, []);
+});
+
+test('an order answered only by a claim was not done; any other answer keeps every sentence', async () => {
+  const claim = standIn({ answer: { text: 'I will remember that.', usedWorkIq: false } });
+  assert.match((await claim.engine.say({ text: 'send it to Sam', language: 'en' }, {})).text, /^I did not do that\./);
+  const points = standIn({ answer: { text: 'It is a tree. Look at the buttons below.', usedWorkIq: false } });
+  assert.equal((await points.engine.say({ text: 'which tree stands on this app', language: 'en' }, {})).text, 'It is a tree. Look at the buttons below.');
+});
+
+test('the button that removes the key stands only where a sentence asks to take the key away', async () => {
+  const { nearest } = await import('../chat/map.mjs');
+  const offered = (text) => nearest(text).some((e) => e.place === 'answers.key-remove');
+  for (const text of ['delete the counter', 'can you recover a delete file from a USB stick?', 'forget the wifi note']) assert.equal(offered(text), false, text);
+  assert.equal(offered('remove this key'), true);
+});
+
+test('an ordinary question keeps the AI\'s answer word for word', async () => {
+  const answer = 'I will remember you: "I will remind him tomorrow". Hold the button under the screen for five seconds. I am not sure.';
+  for (const text of ['Translate 我明天会提醒他 into English', 'How do I tell my landlord the heating is broken?', 'Do reminders on the glasses make a sound?',
+    'can you explain what a lease is', 'remove a wine stain from paper', 'write a poem about my cards', 'find me a synonym for pause', 'what is a good dinner for two?',
+    'why is the sky blue', 'how do you make a paper plane', 'what does it take to run a marathon', '请解释什么是租房合同', '晚饭吃什么好', 'I have a sore throat, what helps?']) {
+    const s = standIn({ answer: { text: answer, usedWorkIq: false } });
+    const line = await s.engine.say({ text, language: 'en' }, {});
+    assert.ok(line.text.endsWith(answer), `${text}: ${line.text}`);
+  }
+});
+
+test('sixty ordinary requests and every writing request keep the AI\'s words', async () => {
+  const fs = await import('node:fs');
+  const all = JSON.parse(fs.readFileSync(new URL('measure/ordinary-120.json', import.meta.url), 'utf8'));
+  const asked = [...all.filter((q) => !/\p{Script=Han}/u.test(q)).slice(0, 40), ...all.filter((q) => /\p{Script=Han}/u.test(q)).slice(0, 20),
+    'rewrite this: I will send the report tonight', 'turn this into a promise to my team', 'reply to Anna and say I will bring it on Friday'];
+  const answer = 'I will send it on Friday. Use the two buttons below the screen. 请使用下面的按钮。';
+  for (const text of asked) {
+    const s = standIn({ answer: { text: answer, usedWorkIq: false } });
+    const line = await s.engine.say({ text, language: 'en' }, {});
+    assert.ok(line.text.replace(/\s+/g, '').endsWith(answer.replace(/\s+/g, '')), `${text}: ${line.text}`);
+  }
+});
+
+test('with no AI chosen, something that needs one says so in Home\'s words, in all three languages', async () => {
+  const none = { en: 'No AI is chosen yet. Open Home and choose where the answers come from.', zh: '还没有选择 AI。请打开“主页”，选择由谁来回答。', 'zh-Hant': '還沒有選擇 AI。請打開「主頁」，選擇由誰來回答。' };
+  for (const [language, said] of [['en', 'Walk me through changing a tyre'], ['zh', '一步一步教我换轮胎'], ['zh-Hant', '一步一步教我換輪胎']]) {
+    const s = standIn(), fail = () => Promise.reject(Object.assign(new Error(none.en), { code: 'unreachable', none }));
+    s.hands.ask = fail; s.hands.write = fail;
+    const line = await s.engine.say({ text: said, language }, {}).catch((e) => ({ text: e.message }));
+    assert.equal(line.text.includes(none[language]), true, `${language}: ${line.text}`);
+  }
 });

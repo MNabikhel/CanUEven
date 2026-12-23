@@ -42,11 +42,15 @@ const RUN_ON = [new RegExp(`(\\btimer (?:for )?[\\w-]+(?: and a half)? (?:minute
 
 // "six minutes, start six minutes": the length said, and said again with "start"
 const SAID_TWICE = /^\s*((?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty|sixty|ninety) (?:minutes?|mins?|hours?|seconds?))[,.;]? start (?:a |the )?\1[.!\s]*$/i;
+// A stutter, as speech-to-text writes it: "add add bread", "put eggs on on the list", 把把牛奶. And "thirty" said with a t or a d.
+const STUTTER = /\b(add|put|set|start|stop|cancel|delete|remove|clear|take|read|show|make|can|pause|on|to|the|a|my|at|me)(?:,? +\1\b)+/gi;
+const THIRTY = /\b((?:at|by) (?:\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)) (?:turdy|tirdy|tirty|therty)\b/gi;
+
 /** The sentence without what only makes it polite. */
 export function cleaned(text) {
   const s = String(text ?? '');
-  if (/\p{Script=Han}/u.test(s)) return ZH_RUN_ON.reduce((t, r) => t.replace(r, '$1，'), s.replace(ZH_OPENING, '').replace(ZH_GIVE, '计时')) || s;
-  const plainer = s.replace(/[’‘]/g, "'").replace(MINDING, (all, v) => ({ sett: 'set', putt: 'put' })[v.toLowerCase()] ?? v).replace(OPENING, '').replace(TODO, 'add $1 to $2 $3');
+  if (/\p{Script=Han}/u.test(s)) return ZH_RUN_ON.reduce((t, r) => t.replace(r, '$1，'), s.replace(/(^|[，,。])把{2,}/gu, '$1把').replace(ZH_OPENING, '').replace(ZH_GIVE, '计时')) || s;
+  const plainer = s.replace(/[’‘]/g, "'").replace(STUTTER, '$1').replace(THIRTY, '$1 thirty').replace(MINDING, (all, v) => ({ sett: 'set', putt: 'put' })[v.toLowerCase()] ?? v).replace(OPENING, '').replace(TODO, 'add $1 to $2 $3');
   return RUN_ON.reduce((t, r) => t.replace(r, '$1, '), given(plainer.replace(SAID_TWICE, 'set a timer for $1'))).trim() || s;
 }
 // ---- the one rule for questions -----------------------------------------------------------

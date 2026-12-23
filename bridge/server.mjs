@@ -32,8 +32,7 @@ import {
   hostOnInternet, hasSpeech, pcmToFloat32, cleanTranscript, cleanReply, noAnswer, phoneTargets, onlyEncrypted, onlyFromAnywhere, isLocalOnlyHost, qrSvg, isLocalHost, speechLanguages,
   likeliest, lanInterfaces, languageNote, nowNote, isChinese, forgetAfterMs, makeForgetting, cameOverVpn, splitReply,
   speechModelProblem, isWebPage, retryLater, oneAtATime, sttServerError, sttCommandError, isBatchFile, speechPartMessage, withoutPaths,
-  openInBrowser, plainSaveError, writeText, fitsMemory, tooSmallForAModel, savedKey, whisperFeatures,
-} from './lib.mjs';
+  openInBrowser, plainSaveError, writeText, fitsMemory, tooSmallForAModel, savedKey, whisperFeatures, phonePage, phonePages } from './lib.mjs';
 import { workIqConfig, withSource, programLookUp, NEEDS_ENCRYPTION } from './workiq.mjs';
 import { toolProgram, stopAllNow, STOPPED as WORK_IQ_STOPPED } from './mcp.mjs';
 import { makeProvider } from './providers.mjs';
@@ -44,13 +43,15 @@ import { runningText, stateText } from './app/print.mjs';
 import { say } from './app/say.mjs';
 import { runningCopyAnswers, againNote, AGAIN_FRESH_MS } from './app/again.mjs';
 import { checkForUpdate, downloadUpdate, updateState, forgetUpdate, isCheckout, updateSource, proxyInWay } from './update.mjs';
+import { netFetch } from './proxy.mjs';
 import {
   APP_RULES, BUILDER, MAX_REQUEST, appRequest, appName, buildMessages, extractHtml, NOT_AN_APP, codeProblem, appProblem, withReporter, makeStore, newAppId,
 } from './apps.mjs';
+import { typedHere } from './features/reminders.mjs';
 import { glassApps } from './features/glassapps.mjs';
 import { connectorsFor } from './connectors/index.mjs';
 import { makeMaker, DECLINED } from './builder/maker.mjs';
-import { whoBuilds, sendToBuild } from './builder/stays.mjs';
+import { whoBuilds, sendToBuild, holdsBack, looksWith, lookFirst, DAY_MS, TODAY } from './builder/stays.mjs';
 import { makeBuilder, buildChanges, chosen as chosenBuilder, builderView, bestOf, nameOf, sameBuilder, chosenModel as chosenBuildModel } from './builder/model.mjs';
 import { wishFor, answerKind, changeFor, whereFor } from './builder/wish.mjs';
 import { mayUse, OWN } from './assistant/allowed.mjs';   // chat: off means off
@@ -62,14 +63,15 @@ import { whereIs } from './features/said.mjs';
 import { againIn, putRightIn } from './features/talk.mjs';
 import { fixesNote } from './features/kept.mjs';
 import { FEATURES, featureFor, featureRoute, forgetFeatures } from './features/index.mjs';
-import { noteOrder } from './features/takeback.mjs';
+import { noteDeed, noteOrder, takeDeed } from './features/takeback.mjs';
+import { ofAThing } from './features/thread.mjs';
 import { wordsToHear as readWords, putRight } from './features/speech.mjs';
 import { MODEL, hearsAll, modelHere, fetchModel, removeDamaged, openModel } from './speech.mjs';
 import { makeListening, finished, steady, soFar } from './listening.mjs';
 import { makeChat } from './chat/index.mjs';   // chat:
 import { makePages } from './pages.mjs';
 import { AGAIN, askAgain, rightLanguage, nothingNew, nothingText, onlyNew, spokenAgain, correction, straight, opening } from './answers.mjs';
-import { honest } from './assistant/nothing.mjs';
+import { SORT, untag, untagPartial, untagMessage, isOrder, offers, meantLine, above, lineAbove, didYouMean } from './assistant/meant.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const paths = dataPaths(here);
@@ -287,6 +289,13 @@ function stopWorkIqProgram() { workIqProgram?.stop(); workIqProgram = null; }
 // the program is not enough: LM Studio looks up by itself, and an answer may be in the making from what was found.
 let workIqChanged = new AbortController();
 let workIqLeftAt = 0;                                                   // when it was last switched off or changed
+// The moment Work IQ was last on (a time, nothing else) is kept beside the settings, so that a restart does not forget
+// it. With it on at the start, or a note that cannot be read: now.
+const workIqNote = path.join(paths.local, 'workiq-on-at');
+function noteWorkIq() {
+  workIqLeftAt = Date.now();
+  try { fs.mkdirSync(paths.local, { recursive: true }); fs.writeFileSync(workIqNote, String(workIqLeftAt)); } catch { /* it holds until CanUEven is closed */ }
+}
 /** For one question. cancel: what the model is to be called off by. end(e): the error to show for e. */
 function untilWorkIqChanges(workIq, cancel) {
   const off = workIq ? workIqChanged.signal : null;
@@ -313,10 +322,10 @@ function notElsewhere(then, zh) {
 function chat(text, options = {}) {
   return inTurn(() => answer(text, options));
 }
-async function answer(text, { onProgress = null, cancel = null, encrypted = false, cameIn = forgotten, zone = '', turn = '', cameWith = cfg }) {
+async function answer(text, { onProgress = null, cancel = null, encrypted = false, cameIn = forgotten, zone = '', turn = '', cameWith = cfg, sort = false, system: own = '' }) {
   if (cancel?.aborted) throw new Error('The question was cancelled.');
   notElsewhere(cameWith, isChinese(text));
-  const { provider, system, nameLanguage, chinese, forgetAfterMs, workIq, think } = cfg;   // the settings as they are when the question starts
+  const { provider, system = '', nameLanguage, chinese, forgetAfterMs, workIq, think } = { ...cfg, ...(own ? { system: own } : {}) };   // the settings as they are when the question starts
   // Work IQ may have been switched on while this question waited its turn: the rule that
   // another device gets answers only over an encrypted connection holds now, too.
   // A caller that does not say how the question came in counts as not encrypted.
@@ -339,9 +348,12 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
     const note = nowNote(text, Date.now(), zone, chinese) + (nameLanguage ? languageNote(text, chinese) : '');     // for the model only: not shown, not kept
     const asked = note ? [...asBefore.slice(0, -1), { role: 'user', content: text + note }] : asBefore;
     await loadScripts();                                                  // the answer is written in the chosen characters, also while it streams
-    const progress = onProgress && ((p) => { sofar = p.answer && !opening(p.answer) ? scriptNow(straight(p.answer), chinese) : ''; onProgress({ ...p, answer: sofar }); });
+    const sorts = sort && !workIq;                                        // the model says "order" or "question" first (assistant/meant.mjs)
+    // while it streams, nothing is seen that is replaced later: an answer that may get the line above it is held
+    const progress = onProgress && ((p) => { const now = sort && !workIq ? untag(p.answer) : null, said = now && above(text, now.text, now.said) ? '' : sorts ? untagPartial(p.answer) : p.answer; sofar = said && !opening(said) ? scriptNow(straight(said), chinese) : ''; onProgress({ ...p, answer: sofar }); });
     // a look-up in Work IQ is left to the model's own way of working; a plain question skips the thinking unless it is wanted
-    const { message, model, tools, canThinkLess, refused, left = 0 } = await provider.ask({ system, history: asked, onProgress: progress, cancel: until.cancel, needs: 1, ...(workIq ? { workIq, lookUp: lookUpFor(workIq) } : { think }) });
+    const { message: written, model, tools, canThinkLess, refused, left = 0 } = await provider.ask({ system: sorts ? system + SORT : system, history: asked, onProgress: progress, cancel: until.cancel, needs: 1, ...(workIq ? { workIq, lookUp: lookUpFor(workIq) } : { think }) });
+    const { said: verdict, message } = sorts ? untagMessage(written) : { said: '', message: written };
     until.check();
     // the oldest turns that the model had no room for are forgotten: with them, the next question would not fit either
     talk.splice(0, left);
@@ -353,11 +365,16 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
     if (message?.stopped === 'length' && splitReply(message.content, message.reasoning_content || message.reasoning).answer) reply += '...';
     // no answer came, only a note for the wearer (also when the service declined): keep neither it nor
     // the question, so the model does not see the note as its own words and copy it next time
-    if (refused || noAnswer(message)) talk.splice(talk.indexOf(mine), 1);
+    // the answer arrives whole. After an order nobody took, or a claim, a line stands above it (assistant/meant.mjs);
+    // where all of it claims or agrees to an order, it was not done, and neither is kept
+    const kind = sort && !refused && !tools?.used?.length && !noAnswer(message) ? above(text, reply, verdict) : '';
+    const order = kind === 'all';
+    if (order || refused || noAnswer(message)) talk.splice(talk.indexOf(mine), 1);
     else { talk.push({ role: 'assistant', content: reply, turn, workIq: Boolean(tools?.used?.length) }); aside = false; }
     if (workIq) workIqError = '';
     // while Work IQ is on, every answer says whether it was looked up or is the model's own words
-    return { reply: scriptNow(withSource(reply, tools, Boolean(workIq)), chinese), model, usedWorkIq: Boolean(tools?.used?.length) };
+    const whole = kind === 'line' ? [lineAbove(text), reply, didYouMean(text, offers(text, mayUse(paths.kept)))].filter(Boolean).join('\n\n') : reply;
+    return { reply: scriptNow(withSource(whole, tools, Boolean(workIq)), chinese), model, usedWorkIq: Boolean(tools?.used?.length), order, offered: kind === 'line' };
   } catch (thrown) {
     const e = until.end(thrown);
     // Stopped with a tap (or the phone went away) while the answer was being written: what the
@@ -464,7 +481,7 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
   let kept = false;                                                        // did the feature make its answer part of the conversation
   const now = cfg, zh = isChinese(text), chinese = now.chinese;            // the settings as they are when the question starts
   return {
-    text, zh, typed, tools, about, has, timers, last, hour12, encrypted, here, cancel, zone, aside, before, cfg: now, since, turn, features: FEATURES,
+    page: phonePage(), text, zh, typed, tools, about, has, timers, last, hour12, encrypted, here, cancel, zone, aside, before, cfg: now, since, turn, features: FEATURES,
     lang: zh ? (chinese === 'traditional' ? 'zh-Hant' : 'zh') : 'en',
     mark: now.workIq ? withSource(zh ? '字' : 'x', null, true).split('\n').at(-1) : '',
     script: (t) => inChosenScript(t, chinese),
@@ -526,6 +543,8 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
         content = cut ? `${sofar}...` : sofar.slice(0, sofar.lastIndexOf('\n') + 1);           // without the line it was in the middle of
       } finally { endAnswer(); }
       if (stopped === 'length') ranOut?.();                              // the longest length allowed: the end is missing
+      // the line it was in the middle of is no card, row, item or step
+      if (stopped === 'length' && !show && !asIs && content.includes('\n')) content = content.slice(0, content.lastIndexOf('\n') + 1);
       if (whole && stopped === 'length') return '';
       const { answer: said } = splitReply(content, '', { tidy: false });
       return asIs ? said : inChosenScript(said, chinese);
@@ -544,6 +563,9 @@ function fromTools(header) {
  *  page whose fields have all been empty (since) after Work IQ was last on. No mark, as from an old window, stays here. */
 const freeWords = (body) => body?.stays === false && Number(body.since) > workIqLeftAt;
 const stays = (body) => Boolean(cfg.builder?.provider.cloud) && !freeWords(body);
+// A window that was open before this rule says nothing: nothing is sent, and it is told what to do. Its field keeps the words.
+const OLD_WINDOW = 'Copy your words, reload this page, then press again.';
+const newWindow = (body) => { if (cfg.builder?.provider.cloud && body?.since === undefined) throw Object.assign(new Error(OLD_WINDOW), { status: 409 }); };
 
 async function featureAnswer(where, req, res, name, query) {
   const fn = featureRoute(where, req.method, name);
@@ -555,7 +577,7 @@ async function featureAnswer(where, req, res, name, query) {
     try { body = /json/.test(req.headers['content-type'] || '') ? JSON.parse(raw.toString() || '{}') : raw; }    // an object, or the bytes as they came
     catch { throw Object.assign(new Error('That was not valid JSON.'), { status: 400 }); }              // its own message would put what was sent in the log
   }
-  if (where === 'pc' && /^own-apps-(build|change)$/.test(name) && stays(body)) body = { ...body, stays: true };
+  if (where === 'pc' && /^own-apps-(build|change)$/.test(name)) { newWindow(body); if (stays(body)) body = { ...body, stays: true }; }
   const gone = new AbortController();                                    // the phone left: stop the model
   res.on('close', () => { if (!res.writableEnded) gone.abort(); });
   // what went wrong can repeat what was said: it goes back to the asker, never into the log, LOG_TEXT=1 or not
@@ -599,13 +621,14 @@ const maker = makeMaker({
 
 // chat: the line at the foot of the computer's page (chat/index.mjs), and all it may use of the bridge. Nothing here
 // deletes, takes a key, or hands out the bridge key, an address or a path.
-const CHAT_PC = new Set(['setup', 'own-apps', 'connect', 'shortcut', 'words', 'assistant-may'].map((n) => `GET ${n}`).concat(
-  ['assistant-may', 'words', 'shortcut', 'own-apps-build', 'own-apps-change', 'own-apps-repair', 'own-apps-undo', 'own-apps-redo', 'own-apps-drop', 'glassapps-back', 'connect-example', 'connect-remove', 'connect-set', 'kept-switch'].map((n) => `POST ${n}`)));
+const CHAT_PC = new Set(['setup', 'own-apps', 'connect', 'shortcut', 'words', 'assistant-may', 'papers', 'kept'].map((n) => `GET ${n}`).concat(
+  ['assistant-may', 'words', 'shortcut', 'own-apps-build', 'own-apps-change', 'own-apps-repair', 'own-apps-undo', 'own-apps-redo', 'own-apps-drop', 'glassapps-back', 'connect-example', 'connect-remove', 'connect-set', 'kept-switch', 'kept-save'].map((n) => `POST ${n}`)));
 const CHAT_DO = new Set(['POST did-undo', 'POST did-seen']);              // the assistant's
 async function chatFeature(method, name, body) {
   const key = `${method} ${name}`, where = CHAT_PC.has(key) ? 'pc' : CHAT_DO.has(key) ? 'phone' : '';
   // for Take back only: the made-up sample can be disconnected again, and one word removed, never anything else
-  const tooMuch = (key === 'POST connect-remove' && !/^example(?:-\d+)?$/.test(body?.id)) || (key === 'POST words' && body?.removeAll !== undefined);
+  const tooMuch = (key === 'POST connect-remove' && !/^example(?:-\d+)?$/.test(body?.id)) || (key === 'POST words' && body?.removeAll !== undefined)
+    || (key === 'POST kept-save' && body?.id !== undefined);                  // a new note only: none is changed
   const fn = !tooMuch && where && featureRoute(where, method, name);
   if (!fn) throw new Error('That is not something the chat can do.');
   return (await fn(featureContext({ here: true, encrypted: true }), { query: new URLSearchParams(), body: body ?? null })) ?? {};
@@ -627,7 +650,7 @@ async function chatRules(text, at = {}) {
     does: wanted.asked.do, app: wanted.asked.do === 'change' ? wanted.asked.id : undefined,
     async run() {
       aside = true;                                                       // as in ask-text
-      const { reply, tool, still, also, ask } = await wanted.feature.run(wanted.asked, ctx).finally(idleFromNow).catch(fromQuestion);
+      const { reply, tool, still, also, ask } = await typedHere(await wanted.feature.run(wanted.asked, ctx).finally(idleFromNow).catch(fromQuestion), wanted.asked, ctx);
       if (still) aside = ctx.aside;
       const shown = (t) => ({ ...t, lang: t.lang ?? ctx.lang, ...(COMES_BACK.includes(t.kind) ? { since: ctx.since } : {}) });
       // the whole of what the rule made, for chat/assistant.mjs: also, an order done behind; ask, the question said with it
@@ -648,17 +671,20 @@ function chatOff({ feature, asked }) {
   const named = own ? null : asked.app ?? appList().concat(maker.names()).find((a) => a.id === app);
   return own ? { en: own.en, zh: own.zh } : { en: named?.name ?? 'That app', zh: named?.zh?.name ?? named?.name ?? '这个应用' };
 }
+/** For the chat on the computer, not the glasses: an AI told what it cannot do there guesses less. */
+const CHAT_SYSTEM = 'You are the chat inside the app CanUEven on the person\'s computer. You cannot see or change their settings, calendar, lists, notes or what is on their glasses, unless it is given to you here. Never say that you did, will do or remember something. About CanUEven\'s own settings, privacy, price or versions do not guess: say "I am not sure. Look at the buttons below or in the help." Otherwise answer normally and briefly, in plain text, in the language of the question.';
 /** An ordinary question, as one typed on this computer. */
 async function chatAsk(text, { signal = null, onWords, language, came = chatMark() } = {}) {
   // chosen while the sentence was being worked on: what was typed for this computer does not go to a service
   if (came.where !== chatWhere()) throw Object.assign(new Error(language === 'en' ? 'The AI was changed meanwhile. Send it again.' : '这期间换了 AI。请再发一次。'), { status: 409, said: true });
   aside = true;
-  const got = await chat(text, { onProgress: onWords ? (p) => { if (p.answer) onWords(p.answer); } : null, cancel: signal, encrypted: true, cameIn: came.forgotten, turn: newTurn() }).catch((e) => {
+  const got = await chat(text, { system: cfg.system === DEFAULT_SYSTEM ? CHAT_SYSTEM : '', onProgress: onWords ? (p) => { if (p.answer) onWords(p.answer); } : null, cancel: signal, encrypted: true, cameIn: came.forgotten, turn: newTurn(), sort: true }).catch((e) => {
     if (e.code === 'unreachable' && !cfg.provider.cloud && lmStudioStarting(cfg.llmUrl)) e = Object.assign(new Error(LM_STARTING_ASKED), { code: e.code });
     else if (e.none && language !== 'en') e = Object.assign(new Error(e.none[language] ?? e.none.zh), { code: e.code });
     throw Object.assign(e, { said: true, question: true });
   });
-  return { text: got.reply, usedWorkIq: got.usedWorkIq };
+  const meant = got.order || got.offered ? offers(text, mayUse(paths.kept)) : [];
+  return { text: got.order ? meantLine(text, meant) : got.reply, raw: got.reply, usedWorkIq: got.usedWorkIq, order: Boolean(got.order), meant };
 }
 const chatWhere = () => (cfg.provider.cloud ? (serviceOf(env) === 'anthropic' ? 'claude' : 'chatgpt') : whereIs(cfg.llmUrl) === 'here' ? 'here' : 'far');
 const chatMark = () => ({ forgotten, where: chatWhere() });
@@ -691,10 +717,29 @@ function markPages() {
 }
 const pageStays = (page) => page.stays === true || (page.stays !== false && workIqKnown);
 markPages();
+if (cfg.workIq) noteWorkIq();
+else try { workIqLeftAt = Number(fs.readFileSync(workIqNote, 'utf8')) || Date.now(); } catch (e) {
+  // no note, but Work IQ has been set up here (by a version that wrote none): taken as today, once
+  if (e.code !== 'ENOENT') workIqLeftAt = Date.now();
+  else try { if (/^\s*WORK_IQ\w*=(?!\s*(?:0|false|off|no)?\s*$)/mi.test(fs.readFileSync(paths.settings, 'utf8'))) noteWorkIq(); } catch { /* no settings file yet */ }
+}
+holdsBack(() => Boolean(cfg.workIq) || Date.now() - workIqLeftAt < DAY_MS);
+// In the day after it was switched off, a press on the computer's screen is shown the words first, and only the
+// ticket that came with that question, for those very words, sends them. Once.
+const looks = new Map();                   // ticket -> the hash of the words it was shown with
+looksWith((body, words) => {
+  if (!cfg.builder?.provider.cloud || cfg.workIq || body?.stays === true || Date.now() - workIqLeftAt >= DAY_MS) return false;
+  const text = String(words ?? ''), hash = crypto.createHash('sha256').update(text).digest('hex');
+  if (body?.look && looks.get(body.look) === hash) { looks.delete(body.look); return true; }
+  const look = crypto.randomBytes(12).toString('hex');
+  looks.set(look, hash);
+  if (looks.size > 20) looks.delete(looks.keys().next().value);
+  throw Object.assign(new Error(TODAY), { status: 409, look: { look, words: text, to: decliner(cfg.builder.provider), until: workIqLeftAt + DAY_MS } });
+});
 
 /** Start building an app, or changing the app with this id. Returns at once. */
 const CANNOT_START = 'The new version had a mistake in its code and could not start. Ask again, or ask for something smaller.';
-function startBuild(request, id = '', { stays = false, tapped = false, then = cfg.builder } = {}) {
+function startBuild(request, id = '', { stays = false, tapped = false, looked = false, then = cfg.builder } = {}) {
   const want = String(request ?? '').replace(/\s+/g, ' ').trim();
   if (!want) throw Object.assign(new Error('Describe what to build first.'), { status: 400 });
   if (want.length > MAX_REQUEST) throw Object.assign(new Error(`Keep the description under ${MAX_REQUEST} characters.`), { status: 400 });
@@ -708,7 +753,7 @@ function startBuild(request, id = '', { stays = false, tapped = false, then = cf
   if ([...jobs.values()].filter((j) => j.state === 'building').length >= 3) {
     throw Object.assign(new Error('Three apps are being built already. Wait for one to finish.'), { status: 429 });
   }
-  const job = { id: id || newAppId(), request: want, state: 'building', error: '', written: 0, thinking: 0, waiting: true, startedAt: Date.now(), change: Boolean(id), here: null, tapped, stays: stays === true || stayed.has(mark(want)) || Boolean(before && pageStays(before)) };
+  const job = { id: id || newAppId(), request: want, state: 'building', error: '', written: 0, thinking: 0, waiting: true, startedAt: Date.now(), change: Boolean(id), here: null, tapped, looked, stays: stays === true || stayed.has(mark(want)) || Boolean(before && pageStays(before)) };
   whoBuilds(job, cfg.builder);                                            // refuses when it has to stay here and there is no model here
   jobs.set(job.id, job);
   buildInTurn(async () => {
@@ -955,6 +1000,9 @@ function letStandardGo() {
   const standard = speechModels.get(WHISPER);
   standard?.then(() => { if (cfg.sttModel === MODEL.name && speechModels.get(WHISPER) === standard) speechModels.delete(WHISPER); }, () => {});
 }
+let proxyMet = '';                                        // what the proxy did to the last download: the library drops it
+/** The download of a speech model goes through the computer's proxy, where one is set (proxy.mjs). */
+const speechGet = (input, init) => netFetch(input, init).catch((e) => { proxyMet = e.proxyKind ?? proxyMet; throw e; });
 /** One download of a speech model: said in the start window, and tried again only after a pause. */
 async function fetchSpeech(name, force, started, get) {
   const before = force ? null : speechRetry.blocked(name);
@@ -963,12 +1011,13 @@ async function fetchSpeech(name, force, started, get) {
   console.log(`Downloading the speech model ${name} from huggingface.co (one time${mb ? `, about ${mb} MB` : ''})...`);
   downloading.set(name, null);
   started();
+  proxyMet = '';
   try { return await get(); } catch (e) {
     downloading.delete(name);
     if (name === MODEL.name && cfg.sttModel !== name) { console.log('The download of the speech model was stopped: it is no longer chosen in Settings.'); throw e; }
     // the library's own words ("fetch failed") say nothing to a person: they go to this window only
     if (!e?.notOpened) console.log(`The speech model download failed: ${withoutPaths(e?.message ?? e)}`);
-    const plain = e?.notOpened ? e : new Error(speechModelProblem([e?.message, e?.code, e?.cause?.code].filter(Boolean).join(' '), name, { mb, isDefault: Boolean(mb), proxy: proxyInWay('https://huggingface.co') }));
+    const plain = e?.notOpened ? e : new Error(speechModelProblem([e?.message, e?.code, e?.cause?.code].filter(Boolean).join(' '), name, { mb, isDefault: Boolean(mb), proxy: await proxyInWay('https://huggingface.co'), proxyKind: e?.proxyKind ?? e?.cause?.proxyKind ?? proxyMet }));
     speechRetry.failed(name, plain);
     console.log(`Speech-to-text: NOT READY. ${plain.message}`);
     throw plain;
@@ -995,7 +1044,7 @@ async function betterSpeech(name, force, started) {
   const folder = path.join(paths.models, MODEL.folder);
   const choice = betterChoice = new AbortController(), wanted = () => { if (cfg.sttModel !== name) throw new Error('the choice was taken back'); };
   const fetched = !modelHere(folder, MODEL);
-  if (fetched) await fetchSpeech(name, force, started, () => fetchModel(folder, { model: MODEL, signal: choice.signal, progress: (part) => { wanted(); if (downloading.has(name)) downloading.set(name, part); } }));
+  if (fetched) await fetchSpeech(name, force, started, () => fetchModel(folder, { model: MODEL, get: speechGet, signal: choice.signal, progress: (part) => { wanted(); if (downloading.has(name)) downloading.set(name, part); } }));
   let speech;
   try { speech = await openModel(folder, ort); } catch (e) {
     const plain = notOpened(e);
@@ -1091,6 +1140,7 @@ async function whisper(name, force, started) {
   try { tf = await import('@huggingface/transformers'); } catch (e) { throw await noSpeechPart(e); }
   hearFileErrors();
   tf.env.cacheDir = paths.models;
+  tf.env.fetch = speechGet;
   const load = () => tf.pipeline('automatic-speech-recognition', name, { dtype: 'q8' });
   tf.env.allowRemoteModels = false;                                       // use the copy on disk: no network at all
   const standard = name === WHISPER && !env.STT_MODEL;                    // a model somebody named in STT_MODEL is theirs: never judged or deleted
@@ -1222,7 +1272,7 @@ async function languageGuess({ tf, asr }, sound, allowed) {
 let scripts = null;
 // Where the converter writes a wrong or unusual character. Answers and a person's own notes pass through here: only what
 // cannot change what a sentence means belongs in this list, never one word for another (the screens have their own list).
-const CHARACTERS = [[/臺/g, '台'], [/賬/g, '帳'], [/版本里(?!程)/g, '版本裡'], [/加里面(?!包)/g, '加裡面']];
+const CHARACTERS = [[/臺/g, '台'], [/賬/g, '帳'], [/版本里(?!程)/g, '版本裡'], [/加里面(?!包)/g, '加裡面'], [/“/g, '「'], [/”/g, '」']];
 async function loadScripts() {
   try {
     scripts ??= await import('opencc-js').then((o) => ({
@@ -1452,6 +1502,7 @@ async function health(quick = false) {
     ok: false, showThinking,
     off: FEATURES.flatMap((f) => (f.ready && !f.ready(featureContext()) ? [f.name] : f.lacks?.(featureContext()) ?? [])),      // features and single examples that cannot be used now, for the examples of what to say (glasses/sayings.js)
     services: servicesNow(),
+    ...(workIqLeftAt ? { workIqAt: workIqLeftAt } : {}),
     workIq: workIq ? { on: true, via: workIq.via, ...(workIq.server ? { server: workIq.server } : {}), ...(workIqError ? { error: workIqError } : {}) } : { on: false },
     llm: { provider: provider.name, cloud: provider.cloud, ...(provider.cloud ? {} : { url: llmUrl, at: whereIs(llmUrl) }), ok: false },
     stt: { mode: sttMode, at: sttMode === 'server' ? whereIs(sttUrl) : 'here', model: sttMode === 'command' ? undefined : sttModel, languages, chinese, sendAfterPause: false, ok: false },
@@ -1511,6 +1562,7 @@ async function health(quick = false) {
 
 // ---- the app's own screen on this PC ----------------------------------------------------
 let phoneSeenAt = 0;                       // when another device last used the bridge key
+let phoneHost = '';                        // the address of this computer it asked for
 let phoneSeenSafelyAt = 0;                 // the same, but only over an encrypted connection
 let phoneOldCodeAt = 0;                    // when another device last came with a key that is not this bridge's: an old code
 let phoneRefusedAt = 0;                    // when another device was last turned away: Work IQ is on, and it came in over plain Wi-Fi
@@ -1619,7 +1671,7 @@ async function applySettingsNow(input, overtaken) {
   autoLoadFailedAt = 0; loadFailed = false;                               // something changed: the phone's sign of life may try again
   for (const [name, value] of Object.entries(changes)) { if (value) env[name] = value; else unset(env, name); }
   if (wantsWindow) forgetNoWindow(windowNote);                            // asked for again: the next start tries once more
-  if (otherWorkIq && cfg.workIq) workIqLeftAt = Date.now();
+  if (otherWorkIq && (cfg.workIq || fresh.workIq)) noteWorkIq();
   cfg = fresh;
   markPages();
   if (otherWorkIq) { workIqChanged.abort(); workIqChanged = new AbortController(); }
@@ -1809,8 +1861,11 @@ function fromOwnScreen(req) {
 // chat: the next four were inside pcOnly: the chat does the same things
 /** How the phone reaches this computer, and what else the screen looks at. No address with the key. */
 async function pcView() {
+  const ways = await targets();
   return {
-    targets: (await targets()).map(({ label, step, kind, otherVpn }) => ({ label, step, kind, otherVpn })), phoneSeenAt, phoneRefusedAt, phoneOldCodeAt,
+    // the address the phone used is none of this computer's any more: it went to another network
+    addressChanged: Boolean(phoneHost && ways.length && !ways.some((t) => new URL(t.url).hostname === phoneHost)),
+    targets: ways.map(({ label, step, kind, otherVpn }) => ({ label, step, kind, otherVpn })), phoneSeenAt, phoneRefusedAt, phoneOldCodeAt,
     encryptedOnly: Boolean(cfg.workIq), localOnly: LOCAL_ONLY, port: PORT, platform: process.platform,
     simulator: { available: Boolean(simulatorProgram()), open: Boolean(simulator) }, version: VERSION,
     wishesTo: cfg.builder?.provider.cloud ? SERVICES[cfg.builder.service]?.company ?? '' : '',      // wishes for apps leave this computer for this company
@@ -1860,9 +1915,9 @@ async function pcOnly(req, res, route, query, version) {
   if (!fromOwnScreen(req)) return send(res, 403, 'text/plain', 'not from this app');
   if (app) {
     const [, id, what] = app;
-    if (!id) { const asked = await readJson(req); return json(res, 200, { ok: true, id: startBuild(asked.request, '', { stays: asked.stays === true || stays(asked), tapped: true }).id }); }
+    if (!id) { const asked = await readJson(req); newWindow(asked); return json(res, 200, { ok: true, id: startBuild(asked.request, '', { stays: asked.stays === true || stays(asked), tapped: true, looked: !stays(asked) && lookFirst(asked, asked.request) }).id }); }
     let asked;
-    if (what === 'change') return json(res, 200, { ok: true, id: startBuild((asked = await readJson(req)).request, id, { stays: asked.stays === true || stays(asked), tapped: true }).id });
+    if (what === 'change') return newWindow(asked = await readJson(req)), json(res, 200, { ok: true, id: startBuild(asked.request, id, { stays: asked.stays === true || stays(asked), tapped: true, looked: !stays(asked) && lookFirst(asked, asked.request) }).id });
     if (what === 'open') {
       if (jobs.get(id)?.state === 'failed') jobs.delete(id);              // a change that failed has been seen
       return json(res, 200, { ok: true, url: `/t/${ticketFor(id)}/` });
@@ -1935,8 +1990,17 @@ async function api(req, res, route, query) {
   // Work IQ is on and this device came in over a connection that is not encrypted: it gets no answers
   const refused = Boolean(cfg.workIq) && !encrypted;
   if (/^(?:do\/|ask-|chat(?:\/|$))/.test(route)) forgetIfOld();           // chat/: a sentence typed on the computer
+  if (req.method === 'POST' && (route === 'ask-audio' || route === 'ask-text' || route === 'ask-again' || route.startsWith('chat/'))) {
+    // In the day after Work IQ, words go to a company only from a page that shows that company as the one answering:
+    // a page that still says "this computer" holds words that were meant for it.
+    if (cfg.provider.cloud && !cfg.workIq && Date.now() - workIqLeftAt < DAY_MS && req.headers['x-canueven-shown'] !== cfg.provider.name) {
+      const who = decliner(cfg.provider);
+      req.resume();
+      return json(res, 409, { error: `Your AI is ${who} now. Ask again to send this there. 现在回答的是 ${who}。请再问一次，才会发过去。` });
+    }
+  }
   // a device that is turned away is not "connected": Home says why instead
-  if (!local) { if (refused) phoneRefusedAt = Date.now(); else phoneSeenAt = Date.now(); if (encrypted) phoneSeenSafelyAt = phoneSeenAt; }
+  if (!local) { if (refused) phoneRefusedAt = Date.now(); else phoneSeenAt = Date.now(); if (encrypted) phoneSeenSafelyAt = phoneSeenAt; if (!refused) phoneHost = String(req.headers.host || '').toLowerCase().replace(/:\d+$/, ''); }
   else if (await pcOnly(req, res, route, query, version) !== false) return;
   if (req.method === 'GET' && (route === '' || route === 'index.html')) return page(req, res, 'app.html');
   if (req.method === 'GET' && /^(?:sdk|glasses\/.*)\.js$/.test(route)) return script(req, res, route, version);
@@ -1988,8 +2052,10 @@ async function api(req, res, route, query) {
     let instead = null;                                                   // ... and the timers that one has started
     let corrected = false;                                                // they are put right, not misheard: "undo" brings them back
     if (route === 'ask-text') {
-      try { text = String(JSON.parse(body.toString() || '{}').text ?? '').trim().slice(0, 4000); } catch { /* bad JSON */ }
+      try { text = String(JSON.parse(body.toString() || '{}').text ?? '').trim(); } catch { /* bad JSON */ }
       if (!text) return json(res, 400, { error: 'Type a question first.' });
+      // never cut without a word: a longer text is refused, and says how to get it read
+      if (text.length > 4000) return json(res, 400, { error: isChinese(text) ? '太长了：一次最多 4000 个字。请分几次发送。' : 'That is too long: up to 4,000 characters are read at once. Send it in parts.' });
     }
     if (route === 'ask-again') {                                          // "Shorter" on the glasses' menu, a swipe past the end: { how, turn }
       let want = {}; try { want = JSON.parse(body.toString() || '{}') ?? {}; } catch { /* bad JSON */ }
@@ -2026,6 +2092,7 @@ async function api(req, res, route, query) {
     if (gone.signal.aborted) return res.end();                           // stopped before the words were known: nothing is started
     notElsewhere(cameWith, isChinese(text));
     const tools = fromTools(req.headers['x-tools']);
+    const lastDeed = takeDeed();                                          // what "undo" may take back: this sentence clears it
     for (const f of FEATURES) f.comesNext?.(text ?? '', route === 'ask-again' || misheard ? null : tools.about);   // what still writes for an earlier question makes way
     // "shorter" said to an open app, or "no, about birds" as the answer to its question, is for the app and not for the last answer
     const desk = route !== 'ask-again' && forDesk(text, tools.about);     // words for the computer are no answer to an app's question
@@ -2037,6 +2104,7 @@ async function api(req, res, route, query) {
       let said = spokenAgain(text) ?? againIn(text, featureContext({ text, ...tools, last: cameBefore }));
       if ((onStep(tools.about) || onDraft(tools.about) || tools.about?.kind === 'shape') && AGAIN.includes(said)) said = null;        // "continue", "shorter": for the step or the picture on the display (aboutStep, aboutShape, desk), not an older answer
       if (said && countingTakes(text, { ...tools, last: cameBefore })) said = null;      // "resume", "start over": for the stopwatch or the count
+      if (said && ofAThing(text, { ...tools, zh: isChinese(text) })) said = null;   // "make it longer" after a timer is the timer's (features/thread.mjs)
       // "keep going" with a paused timer on the display, or behind the first screen with no answer to go on with, is for the timer (talk/timer.mjs)
       const paused = tools.about?.kind === 'timer' ? tools.about.timers : !tools.about?.kind && !cameBefore?.answered && !tools.has?.includes('steps') ? tools.timers : null;
       if (said === 'more' && paused?.some((t) => t?.paused) && /继续|繼續|keep going|go on|carry on|continue|resume/i.test(text)) said = null;
@@ -2104,16 +2172,19 @@ async function api(req, res, route, query) {
       return finish({ heard: text, reply });
     }
     const ctx = featureContext({ text, typed: route === 'ask-text', ...tools, encrypted, here: local, cancel: gone.signal, progress, zone: query.get('zone') ?? '', turn, cameIn, cameWith, before, last: cameBefore });
+    ctx.lastDeed = lastDeed;
     const wanted = await featureFor(text, ctx).catch(fromQuestion);
     if (wanted) {                                                         // "set a timer for five minutes": a tool on the glasses
       const secret = wanted.feature.quiet || wanted.feature.secret?.(wanted.asked, ctx);
       aside = true;                                                       // unless it goes into the conversation (keepInTalk)
-      let { reply, tool, still, leave, also, under, ask } = await wanted.feature.run(wanted.asked, ctx).finally(idleFromNow).catch((e) => fromQuestion(Object.assign(e, { unlogged: Boolean(secret) })));
+      const ran = await wanted.feature.run(wanted.asked, ctx).finally(idleFromNow).catch((e) => fromQuestion(Object.assign(e, { unlogged: Boolean(secret) })));
+      let { reply, tool, still, leave, also, under, ask } = await typedHere(ran, wanted.asked, ctx);
       if (still) aside = ctx.aside;
       if (!ctx.kept() && cameIn === forgotten) deskSaw({ feature: wanted.feature.name, asked: wanted.asked, reply, tool }, ctx);
       // what "never mind" would take back next; with a question asked along, the words are about its answer
       const done = [tool, ...(tool?.kind === 'did' ? tool.also ?? [] : []), ...(also ?? []).map((a) => a.tool)].filter((t) => t && t.kind !== 'did');
       if (wanted.feature.name !== 'takeback') noteOrder(ask ? null : { feature: (wanted.asked.two?.order ?? wanted.asked).feature?.name ?? wanted.feature.name, tools: done }, ctx);
+      noteDeed(done);
       const started = done.filter((t) => t.kind === 'timer' && t.do === 'start');      // several orders in one sentence too
       // "no, make that twelve" (talk/redo.mjs): the reminder said again takes the old one's place, and can be corrected in turn
       if (wanted.asked.redo && lastAsked?.turn === turn) {
@@ -2148,7 +2219,7 @@ async function api(req, res, route, query) {
     }
     aside = true;                                                         // until its answer is in the conversation (answer)
     noteOrder(null, ctx);
-    const { reply, model, usedWorkIq, refused: refusedLater } = await chat(text, { onProgress: progress, cancel: gone.signal, encrypted, cameIn, zone: ctx.zone, turn, cameWith }).catch((e) => {
+    const { reply, model, usedWorkIq, order, offered, refused: refusedLater } = await chat(text, { onProgress: progress, cancel: gone.signal, encrypted, cameIn, zone: ctx.zone, turn, cameWith, sort: true }).catch((e) => {
       // asked while CanUEven is still starting LM Studio's server: say so, as the health answer
       // does, rather than ask for a button the computer's screen says not to press (a new error:
       // a model load that failed the same way can share this one, and keeps its own words)
@@ -2161,8 +2232,14 @@ async function api(req, res, route, query) {
       return finish({ heard: text, reply: NEEDS_ENCRYPTION, refused: true });
     }
     log(`${route === 'ask-text' ? `typed ${text.length} chars` : `${how} -> ${text.length} chars`} -> ${model}${usedWorkIq ? ' with Work IQ' : ''} -> ${reply.length} chars, ${Date.now() - t0} ms`, `| "${text}" -> "${reply}"`, cameWith);
-    const { note, reply: said } = honest(text, reply);                     // an order nobody took: the model only answered
-    return finish({ heard: text, reply: note ? [await ctx.script(note), said].filter(Boolean).join('\n\n') : said, ...(usedWorkIq ? { workIq: true } : {}), ...(answerOf(turn) ? about(text) : {}) });
+    if (order) {                                                          // not done: what is nearest is offered to be tapped
+      const found = offers(text, mayUse(paths.kept));
+      const tool = found.length ? { tool: { kind: 'meant', lang: ctx.lang, offers: await Promise.all(found.map(async ({ say }) => ({ say, label: await ctx.script(say) }))) } } : {};
+      return finish({ heard: text, reply: await ctx.script(meantLine(text, found)), ...tool });
+    }
+    const near = offered ? offers(text, mayUse(paths.kept)) : [];         // answered, not done: the same taps under it
+    const taps = near.length ? { tool: { kind: 'meant', lang: ctx.lang, offers: await Promise.all(near.map(async ({ say }) => ({ say, label: await ctx.script(say) }))) } } : {};
+    return finish({ heard: text, reply, ...taps, ...(usedWorkIq ? { workIq: true } : {}), ...(answerOf(turn) ? about(text) : {}) });
   }
   notFound(res);
 }
@@ -2208,7 +2285,11 @@ const WRONG_HOST = 'This address uses a name, and the bridge answers only at a n
   + 'so that web pages cannot reach it. Open the CanUEven window on the computer and use the address shown under the code on Home. '
   + 'To use a name, such as a Tailscale https:// address, add it in Settings under Away from this Wi-Fi.';
 
-const server = http.createServer(async (req, res) => {
+const server = http.createServer((req, res) => {
+  const page = String(req.headers['x-page'] ?? '');
+  phonePages.run(/^[a-z0-9]{4,32}$/.test(page) ? page : '', handle, req, res);
+});
+async function handle(req, res) {
   try {
     // how to reach CanUEven is explained only to somebody who has the key: without it nothing tells that it runs here
     if (!hostAllowed(req.headers.host, cfg.allowedHosts)) return send(res, 421, 'text/plain', tokenOk(req.url.match(/^\/k\/([^/?]+)/)?.[1], TOKEN) ? WRONG_HOST : 'not found');
@@ -2231,10 +2312,10 @@ const server = http.createServer(async (req, res) => {
     if (res.destroyed) log('a question was stopped before the answer was finished');
     else if (e.question) log(`error: a question could not be answered (code ${e.status || 500}). The reason goes back to where it was asked.`, e.unlogged ? '' : `| ${e.message}`, req.cameWith);
     else log(`error: ${e.message}`);
-    if (!res.headersSent) json(res, e.status || 500, { error: e.message });
+    if (!res.headersSent) json(res, e.status || 500, { error: e.message, ...(e.look ? { look: e.look } : {}) });
     else if (!res.writableEnded) res.end(JSON.stringify({ error: e.message }) + '\n');   // a live reply that failed part-way
   }
-});
+}
 
 /** How to give CanUEven another port by hand. */
 function otherPort(port) {

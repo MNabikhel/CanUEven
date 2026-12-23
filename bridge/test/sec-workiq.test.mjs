@@ -134,7 +134,7 @@ for (const [how, use] of [['opened', async () => {}], ['tapped', async (runner, 
   test(`an app that was only ${how} while Work IQ was on asks no cloud service afterwards`, async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-sec-workiq-app-')), included = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-sec-workiq-inc-'));
     made.push(dir, included);
-    const store = makeGlassStore(dir, { included }), runner = makeRunner({ store, connectors: () => null });
+    const store = makeGlassStore(dir, { included }), runner = makeRunner({ store, connectors: () => null, limits: { saidMs: 20000 } });
     const off = { cfg: { provider: { cloud: false }, builder: { questionsHere: true } }, write: async () => 'an answer', script: async (t) => t, encrypted: true, mark: '' };
     const on = { ...off, cfg: { ...off.cfg, workIq: true } };
     const id = store.save('', { name: 'Counter', uses: [], stays: false }, `app({ start(g) { g.show('hi'); }, tap(g) { g.show('tapped'); } });`);
@@ -166,4 +166,36 @@ test('a wish spoken while Work IQ was on is not built once it has been switched 
   assert.equal((await request(port, 'POST', 'settings', { provider: 'lmstudio', workIq: false })).status, 200);
   assert.match((await asking).reply, /Work IQ was switched off/);
   assert.deepEqual((await request(port, 'GET', 'health')).json.workIq.on, false);
+});
+
+// A question about work goes to Work IQ. The assistant's "look everywhere" must not take it: somebody at work would
+// believe a "Nothing about X was found." of which Work IQ never heard.
+for (const holds of [false, true]) {
+  test(`"find everything about X" is for Work IQ while it is on, ${holds ? 'also when a glass app holds something of it' : 'with nothing kept here'}`, async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-sec-workiq-wide-'));
+    made.push(dir);
+    if (holds) {
+      const store = makeGlassStore(dir);
+      const id = store.save('', { name: 'Trips', uses: [], stays: false }, `app({ start(g) { g.show('hi'); } });`);
+      store.keep(id, { note: 'Berlin trip: train at nine. 柏林出差：九点的火车。' });
+    }
+    const port = await startBridge({ WORK_IQ_VIA: 'program', DATA_DIR: dir });
+    // the mark is in the language of the answer, and the made-up answer here is English
+    const from = /\n\(from Work IQ\)$/;
+    for (const text of ['Find everything about Berlin', 'What do we know about Berlin?', 'find everything about the Berlin trip', '找一下所有关于柏林的资料', '到处查一下柏林出差']) {
+      const phone = await request(port, 'POST', 'ask-text', { text }, { 'X-Tools': '1' });
+      assert.equal(phone.status, 200, phone.text);
+      assert.match(phone.json.reply, from, `${text} -> ${phone.json.reply}`);
+      const chat = await request(port, 'POST', 'chat/say', { text, language: /\p{Script=Han}/u.test(text) ? 'zh-Hans' : 'en', at: { screen: 'home' } }, { Origin: `http://localhost:${port}` });
+      assert.equal(chat.status, 200, chat.text);
+      assert.match(JSON.parse(chat.text.trim().split('\n').at(-1)).line.text, from, `${text} in the chat -> ${chat.text}`);
+    }
+  });
+}
+
+test('a look at the calendar said beside a timer is not called "not done" while Work IQ is on', async () => {
+  const port = await startBridge({ WORK_IQ_VIA: 'program' });
+  const got = await request(port, 'POST', 'ask-text', { text: 'set a timer for five minutes and check my calendar' }, { 'X-Tools': '1' });
+  assert.equal(got.status, 200, got.text);
+  assert.doesNotMatch(got.text, /Not done|not done/, got.text);
 });

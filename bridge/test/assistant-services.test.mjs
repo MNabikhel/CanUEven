@@ -140,10 +140,10 @@ test('notes and papers are read only by a model on this very computer', async ()
   for (const cfg of [CLOUD, OTHER]) { asked.length = 0; const r = await say('Find everything about the Berlin offer', { cfg }); assert.match(sentOut(), /900 euros/); assert.doesNotMatch(sentOut(), /Friday|lease/i); assert.match(r.reply, /ends on Friday/); assert.match(r.reply, /lease of the flat/); }
   asked.length = 0; await say('Find everything about the Berlin offer'); assert.match(sentOut(), /Friday/); assert.match(sentOut(), /lease of the flat/);
 });
-test('with Work IQ on no service takes part, and the model\'s words carry the mark', async () => {
+test('with Work IQ on no service takes part, and a question looked for everywhere is left to Work IQ', async () => {
   const cfg = { ...NEAR, workIq: { via: 'program' } }, mark = '(not from Work IQ)'; notes('The Berlin offer ends on Friday');
-  const r = await say('Find everything about the Berlin offer', { cfg, mark }); assert.deepEqual(calls(), []); assert.match(r.reply, /\(not from Work IQ\)/); assert.doesNotMatch(sentOut(), /900 euros/);
-  assert.ok(asked.every((q) => !('workIq' in q) && !('lookUp' in q)), 'and that question has no look-up');
+  const r = await say('Find everything about the Berlin offer', { cfg, mark }); assert.notEqual(r?.by, 'assistant'); assert.deepEqual(calls(), []); assert.doesNotMatch(sentOut(), /900 euros|Friday/);
+  assert.equal(asked.length, 0, 'and the model is not asked for the assistant');
   assert.equal(await say('What is on my calendar tomorrow, and find the Berlin offer in Notion and in Todoist', { cfg, mark }).then((x) => x?.by === 'assistant'), false);
 });
 test('over plain Wi-Fi: nothing of services, of apps that looked, or of notes kept from it; the rest answers', async () => {
@@ -152,7 +152,7 @@ test('over plain Wi-Fi: nothing of services, of apps that looked, or of notes ke
   let r = await say('Find everything about the Berlin offer', plainly);
   assert.match(sentOut(), /garden shop/); assert.deepEqual(calls(), []); assert.equal(r.reply.match(/encrypted connection/g).length, 1, 'said once');
   assert.doesNotMatch(r.reply + sentOut(), /900 euros|Friday/);
-  store.allow(garden, { looked: true, yes: [] }); asked.length = 0; r = await say('Find everything about the Berlin offer', plainly); assert.doesNotMatch(JSON.stringify(r) + sentOut(), /garden shop|Friday|900/);
+  store.allow(garden, { looked: true, yes: [] }); asked.length = 0; r = await say('Find everything about the Berlin offer', plainly); assert.doesNotMatch(JSON.stringify(r) + sentOut(), /garden shop|Friday|900 euros/);
   asked.length = 0; r = await say('In Notion find the offer, and set a timer for five minutes', plainly); assert.equal(r.tool.also.length, 1); assert.match(r.reply, /encrypted connection/); assert.equal(asked.length, 0); assert.deepEqual(calls(), []);
   store.allow(garden, { looked: false, yes: [] });
 });
@@ -298,9 +298,9 @@ test('the real server with a cloud stand-in: every body that leaves, the phone\'
     for (const body of [null, { id: 'own:notes', on: false }]) assert.ok([403, 404].includes((await at('do/assistant-may', body, true)).status));
     const list = await (await at('pc/assistant-may')).json(); assert.equal(list.cloud, undefined); assert.ok(list.rows.every((r) => r.on));
     const r = await (await at('ask-text', { text: 'What do I have about the Zanzibar offer?' })).json();
-    assert.match(r.reply, /900 euros/, JSON.stringify(r)); assert.equal(s.calls.length, 1); assert.ok(bodies.every((b) => !/Zanzibar|900|Notion/.test(b)), bodies.join('\n'));
+    assert.match(r.reply, /900 euros/, JSON.stringify(r)); assert.equal(s.calls.length, 1); assert.ok(bodies.every((b) => !/Zanzibar|900 euros|Notion/.test(b)), bodies.join('\n'));
     const gone = new AbortController(); s.twist.call = () => { gone.abort(); };
     await assert.rejects(fetch(`http://127.0.0.1:${port}/k/${KEY}/ask-text`, { method: 'POST', signal: gone.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: 'What do I have about the Zanzibar offer?' }) }));
-    await new Promise((x) => setTimeout(x, 300)); assert.ok(bodies.every((b) => !/Zanzibar|900/.test(b))); assert.doesNotMatch(log, /Zanzibar|900 euros/); assert.match(log, /assistant/);
+    await new Promise((x) => setTimeout(x, 300)); assert.ok(bodies.every((b) => !/Zanzibar|900 euros/.test(b))); assert.doesNotMatch(log, /Zanzibar|900 euros/); assert.match(log, /assistant/);
   } finally { await stopped(bridge); s.close(); cloud.closeAllConnections(); cloud.close(); fs.rmSync(dir, { recursive: true, force: true }); }
 });

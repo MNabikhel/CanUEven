@@ -9,7 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { cleanEnv, stopped } from './helpers.mjs';
+import { cleanEnv, stopped, lookAgain } from './helpers.mjs';
 import captions, { captionsRequest, worthHolding, looped, lastAsked, readMissed, madeUpNumber } from '../features/captions.mjs';
 import { makePhrases, BYTES_A_SECOND, MOST_WAITING } from '../glasses/phrases.js';
 import { LONGEST_ON, QUIET_OFF } from '../glasses/captions.js';
@@ -583,8 +583,8 @@ test('the bridge: "start captions" opens the tool, sound comes back as text, and
   const missed = await go('do/captions-missed', JSON.stringify({ text: 'Somebody said banana.' }));
   assert.deepEqual(missed.body.lines, ['The banana is here']); assert.equal(asked.length, 1);
   assert.doesNotMatch(log.slice(log.indexOf('Privacy:')), /banana|hello/, 'the log holds no words');
-  const kept = fs.readdirSync(dir, { recursive: true }).map(String).filter((f) => fs.statSync(path.join(dir, f)).isFile() && f !== 'calls.jsonl');
-  for (const f of kept) assert.doesNotMatch(fs.readFileSync(path.join(dir, f), 'latin1'), /banana|hello/, f);
+  const kept = lookAgain(() => fs.readdirSync(dir, { recursive: true }).map(String).filter((f) => fs.statSync(path.join(dir, f)).isFile() && f !== 'calls.jsonl').map((f) => [f, fs.readFileSync(path.join(dir, f), 'latin1')]));
+  for (const [f, held] of kept) assert.doesNotMatch(held, /banana|hello/, f);
 });
 
 test('a long request is shortened before a point of the summary is left out, and what is left out shows as "..."', async () => {
@@ -615,4 +615,16 @@ test('a screen reader on the phone is told that what was missed has come onto th
   assert.match(g.screen, /The secret moved/);
   assert.match(g.aloud.at(-1), /^● MIC ON\nWhat you missed\n/);
   assert.ok(!g.aloud.join(' ').includes('ecret'), 'what others said is not read out');
+});
+
+test('a screen reader is told that the computer is not answering', async () => {
+  const g = setUp(); await g.begin(); await g.say('Secret one.'); g.down = true;
+  await g.hear(2000, VOICE); await g.hear(1200, ROOM); assert.match(g.screen, /computer not answering/);
+  assert.match(g.aloud.at(-1), /computer not answering/);
+});
+
+test('along: with all the words on the screen, a screen reader is not told it is what was missed', async () => {
+  const g = setUp({ answer: { 'captions-missed': { lines: ['x'], here: true, words: '' } } }); await g.begin(true); await g.say('Secret one.');
+  g.tools.tap(); await settle(); await g.pass(3000);
+  assert.match(g.aloud.at(-1), /All words/); assert.doesNotMatch(g.aloud.at(-1), /missed|ecret/);
 });

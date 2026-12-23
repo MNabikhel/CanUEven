@@ -173,6 +173,7 @@ export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, 
     },
     /** What came with an answer, as on the glasses page (app.html): an order that runs on behind, the tool to open, and
      *  words that come when it leaves. False when nothing was opened, and the answer's words are to be shown. */
+    held: () => ({ list: tools.list, timers: tools.timers }),
     answer({ tool, also, under } = {}) {
       for (const one of also ?? []) tools.behind(one.tool);
       const done = Boolean(tool) && this.open(tool);

@@ -9,9 +9,10 @@ import { FEATURES, featureFor } from '../features/index.mjs';
 import { glassApps } from '../features/glassapps.mjs';
 
 const at = new Date(2026, 11, 23, 9, 0);
+const a = open('home-by', { at, inside: ['takeApart'] });
+await a.start();                                                              // the app reads its clock
 /** "Budget 45, Email 20?, leave 18:00": ? is a guessed length. */
 function read(said) {
-  const a = open('home-by', { at, inside: ['takeApart'] });
   const g = { parts: (s) => partsAt(s) };
   return a.inside.takeApart(g, said).map((x) => (x.leave !== undefined ? `leave ${Math.floor(x.leave / 60)}:${String(x.leave % 60).padStart(2, '0')}` : `${x.came ? 'came' : x.name} ${x.min}${x.guess ? '?' : ''}`)).join(', ');
 }
@@ -28,10 +29,10 @@ test('one sentence fills the day, with or without commas, in words or digits', (
     ['budget an hour and a half email half an hour', 'Budget 90, Email 30'],
     ['an hour and a half for slides and 20 minutes for email', 'Slides 90, Email 20'],
     ['twenty five minutes for the report', 'Report 25'],
-    ['I need to finish the slides, that takes about an hour, and I want to leave by 5:30', 'Finish the slides 60, leave 17:30'],
+    ['I need to finish the slides, that takes about an hour, and I have to leave by 5:30', 'Finish the slides 60, leave 17:30'],
     ['email 20 until 5:30', 'Email 20, leave 17:30'],
     ['work until six', 'leave 18:00'],
-    ['I should be home by six', 'leave 18:00'],
+    ['I have to be home by six', 'leave 18:00'],
     ['I leave at half past five', 'leave 17:30'],
     ['something came up, 30 minutes', 'came 30'],
     ['something came up', 'came 30?'],
@@ -46,7 +47,7 @@ test('closed: what is said is kept, and the answer says where to look, never whe
   assert.match(a.text, /Tap to see your home time/); assert.doesNotMatch(a.text, /\d/);
   assert.equal(await a.said('I need 45 minutes for the budget', { ask: false, number: 45, text: 'the budget' }), 'Added: Budget, 45 min');
   assert.equal(await a.said('something came up for 30 minutes', { ask: false, number: 30 }), 'Added: Came up, 30 min');
-  assert.equal(await a.said('I leave at half past five today', { ask: false, text: 'half past five' }), 'You leave at 17:30');
+  assert.equal(await a.said('I leave at half past five today', { ask: false, text: 'half past five' }), 'You leave at 5:30 PM');
 });
 
 const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'home-by-said-'));

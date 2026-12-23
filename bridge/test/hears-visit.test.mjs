@@ -270,3 +270,10 @@ test('on the real page: a forgotten answer does not come back, nor one while a n
     if (p.drawn().slice(from).some((t) => /Paris/.test(t))) throw new Error(JSON.stringify(p.drawn()));
   });
 });
+
+test('"forget everything" does not call an open app gone: it is still under Apps', async () => {
+  const p = setUp(); await p.openApp(OTHER);
+  p.tools.take({ kind: 'touch', do: 'hold', lines: ['Saved.', 'Remembered.'], more: [], lang: 'en' }); await settle(); assert.match(p.shown, /Kept for you: the app/);
+  p.tools.take({ kind: 'touch', do: 'forget', lines: ['There were no questions to forget.'], lang: 'en' }); await settle();
+  assert.doesNotMatch(p.shown, /Also gone/);
+});

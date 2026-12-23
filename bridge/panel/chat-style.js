@@ -22,16 +22,23 @@ export const STYLE = `
 .chat .chat-quiet::after { content: ""; position: absolute; inset: -12px 0 -12px -8px; }
 .chat .chat-quiet:hover { color: var(--c-ink); }
 /* what was said, small; what came of it, large; its button at the right edge */
-.chat-came { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 32px; align-items: end; padding-bottom: 16px; }
-.chat-top { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: 24px; color: var(--c-soft); font-size: .875rem; line-height: 1.25rem; }
+.chat-came { display: flex; flex-wrap: wrap; gap: 4px 32px; align-items: flex-end; padding-bottom: 16px; }
+.chat-top { flex: 0 0 100%; min-width: 0; display: flex; justify-content: space-between; gap: 24px; color: var(--c-soft); font-size: .875rem; line-height: 1.25rem; }
 .chat-said { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat-top-buttons { display: flex; gap: 20px; flex: none; }
-.chat-big { align-self: center; min-width: 0; max-width: 38em; font-size: 1.25rem; line-height: 1.75rem; overflow-wrap: anywhere; text-wrap: pretty; }
+.chat-big { flex: 1 1 18em; align-self: center; min-width: min(18em, 100%); max-width: 38em; font-size: 1.25rem; line-height: 1.75rem; overflow-wrap: anywhere; text-wrap: pretty; }
 .chat-came .chat-words { min-width: 0; }
 .chat-words > span { display: block; }
 .chat-words > span + span { margin-top: 8px; }
 .chat-next-one { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; margin-top: 8px; }
-.chat-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; }
+.chat-actions:has(> .chat-inapp) { justify-content: flex-start; align-items: center; gap: 4px 16px; }
+.chat-inapp { align-self: center; color: var(--c-soft); font-size: .85em; }
+.chat .chat-also { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; font-size: .85em; }
+/* the words keep a readable width: buttons that do not fit beside them go below, and an answer taller than the window is scrolled, with Close at its top */
+.chat-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; margin-left: auto; max-width: 100%; }
+.chat .chat-actions .chat-btn, .chat .chat-next-one .chat-btn { white-space: normal; max-width: 100%; text-align: center; }
+.chat-next-one > .chat-words, .chat-talk li > :last-child > .chat-words { flex: 1 1 16em; min-width: min(16em, 100%); }
+.chat:not(.chat-whole) { max-height: 100vh; overflow-y: auto; }
 .chat-busy { display: flex; align-items: center; gap: 12px; color: var(--c-soft); }
 .chat-spin { flex: none; width: 16px; height: 16px; border: 2px solid var(--c-fill); border-top-color: var(--c-ink); border-radius: 50%; animation: chat-turn 1s linear infinite; }
 @keyframes chat-turn { to { transform: rotate(360deg); } }
@@ -92,7 +99,7 @@ body.has-chat #glasses:has(#tool-row[hidden]) > .field:has(input:placeholder-sho
   .chat-talk li { grid-template-columns: minmax(0, 1fr); }
 }
 /* a narrow window with large text: a button takes a second line, and stands under the words */
-@media (max-width: 480px) { .chat .chat-btn { white-space: normal; text-align: center; } .chat-came { grid-template-columns: minmax(0, 1fr); } .chat-said { white-space: normal; overflow-wrap: anywhere; } }
+@media (max-width: 480px) { .chat .chat-btn { white-space: normal; text-align: center; } .chat-said { white-space: normal; overflow-wrap: anywhere; } }
 /* what Tab reaches stays above the chat at the foot, and above Save where Settings has it */
 html:has(body.has-chat) { scroll-padding-bottom: calc(var(--chat-h, 0px) + 8px); }
 html:has(body.has-chat):has(#settings:not([hidden])) { scroll-padding-bottom: calc(var(--chat-h, 0px) + 80px); }

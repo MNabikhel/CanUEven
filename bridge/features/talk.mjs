@@ -67,7 +67,7 @@ async function wanted(text, ctx, sure) {
   if (ctx.maker?.answering?.()) return null;                              // an app that is being made has asked something: this is the answer
   const there = now(ctx), order = async (part) => {
     const its = { ...ctx, text: part };
-    for (const feature of others(ctx).filter((f) => !f.last && f.name !== 'kept' && f.name !== 'hears')) { const asked = await feature.match?.(part, its); if (asked) return { feature, asked, ctx: its }; }
+    for (const feature of others(ctx).filter((f) => !f.last && f.name !== 'kept' && f.name !== 'hears' && f.name !== 'keptWords')) { const asked = await feature.match?.(part, its); if (asked) return { feature, asked, ctx: its }; }
     const got = !REMARK.test(part.trim()) && meaning(part, there);        // "never mind, tell me ..." waves a thing off
     return got && !got.leave ? doer(got, ctx) : null;
   };
@@ -78,10 +78,11 @@ async function wanted(text, ctx, sure) {
   const photo = got && await ctx.features.find((f) => f.name === 'photo')?.match(text, ctx);
   if (photo && photo.do !== 'ask') return null;
   // a rule that does one half of "set a timer and add milk" loses the other: the assistant's, or the model's, whole
-  if (!got || (!BUSY.includes(there.about?.kind) && await twoOrders(text, order))) return null;
+  // after "make a list:" every comma is between two lines of it, also before "pay" or "call"
+  if (!got || (!got.whole && !/^(?:please )?(?:make|start|create)(?: me)? (?:a|my) [\w -]{0,20}list ?:/i.test(text) && !BUSY.includes(there.about?.kind) && await twoOrders(text, order))) return null;
   const it = await doer(got, ctx);
   // not ours when the feature does the very same with the sentence as it was said
-  if (sure && it?.feature && JSON.stringify(await it.feature.match?.(text, ctx)) === JSON.stringify(it.asked)) return null;
+  if (sure && !got.whole && it?.feature && JSON.stringify(await it.feature.match?.(text, ctx)) === JSON.stringify(it.asked)) return null;
   return it;
 }
 const run = async (it) => (toolOff(it.ctx, it.tool) ? offSaid(it.ctx, toolOff(it.ctx, it.tool)) : it.feature ? it.feature.run(it.asked, it.ctx) : { reply: it.reply ?? '', ...(it.tool ? { tool: it.tool } : {}), ...(it.leave ? { leave: true } : {}) });

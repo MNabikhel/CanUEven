@@ -120,7 +120,8 @@ cloud services, Microsoft's program and connected services.
   An order or a look-up typed there is carried out as from the glasses, with the same ticks.
   It can change settings and tell you what is wrong. A key, a tick, signing in, deleting apps or
   notes, paying to build an app and anything that changes a connected service wait for your own
-  press. A key it recognises is not sent or kept. To work out what you mean, a cloud service or a
+  press. The chat can see whether notes are on, and adds one only when you press Keep. It reads
+  and changes none. A key it recognises is not sent or kept. To work out what you mean, a cloud service or a
   model on another computer gets your sentence, the list of things the chat can do and passages of
   the written help. An ordinary question goes to it like any other, with the conversation so far,
   the phone's too. What came from Work IQ goes only to the model on this computer.
@@ -137,6 +138,16 @@ cloud services, Microsoft's program and connected services.
   `ANTHROPIC_AUTH_TOKEN`, counts as the key.) The key can be pasted in Settings, or on Home while nothing answers questions yet.
   On Home, how the key begins says which company it is for, the box names that company, and any change of the key takes the tick away. A cloud address that isn't encrypted is refused. A server that tries to pass
   a question or a recording on to another address is refused, and nothing is sent there.
+- **A proxy sees names, not words.** Where the computer has a proxy set, updates, the speech
+  model and a chosen cloud service go through it, each only over an encrypted connection that
+  the proxy passes on: it sees the name of the computer asked, not your question, your key or
+  what comes back. A speech server you set yourself (`STT_URL`) is asked directly. A certificate that is not trusted is refused, also when a company's proxy is
+  the reason. LM Studio, addresses in your home network, the phone, Work IQ, connected services
+  and apps never go through it. A proxy that says no is not gone around. Its address and
+  password are not shown or logged; a name and password that you put into `HTTPS_PROXY`
+  yourself are sent to that proxy, and not stored by CanUEven. One exception: if `NODE_USE_ENV_PROXY` is set on the
+  computer, Node.js itself sends everything through the proxy except what `NO_PROXY` names, as
+  before. Tried only with a stand-in proxy, never on a company network.
 - **API keys stay put.** A cloud service's key is saved only in `bridge/.env` (on a Mac or Linux
   readable only by your user account). The app shows only its last four characters. It is never
   sent to the phone and never logged. The field on Home is emptied when the key is saved and when you leave the screen. The programs CanUEven starts, such as Microsoft's, a
@@ -159,6 +170,12 @@ cloud services, Microsoft's program and connected services.
   `LOG_TEXT=1` prints questions and answers in CanUEven's window. While Work IQ is on, `LOG_TEXT`
   is ignored. What waits for your tap ("Keep this?", "Do this?"), and steps that are still being
   written, have a short time of their own, ten minutes at most.
+- **With a cloud service chosen, some sentences that ask to keep something are not sent.** They open
+  plainly, for example "remember that ...", "note that ...", "private note, ...", "between us, ...",
+  "记住 ...", "保密 ...". The glasses and the chat say so and let you ask the service anyway with one
+  tap; with notes switched on, the glasses also offer to keep the words here. Notes are off until
+  you switch them on. This is a short list and not a filter: **everything else you say goes to the
+  company you chose, as every question does.**
 - **What you ask it to keep stays on your computer.** The table shows every file with something of
   yours in it. None of it is in the log. Git and the updater leave these files alone. On a Mac or Linux only your
   user account can read them; on Windows the rights of the folder apply.
@@ -166,6 +183,7 @@ cloud services, Microsoft's program and connected services.
 | File, in `bridge/` | What is in it | Written when | Where to delete it |
 | --- | --- | --- | --- |
 | `kept/remembered.json` | What you asked it to remember | You tap on the words it shows, after switching this on under My things | My things |
+| `kept/reminders.json` | Reminders for another day: the words, the day and time | You tap on the words it shows, with notes switched on under My things | Say "cancel the ... reminder" or "forget everything". One that has rung goes once your phone has shown it. The file goes with the last one |
 | `kept/cards/` | Flash cards | You choose "Keep these cards", or write them on My things | My things |
 | `kept/talks/` | Your talks | You save one on My things | My things |
 | `kept/papers/` | The text of papers you added, not the files | You add one on My things | My things |
@@ -173,10 +191,17 @@ cloud services, Microsoft's program and connected services.
 | `kept/connectors.json` | Addresses, keys and sign-ins of connected services | You connect a service | Connectors, **Disconnect** |
 | `kept/assistant.json` | What you switched off under What the assistant may use | You change a switch there | Switch it back on; the file: by hand |
 | `kept/forgot-at` | When you last said "forget everything": the time, nothing else | You say it | By hand |
-| `apps/` | Apps, the words you asked for them in, and earlier versions. Also [what an app keeps](#what-the-apps-for-work-keep), which can include things from your calendar | You ask for an app, or use one | Apps |
+| `apps/` | Apps, the words you asked for them in, and earlier versions. Also [what an app keeps](#what-the-apps-for-work-keep), which can include things from your calendar, and what each app may look at, with the name you gave that connection | You ask for an app, or use one | Apps |
 | `.env` | Your settings and the cloud services' keys | You save Settings | A cloud key: Settings, **Remove this key**. The rest: by hand |
 | `.bridge-token` | The bridge key | The first start | By hand; the next start makes a new one |
-| `kept/assistant.json` | What you switched off under **What the assistant may use** | You change a switch | What the assistant may use: switch it on again |
+
+The phone page, and the screen in your computer's browser, also remember a few things in the browser's
+or the Even app's own storage: the language, the letter size on the glasses, and which first steps and
+tips were shown. Nothing you said is in them.
+
+Two more files are not in the table. With a speech program of your own (`STT_CMD`), one recording is
+in `bridge/.local/tmp/` until the program has read it. `bridge/.local/shortcut.json` notes where the
+shortcut is, or that you did not want one; it holds nothing you said.
 
 - **No model that answers gets the cards and talks that you kept.** CanUEven's own code finds
   your notes and papers. When you ask what you have about something, the notes that fit are given
@@ -189,7 +214,8 @@ cloud services, Microsoft's program and connected services.
   everything"** clears the conversation, the picture, the timers, lists and steps, and the
   reminders and first-screen lines of apps. It also stops an app for the glasses that is being built or waits for your answer, and
   drops your wish for it. A page for the computer that is being built is still finished and saved.
-  It deletes no files, and says which are still there. It cannot clear LM Studio's log files or
+  Your reminders for another day are deleted too, and their file with them. It deletes no other file
+  of yours, and says what is still there. It cannot clear LM Studio's log files or
   what a cloud service already got.
 
 ### When the microphone is on
@@ -393,7 +419,7 @@ names. The other apps keep what you told them too; eight of them have [a table o
 | Time Plan | The things you said you want to do, with their times | The plan you are on and the last one, until a newer plan takes its place |
 | Work Time | Your projects, and how long you worked on each, day by day | The times for four weeks. A project stays until you take it off and its times are gone |
 | Speaking Time | The first names of your last meeting, and who talked how long | The names for 15 days. The times until you finish the meeting |
-| Day Board | Of your to-do list only numbers: one for each to-do, where it lies (Now, Later or Not today), and how many you finished. None of its words. Cards you said yourself, with their words | The numbers until the app next looks at your list. A card of your own until you finish or delete it; a finished one goes when you next open the app on another day. How many you finished: about a week |
+| Day Board | Of your to-do list only numbers: one for each to-do, where it lies (Now, Later or Not today), and how many you finished, with the date. None of its words. Cards you said yourself, with their words | The numbers until the app next looks at your list. A card of your own until you finish or delete it; a finished one goes when you next open the app on another day. How many you finished: for the last 7 to 14 days you used the board, however long ago that was |
 | Next Meeting | The lines you said about a meeting, two at most for each name. The name itself only as a number. The start times of up to 40 coming meetings, with a number for each name and no titles. A line you said for your next meeting | Lines: until you say "delete it", or 60 newer names have come. Start times: until the app next looks at your calendar. A line for your next meeting: until the app sees that meeting |
 | Meeting Pilot | Points you said for a meeting. For the meeting you started: its times and when you ticked each point. Its name only as a number | Points said beforehand: until you next start a meeting, and used only if that is within 12 hours. The meeting: until the next one takes its place |
 | My Week | Nothing. It looks in your calendar each time | |
@@ -401,6 +427,16 @@ names. The other apps keep what you told them too; eight of them have [a table o
 An app deletes what is too old when you next open it. A meeting you did not finish is deleted then too,
 if it is more than two hours old. To delete everything at once, press **Delete what it kept** on the
 screen Apps.
+
+My Habits and Last Time keep your words too, and do not delete them because of their age:
+
+| App | What it keeps | How long |
+| --- | --- | --- |
+| My Habits | The names of your habits, as you said them, and the days you did each (the last 400 for each at most) | Until you press **Delete what it kept**. A habit you let go is still kept, so that you can bring it back. Only a very long list of let-go habits loses its oldest |
+| Last Time | The things you did, in your words ("Fed the baby"), and when. 20 things at most | The last 30 times for each, until you remove the thing in the app or press **Delete what it kept** |
+
+"Forget everything" deletes nothing that these apps, or those above, have kept. It says that apps still
+keep something.
 
 ### What the eight picture apps keep
 
@@ -411,8 +447,8 @@ hold other people's names. **Delete what it kept** on the screen Apps deletes it
 | --- | --- | --- |
 | Far Windows | The one city you chose | Until you choose another |
 | Door Run | Which steps you chose, the last time you said you leave, and for a run its leaving time and when you tapped each step | The run: it is over an hour after you are out, or three hours after the leaving time. The rest: until something newer |
-| Big Climb | What the pile is ("essays"), how many, how many are done, the day it is due. The pile before it too | Until newer piles take their places |
-| Money Tank | Your budget, and each thing you spent: the amount, a few words for what, and when | The budget until you change it. A spend: 62 days, deleted the next time the app saves after that. Over 300, the oldest are added together |
+| Big Climb | A few of your words for what the pile is ("essays"), how many, how many are done, when you started and finished, the day it is due. The pile before it too | Until newer piles take their places |
+| Money Tank | Your budget, and each thing you spent: the amount, a few words for what, and when | The budget until you change it. A spend: 62 days, deleted the next time the app saves after that. Over 300, spends too old to count on any screen go first, then the oldest are added together |
 | Paper Kites | For each thing you wait for: the person's name, what it is, since when and by when. 20 at most | Until you say or tap that it arrived, however late |
 | Fridge Shelf | The names of the foods and the last day guessed for each | Until you take it out, or 60 days past that day |
 | Fair Split | Names, who paid how much for what and who shares it, the payments made, and the table as it was before the last change | Costs and payments until all is paid, then still in that one copy until the next change. Names until you remove them |
@@ -460,7 +496,8 @@ computer is built from the screen Apps. When the builder asks you one question b
 answer goes to it without another tap.
 
 A field that held words while Work IQ was on stays on this computer until every field is empty
-again, and a wish that says nothing either way (an old open window) stays too.
+again, and a window left open from before this rule is told
+to copy the words and reload, and nothing is sent.
 
 | It gets | It does not get |
 | --- | --- |
@@ -470,7 +507,9 @@ again, and a wish that says nothing either way (an old open window) stays too.
 | the names and descriptions of what your connected services can do; a cloud service gets how many choices a field has, not their names | their answers, addresses, keys and sign-ins |
 | after a mistake of an app on the glasses: the kind of mistake and the line of code | the words of the error, which could quote your data |
 
-**Apps made with Work IQ on never go to a cloud service.**
+**Apps made with Work IQ on never go to a cloud service.** And for a day after Work IQ was last on, CanUEven sends a cloud service nothing to build
+on its own: only a model on this computer builds then. The one way past is on the computer's screen, after
+it is switched off: it shows the exact words, and sends them once if you press "Send these words".
 
 - While Work IQ is on, only a model on this computer builds. If you switch it on during a build,
   nothing more is sent.

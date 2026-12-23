@@ -23,7 +23,7 @@ const HAN = /[㐀-鿿]/u;
 const LONGEST = 120;                       // characters: a longer sentence is a story, not an order
 
 let map = null;
-async function simplifier() {
+export async function simplifier() {
   if (map) return map;
   let convert = (c) => c;
   try { convert = (await import('opencc-js')).Converter({ from: 'tw', to: 'cn' }); } catch { /* the converter is missing: rules see what was said */ }
@@ -37,6 +37,9 @@ async function simplifier() {
 const BEFORE = /^(?:(?:那个啊?|那個啊?|嗯+|呃+|欸+|诶+|喂|哎呀?|唉|啊|哦|噢|喔|好了好了|好了|好啦|行了行了|行了|对了|對了|哦对了?|喔對了?)[，,。、 ]*|(?:麻烦|麻煩|拜托|拜託|请|請)(?:你|您)?(?:一下)?[，,、 ]*|(?:可不可以|能不能|可以|能否)(?=帮|幫|给|給)|(?:帮|幫)(?:我|忙)(?![忙助])|给我(?=做|设|建|开|列|弄|来|打开)|給我(?=做|設|建|開|列|弄|來|打開))+/u;
 // said after it: "啦", "哦", "好吗", "可以吗", "thanks"
 const AFTER = /(?:[，,。、 ]*(?:啊+|呀+|啦+|喔+|哦+|噢+|耶+|呗+|唄+|(?<![干幹])嘛+|咯+|囉+|喽+|吧+|呢+|leh|lor|lah|please|thanks|thank you|谢谢(?:你|啦)?|謝謝(?:你|啦)?|好吗|好嗎|好不好|可以吗|可以嗎|行吗|行嗎|行不行|可不可以))+$/iu;
+
+/** Simplified, once the converter has been loaded: for a rule that cannot wait for it. */
+export const simplifiedNow = (text) => (map ? map(String(text ?? '')) : String(text ?? ''));
 
 /** The sentence without what is said around a wish: { raw, s, cut }. */
 export async function heard(text) {

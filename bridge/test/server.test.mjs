@@ -554,6 +554,19 @@ test('show thinking: the reply arrives live, thinking first, and the final answe
   await request(port, 'POST', k('reset'), { headers: asPhone(port) });
 });
 
+test('the line a length limit broke off is no card and no step', async () => {
+  const ask = (text) => request(port, 'POST', k('ask-text?stream=1'), { headers: { ...asPhone(port), 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
+  lm.stream = [[{ content: 'apple = manzana\nbread = pan\nwater = ag' }, 0], [{}, 0, 'length']];
+  const cards = await ask('Teach me five Spanish words');
+  lm.stream = [[{ content: 'Change a tyre\nNeed: jack\n1. Park on flat ground.\n2. Loosen the nuts.\n3. Put the new' }, 0], [{}, 0, 'length']];
+  const steps = await ask('Walk me through changing a tyre');
+  lm.stream = null;
+  assert.doesNotMatch(lines(cards.text).at(-1).reply, /water = ag\b/);
+  assert.match(lines(cards.text).at(-1).reply, /bread = pan/);
+  assert.doesNotMatch(JSON.stringify(lines(steps.text).at(-1)), /Put the new/);
+  await request(port, 'POST', k('reset'), { headers: asPhone(port) });
+});
+
 test('an answer cut off by the length limit ends with "...", so it is not taken for the whole answer', async () => {
   lm.stream = [[{ content: 'The capital of France is' }, 0], [{}, 0, 'length']];
   const r = await request(port, 'POST', k('ask-text?stream=1'), { headers: { ...asPhone(port), 'Content-Type': 'application/json' }, body: JSON.stringify({ text: 'capital of France?' }) });
@@ -797,6 +810,8 @@ test("the model's Chinese answer is written in the characters chosen in Settings
     assert.equal(streamed.at(-1).reply, '今天天氣很好。');
     lm.reply = { content: '新版本里的账号在台湾，版本里程碑和这个程序的文件不变。' };
     assert.equal((await ask('今天天气怎么样？')).json.reply, '新版本裡的帳號在台灣，版本里程碑和這個程序的文件不變。', 'characters are put right, words are left');
+    lm.reply = { content: '他说“好”。' };
+    assert.equal((await ask('今天天气怎么样？')).json.reply, '他說「好」。', 'the quotation marks of Traditional writing');
     lm.reply = { content: 'これは東京です。' };
     assert.equal((await ask('ここはどこ？')).json.reply, 'これは東京です。', 'Japanese is left as it is');
     assert.equal((await choose('simplified')).status, 200);
@@ -880,7 +895,7 @@ test('"set a timer" and the like come back as a tool for the glasses, with the s
   // a model that does not stop by itself is stopped once the list is long enough
   lm.stream = Array.from({ length: 400 }, (_, i) => [{ content: `- thing ${i}\n` }, 20]); lm.aborted = false;
   const t0 = Date.now(), long = await ask('make a packing list for the moon');
-  assert.equal(long.tool.items.length, 12); assert.ok(Date.now() - t0 < 5000, 'it does not wait for all 400 lines');
+  assert.deepEqual([long.tool.items.length, long.tool.cut], [60, true], 'and the person is told that it was longer'); assert.ok(Date.now() - t0 < 5000, 'it does not wait for all 400 lines');
   for (let i = 0; i < 50 && !lm.aborted; i++) await new Promise((r) => setTimeout(r, 20));
   assert.equal(lm.aborted, true, 'the model is told to stop');
   lm.stream = null;
@@ -1247,4 +1262,10 @@ test('a file that was half written when CanUEven stopped is gone at the next sta
   const half = ['kept/connectors.json.123.new', 'kept/cards/aaaaaaaaaaaa.json.part', 'kept/my-words.txt.new', 'apps/bbbbbbbbbbbb.html.tmp'], all = [...half, 'kept/my-words.txt'];
   const b = await ownBridge('x', (temp) => { for (const f of all) { const at = path.join(temp, '..', '..', f); fs.mkdirSync(path.dirname(at), { recursive: true }); fs.writeFileSync(at, 'x'); } });
   try { assert.deepEqual(all.filter((f) => fs.existsSync(path.join(b.dir, f))), ['kept/my-words.txt']); } finally { await b.done(); }
+});
+test('a typed text over 4,000 characters is refused with a sentence that says so, never cut without a word', async () => {
+  for (const [text, said] of [['a'.repeat(4001), /up to 4,000 characters are read at once/], ['长'.repeat(4001), /一次最多 4000 个字/]]) {
+    const r = await request(port, 'POST', k('ask-text'), { headers: { ...asPhone(port), 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
+    assert.equal(r.status, 400); assert.match(r.json.error, said);
+  }
 });

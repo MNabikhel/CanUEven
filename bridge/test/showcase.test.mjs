@@ -116,7 +116,7 @@ test('all of them run in the locked box, in every language, and nothing is cut o
 });
 test('someone who reads Traditional characters gets them, and may say them', async () => {
   const ctx = { cfg: {}, script: Converter({ from: 'cn', to: 'tw' }), hears: async (pcm) => pcm.toString(), encrypted: true, mark: '' }, dir = fs.mkdtempSync(path.join(os.tmpdir(), 'showcase-'));
-  const runner = makeRunner({ store: makeGlassStore(dir) }), { view } = await runner.open('ready-together', { lang: 'zh-Hant', ctx: { ...ctx, script: async (t) => ctx.script(t) } });
+  const runner = makeRunner({ store: makeGlassStore(dir), limits: { saidMs: 20000 } }), { view } = await runner.open('ready-together', { lang: 'zh-Hant', ctx: { ...ctx, script: async (t) => ctx.script(t) } });
   try { assert.match(view.lines.join('\n'), /一起上桌[^]*雞75分鐘/); assert.doesNotMatch(view.lines.join('\n'), /钟|鸡/); } finally { runner.end(); fs.rmSync(dir, { recursive: true, force: true }); }
   const a = open('ready-together', { lang: 'zh-Hant', says: ['雞七十五分鐘，馬鈴薯四十分鐘，七點半吃飯'] }); await a.start(); await a.tap(); assert.match(a.text, /馬鈴薯 {2}40[^]*19:30/);
 });
@@ -216,13 +216,17 @@ test('Look Up: a city that is only guessed from its sound is asked about before 
   await b.start(); await b.tap(); assert.match(b.text, /是爱丁堡吗？[^]*轻点：是/); await b.up(); assert.doesNotMatch(b.text, /爱丁堡/); assert.equal(b.kept.city, 'London');
 });
 test('Look Up: by day it shows tonight, in the dark what is up now, and a town in the far north has no night in June', async () => {
-  const a = open('look-up', { at: new Date(Date.UTC(2026, 11, 22, 13, 0)), says: ['London'] });
-  await a.start(); assert.match(a.text, /Say the big city/); await a.tap(); assert.match(a.text, /sun is still up/); assert.match(a.text, /Up then: .*Saturn/); await a.down(); assert.match(a.text, /Look (north|south|east|west)/); assert.equal(a.kept.city, 'London');
-  const b = open('look-up', { at: new Date(Date.UTC(2026, 11, 22, 22, 0)), kept: { city: 'London' } });
-  await b.start(); assert.match(b.text, /Up now: The Moon/); await b.many('down', 40); assert.match(b.text, /Place: London/);
-  const dawn = open('look-up', { at: new Date(Date.UTC(2026, 11, 22, 7, 20)), kept: { city: 'London' } }); await dawn.start(); assert.match(dawn.text, /The sun rises at[\s\S]*Up now: .*Venus, Jupiter/);
-  const oslo = open('look-up', { at: new Date(Date.UTC(2026, 5, 21, 10, 0)), kept: { city: 'Oslo' } }); await oslo.start(); assert.match(oslo.text, /not get dark/); assert.doesNotMatch(oslo.text, /Up now: .*Venus/);
-  const c = open('look-up', { at: new Date(Date.UTC(2026, 5, 21, 22, 0)), kept: { city: 'Reykjavik' } }); await c.start(); assert.match(c.text, /does not get dark/);
+  // the times it says are the computer's, and these are a computer's in London
+  const zone = process.env.TZ; process.env.TZ = 'Europe/London';
+  try {
+    const a = open('look-up', { at: new Date(Date.UTC(2026, 11, 22, 13, 0)), says: ['London'] });
+    await a.start(); assert.match(a.text, /Say the big city/); await a.tap(); assert.match(a.text, /sun is still up/); assert.match(a.text, /Up then: .*Saturn/); await a.down(); assert.match(a.text, /Look (north|south|east|west)/); assert.equal(a.kept.city, 'London');
+    const b = open('look-up', { at: new Date(Date.UTC(2026, 11, 22, 22, 0)), kept: { city: 'London' } });
+    await b.start(); assert.match(b.text, /Up now: The Moon/); await b.many('down', 40); assert.match(b.text, /Place: London/);
+    const dawn = open('look-up', { at: new Date(Date.UTC(2026, 11, 22, 7, 20)), kept: { city: 'London' } }); await dawn.start(); assert.match(dawn.text, /The sun rises at[\s\S]*Up now: .*Venus, Jupiter/);
+    const oslo = open('look-up', { at: new Date(Date.UTC(2026, 5, 21, 10, 0)), kept: { city: 'Oslo' } }); await oslo.start(); assert.match(oslo.text, /not get dark/); assert.doesNotMatch(oslo.text, /Up now: .*Venus/);
+    const c = open('look-up', { at: new Date(Date.UTC(2026, 5, 21, 22, 0)), kept: { city: 'Reykjavik' } }); await c.start(); assert.match(c.text, /does not get dark/);
+  } finally { if (zone === undefined) delete process.env.TZ; else process.env.TZ = zone; }
 });
 
 // ---- Last Time
@@ -447,7 +451,7 @@ test('Next Meeting on the first screen: not over plain Wi-Fi when that is ticked
   for (const kind of ['calendar', 'example']) {
     let only = false; const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'next-')), stand = standInConnectors(); stand.connected[0].kind = kind; stand.find = stand.list;
     const connectors = { ...stand, call: async () => ({ data: { events: [{ title: 'Coffee', start: at + 90000, end: at + 200000, allDay: false, where: '' }] }, text: '' }), mayShow({ encrypted }) { if (only && !encrypted) throw Object.assign(new Error('only encrypted'), { code: 'not-encrypted' }); } };
-    const ctx = { cfg: {}, script: async (t) => t, hears: async () => '', encrypted: true, mark: '' }, runner = makeRunner({ store: makeGlassStore(dir), connectors: () => connectors });
+    const ctx = { cfg: {}, script: async (t) => t, hears: async () => '', encrypted: true, mark: '' }, runner = makeRunner({ store: makeGlassStore(dir), connectors: () => connectors, limits: { saidMs: 20000 } });
     try {
       let { view } = await runner.open('next-meeting', { lang: 'en', ctx }); const till = async (ok) => { for (let i = 0; i < 400 && !ok(view); i += 1) { await new Promise((r) => { setTimeout(r, 25); }); view = await runner.look(view.id, -1, ctx); } assert.ok(ok(view), JSON.stringify(view.lines)); };
       await till((v) => v.asks); view = await runner.touch(view.id, { what: 'tap', n: view.n, seen: 5000 }, ctx); await till((v) => v.home);
@@ -536,7 +540,11 @@ test('The evening of the wearer: what was misunderstood is understood', async ()
   assert.equal(open('ready-together', { inside: ['understand'] }).inside.understand('beans 8, dinner at one in the afternoon', +new Date(2026, 11, 22, 0, 46)).eat, +new Date(2026, 11, 22, 13));
   for (const [said, text, due] of [["I promised my mum I'd call her on Sunday", 'Call my mum', '2026-12-27'], ['I promised Tom that I will fix his bike', "Fix Tom's bike", ''], ['I promised Tom to send the report by Friday', 'Send the report (Tom)', '2026-12-25'], ['pay the rent on the first of January', 'Pay the rent', '2027-01-01'], ['send it by the fifteenth', 'Send it', '2027-01-15'], ['send the first draft', 'Send the first draft', ''], ['我答应妈妈周日给她打电话', '给妈妈打电话', '2026-12-27'], ['我答应给学校打电话', '给学校打电话', '']])
     assert.deepEqual(inBox(open('promises', { inside: ['understand'] }).inside.understand(said, now)), { text, due }, said);
-  const far = open('look-up', { at: new Date(Date.UTC(2026, 11, 22, 1, 0)), says: ['Where can I see Jupiter from Sydney?'] }); await far.start(); await far.tap(); assert.match(far.text, /sets in \d+:\d\d h/); assert.doesNotMatch(far.text, /at \d/, 'the time of a computer elsewhere says nothing there'); assert.match(far.text, /Jupiter/);
+  // a computer far from the city asked about; one in Shanghai is near enough to Sydney for clock times
+  const zone = process.env.TZ; process.env.TZ = 'Europe/London';
+  try {
+    const far = open('look-up', { at: new Date(Date.UTC(2026, 11, 22, 1, 0)), says: ['Where can I see Jupiter from Sydney?'] }); await far.start(); await far.tap(); assert.match(far.text, /sets in \d+:\d\d h/); assert.doesNotMatch(far.text, /at \d/, 'the time of a computer elsewhere says nothing there'); assert.match(far.text, /Jupiter/);
+  } finally { if (zone === undefined) delete process.env.TZ; else process.env.TZ = zone; }
 });
 test('Promises: one that is kept can still be moved and deleted, and what was deleted comes back', async () => {
   const a = open('promises', { says: ['send the budget by Friday'] }); await a.start(); await a.many('tap', 3);

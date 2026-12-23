@@ -8,9 +8,10 @@
 // something is shown on the glasses exactly as it will be sent, and only a tap there sends it.
 //
 // Nothing a connector says becomes part of the conversation: that could go to a cloud service later.
+import { tableInTaiwan } from './taiwan.mjs';
 import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
-import { isChinese } from '../lib.mjs';
+import { isChinese, othersWait, phonePage } from '../lib.mjs';
 import { withoutSecrets } from '../settings.mjs';
 import { connectorsFor } from '../connectors/index.mjs';
 import { mayUse } from '../assistant/allowed.mjs';
@@ -305,7 +306,7 @@ const SAY = {
   zh: {
     noTodos: '还没有连接待办清单。\n\n请在电脑上打开 CanUEven，进入“连接”添加一个。',
     slowly: (c) => `${c} 回应较慢，还在等……`,
-    none: '看不到你的日历。请在电脑上的“连接”里添加。', link: '请在电脑上操作：打开 CanUEven，再打开“连接”。',
+    none: '看不到你的日历。请在电脑上的“连接”里加入。', link: '请在电脑上操作：打开 CanUEven，再打开“连接”。',
     isFree: (t, e) => `有空。${t}之前没有安排，之后是${e}。`, restFree: '有空。当天后面没有安排了。', isBusy: (all) => `没空。${all.map(([e, t]) => `${e}（到${t}）`).join('，接着是')}。`, wholeDay: (e) => `全天：${e}`,
     free: (d) => `${d}日历上没有安排。`, onlyLook: 'CanUEven 只能查看你的日历，不能修改。没有做任何更改。', whichDay: '哪一天？可以说“星期五日历上有什么”或“12月24日有什么安排”。', elsewhen: '当天其他时间：', online: '线上', broken: (m) => `无法读取你的日历。${m}`, brokenList: (m) => `无法读取你的待办清单，没有做任何更改。${m}`, slow: '对方回应太慢，请稍后再问。', then: '之后：', more: (n) => `还有 ${n} 项`, allDay: '全天', now: '正在进行', until: (t) => `到 ${t}`, inMin: (n) => `${n} 分钟后`, old: (n) => `（${n} 分钟前的数据）`,
     noNext: '接下来两个月日历上没有安排。', noneRead: (w) => `能读取的日历里没有找到“${w}”。`, notSafe: '你连接的内容只在加密连接下显示，而现在的连接没有加密。请在电脑上的 CanUEven 里打开“主页”，扫描“在任何地方”的二维码。',
@@ -316,7 +317,8 @@ const SAY = {
     unnamed: '请说出要加什么，例如“把牛奶加到我的待办清单”。', sample: '示例：内容是虚构的。', todos: (n) => `清单上还有 ${n} 项`, clear: '到那时没有要做的事。', part: '清单太长，没有全部读完，可能还有别的。', zone: (z) => `时间按电脑的时区（${z}）。`,
   },
 };
-const words = (ctx) => (ctx.zh ? SAY.zh : SAY.en);
+let taiwan = null;
+const words = (ctx) => (ctx.lang === 'zh-Hant' ? (taiwan ??= tableInTaiwan(SAY.zh)) : ctx.zh ? SAY.zh : SAY.en);
 
 /** What went wrong, for a Chinese sentence: in Chinese where it is known, else a plain Chinese sentence, never English alone. */
 const inChinese = wordsIn('zh', CHINESE, CHINESE_FORMS);
@@ -470,7 +472,7 @@ async function calendarAnswer(c, asked, ctx) {
   if (!all.length) {
     const part = hours && (ctx.zh ? { 0: '上午', 12: '下午', 11: '中午', 17: '晚上' } : { 0: 'in the morning', 12: 'in the afternoon', 17: 'in the evening' })[hours[0]];
     const what = part ? (ctx.zh ? `${dayName(first, true).split('，')[0]}${part}` : first === dayText(now) ? `${part.replace('in the', 'this')}` : /^Tomorrow/.test(dayName(first, false)) ? part.replace('in the', 'tomorrow') : `on ${dayName(first, false)} ${part}`) : days > 1 ? (ctx.zh ? '这段时间' : 'for those days') : first === dayText(now) ? (ctx.zh ? '今天接下来' : 'for the rest of today') : dayName(first, ctx.zh).replace(/^Tomorrow/, 'tomorrow').replace(/^(?=[A-Z])/, 'on ');
-    return [say.free(what), ...(others.length ? ['', say.elsewhen, ...others.slice(0, 8).map((e) => `${timeOf(e, say, ctx.zh, first)}  ${cut(e.title, 70)}`)] : []), ...tail(got)].join('\n');
+    return [say.free(what), ...(others.length ? ['', say.elsewhen, ...others.slice(0, 8).map((e) => `${timeOf(e, say, ctx.zh, first)}  ${cut(e.title, 70)}`), ...(others.length > 8 ? [say.more(others.length - 8)] : [])] : []), ...tail(got)].join('\n');
   }
   const lines = [], shown = all.slice(0, 12);
   let day = '';
@@ -509,7 +511,7 @@ function waiting(what, plan, more = {}) {
   for (const [k, o] of offers) if (!fresh(o)) offers.delete(k);
   while (offers.size >= 10) offers.delete(offers.keys().next().value);
   const id = crypto.randomBytes(8).toString('hex');
-  offers.set(id, { ...what, until: Date.now() + WAITS_MS });
+  offers.set(id, { ...what, until: Date.now() + WAITS_MS, page: phonePage() });
   setTimeout(() => { if (!fresh(offers.get(id))) offers.delete(id); }, WAITS_MS + 1000).unref();
   return { kind: 'connect', id, connector: plan.connector, title: plan.title, lines: plan.lines, removes: plan.removes, ...more };
 }
@@ -595,6 +597,8 @@ async function wanted(text, ctx) {
   const one = theList(c, may), todo = todoRequest(text);
   if (todo && one) return forList(one, todo, ctx);
   if (todo && listOff(c, may)) return { do: 'off', name: listOff(c, may) };
+  // no service, but a list is held on the glasses: "我的待办有什么" reads the to-do list that lines were added to
+  if (todo && !lists(c).length && ctx.has?.includes('list') && /待办|待辦/u.test(text) && /有什么|有什麼|有啥|有哪些|看|查|显示|顯示|打开|打開/u.test(text) && !/加|删|刪|完成/u.test(text)) return { do: 'own-list' };
   // Without a list a model would make one up. "What do I have to do today?" names no list: that stays a question.
   return todo && !lists(c).length && /\bmy\b|\btasks?\b|待办|待辦|任务|任務/i.test(text) ? { do: 'no-todos' } : null;
 }
@@ -648,7 +652,7 @@ const connect = {
     return n ? { en: `On the computer: how to reach ${n === 1 ? 'the service' : `the ${n} services`} you connected (under Connectors). What they answer is not saved.`, zh: `电脑上：你连接的 ${n} 个已连接服务的设置（在“连接”里）。它们的回答不会保存。`, few: { en: `how to reach ${n === 1 ? '1 service' : `${n} services`}`, zh: `${n} 个服务的设置`, at: 'Connectors' } } : null;
   },
   passed() { followable = 0; forgetThings(); slotsOver(); },
-  forget(why) { if (why === 'idle') return; followable = 0; offers.clear(); forgetThings(); slotsOver(); },      // when only the time ran out, FOLLOW_MS and WAITS_MS end them
+  forget(why) { if (why === 'idle') return; followable = 0; for (const [id, o] of offers) if (why !== 'new' || !othersWait(o)) offers.delete(id); forgetThings(); slotsOver(); },      // when only the time ran out, FOLLOW_MS and WAITS_MS end them
 
   async match(text, ctx) {
     const got = await wanted(text, ctx);
@@ -665,6 +669,7 @@ const connect = {
     if (asked.do !== 'service') forgetThings();
     const question = String(ctx.text ?? '').trim().slice(0, 300);
     if (asked.do === 'none') return plugged(say.none, { kind: 'calendar', service: '', name: '' }, ctx, question);
+    if (asked.do === 'own-list') return { reply: await ctx.script('（在眼镜上打开）'), tool: { kind: 'list', do: 'show', name: 'todo' } };
     if (asked.do === 'no-todos') return plugged(say.noTodos, { kind: 'todos', service: '', name: '' }, ctx, question);
     if (asked.do === 'unnamed') return { reply: say.unnamed };
     if (asked.do === 'link') {
