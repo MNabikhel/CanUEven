@@ -73,3 +73,33 @@ Stand-in model: a general question counts once it reaches the model; an order le
 | lane-assistant 9b38dc0 (has lane-talk 59dbd5e) | 161 / 426 = 38% |
 
 Missed orders without "Nothing was done": 104 (docs/lanes/people-tools/guard.md). Plain requests with it by mistake: 1.
+
+## The exam, and the twenty for the simulator
+
+`bridge/test/people-exam.json` (200) and `people-exam-zh.json` (100) were written by two helpers that
+saw neither the code nor the older moments. Nobody repairs wordings from them. Score them with
+`node bridge/test/people-score.mjs --moments people-exam.json`; `MODEL_URL=…/v1` puts a real model behind it.
+
+Even's simulator is slow, so it gets only these, the worst left after round 2 (each said after the
+moment that sets it up):
+
+1. "And another one, eggs, six and a half minutes": the time is added to another timer.
+2. "Two minutes on the naughty step… time out, two minutes": the pasta timer becomes 2 minutes.
+3. "no wait, make that twelve" after a 12:15 reminder: becomes 12 minutes.
+4. "Play some… no, never mind": stops the study timer.
+5. "Don't save any of this…": answered "Back as it was".
+6. "算了算了，关掉": stops the supplier reminder.
+7. "no, undo that, I only got four hinges": stops the break timer.
+8. "stop": stops Mrs Okafor's reminder.
+9. "a litre over eight hours, what's that per hour": starts an 8 hour timer.
+10. Three appointments in one sentence: one reminder.
+11. A reminder for tomorrow or Friday: refused.
+12. "Add to my list X and Y": "I could not work that out".
+13. "digestives no": kept as an item.
+14. The list shows only part of what was said.
+15. "twenty minutes parking": the name is lost.
+16. "Remind me after one hour for take the medicine of Mrs Brown": a timer with no name.
+17. "pause it, I'm getting a coffee": "Which one should stop?"
+18. "stop" / "oh stop that": "OK. Tap to talk".
+19. Captions asked for: the screen waits at "Tap: start".
+20. "save that" after a pharmacist spoke: offers to keep the model's reply.
