@@ -517,7 +517,7 @@ test('when the phone goes away mid-answer, the model is told to stop', async () 
       res.on('end', () => reject(new Error('the reply ended before any thinking arrived: ' + got)));   // fail rather than wait forever
     });
     r.on('error', reject);
-    r.end(JSON.stringify({ text: 'never mind' }));
+    r.end(JSON.stringify({ text: 'why is that so' }));
   });
   for (let i = 0; i < 30 && !lm.aborted; i++) await new Promise((r) => setTimeout(r, 100));
   lm.stream = null;
@@ -532,7 +532,7 @@ test("the glasses' plain (not streamed) question is also stopped at the model wh
   try {
     const r = http.request({ host: '127.0.0.1', port, method: 'POST', path: k('ask-text?stream=auto'), headers: { ...asPhone(port), 'Content-Type': 'application/json' } });
     r.on('error', () => {});                                              // the hang-up below is the point
-    r.end(JSON.stringify({ text: 'never mind' }));
+    r.end(JSON.stringify({ text: 'why is that so' }));
     for (let i = 0; i < 30 && lm.requests.length <= n; i++) await new Promise((res) => setTimeout(res, 100));
     assert.ok(lm.requests.length > n, 'the question reached the model');
     r.destroy();                                                          // hang up while the model is working on it
