@@ -83,7 +83,7 @@ test('who can reach what: the real bridge, asked by a phone, another device, ano
   await t.test('the page for the phone names no script, picture or style from anywhere else', async () => {
     const { text } = await w.get('');
     const from = [...text.matchAll(/<(?:script|img|iframe|link|source|audio|video)\b[^>]*\s(?:src|href)="([^"]*)"/g)].map((m) => m[1]);
-    assert.ok(from.includes('glasses/phone.js'));
+    assert.ok(from.some((src) => /^(?:\.\/)?v\/[0-9a-f]{16}\/glasses\/phone\.js$/.test(src)) || from.includes('glasses/phone.js'), from.join(' '));
     assert.deepEqual(from.filter((src) => /^(?:https?:|\/\/)/i.test(src)), []);
     for (const js of [text, ...files('glasses').map((f) => fs.readFileSync(new URL(`../glasses/${f}`, import.meta.url), 'utf8'))]) assert.doesNotMatch(js, /(?:import\s*\(?|from|fetch\(|\.src\s*=|url\()\s*["'`]?(?:https?:)?\/\/\w/);
   });

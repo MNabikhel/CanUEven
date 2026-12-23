@@ -1716,6 +1716,44 @@ test('glasses: when the connection breaks, the part of the answer that arrived c
   assert.equal(r.elements.st.textContent, LOST_TEXT);
 });
 
+// ---- the first words of an answer do not wait for "Thinking" ----
+test('glasses: the first words are drawn at once, and what stands at the end is the newest', async () => {
+  // the whole answer follows sooner than the pause between two changes of an answer that grows
+  const r = await runPage({ drawDelayMs: 40, asks: [[[Q1, 0], [{ answer: 'The moon' }, 150], [done('The moon is a rock.'), 250]]],
+    steps: steps(`${speak} await page.until('the whole answer', () => page.screen().bottom.startsWith('Tap: talk')); await page.wait(700);`) });
+  const all = drawn(r);
+  assert.ok(all.includes('Q: what is the moon\n\nThe moon'), `the first words waited: ${JSON.stringify(all)}`);
+  assert.equal(all.at(-1), 'Q: what is the moon\n\nThe moon is a rock.');
+  assert.deepEqual(r.overtook, [], 'one screen at a time, in order');
+});
+
+test('glasses: a "Thinking" sign that is not yet sent when the first words arrive is not sent at all', async () => {
+  const r = await runPage({ paints: true, asks: [[[Q1, 0], [{ answer: 'The moon' }, 200], [done('The moon is a rock.'), 800]]], steps: async (page) => {
+    await page.until('ready', () => page.drawn().length > 0); await page.wait(200);
+    // the glasses are slow to take the page under the sign: the first words arrive meanwhile
+    page.draw = async (c) => { if (c.includes('what is the moon') && !c.includes('rock')) await page.wait(500); return true; };
+    page.opts.from = page.calls().length; askText('what is the moon');
+    await page.until('the whole answer', () => (page.arrived ?? []).at(-1) === 'The moon is a rock.'); await page.wait(200);
+  } });
+  const under = r.calls.findIndex((c) => c.method === 'rebuildPageContainer' && c.data.textObject.some((t) => t.content.startsWith('what is the moon')) && c.data.imageObject);
+  assert.ok(under >= 0, 'the page for the sign was asked for');
+  assert.equal(r.calls.slice(under).filter((c) => c.method === 'updateImageRawData').length, 0, 'the sign went after its time');
+});
+
+test('glasses: a tool that is known at once draws no question text first', async () => {
+  const r = await runPage({ asks: [[[Q1, 0], [done('A list.', { tool: LIST }), 0]]], steps: steps(`${speak} await page.until('the list', () => /milk/i.test(page.last() ?? '')); await page.wait(700);`) });
+  assert.ok(!drawn(r).some((t) => t.includes('what is the moon')), JSON.stringify(drawn(r)));
+});
+
+test('glasses: "Listening..." stays while the microphone is on, also when it is switched on right after an answer', async () => {
+  const r = await runPage({ asks: [[[Q1, 0], [{ answer: 'The moon' }, 50], [done('The moon is a rock.'), 50]]],
+    steps: steps(`${speak} await page.until('the answer', () => page.screen().main === 'The moon is a rock.'); await page.until('free', idle);
+      page.tap(); await page.until('listening', () => page.drawn().at(-1).startsWith('Listening')); await page.wait(1200);`) });
+  const from = r.calls.findLastIndex((c) => c.method === 'audioControl' && c.data.isOpen), shown = screens(r.calls), before = screens(r.calls.slice(0, from)).length;
+  assert.ok(from > 0 && shown.length > before, 'the screen that says so came after the microphone');
+  for (const s of shown.slice(before)) assert.match(s.main, /^Listening/, 'nothing else covers it');
+});
+
 test('glasses: pages can be turned while the answer is still being written, and the page being read stays put', async () => {
   await runPage({ asks: [[[Q1, 0], [{ answer: LONG.slice(0, 900) }, 50], [{ answer: LONG.slice(0, 1500) }, 700], [done(LONG), 700]]],
     steps: steps(`${speak} await page.until('page 1', () => page.screen().bottom.startsWith('1/')); const first = page.screen().main;

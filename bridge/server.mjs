@@ -32,7 +32,7 @@ import {
   hostOnInternet, hasSpeech, pcmToFloat32, cleanTranscript, cleanReply, noAnswer, phoneTargets, onlyEncrypted, onlyFromAnywhere, isLocalOnlyHost, qrSvg, isLocalHost, speechLanguages,
   likeliest, lanInterfaces, languageNote, nowNote, isChinese, forgetAfterMs, makeForgetting, cameOverVpn, splitReply,
   speechModelProblem, retryLater, oneAtATime, sttServerError, sttCommandError, isBatchFile, speechPartMessage, withoutPaths,
-  openInBrowser, plainSaveError, writeText, fitsMemory, savedKey,
+  openInBrowser, plainSaveError, writeText, fitsMemory, savedKey, whisperFeatures,
 } from './lib.mjs';
 import { workIqConfig, withSource, programLookUp, NEEDS_ENCRYPTION } from './workiq.mjs';
 import { toolProgram, stopAllNow } from './mcp.mjs';
@@ -66,6 +66,7 @@ import { wordsToHear as readWords, putRight } from './features/speech.mjs';
 import { MODEL, hearsAll, modelHere, fetchModel, removeDamaged, openModel } from './speech.mjs';
 import { makeListening, finished, steady, soFar } from './listening.mjs';
 import { makeChat } from './chat/index.mjs';   // chat:
+import { makePages } from './pages.mjs';
 import { AGAIN, askAgain, rightLanguage, nothingNew, nothingText, onlyNew, spokenAgain, correction, straight, opening } from './answers.mjs';
 import { nothingDone } from './assistant/nothing.mjs';
 
@@ -932,7 +933,7 @@ async function betterSpeech(name, force, started) {
 // more often. In English that helps; in Mandarin the other words got a little worse, and other
 // languages were not measured (docs/tested.md).
 const NAMES_HELP = ['en'], MOST_NAME_TOKENS = 100;                         // Whisper takes 223 at most, and a long list distracts it
-async function withNames(asr, audio, language, words) {
+async function withNames(asr, sound, language, words) {
   const { tokenizer } = asr, id = (mark) => tokenizer.convert_tokens_to_ids([mark])[0];
   const names = [];
   for (const { word } of words) {
@@ -943,8 +944,7 @@ async function withNames(asr, audio, language, words) {
   }
   if (!names.length) return '';
   const start = [id('<|startofprev|>'), ...names, ...['<|startoftranscript|>', `<|${language}|>`, '<|transcribe|>', '<|notimestamps|>'].map(id)];
-  const { input_features } = await asr.processor(audio);
-  const out = await asr.model.generate({ inputs: input_features, decoder_input_ids: start, max_new_tokens: 224 });
+  const out = await asr.model.generate({ ...sound, decoder_input_ids: start, max_new_tokens: 224 });
   return tokenizer.decode(out.tolist()[0].slice(start.length).map(Number), { skip_special_tokens: true }).trim();
 }
 const whisperFolder = path.join(paths.models, ...WHISPER.split('/'));
@@ -1055,13 +1055,29 @@ async function whisper(name, force, started) {
   return {
     live: false,                                                          // it takes a second or more for each look at the sound
     async hear(audio, { languages = [], words = [] } = {}) {
-      const { language, ahead } = await languageGuess({ tf, asr }, audio, languages);
-      const told = NAMES_HELP.includes(language) && audio.length <= 30 * 16000 ? await withNames(asr, audio, language, words) : '';
+      let read = null;
+      const sound = () => (read ??= readOnce(asr, audio));
+      const { language, ahead } = await languageGuess({ tf, asr }, sound, languages);
+      // the library's own way for what is not Whisper (STT_MODEL), and for more than Whisper takes at once
+      if (asr.model.config?.model_type !== 'whisper' || audio.length > 30 * 16000) {
+        const out = await asr(audio, { chunk_length_s: 30, ...(language ? { language } : {}) });
+        return { text: out.text ?? '', until: 0, language, ahead };
+      }
+      const told = NAMES_HELP.includes(language) ? await withNames(asr, await sound(), language, words) : '';
       if (told) return { text: told, until: 0, language, ahead };
-      const out = await asr(audio, { chunk_length_s: 30, ...(language ? { language } : {}) });
-      return { text: out.text ?? '', until: 0, language, ahead };
+      const out = await asr.model.generate({ ...await sound(), ...(language ? { language } : {}) });
+      const [text] = asr.tokenizer._decode_asr([{ tokens: out.tolist()[0], stride: [audio.length / 16000, 0, 0] }], { time_precision: 0.02, force_full_sequences: false });
+      return { text, until: 0, language, ahead };
     },
   };
+}
+/** Whisper's first half, which turns the sound into what the words are written from. It takes more than half of
+ *  the time, however short the question is, so it is done once: for the language and for the words. */
+async function readOnce(asr, audio) {
+  const input_features = await whisperFeatures(asr.processor.feature_extractor, audio);
+  const { encoder_outputs } = await asr.model._prepare_encoder_decoder_kwargs_for_generation({ model_inputs: { input_features }, generation_config: {} });
+  if (!asr.model.forward_params.includes('encoder_outputs')) asr.model.forward_params.push('encoder_outputs');   // or the library leaves it out, and does it again
+  return { input_features, encoder_outputs };
 }
 /** Is the standard model here? It goes on hearing while the one that was chosen instead is on its
  *  way, or cannot be fetched. */
@@ -1091,14 +1107,13 @@ async function speechNow(name) {
  *  (Left to itself, the speech library assumes English.) Returns null for an English-only model. */
 /** And how sure that is: { language, ahead }. ahead is how far it is in front of the next
  *  one (2.3 is ten times as likely); Infinity when there was nothing to choose. */
-async function languageGuess({ tf, asr }, audio, allowed) {
+async function languageGuess({ tf, asr }, sound, allowed) {
   const marks = asr.model.generation_config?.lang_to_id;
   if (!marks || asr.model.generation_config.is_multilingual === false) return { language: null, ahead: Infinity };
   const known = (allowed.length ? allowed : Object.keys(marks).map((m) => m.slice(2, -2))).filter((c) => marks[`<|${c}|>`] !== undefined);
   if (known.length < 2) return { language: known[0] ?? null, ahead: Infinity };
-  const { input_features } = await asr.processor(audio);
   const first = asr.tokenizer.convert_tokens_to_ids(['<|startoftranscript|>'])[0];
-  const out = await asr.model({ input_features, decoder_input_ids: new tf.Tensor('int64', [BigInt(first)], [1, 1]) });
+  const out = await asr.model({ ...await sound(), decoder_input_ids: new tf.Tensor('int64', [BigInt(first)], [1, 1]) });
   const scores = out.logits.data;
   const score = (c) => scores[marks[`<|${c}|>`]], language = likeliest(known, score);
   return { language, ahead: score(language) - Math.max(...known.filter((c) => c !== language).map(score)) };
@@ -1544,7 +1559,17 @@ const notFound = (res) => send(res, 404, 'text/plain', 'not found');
 const OLD_CODE = '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>This code is old</title>'
   + '<body><p>This code is old. Scan the new one on your computer.</p><p lang="zh">这个二维码已失效。请扫描电脑上的新二维码。</p>';
 const opensPage = (req, pathname) => req.method === 'GET' && /^\/k(\/[^/]*\/?)?$/.test(pathname) && /\btext\/html\b/.test(req.headers.accept || '');
-const page = (res, file, extra = {}) => send(res, 200, 'text/html; charset=utf-8', fs.readFileSync(path.join(here, file)), extra);
+/** The scripts of the two pages, one file each. */
+function scriptFile(address) {
+  if (address === 'sdk.js') return sdkPath;
+  return /^(?:panel|(?:glasses|panel)\/[a-z][a-z-]*)\.js$/.test(address) ? path.join(here, address) : undefined;
+}
+const pages = makePages(scriptFile);
+const page = (req, res, file, extra = {}) => { const { body, headers } = pages.page(req, path.join(here, file)); send(res, 200, 'text/html; charset=utf-8', body, { ...headers, ...extra }); };
+const script = (req, res, address, version) => {
+  const found = pages.script(req, address, version);
+  return found ? send(res, 200, 'text/javascript; charset=utf-8', found.body, found.headers) : notFound(res);
+};
 // The app's own screen loads nothing from anywhere but this bridge.
 /** The mark, a U filled to a level line, for the tab: the same as in the menu of panel.html, and light on a dark computer. */
 const MARK = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="#16181a" stroke-width="2"><style>@media (prefers-color-scheme:dark){svg{stroke:#eceeef}}</style><path d="M2 2v6a6 6 0 0 0 12 0V2M5 7h6"/></svg>';
@@ -1644,14 +1669,12 @@ function undoPage(id) {
 }
 
 /** What only this PC may see and do: the app's screen, the QR code, the settings, the simulator. */
-async function pcOnly(req, res, route, query) {
+async function pcOnly(req, res, route, query, version) {
   if (route === 'chat' || route.startsWith('chat/')) return helper.serve(req, res, route);   // chat:
   if (req.method === 'GET') {
-    if (route === 'panel') return page(res, 'panel.html', PANEL_RULES);
+    if (route === 'panel') return page(req, res, 'panel.html', PANEL_RULES);
     if (route === 'mark.svg') return send(res, 200, 'image/svg+xml', MARK);
-    if (route === 'panel.js') return send(res, 200, 'text/javascript; charset=utf-8', fs.readFileSync(path.join(here, 'panel.js')));
-    const thing = route.match(/^panel\/([a-z][a-z-]*\.js)$/);             // the parts of My things, one file each
-    if (thing && fs.existsSync(path.join(here, 'panel', thing[1]))) return send(res, 200, 'text/javascript; charset=utf-8', fs.readFileSync(path.join(here, 'panel', thing[1])));
+    if (/^panel(?:\/.*)?\.js$/.test(route)) return script(req, res, route, version);
     if (route === 'pc') return json(res, 200, await pcView());
     if (route === 'qr.svg') {
       const target = (await targets())[Number(query.get('t')) || 0];
@@ -1729,6 +1752,9 @@ function readFromAnotherSite(req) {
 }
 
 async function api(req, res, route, query) {
+  // v/<version>/<script>: who may have it is decided below, by the script, as without a version
+  const [, version, named] = (req.method === 'GET' && route.match(/^v\/([0-9a-f]{16})\/(.+\.js)$/)) || [];
+  route = named ?? route;
   if ((req.method === 'GET' || req.method === 'HEAD' ? readFromAnotherSite(req) : fromAnotherSite(req))) return send(res, 403, 'text/plain', 'not from this app');
   const t0 = Date.now(), cameWith = cfg;                                  // the settings as they are when it comes in
   req.cameWith = cameWith;
@@ -1739,11 +1765,9 @@ async function api(req, res, route, query) {
   if (/^(?:do\/|ask-)/.test(route)) forgetIfOld();
   // a device that is turned away is not "connected": Home says why instead
   if (!local) { if (refused) phoneRefusedAt = Date.now(); else phoneSeenAt = Date.now(); if (encrypted) phoneSeenSafelyAt = phoneSeenAt; }
-  else if (await pcOnly(req, res, route, query) !== false) return;
-  if (req.method === 'GET' && (route === '' || route === 'index.html')) return page(res, 'app.html');
-  const part = req.method === 'GET' && route.match(/^glasses\/([a-z][a-z-]*\.js)$/);       // the tools on the glasses, one file each
-  if (part && fs.existsSync(path.join(here, 'glasses', part[1]))) return send(res, 200, 'text/javascript; charset=utf-8', fs.readFileSync(path.join(here, 'glasses', part[1])));
-  if (req.method === 'GET' && route === 'sdk.js') return send(res, 200, 'text/javascript; charset=utf-8', fs.readFileSync(sdkPath));
+  else if (await pcOnly(req, res, route, query, version) !== false) return;
+  if (req.method === 'GET' && (route === '' || route === 'index.html')) return page(req, res, 'app.html');
+  if (req.method === 'GET' && /^(?:sdk|glasses\/.*)\.js$/.test(route)) return script(req, res, route, version);
   if (req.method === 'GET' && route === 'health') {
     const h = await health();
     // CanUEven is starting LM Studio's server (the bridge answers before it is done): the
