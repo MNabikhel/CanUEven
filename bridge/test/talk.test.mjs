@@ -1245,6 +1245,73 @@ test('questions about the list and the timers are answered from them, and never 
   assert.match((await ask('is the timer still running', null, timers)).reply, /pasta: 8:20 left/);
 });
 
+test('round eight: "unpause it" unpauses, "actually two" after adding changes nothing, a reminder is found by "calling", a comparison is no list', async (t) => {
+  const { watched } = await import('./fixtures/watch.mjs');
+  const { makeTools } = await import('../glasses/index.js');
+  const kinds = await Promise.all(['timer', 'list'].map(async (n) => (await import(`../glasses/${n}.js`)).default));
+  const w = await watched(t, { answer: 'MODEL' });
+  const day = async (...said) => {
+    const tools = makeTools({ draw() {}, kinds, post: async () => ({}) });
+    let got;
+    for (const text of said) {
+      tools.away();
+      got = await w.ask(text, { headers: { 'x-tools': Buffer.from(JSON.stringify({ about: tools.about, has: ['timer'], timers: tools.timers })).toString('base64') } });
+      if (got.tool) tools.take(got.tool);
+    }
+    return { got, timers: tools.timers };
+  };
+  assert.equal((await day('set a timer for 10 minutes for pasta', 'pause it', 'unpause it')).got.tool?.do, 'resume');
+  assert.match((await day('set a timer for 20 minutes', 'add five minutes', 'actually two')).got.reply, /Nothing was changed/);
+  assert.equal((await day('set a reminder to call the client at 5pm', 'delete the reminder about calling the client')).timers.length, 0);
+  assert.equal((await day('note the differences between a crocodile and an alligator')).got.reply, 'MODEL');
+});
+
+test('round eight: a rung timer is snoozed, "unpause" only unpauses, a timer by the name of what cooks', async (t) => {
+  const { watched } = await import('./fixtures/watch.mjs');
+  const { makeTools } = await import('../glasses/index.js');
+  const kinds = [(await import('../glasses/timer.js')).default];
+  const w = await watched(t, { answer: 'MODEL' });
+  const day = async (...said) => {
+    let clock = Date.now(), got;
+    const tools = makeTools({ draw() {}, kinds, post: async () => ({}), now: () => clock });
+    for (const text of said) {
+      if (text === 'RING') { for (let i = 0; i < 62; i++) { clock += 1000; tools.tick(); } continue; }
+      tools.away();
+      got = await w.ask(text, { headers: { 'x-tools': Buffer.from(JSON.stringify({ about: tools.about, has: tools.has, timers: tools.timers })).toString('base64') } });
+      if (got.tool) tools.take(got.tool);
+    }
+    return { got, timers: tools.timers };
+  };
+  const rang = ['set a timer for 1 minute', 'RING'];
+  assert.equal((await day(...rang, 'snooze')).got.reply, '5 minutes more.');
+  assert.equal((await day(...rang, 'stop the beeping')).got.reply, 'It has stopped ringing.');
+  assert.equal((await day('set a timer for 10 minutes for pasta', 'unpause')).got.reply, 'Nothing is paused.');
+  assert.equal((await day('unpause it')).got.reply, 'Nothing is paused.');
+  assert.equal((await day('set a timer for 10 minutes for pasta', 'hold the pasta')).got.tool?.do, 'pause');
+  for (const [said, name] of [['put the pasta on for ten minutes', 'pasta'], ['start the rice for twelve minutes', 'rice']]) assert.equal((await day(said)).timers[0]?.label, name, said);
+  assert.match((await day('set a potato timer')).got.reply, /^How long\?/);
+  assert.equal((await day("don't let me forget in ten minutes to call mum")).timers[0]?.label, 'call mum');
+  for (const said of ['I mean two', 'wait, two']) assert.match((await day('set a timer for 20 minutes', 'add five minutes', said)).got.reply, /Nothing was changed/, said);
+});
+
+test('a bare "Stop." just after a second timer says which one went and which run on', async (t) => {
+  const { watched } = await import('./fixtures/watch.mjs');
+  const { makeTools } = await import('../glasses/index.js');
+  const kinds = [(await import('../glasses/timer.js')).default];
+  const w = await watched(t, { answer: 'MODEL' });
+  for (const [one, two, reply] of [['set a timer for 2 minutes', 'set a timer for 5 minutes', 'Removed: 5:00. Still running: 2:00.'], ['set a timer for 10 minutes for pasta', 'set a timer for 3 minutes for tea', 'Removed: tea. Still running: pasta.']]) {
+    const tools = makeTools({ draw() {}, kinds, post: async () => ({}) });
+    let got;
+    for (const text of [one, two, 'Stop.']) {
+      tools.away();
+      got = await w.ask(text, { headers: { 'x-tools': Buffer.from(JSON.stringify({ about: tools.about, has: ['timer'], timers: tools.timers })).toString('base64') } });
+      if (got.tool) tools.take(got.tool);
+    }
+    assert.equal(got.reply, reply);
+    assert.equal(tools.timers.length, 1);
+  }
+});
+
 test('"cancel the first one" just after a second timer stops the first, not the new one', async (t) => {
   const { watched } = await import('./fixtures/watch.mjs');
   const { makeTools } = await import('../glasses/index.js');
