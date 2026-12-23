@@ -164,11 +164,11 @@ function whenOf(s) {
  if (named >= 0 && !/next|下/i.test(m[0])) { const ahead = (named - new Date(now).getDay() + 7) % 7; if (ahead < 2) when = ahead ? 'tomorrow' : 'today'; }
  return { when, rest: `${s.slice(0, m.index)} ${s.slice(m.index + m[0].length)}`.replace(/\s+/g, ' ').trim(), first: m.index < 3 };
 }
-// no 30 minutes is made up from a bare clock time: an order, or something you have to do
+// a bare clock time makes no 30 minutes
 const ORDER = /\b(?:have to|need to|must|add|put)\b|添加|加上|帮我|我要|我得/i;
 const APPT = /^(?:pick ?up|drop ?off|call|meet |see |visit|dentist|doctor|meeting with|appointment|去?接|看牙|看[医醫]生|见|開會|开会)/i;
 function takeApart(g, said) {
- const asked = /^\s*(?:can|could|may|am|is|should|will) (?:i|we)\b[^,.]*$/i.test(said), out = Object.assign([], { lost: [] }), clauses = asked ? [] : pieces(corrected(said.replace(/^(?:(?:ok|okay|so|well|um+|uh+|please|today|好的|那|嗯|然后|我[们們])\b[，, ]*|(?:好的|那|嗯|然后|我[们們])[，, ]*)+/i, '').replace(/\b(at|by) (\d{1,2})\.(\d\d)\b/gi, '$1 $2:$3')));
+ const asked = /^\s*(?:can|could|may|am|is|should|will) (?:i|we)\b[^,.]*$/i.test(said) || /maybe not\b/i.test(said), out = Object.assign([], { lost: [] }), clauses = asked ? [] : pieces(corrected(said.replace(/^(?:(?:ok|okay|so|well|um+|uh+|please|today|好的|那|嗯|然后|我[们們])\b[，, ]*|(?:好的|那|嗯|然后|我[们們])[，, ]*)+/i, '').replace(/\b(at|by) (\d{1,2})\.(\d\d)\b/gi, '$1 $2:$3')));
  let sticky = 'today';
  for (const [i, whole] of clauses.entries()) {
   const d = whenOf(whole), s = d.rest, when = d.when ?? sticky;
