@@ -4,7 +4,7 @@
 
 // ---- Settings ---------------------------------------------------------------------------------------------------
 export const ZH = {
-  'Where the answers come from': '回答来自哪里', 'LM Studio on this computer': '这台电脑上的 LM Studio', 'Private. Questions and answers never leave this computer.': '私密。问题和回答不会离开这台电脑。',
+  Sample: '示例', 'Where the answers come from': '回答来自哪里', 'LM Studio on this computer': '这台电脑上的 LM Studio', 'Private. Questions and answers never leave this computer.': '私密。问题和回答不会离开这台电脑。',
   'Needs your own key from OpenAI.': '需要你自己在 OpenAI 的密钥。', 'Needs your own key from Anthropic.': '需要你自己在 Anthropic 的密钥。','The model that answers': '回答问题的模型',
   'LM Studio is ready.': 'LM Studio 已就绪。', "LM Studio's server": 'LM Studio 的服务器', 'API token': 'API 令牌', 'The model': '模型','LM Studio API token': 'LM Studio 的 API 令牌',
   'Make one in LM Studio: Developer tab, Server Settings, Manage Tokens. It is saved on this computer only and is never shown again.': '在 LM Studio 里创建：Developer 页，Server Settings，Manage Tokens。它只保存在这台电脑上，以后不会再显示。',

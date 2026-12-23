@@ -97,3 +97,20 @@ export function codeOf(name) {
   const n = simplify(String(name).trim().toLowerCase());
   return EN.get(n) ?? ZH.get(n) ?? '';
 }
+
+// Who comes from where, for "a guy from Brazil" and "一个法国人": the language most people there speak. Where that
+// cannot be told (Switzerland, Belgium, Canada) the place is not here, and the interpreter asks which language.
+const PLACES = {
+  en: 'american britain british australia australian england 美国 英国 澳大利亚 澳洲 新西兰',
+  zh: 'china 中国',
+  es: 'spain spaniard mexico mexican argentina argentinian colombia colombian peru peruvian chile chilean cuba cuban venezuela venezuelan 西班牙 墨西哥 阿根廷 哥伦比亚 秘鲁 智利 古巴',
+  fr: 'france frenchman frenchwoman 法国', de: 'germany austria austrian 德国 奥地利', it: 'italy 意大利', pt: 'portugal brazil 葡萄牙 巴西', nl: 'netherlands holland dutchman 荷兰',
+  sv: 'sweden swede 瑞典', da: 'denmark dane 丹麦', no: 'norway 挪威', fi: 'finland 芬兰', pl: 'poland 波兰', cs: 'czechia 捷克', ro: 'romania 罗马尼亚', hu: 'hungary 匈牙利', el: 'greece 希腊',
+  tr: 'turk 土耳其', ru: 'russia 俄罗斯 俄国', uk: 'ukraine 乌克兰', ar: 'egypt egyptian syria syrian iraq iraqi saudi moroccan jordanian lebanese 埃及 沙特 叙利亚 伊拉克 阿拉伯', he: 'israel israeli 以色列', fa: 'iran iranian 伊朗',
+  th: 'thailand 泰国', vi: 'vietnam 越南', id: 'indonesia 印尼 印度尼西亚', ja: 'japan 日本', ko: 'korea 韩国',
+};
+const PLACE = new Map(Object.entries(PLACES).flatMap(([code, names]) => names.split(' ').map((n) => [n, code])));
+const placed = (han) => [...PLACE.keys()].filter((n) => /[\u3400-\u9fff]/u.test(n) === han).sort((a, b) => b.length - a.length).join('|');
+const NAMED = new RegExp(`\\b(?:${EN_NAMES}|${placed(false)})(?=s?\\b)|${ZH_NAMES}|${placed(true)}`, 'giu');
+/** Every language and country that is named in a sentence: [{ name, code, from, to }], code '' for a language that is known but not done. */
+export const languagesIn = (text) => [...simplify(text).matchAll(NAMED)].map((m) => ({ name: m[0], code: PLACE.get(m[0].toLowerCase()) ?? codeOf(m[0]), from: m.index, to: m.index + m[0].length }));

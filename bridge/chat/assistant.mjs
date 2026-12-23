@@ -8,6 +8,7 @@ export function makeAssistant(hands) {
     async order(text, at = {}) {
       const wanted = await hands.rules(text, at);
       if (!wanted) return null;
+      if (wanted.off) return { off: wanted.off };
       if (at.cloudBuilder && wanted.name === 'builder' && wanted.spends !== false) return { spends: wanted.does === 'answer' ? 'answer' : true, app: wanted.app };
       const { reply = '', tool } = await wanted.run();
       const part = { text: reply, usedWorkIq: false };

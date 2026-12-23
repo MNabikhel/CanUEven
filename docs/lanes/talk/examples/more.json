@@ -1,0 +1,347 @@
+{
+ "yes": [
+  [
+   "twenty minutes of focus, go",
+   null,
+   "Focus for 20 minutes"
+  ],
+  [
+   "Would you show me what my wife is saying, the fan is so loud",
+   null,
+   "Start captions"
+  ],
+  [
+   "I need live captions for this lecture",
+   null,
+   "Start captions"
+  ],
+  [
+   "I want to read for thirty minutes with no one interrupting",
+   null,
+   "Focus for 30 minutes"
+  ],
+  [
+   "this fella's Portuguese, could you translate what he says",
+   null,
+   "Interpret Portuguese"
+  ],
+  [
+   "你能把周围的声音转成文字吗",
+   null,
+   "开始字幕"
+  ],
+  [
+   "can I see subtitles of what she's saying",
+   null,
+   "Start captions"
+  ],
+  [
+   "我想静下心来看会儿书",
+   null,
+   "开始专注"
+  ],
+  [
+   "start focusing, one hour",
+   null,
+   "Focus for 60 minutes"
+  ],
+  [
+   "no calls no chat, just me and my work, one hour",
+   null,
+   "Focus for 60 minutes"
+  ],
+  [
+   "先别烦我，我要工作",
+   null,
+   "开始专注"
+  ],
+  [
+   "三十分钟，别来烦我",
+   null,
+   "专注30分钟"
+  ],
+  [
+   "我需要一个法语翻译，跟客户开会",
+   null,
+   "法语翻译"
+  ],
+  [
+   "Help me and my date, she only speaks Portuguese",
+   null,
+   "Interpret Portuguese"
+  ],
+  [
+   "从现在起一小时不要让任何人打扰我",
+   null,
+   "专注60分钟"
+  ],
+  [
+   "Can you help me and this Greek gentleman understand each other",
+   null,
+   "Interpret Greek"
+  ],
+  [
+   "The woman at the counter is behind glass, I can't hear her, show me what she says",
+   null,
+   "Start captions"
+  ],
+  [
+   "I should concentrate on my homework for one hour",
+   null,
+   "Focus for 60 minutes"
+  ],
+  [
+   "这位客人讲粤语，我听不懂，帮我翻译",
+   null,
+   "粤语翻译"
+  ],
+  [
+   "there's a Korean couple asking me something, can you translate",
+   null,
+   "Interpret Korean"
+  ],
+  [
+   "我听不见，你把她说的写出来",
+   null,
+   "开始字幕"
+  ],
+  [
+   "tell everyone I'm busy, I'm concentrating for forty minutes",
+   null,
+   "Focus for 40 minutes"
+  ],
+  [
+   "I'm trying to finish something, an hour of quiet please",
+   null,
+   "Focus for 60 minutes"
+  ],
+  [
+   "write their conversation for me",
+   null,
+   "Start captions"
+  ],
+  [
+   "Focus session, let's say thirty five minutes",
+   null,
+   "Focus for 35 minutes"
+  ],
+  [
+   "我想知道他们在说什么，打字给我看",
+   null,
+   "开始字幕"
+  ],
+  [
+   "Captions, quick, I can't hear her",
+   null,
+   "Start captions"
+  ],
+  [
+   "把对面这位说的每句话都写出来",
+   null,
+   "开始字幕"
+  ],
+  [
+   "show me their words, I'm hard of hearing",
+   null,
+   "Start captions"
+  ],
+  [
+   "could you put text under what people are saying",
+   null,
+   "Start captions"
+  ],
+  [
+   "帮忙把对方说的话显示在眼镜上",
+   null,
+   "开始字幕"
+  ],
+  [
+   "给我显示一下大家说的内容",
+   null,
+   "开始字幕"
+  ],
+  [
+   "hearing aid's dead, captions please",
+   null,
+   "Start captions"
+  ],
+  [
+   "Can you show what he's telling me as text",
+   null,
+   "Start captions"
+  ],
+  [
+   "do me a favour and translate between me and this Finnish guy",
+   null,
+   "Interpret Finnish"
+  ],
+  [
+   "我要备考，五十分钟，谁来都别打扰",
+   null,
+   "专注50分钟"
+  ],
+  [
+   "tell me what I can say to you",
+   null,
+   "What can you do?"
+  ],
+  [
+   "let's take a few deep breaths together",
+   null,
+   "Breathe with me"
+  ],
+  [
+   "What can this thing do?",
+   null,
+   "What can you do?"
+  ],
+  [
+   "我不知道这个眼镜能干什么",
+   null,
+   "你能做什么"
+  ],
+  [
+   "带我呼吸三分钟",
+   null,
+   "3分钟呼吸练习"
+  ],
+  [
+   "考我一下历史知识",
+   null,
+   "考考我历史"
+  ],
+  [
+   "I'm nervous, do a breathing exercise with me for three minutes",
+   null,
+   "Breathe with me for 3 minutes"
+  ],
+  [
+   "Come on, test me on European capitals",
+   null,
+   "Quiz me on European capitals"
+  ],
+  [
+   "guide me through some slow breathing",
+   null,
+   "Breathe with me"
+  ]
+ ],
+ "no": [
+  {
+   "say": "how do you say thank you in Japanese?",
+   "about": null
+  },
+  {
+   "say": "how do I focus better?",
+   "about": null
+  },
+  {
+   "say": "what are captions?",
+   "about": null
+  },
+  {
+   "say": "do they speak English in Norway?",
+   "about": null
+  },
+  {
+   "say": "I can't breathe",
+   "about": null
+  },
+  {
+   "say": "怎么礼貌地跟同事说别打扰我",
+   "about": null
+  },
+  {
+   "say": "别人说的话我总是太在意",
+   "about": null
+  },
+  {
+   "say": "I can't hear very well with my left ear, should I see a doctor?",
+   "about": null
+  },
+  {
+   "say": "她是韩国人，做的泡菜很好吃，帮我找个做法",
+   "about": null
+  },
+  {
+   "say": "Help me sound German",
+   "about": null
+  },
+  {
+   "say": "别影响我心情",
+   "about": null
+  },
+  {
+   "say": "I need forty minutes to get to work",
+   "about": null
+  },
+  {
+   "say": "Lock in the flavour for an hour in the oven",
+   "about": null
+  },
+  {
+   "say": "We had two hours of peace and quiet",
+   "about": null
+  },
+  {
+   "say": "Don't bother",
+   "about": null
+  },
+  {
+   "say": "我朋友在德国说话很大声",
+   "about": null
+  },
+  {
+   "say": "字幕是谁发明的",
+   "about": null
+  },
+  {
+   "say": "the noise keeps me up, I need peace and quiet",
+   "about": null
+  },
+  {
+   "say": "What the teacher said was funny",
+   "about": null
+  },
+  {
+   "say": "It's too noisy to sleep, give me the best earplugs",
+   "about": null
+  },
+  {
+   "say": "他说他写了一本书",
+   "about": null
+  },
+  {
+   "say": "I like to talk to French people when I travel",
+   "about": null
+  },
+  {
+   "say": "I love peace and quiet",
+   "about": null
+  },
+  {
+   "say": "Help me find a gift for my French friend",
+   "about": null
+  },
+  {
+   "say": "Show me what happens when people talk too much",
+   "about": null
+  },
+  {
+   "say": "Focus groups are useful in marketing",
+   "about": null
+  },
+  {
+   "say": "I need help with my Dutch tax form",
+   "about": null
+  },
+  {
+   "say": "Everything he says is a lie",
+   "about": null
+  },
+  {
+   "say": "他会说日语吗",
+   "about": null
+  }
+ ]
+}
