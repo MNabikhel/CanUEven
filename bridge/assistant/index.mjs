@@ -25,8 +25,10 @@ const ASKED = /[?？]\s*$|[吗嗎呢][。.]?\s*$|什么|什麼|怎么|怎麼|多
 const VERBS = 'order|buy|pay|send|email|message|delete|book|cancel', VERBS_ZH = '订|訂|买|買|付|发送|發送|发邮件|發郵件|发短信|發短信|删|刪|预订|預訂|取消';
 const MORE = new RegExp(`(?:[,;] *|[ ](?:and|then|also|plus) +)(?:(?:and|then|also|please) +)*(${VERBS})\\b[^,.;]*|(?:然后|然後|并且|並且|并|並|再|，|,)\\s*(${VERBS_ZH})[^，,。；]*`, 'giu');
 const JOINT = /^(?:[,;，]\s*|\s*(?:and|then|also|plus|然后|然後|并且|並且|并|並|再)\s*)+/iu;
-// an order of its own for something that nobody here does: said as not done, beside the parts that are sure
-const CANNOT = new RegExp(`^(?:(?:please|also) )*(?:(?:${VERBS}|add|put|text|call(?! it\\b)|phone|ring|post|share|unlock|lock) |(?:${VERBS_ZH}|[给給].{1,12}(?:发|發|打)|把.{1,12}[放加倒发發送扔]|打电话|打電話|(?:加|添)(?!.*(?:分|秒|小时|小時|时间|時間|钟|鐘))))`, 'iu');
+// an order of its own that nobody here took: said as not done, beside the parts that are sure
+const CANNOT = new RegExp(`^(?:(?:please|also) )*(?:(?:${VERBS}|add|put|text|call(?! it\\b)|phone|ring|post|share|unlock|lock|remove|clear|reply|forward|schedule|reschedule|move|turn|switch|tell(?! me\\b)|stop|pause|resume|open|show(?! me\\b)|tick|cross|check off|take|mark|rename|snooze|remind|set|start|give me) |(?:${VERBS_ZH}|[给給].{1,12}(?:发|發|打)|把|打电话|打電話|清空|划掉|劃掉|移|挪|停|关掉|關掉|打开|打開|提醒|叫我|告诉|告訴|回复|回覆|转发|轉發|(?:加|添)(?!.*(?:分|秒|小时|小時|时间|時間|钟|鐘))))`, 'iu');
+// a timer with no length: asked for, not passed over
+const NO_LENGTH = /^(?:(?:please|also) )*(?:(?:set|start|put on|give me) (?:a |an |the )?)(?:([\p{L}-]+) )?timer(?: (?:for|on) (?:the |my )?([\p{L} -]{2,30}))?$|^(?:给|給)?(.{0,8}?)(?:计时|計時|设个?计时器|定个?计时器)$/iu;
 const TAKES_REST = /\b(?:remind|remember|note|write|jot|say|tell)\b|\b(?:minutes?|mins?|hours?|seconds?)\s+to\s+\p{L}|叫我|喊我|提醒|记|記|写|寫|告诉|告訴/iu;      // what follows these belongs to their words
 const done = new Map();                    // id -> { undos, until, undone }
 let last = null;                           // the order before, until the page says that its result was seen: { text, until, result, seen }
@@ -96,17 +98,25 @@ export async function planEarly(text, ctx) {
 }
 /** "A timer for five minutes and send an email to Bob": the timer is done, and the other part is said as not done. */
 async function partly(parts, ctx, may, named) {
-  const sure = [], left = [];
+  const sure = [], left = [], lines = [], say = words(ctx);
+  let takes = false;                                  // the part before is a note or a reminder: what follows may be its words
   for (const part of parts) {
-    if (await together([part], ctx, may, named)) sure.push(part);
-    else if (CANNOT.test(plain(part)) && !/[?？]\s*$/.test(part)) left.push(plain(part));
+    if (await together([part], ctx, may, named)) { sure.push(part); takes = TAKES_REST.test(part); continue; }
+    const p = plain(part), bare = NO_LENGTH.exec(p);
+    if (takes || /[?？]\s*$/.test(part)) return null;
+    // switched off is not "not understood": the whole order then says which switch (features/assistant.mjs)
+    if (await byRule(part, { ...ctx, text: part }, () => true)) return null;
+    if (bare && !/\d|minute|hour|second|分|秒|小时/i.test(p)) lines.push(say.howLong((bare[2] ?? bare[1] ?? bare[3] ?? '').trim()));
+    else if (CANNOT.test(p) || /(?:calendar|日历|日曆)/i.test(p)) { if (/^(?:(?:please|also) )*remind\b|^提醒/i.test(p)) lines.push(say.when); left.push(p); }
     else return null;
   }
-  if (!sure.length || !left.length || sure.some((p) => TAKES_REST.test(p))) return null;
+  if (!sure.length || !(left.length || lines.length)) return null;
   const steps = await together(sure, ctx, may, named);
   // "add milk to my list and add eggs": the eggs belong on the list too, so the whole sentence is not for here
-  if (steps?.some((s) => s.ways[0].of.id === 'own:lists') && left.some((p) => /^(?:(?:please|also) )*(?:add|put) |^(?:再|也)?(?:把|加|添)/i.test(p))) return null;
-  return steps && { steps, left: left.join(', ') };
+  const onList = steps?.some((s) => s.ways[0].of.id === 'own:lists');
+  if (onList && left.some((p) => /^(?:(?:please|also) )*(?:add|put) (?!.*\b(?:timer|alarm)\b)|^(?:再|也)?(?:把|加|添)/i.test(p))) return null;
+  if (onList && ctx.about?.kind === 'list' && left.some((p) => /^(?:remove|take|tick|cross|delete|clear|check)\b|^(?:把|删|刪|划|劃)/i.test(p))) return null;
+  return steps && { steps, left: left.join(', '), lines };
 }
 /** Looks through everything for the same words, a few places at a time: a step for each place that has something. */
 async function lookEverywhere(about, ctx, may) {
@@ -173,6 +183,7 @@ export async function run(plan, ctx) {
   if (plan.nothing && !plan.steps) return { reply: say.everywhere(plan.nothing), lines: [], next: [] };
   Object.assign(plan.steps, { question: plan.text });
   const got = await carryOut(plan.steps, ctx), id = crypto.randomBytes(8).toString('hex');
+  for (const text of plan.lines ?? []) got.lines.push({ from: '', text, no: true });
   if (plan.left) got.lines.push({ from: '', text: say.left(plan.left), no: true });
   if (plan.nothing) got.lines.push({ from: '', text: say.everywhere(plan.nothing), no: true });       // under the places that could not be looked in
   const own = got.also.length > 0;                                         // timers and lines the page itself takes back

@@ -12,7 +12,7 @@ const ORDER = new RegExp(`^(?:${[
   'set (?!out\\b|up a (?:\\w+ )?(?:agenda|plan|template))(?:(?:a|an|the|my|another) )?(?:[\\w-]+ ){0,3}(?:timer|alarm|reminder|meeting|appointment|call)', 'keep the screen', 'turn (?:on|off|the|my|yourself)\\b(?!.*\\binto\\b)', 'switch (?:on|off)\\b',
   'send (?!me\\b)', 'forward ', 'reply to ', '(?:e-?mail|message|text) (?!etiquette|tips|templates?|me\\b|message)(?:my )?\\w+', '(?:call|phone|ring) (?:my \\w+|mum|mom|dad)\\b',
   '(?:book|reserve) (?:me )?(?:a|an)\\b(?!.*recommend)', 'order (?!these\\b|the following|.*\\b(?:words|list)\\b)(?:me )?(?:a|an|some|\\d)', 'buy (?:me )?(?:a|an|some|the|more)\\b(?!.*\\?)', 'pay (?:the|my)\\b',
-  'count (?:one|another|this|that|a)\\b', 'log (?:this|that|a|an|my)\\b', 'note that ', 'make a note', 'make (?:the )?(?:words|letters|writing|text) (?:bigger|smaller)', 'i need to (?:e-?mail|call|text)',
+  'count (?:one|another|this|that|a)\\b', 'stop focus', 'log (?:this|that|a|an|my)\\b', 'note that ', 'make a note', 'make (?:the )?(?:words|letters|writing|text) (?:bigger|smaller)', 'i need to (?:e-?mail|call|text)',
   'remind (?:me|us)\\b(?! (?:what|who|how|why|where|which|of|the)\\b)', 'wake me',
 ].join('|')})`, 'i');
 const LATER = /\b(?:tick (?:it|that|them) off|take (?:it|them|that) off|cross (?:it|that|them) off|don't let me forget|make a note of (?:that|this|it)|make (?:that|the (?:words|letters|writing|text)) (?:bigger|big|smaller)|turn yourself off)\b/i;
@@ -32,6 +32,8 @@ export function nothingDone(text) {
   }
   const bare = said.replace(LEAD, '');
   if (/\b(?:meaning|explained|tips|etiquette|vs|versus|first aid|humou?r)\b/i.test(bare)) return '';
-  if (!ORDER.test(bare) && !NAMED.test(bare) && !LATER.test(bare)) return '';
+  // "open my flying app and add milk to my list": the order can be the second thing said
+  const later = /^(?:stop|open|show|set|start|add|put)\b/i.test(bare) && bare.split(/,|\b(?:and|then)\b/i).slice(1).some((p) => ORDER.test(p.replace(LEAD, '').trim()));
+  if (!ORDER.test(bare) && !NAMED.test(bare) && !LATER.test(bare) && !later) return '';
   return TIMED.test(bare) ? 'Nothing was set. Try: remind me at nine to call Sam.' : 'Nothing was done. This is only an answer.';
 }

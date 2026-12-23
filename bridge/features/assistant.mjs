@@ -9,6 +9,7 @@ import { ways } from '../assistant/split.mjs';
 import { byRule } from '../assistant/own.mjs';
 import { isOff, offSaid } from './off.mjs';
 import { words } from '../assistant/say.mjs';
+import { takenBack } from '../assistant/whole.mjs';
 import { glassApps, lasting } from './glassapps.mjs';
 
 const BACK = /^(?:please )?(?:undo|undo (?:that|this|it)|take (?:that|it|this) back|no,? undo that)(?: please)?[.!]*$|^(?:撤销|撤銷|撤回|取消刚才的|取消剛才的)[。！]*$/iu;
@@ -36,6 +37,17 @@ export const several = {
       setUse(ctx.folder, String(body?.id ?? ''), body?.on === true);
       return list(ctx);
     },
+  },
+};
+/** "... for ten minutes, no, twelve, and add milk": done as it was meant, or not at all. */
+export const wholly = {
+  name: 'assistant', quiet: true, talks: true,
+  match: (text, ctx) => (ctx.maker?.answering?.() ? null : takenBack(text)),
+  async run(plan, ctx) {
+    if (plan.ask) return { reply: await ctx.script(words(ctx).takenBack) };
+    const its = { ...ctx, text: plan.fixed };
+    for (const feature of (ctx.features ?? []).filter((f) => f !== wholly)) { const asked = await feature.match?.(plan.fixed, its); if (asked) return feature.run(asked, its); }
+    return { reply: await ctx.script(words(ctx).takenBack) };
   },
 };
 export const everywhere = { name: 'assistant', quiet: true, talks: true, match: planWide, run: several.run };
