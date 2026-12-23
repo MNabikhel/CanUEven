@@ -14,7 +14,7 @@ export const WORDS = {
     keySaid: 'A key was pasted', key: 'That was a key. It was not sent or saved. Choose who it is from, then paste it there.',
     failed: 'That did not work. Nothing was changed.',
     unsure: 'That may not have been done. Check in the service before you try it again.',
-    doIt: 'Do this', done: 'Done.',
+    doIt: 'Do this', done: 'Done.', notDone: 'Not done: {x}. ',
   },
   zh: {
     field: '提问，或者说出你想要的',
@@ -28,6 +28,6 @@ export const WORDS = {
     keySaid: '粘贴了一个密钥', key: '这是一个密钥，没有发送，也没有保存。请先选好是哪家的，再粘贴到那里。',
     failed: '没有成功，什么都没有改。',
     unsure: '可能没有做成。请先到那个服务里看一看，再重试。',
-    doIt: '执行', done: '完成了。',
+    doIt: '执行', done: '完成了。', notDone: '没有做：{x}。',
   },
 };

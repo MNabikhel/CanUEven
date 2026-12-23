@@ -43,7 +43,7 @@ export function mountChat({ $, go, openTool, post, changed, way, cloudBuild }) {
   const chat = startChat({
     host, at, language: pageLanguage,
     go: (name, { app } = {}) => { go(app ? `app-${app}` : name); markPlaces(); },
-    tool: (tool) => { go('try'); openTool(tool); },
+    tool: (tool) => { go('try'); return openTool(tool); },
     confirm: async (entry) => {
       const connect = entry.kind === 'connect', lang = pageLanguage();
       const r = await post(`do/${connect ? 'connect-yes' : 'kept-yes'}`, { id: entry.id, ...(connect && lang.startsWith('zh') ? { lang } : {}) });

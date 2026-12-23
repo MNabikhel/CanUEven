@@ -135,7 +135,7 @@ export default {
         // for what is not started (stop, pause, a focus session) that line is only the order said again: it goes whatever it says
         const line = each.kind === 'list' || each.do === 'start' ? mine.find((l) => (each.kind === 'list' ? each.items?.every((i) => l.text.includes(i)) : first.seconds && l.text.includes(clock(first.seconds)))) ?? mine.find((l) => (each.kind === 'list' ? /^- /m : /\d:\d\d/).test(l.text))
           : mine.find((l) => !/\d:\d\d/.test(l.text)) ?? mine[0];
-        main.splice(line ? main.indexOf(line) : main.length, line ? 1 : 0, ...did.rows.map((r) => ({ from: '', own: true, done: !r.no, ...r })));
+        main.splice(line ? main.indexOf(line) : main.length, line ? 1 : 0, ...did.rows.map((r) => ({ from: '', own: true, done: !r.no, asked: line?.text, ...r })));
         if (did.undo) parts.push(did.undo);
         timers.push(...(did.made ?? []));
       }
@@ -219,6 +219,8 @@ export default {
         drop();
         const rec = cards.get(id) ?? begin(tool, lang);                    // the same result once more (its answer was lost): nothing starts twice
         cards.delete(id); cards.set(id, rec);
+        // for the chat on the computer (panel/chat.js): what became of each line, which it says as done only from here
+        tool.told = rec.main.map(({ from, text, no, own, asked }) => ({ from, text, no: Boolean(no), own: Boolean(own), asked }));
         if (cards.size > CARDS) cards.delete(cards.keys().next().value);
         it = { id, lang, rec, page: 0, at: 0, next: [...(tool.next ?? [])], open: tool.open ?? null, q: null, note: '', busy: false, seen: false };
         if (!rec.main.length && !rec.results.length) {
