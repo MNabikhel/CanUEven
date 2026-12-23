@@ -9,6 +9,10 @@ import { makeBacks, TAKE_BACK_MS } from '../chat/back.mjs';
 import { look, trouble, forCloud } from '../chat/state.mjs';
 import { watched } from './fixtures/watch.mjs';
 import { setupHelp } from '../chat/setup.mjs';
+import { makeTools } from '../glasses/index.js';
+import timer from '../glasses/timer.js';
+import list from '../glasses/list.js';
+import did from '../glasses/did.js';
 
 // ---- stand-ins -----------------------------------------------------------------------
 const PRESS = Object.keys(ACTIONS).filter((id) => ACTIONS[id].kind === 'press');
@@ -360,6 +364,62 @@ describe('the routes of the real bridge', () => {
     assert.equal(line.tool?.kind, 'timer', JSON.stringify(line));
     assert.match(line.text, /Four\./);
   });
+
+  /** The tools of the computer's screen, which takes what a line of the chat holds (panel/chat-page.js). */
+  const screenTools = () => makeTools({ draw() {}, kinds: [timer, list, did], post: async () => ({ ok: true }) });
+
+  test('two orders in one sentence: the screen really starts the timer and writes the list, and Take back takes both', async () => {
+    for (const [text, language, running, listed] of [['Put milk on my list and give me ten minutes for the pasta', 'en', /pasta|10:00/i, /1 left/], ['计时十分钟，再把牛奶加到清单', 'zh', /10:00|计时/, /1/]]) {
+      const tools = screenTools(), { line } = await said(text, language);
+      assert.ok(line.tool, `${text}: the screen is given nothing to do`);
+      assert.deepEqual(line.tool.next, [], 'the questions are asked in the chat only');
+      tools.take(line.tool); tools.close();
+      assert.match(tools.note, running, text); assert.match(tools.note, listed, text);
+      const back = (await post('chat/back', { id: line.id, language })).json.line;
+      assert.deepEqual([back.tool?.do, back.tool?.id], ['undone', line.tool.id], back.text);
+      tools.take(back.tool); tools.close();
+      assert.equal(tools.note, '', 'the timer and the list line are gone again');
+    }
+  });
+
+  test('the same order typed again is done again: the chat has shown its result', async () => {
+    const text = 'I promised Sam the notes and add milk to my list';
+    const first = (await said(text)).line, again = (await said(text)).line;
+    assert.ok(first.parts?.length === 2 && first.back, JSON.stringify(first));
+    assert.doesNotMatch(again.text, /^Already done/);
+    assert.ok(again.tool.id !== first.tool.id, 'a new order');
+  });
+
+  test('a timer and a question in one sentence: the timer is started and the question is answered', async () => {
+    const tools = screenTools(), { line } = await said('set a timer for 10 minutes and what is basil');
+    assert.equal(line.text, 'Timer 10:00\n\nFour.');
+    assert.deepEqual([line.tool?.kind, line.tool?.do, line.tool?.seconds], ['timer', 'start', 600]);
+    tools.take(line.tool); tools.close();
+    assert.match(tools.note, /^10 min timer/);
+  });
+
+  test('a typed timer is answered in one line', async () => {
+    assert.equal((await said('give me ten minutes for the pasta')).line.text, 'Timer 10:00, pasta');
+    assert.equal((await said('计时十分钟', 'zh')).line.text, '计时 10:00');
+  });
+});
+
+test('captions cannot listen on the computer: the chat says that part is not done, and does not open them', async () => {
+  const tool = { kind: 'did', id: 'x', lines: [{ from: 'Timers', text: 'Timer 5:00' }], also: [{ kind: 'timer', do: 'start', seconds: 300 }], next: [], open: { kind: 'captions', do: 'start' }, undo: true };
+  const s = standIn({ rule: { name: 'assistant', run: async () => ({ reply: 'Timers: Timer 5:00', tool }) } });
+  const line = await s.engine.say({ text: 'five minutes and captions' }, {});
+  assert.deepEqual(line.parts.map((p) => p.ok), [true, false]);
+  assert.match(line.parts[1].text, /^Not done: captions\./);
+  assert.equal(line.tool.open, null);
+  assert.equal(line.tool.also.length, 1);
+});
+
+test('the card the chat gives the screen holds no question: closing it must not answer no to one the chat still asks', async () => {
+  const offer = { kind: 'connect', id: 'q1', connector: 'Tasks', title: 'add a task', lines: [] };
+  const tool = { kind: 'did', id: 'x', lines: [], also: [{ kind: 'timer', do: 'start', seconds: 300 }], next: [offer], open: null, undo: true };
+  const line = await standIn({ rule: { name: 'assistant', run: async () => ({ reply: 'Do this?', tool }) } }).engine.say({ text: 'five minutes and a task' }, {});
+  assert.deepEqual(line.next, [offer]);
+  assert.deepEqual(line.tool.next, []);
 });
 
 test('with a cloud service answering, the chat never switches on what the assistant may use', async () => {

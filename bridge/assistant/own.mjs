@@ -93,7 +93,7 @@ export const PHRASES = [
   // every timer is what runs by itself; what is on the display ends when something else takes it
   { of: TIMERS, near: /everything|all of|一切|所有|全部|都停/, en: [['(stop|cancel|end) everything', 'stop all timers'], ['turn everything off', 'stop all timers'], ['turn off everything', 'stop all timers'], ['pause everything', 'pause all timers']],
     zh: [['(停止|停掉|取消|结束|关掉)(一切|所有|全部)', '停止所有计时'], ['[把](所有|全部)[都](停止|停掉|取消|关掉)', '停止所有计时'], ['都(停掉|停止)', '停止所有计时'], ['暂停(一切|所有|全部)', '暂停所有计时']] },
-  { of: TIMERS, near: /focus|专注|番茄/, menu: true, en: [['start (focusing|focussing)', 'start a focus session'], ['(help me|let me) focus', 'start a focus session'], ['focus', 'start a focus session'], ...goTo('(focus session|focus)', 'show my focus session')],
+  { of: TIMERS, near: /focus|专注|番茄/, menu: true, en: [['start (focusing|focussing)', 'start a focus session'], ['stop (focusing|focussing)', 'stop the focus session'], ['(help me|let me) focus', 'start a focus session'], ['focus', 'start a focus session'], ...goTo('(focus session|focus)', 'show my focus session')],
     zh: [['(我要|我想|让我|进入)专注[模式|时段]', '开始专注'], ...zhGoTo('(专注|番茄钟)', '显示专注')] },
   { of: LISTS, near: /list|grocer|shopping|清单/, menu: true,
     en: [['(put|add|write|note|jot|stick|throw) {text} [down] (on|onto|in|into|to) (my|the) [shopping|grocery|packing|check] list', 'add {text} to my list'], ['add {text} to (my|the) (groceries|shopping)', 'add {text} to my shopping list'],

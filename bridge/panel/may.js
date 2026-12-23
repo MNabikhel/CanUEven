@@ -19,6 +19,7 @@ export function mountMay({ line, box, get, post, say, language = () => 'en' }) {
     line.querySelector('.how').textContent = list.damaged ? 'Off' : off ? `${off} off` : 'All on';
     box.replaceChildren(make('p', { textContent: list.damaged ? 'What you chose here cannot be read any more, so the assistant uses nothing until you set one switch.' : off ? 'Switch off what it should leave alone.' : 'All of it is on. Switch off what it should leave alone.' }),
       make('div', {}, ...list.rows.map((r) => option(r.id, r.on && !list.damaged, make('span', { translate: false, textContent: nameOf(r) }), (on) => ({ id: r.id, on })))),
+      make('p', { textContent: 'What you open yourself still works.' }),
       ...(error ? [make('p', { className: 'note bad', textContent: error })] : []));
     if (at) [...box.querySelectorAll('input')].find((x) => x.dataset.id === at)?.focus({ preventScroll: true });
   }

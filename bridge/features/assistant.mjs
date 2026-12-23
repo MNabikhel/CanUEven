@@ -7,9 +7,11 @@ import { planNamed } from '../assistant/services.mjs';
 import { rows, setUse } from '../assistant/allowed.mjs';
 import { ways } from '../assistant/split.mjs';
 import { byRule } from '../assistant/own.mjs';
-import { isOff, offSaid } from './off.mjs';
+import { isOff, offSaid, toolOff } from './off.mjs';
+import { toolRequest } from './basics.mjs';
 import { words } from '../assistant/say.mjs';
 import { reminderRequest } from './reminders.mjs';
+import { takenBack } from '../assistant/whole.mjs';
 import { glassApps, lasting } from './glassapps.mjs';
 
 const BACK = /^(?:please )?(?:undo|undo (?:that|this|it)|take (?:that|it|this) back|no,? undo that)(?: please)?[.!]*$|^(?:撤销|撤銷|撤回|取消刚才的|取消剛才的)[。！]*$/iu;
@@ -42,6 +44,17 @@ export const several = {
     },
   },
 };
+/** "... for ten minutes, no, twelve, and add milk": done as it was meant, or not at all. */
+export const wholly = {
+  name: 'assistant', quiet: true, talks: true,
+  match: (text, ctx) => (ctx.maker?.answering?.() ? null : takenBack(text)),
+  async run(plan, ctx) {
+    if (plan.ask) return { reply: await ctx.script(words(ctx).takenBack) };
+    const its = { ...ctx, text: plan.fixed };
+    for (const feature of (ctx.features ?? []).filter((f) => f !== wholly)) { const asked = await feature.match?.(plan.fixed, its); if (asked) return feature.run(asked, its); }
+    return { reply: await ctx.script(words(ctx).takenBack) };
+  },
+};
 export const everywhere = { name: 'assistant', quiet: true, talks: true, match: planWide, run: several.run };
 // An order of several parts, or one said another way, for something that is switched off: planLate finds no way to do
 // it, and the model must not be left to say that it was done. Matching by rule has no effect.
@@ -56,6 +69,34 @@ async function offAsked(text, ctx) {
   }
   return null;
 }
+// "Add eggs to my list and set a timer": one of the wishes is for something that is switched off. features/index.mjs asks
+// this for every sentence no feature knows word for word, so that it is said, and no model is left to claim it. Nothing is done here.
+export async function offPart(text, ctx) {
+  if (!text || text.length > 300 || !ctx.folder) return null;
+  for (const parts of [...ways(text), [text]]) {
+    for (const part of parts) {
+      const tool = toolRequest(part), off = tool && toolOff(ctx, tool);
+      if (off) return off;
+      const got = await byRule(part, { ...ctx, text: part }, () => true, { whole: parts.length === 1 });
+      if (got && isOff(ctx, got.of.id)) return { en: got.of.name, zh: got.of.zh || got.of.name };
+    }
+  }
+  return null;
+}
+/** What a feature that takes a sentence apart answers, with the switched-off wish said. */
+export function withOff(feature, off) {
+  return {
+    ...feature,
+    async run(asked, ctx) {
+      const got = await feature.run(asked, ctx), { reply: said } = await offSaid(ctx, off);
+      if (asked.unclear || asked.off) return { reply: `${said}\n${await ctx.script(ctx.zh ? '什么都没有改。' : 'Nothing was changed.')}` };
+      if (got.reply?.includes(said)) return got;
+      const { ask, ...rest } = got, tool = got.tool?.kind === 'did' ? { ...got.tool, lines: [...got.tool.lines, { from: '', text: said, no: true }] } : got.tool;
+      return { ...rest, ...(ask && !await offPart(ask, ctx) ? { ask } : {}), ...(tool ? { tool } : {}), reply: [got.reply, said].filter(Boolean).join('\n') };
+    },
+  };
+}
+export const switchedOff = { name: 'assistant', quiet: true, talks: true, run: (off, ctx) => offSaid(ctx, off) };
 export default {
   name: 'assistant', quiet: true, talks: true,
   match: async (text, ctx) => await offAsked(text, ctx) ?? planLate(text, ctx),

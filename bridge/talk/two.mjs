@@ -64,7 +64,7 @@ function pieces(text) {
 
 /** { order: { feature, asked, ctx, said }, question } when the sentence is one order and one ordinary question, or null.
  *  order(part): who does this part, or null. It asks the features, so it is asked as little as possible. */
-export async function orderAndQuestion(text, order) {
+export async function orderAndQuestion(text, order, claimed) {
   const said = String(text ?? '').trim();
   if (said.length > LONGEST || WHOLE.test(loosen(said).s)) return null;
   const cut = pieces(said);
@@ -81,6 +81,8 @@ export async function orderAndQuestion(text, order) {
       let free = true;
       for (const p of [asked, ...(asked.has.length > 1 ? asked.has : [])]) { const taken = await order(part(p.from, p.to) || question); free &&= !taken || taken.feature?.name === 'sure'; }       // "how many cups in a quart" is a question, whoever knows it
       const it = free && await order(wish);
+      // "what did I promise Anna" is for the app that hears it, not the model: then the assistant does both
+      if (fits(it) && await claimed?.(question)) return null;
       if (fits(it)) return { order: { ...it, said: wish }, question };
     }
   }

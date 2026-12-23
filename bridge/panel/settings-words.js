@@ -42,7 +42,7 @@ export const ZH = {
   'Another speech model is set in the settings file, so "Hears better" cannot be chosen here.': '设置文件里设定了别的语音识别模型，所以这里不能选“听得更准”。', 'It does not hear every language chosen above, so the standard speech model goes on doing the work.': '它听不懂上面选的所有语言，所以仍然使用标准的语音识别模型。', 'In use.': '正在使用。',
   // the lines
   On: '开', 'On, and shown': '开，并显示过程', 'Set up': '已设置', 'Not set up': '未设置', 'Away from this Wi-Fi': '不在同一个 Wi-Fi 时', 'A window of its own': '独立窗口', 'Two lines for the terminal': '在终端里输入的两行',
-  'What the assistant may use': '助手可以使用的内容', 'All of it is on. Switch off what it should leave alone.': '全部已开启。不想让它使用的，可以关掉。', 'Switch off what it should leave alone.': '不想让它使用的，可以关掉。', 'All on': '全部开启',
+  'What the assistant may use': '助手可以使用的内容', 'All of it is on. Switch off what it should leave alone.': '全部已开启。不想让它使用的，可以关掉。', 'Switch off what it should leave alone.': '不想让它使用的，可以关掉。', 'All on': '全部开启', 'What you open yourself still works.': '你自己打开的内容照常可用。',
   'What you chose here cannot be read any more, so the assistant uses nothing until you set one switch.': '无法读取你在这里的选择，所以在你重新设置一个开关之前，助手什么都不会使用。',
   'Let questions use Work IQ': '允许提问时使用 Work IQ', 'The Work IQ guide': 'Work IQ 说明',
   "Work IQ answers from your own work in Microsoft 365: mail, calendar, meetings, files and chats. The Microsoft sign-in stays with Microsoft's program or with LM Studio; CanUEven never sees it.": 'Work IQ 根据你自己在 Microsoft 365 里的工作内容回答：邮件、日历、会议、文件和聊天。Microsoft 的登录只留在 Microsoft 的程序或 LM Studio 里，CanUEven 看不到。',

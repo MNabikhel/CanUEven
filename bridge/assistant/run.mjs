@@ -41,18 +41,50 @@ export async function carryOut(planned, ctx) {
   const seen = new Set(), later = [], first = steps.map((s, i) => { const app = s.ways[0]?.app?.id; if (app && seen.has(app)) { later.push(i); return null; } if (app) seen.add(app); return i; }).filter((i) => i !== null);
   for (let i = 0; i < first.length; i += AT_ONCE) await Promise.all(first.slice(i, i + AT_ONCE).map(one));
   stopped(ctx);
+  // what was written to each app, in the order it was: { i (the part), r, stands, gone (taken back), buried (lies under a removal) }
+  const written = [];
+  const commit = async (i, r) => {
+    let done = await r.commit();
+    if (!done.ok) { const again = await r.way.go().catch(() => null); done = again?.commit ? await again.commit() : { ok: false }; if (done.ok) Object.assign(r, again); }
+    const rec = done.ok ? { i, r, stands: done.stands ?? (async () => true) } : null;
+    if (rec) written.push(rec);
+    return rec;
+  };
+  /** The tap on a removal that was asked about. The same sentence may have written to the app since: then what was said
+   *  after the removal is lifted off, the removal is made, and that is written again, as it was said. A change that came
+   *  from anywhere else still stops it. */
+  const tapped = async (i, r, c) => {
+    const mine = written.filter((x) => x.r.of.id === r.of.id), live = mine.filter((x) => !x.gone);
+    let done = await r.commit();
+    if (done.ok) { for (const x of live) x.buried = true; written.push({ i, r, gone: true, stands: done.stands }); return true; }
+    if (!mine.length || (live.length && !await live.at(-1).stands(c))) return false;
+    const after = live.filter((x) => x.i > i && x.r.undo);
+    for (const x of [...after].reverse()) if (!(await x.r.undo(c)).ok) return false;
+    const fresh = await r.way.go().catch(() => null);                      // a commit is made once: the same words again
+    done = fresh?.commit ? await fresh.commit() : { ok: false };
+    if (done.ok) { for (const x of live) if (!after.includes(x)) x.buried = true; written.push({ i, r: { ...r, ...fresh }, gone: true, stands: done.stands }); }
+    for (const x of after) {
+      const again = await x.r.way.go().catch(() => null), wrote = again?.commit ? await again.commit() : { ok: false };
+      if (!wrote.ok) { x.gone = x.buried = true; continue; }
+      Object.assign(x, { r: { ...x.r, ...again }, stands: wrote.stands });
+      written.splice(written.indexOf(x), 1); written.push(x);                // on top again
+    }
+    return done.ok;
+  };
   const write = async (i) => {
     const r = results[i];
     if (!r?.commit) return;
     if (r.less) {                                                          // it takes something away: that waits for a tap
-      const { commit } = r;
-      out.next.push(offerOwn({ connector: nameOf(r.of, ctx), title: ctx.zh ? '会删除内容' : 'This takes something away', lines: [steps[i].part ?? ''], removes: true }, async (c) => (!mayUse(c.folder)(r.of.id) ? { ok: false, en: words({ zh: false }).off(r.of.name), zh: words({ zh: true }).off(r.of.zh || r.of.name) } : (await commit(c)).ok ? { ok: true } : { ok: false, en: words({ zh: false }).newer(r.of.name), zh: words({ zh: true }).newer(r.of.zh || r.of.name) })));
+      out.next.push(offerOwn({ connector: nameOf(r.of, ctx), title: ctx.zh ? '会删除内容' : 'This takes something away', lines: [steps[i].part ?? ''], removes: true }, async (c) => (!mayUse(c.folder)(r.of.id) ? { ok: false, en: words({ zh: false }).off(r.of.name), zh: words({ zh: true }).off(r.of.zh || r.of.name) } : await tapped(i, r, c) ? { ok: true } : { ok: false, en: words({ zh: false }).newer(r.of.name), zh: words({ zh: true }).newer(r.of.zh || r.of.name) })));
       r.reply = say.tap;
       return;
     }
-    let done = await r.commit();
-    if (!done.ok) { const again = await r.way.go().catch(() => null); done = again?.commit ? await again.commit() : { ok: false }; if (done.ok) Object.assign(r, again); }
-    if (done.ok) out.undos.unshift({ name: nameOf(r.of, ctx), undo: r.undo }); else { delete r.reply; r.trouble = say.newer(nameOf(r.of, ctx)); }
+    const rec = await commit(i, r);
+    if (!rec) { delete r.reply; r.trouble = say.newer(nameOf(r.of, ctx)); return; }
+    out.undos.unshift({
+      name: nameOf(r.of, ctx), app: r.of.id, gone: () => rec.gone === true, buried: () => rec.buried === true, stands: (c) => rec.stands(c),
+      async undo(c) { if (rec.gone) return { ok: true }; const got = await rec.r.undo(c); if (got.ok) rec.gone = true; return got; },
+    });
   };
   for (const i of first) await write(i);
   for (const i of later) { if (ctx.cancel?.aborted) break; await one(i); await write(i); }
@@ -78,7 +110,7 @@ export async function carryOut(planned, ctx) {
     else if (r.tool?.kind === 'kept' && r.tool.do === 'keep') { out.next.push(r.tool); continue; }
     else if (r.tool && !['kept', 'papers', 'sure'].includes(r.tool.kind)) opens(r);
     if (r.material) { const line = { from, text: r.shown, of: r.of, way: r.way }; out.lines.push(line); if (mayTell(line, ctx)) tell.push({ line, text: r.material }); continue; }
-    out.lines.push({ from: r.of.id === 'own:sums' ? '' : from, text: cut(r.reply ?? '', 600), of: r.of, way: r.way, ...(r.commit && !r.less ? { done: true } : {}) });
+    out.lines.push({ from: r.of.id === 'own:sums' ? '' : from, text: r.whole ? r.reply : cut(r.reply ?? '', 600), of: r.of, way: r.way, ...(r.commit && !r.less ? { done: true } : {}) });
   }
   // more than one finding for an open question, or one that is no text for a person: into words. What was told goes, but for
   // notes: those are the person's own words. What the model may not be told, and what went wrong, stays as code shows it.
