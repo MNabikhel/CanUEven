@@ -175,3 +175,14 @@ test('a task said while closed takes the old home time off the first screen', as
   assert.match(r.text, /Came up, 30 min/);
   assert.equal(r.home ?? null, null);
 });
+
+test('round 1, said in Chinese and with "finish at": leaving times and lengths are read as meant', async () => {
+  const said = async (text) => {
+    const a = open('home-by', { at: new Date(2026, 11, 22, 15), lang: /[一-鿿]/.test(text) ? 'zh' : 'en', use: null });
+    await a.start(); await a.down(); await a.say(text); await a.wait(1);
+    return [a.kept.day?.leave ?? null, (a.kept.day?.own ?? []).map((x) => `${x.name}/${x.min}`)];
+  };
+  for (const [text, leave] of [['晚上十二点下班', 1440], ['差一刻六点下班', 1065], ['我要加班到九点', 1260], ['六点以前要走', 1080], ['再过半小时下班', 930], ['一小时后下班', 960]]) assert.deepEqual(await said(text), [leave, []], text);
+  assert.deepEqual(await said('写报告俩小时'), [null, ['写报告/120']]);
+  assert.deepEqual(await said('I need half an hour for the price check and I finish at five'), [1020, ['Price check/30']]);
+});
