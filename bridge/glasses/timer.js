@@ -284,7 +284,7 @@ export default {
       },
       about: () => (timers.some((t) => !t.held) ? { kind: 'timer', timers: sorted().filter((t) => !t.held).map((t) => ({ seconds: t.seconds, label: t.label, left: Math.round(left(t)), paused: Boolean(t.pausedAt), ...(t.at ? { at: true } : {}), ...(t.remind ? { remind: true } : {}) })) } : null),
       // asked before away(): what is said while one rings is about that one
-      didLast: () => (ringing() && !ringing().held ? { kind: 'timer', did: 'rang', label: ringing().label, at: now() } : lastDone() && ![...done.was.values()].some((it) => it.t.held) ? { kind: 'timer', did: done.did, label: done.label, at: done.at, ...([...done.was.values()].some((it) => it.t.at) ? { clock: true } : {}) } : null),
+      didLast: () => (ringing() ? { kind: 'timer', did: 'rang', label: ringing().held ? '' : ringing().label, at: now() } : lastDone() ? { kind: 'timer', did: done.did, label: [...done.was.values()].some((it) => it.t.held) ? '' : done.label, at: done.at, ...([...done.was.values()].some((it) => it.t.at) ? { clock: true } : {}) } : null),
       empty: () => !timers.length,
       /** The clock was set back (by is below zero): a length of time keeps what it had left. A time of day stays the time of day. */
       stepped(by) { for (const t of timers) { t.from += by; if (t.rang) t.rang += by; if (!t.at || t.pausedAt) t.end += by; if (t.pausedAt) t.pausedAt += by; } if (silenced) silenced.when += by; },
