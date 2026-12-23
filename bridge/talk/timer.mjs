@@ -401,7 +401,7 @@ export function means(heard, now) {
   // said twice in a row, "undo" puts it forward again; after anything else in between, nothing comes back by it
   if (/,\s*(?:(?:no|sorry|wait|actually|or rather|i mean|change (?:that|it) to|make (?:it|that))[, ]+)+(?:a )?(?:quarter|half|five|ten|twenty|twenty[- ]five) (?:past|to)[.!]*$/i.test(heard.raw)) return { sure: true, reply: 'Nothing was set. Say it all again with the new time.' };
   // the sentence the app tells people to say, before "和" makes two orders of it
-  if (heard.zh && /^(?:请|請|帮我|幫我)?(?:取消|停止|删除|刪除|删掉|关掉)(?:所有|全部)的?(?:计时器?和提醒|計時器?和提醒|提醒和计时器?)(?:吧)?[。！!]*$/u.test(heard.raw.trim())) return { sure: true, whole: true, tool: { kind: 'timer', do: 'stop', all: true, both: true }, reply: '所有计时和提醒都已停止。' };
+  if (heard.zh && /^(?:请|請|帮我|幫我)?(?:取消|停止|删除|刪除|删掉|关掉)(?:所有|全部)的?(?:计时器?和提醒|計時器?和提醒|提醒和计时器?)(?:吧)?[。！!]*$/u.test(heard.raw.trim())) return { sure: true, whole: true, tool: { kind: 'timer', do: 'stop', all: true, both: true }, reply: '（在眼镜上打开）' };
   // "cancel all the timers, no wait, just the bath one": which one is meant is asked, never all of them
   if (/\b(?:stop|cancel|clear|delete|remove|kill)\b[^.]*\b(?:all|every)\b[^.]*\btimers?\b.*(?:,|\.\.\.|…)\s*(?:(?:no|wait|sorry|actually|i mean)[, ]+)*(?:just|only|not) /i.test(heard.raw) || /(?:停|取消|删|关)[^。]*(?:所有|全部)[^。]*(?:计时|定时)[^。]*(?:不对|不是|等等|算了)[^。]*只/u.test(heard.raw)) return { sure: true, whole: true, reply: heard.zh ? '什么都没有改。要停哪一个？例如：停止煮面的计时器。' : 'Nothing was changed. Say which one to stop, for example: stop the pasta timer.' };
   // "start another one, five minutes, for tea" is a new timer, never more time on the old one
