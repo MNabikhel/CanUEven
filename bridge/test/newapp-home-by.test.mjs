@@ -296,7 +296,7 @@ test('an evening meeting decides the home time, and is never "done for today"', 
 });
 test('a leaving time past midnight is tonight; a question or a second thought is no task', async () => {
   const a = await started(world());
-  const g = { parts: (s) => ({ minutes: null, times: /1 am/.test(s) ? [new Date(at(1, 0, 23))] : [], numbers: [], units: [], words: s }) };
+  const g = { parts: (s) => ({ minutes: null, times: /1 am/.test(s) ? [new Date(at(1, 0, 23))] : [], numbers: /20/.test(s) ? [20] : [], units: [], words: s }) };
   assert.deepEqual(plain(a.inside.takeApart(g, 'leave at 1 am')), [{ leave: 25 * 60 }]);
   for (const s of ['never mind', 'delete everything', 'what time', '算了', '删掉写周报', '我几点能下班']) assert.deepEqual(plain(a.inside.takeApart(g, s)), [], s);
   assert.equal(a.inside.takeApart(g, 'delete old emails 20')[0]?.name !== undefined, true);
