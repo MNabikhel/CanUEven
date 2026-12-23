@@ -159,7 +159,7 @@ function listed(said, now) {
   if (about && type && (type === 'shopping' ? otherThanShopping(about.title) : listType(about.title) && listType(about.title) !== type) && CLEAR.test(loose)) return { sure: true, leave: true, reply: zh ? `什么都没删：这不是${phrase}。请先说“显示${phrase}”。` : `Nothing was deleted: this is your ${about.title.toLowerCase()}. Say "show my ${phrase}" first.` };
   // the list is held but not on the display: the page empties it, as the words of its lines are not here
   // of one kept from before the number of lines is not known either: it asks for the tap, as for any list on the display
-  if (unseen && CLEAR.test(loose)) return { sure: true, tool: { kind: 'list', do: 'change', clear: true, ask: true, ...(type ? { name: type } : {}) }, reply: zh ? '要删除整个清单吗？在眼镜上轻点确认，滑动则保留。' : 'Delete the whole list? Tap the glasses for yes, swipe for no.' };
+  if (unseen && CLEAR.test(loose)) return { sure: true, tool: { kind: 'list', do: 'change', clear: true, ask: true, ...(type ? { name: type } : {}) }, reply: zh ? '要删除整个清单吗？请看眼镜。' : 'Delete the whole list? Look at the glasses.' };
   // from home too a whole list waits for the tap
   if (!about && has && CLEAR.test(loose) && /list\b|清单|单子|列表/u.test(loose)) return { sure: true, tool: { kind: 'list', do: 'change', clear: true, ask: true, ...(type ? { name: type } : {}) }, reply: type ? (zh ? '请看眼镜。' : 'Look at the glasses.') : zh ? '要删除整个清单吗？在眼镜上轻点确认，滑动则保留。' : 'Delete the whole list? Tap the glasses for yes, swipe for no.' };
   // "幫我把雞蛋劃掉" with the list behind the display: said so plainly that it can only be a line of the list

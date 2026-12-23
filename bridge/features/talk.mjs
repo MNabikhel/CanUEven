@@ -68,7 +68,8 @@ async function wanted(text, ctx, sure) {
   const there = now(ctx), order = async (part) => {
     const its = { ...ctx, text: part };
     for (const feature of others(ctx).filter((f) => !f.last && f.name !== 'kept' && f.name !== 'hears' && f.name !== 'keptWords')) { const asked = await feature.match?.(part, its); if (asked) return { feature, asked, ctx: its }; }
-    const got = !REMARK.test(part.trim()) && meaning(part, there);        // "never mind, tell me ..." waves a thing off
+    // a half that only says "we are out of milk" is no order: the timer beside it is still set
+    const got = !REMARK.test(part.trim()) && !/^(?:oh |so )?(?:we|i)(?:'re|'m| are| am) (?:\w+ ){0,2}?(?:out of|outta|low on) /i.test(part.trim()) && meaning(part, there);   // "never mind, tell me ..." waves a thing off
     return got && !got.leave ? doer(got, ctx) : null;
   };
   if (sure && !BUSY.includes(there.about?.kind)) { const hears = (part) => ctx.features.find((f) => f.name === 'hears')?.match(part, { ...ctx, text: part });
