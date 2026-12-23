@@ -194,3 +194,11 @@ test('a double tap on the question leaves "Nothing was done." on the display', a
   assert.equal(shown.at(-1), 'Nothing was done.');
   assert.equal(tools.open, '');
 });
+
+test('the part of a sentence that did not pass is told with the question, not dropped without a word', async () => {
+  const text = 'pop milk on the list and get the rice going';
+  const entry = (o) => ({ time: '', name: '', text: '', items: [], ...o });
+  const got = await checkForm([entry({ do: 'list_add', items: ['milk'] }), entry({ do: 'timer', name: 'rice' })], text);
+  assert.equal(got.do, 'unclear');
+  assert.equal(got.missed, 'rice');
+});

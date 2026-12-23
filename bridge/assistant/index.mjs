@@ -173,10 +173,10 @@ async function understood(text, ctx, may, named) {
   const asked = ASKED.test(text);
   if (form.do === 'cannot') {
     const what = form.what || plain(text), some = form.orders.length ? await together(form.orders.map((o) => o.canon), ctx, may, named) : null;
-    return some ? { text, steps: some, left: what } : { text, cannot: what };
+    return some ? { text, steps: some, left: [what, form.missed].filter(Boolean).join(', ') } : { text, cannot: what };
   }
   // a yes is offered only for plain words that the rules take: otherwise the tap would ask the same thing again
-  const offer = async () => (form.orders.length && (await Promise.all(form.orders.map((o) => taken(o, ctx)))).every(Boolean) && await saysAll(form.orders, ctx, may) ? { text, confirm: form.orders } : { text, unclear: true });
+  const offer = async () => (form.orders.length && (await Promise.all(form.orders.map((o) => taken(o, ctx)))).every(Boolean) && await saysAll(form.orders, ctx, may) ? { text, confirm: form.orders, missed: form.missed } : { text, unclear: true });
   if (form.do === 'unclear') return asked ? null : offer();
   if (form.do === 'confirm') return offer();
   return await carried(text, form.orders, ctx, may, named) ?? (asked ? null : offer());
@@ -237,7 +237,7 @@ export async function run(plan, ctx) {
     return { reply: r.reply, ...(r.tool ? { tool: r.tool } : {}), lines: [], next: [] };
   }
   if (plan.confirm) {
-    const line = await ctx.script(`${plan.confirm.map((o) => o.line).filter(Boolean).join(' + ')}${ctx.zh ? '？' : '?'}`), say2 = inOne(plan.confirm, ctx.zh);
+    const line = await ctx.script(`${plan.confirm.map((o) => o.line).filter(Boolean).join(' + ')}${ctx.zh ? '？' : '?'}${plan.missed ? `${ctx.zh ? '' : ' '}${say.left(plan.missed)}` : ''}`), say2 = inOne(plan.confirm, ctx.zh);
     return { reply: ctx.tools ? line : `${line}\n${say.sayIt(say2)}`, lines: [], next: [], tool: { kind: 'askback', line, say: say2 } };
   }
   if (plan.cannot) return { reply: say.cannot(plan.cannot), lines: [], next: [] };

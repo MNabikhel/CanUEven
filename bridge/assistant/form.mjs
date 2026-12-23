@@ -291,19 +291,21 @@ const whether = (low) => (HAN.test(low) ? ZH_ASKS_WHETHER.test(low) && !ZH_REQUE
 
 /** The whole form. { do: 'run', orders: [...] } | { do: 'confirm', orders } | { do: 'cannot', what } | { do: 'ask' }
  *  | { do: 'app' } | { do: 'unclear' } (an order was read into it, and it does not pass) */
+// the person's own words of the entries that did not pass, to say that they were left out
+const leftWords = (list) => list.map((o) => [o.name, o.text, ...o.items].filter(Boolean).join(' ') || o.time).filter(Boolean).join(', ');
 export async function checkForm(entries, text) {
   const low = (await simple(plain(text))).toLowerCase().replace(/[’‘]/g, "'"), zh = HAN.test(low);
   const real = entries.filter((o) => o.do !== 'ask');
   const cannot = real.filter((o) => o.do === 'other');
   // "call it the blue one" is no phone call: a thing that cannot be done counts when the words ask for it
   if (cannot.length && (SENDS.test(low) || (cannot[0].text && saidSo(cannot[0].text, low)))) {
-    const rest = real.filter((o) => o.do !== 'other' && o.do !== 'app').map((o) => plainly(o, low, zh)).filter((p) => !p.fail && p.canon);
-    return { do: 'cannot', what: cannot[0].text && saidSo(cannot[0].text, low) ? cannot[0].text : '', orders: rest };
+    const others = real.filter((o) => o.do !== 'other' && o.do !== 'app'), read = others.map((o) => plainly(o, low, zh));
+    return { do: 'cannot', what: cannot[0].text && saidSo(cannot[0].text, low) ? cannot[0].text : '', orders: read.filter((p) => !p.fail && p.canon), missed: leftWords(others.filter((o, i) => read[i].fail)) };
   }
   if (!real.length || (whether(low) && real.some((o) => !LOOKS.has(o.do) && o.do !== 'app' && o.do !== 'other'))) return { do: 'ask' };
   if (real.some((o) => o.do === 'app' || o.do === 'other')) return { do: 'app' };
   const orders = real.map((o) => plainly(o, low, zh));
-  if (orders.some((p) => p.fail)) return { do: 'unclear', why: orders.find((p) => p.fail).fail, orders: orders.filter((p) => !p.fail) };
+  if (orders.some((p) => p.fail)) return { do: 'unclear', why: orders.find((p) => p.fail).fail, orders: orders.filter((p) => !p.fail), missed: leftWords(real.filter((o, i) => orders[i].fail)) };
   // a number that no gap holds: a time or an amount may have gone lost, so the person looks first
   const left = unused(low, real.flatMap((o) => [o.time, o.name, o.text, ...o.items]).filter(Boolean));
   const starts = orders.filter((p) => /^timer:(?:start|clock|add)/.test(p.kind) || p.kind === 'list:add|change' || p.kind === 'kept:keep');
