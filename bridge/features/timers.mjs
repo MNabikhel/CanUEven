@@ -239,7 +239,7 @@ function enTimer(text) {
   }
   const gone = s.match(new RegExp(`^forget(?: about)? ((?:(?:the|my|that|this|all|both)(?: the| my)? (?:[\\w'&-]+ ){0,2})?)${TIMER}$`, 'i'));
   if (gone) return { kind: 'timer', do: 'stop', ...which(gone[1]) };
-  if (/^(?:what|which|how many) (?:timers|reminders) (?:are|do i have|have i got)\b[\w\s]{0,20}$/i.test(s) || /^how (?:much time|much longer|long)(?: is| do i have| have i got)? left$/i.test(s)) return { kind: 'timer', do: 'show' };
+  if (/^(?:what|which|how many) (?:timers|reminders) (?:are|do i have|have i got)\b[\w\s]{0,20}$/i.test(s) || /^(?:what are my reminders|do i have any (?:reminders|timers)|my reminders)$/i.test(s) || /^how (?:much time|much longer|long)(?: is| do i have| have i got)? left$/i.test(s)) return { kind: 'timer', do: 'show' };
   const left = s.match(new RegExp(`^how (?:much|long)\\b[^,]*?\\b(?:left|remains?|remaining|to go)\\b (?:on|in|for|of) ${THE}$`, 'i'))
     ?? s.match(new RegExp(`^how (?:much|long)(?: time| longer)? (?:is|does|do|has|have|until|till) ${THE}(?: (?:have|has|got|is))? ?(?:left|to go|remaining|to run|done)?$`, 'i'));
   if (left && (/\b(?:left|to go|remain)/i.test(s) || (!lengthOfTime(left[1]) && !/^an? /i.test(left[1])))) return { kind: 'timer', do: 'show', ...meantIn(left) };

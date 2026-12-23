@@ -631,3 +631,8 @@ test('sentences about something else start, change and stop no timer', () => {
   }
   assert.equal(meaning('stop the timer', { about: run, has: ['timer'], timers: run.timers, apps: [] })?.say, 'Stop the timer');
 });
+
+test('"what are my reminders" is answered here, not by the model', async () => {
+  const { timerRequest } = await import('../features/timers.mjs');
+  for (const said of ['what are my reminders', 'What are my reminders?', 'do I have any reminders', 'my reminders']) assert.equal(timerRequest(said)?.do, 'show', said);
+});
