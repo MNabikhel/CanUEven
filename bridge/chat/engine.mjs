@@ -451,7 +451,8 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     let got;
     try { got = await hands.ask(text, { signal, onWords: nothingDone(text) ? undefined : onWords, language, came: came.mark }); }
     catch (e) {
-      if (!retry) throw e;                                                 // still no credit: why, and one press to try again
+      // no credit, the first time or still: why, and one press to try again
+      if (!retry && !e.noCredit && !/out of credit/.test(e.message)) throw e;
       return add({ said: text, text: script(language, language === 'en' ? e.message : inChinese(e.message)), choose: [{ label: pick(language, say('Ask again', '再问一次')), say: text }] });
     }
     // "Send what your app holds?": nothing has gone anywhere, and only the buttons under the line send it
