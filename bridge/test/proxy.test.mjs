@@ -10,7 +10,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { netFetch, proxyFor, isNear, fromWindows, fromMac, proxyWords } from '../proxy.mjs';
+import { netFetch, proxyFor, readAddress, isNear, fromWindows, fromMac, proxyWords } from '../proxy.mjs';
 import { openAiCompatible, anthropic } from '../providers.mjs';
 import { checkForUpdate } from '../update.mjs';
 
@@ -152,8 +152,9 @@ test('an https proxy is checked by its own name, not by the name of the service 
 });
 
 test('a setting that cannot be read sends nothing, and a program that cannot be started breaks nothing', async (t) => {
-  for (const HTTPS_PROXY of ['http://someone:pa#ss@proxy.invalid:8080', 'http://someone:pa%ss@proxy.invalid:8080', 'proxy.invalid:99999']) {
-    await assert.rejects(netFetch('https://service.example/x', undefined, { env: { HTTPS_PROXY } }), (e) => e.proxyKind === 'dead' && !/pa.ss|invalid/.test(`${e.message} ${e.cause.message}`), HTTPS_PROXY);
+  for (const HTTPS_PROXY of ['http://someone:pa#ss@proxy.invalid:8080', 'http://someone:pa%ss@proxy.invalid:8080', 'proxy.invalid:99999', 'http://someone:12#x@proxy.invalid:8080', 'someone:12?x@proxy.invalid:8080', 'http://someone:12/x@proxy.invalid:8080', 'http://someone:12#x']) {
+    assert.equal(readAddress(HTTPS_PROXY), null, `nothing of it is taken for a computer's name: ${HTTPS_PROXY}`);
+    await assert.rejects(netFetch('https://service.example/x', undefined, { env: { HTTPS_PROXY } }), (e) => e.proxyKind === 'unread' && !/pa.ss|invalid/.test(`${e.message} ${e.cause.message}`), HTTPS_PROXY);
   }
   assert.deepEqual(await proxyFor('https://service.example', { env: { ALL_PROXY: 'socks5h://proxy.invalid:1' } }), { unsupported: 'socks' });
   const before = process.env.SystemRoot;
