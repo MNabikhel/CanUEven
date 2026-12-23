@@ -170,7 +170,7 @@ export default {
         const change = done;
         return { missing, undo: () => { if (list !== mine) return; for (const g of [...gone].reverse()) list.items.splice(g.at, 0, g.item); if (done === change) done = null; } };
       },
-      didLast: () => (done ? { kind: 'list', did: done.did, label: done.label, at: done.at } : null),
+      didLast: () => (done && !list?.held ? { kind: 'list', did: done.did, label: done.label, at: done.at } : null),
       screen() {
         if (asking) { const t = inLanguage(WORDS, list.lang), name = list.title || t.list; return [...wrap((asking.do === 'undo' ? t.bring : t.del).replace('{x}', name).replace('{n}', list.items.length), LINE_WIDTH, 3), '', t.yesNo]; }
         const t = inLanguage(WORDS, list.lang), done = list.items.filter((i) => i.done).length, all = list.items.length;
@@ -211,13 +211,15 @@ export default {
       untap() { if (before) ({ list, done } = before); before = null; },
       tick() { if (line && now() - line.at >= NOTE_MS) line = null; },
       comesBack: () => Boolean(list),
-      about: () => (list ? { kind: 'list', ...(asking ? { asking: asking.do } : {}), title: list.title, at: list.at, items: list.items.map(({ text, done }) => ({ text, done })) } : null),
+      about: () => (list && !list.held ? { kind: 'list', ...(asking ? { asking: asking.do } : {}), title: list.title, at: list.at, items: list.items.map(({ text, done }) => ({ text, done })) } : null),
       note() { if (!list) return ''; const t = inLanguage(WORDS, list.lang), n = list.items.filter((i) => !i.done).length; return (n ? t.left : t.none).replace('{t}', cut(list.title || t.list, 26)).replace('{n}', n); },
       swipes: () => Boolean(list),
       keeps: () => (list ? [list, ...older.filter((o) => o.id !== list.id)].map((l) => `${l.title || inLanguage(WORDS, list.lang).list} (${l.items.length})`).join(', ') : ''),
       close() { asking = null; },
       away() { left = asking; asking = null; },
       forget() { asking = left = null; list = null; older = []; before = null; done = null; line = null; },
+      /** Work IQ went off: the lists stay here, and nothing on them goes with a question from now on. */
+      shelve() { for (const l of [list, ...older, before?.list]) if (l) l.held = true; asking = left = null; done = null; },
       up() { if (asking) { asking = null; return; } came = 'move'; line = null; list.at = Math.max(0, list.at - 1); },
       down() { if (asking) { asking = null; return; } came = 'move'; line = null; list.at = Math.max(0, Math.min(list.items.length - 1, list.at + 1)); },
     };
