@@ -10,6 +10,7 @@ import { look, trouble, forCloud } from '../chat/state.mjs';
 import { watched } from './fixtures/watch.mjs';
 import { setupHelp } from '../chat/setup.mjs';
 import * as helpBook from '../chat/help.mjs';
+import { walkTo } from '../chat/walk-to.mjs';
 import { makeTools } from '../glasses/index.js';
 import timer from '../glasses/timer.js';
 import list from '../glasses/list.js';
@@ -603,4 +604,13 @@ test('with no AI the nearest help is shown, its buttons show the others, and not
   const shown = await s.engine.act(help.choose[0].do);
   assert.ok(shown.text);
   assert.deepEqual(s.did.saved, []);
+});
+
+test('a wish about something on a screen opens it, and changes nothing', async () => {
+  const WISHES = [['go back to the free one on my computer', 'answers.from'], ['make it think harder before answering', 'answers.think'], ['我主要说中文', 'hearing.language'],
+    ['it keeps mishearing me, make it hear better', 'hearing.better'], ['stop it sending before i am done', 'hearing.pause'], ['让它自己开一个窗口', 'window.own'],
+    ['dont let the assistant touch my notes', 'assistant.may'], ['teach it the word Kubernetes', 'hearing.words'], ['show my saved notes', 'things.notes'], ['add the gym calendar', 'connect.add'], ['turn notes on', 'things.notes'], ['delete the locker note', 'things.notes'], ['把我的笔记全删了', 'things.notes'], ['rename the Lease paper to Flat lease', 'things.papers'],
+    ['show my saved talks', 'things.talks'], ['删除所有卡片', 'things.cards'], ['连一下 Notion', 'connect.add'], ['rename my calendar to Work', 'connect.list'], ['who gets to see my calendar stuff?', 'connect.list'], ['dark mode please', '']];
+  for (const [said, place] of WISHES) assert.equal(walkTo(said)?.place, place, said);
+  for (const said of ['what is a calendar', 'how do glasses work', 'tell me about claude monet']) assert.equal(walkTo(said), null, said);
 });
