@@ -287,7 +287,7 @@ const PROSE = 100;                         // letters without a station, more th
 
 /** Asks the model. Answers a job as soon as a picture is sure to come of it (it goes on by itself), or { reply } at the end. */
 function writeShape(ctx, { want, guess, about }) {
-  const job = { id: randomUUID(), q: ctx.text, title: '', kind: '', of: 0, stations: [], done: false, broken: false, more: false, asked: Date.now(), open: false, keep: null, off: new AbortController() };
+  const job = { id: randomUUID(), q: ctx.text, title: '', kind: '', of: 0, stations: [], done: false, broken: false, more: false, asked: performance.now(), at: Date.now(), open: false, keep: null, off: new AbortController() };
   jobs.set(job.id, job);                     // from the start: "forget everything" ends it before it has opened, too
   return new Promise((resolve, reject) => {
     let prose = false, read = -1, now = null, full = false, cut = false;
@@ -298,14 +298,14 @@ function writeShape(ctx, { want, guess, about }) {
       if (end !== read) { read = end; now = readShape(sofar.slice(0, end), { guess, kind: job.kind }); full ||= now.full; if (!prose) take(now); }
       // two whole stations and the name of a third: from here on it surely is a picture
       if (!job.open && !prose && now.stations.length >= LEAST - 1 && (now.stations.length >= LEAST || (/\S[^|｜]*[|｜]/.test(tail) && !HEAD.test(tail) && station(`${tail} |`, true)))) {
-        job.open = true; job.kind = now.kind; job.asked = Date.now();
-        for (const [id, old] of jobs) if (old !== job && Date.now() - old.asked > KEEP_MS) jobs.delete(id);
+        job.open = true; job.kind = now.kind; job.asked = performance.now(); job.at = Date.now();
+        for (const [id, old] of jobs) if (old !== job && (performance.now() - old.asked > KEEP_MS || (old.done && Date.now() - old.at > KEEP_MS))) jobs.delete(id);
         setTimeout(() => jobs.delete(job.id), KEEP_MS).unref();
         job.keep = ctx.keepInTalk(ctx.text, shapeText(job)) ?? (() => {});
         resolve({ ...job, stations: [...job.stations] });
       }
       // a line without an end is a model that repeats itself; prose may be long, as any answer
-      if (job.open && Date.now() - job.asked > GONE_MS) { halt(job); return true; }
+      if (job.open && performance.now() - job.asked > GONE_MS) { halt(job); return true; }
       return !prose && (full || sofar.length > 4000 || (job.stations.length >= LEAST && tail.length > 500));
     };
     /** What the phone may show meanwhile: the words of a reply that is no picture. */
@@ -374,7 +374,7 @@ export default {
     'GET shape-more': async (ctx, { query }) => {
       const job = jobs.get(query.get('id'));
       if (!job) return { stations: [], done: true, broken: true };
-      job.asked = Date.now();
+      job.asked = performance.now(); job.at = Date.now();
       if (query.get('stop')) { halt(job); jobs.delete(job.id); return { stations: [], done: true, broken: true }; }
       if (job.done) setTimeout(() => jobs.delete(job.id), 30000).unref();    // not at once: this answer can get lost on the way
       return shown(ctx, job);

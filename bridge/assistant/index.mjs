@@ -26,6 +26,7 @@ const EVERYWHERE = { en: ['what do (I|we) have (about|on) {text}', 'what have (I
   zh: ['我[这里|这儿|手上][都]有(什么|哪些)(关于|有关){text}的(东西|内容|信息|资料|记录|事|事情)', '(关于|有关){text}我[这里|这儿|手上][都]有(什么|哪些)(东西|内容|信息|资料|记录|事|事情|安排)', '(到处|全部|在所有地方)(找|查|搜索)[一下]{text}', '(找|查)[一下](所有|全部)(关于|有关){text}的(东西|内容|信息|资料)'] };
 const THEM = /\b(?:her|him|them|it|that|this one)\b|[她他它]们?/iu;
 const PERSON = /^(?:her|him|them|[他她]们?)$/i;
+const THEY = /\b(?:her|him|them)\b|[他她]们?/iu;
 // asked for, not ordered: a question keeps its ordinary answer also when the model could not be used to choose
 const ASKED = /[?？]\s*$|[吗嗎呢][。.]?\s*$|什么|什麼|怎么|怎麼|多少|哪|几[个點点分]|幾|^(?:what|who|when|where|why|how|which)\b/iu;
 const VERBS = 'order|buy|pay|send|email|message|delete|book|cancel', VERBS_ZH = '订|訂|买|買|付|发送|發送|发邮件|發郵件|发短信|發短信|删|刪|预订|預訂|取消';
@@ -45,6 +46,8 @@ const at = (ctx) => { const id = ctx.about?.kind === 'app' ? String(ctx.about.ap
 const namedBy = (text, ctx, may) => namedApps([text, ...ways(text).flat()], usable(ctx, may));
 /** Every way to do one part, the surest first. before: what the part before it was about. */
 async function waysOf(part, ctx, may, before = {}, how = {}) {
+  // "... and what did I promise her": a question about the person named just before is asked by name
+  if (before.about && ASKED.test(part) && THEY.test(part)) part = part.replace(THEY, before.about);
   const c = { ...ctx, text: part }, opts = { may, named: how.named, words: how.words, onDisplay: at(ctx) };
   const named = before.app ? await byApp(part, c, { ...opts, app: before.app }) : [];
   const own = named.length ? null : await byRule(part, c, may, { ...how, it: before.about });
@@ -96,7 +99,8 @@ async function itself(text, steps, ctx, may) {
 }
 /** An order of several parts, each of them surely understood; null otherwise. Asked before the features for one order. */
 export async function planEarly(text, ctx) {
-  if (last && last.text === text && !last.seen && last.until > Date.now()) return { again: last.result };
+  // an end further off than it could be: the computer's clock was set back, and the order is not "just done"
+  if (last && last.text === text && !last.seen && last.until > Date.now() && last.until - Date.now() <= AGAIN_MS) return { again: last.result };
   const all = ways(text);
   if (!all.length) return null;
   const may = mayUse(ctx.folder), named = namedBy(text, ctx, may);
@@ -227,8 +231,10 @@ export async function run(plan, ctx) {
   if (plan.nothing && !plan.steps) return { reply: say.everywhere(plan.nothing), lines: [], next: [] };
   Object.assign(plan.steps, { question: plan.text });
   const got = await carryOut(plan.steps, ctx), id = crypto.randomBytes(8).toString('hex');
-  for (const text of plan.lines ?? []) got.lines.push({ from: '', text, no: true });
-  if (plan.left) got.lines.push({ from: '', text: say.left(plan.left), no: true });
+  // a reminder that had no time is one failure, one row: the question, and under it what was not done
+  const when = plan.left && plan.lines?.includes(say.when) ? say.when : '';
+  for (const text of plan.lines ?? []) if (text !== when) got.lines.push({ from: '', text, no: true });
+  if (plan.left) got.lines.push({ from: '', text: [when, say.left(plan.left)].filter(Boolean).join('\n'), no: true });
   if (plan.nothing) got.lines.push({ from: '', text: say.everywhere(plan.nothing) });                  // under the places that could not be looked in
   if (got.looked) got.lines.push({ from: '', text: got.looked });
   const own = got.also.length > 0;                                         // timers and lines the page itself takes back
@@ -246,13 +252,24 @@ export function seen(id) { if (last?.result.tool?.id === id) last.seen = true; }
 export function undo(id, ctx) {
   const d = done.get(String(id));
   if (!d || d.until < Date.now()) return Promise.resolve({ ok: false });
-  return d.undone ??= (async () => {
-    // all of what was written to apps, or none of it: "that can not be taken back" must not be said of a half that was
-    const tops = new Map();
-    for (const u of d.undos) if (!u.gone?.() && !tops.has(u.app)) tops.set(u.app, u);              // the newest first
-    let ok = !d.undos.some((u) => u.buried?.() && !u.gone());
-    for (const u of tops.values()) if (ok && !await u.stands(ctx)) ok = false;
-    if (ok) for (const u of d.undos) if (!(await u.undo(ctx)).ok) ok = false; if (last?.result.tool?.id === id) last = null; return { ok, ...(d.own ? { own: true } : {}) }; })();
+  return d.undone ??= takeBack(d, String(id), ctx);
+}
+async function takeBack(d, id, ctx) {
+  // all of what was written to apps, or none of it: "that can not be taken back" must not be said of a half that was
+  const tops = new Map();
+  for (const u of d.undos) if (u.stands && !u.gone() && !tops.has(u.app)) tops.set(u.app, u);              // the newest first
+  let fits = !d.undos.some((u) => u.buried?.() && !u.gone());
+  for (const u of tops.values()) if (fits && !await u.stands(ctx)) fits = false;
+  if (!fits) { if (last?.result.tool?.id === id) last = null; return { ok: false, ...(d.own ? { own: true } : {}) }; }
+  const left = [], stuck = new Set(), before = d.undos.length;              // the newest first: what is under one that is stuck waits for it
+  for (const u of d.undos) {
+    if (stuck.has(u.name)) { left.push(u); continue; }
+    try { if (!(await u.undo(ctx)).ok) d.late = true; } catch { left.push(u); stuck.add(u.name); }
+  }
+  d.undos = left;
+  if (left.length < before && last?.result.tool?.id === id) last = null;
+  if (left.length) d.undone = null;
+  return { ok: !left.length && !d.late, ...(d.own ? { own: true } : {}), ...(left.length ? { again: true } : {}) };
 }
 export function forget(why) { if (why === 'idle') return; done.clear(); last = null; }
 export { mayUse, near, isNamed };

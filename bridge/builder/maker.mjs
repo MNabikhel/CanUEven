@@ -8,7 +8,7 @@ import crypto from 'node:crypto';
 import { instructions, firstMessage, withoutNames, fixMessage, readReply, MAX_CODE } from './prompt.mjs';
 import { checkApp } from './check.mjs';
 import { costOf, nameOf, sameBuilder } from './model.mjs';
-import { whoBuilds } from './stays.mjs';
+import { whoBuilds, sendToBuild } from './stays.mjs';
 import { needsInternet } from './wish.mjs';
 import { sketchReader } from './sketch.mjs';
 import { recipeFor, changedRecipe, appOf } from './recipes.mjs';
@@ -56,7 +56,7 @@ function mayWish(wish, lang, looksUp) {
 export function makeMaker({ store, runner, connected = async () => [], looksUp = () => false, builder, inTurn, before = async () => {}, told = (e) => e.message, log = () => {}, check = checkApp, now = Date.now }) {
   const jobs = new Map();                  // id -> what is being made, waits for an answer, or did not work
   const done = new Map();                  // id -> { name, change, note, at }: finished a moment ago, for the glasses
-  const stopped = new Set(), undone = new Map();                             // ids; id -> { about, code }: what an undo took away
+  const stopped = new Set(), undone = new Map();                             // ids; id -> [{ about, code }]: what undos took away, the last one at the end
   let current = { id: '', at: 0 }, waiting = { id: '', until: 0 };
 
   // "Make the text shorter" is about the app that was open last
@@ -66,6 +66,8 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
   }
 
   const busy = (job) => job && (job.state === 'building' || job.state === 'asking');
+  // a question of its own would never be "done": say what it waits for
+  const inHand = (id, building) => (jobs.get(id)?.state === 'asking' ? 'It is waiting for your answer to a question. Answer that first, under Apps on the computer.' : building);
   let under = '';                          // an app that is still open, with an answer over it on the display
   function look(id) { current = { id, at: now() }; under = ''; }
   /** The app a sentence can be about without naming it: { id, open }. open: on the display, or a moment ago. */
@@ -75,18 +77,18 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
     return { id, open: Boolean(id) && (Boolean(shown) || now() - current.at <= JUST_NOW) };
   };
 
-  function begin(request, { id = '', lang = 'en', unclear = false, from = 'computer', stays = false, then = builder() } = {}) {
+  function begin(request, { id = '', lang = 'en', unclear = false, from = 'computer', stays = false, tapped = false, then = builder() } = {}) {
     const wish = String(request ?? '').replace(/\s+/g, ' ').trim();
     if (!wish) throw fail('Describe what to build first.');
     if (wish.length > MAX_REQUEST) throw fail(`Keep the description under ${MAX_REQUEST} characters.`);
     if (!id) mayWish(wish, lang, looksUp);
     const was = id ? store.get(id) : null;                                  // "not here any more" if it was deleted
-    if (id && busy(jobs.get(id))) throw fail('It is being changed right now. Wait for that to finish, then ask for the next change.', 409);
+    if (id && busy(jobs.get(id))) throw fail(inHand(id, 'It is being changed right now. Wait for that to finish, then ask for the next change.'), 409);
     if ([...jobs.values()].filter((j) => j.state === 'building').length >= MOST_JOBS) throw fail('Three apps are being built already. Wait for one to finish.', 429);
     // One that came with CanUEven is not changed: the change becomes an app of the owner's own
     const mine = was && !was.included;
     const job = { id: mine ? id : newId(), base: id, wish, lang, from, change: Boolean(mine), name: was?.name ?? '', state: 'building', step: 'waiting', round: 0, written: 0, thinking: 0,
-      question: '', asked: null, error: '', cannot: false, startedAt: now(), began: 0, stop: new AbortController(), here: null,
+      tapped, question: '', asked: null, error: '', cannot: false, startedAt: now(), began: 0, stop: new AbortController(), here: null,
       stays: stays === true || (id !== '' && store.stays(id)) };               // it goes to no cloud service (stays.mjs)
     job.chosen = then;                                                        // what was chosen when it was wished (sameBuilder)
     goesTo(job, whoBuilds(job, job.chosen));                                // refuses when it has to stay here and there is no model here
@@ -200,7 +202,7 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
         try {
           ({ provider, service } = modelFor(job));                              // Work IQ switched on meanwhile: nothing more goes to a cloud service
           if (provider.cloud && named) { named = false; there = withoutNames(real); talk.splice(0, talk.length, { role: 'user', content: first() }); }
-          got = await provider.ask({ system: instructions({ short: !provider.cloud, wish: job.wish }), history: talk, cancel: job.stop.signal,
+          got = await sendToBuild(provider, job, { system: instructions({ short: !provider.cloud, wish: job.wish }), history: talk, cancel: job.stop.signal,
             onProgress: ({ thinking, answer: a }) => { job.thinking = thinking?.length || 0; job.written = a?.length || 0; if (!job.round) job.sketch?.feed(a); },
             most: provider.cloud ? 32000 : 8000, timeoutMs: 15 * 60000, effort: 'medium', count: true });
           model = got.model;
@@ -264,14 +266,16 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
     const job = jobs.get(id);
     if (job?.state !== 'building') throw fail('It is not being built any more.', 409);
     whoBuilds(job, builder());                                             // said while Work IQ is on: marked now
-    job.then = { text: String(text).replace(/\s+/g, ' ').trim().slice(0, MAX_REQUEST), lang };
+    job.then = { text: String(text).replace(/\s+/g, ' ').trim().slice(0, MAX_REQUEST), lang, chosen: builder() };
   }
   /** yes: that change is started now. Otherwise it is forgotten. */
   function goOn(id, yes = true) {
     const d = done.get(id), then = changeOf(d);
     if (!yes) { if (d) d.then = null; return null; }
     if (!then) throw fail('There is no change waiting for this app.', 409);
-    return begin(then.text, { id, lang: then.lang, from: 'glasses' });
+    const who = builder();
+    if (!who.workIq && !store.stays(id)) sameBuilder(then.chosen, who);      // never a company chosen since it was said: nothing is sent
+    return begin(then.text, { id, lang: then.lang, from: 'glasses', tapped: true });      // the swipe on the ready screen
   }
 
   // why, not error: the pages take an answer with "error" in it for a request that failed
@@ -292,18 +296,19 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
     marked: (id) => { try { return jobs.get(id)?.stays === true || store.stays(id); } catch (e) { return e.status !== 404; } },      // cannot be read: rather too careful
     names: () => store.list().map(({ id, name, included }) => ({ id, name, included })),
     undo(id) {
-      if (busy(jobs.get(id))) throw fail('It is being changed right now. Undo when that is done.', 409);
+      if (busy(jobs.get(id))) throw fail(inHand(id, 'It is being changed right now. Undo when that is done.'), 409);
       let was = null;                                                      // damaged: nothing to put back later
       try { was = { about: store.get(id), code: store.code(id) }; } catch (e) { if (e.code === 'held') throw e; }
-      store.undo(id, (name) => freeName(name, id)); if (was) undone.set(id, was); else undone.delete(id);      // it can refuse: only then is an open one closed
+      store.undo(id, (name) => freeName(name, id)); if (was) undone.set(id, [...(undone.get(id) ?? []), was]); else undone.delete(id);      // it can refuse: only then is an open one closed
       return changed(id);
     },
     /** The change that was undone, once more. Kept until CanUEven closes. */
     redo(id) {
-      const was = undone.get(id);
+      const was = undone.get(id)?.at(-1);
       if (!was) throw fail('There is no undone change to put back.', 409);
-      if (busy(jobs.get(id))) throw fail('It is being changed right now. Wait for that to finish.', 409);
-      store.save(id, { ...was.about, name: freeName(was.about.name, id) }, was.code); undone.delete(id);
+      if (busy(jobs.get(id))) throw fail(inHand(id, 'It is being changed right now. Wait for that to finish.'), 409);
+      store.save(id, { ...was.about, name: freeName(was.about.name, id) }, was.code);
+      undone.get(id).pop(); if (!undone.get(id).length) undone.delete(id);
       return changed(id);
     },
     /** The apps for the screen, newest first. */
@@ -315,10 +320,10 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
       const f = runner.fault(id), line = f?.line > 0 ? store.code(id).split('\n')[f.line - 1]?.trim().slice(0, 200) : '';
       if (!f) throw fail('This app has not stopped with a mistake.');
       const kind = String(f.message).match(/\b([A-Z][a-z]+Error)\b/)?.[1] ?? 'an error';
-      return begin(`Correct the mistake that stopped the app while it was used: ${kind}${/^[a-z]{2,12}$/i.test(f.what ?? '') ? ` in ${f.what}` : ''}${line ? `, line ${f.line}: ${line}` : ''}`.slice(0, MAX_REQUEST), { id, lang });
+      return begin(`Correct the mistake that stopped the app while it was used: ${kind}${/^[a-z]{2,12}$/i.test(f.what ?? '') ? ` in ${f.what}` : ''}${line ? `, line ${f.line}: ${line}` : ''}`.slice(0, MAX_REQUEST), { id, lang, tapped: true });      // only the button that says so comes here
     },
     remove(id) {
-      if (busy(jobs.get(id))) throw fail('It is being changed right now. Delete it when that is done.', 409);
+      if (busy(jobs.get(id))) throw fail(inHand(id, 'It is being changed right now. Delete it when that is done.'), 409);
       store.remove(id); runner.drop(id); jobs.delete(id); done.delete(id); undone.delete(id);
     },
     /** For the glasses: how is it going? { state: 'building' | 'asking' | 'failed' | 'ready' | 'stopped' | 'gone', ... } */

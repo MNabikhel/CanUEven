@@ -222,7 +222,7 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
   /** What a screen reader hears of a line: its words, and what there is to say yes to. */
   const spoken = (line) => [line.text, ...(line.parts ?? []).map((p) => (p.from ? `${p.from}: ${p.text}` : p.text)).filter((x) => !String(line.text).split('\n').includes(x)),
     ...(line.next ?? []).flatMap((e) => [...offered(e), t('doIt')]), ...(line.choose ?? []).slice(0, 3).map((c) => c.label)].join('\n');
-  const failed = (error, said = '') => arrived(local({ said, text: error?.said ? error.message : t('failed') }), { move: false });
+  const failed = (error, said = '') => arrived(local({ said, text: error?.said ? error.message : t(error?.status ? 'failed' : 'lost') }), { move: false });
 
   // ---- what a person does ----
   function catchKey() {
@@ -289,6 +289,7 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
       await arrived(line);
     } catch (e) { await failed(e); }
     changed();
+    toField();                          // the button that was pressed is gone
     look();
   }
   async function did(action) {
@@ -337,7 +338,7 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
   function refused({ why, unsure }) {
     const said = language() === 'zh-Hant' ? traditional(why) : why;
     if (unsure) return said;
-    return `${t('wasNot')} ${said.replace(/^(?:Not done:\s*|(?:没有执行|沒有執行)[：。]\s*)(.)/, (_, c) => c.toUpperCase())}`.trim();
+    return `${t('wasNot')}${said.replace(/^(?:Not done|没有做|沒有做)[：:]\s*/, '')}`.trim();
   }
   async function yes(id, entry) {
     const line = find(id);

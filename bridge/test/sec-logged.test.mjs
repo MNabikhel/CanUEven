@@ -30,7 +30,7 @@ for (const [name, key, error] of [
     const w = await watched(t, { marks: ['Zorblquint'], env: { PROVIDER: 'openai', OPENAI_API_KEY: key, OPENAI_BASE_URL: `${url}/v1`, LLM_MODEL: 'made-up/model' } });
     const said = [await w.ask('what comes after three'), (await w.get('health')).text, (await w.get('health', { from: 'computer' })).text,
       (await w.post('settings/models', { provider: 'openai', key }, { from: 'computer', headers: { 'Content-Type': 'application/json' } })).text];
-    assert.match(said.at(-1), /bad header|models/, said.at(-1));
+    assert.match(said.at(-1), /bad header|models|not an answer/, said.at(-1));
     assert.match(JSON.stringify(said), /bad header/, 'the stand-in was not heard, so nothing was checked');
     assert.doesNotMatch(JSON.stringify(said), /Zorblquint/);
     assert.doesNotMatch(w.printed(), /Zorblquint/);

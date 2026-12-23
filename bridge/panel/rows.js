@@ -13,6 +13,9 @@ export const press = (textContent, does, next = false, label = '') => {
   return b;
 };
 
+/** The browser asks before the page is closed or loaded again while unsaved() says something would be lost. */
+export const askBeforeLeaving = (unsaved) => addEventListener('beforeunload', (e) => { if (unsaved()) { e.preventDefault(); e.returnValue = ''; } });
+
 /** The sign that a line opens: it turns when the line is open. */
 export function chevron() {
   const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS?.(ns, 'svg');

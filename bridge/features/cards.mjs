@@ -101,8 +101,9 @@ function cardLines(reply) {
   }
   return out.map((l) => l.text);
 }
-/** The cards out of a model's reply, or of what the owner pasted: [[front, back], ...]. */
-export function readCards(reply, most = MOST) {
+/** The cards out of a model's reply, or of what the owner pasted: [[front, back], ...].
+ *  typed: what the owner wrote is taken as it is: nothing is cut short, and "taxi = taxi" is a card. */
+export function readCards(reply, most = MOST, { typed = false } = {}) {
   const lines = cardLines(reply);
   // the mark most lines have between the sides; "=" is what was asked for
   const marks = [/\s*(?:=|→|=>|\t)\s*/u, /\s+[-–—]\s+/u, /\s*[:：]\s*/u];
@@ -111,9 +112,9 @@ export function readCards(reply, most = MOST) {
   for (const line of mark ? lines : []) {
     const at = line.match(/\s+(?:=|→|=>)\s+/u) ?? line.match(mark);          // "a=b = c" is a card about a=b
     if (!at?.index) continue;
-    const front = cut(line.slice(0, at.index), FRONT), back = cut(line.slice(at.index + at[0].length), BACK), key = front.toLowerCase();
-    if (/^(?:(?:中文)?意思|答案|meaning|answer)$/iu.test(back)) continue;       // the pattern itself, written out as a title
-    if (!front || !back || key === back.toLowerCase() || seen.has(key)) continue;
+    const front = cut(line.slice(0, at.index), typed ? Infinity : FRONT), back = cut(line.slice(at.index + at[0].length), typed ? Infinity : BACK), key = front.toLowerCase();
+    if (!typed && /^(?:(?:中文)?意思|答案|meaning|answer)$/iu.test(back)) continue;       // the pattern itself, written out as a title
+    if (!front || !back || (!typed && key === back.toLowerCase()) || seen.has(key)) continue;
     seen.add(key); out.push([front, back]);
   }
   return out.slice(0, most);
@@ -144,14 +145,15 @@ export function cardStore(folder, now = Date.now) {
     if (!Array.isArray(set?.cards)) throw problem(`The file with these cards is damaged: ${file(id)}. Nothing was changed in it. Delete it here, or put it right in a text editor.`, 500);
     // the owner can open and change the file: what is not a card is passed over, and put back at the next save (strange)
     const cards = set.cards.filter(isCard)
-      .map((c) => ({ front: c.front, back: c.back, box: Math.max(0, Math.min(DAYS.length, Number(c.box) || 0)), due: /^\d{4}-\d\d-\d\d$/.test(c.due) ? c.due : dayOf(now()) }));
-    return { id, title: cut(set?.title, TITLE) || 'Cards', cards, strange: set.cards.filter((c) => !isCard(c)) };
+      .map((c) => ({ ...c, front: c.front, back: c.back, box: Math.max(0, Math.min(DAYS.length, Number(c.box) || 0)), due: /^\d{4}-\d\d-\d\d$/.test(c.due) ? c.due : dayOf(now()) }));
+    const { title, cards: all, ...more } = set;                           // more: from a newer CanUEven, written back
+    return { id, title: cut(title, TITLE) || 'Cards', cards, strange: all.filter((c) => !isCard(c)), more };
   };
-  const write = (id, { title, cards, strange = [] }) => {
+  const write = (id, { title, cards, strange = [], more }) => {
     const to = file(id), part = `${to}.part`;
     try {
       fs.mkdirSync(dir, { recursive: true });
-      fs.writeFileSync(part, `${JSON.stringify({ title, cards: [...cards, ...strange] }, null, 1)}\n`, { mode: 0o600, flush: true });
+      fs.writeFileSync(part, `${JSON.stringify({ ...more, title, cards: [...cards, ...strange] }, null, 1)}\n`, { mode: 0o600, flush: true });
       replaceFile(part, to);                                               // a full disk never leaves half a file
     } catch (e) { fs.rmSync(part, { force: true }); throw problem(plainSaveError(e, dir), 500); }
     return id;
@@ -169,14 +171,14 @@ export function cardStore(folder, now = Date.now) {
     all, read, due,
     /** Keep a set, new or in the place of an old one: cards that stay keep the day they are due. */
     save({ id = '', title, cards }) {
-      const { cards: before, strange } = id ? read(id, 5) : { cards: [] };
+      const { cards: before, strange, more } = id ? read(id, 5) : { cards: [] };
       if (!id && ids().length >= SETS) throw problem(`${SETS} sets of cards are kept already. Delete one first.`);
       const list = cards.slice(0, IN_A_SET).map(([front, back]) => {
         const old = before.find((c) => c.front === front);
-        return { front, back, box: old?.box ?? 0, due: old?.due ?? dayOf(now()) };
+        return { ...old, front, back, box: old?.box ?? 0, due: old?.due ?? dayOf(now()) };
       });
       if (!list.length) throw problem('Write at least one card, as: word = meaning');
-      return write(id || crypto.randomBytes(6).toString('hex'), { title: cut(title, TITLE) || 'Cards', cards: list, strange });
+      return write(id || crypto.randomBytes(6).toString('hex'), { title: cut(title, TITLE) || 'Cards', cards: list, strange, more });
     },
     /** A card was known or missed. Known on a day it was not due yet changes nothing. */
     mark(id, front, knew) {
@@ -262,10 +264,18 @@ export default {
     'GET cards': async (ctx) => summary(cardStore(ctx.folder)),
     'POST cards-save': async (ctx, { body }) => {
       const store = cardStore(ctx.folder);
-      const text = String(body?.text ?? ''), list = readCards(text, IN_A_SET);
+      const text = String(body?.text ?? ''), list = readCards(text, IN_A_SET, { typed: true });
+      // never cut short without saying so: nothing is saved, and what was typed stays in the box
+      const long = list.find(([f, b]) => [...f].length > FRONT || [...b].length > BACK);
+      if (long) throw problem(`Not saved. The card "${cut(long[0], 40)}" is too long for the glasses: the word can have 80 characters and the meaning 120. Shorten it, then save again.`);
+      // was: the set as the form got it. Changed since, and not to these very cards: nothing is written over it
+      if (body?.id && body.was) {
+        const now = store.read(body.id), mark = (title, cards) => JSON.stringify([title, cards]), there = mark(now.title, now.cards.map((c) => [c.front, c.back]));
+        if (there !== mark(body.was.title, body.was.cards) && there !== mark(cut(body.title, TITLE) || 'Cards', list)) return { ...summary(store), changed: true };
+      }
       store.save({ id: body?.id || '', title: String(body?.title ?? ''), cards: list });
       return { ...summary(store), left: Math.max(0, cardLines(text).length - list.length) };
     },
-    'POST cards-delete': async (ctx, { body }) => { const store = cardStore(ctx.folder); if (body?.all === true) store.removeAll(); else store.remove(body?.id); return summary(store); },
+    'POST cards-delete': async (ctx, { body }) => { const store = cardStore(ctx.folder); if (Array.isArray(body?.ids)) body.ids.forEach((id) => store.remove(id)); else if (body?.all === true) store.removeAll(); else store.remove(body?.id); return summary(store); },
   },
 };

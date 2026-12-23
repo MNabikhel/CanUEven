@@ -100,6 +100,7 @@ import connect from './connect.js';
 import slots from './slots.js';
 import brief from './brief.js';
 import plug from './plug.js';
+import desk from './desk.js';
 import kept from './kept.js';
 import reminders from './reminders.js';
 import did from './did.js';
@@ -113,19 +114,21 @@ import bars from './bars.js';
 import shape from './shape.js';
 import words from './words.js';
 import face from './clock.js';
-import zones from './zones.js';
 import stopwatch from './stopwatch.js';
 import counter from './counter.js';
+import zones from './zones.js';
 import { PASS, STAY } from './text.js';
 
 export { makeFirst, finished, inTheBox } from './touch.js';
 // The lines of the first screen, in this order. What cannot wait comes first; a list waits for as long as it is there.
 const FIRST = ['timer', 'focus', 'stage', 'steps', 'app', 'list'], MOST_LINES = 2;
-const TOOLS = [timer, list, quiz, steps, focus, breathe, captions, practice, cards, decide, interpreter, connect, plug, slots, brief, kept, reminders, photo, touch, stage, papers, app, write, bars, shape, words, face, builder, zones, stopwatch, counter, did];
+const TOOLS = [timer, list, quiz, steps, focus, breathe, captions, practice, cards, decide, interpreter, connect, desk, plug, slots, brief, kept, reminders, photo, touch, stage, papers, app, write, bars, shape, words, face, builder, stopwatch, counter, zones, did];
 export { PASS, STAY };
 const JUST_NOW_MS = 3 * 60000;               // how long "undo" is about what a tool did last
 export { makeSheet } from './sheet.js';      // words in large letters over the whole phone
 
+const CAME_MS = 600, ASKS = new Set(['connect', 'builder', 'reminders', 'kept', 'plug', 'did', 'app']);
+const SET_BACK = 2000;                     // ms: a smaller step back is the clock being put right
 /** The tools of one page.
  *  draw(text, full, picture, drawn, voice): put this on the display; picture, drawn and voice are the same as shapes, as pictures or as a sign with words, or null. say(text): read it out (a screen reader on the phone).
  *  home(under): nothing is open any more: show the page's own screen, or the text a tool that
@@ -136,12 +139,17 @@ export { makeSheet } from './sheet.js';      // words in large letters over the 
 export function makeTools({ draw, say = () => {}, home = () => {}, current = () => '', free = () => true, now = Date.now, kinds = TOOLS, ...more }) {
   let open = '';                           // the kind of the tool on the display, or ''
   let last = '';                           // what was drawn last, so that nothing is drawn twice
+  let ticked = now();                      // the time at the last tick
   let shownText = '';                      // its words alone, without the shapes that the key holds
   let there = '';                          // what the page has said is really on the display (confirms)
   let covered = null;                      // what a tool that took over has covered: { which, then } or { text }
   let under = '';                          // the tool that gets the display back after a question
   let about = null;                        // what the question being asked now is about
   let quiet = false;                       // a tool is taken without a word: nothing is drawn or said
+  // One rule for every screen that asks for a yes: when it is back after something covered it (a timer that rang),
+  // a tap or a double tap right then is still meant for what was there before.
+  let cameAt = -Infinity;
+  const early = () => { const ago = now() - cameAt; return ago >= 0 && ago < CAME_MS; };      // not after the clock is set back
   { const [d, s] = [draw, say]; draw = (...a) => { if (!quiet) d(...a); }; say = (...a) => { if (!quiet) s(...a); }; }
   const deaf = () => more.deaf?.();
   const waits = () => (under && tools[under].comesBack?.() ? under : (under = ''));   // it can have been closed by the question
@@ -169,6 +177,7 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     let back = all ? null : covered, passed = !all && tools[open]?.passes?.();
     while (back?.which && tools[back.which].empty?.()) { passed ||= tools[back.which].passes?.(); back = back.then; }   // it ended while something else covered it
     deaf(); open = ''; last = ''; covered = back?.then ?? null;
+    if (back?.which && ASKS.has(back.which)) cameAt = now();
     if (back?.which) openUp(back.which); else if (passed && !back && more.before?.()) return true; else if (!all && !back && waits()) openUp(under); else home(back?.text ?? '');
     return true;
   };
@@ -188,7 +197,7 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     dues: () => Object.values(tools).flatMap((t) => t.due?.() ?? []),
     keptClear: () => Boolean(tools[open]?.keepsClear?.()),
     forget() { deaf(); covered = null; for (const t of Object.values(tools)) t.forget?.(); under = ''; about = null; if (open !== kind) { open = ''; last = ''; } more.forgot?.(); },
-    tell(text) { if (open) deaf(); open = ''; last = ''; draw(text); say(text); return true; },
+    tell(text) { if (open) deaf(); open = ''; last = ''; draw(text, true, null, null, null, true); say(text); return true; },
     takeOver(before = () => {}, { bringBack = true } = {}) {
       if (open !== kind && (tools[open]?.keepsClear?.() || !free(kind))) return false;
       if (open !== kind && tools[open]?.holds?.()) return null;
@@ -209,6 +218,7 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
       return Object.values(tools).some((t) => t.back?.());
     }
     const was = open;
+    if (what === 'tap' && early()) return true;
     if (tools[open][what]?.() === PASS) return false;
     if (open === was) { show(); if (what !== 'close') aloud('new'); }
     return true;
@@ -244,7 +254,7 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     /** The lines of the first screen: what runs on while something else is on the display, two at most. */
     get notes() { return notes(open).map(({ text, opens, ends }) => ({ text, opens, ends })); },
     get note() { return notes(open).map((n) => n.text).join('\n'); },
-    tap() { const was = open, done = does('tap'); tapped = done ? was : ''; return done; },
+    tap() { const was = open, ignored = open && early(), done = does('tap'); tapped = done && !ignored ? was : ''; return done; },
     up: () => touch('up'), down: () => touch('down'),
     /** These are the open tool's only when it has a use for them. */
     hold: () => Boolean(meant()?.hold) && touch('hold'), letGo: () => Boolean(meant()?.letGo) && touch('letGo'), talk: () => Boolean(meant()?.talk) && touch('talk'),
@@ -264,6 +274,7 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     close() {
       tapped = '';
       if (!open) return does('close') || (free() && Object.values(tools).some((t) => t.dismiss?.()));
+      if (early()) return true;                                // meant for the screen before, as a tap is
       if (tools[open].close?.() !== STAY) return leave();
       if (open) { show(); aloud(); } return true;
     },
@@ -282,7 +293,7 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
       let from = open, below = covered;
       while (from && tools[from].holds?.() && below?.which) { from = below.which; below = below.then; }
       if (from && tools[from].comesBack?.()) under = from;
-      if (!from || tools[from].holds?.()) from = waits();
+      if (!from || tools[from].holds?.()) { from = waits(); if (tools[from]?.onlyShown) from = ''; }      // a draft behind a newer answer is not meant
       about = (from && tools[from].about?.()) || null;
       // "undo", "make it fifteen" said soon after: about the last thing a tool did, whatever is on the display
       const did = Object.values(tools).map((t) => t.didLast?.()).filter((l) => l && now() - l.at < JUST_NOW_MS).sort((a, b) => b.at - a.at)[0];
@@ -302,7 +313,14 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
       }
       return null;
     },
-    /** Called every second. */
-    tick() { for (const t of Object.values(tools)) t.tick?.(); show(); },
+    /** Called every second. A clock that was set back would make every length of time last that much
+     *  longer: what counts one (a timer, a focus session) is moved back with it. Forwards, nothing
+     *  moves: that is also what a phone that slept looks like. */
+    tick() {
+      const time = now(), by = time - ticked;
+      ticked = time;
+      for (const t of Object.values(tools)) { if (by < -SET_BACK) t.stepped?.(by); t.tick?.(); }
+      show();
+    },
   };
 }

@@ -252,7 +252,7 @@ export function fromOutput(output) {
  *  Resolves to { content, reasoning_content, used: [tool names], failed: [{ tool, reason }] }. */
 export async function readToolStream(body, { onProgress = null, allowed = [], onForbidden = null, signal = null } = {}) {
   const decoder = new TextDecoder();
-  let buffer = '', content = '', reasoning = '', waiting = '', result = null, failure = null, forbidden = '';
+  let buffer = '', content = '', reasoning = '', waiting = '', result = null, failure = null, forbidden = '', ended = false;
   const used = [], failed = [];
   const check = (tool) => { if (tool && !allowed.includes(tool) && !forbidden) { forbidden = tool; onForbidden?.(tool); } };
   const tell = () => {
@@ -269,7 +269,7 @@ export async function readToolStream(body, { onProgress = null, allowed = [], on
       case 'tool_call.success': check(nameOf(ev)); used.push(nameOf(ev)); waiting = ''; break;
       case 'tool_call.failure': failed.push({ tool: nameOf(ev), reason: String(ev.reason ?? '') }); waiting = ''; break;
       case 'error': failure = ev.error ?? { message: 'unknown error' }; return;
-      case 'chat.end': result = ev.result ?? null; return;
+      case 'chat.end': ended = true; result = ev.result ?? null; return;
       default: return;
     }
     tell();
@@ -298,7 +298,9 @@ export async function readToolStream(body, { onProgress = null, allowed = [], on
     throw new Error(`The question was stopped: the model used "${forbidden}", which is not on the list of Work IQ tools it may use.`);
   }
   if (failure) throw Object.assign(new Error(String(failure.message ?? 'unknown error')), { lmStudio: failure });
-  if (!final) throw Object.assign(new Error('The reply ended early.'), { said: '' });   // no chat.end: it is not the whole answer
+  // LM Studio ends every reply with chat.end: one that stops before it is not the whole answer
+  if (!ended) throw Object.assign(new Error('The reply ended early.'), { said: '' });
+  if (!final) return { content, reasoning_content: reasoning, used, failed };
   return {
     content: final.content || content, reasoning_content: final.reasoning_content || reasoning,
     used: final.used.length ? final.used : used, failed: final.failed.length ? final.failed : failed,

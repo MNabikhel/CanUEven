@@ -51,6 +51,8 @@ const each = (list, fn, at = [...list]) => Promise.all([1, 2, 3, 4].map(async ()
 const today = (() => { const d = new Date(); return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY); })();
 const person = (name, i) => ({ name, circle: '', since: Date.now() - 90 * DAY, last: Date.now() - (i + 2) * DAY, note: '', x: 60 + i * 45, y: 60 + (i % 3) * 40 });
 const KEPT = {
+  // a day from today: "I leave at six" is then Home By's, not Door Run's
+  'home-by': () => ({ day: { own: [{ id: 's', name: 'Slides', min: 30, guess: false, came: false, day: new Date().toLocaleDateString('en-CA') }], leave: null, askedOn: [] } }),
   'far-windows': () => ({ city: 'Tokyo' }),
   'door-run': () => ({ state: { run: { set: 0, leave: Date.now() + HOUR, from: Date.now(), taps: [] } } }),
   'big-climb': () => ({ climb: { total: 30, done: 2, unit: '篇作文 essays', due: Date.now() + 3 * DAY, start: Date.now() - DAY } }),
@@ -216,6 +218,8 @@ When was the last time I saw Anna?
   'home-by': `When can I go home
 When am I done?
 Am I done today?
+Leave at six
+I need two hours for reports
 When can I leave?
 I need 45 minutes for the budget
 I need twenty minutes for email
@@ -379,8 +383,11 @@ Can I see Jupiter tonight
 };
 const sentences = (id) => (SAID[id] ?? '').split('\n').filter(Boolean);
 /** 'app: sentence': [the feature that has had it all along and keeps it, why]. */
+// With a day in Home By, the leaving time said is Home By's (features/hears.mjs)
+const YIELDS = { "door-run: I'm leaving at nine": 'home-by' };
 const TAKEN = {
-  ...Object.fromEntries(['Can I call Tokyo now', '现在可以给东京打电话吗'].map((t) => [`far-windows: ${t}`, ['sure', 'CanUEven answers it itself, from the time there']])),
+  'far-windows: Can I call Tokyo now': ['sure', 'the computer works out the hours itself and says them; Far Windows still opens by its name'],
+  'far-windows: 现在可以给东京打电话吗': ['sure', 'the same in Chinese'],
   ...Object.fromEntries(['start focus tree', 'start a focus tree', 'start the focus tree', 'start my focus tree', '启动专注树'].map((t) => [`focus-tree: ${t}`, ['app', 'it opens Focus Tree, as "start" and a name does with every app']])),
   'two-hour-plan: start my time plan': ['app', 'it opens Time Plan, as "start" and a name does with every app'] };
 /** What stands in the gaps when a line is only tried against the other features. */
@@ -415,7 +422,7 @@ test('what people say to an app gets to it, with a sentence for every one of its
       const key = `${app.id}: ${text}`, fits = await whatFits(text, app);
       let { who, apps } = await goes(text);
       if (!who) ({ who, apps } = await goes(text));                         // a busy computer can be too slow for an app once
-      if (who && who === TAKEN[key]?.[0]) { /* it keeps it */ } else if (who !== 'hears' || !apps.includes(app.id)) wrong.push(`${app.id}: "${text}" goes to ${who || 'the model'}${apps.length ? ` (${apps})` : ''}`);
+      if (who && who === TAKEN[key]?.[0]) { /* it keeps it */ } else if (who === 'hears' && apps.includes(YIELDS[key])) { /* meant so */ } else if (who !== 'hears' || !apps.includes(app.id)) wrong.push(`${app.id}: "${text}" goes to ${who || 'the model'}${apps.length ? ` (${apps})` : ''}`);
       lines.delete(fits?.found.say);
       if (/\p{Script=Han}/u.test(text) && (await whatFits(convert(text), app))?.found.say !== fits?.found.say) wrong.push(`${app.id}: "${convert(text)}" does not fit "${fits?.found.say}"`);
     });
@@ -427,7 +434,7 @@ test('with everything written in traditional characters it is the same', async (
   for (const [id, data] of Object.entries(KEPT)) store.keep(id, JSON.parse(convert(JSON.stringify(data()))));
   for (const { id } of listening()) {
     const plain = sentences(id).find((t) => /\p{Script=Han}/u.test(t)), text = convert(plain ?? '');
-    if (plain) assert.ok((await goes(text, inScript(text, plain))).apps.includes(id), `${id}: ${text}`);
+    if (plain && !TAKEN[`${id}: ${plain}`]) assert.ok((await goes(text, inScript(text, plain))).apps.includes(id), `${id}: ${text}`);
   }
 });
 
