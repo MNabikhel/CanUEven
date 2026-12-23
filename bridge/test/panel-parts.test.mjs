@@ -387,3 +387,16 @@ test('Settings, Undo and Build with a click or a tap: the page does not jump and
   s.$('app-build').matches = () => false;                      // tapped: no focus ring
   s.$('app-build').focus(); await build('pong'); assert.notEqual(s.page.activeElement, s.$('app-want'));
 });
+
+test('Try it: an order and a question in one sentence: the timer runs on, and the answer is read, before or after the tool', async (t) => {
+  t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: 1_000_000 });
+  const { $ } = tryIt(t);
+  const look = makeLook({ $, draw: (text) => { $('lens').textContent = text; }, say() {}, busy: () => false, tryIt() {}, build() {}, call: async () => new Promise(() => {}), post: async () => ({}) });
+  const timer = { kind: 'timer', do: 'start', seconds: 600, label: '', lang: 'en' };
+  assert.equal(look.answer({ also: [{ reply: 'Timer set.', tool: timer }] }), false, 'the words of the answer are shown');
+  assert.ok(look.asking, 'and the page still works');
+  look.answer({ tool: { do: 'x', kind: 'nothing-known' } });
+  t.mock.timers.tick(601_000); await settle();
+  assert.match($('lens').textContent, /Time/i, 'the timer that came with the question rings');
+  assert.match(fs.readFileSync(new URL('../panel.js', import.meta.url), 'utf8'), /if \(!await openTool\(r\)\) lens\([^\n]*r\.under/);
+});

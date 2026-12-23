@@ -171,6 +171,15 @@ export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, 
       }
       $('lens').setAttribute('aria-live', 'off'); const done = tools.take(tool); buttons(); return done;
     },
+    /** What came with an answer, as on the glasses page (app.html): an order that runs on behind, the tool to open, and
+     *  words that come when it leaves. False when nothing was opened, and the answer's words are to be shown. */
+    answer({ tool, also, under } = {}) {
+      for (const one of also ?? []) tools.behind(one.tool);
+      const done = Boolean(tool) && this.open(tool);
+      if (done && under) tools.under(under);
+      buttons();
+      return done;
+    },
     /** Runs an app on the display, which stands on that app's screen. left: called when it was closed there.
      *  words: called with whether the app waits for words that are typed. */
     play(app, lang, left, words = () => {}) {
