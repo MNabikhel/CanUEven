@@ -18,9 +18,9 @@ s the computer's chat only, t the phone page only. Every "a lot" run again by a 
 | a lot | "…, just the ten minute one" starts a new timer | old | lane-talk | repairer says repaired |
 | a lot | phone page, typed: "whats my timers" answers "I could not work that out" | old | lane-talk | repairer says repaired |
 | a lot | "delete the last one" on a list: "There is no last one" | old | lane-talk | repairer says repaired |
-| a lot | a look-up typed in the chat ("whats on the shopping list") goes to the model, which is told nothing | old | nobody yet | open |
-| a lot | "add to notes …" opens Notes with the words nowhere (tried with notes off) | old | lane-promises | open |
-| somewhat | Timer screen up: a tap pauses and the words are dropped (the footer says "Tap: pause") | old | nobody yet | partly by design |
+| a lot | a look-up typed in the chat ("whats on the shopping list") goes to the model, which is told nothing | old | lane-chat | open |
+| a lot | "add to notes …" opens Notes with the words nowhere (tried with notes off) | old | lane-chat | open |
+| somewhat | Timer screen up: a tap pauses and the words are dropped (the footer says "Tap: pause") | old | main chat | stays: the footer says it |
 | somewhat | chat-typed timers, reminders and lists live only on that page; the reply says "Opens on the glasses" | old | lane-simpler | README does not say |
 
 Voice repairs a5590772, retested (round2/retest-talk.md): "scrap that", "bin that", "delete that" after a
