@@ -278,7 +278,9 @@ export default {
         /** A long name is shortened, never that it is paused. */
         const called = (each, name, room) => { const end = each.pausedAt ? `  (${t.paused})` : ''; return end ? `${cutDots(name(each), room - pixelsOf(end))}${end}` : name(each); };
         const line = (each, i) => { const start = `${from + i === here ? '>' : '  '} ${lead(each)}   `; return cut(`${start}${called(each, nameOf, LINE_PIXELS - pixelsOf(start))}`); };
-        const words = page([cut(head), ...all.slice(from, from + ROWS).map(line), ...(hidden > 0 ? [`     ${fill(t.andMore, { n: hidden })}`] : [])], [keys]);
+        // "and 2 more" stands on the side where they are: above, at the end of the list
+        const more = hidden > 0 ? [`     ${fill(t.andMore, { n: hidden })}`] : [], above = from > 0 && from === hidden;
+        const words = page([cut(head), ...(above ? more : []), ...all.slice(from, from + ROWS).map(line), ...(above ? [] : more)], [keys]);
         if (!paint || /\n/.test(head)) return words;
         const row = (each) => each && { lead: lead(each), text: called(each, lasts, L.right - L.sign) };
         return listScene({ title: head, count: `${here + 1}/${all.length}`, before: row(all[here - 1]), chosen: row(all[here]), after: all.slice(here + 1).map(row), more: (n) => fill(t.andMore, { n }), keys, words });

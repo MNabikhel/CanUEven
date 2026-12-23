@@ -35,11 +35,13 @@ export default {
       const t = w(), every = c.cards.map((_, i) => i), missed = [...c.missed];
       // the first round is the one that counts when the cards are kept
       c.first ??= missed.map((i) => c.cards[i][0]);
-      c.menu = makeMenu([
+      const items = [
         missed.length ? { text: `${t.missed} (${missed.length})`, do: () => round(missed) } : null,
         { text: t.swap, do: () => round(every, { swapped: !c.swapped }) }, missed.length && c.keep && !c.id && !c.busy && !c.refused ? null : { text: t.all, do: () => round(every) },      // four lines at most
         c.keep && !c.id && !c.busy && !c.refused ? { text: t.keep, do: keep } : null, { text: t.close, do: () => { c = null; leave(); } },
-      ]);
+      ].filter(Boolean);
+      // while it is being saved, or after a refusal, a second tap must not start a round unasked: it stands on Close
+      c.menu = makeMenu(items, c.busy || c.refused ? items.length - 1 : 0);
     }
     async function keep() {
       const mine = c;

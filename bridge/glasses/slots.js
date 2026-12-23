@@ -17,7 +17,7 @@ function bar(slot, y, chosen) {
 export function slotShapes({ slots, at, title, big, under, notes }) {
   if (!slots.length) {
     const long = pixelsOf(notes ?? '') > 1.6 * LINE_PIXELS;                // more than two lines of notes: the rest moves up
-    return [{ text: big, at: [LEFT, long ? 68 : 84], size: 36, bold: true, light: NOW, room: WIDE, lines: 3 }, ...(under ? [{ text: under, at: [LEFT, long ? 144 : 172], size: 24, light: NOW, room: WIDE, lines: 2 }] : []), ...(notes ? [{ text: notes, at: [LEFT, long ? 210 : 226], size: 20, light: 9, room: WIDE, lines: long ? 3 : 2 }] : [])];
+    return [{ text: big, at: [LEFT, long ? 68 : 84], size: 36, bold: true, light: NOW, room: WIDE, lines: long ? 2 : 3 }, ...(under ? [{ text: under, at: [LEFT, long ? 144 : 172], size: 24, light: NOW, room: WIDE, lines: 2 }] : []), ...(notes ? [{ text: notes, at: [LEFT, long ? 210 : 226], size: 20, light: 9, room: WIDE, lines: long ? 3 : 2 }] : [])];
   }
   const first = Math.floor(at / ROWS) * ROWS, rows = slots.slice(first, first + ROWS), chosen = slots[at];
   return [

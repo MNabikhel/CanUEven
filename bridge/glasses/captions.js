@@ -219,7 +219,8 @@ export default {
       look('missed', 'captions-missed', text, (r) => {
         const request = (most) => (r?.words ? wrap(t.askedIt + r.words, LINE_WIDTH, most) : []);
         if (r?.lines?.length) {
-          const end = [cut(t.byAi), ...(r.mark ? [cut(r.mark)] : [])], free = TEXT_LINES - end.length;
+          // the mark stands beside "by the AI" where both fit on a line: that is a line more for what was said
+          const both = r.mark ? `${t.byAi}   ${r.mark}` : t.byAi, end = r.mark && widthOf(both) > LINE_WIDTH ? [cut(t.byAi), cut(r.mark)] : [cut(both)], free = TEXT_LINES - end.length;
           const points = r.lines.flatMap((l) => wrap(`- ${l}`, LINE_WIDTH, 2));
           // a long request is shortened, to two lines at most, before a point of the summary is left out
           const q = request(Math.max(2, Math.min(3, free - points.length))), some = points.slice(0, free - q.length);
