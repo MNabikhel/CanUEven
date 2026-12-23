@@ -1,19 +1,61 @@
 // What is settled about a whole sentence before any part of it is done: is it only asking, and was something in it
 // taken back? Both are about the sentence as one, so no feature may see a half of it first.
 
+import { lengthOfTime } from '../features/said.mjs';
+
 const ORDER = 'set|start|add|put|move|remove|clear|give|stop|cancel|remind|open|tick|delete';
-// "should I ... and set a timer": the question governs both halves. "can you ..." is an order, politely
-const ADVICE = /^(?:(?:so|and|hey|ok(?:ay)?|um+|uh|well)[ ,]+)*(?:(?:should|shall|must|ought|would|will|am|did) (?:i|we)\b|do (?:i|we)(?! have (?!to\b))\b|do you think\b|is it (?:worth|a good idea|necessary|ok(?:ay)?)\b|would it\b(?! be (?:possible|ok)))/i;
-const SECOND = new RegExp(`(?:,|\\band\\b|\\bthen\\b|\\bplus\\b)\\s*(?:(?:and|also|then) )*(?:${ORDER})\\b`, 'i');
+
+// ---- the one cleaning step, at the very front -------------------------------------------
+// Polite openings come off, at the start and before every further part, so that every rule sees the bare order.
+const BEFORE = '(?<=^|[,;.!?]\\s*|\\b(?:and|then|also|plus)\\s+)';
+const DOES = `(?:${ORDER}|stick|throw|chuck|pop|wake|pause|resume)\\b`;
+const OPENING = new RegExp(`${BEFORE}(?:(?:(?:can|could|would|will) you(?= (?:please|kindly|go ahead))|please|kindly|go ahead and|i(?: also| really| just)? (?:need|want|would like)(?: for)? you to|i'd (?:also )?like you to)[ ,]+)+(?=${DOES}|give me\\b)`, 'gi');
+const GIVE = new RegExp(`${BEFORE}give me (?:another )?(?=\\S)`, 'gi');
+const ZH_AT = '(?<=^|[,，。；;！!]\\s*|然后|然後|再|并且|並且|并|並|同时|同時)';
+const ZH_OPENING = new RegExp(`${ZH_AT}(?:(?:请|請|麻烦|麻煩|劳驾|勞駕)(?:你|您)?|我(?:现在|現在)?(?:需要|想要?|要)(?:让|讓|请|請)?(?:你|您)|(?:帮|幫)(?:我|忙)(?:一下)?)+(?=设|設|定|开|開|打开|打開|把|加|添|提醒|计时|計時|给我|給我|在|往|记|記|停|取消|暂停|暫停|继续|繼續|显示|顯示|做|列|写|寫|帮我|幫我)`, 'gu');
+const ZH_GIVE = new RegExp(`${ZH_AT}(?:给|給)我(?!一(?:分|秒))(?=(?:[一二两兩三四五六七八九十半\\d]+)(?:个|個)?半?(?:分钟|分鐘|秒钟|秒鐘|秒|小时|小時|钟头)(?:\\s*$|\\s*[，,。！!]|然后|然後))`, 'gu');
+/** "Give me ten minutes (for the pasta)" is a timer; "give me a minute" is "hang on", "give me five minutes of ..." neither. */
+function given(s) {
+  return s.replace(GIVE, (all, at, whole) => {
+    const rest = whole.slice(at + all.length), t = lengthOfTime(rest);
+    if (!t || rest.slice(0, t.from).replace(/^about /i, '')) return all;
+    const after = rest.slice(t.to);
+    if (/^\s+(?:for|to)\s+(?:it|that|this|them)\b/i.test(after)) return all;
+    if (!/^(?:\s*$|\s*[,.;!?]|\s+(?:for|on|to|and|then|now|please|plus)\b)/i.test(after)) return all;
+    if (/^an? (?:minute|second)s?$/i.test(rest.slice(t.from, t.to)) && !/^\s+(?:for|on)\b/i.test(after)) return all;
+    return /^\s+to\s/i.test(after) ? 'remind me in ' : 'set a timer for ';
+  });
+}
+/** The sentence without what only makes it polite. */
+export function cleaned(text) {
+  const s = String(text ?? '');
+  if (/\p{Script=Han}/u.test(s)) return s.replace(ZH_OPENING, '').replace(ZH_GIVE, '计时') || s;
+  return given(s.replace(/[’‘]/g, "'").replace(OPENING, '')).trim() || s;
+}
+// ---- the one rule for questions -----------------------------------------------------------
+// A sentence that opens as a question carries nothing out, whatever is named in it after the question. "Order, and
+// question" is another thing: there the order comes first, and it is done.
+const OPENER = /^(?:(?:so|and|but|hey|ok(?:ay)?|um+|uh|well|now|wait)[ ,]+)*/i;
+const WHY = /^(?:why(?! (?:don't|not)\b)|how(?! about\b)|did|does|do (?:i|we|you|they)\b(?! (?:me\b|a favou?r))|should|shall|must|ought|whether|(?:would|will|am) (?:i|we)\b|do you think|is it (?:worth|a good idea|necessary|ok(?:ay)?)\b|would it\b(?! be (?:possible|ok))|tell me (?:whether|if (?:i|we) (?:should|need))\b)/i;
+const IS = /^(?:is|are|was|were|has|have)\b/i;
+const THING = /\b(?:timers?|alarms?|reminders?|countdown|list)\b/i;
+const SECOND = new RegExp(`(?:,|\\band\\b|\\bthen\\b|\\bplus\\b)\\s*(?:(?:and|also|then) )*(?:${ORDER}|stick|throw|chuck|wake|make|create)\\b`, 'i');
 const ZH_ADVICE = /^(?:那|请问|請問)?(?:(?:我们|我們|咱们|咱們|我)?(?:现在|現在|今天)?(?:需要|应该|應該|要|用)(?=.*[吗嗎么][?？。]?$)|.{0,4}?(?:要不要|该不该|該不該|应不应该|應不應該|需不需要|用不用|是不是(?:要|该|該|应该|應該|需要)))/u;
+const ZH_WHY = /^(?:那|请问|請問|告诉我|告訴我)?(?:你|我们|我們|我)?(?:为什么|為什麼|为啥|為啥|为何|為何|怎么(?!还|還|样|樣)|怎麼(?!還|樣)|如何|是否|难道|難道)/u;
+const ZH_DEED = /清单|清單|计时|計時|定时|定時|闹钟|鬧鐘|提醒|加到|添加/u;
 const ZH_SECOND = /然后|然後|并|並|再|，|,|和|顺便|順便|同时|同時/u;
 
-/** The sentence asks what to do, and names two things: nothing is done, it is answered. */
+/** The sentence asks, and names something to do: nothing is done, it is answered. */
 export function onlyAsks(text) {
-  const s = String(text ?? '').replace(/[’‘]/g, "'").trim();
-  if (/\p{Script=Han}/u.test(s)) return ZH_ADVICE.test(s) && ZH_SECOND.test(s) && !/(?:好|行|可以)[吗嗎][?？。]?$/u.test(s);
-  const [first, ...more] = s.split(/[.?!;]\s+/);
-  return !more.length && ADVICE.test(first) && SECOND.test(first);
+  const s = cleaned(String(text ?? '').replace(/[’‘]/g, "'").trim());
+  if (/\p{Script=Han}/u.test(s)) {
+    if (ZH_WHY.test(s) && ZH_DEED.test(s) && !/一步/u.test(s)) return true;
+    return ZH_ADVICE.test(s) && ZH_SECOND.test(s) && !/(?:好|行|可以)[吗嗎][?？。]?$/u.test(s);
+  }
+  const first = s.split(/[.?!;]\s+/)[0].replace(OPENER, '');
+  if (first.length < s.replace(OPENER, '').length) return false;          // more sentences: a later one can be an order
+  if (IS.test(first)) return SECOND.test(first);
+  return WHY.test(first) && (SECOND.test(first) || THING.test(first));
 }
 
 // ---- something taken back -----------------------------------------------------------------
