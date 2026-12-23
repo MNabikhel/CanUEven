@@ -6,7 +6,9 @@ and you do not. You may read README.md and this page, and use docs/lanes/people-
 - Invent your own person, job, day and sentences: not the usual ones, said the way people talk (half sentences,
   corrections, changes of mind). Take the parts of the app in your own order.
 - Testers a, c, e, g start on a new computer. Testers b, d, f, h start on one that has lived a week with the app
-  (docs/lanes/people-tools/week.mjs says how); first look at what is there from last week, then live the day.
+  (once per round, about 6 minutes, on the day of the test:
+  `REPO=<the head's folder> node docs/lanes/people-tools/week.mjs <a new folder>`, then `startRig({ from: <that folder> })`;
+  shopping lists and running timers are not in it, the app drops them on a new start); first look at what is there from last week, then live the day.
 - Work out by hand what should happen before you look, above all every time of day.
 - A fault: what you said or touched, what you expected, what you saw, the commit. How much it hurts: a lot
   (something lost, sent, done or claimed wrongly, or a wrong time), somewhat, little.

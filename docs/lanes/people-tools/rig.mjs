@@ -9,7 +9,9 @@
 //   await r.png('/path/x.png');                          // picture of the glasses display (look at it with Read)
 //   await r.tap(); await r.doubleTap(); await r.swipeUp(); await r.swipeDown(); await r.holdMenu(id);
 //   r.asked      // every request the stand-in model got (empty means a rule did it)
-//   await r.close();
+//   await r.close();                                     // or r.close({ keep: '/path/folder' }) to keep the data folder
+// startRig({ from: '/path/folder' }) starts on a COPY of a kept folder (week.mjs makes one of a week's use).
+// startRig({ at: new Date(2027, 0, 5, 8, 30) }) starts with the app's and the page's clock at that moment.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -25,11 +27,37 @@ const me = fileURLToPath(import.meta.url);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const freePort = () => new Promise((r) => { const s = http.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
 
+// Moves Date forward or back by `off` ms, here and in the app's own worker threads. Timers run as always.
+function shiftDate(off) {
+  const Real = globalThis.Date;
+  function Shifted(...a) {
+    if (!new.target) return new Real(Real.now() + off).toString();
+    return Reflect.construct(Real, a.length ? a : [Real.now() + off], new.target);
+  }
+  Shifted.prototype = Real.prototype; Shifted.now = () => Real.now() + off; Shifted.parse = Real.parse; Shifted.UTC = Real.UTC;
+  Real.prototype.constructor = Shifted; globalThis.Date = Shifted;
+}
+/** A preload for the app: the same shift in its process and in every worker it starts. */
+function preload(file, off) {
+  fs.writeFileSync(file, `import wt from 'node:worker_threads'; import { syncBuiltinESMExports } from 'node:module';
+(${shiftDate})(${off});
+const Real = wt.Worker;
+wt.Worker = class extends Real { constructor(f, o = {}) { super(f, { ...o, execArgv: [...(o.execArgv ?? []), '--import', import.meta.url] }); } };
+syncBuiltinESMExports();
+`);
+  return pathToFileURL(file).href;
+}
+const PHONE = 'phone-storage.json';                  // what the phone page keeps, saved beside the computer's files
+
 /** answer(asked, lastText) may return a string; by default "MODEL: <sentence>". */
-export async function startRig({ name = 'person', answer, env: extra = {} } = {}) {
+export async function startRig({ name = 'person', answer, env: extra = {}, from, at } = {}) {
+  const off = at === undefined ? 0 : Math.round(new Date(at).getTime() - Date.now()), began = Date.now();
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), `rig-${name}-`));
   const data = path.join(temp, 'data'), home = path.join(temp, 'home');
   fs.mkdirSync(data); fs.mkdirSync(home);
+  if (from) { if (!fs.statSync(from).isDirectory()) throw new Error(`not a folder: ${from}`); fs.cpSync(from, data, { recursive: true, preserveTimestamps: true }); }
+  let phone = {};
+  try { phone = JSON.parse(fs.readFileSync(path.join(data, PHONE), 'utf8')); } catch { /* a new phone */ }
   const saidFile = path.join(temp, 'said.txt'), stt = path.join(temp, 'say.mjs');
   fs.writeFileSync(stt, `import fs from 'node:fs'; process.stdout.write(fs.readFileSync(${JSON.stringify(saidFile)}, 'utf8'));`);
   const asked = [];
@@ -75,6 +103,7 @@ export async function startRig({ name = 'person', answer, env: extra = {} } = {}
     PORT: String(port), HOST: '127.0.0.1', DATA_DIR: data, SETTINGS_FILE: path.join(data, '.env'), OPEN_BROWSER: '0', OWN_WINDOW: '0',
     START_LM_STUDIO: '0', LLM_URL: `http://127.0.0.1:${model.address().port}/v1`, STT_CMD: `"${process.execPath}" "${stt}"`, ...extra,
   };
+  if (off) env.NODE_OPTIONS = [env.NODE_OPTIONS, `--import ${preload(path.join(temp, 'shift.mjs'), off)}`].filter(Boolean).join(' ');
   const child = spawn(process.execPath, [path.join(BRIDGE, 'start.mjs')], { env, stdio: ['ignore', 'pipe', 'pipe'] });
   let printed = '';
   for (const s of [child.stdout, child.stderr]) s.setEncoding('utf8').on('data', (t) => { printed += t; });
@@ -91,6 +120,10 @@ export async function startRig({ name = 'person', answer, env: extra = {} } = {}
   const page = await browser.newPage({ viewport: { width: 420, height: 900 } });
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
+  if (off) await page.addInitScript(`(${shiftDate})(${off});`);
+  await page.addInitScript((kept) => {
+    if (!sessionStorage.getItem('rig')) { sessionStorage.setItem('rig', '1'); for (const [k, v] of Object.entries(kept)) localStorage.setItem(k, v); }
+  }, phone);
   await page.addInitScript(() => {
     const store = {};
     window.__calls = [];
@@ -189,7 +222,23 @@ export async function startRig({ name = 'person', answer, env: extra = {} } = {}
     },
     /** what the computer or phone would send: route after /k/key/ */
     async api(route, body) { const r = await fetch(base + route, body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: `http://127.0.0.1:${port}` }, body: JSON.stringify(body) }); const t = await r.text(); try { return JSON.parse(t); } catch { return t; } },
-    async close() { await browser.close(); child.kill(); model.close(); await sleep(200); fs.rmSync(temp, { recursive: true, force: true }); },
+    /** keep: a folder to leave the data in (made anew), for startRig({ from }). */
+    async close({ keep } = {}) {
+      if (keep) fs.writeFileSync(path.join(data, PHONE), JSON.stringify(await page.evaluate(() => ({ ...localStorage })), null, 1));
+      await browser.close();
+      const gone = child.exitCode !== null || child.signalCode !== null ? null : new Promise((r) => child.once('exit', r));
+      child.kill(); model.close(); await gone;
+      if (keep) {
+        // files written in this session are dated by the app's clock, not by today's
+        if (off) for (const f of fs.readdirSync(data, { recursive: true })) {
+          const file = path.join(data, f), st = fs.statSync(file);
+          if (st.isFile() && st.mtimeMs >= began - 1000) { const t = new Date(st.mtimeMs + off); fs.utimesSync(file, t, t); }
+        }
+        fs.rmSync(keep, { recursive: true, force: true });
+        fs.cpSync(data, keep, { recursive: true, preserveTimestamps: true, filter: (f) => !['.local', '.bridge-token'].includes(path.relative(data, f)) });
+      }
+      fs.rmSync(temp, { recursive: true, force: true });
+    },
   };
   return rig;
 }
