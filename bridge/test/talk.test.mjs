@@ -1189,3 +1189,26 @@ test('a correction after "add five minutes", "take off five" or "stop" never lan
   assert.match((await after(start, 'stop the timer', 'make that two')).reply, /^Nothing was changed/);
   assert.equal((await after(start, 'stop the timer', 'make that two', 'undo')).left, '20');
 });
+
+test('"cancel the reminder to call the client" stops it however it was set, and "snooze" gives the rung timer five more minutes', async (t) => {
+  const { watched } = await import('./fixtures/watch.mjs');
+  const { makeTools } = await import('../glasses/index.js');
+  const kinds = [(await import('../glasses/timer.js')).default];
+  const w = await watched(t, { answer: 'MODEL' });
+  let clock = 1798000000000;
+  const tools = makeTools({ draw() {}, kinds, post: async () => ({}), now: () => clock });
+  const say = async (text) => {
+    tools.away();
+    const got = await w.ask(text, { headers: { 'x-tools': Buffer.from(JSON.stringify({ about: tools.about, has: ['timer'], timers: tools.timers })).toString('base64') } });
+    if (got.tool) tools.take(got.tool);
+    return got;
+  };
+  await say('remind me in 30 minutes to call the client');
+  await say('cancel the reminder to call the client');
+  assert.equal(tools.timers.length, 0);
+  await say('set a timer for 10 minutes for pasta');
+  assert.match((await say('snooze')).reply, /^Nothing is ringing/);
+  clock += 11 * 60000; tools.tick?.();
+  await say('snooze');
+  assert.deepEqual(tools.timers.map((x) => Math.round(x.left / 60)), [5]);
+});
