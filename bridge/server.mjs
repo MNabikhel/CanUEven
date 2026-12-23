@@ -51,10 +51,13 @@ import { typedHere } from './features/reminders.mjs';
 import { glassApps } from './features/glassapps.mjs';
 import { connectorsFor } from './connectors/index.mjs';
 import { makeMaker, DECLINED } from './builder/maker.mjs';
+import { olderLine } from './features/older.mjs';
 import { whoBuilds, sendToBuild, holdsBack, looksWith, lookFirst, DAY_MS, TODAY } from './builder/stays.mjs';
 import { makeBuilder, buildChanges, chosen as chosenBuilder, builderView, bestOf, nameOf, sameBuilder, chosenModel as chosenBuildModel } from './builder/model.mjs';
 import { wishFor, answerKind, changeFor, whereFor } from './builder/wish.mjs';
+import { decideOffer } from './features/practice.mjs';
 import { mayUse, OWN } from './assistant/allowed.mjs';   // chat: off means off
+import { sightOn, appsNamed, askFirst, takeAsked, follow, stillAsAsked, forgetAsked } from './assistant/sight.mjs';
 import { noMoreOf, pictureAgain, pictureHeld } from './features/photo.mjs';
 import { onStep } from './features/steps.mjs';
 import { countingTakes } from './features/counting.mjs';
@@ -273,7 +276,7 @@ function markWiped() {
   // not written: after a restart the screens see the mark of before, or none, and clear themselves
   try { fs.mkdirSync(paths.kept, { recursive: true }); fs.writeFileSync(wipedFile, wiped, { mode: 0o600 }); } catch { /* as said */ }
 }
-function forgetAll(why) { if (why === 'everything') markWiped(); forgetAt = 0; dueThen = 0; heldUntil = 0; history = []; lastAsked = null; workIqError = ''; forgotten++; forgetting.stop(); if (why === 'settings') since = crypto.randomUUID(); forgetFeatures(why); maker.forget(why); helper.forget(why); }   // chat: helper
+function forgetAll(why) { if (why === 'everything') markWiped(); forgetAt = 0; dueThen = 0; heldUntil = 0; history = []; lastAsked = null; workIqError = ''; forgotten++; forgetting.stop(); unkept = false; forgetAsked(); if (why === 'settings') since = crypto.randomUUID(); forgetFeatures(why); maker.forget(why); helper.forget(why); }   // chat: helper
 
 // Work IQ through Microsoft's own program (WORK_IQ_VIA=program): started when first needed,
 // kept running between questions, and stopped when it is no longer wanted.
@@ -322,7 +325,7 @@ function notElsewhere(then, zh) {
 function chat(text, options = {}) {
   return inTurn(() => answer(text, options));
 }
-async function answer(text, { onProgress = null, cancel = null, encrypted = false, cameIn = forgotten, zone = '', turn = '', cameWith = cfg, sort = false, system: own = '' }) {
+async function answer(text, { onProgress = null, cancel = null, encrypted = false, cameIn = forgotten, zone = '', turn = '', cameWith = cfg, sort = false, system: own = '', joined = false }) {
   if (cancel?.aborted) throw new Error('The question was cancelled.');
   notElsewhere(cameWith, isChinese(text));
   const { provider, system = '', nameLanguage, chinese, forgetAfterMs, workIq, think } = { ...cfg, ...(own ? { system: own } : {}) };   // the settings as they are when the question starts
@@ -331,6 +334,10 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
   // A caller that does not say how the question came in counts as not encrypted.
   // Refused before the timer is touched, so the one set by the last answer still runs.
   if (workIq && !encrypted) return { reply: NEEDS_ENCRYPTION, model: '', usedWorkIq: false, refused: true };
+  // "shorter" after an answer made from an app: it would work on the answer before, which is not the one meant
+  if (unkept && aside && AGAIN.includes(spokenAgain(text))) return { reply: await inChosenScript(notKept(text), cfg.chinese), model: '', usedWorkIq: false, unsent: true };
+  const first = sightFirst(text, { system: own, joined });                // a sentence that names an app, while the switch is on
+  if (first) return first;
   startAnswer();                                                          // no timer forgets the conversation while it is in use
   const era = forgotten;
   if (Date.now() - lastUsed > forgetAfterMs) history = [];                // forget an old conversation
@@ -370,7 +377,7 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
     const kind = sort && !refused && !tools?.used?.length && !noAnswer(message) ? above(text, reply, verdict) : '';
     const order = kind === 'all';
     if (order || refused || noAnswer(message)) talk.splice(talk.indexOf(mine), 1);
-    else { talk.push({ role: 'assistant', content: reply, turn, workIq: Boolean(tools?.used?.length) }); aside = false; }
+    else { talk.push({ role: 'assistant', content: reply, turn, workIq: Boolean(tools?.used?.length) }); aside = false; unkept = false; }
     if (workIq) workIqError = '';
     // while Work IQ is on, every answer says whether it was looked up or is the model's own words
     const whole = kind === 'line' ? [lineAbove(text), reply, didYouMean(text, offers(text, mayUse(paths.kept)))].filter(Boolean).join('\n\n') : reply;
@@ -475,13 +482,101 @@ function changeAnswer(how, turn, { onProgress = null, cancel = null, encrypted =
 // The last thing answered is not in the conversation (a list, a timer): "keep that" then does not mean an older answer.
 let aside = false;
 
+// ---- "Send what your app holds?" (assistant/sight.mjs) ---------------------------------
+// unkept: the last answer was made from an app. It was shown and is nowhere, so nothing can be done with it.
+let unkept = false;
+const notKept = (text) => (isChinese(text) ? '用应用内容得到的回答不会保存，所以无法修改。请再问一次。' : 'An answer made from an app is not kept, so it cannot be changed. Ask your question again.');
+const sightCtx = () => ({ folder: paths.kept, appsFolder: paths.apps, cfg, simple: (s) => scriptNow(s, 'simplified') });
+/** With the switch on, a sentence that names an app goes to no company: it is answered here, with a question that only a
+ *  tap says yes to. null: the switch is off, or no app is named. joined: said in one breath with an order. */
+function sightFirst(text, { system, joined }) {
+  const { provider, workIq, chinese } = cfg;
+  if (workIq || !provider.cloud || !sightOn(paths.kept, cfg)) return null;
+  const got = askFirst(text, sightCtx(), { zh: isChinese(text), system });
+  if (!got) return null;
+  const zh = isChinese(text), say = (en, cn) => (zh ? scriptNow(cn, chinese) : en), name = got.name ?? '';
+  const app = /\bapp$/i.test(name) ? name : `${name} app`, appZh = /(?:应用|應用)$/.test(name) ? `“${name}”` : `“${name}”应用`;
+  const reply = got.two ? say('That names more than one app. Ask about one app at a time. Nothing was sent.', '这句话提到了不止一个应用。请一次只问一个应用。什么都没有发送。')
+    : got.long ? say(`Nothing was sent. Your ${app} holds too much to send at once, and which of it is newest cannot be told.`, `没有发送任何内容。你的${appZh}里内容太多，一次发不完，也无法分辨哪些是最新的。`)
+    : got.nothing ? say(`Nothing was sent. Your ${app} holds nothing that may go to ${provider.name}.`, `没有发送任何内容。你的${appZh}里没有可以发给 ${provider.name} 的内容。`)
+      : joined ? say(`Nothing of your ${app} was sent. Ask about it in a sentence of its own.`, `没有发送你的${appZh}里的任何内容。请单独用一句话问它。`)
+        : say(`Send what your ${app} holds to ${provider.name}? ${got.cut ? `The newest ${got.count} of ${got.total} entries` : `${got.count} ${got.count === 1 ? 'line' : 'lines'}`}${got.part ? ', long texts only their end' : ''}.`, `把你的${appZh}里保存的内容发给 ${provider.name} 吗？${got.cut ? `共 ${got.total} 条，只发最新的 ${got.count} 条` : `共 ${got.count} 行`}${got.part ? '，长的文字只发末尾部分' : ''}。`);
+  aside = true; unkept = false;
+  idleFromNow();
+  return { reply, model: '', usedWorkIq: false, unsent: true, ...(got.ticket && !joined ? { sight: { ticket: got.ticket } } : {}) };
+}
+/** The person's tap. send: true lets out exactly what was asked about, once; anything else lets out nothing. The answer
+ *  goes back to the screen that was tapped and nowhere else: not into the conversation, a file or the log. */
+function sendSight(input, { cancel = null, onWords = null } = {}) {
+  const { q, done, state, company, zh } = takeAsked(String(input?.ticket ?? ''), input?.send === true);
+  const chinese = cfg.chinese, say = (en, cn) => ((q ? q.zh : zh ?? input?.language === 'zh') ? scriptNow(cn, chinese) : en);
+  // a second tap, or an old card: what became of the question
+  if (state === 'stopped') return { ok: true, stopped: true, reply: say('Nothing was sent.', '什么都没有发送。') };
+  if (state === 'sending') return { ok: false, reply: say('Being sent.', '正在发送。') };
+  if (state === 'sent') return { ok: false, reply: say(`Already sent to ${company}.`, `已经发送给 ${company}。`) };
+  if (state === 'unsure') return { ok: false, reply: say(`No answer came from ${company}. Whether it arrived is not known.`, `没有收到 ${company} 的回答。是否送到，无法得知。`) };
+  if (state === 'not') return { ok: false, reply: say('Nothing was sent. Ask again.', '什么都没有发送。请再问一次。') };
+  if (!q) return { ok: false, reply: say('That question is no longer open. Ask again.', '这个问题已经不在了。请再问一次。') };
+  if (input.send !== true) return { ok: true, reply: say('Nothing was sent.', '什么都没有发送。') };
+  const seen = q.seen;                                                    // what happened to the request: { gone, status, theirs }
+  // 'sent' when the company replied, or the request went out and nothing came back; 'unsure' when something else replied
+  const went = () => (seen.theirs ? 'sent' : !seen.gone ? 'not' : seen.status ? 'unsure' : 'sent');
+  return inTurn(async () => {
+    const { provider, system, think } = cfg, changed = { ok: false, reply: say('Something changed since you were asked. Nothing was sent. Ask again.', '问过你之后有了变化。什么都没有发送。请再问一次。') };
+    const stopped = () => q.stop.aborted && q.stop.reason === 'tap' && !seen.gone && !seen.theirs;
+    const nothing = { ok: false, stopped: true, reply: say('Nothing was sent.', '什么都没有发送。') };
+    if (stopped()) return nothing;
+    if (cancel?.aborted || !stillAsAsked(q, sightCtx())) return changed;
+    let sent = '';
+    const note = () => (seen.theirs ? `\n${say(`(Sent to ${provider.name}: ${sent})`, `（已发送给 ${provider.name}：${sent}）`)}` : '');
+    startAnswer();
+    usedNow();
+    try {
+      await loadScripts();
+      const words = q.text + nowNote(q.text, Date.now(), '', chinese) + (cfg.nameLanguage ? languageNote(q.text, chinese) : '');
+      const { message, refused } = await follow(seen, () => provider.ask({
+        system: q.system || system, history: [{ role: 'user', content: words }], needs: 1, think, cancel: AbortSignal.any([cancel, q.stop].filter(Boolean)),
+        onProgress: onWords && ((p) => { if (p.answer && !opening(p.answer)) onWords(scriptNow(straight(p.answer), chinese)); }),
+        // looked at again at the moment each request is built: what was taken back meanwhile does not go
+        leaving: () => {
+          const now = stillAsAsked(q, sightCtx());
+          if (!now) throw Object.assign(new Error(changed.reply), { changed: true });
+          sent = now.name;
+          return [{ role: 'user', content: words + now.words }];
+        },
+      }));
+      let reply = scriptNow(straight(cleanReply(message, { question: q.text, script: chinese })), chinese);
+      if (message?.stopped === 'length' && splitReply(message.content, message.reasoning_content || message.reasoning).answer) reply += '...';
+      // the answer arrives whole, with the line above it where any answer would get it (assistant/meant.mjs). The rule
+      // reads the model's words alone: "Sent to", added below, would read as a deed
+      if (!refused && above(q.text, reply)) reply = `${scriptNow(lineAbove(q.text), chinese)}\n\n${reply}`;
+      seen.theirs = true;                                                 // an answer is here, however it was labelled
+      unkept = !refused;
+      aside = true;
+      log(`a question about an app was sent to ${provider.name}`);
+      return { ok: true, reply: reply + note() };
+    } catch (e) {
+      // taken back before anything went; after a first try had gone, that must not be said
+      if (stopped()) return nothing;
+      if ((e.changed || q.stop.aborted) && !seen.gone && !seen.theirs) return changed;
+      // the company began to answer and the rest did not come or cannot be read: say that alone, not also "can't reach"
+      if (seen.theirs && seen.status < 300) return { ok: false, reply: say(`The answer from ${provider.name} did not arrive whole.`, `${provider.name} 的回答没有完整收到。`) + note() };
+      if (!seen.theirs && went() === 'sent') return { ok: false, reply: say(`Sent to ${provider.name}. No answer came back.`, `已发送给 ${provider.name}。没有收到回答。`) };
+      if (went() === 'unsure') return { ok: false, reply: say(`No answer came from ${provider.name}. A web page or plain text replied instead (error ${seen.status}): your network may be in the way. Whether it arrived is not known.`, `没有收到 ${provider.name} 的回答。返回的是网页或纯文本（错误 ${seen.status}）：可能是你的网络挡住了。是否送到，无法得知。`) };
+      return { ok: false, reply: (e.changed ? say('Something changed since you were asked. Ask again.', '问过你之后有了变化。请再问一次。') : e.message) + note() };
+    } finally {
+      endAnswer();
+    }
+  }).finally(() => done(went()));
+}
+
 // ---- features: what CanUEven does besides answering ("set a timer for five minutes") -------
 /** What a feature gets to work with: see features/index.mjs. */
-function featureContext({ text = '', typed = true, tools = false, about = null, has = [], timers = [], last = null, hour12, encrypted = false, here = false, zone = '', cancel = null, progress = null, turn = '', cameIn = forgotten, cameWith = cfg, before = null } = {}) {
+function featureContext({ text = '', typed = true, tools = false, about = null, has = [], timers = [], older = null, last = null, hour12, encrypted = false, here = false, zone = '', cancel = null, progress = null, turn = '', cameIn = forgotten, cameWith = cfg, before = null } = {}) {
   let kept = false;                                                        // did the feature make its answer part of the conversation
   const now = cfg, zh = isChinese(text), chinese = now.chinese;            // the settings as they are when the question starts
   return {
-    page: phonePage(), text, zh, typed, tools, about, has, timers, last, hour12, encrypted, here, cancel, zone, aside, before, cfg: now, since, turn, features: FEATURES,
+    page: phonePage(), text, zh, typed, tools, about, has, timers, older, last, hour12, encrypted, here, cancel, zone, aside, before, cfg: now, since, turn, features: FEATURES,
     lang: zh ? (chinese === 'traditional' ? 'zh-Hant' : 'zh') : 'en',
     mark: now.workIq ? withSource(zh ? '字' : 'x', null, true).split('\n').at(-1) : '',
     script: (t) => inChosenScript(t, chinese),
@@ -497,6 +592,7 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
     keepInTalk(q, a, seen = null) {
       kept = true;
       aside = false;
+      unkept = false;
       const answered = { role: 'assistant', content: a, turn, seen };
       inTurn(async () => {
         if (cameIn !== forgotten) return;
@@ -508,6 +604,7 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
     },
     stay(atLeast = 0) { longestHold = Math.max(longestHold, atLeast); usedNow(); heldUntil = Math.max(heldUntil, Date.now() + atLeast); idleFrom(now.forgetAfterMs); },
     folder: paths.kept, appsFolder: paths.apps,
+    sendSight: (body) => sendSight(body, { cancel }),
     shows: (words) => progress?.({ thinking: '', answer: scriptNow(words, chinese) }),   // connect-more: a line while a service is slow
     hear: (pcm, languages, how) => hearIn(pcm, languages, cancel, how),
     later: (more = {}) => featureContext({ text, typed, encrypted, here, hour12, ...more }),       // the same, with the settings as they are then, and not over when this request is
@@ -554,9 +651,9 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
 /** What the page with the tools says with a question: { about, has, timers, hour12 (does the phone write 3 PM?) } as JSON in base64 (headers take no Chinese). */
 function fromTools(header) {
   if (!header) return {};
-  let about = null, has = [], timers = [], hour12;
-  try { const said = JSON.parse(Buffer.from(header, 'base64').toString()); about = said.about ?? null; if (Array.isArray(said.has)) has = said.has.filter((k) => typeof k === 'string').slice(0, 40); if (Array.isArray(said.timers)) timers = said.timers.filter((t) => t && typeof t === 'object' && typeof t.label === 'string').slice(0, 8); if (typeof said.hour12 === 'boolean') hour12 = said.hour12; } catch { /* not ours: an ordinary question */ }
-  return { tools: true, about, has, timers, hour12 };
+  let about = null, has = [], timers = [], older = null, hour12;
+  try { const said = JSON.parse(Buffer.from(header, 'base64').toString()); about = said.about ?? null; if (Array.isArray(said.has)) has = said.has.filter((k) => typeof k === 'string').slice(0, 40); if (Array.isArray(said.timers)) timers = said.timers.filter((t) => t && typeof t === 'object' && typeof t.label === 'string').slice(0, 8); if (typeof said.hour12 === 'boolean') hour12 = said.hour12; if (said.older) older = { timers: Number(said.older.timers) || 0, reminders: Number(said.older.reminders) || 0, list: said.older.list === true }; } catch { /* not ours: an ordinary question */ }
+  return { tools: true, about, has, timers, older, hour12 };
 }
 /** The answer of a feature's own address ("do/name"), for the phone or for this computer's screens. */
 /** Is a typed wish free to go to a cloud service that builds? Only with the page's own word for it: stays: false, from a
@@ -602,6 +699,7 @@ function buildInTurn(fn) { const mine = buildQueue.then(fn); buildQueue = mine.c
 
 // Apps that run on the glasses themselves (builder/ makes them, glassapps/ runs them)
 const glass = glassApps({ appsFolder: paths.apps, folder: paths.kept });
+sightOn(paths.kept, cfg);                                                 // chosen by hand while it was off: a yes for another service goes
 const maker = makeMaker({
   store: glass.store, runner: glass.runner, inTurn: buildInTurn, before: (provider) => roomForBuilding(provider), log: (...said) => log(...said), builder: () => cfg.builder,
   told: (e) => (SAVE_FAILED.has(e.code) ? plainSaveError(e, paths.apps) : e.message),
@@ -628,17 +726,20 @@ async function chatFeature(method, name, body) {
   const key = `${method} ${name}`, where = CHAT_PC.has(key) ? 'pc' : CHAT_DO.has(key) ? 'phone' : '';
   // for Take back only: the made-up sample can be disconnected again, and one word removed, never anything else
   const tooMuch = (key === 'POST connect-remove' && !/^example(?:-\d+)?$/.test(body?.id)) || (key === 'POST words' && body?.removeAll !== undefined)
-    || (key === 'POST kept-save' && body?.id !== undefined);                  // a new note only: none is changed
+    || (key === 'POST kept-save' && body?.id !== undefined)
+    || (key === 'POST assistant-may' && body?.appsSeen !== undefined);      // that switch is pressed in Settings only                  // a new note only: none is changed
   const fn = !tooMuch && where && featureRoute(where, method, name);
   if (!fn) throw new Error('That is not something the chat can do.');
   return (await fn(featureContext({ here: true, encrypted: true }), { query: new URLSearchParams(), body: body ?? null })) ?? {};
 }
 /** The glasses' own rules for a typed sentence: they only match here, and the chat decides whether to run. */
 async function chatRules(text, at = {}) {
-  const ctx = featureContext({ text, typed: true, tools: true, here: true, encrypted: true, cancel: at.signal ?? null, zone: at.zone ?? '', turn: newTurn() });
+  const ctx = featureContext({ text, typed: true, tools: true, ...(at.around ? fromTools(Buffer.from(JSON.stringify(at.around)).toString('base64')) : {}), here: true, encrypted: true, cancel: at.signal ?? null, zone: at.zone ?? '', turn: newTurn() });
   // an English screen is answered in English, also when speech is set to Mandarin only
   if (!ctx.zh && at.language === 'en') ctx.cfg = { ...ctx.cfg, languages: ['en'] };
+  ctx.lastDeed = takeDeed();                                               // "cancel that", "undo": as for a sentence said to the glasses
   const wanted = await featureFor(text, ctx).catch(fromQuestion);
+  if (!wanted) noteOrder(null, ctx);
   // "make the text bigger" said beside an app's page is a change to that app, not to the letters on the glasses
   if (!wanted || (wanted.feature.name === 'size' && at.app)) return null;
   // What is switched off under "What the assistant may use" is left alone when typed here too.
@@ -650,11 +751,16 @@ async function chatRules(text, at = {}) {
     does: wanted.asked.do, app: wanted.asked.do === 'change' ? wanted.asked.id : undefined,
     async run() {
       aside = true;                                                       // as in ask-text
-      const { reply, tool, still, also, ask } = await typedHere(await wanted.feature.run(wanted.asked, ctx).finally(idleFromNow).catch(fromQuestion), wanted.asked, ctx);
+      const { reply, tool, still, also, ask } = await typedHere(await ran(wanted, ctx).finally(idleFromNow).catch(fromQuestion), wanted.asked, ctx);
       if (still) aside = ctx.aside;
+      const done = [tool, ...(also ?? []).map((a) => a.tool)].filter((t) => t && t.kind !== 'did');
+      if (wanted.feature.name !== 'takeback') noteOrder(ask ? null : { feature: wanted.feature.name, tools: done }, ctx);
+      noteDeed(done);
       const shown = (t) => ({ ...t, lang: t.lang ?? ctx.lang, ...(COMES_BACK.includes(t.kind) ? { since: ctx.since } : {}) });
       // the whole of what the rule made, for chat/assistant.mjs: also, an order done behind; ask, the question said with it
-      return { reply: await ctx.script(reply), ...(tool ? { tool: shown(tool) } : {}), ...(also ? { also: also.map((a) => ({ ...a, tool: shown(a.tool) })) } : {}), ...(ask ? { ask } : {}) };
+      // which list: the one on this page, by its name
+      const about = at.around?.about, named = about?.kind === 'list' && about.title && tool?.kind === 'list' ? `${about.title}: ${reply}` : reply;
+      return { reply: await ctx.script(named), ...(tool ? { tool: shown(tool) } : {}), ...(also ? { also: also.map((a) => ({ ...a, tool: shown(a.tool) })) } : {}), ...(ask ? { ask } : {}) };
     },
   };
 }
@@ -674,16 +780,17 @@ function chatOff({ feature, asked }) {
 /** For the chat on the computer, not the glasses: an AI told what it cannot do there guesses less. */
 const CHAT_SYSTEM = 'You are the chat inside the app CanUEven on the person\'s computer. You cannot see or change their settings, calendar, lists, notes or what is on their glasses, unless it is given to you here. Never say that you did, will do or remember something. About CanUEven\'s own settings, privacy, price or versions do not guess: say "I am not sure. Look at the buttons below or in the help." Otherwise answer normally and briefly, in plain text, in the language of the question.';
 /** An ordinary question, as one typed on this computer. */
-async function chatAsk(text, { signal = null, onWords, language, came = chatMark() } = {}) {
+async function chatAsk(text, { signal = null, onWords, language, came = chatMark(), joined = false } = {}) {
   // chosen while the sentence was being worked on: what was typed for this computer does not go to a service
   if (came.where !== chatWhere()) throw Object.assign(new Error(language === 'en' ? 'The AI was changed meanwhile. Send it again.' : '这期间换了 AI。请再发一次。'), { status: 409, said: true });
   aside = true;
-  const got = await chat(text, { system: cfg.system === DEFAULT_SYSTEM ? CHAT_SYSTEM : '', onProgress: onWords ? (p) => { if (p.answer) onWords(p.answer); } : null, cancel: signal, encrypted: true, cameIn: came.forgotten, turn: newTurn(), sort: true }).catch((e) => {
+  const got = await chat(text, { joined, system: cfg.system === DEFAULT_SYSTEM ? CHAT_SYSTEM : '', onProgress: onWords ? (p) => { if (p.answer) onWords(p.answer); } : null, cancel: signal, encrypted: true, cameIn: came.forgotten, turn: newTurn(), sort: true }).catch((e) => {
     if (e.code === 'unreachable' && !cfg.provider.cloud && lmStudioStarting(cfg.llmUrl)) e = Object.assign(new Error(LM_STARTING_ASKED), { code: e.code });
     else if (e.none && language !== 'en') e = Object.assign(new Error(e.none[language] ?? e.none.zh), { code: e.code });
     throw Object.assign(e, { said: true, question: true });
   });
   const meant = got.order || got.offered ? offers(text, mayUse(paths.kept)) : [];
+  if (got.unsent) return { text: got.reply, usedWorkIq: false, unsent: true, send: got.sight?.ticket };
   return { text: got.order ? meantLine(text, meant) : got.reply, raw: got.reply, usedWorkIq: got.usedWorkIq, order: Boolean(got.order), meant };
 }
 const chatWhere = () => (cfg.provider.cloud ? (serviceOf(env) === 'anthropic' ? 'claude' : 'chatgpt') : whereIs(cfg.llmUrl) === 'here' ? 'here' : 'far');
@@ -699,6 +806,8 @@ const helper = makeChat({
   health, lm: { view: lmStudioView, start: startLm, reload: reloadLm }, update, updateView: () => updateView(), phone: pcView, simulator: openSimulator,
   pages: { list: appList, build: (wish) => startBuild(wish, '', { tapped: true }), undo: undoPage },       // a press in the chat
   feature: chatFeature, rules: chatRules, ask: chatAsk,
+  namesApp: (text) => Boolean(!cfg.workIq && cfg.provider.cloud && sightOn(paths.kept, cfg) && appsNamed(text, sightCtx()).length),   // then no model sorts the sentence
+  sight: async (input) => sendSight(input),                             // the two buttons under "Send what your app holds?"
   write: ({ system, user }, { signal } = {}) => featureContext({ here: true, encrypted: true, cancel: signal ?? null }).write({ system, want: user, asIs: true }),
   where: chatWhere, mark: chatMark,
   wish: (text) => { const w = wishFor(text), want = w ? (w.where === 'computer' && !w.unclear ? w.wish : '') : appRequest(text); return want && whereFor(want) === 'computer' ? want : ''; },
@@ -1673,6 +1782,7 @@ async function applySettingsNow(input, overtaken) {
   if (wantsWindow) forgetNoWindow(windowNote);                            // asked for again: the next start tries once more
   if (otherWorkIq && (cfg.workIq || fresh.workIq)) noteWorkIq();
   cfg = fresh;
+  sightOn(paths.kept, cfg);                                               // another service, address or key: the switch for the apps is off again
   markPages();
   if (otherWorkIq) { workIqChanged.abort(); workIqChanged = new AbortController(); }
   if (cfg.workIq?.via !== 'program') stopWorkIqProgram();
@@ -2119,6 +2229,10 @@ async function api(req, res, route, query) {
         const wrong = started && tools.tools ? { tool: { kind: 'timer', do: 'stop', instead: started, lang: featureContext({ text }).lang } } : {};
         return finish({ heard: text, reply, ...(page ? { forget: true, lang: about(text).lang } : {}), ...wrong });
       }
+      if (said && said !== 'new' && unkept && aside && !pictureHeld()) {                 // "shorter" after an answer made from an app
+        log(`${route === 'ask-text' ? 'typed' : how} -> ${said}: that answer is not kept`);
+        return finish({ heard: text, reply: await inChosenScript(notKept(text), cfg.chinese), ...(page ? { forget: true, lang: about(text).lang } : {}) });
+      }
       if (said && said !== 'new' && !(Date.now() - lastUsed <= cfg.forgetAfterMs && history.length) && !pictureHeld()) {   // "shorter", with no answer to shorten
         log(`${route === 'ask-text' ? 'typed' : how} -> ${said}: no answer yet`);
         return finish({ heard: text, reply: await inChosenScript(isChinese(text) ? '还没有回答。' : 'There is no answer yet.', cfg.chinese), ...(page ? { forget: true, lang: about(text).lang } : {}) });
@@ -2177,9 +2291,10 @@ async function api(req, res, route, query) {
     const wanted = await featureFor(text, ctx).catch(fromQuestion);
     if (wanted) {                                                         // "set a timer for five minutes": a tool on the glasses
       const secret = wanted.feature.quiet || wanted.feature.secret?.(wanted.asked, ctx);
+      unkept = false;
       aside = true;                                                       // unless it goes into the conversation (keepInTalk)
-      const ran = await wanted.feature.run(wanted.asked, ctx).finally(idleFromNow).catch((e) => fromQuestion(Object.assign(e, { unlogged: Boolean(secret) })));
-      let { reply, tool, still, leave, also, under, ask } = await typedHere(ran, wanted.asked, ctx);
+      const answered_ = await ran(wanted, ctx).finally(idleFromNow).catch((e) => fromQuestion(Object.assign(e, { unlogged: Boolean(secret) })));
+      let { reply, tool, still, leave, also, under, ask } = await typedHere(answered_, wanted.asked, ctx);
       if (still) aside = ctx.aside;
       if (!ctx.kept() && cameIn === forgotten) deskSaw({ feature: wanted.feature.name, asked: wanted.asked, reply, tool }, ctx);
       // what "never mind" would take back next; with a question asked along, the words are about its answer
@@ -2199,7 +2314,7 @@ async function api(req, res, route, query) {
       // an order and a question in one sentence (features/talk.mjs): the order is done, now the question
       let looked = false;
       if (ask) {
-        const answered = await chat(ask, { onProgress: progress, cancel: gone.signal, encrypted, cameIn, zone: ctx.zone, turn, cameWith }).catch((e) => {
+        const answered = await chat(ask, { onProgress: progress, cancel: gone.signal, encrypted, cameIn, zone: ctx.zone, turn, cameWith, joined: true }).catch((e) => {
           if (gone.signal.aborted) return fromQuestion(e);
           return { reply: e.message };                                    // what was ordered is done all the same
         });
@@ -2210,6 +2325,8 @@ async function api(req, res, route, query) {
       }
       const did = [wanted.asked.two?.order ?? wanted.asked].filter((d) => d?.feature), which = did.map((d) => d.feature.name).join(' and ') || wanted.feature.name, more = also ? { also: also.map((a) => ({ ...a, tool: { ...a.tool, ...(COMES_BACK.includes(a.tool.kind) ? { since: ctx.since } : {}) } })) } : {};
       log(`${route === 'ask-text' ? 'typed' : how} -> ${which}`, secret || did.some((d) => d.feature.quiet || d.feature.secret?.(d.asked, ctx)) ? '' : `| "${text}"`, cameWith);
+      // timers or a list kept from before are not in that answer: said under it, never instead of it
+      if (wanted.feature.name !== 'older') reply = [reply, olderLine(text, ctx)].filter(Boolean).join('\n');
       return finish({ heard: text, reply: await ctx.script(reply), ...more, ...(under ? { under: await ctx.script(under) } : {}), ...(looked ? { workIq: true } : {}), ...(leave && page ? { forget: true, lang: about(text).lang } : {}), ...(tool ? { tool: { ...tool, lang: tool.lang ?? ctx.lang, ...(COMES_BACK.includes(tool.kind) ? { since: ctx.since } : {}) } } : {}), ...(ctx.kept() || (ask && answerOf(turn)) ? about(text) : {}) });
     }
     if (spokenAgain(text) === 'new') {                                    // the ways to say it that touch.mjs does not know
@@ -2220,7 +2337,7 @@ async function api(req, res, route, query) {
     }
     aside = true;                                                         // until its answer is in the conversation (answer)
     noteOrder(null, ctx);
-    const { reply, model, usedWorkIq, order, offered, refused: refusedLater } = await chat(text, { onProgress: progress, cancel: gone.signal, encrypted, cameIn, zone: ctx.zone, turn, cameWith, sort: true }).catch((e) => {
+    const { reply, model, usedWorkIq, order, offered, refused: refusedLater, unsent, sight } = await chat(text, { onProgress: progress, cancel: gone.signal, encrypted, cameIn, zone: ctx.zone, turn, cameWith, sort: true }).catch((e) => {
       // asked while CanUEven is still starting LM Studio's server: say so, as the health answer
       // does, rather than ask for a button the computer's screen says not to press (a new error:
       // a model load that failed the same way can share this one, and keeps its own words)
@@ -2232,6 +2349,11 @@ async function api(req, res, route, query) {
       log('a question was not answered: Work IQ is on, and it did not arrive over an encrypted connection');
       return finish({ heard: text, reply: NEEDS_ENCRYPTION, refused: true });
     }
+    if (unsent) {                                                          // "Send what your app holds?": the question, and its ticket for the tap
+      log(`${route === 'ask-text' ? 'typed' : how} -> asked before anything of an app is sent`);
+      const lang = about(text).lang ?? (isChinese(text) ? 'zh' : 'en');
+      return finish({ heard: text, reply, ...(sight ? { sight, ...(tools.tools ? { tool: { kind: 'sight', ticket: sight.ticket, ask: reply, lang } } : {}) } : {}) });
+    }
     log(`${route === 'ask-text' ? `typed ${text.length} chars` : `${how} -> ${text.length} chars`} -> ${model}${usedWorkIq ? ' with Work IQ' : ''} -> ${reply.length} chars, ${Date.now() - t0} ms`, `| "${text}" -> "${reply}"`, cameWith);
     if (order) {                                                          // not done: what is nearest is offered to be tapped
       const found = offers(text, mayUse(paths.kept));
@@ -2239,7 +2361,9 @@ async function api(req, res, route, query) {
       return finish({ heard: text, reply: await ctx.script(meantLine(text, found)), ...tool });
     }
     const near = offered ? offers(text, mayUse(paths.kept)) : [];         // answered, not done: the same taps under it
-    const taps = near.length ? { tool: { kind: 'meant', lang: ctx.lang, offers: await Promise.all(near.map(async ({ say }) => ({ say, label: await ctx.script(say) }))) } } : {};
+    const helper = near.length || !page ? [] : decideOffer(text);         // a hard choice: the helper is offered, not opened
+    near.push(...helper);
+    const taps = near.length ? { tool: { kind: 'meant', ...(helper.length ? { open: true } : {}), lang: ctx.lang, offers: await Promise.all(near.map(async ({ say }) => ({ say, label: await ctx.script(say) }))) } } : {};
     return finish({ heard: text, reply, ...taps, ...(usedWorkIq ? { workIq: true } : {}), ...(answerOf(turn) ? about(text) : {}) });
   }
   notFound(res);
@@ -2269,7 +2393,14 @@ const LM_STARTING = 'LM Studio is starting its server on the computer. This can 
 const LM_STARTING_ASKED = 'LM Studio is starting its server on the computer. This can take a minute. Ask again in a moment.';
 
 /** Marks an error from answering a question, so the window does not print what it says. */
+/** A feature may give back a value or a promise, or throw: the caller takes all three alike. */
+const ran = (wanted, ctx) => new Promise((resolve) => { resolve(wanted.feature.run(wanted.asked, ctx)); });
 const fromQuestion = (e) => {
+  // a mistake in the program is for the window; the person reads a sentence
+  if ((e.name === 'TypeError' || e.name === 'ReferenceError') && /is not (?:a function|defined|iterable)|Cannot (?:read|set|convert)|undefined/.test(e.message)) {
+    log(`a fault in CanUEven: ${e.name}`);
+    e = new Error('That did not work. Try again. 没有成功，请再试一次。');
+  }
   // The question found the model put away, and it would not load: the screens' own sentence rather than
   // LM Studio's words, and the health answer agrees until a load works (the reason goes to the window).
   if (e.noLoad && !e.code && !e.slow) {

@@ -671,6 +671,6 @@ zh: 看不到。我只看得到你在这里打的字，以及 CanUEven 自己的
 ## apps-cloud
 ask: can claude see what is in my apps; can chatgpt read my apps; does the cloud see my app data
 问: claude 能看到我应用里的内容吗; chatgpt 会读我的应用吗; 应用里的东西会发到云端吗
-en: No setting lets Claude or ChatGPT read what your apps hold. An app that asks the AI itself sends that question to whichever AI you chose.
-zh: 没有任何设置能让 Claude 或 ChatGPT 读取应用里保存的内容。应用自己问 AI 时，问的话会发给你选的那个 AI。
+en: Only if you switch it on in Settings, under “What the assistant may use”. Then a question that names an app asks you first, and only your tap on Send sends it. An app’s own question goes anyway.
+zh: 要你自己在电脑的“设置”里“助手可以使用的内容”下打开开关。之后点名某个应用的问题会先问你，你点“发送”才发过去。应用自己问 AI 时照样会发。
 place: apps.list

@@ -2,6 +2,8 @@
 // Every rule reads a whole sentence from its first character to its last, so that a question or a
 // story that only mentions a list stays one. What a person named is cut out of their own characters.
 
+import { thing } from '../../talk/things.mjs';
+
 /** s.match with the places of the named groups: { g: { name: simplified }, own(name): as said }, or null. */
 function read(said, pattern) {
   const m = said.s.match(new RegExp(pattern, 'du'));
@@ -12,6 +14,9 @@ const QUESTION = /吗|什么|啥|怎么|怎样|如何|哪|谁|多少|几时|为�
 const PARTICLE = '(?:啊|呀|喔|哦|噢|啦|leh|lah|lor)';
 const COMMA = '[，,：:、 ]';
 
+/** The list an order names, kept by its kind, so that "clear the shopping list" finds that one and no other. */
+const into = (words) => (/购物|买菜|采购|采买|年货|shopping/u.test(words) ? '购物清单' : /行李|打包|旅行|出差|packing/u.test(words) ? '行李清单' : '清单');
+
 // ---- the to-do list ---------------------------------------------------------------------------
 const TODO = '(?:待办(?:事项|清单)?|to[- ]?do(?:[- ]?list)?|提醒事项)';
 
@@ -20,11 +25,24 @@ function todo(said) {
   const day = read(said, `^(?:我)?(?<day>今天|明天)的?(?:我的)?${TODO}(?:还)?有(?:什么|啥|哪些)$`);
   if (day) return `看看我的${day.g.day}的待办事项`;
   const add = read(said, `^(?:在)?(?:我的)?${TODO}(?:里面?|上|中)?(?:再)?(?:新增|添加|加上|加|add)(?:多)?(?:一(?:条|个|项))?${COMMA}*(?<task>.+)$`)
-    ?? read(said, `^(?:把)?(?<task>.+?)(?:这件?事(?:儿|情)?)?(?:也)?(?:放进|放到|加到|加进|添加到|记到|写进)(?:我的)?${TODO}(?:里面?|上|中)?(?:去)?$`);
+    ?? read(said, `^(?:把)?(?<task>.+?)(?:这件?事(?:儿|情)?)?(?:也)?(?:放进|放到|加到|加进|添加到|记到|写进)(?:我的)?${TODO}(?:里面?|上|中)?(?:去)?$`)
+    // "加一个任务给老板回邮件"
+    ?? read(said, `^(?:帮我)?(?:添加|新增|新建|加上|加)(?:一)?(?:个|条|项)(?:新的?)?(?:任务|待办(?:事项)?)(?![栏列管功提清])${COMMA}*(?<task>(?!的).+)$`);
   if (!add || /^(?:了|过|什么|啥|哪)|吗$|怎么|如何/u.test(add.g.task)) return null;
   // "我不要把这个放进待办", "在待办里加上，算了"
   if (/^(?:不了|不上|不进|功能|算了)|把|^(?:我|你)?(?:不|别(?!墅)|没|先别|千万)/u.test(add.g.task)) return null;
   return `把${add.own('task')}加到待办清单`;
+}
+
+// going through a list that is there ("开始过清单", "我到超市了，开始买东西清单"): it is shown, never written anew
+const AT_SHOP = '(?:我(?:们)?(?:现在|已经)?(?:到|在)了?(?:超市|商店|店里|市场|菜场|菜市场)(?:里)?了?[，,。 ]*)?';
+function goThrough(said, ctx) {
+  const each = '(?:逐项|逐一|逐个|一项一项|一项项|一个一个|一个个)', which = '(?:我的?)?(?<which>待办(?:事项)?|购物|买菜|买东西|行李|打包|检查)?的?(?:清单|单子|list)';
+  const m = read(said, `^${AT_SHOP}(?:(?:开始|来)${each}?(?:过|念|唸|读|看)(?:一下|一遍)?|${each}(?:过|念|唸|读)(?:一下|一遍)?|(?:过|念|唸|读)一遍)${which}$`);
+  if (m) return /^待办/u.test(m.g.which ?? '') ? '打开待办清单' : '打开清单';
+  if (read(said, `^${AT_SHOP}开始(?:买东西|购物|买菜|采购)的?(?:清单|单子)$`) && !/开始(?:购物|买菜|采购)的?(?:清单|单子)$/u.test(said.s)) return '打开清单';
+  // "开始购物" alone: only where a list is held
+  return ctx?.has?.includes('list') && read(said, `^${AT_SHOP}开始(?:买东西|购物|买菜|采购)$`) ? '打开清单' : null;
 }
 
 // ---- checklists -------------------------------------------------------------------------------
@@ -75,7 +93,7 @@ function add(said) {
   const m = read(said, `^(?:把)?(?<item>[^，,。]+?)(?:也|都)?(?:加到|加进|加入|添加到|放到|放进|写进|写到|记到)(?:${MINE})${LIST}(?:里面?|中|上)?(?:去)?$`)
     ?? read(said, `^(?:${MINE})${LIST}(?:里面?|上)?(?:也|再|还要|还得)?(?:多)?${verb}(?:多(?=[一二两三四五六七八九十\\d点些]))?(?<item>[^，,。]+)$`)
     ?? read(said, `^(?:对${COMMA}*)?还有(?<item>[^，,。]{1,12})${COMMA}+(?:也|别忘了|记得)?(?:加上|加进去|加进来|${verb}(?:进去)?)(?:(?:${MINE})${LIST}(?:里面?)?)?$`);
-  if (!m) return null;
+  if (!m) return buyToo(said);
   let [a, b] = m.at('item');
   a += said.s.slice(a, b).match(/^(?:(?:再|也|多)(?=[一二两三四五六七八九十\d点些个买加]))?(?:一下(?!子))?(?:一个|个(?![护人体税性])|点(?![心钞播火读]))?/u)[0].length;
   b -= said.s.slice(a, b).match(/(?:也|都)?$/u)[0].length;
@@ -83,7 +101,13 @@ function add(said) {
   // "清单上加了牛奶" tells, "清单加什么好" asks, "清单添加功能" is about the list
   if (!item || /^(?:了|过|班|油|功能)/u.test(item) || QUESTION.test(item) || /[吗呢没]$|比较|应该/u.test(item)) return null;
   if (NOT_A_LINE.test(item)) return null;
-  return `把${said.cut(a, b)}加到清单里`;
+  return `把${said.cut(a, b)}加到${into(said.s.replace(item, ''))}里`;
+}
+
+// "还要买面包" with no list spoken of: only a thing that everybody buys, so "还要买车" and remarks stay as they are
+function buyToo(said) {
+  const m = read(said, '^(?:还要|还得|还有要|再)多?买(?<item>[^，,。]{1,8})$');
+  return m && thing(m.g.item.replace(/^(?:[一二两三四五六七八九十半\d]+|点些?|一?点)[个盒瓶包斤袋箱块罐条把些]?/u, '')) >= 0 ? `把${m.own('item')}加到购物清单里` : null;
 }
 
 function show(said) {
@@ -94,11 +118,11 @@ function show(said) {
     ?? read(said, `^(?:给我看(?:一下|看)?|看看?|看一下|打开|显示|show)(?:一下)?(?:我(?=那个))?${list}(?:给我)?(?:看看|看一下)?$`)
     ?? read(said, `^(?:我(?:的|那个|刚[刚才](?:那个)?))${LIST}(?:(?:上|里面?)?(?:还)?有(?:什么|啥|哪些)|${look})?$`)
     ?? read(said, `^(?:${list})(?:上|里面?)(?:还)?(?:有|剩)(?:什么|啥|哪些)(?:东西)?(?:(?:没|要)(?:买|带|拿|做)(?:的)?)?$`);
-  return hit ? '打开清单' : null;
+  return hit ? `打开${into(said.s)}` : null;       // a list that is named is that one
 }
 
 function make(said) {
-  const verb = '(?:列成|列出|列|做|弄|整|拉|开|建|写|准备|生成)';
+  const verb = '(?:开始(?:列|做|弄|写)?|列成|列出|列|做|弄|整|拉|开(?!始)|建|写|准备|生成)';
   const some = '(?:一下)?(?:一)?(?:个|张|份)?';
   const thing = '(?:清单|单子|checklist|list)';
   const help = '(?:(?:能不能|可以|可不可以)?(?:帮我|给我|帮忙|你帮我)?)';
@@ -108,7 +132,7 @@ function make(said) {
     ?? read(said, `^${before}${help}(?:列一下|列出|列)(?<body>要(?:买|带|准备)(?:什么|啥|哪些东西))(?<thing>)$`);
   if (!m) return null;
   const { pre = '', body } = m.g;
-  if (/怎么|如何|为什么|吗$|如果|[他她]|老师|老板|记得|记住/u.test(pre) || /^了|了一|什么好|怎么|如何/u.test(body)) return null;
+  if (/怎么|如何|为什么|吗$|如果|[他她]|老师|老板|记得|记住/u.test(pre) || /^了|了一|什么好|怎么|如何|逐|^[过念唸读看买]/u.test(body)) return null;
   if (!pre && !body) return null;                                          // "列个清单": of what?
   // what was said before the wish belongs to the subject: "我要搬家了，弄个打包清单"
   let lead = '';
@@ -248,13 +272,13 @@ function added(said) {
   // "还有生抽" and then where it goes
   if (parts.length === 2) {
     const a = parts[0].t.match(/^(?:还有|还要|再来|再加)(?<item>.{1,12})$/du);
-    if (a && plain(a.groups.item) && new RegExp(`^(?:也|都)?${ADD_VERB}(?:在|到)?(?:${where})${inside}(?:去)?$`, 'u').test(parts[1].t)) return `把${cut(a, parts[0])}加到清单里`;
+    if (a && plain(a.groups.item) && new RegExp(`^(?:也|都)?${ADD_VERB}(?:在|到)?(?:${where})${inside}(?:去)?$`, 'u').test(parts[1].t)) return `把${cut(a, parts[0])}加到${into(parts[1].t)}里`;
   }
   if (parts.length !== 1) return null;
   const c = parts[0];
   const m = c.t.match(new RegExp(`^把(?<item>.{1,12}?)(?:也|都)?(?:列上去?|列进去|加上去|加进去|写上去)$`, 'du'))
     ?? c.t.match(new RegExp(`^(?:${FOR})+(?:清单|单子|list)${inside}(?:再|也)?(?:加|添|add)(?:多|上)?(?:一[个样]|个)?(?<item>.{1,12})$`, 'du'));
-  return m && plain(m.groups.item) ? `把${cut(m, c)}加到清单里` : null;
+  return m && plain(m.groups.item) ? `把${cut(m, c)}加到${into(c.t.replace(m.groups.item, ''))}里` : null;
 }
 
 function made(said) {
@@ -334,10 +358,12 @@ function told(said) {
   return `记住：${said.cut(body[0].a, body.at(-1).b)}`;
 }
 
-export function means(heard) {
+export function means(heard, ctx) {
   let s = heard.s;
   s = s.replace(/[，, ]*(?:拜托|麻烦了?)(?:你了?)?$/u, '');
   const said = { s, cut: heard.cut };
+  const there = goThrough(said, ctx);
+  if (there) return there;
   for (const rule of [todo, start, add, show, forget, ask, make, keep, quiz, cards, backlog, looked, added, made, deck, examine, dropped, recalled, told]) { const got = rule(said); if (got) return got; }
   return null;
 }

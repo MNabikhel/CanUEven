@@ -7,7 +7,7 @@
 // is about it. So there are never two versions, and the display never shows another text than the one there.
 import { wrap, cut, widthOf, inLanguage, page as atFoot, LINE_WIDTH, LINES, PASS, STAY } from './text.js';
 import { pagesOf } from './kept.js';
-import { makeSpeaker, SPEAK } from './speak.js';
+import { makeSpeaker, meantElsewhere, SPEAK } from './speak.js';
 import { saidScene } from './scenes.js';
 import { canPaint } from './pick.js';
 import { keys as touches } from './menu.js';
@@ -65,7 +65,7 @@ export default {
     // step: 'ask' | 'writing' | 'draft' | 'putting' | 'there' | 'taking' (off again) | 'refused' | 'failed' | 'gone' | 'dropped' | 'over'
     let it = null;                         // { step, id, to, lang, text, check, draft (is it one, or an answer put there at once), pages, page, title, words, note, why, redo, job, waits, news, at }
     const w = () => inLanguage(WORDS, it.lang), named = (word) => (it.to ? fill(w()[`${word}To`], { to: it.to }) : w()[word]);
-    const speaker = makeSpeaker(page, (text) => write(text));
+    const speaker = makeSpeaker(page, (text) => write(text), { orders: true });
     const quietly = (name) => { const { id } = it; Promise.resolve().then(() => post(name, { id })).catch(() => {}); };
     /** Something new to show: now, or when the display is this tool's again. */
     const news = () => { it.at = now(); if (isOpen()) open(); else it.news = true; };
@@ -216,7 +216,7 @@ export default {
       talk() { return it.step === 'ask' ? this.tap() : this.hold(); },
       typed(text) {
         if (it?.step === 'writing') return false;
-        if (it?.step !== 'ask') return null;
+        if (it?.step !== 'ask' || meantElsewhere(text, { orders: true })) return null;
         speaker.stop(); speaker.drop(); write(String(text));
         return true;
       },

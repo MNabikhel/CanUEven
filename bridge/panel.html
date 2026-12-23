@@ -243,6 +243,9 @@
   #things .in .field + .over { margin-top: 20px; }
   #things .in .field + p { margin-top: 12px; }
   #line-may p + :is(.option, div) { margin-top: 12px; }
+  .may-cloud { display: grid; grid-template-columns: var(--third) minmax(0, 1fr); column-gap: 24px; padding: 12px 0 16px; }
+  .may-cloud[hidden] { display: none; }
+  @media (max-width: 700px) { .may-cloud { grid-template-columns: minmax(0, 1fr); row-gap: 4px; } }
   .kept-text { white-space: pre-wrap; }
   .drop.over { outline: 2px dashed var(--ink); outline-offset: 8px; }
   blockquote { margin-top: 12px; padding-left: 16px; } blockquote p { white-space: pre-wrap; }
@@ -587,7 +590,7 @@
   <!-- ================= Try it: without the glasses; the sentences come from glasses/sayings.js (panel/look.js) ================= -->
   <section class="screen" id="try" hidden>
     <h1 tabindex="-1">Try it</h1>
-    <p class="lead">Ask in your own words, or press a sentence.</p>
+    <p class="lead">Press a sentence to try it. Then you can type your own.</p>
     <div class="stage" id="try-stage">
       <div id="glasses">
         <div class="lens"><pre id="lens" role="region" aria-label="What the glasses show" aria-live="polite" tabindex="0"></pre><canvas id="lens-picture" aria-hidden="true" hidden></canvas></div>

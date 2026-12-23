@@ -38,8 +38,7 @@ const clock = (s) => `${s >= 3600 ? `${Math.floor(s / 3600)}:` : ''}${String(Mat
 const hit = (rules, text) => { for (const r of rules) { const m = r.exec(text); if (m) return m.groups ?? {}; } return null; };
 
 function match(text, ctx) {
-  // an app on the display is asked its own questions
-  if (!ctx.tools || ctx.maker?.answering?.() || (ctx.about?.kind && !['list', 'timer'].includes(ctx.about.kind))) return null;
+  if (!ctx.tools || ctx.maker?.answering?.()) return null;
   const said = String(text ?? '').trim(), zh = /\p{Script=Han}/u.test(said), about = ctx.about, has = ctx.has ?? [];
   const list = about?.kind === 'list' ? about : null, held = Boolean(list) || has.includes('list');
   const one = hit(ONE, said), all = one ? null : hit(ALL, said);
@@ -61,10 +60,9 @@ function match(text, ctx) {
   if (!left) return null;
   const timers = about?.kind === 'timer' && about.timers ? about.timers : ctx.timers ?? [];
   const name = PLAIN(left.x ?? left.y ?? '').replace(/^(?:还|還|我的|那个|那個|现在|現在)$/u, '');
-  // "这个会议还剩多长时间" is about a meeting: a name that is no timer's, and no word for a timer, is not asked of the timers
-  const own = !name || /^(?:(?:my )?(?:timer|it|that)|.*(?:计时器|計時器))$/u.test(name) || /timer|计时|計時/i.test(said) || timers.some((t) => t.label && PLAIN(t.label) === name);
-  if (!own) return null;
-  if (!timers.length) return has.includes('timer') ? null : { reply: zh ? '现在没有计时器。' : 'No timer is running.' };
+  // "这个会议还剩多长时间" with no timer is an app's to hear: only a sentence that names a timer, or nothing, is answered
+  const other = zh && name && !/(?:计时器|計時器)/u.test(text);
+  if (!timers.length) return has.includes('timer') || other ? null : { reply: zh ? '现在没有计时器。' : 'No timer is running.' };
   const named = name && !/^(?:(?:my )?(?:timer|it|that)|.*(?:计时器|計時器))$/u.test(name) ? timers.filter((t) => t.label && PLAIN(t.label) === name) : timers;
   if (!named.length) return null;                                        // a name that no timer has: as before
   const each = named.map((t) => `${t.label ? `${t.label}${zh ? '：' : ': '}` : ''}${zh ? '还剩' : ''}${clock(Math.max(0, Math.round(t.left ?? t.seconds)))}${zh ? '' : ' left'}${t.paused ? (zh ? '（已暂停）' : ' (paused)') : ''}`);

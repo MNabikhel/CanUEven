@@ -4,7 +4,7 @@
 // is held here and gone when it closes.
 import { cut, wrap, inLanguage, LINE_WIDTH, LINES, PASS, STAY } from './text.js';
 import { spaced } from './menu.js';
-import { makeSpeaker, SPEAK } from './speak.js';
+import { makeSpeaker, meantElsewhere, SPEAK } from './speak.js';
 
 const WORDS = {
   en: {
@@ -99,6 +99,7 @@ export default {
         speaker.drop(); d.said[d.n] = []; next();
       },
       typed(text) {
+        if (meantElsewhere(text)) return null;
         if (over()) { if (!d.check) return null; d.n--; }                  // typed in place of what was misheard
         speaker.stop(); speaker.drop(); said(text);
         return true;

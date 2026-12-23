@@ -8,10 +8,11 @@ import path from 'node:path';
 import { FEATURES, featureFor } from '../features/index.mjs';
 import connect from '../features/connect.mjs';
 import { glassApps } from '../features/glassapps.mjs';
-import { TAPPED } from '../glassapps/runner.mjs';
+import { TAPPED, SAID } from '../glassapps/runner.mjs';
 import { connectorsFor } from '../connectors/index.mjs';
 import * as assistant from '../assistant/index.mjs';
 import { fakeService } from './fixtures/connect-servers.mjs';
+SAID.ms = 20000;   // not about slowness: a busy computer must not fail these
 
 const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'assistant-t-'));
 const NEAR = { provider: { cloud: false, name: 'LM Studio' }, llmUrl: 'http://127.0.0.1:1234/v1', builder: { questionsHere: true } };

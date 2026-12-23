@@ -8,6 +8,7 @@ import { canPaint } from './pick.js';
 import { shelf, row, ROWS } from './shelf.js';
 import { keys } from './menu.js';
 import { failure } from './phone.js';
+import { leavesApp } from './speak.js';
 
 // The signs of the apps that came with CanUEven; an app without one shows its first letter.
 const SIGNS = { 'home-by': 'clock', 'day-board': 'sun', 'draw-this': 'pencil', 'focus-tree': 'leaf', 'friend-sky': 'people', habits: 'check', 'last-time': 'drop', 'look-up': 'person', 'meeting-pilot': 'flag', 'mind-reader': 'star', 'next-meeting': 'calendar', promises: 'heart', 'ready-together': 'cup', score: 'plus', 'two-hour-plan': 'list', 'my-week': 'calendar', 'fair-talk': 'speech', 'work-bars': 'clock', 'spin-it': 'bolt', 'three-cards': 'moon', 'far-windows': 'moon', 'paper-kites': 'flag', 'big-climb': 'up', 'door-run': 'home', 'money-tank': 'drop', 'fridge-shelf': 'leaf', 'fair-split': 'people', 'coffee-round': 'cup' };
@@ -70,7 +71,7 @@ function asText(chunks) {
 
 export default {
   kind: 'app',
-  create({ now, open, leave, redraw, tell, isOpen, takeOver, waiting = () => false, get, post, hear, deaf, voice = () => true, sure, closing = { known: () => true, done() {} }, confirms = false }) {
+  create({ now, open, leave, redraw, tell, isOpen, takeOver, waiting = () => false, get, post, hear, deaf, ask, voice = () => true, sure, closing = { known: () => true, done() {} }, confirms = false }) {
     let it = null;                         // { mode: 'run' | 'visit' | 'list' | 'delete' | 'ready' | 'remind', lang, shownAt, ... }
     let reminders = [], asked = 0, homed = false, under = null;   // under: the app that a reminder or a visit has covered
     let aside = null;                      // "Which one?" or "Delete it?", for after the reminder that came over it
@@ -135,6 +136,7 @@ export default {
       if (view.closed) { run.over = true; stopHearing(run, false); if (it === run) { if (isOpen()) leave(); else it = null; } else if (under === run) under = null; return; }
       if (run.view && view.id === run.view.id && view.n < run.view.n) return;     // an older screen that took longer
       run.view = view;
+      if (view.ask && ask && it === run && isOpen()) { stopHearing(run, false); leave(); ask(view.ask); return; }
       if (it === run && isOpen()) {
         if (view.hear && run.heard !== view.hear) startHearing(run, view.hear);
         else if (!view.hear && run.hearing) stopHearing(run, false);
@@ -408,7 +410,7 @@ export default {
         sound(it, { hear: h.id, why: 'types' });
       },
       typed(text) {
-        if (!this.wantsWords()) return null;
+        if (!this.wantsWords() || leavesApp(text)) return null;
         const h = it.hearing;
         it.hearing = null;
         if (!h.types) { clearTimeout(h.timer); deaf(); }

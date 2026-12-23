@@ -14,7 +14,7 @@ For whoever builds on it (the glasses, the chat on the computer, the screen Sett
 5. Switched off under "What the assistant may use": not looked in, not named to a model, not changed, also not by way of an app that works with it.
    That holds for all that is said or typed, a direct order too (`features/off.mjs`: the one sentence that says so).
    A timer that runs can still be stopped, and what a person opens by hand is not the assistant.
-6. No cloud model gets app content or app names: there is no tick for it. It gets content of services after `cloudOk`. Notes and papers go only to a model on this
+6. The assistant gives a cloud model no app content and no app names. The one way there is the switch of `sight.mjs` and a tap. It gets content of services after `cloudOk`. Notes and papers go only to a model on this
    very computer. An app that heard Work IQ is never named to a model elsewhere. While Work IQ is on, connected services take no part, and nothing is looked for everywhere: "what do we know about X" is a question for Work IQ.
 7. An app whose code a model wrote gets words only when the person names it in that sentence, or when it is on the display. Never because a phrase fits.
 8. Nothing found enters the conversation, and the sentences stay out of the log.
@@ -52,7 +52,9 @@ Only on this computer (`pc`): `GET pc/assistant-may`, and `POST pc/assistant-may
     { damaged, rows: [{ id: 'app:promises', kind: 'own' | 'service' | 'app', name, zh, on }] }
 
 For the screen: one switch a row, in this order. Heading "What the assistant may use", under it "All of it is on. Switch off what it should leave alone."
-There is no tick for a cloud service here: what apps hold is told to none.
+With a cloud service chosen the answer also has `cloud` (its name) and `appsSeen`, and `POST` takes `{ appsSeen, company }`: the one switch
+of `sight.mjs`, off until pressed. With it on, a sentence that would go to the model and names one app is answered with `{ reply, sight: { ticket } }`
+(and the tool `sight`), and nothing is sent; `POST do/sight-send { ticket, send }` (the chat on the computer: `chat/send`) is the tap.
 Only what is off is kept (`kept/assistant.json`), so a new app or service starts on. When that file cannot be read (`damaged`), nothing may be used until one switch is set.
 Anyone else who uses apps or services for a question asks `mayUse(ctx.folder)(id)`.
 
