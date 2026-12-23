@@ -24,7 +24,7 @@ const WORDS = {
     nothing: 'No words were heard.\nSpeak close by, then tap.', failed: 'Could not translate that.\nSay less at once, or use a bigger\nmodel on the computer.',
     noMic: "The microphone didn't start.\nCheck its permission in the Even app.", typeIt: 'Voice needs the glasses.\nType on the phone instead.', stopped: 'The microphone went off.\nWhat it heard was thrown away.',
     numbers: 'Numbers: ', lost: 'CHECK: ', same: 'Not translated: ', ask: 'What you both say will be sent to\n{name} over the internet.\nAsk the other person first.', yes: "Tap: yes, go on   Double tap: don't",
-    which: 'Which language?', answer: 'Tap: hear an answer',
+    which: 'Which language?', answer: 'Tap: hear an answer', or: 'Speak {name}, and it is\nasked as a new question.',
     buttons: { sheet: 'For the other person', talk: 'Talk', send: 'Translate', turn: 'Turn around', hide: 'Hide', back: 'Show large words', yes: 'Yes, go on', type: 'Or type here', say: 'Say something in {name}' },
   },
   zh: {
@@ -35,7 +35,7 @@ const WORDS = {
     nothing: '没有听到说话。\n请靠近一点说，再轻点一下。', failed: '模型没能翻译这句话。\n请说短一点，或在电脑上换大一点的模型。',
     noMic: '麦克风没有打开。\n请在 Even 应用里检查麦克风权限。', typeIt: '说话需要眼镜。\n请在手机上打字。', stopped: '麦克风已关闭。\n刚才听到的已丢弃。',
     numbers: '数字：', lost: '请核对：', same: '没有翻译：', ask: '你们说的话会通过网络发送给\n{name}。\n请先问问对方。', yes: '轻点：同意   点两下：不同意',
-    which: '哪种语言？', answer: '轻点：听对方回答',
+    which: '哪种语言？', answer: '轻点：听对方回答', or: '说{name}，就当作新问题来问。',
     buttons: { sheet: '给对方看', talk: '说话', send: '翻译', turn: '转过来', hide: '隐藏', back: '显示大字', yes: '同意', type: '也可以打字', say: '用{name}说一句话' },
   },
   'zh-Hant': {
@@ -46,7 +46,7 @@ const WORDS = {
     nothing: '沒有聽到說話。\n請靠近一點說，再輕點一下。', failed: '模型沒能翻譯這句話。\n請說短一點，或在電腦上換大一點的模型。',
     noMic: '麥克風沒有打開。\n請在 Even 應用程式裡檢查麥克風權限。', typeIt: '說話需要眼鏡。\n請在手機上打字。', stopped: '麥克風已關閉。\n剛才聽到的已丟棄。',
     numbers: '數字：', lost: '請核對：', same: '沒有翻譯：', ask: '你們說的話會透過網路傳送給\n{name}。\n請先問問對方。', yes: '輕點：同意   點兩下：不同意',
-    which: '哪種語言？', answer: '輕點：聽對方回答',
+    which: '哪種語言？', answer: '輕點：聽對方回答', or: '說{name}，就當作新問題來問。',
     buttons: { sheet: '給對方看', talk: '說話', send: '翻譯', turn: '轉過來', hide: '隱藏', back: '顯示大字', yes: '同意', type: '也可以打字', say: '用{name}說一句話' },
   },
 };
@@ -84,8 +84,10 @@ export function lost(said, back, mine = 'en') {
 
 export default {
   kind: 'interpreter',
-  create({ now, open, leave, isOpen, redraw, hear, deaf, post, sure, voice = () => true, sheet = () => {} }) {
-    let talk = null;                         // { lang, mine, them, online, yes, mark }: who speaks what
+  create({ now, open, leave, isOpen, redraw, hear, deaf, post, ask, sure, voice = () => true, sheet = () => {} }) {
+    // { lang, mine, them, online, yes, mark, once }: who speaks what. once: only one sentence was asked for, so until the
+    // other person has answered, what the wearer says in their own language is a new question and not one to translate
+    let talk = null;
     let phase = 'ready';                     // 'choose' 'consent' 'ready' 'starting' 'listening' 'hearing' 'translating'
     let turn = null;                         // the last one: { side, heard, text, parts, back, check, sound, role, retry }
     let page = 0, says = '';                 // the page of the turn that is shown; something to say instead of it
@@ -165,6 +167,7 @@ export default {
           if (off()) return;
           if (r.online) return askFirst(r.online, side);
           if (!r.heard) { turn = was; phase = 'ready'; says = w().nothing; return show(); }
+          if (talk.once && !side && r.side === 'me') { forget(); leave(true); return ask(r.heard); }
           turn.heard = r.heard; turn.side = r.side; phase = 'translating'; show();
         }
         const [from, to] = turn.side === 'me' ? [talk.mine, talk.them.code] : [talk.them.code, talk.mine];
@@ -175,6 +178,7 @@ export default {
         if (!r.text) { turn.failed = true; says = `${w().failed}\n${labelled(w().heard, turn.heard)}`; return show(); }
         if (r.mark) talk.mark = r.mark;                                   // Work IQ was switched on meanwhile
         Object.assign(turn, r); next = turn.side === 'me' ? 'them' : 'me';
+        if (turn.side === 'them') talk.once = false;                       // they answered: now it is a conversation
         show();
         if (turn.side === 'me') await turnBack(turn);
       } catch (e) {
@@ -231,6 +235,7 @@ export default {
     /** To fit on the display, whatever was put together: never more lines than there are, and what a
      *  touch does always on the last one. */
     const whole = (head, body, keys) => [head, ...body.slice(0, LINES - 2), ...Array(Math.max(0, LINES - 2 - body.length)).fill(''), keys];
+    const newQuestion = () => w().or.replace('{name}', w().you);
     const names = (from, to) => cut(`${from} > ${to}`), pair = () => cut(w().both.replace('{a}', talk.them.name).replace('{b}', w().you));
 
     return {
@@ -240,6 +245,7 @@ export default {
         forget();
         talk = { lang, mine, them, online: tool.online, yes: '', mark: tool.mark };
         if (tool.do === 'phrase') {
+          talk.once = true;
           turn = { side: 'me', heard: tool.asked, text: tool.text, parts: tool.parts, phrase: true };
           const t = turn; next = 'them';
           open(); show();
@@ -262,7 +268,7 @@ export default {
         const both = pair(), l = talk.lang, end = keys(l, 'end'), ready = keys(l, 'talk', 'end'), talks = keys(l, 'talk');
         if (phase === 'consent') return whole(both, t.ask.replace('{name}', talk.online).split('\n').flatMap((l) => wrap(l, LINE_WIDTH, 2)), t.yes);
         if (phase === 'starting') return whole(both, ['', t.starting], end);
-        if (phase === 'listening') return whole(both, ['', t.listening], keys(l, held === round ? 'letGo' : 'translate', 'end'));
+        if (phase === 'listening') return whole(both, ['', t.listening, ...(talk.once ? ['', ...newQuestion().split('\n')] : [])], keys(l, held === round ? 'letGo' : 'translate', 'end'));
         if (phase === 'hearing') return whole(both, ['', t.hearing], end);
         if (phase === 'translating') return whole(both, ['', ...(turn.side === 'them' && talk.them.dark ? [] : wrap(turn.heard, LINE_WIDTH, 4)), '', t.translating], end);
         if (says) return whole(both, says.split('\n').flatMap((l) => wrap(l, LINE_WIDTH, 5)), turn?.retry ? `${talks}   ${t.resend}` : turn?.failed ? `${talks}   ${turn.side === 'me' ? t.wasThem : t.wasMe}` : ready);
@@ -270,7 +276,7 @@ export default {
         const all = pages(), me = turn.side === 'me';
         page = Math.min(page, all.length - 1);
         const head = `${me ? names(t.you, talk.them.name) : names(talk.them.name, t.you)}${all.length > 1 ? `   ${page + 1}/${all.length}` : ''}`;
-        return whole(head, all[page], turn.phrase ? `${t.answer}${all.length > 1 ? `   ${touchWords(l).move}` : ''}` : page === all.length - 1 && all.length > 1 ? `${talks}   ${me ? t.wasThem : t.wasMe}` : keys(l, 'talk', 'move'));
+        return whole(head, all[page], turn.phrase ? `${t.answer}   ${touchWords(l)[page ? 'move' : 'end']}` : page === all.length - 1 && all.length > 1 ? `${talks}   ${me ? t.wasThem : t.wasMe}` : keys(l, 'talk', page ? 'move' : 'end'));
       },
       /** Before the first word: what to do, large. */
       picture() {
@@ -281,7 +287,7 @@ export default {
       /** Under the sign: what the other person said last, which is what is being answered; then what is being translated. */
       voice() {
         if (!talk) return null;
-        const { lang } = talk, theirs = turn?.side === 'them' && !turn.failed ? turn.text : '';
+        const { lang } = talk, theirs = turn?.side === 'them' && !turn.failed ? turn.text : talk.once ? newQuestion() : '';
         if (phase === 'listening') return listenScreen(lang, theirs, held === round ? 'letGo' : 'translate', 'end');
         if (phase === 'starting') return startScreen(lang, theirs, 'end');
         if (phase === 'hearing' || phase === 'translating') return thinkScreen(lang, turn.side === 'them' && talk.them.dark ? '' : turn.heard, Math.floor(now() / 2000), 'translating', 'end');
@@ -319,8 +325,10 @@ export default {
         else if (phase === 'ready' && turn?.text && !says) page = (page + 1) % pages().length;
       },
       /** A sentence typed on the phone while the interpreter is open. */
-      typed(text, side = 'me') {
-        if (hidden) return null;                                          // something else is on the display: a question
+      typed(text, side) {
+        // something else is on the display, or only one sentence was asked for and this was not typed on its sheet: a question
+        if (hidden || talk?.once && !side) return null;
+        side ||= 'me';
         if (!talk || phase !== 'ready' || !String(text).trim()) return false;
         go(() => take({ typed: String(text).trim(), side }));
         show();

@@ -110,3 +110,10 @@ test('"I have added X to your list of ..." is a claim also after a sentence that
   for (const text of ['my list is missing milk', 'i am short of milk on the list']) assert.equal(claimsDeed(text, 'I have added milk to your list of things to buy.'), true, text);
   assert.equal(claimsDeed('what is on a good packing list', 'I have added socks to your list of ideas.'), false);
 });
+
+test('a message written for the person keeps what they would say in it: nothing is cut out of it', () => {
+  for (const [said, reply] of [['Ask for Friday off', 'Hi Sam,\n\nCould I take Friday off?\nI will finish the report before then.\nThank you.'],
+    ['帮我请周五的假', '王经理您好：\n周五我想请一天假。\n我会提前把报告做完。']]) assert.equal(claimsDeed(said, reply), false, said);
+  assert.equal(claimsDeed('Ask for Friday off', 'I will send it now.'), true);
+  assert.equal(claimsDeed('stop it', 'Hi there,\nI have stopped your timer.'), true);
+});

@@ -102,3 +102,18 @@ Left, seen and not repaired:
   turned off during a request is not looked at again.
 - With a full disk, undoing a card says the computer does not answer, and saving an app loses a paid build.
 - A count app drops days if the clock is set back by more than a day.
+
+## Cut without saying so: known, not repaired (23 December, 09:00)
+
+Read from the code, not reproduced:
+
+- Flash cards over the size of a set (`features/cards.mjs`).
+- A picture's timeline or list of stations, and its words (`features/shape.mjs`).
+- A quiz question or answer that is too long (`features/basics.mjs`).
+- More than 20 things needed for a set of steps (`features/steps.mjs`; steps over their own limit do say "more").
+- More bars than a chart takes (`features/drawn.mjs`).
+- Very long heard or typed text in the interpreter (`features/interpreter.mjs`).
+
+Repaired: a spoken list over 20 lines, a written list over 60, typed text over 4,000 characters, and the
+"rest of that day" line of the calendar over 8 events. Lists from a connected service already said how
+many more there were.
