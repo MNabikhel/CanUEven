@@ -5,7 +5,7 @@ import { makeTools } from '../../glasses/index.js';
 export function makeScreen({ lang = 'en', now = () => Date.now(), ...more } = {}) {
   let last = null, said = '';
   const calls = [];
-  const draw = (text, full = true, picture = null, drawn = null, talks = false, voice = null) => {
+  const draw = (text, full = true, picture = null, drawn = null, voice = null) => {
     last = voice ? { text, voice } : picture ? { text, picture: { ...picture } } : drawn ? { text, drawn } : { text, full };
     calls.push(last);
   };
