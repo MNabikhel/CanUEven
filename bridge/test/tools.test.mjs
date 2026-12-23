@@ -2,6 +2,7 @@
 // they do with taps and swipes (glasses/), and that their screens fit on the display.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { timerRequest } from '../features/timers.mjs';
 import basics, { toolRequest, lengthOfTime, readList, readQuiz, toolText } from '../features/basics.mjs';
 import { makeTools } from '../glasses/index.js';
@@ -125,10 +126,10 @@ test('timer: it runs on behind other screens, waits for the microphone, and give
   assert.match(g.tools.note, /^Pasta: up at \d/);
   g.pass(400); assert.equal(g.drawn.length, 1, 'nothing is drawn over the microphone');
   free = true; g.pass(1); assert.match(g.screen, /Time's up/);
-  g.tools.tap(); assert.equal(g.home.at(-1), 'Q: why\n\nBecause.');
+  g.pass(1); g.tools.tap(); assert.equal(g.home.at(-1), 'Q: why\n\nBecause.');
   // the same over an open list: the list comes back
   g.tools.take(five); g.tools.take({ kind: 'list', do: 'start', title: 'List', items: ['a'], lang: 'en' });
-  g.pass(301); assert.match(g.screen, /Time's up/); g.tools.tap(); assert.match(g.screen, /^List/);
+  g.pass(301); assert.match(g.screen, /Time's up/); g.pass(1); g.tools.tap(); assert.match(g.screen, /^List/);
 });
 
 test('timer: stop and show say so when there is none', () => {
@@ -217,7 +218,7 @@ test('a quiz or a practice talk from before the settings changed, refused while 
     go(t); assert.ok(answer, `${kind} waits for the computer`);
     at += 61000; t.tick(); assert.ok(t.rings, 'the timer covers it');
     answer({ over: OLD }); await soon(); assert.ok(t.rings, 'and goes on ringing');
-    t.tap(); assert.equal(t.open, kind); assert.match(on.replace(/\s+/g, ' '), /settings were changed/, kind);
+    at += 600; t.tap(); assert.equal(t.open, kind); assert.match(on.replace(/\s+/g, ' '), /settings were changed/, kind);
   }
 });
 
@@ -293,4 +294,29 @@ test('focus: a pause keeps the round in sight; breathing: no "last breath" befor
   assert.doesNotMatch(b.screen, /Last breath/);
   b.t += 5000; b.tools.tap();                  // paused, which draws it again
   assert.match(b.screen, /^Last breath/);
+});
+
+test('"forget everything" leaves the display alone unless the screen of that tool is up, for every tool', async () => {
+  const dir = new URL('../glasses/', import.meta.url), looked = [];
+  for (const name of fs.readdirSync(dir).filter((f) => f.endsWith('.js'))) {
+    if (!/export default \{[^{}]*\bkind\b/.test(fs.readFileSync(new URL(name, dir), 'utf8'))) continue;     // a tool, not a page script
+    const tool = (await import(new URL(name, dir))).default;
+    if (!tool?.kind || !tool.create) continue;
+    const moved = [], more = new Proxy({ now: Date.now, isOpen: () => false }, { get: (o, k) => o[k] ?? ((...a) => { if (['open', 'leave', 'tell', 'takeOver', 'redraw'].includes(k)) moved.push(k); return undefined; }) });
+    tool.create(more).forget?.();
+    assert.deepEqual(moved, [], `${name}: forget() moved the display`); looked.push(tool.kind);
+  }
+  assert.ok(looked.length > 15 && looked.includes('counter') && looked.includes('stopwatch') && looked.includes('captions'), looked.join(' '));
+});
+
+test('a tap or a double tap right as a screen comes by itself is not for that screen', async () => {
+  const { makeTools } = await import('../glasses/index.js');
+  let t = 1e6;
+  const tools = makeTools({ draw() {}, post: async () => ({}), now: () => t, free: () => true });
+  tools.behind({ kind: 'timer', do: 'start', seconds: 30, label: 'egg', lang: 'en' });
+  t += 31000; tools.tick();
+  assert.ok(tools.rings, 'the timer took the display');
+  t += 50; assert.equal(tools.tap(), true); assert.ok(tools.rings, 'a tap 50 ms later does not stop it');
+  tools.close(); assert.ok(tools.rings, 'nor does a double tap put it away');
+  t += 1000; tools.tap(); assert.ok(!tools.rings, 'a tap a second later does');
 });
