@@ -17,6 +17,8 @@ const FOR_GLASSES = /^(?:(?:hey|ok|okay|please|can you|could you)[\s,]+)*(?:crea
 const ONE_THAT = /^(?:(?:hey|ok|okay|please)[\s,]+)*(?:an?|another|my own)\s+((?:[\w'-]+\s+){0,3}?app\s+(?:(?:that|which)\s+(?!(?:i|we|you|he|she|they)\s+(?!can|could)|(?:everyone|everybody|people|nobody|was|were|crashed|keeps crashing|is (?:good|great|best|popular|free|called|like))\b)|(?:to|for)\s+(?!(?:that|this|it|my phone)$)).+)$/i;
 const SOMETHING = /^(?:(?:hey|ok|okay|please|can you|could you|would you|i want you to)[\s,]+)*(?:create|make|build)\s+(?:me\s+)?(something\s+(?:(?:to|that|which)\s+(?:(?:helps?|lets?)\s+me\s+)?(?:(?:keeps?\s+)?tracks?|counts?|reminds?\s+me|times?)|(?:that|which)\s+(?:shows|lists))\s+.+)$/i;
 const BARE = /^(?:(?:hey|ok|okay|please|can you|could you)[\s,]+)*(?:create|make|build)\s+(?:me\s+)?(?:an?|another|my own|a new)\s+(?:(?:new|small|little|simple|personal|glasses)\s+)*(app|application|tool)(?:\s+(?:for|on)\s+(?:me|(?:my|the) glasses|work|home|the house))?(?:\s+please)?$/i;
+// 开发一个手机应用大概要花多少钱, 做一个应用难吗: about apps, not for one. 做一个应用，告诉我还剩多少天 is for one
+const ZH_ABOUT_APPS = /^[^，,：:]*(?:应用程序|應用程式|应用|應用|小程序|小程式)(?:大概|大约|大約|一般|通常|到底|真的)*(?:(?:要|需要|得|能|会|會|可以)*(?:花|用|学|學|赚|賺)?(?:多少|多久|多长|多長|几|幾|什么|什麼|哪)|(?:很|会|會)?(?:难|難|贵|貴)(?:不|吗|嗎|$))/u;
 const ZH_WANT = /^(?:我)?(?:想要|需要|要)(?:有)?(?:一个|一個|个|個)([^？?。]{0,40}?(?:应用程序|應用程式|应用|應用|小程序|小程式|眼镜[^？?。]{0,6}工具|眼鏡[^？?。]{0,6}工具)(?![题題文数數])[^？?。]{0,80}|(?:能|可以|会|會)[^？?。]{2,80}(?:应用程序|應用程式|应用|應用|小程序|小程式))$/u;
 // 做一个应用，显示我接下来的两个会议: what it does comes after the word for it, with or without a comma
 const ZH_MAKE = /^(?:请|請|麻烦|麻煩|帮我|幫我|给我|給我|你能|能不能|可以)*(?:做|创建|創建|建立|生成|写|寫|制作|製作|开发|開發)(?:一下)?(?:一个|一個|一款|个|個)([^？?]{0,40}?(?:应用程序|應用程式|应用|應用|小程序|小程式|眼镜[^？?。]{0,6}工具|眼鏡[^？?。]{0,6}工具)(?![题題文数數])[，,、：:]?[^？?]{2,300})$/u;
@@ -36,11 +38,11 @@ const WORD_GAME = /\b(?:word|text|trivia|quiz|riddles?|guess(?:ing)?|twenty ques
 // What only the internet knows. An app has none, so a wish for it is answered at once, before a
 // model writes something that can only make it up. Not when the wearer says or keeps it themselves
 // ("a diary for the weather", "keep the score of our game", "guess the price").
-const OWN = /\b(?:keep|keeps|keeping|count|counts|counting|track|tracks|log|logs|note|notes|write down|writes down|remember|remembers|record|records|diary|journal|quiz|learn|words?|games?|guess|compare|compares|add up|adds up|i (?:say|tell|type|enter|paid|pay|saw)|my own|our)\b|记|記|日记|日記|猜|测验|測驗|单词|單詞|學|学|游戏|遊戲|比较|比較|我说|我說/iu;
+const OWN = /\b(?:keep|keeps|keeping|count|counts|counting|track|tracks|log|logs|note|notes|write down|writes down|remember|remembers|record|records|diary|journal|quiz|learn|words?|games?|guess|compare|compares|add up|adds up|i (?:say|tell|type|enter|paid|pay|saw|set|choose|pick|add|give)|splits?|divides?|packing|checklist|flash ?cards?|practi[cs]e|per person|my own|our)\b|我自己|记|記|日记|日記|猜|测验|測驗|单词|單詞|學|学|游戏|遊戲|比较|比較|我说|我說/iu;
 const SPORT = String.raw`(?:football|soccer|basketball|baseball|hockey|cricket|rugby|tennis|sports?|nba|nfl|mlb|nhl|f1|formula 1|(?:premier|champions) league|bundesliga|world cup|olympics?)`;
 const LIVE = String.raw`(?:live|latest|newest|current|real[- ]?time|today'?s|up[- ]to[- ]date)`;
 const OUTSIDE = [
-  ['weather', /\b(?:weather|forecast|chance of rain|temperature outside|(?:will|if) it(?:'ll| will)? rains?)\b|天气|天氣|气温|氣溫|下不下雨|会不会下雨|會不會下雨/iu],
+  ['weather', /(?<!\b(?:cold|hot|warm|wet|bad|any) )\bweather\b|(?<!\b(?:sales|cash|revenue|budget|savings|burndown|pipeline|demand) )\bforecast\b|\b(?:chance of rain|temperature outside|(?:will|if) it(?:'ll| will)? rains?)\b|天气|天氣|气温|氣溫|下不下雨|会不会下雨|會不會下雨/iu],
   ['scores', new RegExp(String.raw`\blive (?:[\w-]+ ){0,2}(?:scores?|results?)\b|\b(?:${LIVE} (?:[\w-]+ ){0,2})?${SPORT} (?:[\w-]+ )?(?:scores|results)\b|\b(?:scores|results) (?:of|from|for|in) (?:the |all |today'?s )*(?:[\w-]+ )?${SPORT}\b|(?:实时|實時|即时|即時|直播|最新|今天的?)[^，。]{0,6}(?:比分|赛果|賽果)|(?:足球|篮球|籃球|网球|網球|棒球|球赛|球賽|联赛|聯賽|世界杯|世界盃)[^，。]{0,5}(?:比分|赛果|賽果)`, 'iu')],
   ['prices', new RegExp(String.raw`\b${LIVE} (?:[\w-]+ ){0,3}(?:prices?|rates?|quotes?)\b|\b(?:stocks?|shares?|bitcoin|crypto(?:currency)?|gold|silver|oil|petrol|gas|fuel|currency|exchange|flight|ticket) (?:market )?(?:prices?|rates?|quotes?|market)\b|\bprices? of (?:[\w-]+ )?(?:stocks?|shares|bitcoin|gold|silver|oil|petrol|gas|fuel)\b|(?:实时|實時|即时|即時|最新|今天的?)[^，。]{0,6}(?:价格|價格|价钱|價錢)|股价|股價|股市|股票行情|金价|金價|油价|油價|汇率|匯率|币价|幣價`, 'iu')],
 ];
@@ -62,14 +64,15 @@ export function wishFor(text) {
   const s = bare(text)?.replace(/\b(app|application|tool) that['’]s\b/i, '$1 that is');
   if (!s || s.length > MAX_REQUEST) return null;
   if (BARE.test(s) || ZH_BARE.test(s)) return { wish: s, where: 'glasses', unclear: true };
+  if (ZH_ABOUT_APPS.test(s)) return null;
   const wish = appRequest(s) ?? (/[?？]$/.test(s) ? null
     : (s.match(WANT) ?? s.match(FOR_GLASSES) ?? s.match(ONE_THAT) ?? s.match(SOMETHING) ?? s.match(ZH_MAKE) ?? s.match(ZH_WANT) ?? s.match(ZH_ONE_THAT) ?? s.match(ZH_SOMETHING))?.[1]?.trim()) ?? null;
   return wish ? { wish, where: whereFor(wish), unclear: false } : null;
 }
 
 // "Build me a habit tracker": most likely an app, but nobody said the word, and building one can cost money. It is asked first.
-const OFFER = /^(?:(?:hey|ok|okay|please|can you|could you|would you|will you)[\s,]+)*(?:create|make|build)\s+(?:me\s+|us\s+)?((?:an?|my own|another)\s+(?!(?:bigger|smaller|larger|better|shorter|longer)\b)(?:[\w'-]+\s+){0,3}?(?:tracker|counter|calculator|planner|dashboard|scoreboard|logger|picker)(?:\s+(?:for|to|that|which|of)\s+.+)?|something\s+to\s+(?:show|list)(?!\s+(?:to\s+)?(?:my|the|our)\s+(?:boss|friends?|kids?|children|family|parents?|mom|mum|dad|wife|husband|partner|colleagues?|team|class|teacher|guests?|clients?|customers?)\b)\s+(?!(?:at|in|on|to|off)\b).+)(?:\s+please)?$/i;
-const ZH_OFFER = /^(?:请|請|麻烦|麻煩|帮我|幫我|给我|給我|你能|能不能|可以)*(?:做|弄|制作|製作)(?:一个|一個|个|個)([^，,。？?]{0,40}(?:记录器|記錄器|计数器|計數器|计算器|計算器|計算機|记分板|記分板|看板))(?:吧)?$/u;
+const OFFER = /^(?:(?:hey|ok|okay|please|can you|could you|would you|will you)[\s,]+)*(?:create|make|build)\s+(?:me\s+|us\s+)?((?:an?|my own|another)\s+(?!(?:bigger|smaller|larger|better|shorter|longer)\b)(?:[\w'-]+\s+){0,3}?(?:tracker|counter|calculator|planner|dashboard|scoreboard|logger|picker|countdown)(?:\s+(?:for|to|until|till|that|which|of)\s+.+)?|something\s+to\s+(?:show|list)(?!\s+(?:to\s+)?(?:my|the|our)\s+(?:boss|friends?|kids?|children|family|parents?|mom|mum|dad|wife|husband|partner|colleagues?|team|class|teacher|guests?|clients?|customers?)\b)\s+(?!(?:at|in|on|to|off)\b).+)(?:\s+please)?$/i;
+const ZH_OFFER = /^(?:请|請|麻烦|麻煩|帮我|幫我|给我|給我|你能|能不能|可以)*(?:做|弄|制作|製作)(?:一个|一個|个|個)([^，,。？?]{0,40}(?:记录器|記錄器|计数器|計數器|计算器|計算器|計算機|记分板|記分板|看板|倒计时|倒計時|倒数日|倒數日))(?:吧)?$/u;
 /** What could be built, when a sentence only sounds like a wish for an app: the words for it, or ''. */
 export function offerFor(text) {
   const whole = bare(text), s = /^(?:can|could|would|will) you\b/i.test(whole) ? whole.replace(/\?$/, '') : whole;
@@ -80,10 +83,12 @@ export function offerFor(text) {
 // ---- the answer to the one question ----
 const NEVER = /^(?:never ?mind|cancel(?: (?:it|that|this|the app))?|stop(?: (?:it|that|this))?|forget (?:it|that|about it)|no,? thanks?(?: you)?|not now|don't (?:build|make) (?:it|that|one)|算了(?:吧)?|取消|不用了|不要了|不做了|不要做了|别做了|別做了|别制作了|別製作了|停(?:下|下来|下來|止)?(?:吧)?)$/i;
 const ASKS = /[?？吗嗎呢]$|^(?:what(?:'s| is| are| was| time| day)?|who|whose|when|where|why|how|is|are|does|did|can you|could you|tell me)\b|^(?:什么|什麼|为什么|為什麼|怎么|怎麼|谁|誰|几点|幾點|现在几点|現在幾點)/iu;
+// "How many glasses I drink" says what to count; "how many glasses did I drink" asks
+const TELLS = /^(?:(?:what|where|when|who)|how(?: (?:many|much|long|often|far)(?: (?!(?:is|are|was|were|do|does|did|can|could|will|would|shall|should|may|might|must|have|has|had)\b)[\w'-]+){0,3})?) (?:i|we)\b[^?？]*$/i;
 /** What is said while an app's question is on the display: 'stop', 'answer', or 'other': a question of its own. */
 export function answerKind(text) {
   const s = tidy(text);
-  return NEVER.test(bare(s)) ? 'stop' : ASKS.test(s) ? 'other' : 'answer';
+  return NEVER.test(bare(s)) ? 'stop' : TELLS.test(s) ? 'answer' : ASKS.test(s) ? 'other' : 'answer';
 }
 
 // ---- an end to it: to one that is being made, or to one that is there ----

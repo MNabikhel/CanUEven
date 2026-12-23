@@ -341,7 +341,7 @@ function media(query) {
 }
 
 test('zoomed to 400%, the code for the phone is no taller than the window', () => {
-  assert.match(media('(max-width: 800px)'), /\.setup \.code \{ width: min\(240px, 75vh\); \}/);
+  assert.match(media('(max-width: 800px)'), /\.setup \.code \{ width: min\(240px, calc\(100vh - 48px\)\); \}/);
 });
 
 test("large text set in the browser makes the screens' text larger: sizes and line heights follow it", () => {

@@ -42,6 +42,8 @@
 //   swipes()          true: a swipe down on the first screen opens the tool when its line is the first one
 //   about()           while this tool is on the display, a question is about something: an object that
 //                     goes to the computer with the question (ctx.about in features/index.mjs), or null
+//   didLast()         what it did last, by voice or by touch: { kind, did, label, at (now()) }, or null. Goes along with a
+//                     question as about.last for three minutes, so that "undo" and "make it fifteen" are about it
 //   empty()           true: there is nothing to show (any more), so do not go back to this tool
 //   comesBack()       true: when a question or another tool has had the display, this one gets it back
 //   passes()          true: it is only there for a moment (the visit of an app). What was there before the
@@ -97,7 +99,9 @@ import interpreter from './interpreter.js';
 import connect from './connect.js';
 import slots from './slots.js';
 import brief from './brief.js';
+import plug from './plug.js';
 import kept from './kept.js';
+import did from './did.js';
 import photo from './photo.js';
 import builder from './builder.js';
 import touch from './touch.js';
@@ -113,8 +117,9 @@ import { PASS, STAY } from './text.js';
 export { makeFirst, finished, inTheBox } from './touch.js';
 // The lines of the first screen, in this order. What cannot wait comes first; a list waits for as long as it is there.
 const FIRST = ['timer', 'focus', 'stage', 'steps', 'app', 'list'], MOST_LINES = 2;
-const TOOLS = [timer, list, quiz, steps, focus, breathe, captions, practice, cards, decide, interpreter, connect, slots, brief, kept, photo, touch, stage, papers, app, write, bars, shape, words, face, builder];
+const TOOLS = [timer, list, quiz, steps, focus, breathe, captions, practice, cards, decide, interpreter, connect, plug, slots, brief, kept, photo, touch, stage, papers, app, write, bars, shape, words, face, builder, did];
 export { PASS, STAY };
+const JUST_NOW_MS = 3 * 60000;               // how long "undo" is about what a tool did last
 export { makeSheet } from './sheet.js';      // words in large letters over the whole phone
 
 /** The tools of one page.
@@ -132,6 +137,8 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
   let covered = null;                      // what a tool that took over has covered: { which, then } or { text }
   let under = '';                          // the tool that gets the display back after a question
   let about = null;                        // what the question being asked now is about
+  let quiet = false;                       // a tool is taken without a word: nothing is drawn or said
+  { const [d, s] = [draw, say]; draw = (...a) => { if (!quiet) d(...a); }; say = (...a) => { if (!quiet) s(...a); }; }
   const deaf = () => more.deaf?.();
   const waits = () => (under && tools[under].comesBack?.() ? under : (under = ''));   // it can have been closed by the question
   const keyOf = (text, picture) => (picture ? `${text}\n${JSON.stringify(picture)}` : text);
@@ -210,6 +217,16 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
   return {
     /** A tool from the computer. True when this page knows it and has shown it. */
     take(tool) { tapped = ''; return Object.hasOwn(tools, tool?.kind ?? '') ? Boolean(tools[tool.kind].take(tool)) : false; },
+    /** A tool from the computer that is not to be looked at now: a timer that starts while an answer is read. */
+    behind(tool) {
+      if (open || !Object.hasOwn(tools, tool?.kind ?? '')) return this.take(tool);
+      quiet = true;
+      try { return Boolean(tools[tool.kind].take(tool)); } finally { quiet = false; open = ''; last = ''; if (under === tool.kind) under = ''; }
+    },
+    /** This text comes when the open tool leaves: the answer to a question that came with the order. */
+    under(text) { if (open) covered = { text }; },
+    /** The kinds of tools that hold something, on the display or behind it: goes with a question. */
+    get has() { return Object.keys(tools).filter((kind) => tools[kind].keeps?.()); },
     get open() { return open; },
     /** The lines of the first screen: what runs on while something else is on the display, two at most. */
     get notes() { return notes(open).map(({ text, opens, ends }) => ({ text, opens, ends })); },
@@ -254,6 +271,9 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
       if (from && tools[from].comesBack?.()) under = from;
       if (!from || tools[from].holds?.()) from = waits();
       about = (from && tools[from].about?.()) || null;
+      // "undo", "make it fifteen" said soon after: about the last thing a tool did, whatever is on the display
+      const did = Object.values(tools).map((t) => t.didLast?.()).filter((l) => l && now() - l.at < JUST_NOW_MS).sort((a, b) => b.at - a.at)[0];
+      if (did) about = { ...about, last: { ...did, label: String(did.label ?? '').slice(0, 40) } };
       if (open) deaf(); open = ''; last = ''; covered = null; for (const t of Object.values(tools)) t.away?.();
     },
     /** The app went to the background. Answers whether a tool stays open there. */

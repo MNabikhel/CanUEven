@@ -9,16 +9,16 @@ import { shelf, row, ROWS } from './shelf.js';
 import { keys } from './menu.js';
 
 // The signs of the apps that came with CanUEven; an app without one shows its first letter.
-const SIGNS = { 'day-board': 'sun', 'draw-this': 'pencil', 'focus-tree': 'leaf', 'friend-sky': 'people', habits: 'check', 'last-time': 'drop', 'look-up': 'person', 'meeting-pilot': 'flag', 'mind-reader': 'star', 'next-meeting': 'calendar', promises: 'heart', 'ready-together': 'cup', score: 'plus', 'two-hour-plan': 'list', 'my-week': 'calendar', 'fair-talk': 'speech', 'work-bars': 'clock', 'spin-it': 'bolt', 'three-cards': 'moon' };
+const SIGNS = { 'day-board': 'sun', 'draw-this': 'pencil', 'focus-tree': 'leaf', 'friend-sky': 'people', habits: 'check', 'last-time': 'drop', 'look-up': 'person', 'meeting-pilot': 'flag', 'mind-reader': 'star', 'next-meeting': 'calendar', promises: 'heart', 'ready-together': 'cup', score: 'plus', 'two-hour-plan': 'list', 'my-week': 'calendar', 'fair-talk': 'speech', 'work-bars': 'clock', 'spin-it': 'bolt', 'three-cards': 'moon', 'far-windows': 'moon', 'paper-kites': 'flag', 'big-climb': 'up', 'door-run': 'home', 'money-tank': 'drop', 'fridge-shelf': 'leaf', 'fair-split': 'people', 'coffee-round': 'cup' };
 
 // The list of apps. Up to ALL of them stand in one list. More are found in two steps: the ones used last,
 // which the computer names (app.used), and then groups: the person's own, work, the day, and for fun.
 const ALL = 7, LAST_USED = 3;
-const WORK = new Set(['two-hour-plan', 'work-bars', 'my-week', 'fair-talk', 'next-meeting', 'meeting-pilot']);
+const WORK = new Set(['two-hour-plan', 'work-bars', 'my-week', 'fair-talk', 'next-meeting', 'meeting-pilot', 'far-windows', 'paper-kites', 'big-climb']);
 const GROUPS = [['yours', 'pencil', (a) => a.own], ['work', 'flag', (a) => !a.own && !a.fun && WORK.has(a.id)], ['day', 'sun', (a) => !a.own && !a.fun && !WORK.has(a.id)], ['friends', 'people', (a) => a.fun]];
 /** What the list holds: { app } or { group, icon, apps }; inside an open group its apps. */
 function entries(list) {
-  if (list.apps.some((a) => a.ticket)) return list.apps.map((app) => ({ app }));   // "Which one?": only those, as they came
+  if (list.apps.some((a) => a.ticket)) return list.apps.map((app) => ({ app }));      // "Which one?": each that can do it, as they came
   const used = list.apps.filter((a) => a.used).sort((a, b) => a.used - b.used);
   if (list.apps.length <= ALL) return [...used, ...list.apps.filter((a) => !a.used)].map((app) => ({ app }));
   const groups = GROUPS.map(([group, icon, has]) => ({ group, icon, apps: list.apps.filter(has) })).filter((g) => g.apps.length);
@@ -340,7 +340,7 @@ export default {
         if (it.mode === 'list') {
           if (it.busy) return undefined;
           const one = entries(it)[it.at];
-          if (!one.app) { it.back = it.at; it.group = one.group; it.at = 0; it.note = ''; } else if (one.app.ticket) choose(it, one.app); else runApp(one.app, it.lang);
+          if (one.app?.ticket) choose(it, one.app); else if (one.app) runApp(one.app, it.lang); else { it.back = it.at; it.group = one.group; it.at = 0; it.note = ''; }
           return undefined;
         }
         if (it.mode === 'ready') { runApp(it.app, it.lang); return undefined; }

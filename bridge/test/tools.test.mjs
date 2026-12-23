@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import basics, { toolRequest, lengthOfTime, readList, readQuiz, toolText } from '../features/basics.mjs';
 import { makeTools } from '../glasses/index.js';
+import { meaning } from '../features/talk.mjs';
 import { bigDigits } from '../glasses/blocks.js';
 import { wrap, cut, clock, LINES, pixelsOf } from '../glasses/text.js';
 
@@ -201,4 +202,41 @@ test('a quiz or a practice talk from before the settings changed, refused while 
     answer({ over: OLD }); await soon(); assert.ok(t.rings, 'and goes on ringing');
     t.tap(); assert.equal(t.open, kind); assert.match(on.replace(/\s+/g, ' '), /settings were changed/, kind);
   }
+});
+
+test('timer: "remove two minutes from the pasta timer" takes time off it and does not stop it', () => {
+  const less = (seconds, which = {}) => ({ kind: 'timer', do: 'add', seconds: -seconds, ...which });
+  for (const [said, want] of [['Remove two minutes from the pasta timer', less(120, { name: 'pasta' })], ['delete one minute from the egg timer', less(60, { name: 'egg' })],
+    ['clear 5 minutes from the timer', less(300)], ['Take two minutes off the pasta timer, please', less(120, { name: 'pasta' })], ['take a minute off of the timer', less(60)],
+    ['从意面计时器减掉两分钟', less(120, { name: '意面' })], ['把计时器减少一分钟', less(60)], ['從計時器去掉兩分鐘', less(120)],
+    ['remove the two minute timer', { kind: 'timer', do: 'stop', length: 120 }], ['delete the pasta timer', { kind: 'timer', do: 'stop', name: 'pasta' }], ['删掉两分钟的计时器', { kind: 'timer', do: 'stop', length: 120 }]]) assert.deepEqual(toolRequest(said), want, said);
+  const g = setUp(), say = (said) => { g.tools.away(); g.tools.take({ ...toolRequest(said), lang: 'en' }); };
+  g.tools.take(five); say('remove two minutes from the pasta timer'); assert.equal(g.time, '3:00');
+  say('take five minutes off the pasta timer'); assert.equal(g.time, '0:00', 'never below zero'); g.pass(1); assert.match(g.screen, /Time's up/); assert.doesNotMatch(g.screen, / ago/, 'it has only just rung');
+});
+
+test('timer: more time for one that rings, or the same again, though the question has taken it off the display', () => {
+  const rings = () => { const g = setUp(); g.tools.take({ ...five, seconds: 60 }); g.pass(65); assert.ok(g.tools.rings); g.say = (said) => { g.tools.away(); g.tools.take({ ...toolRequest(said), lang: 'en' }); }; return g; };
+  let g = rings(); g.say('add 2 minutes to the pasta timer'); assert.equal(g.time, '2:00');
+  g = rings(); g.say('restart the timer'); assert.equal(g.time, '1:00');
+  g = rings(); g.say('add 2 minutes to the egg timer'); assert.match(g.screen, /No timer is running/);
+  g = rings(); g.tools.away(); g.pass(121); g.say('add 2 minutes'); assert.match(g.screen, /No timer is running/, 'too long ago');
+  g = rings(); g.say('show the timer'); g.say('add 2 minutes'); assert.match(g.screen, /No timer is running/, 'only the first thing asked after it');
+});
+
+test('"make it ten" changes what was just started, and "undo" puts it back, a timer and a line on a list', () => {
+  const g = setUp();
+  const say = (said) => {
+    g.pass(1);                                                          // which tool did something last goes by the clock
+    g.tools.away();
+    const got = meaning(said, { about: g.tools.about, has: g.tools.has, last: null, apps: [], calendar: false });
+    g.tools.take({ ...(got.tool ?? toolRequest(got.say)), lang: 'en' });
+  };
+  g.tools.take(five);
+  say('make it ten minutes'); assert.match(g.time, /^(10:00|9:5)/);
+  say('undo'); assert.match(g.time, /^(5:00|4:5)/);
+  say('undo'); assert.match(g.time, /^(10:00|9:5)/, 'once more puts it forward again');
+  g.tools.take({ kind: 'list', do: 'start', title: 'Shopping list', items: ['milk', 'eggs'], lang: 'en' });
+  say('chuck some bread on there'); assert.match(g.screen, /bread/);
+  say('undo'); assert.doesNotMatch(g.screen, /\] bread/); assert.match(g.screen, /\] eggs/);
 });
