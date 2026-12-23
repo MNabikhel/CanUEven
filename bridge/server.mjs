@@ -499,7 +499,7 @@ function sightFirst(text, { system, joined }) {
   const reply = got.two ? say('That names more than one app. Ask about one app at a time. Nothing was sent.', '这句话提到了不止一个应用。请一次只问一个应用。什么都没有发送。')
     : got.nothing ? say(`Nothing was sent. Your ${app} holds nothing that may go to ${provider.name}.`, `没有发送任何内容。你的${appZh}里没有可以发给 ${provider.name} 的内容。`)
       : joined ? say(`Nothing of your ${app} was sent. Ask about it in a sentence of its own.`, `没有发送你的${appZh}里的任何内容。请单独用一句话问它。`)
-        : say(`Send what your ${app} holds to ${provider.name}? ${got.count} ${got.count === 1 ? 'line' : 'lines'}${got.cut ? ', only the newest' : ''}.`, `把你的${appZh}里保存的内容发给 ${provider.name} 吗？共 ${got.count} 行${got.cut ? '，只发最新的部分' : ''}。`);
+        : say(`Send what your ${app} holds to ${provider.name}? ${got.cut ? `The newest ${got.count} of ${got.total} entries` : `${got.count} ${got.count === 1 ? 'line' : 'lines'}`}${got.part ? ', long texts only their end' : ''}.`, `把你的${appZh}里保存的内容发给 ${provider.name} 吗？${got.cut ? `共 ${got.total} 条，只发最新的 ${got.count} 条` : `共 ${got.count} 行`}${got.part ? '，长的文字只发末尾部分' : ''}。`);
   aside = true; unkept = false;
   idleFromNow();
   return { reply, model: '', usedWorkIq: false, unsent: true, ...(got.ticket && !joined ? { sight: { ticket: got.ticket } } : {}) };

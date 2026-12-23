@@ -207,7 +207,7 @@ test('at most 2,000 characters, the newest; the app\'s words are material, and t
   const { far, ids, w } = await started(t, { garden: { log: rows, order: orders }, answer: orders });
   await press(w, true);
   const got = await w.ask(Q, { headers: { 'X-Tools': Buffer.from('{}').toString('base64') } });
-  assert.match(got.reply, /^Send what your Garden Log app holds to OpenAI\? \d+ lines, only the newest\.$/);
+  assert.match(got.reply, /^Send what your Garden Log app holds to OpenAI\? The newest \d+ of \d+ entries\.$/);
   assert.deepEqual([got.tool.kind, got.tool.ticket, got.tool.ask], ['sight', got.sight.ticket, got.reply]);
   const pantry = path.join(w.dir, 'apps', ids.pantry, 'data.json'), was = fs.readFileSync(pantry, 'utf8');
   const r = (await tap(w, got)).json;
@@ -615,4 +615,45 @@ ${code}`], { encoding: 'utf8' }).trim();
   press_();
   const other = path.join(root, 'copy'); fs.cpSync(inst, other, { recursive: true, preserveTimestamps: true, verbatimSymlinks: true });
   assert.equal(on(other), 'false');
+});
+
+test('of a long saved list the newest stay, also inside other lists and long texts, and it is said', async (t) => {
+  const rows = Array.from({ length: 80 }, (_, i) => `entry ${i + 1} ${'-'.repeat(40)}`);
+  for (const data of [{ state: { log: rows } }, { log: [rows] }, { days: [{ day: 'all', done: rows }] }]) {
+    const got = newest(data), text = got.lines.join('\n');
+    assert.ok(text.includes('entry 80 ') && !text.includes('entry 1 '), `${JSON.stringify(data).slice(0, 30)}: ${text.slice(0, 120)}`);
+    assert.deepEqual([got.cut, got.total - (data.days ? 1 : 0), got.lines.length < 80], [true, 80, true]);    // (the day is a line of its own)
+  }
+  const long = newest({ diary: `OLDEST ${'word '.repeat(3000)}NEWEST` });
+  assert.ok(long.lines[0].includes('NEWEST') && !long.lines[0].includes('OLDEST') && long.lines[0].startsWith('diary: ...'), long.lines[0].slice(0, 80));
+  assert.equal(long.part, true);
+  const { far, w } = await started(t, { garden: { state: { log: rows } } });
+  await press(w, true);
+  const got = await w.ask(Q), [, n] = got.reply.match(/The newest (\d+) of 80 entries\.$/) ?? assert.fail(got.reply);
+  await tap(w, got);
+  const sent = far.asked.at(-1).messages[1].content, mark = sent.match(/between the two marks "(\w+)"/)[1];
+  assert.equal(sent.split(`\n${mark}`)[1].trim().split('\n').length, Number(n));
+  assert.match(sent, /older entries are left out/);
+  assert.ok(sent.includes('entry 80 ') && !sent.includes('entry 1 '));
+});
+
+test('"never sent" means CanUEven\'s own reminders, and says that what an app saved can hold such words', () => {
+  const read = (f) => fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
+  assert.match(read('panel/may.js'), /CanUEven\\u2019s own timers, reminders and lists\. What an app has saved itself can contain words of a reminder/);
+  assert.match(read('../README.md'), /CanUEven's own timers, reminders and lists, never go along \(what an app has saved itself can contain such words\)/);
+  assert.match(read('../README.zh-CN.md'), /CanUEven 自己的计时器、提醒和清单绝不会/);
+});
+
+test('the switch stands outside the line that says "All on": that line is about the list of apps alone', async () => {
+  const { mountMay } = await import('../panel/may.js');
+  const el = () => ({ children: [], dataset: {}, addEventListener() {}, setAttribute() {}, append(...all) { this.children.push(...all); }, replaceChildren(...all) { this.children = all; }, contains: () => false, querySelectorAll: () => [] });
+  const had = globalThis.document, how = el(), box = el(), line = el();
+  let above;
+  line.querySelector = () => how; line.before = (x) => { above = x; };
+  globalThis.document = { createElement: el, createTextNode: (x) => x, activeElement: null };
+  try {
+    await mountMay({ line, box, get: async () => ({ rows: [{ id: 'a', name: 'Water', on: true }], cloud: 'OpenAI', appsSeen: false }) })();
+    const has = (n) => n?.dataset?.id === 'apps-seen' || Boolean(n?.children?.some(has));
+    assert.deepEqual([has(box), has(above), how.textContent], [false, true, 'All on']);
+  } finally { globalThis.document = had; }
 });
