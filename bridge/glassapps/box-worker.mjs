@@ -41,9 +41,9 @@ const formats = new Map();
 const plainSpaces = (s) => (typeof s === 'string' ? s.replace(/[\u00a0\u2009\u202f]/g, ' ') : s);
 const sizeOf = (s) => Buffer.byteLength(s);
 
+const DRAWS = /\bg\.draw\s*\(/.test(code);
 // A box for one sentence (said): the app is not open, so nobody is there to be asked anything, and nothing runs after it.
 const NOT_NOW = 'That does not work in said(g, words, found): the app is not open.';
-const DRAWS = /\bg\.draw\s*\(/.test(code);
 const OPS = {
   lang: () => ({ value: lang }),
   time: (ms) => (Number.isFinite(ms) ? { value: timeText(ms, { hour12, short: false }) } : no('g.time needs a moment: g.time(g.now()).', 'failed')),

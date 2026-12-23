@@ -57,6 +57,11 @@ const pages = () => ['sky', ...habits.map((_, i) => i), ...(habits.length < MOST
 const hint = () => (habits.length === 1 ? w.hintOne : w.hint);      // with a single one there is no page to let it go: it is said
 const openOne = () => habits.findIndex((h) => !did(h));
 const pictureOf = (name) => PICTURES.find(([, words]) => words.test(name))?.[0] ?? SPARE.find((s) => !habits.some((h) => h.i === s)) ?? 'star';
+/** A kept list, as far as it can be read: what has no name is left out; a picture or a day that cannot be one is replaced or dropped. */
+function read(list) {
+  const pictures = [...PICTURES.map(([p]) => p), ...SPARE], day = (d) => Number.isInteger(d) && d >= 0 && d < 1e6;
+  return (Array.isArray(list) ? list : []).filter((h) => typeof h?.n === 'string' && h.n.trim()).map((h) => ({ n: h.n, i: pictures.includes(h.i) ? h.i : pictureOf(h.n), d: Array.isArray(h.d) ? h.d.filter(day) : [] }));
+}
 /** Days in a row up to today, or up to yesterday while today is still open. */
 function inARow(h) { let n = 0, day = did(h) ? today : today - 1; while (did(h, day)) { n += 1; day -= 1; } return n; }
 function lineOf(h) {
@@ -260,7 +265,8 @@ app({
     return true;
   },
   start(g) {
-    w = WORDS[g.lang] ?? WORDS.en; habits = g.load('habits') ?? []; away = g.load('away') ?? []; closing = false; today = dayOf(g.now()); note = ''; busy = false; idea = 0;
+    w = WORDS[g.lang] ?? WORDS.en; habits = []; habits = read(g.load('habits')); away = [...habits.splice(MOST), ...read(g.load('away'))];       // more than there is room for wait with the ones let go
+    closing = false; today = dayOf(g.now()); note = ''; busy = false; idea = 0;
     view = habits.length ? 'pages' : 'hello'; page = openOne() < 0 ? 'sky' : openOne();       // the first one that is still open
     draw(g);
   },

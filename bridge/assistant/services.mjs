@@ -3,7 +3,8 @@
 // read; go() then calls exactly that, once. A change is never made here: it comes back as "Do this?" for a tap.
 // tells(): may the model that answers be shown what this one finds? What it may not be told is shown by code.
 import { connectorsFor } from '../connectors/index.mjs';
-import { calendarRequest, namedCalendar, namedRequest, calendars, eventsFrom, calendarAnswer, theList, todosPlain, todoRequest, choose, offer, flat, easyTodo, squash, onlyOn } from '../features/connect.mjs';
+import { calendarRequest, namedCalendar, namedRequest, calendars, eventsFrom, calendarAnswer, theList, todosPlain, todoRequest, offer, easyTodo, squash, onlyOn, lentTo, dayIn } from '../features/connect.mjs';
+import { choose, flat, serviceAnswer } from '../features/connect-service.mjs';
 import { fits, plain, HAN } from './phrases.mjs';
 import { mayUse } from './allowed.mjs';
 import { within, LOOK_MS } from './run.mjs';
@@ -108,8 +109,8 @@ function serviceStep({ c }, conn, asked, ctx) {
       const tools = await within(LOOK_MS, c.tools(conn.id, { signal: ctx.cancel }), ctx.cancel), has = (name) => tools.some((t) => t.on && t.name === name);
       const easy = asked.plain || asked.task ? asked : (c.find('todos').some((x) => x.id === conn.id) && easyTodo(asked.want)) || {};
       if (easy.plain && has('todos')) { plainly = () => todosPlain(c, conn, easy.when, ctx); return; }
-      if (easy.task && has('add_todo')) { const args = { text: easy.task.replace(/^./u, (x) => x.toUpperCase()) }; picked = { tool: { name: 'add_todo', reads: false }, args, plan: await c.plan(conn.id, 'add_todo', args) }; return; }
-      if (tells()) { picked = await choose(c, conn.id, asked.want, changes, ctx); return; }
+      if (easy.task && has('add_todo')) { const day = dayIn(easy.task), args = { text: (day?.text ?? easy.task).replace(/^./u, (x) => x.toUpperCase()), ...(day ? { due: day.due } : {}) }; picked = { tool: { name: 'add_todo', reads: false }, args, plan: await c.plan(conn.id, 'add_todo', args) }; return; }
+      if (tells()) { picked = await choose(c, conn, { ...asked, changes }, ctx, lentTo(ctx)); return; }
       // the model may not be told: code looks for the person's own words, when that is what was asked
       const about = changes ? '' : lookedFor(asked.want), search = about && searchOf(tools);
       if (search) picked = { tool: search.tool, args: { [search.field]: about } };
@@ -118,7 +119,9 @@ function serviceStep({ c }, conn, asked, ctx) {
       c.mayShow({ encrypted: ctx.encrypted });
       if (plainly) return { reply: await plainly() };
       if (!picked) return { cloud: true };
-      if (picked.none) return { trouble: say.noReads(conn.name) };
+      if (picked.none === 'off') return { trouble: say.noReads(conn.name) };
+      // why something cannot be done, and a thing named without its number (looked up once): as for one service alone
+      if (picked.none || picked.find) { const r = await serviceAnswer(c, conn, { ...asked, changes }, ctx, { ...lentTo(ctx), picked }); return r.tool ? { next: r.tool } : { trouble: r.reply }; }
       if (!picked.tool) return { trouble: say.unsure(conn.name) };
       if (!picked.tool.reads) return { next: offer(conn, picked.tool.name, picked.args, picked.plan) };
       return material(await c.call(conn.id, picked.tool.name, picked.args, { signal: ctx.cancel, encrypted: ctx.encrypted }));

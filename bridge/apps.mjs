@@ -354,7 +354,8 @@ export function makeStore(dir) {
       if (keep) { const { id: _, canUndo, ...now } = get(id); if (now.stays !== meta.stays) write(file(id, 'json'), JSON.stringify({ ...now, stays: meta.stays }, null, 1)); }
       if (keep) for (const ext of ['html', 'json']) { const text = readKept(file(id, ext)); if (text === null) throw missing(); write(file(id, `prev.${ext}`), text); }
       write(file(id, 'html'), html);
-      write(file(id, 'json'), JSON.stringify(meta, null, 1));
+      try { write(file(id, 'json'), JSON.stringify(meta, null, 1)); }
+      catch (e) { if (!keep) try { away([file(id, 'html')]); } catch { /* the first problem is the one to tell */ } throw e; }   // no page alone: it would be listed as a damaged app
     },
     /** Go back to the version from before the last change. */
     undo(id) {

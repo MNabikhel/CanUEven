@@ -184,7 +184,7 @@ function drawStar(g) {
   if (p.circle) shapes.push({ icon: 'people', at: [301, 34], size: 20, light: 8 }, { text: p.circle, at: [318, 34], size: 20, light: 4, room: 180 });
   if (walking && order.length > 1) shapes.push({ text: `${at + 1}/${order.length}`, at: [560, 34], size: 20, light: 4, align: 'right' });
   const [noteAs, fit] = noteSize(p.note), rows = noteAs < 20 ? 4 : fit, up = rows > 3 ? 1 : 0;             // a long note is written smaller, never cut
-  shapes.push({ text: name, at: [290, 80 - up * 10], size, bold: true, room: 272 }, ...(heard === 'done' ? [{ icon: 'check', at: [303, 124 - up * 18], size: 24 }] : []), { text: when, at: [heard === 'done' ? 322 : 291, 124 - up * 18], size: heard ? 20 : 24, light: today || heard === 'done' ? 15 : 4, room: heard === 'done' ? 240 : 270 }, { path: [291, 152 - up * 24, 560, 152 - up * 24], line: 4 });
+  shapes.push({ text: name, at: [290, 80 - up * 10], size, bold: true, room: 272 }, ...(heard === 'done' ? [{ icon: 'check', at: [303, 124 - up * 18], size: 26 }] : []), { text: when, at: [heard === 'done' ? 322 : 291, 124 - up * 18], size: heard ? 20 : 24, light: today || heard === 'done' ? 15 : 4, room: heard === 'done' ? 240 : 270 }, { path: [291, 152 - up * 24, 560, 152 - up * 24], line: 4 });
   const label = isNext(p) ? w.next : w.before;
   if (p.note && fresh !== 'missed') {
     shapes.push({ icon: 'speech', at: [301, [176, 176, 176, 169, 144][rows]], size: 20, light: 8 }, { text: label, at: [318, [175, 175, 175, 168, 143][rows]], size: 20, light: 4 }, { text: p.note, at: [291, [208, 208, 218, 216, 205][rows]], size: noteAs, light: isNext(p) ? 15 : 4, room: 270, lines: 4 });

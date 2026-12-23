@@ -93,7 +93,8 @@ cloud services, Microsoft's program and connected services.
   does not send the key to whatever program holds its address.
 - **No look-alike addresses.** Requests that name the computer by anything other than its
   network address, `localhost`, or a name you allowed are refused. This stops a web page
-  elsewhere from reaching CanUEven through your browser. No other website may call it.
+  elsewhere from reaching CanUEven through your browser. No other website may call it. A page
+  of another website is refused, also with the key.
 - **The computer's screens open only on the computer.** Home, Settings, Connectors, Apps and My
   things, with everything that can be set or deleted there, are served only to the computer
   itself. A phone that has the key still gets "not found". A request sent by another web page

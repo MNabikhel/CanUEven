@@ -103,6 +103,10 @@ const QUIZ_SEEN = `${QUIZ_RULES.replace('about well-known facts you are sure of'
 
 const BULLET = /^\s*(?:[-*•·–—]|\[[ xX]?\]|☐|□|\(?\d{1,2}[.):、]|[a-z][.)])\s*/u;
 /** The lines of a list out of the model's reply; [] if there are none to use. */
+/** "I'm sorry, but I can't help with that": a model that declines in words, with no list after it. */
+const DECLINES = /^(?:i['’]?m (?:sorry|not able|unable)|i am (?:sorry|not able|unable)|sorry[,.]|unfortunately,? i |i (?:can['’]?t|cannot|can not|won['’]?t|will not) (?:help|assist|make|create|provide|do|write|comply|list)|as an ai\b|(?:很|非常)?抱歉|对不起|對不起|我(?:无法|無法|不能)(?:帮|幫|协助|協助|提供|列|做|满足|滿足))/iu;
+export const declines = (reply) => { const lines = String(reply ?? '').split('\n').map((l) => l.trim()).filter(Boolean); return lines.filter((l) => BULLET.test(l)).length < 2 && DECLINES.test(lines[0] ?? ''); };
+
 export function readList(reply) {
   const lines = String(reply ?? '').split('\n').map((l) => l.trim()).filter(Boolean);
   const marked = lines.filter((l) => BULLET.test(l));
@@ -253,6 +257,7 @@ export default {
     if (asked.kind === 'list') {
       const { reply, raw, check } = await write({ system: LIST_RULES + (asked.picture ? LIST_SEEN : ''), want: ctx.text, enough: (t) => enough('list', t) });
       if (reply) return { reply };
+      if (declines(raw)) return { reply: ctx.zh ? await ctx.script('模型不愿意写这个清单。请换个说法。') : 'The model declined to make that list. Say it in other words.' };
       const items = readList(raw);
       if (items.length) return made({ kind: 'list', do: 'start', title: title(asked.topic), items }, check);
       return { reply: ctx.zh ? '模型没有写出清单，请换个说法再试一次。' : 'The model did not come up with a list. Say it another way and try again.' };

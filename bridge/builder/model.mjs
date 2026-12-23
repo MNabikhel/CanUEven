@@ -112,6 +112,13 @@ export function makeBuilder(env, questions, { workIq = false } = {}) {
   catch (e) { return { ...same, problem: `${e.message} Until then, apps are built by the model that answers questions.` }; }
 }
 
+/** A wish goes where it would have gone when it was made (then: the builder of that moment), or stays
+ *  nearer: never to a company that was chosen since, while it waited for the builds before it. */
+export function sameBuilder(then, who) {
+  if (who.provider.cloud && !(then.provider.cloud && then.service === who.service)) throw new Error('The settings were just changed. Ask again.');
+  return who;
+}
+
 /** What the screen Apps shows about it. No key, only whether one is saved. */
 export function builderView(env, builder) {
   const services = Object.fromEntries(['anthropic', 'openai'].map((id) => [id, {

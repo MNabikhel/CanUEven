@@ -335,6 +335,7 @@ export default {
         }
         if (now() - it.shownAt < EARLY_MS && it.mode !== 'list') return undefined;
         if (it.mode === 'list') {
+          if (it.busy) return undefined;
           const one = entries(it)[it.at];
           if (one.app?.ticket) choose(it, one.app); else if (one.app) runApp(one.app, it.lang); else { it.back = it.at; it.group = one.group; it.at = 0; it.note = ''; }
           return undefined;

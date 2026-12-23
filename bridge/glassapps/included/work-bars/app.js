@@ -65,8 +65,7 @@ function add(id, from, to) {                                // midnight splits i
 }
 function stop(now) {
   if (!k.since) return;
-  add(k.sel, k.since, now); k.since = 0; k.stopped = now;
-  tidyUp(now);
+  add(k.sel, k.since, now); k.since = 0; k.stopped = now;            // old days go when it is opened, not here: stopping takes nothing away
 }
 /** Four weeks are kept, and the projects that have time in them. */
 function tidyUp(now) {
@@ -319,9 +318,9 @@ function drawDay(g, day, name, wanted) {
   const now = ms(g), all = k.projects.map((p) => ({ p, time: had(p.id, day, now) })).filter((x) => x.time >= MIN || x.p === wanted).sort((a, b) => (b.p === wanted) - (a.p === wanted) || b.time - a.time);
   const list = all.slice(0, all.length > MOST ? MOST - 1 : MOST).map((x) => ({ name: x.p.name, time: x.time })), sum = all.reduce((n, x) => n + x.time, 0);
   if (all.length > MOST) list.push({ name: w.others, time: all.slice(MOST - 1).reduce((n, x) => n + x.time, 0) });
-  const most = scale(Math.max(0, ...list.map((x) => x.time)));
+  const full = scale(Math.max(0, ...list.map((x) => x.time)));
   return g.draw({
-    shapes: [...D.top(sum ? `${name}   ${long(sum)}` : name, clock(now)), ...(list.length ? jobs(list, 0, !!wanted, most) : D.sign('clock', w.nothing))],
+    shapes: [...D.top(sum ? `${name}   ${long(sum)}` : name, clock(now)), ...(list.length ? jobs(list, 0, !!wanted, full) : D.sign('clock', w.nothing))],
     words: inLines([`${name}: ${sum ? long(sum) : w.nothing}`, ...list.map((x) => `${short(x.name, 26)}: ${long(x.time)}`)]),
   });
 }
@@ -330,7 +329,7 @@ function drawLate(g) {
   const t = HEARD[lang] ?? HEARD.en;
   askLate({ now: () => g.now(), draw() {}, home() {} });                    // only the times to choose from
   const late = lateScreen(g);
-  return g.draw({ shapes: [...late.shapes, D.T(t.first, 16, 250, 20, { room: 544 })], words: `${late.words}\n${t.first}` });
+  return g.draw({ shapes: [...late.shapes, D.T(t.first, 288, 242, 20, { align: 'center', room: 550 })], words: `${late.words}\n${t.first}` });
 }
 /** The bars with this project as the large one, standing still. Nothing of it is kept. */
 function drawResting(g, p) { stop(ms(g)); k.sel = p.id; k.stopped = 0; screen = 'bars'; return draw(g); }

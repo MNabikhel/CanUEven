@@ -293,7 +293,7 @@ export async function readToolStream(body, { onProgress = null, allowed = [], on
     throw new Error(`The question was stopped: the model used "${forbidden}", which is not on the list of Work IQ tools it may use.`);
   }
   if (failure) throw Object.assign(new Error(String(failure.message ?? 'unknown error')), { lmStudio: failure });
-  if (!final) return { content, reasoning_content: reasoning, used, failed };
+  if (!final) throw Object.assign(new Error('The reply ended early.'), { said: '' });   // no chat.end: it is not the whole answer
   return {
     content: final.content || content, reasoning_content: final.reasoning_content || reasoning,
     used: final.used.length ? final.used : used, failed: final.failed.length ? final.failed : failed,

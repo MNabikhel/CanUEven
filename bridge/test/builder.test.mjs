@@ -325,6 +325,15 @@ for (const [service, model] of [['anthropic', 'claude-opus-5-6'], ['openai', 'gp
 test('the screen Apps is for this computer only', async () => {
   const r = await fetch(`http://127.0.0.1:${port}/k/${KEY}/pc/own-apps`, { headers: { 'X-Forwarded-For': '10.0.0.9' } }); assert.equal(r.status, 404);
 });
+test('a connections file that cannot be read takes neither the list of apps nor a new wish with it', async () => {
+  const file = path.join(dir, 'kept', 'connectors.json'); fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, '{"half');
+  try {
+    const shown = await page('pc/own-apps'); assert.equal(shown.status, 200, shown.error); assert.ok(Array.isArray(shown.apps)); assert.deepEqual([shown.connectors, shown.has], [[], []]);
+    answers = [reply('Water Again')]; const { id, error } = await page('pc/own-apps-build', { request: 'count my water', where: 'glasses' }); assert.ok(id, error);
+    await until(async () => { const n = await page(`do/builder-news?id=${id}`); assert.notEqual(n.state, 'failed', n.why); return n.state === 'ready'; });
+    assert.equal(fs.readFileSync(file, 'utf8'), '{"half', 'the file is left as it was');
+  } finally { fs.rmSync(file, { force: true }); }
+});
 
 // ---- what two reviews found ----
 test('things in the kitchen, words and parking are not wishes for an app', () => {

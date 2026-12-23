@@ -19,7 +19,7 @@ export const STYLE = `
 .chat .chat-btn.chat-next:hover { background: var(--c-next-over); }
 .chat .chat-link { text-decoration: underline; text-decoration-color: var(--c-edge); text-underline-offset: 5px; flex: none; }
 .chat .chat-quiet { position: relative; color: var(--c-soft); flex: none; }
-.chat .chat-quiet::after { content: ""; position: absolute; inset: -12px -8px; }
+.chat .chat-quiet::after { content: ""; position: absolute; inset: -12px 0 -12px -8px; }
 .chat .chat-quiet:hover { color: var(--c-ink); }
 /* what was said, small; what came of it, large; its button at the right edge */
 .chat-came { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 32px; align-items: end; padding-bottom: 16px; }
