@@ -41,7 +41,7 @@ export const ZH = {
   'The phone needs an encrypted way in': '手机需要加密连接', 'Work IQ is on, and no encrypted connection is set up.': 'Work IQ 开着，但还没有设置加密连接。', 'Open Settings': '打开“设置”',
   'Add an address under': '请在“设置”里的 ', 'Away from this Wi-Fi': '“不在同一个 Wi-Fi 时”', 'in Settings, or switch on Tailscale on this computer.': ' 添加一个地址，或者在这台电脑上打开 Tailscale。', 'The guide': '说明书', 'explains both. The code appears by itself.': '里有这两种做法。二维码会自动出现。',
   // Home: which AI answers
-  'This computer': '这台电脑', 'Free and private: nothing you ask leaves this computer. It needs LM Studio.': '免费、私密：你问的内容不会离开这台电脑。需要 LM Studio。',
+  'This computer': '这台电脑', 'Free and private: what you ask is answered on this computer. It needs LM Studio.': '免费、私密：你问的内容在这台电脑上回答。需要 LM Studio。',
   'Download LM Studio': '下载 LM Studio', 'About 700 MB, from lmstudio.ai. Install it and open it once.': '约 700 MB，来自 lmstudio.ai。安装后打开一次。',
   'Get it from': '从这里下载：', 'and install it.': '，然后安装。', 'Open it once.': '打开一次。',
   'Claude or ChatGPT': 'Claude 或 ChatGPT', 'Works at once, also on a small computer. Your questions go to Anthropic or OpenAI, and the company charges you for each one.': '马上就能用，配置低的电脑也可以。你的问题会发送到 Anthropic 或 OpenAI，每次都由该公司向你收费。',
