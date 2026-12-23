@@ -1,5 +1,17 @@
 # lane-understands: the chosen model reads an order when no rule is sure
 
+## Not joined: what the next person has to do
+
+The main chat decided on 23 December at 03:07 UTC to keep the form **out** for now: it did better (30.7% to 36.3%,
+fewer unasked deeds by the blind reader), but the look at what can reach the model found one way in, the
+assistant's front end was being rebuilt at the same time, and the wait can be up to 5 seconds longer for those
+6 points. To take it up again:
+
+1. Merge the current development branch into `claude/lane-understands` and run `npm test`.
+2. Measure again, both ways, on the same sentences (below). Let somebody who did not write the form judge the
+   differences without being told which run is which.
+3. Have one new reader look only at what can reach the form's request. It has to find nothing.
+
 Branch `claude/lane-understands`. State at 01:55 UTC on 23 December: the full `npm test` (2980 passed, 0 failed,
 13 skipped) and `node test/real-day.mjs` pass with the development branch of 00:55 merged in. A second reader
 reviewed it and tried the yes-or-no screen in a browser, before the last changes to when the model is asked.
