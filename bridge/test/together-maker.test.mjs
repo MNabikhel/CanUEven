@@ -1,0 +1,68 @@
+// Making an app by talking with the maker: it can answer in words (SAY) without changing anything, offers one next idea
+// (NEXT), and hears the earlier sentences about this app. Everything that leaves for the model is looked at.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { makeMaker } from '../builder/maker.mjs';
+import { readReply } from '../builder/prompt.mjs';
+import { makeGlassStore } from '../glassapps/store.mjs';
+
+const COUNTER = `app({
+  start(g) { this.n = g.load('n') || 0; this.draw(g); },
+  draw(g) { g.draw({ shapes: [{ text: String(this.n), at: [288, 120], size: 120, align: 'center' }], words: 'Glasses: ' + this.n, bottom: 'Tap: one more' }); },
+  tap(g) { this.n++; g.save('n', this.n); this.draw(g); },
+});`;
+const reply = (before = '', after = '') => `${before}NAME: Water Count\nABOUT: Counts glasses of water\n\`\`\`js\n${COUNTER}\n\`\`\`${after}`;
+const until = async (fn) => { const end = Date.now() + 120000; for (;;) { const v = fn(); if (v) return v; if (Date.now() > end) throw new Error('that did not happen in time'); await new Promise((r) => setTimeout(r, 25)); } };
+
+function workshop(replies, cloud) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-together-')), store = makeGlassStore(dir, { included: path.join(dir, 'none') });
+  const sent = [], dropped = [], left = [...replies];
+  const provider = { cloud, ask: async (q) => { sent.push(JSON.stringify([q.system, q.history])); return { model: 'made-up', usage: { in: 1, out: 1 }, message: { content: left.shift() } }; } };
+  const runner = { open: async () => {}, close() {}, openNow: () => [], drop: (id) => dropped.push(id), fault: () => null };
+  let queue = Promise.resolve();
+  const maker = makeMaker({ store, runner, builder: () => ({ provider, service: cloud ? 'openai' : 'lmstudio' }), inTurn: (fn) => (queue = queue.then(fn)) });
+  const settled = (id) => until(() => { const n = maker.news(id); return n.state !== 'building' && n; });
+  const make = async (wish, how = {}) => { const { id } = maker.begin(wish, { from: 'glasses', tapped: true, ...how }); return settled(id); };
+  return { store, maker, sent, dropped, make };
+}
+
+for (const cloud of [true, false]) {
+  const who = cloud ? 'a cloud builder' : 'a model on this computer';
+  test(`${who}: a SAY answer changes nothing and comes back as words`, async () => {
+    const w = workshop([reply(), 'SAY: It could show a goal.\nIt could count cups too.\nNEXT: add a goal of 8'], cloud);
+    const made = await w.make('count my water'), code = w.store.code(made.id), was = w.store.get(made.id).updated;
+    w.dropped.length = 0;
+    const said = await w.make('what else could it do?', { id: made.id });
+    assert.equal(said.state, 'ready'); assert.equal(said.say, 'It could show a goal. It could count cups too.'); assert.equal(said.idea, 'add a goal of 8');
+    assert.equal(w.store.code(made.id), code); assert.equal(w.store.get(made.id).updated, was); assert.deepEqual(w.dropped, [], 'the app is not closed');
+  });
+}
+
+test('the next idea: once only, and never a long one or one that needs the internet; a reply without one is as before', async () => {
+  const w = workshop([reply('NEXT: add a goal\n'), reply('', '\nNEXT: add a goal'), reply('NEXT: show the weather for tomorrow\n'), reply('NEXT: add a very long row of everything you drank each day\n'), reply()], false);
+  const made = await w.make('count my water'); assert.equal(made.idea, 'add a goal');
+  for (const wish of ['bigger numbers', 'smaller numbers', 'bigger again', 'as before']) { const n = await w.make(wish, { id: made.id }); assert.equal(n.state, 'ready'); assert.equal('idea' in n, false, `${wish}: ${n.idea}`); assert.equal('say' in n, false); }
+});
+
+test('earlier sentences about the app go along: all of them to a model here, to a cloud service never a private one; its ideas not at all', async () => {
+  const earlier = ['count the cups too', 'my password is Zulu9', 'and the second one'];
+  for (const cloud of [true, false]) {
+    const w = workshop([reply('NEXT: add a goal\n'), reply()], cloud);
+    const made = await w.make('count my water'); w.sent.length = 0;
+    await w.make('do those two', { id: made.id, earlier });
+    assert.match(w.sent[0], /count the cups too.*and the second one/); assert.equal(w.sent[0].includes('Zulu9'), !cloud);
+    assert.equal(w.sent[0].includes('add a goal'), !cloud, 'ideas already offered are told to a model here only');
+  }
+});
+
+test('nothing is asked for on the computer screen, and SAY is not taken for a new app or from the computer', async () => {
+  const w = workshop([reply(), reply()], true);
+  const made = await w.make('count my water', { from: 'computer' });
+  assert.doesNotMatch(w.sent[0], /SAY:|NEXT:/);
+  await w.make('bigger', { id: made.id, from: 'computer' }); assert.doesNotMatch(w.sent[1], /SAY:|NEXT:/);
+  assert.equal(readReply('SAY: hello').say, undefined);
+  assert.equal(readReply('SAY: hello', { talk: true }).say, 'hello');
+});

@@ -1,0 +1,84 @@
+// "Build it with me": the app that is being made and shaped by talking stays the subject until it is
+// closed. One tap (or a spoken yes) at the start covers the changes asked for in that app. All of it
+// is in memory only, and ends by itself.
+
+export const QUIET_MS = 10 * 60000;        // after this long without a word about it, the app is not the subject any more
+const KEPT = 6;                            // the last sentences said about it
+const REOPEN_MS = 5000;                    // closed and opened again at once (a new version): that is not closing it
+
+/** now(): the clock. One session at a time: the app looked after last. */
+export function makeTogether({ now = Date.now } = {}) {
+  let s = null;
+  const live = () => {
+    if (s && (now() - s.at >= QUIET_MS || (s.closedAt && now() - s.closedAt >= REOPEN_MS))) s = null;
+    return s;
+  };
+  const end = () => { s = null; };
+  return {
+    end,
+    /** The app that is the subject: its id, or ''. An app that was just closed is not. */
+    id: () => (live() && !s.closedAt ? s.id : ''),
+    /** An app is built or changed from the glasses, or said something about. The same one: it goes on. */
+    start(id) {
+      if (live()?.id !== id) s = { id, at: now(), consent: null, said: [], ideas: [], idea: '', ignored: 0, closedAt: 0 };
+      s.at = now(); s.closedAt = 0;
+    },
+    /** The tap, or the yes: changes to this app may go to this company, with this key, until the session ends. */
+    allow(id, company, key) { this.start(id); s.consent = { company, key }; },
+    allowed: (id, company, key) => Boolean(live() && !s.closedAt && s.id === id && s.consent && s.consent.company === company && s.consent.key === key),
+    /** A sentence about the app. shared: it was said under the consent, so it may go to a cloud service later. */
+    remember(id, text, { shared = false } = {}) {
+      if (live()?.id !== id) return;
+      s.at = now();
+      s.said = [...s.said, { text: String(text), shared }].slice(-KEPT);
+    },
+    /** The sentences said before, for the model that makes the change. cloud: only the ones that may go. */
+    earlier: (id, { cloud = false } = {}) => (live()?.id === id ? s.said.filter((x) => !cloud || x.shared).map((x) => x.text) : []),
+    closed(id) { if (live()?.id === id) s.closedAt = now(); },
+    opened(id) { if (live()?.id === id && s.closedAt) s.closedAt = 0; },
+    // ---- the one idea ----
+    /** May an idea be shown? After two that were not taken, no more. */
+    ideasFor: (id) => (live()?.id === id && s.ignored < 2 ? [...s.ideas] : null),
+    showed(id, idea) {
+      if (live()?.id !== id || !idea || s.ideas.includes(idea)) return;
+      if (s.idea) s.ignored += 1;                                              // the one before it was left
+      s.ideas.push(idea); s.idea = idea;
+    },
+    /** It was taken: its words, once; '' for none. */
+    take(id) { if (live()?.id !== id || !s.idea) return ''; const idea = s.idea; s.idea = ''; return idea; },
+    /** What is held, for "what do you know about me?": how many sentences. */
+    held: () => (live() ? s.said.length : 0),
+  };
+}
+
+/** The one session: the glasses are one person's. */
+export const together = makeTogether();
+
+// ---- what is said about the app, beyond the changes the builder already knows ----
+/** "that's it": the app is kept as it is, and is not the subject any more. */
+export const ENDS = /^(?:ok(?:ay)?[,. ]+)?(?:that['’]?s it|that['’]?s all|done|i['’]?m done|好了|就这样|就這樣|完成了)[.!。！]?$/i;
+export const DISLIKES = /^(?:(?:no,? )?(?:i )?(?:do not|don['’]?t) like (?:it|that)|not like that|that['’]?s (?:not right|wrong|worse)|我不喜欢|我不喜歡|不是这样|不是這樣|不要这样|不要這樣)[.!。！]?$/i;
+export const HOW_LONG = /^(?:how long(?: (?:will|does|is) (?:it|this)(?: going to)?(?: take)?| left| now)?|is it (?:ready|done)(?: yet)?|还要多久|還要多久|要多久|好了吗|好了嗎)[?.!。！？]?$/i;
+// what only the app on the display can be meant by; lists, timers and the calendar keep their own words
+const ELSEWHERE = /\b(?:lists?|timers?|alarms?|calendar|meetings?|reminders?|remind|shopping|notes?|messages?|e-?mails?)\b|清单|清單|计时|計時|闹钟|鬧鐘|日历|日曆|会议|會議|提醒|笔记|筆記|邮件|郵件/i;
+const SHAPES = /\b(?:make|move|put|show)\b.{0,30}\b(?:names?|title|numbers?|buttons?)\b|^no,? the other one[.!]?$|\bwhat (?:else )?(?:could|can|should) (?:we|it) (?:add|do|show)\b|\bwhy is it (?:blank|empty)\b|^(?:把)?(?:标题|標題|数字|數字)(?:放|大|小|改)|还能加什么|還能加什麼/i;
+/** Surely about the screen: the builder is asked before the other features. */
+export const shapes = (text) => SHAPES.test(text) && !ELSEWHERE.test(text);
+const ORDER = /^(?:(?:and|also|now|then|please|ok|okay)[, ]+)*(?:(?:can|could|would) you (?:please )?)?(?:make|turn|put|show|add|remove|move|change|hide|use|keep|count)\b/i;
+const OF_IT = /\b(?:it|this|that|one|app|screen|numbers?|title|goal|bigger|smaller|instead)\b/i;
+const WOULD = /\b(?:could|can|should) it\b|\b(?:can|could|should) we (?:add|show|have|make|count|put)\b|\b(?:what if|how about) (?:it|we)\b|^it (?:should|could|needs?|is (?:blank|empty|wrong|too)|looks? (?:wrong|odd|bad))\b/i;
+const ASKS = /^(?:which|is|are|how|what|why|who|where|when|do|does|did)\b/i;
+const ZH_PART = /应用|應用|屏幕上|螢幕上|标题|標題|数字|數字|(?<!其)它/, ZH_DO = /加|放|改|换|換|去掉|删|刪|显示|顯示|大|小/, ZH_ASKS = /什么|什麼|怎么|怎麼|多少|哪|吗|嗎/;
+const ZH_ORDER = /^(?:再)?(?:加上|加一个|加一個|去掉)/;
+/** Only perhaps about it: one card asks. A question, a wish to know how, and everyday talk are not. */
+export function mightShape(text) {
+  const t = String(text).trim();
+  if (shapes(t)) return true;
+  if (ASKS.test(t) || /\bhow to\b/i.test(t)) return false;
+  if (/\p{Script=Han}/u.test(t)) return !ZH_ASKS.test(t) && (ZH_ORDER.test(t) || (ZH_PART.test(t) && ZH_DO.test(t)));
+  return (ORDER.test(t) && OF_IT.test(t)) || /^(?:add|show|hide|remove) \S/i.test(t) || WOULD.test(t);
+}
+// what an app is made of: a change that names one of these clearly speaks of the app
+const PARTS = /\b(?:app|screen|display|numbers?|digits?|title|name|buttons?|colou?rs?|font|text|letters?|goal|score|count(?:er)?|total|picture|icon|lines?|tap|swipe|days?|streak)\b|^(?:please )?make (?:it|that) (?:bigger|smaller)\b|应用|應用|屏幕|螢幕|数字|數字|标题|標題|名字|按钮|按鈕|颜色|顏色|字|目标|目標|分数|分數|次数|次數|总数|總數|图|圖|天数|天數/i;
+/** Does the tap that was made cover this sentence? Only when it clearly speaks of the app; else one card asks again. */
+export const clearly = (text, name = '') => PARTS.test(text) || (Boolean(name) && String(text).toLowerCase().includes(String(name).toLowerCase()));

@@ -6,6 +6,7 @@ import { makeGlassStore, inWords } from '../glassapps/store.mjs';
 import { makeRunner } from '../glassapps/runner.mjs';
 import { dropHeard } from './hears.mjs';
 import { appOff, offSaid } from './off.mjs';
+import { together } from '../builder/together.mjs';
 import { mayUse } from '../assistant/allowed.mjs';
 import { zoneLine } from './connect.mjs';
 import { digits, namesIn, soundsApart } from '../glassapps/heard-names.mjs';
@@ -190,6 +191,7 @@ const glassapps = {
     'POST app-open': async (ctx, { body }) => {
       const { runner: run } = glassApps(ctx), { id, lang, hour12, zone } = need(body), l = langOf(lang);
       used(String(id));
+      together.opened(String(id));
       return run.open(String(id), { lang: l, hour12, ctx: lasting(Object.assign(ctx, { zone: String(zone ?? '').slice(0, 64) }), l) });
     },
     'GET app-look': async (ctx, { query }) => glassApps(ctx).runner.look(query.get('s'), query.get('n'), lasting(ctx, langOf(query.get('lang'))), ctx.cancel),
@@ -199,7 +201,12 @@ const glassapps = {
       if (sound && sound.length > MOST_SOUND) throw Object.assign(new Error('That recording is longer than 30 seconds.'), { status: 413 });
       return glassApps(ctx).runner.sound(b.s, { hear: b.hear, sound, words: b.words, why: b.why }, lasting(ctx, langOf(b.lang)));
     },
-    'POST app-close': async (ctx, { body }) => glassApps(ctx).runner.close(need(body).s),
+    // closed by the person: it is not the subject any more (a new version opens again at once, and that is no close)
+    'POST app-close': async (ctx, { body }) => {
+      const { runner: run } = glassApps(ctx), s = need(body).s, app = run.openNow().find((o) => o.session === s)?.app;
+      if (app) together.closed(app);
+      return run.close(s);
+    },
     'GET app-reminders': async (ctx) => ({ reminders: glassApps(ctx).runner.reminders().map((r) => ({ ...r, in: r.at - Date.now() })), home: await glassApps(ctx).runner.home(ctx) }),
     'POST app-due': async (ctx, { body }) => glassApps(ctx).runner.due(need(body).id, ctx),
     'POST app-forget': async (ctx) => { glassApps(ctx).runner.forgetReminders(); return {}; },         // "forget everything"; what apps keep has its own button

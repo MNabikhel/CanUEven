@@ -202,7 +202,8 @@ export async function featureFor(text, ctx, features = FEATURES) {
   // Chinese said in many ways (chinese.mjs): a wish it knows is asked for in plain words, else the sentence as it is
   const plain = !here.length && !ctx.maker?.answering?.() && await inPlainChinese(text, ctx);
   // "should I add milk and set a timer?" changes nothing: the model answers it. A wish chinese.mjs knows is one.
-  if (!plain && onlyAsks(text) && !ctx.maker?.answering?.()) {
+  // (the builder keeps a question about the app being shaped: "what could we add?")
+  if (!plain && onlyAsks(text) && !ctx.maker?.answering?.() && !here.some((f) => f.name === 'builder')) {
     features.find((f) => f.name === 'kept')?.passed?.();                  // "forget that" no longer means the note from before it
     // a question about one's own notes is one too, and is still not for a cloud service
     const held = features.includes(keptWords) ? keptWords.match(text, ctx) : null;
@@ -212,7 +213,8 @@ export async function featureFor(text, ctx, features = FEATURES) {
     return about ? { feature: old, asked: about } : null;
   }
   if (plain) { const got = await first(plain, { ...ctx, text: plain, typed: true, unplain: text }, here, features, may); if (got) return got; }
-  const got = await first(text, ctx, here, features, may);
+  // the builder alone was asked and had nothing: the others are asked after all ("make it bigger")
+  const got = await first(text, ctx, here, features, may) ?? (here.length === 1 && here[0].name === 'builder' ? await first(text, ctx, [], features.filter((f) => f !== here[0]), may) : null);
   if (got) return got;
   const off = await offPart(text, ctx);
   return off ? { feature: switchedOff, asked: off } : null;
