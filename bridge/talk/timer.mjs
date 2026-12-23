@@ -146,6 +146,20 @@ const SAYS_IT = [`\\b(?:make|change|set|up|bump|turn|switch|bring|put|move|adjus
 const PUTS_RIGHT = /\b(?:no|nah|nope|not|sorry|actually|mean|meant|said|wanted|wanting|should|should've|supposed|must|make|change|changed|switch|correction|instead|rather|wrong|mistake|bad|oops|correct|in total|wait|better)\b/;
 const ZH_CHANGE = /(?:改|换|调|设|定|变|应该|该|说的?是|是|要|不是|不对|错了?|想说|我说|成|make|set|actually|sorry|不好意思|对不起|抱歉|no|wait)(?:一下|成|为|到|是|做|要|的|说|，|,|。|\s|change|make|to|it|个)*~|(?:短|长|少|多|不够)了.*~|~.{0,3}(?:才对|才行|才得行|才是)|^把.*~/iu;
 
+// ---- is it still running, and one that may not be there ---------------------------------
+const GOING = /^(?:is (?:the|my|that) (?:([\w'-]+(?: [\w'-]+)?) )??(?:timer|countdown) (?:still )?(?:running|going|on|counting(?: down)?|ticking|there)|(?:did|has) (?:the|my|that) (?:([\w'-]+(?: [\w'-]+)?) )??(?:timer|countdown) (?:stop|stopped|finished|finish|gone off|go off)(?: yet)?)$/;
+const ON_NAMED = /^how (?:much(?: time)?|long)(?: longer)?(?: is| have i got| do i have)?(?: there)?(?: still)?(?: left| to go)? on (?:the|my|that) (?:([\w'-]+(?: [\w'-]+)?) )??timer$/;
+const ZH_GOING = /^(?:我的|那个|这个)?([^，,。的]{0,6}?)的?(?:计时器?|定时器?|倒计时)(?:停了(?:[吗么]|没有?)|还在(?:走|跑|计时|响)(?:[吗么])?|还开着[吗么])$/u;
+/** Only asks: the glasses show the timer, or say that there is none of that name and list what runs. */
+function still(said, timers) {
+  const got = said.zh ? said.s.match(ZH_GOING) : measured(said).m.match(GOING) ?? measured(said).m.match(ON_NAMED);
+  if (!got || !timers) return null;
+  const name = got[1] ?? got[2];
+  return { tool: { kind: 'timer', do: 'show', ...(name ? { name } : {}) }, reply: said.zh ? '（在眼镜上打开）' : '(Opens on the glasses.)' };
+}
+// "close" is about what is on the display: it never cancels a timer
+const SHUT = /^(?:(?:ok|okay|now|just|please|and|then) )*(?:close|shut)(?: (?:it|that|this|down|now|please))*$/, ZH_SHUT = /^(?:帮我|请|把它|把这个|现在|先|就)*(?:关闭|关上|close)(?:它|这个|那个|了|吧)*$/u;
+
 /** Everything said to a timer that is there. here: it is what the sentence is about, on the display or just now changed. */
 function running(said, now, here) {
   const { zh } = said, last = now.about?.last, timers = now.about?.timers ?? now.timers ?? [], was = timers.map((t) => t.seconds);
@@ -159,6 +173,7 @@ function running(said, now, here) {
   const each = parts(read.m), adds = (m) => (zh ? ZH_MORE : MORE).test(m) || (!zh && /\bmore\b/.test(said.s));
   const weak = /^(?:wait|hang on|hold on|(?:just )?(?:one|a) (?:sec|second|minute|moment)|等一?下|等等)$/u;
   const got = (list) => list.some((r) => each.some((c) => r.test(c)));
+  if (here && last?.did !== 'rang' && each.length && each.every((c) => (zh ? ZH_SHUT : SHUT).test(c))) return { leave: true, reply: zh ? '好的。计时器还在。' : 'OK. The timer is still there.' };
   const talk = zh ? ZH_SAYS : SAYS, does = (what) => got(talk[what].far) || (here && got(talk[what].here));
   if (here && !zh && read.times.length === 1 && read.times[0].seconds <= 60 && !/\bmore|another|extra|add\b/.test(said.s) && does('pause')) return { say: 'Pause the timer' };     // "wait a sec"
   if (read.times.length) {
@@ -269,5 +284,5 @@ export function means(heard, now) {
     if ((last || here) && (said.zh ? ZH_UNDO : UNDO).test(c)) return tool('undo', said.zh ? '已恢复。' : 'Back as it was.');
     if ((last && !['start', 'rang'].includes(last.did)) || (kind === 'timer' && now.about.timers?.length > 1)) if ((said.zh ? ZH_OTHER : OTHER).test(c)) return tool('other', said.zh ? '换成另一个。' : 'The other one.');
   }
-  return byName(said, now.about?.timers ?? now.timers ?? []) ?? (runs ? running(said, now, Boolean(here)) : null) ?? several(said) ?? starts(said, now);
+  return byName(said, now.about?.timers ?? now.timers ?? []) ?? (runs ? still(said, (now.about?.timers ?? now.timers ?? []).length) : null) ?? (runs ? running(said, now, Boolean(here)) : null) ?? several(said) ?? starts(said, now);
 }
