@@ -72,3 +72,25 @@ screens came in while this work was running and were not trimmed here.
 ## Checks
 `npm test` on the merged tree: see the message to the main chat. One check (Look Up, showcase) fails when the
 computer's time zone is set to Asia/Dubai at night and passes without it; this lane changed nothing in that app or its check.
+
+## Second round (the chat, the assistant's cards, the first ten minutes)
+
+| From the start file to the first answer | Before | After |
+|---|---|---|
+| ChatGPT with your own key: presses | 10 and a scroll | 10, no scroll (the yes is brought into view) |
+| ChatGPT: words on the choosing screen / with the key pasted | 100 / 171 | 85 / 135 |
+| ChatGPT: controls on the choosing screen / with the key | 6 / 7 | 4 / 4 |
+| LM Studio not installed: words on choosing / model screen | 100 / 68 | 85 / 49 |
+| Decisions | the same | the same |
+
+- The "Next" button beside the key is gone: the key is recognised as it is put in. "More choices in Settings" shows
+  only when there is no key field (Work IQ on).
+- The chat's written help: 15 answers shorter (English 365 to 269 words, Chinese 640 to 499 characters).
+- "What the assistant may use": one sentence less, and the message for an unreadable file says that one tick turns
+  the whole list on again. The card that asks about remembering is unchanged.
+
+Sent to the owners of those files, not done here: start window and server messages (lane-firstday). lane-screens
+keeps every bottom line on the glasses.
+
+Not tried in this round: a real model, key, phone or glasses; the assistant's list and the memory card were pictured
+with made-up answers; the second reader did not look at this round.
