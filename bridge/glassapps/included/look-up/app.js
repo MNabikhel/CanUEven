@@ -217,7 +217,7 @@ function dome() {
   for (const p of sight.all.stars) { const xy = at(p); if (xy && p.mag < 3.2) out.push(dot(...xy, p.mag, 13)); }
   if (sight.sun.high > 0) { const [x, y] = at(sight.sun).map(Math.round); out.push({ circle: [x, y, 15], fill: 0 }, { icon: 'sun', at: [x, y], size: 26 }); }
   for (const b of sight.up) { const [x, y] = at(b); out.push(...body(b, x, y, 0.85, at)); }
-  [[n, cx, cy - r], [e, cx - r, cy], [s1, cx, cy + r], [w1, cx + r, cy]].forEach(([t, x, y]) => out.push({ circle: [x, y, 13], fill: 0 }, T(t, x, y, 20, { align: 'center', bold: true, light: 11 })));
+  [[n, cx, cy - r], [e, cx - r, cy], [s1, cx, cy + r], [w1, cx + r, cy]].forEach(([t, x, y]) => out.push({ circle: [x, y, 13], fill: 0 }, T(t, x, y, 20, { align: 'center', bold: true, light: 4 })));
   return out;
 }
 /** Out of the window: the part of the sky around one thing, with the ground, the compass and the lines. */
@@ -232,7 +232,7 @@ function view(b) {
   };
   const out = [], [x0, y0] = at(b) ?? [W2, mid], taken = [[x0, y0, 32, 32]];
   // a name is written only where nothing else is
-  const name = (text, x, y, light) => { const half = [...text].reduce((n, c) => n + (c > '\u2e7f' ? 9 : 5), 4); x = Math.round(x); y = Math.round(y); if (x - half < 2 || x + half > 574 || y < 12 || y > high - 10 || taken.some(([a, c, d, e]) => Math.abs(a - x) < d + half && Math.abs(c - y) < e + 10)) return; taken.push([x, y, half, 10]); out.push(T(text, x, y, 18, { align: 'center', light })); };
+  const name = (text, x, y, light) => { const half = [...text].reduce((n, c) => n + (c > '\u2e7f' ? 9 : 5), 4); x = Math.round(x); y = Math.round(y); if (x - half < 2 || x + half > 574 || y < 12 || y > high - 10 || taken.some(([a, c, d, e]) => Math.abs(a - x) < d + half && Math.abs(c - y) < e + 10)) return; taken.push([x, y, half, 10]); out.push(T(text, x, y, 20, { align: 'center', light })); };
   const names = [];
   for (const f of sight.all.figures) {
     out.push(...strokes(f.lines, at, 5));
@@ -245,7 +245,7 @@ function view(b) {
   if (b.high < 66) for (const [x, y] of line) if (x > -500 && x < 1076) ground.push(Math.round(x), Math.round(Math.min(y, 400)));
   if (ground.length >= 4) {
     taken.push(...line.map(([x, y]) => [x, y + 10, 26, 14])); out.push({ area: [...ground, ground.at(-2), 420, ground[0], 420], fill: 1 }, { path: ground, line: 9, width: 2 });
-    (zh ? ['北', '东北', '东', '东南', '南', '西南', '西', '西北'] : ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']).forEach((t, i) => { const xy = at({ wind: i * 45, high: 0 }); if (xy && xy[0] > 16 && xy[0] < 560 && xy[1] < high - 24) out.push(T(t, Math.round(xy[0]), Math.round(xy[1]) + 13, 18, { align: 'center', bold: true, light: 12 })); });
+    (zh ? ['北', '东北', '东', '东南', '南', '西南', '西', '西北'] : ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']).forEach((t, i) => { const xy = at({ wind: i * 45, high: 0 }); if (xy && xy[0] > 16 && xy[0] < 560 && xy[1] < high - 24) out.push(T(t, Math.round(xy[0]), Math.round(xy[1]) + 13, 20, { align: 'center', bold: true, light: 15 })); });
   }
   for (const o of sight.up) if (o.id !== b.id) { const xy = at(o); if (xy && xy[1] < high) { out.push(...body(o, ...xy, 0.9, at)); taken.push([...xy, 10, 8]); names.unshift([nameOf(o), xy[0], xy[1] - 22, 11]); } }
   for (const [text, x, y, l = 6] of names) name(text, x, y, l);
@@ -255,14 +255,14 @@ function view(b) {
 }
 function picture() {
   const c = cards[page];
-  if (c.b) return [...view(c.b), T(`${nameOf(c.b)}${c.later}`, 12, 193, 32, { bold: true, room: 400 }), T(`${page} / ${cards.length - 2}`, 566, 193, 18, { align: 'right', light: 7 }), T(c.more, 12, 220, 20, { light: 13, room: 554 }), T(c.about, 12, 243, 18, { light: 9, room: 554 })];
+  if (c.b) return [...view(c.b), T(`${nameOf(c.b)}${c.later}`, 12, 193, 36, { bold: true, room: 400 }), T(`${page} / ${cards.length - 2}`, 566, 193, 20, { align: 'right', light: 4 }), T(c.more, 12, 220, 20, { light: 15, room: 554 }), T(c.about, 12, 243, 20, { light: 4, room: 554 })];
   if (page) {
     // the fist: a hand at arm's length covers ten degrees
     const fist = (y, l) => ({ box: [92, y - 28, 84, 54], round: 16, line: l, width: 3, fill: 1 }), folds = (y, l) => [112, 134, 156].map((x) => ({ path: [x, y - 26, x, y - 2], line: l, width: 2 }));
-    return [{ path: [20, 232, 250, 232], line: 9, width: 2 }, ...[[204, 14], [148, 9], [92, 5]].flatMap(([y, l], i) => [fist(y, l), ...folds(y, l), T(`${(i + 1) * 10}°`, 212, y, 22, { light: l })]), { icon: 'star', at: [134, 34], size: 30 }, T(c.body[0], 292, 50, 24, { bold: true, room: 276, lines: 2 }), T(w.fist, 292, 124, 22, { light: 12, room: 276, lines: 3 }), T(w.clouds, 292, 208, 20, { light: 8, room: 276, lines: 3 })];
+    return [{ path: [20, 232, 250, 232], line: 9, width: 2 }, ...[[204, 14], [148, 9], [92, 5]].flatMap(([y, l], i) => [fist(y, l), ...folds(y, l), T(`${(i + 1) * 10}°`, 212, y, 20, { light: l })]), { icon: 'star', at: [134, 34], size: 30 }, T(c.body[0], 292, 50, 24, { bold: true, room: 276, lines: 2 }), T(w.fist, 292, 124, 20, { light: 15, room: 276, lines: 3 }), T(w.clouds, 292, 208, 20, { light: 4, room: 276, lines: 3 })];
   }
   const [head, ...rest] = c.body.filter(Boolean);
-  return [...dome(), T(abroad() ? (seenAt - seenNow < MIN ? w.nowWord : clock(seenAt)) : hour(seenAt), 270, 40, abroad() ? (zh ? 25 : 34) : 52, { bold: true, room: 190 }), T(zh ? place.cn : place.en, 566, 46, 22, { align: 'right', light: 9, room: 150 }), T(chosen ? rest[0] ?? head : head, 270, 116, 24, { bold: true, room: 296, lines: 3 }), T((chosen ? rest.slice(1) : rest).map((l) => (/[.。！!]$/.test(l) ? l : `${l}${zh ? '。' : '.'}`)).join(zh ? '' : ' '), 270, 200, 20, { light: 9, room: 296, lines: 4 })];
+  return [...dome(), T(abroad() ? (seenAt - seenNow < MIN ? w.nowWord : clock(seenAt)) : hour(seenAt), 270, 40, abroad() ? (zh ? 25 : 34) : 52, { bold: true, room: 190 }), T(zh ? place.cn : place.en, 566, 46, 20, { align: 'right', light: 4, room: 150 }), T(chosen ? rest[0] ?? head : head, 270, 116, 24, { bold: true, room: 296, lines: 3 }), T((chosen ? rest.slice(1) : rest).map((l) => (/[.。！!]$/.test(l) ? l : `${l}${zh ? '。' : '.'}`)).join(zh ? '' : ' '), 270, 200, 20, { light: 4, room: 296, lines: 4 })];
 }
 const dark1 = () => [...[[60, 40, 3], [150, 90, 2], [250, 34, 4], [356, 70, 2], [446, 30, 3], [530, 84, 2], [98, 118, 2], [488, 128, 3]].map(([x, y, r]) => ({ circle: [x, y, r], fill: 9 })), { path: [150, 90, 250, 34, 356, 70, 446, 30], line: 4, width: 1.5 }, { icon: 'moon', at: [288, 92], size: 72, light: 13 }];
 /** Takes a city, keeps it for next time, and turns to the planet that was named with it. */
@@ -272,8 +272,8 @@ function take(g, city, said) {
 }
 function draw(g) {
   const t = ms(g);
-  if (guess) { const ask = say(w.guess, { p: zh ? guess.city.cn : guess.city.en }); return put(g, { top: w.title, body: [ask], bottom: w.keysGuess }, [...dark1(), T(ask, 288, 186, 30, { align: 'center', bold: true, room: 550, lines: 2 })]); }
-  if (!place) return put(g, { top: w.title, body: wrong ? [say(w.unknown, { t: wrong })] : w.where, bottom: w.keysWhere }, [...dark1(), T(wrong ? say(w.unknown, { t: wrong }) : w.where[0], 288, 166, 28, { align: 'center', bold: true, room: 550, lines: 3 }), ...(wrong ? [] : [T(`${w.where[2]} ${w.where[3]}`, 288, 224, 20, { align: 'center', light: 9, room: 550, lines: 2 })])]);
+  if (guess) { const ask = say(w.guess, { p: zh ? guess.city.cn : guess.city.en }); return put(g, { top: w.title, body: [ask], bottom: w.keysGuess }, [...dark1(), T(ask, 288, 186, 24, { align: 'center', bold: true, room: 550, lines: 2 })]); }
+  if (!place) return put(g, { top: w.title, body: wrong ? [say(w.unknown, { t: wrong })] : w.where, bottom: w.keysWhere }, [...dark1(), T(wrong ? say(w.unknown, { t: wrong }) : w.where[0], 288, 166, 24, { align: 'center', bold: true, room: 550, lines: 3 }), ...(wrong ? [] : [T(`${w.where[2]} ${w.where[3]}`, 288, 224, 20, { align: 'center', light: 4, room: 550, lines: 2 })])]);
   if (!cards.length || Math.abs(t - drawn) > 60000) { build(t); drawn = t; if (wanted) page = Math.max(0, cards.findIndex((c) => c.b?.id === wanted)); wanted = ''; }
   page = Math.max(0, Math.min(cards.length - 1, page));
   return put(g, { top: `${w.title}   ${hour(t)}   ${page + 1}/${cards.length}`, body: cards[page].body, bottom: page === cards.length - 1 ? w.keysLast : w.keys }, picture());
@@ -302,8 +302,8 @@ app({
     try { text = String(await g.listen(w.hint) ?? '').trim(); } finally { busy = false; }
     const city = text ? cityIn(text) : null;
     if (city?.guess) guess = { city, said: text }; else if (city) take(g, city, text); else if (text && !place) wrong = text.slice(0, 40);
-    else if (text) return put(g, { top: w.title, body: [say(w.unknown, { t: text.slice(0, 40) })], bottom: w.keys }, [...dark1(), T(say(w.unknown, { t: text.slice(0, 40) }), 288, 186, 26, { align: 'center', bold: true, room: 540, lines: 3 })]);
-    else if (!text) return put(g, { top: w.title, body: [w.deaf, '', w.hint], bottom: w.keysDeaf }, [...dark1(), T(w.deaf, 288, 166, 28, { align: 'center', bold: true, room: 550, lines: 2 }), T(w.hint, 288, 224, 22, { align: 'center', light: 9, room: 550 })]);
+    else if (text) return put(g, { top: w.title, body: [say(w.unknown, { t: text.slice(0, 40) })], bottom: w.keys }, [...dark1(), T(say(w.unknown, { t: text.slice(0, 40) }), 288, 186, 24, { align: 'center', bold: true, room: 540, lines: 3 })]);
+    else if (!text) return put(g, { top: w.title, body: [w.deaf, '', w.hint], bottom: w.keysDeaf }, [...dark1(), T(w.deaf, 288, 166, 24, { align: 'center', bold: true, room: 550, lines: 2 }), T(w.hint, 288, 224, 20, { align: 'center', light: 4, room: 550 })]);
     draw(g);
   },
   up(g) { if (guess) guess = null; else page -= 1; draw(g); },

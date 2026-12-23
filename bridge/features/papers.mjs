@@ -15,6 +15,7 @@ import crypto from 'node:crypto';
 import { isChinese, languageNote, plainSaveError, asText, readText, writeText } from '../lib.mjs';
 import { readApart } from '../papers/read.mjs';
 import { withoutStepwise } from './said.mjs';
+import { ownOff, offSaid } from './off.mjs';
 import { numbersAgree } from '../papers/numbers.mjs';
 import { answersKind, near, titleOf, takeApart, find, around, keyOf, lookFor, sentences, wordsOf } from '../papers/find.mjs';
 
@@ -381,11 +382,32 @@ export async function findInPapers(ctx, about) {
   return find(await openPapers(ctx), about, { simple: simple.of }).slice(0, 2).map((p) => `"${p.key}" (${placeOf(p, ctx.zh)})`);
 }
 export async function papersWant(text, ctx) {
-  let list = []; try { list = listPapers(ctx); } catch { /* the folder cannot be opened: said when the question is for the papers (run) */ }
   if (/[\u3400-\u9fff]/.test(text)) await loadSimple();
+  // switched off for the assistant: not even the names are read, so only "my papers" in as many words is taken
+  if (ownOff(ctx, 'own:papers')) { const said = papersRequest(withoutStepwise(text) || text, []); return said && !said.maybe ? { ...said, off: true } : null; }
+  let list = []; try { list = listPapers(ctx); } catch { /* the folder cannot be opened: said when the question is for the papers (run) */ }
   const want = papersRequest(withoutStepwise(text) || text, list);
   // "how much space is in my documents" is a question for the model, unless the papers speak of it
   return want && (!want.maybe || find(await openPapers(ctx, want.only), want.question, { simple: simple.of }).length > 0) ? want : null;
+}
+
+/** Chinese in Simplified characters, for comparing: a function (text) -> text. */
+export async function toSimple() { await loadSimple(); return simple.of; }
+/** The sentences of all papers that hold a word, word for word and without a model (features/brief.mjs): [{ id, name, page, text }], at most
+ *  `most`, those of the newest paper first. word: one word (or a Chinese name); holds(text) has the last say. */
+export async function sentencesWith(ctx, word, holds, most = 3) {
+  await loadSimple();
+  const [key] = wordsOf(simple.of(word)), out = [];
+  if (!key) return out;
+  for (const p of await openPapers(ctx)) {
+    const at = new Set([...p.where].flatMap(([w, list]) => (w === key || (w[0] === key[0] && w.length > 3 && near(w, key, 1)) ? list : [])));
+    for (const n of [...at].sort((a, b) => a - b)) {
+      const text = p.all[n].heading ? keyOf(p, n) : p.all[n].text;
+      if (holds(simple.of(p.all[n].text))) out.push({ id: p.id, name: p.name, page: p.all[n].page, text });
+      if (out.length >= most) return out;
+    }
+  }
+  return out;
 }
 
 export default {
@@ -398,12 +420,15 @@ export default {
   ready(ctx) { try { return listPapers(ctx).length > 0; } catch { return false; } },
   async match(text, ctx) {
     questionFirst();
+    if (ownOff(ctx, 'own:papers')) { shown = null; return papersWant(text, ctx); }
     const want = await papersWant(text, ctx) ?? goesOn(text);
     const ours = want && (!want.maybe || find(await openPapers(ctx, want.only), want.question, { simple: simple.of }).length > 0);
     if (!ours) shown = null;
     return ours ? want : null;
   },
   async run(want, ctx) {
+    const off = ownOff(ctx, 'own:papers');
+    if (off) return offSaid(ctx, off);
     const list = listPapers(ctx), t = ctx.zh ? HOW.zh : HOW.en;
     if (!list.length) return { reply: t.none };
     if (want.do === 'how') return { reply: t.how };
@@ -428,7 +453,7 @@ export default {
   },
   passed() { shown = null; },
   forget() { shown = null; },
-  phone: { 'POST papers-plain': plainLine },
+  phone: { 'POST papers-plain': (ctx, it) => (ownOff(ctx, 'own:papers') ? { plain: '' } : plainLine(ctx, it)) },
   pc: {
     'GET papers': (ctx) => ({ papers: listPapers(ctx), plain: modelIsHere(ctx.cfg), most: MOST_FILE }),
     'GET papers-text': (ctx, { query }) => ({ text: textOf(ctx, query.get('id')) }),

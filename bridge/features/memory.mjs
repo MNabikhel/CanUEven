@@ -171,6 +171,7 @@ const MEMORY = {
     }
     let found = search(together(ctx.folder), { about: asked.about, from: asked.from, to: asked.to, limit: 40 });
     if (asked.asked) found = found.filter((l) => !isStatement(l.said));
+    if (asked.stated) found = found.filter((l) => isStatement(l.said) && /\b(?:i|i'm|i've|my|we|our)\b|我/i.test(l.said));      // said about themselves, not an order to CanUEven
     if (!found.length && !asked.sure) return null;
     if (asked.last) found = found.sort((a, b) => b.at - a.at).slice(0, 1);
     // what was stated comes before what was only asked

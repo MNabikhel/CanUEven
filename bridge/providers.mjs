@@ -34,9 +34,32 @@ const MINUTE = 60000;
 
 // What the servers and services say when a request is longer than the model can read: LM Studio, llama.cpp and
 // others ("the number of tokens to keep ... context length", "exceeds the available context size"), OpenAI, Claude.
-const TOO_LONG = /context[ _-]?(?:length|size|window|limit|overflow)|tokens to keep|(?:prompt|input) is too long/i;
+const TOO_LONG = /context[ _-]?(?:length|size|window|limit|overflow)|tokens to keep|n_keep[^\n]*n_ctx|(?:prompt|input) is too long/i;
+// a model that could not be loaded "for a context length of 32768" is not a question that is too long
+const NOT_LOADED = /(?:fail(?:ed)?|unable|could ?n[o']t|cannot|can't|error)[^.\n]{0,40}\bload/i;
 /** Marks an error that says so. said: the server's own words. */
-const mark = (error, said) => (TOO_LONG.test(String(said ?? '')) ? Object.assign(error, { tooLong: true }) : error);
+const mark = (error, said) => (TOO_LONG.test(String(said ?? '')) && !NOT_LOADED.test(String(said ?? '')) ? Object.assign(error, { tooLong: true }) : error);
+
+// How long one answer may take, the time to load a model included. ANSWER_MS: a model that has gone quiet is stopped then. One that is still writing
+// goes on, while no pause is longer than a sixth of that, and never past MOST_MS: the phone waits 330 seconds, up
+// to 60 of which can go on turning speech into text.
+const ANSWER_MS = 180000, MOST_MS = 260000;
+
+/** Watches the time of one request. ms: as ANSWER_MS. end: when it is over however much still arrives (a clock time).
+ *  -> { signal (also aborted with cancel), over (aborted: the time ran out), piece() (something arrived), done() } */
+function patience(ms, end, cancel) {
+  const over = new AbortController(), quiet = Date.now() + ms;
+  let last = 0, timer;
+  const look = () => {
+    const left = Math.min(end, Math.max(quiet, last + ms / 6)) - Date.now();
+    if (left > 0) timer = setTimeout(look, left).unref();
+    else over.abort(new DOMException('The answer took too long.', 'TimeoutError'));
+  };
+  look();
+  return { signal: cancel ? AbortSignal.any([cancel, over.signal]) : over.signal, over: over.signal, piece: () => { last = Date.now(); }, done: () => clearTimeout(timer) };
+}
+/** The error for that, marked: what was written by then is kept (server.mjs). */
+const tooSlow = (words) => Object.assign(new Error(words), { slow: true });
 
 /** The conversation without its oldest turn, or null when only what is needed is left. A picture goes with the first question. */
 function withoutOldest(history, needs) {
@@ -93,7 +116,7 @@ function creditAware(company, check, ask, isOut) {
   let out = false;
   return {
     model: async (opts) => {
-      if (out) throw new Error(`The ${company} account is out of credit. Add credit at ${company}, or choose LM Studio in Settings. After adding credit, ask a question, so that CanUEven tries again.`);
+      if (out) throw Object.assign(new Error(`The ${company} account is out of credit. Add credit at ${company}, or choose LM Studio in Settings. After adding credit, ask a question, so that CanUEven tries again.`), { code: 'no credit' });
       return check(opts);
     },
     ask: async (question) => {
@@ -123,7 +146,7 @@ const NO_AI = { en: 'No AI is chosen yet. Open Home and choose where the answers
 // Models that were in memory since CanUEven started: whatever their size says, this computer can load them (a graphics
 // card has memory of its own), so nobody is told that they are too big once LM Studio has put them away.
 const didLoad = new Set();
-export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, retryMs = 2500, memory = 0, context = 0, here = () => true }) {
+export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, retryMs = 2500, memory = 0, context = 0, here = () => true, answerMs = ANSWER_MS, mostMs = MOST_MS }) {
   const headers = apiKey ? { Authorization: `Bearer ${apiKey}` } : {};
   const nativeBase = url.replace(/\/v1$/, '');
   const says = cloud ? {
@@ -154,17 +177,18 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     return Object.assign(new Error(none ? NO_AI.en : says.unreachable), { code: 'unreachable', ...(none ? { none: NO_AI } : {}) });
   }
 
-  /** plain: hand back a 401 or 403 as it is, for a caller that explains it itself. */
+  /** plain: hand back a 401 or 403 as it is, for a caller that explains it itself.
+   *  timeoutMs 0: the time is watched by the caller, whose signal cancel is (patience). */
   async function call(target, init = {}, timeoutMs = 5000, cancel = null, plain = false) {
     if (apiKey && oddKey(apiKey)) throw Object.assign(new Error(oddKeyWords(cloud ? 'key' : 'token')), { code: 'token' });   // see lib.mjs
-    const signal = cancel ? AbortSignal.any([AbortSignal.timeout(timeoutMs), cancel]) : AbortSignal.timeout(timeoutMs);
+    const signal = !timeoutMs ? cancel : cancel ? AbortSignal.any([AbortSignal.timeout(timeoutMs), cancel]) : AbortSignal.timeout(timeoutMs);
     let r;
     try {
       // A redirect is not followed: it would carry the question, the conversation and the key
       // to an address the settings never named.
       r = await fetch(target, { ...init, headers: { ...headers, ...init.headers }, signal, redirect: 'manual' });
     } catch (e) {
-      if (e.name === 'TimeoutError') throw new Error(says.slow);
+      if (e.name === 'TimeoutError') throw tooSlow(says.slow);
       if (cancel?.aborted) throw new Error('The question was cancelled.');
       throw unreachable();
     }
@@ -192,8 +216,13 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     const why = await problem(r);
     return r.status === 429 ? new Error(why) : mark(new Error(why), why);
   }
+  /** A reply that says it went well and holds an error in place of the answer: the server's reason is kept. */
+  const inPlace = (error) => {
+    const said = String((typeof error === 'string' ? error : error?.message) || 'no reason given').replace(/\s+/g, ' ').trim();
+    return Object.assign(new Error(`${cloud ? name : 'The model server'} could not answer: ${said}`.slice(0, 300)), { reason: said });
+  };
   /** Why no whole reply came. */
-  const ended = (e, cancel) => (cancel?.aborted ? new Error('The question was cancelled.') : e.name === 'TimeoutError' ? new Error(says.slow) : mark(new Error(brokeOff(e)), e.said));
+  const ended = (e, cancel) => (cancel?.aborted ? new Error('The question was cancelled.') : e.reason ? mark(e, e.reason) : e.name === 'TimeoutError' ? tooSlow(says.slow) : mark(new Error(brokeOff(e)), e.said));
 
   const cloudModel = remembered(async () => {
     const r = await call(`${url}/models/${encodeURIComponent(wanted)}`, {}, 15000);
@@ -258,7 +287,8 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
   // this bridge started, and a 5xx from the local server is tried once more after a moment.
   let loadingNow = null;
 
-  async function ask({ system, history, onProgress = null, cancel = null, most = 0, timeoutMs = 180000, workIq = null, lookUp = null, think = true, count = false, needs = 0 }) {
+  async function ask({ system, history, onProgress = null, cancel = null, most = 0, timeoutMs = answerMs, workIq = null, lookUp = null, think = true, count = false, needs = 0 }) {
+    const began = Date.now();                                            // a load counts too: the phone's wait has begun
     if (loadingNow) await loadingNow.catch(() => {});
     let id, effort = '', canThinkLess = false;
     if (cloud) ({ id } = await model({ retry: true }));
@@ -278,13 +308,19 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
       if (!lookUp) throw new Error('Work IQ is on, but its program is not available.');
       return askWithLookUps({ ...more, lookUp });
     }
-    return asFits({ history, needs, onProgress, plain: says.tooLong }, (talk, show) => askOnce({ id, system, history: talk, onProgress: show, cancel, most, timeoutMs, effort, count, canThinkLess }));
+    const end = Math.max(began + Math.max(timeoutMs, mostMs), Date.now() + timeoutMs / 6);   // after a very long load there is still a moment
+    return asFits({ history, needs, onProgress, plain: says.tooLong }, async (talk, show) => {
+      const time = patience(timeoutMs, end, cancel);
+      try {
+        return await askOnce({ id, system, history: talk, onProgress: show && ((p) => { time.piece(); show(p); }), cancel, signal: time.signal, most, effort, count, canThinkLess });
+      } finally { time.done(); }
+    });
   }
-  async function askOnce({ id, system, history, onProgress, cancel, most, timeoutMs, effort, count, canThinkLess }) {
+  async function askOnce({ id, system, history, onProgress, cancel, signal, most, effort, count, canThinkLess }) {
     const send = () => call(`${url}/chat/completions`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body(id, [{ role: 'system', content: system }, ...history], Boolean(onProgress), most, effort, count)),
-    }, timeoutMs, cancel);
+    }, 0, signal);
     let r = await send();
     if (!cloud && r.status >= 500) {
       await r.arrayBuffer().catch(() => {});
@@ -310,8 +346,12 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
       else {
         const said = await r.json(), choice = said.choices?.[0];
         spent = said.usage;
+        if (!choice && said.error) throw inPlace(said.error);
         message = choice?.finish_reason === 'length' && choice.message ? { ...choice.message, stopped: 'length' } : choice?.message;
+        if (choice?.message?.refusal || choice?.finish_reason === 'content_filter') message = { declined: true };
       }
+      // OpenAI declined, or its filter left the answer out: said the way Claude's refusal is
+      if (cloud && message?.declined) return { refused: true, message: { content: `(${name} declined to answer that.)` }, model: id, ...(count && spent ? { usage: { in: Number(spent.prompt_tokens) || 0, out: Number(spent.completion_tokens) || 0 } } : {}) };
       return { message, model: id, canThinkLess, ...(count && spent ? { usage: { in: Number(spent.prompt_tokens) || 0, out: Number(spent.completion_tokens) || 0 } } : {}) };
     } catch (e) {
       throw ended(e, cancel);
@@ -325,11 +365,19 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),
   }, timeoutMs, cancel, true);
 
-  const askWithWorkIq = ({ history, needs, onProgress, ...more }) => asFits({ history, needs, onProgress, plain: says.tooLong }, (talk, show) => workIqOnce({ ...more, history: talk, onProgress: show }));
-  async function workIqOnce({ id, system, history, onProgress, cancel, most, timeoutMs, workIq }) {
+  const askWithWorkIq = ({ history, needs, onProgress, timeoutMs, cancel, ...more }) => {
+    const end = Date.now() + Math.max(timeoutMs, mostMs);
+    return asFits({ history, needs, onProgress, plain: says.tooLong }, async (talk, show) => {
+      const time = patience(timeoutMs, end, cancel);
+      try {
+        return await workIqOnce({ ...more, history: talk, onProgress: show && ((p) => { time.piece(); show(p); }), cancel, limit: time.signal });
+      } finally { time.done(); }
+    });
+  };
+  async function workIqOnce({ id, system, history, onProgress, cancel, limit, most, workIq }) {
     const stop = new AbortController();                                  // cuts the request off if a tool outside the list is used
-    const signal = cancel ? AbortSignal.any([cancel, stop.signal]) : stop.signal;
-    const send = () => nativeChat(workIqRequest({ model: id, system, history, workIq, most: most || maxTokens }), timeoutMs, signal);
+    const signal = AbortSignal.any([limit, stop.signal]);
+    const send = () => nativeChat(workIqRequest({ model: id, system, history, workIq, most: most || maxTokens }), 0, signal);
     let r = await send();
     if (r.status >= 500) {                                               // the model was being swapped: once more, as above
       await r.arrayBuffer().catch(() => {});
@@ -351,7 +399,8 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     } catch (e) {
       if (stopped || e.stopped) throw e;
       if (e.lmStudio) throw mark(new Error(workIqProblem(200, JSON.stringify({ error: e.lmStudio }), workIq)), e.message);
-      throw new Error(cancel?.aborted ? 'The question was cancelled.' : e.name === 'TimeoutError' ? says.slow : 'The model server stopped in the middle of its reply.');
+      if (!cancel?.aborted && e.name === 'TimeoutError') throw tooSlow(says.slow);
+      throw new Error(cancel?.aborted ? 'The question was cancelled.' : 'The model server stopped in the middle of its reply.');
     }
   }
 
@@ -373,7 +422,9 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
       const got = await asFits({ history, needs, onProgress: show, plain: says.tooLong }, async (talk, show) => {
         history = talk;
         const data = { ...body(id, [{ role: 'system', content: `${system} ${WORK_IQ_SYSTEM}` }, ...talk, ...messages], true, most), ...(mayLookUp ? { tools } : {}) };
-        const send = () => call(`${url}/chat/completions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }, timeoutMs, cancel);
+        const time = patience(timeoutMs, Date.now() + Math.max(timeoutMs, mostMs), cancel);
+        const send = () => call(`${url}/chat/completions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }, 0, time.signal);
+        try {
         let r = await send();
         if (r.status >= 500) {                                             // the model was being swapped: once more, as above
           await r.arrayBuffer().catch(() => {});
@@ -382,10 +433,12 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
         }
         if (!r.ok) throw await refused(r);
         try {
-          if ((r.headers.get('content-type') || '').includes('text/event-stream')) return await readChatStream(r.body, show);
-          const choice = (await r.json()).choices?.[0];
+          if ((r.headers.get('content-type') || '').includes('text/event-stream')) return await readChatStream(r.body, (p) => { time.piece(); show(p); });
+          const said = await r.json(), choice = said.choices?.[0];
+          if (!choice && said.error) throw inPlace(said.error);
           return { ...(choice?.message ?? {}), ...(choice?.finish_reason === 'length' ? { stopped: 'length' } : {}) };
         } catch (e) { throw ended(e, cancel); }
+        } finally { time.done(); }
       });
       left += got.left ?? 0;
       const said = splitReply(got.content ?? '', got.reasoning_content ?? '');
@@ -545,8 +598,8 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
 
 // ---- Claude, through Anthropic's own SDK --------------------------------------------------------
 //   checkMs: the longest wait for the status check (the model is there, the key is accepted)
-export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkMs = 15000 }) {
-  const name = 'Anthropic';
+export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkMs = 15000, answerMs = ANSWER_MS, mostMs = MOST_MS }) {
+  const name = 'Anthropic', BROKE_OFF = 'Anthropic stopped in the middle of its reply.';
   const id = wanted || 'claude-opus-5-5';
   let sdk = null, client = null;
 
@@ -568,7 +621,7 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkM
     // Before the cancel line: when our own deadline aborts the request, the SDK reports it as
     // a user abort. A time-out is a connection error to the SDK, but nothing is wrong with
     // the internet connection, so it is not called one.
-    if (deadline?.aborted || e instanceof sdk.APIConnectionTimeoutError) return new Error('Anthropic took too long to answer.');
+    if (deadline?.aborted || e instanceof sdk.APIConnectionTimeoutError) return tooSlow('Anthropic took too long to answer.');
     if (cancel?.aborted || e instanceof sdk.APIUserAbortError) return new Error('The question was cancelled.');
     if (e instanceof sdk.AuthenticationError) return new Error('Anthropic did not accept the API key. Check it in the settings.');
     if (e instanceof sdk.APIError && e.status >= 300 && e.status < 400) return new Error("Anthropic tried to pass CanUEven's request on to another address, so it was not sent. Check ANTHROPIC_BASE_URL in bridge/.env, or leave it empty.");
@@ -584,6 +637,8 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkM
     if (e instanceof sdk.RateLimitError) return new Error('Anthropic says: too many requests right now. Try again in a moment.');
     if (e instanceof sdk.APIConnectionError) return new Error("Can't reach Anthropic. Check this PC's internet connection.");
     if (e instanceof sdk.APIError) return mark(new Error(`Anthropic could not answer: ${reason}`.slice(0, 300)), reason);
+    // the SDK's own words for a stream that ended with nothing whole in it
+    if (e instanceof sdk.AnthropicError && /stream ended|without sending any chunks|message_stop/i.test(e.message)) return new Error(BROKE_OFF);
     if (/auth|api[ _-]?key|credential/i.test(e?.message ?? '')) return new Error('No Anthropic API key is saved. Add it in the settings.');
     return e;
   }
@@ -620,11 +675,15 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkM
       .map((m) => ({ id: m.id, name: m.display_name || m.id }));
   }
 
-  async function ask({ system, history, onProgress = null, cancel = null, most = 0, timeoutMs = 180000, effort = 'low', count = false, needs = 0 }) {
+  async function ask({ system, history, onProgress = null, cancel = null, most = 0, timeoutMs = answerMs, effort = 'low', count = false, needs = 0 }) {
     await start();
-    return asFits({ history, needs, onProgress, plain: `That is too much for ${name} to read at once. Ask something shorter.` }, (talk, show) => askOnce({ system, history: talk, onProgress: show, cancel, most, timeoutMs, effort, count }));
+    const end = Date.now() + Math.max(timeoutMs, mostMs);
+    return asFits({ history, needs, onProgress, plain: `That is too much for ${name} to read at once. Ask something shorter.` }, async (talk, show) => {
+      const time = patience(timeoutMs, end, cancel);
+      try { return await askOnce({ system, history: talk, onProgress: show, cancel, time, most, timeoutMs, effort, count }); } finally { time.done(); }
+    });
   }
-  async function askOnce({ system, history, onProgress, cancel, most, timeoutMs, effort, count }) {
+  async function askOnce({ system, history, onProgress, cancel, time, most, timeoutMs, effort, count }) {
     const base = { model: id, max_tokens: most || maxTokens || 16000, system, messages: history.map(({ role, content }) => ({ role, content })) };
     // The short answers wanted here need little effort (building an app asks for more). If the
     // model declines a question for safety reasons, Anthropic re-runs it on another Claude
@@ -632,8 +691,8 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkM
     // One deadline for the whole answer. The SDK's own timeout covers each try only until the
     // answer starts, and it tries three times, so a stream that goes quiet would wait forever
     // and a silent service would take three times as long.
-    const deadline = AbortSignal.timeout(timeoutMs);
-    const how = { signal: cancel ? AbortSignal.any([cancel, deadline]) : deadline, timeout: timeoutMs };
+    const deadline = time.over;
+    const how = { signal: time.signal, timeout: timeoutMs };
     const full = {
       ...base, output_config: { effort },
       betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
@@ -648,6 +707,7 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkM
         if (event.delta.type === 'thinking_delta') thinking += event.delta.thinking;
         else if (event.delta.type === 'text_delta') answer += event.delta.text;
         else continue;
+        time.piece();
         onProgress(splitReply(answer, thinking, { partial: true }));      // without the marks, like the finished answer
       }
       return stream.finalMessage();
@@ -660,6 +720,8 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkM
         reply = await run(base);
       }
     } catch (e) { throw explain(e, cancel, deadline); }
+    // a stream that ends early hands back what it had, with no reason to stop: that is not the whole answer
+    if (onProgress && !reply.stop_reason) throw new Error(BROKE_OFF);
     const text = (type, field) => reply.content.filter((b) => b.type === type).map((b) => b[field]).join('\n');
     const u = reply.usage ?? {}, usage = count ? { usage: { in: (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.cache_read_input_tokens || 0), out: u.output_tokens || 0 } } : {};
     if (reply.stop_reason === 'refusal') return { refused: true, ...usage, message: { content: '(Claude declined to answer that.)' }, model: reply.model || id };
@@ -680,22 +742,23 @@ function encrypted(name, url) {
 export function makeProvider(env) {
   const which = (env.PROVIDER || 'lmstudio').toLowerCase();
   const maxTokens = Number(env.MAX_TOKENS) || 0;
+  const times = { answerMs: Number(env.ANSWER_MS) || ANSWER_MS, mostMs: Number(env.ANSWER_MOST_MS) || MOST_MS };   // shorter ones are for the checks
   if (which === 'anthropic' || which === 'claude') {
     encrypted('ANTHROPIC_BASE_URL', env.ANTHROPIC_BASE_URL);
-    return anthropic({ wanted: env.LLM_MODEL || '', maxTokens, apiKey: env.ANTHROPIC_API_KEY || '', baseURL: env.ANTHROPIC_BASE_URL || '' });
+    return anthropic({ wanted: env.LLM_MODEL || '', maxTokens, apiKey: env.ANTHROPIC_API_KEY || '', baseURL: env.ANTHROPIC_BASE_URL || '', ...times });
   }
   if (which === 'openai' || which === 'chatgpt') {
     if (!env.OPENAI_API_KEY) throw new Error('No OpenAI API key is saved. Add it in the settings.');
     encrypted('OPENAI_BASE_URL', env.OPENAI_BASE_URL);
     return openAiCompatible({
       name: 'OpenAI', cloud: true, url: (env.OPENAI_BASE_URL || 'https://api.openai.com/v1').replace(/\/$/, ''),
-      apiKey: env.OPENAI_API_KEY, wanted: env.LLM_MODEL || 'gpt-6.3-astra', maxTokens,
+      apiKey: env.OPENAI_API_KEY, wanted: env.LLM_MODEL || 'gpt-6.3-astra', maxTokens, ...times,
     });
   }
   if (which !== 'lmstudio' && which !== 'local') throw new Error(`PROVIDER is "${env.PROVIDER}". Use lmstudio, openai or anthropic.`);
   return openAiCompatible({
     name: 'LM Studio', cloud: false, url: (env.LLM_URL || 'http://127.0.0.1:1234/v1').replace(/\/$/, ''),
     apiKey: env.LLM_API_KEY || '', wanted: env.LLM_MODEL || '', maxTokens: maxTokens || 1024,
-    memory: memoryHere(), context: wantedContext(env), here: lmStudioHere,
+    memory: memoryHere(), context: wantedContext(env), here: lmStudioHere, ...times,
   });
 }

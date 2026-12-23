@@ -107,6 +107,14 @@ test("the steps come out of a model's reply however it marks them", () => {
   assert.deepEqual(readSteps('1. NEED: flour, milk. Mix them.\n2. NEED: butter. Melt it.\n3. NEED: heat'), { need: ['flour', 'milk', 'butter', 'heat'], steps: [{ text: 'Mix them.', seconds: 0 }, { text: 'Melt it.', seconds: 0 }], more: false });
   assert.deepEqual(readSteps('1. 需要大米、水和电。\n2. 洗米。\n3. 煮15分钟。'), { need: ['大米', '水和电'], steps: [{ text: '洗米。', seconds: 0 }, { text: '煮15分钟。', seconds: 900 }], more: false });
   assert.deepEqual(readSteps('NEED: none\n1. Sit.\n2. Stand.').need, []);
+  // a step's text after an empty line is still the step: amounts, waits and warnings are in it
+  assert.deepEqual(texts('1. **Get ready:**\n\n   Get a kettle and descaler.\n\n2. **Fill and soak:**\n\n   Fill it half and wait 20 minutes.\n\n3. Rinse it three times.\n\nWarning: do not drink the first boil.'),
+    ['Get ready: Get a kettle and descaler.', 'Fill and soak: Fill it half and wait 20 minutes.', 'Rinse it three times. Warning: do not drink the first boil.']);
+  assert.deepEqual(texts('1. Weigh:\n\n- 200 g flour\n- 100 g sugar\n\n2. Mix.'), ['Weigh: 200 g flour. 100 g sugar', 'Mix.']);
+  assert.deepEqual(texts('**第一步：准备**\n\n拔掉电源。\n\n**第二步：清洗**\n\n用温水洗。'), ['准备，拔掉电源。', '清洗，用温水洗。']);
+  assert.deepEqual(texts('### Step 1: Prepare the area\n\nPut newspaper down.\n\n### Step 2: Paint\n\nBrush it on.'), ['Prepare the area: Put newspaper down.', 'Paint: Brush it on.']);
+  // the model's goodbye after the last step is no part of it
+  for (const bye of ['Enjoy!', 'I hope this helps!', 'That is it, you are done.', 'Let me know if you have questions.', '祝你好运！', 'Good luck with it.']) assert.deepEqual(texts(`1. Sit.\n2. Stand.\n\n${bye}`), ['Sit.', 'Stand.'], bye);
   assert.deepEqual(texts(''), []); assert.deepEqual(texts('Sorry, I cannot help with that.'), []);
   assert.ok(texts(`1. ${'Do this thing with great care. '.repeat(20)}\n2. Stop.`).every((t) => t.length <= 200), 'a step too long for the display becomes several');
   assert.equal(texts(Array.from({ length: 40 }, (_, i) => `${i + 1}. Step number ${i}`).join('\n')).length, 15);
@@ -139,7 +147,7 @@ test('steps: one at a time, a timer is offered on the way past a step with a tim
   g.tools.tap(); assert.match(g.screen, /Cook for 2 minutes[\s\S]*Timer: 2:00 left/, 'the step stays, with its timer');
   g.pass(10); assert.match(g.screen, /Timer: 1:50 left/);
   g.tools.down(); assert.match(g.screen, /^3 of 3[\s\S]*Step 2 timer: 1:50 left\nTap: ask {3}Up: back {3}Down: finish/, 'no second offer, and the timer is still in view');
-  g.pass(111); assert.match(g.screen, /^Pancakes, step 2\nCook for 2 minutes[\s\S]*Time's up!/, 'the timer takes the display');
+  g.pass(111); assert.match(g.screen, /Time's up[^]*Pancakes, step 2\nCook for 2 minutes/, 'the timer takes the display');
   g.tools.tap(); assert.match(g.screen, /^3 of 3/, 'and gives it back');
   g.tools.down(); assert.match(g.screen, /That was the last step/); g.tools.up(); g.tools.down();
   g.tools.tap(); assert.equal(g.tools.open, ''); assert.equal(g.tools.note, '', 'finished steps are gone');
@@ -162,7 +170,7 @@ test("steps: a step's timer that was taken away is offered again, and only one t
   // misheard: only what that request started goes, the timer of the step runs on
   const misheard = started(); misheard.tools.take(T('start', { seconds: 300, label: '' })); misheard.tools.take(T('stop', { instead: [{ seconds: 300, label: '' }] })); assert.match(back(misheard), /Timer: 8:00 left/);
   for (const [how, end] of [['a tap', (g) => g.tools.tap()], ['a double tap', (g) => g.tools.close()], ['the glasses taken off', (g) => g.tools.away()], ['a minute more, then stopped', (g) => { g.tools.up(); g.tools.take(T('stop')); }]]) {
-    const g = started(); g.pass(480); assert.match(g.screen, /Time's up!/); end(g);
+    const g = started(); g.pass(480); assert.match(g.screen, /Time's up/); end(g);
     assert.match(back(g), /Timer: done\nTap: ask {3}Down: next$/, how);
   }
   // two that are up at the same moment: the one still waiting to be shown has run out as well
@@ -256,13 +264,13 @@ test('timers: two that are up at once ring one after the other, and a late one s
   const g = setUp({ free: () => free });
   g.tools.take(timer(60, 'eggs')); g.tools.take(timer(60, 'pasta')); g.tools.close();
   g.pass(90); free = true; g.pass(1);
-  assert.match(g.screen, /Time's up![\s\S]*0:31 ago\nOne more is up too/);
-  g.tools.tap(); assert.match(g.screen, /Time's up!/); assert.equal(g.home.length, 1, 'the second at once');
+  assert.match(g.screen, /Time's up[\s\S]*0:30 ago\nOne more is up too/);
+  g.tools.tap(); assert.match(g.screen, /Time's up/); assert.equal(g.home.length, 1, 'the second at once');
   g.tools.tap(); assert.equal(g.tools.open, ''); assert.equal(g.tools.note, '');
   // one that was watched: the others stay on the display
   g.tools.take(timer(5, 'tea')); g.tools.take(timer(500, 'cake')); g.pass(6); g.tools.tap(); assert.match(g.said.at(-1), /Cake/);
   // one more minute
-  g.tools.take(timer(5, 'rice')); g.pass(6); g.tools.up(); assert.match(g.screen, /^Rice/); g.pass(61); assert.match(g.screen, /Time's up!/);
+  g.tools.take(timer(5, 'rice')); g.pass(6); g.tools.up(); assert.match(g.screen, /^Rice/); g.pass(61); assert.match(g.screen, /Time's up/);
 });
 
 test('focus: work, a rest that starts by itself, and a next round only after a tap', () => {
@@ -356,14 +364,14 @@ test('with Work IQ on, a question about people or papers at work is not answered
 test('a tool that ended while two others covered it is not gone back to', () => {
   const g = setUp();
   g.tools.take({ ...focus(25, 5), lang: 'en' }); g.tools.take(timer(26 * 60, 'cake'));
-  g.pass(25 * 60 + 1); assert.match(g.screen, /Round 1 is done/); g.pass(60); assert.match(g.screen, /Time's up!/);
+  g.pass(25 * 60 + 1); assert.match(g.screen, /Round 1 is done/); g.pass(60); assert.match(g.screen, /Time's up/);
   g.tools.tap(); assert.match(g.screen, /Round 1 is done/); g.tools.tap(); assert.equal(g.tools.open, ''); g.pass(2);
 });
 
 test('focus: a change waits while a timer is up', () => {
   const g = setUp();
   g.tools.take({ ...focus(1, 1), lang: 'en' }); g.tools.take(timer(55, 'tea')); g.pass(70);
-  assert.match(g.screen, /Time's up!/); g.tools.tap(); g.pass(1); assert.match(g.screen, /Round 1 is done/);
+  assert.match(g.screen, /Time's up/); g.tools.tap(); g.pass(1); assert.match(g.screen, /Round 1 is done/);
 });
 
 test('"Tap to try again" does, also with steps waiting', () => {

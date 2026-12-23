@@ -224,28 +224,28 @@ function bars(s, order, chosen, bright) {
   order.forEach((i, row) => {
     const y = top + high * (row + 0.5), on = row === chosen, long = shown[i] * scale, line = X + fairs[i] * scale;
     if (on) out.push({ box: [222, y - high / 2 + 1, 350, high - 2], round: 8, line: bright ? 14 : 6, width: 2 });
-    out.push(T(short(nameOf(i), on ? 10 : 11), 232, y + 1, 20, { bold: on, light: on || s.little.includes(i) ? 15 : 9, room: 106 }), { path: [X, y, X + W, y], line: 2, width: 2 });
+    out.push(T(short(nameOf(i), on ? 10 : 11), 232, y + 1, 20, { bold: on, light: on || s.little.includes(i) ? 15 : 4, room: 106 }), { path: [X, y, X + W, y], line: 2, width: 2 });
     if (long >= 1) out.push({ box: [X, y - 6, Math.max(3, long), 12], round: 3, fill: on && bright ? 14 : 6 });
     if (s.little.includes(i) && line - X - long > 6) out.push({ box: [X + long + 2, y - 6, line - X - long - 4, 12], round: 3, line: 10, width: 1 });
     if (told && !same) out.push({ path: [line, y - high / 2 + 2, line, y + high / 2 - 2], line: 11, width: 2, dash: [4, 5] });
-    out.push(T(clock(shown[i]), 564, y + 1, 20, { align: 'right', light: on ? 15 : 9 }));
+    out.push(T(clock(shown[i]), 564, y + 1, 20, { align: 'right', light: on ? 15 : 4 }));
   });
   const line = X + fair * scale;
   if (told && same) out.push({ path: [line, top, line, top + high * order.length], line: 11, width: 2, dash: [4, 5] });
   const lates = [...new Set(fairs.filter((f) => f < fair).map((f) => clock(steps(f))))], label = say(w.fair, { t: clock(steps(fair)) }) + (same ? '' : say(w.later, { t: lates.length > 1 ? w.less : lates[0] }));
-  if (told) out.push(T(label, same ? Math.max(X + 40, Math.min(X + W - 10, line)) : 564, top - 13, 18, { align: same ? 'center' : 'right', light: 10 }));
+  if (told) out.push(T(label, same ? Math.max(X + 40, Math.min(X + W - 10, line)) : 564, top - 13, 20, { align: same ? 'center' : 'right', light: 4 }));
   return out;
 }
 function board(g) {
   const s = shares(ms(g)), ready = m.who < 0 && !walk, i = m.order[walk ? walk.at : 0], shapes = bars(s, m.order, walk ? walk.at : 0, m.on || ready);
-  if (ready) return { shapes: [...shapes, ...title(w.first, 16, 62, 200, 32), T(note || w.voices, 16, 170, 20, { light: 11, room: 190, lines: 5 })], bottom: w.keysFirst, words: `${w.first.replace('\n', ' ')} ${short(nameOf(i), 14)}?\n${note || w.voices}` };
+  if (ready) return { shapes: [...shapes, ...title(w.first, 16, 62, 200, 32), T(note || w.voices, 16, 170, 20, { light: 4, room: 190, lines: 5 })], bottom: w.keysFirst, words: `${w.first.replace('\n', ' ')} ${short(nameOf(i), 14)}?\n${note || w.voices}` };
   const name = nameOf(i), state = walk ? w.stay : w.now;
-  if (m.on) shapes.push(T(name, 16, 34, wide(name) > 10 ? 26 : 36, { bold: true, room: 196, lines: wide(name) > 13 ? 2 : 1 }), ...(walk ? [] : [{ icon: 'speech', at: [27, 80], size: 24 }]), T(state, walk ? 16 : 46, 80, 20, { light: 11, room: walk ? 196 : 164 }));
-  else shapes.push({ icon: 'pause', at: [32, 34], size: 32, width: 5 }, T(w.paused, 58, 35, 34, { bold: true, room: 156 }), T(note || w.nobody, 16, 84, 20, { light: 11, room: 196, lines: 2 }));
+  if (m.on) shapes.push(T(name, 16, 34, wide(name) > 10 ? 26 : 36, { bold: true, room: 196, lines: wide(name) > 13 ? 2 : 1 }), ...(walk ? [] : [{ icon: 'speech', at: [27, 80], size: 24 }]), T(state, walk ? 16 : 46, 80, 20, { light: 4, room: walk ? 196 : 164 }));
+  else shapes.push({ icon: 'pause', at: [32, 34], size: 32, width: 5 }, T(w.paused, 58, 35, 36, { bold: true, room: 156 }), T(note || w.nobody, 16, 84, 20, { light: 4, room: 196, lines: 2 }));
   shapes.push({ path: [16, 114, 200, 114], line: 3, width: 2 });
   // one line at most: who had the least so far, unless that is the one who speaks now
   const least = s.little.find((x) => walk || !m.on || x !== i);
-  if (least >= 0) shapes.push(T(nameOf(least), 16, 158, 26, { bold: true, room: 196 }), T(w.little, 16, 188, 22, { light: 12, room: 196 }));
+  if (least >= 0) shapes.push(T(nameOf(least), 16, 158, 24, { bold: true, room: 196 }), T(w.little, 16, 188, 20, { light: 15, room: 196 }));
   const words = [m.on ? `${short(name, 20)}: ${state}` : `${w.paused}\n${note || w.nobody}`];
   if (least >= 0) words.push(say(w.littleSay, { n: short(nameOf(least), 20) }));
   return { shapes, bottom: m.on ? w.keysRun : w.keysPause, words: words.join('\n') };
@@ -254,16 +254,16 @@ function board(g) {
 function sum(g) {
   const s = shares(ms(g)), all = m.people.map((_, i) => i), total = s.all < 10 * MIN ? clock(steps(s.all)) : say(w.minutes, { n: Math.round(s.all / MIN) });
   const text = s.early ? w.sumEarly : s.little.length ? say(w.sumLittle, { n: listed(s.little) }) : s.much.length ? say(w.sumMost, { n: listed(s.much) }) : w.sumEven;
-  return { shapes: [...bars(s, all, -1, false), T(total, 16, 50, 44, { bold: true, room: 196 }), T(w.sum, 16, 90, 20, { light: 10, room: 196 }), { path: [16, 114, 200, 114], line: 3, width: 2 }, T(text, 16, 186, 20, { light: 14, room: 196, lines: 5 })], bottom: w.keysSum, words: `${w.sum} ${total}\n${text}` };
+  return { shapes: [...bars(s, all, -1, false), T(total, 16, 50, 36, { bold: true, room: 196 }), T(w.sum, 16, 90, 20, { light: 4, room: 196 }), { path: [16, 114, 200, 114], line: 3, width: 2 }, T(text, 16, 186, 20, { light: 15, room: 196, lines: 5 })], bottom: w.keysSum, words: `${w.sum} ${total}\n${text}` };
 }
 /** Rows with a frame that the swipes move. */
-const framed = (rows, x, width, size, times = []) => { const high = Math.min(52, 228 / rows.length), top = 128 - (high * rows.length) / 2; return rows.flatMap((t, i) => [i === row && { box: [x, top + high * i + 1, width, high - 2], round: 8, line: 14, width: 2 }, T(t, x + 16, top + high * (i + 0.5) + 1, size, { bold: i === row, light: i === row ? 15 : 9, room: width - 32 }), times[i] && T(times[i], x + width - 16, top + high * (i + 0.5) + 1, size, { align: 'right', light: i === row ? 15 : 9 })].filter(Boolean)); };
+const framed = (rows, x, width, size, times = []) => { const high = Math.min(52, 228 / rows.length), top = 128 - (high * rows.length) / 2; return rows.flatMap((t, i) => [i === row && { box: [x, top + high * i + 1, width, high - 2], round: 8, line: 14, width: 2 }, T(t, x + 16, top + high * (i + 0.5) + 1, size, { bold: i === row, light: i === row ? 15 : 4, room: width - 32 }), times[i] && T(times[i], x + width - 16, top + high * (i + 0.5) + 1, size, { align: 'right', light: i === row ? 15 : 4 })].filter(Boolean)); };
 /** From the pause: what else there is to do. */
 const choices = () => ['finish', ...(m.people.length < MOST ? ['joins'] : []), ...(m.people.length > 2 ? ['takeOut'] : []), 'back'];
 function until(g) {
   const now = ms(g), you = nameOf(m.who) === w.you;
   const long = lengths(now).at(row), end = new Date(m.asks + long * MIN), time = say(w.ends, { t: g.time(end) }), q = say(you ? w.untilYou : w.until, { n: short(nameOf(m.who), 12) }), n = say(w.minutes, { n: long });
-  return { shapes: [T(n, 20, 100, long < 100 ? 64 : 48, { bold: true, room: 230 }), T(time, 20, 160, 26, { light: 11, room: 230 }), ...title(q, 270, 90, 296, 32), T(w.hour, 270, 186, 20, { light: 10, room: 290, lines: 2 })], bottom: w.keysUntil, words: `${q.replaceAll('\n', w.gap)}\n${n}, ${time}\n${w.hour}` };
+  return { shapes: [T(n, 20, 100, long < 100 ? 64 : 48, { bold: true, room: 230 }), T(time, 20, 160, 24, { light: 4, room: 230 }), ...title(q, 270, 90, 296, 32), T(w.hour, 270, 186, 20, { light: 4, room: 290, lines: 2 })], bottom: w.keysUntil, words: `${q.replaceAll('\n', w.gap)}\n${n}, ${time}\n${w.hour}` };
 }
 const more = () => ({ shapes: [{ icon: 'pause', at: [80, 126], size: 72, width: 8, light: 9 }, ...framed(choices().map((c) => w[c]), 160, 390, 28)], bottom: w.keysMore, words: choices().map((c, i) => (i === row ? '> ' : '') + w[c]).join('\n') });
 /** Whom to take out: the newest first, because that is the one just heard wrongly. */
@@ -275,21 +275,21 @@ function out() {
 /** Everybody who was understood, before they join. */
 function sure() {
   const names = newOnes(coming), late = coming.back === 'join', high = Math.min(46, (late ? 156 : 200) / names.length), text = note || w.right;
-  return { shapes: [{ icon: 'person', at: [104, 118], size: 120, width: 4 }, { icon: 'check', at: [176, 74], size: 40 }, T(text, 224, 28, 22, { light: 10, room: 338 }), ...names.map((n, i) => T(n, 224, (late ? 126 : 148) + (i - (names.length - 1) / 2) * high, Math.round(high * 0.8), { bold: true, room: 338 })), late && T(w.fromNow, 224, 228, 20, { light: 9, room: 338 })].filter(Boolean), bottom: !twoWays() ? w.keysSure : coming.split ? w.keysTogether : w.keysSplit, words: `${text}\n${names.map((n) => short(n, 14)).join(w.comma)}` };
+  return { shapes: [{ icon: 'person', at: [104, 118], size: 120, width: 4 }, { icon: 'check', at: [176, 74], size: 40 }, T(text, 224, 28, 20, { light: 4, room: 338 }), ...names.map((n, i) => T(n, 224, (late ? 126 : 148) + (i - (names.length - 1) / 2) * high, Math.round(high * 0.8), { bold: true, room: 338 })), late && T(w.fromNow, 224, 228, 20, { light: 4, room: 338 })].filter(Boolean), bottom: !twoWays() ? w.keysSure : coming.split ? w.keysTogether : w.keysSplit, words: `${text}\n${names.map((n) => short(n, 14)).join(w.comma)}` };
 }
-const joining = () => ({ shapes: [{ icon: 'person', at: [104, 118], size: 120, width: 4 }, { icon: 'plus', at: [176, 74], size: 40 }, ...title(w.came, 224, 62, 340, 36), T(note || w.sayOne, 224, 142, 22, { light: 13, room: 338, lines: 3 }), T(w.fromNow, 224, 216, 20, { light: 9, room: 338, lines: 2 })], bottom: w.keysJoin, words: `${w.came.replace('\n', ' ')}\n${note || w.sayOne}\n${w.fromNow}` });
+const joining = () => ({ shapes: [{ icon: 'person', at: [104, 118], size: 120, width: 4 }, { icon: 'plus', at: [176, 74], size: 40 }, ...title(w.came, 224, 62, 340, 36), T(note || w.sayOne, 224, 142, 20, { light: 15, room: 338, lines: 3 }), T(w.fromNow, 224, 216, 20, { light: 4, room: 338, lines: 2 })], bottom: w.keysJoin, words: `${w.came.replace('\n', ' ')}\n${note || w.sayOne}\n${w.fromNow}` });
 function again() {
   const names = people.names, high = Math.min(38, 224 / names.length), top = 128 - (high * names.length) / 2;
-  const right = names[0] ? names.map((n, i) => T(n, 330, top + high * (i + 0.5), high < 30 ? 22 : 26, { room: 236, light: 12 })) : crowd(names.length);
+  const right = names[0] ? names.map((n, i) => T(n, 330, top + high * (i + 0.5), high < 30 ? 22 : 26, { room: 236, light: 15 })) : crowd(names.length);
   return { shapes: [{ icon: 'people', at: [58, 48], size: 72, light: 11 }, ...title(w.again, 22, 124, 290, 36), ...right], bottom: w.keysAgain, words: `${w.again.replace('\n', ' ')}\n${names[0] ? names.slice(0, 3).map((n) => short(n, 10)).join(w.comma) + (names.length > 3 ? ` +${names.length - 3}` : '') : `${names.length} ${w.people}`}` };
 }
 function who() {
   const small = people?.names[0] && !note ? w.sayMore : note || w.say;
-  return { shapes: [{ icon: 'speech', at: [116, 122], size: 130, width: 4 }, { icon: 'people', at: [116, 112], size: 56, width: 3 }, ...title(w.who, 224, 62, 340, 36), T(small, 224, 142, 22, { light: 13, room: 338, lines: 3 })], bottom: m ? w.keysKeep : people ? w.keysOther : w.keysWho, words: `${w.who.replace('\n', ' ')}\n${small}` };
+  return { shapes: [{ icon: 'speech', at: [116, 122], size: 130, width: 4 }, { icon: 'people', at: [116, 112], size: 56, width: 3 }, ...title(w.who, 224, 62, 340, 36), T(small, 224, 142, 20, { light: 15, room: 338, lines: 3 })], bottom: m ? w.keysKeep : people ? w.keysOther : w.keysWho, words: `${w.who.replace('\n', ' ')}\n${small}` };
 }
 /** Small people round a table. */
 const crowd = (n) => [{ circle: [440, 106, 38], line: 4, width: 2 }, ...Array.from({ length: n }, (_, i) => { const a = (i / n) * 2 * Math.PI; return { icon: 'person', at: [440 + Math.sin(a) * 78, 106 - Math.cos(a) * 78], size: 40, light: 13 }; })];
-const howMany = () => ({ shapes: [T(String(number), 130, 88, 130, { bold: true, align: 'center' }), T(w.people, 130, 170, 26, { align: 'center', light: 11 }), ...crowd(number)], bottom: w.keysCount, words: `${number} ${w.people}` });
+const howMany = () => ({ shapes: [T(String(number), 130, 88, 130, { bold: true, align: 'center' }), T(w.people, 130, 170, 24, { align: 'center', light: 4 }), ...crowd(number)], bottom: w.keysCount, words: `${number} ${w.people}` });
 
 /** A tick paints only what has changed. */
 function draw(g, always = true) {

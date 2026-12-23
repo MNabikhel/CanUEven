@@ -129,11 +129,13 @@ const TELLS = /\b(?:says?|tells?|speak|talk|dictate|call out|log|notes?|notebook
 // ... and the part about the memory is for a wish about what was said (small models have little room)
 const ABOUT_SAID = /\b(?:remember(?:ed)?|memory|said|told|mention(?:ed)?)\b|记得|記得|记住|記住|说过|說過/i;
 const example = (n) => `# A complete answer\n\nThe wish: ${EXAMPLES.split('\n\nThe wish: ')[n]}`;
+// The table of limits is the longest part a small model can do without: the trial run tells it when an app goes over one.
+const fewLimits = (text) => text.replace(/\n## Limits\n[^]*?(?=\n## )/, '\n## Limits\n\nHalf a second of work for each call (waiting for `await g...` does not count). An app that hangs is stopped.\n');
 /** short: for a model on this computer, which has less room: one of the examples, the one nearest to the wish. */
 export function instructions({ short = false, wish = '' } = {}) {
   const memory = !short || ABOUT_SAID.test(wish);
   const api = memory ? theApi() : theApi().replace(/\n### `memory`[^]*?(?=\n###? |$)/, '');
-  return `${RULES}${api}\n\n${HEARS_PART}\n\n${memory ? `${MEMORY_PART}\n\n` : ''}${short ? example(TELLS.test(wish) ? 4 : 1) : EXAMPLES}`;
+  return `${RULES}${short ? fewLimits(api) : api}\n\n${HEARS_PART}\n\n${memory ? `${MEMORY_PART}\n\n` : ''}${short ? example(TELLS.test(wish) ? 4 : 1) : EXAMPLES}`;
 }
 
 // All are run by the checks (test/builder.test.mjs), like any app a model writes.

@@ -60,7 +60,7 @@ test('an app a model wrote gets no words because a phrase fits, only when it is 
 });
 test('switched off: not named to a model, not changed, not opened', async () => {
   setUse(folder, `app:${pushups}`, false);
-  assert.equal(await say('add ten to Push-ups'), null); assert.deepEqual(store.kept(pushups), {});
+  assert.match((await say('add ten to Push-ups')).reply, /Push-ups is switched off/); assert.deepEqual(store.kept(pushups), {});
   assert.equal(rows({ folder, apps: store.list() }).rows.find((x) => x.id === `app:${pushups}`).on, false);
   setUse(folder, `app:${pushups}`, true); assert.ok(mayUse(folder)('app:made-later'));
   fs.writeFileSync(path.join(folder, FILE), '{'); assert.equal(mayUse(folder)('own:timers'), false); setUse(folder, 'own:notes', true); assert.ok(mayUse(folder)('own:timers'));

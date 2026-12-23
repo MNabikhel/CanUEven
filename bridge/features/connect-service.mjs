@@ -435,7 +435,7 @@ export async function choose(c, conn, asked, ctx, { dates, dayName }) {
   return { tool: search, args, on };
 }
 
-/** Answers { reply } or, for a change, { reply, tool }. with: what connect.mjs lends: say, daysOf, WHEN, dayName, clock, dates, offer. */
+/** Answers { reply } or, for a change, { reply, tool }. with: what connect.mjs lends: say, daysOf, WHEN, dayName, clock, dates, offer, asTodo. */
 export async function serviceAnswer(c, conn, asked, ctx, lent) {
   const { say, offer, WHEN } = lent, now = Date.now(), use = { signal: ctx.cancel, encrypted: ctx.encrypted };
   if (!c.mayTell(ctx.cfg)) return { reply: say.cloud(conn.name, ctx.cfg.provider.cloud ? ctx.cfg.provider.name : 'another computer') };
@@ -447,7 +447,7 @@ export async function serviceAnswer(c, conn, asked, ctx, lent) {
   if (picked.none) return { reply: picked.none === 'lacks' ? (picked.what === 'thing' ? say.cannot(conn.name) : say.lacks(conn.name, picked.what)) : ({ silent: say.silent, prepares: say.prepares }[picked.none] ?? say.noReads)(conn.name) };
   if (!picked.tool) return { reply: (asked.changes ? say.cannot : say.unsure)(conn.name) };
   const unit = unitOf(picked.on);
-  const offered = (args, plan, thing) => { const lines = shownLines(plan.lines, thing, say, unit); return { reply: say.offer({ ...plan, lines, text: [`${plan.connector}: ${plan.title}`, ...lines].join('\n') }), tool: { ...offer(conn, picked.tool.name, args, plan), lines } }; };
+  const offered = async (args, plan, thing) => { const lines = shownLines(plan.lines, thing, say, unit); return { reply: say.offer({ ...plan, lines, text: [`${plan.connector}: ${plan.title}`, ...lines].join('\n') }), tool: ((t) => (t.todo ? t : { ...t, lines }))(offer(conn, picked.tool.name, args, plan, await lent.asTodo?.(c, conn, picked.tool.name, args, ctx))) }; };
   if (picked.find) {
     // an order for a thing that is known only by its name: the one look-up of this sentence finds its number
     const before = things(ctx.folder), ours = before?.conn === conn.id && before.made === conn.made && kindFits(before.tool, picked.target, picked.tool, picked.on) ? before.things.filter((t) => t.id !== undefined) : [];

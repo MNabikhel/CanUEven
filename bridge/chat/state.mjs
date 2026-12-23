@@ -63,6 +63,7 @@ export async function look(hands, { language = 'en', now = Date.now() } = {}) {
     },
     // beside design 7.1, for holds(): never for a cloud model
     away: Boolean(settings.away), assistantMay: Boolean(may),
+    off: (may?.rows ?? []).filter((r) => !r.on).map((r) => r.id),          // switched off for the assistant
   };
   state.trouble = trouble(state);
   state.step = stepOf(state);

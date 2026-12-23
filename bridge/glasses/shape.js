@@ -6,7 +6,7 @@ import { PASS, cut, wrap, cutDots, page, atTheEnd, inLanguage, pixelsOf, LINE_WI
 import { LINE } from './draw.js';
 import { linesThatFit } from './paint.js';
 import { canPaint, picture } from './pick.js';
-import { sizeFor } from './scenes.js';
+import { fitted } from './scenes.js';
 
 const WORDS = {
   en: { keys: 'Tap: ask   Swipe: move', ai: 'By the AI, can be wrong', broken: 'The rest did not arrive.', more: 'There was more than fits.', writing: 'More is coming...', closed: 'The picture is closed.' },
@@ -40,7 +40,18 @@ function rowShapes({ stations, at, writing }) {
 }
 /** What stands over a dot: a long date only as its year. The whole date is then said with the sentence. */
 const LONG = 62;
-const yearOnly = (year) => (pixelsOf(year) <= LONG ? year : year.match(/(?:公元前|前|AD )?\d{3,4}(?:s|年代?| ?BCE?\b)?/)?.[0] ?? year);
+function yearOnly(year) {
+  if (pixelsOf(year) <= LONG) return year;
+  // "70,000 years ago" is "70k ago": its last three figures alone would say "000"
+  const ago = year.match(/(\d[\d,]*(?:\.\d+)?)\s*(thousand|million|billion)?\s*years? ago/i);
+  if (ago) {
+    const n = Number(ago[1].replace(/,/g, '')) * ({ thousand: 1e3, million: 1e6, billion: 1e9 }[ago[2]?.toLowerCase()] ?? 1);
+    const [size, letter] = [[1e9, 'B'], [1e6, 'M'], [1e3, 'k'], [1, '']].find(([s]) => n >= s) ?? [1, ''];
+    return `${Number((n / size).toPrecision(3))}${letter} ago`;
+  }
+  const both = year.match(/(?<![\d,])(\d[\d,]*)\s*(?:[-–—]|to\b)\s*\d[\d,]*\s*(BCE?)\b/);           // "800-500 BC": the first is BC too
+  return both ? `${both[1]} ${both[2]}` : year.match(/(?:公元前|前|AD )?(?<![\d,])(?:\d{1,3}(?:,\d{3})+|\d{3,4}|\d{1,2}(?= ?BC))(?:s|年代?| ?BCE?\b)?/)?.[0] ?? year;
+}
 const dateSaid = ({ year }) => (year && yearOnly(year) !== year ? year : '');
 /** The years over a line of dots: beside each other, smaller, at two heights, or only the one we are at, whichever is the first where none touch. */
 function lineShapes({ stations, at, writing }) {
@@ -67,7 +78,7 @@ const slotsOf = ({ stations, writing, of }) => (writing ? Math.min(MOST, Math.ma
 /** One station bright, with its words. */
 export function stationScene({ kind, title, stations, at, writing, of, note = '', keys, words }) {
   const s = stations[at], ring = kind === 'circle', room = ring ? 324 : WIDE, x = ring ? 232 : EDGE, count = writing ? '' : `   ${at + 1}/${stations.length}`, end = note && `   ${note}`;
-  const [size, lines] = sizeFor(s.name, room, ring ? [[36, 1], [24, 2]] : [[36, 1], [24, 1]]), date = kind === 'line' ? dateSaid(s) : '', said = [date && `${date}:`, size ? '' : `${s.name}.`, s.text].filter(Boolean).join(' ');   // a name too long for its place stands whole under it
+  const named = fitted(s.name, room, ring ? [[36, 1], [24, 2]] : [[36, 1], [24, 1]]), [size, lines] = named.fits ? [named.size, named.lines] : [0, 0], date = kind === 'line' ? dateSaid(s) : '', said = [date && `${date}:`, size ? '' : `${s.name}.`, s.text].filter(Boolean).join(' ');   // a name too long for its place stands whole under it
   const name = { text: s.name, at: [ring ? 0 : EDGE, ring ? 32 : 24], size: size || 24, bold: true, room, lines: lines || (ring ? 2 : 1) };
   const it = { stations, at, writing, slots: slotsOf({ stations, writing, of }) };
   return {

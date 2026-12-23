@@ -5,10 +5,10 @@ import assert from 'node:assert/strict';
 import drawn, { drawnRequest, saidNumbers, readNumber, showNumber, readBars, readChinese, readWords, looksRight, pinyin } from '../features/drawn.mjs';
 import { toolRequest } from '../features/basics.mjs';
 import { makeTools, PASS } from '../glasses/index.js';
-import { makePicture, gray4, digits } from '../glasses/raster.js';
-import { readStrokes, bigTime, bigWords } from '../glasses/draw.js';
+import { makePicture, gray4 } from '../glasses/raster.js';
+import { readStrokes, bigWords, bars } from '../glasses/draw.js';
 import { makePictures, pieces } from '../glasses/display.js';
-import { widthOf } from '../glasses/text.js';
+import { widthOf, pixelsOf } from '../glasses/text.js';
 
 const write = (text, to = 'chinese') => ({ kind: 'write', text, to });
 const model = (about) => ({ kind: 'bars', about, rows: null });
@@ -76,6 +76,21 @@ test('numbers that were said become bars without a model', () => {
   assert.equal(saidNumbers('rent, food and travel'), null);
 });
 
+test('an amount said in two units is not read as a name and a number', () => {
+  for (const said of ['me 1 hour 30 minutes, you 45 minutes', 'me 5 foot 11, you 6 foot', 'me one hour 30 minutes, you 45 minutes', '我1小时30分钟，你45分钟']) assert.equal(saidNumbers(said), null, said);
+  assert.equal(drawnRequest('bar chart of me 1 hour 30 minutes, you 45 minutes'), null);
+  assert.deepEqual(saidNumbers('2023年100，2024年200').map((r) => r.value), [100, 200]);
+});
+test('a row in another unit than the title names gives no chart', () => {
+  assert.deepEqual(readBars('TITLE: Weight (kg)\nElephant: 6000\nMouse: 20 g').rows, []);
+  assert.deepEqual(readBars('TITLE: 重量（千克）\n大象: 6000\n老鼠: 20克', true).rows, []);
+  assert.equal(readBars('TITLE: Weight (kg)\nElephant: 6000 kg\nDog: 30 kilograms').rows.length, 2);
+  assert.equal(readBars('TITLE: Top speed (km/h)\nCar: 200 km per hour\nTrain: 300').rows.length, 2);
+});
+test('long names and values stay on their own line beside their bar', () => {
+  const s = bars(['Washington Monument', 'Eiffel Tower', 'Empire State Building'].map((name) => ({ name, value: 1, text: '1,000,000 kilometres' })), { words: [] });
+  for (const t of s.texts) for (const line of t.text.split('\n')) assert.ok(pixelsOf(line) <= t.w, `"${line}" in ${t.w}`);
+});
 test('numbers are read as models write them', () => {
   for (const [line, value] of [['130', 130], ['about 1,300 kcal', 1300], ['1.4 billion people', 1.4e9], ['84 million', 84e6], ['120-130', 125], ['-40 °C', -40], ['8,849 m', 8849], ['5 m', 5], ['9.6亿', 9.6e8], ['130 kcal (per 100 g)', 130], ['1.300.000', 1.3e6], ['12 000', 12000], ['37,68 million', 37.68e6], ['3 x 10^8 m/s', 3e8], ['14亿1000万', 1.41e9], ['700 K', 700], ['unknown', null]]) {
     assert.equal(readNumber(line)?.value ?? null, value, line);
@@ -152,8 +167,6 @@ test('pictures: two pixels in a byte, the left one first, and nothing outside th
   assert.equal(p.light.length, 200); assert.equal(p.light[5 * 20 + 3], 15); assert.equal(p.light[0], 0); assert.equal(p.light[19], 5);
   const ring = makePicture(40, 40).ring(20, 20, 15, 4, 0.5);
   assert.equal(ring.light[20 * 40 + 35], 15, 'right half'); assert.equal(ring.light[20 * 40 + 4], 0, 'not the left');
-  const all = '0123456789'.split('').map((d) => digits(d, 60).light.join());
-  assert.equal(new Set(all).size, 10);
 });
 
 test('things heard without a comma, or with "versus", all get their bar', async () => {
@@ -198,7 +211,8 @@ function glasses({ slow = 0 } = {}) {
   } };
 }
 const onGlasses = (g, more) => makePictures({ ...more, bridge: () => g.bridge, page: () => ({ containerTotalNum: 1, textObject: [{ containerID: 1, containerName: 'main', isEventCapture: 1, content: ' ' }] }) });
-const time = (t) => bigTime(t, { top: ['Timer'], bottom: ['keys'], words: ['words', t] });
+/** A made-up screen of several pictures: "4:59" is two of them, and each looks different. */
+const time = (t) => ({ words: ['words', t], texts: [{ x: 8, y: 6, w: 560, h: 29, text: 'Timer' }], pictures: t.split(':').map((p, i) => ({ x: 8 + i * 190, y: 60, w: 180, h: 120, key: p, draw: () => makePicture(180, 120).box(10, 10, 1 + 2 * Number(p), 40) })) });
 
 test('only what has changed is sent; the same screen again, or one after ordinary text, is sent whole', async () => {
   const g = glasses(), d = onGlasses(g), whole = ['page 2: ', 'image 20', 'image 21'];
@@ -233,7 +247,6 @@ const LONG = 'What a very long thing somebody has said to the glasses without a 
 const samples = [
   ...[1, 2, 4, 5, 8].map((n) => ({ kind: 'write', meaning: LONG, chars: HAN(n), byAi: true, mark: '(not from Work IQ)' })),
   { kind: 'bars', title: LONG, byAi: true, mark: '(not from Work IQ)', rows: Array.from({ length: 7 }, (_, i) => ({ name: `Potatoes with butter ${i}`, value: i - 1, text: '1.41 billion' })) },
-  { kind: 'timer', do: 'start', seconds: 5000, label: LONG }, { kind: 'timer', do: 'start', seconds: 50, label: '' }, { kind: 'clock' },
 ];
 /** Every text and picture on the display, none over another, each line in its box. */
 function fits(screen, note) {

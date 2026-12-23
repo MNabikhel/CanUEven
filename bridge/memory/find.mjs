@@ -69,8 +69,10 @@ const TOPICS = [
   { ask: 'eat cook dinner lunch breakfast meal food recipe order drink 吃 做饭 晚饭 午饭 早饭 点菜 喝', line: 'allergic allergy vegetarian vegan gluten lactose intolerant diet hate dislike 过敏 素 不吃 忌口 不能吃 不喝 喜欢吃' },
   { ask: 'gift present 礼物 送什么', line: 'birthday likes loves wants wishes hobby collects 生日 喜欢 想要 爱好' },
 ];
-const topicSets = TOPICS.map((t) => ({ ask: new Set(split(t.ask).map(stem)), line: new Set(split(t.line).map(stem)), zhAsk: t.ask.split(' ').filter((w) => isChinese(w)), zhLine: t.line.split(' ').filter((w) => isChinese(w)) }));
-const ALIKE = [['mum', 'mom', 'mother'], ['dad', 'father'], ['wifi', 'internet', 'network'], ['phone', 'mobile', 'cell'], ['flat', 'apartment'], ['doctor', 'gp'], ['kitchen', 'cooker', 'oven'].slice(0, 1), ['bike', 'bicycle'], ['car', 'vehicle']].map((g) => g.map(stem));
+let sets;                                  // built at first use: features/kept.mjs may still be loading
+const topicSets = () => (sets ??= TOPICS.map((t) => ({ ask: new Set(split(t.ask).map(stem)), line: new Set(split(t.line).map(stem)), zhAsk: t.ask.split(' ').filter((w) => isChinese(w)), zhLine: t.line.split(' ').filter((w) => isChinese(w)) })));
+let alike;
+const ALIKE = () => (alike ??= [['mum', 'mom', 'mother'], ['dad', 'father'], ['wifi', 'internet', 'network'], ['phone', 'mobile', 'cell'], ['flat', 'apartment'], ['doctor', 'gp'], ['kitchen', 'cooker', 'oven'].slice(0, 1), ['bike', 'bicycle'], ['car', 'vehicle']].map((g) => g.map(stem)));
 const ZH_TRAD = Object.fromEntries('記记 說说 個个 這这 廳厅 飯饭 館馆 麵面 鍋锅 過过 敏敏 喜喜 歡欢 禮礼 車车 廚厨 週周 買买 鞋鞋 碼码 寶宝 媽妈 爺爷 醫医 藥药 寵宠 貓猫 電电 話话 樓楼 號号 門门 開开 會会 議议 點点 兒儿 問问 時时 間间 裡里 裏里'.split(' ').map((p) => [...p]));
 const simple = (s) => plainZh([...s].map((c) => ZH_TRAD[c] ?? c).join(''));
 
@@ -87,10 +89,11 @@ function prep(line) {
 export const ready = (lines) => { for (const line of lines) prep(line); };
 
 // words of a question about the memory itself, which say nothing about what is looked for
-const FRAME = new Set(split('mention mentioned talk talked ask asked note noted name called remember memory line thing one said say tell told about any anything some').map(stem));
+let frame;
+const FRAME = () => (frame ??= new Set(split('mention mentioned talk talked ask asked note noted name called remember memory line thing one said say tell told about any anything some').map(stem)));
 export const queryWords = (about) => (isChinese(about)
   ? zhTelling(simple(about).replace(/提到|提过|讲过|讲|问过|问|记得|那个|那家|那|哪个|叫什么|名字|事情|事|东西|话/gu, ' '))
-  : telling(about).filter((w) => !FRAME.has(w)));
+  : telling(about).filter((w) => !FRAME().has(w)));
 
 /** How well each wanted word is in a line: 3 itself, 2 the same thing or subject, 1 perhaps, 0 not. */
 function hits(wanted, line, zh, topics) {
@@ -100,11 +103,11 @@ function hits(wanted, line, zh, topics) {
       if (p.zh.includes(w)) return 3;
       const chars = [...w];
       if (chars.length >= 3) { const pairs = chars.slice(1).map((c, i) => chars[i] + c); if (pairs.filter((x) => p.zh.includes(x)).length * 2 >= pairs.length) return 1; }
-      return topics && topicSets.some((t) => t.zhAsk.some((a) => w.includes(a)) && t.zhLine.some((l) => p.zh.includes(l))) ? 2 : 0;
+      return topics && topicSets().some((t) => t.zhAsk.some((a) => w.includes(a)) && t.zhLine.some((l) => p.zh.includes(l))) ? 2 : 0;
     }
     if (p.words.has(w)) return 3;
-    if (ALIKE.some((g) => g.includes(w) && g.some((x) => p.words.has(x)))) return 2;
-    if (topics) for (const t of topicSets) if (t.ask.has(w)) for (const x of p.words) if (t.line.has(x)) return 2;
+    if (ALIKE().some((g) => g.includes(w) && g.some((x) => p.words.has(x)))) return 2;
+    if (topics) for (const t of topicSets()) if (t.ask.has(w)) for (const x of p.words) if (t.line.has(x)) return 2;
     if (w.length >= 5) for (const x of p.words) if (nearly(x, w)) return 1;
     return 0;
   });
@@ -151,7 +154,7 @@ export function helpful(lines, question, { most = 3, skip = null } = {}) {
   const zh = isChinese(question), wanted = queryWords(question);
   if (!wanted.length) return [];
   const low = simple(question.toLowerCase());
-  const subjects = topicSets.filter((t) => (zh ? t.zhAsk.some((a) => low.includes(a)) : wanted.some((w) => t.ask.has(w))));
+  const subjects = topicSets().filter((t) => (zh ? t.zhAsk.some((a) => low.includes(a)) : wanted.some((w) => t.ask.has(w))));
   const found = [];
   for (let i = lines.length - 1; i >= 0; i--) {
     const line = lines[i];

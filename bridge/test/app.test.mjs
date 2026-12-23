@@ -194,8 +194,8 @@ test('the stand-in computer says what the real one says while LM Studio is start
   const server = fs.readFileSync(path.join(here, '..', 'server.mjs'), 'utf8');
   assert.ok(server.includes(`const LM_STARTING = '${STARTING_LM}';`), 'server.mjs no longer holds this sentence as LM_STARTING: update test/app.test.mjs');
   assert.ok(server.includes(`const LM_STARTING_ASKED = '${askedTooSoon}';`), 'server.mjs no longer holds this sentence as LM_STARTING_ASKED: update test/app.test.mjs');
-  const known = html.match(/was\.startsWith\('([^']+)'\) && !now\?\.llm\?\.starting/);
-  assert.ok(known && askedTooSoon.startsWith(known[1]), 'app.html should know the answer to a question asked too soon by how it starts');
+  const known = html.match(/\/(\^LM Studio [^/]+)\/\.test\(was\) && !health\?\.llm\?\.starting/);
+  assert.ok(known && new RegExp(known[1]).test(askedTooSoon), 'app.html should know the answer to a question asked too soon by how it starts');
   // the glasses put "Tap to try again." under it: it must not also say that there is nothing to press
   assert.doesNotMatch(askedTooSoon, /nothing to press/);
 });
@@ -332,12 +332,14 @@ test('glasses: questions and answers are not written to the console on the phone
     window.askText('what is the secret plan');
     await page.until('the error', () => !document.getElementById('s').disabled && document.getElementById('st').textContent !== 'Asking the model...');
   };
-  for (const [opts, message] of [
-    [{ ask: 'refuse' }, "Can't reach the computer. Is the app running there, is it awake, and is the phone on the same Wi-Fi?"],
-    [{ askError: '' }, 'Something went wrong on the computer (500). Try again.'],
+  for (const [opts, message, looks] of [
+    [{ ask: 'refuse' }, "Can't reach the computer. Is the app running there, is it awake, and is the phone on the same Wi-Fi?", 2],
+    [{ askError: '' }, 'Something went wrong on the computer (500). Try again.', 1],
   ]) {
     const own = await runPage({ ...opts, steps: typed });
     assert.ok(own.logs.some((l) => l[0] === '[app]' && l[1] === `error: ${message}`), `logged: ${own.logs.flat().join('\n')}`);
+    // a computer that cannot be reached is asked how it is, so that the page does not go on saying that all is well
+    assert.equal(own.fetches.filter((f) => f.route === 'health').length, looks, message);
   }
 });
 
@@ -438,7 +440,7 @@ test('phone: a typed question is not sent while the microphone is starting or on
       tryTyped('while the microphone is starting', 'The microphone is starting.');
       page.releaseMic();
       await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.'));
-      tryTyped('while the microphone is on', 'The microphone is on. Tap "Listening. Tap to send"');
+      tryTyped('while the microphone is on', 'The microphone is on. Press "Tap to send"');
       // the sentence names the button by what it really says now
       if (!document.getElementById('st').textContent.includes(`"${document.getElementById('b').textContent}"`)) throw new Error('the status line names a button that is not there');
       page.audio([1, 2, 3]);
@@ -737,20 +739,30 @@ test('glasses: an old start that says yes after a double tap stopped the new one
   }
 });
 
-test('glasses: a double tap on a message goes to the first screen, and that does not say "ready" when it is not', async () => {
+test('glasses: while nothing can answer, a tap records nothing and says so, and a double tap goes on as before', async () => {
   const r = await runPage({ healthBroken: true, steps: async (page) => {
     await page.until('not ready', () => page.drawn().at(-1).startsWith('Not ready: '));
-    page.tap(); await page.until('listening', () => page.drawn().at(-1).startsWith('Listening')); page.doubleTap();
-    await page.until('the first screen', () => page.drawn().at(-1) === 'Not ready: LM Studio is not running.');
+    page.tap(); await page.until('told', () => page.drawn().at(-1).endsWith('Nothing was recorded.'));
+    page.doubleTap(); await page.until('the first screen', () => page.drawn().at(-1) === 'Not ready: LM Studio is not running.');
     if (page.calls('shutDownPageContainer').length) throw new Error('it left the app');
     page.doubleTap(); await page.until('asked to close', () => page.calls('shutDownPageContainer').length === 1);
   } });
+  assert.ok(!mic(r).includes(true), 'the microphone never came on');
   assert.ok(!drawn(r).some((t) => /AI ready/.test(t)));
+});
+
+test('glasses: a model that is loading is said on the first screen, a tap records all the same, and "ready" comes by itself', async () => {
+  const loading = { ok: true, llm: { ok: true, model: 'stand-in', loading: true }, stt: { ok: true }, workIq: { on: false } };
+  const r = await runPage({ recheckMs: 20, health: [{ say: loading }, { say: loading }, {}], steps: async (page) => {
+    await page.until('loading', () => page.drawn().at(-1).startsWith('The model is loading.'));
+    await page.until('ready', () => page.drawn().at(-1).includes('Local AI ready.'));
+  } });
+  assert.equal(drawn(r).filter((t) => t.startsWith('The model is loading.')).length, 1);
 });
 test('phone: with a cloud service a line stands in place of the picture button, and it says why', async () => {
   const cloud = { ok: true, llm: { ok: true, model: 'stand-in', cloud: true, provider: 'OpenAI' }, stt: { ok: true }, workIq: { on: false } }, look = async (more) => (await runPage({ refuse: 'page', ...more, steps: async (page) => { await page.until('ready', () => document.getElementById('st').textContent === 'Ready.'); } })).elements;
   const far = await look({ healthAfterStarting: cloud }), here = await look({}); assert.deepEqual([far['photo-take'].hidden, far['photo-off'].hidden], [true, false]); assert.deepEqual([here['photo-take'].hidden, here['photo-off'].hidden], [false, true]);
-  assert.match(html, /id="photo-off" hidden>Pictures work only with LM Studio on your computer\.</);
+  assert.match(html, /id="photo-off" class="small soft" hidden>Pictures work only with LM Studio on your computer\.</);
 });
 test('glasses: a list that is closed while the model is not ready goes back to a first screen that says so', async () => {
   const r = await runPage({ healthBroken: true, tool: { kind: 'list', do: 'start', title: 'Shopping', items: ['Milk', 'Eggs'], lang: 'en' }, steps: async (page) => {
@@ -1007,18 +1019,18 @@ test('phone: the Talk button says when it is listening, and stops saying so howe
       };
       page.tap();
       await page.until('listening', () => page.drawn().includes('Listening...\nTap to send.'));
-      expect('true', 'Listening. Tap to send', 'listening');
+      expect('true', 'Tap to send', 'listening');
       page.audio([1, 2, 3]);
       page.tap();                                           // sent
       await page.until('the answer', () => page.drawn().some((t) => t.includes('Four.')));
-      expect('false', 'Talk (tap again to send)', 'after sending');
+      expect('false', 'Talk', 'after sending');
       await page.wait(450);                                 // a tap sooner than that is taken for a late "stop"
       page.tap();
       await page.until('listening again', () => page.drawn().filter((t) => t.startsWith('Listening')).length === 2);
-      expect('true', 'Listening. Tap to send', 'listening again');
+      expect('true', 'Tap to send', 'listening again');
       page.doubleTap();                                     // thrown away
       await page.until('the answer again', () => page.drawn().at(-1).includes('Four.'));
-      expect('false', 'Talk (tap again to send)', 'after a double tap');
+      expect('false', 'Talk', 'after a double tap');
     },
   });
   assert.equal(r.elements.b.attributes['aria-pressed'], 'false');
@@ -1179,7 +1191,7 @@ test("the way on to the Even app is shown in a phone's own browser, and nowhere 
   ].map(hidden));
   assert.deepEqual({ phone, noModel, here, simulator, glasses, refused, workIq }, { phone: false, noModel: false, here: true, simulator: true, glasses: true, refused: true, workIq: true });
   // it stands in the page, over nothing, and the site it leads to is not told the address with the key
-  assert.match(html, /<main>\s*<!--[^>]*-->\s*<section id="next"[^>]* hidden>/); assert.doesNotMatch(html.match(/#next \{[^}]*\}/)[0], /position|z-index/);
+  assert.match(html, /<main id="middle" tabindex="-1">\s*<!--[^>]*-->\s*<section id="next"[^>]* hidden>/); assert.doesNotMatch(html.match(/#next \{[^}]*\}/)[0], /position|z-index/);
   assert.match(html, /<a href="https:\/\/hub\.evenrealities\.com" target="_blank" rel="noopener noreferrer">/);
 });
 
@@ -1254,38 +1266,38 @@ test('glasses: a timer that is up does not draw over the microphone, and gives b
     await page.wait(2500);
     if (!lens().startsWith('Listening')) throw new Error('the timer drew over the microphone');
     page.doubleTap();                                       // stops the recording: the display is free
-    await page.until('the timer rings', () => lens().includes("Time's up!"));
+    await page.until('the timer rings', () => lens().includes("Time's up"));
     page.tap(); await page.until('what was there before', () => lens() === 'Local AI ready.\nTap to talk.');
   } });
 });
 
-test('glasses: a timer is drawn in large digits, only what changes is sent again, and ordinary text comes back after it', async () => {
-  const r = await runPage({ tool: { kind: 'timer', do: 'start', seconds: 50, label: 'tea', lang: 'en' }, steps: async (page) => {
-    await page.until('ready', () => page.drawn().some((t) => t.includes('Tap to talk')));
+test('glasses: a timer is drawn in large digits, only what changes is sent again, and the first screen comes back after it', async () => {
+  const r = await runPage({ paints: true, tool: { kind: 'timer', do: 'start', seconds: 50, label: 'tea', lang: 'en' }, steps: async (page) => {
+    const timer = () => { const all = page.calls('rebuildPageContainer'); return all.find((c) => c.data.textObject.some((t) => t.content.startsWith('Tap: pause'))); };
+    const sent = () => page.all.slice(page.all.indexOf(timer())).filter((c) => c.method === 'updateImageRawData').length;
+    await page.until('ready', () => page.calls('updateImageRawData').length >= 4);
     await askText('set a timer for fifty seconds');
-    await page.until('the pictures', () => page.calls('updateImageRawData').length >= 2);
-    await page.until('the next second', () => page.calls('updateImageRawData').length >= 3);
+    await page.until('its page', () => timer()); await page.until('the pictures', () => sent() >= 4);
+    await page.until('the next second', () => sent() >= 5);
     if (document.getElementById('lens-drawn').hidden) throw new Error('the phone does not show the picture');
-    page.doubleTap(); await page.until('the ordinary page', () => page.drawn().at(-1).startsWith('Tea: up at '));
-    page.tap(); await page.until('listening', () => page.drawn().at(-1).startsWith('Listening'));
+    page.doubleTap(); await page.until('the first screen', () => page.calls('rebuildPageContainer').at(-1).data.textObject.some((t) => t.content.startsWith('Tap: talk   Down: open')));
+    page.tap(); await page.until('listening', () => document.getElementById('lens').textContent.startsWith('Listening'));
     if (!document.getElementById('lens-drawn').hidden) throw new Error('the picture stayed on the phone');
   } });
-  const pages = r.calls.filter((c) => c.method === 'rebuildPageContainer').map((c) => c.data), n = pages.findIndex((p) => p.imageObject), picture = pages[n], plain = pages[n + 1];
-  assert.equal(picture.imageObject.length, 2);
+  const n = r.calls.findIndex((c) => c.method === 'rebuildPageContainer' && c.data.textObject.some((t) => t.content.startsWith('Tap: pause'))), picture = r.calls[n].data;
+  assert.equal(picture.imageObject.length, 4);
   assert.equal(picture.textObject.filter((t) => t.isEventCapture === 1).length, 1);
   assert.equal(picture.textObject.find((t) => t.isEventCapture === 1).content, ' ', 'the taps and swipes still arrive');
-  assert.equal(plain.imageObject, undefined);
-  assert.match(plain.textObject.find((t) => t.containerName === 'main').content, /^Tea: up at /);
-  const sent = r.calls.filter((c) => c.method === 'updateImageRawData').map((c) => c.data.containerName);
-  assert.deepEqual(sent.slice(0, 3), ['image1', 'image2', 'image2'], 'the minute is not sent again');
+  const sent = r.calls.slice(n).filter((c) => c.method === 'updateImageRawData').map((c) => c.data.containerName);
+  assert.deepEqual(sent.slice(0, 4), ['image1', 'image2', 'image3', 'image4'], 'all of it once');
 });
 
 test('glasses: what a tool still wanted to draw never covers "Listening"', async () => {
-  await runPage({ pictureMs: 150, tool: { kind: 'timer', do: 'start', seconds: 50, label: 'tea', lang: 'en' }, steps: async (page) => {
+  await runPage({ paints: true, pictureMs: 150, tool: { kind: 'timer', do: 'start', seconds: 50, label: 'tea', lang: 'en' }, steps: async (page) => {
     const lens = () => document.getElementById('lens').textContent;
-    await page.until('ready', () => page.drawn().some((t) => t.includes('Tap to talk')));
+    await page.until('ready', () => page.calls('updateImageRawData').length >= 1);
     await askText('set a timer for fifty seconds');
-    await page.until('the first picture', () => page.calls('updateImageRawData').length >= 1);
+    await page.until('the timer', () => page.calls('rebuildPageContainer').some((c) => c.data.textObject.some((t) => t.content.startsWith('Tap: pause'))));
     page.doubleTap(); await page.wait(30); page.tap();
     await page.until('listening', () => page.calls('audioControl').some((c) => c.data.isOpen));
     await page.wait(900);
@@ -1308,7 +1320,7 @@ test('glasses: a timer that rang over the first screen gives back one that is tr
     await askText('set a timer for two seconds');
     await page.until('the timer', () => /█/.test(document.getElementById('lens').textContent));
     page.doubleTap(); await page.until('the timer runs on', () => page.drawn().at(-1).startsWith('Tea: up at '));
-    await page.until('the timer rings', () => page.drawn().at(-1).includes("Time's up!"));
+    await page.until('the timer rings', () => page.drawn().at(-1).includes("Time's up"));
     page.tap(); await page.until('the first screen', () => page.drawn().at(-1).includes('Tap to talk'));
     if (page.drawn().at(-1).includes('Tea')) throw new Error('it still says that the timer runs');
   } });
@@ -1373,7 +1385,7 @@ test('glasses: a talk paused while its microphone is starting leaves the microph
     page.doubleTap(); await page.until('paused', () => page.drawn().at(-1).startsWith('Paused'));
     const off = page.calls('audioControl').filter((c) => !c.data.isOpen).length;
     page.releaseMic(); await page.until('off once more', () => page.calls('audioControl').filter((c) => !c.data.isOpen).length > off);
-    await page.wait(50); if (page.drawn().at(-1).includes('Mic on')) throw new Error('it says it listens');`) });
+    await page.wait(50); if (/^[^\\n]*Mic on/.test(page.drawn().at(-1))) throw new Error('it says it listens');`) });
   assert.equal(mic(r).at(-1), false); assert.equal(r.calls.some((c) => c.method === 'shutDownPageContainer'), false, 'and the app stays open');
 });
 
@@ -1404,7 +1416,7 @@ test('glasses: in the background a practice loses the microphone and stays open;
     page.tap(); await page.until('listening', () => page.drawn().at(-1).includes('Listening'));
     await page.wait(2200); if (!page.drawn().at(-1).includes('Listening')) throw new Error('the timer drew over the microphone');
     page.foregroundExit(); await page.until('stopped', () => page.drawn().some((t) => t.includes('Recording stopped')));
-    await page.until('the timer', () => document.getElementById('lens').textContent.includes("Time's up!"));   // drawn as a picture
+    await page.until('the timer', () => document.getElementById('lens').textContent.includes("Time's up"));   // drawn as a picture
     page.tap(); await page.until('the practice again', () => page.drawn().at(-1).includes('You wanted to see me?') || page.drawn().at(-1).includes('Recording stopped'));
   } });
   assert.deepEqual(mic(r)[0], true); assert.equal(mic(r).at(-1), false);
@@ -1536,6 +1548,15 @@ const withCaptions = (steps, more = {}) => runPage({
   },
 });
 const heardBy = (r, route) => r.fetches.filter((f) => f.route.startsWith(route));
+
+test("tools: after another app had the glasses, the phone's own buttons start the microphone again", async () => {
+  const r = await withCaptions(async (page) => {
+    page.foregroundExit(); page.foregroundEnter(); await page.wait(100);
+    document.getElementById('t-tap').onclick();
+    await page.shows('MIC ON');
+  });
+  assert.deepEqual(mic(r), [true]);
+});
 
 test('tools: captions switch the microphone on with a tap, send the sound as it is, and closing switches it off', async () => {
   const r = await withCaptions(async (page) => {
@@ -1717,6 +1738,8 @@ test('glasses: only a swipe past the end asks for more; it comes on a new page, 
       await page.wait(650); page.swipeDown(); await page.until('nothing more', () => page.screen().bottom.includes('That is all.')); await page.until('free', idle);
       await page.wait(650); page.swipeDown(); await page.wait(100);`) });
   assert.deepEqual(r.fetches.filter((f) => f.route.startsWith('ask-again')).map((f) => JSON.parse(f.body)), [{ how: 'more', turn: 't1' }, { how: 'more', turn: 't1' }]);
+  // the phone's display goes to where the newest part begins (glasses/phone.js)
+  assert.match(r.elements.lens.textContent.slice(Number(r.elements.lens.attributes['data-from'])), /^It has craters\./);
 });
 
 test('glasses: the menu changes the answer; a change that fails or is stopped leaves the answer as it was', async () => {
@@ -2160,4 +2183,90 @@ test('listening along: many words show their end, and the display keeps its thre
     if (page.calls('rebuildPageContainer').length !== rebuilt) throw new Error('the layout changed');
   } });
   assert.match(drawn(r).at(-1), /^Listening\.\.\.\nTap to send\.\n\n\.\.\./);
+});
+
+// ---- the computer goes and comes back; the glasses go and come back ----------------------
+test('glasses: "not ready" is taken away also when the 30-second sign of life is the check that finds the computer again', async () => {
+  const r = await runPage({ beatMs: 150, recheckMs: 60000, health: [{}, { down: true }, {}], steps: async (page) => {
+    await page.until('not ready', () => page.drawn().at(-1).startsWith('Not ready'));
+    await page.until('ready again', () => !page.drawn().at(-1).startsWith('Not ready'));
+    await page.wait(400);
+  } });
+  assert.match(drawn(r).at(-1), /Local AI ready/);
+  assert.equal(drawn(r).filter((s) => s.startsWith('Not ready')).length, 1, 'drawn once, not with every check');
+});
+
+test('glasses: a check that was lost on the way does not say "not ready" after a newer one said all is well', async () => {
+  const r = await runPage({ beatMs: 150, health: [{}, { after: 700, down: true }, {}], steps: async (page) => { await page.wait(1400); } });
+  assert.deepEqual(drawn(r).filter((s) => s.startsWith('Not ready')), []);
+});
+
+test('glasses: an answer the display never took is drawn when the app is in front again', async () => {
+  const r = await runPage({ giveUp: 3, askDelayMs: 200, steps: async (page) => {
+    page.tap(); await page.until('listening', () => page.drawn().at(-1).startsWith('Listening')); page.audio([1, 2]);
+    page.tap(); await page.until('sent', () => page.asked().length);
+    page.draw = async () => false; page.foregroundExit();
+    await page.wait(2500);
+    page.draw = async () => true; page.foregroundEnter();
+    await page.until('the answer arrives', () => page.arrived?.includes('Four.'));
+  } });
+  assert.ok(mic(r).at(-1) === false);
+});
+
+test('glasses: a new page that was confirmed too late is not taken for the old one', async () => {
+  // a timer rings over an answer, and the glasses take its page but say so only after the page has stopped waiting
+  const r = await runPage({ drawMs: 200, asks: [[[Q1, 0], [done('Set.', { tool: { kind: 'timer', do: 'start', seconds: 3, label: 'tea', lang: 'en' } }), 50]], [[Q1, 0], [done('Paris.'), 50]]], steps: `async (page) => {
+    const ask = async () => { page.tap(); await page.until('listening', () => page.drawn().at(-1).startsWith('Listening')); page.audio([1, 2]); page.tap(); };
+    await ask(); await page.wait(600); page.doubleTap(); await page.wait(400);
+    await ask(); await page.until('the answer', () => page.screen().main === 'Paris.');
+    page.draw = async (main) => { if (main.includes("Time's up")) await page.wait(600); return true; };
+    await page.until('the timer rings', () => page.drawn().some((s) => s.includes("Time's up")));
+    await page.wait(1500); page.tap(); await page.wait(900);
+  }` });
+  const last = r.calls.filter((c) => c.method === 'rebuildPageContainer' || c.method === 'textContainerUpgrade').at(-1);
+  assert.equal(last.method, 'rebuildPageContainer', 'the answer is not written into the timer\'s page');
+  assert.ok(last.data.textObject.some((o) => o.content === 'what is the moon'), 'with its question above it');
+});
+
+test('glasses: an answer the display never took is drawn when the glasses are connected again, not while they still say "connecting"', async () => {
+  const r = await runPage({ giveUp: 3, askDelayMs: 200, steps: async (page) => {
+    page.tap(); await page.until('listening', () => page.drawn().at(-1).startsWith('Listening')); page.audio([1, 2]);
+    page.tap(); await page.until('sent', () => page.asked().length);
+    page.draw = async () => false; page.glassesAre({ connectType: 'disconnected' });
+    await page.wait(2500);
+    page.glassesAre({ connectType: 'connecting' }); await page.wait(2500);
+    page.draw = async () => true; page.glassesAre({ connectType: 'connected' });
+    await page.until('the answer arrives', () => page.arrived?.includes('Four.'));
+  } });
+  assert.ok(mic(r).at(-1) === false);
+});
+
+test('glasses: with the computer out of reach a tap records nothing and says so', async () => {
+  const r = await runPage({ health: [{ down: true }], steps: async (page) => {
+    await page.until('not ready', () => page.drawn().at(-1).startsWith('Not ready: '));
+    page.tap(); await page.until('told', () => page.drawn().at(-1).endsWith('Nothing was recorded.'));
+  } });
+  assert.ok(!mic(r).includes(true));
+});
+
+test('glasses: after a load that failed, and with no credit, a tap records: the question is what tries again', async () => {
+  for (const code of ['not loaded', 'no credit']) {
+    const say = { ok: false, llm: { ok: false, code, error: 'Made up.' }, stt: { ok: true }, workIq: { on: false } };
+    const r = await runPage({ health: [{ say }], recheckMs: 60000, steps: async (page) => {
+      await page.until('not ready', () => page.drawn().at(-1).startsWith('Not ready: '));
+      page.tap(); await page.until('listening', () => page.drawn().at(-1).startsWith('Listening'));
+      page.doubleTap(); await page.wait(100);
+    } });
+    assert.ok(mic(r).includes(true), code);
+  }
+});
+
+test('glasses: a swipe down opens the apps also while the model is loading', async () => {
+  const say = { ok: true, llm: { ok: true, model: 'stand-in', loading: true }, stt: { ok: true }, workIq: { on: false } };
+  const r = await runPage({ health: [{ say }], recheckMs: 60000, steps: async (page) => {
+    await page.until('loading', () => page.drawn().at(-1).startsWith('The model is loading.'));
+    const before = page.drawn().length; page.swipeDown();
+    await page.until('the apps', () => page.drawn().length > before && !page.drawn().at(-1).startsWith('The model is loading.'));
+  } });
+  assert.ok(drawn(r).length > 1);
 });

@@ -14,6 +14,7 @@ import { isChinese, tidyForGlasses } from '../lib.mjs';
 import { papersWant } from './papers.mjs';
 import { leadThrough, doing } from '../talk/steps.mjs';
 import { BY_STEP, ZH_STEPWISE, lengthOfTime, short, tidy, bare, bareZh, settingsChanged } from './said.mjs';
+import { toolOff, ownOff, offSaid } from './off.mjs';
 
 export const MOST_STEPS = 15;
 const LONGEST_STEP = 200;                  // in Latin letters; a Chinese character counts as two
@@ -166,6 +167,9 @@ const NUMBERED = /^(?:\(?(?:steps?\s*)?(\d{1,2})\s*(?:[.):：、](?!\d)|-\s)|ste
 const NEED = /^(?:(?:things |what )?(?:you(?:['’]?ll| will)? )?need(?:ed|s)?|(?:the )?(?:ingredients|materials|tools|equipment|supplies)(?: (?:and|&) \w+)?(?: (?:you(?:['’]?ll| will)? )?need(?:ed)?)?|(?:所)?需要?(?:的)?(?:材料|工具|食材|物品|东西|東西)?|(?:准备|準備)?(?:材料|工具|食材)|准备|準備)\s*[:：]\s*(.*)$/iu;
 const HEADING = /^(?:the )?(?:steps|instructions|directions|method|procedure|preparation|步骤|步驟|做法|方法)\s*[:：]?$/iu;
 const BULLET = /^(?:[-*•·–—]|\[[ xX]?\]|☐|□)\s+/u;
+// after an empty line: what is still part of the step above, and what is the model's goodbye
+const WARNS = /^(?:(?:warning|caution|note|important|careful|注意|警告|小心)\s*[:：!！]|(?:do not|don['’]t|never)\b|不要|切勿|千万|千萬)/iu;
+const BYE = /^(?:enjoy|(?:i )?hope\b|let me know|good luck|happy |that(?:['’]s| is) (?:it|all)|you(?:['’]re| are) (?:done|all set)|if you (?:have|need)|feel free|祝|希望|如有|以上)/iu;
 const NONE = /^(?:none|nothing(?: special)?|no(?: special)? (?:tools|materials|equipment|items).*|n\/a|无|無|没有|沒有|不需要.*)$/iu;
 
 /** The things needed and the steps out of the model's reply, however it marks them:
@@ -176,26 +180,31 @@ export function readSteps(reply, { partial = false } = {}) {
   let list = '';                           // what an unnumbered line belongs to: 'need', 'step' or ''
   const things = (s) => tidy(s) && need.push(...(s.match(/\(.*[,，].*\)/) ? [s] : s.split(/[,，、;；]/)).map((p) => short(p.replace(BULLET, ''), 60)).filter((p) => p && !NONE.test(p)));
   let headed = false, was = 0;
+  let held = [];                           // lines after an empty one that may be a goodbye: the step's if a number follows
+  const goesOn = (line) => {
+    const more = tidyStep(line.replace(BULLET, '')), before = steps.at(-1);
+    steps[steps.length - 1] = !before ? more : /[:：,，]$/.test(before) ? `${before} ${more}` : `${before}${/[.!?。！？]$/.test(before) ? ' ' : /[\u2e80-\ua4cf]$/.test(before) ? '，' : before.includes(': ') ? '. ' : ': '}${more}`;
+    list = 'step';
+  };
   for (const raw of String(reply ?? '').replace(/\*\*|__|`/g, '').split('\n')) {
     const line = raw.trim().replace(/^#+\s*/, '');
-    if (!line) { if (list === 'step') list = ''; continue; }
+    if (!line) { if (list === 'step') list = 'parted'; continue; }
     const needs = line.replace(BULLET, '').match(NEED);
     if (needs && !steps.length) { things(needs[1]); list = needs[1] ? '' : 'need'; headed = !needs[1]; was = 0; continue; }
-    if (HEADING.test(line)) { list = ''; headed = false; continue; }
+    if (HEADING.test(line)) { list = ''; headed = false; held = []; continue; }
     const step = line.replace(BULLET, '').match(NUMBERED);
     if (step) {
       const said = step[1] ?? step[2] ?? step[3], n = /\d/.test(said) ? Number(said) : ZH_DIGITS.indexOf(said) + 1;
       // a numbered list right under "Ingredients:" is still what is needed, until the numbers begin again
       if (headed && list === 'need' && !/^(?:step|第)/i.test(line) && !(n === 1 && was >= 1) && !bullets.length) { things(step[4]); was = n; continue; }
+      held.splice(0).forEach(goesOn);
       list = 'step'; headed = false; steps.push(tidyStep(step[4])); continue;
     }
     if (list === 'need') { things(line); if (BULLET.test(line)) bullets.push(line); continue; }
-    if (list === 'step' || (steps.length && (!steps.at(-1) || (raw.match(/^\s{2,}/) && BULLET.test(line))))) {
-      const more = tidyStep(line.replace(BULLET, '')), before = steps.at(-1);
-      steps[steps.length - 1] = !before ? more : /[:：,，]$/.test(before) ? `${before} ${more}` : `${before}${/[.!?。！？]$/.test(before) ? ' ' : /[\u2e80-\ua4cf]$/.test(before) ? '，' : before.includes(': ') ? '. ' : ': '}${more}`;
-      list = 'step';
-      continue;
-    }
+    // a step's text often comes after an empty line: its amounts, waits and warnings are in it
+    const parted = list === 'parted' && !BYE.test(line) && (/[:：,，]$|[^.!?。！？]$/.test(steps.at(-1) ?? '') || /^\s{2,}/.test(raw) || WARNS.test(line.replace(BULLET, '')));
+    if (list === 'step' || parted || (steps.length && (!steps.at(-1) || (raw.match(/^\s{2,}/) && BULLET.test(line))))) { held = []; goesOn(line); continue; }
+    if (list === 'parted') held.push(line);
     loose.push(line);
   }
   // no numbers at all: marked lines, or simply lines
@@ -282,6 +291,8 @@ export default {
   },
   async run(asked, ctx) {
     // asking anything takes the exercise off the display, and that ends it (glasses/breathe.js): only say so
+    const off = toolOff(ctx, asked);
+    if (off) return offSaid(ctx, off);
     if (asked.kind === 'breathe' && asked.do === 'stop') return { reply: ctx.zh ? '呼吸练习已结束。' : 'The breathing exercise has ended.' };
     if (asked.do !== 'make') {
       const say = asked.kind === 'focus' && asked.do === 'start' ? (ctx.zh ? `专注 ${asked.work} 分钟，休息 ${asked.rest} 分钟，然后重复。\n` : `${asked.work} minutes of work, ${asked.rest} of rest, and again.\n`) : '';
@@ -347,6 +358,8 @@ export const aboutStep = {
     return asked.do === 'ask' && asWork(text, ctx) ? null : asked;
   },
   async run(asked, ctx) {
+    const off = asked.do === 'timer' && ownOff(ctx, 'own:timers');
+    if (off) return offSaid(ctx, off);
     if (asked.do !== 'ask') return { reply: onGlasses(ctx.zh), tool: { kind: 'steps', ...asked } };
     const over = settingsChanged(ctx, ctx.about.since);
     if (over) { const text = await ctx.script(over); return { reply: text, tool: { kind: 'steps', do: 'stop', text } }; }   // the page lets go of them

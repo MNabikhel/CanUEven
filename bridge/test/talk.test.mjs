@@ -137,3 +137,17 @@ test('said as people say it: a correction, "um", half two, a remark after, the r
   assert.notEqual(keptRequest('note the difference between affect and effect is')?.do, 'keep');
   assert.deepEqual(saidItems('um, milk, eggs'), ['milk', 'eggs']);
 });
+
+test('timers and lists as a second wearer tried them', async () => {
+  const { makeTools } = await import('../glasses/index.js');
+  let at = 1e12, shown = '';
+  const t = makeTools({ draw: (x) => { shown = x; }, home: (x) => { shown = x || 'home'; }, now: () => at });
+  const start = (seconds, label) => t.take({ kind: 'timer', do: 'start', seconds, label, lang: 'en' }), say = (tool) => { t.away(); t.take({ kind: 'timer', lang: 'en', ...tool }); };
+  const pass = (s) => { for (let i = 0; i < s; i++) { at += 1000; t.tick(); } };
+  start(600, 'rice'); start(60, 'tea'); pass(62);
+  say({ do: 'stop' });
+  assert.match(shown, /Tea: stopped/, '"stop" stops the one that rings');
+  say({ do: 'show' }); assert.match(shown, /^Rice/);
+  say({ do: 'add', seconds: -900 }); pass(2); say({ do: 'undo' });
+  assert.match(shown, /^Back: Rice/, 'taking off too much is taken back');
+});

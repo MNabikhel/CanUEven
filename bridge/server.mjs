@@ -51,7 +51,7 @@ import { connectorsFor } from './connectors/index.mjs';
 import { makeMaker, DECLINED } from './builder/maker.mjs';
 import { whoBuilds } from './builder/stays.mjs';
 import { makeBuilder, buildChanges, chosen as chosenBuilder, builderView, bestOf, nameOf, sameBuilder, chosenModel as chosenBuildModel } from './builder/model.mjs';
-import { wishFor, answerKind, changeFor } from './builder/wish.mjs';
+import { wishFor, answerKind, changeFor, whereFor } from './builder/wish.mjs';
 import { noMoreOf, pictureAgain, pictureHeld } from './features/photo.mjs';
 import { onStep } from './features/steps.mjs';
 import { whereIs } from './features/said.mjs';
@@ -321,8 +321,8 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
     // Stopped with a tap (or the phone went away) while the answer was being written: what the
     // wearer has read stays part of the conversation, so that "why?" is understood. A question
     // that got no answer is not kept.
-    const cut = !cancel?.aborted && sofar && e.tooLong;                   // the model had no room left in the middle of its answer
-    if ((cancel?.aborted || e.tooLong) && sofar) { talk.push({ role: 'assistant', content: `${sofar}...`, turn, workIq: Boolean(workIq) }); aside = false; }
+    const cut = !cancel?.aborted && sofar && (e.tooLong || e.slow);       // no room or no time left in the middle of its answer
+    if ((cancel?.aborted || cut) && sofar) { talk.push({ role: 'assistant', content: `${sofar}...`, turn, workIq: Boolean(workIq) }); aside = false; }
     else if (talk.includes(mine)) talk.splice(talk.indexOf(mine), 1);
     // The wearer goes on reading it, marked as unfinished. With Work IQ on, nobody can say whether it was looked up: then the error is shown.
     if (e.tooLong && cut) talk.splice(0, talk.indexOf(mine));             // the next answer needs that room
@@ -337,6 +337,9 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
     endAnswer(forgetAfterMs);
   }
 }
+
+/** Who is named when a company's model declines. */
+const decliner = (provider) => (provider.name === 'Anthropic' ? 'Claude' : provider.name);
 
 /** Has the model do something with an answer that is there: "more", "shorter", "simply",
  *  "mandarin" or "english" (answers.mjs). The new text takes the old one's place in the
@@ -372,7 +375,7 @@ function changeAnswer(how, turn, { onProgress = null, cancel = null, encrypted =
         needs: more ? 3 : 1,                                              // for more: the question, its answer and what is wanted
         onProgress: progress, cancel: again ? AbortSignal.any([cancel, again.gone].filter(Boolean)) : cancel, ...(more && workIq ? { workIq, lookUp: lookUpFor(workIq) } : { think: more && think }),
       });
-      const declined = () => new Error('Claude declined to do that. The answer stays as it was.');
+      const declined = () => new Error(`${decliner(provider)} declined to do that. The answer stays as it was.`);
       let { message, model, tools, refused, left = 0 } = await send();
       if (refused) throw declined();
       let text = splitReply(message?.content, message?.reasoning_content || message?.reasoning).answer;
@@ -395,7 +398,7 @@ function changeAnswer(how, turn, { onProgress = null, cancel = null, encrypted =
       return { reply: scriptNow(withSource(seen ? `${reply}\n${seen.note}` : reply, looked ? { used: ['earlier'] } : null, Boolean(workIq)), chinese), model, question, usedWorkIq: looked };
     } catch (e) {
       if (again?.gone.aborted && !cancel?.aborted) return noMore();
-      const cut = more && sofar && !cancel?.aborted && e.tooLong;          // as in answer()
+      const cut = more && sofar && !cancel?.aborted && (e.tooLong || e.slow);   // as in answer()
       if (more && sofar && (cancel?.aborted || cut)) { old.content = `${old.content}\n\n${sofar}...`; old.workIq ||= Boolean(workIq); }   // stopped: what was read counts, and it may hold company information
       if (e.tooLong && cut && !again) talk.splice(0, talk.indexOf(old) - 1);
       if (cut && !workIq) return { reply: `${sofar}...${seen ? `\n${seen.note}` : ''}`, model: 'an answer that was cut off', question };
@@ -425,7 +428,7 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
     kept: () => kept,
     forget: forgetAll,
     apps: () => appList().length + maker.names().filter((a) => !a.included).length,
-    maker, builderView: () => builderView(env, now.builder),
+    maker, builderView: () => builderView(env, now.builder), cameBuilder: cameWith.builder,   // a wish goes where it went when it was said
     model: async () => (await now.provider.model()).id,
     // in turn, so that it does not land between another question and its answer; not when the conversation
     // was forgotten after the question came in (cameIn)
@@ -470,11 +473,11 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
           cancel: AbortSignal.any([off, stop.signal]),
           onProgress: ({ answer }) => { sofar = answer || ''; if (enough(sofar)) stop.abort(); else { const seen = typeof show === 'function' ? show(sofar) : show ? sofar : ''; if (seen) progress?.({ thinking: '', answer: scriptNow(seen, chinese) }); } },
         }));
-        if (refused) throw new Error('Claude declined to answer that.');   // the note about it is no list, translation or line of a talk
+        if (refused) throw new Error(`${decliner(use.provider)} declined to answer that.`);   // the note about it is no list, translation or line of a talk
         stopped = message?.stopped;
         content = `${message?.content ?? ''}${show && message?.stopped === 'length' ? '...' : ''}`;   // cut off: shown as unfinished
       } catch (e) {
-        const cut = show && sofar && !off.aborted && e.tooLong;            // as in answer(): what is being read stays
+        const cut = show && sofar && !off.aborted && (e.tooLong || e.slow);   // as in answer(): what is being read stays
         if (!cut && (!stop.signal.aborted || off.aborted)) throw e;   // stopped here on purpose: everything needed has arrived
         content = cut ? `${sofar}...` : sofar.slice(0, sofar.lastIndexOf('\n') + 1);           // without the line it was in the middle of
       } finally { endAnswer(); }
@@ -544,9 +547,9 @@ const maker = makeMaker({
 
 // chat: the line at the foot of the computer's page (chat/index.mjs), and all it may use of the bridge. Nothing here
 // deletes, takes a key, or hands out the bridge key, an address or a path.
-const CHAT_PC = new Set(['setup', 'own-apps', 'connect', 'shortcut', 'words'].map((n) => `GET ${n}`).concat(
-  ['words', 'shortcut', 'own-apps-build', 'own-apps-change', 'own-apps-repair', 'own-apps-undo', 'own-apps-redo', 'own-apps-drop', 'glassapps-back', 'connect-example', 'connect-remove', 'connect-set', 'kept-switch'].map((n) => `POST ${n}`)));
-const CHAT_DO = new Set(['GET assistant-may', 'POST assistant-may', 'POST did-undo', 'POST did-seen']);   // the assistant's, when it is there
+const CHAT_PC = new Set(['setup', 'own-apps', 'connect', 'shortcut', 'words', 'assistant-may'].map((n) => `GET ${n}`).concat(
+  ['words', 'shortcut', 'own-apps-build', 'own-apps-change', 'own-apps-repair', 'own-apps-undo', 'own-apps-redo', 'own-apps-drop', 'glassapps-back', 'connect-example', 'connect-remove', 'connect-set', 'kept-switch', 'assistant-may'].map((n) => `POST ${n}`)));
+const CHAT_DO = new Set(['POST did-undo', 'POST did-seen']);                                  // the assistant's, when it is there
 async function chatFeature(method, name, body) {
   const key = `${method} ${name}`, where = CHAT_PC.has(key) ? 'pc' : CHAT_DO.has(key) ? 'phone' : '';
   // for Take back only: the made-up sample can be disconnected again, and one word removed, never anything else
@@ -573,15 +576,19 @@ async function chatRules(text, at = {}) {
   };
 }
 /** An ordinary question, as one typed on this computer. */
-async function chatAsk(text, { signal = null, onWords, language } = {}) {
+async function chatAsk(text, { signal = null, onWords, language, came = chatMark() } = {}) {
+  // chosen while the sentence was being worked on: what was typed for this computer does not go to a service
+  if (came.where !== chatWhere()) throw Object.assign(new Error(language === 'en' ? 'The AI was changed meanwhile. Send it again.' : '这期间换了 AI。请再发一次。'), { status: 409, said: true });
   aside = true;
-  const got = await chat(text, { onProgress: onWords ? (p) => { if (p.answer) onWords(p.answer); } : null, cancel: signal, encrypted: true, cameIn: forgotten, turn: newTurn() }).catch((e) => {
+  const got = await chat(text, { onProgress: onWords ? (p) => { if (p.answer) onWords(p.answer); } : null, cancel: signal, encrypted: true, cameIn: came.forgotten, turn: newTurn() }).catch((e) => {
     if (e.code === 'unreachable' && !cfg.provider.cloud && lmStudioStarting(cfg.llmUrl)) e = Object.assign(new Error(LM_STARTING_ASKED), { code: e.code });
     else if (e.none && language !== 'en') e = Object.assign(new Error(e.none[language] ?? e.none.zh), { code: e.code });
     throw Object.assign(e, { said: true, question: true });
   });
   return { text: got.reply, usedWorkIq: got.usedWorkIq };
 }
+const chatWhere = () => (cfg.provider.cloud ? (serviceOf(env) === 'anthropic' ? 'claude' : 'chatgpt') : whereIs(cfg.llmUrl) === 'here' ? 'here' : 'far');
+const chatMark = () => ({ forgotten, where: chatWhere() });
 const helper = makeChat({
   save: applySettings,
   async settings() {
@@ -592,7 +599,8 @@ const helper = makeChat({
   pages: { list: appList, build: (wish) => startBuild(wish), undo: undoPage },
   feature: chatFeature, rules: chatRules, ask: chatAsk,
   write: ({ system, user }, { signal } = {}) => featureContext({ here: true, encrypted: true, cancel: signal ?? null }).write({ system, want: user, asIs: true }),
-  where: () => (cfg.provider.cloud ? (serviceOf(env) === 'anthropic' ? 'claude' : 'chatgpt') : whereIs(cfg.llmUrl) === 'here' ? 'here' : 'far'),
+  where: chatWhere, mark: chatMark,
+  wish: (text) => { const w = wishFor(text), want = w ? (w.where === 'computer' && !w.unclear ? w.wish : '') : appRequest(text); return want && whereFor(want) === 'computer' ? want : ''; },
   log: (line) => log(line),
   forgetAll: (why) => { forgetAll(why); if (why === 'new') listening.clear(); },
   forgetAfterMs: () => cfg.forgetAfterMs,
@@ -713,6 +721,8 @@ function ticketFor(id) {
  *  real question isn't the slow one, and with room for a long request (see providers.mjs).
  *  again: also when it is in memory already, to give it that room. Nothing to do for a cloud service. */
 let loading = '';                          // the model LM Studio is loading for us right now
+let loadFailed = false;                    // the last load did not work: until one does, or the model is in memory anyway
+const NOT_LOADED = 'LM Studio could not load the model. Choose a smaller one in CanUEven on the computer, or close some other programs. Then ask again.';
 export async function loadModel({ again = false } = {}) {
   const { provider } = cfg;
   if (provider.cloud) return provider.load();
@@ -720,7 +730,9 @@ export async function loadModel({ again = false } = {}) {
   pending.catch(() => {});
   const m = await provider.model().catch(() => null);
   if (m && (again || m.loaded !== true)) loading = m.id;
-  try { return await pending; } finally { if (m && loading === m.id) loading = ''; }
+  try { const got = await pending; loadFailed = false; return got; }
+  catch (e) { if (e.code !== 'unreachable') loadFailed = true; throw e; }   // LM Studio quit meanwhile: the load did not fail
+  finally { if (m && loading === m.id) loading = ''; }
 }
 
 /** Building an app is one long request. A model that is in memory with less room than
@@ -917,19 +929,24 @@ async function withNames(asr, audio, language, words) {
   return tokenizer.decode(out.tolist()[0].slice(start.length).map(Number), { skip_special_tokens: true }).trim();
 }
 const whisperFolder = path.join(paths.models, ...WHISPER.split('/'));
-/** The standard model's files, by facts and not by the library's words: 'damaged', 'missing' (some are not here yet) or 'right'. */
-function whisperFiles() {
-  let missing = false;
-  const damaged = (names, right) => names.some((name) => {
-    try { return !right(path.join(whisperFolder, name), name); } catch (e) {
-      if (e.code === 'ENOENT') missing = true;
-      return e instanceof SyntaxError || e.code === 'EIO';                // a file that another program holds for a moment is not damaged
+/** The standard model's files that are not as they should be, by facts and not by the library's words. */
+function whisperFiles(names = [...Object.keys(WHISPER_BYTES), ...WHISPER_JSON]) {
+  const damaged = [], missing = [];
+  for (const name of names) {
+    const file = path.join(whisperFolder, name);
+    try {
+      if (name in WHISPER_BYTES ? fs.statSync(file).size !== WHISPER_BYTES[name] : !JSON.parse(fs.readFileSync(file, 'utf8'))) damaged.push(name);
+    } catch (e) {
+      if (e.code === 'ENOENT') missing.push(name);
+      else if (e instanceof SyntaxError || e.code === 'EIO') damaged.push(name);   // a file that another program holds for a moment is not damaged
     }
-  });
-  if (damaged(Object.keys(WHISPER_BYTES), (file, name) => fs.statSync(file).size === WHISPER_BYTES[name])) return 'damaged';
-  if (damaged(WHISPER_JSON, (file) => JSON.parse(fs.readFileSync(file, 'utf8')))) return 'damaged';
-  return missing ? 'missing' : 'right';
+  }
+  return { damaged, missing, whole: !damaged.length && !missing.length };
 }
+/** The library goes on without some of the small files, and then writes wrong words without a word about it
+ *  (without generation_config.json: "Commission" for nearly everything). So they are looked at before a load is
+ *  believed. The two large files are not, here: a model that opens has them, also a newer one with other sizes. */
+const whisperSmallFiles = () => whisperFiles(WHISPER_JSON).whole;
 /** Parts of a download that was cut off: the library writes into such files and never comes back to them. */
 function clearHalfDownloads() {
   for (const dir of [whisperFolder, path.join(whisperFolder, 'onnx')]) {
@@ -950,7 +967,8 @@ function hearFileErrors() {
     return stream;
   };
 }
-let whisperRepaired = false;                                              // once per start
+let whisperRepaired = false;                                              // the large files: once per start
+const THEIRS_WAIT_MS = 10000;                                             // for the file a model in STT_MODEL lacks
 async function whisper(name, force, started) {
   const before = force ? null : speechRetry.blocked(name);
   if (before?.notOpened) throw before;                                    // 77 MB are not read again on every status check
@@ -963,25 +981,49 @@ async function whisper(name, force, started) {
   tf.env.allowRemoteModels = false;                                       // use the copy on disk: no network at all
   const standard = name === WHISPER && !env.STT_MODEL;                    // a model somebody named in STT_MODEL is theirs: never judged or deleted
   let asr, fetched = false;
-  try { asr = await load(); } catch (e) {
+  try {
+    if (standard && !whisperSmallFiles()) throw new Error('a file of the speech model is not here, or is damaged');
+    asr = await load();
+  } catch (e) {
     if (standard) {
-      if (whisperFiles() === 'damaged' && !whisperRepaired) {
-        whisperRepaired = true;
+      const { damaged, missing, whole } = whisperFiles();
+      if (before && !whole) throw before;                                 // it failed a moment ago: nothing is touched again yet
+      if (damaged.length) {
+        const large = damaged.some((file) => file in WHISPER_BYTES);
+        if (large && whisperRepaired) throw cannot(e);
+        whisperRepaired ||= large;
         console.log('The speech model on this computer is damaged. Fetching it again...');
-        try { fs.rmSync(whisperFolder, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 }); } catch { /* a file is in use: said below */ }
-      }
-      if (whisperFiles() !== 'missing') throw cannot(e);                  // a download changes nothing: the library opens the files that are here
+        for (const file of damaged) {                                     // those files only: what is good stays
+          try { fs.rmSync(path.join(whisperFolder, file), { force: true }); } catch { /* in use: said below */ }
+        }
+      } else if (missing.length && fs.existsSync(whisperFolder)) console.log('A part of the speech model is not on this computer. Fetching what is missing...');
+      const now = whisperFiles();
+      if (now.damaged.length || !now.missing.length) throw cannot(e);     // a download changes nothing: the library opens the files that are here
       clearHalfDownloads();
     }
     asr = await fetchSpeech(name, force, started, async () => {
       tf.env.allowRemoteModels = true;
       fileError = null;
-      try { return await load(); } catch (e) {
+      try {
+        const loaded = await load();
+        if (standard && !whisperSmallFiles()) throw new Error('a part of it did not arrive');   // refused, and passed over by the library
+        return loaded;
+      } catch (e) {
         if (fileError) throw fileError;
-        throw standard && whisperFiles() === 'right' ? notOpened(e) : e;   // it arrived whole
+        throw standard && whisperFiles().whole ? notOpened(e) : e;        // it arrived whole
       } finally { tf.env.allowRemoteModels = false; }
     });
     fetched = true;
+  }
+  // A model named in STT_MODEL is theirs: nothing of it is judged or deleted. But a Whisper model that was saved
+  // without generation_config.json is asked for it once more; without an answer it is used as it is, as before.
+  const theirs = path.join(paths.models, ...name.split('/')), without = () => fs.existsSync(path.join(theirs, 'config.json')) && !fs.existsSync(path.join(theirs, 'generation_config.json'));
+  if (!standard && (asr.model.config?.model_type ?? 'whisper') === 'whisper' && without()) {
+    tf.env.allowRemoteModels = true;
+    // a network that never answers must not hold speech back: without the file by then, it is used as it is
+    const again = load(), enough = new Promise((r) => setTimeout(r, THEIRS_WAIT_MS).unref());
+    try { asr = await Promise.race([again, enough.then(() => (without() ? asr : again))]); } catch { /* as before */ } finally { tf.env.allowRemoteModels = false; }
+    if (without()) console.log(`The speech model ${name} has no file generation_config.json on this computer, so what it writes may be wrong. To try to fetch it: connect to the internet, then close CanUEven and start it again.`);
   }
   speechRetry.clear(name);
   // warm up so the first question is not slow (a model for many languages is told which, or it says it assumes English)
@@ -1223,6 +1265,8 @@ async function health() {
   try {
     const m = await provider.model();
     Object.assign(out.llm, { ok: true, model: m.id, loaded: m.loaded, note: m.note, loading: loading === m.id });
+    if (m.loaded === true) loadFailed = false;
+    else if (loadFailed && !out.llm.loading && m.loaded === false) Object.assign(out.llm, { ok: false, code: 'not loaded', error: NOT_LOADED });
   } catch (e) { out.llm.error = e.message; if (e.code) out.llm.code = e.code; if (e.none) out.llm.none = e.none; }   // code: "token", "no model", "model gone" or "unreachable", for the screen; none: nothing was chosen yet (providers.mjs)
   if (!provider.cloud && (out.llm.ok || (out.llm.code && out.llm.code !== 'unreachable'))) { lmStartWhy = ''; lmAwaited = false; }   // its server answered: why it could not be started is out of date
   try {
@@ -1320,6 +1364,7 @@ function applySettings(input) {
 async function applySettingsNow(input, overtaken) {
   const tooLate = () => Object.assign(new Error(OVERTAKEN), { status: 409 });
   if (overtaken.aborted) throw tooLate();
+  if (input.mark !== undefined && input.mark !== markOf(settingsView(env))) throw tooLate();      // another window saved since this page was filled in
   // A check is waited for only until a newer save comes in.
   const called = new Promise((_, no) => overtaken.addEventListener('abort', () => no(tooLate()), { once: true }));
   called.catch(() => {});
@@ -1363,7 +1408,7 @@ async function applySettingsNow(input, overtaken) {
   if (overtaken.aborted) { if (fresh.workIq?.via === 'program') programAsBefore(); throw tooLate(); }   // the check passed, but too late
   try { saveSettings(paths.settings, changes); }
   catch (e) { throw SAVE_FAILED.has(e.code) ? Object.assign(new Error(plainSaveError(e, path.dirname(paths.settings))), { status: 500 }) : e; }
-  autoLoadFailedAt = 0;                                                   // something changed: the phone's sign of life may try again
+  autoLoadFailedAt = 0; loadFailed = false;                               // something changed: the phone's sign of life may try again
   for (const [name, value] of Object.entries(changes)) { if (value) env[name] = value; else unset(env, name); }
   if (wantsWindow) forgetNoWindow(windowNote);                            // asked for again: the next start tries once more
   cfg = fresh;
@@ -1387,11 +1432,13 @@ async function applySettingsNow(input, overtaken) {
   log(`settings changed: ${Object.keys(changes).filter((n) => !/KEY/.test(n)).join(', ')}`);
 }
 
+/** What is saved, as a short mark: a page sends it back with its save. Not the keys, and not the model that builds apps: those are saved apart. */
+const markOf = ({ keys, usual, ...saved }) => crypto.createHash('sha256').update(JSON.stringify([saved, windowNow().on])).digest('hex').slice(0, 16);
 const settingsNow = async () => {
   let models, asked;
   do { asked = cfg; models = await asked.provider.list(); } while (asked !== cfg);   // a save finished meanwhile: the list of the service now in use
   const view = settingsView(env), { cloud, name, company } = builderView(env, cfg.builder);
-  return { ...view, names: Object.fromEntries([view.model, ...Object.values(view.usual)].filter(Boolean).map((id) => [id, nameOf(id)])), builds: { cloud, name, company }, window: windowNow(), models, saving: savesUnderWay > 0 };
+  return { ...view, mark: markOf(view), names: Object.fromEntries([view.model, ...Object.values(view.usual)].filter(Boolean).map((id) => [id, nameOf(id)])), builds: { cloud, name, company }, window: windowNow(), models, saving: savesUnderWay > 0 };
 };
 
 /** For the Settings screen: try an API key and list the models it can use, so the model is
@@ -1464,6 +1511,8 @@ const OLD_CODE = '<!doctype html><meta charset="utf-8"><meta name="viewport" con
 const opensPage = (req, pathname) => req.method === 'GET' && /^\/k(\/[^/]*\/?)?$/.test(pathname) && /\btext\/html\b/.test(req.headers.accept || '');
 const page = (res, file, extra = {}) => send(res, 200, 'text/html; charset=utf-8', fs.readFileSync(path.join(here, file)), extra);
 // The app's own screen loads nothing from anywhere but this bridge.
+/** The mark, a U filled to a level line, for the tab: the same as in the menu of panel.html, and light on a dark computer. */
+const MARK = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="#16181a" stroke-width="2"><style>@media (prefers-color-scheme:dark){svg{stroke:#eceeef}}</style><path d="M2 2v6a6 6 0 0 0 12 0V2M5 7h6"/></svg>';
 const PANEL_RULES = { 'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" };
 
 function readBody(req, max = MAX_BODY, tooLong = 'That recording is too long.') {
@@ -1564,6 +1613,7 @@ async function pcOnly(req, res, route, query) {
   if (route === 'chat' || route.startsWith('chat/')) return helper.serve(req, res, route);   // chat:
   if (req.method === 'GET') {
     if (route === 'panel') return page(res, 'panel.html', PANEL_RULES);
+    if (route === 'mark.svg') return send(res, 200, 'image/svg+xml', MARK);
     if (route === 'panel.js') return send(res, 200, 'text/javascript; charset=utf-8', fs.readFileSync(path.join(here, 'panel.js')));
     const thing = route.match(/^panel\/([a-z][a-z-]*\.js)$/);             // the parts of My things, one file each
     if (thing && fs.existsSync(path.join(here, 'panel', thing[1]))) return send(res, 200, 'text/javascript; charset=utf-8', fs.readFileSync(path.join(here, 'panel', thing[1])));
@@ -1621,7 +1671,12 @@ function fromAnotherSite(req) {
   let url;
   try { url = new URL(origin); } catch { return true; }
   const own = [req.headers.host, req.headers['x-forwarded-host']].map((h) => String(h ?? '').toLowerCase().replace(/:(80|443)$/, ''));
-  return !own.includes(url.host) && !cfg.allowedHosts.some((h) => h.toLowerCase() === url.hostname);
+  if (own.includes(url.host)) return false;
+  // a page at the same name on another port is another website: the port has to be the one of REMOTE_URL, or for
+  // a name under ALLOWED_HOSTS the usual one of http or https
+  const remote = cfg.remoteUrl && new URL(cfg.remoteUrl);
+  if (remote && url.hostname === remote.hostname) return url.host !== remote.host;
+  return Boolean(url.port) || !cfg.allowedHosts.some((h) => h.toLowerCase() === url.hostname);
 }
 
 async function api(req, res, route, query) {
@@ -1653,9 +1708,10 @@ async function api(req, res, route, query) {
     // The phone gives this sign of life while the app is open on the glasses. If LM Studio has
     // put the model away meanwhile (it does after an idle hour), bring it back before it is asked.
     // A load that failed is not tried again on every sign of life: only after a pause.
-    if (!local && !refused && !h.llm.cloud && h.llm.ok && h.llm.loaded === false && !h.llm.loading && Date.now() - autoLoadFailedAt >= AUTO_LOAD_PAUSE_MS) {
+    if (!local && !refused && !h.llm.cloud && (h.llm.ok || h.llm.code === 'not loaded') && h.llm.loaded === false && !h.llm.loading && Date.now() - autoLoadFailedAt >= AUTO_LOAD_PAUSE_MS) {
       h.llm.loading = true;
       loadModel().then(() => { autoLoadFailedAt = 0; }, (e) => {
+        if (e.code === 'unreachable') return;                              // tried again as soon as it is back
         if (!autoLoadFailedAt) log(`LM Studio could not load the model (${e.message}); trying again in 5 minutes or at the next question`);
         autoLoadFailedAt = Date.now();
       });
@@ -1752,6 +1808,11 @@ async function api(req, res, route, query) {
       if (said && said !== 'new' && !(Date.now() - lastUsed <= cfg.forgetAfterMs && history.length) && !pictureHeld()) {   // "shorter", with no answer to shorten
         log(`${route === 'ask-text' ? 'typed' : how} -> ${said}: no answer yet`);
         return finish({ heard: text, reply: await inChosenScript(isChinese(text) ? '还没有回答。' : 'There is no answer yet.', cfg.chinese), ...(page ? { forget: true, lang: about(text).lang } : {}) });
+      }
+      // "make it shorter" after the calendar or a timer: what is on the display is not the model's, and an older answer is not meant
+      if (said && said !== 'new' && aside && history.length && !pictureHeld()) {
+        log(`${route === 'ask-text' ? 'typed' : how} -> ${said}: not an answer`);
+        return finish({ heard: text, reply: await inChosenScript(isChinese(text) ? '只有 AI 的回答才能这样改。没有做任何更改。' : 'Only an answer from the AI can be changed like that. Nothing was changed.', cfg.chinese), ...(page ? { forget: true, lang: about(text).lang } : {}) });
       }
       if (said && said !== 'new' && last && answerOf(last.turn)) { again = said; turn = last.turn; }
       else {
