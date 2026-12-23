@@ -542,7 +542,7 @@ const maker = makeMaker({
     try { list = all.list(); } catch (e) { log('the connections could not be read, so the app is built without them', `| ${e.message}`); }
     for (const c of list) {
       try { there.push({ id: c.id, name: c.name, tools: (await all.tools(c.id)).filter((t) => t.on) }); }
-      catch (e) { log(`the connector "${c.name}" does not answer, so the app is built without it`, `| ${e.message}`); }
+      catch (e) { log('a connected service does not answer, so the app is built without it', `| "${c.name}": ${e.message}`); }  // its name is the owner's own
     }
     return there;
   },
