@@ -96,7 +96,7 @@ export function appsMeant(state, asked, at) {
   return apps.filter((a) => a.name && (a.name.toLowerCase().includes(want) || want.includes(a.name.toLowerCase())));
 }
 /** What is switched off under "What the assistant may use": the answer, with the way to the switch. */
-export const offSaid = (en, zh = en) => say(`Switched off for the assistant: ${en}. You can switch it on in Settings.`, `“${zh}”对助手是关闭的。可以在设置里打开。`);
+export const offSaid = (en, zh = en) => say(`Switched off for the assistant: ${en}. You can switch it on in Settings.`, `“${zh}”对助手已关闭。可以在设置里打开。`);
 /** Runs fn with the one app that is meant; otherwise asks which. */
 async function onApp(hands, id, values, fn) {
   const found = appsMeant(hands.state, values.app, hands.at);
@@ -441,7 +441,8 @@ export const ACTIONS = {
     done: done('It is being changed.', '正在修改。'), holds: (s) => s.building > 0,
     run: (hands, values) => onApp(hands, 'apps.change', values, async (app) => {
       const before = await stamp(hands, app.id);
-      const { id } = await call(hands, 'POST', 'own-apps-change', { id: app.id, request: values.change });
+      const { id, same } = await call(hands, 'POST', 'own-apps-change', { id: app.id, request: values.change });
+      if (same) return say('It is already like that.', '已经是这样了。');
       return { ...BEING_BUILT, work: { id }, job: { id, change: true }, change: id === app.id ? changing(hands, id, before) : undefined };
     }),
   },

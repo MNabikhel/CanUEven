@@ -83,10 +83,11 @@ const EXEC = new Set(['mac-start.command']);
 
 // ---- the stand-in for GitHub --------------------------------------------------------
 // repo.files is what "GitHub holds"; the other fields bend single answers for a test.
-const repo = { files: version('0.5.0'), sha: SHA, entries: null, commit: SHA, packed: null, raw: null, status: 0, asked: [] };
-function reset(files = version('0.5.0')) { Object.assign(repo, { files, sha: SHA, entries: null, commit: SHA, packed: null, raw: null, status: 0, asked: [] }); }
+const repo = { files: version('0.5.0'), sha: SHA, entries: null, commit: SHA, packed: null, raw: null, status: 0, asked: [], drop: new Map() };
+function reset(files = version('0.5.0')) { Object.assign(repo, { files, sha: SHA, entries: null, commit: SHA, packed: null, raw: null, status: 0, asked: [], drop: new Map() }); }
 const gitHub = http.createServer((req, res) => {
   repo.asked.push(req.url);
+  for (const [part, times] of repo.drop) if (times > 0 && req.url.endsWith(part)) { repo.drop.set(part, times - 1); return req.socket.destroy(); }   // an answer that never comes
   if (repo.status) { res.writeHead(repo.status); return res.end('<html>blocked</html>'); }
   if (req.url === `/files/${REPO}/tar.gz/HEAD`) {
     const entries = repo.entries ?? [...repo.files].map(([p, data]) => ({ path: p, data, exec: EXEC.has(p) }));
@@ -261,7 +262,10 @@ test('downloading: every file is compared with what GitHub holds, then kept for 
   // GitHub was asked for the download and for each file of exactly that version, and nothing else
   assert.equal(repo.asked[0], `/files/${REPO}/tar.gz/HEAD`);
   assert.ok(repo.asked.slice(1).every((u) => u.startsWith(`/raw/${REPO}/${SHA}/`)), repo.asked.join('\n'));
-  assert.equal(repo.asked.length, 1 + repo.files.size);
+  // a file that is here already, byte for byte, is not asked for
+  const same = ['mac-start.command', 'windows-start.bat', 'bridge/.env.example'];
+  for (const p of same) assert.ok(!repo.asked.some((u) => u.endsWith(`/${p}`)), p);
+  assert.equal(repo.asked.length, 1 + repo.files.size - same.length);
 
   forgetUpdate(copy.local);
   assert.deepEqual(updateState(copy.local), { ready: '', failed: null });
@@ -314,6 +318,51 @@ test('downloading: once one file is refused, the others are no longer fetched', 
   await new Promise((r) => setTimeout(r, 300));
   assert.ok(at < 20, `${at} requests before the refusal`);
   assert.ok(repo.asked.length - at <= 6, `${repo.asked.length - at} more requests after the refusal`);
+});
+
+const many = () => version('0.5.0', Object.fromEntries(Array.from({ length: 20 }, (_, i) => [`bridge/f${i}.mjs`, `// file ${i}\n`])));
+const fetched = (part) => repo.asked.filter((u) => u.endsWith(part)).length;
+
+test('downloading: an answer that is dropped is asked for again, up to four times more', async () => {
+  reset(many());
+  repo.drop = new Map([['/tar.gz/HEAD', 2], ['/bridge/f7.mjs', 4]]);
+  const copy = installed(), seen = [];
+  await downloadUpdate({ current: '0.4.0', projectDir: copy.dir, localDir: copy.local, source, pauseMs: 1, onProgress: (done, total) => seen.push([done, total]) });
+  assert.equal(fetched('/tar.gz/HEAD'), 3);
+  assert.equal(fetched('/bridge/f7.mjs'), 5);
+  assert.deepEqual(updateState(copy.local), { ready: '0.5.0', failed: null });
+  // how far it is: from the files that are here already to all of them
+  assert.deepEqual(seen[0], [3, repo.files.size]);
+  assert.deepEqual(seen.at(-1), [repo.files.size, repo.files.size]);
+  assert.ok(seen.every(([done], i) => !i || done === seen[i - 1][0] + 1));
+});
+
+test('downloading: what is not there is not asked for again', async () => {
+  reset();
+  repo.raw = new Map(repo.files); repo.raw.delete('bridge/server.mjs');
+  const copy = installed();
+  await assert.rejects(downloadUpdate({ current: '0.4.0', projectDir: copy.dir, localDir: copy.local, source, pauseMs: 1 }), /GitHub does not have in this version/);
+  assert.equal(fetched('/bridge/server.mjs'), 1);
+});
+
+test('downloading: trying again goes on where it stopped, and still refuses a wrong file', async () => {
+  reset(many());
+  repo.drop = new Map([['/bridge/f0.mjs', 99]]);             // the first in the archive is compared last
+  const copy = installed(), again = () => downloadUpdate({ current: '0.4.0', projectDir: copy.dir, localDir: copy.local, source, pauseMs: 1 });
+  await assert.rejects(again(), /Can't reach GitHub|stopped part-way/);
+  assert.equal(fetched('/bridge/f0.mjs'), 5);
+  assert.deepEqual(updateState(copy.local), { ready: '', failed: null });
+  repo.asked = []; repo.drop = new Map();
+  await again();
+  assert.ok(repo.asked.length <= 9, `only what was missing is asked for: ${repo.asked.join(' ')}`);
+  assert.equal(fetched('/bridge/f0.mjs'), 1);
+  assert.equal(fs.existsSync(path.join(copy.local, 'update-checked.json')), false);
+  // what was remembered is for that very file: another content under the same version is compared again
+  reset(many()); forgetUpdate(copy.local);
+  repo.drop = new Map([['/bridge/f0.mjs', 99]]);
+  await assert.rejects(again());
+  repo.drop = new Map(); repo.entries = [...repo.files].map(([p, data]) => ({ path: p, data: p === 'bridge/f9.mjs' ? Buffer.from('// changed on the way\n') : data }));
+  await assert.rejects(again(), /"bridge\/f9\.mjs" in the download is not the file GitHub holds/);
 });
 
 test('downloading: a version already waiting is kept when a newer download fails', async (t) => {

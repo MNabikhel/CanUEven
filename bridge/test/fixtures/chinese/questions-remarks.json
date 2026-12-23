@@ -49,7 +49,7 @@
   {"s": "打開字幕", "want": "captions:undefined"},
   {"s": "帮我开一下字幕好吗", "want": "captions:undefined"},
   {"s": "停止字幕", "want": "captions:undefined"},
-  {"s": "看一下提醒", "want": "basics:timer.show"},
+  {"s": "看一下提醒", "want": "reminders:list"},
   {"s": "还剩多长时间", "want": "basics:timer.show"},
   {"s": "購物清單裡有什麼", "want": "basics:list.show"},
   {"s": "把鸡蛋加到购物清单", "want": "basics:list.add"},

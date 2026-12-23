@@ -6,3 +6,12 @@
 *.html     text eol=lf
 *.txt      text eol=lf
 *.js       text eol=lf
+
+# Left out of what a person gets (GitHub's ZIP, and so the updater inside the app): the checks and the
+# working notes. The app uses none of them, and `git clone` still has everything, so `npm test` is as before.
+/docs/lanes   export-ignore
+/test         export-ignore
+/bridge/test  export-ignore
+/.github      export-ignore
+/.claude      export-ignore
+/CLAUDE.md    export-ignore

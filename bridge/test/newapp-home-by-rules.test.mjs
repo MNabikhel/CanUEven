@@ -358,3 +358,17 @@ test('any doubt in the words: the leaving time is asked, never set, by tap and h
     assert.equal(r?.kept?.day?.leaveTs, undefined, `held: ${text}`);
   }
 });
+
+test('a leaving time is set only from a plain sentence: anything else around it is asked and makes no task', async () => {
+  const day = async (text) => {
+    const a = open('home-by', { at: new Date(2026, 11, 22, 13), lang: /[一-鿿]/.test(text) ? 'zh' : 'en', use: null });
+    await a.start(); await a.down(); await a.say(text); await a.wait(1);
+    return [Boolean(a.kept.day?.leaveTs), Boolean(a.kept.day?.pending), (a.kept.day?.own ?? []).map((x) => x.name).join()];
+  };
+  for (const text of ['I may leave at six', 'I think I leave at six', 'I guess I leave at six', 'possibly leave at six', 'hopefully I leave at six', 'I plan to leave at six', 'leave at six I think',
+    '或许六点下班', '应该六点下班', '估计六点下班', '说不定六点下班', '没准六点下班', '希望六点下班', '差不多六点下班', '不一定六点下班', '看情况六点下班', '打算六点下班', '好像六点下班'])
+    assert.deepEqual(await day(text), [false, true, ''], text);
+  for (const text of ['leave at six', 'I leave at six', "I'm leaving at six today", '六点下班', '我六点下班', '我们六点下班', '好的六点下班', '今天下午六点下班'])
+    assert.deepEqual(await day(text), [true, false, ''], text);
+  for (const text of ['budget 45 minutes email 20 leave at six', '预算45分钟邮件20六点下班']) assert.equal((await day(text))[0], true, text);
+});
