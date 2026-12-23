@@ -4,13 +4,13 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
-import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { cleanEnv, stopped } from './helpers.mjs';
+import { freePort } from './fixtures/port.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const here = (f) => fileURLToPath(new URL(f, import.meta.url));
@@ -30,7 +30,7 @@ async function model(id) {
   return { sent, server, url: `http://127.0.0.1:${server.address().port}/v1` };
 }
 const lm = await model('here-model'), cloud = await model('gpt-6.3-astra'), key = 'try-key-0123456789abcdefgh';
-const port = await new Promise((r) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
+const port = await freePort();
 const at = `http://127.0.0.1:${port}/k/${key}/`;
 const child = spawn(process.execPath, [here('../server.mjs')], { env: cleanEnv({ DATA_DIR: dir, SETTINGS_FILE: path.join(dir, 'settings.env'), HOST: '127.0.0.1', PORT: String(port), BRIDGE_TOKEN: key, OPEN_BROWSER: '0', STT_CMD: 'x', LLM_URL: lm.url, BUILD_PROVIDER: 'openai', OPENAI_API_KEY: 'sk-made-up', OPENAI_BASE_URL: cloud.url, WORK_IQ_CMD: `"${process.execPath}" "${here('fixtures/fake-workiq.mjs')}"` }) });
 let said = ''; child.stdout.on('data', (d) => { said += d; }); child.stderr.on('data', (d) => { said += d; });
