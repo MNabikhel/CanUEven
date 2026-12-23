@@ -307,7 +307,7 @@ const TWO_HERE = /\b(?:and|then|plus)\b[^.?!]*\b(?:(?:a|an|another|new) (?:[\w-]
 // "set a timer for twenty minutes... no wait, ten": a new one with its length put right, never a change to one that runs
 const A_NEW_ONE = /^(?:(?:ok|okay|hey|please|can you|could you|now) )*(?:set|start|put on|give me) (?:a|an|another)\b[^,.…]*\b(?:timer|countdown)\b|^(?:a )?timer for\b|^(?:帮我|请)?(?:定|设置?|开)(?:一)?个[^，,。]{0,12}(?:计时|定时|倒计时|闹钟)/i;
 // the first group: it began as a putting right ("no", "sorry") or was said twice
-const WAIT = /^((?:(?:no|oh|sorry|actually)[,. ]+)+|(?=(?:wait|hang on|hold on)[,. ]+(?:wait|hang on|hold on)))?(?:(?:wait|hang on|hold on|hold up|(?:just )?(?:one|a) (?:sec|second|minute|moment|mo))(?: (?:a|one) (?:sec|second|minute|moment|mo|bit))?[,. ]*)+[.!…]*$/i;
+const WAIT = /^((?:(?:no|oh|sorry|actually|um+|uh+|er+m?)[,. ]+)+|(?=(?:wait|hang on|hold on)[,. ]+(?:wait|hang on|hold on)))?(?:(?:wait|hang on|hold on|hold up|(?:just )?(?:one|a) (?:sec|second|minute|moment|mo))(?: (?:a|one) (?:sec|second|minute|moment|mo|bit))?[,. ]*)+[.!…]*$/i;
 const ZH_WAIT = /^((?:(?:不对|不|哎)[，, ]*)+)?(?:(?:等一?下|等等|等一会儿?)[，, ]*)+[。！…]*$/u;
 // with nothing but reminders running, "timer for ten minutes" is a new one and never changes a reminder
 const TIMER_FOR = /^(?:(?:ok|okay|hey|please|can you|now) )*(?:set |start |put on )?(?:a |the |another )?(?:timer|countdown) (?:for|of)\b/i;

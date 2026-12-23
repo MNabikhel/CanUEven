@@ -590,3 +590,10 @@ test('lengths beside several things start no timer unasked: it says what would',
   }
   assert.match(meaning('eggs, ten minutes', { about: null, has: [], apps: [] })?.say ?? '', /10 minutes/);
 });
+
+test('"bin milk" takes the milk off and "erm, wait" pauses no reminder', async () => {
+  const list = meaning('bin milk', { about: { kind: 'list', items: [{ text: 'milk' }], last: { kind: 'list', did: 'start' } }, has: ['list'], apps: [] });
+  assert.deepEqual(list?.tool?.off, ['milk'], JSON.stringify(list));
+  const about = { kind: 'timer', timers: [{ seconds: 3600, label: 'call', left: 3000, at: 1, clock: 900 }], last: { kind: 'timer', did: 'start' } };
+  assert.equal(meaning('erm, wait', { about, has: ['timer'], timers: about.timers, apps: [] })?.tool, undefined);
+});
