@@ -577,6 +577,9 @@ async function chatRules(text, at = {}) {
 }
 /** What of the things this rule would use is switched off: { en, zh }, or null. Connected services say so themselves. */
 function chatOff({ feature, asked }) {
+  // an app that listens for a sentence, switched off, hears none typed here
+  const deaf = feature.name === 'hears' && (asked?.waits ?? []).find((w) => !mayUse(paths.kept)(`app:${w.app}`));
+  if (deaf) return { en: deaf.it.app.name, zh: deaf.about?.zh?.name ?? deaf.it.app.name };
   const app = asked?.app?.id ?? (feature.name === 'builder' && asked?.do === 'change' ? asked.id : '') ?? '';
   const id = feature.name === 'kept' ? 'own:notes' : feature.name === 'papers' ? 'own:papers'
     : feature.name === 'basics' ? ({ timer: 'own:timers', list: 'own:lists' })[asked?.kind] : feature.name === 'app' && app && asked.do !== 'close' ? `app:${app}` : '';
