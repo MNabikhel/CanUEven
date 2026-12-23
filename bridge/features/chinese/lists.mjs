@@ -2,6 +2,8 @@
 // Every rule reads a whole sentence from its first character to its last, so that a question or a
 // story that only mentions a list stays one. What a person named is cut out of their own characters.
 
+import { thing } from '../../talk/things.mjs';
+
 /** s.match with the places of the named groups: { g: { name: simplified }, own(name): as said }, or null. */
 function read(said, pattern) {
   const m = said.s.match(new RegExp(pattern, 'du'));
@@ -91,7 +93,7 @@ function add(said) {
   const m = read(said, `^(?:把)?(?<item>[^，,。]+?)(?:也|都)?(?:加到|加进|加入|添加到|放到|放进|写进|写到|记到)(?:${MINE})${LIST}(?:里面?|中|上)?(?:去)?$`)
     ?? read(said, `^(?:${MINE})${LIST}(?:里面?|上)?(?:也|再|还要|还得)?(?:多)?${verb}(?:多(?=[一二两三四五六七八九十\\d点些]))?(?<item>[^，,。]+)$`)
     ?? read(said, `^(?:对${COMMA}*)?还有(?<item>[^，,。]{1,12})${COMMA}+(?:也|别忘了|记得)?(?:加上|加进去|加进来|${verb}(?:进去)?)(?:(?:${MINE})${LIST}(?:里面?)?)?$`);
-  if (!m) return null;
+  if (!m) return buyToo(said);
   let [a, b] = m.at('item');
   a += said.s.slice(a, b).match(/^(?:(?:再|也|多)(?=[一二两三四五六七八九十\d点些个买加]))?(?:一下(?!子))?(?:一个|个(?![护人体税性])|点(?![心钞播火读]))?/u)[0].length;
   b -= said.s.slice(a, b).match(/(?:也|都)?$/u)[0].length;
@@ -100,6 +102,12 @@ function add(said) {
   if (!item || /^(?:了|过|班|油|功能)/u.test(item) || QUESTION.test(item) || /[吗呢没]$|比较|应该/u.test(item)) return null;
   if (NOT_A_LINE.test(item)) return null;
   return `把${said.cut(a, b)}加到${into(said.s.replace(item, ''))}里`;
+}
+
+// "还要买面包" with no list spoken of: only a thing that everybody buys, so "还要买车" and remarks stay as they are
+function buyToo(said) {
+  const m = read(said, '^(?:还要|还得|还有要|再)多?买(?<item>[^，,。]{1,8})$');
+  return m && thing(m.g.item.replace(/^(?:[一二两三四五六七八九十半\d]+|点些?|一?点)[个盒瓶包斤袋箱块罐条把些]?/u, '')) >= 0 ? `把${m.own('item')}加到购物清单里` : null;
 }
 
 function show(said) {
