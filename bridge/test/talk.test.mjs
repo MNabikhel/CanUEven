@@ -1266,6 +1266,34 @@ test('round eight: "unpause it" unpauses, "actually two" after adding changes no
   assert.equal((await day('note the differences between a crocodile and an alligator')).got.reply, 'MODEL');
 });
 
+test('round eight: a rung timer is snoozed, "unpause" only unpauses, a timer by the name of what cooks', async (t) => {
+  const { watched } = await import('./fixtures/watch.mjs');
+  const { makeTools } = await import('../glasses/index.js');
+  const kinds = [(await import('../glasses/timer.js')).default];
+  const w = await watched(t, { answer: 'MODEL' });
+  const day = async (...said) => {
+    let clock = Date.now(), got;
+    const tools = makeTools({ draw() {}, kinds, post: async () => ({}), now: () => clock });
+    for (const text of said) {
+      if (text === 'RING') { for (let i = 0; i < 62; i++) { clock += 1000; tools.tick(); } continue; }
+      tools.away();
+      got = await w.ask(text, { headers: { 'x-tools': Buffer.from(JSON.stringify({ about: tools.about, has: tools.has, timers: tools.timers })).toString('base64') } });
+      if (got.tool) tools.take(got.tool);
+    }
+    return { got, timers: tools.timers };
+  };
+  const rang = ['set a timer for 1 minute', 'RING'];
+  assert.equal((await day(...rang, 'snooze')).got.reply, '5 minutes more.');
+  assert.equal((await day(...rang, 'stop the beeping')).got.reply, 'It has stopped ringing.');
+  assert.equal((await day('set a timer for 10 minutes for pasta', 'unpause')).got.reply, 'Nothing is paused.');
+  assert.equal((await day('unpause it')).got.reply, 'Nothing is paused.');
+  assert.equal((await day('set a timer for 10 minutes for pasta', 'hold the pasta')).got.tool?.do, 'pause');
+  for (const [said, name] of [['put the pasta on for ten minutes', 'pasta'], ['start the rice for twelve minutes', 'rice']]) assert.equal((await day(said)).timers[0]?.label, name, said);
+  assert.match((await day('set a potato timer')).got.reply, /^How long\?/);
+  assert.equal((await day("don't let me forget in ten minutes to call mum")).timers[0]?.label, 'call mum');
+  for (const said of ['I mean two', 'wait, two']) assert.match((await day('set a timer for 20 minutes', 'add five minutes', said)).got.reply, /Nothing was changed/, said);
+});
+
 test('a bare "Stop." just after a second timer says which one went and which run on', async (t) => {
   const { watched } = await import('./fixtures/watch.mjs');
   const { makeTools } = await import('../glasses/index.js');
