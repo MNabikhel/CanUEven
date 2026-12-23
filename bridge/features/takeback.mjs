@@ -110,6 +110,8 @@ function match(text, ctx) {
   if (!ctx.tools) return null;
   const { just, lastAsked } = mine();
   const said = String(text ?? '').trim(), phrase = said.match(PHRASE)?.[1] ?? (undoWord(said) && /\p{Script=Han}/u.test(said) ? '撤回' : undefined), scrap = BACK.test(said);
+  // something done at a service (a task added, a light switched) is not taken back by words: said, and nothing older is taken for it
+  if (just && Date.now() - just.at <= JUST_NOW_MS && just.tools.some((t) => t.kind === 'connect') && asksBack(said) && !ctx.maker?.answering?.()) return { phrase: said, undo: true, cannot: true };
   // a timer was just changed with a list up, or the other way round: that is what comes back, whatever is on the display
   const did = ctx.lastDeed?.kinds?.length === 1 && ['timer', 'list'].includes(ctx.lastDeed.kinds[0]) ? ctx.lastDeed.kinds[0] : null;
   const shown = ['timer', 'list'].includes(ctx.about?.kind) ? ctx.about.kind : ctx.about?.last?.kind;

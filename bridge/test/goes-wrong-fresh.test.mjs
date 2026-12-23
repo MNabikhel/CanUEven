@@ -10,6 +10,7 @@ import { featureFor, featureRoute } from '../features/index.mjs';
 import { makeGlassStore } from '../glassapps/store.mjs';
 import { makeRunner } from '../glassapps/runner.mjs';
 import { cardStore } from '../features/cards.mjs';
+import takeback, { noteOrder } from '../features/takeback.mjs';
 import { looksRight } from '../features/interpreter.mjs';
 import { homeState } from '../panel/setup.js';
 import { watched } from './fixtures/watch.mjs';
@@ -365,4 +366,14 @@ test('"forget that" does not say OK when nothing was removed', async (t) => {
   const mine = await a.say('forget that');
   assert.notEqual(mine.reply, 'OK.');
   assert.equal(mine.tool?.do, 'forget', 'the note this phone was just shown, after a tap');
+});
+
+test('after something done at a service, "undo" says it cannot be taken back and leaves the older list alone', async () => {
+  const ctx = { tools: true, about: { last: { kind: 'list', did: 'add', at: 1 } }, has: ['list'] };
+  noteOrder({ feature: 'connect', tools: [{ kind: 'connect', id: 'a' }] }, ctx);
+  for (const said of ['undo', 'take that back', 'put it back', '撤回']) {
+    const asked = takeback.match(said, ctx);
+    assert.equal(asked?.cannot, true, said);
+    assert.match((await takeback.run(asked, ctx)).reply, /cannot be taken back/);
+  }
 });
