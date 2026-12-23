@@ -106,3 +106,21 @@ test('the chat is told what the page holds: how long is left, and "cancel that" 
   assert.match(back.text, /^Nothing was changed\./);
   assert.notEqual(back.tool?.do, 'undo');
 });
+
+test('no AI: a question says so first, with the button that chooses one', async (t) => {
+  const w = await watched(t, { env: { LLM_URL: 'http://127.0.0.1:1/v1' } });
+  const headers = { Origin: `http://localhost:${w.port}`, 'Content-Type': 'application/json' };
+  const line = JSON.parse((await w.post('chat/say', { text: 'why is the sky blue?', language: 'en' }, { from: 'computer', headers })).text.trim().split('\n').at(-1)).line;
+  assert.match(line.text, /^No AI is chosen/);
+  assert.deepEqual(line.choose[0].do, { action: 'map.show', values: { id: 'home.choose' } });
+});
+
+test('with an app on this page asking to be talked to, a typed line that is no question is for the app', async (t) => {
+  const w = await watched(t, { env: { LLM_URL: 'http://127.0.0.1:1/v1' } });
+  const headers = { Origin: `http://localhost:${w.port}`, 'Content-Type': 'application/json' };
+  const say = async (text) => JSON.parse((await w.post('chat/say', { text, language: 'en', at: { around: { about: { kind: 'app', app: 'two-hour-plan', id: 'two-hour-plan', name: 'Time Plan' }, has: ['app'], talk: true } } }, { from: 'computer', headers })).text.trim().split('\n').at(-1)).line;
+  const line = await say('email 20 minutes, then a walk, then write the report');
+  assert.deepEqual(line.tool, { kind: 'app', do: 'words', words: 'email 20 minutes, then a walk, then write the report' });
+  assert.match(line.text, /Time Plan/);
+  assert.equal((await say('why is the sky blue?')).tool, undefined);
+});
