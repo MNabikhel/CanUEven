@@ -17,7 +17,7 @@ change something. The right column says what you would have to choose first.
 | **A picture** | To the model on this computer. It is never saved. | Only an LM Studio on another computer in your own network. Pictures never go to a cloud service. |
 | **A paper you added** | Its text is kept on this computer. When you ask about it, the sentences that answer go to your phone and glasses. A model reads parts of it only when it runs on this computer too. | Nothing. |
 | **A calendar entry** | From your calendar's address to this computer, then to the glasses. No AI is needed for "What is on my calendar today?". | An app you allowed to look at your calendar can keep what it saw, on this computer. With a cloud service, that app can pass it on only after you tick that under Connectors. |
-| **Notes, flash cards, talks, your own words** | In files on this computer, and only if you asked for it. | Nothing. No cloud service gets the files. When you ask what you have about something, a model reads the notes that fit, but only if it runs on this computer. The names under **Names** on My things are told to the speech model on this computer. |
+| **Notes, flash cards, talks, your own words** | In files on this computer, and only if you asked for it. | Nothing. No cloud service gets the files. When a question needs a note, a model on this very computer may read it: never a cloud service, never a model on another computer. Cards, talks and your own words go to no model that answers. The names under **Names** on My things are told to the speech model on this computer. |
 
 Three more things to know:
 
@@ -178,11 +178,14 @@ cloud services, Microsoft's program and connected services.
 | `.bridge-token` | The bridge key | The first start | By hand; the next start makes a new one |
 | `kept/assistant.json` | What you switched off under **What the assistant may use** | You change a switch | What the assistant may use: switch it on again |
 
-- **No model that answers gets the cards and talks that you kept.** CanUEven's own code finds
-  your notes and papers. When you ask what you have about something, the notes that fit are given
-  to a model, but only when it runs on this same computer. Otherwise they are only shown to you. Your list under **Names** is given to the speech model on this computer, so that it
-  hears those names. Papers are different in one point: a passage that answers your question is given
-  to a model, but only when that model runs on this same computer.
+- **Cards, talks and your own words go to no model that answers.** CanUEven's own code finds them.
+  Your list under **Names** is given to the speech model on this computer, so that it hears those
+  names.
+- **A note may be read by the model on this very computer when a question needs it**, for example
+  "Find everything about the Berlin trip". A cloud service never gets it, and neither does a model
+  on another computer: the notes are then only shown to you. LM Studio may write what it is asked
+  into its own log files, a note included. Papers are alike: a passage that answers your question
+  is given to a model only when that model runs on this same computer.
 - **While Work IQ is on, less can be kept.** No answer, and no cards made on the glasses. Your own
   words after "remember that ..." still can.
 - **"What do you know about me?"** names what is in memory and on the disk. **"Forget
