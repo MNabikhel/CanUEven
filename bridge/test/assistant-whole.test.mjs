@@ -79,4 +79,6 @@ test('"把花再加两分钟" is one order about a timer', async () => {
 });
 test('two lists named are two parts', async () => {
   for (const text of ['put bread on my to-do list and milk on my shopping list', 'add bread to my to-do list, and milk to my shopping list']) assert.deepEqual((await say(text)).did, ['add bread', 'add milk'], text);
+  assert.deepEqual((await say('add bread on my to-do list and milk on my shopping list and eggs on my grocery list')).did, ['add bread', 'add milk', 'add eggs']);
+  assert.deepEqual((await say('把面包加到待办清单和牛奶加到购物清单')).did, ['add 面包', 'add 牛奶']);
 });

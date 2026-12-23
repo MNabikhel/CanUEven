@@ -16,12 +16,15 @@ const BEGINS_ZH = /^(?:请|請|麻烦|麻煩|帮|幫|给|給|把|将|將|我|今
 // "put bread on my to-do list and milk on my shopping list": two lists are named, so the verb is meant twice
 const ON_LIST = '[^,.;?!]+? (?:on|onto|into|to) (?:my |the )(?:[\\w-]+ )?list\\b';
 const TWO_LISTS = new RegExp(`\\b(put|add)\\b( ${ON_LIST})(?:,? and(?: then)?|,| then) (?!(?:then |also )?(?:put|add)\\b)(?=${ON_LIST})`, 'i');
+const ZH_ON_LIST = '[^，,。；]+?(?:加到|加入|放到|添加到)(?:我的)?(?:购物|購物|行李|待办|待辦)?(?:清单|清單)';
+const ZH_TWO_LISTS = new RegExp(`(${ZH_ON_LIST})(?:和|跟|以及|还有|還有)(?=${ZH_ON_LIST})`, 'u');
+const twice = (s) => { let was; do { was = s; s = s.replace(TWO_LISTS, '$1$2 and $1 ').replace(ZH_TWO_LISTS, '$1，把'); } while (s !== was); return s; };
 const REPORT = /^(i|we)(?:'ve| have)? (?:(?:just|finally|already|also) )?(?:\w+ed|fed|took|gave|met|saw|did|drank|ran|wrote|read|ate|went|made|bought|sent|paid|slept|swam|rode|spoke|had|got|put)\b/i, DONE = /^(?:(?:just|finally|already|also) )?(?:\w{2,}ed|fed|took|gave|met|saw|did|drank|ran|wrote|ate|went|made|bought|sent|paid|slept|swam|rode|spoke)\s+\S/i;
 const REPORT_ZH = /^(我)(?:刚刚?|已经)?[^我，]{1,3}了/u, DONE_ZH = /^(?:刚刚?|已经)?[^我了，]{1,3}了./u;
 
 /** Ways to take it apart, finest first: [[part, ...], ...], at most seven, each with 2 to 4 parts in the order said. */
 export function ways(text) {
-  const s = String(text ?? '').replace(/\s+/g, ' ').trim().replace(FILL, (_, a, b) => a || b).replace(FILL_ZH, '，').replace(/^(?:first|firstly)[ ,]+/i, '').replace(TWO_LISTS, '$1$2 and $1 ').trim();
+  const s = twice(String(text ?? '').replace(/\s+/g, ' ').trim()).replace(FILL, (_, a, b) => a || b).replace(FILL_ZH, '，').replace(/^(?:first|firstly)[ ,]+/i, '').trim();
   if (s.length < 5 || s.length > LONGEST) return [];
   const zh = HAN.test(s), report = (zh ? REPORT_ZH : REPORT).exec(plain(s)), cuts = [];
   // what follows "open Water and ..." is for that app, whose verbs nobody else knows: "pour", "brew"
