@@ -55,13 +55,6 @@ test('the last thing asked is found in the words it was said in', () => {
   for (const [said, want] of [['So that went well. Can you send me the report by Friday? Thanks.', 'Can you send me the report by Friday?'], ['What do you think of it now? Right?', 'What do you think of it now?'], ['Please bring your laptop. See you.', 'Please bring your laptop.'],
     ['It costs $2.50 today. Do you want one?', 'It costs $2.50 today. Do you want one?'], ['We had lunch.', ''], ['', ''], ['今天很忙。你明天能来吗？好的。', '你明天能来吗？'], ['The report is due on Friday. Can you do that?', 'The report is due on Friday. Can you do that?'], ['Maria, could you book the room', 'Maria, could you book the room']]) assert.equal(lastAsked(said), want, said);
 });
-test('a statement is no question, though it starts like one', () => {
-  for (const s of ['What we will do is send the figures.', 'So what we have is a plan.', 'Which is why we are late.', 'Is what it is.', '什么时候有空再说。', '他问我什么时候走。']) assert.equal(lastAsked(s), '', s);
-});
-test('a question is one without its question mark, and with other talk in the same breath: noisy rooms take both', () => {
-  for (const [said, want] of [['Fine. How much notice do we have to give. The other one is full.', 'How much notice do we have to give.'], ['The cheap one is gone. Are we allowed dogs in this building.', 'Are we allowed dogs in this building.'], ['都好了。补一张门禁卡要多少钱。谢谢。', '补一张门禁卡要多少钱。']]) assert.equal(lastAsked(said), want);
-  for (const s of ['What we need is more time.', 'I asked when the lease ends.', 'When we left, it was raining.', 'Which is fine by me.', 'I know how it works.', '有几个人没来。', '没什么问题。', '什么都行。']) assert.equal(lastAsked(s), '', s);
-});
 test("the model's lines are tidied, and a line with a number nobody said is left out", () => {
   const said = 'The review moved to Thursday at 3:30 pm. Maria brings twenty five copies, it costs 1,200 dollars.';
   assert.deepEqual(readMissed('Here are the main points:\n- **The review** moved to Thursday at 3:30 pm\n2. Maria brings 25 copies\n- The budget is 5000 dollars\n', said), ['The review moved to Thursday at 3:30 pm', 'Maria brings 25 copies']);
@@ -481,7 +474,7 @@ test('every screen fits on the display, in each language', async () => {
   }
 });
 
-// ---- the question, and the sentence out of the wearer's own papers -----------------------------
+// ---- the question -----------------------------
 const Q = 'Do you remember how much notice we have to give on the office?';
 const foot = (g) => g.screen.split('\n').at(-1), flat = (g) => g.text.replace(/\s+/g, ' '), asks = (g) => g.posts.filter((p) => p.name === 'captions-asked').length;
 /** Listening along, with this said and a tap made. */

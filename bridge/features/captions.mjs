@@ -132,22 +132,6 @@ const MISSED = {
 };
 const tidyLine = (l) => l.replace(/\*\*/g, '').replace(/^\s*(?:[-*•·–—]|\(?\d{1,2}[.):、](?!\d))\s*/u, '').replace(/\s+/g, ' ').trim();
 
-const plain = (s) => s.replace(/[’‘]/g, "'").replace(/\s+/g, ' ');
-const WRITTEN_HAN = /[\u3400-\u9fff]/;
-// How a question begins. The speech models often write none of its question mark, least of all in a noisy room, and join it to
-// the sentence before with a comma: "I'm booking for the fair, what's the limit for a hotel room, the cheap one is full."
-const HELPS = "(?:is|are|was|were|do|does|did|can|could|will|would|should|shall|may|must|has|have|had)\\b(?:n't)?", OWNER = "(?:the|a|an|we|i|you|they|he|she|it|there|this|that|these|those|our|my|your|their|his|her|any|anyone|anybody|someone|somebody|everyone|all|\\p{Lu}\\p{Ll}+)\\b";
-const WHICH = `(?:(?:up to|until|till|by|from|since|for|at|on|in|with) )?(?:(?:what|who|whom|when|where|why|how)(?:'s|'re|'ll|'d)\\b|(?:what|who|whom|when|where|why|how) (?!(?:i|we|you|he|she|it|they)\\b)(?:[a-z]+ )?${HELPS}|(?:what|which|whose) (?!(?:i|we|you|he|she|it|they|the|this|that)\\b)(?:[\\w-]+ ){1,3}${HELPS}|how (?:many|much|long|often|big|far|high|late|early|soon|old|large|quickly|fast|heavy)\\b(?! (?:i|we|you|he|she|it|they|the|this|that)\\b))`, WHETHER = `${HELPS} (?:even )?(?!(?:what|why|how|which|who)\\b)${OWNER}`;
-const TALK = "(?:(?:so|and|but|okay|ok|well|sorry|hey|then|now|right|oh|um|uh|remind me|tell me)[, ]+)*";
-const OPENS = { which: new RegExp(`^${TALK}${WHICH}`, 'iu'), whether: new RegExp(`^${TALK}(?:${WHETHER})`, 'iu') };
-const OPENS_ZH = /多少|多久|多[大长長高重宽寬远遠快]|[几幾哪谁誰](?!乎)|什[么麼]|怎[么麼]|[为為]何|[吗嗎呢]$|能不能|可不可以|是不是|有[没沒]有|[会會]不[会會]|要不要/u;
-/** Is a sentence a question, though it has no question mark? Not "What we need is time", "Which is fine" or "没什么". */
-function asksAloud(sentence) {
-  if (WRITTEN_HAN.test(sentence)) { return sentence.replace(/[。.!！\s]+$/u, '').split(/[，,]/u).some((c) => OPENS_ZH.test(c) && !/再(?:说|說|聊|看|定)|[他她][问問]我|[没沒](?:什[么麼]|多少|[几幾])|[几幾多什哪谁誰怎].{0,6}[都也]|不知道|不管|[无無][论論]|好[几幾]|有[几幾]个|有[几幾]個|多少有|[哪那][里裡]哪|[几幾]乎|十[几幾]|[几幾]十/u.test(c)); }
-  return !/^\W*(?:so |and |but )?which (?:is|was) (?:why|what|how|where|when)\b/i.test(sentence) && !/^\W*(?:is|was) (?:that|this|it) (?:right|so|ok|okay|true|correct)\W*$/i.test(sentence) && clausesOf(plain(sentence).trim()).some((c) => OPENS.which.test(c) || OPENS.whether.test(c)) && !/!\s*$/.test(sentence);
-}
-const clausesOf = (s) => s.split(/[,;]\s+|\s(?=(?:then|so|and|but) (?:are|is|do|does|can|what|when|how|who|which) )/i);
-
 // The numbers in a text, however they are written: "3:30", "half past three", "三点半". Used to tell a
 // number the model made up from the same number in another form.
 const VALUE = Object.fromEntries([
@@ -237,7 +221,7 @@ const ASKS = new RegExp([
 function findAsked(text) {
   const plain = String(text ?? '').replace(/\b([ap])\.m\.(?=\s+[A-Z]|\s*$)/g, '$1m.').replace(/\b([ap])\.m\./g, '$1m').replace(/’/g, "'");       // its full stops end no sentence
   const sentences = plain.match(/[^.!?。！？]+(?:[.](?=[^\s.!?])[^.!?。！？]*)*[.!?。！？]*/gu)?.map((s) => s.trim()).filter(Boolean) ?? [];
-  const asked = (i) => (ASKS.test(sentences[i]) || asksAloud(sentences[i])) && !TAG.test(sentences[i]);
+  const asked = (i) => ASKS.test(sentences[i]) && !TAG.test(sentences[i]);
   let i = sentences.length - 1;
   while (i >= 0 && !(asked(i) && !TAGGED.test(sentences[i]))) i--;
   if (i < 0) { i = sentences.length - 1; while (i >= 0 && !asked(i)) i--; }                               // "You are coming, right?" when there is nothing better

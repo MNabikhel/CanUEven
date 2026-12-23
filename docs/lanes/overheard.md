@@ -19,7 +19,9 @@ begun on 2026-12-23 and stopped for other work before it had a result. Nothing i
 
 In Listen along, one tap writes out the last things said, and the question that was asked follows by itself, in their words,
 drawn large. No model is used and nothing of it is kept. Swipe up for all the words, down for the question again, tap to go
-back. Questions are now found also without a question mark, which the speech models often leave out, and in Chinese.
+back. The question is found by the development branch's finder, unchanged. A looser one of this lane (questions without a question
+mark) is out too: a reviewer showed it takes plain statements ("May is a busy month for us.", "几个朋友来了。") for questions.
+It is in the history with the sentence.
 The wearer's own question comes first as before: nothing here asks the model.
 
 Also kept from the lane: what a drawn screen held is forgotten when the screen goes (`glasses/display.js`), and the
