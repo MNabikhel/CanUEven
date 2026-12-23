@@ -106,3 +106,10 @@ test('lengths and times of day that were read as something else', () => {
     assert.deepEqual([got?.h, got?.m, got?.half], [h, m, 'exact'], t);
   }
 });
+
+test('"别开…" opens nothing: the app named after "don\'t" is not opened', () => {
+  const apps = [{ id: 'score', name: 'Score', zh: { name: '记分板' } }];
+  const there = { about: null, has: [], apps };
+  for (const t of ['别开记分板', '不要打开记分板', '先别打開記分板', '不用打开记分板']) assert.equal(meaning(t, there)?.say, undefined, t);
+  assert.equal(meaning('打开记分板', there)?.say, '打开应用记分板');
+});
