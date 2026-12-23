@@ -29,7 +29,8 @@ export default async function ({ add }) {
   globalThis.Buffer ??= { byteLength: (s) => new TextEncoder().encode(s).length };
   const { layout, under, linesOf, oneLine, exact } = await import('../../../glassapps/screen.mjs');
   const source = await (await fetch('/glassapps/runner.mjs')).text();
-  const RUN = new Function(`return ${source.slice(source.indexOf('const WORDS = {') + 14, source.indexOf('\nconst fill ='))}`.trim().replace(/;$/, ''))();
+  const { OFF } = await import('../../../features/off.mjs');
+  const RUN = new Function('OFF', `return ${source.slice(source.indexOf('const WORDS = {') + 14, source.indexOf('\nconst fill ='))}`.trim().replace(/;$/, ''))(OFF);
   const fill = (s, v) => s.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? '');
 
   const about = {}, samples = {};
