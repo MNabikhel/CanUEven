@@ -84,3 +84,13 @@ test('more ways to say no thank you and snooze; a cancel by number with no such 
   assert.match((await none.say('cancel my alarm for 930')).reply, /^No timer or reminder called/);
   assert.match((await none.say('取消930的闹钟')).reply, /没有这样的提醒或计时器/);
 });
+
+test('a cancel by a number with no such timer is answered here, however it is said', async () => {
+  const { default: basics } = await import('../features/basics.mjs');
+  const ctx = (text) => ({ text, zh: false, lang: 'en', tools: true, has: [], about: null, timers: [{ label: 'pasta', seconds: 600 }], script: async (t) => t, folder: '.', maker: { answering: () => false }, features: [], cfg: {} });
+  for (const words of ['stop my 930 timer', 'turn off the 930 alarm', 'delete the 930 reminder', 'please stop the 930 alarm', 'stop the 1015 timer']) {
+    const asked = basics.match(words, ctx(words));
+    assert.equal(asked?.kind, 'none', words);
+    assert.match((await basics.run(asked, ctx(words))).reply, /^No timer or reminder called \d+\.$/, words);
+  }
+});

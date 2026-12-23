@@ -75,6 +75,8 @@ import { makePages } from './pages.mjs';
 import { AGAIN, askAgain, rightLanguage, nothingNew, nothingText, onlyNew, spokenAgain, correction, straight, opening } from './answers.mjs';
 import { nothingDone } from './assistant/nothing.mjs';
 import { wishes } from './talk/two.mjs';
+import { things } from './talk/on-list.mjs';
+import { thing } from './talk/things.mjs';
 import { SORT, untag, untagPartial, untagMessage, isOrder, offers, meantLine, above, lineAbove, didYouMean } from './assistant/meant.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -757,9 +759,14 @@ async function chatFeature(method, name, body) {
 /** The glasses' own rules for a typed sentence: they only match here, and the chat decides whether to run. */
 // a sentence about a list's lines: only then is the chat's rule told of the list this page holds
 const LIST_TALK = /\b(?:remove|delete|cross off|take|tick|check off|bought|got)\b|\boff\b|\blist\b|清单|清單|删|刪|去掉|拿掉|划掉|勾|买了|買了/i;
+// "add jam", "could you add stamps as well": with a list open on the page it is that list's. Only of what
+// everybody buys, so that "add a button" stays a change to an app
+const LIST_ADD = /^(?:(?:(?:can|could|would) you|please|and|also|then|oh),? +)*add +(.{1,60}?)(?:(?: +(?:too|as well|also|please))*)[.!?]*$|^(?:请|帮我|再|还要?|也)*(?:添加|加上?(?!油))(.{1,20}?)[吧啊。！]*$/i;
+const addsBought = (text) => { const m = LIST_ADD.exec(String(text).trim()); return Boolean(m && things(m[1] ?? m[2])?.every((x) => thing(x) >= 0)); };
 async function chatRules(text, at = {}) {
-  const list = at.around?.list?.kind === 'list' && LIST_TALK.test(text) ? at.around.list : null;
+  const list = at.around?.list?.kind === 'list' && (LIST_TALK.test(text) || addsBought(text)) ? at.around.list : null;
   const ctx = featureContext({ text, typed: true, tools: true, ...(list ? { about: list, has: ['list'] } : {}), here: true, encrypted: true, cancel: at.signal ?? null, zone: at.zone ?? '', turn: newTurn() });
+  ctx.desk = true;                                                         // the chat on the computer, not the glasses
   // an English screen is answered in English, also when speech is set to Mandarin only
   if (!ctx.zh && at.language === 'en') ctx.cfg = { ...ctx.cfg, languages: ['en'] };
   const wanted = await featureFor(text, ctx).catch(fromQuestion);

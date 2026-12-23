@@ -9,7 +9,7 @@ import glassapps, { glassApps } from './glassapps.mjs';
 import { appOff, offSaid } from './off.mjs';
 import { connectorsFor } from '../connectors/index.mjs';
 import { ideasFor } from '../builder/ideas.mjs';
-import { together, ENDS, DISLIKES, HOW_LONG, shapes, mightShape, clearly } from '../builder/together.mjs';
+import { together, ENDS, DISLIKES, HOW_LONG, shapes, mightShape, clearly, plainlyNot, FEEDBACK } from '../builder/together.mjs';
 import { isChinese, othersWait, phonePage } from '../lib.mjs';
 
 const WORDS = {
@@ -41,6 +41,13 @@ const WORDS = {
 const languageOf = (text, ctx) => (!isChinese(String(text ?? '')) ? 'en' : ctx.cfg.chinese === 'traditional' ? 'zh-Hant' : 'zh');
 const SAID_YES = /^(?:(?:yes,? )?(?:please,? )?(?:send|use) (?:it|that)|yes(?:,? please| it is)?|yeah|yep|ok|okay|sure|好|好的|好啊|是|是的|对|對|要|可以)[.!。！]?$/i;
 const SAID_NO = /^(?:(?:no,? )?(?:please )?(?:don['’]?t|do not) (?:send|use) (?:it|that)|no(?:,? thanks?(?: you)?)?|nope|nah|(?:no,? )?don['’]?t|never ?mind|cancel|不|不要|不要了|不用|不用了|不要发|不要發|别发|別發|别|別|否|取消|算了)[.!。！]?$/i;
+// said about a build that did not work, not a new wish
+const SHRUG = /^(?:(?:oh|ah|well|ok(?:ay)?)[ ,.]+)*(?:thanks?(?: (?:you|anyway))*|oh well|well|never ?mind|(?:that(?:['’]?s| is) |what )?(?:a )?(?:shame|pity)|that(?:['’]?s| is) (?:too bad|sad|annoying|ok(?:ay)?|fine|all right)|too bad|bad luck|hmm+|好吧|[谢謝]{2}(?:你)?|算了|没事|沒事|真?可惜|唉+)[.!。！]*$/i;
+/** Is there an earlier version of that app to go back to? */
+function canUndo(ctx, id) {
+  if (ctx.maker.canUndo) return ctx.maker.canUndo(id);
+  try { return Boolean(glassApps(ctx).store.list().find((a) => a.id === id)?.canUndo); } catch { return false; }
+}
 const WAITS_MS = 5 * 60000;                // how long a tap on "Build this as an app?" is good for
 const FIRST_FEW = 3;                       // own apps that are ready with "To change it, just say how" under them
 const offers = new Map();                  // ticket -> { wish, lang, until }: nothing is built before the tap
@@ -52,24 +59,30 @@ const companyOf = (ctx) => (chosenIn(ctx)?.provider.cloud && !ctx.cfg?.builder?.
 /** "Build this as an app?" with the company's name, if the words would leave: nothing is sent before the tap. id: the
  *  app that is changed. covers: this tap also covers what is said about that app until it is closed. */
 function offered(ctx, wish, id, stays, ask) {
+  stays = stays || Boolean(id && ctx.maker?.marked?.(id));                  // such an app never leaves: no company is named
   for (const [t, o] of offers) if (o.until < Date.now()) offers.delete(t);
-  const ticket = crypto.randomBytes(9).toString('base64url'), to = companyOf(ctx), key = chosenIn(ctx)?.provider;
+  const ticket = crypto.randomBytes(9).toString('base64url'), to = stays ? '' : companyOf(ctx), key = chosenIn(ctx)?.provider;
   const name = id ? ctx.maker?.names?.().find((a) => a.id === id)?.name ?? '' : '';
   const covers = Boolean(to) && !stays && ctx.tools !== false && !(id && together.allowed(id, to, key));
   const w = words(ctx), asks = name ? (to ? w.sendFor(to, name) : w.forApp(name)) : (to ? w.offerTo(to) : w.offer);
   offers.set(ticket, { wish, id, to, lang: ctx.lang, stays, ask, until: Date.now() + WAITS_MS, page: phonePage() });
   setTimeout(() => offers.delete(ticket), WAITS_MS).unref?.();             // the wish does not stay when nobody taps
-  return { reply: [asks, wish, covers ? w.covers : ''].filter(Boolean).join('\n'), tool: { kind: 'builder', do: 'offer', ticket, wish, to, name, covers, ask, lang: ctx.lang } };
+  const tool = { kind: 'builder', do: 'offer', ticket, wish, to, name, covers, ask, lang: ctx.lang };
+  offers.get(ticket).tool = tool;
+  return { reply: [asks, wish, covers ? w.covers : ''].filter(Boolean).join('\n'), tool };
 }
 /** Is the session's app what the wearer has in front of them? Its own screen, or the app open under an answer. */
 function inHand(ctx, id = together.id()) {
   if (!id) return false;
-  if (ctx.about?.kind === 'builder') return String(ctx.about.id) === id;
+  // (its own screen, or a card about it that is still up)
+  if (ctx.about?.kind === 'builder') return String((ctx.about.offer ? offers.get(String(ctx.about.offer))?.id : ctx.about.id) ?? '') === id;
   if (ctx.about && !['app', 'meant'].includes(ctx.about.kind)) return false;
   if (ctx.about?.kind === 'app' && ctx.about.id && String(ctx.about.id) !== id) return false;
-  if (!ctx.about && ctx.typed && ctx.here) return false;                  // typed in the chat on the computer: not said to the glasses
+  if (ctx.desk) return false;                                             // typed in the chat on the computer: not said to the glasses
   try { return glassApps(ctx).runner.openNow().at(-1)?.app === id; } catch { return false; }
 }
+/** Is that app what the wearer looks at, with nothing over it? */
+const onTop = (ctx) => inHand(ctx) && (ctx.about?.kind === 'builder' || !together.isAway());
 /** The one idea for an app that needed no model, as a line to show over it; '' for none. */
 async function ideaFor(ctx, id) {
   const shown = together.ideasFor(id);
@@ -89,19 +102,23 @@ async function opened(made, ctx, said) {
   const { tool } = await glassapps.run({ do: 'open', app: { id: made.id, name: made.name } }, ctx);
   let idea = '';
   if (ctx.tools !== false) { together.start(made.id); together.remember(made.id, said); idea = await ideaFor(ctx, made.id); }
-  return { reply: words(ctx)[made.same ? 'already' : made.change ? 'changedAtOnce' : 'atOnce'](made.name), tool: { ...tool, said: idea || heard(said) } };
+  return { reply: words(ctx)[made.same ? 'already' : made.change ? 'changedAtOnce' : 'atOnce'](made.name), tool: { ...tool, said: heard(said), ...(idea ? { idea } : {}) } };
 }
 
 export default {
   name: 'builder',
   /** While an app is being shaped, a sentence that is surely about its screen is for the builder before anyone. */
   onDisplay: (text, ctx) => Boolean(ctx.maker && passOn !== text && shapes(text) && inHand(ctx)),
+  /** A question about the app on the display is not answered before it was looked at here: "can you show the week?" */
+  keeps: (text, ctx) => Boolean(ctx.maker && passOn !== text && !plainlyNot(text) && onTop(ctx)),
+  /** A question that goes straight to the model: it lies over the app now. */
+  passed() { together.away(); },
   async match(text, ctx) {
     const { maker } = ctx;
     if (!maker) return null;
     const said = await this.finds(text, ctx);
     passOn = '';
-    if (!said) maker.passed();                                              // something else was talked about
+    if (!said) { maker.passed(); if (!ctx.desk) together.away(); }           // something else was talked about
     return said;
   },
   async finds(text, ctx) {
@@ -110,10 +127,10 @@ export default {
     const others = async (names) => { for (const other of ctx.features ?? []) if (other.name !== 'builder' && (!names || names.includes(other.name)) && await other.match?.(text, ctx)) return true; return false; };
     // "yes" and "no" said while an offer is on the display are its tap and its double tap
     const ticket = ctx.about?.kind === 'builder' ? String(ctx.about.offer ?? '') : '';
-    if (ticket && offers.has(ticket) && SAID_YES.test(text.trim())) return { do: 'yes', ticket };
+    if (ticket && offers.has(ticket) && SAID_YES.test(text.trim())) return ctx.about.unread ? { do: 'more', ticket, page: Number(ctx.about.page) || 1 } : { do: 'yes', ticket };
     if (ticket && offers.has(ticket) && SAID_NO.test(text.trim())) return { do: 'no', ticket };
     const mine = together.id(), near = inHand(ctx, mine);
-    if (mine && ENDS.test(text.trim()) && (near || ticket || (!ctx.about && !(ctx.typed && ctx.here)))) return { do: 'end', id: mine };
+    if (mine && ENDS.test(text.trim()) && (near || ticket || (!ctx.about && !ctx.desk))) return { do: 'end', id: mine };
     // "Stop building the app" from anywhere; "stop" and "never mind" only while the screen that shows it is on the display
     const under = maker.jobs().filter((j) => j.state === 'building' || j.state === 'asking'), seen = ctx.about?.kind === 'builder' ? String(ctx.about.id) : '';
     const shown = under.find((j) => j.id === seen), stop = stopFor(text);
@@ -149,10 +166,10 @@ export default {
     if (wish) return wish.where === 'glasses' ? { do: 'build', ...wish } : null;
     // said right after a build that failed, with that on the display: the wish again, in other words
     const failed = seen ? maker.jobs().find((j) => j.id === seen && j.state === 'failed') : null;
-    if (failed && passOn !== text && !stop && !notForBuilder(text) && !looksAsked(text) && !SAID_YES.test(text.trim()) && !SAID_NO.test(text.trim()) && !await others()) {
-      return names.some((a) => a.id === failed.id) ? { do: 'might', id: failed.id, change: text } : { do: 'build', wish: text };
+    if (failed && passOn !== text && !stop && !SHRUG.test(text.trim()) && !notForBuilder(text) && !looksAsked(text) && !SAID_YES.test(text.trim()) && !SAID_NO.test(text.trim()) && !await others()) {
+      return names.some((a) => a.id === failed.id) ? { do: 'might', id: failed.id, change: text } : { do: 'offer', wish: text };
     }
-    if (near && passOn !== text && names.some((a) => a.id === mine) && DISLIKES.test(text.trim())) return { do: 'dislike', id: mine };
+    if (near && passOn !== text && names.some((a) => a.id === mine) && DISLIKES.test(text.trim()) && canUndo(ctx, mine)) return { do: 'dislike', id: mine };
     // said while an app is being made and on the display: the change waits until that app is ready
     const then = shown?.state === 'building' && changeFor(text, { names, current: shown.id, open: true });
     if (then?.change && !await others()) return { do: 'then', id: shown.id, change: then.change };
@@ -163,13 +180,22 @@ export default {
     if (gone === 'app') return current ? { do: 'delete', id: current } : { do: 'which' };
     if (gone) return open && !await others() ? { do: 'delete', id: current } : null;
     // "just answer" on a card: that sentence is for the AI, not a change
-    const change = passOn === text ? null : changeFor(text, { names, current, open }) ?? (open && maker.recipeChange?.(current, text) ? { id: current, change: text } : null);      // "goal 50"
+    const plain = passOn === text ? null : changeFor(text, { names, current, open }) ?? (open && maker.recipeChange?.(current, text) ? { id: current, change: text } : null);      // "goal 50"
+    // the speech model hears "goal 30" as "gold 30" or "go 30": only with that app on the display, and only the two words
+    const heard = !plain && passOn !== text && ctx.about?.kind === 'app' && ctx.about.id === current && /^(?:gold|go)[ ,]+(\d{1,5})[.!]*$/i.exec(text.trim());
+    const change = plain ?? (heard && maker.recipeChange?.(current, `goal ${heard[1]}`) ? { id: current, change: `goal ${heard[1]}` } : null);
     // "add butter to the list" said while an app is open is still about the list, "add a meeting" about the calendar
     if (change) return change.told || !await others() ? { do: 'change', ...change } : null;
     const offer = passOn === text ? '' : offerFor(text);
     if (offer && !await others()) return { do: 'offer', wish: offer };
-    // only perhaps about the app: one card asks, and nothing has left before its tap
-    if (kept && shown?.state !== 'building' && passOn !== text && mightShape(text) && !notForBuilder(text) && !await others()) return { do: 'might', id: mine, change: text };
+    // With the app on the display a sentence is about it unless it plainly is not; with something over it, only what
+    // surely sounds like it. One card asks, and nothing has left before its tap.
+    const about = kept && shown?.state !== 'building' && passOn !== text && (onTop(ctx) ? !plainlyNot(text) : mightShape(text));
+    if (about && !notForBuilder(text) && !await others()) {
+      // under the yes, what clearly speaks of the app needs no second card; short words about what was just made go at once
+      const covered = companyOf(ctx) && together.allowed(mine, companyOf(ctx), chosenIn(ctx)?.provider) && clearly(text, names.find((a) => a.id === mine)?.name);
+      return { do: covered || FEEDBACK.test(text.trim()) ? 'change' : 'might', id: mine, change: text };
+    }
     return null;
   },
   forget(why) { passOn = ''; if (why !== 'idle') together.end(); if (why !== 'idle') for (const [t, o] of offers) if (why !== 'new' || !othersWait(o)) offers.delete(t); },
@@ -200,8 +226,9 @@ export default {
         const job = maker.jobs().find((j) => j.id === asked.id), s = Math.max(0, Math.floor((Date.now() - (job?.startedAt ?? Date.now())) / 1000));
         return { reply: w.soFar(`${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`), tool: watch(asked.id) };
       }
-      if (asked.do === 'dislike') return { reply: w.back, tool: { kind: 'meant', lang: ctx.lang, offers: [{ say: ctx.zh ? '撤销修改' : 'undo that', label: w.back }] } };
+      if (asked.do === 'dislike') return { reply: w.back, tool: { kind: 'meant', lang: ctx.lang, offers: [{ say: ctx.lang === 'zh-Hant' ? '撤銷' : ctx.zh ? '撤销' : 'undo that', label: w.back }] } };
       if (asked.do === 'no') { offers.delete(asked.ticket); return { reply: w.noSend }; }
+      if (asked.do === 'more') return { reply: ctx.zh ? '还有没显示完的内容。看完再说“好”。' : 'There is more to read. Say yes again when you have seen it.', tool: { ...offers.get(asked.ticket).tool, page: asked.page } };
       if (asked.do === 'yes') {
         const o = offers.get(asked.ticket), got = await this.phone['POST builder-start']({ ...ctx }, { body: { ticket: asked.ticket } });
         if (got.again) return { reply: got.again.wish, tool: got.again };
@@ -328,7 +355,8 @@ export default {
       // it was switched off for the assistant since the card came up
       const app = o.id ? ctx.maker.names().find((a) => a.id === o.id) : null;
       if (app && appOff(ctx, app)) return { why: (await offSaid(ctx, appOff(ctx, app))).reply };
-      const cloud = Boolean(to), earlier = o.id ? together.earlier(o.id, { cloud }) : [];
+      // with a company, the first tap sends what its card shows: earlier sentences only under a yes that already held
+      const cloud = Boolean(to), earlier = o.id && (!cloud || together.allowed(o.id, to, key)) ? together.earlier(o.id, { cloud }) : [];
       const how = { id: o.id, lang: o.lang, stays: o.stays };      // said while Work IQ was on: it stays, also if that is off by now
       /** The session is about this app now; with a company's name on the card, the tap covers what comes. */
       const mine = (id) => { if (to) together.allow(id, to, key); else together.start(id); together.remember(id, o.wish, { shared: cloud }); };

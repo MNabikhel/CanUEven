@@ -191,11 +191,15 @@ const glassapps = {
     'POST app-open': async (ctx, { body }) => {
       const { runner: run } = glassApps(ctx), { id, lang, hour12, zone } = need(body), l = langOf(lang);
       used(String(id));
-      together.opened(String(id));
+      together.opened(String(id)); together.back(String(id));
       return run.open(String(id), { lang: l, hour12, ctx: lasting(Object.assign(ctx, { zone: String(zone ?? '').slice(0, 64) }), l) });
     },
-    'GET app-look': async (ctx, { query }) => glassApps(ctx).runner.look(query.get('s'), query.get('n'), lasting(ctx, langOf(query.get('lang'))), ctx.cancel),
-    'POST app-touch': async (ctx, { body }) => { const b = need(body); return glassApps(ctx).runner.touch(b.s, b, lasting(ctx, langOf(b.lang))); },
+    'GET app-look': async (ctx, { query }) => {
+      const { runner: run } = glassApps(ctx), app = run.openNow().find((o) => o.session === query.get('s'))?.app;
+      if (app) together.back(app);                                             // it is on the display
+      return run.look(query.get('s'), query.get('n'), lasting(ctx, langOf(query.get('lang'))), ctx.cancel);
+    },
+    'POST app-touch': async (ctx, { body }) => { const b = need(body); together.back(glassApps(ctx).runner.openNow().find((o) => o.session === b.s)?.app); return glassApps(ctx).runner.touch(b.s, b, lasting(ctx, langOf(b.lang))); },
     'POST app-sound': async (ctx, { body }) => {
       const b = need(body), sound = typeof b.sound === 'string' && b.sound ? Buffer.from(b.sound, 'base64') : null;
       if (sound && sound.length > MOST_SOUND) throw Object.assign(new Error('That recording is longer than 30 seconds.'), { status: 413 });
@@ -204,8 +208,10 @@ const glassapps = {
     // closed by the person: it is not the subject any more (a new version opens again at once, and that is no close)
     'POST app-close': async (ctx, { body }) => {
       const { runner: run } = glassApps(ctx), s = need(body).s, app = run.openNow().find((o) => o.session === s)?.app;
-      if (app) together.closed(app);
-      return run.close(s);
+      const answer = await run.close(s);
+      // a new version opens before the old screen is closed: the app is closed only when no screen of it is left
+      if (app && !run.openNow().some((o) => o.app === app)) together.closed(app);
+      return answer;
     },
     'GET app-reminders': async (ctx) => ({ reminders: glassApps(ctx).runner.reminders().map((r) => ({ ...r, in: r.at - Date.now() })), home: await glassApps(ctx).runner.home(ctx) }),
     'POST app-due': async (ctx, { body }) => glassApps(ctx).runner.due(need(body).id, ctx),
