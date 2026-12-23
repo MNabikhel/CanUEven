@@ -129,3 +129,31 @@ test('the second of two quick taps does not stop a timer on "Which one should st
   p.tools.tap(); await p.wait(250); p.tools.tap(); await p.wait(10);
   assert.match(p.text, /Eggs/); assert.match(p.text, /Rice/);
 });
+
+// every screen, not a list of some: a new one cannot be forgotten
+test('a reminder covers the question before a cloud service hears anybody: the second of two quick taps does not say yes', async () => {
+  let due = false;
+  const p = page({ 'reminders-due': () => ({ due: due ? [{ id: 'r', at: NOW, label: 'call Sam' }] : [] }) });
+  p.tools.take({ kind: 'interpreter', do: 'start', them: 'es', mine: 'en', online: 'OpenAI', lang: 'en' });
+  assert.match(p.text, /over the internet/);
+  due = true;
+  await p.wait(11000); await p.wait(1000); await p.wait(1000);
+  assert.match(p.text, /call Sam/);
+  p.tools.tap(); await p.wait(200); p.tools.tap(); await p.wait(10);
+  assert.match(p.text, /over the internet/);
+});
+
+test('"Which one?" and "Delete it?" keep a reminder waiting for a short while only, and come back after it', async () => {
+  for (const tool of [{ kind: 'app', do: 'list', apps: [{ id: 'a', name: 'Score', group: 'fun' }] }, { kind: 'app', do: 'delete', ticket: 't', name: 'Score' }]) {
+    const p = page(due());
+    await p.wait(1000);
+    p.tools.take({ ...tool, lang: 'en' });
+    const asked = p.text;
+    await p.wait(10000);
+    assert.equal(p.text, asked, `${tool.do}: not at once`);
+    await p.wait(12000); await p.wait(1000);
+    assert.match(p.text, /stand up/, `${tool.do}: then it comes`);
+    await p.wait(1000); p.tools.tap(); await p.wait(10);
+    assert.equal(p.text, asked, `${tool.do}: and the question is there again`);
+  }
+});

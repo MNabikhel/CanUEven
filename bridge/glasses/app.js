@@ -47,6 +47,7 @@ const WORDS = {
   },
 };
 const SAID_MS = 2000;                      // an app that was wished for a moment ago: so long the wish stands over its first picture
+const QUESTION_MS = 20000;                 // so long a question of the app's own holds a reminder back
 const EARLY_MS = 800;                      // a tap this soon was meant for what was on the display before
 const VISIT_MS = 4000, BACK_MS = 2000;     // how long a visit stays, and its picture after "undo", from when they are seen
 const ASK_MS = 20000;                      // one that asks before it takes something away stays longer; unanswered, nothing is done
@@ -71,6 +72,7 @@ export default {
   create({ now, open, leave, redraw, tell, isOpen, takeOver, waiting = () => false, get, post, hear, deaf, voice = () => true, sure, closing = { known: () => true, done() {} }, confirms = false }) {
     let it = null;                         // { mode: 'run' | 'visit' | 'list' | 'delete' | 'ready' | 'remind', lang, shownAt, ... }
     let reminders = [], asked = 0, homed = false, under = null;   // under: the app that a reminder or a visit has covered
+    let aside = null;                      // "Which one?" or "Delete it?", for after the reminder that came over it
     let line = null;                       // what an app left for the first screen: { app, name, text, lang, until, then }
     let passing = false, passingAt = 0;    // a visit, or the list "Which one?" before it: what was there before comes back after it
     let since = 0;                         // counts "forget everything": an answer to something from before it brings nothing back
@@ -247,12 +249,12 @@ export default {
     function remind() {
       // one that has no words yet comes first: a talk that keeps the display clear says them all in its line
       const ready = (r) => r.at <= now() && !r.busy, due = reminders.find((r) => ready(r) && !r.text) ?? reminders.find(ready);
-      // It waits for what is being said to an app, and for a question of the app's own that is on the display.
-      const busy = () => Boolean(session()?.hearing) || (isOpen() && ['visit', 'list', 'delete'].includes(it?.mode));
+      // It waits for what is being said to an app and for a visit; for "Which one?" and "Delete it?" a short while.
+      const busy = () => Boolean(session()?.hearing) || (isOpen() && (it?.mode === 'visit' || (['list', 'delete'].includes(it?.mode) && (it.busy || it.step === 'busy' || now() - it.shownAt < QUESTION_MS))));
       if (!due || it?.mode === 'remind' || busy()) return;                               // a visit is over in a moment
       const show = () => {
         if (busy()) return;
-        const shown = takeOver(() => { under = it?.mode === 'run' && !it.over && isOpen() ? it : passing ? under : null; if (under) under.drawn = ''; if (it?.mode === 'run' && !under) drop(it); it = { mode: 'remind', lang: due.text.lang, reminder: due.text, shownAt: now() }; });
+        const shown = takeOver(() => { const question = isOpen() && ['list', 'delete'].includes(it?.mode) ? it : null; if (question) aside = question; under = question ? under : it?.mode === 'run' && !it.over && isOpen() ? it : passing ? under : null; if (under) under.drawn = ''; if (it?.mode === 'run' && !under) drop(it); it = { mode: 'remind', lang: due.text.lang, reminder: due.text, shownAt: now() }; });
         if (shown) reminders = reminders.filter((r) => r !== due);         // otherwise on the next second
       };
       if (due.text) { show(); return; }
@@ -297,6 +299,7 @@ export default {
         if (tool.do === 'visit') { visit(tool); return open(); }
         passing = tool.do === 'list' && tool.apps.some((a) => a.ticket); passingAt = now();
         if (passing) under = behind(tool.apps.map((a) => a.id)); else { drop(session()); under = null; }
+        aside = null;
         if (tool.do === 'list') it = { mode: 'list', lang, apps: tool.apps, at: 0, group: '', back: 0, note: tool.note ?? '', shownAt: now() };
         else if (tool.do === 'ready') it = { mode: 'ready', lang, app: tool.app, shownAt: now() };
         else if (tool.do === 'delete') it = { mode: 'delete', lang, ticket: tool.ticket, name: tool.name, back: Boolean(tool.included), step: 'ask', shownAt: now() };
@@ -379,6 +382,7 @@ export default {
         }
         if (it?.mode === 'delete' && it.step === 'ask') { const said = name(w().stays, it.name); it = null; tell(said); return STAY; }
         if (it?.mode === 'list' && it.group) { it.group = ''; it.at = it.back; return STAY; }
+        if (it?.mode === 'remind' && aside) { it = aside; aside = null; it.shownAt = now(); return STAY; }
         if (it?.mode === 'remind' && under && !passing) { it = under; under = null; it.shownAt = now(); look(it); return STAY; }
         if (it?.mode === 'visit') { endVisit(); return undefined; }
         it = passing ? under : null; under = null;
@@ -406,6 +410,7 @@ export default {
       rest() { if (session()?.hearing) stopHearing(session(), false, true); },
       /** A question over an app: nothing is recorded, and the app is there again after the answer. */
       away() {
+        aside = null;
         if (it?.mode === 'visit') endVisit();
         const run = session();
         under = null; passing = false; it = run && !run.over ? run : null;
@@ -437,7 +442,7 @@ export default {
         remind();
       },
       keeps: () => (session() ? name(w().holds, session().app.name) : ''),
-      forget() { since++; passing = false; drop(session()); under = null; it = null; reminders = []; line = null; quietly('app-forget', {}); },
+      forget() { since++; passing = false; drop(session()); under = null; aside = null; it = null; reminders = []; line = null; quietly('app-forget', {}); },
     };
   },
 };
