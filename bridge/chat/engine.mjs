@@ -86,6 +86,9 @@ const LOOKUPS = [
   [/^what(?:'?s| is| do i have)? on (?:the|my) (?:(shopping|grocery|packing|to-?do) )?list\s*\??$/i, (m) => `show my ${m[1] ? `${m[1]} ` : ''}list`],
   [/^(?:what'?s|what are)? ?my timers\s*\??$|^what timers (?:are|do i have)\b.{0,20}$/i, () => 'show my timers'],
   [/^what do i (?:have|need) to do (?:today)?\s*\??$/i, () => 'show my to-do list'],
+  [/^(?:(购物|待办)清单上?(?:有什么|有哪些)|(?:购物|待办)清单)[?？。\s]*$/, (m) => `显示${m[1] ?? '购物'}清单`],
+  [/^(?:现在)?(?:有哪些|有什么)计时器(?:在(?:走|跑|运行))?[?？。\s]*$/, () => '显示计时器'],
+  [/^(?:我)?今天(?:要|需要)做什么[?？。\s]*$/, () => '显示待办清单'],
 ];
 
 /** A bare yes: nothing is ever done by it. */
