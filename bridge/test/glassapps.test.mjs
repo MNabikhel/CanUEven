@@ -829,14 +829,14 @@ test('the names of the apps that come with CanUEven, as the speech recognition w
 // ---- the phone ------------------------------------------------------------------------------------------------------
 /** The page's tools with the runner behind them, as over the network. */
 function phone(runner, ctx, { mic = true, voice } = {}) {
-  const it = { shown: '', mic: null, clock: 0, online: true };
+  const it = { shown: '', mic: null, clock: 0, online: true, said: [] };
   const route = {
     'app-open': (b) => runner.open(b.id, { lang: 'en', ctx }), 'app-touch': (b) => runner.touch(b.s, b, ctx), 'app-close': async (b) => { runner.close(b.s); return {}; }, 'app-due': async (b) => runner.due(b.id, ctx),
     'app-sound': (b) => runner.sound(b.s, { hear: b.hear, why: b.why, words: b.words, sound: b.sound ? Buffer.from(b.sound, 'base64') : null }, ctx),
   };
   const wire = async (fn) => { if (!it.online) throw new Error("Can't reach the computer."); return structuredClone(await fn()); };
   it.tools = makeTools({
-    draw: (t) => { it.shown = t; }, home: (t) => { it.shown = t || 'HOME'; }, current: () => it.shown, now: () => Date.now() + it.clock, free: () => true,
+    draw: (t) => { it.shown = t; }, say: (t) => { it.said.push(t); }, home: (t) => { it.shown = t || 'HOME'; }, current: () => it.shown, now: () => Date.now() + it.clock, free: () => true,
     get: (name) => wire(() => { const q = new URL(`http://x/${name}`); return q.pathname === '/app-reminders' ? { reminders: runner.reminders() } : runner.look(q.searchParams.get('s'), q.searchParams.get('n'), ctx); }),
     post: (name, body) => wire(() => route[name](body)),
     hear: async (fn) => { if (!mic) return false; it.mic = fn; return true; }, deaf: () => { it.mic = null; }, ...(voice ? { voice } : {}),
@@ -855,6 +855,20 @@ test('on the phone: open, touch, speak, answer a question, close', async () => {
   p.tools.up(); await p.shows(/HOME/); assert.equal(p.tools.open, '');
   p.tools.take({ kind: 'app', do: 'run', ...await runner.open(id, { lang: 'en', ctx }) }); const open = runner.openNow().length;
   p.tools.close(); assert.equal(p.shown, 'HOME'); await until(() => runner.openNow().length === open - 1);
+});
+test('on the phone: a reminder made somewhere else rings on a page that was already open', async () => {
+  const { runner, ctx, id } = await opened(`app({ start(g) { g.show('ok'); }, tap(g) { g.remind(g.now() + 3600000, 'water'); g.show('set'); } });`);
+  const p = phone(runner, ctx); p.tools.tick();                                                   // nothing to come yet
+  const other = await runner.open(id, { lang: 'en', ctx }); await runner.touch(other.view.id, { what: 'tap', n: other.view.n, seen: 5000 }, ctx);
+  await until(() => runner.reminders()[0]);
+  p.wait(61000); p.tools.tick(); await new Promise((r) => setTimeout(r, 50));
+  p.wait(3600000); await until(() => { p.tools.tick(); return /water/.test(p.shown); });
+});
+test('on the phone: a screen reader hears the screen that a tap led to, not the one before it', async () => {
+  const { runner, ctx, id } = await opened(`app({ start(g) { g.show('first'); }, tap(g) { g.show('second'); } });`);
+  const p = phone(runner, ctx); p.tools.take({ kind: 'app', do: 'run', ...await runner.open(id, { lang: 'en', ctx }) });
+  p.said.length = 0; p.tools.tap(); await p.shows(/second/);
+  assert.match(p.said.at(-1) ?? '', /second/); assert.ok(p.said.every((x) => !/first/.test(x)), p.said.join(' | '));
 });
 test('adding a to-do is asked in one sentence, with the words and the day', async () => {
   const connectors = standInConnectors(), uses = [{ connector: 'todos', tools: ['add_todo'] }];
@@ -1024,11 +1038,19 @@ test('the same app on two pages: what one kept is not undone by the other', asyn
   const code = `app({ start(g) { this.n = g.load('n', 0); this.draw(g); }, draw(g) { g.show({ body: 'n is ' + this.n }); }, tap(g) { this.n++; g.save('n', this.n); this.draw(g); } });`;
   const { page, runner, ctx, id, store } = await opened(code), other = (await runner.open(id, { lang: 'en', ctx })).view.id;
   await page.touch('tap'); await page.shows(/n is 1/);
-  // the other page reads anew by itself, and counts on from there
-  const see = () => runner.look(other, -1, ctx), text = async () => (await see()).lines.join('\n');
-  await until(async () => /n is 1/.test(await text()));
-  await runner.touch(other, { what: 'tap', n: (await see()).n, seen: 5000 }, ctx); await until(async () => /n is 2/.test(await text()));
-  await page.shows(/n is 2/); runner.end(); assert.deepEqual(store.kept(id), { n: 2 });
+  // a tap on the page that is behind only brings it up to date; the next one counts on from there
+  const see = () => runner.look(other, -1, ctx), tap = async () => runner.touch(other, { what: 'tap', n: (await see()).n, seen: 5000 }, ctx), text = async () => (await see()).lines.join('\n');
+  await tap(); await until(async () => /n is 1/.test(await text()));
+  await tap(); await until(async () => /n is 2/.test(await text()));
+  await page.touch('tap'); await page.shows(/n is 2/); runner.end(); assert.deepEqual(store.kept(id), { n: 2 });
+});
+test('a page that is behind stands still: it starts nothing again by itself and saves nothing', async () => {
+  const code = `app({ start(g) { this.n = g.load('n', 0); g.save('at', Math.random()); g.show('n ' + this.n); }, tick(g) { g.save('seen', Math.random()); }, tap(g) { this.n++; g.save('n', this.n); g.show('n ' + this.n); } });`;
+  const { page, runner, ctx, id, store } = await opened(code), other = (await runner.open(id, { lang: 'en', ctx })).view.id;
+  let read = 0; const real = store.code; store.code = (x) => { read += 1; return real(x); };
+  await page.touch('tap'); await page.shows(/n 1/);
+  for (let i = 0; i < 25; i += 1) { await sleep(100); await page.look(); await runner.look(other, -1, ctx); }
+  assert.equal(read, 0, 'no box was started again'); runner.end(); assert.equal(store.kept(id).n, 1);
 });
 test('what an app kept in a file that is damaged counts as kept', () => {
   const dir = folder(), store = makeGlassStore(dir), id = store.save('', { name: 'Probe', uses: [], stays: false }, "app({ start(g) {} });");

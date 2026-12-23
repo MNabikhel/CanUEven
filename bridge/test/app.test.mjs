@@ -194,8 +194,8 @@ test('the stand-in computer says what the real one says while LM Studio is start
   const server = fs.readFileSync(path.join(here, '..', 'server.mjs'), 'utf8');
   assert.ok(server.includes(`const LM_STARTING = '${STARTING_LM}';`), 'server.mjs no longer holds this sentence as LM_STARTING: update test/app.test.mjs');
   assert.ok(server.includes(`const LM_STARTING_ASKED = '${askedTooSoon}';`), 'server.mjs no longer holds this sentence as LM_STARTING_ASKED: update test/app.test.mjs');
-  const known = html.match(/was\.startsWith\('([^']+)'\) && !health\?\.llm\?\.starting/);
-  assert.ok(known && askedTooSoon.startsWith(known[1]), 'app.html should know the answer to a question asked too soon by how it starts');
+  const known = html.match(/\/(\^LM Studio [^/]+)\/\.test\(was\) && !health\?\.llm\?\.starting/);
+  assert.ok(known && new RegExp(known[1]).test(askedTooSoon), 'app.html should know the answer to a question asked too soon by how it starts');
   // the glasses put "Tap to try again." under it: it must not also say that there is nothing to press
   assert.doesNotMatch(askedTooSoon, /nothing to press/);
 });
@@ -1548,6 +1548,15 @@ const withCaptions = (steps, more = {}) => runPage({
   },
 });
 const heardBy = (r, route) => r.fetches.filter((f) => f.route.startsWith(route));
+
+test("tools: after another app had the glasses, the phone's own buttons start the microphone again", async () => {
+  const r = await withCaptions(async (page) => {
+    page.foregroundExit(); page.foregroundEnter(); await page.wait(100);
+    document.getElementById('t-tap').onclick();
+    await page.shows('MIC ON');
+  });
+  assert.deepEqual(mic(r), [true]);
+});
 
 test('tools: captions switch the microphone on with a tap, send the sound as it is, and closing switches it off', async () => {
   const r = await withCaptions(async (page) => {
