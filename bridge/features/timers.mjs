@@ -78,7 +78,8 @@ function masked(s) {
   }
   return { m: out + rest, times };
 }
-const one = (seconds, label) => ({ seconds, label: short(label ?? '', LONGEST_NAME) });
+// "fifteen minutes, it's my break": the timer is the break's
+const one = (seconds, label) => ({ seconds, label: short((label ?? '').replace(/^(?:it's|it is|that's) (?:for )?(?:(?:the|my|a|an) )?(?=\S)/i, ''), LONGEST_NAME) });
 function start(timers) {
   if (timers.some((t) => t.seconds > LONGEST_TIMER)) return { kind: 'timer', do: 'tooLong' };
   return timers.length === 1 ? { kind: 'timer', do: 'start', ...timers[0] } : { kind: 'timer', do: 'start', timers: timers.slice(0, MOST_TIMERS) };
