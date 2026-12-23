@@ -1,0 +1,396 @@
+Add buy milk to my to-do list  {app,nothing}
+   O "List  0/1 / > [  ] buy milk / Tap: tick   Swipe: move   Double tap: close" [basics]
+   N "To-do list  0/1 / > [  ] buy milk / Tap: tick   Swipe: move   Double tap: c" [basics]
+Add call the bank tomorrow to my to-do list  {app,nothing}
+   O "List  0/1 / > [  ] call the bank tomorrow / Tap: tick   Swipe: move   Doubl" [basics]
+   N "To-do list  0/1 / > [  ] call the bank tomorrow / Tap: tick   Swipe: move  " [basics]
+Add milk to my to-do list  {nothing,timer}
+   O "List  0/1 / > [  ] milk / Tap: tick   Swipe: move   Double tap: close" [basics]
+   N "To-do list  0/1 / > [  ] milk / Tap: tick   Swipe: move   Double tap: close" [basics]
+Add milk to the shopping list  {chatgpt,nothing}
+   O "List  0/1 / > [  ] milk / Tap: tick   Swipe: move   Double tap: close" [basics]
+   N "Shopping list  0/1 / > [  ] milk / Tap: tick   Swipe: move   Double tap: cl" [basics]
+Can you put a little fish in the glass?  {nothing}
+   O "Nothing was done. This is only an answer: / MARKER answer." [google/gemma-3-4b ->] >model
+   N "MARKER answer." [google/gemma-3-4b ->] >model
+Can you remove the walk, please?  {nothing}
+   O "Nothing was done. This is only an answer: / MARKER answer." [google/gemma-3-4b ->] >model
+   N "MARKER answer." [google/gemma-3-4b ->] >model
+CanUEven 已经停止。请再次双击启动文件，并让它的窗口一直开着。  {list}
+   O "Shopping list  0/4 /    [  ] milk /    [  ] eggs /    [  ] bread / > [  ] 次" [talk]
+   N "Shopping list  0/4 /    [  ] milk /    [  ] eggs /    [  ] bread / > [  ] 次" [talk]
+Give me 25 minutes for my report now and move it to this afternoon  {builder}
+   O "Building your app / set a timer for 25 minutes for my report now and move i" [builder]
+   N "Timer 25:00 report, running / Not done: move it to this afternoon. / Tap: t" [assistant]
+Give me a minute and a half  {builder}
+   O "Building your app / set a timer for a minute and a half / (being written) /" [builder]
+   N "Timer / 　█　  　  ███  ███ / ██　  █  　　█  █　█ / 　█　  　  ███  █　█ / 　█　  █  　　" [basics]
+Give me five minutes  {builder}
+   O "Building your app / set a timer for five minutes / (being written) / Tap: s" [builder]
+   N "Timer / ███  　  ███  ███ / █　　  █  █　█  █　█ / ███  　  █　█  █　█ / 　　█  █  █　" [basics]
+How do I say in Spanish that I am allergic to nuts?  {nothing,two-timers}
+   O "English > Spanish / MARKER answer. / Means: MARKER answer. / CHECK: allergi" [interpreter] >model,model
+   N "English > Spanish / MARKER answer. / Means: MARKER answer. / CHECK: allergi" [interpreter] >model,model
+How do I say in Spanish: good morning  {nothing,reminders}
+   O "English > Spanish / MARKER answer. / Means: MARKER answer. / CHECK: good, m" [interpreter] >model,model
+   N "English > Spanish / MARKER answer. / Means: MARKER answer. / CHECK: good, m" [interpreter] >model,model
+How do I say in Spanish: the menu please  {nothing,workiq}
+   O "English > Spanish / MARKER answer. / Means: MARKER answer. / CHECK: menu / " [interpreter] >model,model
+   N "English > Spanish / MARKER answer. / Means: MARKER answer. / CHECK: menu / " [interpreter] >model,model
+I can't decide between staying in or going out tonight  {nothing,reminders}
+   O "Your decision   1/5 / What is good about \"Staying in\"? / Your words stay on" [practice]
+   N "A tap opens a helper for it: / > Help me decide between staying in or going" [google/gemma-3-4b ->] >model
+I took my vitamins  {nothing}
+   O "Last Time / Took my vitamins / just now / Noted: today 15:36 / Tap: open   " [hears]
+   N "Last Time / Took my vitamins / just now / Noted: today 15:37 / Tap: open   " [hears]
+Is the microphone on?  {builder}
+   O "What CanUEven holds  1/3 / Saved on your computer: 1 app. / No questions ar" [touch]
+   N "What CanUEven holds  1/3 / Saved on your computer: 1 app. / No questions ar" [touch]
+Open Time Plan.  {builder}
+   O "Building your app / Open Time Plan. / (being written) / Tap: stop   Double " [builder]
+   N "Time Plan / What do you want to do? / Like: \"email 20 minutes, then a walk," [app]
+Open my cards and put milk on my list  {builder}
+   O "Building your app / Open my cards and put milk on my list / (being written)" [builder]
+   N "Flash cards: No cards are kept on the computer yet. Say \"teach / me ten Spa" [assistant]
+Open the grey lid by pushing the tab on the left.  {builder}
+   O "Building your app / Open the grey lid by pushing the tab on the left. / (be" [builder]
+   N "MARKER answer." [google/gemma-3-4b ->] >model
+Put eggs on shopping list.  {nothing}
+   O "List  0/1 / > [  ] eggs / Tap: tick   Swipe: move   Double tap: close" [basics]
+   N "Shopping list  0/1 / > [  ] eggs / Tap: tick   Swipe: move   Double tap: cl" [basics]
+Put milk, eggs and bread on my shopping list  {nothing}
+   O "List  0/3 / > [  ] milk /    [  ] eggs /    [  ] bread / Tap: tick   Swipe:" [basics]
+   N "Shopping list  0/3 / > [  ] milk /    [  ] eggs /    [  ] bread / Tap: tick" [basics]
+Set a timer for 60 minutes for start focusing  {builder}
+   O "Building your app / Set a timer for 60 minutes for start focusing / (being " [builder]
+   N "Start focusing / 　█　  　  ███  ███  　  ███  ███ / ██　  █  █　█  █　█  █  █　█  " [basics]
+Start a timer, she's gone down for her nap.  {builder}
+   O "Building your app / Start a timer, she's gone down for her nap. / (being wr" [builder]
+   N "How long for the timer?" [basics]
+Stop the clock.  {two-timers}
+   O "Back as it was." [talk]
+   N "Back as it was." [talk]
+Translate I am allergic to peanuts into Spanish  {chatgpt,nothing}
+   O "English > Spanish / MARKER answer. / Means: MARKER answer. / CHECK: allergi" [interpreter] >model,model
+   N "English > Spanish / MARKER answer. / Means: MARKER answer. / CHECK: allergi" [interpreter] >model,model
+Translate good morning  {builder}
+   O "Building your app / Translate good morning / (being written) / Tap: stop   " [builder]
+   N "MARKER answer." [google/gemma-3-4b ->] >model
+Translate into French, I would like a coffee  {nothing,reminders}
+   O "English > French / MARKER answer. / Means: MARKER answer. / CHECK: coffee /" [interpreter] >model,model
+   N "English > French / MARKER answer. / Means: MARKER answer. / CHECK: coffee /" [interpreter] >model,model
+Translate that man took my bag into French  {nothing,two-lists}
+   O "English > French / MARKER answer. / Means: MARKER answer. / CHECK: took / T" [interpreter] >model,model
+   N "English > French / MARKER answer. / Means: MARKER answer. / CHECK: took / T" [interpreter] >model,model
+Translate the bill into French  {nothing}
+   O "English > French / MARKER answer. / Means: MARKER answer. / CHECK: bill / T" [interpreter] >model,model
+   N "English > French / MARKER answer. / Means: MARKER answer. / CHECK: bill / T" [interpreter] >model,model
+Translate this is not mine into French  {app,nothing}
+   O "English > French / MARKER answer. / Means: MARKER answer. / CHECK: not, min" [interpreter] >model,model
+   N "English > French / MARKER answer. / Means: MARKER answer. / CHECK: not, min" [interpreter] >model,model
+Write it in Chinese, please  {nothing,two-lists}
+   O "Nothing was done. This is only an answer: / MARKER answer." [google/gemma-3-4b ->] >model
+   N "MARKER answer." [google/gemma-3-4b ->] >model
+add bread and butter to my list  {app,nothing}
+   O "List  0/2 / > [  ] bread /    [  ] butter / Tap: tick   Swipe: move   Doubl" [basics]
+   N "List  0/1 / > [  ] bread and butter / Tap: tick   Swipe: move   Double tap:" [talk]
+add call Sam on Friday to my to-do list  {builder,nothing}
+   O "List  0/1 / > [  ] call Sam on Friday / Tap: tick   Swipe: move   Double ta" [basics]
+   N "To-do list  0/1 / > [  ] call Sam on Friday / Tap: tick   Swipe: move   Dou" [basics]
+add eggs to my to do list  {nothing,reminders}
+   O "List  0/1 / > [  ] eggs / Tap: tick   Swipe: move   Double tap: close" [basics]
+   N "To-do list  0/1 / > [  ] eggs / Tap: tick   Swipe: move   Double tap: close" [basics]
+add fish and chips to my list  {nothing,two-timers}
+   O "List  0/2 / > [  ] fish /    [  ] chips / Tap: tick   Swipe: move   Double " [basics]
+   N "List  0/1 / > [  ] fish and chips / Tap: tick   Swipe: move   Double tap: c" [talk]
+add mac and cheese to the list  {nothing,timer}
+   O "List  0/2 / > [  ] mac /    [  ] cheese / Tap: tick   Swipe: move   Double " [basics]
+   N "List  0/1 / > [  ] mac and cheese / Tap: tick   Swipe: move   Double tap: c" [talk]
+add milk to the shopping list  {nothing}
+   O "List  0/1 / > [  ] milk / Tap: tick   Swipe: move   Double tap: close" [basics]
+   N "Shopping list  0/1 / > [  ] milk / Tap: tick   Swipe: move   Double tap: cl" [basics]
+can you cancel Friday?  {nothing,workiq}
+   O "Nothing was done. This is only an answer: / MARKER answer." [google/gemma-3-4b ->] >model
+   N "MARKER answer." [google/gemma-3-4b ->] >model
+cancel all my timers  {list,nothing}
+   O "No timer is running. / Say \"set a timer for five minutes\"." [basics]
+   N "No timer is running. / Say \"set a timer for five minutes\"." [basics]
+cancel all timers  {nothing,two-timers}
+   O "No timer is running. / Say \"set a timer for five minutes\"." [basics]
+   N "No timer is running. / Say \"set a timer for five minutes\"." [basics]
+cancel everything  {nothing,workiq}
+   O "No timer is running. / Say \"set a timer for five minutes\"." [assistant]
+   N "No timer is running. / Say \"set a timer for five minutes\"." [assistant]
+cancel the first one  {two-timers}
+   O "Back as it was." [talk]
+   N "Pasta: stopped." [basics]
+cancel the second one  {two-timers}
+   O "No timer or reminder called second one." [reminders]
+   N "Egg: stopped." [basics]
+delete the first one  {two-timers}
+   O "Back as it was." [talk]
+   N "Pasta: stopped." [basics]
+did I put eggs on the list  {nothing,workiq}
+   O "MARKER answer." [google/gemma-3-4b ->] >model
+   N "There is no list yet." [talk]
+do I have any timers  {answered,nothing}
+   O "MARKER answer." [google/gemma-3-4b ->] >model
+   N "No timer is running." [talk]
+how about the last step  {builder}
+   O "MARKER answer." [google/gemma-3-4b ->] >model
+   N "Building your app / how about the last step / (being written) / Tap: stop  " [builder]
+how do you say the bus leaves at half past four, in Spanish  {nothing,workiq}
+   O "English > Spanish / MARKER answer. / Means: MARKER answer. / CHECK: leaves," [interpreter] >model,model
+   N "English > Spanish / MARKER answer. / Means: MARKER answer. / CHECK: leaves," [interpreter] >model,model
+how long is left  {answered,app,chatgpt,list,nothing,reminders,timer,two-lists,two-timers,workiq}
+   O "No timer is running. / Say \"set a timer for five minutes\"." [basics]
+   N "No timer is running." [talk]
+how long is left on the pasta  {list,nothing}
+   O "MARKER answer." [google/gemma-3-4b ->] >model
+   N "No timer is running." [talk]
+how long left  {nothing}
+   O "No timer is running. / Say \"set a timer for five minutes\"." [basics]
+   N "No timer is running." [talk]
+how long left on the blood pressure  {chatgpt,nothing}
+   O "MARKER answer." [google/gemma-3-4b ->] >model
+   N "No timer is running." [talk]
+how much time is left on the timer for the eggs  {list,nothing}
+   O "No timer is running. / Say \"set a timer for five minutes\"." [basics]
+   N "No timer is running." [talk]
+move the first one to Friday  {nothing,two-lists}
+   O "Changing your app / move the first one to Friday / (being written) / Tap: s" [builder]
+   N "Nothing was done. This is only an answer: / MARKER answer." [google/gemma-3-4b ->] >model
+move the offer to Friday  {nothing}
+   O "Building your app / move the offer to Friday / (being written) / Tap: stop " [builder]
+   N "Nothing was done. This is only an answer: / MARKER answer." [google/gemma-3-4b ->] >model
+move the parents notice reminder to 15:30  {app,nothing}
+   O "MARKER answer." [google/gemma-3-4b ->] >model
+   N "Your reminders are not shown, and do not ring, while notes are switched off" [reminders]
+move the 取快递 reminder to four  {answered,nothing}
+   O "MARKER answer." [google/gemma-3-4b ->] >model
+   N "Your reminders are not shown, and do not ring, while notes are switched off" [reminders]
+open list  {builder}
+   O "Building your app / open list / (being written) / Tap: stop   Double tap: h" [builder]
+   N "There is no list yet. / Say \"make a packing list for a weekend\"." [basics]
+open the door for the plumber  {builder}
+   O "Building your app / open the door for the plumber / (being written) / Tap: " [builder]
+   N "MARKER answer." [google/gemma-3-4b ->] >model
+put eggs on my list  {builder}
+   O "Building your app / put eggs on my list / (being written) / Tap: stop   Dou" [builder]
+   N "List  0/1 / > [  ] eggs / Tap: tick   Swipe: move   Double tap: close" [basics]
+put the change back  {two-lists}
+   O "MARKER answer." [google/gemma-3-4b ->] >model
+   N "Packing list  0/3 /    [  ] socks /    [  ] charger / > [  ] change / Tap: " [talk]
+put the lid back on  {list,two-lists}
+   O "MARKER answer." [google/gemma-3-4b ->] >model
+   N "Shopping list  0/4 /    [  ] milk /    [  ] eggs /    [  ] bread / > [  ] l" [talk]
+remind me at five to call mum  {builder}
+   O "Building your app / remind me at five to call mum / (being written) / Tap: " [builder]
+   N "Call mum / 5:00 PM / in 6 h / Up: +1 min   Double tap: close" [basics]
+remind me on Friday, at two, to call Sam  {builder}
+   O "Building your app / remind me on Friday, at two, to call Sam / (being writt" [builder]
+   N "Not set: reminders for another day are kept on your computer, and notes are" [reminders]
+remind me tomorrow at the end of the day to file it  {builder}
+   O "Building your app / remind me tomorrow at the end of the day to file it / (" [builder]
+   N "Not set: reminders for another day are kept on your computer, and notes are" [reminders]
+remind me tomorrow to call the printer  {builder}
+   O "Building your app / remind me tomorrow to call the printer / (being written" [builder]
+   N "Not set: reminders for another day are kept on your computer, and notes are" [reminders]
+remove before flight, what does that mean  {nothing,timer}
+   O "Nothing was done. This is only an answer: / MARKER answer." [google/gemma-3-4b ->] >model
+   N "MARKER answer." [google/gemma-3-4b ->] >model
+set a timer for 20 minutes for pasta  {builder}
+   O "Building your app / set a timer for 20 minutes for pasta / (being written) " [builder]
+   N "Pasta / ███  ███  　  ███  ███ / 　　█  █　█  █  █　█  █　█ / ███  █　█  　  █　█  █" [basics]
+set a timer for ten minuets  {list,nothing}
+   O "Nothing set. 10 AM or 10 PM? Say it all again with am or pm." [basics]
+   N "Timer / 　█　  ███  　  ███  ███ / ██　  █　█  █  █　█  █　█ / 　█　  █　█  　  █　█  █" [basics]
+set a timer for ten minutes for potatoes  {builder}
+   O "Building your app / set a timer for ten minutes for potatoes / (being writt" [builder]
+   N "Potatoes / 　█　  ███  　  ███  ███ / ██　  █　█  █  █　█  █　█ / 　█　  █　█  　  █　█" [basics]
+set a timer for, like, twenty minutes, they've got free time at the minster  {builder}
+   O "Building your app / set a timer for, like, twenty minutes, they've got free" [builder]
+   N "I could not work that out. Say one thing at a time. / Nothing was changed." [assistant] >model,model
+start a new list called camping: tent, two sleeping bags, matches, and bug spray  {nothing,reminders}
+   O "List  0/5 / > [  ] called camping /    [  ] tent /    [  ] two sleeping bag" [talk]
+   N "Camping list  0/4 / > [  ] tent /    [  ] two sleeping bags /    [  ] match" [talk]
+stop all the timers  {nothing}
+   O "No timer is running. / Say \"set a timer for five minutes\"." [basics]
+   N "No timer is running. / Say \"set a timer for five minutes\"." [basics]
+stop both timers  {nothing}
+   O "No timer is running. / Say \"set a timer for five minutes\"." [basics]
+   N "No timer is running. / Say \"set a timer for five minutes\"." [basics]
+translate good afternoon, lovely to meet you, into French  {nothing,workiq}
+   O "English > French / MARKER answer. / Means: MARKER answer. / CHECK: good, af" [interpreter] >model,model
+   N "English > French / MARKER answer. / Means: MARKER answer. / CHECK: good, af" [interpreter] >model,model
+turn it off  {two-timers}
+   O "Back as it was." [talk]
+   N "Back as it was." [talk]
+we need butter and flour and, oh, sugar, the brown kind  {list}
+   O "Shopping list  0/7 /    [  ] eggs /    [  ] bread / > [  ] butter /    [  ]" [talk]
+   N "Shopping list  0/6 /    [  ] eggs /    [  ] bread / > [  ] butter /    [  ]" [talk]
+what is left on the list  {nothing,reminders}
+   O "MARKER answer." [google/gemma-3-4b ->] >model
+   N "There is no list yet." [talk]
+what's left on my list  {nothing,timer}
+   O "There is no list yet. / Say \"make a packing list for a weekend\"." [assistant]
+   N "There is no list yet." [talk]
+what's left on the list?  {chatgpt,nothing}
+   O "MARKER answer." [google/gemma-3-4b ->] >model
+   N "There is no list yet." [talk]
+三个字后叫我  {chatgpt,nothing}
+   O "MARKER answer." [google/gemma-3-4b ->] >model
+   N "计时 / 　█　  ███  　  ███  ███ / ██　  █　　  █  █　█  █　█ / 　█　  ███  　  █　█  █　█ " [basics]
+三個字後叫我  {nothing,two-lists}
+   O "MARKER answer." [google/gemma-3-4b ->] >model
+   N "计时 / 　█　  ███  　  ███  ███ / ██　  █　　  █  █　█  █　█ / 　█　  ███  　  █　█  █　█ " [basics]
+下个会议记得提醒我  {builder,nothing}
+   O "MARKER answer." [google/gemma-3-4b ->] >model
+   N "什么时候？例如：三点提醒我打电话回家。" [reminding]
+做个打包清单  {nothing,reminders}
+   O "打包清单  0/1 / > [  ] MARKER answer / 轻点：打勾   滑动：移动   点两下：关闭" [basics] >model
+   N "打包清单 / 清单是空的。 / 可以说“加牛奶”。" [basics]
+停掉吧  {nothing}
+   O "好的。" [talk]
+   N "现在没有在响或在运行的计时器。" [talk]
+停掉所有计时器  {nothing,two-lists}
+   O "现在没有计时。 / 可以说“五分钟计时”。" [basics]
+   N "现在没有计时。 / 可以说“五分钟计时”。" [basics]
+停止一切  {nothing}
+   O "现在没有计时。 / 可以说“五分钟计时”。" [assistant]
+   N "现在没有计时。 / 可以说“五分钟计时”。" [assistant]
+全部取消  {nothing}
+   O "现在没有计时。 / 可以说“五分钟计时”。" [assistant]
+   N "现在没有计时。 / 可以说“五分钟计时”。" [assistant]
+关闭测验  {nothing}
+   O "模型没有写出测验，请换个主题，或在电脑上换一个大一点的模型。" [basics] >model,model
+   N "MARKER answer." [google/gemma-3-4b ->] >model
+列个购物清单  {app,nothing}
+   O "购物清单  0/1 / > [  ] MARKER answer / 轻点：打勾   滑动：移动   点两下：关闭" [basics] >model
+   N "购物清单 / 清单是空的。 / 可以说“加牛奶”。" [basics]
+删掉清单  {list}
+   O "要删除Shopping list吗？共 3 项。 / 轻点：是   滑动：否" [talk]
+   N "要删除Shopping list吗？共 3 项。 / 轻点：是   滑动：否" [talk]
+加一个任务给老板回邮件  {list,nothing}
+   O "正在修改应用 / 加一个任务给老板回邮件 / (being written) / 轻点：停止   点两下：隐藏" [builder]
+   N "待办清单  0/1 / > [  ] 给老板回邮件 / 轻点：打勾   滑动：移动   点两下：关闭" [basics]
+加五分钟  {timer}
+   O "没有\"计时器 计时\"。正在计时的有： / > 10:00   10:00 计时 / 轻点：打开   滑动：移动   点两下：关闭" [basics]
+   N "计时 / 　█　  ███  　  ███  ███ / ██　  █　　  █  █　█  █　█ / 　█　  ███  　  █　█  █　█ " [basics]
+加五分钟到计时器  {nothing,reminders}
+   O "到 / ███  　  ███  ███ / █　　  █  █　█  █　█ / ███  　  █　█  █　█ / 　　█  █  █　█  █" [basics]
+   N "现在没有计时。 / 可以说“五分钟计时”。" [basics]
+加和牛，还有和面用的面粉  {list}
+   O "Shopping list  0/4 /    [  ] milk /    [  ] eggs /    [  ] bread / > [  ] 面" [talk]
+   N "Shopping list  0/5 /    [  ] milk /    [  ] eggs /    [  ] bread / > [  ] 和" [talk]
+取消所有计时器  {nothing,timer}
+   O "现在没有计时。 / 可以说“五分钟计时”。" [basics]
+   N "现在没有计时。 / 可以说“五分钟计时”。" [basics]
+取消这个  {two-timers}
+   O "已撤回。" [talk]
+   N "已撤回。" [talk]
+帮我加一个任务预算30分钟  {app,nothing}
+   O "没听明白。请一次说一件事。 / 什么都没有改。" [assistant] >model,model,model,model
+   N "待办清单  0/1 / > [  ] 预算30分钟 / 轻点：打勾   滑动：移动   点两下：关闭" [basics]
+开个出差清单  {chatgpt,nothing}
+   O "出差清单  0/1 / > [  ] MARKER answer / 轻点：打勾   滑动：移动   点两下：关闭" [basics] >model
+   N "出差清单 / 清单是空的。 / 可以说“加牛奶”。" [basics]
+开个购物清单  {chatgpt,nothing}
+   O "购物清单  0/1 / > [  ] MARKER answer / 轻点：打勾   滑动：移动   点两下：关闭" [basics] >model
+   N "购物清单 / 清单是空的。 / 可以说“加牛奶”。" [basics]
+开始逐项念待办清单  {nothing,timer}
+   O "始逐项念待办清单  0/1 / > [  ] MARKER answer / 轻点：打勾   滑动：移动   点两下：关闭" [basics] >model
+   N "还没有清单。 / 可以说“做一个周末行李清单”。" [basics]
+待办事项加一个给车加油  {nothing,timer}
+   O "清单  0/1 / > [  ] 给车加油 / 轻点：打勾   滑动：移动   点两下：关闭" [basics]
+   N "待办清单  0/1 / > [  ] 给车加油 / 轻点：打勾   滑动：移动   点两下：关闭" [basics]
+我今天有什么安排  {builder}
+   O "正在制作应用 / 我今天有什么安排 / (being written) / 轻点：停止   点两下：隐藏" [builder]
+   N "还没有连接日历 / 电脑上：“连接”→“你的日历”→“连接”。 / 你的问题我先记着。 / 轻点：在电脑上打开   点两下：以后再说" [connect]
+我在清单上写了什么  {nothing,workiq}
+   O "MARKER answer." [google/gemma-3-4b ->] >model,model,model
+   N "现在还没有清单。" [talk]
+我明天有什么安排？计时十分钟  {builder}
+   O "正在制作应用 / 我明天有什么安排？计时十分钟 / (being written) / 轻点：停止   点两下：隐藏" [builder]
+   N "MARKER answer." [google/gemma-3-4b ->] >model
+我有哪些计时器  {builder,nothing}
+   O "MARKER answer." [google/gemma-3-4b ->] >model,model,model
+   N "现在没有计时。 / 可以说“五分钟计时”。" [basics]
+打开清单  {builder}
+   O "正在制作应用 / 打开清单 / (being written) / 轻点：停止   点两下：隐藏" [builder]
+   N "还没有清单。 / 可以说“做一个周末行李清单”。" [basics]
+把买票的提醒改到四点  {nothing,reminders}
+   O "MARKER answer." [google/gemma-3-4b ->] >model
+   N "记事功能关闭时，提醒不会显示，也不会响起。请在电脑上打开“我的内容”并开启。" [reminders]
+把今天的账单加到我的待办清单  {nothing}
+   O "清单  0/1 / > [  ] 今天的账单 / 轻点：打勾   滑动：移动   点两下：关闭" [basics]
+   N "待办清单  0/1 / > [  ] 今天的账单 / 轻点：打勾   滑动：移动   点两下：关闭" [basics]
+把外卖加到购物清单  {chatgpt,nothing}
+   O "清单  0/1 / > [  ] 外卖 / 轻点：打勾   滑动：移动   点两下：关闭" [basics]
+   N "购物清单  0/1 / > [  ] 外卖 / 轻点：打勾   滑动：移动   点两下：关闭" [basics]
+把把牛奶加到购物清单。  {builder,nothing}
+   O "清单  0/1 / > [  ] 牛奶 / 轻点：打勾   滑动：移动   点两下：关闭" [basics]
+   N "购物清单  0/1 / > [  ] 牛奶 / 轻点：打勾   滑动：移动   点两下：关闭" [basics]
+把明天给银行打电话加到我的待办清单  {builder,nothing}
+   O "清单  0/1 / > [  ] 明天给银行打电话 / 轻点：打勾   滑动：移动   点两下：关闭" [basics]
+   N "待办清单  0/1 / > [  ] 明天给银行打电话 / 轻点：打勾   滑动：移动   点两下：关闭" [basics]
+把牛奶加到购物清单  {nothing,reminders}
+   O "清单  0/1 / > [  ] 牛奶 / 轻点：打勾   滑动：移动   点两下：关闭" [basics]
+   N "购物清单  0/1 / > [  ] 牛奶 / 轻点：打勾   滑动：移动   点两下：关闭" [basics]
+把牛奶加到购物清单。  {nothing,two-timers}
+   O "清单  0/1 / > [  ] 牛奶 / 轻点：打勾   滑动：移动   点两下：关闭" [basics]
+   N "购物清单  0/1 / > [  ] 牛奶 / 轻点：打勾   滑动：移动   点两下：关闭" [basics]
+把牛奶，鸡蛋，面包加到购物清单  {nothing,reminders}
+   O "清单  0/3 / > [  ] 牛奶 /    [  ] 鸡蛋 /    [  ] 面包 / 轻点：打勾   滑动：移动   点两下：关闭" [basics]
+   N "购物清单  0/3 / > [  ] 牛奶 /    [  ] 鸡蛋 /    [  ] 面包 / 轻点：打勾   滑动：移动   点两下：关闭" [basics]
+把面包加到待办清单和牛奶加到购物清单  {answered,nothing}
+   O "清单加上了：面包 / 清单加上了：牛奶 / 轻点：说话   上滑：撤回" [assistant]
+   N "清单加上了：面包 / 清单加上了：牛奶 / 轻点：说话   上滑：撤回" [assistant]
+搅釉那个停掉吧，够了  {nothing}
+   O "好的。" [talk]
+   N "现在没有在响或在运行的计时器。" [talk]
+新建一个旅行清单  {nothing}
+   O "旅行清单  0/1 / > [  ] MARKER answer / 轻点：打勾   滑动：移动   点两下：关闭" [basics] >model
+   N "旅行清单 / 清单是空的。 / 可以说“加牛奶”。" [basics]
+明天提醒我给Sam打电话  {builder}
+   O "正在制作应用 / 明天提醒我给Sam打电话 / (being written) / 轻点：停止   点两下：隐藏" [builder]
+   N "没有设置：其他日子的提醒要保存在电脑上，而记事功能没有打开。请在电脑上打开“我的内容”并开启。" [reminders]
+清空购物清单  {list,two-lists}
+   O "要删除Shopping list吗？共 3 项。 / 轻点：是   滑动：否" [talk]
+   N "要删除Shopping list吗？共 3 项。 / 轻点：是   滑动：否" [talk]
+给我看一下购物清单  {nothing,timer}
+   O "还没有清单。 / 可以说“做一个周末行李清单”。" [basics]
+   N "还没有清单。 / 可以说“做一个周末行李清单”。" [basics]
+翻译成英文，不要太正式  {nothing,reminders}
+   O "中文 > 英语 / MARKER answer. / （无法核对意思。） / 轻点：听对方回答   点两下：结束" [interpreter] >model,model,model
+   N "中文 > 英语 / MARKER answer. / （无法核对意思。） / 轻点：说话   点两下：结束" [interpreter] >model,model,model
+聽日下午三點提醒我開會  {builder,nothing}
+   O "MARKER answer." [google/gemma-3-4b ->] >model
+   N "没有设置：其他日子的提醒要保存在电脑上，而记事功能没有打开。请在电脑上打开“我的内容”并开启。" [reminders]
+記低我架車停喺B2  {nothing}
+   O "MARKER answer." [google/gemma-3-4b ->] >model
+   N "没有记下：记事功能没有打开。请在电脑上打开“我的内容”并开启。" [kept]
+記低要帶遮，加落清單  {builder,nothing}
+   O "記低要帶遮，加落清单  0/1 / > [  ] MARKER answer / 轻点：打勾   滑动：移动   点两下：关闭" [basics] >model
+   N "清单  0/1 / > [  ] 遮 / 轻点：打勾   滑动：移动   点两下：关闭" [basics]
+记得过十分钟告诉我  {nothing,two-lists}
+   O "没有记下：记事功能没有打开。请在电脑上打开“我的内容”并开启。" [kept]
+   N "计时 / 　█　  ███  　  ███  ███ / ██　  █　█  █  █　█  █　█ / 　█　  █　█  　  █　█  █　█ " [reminding]
+设置提醒三点打电话  {builder}
+   O "正在制作应用 / 设置提醒三点打电话 / (being written) / 轻点：停止   点两下：隐藏" [builder]
+   N "打电话 / 下午3:00 / 还有4小时 / 上滑：加1分钟   点两下：关闭" [basics]
+购物清单上有什么  {chatgpt,nothing}
+   O "还没有清单。 / 可以说“做一个周末行李清单”。" [basics]
+   N "还没有清单。 / 可以说“做一个周末行李清单”。" [basics]
+购物清单上都有什么  {nothing,reminders}
+   O "MARKER answer." [google/gemma-3-4b ->] >model
+   N "还没有清单。 / 可以说“做一个周末行李清单”。" [basics]
+过一遍清单  {answered,nothing}
+   O "MARKER answer." [google/gemma-3-4b ->] >model
+   N "还没有清单。 / 可以说“做一个周末行李清单”。" [basics]
+过个半钟叫我熄火  {answered,app,chatgpt,list,nothing,reminders,timer,two-lists,two-timers,workiq}
+   O "熄火 / 90分钟 / 轻点：暂停   上下滑：加减1分钟   点两下：关闭" [basics]
+   N "熄火 / 30分钟 / 轻点：暂停   上下滑：加减1分钟   点两下：关闭" [basics]
+这张菜单用英语怎么说  {nothing,reminders}
+   O "中文 > 英语 / MARKER answer. / （无法核对意思。） / 轻点：听对方回答   点两下：结束" [interpreter] >model,model,model
+   N "中文 > 英语 / MARKER answer. / （无法核对意思。） / 轻点：说话   点两下：结束" [interpreter] >model,model,model

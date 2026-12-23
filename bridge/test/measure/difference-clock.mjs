@@ -1,13 +1,13 @@
 // Preloaded into the program under difference.mjs: the date stands at one moment (and goes on from it), random numbers repeat.
-import { performance } from 'node:perf_hooks';
 const Real = Date, T0 = Real.UTC(2026, 2, 10, 10, 0, 0);
-let mark = performance.now(), seed = 1;
-const now = () => T0 + Math.floor((performance.now() - mark) / 250) * 250;
+let seed = 1;
+// the date stands still within a sentence (timers of the program run on their own clock), so two runs read the same
+const now = () => T0;
 globalThis.Date = class extends Real {
   constructor(...a) { if (a.length) super(...a); else super(now()); }
   static now() { return now(); }
 };
 Math.random = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-globalThis.__again = () => { mark = performance.now(); seed = 1; };
+globalThis.__again = () => { seed = 1; };
 process.on?.('message', (m) => { if (m === 'again') { globalThis.__again(); process.send?.('again'); } });
 process.channel?.unref();

@@ -98,28 +98,35 @@ async function sentence(words, typed) {
   return { screen, answer: rest, deeds };
 }
 
-const tidy = (v) => JSON.stringify(v).replaceAll(temp, 'DIR').replace(/\b(?=[0-9a-f]*[0-9])(?=[0-9a-f]*[a-f])[0-9a-f]{12,}\b/g, 'ID').replace(/127\.0\.0\.1:\d+/g, 'HOST').replace(/\b[0-9a-f]{8}-[0-9a-f-]{27}\b/g, 'ID').replace(/"(turn|ticket|id|key|since|mark)":"[^"]*"/g, '"$1":"·"').replace(/"(at|until|end|ends|started|made|when|due|from|endsAt)":\d+(\.\d+)?/g, '"$1":0').replace(/\b17\d{8}(\d{3})?\b/g, '0');
+// a drawing moves by itself, and ids are made anew: neither is compared
+const tidy = (v) => JSON.stringify(v, (k, x) => (k === 'picture' || k === 'shapes' ? undefined : x)).replaceAll(temp, 'DIR').replace(/127\.0\.0\.1:\d+/g, 'HOST').replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/g, 'ID')
+  .replace(/(builder-news\?id=)\w+/g, '$1ID').replace(/(post app-close \{)[^}]*\}/g, '$1}').replace(/\b(?=[0-9a-f]*[0-9])(?=[0-9a-f]*[a-f])[0-9a-f]{12,}\b/g, 'ID').replace(/(\\?)"(turn|ticket|id|key|since|mark)\\?":\\?"[^"\\]*\\?"/g, '$1"$2$1":$1"·$1"')
+  .replace(/"(at|until|end|ends|started|made|when|due|from|endsAt|in)":\d+(\.\d+)?/g, '"$1":0').replace(/\b17\d{8}(\d{3})?\b/g, '0');
 const out = fs.openSync(outFile, 'w');
 await start();
-let dirty = false;
+let dirty = false, keptTools = null;          // a state the program keeps on disk is set up once, the page's part again each time
 for (const words of sentences) {
   let got;
   try {
-    if (dirty) { await stop(); fs.rmSync(data, { recursive: true, force: true }); fs.cpSync(pristine, data, { recursive: true }); await start(); }
+    if (dirty) { keptTools = null; await stop(); fs.rmSync(data, { recursive: true, force: true }); fs.cpSync(pristine, data, { recursive: true }); await start(); }
     else await call('reset', { method: 'POST' }).then((r) => r.text());
     app.send('again'); await new Promise((r) => { app.once('message', r); }); globalThis.__again();
     tools = page(); lastCard = '(home)';
-    for (const s of state.setup ?? []) await sentence(s, true);
+    if (keptTools) for (const t of keptTools) tools.take(t);
+    else {
+      const got_ = []; for (const s of state.setup ?? []) got_.push((await sentence(s, true)).answer?.tool);
+      if (state.setupKeeps) keptTools = got_.filter(Boolean);
+    }
     if (state.page) for (const t of state.page) tools.take(t);
     await settle();
     const before = print();
     sent = []; logged = [];
     got = await sentence(words, !spoken);
     const building = got.answer?.tool?.kind === 'builder';
-    got.sent = building ? [] : sent.filter((x) => !x.messages.some((m) => /The wearer's wish:|the complete new app/.test(m)));
+    got.sent = building ? [] : sent.filter((x) => !x.messages.some((m) => /The wearer's wish:|the complete new app|^user: Build this|^undefined: /.test(m)));
     if (building) got.screen = got.screen.replace(/\n(The model is writing it|Waiting its turn|模型正在写|在排队|模型正在寫|在排隊)[^\n]*/g, '\n(being written)');
     got.went = logged.map((l) => / -> ([^|]*)/.exec(l)?.[1]?.replace(/\d+ ms.*|\d+ chars.*/, '').trim()).filter(Boolean);
-    dirty = print() !== before || Boolean(state.setupKeeps);
+    dirty = print() !== before;
   } catch (e) { got = { failed: e.message.slice(0, 200) }; dirty = true; }
   fs.writeSync(out, `${tidy({ words, ...got })}\n`);
 }
