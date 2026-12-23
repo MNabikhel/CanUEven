@@ -140,7 +140,9 @@ function match(text, ctx) {
   // after only a question, with nothing touched since, the rule further down says that there is nothing to take back
   const onlyAsked = !just && ctx.last?.answered && !ctx.last.ordered && !(ctx.about?.last && ctx.about.last.at !== lastAsked) && [undefined, ...MINE].includes(ctx.about?.kind)
     && (scrap || undoWord(said) || said.startsWith('撤'));
-  if (ctx.lastDeed === null && !onlyAsked && !(just?.feature === 'hears' || just?.heard) && asksBack(said) && !ctx.maker?.answering?.() && !['builder', 'did'].includes(ctx.about?.kind) && ctx.about?.last?.did !== 'rang') return { phrase: said, undo: true, nothing: true, gone: true };
+  // after "scratch that" was answered with "say: undo", that "undo" takes the added lines off
+  const told = /\bscratch that\b/i.test(ctx.last?.text ?? '') && Boolean(just?.tools.length && just.tools.every((t) => t.kind === 'list'));
+  if (ctx.lastDeed === null && !told && !onlyAsked && !(just?.feature === 'hears' || just?.heard) && asksBack(said) && !ctx.maker?.answering?.() && !['builder', 'did'].includes(ctx.about?.kind) && ctx.about?.last?.did !== 'rang') return { phrase: said, undo: true, nothing: true, gone: true };
   // "scrap that" right after a line was added to a list takes it back too, and is not left to the model
   const added = scrap && /\bscrap\b/i.test(said) && Boolean(just?.tools.length && just.tools.every((t) => t.kind === 'list' && t.do !== 'show'));
   // "put it back" right after a note or a reminder is that one's, not the list's or the timer's behind it

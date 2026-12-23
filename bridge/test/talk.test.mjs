@@ -1144,3 +1144,23 @@ test('round seven, with the glasses\' own tools: one thing with "and" is one lin
   assert.equal((await after('set a timer for 10 minutes', 'another timer for five minutes')).tool?.seconds, 300);
   for (const said of ['Note the difference between affect and effect', 'note how the engine sounds']) assert.equal((await after(said)).tool, undefined, said);
 });
+
+test('round seven recheck, with the glasses\' own tools: "make that two" after adding minutes changes nothing, "undo" after "scratch that" works, and "right, the fish is up" stops the fish', async (t) => {
+  const { watched } = await import('./fixtures/watch.mjs');
+  const { makeTools } = await import('../glasses/index.js');
+  const kinds = await Promise.all(['timer', 'list'].map(async (n) => (await import(`../glasses/${n}.js`)).default));
+  const w = await watched(t, { answer: 'MODEL' });
+  const after = async (...texts) => {
+    const tools = makeTools({ draw() {}, kinds, post: async () => ({}) });
+    for (const text of ['thanks', ...texts]) {
+      tools.away();
+      const got = await w.ask(text, { headers: { 'x-tools': Buffer.from(JSON.stringify({ about: tools.about, has: ['timer', 'list'], timers: tools.timers })).toString('base64') } });
+      if (got.tool) tools.take(got.tool);
+    }
+    return tools;
+  };
+  assert.equal((await after('set a timer for 20 minutes', 'add five minutes', 'make that two')).timers[0].seconds > 1000, true);
+  assert.equal((await after('set a timer for 20 minutes', 'add five minutes', 'make that two instead', 'take that back')).timers[0].seconds, 1200);
+  assert.deepEqual((await after('make a shopping list: rice', 'add milk', 'scratch that', 'undo')).list.items.map((i) => i.text), ['rice']);
+  assert.deepEqual((await after('set a timer for 10 minutes for fish', 'set a timer for 20 minutes for lamb', 'right, the fish is up, stop the fish timer')).timers.map((x) => x.label), ['lamb']);
+});
