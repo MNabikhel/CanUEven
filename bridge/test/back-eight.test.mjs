@@ -160,3 +160,9 @@ test('"all my timers and my reminders" takes the reminders too, in English and C
     for (const second of ['remind me in 20 minutes to call', 'set a pasta timer for 5 minutes']) assert.deepEqual(await afterwards(page, ['set a timer for 10 minutes', second], said), [], said);
   }
 });
+
+test('words that do not name timers take reminders as well; words that do leave them', async (t) => {
+  const page = await phone(t), first = ['set a timer for 10 minutes', 'remind me in 20 minutes to call'];
+  for (const said of ['cancel both', 'cancel them all', 'stop them all', 'cancel everything', 'stop everything', '全部取消', '都取消']) assert.deepEqual(await afterwards(page, first, said), [], said);
+  for (const said of ['cancel all timers', '取消所有计时器']) assert.deepEqual(await afterwards(page, first, said), ['call'], said);
+});
