@@ -15,8 +15,9 @@ test('on the display: the plain words stand above a model that claims it did it'
   const w = await watched(t, { answer: 'Done, I have sent it.' });
   // an order to send is a draft now (features/desk.mjs), and says first that nothing was sent
   assert.match((await w.ask('send an email to Bob about Friday')).reply, /^Not sent\./);
-  const order = await w.ask('turn off the lights');
+  const order = await w.ask('unlock my bike');
   assert.equal(order.reply, 'Nothing was done.\n\nDone, I have sent it.');   // never taken away: the line stands above it
+  assert.match((await w.ask('turn off the lights')).reply, /^I can't do that yet\./);   // features/cant.mjs: the model is not asked
   const question = await w.ask('why is the sky blue?');
   assert.doesNotMatch(question.reply, /Nothing was/);
 });

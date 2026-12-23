@@ -117,6 +117,7 @@ import { sameBreath } from './calledoff.mjs';
 import size from './size.mjs';
 import desk from './desk.mjs';
 import talk, { surely } from './talk.mjs';
+import cant from './cant.mjs';
 import takeback from './takeback.mjs';
 import bare from '../assistant/bare.mjs';
 import thread from './thread.mjs';
@@ -163,6 +164,7 @@ export const FEATURES = [
   aboutStep,                               // after all of them: whatever else is asked while a step is on the display
   aboutShape,
   assistant,                               // what no feature for one order wanted: another way to say it, or the model picks the steps
+  cant,                                    // what nothing above does: said, with the nearest thing there is
   photo,                                   // it says last: true, with a picture held it wants every question
   speech,
   shortcut,                                // no sentences: a button on Home and in Settings
