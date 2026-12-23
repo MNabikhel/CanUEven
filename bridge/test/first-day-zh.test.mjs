@@ -99,3 +99,8 @@ test('a timer of today is called off by its name or length', async () => {
   for (const [text, want] of [['把泡面的取消掉', { name: '泡面' }], ['取消五分钟的那个', { length: 300 }], ['不用提醒我吃药了', { name: '吃药' }], ['不用提醒我吃藥了', { name: '吃药' }]]) assert.deepEqual(await off(text), { kind: 'timer', do: 'stop', ...want }, text);
   for (const text of ['要把泡面的取消掉吗', '泡面的取消了吗']) assert.ok(!(await off(text)), text);
 });
+
+test('the to-do list that was added to is the one read', async () => {
+  assert.equal((await say('待办事项加一个给车加油'))?.tool?.name, 'todo');
+  for (const [text, trad] of both('我的待办有什么')) assert.deepEqual((await say(text, { trad }))?.tool, { kind: 'list', do: 'show', name: 'todo' }, text);
+});

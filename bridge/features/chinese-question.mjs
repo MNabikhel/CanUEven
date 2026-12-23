@@ -44,7 +44,7 @@ export async function asks(text) {
 
 // what changes nothing: it shows, looks up, works out or says
 const READS = new Set(['show', 'list', 'clock', 'far', 'howLong', 'when', 'find', 'day', 'free', 'next', 'help', 'how', 'which', 'phrase', 'ask',
-  'slots', 'link', 'all', 'none', 'nothing', 'off', 'unclear', 'unnamed', 'no-todos', 'before', 'event', 'tooLong', 'again', 'service']);
+  'slots', 'link', 'all', 'none', 'nothing', 'off', 'unclear', 'unnamed', 'no-todos', 'own-list', 'before', 'event', 'tooLong', 'again', 'service']);
 const SHOWS = new Set(['drawn', 'shape', 'sure', 'brief', 'papers', 'hears', 'photo']);   // and what only draws or answers
 /** Does carrying this out change nothing? got: { feature, asked }. */
 export function onlyReads({ feature, asked }) {
