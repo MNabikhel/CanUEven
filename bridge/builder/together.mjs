@@ -61,7 +61,7 @@ export const DISLIKES = /^(?:(?:no|ugh),? )?(?:(?:i )?(?:do not|don['’]?t) lik
 export const HOW_LONG = /^(?:how long(?: (?:will|does|is) (?:it|this)(?: going to)?(?: take)?| left| now)?|is it (?:ready|done)(?: yet)?|还要多久|還要多久|要多久|好了吗|好了嗎)[?.!。！？]?$/i;
 // what only the app on the display can be meant by; lists, timers and the calendar keep their own words
 const ELSEWHERE = /\b(?:lists?|timers?|alarms?|calendar|meetings?|reminders?|remind|shopping|notes?|messages?|e-?mails?)\b|清单|清單|计时|計時|闹钟|鬧鐘|日历|日曆|会议|會議|提醒|笔记|筆記|邮件|郵件/i;
-const SHAPES = /\b(?:make|move|put|show)\b.{0,30}\b(?:names?|title|numbers?|buttons?)\b|^no,? the other one[.!]?$|\bwhat (?:else )?(?:could|can|should) (?:we|it) (?:add|do|show)\b|\bwhy is it (?:blank|empty|showing)\b|^(?:把)?(?:标题|標題|数字|數字)(?:放|大|小|改)|还能加什么|還能加什麼/i;
+const SHAPES = /\b(?:make|move|put|show)\b.{0,30}\b(?:names?|title|numbers?|buttons?)\b|^no,? the other one[.!]?$|\bwhat (?:else )?(?:could|can|should) (?:we|it) (?:add|do|show)\b|\bwhy is it (?:blank|empty|showing)\b|^(?:把)?(?:标题|標題|数字|數字)(?:放|大|小|改)|还能(?:加|做)什么|還能(?:加|做)什麼|^(?:为什么|為什麼)显?示?顯?示?零|^(?:能不能|能)(?:显示|顯示)(?:连续|連續)|(?:字|数字|數字|标题|標題|图|圖|波浪|它).{0,2}(?:大|小)一[点點]|^(?:说|說)(?:得)?(?:简单|簡單)一[点點]|^say it (?:more simply|simpler)[.!]?$/i;
 /** Surely about the screen: the builder is asked before the other features. */
 export const shapes = (text) => SHAPES.test(text) && !ELSEWHERE.test(text);
 const ORDER = /^(?:(?:and|also|now|then|please|ok|okay)[, ]+)*(?:(?:can|could|would) you (?:please )?)?(?:make|turn|put|show|add|remove|move|change|hide|use|keep|count)\b/i;
@@ -80,7 +80,7 @@ export function mightShape(text) {
   return (ORDER.test(t) && OF_IT.test(t)) || /^(?:add|show|hide|remove) \S/i.test(t) || WOULD.test(t);
 }
 // the ways people shape what is on the display without naming it
-const MORE = /^(?:(?:and|also|add)[, ]+)*(?:can|could|would) (?:you|we|the \w+) (?:please )?(?:make|show|add|put|count|call|go|drop)\b.*\b(?:it|that|one|goal|bigger|smaller|days|streak|score|line|wave|player|total|count|two)\b|^(?:call|name|rename) it\b|^count\b.*\bat a time\b|^(?:one|two|three|five|ten|twelve|twenty|\d+) \w+ (?:is|would be) better\b|\b(?:a )?bit (?:less|more) \w+|\bgoal\b.{0,12}\bgoal\b|\b(?:numbers?|title|name|text),? (?:bigger|smaller)\b|^(?:add )+a\b|\bthe other way (?:round|around)\b/i;
+const MORE = /^(?:(?:and|also|add)[, ]+)*(?:can|could|would) (?:you|we|the \w+) (?:please )?(?:make|show|add|put|count|call|go|drop)\b(?<=^(?=.*\b(?:it|that|one|goal|bigger|smaller|days|streak|score|line|wave|player|total|count|two)\b).*)|^(?:call|name|rename) it\b|^count\b.*\bat a time\b|^(?:one|two|three|five|ten|twelve|twenty|\d+) \w+ (?:is|would be) better\b|\b(?:a )?bit (?:less|more) \w+|\bgoal\b.{0,12}\bgoal\b|\b(?:numbers?|title|name|text),? (?:bigger|smaller)\b|^(?:add )+a\b|\bthe other way (?:round|around)\b/i;
 const ZH_WANTS = /^(?:能不能|能)?(?:再)?(?:加|放|显示|顯示|去掉|改|换|換)(?:一|个|個|上|连|連|最)|(?:分数|分數|天|行|玩家|图案|圖案|目标|目標).{0,6}(?:加|放|改|大|小|减|減|显示|顯示)|(?:加|放|改|减|減|显示|顯示).{0,6}(?:分数|分數|玩家|图案|圖案|目标|目標|天)|^[一二两兩三四五六七八九十]+\S{0,3}(?:比较好|比較好|更好)|^一次加/;
 const ZH_WHAT = /什么|什麼|怎么|怎麼|多少|哪|几点|幾點|天气|天氣|明天|衣服/;
 // what an app is made of: a change that names one of these clearly speaks of the app
