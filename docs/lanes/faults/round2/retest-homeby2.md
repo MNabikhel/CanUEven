@@ -115,3 +115,30 @@ Test fixture only, stand-ins, no rig, no glasses.
   taken back, not 4:45.
 - #21 "maybe a de-shed, half an hour, or maybe not": **still there, A LOT.** By tap it adds "Maybe a de shed" 30
   and "Or maybe not" 30 (guess). Held, Home By does not take it.
+
+## Retest of 0dcf5f5e ("no task from a bare clock time unless ordered or your own errand")
+
+Test fixture only, stand-ins, no rig, no glasses.
+
+### 40 more new sentences (20 meant as leaving, 20 errands and other people), tap, 3:00 PM
+
+**Set right 20 (9 leaving times, 11 errands of my own), asked 9, set wrongly 0, nothing changed 11.**
+
+- Asked: "I'm leaving at six sharp", "head out at half five", "time to leave at five thirty", "leaving by six",
+  "leaving work at 5:20", 六点一刻就下班, 我得五点走, "my flatmate is home by six", 老王六点下班.
+- Nothing changed, but meant as leaving (4, the glasses say "Nothing added"): "I'm off home at quarter to seven",
+  "I get off work at six", "I shut up shop at six", 我六点撤.
+- Nothing changed, but my own errand (4, said so): "collect the kids at three", 五点去取快递, 四点半给客户打电话,
+  牙医五点半. Others of the same shape are added ("pick up the parcel at five", 六点接孩子).
+- Nothing changed, rightly (3): the plumber, 药店八点关门, 电影七点开始.
+- Held: no wrong write.
+
+### Earlier failures
+
+- Gone: the train, "Sam leaves at five", the ferry (no task); "today I finish at half past five" (no "Today" task);
+  "I should / want to leave at six", "leave at six?", 六点下班吧? (ask); doubts after the time (ask); #14, #54.
+- **Still there, A LOT:** "maybe a de-shed, half an hour, or maybe not" (tap) adds two tasks, one "Or maybe not".
+- Still there: "when does the gym close, six" (tap) adds two tasks, "When does the gym close" and "Six".
+- Half: "quarter past five, no, quarter to" asks 5:15, the time taken back. "clocking out at six" no longer makes a
+  task, but sets and asks nothing.
+- Plain forms: all still set (七点 asks); 写报告六点下班 asks.
