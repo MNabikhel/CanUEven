@@ -8,6 +8,7 @@ import { canPaint } from './pick.js';
 import { shelf, row, ROWS } from './shelf.js';
 import { keys } from './menu.js';
 import { failure } from './phone.js';
+import { meantElsewhere } from './speak.js';
 
 // The signs of the apps that came with CanUEven; an app without one shows its first letter.
 const SIGNS = { 'home-by': 'clock', 'day-board': 'sun', 'draw-this': 'pencil', 'focus-tree': 'leaf', 'friend-sky': 'people', habits: 'check', 'last-time': 'drop', 'look-up': 'person', 'meeting-pilot': 'flag', 'mind-reader': 'star', 'next-meeting': 'calendar', promises: 'heart', 'ready-together': 'cup', score: 'plus', 'two-hour-plan': 'list', 'my-week': 'calendar', 'fair-talk': 'speech', 'work-bars': 'clock', 'spin-it': 'bolt', 'three-cards': 'moon', 'far-windows': 'moon', 'paper-kites': 'flag', 'big-climb': 'up', 'door-run': 'home', 'money-tank': 'drop', 'fridge-shelf': 'leaf', 'fair-split': 'people', 'coffee-round': 'cup' };
@@ -408,7 +409,7 @@ export default {
         sound(it, { hear: h.id, why: 'types' });
       },
       typed(text) {
-        if (!this.wantsWords()) return null;
+        if (!this.wantsWords() || meantElsewhere(text, { orders: true })) return null;
         const h = it.hearing;
         it.hearing = null;
         if (!h.types) { clearTimeout(h.timer); deaf(); }

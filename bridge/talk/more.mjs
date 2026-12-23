@@ -148,6 +148,7 @@ function quiz({ text, s, zh }) {
   const m = zh ? s.match(/^(?:来|出|做|玩|给我)?(?:点|个|几个|几道|一些|一个)?(?:关于)?(.{1,20}?)的?(?:小测验|测验|问答|知识竞赛)(?:考考?我)?$|(?:考考?|测测?|测试(?=.*(?:知识|了解|题)))(?:一下)?我(?:一下)?(?:的)?(?:关于|对)?(.{1,20}?)(?:的(?:知识|了解|题目?)|知识)?(?:怎么样|记得牢不牢)?$/u)
     : s.match(/\b(?:quiz|test|examine) (?:me|us|my knowledge)(?: a (?:bit|little)| again| now)? (?:on|about|in|of|with)(?: some)? (.{2,60})$|^(?:let's |do |play |have |give (?:me|us) |some |an? |quick |little |short |fun )*(?:quiz|trivia)(?: game| questions?)? (?:on|about|with) (.{2,60})$/);
   const topic = m?.[1] ?? m?.[2];
+  if (zh && /^(?:停止|停掉|结束|关闭|关掉|关了|退出|取消|忘掉|删掉|删除)|(?:昨天|今天|明天|学校).{0,6}有/u.test(s)) return null;     // an order to end one, or news of one at school
   if (!topic || (zh ? /怎么|什么|吗|如何/u.test(s) : ASKS.test(s) || /\b(?:blood|covid|at school|tomorrow)\b/.test(s))) return null;
   const at = s.lastIndexOf(topic), own = text.slice(at, at + topic.length).replace(/[\s,.，。]+$/u, '');
   return { say: zh ? `考考我${own}` : `Quiz me on ${own}` };

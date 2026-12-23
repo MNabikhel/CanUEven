@@ -50,3 +50,15 @@ test('words in another language get no line; a deed claimed in the answer to a q
   for (const [said, reply] of [['when is my dentist?', 'I have changed the time to four.'], ['is milk on my list?', 'Yes. I have added milk to your list.'], ['我的预约是什么时候？', '我已经把时间改到四点了。']]) assert.equal(above(said, reply), 'line', said);
   for (const [said, reply] of [['when is my dentist?', 'It is at four.'], ['what did the story say?', '"I have moved the meeting," said Tom.'], ['how do I move a meeting?', 'I have found that dragging it works.']]) assert.equal(above(said, reply), '', said);
 });
+
+test('"make it shorter" in the chat on the computer gets the draft, and with nothing held no model is asked', async (t) => {
+  const w = await watched(t, { answer: () => 'DRAFT-QUASTEL: Dear Sam, I will be there.' });
+  const headers = { Origin: `http://localhost:${w.port}`, 'Content-Type': 'application/json' };
+  const say = async (text) => JSON.parse((await w.post('chat/say', { text, language: /\p{Script=Han}/u.test(text) ? 'zh' : 'en' }, { from: 'computer', headers })).text.trim().split('\n').at(-1)).line.text;
+  assert.match(await say('make it shorter'), /^There is no text to change/);
+  assert.match(await say('短一点'), /^没有可以改的文字/);
+  assert.equal(w.model.asked.length, 0);
+  await say('draft a note to Sam that the invoice is approved');
+  await say('make it shorter');
+  assert.match(w.model.asked.at(-1).messages.at(-1).content, /^make it shorter:\n\nDRAFT-QUASTEL/);
+});
