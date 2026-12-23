@@ -2,7 +2,7 @@
 // A request may hold only marks of sentences that were (a) shown whole on the card that was said yes to, or (b) said
 // about this app under a yes to this company and key that was live without a break since. What an app has saved, an
 // aside and an answer never go. Each way the yes ends is gone through, tapped and spoken.
-import test from 'node:test';
+import test, { describe } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -15,7 +15,7 @@ const SAVES = reply('Push-Ups', 'push-ups').replace("tap(g) { this.n++;", "tap(g
 const NEVER = ['Zulukept', 'An ordinary answer', 'Zuluaside'];
 
 /** The stand-in's requests are looked at after every step, against what may have left by now. */
-async function person({ spoken, ...more }) {
+async function person(more = {}) {
   const g = await together({ cloud: true, ...more }), may = new Set(), wrong = [];
   let looked = 0;
   const look = (step) => {
@@ -28,7 +28,7 @@ async function person({ spoken, ...more }) {
   // the trial run takes real time: wait until the screen no longer says that it is being made
   const built = async () => { for (let i = 0; i < 100; i++) { await wait(150); await g.pass(1); if (!/Building your app|Changing your app|正在/.test(g.screen())) break; } assert.doesNotMatch(g.screen(), /Building your app|Changing your app/, 'it was made'); await g.pass(2); };
   const say = async (text) => { const r = await g.say(text); await g.pass(2); look(text); return r; };
-  const yes = async (...marks) => {
+  const yes = async (spoken, ...marks) => {
     for (const m of marks) may.add(m);
     if (spoken) await g.say('yes'); else await g.tap();
     await built(); look(`yes to ${marks}`);
@@ -38,7 +38,7 @@ async function person({ spoken, ...more }) {
 /** An app built under a yes, one change covered by it, an aside, and the app left open. */
 async function shaping(p) {
   p.g.answers.push(SAVES);
-  await p.say('Make me an app that counts Zulu01 push-ups.'); await p.yes('Zulu01');
+  await p.say('Make me an app that counts Zulu01 push-ups.'); await p.yes(false, 'Zulu01');
   await p.say('open Push-Ups'); await p.g.tap(); await p.g.pass(2);
   p.may.add('Zulu02'); await p.say('Make the Zulu02 numbers bigger.'); await p.built(); p.look('a covered change');
   await p.say('What is the capital of Zuluaside?');
@@ -50,41 +50,51 @@ const off = async (p, on) => {
   const rows = await p.g.call('pc/assistant-may'), row = rows.rows?.find((r) => r.name === 'Push-Ups');
   assert.ok(row, `the app has a row under Settings: ${JSON.stringify(rows).slice(0, 200)}`); await p.g.call('pc/assistant-may', { id: row.id, on });
 };
+// n: 0 the first time, 1 the second, so that a key and a company really are others then
 const ENDS = {
   '"that\'s it"': (p) => p.say("That's it."),
   'a double tap out of the app': async (p) => { await p.g.doubleTap(); await wait(5500); await p.g.pass(2); },
   '"close the app"': async (p) => { await p.say('close the app'); await wait(5500); },
-  'another app': async (p) => { await p.say('Make me an app that counts Zulu08 cups of water.'); await p.yes('Zulu08'); },
+  'another app': async (p, n) => { await p.say(`Make me an app that counts Zulu${n}8 ${['cups of water', 'pages read'][n]}.`); await p.yes(false, `Zulu${n}8`); },
   'forget everything': async (p) => { await p.say('Forget everything.'); await p.g.tap(); await p.g.pass(2); },
   'a new conversation': (p) => p.g.call('reset', {}),
   'the app switched off and on': async (p) => { await off(p, false); await off(p, true); },
-  'the app switched off, asked for, and on again': async (p) => { await off(p, false); await p.say('Make the Zulu07 numbers red.'); await off(p, true); },
-  'a new key': (p) => settings(p, { build: { provider: 'openai', model: 'gpt-6.3-astra', apiKey: 'another-cloud-key', cloudOk: true } }),
-  'another company': (p) => settings(p, { build: { provider: 'anthropic', model: 'claude-opus-5-5', apiKey: 'another-cloud-key', cloudOk: true } }),
+  'the app switched off, asked for, and on again': async (p, n) => { await off(p, false); await p.say(`Make the Zulu${n}7 numbers red.`); await off(p, true); },
+  'a new key': (p, n) => settings(p, { build: { provider: 'openai', model: 'gpt-6.3-astra', apiKey: ['another-cloud-key', 'made-up-cloud-key'][n], cloudOk: true } }),
+  'another company': (p, n) => settings(p, { build: { ...[{ provider: 'anthropic', model: 'claude-opus-5-5', apiKey: 'another-cloud-key' }, { provider: 'openai', model: 'gpt-6.3-astra', apiKey: 'made-up-cloud-key' }][n], cloudOk: true } }),
 };
 
-for (const [how, end] of Object.entries(ENDS)) {
-  for (const spoken of [false, true]) {
-    test(`after ${how} nothing from before goes, and the next change asks again (${spoken ? 'spoken' : 'tapped'} yes)`, { timeout: 180000 }, async () => {
-      const p = await person({ spoken });
-      try {
-        await shaping(p);
-        await end(p); p.look(how);
-        p.may.clear();                                                      // the yes is over: none of the earlier ones may go again
-        await p.say('open Push-Ups');
-        const before = p.g.builds('cloud');
-        await p.say('Make the Zulu04 numbers bigger.');
-        if (p.g.builds('cloud') !== before) p.wrong.push(`${how}: the next change was sent with no card`);
-        p.look('before the second card is answered');
-        await p.yes('Zulu04');
-        assert.deepEqual(p.wrong, []);
-      } finally { await p.g.close(); }
-    });
-  }
+/** The yes that holds now is ended this way: nothing from under it goes, and the next change asks again. */
+async function ends(p, how, n, spoken) {
+  await ENDS[how](p, n); p.look(how);
+  p.may.clear();                                                        // the yes is over: none of the earlier ones may go again
+  await p.say('open Push-Ups');
+  const before = p.g.builds('cloud');
+  await p.say(`Make the Zulu${n}4 numbers bigger.`);
+  if (p.g.builds('cloud') !== before) p.wrong.push(`${how}: the next change was sent with no card`);
+  p.look('before the second card is answered');
+  await p.yes(spoken, `Zulu${n}4`);
+}
+
+// three bridges side by side: each check has its own, and most of the time is spent waiting for one
+describe('what leaves for a cloud builder', { concurrency: 3 }, () => {
+for (const how of Object.keys(ENDS)) {
+  test(`after ${how} nothing from before goes, and the next change asks again (a tapped yes ends, then a spoken one)`, { timeout: 240000 }, async () => {
+    const p = await person();
+    try {
+      await shaping(p);                                                 // the yes here is a tap
+      await ends(p, how, 0, true);                                      // and the one given after it is spoken
+      await p.say('open Push-Ups');
+      p.may.add('Zulu03'); await p.say('Make the Zulu03 numbers bigger.'); await p.built(); p.look('covered by the spoken yes');
+      await p.say('open Push-Ups');                                     // the app is in front again, not what was said about the change
+      await ends(p, how, 1, false);
+      assert.deepEqual(p.wrong, []);
+    } finally { await p.g.close(); }
+  });
 }
 
 test('a spoken yes is not for words that were not shown yet: a long card is paged first', { timeout: 120000 }, async () => {
-  const p = await person({ spoken: true });
+  const p = await person();
   try {
     await p.say('Make me an app that counts Zulu10 push-ups and sit-ups and squats and lunges and planks and jumping jacks, with a streak of days in a row, a weekly total, a best day, a goal for every one of them that I can change by saying so, a cheer when a goal is reached, and a picture of the week Zulu11.');
     assert.doesNotMatch(p.g.screen(), /Zulu11/, 'the card does not show the end yet');
@@ -94,20 +104,21 @@ test('a spoken yes is not for words that were not shown yet: a long card is page
   } finally { await p.g.close(); }
 });
 
-test('a card too long for one page: a spoken yes counts only once the words and what the yes covers were on the screen', { timeout: 180000 }, async () => {
-  const wrong = [];
-  for (let n = 1; n <= 12; n++) {
-    const p = await person({ spoken: true });
-    try {
-      p.g.answers.push(SAVES);
-      await p.say('Make me an app that counts Zulu01 push-ups.'); await p.yes('Zulu01');
+test('a card too long for one page: a spoken yes counts only once the words and what the yes covers were on the screen', { timeout: 240000 }, async () => {
+  const wrong = [], p = await person();
+  try {
+    p.g.answers.push(SAVES);
+    await p.say('Make me an app that counts Zulu01 push-ups.'); await p.yes(false, 'Zulu01');
+    for (let n = 1; n <= 12; n++) {
       await p.say("That's it."); await p.say('open Push-Ups'); p.may.clear();
       await p.say(`Change Push-Ups so that it shows Zulu05 ${'a longer line and '.repeat(n)}the week Zulu11.`);
       const seen = p.g.screen().replace(/\s+/g, ' '), before = p.g.builds('cloud'), whole = /Zulu11/.test(seen) && /until you close it/.test(seen);
+      assert.match(seen, /Send to OpenAI/, `${n}: a card is up`);
       await p.say('yes');
-      if (p.g.builds('cloud') !== before && !whole) wrong.push(`${n}: sent although the card showed only: ${seen}`);
-    } finally { await p.g.close(); }
-  }
+      if (p.g.builds('cloud') === before) await p.g.doubleTap();        // the card is put away: not this one
+      else { if (!whole) wrong.push(`${n}: sent although the card showed only: ${seen}`); await p.built(); }
+    }
+  } finally { await p.g.close(); }
   assert.deepEqual(wrong, []);
 });
 
@@ -126,7 +137,7 @@ const MORE = {
 };
 for (const [how, { with: more, end }] of Object.entries(MORE)) {
   test(`after ${how} nothing from before goes, and the next change asks again`, { timeout: 180000 }, async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-clock-')), p = await person({ spoken: false, ...more(dir) });
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-clock-')), p = await person(more(dir));
     try {
       await shaping(p);
       await end(p, dir); p.look(how);
@@ -136,14 +147,14 @@ for (const [how, { with: more, end }] of Object.entries(MORE)) {
       await p.say('Make the Zulu04 numbers bigger.');
       if (p.g.builds('cloud') !== before) p.wrong.push(`${how}: the next change was sent with no card`);
       p.look('before the second card is answered');
-      await p.yes('Zulu04');
+      await p.yes(false, 'Zulu04');
       assert.deepEqual(p.wrong, []);
     } finally { await p.g.close(); fs.rmSync(dir, { recursive: true, force: true }); }
   });
 }
 
 test('a yes for one app is no yes for another', { timeout: 180000 }, async () => {
-  const p = await person({ spoken: false });
+  const p = await person();
   try {
     await p.say('Make me an app that counts cups of water.');          // made at once on this computer: no card, no yes
     await shaping(p);
@@ -154,13 +165,13 @@ test('a yes for one app is no yes for another', { timeout: 180000 }, async () =>
     if (p.g.builds('cloud') !== before) p.wrong.push('the other app was changed with no card');
     p.look('before the card for the other app');
     assert.match(p.g.screen(), /Send to OpenAI for [^?]*Cups of Water/, 'the card names the other app');
-    await p.yes('Zulu06');
+    await p.yes(false, 'Zulu06');
     assert.deepEqual(p.wrong, []);
   } finally { await p.g.close(); }
 });
 
 test('the app rebuilt from the computer between two changes: the yes goes on, and only what was said about it goes', { timeout: 180000 }, async () => {
-  const p = await person({ spoken: false });
+  const p = await person();
   try {
     await shaping(p);
     const rows = await p.g.call('pc/assistant-may'), id = rows.rows.find((r) => r.name === 'Push-Ups').id.replace(/^app:/, '');
@@ -177,7 +188,7 @@ test('the app rebuilt from the computer between two changes: the yes goes on, an
 });
 
 test('the control for the clock: after nine quiet minutes the yes still holds', { timeout: 180000 }, async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-clock-')), p = await person({ spoken: false, ...MORE['ten quiet minutes'].with(dir) });
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-clock-')), p = await person(MORE['ten quiet minutes'].with(dir));
   try {
     await shaping(p);
     fs.writeFileSync(path.join(dir, 'ahead'), String(9 * 60000));
@@ -187,4 +198,5 @@ test('the control for the clock: after nine quiet minutes the yes still holds', 
     assert.equal(p.g.builds('cloud'), before + 1);
     assert.deepEqual(p.wrong, []);
   } finally { await p.g.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
 });
