@@ -210,7 +210,6 @@ test('a day after "about" is part of the words', async () => {
   assert.deepEqual([today.tool?.label, today.tool?.clock], ['ring Devlin about Monday', 20 * 60], today.reply);
   assert.deepEqual(when('remind me about Monday at nine'), ['2026-12-28T09:00', '']);
 });
-});
 
 // Last: it spoils the file of what is kept and puts it back.
 test('a damaged file of what is kept does not switch reminders off', async () => {
