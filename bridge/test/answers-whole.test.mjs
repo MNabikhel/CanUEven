@@ -34,3 +34,12 @@ test('a question after a comma gets no line; a question about something else is 
   const { above } = await import('../assistant/meant.mjs');
   for (const said of ['cancel culture, what does that mean', 'stop motion, what is it', 'set theory, why does it matter', 'remove before flight, what does that mean', '取消文化是什么意思', 'add-ons，什么意思']) assert.equal(above(said, 'It means this.'), '', said);
 });
+
+test('with no connection for a phone, no answer of the chat announces a code', async (t) => {
+  const w = await watched(t, { env: { LLM_URL: 'http://127.0.0.1:1/v1' } });
+  const headers = { Origin: `http://localhost:${w.port}`, 'Content-Type': 'application/json' };
+  for (const text of ['connect my phone', 'how do i connect my phone', 'show the code', '连接手机', '显示二维码']) {
+    const got = JSON.parse((await w.post('chat/say', { text, language: /\p{Script=Han}/u.test(text) ? 'zh' : 'en' }, { from: 'computer', headers })).text.trim().split('\n').at(-1)).line.text;
+    assert.match(got, /There is no code|现在没有可以扫的码/, `${text} -> ${got}`);
+  }
+});
