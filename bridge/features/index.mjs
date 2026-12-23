@@ -107,9 +107,11 @@ import glassapps, { byName } from './glassapps.mjs';
 import shortcut from './shortcut.mjs';
 import size from './size.mjs';
 import talk, { surely } from './talk.mjs';
+import takeback from './takeback.mjs';
 import { stopwatch, counter } from './counting.mjs';
 
 export const FEATURES = [
+  takeback,                                // "never mind" right after an order: that order, and no older one
   surely,                                  // before all: two wishes in one sentence, and what nobody else can mean
   builder,                                 // first: it may be waiting for the answer to its question
   byName,                                  // "open Tea Timer" is the app of that name, not the timer

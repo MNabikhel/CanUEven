@@ -375,6 +375,13 @@ function offer(o) {
   return id;
 }
 
+/** For "never mind" (takeback.mjs): what waits for its tap is dropped. 'done' when the tap came first. */
+export function withdrawReminder(id) {
+  if (offers.get(id)?.done) return 'done';
+  offers.delete(id);
+  return 'gone';
+}
+
 export default {
   name: 'reminders',
   quiet: true,                             // its sentences stay out of the log, also with LOG_TEXT=1

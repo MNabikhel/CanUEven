@@ -398,7 +398,8 @@ On a company computer or phone, ask IT before installing a VPN.
 
 Ask in your own words. Your question appears first, so you see if it was misheard. A long answer
 has pages: swipe down to turn them. Tap to stop an answer. Say "shorter", "tell me more" or "No, I
-said Australia" to change it.
+said Australia" to change it. Say "never mind" or "cancel that" right after asking for a timer, a
+list, a note or a stopwatch, and that one thing is taken back.
 
 Some things are better as a tool than as an answer:
 

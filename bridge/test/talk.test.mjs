@@ -7,6 +7,15 @@ import { featureFor } from '../features/index.mjs';
 import { meaning } from '../features/talk.mjs';
 import { loosen } from '../talk/words.mjs';
 import { wishFor, offerFor, needsInternet, answerKind } from '../builder/wish.mjs';
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { makeTools } from '../glasses/index.js';
+import { cleanEnv, stopped } from './helpers.mjs';
+import { freePort } from './fixtures/port.mjs';
 
 test('"at three", said in the evening, is the next three that is not at night, and the answer says which', () => {
   const now = (iso) => Date.parse(iso), next = (h, iso, half = '') => nextTime({ h, m: 0, half }, { zone: 'UTC', now: now(iso) });
@@ -342,4 +351,101 @@ test('"move it to five" after several reminders in one sentence asks which one',
   const got = meaning('move it to five', there);
   assert.equal(got.say ?? got.tool, undefined);
   assert.match(got.reply, /^Which one\? Nothing was changed\. You set: call Sam, lock up\./);
+});
+
+// ---- "never mind" right after an order: whole conversations, the real bridge and the page's tools ----------
+const here = path.dirname(fileURLToPath(import.meta.url)), KEY = 'test-key-0123456789abcdefghijklmn';
+
+test('"never mind", "cancel that", "scratch that", "撤销": the order just given is taken back, and nothing older', async (t) => {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-takeback-'));
+  const model = http.createServer((req, res) => {
+    req.resume(); req.on('end', () => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(req.url.endsWith('/models') ? { models: [{ type: 'llm', key: 'test/model', loaded_instances: [{ id: 'test/model' }] }] } : { choices: [{ message: { role: 'assistant', content: 'Bananas are rich in potassium.' } }] })); });
+  });
+  await new Promise((r) => model.listen(0, '127.0.0.1', r));
+  const port = await freePort();
+  const bridge = spawn(process.execPath, [path.join(here, '..', 'server.mjs')], { env: cleanEnv({ SETTINGS_FILE: path.join(dataDir, 'none.env'), DATA_DIR: dataDir, PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_URL: `http://127.0.0.1:${model.address().port}/v1` }) });
+  let log = '';
+  for (const out of [bridge.stdout, bridge.stderr]) out.on('data', (d) => { log += d; });
+  t.after(async () => { await stopped(bridge); model.close(); fs.rmSync(dataDir, { recursive: true, force: true }); });
+  const request = (method, route, body, header, phone = true) => new Promise((resolve, reject) => {
+    const r = http.request({ host: '127.0.0.1', port, method, path: `/k/${KEY}/${route}`, headers: { Host: phone ? `192.168.1.20:${port}` : `localhost:${port}`, ...(body ? { 'Content-Type': 'application/json' } : {}), ...(header ? { 'X-Tools': header } : {}) } }, (res) => {
+      const parts = []; res.on('data', (c) => parts.push(c)); res.on('end', () => resolve({ status: res.statusCode, json: JSON.parse(Buffer.concat(parts).toString() || 'null') }));
+    });
+    r.on('error', reject); r.end(body && JSON.stringify(body));
+  });
+  for (let i = 0; ; i++) { try { if ((await request('GET', 'health')).status === 200) break; } catch { /* not up yet */ } assert.ok(i < 100, `bridge did not start:\n${log}`); await new Promise((r) => setTimeout(r, 100)); }
+  assert.equal((await request('POST', 'pc/kept-switch', { on: true }, '', false)).status, 200);
+
+  let clock = Date.now();
+  const tools = makeTools({ draw() {}, home() {}, now: () => (clock += 7), post: async () => ({ ok: true }), get: async () => ({ due: [] }) });
+  /** What the page on the phone does with a sentence. */
+  const say = async (text) => {
+    tools.away();
+    const header = Buffer.from(JSON.stringify({ about: tools.about, has: tools.has, timers: tools.timers })).toString('base64');
+    const r = (await request('POST', 'ask-text', { text }, header)).json;
+    for (const { tool } of r.also ?? []) tools.behind(tool);
+    if (r.tool) tools.take(r.tool);
+    return r;
+  };
+  const timers = () => { tools.away(); return tools.timers.map((x) => x.label || String(x.seconds)).sort(); };
+  const lines = () => { tools.take({ kind: 'list', do: 'show' }); tools.away(); return (tools.about?.items ?? []).map((i) => i.text); };
+  const clear = async () => { await request('POST', 'reset', {}); tools.take({ kind: 'timer', do: 'stop', all: true }); };
+
+  // nothing was ordered: a timer that runs stays, whatever is said
+  await say('set a pasta timer for ten minutes'); await say('why are bananas good for you');
+  for (const said of ['never mind', 'cancel that', 'forget that', 'scratch that', '不用了', '取消', '撤销', '算了']) { await say(said); assert.deepEqual(timers(), ['pasta'], `after an answer: ${said}`); }
+  await clear();
+
+  for (const said of ['never mind', 'cancel that', 'scratch that', '取消', '撤销', '不用了', '算了']) {
+    await say('set a pasta timer for ten minutes'); await say('set a rice timer for twenty minutes');
+    const r = await say(said);
+    assert.deepEqual(timers(), ['pasta'], `${said}: ${JSON.stringify(r)}`);
+    await say(said); assert.deepEqual(timers(), ['pasta'], `${said} twice: no older one, and the taken one stays away`);
+    tools.take({ kind: 'timer', do: 'show' }); await say(said); assert.deepEqual(timers(), ['pasta'], `${said} with the older timer on the display`);
+    await clear();
+  }
+
+  // several at once
+  await say('set timers for five minutes and ten minutes');
+  assert.equal(timers().length, 2); await say('scratch that'); assert.deepEqual(timers(), []);
+
+  // a timer that was stopped comes back
+  await say('set a pasta timer for ten minutes'); await say('stop the timer'); assert.deepEqual(timers(), []);
+  await say('never mind'); assert.deepEqual(timers(), ['pasta']);
+  // an order that changed nothing takes nothing back
+  await say('make a shopping list with milk and eggs'); await say('take bread off the list');
+  assert.match((await say('cancel that')).reply, /cannot be taken back/i); assert.deepEqual(lines(), ['milk', 'eggs']);
+  await clear();
+
+  // a list just made, a line just added or ticked
+  await say('make a shopping list with milk and eggs');
+  await say('add butter to my list'); await say('never mind'); assert.deepEqual(lines(), ['milk', 'eggs']);
+  await say('make a packing list with a towel'); await say('scratch that'); assert.deepEqual(lines(), ['milk', 'eggs']);
+  await say('tick off milk'); await say('cancel that'); tools.take({ kind: 'list', do: 'show' }); tools.away(); assert.ok(tools.about.items.every((i) => !i.done));
+  await clear();
+
+  // a note just offered, and a reminder for another day that waits for its tap
+  for (const [order, route, said, reply] of [['remember that the key is under the pot', 'kept-yes', 'never mind', 'Not kept.'], ['remind me tomorrow to call Sam', 'reminders-yes', 'cancel that', 'Not set.'], ['remember that the key is blue', 'kept-yes', 'forget that', 'Not kept.']]) {
+    await say('set a pasta timer for ten minutes');
+    const offer = await say(order); assert.ok(offer.tool?.id, `${order}: ${offer.reply}`);
+    assert.equal((await say(said)).reply, reply);
+    assert.equal((await request('POST', `do/${route}`, { id: offer.tool.id })).json.ok, false, 'a late tap does nothing');
+    assert.deepEqual(timers(), ['pasta']); await clear();
+  }
+  const kept = await say('remember that the car is on level three');
+  await request('POST', 'do/kept-yes', { id: kept.tool.id });
+  assert.match((await say('never mind')).reply, /already kept/);
+  const again = await say('remember that the van is on level four'); await request('POST', 'do/kept-yes', { id: again.tool.id });
+  assert.equal((await say('forget that')).tool?.do, 'forget', 'after the tap, "forget that" asks to forget it, as it did');
+
+  // a stopwatch or a count just started
+  await say('set a pasta timer for ten minutes');
+  for (const [order, kind] of [['start a stopwatch', 'stopwatch'], ['count one', 'counter']]) {
+    await say(order); assert.ok(tools.has.includes(kind), order);
+    await say('never mind'); assert.ok(!tools.has.includes(kind), `${kind} is gone`); assert.deepEqual(timers(), ['pasta']);
+  }
+  await say('count one'); await say('count one');
+  assert.match((await say('cancel that')).reply, /cannot be taken back/i); assert.ok(tools.has.includes('counter'));
+  // something that cannot be taken back: said so, and nothing else happens
+  assert.match((await say('make the letters bigger')).reply, /./); assert.match((await say('scratch that')).reply, /cannot be taken back/i); assert.deepEqual(timers(), ['pasta']);
 });
