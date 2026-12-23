@@ -97,10 +97,17 @@ const OTHERS_APP = /\b(?:iphone|ipad|android|windows|word|excel|outlook|gmail|ch
 /** What an AI in the chat may not say: that it did, will do or remembers something. It can change nothing from there. */
 const SENTENCES = /(?<=[.!?](?=\s|$)|[。！？\n])/u;
 const UNSURE = /\bnot sure\b|\bbuttons?\b|不确定|按钮/i;
-const POINTS = /\bbuttons?\b.*\b(?:below|above|under)|\b(?:below|above|under)\b.*\bbuttons?\b|(?:下面|下方|上面|上方).{0,6}按钮/i;
+// only a sentence that points at buttons under the answer itself: "hold the button under the screen" is a real step
+const POINTS = /\b(?:look at|see|use|check)\b[^.!?]*\bbuttons? (?:below|above|underneath|under (?:this|my) answer)\b|\bbuttons? (?:below|above|underneath)\W*$|(?:看看?|使?用)(?:一下)?(?:下面|下方|上面|上方)的?按钮|(?:下面|下方)的?按钮[。！\s]*$/i;
+/** An order by its form. Only the answer to one may lose a sentence: a question, a translation or a draft never. */
+const ORDER_FORM = /^(?:(?:ok(?:ay)?|hey|so|now|and|please|pls|(?:can|could|will|would) you)\b[ ,]*)*(?:set|start|stop|cancel|add|remove|show|remind|delete|turn|switch|save|remember|note|clear|forget|put|keep|change|pause|resume|tick|cross)\b|^(?:请|帮我|麻烦)*(?:设|开始|停|取消|加|添加|删|去掉|移除|显示|提醒|记住|记下|打开|关掉|关闭|把|保存|忘)/i;
+// "remove a wine stain from paper" asks how: nothing of this program is meant
+const HOW_TO = /^(?:please )?(?:remove|delete|clear)\b(?!.*\b(?:my|our|the (?:timers?|alarms?|reminders?|list|app|notes?|key))\b)/i;
+const ordered = (text) => !HOW_TO.test(text.trim()) && (ORDER_FORM.test(text.trim()) || Boolean(nothingDone(text))) && !/\btranslat|\bwrite\b|\bdraft\b|\bexplain\b|翻译|解释|写/i.test(text);
 const CLAIM = /\bI will think\b|\bok(?:ay)?,? (?:I(?:'ll| will) )?keep (?:it|them|that)\b|\bI(?:'ll|’ll| will) (?:be more|keep)\b|我不会(?:记住|记录)|我已为您|\bI(?:'ll|’ll| will| am going to|'m going to|’m going to| have|'ve|’ve)(?: (?:now|also|just|already|be sure to|make sure to))* (?:remember|remind|remov|delet|add|set|sav|chang|turn|switch|put|keep|not|updat|open|clear|cancel|sent|send|book|schedul|creat|made)|\byou(?:'ve|’ve| have)? (?:put|turned|switched|set|changed) (?:it|that|them) (?:back|on|off)\b|我(?:会|將|将|已经?|已經)(?:帮你|幫你|为你|为您)?(?:把.{0,20}?)?(?:记住|记下|提醒|删|移除|添加|设置|打开|关闭|关掉|保存|更改)/i;
-function unclaimed(reply, fromWork) {
-  const all = String(reply ?? '').split(SENTENCES), kept = fromWork ? all : all.filter((s) => !CLAIM.test(s));
+function unclaimed(reply, asItIs) {
+  // words in quotes are somebody's own, or a draft: they claim nothing
+  const all = String(reply ?? '').split(SENTENCES), kept = asItIs ? all : all.filter((s) => !CLAIM.test(s.replace(/"[^"]*"|“[^”]*”|「[^」]*」/g, '')));
   const rest = kept.join('').trim();
   return { reply: rest, claimed: kept.length < all.length, all: !rest && kept.length < all.length };
 }
@@ -108,8 +115,10 @@ const ON_GLASSES = /\s*\b(?:up )?on (?:my|the) (?:glasses|g2)\b|\s*(?:在|到)(?
 const THEIRS = /\b(?:timers?|alarms?|remind(?:er)?s?|list|stopwatch)\b|计时|定时|提醒|清单|闹钟/i;
 /** The order as it is said to the glasses themselves, or '' when the sentence is no order about their timers or lists. */
 function onGlasses(text) {
-  if (!ON_GLASSES.test(text) || !THEIRS.test(text) || /^(?:how|why|where|what|does|is|are)\b|怎么|为什么|吗/i.test(text.trim())) return '';
-  return text.replace(ON_GLASSES, '').replace(/^\s*(?:can|could|would) you (?:please )?/i, '').replace(/[.!?。！？\s]+$/u, '').trim();
+  if (!ON_GLASSES.test(text) || !THEIRS.test(text)) return '';
+  const said = text.replace(ON_GLASSES, '').replace(/^\s*(?:(?:please|can|could|would|will) (?:you )?)+/i, '').replace(/[.!?。！？\s]+$/u, '').trim();
+  // by its form an order; "do reminders on the glasses make a sound?" is a question
+  return ORDER_FORM.test(said) && !/吗|什么|怎么/.test(said) ? said : '';
 }
 /** "the lease paper", "my tax file": one of the person's own papers is meant. */
 const OF_MINE = /\b(?:the|my) (?:[\w'-]+ ){1,3}(?:paper|document|file)\b|文件|文档/i;
@@ -427,11 +436,11 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
 
     // an ordinary question. What Work IQ found is shown here and given to nothing else: no later step reads a line.
     // an order that nobody took: the model can only answer, so it is said first, in our own words, that nothing was done
-    const note = script(language, nothingDone(text)), under = (words) => (note ? `${note}\n\n${words}` : words);
+    const note = HOW_TO.test(text.trim()) ? '' : script(language, nothingDone(text)), under = (words) => (note ? `${note}\n\n${words}` : words);
     const got = await hands.ask(text, { signal, onWords: onWords && ((words) => onWords(under(words))), language, came: came.mark });
-    const first = honest(text, got.text), after = unclaimed(first.reply, got.usedWorkIq);   // nor may it say that it did something
+    const first = HOW_TO.test(text.trim()) ? { note: '', reply: got.text } : honest(text, got.text), after = unclaimed(first.reply, got.usedWorkIq || !ordered(text));   // nor may it say that it did something
     // an AI that is not sure, or speaks of buttons, gets the ones the chat without an AI would show
-    const doubts = after.all || UNSURE.test(after.reply);
+    const doubts = after.all || (UNSURE.test(after.reply) && ours(text) && !OTHERS_APP.test(text) && !/^怎么/.test(text.trim()));
     const buttons = doubts && !under_.length ? closest(4).map((e) => placeButton(e, language)) : under_;
     let reply = after.all ? pick(language, buttons.length ? FIXED.hereYouCan : FIXED.didNot) : after.reply;
     if (!buttons.length && !got.usedWorkIq) reply = reply.split(SENTENCES).filter((x) => !POINTS.test(x)).join('').trim() || pick(language, FIXED.notSure);
