@@ -41,8 +41,8 @@ export const ZH = {
   'Another speech model is set in the settings file, so "Hears better" cannot be chosen here.': '设置文件里设定了别的语音识别模型，所以这里不能选“听得更准”。', 'It does not hear every language chosen above, so the standard speech model goes on doing the work.': '它听不懂上面选的所有语言，所以仍然使用标准的语音识别模型。', 'In use.': '正在使用。',
   // the lines
   On: '开', 'On, and shown': '开，并显示过程', 'Set up': '已设置', 'Not set up': '未设置', 'Away from this Wi-Fi': '不在同一个 Wi-Fi 时', 'A window of its own': '独立窗口', 'Two lines for the terminal': '在终端里输入的两行',
-  'What the assistant may use': '助手可以使用的内容', 'Switch off what it should leave alone.': '不想让它使用的，可以关掉。', 'All on': '全部开启',
-  'What you chose here cannot be read any more, so the assistant uses nothing until you set one switch.': '无法读取你在这里的选择，所以在你重新设置一个开关之前，助手什么都不会使用。',
+  'What the assistant may use': '助手可以使用的内容', 'All on': '全部开启',
+  'Your choices cannot be read, so the assistant uses nothing. Tick any box and the whole list is on again.': '无法读取你的选择，所以助手现在什么都不使用。勾选任意一项，整个列表就会重新开启。',
   'Let questions use Work IQ': '允许提问时使用 Work IQ', 'The Work IQ guide': 'Work IQ 说明',
   'Answers from your own work in Microsoft 365: mail, calendar, meetings, files and chats. CanUEven never sees your Microsoft sign-in.': '根据你自己在 Microsoft 365 里的工作内容回答：邮件、日历、会议、文件和聊天。CanUEven 看不到你的 Microsoft 登录信息。',
   'Not available with a cloud service: company information is never sent to OpenAI or Anthropic. Choose LM Studio above to use Work IQ.': '选了云端服务时不能使用：公司信息绝不会发送给 OpenAI 或 Anthropic。要使用 Work IQ，请在上面选择 LM Studio。',
