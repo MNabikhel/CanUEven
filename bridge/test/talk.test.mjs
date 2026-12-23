@@ -597,3 +597,16 @@ test('"bin milk" takes the milk off and "erm, wait" pauses no reminder', async (
   const about = { kind: 'timer', timers: [{ seconds: 3600, label: 'call', left: 3000, at: 1, clock: 900 }], last: { kind: 'timer', did: 'start' } };
   assert.equal(meaning('erm, wait', { about, has: ['timer'], timers: about.timers, apps: [] })?.tool, undefined);
 });
+
+test('the correction inside a sentence is settled first, and only then: a new timer or a change', async () => {
+  const { calledOffOrder } = await import('../features/calledoff.mjs');
+  const about = { kind: 'timer', timers: [{ seconds: 600, label: 'rice', left: 500 }], last: { kind: 'timer', did: 'start', at: Date.now() } };
+  const said = (t, a = about) => meaning(t, { about: a, has: ['timer'], timers: a.timers, apps: [] });
+  assert.equal(said('please set a soup timer for nine minutes, i mean six')?.say, 'set a soup timer for six minutes');
+  for (const t of ['could you make a timer for thirty minutes, no, fifteen', 'countdown for two hours, sorry, three']) assert.equal(said(t)?.tool, undefined, `${t}: the running one is not touched`);
+  assert.equal(said('set the timer to four minutes instead')?.tool?.do, 'set');
+  assert.deepEqual([said('the rice needs another five minutes')?.tool?.do, said('the rice needs another five minutes')?.tool?.name], ['add', 'rice']);
+  assert.equal(said('the packet says simmer for twelve minutes'), null);
+  assert.equal(said('undo', { kind: 'timer', timers: [], last: { kind: 'timer', did: 'rang', at: Date.now() } })?.tool, undefined);
+  for (const t of ['okay, add soap, never mind, to the list', 'could you add jam, never mind']) assert.equal(await calledOffOrder(t, {}), true, t);
+});
