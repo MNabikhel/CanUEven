@@ -556,6 +556,7 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
     did,
     change,
     look,
+    wipe() { clear(); draw(); },       // Work IQ went off: what it answered leaves this screen too
     close() {
       gone = true;
       busy?.stop();
