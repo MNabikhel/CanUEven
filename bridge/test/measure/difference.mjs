@@ -23,7 +23,7 @@ const work = [];
 for (const [i, state] of only.entries()) {
   for (const spoken of [false, true]) {
     if (spoken && !['nothing', 'timer', 'list'].includes(state)) continue;
-    const these = state === 'nothing' ? (spoken && !all ? list.slice(0, 1200) : list) : part(i), size = 200;
+    const these = STATES[state].only ?? (state === 'nothing' ? (spoken && !all ? list.slice(0, 1200) : list) : part(i)), size = STATES[state].only ? 100 : 200;
     for (let n = 0; n < these.length; n += size) work.push({ state, spoken, sentences: these.slice(n, n + size) });
   }
 }

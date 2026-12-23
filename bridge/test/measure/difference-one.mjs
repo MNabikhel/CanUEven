@@ -4,6 +4,7 @@ import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'
 import { spawn } from 'node:child_process';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { STATES } from './difference-states.mjs';
+import { APP_REPLY } from './difference-shaping.mjs';
 
 const [folder, jobFile, outFile, side] = process.argv.slice(2);
 const { state: name, spoken, sentences } = JSON.parse(fs.readFileSync(jobFile, 'utf8'));
@@ -31,13 +32,15 @@ const stand = http.createServer((req, res) => {
     }
     let ask = {}; try { ask = JSON.parse(Buffer.concat(body).toString()); } catch { /* not a question */ }
     const messages = ask.messages ?? [].concat(ask.input ?? []);
-    if (messages.length) sent.push({ to: req.url.startsWith('/cloud') ? 'cloud' : 'model', messages: messages.filter((m) => m.role !== 'system' && m.role !== 'developer').map((m) => `${m.role}: ${text(m.content)}`), tools: (ask.tools ?? []).length });
+    const builds = /smart glasses\. The wearer/.test(JSON.stringify(ask));
+    const reply = state.wish && builds ? APP_REPLY : 'MARKER answer.';
+    if (messages.length) sent.push({ to: req.url.startsWith('/cloud') ? 'cloud' : 'model', messages: messages.filter((m) => m.role !== 'system' && m.role !== 'developer').map((m) => `${m.role}: ${text(m.content)}`), tools: (ask.tools ?? []).length, builds });
     if (ask.stream) {
       res.writeHead(200, { 'Content-Type': 'text/event-stream' });
-      res.write(`data: ${JSON.stringify({ id: 'x', object: 'chat.completion.chunk', created: 0, model: id, choices: [{ index: 0, delta: { role: 'assistant', content: 'MARKER answer.' }, finish_reason: null }] })}\n\n`);
+      res.write(`data: ${JSON.stringify({ id: 'x', object: 'chat.completion.chunk', created: 0, model: id, choices: [{ index: 0, delta: { role: 'assistant', content: reply }, finish_reason: null }] })}\n\n`);
       return res.end(`data: ${JSON.stringify({ id: 'x', object: 'chat.completion.chunk', created: 0, model: id, choices: [{ index: 0, delta: {}, finish_reason: 'stop' }] })}\n\ndata: [DONE]\n\n`);
     }
-    out({ id: 'x', object: 'chat.completion', created: 0, model: id, choices: [{ index: 0, message: { role: 'assistant', content: 'MARKER answer.' }, finish_reason: 'stop' }] });
+    out({ id: 'x', object: 'chat.completion', created: 0, model: id, choices: [{ index: 0, message: { role: 'assistant', content: reply }, finish_reason: 'stop' }] });
   });
 });
 await new Promise((r) => stand.listen(0, '127.0.0.1', r));
@@ -119,6 +122,25 @@ const tidy = (v) => JSON.stringify(v, (k, x) => (k === 'picture' || k === 'shape
   .replace(/"(at|until|end|ends|started|made|when|due|from|endsAt|in)":\d+(\.\d+)?/g, '"$1":0').replace(/\b17\d{8}(\d{3})?\b/g, '0');
 const out = fs.openSync(outFile, 'w');
 await start();
+/** Until no app is being made or changed. */
+async function built() {
+  for (let i = 0; i < 600; i++) {
+    const jobs = (await (await call('pc/own-apps')).json()).jobs ?? [];
+    if (!jobs.some((j) => j.state === 'building')) return;
+    await new Promise((r) => setTimeout(r, 25));
+  }
+}
+if (state.wish) {
+  tools = page(); lastCard = '(home)';
+  await sentence(state.wish, true); await built();
+  const made = (await (await call('pc/own-apps')).json()).apps ?? [];
+  if (!made.some((a) => a.name === 'Push-Ups')) throw new Error(`no app was built: ${folder} ${name} ${JSON.stringify(made).slice(0, 300)}`);
+  if (state.cloud) {
+    const r = await (await call('settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ build: { provider: 'openai', model: 'gpt-5-mini', apiKey: 'sk-made-up-0000000000000000000000', cloudOk: true } }) })).json();
+    if (r.error) throw new Error(r.error);
+  }
+  await stop(); fs.rmSync(pristine, { recursive: true, force: true }); fs.cpSync(data, pristine, { recursive: true }); await start();
+}
 let dirty = false, keptTools = null;          // a state the program keeps on disk is set up once, the page's part again each time
 for (const words of sentences) {
   let got;
@@ -129,7 +151,11 @@ for (const words of sentences) {
     tools = page(); lastCard = '(home)';
     if (keptTools) for (const t of keptTools) tools.take(t);
     else {
-      const got_ = []; for (const s of state.setup ?? []) got_.push((await sentence(s, true)).answer?.tool);
+      const got_ = [];
+      for (const s of state.setup ?? []) {
+        if (s === 'TAP') { tools.tap(); await settle(); } else got_.push((await sentence(s, true)).answer?.tool);
+        if (state.wish) await built();
+      }
       if (state.setupKeeps) keptTools = got_.filter(Boolean);
     }
     if (state.page) for (const t of state.page) tools.take(t);
@@ -142,6 +168,7 @@ for (const words of sentences) {
     const building = got.answer?.tool?.kind === 'builder';
     got.sent = building ? [] : sent.filter((x) => !x.messages.some((m) => /The wearer's wish:|the complete new app|^user: Build this|^undefined: /.test(m)));
     if (building) got.screen = got.screen.replace(/\n(The model is writing it|Waiting its turn|模型正在写|在排队|模型正在寫|在排隊)[^\n]*/g, '\n(being written)');
+    if (state.wish) { await built(); got.builds = sent.filter((x) => x.builds).map((x) => x.to); }
     got.went = logged.map((l) => / -> ([^|]*)/.exec(l)?.[1]?.replace(/\d+ ms.*|\d+ chars.*/, '').trim()).filter(Boolean);
     dirty = print() !== before;
   } catch (e) { got = { failed: e.message.slice(0, 200) }; dirty = true; }

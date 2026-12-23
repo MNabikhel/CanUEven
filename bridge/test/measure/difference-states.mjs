@@ -1,8 +1,17 @@
 // The states difference.mjs puts each sentence into. setup: sentences sent first, the same way a person would.
 import path from 'node:path';
+import { ASIDES, SHAPING } from './difference-shaping.mjs';
 const cloud = ({ at }) => ({ PROVIDER: 'openai', OPENAI_API_KEY: 'sk-made-up-0000000000000000000000', OPENAI_BASE_URL: `${at}/cloud/v1` });
 const APPS_ON = { 'kept/assistant.json': { off: [], cloudApps: 'OpenAI', appsSeen: true } };
+// an app made by talking is open: built once on this computer (no model is real), then the state begins
+const OWN = { only: [...ASIDES, ...SHAPING], wish: 'Make me an app that counts my push-ups, goal twenty.' };
+const cloudBuilder = ({ at }) => ({ OPENAI_BASE_URL: `${at}/cloud/v1` });
 export const STATES = {
+  'own-app': { ...OWN, setup: ['open Push-Ups'] },
+  'own-app-changed': { ...OWN, setup: ['open Push-Ups', 'goal thirty'] },
+  // a cloud builder, before anything was said yes to, and after one yes to a change
+  'own-app-cloud': { ...OWN, env: cloudBuilder, cloud: true, setup: ['open Push-Ups'] },
+  'own-app-cloud-yes': { ...OWN, env: cloudBuilder, cloud: true, setup: ['open Push-Ups', 'goal thirty', 'TAP', 'open Push-Ups'] },
   'apps-on': { env: cloud, files: APPS_ON },
   'apps-on-data': { env: cloud, files: APPS_ON, setup: ['open habits'] },
   // a timer and a list from before Work IQ was switched off are only kept; the old side has ordinary ones
