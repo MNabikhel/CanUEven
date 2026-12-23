@@ -145,3 +145,56 @@ first press was accepted and the build failed). "Computer new" is the wish field
   mark matches only the exact words, and the page was by then counted clean.
 - "Making a living writing an app / building a game" wordings: **not rerun** on either commit. 69bd5f77 was not checked.
 - Real builds with Work IQ off: the three clean-wish controls above. Voice was not rerun.
+
+## Fourth retest: 3bd017c9 (fields are emptied)
+
+**Verdict: three leaks left.** Real browser; stand-in cloud, "sent" means the made-up word reached it.
+
+### Leaks
+
+| Route (cloud builder chosen) | Result |
+| --- | --- |
+| **Try again** on a failed change to an own glasses app (no model answered), after Work IQ is off | **sent** in the same window, a second window and after reload. The request said `stays=false` |
+| Own app change typed, refused as "being changed", Work IQ switched off while the field is not on screen | field comes back still holding the words; Change it: **sent** |
+| Phone page: words typed in its box with Work IQ on, not sent; Ask after it is off | box keeps them; "Send to OpenAI and build?"; a tap: **sent** |
+
+Likely causes, from reading the code: `drop()` no longer puts a marked wish back, so `draftStays` is false, but Try
+again still calls `change(text)`; the own-app field's `draft` variable is not emptied when the field is not there;
+app.html empties nothing.
+
+### The matrix: not sent
+
+| | computer new | computer change | glasses new | glasses change |
+| --- | --- | --- | --- | --- |
+| pressed at once after the switch-off | not sent | not sent | not sent | not sent |
+| same words, after the page noticed | emptied | emptied | emptied | emptied |
+| one letter typed into the field | emptied | emptied (only the letter sent) | emptied | emptied (only the letter sent) |
+| second window | emptied | emptied | emptied | emptied |
+| CanUEven restarted in between | emptied | emptied | emptied | emptied |
+| accepted, then the build failed | not sent | not sent | not sent | not sent |
+
+- A value put into a field at load time (a stand-in for the browser refilling it) was removed. A value set after the
+  page had loaded is sent, the same as pasting the words again by hand; counted as new words, not as a leak.
+- Try again on a failed new app: computer app builds here (`stays=true`); glasses app sends nothing.
+- Make it simpler on a failed glasses app or change, pressed before or after the switch-off: nothing sent.
+- The three earlier leaks (restart, refilled field at load, failed computer build): gone.
+
+### Ordinary words
+
+Clean wishes were sent after a press in all four kinds, and again in the same window after all the switching.
+
+Never used Work IQ: words in the panel's fields stayed through 14 seconds, changing screens and a CanUEven restart.
+No note was shown. (A reload empties the fields; a browser that would have refilled them no longer can.)
+
+### What a person who uses Work IQ now loses
+
+- Every text field outside Settings and Connectors is emptied after Work IQ was on, not only the app fields: also the
+  Try it box and My things fields (papers, cards, words, stage). A "Copy the words" note appears (not clicked).
+- Try again on a failed new glasses app: the card goes, nothing is built, and the words are not put back.
+- Make it simpler after the switch-off: the words are not put back.
+- Pressing right after the switch-off, before the page has noticed: the app is built here, not by the chosen service.
+
+### Not tested
+
+A real browser's own form restore; the phone page on a real phone; Try again for failures other than "no model";
+Work IQ switched off by editing the settings file between starts; voice; the "making a living" wordings.
