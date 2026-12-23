@@ -77,3 +77,6 @@ test('a polite order is one, and "don\'t stop" keeps running', async () => {
 test('"把花再加两分钟" is one order about a timer', async () => {
   const r = await say('把花再加两分钟'); assert.ok(!r || !/没有做/.test(r.reply));
 });
+test('two lists named are two parts', async () => {
+  for (const text of ['put bread on my to-do list and milk on my shopping list', 'add bread to my to-do list, and milk to my shopping list']) assert.deepEqual((await say(text)).did, ['add bread', 'add milk'], text);
+});
