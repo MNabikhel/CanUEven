@@ -154,3 +154,15 @@ test('emptying the shopping list leaves a list of another name, shown or not', a
     assert.equal(held.about().items.length, 0, title);
   }
 });
+
+test('"cancel the reminder" with only a kitchen timer running leaves the timer and says there is none', async () => {
+  fs.rmSync(path.join(folder, 'reminders.json'), { force: true });
+  const timers = [{ seconds: 300, label: '' }], about = { kind: 'timer', timers };
+  for (const words of ['取消提醒', '取消那个提醒', '把提醒删掉']) for (const [text, trad] of both(words)) {
+    const got = await say(text, { trad, has: ['timer'], shown: about });
+    assert.equal(got.tool, undefined, text); assert.match(got.reply, /没有提醒|沒有提醒/u, text);
+  }
+  for (const [text, trad] of both('取消计时器')) assert.equal((await say(text, { trad, has: ['timer'], shown: about }))?.tool?.do, 'stop', text);
+  const named = { kind: 'timer', timers: [{ seconds: 300, label: '关火' }] };
+  for (const [text, trad] of both('取消提醒')) assert.equal((await say(text, { trad, has: ['timer'], shown: named }))?.tool?.do, 'stop', text);
+});
