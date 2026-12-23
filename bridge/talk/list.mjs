@@ -3,7 +3,7 @@
 import { LOST, loosen } from './words.mjs';
 import { plain, thing } from './things.mjs';
 import { ASKS, FIX, SMALL_TALK, TYPE, ZH, ZH_ASKS, ZH_LIST, changes, clean, things } from './on-list.mjs';
-import { findLine } from '../glasses/list.js';
+import { findLine, listType } from '../glasses/list.js';
 import { isOccasion, MOST_ITEMS, changeText, toolText } from '../features/basics.mjs';
 
 const capital = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -31,15 +31,21 @@ const HEAD = new RegExp(`^(?:${MAKE} )?(?:(?:a|an|one|the|my|some|another|new|qu
 const JOT = /^(?:(?:note|jot|write|take|put)(?: (?:this|that|these|those|the following|it|them|all that|all of that|there|for me|a note))* down(?: for me)?(?: (?:the following|this|these))?|(?:note|take a note)(?: there| this| the following| for me| down)*)(?: (?<rest>.+))?$/;
 const ZH_HEAD = new RegExp(`^(?:(?:写|做|列|开|建|来|记|弄|整|make|new)(?:下|出)?(?:一|个|张|份|a)*)?\\s*(?:新的?)?(?<type>${ZH_LIST})(?:上|里)?(?:有|写)?(?<rest>.*)$`, 'u');
 const ZH_JOT = /^(?:我们?|今天)*(?:记(?:一下|下来|下|到|住|个东西|几样东西|几样)+|(?:要|需要|得)(?:去)?(?:买|进货|带|采购|拿)的(?:东西)?(?:有|是)?)(?<rest>.*)$/u;
-/** What is named for a new list: { type, items }, or null. */
+// "the rattle from the back": on a list that is asked for, a thing with its place is a line too
+const PLACED = /^(.+?) (?:from|in|on|at|under|behind|near) (?:the|my|our|his|her) [a-z'-]+(?: [a-z'-]+)?$/;
+function placed(x) {
+  const all = x.split(/\band then\b|\band\b|\bplus\b/).map(clean).filter(Boolean).map((p) => (things(p.match(PLACED)?.[1] ?? '') ? [p] : things(p)));
+  return all.length && all.every(Boolean) ? all.flat() : null;
+}
+/** What is named for a new list: { type, purpose, items }, or null. */
 function named(raw, zh) {
   const clauses = raw.split(zh ? /[，,。；;！!？?：:…、]+/u : /[.,;:!?]+(?=\s|$)/).map((c) => c.trim()).filter(Boolean), items = [];
-  let head = null, jot = false, fix = false, wanted = false, swapped = false;
+  let head = null, jot = false, fix = false, wanted = false, swapped = false, lost = false;
   const take = (x) => {
     const no = x.match(zh ? /^(?:不是|不要)(.+)$/u : /^not (.+)$/), gone = no && things(no[1]);
     if (gone && items.includes(gone[0])) { items.splice(items.indexOf(gone[0]), 1); swapped = true; return; }
-    const all = things(fix || swapped ? x.replace(/^是/u, '') : x);
-    if (!all) return;
+    const all = things(fix || swapped ? x.replace(/^是/u, '') : x) ?? (head && !jot ? placed(x) : null);
+    if (!all) { lost ||= Boolean(clean(x)); return; }
     if (fix) items.pop();
     fix = swapped = false; for (const i of all) if (!items.includes(i)) items.push(i);
   };
@@ -51,15 +57,20 @@ function named(raw, zh) {
       if (h && /^of$/.test(h.groups.of ?? '') && !(things(h.groups.rest ?? '') ?? []).some((i) => thing(i) >= 0)) return null;     // "a list of games" is a question
       if (h && h.groups.rest && !things(h.groups.rest)) return null;
       head = h ?? j; jot = Boolean(j);
-      if (!wanted) items.length = 0;                              // said before it: only talk
+      if (!wanted) { items.length = 0; lost = false; }            // said before it: only talk
       if (head.groups.rest) take(head.groups.rest);
       continue;
     }
     if (/^(?:(?:i|we)(?:'ll)? )?(?:need|have|got)(?: to (?:get|buy|pick up))? |^(?:我们?)?(?:要|需要|得)买/u.test(c)) wanted = true;
     take(clean(b.replace(/^(?:(?:i|we)(?:'ll)? )?(?:need|have|got)? ?(?:to )?(?:get|buy|pick up) /, '')));
   }
+  // "note for Ann, the lease is ..." is a note: a list would keep a few of its words and drop the rest
+  if (jot && lost) return null;
+  // "a list for the car, tyres, ..." is the car's list, and "for the car" no line of it
+  const purpose = head && !jot && !zh && items.length > 2 ? items[0].match(/^for (?:(?:the|my|our) )?([a-z'-]+(?: [a-z'-]+)?)$/)?.[1] : undefined;
+  if (purpose) items.shift();
   if (!head || !items.length || (items.length === 1 && thing(items[0]) < 0) || (!head.groups.type && !zh && !jot && items.length < 2)) return null;
-  return { type: head.groups.type ?? '', sure: jot && items.length > 1 && (wanted || items.filter((i) => thing(i) >= 0).length * 2 >= items.length), items: items.slice(0, MOST_ITEMS) };
+  return { type: head.groups.type ?? '', purpose, sure: jot && items.length > 1 && (wanted || items.filter((i) => thing(i) >= 0).length * 2 >= items.length), items: items.slice(0, MOST_ITEMS) };
 }
 
 // ---- "write me a checklist for ..." ------------------------------------------------------------
@@ -113,21 +124,29 @@ export function means(said, now) {
   const off = about && zh && s.match(/^(?:把)?(?:取消(?:打勾|勾选|打钩)(.+)|取消(.+?)的(?:打勾|勾选|打钩)|(.+?)(?:的勾取消|(?:不要|别|取消)(?:打勾|勾选|打钩)了?))$/u), moved = about && last?.did === 'tick' && loose.match(/^(?:(?:no|actually|sorry|wait),? )*not (?:the )?(.+?),? (?:but )?(?:the )?([^,]+)$/);
   const swapTick = off ? [[back(off[1] ?? off[2] ?? off[3])], []] : moved ? [[back(moved[1])], [back(moved[2])]] : null;
   if (swapTick && swapTick.flat().every((x) => findLine(lines, x) !== -1)) { const tool = { kind: 'list', do: 'change', untick: swapTick[0], ...(swapTick[1].length ? { tick: swapTick[1] } : {}) }; return { tool, reply: changeText(tool, zh), sure: true }; }
+  // which list is named: "my shopping list", 我的购物清单
+  const phrase = loose.match(zh ? /(?:购物|采购|买菜|行李|打包|待办|任务|检查)(?:清单|单子|列表)/u : /\b(?:shopping|grocery|packing|to-? ?do|check ?-?)\s?list\b/)?.[0], type = listType(phrase);
+  if (about && type && listType(about.title) && listType(about.title) !== type && CLEAR.test(loose)) return { sure: true, leave: true, reply: zh ? `什么都没删：这不是${phrase}。请先说“显示${phrase}”。` : `Nothing was deleted: this is your ${about.title.toLowerCase()}. Say "show my ${phrase}" first.` };
   if (about && CLEAR.test(loose)) { const tool = { kind: 'list', do: 'change', off: lines.map((l) => l.text) }; return lines.length ? { tool, reply: changeText(tool, zh) } : show; }
-  if (has && (shows(loose, zh) || shows(s, zh))) return { ...show, sure: true };
+  if (has && (shows(loose, zh) || shows(s, zh))) {
+    const old = /\b(?:old|previous|earlier)\b|旧|之前的|上一[个份张]/u.test(loose);
+    return { ...show, tool: { ...show.tool, ...(type ? { name: type } : {}), ...(old ? { old } : {}) }, sure: true };
+  }
   const fresh = zh ? new RegExp(`(?:写|做|列|开|建|新)(?:一|个|份|张|的)*${ZH_LIST}`, 'u').test(s) : /\b(?:new|make|start|write|create|another|do|draw|draft|give|prepare)\b[^.,]*list\b/.test(s);
   if (!fresh && has) {
     const did = changes(s, about ? lines : null, about?.at, last && ['add', 'swap'].includes(last.did) && lines.some((l) => l.text === last.label) ? last.label : null);
     if (did && !Object.keys(did).length) return show;
     if (did) {
       const own = (x) => (x.from ? { from: back(x.from), to: back(x.to) } : back(x)), tool = { kind: 'list', do: 'change', ...Object.fromEntries(Object.entries(did).map(([k, l]) => [k, l.slice(0, MOST_ITEMS).map(own)])) };
+      // only adding, to a list named by its kind: it goes on that one (glasses/list.js)
+      if (type && Object.keys(did).join() === 'add') return { tool: { kind: 'list', do: 'add', ...(type ? { name: type } : {}), items: tool.add }, reply: changeText(tool, zh) };
       const none = about ? ['off', 'tick', 'untick'].flatMap((k) => (tool[k] ?? []).filter((x) => findLine(lines, x) === -1)) : [], really = Object.fromEntries(Object.entries(tool).map(([k, l]) => [k, Array.isArray(l) ? l.filter((x) => !none.includes(x)) : l]));
       return { tool, reply: `${none.length ? (zh ? `清单上没有${none.join('、')}。` : `There is no ${none.join(', ')} on this list. `) : ''}${changeText(really, zh)}`.trim() };
     }
   }
   const made = about && !fresh && !new RegExp(zh ? ZH_LIST : 'list\\b', 'u').test(s) ? null : named(s, zh);
   if (made) {
-    const type = made.type.trim(), title = zh ? (/购物|买菜|采购|行李|待办/.test(type) ? type : '清单') : type ? `${capital(type.replace(/^groceries/, 'grocery'))}${/^check/.test(type) ? '' : ' '}list` : 'List', tool = { kind: 'list', do: 'start', title, items: made.items.map(back) };
+    const type = made.type.trim(), title = zh ? (/购物|买菜|采购|行李|待办/.test(type) ? type : '清单') : type ? `${capital(type.replace(/^groceries/, 'grocery'))}${/^check/.test(type) ? '' : ' '}list` : made.purpose ? `${capital(back(made.purpose))} list` : 'List', tool = { kind: 'list', do: 'start', title, items: made.items.map(back) };
     return { tool, reply: toolText(tool, zh), ...(made.sure ? { sure: true } : {}) };
   }
   const say = wish(s, zh, back);

@@ -82,6 +82,7 @@ const listening = () => store.list().filter((a) => a.included && hearsOf(a).leng
 const SAID = {
   'far-windows': `Can I call Tokyo now
 Is it too late to call Tokyo
+现在能给伦敦打电话吗
 现在可以给东京打电话吗`,
   'door-run': `When do we have to leave
 Are we on time to leave
@@ -353,6 +354,7 @@ Can I see Jupiter tonight
 const sentences = (id) => (SAID[id] ?? '').split('\n').filter(Boolean);
 /** 'app: sentence': [the feature that has had it all along and keeps it, why]. */
 const TAKEN = {
+  ...Object.fromEntries(['Can I call Tokyo now', '现在可以给东京打电话吗'].map((t) => [`far-windows: ${t}`, ['sure', 'CanUEven answers it itself, from the time there']])),
   ...Object.fromEntries(['start focus tree', 'start a focus tree', 'start the focus tree', 'start my focus tree', '启动专注树'].map((t) => [`focus-tree: ${t}`, ['app', 'it opens Focus Tree, as "start" and a name does with every app']])),
   'two-hour-plan: start my time plan': ['app', 'it opens Time Plan, as "start" and a name does with every app'] };
 /** What stands in the gaps when a line is only tried against the other features. */
