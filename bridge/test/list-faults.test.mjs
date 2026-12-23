@@ -74,23 +74,20 @@ test('"undo" after an order that changed nothing, with nothing taken off before 
   assert.deepEqual(back, { reply: 'That cannot be taken back.' });
 });
 
-test('"add bread" with no list starts one, and "remove milk" says that there is none', async () => {
+test('"remove milk" with no list says that there is none; adding starts no list', async () => {
   for (const way of WAYS) {
-    for (const [words, items] of [['add bread', ['bread']], ['add some milk and eggs', ['milk', 'eggs']], ['添加面包', ['面包']], ['加牛奶', ['牛奶']], ['添加麵包', ['麵包']]]) {
-      assert.deepEqual((await say(words, { way }))?.tool, { kind: 'list', do: 'add', items }, `${way}: ${words}`);
-    }
     for (const [words, reply] of [['remove milk', 'There is no list yet. Nothing was changed.'], ['delete the eggs', 'There is no list yet. Nothing was changed.'], ['删掉牛奶', '还没有清单，什么都没有改。']]) {
       assert.deepEqual(await say(words, { way }), { reply }, `${way}: ${words}`);
     }
   }
-  for (const words of ['add kombucha flavour', 'add them up', 'add bread to the soup', 'remove the splinter', 'take the jacket off', 'remove the key', '加油', '加班', '添加好友']) assert.equal(await say(words), null, words);
+  for (const words of ['add salt', 'add water?', 'now add the eggs', 'can you add salt', 'add some milk and eggs', '加水', '加盐', '加一点盐', '添加面包', 'remove the splinter', 'remove the key']) assert.equal((await say(words))?.tool?.kind, undefined, words);
 });
 
 test('加一个任务给老板回邮件 puts the task on the to-do list', async () => {
   for (const way of WAYS) for (const [words, task] of [['加一个任务给老板回邮件', '给老板回邮件'], ['帮我添加一个待办：交房租', '交房租'], ['新增一项任务，订机票', '订机票']]) {
     assert.deepEqual((await say(words, { way }))?.tool?.items, [task], `${way}: ${words}`);
   }
-  for (const words of ['加一个任务栏', '加一个任务管理功能', '加一个任务的提醒', '加一个任务', '怎么加一个任务', '加一个任务吗', '加一个任务算了']) assert.equal((await say(words))?.tool?.kind, undefined, words);
+  for (const words of ['加一个任务栏', '加一个任务管理功能', '加一个任务的提醒', '加一个任务', '怎么加一个任务', '加一个任务吗', '加一个任务算了', '加个任务按钮', '加一个任务图标', '加个任务页面']) assert.equal((await say(words))?.tool?.kind, undefined, words);
 });
 
 test('"clear the shopping list" from home asks before it empties', async () => {
