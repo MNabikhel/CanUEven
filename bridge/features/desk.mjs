@@ -16,7 +16,7 @@ import { isChinese } from '../lib.mjs';
 import { connectorsFor } from '../connectors/index.mjs';
 import { deskRequest, draftChange } from './desk-said.mjs';
 import { invented } from './desk-facts.mjs';
-import { onRemoved } from '../memory/store.mjs';
+import { holds as holdsWords } from '../memory/holders.mjs';
 
 export { invented };
 
@@ -67,7 +67,7 @@ function put(item) {
 function dropCopied(id) { clearTimeout(copied.get(id)?.timer); copied.delete(id); }
 
 // Remembered lines were deleted ("forget that", My things): no copy of their words stays here. gone: the lines, or null for all.
-onRemoved((gone) => {
+holdsWords('texts for the computer', (gone) => {
   // An answer can quote any line, in other words or cut short: every answer goes. Other texts go when the words overlap, either way round.
   const low = (t) => String(t ?? '').toLowerCase(), overlaps = (a, b) => Boolean(a && b) && (a.includes(b) || (b.length >= 8 && b.includes(a) && a.length >= 8));
   const holds = (line, item) => [item.text, item.draft?.words].some((words) => [line.said, line.answer].some((t) => overlaps(low(t), low(words)) || overlaps(low(words), low(t))));

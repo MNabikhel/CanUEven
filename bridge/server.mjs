@@ -66,6 +66,7 @@ import { material, warm } from './features/memory.mjs';
 import { memoryRequest } from './memory/sentences.mjs';
 import { rememberTurn, misheardTurn, fromFeature, answerIsOwn, remembering, mayTellModel, unkeepLast } from './memory/note.mjs';
 import { see } from './memory/shown.mjs';
+import { holds } from './memory/holders.mjs';
 import { noteOrder } from './features/takeback.mjs';
 import { wordsToHear as readWords, putRight } from './features/speech.mjs';
 import { MODEL, hearsAll, modelHere, fetchModel, removeDamaged, openModel } from './speech.mjs';
@@ -285,6 +286,14 @@ function markWiped() {
 }
 function forgetAll(why) { if (why === 'everything') markWiped(); forgetAt = 0; dueThen = 0; heldUntil = 0; history = []; lastAsked = null; workIqError = ''; forgotten++; forgetting.stop(); if (why === 'settings') since = crypto.randomUUID(); forgetFeatures(why); maker.forget(why); helper.forget(why); }   // chat: helper
 
+// Deleting from the memory: these places are cleared (memory/holders.mjs; the desk says its own).
+// now, and again after an answer that is being written has joined the conversation
+const nowAndAfter = (clear) => { clear(); inTurn(async () => clear()); };
+holds('conversation', () => nowAndAfter(() => { history = []; lastAsked = null; }));      // not usedInTalk: ids, which an answer under way needs
+holds('chat window', () => nowAndAfter(() => helper.unsaid()));
+holds('features', () => forgetFeatures('new'));
+holds('app maker', () => maker.forget('new'));
+
 // Work IQ through Microsoft's own program (WORK_IQ_VIA=program): started when first needed,
 // kept running between questions, and stopped when it is no longer wanted.
 let workIqProgram = null;
@@ -490,7 +499,6 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
     mark: now.workIq ? withSource(zh ? '字' : 'x', null, true).split('\n').at(-1) : '',
     script: (t) => inChosenScript(t, chinese),
     talk: () => { shutTalk(now); return forModel(history); },
-    clearTalk: () => inTurn(() => { history = []; lastAsked = null; helper.unsaid(); }),   // something in it was forgotten
     kept: () => kept,
     forget: forgetAll,
     wiped: () => wiped,
@@ -2039,7 +2047,7 @@ async function api(req, res, route, query) {
     see(null);                                  // what an earlier, unfinished answer showed is not this sentence's
     const askedUnder = cfg, via = route === 'ask-text' ? (onThisPc(req) ? 'computer' : 'typed') : 'spoken';
     const noteSaid = (what) => {
-      const line = rememberTurn(paths.kept, askedUnder.workIq || cfg.workIq ? { workIq: true } : cfg, turn, wasOn && what && { ...what, via, ...(pictureHeld() ? { answer: '' } : {}) }, { log, askedAt, forgot: () => inTurn(() => { history = []; lastAsked = null; helper.unsaid(); }) });      // what a picture says is not written down
+      const line = rememberTurn(paths.kept, askedUnder.workIq || cfg.workIq ? { workIq: true } : cfg, turn, wasOn && what && { ...what, via, ...(pictureHeld() ? { answer: '' } : {}) }, { log, askedAt });      // what a picture says is not written down
       if (line) usedInTalk.add(line.id);       // its words are in this conversation: a later answer may quote them
     };
     notElsewhere(cameWith, isChinese(text));
@@ -2084,7 +2092,7 @@ async function api(req, res, route, query) {
         // and what is said about the memory ("forget what I said about shoes") is never a correction of the question before
         const theirs = Boolean(memoryRequest(text)) || fixesNote(text) || (!cameBefore?.answered && tools.about?.last?.kind === 'list');
         const meant = !theirs && !onDraft(tools.about) && (correction(text, last?.text) || putRightIn(text, cameBefore?.answered ? last.text : ''));          // only a question, never an order: "No, I said Australia"
-        if (onDraft(tools.about) && correction(text, last?.text ?? '-')) unkeepLast(paths.kept);      // the misheard words of a draft do not stay remembered
+        if (onDraft(tools.about) && correction(text, last?.text ?? '-')) unkeepLast(paths.kept, { misheard: true });      // the misheard words of a draft do not stay remembered
         if (meant) { instead = last.timers; misheardTurn(paths.kept, last.turn); await dropTurn(last.turn); text = await inChosenScript(meant, cfg.chinese); }
         if (misheard) { if (lastAsked?.turn === misheard) instead = lastAsked.timers; await dropTurn(misheard); misheardTurn(paths.kept, misheard); }
         lastAsked = { turn, text };

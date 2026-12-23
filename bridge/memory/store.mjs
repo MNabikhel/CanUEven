@@ -7,6 +7,7 @@
 // written anew only to take something out (the person forgot it, or it is older than is kept): next
 // to the old one, then put in its place. A line that cannot be read stays as it is, unless it holds
 // what is being forgotten. No copies are made anywhere else, and nothing here is ever logged.
+import { forgetWords } from './holders.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -198,12 +199,10 @@ export function removeWhere(folder, goes) {
   takenOut += 1;
   return gone.length;
 }
-// who else holds a copy of a line's words (features/desk.mjs) drops it when a person has it deleted: null for everything
-const listeners = new Set();
-export const onRemoved = (fn) => { listeners.add(fn); };
+// deleted by the person: it goes through every place that holds words (memory/holders.mjs)
 export const remove = (folder, ids) => {
   const set = new Set(ids), gone = load(folder).lines.filter((l) => set.has(l.id)), count = removeWhere(folder, (l) => set.has(l.id));
-  if (gone.length) for (const fn of listeners) fn(gone);
+  forgetWords(gone);
   return count;
 };
 
@@ -226,6 +225,6 @@ export function removeAll(folder) {
   try { for (const name of filesIn(folder)) if (name !== SETTINGS) fs.rmSync(path.join(dir, name), { force: true, recursive: true }); }
   catch (e) { throw fail(e, folder); }
   finally { cache.delete(folder); }
-  for (const fn of listeners) fn(null);
+  forgetWords(null);
   return count;
 }

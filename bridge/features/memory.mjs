@@ -112,7 +112,6 @@ export function forgetOffered(ctx, id) {
   if (what.all) removeAll(ctx.folder); else { remove(ctx.folder, what.ids); if (what.notes.length) dropKept(ctx.folder, what.notes); }
   takenBack(id);
   clearShown();
-  ctx.clearTalk?.();                       // and no part of it goes to the model again
   return { ok: true };
 }
 export const seenOnGlasses = (id) => lookingAt(id.slice(4));
@@ -215,7 +214,6 @@ const MEMORY = {
       remove(folder, ids);
       if (kept.length) dropKept(folder, kept);
       clearShown();
-      ctx.clearTalk?.();
       return done({ reply: say.gone(allowed(ctx) ? short(meant[0].said, 60) : '...') });
     }
     if (asked.do === 'forgetAll') {
@@ -274,7 +272,6 @@ const MEMORY = {
         const from = new Date(`${body.day}T00:00:00`).getTime(), next = new Date(from); next.setDate(next.getDate() + 1);
         count = remove(ctx.folder, linesOf(ctx.folder).filter((l) => l.at >= from && l.at < next.getTime()).map((l) => l.id));
       } else if (typeof body?.id === 'string') count = remove(ctx.folder, [body.id]);
-      ctx.clearTalk?.();
       return { ok: true, count };
     },
   },

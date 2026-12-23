@@ -126,3 +126,10 @@ A take-back or "do not keep this" wording anywhere in a sentence, or a note said
 the sentence is remembered. No part of it is picked out. Some lines worth keeping are lost this way ("I never forget
 it"), on purpose. Lines from before are deleted only by a sentence that is nothing but the order to forget.
 `bridge/test/unsaid-memory.test.mjs` tries the wordings in front, in the middle and at the end.
+
+## One list of where words stay
+
+`bridge/memory/holders.mjs` names every place outside the memory's files that holds what was said, and deleting goes
+through it. `test/marker-memory.test.mjs` puts a made-up word in through the ways in, deletes it, and looks for it in
+all files, screens and later model requests. `test/holders-memory.test.mjs` fails when a file holds or writes something
+new. Kept on purpose and left alone: notes, lists and steps, reminders set, apps (also the wish listed under Apps).
