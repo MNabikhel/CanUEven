@@ -28,7 +28,8 @@ const offered = (tool) => (tool.kind === 'connect'
   ? [`${tool.connector}: ${tool.title}`, ...(Array.isArray(tool.lines) ? tool.lines : [])]
   : [tool.title ?? tool.text ?? (tool.items ?? []).map((i) => i.text).join(', ')]).map(String);
 
-/** hands: host, go(screen, { app? }), at() -> { screen, app? }, language(), tool(tool), confirm(tool) -> boolean,
+/** hands: host, go(screen, { app? }), at() -> { screen, app? }, language(), tool(tool, words) -> true, or a promise of it, when
+ *  the screen says those words itself, confirm(tool) -> boolean,
  *  changed(). Gives back { did, change, look, close }. */
 export function startChat({ host, go, at, language, tool = () => {}, confirm = async () => false, changed = () => {} }) {
   const t = (key) => {
@@ -103,6 +104,7 @@ export function startChat({ host, go, at, language, tool = () => {}, confirm = a
     version += 1;
     lines = []; current = null; whole = false;
     known.clear(); measured.clear();
+    read.textContent = '';              // what is forgotten does not stay to be read out
     shownFor += 1; unmark();
     clearTimeout(forgetting);
   }
@@ -130,7 +132,7 @@ export function startChat({ host, go, at, language, tool = () => {}, confirm = a
     chat = reply;
     for (const line of fresh) {
       // news (an app is ready), or what a stopped sentence had already done
-      if (loaded && !busy && (!line.said || line.said === find(current)?.said)) { current = line.id; announce(line.text); }
+      if (loaded && !busy && (!line.said || line.said === find(current)?.said)) { current = line.id; announce(spoken(line)); }
     }
     if (current && !find(current)) current = null;
     loaded = true;
@@ -184,9 +186,18 @@ export function startChat({ host, go, at, language, tool = () => {}, confirm = a
     else { shownFor += 1; unmark(); }
     screenWas = where();
     draw();
-    announce(line.text);
-    if (move && line.tool) { opening = true; try { tool(line.tool); } finally { opening = false; } screenWas = where(); }
+    let heard = false;                  // true: the screen the tool opened has said these words itself
+    if (move && line.tool) {
+      let told;
+      opening = true; try { told = tool(line.tool, line.text); } finally { opening = false; }
+      screenWas = where();
+      heard = await Promise.resolve(told).catch(() => false) === true;
+    }
+    if (!heard) announce(spoken(line));
   }
+  /** What a screen reader hears of a line: its words, and what there is to say yes to. */
+  const spoken = (line) => [line.text, ...(line.parts ?? []).map((p) => (p.from ? `${p.from}: ${p.text}` : p.text)),
+    ...(line.next ?? []).flatMap((e) => [...offered(e), t('doIt')]), ...(line.choose ?? []).slice(0, 3).map((c) => c.label)].join('\n');
   const failed = (error, said = '') => arrived(local({ said, text: error?.said ? error.message : t('failed') }), { move: false });
 
   // ---- what a person does ----
@@ -336,6 +347,7 @@ export function startChat({ host, go, at, language, tool = () => {}, confirm = a
     if (line.open) return [button(style, t('open'), () => { open(line.open.place, line.show?.values).then(() => { draw(); toField(); }); })];
     return (line.choose ?? []).slice(0, 3).map((c) => button(style, c.label, () => { answered(line.id); change(c.do.action, c.do.values); }));
   }
+  function closeLine() { current = null; shownFor += 1; unmark(); draw(); toField(); }
   function dock() {
     const line = busy ? null : find(current);
     const others = lines.filter((l) => l !== line).length;
@@ -348,7 +360,7 @@ export function startChat({ host, go, at, language, tool = () => {}, confirm = a
     }
     const came = make('div', 'chat-came'), head = make('div', 'chat-top'), nav = make('div', 'chat-top-buttons'), big = make('div', 'chat-big');
     if (others) nav.append(earlier());
-    if (line) nav.append(button('chat-quiet', t('close'), () => { current = null; shownFor += 1; unmark(); draw(); toField(); }));
+    if (line) nav.append(button('chat-quiet', t('close'), closeLine));
     head.append(make('span', 'chat-said', busy ? busy.said : line.said), nav);
     if (busy && !busy.words) {
       mark(big, 'chat-busy', true);
@@ -412,6 +424,10 @@ export function startChat({ host, go, at, language, tool = () => {}, confirm = a
     const same = now === drawn;
     drawn = now;
     if (same) return;
+    // the button that has the keyboard may be made anew, or go: the keyboard moves to the new one, or to the field
+    const had = document.activeElement;
+    const inside = Boolean(had) && (top.contains(had) || ends.contains(had));
+    const name = (b) => b.getAttribute?.('aria-label') ?? b.attrs?.['aria-label'] ?? b.textContent;
     if (whole) {
       top.replaceChildren(...talk());
       const left = make('span', '', t('notSaved'));
@@ -422,6 +438,7 @@ export function startChat({ host, go, at, language, tool = () => {}, confirm = a
       ends.replaceChildren();
     }
     ends.hidden = !whole;
+    if (inside) (([...top.querySelectorAll('button'), ...ends.querySelectorAll('button')].find((b) => name(b) === name(had))) ?? input).focus({ preventScroll: true });
     if (!whole && !busy) tooLong();
   }
   /** More than four lines at this width: the conversation opens by itself, once for each answer. */
@@ -444,6 +461,12 @@ export function startChat({ host, go, at, language, tool = () => {}, confirm = a
   }
 
   // ---- the page around it ----
+  const escaped = (e) => {
+    if (e.key !== 'Escape' || e.isComposing || (!whole && (busy || !find(current)))) return;
+    e.preventDefault();
+    if (whole) openWhole(false); else closeLine();
+  };
+  host.addEventListener('keydown', escaped);
   const touched = (e) => {
     const place = markedNow();
     if (place && !place.contains(e.target) && !host.contains(e.target)) { shownFor += 1; unmark(); }
@@ -476,6 +499,7 @@ export function startChat({ host, go, at, language, tool = () => {}, confirm = a
       document.removeEventListener?.('click', clicked, true);
       globalThis.removeEventListener?.('hashchange', turned);
       mark(host, 'chat', false); mark(host, 'chat-whole', false);
+      host.removeEventListener?.('keydown', escaped);
       host.replaceChildren();
       drawn = '';
     },
