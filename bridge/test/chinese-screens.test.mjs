@@ -8,6 +8,7 @@ import { makeTools } from '../glasses/index.js';
 import { inPlace, wordsIn } from '../glasses/language.js';
 import { linesThatFit } from '../glasses/paint.js';
 import { bars, bigWords } from '../glasses/draw.js';
+import { failure } from '../glasses/phone.js';
 
 const han = (n) => '汉'.repeat(n);
 const NOT_FIRST = /^[，。！？：；”）》】]/, NOT_LAST = /[“（《【]$/;
@@ -131,4 +132,37 @@ test('a full stop on its own, after a button named in English, becomes the Chine
   assert.equal(stop.nodeValue, '。');
   inPlace(part, wordsIn('en', { '.': '。' }));
   assert.equal(stop.nodeValue, '.');
+});
+
+const settle = () => new Promise((done) => setImmediate(done));
+function shownBy(failing) {
+  const g = { screen: '' };
+  g.tools = makeTools({ draw: (words) => { g.screen = words; }, say() {}, home() {}, hear: async () => true, deaf() {}, voice: () => true,
+    post: async () => { if (failing) throw new Error(failing); return {}; }, get: async () => ({}) });
+  return g;
+}
+
+test('no space after a full-width colon, and one way to write "step 2"', () => {
+  for (const [lang, need, note] of [['zh', '需要：面粉、鸡蛋', '煎饼：第 1 步'], ['zh-Hant', '需要：面粉、鸡蛋', '煎饼：第 1 步']]) {
+    const g = shownBy();
+    g.tools.take({ kind: 'steps', do: 'start', lang, title: '煎饼', need: ['面粉', '鸡蛋'], steps: [{ text: '混合。', seconds: 0 }] });
+    assert.ok(g.screen.includes(need), JSON.stringify(g.screen));
+    g.tools.down();
+    g.tools.close();
+    assert.ok(g.tools.note.includes(note), g.tools.note);
+  }
+});
+
+test('that the computer cannot be reached is said in the language of the screen', async () => {
+  const lost = "Can't reach the computer. Is the app running there, is it awake, and is the phone on the same Wi-Fi?";
+  for (const [lang, want] of [['zh', '连不上电脑'], ['zh-Hant', '連不上電腦'], ['en', "Can't reach the computer"]]) {
+    assert.ok(failure(lang, lost).startsWith(want), failure(lang, lost));
+    const g = shownBy(lost);
+    g.tools.take({ kind: 'practice', do: 'start', lang, who: 'A', about: 'B', opener: 'C?', turns: 3 });
+    g.tools.typed('hello');
+    await settle(); await settle();
+    assert.ok(g.screen.replace(/\n/g, ' ').includes(want), g.screen);
+  }
+  // every screen that shows why something failed goes through the same words
+  for (const f of ['app', 'builder', 'captions', 'cards', 'interpreter', 'kept', 'photo', 'practice', 'quiz', 'speak']) assert.match(readFileSync(new URL(`../glasses/${f}.js`, import.meta.url), 'utf8'), /failure\(/, f);
 });

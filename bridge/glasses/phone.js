@@ -84,6 +84,9 @@ export const FORMS = {
   'Model: {m} (cloud: {c})': '模型：{m}（云端：{c}）', 'Model: {m}': '模型：{m}', 'Hearing: {m}': '语音识别：{m}', 'Something went wrong on the computer ({n}). Try again.': '电脑出错了（{n}）。请再试一次。',
 };
 
+/** Why something failed, on a screen in lang: in Chinese where the list above has it, else as it came. */
+export const failure = (lang, message) => (String(lang).startsWith('zh') ? wordsIn(lang, ZH, FORMS)(message) : message);
+
 /** Paints the picture of an app, { shapes, bottom }, in the green of the glasses. Answers whether that worked. */
 export function paintOn(canvas, { shapes, bottom = '' }) {
   const sharp = 2;

@@ -4,6 +4,7 @@ import { cut, wrap, inLanguage, timeText, LINE_WIDTH } from './text.js';
 import { saidScene } from './scenes.js';
 import { canPaint } from './pick.js';
 import { keys as touches } from './menu.js';
+import { failure } from './phone.js';
 
 const PASS = 'pass', STAY = 'stay';        // as in index.js, which imports this file and so cannot be imported here
 
@@ -89,14 +90,14 @@ export default {
         if (!r) return;                                                    // it was not a yes, or a double tap called it off
         if (was.step === 'undo' || was.step === 'not') return;             // taken back meanwhile
         if (r.ok) was.step = 'done'; else { was.step = 'over'; was.why = was.lang.startsWith('zh') ? r.zh : r.en; }
-      }, (e) => { if (was.step === 'busy') { was.step = 'failed'; was.why = e.message; } }).then(() => { clearTimeout(slow); if (was.step !== 'undo' && was.step !== 'not') again(was); });
+      }, (e) => { if (was.step === 'busy') { was.step = 'failed'; was.why = failure(was.lang, e.message); } }).then(() => { clearTimeout(slow); if (was.step !== 'undo' && was.step !== 'not') again(was); });
     }
     /** No after a yes: "Not kept." is said only once the computer has taken it out again. */
     function undo() {
       const was = it; it.step = 'undo'; it.redo = undo;
       const slow = setTimeout(() => { if (it === was && it.step === 'undo') { it.step = 'failed'; it.why = w().slow; again(was); } }, SLOW_MS);
       send('kept-no', { id: it.id }).then((r) => { if (r.ok) was.step = 'not'; else { was.step = 'over'; was.why = was.lang.startsWith('zh') ? r.zh : r.en; } },
-        (e) => { was.step = 'failed'; was.why = e.message; }).then(() => { clearTimeout(slow); again(was); });
+        (e) => { was.step = 'failed'; was.why = failure(was.lang, e.message); }).then(() => { clearTimeout(slow); again(was); });
     }
 
     function move(by) {
@@ -148,7 +149,7 @@ export default {
         if (it.mode !== 'show') return yes();
         const was = it, question = it.ask;                                 // the same question, to the AI this time
         it.step = 'busy';
-        settled(() => { was.step = 'ask'; }).then((ok) => ok && it === was && send('kept-ask', { text: question }).then(() => { if (it === was && isOpen()) ask(question); }, (e) => { was.step = 'over'; was.why = e.message; again(was); }));
+        settled(() => { was.step = 'ask'; }).then((ok) => ok && it === was && send('kept-ask', { text: question }).then(() => { if (it === was && isOpen()) ask(question); }, (e) => { was.step = 'over'; was.why = failure(was.lang, e.message); again(was); }));
         return undefined;
       },
       untap,

@@ -5,6 +5,8 @@ import { canPaint } from './pick.js';
 import { thinkShapes, voiceWords } from './voice.js';
 import { cut, wrap, wrapDots, inLanguage, LINE_WIDTH } from './text.js';
 import { makeMenu, MENU_KEYS, spaced } from './menu.js';
+import { failure } from './phone.js';
+import { labelled } from './language.js';
 
 const WORDS = {
   en: {
@@ -89,14 +91,14 @@ export default {
       const t = w(), total = quiz.rest.of, paint = canPaint();
       if (writes()) return [cut(quiz.title), '', writes(), '', t.shut];
       if (quiz.menu) {
-        const words = [cut(quiz.title), `${t.score}: ${quiz.score}/${total}`, ...wrap(quiz.note || (quiz.score === total ? t.all : t.ended), LINE_WIDTH, 2), ...(quiz.mark ? [quiz.mark] : []), ...quiz.menu.lines(), inLanguage(MENU_KEYS, quiz.lang)];
+        const words = [cut(quiz.title), `${t.score}: ${quiz.score}/${total}`, ...wrap(failure(quiz.lang, quiz.note) || (quiz.score === total ? t.all : t.ended), LINE_WIDTH, 2), ...(quiz.mark ? [quiz.mark] : []), ...quiz.menu.lines(), inLanguage(MENU_KEYS, quiz.lang)];
         if (!paint) return words;
-        return scoreScene({ title: quiz.title, score: quiz.score, of: total, keys: words.at(-1), words, lines: [...wrapDots(quiz.note || (quiz.score === total ? t.all : t.ended), 318, 3), ...(quiz.mark ? [quiz.mark] : []), '', ...quiz.menu.lines()] });
+        return scoreScene({ title: quiz.title, score: quiz.score, of: total, keys: words.at(-1), words, lines: [...wrapDots(failure(quiz.lang, quiz.note) || (quiz.score === total ? t.all : t.ended), 318, 3), ...(quiz.mark ? [quiz.mark] : []), '', ...quiz.menu.lines()] });
       }
       const q = quiz.questions[quiz.n], head = `${t.question} ${quiz.n + 1}/${total}`, choice = (i) => cut(`${'ABCD'[i]}. ${q.choices[i]}`);
       if (quiz.answered) {
-        const right = quiz.at === q.right, words = [head, ...wrap(q.ask, LINE_WIDTH, 3), '', ...(quiz.at === q.right ? [t.right, choice(q.right)] : [`${t.wrong}`, choice(q.right), cut(`${t.yours} ${q.choices[quiz.at]}`)]), t.next];
-        return paint ? answerScene({ title: quiz.title, count: `${quiz.n + 1}/${total}`, ask: q.ask, right, said: right ? t.right : t.wrong, answer: q.choices[q.right], yours: right ? '' : `${t.yours} ${q.choices[quiz.at]}`, keys: t.next, page: `${quiz.n} answer`, words }) : words;
+        const right = quiz.at === q.right, words = [head, ...wrap(q.ask, LINE_WIDTH, 3), '', ...(quiz.at === q.right ? [t.right, choice(q.right)] : [`${t.wrong}`, choice(q.right), cut(labelled(t.yours, q.choices[quiz.at]))]), t.next];
+        return paint ? answerScene({ title: quiz.title, count: `${quiz.n + 1}/${total}`, ask: q.ask, right, said: right ? t.right : t.wrong, answer: q.choices[q.right], yours: right ? '' : labelled(t.yours, q.choices[quiz.at]), keys: t.next, page: `${quiz.n} answer`, words }) : words;
       }
       const words = [head, ...wrap(q.ask, LINE_WIDTH, 3), ...q.choices.map((c, i) => `${i === quiz.at ? '>' : '  '} ${'ABCD'[i]}. ${cut(c, LINE_WIDTH - 6)}`), t.quizKeys];
       return paint ? questionScene({ title: quiz.title, count: `${quiz.n + 1}/${total}`, ask: q.ask, choices: q.choices, at: quiz.at, keys: t.quizKeys, page: quiz.n, words }) : words;

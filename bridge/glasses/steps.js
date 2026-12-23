@@ -4,6 +4,7 @@
 import { stepScene } from './scenes.js';
 import { canPaint } from './pick.js';
 import { cut, wrap, clock, timeText, page, STAY, widthOf, inLanguage, LINE_WIDTH, LINES } from './text.js';
+import { labelled } from './language.js';
 
 const WORDS = {
   en: {
@@ -20,7 +21,7 @@ const WORDS = {
     writing: '第 {n} 步还在写……', broken: '后面的步骤没有收到。\n请再说一次。',
     offer: '开始{t}计时吗？', offerKeys: '轻点：开始   下滑：不用，下一步', runs: '计时：还剩 {t}', others: '第 {n} 步计时：还剩 {t}', named: '{n}，第 {k} 步', h: '小时', m: '分钟', s: '秒', over: '计时：时间到', full: '计时太多了。',
     done: '这是最后一步，完成了。', doneKeys: '轻点：关闭   上滑：返回', back: '轻点：回到第 {n} 步', backStart: '轻点：回到步骤', pages: '   滑动：第 {n}/{k} 页',
-    none: '还没有步骤。\n可以说“一步一步教我换轮胎”。', off: '步骤已关闭。', noStep: '没有第 {n} 步。', noTime: '这一步没有写时间。\n可以说“五分钟计时”。', note: '{n}：第{k}步',
+    none: '还没有步骤。\n可以说“一步一步教我换轮胎”。', off: '步骤已关闭。', noStep: '没有第 {n} 步。', noTime: '这一步没有写时间。\n可以说“五分钟计时”。', note: '{n}：第 {k} 步',
   },
   'zh-Hant': {
     of: '第 {n} 步，共 {k} 步', step: '第 {n} 步', need: '需要：', caution: '步驟由 AI 編寫，可能有錯。',
@@ -28,7 +29,7 @@ const WORDS = {
     writing: '第 {n} 步還在寫……', broken: '後面的步驟沒有收到。\n請再說一次。',
     offer: '開始{t}計時嗎？', offerKeys: '輕點：開始   下滑：不用，下一步', runs: '計時：還剩 {t}', others: '第 {n} 步計時：還剩 {t}', named: '{n}，第 {k} 步', h: '小時', m: '分鐘', s: '秒', over: '計時：時間到', full: '計時太多了。',
     done: '這是最後一步，完成了。', doneKeys: '輕點：關閉   上滑：返回', back: '輕點：回到第 {n} 步', backStart: '輕點：回到步驟', pages: '   滑動：第 {n}/{k} 頁',
-    none: '還沒有步驟。\n可以說「一步一步教我換輪胎」。', off: '步驟已關閉。', noStep: '沒有第 {n} 步。', noTime: '這一步沒有寫時間。\n可以說「五分鐘計時」。', note: '{n}：第{k}步',
+    none: '還沒有步驟。\n可以說「一步一步教我換輪胎」。', off: '步驟已關閉。', noStep: '沒有第 {n} 步。', noTime: '這一步沒有寫時間。\n可以說「五分鐘計時」。', note: '{n}：第 {k} 步',
   },
 };
 const fill = (s, values) => s.replace(/\{(\w)\}/g, (all, name) => values[name] ?? all);
@@ -116,7 +117,7 @@ export default {
         if (it.at === 0) {
           const foot = [...(it.mark ? [it.mark] : []), t.caution, t.firstKeys];
           const room = LINES - 2 - foot.length - (it.urgent ? 2 : 0);
-          return page([cut(it.title), ...(it.urgent ? wrap(t.urgent, LINE_WIDTH, 2) : []), '', ...(it.need.length ? wrap(`${t.need} ${it.need.join(it.lang === 'en' ? ', ' : '、')}`, LINE_WIDTH, room) : [])], foot);
+          return page([cut(it.title), ...(it.urgent ? wrap(t.urgent, LINE_WIDTH, 2) : []), '', ...(it.need.length ? wrap(labelled(t.need, it.need.join(it.lang === 'en' ? ', ' : '、')), LINE_WIDTH, room) : [])], foot);
         }
         if (it.at > many) {
           if (it.writing) return page([cut(it.title), '', '', fill(t.writing, { n: it.at })], [`${t.ask}   ${t.upBack}`]);

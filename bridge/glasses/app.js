@@ -7,6 +7,7 @@ import { listenShapes, thinkShapes, voiceWords } from './voice.js';
 import { canPaint } from './pick.js';
 import { shelf, row, ROWS } from './shelf.js';
 import { keys } from './menu.js';
+import { failure } from './phone.js';
 
 // The signs of the apps that came with CanUEven; an app without one shows its first letter.
 const SIGNS = { 'day-board': 'sun', 'draw-this': 'pencil', 'focus-tree': 'leaf', 'friend-sky': 'people', habits: 'check', 'last-time': 'drop', 'look-up': 'person', 'meeting-pilot': 'flag', 'mind-reader': 'star', 'next-meeting': 'calendar', promises: 'heart', 'ready-together': 'cup', score: 'plus', 'two-hour-plan': 'list', 'my-week': 'calendar', 'fair-talk': 'speech', 'work-bars': 'clock', 'spin-it': 'bolt', 'three-cards': 'moon' };
@@ -185,7 +186,7 @@ export default {
         if (!it && takeOver(() => visit(r.tool))) return;
         homeOf(r.tool.app.id, r.tool.view); remindersOf(r.tool.view);
         if (it === list) { it = under; under = null; }
-      }, (e) => { if (from === since) told(e.message); });
+      }, (e) => { if (from === since) told(failure(list.lang, e.message)); });
     }
 
     const ready = (run) => run.view && !run.over && !run.opening && it === run && isOpen();
@@ -349,7 +350,7 @@ export default {
         if (was.step !== 'ask') return undefined;
         was.step = 'busy';
         Promise.resolve(sure()).then((ok) => { if (ok) return it === was ? post('app-delete', { ticket: was.ticket }) : null; was.step = 'ask'; if (it === was) redraw(); return null; }).then((r) => { if (r && it === was && isOpen()) { it = null; tell(r.ok ? name(was.back ? t.isAway : t.removed, was.name) : t.late); } },
-          (e) => { if (it === was && isOpen()) { it = null; tell(e.message); } });
+          (e) => { if (it === was && isOpen()) { const why = failure(was.lang, e.message); it = null; tell(why); } });
         return undefined;
       },
       up() { if (it.mode === 'run') touch(it, 'up'); else if (it.mode === 'visit') undo(it); else if (it.mode === 'list' && !it.busy) it.at = (it.at || entries(it).length) - 1; },

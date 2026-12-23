@@ -7,6 +7,7 @@
 // this page's memory only and forgotten when the tool closes.
 import { cut, wrap, widthOf, clock, inLanguage, LINE_WIDTH, LINES } from './text.js';
 import { makePhrases, BYTES_A_SECOND, PAUSE } from './phrases.js';
+import { failure } from './phone.js';
 
 const MINUTE = 60000;
 export const LONGEST_ON = 30 * MINUTE;     // the microphone goes off after this, whatever happens
@@ -298,7 +299,7 @@ export default {
         if (s.stage === 'ask') return [s.listen ? t.along : t.captions, '', ...wrap(t.ask, LINE_WIDTH, 2), '', ...wrap(s.listen ? t.whatAlong : t.what, LINE_WIDTH, 2), '', t.begin];
         if (s.stage === 'starting') return [s.listen ? t.along : t.captions, '', t.starting];
         if (s.stage === 'off') {
-          const why = wrap(s.why === 'lost' && s.words ? s.words : t.why[s.why], LINE_WIDTH, 3), said = part(lines(), 0, TEXT_LINES - why.length - 1);
+          const why = wrap(s.why === 'lost' && s.words ? failure(s.lang, s.words) : t.why[s.why], LINE_WIDTH, 3), said = part(lines(), 0, TEXT_LINES - why.length - 1);
           return [t.off, ...why, ...(said.length ? ['', ...said] : []), t.again];
         }
         if (s.view === 'heard') {

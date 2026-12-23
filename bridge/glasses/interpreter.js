@@ -8,6 +8,8 @@ import { cut, wrap, widthOf, inLanguage, LINE_WIDTH, LINES } from './text.js';
 import { keys, touchWords } from './menu.js';
 import { canPaint } from './pick.js';
 import { listenScreen, startScreen, thinkScreen, pairPicture } from './voice.js';
+import { failure } from './phone.js';
+import { labelled } from './language.js';
 
 const MAX_MS = 29000, MAX_BYTES = 32000 * 30;     // a turn is sent by itself after this
 const FORGET_MS = 600000;                        // the last turn is forgotten after this
@@ -170,7 +172,7 @@ export default {
         if (off()) return;
         if (r.online) return askFirst(r.online, turn.side);
         phase = 'ready';
-        if (!r.text) { turn.failed = true; says = `${w().failed}\n${w().heard} ${turn.heard}`; return show(); }
+        if (!r.text) { turn.failed = true; says = `${w().failed}\n${labelled(w().heard, turn.heard)}`; return show(); }
         if (r.mark) talk.mark = r.mark;                                   // Work IQ was switched on meanwhile
         Object.assign(turn, r); next = turn.side === 'me' ? 'them' : 'me';
         show();
@@ -180,7 +182,7 @@ export default {
         // nobody has to say it twice: a swipe up sends the same again, as the same speaker's
         const words = pcm ? it.heard : '';
         it.retry = () => take({ sound: pcm, role, typed, side: it.side, heard: words });
-        phase = 'ready'; says = `${e.message}${it.heard && !(it.side === 'them' && talk.them.dark) ? `\n${w().heard} ${it.heard}` : ''}`; show();
+        phase = 'ready'; says = `${failure(talk.lang, e.message)}${it.heard && !(it.side === 'them' && talk.them.dark) ? `\n${labelled(w().heard, it.heard)}` : ''}`; show();
       }
     }
     /** What the wearer's sentence means when it is turned back. It never holds up the sentence itself. */
@@ -199,11 +201,11 @@ export default {
       const inPages = (lines, step = 1) => { const n = room - (room % step); for (let i = 0; i < lines.length; i += n) out.push(lines.slice(i, i + n)); };
       const marks = [turn.lost?.length ? cut(t.lost + turn.lost.join(', ')) : '', turn.same?.length ? cut(t.same + turn.same.join(', ')) : '', turn.check?.length && !turn.tried ? cut(t.numbers + turn.check.join('  ')) : '', talk.mark].filter(Boolean);
       if (me) {
-        const back = turn.tried ? wrap(turn.back ? `${t.means} ${turn.back}` : t.noBack, LINE_WIDTH, 40) : [t.checkBack];
+        const back = turn.tried ? wrap(turn.back ? labelled(t.means, turn.back) : t.noBack, LINE_WIDTH, 40) : [t.checkBack];
         const paired = sounds(turn.parts), said = talk.them.dark ? [t.onPhone] : paired ? rows(turn.parts) : wrap(turn.text, LINE_WIDTH, 60);
         // on one page if they fit there together: that is where a mistake is noticed
         // what was heard too: turning it back compares with that, so it cannot show a sentence that was misheard
-        const asHeard = turn.sound && !turn.phrase ? wrap(`${t.heard} ${turn.heard}`, LINE_WIDTH, 40) : [];
+        const asHeard = turn.sound && !turn.phrase ? wrap(labelled(t.heard, turn.heard), LINE_WIDTH, 40) : [];
         if (said.length + asHeard.length + back.length + marks.length < room) out.push([...said, '', ...asHeard, ...back, ...marks]);
         else { inPages(said, paired && !talk.them.dark ? 2 : 1); inPages([...asHeard, ...back, ...marks]); }
       } else inPages([...wrap(turn.text, LINE_WIDTH, 80), ...marks]);

@@ -24,6 +24,9 @@ export function wordsIn(lang, list, forms = {}) {
   };
 }
 
+/** A label and what follows it: a full-width colon already has its own room, so no space comes after it. */
+export const labelled = (label, rest) => `${label}${label.endsWith('：') ? '' : ' '}${rest}`;
+
 const KEY = 'canueven-language';
 /** 'en', 'zh' or 'zh-Hant': what was chosen on the screen, or else what the browser is in. */
 export function pageLanguage() {

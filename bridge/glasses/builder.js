@@ -1,6 +1,7 @@
 // An app that is being made: how far it is, the one question there may be, and "Next Up is ready.
 // Tap to open." It goes on behind other screens, and takes the display when there is something to say.
 import { cut, wrap, clock, inLanguage, LINE_WIDTH, LINES, PASS, STAY } from './text.js';
+import { failure } from './phone.js';
 
 const ASK_EVERY = 3000, GIVE_UP = 3 * 3600000;   // three apps in a row, each corrected three times by a slow model
 const EARLY_MS = 600;                      // a tap this soon was meant for what was on the display before
@@ -88,7 +89,7 @@ export default {
       was.step = 'busy';
       if (!await sure()) { was.step = 'ask'; if (shown === was) redraw(); return; }
       let got;
-      try { got = await post('builder-start', { ticket: was.ticket }); } catch (e) { got = { why: e.message }; }
+      try { got = await post('builder-start', { ticket: was.ticket }); } catch (e) { got = { why: failure(was.lang, e.message) }; }
       if (got.id) { watched.set(got.id, { lang: was.lang, since: now(), seenAt: now() }); askedAt = 0; look(); }
       if (shown !== was) return;                                           // something else is on the display: it says when it is ready
       startedAt = now();
