@@ -32,10 +32,10 @@ const VERBS = 'order|buy|pay|send|email|message|delete|book|cancel', VERBS_ZH = 
 const MORE = new RegExp(`(?:[,;] *|[ ](?:and|then|also|plus) +)(?:(?:and|then|also|please) +)*(${VERBS})\\b[^,.;]*|(?:然后|然後|并且|並且|并|並|再|，|,)\\s*(${VERBS_ZH})[^，,。；]*`, 'giu');
 const JOINT = /^(?:[,;，]\s*|\s*(?:and|then|also|plus|然后|然後|并且|並且|并|並|再)\s*)+/iu;
 // an order of its own that nobody here took: said as not done, beside the parts that are sure
-const CANNOT = new RegExp(`^(?:(?:please|also) )*(?:(?:${VERBS}|add|put|text|call(?! it\\b)|phone|ring|post|share|unlock|lock|remove|clear|reply|forward|schedule|reschedule|move|turn|switch|tell(?! me\\b)|stop|pause|resume|open|show(?! me\\b)|tick|cross|check off|take|mark|rename|snooze|remind|set|start|give me) |(?:${VERBS_ZH}|[给給].{1,12}(?:发|發|打)|把.{1,12}[放加倒发發送扔删刪划劃移清拿关關]|打电话|打電話|清空|划掉|劃掉|移|挪|停|关掉|關掉|打开|打開|提醒|叫我|告诉|告訴|回复|回覆|转发|轉發|(?:加|添)(?!.*(?:分|秒|小时|小時|时间|時間|钟|鐘))))`, 'iu');
+const CANNOT = new RegExp(`^(?:(?:please|also) )*(?:(?:${VERBS}|add|put|text|call(?! it\\b)|phone|ring|post|share|unlock|lock|remove|clear|reply|forward|schedule|reschedule|move|turn|switch|tell(?! me\\b)|stop|pause|resume|open|show(?! me\\b)|tick|cross|check off|take|mark|rename|snooze|remind|set|start|stick|throw|chuck|pop|give me) |(?:${VERBS_ZH}|[给給].{1,12}(?:发|發|打)|把.{1,12}[放加倒发發送扔删刪划劃移清拿关關]|打电话|打電話|清空|划掉|劃掉|移|挪|停|关掉|關掉|打开|打開|提醒|叫我|告诉|告訴|回复|回覆|转发|轉發|(?:加|添)(?!.*(?:分|秒|小时|小時|时间|時間|钟|鐘))))`, 'iu');
 // a timer with no length: asked for, not passed over
 const NO_LENGTH = /^(?:(?:please|also) )*(?:(?:set|start|put on|give me) (?:a |an |the )?)(?:([\p{L}-]+) )?timer(?: (?:for|on) (?:the |my )?([\p{L} -]{2,30}))?$|^(?:给|給)?(.{0,8}?)(?:计时|計時|设个?计时器|定个?计时器)$/iu;
-const TAKES_REST = /\b(?:remind|remember|note|write|jot|say|tell)\b|\b(?:minutes?|mins?|hours?|seconds?)\s+to\s+\p{L}|叫我|喊我|提醒|记|記|写|寫|告诉|告訴/iu;      // what follows these belongs to their words
+const TAKES_REST = /\b(?:promised?|remind|remember|note|write|jot|say|tell)\b|\b(?:minutes?|mins?|hours?|seconds?)\s+to\s+\p{L}|叫我|喊我|提醒|记|記|写|寫|告诉|告訴|答应|答應|承诺|承諾/iu;      // what follows these belongs to their words
 const done = new Map();                    // id -> { undos, until, undone }
 let last = null;                           // the order before, until the page says that its result was seen: { text, until, result, seen }
 
@@ -116,7 +116,7 @@ async function partly(parts, ctx, may, named) {
     // switched off is not "not understood": the whole order then says which switch (features/assistant.mjs)
     if (await byRule(part, { ...ctx, text: part }, () => true)) return null;
     if (bare && !/\d|minute|hour|second|分|秒|小时/i.test(p)) lines.push(say.howLong((bare[2] ?? bare[1] ?? bare[3] ?? '').trim()));
-    else if (CANNOT.test(p) || /(?:calendar|日历|日曆)/i.test(p)) { if (/^(?:(?:please|also) )*remind\b|^提醒/i.test(p)) lines.push(say.when); left.push(p); }
+    else if (CANNOT.test(p.replace(/^(?:昨天|前天)/u, '')) || /(?:calendar|日历|日曆)/i.test(p)) { if (/^(?:(?:please|also) )*remind\b|^(?:昨天|前天)?提醒/i.test(p)) lines.push(say.when); left.push(p); }
     else return null;
   }
   if (!sure.length || !(left.length || lines.length)) return null;

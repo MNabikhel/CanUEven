@@ -2,6 +2,8 @@
 // (and a third, for a question that looks everywhere, before the notes.)
 // The first is asked early, and only takes a sentence with several orders in it when it surely understands each one.
 // The second is asked last, before the model: for what no feature for one order wanted.
+import crypto from 'node:crypto';
+import takeback from './takeback.mjs';
 import { planEarly, planWide, planLate, run, undo, seen, forget } from '../assistant/index.mjs';
 import { planNamed, byService } from '../assistant/services.mjs';
 import { rows, setUse, mayUse } from '../assistant/allowed.mjs';
@@ -54,6 +56,31 @@ export const wholly = {
     const its = { ...ctx, text: plan.fixed };
     for (const feature of (ctx.features ?? []).filter((f) => f !== wholly)) { const asked = await feature.match?.(plan.fixed, its); if (asked) return feature.run(asked, its); }
     return { reply: await ctx.script(no) };
+  },
+};
+// "Put rice on my list and give me ten minutes" with the timers off: what may be done is done, and the other part is
+// named as not done, with the reason.
+export const partOff = {
+  name: 'assistant', quiet: true,
+  async match(text, ctx) {
+    const parts = ctx.maker?.answering?.() ? null : ways(text)[0];
+    if (!parts) return null;
+    const offs = [];
+    for (const part of parts) offs.push(await offPart(part, ctx));
+    if (!offs.some(Boolean) || offs.every(Boolean)) return null;
+    const rest = parts.filter((_, i) => !offs[i]).join(ctx.zh ? '，' : ' and '), its = { ...ctx, text: rest };
+    for (const feature of (ctx.features ?? []).filter((f) => ![partOff, wholly, takeback].includes(f))) {
+      const asked = await feature.match?.(rest, its);
+      if (asked) return { feature, asked, its, left: parts.map((part, i) => ({ part, off: offs[i] })).filter((l) => l.off) };
+    }
+    return null;
+  },
+  async run({ feature, asked, its, left }, ctx) {
+    const got = await feature.run(asked, its), lines = [];
+    for (const { part, off } of left) lines.push(await ctx.script(`${words(ctx).left(part.replace(/[\s,.，。]+$/u, ''))}${ctx.zh ? '' : ' '}${(await offSaid({ ...ctx, script: async (t) => t }, off)).reply}`));
+    const reply = [got.reply, ...lines].filter(Boolean).join('\n'), tool = got.tool, no = lines.map((text) => ({ from: '', text, no: true }));
+    if (!ctx.tools || !tool) return { ...got, reply };
+    return { ...got, reply, tool: tool.kind === 'did' ? { ...tool, lines: [...tool.lines, ...no] } : { kind: 'did', id: crypto.randomUUID(), lines: no, also: [tool], next: [], open: null, undo: true } };
   },
 };
 export const everywhere = { name: 'assistant', quiet: true, talks: true, match: planWide, run: several.run };
