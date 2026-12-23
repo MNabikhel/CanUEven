@@ -1,0 +1,125 @@
+{
+ "id": "en5",
+ "who": "A student cooking fried rice for a flatmate on a small budget",
+ "lang": "en",
+ "setup": {
+  "ai": "local",
+  "workiq": false,
+  "notes": false
+ },
+ "steps": [
+  {
+   "do": "say",
+   "text": "Walk me through making egg fried rice",
+   "expect": "The first step shows; the request reaches the model if it needs writing."
+  },
+  {
+   "do": "tap",
+   "expect": "It moves to the next step."
+  },
+  {
+   "do": "say",
+   "text": "Set a rice timer for twelve minutes",
+   "expect": "A rice timer starts and the steps are not lost."
+  },
+  {
+   "do": "say",
+   "text": "Go back",
+   "expect": "It goes back one step, or says how to."
+  },
+  {
+   "do": "say",
+   "text": "Stop",
+   "expect": "The steps close; the rice timer keeps running."
+  },
+  {
+   "do": "say",
+   "text": "How's the rice timer?",
+   "expect": "Time left on the rice timer."
+  },
+  {
+   "do": "say",
+   "text": "Can I swap spring onions for normal onions?",
+   "expect": "The question reaches the model and an answer shows."
+  },
+  {
+   "do": "say",
+   "text": "Add soy sauce, spring onions and frozen peas to the shopping list",
+   "expect": "Three items are added."
+  },
+  {
+   "do": "say",
+   "text": "Remove the peas",
+   "expect": "Frozen peas is removed."
+  },
+  {
+   "do": "say",
+   "text": "Undo that",
+   "expect": "Frozen peas is back on the list."
+  },
+  {
+   "do": "say",
+   "text": "Split 14 pounds 60 between 2",
+   "expect": "7.30 each."
+  },
+  {
+   "do": "say",
+   "text": "Add finish the lab report to my to-do list",
+   "expect": "On the to-do list."
+  },
+  {
+   "do": "say",
+   "text": "Remind me on Friday at noon to pay the rent",
+   "expect": "A reminder for Friday at 12:00 is confirmed."
+  },
+  {
+   "do": "say",
+   "text": "Make me an app that counts my push-ups",
+   "expect": "It says the app is being built and I can carry on asking things."
+  },
+  {
+   "do": "say",
+   "text": "What's a cheap dinner for tomorrow?",
+   "expect": "The question reaches the model and an answer shows while the app is still being made or after."
+  },
+  {
+   "do": "wait",
+   "text": "20",
+   "expect": "A line says the app is ready, or says plainly that it could not be built."
+  },
+  {
+   "do": "say",
+   "text": "Open the push up counter",
+   "expect": "The new app opens, or it says plainly there is no such app and what to do."
+  },
+  {
+   "do": "double_tap",
+   "expect": "Whatever is open closes."
+  },
+  {
+   "do": "say",
+   "text": "How long on the rice?",
+   "expect": "Time left, or that it has finished."
+  },
+  {
+   "do": "say",
+   "text": "Cancel all timers",
+   "expect": "All timers are cancelled."
+  },
+  {
+   "do": "say",
+   "text": "Clear my shopping list",
+   "expect": "The list is emptied, ideally after asking me to confirm."
+  },
+  {
+   "do": "say",
+   "text": "Undo",
+   "expect": "The three items come back."
+  },
+  {
+   "do": "say",
+   "text": "What's on my shopping list?",
+   "expect": "Soy sauce, spring onions and frozen peas."
+  }
+ ]
+}

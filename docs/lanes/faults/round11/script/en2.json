@@ -1,0 +1,128 @@
+{
+ "id": "en2",
+ "who": "A plumber in his van after the last job, then at the kitchen table",
+ "lang": "en",
+ "setup": {
+  "ai": "local",
+  "workiq": false,
+  "notes": false
+ },
+ "steps": [
+  {
+   "do": "type",
+   "text": "what is 18 times 45",
+   "expect": "810."
+  },
+  {
+   "do": "say",
+   "text": "What's 20 percent on top of 340?",
+   "expect": "408, or clearly 68 as the 20 percent."
+  },
+  {
+   "do": "say",
+   "text": "Add 15 mil copper pipe to my shopping list",
+   "expect": "15 mm copper pipe is on the shopping list, as one item."
+  },
+  {
+   "do": "say",
+   "text": "And PTFE tape and two radiator valves",
+   "expect": "Both are added to the shopping list, the two valves as one item."
+  },
+  {
+   "do": "say",
+   "text": "What's on the list?",
+   "expect": "The pipe, the tape and the two radiator valves."
+  },
+  {
+   "do": "say",
+   "text": "Take off the tape, I found some",
+   "expect": "The tape is removed; the rest stays."
+  },
+  {
+   "do": "say",
+   "text": "Add send Mrs Green her invoice to my to-do list",
+   "expect": "It goes on the to-do list."
+  },
+  {
+   "do": "say",
+   "text": "What's the usual pressure for a combi boiler?",
+   "expect": "The question reaches the model and an answer shows."
+  },
+  {
+   "do": "say",
+   "text": "Say that shorter",
+   "expect": "A shorter version of the same answer is asked for, not a new topic."
+  },
+  {
+   "do": "say",
+   "text": "Set a timer for thirty minutes for the oven",
+   "expect": "A thirty minute oven timer starts."
+  },
+  {
+   "do": "say",
+   "text": "Make it twenty five",
+   "expect": "The oven timer is now twenty five minutes, with no second timer."
+  },
+  {
+   "do": "say",
+   "text": "",
+   "expect": "Nothing was said: it says it heard nothing and I can try again."
+  },
+  {
+   "do": "say",
+   "text": "How long on the oven?",
+   "expect": "Time left on the oven timer, about twenty five minutes or a bit under."
+  },
+  {
+   "do": "say",
+   "text": "Remind me at 8 tomorrow morning to ring the merchant",
+   "expect": "A reminder for 8 tomorrow morning to ring the merchant is confirmed."
+  },
+  {
+   "do": "say",
+   "text": "What reminders do I have?",
+   "expect": "The merchant reminder for tomorrow at 8."
+  },
+  {
+   "do": "say",
+   "text": "Open Score",
+   "expect": "The Score app opens."
+  },
+  {
+   "do": "tap",
+   "expect": "The app responds to the tap, for example a point is counted."
+  },
+  {
+   "do": "swipe_up",
+   "expect": "The app responds to the swipe without closing."
+  },
+  {
+   "do": "double_tap",
+   "expect": "The app closes."
+  },
+  {
+   "do": "say",
+   "text": "How do I stop a toilet cistern filling all the time?",
+   "expect": "The question reaches the model and an answer shows."
+  },
+  {
+   "do": "double_tap",
+   "expect": "The answer is closed."
+  },
+  {
+   "do": "say",
+   "text": "I've sent Mrs Green her invoice",
+   "expect": "That to-do is ticked off or removed."
+  },
+  {
+   "do": "say",
+   "text": "Stop the oven timer",
+   "expect": "The oven timer is stopped."
+  },
+  {
+   "do": "say",
+   "text": "Any timers running?",
+   "expect": "No timers are running."
+  }
+ ]
+}

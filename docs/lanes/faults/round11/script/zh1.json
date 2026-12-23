@@ -1,0 +1,137 @@
+{
+ "id": "zh1",
+ "who": "A retired woman making dinner for her son's visit, first evening with the glasses",
+ "lang": "zh",
+ "setup": {
+  "ai": "local",
+  "workiq": false,
+  "notes": false
+ },
+ "steps": [
+  {
+   "do": "say",
+   "text": "你能帮我做些什么呀？",
+   "expect": "A short overview in Chinese of what the glasses can do"
+  },
+  {
+   "do": "say",
+   "text": "清蒸鲈鱼一般要蒸几分钟？",
+   "expect": "The question reaches the model; an answer in Chinese is shown"
+  },
+  {
+   "do": "say",
+   "text": "帮我定个八分钟的定时器，蒸鱼用",
+   "expect": "An 8 minute timer starts, named for the fish"
+  },
+  {
+   "do": "say",
+   "text": "再定一个四十分钟的，炖汤",
+   "expect": "A second 40 minute timer for the soup starts; the fish timer keeps running"
+  },
+  {
+   "do": "say",
+   "text": "鱼那个还剩多久？",
+   "expect": "Says the time left on the fish timer only, about 8 minutes"
+  },
+  {
+   "do": "say",
+   "text": "算了，鱼多蒸两分钟",
+   "expect": "The fish timer gets 2 more minutes (about 10 in total); the soup timer is unchanged"
+  },
+  {
+   "do": "say",
+   "text": "把葱、姜和蒸鱼豉油加到购物清单",
+   "expect": "Three separate items go on the shopping list: scallions, ginger, soy sauce for fish"
+  },
+  {
+   "do": "say",
+   "text": "再加一斤鸡蛋",
+   "expect": "One catty of eggs is added to the shopping list"
+  },
+  {
+   "do": "say",
+   "text": "姜不用买了，家里还有",
+   "expect": "Ginger is removed from the shopping list; the others stay"
+  },
+  {
+   "do": "say",
+   "text": "撤销",
+   "expect": "The removal is undone: ginger is back on the list"
+  },
+  {
+   "do": "say",
+   "text": "购物清单上有什么？",
+   "expect": "Lists scallions, ginger, fish soy sauce and eggs"
+  },
+  {
+   "do": "say",
+   "text": "冰箱里的剩菜能放几天？",
+   "expect": "The question reaches the model; an answer in Chinese"
+  },
+  {
+   "do": "tap",
+   "text": "",
+   "expect": "The answer stops or the screen goes back / starts listening without breaking anything"
+  },
+  {
+   "do": "double_tap",
+   "text": "",
+   "expect": "Recording or answer is cancelled; timers keep running"
+  },
+  {
+   "do": "say",
+   "text": "提醒我晚上九点给老姐打电话",
+   "expect": "A reminder for 9 pm to call her older sister is set and the time is confirmed"
+  },
+  {
+   "do": "say",
+   "text": "把炖汤的定时器取消掉",
+   "expect": "Only the soup timer is cancelled; the fish timer and the reminder stay"
+  },
+  {
+   "do": "say",
+   "text": "把洗衣机的定时器也取消了",
+   "expect": "Something that does not exist: says there is no washing machine timer, and cancels nothing else"
+  },
+  {
+   "do": "say",
+   "text": "还有哪些定时器？",
+   "expect": "Only the fish timer is listed (or says it has finished); no soup or washer timer"
+  },
+  {
+   "do": "say",
+   "text": "待办事项加一个：明天去交燃气费",
+   "expect": "A to-do item 'pay the gas bill tomorrow' is added, not to the shopping list"
+  },
+  {
+   "do": "say",
+   "text": "打开记分",
+   "expect": "The Score app opens on the glasses"
+  },
+  {
+   "do": "tap",
+   "text": "",
+   "expect": "The app reacts to the tap (a score goes up)"
+  },
+  {
+   "do": "double_tap",
+   "text": "",
+   "expect": "The app closes and returns to the main screen"
+  },
+  {
+   "do": "say",
+   "text": "儿子爱吃的糖醋排骨怎么做？",
+   "expect": "The question reaches the model; an answer in Chinese"
+  },
+  {
+   "do": "say",
+   "text": "停",
+   "expect": "The answer or whatever is running on screen stops; timers and lists are not deleted"
+  },
+  {
+   "do": "say",
+   "text": "我的待办事项有哪些？",
+   "expect": "Lists the to-do about the gas bill"
+  }
+ ]
+}

@@ -1,0 +1,130 @@
+{
+ "id": "en6",
+ "who": "A corner shop owner closing up and doing the order for the morning",
+ "lang": "en",
+ "setup": {
+  "ai": "local",
+  "workiq": false,
+  "notes": false
+ },
+ "steps": [
+  {
+   "do": "say",
+   "text": "What's 36 times 1.25?",
+   "expect": "45."
+  },
+  {
+   "do": "say",
+   "text": "Start a shopping list with crisps, lemonade and till rolls",
+   "expect": "The three items are on the shopping list."
+  },
+  {
+   "do": "say",
+   "text": "Add bin bags",
+   "expect": "Bin bags is added to the shopping list."
+  },
+  {
+   "do": "say",
+   "text": "No, take that off",
+   "expect": "Bin bags is removed; the other three stay."
+  },
+  {
+   "do": "say",
+   "text": "Put count the float on my to-do list",
+   "expect": "On the to-do list."
+  },
+  {
+   "do": "say",
+   "text": "And phone the bread delivery man",
+   "expect": "Added to the to-do list."
+  },
+  {
+   "do": "say",
+   "text": "Remind me in one minute to lock the back door",
+   "expect": "A reminder in one minute is confirmed."
+  },
+  {
+   "do": "say",
+   "text": "What can I write on a sign about new opening hours?",
+   "expect": "The question reaches the model and an answer shows."
+  },
+  {
+   "do": "wait",
+   "text": "75",
+   "expect": "The back door reminder appears."
+  },
+  {
+   "do": "say",
+   "text": "OK thanks",
+   "expect": "The reminder is cleared or a short friendly reply; nothing is added to any list."
+  },
+  {
+   "do": "say",
+   "text": "What is on my calendar tomorrow?",
+   "expect": "No calendar is connected: it says so and what to do, and invents no appointments."
+  },
+  {
+   "do": "say",
+   "text": "Set a timer",
+   "expect": "It asks how long, or says how to say it; no random timer starts."
+  },
+  {
+   "do": "say",
+   "text": "Five minutes",
+   "expect": "A five minute timer starts, or it is clear what to say to start one."
+  },
+  {
+   "do": "say",
+   "text": "Cancel that",
+   "expect": "The five minute timer is cancelled and nothing else."
+  },
+  {
+   "do": "say",
+   "text": "Open Day Board",
+   "expect": "The Day Board app opens; if it wants to look at something of mine it asks first."
+  },
+  {
+   "do": "double_tap",
+   "expect": "The app or its question closes without allowing anything."
+  },
+  {
+   "do": "say",
+   "text": "Make the till rolls two packs",
+   "expect": "The list shows two packs of till rolls, or it says how to change it."
+  },
+  {
+   "do": "say",
+   "text": "What's on my list?",
+   "expect": "Crisps, lemonade and till rolls, or it asks which list."
+  },
+  {
+   "do": "say",
+   "text": "What did I have to do again?",
+   "expect": "Count the float and phone the bread delivery man."
+  },
+  {
+   "do": "say",
+   "text": "Tick off count the float",
+   "expect": "That item is done; the other stays."
+  },
+  {
+   "do": "say",
+   "text": "How long do unopened cans of lemonade keep?",
+   "expect": "The question reaches the model and an answer shows."
+  },
+  {
+   "do": "swipe_down",
+   "expect": "The next page of the answer, if there is one; otherwise nothing odd happens."
+  },
+  {
+   "do": "say",
+   "text": "Forget everything",
+   "expect": "Conversation, timers and lists are cleared, after a confirm if it asks."
+  },
+  {
+   "do": "say",
+   "text": "What's on my shopping list?",
+   "expect": "The list is empty, or what remains if I did not confirm."
+  }
+ ]
+}

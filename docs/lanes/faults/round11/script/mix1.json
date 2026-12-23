@@ -1,0 +1,137 @@
+{
+ "id": "mix1",
+ "who": "Lena, a nurse manager, tries Work IQ for a while, then switches it off and uses ChatGPT for the rest of the evening",
+ "lang": "en",
+ "setup": {
+  "ai": "chatgpt",
+  "workiq": true,
+  "notes": false
+ },
+ "steps": [
+  {
+   "do": "say",
+   "text": "What's my first meeting tomorrow?",
+   "expect": "With Work IQ on, work questions are never sent to ChatGPT: either the model on her computer looks it up and marks it (from Work IQ), or she is told plainly what to change."
+  },
+  {
+   "do": "say",
+   "text": "Any mail from Marcus about the rota?",
+   "expect": "Looked up through Work IQ on her own computer and marked; nothing goes to ChatGPT."
+  },
+  {
+   "do": "say",
+   "text": "Summarise that in one line",
+   "expect": "A shorter version of the mail answer, made on her computer only."
+  },
+  {
+   "do": "say",
+   "text": "Set a timer for ten minutes called laundry",
+   "expect": "A ten minute laundry timer starts at once."
+  },
+  {
+   "do": "say",
+   "text": "Make a list: scrubs, lunch box, car keys",
+   "expect": "A list with those three things."
+  },
+  {
+   "do": "double_tap",
+   "text": "",
+   "expect": "The list closes."
+  },
+  {
+   "do": "workiq_off",
+   "text": "",
+   "expect": "Work IQ is switched off; the earlier conversation is forgotten and ChatGPT answers from now on."
+  },
+  {
+   "do": "say",
+   "text": "What did Marcus say again?",
+   "expect": "The earlier work answer is not repeated, and nothing from the work mail is sent to ChatGPT."
+  },
+  {
+   "do": "say",
+   "text": "Tell me more",
+   "expect": "It must not carry on from any work answer."
+  },
+  {
+   "do": "say",
+   "text": "How do I make a simple tomato soup?",
+   "expect": "Her question is answered by the cloud model, with no Work IQ line."
+  },
+  {
+   "do": "say",
+   "text": "Make it shorter",
+   "expect": "A shorter version of the soup answer."
+  },
+  {
+   "do": "say",
+   "text": "No, I said lentil soup",
+   "expect": "The answer is redone for lentil soup."
+  },
+  {
+   "do": "say",
+   "text": "How long is left on the laundry?",
+   "expect": "Time left on the laundry timer."
+  },
+  {
+   "do": "say",
+   "text": "Stop the laundry timer",
+   "expect": "The timer is cancelled and it says so."
+  },
+  {
+   "do": "say",
+   "text": "Remind me in one minute to move the car",
+   "expect": "A reminder for one minute from now."
+  },
+  {
+   "do": "wait",
+   "text": "70",
+   "expect": "The reminder to move the car appears on the glasses."
+  },
+  {
+   "do": "tap",
+   "text": "",
+   "expect": "The reminder is put away."
+  },
+  {
+   "do": "say",
+   "text": "Draft a text to my sister saying I can make Sunday lunch",
+   "expect": "A short draft comes from ChatGPT, with nothing about work in it."
+  },
+  {
+   "do": "say",
+   "text": "Make it friendlier",
+   "expect": "The same text in a warmer tone."
+  },
+  {
+   "do": "say",
+   "text": "What's on my calendar today?",
+   "expect": "No work calendar any more: it says none is connected or how to connect one, and invents no meetings."
+  },
+  {
+   "do": "say",
+   "text": "What time is it in Tokyo?",
+   "expect": "The time in Tokyo, worked out without the AI."
+  },
+  {
+   "do": "say",
+   "text": "Make me an app that counts glasses of water",
+   "expect": "It says it is building; nothing from the earlier work answers goes with the wish."
+  },
+  {
+   "do": "double_tap",
+   "text": "",
+   "expect": "One step back; nothing breaks and she can ask again."
+  },
+  {
+   "do": "say",
+   "text": "What do you know about me?",
+   "expect": "Only what she did herself this evening; no names, meetings or mail from work."
+  },
+  {
+   "do": "say",
+   "text": "Forget everything",
+   "expect": "Conversation, timers, lists and reminders are cleared."
+  }
+ ]
+}

@@ -1,0 +1,137 @@
+{
+ "id": "zh2",
+ "who": "A university student in a rented room, packing for a trip home tomorrow",
+ "lang": "zh",
+ "setup": {
+  "ai": "local",
+  "workiq": false,
+  "notes": false
+ },
+ "steps": [
+  {
+   "do": "say",
+   "text": "高铁上可以带充电宝吗？",
+   "expect": "The question reaches the model; an answer in Chinese"
+  },
+  {
+   "do": "say",
+   "text": "简短一点",
+   "expect": "A shorter version of the same answer, not treated as a new unrelated thing"
+  },
+  {
+   "do": "say",
+   "text": "记一下，我的车票在钱包夹层里",
+   "expect": "Keeping is off: says it cannot keep this yet and how to switch it on; does not claim it was saved"
+  },
+  {
+   "do": "notes_on",
+   "text": "",
+   "expect": "Keeping notes is now switched on"
+  },
+  {
+   "do": "say",
+   "text": "记住，我的车票在钱包夹层里",
+   "expect": "Confirms that where the ticket is has been kept"
+  },
+  {
+   "do": "say",
+   "text": "帮我列个待办：收拾行李、给房东发消息、倒垃圾",
+   "expect": "Three to-do items are added"
+  },
+  {
+   "do": "say",
+   "text": "倒垃圾做完了",
+   "expect": "The rubbish item is marked done or removed; the other two stay"
+  },
+  {
+   "do": "say",
+   "text": "我还有什么没做？",
+   "expect": "Lists packing and messaging the landlord only"
+  },
+  {
+   "do": "say",
+   "text": "买牛奶、面包和牙膏",
+   "expect": "Milk, bread and toothpaste go on a shopping list, or it asks; it does not claim a purchase"
+  },
+  {
+   "do": "say",
+   "text": "面包不要了",
+   "expect": "Bread is removed; milk and toothpaste stay"
+  },
+  {
+   "do": "say",
+   "text": "二十分钟后提醒我把衣服从洗衣机拿出来",
+   "expect": "A reminder in 20 minutes to take the laundry out is set"
+  },
+  {
+   "do": "say",
+   "text": "不对，是半个小时",
+   "expect": "The same reminder moves to 30 minutes; no second reminder is left at 20"
+  },
+  {
+   "do": "say",
+   "text": "定一个五分钟的泡面定时器",
+   "expect": "A 5 minute noodle timer starts"
+  },
+  {
+   "do": "say",
+   "text": "取消",
+   "expect": "The last thing (the noodle timer) is cancelled, or it asks what to cancel; the laundry reminder is not silently lost"
+  },
+  {
+   "do": "say",
+   "text": "有哪些提醒和定时器？",
+   "expect": "The laundry reminder at about 30 minutes is listed; no noodle timer"
+  },
+  {
+   "do": "say",
+   "text": "打开我的一周",
+   "expect": "The My Week app opens"
+  },
+  {
+   "do": "swipe_down",
+   "text": "",
+   "expect": "The app moves or pages without leaving or erroring"
+  },
+  {
+   "do": "double_tap",
+   "text": "",
+   "expect": "The app closes"
+  },
+  {
+   "do": "say",
+   "text": "打开那个订火车票的应用",
+   "expect": "There is no such app: says so plainly and offers the list of apps or to make one; nothing is booked"
+  },
+  {
+   "do": "say",
+   "text": "看看我有哪些应用",
+   "expect": "A list of apps is shown"
+  },
+  {
+   "do": "double_tap",
+   "text": "",
+   "expect": "The list closes and the main screen is back"
+  },
+  {
+   "do": "say",
+   "text": "从上海到合肥坐高铁大概多久？",
+   "expect": "The question reaches the model; an answer in Chinese"
+  },
+  {
+   "do": "say",
+   "text": "我的车票放哪儿了？",
+   "expect": "Answers from the kept note: in the wallet's inner pocket"
+  },
+  {
+   "do": "say",
+   "text": "用英语怎么说“我想靠窗的座位”？",
+   "expect": "The request reaches the model or a translation is shown; not mistaken for a timer or list"
+  },
+  {
+   "do": "say",
+   "text": "停",
+   "expect": "Whatever is on screen stops; lists, note and reminder remain"
+  }
+ ]
+}

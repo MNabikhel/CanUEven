@@ -1,0 +1,127 @@
+{
+ "id": "en4",
+ "who": "A retired man with a slow evening, a stew and a card game with his wife",
+ "lang": "en",
+ "setup": {
+  "ai": "local",
+  "workiq": false,
+  "notes": false
+ },
+ "steps": [
+  {
+   "do": "say",
+   "text": "Hello, can you hear me?",
+   "expect": "A friendly answer showing my words were heard."
+  },
+  {
+   "do": "say",
+   "text": "When is the best time to prune roses?",
+   "expect": "The question reaches the model and an answer shows."
+  },
+  {
+   "do": "say",
+   "text": "No, I said raspberries",
+   "expect": "The question is asked again about raspberries, not treated as something new with no meaning."
+  },
+  {
+   "do": "say",
+   "text": "Set a timer for the stew, one and a half hours",
+   "expect": "A stew timer of 90 minutes starts."
+  },
+  {
+   "do": "say",
+   "text": "Set another for the potatoes for twenty minutes",
+   "expect": "A second timer, potatoes, twenty minutes; the stew timer stays."
+  },
+  {
+   "do": "say",
+   "text": "How are my timers doing?",
+   "expect": "Both timers with their names and time left."
+  },
+  {
+   "do": "say",
+   "text": "Cancel the potato timer",
+   "expect": "Only the potato timer is cancelled."
+  },
+  {
+   "do": "say",
+   "text": "Undo",
+   "expect": "The potato timer comes back, or it says clearly that it cannot be undone and nothing else changes."
+  },
+  {
+   "do": "say",
+   "text": "I need stock cubes and a loaf of bread",
+   "expect": "Both go on the shopping list."
+  },
+  {
+   "do": "say",
+   "text": "Put ring my sister on my list of things to do",
+   "expect": "It goes on the to-do list."
+  },
+  {
+   "do": "say",
+   "text": "Remind me at half past nine tonight to take my tablets",
+   "expect": "A reminder for 9.30 tonight is confirmed."
+  },
+  {
+   "do": "say",
+   "text": "Actually make that ten o'clock",
+   "expect": "The tablets reminder moves to 10 tonight; there is only one."
+  },
+  {
+   "do": "say",
+   "text": "What reminders have I got?",
+   "expect": "One reminder, the tablets at 10."
+  },
+  {
+   "do": "say",
+   "text": "Show my apps",
+   "expect": "The apps are listed."
+  },
+  {
+   "do": "say",
+   "text": "Open Three Cards",
+   "expect": "The Three Cards app opens."
+  },
+  {
+   "do": "tap",
+   "expect": "The app responds."
+  },
+  {
+   "do": "swipe_down",
+   "expect": "The app responds or shows more; it stays open."
+  },
+  {
+   "do": "double_tap",
+   "expect": "The app closes."
+  },
+  {
+   "do": "tap",
+   "expect": "It starts listening."
+  },
+  {
+   "do": "double_tap",
+   "expect": "The recording is cancelled and nothing is sent."
+  },
+  {
+   "do": "say",
+   "text": "Where did I park the car?",
+   "expect": "Nothing was kept and keeping is off: it does not invent a place; it says so or the model simply gets the question."
+  },
+  {
+   "do": "say",
+   "text": "Stop the stew timer",
+   "expect": "The stew timer stops."
+  },
+  {
+   "do": "say",
+   "text": "What is 250 divided by 4?",
+   "expect": "62.5."
+  },
+  {
+   "do": "say",
+   "text": "What's on my shopping list?",
+   "expect": "Stock cubes and a loaf of bread."
+  }
+ ]
+}

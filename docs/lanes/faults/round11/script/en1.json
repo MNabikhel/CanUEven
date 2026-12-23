@@ -1,0 +1,133 @@
+{
+ "id": "en1",
+ "who": "A nurse home after a long shift, making pasta and sorting out tomorrow",
+ "lang": "en",
+ "setup": {
+  "ai": "local",
+  "workiq": false,
+  "notes": false
+ },
+ "steps": [
+  {
+   "do": "say",
+   "text": "What can you do?",
+   "expect": "A short plain list of things I can ask for."
+  },
+  {
+   "do": "say",
+   "text": "Set a pasta timer for ten minutes",
+   "expect": "A timer called pasta starts at ten minutes."
+  },
+  {
+   "do": "say",
+   "text": "Put milk, eggs and bananas on my shopping list",
+   "expect": "All three are on the shopping list, as separate items."
+  },
+  {
+   "do": "say",
+   "text": "What goes well with tomato pasta?",
+   "expect": "The question reaches the model and an answer shows."
+  },
+  {
+   "do": "say",
+   "text": "Add washing powder to the shopping list",
+   "expect": "Washing powder is added to the same list."
+  },
+  {
+   "do": "say",
+   "text": "Actually, undo that",
+   "expect": "Washing powder is taken off again; the other three stay."
+  },
+  {
+   "do": "say",
+   "text": "What's on my shopping list?",
+   "expect": "Milk, eggs and bananas."
+  },
+  {
+   "do": "say",
+   "text": "How long is left on the pasta?",
+   "expect": "The time remaining on the pasta timer."
+  },
+  {
+   "do": "say",
+   "text": "Remind me in two minutes to move the laundry",
+   "expect": "It confirms a reminder in two minutes to move the laundry."
+  },
+  {
+   "do": "say",
+   "text": "Add call the pharmacy to my to-do list",
+   "expect": "Call the pharmacy is on the to-do list, not the shopping list."
+  },
+  {
+   "do": "say",
+   "text": "Add book the car service to my to do list",
+   "expect": "The car service is added to the to-do list."
+  },
+  {
+   "do": "say",
+   "text": "How much water should an adult drink in a day?",
+   "expect": "The question reaches the model and an answer shows."
+  },
+  {
+   "do": "tap",
+   "expect": "If the answer is still coming, it stops; nothing else is lost."
+  },
+  {
+   "do": "wait",
+   "text": "125",
+   "expect": "The laundry reminder appears on the glasses."
+  },
+  {
+   "do": "tap",
+   "expect": "The reminder is cleared away and I am back to normal."
+  },
+  {
+   "do": "say",
+   "text": "Cancel the pasta timer",
+   "expect": "The pasta timer is cancelled."
+  },
+  {
+   "do": "say",
+   "text": "How long is left on the pasta?",
+   "expect": "It says there is no such timer running, not a made-up time."
+  },
+  {
+   "do": "say",
+   "text": "Cross eggs off the shopping list",
+   "expect": "Eggs is removed; milk and bananas stay."
+  },
+  {
+   "do": "say",
+   "text": "Remember that my locker code is on the blue card",
+   "expect": "Keeping notes is off, so it says so plainly and how to switch it on; nothing is saved."
+  },
+  {
+   "do": "say",
+   "text": "Show my apps",
+   "expect": "A list of the apps appears."
+  },
+  {
+   "do": "swipe_down",
+   "expect": "The list moves down to more apps."
+  },
+  {
+   "do": "double_tap",
+   "expect": "The list closes."
+  },
+  {
+   "do": "say",
+   "text": "What time is it in Manila?",
+   "expect": "The time in Manila."
+  },
+  {
+   "do": "say",
+   "text": "What have I got to do?",
+   "expect": "The to-do list: call the pharmacy and book the car service."
+  },
+  {
+   "do": "say",
+   "text": "I've called the pharmacy",
+   "expect": "Call the pharmacy is ticked off or removed; the car service stays."
+  }
+ ]
+}

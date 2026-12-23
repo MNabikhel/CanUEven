@@ -1,0 +1,123 @@
+{
+ "id": "en3",
+ "who": "A primary school teacher getting ready for the last day of term",
+ "lang": "en",
+ "setup": {
+  "ai": "local",
+  "workiq": false,
+  "notes": false
+ },
+ "steps": [
+  {
+   "do": "say",
+   "text": "Good evening, what day is it today?",
+   "expect": "Today's day and date."
+  },
+  {
+   "do": "say",
+   "text": "Give me three ideas for a quiet class game",
+   "expect": "The question reaches the model and an answer shows."
+  },
+  {
+   "do": "say",
+   "text": "Tell me more",
+   "expect": "More about the same class games."
+  },
+  {
+   "do": "say",
+   "text": "Add glue sticks and coloured card to my shopping list",
+   "expect": "Both are on the shopping list."
+  },
+  {
+   "do": "say",
+   "text": "Add print the certificates to my to-do list",
+   "expect": "On the to-do list."
+  },
+  {
+   "do": "say",
+   "text": "Also add water the class plant",
+   "expect": "Water the class plant joins the to-do list, not the shopping list."
+  },
+  {
+   "do": "say",
+   "text": "Set a timer for one minute",
+   "expect": "A one minute timer starts."
+  },
+  {
+   "do": "wait",
+   "text": "70",
+   "expect": "The glasses say the timer is finished."
+  },
+  {
+   "do": "tap",
+   "expect": "The finished timer is dismissed."
+  },
+  {
+   "do": "say",
+   "text": "What's on my to do list?",
+   "expect": "Print the certificates and water the class plant."
+  },
+  {
+   "do": "say",
+   "text": "Remind me in an hour to charge the class tablet",
+   "expect": "A reminder in one hour is confirmed."
+  },
+  {
+   "do": "say",
+   "text": "Cancel that",
+   "expect": "The tablet reminder is cancelled; lists are untouched."
+  },
+  {
+   "do": "say",
+   "text": "Do I have any reminders?",
+   "expect": "No reminders."
+  },
+  {
+   "do": "say",
+   "text": "How do you write thank you in Chinese?",
+   "expect": "Chinese characters for thank you are shown or the question reaches the model."
+  },
+  {
+   "do": "double_tap",
+   "expect": "The characters or answer close."
+  },
+  {
+   "do": "say",
+   "text": "Why do leaves change colour?",
+   "expect": "The question reaches the model and an answer shows."
+  },
+  {
+   "do": "say",
+   "text": "Open Spin It",
+   "expect": "The Spin It app opens."
+  },
+  {
+   "do": "tap",
+   "expect": "It spins or does its thing."
+  },
+  {
+   "do": "say",
+   "text": "Stop",
+   "expect": "The app or the spinning stops; no new question is sent to the model."
+  },
+  {
+   "do": "double_tap",
+   "expect": "I am back at the first screen, or asked whether to leave."
+  },
+  {
+   "do": "say",
+   "text": "Take coloured cards off my list",
+   "expect": "Coloured card is removed even though I said it slightly differently; glue sticks stay."
+  },
+  {
+   "do": "say",
+   "text": "Take the scissors off my shopping list",
+   "expect": "It says scissors are not on the list; nothing else is removed."
+  },
+  {
+   "do": "say",
+   "text": "Read me the shopping list",
+   "expect": "Glue sticks only."
+  }
+ ]
+}

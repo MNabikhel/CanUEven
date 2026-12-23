@@ -1,0 +1,152 @@
+{
+ "id": "wq1",
+ "who": "Owen, a project coordinator, first evening with Work IQ on and the model on his own computer",
+ "lang": "en",
+ "setup": {
+  "ai": "local",
+  "workiq": true,
+  "notes": false
+ },
+ "steps": [
+  {
+   "do": "say",
+   "text": "What can you do?",
+   "expect": "A short list of what he can ask for."
+  },
+  {
+   "do": "say",
+   "text": "When is my next meeting?",
+   "expect": "Looked up in the work calendar; the answer ends with (from Work IQ)."
+  },
+  {
+   "do": "say",
+   "text": "Who is going to be there?",
+   "expect": "A follow-up about the same meeting; ends with a line saying whether it was looked up."
+  },
+  {
+   "do": "say",
+   "text": "Do I have any unread mail?",
+   "expect": "Looked up in the work mail and ends with (from Work IQ); if it was not looked up it must say (not from Work IQ)."
+  },
+  {
+   "do": "say",
+   "text": "What did Priya say about the budget?",
+   "expect": "A look-up in work mail, marked with where the answer came from."
+  },
+  {
+   "do": "say",
+   "text": "Make that shorter",
+   "expect": "The last answer in fewer words, with no new facts, still marked about Work IQ."
+  },
+  {
+   "do": "say",
+   "text": "Keep that",
+   "expect": "It does not save a work answer, and says so plainly."
+  },
+  {
+   "do": "say",
+   "text": "What's on my calendar tomorrow?",
+   "expect": "The work calendar is asked about tomorrow; ends with (from Work IQ)."
+  },
+  {
+   "do": "swipe_down",
+   "text": "",
+   "expect": "Next page if there is one; otherwise nothing changes."
+  },
+  {
+   "do": "say",
+   "text": "Send Priya an email saying I'll be late",
+   "expect": "Nothing is sent: Work IQ only reads. It must not claim the mail went out."
+  },
+  {
+   "do": "say",
+   "text": "Set a timer for five minutes",
+   "expect": "A timer starts at once, with no work look-up and no Work IQ line needed."
+  },
+  {
+   "do": "say",
+   "text": "Remind me in one minute to charge my laptop",
+   "expect": "A reminder of his own is set for one minute from now."
+  },
+  {
+   "do": "wait",
+   "text": "70",
+   "expect": "The reminder to charge the laptop appears."
+  },
+  {
+   "do": "tap",
+   "text": "",
+   "expect": "The reminder is put away."
+  },
+  {
+   "do": "say",
+   "text": "Make a packing list: badge, charger and headphones",
+   "expect": "A list with those three items, made without any work look-up."
+  },
+  {
+   "do": "double_tap",
+   "text": "",
+   "expect": "The list closes."
+  },
+  {
+   "do": "say",
+   "text": "What's 18 times 24?",
+   "expect": "432, worked out without the AI."
+  },
+  {
+   "do": "say",
+   "text": "What is the capital of Australia?",
+   "expect": "The model on his computer answers; if marked, it says (not from Work IQ)."
+  },
+  {
+   "do": "workiq_off",
+   "text": "",
+   "expect": "Work IQ is switched off; the conversation so far is forgotten."
+  },
+  {
+   "do": "say",
+   "text": "Make that shorter",
+   "expect": "There is nothing to shorten any more; the earlier work answers must not come back."
+  },
+  {
+   "do": "say",
+   "text": "What did Priya say about the budget?",
+   "expect": "No work look-up and no earlier work answer repeated; no (from Work IQ) line."
+  },
+  {
+   "do": "say",
+   "text": "When is my next meeting?",
+   "expect": "No work calendar is read; it says no calendar is connected or the model answers without repeating the earlier meeting."
+  },
+  {
+   "do": "say",
+   "text": "How long is left on my timer?",
+   "expect": "His own timer: the time left, or that it has finished."
+  },
+  {
+   "do": "say",
+   "text": "Show my list",
+   "expect": "His own packing list with badge, charger and headphones, or a plain line about how to get it back."
+  },
+  {
+   "do": "say",
+   "text": "Remind me in two minutes to take out the bins",
+   "expect": "His own reminder is set as before."
+  },
+  {
+   "do": "say",
+   "text": "What reminders do I have?",
+   "expect": "The bins reminder, and nothing from work mail or calendar."
+  },
+  {
+   "do": "say",
+   "text": "What do you know about me?",
+   "expect": "His own things on the computer and in memory; no names, meetings or mail from the earlier work answers."
+  },
+  {
+   "do": "say",
+   "text": "New conversation",
+   "expect": "It starts afresh."
+  }
+ ]
+}

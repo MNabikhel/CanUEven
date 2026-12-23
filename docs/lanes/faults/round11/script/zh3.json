@@ -1,0 +1,142 @@
+{
+ "id": "zh3",
+ "who": "A father looking after his six-year-old daughter alone for an evening",
+ "lang": "zh",
+ "setup": {
+  "ai": "local",
+  "workiq": false,
+  "notes": false
+ },
+ "steps": [
+  {
+   "do": "say",
+   "text": "小朋友晚上几点睡比较好？",
+   "expect": "The question reaches the model; an answer in Chinese"
+  },
+  {
+   "do": "say",
+   "text": "详细说说",
+   "expect": "More detail on the same subject"
+  },
+  {
+   "do": "say",
+   "text": "定个十五分钟的定时器，让她看动画片",
+   "expect": "A 15 minute timer for cartoons starts"
+  },
+  {
+   "do": "say",
+   "text": "还有多长时间？",
+   "expect": "Says the time left, about 15 minutes"
+  },
+  {
+   "do": "say",
+   "text": "改成十分钟",
+   "expect": "The cartoon timer becomes 10 minutes; no second timer is created"
+  },
+  {
+   "do": "say",
+   "text": "停",
+   "expect": "Stops what is on screen or a ringing alert; it must not silently delete the running cartoon timer"
+  },
+  {
+   "do": "say",
+   "text": "定时器还在吗？",
+   "expect": "The cartoon timer is still running, about 10 minutes"
+  },
+  {
+   "do": "say",
+   "text": "购物清单加酸奶、香蕉和彩笔",
+   "expect": "Yoghurt, bananas and coloured pens are added to the shopping list"
+  },
+  {
+   "do": "say",
+   "text": "香蕉改成苹果",
+   "expect": "Bananas are replaced by apples; yoghurt and pens stay"
+  },
+  {
+   "do": "say",
+   "text": "撤销",
+   "expect": "The change is undone: bananas are back and apples are gone"
+  },
+  {
+   "do": "say",
+   "text": "给我看看购物清单",
+   "expect": "Shows yoghurt, bananas and coloured pens"
+  },
+  {
+   "do": "say",
+   "text": "加个待办，周五之前交幼儿园的表格",
+   "expect": "A to-do to hand in the kindergarten form before Friday is added"
+  },
+  {
+   "do": "say",
+   "text": "八点半提醒我给她刷牙",
+   "expect": "A reminder for 8:30 pm to brush her teeth is set"
+  },
+  {
+   "do": "say",
+   "text": "恐龙为什么灭绝了？",
+   "expect": "The question reaches the model; an answer in Chinese"
+  },
+  {
+   "do": "tap",
+   "text": "",
+   "expect": "The answer stops or listening starts; nothing breaks"
+  },
+  {
+   "do": "wait",
+   "text": "35",
+   "expect": "After the pause with nothing said, it says it heard nothing or returns quietly, without inventing a question"
+  },
+  {
+   "do": "double_tap",
+   "text": "",
+   "expect": "Back to the main screen; timer and lists are intact"
+  },
+  {
+   "do": "say",
+   "text": "打开抛硬币的那个转盘",
+   "expect": "The Spin It app opens, or it asks which app; not sent off as a plain question"
+  },
+  {
+   "do": "tap",
+   "text": "",
+   "expect": "The wheel spins or gives a result"
+  },
+  {
+   "do": "double_tap",
+   "text": "",
+   "expect": "The app closes"
+  },
+  {
+   "do": "say",
+   "text": "那个……嗯……算了，不用了",
+   "expect": "The hesitant cancel is taken as never mind: nothing is added, deleted or set"
+  },
+  {
+   "do": "say",
+   "text": "把购物清单清空",
+   "expect": "Clears the shopping list, possibly after asking to confirm; the to-do and reminder stay"
+  },
+  {
+   "do": "say",
+   "text": "不清了，撤销",
+   "expect": "The shopping list comes back with all three items"
+  },
+  {
+   "do": "say",
+   "text": "取消刷牙的提醒",
+   "expect": "The toothbrushing reminder is cancelled and this is confirmed"
+  },
+  {
+   "do": "say",
+   "text": "怎么给孩子讲一个关于月亮的睡前故事？",
+   "expect": "The question reaches the model; an answer in Chinese"
+  },
+  {
+   "do": "say",
+   "text": "我的待办有什么？",
+   "expect": "Shows the kindergarten form item"
+  }
+ ]
+}

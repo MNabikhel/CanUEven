@@ -1,0 +1,152 @@
+{
+ "id": "cg1",
+ "who": "Nadia, a florist, first evening with her own ChatGPT key, planning a quiet night and the weekend",
+ "lang": "en",
+ "setup": {
+  "ai": "chatgpt",
+  "workiq": false,
+  "notes": false
+ },
+ "steps": [
+  {
+   "do": "say",
+   "text": "What can you do?",
+   "expect": "A short list of what she can ask for, readable on the glasses, not sent off as an ordinary question."
+  },
+  {
+   "do": "say",
+   "text": "How long do cut tulips last in a vase?",
+   "expect": "Her question is shown, then an answer that comes from the cloud model."
+  },
+  {
+   "do": "swipe_down",
+   "text": "",
+   "expect": "The next page if the answer is long; otherwise nothing breaks and the answer stays."
+  },
+  {
+   "do": "say",
+   "text": "And what if I put them in the fridge overnight?",
+   "expect": "The follow-up reaches the model together with the tulip question before it."
+  },
+  {
+   "do": "say",
+   "text": "Write a short message to a customer saying her bouquet will be ready on Friday at noon",
+   "expect": "A draft of the message comes from the model."
+  },
+  {
+   "do": "say",
+   "text": "Make it shorter",
+   "expect": "The same draft comes back shorter; Friday at noon is still what it is about, not a new unrelated question."
+  },
+  {
+   "do": "say",
+   "text": "No, I said Saturday",
+   "expect": "The draft is redone with Saturday, not treated as a question about nothing."
+  },
+  {
+   "do": "say",
+   "text": "Set a pasta timer for nine minutes",
+   "expect": "A nine minute timer named pasta starts at once, without asking the AI."
+  },
+  {
+   "do": "say",
+   "text": "Set another timer for two minutes for the bread",
+   "expect": "A second timer runs next to the pasta one."
+  },
+  {
+   "do": "say",
+   "text": "How long is left on the pasta?",
+   "expect": "The time left on the pasta timer, a little under nine minutes."
+  },
+  {
+   "do": "say",
+   "text": "Cancel the bread timer",
+   "expect": "Only the bread timer stops; pasta keeps running."
+  },
+  {
+   "do": "say",
+   "text": "What's 15 percent of 64?",
+   "expect": "Exactly 9.6, worked out without the AI."
+  },
+  {
+   "do": "say",
+   "text": "Remind me in one minute to water the orchids",
+   "expect": "It confirms a reminder for one minute from now about watering the orchids."
+  },
+  {
+   "do": "wait",
+   "text": "70",
+   "expect": "The orchid reminder appears on the glasses with its words."
+  },
+  {
+   "do": "tap",
+   "text": "",
+   "expect": "The reminder is put away; nothing unexpected is sent to the cloud."
+  },
+  {
+   "do": "say",
+   "text": "Make a shopping list: ribbon, floral tape and lemons",
+   "expect": "A list of the three things is shown to tick off."
+  },
+  {
+   "do": "double_tap",
+   "text": "",
+   "expect": "The list closes and she is back one step."
+  },
+  {
+   "do": "say",
+   "text": "Remember that the shop's spare key is with Tom next door",
+   "expect": "Keeping is off, so it says how to switch that on, or asks first; it does not claim to have kept it, and the sentence is not sent to ChatGPT."
+  },
+  {
+   "do": "notes_on",
+   "text": "",
+   "expect": "Keeping is now switched on on the computer."
+  },
+  {
+   "do": "say",
+   "text": "Remember that the shop's spare key is with Tom next door",
+   "expect": "It shows the words and asks her to tap to keep them."
+  },
+  {
+   "do": "tap",
+   "text": "",
+   "expect": "It says the note is kept on her computer."
+  },
+  {
+   "do": "say",
+   "text": "Where is the spare key?",
+   "expect": "Her own note about Tom next door, answered on the computer; the note is not sent to ChatGPT."
+  },
+  {
+   "do": "say",
+   "text": "In my papers, what is the notice period for the shop lease?",
+   "expect": "It says she has added no paper (or how to add one); nothing about her papers goes to the cloud."
+  },
+  {
+   "do": "say",
+   "text": "Make me an app that counts the bouquets I finish",
+   "expect": "It says it is making the app and she can carry on; no personal notes go with the wish."
+  },
+  {
+   "do": "say",
+   "text": "What goes well with basil?",
+   "expect": "Answered normally while the app is being made."
+  },
+  {
+   "do": "wait",
+   "text": "20",
+   "expect": "The app is offered when ready, or a plain line says it could not be built and what to do."
+  },
+  {
+   "do": "say",
+   "text": "What did I ask you to remember?",
+   "expect": "The spare key note, shown from the computer and not sent to ChatGPT."
+  },
+  {
+   "do": "say",
+   "text": "Forget everything",
+   "expect": "Conversation, timers, lists and reminders are cleared; it says the kept note is still on the computer."
+  }
+ ]
+}
