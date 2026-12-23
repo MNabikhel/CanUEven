@@ -136,6 +136,8 @@ async function get(url, { accept = '', max = 2e6, timeoutMs = 20000 } = {}) {
   } catch (e) {
     const proxied = e.proxyKind ? proxyWords(e.proxyKind, 'GitHub') : '';
     if (proxied) throw Object.assign(new Error(proxied), { again: false });           // the proxy's no is final
+    // with NODE_USE_ENV_PROXY it is Node.js that goes through the proxy, and its no is told only further down
+    for (let x = e.cause; x; x = x.cause) if (/Proxy response \(\d+\)/.test(x.message)) throw Object.assign(new Error(proxyWords('refused', 'GitHub')), { again: false });
     // a certificate that is not yet or no longer good is most often this computer's clock
     if (/^CERT_(HAS_EXPIRED|NOT_YET_VALID)$/.test(e.cause?.code ?? '')) throw new Error("GitHub could not be reached safely: its certificate looks out of date to this computer. Check that the date and time on the computer are right (switch on automatic time), then try again.");
     if (/redirect/i.test(e.cause?.message ?? '')) throw new Error(SIGN_IN_PAGE);      // GitHub sends nobody elsewhere here
