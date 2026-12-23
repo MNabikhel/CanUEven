@@ -48,6 +48,7 @@ const fakeLm = http.createServer((req, res) => {
     if (/quiz/i.test(system)) return sse({ content: 'Q: Which planet is red?\nA) Mars\nB) Venus\nC) Saturn\nD) Earth\nRight: A' });
     if (/packing/i.test(question)) return sse({ content: '- socks\n- shirt\n- toothbrush' });
     if (/card/i.test(system + question)) return sse({ content: 'Mars = red planet\nVenus = hot planet\nJupiter = big planet\nSaturn = ringed planet\nMercury = small planet' });
+    if (/^Request: /m.test(question)) return sse({ content: 'none' });         // the assistant's own sorting, which looks nothing up
     const found = asked.messages.findLast((m) => m.role === 'tool');
     if (!found && asked.tools) return sse({ tool_calls: [{ index: 0, id: 'c1', type: 'function', function: { name: 'ask', arguments: '{"question":"next meeting"}' } }] });
     await held(res);                                                        // the look-up is done, the answer is being written
