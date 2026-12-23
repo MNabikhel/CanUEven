@@ -4,7 +4,7 @@
 
 In Listen along, one tap shows the question that was just asked. If a sentence in the person's own papers answers it, and
 the model on this computer says that it does, the sentence stands under the question, word for word, with the paper's name
-and page. Two papers that say two things are both shown. "What did I miss?" in Captions offers the same with a swipe down.
+and page, marked **Perhaps:** because it is sometimes the wrong one. Two papers that say two things are both shown. "What did I miss?" in Captions offers the same with a swipe down.
 The display says MIC ON while the microphone is on, and it listens no longer than before. Nothing heard or shown is saved.
 With the papers switched off under "What the assistant may use", nothing is looked for in them.
 
@@ -18,6 +18,22 @@ Rules that count words pick up to three nearby sentences and drop those they can
 yes counts.
 
 ## The numbers
+
+### With Qwen3 4B: about 1 shown sentence in 6 is wrong
+
+Qwen3 4B (Q4_K_M, on llama.cpp, thinking off), typed questions, the four sets the rules were not tuned on:
+
+| set | right | wrong sentence | shown where no paper answers | wrong second sentence | silent, of 80 with an answer |
+|---|---|---|---|---|---|
+| second | 20 | 1 | 2 | 0 | 59 |
+| third | 14 | 0 | 2 | 0 | 66 |
+| fourth | 12 | 3 | 0 | 0 | 65 |
+| fifth | 5 | 0 | 2 | 1 | 75 |
+
+That is far more than 1 wrong in 100 shown, so every sentence is marked "Perhaps:". The bigger model finds more than the
+3B one below and is also more ready to say yes. LM Studio itself was not tried.
+
+### With the 3B model
 
 Made-up questions over made-up papers, half with an answer. "Right" is out of those with an answer. The model was
 Qwen2.5 3B (4-bit), run here; **no other model was tried**, and one that says yes too readily would show wrong sentences.
@@ -46,8 +62,9 @@ a visit. The question and the paper's name stand beside the sentence, so it can 
 ## Left
 
 - Little is found, above all on the fairest set and in noisy Whisper.
-- The check uses the same model, one request at a time: a question the wearer asks while it runs can wait up to 6 seconds,
-  and while an answer is being written no sentence may come. Making the check give way needs a change in `server.mjs`.
+- The check gives way to the wearer: it is stopped, and its request ended, the moment anything of theirs wants the model,
+  and it never stands in front of it (`inTurn` and `onTheSide` in `server.mjs`). So while an answer is being written, or
+  when the wearer asks during the check, no sentence comes. Tried with a stand-in model, not with LM Studio.
 - While the model looks, nothing on the display says that a sentence may still come.
 - Talk in the same breath that names another thing can still bring up the wrong sentence.
 - Two questions asked one right after the other can be taken as one, and then no sentence is found.
@@ -55,17 +72,33 @@ a visit. The question and the paper's name stand beside the sentence, so it can 
 
 ## Not tried
 
-Real glasses, a real meeting, a real microphone, real voices, LM Studio itself, any model but the one above, Windows, macOS,
+Real glasses, a real meeting, a real microphone, real voices, LM Studio itself, other models than the two above, Windows, macOS,
 other Node versions, GitHub's runs. Two helpers who built none of it reviewed and tried it (with stand-in models, in the
-simulator); the last repairs after the second review have checks but were not read again by anyone else.
+simulator); the last repairs, the giving way and "Perhaps:" have checks but were not read again by anyone else, nor seen on a screen.
 
 ## Words for the main chat
 
-- docs/security.md, under Captions: "After your tap, the question that was heard is looked for in your own papers. A few
-  sentences that might answer it, with the question, go to the model on your computer, which says whether one does. They
-  never go to a cloud service, to another computer, or anywhere while Work IQ is on. Nothing of it is saved."
-- README, "What was tested": "What was I asked?" was checked with made-up questions over made-up papers, a small model and
-  a synthetic voice, not in a real meeting, with LM Studio or with real glasses.
+docs/security.md, under "What others say". Old:
+
+> What others say never goes to a cloud model or to a speech service on the internet. After a tap on "what did I miss?" your
+> own model gets the text, and LM Studio may write it to its log files.
+
+New:
+
+> What others say never goes to a cloud model or to a speech service on the internet. After a tap on "what did I miss?" your
+> own model gets the text. After a tap that shows a question you were asked, that question and a few sentences of your own
+> papers may go to the model on this computer, to check whether a sentence answers it: never to another computer, never to
+> a cloud service and not while Work IQ is on. CanUEven does not keep them. LM Studio may write them to its log files.
+
+"On this computer only" is true of the sentence check, not of the "what did I miss?" summary: your own model may be on
+another computer in your network, as before.
+
+Checked with stand-ins: with a cloud service chosen, a model elsewhere or Work IQ on, the check is not made (`overheard.test.mjs`,
+"no model that may confirm"); what was heard and the sentence are written nowhere and go to no other address (the watched
+test there; a helper also ran it with `LOG_TEXT=1` and found no words in the log).
+
+README, "What was tested": "What was I asked?" was checked with made-up questions over made-up papers, two small models
+(3B and 4B, not in LM Studio) and a synthetic voice, not in a real meeting or with real glasses.
 
 ## Files of others that were touched
 
