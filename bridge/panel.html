@@ -269,7 +269,7 @@
     .setup, .pair, .stage { grid-template-columns: minmax(0, 1fr); row-gap: 24px; }
     .setup { row-gap: 32px; }                                                 /* the white border of the code lies outside its column */
     .pair { row-gap: 16px; } .pair > :first-child { padding: 0; }
-    .setup .code { width: 240px; }
+    .setup .code { width: min(240px, calc(100vh - 48px)); }
     .three { gap: 24px 16px; }
     .home-shots .title { flex-wrap: wrap; } .home-shots .title b { font-size: 14px; line-height: 20px; } .home-shots .title small { display: none; }
     .home-shots { gap: 12px; }
@@ -534,7 +534,7 @@
             <summary><span>It does not connect</span><svg class="i turn" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8l4.5 4.5L14.5 8"/></svg></summary>
             <div class="in arrive">
               <p id="new-here" hidden>New here? Scan the code with the phone's camera first. The page it opens says what to do next.</p>
-              <p>No <b>Scan QR</b> button? Sign in once at <a class="text" href="https://hub.evenrealities.com" target="_blank" rel="noopener">hub.evenrealities.com</a> with your Even account, then close the Even app fully and open it again.</p>
+              <p>Is there no <b>Scan QR</b> button? Sign in once at <a class="text" href="https://hub.evenrealities.com" target="_blank" rel="noopener">hub.evenrealities.com</a> with your Even account, then close the Even app fully and open it again.</p>
               <p id="fw-note" hidden></p>
               <p id="vpn-note" hidden>A VPN is on here. Some work VPNs keep other devices out. If the phone cannot connect, that may be why: ask IT.</p>
             </div>
@@ -546,6 +546,8 @@
         </div>
       </div>
     </div>
+    <!-- asked once, when something can answer: panel/memory-ask.js -->
+    <div class="gap" id="memory-ask" style="max-width:34em" hidden></div>
   </section>
 
   <!-- ================= Try it: without the glasses; the sentences come from glasses/sayings.js (panel/look.js) ================= -->
@@ -605,7 +607,7 @@
         <p class="note" id="app-note" hidden></p>
         <div class="care" id="build-none" style="margin-top:16px" hidden>
           <p>There is no model to build apps with yet. Choose one:</p>
-          <p class="buttons" style="margin:12px 0 4px"><button class="btn" type="button" id="build-start">Start LM Studio's server</button><button class="btn" type="button" id="build-get" hidden>Get LM Studio</button><button class="btn" type="button" id="build-use-cloud">Use Claude or GPT</button></p>
+          <p class="buttons" style="margin:12px 0 4px"><button class="btn" type="button" id="build-start">Start LM Studio's server</button><button class="btn" type="button" id="build-get" hidden>Get LM Studio</button><button class="btn" type="button" id="build-use-cloud">Use Claude or ChatGPT</button></p>
           <p class="small bad" id="build-start-note" hidden></p>
         </div>
         <p class="care small" id="build-problem" style="margin-top:16px" hidden></p>
@@ -615,7 +617,7 @@
           <div role="radiogroup" aria-label="The model that builds">
             <label class="option" id="build-same"><input type="radio" name="build" value=""><span><span id="build-same-name"></span><small>It answers your questions too.</small></span></label>
             <label class="option"><input type="radio" name="build" value="lmstudio"><span>On this computer<small>Free and private. Good for simple apps.</small></span></label>
-            <label class="option"><input type="radio" name="build" value="cloud"><span>Claude or GPT<small id="build-about"></small></span></label>
+            <label class="option"><input type="radio" name="build" value="cloud"><span>Claude or ChatGPT<small id="build-about"></small></span></label>
           </div>
           <div class="arrive" id="build-cloud" style="margin-top:16px" hidden>
             <label class="small soft" id="build-key-name" for="build-key" style="display:block; margin-bottom:6px"></label>

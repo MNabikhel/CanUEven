@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { featureFor } from '../features/index.mjs';
+import { FEATURES, featureFor } from '../features/index.mjs';
 import { connectorsFor } from '../connectors/index.mjs';
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-chinese-'));
@@ -18,8 +18,11 @@ fs.writeFileSync(path.join(folder, 'remembered.json'), JSON.stringify({ on: true
 await connectorsFor(folder).addExample();
 const maker = { answering: () => '', current: () => ({ id: '', open: false }), names: () => [], jobs: () => [], job: () => null, news: () => ({ state: 'gone' }), look() {}, passed() {} };
 
+// without the layers for loose talk (features/talk.mjs, assistant.mjs; their own tests): these files hold the rules
+// that know a wish word for word, and features/chinese/
+const RULES = FEATURES.filter((f) => !f.talks);
 async function taken(s) {
-  const got = await featureFor(s, { text: s, zh: true, lang: 'zh', typed: true, tools: true, folder, appsFolder: path.join(root, 'apps'), script: (t) => t, about: null, cfg: { workIq: false }, maker, later: () => ({ lang: 'zh', script: (t) => t, folder, appsFolder: path.join(root, 'apps'), cfg: { workIq: false } }) });
+  const got = await featureFor(s, { text: s, zh: true, lang: 'zh', typed: true, tools: true, folder, appsFolder: path.join(root, 'apps'), script: (t) => t, about: null, cfg: { workIq: false }, maker, later: () => ({ lang: 'zh', script: (t) => t, folder, appsFolder: path.join(root, 'apps'), cfg: { workIq: false } }) }, RULES);
   return got ? { who: `${got.feature.name}:${got.asked.kind ? `${got.asked.kind}.` : ''}${got.asked.do}`, asked: got.asked } : { who: '', asked: {} };
 }
 const dir = fileURLToPath(new URL('./fixtures/chinese/', import.meta.url));

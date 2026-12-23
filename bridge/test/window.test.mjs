@@ -427,7 +427,7 @@ test('switched on in Settings: its parts are fetched, then the program, and it o
   const p = project({ settings: 'OWN_WINDOW=1\n' });
   const said = p.start('works');
   assert.match(said, /App window: {2}switched on in Settings\. Fetching its parts into this folder \(one time\)/);
-  assert.deepEqual(p.npmCalls(), ['install --no-audit --no-fund'], 'all the parts this time, the window\'s included');
+  assert.deepEqual(p.npmCalls().map((c) => c.replace(/ --maxsockets=.*/, '')), ['install --no-audit --no-fund'], 'all the parts this time, the window\'s included');
   assert.match(said, /App window: {2}fetching it into this folder \(about 100 MB, one time\)/);
   assert.match(said, /It is open\./);
   assert.doesNotMatch(said, /THE APP STARTED, FOR THE WEB BROWSER/);

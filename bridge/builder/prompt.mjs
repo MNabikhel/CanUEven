@@ -5,6 +5,7 @@
 import fs from 'node:fs';
 import { splitReply } from '../lib.mjs';
 import { kindsOf } from './kinds.mjs';
+import { checkHears, hearsOf } from '../glassapps/hears.mjs';
 
 export const MAX_CODE = 100 * 1024;
 let api = '';
@@ -81,11 +82,52 @@ Only start, tap, up, down and tick are called by the glasses; other functions ru
 
 `;
 
+// ---- what an app declares for the assistant (glassapps/api.md, "hears"): this part, declared() and hearsIn() ----
+// Short: a model on this computer has little room (test/assistant-kit.test.mjs counts it).
+export const HEARS_PART = `# Sentences with the app's name
+
+"Add ten to Push-ups" works while the app is closed. If the app counts, keeps or starts something, put a few such sentences after USES, in English and Chinese, without the app's name:
+
+HEARS: add {number}
+HEARS: 加{number}个
+ASKS: how many have I done
+ASKS: 我做了多少个
+
+HEARS changes something, ASKS only looks. Gaps: {number}, {text}, {name}. No commas. said gets them, and runs instead of start:
+
+  said(g, words, found) {   // found.ask, found.number, found.text, found.name
+    const n = g.load('n', 0) + (found.ask ? 0 : found.number);
+    if (!found.ask) g.save('n', n);
+    return g.lang === 'en' ? \`\${n} so far\` : \`一共\${n}个\`;
+  },
+
+It answers how things stand now, or false: not for this app. No g.ask, g.use or g.listen here. found.say is the line. (The answers below leave these lines and said out. Do not.)`;
+/** The lines of an app as the model writes them. */
+const declared = (app) => hearsOf(app, { named: true }).map((l) => `${l.ask ? 'ASKS' : 'HEARS'}: ${l.say}`);
+/** HEARS and ASKS of a reply as `hears`, or null. A line that cannot be used is left out: it never costs the person the app. */
+function hearsIn(lines) {
+  const out = { en: [], zh: [] };
+  for (const l of lines) {
+    const m = l.length < 400 && /^(HEARS|ASKS)\b[^:：]{0,12}[:：](.+)$/i.exec(l);
+    if (!m) continue;
+    // several in one line, with | between them; one inside brackets belongs to the sentence
+    const says = m[2].replace(/\([^()]*\)|\[[^[\]]*\]/g, (x) => x.replaceAll('|', '\0')).split('|')
+      .map((x) => x.replaceAll('\0', '|').replace(/\{\s*(\w+)\s*\}/g, (_, gap) => `{${gap.toLowerCase()}}`).replace(/^[\s"'“”`*]+|[\s"'“”`*.!?。！？…]+$/g, '')).filter(Boolean);
+    if (says.length === 1 && /^(?:none|nothing|no|n\/a|-)$/i.test(says[0])) continue;
+    const mine = says.map((say) => [/\p{Script=Han}/u.test(say) ? 'zh' : 'en', /^a/i.test(m[1]) ? { say, ask: true } : say]);
+    try { for (const [lang, line] of mine) checkHears({ [lang]: [line] }); } catch { continue; }
+    for (const [lang, line] of mine) if (out[lang].length < 8 && !out[lang].some((x) => (x.say ?? x) === (line.say ?? line))) out[lang].push(line);
+  }
+  return checkHears(out);
+}
+
 // A wish for something the wearer tells: then the one example of a small model is the app that listens
 const TELLS = /\b(?:says?|tells?|speak|talk|dictate|call out|log|notes?|notebook|write down|jot|lists?|records?|diary|journal|spen[dt]|expenses?|names?|who|remember)\b|[说說讲講记記]|告[诉訴]|清[单單]|花了/i;
 const example = (n) => `# A complete answer\n\nThe wish: ${EXAMPLES.split('\n\nThe wish: ')[n]}`;
 /** short: for a model on this computer, which has less room: one of the examples, the one nearest to the wish. */
-export const instructions = ({ short = false, wish = '' } = {}) => `${RULES}${theApi()}\n\n${short ? example(TELLS.test(wish) ? 4 : 1) : EXAMPLES}`;
+/** A model on this computer is told the names of the choices, so it is not told how to fetch them: it has less room. */
+const ownApi = () => theApi().replace(/^\| `await g\.choices\(.*\n/m, '').replace('`g.use`, `g.choices`, `g.has`', '`g.use`, `g.has`');
+export const instructions = ({ short = false, wish = '' } = {}) => `${RULES}${short ? ownApi() : theApi()}\n\n${HEARS_PART}\n\n${short ? example(TELLS.test(wish) ? 4 : 1) : EXAMPLES}`;
 
 // All are run by the checks (test/builder.test.mjs), like any app a model writes.
 export const EXAMPLES = ours('./examples.md').trim();
@@ -99,7 +141,7 @@ export function connectorText(connected, wish = '', most = 24000) {
   const all = connected.map((c) => ({ ...c, tools: c.tools.filter((t) => t.on !== false) })).filter((c) => c.tools.length);
   if (!all.length) return 'Connectors: none is connected. The app cannot use g.use.';
   const wanted = words(wish), close = (c, t) => [...words(`${c.name} ${t.name} ${t.title} ${t.about}`)].filter((w) => wanted.has(w)).length;
-  const field = (a) => `${a.name}${a.needed ? '' : '?'}: ${a.choices?.length ? a.choices.map((x) => JSON.stringify(x)).join(' | ') : a.type}${a.least === undefined ? '' : ` from ${a.least}`}${a.most === undefined ? '' : ` up to ${a.most}`}${a.about ? ` (${oneLine(a.about, 200)})` : ''}`;
+  const field = (a) => `${a.name}${a.needed ? '' : '?'}: ${a.unnamed ? `one of ${a.choices.length} choices (get them with g.choices(connector, tool, "${a.unnamed}"))` : a.choices?.length ? a.choices.map((x) => JSON.stringify(x)).join(' | ') : a.type}${a.least === undefined ? '' : ` from ${a.least}`}${a.most === undefined ? '' : ` up to ${a.most}`}${a.about ? ` (${oneLine(a.about, 200)})` : ''}`;
   const blocks = all.flatMap((c) => c.tools.map((t) => ({ c, near: close(c, t),
     text: `- ${c.id} | ${t.name}: ${oneLine(t.about || t.title, 500)} ${t.reads ? 'Only looks.' : 'Changes something.'}\n  arguments: ${t.args?.length ? t.args.map(field).join('; ') : 'none'}` })));
   // Too many for the room there is: the ones that sound like the wish first, and the order kept
@@ -111,13 +153,22 @@ export function connectorText(connected, wish = '', most = 24000) {
     ...(left ? [`(${left} more tools are left out here.)`] : [])].join('\n');
 }
 
+/** For a model in the cloud: the choices of a field can be the person's own names (their projects, their lists). It gets
+ *  made-up ones in their place, also in the trial run, and the app asks for the real ones when it runs. */
+export function withoutNames(connected) {
+  const args = (list, at) => list.map((a) => ({ ...a,
+    ...(a.choices?.some((x) => typeof x === 'string') ? { choices: a.choices.map((_, i) => `choice ${i + 1}`), unnamed: `${at}${a.name}` } : {}),
+    ...(a.fields ? { fields: args(a.fields, `${at}${a.name}.`) } : {}) }));
+  return connected.map((c) => ({ ...c, tools: c.tools.map((t) => (t.args ? { ...t, args: args(t.args, '') } : t)) }));
+}
+
 const LANGUAGE = { en: 'English', zh: 'Simplified Chinese', 'zh-Hant': 'Traditional Chinese' };
 /** The conversation for a new app, or for a change to one. */
 export function firstMessage({ wish, lang = 'en', connected = [], current = null, asked = null, most }) {
   const lines = [connectorText(kindsOf(connected).told, wish, most), `The wearer's language: ${LANGUAGE[lang] ?? 'English'}.`, ''];
   if (current) {
     lines.push('Here is an app that exists:', '', `NAME: ${current.name}`, `ABOUT: ${current.about}`,
-      ...current.uses.flatMap((u) => u.tools.map((t) => `USES: ${u.connector} | ${t} | ${u.why}`)), '```js', current.code.trim(), '```', '',
+      ...current.uses.flatMap((u) => u.tools.map((t) => `USES: ${u.connector} | ${t} | ${u.why}`)), ...declared(current), '```js', current.code.trim(), '```', '',
       `The wearer wants this changed: ${wish}`, '',
       'Change only that and what follows from it, and keep the name unless they ask for another. Keep reading what the app has already saved: the same keys, the same form. Answer with the complete new app in the same form as before.');
   } else lines.push(`The wearer's wish: ${wish}`);
@@ -129,7 +180,7 @@ export function firstMessage({ wish, lang = 'en', connected = [], current = null
 }
 /** What the trial run found, sent back to the model. again: the same faults as in the try before. runs: the app works, so
  *  the model may say that it finds no fault. */
-export const fixMessage = (problems, again = false, runs = false) => (again ? 'The last correction changed nothing about this, so the cause is somewhere else than where you looked. Go through the code step by step for the touches named here, and write that part in a new way.\n\n' : '') + `I ran the app with made-up touches and made-up answers. This went wrong:\n\n${problems.map((p) => `- ${p}`).join('\n')}\n\nFind the cause, correct it, and answer with the complete corrected app in the same form (NAME, ABOUT, USES, code).${runs ? '\n\nThe trial can be wrong. If you have gone through the code for what is named here and it does what it should, do not change it: answer with one line, NO FAULT: and the reason in one sentence.' : ''}`;
+export const fixMessage = (problems, again = false, runs = false) => (again ? 'The last correction changed nothing about this, so the cause is somewhere else than where you looked. Go through the code step by step for the touches named here, and write that part in a new way.\n\n' : '') + `I ran the app with made-up touches and made-up answers. This went wrong:\n\n${problems.map((p) => `- ${p}`).join('\n')}\n\nFind the cause, correct it, and answer with the complete corrected app in the same form (NAME, ABOUT, USES, HEARS, ASKS, code).${runs ? '\n\nThe trial can be wrong. If you have gone through the code for what is named here and it does what it should, do not change it: answer with one line, NO FAULT: and the reason in one sentence.' : ''}`;
 
 const marks = (s) => s.trim().replace(/^[*\s]+/, '').replace(/[*]+$/, '').trim();
 /** Without what a model can fill pages with: more than two empty lines in a row. */
@@ -175,5 +226,6 @@ export function readReply(reply, { wish = '', known = null } = {}) {
   const clean = (s) => s.replace(/^["'“”`]+|["'“”`.。]+$/g, '').trim();
   const guess = wish.replace(/^(?:an?|the)\s+/i, '').replace(/^(?:app|tool)\s+(?:that|which|to|for)\s+/i, '');
   const name = oneLine(clean(line('NAME')) || known?.name || guess, 40);
-  return { about: { kind: 'glasses', name: name.charAt(0).toUpperCase() + name.slice(1), about: oneLine(line('ABOUT') || known?.about || wish, 160), uses }, code };
+  const hears = hearsIn(lines);
+  return { about: { ...(hears ? { hears } : {}), kind: 'glasses', name: name.charAt(0).toUpperCase() + name.slice(1), about: oneLine(line('ABOUT') || known?.about || wish, 160), uses }, code };
 }

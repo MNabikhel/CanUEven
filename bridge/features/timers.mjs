@@ -18,7 +18,7 @@
 // A start or a stop can have instead: [{ seconds, label }] (server.mjs adds it): the timers of a
 // misheard request. A start takes their place; a stop only takes them away, and the page shows the reply.
 import { isChinese } from '../lib.mjs';
-import { lengthOfTime, short, tidy, bare, bareZh } from './said.mjs';
+import { lengthOfTime, number, short, tidy, bare, bareZh } from './said.mjs';
 import { HOUR, T, ZH_HOUR, clockOf, zhClockOf, nextTime, timeIn } from './hours.mjs';
 import connect from './connect.mjs';
 import { tableInTaiwan } from './taiwan.mjs';
@@ -30,8 +30,13 @@ export const MOST_TIMERS = 8;              // at once (glasses/timer.js holds to
 export function timerRequest(text) {
   const s = String(text ?? '');
   if (!s.trim() || s.length > 300) return null;
-  return isChinese(s) ? zhTimer(s) : enTimer(s);
+  const asked = isChinese(s) ? zhTimer(s) : enTimer(s);
+  // "start captions and a timer for ten minutes" is two orders, not a timer called "captions and a"
+  const two = asked && !/remind|提醒/i.test(s) && [asked, ...(asked.timers ?? [])].some((t) => TWO_ORDERS.test(t.label ?? t.name ?? ''));
+  return two ? null : asked;
 }
+// what no name of a timer holds, though "fish and chips" and "wash and dry" do
+const TWO_ORDERS = /(?:^|\s)(?:and|then|plus)(?:\s+(?:also|then))?\s+(?:(?:set|start|run|give|make|create|add|put|open)\b|(?:a|an)$)|(?:and|plus)\s+(?:(?:another|one more)\b|(?:a|an)\s+(?:[\w-]+\s+){0,2}(?:timer|countdown|alarm)\b|tell\s+me\b)|[.!?]\s+(?:and|also|then)\b|^please\b|然后|接着|[并並](?:且)?[定设設开開]|再[定设設开開来來]/i;
 
 /** The sentence with every length of time as "~", and the lengths. */
 function masked(s) {
@@ -54,7 +59,7 @@ const VERB = '(?:(?:set|start|give|make|begin|create|run|do|put|add)(?: me| up| 
 const A = "(?:an?\\s+|at\\s+|the\\s+|my\\s+|another\\s+|one more\\s+|new\\s+|second\\s+)*";
 const NAMED = `((?!~|for\\b|me\\b|my\\b|a\\b|the\\b)[\\w'&-]+(?: (?!for\\b|about\\b|with\\b|on\\b|of\\b|timer|alarm)[\\w'&-]+){0,3}?)`;
 // ("from the pasta" is what the speech model makes of "for the pasta")
-const FOR = '(?:\\s*,?\\s*(?:for|from|to|called|named|labell?ed|,)\\s*(?:the\\s+|my\\s+)?([^~]+))?';
+const FOR = '(?:\\s*,?\\s*(?:for|from|to|called|named|labell?ed|on(?= the )|,)\\s*(?:the\\s+|my\\s+)?([^~]+))?';
 /** One timer in a masked sentence with one "~": its name ('' for none), or null. */
 function enOne(m, verb = `${VERB}?`) {
   for (const shape of [
@@ -144,6 +149,9 @@ function enClock(said) {
   if (!alarm) return null;
   // "Set a timer for 5" is not a time of day: only "minutes" was left out
   if (/^timer/i.test(alarm[1]) && new RegExp(`^(?:\\d+|${HOUR})(?: to .+)?$`, 'i').test(alarm[2])) return null;
+  // "a timer for 10 minutes ..." is never a time of day, and one for days is too long
+  if (/^timer/i.test(alarm[1]) && /^(?:about |another )?(?:an?|one|two|three|\d+) (?:days?|weeks?)\b/i.test(alarm[2])) return { kind: 'timer', do: 'tooLong' };
+  if (/^timer/i.test(alarm[1]) && /^(?:about |another )?[\w-]+(?: (?:hundred|thousand))? (?:hours?|minutes?|mins?|seconds?|secs?)\b/i.test(alarm[2])) return null;
   const when = reminder(whenAndWhat(`at ${alarm[2]}`));
   return !when || (when.do === 'far' && /^timer/i.test(alarm[1])) ? when : /^timer/i.test(alarm[1]) ? when : { kind: 'timer', do: 'alarm' };
 }
@@ -158,7 +166,11 @@ const DOES = [
   ['show', '(?:show|open|see|check|list|go back to|bring up)(?: me)?'],
 ];
 function enTimer(text) {
-  const s = order(bare(text));
+  // "five minutes from now" is five minutes; (bare() has taken the "now")
+  const s = order(bare(text)).replace(/\b(hours?|minutes?|mins?|seconds?|secs?) (?:starting from|from|starting)$/i, '$1').replace(/\b(?:one|a) thousand\b/i, '1000');
+  // "remove two minutes from the pasta timer" stops nothing: it is less time
+  const off = lengthOfTime(s), less = off && /^(?:remove|delete|clear|cancel|take|cut|drop|knock|shave|subtract|deduct)(?: off)? (?:(?:another|the) )?$/i.test(s.slice(0, off.from)) && s.slice(off.to).match(new RegExp(`^ (?:from|off)(?: of)? ${THE}$`, 'i'));
+  if (less) return { kind: 'timer', do: 'add', seconds: -off.seconds, ...meantIn(less) };
   for (const [does, words] of DOES) {
     const got = s.match(new RegExp(`^${words} ${THE}$`, 'i'));
     if (got && !(got[2] && lengthOfTime(got[2]))) { const w = meantIn(got); return { kind: 'timer', do: does, ...(does === 'show' && w.all ? {} : w) }; }
@@ -185,6 +197,8 @@ function enTimer(text) {
     if (/^count down(?: from)? ~$/i.test(m)) return start([one(times[0])]);
     const add = m.match(new RegExp(`^(?:add|put) (?:another |an extra )?~(?: more)?(?: (?:to|on) ${THE})?$`, 'i')) ?? m.match(new RegExp(`^(?:give|extend|increase|lengthen|prolong) ${THE} (?:by |another )?~(?: more)?$`, 'i'));
     if (add) return { kind: 'timer', do: 'add', seconds: times[0], ...meantIn(add) };
+    const same = m.match(new RegExp(`^${VERB}(two|three|four|five|six|seven|eight|[2-8]) ${TIMER} (?:for|of) ~(?: each)?$`, 'i'));
+    if (same) return start(Array.from({ length: number(same[1]) }, () => one(times[0])));
     const name = enOne(m);
     if (name !== null) return start([one(times[0], name)]);
   } else {
@@ -197,7 +211,7 @@ function enTimer(text) {
     if (pieces.length !== times.length || !(list || new RegExp(TIMER, 'i').test(pieces[0]))) return null;
     const names = pieces.map((p, i) => {
       if (i === 0 && !list) return new RegExp(`^${VERB}`, 'i').test(p) ? enOne(p) : null;
-      const plain = p.match(/^(?:(?:one|another|a second)\s+)?(?:for\s+|of\s+)?~(?:\s+(?:for|called|named)?\s*(?:the\s+|my\s+)?([^~]+))?$/i) ?? p.match(/^(?:for\s+)?(?:the\s+|my\s+)?([^~]{1,30}?)\s+(?:for|in|at)\s+~$/i);
+      const plain = p.match(/^(?:(?:one|another|a second)\s+)?(?:for\s+|of\s+)?~(?:\s+(?:for|called|named)?\s*(?:the\s+|my\s+|an?\s+)?([^~]+))?$/i) ?? p.match(/^(?:for\s+)?(?:the\s+|my\s+|an?\s+)?([^~]{1,30}?)\s+(?:for|in|at)\s+~$/i);
       return enOne(p) ?? (plain ? tidy(plain[1] ?? '').replace(new RegExp(`\\s*${TIMER}$`, 'i'), '') : null);
     });
     if (names.every((n) => n !== null)) return start(names.map((n, i) => one(times[i], n)));
@@ -250,6 +264,8 @@ function zhTimer(text) {
   const { s, said } = zhOrder(bareZh(text));
   const asSaid = (got, n) => (got[n] === undefined ? '' : said.slice(got.indices[n][0], got.indices[n][1]));
   const meant = (got) => zhWhich(/^(?:所有|全部|我|那个|这个)/u.test(got[1]) ? got[1] : asSaid(got, 1));
+  const less = s.match(new RegExp(`^(?:从|把|给|将)?${ZH_WHICH}${ZH_TIMER}(?:里面?|上)?(?:再)?(?:减(?:去|掉|少)?|去掉|扣[掉除去]?|删[掉除去]|缩短|少)(.+)$`, 'du')), off = less && lengthOfTime(less[2]);
+  if (off && !off.from && off.to === less[2].length) return { kind: 'timer', do: 'add', seconds: -off.seconds, ...meant(less) };
   for (const [does, words] of ZH_DOES) {
     const got = s.match(new RegExp(`^${words}${ZH_WHICH}${ZH_TIMER}$`, 'du')) ?? s.match(new RegExp(`^把${ZH_WHICH}${ZH_TIMER}(?:都)?${words}$`, 'du'));
     if (got) { const w = meant(got); return { kind: 'timer', do: does, ...(does === 'show' && w.all ? {} : w) }; }
@@ -299,10 +315,10 @@ const minutesIn = (at, { zone }) => { const [h, m] = timeIn(at, { zone }).split(
 const SAY = {
   en: { wake: "The glasses make no sound, so they can't wake you. Use an alarm on your phone.", alarm: 'The glasses make no sound. For an alarm, use your phone. They can show you something, though: "remind me at three to call home".',
     when: 'When? Say, for example: remind me at three to call home.', far: 'That is too far ahead for a reminder here: it is lost when CanUEven closes.', todo: (l) => `Say: add ${l} to my to-do list.`,
-    passed: (t) => `${t} has already passed today.` },
+    passed: (t) => `${t} has already passed today.`, tomorrow: (t) => `${t} tomorrow`, night: (at) => `Lost if CanUEven closes. For tonight, say: remind me at ${at}.` },
   zh: { wake: '眼镜没有声音，叫不醒你。请用手机闹钟。', alarm: '眼镜没有声音，闹钟请用手机。眼镜可以显示提醒，例如：三点提醒我打电话回家。',
     when: '什么时候？例如：三点提醒我打电话回家。', far: '超过 12 小时的提醒这里设不了：CanUEven 一关闭，提醒就没了。', todo: (l) => `可以说：把${l}加到待办清单。`,
-    passed: (t) => `今天的${t}已经过了。` },
+    passed: (t) => `今天的${t}已经过了。`, tomorrow: (t) => `明天${t}`, night: (at) => `CanUEven 关闭后提醒就没了。如果是今晚，可以说：凌晨${at}提醒我。` },
 };
 /** The answer to what names a time of day (do: 'clock', 'far', 'wake', 'alarm' or 'when'), or null for the other requests. */
 export function clockAnswer(asked, ctx, now = Date.now()) {
@@ -310,13 +326,15 @@ export function clockAnswer(asked, ctx, now = Date.now()) {
   const far = () => ({ reply: [say.far, ...(asked.label && hasList() ? [say.todo(asked.label)] : [])].join('\n') });
   if (asked.do === 'far') return far();
   if (asked.do !== 'clock') return ['wake', 'alarm', 'when'].includes(asked.do) ? { reply: say[asked.do] } : null;
-  const { at, passed } = nextTime(asked, { zone: ctx.zone, now });
+  const { at, passed, night } = nextTime(asked, { zone: ctx.zone, now });
   const two = (n) => String(n).padStart(2, '0'), pm = asked.half === 'pm' ? (asked.h % 12) + 12 : asked.half === 'am' ? asked.h % 12 : asked.h;
   if (passed) return { reply: say.passed(ctx.hour12 ? `${ctx.zh && asked.half ? (pm < 12 ? '上午' : '下午') : ''}${pm % 12 || 12}:${two(asked.m)}${!ctx.zh && asked.half ? (pm < 12 ? ' AM' : ' PM') : ''}` : `${pm}:${two(asked.m)}`) };
   if (!at) return far();
   const label = asked.label && /^[a-z]/.test(asked.label) ? asked.label[0].toUpperCase() + asked.label.slice(1) : asked.label;
   // seconds as well: a page from before this knows only those
-  return { reply: [timeIn(at, ctx), label, ctx.zh ? '（在眼镜上打开）' : '(Opens on the glasses.)'].filter(Boolean).join('\n'), tool: { kind: 'timer', do: 'start', seconds: Math.max(1, Math.round((at - now) / 1000)), at, clock: minutesIn(at, ctx), label: asked.label } };
+  // said from noon on, "at three" is tomorrow afternoon's: the answer says so, and how to have the one tonight
+  const when = night ? say.tomorrow(timeIn(at, ctx)) : timeIn(at, ctx), other = night ? say.night(ctx.zh ? `${asked.h % 12}点${asked.m ? `${asked.m}分` : ''}` : timeIn(night, { ...ctx, hour12: true })) : '';
+  return { reply: [when, label, other, ctx.zh ? '（在眼镜上打开）' : '(Opens on the glasses.)'].filter(Boolean).join('\n'), tool: { kind: 'timer', do: 'start', seconds: Math.max(1, Math.round((at - now) / 1000)), at, clock: minutesIn(at, ctx), label: asked.label } };
 }
 /** Asked after all that could know better: whoever says "remind me" waits for it, so the AI must not answer as if it was done. */
 export const lostReminder = {

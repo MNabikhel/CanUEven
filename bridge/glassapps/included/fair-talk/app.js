@@ -8,7 +8,7 @@ const EN = {
   nothing: 'I heard nothing. Tap to try again.', failed: 'That did not work. Tap to try again.', one: 'I only heard {n}. Say at least two names.', full: 'Only the first 8 fit.', most: 'Eight people are the most. To change the list, say all the names.', range: 'It works for 2 to 8 people.', gone: 'The names are deleted.',
   first: 'Who speaks\nfirst?', keysFirst: 'Tap: this one   Up: change   Down: next', now: 'speaks now', stay: 'stay here to count', fair: 'fair share {t}', later: ', came later: {t}', less: 'less', keysRun: 'Tap: pause   Swipe: who speaks now',
   paused: 'Paused', nobody: 'Nobody is counted.', closed: 'Not counted while it was closed.', away: 'Not counted while you were away.', until: 'How long did\n{n}\ngo on?', untilYou: 'How long did\nyou go on?', hour: 'An hour went by without a touch.', ends: 'until {t}', keysUntil: 'Tap: yes   Up: longer   Down: shorter', keysPause: 'Tap: go on   Up: more   Down: other name',
-  little: 'little so far', littleSay: '{n}: little so far', gap: ' ', minutes: '{n} min', and: ' and ', others: '{n} and {o} others', comma: ', ', you: 'You',
+  little: 'little so far', littleSay: '{n}: little so far', gap: ' ', minutes: '{n} min', and: ' and ', others: '{n} and {o} others', comma: ', ', you: 'You', most_: '{n} talked the most: {t}', least_: '{n} talked the least: {t}', long_: '{n}: {t}', none_: 'Nobody has been counted yet',
   joins: 'Someone joins', finish: 'Finish the meeting', takeOut: 'Take someone out', back: 'Back', keysMore: 'Tap: choose   Swipe: move',
   right: 'Is this right?', keysSure: 'Tap: yes   Swipe: say it again', keysSplit: 'Tap: yes   Up: say it again   Down: separate', keysTogether: 'Tap: yes   Up: say it again   Down: together', there: '{n} is already here. For a second one say "another {n}".', whom: 'Take out\nwhom?', keysOut: 'Tap: take out   Swipe: move', keysBack: 'Tap: back   Swipe: move', out: '{n} is taken out.',
   came: 'Who has\njoined?', sayOne: 'Tap and say the first name.', fromNow: 'Their share counts from now on.', keysJoin: 'Tap: talk   Up: back   Down: no name', hintJoin: 'The first name, like: Dora', here: '{n} joined. Counted from now.', noName: 'I heard no name. Tap to try again.',
@@ -21,7 +21,7 @@ const ZH = {
   nothing: '没有听到。轻点再试。', failed: '没有成功。轻点再试。', one: '只听到{n}。请至少说两个名字。', full: '只能放下前8位。', most: '最多8个人。要换人，请重新说所有名字。', range: '适合2到8个人。', gone: '名字已经删掉。',
   first: '谁先说？', keysFirst: '轻点：就是这位   上滑：改名单   下滑：下一位', now: '正在说', stay: '停在这里就开始计时', fair: '人均 {t}', later: '，晚到的{t}', less: '更少', keysRun: '轻点：暂停   滑动：换到正在说的人',
   paused: '暂停中', nobody: '现在不计时。', closed: '关着的时候没有计时。', away: '你离开的时候没有计时。', until: '{n}后来\n又说了多久？', untilYou: '你自己后来\n又说了多久？', hour: '有一个小时没有操作。', ends: '到{t}', keysUntil: '轻点：对   上滑：加长   下滑：缩短', keysPause: '轻点：继续   上滑：更多   下滑：换人',
-  little: '说得少', littleSay: '{n}：说得还少', gap: '', minutes: '{n}分钟', and: '和', others: '{n}等{c}人', comma: '、', you: '你',
+  little: '说得少', littleSay: '{n}：说得还少', gap: '', minutes: '{n}分钟', and: '和', others: '{n}等{c}人', comma: '、', you: '你', most_: '{n}说得最多：{t}', least_: '{n}说得最少：{t}', long_: '{n}：{t}', none_: '还没有人开始计时',
   joins: '有人加入', finish: '结束会议', takeOut: '移除一位', back: '返回', keysMore: '轻点：选择   滑动：移动',
   right: '听对了吗？', keysSure: '轻点：对   滑动：重新说', keysSplit: '轻点：对   上滑：重新说   下滑：分开', keysTogether: '轻点：对   上滑：重新说   下滑：合起来', there: '{n}已经在了。要是另一位，请说“另一个{n}”。', whom: '移除谁？', keysOut: '轻点：移除   滑动：移动', keysBack: '轻点：返回   滑动：移动', out: '{n}已移除。',
   came: '谁来了？', sayOne: '轻点，然后说出名字。', fromNow: '人均时间从现在开始算。', keysJoin: '轻点：说话   上滑：返回   下滑：不用名字', hintJoin: '说名字，比如：小周', here: '{n}加入了，从现在算起。', noName: '没有听到名字。轻点再试。',
@@ -338,6 +338,26 @@ function touch(g, what) {
   draw(g);
 }
 
+/** Said while the app is closed: how it stood when it was closed. Of a meeting that is over nothing is known. */
+function answer(g, words, found) {
+  const now = ms(g); m = g.load('meeting', null); walk = null;
+  if (!m || now - m.seen >= SAME) return false;
+  if (m.on) { walk = m.walk; pause(m.seen); }
+  const s = shares(now), all = m.people.map((_, i) => i), shown = s.times.map(steps), who = found.name ?? (/have I/i.test(found.say) ? 'I' : '');
+  let line, picked;
+  if (who) {
+    const name = (/^(?:i|me|我|我自己)$/i.test(who) ? w.you : who).toLowerCase(); picked = all.filter((i) => nameOf(i).toLowerCase() === name);
+    if (!picked.length) return false;
+    line = w.long_;
+  } else {
+    const least = /least$|少$|least (?:so|in)\b/i.test(words), best = least ? Math.min(...shown) : Math.max(...shown);
+    picked = all.filter((i) => shown[i] === best); line = least ? w.least_ : w.most_;
+  }
+  const rest = all.filter((i) => !picked.includes(i)), head = s.all < 5 * SEC ? w.none_ : say(line, { n: listed(picked), t: clock(shown[picked[0]]) }), others = s.all < 5 * SEC ? '' : rest.slice(0, 4).map((i) => `${short(nameOf(i), 12)} ${clock(shown[i])}`).join(w.comma) + (rest.length > 4 ? ` +${rest.length - 4}` : '');
+  g.draw({ shapes: [...bars(s, all, picked.length === 1 ? picked[0] : -1, true), T(head, 16, 110, 26, { bold: true, room: 196, lines: 5 })], words: [head, others].filter(Boolean).join('\n') });
+  return [head, others].filter(Boolean).join(w.gap ? '. ' : '。');
+}
+
 /** Can what was kept be read? A damaged list of names or meeting is deleted, and it begins anew. */
 const isNumber = (n) => typeof n === 'number' && Number.isFinite(n), listOf = (list, is) => Array.isArray(list) && list.every(is), named = (n) => n === null || (typeof n === 'string' && n !== '');
 const oneKind = (names) => names.every((n) => n === null) || !names.includes(null);
@@ -350,6 +370,7 @@ function goodMeeting(x) {
 }
 
 app({
+  said(g, words, found) { w = g.lang === 'en' ? EN : g.lang === 'zh' ? ZH : HANT; return answer(g, words, found); },
   start(g) {
     const now = ms(g);
     w = g.lang === 'en' ? EN : g.lang === 'zh' ? ZH : HANT;

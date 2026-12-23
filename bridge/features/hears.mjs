@@ -65,7 +65,7 @@ export default {
     for (const app of store.list().filter(mayHear)) { const f = await whatFits(text, app, { script: ctx.script }); if (f) fits.push({ app, ...f }); }
     if (!fits.length) return null;
     const c = lasting(ctx, ctx.lang), waits = [];
-    const ask = ({ app, words, found }) => runner.say(app.id, words, found, { lang: ctx.lang, hour12: ctx.hour12, ctx: c });
+    const ask = ({ app, words, found }) => runner.say(app.id, words, found, { lang: ctx.lang, hour12: ctx.hour12, ctx: c }).catch(() => null);   // its file is held: it hears nothing
     for (let i = 0; i < fits.length; i += AT_ONCE) waits.push(...await Promise.all(fits.slice(i, i + AT_ONCE).map(async (f) => ({ it: await ask(f), app: f.app.id, about: f.app, again: () => ask(f) }))));
     const mine = waits.filter((w) => w.it), open = mine.filter((w) => !w.it.sealed);
     return mine.length ? { waits: open.length ? open : mine.slice(0, 1) } : null;

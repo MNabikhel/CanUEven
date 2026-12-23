@@ -26,7 +26,7 @@ export const ZH = {
   'Quit': '退出',
   "CanUEven couldn't start": 'CanUEven 启动失败',
   'Another copy seems to be running already, perhaps in a terminal window. Close it, then try again.': '似乎已经有一个 CanUEven 在运行，可能在某个终端窗口里。请关闭它，再试一次。',
-  'The bridge stopped.': 'CanUEven 停止运行了。',
+  'CanUEven stopped.': 'CanUEven 停止运行了。',
   'Keep running': '继续运行',
   'Quit CanUEven?': '要退出 CanUEven 吗？',
   'The glasses stop getting answers until you start it again.': '退出后眼镜收不到回答，直到你再次启动。',
@@ -34,6 +34,9 @@ export const ZH = {
   'Go back': '返回',
   'Settings has a change that is not saved.': '设置里有改动还没有保存。',
   'Go back and press Save to keep it.': '要保留改动，请返回后按“保存”。',
+  'AI model: not chosen yet. Choose on the Home screen where the answers come from.': 'AI 模型：还没有选择。请在“主页”上选择由谁来回答。',
+  'CanUEven is already running. If its screen does not come back by itself, copy this address into a web browser on this computer:': 'CanUEven 已经在运行。如果页面没有自己打开，请把这个地址复制到这台电脑的浏览器里：',
+  'CanUEven is already running in another window. To see its screen, copy this address into a web browser on this computer:': 'CanUEven 已经在另一个窗口里运行。要打开它的页面，请把这个地址复制到这台电脑的浏览器里：',
 };
 
 export function startLanguage(locale = Intl.DateTimeFormat().resolvedOptions().locale) {

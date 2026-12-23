@@ -4,10 +4,9 @@
 
 // ---- Settings ---------------------------------------------------------------------------------------------------
 export const ZH = {
-  'Sample': '示例',
-  'Where the answers come from': '回答来自哪里', 'LM Studio on this computer': '这台电脑上的 LM Studio', 'Private. Questions and answers never leave this computer.': '私密。问题和回答不会离开这台电脑。',
+  Sample: '示例', 'Where the answers come from': '回答来自哪里', 'LM Studio on this computer': '这台电脑上的 LM Studio', 'Private. Questions and answers never leave this computer.': '私密。问题和回答不会离开这台电脑。',
   'Needs the internet and your own key from OpenAI.': '需要网络，以及你自己在 OpenAI 的密钥。', 'Needs the internet and your own key from Anthropic.': '需要网络，以及你自己在 Anthropic 的密钥。', 'The model that answers': '回答问题的模型',
-  'LM Studio is ready.': 'LM Studio 已就绪。', "LM Studio's server": 'LM Studio 的服务器', 'API token': 'API 令牌', 'Model in memory': '加载内存的模型', 'LM Studio API token': 'LM Studio 的 API 令牌',
+  'LM Studio is ready.': 'LM Studio 已就绪。', "LM Studio's server": 'LM Studio 的服务器', 'API token': 'API 令牌', 'Model in memory': '加载到内存的模型', 'LM Studio API token': 'LM Studio 的 API 令牌',
   'Make one in LM Studio: Developer tab, Server Settings, Manage Tokens. It is saved on this computer only and is never shown again.': '在 LM Studio 里创建：Developer 页，Server Settings，Manage Tokens。它只保存在这台电脑上，以后不会再显示。',
   'Choose the model that builds apps': '选择制作应用的模型', 'Whichever is loaded in LM Studio': 'LM Studio 里已加载的模型',
   "The list is empty because LM Studio's server isn't answering, or no chat model is downloaded yet.": '列表是空的：LM Studio 的服务器没有回应，或者还没有下载聊天模型。',

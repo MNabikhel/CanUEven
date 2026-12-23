@@ -38,13 +38,16 @@
 //                     time ran out, at once with FORGET_AFTER_MIN=0), 'new' (a new conversation), 'everything' or
 //                     'settings' (another model, Work IQ). What the page is about to fetch, or a tap is to confirm,
 //                     has a short time of its own and outlives 'idle'. May be left out.
+//   talks: true       the two of talk.mjs, which ask the others
 //   last: true        asked after all the others, wherever its line stands
 //
 // ctx, made by server.mjs for each request:
 //   text, zh, lang    the question; is it Chinese; 'en', 'zh' or 'zh-Hant'
 //   tools             true when the screen that asked can open a tool (the phone page), not only show text
 //   about             what is on the glasses while the question is asked, when a tool said so (about() in
-//                     glasses/index.js): { kind, ... }, or null. It comes from the page: only words for the model
+//                     glasses/index.js): { kind, ... }, or null. It comes from the page: only words, never an order
+//   has               the kinds of tools the page still holds behind the display (a timer that runs, a list): ['timer']
+//   last              the question before this one: { text, timers, answered }, or null
 //   since             a mark that is new after a start and after another model, service or Work IQ switch. A tool
 //                     whose words the page sends back for a model gets it (COMES_BACK in server.mjs) and has to
 //                     bring it back (settingsChanged in said.mjs)
@@ -80,6 +83,7 @@
 //   hears(pcm)        the words in a recording (16 kHz, 16-bit, mono), '' when there are none
 //   encrypted, cancel did the request come over an encrypted connection; the phone has gone away
 import builder from './builder.mjs';
+import assistant, { several, everywhere } from './assistant.mjs';
 import touch from './touch.mjs';
 import basics from './basics.mjs';
 import drawn from './drawn.mjs';
@@ -103,13 +107,16 @@ import glassapps, { byName } from './glassapps.mjs';
 import shortcut from './shortcut.mjs';
 import { inPlainChinese } from './chinese.mjs';
 import calledOff, { sameBreath } from './calledoff.mjs';
+import talk, { surely } from './talk.mjs';
 
 export const FEATURES = [
+  sameBreath,                              // "三点提醒我开会，算了": first of all, before what would set it
+  surely,                                  // before all: two wishes in one sentence, and what nobody else can mean
   builder,                                 // first: it may be waiting for the answer to its question
+  several,                                 // "... and ...": only when each part is surely an order (assistant/)
   byName,                                  // "open Tea Timer" is the app of that name, not the timer
   touch,
   steps,
-  sameBreath,                              // "三点提醒我开会，算了": before what would set it
   connectedTodos,                          // before basics: "add milk to my to-do list" is for the list the owner connected, when there is one
   basics,
   drawn,
@@ -124,12 +131,15 @@ export const FEATURES = [
   brief,                                   // before papers, connect and kept: it looks in all of them for "brief me on Priya"
   papers,                                  // before kept: "in my papers" names the papers
   connect,                                 // after sure: "what day is tomorrow" is worked out, "what do I have tomorrow" is looked up
+  everywhere,                              // before kept: "what do I have about ..." looks in more than the notes
   kept,                                    // after the others: a question about something kept is one only when nothing else wants it
   hears,                                   // after kept: only what none of the others wants goes to an app that listens for it
-  calledOff,                               // "算了", "never mind" right after an order: after all that may be waiting for that word
+  calledOff,                               // "算了", "never mind" right after an order: after all that may be waiting for that word, before talk, which would only close
+  talk,                                    // what no feature knows word for word, said the way people talk
   lostReminder,                            // after kept, which has "remind me that ..."; before the AI, which would say that it is done
   aboutStep,                               // after all of them: whatever else is asked while a step is on the display
   aboutShape,
+  assistant,                               // what no feature for one order wanted: another way to say it, or the model picks the steps
   photo,                                   // it says last: true, with a picture held it wants every question
   speech,
   shortcut,                                // no sentences: a button on Home and in Settings
@@ -137,6 +147,7 @@ export const FEATURES = [
 
 /** The first feature that wants this question: { feature, asked }, or null. */
 export async function featureFor(text, ctx, features = FEATURES) {
+  ctx.features ??= FEATURES;                                              // talk.mjs asks them again, in plain words
   const here = features.filter((f) => f.onDisplay?.(text, ctx));           // what the wearer looks at comes first
   // Chinese said in many ways (chinese.mjs): a wish it knows is asked for in plain words, else the sentence as it is
   const plain = !here.length && !ctx.maker?.answering?.() && await inPlainChinese(text, ctx);

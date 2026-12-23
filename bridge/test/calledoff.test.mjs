@@ -36,17 +36,17 @@ test('right after a timer: that one is taken away', async () => {
   const got = await say('算了');
   assert.equal(got.who, 'calledoff');
   assert.deepEqual(got.tool, { kind: 'timer', do: 'stop', instead: [{ seconds: 300, label: set.tool.label }] });
-  assert.equal((await say('算了')).who, '', 'only once');
+  assert.notEqual((await say('算了')).who, 'calledoff', 'only once');
 });
 
 test('nothing older, not without the tools, not for another screen', async () => {
   await say('五分钟计时');
   assert.equal((await say('天空为什么是蓝色的')).who, '');
-  assert.equal((await say('算了')).who, '');
+  assert.notEqual((await say('算了')).who, 'calledoff');
   await say('五分钟计时', { tools: false });
-  assert.equal((await say('算了')).who, '');
+  assert.notEqual((await say('算了')).who, 'calledoff');
   await say('五分钟计时');                                                    // the chat on the computer announces nothing
-  assert.equal(await featureFor('算了', ctxFor('算了')), null);
+  assert.notEqual((await featureFor('算了', ctxFor('算了')))?.feature.name, 'calledoff');
   await say('五分钟计时');
   for (const s of ['算了吗', '取消订阅怎么做']) assert.notEqual((await say(s)).who, 'calledoff', s);
 });
@@ -62,7 +62,7 @@ test('lines just added, and "要记下这个吗？"', async () => {
 
   const second = await say('记住我的护照在抽屉里');
   await kept.phone['POST kept-yes'](ctxFor(''), { body: { id: second.tool.id } });
-  assert.equal((await say('算了')).who, '', 'it was tapped yes: the word takes nothing away');
+  assert.notEqual((await say('算了')).who, 'calledoff', 'it was tapped yes: the word takes nothing away');
 });
 
 test('in one breath nothing is set', async () => {
@@ -95,14 +95,14 @@ test('the same in English', async () => {
   const got = await say('never mind');
   assert.equal(got.reply, 'OK, that timer is cancelled.');
   assert.deepEqual(got.tool.instead, [{ seconds: 300, label: set.tool.label }]);
-  assert.equal((await say('never mind')).who, '', 'only once');
+  assert.notEqual((await say('never mind')).who, 'calledoff', 'only once');
   await say('add milk to the list');
   assert.equal((await say('scratch that')).tool.do, 'drop');
   await say('remember that I parked on level 3');
   assert.equal((await say('forget that')).reply, 'OK, not kept.');
   await say('set a timer for five minutes');
   await say('why is the sky blue');
-  assert.equal((await say('cancel that')).who, '');
+  assert.notEqual((await say('cancel that')).who, 'calledoff');
 
   // about a note that was kept and shown, "forget that" keeps its own meaning
   const offer = await say('remember that my passport is in the drawer');
