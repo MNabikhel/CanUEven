@@ -36,7 +36,7 @@ const WORDS = {
 };
 const languageOf = (text, ctx) => (!isChinese(String(text ?? '')) ? 'en' : ctx.cfg.chinese === 'traditional' ? 'zh-Hant' : 'zh');
 const SAID_YES = /^(?:(?:yes,? )?(?:please,? )?(?:send|use) (?:it|that)|yes(?:,? please| it is)?|yeah|yep|ok|okay|sure|好|好的|好啊|是|是的|对|對|要|可以)[.!。！]?$/i;
-const SAID_NO = /^(?:(?:no,? )?(?:please )?(?:don['’]?t|do not) (?:send|use) (?:it|that)|no(?:,? thanks?(?: you)?)?|nope|don['’]?t|never ?mind|cancel|不|不要|不要了|不用|不用了|不要发|不要發|别发|別發|别|別|否|取消|算了)[.!。！]?$/i;
+const SAID_NO = /^(?:(?:no,? )?(?:please )?(?:don['’]?t|do not) (?:send|use) (?:it|that)|no(?:,? thanks?(?: you)?)?|nope|nah|(?:no,? )?don['’]?t|never ?mind|cancel|不|不要|不要了|不用|不用了|不要发|不要發|别发|別發|别|別|否|取消|算了)[.!。！]?$/i;
 const WAITS_MS = 5 * 60000;                // how long a tap on "Build this as an app?" is good for
 const FIRST_FEW = 3;                       // own apps that are ready with "To change it, just say how" under them
 const offers = new Map();                  // ticket -> { wish, lang, until }: nothing is built before the tap
