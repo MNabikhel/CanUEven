@@ -15,7 +15,7 @@ import { number, zhNumber, bare, bareZh, simplified, tidy, short } from './said.
 import { T, ZH_HOUR, clockOf, zhClockOf, timeIn } from './hours.mjs';
 import { TIME, OTHER_DAY, ZH_TIME, ZH_DAY } from '../talk/redo.mjs';
 import { zoneName } from './sure/times.mjs';
-import { readKept, find } from './kept.mjs';
+import { readKept, find, FILE as KEPT_FILE } from './kept.mjs';
 
 export const FILE = 'reminders.json';
 const MOST = 200, LONGEST_LABEL = 120;
@@ -49,7 +49,13 @@ function write(folder, items) {
     throw plain(plainSaveError(e, folder));
   }
 }
-const switches = (folder) => { try { const { on, encryptedOnly } = readKept(folder); return { on, encryptedOnly }; } catch { return { on: false, encryptedOnly: true }; } };
+/** The two switches of My things, which stand in the file of what is kept. A file that is damaged or cannot be
+ *  opened is not "switched off": what was set still rings. Whether words may go over plain Wi-Fi is not known
+ *  then, so they do not. unread names the trouble, for SAY. */
+function switches(folder) {
+  try { const { on, encryptedOnly } = readKept(folder); return { on, encryptedOnly }; }
+  catch (e) { return { on: true, encryptedOnly: true, unread: e.damaged ? 'damaged' : 'shut' }; }
+}
 
 // ---- the clock of the phone ----------------------------------------------------------------
 function wallClock(zone) {
@@ -130,7 +136,7 @@ const DAY_EN = [
 const TIME_EN = T.replace(/\?<\w+>/g, '?:');
 
 /** Takes the day and the time off the start and the end of a sentence: what is left is the reason. */
-function takeWhen(text) {
+function takeWhen(text, dayKnown = false) {
   const got = { day: null, part: '', time: null, rest: tidy(text) };
   const keep = (t) => { const g = t.match(new RegExp(T, 'i'))?.groups; const at = g && clockOf(g); if (at) got.time = at; return Boolean(at); };
   for (let was; was !== got.rest;) {
@@ -140,6 +146,9 @@ function takeWhen(text) {
       for (const end of [false, true]) {
         const m = got.rest.match(new RegExp(end ? `(?:^|[\\s,]+)(?:${shape})$` : `^(?:${shape})(?=$|[\\s,])[\\s,]*`, 'i'));
         if (!m) continue;
+        // "to ring Devlin about Monday": what it is about, not when. "remind me about Monday" alone still names the day
+        const about = end && got.rest.slice(0, m.index).match(/(?:^|\s)(?:about|regarding)$/i);
+        if (about && (about.index > 0 || dayKnown)) continue;
         got.day = make(m.groups ?? {}, m[0]); got.part = (m.groups?.part ?? '').toLowerCase();
         got.rest = end ? got.rest.slice(0, m.index) : got.rest.slice(m[0].length);
         break;
@@ -170,7 +179,7 @@ function enSet(said) {
   const second = !first.rest && OTHER.test(s) && secondOne(after);
   if (second) return { do: 'set', second };
   if (first.rest) return null;                                             // "did he remind me": more than a day and a time stands before it
-  const then = takeWhen(after.replace(/^(?:to|about)\s+(?=(?:tomorrow|on|next)\b)/i, ''));
+  const then = takeWhen(after.replace(first.day ? /^to\s+(?=(?:tomorrow|on|next)\b)/i : /^(?:to|about)\s+(?=(?:tomorrow|on|next)\b)/i, ''), Boolean(first.day));
   const day = first.day ?? then.day;
   if (!day) return null;
   const rest = tidy(then.rest.replace(/^(?:to|about|that)\b\s*/i, ''));
@@ -327,6 +336,8 @@ const SAY = {
     off: 'Not set: reminders for another day are kept on your computer, and notes are switched off. On the computer, open My things and switch them on.',
     offList: 'Your reminders are not shown, and do not ring, while notes are switched off. On the computer, open My things and switch them on.',
     hidden: 'Your reminders are shown only over an encrypted connection, and this one is not. In CanUEven on the computer, open Home and scan the code for "From anywhere".',
+    damaged: (file) => `A file on your computer is damaged: ${file}. It holds your notes and whether they are switched on. Reminders you already set still ring, but no new one can be set. To fix it: move that file somewhere else, for example to the desktop (your notes stay in it). Then open My things and switch notes on again: until you do, reminders do not ring.`,
+    shut: (file) => `A file on your computer cannot be opened: ${file}. It holds your notes and whether they are switched on. Reminders you already set still ring, but no new one can be set. Close other programs that may be using the file, then try again.`,
     set: 'Set this reminder?', cancel: 'Remove this reminder?', cancelAll: (n) => `Remove all ${n} reminders?`,
     tapSet: '(Only a tap on the glasses sets it.)', tapCancel: '(Only a tap on the glasses removes it.)',
     open: 'It rings only while CanUEven is open on the phone.', listOpen: '(They ring only while CanUEven is open on the phone.)',
@@ -344,6 +355,8 @@ const SAY = {
     off: '没有设置：其他日子的提醒要保存在电脑上，而记事功能没有打开。请在电脑上打开“我的内容”并开启。',
     offList: '记事功能关闭时，提醒不会显示，也不会响起。请在电脑上打开“我的内容”并开启。',
     hidden: '提醒只在加密连接上显示，现在的连接没有加密。请在电脑上的 CanUEven 里打开“主页”，扫描“在任何地方”的二维码。',
+    damaged: (file) => `电脑上有一个文件损坏了：${file}。里面保存着你的记事，以及记事功能是否打开。已经设置的提醒仍会响起，但现在不能设置新的。解决办法：把这个文件移到别处，例如桌面（记事仍在文件里）。然后在电脑上打开“我的内容”，重新开启记事功能；开启之前，提醒不会响起。`,
+    shut: (file) => `电脑上有一个文件打不开：${file}。里面保存着你的记事，以及记事功能是否打开。已经设置的提醒仍会响起，但现在不能设置新的。请关闭可能正在使用它的其他程序，然后再试一次。`,
     set: '要设置这个提醒吗？', cancel: '要取消这个提醒吗？', cancelAll: (n) => `要取消全部 ${n} 个提醒吗？`,
     tapSet: '（在眼镜上轻点才会设置。）', tapCancel: '（在眼镜上轻点才会取消。）',
     open: '只有手机上打开着 CanUEven 时才会提醒。', listOpen: '（只有手机上打开着 CanUEven 时才会提醒。）',
@@ -392,7 +405,8 @@ export default {
     if (!asked || ['set', 'back', 'cannot'].includes(asked.do)) return asked;
     let items;
     try { items = readReminders(ctx.folder); } catch (problem) { return { ...asked, problem }; }
-    if (!items.length) return null;                                        // nothing here: timers.mjs answers as before
+    // nothing here: timers.mjs answers as before, unless a damaged file has to be told of
+    if (!items.length) return asked.do === 'list' && switches(ctx.folder).unread ? asked : null;
     if (asked.do === 'cancel' && !asked.all) {
       const found = named(items, asked.name);
       return found.length || asked.sure ? { ...asked, found } : null;       // "cancel the pasta reminder" is a timer
@@ -427,6 +441,7 @@ export default {
       if (asked.second) return none(say.second(asked.second));
       if (asked.day.repeat) return none(say.repeat);
       if (asked.day.vague) return none(say.vague);
+      if (kept.unread) return none(say[kept.unread](path.join(ctx.folder, KEPT_FILE)));
       if (!kept.on) return none(say.off);
       const { at, bad } = momentFor(asked, { zone: ctx.zone, now });
       if (bad) return none(say.bad);
@@ -444,9 +459,10 @@ export default {
       return { reply: [say.set, words, say.open, say.tapSet].join('\n'), tool: tool({ do: 'set', id, text: words }) };
     }
     if (!kept.on) return { reply: say.offList };
-    if (kept.encryptedOnly && !ctx.encrypted) return { reply: say.hidden };
+    const trouble = asked.do === 'list' && kept.unread ? [say[kept.unread](path.join(ctx.folder, KEPT_FILE))] : [];
+    if (kept.encryptedOnly && !ctx.encrypted) return { reply: [...trouble, say.hidden].join('\n') };
     const items = readReminders(ctx.folder), some = (list) => [...list.slice(0, 8).map(line), ...(list.length > 8 ? ['...'] : [])];
-    if (asked.do === 'list') return { reply: [say.head, ...some(items), say.listOpen, ...(ctx.has?.includes('timer') ? [say.timers] : [])].join('\n') };
+    if (asked.do === 'list') return { reply: [...trouble, ...(items.length ? [say.head, ...some(items), say.listOpen] : []), ...(ctx.has?.includes('timer') ? [say.timers] : [])].join('\n') };
     const found = asked.all ? items : asked.found;
     if (!found.length) return { reply: [say.none, say.head, ...some(items)].join('\n') };
     if (!asked.all && found.length > 1) return { reply: [say.which, ...some(found)].join('\n') };
@@ -492,13 +508,15 @@ export default {
     /** The tap on "Set this reminder?" or "Remove this reminder?". It may be sent twice. */
     'POST reminders-yes': async (ctx, { body }) => {
       const id = String(body?.id ?? ''), what = offers.get(id);
-      const no = async (why) => ({ ok: false, en: SAY.en[why], zh: await ctx.script(SAY.zh[why]) });
+      const words = (say) => (typeof say === 'function' ? say(path.join(ctx.folder, KEPT_FILE)) : say);
+      const no = async (why) => ({ ok: false, en: words(SAY.en[why]), zh: await ctx.script(words(SAY.zh[why])) });
       if (!what || what.until < Date.now()) return no('late');
       if (what.done) return { ok: true };
       const items = readReminders(ctx.folder, 5);
       if (what.ids) write(ctx.folder, items.filter((i) => !what.ids.includes(i.id)));
       else {
-        if (!switches(ctx.folder).on) return no('off');
+        const { on, unread } = switches(ctx.folder);
+        if (unread || !on) return no(unread ?? 'off');
         if (items.length >= MOST) return no('full');
         write(ctx.folder, [...items.filter((i) => ![what.item, ...(what.before ?? [])].some((o) => same(i, o))), what.item]);
       }

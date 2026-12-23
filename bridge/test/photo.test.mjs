@@ -500,8 +500,9 @@ test('bridge: interpreting for someone does not keep the earlier conversation in
   // the time runs out while a turn is being translated
   await short.ask('I have a migraine. What helps?'); await wait(3200); lm.slow = 1500; await turn(); lm.slow = 0; await wait(100); assert.match((await said()).reply, /No questions are remembered/);
   // one sentence to translate is a question of the wearer's: it starts the time again, also when that ran out meanwhile
-  await wait(100); await short.ask('I have a migraine. What helps?'); await wait(3200); lm.slow = 1500; await short.ask('How do I say in Spanish: good morning'); lm.slow = 0;
-  assert.match((await said()).reply, /last 2 questions/); await wait(2500); assert.match((await said()).reply, /last 2 questions/);
+  // on a slow computer every step here may take 2.5 seconds longer than it should, and the translation still ends after the 4.2
+  await wait(100); await short.ask('I have a migraine. What helps?'); await wait(1500); lm.slow = 3500; await short.ask('How do I say in Spanish: good morning'); lm.slow = 0;
+  assert.match((await said()).reply, /last 2 questions/); await wait(1500); assert.match((await said()).reply, /last 2 questions/);
 });
 test('bridge: a sentence that was being translated when everything was forgotten stays forgotten', async () => {
   Object.assign(lm, { slow: 400, pieces: ['Buenos.'] });

@@ -67,9 +67,10 @@ export const ZH = {
   Open: '打开', 'Open again': '重新打开', Close: '关闭', 'Press Esc to leave the app with the keyboard.': '用键盘时，按 Esc 离开应用。', 'Ask the AI to fix it': '让 AI 修好', 'Change something': '修改', 'Make the ball faster': '让球快一点',
   "Click inside the app before using the keyboard. It runs in a locked box: it can't use the internet, and can't see your files, your settings or anything else on this computer.": '使用键盘前，请先点击应用里面。它在一个锁住的盒子里运行：不能上网，也看不到你的文件、设置和这台电脑上的其他内容。',
   'The app hit a problem: {e}': '应用出错了：{e}', 'The model is changing it. The new version opens here when it is done.': '模型正在修改。改好后会在这里打开新版本。', 'The last change is undone.': '上次修改已撤回。',
+  'Type nothing secret into apps for the computer.': '不要在电脑上的应用里输入任何机密内容。',
   "Click inside the app to use the keyboard. Press Esc to leave the app. It has no internet and can't see your files.": '要用键盘，请先点击应用里面；按 Esc 离开应用。它不能上网，也看不到你的文件。',
   // the model that builds
-  'Built by: {m}.': '制作者：{m}。', 'the model on this computer': '这台电脑上的模型', 'An app costs roughly {cost}.': '每个应用大约 {cost}。', 'The wish is sent to {c}.': '你的要求会发送给 {c}。',
+  'Built by: {m}.': '制作者：{m}。', 'the model on this computer': '这台电脑上的模型', 'An app costs roughly {cost}.': '每个应用大约 {cost}。', 'The wish is sent to {c}.': '你的要求会发送给 {c}。', 'The app’s code and the line that failed go to {c}.': '应用的代码和出错的那一行会发送给 {c}。',
   'Better apps: Claude or ChatGPT, roughly {cents} each.': '想要更好的应用：用 Claude 或 ChatGPT，每个大约 {cents}。', '{m} may build better apps.': '{m} 可能做得更好。', Choose: '选择',
   'What leaves this computer': '会离开这台电脑的内容', More: '更多',
   "Your description of the app, its code, what went wrong when it was tried with made-up data, and what your connectors can do. Never what is in your calendar, mail or notes.": '你对应用的描述、应用的代码、用编造的数据试运行时出的错，以及你的连接器能做什么。绝不包括你的日历、邮件或笔记里的内容。',

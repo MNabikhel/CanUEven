@@ -347,3 +347,33 @@ test('phone: where a tap stops something (a build, a ringing timer), the Tap but
   for (const line of ['Tap: stop   Double tap: hide', 'Tap: stop   Up: +1 min', '轻点：停止   点两下：隐藏', '輕點：停止   點兩下：隱藏']) assert.match(line, says);
   for (const line of ['Tap: yes   Swipe: go on', 'Tap: pause   Double tap: close', 'Tap: stopwatch']) assert.doesNotMatch(line, says);
 });
+
+test('phone: a button of the answer that goes while it works does not lose the keyboard', async () => {
+  const src = read('app.html').match(/async function pressed\(id, does\) \{[^]*?\n\}/)[0];
+  for (const [left, comesBack] of [['body', true], ['main', true], ['main', false], ['b', true], ['b', false]]) {
+    const doc = {}, el = (name) => ({ name, offsetParent: {}, focus() { if (name !== 'lens' || this.tabIndex === -1) doc.activeElement = this; } });
+    const all = { 'a-shorter': el('a-shorter'), middle: el('main'), b: el('b'), lens: el('lens') };
+    doc.body = el('body'); doc.activeElement = all['a-shorter'];
+    const menu = async () => { doc.activeElement = left === 'body' ? doc.body : left === 'main' ? all.middle : all.b; if (!comesBack) all['a-shorter'].offsetParent = null; };
+    await new Function('$', 'document', 'menu', `${src}; return pressed`)((id) => all[id], doc, menu)('a-shorter', 'shorter');
+    assert.equal(doc.activeElement.name, comesBack ? 'a-shorter' : 'lens', `left on ${left}`);
+  }
+});
+
+test('phone: a timer that rings while the typing box is open has its Stop button', () => {
+  const open = { where: 'glasses', tool: true, asking: true, types: true };
+  assert.equal(buttonsFor(open), 'type more');
+  assert.equal(buttonsFor({ ...open, stops: true }), 'touch type');   // the box stays: somebody may be typing in it
+  assert.equal(buttonsFor({ ...open, types: false, stops: true }), 'touch');
+  assert.match(read('glasses/phone.js'), /buttonsFor\(\{[^}]*stops: \$\('t-tap'\)\.dataset\.says === 'Stop'/);
+});
+
+
+test('phone: on a very low page a swipe on the display goes on to move the page', () => {
+  const css = read('app.html').match(/<style>([^]*?)<\/style>/)[1], low = css.match(/@media \(max-height: 350px\) and \(max-width: 559px\) \{([^]*?)\n  \}/)[1];
+  assert.match(low, /#lens \{[^}]*overscroll-behavior: auto/);
+});
+
+test('phone: the display keeps the keyboard it has, also when there is nothing to scroll in it', () => {
+  assert.match(read('glasses/phone.js'), /else if \(document\.activeElement !== lens\) lens\.removeAttribute\('tabindex'\)/);
+});

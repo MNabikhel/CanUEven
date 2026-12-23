@@ -160,3 +160,7 @@ test('no question of the collected sentences asks the model which deed is meant'
   }
   assert.deepEqual(asked, []);
 });
+test('"a timer" says no number: the model may not make one minute of it', async () => {
+  const deed = { say: 'set a timer for {number} minutes', of: { id: 'own:timers', kind: 'own' }, lang: 'en' };
+  assert.equal(await honest({ deed, values: { number: '1' } }, "Start a timer, she's gone down for her nap."), null);
+});

@@ -1235,6 +1235,17 @@ test('glasses: an answer that is a tool opens it; taps and swipes go to the tool
   assert.ok(r.logs.every((l) => !l.join(' ').includes('milk')), 'what is on the list is not written to the console on the phone');
 });
 
+test('glasses: under a long answer and under a message of a tool the lowest line says that a tap talks', async () => {
+  const { newCard, cardScreen } = await import('../glasses/card.js');
+  assert.match(cardScreen(newCard('q', { parts: ['A sentence of a long answer. '.repeat(60)], writing: false })).bottom, /^1\/\d+ {3}Tap: talk {3}Swipe: move$/);
+  const r = await runPage({ tool: { kind: 'timer', do: 'stop', all: true, lang: 'en' }, steps: async (page) => {
+    await page.until('ready', () => page.drawn().some((t) => t.includes('Tap to talk')));
+    await askText('cancel all timers');
+    await page.until('the message with its lowest line', () => page.drawn().some((t) => t.startsWith('No timer is running.') && t.endsWith('Tap: talk   Double tap: close')));
+  } });
+  assert.equal(r.failed, null);
+});
+
 test('glasses: on the first screen a swipe up changes nothing, a swipe down asks for the apps, and a double tap leaves the app', async () => {
   const r = await runPage({ steps: async (page) => {
     await page.until('ready', () => page.drawn().some((t) => t.includes('Tap to talk')));

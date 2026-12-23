@@ -170,12 +170,12 @@ test('an app that stops waiting for words leaves the keyboard on Tap, not on not
 });
 
 /** The form of Settings, with the keyboard on Save. answer: what the computer says to it. */
-function saving(answer) {
+function saving(answer, missing = []) {
   const { page, $ } = screenOf({ settings: ['save-bar'], 'save-bar': ['undo', 'save'] }), title = page.createElement('h1');
   $('settings').querySelector = () => title;
   let submit; const state = { dirty: true };
   const source = piece('panel.js', "form.addEventListener('submit'", '\n});').replace(/\bdirty\b/g, 'state.dirty');
-  runs(source, { $, state, document: page, form: { addEventListener: (type, fn) => { submit = fn; } }, lacking: () => [], filledIn: () => ({ provider: 'local' }), SERVICES: {}, edits: 1, note() {},
+  runs(source, { $, state, document: page, form: { addEventListener: (type, fn) => { submit = fn; } }, lacking: () => missing, filledIn: () => ({ provider: 'local' }), SERVICES: {}, edits: 1, note() {},
     settings: {}, post: async () => answer(), windowSaved: '', drawSettings() { state.dirty = false; $('undo').hidden = $('save').hidden = true; }, drawUnsaved() {}, drawWindow() {}, drawLines() {}, asSaved: '', waysKey: '',
     refreshHealth() {}, refreshPc() {}, refreshLm() {}, showOtherSave: async () => {}, setTimeout() {} });
   $('save').focus();
@@ -184,6 +184,12 @@ function saving(answer) {
 test('Settings, Save: the title has the keyboard when the buttons are gone, and Save has it back when saving failed', async () => {
   const good = saving(() => ({})); await good.send(); assert.equal(good.page.activeElement, good.title);
   const bad = saving(() => { throw new Error('No.'); }); await bad.send(); assert.equal(bad.page.activeElement, bad.$('save'));
+});
+
+test('Settings: why Save does nothing is heard, at the button and when it is pressed (everybody 10)', async () => {
+  assert.match(fs.readFileSync(new URL('../panel.html', import.meta.url), 'utf8'), /id="save" aria-describedby="unsaved"/);
+  const s = saving(() => ({}), ['api-key']); s.$('unsaved').textContent = 'To save, add your key.';
+  await s.send(); assert.equal(s.page.activeElement, s.$('api-key')); assert.equal(s.$('say').textContent, 'To save, add your key.');
 });
 
 test('Settings, Undo: the keyboard goes back to what was changed, not to the top', () => {
@@ -228,6 +234,14 @@ test('"Bring back the ones you put away" and "on this computer instead": the fie
   const s = await appsScreen(t, () => ({ putAway: away }));
   s.$('back-button').focus(); away = 0; await s.$('own-back').onclick(); assert.equal(s.page.activeElement, s.$('app-want'));
   s.$('app-want').value = 'pong'; s.$('app-build').focus(); await s.$('app-build').onclick(); assert.equal(s.page.activeElement, s.$('app-want'));
+});
+
+test('the apps put away come back with the keyboard on one of them, not on the page (everybody 8)', async (t) => {
+  let away = 1, apps = [];
+  const s = await appsScreen(t, () => ({ apps, putAway: away }));
+  s.$('app-want').focus = () => {};                       // the chat's line stands for the field: it takes no keyboard
+  s.$('back-button').focus(); away = 0; apps = [{ id: 'score', name: 'Score', about: 'Keeps score', included: true, uses: [], allowed: [] }]; await s.$('own-back').onclick();
+  assert.equal(s.page.activeElement, s.act('came-list', 'open')); assert.ok(s.page.activeElement);
 });
 
 test('a card with made-up people says "Example" to a screen reader too, on Apps and on Home', async (t) => {

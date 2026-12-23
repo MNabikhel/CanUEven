@@ -12,21 +12,21 @@ const WORDS = {
     ready: '"{n}" is ready.', changed: '"{n}" is changed.', openKeys: 'Tap: open   Double tap: later', question: 'About your app:', askKeys: 'Tap: answer   Double tap: you decide', openAskKeys: 'Tap: answer   Double tap: never mind',
     failed: 'The app could not be built.', notChanged: 'It could not be changed.', asItWas: 'The app is as it was.', cannot: 'This app cannot be built.', failKeys: 'Tap: say it again   Double tap: close', small: 'Too much for the model on your computer.', waits: 'Your wish is kept under Apps on the computer.', simplerKeys: 'Tap: say it more simply   Double tap: close', backKeys: 'Tap: open   Double tap: close', note: 'App: {t}', lost: 'The app is not being built any more.\nAsk for it again.',
     sketch: 'Sketch', sentTo: 'Sent to {c}', then: 'Then: {t}', hintKeys: 'Tap: open   To change it, just say how', thenKeys: 'Tap: open   Down: make that change',
-    offer: 'Build this as an app?', offerKeys: 'Tap: build it   Double tap: just answer', starting: 'One moment...', late: 'That was too long ago. Say it once more.', change: 'To change it, just say how',
+    offer: 'Build this as an app?', offerTo: 'Send to {c} and build?', offerKeys: 'Tap: build it   Double tap: just answer', moreKeys: 'Tap: the rest   Double tap: just answer', more: '… ({n} more words)', starting: 'One moment...', late: 'That was too long ago. Say it once more.', change: 'To change it, just say how',
   },
   zh: {
     making: '正在制作应用', changing: '正在修改应用', waiting: '在排队', writing: '模型正在写', trying: '正在试运行', fixing: '正在改正', buildKeys: '轻点：停止   点两下：隐藏', stopBuild: '停止制作这个应用吗？', stopChange: '停止修改这个应用吗？', stopKeys: '轻点：是   滑动：继续', stopped: '已停止，没有制作应用。', kept: '已停止，应用没有改动。', sent: '你的要求会发送给 {c}',
     ready: '“{n}”做好了。', changed: '“{n}”改好了。', openKeys: '轻点：打开   点两下：稍后', question: '关于你的应用：', askKeys: '轻点：回答   点两下：让它决定', openAskKeys: '轻点：回答   点两下：算了',
     failed: '应用没有做成。', notChanged: '没有改成。', asItWas: '应用还是原来的样子。', cannot: '这个应用做不了。', failKeys: '轻点：再说一次   点两下：关闭', small: '对你电脑上的模型来说太难了。', waits: '你的要求留在电脑的“应用”页面。', simplerKeys: '轻点：说简单一点   点两下：关闭', backKeys: '轻点：打开   点两下：关闭', note: '应用：{t}', lost: '这个应用已经不在制作了。\n请再说一次。',
     sketch: '草图', sentTo: '已发送给 {c}', then: '然后：{t}', hintKeys: '轻点：打开   想改的话，直接说', thenKeys: '轻点：打开   下滑：做这个修改',
-    offer: '要做成应用吗？', offerKeys: '轻点：开始制作   点两下：直接回答', starting: '请稍等……', late: '时间太久了，请再说一次。', change: '想改的话，直接说',
+    offer: '要做成应用吗？', offerTo: '发给 {c} 制作？', offerKeys: '轻点：开始制作   点两下：直接回答', moreKeys: '轻点：看下面   点两下：直接回答', more: '……（还有 {n} 个字）', starting: '请稍等……', late: '时间太久了，请再说一次。', change: '想改的话，直接说',
   },
   'zh-Hant': {
     making: '正在製作應用', changing: '正在修改應用', waiting: '在排隊', writing: '模型正在寫', trying: '正在試運行', fixing: '正在改正', buildKeys: '輕點：停止   點兩下：隱藏', stopBuild: '停止製作這個應用嗎？', stopChange: '停止修改這個應用嗎？', stopKeys: '輕點：是   滑動：繼續', stopped: '已停止，沒有製作應用。', kept: '已停止，應用沒有改動。', sent: '你的要求會發送給 {c}',
     ready: '「{n}」做好了。', changed: '「{n}」改好了。', openKeys: '輕點：打開   點兩下：稍後', question: '關於你的應用：', askKeys: '輕點：回答   點兩下：讓它決定', openAskKeys: '輕點：回答   點兩下：算了',
     failed: '應用沒有做成。', notChanged: '沒有改成。', asItWas: '應用還是原來的樣子。', cannot: '這個應用做不了。', failKeys: '輕點：再說一次   點兩下：關閉', small: '對你電腦上的模型來說太難了。', waits: '你的要求留在電腦的「應用」頁面。', simplerKeys: '輕點：說簡單一點   點兩下：關閉', backKeys: '輕點：打開   點兩下：關閉', note: '應用：{t}', lost: '這個應用已經不在製作了。\n請再說一次。',
     sketch: '草圖', sentTo: '已發送給 {c}', then: '然後：{t}', hintKeys: '輕點：打開   想改的話，直接說', thenKeys: '輕點：打開   下滑：做這個修改',
-    offer: '要做成應用嗎？', offerKeys: '輕點：開始製作   點兩下：直接回答', starting: '請稍等……', late: '時間太久了，請再說一次。', change: '想改的話，直接說',
+    offer: '要做成應用嗎？', offerTo: '發給 {c} 製作？', offerKeys: '輕點：開始製作   點兩下：直接回答', moreKeys: '輕點：看下面   點兩下：直接回答', more: '……（還有 {n} 個字）', starting: '請稍等……', late: '時間太久了，請再說一次。', change: '想改的話，直接說',
   },
 };
 
@@ -111,6 +111,19 @@ export function sketchPicture({ shapes, last = -1, step, beat = 0, label, sent =
     ...(then ? noteOn(then) : []),
   ] };
 }
+// Words that would leave for a company are never cut off unseen: a long wish is read in pages before the tap builds.
+const PER_PAGE = 4;
+const rowsOf = (wish) => wrap(wish, LINE_WIDTH, 99);
+const long = (s) => Boolean(s.to) && rowsOf(s.wish).length > 2;          // too much for the picture
+const countWords = (s) => (s.match(/[\u3400-\u9fff]|[^\s\u3400-\u9fff]+/g) ?? []).length;
+const pagesOf = (s) => Math.ceil(rowsOf(s.wish).length / PER_PAGE);
+function wishPage(s, t) {
+  const rows = rowsOf(s.wish), from = (s.page ?? 0) * PER_PAGE, rest = rows.slice(from + PER_PAGE);
+  return [...rows.slice(from, from + PER_PAGE), ...(rest.length ? [t.more.replace('{n}', countWords(rest.join(' ')))] : [])];
+}
+const unseen = (s) => long(s) && (s.seen ?? 0) < pagesOf(s) - 1;
+const turn = (s, by) => { s.page = Math.max(0, Math.min(pagesOf(s) - 1, (s.page ?? 0) + by)); s.seen = Math.max(s.seen ?? 0, s.page); };
+
 /** "Build this as an app?" in large letters, and the wish under it. */
 export const offerPicture = ({ title, wish, bottom }) => ({ bottom, shapes: [
   { icon: 'plus', at: [50, 52], size: 48 },
@@ -148,6 +161,7 @@ export default {
       if (!await sure()) { was.step = 'ask'; if (shown === was) redraw(); return; }
       let got;
       try { got = await post('builder-start', { ticket: was.ticket }); } catch (e) { got = { why: failure(was.lang, e.message) }; }
+      if (got.again) { if (shown === was) { shown = { ...got.again, state: 'offer', step: 'ask', at: now() }; redraw(); } return; }      // another company now: asked again
       if (got.made && shown === was) { shown = null; other('app').take({ kind: 'app', do: 'run', app: { id: got.id, name: got.name }, lang: was.lang, said: was.wish }); return; }   // it needed no model
       if (got.id) watched.set(got.id, { lang: was.lang, since: now(), seenAt: now() });
       if (got.made) { heard(got.id, { state: 'ready', name: got.name, change: false }); return; }
@@ -227,7 +241,7 @@ export default {
         const s = shown, t = w();
         if (!s || s.state === 'gone' || s.state === 'stopped') return t.lost;
         const room = LINES - 4;
-        if (s.state === 'offer') return [t.offer, '', ...wrap(s.wish, LINE_WIDTH, room), '', s.step === 'busy' ? t.starting : t.offerKeys];
+        if (s.state === 'offer') return [s.to ? t.offerTo.replace('{c}', s.to) : t.offer, '', ...(long(s) ? wishPage(s, t) : wrap(s.wish, LINE_WIDTH, room)), '', s.step === 'busy' ? t.starting : unseen(s) ? t.moreKeys : t.offerKeys];
         if (asks()) return [s.change ? t.stopChange : t.stopBuild, '', t.stopKeys];
         if (s.state === 'building') return [s.change ? t.changing : t.making, cut(noted(s)), ...(s.request ? wrap(s.request, LINE_WIDTH, 3) : []), '', cut(`${doing(s)}  ${since(s)}`), ...(s.to ? [cut(t.sent.replace('{c}', s.to))] : []), keys(s)];
         if (s.state === 'asking') return [t.question, '', ...wrap(s.question, LINE_WIDTH, room), '', s.open ? t.openAskKeys : t.askKeys];
@@ -239,7 +253,8 @@ export default {
       /** The same as shapes, while it is made and when it is ready. A question and bad news are read, so they stay text. */
       picture() {
         const s = shown, t = w(), words = () => [this.screen()].flat().filter(Boolean).join('\n');
-        if (s?.state === 'offer') return { words: words(), ...offerPicture({ title: t.offer, wish: s.wish, bottom: s.step === 'busy' ? t.starting : t.offerKeys }) };
+        if (s?.state === 'offer' && long(s)) return null;      // read as text, page by page
+        if (s?.state === 'offer') return { words: words(), ...offerPicture({ title: s.to ? t.offerTo.replace('{c}', s.to) : t.offer, wish: s.wish, bottom: s.step === 'busy' ? t.starting : t.offerKeys }) };
         if (asks()) return null;                              // a question is read: text
         if (s?.state === 'building') {
           if (held && now() - held.at < EVERY) return held.picture;        // one picture every two seconds at most, whatever has changed
@@ -255,7 +270,10 @@ export default {
       tap() {
         const s = shown;
         if (!s || s.state === 'gone' || s.state === 'stopped') return PASS;
-        if (s.state === 'offer') { if (s.step === 'ask' && now() - s.at >= EARLY_MS) start(); return undefined; }
+        if (s.state === 'offer') {
+          if (s.step === 'ask' && now() - s.at >= EARLY_MS) { if (unseen(s)) { turn(s, 1); s.at = now(); redraw(); } else start(); }
+          return undefined;
+        }
         if (s.state === 'building') {                          // one touch never stops it: it asks, and the second says yes
           if (now() - startedAt < EARLY_MS) return undefined;  // the second of two quick taps on the offer
           if (!asks()) stopping = { id: s.id, at: now() };
@@ -266,10 +284,11 @@ export default {
         return PASS;                                                       // the microphone: the answer, or the wish once more
       },
       /** On the ready screen of an app for which a change was said meanwhile: make it now. Never by itself: it costs time, and money with a cloud service. */
-      up() { if (asks()) stopping = null; },
+      up() { if (asks()) stopping = null; else if (shown?.state === 'offer' && long(shown)) { turn(shown, -1); redraw(); } },
       down() {
         if (asks()) { stopping = null; return; }
         const s = shown;
+        if (s?.state === 'offer' && long(s)) { turn(s, 1); redraw(); return; }
         if (s?.state !== 'ready' || !s.then) return;
         const mine = shown = { id: s.id, lang: s.lang, state: 'building', step: 'waiting', since: now(), change: true, request: s.then }; held = null;
         post('builder-then', { id: s.id, lang: s.lang }).then(() => { watched.set(s.id, { lang: s.lang, since: mine.since, seenAt: now() }); look(); },
