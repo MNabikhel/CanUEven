@@ -526,6 +526,8 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
         content = cut ? `${sofar}...` : sofar.slice(0, sofar.lastIndexOf('\n') + 1);           // without the line it was in the middle of
       } finally { endAnswer(); }
       if (stopped === 'length') ranOut?.();                              // the longest length allowed: the end is missing
+      // the line it was in the middle of is no card, row, item or step
+      if (stopped === 'length' && !show && !asIs && content.includes('\n')) content = content.slice(0, content.lastIndexOf('\n') + 1);
       if (whole && stopped === 'length') return '';
       const { answer: said } = splitReply(content, '', { tidy: false });
       return asIs ? said : inChosenScript(said, chinese);

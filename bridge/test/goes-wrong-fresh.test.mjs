@@ -1,9 +1,15 @@
 // A touch meant for the screen before does nothing on the one that has just taken its place; an app's reminder
 // waits for what the wearer is in the middle of; a phone clock set back does not stop the asking.
 import test from 'node:test';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import assert from 'node:assert/strict';
 import { makeTools } from '../glasses/index.js';
-import { featureFor } from '../features/index.mjs';
+import { featureFor, featureRoute } from '../features/index.mjs';
+import { makeGlassStore } from '../glassapps/store.mjs';
+import { cardStore } from '../features/cards.mjs';
+import { looksRight } from '../features/interpreter.mjs';
 
 const NOW = Date.parse('2026-12-23T14:00:00Z');
 const page = (answers = {}) => {
@@ -210,4 +216,29 @@ test('"forget that" after a question for the AI does not offer the note from bef
   const fake = [{ name: 'kept', match: () => null, passed: () => passed.push(1) }];
   assert.equal(await featureFor('should I add milk and set a timer?', { features: fake, cfg: {}, zh: false }, fake), null);
   assert.ok(passed.length);
+});
+
+// ---- a full disk, a lost reply, junk from a model ----
+const temp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'gw-'));
+
+test('an app that came with CanUEven keeps what it kept when it cannot be put away', () => {
+  const dir = temp(), store = makeGlassStore(dir), { id } = store.list().find((a) => a.included);
+  store.keep(id, { score: 7 });
+  fs.mkdirSync(path.join(dir, 'hidden.json'));                              // stands in for a disk that takes no more
+  assert.throws(() => store.remove(id));
+  assert.deepEqual(store.kept(id), { score: 7 });
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('"Keep these cards" sent twice keeps one set', async () => {
+  const ctx = { cfg: {}, folder: temp() }, body = { title: 'Spanish', cards: [['apple', 'manzana'], ['bread', 'pan']] };
+  const keep = featureRoute('phone', 'POST', 'cards-keep'), a = await keep(ctx, { body }), b = await keep(ctx, { body });
+  assert.equal(a.id, b.id);
+  assert.equal(cardStore(ctx.folder).all().length, 1);
+  fs.rmSync(ctx.folder, { recursive: true, force: true });
+});
+
+test('a model\'s own marks and broken JSON are not a translation', () => {
+  for (const junk of ['<|im_start|>assistant', '{"error": "context overflow", "code": 3', '}}}]] <|im_end|> ###']) assert.equal(looksRight(junk, 'Where is the station at 5?', 'en', 'es'), false, junk);
+  assert.equal(looksRight('¿Dónde está la estación a las 5?', 'Where is the station at 5?', 'en', 'es'), true);
 });
