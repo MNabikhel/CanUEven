@@ -91,6 +91,7 @@ const page = () => makeTools({
 });
 const audio = (() => { const b = Buffer.alloc(32000); for (let i = 0; i < 16000; i++) b.writeInt16LE(Math.round(9000 * Math.sin(i / 7) * (i % 3200 < 2400 ? 1 : 0.1)), i * 2); return b; })();
 async function sentence(words, typed) {
+  globalThis.__tick();
   screen = lastCard; deeds = [];
   const taken = typed ? tools.typed?.(words) ?? null : null;
   if (taken !== null) { await settle(); return { page: 'took it', screen, deeds }; }
