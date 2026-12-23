@@ -58,7 +58,7 @@ const WORDS = {
     captions: 'Captions', along: 'Listen along',
     ask: 'Ask the people around you first if this is all right.', what: 'What they say appears here as text. CanUEven saves nothing.',
     whatAlong: 'This display stays almost empty. Only the last minute is held.', begin: 'Tap: start   Double tap: close',
-    starting: 'Starting the microphone...', on: '● MIC ON', waiting: 'Listening. Swipe up to read back.',
+    starting: 'Starting the microphone...', on: '● MIC ON', perhaps: 'Perhaps: ', waiting: 'Listening. Swipe up to read back.',
     keys: 'Tap: what did I miss?   Double tap: end', older: 'Down: back to now', behind: 'some words left out', ends: 'ends in {t}', reaching: 'computer not answering',
     alongKeys: 'Tap: what was I asked?   Double tap: end', writing: 'Writing out the last 30 seconds...', nothing: 'No speech was heard in the last minute.', move: 'Tap: back   Swipe: move', moveRetry: 'Tap: try again   Swipe: move',
     missed: 'What you missed', thinking: 'Looking for what mattered...', lastSaid: 'The last things said:', needsModel: '(Summing up needs a model on this computer.)', back: 'Tap: back', byAi: '(AI, can be wrong)',
@@ -73,7 +73,7 @@ const WORDS = {
   zh: {
     captions: '字幕', along: '旁听',
     ask: '请先问问身边的人是否同意。', what: '他们说的话会变成文字显示在这里。CanUEven 不会保存。', whatAlong: '屏幕几乎是空的，只保留最近一分钟。', begin: '轻点：开始   点两下：关闭',
-    starting: '正在打开麦克风……', on: '● 麦克风已开', waiting: '正在听。上滑可以看前面说过的。',
+    starting: '正在打开麦克风……', on: '● 麦克风已开', perhaps: '也许：', waiting: '正在听。上滑可以看前面说过的。',
     keys: '轻点：我错过了什么？   点两下：结束', older: '下滑：回到现在', behind: '漏了几句', ends: '{t} 后结束', reaching: '电脑没有回应',
     alongKeys: '轻点：问了我什么？   点两下：结束', writing: '正在写出最近 30 秒……', nothing: '最近一分钟没有听到有人说话。', move: '轻点：返回   滑动：移动', moveRetry: '轻点：再试一次   滑动：移动',
     missed: '刚才错过了什么', thinking: '正在找重点……', lastSaid: '刚才说的话：', needsModel: '（总结需要本机上的模型。）', back: '轻点：返回', byAi: '（AI 写的，可能有错）',
@@ -87,7 +87,7 @@ const WORDS = {
   'zh-Hant': {
     captions: '字幕', along: '旁聽',
     ask: '請先問問身邊的人是否同意。', what: '他們說的話會變成文字顯示在這裡。CanUEven 不會儲存。', whatAlong: '螢幕幾乎是空的，只保留最近一分鐘。', begin: '輕點：開始   點兩下：關閉',
-    starting: '正在打開麥克風……', on: '● 麥克風已開', waiting: '正在聽。上滑可以看前面說過的。',
+    starting: '正在打開麥克風……', on: '● 麥克風已開', perhaps: '也許：', waiting: '正在聽。上滑可以看前面說過的。',
     keys: '輕點：我錯過了什麼？   點兩下：結束', older: '下滑：回到現在', behind: '漏了幾句', ends: '{t} 後結束', reaching: '電腦沒有回應',
     alongKeys: '輕點：問了我什麼？   點兩下：結束', writing: '正在寫出最近 30 秒……', nothing: '最近一分鐘沒有聽到有人說話。', move: '輕點：返回   滑動：移動', moveRetry: '輕點：再試一次   滑動：移動',
     missed: '剛才錯過了什麼', thinking: '正在找重點……', lastSaid: '剛才說的話：', needsModel: '（總結需要本機上的模型。）', back: '輕點：返回', byAi: '（AI 寫的，可能有錯）',
@@ -249,7 +249,7 @@ export default {
     const named = (p, before = '', dots = NAME_DOTS) => { const page = p.page ? w().page.replace('{n}', p.page) : ''; return `${before}${cutDots(String(p.name ?? '').replace(/\s+/g, ' ').replace(/\.(?:pdf|docx|txt|md|markdown)$/i, ''), dots - pixelsOf(before + page))}${page}`; };
     const placesIn = (r) => (Array.isArray(r?.places) ? r.places.filter((p) => p?.key && typeof p.key === 'string').slice(0, 2) : []);
     /** What the computer found. stops: what there is to swipe through under the question, a sentence in as many parts as it needs. */
-    const question = (words, after, places, more = {}) => ({ words, after, places, stops: places.length ? places.flatMap((p, n) => askedParts(p.key).map((part, i) => ({ n, i, part }))) : [null], screens: [], ...more });
+    const question = (words, after, places, more = {}) => ({ words, after, places, stops: places.length ? places.flatMap((p, n) => askedParts(w().perhaps + p.key).map((part, i) => ({ n, i, part }))) : [null], screens: [], ...more });
     function askedScreen() {
       const t = w(), p = s.panel, q = p.q;
       if (q.screens[p.stop]) return q.screens[p.stop];                     // the lines are broken once, not every second
@@ -328,7 +328,7 @@ export default {
       if (!text) { s.view = 'missed'; s.panel = { lines: ['', t.noWords], empty: true, at: now() }; return; }
       look('missed', 'captions-missed', text, (r) => {
         // the sentence out of the papers stands under the question, two lines with the paper's name before it; a swipe down shows all of it
-        const place = r?.words ? placesIn(r)[0] : null, found = place ? wrap(named(place, '', 270) + t.colon + place.key, LINE_WIDTH, 2) : [];
+        const place = r?.words ? placesIn(r)[0] : null, found = place ? wrap(t.perhaps + named(place, '', 270) + t.colon + place.key, LINE_WIDTH, 2) : [];
         const q = r?.words ? [...wrap(t.askedIt + r.words, LINE_WIDTH, place ? 1 : 3), ...found] : [], room = TEXT_LINES - q.length;
         if (r?.lines?.length) { const end = [cut(t.byAi), ...(r.mark ? [cut(r.mark)] : [])]; const most = room - end.length, some = []; let left = r.lines.length;
           for (const l of r.lines) { const more = wrap(`- ${l}`, LINE_WIDTH, Math.min(2, most - some.length)); if (some.length + more.length > most || most - some.length < 1) break; some.push(...more); left--; }

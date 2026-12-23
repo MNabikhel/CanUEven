@@ -489,7 +489,7 @@ const after = async (make, touches) => { const g = await make(); for (const x of
 
 test('one tap: the question, and under it the sentence word for word with the paper and its page, no ending of a file', async () => {
   const g = await tapped({ words: Q, after: 'Never mind.', places: [LEASE] });
-  assert.match(g.screen, /^● MIC ON {3}What you were asked\nDo you remember/); assert.ok(flat(g).startsWith(`${Q} ${LEASE.key} Office lease, page 4`), flat(g)); assert.doesNotMatch(g.screen, /\.pdf|Never mind|Also in/);
+  assert.match(g.screen, /^● MIC ON {3}What you were asked\nDo you remember/); assert.ok(flat(g).startsWith(`${Q} Perhaps: ${LEASE.key} Office lease, page 4`), flat(g)); assert.doesNotMatch(g.screen, /\.pdf|Never mind|Also in/);
   const zh = await tapped({ words: '办公室要提前多久通知？', after: '', places: [{ ...LEASE, name: '办公室租约.pdf' }, { ...OLD, name: '2023 年租约.docx' }] }, { said: ['办公室要提前多久通知？'], lang: 'zh' });
   assert.match(zh.screen, /办公室租约，第 4 页\n另见：2023 年租约，第 2 页\n/); assert.equal(foot(zh), '轻点：返回   上滑：所有原话   下滑：另一份');
   const none = await tapped({ words: Q, after: 'By Friday at 3.', places: [] }); assert.equal(flat(none), `${Q} By Friday at 3.`); assert.doesNotMatch(none.drawn.join('\n'), /Looking|paper|found/);
@@ -523,8 +523,8 @@ test('every touch in every state of listening along does what the table in capti
     ['words over a question', 'Tap: back   Down: the question', EMPTY, SAME, /What you were asked/],
     ['one sentence', 'Tap: back   Up: all words', EMPTY, /Down: the question$/, SAME],
     ['long sentence', 'Tap: back   Up: all words   Down: the rest', EMPTY, /Down: the question$/, /\n\.\.\.[^]*Office lease, page 4\nAlso in: Lease 2023, page 2\nTap: back   Up: the part before/],
-    ['its rest', /^Tap: back   Up: the part before   Down: /, EMPTY, /Either party[^]*\.\.\.\n[^]*Down: the rest$/, /./],
-    ['two papers', 'Tap: back   Up: all words   Down: other paper', EMPTY, /Down: the question$/, /three months\.\nLease 2023, page 2\nAlso in: Office lease, page 4/],
+    ['its rest', /^Tap: back   Up: the part before   Down: /, EMPTY, /Perhaps: Either party[^]*\.\.\.\n[^]*Down: the rest$/, /./],
+    ['two papers', 'Tap: back   Up: all words   Down: other paper', EMPTY, /Down: the question$/, /three\s+months\.\nLease 2023, page 2\nAlso in: Office lease, page 4/],
     ['the other paper', 'Tap: back   Up: first paper', EMPTY, /six\s+months of notice\.\nOffice lease, page 4/, SAME],
   ]) {
     const [make, touches] = states[state], was = await after(make, touches);
@@ -539,7 +539,7 @@ test('a long sentence is shown whole over the swipes down, then the other paper,
   const g = await tapped({ words: Q, places: [{ ...LEASE, key: LONG_ONE }, OLD] }), seen = [], down = [];
   for (let i = 0; i < 12 && !/Lease 2023, page 2\nAlso/.test(g.screen); i++) { down.push(g.screen); seen.push(g.screen.match(/office\?\n+([^]*)\nOffice lease/)[1]); g.tools.down(); }
   assert.ok(seen.length > 1); for (const x of seen.slice(0, -1)) assert.match(x, /\.\.\.$/); assert.doesNotMatch(seen.at(-1), /\.\.\.$/);
-  assert.equal(seen.map((x) => x.replace(/^\.\.\.|\.\.\.$/g, '')).join(' ').replace(/\s+/g, ' '), LONG_ONE);
+  assert.equal(seen.map((x) => x.replace(/^\.\.\.|\.\.\.$/g, '')).join(' ').replace(/\s+/g, ' '), `Perhaps: ${LONG_ONE}`);
   while (down.length) { g.tools.up(); assert.equal(g.screen, down.pop()); } g.tools.up(); assert.match(foot(g), /Down: the question$/);
 });
 test('all words are read page by page, and down at their end leads back to the question', async () => {
@@ -554,7 +554,7 @@ test('older pieces: a first or a later question is put in place, an earlier one 
   };
   const last = (text) => ({ words: lastAsked(text), after: '', places: [] });
   { const [g, first] = await two('So. Are you coming on Sunday?', 'Where is the key?', last); await g.more(); assert.equal(asks(g), 2, 'it began where the text began'); assert.equal(g.screen, first, 'a sentence of its own before it is no reason to change what is read'); }
-  { const [g] = await two('On the office?', 'How much notice do we give?', (text) => ({ words: text, after: '', places: /notice/.test(text) ? [LEASE] : [] })); await g.more(); assert.match(flat(g), /^How much notice do we give\? On the office\? Either party/, 'but it is one when only the whole of it is found in a paper'); }
+  { const [g] = await two('On the office?', 'How much notice do we give?', (text) => ({ words: text, after: '', places: /notice/.test(text) ? [LEASE] : [] })); await g.more(); assert.match(flat(g), /^How much notice do we give\? On the office\? Perhaps: Either party/, 'but it is one when only the whole of it is found in a paper'); }
   { const [g, first] = await two('We had a very long day at the other place. Are you coming with us to the garden on Sunday?', 'Where is the key?', last); assert.match(first, /Are you coming/); await g.more(); assert.equal(g.screen, first); assert.equal(asks(g), 1, 'it can only be an earlier one'); }
   { const [g, first] = await two('We are late.', 'Where is the key?', last); assert.match(first, /Listen along[^]*We are late/); await g.more(); assert.match(g.screen, /What you were asked\nWhere is the key\?/); assert.equal(asks(g), 2); }
   { const [g, first] = await two('on the old office?', 'Do you remember how much notice we give', (text) => ({ words: text, after: '', places: [] })); assert.match(first, /\non the old office\?/); await g.more(); assert.match(flat(g), /^Do you remember how much notice we give on the old office\?$/, 'the whole question, when its first words were in the piece before'); }
@@ -584,7 +584,7 @@ test('the sentence and the paper leave the display after two minutes, and the sc
 test('what was missed has the sentence and the paper under the request, before the summary, and a swipe down shows it whole', async () => {
   const lines = ['The soup was nice', 'The review moved'], make = (places, late) => async () => { const g = setUp({ answer: { 'captions-missed': { lines, words: Q, here: true, places, late }, 'captions-places': { places: [LEASE] } } }); await g.begin(); await g.say('Hello.'); g.tools.tap(); await settle(); return g; };
   const g = await after(make([{ ...LEASE, key: LONG_ONE }, OLD]), []), all = g.screen.split('\n'); assert.equal(all.length, LINES); assert.match(all[1], /^Asked: Do you/);
-  assert.match(all[2], /^Office lease, page 4: Either party/); assert.match(all[3], /\.\.\.$/); assert.deepEqual(all.slice(4, 6), ['- The soup was nice', '- The review moved']); assert.match(all[6], /AI/); assert.equal(foot(g), 'Tap: back   Down: the sentence');
+  assert.match(all[2], /^Perhaps: Office lease, page 4: Either party/); assert.match(all[3], /\.\.\.$/); assert.deepEqual(all.slice(4, 6), ['- The soup was nice', '- The review moved']); assert.match(all[6], /AI/); assert.equal(foot(g), 'Tap: back   Down: the sentence');
   const same = await after(make([LEASE]), ['up']); assert.equal(same.screen, (await after(make([LEASE]), [])).screen); assert.match((await after(make([LEASE]), ['tap'])).screen, /Hello\./);
   const down = await after(make([{ ...LEASE, key: LONG_ONE }, OLD]), ['down']); assert.match(down.screen, /What you were asked[^]*Tap: back   Up: what you missed   Down: the rest$/); down.tools.up(); assert.equal(down.screen, g.screen); assert.match((await after(make([LEASE]), ['down', 'tap'])).screen, /Hello\./);
   const late = await after(make([], true), []); assert.doesNotMatch(late.screen, /lease/i, 'what is being read does not move'); assert.equal(foot(late), 'Tap: back   Down: the sentence'); late.tools.down(); assert.match(flat(late), /six months/);
