@@ -198,3 +198,40 @@ No note was shown. (A reload empties the fields; a browser that would have refil
 
 A real browser's own form restore; the phone page on a real phone; Try again for failures other than "no model";
 Work IQ switched off by editing the settings file between starts; voice; the "making a living" wordings.
+
+## Fifth retest: 69eb4b87
+
+**Verdict: the two panel leaks are gone; the phone box still leaks in one case; one new narrow leak.**
+
+### Leaks
+
+| Route (cloud builder chosen) | Result |
+| --- | --- |
+| Phone page open since before Work IQ was ever switched on. Words typed while it is on, not sent. Switched off, then Ask (8 s later) | box still holds the words; offer "Send to OpenAI and build?"; a tap: **sent** |
+| Work IQ switched on in Settings, CanUEven closed, `WORK_IQ` removed from the settings file, started again; Change it on words typed while it was on | **sent**, with the panel opened before or after the switch-on. No note shown, field kept the words |
+
+Likely causes, from reading the code. Phone: `sendTyped` asks for fresh status only if the page already knows of Work
+IQ, and the page does not check on a timer. Settings file: the time is written when Work IQ is switched **off** in the
+app (or at a start with it on), not when it is switched on. The second route needs a hand edit of the file.
+
+### Earlier three
+
+- Try again on a failed change: **gone** (same window, second window, after reload: built here, `stays=true`). Try
+  again on a failed new app, glasses and computer, now also builds here.
+- Field off screen while Work IQ is switched off (being changed; another screen): **gone**.
+- Phone box: gone once the page has heard of Work IQ (Ask and Enter at once after switch-off: not sent, box emptied).
+  Still open in the case above.
+
+### Matrix (computer new, computer change, glasses new, glasses change)
+
+Pressed at once, same words, one letter typed, second window, restart, accepted then failed build: none sent the
+words. A value set after the page had loaded is sent, as before (counted as new words). Clean wishes were sent in all
+four kinds, before and after the switching. A clean wish on the phone was sent.
+
+### Other fields and new ways
+
+- Try it box, Home wish field and computer chat line, typed with Work IQ on, Enter after off: emptied, nothing sent.
+- My things: fields kept their words (one of 13 was already empty), nothing reached the builder. Only one button was
+  visible and pressed, so saving each field was not tried.
+- Not rerun: Make it simpler after the switch-off (seen only for one case this time: not sent), never-used-Work-IQ
+  check, voice, editing the settings file for the phone page.
