@@ -7,6 +7,7 @@ export const STATES = {
   'apps-on-data': { env: cloud, files: APPS_ON, setup: ['open habits'] },
   // a timer and a list from before Work IQ was switched off are only kept; the old side has ordinary ones
   kept: { setup: ['set a timer for 10 minutes', 'start a shopping list with milk, eggs and bread'], shelve: true, plainOld: true },
+  'kept-both': { setup: ['set a timer for 10 minutes', 'start a shopping list with milk, eggs and bread'], shelve: true },
   'no-credit-chat': { env: cloud, noCredit: true, chat: 'home' },
   'chat-home': { setup: ['open habits'], chat: 'home' },
   'chat-settings': { setup: ['open habits'], chat: 'settings' },
