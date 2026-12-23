@@ -27,3 +27,8 @@ Mostly no. The app screen never says to hold and talk; the ready screen says it 
   Cups of Tea; a tap sends it as a change to that app. 9b answered it as chat.
 - Better: typed "add stamps as well please" adds again; 把洗衣机的定时器也取消了 is answered on the computer.
 - Still there: a child's "Yes." after "Just a minute sweetie." changes the app; "Stop it." closes it.
+
+## Candidate 10b (46019cd0) beside 10a, 27 evenings, 20:57
+
+Nothing worse (clock numbers and pictures). Fixed: a child's "Yes." no longer changes the app; "no undo that"; "go back"
+no longer closes; "can you make me something to keep score for cards" gets a card. Still: "Stop it." closes the app.

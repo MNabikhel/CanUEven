@@ -1,3 +1,20 @@
+# Still open in candidate 10b (46019cd0), from lane-people, 2026-12-23 20:57
+
+FREEZE: none of these is a leak or a crash. Stand-ins only. The list further down is about 5320acff.
+
+- Wrong deed: "Stop it." said to somebody else closes the open app.
+- Wrong deed: after "cancel the potato timer", saying it again stops the potato SALAD timer.
+- Wrong deed (10a, not re-checked beyond the same transcripts): with an app open and ChatGPT, a sentence about another
+  app ("Track that I spent 4 pounds on coffee in my money tank") gets a yes card to change the open one.
+- "goal ten", an aside, double tap, "undo that": "Nothing was changed just now." ("I don't like it" still offers it.)
+- No AI chosen: holding does not start the microphone, so not even a timer can be said (old).
+- Chinese 贪睡 and 别响了 on a ringing timer go to the model.
+- After "Clear my shopping list" asks, "Undo" says "That cannot be taken back" (nothing is lost). "Delete List? 1 things."
+- "we are out of butter" with a recipe checklist that has butter: "Already on the list"; no shopping list gets it.
+- Typed "how do I add credit?" while out of credit loses the setup-help lines.
+
+---
+
 # Serious faults still in tonight's version (plan B, 5320acff)
 
 Known "a lot" faults from rounds 7 to 10 that are also in tonight's version, worst first. Those that
