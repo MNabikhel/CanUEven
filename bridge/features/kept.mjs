@@ -108,7 +108,7 @@ export function withdrawNote(ctx, id) {
 // With a cloud service chosen, a sentence that asks to keep something and that no feature took is not sent: it is
 // offered as a note on this computer, and the AI is asked only by a swipe. Unsure is offered; a question stays one.
 let askAnyway = '';                        // the sentence the swipe sends on
-const SENDS_NOT = /\bbetween (?:you and me|us|ourselves)\b|\bdon['’]?t (?:send|share|tell)\b|\bdo not (?:send|share|tell)\b|\bprivate note\b|\bfor the file\b|\bmy notes?\b|\b(?:delete|forget|remove|erase) (?:the|that|my) (?:[\p{L}'’-]+ ){0,3}note\b/iu;
+const SENDS_NOT = /\bbetween (?:you and me|us|ourselves)\b|\boff the record\b|^(?:private|confidential|note to self)(?= *[,:])|\bdon['’]?t (?:send|share|tell)\b|\bdo not (?:send|share|tell)\b|\bprivate note\b|\bfor the file\b|\bmy notes?\b|\b(?:delete|forget|remove|erase) (?:the|that|my) (?:[\p{L}'’-]+ ){0,3}note\b/iu;
 const KEEPS = /^(?:(?:please|ok(?:ay)?|so|hey|and|also)[, ]+)*(?:(?:can|could|would|will) you (?:please )?)?(?:remember(?! when\b)|note(?: (?:that|down))?\b|jot\b|write (?:(?:this|that|it) )?down\b|keep (?:a note|this|that|in mind)\b|save (?:this|that|a note)\b|(?:make|take|add) a note\b)|[,;:.] *(?:please )?(?:make a note(?: of (?:that|this|it))?|remember (?:that|this|it)|note (?:that|this)|write (?:that|this|it) down|keep (?:that|this|it) (?:private|to yourself|between us))\b|^(?:(?:please )?(?:remember this|private|confidential|note to self|off the record)\b)|[,;] *off the record\b/iu;
 const ASKS = /^(?:how|what|who|whose|when|where|why|which|is|are|am|was|were|do|does|did|can|could|would|will|should|shall|may|might|has|have|had)\b(?! you (?:please )?(?:remember|note|keep|save|jot|write|make|add|take|put)\b)|[?？] *$/i;
 const ZH_SENDS_NOT = /保密|私下|别告诉|别發|别发出去|不要告诉|不要发|別告訴|不要告訴|不要發|我的(?:笔记|筆記|备忘|備忘)|(?:删掉|删除|刪掉|刪除|忘掉).{0,8}(?:笔记|筆記)/;
@@ -658,7 +658,14 @@ export default {
     /** Which of several is on the display, for "forget that". */
     'POST kept-seen': (ctx, { body }) => { meant(String(body?.id ?? '')); return { ok: true }; },
     /** "Ask the AI instead": the same question comes once more, and is not for here. */
-    'POST kept-ask': (ctx, { body }) => { passOn = String(body?.text ?? ''); return { ok: true }; },
+    'POST kept-ask': (ctx, { body }) => {
+      // the button named a company: if another one answers by now, nothing is passed on
+      const now = COMPANY[String(ctx.cfg?.provider?.name).toLowerCase()];
+      if (body?.company && ctx.cfg?.provider?.cloud && body.company !== (now ?? 'the AI')) {
+        return { ok: false, en: `Your AI is ${now ?? 'another one'} now. Ask again.`, zh: `现在回答的是 ${now ?? '另一个 AI'}。请再问一次。` };
+      }
+      passOn = String(body?.text ?? ''); return { ok: true };
+    },
   },
 
   pc: {
