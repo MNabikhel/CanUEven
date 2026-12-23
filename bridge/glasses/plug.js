@@ -6,20 +6,20 @@ import { wrap, cut, inLanguage, LINE_WIDTH, PASS } from './text.js';
 const EARLY_MS = 600, OPEN_MS = 2000, AWAY_MS = 10000, CLOSING_MS = 700, ALONE_MS = 3000, NEWS_MS = 10 * 60000;
 const WORDS = {
   en: {
-    noTodos: 'No to-do list yet', noCalendar: 'No calendar yet', connect: 'Connect {n}', on: 'Connect it on your computer.', keep: "I'll keep your question.",
-    ask: 'Tap: show it there   Double tap: not now', there: 'Now on your computer', openThere: 'Open CanUEven there. The button is waiting.', later: 'Double tap: not now',
+    noTodos: 'No to-do list yet', noCalendar: 'No calendar is connected', connect: 'Connect {n}', atCalendar: 'On the computer: Connectors, then Your calendar, Connect.', atTodos: 'On the computer: Connectors, then To-dos.', at: 'On the computer: Connectors, then {n}, Connect.', keep: "I'll keep your question.",
+    ask: 'Tap: show it there   Double tap: not now', there: 'Now on your computer', later: 'Double tap: not now',
     done: '{n} is connected', yourCalendar: 'Your calendar is connected', other: '{n} is connected', answer: 'Tap: answer it   Double tap: close', close: 'Double tap: close', again: 'Ask again.',
     waitTodos: 'Waiting: to-do list', waitCalendar: 'Waiting: calendar', wait: 'Waiting: {n}', keeps: 'a question that waits for a connection',
   },
   zh: {
-    noTodos: '还没有待办清单', noCalendar: '还没有日历', connect: '连接 {n}', on: '在电脑上连接。', keep: '你的问题我先记着。',
-    ask: '轻点：在电脑上打开   点两下：以后再说', there: '请看电脑', openThere: '在那里打开 CanUEven，按钮已经准备好了。', later: '点两下：以后再说',
+    noTodos: '还没有待办清单', noCalendar: '还没有连接日历', connect: '连接 {n}', atCalendar: '电脑上：“连接”→“你的日历”→“连接”。', atTodos: '电脑上：“连接”→“待办、笔记和其他”。', at: '电脑上：“连接”→“{n}”→“连接”。', keep: '你的问题我先记着。',
+    ask: '轻点：在电脑上打开   点两下：以后再说', there: '请看电脑', later: '点两下：以后再说',
     done: '{n} 已连接', yourCalendar: '日历已连接', other: '{n} 已连接', answer: '轻点：回答   点两下：关闭', close: '点两下：关闭', again: '请再问一次。',
     waitTodos: '等待连接：待办清单', waitCalendar: '等待连接：日历', wait: '等待连接：{n}', keeps: '一个等着连接的问题',
   },
   'zh-Hant': {
-    noTodos: '還沒有待辦清單', noCalendar: '還沒有日曆', connect: '連接 {n}', on: '在電腦上連接。', keep: '你的問題我先記著。',
-    ask: '輕點：在電腦上打開   點兩下：以後再說', there: '請看電腦', openThere: '在那裡打開 CanUEven，按鈕已經準備好了。', later: '點兩下：以後再說',
+    noTodos: '還沒有待辦清單', noCalendar: '還沒有連接日曆', connect: '連接 {n}', atCalendar: '電腦上：「連接」→「你的日曆」→「連接」。', atTodos: '電腦上：「連接」→「待辦、筆記和其他」。', at: '電腦上：「連接」→「{n}」→「連接」。', keep: '你的問題我先記著。',
+    ask: '輕點：在電腦上打開   點兩下：以後再說', there: '請看電腦', later: '點兩下：以後再說',
     done: '{n} 已連接', yourCalendar: '日曆已連接', other: '{n} 已連接', answer: '輕點：回答   點兩下：關閉', close: '點兩下：關閉', again: '請再問一次。',
     waitTodos: '等待連接：待辦清單', waitCalendar: '等待連接：日曆', wait: '等待連接：{n}', keeps: '一個等著連接的問題',
   },
@@ -47,7 +47,9 @@ export default {
     const drop = () => { if (it && (it.step === 'ask' || it.step === 'shown')) { const { ticket } = it; Promise.resolve().then(() => post('connect-drop', { ticket })).catch(() => {}); } };
     const title = () => (it.step === 'shown' ? w().there : it.step === 'ask' ? (it.what === 'calendar' ? w().noCalendar : it.what === 'todos' ? w().noTodos : fill(w().connect))
       : it.what === 'calendar' ? w().yourCalendar : fill(w().done));
-    const under = () => (it.step === 'ask' ? [w().on, ...(it.question ? [w().keep] : [])] : it.step === 'shown' ? [w().openThere]
+    // exactly what is to be pressed on the computer, before the tap and after it
+    const where = () => (it.what === 'calendar' ? w().atCalendar : it.what === 'todos' ? w().atTodos : fill(w().at));
+    const under = () => (it.step === 'ask' ? [where(), ...(it.question ? [w().keep] : [])] : it.step === 'shown' ? [where()]
       : it.step === 'late' ? [w().again] : it.question ? [`${it.lang.startsWith('zh') ? '“' : '"'}${it.question}${it.lang.startsWith('zh') ? '”' : '"'}`] : []);
     const other = () => (it.other && (it.step === 'ask' || it.step === 'shown') ? (it.other.kind === 'calendar' ? w().yourCalendar : w().other.replace('{n}', named(it.other.name))) : '');
     const bottom = () => (it.step === 'ask' ? w().ask : it.step === 'shown' ? w().later : it.step === 'connected' && it.question ? w().answer : w().close);
