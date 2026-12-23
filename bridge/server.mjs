@@ -1101,9 +1101,13 @@ async function inChosenScript(text, chinese) {
 
 const oneRecording = oneAtATime();        // one recording at a time
 let recordingsWaiting = 0;
-function transcribe(pcm) {
+/** cancel: the question was given up; a recording still waiting its turn is then not listened to. */
+function transcribe(pcm, cancel = null) {
   recordingsWaiting++;
-  return oneRecording(() => transcribeNow(pcm, cfg)).finally(() => { recordingsWaiting--; });
+  return oneRecording(async () => {
+    if (cancel?.aborted) throw new Error('The phone has gone away.');
+    return transcribeNow(pcm, cfg);
+  }).finally(() => { recordingsWaiting--; });
 }
 // Listening along (listening.mjs). No look at the sound so far starts while a question is being
 // read, and the computer rests as long as the last one took.
@@ -1776,7 +1780,8 @@ async function api(req, res, route, query) {
       how = `audio ${seconds.toFixed(1)}s, level ${peak.toFixed(3)}`;
       const heardNothing = (why) => { log(`${how}: ${why}`); return finish({ heard: '', reply: "I didn't hear anything.", ...(page ? { silent: true } : {}) }); };
       if (!speech) return heardNothing('no speech');
-      text = known || cleanTranscript(await transcribe(body).catch(fromQuestion));
+      text = known || cleanTranscript(await transcribe(body, gone.signal).catch((e) => { if (gone.signal.aborted) return ''; return fromQuestion(e); }));
+      if (gone.signal.aborted) return res.end();
       if (!text) return heardNothing('no words recognised');
     }
     if (gone.signal.aborted) return res.end();                           // stopped before the words were known: nothing is started

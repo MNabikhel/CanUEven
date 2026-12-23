@@ -630,6 +630,24 @@ test('speech: when the bridge is stopped while the command is still listening, t
   }
 });
 
+test('speech: a recording whose question was given up while it waited is not listened to', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-given-up-')), ran = path.join(dir, 'ran'), stt = path.join(dir, 'stt.mjs');
+  fs.writeFileSync(stt, `import fs from 'node:fs'; fs.appendFileSync(${JSON.stringify(ran)}, 'x'); await new Promise((r) => setTimeout(r, 1500)); console.log('what is two and two');`);
+  const b = await ownBridge(`"${process.execPath}" "${stt}"`);
+  const runs = () => { try { return fs.readFileSync(ran, 'utf8').length; } catch { return 0; } };
+  const give = () => { const r = http.request({ host: '127.0.0.1', port: b.port, method: 'POST', path: k('ask-audio'), headers: asPhone(b.port) }); r.on('error', () => {}); r.end(testTone()); return r; };
+  try {
+    const first = give();
+    for (let i = 0; i < 100 && !runs(); i++) await new Promise((r) => setTimeout(r, 50));
+    const second = give();                                              // waits for the first
+    await new Promise((r) => setTimeout(r, 300));
+    second.destroy(); first.destroy();
+    const third = await request(b.port, 'POST', k('ask-audio'), { headers: asPhone(b.port), body: testTone() });
+    assert.equal(third.status, 200);
+    assert.equal(runs(), 2, 'the one that was under way, and the one still wanted');
+  } finally { await b.done(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
 test('speech: a command that cannot even be started gives a message, and the recording is removed', async () => {
   const b = await ownBridge('""');
   try {
