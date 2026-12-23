@@ -73,6 +73,13 @@ tally or a score, and questions about one's own notes, which a model answers by 
 
 Other models (Qwen3 1.7B, Qwen3.5 2B, Gemma 4 E2B and E4B) were downloaded and **not** measured.
 
+## Afterwards: the assistant's next version, without the form
+
+The same 212 sentences on lane-assistant's b612046f: 77 right (36.3%) against 65 (30.7%) on ed92bf0 without the
+form. On the 28 sentences that differed, a blind reader counted 14 right against 5, and no new unasked deed. It
+also found two "Not done" lines above a timer that was running, and two model answers that claimed something
+which was not done. Both were sent to the main chat and lane-assistant.
+
 ## Not tried
 
 - Real glasses, LM Studio itself, a Mac or Windows PC.
