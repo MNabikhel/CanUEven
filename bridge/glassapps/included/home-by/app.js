@@ -572,7 +572,9 @@ async function look(g) {
   try {
     const answer = await g.use('calendar', 'events', { days: 2, most: 60 });
     events = (answer?.events ?? []).map((e) => ({ title: String(e.title || '').trim(), start: Number(e.start), end: Number(e.end), allDay: Boolean(e.allDay) }));
-    calendar = true; read = g.now().getTime();
+    // a calendar that stopped answering is shown as it was: the answer says how old it is, and the screen says so too
+    const age = Number(answer?.old) || 0;
+    calendar = true; read = g.now().getTime() - age * MIN; old = age > 0 || Boolean(answer?.missing);
   } catch (error) {
     if (error.code === 'not-connected' || !calendar) { calendar = false; events = []; if (error.code !== 'not-connected' && error.code !== 'said-no') failed = error.message; } else old = true;
   }

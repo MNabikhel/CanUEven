@@ -186,3 +186,9 @@ test('round 1, said in Chinese and with "finish at": leaving times and lengths a
   assert.deepEqual(await said('写报告俩小时'), [null, ['写报告/120']]);
   assert.deepEqual(await said('I need half an hour for the price check and I finish at five'), [1020, ['Price check/30']]);
 });
+
+test('a calendar that gives an old answer is shown with its time', async () => {
+  const a = open('home-by', { at: new Date(2026, 11, 22, 14), kept: { day: { own: [{ id: 's', name: 'Slides', min: 30, guess: false, came: false, day: '2026-12-22' }] } }, use: async (tool) => (tool === 'events' ? { events: [], old: 180 } : { todos: [] }) });
+  await a.start(); await a.wait(1);
+  assert.match(a.text, /as of 11:00/, a.text);
+});
