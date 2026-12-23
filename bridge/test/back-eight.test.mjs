@@ -1,0 +1,28 @@
+// Eight repairs, said by voice on a phone that holds its timers and lists.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { watched } from './fixtures/watch.mjs';
+import { makeTools } from '../glasses/index.js';
+
+const kinds = await Promise.all(['timer', 'list'].map(async (n) => (await import(`../glasses/${n}.js`)).default));
+async function phone(t) {
+  const w = await watched(t, { answer: 'MODEL' });
+  return () => {
+    const tools = makeTools({ draw() {}, kinds, post: async () => ({}) });
+    const say = async (text) => {
+      tools.away();
+      const got = await w.ask(text, { query: 'zone=UTC', headers: { 'x-tools': Buffer.from(JSON.stringify({ about: tools.about, has: tools.has, timers: tools.timers })).toString('base64') } });
+      if (got.tool && !['reminders', 'meant'].includes(got.tool.kind)) tools.take(got.tool);
+      return got;
+    };
+    return { say, tools, lines: () => (tools.list?.items ?? []).map((i) => i.text), names: () => tools.timers.map((x) => x.label).sort() };
+  };
+}
+
+test('"we are out of butter" removes no line', async (t) => {
+  const page = await phone(t);
+  for (const said of ['we are out of butter', "we're out of butter"]) {
+    const a = page(); await a.say('make a shopping list: eggs, butter'); await a.say(said);
+    assert.deepEqual(a.lines(), ['eggs', 'butter'], said);
+  }
+});
