@@ -119,7 +119,7 @@ export default {
         const keep = button('Keep them', () => { asking = ''; draw(); all.querySelector('button').focus(); });
         all.replaceChildren(make('span', { textContent: items.length === 1 ? 'Delete 1 thing for good?' : `Delete ${items.length} things for good?` }), button('Delete all', async () => { find = search.value = ''; if (await act('kept-delete-all', { ids: items.map((i) => i.id) }, (got) => (got?.left ? 'What you saw is deleted. Something was kept since then, and it is still here.' : 'Everything is deleted.'))) { editing = ''; tick.focus(); } }), keep);
         keep.focus();
-      } else all.replaceChildren(button('Delete all notes', () => { asking = 'all'; editing = ''; draw(); }));
+      } else all.replaceChildren(button('Delete all notes', () => { asking = 'all'; draw(); }));
       count(!kept ? '' : kept.on ? items.length || '' : items.length ? `${items.length}, switched off` : 'Off');
     }
 
