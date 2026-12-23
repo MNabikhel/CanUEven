@@ -87,7 +87,7 @@ export default {
     const at = () => timers.find((t) => t.id === view.at) ?? sorted()[0];
     const remove = (t) => { timers = timers.filter((other) => other !== t); };
     /** It rang and was seen, or another tool let go of it: that is no change, and nothing brings it back. */
-    const over = (t) => { remove(t); if (done?.was.has(t.id)) done = null; };
+    const over = (t) => { remove(t); if (done?.was.has(t.id) || t.rang) done = null; };   // one that rang: "take it back" must not reach another
     const asNow = (which) => new Map(which.map((t) => { const there = timers.find((each) => each.id === t.id); return [t.id, { t: there ?? t, as: there ? { ...there } : null }]; }));
     /** Called before a change. how: the seconds that go with it, for doing the same to another one. */
     const changes = (did, which, how) => { done = { did, how, label: which.length === 1 ? which[0].label : '', at: now(), was: asNow(which) }; };
@@ -189,8 +189,11 @@ export default {
       if (!wanted) return among;
       const exact = among.filter((t) => plain(t.label) === wanted);
       if (exact.length) return exact;
-      // "egg" and "eggs", "pasta" and "the pasta water"
-      const near = among.filter((t) => t.label && (plain(t.label).includes(wanted.replace(/s$/, '')) || wanted.includes(plain(t.label).replace(/s$/, ''))));
+      // "egg" and "eggs", "pasta" and "the pasta water", "Jade's timer" and "toner for Jade": whole words, so that
+      // "steak" is not "tea". Chinese has no spaces between words, so there one inside the other counts.
+      const words = (s) => ` ${plain(s.replace(/['’]s(?![\p{L}\p{N}])/gu, '')).split(' ').map((w) => w.replace(/(?<=..)s$/, '')).join(' ')} `;
+      const inside = (a, b) => (/\p{Script=Han}/u.test(a + b) ? plain(a).includes(plain(b)) : words(a).includes(words(b)));
+      const near = among.filter((t) => t.label && (inside(t.label, name) || inside(name, t.label)));
       return near;
     }
 

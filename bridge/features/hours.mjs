@@ -42,7 +42,7 @@ export function nextTime({ h, m, half = '', day = '' }, { zone = '', now = Date.
     const c = read(t);
     if (day && c.day !== today) return { passed: true };
     if (!half && !day && from >= 12 && c.minute === m && c.hour === h % 12 && c.hour >= 1 && c.hour < 6) { night ||= t; continue; }
-    if (c.minute === m && (half ? c.hour === hour : c.hour % 12 === h % 12)) return night ? { at: t, night } : t - now <= FAR * 60000 ? { at: t } : {};
+    if (c.minute === m && (half ? c.hour === hour : c.hour % 12 === h % 12)) return night ? { at: t, night } : day || t - now <= FAR * 60000 ? { at: t } : {};     // "tonight", said at four in the morning, is meant
   }
   return {};
 }

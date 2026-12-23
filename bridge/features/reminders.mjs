@@ -136,7 +136,7 @@ const DAY_EN = [
 const TIME_EN = T.replace(/\?<\w+>/g, '?:');
 
 /** Takes the day and the time off the start and the end of a sentence: what is left is the reason. */
-function takeWhen(text) {
+function takeWhen(text, dayKnown = false) {
   const got = { day: null, part: '', time: null, rest: tidy(text) };
   const keep = (t) => { const g = t.match(new RegExp(T, 'i'))?.groups; const at = g && clockOf(g); if (at) got.time = at; return Boolean(at); };
   for (let was; was !== got.rest;) {
@@ -146,6 +146,9 @@ function takeWhen(text) {
       for (const end of [false, true]) {
         const m = got.rest.match(new RegExp(end ? `(?:^|[\\s,]+)(?:${shape})$` : `^(?:${shape})(?=$|[\\s,])[\\s,]*`, 'i'));
         if (!m) continue;
+        // "to ring Devlin about Monday": what it is about, not when. "remind me about Monday" alone still names the day
+        const about = end && got.rest.slice(0, m.index).match(/(?:^|\s)(?:about|regarding)$/i);
+        if (about && (about.index > 0 || dayKnown)) continue;
         got.day = make(m.groups ?? {}, m[0]); got.part = (m.groups?.part ?? '').toLowerCase();
         got.rest = end ? got.rest.slice(0, m.index) : got.rest.slice(m[0].length);
         break;
@@ -176,7 +179,7 @@ function enSet(said) {
   const second = !first.rest && OTHER.test(s) && secondOne(after);
   if (second) return { do: 'set', second };
   if (first.rest) return null;                                             // "did he remind me": more than a day and a time stands before it
-  const then = takeWhen(after.replace(/^(?:to|about)\s+(?=(?:tomorrow|on|next)\b)/i, ''));
+  const then = takeWhen(after.replace(first.day ? /^to\s+(?=(?:tomorrow|on|next)\b)/i : /^(?:to|about)\s+(?=(?:tomorrow|on|next)\b)/i, ''), Boolean(first.day));
   const day = first.day ?? then.day;
   if (!day) return null;
   const rest = tidy(then.rest.replace(/^(?:to|about|that)\b\s*/i, ''));

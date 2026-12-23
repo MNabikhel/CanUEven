@@ -189,6 +189,29 @@ test('"no, make that ten" after a reminder for another day is about that reminde
   fs.rmSync(file, { force: true });
 });
 
+test('a time that is called off sets nothing of its own', async () => {
+  for (const said of ["remind me at half three... no that's gone, at half four to ring Sam", "remind me at half three no that's gone at half four to ring Sam", 'remind me at half three, scrap that, at half four to ring Sam']) {
+    const r = await say(said);
+    assert.deepEqual([r.tool?.label, r.tool?.clock, r.tool?.timers], ['ring Sam', 16 * 60 + 30, undefined], `${said}: ${r.reply}`);
+  }
+  for (const said of ["remind me at half three... no that's gone", "remind me at half three to ring Sam, no that's gone, remind me at half four to lock up", "set a reminder for half three... no that's gone, half four to ring Sam"]) {
+    const r = await say(said);
+    assert.equal(r.tool, undefined, `${said}: ${r.reply}`); assert.match(r.reply, /^Nothing set\./, said);
+  }
+});
+
+test('a day after "about" is part of the words', async () => {
+  assert.equal((await request('POST', 'pc/kept-switch', { on: true }, false)).status, 200);
+  for (const said of ['Tomorrow remind me at eight to ring Devlin about Monday', 'remind me at eight tomorrow to ring Devlin about Monday']) {
+    const r = await say(said);
+    assert.match(r.tool?.text ?? r.reply, /23 December, 8:00\nRing Devlin about Monday$/, said);
+  }
+  const today = await say('remind me at eight to ring Devlin about Monday');
+  assert.deepEqual([today.tool?.label, today.tool?.clock], ['ring Devlin about Monday', 20 * 60], today.reply);
+  assert.deepEqual(when('remind me about Monday at nine'), ['2026-12-28T09:00', '']);
+});
+});
+
 // Last: it spoils the file of what is kept and puts it back.
 test('a damaged file of what is kept does not switch reminders off', async () => {
   const notes = path.join(dataDir, 'kept', 'remembered.json'), good = fs.readFileSync(notes, 'utf8'), bad = good.slice(0, good.lastIndexOf('}'));

@@ -10,6 +10,7 @@ import { isChinese } from '../lib.mjs';
 import { lengthOfTime, NUMBER, number, zhNumber, POLITE, ZH_POLITE, tidy, short, settingsChanged } from './said.mjs';
 import { timerRequest, timerText, clockAnswer } from './timers.mjs';
 import { apart, thing } from '../talk/things.mjs';
+import { TIMER_WORD } from '../talk/timer.mjs';
 import { pictureHeld, pointsAt, pointsAtPicture, withPicture } from './photo.mjs';
 import { toolOff, offSaid } from './off.mjs';
 export { lengthOfTime, NUMBER, number, zhNumber };
@@ -256,6 +257,8 @@ export default {
   },
   match(text, ctx) {
     const asked = pictureHeld() ? fromPicture(String(text ?? '')) : toolRequest(text);
+    // "budget 45 minutes, email 20" said to an open app is its own: a timer starts there only when a timer is asked for
+    if (ctx?.about?.kind === 'app' && asked?.kind === 'timer' && asked.do === 'start' && !TIMER_WORD.test(text)) return null;
     // 提前二十分钟提醒我, with a reminder for a time of day running, moves that one (talk/timer.mjs)
     return asked?.do === 'before' && isChinese(text) && (ctx?.about?.timers ?? ctx?.timers)?.some((t) => t.at) ? null : asked;
   },

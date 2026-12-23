@@ -524,3 +524,58 @@ test('a new timer put right in one breath, a bare "no wait", and "bin bags" are 
   assert.deepEqual([list?.tool?.off, list?.tool?.add], [undefined, ['tea', 'coffee', 'bin bags', 'sugar']]);
   assert.equal(await calledOffOrder('add ladder wax, never mind, to the shopping list', {}), true);
 });
+
+test('what was not done is said, a remark starts nothing, and tonight is tonight', async () => {
+  const running = { kind: 'timer', timers: [{ seconds: 600 }] };
+  const on = async (said, { about = null, last = null } = {}) => {
+    const ctx = { text: said, zh: /[\u3400-\u9fff]/u.test(said), lang: 'en', typed: true, zone: 'UTC', about, has: about ? ['timer'] : [], last, cfg: {}, folder: 'none', script: (t) => t };
+    const got = await featureFor(said, ctx);
+    return got && got.feature.run(got.asked, got.ctx ?? ctx);
+  };
+  for (const said of ['remind me before my next meeting', 'remind me after the call to email Sam', '开会前提醒我', '提醒我开会之前打印文件']) {
+    const got = await on(said);
+    assert.match(got.reply, /^(Nothing set\.|没有设置)/, said);
+    assert.equal(got.tool, undefined, said);
+  }
+  for (const said of ['路上要四十分钟', '路上要四十分钟。', '开车过去大概要半个小时', '整个会议要两个小时']) assert.equal((await on(said))?.tool, undefined, said);
+  for (const said of ['煮面要十分钟', '泡面，三分钟']) assert.equal((await on(said))?.tool?.do, 'start', said);
+  assert.equal((await on('我有哪些提醒')).tool?.do, 'show');
+  const late = clockAnswer(timerRequest('今天晚上十点提醒我锁门'), { zone: 'UTC', zh: true }, Date.parse('2026-12-23T04:00:00Z'));
+  assert.equal(late.tool?.at, Date.parse('2026-12-23T22:00:00Z'), late.reply);
+  const sum = { turn: 2, text: 'what is 15 plus 8', answered: true };
+  assert.equal((await on('make it 20', { about: running, last: sum }))?.tool, undefined);
+  assert.equal((await on('make it 20 minutes', { about: running, last: sum }))?.tool?.do, 'set');
+});
+
+test('a bare number about something else, later, changes no timer; "cancel them all" means every one', () => {
+  const long = { kind: 'timer', timers: [{ label: '', seconds: 7200, left: 3000 }] };
+  const at = (about, last = null) => ({ about, has: ['timer'], apps: [], last });
+  for (const said of ['make that forty five', 'I need five more']) {
+    assert.equal(meaning(said, at(long)), null, said);
+    assert.equal(meaning(said, at({ ...long, last: { kind: 'timer', did: 'start' } }, { text: 'how many portions is that', answered: true })), null, said);
+  }
+  assert.equal(meaning('make that forty five', at({ ...long, last: { kind: 'timer', did: 'start' } }))?.tool?.do, 'set');
+  assert.equal(meaning('make the timer forty five', at(long))?.tool?.do, 'set');
+  const two = { kind: 'timer', timers: [{ label: 'a', seconds: 600, left: 590 }, { label: 'b', seconds: 900, left: 895 }], last: { kind: 'timer', did: 'start' } };
+  for (const said of ['cancel them all', 'stop both timers']) assert.equal(meaning(said, at(two))?.say, 'Stop all timers', said);
+  assert.equal(meaning('全部取消', at(two))?.say, '取消所有计时器');
+});
+
+test('with an app open, lengths are the app\'s own unless a timer is asked for', async () => {
+  const about = { kind: 'app', app: 'home-by', id: 'home-by', name: 'Home By' };
+  const of = (text) => featureFor(text, { text, zh: false, typed: true, about, has: ['app'], cfg: {}, script: (t) => t });
+  for (const said of ['budget 45 minutes, email 20', 'slides 45 minutes, email 20 minutes']) assert.equal(await of(said), null, said);
+  assert.equal((await of('set a timer for 5 minutes'))?.feature.name, 'basics');
+});
+
+test('words of waiting pause no reminder, "timer for …" changes none, and "bin sacks" are bought', async () => {
+  const { meaning } = await import('../features/talk.mjs');
+  const { calledOffOrder } = await import('../features/calledoff.mjs');
+  const about = { kind: 'timer', timers: [{ seconds: 3600, label: 'call Mrs Patel', left: 3000, at: 1, clock: 900 }], last: { kind: 'timer', did: 'start' } };
+  const said = (t, a = about) => meaning(t, { about: a, has: [a.kind], timers: a.timers ?? [], apps: [] });
+  for (const t of ['wait', 'wait a second', 'wait a minute', 'hold on', 'sorry wait wait', 'no wait a second', 'no no wait a second', '等一下']) assert.equal(said(t)?.tool ?? said(t)?.say, undefined, t);
+  for (const t of ['timer for twenty minutes... no wait, ten', 'set the timer for twenty minutes... no wait, ten']) assert.equal(said(t)?.tool, undefined, t);
+  for (const t of ['add rope, ladder wax, never mind, to the shopping list', 'add ladder wax never mind', 'add rope ladder wax never mind to the shopping list']) assert.equal(await calledOffOrder(t, {}), true, t);
+  const list = said('add soap, bin sacks, tea', { kind: 'list', items: [{ text: 'milk' }], last: { kind: 'list', did: 'start' } });
+  assert.deepEqual(list?.tool?.add ?? list?.tool?.items, ['soap', 'bin sacks', 'tea']);
+});
