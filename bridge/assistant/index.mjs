@@ -120,7 +120,8 @@ async function partly(parts, ctx, may, named) {
     // switched off is not "not understood": the whole order then says which switch (features/assistant.mjs)
     if (await byRule(part, { ...ctx, text: part }, () => true)) return null;
     if (bare && !/\d|minute|hour|second|分|秒|小时/i.test(p)) lines.push(say.howLong((bare[2] ?? bare[1] ?? bare[3] ?? '').trim()));
-    else if (CANNOT.test(p.replace(/^(?:昨天|前天)/u, '')) || /(?:calendar|日历|日曆)/i.test(p)) { if (/^(?:(?:please|also) )*remind\b|^(?:昨天|前天)?提醒/i.test(p)) lines.push(say.when); left.push(p); }
+    // with Work IQ on, a look at the calendar is a question for it, and not a part that is "not done"
+    else if (CANNOT.test(p.replace(/^(?:昨天|前天)/u, '')) || (!ctx.cfg?.workIq && /(?:calendar|日历|日曆)/i.test(p))) { if (/^(?:(?:please|also) )*remind\b|^(?:昨天|前天)?提醒/i.test(p)) lines.push(say.when); left.push(p); }
     else return null;
   }
   if (!sure.length || !(left.length || lines.length)) return null;
@@ -184,13 +185,19 @@ export async function planWide(text, ctx) {
   // words went to a service: that is said, with the ordinary answer
   return away ? { text, steps: [...steps, ordinary(text, ctx), ...last] } : null;
 }
-/** Is this a question that is looked for everywhere? { values: { text } } or null. */
-export function asksEverywhere(text, ctx) {
+/** Is this a question that is looked for everywhere? { values: { text } } or null. Never while Work IQ is on: "what do
+ *  we know about X" is then a question about work, and looking through what is kept here would not ask Work IQ. */
+export async function asksEverywhere(text, ctx) {
+  return ctx.cfg?.workIq ? null : saidEverywhere(text, ctx);
+}
+function saidEverywhere(text, ctx) {
   const lang = ctx.zh ? 'zh' : 'en';
   return fits(text, EVERYWHERE[lang], lang, ctx.script);
 }
 /** What no feature for one order wanted: a new way to say it, and at last the model's choice. */
 export async function planLate(text, ctx) {
+  const atWork = Boolean(ctx.cfg?.workIq);
+  if (atWork && await saidEverywhere(text, ctx)) return null;             // for Work IQ: see asksEverywhere
   const may = mayUse(ctx.folder);
   const named = namedBy(text, ctx, may), one = await together([text], ctx, may, named, { whole: true });
   if (one) return { text, steps: one };
@@ -199,8 +206,9 @@ export async function planLate(text, ctx) {
   if (!menu.length) return null;
   ctx.asks?.();                                                            // for measuring: the model is asked now
   let picked;
-  // No usable choice: an ordinary answer could claim that it was done, so it is said that nothing was. A question stays one.
-  const nothingDone = (failed) => (ASKED.test(text) ? null : { text, ...failed });
+  // No usable choice: an ordinary answer could claim that it was done, so it is said that nothing was. A question stays one,
+  // and while Work IQ is on so does all that is no plain order: it may be about work, and its answer is marked.
+  const nothingDone = (failed) => (ASKED.test(text) || (atWork && !CANNOT.test(plain(text))) ? null : { text, ...failed });
   try { picked = await choose(text, menu, ctx); } catch (e) { if (ctx.cancel?.aborted) throw e; return nothingDone({ silent: true }); }
   if (picked.lost) return nothingDone({ unclear: true });
   const steps = [];
@@ -210,7 +218,7 @@ export async function planLate(text, ctx) {
     // the model's choice is no naming: when another app would take this change too, the person says which
     if (p.deed.app && got.length && !got[0].named && !p.deed.looks) got = [...got, ...(await byApp(p.sentence, c, how)).filter((w) => w.app.id !== p.deed.app.id)];
     const step = { part: p.sentence, ways: got };
-    if (!got.length || (got.every((w) => w.app) && !await tryApps(step))) return { text, unclear: true };
+    if (!got.length || (got.every((w) => w.app) && !await tryApps(step))) return nothingDone({ unclear: true });
     steps.push(step);
   }
   return steps.length ? { text, steps, left: leftOut(text, steps) } : null;
