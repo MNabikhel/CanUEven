@@ -47,9 +47,9 @@ The features are in `features/assistant.mjs`: `several` stands early, the other 
 
 ## "What the assistant may use": `allowed.mjs`
 
-Only on this computer (`pc`): `GET pc/assistant-may`, and `POST pc/assistant-may` with `{ id, on }` or `{ cloudApps }`. Both answer the list:
+Only on this computer (`pc`): `GET pc/assistant-may`, and `POST pc/assistant-may` with `{ id, on }`. Both answer the list:
 
-    { damaged, cloud: '' | 'Claude', cloudApps, rows: [{ id: 'app:promises', kind: 'own' | 'service' | 'app', name, zh, on }] }
+    { damaged, rows: [{ id: 'app:promises', kind: 'own' | 'service' | 'app', name, zh, on }] }
 
 For the screen: one switch a row, in this order. Heading "What the assistant may use", under it "All of it is on. Switch off what it should leave alone."
 There is no tick for a cloud service here: what apps hold is told to none.
