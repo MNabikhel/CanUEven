@@ -42,11 +42,15 @@ test('"undo that" after a line was added names the line it takes', async (t) => 
   await say('add bred');
   assert.equal((await say('undo that')).reply, 'Taken off: bred.');
   assert.deepEqual(lines(), ['eggs', 'milk']);
+  await say('tick off milk');
+  await say('add milk');
+  assert.doesNotMatch((await say('undo that')).reply, /Taken off/);
 });
 
 test('"add bread" goes to the list; with none, starting one is offered by a tap', async (t) => {
   const page = await world(t), a = page();
   assert.equal((await a.say('add bread')).tool.offers[0].say, 'make a shopping list: bread');
+  assert.equal((await page().say('add fractions')).tool?.offers?.some((o) => /fractions/.test(o.say)) ?? false, false);
   await a.say('make a shopping list: eggs');
   await a.say('what is the capital of France');
   await a.say('add bread');
@@ -74,6 +78,7 @@ test('a question about the list is answered from the list', async (t) => {
   assert.equal((await a.say('did you add bread to the list')).reply, 'There is no list yet.');
   await a.say('make a shopping list: eggs, milk');
   assert.match((await a.say('did you add bread to the list')).reply, /^No, bread is not on/);
-  assert.match((await a.say('did you add milk to the handover list')).reply, /^Yes: milk is on/);
+  assert.match((await a.say('did you add milk to the list')).reply, /^Yes: milk is on/);
+  for (const said of ['did you add me to the guest list', 'did you add that', 'what did you write', 'did you add anything to the list']) assert.equal((await a.say(said)).reply.includes('Shopping list'), false, said);
   assert.match((await a.say('have you read me the handover list')).reply, /eggs, milk/);
 });

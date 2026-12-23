@@ -67,7 +67,8 @@ export function noteOrder(done, ctx) {
   if (again && first && again.every((x) => first.includes(x))) return;
   // a sentence an app was given counts also when nothing came of it (not saved): "take it back" is about that one
   keep({ lastAsked: done ? undefined : ctx?.about?.last?.at,
-    just: done && (done.tools.length || done.feature === 'hears') ? { ...done, at: Date.now(), before: ctx.about?.last?.at, has: ctx.has ?? [] } : null });
+    just: done && (done.tools.length || done.feature === 'hears') ? { ...done, at: Date.now(), before: ctx.about?.last?.at, has: ctx.has ?? [],
+      lines: ctx.about?.kind === 'list' ? (ctx.about.items ?? []).map((i) => String(i.text).toLowerCase()) : null } : null });
 }
 
 // the orders that only a tap makes real: every word that calls something off drops these
@@ -106,7 +107,8 @@ function reverse(tool, ctx, just, phrase) {
       && (tool.do === 'other' || tool.do === 'change' ? last.did !== 'undo' : last.did === tool.do);
     // a new timer or line is taken back: in Chinese 恢复 would say that it is there again
     // one line just added is named as it goes: "Back as it was." would not say which
-    const one = kind === 'list' && tool.do === 'change' && tool.add?.length === 1 && Object.keys(tool).every((k) => ['kind', 'do', 'add', 'lang'].includes(k)) ? [changeText({ off: tool.add }), changeText({ off: tool.add }, true)] : null;
+    // (not named when it was on the list before, ticked or not: it stays there)
+    const one = kind === 'list' && tool.do === 'change' && tool.add?.length === 1 && just.lines && !just.lines.includes(tool.add[0].toLowerCase()) && Object.keys(tool).every((k) => ['kind', 'do', 'add', 'lang'].includes(k)) ? [changeText({ off: tool.add }), changeText({ off: tool.add }, true)] : null;
     return changed ? { say: one ?? (last.did === 'start' || (kind === 'list' && last.did === 'add') ? [SAY.back[0], '已撤回。'] : SAY.back), tool: { kind, do: 'undo' } } : { say: SAY.cannot };
   }
   if (kind === 'stopwatch' || kind === 'counter') {

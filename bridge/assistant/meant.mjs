@@ -8,6 +8,7 @@ import { lengthOfTime } from '../features/said.mjs';
 import { reminderRequest } from '../features/reminders.mjs';
 import { toolRequest } from '../features/basics.mjs';
 import { keptRequest } from '../features/kept.mjs';
+import { thing } from '../talk/things.mjs';
 
 export const SORT = '\n\nStart every reply with one tag, then answer as usual. [order]: the user asks you to change, send, buy, book, switch, save, remind or control something. [question]: everything else, also when you are asked to write, explain or list something. Write the tag in English exactly so.';
 
@@ -46,11 +47,11 @@ const asReminder = (t, zh) => {
   return say !== t && (reminderRequest(say)?.do === 'set' || toolRequest(say)?.kind === 'timer') ? say : null;
 };
 const asNote = (t, zh) => { const say = zh ? `记一下：${t}` : `make a note: ${t.replace(/[.!]+$/, '')}`; return keptRequest(say)?.do === 'keep' ? say : null; };
+const bought = (said) => { const x = /^add (?:some )?([a-z][a-z' -]{1,25}?)[.!]?$/i.exec(said)?.[1]; return x && thing(x.toLowerCase()) >= 0 ? x : null; };
 // [the switch it belongs to, words of the sentence that are near it, what is offered in English, in Chinese]
 const NEAR = [
-  // "add bread" with no list anywhere: starting one with it is offered
-  ['own:lists', /^add (?:some )?(?!(?:.*\b)?(?:to|on|in|into|with|and|plus|minutes?|seconds?|hours?|it|that|this|them|me|us|up)\b)[a-z][a-z' -]{1,25}[.!]?$/i,
-    (t) => `make a shopping list: ${t.replace(/^add (?:some )?/i, '').replace(/[.!]+$/, '')}`, () => null],
+  // "add bread" with no list anywhere: starting one with it is offered, for a thing that everybody buys
+  ['own:lists', { test: (said) => bought(said) !== null }, (t) => `make a shopping list: ${bought(t)}`, () => null],
   ['own:timers', /\b(?:timer|countdown|eggs?|pasta|rice|oven|boil|bake|brew|steep|simmer|nap)\b|\b(?:minutes?|hours?|seconds?)\b|计时|计个时|分钟|小时后|鸡蛋|烤|煮|焖|蒸|泡茶/i,
     (t) => { const l = lengthOfTime(t); if (!l) return 'show my timer'; const [n, en] = span(l.seconds); return `set a timer for ${n} ${en}${n === 1 ? '' : 's'}`; },
     (t) => { const l = lengthOfTime(t); if (!l) return '打开计时器'; const [n, , zh] = span(l.seconds); return `设一个${n}${zh}的计时器`; }],

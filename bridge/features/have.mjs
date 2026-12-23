@@ -6,9 +6,11 @@ const LIST = '(?:(?:my|the|that) (?:(?:shopping|grocery|packing|to[- ]?do) )?lis
 const ZLIST = '(?:我的)?(?:购物|購物|采购|採購|买菜|買菜|行李|待办|待辦)?(?:清单|清單|单子|單子)';
 const ONE = [
   EN(`(?:is|are) (?:there )?(?:any |some )?(?<x>(?!there\\b)(?!anything$|something$|everything$)(?!anything |something ).{1,30}?) (?:already )?on ${LIST}`),
-  EN(`(?:did|have) (?:i|you) (?:already )?(?:put|add(?:ed)?|got|get|have|write|written) (?<x>.{1,30}?) (?:(?:on|to) (?:${LIST}|(?:my|the) [\\w-]+ list)|already)`),
+  EN(`(?:did|have) i (?:already )?(?:put|add(?:ed)?|got|get|have|write|written) (?<x>.{1,30}?) (?:(?:on|to) ${LIST}|already)`),
+  // "did you add bread to the list": only with the list named, "what did you write" is about the answer before it
+  EN(`(?:did|have) you (?:already )?(?:put|add(?:ed)?) (?<x>(?!(?:anything|something|it|that|this|them|me)\\b).{1,30}?) (?:on|to) ${LIST}`),
   EN(`do i (?:already )?have (?<x>.{1,30}?) on ${LIST}`),
-  EN('did (?:i|you) (?:already )?add (?<x>(?!it$|that$|them$)[\\w -]{1,30})'),
+  EN('did i (?:already )?add (?<x>(?!it$|that$|them$)[\\w -]{1,30})'),
   ZH(`(?:${ZLIST})(?:上|里|裡)(?:有没有|有沒有|有)(?<x>(?!什么|什麼|哪些|啥).{1,12}?)(?:吗|嗎|没有|沒有)?`),
   ZH(`我(?:加|记|記|放)(?:了)?(?<x>(?!什么|什麼).{1,12}?)(?:了)?(?:没有|沒有|吗|嗎)`),
 ];
@@ -18,9 +20,9 @@ const ALL = [
   EN('what(?: is|\\\'s)? (?:still )?left on (?:my|the) (?:[\\w-]+ )?list'),
   ZH(`我(?:在)?(?:${ZLIST})(?:上|里|裡)(?:写|寫|加|记|記|放)(?:了)?(?:些)?(?:什么|什麼)`),
   ZH(`(?:${ZLIST})(?:上|里|裡)(?:还|還)?(?:有)?(?:几|幾)(?:件事|样东西|樣東西|项|項|个|個)`),
-  EN(`what (?:did|have) (?:i|you) (?:just )?(?:put|add(?:ed)?|write|written)(?: (?:on|to) ${LIST}| there)?`),
-  EN('did (?:i|you) (?:already )?add (?:it|that|them)'),
-  EN('(?:have|did) you (?:read|shown?) me (?:my|the) (?:[\\w-]+ )?list'),
+  EN(`what (?:did|have) i (?:just )?(?:put|add(?:ed)?|write|written)(?: (?:on|to) ${LIST}| there)?`),
+  EN('did i (?:already )?add (?:it|that|them)'),
+  EN('(?:have|did) you read me (?:my|the) (?:(?:handover|shopping|grocery|packing|to[- ]?do) )?list'),
   ZH('我(?:刚才|剛才|刚刚|剛剛)?(?:加|记|記|放)(?:了)?(?:些)?(?:什么|什麼)'),
 ];
 const LEFT = [
