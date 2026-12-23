@@ -1116,3 +1116,31 @@ test('round six recheck, with the glasses\' own tools: a refusal between keeps "
   }
   for (const said of ['the fish is ready so stop the fish timer', 'Fish is out so cancel the fish timer', 'Fish is up and kill the fish timer']) assert.equal((await after('set a timer for 20 minutes for lamb', said)).timers.length, 1, said);
 });
+
+test('round seven, with the glasses\' own tools: one thing with "and" is one line, a slip for "minutes" is minutes, and a timer is picked by name or place', async (t) => {
+  const { watched } = await import('./fixtures/watch.mjs');
+  const { makeTools } = await import('../glasses/index.js');
+  const kinds = await Promise.all(['timer', 'list'].map(async (n) => (await import(`../glasses/${n}.js`)).default));
+  const w = await watched(t, { answer: 'MODEL' });
+  const after = async (...texts) => {
+    const tools = makeTools({ draw() {}, kinds, post: async () => ({}) });
+    let got;
+    for (const text of ['thanks', ...texts]) {
+      tools.away();
+      got = await w.ask(text, { headers: { 'x-tools': Buffer.from(JSON.stringify({ about: tools.about, has: ['timer', 'list'], timers: tools.timers })).toString('base64') } });
+      if (got.tool) tools.take(got.tool);
+    }
+    return got;
+  };
+  const two = ['set a timer for 10 minutes for pasta', 'set a timer for 20 minutes for eggs'];
+  for (const [said, name] of [[['pause the pasta'], 'pasta'], [['pause the timer', 'pasta'], 'pasta'], [['pause the timer', 'the second one'], 'eggs']]) {
+    const got = await after(...two, ...said);
+    assert.deepEqual([got.tool?.do, got.tool?.name], ['pause', name], said.join(' / '));
+  }
+  for (const [said, item] of [['add half and half', 'half and half'], ['add mac and cheese to the list', 'mac and cheese'], ['add peanut butter and jelly', 'peanut butter and jelly']]) assert.deepEqual((await after(said)).tool?.items, [item], said);
+  assert.deepEqual((await after('add eggs and bacon to the list')).tool?.items, ['eggs', 'bacon']);
+  for (const said of ['set a timer for ten minuets', 'set a timer for ten minits']) assert.equal((await after(said)).tool?.seconds, 600, said);
+  assert.equal((await after('set a timer for ten minoos')).tool, undefined);
+  assert.equal((await after('set a timer for 10 minutes', 'another timer for five minutes')).tool?.seconds, 300);
+  for (const said of ['Note the difference between affect and effect', 'note how the engine sounds']) assert.equal((await after(said)).tool, undefined, said);
+});

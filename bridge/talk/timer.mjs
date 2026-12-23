@@ -372,13 +372,27 @@ export function means(heard, now) {
     const back = /^(?:(?:no|oh|wait|actually)[, ]+)?(?:put (?:it|them) back|undo(?: (?:that|it))?|恢复|放回去|撤销|撤回)$/iu.test(said);
     const no = /^(?:no|nope|don'?t|cancel|never ?mind|(?:no[, ]+)?(?:keep (?:it|them)|leave (?:it|them)))$|^(?:不用?了?|不要|算了|取消)$/i.test(said);
     if (yes || back || no) { const answer = yes || (back && now.about.asking === 'undo') ? 'yes' : 'no';
-<<<<<<< HEAD
       const kept = back && answer === 'no';                  // "undo" at "Delete the list?": it was not deleted
       return { sure: true, whole: true, tool: { kind: 'list', do: answer }, reply: kept ? (heard.zh ? '什么都没有删。' : 'Nothing was deleted.') : heard.zh ? '好的。' : 'OK.' }; }
-=======
-      return { sure: true, whole: true, tool: { kind: 'list', do: answer }, reply: heard.zh ? '好的。' : 'OK.' }; }
->>>>>>> 98db0011
   }
+  const word = heard.raw.trim(), going = now.about?.timers ?? now.timers ?? [];
+  // "another timer for five minutes" is a second one
+  const again = /^(?:and )?(?:(?:set|start) )?another (?:timer )?(?:for )?([\w-]+(?: and a half)? (?:seconds?|minutes?|hours?))(?: please)?[.!]*$/i.exec(word);
+  if (again) return { sure: true, say: `set a timer for ${again[1]}` };
+  // "pause the pasta", and "pasta" or "the second one" after it was asked which: the one timer of that name
+  const onlyOne = (x) => { const found = going.filter((t) => t.label && t.label.toLowerCase() === x.toLowerCase()); return found.length === 1 ? found[0].label : null; };
+  const halt = /^(pause|resume) (?:the |my )?([\w' -]{2,30}?)(?: please)?[.!]*$/i.exec(word);
+  if (halt && onlyOne(halt[2])) return { sure: true, say: `${halt[1].toLowerCase()} the ${onlyOne(halt[2])} timer` };
+  const which = going.length > 1 && /^(?:please )?(stop|cancel|pause|resume)(?: the| my)?(?: timer)?[.!]*$/i.exec(String(now.last?.text ?? '').trim());
+  if (which) {
+    const answer = word.replace(/[.!]+$/, '').replace(/^(?:the )/i, '').replace(/ (?:one|timer)$/i, '');
+    const nth = ['first', 'second', 'third', 'fourth'].indexOf(answer.toLowerCase()), label = onlyOne(answer) ?? (nth >= 0 && nth < going.length ? going[nth].label : null);
+    if (label) return { sure: true, say: `${which[1].toLowerCase()} the ${label} timer` };
+    if (nth >= 0 && nth < going.length) return { sure: true, say: `${which[1].toLowerCase()} the ${answer.toLowerCase()} timer` };
+  }
+  // "set a timer for ten bananas": a length word that is not understood is asked about, and never read as a time of day
+  const odd = /^(?:set|start) (?:a |an )?timer for (?:\d+|two|three|four|five|six|seven|eight|nine|ten|fifteen|twenty|thirty) ([a-z]{3,})[.!]*$/i.exec(word);
+  if (odd && /^(?:m[aiu]n|sec|ho?u)[a-z]*$/i.test(odd[1]) && !/^(?:minutes?|seconds?|hours?|secs?|mins?)$/i.test(odd[1])) return { sure: true, whole: true, reply: 'How long? Say for example: ten minutes.' };
   const told = heard.raw.trim(), stoppedNow = now.about?.last?.did === 'stop' || now.about?.last?.did === 'off';
   // "no, keep them" right after a cancel is that cancel taken back
   if (stoppedNow && !now.last?.answered && /^(?:(?:no|oh|wait|actually)[, ]+)*(?:keep (?:it|them|that)|don'?t cancel(?: (?:it|them|that))?)[.!]*$/i.test(told)) return { sure: true, say: 'undo' };

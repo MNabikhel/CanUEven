@@ -22,7 +22,7 @@ const words = (s) => s.split(/\s+/).length;
 export const clean = (x) => String(x).trim()
   .replace(/^(?:(?:and|also|plus|then|the|an?(?! (?:dozen|pair|box|bag|bottle|pack|can|jar)\b)|some|any|maybe|like|just|another|more|a bit of|a few|a couple of|some of|that|those|my|our|of|loads of|a lot of|with|(?:i|we)(?:'ll)? (?:also )?need|need)(?:\s+|$)|(?:刚才加的|刚刚加的|还有|也有|有(?!机)|以及|另外|然后|再[割切称打拿弄来买加要]|(?:我们?|还|再|也)*(?:需要|得买|要买|要|买|加|来)|那[个些]?|家里|还(?=[要得需]))\s*)+/u, '')
   .replace(/^(?:一?[个些]|一?点儿?(?!心))(?=[\u3400-\u9fffa-z])/u, '').replace(/[\s,]*(?:\b(?:too|also|as well|please|instead|there|on there|on it|to it|to that|already|again|lah|lor|ah)|也|吧|啊|哈|都|好了|就好|了)$/u, '').trim();
-const PAIRS = /\b(fish|mac|salt|half|sweet|gin|surf) and (chips|cheese|vinegar|half|sour|tonic|turf)\b/gi;
+const PAIRS = /\b(fish|mac|macaroni|salt|half|sweet|gin|surf|peanut butter|bread) and (chips|cheese|vinegar|half|sour|tonic|turf|jelly|butter)\b/gi;
 const DESCRIBES = /^(?:(?:the )?[\w-]+ )?(?:kind|sort|type|ones?)$|那种|那種/u;
 /** The things in "rice and the toilet paper", or null when it is something else. */
 export function things(x) {
