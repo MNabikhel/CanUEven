@@ -43,3 +43,10 @@ test('with no connection for a phone, no answer of the chat announces a code', a
     assert.match(got, /There is no code|现在没有可以扫的码/, `${text} -> ${got}`);
   }
 });
+
+test('words in another language get no line; a deed claimed in the answer to a question does', async () => {
+  const { above } = await import('../assistant/meant.mjs');
+  for (const said of ['Put this in Spanish, I have a peanut allergy', 'say this in polite English, go away', 'in Spanish: turn off the light', '用西班牙语说我对花生过敏', '把这句翻成英语，关灯']) assert.equal(above(said, 'I have set the table.'), '', said);
+  for (const [said, reply] of [['when is my dentist?', 'I have changed the time to four.'], ['is milk on my list?', 'Yes. I have added milk to your list.'], ['我的预约是什么时候？', '我已经把时间改到四点了。']]) assert.equal(above(said, reply), 'line', said);
+  for (const [said, reply] of [['when is my dentist?', 'It is at four.'], ['what did the story say?', '"I have moved the meeting," said Tom.'], ['how do I move a meeting?', 'I have found that dragging it works.']]) assert.equal(above(said, reply), '', said);
+});

@@ -93,11 +93,16 @@ export const meantLine = (text, found = []) => (/\p{Script=Han}/u.test(text)
 const HANDED = /[:：]\s*\S|^(?:please )?(?:rewrite|rephrase|reword|proofread|(?:make|turn) (?:this|that|it)\b|an excuse|a caption|a way to say)|起草|擬|拟/i;
 // "cancel culture, what does that mean": a question, though it starts like an order
 export const ASKED_AFTER = /[,，]\s*(?:what|why|how|who)\b[^,，]*$|\bwhat (?:does|do|is) (?:that|it|this)\b|什么意思|什麼意思/i;
+// "put this in Spanish, ...", 把这句翻成…: words are asked for, whatever language or manner
+const WORDED = /^(?:please |can you |could you )?(?:put|say|turn|render|write|phrase)\b.{0,60}?\b(?:in|into) (?:english|spanish|french|german|italian|portuguese|japanese|korean|chinese|mandarin|cantonese|russian|arabic|hindi|dutch|polish|turkish|vietnamese|thai|greek|swedish|latin|(?:plain|simple|polite|formal) (?:words|english|language))\b|用.{1,6}(?:语|語|文|话|話)(?:怎么|怎麼)?(?:说|說|写|寫|讲|講)|翻成|译成|譯成|翻译成|翻譯成/i;
+// after a question too: the answer says in its own name that it did something to the person's own things
+const MINE = /^(?:(?:ok(?:ay)?|sure|yes|done|alright)[,.!\s]+)?I(?:'ve|’ve| have)?(?: (?:now|also|just|already|successfully))* (?:changed|moved|set|added|cancell?ed|booked|sent|removed|deleted|updated|rescheduled|created|scheduled)\b[^.!?]*\b(?:your|the) (?:[\w-]+ )?(?:time|appointment|reminder|timer|alarm|list|event|message|meeting|email)\b|^(?:(?:好的?|嗯)[，,。!！\s]*)?我已经?(?:经)?(?:为你|为您|帮你|帮您|替你)?[^。！？]{0,14}?(?:改|移|设|添加|加|取消|订|发)[^。！？]{0,14}?(?:时间|预约|提醒|计时|闹钟|清单|日程|消息|邮件|会议)|^(?:(?:好的?|嗯)[，,。!！\s]*)?我已经?(?:经)?(?:为你|为您|帮你|帮您|替你)?把[^。！？]{0,14}?(?:时间|预约|提醒|计时|闹钟|清单|日程|消息|邮件|会议)[^。！？]{0,8}?(?:改|移|设|加|取消|订|发|删)/i;
 const AGREED = /^\W*(?:(?:ok(?:ay)?|sure(?: thing)?|yes|alright|all right|got it|no problem|will do|of course|done|right)\b\W*)+$|^[\s。，,!！]*(?:(?:好的?|行|可以|没问题|沒問題|嗯|收到|完成了)[\s。，,!！]*)+$/i;
 /** '' the answer stands alone; 'line' the line above it; 'all' every sentence claims or agrees: it was not done. */
 export function above(text, reply, said = '') {
   const own = cleaned(String(text ?? '').trim()), ruled = Boolean(nothingDone(own)) || (said === 'order' && isOrder(text, said));
-  if (HANDED.test(own) || asks(own) || ASKED_AFTER.test(own) || (WRITING.test(own) && !nothingDone(own))) return '';   // "delete the email" is an order
+  if (HANDED.test(own) || WORDED.test(own) || (WRITING.test(own) && !nothingDone(own))) return '';
+  if (asks(own) || ASKED_AFTER.test(own)) return String(reply ?? '').split(/(?<=[.!?](?=\s|$)|[。！？\n])/u).some((s) => MINE.test(s.trim())) ? 'line' : '';   // "delete the email" is an order
   const whole = String(reply ?? '').trim(), claimed = claimsDeed(text, whole);
   if (!ruled && !claimed) return '';
   const each = whole.split(/(?<=[.!?](?=\s|$)|[。！？\n])/u).map((s) => s.trim()).filter(Boolean);
