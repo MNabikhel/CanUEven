@@ -39,6 +39,6 @@ test('notes: an unsaved change is not dropped by Change, Delete or Delete everyt
   await s.press('Change'); field().value = 'First, changed'; field().say('input');
   await s.press('Change'); assert.equal(field()?.value, 'First, changed', 'asked first');
   await s.press('Keep it'); await s.press('Delete'); await s.press('Keep it'); assert.equal(field()?.value, 'First, changed');
-  await s.press('Delete everything (2)'); await s.press('Keep them'); assert.equal(field()?.value, 'First, changed');
+  await s.press('Delete all notes'); await s.press('Keep them'); assert.equal(field()?.value, 'First, changed');
   await s.press('Change'); await s.press('Throw it away'); assert.equal(field().value, 'Second note');
 });

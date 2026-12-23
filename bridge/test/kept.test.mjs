@@ -420,8 +420,9 @@ test('"Delete everything" deletes what the window showed, not what was kept sinc
   kept.pc['POST kept-switch'](ctx, { body: { on: true } }); await keep('one'); await keep('two');
   const a = thingsWindow(part, kept, ctx); await a.open();
   await keep('three');
-  await a.press('Delete everything (2)'); await a.press('Delete everything');
+  await a.press('Delete all notes'); await a.press('Delete all');
   assert.deepEqual(await stored(), ['three']); assert.match(a.box.textContent, /kept since then/); assert.doesNotMatch(a.box.textContent, /Everything is deleted/);
-  await a.press('Delete everything (1)'); await a.press('Delete everything'); assert.deepEqual(await stored(), []); assert.match(a.box.textContent, /Everything is deleted/);
+  await keep('four'); await a.open();                       // with one note there is no "all" to delete
+  await a.press('Delete all notes'); await a.press('Delete all'); assert.deepEqual(await stored(), []); assert.match(a.box.textContent, /Everything is deleted/);
   fs.rmSync(ctx.folder, { recursive: true });
 });
