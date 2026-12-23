@@ -277,13 +277,13 @@ function asksFor(text) {
   const verb = '^(?:cancel|delete|remove|stop|clear|forget(?: about)?)';
   const to = s.match(new RegExp(`${verb}(?: (?:the|my|that))? reminder (?:to|about|for|that|called|named) (.+)$`, 'i'));
   if (to) return { do: 'cancel', name: to[1], sure: true };
-  const named = s.match(new RegExp(`${verb} (?:the|my) (.+?) reminder$`, 'i'));
+  const named = s.match(new RegExp(`${verb} (?:the|my) (.+?) reminder(?: for (?:tomorrow|today|(?:on )?[a-z]+day))?$`, 'i'));
   return named ? { do: 'cancel', name: named[1] } : null;
 }
 
 /** What a sentence wants of the reminders for other days, by its wording, or null. */
 const N = '(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\\d{1,2})';
-const UNREAD_TIME = new RegExp(`\\b(?:at|by|around|about|before|after) (?:about |around )?(?:${N}(?![\\w'-])(?! (?:of|the|pm\\b)\\b)|half\\b|quarter\\b|noon|midnight|midday|lunch ?time|dinner ?time|tea ?time|bed ?time)|\\b(?:half|quarter)[- ](?:past |to )?${N}\\b(?! (?:dozen|hours?|minutes?|of)\\b)|\\b(?:half|quarter) (?:past|to|of) |\\bo'? ?clock\\b|\\bin the (?:morning|afternoon|evening)\\b|\\bat night\\b|\\b\\d{1,2}(?:[:.h]\\d\\d)? ?[ap]\\.? ?m\\b|\\b\\d{1,2}[:h]\\d\\d\\b|\\bat \\d{3,4}\\b|\\bat (?:[a-z]+[- ])?[a-z]+teen hundred\\b|\\bat twenty(?:[- ][a-z]+)? hundred\\b|^(?:after|before) (?:lunch|dinner|tea|work|school|breakfast)\\b|下班[以之]?[后前]|\\b${N}[- ]?ish\\b|^(?:noon|midnight|midday)\\b|[\\d二两三四五六七八九十]+[点點](?![儿心东西])|一[点點](?:钟|半|[一三]刻)|[点點]半|半[点點]|刻钟?|中午|半夜|午夜|凌晨`, 'iu');
+const UNREAD_TIME = new RegExp(`^(?:after|before|when|once|as soon as)\\b|\\bend of (?:the )?(?:day|week|month)\\b|\\b(?:five|ten|a quarter|quarter|twenty(?:[- ]five)?|half) past\\b|\\bbefore (?:i|we) (?:leave|go|set off)\\b|\\b(?:before|after) (?:lunch|dinner|tea|work|school|breakfast|the (?:train|bus|flight|meeting))\\b|午饭[之以]?[后前]|晚饭[之以]?[后前]|睡觉?前|走之前|\\b(?:at|by|around|about|before|after) (?:about |around )?(?:${N}(?![\\w'-])(?! (?:of|the|pm\\b)\\b)|half\\b|quarter\\b|noon|midnight|midday|lunch ?time|dinner ?time|tea ?time|bed ?time)|\\b(?:half|quarter)[- ](?:past |to )?${N}\\b(?! (?:dozen|hours?|minutes?|of)\\b)|\\b(?:half|quarter) (?:past|to|of) |\\bo'? ?clock\\b|\\bin the (?:morning|afternoon|evening)\\b|\\bat night\\b|\\b\\d{1,2}(?:[:.h]\\d\\d)? ?[ap]\\.? ?m\\b|\\b\\d{1,2}[:h]\\d\\d\\b|\\bat \\d{3,4}\\b|\\bat (?:[a-z]+[- ])?[a-z]+teen hundred\\b|\\bat twenty(?:[- ][a-z]+)? hundred\\b|^(?:after|before) (?:lunch|dinner|tea|work|school|breakfast)\\b|下班[以之]?[后前]|\\b${N}[- ]?ish\\b|^(?:noon|midnight|midday)\\b|[\\d二两三四五六七八九十]+[点點](?![儿心东西])|一[点點](?:钟|半|[一三]刻)|[点點]半|半[点點]|刻钟?|中午|半夜|午夜|凌晨`, 'iu');
 export function reminderRequest(text) {
   const said = halfPast(String(text ?? '').trim());
   if (!said || said.length > 300) return null;

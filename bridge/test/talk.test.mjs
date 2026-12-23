@@ -685,3 +685,9 @@ test('a reminder of today is cancelled by what it is for, and "that timer" after
   assert.equal(said('delete the reminder to water the basil'), 'water the basil');
   assert.equal(said("the rice is done, get rid of that timer"), 'rice');
 });
+
+test('"before I leave" and its like ask for a time, and a reminder "for tomorrow" can be cancelled', async () => {
+  const { reminderRequest } = await import('../features/reminders.mjs');
+  for (const said of ['remind me tomorrow before I leave to lock the shed', 'remind me on Monday after lunch to post it', 'remind me tomorrow at the end of the day to file it', 'remind me tomorrow at twenty past to ring Bo']) assert.equal(reminderRequest(said)?.unread, true, said);
+  assert.deepEqual(reminderRequest('cancel the gas reminder for tomorrow'), { do: 'cancel', name: 'gas' });
+});
