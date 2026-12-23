@@ -148,7 +148,7 @@ async function get(url, { accept = '', max = 2e6, timeoutMs = 20000 } = {}) {
     if (/^CERT_(HAS_EXPIRED|NOT_YET_VALID)$/.test(e.cause?.code ?? '')) throw new Error("GitHub could not be reached safely: its certificate looks out of date to this computer. Check that the date and time on the computer are right (switch on automatic time), then try again.");
     if (/redirect/i.test(e.cause?.message ?? '')) throw new Error(SIGN_IN_PAGE);      // GitHub sends nobody elsewhere here
     throw new Error(e.name === 'TimeoutError' ? 'GitHub took too long to answer. Try again later.'
-      : proxyInWay(url) ? `${PROXY} To update, ask IT whether this computer may reach GitHub without the proxy. Your copy goes on working as it is.`
+      : proxyInWay(url) && !/CERT|SELF_SIGNED|UNABLE_TO_VERIFY|LEAF_SIGNATURE|ALTNAME/.test(e.cause?.code ?? '') ? `${PROXY} To update, ask IT whether this computer may reach GitHub without the proxy. Your copy goes on working as it is.`
       : "Can't reach GitHub from this computer. Check the internet connection. A company network may not allow it.");
   }
   // A hotel or company network's sign-in page. GitHub itself sends no web page here.

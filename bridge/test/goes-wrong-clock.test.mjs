@@ -18,6 +18,9 @@ import { fetchProgram } from '../app/window.mjs';
 import { calendarDriver } from '../connectors/calendar.mjs';
 import { checkForUpdate } from '../update.mjs';
 import { retryLater } from '../lib.mjs';
+
+// what these checks expect to be said has nothing to do with a proxy of the computer that runs them (goes-wrong-proxy.test.mjs)
+for (const name of ['HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY']) { delete process.env[name]; delete process.env[name.toLowerCase()]; }
 import { makeConnectors } from '../connectors/index.mjs';
 import { makeTools } from '../glasses/index.js';
 import { bigDigits } from '../glasses/blocks.js';
