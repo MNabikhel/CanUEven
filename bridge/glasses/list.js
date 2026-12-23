@@ -25,6 +25,8 @@ const WORDS = {
 const TYPES = { shopping: /shopping|grocer|购物|購物|采购|採購|买菜|買菜/i, packing: /packing|行李|打包/i, todo: /to-? ?do|待办|待辦/i, check: /check|检查|檢查/i };
 /** The kind of list a title or a spoken name is of, or ''. Also used by features/basics.mjs and talk/list.mjs. */
 export const listType = (s) => Object.keys(TYPES).find((k) => TYPES[k].test(String(s ?? ''))) ?? '';
+/** A list with a name of its own that is no shopping list: emptying "the shopping list" leaves it. Also used by talk/list.mjs. */
+export const otherThanShopping = (title) => Boolean(title) && listType(title) !== 'shopping' && !/^(?:list|清单|清單)$|超市|年货|年貨|买|買|buy/i.test(title);
 const TITLES = { shopping: ['Shopping list', '购物清单', '購物清單'], packing: ['Packing list', '行李清单', '行李清單'], todo: ['To-do list', '待办清单', '待辦清單'], check: ['Checklist', '检查清单', '檢查清單'] };
 const OLD_LISTS = 5;                       // lists that made room and can be asked for again
 const plainName = (s) => String(s ?? '').toLowerCase().replace(/[\s.,!?'’"，。]+/gu, ' ').trim().replace(/^(?:(?:the|an?|some|any|my|our|those|these|regular|normal|ordinary) )+/, '');
@@ -68,12 +70,12 @@ export default {
     const setAside = (l) => { if (l?.items.length) older = [...older.filter((o) => o.id !== l.id), l].slice(-OLD_LISTS); };
     const titleOf = (type, lang) => TITLES[type][lang === 'zh' ? 1 : lang === 'zh-Hant' ? 2 : 0];
     /** The list that is meant by "my shopping list" (or "my old list") comes forward: 'same', 'brought', or 'none'. */
-    function bring(type, old) {
+    function bring(type, old, empty) {      // empty: to empty the shopping list, a list called something else is not it
       if (!old && (!type || !list || listType(list.title) === type)) return 'same';
       let at = older.findLastIndex((o) => o.id !== list?.id && (!type || listType(o.title) === type));
       // lines added with no list named are what "my shopping list" means, when no list is called that
       if (at === -1 && type === 'shopping' && list && listType(list.title)) at = older.findLastIndex((o) => o.id !== list.id && !o.title);
-      if (at === -1) return old || !listType(list.title) ? 'same' : 'none';
+      if (at === -1) return old || !(empty && type === 'shopping' ? otherThanShopping(list.title) : listType(list.title)) ? 'same' : 'none';
       const [next] = older.splice(at, 1);
       setAside(copy()); list = next; before = null;
       return 'brought';
@@ -133,7 +135,7 @@ export default {
         else if (!list) return tell(words.noList);
         else if (tool.do !== 'change') { /* shown as it is */ }
         else if (!tool.clear) then = change(tool);
-        else if (bring(tool.name, false) === 'none') then = (done = null, () => tellTop('noList_', tool.name === 'todo' ? 'to-do' : tool.name));
+        else if (bring(tool.name, false, true) === 'none') then = (done = null, () => tellTop('noList_', tool.name === 'todo' ? 'to-do' : tool.name));
         else then = change({ off: list.items.map((i) => i.text) });
         list.lang = tool.lang; came = '';
         // what was over the limit is said here, after anything else this order has to say
