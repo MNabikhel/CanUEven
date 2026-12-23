@@ -16,7 +16,6 @@ import net from 'node:net';
 import path from 'node:path';
 import tls from 'node:tls';
 import zlib from 'node:zlib';
-import { Readable } from 'node:stream';
 
 const HOPS = 10, CONNECT_MS = 15000, IDLE_MS = 300000;   // as long as fetch waits for the next piece
 
@@ -148,6 +147,31 @@ function tunnel(proxy, host, port, signal, ca) {
   });
 }
 
+/** A Node stream as the body of an answer. Our own, not Readable.toWeb: on Node 20 that one can close a body that
+ *  was already given up a second time, which throws where nothing can catch it and ends the whole program. */
+function bodyOf(stream) {
+  let over = false;
+  return new ReadableStream({
+    start(c) {
+      const end = (error) => {
+        if (over) return;
+        over = true;
+        if (error) c.error(error); else c.close();
+      };
+      stream.on('data', (piece) => {
+        if (over) return;
+        c.enqueue(new Uint8Array(piece));
+        if (c.desiredSize <= 0) stream.pause();
+      });
+      stream.on('end', () => end());
+      stream.on('error', end);
+      stream.on('close', () => end(stream.readableEnded ? undefined : new TypeError('terminated')));      // cut short is an error
+    },
+    pull() { stream.resume(); },
+    cancel() { over = true; stream.destroy(); },
+  }, new ByteLengthQueuingStrategy({ highWaterMark: 65536 }));
+}
+
 /** One request over that connection, answered as fetch answers it. */
 async function once(url, { method = 'GET', headers, body, signal }, proxy, ca, idle = IDLE_MS) {
   const u = new URL(url), host = u.hostname.replace(/^\[|\]$/g, ''), port = Number(u.port || 443);
@@ -170,6 +194,7 @@ async function once(url, { method = 'GET', headers, body, signal }, proxy, ca, i
     req.on('error', (e) => fail(failed(e.code || 'ECONNRESET')));
     req.on('response', (got) => {
       res = got;
+      res.on('error', () => {});                    // said by the body, where there is one
       const kind = String(res.headers['content-encoding'] ?? '').toLowerCase();
       const unpack = kind === 'gzip' ? zlib.createGunzip() : kind === 'br' ? zlib.createBrotliDecompress() : kind === 'deflate' ? zlib.createInflate() : null;
       let stream = res;
@@ -178,7 +203,7 @@ async function once(url, { method = 'GET', headers, body, signal }, proxy, ca, i
       if (empty) res.resume();
       const answer = new Headers();
       for (let i = 0; i < res.rawHeaders.length; i += 2) answer.append(res.rawHeaders[i], res.rawHeaders[i + 1]);
-      done(new Response(empty ? null : Readable.toWeb(stream), { status: res.statusCode, headers: answer }));
+      done(new Response(empty ? null : bodyOf(stream), { status: res.statusCode, headers: answer }));
     });
     if (body != null) req.write(body);
     req.end();

@@ -181,3 +181,21 @@ test('a download that stops sending ends; a slow one that still sends does not',
   await assert.rejects((await netFetch('https://service.example/stalls', undefined, seams)).arrayBuffer());
   assert.equal(await (await netFetch('https://service.example/slow', undefined, seams)).text(), 'aaaaaaaaa');
 });
+
+test('a body given up early, or cut short, ends nothing but itself', { skip }, async (t) => {
+  const p = await standIn(t, null, (req, res) => {
+    if (req.url === '/cut') { res.writeHead(200); res.write('half'); return void setTimeout(() => res.socket.destroy(), 30); }
+    const packed = req.url === '/packed';
+    res.writeHead(200, packed ? { 'content-encoding': 'gzip' } : {});
+    res.end(packed ? zlib.gzipSync('a'.repeat(3e6)) : 'a'.repeat(3e6));
+  });
+  for (const at of ['/plain', '/packed']) {
+    await (await netFetch(`https://service.example${at}`, undefined, p.seams)).body.cancel();           // at once
+    const reader = (await netFetch(`https://service.example${at}`, undefined, p.seams)).body.getReader();
+    await reader.read();
+    await reader.cancel();                                                                                // in the middle
+    assert.equal((await (await netFetch(`https://service.example${at}`, undefined, p.seams)).text()).length, 3e6);
+  }
+  await assert.rejects((await netFetch('https://service.example/cut', undefined, p.seams)).text());
+  await new Promise((done) => setTimeout(done, 200));                                                     // anything thrown late shows now
+});
