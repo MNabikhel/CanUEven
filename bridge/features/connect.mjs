@@ -495,7 +495,7 @@ const fresh = (o) => (o && o.until > Date.now() ? o : null);
 const offered = (tool, lines) => (tool.todo ? tool : { ...tool, lines });
 /** more: what the question on the glasses says in words of its own (glasses/connect.js). What is sent stays in lines, whole. */
 function offer(conn, tool, args, plan, more = {}) {
-  return waiting({ conn: conn.id, made: conn.made, tool, args, mark: plan.mark }, plan, { ...(conn.kind === 'example' ? { sample: true } : {}), ...more });
+  return waiting({ conn: conn.id, made: conn.made, tool, args, mark: plan.mark, saw: plan.saw, more }, plan, { ...(conn.kind === 'example' ? { sample: true } : {}), ...more });
 }
 /** For the assistant: the same question before something of our own that takes something away. does() answers { ok, en?, zh? }. */
 const offerOwn = (plan, does) => waiting({ does }, plan);
@@ -720,10 +720,20 @@ const connect = {
           if (o.does) return await o.does(ctx);
           if (!switches(ctx)({ id: o.conn })) { const { name } = c.list().find((x) => x.id === o.conn) ?? { name: '' }; return { ok: false, en: SAY.en.off(name), zh: await ctx.script(SAY.zh.off(name)) }; }
           if (c.list().find((x) => x.id === o.conn)?.made !== o.made) return { ok: false, en: SAY.en.late, zh: await ctx.script(SAY.zh.late) };
-          const r = await c.call(o.conn, o.tool, o.args, { encrypted: ctx.encrypted, confirm: async (plan) => plan.mark === o.mark });
+          const r = await c.call(o.conn, o.tool, o.args, { encrypted: ctx.encrypted, saw: o.saw, confirm: async (plan) => plan.mark === o.mark });
           if (notDone(r.data)?.later) { const n = c.list().find((x) => x.id === o.conn)?.name ?? ''; return { ok: false, en: SAY.en.later(n), zh: await ctx.script(SAY.zh.later(n)) }; }
           return { ok: true };
-        } catch (e) { return { ok: false, en: told(e), zh: await ctx.script(e.status ? chineseError(e.message) : SAY.zh.failed) }; }
+        } catch (e) {
+          const no = { ok: false, en: told(e), zh: await ctx.script(e.status ? chineseError(e.message) : SAY.zh.failed) };
+          if (e.code !== 'changed' || e.gone) return no;
+          // it is shown as it is now, and asked again
+          try {
+            const conn = c.list().find((x) => x.id === o.conn), plan = await c.plan(o.conn, o.tool, o.args);
+            const zh = String(body?.lang ?? '').startsWith('zh'), first = zh ? await ctx.script(`已经有变化，现在是：${e.now}`) : `It changed. It is now: ${e.now}`;
+            const { todo, ...more } = o.more;
+            return { ...no, again: offer(conn, o.tool, o.args, plan, { ...more, lines: [first, ...plan.lines], lang: body?.lang }) };
+          } catch { return no; }
+        }
       })();
       return o.doing;
     },

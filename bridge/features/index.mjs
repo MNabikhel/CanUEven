@@ -90,6 +90,7 @@ import drawn from './drawn.mjs';
 import shape, { aboutShape } from './shape.mjs';
 import captions from './captions.mjs';
 import steps, { aboutStep } from './steps.mjs';
+import walk from './walk.mjs';
 import stage from './stage.mjs';
 import practice from './practice.mjs';
 import cards from './cards.mjs';
@@ -113,6 +114,7 @@ export const FEATURES = [
   several,                                 // "... and ...": only when each part is surely an order (assistant/)
   byName,                                  // "open Tea Timer" is the app of that name, not the timer
   touch,
+  walk,                                    // before steps: what stands in the wearer's own papers is shown, not made up
   steps,
   waitingQuestion,                         // connect-more: only held() and forget(), for a question that waits for a connection
   connectedTodos,                          // before basics: "add milk to my to-do list" is for the list the owner connected, when there is one

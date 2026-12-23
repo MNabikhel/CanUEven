@@ -69,5 +69,8 @@ Small, mine: a double double-click on a first day opens two browser tabs.
 - "Press Return to close this window" after a second start: nothing to decide.
 
 ## Checked, and not
-npm test (1860 passed, 3 skipped, in a time zone away from midnight) and test/real-start.mjs on Linux passed on the code of 15c3556. Not tried: Windows, Mac, real keys or companies' "no credit"
-answers, a real Even app, glasses, a real LM Studio, spoken Mandarin from a person.
+With the development branch at accb13a merged (98edbdf): npm test 2779 passed, 4 skipped, 1 failed, in a time zone
+away from midnight. The one failure ("a reminder comes also when the app that set it closed itself",
+glassapps.test.mjs) passed when its file was run alone (96 of 96): seen as a timing fault under load.
+test/real-start.mjs on Linux passed on the same code. Not tried: Windows, Mac, real keys or companies' "no credit"
+answers, a real Even app, glasses, a real LM Studio, spoken Mandarin from a person, a company's real proxy.
