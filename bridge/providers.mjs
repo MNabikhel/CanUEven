@@ -108,7 +108,7 @@ function remembered(check, { okMs = MINUTE, failMs = 30000 } = {}) {
   let value = null, error = null, at = 0, atClock = 0, pending = null;
   // The longer of two: the computer's clock set back would keep an old failure for as long as it was set back,
   // and performance.now stands still on some computers while they sleep.
-  const young = (ms) => Math.max(performance.now() - at, Date.now() - atClock) < ms;
+  const young = (ms) => Math.max(performance.now() - at, Math.abs(Date.now() - atClock)) < ms;
   const get = async ({ retry = false } = {}) => {
     if (value && young(okMs)) return value;
     if (!retry && error && young(failMs)) throw error;
@@ -156,6 +156,8 @@ const NO_AI = { en: 'No AI is chosen yet. Open Home and choose where the answers
 /** A company's service on a network whose proxy CanUEven cannot go through (update.mjs). */
 const behindProxy = (url) => !isLocalUrl(url) && proxyInWay(url);
 const proxyCloud = (name) => `${PROXY} To use ${name}, ask IT whether this computer may reach it without the proxy, or choose LM Studio in Settings.`;
+/** A service's own words are passed on. Should they repeat the key or token it was sent, that is taken out. */
+const keyHidden = (key) => (said) => (key && key.length >= 8 ? String(said).replaceAll(key, '(the key)') : String(said));
 
 // ---- LM Studio, or any server that speaks the OpenAI API, including OpenAI itself --------------
 //   memory:  this computer's memory in bytes; a model that cannot fit is not picked by itself
@@ -172,6 +174,7 @@ const badCertificate = (e) => { for (let x = e; x; x = x.cause) if (/CERT|SELF_S
 
 export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, retryMs = 2500, memory = 0, context = 0, here = () => true, answerMs = ANSWER_MS, mostMs = MOST_MS }) {
   const headers = apiKey ? { Authorization: `Bearer ${apiKey}` } : {};
+  const hide = keyHidden(apiKey);                                        // a server's words are shown and, here and there, printed
   const nativeBase = url.replace(/\/v1$/, '');
   const says = cloud ? {
     unreachable: `Can't reach ${name}. Check this PC's internet connection.`,
@@ -194,7 +197,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
   };
   // A reply that broke off. When the server said why (an error sent in the stream), say that too.
   // The Wi-Fi advice is for a company: a model server of your own is on this computer or your own network.
-  const brokeOff = (e) => (e instanceof SyntaxError ? (cloud ? notAnAnswer(name) : 'The model server sent something that is not an answer. Try again. If it goes on, restart the model server.') : (!cloud && inPlainWords(e?.said ?? '')) || `${cloud ? name : 'The model server'} stopped in the middle of its reply${e?.said ? `: ${String(e.said).slice(0, 300)}` : '.'}`);
+  const brokeOff = (e) => (e instanceof SyntaxError ? (cloud ? notAnAnswer(name) : 'The model server sent something that is not an answer. Try again. If it goes on, restart the model server.') : (!cloud && inPlainWords(e?.said ?? '')) || `${cloud ? name : 'The model server'} stopped in the middle of its reply${e?.said ? `: ${hide(e.said).slice(0, 300)}` : '.'}`);
 
   const notThereYet = () => new Error(`${onThisComputer(url) ? 'LM Studio' : 'The model server'} ${NOT_THERE_YET}`);
 
@@ -241,6 +244,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     const text = await r.text();
     let detail = text;
     try { const said = JSON.parse(text).error; detail = typeof said === 'string' ? said : said?.message ?? text; } catch { /* not JSON */ }
+    detail = hide(detail);
     if (/^\s*</.test(detail)) {                                          // an error page: keep its words, not its markup
       detail = (detail.match(/<pre>([^<]*)<\/pre>/i)?.[1] || detail.replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim() || r.statusText;
     }
@@ -260,7 +264,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
   }
   /** A reply that says it went well and holds an error in place of the answer: the server's reason is kept. */
   const inPlace = (error) => {
-    const said = String((typeof error === 'string' ? error : error?.message) || 'no reason given').replace(/\s+/g, ' ').trim();
+    const said = hide((typeof error === 'string' ? error : error?.message) || 'no reason given').replace(/\s+/g, ' ').trim();
     return Object.assign(new Error((!cloud && inPlainWords(said)) || `${cloud ? name : 'The model server'} could not answer: ${said}`.slice(0, 300)), { reason: said });
   };
   /** Why no whole reply came. */
@@ -285,8 +289,8 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
   }
 
   /** The model to ask, with LM Studio's list it was picked from (null for another kind of server). */
-  async function chosen() {
-    const native = await nativeList();
+  async function chosen(listed = null) {
+    const native = listed ?? await nativeList();
     let openai = null;
     if (!native && !wanted) {
       const r = await call(`${url}/models`);                            // any OpenAI-compatible server
@@ -586,11 +590,13 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
    *  and which model would answer. Never throws. */
   async function look() {
     const out = { server: false, token: 'none', models: 0, model: null, problem: '', code: '' };
+    let listed = null;                                                  // the list, when the first request brought it: not asked for twice
     try {
       // asked without a token first: LM Studio only wants one when Require Authentication is on
       const bare = await fetch(`${nativeBase}/api/v1/models`, { signal: AbortSignal.timeout(5000), redirect: 'manual' });
-      await bare.arrayBuffer().catch(() => {});
+      const said = await bare.json().catch(() => null);
       out.server = true;
+      if (bare.ok && Array.isArray(said?.models) && !(apiKey && oddKey(apiKey))) listed = said;
       if (bare.status === 401 || bare.status === 403) {
         out.token = 'needed';
         if (apiKey) {
@@ -601,7 +607,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
       }
     } catch { out.problem = unreachable().message; out.code = 'unreachable'; return out; }
     try {
-      const { native, picked } = await chosen();
+      const { native, picked } = await chosen(listed);
       out.models = chatModels(native).length;
       const facts = modelFacts(native, picked.id);
       out.model = { id: picked.id, loaded: picked.loaded, name: facts?.name ?? picked.id, context: facts?.context ?? 0, maxContext: facts?.maxContext ?? 0,
@@ -654,6 +660,7 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkM
   const id = wanted || 'claude-opus-5-5';
   let sdk = null, client = null;
   const A_PAGE = 'canueven: a web page';
+  const hide = keyHidden(apiKey);
 
   /** fetch, with a network's page turned into an answer the library passes on: it would otherwise try to read it. */
   const seen = async (input, init) => {
@@ -674,7 +681,9 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkM
     // "ant auth login" sign-in on this PC.
     // A redirect is not followed: it would carry the question and the key (sent in a header
     // that fetch keeps across sites) to an address nobody chose. explain() says so.
-    client = new sdk({ timeout: 180000, fetch: seen, fetchOptions: { redirect: 'manual' }, ...(apiKey ? { apiKey } : {}), ...(baseURL ? { baseURL } : {}) });
+    // logLevel: the SDK otherwise listens to ANTHROPIC_LOG, which a person may have set for other programs, and
+    // then prints requests and replies in CanUEven's window
+    client = new sdk({ logLevel: 'off', timeout: 180000, fetch: seen, fetchOptions: { redirect: 'manual' }, ...(apiKey ? { apiKey } : {}), ...(baseURL ? { baseURL } : {}) });
   }
 
   /** A message a person can act on, from the SDK's error classes. */
@@ -707,7 +716,7 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkM
     return new Error(began ? `${name} stopped in the middle of its reply.` : notAnAnswer(name));   // what is left comes from reading what arrived
   }
   const notReached = (message) => Object.assign(new Error(message), { code: 'unreachable' });   // as for the other services
-  const reasonOf = (e) => String(e?.error?.error?.message ?? '');
+  const reasonOf = (e) => hide(e?.error?.error?.message ?? '');
   /** Anthropic says no credit with a 402, or with a 400 that names the credit balance. */
   const outOfCredit = (e) => e instanceof sdk.PaymentRequiredError
     || (e instanceof sdk.BadRequestError && /credit balance|billing/i.test(reasonOf(e)));

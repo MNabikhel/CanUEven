@@ -34,7 +34,8 @@ export default {
       const y = 4 + top.length * LINE + (n <= 4 ? 0 : 24), high = Math.min(side, 288 - 4 - (keys.length + 1) * LINE - 6 - y), under = y + high + 6;
       const cell = n === 1 ? high : n <= 4 ? 140 : 70;
       // with few characters each has its sound under it; the text is moved to the middle by its likely width
-      const sounds = n <= 4 ? word.chars.map((c, i) => ({ x: Math.round(8 + i * cell + Math.max(0, (high - widthOf(c.say) * 10) / 2)), y: under, w: 100, h: LINE + 2, text: c.say }))
+      const at = (c, i) => Math.round(8 + i * cell + Math.max(0, (high - widthOf(c.say) * 10) / 2));
+      const sounds = n <= 4 ? word.chars.map((c, i) => ({ x: at(c, i), y: under, w: Math.min(100, 568 - at(c, i)), h: LINE + 2, text: c.say }))
         : [{ x: 8, y: under, w: 560, h: LINE + 2, text: said }];
       return {
         words: [word.meaning, word.chars.map((c) => c.ch).join(''), said, ...(word.mark ? [word.mark] : []), '', ...keys],

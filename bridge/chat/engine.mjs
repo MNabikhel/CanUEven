@@ -6,14 +6,16 @@ import { makeAssistant } from './assistant.mjs';
 import { makeBacks } from './back.mjs';
 import { look, forCloud } from './state.mjs';
 import { caught } from '../panel/caught.js';
+
 import * as OpenCC from 'opencc-js';
 import { wordsIn } from '../glasses/language.js';
 import { ZH as CHINESE, FORMS as CHINESE_FORMS } from '../panel/words.js';
+import { inTaiwan } from '../features/taiwan.mjs';
 
 const MOST_LINES = 40, MOST_TEXT = 4000;
 const say = (en, zh) => ({ en, zh });
-// The sentences are written in simplified characters; a traditional page gets them turned. Not with the page's own
-// table (glasses/traditional.js): it only knows the words of the screens.
+// The sentences are written in simplified characters; a traditional page gets them turned, with Taiwan's words
+// (features/taiwan.mjs).
 let turn = null;
 const script = (lang, v) => (lang === 'zh-Hant' && typeof v === 'string' ? (turn ??= OpenCC.Converter({ from: 'cn', to: 'tw' }))(v) : v);
 /** The sentences of design section 3, which the engine holds. */
@@ -68,15 +70,16 @@ const inChinese = wordsIn('zh', CHINESE, CHINESE_FORMS);        // the reasons t
 export function makeEngine({ hands, understand, help, now = Date.now }) {          // help: { book, find, words }
   const assistant = makeAssistant(hands), backs = makeBacks({ now });
   let lines = [], work = [], seen = { ai: 'none', company: '', step: 'choose' };
-  let last = 0, until = 0, timer = null, busy = false, forgets = 0;
+  let last = 0, until = 0, timer = null, busy = false, forgets = 0, cleared = 0, saying = null;   // cleared: forgotten because somebody asked, not by the clock
   const taken = new Map();                  // line id -> { back: id in backs, change }
   const jobs = new Map();                   // the builds this chat started: id -> { page, note, asked }
 
-  const pick = (lang, t, values) => { const v = lang === 'en' ? t.en : t.zh ?? t.en; return script(lang, typeof v === 'function' ? v(values) : v); };
+  const own = (lang, make, values) => (lang === 'zh-Hant' ? inTaiwan(make, values) : typeof make === 'function' ? make(values) : make);
+  const pick = (lang, t, values) => own(lang, lang === 'en' ? t.en : t.zh ?? t.en, values);
   /** An error as a sentence for the person. One that a screen would show is shown as it is. */
   function sentence(e, lang) {
     const made = e?.status || e?.said;
-    if (lang !== 'en' && e?.none) return e.none[lang] ?? script(lang, e.none.zh);
+    if (lang !== 'en' && e?.none) return e.none[lang] ?? own(lang, e.none.zh);
     if (!made || !e.message) return pick(lang, FIXED.failed);
     return lang === 'en' ? e.message : `${pick(lang, FIXED.failed)}\n${script(lang, e.message)}`;
   }
@@ -84,6 +87,8 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
   // ---- lines ----------------------------------------------------------------------------
   const newLine = (fields) => ({ id: `l${++last}`, ...Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined)) });
   function keep(line) {
+    // "new conversation" or "forget everything" while this sentence was being worked on: answered, not kept
+    if (saying !== null && line.said && cleared !== saying) return line;
     lines.push(line);
     while (lines.length > MOST_LINES) taken.delete(lines.shift().id);
     const ms = Math.max(0, hands.forgetAfterMs());
@@ -97,6 +102,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
 
   function forget(why) {
     forgets += 1;
+    if (why !== 'idle') cleared += 1;
     lines = []; until = 0; taken.clear(); backs.clear(why); clearTimeout(timer);
     if (why === 'new' || why === 'everything') jobs.clear();
   }
@@ -152,7 +158,9 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
   }
 
   // ---- a sentence -------------------------------------------------------------------------
-  async function modelPick(text, state, signal) {
+  async function modelPick(text, state, signal, mark) {
+    // the AI was changed since the sentence was sent: it is not sorted by the new one (hands.ask says so)
+    if (mark && hands.mark().where !== mark.where) return { none: true };
     const near = state.ai === 'here';
     // what is switched off is not named to the model
     const names = state.names && Object.fromEntries(Object.entries(state.names).map(([k, v]) => [k, v.filter((x) => !state.off?.includes(`${k === 'apps' ? 'app' : 'service'}:${x?.id}`))]));
@@ -241,7 +249,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       return keep(newLine((sure && helpLine(text, sure.id, state, language)) || { said: text, text: why || pick(language, FIXED.setUp) }));
     }
 
-    const chosen = await modelPick(text, state, signal);
+    const chosen = await modelPick(text, state, signal, came.mark);
     // "New conversation" while it was being sorted: nothing more is done with it, and it is not kept
     if (forgets !== came.era) return newLine({ said: text, text: pick(language, FIXED.dropped) });
     if (chosen.action) {
@@ -271,6 +279,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     if (!said) throw Object.assign(new Error(language === 'en' ? 'Type something first.' : '请先输入内容。'), { status: 400 });
     if (busy) throw Object.assign(new Error(language === 'en' ? 'One sentence at a time.' : '一次只能处理一句话。'), { status: 409 });
     busy = true;
+    saying = cleared;
     // what was so when the sentence was sent: it goes nowhere else, and is not kept once forgotten
     const came = { era: forgets, mark: hands.mark?.() };
     try {
@@ -294,7 +303,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
         if (signal?.aborted) return add({ said, text: pick(language, FIXED.stopped) });
         throw Object.assign(new Error(sentence(e, language)), { status: e?.status ?? 500 });
       }
-    } finally { busy = false; }
+    } finally { busy = false; saying = null; }
   }
 
   // ---- what is being made, and the news ------------------------------------------------------
@@ -330,7 +339,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       if (!app) continue;                                                  // stopped
       await job.note?.();                                                  // Take back notices a change made after this one
       const called = name(app.name);
-      add({ said: '', text: pick(lang, say(`${called} is ready.`, `“${called}”做好了。`)), open: { place: 'apps.list' } });
+      add({ said: '', text: pick(lang, say((v) => `${v.name} is ready.`, (v) => `“${v.name}”做好了。`), { name: called }), open: { place: 'apps.list' } });
     }
   }
 
@@ -344,7 +353,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     },
     view() {
       if (until && now() >= until) forget('idle');
-      return { lines: [...lines], work: [...work], state: { ...seen }, until };
+      return { lines: [...lines], work: [...work], state: { ...seen }, until, keepsMs: Math.max(0, hands.forgetAfterMs()) };
     },
     say: sayIt,
     /** A button of the chat, or a control in Settings. Only what the chat may run. */

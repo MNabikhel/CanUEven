@@ -4,20 +4,24 @@
 // action is worse than none. What no rule takes is looked up in the written help or answered, and nothing
 // changes. Timers, lists, notes, cards, calendar, building apps and opening them by name are not here: the
 // rules of the glasses do those (features/).
-import { traditional } from '../glasses/traditional.js';
+import { traditional, TAIWAN } from '../glasses/traditional.js';
 
 // ---- the sentence, evened out ---------------------------------------------------------------------------------
 // Traditional characters are read as simplified ones: the page's own table turned round, and a few it lacks.
-let back = null;
+let back = null, words = null;
 const MORE = '啟启 啓启 動动 載载 這这 個个 說说 話话 題题 問问 電电 腦脑 機机 連连 線线 網网 頁页 鍵键 鑰钥 設设 開开 關关 閉闭 顯显 過过 簡简 體体 語语 聽听 準准 錄录 聲声 隱隐 記记 憶忆 圖图 標标 檢检 應应 裝装 刪删 斷断 寫写 讀读 幫帮 裡里 麼么 臺台 妳你 還还 沒没 會会 為为 請请 嗎吗 試试 給给 讓让 邊边 點点 碼码 掃扫 單单 詞词 費费 錢钱 雲云 號号 檔档 鏡镜 數数 務务 麥麦 風风 詢询 發发 現现 對对 轉转 換换 選选 擇择 後后 時时 僅仅 離离 證证 據据 傳传 輸输 復复 舊旧 遠远 運运 進进 來来 無无 氣气 儲储 內内 總总 結结 兒儿 聞闻 頭头 聯联 絡络 參参 書书 買买 賣卖 車车 視视 覺觉 識识 認认 講讲 誰谁 樣样 東东 兩两 種种 見见 長长 門门 間间 關关 難难 題题 壞坏 嗎吗 識识 憑凭 條条 協协 議议 許许 權权 獨独 縮缩 圍围 繞绕 牆墙 攔拦 辦办 虛虚 擬拟 強强 窩窝';
 export function simplified(text) {
   if (!back) {
     back = new Map();
     for (let code = 0x4e00; code <= 0x9fff; code++) { const c = String.fromCharCode(code), t = traditional(c); if (t !== c && !back.has(t)) back.set(t, c); }
+    back.delete('台'); back.set('帳', '账');   // 台 is Simplified too; 帳 is what Taiwan writes for 账
     for (const [old, now] of MORE.split(' ')) back.set(old, now);
   }
-  // and words that differ, not only characters
-  return [...String(text ?? '')].map((c) => back.get(c) ?? c).join('').replace(/伺服器/g, '服务器').replace(/行事历/g, '日历').replace(/萤幕/g, '屏幕').replace(/介面/g, '界面').replace(/应用程式/g, '应用');
+  // and words that differ, not only characters: those the screens have their own for in Taiwan, turned back
+  const chars = (t) => [...String(t)].map((c) => back.get(c) ?? c).join('');
+  words ??= [['行事曆', '日历'], ['介面', '界面'], ['應用程式', '应用'], ...TAIWAN.toReversed().map(([mainland, taiwan]) => [taiwan, mainland])].map(([from, to]) => [chars(from).toLowerCase(), chars(to)])
+    .filter(([from, to]) => from !== to && from.length > 1 && !/^(?:文件|锁定|方案|相机|终端|通过|授权|目前|取得)/u.test(from));   // those are said in the mainland too
+  return words.reduce((t, [from, to]) => t.split(from).join(to), chars(text ?? ''));
 }
 
 export const chinese = (text) => /[\u3400-\u9fff]/.test(text);

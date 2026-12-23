@@ -42,7 +42,7 @@ function body(req) {
 }
 const REFUSED = {
   en: { 400: 'That was not understood.', 403: 'Not from this app.', 413: 'That is too long. Say it more shortly.', 415: 'Send JSON.' },
-  zh: { 400: '没有看懂。', 403: '不是从这个应用发来的。', 413: '太长了，请说短一点。', 415: '请发送 JSON。' },
+  zh: { 400: '没有看懂。', 403: '不是从这个应用发来的。', 413: '太长了，请说短一点。', 415: '请求的格式不对。' },
 };
 
 export function makeChat(hands, parts = {}) {

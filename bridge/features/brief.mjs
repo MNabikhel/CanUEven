@@ -208,7 +208,7 @@ const SAY = {
     calendar: '日历', todos: '待办清单', notes: '笔记', papers: '文件', todosShort: '待办', today: '今天', tomorrow: '明天', yesterday: '昨天', now: '正在进行', soon: `${LEFT_MIN}分钟后`, allDay: '全天', until: (d) => `到${d}`, online: '线上',
     due: (d) => `${d}到期`, wasDue: (d) => `${d}已到期`, inCalendar: (w) => `在你的日历里，${w}`, onList: '在待办清单上', noted: (d) => (/^\d/.test(d) ? `你在${d}记下` : `你${d}记下`), page: (n) => `，第 ${n} 页`, sampleCalendar: (w) => `示例日历，${w}`, sampleList: '示例待办清单',
     more: (n) => `还有${n}条`, none: (x) => `这里没有关于${x}的内容`, searched: (l) => `查过：${l}`, silent: (l) => `${l}没有回应。`, hidden: (l) => `${l}需要加密连接。`, looking: (l) => `还在查：${l}`, part: '日历没有全部读到。', old: (t) => `日历截至 ${t}。`, sample: '示例：内容是虚构的。', close: '没有完全相同的名字，这是相近的。',
-    connect: '请先连接日历，或者说：记住……', allShut: '这些内容已关闭。可以在电脑上的“设置”里，在“助手可以使用的内容”中打开。', until24: (w, t) => `到${w}的“${t}”之前没有安排。`, never: '接下来两个月日历上没有安排。', calendarOff: '“日历”对助手已关闭。', noCalendar: '你的日历没有回应，请稍后再问。', offCalendar: '日历已关闭，可在“连接”里重新打开。', shutCalendar: '日历已关闭，不能用来回答问题。请在电脑上的“助手可以使用什么”里打开。', rowTodo: '待办', rowNote: '笔记', rowPaper: '文件', rowEvent: '日历', sampleOf: (l) => `示例${l}的内容是虚构的。`,
+    connect: '请先连接日历，或者说：记住……', allShut: '这些内容已关闭。可以在电脑上的“设置”里，在“助手可以使用的内容”中打开。', until24: (w, t) => `到${w}的“${t}”之前没有安排。`, never: '接下来两个月日历上没有安排。', calendarOff: '“日历”对助手已关闭。', noCalendar: '你的日历没有回应，请稍后再问。', offCalendar: '日历已关闭，可在“连接”里重新打开。', shutCalendar: '日历已关闭，不能用来回答问题。请在电脑上的“助手可以使用的内容”里打开。', rowTodo: '待办', rowNote: '笔记', rowPaper: '文件', rowEvent: '日历', sampleOf: (l) => `示例${l}的内容是虚构的。`,
   },
 };
 const weekday = (day) => new Date(`${day}T12:00Z`).getUTCDay(), apart = (a, b) => Math.round((Date.parse(`${b}T12:00Z`) - Date.parse(`${a}T12:00Z`)) / DAY);
@@ -220,7 +220,7 @@ function dayWord(day, { today, zh, say }, { past = false } = {}) {
   const year = y !== Number(today.slice(0, 4));
   return zh ? `${year ? `${y}年` : ''}${m}月${d}日` : `${d} ${MONTH_NAMES[m - 1]}${year ? ` ${y}` : ''}`;
 }
-function timeWord(ms, { clock, hour12 }) { const n = clock.minute(ms), h = Math.floor(n / 60), m = two(n % 60); return hour12 ? `${h % 12 || 12}:${m} ${h < 12 ? 'AM' : 'PM'}` : `${h}:${m}`; }
+function timeWord(ms, { clock, hour12, zh }) { const n = clock.minute(ms), h = Math.floor(n / 60), m = two(n % 60); return hour12 ? (zh ? `${h < 12 ? '上午' : '下午'}${h % 12 || 12}:${m}` : `${h % 12 || 12}:${m} ${h < 12 ? 'AM' : 'PM'}`) : `${h}:${m}`; }
 
 // ---- the places ------------------------------------------------------------------------------
 // A place: there(env) -> 'yes', 'no' (not connected, nothing kept) or 'hidden' (wants an encrypted
@@ -462,6 +462,8 @@ export function makeBrief({ sources = sourcesFor, now = Date.now, mayUse = switc
     return job;
   }
   const none = (job) => job.done && !job.items.length && !job.came.length;
+  /** "Only over an encrypted connection" can be ticked after a brief was made: asked again of every place it looked in. */
+  const shut = (job, ctx) => job.places.some((p) => { try { return !['no', 'shut', 'off', 'hidden'].includes(p.state) && p.place.there({ ctx, mayUse: job.env.mayUse }) === 'hidden'; } catch { return true; } });
 
   return {
     name: 'brief',
@@ -503,7 +505,7 @@ export function makeBrief({ sources = sourcesFor, now = Date.now, mayUse = switc
       'GET brief-more': async (ctx, { query }) => {
         drop();
         const job = jobs.get(String(query.get('id') ?? ''));
-        if (!job || (job.encrypted && !ctx.encrypted)) return { gone: true };
+        if (!job || (!ctx.encrypted && (job.encrypted || shut(job, ctx)))) return { gone: true };
         const v = await view(job);
         if (v.done && !job.fetched) { job.fetched = true; job.until = Math.min(job.until, now() + FETCHED_MS); setTimeout(drop, FETCHED_MS + 100).unref(); }
         return v;

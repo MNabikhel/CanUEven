@@ -235,7 +235,7 @@ test('one sentence at a time, Stop says so, and lines are forgotten with the que
   s.world.forgetAfter = 30;
   await s.engine.act({ action: 'look.sayings' });
   await new Promise((r) => setTimeout(r, 80));
-  assert.deepEqual(s.engine.view(), { lines: [], work: [], state: { ai: 'none', company: '', step: 'choose' }, until: 0 });
+  assert.deepEqual(s.engine.view(), { lines: [], work: [], state: { ai: 'none', company: '', step: 'choose' }, until: 0, keepsMs: 30 });
 });
 
 test('news: an app the chat asked for is ready', async () => {
@@ -501,6 +501,25 @@ test('the made-up calendar is 示例 to a Chinese screen', async () => {
   s.hands.feature = async (m, name, b) => (name === 'connect' ? { list: [{ id: 'example', name: 'Sample', kind: 'example' }] } : feature(m, name, b));
   assert.deepEqual((await look(s.hands, { language: 'zh' })).names.services, [{ id: 'example', name: '示例' }]);
   assert.deepEqual((await look(s.hands, { language: 'en' })).names.services, [{ id: 'example', name: 'Sample' }]);
+});
+
+test('an answer that finishes after "new conversation" is not kept, whatever worked it out', async () => {
+  for (const why of ['new', 'everything']) {
+    let go; const gate = new Promise((r) => { go = r; });
+    const { engine } = standIn({ rule: { name: 'basics', run: async () => { await gate; return { reply: 'Done late.' }; } } });
+    const said = engine.say({ text: 'set a timer for five minutes' });
+    await new Promise((r) => setTimeout(r, 20));
+    engine.forget(why);
+    go();
+    await said;
+    assert.deepEqual(engine.view().lines, [], why);
+  }
+});
+
+test('a question that failed leaves the page with the idle time, also when the computer holds nothing', async () => {
+  const { engine } = standIn();
+  assert.equal(engine.view().keepsMs, 600000);
+  assert.match(fs.readFileSync(new URL('../panel/chat.js', import.meta.url), 'utf8'), /madeAt \+ reply\.keepsMs/);
 });
 
 test('a plea for help with setting up is answered from the written help, and an order is left alone', () => {

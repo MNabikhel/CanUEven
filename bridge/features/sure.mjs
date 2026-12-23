@@ -79,7 +79,7 @@ async function chinese(text, ctx) {
   const units = zhUnits(s.replace(/^我(?:的)?身高/u, ''), ctx);
   if (units) return { text: units };
   const rate = first(s, '(?<a>.+?)(?:是|等于|换成|兑换成|换|兑|合)(?:多少|几)(?<to>人民币|美元|美金|欧元|英镑|日元|日圆|港币|台币|韩元)');
-  if (rate && isMoney(rate.a, true)) return { text: '我没有汇率：那需要联网。', plain: true };
+  if (rate && isMoney(rate.a, true)) return { text: '查汇率要联网，我做不到。', plain: true };
   let core = s.replace(/^(?:算一下|算一算|算算|计算一下|计算|算)[,:：]?/u, ''), asked = core !== s;
   const end = core.replace(/(?:,)?(?:一共|总共)?(?:(?:等于|是|得|为|有|要付|要|该付|付|给|=)*(?:多少钱|多少|几块钱|几)|等于|=|的?结果(?:是多少|是什么)?)$/u, '');
   if (end !== core) { asked = true; core = end; }

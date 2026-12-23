@@ -3,6 +3,7 @@
 // at most; what was recorded is held only until the computer has turned it into words.
 import { inLanguage } from './text.js';
 import { listenScreen, startScreen, thinkScreen } from './voice.js';
+import { failure } from './phone.js';
 
 export const SPEAK = {
   en: {
@@ -44,7 +45,7 @@ export function makeSpeaker({ hear, deaf, voice = () => true, post, now, redraw 
     try { ({ heard = '' } = await post('practice-hear', pcm, AbortSignal.timeout?.(HEAR_MS))); } catch (e) { problem = String(e?.message ?? e); }
     if (mine !== turn) return;                                             // the tool was closed meanwhile
     state = 'ready';
-    if (problem) note = problem;                                           // the recording waits, to be sent again
+    if (problem) note = failure(lang, problem);                                           // the recording waits, to be sent again
     else { waiting = null; if (heard) got(heard); else note = w().nothing; }
     redraw();
   }

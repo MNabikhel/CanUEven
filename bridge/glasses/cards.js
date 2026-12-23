@@ -5,6 +5,7 @@ import { cut, wrap, wrapDots, inLanguage, LINE_WIDTH, LINES } from './text.js';
 import { cardScene, scoreScene } from './scenes.js';
 import { canPaint } from './pick.js';
 import { makeMenu, MENU_KEYS, spaced } from './menu.js';
+import { failure } from './phone.js';
 
 const WORDS = {
   en: {
@@ -35,20 +36,26 @@ export default {
       const t = w(), every = c.cards.map((_, i) => i), missed = [...c.missed];
       // the first round is the one that counts when the cards are kept
       c.first ??= missed.map((i) => c.cards[i][0]);
-      c.menu = makeMenu([
+      const items = [
         missed.length ? { text: `${t.missed} (${missed.length})`, do: () => round(missed) } : null,
-        { text: t.swap, do: () => round(every, { swapped: !c.swapped }) }, missed.length && c.keep && !c.id ? null : { text: t.all, do: () => round(every) },      // four lines at most
-        c.keep && !c.id ? { text: t.keep, do: keep } : null, { text: t.close, do: () => { c = null; leave(); } },
-      ]);
+        { text: t.swap, do: () => round(every, { swapped: !c.swapped }) }, missed.length && c.keep && !c.id && !c.busy && !c.refused ? null : { text: t.all, do: () => round(every) },      // four lines at most
+        c.keep && !c.id && !c.busy && !c.refused ? { text: t.keep, do: keep } : null, { text: t.close, do: () => { c = null; leave(); } },
+      ].filter(Boolean);
+      // while it is being saved, or after a refusal, a second tap must not start a round unasked: it stands on Close
+      c.menu = makeMenu(items, c.busy || c.refused ? items.length - 1 : 0);
     }
     async function keep() {
       const mine = c;
       if (c.busy) return;
       c.busy = true; c.say = w().keeping;
+      over();                                // not offered a second time while it is being saved
       try {
         ({ id: mine.id } = await post('cards-keep', { title: c.title, cards: c.cards, missed: c.first, lang: c.lang }));
         mine.say = inLanguage(WORDS, mine.lang).kept;
-      } catch (e) { mine.say = String(e?.message ?? e); }
+      } catch (e) {
+        mine.say = failure(mine.lang, String(e?.message ?? e));
+        mine.refused = /Work IQ/.test(String(e?.message ?? e));       // no use asking again. After any other fault it can be tried again
+      }
       mine.busy = false;
       if (c !== mine) return;
       if (c.menu) over();
@@ -85,8 +92,9 @@ export default {
       }
       const count = `   ${c.known}/${c.all} ${t.known}`, card = c.cards[c.queue[0]], [front, back] = c.swapped ? [card[1], card[0]] : card;
       const head = cut(c.title, LINE_WIDTH - count.length - (c.lang === 'en' ? 0 : 2)) + count;
-      const note = c.note && !c.known && !c.missed.length ? c.note : '', drawn = (more, words) => (paint && cardScene({ title: c.title, count: `${c.known}/${c.all}`, asked: front, words: spaced(words), ...more })) || words;
-      if (!c.turned) return drawn({ note: c.mark || note, keys: t.turn, page: 'front' }, [head, ...(note ? [cut(note)] : []), '', ...wrap(front, LINE_WIDTH, 3), '', t.turn]);
+      const note = c.note && !c.known && !c.missed.length ? c.note : '', both = c.mark && note;       // both are kept: the mark goes up beside the count
+      const drawn = (more, words) => (paint && cardScene({ title: c.title, count: `${c.known}/${c.all}${both && !c.turned ? `   ${c.mark}` : ''}`, asked: front, words: spaced(words), ...more })) || words;
+      if (!c.turned) return drawn({ note: note || c.mark, keys: t.turn, page: 'front' }, [head, ...(note ? [cut(note)] : []), '', ...wrap(front, LINE_WIDTH, 3), '', ...(c.mark ? [c.mark] : []), t.turn]);
       // all of the answer: the empty lines are the first to go
       const asked = wrap(front, LINE_WIDTH, 2), room = LINES - 2 - asked.length - (c.mark ? 1 : 0), said = wrap(back, LINE_WIDTH, room), free = room - said.length;
       return drawn({ answer: back, note: c.mark, keys: t.keys, page: 'back' }, [head, ...(free > 1 ? [''] : []), ...asked, ...(free ? [''] : []), ...said, ...(c.mark ? [c.mark] : []), t.keys]);

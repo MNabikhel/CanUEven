@@ -118,7 +118,7 @@ test('up: sent once, the time waits for the answer, "Taken back" for two seconds
   p.see(); p.tools.up(); await p.pass(1); assert.equal(p.tools.open, 'app'); await p.pass(1); assert.equal(p.shown, 'HOME'); assert.equal(p.sent('app-undo').length, 1);
 });
 test('no yes from the computer: it says so in each language, and never "Taken back"', async () => {
-  for (const [lang, text] of [['en', 'Not taken back. Open the app to see.'], ['zh', '没有撤回。请打开应用看看。'], ['zh-Hant', '沒有撤回。請打開應用看看。']]) {
+  for (const [lang, text] of [['en', 'Not taken back. Open the app to see.'], ['zh', '撤回失败。请打开应用查看。'], ['zh-Hant', '撤回失敗。請打開應用查看。']]) {
     for (const answer of [() => ({ ok: false }), () => { throw new Error("Can't reach the computer."); }]) {
       const p = setUp({ answers: { 'app-undo': answer } }); await p.ask(visit({ lang })); await p.pass(1); p.tools.up(); await settle();
       assert.ok(p.shown.includes(text), p.shown); assert.equal(p.picture, null);

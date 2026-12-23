@@ -17,20 +17,21 @@ export const ZH = {
   'Connected. Now the glasses:': '已连上电脑。接下来是眼镜：', 'Sign in once at': '先在 ', 'with your Even account.': ' 用你的 Even 账号登录一次。',
   'Close the Even app fully and open it again.': '完全关闭 Even 应用，再重新打开。', 'In the Even app, open Even Hub, tap Scan QR and scan the same code.': '在 Even 应用里：打开 Even Hub，轻点 Scan QR，扫描同一个二维码。',
   // the buttons
-  'Tell me more': '再多说一点', Shorter: '短一点', 'Explain it simply': '说得简单些', 'In Mandarin': '用中文', 'In English': '用英文', "That's not what I said": '我不是这么说的', 'New conversation': '新对话',
+  'Tell me more': '再多说一点', Shorter: '短一点', 'Explain it simply': '说得简单些', 'In Mandarin': '用中文说', 'In English': '用英文说', "That's not what I said": '我不是这么说的', 'New conversation': '新对话',
   'The answer': '答案', 'The tool on the glasses': '眼镜上的工具', 'Language of this page': '这个页面的语言',
   'Swipe up': '上滑', Tap: '轻点', 'Swipe down': '下滑', 'Double tap': '点两下',
   Talk: '说话', 'Tap to send': '轻点发送', Stop: '停止', Type: '输入', 'Talk instead': '改用说话', 'Ask something else': '问别的', 'Back to the touches': '回到触控按钮',
-  'Type what you would say': '输入你想说的话', 'Say it': '说出去', 'Pictures work only with LM Studio on your computer.': '只有用你电脑上的 LM Studio 时才能看图片。',
+  'Type what you would say': '输入你想说的话', 'Say it': '发送', 'Pictures work only with LM Studio on your computer.': '只有用你电脑上的 LM Studio 时才能看图片。',
   'Type a question': '输入问题', 'Your question': '你的问题', Ask: '提问',
-  Picture: '图片', 'Another picture': '换一张图片', 'Forget this picture': '不再用这张图片', 'The picture your questions are about': '你的提问所指的图片',
+  Picture: '图片', 'Another picture': '换一张图片', 'Forget this picture': '不再用这张图片', 'The picture your questions are about': '你正在问的图片',
   // the touchpad
   'More to say': '还可以说', 'The touchpad': '触控板', 'Talk, then send': '说话，再点一次发送', Hold: '按住', 'Talk until you let go': '按住说话，松开发送', Swipe: '滑动', Move: '移动', 'Tap, then hold': '轻点，再按住', 'The menu': '菜单', Close: '关闭',
   // what is running
   'What is running': '运行情况', 'Everything works': '一切正常', 'What is not ready': '还没有就绪的', 'Model: checking...': '模型：正在检查……', 'Hearing: checking...': '语音识别：正在检查……', 'Glasses: checking...': '眼镜：正在检查……',
-  'Hearing: ready': '语音识别：已就绪', 'Hearing: unknown': '语音识别：不清楚', 'Glasses: connected': '眼镜：已连接', 'The date or time differs between the computer and this phone. Set both to set the time automatically, then look again.': '电脑和这部手机的日期或时间不一致。请把两边都设为自动设置时间，然后再看看。',
-  'Glasses: not showing CanUEven. Check in the Even app that they are connected, then scan the code again.': '眼镜：没有显示 CanUEven。请在 Even 应用里确认眼镜已连接，再扫一次二维码。',
-  'Glasses: not connected. To use them, scan the QR code on your computer with the Even app.': '眼镜：未连接。要用眼镜，请用 Even 应用扫描电脑上的二维码。',
+  'Hearing: ready': '语音识别：已就绪', 'Hearing: unknown': '语音识别：状态未知', 'Glasses: connected': '眼镜：已连接',
+  'Glasses: the Even app is open, but the glasses did not take the page. Check in the Even app that the glasses are connected, then scan the code again.': '眼镜：Even 应用开着，但眼镜没有显示这个页面。请在 Even 应用里确认眼镜已连接，再扫一次二维码。',
+  'Glasses: not connected. This is an ordinary browser, which is fine for a test. For the glasses, scan the QR code that the app on the computer shows, with the Even app.': '眼镜：未连接。这是普通浏览器，用来试一试没问题。要用眼镜，请用 Even 应用扫描电脑上显示的二维码。',
+  'The date or time differs between the computer and this phone. Set both to set the time automatically, then look again.': '电脑和这部手机的日期或时间不一致。请把两边都设为自动设置时间，然后再看看。', 'Glasses: not showing CanUEven. Check in the Even app that they are connected, then scan the code again.': '眼镜：没有显示 CanUEven。请在 Even 应用里确认眼镜已连接，再扫一次二维码。', 'Glasses: not connected. To use them, scan the QR code on your computer with the Even app.': '眼镜：未连接。要用眼镜，请用 Even 应用扫描电脑上的二维码。',
   'Work IQ is on. Answers can hold company information from Microsoft 365. Each one ends with "(from Work IQ)" or "(not from Work IQ)".': 'Work IQ 已打开。答案里可能有来自 Microsoft 365 的公司内容。每个答案的结尾都会注明是否来自 Work IQ。',
   // the line that says how it goes
   'Starting...': '正在启动……', 'Ready.': '已就绪。', 'Listening.': '正在听。', 'Listening. Tap again to send.': '正在听。再轻点一下发送。', 'Listening. Let go to send.': '正在听。松开发送。',
@@ -47,7 +48,7 @@ export const ZH = {
   'The glasses are out of reach, so the recording was stopped and thrown away.': '眼镜离得太远，录音已停止并丢弃。', 'The glasses were taken off, so the recording was stopped and thrown away.': '眼镜已摘下，录音已停止并丢弃。',
   // what can be wrong
   [NO_COMPUTER]: '连不上电脑。CanUEven 在电脑上开着吗？电脑没有睡眠吧？手机连的是同一个 Wi-Fi 吗？', "Can't reach the computer.": '连不上电脑。', "This code is old. Scan the one on CanUEven's Home screen.": '这个二维码已失效。请扫描电脑上 CanUEven“主页”里的二维码。',
-  'The computer took too long to answer. It may still be loading the model.': '电脑太久没有回答。它可能还在载入模型。', 'The connection to the computer was lost. Try again.': '和电脑的连接断开了。请再试一次。',
+  'The computer took too long to answer. It may still be loading the model.': '电脑太久没有回答。它可能还在加载模型。', 'The connection to the computer was lost. Try again.': '和电脑的连接断开了。请再试一次。',
   'Work IQ is on, and this connection is not encrypted. In CanUEven on the computer, open Home and scan the code again.': 'Work IQ 开着，但这个连接没有加密。请在电脑上的 CanUEven 里打开“主页”，再扫一次二维码。',
   'No AI is chosen yet. Open Home and choose where the answers come from.': '还没有选择 AI。请打开“主页”，选择由谁来回答。',
   'That is too much for the model to read at once. Ask something shorter, or give the model a longer context length in LM Studio.': '内容太长，模型一次读不完。请问得短一点，或者在 LM Studio 里调大模型的上下文长度。',
@@ -60,9 +61,12 @@ export const ZH = {
   'OpenAI declined to answer that.': 'OpenAI 不愿意回答这个。', 'OpenAI declined to do that. The answer stays as it was.': 'OpenAI 不愿意这样做。原来的回答没有变。',
   'Claude declined to answer that.': 'Claude 不愿意回答这个。', 'Claude declined to do that. The answer stays as it was.': 'Claude 不愿意这样做。原来的回答没有变。',
   "LM Studio's server isn't answering on the computer. Press Start LM Studio's server on CanUEven's Home screen, or open LM Studio and switch the server on in its Developer tab.": '电脑上的 LM Studio 服务器没有回应。请在 CanUEven 的“主页”里按“启动 LM Studio 的服务器”，或者打开 LM Studio，在 Developer 页里打开服务器。',
+  // what a model or a cloud service can fail with
+  'The model wrote no answer this time. Try again.': '模型这次没有给出回答，请再试一次。', 'Anthropic is busy right now. Try again in a minute.': 'Anthropic 现在很忙，请过一分钟再试。',
+  "Can't reach Anthropic. Check this PC's internet connection.": '连不上 Anthropic。请检查这台电脑的网络。', 'The model server lists no chat model. Load one in LM Studio.': '没有可用的对话模型。请在 LM Studio 里加载一个。',
   // the other reasons the computer gives for not being ready
-  'The model is loading. You can ask already; the first answer takes longer.': '模型正在载入。现在已经可以提问，只是第一个回答要久一点。',
-  'LM Studio could not load the model. Choose a smaller one in CanUEven on the computer, or close some other programs. Then ask again.': 'LM Studio 载入不了这个模型。请在电脑上的 CanUEven 里换一个小一点的模型，或者关掉一些别的程序。然后再问一次。',
+  'The model is loading. You can ask already; the first answer takes longer.': '模型正在加载。现在已经可以提问，只是第一个回答要久一点。',
+  'LM Studio could not load the model. Choose a smaller one in CanUEven on the computer, or close some other programs. Then ask again.': 'LM Studio 加载不了这个模型。请在电脑上的 CanUEven 里换一个小一点的模型，或者关掉一些别的程序。然后再问一次。',
   'The Anthropic account is out of credit. Add credit at Anthropic, or choose LM Studio in Settings.': 'Anthropic 账户没有余额了。请到 Anthropic 充值，或者在“设置”里改用 LM Studio。', 'The Anthropic account is out of credit. Add credit at Anthropic, or choose LM Studio in Settings. After adding credit, ask a question under Try it, so that CanUEven tries again.': 'Anthropic 账户没有余额了。请到 Anthropic 充值，或者在“设置”里改用 LM Studio。充值后请在“试一试”里问一个问题，让 CanUEven 再试一次。', 'Anthropic stopped in the middle of its reply.': 'Anthropic 回答到一半就停了。', 'The OpenAI account is out of credit. Add credit at OpenAI, or choose LM Studio in Settings.': 'OpenAI 账户没有余额了。请到 OpenAI 充值，或者在“设置”里改用 LM Studio。', 'The OpenAI account is out of credit. Add credit at OpenAI, or choose LM Studio in Settings. After adding credit, ask a question under Try it, so that CanUEven tries again.': 'OpenAI 账户没有余额了。请到 OpenAI 充值，或者在“设置”里改用 LM Studio。充值后请在“试一试”里问一个问题，让 CanUEven 再试一次。', 'OpenAI stopped in the middle of its reply.': 'OpenAI 回答到一半就停了。', 'The model server stopped in the middle of its reply.': '模型服务器回答到一半就停了。', 'LM Studio is starting its server on the computer. This can take a minute. Ask again in a moment.': 'LM Studio 正在电脑上启动服务器。可能要一分钟。请过一会儿再问。',
   'LM Studio is starting its server on the computer. This can take a minute, and there is nothing to press.': 'LM Studio 正在电脑上启动服务器。可能要一分钟，不用按什么。',
   'LM Studio has no chat model yet. Home offers to download one; any chat model from LM Studio works too.': 'LM Studio 里还没有聊天模型。可以在“主页”页下载一个，也可以用 LM Studio 里的任何聊天模型。',
@@ -99,6 +103,9 @@ export const FORMS = {
   '{c} has no model called "{m}". Check the model name in the settings.': '{c} 没有名为“{m}”的模型。请在设置里检查模型的名称。', 'LM Studio no longer has the model chosen in Settings ({m}). Choose another one in Settings.': 'LM Studio 里已经没有在“设置”选的模型（{m}）。请在“设置”里另选一个。',
   'Model: {m} (cloud: {c})': '模型：{m}（云端：{c}）', 'Model: {m}': '模型：{m}', 'Hearing: {m}': '语音识别：{m}', 'Something went wrong on the computer ({n}). Try again.': '电脑出错了（{n}）。请再试一次。',
 };
+
+/** Why something failed, on a screen in lang: in Chinese where the list above has it, else as it came. */
+export const failure = (lang, message) => (String(lang).startsWith('zh') ? wordsIn(lang, ZH, FORMS)(message) : message);
 
 /** Paints the picture of an app, { shapes, bottom }, in the green of the glasses. Answers whether that worked. */
 export function paintOn(canvas, { shapes, bottom = '' }) {
@@ -248,4 +255,4 @@ function start() {
   if (globalThis.ResizeObserver) { new ResizeObserver(() => page.style.setProperty('--low', `${low.offsetHeight}px`)).observe(low); new ResizeObserver(() => { dress(); checks(); }).observe(lens); }
   draw(); if (lang !== 'en' && lens.textContent === 'Starting...') lens.textContent = t('Starting...');
 }
-if (globalThis.document?.getElementById('lang-zh')) start();
+if (globalThis.document?.getElementById?.('lang-zh')) start();
