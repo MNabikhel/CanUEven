@@ -92,7 +92,7 @@ function chosen(s, now, name, i) {
     n.run = { name, since };
   } else if (i === 2 || i === 3) {
     minutes(t, Math.max(5, t.ms / MIN + (i === 2 ? 15 : -15)), false);
-    if (n.run?.name === name) n.run = { name, since };
+    if (t.running) n.run = { name, since };
   }
   return n;
 }

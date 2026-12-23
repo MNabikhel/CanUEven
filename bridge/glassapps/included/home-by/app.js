@@ -457,13 +457,14 @@ async function choose(g, i) {
   if (i === 2 || i === 3) return change(g, () => {
     const min = Math.max(LEFT_OVER, t.min + (i === 2 ? STEP : -STEP));
     setMinutes(t, min, false);
-    if (run?.id === id) run = { id, since: minuteNow() };
+    if (t.running) run = { id, since: minuteNow() };                           // one started yesterday is not started again by this
     chosen = id; keep(g);
   });
   if (i === 0 && t.ref !== undefined) {
     busy = true;
     try { await g.use('todos', 'finish_todo', { id: t.ref }); } catch (error) { busy = false; note = `${w.not} ${error.message}`; return draw(g); }
     busy = false;
+    list = list.map((x) => (x.id === t.ref ? { ...x, done: true } : x));     // ticked just before midnight, it must not come back after it
   }
   return change(g, () => {
     const was = { own, todo: { ...todo }, run };
