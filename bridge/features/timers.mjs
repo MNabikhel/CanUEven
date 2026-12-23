@@ -428,7 +428,7 @@ const MORE_ORDERS = /\b(?:and|then|also|add|put|remind|set|start|stop|cancel|sen
 function lengthless(text) {
   const s = text.trim().replace(/[.!。！\s]+$/u, ''), got = LENGTHLESS.exec(s) ?? ZH_LENGTHLESS.exec(s);
   if (!got || lengthOfTime(s) || MORE_ORDERS.test(s.slice(got[0].length))) return null;
-  return got[1] ?? '';
+  return new RegExp(`^${NUMBER}\\b`, 'i').test(got[1] ?? '') ? null : got[1] ?? '';          // "a timer for five" has its number
 }
 /** Asked after all that could know better: whoever says "remind me" waits for it, so the AI must not answer as if it was done. */
 export const lostReminder = {

@@ -42,3 +42,6 @@ test('the model\'s claim of a deed is not shown when nothing was done', () => {
   for (const [text, reply] of [['who built the pyramids', 'The Egyptians did. Many stones were moved by sledge.'], ['write a note to Sam that the slides went', 'Hi Sam, I have sent the slides. I added a page to the list.'],
     ['what did Ada do', 'She added notes three times as long as the paper.']]) assert.deepEqual(honest(text, reply), { note: '', reply }, text);
 });
+test('how something is done is not a claim', () => {
+  for (const [text, reply] of [['how do alarm clocks work', 'The alarm is set by turning the knob at the back.'], ['闹钟怎么用', '我可以告诉你：设置闹钟要转后面的旋钮。']]) assert.deepEqual(honest(text, reply), { note: '', reply }, text);
+});
