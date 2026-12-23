@@ -156,6 +156,12 @@ Seen in the test setup, which has no built-in speech recognition: after a transl
 interpreter, which answers that the recogniser is not ready; every further tap repeats that, and only a double tap
 leaves. Whether a tap asks a new question on a computer that has the recogniser was not tried here.
 
+## The tap after a translation, repaired (claude/lane-words-final 68be3fd6, 10:45 UTC)
+
+The old 60 with no screen closed: the two-language screen no longer traps (0 of 60). 45 model answers word for word,
+13 handled by the app, 2 changed: a "nervous about tomorrow" remark is marked "Nothing was done", and an
+"I can't decide between ... or ..." question is answered only "I did not do that."
+
 ## Not tried
 
 - Real glasses, LM Studio itself, a Mac or Windows PC.
