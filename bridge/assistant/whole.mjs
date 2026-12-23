@@ -40,12 +40,14 @@ const A_LIST = '(?:to|on) (?:my|the) (?:[\\w-]+ )?list';
 const RUN_ON = [new RegExp(`(\\btimer (?:for )?[\\w-]+(?: and a half)? (?:minutes?|hours?|seconds?))\\s+(?=(?:add|put) [^,.;]+? ${A_LIST}\\b)`, 'gi'),
   new RegExp(`(\\b(?:add|put) [^,.;]+? ${A_LIST})\\s+(?=(?:set|start) (?:a|an|another|the) (?:[\\w-]+ ){0,3}timer\\b|remind me\\b)`, 'gi')];
 
+// "six minutes, start six minutes": the length said, and said again with "start"
+const SAID_TWICE = /^\s*((?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty|sixty|ninety) (?:minutes?|mins?|hours?|seconds?))[,.;]? start (?:a |the )?\1[.!\s]*$/i;
 /** The sentence without what only makes it polite. */
 export function cleaned(text) {
   const s = String(text ?? '');
   if (/\p{Script=Han}/u.test(s)) return ZH_RUN_ON.reduce((t, r) => t.replace(r, '$1，'), s.replace(ZH_OPENING, '').replace(ZH_GIVE, '计时')) || s;
   const plainer = s.replace(/[’‘]/g, "'").replace(MINDING, (all, v) => ({ sett: 'set', putt: 'put' })[v.toLowerCase()] ?? v).replace(OPENING, '').replace(TODO, 'add $1 to $2 $3');
-  return RUN_ON.reduce((t, r) => t.replace(r, '$1, '), given(plainer)).trim() || s;
+  return RUN_ON.reduce((t, r) => t.replace(r, '$1, '), given(plainer.replace(SAID_TWICE, 'set a timer for $1'))).trim() || s;
 }
 // ---- the one rule for questions -----------------------------------------------------------
 // A sentence that opens as a question carries nothing out, whatever is named in it after the question. "Order, and

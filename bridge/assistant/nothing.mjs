@@ -12,7 +12,7 @@ const ORDER = new RegExp(`^(?:${[
   'set (?!out\\b|up a (?:\\w+ )?(?:agenda|plan|template))(?:(?:a|an|the|my|another) )?(?:[\\w-]+ ){0,3}(?:timer|alarm|reminder|meeting|appointment|call)', 'keep the screen', 'turn (?:on|off|the|my|yourself)\\b(?!.*\\binto\\b)', 'switch (?:on|off)\\b',
   'send (?!me\\b)', 'forward ', 'reply to ', '(?:e-?mail|message|text) (?!etiquette|tips|templates?|me\\b|message)(?:my )?\\w+', '(?:call|phone|ring) (?:my \\w+|mum|mom|dad)\\b',
   '(?:book|reserve) (?:me )?(?:a|an)\\b(?!.*recommend)', 'order (?!these\\b|the following|.*\\b(?:words|list)\\b)(?:me )?(?:a|an|some|\\d)', 'buy (?:me )?(?:a|an|some|the|more)\\b(?!.*\\?)', 'pay (?:the|my)\\b',
-  'count (?:one|another|this|that|a)\\b', 'stop focus', 'log (?:this|that|a|an|my)\\b', 'note that ', 'make a note', 'make (?:the )?(?:words|letters|writing|text) (?:bigger|smaller)', 'i need to (?:e-?mail|call|text)',
+  'count (?:one|another|this|that|a)\\b', '(?:put|write|jot|take) (?:that|it|this) (?:down|in)\\b', 'stop focus', 'log (?:this|that|a|an|my)\\b', 'note that ', 'make a note', 'make (?:the )?(?:words|letters|writing|text) (?:bigger|smaller)', 'i need to (?:e-?mail|call|text)',
   'remind (?:me|us)\\b(?! (?:what|who|how|why|where|which|of|the)\\b)', 'wake me',
 ].join('|')})`, 'i');
 import { lengthOfTime } from '../features/said.mjs';
@@ -110,15 +110,42 @@ const ANY = new RegExp(`\\bI(?:'ve|’ve| have)?(?: (?:now|also|already|just|suc
 const PROMISE = new RegExp(`\\bI(?:'ll|’ll| will| shall|'m going to|’m going to| am going to|'m|’m| am)(?: (?:now|also|then|be sure to|make sure to))* (?:remind(?:ing)? you|tell(?:ing)? you (?:at|when|in|once)\\b|let(?:ting)? you know (?:at|when|in|once)\\b|put(?:ting)? (?:that|it|this) (?:down|on)\\b|mak(?:e|ing) a note|not(?:e|ing) (?:that|it|this)|keep(?:ing)? (?:that|it|this|track)|remember(?:ing)? (?:that|it|this)|add(?:ing)? |set(?:ting)? (?!out\\b)|start(?:ing)? (?!with\\b|by\\b)|cancel|schedul|sav(?:e|ing) |record|log(?:ging)? |wake|alert|notify)|\\bI(?:'ve|’ve| have)?(?: (?:now|also|already|just))* (?:made a note|noted|(?:put|written|jotted) (?:that|it|this) down|logged|recorded)\\b|^\\W*(?:(?:ok|okay|sure|yes|alright|got it|right)[\\s,.!]+)?(?:noted\\b|(?:starting|setting|adding|cancell?ing|noting)\\b[^.!?]*(?:\\bnow\\b|\\b${THING}\\b)|(?:timer|reminder|alarm) (?:set|started)\\b|will do\\b)|我(?:会|會|将|將)[^。！？]{0,12}?(?:提醒|叫你|叫您|告诉你|告訴你|记下|記下|记住|記住|设置|設置|添加)|^[\\s好的，。,!！]*(?:记下了|記下了|记住了|記住了|已记下|已記下|已记录|已記錄)`, 'i');
 const WRITING = /\b(?:write|draft|compose|reply|translate|rephrase|story|letter|e-?mail|message|how (?:do|would) (?:i|you) say)\b|写|寫|翻译|翻譯|回复|回覆|故事/i;
 
+// A question is answered, and nothing in its answer is touched: no sentence of it is a claim worth a lost answer.
+const ASKS = /^(?:why|what|how|who|where|when|which|is|are|was|were|am|does|did|do (?:i|you|we|they)\b|(?:has|have|had) (?:i|you|we|they|the|my)\b|can|could|would|will|should|shall|may|might|any|explain|give me|tell me(?! (?:at|in|when|once)\b))\b/i;
+const REQUEST = /^(?:can|could|would|will) you\b(?!(?: please)? (?:tell me(?! (?:at|in|when|once)\b)|explain|help me understand))/i;
+function asks(said) {
+  if (/\p{Script=Han}/u.test(said)) return /什么|什麼|怎么|怎麼|为何|為何|多少|哪|谁|誰|[吗嗎呢]\s*[?？。]?$|[?？]\s*$/u.test(said);
+  const s = said.replace(/^(?:(?:so|and|but|hey|ok(?:ay)?|um+|uh|well|now)\b[ ,]*)+/i, '');
+  if (REQUEST.test(s) || /\b(?:remind|wake) me\b/i.test(s)) return false;
+  return ASKS.test(s) || /\?\s*$/.test(s);
+}
+// words that ask for something to be done or held on to, though nothingDone does not know them as an order
+const WANTS = /^(?:(?:(?:can|could|will|would) you |please )*(?:tell me (?:at|in|when|once)|note|remember|save|add|put|write|jot|take|set|start|run|change|make (?:it|that))\b|(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|twelve|fifteen|twenty|thirty|forty|fifty|sixty|ninety) (?:minutes?|seconds?|hours?)\b)|\b(?:at|by) (?:half |(?:a )?quarter (?:past |to )?)?(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\d{1,2})\b|[点點]|分[钟鐘]|记|記|提醒|清单|清單/i;
+// "I've added it to your calendar": untrue after anything that is not a question
+const DIDIT = new RegExp(`\\bI(?:'ve|’ve| have)?(?: (?:now|also|already|just|successfully|gone ahead and))* (?:${DEED}|written|put|jotted|noted) (?:it|that|this|them)\\b`, 'i');
+// an answer that only agrees: after an order it reads as done
+const AGREES = /^(?:\W*(?:ok(?:ay)?|sure(?: thing)?|yes|yep|alright|all right|got it|no problem|will do|of course|absolutely|certainly|right|(?:i )?can do(?: that| this)?|i can do that)\b)+\W*$|^[\s。，,!！]*(?:(?:好的?|行|可以|没问题|沒問題|嗯|收到)[\s。，,!！]*)+$/i;
+const ASK = ['Nothing was done. What would you like? For example: set a timer for six minutes.', '什么都没有做。你想要什么？可以这样说：设一个六分钟的计时器。'];
+
 /** { note, reply }: the line to say above the model's answer ('' for none), and the answer without what it claims to have done. */
 export function honest(text, reply) {
   let note = nothingDone(text);
-  const order = Boolean(note);
-  if (!order && WRITING.test(String(text))) return { note, reply };
+  const said = cleaned(String(text ?? '').trim()), zh = /\p{Script=Han}/u.test(said);
+  if (!note && (asks(said) || WRITING.test(said))) return { note, reply };
+  const order = Boolean(note) || WANTS.test(said.replace(LEAD, '')) || WANTS.test(said);
   const all = String(reply ?? '').split(/(?<=[.!?](?=\s|$)|[。！？\n])/u);
-  const kept = all.filter((s) => !(OWN.test(s.trim()) || PROMISE.test(s.trim()) || (order && ANY.test(s.trim()))));
+  const kept = all.filter((s) => {
+    const t = s.trim();
+    if (OWN.test(t) || DIDIT.test(t)) return false;
+    return !(order && (PROMISE.test(t) || ANY.test(t) || /^\W*noted\b/i.test(t)));
+  });
+  const rest = kept.join('').trim();
+  if (order && (!rest ? String(reply ?? '').trim() : AGREES.test(rest))) {
+    if (AGREES.test(rest || String(reply).trim()) && (!note || /This is only|下面只是/.test(note))) return { note: ASK[zh ? 1 : 0], reply: '' };
+    if (!rest) return { note: !note || /This is only|下面只是/.test(note) ? (zh ? '什么都没有做。' : 'Nothing was done.') : note, reply: '' };
+    return { note: note || (zh ? '什么都没有做。' : 'Nothing was done.'), reply: '' };
+  }
   if (kept.length === all.length) return { note, reply };
-  const rest = kept.join('').trim(), zh = /\p{Script=Han}/u.test(String(text));
-  if (!note || (!rest && /This is only|下面只是/.test(note))) note = zh ? (rest ? '什么都没有做。下面只是回答。' : '什么都没有做。') : (rest ? 'Nothing was done. This is only an answer.' : 'Nothing was done.');
+  if (!note) note = zh ? (rest ? '什么都没有做。下面只是回答。' : '什么都没有做。') : (rest ? 'Nothing was done. This is only an answer.' : 'Nothing was done.');
   return { note, reply: rest };
 }
