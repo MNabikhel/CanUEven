@@ -126,6 +126,7 @@ const VOW_ZH = /^[\s。，,!！]*(?:(?:好的?|行|嗯|没问题|沒問題)[\s�
 /** Whether the model's answer to this sentence claims a deed (or promises one). A question, or a sentence that asks
  *  for words only, is never judged: its answer is shown whole. */
 export function claimsDeed(text, reply) {
+  reply = String(reply ?? '').replace(/^\W*sent from my [\w ]{2,30}\W*$/gim, '');        // a signature under a draft claims nothing
   const own = cleaned(String(text ?? '').trim());
   // "how do I stop my alarm?" answered "I have stopped your alarm": the very thing asked about, claimed as done
   const did = FIRST.exec(String(reply ?? ''))?.[0].trim().split(' ').pop().toLowerCase().replace(/ed$/, '').replace(/(\w)\1$/, '$1');
