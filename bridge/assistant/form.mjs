@@ -291,9 +291,10 @@ export function plainly(o, low, zh) {
 }
 
 // "Did I feed the cat?" asks: a form that would keep or change something on the strength of it is wrong
-const ASKS_WHETHER = /^(?:(?:so|and|but|um+|uh+|er+|oh|hey|okay|ok)[ ,.]+)*(?:(?:what|when|where|why|how|who|which) )?(?:did|do|does|have|has|had|is|are|was|were|am) (?:i|we|you|it|there|he|she|they|that|this|the|my|our)\b/i;
+const ASKS_WHETHER = /^(?:(?:so|and|but|um+|uh+|er+|oh|hey|okay|ok)[ ,.]+)*(?:(?:what|when|where|why|how|who|which) )?(?:did|do|does|have|has|had|is|are|was|were|am|should|shall) (?:i|we|you|it|there|he|she|they|that|this|the|my|our)\b/i;
 const ZH_ASKS_WHETHER = /(?:[吗嗎]|了[没沒](?:有)?)\s*[?？。.]?$/;
 const ZH_REQUEST = /(?:好|行|可以)[吗嗎]|能不能|帮|幫|请|請|提醒|叫我|记一?下|記一?下/;
+const CORRECTED = /(?:\b(?:no,? wait|i mean|sorry,? i mean|scratch that|make that)\b|,\s*(?:no|sorry|actually)\s*,|不对|不對|不是)[,，]?\s*.{0,20}(?:\d|[一二两兩三四五六七八九十]|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty|sixty|half)\b)/;
 const MIXED = /\b(?:don'?t|do not|no,? wait|i mean|scratch that|and (?:then )?(?:set|add|put|remind|start|take|cancel|stop))\b|不要|别|然后/;
 const whether = (low) => (HAN.test(low) ? ZH_ASKS_WHETHER.test(low) && !ZH_REQUEST.test(low) : ASKS_WHETHER.test(low));
 
@@ -314,6 +315,8 @@ export async function checkForm(entries, text) {
   if (real.some((o) => o.do === 'app' || o.do === 'other')) return { do: 'app' };
   const orders = real.map((o) => plainly(o, low, zh));
   if (orders.some((p) => p.fail)) return { do: 'unclear', why: orders.find((p) => p.fail).fail, orders: orders.filter((p) => !p.fail), missed: leftWords(real.filter((o, i) => orders[i].fail)) };
+  // a correction with a number after it ("ten minutes, no, twelve"): which one is meant is not for code to guess
+  if (CORRECTED.test(low)) return { do: 'unclear', why: 'corrected', orders: [], missed: leftWords(real) };
   // a number that no gap holds: a time or an amount may have gone lost, so the person looks first
   const left = unused(low, real.flatMap((o) => [o.time, o.name, o.text, ...o.items]).filter(Boolean));
   const starts = orders.filter((p) => /^timer:(?:start|clock|add)/.test(p.kind) || p.kind === 'list:add|change' || p.kind === 'kept:keep');

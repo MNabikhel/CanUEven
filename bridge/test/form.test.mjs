@@ -219,3 +219,11 @@ test('no name carries a correction or a second order', async () => {
   const got = await checkForm([{ do: 'timer', time: 'ten minutes', name: 'eggs and set the oven', text: '', items: [] }], 'ten minutes for eggs and set the oven');
   assert.equal(got.do, 'unclear');
 });
+
+test('a question with two halves changes nothing, and a corrected number is not guessed', async () => {
+  const e = (o) => ({ time: '', name: '', text: '', items: [], ...o });
+  assert.equal((await checkForm([e({ do: 'list_add', items: ['milk'] }), e({ do: 'timer', time: 'ten minutes' })], 'Should I add milk to my list and set a timer for ten minutes?')).do, 'ask');
+  const got = await checkForm([e({ do: 'timer', time: 'ten minutes' })], 'Set a timer for ten minutes, sorry, I mean five');
+  assert.equal(got.do, 'unclear');
+  assert.equal(got.orders.length, 0);
+});
