@@ -857,3 +857,23 @@ test('"show my shopping list" finds the lines that were added with no list named
 test('"tomorrow morning at eight" answers "When?"', () => {
   assert.equal(meaning('tomorrow morning at eight', { about: null, has: ['timer'], apps: [], last: { text: 'remind me the bins' } })?.say, 'remind me the bins tomorrow morning at eight');
 });
+
+test('the table: every take-back word after a timer, a reminder and a list line, at once, after a question, after a second order', async (t) => {
+  const { watched } = await import('./fixtures/watch.mjs');
+  const w = await watched(t, { answer: 'MODEL' });
+  const T = [{ seconds: 600, label: '', left: 590 }], R = [{ seconds: 1200, label: 'call mum', left: 1190, at: Date.now() + 1200000 }];
+  // the page as it was before the order (at: 1) and after it: the last change has a new time
+  const page = (about, timers, at) => ({ 'x-tools': Buffer.from(JSON.stringify({ about: { ...about, last: { ...about.last, at } }, has: ['timer', 'list', 'reminders'], timers })).toString('base64') });
+  const lines = { kind: 'list', title: 'Shopping list', items: [{ text: 'milk' }, { text: 'eggs' }] };
+  const deeds = [['set a timer for 10 minutes', { kind: 'timer', timers: T, last: { kind: 'timer', did: 'start' } }, T, 'timer', 'add bananas to my shopping list', 'list'],
+    ['remind me in 20 minutes to call mum', { kind: 'timer', timers: R, last: { kind: 'timer', did: 'start' } }, R, 'timer', 'add bananas to my shopping list', 'list'],
+    ['add eggs', { ...lines, last: { kind: 'list', did: 'add' } }, [], 'list', 'set a timer for 5 minutes', 'timer']];
+  for (const [deed, about, timers, kind, second, other] of deeds) for (const word of ['undo', 'take that back', 'put it back', '撤回']) for (const [more, expected] of [[null, kind], ['what time is it', undefined], [second, other]]) {
+    const before = page(about, timers, 1), after = page(about, timers, Date.now());
+    await w.ask('thanks', { headers: before });
+    await w.ask(deed, { headers: before });
+    if (more) await w.ask(more, { headers: after });
+    const got = await w.ask(word, { headers: after });
+    assert.deepEqual([got.tool?.kind, got.tool?.do], [expected, expected && 'undo'], `${deed} / ${more ?? 'at once'} / ${word}: ${got.reply}`);
+  }
+});
