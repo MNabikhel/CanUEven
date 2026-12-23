@@ -26,3 +26,72 @@ how long is left
 what time is it
 取消这个
 清空购物清单
+stop the first one
+cancel all timers
+取消所有计时器和提醒
+停止所有计时器和提醒
+cancel the reminder to call the client
+cancel all reminders
+push the call reminder to Friday afternoon
+把提醒改到明天下午
+how long is left on the focus session
+how long left on the meeting
+how long left on my break
+put your shoes back on
+can you put the lights back on
+bread? no, we have loads, add jam
+ham, never mind, add soap
+cheese, he hates it, add oil
+add the usual sort and lemons
+make a new list: apples, green ones, pears
+add sugar, mum
+add two minuets
+lock the front door, why not
+unlock the car, who cares
+I can not decide, just book the table at Lucia
+make my daughter flash cards on spanish
+translate see you in five mins into French
+make it shorter, I am in a hurry
+I need to make a decision about my job
+set an egg timer
+取消三点五的闹钟
+别叫我三点五起床
+他叫我三点一
+再加个半钟
+打开购物清单
+清空旅行清单
+清空待办清单
+记一下牛奶的东西
+票了没
+失败了
+make the meeting bigger
+show the reminders first
+add an alarm for Friday
+加个任务按钮
+我每天喝了几杯水
+set a goal of eight glasses
+start a timer when I tap
+make me an app for my stretches, but it has to work offline
+做一个应用记录喝水，但是不要提醒我
+open the window at nine
+remind me to water the plants
+打开窗户
+what about the money
+set the table for six
+remind me why I wanted this
+make it simpler
+friendlier
+longer
+shorter
+add call the bank to my to-do list
+How do I prepare for my next meeting, step by step
+write a reply to Priya about my next meeting
+My next meeting is at five
+how long is left until Christmas
+check milk off my list
+empty my list
+help
+what can you do
+how do I add credit
+how do I change the AI
+为什么不能用

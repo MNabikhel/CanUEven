@@ -27,8 +27,8 @@ for (const [i, state] of only.entries()) {
     for (let n = 0; n < these.length; n += size) work.push({ state, spoken, sentences: these.slice(n, n + size) });
   }
 }
-const run = (folder, jobFile, out) => new Promise((done) => {
-  const p = spawn(process.execPath, ['--import', path.join(here, 'difference-clock.mjs'), path.join(here, 'difference-one.mjs'), folder, jobFile, out], { stdio: ['ignore', 'ignore', 'pipe'], env: { ...process.env, TZ: 'Europe/Berlin' } });
+const run = (folder, jobFile, out, side) => new Promise((done) => {
+  const p = spawn(process.execPath, ['--import', path.join(here, 'difference-clock.mjs'), path.join(here, 'difference-one.mjs'), folder, jobFile, out, side], { stdio: ['ignore', 'ignore', 'pipe'], env: { ...process.env, TZ: 'Europe/Berlin' } });
   let said = ''; p.stderr.on('data', (d) => { said += d; });
   p.on('exit', (code) => { if (code) console.error(`a run ended with ${code}: ${said.slice(-600)}`); done(code); });
 });
@@ -40,7 +40,7 @@ await Promise.all(Array.from({ length: Math.ceil(jobs / 2) }, async () => {
   while (next < work.length) {
     const n = next++, w = work[n], job = path.join(temp, `${n}.json`), a = path.join(temp, `${n}.old`), b = path.join(temp, `${n}.new`);
     fs.writeFileSync(job, JSON.stringify(w));
-    await Promise.all([run(OLD, job, a), run(NEW, job, b)]);
+    await Promise.all([run(OLD, job, a, 'old'), run(NEW, job, b, 'new')]);
     const was = rows(a), is = rows(b);
     broken += w.sentences.length - Math.min(was.length, is.length);
     for (let i = 0; i < Math.min(was.length, is.length); i++) {

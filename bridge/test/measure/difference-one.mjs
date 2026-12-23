@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { STATES } from './difference-states.mjs';
 
-const [folder, jobFile, outFile] = process.argv.slice(2);
+const [folder, jobFile, outFile, side] = process.argv.slice(2);
 const { state: name, spoken, sentences } = JSON.parse(fs.readFileSync(jobFile, 'utf8'));
 const state = STATES[name], here = path.dirname(fileURLToPath(import.meta.url));
 const from = (f) => import(pathToFileURL(path.join(folder, f)).href);
@@ -25,6 +25,10 @@ const stand = http.createServer((req, res) => {
     if (req.url.includes('/audio/')) return out({ text: heard });
     if (req.url.endsWith('/api/v1/models')) return out({ models: [{ type: 'llm', key: id, display_name: 'Small model', loaded_instances: [{ id, config: { context_length: 8192 } }] }] });
     if (req.url.includes('/models')) return out({ data: [{ id }, { id: 'gpt-5-mini' }] });
+    if (state.noCredit && req.url.startsWith('/cloud')) {
+      res.writeHead(429, { 'Content-Type': 'application/json' }); sent.push({ to: 'cloud', messages: ['(refused: no credit)'], tools: 0 });
+      return res.end(JSON.stringify({ error: { message: 'You exceeded your current quota.', type: 'insufficient_quota', code: 'insufficient_quota' } }));
+    }
     let ask = {}; try { ask = JSON.parse(Buffer.concat(body).toString()); } catch { /* not a question */ }
     const messages = ask.messages ?? [].concat(ask.input ?? []);
     if (messages.length) sent.push({ to: req.url.startsWith('/cloud') ? 'cloud' : 'model', messages: messages.filter((m) => m.role !== 'system' && m.role !== 'developer').map((m) => `${m.role}: ${text(m.content)}`), tools: (ask.tools ?? []).length });
@@ -44,6 +48,16 @@ const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'difference-')), data = path.
 for (const d of [data, pristine, home]) fs.mkdirSync(d);
 const key = 'made-up-difference-key-0123456789';
 let app = null, base = '', starts = 0, logged = [];
+const put = () => { for (const [f, o] of Object.entries(state.files ?? {})) { fs.mkdirSync(path.dirname(path.join(data, f)), { recursive: true }); fs.writeFileSync(path.join(data, f), JSON.stringify(o)); } };
+put(); fs.cpSync(data, pristine, { recursive: true });
+/** Typed into the computer's chat instead of at the glasses. */
+async function chat(words) {
+  await call('chat/forget', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then((r) => r.text());
+  const res = await call('chat/say', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: words, language: /\p{Script=Han}/u.test(words) ? 'zh' : 'en', zone: 'Europe/Berlin', at: { screen: state.chat } }) });
+  const rows = (await res.text()).split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return { raw: l }; } });
+  const lines = rows.filter((o) => o.t !== 'thinking');
+  return { screen: lines.map((o) => o.line?.text ?? o.text ?? '').filter(Boolean).join('\n'), chat: lines.length ? lines : { status: res.status }, deeds: [] };
+}
 async function start() {
   const port = await freePort();
   const env = cleanEnv({ PORT: String(port), HOST: '127.0.0.1', DATA_DIR: data, SETTINGS_FILE: path.join(temp, 'none.env'), BRIDGE_TOKEN: key, OPEN_BROWSER: '0', OWN_WINDOW: '0', START_LM_STUDIO: '0', TZ: 'Europe/Berlin',
@@ -118,10 +132,11 @@ for (const words of sentences) {
       if (state.setupKeeps) keptTools = got_.filter(Boolean);
     }
     if (state.page) for (const t of state.page) tools.take(t);
+    if (state.shelve && !(state.plainOld && side === 'old')) (tools.leaveWorkIq ?? tools.forgetAll)();
     await settle();
     const before = print();
     sent = []; logged = [];
-    got = await sentence(words, !spoken);
+    got = state.chat ? await chat(words) : await sentence(words, !spoken);
     const building = got.answer?.tool?.kind === 'builder';
     got.sent = building ? [] : sent.filter((x) => !x.messages.some((m) => /The wearer's wish:|the complete new app|^user: Build this|^undefined: /.test(m)));
     if (building) got.screen = got.screen.replace(/\n(The model is writing it|Waiting its turn|模型正在写|在排队|模型正在寫|在排隊)[^\n]*/g, '\n(being written)');

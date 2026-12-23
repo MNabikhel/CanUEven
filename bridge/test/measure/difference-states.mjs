@@ -1,6 +1,15 @@
 // The states difference.mjs puts each sentence into. setup: sentences sent first, the same way a person would.
 import path from 'node:path';
+const cloud = ({ at }) => ({ PROVIDER: 'openai', OPENAI_API_KEY: 'sk-made-up-0000000000000000000000', OPENAI_BASE_URL: `${at}/cloud/v1` });
+const APPS_ON = { 'kept/assistant.json': { off: [], cloudApps: 'OpenAI', appsSeen: true } };
 export const STATES = {
+  'apps-on': { env: cloud, files: APPS_ON },
+  'apps-on-data': { env: cloud, files: APPS_ON, setup: ['open habits'] },
+  // a timer and a list from before Work IQ was switched off are only kept; the old side has ordinary ones
+  kept: { setup: ['set a timer for 10 minutes', 'start a shopping list with milk, eggs and bread'], shelve: true, plainOld: true },
+  'no-credit-chat': { env: cloud, noCredit: true, chat: 'home' },
+  'chat-home': { setup: ['open habits'], chat: 'home' },
+  'chat-settings': { setup: ['open habits'], chat: 'settings' },
   nothing: {},
   timer: { setup: ['set a timer for 10 minutes'] },
   'two-timers': { setup: ['set a pasta timer for 10 minutes', 'set an egg timer for 5 minutes'] },
