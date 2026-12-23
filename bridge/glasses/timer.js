@@ -199,7 +199,7 @@ export default {
       // "steak" is not "tea". Chinese has no spaces between words, so there one inside the other counts.
       const words = (s) => ` ${plain(s.replace(/['’]s(?![\p{L}\p{N}])/gu, '')).split(' ').map((w) => w.replace(/(?<=..)s$/, '')).join(' ')} `;
       const inside = (a, b) => (/\p{Script=Han}/u.test(a + b) ? plain(a).includes(plain(b)) : words(a).includes(words(b)));
-      const near = among.filter((t) => t.label && (inside(t.label, name) || inside(name, t.label)));
+      const near = among.filter((t) => t.label && (inside(t.label, name) || (!/\p{Script=Han}/u.test(t.label + name) && inside(name, t.label))));
       return near;
     }
 
