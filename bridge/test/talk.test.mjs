@@ -1177,6 +1177,8 @@ test('questions about the list and the timers are answered from them, and never 
   for (const said of ['how long is left on the pasta', 'do I have any timers']) assert.match((await ask(said, null, timers)).reply, /pasta: 8:20 left/, said);
   for (const said of ['do I have any timers', '有没有计时器']) assert.match((await ask(said, null)).reply, /No timer is running|现在没有计时器/, said);
   assert.match((await ask('do I have a reminder for tomorrow', null)).reply, /no reminders/);
+  for (const said of ['is there anything on my to-do list', 'how many things are on my list', 'what is left on the list', '我在清单上写了什么', '待办清单上还有几件事']) assert.match((await ask(said, list, has)).reply, /milk/, said);
+  assert.match((await ask('is the timer still running', null, timers)).reply, /pasta: 8:20 left/);
 });
 
 test('a correction after "add five minutes", "take off five" or "stop" never lands on the wrong number', async (t) => {
