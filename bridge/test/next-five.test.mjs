@@ -51,3 +51,10 @@ test('"the potato timer" finds the timer called Potatoes', async (t) => {
   const { a } = await after(await phone(t), 'set a timer for 10 minutes for Potatoes', 'set a timer for 5 minutes', 'cancel the potato timer');
   assert.deepEqual(a.names(), ['']);
 });
+
+test('"cancel my alarm for 930" stops the reminder that says 930', async (t) => {
+  const page = await phone(t);
+  for (const first of ['remind me at 9:30 to catch bus 930', 'remind me to catch bus 930 in 20 minutes']) assert.equal((await after(page, first, 'cancel my alarm for 930')).a.timers().length, 0, first);
+  const { withColon } = await import('../features/timers.mjs');
+  assert.equal(withColon('set an alarm for 930'), 'set an alarm for 9:30');
+});

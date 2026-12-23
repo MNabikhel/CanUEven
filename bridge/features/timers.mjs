@@ -81,7 +81,9 @@ const DIGITS = String.raw`(0?[1-9]|1\d|2[0-3]|00)([0-5]\d)`;
 const TIME_PLACE = new RegExp(String.raw`(\b(?:remind me (?:(?:today|tonight|tomorrow|on (?:mon|tues|wednes|thurs|fri|satur|sun)day) )?at|(?:alarm|reminder) (?:at|for(?! (?:19|20)\d\d(?! ?[ap]\.? ?m\b)))|wake me (?:up )?at)) ` + DIGITS
   + String.raw`(?=$|[.!?,]*$|,? (?:[ap]\.? ?m\b|to\b|about\b|that\b|and\b|today\b|tonight\b|tomorrow\b|on (?:mon|tues|wednes|thurs|fri|satur|sun)day\b|please\b))`, 'gi');
 const BEFORE_AM = new RegExp(String.raw`(\b(?:at|for)) ` + DIGITS + String.raw`(?=,? ?[ap]\.? ?m\b)`, 'gi');
-export const withColon = (text) => (/\b(?:remind|reminder|alarm|wake me)\b/i.test(String(text ?? '')) ? String(text).replace(TIME_PLACE, '$1 $2:$3').replace(BEFORE_AM, '$1 $2:$3') : text);
+// "cancel my alarm for 930" names one by what it says: nothing in it is rewritten
+const CALLS_OFF = /^\s*(?:(?:ok|okay|please|hey|can you|could you|would you)[,. ]+)*(?:cancel|stop|delete|remove|clear|turn off|switch off)\b/i;
+export const withColon = (text) => (/\b(?:remind|reminder|alarm|wake me)\b/i.test(String(text ?? '')) && !CALLS_OFF.test(String(text)) ? String(text).replace(TIME_PLACE, '$1 $2:$3').replace(BEFORE_AM, '$1 $2:$3') : text);
 
 export function timerRequest(text) {
   text = withColon(text);
