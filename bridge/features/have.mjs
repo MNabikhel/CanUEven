@@ -55,8 +55,10 @@ function match(text, ctx) {
   const left = hit(LEFT, said);
   if (!left) return null;
   const timers = about?.kind === 'timer' && about.timers ? about.timers : ctx.timers ?? [];
-  if (!timers.length) return has.includes('timer') ? null : { reply: zh ? '现在没有计时器。' : 'No timer is running.' };
   const name = PLAIN(left.x ?? left.y ?? '').replace(/^(?:还|還|我的|那个|那個|现在|現在)$/u, '');
+  // "这个会议还剩多长时间" with no timer is an app's to hear: only a sentence that names a timer, or nothing, is answered
+  const other = zh && name && !/(?:计时器|計時器)/u.test(text);
+  if (!timers.length) return has.includes('timer') || other ? null : { reply: zh ? '现在没有计时器。' : 'No timer is running.' };
   const named = name && !/^(?:(?:my )?(?:timer|it|that)|.*(?:计时器|計時器))$/u.test(name) ? timers.filter((t) => t.label && PLAIN(t.label) === name) : timers;
   if (!named.length) return null;                                        // a name that no timer has: as before
   const each = named.map((t) => `${t.label ? `${t.label}${zh ? '：' : ': '}` : ''}${zh ? '还剩' : ''}${clock(Math.max(0, Math.round(t.left ?? t.seconds)))}${zh ? '' : ' left'}${t.paused ? (zh ? '（已暂停）' : ' (paused)') : ''}`);

@@ -111,7 +111,7 @@ const NAMING = /^(?:(?:and|also|oh)[, ]+)*(?:call (?:them|it|him|her|this|these)
 // one thing with "and" in its name, asked for alone: one line, and no sum ("add half and half")
 const ONE_THING = /^(?:please )?(?:add|put) (?:some )?(half and half|mac(?:aroni)? and cheese|salt and vinegar(?: crisps| chips)?|bread and butter|fish and chips|peanut butter and jelly|gin and tonic|sweet and sour sauce)(?: (?:to|on|onto) (?:my|the|our) (?:(shopping|grocery) )?list)?(?: please)?[.!]*$/i;
 // "note the difference between affect and effect" asks for something to be explained: it is no list
-const ASKED_NOTE = /^(?:please )?(?:note|make a note of) (?:the )?(?:difference|how|what|why|when|where|whether|the way)\b/i;
+const ASKED_NOTE = /^(?:please )?(?:note|make a note of) (?:the )?(?:(?:key |main )?(?:differences?|similarit(?:y|ies)|distinctions?|ways|reasons)|how|what|why|when|where|whether|the way)\b/i;
 export function means(said, now) {
   const raw = String(said.raw).trim(), one = ONE_THING.exec(raw);
   if (one) { const tool = { kind: 'list', do: 'add', ...(one[2] ? { name: 'shopping' } : {}), items: [one[1]] }; return { sure: true, whole: true, tool, reply: changeText({ add: tool.items }, false) }; }
@@ -155,12 +155,12 @@ function listed(said, now) {
   const phrase = loose.match(zh ? /(?:购物|采购|买菜|行李|打包|待办|任务|检查)(?:清单|单子|列表)/u : /\b(?:shopping|grocery|packing|to-? ?do|check ?-?)\s?list\b/)?.[0], type = listType(phrase);
   if (about && type && listType(about.title) && listType(about.title) !== type && CLEAR.test(loose)) return { sure: true, leave: true, reply: zh ? `什么都没删：这不是${phrase}。请先说“显示${phrase}”。` : `Nothing was deleted: this is your ${about.title.toLowerCase()}. Say "show my ${phrase}" first.` };
   // the list is held but not on the display: the page empties it, as the words of its lines are not here
-  if (!about && has && CLEAR.test(loose) && /list\b|清单|单子|列表/u.test(loose)) return { sure: true, tool: { kind: 'list', do: 'change', clear: true, ...(type ? { name: type } : {}) }, reply: type ? (zh ? '请看眼镜。' : 'Look at the glasses.') : zh ? '清单清空了。说“撤回”可以找回来。' : 'The list is emptied. Say "undo" to get it back.' };
+  if (!about && has && CLEAR.test(loose) && /list\b|清单|单子|列表/u.test(loose)) return { sure: true, tool: { kind: 'list', do: 'change', clear: true, ...(type ? { name: type } : {}), ...(type && zh ? { ask: true } : {}) }, reply: type ? (zh ? `清空${phrase}，请看眼镜。` : 'Look at the glasses.') : zh ? '清单清空了。说“撤回”可以找回来。' : 'The list is emptied. Say "undo" to get it back.' };
   // "幫我把雞蛋劃掉" with the list behind the display: said so plainly that it can only be a line of the list
   const cross = !about && has && loose.match(zh ? /^(?:帮我)?(?:把(.{1,12}?)划掉(?:了|吧)?|划掉(.{1,12}))$/u : /^cross (?:off (.{1,30})|(.{1,30}) off)$/), crossed = cross && things(cross[1] ?? cross[2] ?? cross[3] ?? cross[4]);
   if (crossed && !(zh ? /清单|单子|列表/u : /\blist\b/).test(loose)) { const tool = { kind: 'list', do: 'change', tick: crossed.map(back) }; return { sure: true, tool, reply: changeText(tool, zh) }; }
   if (about && CLEAR.test(loose)) { const tool = { kind: 'list', do: 'change', off: lines.map((l) => l.text), ...(lines.length > 1 ? { ask: true } : {}) };
-    return lines.length ? { tool, reply: tool.ask ? (zh ? `要删除整个清单吗？共 ${lines.length} 项。在眼镜上轻点确认，滑动则保留。` : `Delete the whole list? ${lines.length} things. Tap the glasses for yes, swipe for no.`) : changeText(tool, zh) } : show; }
+    return lines.length ? { tool, reply: tool.ask ? (zh ? `要删除整个${about.title || '清单'}吗？共 ${lines.length} 项。在眼镜上轻点确认，滑动则保留。` : `Delete the whole list? ${lines.length} things. Tap the glasses for yes, swipe for no.`) : changeText(tool, zh) } : show; }
   if (has && (shows(loose, zh) || shows(s, zh))) {
     const old = /\b(?:old|previous|earlier)\b|旧|之前的|上一[个份张]/u.test(loose);
     return { ...show, tool: { ...show.tool, ...(type ? { name: type } : {}), ...(old ? { old } : {}) }, sure: true };

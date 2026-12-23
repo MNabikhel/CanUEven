@@ -36,6 +36,8 @@ export const FIXED = {
   listens: say('The glasses listen only after you tap them, and nothing is kept of the sound. To stop altogether, close CanUEven.', '眼镜只在你轻点之后才听，声音不会保存。要完全停止，请关掉 CanUEven。'),
   whatOff: say('I have not turned anything off. Say what: a switch, an app, or close the window to stop CanUEven.', '我没有关掉任何东西。请说要关什么：某个开关、某个应用；要停止 CanUEven，请关掉它的窗口。'),
   there: say('Here it is. Set it on this screen.', '在这里。请在这个页面上设置。'),
+  listThere: say('Nothing was changed. To change a list, say it in the box on Try it. With no list yet, say “Make a list: …” there.', '什么都没有改。要改清单，请在“试一试”的输入框里说。还没有清单的话，在那里说“列一个清单：……”。'),
+  noText: say('There is no text to change. Paste it here.', '没有可以改的文字。请把它粘贴到这里。'),
   noCode: say('There is no code to show: a phone cannot reach this computer yet. Home says why.', '现在没有可以扫的码：手机还连不上这台电脑。主页上写了原因。'),
   cannot: say("I can't do that here.", '这件事我在这里做不到。'),
   noAi: say('No AI is chosen, so I can only help with this app.', '还没有选 AI，所以我只能帮你用这个应用。'),
@@ -130,6 +132,9 @@ const LOOKUPS = [
   [/^(?:我)?今天(?:要|需要)做什么[?？。\s]*$/, () => '显示待办清单'],
 ];
 
+/** A wish to change the text just written. */
+const RECAST = /^(?:please |can you )?(?:(?:make|get) (?:it|that|this) )?(?:a bit |a little |much )?(?:shorter|longer|friendlier|nicer|warmer|simpler|less formal|(?:more )?(?:formal|polite|friendly|casual))(?: please)?[.!?]*$|^(?:(?:say|put|translate|write) (?:it|that|this) )?in (?:chinese|english|spanish|french|german)[.!?]*$|^(?:短一点|短一點|长一点|長一點|正式一点|正式一點|友好一点|友好一點|客气一点|客氣一點|简单一点|簡單一點|用中文|用英文|翻成(?:中文|英文))(?:吧)?[。.！!]*$/i;
+
 /** A bare yes: nothing is ever done by it. */
 const YES = /^(?:yes|yeah|yep|ok|okay|sure|do it|go ahead|好|好的|好啊|是|是的|确认|確認)(?: please)?[\s.!。！]*$/i;
 /** The value a button would set, in words: "Do you mean this?" has to say it. */
@@ -203,7 +208,13 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     const more = found(text, state, 3).map((f) => f.id).concat('first-step', 'what-can-you-do').filter((x) => x !== id && words(x, state, language));
     return { ...line, text: `${line.text}\n${pick(language, FIXED.didYouMean)}`, choose: [...new Set(more)].slice(0, 2).map((x) => helpButton(x, language)), offer: true };
   }
+  // how to delete CanUEven is told only to who names it: "remove milk" is not about the program
+  const NAMES_IT = /canueven|uninstall|卸载|卸載|\b(?:the|this) (?:app|program)\b|\bfrom (?:my|this) (?:computer|pc|mac)\b|\boff my (?:pc|computer|mac)\b|rid of it|delete everything|这个(?:应用|程序|软件)|不想用/i;
+  const offTopic = (text, id) => (id === 'uninstall' && !NAMES_IT.test(text)) || (/key-remove|remove-key/.test(id) && !/\bkeys?\b|password|密钥|金鑰|密码|密碼/i.test(text));
+  // "remove milk", "clear my list": about a list, which is changed where the drawn glasses are
+  const OFF_A_LIST = /^(?:please )?(?:remove|delete|cross off) (?:the |some )?(?!(?:app|key|timers?|reminders?|alarm|notes?|shortcut|paper|list|canueven|everything|it|that)\b)[a-z'-]+[.!]?$|^(?:please )?(?:remove|delete|clear|cross off|take)\b(?=.*\blist\b)(?!.*\b(?:canueven|app|apps|key|timers?|reminders?|alarm|notes?|shortcut|paper|connection)\b)|^(?:把.{1,10}?(?:删了|删掉|划掉)|(?:删掉|划掉|清空)(?!.*(?:应用|程序|密钥|记事|文件)).{1,10})[。.!！]?$/i;
   function helpLine(said, id, state, language) {
+    if (offTopic(said, id)) return null;
     const w = words(id, state, language) ?? FALLBACK[id];
     if (!w) return null;
     const offer = w.do ? checked(w.do.action, w.do.values) : null;
@@ -320,7 +331,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       const held = part.tool?.kind === 'kept' && part.tool.ask && part.tool.company ? part.tool : null;
       const line = newLine({
         ...(held ? { choose: [{ label: script(language, language === 'en' ? `Ask ${held.company}` : `问 ${held.company}`), anyway: held.ask, company: held.company }] } : {}),
-        said: text, text: said[0].text, parts: part.parts?.map((p, i) => ({ ...p, from: script(language, p.from), text: said[i + 1].text })), next: part.next,
+        said: text, text: said[0].text, ...(tool?.kind === 'desk' && tool.text ? { made: { where: came.mark?.where, workIq: Boolean(state.workIq) } } : {}), parts: part.parts?.map((p, i) => ({ ...p, from: script(language, p.from), text: said[i + 1].text })), next: part.next,
         ...(building ? { work: { id: tool.id }, show: { place: 'apps.building' } } : { tool, ...(place && !tool ? { show: { place } } : {}) }),
       });
       if (part.parts?.length || tool) line.did = true;
@@ -379,6 +390,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     }
 
     if (state.ai === 'none') {
+      if (OFF_A_LIST.test(text.trim())) return keep(newLine({ said: text, text: pick(language, FIXED.listThere), show: { place: 'try.ask' } }));
       const sure = found(text, state, 3).find((f) => f.sure);
       // a company that was set up and cannot answer now (no credit, a key that stopped working): its reason, not "set one up"
       const why = state.company && state.modelSays ? (language === 'en' ? state.modelSays : `${pick(language, FIXED.noAnswer)}\n${script(language, inChinese(state.modelSays))}`) : '';
@@ -456,7 +468,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       const some = doubts && !under_.length ? closest(4).map((e) => placeButton(e, language)) : under_;
       // how something is done on the glasses: the nearest one is enough
       const buttons = /^how do i\b.*\bglasses\b/i.test(text.trim()) ? some.slice(0, 1) : some;
-      line = newLine({ said: text, text: words_, ...(taps.length ? { choose: taps } : buttons.length ? { choose: buttons, offer: true, also: true } : {}) });
+      line = newLine({ said: text, text: words_, made: { where: came.mark?.where, workIq: Boolean(got.usedWorkIq || state.workIq) }, ...(taps.length ? { choose: taps } : buttons.length ? { choose: buttons, offer: true, also: true } : {}) });
     }
     return forgets === came.era ? keep(line) : line;                      // forgotten meanwhile: answered, not kept
   }
@@ -498,6 +510,18 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
         // what the screen started is not taken back from here, and a bare "OK" would sound as if it were
         const kind = newest?.tool?.kind;
         if (kind === 'timer' || kind === 'list') return add({ said, text: pick(language, kind === 'timer' ? FIXED.stillOn : FIXED.stillListed) });
+      }
+      // "shorter", 正式一点: about the last answer. A draft is not in the model's conversation, so it is handed over;
+      // with nothing held, or another AI by now, no model is asked to change a text it does not have
+      if (RECAST.test(said)) {
+        const prior = lines.findLast((l) => l.made), now_ = came.mark?.where, far = now_ && now_ !== 'here';
+        if (!prior || (far && (prior.made.where !== now_ || prior.made.workIq))) return add({ said, text: pick(language, FIXED.noText) });
+        if (prior.tool?.kind === 'desk' && prior.tool.text) {
+          let got;
+          try { got = await hands.ask(`${said}:\n\n${prior.tool.text}`, { signal, onWords, language, came: came.mark }); } catch (e) { return add({ said, text: sentence(e, language) }); }
+          const line = newLine({ said, text: got.text, made: prior.made });
+          return forgets === came.era ? keep(line) : line;
+        }
       }
       try {
         const line = await sentenceOf(said, { language, zone: String(zone ?? '').slice(0, 64), at: where }, { signal, onWords, came });

@@ -89,7 +89,9 @@ test('memory has an end, and so have depth and size', async () => {
     box(`app({ start(g) { try { JSON.parse('['.repeat(1e6)); } catch { g.show('stopped'); } } });`),
   ]);
   for (const r of [deep, one, nested]) assert.equal(r.body, 'stopped');
-  assert.ok(much.body === 'stopped' || much.late || much.failed.length, 'the box went on');
+  // Stopped by the app's own catch, by the time of its turn, or the whole box from outside: it was slow to answer, or its thread
+  // ran out of memory. A box that is ended has its thread terminated (box.mjs).
+  assert.ok(much.body === 'stopped' || much.late || much.failed.length || ['slow', 'memory'].includes(much.ended), `the box went on: ${JSON.stringify(much)}`);
 });
 
 test('an app cannot flood the rest of CanUEven: screens, saves, calls and timers', async () => {
