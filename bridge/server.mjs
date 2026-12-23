@@ -578,7 +578,7 @@ function sendSight(input, { cancel = null, onWords = null } = {}) {
 
 // ---- features: what CanUEven does besides answering ("set a timer for five minutes") -------
 /** What a feature gets to work with: see features/index.mjs. */
-function featureContext({ text = '', typed = true, tools = false, about = null, has = [], timers = [], older = null, last = null, hour12, encrypted = false, here = false, zone = '', cancel = null, progress = null, turn = '', cameIn = forgotten, cameWith = cfg, before = null, said = '' } = {}) {
+function featureContext({ text = '', typed = true, tools = false, about = null, has = [], timers = [], older = null, last = null, hour12, encrypted = false, here = false, zone = '', cancel = null, progress = null, turn = '', cameIn = forgotten, cameWith = cfg, before = null } = {}) {
   let kept = false;                                                        // did the feature make its answer part of the conversation
   let held = false;                                                        // did it want the model for a sentence that names an app (namesApp)
   const now = cfg, zh = isChinese(text), chinese = now.chinese;            // the settings as they are when the question starts
@@ -619,7 +619,7 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
     hears: async (pcm) => (hasSpeech(pcm).speech ? cleanTranscript(await transcribe(pcm)) : ''),
     write: ({ system, want, enough = () => false, most = 2000, history: before = [], picture = '', show = false, unless = null, asIs = false, whole = false, ranOut = null }) => {
       // every feature's way to the model: what was said names an app, so it waits for the question and the tap
-      if (namesApp(text) || namesApp(said)) {                             // said: the words a screen sent along (do/...)
+      if (namesApp(text)) {
         held = true;
         return Promise.reject(Object.assign(new Error(zh ? '没有发送任何内容。你提到了一个应用：请单独用一句话问它。' : 'Nothing was sent. You named one of your apps: ask about it in a sentence of its own.'), { held: true }));
       }
@@ -693,7 +693,7 @@ async function featureAnswer(where, req, res, name, query) {
   const gone = new AbortController();                                    // the phone left: stop the model
   res.on('close', () => { if (!res.writableEnded) gone.abort(); });
   // what went wrong can repeat what was said: it goes back to the asker, never into the log, LOG_TEXT=1 or not
-  return json(res, 200, await Promise.resolve(fn(featureContext({ encrypted: onThisPc(req) || arrivedEncrypted(req), here: onThisPc(req), cancel: gone.signal, cameWith, said: typeof body?.text === 'string' ? body.text : '' }), { query, body })).catch((e) => fromQuestion(Object.assign(e, { unlogged: true }))) ?? {});
+  return json(res, 200, await Promise.resolve(fn(featureContext({ encrypted: onThisPc(req) || arrivedEncrypted(req), here: onThisPc(req), cancel: gone.signal, cameWith }), { query, body })).catch((e) => fromQuestion(Object.assign(e, { unlogged: true }))) ?? {});
 }
 
 // ---- apps the AI builds ("create a ping pong game") ------------------------------------
@@ -745,7 +745,7 @@ async function chatFeature(method, name, body) {
     || (key === 'POST assistant-may' && body?.appsSeen !== undefined);      // that switch is pressed in Settings only                  // a new note only: none is changed
   const fn = !tooMuch && where && featureRoute(where, method, name);
   if (!fn) throw new Error('That is not something the chat can do.');
-  return (await fn(featureContext({ here: true, encrypted: true, said: typeof body?.text === 'string' ? body.text : '' }), { query: new URLSearchParams(), body: body ?? null })) ?? {};
+  return (await fn(featureContext({ here: true, encrypted: true }), { query: new URLSearchParams(), body: body ?? null })) ?? {};
 }
 /** The glasses' own rules for a typed sentence: they only match here, and the chat decides whether to run. */
 // a sentence about a list's lines: only then is the chat's rule told of the list this page holds

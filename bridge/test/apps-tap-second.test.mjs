@@ -31,18 +31,17 @@ test('an order and a question in one sentence that names an app: the question ha
   }
 });
 
-test('words for the computer or to be translated that name an app are held', async (t) => {
+test('words to be written up or translated on a screen are your own: they run, and nothing of the app goes with them', async (t) => {
   const { far, w } = await on(t);
   const asked = await w.ask('Write a reply to Priya', TOOLS);
   assert.equal(asked.tool?.do, 'ask', JSON.stringify(asked));
-  const at = far.asked.length;
-  const wrote = await w.post('do/desk-write', { id: asked.tool.id, text: 'the list is in my Garden Log app' }, { headers: JSONED });
-  const said = await w.post('do/interpret-say', { text: 'look in my Garden Log app', from: 'en', to: 'fr', yes: 'OpenAI' }, { headers: JSONED });
-  assert.equal(far.asked.length, at, `${wrote.text} ${said.text} ${JSON.stringify(far.asked.slice(at)).slice(0, 300)}`);
-  await w.post('reset');
-  const whole = await w.ask('Write a reply to Priya: the list is in my Garden Log app', TOOLS);
-  assert.equal(far.asked.length, at);
-  assert.equal(whole.reply, 'Send what your Garden Log app holds to OpenAI? 1 line.');
+  let at = far.asked.length;
+  const wrote = await w.post('do/desk-write', { id: asked.tool.id, text: 'tell her my Garden Log app is great' }, { headers: JSONED });
+  assert.ok(far.asked.length > at && !/Nothing was sent/.test(wrote.text), wrote.text);
+  at = far.asked.length;
+  const said = await w.post('do/interpret-say', { text: 'I enjoyed my Garden Log app', from: 'en', to: 'fr', yes: 'OpenAI' }, { headers: JSONED });
+  assert.ok(far.asked.length > at && !/Nothing was sent/.test(said.text), said.text);
+  assert.ok(!JSON.stringify(far.asked).includes('Quastelhof'));
 });
 
 // one data folder for both: the apps of a process are opened once
