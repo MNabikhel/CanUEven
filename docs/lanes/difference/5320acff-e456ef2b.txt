@@ -1,0 +1,6 @@
+I fed the cat and set a timer for three minutes  {app}
+   O "Last Time: Fed the cat / just now / Noted: today 15:45 / Timer 3:00, runnin" [assistant]
+   N "Last Time: Fed the cat / just now / Noted: today 15:44 / Timer 3:00, runnin" [assistant]
+你在听吗  {nothing}
+   O "CanUEven 保存了什么  1/2 / CanUEven 没有保存你说的话。 / 没有记住任何问题。 / 问题只交给你电脑上的模型。 / 问题和回" [touch]
+   N "CanUEven 保存了什么  1/2 / CanUEven 没有保存你说的话。 / 没有记住任何问题。 / 问题只交给你电脑上的模型。 / 问题和回" [touch]
