@@ -19,5 +19,5 @@ test('on the display: the plain words, not those of a model that claims it did i
   assert.equal(order.reply, 'I did not do that.');
   assert.match((await w.ask('turn off the lights')).reply, /^I can't do that yet\./);   // features/cant.mjs: the model is not asked
   const question = await w.ask('why is the sky blue?');
-  assert.equal(question.reply, 'Done, I have sent it.');                 // a question's answer is never touched
+  assert.equal(question.reply, 'Nothing was done. This is only an answer:\n\nDone, I have sent it.');   // whole; "I have sent" is said to be untrue
 });
