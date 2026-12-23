@@ -9,6 +9,7 @@ import { FEATURES, featureFor } from '../features/index.mjs';
 import { timerRequest } from '../features/timers.mjs';
 import { nothingDone } from '../assistant/nothing.mjs';
 import { forget } from '../assistant/index.mjs';
+import { takenBack, onlyAsks } from '../assistant/whole.mjs';
 
 const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'assistant-whole-'));
 after(() => fs.rmSync(folder, { recursive: true, force: true }));
@@ -61,4 +62,18 @@ test('a timer\'s name never holds another order, a question or a take-back', () 
 });
 test('an order nobody knows says that nothing was done', () => {
   for (const x of ['stop focusing and set a timer for five minutes', 'open my flying app and add milk to my list', 'show my camping list and add milk to my list']) assert.ok(nothingDone(x), x);
+});
+test('a question for an app, said with an order, is answered by the app', async () => {
+  await say('I promised Anna the slides');
+  for (const text of ['What did I promise Anna and set a timer for one minute', 'set a timer for one minute and what did I promise Anna']) {
+    const r = await say(text); assert.deepEqual(r.did, ['start 60'], text); assert.match(r.reply, /The slides/, text);
+  }
+});
+test('a polite order is one, and "don\'t stop" keeps running', async () => {
+  assert.equal(onlyAsks('Would it be possible to add milk to my list and set a timer for one minute'), false);
+  assert.equal(takenBack('set a timer for five minutes and don\'t stop the music'), null);
+  assert.equal(takenBack('add sorry cards to my list and set a timer for one minute'), null);
+});
+test('"把花再加两分钟" is one order about a timer', async () => {
+  const r = await say('把花再加两分钟'); assert.ok(!r || !/没有做/.test(r.reply));
 });

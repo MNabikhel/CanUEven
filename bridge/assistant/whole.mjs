@@ -3,7 +3,7 @@
 
 const ORDER = 'set|start|add|put|move|remove|clear|give|stop|cancel|remind|open|tick|delete';
 // "should I ... and set a timer": the question governs both halves. "can you ..." is an order, politely
-const ADVICE = /^(?:(?:so|and|hey|ok(?:ay)?|um+|uh|well)[ ,]+)*(?:(?:should|shall|must|ought|would|will|am|did) (?:i|we)\b|do (?:i|we)(?! have (?!to\b))\b|do you think\b|is it (?:worth|a good idea|necessary|ok(?:ay)?)\b|would it\b)/i;
+const ADVICE = /^(?:(?:so|and|hey|ok(?:ay)?|um+|uh|well)[ ,]+)*(?:(?:should|shall|must|ought|would|will|am|did) (?:i|we)\b|do (?:i|we)(?! have (?!to\b))\b|do you think\b|is it (?:worth|a good idea|necessary|ok(?:ay)?)\b|would it\b(?! be (?:possible|ok)))/i;
 const SECOND = new RegExp(`(?:,|\\band\\b|\\bthen\\b|\\bplus\\b)\\s*(?:(?:and|also|then) )*(?:${ORDER})\\b`, 'i');
 const ZH_ADVICE = /^(?:那|请问|請問)?(?:(?:我们|我們|咱们|咱們|我)?(?:现在|現在|今天)?(?:需要|应该|應該|要|用)(?=.*[吗嗎么][?？。]?$)|.{0,4}?(?:要不要|该不该|該不該|应不应该|應不應該|需不需要|用不用|是不是(?:要|该|該|应该|應該|需要)))/u;
 const ZH_SECOND = /然后|然後|并|並|再|，|,|和|顺便|順便|同时|同時/u;
@@ -26,8 +26,8 @@ const NEW_DAY = new RegExp(`\\b${DAY}[,;]\\s*${BACK}(${DAY})\\b`, 'gi');
 const ZH_NUM = '[零一二两兩三四五六七八九十半\\d]+';
 const ZH_NEW_LENGTH = new RegExp(`${ZH_NUM}(?:个|個)?(?:分钟|分鐘|秒|小时|小時)([^，,。；]*?)[，,]\\s*(?:(?:不对|不對|不是|错了|錯了|不|应该是|應該是|我是说|我是說)[，,]?\\s*)+(${ZH_NUM}(?:个|個)?(?:分钟|分鐘|秒|小时|小時))`, 'gu');
 // what is still taken back after that, or said not to be done, cannot be told apart from what is to be done
-const LEFT_BACK = /.(?:\bno,? wait\b|\bscratch that\b|\bnever ?mind\b|\bon second thought\b|\bi mean\b|\bsorry\b)|[,;]\s*(?:no|wait|actually)\s*[,;]|(?:^|[,;.]\s*|\b(?:and|then)\s+)(?:(?:no|oh)[, ]+)?(?:don't|do not)\s+(?!forget\b|let\b)/i;
-const ZH_LEFT_BACK = /不对|不對|我是说|我是說|算了|(?:^|[，,。；]|然后|然後|再)\s*(?:别|別|不要|不用)(?!忘)/u;
+const LEFT_BACK = /.(?:\bno,? wait\b|\bscratch that\b|\bnever ?mind\b|\bon second thought\b|[,;]\s*(?:i mean|sorry)\b|\b(?:i mean|sorry),)|[,;]\s*(?:no|wait|actually)\s*[,;]|(?:^|[,;.]\s*|\b(?:and|then)\s+)(?:(?:no|oh)[, ]+)?(?:don't|do not)\s+(?!forget\b|let\b|stop\b)/i;
+const ZH_LEFT_BACK = /不对|不對|我是说|我是說|算了|(?:^|[，,。；]|然后|然後|再)\s*(?:别|別|不要|不用)(?!忘|停)/u;
 const ORDERS = new RegExp(`\\b(?:${ORDER})\\b`, 'i'), ZH_ORDERS = /计时|計時|设|設|加|删|刪|放|移|提醒|打开|打開|停/u;
 const CLAUSES = /[,;.!?，。；！？]|\b(?:and|then|plus)\b|然后|然後|并且|並且/iu;
 
