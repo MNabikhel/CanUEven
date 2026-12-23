@@ -92,6 +92,7 @@ import sure from './sure.mjs';
 import interpreter from './interpreter.mjs';
 import connect, { connectedTodos } from './connect.mjs';
 import kept from './kept.mjs';
+import reminders from './reminders.mjs';
 import { lostReminder } from './timers.mjs';
 import photo from './photo.mjs';
 import speech from './speech.mjs';
@@ -107,6 +108,7 @@ export const FEATURES = [
   stopwatch, counter,                      // before touch: "start counting again" is not a new conversation
   touch,
   steps,
+  reminders,                               // before basics: a reminder for another day; times within today stay timers
   connectedTodos,                          // before basics: "add milk to my to-do list" is for the list the owner connected, when there is one
   basics,
   drawn,
