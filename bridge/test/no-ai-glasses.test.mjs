@@ -12,16 +12,18 @@ test('a question from the glasses with no AI: one plain line, and the two things
   const w = await watched(t, NONE);
   const last = async (text) => { const r = await w.post(`ask-text?stream=live&zone=UTC`, { text }, { headers: { 'Content-Type': 'application/json', ...tools().headers } }); return r.text.trim().split('\n').map((l) => JSON.parse(l)).at(-1); };
   for (const [asked, line, timer, list] of [
-    ['why is the sky blue?', /That needs an AI, and none is chosen yet[\s\S]*Home[\s\S]*These work now/, 'set a timer for 5 minutes', 'add milk to my list'],
-    ['天空为什么是蓝色的？', /这个问题要用 AI[\s\S]*主页[\s\S]*现在可以说/, '定一个5分钟的计时器', '把牛奶加到清单'],
+    ['why is the sky blue?', /That needs an AI, and none is chosen yet[\s\S]*Home[\s\S]*These work now/, 'set a timer for 5 minutes', 'what time is it'],
+    ['天空为什么是蓝色的？', /这个问题要用 AI[\s\S]*主页[\s\S]*现在可以说/, '定一个5分钟的计时器', '现在几点'],
   ]) {
     const got = await last(asked);
     assert.equal(got.noAi, true, asked);
     assert.match(got.error, line);
     assert.ok(got.error.includes(timer) && got.error.includes(list), got.error);
     assert.equal((await last(timer)).tool?.kind, 'timer', timer);
-    assert.equal((await last(list)).tool?.kind, 'list', list);
+    assert.match((await last(list)).reply, /\d/, list);                  // the second: the time, with no AI
   }
+  // a list that the AI would write gets the same line
+  assert.equal((await last('make a shopping list')).noAi, true);
   const typed = JSON.parse((await w.post('ask-text', { text: 'why is the sky blue?' }, { headers: { 'Content-Type': 'application/json' } })).text);
   assert.match(typed.error, /^No AI is chosen/);      // not the glasses: as before
 });
