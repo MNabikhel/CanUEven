@@ -525,3 +525,8 @@ test('praise with an app open changes nothing', async () => {
   for (const text of ['great, I love the colors', '太棒了', 'thanks, that is nice']) await s.engine.say({ text, language: 'en', at: { screen: 'apps', app: 'a1' } }, {});
   assert.deepEqual(s.did.featured.filter(([w]) => w.startsWith('POST')), []);
 });
+
+test('"no phone has reached this computer" leads to "It does not connect", where Home says what to allow', () => {
+  const written = fs.readFileSync(new URL('../chat/actions.mjs', import.meta.url), 'utf8');
+  assert.match(written, /firewall: say\('No phone has reached this computer yet\.'[^\n]*place: 'home\.connect-help'/);
+});
