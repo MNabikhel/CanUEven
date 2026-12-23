@@ -3,8 +3,8 @@
 // The first is asked early, and only takes a sentence with several orders in it when it surely understands each one.
 // The second is asked last, before the model: for what no feature for one order wanted.
 import { planEarly, planWide, planLate, run, undo, seen, forget } from '../assistant/index.mjs';
-import { planNamed } from '../assistant/services.mjs';
-import { rows, setUse } from '../assistant/allowed.mjs';
+import { planNamed, byService } from '../assistant/services.mjs';
+import { rows, setUse, mayUse } from '../assistant/allowed.mjs';
 import { ways } from '../assistant/split.mjs';
 import { byRule } from '../assistant/own.mjs';
 import { isOff, offSaid, toolOff } from './off.mjs';
@@ -15,9 +15,7 @@ import { takenBack } from '../assistant/whole.mjs';
 import { glassApps, lasting } from './glassapps.mjs';
 
 const BACK = /^(?:please )?(?:undo|undo (?:that|this|it)|take (?:that|it|this) back|no,? undo that)(?: please)?[.!]*$|^(?:撤销|撤銷|撤回|取消刚才的|取消剛才的)[。！]*$/iu;
-// with a result on the display, these take it back too
-const CALLED_OFF = /^(?:(?:oh|ok|okay|no|actually|wait|sorry)[,.]? )*(?:never ?mind|cancel that|scratch that|forget that|不用了|取消|算了)(?: please)?[.!。！]*$/iu;
-const backs = (text) => BACK.test(text.trim()) || CALLED_OFF.test(text.trim());
+const backs = (text) => BACK.test(text.trim());           // "never mind" takes nothing back (takeback.mjs)
 const list = (ctx) => rows({ folder: ctx.folder, apps: glassApps(ctx).store.list() });
 
 export const several = {
@@ -27,8 +25,9 @@ export const several = {
   match: async (text, ctx) => (ctx.about?.kind === 'did' && backs(text) ? { back: String(ctx.about.id ?? '') } : reminderRequest(text)?.second ? null : await planEarly(text, ctx) ?? planNamed(text, ctx)),     // two reminders, one for another day: reminders.mjs sets neither and says so
   async run(plan, ctx) {
     if (plan.back === undefined) { const { reply, tool } = await run(plan, ctx); return { reply, ...(ctx.tools && tool ? { tool } : {}) }; }
-    const { ok, own } = await undo(plan.back, lasting(ctx, ctx.lang)), say = words(ctx);
-    return { reply: ok ? say.undone : own ? say.partBack : say.tooLate, ...(ctx.tools ? { tool: { kind: 'did', do: 'undone', id: plan.back } } : {}) };
+    const { ok, own, again } = await undo(plan.back, lasting(ctx, ctx.lang)), say = words(ctx);
+    if (again) return { reply: await ctx.script(say.notBack), ...(ctx.tools ? { tool: { kind: 'did', do: 'again', id: plan.back } } : {}) };
+    return { reply: ok ? say.undone : own ? say.partBack : say.tooLate, ...(ctx.tools ? { tool: { kind: 'did', do: 'undone', id: plan.back, ...(ok ? {} : { late: true }) } } : {}) };
   },
   forget,
   phone: {
@@ -49,10 +48,11 @@ export const wholly = {
   name: 'assistant', quiet: true, talks: true,
   match: (text, ctx) => (ctx.maker?.answering?.() ? null : takenBack(text)),
   async run(plan, ctx) {
-    if (plan.ask) return { reply: await ctx.script(words(ctx).takenBack) };
+    const no = words(ctx)[plan.dont ? 'saidDont' : 'takenBack'];
+    if (plan.ask) return { reply: await ctx.script(no) };
     const its = { ...ctx, text: plan.fixed };
     for (const feature of (ctx.features ?? []).filter((f) => f !== wholly)) { const asked = await feature.match?.(plan.fixed, its); if (asked) return feature.run(asked, its); }
-    return { reply: await ctx.script(words(ctx).takenBack) };
+    return { reply: await ctx.script(no) };
   },
 };
 export const everywhere = { name: 'assistant', quiet: true, talks: true, match: planWide, run: several.run };
@@ -79,9 +79,17 @@ export async function offPart(text, ctx) {
       if (off) return off;
       const got = await byRule(part, { ...ctx, text: part }, () => true, { whole: parts.length === 1 });
       if (got && isOff(ctx, got.of.id)) return { en: got.of.name, zh: got.of.zh || got.of.name };
+      const calendar = await calendarOff(part, ctx);
+      if (calendar) return calendar;
     }
   }
   return null;
+}
+/** "What is on my calendar tomorrow", and the calendar is switched off: there is a step for it only with everything on. */
+async function calendarOff(part, ctx) {
+  if (!/calendar|日历|日曆/iu.test(part)) return null;
+  const its = { ...ctx, text: part }, step = await byService(part, its, () => true);
+  return step && !await byService(part, its, mayUse(ctx.folder)) ? { en: step.of.name, zh: step.of.zh || step.of.name } : null;
 }
 /** What a feature that takes a sentence apart answers, with the switched-off wish said. */
 export function withOff(feature, off) {

@@ -13,7 +13,9 @@ test('orders are told apart from questions and from work a model can do', () => 
 
 test('on the display: the plain words stand above a model that claims it did it', async (t) => {
   const w = await watched(t, { answer: 'Done, I have sent it.' });
-  const order = await w.ask('send an email to Bob about Friday');
+  // an order to send is a draft now (features/desk.mjs), and says first that nothing was sent
+  assert.match((await w.ask('send an email to Bob about Friday')).reply, /^Not sent\./);
+  const order = await w.ask('turn off the lights');
   assert.match(order.reply, /^Nothing was done\. This is only an answer\.\n\nDone, I have sent it\.$/);
   const question = await w.ask('why is the sky blue?');
   assert.doesNotMatch(question.reply, /Nothing was/);

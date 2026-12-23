@@ -404,7 +404,7 @@ test('with Traditional characters chosen, the mark is written in them, and a mad
   reset('zh');
   assert.equal((await ask(b.port, '下午幾點開會')).json.reply, '下午三點開會。\n（來自 Work IQ）');
   reset('zh-own');
-  assert.equal((await ask(b.port, '台灣的首都是哪裡')).json.reply, '臺北是首都。\n（未使用 Work IQ）');
+  assert.equal((await ask(b.port, '台灣的首都是哪裡')).json.reply, '台北是首都。\n（未使用 Work IQ）');
 });
 
 test('with Work IQ on and no encrypted address, Home has no code to offer and says why', async () => {
@@ -670,20 +670,20 @@ test('Work IQ and a speech server on the internet: refused at the start and when
 
 test('the program\'s own screen says where questions and speech really go', async () => {
   const says = (llm, stt = 'here', workIq = false) => { const h = llm && { llm: { cloud: false, provider: 'LM Studio', ...llm }, stt: { mode: 'x', at: stt }, workIq: { on: workIq } }, { title, text } = privacyOf(h); return `${title}: ${text}`; };
-  assert.equal(says({ at: 'here' }), 'Private: Questions and answers stay on this computer.');
+  assert.equal(says({ at: 'here' }), 'Private: Answered on this computer.');
   assert.match(says({ at: 'network' }), /another computer in your network/); assert.match(says({ at: 'llm.example.com' }), /over the internet to llm\.example\.com/);
   for (const at of ['network', 'llm.example.com']) assert.doesNotMatch(says({ at }), /Private|this computer/);
   assert.match(says({ at: 'here' }, 'speech.example.com'), /^Speech goes to the internet: .*speech\.example\.com/); assert.match(says({ at: 'here' }, 'network'), /another computer in your network/);
   assert.match(says({ cloud: true, provider: 'OpenAI' }), /go to OpenAI/); assert.match(says(null), /Not running/); assert.match(says({ at: 'here' }, 'here', true), /^Work IQ is on/);
   // a wish for an app that goes to a company is added to it, unless that company gets the questions anyway
   const wish = (llm, to) => { const { title, text } = privacyOf({ llm: { cloud: false, provider: 'LM Studio', at: 'here', ...llm }, stt: { at: 'here' } }, to); return `${title}: ${text}`; };
-  assert.equal(wish({}, 'Anthropic'), 'Private questions: Questions and answers stay on this computer. App wishes go to Anthropic.');
+  assert.equal(wish({}, 'Anthropic'), 'Private questions: Answered on this computer. App wishes go to Anthropic.');
   assert.match(wish({ at: 'network' }, 'OpenAI'), /in your network\. App wishes go to OpenAI\.$/);
   assert.doesNotMatch(wish({ cloud: true, provider: 'OpenAI' }, 'OpenAI'), /App wishes/);
   // a service that is not on this computer gets words from questions: said by name, on the phone's page too
   const h = (more = {}, llm = {}) => ({ llm: { cloud: false, provider: 'LM Studio', at: 'here', ...llm }, stt: { at: 'here' }, services: { outside: [], told: false, ...more } });
   const asks = 'To look something up, words from your question can go to Todoist, Notion.';
-  assert.deepEqual(privacyOf(h()), { title: 'Private', text: 'Questions and answers stay on this computer.', kind: '' }); assert.deepEqual(privacyOnPhone(h()), []);
+  assert.deepEqual(privacyOf(h()), { title: 'Private', text: 'Answered on this computer.', kind: '' }); assert.deepEqual(privacyOnPhone(h()), []);
   assert.deepEqual(privacyOf(h({ outside: ['Todoist', 'Notion'] })), { title: 'Private questions', text: `The model runs on this computer. ${asks}`, kind: '' });
   assert.deepEqual(privacyOnPhone(h({ outside: ['Todoist', 'Notion'] })), ['The model runs on the computer.', asks]);
   // a company's model: the calendar and the to-dos stay away from it unless that was allowed, and papers always do

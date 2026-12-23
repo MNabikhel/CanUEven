@@ -18,7 +18,7 @@ Short answers to what people looked for on their first day. Say the words in quo
 | see what people say as text? | "Start captions", then "Stop captions". Ask the others first |
 | see how to spell something? | "How do you spell Siobhan?" |
 | count things, or use a stopwatch? | "Start a stopwatch", or "Count one" and then tap for one more |
-| take back what you just asked for? | "Never mind" or "Cancel that", right after a timer, a list, a note or a stopwatch |
+| take back what you just asked for? | "Take that back" or "Undo" (撤销), right after a timer, a list, a stopwatch or a count. "Never mind" (算了) only drops what still waits for your tap, such as "Keep this?" |
 | open an app, and get out again? | "Open my habits". A double tap closes it; a spoken order inside an app may go to the app itself |
 | change an answer? | "Shorter", "Tell me more", or "No, I said Australia" |
 | know what CanUEven can do? | "What can you do?" |
@@ -712,6 +712,8 @@ Don't share them.
 | `bridge/kept/cards/` | Flash cards you kept | My things |
 | `bridge/kept/my-words.txt` | Names and words it should hear correctly | My things |
 | `bridge/kept/connectors.json` | What you connected, with its address, key or sign-in | Connectors |
+| `bridge/kept/assistant.json` | What you switched off under What the assistant may use | That screen: switch it back on |
+| `bridge/kept/forgot-at` | When you last said "forget everything": the time, nothing else | By hand |
 
 These are ordinary files and not encrypted. Whoever can use your account on the computer can read
 them, so keep no passwords or card numbers there.
@@ -853,7 +855,7 @@ into it (`test/feeder.py`). `test/try-glasses.sh` tries things there step by ste
 | `bridge/features/` | What CanUEven does besides answering, one file each: recognises "set a timer" and the like, and what the model is asked. `index.mjs` says how to add one |
 | `bridge/glasses/` | The tools on the glasses, one file each: what is drawn, and what taps and swipes do. `index.js` says how to add one |
 | `bridge/panel/` | The parts of **My things**, **Apps**, **Connectors**, **Try it** and the set-up steps on Home, and the Chinese words (`words.js`; `screens.js` for the menu, **Home** and **Try it**; `settings-words.js` for **Settings**, **Connectors** and **My things**) |
-| `bridge/glassapps/` | Apps on the glasses: the locked box, what an app can do (`api.md`), the trial run, and the 27 included ones (`included/`) |
+| `bridge/glassapps/` | Apps on the glasses: the locked box, what an app can do (`api.md`), the trial run, and the 28 included ones (`included/`) |
 | `bridge/builder/` | Has a model write an app: the wish, the instructions, the check of what came back |
 | `bridge/connectors/` | Calendars and other services (`api.md`) |
 | `bridge/papers/` | Reads PDF and Word files and finds the sentence that answers |

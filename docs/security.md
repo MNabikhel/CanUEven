@@ -95,7 +95,8 @@ cloud services, Microsoft's program and connected services.
 
 ### Who can reach it
 
-- **No access without the key.** Every address starts with `/k/<bridge key>/`. The key is 32
+- **No access without the key.** Every address starts with `/k/<bridge key>/`, except app pages and
+  the return from a sign-in to a service, which carry a throwaway code of their own. The key is 32
   random characters, made at the first start and kept in `bridge/.bridge-token`. Without it,
   every request gets "not found", also one from the computer itself, with two exceptions. A request
   that uses a name CanUEven was not told about gets a short answer that names CanUEven. And a browser
@@ -170,6 +171,8 @@ cloud services, Microsoft's program and connected services.
 | `kept/papers/` | The text of papers you added, not the files | You add one on My things | My things |
 | `kept/my-words.txt` | Names and words it should hear correctly | You press Add on My things | My things |
 | `kept/connectors.json` | Addresses, keys and sign-ins of connected services | You connect a service | Connectors, **Disconnect** |
+| `kept/assistant.json` | What you switched off under What the assistant may use | You change a switch there | Switch it back on; the file: by hand |
+| `kept/forgot-at` | When you last said "forget everything": the time, nothing else | You say it | By hand |
 | `apps/` | Apps, the words you asked for them in, and earlier versions. Also [what an app keeps](#what-the-apps-for-work-keep), which can include things from your calendar | You ask for an app, or use one | Apps |
 | `.env` | Your settings and the cloud services' keys | You save Settings | A cloud key: Settings, **Remove this key**. The rest: by hand |
 | `.bridge-token` | The bridge key | The first start | By hand; the next start makes a new one |
@@ -319,7 +322,8 @@ Nothing is connected until you do it, one at a time.
   nothing that is found starts another look-up or change.
 - One question can use more than one look-up. An order that names a thing, such as "in Linear,
   move the offer to Friday", first finds that thing by its title: CanUEven's own code compares
-  the titles, no model does. Then you see the title and the change, and only your tap sends it.
+  the titles, no model does. Then you see the title and the change, and only your tap sends it. Ticking a to-do reads
+  the list once more.
 - **Free times and "Brief me".** For free times the phone gets the times and when you are busy,
   not what your meetings are called; only the name of a whole-day entry is shown. A brief looks in
   your calendar, to-do list, notes and papers at once, only after you ask. No AI is asked. A
@@ -385,6 +389,7 @@ names. The other apps keep what you told them too; eight of them have [a table o
 
 | App | What it keeps | How long |
 | --- | --- | --- |
+| Home By | When you leave. The tasks and today's appointments you said, with their words, times and minutes, and which task runs since when. Of your to-do list only each to-do's number, the minutes you gave it, and whether it is done or left for today. No title from your calendar or to-do list | A task of your own until you finish it (something that came up: for that day). About a to-do until it is gone from your list |
 | Time Plan | The things you said you want to do, with their times | The plan you are on and the last one, until a newer plan takes its place |
 | Work Time | Your projects, and how long you worked on each, day by day | The times for four weeks. A project stays until you take it off and its times are gone |
 | Speaking Time | The first names of your last meeting, and who talked how long | The names for 15 days. The times until you finish the meeting |

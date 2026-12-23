@@ -235,6 +235,14 @@ test('more, shorter, instead, two at once, and start over', async () => {
   const a = await planned('write the report, a walk, email'); await more(a, 'remove the walk and the report'); assert.equal(blocks(a), 'Email 120');
   for (const said of ['start over', 'Start over.', '重来']) { const b = await running('report, a walk'); await more(b, said); assert.match(painted(b), /What do you want to do/); assert.deepEqual(told(b), []); assert.equal(b.screen.bottom, 'Tap: talk   Up: last plan again'); }
 });
+test('more of a block that is over is one new block of just those minutes', async () => {
+  const before = 'Walk 20 | Write the report 100';
+  for (const [first, said, want, lang] of [
+    ...['walk 10 minutes more', 'walk ten more minutes', 'walk 10 minutes longer', 'extend the walk by 10 minutes', 'add 10 minutes to the walk', 'ten more minutes for the walk'].map((s) => ['a walk 20 minutes, write the report', s, `${before} | Walk 10`]),
+    ['a walk 20 minutes, write the report', 'walk 10 minutes more, email', `${before} | Walk 10 | Email 5`],
+    ...['散步加十分钟', '散步再加10分钟', '散步延长十分钟'].map((s) => ['散步二十分钟，写报告', s, '散步 20 | 写报告 100 | 散步 10', 'zh']),
+  ]) { const a = await running(first, { lang }); await a.wait(25); await more(a, said); assert.equal(blocks(a), want, said); }
+});
 test('one correction may name several blocks, in the words people use', async () => {
   const plan = 'Email 20 | Walk 50 | Write the report 50';
   for (const [said, want] of [
@@ -719,7 +727,7 @@ test('in the real locked box, in three languages', async () => {
   const names = { en: 'Anna, Ben, Carla and Ben', zh: '小李、小王、老张和小李', 'zh-Hant': '小李、小王、老張和小李' };
   for (const lang of Object.keys(names)) {
     const r = await tryApp({ code: codeOf(ID), about: aboutOf(ID), lang, steps: [{ say: '' }, 'tap', { say: names[lang] }, 'tap', 'tap', 'tap', ...Array(130).fill('tick'), 'down', 'down', 'tick', 'tick', 'tap', 'up', 'down', 'tap', { say: names[lang].slice(0, 2) }, 'tap', { say: lang === 'en' ? 'Dora' : '小周' }, 'tap', 'tap', 'up', 'up', 'up', 'tap', 'tap', 'up', 'tap', 'down', 'up', 'tap', 'tap'] });
-    assert.deepEqual([r.error, r.warnings], ['', []], lang); assert.ok(r.screens.every((s) => s.shapes)); assert.ok(r.screens.some((s) => /little so far|还很少|還很少/.test(s.words)), lang);
+    assert.deepEqual([r.error, r.warnings], ['', []], lang); assert.ok(r.screens.every((s) => s.shapes)); assert.ok(r.screens.some((s) => /little so far|说得少|說得少|说得还少|說得還少/.test(s.words)), lang);
   }
 });
 }

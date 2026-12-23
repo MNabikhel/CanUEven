@@ -40,9 +40,9 @@ const fakeReady = new Promise((r) => fake.listen(0, '127.0.0.1', r));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const k = (route) => `/k/${KEY}/${route}`;
 
-function request(port, method, urlPath, { body } = {}) {
+function request(port, method, urlPath, { body, type, host = `192.168.1.20:${port}` } = {}) {
   return new Promise((resolve, reject) => {
-    const r = http.request({ host: '127.0.0.1', port, method, path: urlPath, headers: { Host: `192.168.1.20:${port}` } }, (res) => {
+    const r = http.request({ host: '127.0.0.1', port, method, path: urlPath, headers: { Host: host, ...(type ? { 'Content-Type': type } : {}) } }, (res) => {
       const parts = [];
       res.on('data', (c) => parts.push(c));
       res.on('end', () => {
@@ -305,7 +305,48 @@ test('built-in speech: the language heard is passed on, so Chinese is not read a
     const heard = calls.filter((c) => c.call === 'asr').at(-1);
     assert.equal(heard.samples, 32000);
     assert.equal(heard.options.language, lang);
-    assert.equal(heard.options.chunk_length_s, 30);
+  }
+});
+
+/** What a bridge asked the speech library after it got ready (at the start it hears a second of silence). */
+const asked = (b) => b.calls().filter((c) => c.call !== 'pipeline').slice(1);
+
+test('built-in speech: Whisper reads each question once, for the language and the words, also with My words', async () => {
+  const b = await startBridge({ DATA_DIR: fs.mkdtempSync(path.join(tmp, 'words-')) });
+  const ask = async () => {
+    const before = asked(b).length;
+    const r = await request(b.port, 'POST', k('ask-audio'), { body: tone });
+    return { heard: r.json.heard, calls: asked(b).slice(before) };
+  };
+  const two = await ask();                                                // any language: the model is asked which it is
+  assert.equal(two.heard, 'hello', b.log);
+  assert.deepEqual(two.calls.map((c) => c.call), ['read', 'model', 'asr']);
+  assert.equal(two.calls[0].samples, 32000);
+  const added = await request(b.port, 'POST', k('pc/words'), { body: JSON.stringify({ add: 'Priya' }), type: 'application/json', host: `localhost:${b.port}` });
+  assert.equal(added.status, 200, added.text);                            // My words are changed on the computer only
+  const words = await ask();
+  assert.equal(words.heard, 'hello Priya', b.log);
+  assert.deepEqual(words.calls.map((c) => c.call), ['read', 'model', 'generate']);
+});
+
+test('built-in speech: with one language set, the question is read once too', async () => {
+  const b = await startBridge({ STT_LANGUAGE: 'en' });
+  await request(b.port, 'POST', k('ask-audio'), { body: tone });
+  assert.deepEqual(asked(b).map((c) => c.call), ['read', 'asr'], b.log);
+});
+
+test('built-in speech: more sound than Whisper takes at once, and a model that is not Whisper, go the library\'s own way', async () => {
+  const long = Buffer.alloc(32000 * 30.5);
+  tone.copy(long);
+  const cases = [[{}, long, ['read', 'model', 'asr']], [{ STT_MODEL: 'someone/other-speech' }, tone, ['read', 'model', 'asr']]];
+  for (const [env, body, calls] of cases) {
+    const b = await startBridge(env);
+    const r = await request(b.port, 'POST', k('ask-audio'), { body });
+    assert.equal(r.json.heard, 'hello', b.log);
+    const made = asked(b);
+    assert.deepEqual(made.map((c) => c.call), calls);
+    assert.equal(made.at(-1).samples, body.length / 2);
+    assert.deepEqual(made.at(-1).options, { chunk_length_s: 30, language: 'en' });
   }
 });
 

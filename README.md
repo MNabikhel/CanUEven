@@ -28,6 +28,8 @@ Ask in English or Mandarin. **"What can you do?"** tells you the rest, and so do
 
 <p align="center"><a href="docs/apps.md"><picture><source media="(max-width: 600px)" srcset="docs/readme/apps-tall.png"><img src="docs/readme/apps.png" width="830" alt="Sample screens of eight included apps: Next Meeting, Time Plan, Speaking Time, Day Board, Friend Sky, Focus Tree, Look Up and Spin It"></picture></a></p>
 
+**28 apps are included.** **Home By** says when you can really go home, with your day as a strip: the meetings, what is left to do, and your leaving time. Others show your week, who talks how long in a meeting, or the planets over your city.
+
 **Say what you want, get your own app.** Try "Make me an app that counts my push-ups". A small model on your computer often fails at this (3 of 8 simple wishes came out right in our test), and no Claude or ChatGPT has been tried. [All the apps](docs/apps.md)
 
 ## More than answers
@@ -38,7 +40,7 @@ Ask in English or Mandarin. **"What can you do?"** tells you the rest, and so do
 <img src="docs/readme/chat.png" width="270" alt="Ask the chat on the computer: where do I add my calendar?">
 </p>
 
-Say several things at once; a swipe up then takes back changes to your lists, timers and apps. Sending, spending, deleting apps or notes, and any change in a connected service wait for your tap. The chat line on the computer works without the glasses.
+Say several things at once; a swipe up then takes back changes to your lists, timers and apps. After one order, "take that back" or "undo" does that for a timer or a list; "never mind" only drops what still waits for your tap. Sending, spending, deleting apps or notes, and any change in a connected service wait for your tap. The chat line on the computer works without the glasses.
 
 ## Start
 
@@ -93,7 +95,7 @@ The same Wi-Fi is not encrypted, so use a network you trust. For any internet co
 
 ## What was tested, and what was not
 
-Automated checks with stand-ins run on Linux, Windows and macOS. The glasses were tried in Even's simulator on Linux. **Nobody has tried:** real G2 glasses or the Even app on a real phone, CanUEven by hand on a Mac or Windows PC, LM Studio's own window, a real VPN, a paid cloud key, a real calendar or other account, a real Microsoft sign-in, or a deliberate attack on the box that apps run in. No native reader has read the Chinese words. The assistant and the chat have not been tried with a real model. [The details](docs/tested.md).
+Automated checks with stand-ins were run on Linux. GitHub is set up to run them on its Linux, Windows and Mac machines too; look at the badge at the foot of this page for the result. Parts of the glasses screens were tried in Even's simulator on Linux, not all of the newest version together. **Nobody has tried:** real G2 glasses or the Even app on a real phone, CanUEven by hand on a Mac or Windows PC, LM Studio's own window, a real VPN, a paid cloud key, a real calendar or other account, a real Microsoft sign-in, or a deliberate attack on the box that apps run in. No native reader has read the Chinese words. The assistant and the chat have not been tried with a real model. [The details](docs/tested.md).
 
 ## Updating CanUEven
 
@@ -120,6 +122,7 @@ To remove CanUEven, disconnect your services, press **Remove it** in **Settings*
 | `bridge/kept/my-words.txt` | Names it should hear correctly |
 | `bridge/kept/assistant.json` | What you switched off for the assistant |
 | `bridge/kept/connectors.json` | What you connected, with its sign-in |
+| `bridge/kept/forgot-at` | The time you last said "forget everything", nothing else |
 
 </details>
 

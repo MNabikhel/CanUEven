@@ -14,6 +14,7 @@
 //   connect.cloud-reads connect.tool connect.encrypted-off notes.encrypted-off
 // show: lm.open connect.program never.hand-settings never.licence-signin never.lm-files never.around-block never.outside
 //   phone.new-key
+import { ZH as PHONE_ZH } from '../glasses/phone.js';
 import { privacyOf, ZH as PRIVACY_ZH } from '../glasses/privacy.js';
 import { wordsIn } from '../glasses/language.js';
 import { caught } from '../panel/caught.js';
@@ -116,18 +117,18 @@ function changing(hands, id, before) {
     note: now,                                                              // the engine looks when the app is ready, so a later change is noticed
   };
 }
-const BEING_BUILT = say('It is being built. That takes a few minutes, and you can go on.', '正在制作。需要几分钟，你可以接着做别的事。');
+const BEING_BUILT = say('It is being built. That takes a few minutes.', '正在制作，需要几分钟。');
 
 // ---- what is wrong --------------------------------------------------------------------
 export const WRONG = {
-  'no-ai': say('There is no AI yet. Choose one on Home.', '还没有 AI。请在首页选择一个。', { place: 'home.choose' }),
+  'no-ai': say('There is no AI yet. Choose one on Home.', '还没有 AI。请在主页选择一个。', { place: 'home.choose' }),
   'lm-unopened': say('LM Studio is installed but has not been opened yet. Open it once.', 'LM Studio 已安装，但还没有打开过。请打开一次。', { place: 'home.choose' }),
   'lm-server': say("LM Studio's server is off.", 'LM Studio 的服务器没有打开。', { place: 'home.trouble' }),
   'lm-model': say('No model is ready to answer.', '还没有可以回答的模型。', { place: 'home.model' }),
   'lm-too-big': say('The model is too big for this computer.', '这个模型对这台电脑来说太大了。', { place: 'answers.model' }),
   stt: say('Hearing is not ready.', '语音识别还没有准备好。', { place: 'home.trouble' }),
-  firewall: say('No phone has reached this computer yet.', '还没有手机连到这台电脑。', { place: 'home.connect' }),
-  'old-code': say('A phone came with an old code. Scan the code on Home again.', '有手机用了旧的码。请重新扫描首页上的码。', { place: 'home.connect' }),
+  firewall: say('No phone has reached this computer yet.', '还没有手机连到这台电脑。', { place: 'home.connect-help' }),   // opens "It does not connect": what to allow is there
+  'old-code': say('A phone came with an old code. Scan the code on Home again.', '有手机用了旧的码。请重新扫描主页上的二维码。', { place: 'home.connect' }),
   'phone-refused': say('A phone was turned away: with Work IQ on, the connection has to be encrypted.', '有手机被拒绝：Work IQ 打开时，连接必须加密。', { place: 'home.connect' }),
   glasses: say('The phone is here, but the glasses do not show the answers.', '手机连上了，但眼镜没有显示回答。', { place: 'home.trouble' }),
 };
@@ -183,7 +184,7 @@ export const ACTIONS = {
     async run(hands) {
       const got = await hands.lm.start();
       return got?.running ? say("LM Studio's server is on.", 'LM Studio 的服务器已打开。')
-        : say(got?.why || 'That did not work. Nothing was changed.', `没有成功，什么都没有改。${got?.why ? `\n${got.why}` : ''}`);
+        : say(got?.why || 'That did not work. Nothing was changed.', `没有成功，什么都没有改。${got?.why ? `\n${PHONE_ZH[got.why] ?? '请在“主页”里查看原因。'}` : ''}`);
     },
   },
   'lm.reload': {
@@ -253,13 +254,13 @@ export const ACTIONS = {
     async run(hands, { language }) {
       const text = (code) => {
         const heard = HEARD[code] ?? say(code === 'auto' ? 'any language' : code, code === 'auto' ? '任何语言' : code);
-        return code === 'en' || code === 'zh' ? say(`Questions are heard in ${heard.en} only.`, `提问只按${heard.zh}来听。`) : say(`Questions are heard in ${heard.en}.`, `提问按${heard.zh}来听。`);
+        return code === 'en' || code === 'zh' ? say(`Questions are heard in ${heard.en} only.`, `现在只按${heard.zh}识别提问。`) : say(`Questions are heard in ${heard.en}.`, `现在按${heard.zh}识别提问。`);
       };
       return { ...text(language), change: await setting(hands, 'language', language, text) };
     },
   },
   'hearing.chinese': {
-    kind: 'chat', place: 'hearing.chinese', about: 'Write Chinese in simplified or traditional characters', label: say('Change Chinese characters', '更改中文字体'), values: { chinese: { from: ['simplified', 'traditional'] } },
+    kind: 'chat', place: 'hearing.chinese', about: 'Write Chinese in simplified or traditional characters', label: say('Change Chinese characters', '切换简体/繁体'), values: { chinese: { from: ['simplified', 'traditional'] } },
     async run(hands, { chinese }) {
       const text = (kind) => (kind === 'traditional' ? say('Chinese is written in Traditional characters.', '中文用繁体字写。') : say('Chinese is written in Simplified characters.', '中文用简体字写。'));
       return { ...text(chinese), change: await setting(hands, 'chinese', chinese, text) };
@@ -294,7 +295,7 @@ export const ACTIONS = {
           if (before) await call(hands, 'POST', 'words', { add: before.word, heard: before.says.join(', ') });
         },
       };
-      return say(`Added to My words: ${is.word}.`, `已加到“我的词语”：${is.word}。`, { change });
+      return say(`Added to My words: ${is.word}.`, `已加到“让它听对人名”（在“我的内容”里）：${is.word}。`, { change });
     },
   },
   'page.language': {
@@ -315,11 +316,11 @@ export const ACTIONS = {
     },
   },
   'window.shortcut': {
-    kind: 'chat', place: 'window.shortcut', about: 'Put an icon for CanUEven on the desktop', label: say('Put an icon on the desktop', '在桌面放一个图标'),
+    kind: 'chat', place: 'window.shortcut', about: 'Put an icon for CanUEven on the desktop', label: say('Put an icon on the desktop', '在桌面创建快捷方式'),
     async run(hands) {
       const before = await call(hands, 'GET', 'shortcut');
-      if (!before.offered) return say('This copy of CanUEven cannot make an icon.', '这份 CanUEven 不能放图标。');
-      if (before.state === 'here') return say('The icon is there already.', '图标已经在了。');
+      if (!before.offered) return say('This copy of CanUEven cannot make an icon.', '这个版本的 CanUEven 不能创建快捷方式。');
+      if (before.state === 'here') return say('The icon is there already.', '快捷方式已经有了。');
       const got = await call(hands, 'POST', 'shortcut', { do: before.state === 'elsewhere' ? 'point' : 'make' });
       if (got.said === 'refused') return say('This computer did not let CanUEven make the icon. Nothing was changed.', '这台电脑不让 CanUEven 放图标。什么都没有改。');
       if (got.said === 'foreign') return say('A file of that name is there and is not ours. It was left as it is.', '已经有一个同名文件，不是我们的，所以没有动它。');
@@ -328,7 +329,7 @@ export const ACTIONS = {
     },
   },
   'window.shortcut-remove': {
-    kind: 'chat', place: 'window.shortcut', about: "Take CanUEven's icon away; CanUEven itself stays", label: say('Take the icon away', '把图标去掉'),
+    kind: 'chat', place: 'window.shortcut', about: "Take CanUEven's icon away; CanUEven itself stays", label: say('Take the icon away', '移除快捷方式'),
     ask: say("Take CanUEven's icon off the desktop? CanUEven itself stays.", '把桌面上的 CanUEven 图标去掉吗？CanUEven 本身还在。'), takes: (s) => s.shortcut,
     async run(hands) {
       if ((await call(hands, 'GET', 'shortcut')).state !== 'here') return say('There is no icon of CanUEven to take away.', '没有可以去掉的 CanUEven 图标。');
@@ -394,7 +395,7 @@ export const ACTIONS = {
   },
   'apps.build': {
     kind: 'chat', place: 'apps.building', pressPlace: 'apps.build', notice: 'N2', about: 'Build a new app from a description', label: say('Build this app', '制作这个应用'), values: { wish: words(600) },
-    en: 'Building costs money with the service that builds your apps. Press the button to start.', zh: '用做应用的服务制作要花钱。请自己按按钮开始。',
+    en: 'Building costs money with the service that builds your apps. Press the button to start.', zh: '制作应用的服务会收费。请自己按按钮开始。',
     done: done('It is being built.', '正在制作。'), holds: (s) => s.building > 0,
     async run(hands, { wish }) {
       const got = await call(hands, 'POST', 'own-apps-build', { request: wish });
@@ -407,7 +408,7 @@ export const ACTIONS = {
   },
   'apps.change': {
     kind: 'chat', place: 'apps.building', pressPlace: 'apps.build', notice: 'N2', about: 'Change an app: the one that is open, or the one named', label: say('Change the app', '修改应用'), values: { ...APP, change: words(600) },
-    en: 'Changing an app costs money with the service that builds your apps. Press the button to start.', zh: '用做应用的服务修改要花钱。请自己按按钮开始。',
+    en: 'Changing an app costs money with the service that builds your apps. Press the button to start.', zh: '修改应用的服务会收费。请自己按按钮开始。',
     done: done('It is being changed.', '正在修改。'), holds: (s) => s.building > 0,
     run: (hands, values) => onApp(hands, 'apps.change', values, async (app) => {
       const before = await stamp(hands, app.id);
@@ -417,7 +418,7 @@ export const ACTIONS = {
   },
   'apps.repair': {
     kind: 'chat', place: 'apps.building', pressPlace: 'apps.build', notice: 'N2', about: 'Repair an app that stopped with a mistake', label: say('Fix the app', '修好应用'), values: APP,
-    en: 'Repairing an app costs money with the service that builds your apps. Press the button to start.', zh: '用做应用的服务修复要花钱。请自己按按钮开始。',
+    en: 'Repairing an app costs money with the service that builds your apps. Press the button to start.', zh: '修复应用的服务会收费。请自己按按钮开始。',
     done: done('It is being repaired.', '正在修复。'), holds: (s) => s.building > 0,
     run: (hands, values) => onApp(hands, 'apps.repair', values, async (app) => {
       const before = await stamp(hands, app.id);
@@ -426,7 +427,7 @@ export const ACTIONS = {
     }),
   },
   'apps.undo': {
-    kind: 'chat', place: 'apps.list', about: 'Undo the last change to an app', label: say('Undo the change', '撤销修改'), values: APP,
+    kind: 'chat', place: 'apps.list', about: 'Undo the last change to an app', label: say('Undo the change', '撤回修改'), values: APP,
     run: (hands, values) => onApp(hands, 'apps.undo', values, async (app) => {
       await call(hands, 'POST', 'own-apps-undo', { id: app.id });
       return say(`"${app.name}" is as it was before the last change.`, `“${app.name}”已恢复到上次修改之前。`, { change: await turned(hands, app.id, 'own-apps-redo') });
@@ -460,12 +461,12 @@ export const ACTIONS = {
     },
   },
   'assistant.may': {
-    kind: 'chat', place: 'assistant.may', about: 'What the assistant may use, on or off', label: say('Change what it may use', '更改它能用什么'), values: { id: words(80), ...YES_NO },
+    kind: 'chat', place: 'assistant.may', about: 'What the assistant may use, on or off', label: say('Change what it may use', '更改助手能用什么'), values: { id: words(80), ...YES_NO },
     can: (s) => s.assistantMay || 'not-yet',                                // lane-assistant: not merged yet
     async run(hands, { id, on }) {
       const cloud = hands.state.answers === 'claude' || hands.state.answers === 'chatgpt';
       // where the answers come from a cloud service, switching it on again lets that service read: the person's own press
-      if (cloud && on === 'yes') return say('Answers come from a cloud service, so switch this on yourself in the list.', '回答来自云端服务，请在清单里自己打开。');
+      if (cloud && on === 'yes') return say('Answers come from a cloud service, so switch this on yourself in the list.', '回答来自云端服务，请在列表里自己打开。');
       await call(hands, 'POST', 'assistant-may', { id, on: on === 'yes' });
       const read = async () => JSON.stringify(await call(hands, 'GET', 'assistant-may'));
       const is = await read();
@@ -507,10 +508,10 @@ export const ACTIONS = {
     },
   },
   'notes.encrypted-only': {
-    kind: 'chat', place: 'things.notes', about: 'Show notes to the phone only over an encrypted connection', label: say('Notes only over a safe connection', '记录只走加密连接'),
+    kind: 'chat', place: 'things.notes', about: 'Show notes to the phone only over an encrypted connection', label: say('Notes only over a safe connection', '笔记只走加密连接'),
     async run(hands) {
       await call(hands, 'POST', 'kept-switch', { encryptedOnly: true });
-      return say('Notes are shown only over an encrypted connection.', '记录只在加密连接上显示。');
+      return say('Notes are shown only over an encrypted connection.', '笔记只在加密连接上显示。');
     },
   },
 
@@ -520,7 +521,7 @@ export const ACTIONS = {
   'lm.token': press('answers.from', '', 'Give the token LM Studio asks for', say('Enter the token', '填写令牌'), { holds: (s) => s.lm === 'ready', done: done('LM Studio accepted the token.', 'LM Studio 接受了令牌。') }),
   'answers.cloud': press('answers.cloud', 'N1', 'Answer with Claude or ChatGPT', say('Use a cloud service', '使用云端服务'), {
     values: { company: { from: ['anthropic', 'openai'] } }, holds: onCloud,
-    en: (v) => `${v.company === 'openai' ? 'ChatGPT' : 'Claude'} is a cloud service. Choose it, read what it means, then tick it yourself.`, zh: (v) => `${v.company === 'openai' ? 'ChatGPT' : 'Claude'} 是云服务。请选中它，读完说明，再亲自勾选。`,
+    en: (v) => `${v.company === 'openai' ? 'ChatGPT' : 'Claude'} is a cloud service. Choose it, read what it means, then tick it yourself.`, zh: (v) => `${v.company === 'openai' ? 'ChatGPT' : 'Claude'} 是云端服务。请选中它，读完说明，再亲自勾选。`,
     done: (s) => say(`Questions are answered by ${s.answers === 'claude' ? 'Claude' : 'ChatGPT'} now.`, `现在由 ${s.answers === 'claude' ? 'Claude' : 'ChatGPT'} 回答问题。`),
   }),
   'answers.key-check': press('answers.key', 'N1', 'Check whether an API key works', say('Check my key', '检查密钥')),
@@ -538,7 +539,7 @@ export const ACTIONS = {
   'apps.put-away': press('apps.list', 'N13', 'Put an included app away', say('Put an app away', '收起应用'), { values: APP }),
   'apps.forget-kept': press('apps.list', 'N13', 'Delete what an app has saved', say('Clear what an app saved', '清除应用保存的内容'), { values: APP }),
   'apps.builder': press('apps.build', 'N2', 'Let a cloud service build the apps', say('Choose who builds apps', '选择谁来做应用'), { holds: (s) => s.builder === 'cloud', done: done('Apps are built by the cloud service now.', '应用现在由云端服务来做。') }),
-  'notes.delete': press('things.notes', 'N13', 'Delete notes', say('Delete notes', '删除记录')),
+  'notes.delete': press('things.notes', 'N13', 'Delete notes', say('Delete notes', '删除笔记')),
   'connect.calendar': press('connect.add', 'N7', 'Connect a calendar', say('Connect a calendar', '连接日历'), { holds: (s) => s.calendar, done: done('Your calendar is connected.', '日历已连接。') }),
   'connect.service': press('connect.add', 'N8', 'Connect a service such as a to-do list', say('Connect a service', '连接服务'), { holds: (s) => s.names.services.length > 0, done: done('It is connected.', '已经连接好。') }),
   'connect.again': press('connect.list', 'N8', 'Sign in to a service again', say('Sign in again', '重新登录')),

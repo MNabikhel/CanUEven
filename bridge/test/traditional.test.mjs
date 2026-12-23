@@ -1,0 +1,26 @@
+// The Traditional Chinese that the converter alone gets wrong is put right on the screens (glasses/traditional.js; the answers are
+// checked in server.test.mjs), and the Taiwan word for a calendar is understood.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { traditional } from '../glasses/traditional.js';
+import { calendarRequest } from '../features/connect.mjs';
+
+test('the screens say it as Traditional readers write it', () => {
+  for (const [from, to] of [
+    ['这台电脑上的账号', '這台電腦上的帳號'],
+    ['新版本里没有', '新版本裡沒有'],
+    ['请添加里面的文件', '請新增裡面的文件'],
+    ['“{n}”做好了', '「{n}」做好了'],
+    ['文件夹里的程序和设置文件', '資料夾裡的程式和設定檔'],
+    ['在我的文件里', '在我的文件裡'],
+    ['扫描这个二维码', '掃描這個 QR 碼'],
+    ['通过网络发送，允许应用通过防火墙', '透過網路傳送，允許應用通過防火牆'],
+    ['阿里巴巴', '阿里巴巴'],
+  ]) assert.equal(traditional(from), to, from);
+});
+
+test('a calendar is found by the word Taiwan has for it', () => {
+  for (const [taiwan, plain] of [['我明天行事曆上有什麼', '我明天日历上有什么'], ['我明天行事历上有什么', '我明天日历上有什么']]) {
+    assert.ok(calendarRequest(plain)); assert.deepEqual(calendarRequest(taiwan), calendarRequest(plain), taiwan);
+  }
+});

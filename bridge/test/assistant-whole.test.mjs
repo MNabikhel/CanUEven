@@ -9,19 +9,21 @@ import { FEATURES, featureFor } from '../features/index.mjs';
 import { timerRequest } from '../features/timers.mjs';
 import { nothingDone } from '../assistant/nothing.mjs';
 import { forget } from '../assistant/index.mjs';
+import { connectorsFor } from '../connectors/index.mjs';
+import { setUse } from '../assistant/allowed.mjs';
 import { takenBack, onlyAsks } from '../assistant/whole.mjs';
 
 const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'assistant-whole-'));
 after(() => fs.rmSync(folder, { recursive: true, force: true }));
-const say = async (text) => {
+const say = async (text, there = {}) => {
   forget();
   const zh = /\p{Script=Han}/u.test(text), ctx = { text, zh, lang: zh ? 'zh' : 'en', cfg: { provider: { cloud: false, name: 'LM Studio' }, llmUrl: 'http://127.0.0.1:1234/v1', builder: {} }, script: async (t) => t, encrypted: true, tools: true, typed: true,
-    about: null, mark: '', zone: '', folder, appsFolder: folder, talk: () => [], keepInTalk() {}, stay() {}, features: FEATURES, apps: () => 0, maker: { names: () => [], answering: () => false, passed() {}, jobs: () => [], current: () => ({}) }, write: async () => 'NONE' };
+    about: null, mark: '', zone: '', folder, appsFolder: folder, talk: () => [], keepInTalk() {}, stay() {}, ...there, features: FEATURES, apps: () => 0, maker: { names: () => [], answering: () => false, passed() {}, jobs: () => [], current: () => ({}) }, write: async () => 'NONE' };
   ctx.later = () => ctx;
   const hit = await featureFor(text, ctx);
   if (!hit) return null;
   const r = await hit.feature.run(hit.asked, ctx), t = r.tool, all = [...(t?.kind === 'did' ? t.also ?? [] : t ? [t] : []), ...(r.also ?? []).map((a) => a.tool)];
-  return { reply: r.reply, did: all.flatMap((x) => (x.kind === 'timer' ? (x.timers ?? [x]).map((y) => `${x.do} ${y.seconds ?? ''} ${y.label ?? ''}`.trim()) : x.kind === 'list' ? [`${x.do} ${x.items.join(', ')}`] : [x.kind])) };
+  return { reply: r.reply, did: all.flatMap((x) => (x.kind === 'timer' ? (x.timers ?? [x]).map((y) => `${x.do} ${y.seconds ?? ''} ${y.label ?? ''}`.trim()) : x.kind === 'list' ? [`${x.do} ${(x.items ?? x.off).join(', ')}`] : [x.kind])) };
 };
 
 test('a question about two things changes nothing', async () => {
@@ -34,7 +36,7 @@ test('a take-back puts the order right, and is never a name', async () => {
     ['Set a timer for ten minutes, sorry, I mean five, and add milk to my list', ['start 300', 'add milk']],
     ['设一个五分钟的计时器，不对，十分钟，然后把牛奶加到清单', ['start 600', 'add 牛奶']]]) assert.deepEqual((await say(text)).did, did, text);
   for (const text of ['别设计时器，把牛奶加到清单', '计时十分钟，然后别把面包加到清单', 'Add ten to Push-ups and set a timer for one minute, no wait, forget the push-ups']) {
-    const r = await say(text); assert.deepEqual(r.did, [], text); assert.match(r.reply, /nothing was done|什么都没有做/, text);
+    const r = await say(text); assert.deepEqual(r.did, [], text); assert.match(r.reply, /nothing was done|什么都没有做/i, text);
   }
 });
 test('what is not understood beside an order is named', async () => {
@@ -76,4 +78,36 @@ test('a polite order is one, and "don\'t stop" keeps running', async () => {
 });
 test('"把花再加两分钟" is one order about a timer', async () => {
   const r = await say('把花再加两分钟'); assert.ok(!r || !/没有做/.test(r.reply));
+});
+test('two lists named are two parts', async () => {
+  for (const text of ['put bread on my to-do list and milk on my shopping list', 'add bread to my to-do list, and milk to my shopping list']) assert.deepEqual((await say(text)).did, ['add bread', 'add milk'], text);
+  assert.deepEqual((await say('add bread on my to-do list and milk on my shopping list and eggs on my grocery list')).did, ['add bread', 'add milk', 'add eggs']);
+  assert.deepEqual((await say('把面包加到待办清单和牛奶加到购物清单')).did, ['add 面包', 'add 牛奶']);
+});
+test('a calendar that is switched off is named, beside the order that is done', async (t) => {
+  await connectorsFor(folder).addExample();
+  setUse(folder, 'service:example', false);
+  t.after(async () => { setUse(folder, 'service:example', true); await connectorsFor(folder).remove('example'); });
+  for (const [text, did, off] of [['Set a ten minute timer for the pasta, and what is on my calendar tomorrow', ['start 600 pasta'], /Switched off for the assistant: Calendar\./],
+    ['设一个十分钟的计时器，明天我的日历上有什么', ['start 600'], /“日历”对助手已关闭/]]) {
+    const r = await say(text); assert.deepEqual(r.did, did, text); assert.match(r.reply, off, text);
+  }
+});
+test('an order and a line to take off the list: both are done, when there is a list', async () => {
+  for (const [text, item] of [['Set a timer for ten minutes and remove milk from my list', 'milk'], ['take the milk off my list and set a timer for ten minutes', 'milk'], ['计时十分钟，再把牛奶从清单删掉', '牛奶']]) {
+    const r = await say(text, { has: ['list'] });
+    assert.deepEqual([...r.did].sort(), [`change ${item}`, 'start 600'].sort(), text); assert.doesNotMatch(r.reply, /Not done|没有做/, text);
+  }
+  assert.match((await say('Set a timer for ten minutes and clear my shopping list', { has: ['list'] })).reply, /Not done: clear my shopping list/);
+});
+test('a "don\'t" of its own is left out and the rest is done; else nothing, and it is said why', async () => {
+  for (const [text, did] of [["add eggs to my list, don't add milk, and set a timer for one minute", ['add eggs', 'start 60']],
+    ["set a timer for one minute, but don't add milk to my list", ['start 60']], ["add eggs to my list but don't set a timer", ['add eggs']],
+    ['计时十分钟，别把面包加到清单', ['start 600']], ['把鸡蛋加到清单，但是不要设计时器', ['add 鸡蛋']]]) {
+    const r = await say(text); assert.deepEqual(r.did, did, text); assert.doesNotMatch(r.reply, /don't|took something back|别|不要/, text);
+  }
+  for (const text of ["don't add milk to my list, set a timer for one minute", "set a timer for one minute, don't add milk, eggs", "set a timer for one minute, don't add it to my list",
+    "set a timer for one minute, don't add milk or set another", '别设计时器，把牛奶加到清单', '计时十分钟，然后别把面包加到清单']) {
+    const r = await say(text); assert.deepEqual(r.did, [], text); assert.match(r.reply, /^(?:You said don't\. Nothing was done\.|你说了不要。什么都没有做。)$/, text);
+  }
 });

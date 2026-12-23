@@ -21,7 +21,7 @@ const ZH = {
   nothing: '没有听到。轻点再试。', failed: '没有成功。轻点再试。', one: '只听到{n}。请至少说两个名字。', full: '只能放下前8位。', most: '最多8个人。要换人，请重新说所有名字。', range: '适合2到8个人。', gone: '名字已经删掉。',
   first: '谁先说？', keysFirst: '轻点：就是这位   上滑：改名单   下滑：下一位', now: '正在说', stay: '停在这里就开始计时', fair: '人均 {t}', later: '，晚到的{t}', less: '更少', keysRun: '轻点：暂停   滑动：换到正在说的人',
   paused: '暂停中', nobody: '现在不计时。', closed: '关着的时候没有计时。', away: '你离开的时候没有计时。', until: '{n}后来\n又说了多久？', untilYou: '你自己后来\n又说了多久？', hour: '有一个小时没有操作。', ends: '到{t}', keysUntil: '轻点：对   上滑：加长   下滑：缩短', keysPause: '轻点：继续   上滑：更多   下滑：换人',
-  little: '还很少', littleSay: '{n}：还很少', gap: '', minutes: '{n}分钟', and: '和', others: '{n}等{c}人', comma: '、', you: '你', most_: '{n}说得最多：{t}', least_: '{n}说得最少：{t}', long_: '{n}：{t}', none_: '还没有人开始计时',
+  little: '说得少', littleSay: '{n}：说得还少', gap: '', minutes: '{n}分钟', and: '和', others: '{n}等{c}人', comma: '、', you: '你', most_: '{n}说得最多：{t}', least_: '{n}说得最少：{t}', long_: '{n}：{t}', none_: '还没有人开始计时',
   joins: '有人加入', finish: '结束会议', takeOut: '移除一位', back: '返回', keysMore: '轻点：选择   滑动：移动',
   right: '听对了吗？', keysSure: '轻点：对   滑动：重新说', keysSplit: '轻点：对   上滑：重新说   下滑：分开', keysTogether: '轻点：对   上滑：重新说   下滑：合起来', there: '{n}已经在了。要是另一位，请说“另一个{n}”。', whom: '移除谁？', keysOut: '轻点：移除   滑动：移动', keysBack: '轻点：返回   滑动：移动', out: '{n}已移除。',
   came: '谁来了？', sayOne: '轻点，然后说出名字。', fromNow: '人均时间从现在开始算。', keysJoin: '轻点：说话   上滑：返回   下滑：不用名字', hintJoin: '说名字，比如：小周', here: '{n}加入了，从现在算起。', noName: '没有听到名字。轻点再试。',

@@ -6,6 +6,7 @@
 //   sure/numbers.mjs  numbers as they are said, and exact fractions      sure/sums.mjs    sums, tips, splitting
 //   sure/units.mjs    units, and what a cup of flour weighs              sure/picks.mjs   coin, dice, a number, a card
 //   sure/times.mjs    the time, dates, counting days                     sure/cities.mjs  places and their clocks
+//   sure/bands.mjs    bands of day and night for the glasses: here and up to three cities
 import { createHash } from 'node:crypto';
 import { isChinese } from '../lib.mjs';
 import { lengthOfTime } from './said.mjs';
@@ -13,7 +14,9 @@ import { enSum, zhSum, goOn, zhGoOn, first, isMoney } from './sure/sums.mjs';
 import { enUnits, zhUnits } from './sure/units.mjs';
 import { enTimes, zhTimes, zoneName } from './sure/times.mjs';
 import { enPick, zhPick } from './sure/picks.mjs';
+import { bandsEn, bandsZh } from './sure/bands.mjs';
 
+const FOREIGN = /[^\x20-\x7e‘’´“”–−×÷²³½¼¾⅓⅔⅛⅜⅝⅞⁄°€£¥√áãéíóúüñ]/;
 const LONGEST = 200;                       // characters: a longer question is about more than a sum
 const LEAD = /^(?:(?:hey|hi|hello|ok|okay|so|well|um|uh|and|now|then|please|alright|all right|quick question|excuse me|just)[\s,.!:]+)+/i;
 const ASKING = /^(?:(?:can|could|would|will) you (?:please |quickly |just )*(?:tell me |give me |help me |work out |calculate |figure out |compute |convert )?|(?:please )?(?:tell me|give me) |do you know |i (?:want|need|would like) to know |i'd like to know |(?:i |we )?(?:want|need)(?: you)? to (?=convert|calculate|split|flip|roll|pick|toss|work out)|let's |let us )/i;
@@ -26,10 +29,13 @@ async function simplified(text) {
   try { converter ??= (await import('opencc-js')).Converter({ from: 'tw', to: 'cn' }); return converter(text); } catch { return text; }
 }
 
+/** The sentence without its lead-in, its "please" and its full stop. */
+const enBare = (text) => text.replace(/[‘’´`]/g, "'").replace(/[“”]/g, '"').replace(/(\d)-(?=\d+\/\d+(?![\d/-]))/g, '$1 ').replace(/\s+/g, ' ').trim().replace(LEAD, '').replace(ASKING, '').replace(LEAD, '').replace(/[\s,]+please[.!?]*$/i, '').replace(/[\s.!?]+$/, '');
+
 function english(text, ctx) {
   // "What is One Plus 12?" is a telephone
   if (/\bOne ?Plus\b/.test(text) || (/^(?:what(?:'s| is) )?(?:the )?one ?plus (?:[3-9]|1[0-5]|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen)[?.!]*$/i.test(text.trim()))) return null;
-  const raw = text.replace(/[‘’´`]/g, "'").replace(/[“”]/g, '"').replace(/(\d)-(?=\d+\/\d+(?![\d/-]))/g, '$1 ').replace(/\s+/g, ' ').trim().replace(LEAD, '').replace(ASKING, '').replace(LEAD, '').replace(/[\s,]+please[.!?]*$/i, '').replace(/[\s.!?]+$/, '');
+  const raw = enBare(text);
   if (!raw) return null;
   // "(tell me) what 7 times 8 is"
   const s = raw.toLowerCase().replace(/^(?:what|how much) (?!is |are |does |do |time |day |date |year |month |week )(.+) is$/, 'what is $1'), equals = / ?= ?\??$/.test(s);
@@ -58,10 +64,13 @@ function english(text, ctx) {
 }
 
 const ZH_LEAD = /^(?:请问一下|请问|请你|请|麻烦你?|帮我|帮忙|你能|能不能|可以|可不可以|告诉我|你知道|我想知道|那么|那|嗯|呃|好的?|嘿|你好)[,，。\s]*/u;
-async function chinese(text, ctx) {
+async function zhBare(text) {
   let s = (await simplified(text)).replace(/[，]/g, ',').replace(/[？！。?!]+\s*$/u, '').replace(/％/g, '%').replace(/（/g, '(').replace(/）/g, ')').replace(/＝/g, '=').trim();
   for (let was; was !== s;) { was = s; s = s.replace(ZH_LEAD, ''); }
-  s = s.replace(/\s+/g, '').replace(/(?:呢|啊|呀|谢谢|吧)$/u, '').replace(/[,。]$/, '');
+  return s.replace(/\s+/g, '').replace(/(?:呢|啊|呀|谢谢|吧)$/u, '').replace(/[,。]$/, '');
+}
+async function chinese(text, ctx) {
+  const s = await zhBare(text);
   if (!s) return null;
   const pick = zhPick(s, ctx.random);
   if (pick) return { text: pick, chance: true };
@@ -70,7 +79,7 @@ async function chinese(text, ctx) {
   const units = zhUnits(s.replace(/^我(?:的)?身高/u, ''), ctx);
   if (units) return { text: units };
   const rate = first(s, '(?<a>.+?)(?:是|等于|换成|兑换成|换|兑|合)(?:多少|几)(?<to>人民币|美元|美金|欧元|英镑|日元|日圆|港币|台币|韩元)');
-  if (rate && isMoney(rate.a, true)) return { text: '我没有汇率：那需要联网。', plain: true };
+  if (rate && isMoney(rate.a, true)) return { text: '查汇率要联网，我做不到。', plain: true };
   let core = s.replace(/^(?:算一下|算一算|算算|计算一下|计算|算)[,:：]?/u, ''), asked = core !== s;
   const end = core.replace(/(?:,)?(?:一共|总共)?(?:(?:等于|是|得|为|有|要付|要|该付|付|给|=)*(?:多少钱|多少|几块钱|几)|等于|=|的?结果(?:是多少|是什么)?)$/u, '');
   if (end !== core) { asked = true; core = end; }
@@ -89,7 +98,16 @@ export async function workOut(text, { now = Date.now(), zone, before = '', rando
   if (!text || text.length > LONGEST || /\n/.test(text)) return null;
   const ctx = { now, zone: zoneName(zone) || Intl.DateTimeFormat().resolvedOptions().timeZone, before, random, taiwan };
   if (isChinese(text)) return chinese(text, ctx);
-  return /[^\x20-\x7e‘’´“”–−×÷²³½¼¾⅓⅔⅛⅜⅝⅞⁄°€£¥√áãéíóúüñ]/.test(text) ? null : english(text, ctx);
+  return FOREIGN.test(text) ? null : english(text, ctx);
+}
+
+/** The same sentence, when it asks for the bands of day and night: the answer with the clocks for the glasses
+ *  (zones), or what has to be said about a name; else the answer of workOut as it was. */
+export async function withBands(text, hit, { now = Date.now(), zone } = {}) {
+  text = String(text ?? '').trim();
+  if (!text || text.length > LONGEST || /\n/.test(text) || (!isChinese(text) && FOREIGN.test(text))) return hit;
+  const ctx = { now, zone: zoneName(zone) || Intl.DateTimeFormat().resolvedOptions().timeZone };
+  return (isChinese(text) ? bandsZh(await zhBare(text), ctx, hit) : bandsEn(enBare(text), ctx, hit)) ?? hit;
 }
 
 // The next sum may go on only from an answer that was worked out here, not from a line of the model's (or
@@ -119,6 +137,12 @@ export function changed(text, before) {
 /** "Flip it again", "roll again" after a coin or a die: the last question once more, or ''. */
 const again = (text, before) => (/^(?:and )?(?:(?:flip|toss|throw|roll|pick|draw|choose)(?: it| them| one| another(?: one)?)?(?: again| once more)|(?:再|重新)(?:抛|掷|扔|选|抽|来)一?(?:次|个|张))[\s.!。！]*$/iu.test(String(text).trim()) ? String(before ?? '') : '');
 
+/** The words of the bands in the characters the wearer reads. */
+async function inScript(zones, ctx) {
+  const say = (t) => (t ? ctx.script(t) : t);
+  return { ...zones, head: await say(zones.head), answer: await say(zones.answer), places: await Promise.all(zones.places.map(async (p) => ({ ...p, name: await say(p.name) }))) };
+}
+
 export default {
   name: 'sure',
   group: 'ask',
@@ -132,9 +156,10 @@ export default {
   async match(text, ctx) {
     try {
       const talk = ctx.talk?.() ?? [], last = ours(talk.at(-1)?.content), more = { zone: ctx.zone, before: last ? on : '', taiwan: ctx.lang === 'zh-Hant' };
-      const hit = await workOut(text, more);
+      const answer = async (q) => withBands(q, await workOut(q, more), more);
+      const hit = await answer(text);
       const question = !hit && last && (byChance ? again(text, talk.at(-2)?.content) : changed(text, talk.at(-2)?.content));
-      const next = question && await workOut(question, more);
+      const next = question && await answer(question);
       return next ? { ...next, question } : hit;
     } catch { return null; }                                              // a fault in here must not cost the person the model's answer
   },
@@ -144,8 +169,9 @@ export default {
     on = asked.on ?? '';
     byChance = Boolean(asked.chance);
     ctx.keepInTalk(asked.question ?? ctx.text, kept);               // so that "and in miles?" can be asked of the model
+    const more = asked.zones && ctx.tools ? { tool: await inScript(asked.zones, ctx) } : {};
     if (asked.plain) return { reply: `${asked.text}${ctx.mark ? `\n${ctx.mark}` : ''}` };
     const mark = asked.chance ? (ctx.zh ? '（随机）' : '(by chance)') : ctx.zh ? '（算出来的）' : '(worked out)';
-    return { reply: `${asked.text}\n\n${mark}${ctx.mark ? `\n${ctx.mark}` : ''}` };
+    return { reply: `${asked.text}\n\n${mark}${ctx.mark ? `\n${ctx.mark}` : ''}`, ...more };
   },
 };

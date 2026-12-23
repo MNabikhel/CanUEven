@@ -15,7 +15,7 @@ import { connectorsFor } from '../connectors/index.mjs';
 export const LOOK_MS = 20000;
 const WRITE_MS = 90000;                    // our own tools: the model may write a quiz, steps or a list. A way can carry its own limit, ms
 /** What the page does without opening the tool. */
-const QUIETLY = { timer: ['start', 'stop', 'pause', 'resume', 'restart', 'add'], focus: ['stop', 'pause', 'resume'], list: ['start', 'add'] };
+const QUIETLY = { timer: ['start', 'stop', 'pause', 'resume', 'restart', 'add'], focus: ['stop', 'pause', 'resume'], list: ['start', 'add', 'change'] };          // change: only lines that come off (own.mjs)
 const AT_ONCE = 3, MOST_LINES = 6, MOST_MATERIAL = 5000;
 export const within = (ms, what, cancel) => { let t; return Promise.race([what, new Promise((_, no) => { if (cancel?.aborted) no(Object.assign(new Error('stopped'), { code: 'stopped' })); t = setTimeout(() => no(Object.assign(new Error('late'), { code: 'late' })), ms); cancel?.addEventListener('abort', () => no(Object.assign(new Error('stopped'), { code: 'stopped' })), { once: true }); })]).finally(() => clearTimeout(t)); };
 const cut = (s, most) => { const all = [...String(s)]; return all.length > most ? `${all.slice(0, most - 3).join('').trimEnd()}...` : String(s); };
@@ -45,7 +45,7 @@ export async function carryOut(planned, ctx) {
   const written = [];
   const commit = async (i, r) => {
     let done = await r.commit();
-    if (!done.ok) { const again = await r.way.go().catch(() => null); done = again?.commit ? await again.commit() : { ok: false }; if (done.ok) Object.assign(r, again); }
+    if (!done.ok) { const again = await r.way.go().catch(() => null); done = again?.commit && !again.less ? await again.commit() : { ok: false }; if (done.ok) Object.assign(r, again); }   // one that would now take something away is not written without a tap
     const rec = done.ok ? { i, r, stands: done.stands ?? (async () => true) } : null;
     if (rec) written.push(rec);
     return rec;
@@ -75,11 +75,17 @@ export async function carryOut(planned, ctx) {
     const r = results[i];
     if (!r?.commit) return;
     if (r.less) {                                                          // it takes something away: that waits for a tap
-      out.next.push(offerOwn({ connector: nameOf(r.of, ctx), title: ctx.zh ? '会删除内容' : 'This takes something away', lines: [steps[i].part ?? ''], removes: true }, async (c) => (!mayUse(c.folder)(r.of.id) ? { ok: false, en: words({ zh: false }).off(r.of.name), zh: words({ zh: true }).off(r.of.zh || r.of.name) } : await tapped(i, r, c) ? { ok: true } : { ok: false, en: words({ zh: false }).newer(r.of.name), zh: words({ zh: true }).newer(r.of.zh || r.of.name) })));
+      out.next.push(offerOwn({ connector: nameOf(r.of, ctx), title: ctx.zh ? '会删除内容' : 'This takes something away', lines: [steps[i].part ?? ''], removes: true }, async (c) => {
+        const no = (what) => ({ ok: false, en: words({ zh: false })[what](r.of.name), zh: words({ zh: true })[what](r.of.zh || r.of.name) });
+        if (!mayUse(c.folder)(r.of.id)) return no('off');
+        try { return await tapped(i, r, c) ? { ok: true } : no('newer'); } catch { return no('notSaved'); }   // not written: not "it may have been done"
+      }));
       r.reply = say.tap;
       return;
     }
-    const rec = await commit(i, r);
+    // a write that fails must not throw: the parts written before it would be reported as failed, and said again
+    let rec;
+    try { rec = await commit(i, r); } catch { delete r.reply; r.trouble = say.notSaved(nameOf(r.of, ctx)); return; }
     if (!rec) { delete r.reply; r.trouble = say.newer(nameOf(r.of, ctx)); return; }
     out.undos.unshift({
       name: nameOf(r.of, ctx), app: r.of.id, gone: () => rec.gone === true, buried: () => rec.buried === true, stands: (c) => rec.stands(c),

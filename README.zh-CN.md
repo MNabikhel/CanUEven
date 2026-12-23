@@ -28,6 +28,8 @@
 
 <p align="center"><a href="docs/apps.md"><picture><source media="(max-width: 600px)" srcset="docs/readme/apps-tall.png"><img src="docs/readme/apps.png" width="830" alt="八个自带应用的示例画面：Next Meeting、Time Plan、Speaking Time、Day Board、Friend Sky、Focus Tree、Look Up 和 Spin It"></picture></a></p>
 
+**自带 28 个应用。** **几点下班**（Home By）告诉你今天几点能真正下班，并把一天画成一条时间带：会议、还要做的事和下班时间。其他应用能显示你的一周、开会时谁说了多久，或者你所在城市上空的行星。
+
 **说出你想要的，得到你自己的应用。** 试试 “Make me an app that counts my push-ups”。电脑上的小模型常常做不成（我们的测试里 8 个简单愿望做对了 3 个），Claude 和 ChatGPT 还没有试过。[全部应用](docs/apps.md)
 
 ## 不只是回答
@@ -38,7 +40,7 @@
 <img src="docs/readme/chat.png" width="270" alt="在电脑上问聊天框：在哪里添加日历？">
 </p>
 
-可以一次说几件事；之后向上滑动，撤回对清单、计时器和应用的改动。发送、花钱、删除应用或笔记，以及对已连接服务的任何改动，都要等你轻点确认。电脑上的聊天框不用眼镜也能用。
+可以一次说几件事；之后向上滑动，撤回对清单、计时器和应用的改动。只下了一个指令时，说“撤销”可以撤回计时器或清单的改动；“算了”只取消还在等你轻点确认的事。发送、花钱、删除应用或笔记，以及对已连接服务的任何改动，都要等你轻点确认。电脑上的聊天框不用眼镜也能用。
 
 ## 开始使用
 
@@ -73,7 +75,7 @@
 **连接手机**（与电脑同一个 Wi-Fi）：
 1. 只需一次：用 Even 应用的账号登录 [hub.evenrealities.com](https://hub.evenrealities.com)，然后彻底关闭应用再打开。
 2. 在 Even 应用里：**Even Hub**、**Scan QR**，扫电脑上的二维码，并允许使用麦克风。
-3. 眼镜上显示“轻点并提问”。轻点，提问，再轻点。双击返回。
+3. 眼镜上显示“轻点提问”。轻点，提问，再轻点。双击返回。
 
 以后每天：双击启动文件，再扫码。电脑别睡眠，手机保持解锁并开着 Even 应用。
 
@@ -93,7 +95,7 @@
 
 ## 测试过什么，没测过什么
 
-用模拟程序做的自动检查在 Linux、Windows 和 macOS 上运行。眼镜部分只在 Linux 上用 Even 的模拟器试过。**没有人试过：** 真的 G2 眼镜或真手机上的 Even 应用、在 Mac 或 Windows 电脑上亲手使用 CanUEven、LM Studio 自己的窗口、真实的 VPN、付费的云端密钥、真实的日历或其他账号、真实的微软登录，也没有人故意攻击过应用所在的隔离环境。中文文字没有母语者读过。助手和聊天框还没有用真实模型试过。[详情](docs/tested.md)。
+用模拟程序做的自动检查在 Linux 上运行过。GitHub 设置为在它自己的 Linux、Windows 和 Mac 机器上也运行这些检查，结果见本页底部的徽章。眼镜画面的一部分在 Linux 上用 Even 的模拟器试过，最新版本没有整体试过。**没有人试过：** 真的 G2 眼镜或真手机上的 Even 应用、在 Mac 或 Windows 电脑上亲手使用 CanUEven、LM Studio 自己的窗口、真实的 VPN、付费的云端密钥、真实的日历或其他账号、真实的微软登录，也没有人故意攻击过应用所在的隔离环境。中文文字没有母语者读过。助手和聊天框还没有用真实模型试过。[详情](docs/tested.md)。
 
 ## 更新 CanUEven
 
@@ -120,6 +122,7 @@
 | `bridge/kept/my-words.txt` | 需要听准的名字 |
 | `bridge/kept/assistant.json` | 你为助手关掉的项目 |
 | `bridge/kept/connectors.json` | 你连接过的服务及其登录信息 |
+| `bridge/kept/forgot-at` | 你上次说“忘掉一切”的时间，别无其他 |
 
 </details>
 
