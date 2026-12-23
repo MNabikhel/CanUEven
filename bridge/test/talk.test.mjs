@@ -394,6 +394,8 @@ test('"never mind", "cancel that", "scratch that", "撤销": the order just give
   // nothing was ordered: a timer that runs stays, whatever is said
   await say('set a pasta timer for ten minutes'); await say('why are bananas good for you');
   for (const said of ['never mind', 'cancel that', 'forget that', 'scratch that', '不用了', '取消', '撤销', '算了']) { await say(said); assert.deepEqual(timers(), ['pasta'], `after an answer: ${said}`); }
+  // never a bare "OK" to a wish to cancel: it would sound as if the older timer were gone
+  for (const said of ['cancel that', 'scratch that', '取消']) assert.match((await say(said)).reply, /To stop the timer, say: stop the timer|停止计时器/, said);
   await clear();
 
   for (const said of ['never mind', 'cancel that', 'scratch that', '取消', '撤销', '不用了', '算了']) {
