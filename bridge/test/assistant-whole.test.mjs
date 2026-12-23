@@ -15,15 +15,15 @@ import { takenBack, onlyAsks } from '../assistant/whole.mjs';
 
 const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'assistant-whole-'));
 after(() => fs.rmSync(folder, { recursive: true, force: true }));
-const say = async (text) => {
+const say = async (text, there = {}) => {
   forget();
   const zh = /\p{Script=Han}/u.test(text), ctx = { text, zh, lang: zh ? 'zh' : 'en', cfg: { provider: { cloud: false, name: 'LM Studio' }, llmUrl: 'http://127.0.0.1:1234/v1', builder: {} }, script: async (t) => t, encrypted: true, tools: true, typed: true,
-    about: null, mark: '', zone: '', folder, appsFolder: folder, talk: () => [], keepInTalk() {}, stay() {}, features: FEATURES, apps: () => 0, maker: { names: () => [], answering: () => false, passed() {}, jobs: () => [], current: () => ({}) }, write: async () => 'NONE' };
+    about: null, mark: '', zone: '', folder, appsFolder: folder, talk: () => [], keepInTalk() {}, stay() {}, ...there, features: FEATURES, apps: () => 0, maker: { names: () => [], answering: () => false, passed() {}, jobs: () => [], current: () => ({}) }, write: async () => 'NONE' };
   ctx.later = () => ctx;
   const hit = await featureFor(text, ctx);
   if (!hit) return null;
   const r = await hit.feature.run(hit.asked, ctx), t = r.tool, all = [...(t?.kind === 'did' ? t.also ?? [] : t ? [t] : []), ...(r.also ?? []).map((a) => a.tool)];
-  return { reply: r.reply, did: all.flatMap((x) => (x.kind === 'timer' ? (x.timers ?? [x]).map((y) => `${x.do} ${y.seconds ?? ''} ${y.label ?? ''}`.trim()) : x.kind === 'list' ? [`${x.do} ${x.items.join(', ')}`] : [x.kind])) };
+  return { reply: r.reply, did: all.flatMap((x) => (x.kind === 'timer' ? (x.timers ?? [x]).map((y) => `${x.do} ${y.seconds ?? ''} ${y.label ?? ''}`.trim()) : x.kind === 'list' ? [`${x.do} ${(x.items ?? x.off).join(', ')}`] : [x.kind])) };
 };
 
 test('a question about two things changes nothing', async () => {
@@ -92,4 +92,11 @@ test('a calendar that is switched off is named, beside the order that is done', 
     ['设一个十分钟的计时器，明天我的日历上有什么', ['start 600'], /“日历”对助手已关闭/]]) {
     const r = await say(text); assert.deepEqual(r.did, did, text); assert.match(r.reply, off, text);
   }
+});
+test('an order and a line to take off the list: both are done, when there is a list', async () => {
+  for (const [text, item] of [['Set a timer for ten minutes and remove milk from my list', 'milk'], ['take the milk off my list and set a timer for ten minutes', 'milk'], ['计时十分钟，再把牛奶从清单删掉', '牛奶']]) {
+    const r = await say(text, { has: ['list'] });
+    assert.deepEqual([...r.did].sort(), [`change ${item}`, 'start 600'].sort(), text); assert.doesNotMatch(r.reply, /Not done|没有做/, text);
+  }
+  assert.match((await say('Set a timer for ten minutes and clear my shopping list', { has: ['list'] })).reply, /Not done: clear my shopping list/);
 });
