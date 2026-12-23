@@ -1213,7 +1213,7 @@ async function languageGuess({ tf, asr }, sound, allowed) {
 let scripts = null;
 // Where the converter writes a wrong or unusual character. Answers and a person's own notes pass through here: only what
 // cannot change what a sentence means belongs in this list, never one word for another (the screens have their own list).
-const CHARACTERS = [[/臺/g, '台'], [/賬/g, '帳'], [/版本里(?!程)/g, '版本裡'], [/加里面(?!包)/g, '加裡面']];
+const CHARACTERS = [[/臺/g, '台'], [/賬/g, '帳'], [/版本里(?!程)/g, '版本裡'], [/加里面(?!包)/g, '加裡面'], [/“/g, '「'], [/”/g, '」']];
 async function loadScripts() {
   try {
     scripts ??= await import('opencc-js').then((o) => ({
