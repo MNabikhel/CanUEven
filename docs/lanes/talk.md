@@ -2,6 +2,18 @@
 
 For the main chat. The older notes are in `talk-handover.md`.
 
+## Second round (the main chat's list, after lane-people's 420 moments)
+
+- A dictated note stays whole; a list for something else no longer loses the shopping list ("undo" brings it back, until the next change).
+- Spoken corrections ("no wait, make that twelve", "move it to four", "no, make it oat milk"): only right after the sentence that set it.
+- Reminders for another day: need the notes switch and a tap, survive a restart, show as missed; ring only while the app is open; no repeats; not listed on the computer.
+- Stopwatch, counting, several reminders in one sentence, "close"/"go back", questions about a timer by its name.
+- Bigger letters: answers only (the glasses' text has one size).
+- `npm test` at 3e28bb7 with accb13a merged: 2823 pass, 0 fail, 3 skipped, 10 todo. Not tried in the simulator or on glasses; the second round has not had a wearer-style review.
+- docs/security.md was edited for the reminders (main chat to check). README not updated.
+
+The sections below describe the first round; where they differ, this one is newer.
+
 ## What a person can do now
 
 Say it the way people talk, in English or Chinese. No model is asked for these.
