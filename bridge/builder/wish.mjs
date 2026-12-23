@@ -86,7 +86,7 @@ const ASKS = /[?？吗嗎呢]$|^(?:what(?:'s| is| are| was| time| day)?|who|whos
 // "How many glasses I drink" says what to count; "how many glasses did I drink" asks
 const TELLS = /^(?:(?:what|where|when|who)|how(?: (?:many|much|long|often|far)(?: (?!(?:is|are|was|were|do|does|did|can|could|will|would|shall|should|may|might|must|have|has|had)\b)[\w'-]+){0,3})?) (?:i|we)\b[^?？]*$/i;
 // Plainly no answer to a question about an app: something private, or "what about my ...". Short on purpose.
-const PRIVATE = /\b(?:password|passcode|pass ?word|pin(?: code| number)? is|social security|(?:account|card|credit card|phone|passport) number)\b|^(?:(?:and|so|ok|okay)[\s,]+)?(?:how|what) about (?:my|our)\b|密码|密碼|卡号|卡號|账号|帳號|身份证|身分證/i;
+const PRIVATE = /(?:\d[ -]?){13,19}|\bpin(?: code| number)?(?: is\b| ?:| (?=\d{4}))|\b(?:(?:password|passcode|pass ?word)(?!s? (?:generator|manager|maker|app)\b)|social security|(?:account|card|credit card|phone|passport) number)\b|^(?:(?:and|so|ok|okay)[\s,]+)?(?:how|what) about (?:my|our)\b|(?:密码|密碼)(?!生成|产生|產生|管理)|卡号|卡號|账号|帳號|身份证|身分證/i;
 export const notForBuilder = (text) => PRIVATE.test(tidy(text));
 /** The tap on "Use this as the answer?" says this, and it can be typed. */
 export const YES_ANSWER = /^(?:answer|回答)\s*[:：]\s*/i;
@@ -164,9 +164,9 @@ const about = (s, near) => {
 
 // A meeting in their diary that is moved or called off, not a line on the app's screen ("move the meeting list to the top")
 const DIARY = String.raw`(?:meeting|appointment|call|lunch|dinner|flight|reservation)(?! (?:list|title|line|text|button|icon|count|reminder|times?\b))`;
-const WHEN = String.raw`(?:\d{1,2}(?::\d\d)?(?: ?[ap]\.?m\.?)?|(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?: o'?clock| thirty| fifteen| [ap]m)?|noon|midnight|today|tonight|tomorrow|next week|(?:next )?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday))\b`;
+const WHEN = String.raw`(?:\d{1,2}(?::\d\d)?(?: ?[ap]\.?m\.?)?|(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?: o'?clock| thirty| fifteen| [ap]m)?|noon|midnight|today|tonight|tomorrow|next week|(?:next )?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday))\b(?!(?:'s)? (?:lines?|rows?|columns?)\b)`;
 const DIARY_MOVED = new RegExp(String.raw`^(?:(?:can|could|would) you )?(?:(?:move|reschedule|push(?: back)?|put off|postpone|shift)\b.*\b${DIARY}\b.*\b(?:to|until|till) ${WHEN}|(?:cancel|reschedule|postpone|put off) (?:my|the|that|our) (?:[\w':]+ ){0,4}?${DIARY}(?: (?:with [\p{L} ]{1,30}|today|tomorrow|tonight))?$)`
-  + String.raw`|(?:会议|會議|开会|開會|预约|預約)[^，,]{0,6}(?:改到|挪到|推迟到|推遲到|提前到)|^(?:请|請|帮我|幫我)?取消[^，,]{0,8}(?:会议|會議|预约|預約)$`, 'iu');
+  + String.raw`|(?:会议|會議|开会|開會|预约|預約)[^，,]{0,6}(?:改到|挪到|推迟到|推遲到|提前到)(?=明|后天|後天|今|周|週|星期|礼拜|禮拜|下(?:周|週|个|個|午|星期)|上午|中午|晚上|[\d一二两兩三四五六七八九十]+(?:点|點|号|號|月|:))|^(?:请|請|帮我|幫我)?取消[^，,]{0,8}(?:会议|會議|预约|預約)$`, 'iu');
 
 /** Is this sentence about an app that is there? names: [{ id, name }] of all glasses apps; current: the
  *  id of the one looked at last, or ''; open: it is on the display, or was a moment ago.
