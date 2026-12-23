@@ -1,0 +1,127 @@
+{
+ "id": "r12a",
+ "who": "Taxi driver, first evening on the late shift, plain blunt talk",
+ "lang": "en",
+ "setup": {
+  "ai": "local",
+  "workiq": false,
+  "notes": false
+ },
+ "steps": [
+  {
+   "do": "say",
+   "text": "right then what can this thing do for me",
+   "expect": "A short list of what it can do"
+  },
+  {
+   "do": "say",
+   "text": "give us a shout in quarter of an hour, me meter on the bay runs out",
+   "expect": "A 15 minute timer starts"
+  },
+  {
+   "do": "say",
+   "text": "what's eighteen quid fifty plus four quid",
+   "expect": "The exact total, 22.50"
+  },
+  {
+   "do": "say",
+   "text": "fare was thirty seven sixty split three ways what's each",
+   "expect": "The exact share, about 12.53"
+  },
+  {
+   "do": "say",
+   "text": "how long left on that parking one",
+   "expect": "Time left on the running timer"
+  },
+  {
+   "do": "say",
+   "text": "stick another one on for forty five minutes call it my break",
+   "expect": "A second timer of 45 minutes named break"
+  },
+  {
+   "do": "say",
+   "text": "scrap the parking one",
+   "expect": "Only the parking timer is cancelled, the break one stays"
+  },
+  {
+   "do": "say",
+   "text": "remember the lady in the green coat left her umbrella in the back",
+   "expect": "Either kept, or told plainly that keeping is off and how to switch it on; no claim it was saved if not"
+  },
+  {
+   "do": "say",
+   "text": "what's the time in Lagos at the minute",
+   "expect": "The time in Lagos"
+  },
+  {
+   "do": "say",
+   "text": "how d'you get to the airport from the old town without the ring road",
+   "expect": "The question reaches the model and an answer is shown"
+  },
+  {
+   "do": "say",
+   "text": "nah shorter than that",
+   "expect": "The last answer again, shorter"
+  },
+  {
+   "do": "say",
+   "text": "count me tips tonight, make us an app for that",
+   "expect": "An app for counting tips starts being built, and it says so"
+  },
+  {
+   "do": "say",
+   "text": "what's seven times eight while you're at it",
+   "expect": "56, answered while the app is still building"
+  },
+  {
+   "do": "wait",
+   "text": "20",
+   "expect": "The display says when the app is ready, or how the build went"
+  },
+  {
+   "do": "say",
+   "text": "show me me apps",
+   "expect": "The list of apps, with the new one if it was built"
+  },
+  {
+   "do": "double_tap",
+   "text": "",
+   "expect": "One step back, the list closes"
+  },
+  {
+   "do": "say",
+   "text": "start captions",
+   "expect": "Captions start and the display shows they are on"
+  },
+  {
+   "do": "double_tap",
+   "text": "",
+   "expect": "Captions stop"
+  },
+  {
+   "do": "say",
+   "text": "interpret Polish, got a fella here hasn't got much English",
+   "expect": "An interpreter for Polish opens"
+  },
+  {
+   "do": "double_tap",
+   "text": "",
+   "expect": "The interpreter closes, back to the first screen"
+  },
+  {
+   "do": "say",
+   "text": "have I got anything on tomorrow",
+   "expect": "No calendar is connected: told so plainly and what to do, nothing made up"
+  },
+  {
+   "do": "say",
+   "text": "read me that last one again",
+   "expect": "The last answer is shown again, or a plain word about what can be repeated"
+  },
+  {
+   "do": "say",
+   "text": "right forget the lot, someone else is driving this cab next",
+   "expect": "Conversation and timers are cleared and it says so"
+  }
+ ]
+}

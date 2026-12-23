@@ -1,0 +1,127 @@
+{
+ "id": "r12c",
+ "who": "Choir director after rehearsal, chatty and precise, uses ChatGPT with their own key",
+ "lang": "en",
+ "setup": {
+  "ai": "chatgpt",
+  "workiq": false,
+  "notes": false
+ },
+ "steps": [
+  {
+   "do": "type",
+   "text": "Hello, I've just switched this on. Is anything I ask leaving my computer?",
+   "expect": "It is clear that questions go to ChatGPT (OpenAI) over the internet"
+  },
+  {
+   "do": "say",
+   "text": "Lovely. Could you give me five minutes on the clock for the tea break?",
+   "expect": "A 5 minute timer starts"
+  },
+  {
+   "do": "say",
+   "text": "If we've got thirty two singers and each music copy is four pounds twenty five, what am I spending?",
+   "expect": "The exact figure, 136.00"
+  },
+  {
+   "do": "say",
+   "text": "Can you suggest a gentle warm up for tired altos on a winter evening?",
+   "expect": "The question reaches ChatGPT and an answer is shown"
+  },
+  {
+   "do": "say",
+   "text": "Tell me a bit more about the second one.",
+   "expect": "A follow-up on the same answer"
+  },
+  {
+   "do": "say",
+   "text": "Sorry, I meant sopranos, not altos.",
+   "expect": "The answer is redone for sopranos"
+  },
+  {
+   "do": "swipe_down",
+   "text": "",
+   "expect": "Next page of the answer if there is one, nothing breaks"
+  },
+  {
+   "do": "say",
+   "text": "Keep in mind that Margaret can't stand on the risers.",
+   "expect": "Either kept, or told plainly that keeping is off; never claims it went to ChatGPT"
+  },
+  {
+   "do": "say",
+   "text": "Open my talk",
+   "expect": "Opens the talk notes, or says there is none yet and where to add one"
+  },
+  {
+   "do": "double_tap",
+   "text": "",
+   "expect": "Back to the first screen"
+  },
+  {
+   "do": "say",
+   "text": "I need a tick list for the concert: chairs, programmes, piano tuned, raffle tickets.",
+   "expect": "A checklist with four items"
+  },
+  {
+   "do": "tap",
+   "text": "",
+   "expect": "The first item is ticked or the selection acts"
+  },
+  {
+   "do": "swipe_down",
+   "text": "",
+   "expect": "Moves to the next item"
+  },
+  {
+   "do": "double_tap",
+   "text": "",
+   "expect": "Checklist closes"
+  },
+  {
+   "do": "credit_out",
+   "text": "",
+   "expect": "Nothing visible yet; the stand-in now refuses"
+  },
+  {
+   "do": "say",
+   "text": "What's a good Italian word for singing more sweetly?",
+   "expect": "Told plainly that the OpenAI account is out of credit and what to do, no made-up answer"
+  },
+  {
+   "do": "say",
+   "text": "How long is left on the tea break?",
+   "expect": "The timer still answers without the cloud"
+  },
+  {
+   "do": "say",
+   "text": "And what's ninety divided by four?",
+   "expect": "22.5, worked out without the cloud"
+  },
+  {
+   "do": "credit_back",
+   "text": "",
+   "expect": "The stand-in answers again"
+  },
+  {
+   "do": "say",
+   "text": "Try again: the Italian for more sweetly, please.",
+   "expect": "The question reaches ChatGPT and an answer is shown"
+  },
+  {
+   "do": "say",
+   "text": "Make me an app that counts how many times we restart a bar.",
+   "expect": "An app starts being built, or it says plainly what is needed"
+  },
+  {
+   "do": "wait",
+   "text": "20",
+   "expect": "The display says how the build went"
+  },
+  {
+   "do": "say",
+   "text": "Forget everything, please. Good night.",
+   "expect": "Conversation and timers cleared; honest that what OpenAI already received cannot be cleared from here, if it mentions it"
+  }
+ ]
+}

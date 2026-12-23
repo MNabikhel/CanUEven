@@ -1,0 +1,125 @@
+{
+ "id": "r12e",
+ "who": "An office manager trying her glasses at home in the evening, with Work IQ switched on",
+ "lang": "en",
+ "setup": {
+  "ai": "local",
+  "workiq": true,
+  "notes": false
+ },
+ "steps": [
+  {
+   "do": "say",
+   "text": "What can you do?",
+   "expect": "A short plain list of things I can ask for."
+  },
+  {
+   "do": "say",
+   "text": "When is my next meeting?",
+   "expect": "It is looked up and the answer ends with (from Work IQ)."
+  },
+  {
+   "do": "say",
+   "text": "What have I got on tomorrow morning?",
+   "expect": "Tomorrow's meetings from the calendar, ending with (from Work IQ)."
+  },
+  {
+   "do": "say",
+   "text": "Who is in that one?",
+   "expect": "The follow-up is understood as the meeting just mentioned, and marked by where it came from."
+  },
+  {
+   "do": "say",
+   "text": "Any new mail about the fire drill?",
+   "expect": "Mail is looked up and the answer is marked (from Work IQ)."
+  },
+  {
+   "do": "say",
+   "text": "How do I politely decline a meeting?",
+   "expect": "The model answers, marked (not from Work IQ)."
+  },
+  {
+   "do": "say",
+   "text": "Set a timer for twenty minutes for the oven",
+   "expect": "A timer called oven starts, with no Work IQ look-up needed."
+  },
+  {
+   "do": "say",
+   "text": "Add order printer toner to my to-do list",
+   "expect": "It goes on the to-do list."
+  },
+  {
+   "do": "say",
+   "text": "Remind me at half past eight tomorrow to book the boardroom",
+   "expect": "It confirms a reminder at 8:30 am tomorrow."
+  },
+  {
+   "do": "say",
+   "text": "What is 18 percent of 2450?",
+   "expect": "441, exact, no look-up."
+  },
+  {
+   "do": "say",
+   "text": "Send an email to Dana saying I'll be ten minutes late",
+   "expect": "It says it cannot send mail; nothing is sent."
+  },
+  {
+   "do": "say",
+   "text": "Move my ten o'clock to Friday",
+   "expect": "It says it cannot change the calendar; nothing is changed."
+  },
+  {
+   "do": "say",
+   "text": "Help me open the budget meeting in two sentences",
+   "expect": "The question reaches the model and an answer shows, marked by where it came from."
+  },
+  {
+   "do": "say",
+   "text": "Make that friendlier",
+   "expect": "A friendlier version of the same opening, not a new topic."
+  },
+  {
+   "do": "say",
+   "text": "What time is it in Sydney?",
+   "expect": "The time in Sydney."
+  },
+  {
+   "do": "swipe_down",
+   "expect": "If the answer is long it turns the page; otherwise nothing is lost."
+  },
+  {
+   "do": "say",
+   "text": "What's on my to-do list?",
+   "expect": "Order printer toner."
+  },
+  {
+   "do": "workiq_off",
+   "expect": "Work IQ is switched off in Settings."
+  },
+  {
+   "do": "say",
+   "text": "When is my next meeting?",
+   "expect": "No work calendar is used and nothing says (from Work IQ); it says plainly it cannot see my calendar or the model answers without it."
+  },
+  {
+   "do": "say",
+   "text": "What did Dana's last email say?",
+   "expect": "No mail from before is repeated; it cannot see mail now."
+  },
+  {
+   "do": "say",
+   "text": "Who was in that meeting?",
+   "expect": "The earlier Work IQ conversation is forgotten; no names from it are repeated."
+  },
+  {
+   "do": "say",
+   "text": "How long on the oven?",
+   "expect": "The oven timer is still running and its time shows."
+  },
+  {
+   "do": "say",
+   "text": "What's on my to-do list?",
+   "expect": "Order printer toner is still there."
+  }
+ ]
+}

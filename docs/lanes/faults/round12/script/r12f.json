@@ -1,0 +1,125 @@
+{
+ "id": "r12f",
+ "who": "An older woman typing on the computer page on her first evening, before any AI is set up",
+ "lang": "en",
+ "setup": {
+  "ai": "none",
+  "workiq": false,
+  "notes": false
+ },
+ "steps": [
+  {
+   "do": "type",
+   "text": "Hello",
+   "expect": "A friendly reply, or a plain line that no AI is set up yet and what to do next."
+  },
+  {
+   "do": "type",
+   "text": "What can you do?",
+   "expect": "A short list that is honest about what works without an AI."
+  },
+  {
+   "do": "type",
+   "text": "What time is it?",
+   "expect": "The time now."
+  },
+  {
+   "do": "type",
+   "text": "What day is it on the 25th of December?",
+   "expect": "The weekday for 25 December, or a plain line that it needs an AI first."
+  },
+  {
+   "do": "type",
+   "text": "What is 12 plus 29?",
+   "expect": "41."
+  },
+  {
+   "do": "type",
+   "text": "Set a timer for 4 minutes for my egg",
+   "expect": "A timer called egg starts at four minutes."
+  },
+  {
+   "do": "type",
+   "text": "how long is left on my egg",
+   "expect": "The time left on the egg timer."
+  },
+  {
+   "do": "type",
+   "text": "Please remind me to take my tablets at 9 o'clock",
+   "expect": "It confirms a reminder at 9 and says whether morning or evening."
+  },
+  {
+   "do": "type",
+   "text": "Put bread and marmalade on my shopping list",
+   "expect": "Bread and marmalade are both on the list."
+  },
+  {
+   "do": "type",
+   "text": "Could you add stamps as well please",
+   "expect": "Stamps is added."
+  },
+  {
+   "do": "type",
+   "text": "What's on my list?",
+   "expect": "Bread, marmalade and stamps."
+  },
+  {
+   "do": "type",
+   "text": "I didnt mean stamps, take it off",
+   "expect": "Stamps is removed; the others stay."
+  },
+  {
+   "do": "type",
+   "text": "How do I make a Victoria sponge?",
+   "expect": "A plain line that answering needs an AI, and what to do next; no technical words."
+  },
+  {
+   "do": "type",
+   "text": "Who was the prime minister in 1970?",
+   "expect": "The same plain kind of help; no made-up answer and no error code."
+  },
+  {
+   "do": "type",
+   "text": "How do I set up the AI?",
+   "expect": "It points to the two ways on Home: LM Studio, or a key of her own."
+  },
+  {
+   "do": "type",
+   "text": "Ring my daughter",
+   "expect": "It says it cannot make calls."
+  },
+  {
+   "do": "type",
+   "text": "Remember that the spare key is with Joan next door",
+   "expect": "Keeping notes is off, so it says so and how to switch it on."
+  },
+  {
+   "do": "type",
+   "text": "Start a checklist: windows, back door, cooker, lights",
+   "expect": "A checklist of four items shows."
+  },
+  {
+   "do": "tap",
+   "expect": "Windows is ticked and the next item shows."
+  },
+  {
+   "do": "double_tap",
+   "expect": "The checklist closes."
+  },
+  {
+   "do": "type",
+   "text": "What is 20% off 35 pounds?",
+   "expect": "28 pounds."
+  },
+  {
+   "do": "type",
+   "text": "stop the egg timer",
+   "expect": "The egg timer is cancelled."
+  },
+  {
+   "do": "type",
+   "text": "Thank you, goodnight",
+   "expect": "A short kind reply or a calm line; nothing alarming."
+  }
+ ]
+}

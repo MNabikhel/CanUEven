@@ -1,0 +1,128 @@
+{
+ "id": "r12d",
+ "who": "A gardener in from the beds at dusk, planning tomorrow's jobs with muddy hands",
+ "lang": "en",
+ "setup": {
+  "ai": "local",
+  "workiq": false,
+  "notes": false
+ },
+ "steps": [
+  {
+   "do": "say",
+   "text": "Hello, what can you help me with?",
+   "expect": "A short plain list of things I can ask for."
+  },
+  {
+   "do": "say",
+   "text": "When should I prune my gooseberry bushes?",
+   "expect": "The question reaches the model and an answer shows."
+  },
+  {
+   "do": "say",
+   "text": "Say that shorter",
+   "expect": "The model is asked for a shorter version of the same answer."
+  },
+  {
+   "do": "say",
+   "text": "Set a timer for fifteen minutes called watering",
+   "expect": "A timer called watering starts at fifteen minutes."
+  },
+  {
+   "do": "say",
+   "text": "Set another one for five minutes for the kettle",
+   "expect": "A second timer called kettle starts; watering keeps running."
+  },
+  {
+   "do": "say",
+   "text": "How long have I got on the watering?",
+   "expect": "The time left on the watering timer, not the kettle."
+  },
+  {
+   "do": "say",
+   "text": "Add compost, twine and seed potatoes to my shopping list",
+   "expect": "Three separate items on the shopping list."
+  },
+  {
+   "do": "say",
+   "text": "And slug pellets",
+   "expect": "Slug pellets is added to the same list, or it asks which list; nothing odd happens."
+  },
+  {
+   "do": "say",
+   "text": "What is 3.5 times 1.2?",
+   "expect": "4.2, worked out exactly."
+  },
+  {
+   "do": "say",
+   "text": "Remind me at seven tomorrow morning to open the greenhouse",
+   "expect": "It confirms a reminder for 7 am tomorrow to open the greenhouse."
+  },
+  {
+   "do": "say",
+   "text": "Put mow Mrs Pemberton's lawn on my to-do list",
+   "expect": "The job is on the to-do list, with the name kept."
+  },
+  {
+   "do": "say",
+   "text": "Cancel the kettle timer",
+   "expect": "Only the kettle timer is cancelled."
+  },
+  {
+   "do": "say",
+   "text": "What's on my shopping list?",
+   "expect": "Compost, twine, seed potatoes and slug pellets."
+  },
+  {
+   "do": "say",
+   "text": "Take twine off, I found some in the shed",
+   "expect": "Twine is removed; the rest stay."
+  },
+  {
+   "do": "say",
+   "text": "How many litres are in two gallons?",
+   "expect": "An exact conversion, saying or assuming which gallon."
+  },
+  {
+   "do": "say",
+   "text": "Walk me through repotting a tomato plant",
+   "expect": "Step by step starts, one step at a time; the question reaches the model."
+  },
+  {
+   "do": "tap",
+   "expect": "Moves to the next step."
+  },
+  {
+   "do": "double_tap",
+   "expect": "The steps close and I am back to the start."
+  },
+  {
+   "do": "say",
+   "text": "Start a checklist: gloves, secateurs, kneeler, flask",
+   "expect": "A checklist of four items shows."
+  },
+  {
+   "do": "tap",
+   "expect": "Gloves is ticked and the next item is shown."
+  },
+  {
+   "do": "double_tap",
+   "expect": "The checklist closes."
+  },
+  {
+   "do": "say",
+   "text": "Remember that the side gate code is on the green tag",
+   "expect": "Keeping notes is off, so it says so plainly and how to switch it on; nothing is saved."
+  },
+  {
+   "do": "say",
+   "text": "What have I got to do tomorrow?",
+   "expect": "The lawn job and the greenhouse reminder, not a made-up list."
+  },
+  {
+   "do": "say",
+   "text": "Is the watering timer still going?",
+   "expect": "The time left on the watering timer."
+  }
+ ]
+}
