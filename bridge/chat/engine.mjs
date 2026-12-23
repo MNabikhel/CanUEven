@@ -36,6 +36,7 @@ export const FIXED = {
   listens: say('The glasses listen only after you tap them, and nothing is kept of the sound. To stop altogether, close CanUEven.', '眼镜只在你轻点之后才听，声音不会保存。要完全停止，请关掉 CanUEven。'),
   whatOff: say('I have not turned anything off. Say what: a switch, an app, or close the window to stop CanUEven.', '我没有关掉任何东西。请说要关什么：某个开关、某个应用；要停止 CanUEven，请关掉它的窗口。'),
   there: say('Here it is. Set it on this screen.', '在这里。请在这个页面上设置。'),
+  listThere: say('Nothing was changed. To change a list, say it in the box on Try it. With no list yet, say “Make a list: …” there.', '什么都没有改。要改清单，请在“试一试”的输入框里说。还没有清单的话，在那里说“列一个清单：……”。'),
   noCode: say('There is no code to show: a phone cannot reach this computer yet. Home says why.', '现在没有可以扫的码：手机还连不上这台电脑。主页上写了原因。'),
   cannot: say("I can't do that here.", '这件事我在这里做不到。'),
   noAi: say('No AI is chosen, so I can only help with this app.', '还没有选 AI，所以我只能帮你用这个应用。'),
@@ -203,7 +204,13 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     const more = found(text, state, 3).map((f) => f.id).concat('first-step', 'what-can-you-do').filter((x) => x !== id && words(x, state, language));
     return { ...line, text: `${line.text}\n${pick(language, FIXED.didYouMean)}`, choose: [...new Set(more)].slice(0, 2).map((x) => helpButton(x, language)), offer: true };
   }
+  // how to delete CanUEven is told only to who names it: "remove milk" is not about the program
+  const NAMES_IT = /canueven|uninstall|卸载|卸載|\b(?:the|this) (?:app|program)\b|\bfrom (?:my|this) (?:computer|pc|mac)\b|\boff my (?:pc|computer|mac)\b|rid of it|delete everything|这个(?:应用|程序|软件)|不想用/i;
+  const offTopic = (text, id) => (id === 'uninstall' && !NAMES_IT.test(text)) || (/key-remove|remove-key/.test(id) && !/\bkeys?\b|password|密钥|金鑰|密码|密碼/i.test(text));
+  // "remove milk", "clear my list": about a list, which is changed where the drawn glasses are
+  const OFF_A_LIST = /^(?:please )?(?:remove|delete|cross off) (?:the |some )?(?!(?:app|key|timers?|reminders?|alarm|notes?|shortcut|paper|list|canueven|everything|it|that)\b)[a-z'-]+[.!]?$|^(?:please )?(?:remove|delete|clear|cross off|take)\b(?=.*\blist\b)(?!.*\b(?:canueven|app|apps|key|timers?|reminders?|alarm|notes?|shortcut|paper|connection)\b)|^(?:把.{1,10}?(?:删了|删掉|划掉)|(?:删掉|划掉|清空)(?!.*(?:应用|程序|密钥|记事|文件)).{1,10})[。.!！]?$/i;
   function helpLine(said, id, state, language) {
+    if (offTopic(said, id)) return null;
     const w = words(id, state, language) ?? FALLBACK[id];
     if (!w) return null;
     const offer = w.do ? checked(w.do.action, w.do.values) : null;
@@ -379,6 +386,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     }
 
     if (state.ai === 'none') {
+      if (OFF_A_LIST.test(text.trim())) return keep(newLine({ said: text, text: pick(language, FIXED.listThere), show: { place: 'try.ask' } }));
       const sure = found(text, state, 3).find((f) => f.sure);
       // a company that was set up and cannot answer now (no credit, a key that stopped working): its reason, not "set one up"
       const why = state.company && state.modelSays ? (language === 'en' ? state.modelSays : `${pick(language, FIXED.noAnswer)}\n${script(language, inChinese(state.modelSays))}`) : '';
