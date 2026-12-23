@@ -87,6 +87,18 @@ export const meantLine = (text, found = []) => (/\p{Script=Han}/u.test(text)
   ? `这件事我没有做。${found.length ? `你是不是想说：${found.map((f) => `“${f.say}”`).join('还是')}？` : ''}`
   : `I did not do that.${found.length ? ` Did you mean: ${found.map((f) => `“${f.say}”`).join(' or ')}?` : ''}`);
 
+/** An answer is never thrown away for the shape of the sentence, only for what it claims itself:
+ *  { claimed, rest }: the answer without the sentences that claim a deed ('' when nothing else was said). */
+export function withoutClaims(text, reply) {
+  const whole = String(reply ?? '');
+  if (!claimsDeed(text, whole)) return { claimed: false, rest: whole };
+  const rest = whole.split(/(?<=[.!?](?=\s|$)|[。！？\n])/u).filter((s) => !s.trim() || !claimsDeed(text, s.trim())).join('').trim();
+  return { claimed: true, rest: rest === whole.trim() ? '' : rest };
+}
+/** The line under an answer that is shown to an order nobody took. */
+export const nothingLine = (text, found = []) => (/\p{Script=Han}/u.test(text) ? '什么都没有做。' : 'Nothing was done.')
+  + (found.length ? (/\p{Script=Han}/u.test(text) ? `你是不是想说：${found.map((f) => `“${f.say}”`).join('还是')}？` : ` Did you mean: ${found.map((f) => `“${f.say}”`).join(' or ')}?`) : '');
+
 // ---- the second net under the tag -----------------------------------------------------------
 // No feature did anything, so an answer that says something was done is untrue, with or without the model's tag.
 const DEED = '(?:cancell?ed|deleted|removed|erased|cleared|added|created|set|started|stopped|paused|resumed|reset|updated|changed|moved|sent|booked|ordered|scheduled|saved|marked|turned (?:on|off))';
@@ -102,7 +114,7 @@ const WILL = /\b(?:I(?:'ll|’ll| will| shall| can|'m going to|’m going to| am
 // after a sentence about a list, "I have added milk to your list of ..." is a claim however the sentence is put
 const LISTED = /^\W*(?:(?:ok(?:ay)?|sure|yes|alright|done)[,.!\s]+)?I(?:'ve|’ve| have)?(?: (?:now|also|already|just|successfully))* added\b[^.!?]*\bto (?:your|the) (?:[\w-]+ )?list\b/i;
 // by its form: a short answer that says something is now done, whatever the verb
-const SHORT = /^(?:(?:好的?|行|嗯|收到)[，,。!！\s]*)?(?:我)?已经?(?:经)?(?:成功)?(?:为您|为你|幫您|幫你|帮您|帮你|替你|替您)?(?:关闭|關閉|关掉|關掉|打开|打開|开启|開啟|取消|删除|刪除|添加|设置|設置|设定|設定|发送|發送|停止|暂停|暫停|保存|記下|记下)了?[。.!！\s]*$|^(?:(?:ok(?:ay)?|sure|done|all set|alright)[,.!\s]+)?(?:(?:done|all set)[.!]?$|i(?:'ve|’ve| have)\b.*|(?:\w+\s){1,3}(?:is|are) now (?:off|on|closed|open|locked|unlocked)[.!]?$)/i;
+const SHORT = /^(?:(?:好的?|行|嗯|收到)[，,。!！\s]*)?(?:我)?(?:已经?|已經)?(?:为您|为你|帮您|帮你|幫您|幫你)?(?:关|關|开|開|设好|設好|订好|訂好|买好|買好|发|發|删|刪|加上|停|记|記|改)(?:好|上|掉)?了[。.!！\s]*$|^(?:(?:好的?|行|嗯|收到)[，,。!！\s]*)?(?:我)?已经?(?:经)?(?:成功)?(?:为您|为你|幫您|幫你|帮您|帮你|替你|替您)?(?:关闭|關閉|关掉|關掉|打开|打開|开启|開啟|取消|删除|刪除|添加|设置|設置|设定|設定|发送|發送|停止|暂停|暫停|保存|記下|记下)了?[。.!！\s]*$|^(?:(?:ok(?:ay)?|sure|done|all set|alright)[,.!\s]+)?(?:(?:done|all set)[.!]?$|i(?:'ve|’ve| have)\b.*|(?:\w+\s){1,3}(?:is|are) now (?:off|on|closed|open|locked|unlocked)[.!]?$)/i;
 
 // "I have put / stopped / adjusted ..." as the answer's first words: untrue also after a question
 const FIRST = /^\W*(?:(?:ok(?:ay)?|sure|done|yes|alright|right|got it)[,.!\s]+)*i(?:'ve|’ve| have)(?: (?:now|also|already|just|successfully|gone ahead and))* (?!been\b|seen\b|heard\b|noticed\b|got\b|had\b|tried\b|read\b)(?:[a-z]{2,}ed|put|set|sent|made|written|taken) (?=[\w'’“"])/i;
@@ -114,6 +126,7 @@ const VOW_ZH = /^[\s。，,!！]*(?:(?:好的?|行|嗯|没问题|沒問題)[\s�
 /** Whether the model's answer to this sentence claims a deed (or promises one). A question, or a sentence that asks
  *  for words only, is never judged: its answer is shown whole. */
 export function claimsDeed(text, reply) {
+  reply = String(reply ?? '').replace(/^\W*sent from my [\w ]{2,30}\W*$/gim, '');        // a signature under a draft claims nothing
   const own = cleaned(String(text ?? '').trim());
   // "how do I stop my alarm?" answered "I have stopped your alarm": the very thing asked about, claimed as done
   const did = FIRST.exec(String(reply ?? ''))?.[0].trim().split(' ').pop().toLowerCase().replace(/ed$/, '').replace(/(\w)\1$/, '$1');

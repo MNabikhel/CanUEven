@@ -16,7 +16,7 @@ import { look, forCloud } from './state.mjs';
 import { caught } from '../panel/caught.js';
 import { nothingDone } from '../assistant/nothing.mjs';
 import { honest } from './honest.mjs';
-import { meantLine } from '../assistant/meant.mjs';
+import { meantLine, withoutClaims } from '../assistant/meant.mjs';
 import * as OpenCC from 'opencc-js';
 import { wordsIn } from '../glasses/language.js';
 import { ZH as CHINESE, FORMS as CHINESE_FORMS } from '../panel/words.js';
@@ -443,7 +443,8 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     // an order that nobody took is not answered in the model's words: it is said that it was not done (assistant/meant.mjs)
     const howTo = HOW_TO.test(text.trim()), clear = !howTo && Boolean(nothingDone(text));
     const got = await hands.ask(text, { signal, onWords: clear ? undefined : onWords, language, came: came.mark });
-    const order = !howTo && (got.order ?? clear), meant = got.meant ?? [];
+    const only = clear ? withoutClaims(text, got.text) : null;
+    const order = !howTo && Boolean(got.order || (only?.claimed && !only.rest)), meant = got.meant ?? [];
     let line;
     if (order) line = newLine({ said: text, text: script(language, meantLine(text, meant)), ...(meant.length ? { choose: meant.map((o) => ({ label: o.say, say: o.say })) } : {}) });
     else {
@@ -454,8 +455,8 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       const buttons = doubts && !under_.length ? closest(4).map((e) => placeButton(e, language)) : under_;
       let reply = after.all ? pick(language, buttons.length ? FIXED.hereYouCan : FIXED.didNot) : after.reply;
       if (!buttons.length && !got.usedWorkIq) reply = reply.split(SENTENCES).filter((x) => !POINTS.test(x)).join('').trim() || pick(language, FIXED.notSure);
-      const words_ = after.claimed && !after.all && !first.note ? pick(language, FIXED.onlyAnswer) : script(language, first.note);
-      line = newLine({ said: text, text: [words_, reply].filter(Boolean).join('\n\n'), ...(buttons.length ? { choose: buttons, offer: true, also: true } : {}) });
+      const words_ = /(?:Nothing was done\.|什么都没有做。|什麼都沒有做。)/.test(reply) ? '' : after.claimed && !after.all && !first.note ? pick(language, FIXED.onlyAnswer) : script(language, first.note);
+      line = newLine({ said: text, text: [words_, reply].filter(Boolean).join('\n\n'), ...(meant.length ? { choose: meant.map((o) => ({ label: o.say, say: o.say })) } : buttons.length ? { choose: buttons, offer: true, also: true } : {}) });
     }
     return forgets === came.era ? keep(line) : line;                      // forgotten meanwhile: answered, not kept
   }

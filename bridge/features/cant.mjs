@@ -35,10 +35,10 @@ const EN = [
     /^(?:lock|unlock) (?:the |my )?(?:front |back |garage )?door$/i, /^(?:open|close) (?:the |my )?(?:garage(?: door)?|blinds|curtains)$/i], say: (m, s) => remind(lower(s)) },
   { could: ['home'], re: [/^(?:turn|set|put) (?:up |down )?(?:the |my )?(?:volume|sound|brightness)(?: (?:up|down|to \d+(?: ?(?:percent|%))?))?$/i, /^(?:volume (?:up|down)|mute(?: yourself| the sound)?|unmute)$/i],
     say: () => ['I can write answers larger: say "bigger letters".'] },
-  { could: [], re: [/^(?:navigate|guide me|take me|walk me|get me) (?:to (?!(?:the )?(?:next|previous|last|first|start|beginning|end|step|page|screen)\b)([\w' ]{2,40})|(home))$/i, /^(?:navigate|(?:give|show)(?: me)? (?:the )?directions|directions) (?:to|for getting to) ([\w' ]{2,40})$/i],
+  { could: [], re: [/^(?:navigate|guide me|take me|walk me|get me) (?:to (?!(?:the )?(?:next|previous|last|first|start|beginning|end|step|page|screen)\b)(?![\w' ]*\b(?:sleep|better|best|part|top|bottom|point)\b)([\w' ]{2,40})|(home))$/i, /^(?:navigate|(?:give|show)(?: me)? (?:the )?directions|directions) (?:to|for getting to) ([\w' ]{2,40})$/i],
     say: (m) => remind(m[2] ? 'go home' : `leave for ${m[1]}`) },
   { could: [], re: [/^(?:call|order|get|book)(?: me)? (?:a |an )?(taxi|cab|uber|lyft)(?: to [\w' ]+)?$/i], say: (m) => remind(`order ${/^u/i.test(m[1]) ? 'an' : 'a'} ${m[1]}`) },
-  { could: [], re: [/^(?:order|buy)(?: me)? (?:a |an |some |more )?(?!(?:of|these|the|those)\b)(?![\w' -]*\b(?:time|one|ones|it|that|this|them|sense|into)\b)((?![\w' ]*\b(?:list|words?|numbers?|by|alphabetically|following)\b)[\w'-]+(?: [\w'-]+){0,2})(?: online)?$/i], say: (m) => onList(m[1]) },
+  { could: [], re: [/^(?:order|buy)(?: me)? (?:a |an |some |more )?(?!(?:of|these|the|those)\b)(?![\w' -]*\b(?:low|high|time|one|ones|it|that|this|them|sense|into)\b)((?![\w' ]*\b(?:list|words?|numbers?|by|alphabetically|following)\b)[\w'-]+(?: [\w'-]+){0,2})(?: online)?$/i], say: (m) => onList(m[1]) },
   { could: [], re: [/^(?:book|reserve)(?: me)? (?:a |an )((?:table|flight|hotel|room|ticket|seat|appointment|haircut|car|train|meeting room)(?: [\w' ]+)?)$/i], say: (m, s) => remind(lower(s.replace(/ me /i, ' '))) },
   { could: [], re: [/^pay (?:the|my) (?:[\w'-]+ )?(?:rent|bill|bills|invoice|fine|fee|tax|taxes)$/i], say: (m, s) => remind(lower(s)) },
   { could: [], re: [/^(?:(?:record|film|shoot|take) (?:a |the )?video|start (?:filming|recording a video))(?: of (?:this|that))?$/i], say: () => ['For a still picture, say "take a picture".'] },
@@ -67,6 +67,8 @@ const ZH = [
 export function lacking(text) {
   const raw = String(text ?? '').trim();
   if (!raw || raw.length > 80) return null;
+  // a question by its mark is the model's, unless it asks to be done: "Play some jazz?" is unsure, "can you call mum?" is not
+  if (/[?？]\s*$/.test(raw) && !/^(?:hey[ ,]+|ok(?:ay)?[ ,]+)?(?:can|could|will|would) you\b|^(?:请|帮|麻烦|能不能|可以帮)/i.test(raw)) return null;
   const zh = /\p{Script=Han}/u.test(raw);
   let said;
   if (zh) said = bareZh(raw).s.replace(/^(?:请|帮我|帮忙|麻烦)+/u, '');
