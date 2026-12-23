@@ -24,3 +24,7 @@ test('a calendar is found by the word Taiwan has for it', () => {
     assert.ok(calendarRequest(plain)); assert.deepEqual(calendarRequest(taiwan), calendarRequest(plain), taiwan);
   }
 });
+
+test("Taiwan's words for an example, a web address, a bank card and a plan", () => {
+  for (const [from, to] of [['示例', '範例'], ['这个地址', '這個網址'], ['银行卡号', '金融卡號'], ['每屏', '每個畫面'], ['只听普通话', '只聽國語'], ['两小时计划', '兩小時計畫'], ['看不到你的文件', '看不到你的檔案']]) assert.equal(traditional(from), to, from);
+});
