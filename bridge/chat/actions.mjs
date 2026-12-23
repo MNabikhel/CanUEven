@@ -430,7 +430,7 @@ export const ACTIONS = {
   },
   'apps.build': {
     kind: 'chat', place: 'apps.building', pressPlace: 'apps.build', notice: 'N2', about: 'Build a new app from a description', label: say('Build this app', '制作这个应用'), values: { wish: words(600) },
-    en: 'Building costs money with the service that builds your apps. Press the button to start.', zh: '制作应用的服务会收费。请自己按按钮开始。',
+    en: 'Building costs money with the service that builds your apps. To start it yourself, type your wish in the box on the screen Apps and press "Build it".', zh: '制作应用的服务会收费。请在“应用”页面的框里写下你的要求，再按“开始制作”。',
     done: done('It is being built.', '正在制作。'), holds: (s) => s.building > 0,
     async run(hands, { wish }) {
       const got = await call(hands, 'POST', 'own-apps-build', { request: wish });
@@ -443,7 +443,7 @@ export const ACTIONS = {
   },
   'apps.change': {
     kind: 'chat', place: 'apps.building', pressPlace: 'apps.build', notice: 'N2', about: 'Change an app: the one that is open, or the one named', label: say('Change the app', '修改应用'), values: { ...APP, change: words(600) },
-    en: 'Changing an app costs money with the service that builds your apps. Press the button to start.', zh: '修改应用的服务会收费。请自己按按钮开始。',
+    en: 'Changing an app costs money with the service that builds your apps. To start it yourself, open the app on the screen Apps and press "Change it".', zh: '修改应用的服务会收费。请在“应用”页面打开这个应用，再按“修改”。',
     done: done('It is being changed.', '正在修改。'), holds: (s) => s.building > 0,
     run: (hands, values) => onApp(hands, 'apps.change', values, async (app) => {
       const before = await stamp(hands, app.id);
@@ -454,7 +454,7 @@ export const ACTIONS = {
   },
   'apps.repair': {
     kind: 'chat', place: 'apps.building', pressPlace: 'apps.build', notice: 'N2', about: 'Repair an app that stopped with a mistake', label: say('Fix the app', '修好应用'), values: APP,
-    en: 'Repairing an app costs money with the service that builds your apps. Press the button to start.', zh: '修复应用的服务会收费。请自己按按钮开始。',
+    en: 'Repairing an app costs money with the service that builds your apps. To start it yourself, open the app on the screen Apps and press "Have it repaired".', zh: '修复应用的服务会收费。请在“应用”页面打开这个应用，再按“让模型修好”。',
     done: done('It is being repaired.', '正在修复。'), holds: (s) => s.building > 0,
     run: (hands, values) => onApp(hands, 'apps.repair', values, async (app) => {
       const before = await stamp(hands, app.id);
