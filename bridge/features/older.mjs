@@ -3,6 +3,7 @@
 // computer, and never with "there are none".
 
 import { readReminders } from './reminders.mjs';
+import { timerRequest } from './timers.mjs';
 
 const TIMERS_EN = /^(?:(?:please|ok(?:ay)?|hey|and|so)[, ]+)*(?:(?:can|could) you (?:please )?)?(?:(?:what|which|how (?:many|much|long)|do i have|are there|is there|show|list|read|check|cancel|stop|delete|clear|remove|pause|end|turn off)\b.*\b(?:timers?|reminders?|alarms?)\b|how (?:long|much time)(?: is)? left\b)/i;
 const TIMERS_ZH = /(?:什么|什麼|哪|几个|幾個|多少|还有|還有|取消|停|删|刪|清除|看|查|关|關).{0,8}(?:计时|計時|定时|定時|提醒|闹钟|鬧鐘)|(?:计时|計時|定时|定時|提醒|闹钟|鬧鐘).{0,8}(?:什么|什麼|几|幾|多少|多久|取消|停|删|刪|关掉|關掉)|还剩多|還剩多/;
@@ -16,6 +17,8 @@ const asksList = (text) => LIST_EN.test(text) || LIST_ZH.test(text);
  */
 function about(text, ctx) {
   if (!TIMERS_EN.test(text) && !TIMERS_ZH.test(text)) return null;
+  // "stop the timer" is for the glasses, which have the older one: it is stopped, not only spoken of
+  if ((timerRequest(text)?.do ?? 'show') !== 'show') return null;
   const reminder = /remind|提醒/i.test(text), timer = /timer|alarm|计时|計時|定时|定時|闹钟|鬧鐘/i.test(text);
   const timers = reminder && !timer ? 0 : ctx.older?.timers ?? 0, reminders = timer && !reminder ? 0 : ctx.older?.reminders ?? 0;
   return timers || reminders ? { timers, reminders } : null;

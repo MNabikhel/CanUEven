@@ -55,7 +55,7 @@ test('through the whole program: none of them reaches the cloud service that ans
     assert.deepEqual(early, []);
     // through the program too: asked with the number a page sends, the answer is the line and nothing goes out
     const tools = Buffer.from(JSON.stringify({ about: null, has: ['timer', 'list'], timers: [], older: { timers: 1, reminders: 0, list: true } })).toString('base64'), count = sent.length;
-    for (const [text, want] of [['what are my timers', /1 older timer runs/], ['cancel all timers', /1 older timer runs/], ['what is on my to-do list', /list from before is on the glasses/]]) {
+    for (const [text, want] of [['what are my timers', /1 older timer runs/], ['what is on my to-do list', /list from before is on the glasses/]]) {
       const got = await (await fetch(`http://127.0.0.1:${port}/k/${key}/ask-text`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-tools': tools }, body: JSON.stringify({ text }) })).text();
       assert.match(got, want, `${text}: ${got}`);
     }
@@ -117,7 +117,7 @@ test('Work IQ off: the wearer\'s own timers and lists stay and ring, and nothing
   // asked about them, the computer knows their number only, and never says there are none
   assert.deepEqual(tools.older, { timers: 1, reminders: 0, list: true });
   const { featureFor } = await import('../features/index.mjs');
-  for (const [text, want] of [['what are my timers', /1 older timer runs/], ['cancel all timers', /1 older timer runs/], ['stop the timer', /1 older timer runs/], ['how long is left', /1 older timer runs/], ["what's on my list", /list from before is on the glasses/], ['我有什么计时器', /1 个之前的计时器/]]) {
+  for (const [text, want] of [['what are my timers', /1 older timer runs/], ['how long is left', /1 older timer runs/], ["what's on my list", /list from before is on the glasses/], ['我有什么计时器', /1 个之前的计时器/]]) {
     const ctx = { text, zh: /[一-鿿]/.test(text), older: tools.older, timers: tools.timers, cfg: { provider: { cloud: true } } }, got = await featureFor(text, ctx);
     assert.equal(got?.feature.name, 'older', text); assert.match((await got.feature.run(got.asked, ctx)).reply, want, text);
     assert.equal((await got.feature.run(got.asked, ctx)).tool.do, 'show', 'the glasses open it: something to see');
@@ -256,6 +256,13 @@ test('Work IQ off, through the real server and the glasses\' own tools: a line o
       assert.match(got.reply, line, text); assert.doesNotMatch(got.reply, /Swipe|滑动/, text);
       tools.take(got.tool);
       assert.match(shown, see, `${text}: it is on the display`);
+    }
+    // and they are stopped by voice
+    for (const text of ['stop the timer', 'cancel all timers', '取消所有计时器']) {
+      const one = made(); one.take({ kind: 'timer', do: 'start', timers: [{ seconds: 600, label: 'tea' }] }); one.leaveWorkIq(); one.away();
+      const got = await asked(one, text);
+      assert.doesNotMatch(got.reply, /older|之前/, text); one.take(got.tool);
+      assert.equal(one.older, undefined, `${text}: it is stopped (${got.reply})`);
     }
   } finally { await stopped(child); fs.rmSync(dir, { recursive: true, force: true }); }
 });
