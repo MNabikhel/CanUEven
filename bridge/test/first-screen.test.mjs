@@ -208,6 +208,7 @@ const OWN = {
   captions: 'Tap: start | Tap: what did I miss? | Down: back to now | Tap: last 30 seconds | Tap: what was I asked? | Down: back | Tap: start again | 轻点：开始 | 轻点：我错过了什么？ | 下滑：回到现在 | 轻点：看最近 30 秒 | 轻点：问了我什么？ | 下滑：返回 | 轻点：重新开始 | 輕點：開始 | 輕點：我錯過了什麼？ | 下滑：回到現在 | 輕點：看最近 30 秒 | 輕點：問了我什麼？ | 輕點：重新開始',
   card: 'Up: back to the answer | 上滑：回到回答',
   cards: 'Tap: turn over | Up: I knew it | Down: not yet | 轻点：翻面 | 上滑：我知道 | 下滑：还不会 | 輕點：翻面 | 上滑：我知道 | 下滑：還不會',
+  counter: 'Tap: add one | Down: take one off | 轻点：加一 | 下滑：减一 | 輕點：加一 | 下滑：減一',
   connect: "Tap: do it | Tap: add it | Tap: yes | Double tap: don't | Down: read on | 轻点：添加 | 轻点：是 | 輕點：新增 | 輕點：是 | 轻点：执行 | 点两下：不要 | 下滑：继续看 | 輕點：執行 | 點兩下：不要 | 下滑：繼續看",
   decide: 'Down: skip | Up: back | Tap: see your reasons | Up: say it again | Tap: matters most | Down: next | Down: sum up | 下滑：跳过 | 上滑：返回 | 轻点：看你的理由 | 上滑：重说 | 轻点：最重要 | 下滑：下一条 | 下滑：小结 | 下滑：跳過 | 輕點：看你的理由 | 上滑：重說 | 輕點：最重要 | 下滑：下一條 | 下滑：小結',
   focus: 'Tap: pause | Tap: go on | Double tap: close, it runs on | Double tap: end the session | Tap: put this away | Tap: start round {n} | 轻点：暂停 | 轻点：继续 | 点两下：关闭，继续计时 | 轻点：收起 | 轻点：开始第 {n} 轮 | 輕點：暫停 | 輕點：繼續 | 點兩下：關閉，繼續計時 | 輕點：收起 | 輕點：開始第 {n} 輪',
@@ -221,6 +222,7 @@ const OWN = {
   speak: 'Tap: send again | Up: say it again | 轻点：再发一次 | 上滑：重说 | 輕點：再傳一次 | 上滑：重說',
   stage: 'Double tap: pause | 点两下：暂停 | 點兩下：暫停 | Tap or swipe: move | 轻点或滑动：移动 | 輕點或滑動：移動 | Tap: start | Tap: tick | Swipe: more | Swipe: turn the page | 轻点：开始 | 轻点：打勾 | 滑动：更多 | 滑动：翻页 | 輕點：開始 | 輕點：打勾 | 滑動：更多 | 滑動：翻頁',
   steps: 'Down: next | Down: finish | Down: {t} timer | Up: back | Down: start | Tap: yes | Down: no, next step | Tap: close | Tap: back to step {n} | Tap: back to the steps | Swipe: page {n} of {k} | 下滑：下一步 | 下滑：完成 | 下滑：{t}计时 | 上滑：上一步 | 下滑：开始 | 轻点：开始 | 下滑：不用，下一步 | 轻点：关闭 | 上滑：返回 | 轻点：回到第 {n} 步 | 轻点：回到步骤 | 滑动：第 {n}/{k} 页 | 下滑：{t}計時 | 下滑：開始 | 輕點：開始 | 輕點：關閉 | 輕點：回到第 {n} 步 | 輕點：回到步驟 | 滑動：第 {n}/{k} 頁',
+  stopwatch: 'Tap: lap | Swipe: stop | Tap: go on | Down: reset | Tap: start | 轻点：记圈 | 滑动：停止 | 轻点：继续 | 下滑：清零 | 轻点：开始 | 輕點：記圈 | 滑動：停止 | 輕點：繼續 | 下滑：清零 | 輕點：開始',
   timer: 'Tap: pause | Tap: go on | Swipe: 1 min more or less | Up: +1 min | Double tap: remove | Down: all {n} | Down: pause | Down: go on | Tap: back to the steps | 轻点：暂停 | 轻点：继续 | 上下滑：加减1分钟 | 上滑：加1分钟 | 点两下：删除 | 下滑：全部{n}个 | 下滑：暂停 | 下滑：继续 | 轻点：回到步骤 | 輕點：暫停 | 輕點：繼續 | 上下滑：加減1分鐘 | 上滑：加1分鐘 | 點兩下：刪除 | 下滑：全部{n}個 | 下滑：暫停 | 下滑：繼續 | 輕點：回到步驟',
   write: 'Tap: stroke by stroke | Tap: next stroke | Tap: next character | Tap: back to the word | Up: one stroke back | Down: next character | 轻点：看笔顺 | 轻点：下一笔 | 轻点：下一个字 | 轻点：回到整个词 | 上滑：退回一笔 | 下滑：下一个字 | 輕點：看筆順 | 輕點：下一筆 | 輕點：下一個字 | 輕點：回到整個詞 | 上滑：退回一筆 | 下滑：下一個字',
 };
