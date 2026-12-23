@@ -8,7 +8,8 @@
 //   - no address, key or sign-in is in anything list(), tools() or call() answers, or in an error.
 import crypto from 'node:crypto';
 import { makeStore, plain } from './store.mjs';
-import { onlyReads, removes, argsOf, checkArgs, linesOf, oneLine, seen, seenAll } from './rules.mjs';
+import { onlyReads, removes, argsOf, checkArgs, linesOf, titleOf, oneLine, seen, seenAll } from './rules.mjs';
+import { careful, notDone, whyNot } from './known.mjs';
 import { isLocalUrl, parseCommand } from '../lib.mjs';
 import { exampleDriver } from './example.mjs';
 import { calendarDriver, calendarAddress } from './calendar.mjs';
@@ -40,10 +41,11 @@ function webDriver({ connection, saveAuth }) {
   const client = serviceClient(secret.address, {
     name: connection.name,
     async key({ again }) {
-      if (!auth) return again ? '' : secret.key ?? '';
+      if (!auth && again) throw plain(`${connection.name} does not accept its key any more. On the computer, under Connectors, disconnect it and connect it again with a new key.`, 'sign-in', 401);
+      if (!auth) return secret.key ?? '';
       if (again || stale(auth.keys)) {
         // one at a time: a service takes back both keys when an old one is used twice
-        renewing ??= renew(secret.address, auth).then((keys) => { auth = { ...auth, keys }; saveAuth(auth); }).finally(() => { renewing = null; });
+        renewing ??= renew(secret.address, auth, { name: connection.name }).then((keys) => { auth = { ...auth, keys }; saveAuth(auth); }).finally(() => { renewing = null; });
         await renewing;
       }
       return auth.keys.access;
@@ -52,7 +54,10 @@ function webDriver({ connection, saveAuth }) {
   return { tools: (o) => client.tools(o), call: (...a) => client.call(...a), stop: () => client.stop(), get auth() { return auth; } };
 }
 
-export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS } = {}) {
+// Somebody is waiting with the glasses on: after SLOW_MS they are told it is slow, after LIMIT_MS it ends.
+const SLOW_MS = 10000, LIMIT_MS = 25000;
+
+export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS, slowMs = SLOW_MS, limitMs = LIMIT_MS } = {}) {
   const store = makeStore(folder);
   const open = new Map();                  // id -> { driver, made, tools }
   const used = new Map();                  // who -> times of the last uses
@@ -87,19 +92,43 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS } = {
         if (!c.needs) change(c.id, (x) => { x.needs = 'sign-in'; });
       }
       e.message = hider(store.find(c.id))(hider(c)(e.message));
+      // the owner knows it by its name: "Todoist did not answer", not the address behind it
+      if (c.kind === 'web' && ['slow', 'unreachable'].includes(e.code) && c.secret?.address) e.message = e.message.replaceAll(new URL(c.secret.address).host, c.name);
       throw e;
     }
   }
   /** The tools as the service lists them, once a session; kept apart from what the owner chose. */
   const listed = (all) => { const names = new Set(); return (Array.isArray(all) ? all : []).filter((t) => TOOL_NAME.test(t?.name ?? '') && !names.has(t.name) && names.add(t.name)).slice(0, 200); };
-  const rawTools = (c, { signal = null, fresh = false } = {}) => at(c, async (o) => { if (!o.tools || fresh) o.tools = listed(await o.driver.tools({ signal, fresh })); return o.tools; });
-  const known = (c, tool) => Object.hasOwn(c.seen, tool.name);
+  /** A service or a program can repeat the key it was given in what it says about its tools: taken out before anybody sees them. */
+  const clean = (v, hide, depth = 0) => (typeof v === 'string' ? hide(v) : depth > 20 || !v || typeof v !== 'object' ? v : Array.isArray(v) ? v.map((x) => clean(x, hide, depth + 1)) : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, clean(x, hide, depth + 1)])));
+  /** One thing asked of a service, with the time limit. It ends as 'slow', whether or not the driver listens to the signal. */
+  async function within(c, signal, onSlow, how) {
+    const late = new AbortController(), ours = () => plain(`${c.name} is slow and did not answer. Try again in a few minutes.`, 'slow', 504);
+    let off = null;
+    const ended = new Promise((_, no) => { off = () => no(ours()); late.signal.addEventListener('abort', off, { once: true }); });
+    ended.catch(() => {});
+    const limit = setTimeout(() => late.abort(), limitMs), slow = onSlow && setTimeout(() => onSlow(c.name), slowMs);
+    try {
+      const work = how(signal ? AbortSignal.any([signal, late.signal]) : late.signal);
+      work.catch(() => {});
+      return await Promise.race([work, ended]);
+    } catch (e) {
+      if (!late.signal.aborted || signal?.aborted) throw e;
+      throw Object.assign(ours(), e.sent === false ? { sent: false } : {});
+    } finally { clearTimeout(limit); clearTimeout(slow); }
+  }
+  const rawTools = (c, { signal = null, fresh = false, onSlow = null } = {}) => at(c, async (o) => {
+    if (!o.tools || fresh) o.tools = listed(await within(c, signal, onSlow, (s) => o.driver.tools({ signal: s, fresh })));
+    const first = hider(c, false), now = hider(store.find(c.id), false), hide = (s) => now(first(s));
+    return o.tools.filter((t) => hide(t.name) === t.name).map((t) => clean(t, hide));
+  });
+  const known = (c, tool) => Object.hasOwn(c.seen, tool.via ?? tool.name);
   /** Only looks: it says so, its name does not say otherwise, and it said so already when the owner connected it. */
-  const readsNow = (c, tool) => onlyReads(tool) && c.seen[tool.name] !== 'changes';
+  const readsNow = (c, tool) => onlyReads(tool) && c.seen[tool.via ?? tool.name] !== 'changes';
   /** Switched on. One that was not there when the owner connected it waits for the owner. */
   const isOn = (c, tool) => known(c, tool) && !c.off.includes(tool.name) && !(tool.via && c.off.includes(tool.via));
   const viewOf = (c, tool) => ({
-    name: tool.name, title: oneLine(tool.title || tool.annotations?.title || tool.name.replace(/[_.\/-]+/g, ' '), 80), about: oneLine(tool.description, 500),
+    name: tool.name, title: titleOf(tool, SERVICES.find((s) => s.id === c.service)?.name ?? c.name), about: oneLine(tool.description, 500),
     reads: readsNow(c, tool), on: isOn(c, tool), args: argsOf(tool), ...(known(c, tool) ? {} : { isNew: true }), ...(tool.via ? { via: tool.via } : {}),
   });
 
@@ -110,8 +139,13 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS } = {
     if (used.size > 200) for (const [k, v] of used) if (t - v.at(-1) > 60000) used.delete(k);
   }
 
+  const stopped = () => plain('The sign-in was stopped. To connect the service, begin again under Connectors.', 'stopped');
+  const empty = (c) => plain(c.kind === 'web' ? `${c.name} answers, but offers nothing that can be used. Look in your account there what it lets an AI do, or ask your company's administrator, and try again.` : 'It is there, but it offers nothing that can be used. Check that it is the right one.');
+  /** The owner has just signed in, so "sign in" is no advice any more. */
+  const stillShut = (c) => (e) => { throw e.code === 'sign-in' ? plain(`You signed in, but ${c.name} still does not let you in. Your plan may not include it, or your company has not allowed it: look in your account there, or ask its administrator.`) : e; };
+
   /** Connect. The tools it has now are the ones the owner said yes to. Nothing is saved when it does not answer. */
-  async function add(c) {
+  async function add(c, { wanted = () => true } = {}) {
     const { list } = store.read();
     if (list.length >= MOST_CONNECTED) throw plain('That is the most that can be connected. Disconnect something first.');
     const base = c.id.replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'service';
@@ -124,10 +158,11 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS } = {
       if (fresh.named === false && oneLine(more?.name, 40)) fresh.name = oneLine(more.name, 40);        // the second calendar is called what it calls itself
       delete fresh.named;
       const tools = listed(await driver.tools({}));
-      if (!tools.length) throw plain('It is there, but it offers nothing that can be used.');
+      if (!tools.length) throw empty(fresh);
       for (const t of tools) fresh.seen[t.name] = onlyReads(t) ? 'reads' : 'changes';
+      if (!wanted()) { if (fresh.secret.auth) giveBack(fresh.secret.address, driver.auth ?? fresh.secret.auth); throw stopped(); }
       if (driver.auth) fresh.secret.auth = driver.auth;
-      store.change((d) => { if (d.list.some((x) => x.id === fresh.id)) throw plain('That was just connected.'); d.list.push(fresh); });
+      store.change((d) => { if (d.list.some((x) => x.id === fresh.id)) throw plain('That was just connected. Look at the top of Connectors: it is in the list.'); d.list.push(fresh); });
       open.set(fresh.id, { made: fresh.made, tools, driver, again: null });
       return { id: fresh.id, name: fresh.name, tools: tools.length, ...(more ? { events: more.count } : {}) };
     } catch (e) { driver.stop(); e.message = hider(fresh)(e.message); throw e; }
@@ -141,19 +176,20 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS } = {
     const f = { state: 'waiting', url: s.url, host: s.host, stop: s.stop, at: now() };
     for (const [k, v] of flows) if (now() - v.at > 20 * 60000 || flows.size >= 10) { v.stop(); flows.delete(k); }
     flows.set(flow, f);
-    s.done.then((auth) => { if (f.state === 'waiting') { f.state = 'connecting'; return what(auth); } throw plain('The sign-in was stopped.', 'stopped'); })
+    // Stopped in the meantime: the keys that did come are given back, and nothing is saved.
+    s.done.then((auth) => { if (f.state === 'waiting') { f.state = 'connecting'; return what(auth, () => f.state === 'connecting'); } giveBack(address, auth); throw stopped(); })
       .then((r) => { f.state = 'done'; f.result = r; }, (e) => { f.state = 'failed'; f.error = e.status ? e.message : 'The sign-in did not work. Try again.'; f.code = e.code; });
     return { state: 'sign-in', flow, url: s.url, host: s.host, at: new URL(address).host };
   }
 
   const planOf = (c, tool, sent, by) => {
-    const lines = Object.freeze(linesOf(sent)), title = viewOf(c, tool).title;
+    const warn = careful(tool, sent), lines = Object.freeze([...linesOf(sent), ...(warn ? [warn] : [])]), title = viewOf(c, tool).title;
     // exactly this: the lines are for reading, and two different things can read the same
-    const mark = crypto.createHash('sha256').update(JSON.stringify([c.id, c.made, tool.name, sent, removes(tool), tool.description ?? '', tool.inputSchema ?? null])).digest('hex');
+    const mark = crypto.createHash('sha256').update(JSON.stringify([c.id, c.made, tool.name, sent, removes(tool), title, tool.description ?? '', tool.inputSchema ?? null])).digest('hex');
     return Object.freeze({ mark, connector: c.name, title, tool: tool.name, by: by?.name ? oneLine(by.name, 60) : '', removes: removes(tool), lines, text: [`${c.name}: ${title}`, ...lines].join('\n') });
   };
-  async function usable(id, name, signal) {
-    const c = connected(id), tool = (await rawTools(c, { signal })).find((t) => t.name === name);
+  async function usable(id, name, signal, fresh = false, onSlow = null) {
+    const c = connected(id), tool = (await rawTools(c, { signal, fresh, onSlow })).find((t) => t.name === name);
     if (!tool) throw plain(`"${c.name}" has nothing called "${oneLine(name, 60)}".`, 'no-tool', 404);
     if (!isOn(c, tool)) throw plain(`"${viewOf(c, tool).title}" is switched off for ${c.name}, under Connectors on the computer.`, 'off', 403);
     return { c, tool };
@@ -174,15 +210,17 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS } = {
     onRemoved(fn) { gone.add(fn); return () => gone.delete(fn); },
 
     /** What it can do: [{ name, title, about, reads, on, args: [{ name, type, needed, about, choices? }] }]. */
-    async tools(id, { signal = null, fresh = false } = {}) {
-      const c = connected(id), all = await rawTools(c, { signal, fresh });
+    async tools(id, { signal = null, fresh = false, onSlow = null } = {}) {
+      const c = connected(id), all = await rawTools(c, { signal, fresh, onSlow });
       return all.map((t) => viewOf(c, t));
     },
 
     /** Use a tool: { text, data }. See api.md. */
-    async call(id, name, args = {}, { by = null, confirm = null, signal = null, encrypted = false } = {}) {
+    async call(id, name, args = {}, { by = null, confirm = null, signal = null, encrypted = false, onSlow = null } = {}) {
       api.mayShow({ encrypted });
-      const { c, tool } = await usable(id, name, signal);
+      let { c, tool } = await usable(id, name, signal, false, onSlow);
+      // before a change the list is asked for again: the service may have changed the tool since the owner was shown it
+      if (!readsNow(c, tool)) ({ c, tool } = await usable(id, name, signal, true, onSlow));
       const sent = checkArgs(tool, args), who = by?.app ? `app ${by.app}` : 'questions', reads = readsNow(c, tool);
       count(who);
       if (!reads) {
@@ -194,17 +232,21 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS } = {
       }
       if (signal?.aborted) throw plain('Stopped.', 'stopped');
       let r;
-      try { r = await at(c, (o) => o.driver.call(name, sent, { signal })); }
+      try { r = await at(c, (o) => within(c, signal, onSlow, (s) => o.driver.call(name, sent, { signal: s }))); }
       catch (e) {
         // Asked to change something, and no answer: nobody knows. Say so, and do not try again by yourself.
-        if (!reads && ['slow', 'unreachable', 'too-big'].includes(e.code) && e.sent !== false) throw plain(`${e.message} It may have been done all the same: look in ${c.name}.`, e.code, 502);
+        if (!reads && (e.unsure || ['slow', 'unreachable', 'too-big'].includes(e.code)) && e.sent !== false) throw plain(`${c.name} gave no proper answer. It may have been done all the same: look in ${c.name} before you ask for it again.`, e.code, 502);
         throw e;
       }
       if (store.find(c.id)?.made !== c.made) throw plain('This was disconnected meanwhile.', 'not-connected', 409);
-      const secretsIn = (v) => { const now = store.find(c.id); return hider(now, Boolean(r?.failed))(hider(c, Boolean(r?.failed))(v)); };
+      const secretsIn = (v, all = Boolean(r?.failed)) => { const now = store.find(c.id); return hider(now, all)(hider(c, all)(v)); };
       const text = secretsIn(seen(r?.text)), long = text.length > MOST_TEXT;
-      if (r?.failed) throw plain(`${c.name} could not do that. It said: ${oneLine(text, 300) || 'nothing'}`, 'failed', 502);
-      return { text: long ? `${text.slice(0, MOST_TEXT)}\n[The rest was cut off.]` : text, data: r?.data === undefined || long ? null : seenAll(r.data, secretsIn) };
+      // some say "no" in an answer that looks like a yes
+      const no = reads || r?.failed ? null : notDone(r?.data);
+      if (no?.partly) throw plain(`${c.name} did it only in part. Not done for: ${oneLine(secretsIn(seen(no.partly), true), 200)}.`, 'failed', 502);
+      if (no && !no.later) throw plain(`${c.name} did not do that.${no.why ? ` It said: ${oneLine(secretsIn(seen(no.why), true), 300)}` : ` Look in ${c.name}.`}`, 'failed', 502);
+      if (r?.failed) throw plain(`${c.name} could not do that. It said: ${whyNot(seenAll(r.data ?? null, secretsIn), text) || 'nothing'}`, 'failed', 502);
+      return { text: long ? `${text.slice(0, MOST_TEXT)}\n[The rest was cut off.]` : text, data: r?.data === undefined || long ? null : seenAll(r.data, (x) => secretsIn(x)) };
     },
 
     /** What a tool that changes something would do, without doing it: the same plan confirm() is given. */
@@ -241,18 +283,20 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS } = {
       return add({ id: 'calendar', name: name || 'My calendar', named: Boolean(name) || !store.read().list.some((c) => c.kind === 'calendar'), kind: 'calendar', secret: { address: u.href } });
     },
     /** A service from the short list, or by its address. Resolves to { state: 'connected', id } or, when the owner has to sign in, { state: 'sign-in', flow, url, host }. */
-    async addService({ service = '', address = '', name = '', key = '' }) {
+    async addService({ service = '', address = '', name = '', key = '', elder = false }) {
       const s = service ? SERVICES.find((x) => x.id === service) : null;
       if (service && !s) throw plain('That service is not on the list.');
-      const u = typedAddress(s ? (s.at ? s.at(address || s.typed) : s.address) : address), token = String(key ?? '').trim();
+      const u = typedAddress(s ? (elder ? address : s.at ? s.at(address || s.typed) : s.address) : address), token = String(key ?? '').trim();
       notWorkIq(u.href);
       if (token && !/^[\x21-\x7e]{1,8000}$/.test(token)) throw plain('A key has no spaces in it. Paste it again.');
       const c = { id: s?.id ?? u.hostname.replace(/^(?:www|mcp|api)\./, ''), name: name || s?.name || u.hostname.replace(/^(?:www|mcp|api)\./, ''), kind: 'web', ...(s ? { service: s.id } : {}), secret: { address: u.href, ...(token ? { key: token } : {}) } };
       try { return { state: 'connected', ...(await add(c)) }; }
       catch (e) {
+        const older = s?.older?.(u.href);                                 // the same service, not updated yet, is at another place of the same address
+        if (e.code === 'not-found' && !elder && older && older !== u.href) return api.addService({ service, address: older, name, key, elder: true }).catch((x) => { throw x.code === 'not-found' ? e : x; });
         if (e.code !== 'sign-in') throw e;
-        if (token) throw plain('The service did not accept that key.', 'failed');
-        return signIn(u.href, { challenge: e.challenge, back: s?.back }, (auth) => add({ ...c, secret: { address: u.href, auth } }));
+        if (token) throw plain('The service did not accept that key. Copy the whole key once more, or make a new one in your account there, and paste it.', 'failed');
+        return signIn(u.href, { challenge: e.challenge, back: s?.back }, (auth, wanted) => add({ ...c, secret: { address: u.href, auth } }, { wanted }).catch(stillShut(c)));
       }
     },
     /** A program on this computer. agreed: the owner has seen the whole command and said yes. */
@@ -269,19 +313,27 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS } = {
       const c = connected(id);
       if (c.kind !== 'web' || c.secret?.key) throw plain('Disconnect it and connect it again with the new address or key.');
       const o = driverOf(c), before = c.secret.auth?.server.scope ?? '';
-      const challenge = { ...o.again };
+      // Some services name their sign-in only in their refusal: asked once without a key, the refusal says it again.
+      let said = o.again;
+      if (!said?.resource_metadata) {
+        const bare = serviceClient(c.secret.address, { name: c.name });
+        said = (await bare.tools().then(() => null, (e) => e.challenge)) ?? said;
+        bare.stop();
+      }
+      const challenge = { ...said };
       if (challenge.scope && before) challenge.scope = [...new Set([...before.split(' '), ...challenge.scope.split(/\s+/)])].join(' ');
-      return signIn(c.secret.address, { challenge, back: SERVICES.find((s) => s.id === c.service)?.back }, async (auth) => {
-        if (!change(id, (x) => { if (x.made === c.made) { x.secret = { ...x.secret, auth }; delete x.needs; } })) throw plain('This was disconnected meanwhile.');
+      return signIn(c.secret.address, { challenge, back: SERVICES.find((s) => s.id === c.service)?.back }, async (auth, wanted) => {
+        if (!wanted()) { giveBack(c.secret.address, auth); throw stopped(); }
+        if (!change(id, (x) => { if (x.made === c.made) { x.secret = { ...x.secret, auth }; delete x.needs; } })) throw plain('This was disconnected meanwhile. To use it, connect it again.');
         close(id);
-        await rawTools(connected(id));
+        if (!(await rawTools(connected(id)).catch(stillShut(c))).length) throw empty(c);
         return { id };
       });
     },
     /** How a sign-in stands: { state: 'waiting' | 'connecting' | 'done' | 'failed', error?, id? }. */
-    flow(id) { const f = flows.get(id); return f ? { state: f.state, ...(f.error ? { error: f.error } : {}), ...(f.result ?? {}) } : { state: 'failed', error: 'That sign-in is over. Try again.' }; },
+    flow(id) { const f = flows.get(id); return f ? { state: f.state, ...(f.error ? { error: f.error } : {}), ...(f.result ?? {}) } : { state: 'failed', error: 'That sign-in is over. To connect the service, begin again.' }; },
     flowUrl: (id) => (flows.get(id)?.state === 'waiting' ? flows.get(id).url : ''),
-    stopFlow(id) { const f = flows.get(id); if (f) { if (f.state === 'waiting') f.state = 'failed'; f.stop(); flows.delete(id); } },
+    stopFlow(id) { const f = flows.get(id); if (f) { if (f.state !== 'done') f.state = 'failed'; f.stop(); flows.delete(id); } },
     async setTool(id, name, on) {
       const c = connected(id), tool = (await rawTools(c)).find((t) => t.name === name);
       if (!tool) throw plain('That one is not there any more.');

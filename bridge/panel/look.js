@@ -35,20 +35,23 @@ export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, 
   // The display is not read out by itself while a tool is on it (a timer would be, every second). What a tap or
   // typed words change there is said once: right away, or when it comes from the computer a moment later.
   let owed = null, ticking = false, spoke = false;             // owed: { was: what stood there, until }
+  // the tools read out a redraw of their own too: the same words at once are heard once
+  let lastSaid = '', lastAt = 0;
+  const speak = (text) => { if (text === lastSaid && Date.now() - lastAt < 500) return; lastSaid = text; lastAt = Date.now(); say(text); };
   const heard = (act) => {
     const was = $('lens').textContent;
     owed = null; spoke = false;
     const result = act();
     const is = $('lens').textContent;
     // not changed yet: an app's next screen comes from the computer, whatever was said of the old one
-    if (is === was) owed = { was, until: Date.now() + 60000 }; else if (!spoke) say(is);
+    if (is === was) owed = { was, until: Date.now() + 60000 }; else if (!spoke) speak(is);
     return result;
   };
   /** An app that draws is painted; its words stay in the box for a screen reader. */
   const draw = (text, now, picture, drawn, voice) => {
     write(text);
     // the change that was waited for after something typed or a tap; not a sign that the model listens or thinks
-    if (owed && !ticking && !voice && text !== owed.was && Date.now() < owed.until) { owed = null; say(text); }
+    if (owed && !ticking && !voice && text !== owed.was && Date.now() < owed.until) { owed = null; speak(text); }
     if (picture && paintOn($('lens-picture'), picture)) { $('lens-picture').hidden = false; $('lens').parentElement.classList.add('drawn'); }
   };
   for (const id of ['lens', 'say']) {
@@ -131,7 +134,7 @@ export function makeLook({ $, draw: write, say, busy, call, post, tryIt, build, 
     if (row.hidden && had) $('q').focus();                      // the button just pressed is gone
   };
   const tools = makeTools({
-    draw, say: (text) => { spoke = true; say(text); }, free: () => !busy(),
+    draw, say: (text) => { spoke = true; speak(text); }, free: () => !busy(),
     current: () => (atHome() ? '' : $('lens').textContent),     // the empty box is drawn afresh, not put back: its time has moved on
     home(under) { if (under) draw(under); else drawHome(); say($('lens').textContent); },
     get: (name) => call(`do/${name}`),

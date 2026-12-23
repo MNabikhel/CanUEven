@@ -150,7 +150,7 @@ test('a service: the model chooses before it sees anything, and what is found st
   assert.deepEqual(await feature.phone['POST connect-yes'](ctx, { body: { id: del.tool.id } }), { ok: true }); assert.deepEqual(used(), ['search_notes', 'delete_note']);
   // a model that writes nonsense twice: the wearer's own words are searched for, and an order does nothing
   assert.match((await say('Ask Notes Box for the wifi note', request(d, { replies: ['Sure!', 'I think so', 'Found it.'] }))).reply, /Found it/);
-  assert.match((await say('In Notes Box, delete note 7', request(d, { replies: ['Sure!', 'hm'] }))).reply, /could not work out/);
+  assert.match((await say('In Notes Box, delete note 7', request(d, { replies: ['Sure!', 'hm'] }))).reply, /found no way to do that in Notes box, so nothing was changed/);
   assert.equal(used().filter((x) => x === 'delete_note').length, 1);
   // switched off: not offered
   await c.setTool(id, 'search_notes', false);

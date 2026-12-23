@@ -734,3 +734,11 @@ test('descriptions are not written to the log', () => {
   assert.ok(!/ping pong|乒乓/.test(log), log);
   assert.match(log, /app built by test\/coder/);
 });
+
+test('a page app that could not be saved leaves no page alone, which would be listed as a damaged app', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-half-')), pages = makeStore(dir), id = 'e'.repeat(12), write = fs.writeFileSync;
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const m = t.mock.method(fs, 'writeFileSync', (file, ...rest) => { if (String(file).includes(`${id}.json`)) throw Object.assign(new Error('ENOSPC: no space left on device'), { code: 'ENOSPC', syscall: 'write' }); return write(file, ...rest); });
+  assert.throws(() => pages.save(id, { name: 'Game' }, '<p>x</p>'), /disk is full/); m.mock.restore();
+  assert.deepEqual(fs.readdirSync(dir), []); assert.deepEqual(pages.list(), []);
+});

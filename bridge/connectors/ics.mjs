@@ -215,7 +215,7 @@ export function readCalendar(text) {
     } else if (zone) { if (key === 'TZID') zone.id = value.trim(); } else if (at === 'VEVENT' && now) {
       if (key === 'DTSTART') now.start = when(); else if (key === 'DTEND') now.end = when(); else if (key === 'DURATION') now.lasts = duration(value);
       else if (key === 'SUMMARY') now.title = words(value, 300); else if (key === 'LOCATION') now.where = words(value, 300);
-      else if (key === 'RRULE') now.rule = ruleOf(value); else if (key === 'UID') now.uid = value; else if (key === 'STATUS') now.status = value.trim().toUpperCase();
+      else if (key === 'RRULE') now.rule = ruleOf(value); else if (key === 'UID') now.uid = value; else if (key === 'TRANSP') now.open = value.trim().toUpperCase() === 'TRANSPARENT'; else if (key === 'STATUS') now.status = value.trim().toUpperCase();
       else if (key === 'RECURRENCE-ID') now.instead = when(); else if (key === 'EXDATE') now.ex.push(...value.split(',').slice(0, Math.max(0, MOST_EX - now.ex.length)).map((v) => when(v)).filter(Boolean)); else if (key === 'RDATE') now.extra.push(...value.split(',').slice(0, Math.max(0, MOST_EX - now.extra.length)).map((v) => when(v.split('/')[0])).filter(Boolean));
     } else if (at === 'VCALENDAR' && key === 'X-WR-CALNAME') name = words(value, 60);
   }
@@ -233,7 +233,12 @@ export function readCalendar(text) {
       for (const e of events) {
         inTime();
         if (e.gone) continue;
-        const allDay = e.start.t.day, base = { title: e.title || '(no title)', where: e.where ?? '', allDay }, start = ms(e.start);
+        // One time only, and days away from what is asked: left out before its zone is worked out, which is what takes long.
+        if (!e.rule && !e.extra.length) {
+          const first = wall(e.start.t), last = e.end ? wall(e.end.t) : first + (e.lasts ?? DAY);
+          if (first > to + 2 * DAY || Math.max(first, last) < from - 2 * DAY) continue;
+        }
+        const allDay = e.start.t.day, base = { title: e.title || '(no title)', where: e.where ?? '', allDay, ...(e.open ? { open: true } : {}) }, start = ms(e.start);
         // A whole day is a day on the wall, 23 or 25 hours twice a year: its length is counted on the wall clock.
         const onWall = e.end ? Math.max(0, wall(e.end.t) - wall(e.start.t)) : e.lasts ?? (allDay ? DAY : 0);
         const long = e.end && !allDay ? Math.max(0, ms(e.end) - start) : Math.max(0, onWall);

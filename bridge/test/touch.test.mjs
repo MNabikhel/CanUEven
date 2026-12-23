@@ -52,7 +52,7 @@ test('"how does this work" is a call for help at the start, and about the subjec
 const cfg = (more = {}) => ({ provider: { cloud: false, name: 'LM Studio' }, llmUrl: 'http://127.0.0.1:1234/v1', languages: ['en', 'zh'], chinese: 'simplified', sttMode: 'built-in', forgetAfterMs: 600000, workIq: null, logText: false, ...more });
 const context = (text = 'help', { talk = [], apps = 0, ...more } = {}) => {
   const zh = /[\u3400-\u9fff]/.test(text), said = { forgot: 0 };
-  return Object.assign(said, { text, zh, appsFolder: path.join(os.tmpdir(), 'canueven-no-apps-here'), cfg: cfg(more), features: FEATURES, talk: () => talk, apps: () => apps, model: async () => 'small-model', forget() { said.forgot++; talk = []; }, script: async (t) => t });
+  return Object.assign(said, { text, zh, appsFolder: path.join(os.tmpdir(), 'canueven-no-apps-here'), cfg: cfg(more), features: FEATURES, talk: () => talk, apps: () => apps, model: async () => 'small-model', forget() { said.forgot++; talk = []; }, script: async (t) => t, later() { return this; } });
 };
 const CLOUD = { provider: { cloud: true, name: 'OpenAI' } };
 const SETTINGS = [{}, CLOUD, { workIq: { via: 'program' } }, { languages: ['en'] }, { languages: ['zh'] }, { languages: [] }, { chinese: 'traditional' }];

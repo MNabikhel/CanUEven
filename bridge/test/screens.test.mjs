@@ -119,7 +119,7 @@ test('what is wrong with the speech model is said in Chinese under "Hears better
 });
 
 test('everything on Connectors has its Chinese words, also what a calendar or a service answers there', () => {
-  const NAMES = ['Google', 'iCloud', 'Outlook.com', 'Todoist', 'TickTick', 'Any.do', 'Notion', 'Fastmail', 'Home Assistant', 'CanUEven', 'Enter', 'Escape'];
+  const NAMES = ['Google', 'iCloud', 'Outlook.com', 'Todoist', 'TickTick', 'Any.do', 'Notion', 'Fastmail', 'Home Assistant', 'CanUEven', 'Enter', 'Escape', 'Linear', 'ClickUp', 'Sunsama', 'Morgen', 'Granola', 'Evernote', 'Capacities', 'Attio', 'Close', 'Intercom', 'Everhour'];
   const said = [...seenIn(screen('connectors')), ...sentencesIn(read('panel/connect.js')), ...sentencesIn(read('panel/rows.js')), ...sentencesIn(JSON.stringify([CALENDARS, SERVICES].flat().map(({ from, open, address, ...x }) => x))), ...EXAMPLE_TITLES];
   assert.ok(said.length > 120, String(said.length)); assert.deepEqual(stillEnglish(said).filter((x) => !NAMES.includes(x)), []);
   const answers = refusedIn(...['calendar', 'events', 'example', 'ics', 'index', 'rules', 'service', 'signin', 'store', 'web'].map((f) => `connectors/${f}.mjs`)); assert.ok(answers.length > 70, String(answers.length));

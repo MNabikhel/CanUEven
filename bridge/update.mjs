@@ -335,12 +335,57 @@ export function npmInstall(bridgeDir, { withWindow = fs.existsSync(path.join(bri
 }
 
 /**
+ * Only one start at a time puts a version in place: two that did at once used the same folders,
+ * and the second said that nothing was installed while putting old files back. Another waits
+ * until the first has finished (and then finds nothing waiting). A turn left by a program that
+ * is gone, or older than a quarter of an hour, is taken over.
+ */
+function myTurn(localDir, log) {
+  const file = path.join(localDir, 'update-busy'), sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+  for (let said = false; ;) {
+    try { fs.writeFileSync(file, String(process.pid), { flag: 'wx' }); return () => { try { fs.rmSync(file, { force: true }); } catch { /* taken over later */ } }; } catch (e) {
+      if (e.code !== 'EEXIST') return () => {};                        // a folder that cannot be written says so itself
+    }
+    const left = () => {                  // by a start that is gone
+      const pid = Number(fs.readFileSync(file, 'utf8'));
+      if (pid > 0) try { process.kill(pid, 0); } catch (e) { if (e.code === 'ESRCH') return true; }
+      return Date.now() - fs.statSync(file).mtimeMs > 15 * 60000;
+    };
+    let stale = false;
+    try { stale = left(); } catch { sleep(50); continue; }             // just ended
+    if (stale) {
+      // one at a time, and looked at again: or a second start would remove the turn the first has just taken
+      const taking = `${file}.taking`;
+      try { fs.writeFileSync(taking, '', { flag: 'wx' }); } catch {
+        try { if (Date.now() - fs.statSync(taking).mtimeMs > 60000) fs.rmSync(taking, { force: true }); } catch { /* gone */ }
+        sleep(200); continue;
+      }
+      try { if (left()) fs.rmSync(file, { force: true }); } catch { sleep(200); } finally { fs.rmSync(taking, { force: true }); }
+      continue;
+    }
+    if (!said) log('  Update:      another start is installing the new version. Waiting for it...');
+    said = true;
+    sleep(500);
+  }
+}
+
+/**
  * If a checked version is waiting, put it in place. Returns
  *   { applied: false }                     nothing was waiting
  *   { applied: true, version, from }       done: start again with the new files
  *   { applied: false, error, version }     it could not be done; everything is as it was
+ *   { applied: false, half: true, error, version }
+ *                                          it could not be done, and not every file could be put
+ *                                          back: do not start; the next start tries again
  */
-export function applyStaged({ projectDir, localDir, installParts = npmInstall, log = console.log }) {
+export function applyStaged(options) {
+  const { localDir, log = console.log } = options;
+  if (!fs.existsSync(path.join(localDir, 'update', 'ready.json'))) return { applied: false };
+  const done = myTurn(localDir, log);
+  try { return applyWaiting(options); } finally { done(); }
+}
+
+function applyWaiting({ projectDir, localDir, installParts = npmInstall, log = console.log }) {
   const dir = path.join(localDir, 'update');
   const ready = readJson(path.join(dir, 'ready.json'));
   if (!ready) return { applied: false };
@@ -406,9 +451,19 @@ export function applyStaged({ projectDir, localDir, installParts = npmInstall, l
     // the new files go first: on a full disk, the old ones need their room
     for (const p of added) { try { fs.rmSync(live(p), { force: true }); } catch { /* best effort */ } }
     for (const f of changed) { try { fs.rmSync(`${live(f.path)}.updating`, { force: true }); } catch { /* best effort */ } }
-    for (const p of kept) { try { fs.copyFileSync(path.join(previous, 'files', ...p.split('/')), live(p)); } catch { /* best effort */ } }
-    markFinished();
+    let whole = true;
+    for (const p of kept) {
+      const from = path.join(previous, 'files', ...p.split('/'));
+      if (sha256OfFile(live(p)) === sha256OfFile(from)) continue;        // never replaced: not written over, a full disk would empty it
+      try { fs.copyFileSync(from, live(p)); } catch { /* looked at below */ }
+      if (sha256OfFile(live(p)) !== sha256OfFile(from)) whole = false;
+    }
+    if (whole) markFinished();
+    return whole;
   };
+  // Where a file could not be put back, the record stays unfinished and the download stays, so
+  // that the next start carries on with it: it finishes the install, or puts everything back.
+  const undo = (why) => (putBack() ? giveUp(why) : { applied: false, half: true, error: why, version });
   try {
     if (resumed) {
       const usable = (list) => (Array.isArray(list) ? list : []).filter((p) => { try { return typeof p === 'string' && !isProtected(safePath(p)); } catch { return false; } });
@@ -437,8 +492,7 @@ export function applyStaged({ projectDir, localDir, installParts = npmInstall, l
       for (const f of ready.files) if (f.exec && !(fs.statSync(live(f.path)).mode & 0o100)) fs.chmodSync(live(f.path), 0o755);
     }
   } catch (e) {
-    putBack();
-    return giveUp(notReplaced(e));
+    return undo(notReplaced(e));
   }
 
   // 4. a version that needs other parts gets them now. What the version before needed is read
@@ -450,13 +504,13 @@ export function applyStaged({ projectDir, localDir, installParts = npmInstall, l
     let ok = false;
     try { ok = installParts(path.join(projectDir, 'bridge')); } catch { /* same as a failure */ }
     if (!ok) {
-      putBack();
+      const undone = undo('the parts the new version needs could not be downloaded');
       // npm undoes a download that fails. If the parts are not as they were all the same,
       // the start file is told to fetch them again at the next start.
       if (partsOnDisk(path.join(projectDir, 'bridge')) !== partsWere) {
         try { for (const name of fs.readdirSync(localDir)) if (/^deps-\d+$/.test(name)) fs.rmSync(path.join(localDir, name), { force: true }); } catch { /* nothing to clear */ }
       }
-      return giveUp('the parts the new version needs could not be downloaded');
+      return undone;
     }
     // tell the start file that the parts are the right ones, so it does not fetch them again
     try {
@@ -465,7 +519,9 @@ export function applyStaged({ projectDir, localDir, installParts = npmInstall, l
     } catch { /* then the start file checks them once more, which does no harm */ }
   }
 
-  writeJson(path.join(localDir, 'installed.json'), { version, sha: ready.sha, files: [...now] });
+  // Every file is in place by now. A disk that is full here must not call the install failed:
+  // the record stays unfinished and the download stays, and the next start writes what is left.
+  try { writeJson(path.join(localDir, 'installed.json'), { version, sha: ready.sha, files: [...now] }); } catch { return { applied: true, version, from: ready.from }; }
   markFinished();                                       // after installed.json: cut off in between, it is carried on once more
   // The new version is in place now, so tidying up may not fail it. ready.json goes first: a folder a
   // virus scanner still holds stays behind, but is no longer a version waiting to be installed.

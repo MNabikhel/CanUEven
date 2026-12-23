@@ -1,0 +1,56 @@
+// Puts the chat into the computer's page (panel.html): where the screen is, the marks on its parts that the chat opens
+// (chat-places.js), and what only the page itself can do for an answer. The page's own code hands in the rest.
+import { startChat } from './chat.js';
+import { pageLanguage, keepLanguage } from '../glasses/language.js';
+
+// data-place: [selector, how many elements up]. Parts that are drawn later get their mark when they are there.
+export const MARKS = {
+  'home.choose': ['#where-from'], 'home.model': ['#fix'], 'home.connect': ['#connect'], 'home.connect-help': ['#no-connect'], 'home.trouble': ['#lead'], 'home.sayings': ['#said-first'],
+  'apps.list': ['#came-list'], 'apps.build': ['#wish'], 'apps.building': ['#app-now'], 'apps.open': ['#app-one'], 'apps.better': ['#app-place'],
+  'things.notes': ['#things-kept', 1], 'things.cards': ['#things-cards', 1], 'things.talks': ['#things-talks', 1], 'things.papers': ['#things-papers', 1], 'hearing.words': ['#things-words', 1],
+  'connect.list': ['#connect-list'], 'connect.add': ['#connect-services'],
+  'answers.from': ['#form [aria-labelledby="from-title"]'], 'answers.cloud': ['#cloud-part'], 'answers.key': ['#api-key', 1], 'answers.model': ['#local-part'], 'answers.think': ['#line-thinking'],
+  'hearing.language': ['#language', 1], 'hearing.chinese': ['#chinese-part'], 'hearing.better': ['#better-part'], 'hearing.pause': ['#after-pause', 1],
+  'assistant.may': ['#line-may'], 'work.iq': ['#line-workiq'], 'away.address': ['#line-remote'], 'window.own': ['#line-window'], 'window.shortcut': ['#line-shortcut'], update: ['#update-box'],
+  'glasses.virtual': ['#sim'], 'page.language': ['.rail footer'],
+};
+export function markPlaces(doc = document) {
+  for (const [place, [selector, up = 0]] of Object.entries(MARKS)) {
+    let el = doc.querySelector(selector);
+    for (let i = 0; el && i < up; i++) el = el.parentElement;
+    el?.setAttribute('data-place', place);
+  }
+}
+
+/** page: $(id), go(name), openTool(tool), post(route, body), changed(), way(kind), cloudBuild() (do wishes for apps
+ *  go to a cloud service?). Answers the chat, or throws: then the page stays as it is without one. */
+export function mountChat({ $, go, openTool, post, changed, way, cloudBuild }) {
+  const screen = () => ['home', 'try', 'apps', 'things', 'connectors', 'settings'].find((id) => !$(id).hidden) ?? 'home';
+  const at = () => {
+    markPlaces();
+    const name = screen(), app = name === 'apps' && location.hash.startsWith('#app-') ? location.hash.slice(5) : '';
+    return app ? { screen: name, app } : { screen: name };
+  };
+  const host = $('chat');
+  // While the chat is there, its line is the one place to type a wish: the page's own fields that did the same stay
+  // away while they are empty (chat-style.js). A wish for an app keeps its field where a cloud service builds, since
+  // the person presses "Build it" there.
+  const look = () => document.body.classList.toggle('chat-cloud-build', Boolean(cloudBuild()));
+  addEventListener('chat-show', ({ detail }) => {
+    if (detail?.language) { keepLanguage(detail.language); dispatchEvent(new Event('page-language')); }
+    if (detail?.kind) way(detail.kind);
+  });
+  const chat = startChat({
+    host, at, language: pageLanguage,
+    go: (name, { app } = {}) => { go(app ? `app-${app}` : name); markPlaces(); },
+    tool: (tool) => { go('try'); openTool(tool); },
+    confirm: async (entry) => (await post(`do/${entry.kind === 'connect' ? 'connect-yes' : 'kept-yes'}`, { id: entry.id })).ok !== false,
+    changed: () => { changed(); look(); },
+  });
+  document.body.classList.add('has-chat');
+  // the bar that saves Settings sticks above the chat, not behind it
+  if (typeof ResizeObserver === 'function') new ResizeObserver(() => document.documentElement.style.setProperty('--chat-h', `${host.offsetHeight}px`)).observe(host);
+  addEventListener('page-language', () => chat.look());
+  look();
+  return { ...chat, screen: () => { chat.look(); look(); } };
+}

@@ -41,16 +41,19 @@ export function typedAddress(text) {
   return u;
 }
 
+/** What a service said was not safe to use. The address itself is not repeated: it can hold a key. */
+export const unused = (what) => `${what} It was not used. Ask the support of the service about it.`;
+
 /** home: the address the owner typed. A function that says whether a URL may be asked, or throws. */
 export function guard(home = null) {
   const atHome = home && isLocalHost(hostOf(home));
   return (url) => {
     let u;
-    try { u = new URL(url); } catch { throw plain('The service gave an address that is not one.', 'refused'); }
-    if (u.username || u.password) throw plain('The service gave an address with a password in it. It was not used.', 'refused');
+    try { u = new URL(url); } catch { throw plain(unused('The service gave an address that is not one.'), 'refused'); }
+    if (u.username || u.password) throw plain(unused('The service gave an address with a password in it.'), 'refused');
     const own = Boolean(home) && (u.origin === home.origin || (atHome && u.hostname === home.hostname && /^https?:$/.test(u.protocol)));
-    if (!own && u.protocol !== 'https:') throw plain(`The service gave an address that is not encrypted (${u.host}). It was not used.`, 'refused');
-    if (!own && (isLocalHost(hostOf(u)) || (net.isIP(hostOf(u)) && !isPublicAddress(hostOf(u))))) throw plain('The service gave an address inside your own network. It was not used.', 'refused');
+    if (!own && u.protocol !== 'https:') throw plain(unused('The service gave an address that is not encrypted.'), 'refused');
+    if (!own && (isLocalHost(hostOf(u)) || (net.isIP(hostOf(u)) && !isPublicAddress(hostOf(u))))) throw plain(unused('The service gave an address inside your own network.'), 'refused');
     return { url: u, own };
   };
 }
@@ -64,9 +67,12 @@ function lookupPublic(host, options, done) {
 }
 
 const unreachable = (host, e) => {
-  if (e.code === 'INSIDE') return plain(`The address ${host} leads into your own network. It was not used.`, 'refused');
-  if (/CERT|SSL|TLS|SELF_SIGNED|ALTNAME|LEAF_SIGNATURE/i.test(e.code ?? '')) return plain(`${host} could not prove that it is ${host} (its certificate is not in order), so nothing was sent.`, 'unreachable', 502);
-  return plain(`${host} did not answer${e.code === 'ENOTFOUND' || e.code === 'EAI_AGAIN' ? ': no such address was found, or this computer is offline' : ''}. Check the address and the internet connection, and try again.`, 'unreachable', 502);
+  if (e.code === 'INSIDE') return plain(`${host} leads into your own network, so it was not used. Check the address. On a company network, ask the IT department.`, 'refused');
+  // a company network that looks into the traffic shows a certificate of its own: only the company can put that right
+  if (/CERT|SSL|TLS|SELF_SIGNED|ALTNAME|LEAF_SIGNATURE/i.test(e.code ?? '')) return plain(`The certificate of ${host} is not in order, so nothing was sent. On a company network, ask the IT department. Elsewhere, check this computer's date and time.`, 'unreachable', 502);
+  if (e.code === 'ENOTFOUND' || e.code === 'EAI_AGAIN') return plain(`${host} did not answer: no such address was found, or this computer is offline. Check the address and the internet connection, and try again.`, 'unreachable', 502);
+  if (isLocalHost(host.replace(/:\d+$/, '').replace(/^\[|\]$/g, ''))) return plain(`${host} did not answer. Check that it is switched on and that the address is right, and try again.`, 'unreachable', 502);
+  return plain(`${host} did not answer. Check the address and the internet connection, and try again. On a company network, ask the IT department whether it is allowed.`, 'unreachable', 502);
 };
 
 /** One request, no redirect followed. allowed: from guard().
@@ -84,7 +90,7 @@ export function ask(address, { allowed = guard(), method = 'GET', headers = {}, 
       if (error) reject(Object.assign(error, { sent })); else resolve(value);
       req.destroy();
     };
-    const late = () => finish(plain(`${host} took too long to answer.`, 'slow', 504)), gone = () => finish(plain('Stopped.', 'stopped'));
+    const late = () => finish(plain(`${host} took too long to answer. Try again in a few minutes.`, 'slow', 504)), gone = () => finish(plain('Stopped.', 'stopped'));
     const hard = setTimeout(late, timeoutMs);
     let quiet = setTimeout(late, quietMs);
     const alive = () => { clearTimeout(quiet); if (!settled) quiet = setTimeout(late, quietMs); };
@@ -101,14 +107,14 @@ export function ask(address, { allowed = guard(), method = 'GET', headers = {}, 
       r.on('data', (chunk) => {
         if (settled) return;
         alive(); size += chunk.length;
-        if (size > most) return finish(plain(`${host} sent far more than was asked for. It was stopped.`, 'too-big', 502));
+        if (size > most) return finish(plain(`${host} sent far more than was asked for, so it was stopped. Check that the address is the right one.`, 'too-big', 502));
         const t = decoder.decode(chunk, { stream: true });
         if (!pieces) text += t;
         else { let done; try { done = pieces(t); } catch (e) { return finish(e); } if (done) finish(null, { ...head, text }); }
       });
       r.on('end', () => finish(null, { ...head, text: text + (pieces ? '' : decoder.decode()) }));
       r.on('error', (e) => finish(unreachable(host, e)));
-      r.on('aborted', () => finish(plain(`The connection to ${host} was lost.`, 'unreachable', 502)));
+      r.on('aborted', () => finish(plain(`The connection to ${host} was lost. Check the internet connection and try again.`, 'unreachable', 502)));
     });
     req.on('error', (e) => finish(unreachable(host, e)));
     req.on('finish', () => { sent = true; });
@@ -124,9 +130,9 @@ export async function read(address, { allowed = guard(), hops = 3, same = false,
     const r = await ask(at, { ...options, allowed });
     if (![301, 302, 303, 307, 308].includes(r.status) || !r.headers.location) return r;
     let next;
-    try { next = new URL(r.headers.location, at); } catch { throw plain('The service pointed to an address that is not one.', 'refused'); }
-    if (i >= hops) throw plain('The address leads round in circles.', 'refused');
-    if (same && next.origin !== new URL(at).origin) throw plain('The service pointed to another address. It was not used.', 'refused');
+    try { next = new URL(r.headers.location, at); } catch { throw plain(unused('The service pointed to an address that is not one.'), 'refused'); }
+    if (i >= hops) throw plain('The address leads round in circles. Check that it is the right one.', 'refused');
+    if (same && next.origin !== new URL(at).origin) throw plain(unused('The service pointed to another address.'), 'refused');
     at = next.href;
   }
 }

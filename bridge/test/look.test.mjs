@@ -171,7 +171,7 @@ test('every example of what to say does what it is listed under, in every langua
       assert.ok(words?.title && typeof words.about === 'string' && words.say.length, `${s.id}: words in ${lang}`);
       for (const text of words.say) {
         assert.equal(Boolean(appRequest(text)), s.by === 'apps', `${text}: an app`);
-        const got = await featureFor(text, { text, zh: lang !== 'en', lang, typed: true, folder, appsFolder, script: (t) => (lang === 'zh-Hant' ? convert(t) : t), cfg: { workIq: s.needs === 'workiq' } });
+        const got = await featureFor(text, { text, zh: lang !== 'en', lang, typed: true, later() { return this; }, folder, appsFolder, script: (t) => (lang === 'zh-Hant' ? convert(t) : t), cfg: { workIq: s.needs === 'workiq' } });
         assert.equal(got?.feature.name ?? '', s.by === 'apps' ? '' : s.by, `${text}: which feature takes it`);
         if (s.by === 'basics') assert.equal(got.asked.kind, s.id, `${text}: which tool`);
       }
@@ -272,6 +272,8 @@ test('Try it on the computer: a closed timer shows when it is up, and one that r
 test('the large letters cover the whole phone: the margins of the page around them do not count', () => {
   assert.doesNotMatch(read('app.html').match(/<style>([^]*?)<\/style>/)[1], /(?:^|[\s,}])section\b/, 'no rule of the page is for every section');
   assert.match(read('glasses/sheet.js'), /\n#sheet \{[^}]*inset: 0;[^}]*margin: 0; padding: 0;/);
+  // two columns of buttons are for a phone on its side: an upright one with the keyboard up is as low, and narrow
+  assert.match(read('glasses/sheet.js'), /@media \(max-height: 460px\) and \(min-width: 560px\) \{ #sheet-foot/);
 });
 
 test('Apps: an example does not write over a description the person was typing', () => {
@@ -328,4 +330,14 @@ test("phone, Windows' contrast themes: app pictures, the box's focus, the microp
   assert.match(forced, /#typed:focus-within \{[^}]*outline: 2px solid Highlight/);
   assert.match(forced, /\.saying\[aria-disabled="true"\] \{[^}]*color: GrayText/);
   assert.match(read('glasses/sheet.js'), /@media \(forced-colors: active\) \{ #sheet\.on #sheet-text::before \{[^}]*background: CanvasText/);
+});
+
+test('behind the large letters nothing can be reached with the keyboard', () => {
+  const node = (id = '') => ({ id, hidden: false, inert: false, children: [], style: {}, classList: { toggle() {}, remove() {}, contains: () => false }, value: '', textContent: '', dir: '', lang: '',
+    setAttribute() {}, addEventListener() {}, focus() {}, append(...all) { this.children.push(...all); }, scrollHeight: 0, clientHeight: 0, scrollWidth: 0, clientWidth: 0 });
+  const main = node('main'), said = node('say'), body = node('body'); body.children.push(main, said);
+  const sheet = makeSheet({ tap() {}, typed: () => false, win: { addEventListener() {} }, doc: { head: node(), body, activeElement: null, createElement: () => node() } });
+  sheet({ language: 'fr', text: 'Bonjour', labels: {} });
+  assert.deepEqual([main.inert, said.inert], [true, false], 'the status line is still read out');
+  sheet(null); assert.equal(main.inert, false);
 });

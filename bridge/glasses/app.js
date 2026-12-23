@@ -1,7 +1,8 @@
 // An own app on the glasses. The app runs on the computer (glassapps/runner.mjs); this file shows the
-// lines it sends and tells it about touches. Also the list of apps, "Delete it?", "It is ready", and
-// the reminders that apps set.
-import { cut, wrap, inLanguage, atTheEnd, twelve, LINE_WIDTH, LINES, STAY, nextLine } from './text.js';
+// lines it sends and tells it about touches. Also the list of apps, "Delete it?", "It is ready", the
+// reminders that apps set, and the visit: an app did what was said without being opened (features/hears.mjs),
+// shows that for a moment, and what was on the display before is back.
+import { cut, wrap, inLanguage, atTheEnd, twelve, timeText, LINE_WIDTH, LINES, STAY, nextLine } from './text.js';
 import { listenShapes, thinkShapes, voiceWords } from './voice.js';
 import { canPaint } from './pick.js';
 import { shelf, row, ROWS } from './shelf.js';
@@ -17,6 +18,7 @@ const WORK = new Set(['two-hour-plan', 'work-bars', 'my-week', 'fair-talk', 'nex
 const GROUPS = [['yours', 'pencil', (a) => a.own], ['work', 'flag', (a) => !a.own && !a.fun && WORK.has(a.id)], ['day', 'sun', (a) => !a.own && !a.fun && !WORK.has(a.id)], ['friends', 'people', (a) => a.fun]];
 /** What the list holds: { app } or { group, icon, apps }; inside an open group its apps. */
 function entries(list) {
+  if (list.apps.some((a) => a.ticket)) return list.apps.map((app) => ({ app }));   // "Which one?": only those, as they came
   const used = list.apps.filter((a) => a.used).sort((a, b) => a.used - b.used);
   if (list.apps.length <= ALL) return [...used, ...list.apps.filter((a) => !a.used)].map((app) => ({ app }));
   const groups = GROUPS.map(([group, icon, has]) => ({ group, icon, apps: list.apps.filter(has) })).filter((g) => g.apps.length);
@@ -30,20 +32,24 @@ const WORDS = {
   en: {
     apps: 'Your apps', yours: 'Yours', work: 'Work', day: 'Your day', friends: 'Friends and fun', many: '{n} apps', opening: 'Opening...', gone: 'The computer does not answer.', again: 'Tap: try again   Double tap: close',
     remove: 'Delete this app?', removeAll: 'Everything it kept goes too. This cannot be undone.', removeKeys: "Tap: delete   Double tap: don't", removed: '"{n}" is deleted.', putAway: 'Put this app away?', putAwayAll: 'What it kept is deleted. The app came with CanUEven and can be brought back on the computer.', putAwayKeys: "Tap: put away   Double tap: don't", isAway: '"{n}" is put away.', stays: '"{n}" stays.', late: 'That took too long. Say it again.',
-    ready: '"{n}" is ready.', readyKeys: 'Tap: open   Double tap: close', remindKeys: 'Tap: OK', reminder: 'Reminder', busy: 'One moment...', holds: 'the app "{n}"', fun: 'With friends, and for fun', close: 'Double tap: close',
+    ready: '"{n}" is ready.', readyKeys: 'Tap: open   Double tap: close', remindKeys: 'Tap: OK', reminder: 'Reminder', busy: 'One moment...', notBack: 'Not taken back. Open the app to see.', holds: 'the app "{n}"', fun: 'With friends, and for fun', close: 'Double tap: close',
   },
   zh: {
     apps: '你的应用', yours: '你做的', work: '工作', day: '日常', friends: '朋友和娱乐', many: '{n} 个应用', opening: '正在打开……', gone: '电脑没有回复。', again: '轻点：再试一次   点两下：关闭',
     remove: '要删除这个应用吗？', removeAll: '它保存的内容也会删除，不能恢复。', removeKeys: '轻点：删除   点两下：不删', removed: '“{n}”已删除。', putAway: '要收起这个应用吗？', putAwayAll: '它保存的内容会删除。这是 CanUEven 自带的应用，可以在电脑上恢复。', putAwayKeys: '轻点：收起   点两下：不收', isAway: '“{n}”已收起。', stays: '“{n}”还留着。', late: '时间过了，请再说一次。',
-    ready: '“{n}”做好了。', readyKeys: '轻点：打开   点两下：关闭', remindKeys: '轻点：知道了', reminder: '提醒', busy: '请稍等……', holds: '应用“{n}”', fun: '和朋友一起玩', close: '点两下：关闭',
+    ready: '“{n}”做好了。', readyKeys: '轻点：打开   点两下：关闭', remindKeys: '轻点：知道了', reminder: '提醒', busy: '请稍等……', notBack: '没有撤回。请打开应用看看。', holds: '应用“{n}”', fun: '和朋友一起玩', close: '点两下：关闭',
   },
   'zh-Hant': {
     apps: '你的應用', yours: '你做的', work: '工作', day: '日常', friends: '朋友和娛樂', many: '{n} 個應用', opening: '正在打開……', gone: '電腦沒有回覆。', again: '輕點：再試一次   點兩下：關閉',
     remove: '要刪除這個應用嗎？', removeAll: '它儲存的內容也會刪除，不能復原。', removeKeys: '輕點：刪除   點兩下：不刪', removed: '「{n}」已刪除。', putAway: '要收起這個應用嗎？', putAwayAll: '它儲存的內容會刪除。這是 CanUEven 內建的應用，可以在電腦上恢復。', putAwayKeys: '輕點：收起   點兩下：不收', isAway: '「{n}」已收起。', stays: '「{n}」還留著。', late: '時間過了，請再說一次。',
-    ready: '「{n}」做好了。', readyKeys: '輕點：打開   點兩下：關閉', remindKeys: '輕點：知道了', reminder: '提醒', busy: '請稍等……', holds: '應用「{n}」', fun: '和朋友一起玩', close: '點兩下：關閉',
+    ready: '「{n}」做好了。', readyKeys: '輕點：打開   點兩下：關閉', remindKeys: '輕點：知道了', reminder: '提醒', busy: '請稍等……', notBack: '沒有撤回。請打開應用看看。', holds: '應用「{n}」', fun: '和朋友一起玩', close: '點兩下：關閉',
   },
 };
 const EARLY_MS = 800;                      // a tap this soon was meant for what was on the display before
+const VISIT_MS = 4000, BACK_MS = 2000;     // how long a visit stays, and its picture after "undo", from when they are seen
+const ASK_MS = 20000;                      // one that asks before it takes something away stays longer; unanswered, nothing is done
+const SHUT_MS = 10000;                     // the computer closes an app behind a question to write for it; the visit that says so comes within this time
+const PASS_MS = 60000;                     // a visit nobody saw for longer brings no answer back: the conversation may be forgotten by then
 const HEAR_MS = 30000, HEAR_BYTES = 32000 * 30;
 const RETRY_MS = 3000;
 const LOOK_WAIT = 30000, TOUCH_WAIT = 10000;   // the computer answers a look within 20 s, and a touch at once; opening may take longer
@@ -60,10 +66,12 @@ function asText(chunks) {
 
 export default {
   kind: 'app',
-  create({ now, open, leave, redraw, tell, isOpen, takeOver, get, post, hear, deaf, voice = () => true, sure, closing = { known: () => true, done() {} }, confirms = false }) {
-    let it = null;                         // { mode: 'run' | 'list' | 'delete' | 'ready' | 'remind', lang, shownAt, ... }
-    let reminders = [], asked = false, under = null;   // under: the app that a reminder has covered
+  create({ now, open, leave, redraw, tell, isOpen, takeOver, waiting = () => false, get, post, hear, deaf, voice = () => true, sure, closing = { known: () => true, done() {} }, confirms = false }) {
+    let it = null;                         // { mode: 'run' | 'visit' | 'list' | 'delete' | 'ready' | 'remind', lang, shownAt, ... }
+    let reminders = [], asked = 0, under = null;   // under: the app that a reminder or a visit has covered
     let line = null;                       // what an app left for the first screen: { app, name, text, lang, until, then }
+    let passing = false, passingAt = 0;    // a visit, or the list "Which one?" before it: what was there before comes back after it
+    let since = 0;                         // counts "forget everything": an answer to something from before it brings nothing back
     const w = () => inLanguage(WORDS, it?.lang), name = (s, n) => s.replace('{n}', cut(n, 30));
     const quietly = (route, body) => { Promise.resolve().then(() => post(route, body)).catch(() => {}); };
     /** What is on the display counts from the moment it is there: not from when it came, for another tool may have covered it. */
@@ -76,11 +84,13 @@ export default {
       if (!run || run.over) return;
       run.over = true; run.unsent = null;
       if (run.hearing) { deaf(); clearTimeout(run.hearing.timer); run.hearing = null; }
-      if (run.view?.id) quietly('app-close', { s: run.view.id });
+      if (run.view?.id && !run.shut) quietly('app-close', { s: run.view.id });
     }
-    function begin(app, lang, view = null) {
-      drop(session()); under = null;
-      it = { mode: 'run', app, lang, view: null, shownAt: now(), looking: false, sending: Promise.resolve(), fails: 0, retryAt: 0, over: false, hearing: null };
+    const newRun = (app, lang) => ({ mode: 'run', app, lang, view: null, shownAt: now(), looking: false, sending: Promise.resolve(), fails: 0, retryAt: 0, over: false, hearing: null });
+    /** after: what the computer has to have answered before it is asked to open the app. */
+    function begin(app, lang, view = null, after = null) {
+      drop(session()); under = null; passing = false;
+      it = { ...newRun(app, lang), after };
       const run = it;
       if (view) arrived(run, view); else openThere(run);
     }
@@ -89,16 +99,19 @@ export default {
     /** Ask the computer to open it: from the list, or once more when the computer has forgotten it (it was started again). */
     function openThere(run) {
       run.view = null; run.fails = 0; run.opening = true;
-      Promise.resolve().then(() => post('app-open', { id: run.app.id, lang: run.lang, hour12: twelve() })).then((r) => { run.opening = false; arrived(run, r.view); }, (e) => { run.opening = false; failed(run, e.message); });
+      Promise.resolve(run.after).then(() => (run.over ? {} : post('app-open', { id: run.app.id, lang: run.lang, hour12: twelve() }))).then((r) => { run.opening = false; arrived(run, r.view); }, (e) => { run.opening = false; failed(run, e.message); });
     }
     function failed(run, why = '') {
       if (run.over) return;
       run.fails++; run.why = why; run.retryAt = now() + RETRY_MS;
       if (it === run && isOpen()) redraw();
     }
-    function arrived(run, view) {
-      for (const r of view?.reminders ?? []) if (!reminders.some((x) => x.id === r.id)) reminders.push({ ...r });      // also of one that is closed by now
-      if (run.over) { if (view?.id && !view.closed && !view.gone) quietly('app-close', { s: view.id }); return; }
+    /** What an answer about an app says of its line on the first screen, and of its reminders. */
+    function homeOf(app, view) { if (view.home !== undefined) { if (view.home) line = view.home; else if (line?.app === app) line = null; } }
+    function remindersOf(view) { for (const r of view.reminders ?? []) if (!reminders.some((x) => x.id === r.id)) reminders.push({ ...r }); }
+    function arrived(run, view, asked) {
+      remindersOf(view ?? {});                                                       // also of one that is closed by now
+      if (run.over) { if (run.over !== 'there' && view?.id && !view.closed && !view.gone) quietly('app-close', { s: view.id }); return; }
       run.fails = 0;
       if (!view || view.gone) {
         // forgotten there: opened again, but not over and over
@@ -106,17 +119,75 @@ export default {
         run.reopened = now(); openThere(run);
         return;
       }
-      if (view.home !== undefined) { if (view.home) line = view.home; else if (line?.app === run.app.id) line = null; }
+      homeOf(run.app.id, view);
+      if (view.closed && awaited(run)) { run.shut = now(); return; }
       if (view.closed) { run.over = true; stopHearing(run, false); if (it === run) { if (isOpen()) leave(); else it = null; } else if (under === run) under = null; return; }
       if (run.view && view.id === run.view.id && view.n < run.view.n) return;     // an older screen that took longer
       run.view = view;
       if (it === run && isOpen()) {
         if (view.hear && run.heard !== view.hear) startHearing(run, view.hear);
         else if (!view.hear && run.hearing) stopHearing(run, false);
-        redraw();
+        redraw(asked ? 'new' : 'words');
       }
       look(run);
     }
+
+    // ---- a visit: what was said is done, and shown for a moment ----
+    /** Was this app closed by the computer, to write for it? That is heard before the visit comes, or while "Which one?" waits. */
+    const awaited = (run) => !run.queued && ((it === run && run.asked && !isOpen()) || (under === run && ((it.mode === 'visit' && it.app.id === run.app.id) || (it.mode === 'list' && it.apps.some((a) => a.ticket && a.id === run.app.id)))));
+    /** The app that these were asked over, for afterwards, or null. */
+    function behind(ids) {
+      const run = session();
+      if (!run || run.over) return null;
+      // it ended by itself meanwhile, or the question was asked over another tool, which comes back
+      if ((run.shut && !ids.includes(run.app.id)) || waiting()) { drop(run); return null; }
+      return run;
+    }
+    /** Closed on the computer: a new one takes its place, which is opened when it is on the display again. */
+    function anew(run) { run.over = 'there'; return newRun(run.app, run.lang); }
+    function visit({ app, view, ticket = '', lang = 'en', asks = false }) {
+      const run = behind([app.id]);
+      under = run && run.app.id === app.id && ((ticket && !asks) || run.shut) ? anew(run) : run;
+      if (under) under.drawn = '';
+      if (!passing) passingAt = now();
+      passing = true;
+      it = { mode: 'visit', lang, app, view, ticket, asks, seenAt: 0, stays: asks ? ASK_MS : VISIT_MS, busy: false, undoing: null };
+      homeOf(app.id, view); remindersOf(view);
+    }
+    const early = () => !it.seenAt || now() - it.seenAt < EARLY_MS;        // meant for what was there before
+    /** The visit is over; the app it covered waits to come up again, not before an "undo" on its way is done. */
+    function endVisit() {
+      if (under && it.undoing && under.app.id === it.app.id) under.after = it.undoing;
+      it = under; under = null;
+    }
+    function undo(v) {
+      if (!v.ticket || v.asks || v.undoing || early()) return;
+      const from = since;
+      v.busy = true;
+      v.undoing = Promise.resolve().then(() => post('app-undo', { ticket: v.ticket, lang: v.lang }, soon(TOUCH_WAIT))).then((r) => (r?.ok && r.view ? r.view : null), () => null).then((view) => {
+        const t = inLanguage(WORDS, v.lang);
+        if (view && from === since) { homeOf(v.app.id, view); remindersOf(view); }
+        Object.assign(v, { busy: false, seenAt: 0, stays: view ? BACK_MS : VISIT_MS, view: view ?? { lines: [cut(v.app.name), '', ...wrap(t.notBack, LINE_WIDTH, 4), '', t.readyKeys] } });
+        if (it === v && isOpen()) open();
+      });
+    }
+    /** "Which one?": the app that was tapped does it. Also the yes to what a visit asks. */
+    function choose(list, app) {
+      if (list.busy || (list.mode === 'list' && now() - list.shownAt < EARLY_MS)) return;
+      const from = since, mine = () => it === list && isOpen();
+      const told = (text) => { if (mine()) { it = under; under = null; passing = false; tell(text); } else list.busy = false; };
+      list.busy = true;
+      Promise.resolve().then(() => post('app-said', { ticket: app.ticket, lang: list.lang }, soon(LOOK_WAIT))).then((r) => {
+        if (from !== since) return;
+        if (!r.tool) { told(r.reply); return; }
+        if (mine()) { visit(r.tool); open(); return; }
+        // the list was closed meanwhile, and it is done all the same: that is shown, with its "undo"
+        if (!it && takeOver(() => visit(r.tool))) return;
+        homeOf(r.tool.app.id, r.tool.view); remindersOf(r.tool.view);
+        if (it === list) { it = under; under = null; }
+      }, (e) => { if (from === since) told(e.message); });
+    }
+
     const ready = (run) => run.view && !run.over && !run.opening && it === run && isOpen();
     /** Wait for the next screen. Asked again as long as the app is on the display. */
     function look(run) {
@@ -136,7 +207,7 @@ export default {
       if ((run.queued ?? 0) >= 6) return;
       if (!run.queued) run.waitsFrom = now();
       run.queued = (run.queued ?? 0) + 1;
-      run.sending = run.sending.then(() => wait).then((ok) => (run.over || !ok ? null : post('app-touch', body, soon(TOUCH_WAIT)))).then((v) => { run.queued--; run.waitsFrom = now(); if (v) arrived(run, v); }, () => { run.queued--; failed(run); });
+      run.sending = run.sending.then(() => wait).then((ok) => (run.over || !ok ? null : post('app-touch', body, soon(TOUCH_WAIT)))).then((v) => { run.queued--; run.waitsFrom = now(); if (v) arrived(run, v, true); }, () => { run.queued--; failed(run); });
     }
 
     // the microphone, for one answer: on only while the screen says "Listening"
@@ -156,7 +227,7 @@ export default {
         sound(run, { hear: id, why: 'mic' });
       });
     }
-    const sound = (run, body) => { Promise.resolve().then(() => post('app-sound', { s: run.view?.id, lang: run.lang, ...body })).then((v) => arrived(run, v), () => { if (!run.over) run.unsent = body; failed(run); }); };   // lost on the way: sent again
+    const sound = (run, body) => { Promise.resolve().then(() => post('app-sound', { s: run.view?.id, lang: run.lang, ...body })).then((v) => arrived(run, v, true), () => { if (!run.over) run.unsent = body; failed(run); }); };   // lost on the way: sent again
     /** done: what was heard is sent; or else it is thrown away. */
     function stopHearing(run, done, tellThere = done, why = 'covered') {
       const h = run.hearing;
@@ -166,10 +237,12 @@ export default {
     }
 
     function remind() {
-      const due = reminders.find((r) => r.at <= now() && !r.busy);
-      if (!due || it?.mode === 'remind') return;
+      // one that has no words yet comes first: a talk that keeps the display clear says them all in its line
+      const ready = (r) => r.at <= now() && !r.busy, due = reminders.find((r) => ready(r) && !r.text) ?? reminders.find(ready);
+      if (!due || it?.mode === 'remind' || (it?.mode === 'visit' && isOpen())) return;   // a visit is over in a moment
       const show = () => {
-        const shown = takeOver(() => { under = it?.mode === 'run' && !it.over && isOpen() ? it : null; if (under) under.drawn = ''; if (it?.mode === 'run' && !under) drop(it); it = { mode: 'remind', lang: due.text.lang, reminder: due.text, shownAt: now() }; });
+        if (it?.mode === 'visit' && isOpen()) return;
+        const shown = takeOver(() => { under = it?.mode === 'run' && !it.over && isOpen() ? it : passing ? under : null; if (under) under.drawn = ''; if (it?.mode === 'run' && !under) drop(it); it = { mode: 'remind', lang: due.text.lang, reminder: due.text, shownAt: now() }; });
         if (shown) reminders = reminders.filter((r) => r !== due);         // otherwise on the next second
       };
       if (due.text) { show(); return; }
@@ -177,8 +250,8 @@ export default {
       Promise.resolve().then(() => post('app-due', { id: due.id })).then((text) => {
         due.busy = false;
         if (!text.text) { reminders = reminders.filter((r) => r !== due); return; }     // called off meanwhile
-        due.text = text; show();
-      }, () => { due.busy = false; due.at = now() + 10000; if (now() > (due.first ??= now()) + 10 * 60000) reminders = reminders.filter((r) => r !== due); });
+        due.text = text; due.when = due.first ? due.was : due.at; show();
+      }, () => { due.busy = false; due.was ??= due.at; due.at = now() + 10000; if (now() > (due.first ??= now()) + 10 * 60000) reminders = reminders.filter((r) => r !== due); });
     }
 
     /** The list: a picture where there can be one, and always the same in lines. */
@@ -187,7 +260,7 @@ export default {
       const called = (e) => (e.app ? e.app.name : t[e.group]), about = one.app ? one.app.about ?? '' : one.apps.map((a) => a.name).join(it.lang === 'en' ? ', ' : '、');
       // those for work come first; the others say what they are for
       const head = it.group ? (it.group === 'friends' ? t.fun : `${t.apps}${it.lang === 'en' ? ': ' : '：'}${t[it.group]}`) : all.length === it.apps.length && one.app?.fun ? t.fun : t.apps;
-      const bottom = keys(it.lang, 'open', all.length > 1 && 'move', it.group ? 'back' : 'close');
+      const bottom = it.busy ? t.busy : keys(it.lang, one.app?.ticket ? 'choose' : 'open', all.length > 1 && 'move', it.group ? 'back' : 'close');
       // the lines of the list, a window of them that keeps the chosen one in sight
       const lines = all.flatMap((e, i) => [...(e.gap ? [''] : []), row(called(e), i === it.at)]);
       const window = (rows, from = lines) => { const at = from.findIndex((l) => l.startsWith('>')), first = Math.max(0, Math.min(at - rows + 3, from.length - rows)); return from.slice(first, first + rows); };
@@ -201,10 +274,14 @@ export default {
     }
 
     return {
+      /** Reminders that are due and not shown yet, as one line each (stage.js). */
+      due: () => reminders.filter((r) => r.text).map((r) => ({ id: `reminder ${r.id}`, text: `${timeText(r.when)} ${r.text.text.replace(/\s+/g, ' ')}` })),
       take(tool) {
         const lang = tool.lang ?? 'en';
         if (tool.do === 'run') return runApp(tool.app, lang, tool.view);
-        drop(session()); under = null;
+        if (tool.do === 'visit') { visit(tool); return open(); }
+        passing = tool.do === 'list' && tool.apps.some((a) => a.ticket); passingAt = now();
+        if (passing) under = behind(tool.apps.map((a) => a.id)); else { drop(session()); under = null; }
         if (tool.do === 'list') it = { mode: 'list', lang, apps: tool.apps, at: 0, group: '', back: 0, note: tool.note ?? '', shownAt: now() };
         else if (tool.do === 'ready') it = { mode: 'ready', lang, app: tool.app, shownAt: now() };
         else if (tool.do === 'delete') it = { mode: 'delete', lang, ticket: tool.ticket, name: tool.name, back: Boolean(tool.included), step: 'ask', shownAt: now() };
@@ -220,12 +297,17 @@ export default {
           if (it.view) seemsSeen(it);
           return it.view ? it.view.lines : [cut(it.app.name), '', t.opening];
         }
+        if (it.mode === 'visit') {
+          if (!confirms && !it.seenAt) it.seenAt = now();
+          return it.busy ? [...it.view.lines.slice(0, -1), t.busy] : it.view.lines;
+        }
         if (it.mode === 'list') return listScreen();
         if (it.mode === 'ready') return [name(t.ready, it.app.name), '', ...wrap(it.app.about, LINE_WIDTH, 4), '', t.readyKeys];
         if (it.mode === 'delete') return [it.back ? t.putAway : t.remove, '', cut(it.name), '', ...wrap(it.back ? t.putAwayAll : t.removeAll, LINE_WIDTH, 3), '', it.step === 'ask' ? (it.back ? t.putAwayKeys : t.removeKeys) : t.busy];
         return [`${cut(it.reminder.name, 28)}   ${t.reminder}`, '', ...wrap(it.reminder.text, LINE_WIDTH, 4), '', t.remindKeys];
       },
       picture() {
+        if (it?.mode === 'visit') return it.busy && it.view.picture ? { ...it.view.picture, bottom: w().busy } : it.view.picture ?? null;
         const p = it?.mode === 'run' && !(it.fails >= 2) ? it.view?.picture : null;
         // how to leave is said until the wearer has done it twice
         return !p ? null : closing.known() || /double tap|点两下|點兩下/i.test(p.bottom) ? p : { ...p, bottom: atTheEnd(p.bottom, w().close) };
@@ -235,7 +317,9 @@ export default {
         const v = it?.mode === 'run' && !(it.fails >= 2) ? it.view?.voice : null, words = v && voiceWords(it.lang);
         return !v ? null : { shapes: v.on ? listenShapes(words.listening) : thinkShapes(words.thinking), main: v.text, bottom: v.bottom };
       },
-      shown() { if (it?.mode === 'run' && it.view) seenNow(it); },
+      /** On a visit the bottom line is read out too: it says what was done, or taken back. */
+      words: () => (it?.mode === 'visit' && it.view.picture ? `${it.view.picture.words}\n${it.busy ? w().busy : it.view.picture.bottom}` : undefined),
+      shown() { if (it?.mode === 'visit') it.seenAt ||= now(); if (it?.mode === 'run' && it.view) seenNow(it); },
       tap() {
         if (it.mode === 'run') {
           const run = it;
@@ -244,14 +328,23 @@ export default {
           touch(run, 'tap');
           return undefined;
         }
+        if (it.mode === 'visit') {
+          const v = it;
+          if (early() || (v.asks && v.busy)) return undefined;
+          // a yes to a question waits, as everywhere, until no hold can follow the tap
+          if (v.asks) { Promise.resolve(sure()).then((ok) => { if (ok && it === v) choose(v, v); else if (it === v) redraw(); }); return undefined; }
+          begin(v.app, v.lang, null, v.undoing); open();
+          return undefined;
+        }
         if (now() - it.shownAt < EARLY_MS && it.mode !== 'list') return undefined;
         if (it.mode === 'list') {
+          if (it.busy) return undefined;
           const one = entries(it)[it.at];
-          if (one.app) runApp(one.app, it.lang); else { it.back = it.at; it.group = one.group; it.at = 0; it.note = ''; }
+          if (!one.app) { it.back = it.at; it.group = one.group; it.at = 0; it.note = ''; } else if (one.app.ticket) choose(it, one.app); else runApp(one.app, it.lang);
           return undefined;
         }
         if (it.mode === 'ready') { runApp(it.app, it.lang); return undefined; }
-        if (it.mode === 'remind') { this.close(); if (!under && !it) leave(); return undefined; }
+        if (it.mode === 'remind') { if (this.close() !== STAY) leave(); return undefined; }
         const was = it, t = w();
         if (was.step !== 'ask') return undefined;
         was.step = 'busy';
@@ -259,8 +352,8 @@ export default {
           (e) => { if (it === was && isOpen()) { it = null; tell(e.message); } });
         return undefined;
       },
-      up() { if (it.mode === 'run') touch(it, 'up'); else if (it.mode === 'list') it.at = (it.at || entries(it).length) - 1; },
-      down() { if (it.mode === 'run') touch(it, 'down'); else if (it.mode === 'list') it.at = (it.at + 1) % entries(it).length; },
+      up() { if (it.mode === 'run') touch(it, 'up'); else if (it.mode === 'visit') undo(it); else if (it.mode === 'list' && !it.busy) it.at = (it.at || entries(it).length) - 1; },
+      down() { if (it.mode === 'run') touch(it, 'down'); else if (it.mode === 'visit') { endVisit(); leave(); } else if (it.mode === 'list' && !it.busy) it.at = (it.at + 1) % entries(it).length; },
       /** A double tap closes the app; on a question by CanUEven it is "no". */
       close() {
         if (it?.mode === 'run') {
@@ -270,8 +363,9 @@ export default {
         }
         if (it?.mode === 'delete' && it.step === 'ask') { const said = name(w().stays, it.name); it = null; tell(said); return STAY; }
         if (it?.mode === 'list' && it.group) { it.group = ''; it.at = it.back; return STAY; }
-        if (it?.mode === 'remind' && under) { it = under; under = null; it.shownAt = now(); look(it); return STAY; }
-        it = null;
+        if (it?.mode === 'remind' && under && !passing) { it = under; under = null; it.shownAt = now(); look(it); return STAY; }
+        if (it?.mode === 'visit') { endVisit(); return undefined; }
+        it = passing ? under : null; under = null;
         return undefined;
       },
       /** Does the open app wait for words that are typed? Then the box on the page is for them. */
@@ -282,29 +376,42 @@ export default {
         it.hearing = null; sound(it, { hear: id, words: text });
         return true;
       },
-      covered() { const run = session(); if (run) { run.drawn = ''; if (run.hearing) stopHearing(run, false, true); } },
+      covered() { if (it?.mode === 'visit') endVisit(); const run = session(); if (run) { run.drawn = ''; if (run.hearing) stopHearing(run, false, true); } },
       /** The glasses' own menu, or the phone locked: nothing is recorded there, and the app stays. */
       rest() { if (session()?.hearing) stopHearing(session(), false, true); },
       /** A question over an app: nothing is recorded, and the app is there again after the answer. */
       away() {
+        if (it?.mode === 'visit') endVisit();
         const run = session();
-        under = null; it = run && !run.over ? run : null;
-        if (it) { stopHearing(it, false, true); it.drawn = ''; }
+        under = null; passing = false; it = run && !run.over ? run : null;
+        if (it) { it.asked = true; stopHearing(it, false, true); it.drawn = ''; }
       },
       comesBack: () => Boolean(session() && !session().over),
-      comesUp() { if (!it && lineNow()) begin({ id: line.app, name: line.name }, line.lang); else if (it?.mode === 'run') it.retryAt = 0; },
+      /** After a visit the display goes back to what the question was asked over (index.js). */
+      passes: () => passing && now() - passingAt < PASS_MS,
+      empty: () => !it || passing,
+      /** The app a question is asked over. On a visit no app is open. */
+      about: () => (it?.mode !== 'visit' && session() && !session().over ? { kind: 'app', app: session().app.id, id: session().app.id, name: session().app.name } : null),
+      comesUp() { if (it?.mode !== 'visit' && it?.mode !== 'list') passing = false; if (!it && lineNow()) begin({ id: line.app, name: line.name }, line.lang); else if (it?.mode === 'run') {
+        it.asked = false; it.retryAt = 0;
+        if (it.shut) it = anew(it);
+        if (!it.view && !it.opening) openThere(it);
+      } },
       /** What an app left for the first screen ("Focus Tree: until 15:12"); a swipe down opens it. */
       note: () => (lineNow() && !(it?.mode === 'run' && isOpen()) ? `${cut(line.name, 20)}: ${line.text}` : ''),
       swipes: () => Boolean(lineNow()),
       tick() {
-        // the page was opened (again): what is still to come is asked for once
-        if (!asked) { asked = true; Promise.resolve().then(() => get('app-reminders')).then((r) => { for (const x of r.reminders ?? []) if (!reminders.some((y) => y.id === x.id)) reminders.push(x); if (r.home && !line) line = r.home; }).catch(() => { asked = 'no'; }); }
+        // what is still to come is asked for when the page is opened, and then once a minute: a reminder may be
+        // made somewhere else meanwhile (typed on the computer, another page). Lines for the first screen: once.
+        if (!asked || now() - asked >= 60000) { const first = !asked; asked = now(); Promise.resolve().then(() => get('app-reminders')).then((r) => { for (const x of r.reminders ?? []) if (!reminders.some((y) => y.id === x.id)) reminders.push(x); if (first && r.home && !line) line = r.home; }).catch(() => {}); }
         if (session()?.hearing && !(it === session() && isOpen())) stopHearing(session(), false, true);   // something covers it: the microphone is off
         if (it?.mode === 'run') { if (it.fails && !it.view && !it.opening && isOpen() && now() >= it.retryAt && it.fails < 4) openThere(it); else look(it); }
+        else if (it?.mode === 'visit' && isOpen() && !it.busy && it.seenAt && now() - it.seenAt >= it.stays) { endVisit(); leave(); }
+        if (it?.shut && it.asked && !isOpen() && now() - it.shut > SHUT_MS) it = null;     // it had ended by itself
         remind();
       },
       keeps: () => (session() ? name(w().holds, session().app.name) : ''),
-      forget() { drop(session()); under = null; it = null; reminders = []; line = null; quietly('app-forget', {}); },
+      forget() { since++; passing = false; drop(session()); under = null; it = null; reminders = []; line = null; quietly('app-forget', {}); },
     };
   },
 };

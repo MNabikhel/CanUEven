@@ -17,7 +17,7 @@ const STYLE = `
 #sheet #sheet-talk { flex: 2; font-weight: 600; color: #fff; background: #0a5c2b; border-color: #0a5c2b; }
 #sheet input { flex: 2; min-width: 0; min-height: 48px; box-sizing: border-box; padding: 6px 10px; font: 16px system-ui, sans-serif; color: #000; background: #fff; border: 1px solid #666; border-radius: 8px; }
 #sheet button:focus-visible, #sheet input:focus-visible { outline: 3px solid #06c; outline-offset: 1px; }
-@media (max-height: 460px) { #sheet-foot { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-height: 460px) and (min-width: 560px) { #sheet-foot { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (forced-colors: active) { #sheet.on #sheet-text::before { background: CanvasText; } }`;
 const LARGEST = 160, SMALLEST = 22;        // pixels
 
@@ -51,7 +51,7 @@ export function makeSheet({ tap, typed, doc = document, win = window }) {
     el.show.onclick = () => { hidden = ''; put(true); fit(); };
     // who typed it is asked only when something is typed: before that they look like a choice of language
     el.box.oninput = sides;
-    el.sides.forEach((b, n) => { b.onclick = () => { if (typed(el.box.value, last.type[n].side)) { el.box.value = ''; sides(); } }; });
+    el.sides.forEach((b, n) => { b.onclick = () => { if (typed(el.box.value, last.type[n].side)) { el.box.value = ''; sides(); el.box.focus(); } }; });
     root.addEventListener('keydown', (e) => { if (e.key === 'Escape') el.hide.onclick(); });
     win.addEventListener('resize', fit);
   }
@@ -78,7 +78,7 @@ export function makeSheet({ tap, typed, doc = document, win = window }) {
     root.hidden = !on; if (on) el.show.hidden = true;
     if (on) before = doc.activeElement;
     // the page underneath is out of the keyboard's and a screen reader's reach; what it announces is still heard
-    if (on) covered = [...doc.body.children].filter((c) => c !== root && c !== el.show && !c.inert && !c.hasAttribute('aria-live'));
+    if (on) covered = [...(doc.body.children ?? [])].filter((c) => c !== root && c !== el.show && !c.inert && c.id !== 'say' && !c.hasAttribute?.('aria-live'));
     for (const c of covered) c.inert = on;
     if (on) (el.talk.hidden || el.talk.disabled ? el.hide : el.talk).focus(); else before?.focus?.();
   }
