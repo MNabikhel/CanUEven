@@ -142,6 +142,12 @@ function listed(said, now) {
     const items = moreThings(spoken.replace(/[.!\s]+$/, ''));
     if (items) return { tool: { kind: 'list', do: 'add', ...(before.name ? { name: before.name } : {}), items }, reply: changeText({ add: items }, zh), sure: true };
   }
+  // "remove milk" with no list anywhere: only of what everybody buys. "Add salt" may be cooking, and goes to the model
+  const lone = !has && !unseen && (!now.about || now.about.kind === 'timer') && loose.match(zh ? /^(?:删掉|删除|去掉)(.{1,20})$/u : /^(?:remove|delete|cross off) (.{1,40})$/);
+  const wanted = lone && things(lone[1]);
+  if (wanted && wanted.every((x) => thing(x) >= 0) && !wanted.includes('key')) {   // a key of a cloud service is removed elsewhere
+    return { reply: zh ? '还没有清单，什么都没有改。' : 'There is no list yet. Nothing was changed.', none: true };
+  }
   const show = { tool: { kind: 'list', do: 'show' }, reply: zh ? '（在眼镜上打开）' : '(Opens on the glasses.)' };
   if (about && LEFT.test(loose)) return show;
   // "取消鸡蛋的打勾" keeps the line; "not the eggs, the bread" after a tick moves the tick
@@ -153,8 +159,9 @@ function listed(said, now) {
   if (about && type && (type === 'shopping' ? otherThanShopping(about.title) : listType(about.title) && listType(about.title) !== type) && CLEAR.test(loose)) return { sure: true, leave: true, reply: zh ? `什么都没删：这不是${phrase}。请先说“显示${phrase}”。` : `Nothing was deleted: this is your ${about.title.toLowerCase()}. Say "show my ${phrase}" first.` };
   // the list is held but not on the display: the page empties it, as the words of its lines are not here
   // of one kept from before the number of lines is not known either: it asks for the tap, as for any list on the display
-  if (unseen && CLEAR.test(loose)) return { sure: true, tool: { kind: 'list', do: 'change', clear: true, ask: true, ...(type ? { name: type } : {}) }, reply: zh ? '要删除整个清单吗？在眼镜上轻点确认，滑动则保留。' : 'Delete the whole list? Tap the glasses for yes, swipe for no.' };
-  if (!about && has && CLEAR.test(loose) && /list\b|清单|单子|列表/u.test(loose)) return { sure: true, tool: { kind: 'list', do: 'change', clear: true, ...(type ? { name: type } : {}) }, reply: type ? (zh ? '请看眼镜。' : 'Look at the glasses.') : zh ? '清单清空了。说“撤回”可以找回来。' : 'The list is emptied. Say "undo" to get it back.' };
+  if (unseen && CLEAR.test(loose)) return { sure: true, tool: { kind: 'list', do: 'change', clear: true, ask: true, ...(type ? { name: type } : {}) }, reply: zh ? '要删除整个清单吗？请看眼镜。' : 'Delete the whole list? Look at the glasses.' };
+  // from home too a whole list waits for the tap
+  if (!about && has && CLEAR.test(loose) && /list\b|清单|单子|列表/u.test(loose)) return { sure: true, tool: { kind: 'list', do: 'change', clear: true, ask: true, ...(type ? { name: type } : {}) }, reply: type ? (zh ? '请看眼镜。' : 'Look at the glasses.') : zh ? '要删除整个清单吗？在眼镜上轻点确认，滑动则保留。' : 'Delete the whole list? Tap the glasses for yes, swipe for no.' };
   // "幫我把雞蛋劃掉" with the list behind the display: said so plainly that it can only be a line of the list
   const cross = !about && has && loose.match(zh ? /^(?:帮我)?(?:把(.{1,12}?)划掉(?:了|吧)?|划掉(.{1,12}))$/u : /^cross (?:off (.{1,30})|(.{1,30}) off)$/), crossed = cross && things(cross[1] ?? cross[2] ?? cross[3] ?? cross[4]);
   if (crossed && !(zh ? /清单|单子|列表/u : /\blist\b/).test(loose)) { const tool = { kind: 'list', do: 'change', tick: crossed.map(back) }; return { sure: true, tool, reply: changeText(tool, zh) }; }

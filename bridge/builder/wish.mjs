@@ -26,6 +26,15 @@ const ZH_ONE_THAT = /^(?:一个|一個|一款)(?!很|非常|好|不错|不錯|�
 const ZH_SOMETHING = /^(?:请|請|麻烦|麻煩|你能|能不能)*(?:帮我|幫我|给我|給我)?(?:做|弄)(?:一个|一個|个|個|点|點)?小?(?:东西|東西)(?:来|來)?[，, ]*((?:帮我|幫我|给我|給我|能|可以|用来|用來)*(?:记|記|数|數|提醒|统计|統計).{1,200})$/u;
 const ZH_BARE = /^(?:请|請|帮我|幫我|给我|給我)*(?:做|创建|創建|制作|製作)(?:一个|一個|个|個)?(?:眼镜|眼鏡)?(?:上的)?(?:小)?(?:应用程序|應用程式|应用|應用|小程序|小程式|工具)(?:吧)?$/u;
 
+// Ways to start before anybody knows what it should do: "let's make an app together", "can we make something for my
+// plants?". Only with the word app, or "something" for a thing an app can keep an eye on: not dinner, not a birthday.
+const KEPT = String.raw`(?:plants|garden|workouts?|gym|training|runs|running|exercise|reading|study|studying|homework|habits|chores|practice|routine|mornings|evenings|budget|spending|savings)`;
+const OPEN = new RegExp(String.raw`^(?:(?:hey|ok|okay|so|please)[\s,]+)*(?:let(?:'s| us)|(?:can|could|shall|should) we|help me(?: to)?|(?:can|could|will) you help me(?: to)?|i(?: want| would like|'d like| need) to)\s+(?:make|build|create)\s+`
+  + String.raw`(?:(?:an?|another|my own|a new)\s+(?:(?:new|small|little|simple|personal|glasses)\s+)*app(?:\s+(?:for|on) (?:my|the) glasses)?|something (?:together )?(?:for|to help with) (?:my|our) ${KEPT})(?:\s+together| with me)?[?]?$`, 'i');
+const ZH_OPEN = /^(?:(?:我们|我們|咱们|咱們|咱)(?:来|來)?(?:一起)?|一起|(?:帮|幫)我(?:一起)?|(?:我)?想(?:要)?(?:一起)?|(?:能不能|可以)(?:帮我|幫我)?(?:一起)?)(?:来|來)?(?:做|制作|製作|创建|創建|开发|開發)(?:一下)?(?:一个|一個|个|個|一款)?小?(?:应用程序|應用程式|应用|應用|小程序|小程式)(?:吧|吗|嗎)?[?？]?$/u;
+const ZH_KEPT = '(?:植物|花园|花園|花草|锻炼|鍛煉|运动|運動|健身|读书|讀書|阅读|閱讀|学习|學習|习惯|習慣|家务|家務)';
+const ZH_OPEN_FOR = new RegExp(`^(?:我们|我們|咱们|咱們)(?:一起)?(?:给|給|为|為)(?:我的)?${ZH_KEPT}(?:做|弄)(?:点|點|个|個)?(?:什么|什麼|东西|東西)(?:吧)?$`, 'u');
+
 // ---- where it runs ----
 const ON_COMPUTER = /\b(?:on|for|in) (?:my|the|this) (?:computer|laptop|pc|mac|desktop|browser|big screen|screen of (?:my|the) computer)\b|\b(?:web ?page|web ?site|web app|desktop app|in (?:a|the) browser)\b|(?:电脑|電腦|浏览器|瀏覽器|网页|網頁)/iu;
 const ON_GLASSES = /\b(?:on|for|in) (?:my|the|these) (?:smart )?glasses\b|\bglasses app\b|眼镜|眼鏡/iu;
@@ -63,7 +72,7 @@ export function whereFor(wish) {
 export function wishFor(text) {
   const s = bare(text)?.replace(/\b(app|application|tool) that['’]s\b/i, '$1 that is');
   if (!s || s.length > MAX_REQUEST) return null;
-  if (BARE.test(s) || ZH_BARE.test(s)) return { wish: s, where: 'glasses', unclear: true };
+  if (BARE.test(s) || ZH_BARE.test(s) || OPEN.test(s) || ZH_OPEN.test(s) || ZH_OPEN_FOR.test(s)) return { wish: s, where: 'glasses', unclear: true };
   if (ZH_ABOUT_APPS.test(s)) return null;
   const wish = appRequest(s) ?? (/[?？]$/.test(s) ? null
     : (s.match(WANT) ?? s.match(FOR_GLASSES) ?? s.match(ONE_THAT) ?? s.match(SOMETHING) ?? s.match(ZH_MAKE) ?? s.match(ZH_WANT) ?? s.match(ZH_ONE_THAT) ?? s.match(ZH_SOMETHING))?.[1]?.trim()) ?? null;
@@ -73,11 +82,14 @@ export function wishFor(text) {
 // "Build me a habit tracker": most likely an app, but nobody said the word, and building one can cost money. It is asked first.
 const OFFER = /^(?:(?:hey|ok|okay|please|can you|could you|would you|will you)[\s,]+)*(?:create|make|build)\s+(?:me\s+|us\s+)?((?:an?|my own|another)\s+(?!(?:bigger|smaller|larger|better|shorter|longer)\b)(?:[\w'-]+\s+){0,3}?(?:tracker|counter|calculator|planner|dashboard|scoreboard|logger|picker|countdown)(?:\s+(?:for|to|until|till|that|which|of)\s+.+)?|something\s+to\s+(?:show|list)(?!\s+(?:to\s+)?(?:my|the|our)\s+(?:boss|friends?|kids?|children|family|parents?|mom|mum|dad|wife|husband|partner|colleagues?|team|class|teacher|guests?|clients?|customers?)\b)\s+(?!(?:at|in|on|to|off)\b).+)(?:\s+please)?$/i;
 const ZH_OFFER = /^(?:请|請|麻烦|麻煩|帮我|幫我|给我|給我|你能|能不能|可以)*(?:做|弄|制作|製作)(?:一个|一個|个|個)([^，,。？?]{0,40}(?:记录器|記錄器|计数器|計數器|计算器|計算器|計算機|记分板|記分板|看板|倒计时|倒計時|倒数日|倒數日))(?:吧)?$/u;
+// "I want something for my plants": it may be an app, and it is asked first
+const SOME_FOR = new RegExp(String.raw`^(?:(?:hey|ok|okay|so)[\s,]+)*i(?: want| need| would like|'d like) (something (?:for|to help with) my ${KEPT})$`, 'i');
+const ZH_SOME_FOR = new RegExp(`^(?:我)?(?:想要|需要|要)((?:一个|一個|个|個|点|點)?(?:能)?(?:给|給|为|為|管|帮|幫)?(?:我的)?${ZH_KEPT}(?:用)?的?(?:东西|東西))$`, 'u');
 /** What could be built, when a sentence only sounds like a wish for an app: the words for it, or ''. */
 export function offerFor(text) {
   const whole = bare(text), s = /^(?:can|could|would|will) you\b/i.test(whole) ? whole.replace(/\?$/, '') : whole;
   if (!s || s.length > MAX_REQUEST || wishFor(s)) return '';
-  return (s.match(OFFER) ?? s.match(ZH_OFFER))?.[1]?.trim().replace(/ for (?:me|us)$/i, '') ?? '';
+  return (s.match(OFFER) ?? s.match(ZH_OFFER) ?? s.match(SOME_FOR) ?? s.match(ZH_SOME_FOR))?.[1]?.trim().replace(/ for (?:me|us)$/i, '') ?? '';
 }
 
 // ---- the answer to the one question ----

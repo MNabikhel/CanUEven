@@ -2,12 +2,13 @@
 // lines it sends and tells it about touches. Also the list of apps, "Delete it?", "It is ready", the
 // reminders that apps set, and the visit: an app did what was said without being opened (features/hears.mjs),
 // shows that for a moment, and what was on the display before is back.
-import { cut, wrap, inLanguage, atTheEnd, twelve, timeText, LINE_WIDTH, LINES, STAY, nextLine } from './text.js';
+import { cut, wrap, inLanguage, atTheEnd, twelve, timeText, pixelsOf, LINE_WIDTH, LINES, STAY, nextLine } from './text.js';
 import { listenShapes, thinkShapes, voiceWords } from './voice.js';
 import { canPaint } from './pick.js';
 import { shelf, row, ROWS } from './shelf.js';
 import { keys } from './menu.js';
 import { failure } from './phone.js';
+import { placesOf, FLOOR } from './builder.js';
 
 // The signs of the apps that came with CanUEven; an app without one shows its first letter.
 const SIGNS = { 'home-by': 'clock', 'day-board': 'sun', 'draw-this': 'pencil', 'focus-tree': 'leaf', 'friend-sky': 'people', habits: 'check', 'last-time': 'drop', 'look-up': 'person', 'meeting-pilot': 'flag', 'mind-reader': 'star', 'next-meeting': 'calendar', promises: 'heart', 'ready-together': 'cup', score: 'plus', 'two-hour-plan': 'list', 'my-week': 'calendar', 'fair-talk': 'speech', 'work-bars': 'clock', 'spin-it': 'bolt', 'three-cards': 'moon', 'far-windows': 'moon', 'paper-kites': 'flag', 'big-climb': 'up', 'door-run': 'home', 'money-tank': 'drop', 'fridge-shelf': 'leaf', 'fair-split': 'people', 'coffee-round': 'cup' };
@@ -47,6 +48,13 @@ const WORDS = {
   },
 };
 const SAID_MS = 2000;                      // an app that was wished for a moment ago: so long the wish stands over its first picture
+const HINT_MS = 7000;                      // how an app of one's own is changed (builder/howto.mjs): long enough to read
+/** A line at the foot or the head of a drawn app, only where nothing of the app is drawn; else null. */
+function freeLine(shapes, text) {
+  const taken = placesOf(shapes), wide = Math.min(560, (pixelsOf(text) * 20) / 17.5);
+  const y = [FLOOR - 16, 18].find((at) => !taken.some(([a, b, c, d]) => a < 16 + wide && c > 16 && b < at + 14 && d > at - 14));
+  return y === undefined ? null : { text, at: [16, y], size: 20, light: 5, room: 540 };
+}
 const QUESTION_MS = 20000;                 // so long a question of the app's own holds a reminder back
 const AGAIN_MS = 5000;                     // a reminder that was covered comes back this much later: what covered it is seen first
 const EARLY_MS = 800;                      // a tap this soon was meant for what was on the display before
@@ -124,6 +132,7 @@ export default {
       remindersOf(view ?? {});                                                       // also of one that is closed by now
       if (run.over) { if (run.over !== 'there' && view?.id && !view.closed && !view.gone) quietly('app-close', { s: view.id }); return; }
       run.fails = 0;
+      if (view?.hint && !run.hinted) { run.hinted = true; run.said = { text: view.hint, until: now() + HINT_MS, hint: true }; }
       if (!view || view.gone) {
         // forgotten there: opened again, but not over and over
         if (run.reopened && now() - run.reopened < 10000) { failed(run); return; }
@@ -301,7 +310,8 @@ export default {
       take(tool) {
         const lang = tool.lang ?? 'en';
         if (tool.do === 'run') {
-          begin(tool.app, lang, tool.view); if (tool.said && it) it.said = { text: tool.said, until: now() + SAID_MS };
+          begin(tool.app, lang, tool.view); // the wearer's words first, then the one idea; without one, how it is changed
+          if (tool.said && it) it.said = { text: tool.said, until: now() + SAID_MS, then: tool.idea ? { text: tool.idea, ms: SAID_MS } : it.said?.hint ? { text: it.said.text, ms: HINT_MS, hint: true } : null };
           // closed before it got here (too many apps at once): the page's own screen takes its place
           const shown = open(); if (shown && !it) leave(); return shown;
         }
@@ -322,7 +332,9 @@ export default {
         if (it.mode === 'run') {
           if (it.fails >= 2 || (it.fails && !it.view)) return [cut(it.app.name), '', ...wrap((it.lang === 'en' && it.why) || t.gone, LINE_WIDTH, 5), '', t.again];
           if (it.view) seemsSeen(it);
-          return it.view ? it.view.lines : [cut(it.app.name), '', t.opening];
+          if (!it.view) return [cut(it.app.name), '', t.opening];
+          const { lines, picture } = it.view;      // a text app: the line goes above its key line, when there is a free one
+          return it.said?.hint && !picture && lines.length < LINES ? [...lines.slice(0, -1), it.said.text, lines.at(-1)] : lines;
         }
         if (it.mode === 'visit') {
           if (!confirms && !it.seenAt) it.seenAt = now();
@@ -338,7 +350,9 @@ export default {
         const p = it?.mode === 'run' && !(it.fails >= 2) ? it.view?.picture : null;
         // how to leave is said until the wearer has done it twice
         const q = !p ? null : closing.known() || /double tap|点两下|點兩下/i.test(p.bottom) ? p : { ...p, bottom: atTheEnd(p.bottom, w().close) };
-        return q && it.said ? { ...q, shapes: [...q.shapes, { text: it.said.text, at: [16, 20], size: 20, light: 4, room: 430 }] } : q;
+        if (!q || !it.said) return q;
+        const line = it.said.hint ? freeLine(q.shapes, it.said.text) : { text: it.said.text, at: [16, 20], size: 20, light: 4, room: 430 };
+        return line ? { ...q, shapes: [...q.shapes, line] } : q;
       },
       /** An app that listens has the same screen as a question: CanUEven's own, not the app's. */
       voice() {
@@ -445,7 +459,8 @@ export default {
         // somewhere else meanwhile, and the computer can be asleep just now. Lines for the first screen: once.
         if (!asked || Math.abs(now() - asked) >= 60000) { asked = now(); Promise.resolve().then(() => get('app-reminders')).then((r) => { remindersOf(r); if (!homed && r.home && !line) line = r.home; homed = true; }).catch(() => {}); }
         if (session()?.hearing && !(it === session() && isOpen())) stopHearing(session(), false, true);   // something covers it: the microphone is off
-        if (it?.said && now() >= it.said.until) { it.said = null; if (isOpen()) redraw(); }
+        // after the wearer's words, the one idea for a moment
+        if (it?.said && now() >= it.said.until) { const n = it.said.then; it.said = n ? { text: n.text, hint: n.hint, until: now() + n.ms } : null; if (isOpen()) redraw(); }
         if (it?.mode === 'run') { if (it.fails && !it.view && !it.opening && isOpen() && now() >= it.retryAt && it.fails < 4) openThere(it); else look(it); }
         else if (it?.mode === 'visit' && isOpen() && !it.busy && it.seenAt && now() - it.seenAt >= it.stays) { endVisit(); leave(); }
         if (it?.shut && it.asked && !isOpen() && now() - it.shut > SHUT_MS) it = null;     // it had ended by itself

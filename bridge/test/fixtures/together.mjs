@@ -22,11 +22,12 @@ export const reply = (name = 'Push-Ups', mark = 'days in a row', next = '') => `
 export const until = async (fn, ms = 60000) => { const end = Date.now() + ms; for (;;) { const v = await fn(); if (v) return v; if (Date.now() > end) throw new Error('that did not happen in time'); await new Promise((r) => setTimeout(r, 25)); } };
 
 /** cloud: the builder is OpenAI, chosen with a made-up key; else the model "on this computer". */
-export async function together({ cloud = false } = {}) {
+/** nodeArgs, env: more for the bridge, such as a clock the check can move or a stand-in for Work IQ. */
+export async function together({ cloud = false, nodeArgs = [], env = {} } = {}) {
   const sent = [], answers = [];                                        // every request to a model; the builder's replies, in turn
   const model = http.createServer(async (req, res) => {
     let raw = ''; for await (const c of req) raw += c;
-    const body = raw ? JSON.parse(raw) : null, who = req.headers.authorization?.includes(CLOUD_KEY) ? 'cloud' : 'local';
+    const body = raw ? JSON.parse(raw) : null, who = req.headers.authorization?.includes(CLOUD_KEY) || req.headers.authorization?.includes('another-cloud-key') || req.headers['x-api-key'] ? 'cloud' : 'local';
     const building = /smart glasses\. The wearer/.test(raw);
     if (body && body.max_tokens !== 1) sent.push({ who, building, raw });
     const send = (o) => { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(o)); };
@@ -42,13 +43,16 @@ export async function together({ cloud = false } = {}) {
   await new Promise((r) => model.listen(0, '127.0.0.1', r));
   const at = `http://127.0.0.1:${model.address().port}`, port = await freePort();
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-together-'));
-  const bridge = spawn(process.execPath, [path.join(here, '../../server.mjs')], { env: cleanEnv({ DATA_DIR: dir, PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_URL: `${at}/v1`, OPENAI_BASE_URL: `${at}/v1`, STT_URL: 'http://127.0.0.1:1/v1', OPEN_BROWSER: '0', START_LM_STUDIO: '0' }), stdio: ['ignore', 'pipe', 'pipe'] });
-  let out = ''; bridge.stdout.on('data', (d) => { out += d; }); bridge.stderr.on('data', (d) => { out += d; });
+  const start = () => spawn(process.execPath, [...nodeArgs, path.join(here, '../../server.mjs')], { env: cleanEnv({ DATA_DIR: dir, PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_URL: `${at}/v1`, OPENAI_BASE_URL: `${at}/v1`, ANTHROPIC_BASE_URL: at, STT_URL: 'http://127.0.0.1:1/v1', OPEN_BROWSER: '0', START_LM_STUDIO: '0', ...env }), stdio: ['ignore', 'pipe', 'pipe'] });
+  let out = '', bridge;
+  const run = () => { bridge = start(); bridge.stdout.on('data', (d) => { out += d; }); bridge.stderr.on('data', (d) => { out += d; }); };
+  const up = () => until(async () => { if (bridge.exitCode !== null) throw new Error(`bridge did not start:\n${out}`); return fetch(`http://127.0.0.1:${port}/k/${KEY}/pc`).then((r) => r.ok, () => false); });
+  run();
   const call = async (route, body, headers = {}) => {
     const r = await fetch(`http://127.0.0.1:${port}/k/${KEY}/${route}`, body === undefined ? { headers } : { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) });
     return r.json().catch(() => ({}));
   };
-  await until(async () => { if (bridge.exitCode !== null) throw new Error(`bridge did not start:\n${out}`); return fetch(`http://127.0.0.1:${port}/k/${KEY}/pc`).then((r) => r.ok, () => false); });
+  await up();
   if (cloud) { const r = await call('settings', { build: { provider: 'openai', model: 'gpt-6.3-astra', apiKey: CLOUD_KEY, cloudOk: true } }); if (r.error) throw new Error(r.error); }
 
   const drawn = []; let clock = 1e6;
@@ -75,6 +79,8 @@ export async function together({ cloud = false } = {}) {
     pass: settle,
     /** Until the screen says it, asking the computer as the glasses do. */
     async shows(re, ms = 20000) { for (const end = Date.now() + ms; !re.test(g.screen()) && Date.now() < end;) await settle(1); return re.test(g.screen()); },
+    /** The computer's program ends and starts again; the page on the glasses stays as it is. */
+    async restart() { bridge.kill(); await stopped(bridge).catch(() => {}); run(); await up(); },
     async close() { if (bridge.exitCode === null) { bridge.kill(); await stopped(bridge).catch(() => {}); } model.close(); fs.rmSync(dir, { recursive: true, force: true }); },
   };
   return g;
