@@ -1,0 +1,334 @@
+{
+ "yes": [
+  [
+   "ten minutes on the timer and what's on my calendar tomorrow",
+   null,
+   "timer 600 + calendar tomorrow"
+  ],
+  [
+   "add eggs to my shopping list oh and open Day Board",
+   null,
+   "list + app Day Board"
+  ],
+  [
+   "set a timer for four minutes then add butter to my shopping list",
+   null,
+   "timer 240 + list"
+  ],
+  [
+   "Shopping list with milk and eggs and set a timer for ten minutes",
+   null,
+   "list of 2 + timer 600"
+  ],
+  [
+   "Remind me in ten minutes to call Sam and open Day Board",
+   null,
+   "timer 'call Sam' + app"
+  ],
+  [
+   "open Score, add bread to my shopping list and set a timer for three minutes",
+   null,
+   "app + list + timer"
+  ],
+  [
+   "What time is it in Tokyo and how many days until Christmas?",
+   null,
+   "two sums by code"
+  ],
+  [
+   "what's on my calendar today, and also start a timer for 20 minutes please",
+   null,
+   "calendar + timer"
+  ],
+  [
+   "Hey, um, could you set a timer for, uh, twelve minutes and, um, also put rice on my shopping list, thanks",
+   null,
+   "timer 720 + list"
+  ],
+  [
+   "add salt and pepper to my shopping list and set a timer for ten minutes",
+   null,
+   "list of 2 + timer"
+  ],
+  [
+   "cancel the timer and open My Habits",
+   "Set a timer for ten minutes",
+   "timer stop + app"
+  ],
+  [
+   "pause the timer and tell me what's on my calendar tomorrow",
+   "Set a timer for ten minutes",
+   "timer pause + calendar"
+  ],
+  [
+   "Set a timer for six minutes. Then open Focus Tree.",
+   null,
+   "timer 360 + app"
+  ],
+  [
+   "start a 25 minute timer plus open Time Plan",
+   null,
+   "timer 1500 + app"
+  ],
+  [
+   "how many ounces in a pound and set a timer for five minutes",
+   null,
+   "sum + timer"
+  ],
+  [
+   "focus for 25 minutes and add coffee to my shopping list",
+   null,
+   "focus + list"
+  ],
+  [
+   "What is my next appointment? And open Look Up.",
+   null,
+   "calendar + app"
+  ],
+  [
+   "set a five minute timer and one more thing, add lemons to my shopping list",
+   null,
+   "timer + list"
+  ],
+  [
+   "make a packing list for a weekend and set a timer for fifteen minutes",
+   null,
+   "list made + timer"
+  ],
+  [
+   "first set a timer for eight minutes, second open Three Cards",
+   null,
+   "timer 480 + app"
+  ],
+  [
+   "start captions and set a timer for thirty minutes",
+   null,
+   "captions + timer"
+  ],
+  [
+   "add milk to my to-do list and set a timer for two minutes",
+   null,
+   "asks first + timer"
+  ],
+  [
+   "timer for pasta nine minutes and add parmesan to my shopping list",
+   null,
+   "timer 540 + list"
+  ],
+  [
+   "what's fifteen percent of eighty and open Score",
+   null,
+   "sum + app"
+  ],
+  [
+   "十分钟计时，然后把牛奶加到购物清单",
+   null,
+   "timer 600 + list"
+  ],
+  [
+   "设个十分钟计时，再看看我明天有什么安排",
+   null,
+   "timer 600 + calendar"
+  ],
+  [
+   "设一个十分钟的计时器，把牛奶加到购物清单，然后打开今日卡片。",
+   null,
+   "timer + list + app"
+  ],
+  [
+   "帮我打开记分板顺便设一个二十分钟的计时器",
+   null,
+   "app + timer 1200"
+  ],
+  [
+   "我明天有什么安排，另外帮我计时五分钟",
+   null,
+   "calendar + timer 300"
+  ],
+  [
+   "把鸡蛋加到购物清单里，还有打开专注树",
+   null,
+   "list + app"
+  ],
+  [
+   "東京現在幾點，然後設一個五分鐘的計時器",
+   null,
+   "clock + timer 300"
+  ],
+  [
+   "麻烦你计时三分钟，嗯，再打开三张牌，谢谢",
+   null,
+   "timer 180 + app"
+  ],
+  [
+   "今天有什么安排？再打开我的一周吧",
+   null,
+   "calendar + app"
+  ],
+  [
+   "购物清单，牛奶和鸡蛋，然后计时十分钟",
+   null,
+   "list of 2 + timer 600"
+  ],
+  [
+   "二十分钟后提醒我关火，并且打开转一转",
+   null,
+   "timer 1200 '关火' + app"
+  ],
+  [
+   "打开 My Habits 然后设十分钟计时器",
+   null,
+   "app + timer 600"
+  ],
+  [
+   "暂停计时器，顺便看看我明天有什么安排",
+   "十分钟计时",
+   "timer pause + calendar"
+  ],
+  [
+   "專注二十五分鐘，順便把咖啡加到購物清單",
+   null,
+   "focus + list"
+  ],
+  [
+   "设个八分钟计时器同时打开抬头看",
+   null,
+   "timer 480 + app"
+  ],
+  [
+   "离圣诞节还有几天，顺便打开承诺",
+   null,
+   "days + app"
+  ]
+ ],
+ "no": [
+  {
+   "say": "milk, eggs and bread",
+   "about": null
+  },
+  {
+   "say": "Shopping list with milk, eggs and bread",
+   "about": null
+  },
+  {
+   "say": "set timers for five and ten minutes",
+   "about": null
+  },
+  {
+   "say": "set timers for five minutes and ten minutes",
+   "about": null
+  },
+  {
+   "say": "remind me in ten minutes to call mum and lock the door",
+   "about": null
+  },
+  {
+   "say": "remind me in twenty minutes to buy milk and set the table",
+   "about": null
+  },
+  {
+   "say": "what's the difference between a timer and an alarm",
+   "about": null
+  },
+  {
+   "say": "walk me through frying an egg and making toast",
+   "about": null
+  },
+  {
+   "say": "add salt and pepper to my shopping list",
+   "about": null
+  },
+  {
+   "say": "how do I stop a timer and is there an alarm",
+   "about": null
+  },
+  {
+   "say": "compare rice and bread",
+   "about": null
+  },
+  {
+   "say": "how do I open and close the valve",
+   "about": null
+  },
+  {
+   "say": "what is 5 and 8",
+   "about": null
+  },
+  {
+   "say": "make me an app that sets a timer and adds milk",
+   "about": null
+  },
+  {
+   "say": "remember that I parked on level 3 and open the gate with 4471",
+   "about": null
+  },
+  {
+   "say": "Open Score, and who won the Champions League in 2012?",
+   "about": null
+  },
+  {
+   "say": "set a timer for ten minutes and why is the sky blue",
+   "about": null
+  },
+  {
+   "say": "how do you say set a timer for five minutes and open the door in Spanish",
+   "about": null
+  },
+  {
+   "say": "set a timer for five, no, ten minutes",
+   "about": null
+  },
+  {
+   "say": "what happens if I set a timer for ten minutes and open another app",
+   "about": null
+  },
+  {
+   "say": "open the window and start the car",
+   "about": null
+  },
+  {
+   "say": "write an email that says add milk to the list and open the shop",
+   "about": null
+  },
+  {
+   "say": "next step, and set a timer for ten minutes",
+   "about": "steps"
+  },
+  {
+   "say": "how do I make a list and add things to it",
+   "about": "list"
+  },
+  {
+   "say": "can I open the lid and add salt while it boils",
+   "about": "timer"
+  },
+  {
+   "say": "提醒我十分钟后把火关掉，再把菜盛出来",
+   "about": null
+  },
+  {
+   "say": "牛奶、鸡蛋和面包",
+   "about": null
+  },
+  {
+   "say": "怎么设计时器然后打开应用",
+   "about": null
+  },
+  {
+   "say": "先放盐然后再打开火吗",
+   "about": null
+  },
+  {
+   "say": "计时十分钟，不对，二十分钟",
+   "about": null
+  },
+  {
+   "say": "设个十分钟计时，还有明天成都会下雨吗",
+   "about": null
+  },
+  {
+   "say": "记住我把车停在三楼，然后打开门用4471",
+   "about": null
+  }
+ ]
+}

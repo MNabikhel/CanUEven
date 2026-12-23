@@ -104,8 +104,10 @@ const LENGTH = /time$|duration|tracked|spent|estimate|budget|total|billable|elap
 /** A bare number for a length, with the beginning and the end beside it: the clock says how long that is. Below zero: it still runs. */
 function between(facts, v, now) {
   if (!/^-?\d+(?:\.\d+)?$/.test(String(v))) return '';
-  const ms = (n) => { const at = facts.find((f) => f.name === n)?.at; return at?.time ? new Date(`${at.day}T${at.time}`).getTime() : 0; }, a = ms('when'), b = Number(v) < 0 ? now : ms('until');
-  return a && b >= a ? `${sayLength(String((b - a) / 60000), 'min')}${Number(v) < 0 ? ' so far' : ''}` : '';
+  const ms = (n) => { const at = facts.find((f) => f.name === n)?.at; return at?.time ? new Date(`${at.day}T${at.time}`).getTime() : 0; }, a = ms('when'), runs = Number(v) < 0;
+  // The service's clock may be a little ahead of this computer's: a timer that has just been started has run for 0 minutes.
+  const b = !runs ? ms('until') : a > now && a - now < 600000 ? a : now;
+  return a && b >= a ? `${sayLength(String((b - a) / 60000), 'min')}${runs ? ' so far' : ''}` : '';
 }
 const TALKS = /^(?:comments?|messages|conversationparts|parts|replies|steps|results|nextsteps|actionitems|attendees|participants|contacts|people|locations|lists|folders|sections|items|checklist|subtasks|events|entries|children|blocks|notes|highlights)$/;
 

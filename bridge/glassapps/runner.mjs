@@ -16,6 +16,7 @@ import { layout, under, linesOf, pagesOf, oneLine, exact, seen } from './screen.
 import { questionShapes } from './question.mjs';
 import { inWords } from './store.mjs';
 import { mayHear } from './hears.mjs';
+import { OFF } from '../features/off.mjs';
 import { LINES, LINE_WIDTH, nextLine } from '../glasses/text.js';
 
 const DRAW_GAP_MS = 1000;                  // between two pictures: they take longer to reach the glasses
@@ -33,7 +34,7 @@ const SESSIONS = 4, REMINDERS = 10, REMIND_APART = 60000, MOST_ANSWER = 200000;
 
 const WORDS = {
   en: {
-    close: 'Double tap: close', more: 'Swipe: more', opening: 'Opening...', nothing: '(Nothing to show yet)', slow: 'It took too long and was stopped.', bug: 'It has a mistake in it and was stopped.', slip: 'That did not work. The app has a mistake.', notSaved: 'Not saved. The disk on the computer may be full. It is tried again while CanUEven runs.', held: 'A file of this app could not be opened. Another program on the computer may be using it. Nothing was changed. Try again in a moment.',
+    off: OFF.en('{name}'), close: 'Double tap: close', more: 'Swipe: more', opening: 'Opening...', nothing: '(Nothing to show yet)', slow: 'It took too long and was stopped.', bug: 'It has a mistake in it and was stopped.', slip: 'That did not work. The app has a mistake.', notSaved: 'Not saved. The disk on the computer may be full. It is tried again while CanUEven runs.', held: 'A file of this app could not be opened. Another program on the computer may be using it. Nothing was changed. Try again in a moment.',
     again: 'Tap: start again   Double tap: close', on: 'Tap: go on   Double tap: close', look: '{app} wants to look at', add: '{app} wants to use', lookIn: '{app} wants to look at {what}', addIn: '{app} wants to use {what}', why: 'Why: {why}.', calledCalendar: 'Calendar: {name}.', calledTodos: 'To-do list: {name}.', calendar: 'your calendar', todos: 'your to-do list',
     addTodo: '{app}: add this to your to-do list ({where})?', tick: '{app}: tick this off in your to-do list ({where})?', due: 'Due: {day}', only: 'your connector', reads: 'It may look from now on and keep what it finds on this computer.', changes: 'It asks before each change.', stopped: 'I stopped listening, so nothing was heard. Go on, and say it again.',
     late: 'The question waited too long, so nothing was changed.',
@@ -44,6 +45,7 @@ const WORDS = {
     visit: 'Tap: open   Up: undo', visitAsk: "Tap: do it   Double tap: don't", visitLook: 'Tap: open', takenBack: 'Taken back', notDone: 'Nothing was noted.',
   },
   zh: {
+    off: OFF.zh('{name}'),
     close: '点两下：关闭', more: '滑动：更多', opening: '正在打开……', nothing: '（还没有内容）', slow: '运行太久，已停止。', bug: '这个应用有错误，已停止。', slip: '没有成功，这个应用有错误。', notSaved: '没有保存。电脑的磁盘可能已满。CanUEven 运行期间会继续尝试保存。', held: '这个应用的一个文件暂时打不开，可能正被电脑上的另一个程序使用。什么都没有改动，请稍后再试。',
     again: '轻点：重新开始   点两下：关闭', on: '轻点：继续   点两下：关闭', look: '“{app}”想查看', add: '“{app}”想使用', lookIn: '“{app}”想查看{what}', addIn: '“{app}”想使用{what}', why: '原因：{why}。', calledCalendar: '日历：{name}。', calledTodos: '待办清单：{name}。', calendar: '你的日历', todos: '你的待办清单',
     addTodo: '“{app}”：把这一项放进你的待办清单（{where}）吗？', tick: '“{app}”：在你的待办清单（{where}）里把这一项勾掉吗？', due: '期限：{day}', only: '你连接的服务', reads: '以后它都可以查看，并把看到的内容保存在这台电脑上。', changes: '每次改动之前都会先问你。', stopped: '刚才停止了收听，什么也没听到。请继续，再说一次。',
@@ -65,7 +67,8 @@ const sleep = (ms) => new Promise((r) => { setTimeout(r, ms).unref?.(); });
 const newId = () => crypto.randomBytes(12).toString('base64url');
 
 /** connectors(): the object of connectors/index.mjs, or null while there is none; may be async. log(line): never with an app's texts. */
-export function makeRunner({ store, connectors = () => null, now = Date.now, log = () => {}, limits = {} }) {
+// may(id): may the assistant use it ("What the assistant may use")? No sentence reaches an app that is off, and no app looks in a service that is off.
+export function makeRunner({ store, connectors = () => null, may = () => true, now = Date.now, log = () => {}, limits = {} }) {
   const sessions = new Map(), faults = new Map(), datas = new Map();
   let reminders = [];
   const homes = new Map();                   // the line an app left for the first screen: app -> { app, name, text, lang, until, then }; then: the lines after it
@@ -193,11 +196,14 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
 
   // ---- what an app asks for --------------------------------------------------------------------------------------
   const fail = (message, code) => Object.assign(new Error(message), { code });
+  const isOn = (c) => may(`service:${c.id}`);
+  const switchedOff = (s, c) => fail(fill(s.words.off, { name: oneLine(c.name, 80) }), 'not-allowed');
   /** The connector meant in "uses" ("calendar", "todos", or an id). Several can be it: then the one this app
    *  was allowed before, or the wearer picks. Something made up only when nothing of the owner's own is there. */
   async function find(s, all, use) {
     const list = all.list(), named = list.find((c) => c.id === use.connector), fits = all.find?.(use.connector) ?? (named ? [named] : []);
-    const own = fits.filter((c) => c.kind !== 'example'), can = own.length ? own : fits;
+    const own = fits.filter((c) => c.kind !== 'example'), there = own.length ? own : fits, can = there.filter(isOn);
+    if (there.length && !can.length) throw switchedOff(s, there[0]);        // the made-up one does not step in for one that is off
     if (can.length > 1) {
       const had = store.allowed(s.app).yes.find((y) => y.wants?.includes(use.connector) && can.some((c) => c.id === y.connector && c.made === y.made));
       if (had) return can.find((c) => c.id === had.connector);
@@ -209,10 +215,14 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
     if (can.length) return can[0];
     if (['calendar', 'todos'].includes(use.connector) && all.find) return null;
     // an app made with something that is not there: whatever has all the tools it names
+    let off = null;
     for (const c of [...list].sort((a, b) => (a.kind === 'example') - (b.kind === 'example'))) {
-      const tools = await all.tools(c.id).catch(() => []);
-      if (use.tools.every((t) => tools.some((x) => x.name === t))) return c;
+      const tools = isOn(c) || !off ? await all.tools(c.id).catch(() => []) : [];
+      if (!use.tools.every((t) => tools.some((x) => x.name === t))) continue;
+      if (isOn(c)) return c;
+      off ??= c;
     }
+    if (off) throw switchedOff(s, off);
     return null;
   }
   /** Whether what an app names in "uses" is there and can do that. It asks the wearer nothing, and is no look at it. */
@@ -220,6 +230,7 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
     const use = s.about.uses.find((u) => u.connector === connector), all = await connectors();
     if (!use) throw fail(`"uses" in about.json does not name "${oneLine(connector)}".`, 'not-allowed');
     for (const c of all?.find?.(connector) ?? all?.list().filter((x) => x.id === connector) ?? []) {
+      if (!isOn(c)) continue;
       const tools = await all.tools(c.id).catch(() => []);
       if (use.tools.every((t) => tools.some((x) => x.name === t && x.on !== false))) return true;
     }
@@ -300,12 +311,12 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
   async function useConnector(s, { connector, tool, args }) {
     const w = s.words, app = s.about.name, { all, c } = await allowedTo(s, connector, tool);
     const confirm = async (plan) => {
-      if (s.closed || (s.noAt && s.noAt >= s.touchAt)) return false;            // after a no, the next question needs a touch in the app
+      if (!isOn(c) || s.closed || (s.noAt && s.noAt >= s.touchAt)) return false;            // after a no, the next question needs a touch in the app
       const said = connector === 'todos' ? inWordsOf(s, plan, args, meant(s, c.id, args)) : null;
       const yes = said ? await yesNo(s, said.head, said.lines, w.does)
         : await yesNo(s, fill(plan.removes ? w.removes : w.change, { app, where: plan.connector }), [plan.title, ...meant(s, c.id, args), ...plan.lines], w.does);
       if (!yes) s.noAt = now();
-      return yes === true;
+      return yes === true && isOn(c);                                          // switched off while it was asked
     };
     looks(s, all, c);
     const r = await all.call(c.id, tool, args, { by: { app: s.app, name: app }, confirm, signal: s.stop.signal, encrypted: Boolean(s.ctx.encrypted) });
@@ -540,10 +551,11 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
     };
   }
   /** Would there be less than before: something kept is empty now, or a list in it is shorter or a part of it gone? Looked at here, for an app can be wrong about it. */
-  function isLess(was, now) {
+  function isLess(was, now, counts) {
     const empty = (v) => v === null || v === undefined || v === '' || (typeof v === 'object' && !Object.keys(v).length);
     if (empty(was)) return false;
     if (empty(now)) return true;
+    if (counts && typeof was === 'number' && was > 0 && now === 0) return true;          // a count that is kept by itself, in an app a model wrote, goes back to nothing
     if (typeof was !== 'object') return false;
     if (typeof now !== 'object' || Array.isArray(was) !== Array.isArray(now)) return true;
     if (Array.isArray(was)) return now.length < was.length || was.some((v, i) => typeof v === 'object' && isLess(v, now[i]));
@@ -578,7 +590,7 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
     async say(app, words, found, { lang = 'en', hour12, ctx, named = false }) {
       let info;
       try { info = store.get(app); } catch { return null; }
-      if (!mayHear(info, { named })) return null;
+      if (!mayHear(info, { named }) || !may(`app:${app}`)) return null;      // switched off for the assistant: no sentence reaches it
       const s = { app, lang, hour12: typeof hour12 === 'boolean' ? hour12 : undefined, ctx, closed: true, sample: samples(app), lines: null, lookers: new Set(), ...await wordsFor(app, lang, ctx) }, w = s.words;
       const looks = found?.ask === true, it = { app: { id: app, name: s.about.name, about: s.about.about }, looks };
       if (await hidden(app, ctx.encrypted)) return { ...it, changes: false, less: false, said: '', sealed: true, view: { lines: layout({ top: s.about.name, body: `${looks ? '' : `${w.notDone} `}${w.sealed}`, bottom: null }, { more: w.more, close: w.close }).lines }, commit: async () => ({ ok: false }), undo: async () => ({ ok: false }) };
@@ -586,7 +598,9 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
       const out = await hearOut(s, words, found).catch(() => null);
       letGo(app);
       if (!out) return null;
-      const changes = !looks && Boolean(out.saves.size || out.asked.length), less = !looks && [...out.saves].some(([k, v]) => isLess(before.data[k], JSON.parse(v))), view = visitView(s, out.screen, less ? w.visitAsk : changes ? w.visit : w.visitLook);
+      const changes = !looks && Boolean(out.saves.size || out.asked.length), less = !looks && ([...out.saves].some(([k, v]) => isLess(before.data[k], JSON.parse(v), !store.get(app).included))
+        // an app a model wrote takes back what it was going to remind of: that waits for a tap too
+        || (!store.get(app).included && out.asked.some(([what, x]) => what === 'remind' && x.none) && before.reminders.some((r) => !r.given))), view = visitView(s, out.screen, less ? w.visitAsk : changes ? w.visit : w.visitLook);
       const noted = less ? visitView(s, out.screen, w.visit) : view;   // after the tap the question is gone
       const sameAs = (kept) => { try { store.get(app); return keptNow(app) === kept; } catch { return false; } finally { letGo(app); } };
       let done = null, undone = null, after = '', until = 0;
@@ -728,7 +742,8 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
     },
     /** The newest line an app left for the first screen, or null. Not one of an app that looked at something connected, over a connection that may not show it. */
     async home(ctx) {
-      for (const h of [...homes.keys()].map(homeOf).filter(Boolean).sort((a, b) => b.at - a.at)) if (!await hidden(h.app, ctx?.encrypted)) return h;
+      const read = (app) => { try { return store.allowed(app).yes.some((y) => !may(`service:${y.connector}`)); } catch { return true; } };      // from what is off now: not shown
+      for (const h of [...homes.keys()].map(homeOf).filter(Boolean).sort((a, b) => b.at - a.at)) if (!read(h.app) && !await hidden(h.app, ctx?.encrypted)) return h;
       return null;
     },
     /** Of one app, or all of them. */
