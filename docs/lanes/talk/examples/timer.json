@@ -1,0 +1,455 @@
+{
+ "yes": [
+  [
+   "Right then, that's the kettle on, let me know in four minutes, would you?",
+   null,
+   "4:00"
+  ],
+  [
+   "eggs seven minutes",
+   null,
+   "7:00"
+  ],
+  [
+   "Put on fifteen minutes for the pizza",
+   null,
+   "15:00"
+  ],
+  [
+   "let the timer run for five minutes",
+   null,
+   "5:00"
+  ],
+  [
+   "Set a timer for an hour. No, two hours.",
+   null,
+   "2:00:00"
+  ],
+  [
+   "two alarms, five minutes for tea, half an hour for the cake",
+   null,
+   "5:00,30:00"
+  ],
+  [
+   "fifteen would be better",
+   "Set a timer for ten minutes",
+   "15:00"
+  ],
+  [
+   "make it a round twenty",
+   "Set a timer for ten minutes",
+   "20:00"
+  ],
+  [
+   "add five more, no, ten",
+   "Set a timer for ten minutes",
+   "20:00"
+  ],
+  [
+   "how many minutes to go",
+   "Set a timer for ten minutes",
+   "timer show"
+  ],
+  [
+   "can you tell me how long I've got left",
+   "Set a timer for ten minutes; Why is the sky blue?",
+   "timer show"
+  ],
+  [
+   "that's all, thank you",
+   "Set a timer for ten minutes",
+   "no timer left"
+  ],
+  [
+   "no thanks, forget that",
+   "Set a timer for ten minutes",
+   "no timer left"
+  ],
+  [
+   "can you pause that for me",
+   "Set a timer for ten minutes",
+   "10:00P"
+  ],
+  [
+   "not that one, the other one",
+   "Set a pasta timer for 9 minutes; set an egg timer for 5 minutes; stop the egg timer",
+   "5:00"
+  ],
+  [
+   "泡脚半个小时",
+   null,
+   "30:00"
+  ],
+  [
+   "帮我 countdown 三分钟",
+   null,
+   "3:00"
+  ],
+  [
+   "说错了，三十分钟",
+   "十分钟计时",
+   "30:00"
+  ],
+  [
+   "还不够，再加三分钟",
+   "十分钟计时",
+   "13:00"
+  ],
+  [
+   "剩几分钟了",
+   "十分钟计时",
+   "timer show"
+  ],
+  [
+   "停了吧，谢谢",
+   "十分钟计时",
+   "no timer left"
+  ],
+  [
+   "菜好了，关掉吧",
+   "十分钟计时",
+   "no timer left"
+  ],
+  [
+   "撤回刚才的",
+   "十分钟计时; 加五分钟",
+   "10:00"
+  ],
+  [
+   "twenty five minutes on the clock",
+   null,
+   "25:00"
+  ],
+  [
+   "I would like that you wake me in thirty minutes",
+   null,
+   "30:00"
+  ],
+  [
+   "stretching, two minutes",
+   null,
+   "2:00"
+  ],
+  [
+   "six minutes, oh wait, I mean seven",
+   null,
+   "7:00"
+  ],
+  [
+   "I asked for fifteen minutes",
+   "Set a timer for ten minutes",
+   "15:00"
+  ],
+  [
+   "on second thought make it twenty five",
+   "Set a timer for ten minutes",
+   "25:00"
+  ],
+  [
+   "can you give me five more",
+   "Set a timer for ten minutes",
+   "15:00"
+  ],
+  [
+   "how many minutes left",
+   "Set a timer for ten minutes; Why is the sky blue?",
+   "timer show"
+  ],
+  [
+   "okay that's done, stop",
+   "Set a timer for ten minutes",
+   "no timer left"
+  ],
+  [
+   "no longer needed",
+   "Set a timer for ten minutes",
+   "no timer left"
+  ],
+  [
+   "can you stop it for a second",
+   "Set a timer for ten minutes",
+   "10:00P"
+  ],
+  [
+   "我炖了排骨，一个小时二十分钟",
+   null,
+   "1:20:00"
+  ],
+  [
+   "帮我数一分钟",
+   null,
+   "1:00"
+  ],
+  [
+   "我要二十分钟，不是十分钟",
+   "十分钟计时",
+   "20:00"
+  ],
+  [
+   "多五分钟",
+   "十分钟计时",
+   "15:00"
+  ],
+  [
+   "不用提醒我了",
+   "十分钟计时",
+   "no timer left"
+  ],
+  [
+   "okay glasses, nine minutes for the noodles",
+   null,
+   "9:00"
+  ],
+  [
+   "hey, parking runs out in fifty minutes, remind me",
+   null,
+   "50:00"
+  ],
+  [
+   "the timer should be twenty minutes",
+   "Set a timer for ten minutes",
+   "20:00"
+  ],
+  [
+   "can we extend it a bit",
+   "Set a timer for ten minutes",
+   "11:00"
+  ],
+  [
+   "stop please I'm done cooking",
+   "Set a timer for ten minutes",
+   "no timer left"
+  ],
+  [
+   "hold everything for a minute",
+   "Set a timer for ten minutes",
+   "10:00P"
+  ],
+  [
+   "来个十分钟的",
+   null,
+   "10:00"
+  ],
+  [
+   "到哪儿了",
+   "十分钟计时",
+   "timer show"
+  ],
+  [
+   "could you kindly start twenty minutes for my nap",
+   null,
+   "20:00"
+  ],
+  [
+   "two minutes less",
+   "Set a timer for ten minutes",
+   "8:00"
+  ],
+  [
+   "undo that",
+   "Set a timer for ten minutes; stop the timer",
+   "10:00"
+  ],
+  [
+   "no, the other one",
+   "Set a pasta timer for 9 minutes; set an egg timer for 5 minutes; stop the pasta timer",
+   "9:00"
+  ],
+  [
+   "不是，另一个",
+   "九分钟意面计时; 五分钟鸡蛋计时; 取消意面计时",
+   "9:00"
+  ],
+  [
+   "撤销",
+   "十分钟计时; 改成十五分钟",
+   "10:00"
+  ]
+ ],
+ "no": [
+  {
+   "say": "how long do eggs take",
+   "about": "Set a timer for ten minutes"
+  },
+  {
+   "say": "how long do eggs take, eight minutes?",
+   "about": "Set a timer for ten minutes"
+  },
+  {
+   "say": "how much longer will humans live",
+   "about": "Set a timer for ten minutes"
+  },
+  {
+   "say": "who invented the timer",
+   "about": "Set a timer for ten minutes"
+  },
+  {
+   "say": "what can I do in five minutes",
+   "about": null
+  },
+  {
+   "say": "give me a five minute speech",
+   "about": null
+  },
+  {
+   "say": "ten minutes late is rude",
+   "about": null
+  },
+  {
+   "say": "my train leaves in ten minutes",
+   "about": null
+  },
+  {
+   "say": "tell me in two minutes how a plane flies",
+   "about": null
+  },
+  {
+   "say": "how do I undo in Word",
+   "about": "Set a timer for ten minutes; make it fifteen"
+  },
+  {
+   "say": "two minutes or three for a soft egg",
+   "about": null
+  },
+  {
+   "say": "what should I say to stop an argument",
+   "about": "Set a timer for ten minutes"
+  },
+  {
+   "say": "twenty people are coming",
+   "about": "Set a timer for ten minutes"
+  },
+  {
+   "say": "make that sauce spicier, how",
+   "about": "Set a timer for ten minutes"
+  },
+  {
+   "say": "no, I don't think that is true",
+   "about": "Set a timer for ten minutes"
+  },
+  {
+   "say": "the film is two hours long",
+   "about": null
+  },
+  {
+   "say": "London to Paris two hours",
+   "about": null
+  },
+  {
+   "say": "煮面要八分钟吗",
+   "about": null
+  },
+  {
+   "say": "我等了十分钟",
+   "about": null
+  },
+  {
+   "say": "离下班还有多久",
+   "about": "十分钟计时"
+  },
+  {
+   "say": "从家到公司二十分钟",
+   "about": null
+  },
+  {
+   "say": "另一个问题，猫为什么怕水",
+   "about": "十分钟计时"
+  },
+  {
+   "say": "这个菜不要放辣可以吗",
+   "about": "十分钟计时"
+  },
+  {
+   "say": "stop me if I'm wrong but isn't glass a liquid",
+   "about": "Set a timer for ten minutes"
+  },
+  {
+   "say": "the box says ten minutes but the eggs are still soft, why",
+   "about": "Set a timer for ten minutes"
+  },
+  {
+   "say": "add salt or not",
+   "about": "Set a timer for ten minutes"
+  },
+  {
+   "say": "give me five more",
+   "about": "Why is the sky blue?"
+  },
+  {
+   "say": "make it a poem",
+   "about": "Set a timer for ten minutes"
+  },
+  {
+   "say": "my neighbour runs five minutes every day",
+   "about": null
+  },
+  {
+   "say": "half an hour of walking burns how much",
+   "about": null
+  },
+  {
+   "say": "what's a one hour workout for beginners",
+   "about": null
+  },
+  {
+   "say": "the timer on my oven is broken",
+   "about": null
+  },
+  {
+   "say": "给我讲一个三分钟的故事",
+   "about": null
+  },
+  {
+   "say": "我迟到了十分钟",
+   "about": null
+  },
+  {
+   "say": "每次刷牙要三分钟",
+   "about": null
+  },
+  {
+   "say": "我想学十分钟瑜伽",
+   "about": null
+  },
+  {
+   "say": "how long do eggs take, eight minutes?",
+   "about": "Set a timer for ten minutes"
+  },
+  {
+   "say": "who invented the timer",
+   "about": "Set a timer for ten minutes"
+  },
+  {
+   "say": "take the bus or the other one",
+   "about": "Set a timer for ten minutes"
+  },
+  {
+   "say": "twenty people are coming",
+   "about": "Set a timer for ten minutes"
+  },
+  {
+   "say": "no, I don't think that is true",
+   "about": "Set a timer for ten minutes"
+  },
+  {
+   "say": "离下班还有多久",
+   "about": "十分钟计时"
+  },
+  {
+   "say": "怎么停止打嗝",
+   "about": "十分钟计时"
+  },
+  {
+   "say": "I'm done with my homework, what's a good film",
+   "about": "Set a timer for ten minutes"
+  },
+  {
+   "say": "I need five ideas for dinner",
+   "about": "Set a timer for ten minutes"
+  },
+  {
+   "say": "should it be fifteen degrees in the fridge",
+   "about": "Set a timer for ten minutes"
+  }
+ ]
+}

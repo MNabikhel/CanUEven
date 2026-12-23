@@ -51,6 +51,13 @@ export default {
         if (tool.do === 'pause') pause(); else if (tool.do === 'resume') goOn();
         return open();
       },
+      /** For the result card: stop, pause or resume without opening. Answers a function that puts it back as it was, or null when there is no work to do that to. */
+      quietly(what) {
+        if (!it || (what !== 'stop' && it.phase !== 'work') || !['stop', 'pause', 'resume'].includes(what)) return null;
+        const was = it, { end, pausedAt } = it;
+        if (what === 'stop') it = null; else if (what === 'pause') pause(); else goOn();
+        return () => { if (what === 'stop') it ??= was; else if (it === was && was.phase === 'work') Object.assign(was, { end, pausedAt }); };
+      },
       screen() {
         const t = w(), n = it.round, joined = (...keys) => keys.join('   '), paint = canPaint(), top = { title: t.focus, clock: timeText(now()) };
         if (it.phase === 'ready') {
