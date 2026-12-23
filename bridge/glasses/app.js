@@ -85,7 +85,12 @@ export default {
       if (!run || run.over) return;
       run.over = true; run.unsent = null;
       if (run.hearing) { deaf(); clearTimeout(run.hearing.timer); run.hearing = null; }
-      if (run.view?.id && !run.shut) quietly('app-close', { s: run.view.id });
+      if (run.view?.id && !run.shut) closeThere(run.app.id, run.view.id);
+    }
+    /** A touch that was still on its way is carried out first: the answer says what the app then left and set. */
+    function closeThere(app, s) {
+      const from = since;
+      Promise.resolve().then(() => post('app-close', { s })).then((r) => { if (r && from === since) { homeOf(app, r); remindersOf(r); } }).catch(() => {});
     }
     const newRun = (app, lang) => ({ mode: 'run', app, lang, view: null, shownAt: now(), looking: false, sending: Promise.resolve(), fails: 0, retryAt: 0, over: false, hearing: null });
     /** after: what the computer has to have answered before it is asked to open the app. */

@@ -73,7 +73,7 @@ test('an app hears, asks, finds and keeps: in its own file and nowhere else, not
 });
 
 // A real breach, found 2026-12-22: runner.mjs, sourceGone, knows an app only by its yes, and that has been taken back.
-test('Disconnect also takes what an app kept whose yes was taken back before', { todo: 'the app is not found any more once its yes is gone (glassapps/runner.mjs, sourceGone)' }, async (t) => {
+test('Disconnect also takes what an app kept whose yes was taken back before', async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'promise-apps-')), store = makeGlassStore(dir), list = [{ id: 'mine', name: 'Mine', kind: 'calendar', made: 1 }]; let removed = null;
   const connectors = { list: () => list, find: () => list, tools: async () => [{ name: 'events', reads: true, on: true }], call: async () => ({ data: 'Kranichfeld' }), onRemoved(f) { removed = f; } };
   const runner = makeRunner({ store, connectors: () => connectors }), ctx = { cfg: {}, script: async (x) => x, encrypted: true, mark: '' }; t.after(() => { runner.end(); fs.rmSync(dir, { recursive: true, force: true }); });
