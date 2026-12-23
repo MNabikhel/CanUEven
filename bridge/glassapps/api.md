@@ -157,7 +157,7 @@ memory. `at` is in milliseconds, `day` is `'2026-12-22'`. The list is empty whil
 - `about`: one to six subjects, each three letters or more, or two Chinese characters. The wearer is asked once, and again when they change.
 - Show the lines; do not keep them. `g.save`, `g.home` and `g.remind` refuse their words: ask again instead.
 - It fails with `'not-allowed'` while Work IQ is on or memory is switched off. `g.ask` in such an app works only with an AI on this computer, or the cloud service ticked for memory.
-- What is said into `g.listen`, in any app, is remembered like anything else said.
+- What is said into `g.listen` is remembered like anything else said. In an app where someone else speaks to the glasses, put `"others": true` in about.json: then nothing heard in it is remembered.
 
 ## What there is, and what there is not
 

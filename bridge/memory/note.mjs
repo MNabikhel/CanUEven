@@ -61,7 +61,7 @@ export function fromFeature(feature, said, reply, tool) {
 // said, but nothing anybody would ask for again
 const NOISE = /^\s*(?:(?:oh |um+ |uh+ )?(?:never ?mind|scratch that|forget it|no|nope|yes|yeah|okay|ok|thanks|thank you|stop|cancel)|好的?|算了|不用了?|没事|沒事|谢谢|謝謝|嗯+)[\s.!?,。！？，]*$/i;
 // "..., and remember that ...": a note, which is kept with the notes (and no model gets those)
-const NOTE = /(?:^|[,;.] *|\b(?:and|then|also) )(?:please )?remember (?:that|this|to)\b|(?:^|[，,。]|然后|然後|还有|還有) *(?:请|請)?(?:记住|記住|记下|記下)/i;
+const NOTE = /(?:^|[,;.] *|\b(?:and|then|also) )(?:please )?(?:(?:remember|don't forget|do not forget|keep in mind) (?:that|this|to)\b|(?:make|take|write|add)(?: me)?(?: down)? a (?:quick |little )?note\b|(?:jot|write|note) (?:(?:that|this|it) )?down\b|note (?:to self|that)\b)|(?:^|[，,。]|然后|然後|还有|還有) *(?:请|請)?(?:记住|記住|记下|記下|记一下|記一下|别忘了|別忘了|(?:做|记)个笔记|(?:做|記)個筆記)/i;
 let latest = null;                         // { turn, id, at }: so that a misheard sentence does not stay
 export function rememberTurn(folder, cfg, turn, what, more) {
   // askedAt: when everything was deleted while the answer was on its way, the question goes with it

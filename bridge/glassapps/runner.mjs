@@ -387,7 +387,7 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
     if (problem) throw fail(problem, 'failed');
     s.heardLast = Boolean(words);
     if (words && s.ctx.cfg?.workIq) store.heardWork(s.app);                      // before the app has them
-    if (words) rememberTurn(s.ctx.folder, s.ctx.cfg, undefined, { said: words, via: 'app', app: s.about.name }, { log });     // the person said it (memory/note.mjs decides)
+    if (words && !s.about.others) rememberTurn(s.ctx.folder, s.ctx.cfg, undefined, { said: words, via: 'app', app: s.about.name }, { log });     // the person said it, but in an app where someone else speaks ("others" in about.json)
     return words ?? '';
   }
   const DOES = { use: useConnector, has: hasConnector, ask: askModel, listen };

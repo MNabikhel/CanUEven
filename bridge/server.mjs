@@ -1895,7 +1895,7 @@ async function api(req, res, route, query) {
       // a model load that failed the same way can share this one, and keeps its own words)
       if (e.code === 'unreachable' && !cfg.provider.cloud && lmStudioStarting(cfg.llmUrl)) e = Object.assign(new Error(LM_STARTING_ASKED), { code: e.code });
       else if (e.none && isChinese(text)) e = Object.assign(new Error(e.none[cfg.chinese === 'traditional' ? 'zh-Hant' : 'zh']), { code: e.code });
-      if (!gone.signal.aborted) noteSaid({ said: text });                 // it was said, with or without an answer
+      noteSaid({ said: text });                 // it was said, with or without an answer, also when stopped: "forget that" then means it
       return fromQuestion(e);
     });
     if (refusedLater) {                                                   // Work IQ was switched on while the question waited
