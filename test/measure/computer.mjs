@@ -2,6 +2,7 @@
 // and what each asks for while it sits open, seen and hidden. A real bridge with much made-up data,
 // the real page in Chromium, and a stand-in LM Studio that is fast, slow, silent or absent.
 //   node test/measure/computer.mjs open|sit|press [fast|slow|silent|absent ...]   SIT_SCREENS: only these
+// MEASURE_STT: a command in place of the built-in hearing, to leave the opening of the speech model out.
 // MEASURE_MODELS: a folder that holds the speech models. SIT_S: how long each screen sits (30).
 import fs from 'node:fs';
 import http from 'node:http';
@@ -62,7 +63,7 @@ export async function start(mode) {
   muchData(dir);
   if (process.env.MEASURE_MODELS) fs.symlinkSync(process.env.MEASURE_MODELS, path.join(dir, 'models'), 'junction');
   const lm = await standInLm(mode);
-  const child = spawn(process.execPath, ['server.mjs'], { cwd: process.env.MEASURE_BRIDGE || BRIDGE, env: cleanEnv({ HOME: home, DATA_DIR: dir, SETTINGS_FILE: path.join(dir, '.env'), PORT: String(port), BRIDGE_TOKEN: KEY, OPEN_BROWSER: '0', START_LM_STUDIO: '0', LLM_URL: lm.url }) });
+  const child = spawn(process.execPath, ['server.mjs'], { cwd: process.env.MEASURE_BRIDGE || BRIDGE, env: cleanEnv({ HOME: home, DATA_DIR: dir, SETTINGS_FILE: path.join(dir, '.env'), PORT: String(port), BRIDGE_TOKEN: KEY, OPEN_BROWSER: '0', START_LM_STUDIO: '0', LLM_URL: lm.url, ...(process.env.MEASURE_STT ? { STT_CMD: process.env.MEASURE_STT } : {}) }) });
   let out = '';
   child.stdout.on('data', (d) => { out += d; }); child.stderr.on('data', (d) => { out += d; });
   const base = `http://127.0.0.1:${port}/k/${KEY}/`;
