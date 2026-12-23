@@ -194,6 +194,8 @@ cloud services, Microsoft's program and connected services.
 
 ### What you said (the memory)
 
+**Not ready and not in any release.** What follows is the aim; `docs/lanes/memory.md` lists where it does not hold yet.
+
 Off until you answer yes to "Shall I remember what you say?". Then your own sentences to the glasses are written to
 `bridge/kept/memory.json` on your computer. No answers are kept, nothing from apps where others speak, nothing while
 Work IQ is on.

@@ -14,3 +14,26 @@ Gone on purpose compared with the large one: searching by voice, "forget what I 
 memory for apps, a choice of how long to keep, the cloud tick.
 
 Not tried: a real model, real speech, glasses, the simulator, a phone, Windows, a Mac, GitHub's runs.
+
+## Result: not ready, and not to be released
+
+Two rounds of four readers, one per rule. All four rules broke in both rounds. The second round's findings are **not
+repaired**: the main chat's rule was to leave a way in or out away instead of patching it a second time, and that
+leaves no memory. Open at the last code commit:
+
+- **Kept without a yes:** ordinary take-back and private wordings ("forget I ever said that", "that is very
+  confidential", 这个不用存) and some codes are kept. A misheard sentence stays after it is put right. A sentence
+  finished from a Help start is kept with the program's words in it. Wording lists cannot close this.
+- **Survives deletion:** with `LOG_TEXT=1` a recalled answer can be printed (reset or deletion while it is written).
+  The glasses and the phone page keep drawing a recalled answer after "Delete everything".
+- **Another computer:** with Node's proxy setting and two different no-proxy values, a recalled line goes to the proxy.
+  A stopped "more" answer is not marked as quoting.
+- **Tap and "forget that":** "That was not kept." is said wrongly after a silent recording or a second "forget that";
+  a list behind the answer blocks the offer; an older note can be offered instead.
+
+Also seen, in the notes' own "Forget this?" card (not the memory, and on the base branch too, by reading): a tap on
+page 1 deletes a whole long note; a tap on "Tap: try again" after a failure deletes without showing the words; a tap
+deletes when the card never reached the glasses.
+
+If it is taken up again: keep only what the person says to remember, on purpose (the notes already do that), and do
+not put remembered words into the model's conversation.
