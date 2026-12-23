@@ -1164,3 +1164,17 @@ test('round seven recheck, with the glasses\' own tools: "make that two" after a
   assert.deepEqual((await after('make a shopping list: rice', 'add milk', 'scratch that', 'undo')).list.items.map((i) => i.text), ['rice']);
   assert.deepEqual((await after('set a timer for 10 minutes for fish', 'set a timer for 20 minutes for lamb', 'right, the fish is up, stop the fish timer')).timers.map((x) => x.label), ['lamb']);
 });
+
+test('questions about the list and the timers are answered from them, and never by the model', async (t) => {
+  const { watched } = await import('./fixtures/watch.mjs');
+  const w = await watched(t, { answer: 'MODEL' });
+  const ask = (said, about, more = {}) => w.ask(said, { headers: { 'x-tools': Buffer.from(JSON.stringify({ about, has: [], timers: [], ...more })).toString('base64') } });
+  const list = { kind: 'list', title: 'Shopping list', items: [{ text: 'milk' }, { text: 'bread' }] };
+  const has = { has: ['list'] };
+  for (const [said, re] of [['is milk on my list', /^Yes: milk/], ['did I put eggs on the list', /^No, eggs is not/], ['did I add it', /milk, bread/], ['what did I put on there', /milk, bread/], ['清单上有鸡蛋吗', /没有/]]) assert.match((await ask(said, list, has)).reply, re, said);
+  for (const said of ['is milk on my list', 'what did I put on there', '我加了牛奶没有']) assert.match((await ask(said, null)).reply, /There is no list yet|现在还没有清单/, said);
+  const timers = { has: ['timer'], timers: [{ seconds: 600, label: 'pasta', left: 500 }] };
+  for (const said of ['how long is left on the pasta', 'do I have any timers']) assert.match((await ask(said, null, timers)).reply, /pasta: 8:20 left/, said);
+  for (const said of ['do I have any timers', '有没有计时器']) assert.match((await ask(said, null)).reply, /No timer is running|现在没有计时器/, said);
+  assert.match((await ask('do I have a reminder for tomorrow', null)).reply, /no reminders/);
+});
