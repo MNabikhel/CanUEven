@@ -75,9 +75,9 @@ In "What was tested, and what was not": the memory was checked with stand-ins fo
 glasses or speech.
 
 
-## Where it stands (2026-12-23, about 00:50 UTC)
+## Where it stands (2026-12-23, about 01:30 UTC)
 
-`claude/lane-assistant` with the development branch and the new look is joined (its commits made after this join are not). The full `npm test` passed on the joined code: 3049 checks, 0 failed. The memory screen was looked at
+`claude/lane-assistant` with the development branch and the new look is joined (its commits made after this join are not). The full `npm test` passed on the joined code: 3062 checks, 0 failed. The memory screen was looked at
 in Chromium in the new look, English and Chinese, 390 and 1440 wide: no sideways scrolling, no errors in the page.
 
 ### Looked at by helpers who did not build it
@@ -85,8 +85,9 @@ in Chromium in the new look, English and Chinese, 390 and 1440 wide: no sideways
 - A made-up week as a wearer: thirteen faults (`test/memory.test.mjs`).
 - lane-promises from outside: eight faults (`test/promises-memory.test.mjs`).
 - A second privacy check: ten (`test/review-memory.test.mjs`).
-- Four fresh readers, told only the promises: seven, five, two and one (`test/reader-memory`, `reader2-memory`,
-  `reader3-memory`, `reader4-memory`). The last two found no private thing getting in or out.
+- Fresh readers, one after another, told only the promises: seven, five, two, one, two and three faults
+  (`test/reader-memory` to `reader6-memory`).
+- lane-hunt, on note keeping: four (`test/memory-notes`).
 
 All are fixed, each with a check.
 
@@ -106,6 +107,10 @@ runs. A recalled line holding an order was not tried against a model that obeys 
 - Lines an app shows are not held back on a connection that is not encrypted.
 - The `own:memory` tick under "What the assistant may use" has no screen of its own here.
 - With `LOG_TEXT=1`, once a remembered line has been put beside a question, no text of that conversation is printed.
+- An app where someone else speaks must say `"others": true` in about.json (Mind Reader does). An app a model
+  builds will not, unless asked.
+- "Delete that" with a timer, steps, list or app on the display, just after ordering it, is about that and not
+  the memory.
 - A line said into an app while speech is being turned into text can still be written after "delete all".
 - Two checks of other lanes depend on the time of day (near midnight UTC).
 
