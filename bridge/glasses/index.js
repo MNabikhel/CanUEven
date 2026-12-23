@@ -128,7 +128,7 @@ export { PASS, STAY };
 const JUST_NOW_MS = 3 * 60000;               // how long "undo" is about what a tool did last
 export { makeSheet } from './sheet.js';      // words in large letters over the whole phone
 
-const CAME_MS = 600;
+const CAME_MS = 600, ASKS = new Set(['connect', 'builder', 'reminders', 'kept', 'plug', 'did', 'app']);
 const SET_BACK = 2000;                     // ms: a smaller step back is the clock being put right
 /** The tools of one page.
  *  draw(text, full, picture, drawn, voice): put this on the display; picture, drawn and voice are the same as shapes, as pictures or as a sign with words, or null. say(text): read it out (a screen reader on the phone).

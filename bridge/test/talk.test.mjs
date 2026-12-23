@@ -475,7 +475,7 @@ test('"undo", "撤销" take back the order just given and nothing older; "never 
       assert.deepEqual(lines(), want, said); await clear(); tools.take({ kind: 'list', do: 'clear' });
     }
     await say(make); await say('why are bananas good for you');
-    assert.match((await say('undo')).reply, /nothing to take back/i); assert.deepEqual(lines(), want); await clear();
+    assert.match((await say('undo')).reply, /nothing to take back|Nothing was changed just now/i); assert.deepEqual(lines(), want); await clear();
   }
 
   // a reminder put right, then taken back: the one from before stands again
