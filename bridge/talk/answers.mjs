@@ -151,7 +151,9 @@ export function means(said, now) {
   // with a tool on the display the others know what "stop" and "never mind" are for, and so when a timer was only just asked for
   const leave = about || (now?.last?.timers && !now.last.ordered && !has('stop')) ? clear : clear || has('nothing', 'never', 'stop') || (!tale && (has('weak') || (has('thanks') && now?.last?.answered)));
   // a timer and steps have their own words for "I don't want it": they stop
-  return leave && !['timer', 'steps'].includes(about?.kind) ? { leave: true, reply: isChinese(said.raw) || said.zh ? '好的。' : 'OK.' } : null;
+  // "别响了，停掉" with nothing on the display and no timer held: that there is nothing, not "好的" as if done
+  const idle = !about && !now?.has?.includes('timer') && /别(?:再)?[响響吵]|別(?:再)?[響响吵]|停掉/u.test(said.raw);
+  return leave && !['timer', 'steps'].includes(about?.kind) ? { leave: true, reply: idle ? '现在没有在响或在运行的计时器。' : isChinese(said.raw) || said.zh ? '好的。' : 'OK.' } : null;
 }
 
 // ---- "No no, the one with the kangaroos, Australia" ---------------------------------------------

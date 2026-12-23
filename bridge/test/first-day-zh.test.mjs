@@ -171,3 +171,25 @@ test('more time for a timer is never a new one; which timers there are; a timer 
   for (const words of ['再定一个二十分钟的洗衣服计时器', '设一个洗衣服的二十分钟计时器']) for (const [text, trad] of both(words)) { const got = await say(text, { trad, ...running }); assert.deepEqual([got?.tool?.do, got?.tool?.seconds, cn(got?.tool?.label ?? '')], ['start', 1200, '洗衣服'], `${text} ${JSON.stringify(got)}`); }
   for (const words of ['新建一个旅行清单', '开个出差清单']) for (const [text, trad] of both(words)) for (const shown of [false, true]) { const got = await say(text, { trad, shown }); assert.deepEqual([got?.tool?.do, got?.tool?.items], ['start', []], `${text} ${JSON.stringify(got)}`); assert.match(cn(got.tool.title), /^(?:旅行|出差)清单$/u); }
 });
+
+test('going through a list shows the one that is there; the model writes none and no title loses its first word', async () => {
+  const words = ['开始过清单', '开始过购物清单', '开始买东西清单', '我到超市了，开始买东西清单', '开始逐项念待办清单', '过一遍清单'];
+  for (const word of words) for (const [text, trad] of both(word)) for (const shown of [false, true]) { const got = await say(text, { trad, shown }); assert.equal(got?.tool?.do, 'show', `${text} ${JSON.stringify(got)}`); }
+  assert.equal((await say('開始逐項唸待辦清單', { trad: true })).tool.name, 'todo');
+  assert.equal((await say('开始购物')).tool.do, 'show');
+});
+
+test('"六點九" is 6:45 in Cantonese wording, and asked back where the wording does not say', async () => {
+  for (const text of ['六點九叫我起身', '六點九嗌我起身', '下晝六點九提我開會']) { const got = await say(text, { trad: true, has: [] }); assert.equal(got?.tool?.clock % 60, 45, `${text} ${JSON.stringify(got)}`); }
+  for (const [text, trad] of both('六点九叫我')) { const got = await say(text, { trad, has: [] }); assert.ok(!got.tool && /45分/u.test(got.reply) && /9分/u.test(got.reply), `${text} ${JSON.stringify(got)}`); }
+  assert.equal((await say('六点九分叫我', { has: [] })).tool.clock % 60, 9);
+  assert.equal((await say('六点十分叫我', { has: [] })).tool.clock % 60, 10);
+});
+
+test('something to buy, said with "add it" or "write down", goes on the list', async () => {
+  for (const [word, item] of [['记得要买猫砂，帮我列上去', '猫砂'], ['写低要买猫粮', '猫粮'], ['写下要买猫粮', '猫粮']]) for (const [text, trad] of both(word)) { const got = await say(text, { trad, has: [] }); assert.deepEqual([got?.tool?.do, got?.tool?.items?.map(cn)], ['add', [item]], `${text} ${JSON.stringify(got)}`); }
+});
+
+test('to stop a sound when nothing rings or runs is answered with that, not with "好的"', async () => {
+  for (const [text, trad] of both('别响了，停掉')) { const got = await say(text, { trad, has: [] }); assert.match(cn(got.reply), /现在没有/u, `${text} ${JSON.stringify(got)}`); }
+});

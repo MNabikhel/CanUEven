@@ -115,7 +115,7 @@ import speech from './speech.mjs';
 import glassapps, { byName } from './glassapps.mjs';
 import shortcut from './shortcut.mjs';
 import { inPlainChinese } from './chinese.mjs';
-import { asMandarin } from './spoken-zh.mjs';
+import { asMandarin, unsureTime } from './spoken-zh.mjs';
 import { asks, onlyReads, orderFirst, remarked, timesSomething, toldOfEarlier } from './chinese-question.mjs';
 import { sameBreath } from './calledoff.mjs';
 import size from './size.mjs';
@@ -196,6 +196,8 @@ function asksForText(text) {
 export async function featureFor(text, ctx, features = FEATURES) {
   ctx.features ??= FEATURES;                                              // talk.mjs asks them again, in plain words
   // Cantonese and everyday ways of saying a wish, in the words the rules know (spoken-zh.mjs)
+  const unsure = unsureTime(text);
+  if (unsure) return { feature: { name: 'basics', run: async () => ({ reply: await ctx.script(unsure) }) }, asked: {} };
   const usual = asMandarin(text);
   if (usual !== text) { text = usual; ctx.text = usual; }
   // Chinese: a question changes nothing, and a length of time only told about starts no timer (chinese-question.mjs)
