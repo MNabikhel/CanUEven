@@ -50,3 +50,20 @@ export function makeTogether({ now = Date.now } = {}) {
     held: () => (live() ? s.said.length : 0),
   };
 }
+
+/** The one session: the glasses are one person's. */
+export const together = makeTogether();
+
+// ---- what is said about the app, beyond the changes the builder already knows ----
+/** "that's it": the app is kept as it is, and is not the subject any more. */
+export const ENDS = /^(?:ok(?:ay)?[,. ]+)?(?:that['’]?s it|that['’]?s all|done|i['’]?m done|好了|就这样|就這樣|完成了)[.!。！]?$/i;
+export const DISLIKES = /^(?:(?:no,? )?(?:i )?(?:do not|don['’]?t) like (?:it|that)|not like that|that['’]?s (?:not right|wrong|worse)|我不喜欢|我不喜歡|不是这样|不是這樣|不要这样|不要這樣)[.!。！]?$/i;
+export const HOW_LONG = /^(?:how long(?: (?:will|does|is) (?:it|this)(?: going to)?(?: take)?| left| now)?|is it (?:ready|done)(?: yet)?|还要多久|還要多久|要多久|好了吗|好了嗎)[?.!。！？]?$/i;
+// what only the app on the display can be meant by; lists, timers and the calendar keep their own words
+const ELSEWHERE = /\b(?:lists?|timers?|alarms?|calendar|meetings?|reminders?|remind|shopping|notes?|messages?|e-?mails?)\b|清单|清單|计时|計時|闹钟|鬧鐘|日历|日曆|会议|會議|提醒|笔记|筆記|邮件|郵件/i;
+const SHAPES = /\b(?:(?:on|at|to) (?:the )?(?:top|bottom|left|right)|on the screen|the (?:name|title|numbers?|screen|colou?rs?|buttons?) (?:\w+ )?(?:on|at|to|bigger|smaller|higher|lower|first|last)|(?:make|move|put) (?:the )?(?:name|title|numbers?|buttons?)\b|no,? the other one|bigger|smaller|what (?:else )?(?:could|can|should) (?:we|it) (?:add|do|show)|why is it (?:blank|empty))\b|标题|標題|数字|數字|屏幕|螢幕|大一点|大一點|小一点|小一點|还能加什么|還能加什麼/i;
+/** Surely about the screen: the builder is asked before the other features. */
+export const shapes = (text) => SHAPES.test(text) && !ELSEWHERE.test(text);
+const MIGHT = /\b(?:(?:make|turn|put|show|add|remove|move|change|hide|use|give|let|keep|count)\b.*\b(?:it|this|that|one|app|screen)|(?:can|could|should|shall|what if|how about|maybe)\b.*\b(?:it|we|this)\b|it (?:should|could|needs?|looks?|is (?:blank|empty|wrong|too))|bigger|smaller|instead)\b|^(?:(?:and|also|now|then)[, ]+)?(?:add|show|hide|remove) |加上|再加|显示|顯示|去掉|改成|换成|換成|它|这个应用|這個應用/i;
+/** Only perhaps about it: one card asks. */
+export const mightShape = (text) => shapes(text) || MIGHT.test(text);
