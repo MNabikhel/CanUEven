@@ -32,3 +32,12 @@ test('a rung timer is snoozed or silenced, and neither goes to the model', async
   const { a } = await after(page, 'set a timer for 30 minutes for rice', 'set a timer for 10 minutes for eggs', 'WAIT', 'snooze');
   assert.deepEqual(a.names(), ['eggs', 'rice']);
 });
+
+test('加五分钟 and 再加五分钟 add to the timer just set', async (t) => {
+  const page = await phone(t);
+  for (const said of ['加五分钟', '再加五分钟']) {
+    const { got, a } = await after(page, '设一个十分钟的计时器', said);
+    assert.equal(got.tool.name, undefined, said);
+    assert.ok(a.timers()[0].left > 800 || a.timers()[0].seconds === 900, said);
+  }
+});
