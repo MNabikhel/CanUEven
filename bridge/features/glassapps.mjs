@@ -7,6 +7,7 @@ import { makeRunner } from '../glassapps/runner.mjs';
 import { dropHeard } from './hears.mjs';
 import { appOff, offSaid } from './off.mjs';
 import { together } from '../builder/together.mjs';
+import { howTo } from '../builder/howto.mjs';
 import { mayUse } from '../assistant/allowed.mjs';
 import { zoneLine } from './connect.mjs';
 import { digits, namesIn, soundsApart } from '../glassapps/heard-names.mjs';
@@ -158,7 +159,8 @@ const glassapps = {
     if (asked.do === 'open') {
       used(asked.app.id);
       const { app, view } = await run.open(asked.app.id, { lang: ctx.lang, hour12: ctx.hour12, ctx: lasting(ctx, ctx.lang) });
-      return { reply: view.closed ? asked.app.name : view.lines.join('\n'), tool: { kind: 'app', do: 'run', app, view } };
+      const hint = ctx.tools !== false && !view.closed ? howTo(apps, asked.app.id, ctx.lang) : '';
+      return { reply: view.closed ? asked.app.name : view.lines.join('\n'), tool: { kind: 'app', do: 'run', app, view: hint ? { ...view, hint } : view } };
     }
     if (asked.do === 'delete') {
       const ticket = crypto.randomBytes(9).toString('base64url');
@@ -192,7 +194,9 @@ const glassapps = {
       const { runner: run } = glassApps(ctx), { id, lang, hour12, zone } = need(body), l = langOf(lang);
       used(String(id));
       together.opened(String(id)); together.back(String(id));
-      return run.open(String(id), { lang: l, hour12, ctx: lasting(Object.assign(ctx, { zone: String(zone ?? '').slice(0, 64) }), l) });
+      const got = await run.open(String(id), { lang: l, hour12, ctx: lasting(Object.assign(ctx, { zone: String(zone ?? '').slice(0, 64) }), l) });
+      const hint = got?.view && !got.view.closed ? howTo(glassApps(ctx).store, String(id), l) : '';
+      return hint ? { ...got, view: { ...got.view, hint } } : got;
     },
     'GET app-look': async (ctx, { query }) => {
       const { runner: run } = glassApps(ctx), app = run.openNow().find((o) => o.session === query.get('s'))?.app;

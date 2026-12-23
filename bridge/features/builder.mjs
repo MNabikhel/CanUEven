@@ -1,6 +1,7 @@
 // "Make me an app that ...", "make the text shorter", "undo that": apps for the glasses, asked for by
 // voice. The work is done in builder/maker.mjs, in the background; the tool "builder" on the
 // glasses (glasses/builder.js) asks how it goes and says when the app is ready.
+import { changedByVoice } from '../builder/howto.mjs';
 import { lookFirst } from '../builder/stays.mjs';
 import crypto from 'node:crypto';
 import { SERVICES } from '../settings.mjs';
@@ -217,6 +218,7 @@ export default {
     // an app that is switched off for the assistant is not changed or deleted by saying so; stopping what is being made goes on
     const at = ['change', 'delete', 'might'].includes(asked.do) && maker.names().find((a) => a.id === asked.id);
     if (at && appOff(ctx, at)) { if (together.id() === at.id) together.end(); return offSaid(ctx, appOff(ctx, at)); }
+    if (asked.do === 'change' && ctx.tools !== false && !ctx.desk) changedByVoice(asked.id);       // no need to say how any more
     try {
       if (asked.do === 'stop') { const was = maker.stop(asked.id); return { reply: was.finished ? w.finished(was.name) : asked.name ? w.kept(asked.name) : w.stopped }; }
       if (asked.do === 'idle') return { reply: w.nothing };
