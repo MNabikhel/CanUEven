@@ -62,12 +62,17 @@ function notes(folder) {
 const linesOf = (folder) => { try { return all(folder); } catch { return []; } };
 const together = (folder) => [...linesOf(folder), ...notes(folder)].sort((a, b) => a.at - b.at);
 /** Does this line say who somebody is? ("Priya is my manager", "my sister Anna") Liking them does not. */
+const WHO_TO_ME = 'wife|husband|partner|mum|mom|mother|dad|father|son|daughter|sister|brother|boss|manager|friend|neighbou?r|colleague|flatmate|roommate|landlady|landlord|doctor|dentist|teacher|coach|nanny|cleaner|plumber|client|assistant|girlfriend|boyfriend|fianc\u00e9e?|cousin|aunt|uncle|niece|nephew|grandma|grandpa|grandmother|grandfather|baby|dog|cat';
+const WHO_TO_ME_ZH = '妻子|老婆|老公|丈夫|妈妈|爸爸|儿子|女儿|姐姐|妹妹|哥哥|弟弟|老板|经理|朋友|邻居|同事|室友|房东|医生|老师|媽媽|兒子|女兒|老闆|經理|鄰居|房東|醫生|老師|狗|猫|貓';
 function describes(said, name) {
   if (!isStatement(said)) return false;
   const n = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  if (isChinese(name)) return new RegExp(`${n}(?:是|在|住|喜欢|喜歡)|(?:我的|我们的|我們的|我)[^，。]{0,6}${n}`, 'u').test(said);
-  return new RegExp(`\\b${n}(?:'s\\b|\\s+(?:is|was|works|lives|has)\\b)|\\b(?:my|our) (?:[\\p{L}-]+,? ){1,2}${n}\\b|\\b${n}, my\\b`, 'iu').test(said);
+  if (isChinese(name)) return new RegExp(`^\\s*${n}(?:是(?:我|咱)|在|住)|(?:我|我们|我們)(?:的)?(?:好|新|老)?(?:${WHO_TO_ME_ZH})(?:叫|是)?${n}|${n}[，,是]\\s*(?:我|咱)`, 'u').test(said);
+  // "my daughter loves Taylor Swift" does not say who Taylor Swift is, nor "I think Napoleon was short"
+  return new RegExp(`^(?:(?:so|and|well|oh),? )?${n}(?:'s\\b|\\s+(?:is|was|works|lives|has)\\b)|\\b${n}\\s+(?:is|was|'s) (?:my|our)\\b|\\b(?:my|our) (?:[\\p{L}-]+ ){0,2}(?:${WHO_TO_ME}),? (?:(?:is|called|named) )?${n}\\b|\\b${n}, my\\b`, 'iu').test(said);
 }
+/** Were these words the order for what is on the display, rather than something the person told? */
+const orderedIt = (said) => Boolean(said) && (!isStatement(said) || /\b(?:timers?|alarms?|remind|lists?|steps)\b|计时|定时|闹钟|提醒|清单|步骤|計時|鬧鐘|清單|步驟/iu.test(said));
 const unreadable = (folder) => { try { return damaged(folder); } catch { return 0; } };
 // "off means off": switched off for the assistant, nothing here reads the memory or quotes it. Taking away still works.
 const allowed = (ctx) => mayUse(ctx.folder)('own:memory');
@@ -158,6 +163,8 @@ const MEMORY = {
     if (asked.do === 'stop') return settings(ctx.folder).on ? asked : null;
     if (asked.do === 'forgetLast') {
       if (asked.plain && kept.claims(text, ctx)) return null;                 // "forget that" about a note just shown
+      // "delete that" with a timer, steps or a list on the display, just after the words that put it there, is about that
+      if (asked.plain && ['timer', 'steps', 'list', 'app'].includes(ctx.about?.kind) && orderedIt(lines.at(-1)?.said)) return null;
       return on || any ? asked : null;
     }
     if (asked.do === 'forgetAll') return on || any ? asked : null;
