@@ -247,7 +247,7 @@ export default {
   },
   held(ctx) {
     let n; try { n = cardStore(ctx.folder).all(true).length; } catch { return { en: 'On disk: flash cards. Their folder cannot be opened: see My things.', zh: '电脑上：卡片。文件夹无法打开，请看“我的内容”。' }; }
-    return n ? { en: `On disk: ${n} ${n === 1 ? 'set' : 'sets'} of flash cards. Delete under My things.`, zh: `电脑上：${n} 组卡片。可在“我的内容”里删除。` } : null;
+    return n ? { en: `On disk: ${n} ${n === 1 ? 'set' : 'sets'} of flash cards. Delete under My things.`, zh: `电脑上：${n} 组卡片。可在“我的内容”里删除。`, few: { en: `${n} ${n === 1 ? 'set' : 'sets'} of flash cards`, zh: `${n} 组卡片`, at: 'My things' } } : null;
   },
   phone: {
     /** The wearer chose "Keep these cards". missed: the fronts that were missed the first time. */
