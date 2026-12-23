@@ -98,6 +98,7 @@ import photo from './photo.mjs';
 import speech from './speech.mjs';
 import glassapps, { byName } from './glassapps.mjs';
 import shortcut from './shortcut.mjs';
+import size from './size.mjs';
 import talk, { surely } from './talk.mjs';
 import { stopwatch, counter } from './counting.mjs';
 
@@ -106,6 +107,7 @@ export const FEATURES = [
   builder,                                 // first: it may be waiting for the answer to its question
   byName,                                  // "open Tea Timer" is the app of that name, not the timer
   stopwatch, counter,                      // before touch: "start counting again" is not a new conversation
+  size,                                    // bigger letters: before the AI, which would say that it did it
   touch,
   steps,
   reminders,                               // before basics: a reminder for another day; times within today stay timers
