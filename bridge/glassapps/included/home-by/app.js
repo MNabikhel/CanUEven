@@ -216,11 +216,11 @@ let back = null;                                                              //
 let doneDay = '', chosen = null, open = null, at = 0, note = '', looking = null, drawn = '', shownFinish = 0, again = 0;
 function load(g) {
   const k = g.load('day', {});
-  own = Array.isArray(k.own) ? k.own : []; todo = k.todo && typeof k.todo === 'object' ? k.todo : {}; leaveAt = Number.isFinite(k.leave) ? k.leave : null; run = k.run ?? null; doneDay = k.done ?? '';
+  own = Array.isArray(k.own) ? k.own : []; todo = k.todo && typeof k.todo === 'object' ? k.todo : {}; leaveAt = Number.isFinite(k.leave) ? k.leave : null; run = k.run ?? null; doneDay = k.done ?? ''; askedOn = Array.isArray(k.askedOn) ? k.askedOn.slice(0, 2) : [];
   const today = dayOf(g.now().getTime());
   own = own.filter((t) => !(t.came || t.at) || t.day >= today);                      // something that came up yesterday is over
 }
-const keep = (g) => g.save('day', { own: own.slice(0, 40), todo, leave: leaveAt, run, done: doneDay });
+const keep = (g) => g.save('day', { own: own.slice(0, 40), todo, leave: leaveAt, run, done: doneDay, askedOn });
 let count = 0;
 const newId = () => `s${now.toString(36)}${(count += 1)}`;
 function add(g, items) {
@@ -414,7 +414,7 @@ function head(d, shown) {
 // a started task whose time is up is asked about on the lower line: shownAsk is its id while that is on the display
 let shownAsk = null, prompted = '';
 // the strip is a picture: it stands as it was at its last step of five minutes, or at the last change to what it shows
-let stood = null, asking = true;
+let stood = null, asking = true, askedOn = [];                               // the days the question was shown: two, then never again
 function standing(d) {
   const key = JSON.stringify([events, list, own, todo, run, leaveAt, left?.id, calendar, todos, d.sample]), step = Math.floor(now / STRIP);
   if (stood?.key !== key || stood.step !== step) stood = { key, step, at: now, d };
@@ -441,7 +441,8 @@ function draw(g, moving = null) {
   const shown = moving ? moving.from : d.finish;                              // never a time that is not true
   shownFinish = d.finish;
   // no leaving time yet: asked for on the lower line when the app is opened, until the first swipe
-  const wanted = d.leave === null && asking && !looking && !shownAsk;
+  const today = dayOf(now), wanted = d.leave === null && asking && !d.sample && !looking && !shownAsk && (askedOn.includes(today) || askedOn.length < 2);
+  if (wanted && !askedOn.includes(today)) { askedOn.push(today); keep(g); }
   const [line, rest = ''] = looking ? [meetingLine(looking)] : shownAsk ? [say(w.isDone, { name: short(due.name || w.task, 26) })] : wanted ? [w.ask2] : lower(d, chosen), kind = d.pieces.find((p) => p.id === chosen)?.kind;
   const keys = looking ? w.keysBack : shownAsk ? w.keysUp : back ? (d.sample ? w.keysUndo : w.keysTake) : d.sample ? (!left && d.tasks.some((t) => t.id === chosen) ? w.keysTalk : w.keysOwn) : chosen === '+' ? w.keysAdd : kind === 'meeting' ? w.keysMeet : w.keys;
   const late = Math.round((d.finish - d.leave) / MIN);

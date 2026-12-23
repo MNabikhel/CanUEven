@@ -121,3 +121,16 @@ test('finishing words tick the one task that fits by name', async () => {
   assert.deepEqual(done, ['7']);
   assert.doesNotMatch(JSON.stringify(b.kept), /Northwind|Talk/);
 });
+
+test('the leaving question comes on two days it is opened, then never by itself; finishing words make no task while closed', async () => {
+  let kept = { day: { own: [{ id: 's', name: 'Slides', min: 30, guess: false, came: false, day: '2026-12-22' }] } };
+  const shown = [];
+  for (const day of [22, 22, 23, 24, 25]) {
+    const a = open('home-by', { at: new Date(2026, 11, day, 15), kept, use: null });
+    await a.start();
+    shown.push(/When do you want to leave/.test(a.text));
+    kept = a.kept;
+  }
+  assert.deepEqual(shown, [true, true, true, false, false]);
+  for (const said of ['I finished the report', 'done with slides']) assert.equal(await hears('home-by', said, { at: new Date(2026, 11, 22, 15) }), null, said);
+});
