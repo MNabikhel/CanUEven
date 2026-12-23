@@ -204,7 +204,7 @@ test('glasses: nothing heard for that end: the start is still there at the next 
 const OWN = {
   app: "Tap: delete | Double tap: don't | Tap: put away | Tap: OK | 轻点：删除 | 点两下：不删 | 轻点：收起 | 点两下：不收 | 轻点：知道了 | 輕點：刪除 | 點兩下：不刪 | 輕點：收起 | 點兩下：不收 | 輕點：知道了",
   breathe: 'Tap: pause | Tap: go on | Tap: close | Down: once more | 轻点：暂停 | 轻点：继续 | 轻点：关闭 | 下滑：再来一次 | 輕點：暫停 | 輕點：繼續 | 輕點：關閉 | 下滑：再來一次',
-  builder: 'Tap: build it | Double tap: just answer | 轻点：开始制作 | 点两下：直接回答 | 輕點：開始製作 | 點兩下：直接回答 | Double tap: hide | Double tap: later | Tap: answer | Double tap: you decide | Double tap: never mind | Tap: say it again | Tap: say it more simply | 轻点：说简单一点 | 輕點：說簡單一點 | 点两下：隐藏 | 点两下：以后 | 轻点：回答 | 点两下：你来决定 | 点两下：算了 | 轻点：再说一次 | 點兩下：隱藏 | 點兩下：以後 | 輕點：回答 | 點兩下：你來決定 | 點兩下：算了 | 輕點：再說一次',
+  builder: 'Down: make that change | 下滑：做这个修改 | 下滑：做這個修改 | Tap: build it | Double tap: just answer | 轻点：开始制作 | 点两下：直接回答 | 輕點：開始製作 | 點兩下：直接回答 | Double tap: hide | Double tap: later | Tap: answer | Double tap: you decide | Double tap: never mind | Tap: say it again | Tap: say it more simply | 轻点：说简单一点 | 輕點：說簡單一點 | 点两下：隐藏 | 点两下：以后 | 轻点：回答 | 点两下：你来决定 | 点两下：算了 | 轻点：再说一次 | 點兩下：隱藏 | 點兩下：以後 | 輕點：回答 | 點兩下：你來決定 | 點兩下：算了 | 輕點：再說一次',
   captions: 'Tap: start | Tap: what did I miss? | Down: back to now | Tap: last 30 seconds | Tap: what was I asked? | Down: back | Tap: start again | 轻点：开始 | 轻点：我错过了什么？ | 下滑：回到现在 | 轻点：看最近 30 秒 | 轻点：问了我什么？ | 下滑：返回 | 轻点：重新开始 | 輕點：開始 | 輕點：我錯過了什麼？ | 下滑：回到現在 | 輕點：看最近 30 秒 | 輕點：問了我什麼？ | 輕點：重新開始',
   card: 'Up: back to the answer | 上滑：回到回答',
   cards: 'Tap: turn over | Up: I knew it | Down: not yet | 轻点：翻面 | 上滑：我知道 | 下滑：还不会 | 輕點：翻面 | 上滑：我知道 | 下滑：還不會',
@@ -215,6 +215,8 @@ const OWN = {
   kept: "Tap: keep | Double tap: don't | Tap: forget | Down: undo | Tap: keep all {n} pages | 轻点：记下 | 点两下：不记 | 轻点：忘掉 | 点两下：不忘 | 下滑：撤回 | 轻点：记下全部 {n} 页 | 輕點：記下 | 點兩下：不記 | 輕點：忘掉 | 點兩下：不忘 | 輕點：記下全部 {n} 頁",
   list: 'Tap: tick | 轻点：打勾 | 輕點：打勾',
   photo: 'Double tap: forget it | 点两下：忘掉它 | 點兩下：忘掉它',
+  // connect-more: a question that waits for a connection
+  plug: 'Tap: show it there | Double tap: not now | Tap: answer it | 轻点：在电脑上打开 | 点两下：以后再说 | 轻点：回答 | 輕點：在電腦上打開 | 點兩下：以後再說 | 輕點：回答',
   practice: 'Up: say it again | Down: finish | Tap: how did it go? | Tap: next | 上滑：重说 | 下滑：结束 | 轻点：看看表现如何 | 轻点：继续 | 上滑：重說 | 下滑：結束 | 輕點：看看表現如何 | 輕點：繼續',
   quiz: 'Tap: answer | Tap: next | 轻点：回答 | 轻点：下一题 | 輕點：回答 | 輕點：下一題',
   speak: 'Tap: send again | Up: say it again | 轻点：再发一次 | 上滑：重说 | 輕點：再傳一次 | 上滑：重說',

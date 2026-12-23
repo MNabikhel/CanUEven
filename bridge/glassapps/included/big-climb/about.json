@@ -1,0 +1,25 @@
+{
+  "kind": "glasses",
+  "name": "Big Climb",
+  "about": "Turn a pile of work with a deadline into a mountain, and climb it one step at a time",
+  "zh": { "name": "爬大山", "about": "把一堆有期限的活儿变成一座山，做完一件往上走一步" },
+  "uses": [],
+  "hears": {
+    "en": [
+      "(big|new) climb {text}",
+      "I [have] to (grade|mark|write|answer|pack|read) {text}",
+      "I [have] (finished|graded|marked|answered|packed) {number} [more] (essays|essay|emails|email|boxes|box|pages|page)",
+      "(one|another) [more] (essay|email|box|page) done",
+      { "say": "how many (essays|emails|boxes|pages) [are] left [to climb]", "ask": true },
+      { "say": "how is (my|the) climb [going]", "ask": true }
+    ],
+    "zh": [
+      "(开始爬山|爬大山|新的爬山){text}",
+      "我(要|得)(改|批|写|回|打包|看|读)[完]{text}",
+      "{text}[之]前[我](要|得)(改|批|写|回|打包|看|读)[完]{number}(篇作文|篇|封邮件|封|个箱子|箱|页|份试卷|份)",
+      "[我][又|刚|刚刚](改|批|回|写|打包|看|读)(完|好)了{number}(篇作文|篇|封邮件|封|个箱子|箱|页|份试卷|份)",
+      { "say": "(作文|邮件|箱子|试卷)还(剩|有)(多少|几)[篇|封|个|份]", "ask": true },
+      { "say": "[我]爬山爬到哪[里]了", "ask": true }
+    ]
+  }
+}

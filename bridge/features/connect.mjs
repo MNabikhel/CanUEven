@@ -316,6 +316,46 @@ const watched = (c, ctx) => {
   const onSlow = (name) => ctx.shows?.(words(ctx).slowly(name));
   return { ...c, call: (id, tool, args, o = {}) => c.call(id, tool, args, { ...o, onSlow }), tools: (id, o = {}) => c.tools(id, { ...o, onSlow }) };
 };
+
+// ---- a question that waits until something is connected (glasses/plug.js) -------------------------------------
+// One at a time, in memory. The words of the question stay on the phone: here is only that one waits.
+const WANT_MS = 10 * 60000, KEPT_MS = 60 * 60000, HOLDER_MS = 8000;
+let want = null;                            // { ticket, kind: 'calendar' | 'todos' | 'service', service, name, waits, at, until, tap, page, seen }
+const CONNECT = /^(?:connect|link|hook up|set up|sync)(?: to)? (?:(?:my|the) )?(?:own )?(.+?)(?: (?:account|app))?$/i, ZH_CONNECT = /^(?:连接|连上|绑定|接入|关联)(?:一下)?(?:我的?)?(.+)$/u;
+/** "Connect Todoist": { kind, service }, or null. A question about how it is done is answered in words. */
+function connectSaid(text) {
+  const s = String(text ?? '').trim().replace(/[.!?。！？\s]+$/u, ''), m = isChinese(s) ? plainZh(s).replace(/^(?:请问?|帮我|[，, ])+/u, '').match(ZH_CONNECT) : s.replace(POLITE, '').match(CONNECT);
+  if (!m) return null;
+  const said = squash(m[1]), one = SERVICES.find((x) => said === squash(x.name) || said === squash(x.id));
+  return one ? { kind: 'service', service: one.id, name: one.name } : { kind: /calendar|日历|outlook/i.test(m[1]) ? 'calendar' : 'todos', service: '', name: '' };
+}
+/** Of what was connected after it was asked for, the one that answers it, and another one: { fit, other }. */
+function newSince(c, w) {
+  const added = c.view().list.filter((x) => x.made >= w.at && x.state === 'ready');
+  const ids = w.kind === 'calendar' ? calendars(c).map((x) => x.id) : w.kind === 'todos' ? [...lists(c), ...c.find('todos')].map((x) => x.id) : added.filter((x) => x.service === w.service).map((x) => x.id);
+  const fit = added.find((x) => ids.includes(x.id));
+  return { fit, other: added.find((x) => x !== fit) };
+}
+const hasIt = (c, w) => (w.kind === 'calendar' ? calendars(c).length > 0 : w.kind === 'todos' ? lists(c).length > 0 || c.find('todos').length > 0 : c.view().list.some((x) => x.service === w.service));
+/** The plain sentence, and on a screen with tools the plug that waits for it. */
+function plugged(reply, asked, ctx, question) {
+  if (!ctx.tools) return { reply };
+  const now = Date.now();
+  // the same thing asked for again without a question ("connect my calendar"): the question that waits goes on waiting
+  question ||= want?.waits && want.kind === asked.kind && now < want.until ? true : question;
+  want = { ...asked, ticket: crypto.randomBytes(8).toString('hex'), waits: Boolean(question), at: now, until: now + WANT_MS, tap: 0, page: '', seen: 0 };
+  const mine = want;
+  setTimeout(() => { if (want === mine && Date.now() - mine.until > KEPT_MS - WANT_MS) want = null; }, KEPT_MS).unref();
+  return { reply, tool: { kind: 'plug', ticket: want.ticket, what: asked.kind, name: asked.name, question: typeof question === 'string' ? question : '', ...(question === true ? { keep: true } : {}) } };
+}
+const ticketOf = (t) => (want && want.ticket === String(t ?? '') ? want : null);
+
+/** For "what do you hold?" and "forget everything" (features/index.mjs). */
+export const waitingQuestion = {
+  name: 'connect', quiet: true, match: () => null,
+  held: () => (want?.waits && Date.now() < want.until ? { en: 'In memory: that a question waits until something is connected.', zh: '内存里：有一个问题在等着连接。', memory: true, gone: { en: 'The waiting question is gone too.', zh: '等着的问题也清除了。' }, questions: 1 } : null),
+  forget(why) { if (why === 'new' || why === 'everything') want = null; },
+};
 function dayName(day, zh, now = Date.now()) {
   const d = new Date(`${day}T12:00`), n = Math.round((new Date(d).setHours(0, 0, 0, 0) - new Date(now).setHours(0, 0, 0, 0)) / 86400000), rest = zh ? `${d.getMonth() + 1}月${d.getDate()}日 星期${'日一二三四五六'[d.getDay()]}` : `${WEEK[d.getDay()].replace(/^./, (c) => c.toUpperCase())} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
   const near = zh ? ['今天', '明天'][n] : ['Today', 'Tomorrow'][n];
@@ -558,7 +598,7 @@ const connect = {
     try {
       const c = connectorsFor(ctx.folder), all = c.list(), other = all.find((x) => x.kind !== 'calendar' && x.kind !== 'example' && x.id !== theList(c)?.id);
       if (!all.length) return [{ group: 'about', en: 'Your own calendar and to-dos', zh: '用上你自己的日历和待办', about: { en: 'Connect them first, on the computer.', zh: '先在电脑上连接。' },
-        lines: { en: ['On the computer, open CanUEven and go to Connectors. Add your calendar or another service there.', 'Then ask here: "What is on my calendar tomorrow?"'], zh: ['在电脑上打开 CanUEven，进入“连接”，添加你的日历或别的服务。', '然后就可以在这里问：“我明天有什么安排？”'] } }];
+        lines: { en: ['On the computer, open CanUEven and go to Connectors. Add your calendar or another service there.', 'Then ask here: "What is on my calendar tomorrow?" Or say "connect my calendar".'], zh: ['在电脑上打开 CanUEven，进入“连接”，添加你的日历或别的服务。', '然后就可以在这里问：“我明天有什么安排？”也可以说“连接我的日历”。'] } }];
       return [
         ...(!ctx.cfg?.workIq && calendars(c).length ? [{ en: 'What is on my calendar tomorrow?', zh: '我明天有什么安排？', command: true, about: { en: 'Looked up in your calendar, never changed.', zh: '在你的日历里查看，不会修改。' } }] : []),
         ...(!ctx.cfg?.workIq && theList(c) ? [{ en: 'What is on my to-do list?', zh: '我的待办清单上有什么？', command: true, about: { en: 'You can add to it too: "add milk to my to-do list".', zh: '也可以添加：“把买牛奶加到我的待办清单”。' } }] : []),
@@ -586,10 +626,16 @@ const connect = {
     const say = words(ctx), c = watched(connectorsFor(ctx.folder), ctx);
     // "the second one" is about what was last on the display: a calendar or a plain line in between ends it
     if (asked.do !== 'service') forgetThings();
-    if (asked.do === 'none') return { reply: say.none };
-    if (asked.do === 'link') return { reply: say.link };
-    if (asked.do === 'no-todos') return { reply: say.noTodos };
+    const question = String(ctx.text ?? '').trim().slice(0, 300);
+    if (asked.do === 'none') return plugged(say.none, { kind: 'calendar', service: '', name: '' }, ctx, question);
+    if (asked.do === 'no-todos') return plugged(say.noTodos, { kind: 'todos', service: '', name: '' }, ctx, question);
     if (asked.do === 'unnamed') return { reply: say.unnamed };
+    if (asked.do === 'link') {
+      // under Work IQ "my calendar" is Work IQ's; and what is there already needs no plug
+      const one = connectSaid(ctx.text);
+      try { if (one && !(one.kind === 'calendar' && ctx.cfg?.workIq) && !hasIt(c, one)) return plugged(say.link, one, ctx, ''); } catch { /* a file that cannot be read: the sentence */ }
+      return { reply: say.link };
+    }
     if (asked.do === 'alter') return { reply: say.onlyLook };
     if (asked.do === 'which') return { reply: say.whichDay };
     if (asked.do === 'broken') return { reply: (asked.list ? say.brokenList : say.broken)(asked.code === 'stopped' ? say.slow : problem(ctx, asked.why)) };
@@ -616,6 +662,21 @@ const connect = {
   },
 
   phone: {
+    'POST connect-want': (ctx, { body }) => {
+      const w = ticketOf(body?.ticket);
+      if (!w || Date.now() >= w.until) return { ok: false };
+      w.tap += 1; w.until = Date.now() + WANT_MS; w.page = '';
+      return { ok: true };
+    },
+    'GET connect-state': (ctx, { query }) => {
+      const w = ticketOf(query.get('t'));
+      if (!w) return { state: 'over' };
+      const { fit, other } = newSince(connectorsFor(ctx.folder), w), late = Date.now() >= w.until;
+      if (fit) return { state: late ? 'late' : 'connected', name: fit.name };
+      if (late) return { state: 'over' };
+      return { state: 'waiting', ...(other ? { other: { kind: other.kind === 'calendar' ? 'calendar' : 'service', name: other.name } } : {}) };
+    },
+    'POST connect-drop': (ctx, { body }) => { if (ticketOf(body?.ticket)) want = null; return { ok: true }; },
     /** The tap on "Do this?". What is sent waits here; the page only names it. Sent twice, it is done once. */
     'POST connect-yes': async (ctx, { body }) => {
       const o = fresh(offers.get(String(body?.id ?? '')));
@@ -641,6 +702,14 @@ const connect = {
 
   // The screen Connectors (panel/connect.js), only on this computer.
   pc: {
+    // One open page at a time is told; another one only when that one has stopped asking. The question is never sent.
+    'GET connect-wanted': screen((c, _, ctx, query) => {
+      const w = want, now = Date.now(), page = String(query.get('page') ?? '').slice(0, 40);
+      if (!w || !w.tap || now >= w.until || (w.page && w.page !== page && now - w.seen < HOLDER_MS)) return {};
+      w.page = page; w.seen = now;
+      const { fit } = newSince(c, w);
+      return { ticket: w.ticket, tap: w.tap, kind: w.kind, service: w.service, waits: w.waits, ...(fit ? { answered: fit.id } : {}) };
+    }),
     'GET connect': screen((c, _, ctx) => ({ ...c.view(), todos: c.find('todos').map((x) => x.id), cloud: cloudOf(ctx), workIq: Boolean(ctx.cfg?.workIq), calendars: CALENDARS.map(({ from, ...x }) => x), services: SERVICES.map(({ id, name, about, address, typed, steps }) => ({ id, name, about, steps, typed, where: address ? new URL(address).host : '' })) })),
     'GET connect-tools': screen(async (c, _, ctx, query) => ({ tools: (await c.tools(query.get('id'), { fresh: query.get('fresh') === '1' })).filter((t) => !t.via) })),
     'GET connect-flow': screen((c, _, ctx, query) => ({ ...c.flow(query.get('flow')) })),
