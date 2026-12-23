@@ -1,6 +1,6 @@
 // "Timer, eggs, 6:30?": the computer was not sure what was meant, and asks in one line before anything is done
 // (assistant/form.mjs). A tap says the order in plain words, as if the person had said it; a double tap drops it.
-import { PASS, wrap, LINE_WIDTH } from './text.js';
+import { wrap, LINE_WIDTH, STAY } from './text.js';
 
 const WORDS = {
   en: { keys: 'Tap: yes · Double tap: no', no: 'Nothing was done.' },
@@ -24,7 +24,7 @@ export default {
         if (wait === true) go(true); else Promise.resolve(wait).then(go);
         return undefined;
       },
-      close() { if (!it) return undefined; const { no } = w(); it = null; tell(no); return undefined; },
+      close() { if (!it) return undefined; const { no } = w(); it = null; tell(no); return STAY; },   // STAY: the first screen would cover the words at once
       away() { it = null; },
     };
   },

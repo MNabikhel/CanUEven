@@ -161,3 +161,36 @@ test('the first sign is the kind of order, as soon as the model has written it',
   assert.equal(sign('{"orders":[{"do": "reminder"', true), '提醒…');
   for (const s of ['{"orders":[{"do":"ask"', '{"orders":[{"do":"other"', '{"orders":[{"d', '']) assert.equal(sign(s, false), '');
 });
+
+test('a yes is offered only when the sentence it says does every order that was asked about', async () => {
+  const late = async (text, orders) => assistant.planLate(text, ctxOf(text, { write: async () => JSON.stringify({ orders }) }));
+  // a reminder with no time is asked "When?", and that took the whole sentence: the milk was agreed to and not added
+  const text = 'table 12, ring the vet for me some time, and five more things, milk on the list';
+  const p = await late(text, [{ do: 'reminder', text: 'ring the vet' }, { do: 'list_add', items: ['milk'] }]);
+  assert.deepEqual(p, { text, unclear: true });
+  // two timers that changed places are said as one sentence that the timers take whole: still offered
+  const two = await late('table 3 wants it: five minutes is what the eggs need, ten minutes the pasta', [{ do: 'timer', time: 'five minutes', name: 'pasta' }, { do: 'timer', time: 'ten minutes', name: 'eggs' }]);
+  assert.equal(two.confirm?.length, 2, JSON.stringify(two));
+});
+test('what a yes would do is in the question, also for a reminder with no time', async () => {
+  const r = await check('nudge me to call Bob and get the rice going', remind('', 'call Bob'), ['timer', { name: 'rice' }]);
+  assert.equal(r.orders[0].line, 'Reminder, call Bob');
+});
+test('a question whether something was done changes nothing, whatever the form says', async () => {
+  for (const [text, ...e] of [['did i feed the cat', ['note', { text: 'feed the cat' }]], ['Did I lock the back door?', ['note', { text: 'lock the back door' }]], ['have I got milk on the list?', add('milk')],
+    ['did you cancel the timer', stop], ['was it 12 litres?', ['note', { text: '12 litres' }]], ['我喂猫了吗？', ['note', { text: '喂猫' }]]]) assert.deepEqual(await check(text, ...e), { do: 'ask' }, text);
+  await runs([['帮我记下门牌号是12好吗', ['记住门牌号是12'], ['note', { text: '门牌号是12' }]]]);
+});
+test('a Chinese question ends with a Chinese question mark', async () => {
+  const r = await assistant.run({ text: '十二号桌', confirm: [{ canon: '计时5分钟', line: '计时，5:00' }] }, ctxOf('十二号桌'));
+  assert.equal(r.tool.line, '计时，5:00？');
+});
+test('a double tap on the question leaves "Nothing was done." on the display', async () => {
+  const { makeTools } = await import('../glasses/index.js');
+  const shown = [];
+  const tools = makeTools({ draw: (t) => shown.push(t), home: () => shown.push('(first screen)'), ask: () => shown.push('(asked)') });
+  tools.take({ kind: 'askback', line: 'Timer, 5:00?', say: 'set a timer for 5 minutes', lang: 'en' });
+  assert.equal(tools.close(), true);
+  assert.equal(shown.at(-1), 'Nothing was done.');
+  assert.equal(tools.open, '');
+});

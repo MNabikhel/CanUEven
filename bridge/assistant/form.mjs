@@ -236,7 +236,7 @@ export function plainly(o, low, zh) {
     case 'reminder': {
       const what = o.text.replace(/^(?:to|that|about)\s+/i, '');
       if (!what) return { fail: 'text' };
-      if (!time) return out(t(`remind me to ${what}`, `提醒我${what}`), 'timer:when', '');
+      if (!time) return out(t(`remind me to ${what}`, `提醒我${what}`), 'timer:when', [t('Reminder', '提醒'), what].join(t(', ', '，')));
       const line = [t('Reminder', '提醒'), what, time].join(t(', ', '，'));
       if (seconds) return out(t(`remind me in ${span(seconds)} to ${what}`, `${span(seconds, true)}后提醒我${what}`), 'timer:start', line);
       if (!wholeClock(time, low, what)) return { fail: 'time' };
@@ -283,6 +283,12 @@ export function plainly(o, low, zh) {
   }
 }
 
+// "Did I feed the cat?" asks: a form that would keep or change something on the strength of it is wrong
+const ASKS_WHETHER = /^(?:(?:so|and|but|um+|uh+|er+|oh|hey|okay|ok)[ ,.]+)*(?:(?:what|when|where|why|how|who|which) )?(?:did|do|does|have|has|had|is|are|was|were|am) (?:i|we|you|it|there|he|she|they|that|this|the|my|our)\b/i;
+const ZH_ASKS_WHETHER = /(?:[吗嗎]|了[没沒](?:有)?)\s*[?？。.]?$/;
+const ZH_REQUEST = /(?:好|行|可以)[吗嗎]|能不能|帮|幫|请|請|提醒|叫我|记一?下|記一?下/;
+const whether = (low) => (HAN.test(low) ? ZH_ASKS_WHETHER.test(low) && !ZH_REQUEST.test(low) : ASKS_WHETHER.test(low));
+
 /** The whole form. { do: 'run', orders: [...] } | { do: 'confirm', orders } | { do: 'cannot', what } | { do: 'ask' }
  *  | { do: 'app' } | { do: 'unclear' } (an order was read into it, and it does not pass) */
 export async function checkForm(entries, text) {
@@ -294,7 +300,7 @@ export async function checkForm(entries, text) {
     const rest = real.filter((o) => o.do !== 'other' && o.do !== 'app').map((o) => plainly(o, low, zh)).filter((p) => !p.fail && p.canon);
     return { do: 'cannot', what: cannot[0].text && saidSo(cannot[0].text, low) ? cannot[0].text : '', orders: rest };
   }
-  if (!real.length) return { do: 'ask' };
+  if (!real.length || (whether(low) && real.some((o) => !LOOKS.has(o.do) && o.do !== 'app' && o.do !== 'other'))) return { do: 'ask' };
   if (real.some((o) => o.do === 'app' || o.do === 'other')) return { do: 'app' };
   const orders = real.map((o) => plainly(o, low, zh));
   if (orders.some((p) => p.fail)) return { do: 'unclear', why: orders.find((p) => p.fail).fail, orders: orders.filter((p) => !p.fail) };

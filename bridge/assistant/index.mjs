@@ -176,10 +176,22 @@ async function understood(text, ctx, may, named) {
     return some ? { text, steps: some, left: what } : { text, cannot: what };
   }
   // a yes is offered only for plain words that the rules take: otherwise the tap would ask the same thing again
-  const offer = async () => (form.orders.length && (await Promise.all(form.orders.map((o) => taken(o, ctx)))).every(Boolean) ? { text, confirm: form.orders } : { text, unclear: true });
+  const offer = async () => (form.orders.length && (await Promise.all(form.orders.map((o) => taken(o, ctx)))).every(Boolean) && await saysAll(form.orders, ctx, may) ? { text, confirm: form.orders } : { text, unclear: true });
   if (form.do === 'unclear') return asked ? null : offer();
   if (form.do === 'confirm') return offer();
   return await carried(text, form.orders, ctx, may, named) ?? (asked ? null : offer());
+}
+/** Several orders as one sentence, which a yes on the glasses says. */
+const inOne = (orders, zh) => orders.map((o) => o.canon).join(zh ? '，然后' : ' and ');
+/** Does that sentence still do each of them? A reminder with no time, for one, would take the whole of it as its own. */
+async function saysAll(orders, ctx, may) {
+  if (orders.length < 2) return true;
+  const say = inOne(orders, ctx.zh), c = { ...ctx, text: say }, split = await planEarly(say, c);
+  if (split) return split.steps?.length === orders.length && !split.left;
+  // timers are not split: the timers take such a sentence whole (itself, above)
+  if (!orders.every((o) => /^timer:(?:start|clock)/.test(o.kind))) return false;
+  const got = await (await byRule(say, c, may))?.go().catch(() => null);
+  return got?.tool?.timers?.length === orders.length;
 }
 /** Is what the rules make of the plain words the thing the form asked for? */
 function fitting(hit, kind) {
@@ -225,7 +237,7 @@ export async function run(plan, ctx) {
     return { reply: r.reply, ...(r.tool ? { tool: r.tool } : {}), lines: [], next: [] };
   }
   if (plan.confirm) {
-    const line = await ctx.script(`${plan.confirm.map((o) => o.line).filter(Boolean).join(' + ')}?`), say2 = plan.confirm.map((o) => o.canon).join(ctx.zh ? '，然后' : ' and ');
+    const line = await ctx.script(`${plan.confirm.map((o) => o.line).filter(Boolean).join(' + ')}${ctx.zh ? '？' : '?'}`), say2 = inOne(plan.confirm, ctx.zh);
     return { reply: ctx.tools ? line : `${line}\n${say.sayIt(say2)}`, lines: [], next: [], tool: { kind: 'askback', line, say: say2 } };
   }
   if (plan.cannot) return { reply: say.cannot(plan.cannot), lines: [], next: [] };
