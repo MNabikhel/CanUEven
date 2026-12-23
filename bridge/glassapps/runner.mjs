@@ -379,14 +379,16 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
       on: {
         show: mine((screen) => inScript(s, screen, mine((x) => { s.screen = x; s.heardLast = false; if (s.fresh) { s.page = 0; s.fresh = false; } draw(s); }))),
         save: mine((changed) => {
+          if (s.stale) return;                                                        // made from a copy that is behind: it would undo the newer one
           const d = dataOf(s.app); let news = false;
           for (const [k, v] of changed) { if (JSON.stringify(d.map.get(k)) !== v) news = true; d.map.set(k, JSON.parse(v)); }
           // the same app on another page has its own copy, and its next save would undo this one. Only what follows a touch counts: a clock that saves would set two pages against each other
-          if (news && now() - s.touchAt < NEWS_MS) for (const o of sessions.values()) if (o !== s && o.app === s.app) o.stale = true;
+          if (news && now() - s.touchAt < NEWS_MS) for (const o of sessions.values()) if (o !== s && o.app === s.app && !o.waits.size && !o.dialogs.length) o.stale = true;
           d.fresh = true; if (!d.timer) { d.timer = setTimeout(() => writeData(s.app), 1500); d.timer.unref?.(); } }),
         call: mine((c) => call(s, box, c)),
-        remind: mine((r) => inScript(s, r, mine((x) => remind(s, x)))),
+        remind: mine((r) => inScript(s, r, mine((x) => { if (!s.stale) remind(s, x); }))),
         home: mine((h) => inScript(s, h, mine((x) => {
+          if (s.stale) return;
           leaveLine(s, x);
           draw(s); if (s.lines) { s.n++; wake(s); }
         }))),
@@ -411,12 +413,15 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
     draw(s);
     beat(s, box, 1000);
   }
-  /** Starts the box again with what is kept now, unless it is in the middle of something or has stopped. */
+  /** A page that is behind stands still until it is touched: then its box starts again with what is kept now. Never
+   *  by itself: two pages would start each other again and again, and a start can end a turn that runs on the other. */
   const behind = (s) => s.stale && s.box && s.started && !s.problem && !s.dialogs.length && !s.waits.size;
   async function renew(s) {
-    const { mark } = s;
-    stopBox(s);
-    await Promise.race([begin(s), sleep(2500)]);
+    const { mark, refused, noAt } = s;
+    stopBox(s); s.touchAt = 0;                                                    // what start(g) saves is no news to the others
+    const up = Promise.race([begin(s), sleep(2500)]);
+    s.refused = refused; s.noAt = noAt;                                           // a "no" stays a no
+    await up;
     s.mark ||= mark; draw(s);
   }
   /** How long since the page was heard of. Heard of later than now: the clock was set back, and it counts from here. */
@@ -428,10 +433,9 @@ export function makeRunner({ store, connectors = () => null, now = Date.now, log
       const quiet = quietFor(s), here = s.lookers.size > 0 || quiet < AWAY_MS;
       if (!here && quiet > GONE_MS) { close(s.id); return; }
       if (here === s.paused) { s.paused = !here; box.pause(s.paused); if (!here) { s.asks.abort(); s.asks = new AbortController(); } }   // nobody waits for the answer: the model stops
-      if (here && behind(s)) { await renew(s); return; }
       const at = performance.now();
       let ms = 0;
-      if (here && s.has.includes('tick')) ({ ms } = await box.event('tick'));
+      if (here && !s.stale && s.has.includes('tick')) ({ ms } = await box.event('tick'));
       if (s.box === box && !s.closed) beat(s, box, Math.max(50, 1000 - (performance.now() - at), ms * 5));
     }, wait);
     s.beat.unref?.();

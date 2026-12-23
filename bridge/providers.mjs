@@ -45,7 +45,7 @@ const inPlainWords = (said) => (/model (?:was |has been )?unloaded/i.test(said) 
 /** Marks an error that says so. said: the server's own words. */
 const mark = (error, said) => (TOO_LONG.test(String(said ?? '')) && !NOT_LOADED.test(String(said ?? '')) ? Object.assign(error, { tooLong: true }) : error);
 
-// How long one answer may take (the time to load a model is not counted). ANSWER_MS: a model that has gone quiet is stopped then. One that is still writing
+// How long one answer may take, the time to load a model included. ANSWER_MS: a model that has gone quiet is stopped then. One that is still writing
 // goes on, while no pause is longer than a sixth of that, and never past MOST_MS: the phone waits 330 seconds, up
 // to 60 of which can go on turning speech into text.
 const ANSWER_MS = 180000, MOST_MS = 260000;
@@ -253,8 +253,13 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     const why = await problem(r);
     return r.status === 429 ? new Error(why) : mark(new Error(why), why);
   }
+  /** A reply that says it went well and holds an error in place of the answer: the server's reason is kept. */
+  const inPlace = (error) => {
+    const said = String((typeof error === 'string' ? error : error?.message) || 'no reason given').replace(/\s+/g, ' ').trim();
+    return Object.assign(new Error((!cloud && inPlainWords(said)) || `${cloud ? name : 'The model server'} could not answer: ${said}`.slice(0, 300)), { reason: said });
+  };
   /** Why no whole reply came. */
-  const ended = (e, cancel) => (cancel?.aborted ? new Error('The question was cancelled.') : e.name === 'TimeoutError' ? tooSlow(says.slow) : mark(new Error(brokeOff(e)), e.said));
+  const ended = (e, cancel) => (cancel?.aborted ? new Error('The question was cancelled.') : e.reason ? mark(e, e.reason) : e.name === 'TimeoutError' ? tooSlow(says.slow) : mark(new Error(brokeOff(e)), e.said));
 
   const cloudModel = remembered(async () => {
     const r = await call(`${url}/models/${encodeURIComponent(wanted)}`, {}, 15000);
@@ -324,6 +329,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
   let loadingNow = null;
 
   async function ask({ system, history, onProgress = null, cancel = null, most = 0, timeoutMs = answerMs, workIq = null, lookUp = null, think = true, count = false, needs = 0 }) {
+    const began = Date.now();                                            // a load counts too: the phone's wait has begun
     if (loadingNow) await loadingNow.catch(() => {});
     let id, effort = '', canThinkLess = false;
     if (cloud) ({ id } = await model({ retry: true }));
@@ -343,7 +349,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
       if (!lookUp) throw new Error('Work IQ is on, but its program is not available.');
       return askWithLookUps({ ...more, lookUp });
     }
-    const end = Date.now() + Math.max(timeoutMs, mostMs);
+    const end = Math.max(began + Math.max(timeoutMs, mostMs), Date.now() + timeoutMs / 6);   // after a very long load there is still a moment
     return asFits({ history, needs, onProgress, plain: says.tooLong }, async (talk, show) => {
       const time = patience(timeoutMs, end, cancel);
       try {
@@ -381,11 +387,15 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
         ({ usage: spent, ...message } = await readChatStream(r.body, onProgress));
       } else {
         const said = await r.json(), choice = said?.choices?.[0];
-        if (said?.error?.message) throw Object.assign(new Error('refused'), { said: said.error.message });
-        if (!choice?.message) throw new SyntaxError('no reply in it');
+        if (said?.error?.message || (!choice && said?.error)) throw inPlace(said.error);
+        const declined = choice?.message?.refusal || choice?.finish_reason === 'content_filter';
+        if (!declined && !choice?.message) throw new SyntaxError('no reply in it');
         spent = said.usage;
-        message = choice.finish_reason === 'length' ? { ...choice.message, stopped: 'length' } : choice.message;
+        message = choice?.finish_reason === 'length' ? { ...choice.message, stopped: 'length' } : choice?.message;
+        if (declined) message = { declined: true };
       }
+      // OpenAI declined, or its filter left the answer out: said the way Claude's refusal is
+      if (cloud && message?.declined) return { refused: true, message: { content: `(${name} declined to answer that.)` }, model: id, ...(count && spent ? { usage: { in: Number(spent.prompt_tokens) || 0, out: Number(spent.completion_tokens) || 0 } } : {}) };
       return { message, model: id, canThinkLess, ...(count && spent ? { usage: { in: Number(spent.prompt_tokens) || 0, out: Number(spent.completion_tokens) || 0 } } : {}) };
     } catch (e) {
       throw ended(e, cancel);
@@ -468,7 +478,8 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
         if (!r.ok) throw await refused(r);
         try {
           if ((r.headers.get('content-type') || '').includes('text/event-stream')) return await readChatStream(r.body, (p) => { time.piece(); show(p); });
-          const choice = (await r.json()).choices?.[0];
+          const said = await r.json(), choice = said.choices?.[0];
+          if (!choice && said.error) throw inPlace(said.error);
           return { ...(choice?.message ?? {}), ...(choice?.finish_reason === 'length' ? { stopped: 'length' } : {}) };
         } catch (e) { throw ended(e, cancel); }
         } finally { time.done(); }
@@ -632,7 +643,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
 // ---- Claude, through Anthropic's own SDK --------------------------------------------------------
 //   checkMs: the longest wait for the status check (the model is there, the key is accepted)
 export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkMs = 15000, answerMs = ANSWER_MS, mostMs = MOST_MS }) {
-  const name = 'Anthropic';
+  const name = 'Anthropic', BROKE_OFF = 'Anthropic stopped in the middle of its reply.';
   const id = wanted || 'claude-opus-5-5';
   let sdk = null, client = null;
   const A_PAGE = 'canueven: a web page';
@@ -683,6 +694,8 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkM
     if (e instanceof sdk.APIConnectionError && badCertificate(e)) return notReached(NOT_PROVEN(name));
     if (e instanceof sdk.APIConnectionError) return notReached("Can't reach Anthropic. Check this PC's internet connection.");
     if (e instanceof sdk.APIError) return mark(new Error(`Anthropic could not answer: ${reason}`.slice(0, 300)), reason);
+    // the SDK's own words for a stream that ended with nothing whole in it
+    if (e instanceof sdk.AnthropicError && /stream ended|without sending any chunks|message_stop/i.test(e.message)) return new Error(BROKE_OFF);
     if (/auth|api[ _-]?key|credential/i.test(e?.message ?? '')) return new Error('No Anthropic API key is saved. Add it in the settings.');
     return new Error(began ? `${name} stopped in the middle of its reply.` : notAnAnswer(name));   // what is left comes from reading what arrived
   }
@@ -770,6 +783,8 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkM
       }
       if (!Array.isArray(reply?.content)) throw new Error('not a reply');
     } catch (e) { throw explain(e, cancel, deadline, began); }
+    // a stream that ends early hands back what it had, with no reason to stop: that is not the whole answer
+    if (onProgress && !reply.stop_reason) throw new Error(BROKE_OFF);
     const text = (type, field) => reply.content.filter((b) => b.type === type).map((b) => b[field]).join('\n');
     const u = reply.usage ?? {}, usage = count ? { usage: { in: (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.cache_read_input_tokens || 0), out: u.output_tokens || 0 } } : {};
     if (reply.stop_reason === 'refusal') return { refused: true, ...usage, message: { content: '(Claude declined to answer that.)' }, model: reply.model || id };

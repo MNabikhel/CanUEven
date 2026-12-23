@@ -27,6 +27,14 @@ test('nothing is connected until the owner connects it, and a stand-in then answ
   await assert.rejects(c.call('example', 'events'), code('not-connected'));
 });
 
+test('the example calendar has something for today at every hour, also just before midnight', async () => {
+  const { exampleDriver } = await import('../connectors/example.mjs');
+  for (const [h, m] of [[0, 1], [9, 0], [23, 20], [23, 31], [23, 47], [23, 57], [23, 59]]) {
+    const now = new Date(2026, 11, 22, h, m, 30).getTime(), { events } = (await exampleDriver({ now: () => now }).call('events', { days: 1 })).data;
+    assert.equal(events[0]?.title, 'Coffee with Priya', `at ${h}:${m}`); assert.ok(events[0].end > now);
+  }
+});
+
 test('a tool that changes something is used only after a yes to exactly what is sent, each time', async () => {
   const c = makeConnectors(folder());
   await c.addExample();

@@ -23,7 +23,7 @@
 | tools-1, 3 | Repaired. |
 | apps-1, 2, 3 | Repaired; what is left is listed below. |
 | apps-4 to 8 | Repaired. |
-| Five from lane-hunt: full disk says nothing, connections file, ninth dish, "the 31st", two pages | Repaired. |
+| Six from lane-hunt: full disk says nothing, connections file, ninth dish, "the 31st", two pages, "I stopped working" | Repaired. |
 
 ## Left
 - Last Time, sentences that are still read wrong and should ask: "a week ago on Sunday", "at a quarter to",
@@ -37,8 +37,9 @@
 - Contacts by themselves not looked into: transformers with a model on the disk, the Anthropic SDK, the simulator,
   Work IQ's own telemetry, linux-start.sh. The window looked up the name of an outside link that was never opened.
 
-- Two pages: a tap on the page that is behind only brings it up to date. A save made by a clock, with no tap before
-  it, does not bring the other page up to date.
+- Two pages: the page that is behind stands still, and a tap on it only brings it up to date. While the other page
+  runs a clock that saves (a meeting in Fair Talk), that page stays behind for up to a minute after the last touch.
+  A save that arrives while a page is listening or waiting for the model can still undo the other page's.
 - Update on a disk that stays full: the first start says the version is installed, the next one can go back to the old
   one and say "Nothing was changed". Seen once on a small test disk; older than this lane.
 - Deleting and Disconnect: half-written files are removed at the next start, not at the moment of the delete.

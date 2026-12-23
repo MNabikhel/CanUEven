@@ -839,7 +839,7 @@ export function cleanReply(message, { question = '', script = 'simplified', less
  *  called as text arrives. Resolves to a message object like a non-streamed reply. */
 export async function readChatStream(body, onProgress) {
   const decoder = new TextDecoder();
-  let buffer = '', content = '', reasoning = '', finish = '', done = false, errorNext = false, usage = null;
+  let buffer = '', content = '', reasoning = '', finish = '', errorNext = false, usage = null, declined = false, ended = false;
   const calls = [];                          // tool requests, which arrive in pieces: [{ id, name, arguments }]
   // An error the server sends in place of the rest of the reply: thrown, so that half an
   // answer is not shown as if it were the whole of it. said is the server's own words.
@@ -851,7 +851,7 @@ export async function readChatStream(body, onProgress) {
     if (/^event:\s*error\s*$/.test(l)) { errorNext = true; return; }
     if (!l.startsWith('data:')) return;
     const data = l.slice(5).trim();
-    done ||= data === '[DONE]';
+    ended ||= data === '[DONE]';
     if (!data || data === '[DONE]') return;
     let parsed;
     try { parsed = JSON.parse(data); } catch {
@@ -875,6 +875,7 @@ export async function readChatStream(body, onProgress) {
     }
     const before = content.length + reasoning.length;
     content += delta.content ?? '';
+    declined ||= Boolean(delta.refusal);                                  // OpenAI: the words of a refusal come in place of the answer
     reasoning += delta.reasoning_content ?? delta.reasoning ?? '';
     if (content.length + reasoning.length !== before) onProgress?.(splitReply(content, reasoning, { partial: true }));
   };
@@ -886,9 +887,9 @@ export async function readChatStream(body, onProgress) {
   }
   line(buffer.trimEnd());
   // ended tidily with no end mark at all: the server was stopped in the middle, and half an answer (or half an app) is not the whole
-  if (!done && !finish) throw new Error('The reply broke off.');
+  if (!finish && !ended) throw Object.assign(new Error('The reply ended early.'), { said: '' });
   const asked = calls.filter((c) => c?.name);
-  return { content, reasoning_content: reasoning, ...(asked.length ? { tool_calls: asked } : {}), ...(finish === 'length' ? { stopped: 'length' } : {}), ...(usage ? { usage } : {}) };
+  return { content, reasoning_content: reasoning, ...(asked.length ? { tool_calls: asked } : {}), ...(finish === 'length' ? { stopped: 'length' } : {}), ...(declined || finish === 'content_filter' ? { declined: true } : {}), ...(usage ? { usage } : {}) };
 }
 
 /** This PC's addresses on its networks, with the name and hardware address (mac) of each connection. */

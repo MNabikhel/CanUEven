@@ -294,7 +294,7 @@ export async function readToolStream(body, { onProgress = null, allowed = [], on
   }
   if (failure) throw Object.assign(new Error(String(failure.message ?? 'unknown error')), { lmStudio: failure });
   // LM Studio ends every reply with chat.end: one that stops before it is not the whole answer
-  if (!ended) throw new Error('The reply broke off.');
+  if (!ended) throw Object.assign(new Error('The reply ended early.'), { said: '' });
   if (!final) return { content, reasoning_content: reasoning, used, failed };
   return {
     content: final.content || content, reasoning_content: final.reasoning_content || reasoning,
