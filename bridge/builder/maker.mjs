@@ -2,14 +2,16 @@
 // what went wrong goes back to the model, a few times at most; then the app is saved as a new version.
 //
 // Only this leaves for the model: the wish, the app's code, what a trial run with made-up data found,
-// and the names of what connectors can do. Never what is in a connector, an app's storage or the talk.
+// the names of what connectors can do, and, when an app is shaped by talking, the earlier sentences about
+// that app (the caller passes only those the wearer agreed to; a private-sounding one never goes to a cloud
+// service). Never what is in a connector, an app's storage, or other talk.
 // A wish that surely fits one of five proven kinds (recipes.mjs) needs no model: atOnce() has it ready about a second later.
 import crypto from 'node:crypto';
 import { instructions, firstMessage, withoutNames, fixMessage, readReply, MAX_CODE } from './prompt.mjs';
 import { checkApp } from './check.mjs';
 import { costOf, nameOf, sameBuilder } from './model.mjs';
 import { whoBuilds, sendToBuild } from './stays.mjs';
-import { needsInternet } from './wish.mjs';
+import { needsInternet, notForBuilder } from './wish.mjs';
 import { sketchReader } from './sketch.mjs';
 import { recipeFor, changedRecipe, appOf } from './recipes.mjs';
 import { tryApp } from '../glassapps/trial.mjs';
@@ -18,6 +20,8 @@ import { SERVICES } from '../settings.mjs';
 
 const CORRECTIONS = 3;                     // times the model may correct an app that does not work
 const MOST_JOBS = 3;                       // apps being made at the same time; they are made one after the other
+const MOST_EARLIER = 6;                    // sentences said about an app before, that go with the next change
+const LONGEST_IDEA = 40;
 const RECENT_FOR = 3 * 60000;              // "make the text shorter" is about the app looked at this long ago at most
 const JUST_NOW = 90000;                    // "make it shorter": speaking takes an app off the display, so this one was on it a moment ago
 const ANSWER_WITHIN = 90000;               // the glasses say every half minute that the question is still on the display
@@ -56,6 +60,7 @@ function mayWish(wish, lang, looksUp) {
 export function makeMaker({ store, runner, connected = async () => [], looksUp = () => false, builder, inTurn, before = async () => {}, told = (e) => e.message, log = () => {}, check = checkApp, now = Date.now }) {
   const jobs = new Map();                  // id -> what is being made, waits for an answer, or did not work
   const done = new Map();                  // id -> { name, change, note, at }: finished a moment ago, for the glasses
+  const offered = new Map();               // app id -> ideas already offered, none of them twice
   const stopped = new Set(), undone = new Map();                             // ids; id -> [{ about, code }]: what undos took away, the last one at the end
   let current = { id: '', at: 0 }, waiting = { id: '', until: 0 };
 
@@ -77,7 +82,7 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
     return { id, open: Boolean(id) && (Boolean(shown) || now() - current.at <= JUST_NOW) };
   };
 
-  function begin(request, { id = '', lang = 'en', unclear = false, from = 'computer', stays = false, tapped = false, looked = false, then = builder() } = {}) {
+  function begin(request, { id = '', lang = 'en', unclear = false, from = 'computer', stays = false, tapped = false, looked = false, then = builder(), earlier = [] } = {}) {
     const wish = String(request ?? '').replace(/\s+/g, ' ').trim();
     if (!wish) throw fail('Describe what to build first.');
     if (wish.length > MAX_REQUEST) throw fail(`Keep the description under ${MAX_REQUEST} characters.`);
@@ -88,13 +93,22 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
     // One that came with CanUEven is not changed: the change becomes an app of the owner's own
     const mine = was && !was.included;
     const job = { id: mine ? id : newId(), base: id, wish, lang, from, change: Boolean(mine), name: was?.name ?? '', state: 'building', step: 'waiting', round: 0, written: 0, thinking: 0,
-      tapped, looked, question: '', asked: null, error: '', cannot: false, startedAt: now(), began: 0, stop: new AbortController(), here: null,
+      tapped, looked, earlier: earlier.map((s) => oneSentence(s)).filter(Boolean).slice(-MOST_EARLIER), question: '', asked: null, error: '', cannot: false, startedAt: now(), began: 0, stop: new AbortController(), here: null,
       stays: stays === true || (id !== '' && store.stays(id)) };               // it goes to no cloud service (stays.mjs)
     job.chosen = then;                                                        // what was chosen when it was wished (sameBuilder)
     goesTo(job, whoBuilds(job, job.chosen));                                // refuses when it has to stay here and there is no model here
     jobs.set(job.id, job); done.delete(job.id);
     if (unclear) { job.state = 'asking'; job.question = OPEN_QUESTION[lang] ?? OPEN_QUESTION.en; job.open = true; } else queue(job);
     return job;
+  }
+
+  const oneSentence = (s) => flat(s ?? '').trim().slice(0, 200);
+  /** The idea that came with a reply, if it can be offered: short, works without the internet, and new for this app. */
+  function idea(job, next) {
+    const mine = offered.get(job.id) ?? [], said = oneSentence(next);
+    if (!said || job.from !== 'glasses' || [...said].length > LONGEST_IDEA || needsInternet(said) || mine.some((x) => x.toLowerCase() === said.toLowerCase())) return '';
+    offered.set(job.id, [...mine, said].slice(-12));
+    return said;
   }
 
   // ---- without a model ----
@@ -183,7 +197,7 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
   /** "Forget everything": what is being made, waits for an answer or did not work goes, with the wish in it, and so do
    *  undone changes. Finished apps stay. A new conversation: what is said next is no answer to a question from before. */
   function forget(why) {
-    if (why === 'everything') { for (const id of [...jobs.keys()]) drop(id); done.clear(); undone.clear(); }
+    if (why === 'everything') { for (const id of [...jobs.keys()]) drop(id); done.clear(); undone.clear(); offered.clear(); }
     else if (why !== 'idle') for (const d of done.values()) d.then = null;
     if (why === 'everything' || why === 'new') waiting = { id: '', until: 0 };
   }
@@ -201,7 +215,10 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
       const real = await connected();
       let named = !provider.cloud, there = named ? real : withoutNames(real);
       const was = job.base ? store.get(job.base) : null;
-      const first = () => firstMessage({ wish: job.wish, lang: job.lang, connected: there, asked: job.asked, most: provider.cloud ? 40000 : 8000, current: was && { ...was, code: store.code(job.base) } });
+      const talking = job.from === 'glasses';
+      // to a cloud service no private-sounding sentence from before, and not what a model offered
+      const first = () => firstMessage({ wish: job.wish, lang: job.lang, connected: there, asked: job.asked, most: provider.cloud ? 40000 : 8000, current: was && { ...was, code: store.code(job.base) },
+        talk: talking, earlier: provider.cloud ? job.earlier.filter((s) => !notForBuilder(s)) : job.earlier, ideas: provider.cloud ? [] : offered.get(job.id) ?? [] });
       const talk = [{ role: 'user', content: first() }];
       const used = (job.used ??= { in: 0, out: 0 });                            // the request that asked a question was paid for too
       let best = null, model = '', lastFaults = null, nearly = false;
@@ -223,7 +240,13 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
           throw e;
         }
         const reply = String(got.message?.content ?? '').slice(0, 3 * MAX_CODE);
-        const read = readReply(reply, { wish: job.wish, known: was });
+        const read = readReply(reply, { wish: job.wish, known: was, talk: talking && job.change });
+        if (!best && read.say) {                                             // words, and the app is as it was
+          const next = idea(job, read.next);
+          jobs.delete(job.id);
+          done.set(job.id, { name: was.name, change: true, note: '', first: null, say: read.say, ...(next ? { idea: next } : {}), then: job.then, at: now() });
+          look(job.id); log(`the model answered about the app without changing it (${now() - t0} ms)`); return;
+        }
         if (!best && read.cannot) { job.state = 'failed'; job.cannot = true; job.kind = 'cannot'; job.error = read.cannot; log(`no app: the model said it cannot be done (${now() - t0} ms)`); return; }
         if (!best && read.question && !job.asked) { job.state = 'asking'; job.question = read.question; log('the model asks one question first'); return; }
         // It runs, and the model has looked again and stands by it: believed. "best" is then the version it was asked about, or a better one
@@ -247,9 +270,15 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
       if (job.change) { store.get(job.id); runner.drop(job.id, { keep: true }); }                    // deleted meanwhile: it stays deleted
       const name = freeName(best.about.name, job.id), cost = costOf(service, model, used.in ? used : null);
       store.save(job.id, { ...best.about, name, request: was?.request || was?.name || job.wish, asked: job.wish, model, cost, preview: best.preview, lang: job.lang, stays: job.stays }, best.code);
+      let picture = best.preview?.[0]?.shapes ? best.preview[0] : null;
+      if (job.change && picture) {
+        picture = await keptPicture(job.id, best, job.lang, picture);
+        if (jobs.get(job.id) !== job) return;                                  // deleted or forgotten while it was drawn
+      }
       jobs.delete(job.id); undone.delete(job.id);
       const note = best.problems.length ? 'It works, but the trial run found something small that the model could not put right.' : '';
-      done.set(job.id, { name, change: job.change, note, first: best.preview?.[0]?.shapes ? best.preview[0] : null, then: job.then, at: now() });
+      const next = idea(job, best.next);
+      done.set(job.id, { name, change: job.change, note, ...(next ? { idea: next } : {}), first: picture, then: job.then, at: now() });
       look(job.id);
       logOf(job, `glasses app ${job.change ? 'changed' : 'built'} by ${model}: ${best.code.length} chars, ${Math.min(job.round, CORRECTIONS)} corrections, ${now() - t0} ms`, `| "${job.wish}"`);
     } catch (e) {
@@ -257,6 +286,17 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
     }
   }
 
+  /** The picture of a changed app, with what it has kept. A copy is shown to a trial run on this computer and nowhere
+   *  else. null when the new version breaks on it, or draws as if there were nothing: then no made-up "0" is shown. */
+  async function keptPicture(id, { code, about }, lang, empty) {
+    try {
+      const kept = runner.keptAll?.(id) ?? store.kept(id);
+      if (!Object.keys(kept).length) return empty;
+      const draw = async (data) => { const seen = await tryApp({ code, about, lang, steps: [], kept: structuredClone(data) }); return seen.ok && seen.screens[0]?.shapes ? seen.screens[0] : null; };
+      const mine = await draw(kept), none = await draw({}), looks = (s) => JSON.stringify([s?.shapes, s?.words]);
+      return mine && looks(mine) !== looks(none) ? { shapes: mine.shapes, bottom: mine.bottom, words: mine.words } : null;
+    } catch { return null; }
+  }
   /** Another version is in its place. What it kept and will remind of stays. */
   function changed(id) { runner.drop(id, { keep: true }); jobs.delete(id); done.delete(id); look(id); return store.get(id); }
 
@@ -334,14 +374,14 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
     },
     remove(id) {
       if (busy(jobs.get(id))) throw fail(inHand(id, 'It is being changed right now. Delete it when that is done.'), 409);
-      store.remove(id); runner.drop(id); jobs.delete(id); done.delete(id); undone.delete(id);
+      store.remove(id); runner.drop(id); jobs.delete(id); done.delete(id); undone.delete(id); offered.delete(id);
     },
     /** For the glasses: how is it going? { state: 'building' | 'asking' | 'failed' | 'ready' | 'stopped' | 'gone', ... } */
     news(id, { sketch = 0 } = {}) {
       const job = jobs.get(id), drawn = sketchOf(job);
       if (job) return { ...view(job), ...(drawn && drawn.n !== sketch ? { drawn } : {}) };      // its shapes only when they are other ones
       const d = done.get(id);
-      return d ? { id, state: 'ready', name: d.name, change: d.change, note: d.note, first: d.first, then: changeOf(d)?.text ?? '' } : { id, state: stopped.has(id) ? 'stopped' : 'gone' };
+      return d ? { id, state: 'ready', name: d.name, change: d.change, note: d.note, first: d.first, then: changeOf(d)?.text ?? '', ...(d.say ? { say: d.say } : {}), ...(d.idea ? { idea: d.idea } : {}) } : { id, state: stopped.has(id) ? 'stopped' : 'gone' };
     },
     sketch: (id) => sketchOf(jobs.get(id)),
     later, goOn,

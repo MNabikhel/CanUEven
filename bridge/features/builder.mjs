@@ -187,7 +187,7 @@ export default {
   /** Is what was said about an app whose words stay out of the log? */
   secret: (asked, ctx) => Boolean(asked.id) && ctx.maker.marked(asked.id),
   async run(asked, ctx) {
-    const { maker } = ctx, w = words(ctx), watch = (id) => ({ kind: 'builder', do: 'watch', id, lang: ctx.lang });
+    const { maker } = ctx, w = words(ctx), watch = (id) => ({ kind: 'builder', do: 'watch', id, lang: ctx.lang, change: Boolean(maker.job(id)?.change) });
     // an app that is switched off for the assistant is not changed or deleted by saying so; stopping what is being made goes on
     const at = ['change', 'delete', 'might'].includes(asked.do) && maker.names().find((a) => a.id === asked.id);
     if (at && appOff(ctx, at)) { if (together.id() === at.id) together.end(); return offSaid(ctx, appOff(ctx, at)); }
