@@ -39,8 +39,8 @@ open, showed no way on.
 
 ## Faults left
 lane-instant's files (start files, fetch-parts):
-1. Behind a blocking proxy the first start never ends and shows no error: `npm install` loops (403, 407, closed port).
-   The worst fault found. Sent to lane-instant; its session was no longer active.
+1. Repaired (main chat gave fetch-parts to this lane): behind a refusing proxy the first start never ended, with
+   hundreds of thousands of requests. Now 1 to 18 s and at most 4 requests.
 2. A proxy's 403 on the Node.js download reads "could not be reached", not "refused".
 3. On a Chinese computer the first 6 lines and the no-browser block are English. No-terminal start on Linux runs unseen.
 Checks:
@@ -69,5 +69,5 @@ Small, mine: a double double-click on a first day opens two browser tabs.
 - "Press Return to close this window" after a second start: nothing to decide.
 
 ## Checked, and not
-npm test and test/real-start.mjs on Linux: running on the code of 15c3556, result not in yet. Not tried: Windows, Mac, real keys or companies' "no credit"
+npm test (1860 passed, 3 skipped, in a time zone away from midnight) and test/real-start.mjs on Linux passed on the code of 15c3556. Not tried: Windows, Mac, real keys or companies' "no credit"
 answers, a real Even app, glasses, a real LM Studio, spoken Mandarin from a person.

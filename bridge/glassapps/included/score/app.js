@@ -21,7 +21,7 @@ const RULES = {
 };
 const SPORTS = ['table', 'tennis', 'badminton', 'count'];
 const ms = (g) => g.now().getTime();
-let w, match = null, view = 'pick', at = 0, last = 0;
+let w, match = null, view = 'pick', at = 0, last = 0, scored = '';         // scored: whose point was just said, in words (said)
 
 /** Table tennis and badminton: games of points. 0 is us, 1 is them. */
 function rally(points, first, rule) {
@@ -129,9 +129,14 @@ function draw(g) {
     return put(g, { top, body: ['', us ? w.won : w.lost, s.past.join('   ')], bottom: w.keysWon }, [...rays, T(us ? w.won : w.lost, 288, 60, 36, { align: 'center', bold: true, room: 330 }), T(`${x} : ${y}`, 288, 126, 84, { align: 'center', bold: true }), T(s.past.join('  ·  '), 288, 222, 24, { align: 'center', light: 4, room: 540 })]);
   }
   const serve = match.sport === 'count' ? '' : `${s.serve ? w.theyServe : w.weServe}${match.sport === 'table' ? '' : `, ${s.right ? w.right : w.left}`}`;
-  const news = [more, w[s.said], s.ends ? w.ends.replace(/[>< *]+$|^[>< *]+/g, '') : ''].filter(Boolean).join('  ·  ');
-  return put(g, { top, body: ['', line, isTennis ? `${s.past.length ? `${s.past.join(' ')}   ` : ''}${w.games} ${s.g.join('-')}` : s.past.join('   '), '', [serve, more].filter(Boolean).join('   '), [w[s.said], s.ends ? w.ends : ''].filter(Boolean).join('   ')], bottom: match.points ? w.keys : w.keysStart },
+  const others = [more, w[s.said], s.ends ? w.ends.replace(/[>< *]+$|^[>< *]+/g, '') : ''].filter(Boolean), point = s.said ? '' : scored, news = (point && others.length < 2 ? [point, ...others] : others).join('  ·  ');
+  return put(g, { top, body: ['', line, isTennis ? `${s.past.length ? `${s.past.join(' ')}   ` : ''}${w.games} ${s.g.join('-')}` : s.past.join('   '), '', [serve, more].filter(Boolean).join('   '), [point, w[s.said], s.ends ? w.ends : ''].filter(Boolean).join('   ')], bottom: match.points ? w.keys : w.keysStart },
     [...court(s, a, b), ...(news ? band(news, 227, 22) : s.past.length ? band(s.past.join('  ·  '), 230, 18, 6) : [])]);
+}
+/** The kept match. Without a game and its points there is none; a wrong server or time is set right. */
+function read(k) {
+  if (!SPORTS.includes(k?.sport) || typeof k.points !== 'string') return null;
+  return { sport: k.sport, first: k.first === 1 ? 1 : 0, points: k.points.replace(/[^01]/g, ''), at: Number.isFinite(k.at) ? k.at : 0 };       // no time: it asks whether to go on
 }
 const fresh = (g) => { match = null; view = 'pick'; at = Math.max(0, SPORTS.indexOf(g.load('sport'))); g.save('match', null); };
 function point(g, who) {
@@ -146,10 +151,27 @@ const swipe = (g, who) => {
   draw(g);
 };
 
+// ---- a sentence while the app is not open ----
+/** Whose point it is, from what was said: 0 ours, 1 theirs, -1 for somebody this app does not know. */
+function whose(words, name) {
+  const s = (name ?? words.match(/^(?:I|we|they|my|our|their)\b|^(?:我们|我們|我方|我|咱们|咱們|对方|對方|对手|對手|他们|他們)/i)?.[0] ?? '').toLowerCase().replace(/^the /, '').replace(/[又再]$/, '');
+  const us = /^(?:i|me|us|we|my|our|myself|my team|our team|our side|my side|home|我|我们|我們|我方|咱们|咱們|我们队|我們隊|我队|我隊)$/.test(s), them = /^(?:they|them|their|other side|other team|others|opponents?|my opponents?|our opponents?|their team|their side|away|对方|對方|对手|對手|对面|對面|他们|他們|她们|她們)$/.test(s);
+  return us || them ? (us === /\blost\b|输|輸|丢|丟|失/.test(words) ? 1 : 0) : -1;
+}
+
 app({
+  /** "Point for us", "what's the score", with the app not open: only while a match is going on, and not for one that start() would ask about. */
+  said(g, words, found) {
+    w = g.lang === 'en' ? WORDS.en : WORDS.zh; match = g.load('match') ?? null; view = 'play';
+    if (!match || ms(g) - match.at > 2 * 3600000 || (match.sport !== 'count' && work().over)) return false;
+    const who = whose(words, found.name);
+    if (!found.ask) { if (who < 0) return false; point(g, who); scored = (g.lang === 'en' ? ['Point to us', 'Point to them'] : ['我方得一分', '对方得一分'])[who]; }
+    draw(g);
+    return true;
+  },
   start(g) {
     w = g.lang === 'en' ? WORDS.en : WORDS.zh;
-    match = g.load('match') ?? null;
+    match = read(g.load('match'));
     if (match) view = ms(g) - match.at > 2 * 3600000 ? 'old' : 'play'; else fresh(g);
     draw(g);
   },

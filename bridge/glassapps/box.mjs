@@ -26,12 +26,13 @@ export const LIMITS = {
 
 /** on: show(screen) save(changed) call({ id, op, args }) failed({ what, message, hint, line, ours, code })
  *  settled(what) remind({ at, text } | { none }) home({ lines: [{ text, until }] } | { none }) log(line) close() late() ended(why)
+ *  notMine() after said() answered false, sentence({ text }) after it answered one. said: true for a box that takes one sentence and nothing else (api.md, "hears").
  *  ended is called once, when the box is over other than by end(): 'slow', 'broken' or 'memory'. */
-export function openBox({ code, lang = 'en', hour12, kept = {}, trial = false, limits = {}, on = {} }) {
+export function openBox({ code, lang = 'en', hour12, kept = {}, trial = false, said = false, limits = {}, on = {} }) {
   const L = { ...LIMITS, ...limits };
   code = tidyCode(code);
   const worker = new Worker(new URL('./box-worker.mjs', import.meta.url), {
-    workerData: { code, lang, hour12, kept, trial, limits: { ...L, atOnce: { ...L.atOnce } } },
+    workerData: { code, lang, hour12, kept, trial, said, limits: { ...L, atOnce: { ...L.atOnce } } },
     env: {}, argv: [], execArgv: [], stdin: false, stdout: true, stderr: true,
     resourceLimits: { maxOldGenerationSizeMb: 96, maxYoungGenerationSizeMb: 16, stackSizeMb: 8 },
   });
@@ -78,6 +79,8 @@ export function openBox({ code, lang = 'en', hour12, kept = {}, trial = false, l
     get waiting() { return open.size; },
     /** start, tap, up, down or tick. Resolves when the app has done what it does at once: { ok, ms }. */
     event: (name) => send({ t: 'event', name }),
+    /** A sentence for an app that is not open, instead of start. */
+    said: (words, found) => send({ t: 'said', words, found }),
     answer: (id, value) => send({ t: 'answer', id, value }),
     refuse: (id, message, code = 'failed') => send({ t: 'answer', id, error: { message: String(message), code: String(code) } }),
     pause: (yes) => send({ t: 'pause', on: Boolean(yes) }),

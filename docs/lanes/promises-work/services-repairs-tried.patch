@@ -1,0 +1,48 @@
+diff --git a/bridge/connectors/index.mjs b/bridge/connectors/index.mjs
+index cef61ef..86619fe 100644
+--- a/bridge/connectors/index.mjs
++++ b/bridge/connectors/index.mjs
+@@ -98,10 +98,10 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS } = {
+   const readsNow = (c, tool) => onlyReads(tool) && c.seen[tool.name] !== 'changes';
+   /** Switched on. One that was not there when the owner connected it waits for the owner. */
+   const isOn = (c, tool) => known(c, tool) && !c.off.includes(tool.name) && !(tool.via && c.off.includes(tool.via));
+-  const viewOf = (c, tool) => ({
++  const viewOf = (c, tool) => seenAll({
+     name: tool.name, title: oneLine(tool.title || tool.annotations?.title || tool.name.replace(/[_.\/-]+/g, ' '), 80), about: oneLine(tool.description, 500),
+     reads: readsNow(c, tool), on: isOn(c, tool), args: argsOf(tool), ...(known(c, tool) ? {} : { isNew: true }), ...(tool.via ? { via: tool.via } : {}),
+-  });
++  }, hider(c));
+ 
+   function count(who) {
+     const t = now(), mine = (used.get(who) ?? []).filter((x) => t - x < 60000);
+@@ -182,7 +182,8 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS } = {
+     /** Use a tool: { text, data }. See api.md. */
+     async call(id, name, args = {}, { by = null, confirm = null, signal = null, encrypted = false } = {}) {
+       api.mayShow({ encrypted });
+-      const { c, tool } = await usable(id, name, signal);
++      let { c, tool } = await usable(id, name, signal);
++      if (!readsNow(c, tool)) { await rawTools(c, { signal, fresh: true }); ({ c, tool } = await usable(id, name, signal)); }
+       const sent = checkArgs(tool, args), who = by?.app ? `app ${by.app}` : 'questions', reads = readsNow(c, tool);
+       count(who);
+       if (!reads) {
+diff --git a/bridge/server.mjs b/bridge/server.mjs
+index 81f1545..c97c764 100644
+--- a/bridge/server.mjs
++++ b/bridge/server.mjs
+@@ -1513,6 +1513,7 @@ async function api(req, res, route, query) {
+   if (req.method === 'POST' && (route === 'hear' || route === 'hear/forget')) return json(res, 200, await hearPiece(req, route, query, refused));
+   if (req.method === 'POST' && (route === 'ask-audio' || route === 'ask-text' || route === 'ask-again')) {
+     // The page stops recording at 30 seconds; the bridge holds to that too, whatever page sent it.
++    const mayPrint = cfg.logText;
+     let text = '', how = 'typed', known = '';
+     let body = route === 'ask-audio'
+       ? await readBody(req, MAX_AUDIO_BODY, 'That recording is longer than 30 seconds. Ask a shorter question.')
+@@ -1650,7 +1651,7 @@ async function api(req, res, route, query) {
+       log('a question was not answered: Work IQ is on, and it did not arrive over an encrypted connection');
+       return finish({ heard: text, reply: NEEDS_ENCRYPTION, refused: true });
+     }
+-    log(`${route === 'ask-text' ? `typed ${text.length} chars` : `${how} -> ${text.length} chars`} -> ${model}${usedWorkIq ? ' with Work IQ' : ''} -> ${reply.length} chars, ${Date.now() - t0} ms`, `| "${text}" -> "${reply}"`);
++    log(`${route === 'ask-text' ? `typed ${text.length} chars` : `${how} -> ${text.length} chars`} -> ${model}${usedWorkIq ? ' with Work IQ' : ''} -> ${reply.length} chars, ${Date.now() - t0} ms`, mayPrint && `| "${text}" -> "${reply}"`);
+     return finish({ heard: text, reply, ...(usedWorkIq ? { workIq: true } : {}), ...(answerOf(turn) ? about(text) : {}) });
+   }
+   notFound(res);

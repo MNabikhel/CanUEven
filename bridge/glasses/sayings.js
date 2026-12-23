@@ -57,6 +57,22 @@ export const SAYINGS = [
     },
   },
   {
+    id: 'free', group: 'mine', by: 'connect', needs: 'no workiq',
+    words: {
+      en: { title: 'Find a time to meet', about: 'Three free times out of your calendar. Then narrow it: "not on Friday", "only mornings".', say: ['Find an hour this week', 'When am I free tomorrow?', 'When can we meet next week?'] },
+      zh: { title: '找见面的时间', about: '从你的日历里找出三个空档。还可以接着说：“不要周五”“只要上午”。', say: ['这周哪里能空出一小时？', '我明天什么时候有空？', '我们下周什么时候能见面？'] },
+      'zh-Hant': { title: '找見面的時間', about: '從你的日曆裡找出三個空檔。還可以接著說：「不要週五」「只要上午」。', say: ['這週哪裡能空出一小時？', '我明天什麼時候有空？', '我們下週什麼時候能見面？'] },
+    },
+  },
+  {
+    id: 'brief', group: 'mine', by: 'brief', needs: 'no workiq',
+    words: {
+      en: { title: 'Get ready for somebody', about: 'The next date, to-dos, notes and papers with that name in them, word for word. Without the AI.', say: ['Brief me', 'Brief me on Priya', 'Get me ready for my next meeting'] },
+      zh: { title: '见面前先看一眼', about: '提到这个名字的日程、待办、笔记和文件，都是原句，不经过 AI。', say: ['帮我准备下一个会议', '说说小陈的事', '关于小陈我有什么？'] },
+      'zh-Hant': { title: '見面前先看一眼', about: '提到這個名字的日程、待辦、筆記和文件，都是原句，不經過 AI。', say: ['幫我準備下一個會議', '說說小陳的事', '關於小陳我有什麼？'] },
+    },
+  },
+  {
     id: 'workiq', group: 'mine', by: '', needs: 'workiq',
     words: {
       en: { title: 'Ask about your work', about: 'Looked up in your Microsoft 365. Each answer says whether it came from there.', say: ['When is my next meeting?'] },
@@ -70,6 +86,14 @@ export const SAYINGS = [
       en: { title: 'Have something kept', about: 'It stays on your computer. See and delete it on My things.', say: ['Remember that I parked on level 3', 'Where did I park?'] },
       zh: { title: '记下一件事', about: '只留在你的电脑上。可以在“我的内容”里查看和删除。', say: ['记住我把车停在三楼', '我把车停在哪里了？'] },
       'zh-Hant': { title: '記下一件事', about: '只留在你的電腦上。可以在「我的內容」裡查看和刪除。', say: ['記住我把車停在三樓', '我把車停在哪裡了？'] },
+    },
+  },
+  {
+    id: 'hears', group: 'mine', by: 'hears',
+    words: {
+      en: { title: 'Say what you just did', about: 'The app for it notes it, without being opened. Swipe up to undo.', say: ['I just watered the plants', 'When did I last water the plants?'] },
+      zh: { title: '说你刚做了什么', about: '不用打开应用，它会自己记下来。上滑可以撤回。', say: ['我刚浇了花', '我上次浇花是什么时候？'] },
+      'zh-Hant': { title: '說你剛做了什麼', about: '不用打開應用，它會自己記下來。上滑可以撤回。', say: ['我剛澆了花', '我上次澆花是什麼時候？'] },
     },
   },
   {
@@ -158,6 +182,14 @@ export const SAYINGS = [
       en: { title: 'Learn with flash cards', about: 'The AI makes the cards and can be wrong. You can also write your own, on My things on your computer.', say: ['Teach me ten Spanish words', 'Practise my flash cards'] },
       zh: { title: '用卡片学习', about: '卡片由 AI 制作，可能有错。也可以在电脑上的“我的内容”里自己写。', say: ['教我十个西班牙语单词', '复习我的卡片'] },
       'zh-Hant': { title: '用卡片學習', about: '卡片由 AI 製作，可能有錯。也可以在電腦上的「我的內容」裡自己寫。', say: ['教我十個西班牙語單詞', '複習我的卡片'] },
+    },
+  },
+  {
+    id: 'shape', group: 'learn', by: 'shape', needs: 'no workiq',
+    words: {
+      en: { title: 'See how something works', about: 'A picture that grows: how it works, its stages, its history. The AI writes it and can be wrong.', say: ['How does rain form?', 'What are the stages of buying a house?', 'The life cycle of a butterfly'] },
+      zh: { title: '看懂一件事', about: '一张会长大的图：怎么工作、有哪些阶段、有什么历史。由 AI 编写，可能有错。', say: ['雨是怎么形成的？', '买房有哪些步骤？', '柏林的历史'] },
+      'zh-Hant': { title: '看懂一件事', about: '一張會長大的圖：怎麼工作、有哪些階段、有什麼歷史。由 AI 編寫，可能有錯。', say: ['雨是怎麼形成的？', '買房有哪些步驟？', '柏林的歷史'] },
     },
   },
   {
