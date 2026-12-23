@@ -1164,6 +1164,7 @@ function servicesNow() {
 // quick: for the first look of this computer's screen, which is not kept waiting for a slow or silent LM Studio.
 // What the settings alone say is in the answer; llm.checking: the model is not known yet, and the screen asks again.
 const SOON_MS = 300;
+let stillAsking = null;                  // the question for the model that a quick answer did not wait for: the next look takes it over
 async function health(quick = false) {
   const { provider, llmUrl, sttMode, sttModel, sttUrl, languages, chinese, showThinking, workIq, sendAfterPause } = cfg;
   const out = {
@@ -1176,11 +1177,15 @@ async function health(quick = false) {
   };
   try {
     let soon;
-    const asked = provider.model();
+    const asked = stillAsking?.provider === provider ? stillAsking.asked : provider.model();
     const m = await (quick ? Promise.race([asked, new Promise((r) => { soon = setTimeout(r, SOON_MS, null); })]) : asked);
     clearTimeout(soon);
     if (m) Object.assign(out.llm, { ok: true, model: m.id, loaded: m.loaded, note: m.note, loading: loading === m.id });
-    else out.llm.checking = true;
+    else {
+      out.llm.checking = true;
+      const mine = stillAsking = { provider, asked }, over = () => { if (stillAsking === mine) stillAsking = null; };
+      asked.then(over, over);
+    }
   } catch (e) { out.llm.error = e.message; if (e.code) out.llm.code = e.code; if (e.none) out.llm.none = e.none; }   // code: "token", "no model", "model gone" or "unreachable", for the screen; none: nothing was chosen yet (providers.mjs)
   if (!provider.cloud && (out.llm.ok || (out.llm.code && out.llm.code !== 'unreachable'))) { lmStartWhy = ''; lmAwaited = false; }   // its server answered: why it could not be started is out of date
   try {

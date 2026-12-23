@@ -52,8 +52,13 @@ test('the first look at Settings does not wait for a silent LM Studio, and the l
   assert.equal(quick.models, null, 'answered before the list was there');
   assert.equal(quick.provider, 'lmstudio');
   // Home: what the settings say is told at once, and the model is said to be unknown, not missing
+  await sleep(5500);                                                  // the questions above have run out
+  lm.seen.length = 0;
   const soon = await (await fetch(`${base}health?quick=1`)).json();
   assert.deepEqual([soon.llm.checking, soon.llm.ok, soon.llm.error, soon.llm.cloud, soon.llm.at, soon.stt.ok], [true, false, undefined, false, 'here', true]);
+  const looked = fetch(`${base}health`).then((r) => r.json());
+  assert.equal((await looked).llm.ok, false);
+  assert.equal(lm.seen.length, 1, 'the look that follows takes the question over: LM Studio is asked once');
   held = false;
   const known = await (await fetch(`${base}health?quick=1`)).json();
   assert.deepEqual([known.llm.checking, known.llm.ok, known.llm.model], [undefined, true, 'stand-in'], 'a model that answers at once is told at once');
