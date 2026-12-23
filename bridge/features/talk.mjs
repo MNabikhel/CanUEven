@@ -19,6 +19,7 @@
 // An ordinary question must never be taken for a wish (test/talk.test.mjs has hundreds). Whatever deletes, sends
 // or costs something still asks: a rule may only say the words that make the feature ask.
 import { loosen } from '../talk/words.mjs';
+import * as redo from '../talk/redo.mjs';
 import * as timer from '../talk/timer.mjs';
 import * as list from '../talk/list.mjs';
 import * as steps from '../talk/steps.mjs';
@@ -30,7 +31,7 @@ import { orderAndQuestion, twoOrders } from '../talk/two.mjs';
 import { calendarOpen } from './connect.mjs';
 import { glassApps } from './glassapps.mjs';
 
-const AREAS = [answers, timer, steps, list, apps, calendar, more];
+const AREAS = [redo, answers, timer, steps, list, apps, calendar, more];
 const LONGEST = 400;                       // characters: who talks longer than that does not want a timer
 
 /** What is there while a sentence is said. Looked at once: the other features change it while they are asked. */
@@ -54,7 +55,7 @@ async function doer(got, ctx) {
   if (got.leave) return { ...got, do: 'leave', reply: `${got.reply}${ctx.maker?.jobs?.().some((j) => j.state === 'building') ? STILL[ctx.zh ? 'zh' : 'en'] : ''}` };
   if (got.tool) return { ...got };
   const plain = { ...ctx, text: got.say, typed: true };                   // typed: nothing in it can be misheard any more
-  for (const feature of others(ctx)) { const asked = await feature.match?.(got.say, plain); if (asked && !(feature.name === 'steps' && asked.do === 'ask')) return { feature, asked, ctx: plain }; }      // "ask" about the step: no rule knew it
+  for (const feature of others(ctx)) { const asked = await feature.match?.(got.say, plain); if (asked && !(feature.name === 'steps' && asked.do === 'ask')) return { feature, asked, ctx: plain, ...(got.redo ? { redo: got.say } : {}) }; }      // "ask" about the step: no rule knew it
   return null;
 }
 const BUSY = ['steps', 'practice', 'interpreter'];                        // on the display: what is said is for them, whole

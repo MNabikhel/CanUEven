@@ -133,7 +133,7 @@ function running(said, now, here) {
   const read = measured(said, { bare: here }), scale = (t) => (t.bare && unit !== 60 && (unit === 1 || t.seconds <= 720) ? t.seconds / 60 * unit : t.seconds);
   if (read.times.some((t) => !t.bare) || !read.times.length) { /* the unit is said */ } else read.times = read.times.map((t) => ({ ...t, seconds: scale(t) }));
   // a reminder at three o'clock: "make it four" is an hour, and not four minutes
-  if (timers[0]?.at && read.times.length && read.times.every((t) => t.bare)) return null;
+  if ((timers[0]?.at || last?.clock) && read.times.length && read.times.every((t) => t.bare)) return null;
   const each = parts(read.m), adds = (m) => (zh ? ZH_MORE : MORE).test(m) || (!zh && /\bmore\b/.test(said.s));
   const weak = /^(?:wait|hang on|hold on|(?:just )?(?:one|a) (?:sec|second|minute|moment)|等一?下|等等)$/u;
   const got = (list) => list.some((r) => each.some((c) => r.test(c)));

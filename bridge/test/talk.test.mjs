@@ -151,3 +151,26 @@ test('timers and lists as a second wearer tried them', async () => {
   say({ do: 'add', seconds: -900 }); pass(2); say({ do: 'undo' });
   assert.match(shown, /^Back: Rice/, 'taking off too much is taken back');
 });
+
+test('a correction of the reminder just set keeps it a time of day, and one of a countdown keeps it a countdown', () => {
+  const after = (text, label = 'call Bob') => ({ about: null, has: ['timer'], apps: [], last: { text, timers: [{ seconds: 900, label }] } });
+  const reminder = after('remind me at three to call Bob'), of = (said, there = reminder) => { const got = meaning(said, there); return got?.say ?? (got?.tool ? `${got.tool.do} ${got.tool.label ?? got.tool.seconds}` : null); };
+  assert.equal(of('no wait, make that twelve', after('remind me at quarter past twelve to call Bob')), 'remind me at twelve to call Bob');
+  for (const [said, want] of [['no, make it eight', 'at eight'], ['move it to four', 'at four'], ['not three, four', 'at four'], ['half past four instead', 'at half past four'], ['not Tuesday, Wednesday', 'on wednesday']]) assert.equal(of(said), `remind me ${want} to call Bob`, said);
+  assert.equal(of('make it four', after('remind me at 3 pm to call Bob')), 'remind me at four pm to call Bob');
+  assert.equal(of('no, to call Sam'), 'remind me at 3:00 to call Sam');
+  const zh = after('三点提醒我打电话给小明', '打电话给小明');
+  for (const [said, want] of [['不对，改成四点', '四点提醒我打电话给小明'], ['挪到四点', '四点提醒我打电话给小明'], ['改成八点吧', '八点提醒我打电话给小明'], ['不，是给小红打电话', '三点提醒我给小红打电话']]) assert.equal(of(said, zh), want, said);
+  const countdown = after('set a timer for five minutes', '');
+  assert.equal(of('actually ten minutes', countdown), 'Set a timer for 10 minutes');
+  assert.equal(of('no, call it pasta', countdown), 'name pasta');
+  for (const q of ['why is the sky blue?', 'four', 'no, to be honest how does that work', 'no, what is at four']) assert.equal(of(q), null, q);
+  assert.equal(of('make that twelve', { about: null, has: [], apps: [], last: null }), null);
+});
+
+test('"a minute thirty" before a word for the timer is ninety seconds', () => {
+  const is = (t, seconds, label) => assert.deepEqual(timerRequest(t), { kind: 'timer', do: 'start', seconds, label }, t);
+  is('give me a minute thirty rest timer', 90, 'rest');
+  is('an hour twenty nap timer', 4800, 'nap');
+  is('set a ten minute one egg timer', 600, 'one egg');
+});

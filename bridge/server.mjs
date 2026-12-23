@@ -1707,6 +1707,11 @@ async function api(req, res, route, query) {
       let { reply, tool, still, leave, also, under, ask } = await wanted.feature.run(wanted.asked, ctx).finally(idleFromNow).catch((e) => fromQuestion(Object.assign(e, { unlogged: Boolean(secret) })));
       if (still) aside = ctx.aside;
       const timer = [tool, ...(also ?? []).map((a) => a.tool)].find((t) => t?.kind === 'timer' && t.do === 'start');
+      // "no, make that twelve" (talk/redo.mjs): the reminder said again takes the old one's place, and can be corrected in turn
+      if (wanted.asked.redo && lastAsked?.turn === turn) {
+        Object.assign(lastAsked, { text: timer ? wanted.asked.redo : ctx.last.text, timers: ctx.last.timers });
+        if (timer) instead = ctx.last.timers;
+      }
       if (timer) {
         if (instead) timer.instead = instead;                             // the page takes those away (glasses/timer.js)
         if (lastAsked?.turn === turn) lastAsked.timers = (timer.timers ?? [timer]).map(({ seconds, label }) => ({ seconds, label }));
