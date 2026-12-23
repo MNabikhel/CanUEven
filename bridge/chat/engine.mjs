@@ -37,6 +37,8 @@ export const FIXED = {
   notYet: say('That is not built yet.', '这个还没有做好。'),
   notBuilt: say('The app was not made. The Apps screen says why.', '应用没有做成。原因在“应用”页面上。'),
   dropped: say('Forgotten before it was answered.', '回答之前已经忘掉了。'),
+  stillOn: say('Not taken back. To stop a timer, say: stop the timer.', '没有撤回。要停止计时器，请说“停止计时器”。'),
+  stillListed: say('Not taken back. Say what to take off the list.', '没有撤回。请说要从清单里去掉什么。'),
   noBack: say('There is nothing here to take back.', '这里没有可以撤回的。'),
   noYes: say('Nothing is waiting for a yes.', '现在没有等你确认的事。'),
   pressIt: say('Press its button to go ahead.', '请按那个按钮继续。'),
@@ -312,6 +314,9 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
         // only the last thing: typed "undo" must not reach an older change and, say, set an address again
         const newest = [...lines].reverse().find((l) => l.back || l.did);
         if (newest?.back && taken.has(newest.id)) return await takeBack({ id: newest.id, language });
+        // what the screen started is not taken back from here, and a bare "OK" would sound as if it were
+        const kind = newest?.tool?.kind;
+        if (kind === 'timer' || kind === 'list') return add({ said, text: pick(language, kind === 'timer' ? FIXED.stillOn : FIXED.stillListed) });
       }
       try {
         const line = await sentenceOf(said, { language, zone: String(zone ?? '').slice(0, 64), at: where }, { signal, onWords, came });
