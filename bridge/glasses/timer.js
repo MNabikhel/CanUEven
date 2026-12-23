@@ -14,7 +14,7 @@ const WORDS = {
     manyKeys: 'Tap: pause   Up: +1 min   Down: all {n}   Double tap: close', manyPaused: 'Tap: go on   Up: +1 min   Down: all {n}   Double tap: remove', atMany: 'Up: +1 min   Down: all {n}   Double tap: close', atOne: 'Up: +1 min   Double tap: close',
     listKeys: 'Tap: open   Swipe: move   Double tap: close', stepsKeys: 'Tap: open   Swipe: move   Double tap: back', backKeys: 'Tap: back to the steps   Up: +1 min   Down: pause', backPaused: 'Tap: back to the steps   Up: +1 min   Down: go on', backMany: 'Tap: back to the steps   Up: +1 min   Down: all {n}', backHere: 'Tap: back',
     stop: 'Which one should stop?', pause: 'Which one should pause?', resume: 'Which one should go on?', restart: 'Which one from the start?', add: 'Which one gets {t} more?', less: 'Which one gets {t} less?', set: 'Which one should be {t}?', back: 'Back: {n}', asWas: 'Back as it was.', nothing: 'There is nothing to take back.', pickKeys: 'Tap: choose   Swipe: move   Double tap: close',
-    noTimer: 'No timer is running.\nSay "set a timer for five minutes".', noSuch: 'There is no {n}. These are running:', timerOff: '{n}: stopped.', allOff: 'All timers stopped.',
+    noTimer: 'No timer is running.\nSay "set a timer for five minutes".', noSuch: 'There is no {n}. These are running:', timerOff: '{n}: stopped.', allOff: 'All timers stopped.', remindOff: 'All reminders removed.', noReminder: 'No reminder is waiting.', stays1: '1 reminder stays.', stays: '{n} reminders stay.',
     tooMany: '{n} timers at once is the most. Stop one first.', tooLong: 'A timer can run for 24 hours at most.', minutes: '{m} min timer', until: '{n}: up at {t}', untilMany: '{k} timers, the next is up at {t}', pausedAt: '{n}: paused at {t}',
     reminder: 'Reminder', inMinutes: 'in {m} min', inHours: 'in {h} h', inBoth: 'in {h} h {m}', soon: 'in less than a minute', talk: 'Tap: talk', whileOpen: 'Works while CanUEven is open on the phone.',
   },
@@ -24,7 +24,7 @@ const WORDS = {
     manyKeys: '轻点：暂停   上滑：加1分钟   下滑：全部{n}个   点两下：关闭', manyPaused: '轻点：继续   上滑：加1分钟   下滑：全部{n}个   点两下：删除', atMany: '上滑：加1分钟   下滑：全部{n}个   点两下：关闭', atOne: '上滑：加1分钟   点两下：关闭',
     listKeys: '轻点：打开   滑动：移动   点两下：关闭', stepsKeys: '轻点：打开   滑动：移动   点两下：返回', backKeys: '轻点：回到步骤   上滑：加1分钟   下滑：暂停', backPaused: '轻点：回到步骤   上滑：加1分钟   下滑：继续', backMany: '轻点：回到步骤   上滑：加1分钟   下滑：全部{n}个', backHere: '轻点：返回',
     stop: '停止哪一个？', pause: '暂停哪一个？', resume: '继续哪一个？', restart: '哪一个重新开始？', add: '哪一个加 {t}？', less: '哪一个减 {t}？', set: '哪一个改成 {t}？', back: '已恢复：{n}', asWas: '已恢复。', nothing: '没有可以撤销的。', pickKeys: '轻点：选择   滑动：移动   点两下：关闭',
-    noTimer: '现在没有计时。\n可以说“五分钟计时”。', noSuch: '没有{n}。正在计时的有：', timerOff: '{n}：已停止。', allOff: '所有计时都已停止。',
+    noTimer: '现在没有计时。\n可以说“五分钟计时”。', noSuch: '没有{n}。正在计时的有：', timerOff: '{n}：已停止。', allOff: '所有计时都已停止。', remindOff: '所有提醒都已删除。', noReminder: '没有提醒。', stays1: '1 个提醒还在。', stays: '{n} 个提醒还在。',
     tooMany: '最多同时 {n} 个计时，请先停止一个。', tooLong: '计时最长 24 小时。', minutes: '{m}分钟计时', seconds: '{s}秒计时', both: '{m}分{s}秒计时', until: '{n}：{t} 到点', untilMany: '{k} 个计时，下一个 {t} 到点', pausedAt: '{n}：暂停在 {t}',
     reminder: '提醒', inMinutes: '还有{m}分钟', inHours: '还有{h}小时', inBoth: '还有{h}小时{m}分', soon: '不到1分钟', talk: '轻点：说话', whileOpen: '手机上开着 CanUEven 时才会提醒。',
   },
@@ -34,7 +34,7 @@ const WORDS = {
     manyKeys: '輕點：暫停   上滑：加1分鐘   下滑：全部{n}個   點兩下：關閉', manyPaused: '輕點：繼續   上滑：加1分鐘   下滑：全部{n}個   點兩下：刪除', atMany: '上滑：加1分鐘   下滑：全部{n}個   點兩下：關閉', atOne: '上滑：加1分鐘   點兩下：關閉',
     listKeys: '輕點：打開   滑動：移動   點兩下：關閉', stepsKeys: '輕點：打開   滑動：移動   點兩下：返回', backKeys: '輕點：回到步驟   上滑：加1分鐘   下滑：暫停', backPaused: '輕點：回到步驟   上滑：加1分鐘   下滑：繼續', backMany: '輕點：回到步驟   上滑：加1分鐘   下滑：全部{n}個', backHere: '輕點：返回',
     stop: '停止哪一個？', pause: '暫停哪一個？', resume: '繼續哪一個？', restart: '哪一個重新開始？', add: '哪一個加 {t}？', less: '哪一個減 {t}？', set: '哪一個改成 {t}？', back: '已恢復：{n}', asWas: '已恢復。', nothing: '沒有可以撤銷的。', pickKeys: '輕點：選擇   滑動：移動   點兩下：關閉',
-    noTimer: '現在沒有計時。\n可以說「五分鐘計時」。', noSuch: '沒有{n}。正在計時的有：', timerOff: '{n}：已停止。', allOff: '所有計時都已停止。',
+    noTimer: '現在沒有計時。\n可以說「五分鐘計時」。', noSuch: '沒有{n}。正在計時的有：', timerOff: '{n}：已停止。', allOff: '所有計時都已停止。', remindOff: '所有提醒都已刪除。', noReminder: '沒有提醒。', stays1: '1 個提醒還在。', stays: '{n} 個提醒還在。',
     tooMany: '最多同時 {n} 個計時，請先停止一個。', tooLong: '計時最長 24 小時。', minutes: '{m}分鐘計時', seconds: '{s}秒計時', both: '{m}分{s}秒計時', until: '{n}：{t} 到點', untilMany: '{k} 個計時，下一個 {t} 到點', pausedAt: '{n}：暫停在 {t}',
     reminder: '提醒', inMinutes: '還有{m}分鐘', inHours: '還有{h}小時', inBoth: '還有{h}小時{m}分', soon: '不到1分鐘', talk: '輕點：說話', whileOpen: '手機上開著 CanUEven 時才會提醒。',
   },
@@ -199,7 +199,7 @@ export default {
       // "steak" is not "tea". Chinese has no spaces between words, so there one inside the other counts.
       const words = (s) => ` ${plain(s.replace(/['’]s(?![\p{L}\p{N}])/gu, '')).split(' ').map((w) => w.replace(/(?<=..)s$/, '')).join(' ')} `;
       const inside = (a, b) => (/\p{Script=Han}/u.test(a + b) ? plain(a).includes(plain(b)) : words(a).includes(words(b)));
-      const near = among.filter((t) => t.label && (inside(t.label, name) || inside(name, t.label)));
+      const near = among.filter((t) => t.label && (inside(t.label, name) || (!/\p{Script=Han}/u.test(t.label + name) && inside(name, t.label))));
       return near;
     }
 
@@ -264,8 +264,15 @@ export default {
         }
         if (!timers.length) return no(t.noTimer);
         if (tool.all) {
+          if (tool.do === 'stop') {
+            // timers are timers: a reminder ("remind me ...", a time of day) goes only when it is named
+            const reminder = (x) => Boolean(x.at || x.remind), out = timers.filter((x) => (tool.only ?? 'both') === 'both' || (tool.only === 'reminders') === reminder(x)), stay = timers.filter((x) => !out.includes(x));
+            if (out.length) changes('stop', out);
+            timers = stay;
+            const left = stay.filter(reminder).length, off = !out.length ? (tool.only === 'reminders' ? t.noReminder : t.noTimer.split('\n')[0]) : tool.only === 'reminders' ? t.remindOff : t.allOff;
+            return tell([off, ...(left && tool.only !== 'reminders' ? [fill(left === 1 ? t.stays1 : t.stays, { n: left })] : [])].join('\n'));
+          }
           if (tool.do !== 'show') changes(tool.do, timers, tool.seconds);
-          if (tool.do === 'stop') { timers = []; return tell(t.allOff); }
           for (const each of timers) DO[tool.do]?.(each, tool.seconds);
           return showAll();
         }
@@ -280,9 +287,9 @@ export default {
         if (found.length === 1) return act(tool.do, found[0], tool.do === 'name' ? tool.label : tool.seconds);
         return showAll(tool.do === 'show' ? {} : { pick: tool.do, seconds: tool.seconds });
       },
-      about: () => (timers.length ? { kind: 'timer', timers: sorted().map((t) => ({ seconds: t.seconds, label: t.label, left: Math.round(left(t)), paused: Boolean(t.pausedAt), ...(t.at ? { at: true } : {}) })) } : null),
+      about: () => (timers.some((t) => !t.held) ? { kind: 'timer', timers: sorted().filter((t) => !t.held).map((t) => ({ seconds: t.seconds, label: t.label, left: Math.round(left(t)), paused: Boolean(t.pausedAt), ...(t.at ? { at: true } : {}) })) } : null),
       // asked before away(): what is said while one rings is about that one
-      didLast: () => (ringing() ? { kind: 'timer', did: 'rang', label: ringing().label, at: now() } : lastDone() ? { kind: 'timer', did: done.did, label: done.label, at: done.at, ...([...done.was.values()].some((it) => it.t.at) ? { clock: true } : {}) } : null),
+      didLast: () => (ringing() && !ringing().held ? { kind: 'timer', did: 'rang', label: ringing().label, at: now() } : lastDone() && ![...done.was.values()].some((it) => it.t.held) ? { kind: 'timer', did: done.did, label: done.label, at: done.at, ...([...done.was.values()].some((it) => it.t.at) ? { clock: true } : {}) } : null),
       empty: () => !timers.length,
       /** The clock was set back (by is below zero): a length of time keeps what it had left. A time of day stays the time of day. */
       stepped(by) { for (const t of timers) { t.from += by; if (t.rang) t.rang += by; if (!t.at || t.pausedAt) t.end += by; if (t.pausedAt) t.pausedAt += by; } if (silenced) silenced.when += by; },
@@ -412,6 +419,9 @@ export default {
         return `${timers.length === 1 ? (timers[0].at ? w().reminder : w().timer) : `${fill(w().timers, { n: timers.length })}:`} ${each}`;
       },
       forget() { timers = []; asked = []; done = rangOut = silenced = null; ranOut.clear(); },
+      /** Work IQ went off: they run on and ring, and nothing about them goes with a question from now on. */
+      older: () => timers.filter((t) => t.held).length,
+      shelve() { for (const t of timers) t.held = true; asked = []; done = silenced = null; },
       swipes: () => timers.some((t) => !t.rang),
       fromHome() { view = { at: sorted()[0].id, one: timers.length === 1 }; },
       note() {

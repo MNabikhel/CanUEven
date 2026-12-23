@@ -115,7 +115,7 @@ export function helpGroups(ctx, features = ctx.features ?? []) {
   add('apps', { say: app, start: app, like: zh ? '数俯卧撑' : 'counts my push-ups', about: zh ? '说出你想要的，就能做成眼镜上的应用。' : 'Say what you wish for, and get an app on your glasses.' });
   add('about', { say: zh ? '你保存了什么？' : 'What do you know about me?', about: zh ? '现在保存了什么，记住了什么。' : 'What is saved or remembered right now.' },
   // a tap only starts the recording: it is the last in the list, and one tap too many must not wipe everything
-    { say: zh ? '忘掉一切' : 'Forget everything', start: '', about: zh ? '清除对话、计时和清单。只想换个话题？说“新对话”。' : 'Clears questions, timers and lists. Only a new subject? Say "new conversation".' });
+    { say: zh ? '忘掉一切' : 'Forget everything', start: '', about: zh ? '清除对话、计时和清单，无法恢复。只想换个话题？说“新对话”。' : 'Clears questions, timers and lists for good. Only a new subject? Say "new conversation".' });
   return GROUPS.map(({ id, icon, words }) => { const [title, about] = words[zh ? 'zh' : 'en']; return { id, icon, title, about, items: groups.get(id) }; }).filter((g) => g.items.length);
 }
 /** The same without the groups. */

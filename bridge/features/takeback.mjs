@@ -75,6 +75,7 @@ const SAY = {
   set: ['That reminder is already set. To remove it, say "cancel the reminder" and what it is about.', '这个提醒已经设好了。要取消，请说“取消提醒”和提醒的内容。'],
   removed: ['That reminder is removed. To have it again, say the whole reminder.', '这个提醒已经取消了。要恢复，请把提醒再完整说一遍。'],
   cannot: ['That cannot be taken back.', '这个没法撤销。'], ok: ['OK.', '好的。'],
+  lines: ['Nothing was changed. To take it back, say: undo.', '什么都没有改。要撤回，请说：撤销。'],
   unchanged: ['Nothing was changed.', '什么都没有改。'], notBack: ['Not taken back. Open the app to see.', '没有撤回。请打开应用看看。'], tap: ['A tap in an app cannot be taken back by voice.', '在应用里轻点做的事，不能用语音撤销。'], step: ['To go back a step, swipe up.', '要回到上一步，请向上滑动。'], none: ['There is nothing to take back.', '没有可以撤销的。'], justNow: ['Nothing was changed just now.', '刚才什么都没有改。'], timer: ['Nothing was changed. To stop the timer, say: stop the timer.', '什么都没有改。要停止计时器，请说“停止计时器”。'],
 };
 
@@ -99,7 +100,7 @@ function reverse(tool, ctx, just, phrase) {
     const changed = CHANGES[kind].includes(tool.do) && last?.kind === kind && last.at !== just.before
       && (tool.do === 'other' || tool.do === 'change' ? last.did !== 'undo' : last.did === tool.do);
     // a new timer or line is taken back: in Chinese 恢复 would say that it is there again
-    return changed ? { say: (last.did === 'start' ? [SAY.back[0], '已撤回。'] : SAY.back), tool: { kind, do: 'undo' } } : { say: SAY.cannot };
+    return changed ? { say: (last.did === 'start' || (kind === 'list' && last.did === 'add') ? [SAY.back[0], '已撤回。'] : SAY.back), tool: { kind, do: 'undo' } } : { say: SAY.cannot };
   }
   if (kind === 'stopwatch' || kind === 'counter') {
     if (tool.do === 'show') return { say: SAY.ok };
@@ -110,6 +111,8 @@ function reverse(tool, ctx, just, phrase) {
 }
 
 function match(text, ctx) {
+  // at "Delete the list?" these answer the question, which talk/timer.mjs does: nothing has been deleted yet
+  if (ctx.about?.asking === 'change' && /^(?:(?:no|oh|wait|actually)[, ]+)?(?:undo(?: (?:that|it))?|撤销|撤回)[.!。！]*$/iu.test(text.trim())) return null;
   if (!ctx.tools) return null;
   const { just, lastAsked } = mine();
   let said = String(text ?? '').trim();
@@ -129,14 +132,17 @@ function match(text, ctx) {
     // nothing changed with that sentence: said so, and no other rule may then take an older one
     return ctx.about?.last?.at === just?.before ? { phrase: said, undo: true, nothing: true, gone: true } : { phrase: said, undo: true, nothing: true, back: did };
   }
-  // a timer stopped a moment ago and nothing done since: still taken back after a sentence that only asked something
-  if (ctx.lastDeed === null && !(just?.feature === 'hears' || just?.heard) && asksBack(said) && ctx.about?.last?.kind === 'timer' && ctx.about.last.did === 'stop' && Date.now() - ctx.about.last.at < JUST_NOW_MS) return { phrase: said, undo: true, nothing: true, back: 'timer' };
+  // a timer changed a moment ago and nothing done since: still taken back after a sentence that only asked something or was refused.
+  // Not a new timer: after only a question nothing is removed
+  if (ctx.lastDeed === null && !(just?.feature === 'hears' || just?.heard) && asksBack(said) && ctx.about?.last?.kind === 'timer' && ['stop', 'add', 'set', 'pause', 'resume', 'restart'].includes(ctx.about.last.did) && Date.now() - ctx.about.last.at < JUST_NOW_MS) return { phrase: said, undo: true, nothing: true, back: 'timer' };
   // the sentence before did nothing: no rule, here or elsewhere, takes back something older
   // (not after an app was given a sentence: "never mind" kept it, and "take that back" is still about it)
   // after only a question, with nothing touched since, the rule further down says that there is nothing to take back
   const onlyAsked = !just && ctx.last?.answered && !ctx.last.ordered && !(ctx.about?.last && ctx.about.last.at !== lastAsked) && [undefined, ...MINE].includes(ctx.about?.kind)
     && (scrap || undoWord(said) || said.startsWith('撤'));
-  if (ctx.lastDeed === null && !onlyAsked && !(just?.feature === 'hears' || just?.heard) && asksBack(said) && !ctx.maker?.answering?.() && !['builder', 'did'].includes(ctx.about?.kind) && ctx.about?.last?.did !== 'rang') return { phrase: said, undo: true, nothing: true, gone: true };
+  // after "scratch that" was answered with "say: undo", that "undo" takes the added lines off
+  const told = /\bscratch that\b/i.test(ctx.last?.text ?? '') && Boolean(just?.tools.length && just.tools.every((t) => t.kind === 'list'));
+  if (ctx.lastDeed === null && !told && !onlyAsked && !(just?.feature === 'hears' || just?.heard) && asksBack(said) && !ctx.maker?.answering?.() && !['builder', 'did'].includes(ctx.about?.kind) && ctx.about?.last?.did !== 'rang') return { phrase: said, undo: true, nothing: true, gone: true };
   // "scrap that" right after a line was added to a list takes it back too, and is not left to the model
   const added = scrap && /\bscrap\b/i.test(said) && Boolean(just?.tools.length && just.tools.every((t) => t.kind === 'list' && t.do !== 'show'));
   // "put it back" right after a note or a reminder is that one's, not the list's or the timer's behind it
@@ -209,6 +215,8 @@ export default {
     const nothing = !real.length;                                           // done already, and only "undo" takes that back
     const [first, ...rest] = real.filter((d) => d.tool);
     // "cancel that" with nothing just ordered: a bare "OK" would sound as if an older timer were gone
+    // lines just added stay (only "undo" takes them off), and it is said how: nothing about a timer
+    if (nothing && !CLOSES.test(asked.phrase) && just?.tools.length && just.tools.every((t) => t.kind === 'list')) return { reply: said(SAY.lines) };
     if (nothing && !CLOSES.test(asked.phrase)) {
       // "undo" said once more after this reaches nothing older either
       if (asked.undo) done();

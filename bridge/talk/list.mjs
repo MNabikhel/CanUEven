@@ -40,7 +40,7 @@ function placed(x) {
 /** What is named for a new list: { type, purpose, items }, or null. */
 function named(raw, zh) {
   const clauses = raw.split(zh ? /[，,。；;！!？?：:…、]+/u : /[.,;:!?]+(?=\s|$)/).map((c) => c.trim()).filter(Boolean), items = [];
-  let head = null, jot = false, fix = false, wanted = false, swapped = false, lost = false;
+  let name = '', head = null, jot = false, fix = false, wanted = false, swapped = false, lost = false;
   const take = (x) => {
     const no = x.match(zh ? /^(?:不是|不要)(.+)$/u : /^not (.+)$/), gone = no && things(no[1]);
     if (gone && items.includes(gone[0])) { items.splice(items.indexOf(gone[0]), 1); swapped = true; return; }
@@ -55,10 +55,11 @@ function named(raw, zh) {
     const b = loosen(c).s, h = b.match(zh ? ZH_HEAD : HEAD), j = h ? null : b.match(zh ? ZH_JOT : JOT);
     if ((h || j) && !head) {
       if (h && /^of$/.test(h.groups.of ?? '') && !(things(h.groups.rest ?? '') ?? []).some((i) => thing(i) >= 0)) return null;     // "a list of games" is a question
-      if (h && h.groups.rest && !things(h.groups.rest)) return null;
+      if (h && h.groups.rest && !/^(?:called|named) /.test(h.groups.rest) && !things(h.groups.rest)) return null;
       head = h ?? j; jot = Boolean(j);
       if (!wanted) { items.length = 0; lost = false; }            // said before it: only talk
-      if (head.groups.rest) take(head.groups.rest);
+      const called = head.groups.rest?.match(/^(?:called|named) (.+)$/);
+      if (called) name = called[1]; else if (head.groups.rest) take(head.groups.rest);
       continue;
     }
     if (/^(?:(?:i|we)(?:'ll)? )?(?:need|have|got)(?: to (?:get|buy|pick up))? |^(?:我们?)?(?:要|需要|得)买/u.test(c)) wanted = true;
@@ -67,8 +68,8 @@ function named(raw, zh) {
   // "note for Ann, the lease is ..." is a note: a list would keep a few of its words and drop the rest
   if (jot && lost) return null;
   // "a list for the car, tyres, ..." is the car's list, and "for the car" no line of it
-  const purpose = head && !jot && !zh && items.length > 2 ? items[0].match(/^for (?:(?:the|my|our) )?([a-z'-]+(?: [a-z'-]+)?)$/)?.[1] : undefined;
-  if (purpose) items.shift();
+  const purpose = name ? name : head && !jot && !zh && items.length > 2 ? items[0].match(/^for (?:(?:the|my|our) )?([a-z'-]+(?: [a-z'-]+)?)$/)?.[1] : undefined;
+  if (purpose && !name) items.shift();
   if (!head || !items.length || (items.length === 1 && thing(items[0]) < 0) || (!head.groups.type && !zh && !jot && items.length < 2)) return null;
   return { type: head.groups.type ?? '', purpose, sure: jot && items.length > 1 && (wanted || items.filter((i) => thing(i) >= 0).length * 2 >= items.length), items: items.slice(0, MOST_ITEMS) };
 }
@@ -107,7 +108,14 @@ function wish(raw, zh, back) {
 
 // "Call them the Smiths", "this is Sarah": a name for somebody, and no line of a list
 const NAMING = /^(?:(?:and|also|oh)[, ]+)*(?:call (?:them|it|him|her|this|these)\b|this is\b|(?:叫|管)(?:他|她|它)们?|这是)/iu;
+// one thing with "and" in its name, asked for alone: one line, and no sum ("add half and half")
+const ONE_THING = /^(?:please )?(?:add|put) (?:some )?(half and half|mac(?:aroni)? and cheese|salt and vinegar(?: crisps| chips)?|bread and butter|fish and chips|peanut butter and jelly|gin and tonic|sweet and sour sauce)(?: (?:to|on|onto) (?:my|the|our) (?:(shopping|grocery) )?list)?(?: please)?[.!]*$/i;
+// "note the difference between affect and effect" asks for something to be explained: it is no list
+const ASKED_NOTE = /^(?:please )?(?:note|make a note of) (?:the )?(?:difference|how|what|why|when|where|whether|the way)\b/i;
 export function means(said, now) {
+  const raw = String(said.raw).trim(), one = ONE_THING.exec(raw);
+  if (one) { const tool = { kind: 'list', do: 'add', ...(one[2] ? { name: 'shopping' } : {}), items: [one[1]] }; return { sure: true, whole: true, tool, reply: changeText({ add: tool.items }, false) }; }
+  if (ASKED_NOTE.test(raw)) return null;
   const got = listed(said, now), tool = got?.tool, field = tool?.do === 'change' ? 'add' : 'items';
   const at = tool?.[field]?.findIndex((x) => NAMING.test(x)) ?? -1;
   if (at < 0) return got;
@@ -168,14 +176,16 @@ function listed(said, now) {
   const nth = about && lines.length && /^(?:please )?(?:delete|remove|cross off|take off|tick(?: off)?|scratch) (?:off )?the (last|first) (?:one|item|line|thing)[.!]*$/i.exec(s);
   if (nth) s = s.replace(/the (?:last|first) \w+[.!]*$/i, lines.at(nth[1].toLowerCase() === 'last' ? -1 : 0).text);
   if (!fresh && has) {
-    const did = changes(s, about ? lines : null, about?.at, last && ['add', 'swap'].includes(last.did) && lines.some((l) => l.text === last.label) ? last.label : null);
+    const { left, ...rest } = changes(s, about ? lines : null, about?.at, last && ['add', 'swap'].includes(last.did) && lines.some((l) => l.text === last.label) ? last.label : null) ?? { left: null };
+    const did = left === null && !Object.keys(rest).length ? null : rest;
+    const over = left?.length ? (zh ? ` 没有加：${left.map(back).join('、')}。` : ` Not added: ${left.map(back).join(', ')}.`) : '';
     if (did && !Object.keys(did).length) return show;
     if (did) {
       const own = (x) => (x.from ? { from: back(x.from), to: back(x.to) } : back(x)), tool = { kind: 'list', do: 'change', ...Object.fromEntries(Object.entries(did).map(([k, l]) => [k, l.slice(0, MOST_ITEMS).map(own)])) };
       // only adding, to a list named by its kind: it goes on that one (glasses/list.js)
-      if (type && Object.keys(did).join() === 'add') return { tool: { kind: 'list', do: 'add', ...(type ? { name: type } : {}), items: tool.add }, reply: changeText(tool, zh) };
+      if (type && Object.keys(did).join() === 'add') return { tool: { kind: 'list', do: 'add', ...(type ? { name: type } : {}), items: tool.add }, reply: `${changeText(tool, zh)}${over}` };
       const none = about ? ['off', 'tick', 'untick'].flatMap((k) => (tool[k] ?? []).filter((x) => findLine(lines, x) === -1)) : [], really = Object.fromEntries(Object.entries(tool).map(([k, l]) => [k, Array.isArray(l) ? l.filter((x) => !none.includes(x)) : l]));
-      return { tool, reply: `${none.length ? (zh ? `清单上没有${none.join('、')}。` : `There is no ${none.join(', ')} on this list. `) : ''}${changeText(really, zh)}`.trim() };
+      return { tool, reply: `${none.length ? (zh ? `清单上没有${none.join('、')}。` : `There is no ${none.join(', ')} on this list. `) : ''}${changeText(really, zh)}${over}`.trim() };
     }
   }
   const made = about && !fresh && !new RegExp(zh ? ZH_LIST : 'list\\b', 'u').test(s) ? null : named(s, zh);

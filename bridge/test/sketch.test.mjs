@@ -1,6 +1,7 @@
 // While a model writes an app, its first screen draws itself (builder/sketch.mjs): what the model is told, how the
 // lines are read as they come, what the glasses and the screen Apps show, and a change that is said meanwhile.
 // The model is a stand-in that sends its answer in pieces.
+import { lookAgain } from './helpers.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -134,7 +135,7 @@ test('the sketch comes with the news only when it has changed, stays through a c
   await w.next(); await w.writes(); const three = w.maker.news(id, { sketch: two.sketch }); assert.equal(three.drawn.shapes.length, 3); assert.ok(three.sketch > two.sketch);
   await w.next(); await w.writes(); const fixing = w.maker.news(id); assert.equal(fixing.step, 'fixing'); assert.equal(fixing.sketch, three.sketch, 'the first one stays');
   await w.next(); const ready = await w.settled(id); assert.equal(ready.state, 'ready'); assert.equal(ready.sketch, undefined); assert.equal(w.maker.sketch(id), null); assert.equal(w.asked, 2);
-  assert.doesNotMatch(fs.readdirSync(w.dir, { recursive: true }).map(String).filter((f) => fs.statSync(path.join(w.dir, f)).isFile()).map((f) => fs.readFileSync(path.join(w.dir, f), 'utf8')).join('\n'), /SKETCH|泡几分钟/, 'nothing of it is saved');
+  assert.doesNotMatch(lookAgain(() => fs.readdirSync(w.dir, { recursive: true }).map(String).filter((f) => fs.statSync(path.join(w.dir, f)).isFile()).map((f) => fs.readFileSync(path.join(w.dir, f), 'utf8'))).join('\n'), /SKETCH|泡几分钟/, 'nothing of it is saved');
 });
 
 test('no sketch: none was written, a change, a question, a refusal, a stop, "forget everything"', async () => {

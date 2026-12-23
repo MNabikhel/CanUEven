@@ -10,7 +10,7 @@ import { checkApp } from '../builder/check.mjs';
 import { changeFor } from '../builder/wish.mjs';
 import { makeMaker } from '../builder/maker.mjs';
 import { makeGlassStore } from '../glassapps/store.mjs';
-import { makeRunner, SAID_MS } from '../glassapps/runner.mjs';
+import { makeRunner, SAID as WAIT } from '../glassapps/runner.mjs';
 import { trySaid } from '../glassapps/trial.mjs';
 import { whatFits } from '../glassapps/hears.mjs';
 import { namedIn } from '../assistant/apps.mjs';
@@ -166,7 +166,7 @@ test('said to CanUEven itself: the right app does it, by name or by its own word
 
 // The other checks give an app 20 s for a sentence, so that they do not measure how busy the computer is. This one keeps the real wait.
 test('an app gets 1.5 s for a sentence, and one that takes longer is ended', async () => {
-  assert.equal(SAID_MS, 1500);
+  assert.equal(WAIT.ms, 1500);
   const slow = SAID.replace("const n =", "if (found.number === 99) { const end = Date.now() + 2500; while (Date.now() < end); } const n =");
   const { made, say } = workshop([reply(LINES, app(slow))], { saidMs: undefined, turnMs: 10000 });
   const id = await made('count my push-ups'), began = Date.now();

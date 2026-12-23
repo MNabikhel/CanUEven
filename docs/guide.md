@@ -212,6 +212,7 @@ is allowed.
 - **If your network uses a proxy.** Three things go through the proxy set on the computer:
   updates (GitHub), the speech model (huggingface.co) and a cloud service you choose. Nothing
   else does: not LM Studio, your home network, the phone, Work IQ or the services you connect.
+  A speech server you set yourself (`STT_URL`) is asked directly, not through the proxy.
   One exception: if `NODE_USE_ENV_PROXY` is set on the computer, Node.js itself sends everything
   through the proxy except what `NO_PROXY` names.
   CanUEven uses `HTTPS_PROXY`, `HTTP_PROXY` or `ALL_PROXY` (and `NO_PROXY`); when none is set,
@@ -441,9 +442,13 @@ Settings. A saved key alone changes nothing. **Remove this key**, beside it, del
 computer. The key itself still works until you delete it at the company.
 
 Some things never go to a cloud service, whatever you choose: your papers, pictures you send,
-what you asked CanUEven to keep, what other people say in captions, what your apps keep when you ask
-about it or give an order (an app's own question to the AI [does go](security.md#what-travels-where)), and, unless you allow it on
-the screen Connectors, what your connected services answer.
+what you asked CanUEven to keep, and what other people say in captions. Two things go only if you
+allow them: what your connected services answer (on the screen Connectors), and what one app has
+saved. For that, switch on **Let OpenAI see what is in your apps, when you tap Send** (Anthropic, for
+Claude) in Settings under **What the assistant may use**; it is off until you press it. Then a question
+that names an app, as in "my Water app", is not sent: CanUEven asks "Send what your Water app holds to
+OpenAI?", and only your tap on **Send** (**Send it** in the computer's chat) sends it, once. The answer is shown and not kept. An app's own
+question to the AI [does go](security.md#what-travels-where), switch or not.
 
 ## Work IQ: questions about your own work
 
@@ -509,6 +514,9 @@ What CanUEven enforces while it is on:
 - **Encrypted, or not at all.** A phone on plain Wi-Fi gets no answers, only a line
   saying why. Home, `npm run qr` and `npm run url` offer only the encrypted ways in, and
   Home says so when a phone came in over plain Wi-Fi.
+- **No drafts.** While Work IQ is on, CanUEven writes no message drafts ("Write a reply to
+  Priya") and puts no answer on your computer; your own words ("Put on my computer: ...") still go.
+  Switch Work IQ off in **Settings** and both are back.
 - **Marked.** While Work IQ is on, every answer ends with `(from Work IQ)` if it was
   looked up, or `(not from Work IQ)` if the model answered on its own. Only CanUEven
   writes that line.

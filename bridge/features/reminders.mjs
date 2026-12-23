@@ -456,7 +456,7 @@ function zhCalled(text, ctx) {
   if (!name || /^(?:这个?|那个?|它|我)$|刚[才刚]|所有|全部|订单|订阅|预约|机票/u.test(name)) return null;
   const long = name.match(/^([零一二两三四五六七八九十百\d]+)个?(小时|钟头|分钟|分|秒钟?)$/u);
   const seconds = long ? (/^\d+$/.test(long[1]) ? Number(long[1]) : zhNumber(long[1])) * (/小时|钟头/u.test(long[2]) ? 3600 : long[2].startsWith('分') ? 60 : 1) : 0;
-  const holds = (label) => { const l = simplifiedNow(label); return Boolean(l) && (l.includes(name) || name.includes(l)); };
+  const holds = (label) => { const l = simplifiedNow(label); return Boolean(l) && l.includes(name); };
   let all = [];
   try { all = readReminders(ctx.folder); } catch { return null; }
   const found = seconds ? [] : all.filter((i) => holds(i.label)), today = (ctx.about?.timers ?? ctx.timers ?? []).filter((t) => (seconds ? t.seconds === seconds : holds(t.label)));
@@ -507,7 +507,7 @@ const reminders = {
     let items;
     try { items = readReminders(ctx.folder); } catch (problem) { return { ...asked, problem }; }
     // asked for with none at all: said here, so that the model never makes some up
-    if (!items.length) return asked.do === 'list' && (/[今明后後]天/u.test(text) || switches(ctx.folder).unread || !(ctx.about?.timers ?? ctx.timers ?? []).length) ? asked : null;       // else timers.mjs answers as before; a damaged file has to be told of
+    if (!items.length) return asked.do === 'list' && (/[明后後]天/u.test(text) || switches(ctx.folder).unread || !(ctx.about?.timers ?? ctx.timers ?? []).length) ? asked : null;       // else timers.mjs answers as before; a damaged file has to be told of
     if (asked.do === 'cancel' && !asked.all) {
       // "my last reminder" is no name: the one set last is offered, and nothing goes without the tap
       const newest = /^(?:last|latest|newest|most recent)$/i.test(asked.name ?? '');

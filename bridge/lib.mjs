@@ -952,7 +952,7 @@ export function defaultRouteAddress() {
     const sock = dgram.createSocket('udp4');
     const done = (value) => { try { sock.close(); } catch { /* already closed */ } resolve(value); };
     sock.once('error', () => done(null));
-    try { sock.connect(9, '192.0.2.1', () => { try { done(sock.address().address); } catch { done(null); } }); } catch { done(null); }
+    try { sock.connect(9, '192.0.2.1', (failed) => { if (failed) return done(null); /* no network at all */ try { done(sock.address().address); } catch { done(null); } }); } catch { done(null); }
   });
 }
 

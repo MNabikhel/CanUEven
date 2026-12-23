@@ -10,7 +10,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { netFetch, proxyFor, readAddress, isNear, fromWindows, fromMac, proxyWords } from '../proxy.mjs';
+import { netFetch, proxyFor, readAddress, isNear, fromWindows, fromMac, proxyWords, following } from '../proxy.mjs';
 import { openAiCompatible, anthropic } from '../providers.mjs';
 import { checkForUpdate } from '../update.mjs';
 
@@ -63,7 +63,8 @@ test('this computer, the home network and LM Studio never go through a proxy', a
   assert.equal(await proxyFor('https://huggingface.co/x', { env: { HTTPS_PROXY: 'http://proxy.invalid:1', NO_PROXY: '.co' }, platform: 'linux' }), null);
   // the three, and nothing else, ask for it
   const uses = fs.readdirSync(new URL('..', import.meta.url), { recursive: true }).filter((f) => f.endsWith('.mjs') && !/node_modules|^test/.test(f) && /from '\.\.?\/proxy\.mjs'/.test(fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8')));
-  assert.deepEqual(uses.sort(), ['lib.mjs', 'providers.mjs', 'server.mjs', 'update.mjs']);
+  // (assistant/sight.mjs makes no request: it only hears what became of the one after a tap)
+  assert.deepEqual(uses.map((f) => f.replaceAll('\\', '/')).sort(), ['assistant/sight.mjs', 'lib.mjs', 'providers.mjs', 'server.mjs', 'update.mjs']);
 });
 
 test('the settings of Windows and macOS are read; a script and SOCKS are not run', async () => {
@@ -97,6 +98,24 @@ test('through it: CONNECT only, the certificate is the service’s and is checke
   await assert.rejects(netFetch('https://wrong.example/x', undefined, p.seams), (e) => /ALTNAME/.test(e.cause.code));
 });
 
+test('through it, what became of one request is told: whether it went, and whether the service itself replied', { skip }, async (t) => {
+  const p = await standIn(t, null, (req, res) => {
+    if (req.url === '/drop') { req.on('data', () => req.socket.destroy()); return; }
+    req.resume();
+    req.on('end', () => { res.writeHead(req.url === '/page' ? 502 : 429, { 'content-type': req.url === '/page' ? 'text/html' : 'application/json' }); res.end('{}'); });
+  });
+  const after = async (address, seams = p.seams) => {
+    const seen = {};
+    await following.run(seen, () => netFetch(address, { method: 'POST', body: 'a question' }, seams)).then((r) => r.text(), () => {});
+    return seen;
+  };
+  assert.deepEqual(await after('https://service.example/data'), { gone: true, status: 429, theirs: true });
+  assert.deepEqual(await after('https://service.example/page'), { gone: true, status: 502 });
+  assert.deepEqual(await after('https://service.example/drop'), { gone: true });
+  const refused = await standIn(t, 403);
+  assert.deepEqual(await after('https://service.example/data', refused.seams), {});
+});
+
 test('403 and 407 are final, a dead or slow proxy is said, and none is named', { skip }, async (t) => {
   for (const status of [403, 407, 502]) {
     const p = await standIn(t, status);
@@ -117,6 +136,10 @@ test('a download cut off in the middle is an error, not a short file', { skip },
 test('the cloud services and the update say what the proxy did, once, and never go around it', { skip }, async (t) => {
   const p = await standIn(t, 403);
   env(t, { HTTPS_PROXY: p.url });
+  // nothing may leave but by the proxy: a request made directly is written down here and fails, as on a network that only has the proxy
+  const direct = [], real = globalThis.fetch;
+  globalThis.fetch = (to) => { direct.push(String(to)); return Promise.reject(new TypeError('fetch failed')); };
+  t.after(() => { globalThis.fetch = real; });
   const openai = (await openAiCompatible({ name: 'OpenAI', cloud: true, url: 'https://api.openai.com/v1', apiKey: 'sk-test', wanted: 'gpt-x', maxTokens: 100 }).look()).problem;
   assert.equal(openai, proxyWords('refused', 'OpenAI'));
   const before = p.asked.length;
@@ -127,6 +150,7 @@ test('the cloud services and the update say what the proxy did, once, and never 
   assert.equal(p.asked.length - asked, 1, 'one question, one try');
   await assert.rejects(checkForUpdate({ current: '0.5.0' }), { message: proxyWords('refused', 'GitHub') });
   assert.ok(p.asked.every((a) => !a.startsWith('plain')));
+  assert.deepEqual(direct, [], 'no request went around the proxy');
 });
 
 test('LM Studio is asked directly while a proxy is set', async (t) => {

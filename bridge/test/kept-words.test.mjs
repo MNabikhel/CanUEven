@@ -47,13 +47,27 @@ test('through the whole program: none of them reaches the cloud service that ans
     for (const s of KEEP) { const got = await ask(s); if (/An answer\.|"type":"error"|is not a function/.test(got) || !/Not sent to ChatGPT|没有发送给 ChatGPT|沒有發送給 ChatGPT|Not kept|Nothing is kept|没有记|沒有記|没有打开|没有记下|沒有記下/.test(got)) wrong.push([s, got.slice(0, 300)]); }
     assert.deepEqual(wrong, []);
     assert.match(await ask('private note, the spare key is in the shed'), /Not sent to ChatGPT/, 'the company is named');
+    // an opening with a question behind it: nothing of it goes before the tap, in English and in Chinese
+    const openings = ['between us, ', 'private note: ', 'off the record, ', 'private: ', 'confidential, ', 'between you and me, ', 'for the file, ', '保密，', '别告诉别人，', '私下说，'];
+    const questions = [['what should I do about Vera drinking at work', 'Vera'], ['how much is Vera paid', 'Vera'], ['why does my boss hate Vera', 'Vera'], ['王芳上班喝酒我该怎么办', '王芳'], ['为什么老板讨厌王芳？', '王芳']];
+    const early = [];
+    for (const o of openings) for (const [q] of questions) { const before = sent.length; await ask(o + q); if (sent.slice(before).some((b) => /Vera|王芳/.test(b))) early.push(o + q); }
+    assert.deepEqual(early, []);
+    const notes = 'put it in my notes that Heron owes me ten';
+    assert.match(await (await fetch(`http://127.0.0.1:${port}/k/${key}/chat/say`, { method: 'POST', headers: { 'content-type': 'application/json', origin: `http://127.0.0.1:${port}` }, body: JSON.stringify({ text: notes, language: 'en', anyway: true }) })).text(), /An answer\./);
+    assert.ok(sent.some((b) => b.includes('Heron')), 'the button does send');
     // the chat, with notes off: a button asks the AI after all, and only the press sends the words
     const chat = async (route, body) => (await fetch(`http://127.0.0.1:${port}/k/${key}/${route}`, { method: 'POST', headers: { 'content-type': 'application/json', origin: `http://127.0.0.1:${port}` }, body: JSON.stringify(body) })).text();
     const kestrel = 'between us, the Kestrel door sticks', said = await chat('chat/say', { text: kestrel, language: 'en' });
     assert.match(said, /Not sent to ChatGPT/); assert.match(said, /"anyway":"between us, the Kestrel door sticks"/);
     assert.ok(!sent.some((b) => b.includes('Kestrel')), 'not before the press');
-    await chat('do/kept-ask', { text: kestrel }); await chat('chat/say', { text: kestrel, language: 'en' });
+    assert.match(await chat('do/kept-ask', { text: kestrel, company: 'Claude' }), /Your AI is ChatGPT now\. Ask again\./);
+    await chat('chat/say', { text: kestrel, language: 'en', anyway: true });
     assert.ok(sent.some((b) => b.includes('Kestrel')), 'sent after the press');
+    // the button is used once: gone from the conversation, and an old page's press sends nothing again
+    const after = await chat('chat/say', { text: kestrel, language: 'en', anyway: true }), times = () => sent.filter((b) => b.includes('Kestrel')).length;
+    assert.match(after, /Sent to ChatGPT\./); assert.doesNotMatch(after, /"anyway"/);
+    assert.equal(times(), 1, 'sent once');
     await ask('Why is the sky blue?');
     assert.ok(sent.some((b) => b.includes('sky blue')), 'a question is still asked');
     for (const word of ['Aidan', 'under the mat', 'Gus', 'Priti', 'Sam was crying', 'Raj', '4411', '小王', '李雷']) assert.ok(!sent.some((b) => b.includes(word)), `${word} left the computer`);
@@ -73,6 +87,46 @@ test('on the glasses: a tap keeps it here, a swipe asks the service after all, a
   assert.deepEqual(await run('tap'), { posts: ['kept-yes'], asked: [] });
   assert.deepEqual(await run('down'), { posts: ['kept-no', 'kept-ask'], asked: ['private note, buy ink'] });
   assert.deepEqual(await run('close'), { posts: ['kept-no'], asked: [] });
+});
+
+test('on the glasses: when another company answers by now, nothing is asked and it says so', async () => {
+  const asked = [], posts = [];
+  let t = 1000;
+  const tool = kept.create({ now: () => t, open: () => {}, leave() {}, redraw() {}, isOpen: () => true, post: async (name, body) => { posts.push(body.company); return { ok: false, en: 'Your AI is Claude now. Ask again.', zh: '' }; }, ask: (q) => asked.push(q), sure: () => true });
+  tool.take({ kind: 'kept', do: 'send', text: 'between us, buy ink', ask: 'between us, buy ink', company: 'ChatGPT', lang: 'en' });
+  t += 2000; tool.tap(); await new Promise((r) => { setTimeout(r, 10); });
+  assert.deepEqual({ posts, asked }, { posts: ['ChatGPT'], asked: [] }); assert.match(tool.lines().join(' '), /Your AI is Claude now/);
+});
+
+test('Work IQ off: the wearer\'s own timers and lists stay and ring, and nothing about them goes with a question', async () => {
+  const { makeTools } = await import('../glasses/index.js');
+  const tools = makeTools({ draw: () => {}, now: () => 1e6 });
+  tools.take({ kind: 'timer', do: 'start', timers: [{ seconds: 600, label: 'call Zulu9' }] });
+  tools.take({ kind: 'list', do: 'start', title: 'Zulu9 things', items: ['Zulu9 milk'] });
+  tools.leaveWorkIq(); tools.away();
+  // all a page sends with a question (app.html: about, has, timers) and what the computer's chat reads (list)
+  assert.doesNotMatch(JSON.stringify([tools.about, tools.has, tools.timers, tools.list]), /Zulu9/);
+  assert.deepEqual(tools.has, ['timer', 'list']); assert.match(tools.note, /Zulu9/, 'still here');
+  // asked about them, the computer knows their number only, and never says there are none
+  assert.deepEqual(tools.older, { timers: 1, list: true });
+  const { featureFor } = await import('../features/index.mjs');
+  for (const [text, want] of [['what are my timers', /1 older timer runs/], ['cancel all timers', /1 older timer runs/], ['stop the timer', /1 older timer runs/], ['how long is left', /1 older timer runs/], ['what are my reminders', /1 older timer runs/], ["what's on my list", /list from before is on the glasses/], ['我有什么计时器', /1 个之前的计时器/]]) {
+    const ctx = { text, zh: /[一-鿿]/.test(text), older: tools.older, timers: tools.timers, cfg: { provider: { cloud: true } } }, got = await featureFor(text, ctx);
+    assert.equal(got?.feature.name, 'older', text); assert.match((await got.feature.run(got.asked, ctx)).reply, want, text);
+  }
+  tools.take({ kind: 'list', do: 'add', items: ['eggs'] }); tools.away();
+  assert.doesNotMatch(JSON.stringify([tools.about, tools.list]), /Zulu9/, 'a line added later does not bring the old ones along');
+  // with a newer timer or a dated reminder there is an ordinary answer, and the line goes under it
+  const { olderLine } = await import('../features/older.mjs'), older = (await import('../features/older.mjs')).default;
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-older-'));
+  fs.writeFileSync(path.join(folder, 'reminders.json'), JSON.stringify({ items: [{ id: 'a1', text: 'dentist', at: Date.now() + 1e8 }] }));
+  const some = { older: { timers: 1, list: true }, timers: [{ label: 'tea', seconds: 60 }], folder };
+  assert.equal(older.match('what are my timers', some), null); assert.match(olderLine('what are my timers', some), /1 older timer/);
+  assert.equal(older.match('what are my reminders', { ...some, timers: [] }), null, 'the dated ones answer');
+  assert.equal(olderLine('why is the sky blue', some), '');
+  fs.rmSync(folder, { recursive: true, force: true });
+  tools.take({ kind: 'timer', do: 'start', timers: [{ seconds: 60, label: 'tea' }] }); tools.away();
+  assert.deepEqual(tools.timers.map((t) => t.label), ['tea']); assert.doesNotMatch(JSON.stringify(tools.about), /Zulu9/);
 });
 
 test('a question about the notes is not offered to be kept, and can be sent with one tap', async () => {

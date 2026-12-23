@@ -400,7 +400,8 @@ export function readChinese(reply) {
 /** { text, say } out of a reply of two lines. */
 export function readWords(reply) {
   const [text = '', say = ''] = String(reply ?? '').replace(/\*\*|`/g, '').split('\n').filter((l) => !/[:：]\s*$/u.test(l)).map((l) => tidy(l.replace(/^\s*(?:line\s*\d|translation|pronunciation|\d)\s*[:.)]\s*/i, ''))).filter(Boolean);
-  return { text: tidy(text.replace(/\s*[(（].*[)）]$/u, '')), say: short(say.replace(/^[(（[/]+|[)）\]/]+$/gu, ''), 44) };
+  const [, inBrackets = ''] = text.match(/[(（](.*)[)）]$/u) ?? [];      // how it is said, when it came on the same line
+  return { text: tidy(text.replace(/\s*[(（].*[)）]$/u, '')), say: short((say || inBrackets).replace(/^[(（[/]+|[)）\]/]+$/gu, ''), 44) };
 }
 
 async function chineseWord(asked, ctx) {
