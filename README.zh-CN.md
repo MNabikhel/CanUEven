@@ -9,7 +9,7 @@
 
 <p align="center"><picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/readme/hero-dark.png">
-  <img src="docs/readme/hero-light.png" alt="一个问题，以及眼镜屏幕上的回答，旁边是电脑屏幕。模拟画面" width="100%">
+  <img src="docs/readme/hero-light.png" alt="问题“我今天日历上有什么”和它的回答，左边是眼镜，右边是电脑。模拟画面，日历是虚构的" width="100%">
 </picture></p>
 
 **还没有人在真的眼镜上试过。** 它是用 Even 官方的模拟器试的，这里的图片都是模拟画面。[测试过什么](#测试过什么没测过什么)。
@@ -18,7 +18,7 @@
 
 ## 轻触，说话，再轻触
 
-<p align="center"><img src="docs/readme/say-1.png" alt="眼镜屏幕上的一个问题和回答" width="640"><br>用英语或普通话提问。</p>
+<p align="center"><img src="docs/readme/say-1.png" alt="眼镜屏幕上的一个问题和回答" width="640"><br>“Explain inflation in simple words”。可以用英语或普通话提问。</p>
 
 <p align="center"><img src="docs/readme/say-2.png" alt="眼镜屏幕上用一张小图回答“雨是怎么形成的”" width="640"><br>“How does rain form?” 回答是一张可以滑动翻看的图。</p>
 
@@ -29,9 +29,9 @@
 
 <p align="center"><img src="docs/readme/say-3.png" alt="眼镜屏幕上正在走的计时器" width="640"><br>“Set a timer for ten minutes”</p>
 
-<p align="center"><img src="docs/readme/say-4.png" alt="眼镜屏幕上的一个应用" width="640"><br>自带 19 个<a href="docs/apps.md">应用</a>。说“Make me an app that counts my push-ups”，让 AI 写一个；小模型常常写不成。</p>
+<p align="center"><img src="docs/readme/say-4.png" alt="眼镜屏幕上的 Time Plan 应用：三件事和各自所需的时间" width="640"><br>“Open Time Plan”。自带 19 个<a href="docs/apps.md">应用</a>。说“Make me an app that counts my push-ups”，让 AI 写一个；小模型常常写不成。</p>
 
-<p align="center"><img src="docs/readme/say-6.png" alt="眼镜屏幕上把别人说的话显示成文字" width="640"><br>“Start captions”或“Interpret Spanish”。先征得对方同意。</p>
+<p align="center"><img src="docs/readme/say-6.png" alt="眼镜屏幕上把一句西班牙语显示成英语" width="640"><br>“Interpret Spanish”，或“Start captions”。先征得对方同意。</p>
 
 </details>
 
@@ -67,7 +67,10 @@
 
 以后每天：双击启动文件，再扫码。电脑别睡眠，手机保持解锁并开着 Even 应用。
 
-![电脑屏幕：正在运行的内容和手机要扫的二维码](docs/app-home.png)
+<p align="center"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/readme/computer-dark.png">
+  <img src="docs/readme/computer-light.png" alt="电脑屏幕：三个步骤和手机要扫的二维码（图中已打码）" width="640">
+</picture></p>
 
 ### 随处使用
 同一个 Wi-Fi 上的连接没有加密，所以请用你信任的网络。要在任何网络上使用，就在电脑和手机上都装 [Tailscale](https://tailscale.com) 并打开，再选“在任何地方，打开 VPN”。不要用公开隧道服务：那会把 CanUEven 暴露在公网上。公司的设备请先问 IT。[步骤](docs/guide.md#from-anywhere)。

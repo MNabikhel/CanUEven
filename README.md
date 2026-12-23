@@ -9,7 +9,7 @@
 
 <p align="center"><picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/readme/hero-dark.png">
-  <img src="docs/readme/hero-light.png" alt="A question, and its answer on the glasses screen, beside the computer screen. Simulated picture" width="100%">
+  <img src="docs/readme/hero-light.png" alt="The question What is on my calendar today and its answer, on the glasses and on the computer. Simulated, with a made-up calendar" width="100%">
 </picture></p>
 
 **Nobody has tried it on real glasses yet.** It was tried with Even's own simulator, and the pictures here are simulated. [What was tested](#what-was-tested-and-what-was-not).
@@ -18,7 +18,7 @@
 
 ## Tap. Speak. Tap.
 
-<p align="center"><img src="docs/readme/say-1.png" alt="Glasses screen with a question and its answer" width="640"><br>Ask a question, in English or Mandarin.</p>
+<p align="center"><img src="docs/readme/say-1.png" alt="Glasses screen with a question and its answer" width="640"><br>"Explain inflation in simple words." Ask in English or Mandarin.</p>
 
 <p align="center"><img src="docs/readme/say-2.png" alt="Glasses screen with a small picture that answers How does rain form" width="640"><br>"How does rain form?" An answer you can swipe through as a picture.</p>
 
@@ -29,9 +29,9 @@
 
 <p align="center"><img src="docs/readme/say-3.png" alt="Glasses screen with a running timer" width="640"><br>"Set a timer for ten minutes"</p>
 
-<p align="center"><img src="docs/readme/say-4.png" alt="Glasses screen with an app" width="640"><br>19 <a href="docs/apps.md">apps</a> come with it. "Make me an app that counts my push-ups" asks the AI to write one; small models often fail at this.</p>
+<p align="center"><img src="docs/readme/say-4.png" alt="Glasses screen with the Time Plan app: three jobs and how long each takes" width="640"><br>"Open Time Plan." 19 <a href="docs/apps.md">apps</a> come with it. "Make me an app that counts my push-ups" asks the AI to write one; small models often fail at this.</p>
 
-<p align="center"><img src="docs/readme/say-6.png" alt="Glasses screen with what people say, shown as text" width="640"><br>"Start captions" or "Interpret Spanish". Ask the people first.</p>
+<p align="center"><img src="docs/readme/say-6.png" alt="Glasses screen with a Spanish sentence shown in English" width="640"><br>"Interpret Spanish", or "Start captions". Ask the people first.</p>
 
 </details>
 
@@ -67,7 +67,10 @@ The first start takes a few minutes. Leave the small start window open. CanUEven
 
 Each day: double-click the start file and scan the code. Keep the computer awake, and the phone unlocked with the Even app open.
 
-![The computer screen, with what is running and the code the phone scans](docs/app-home.png)
+<p align="center"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/readme/computer-dark.png">
+  <img src="docs/readme/computer-light.png" alt="The computer screen, with three steps and the code the phone scans, blurred here" width="640">
+</picture></p>
 
 ### From anywhere
 The same Wi-Fi is not encrypted, so use a network you trust. For any internet connection, put [Tailscale](https://tailscale.com) on the computer and the phone, switch it on, and pick **From anywhere, with the VPN on**. Do not use a public tunnel service: it puts CanUEven on the open internet. On work devices, ask IT first. [Steps](docs/guide.md#from-anywhere).
