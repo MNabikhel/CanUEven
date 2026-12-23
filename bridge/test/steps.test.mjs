@@ -140,15 +140,15 @@ test('steps: one at a time, a timer is offered on the way past a step with a tim
   const g = setUp();
   g.tools.take(PANCAKES); assert.match(g.screen, /^Pancakes[\s\S]*You need: flour, milk[\s\S]*can be wrong/);
   g.tools.up(); assert.match(g.screen, /You need/, 'nothing before the first screen');
-  g.tools.down(); assert.match(g.screen, /^1 of 3 {3}Pancakes\n\nMix it all\./);
-  g.tools.down(); assert.match(g.screen, /^2 of 3[\s\S]*Tap: ask {3}Up: back {3}Down: 2 min timer$/);
+  g.tools.down(); assert.match(g.screen, /^1\/3 {3}Pancakes\n\nMix it all\./);
+  g.tools.down(); assert.match(g.screen, /^2\/3[\s\S]*Tap: ask {3}Up: back {3}Down: 2 min timer$/);
   g.tools.down(); assert.match(g.screen, /Start a timer for 2 min\?/);
   g.tools.up(); assert.match(g.screen, /Cook for 2 minutes/); g.tools.down();
   g.tools.tap(); assert.match(g.screen, /Cook for 2 minutes[\s\S]*Timer: 2:00 left/, 'the step stays, with its timer');
   g.pass(10); assert.match(g.screen, /Timer: 1:50 left/);
-  g.tools.down(); assert.match(g.screen, /^3 of 3[\s\S]*Step 2 timer: 1:50 left\nTap: ask {3}Up: back {3}Down: finish/, 'no second offer, and the timer is still in view');
+  g.tools.down(); assert.match(g.screen, /^3\/3[\s\S]*Step 2 timer: 1:50 left\nTap: ask {3}Up: back {3}Down: finish/, 'no second offer, and the timer is still in view');
   g.pass(111); assert.match(g.screen, /Time's up[^]*Pancakes, step 2\nCook for 2 minutes/, 'the timer takes the display');
-  g.tools.tap(); assert.match(g.screen, /^3 of 3/, 'and gives it back');
+  g.tools.tap(); assert.match(g.screen, /^3\/3/, 'and gives it back');
   g.tools.down(); assert.match(g.screen, /That was the last step/); g.tools.up(); g.tools.down();
   g.tools.tap(); assert.equal(g.tools.open, ''); assert.equal(g.tools.note, '', 'finished steps are gone');
 });
@@ -183,9 +183,9 @@ test("steps: a step's timer that was taken away is offered again, and only one t
 
 test('steps: with nothing to get ready, the first step is there at once', () => {
   const g = setUp();
-  g.tools.take({ ...PANCAKES, need: [] }); assert.match(g.screen, /^1 of 3[\s\S]*Mix it all[\s\S]*can be wrong/);
-  g.tools.up(); assert.match(g.screen, /^1 of 3/); g.tools.down(); assert.doesNotMatch(g.screen, /can be wrong/);
-  g.tools.take({ kind: 'steps', do: 'go', to: 0, lang: 'en' }); assert.match(g.screen, /^1 of 3/);
+  g.tools.take({ ...PANCAKES, need: [] }); assert.match(g.screen, /^1\/3[\s\S]*Mix it all[\s\S]*can be wrong/);
+  g.tools.up(); assert.match(g.screen, /^1\/3/); g.tools.down(); assert.doesNotMatch(g.screen, /can be wrong/);
+  g.tools.take({ kind: 'steps', do: 'go', to: 0, lang: 'en' }); assert.match(g.screen, /^1\/3/);
 });
 
 test('steps: a tap asks about this step, the answer turns pages, and the display goes back to the step', () => {
@@ -197,8 +197,8 @@ test('steps: a tap asks about this step, the answer turns pages, and the display
   g.tools.take({ kind: 'steps', do: 'answer', ask: 'how hot', answer: 'Medium heat is right. '.repeat(45), lang: 'en' });
   assert.match(g.screen, /^Q: how hot\nMedium[\s\S]*Tap: back to step 2 {3}Swipe: page 1 of 3$/);
   g.tools.down(); g.tools.down(); g.tools.down(); assert.match(g.screen, /page 3 of 3/);
-  g.tools.tap(); assert.match(g.screen, /^2 of 3/);
-  g.tools.take({ kind: 'steps', do: 'answer', ask: 'how hot', answer: 'Medium.', lang: 'en' }); g.tools.close(); assert.match(g.screen, /^2 of 3/, 'a double tap goes one step back'); assert.ok(g.tools.open);
+  g.tools.tap(); assert.match(g.screen, /^2\/3/);
+  g.tools.take({ kind: 'steps', do: 'answer', ask: 'how hot', answer: 'Medium.', lang: 'en' }); g.tools.close(); assert.match(g.screen, /^2\/3/, 'a double tap goes one step back'); assert.ok(g.tools.open);
   g.tools.away(); assert.equal(g.tools.about.before.q, 'how hot', 'the next question knows the last one');
 });
 
@@ -210,8 +210,8 @@ test('steps: after a question that something else answered, a tap goes back to t
   assert.equal(g.tools.tap(), false, 'the tap that sends the question is not taken');
   free = true;
   g.tools.take({ kind: 'timer', do: 'start', seconds: 60, label: '', lang: 'en' }); g.tools.close();
-  assert.match(g.screen, /^1 of 3/, 'closing the timer');
-  g.tools.away(); assert.equal(g.tools.tap(), true); assert.match(g.screen, /^1 of 3/, 'after a plain answer');
+  assert.match(g.screen, /^1\/3/, 'closing the timer');
+  g.tools.away(); assert.equal(g.tools.tap(), true); assert.match(g.screen, /^1\/3/, 'after a plain answer');
   g.tools.away(); g.tools.take({ kind: 'steps', do: 'stop', lang: 'en' }); assert.match(g.screen, /The steps are closed/);
   assert.equal(g.tools.tap(), false, 'steps that were closed do not come back');
   g.tools.away(); assert.equal(g.tools.about?.kind, undefined);       // only what was done last goes along
@@ -222,8 +222,8 @@ test('steps: left halfway they are mentioned, asked for again, and gone to by nu
   g.tools.take({ kind: 'steps', do: 'show', lang: 'en' }); assert.match(g.screen, /There are no steps yet/);
   g.tools.take(PANCAKES); g.tools.down(); g.tools.down(); g.tools.close();
   assert.match(g.tools.note, /^Pancakes: step 2$/);
-  g.tools.take({ kind: 'steps', do: 'show', lang: 'en' }); assert.match(g.screen, /^2 of 3/);
-  g.tools.take({ kind: 'steps', do: 'go', to: 'last', lang: 'en' }); assert.match(g.screen, /^3 of 3/);
+  g.tools.take({ kind: 'steps', do: 'show', lang: 'en' }); assert.match(g.screen, /^2\/3/);
+  g.tools.take({ kind: 'steps', do: 'go', to: 'last', lang: 'en' }); assert.match(g.screen, /^3\/3/);
   g.tools.take({ kind: 'steps', do: 'go', to: 9, lang: 'en' }); assert.match(g.screen, /There is no step 9/);
   g.tools.close(); g.pass(31 * 60); assert.equal(g.tools.note, '');
 });
@@ -235,7 +235,7 @@ test('steps: those still being written arrive by themselves, and a lost connecti
   g.tools.down(); assert.match(g.screen, /^Step 1 {3}/, 'no total before it is known');
   g.tools.down(); assert.match(g.screen, /Step 2 is still being written/);
   g.pass(1); await settle(); assert.match(g.screen, /^Step 2[\s\S]*Cook/, 'it appears where the wearer waits');
-  g.pass(1); await settle(); assert.match(g.screen, /^2 of 3/);
+  g.pass(1); await settle(); assert.match(g.screen, /^2\/3/);
   g.pass(3); assert.deepEqual(asked, ['steps-more?id=x1', 'steps-more?id=x1'], 'nothing is asked once all is there');
   const lost = setUp({ get: async () => { throw new Error('gone'); } });
   lost.tools.take({ ...PANCAKES, steps: PANCAKES.steps.slice(0, 1), id: 'x2' }); lost.tools.down(); lost.tools.down();
@@ -422,9 +422,9 @@ test('a timer looked at from the steps: a tap goes back and does not stop it', (
   const g = setUp();
   g.tools.take(PANCAKES); g.tools.down(); g.tools.away(); g.tools.take(timer(300, 'tea'));
   assert.match(g.screen, /Tap: back to the steps[\s\S]*Down: pause/);
-  g.tools.tap(); assert.match(g.screen, /^1 of 3/); g.pass(60);
+  g.tools.tap(); assert.match(g.screen, /^1\/3/); g.pass(60);
   g.tools.away(); g.tools.take({ kind: 'timer', do: 'show', lang: 'en' }); assert.match(g.said.at(-1), /^Tea: 4:00$/, 'it ran on');
-  g.tools.down(); g.tools.close(); assert.match(g.screen, /^1 of 3/); assert.match(g.tools.note, /^Tea: paused/, 'a double tap does not remove it here');
+  g.tools.down(); g.tools.close(); assert.match(g.screen, /^1\/3/); assert.match(g.tools.note, /^Tea: paused/, 'a double tap does not remove it here');
 });
 
 test('steps left by a stray double tap come back with a swipe, but only from the screen that says so', () => {
@@ -432,7 +432,7 @@ test('steps left by a stray double tap come back with a swipe, but only from the
   const g = setUp({ current: () => shown });
   g.tools.take(PANCAKES); g.tools.down(); g.tools.close();
   shown = 'Q: why\n\nBecause.'; assert.equal(g.tools.down(), false);
-  shown = `${g.tools.note}\n\nLocal AI ready.`; assert.equal(g.tools.down(), true); assert.match(g.screen, /^1 of 3/);
+  shown = `${g.tools.note}\n\nLocal AI ready.`; assert.equal(g.tools.down(), true); assert.match(g.screen, /^1\/3/);
   assert.deepEqual([stepsRequest('Back to the stamps.'), stepsRequest('start at 1 minute focus session with 1 minute breaks')], [{ kind: 'steps', do: 'show' }, focus(1, 1)], 'as it was heard');
 });
 
@@ -627,4 +627,34 @@ test('forgetting at once (FORGET_AFTER_MIN=0) does not take away steps on their 
     await post('ask-text', { text: 'Why is the sky blue?' });
     assert.deepEqual(await post('do/kept-yes', { id: offer.tool.id }), { ok: true });
   } finally { await stopped(own); fs.rmSync(folder, { recursive: true, force: true }); }
+});
+
+test('steps: the first screen never counts past the last step, and a recipe cut off shows no total and says so', () => {
+  const g = setUp();
+  g.tools.take({ ...PANCAKES, need: [] }); for (let i = 0; i < 3; i++) g.tools.down();
+  g.tools.away(); assert.match(g.tools.note, /step 3$/);
+  g.tools.take({ ...PANCAKES, need: [], steps: PANCAKES.steps.slice(0, 2), broken: true });
+  assert.match(g.screen, /^Step 1 {3}/);
+  assert.doesNotMatch(g.screen, /did not arrive/, 'not before the last one that came');
+  g.tools.down(); if (!/^Step 2 /.test(g.screen)) g.tools.down();
+  assert.match(g.screen, /^Step 2 [\s\S]*The rest of the steps did not arrive\./);
+});
+
+test('list and cards: the Work IQ mark stands beside what else has to be said, and cards are not offered to be kept twice', async () => {
+  // a canvas that only measures, so that the drawn screens are made; nothing is painted
+  globalThis.document ??= { createElement: () => ({ getContext: () => ({ set font(f) {}, measureText: (s) => ({ width: s.length * 9 }) }) }) };
+  const mark = '(not from Work IQ)', seen = [];
+  const g = setUp({ post: () => new Promise((ok, no) => seen.push({ ok, no })), draw: (text, full, picture, drawn) => g.drawn.push(drawn ? [...drawn.texts.map((t) => t.text), ...drawn.pictures.map((p) => p.key)].join('\n') : text) });
+  g.tools.take({ kind: 'list', do: 'start', title: 'Shopping', items: ['milk'], mark, lang: 'en' }); g.tools.tap();
+  assert.match(g.screen, /1\/1 {3}All done! {3}\(not from Work IQ\)/);
+  const deck = { kind: 'cards', do: 'start', title: 'Spanish', cards: [['gato', 'cat']], wanted: 10, mark, keep: true, lang: 'en' };
+  g.tools.take(deck);
+  assert.match(g.screen, /0\/1 {3}\(not from Work IQ\)\n[\s\S]*The AI wrote 1 good ones out of 10/);
+  const toEnd = () => { g.tools.take(deck); g.tools.tap(); g.tools.up(); };
+  const keep = () => { g.tools.down(); g.tools.down(); assert.match(g.screen, /> Keep these cards/); g.tools.tap(); };
+  toEnd(); keep(); assert.doesNotMatch(g.screen, /Keep these cards/, 'not while it is being saved');
+  await settle(); seen.shift().no(new Error('Close other programs that use it, then try again.')); await settle();
+  assert.match(g.screen, /Keep these cards/, 'after a fault that passes it can be tried again');
+  toEnd(); keep(); await settle(); seen.shift().no(new Error('While Work IQ is on, nothing from an answer is kept.')); await settle();
+  assert.match(g.screen, /While Work IQ/); assert.doesNotMatch(g.screen, /Keep these cards/);
 });

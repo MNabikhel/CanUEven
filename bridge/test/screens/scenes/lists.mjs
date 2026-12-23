@@ -80,7 +80,7 @@ export default async function ({ add }) {
       s = list(d.items.slice(0, 3)); shot('list-three', s);
       s = list(d.items.slice(0, 1)); shot('list-one', s);
       s = list(d.items.slice(0, 3), { mark: d.mark }); shot('list-mark', s);
-      s.tools.tap(); s.tools.tap(); s.tools.tap(); shot('list-all-done-mark', s, 'all ticked: the mark stands where "All done!" would');
+      s.tools.tap(); s.tools.tap(); s.tools.tap(); shot('list-all-done-mark', s, 'all ticked: "All done!" and the mark both');
       home('list-home-done', (s.tools.close(), s), 'first screen: all done');
       s = list(d.items.slice(0, 3)); s.tools.tap(); s.tools.tap(); s.tools.tap(); shot('list-all-done', s); plain('list-all-done', s);
       s = list(); s.tools.close(); home('list-home-left', s, 'first screen: n left');
@@ -113,7 +113,7 @@ export default async function ({ add }) {
       s = start({ urgent: true, need: [] }); shot('steps-first-urgent-only', s);
       s = start({ title: d.stepsLongTitle, need: d.needLong, urgent: true, mark: d.mark }); shot('steps-first-full', s);
       s = start({ need: [] }); shot('steps-1-no-need', s, 'begins at step 1, with the caution'); plain('steps-1-no-need', s);
-      s = start(); go(s, 1); shot('steps-1', s, 'no "Up: back" after the first screen?');
+      s = start(); go(s, 1); shot('steps-1', s, 'a step after the first screen');
       go(s, 2); shot('steps-2-timed', s); plain('steps-2-timed', s);
       s.tools.down(); shot('steps-offer', s);
       s.tools.tap(); shot('steps-timer-runs', s);
@@ -185,7 +185,7 @@ export default async function ({ add }) {
       let s = deck(); shot('cards-front', s); plain('cards-front', s);
       s.tools.tap(); shot('cards-back', s); plain('cards-back', s);
       s.tools.up(); shot('cards-front-1-known', s);
-      s = deck({ mark: d.mark, wanted: 10 }); shot('cards-front-mark', s, 'Work IQ mark, and fewer than asked for: only the mark is drawn');
+      s = deck({ mark: d.mark, wanted: 10 }); shot('cards-front-mark', s, 'Work IQ mark beside the count, and fewer than asked for below');
       s.tools.tap(); shot('cards-back-mark', s);
       s = deck({ wanted: 10 }); shot('cards-front-fewer', s); plain('cards-front-fewer', s);
       s = deck({ id: '0123456789ab', early: true }); shot('cards-front-early', s);
@@ -201,7 +201,7 @@ export default async function ({ add }) {
       s = all(deck({ id: '0123456789ab', keep: false }), [false, true, true, true]); shot('cards-end-kept-set', s, 'a set from the computer');
       s = all(deck(), [true, true, true]); s.tools.tap(); shot('cards-swapped-front', s, 'the other way round'); s.tools.tap(); shot('cards-swapped-back', s);
       const keep = async (post) => { const t = all(deck({}, { post }), [true, true, true]); t.tools.down(); t.tools.down(); t.tools.tap(); await settle(); return t; };
-      s = await keep(never); shot('cards-keeping', s, 'being saved: the menu still offers to keep');
+      s = await keep(never); shot('cards-keeping', s, 'being saved: not offered a second time');
       s = await keep(async () => ({ id: '0123456789ab' })); shot('cards-kept', s); plain('cards-kept', s);
       s = await keep(async () => { throw new Error(d.notKept); }); shot('cards-not-kept', s);
       s = await keep(async () => { throw new Error(d.keepError); }); shot('cards-keep-error-long', s);

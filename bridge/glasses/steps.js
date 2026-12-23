@@ -5,9 +5,12 @@ import { stepScene } from './scenes.js';
 import { canPaint } from './pick.js';
 import { cut, wrap, clock, timeText, page, STAY, widthOf, inLanguage, LINE_WIDTH, LINES } from './text.js';
 
+/** A title short enough for a timer's name: it ends between two words where the language has spaces, never inside one. */
+const shortName = (title) => { const short = cut(title, 24), end = short.lastIndexOf(' '); return short !== title && end > 8 ? `${short.slice(0, end)}...` : short; };
+
 const WORDS = {
   en: {
-    of: '{n} of {k}', step: 'Step {n}', need: 'You need:', caution: 'The AI wrote these steps and can be wrong.',
+    of: '{n}/{k}', step: 'Step {n}', need: 'You need:', caution: 'The AI wrote these steps and can be wrong.',
     urgent: 'In an emergency, call for help first (112, 911 or your local number).', next: 'Down: next', finish: 'Down: finish', timed: 'Down: {t} timer', upBack: 'Up: back', ask: 'Tap: ask', firstKeys: 'Tap: ask   Down: start',
     writing: 'Step {n} is still being written...', broken: 'The rest of the steps did not arrive.\nAsk for them again.',
     offer: 'Start a timer for {t}?', offerKeys: 'Tap: yes   Down: no, next step', runs: 'Timer: {t} left', others: 'Step {n} timer: {t} left', named: '{n}, step {k}', h: 'h', m: 'min', s: 'sec', over: 'Timer: done', full: 'Too many timers are running.',
@@ -15,7 +18,7 @@ const WORDS = {
     none: 'There are no steps yet.\nSay "walk me through changing a tyre".', off: 'The steps are closed.', noStep: 'There is no step {n}.', noTime: 'There is no time in this step.\nSay "set a timer for five minutes".', note: '{n}: step {k}',
   },
   zh: {
-    of: '第 {n} 步，共 {k} 步', step: '第 {n} 步', need: '需要：', caution: '步骤由 AI 编写，可能有错。',
+    of: '{n}/{k}', step: '第 {n} 步', need: '需要：', caution: '步骤由 AI 编写，可能有错。',
     urgent: '紧急情况请先打急救电话（120、112 或当地号码）。', next: '下滑：下一步', finish: '下滑：完成', timed: '下滑：{t}计时', upBack: '上滑：上一步', ask: '轻点：提问', firstKeys: '轻点：提问   下滑：开始',
     writing: '第 {n} 步还在写……', broken: '后面的步骤没有收到。\n请再说一次。',
     offer: '开始{t}计时吗？', offerKeys: '轻点：开始   下滑：不用，下一步', runs: '计时：还剩 {t}', others: '第 {n} 步计时：还剩 {t}', named: '{n}，第 {k} 步', h: '小时', m: '分钟', s: '秒', over: '计时：时间到', full: '计时太多了。',
@@ -23,7 +26,7 @@ const WORDS = {
     none: '还没有步骤。\n可以说“一步一步教我换轮胎”。', off: '步骤已关闭。', noStep: '没有第 {n} 步。', noTime: '这一步没有写时间。\n可以说“五分钟计时”。', note: '{n}：第{k}步',
   },
   'zh-Hant': {
-    of: '第 {n} 步，共 {k} 步', step: '第 {n} 步', need: '需要：', caution: '步驟由 AI 編寫，可能有錯。',
+    of: '{n}/{k}', step: '第 {n} 步', need: '需要：', caution: '步驟由 AI 編寫，可能有錯。',
     urgent: '緊急情況請先打急救電話（119、112 或當地號碼）。', next: '下滑：下一步', finish: '下滑：完成', timed: '下滑：{t}計時', upBack: '上滑：上一步', ask: '輕點：提問', firstKeys: '輕點：提問   下滑：開始',
     writing: '第 {n} 步還在寫……', broken: '後面的步驟沒有收到。\n請再說一次。',
     offer: '開始{t}計時嗎？', offerKeys: '輕點：開始   下滑：不用，下一步', runs: '計時：還剩 {t}', others: '第 {n} 步計時：還剩 {t}', named: '{n}，第 {k} 步', h: '小時', m: '分鐘', s: '秒', over: '計時：時間到', full: '計時太多了。',
@@ -60,7 +63,7 @@ export default {
       return out;
     }
     function startTimer() {
-      const id = other('timer').start(step().seconds, fill(w().named, { n: cut(it.title, 24), k: it.at }), it.lang, step().text);
+      const id = other('timer').start(step().seconds, fill(w().named, { n: shortName(it.title), k: it.at }), it.lang, step().text);
       it.offer = false;
       if (id) it.timers[it.at] = id; else it.said = w().full;
     }
@@ -123,18 +126,18 @@ export default {
           if (it.broken) return page([cut(it.title), '', '', ...t.broken.split('\n')], [t.doneKeys]);
           return page([cut(it.title), '', '', t.done], [t.doneKeys]);
         }
-        const count = it.writing ? fill(t.step, { n: it.at }) : fill(t.of, { n: it.at, k: many }), head = `${count}   ${cut(it.title, LINE_WIDTH - widthOf(count) - 3)}`;
+        // nobody knows how many there are while they are being written, or when the rest did not arrive
+        const open = it.writing || it.broken, count = open ? fill(t.step, { n: it.at }) : fill(t.of, { n: it.at, k: many }), head = `${count}   ${cut(it.title, LINE_WIDTH - widthOf(count) - 3)}`;
         if (it.offer) return page([head, '', fill(t.offer, { t: long(step().seconds) })], [t.offerKeys]);
         const down = offers() ? fill(t.timed, { t: long(step().seconds) }) : it.at === many && !it.writing && !it.broken ? t.finish : t.next;
         const keys = [t.ask, ...(it.at > first() ? [t.upBack] : []), down].join('   ');
         // the step itself comes first: a long one takes the room of the hints
-        const tall = wrap(step().text, LINE_WIDTH, LINES).length, hints = [...(it.at === 1 && first() === 1 ? [t.caution] : []), ...timerLines()];
+        const tall = wrap(step().text, LINE_WIDTH, LINES).length, hints = [...(it.at === 1 && first() === 1 ? [t.caution] : []), ...timerLines(), ...(it.broken && it.at === many ? [t.broken.split('\n')[0]] : [])];
         while (hints.length && tall > LINES - 2 - hints.length - (it.mark ? 1 : 0)) hints.shift();
         const foot = [...(it.mark ? [it.mark] : []), ...hints, keys];
         const text = wrap(step().text, LINE_WIDTH, LINES - 1 - foot.length);
         const words = page([head, ...(text.length < LINES - 1 - foot.length ? [''] : []), ...text], foot);
-        // while the others are still being written nobody knows how many there will be
-        return (canPaint() && stepScene({ at: it.at, of: it.writing ? 0 : many, title: it.title, clock: timeText(now()), step: step().text, foot, words })) || words;
+        return (canPaint() && stepScene({ at: it.at, of: open ? 0 : many, title: it.title, clock: timeText(now()), step: step().text, foot, words })) || words;
       },
       /** Closed at the end; everywhere else a tap asks. */
       tap() {
@@ -162,7 +165,7 @@ export default {
       comesBack: () => Boolean(it),
       // it travels in a header, so it is kept under 8,000 letters
       about: () => (it && (it.at <= it.steps.length || it.writing) ? { kind: 'steps', since: it.since, title: String(it.title).slice(0, 60), need: [it.need.join(', ').slice(0, 100)].filter(Boolean), steps: it.steps.map((s) => s.text), at: Math.min(it.at, it.steps.length), before: it.asked } : null),
-      note: () => (it && now() - it.used < NOTE_FOR ? cut(fill(w().note, { n: cut(it.title, 26), k: Math.max(1, it.at) }), LINE_WIDTH + 4) : ''),
+      note: () => (it && now() - it.used < NOTE_FOR ? cut(fill(w().note, { n: cut(it.title, 26), k: Math.max(1, it.writing ? it.at : Math.min(it.at, it.steps.length)) }), LINE_WIDTH + 4) : ''),
       swipes: () => Boolean(it),
       keeps: () => (it ? `${it.title} (${it.steps.length})` : ''),
       forget() { it = null; },
