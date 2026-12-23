@@ -335,3 +335,16 @@ test('numbers stay in names; only a unit of time, or a round number at the end, 
     ['302房间开会', '302房间开会/30?'], ['去302房间30分钟', '去302房间/30'], ['给2个供应商打电话', '给2个供应商打电话/30?'], ['第7章', '第7章/30?'], ['第7章30分钟', '第7章/30'], ['填1040表', '填1040表/30?'], ['写Q3报告45分钟', '写Q3报告/45'], ['邮件20', '邮件/20'], ['预算45分钟', '预算/45'],
     ['回12封邮件半小时', '回12封邮件/30'], ['看3页合同', '看3页合同/30?'], ['签4份合同10分钟', '签4份合同/10'], ['整理5号楼资料一小时', '整理5号楼资料/60'], ['订500个胸牌', '订500个胸牌/30?'], ['改版本10', '改版本/10'], ['准备第三章2个小时', '准备第三章/120']]) assert.equal(await said(text), want, text);
 });
+
+test('"I might leave at six" is asked and makes no task; 六点下班 held over the app is heard', async () => {
+  for (const text of ['I might leave at six', 'maybe I will leave at six', '我可能六点下班']) {
+    const a = open('home-by', { at: new Date(2026, 11, 22, 13), lang: /[一-鿿]/.test(text) ? 'zh' : 'en', use: null });
+    await a.start(); await a.down(); await a.say(text); await a.wait(1);
+    assert.deepEqual([a.kept.day?.leaveTs, a.kept.day?.own?.length ?? 0, Boolean(a.kept.day?.pending)], [undefined, 0, true], text);
+  }
+  for (const text of ['六点下班', '我六点下班', '七点下班']) {
+    const r = await hears('home-by', text, { at: new Date(2026, 11, 22, 13) });
+    assert.ok(r.mine, text);
+    assert.ok(r.kept.day.leaveTs, text);
+  }
+});

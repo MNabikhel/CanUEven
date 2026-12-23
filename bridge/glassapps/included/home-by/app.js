@@ -1,5 +1,4 @@
 // Home By: one big time says when you can go home. All of it is counted here: no AI is asked.
-// Kept: what you said, and numbers. Never a title from a calendar or a to-do list.
 const WORDS = {
   en: {
   by: 'Home by', about: 'Home by about', noCal: 'Home by, no calendar', sample: 'Home by, a sample day', asOf: 'as of {t}', over: '{t} over', spare: '{t} to spare', past: '{t}|past {l}', before: '{t}|before {l}', right: 'right on time', done: 'Done for today', min: '{n} min', hours: '{h} h {m} min', whole: '{h} h',
@@ -208,7 +207,7 @@ function takeApart(g, said) {
     const min = number > 0 ? Math.min(600, Math.round(number)) : GUESS;
     out.push({ name, min, guess: !(number > 0), came, ...(when === 'tomorrow' ? { day: 'tomorrow' } : {}) });
   }
-  if (/\bnot\b|n't\b|\bnever\b|\bif\b|\bwas\b|别|不要|不用|不是|算了|老板|[他她]/i.test(said) && out.some((x) => x.leave !== undefined || x.ask !== undefined)) {
+  if (/\bnot\b|n't\b|\bnever\b|\bif\b|\bwas\b|别|不要|不用|不是|算了|老板|[他她]|\bmight\b|\bmaybe\b|\bperhaps\b|可能|也许|也許|大概/i.test(said) && out.some((x) => x.leave !== undefined || x.ask !== undefined)) {
     const junk = out.filter((x) => x.guess && x.name !== undefined);
     return Object.assign(out.filter((x) => !junk.includes(x)).map((x) => (x.leave !== undefined ? { ask: x.leave, text: said } : x)), { lost: [...out.lost, ...junk.map((x) => x.name)] });
   }
