@@ -1353,6 +1353,18 @@ test('with an app in use, an answer that never comes back says that it may have 
   assert.ok(drawn(r).some((t) => t.includes('It may have been done: look before you say it again.')), drawn(r).join(' | '));
 });
 
+test('with an app in use, an answer that breaks off after it arrived says that it may have been done', async () => {
+  const view = { id: 's', n: 1, lines: ['Score 1 : 0'], asks: false, hear: '', reminders: [] };
+  const r = await runPage({ tool: { kind: 'app', do: 'run', app: { id: 'a', name: 'Score' }, lang: 'en', view }, steps: async (page) => {
+    window.askText('open score');
+    await page.until('the board', () => page.drawn().at(-1).includes('Score 1 : 0'));
+    page.opts.ask = 'drop';
+    window.askText('our point');
+    await page.until('the doubt', () => document.getElementById('st').textContent.includes('It may have been done'));
+  } });
+  assert.ok(drawn(r).some((t) => t.includes('It may have been done: look before you say it again.')), drawn(r).join(' | '));
+});
+
 test('phone: an app that listens can be answered in the box, and what is half typed stays there', async () => {
   const view = { id: 's', n: 1, lines: ['Money'], asks: false, hear: '', reminders: [] };
   const hears = { ...view, n: 2, hear: 'h1', voice: { on: true, text: 'Say the amount', bottom: 'Tap: done' } };
