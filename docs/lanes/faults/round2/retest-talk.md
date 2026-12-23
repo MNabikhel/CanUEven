@@ -69,3 +69,29 @@ by time. Half-ten-another-day and 算了/说错了 left to the other helper.
 
 ### Not tried
 "after work" with notes on, "stop all timers and reminders" other wordings, take-backs after a ringing timer.
+
+## Retest of a5590772 (23 December, stand-ins, sentences by hold, clock 9:00)
+
+### STILL THERE
+1. (worst) Some take-back wording still removes a timer or reminder after a sentence that changed nothing.
+   "tell me about squid" then "scrap that" / "bin that" / "remove that" / "delete that" / "no, delete that" ->
+   "Soap: stopped." With only the reminder set, "scrap that" -> "Ring Bev: stopped." Also "take the squid off the
+   list" then "scrap that". It is not every time: a few "delete that" / "scrap that" cases went to the model.
+   "cancel that" and "forget that" are refused safely ("Nothing was changed..."). Not compared with 072ceac4.
+2. (neighbour) "can you stop all timers and reminders", "stop all timers and reminders now" ->
+   "There is no \"all timers and timer\"", nothing stopped.
+3. (neighbour) "remind me at eight to call Jo, actually quarter past" / "..., sorry, ten past" / "..., or rather
+   half past": a reminder is set with the correction (or "or rather") left in its name.
+
+### Repaired (tried)
+- "actually no, put it back", "no, change it back", "no, put it back", "undo", "take that back", "put it back"
+  after a question, a list sentence, a missing-timer stop: soap timer and reminder kept. Chinese 撤销 / 撤回 too.
+- "stop all timers and reminders", "cancel all my ...", "delete all reminders and timers", "stop all the timers
+  and reminders", "please ... please", 停止所有计时器和提醒: both stopped. "don't ..." and "... but not the soap"
+  stop nothing; "stop all the timers" with a reminder stops nothing and says what to say.
+- "change that to half seven", "change it to half seven": 7:30 pm, name "Call Jo". "sorry, quarter past",
+  "no, quarter to", "no wait, make that quarter past", "sorry half past": nothing set, asks again.
+- "明天下班前" / "明天下班后提醒我锁门" with notes on: asks the time, no 9:00.
+
+### Not tried
+Other 下班前 neighbours with notes on; "stop every timer and reminder", "turn off all ..." with something running.
