@@ -470,9 +470,9 @@ function draw(g, moving = null) {
  const [line, rest = ''] = looking ? [meetingLine(looking)] : shownAsk ? [say(w.isDone, { name: short(due.name || w.task, 26) })] : ticked ? beside(say(w.ticked, { name: short(ticked, 26) })) : heardBack ? beside(heardBack) : wanted ? [w.ask2] : lower(d, chosen), kind = d.pieces.find((p) => p.id === chosen)?.kind;
  const keys = looking ? w.keysBack : shownAsk ? w.keysUp : back ? (d.sample ? w.keysUndo : w.keysTake) : d.sample ? (!left && d.tasks.some((t) => t.id === chosen) ? w.keysTalk : w.keysOwn) : chosen === '+' ? w.keysAdd : kind === 'meeting' ? w.keysMeet : w.keys;
  const late = Math.round((d.finish - d.leave) / MIN);
- const was = standing(d);
+ const was = standing(d);   // the axis stands for 5 minutes; the bars always end at the big time
  return put(g, { words: [`${titleOf(d)} ${clock(d.finish)}`, oneLine(howFar(d, late)), looking ? line : short([line, rest].filter(Boolean).join(w.comma), 80)].filter(Boolean).join('\n'), bottom: keys },
- [...head(d, shown), ...strip(was.d, chosen, moving?.slide, was.at), D.T(line, X, 238, 20, { room: 544 }),
+ [...head(d, shown), ...strip(d, chosen, moving?.slide, was.at), D.T(line, X, 238, 20, { room: 544 }),
  ...(rest ? [D.T(rest, X + Math.round(D.wide(line, 20)) + 14, 238, 20)] : [])]);
 }
 function change(g, what, roll = 600) {

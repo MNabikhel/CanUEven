@@ -19,6 +19,7 @@ async function talk(a, said) {
 }
 /** The pictures of the strip: everything with no words between the big time and the lower line. */
 const picture = (a) => JSON.stringify(a.screen.shapes.filter((s) => s.text === undefined));
+const axis = (a) => JSON.stringify(a.screen.shapes.filter((s) => s.path && (s.line < 15 || s.dash)));   // the line, the leaving time, the house
 async function started(day = {}, lang = 'en', use = null, now = at(15)) {
   const a = open('home-by', { at: new Date(now), lang, use, kept: { day } });
   await a.start();
@@ -26,12 +27,12 @@ async function started(day = {}, lang = 'en', use = null, now = at(15)) {
 }
 const calendar = (todos = [], finished = []) => async (tool, args) => (tool === 'events' ? { events: [{ title: 'Talk', start: at(16), end: at(16, 30) }] } : tool === 'todos' ? { todos } : (finished.push(args.id), {}));
 
-test('the strip steps every five minutes, and at once on a change; figures stay exact to the minute', async () => {
+test('the axis steps every five minutes, the bars end at the big time, and both change at once on a change; figures stay exact to the minute', async () => {
   for (const lang of ['en', 'zh', 'zh-Hant']) {
     const a = await started({ own: [own('s', 'Slides', 90)], leave: 1080 }, lang, calendar(), at(15, 1));
-    const first = picture(a);
+    const first = picture(a), still = axis(a);
     await a.wait(1); await a.wait(2);
-    assert.equal(picture(a), first, `${lang}: moved within a step`);
+    assert.equal(axis(a), still, `${lang}: the axis moved within a step`);
     assert.equal(finish(a), '17:04', lang);                                  // 15:04 and 90, around the talk
     await a.wait(1);
     assert.notEqual(picture(a), first, `${lang}: did not step at five past`);
@@ -385,4 +386,28 @@ test('old unfinished tasks leave the saved list, and a new one is never the one 
     assert.ok(names.length <= 40);
     if (list === old) assert.deepEqual(names, ['Budget']);
   }
+});
+
+test('the bars end at the big time, on 200 made-up days, also minutes after the last touch', async () => {
+  let seed = 7;
+  const rnd = (n) => { seed = (seed * 48271) % 2147483647; return seed % n; };
+  const wrong = [];
+  for (let i = 0; i < 200; i += 1) {
+    const at = new Date(2026, 11, 23, 7 + rnd(9), rnd(60));
+    const leaveAt = (at.getHours() + 2 + rnd(6)) * 60;
+    const own = Array.from({ length: 1 + rnd(4) }, (_, k) => ({ id: `s${k}`, name: `T${k}`, min: 10 + rnd(100), guess: false, day: '2026-12-23' }));
+    const a = open('home-by', { lang: 'en', at, use: null, kept: { day: { own, leave: leaveAt, leaveDay: '2026-12-23' } } });
+    await a.start(); await a.wait(1 + rnd(9));
+    const shapes = a.screen.shapes, big = shapes.find((s) => s.size === 112)?.text;
+    const gx = shapes.find((s) => s.path && s.dash?.[0] === 3)?.path[0];
+    if (!big || gx === undefined) continue;
+    const now = shapes.find((s) => s.size === 20 && s.align === 'right' && s.at?.[1] === 18).text;
+    const min = (t) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+    const from = Math.floor(min(now) / 5) * 5, leave = leaveAt;
+    const left = shapes.find((s) => s.text === 'now').at[0];
+    const due = Math.round(left + (min(big) - from) * (gx - left) / (leave - from));
+    const end = Math.max(...shapes.filter((s) => s.box && [22, 24, 32].includes(s.box[3])).map((s) => s.box[0] + s.box[2]));
+    if (Math.abs(due - end) > 5) wrong.push(`${i}: now ${now}, done ${big}, bars end at ${end}, the time is at ${due}`);
+  }
+  assert.deepEqual(wrong, []);
 });
