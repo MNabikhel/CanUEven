@@ -509,6 +509,9 @@ What CanUEven enforces while it is on:
 - **Encrypted, or not at all.** A phone on plain Wi-Fi gets no answers, only a line
   saying why. Home, `npm run qr` and `npm run url` offer only the encrypted ways in, and
   Home says so when a phone came in over plain Wi-Fi.
+- **No drafts.** While Work IQ is on, CanUEven writes no message drafts ("Write a reply to
+  Priya") and puts no answer on your computer; your own words ("Put on my computer: ...") still go.
+  Switch Work IQ off in **Settings** and both are back.
 - **Marked.** While Work IQ is on, every answer ends with `(from Work IQ)` if it was
   looked up, or `(not from Work IQ)` if the model answered on its own. Only CanUEven
   writes that line.

@@ -365,6 +365,15 @@ const NEW_AFTER_ALL = /^in [\w -]{1,30}?,? (?:no,? |sorry,? |or )?make (?:that|i
 // "stop all the timers, but not the soap": one is to stay, so nothing is stopped and it asks which
 const ALL_BUT_ONE = /\b(?:stop|cancel|clear|kill|delete|end|turn off)\b[^.]*\b(?:all|every(?:thing| timer)?|them|timers)\b.*\b(?:but|except|not (?:the|my|that)|leave|keep|apart from|other than|besides)\b|(?:全部|所有|都)[^。]*(?:除了|别停|不要停|别删|别关|留着|留下)|除了[^。]*(?:都|全部)(?:停|取消|删|关)/i;
 export function means(heard, now) {
+  // the question on the glasses ("Delete the list?", "Bring it back?") is answered in words too
+  if (now.about?.asking) {
+    const said = heard.raw.trim().replace(/[.!。！]+$/u, '');
+    const yes = /^(?:yes|yeah|yep|ok|okay)(?:[, ]+(?:please|do it))?$|^(?:好的?|是的?|确定)$/i.test(said);
+    const back = /^(?:(?:no|oh|wait|actually)[, ]+)?(?:put (?:it|them) back|undo(?: (?:that|it))?|恢复|放回去|撤销|撤回)$/iu.test(said);
+    const no = /^(?:no|nope|don'?t|cancel|never ?mind|(?:no[, ]+)?(?:keep (?:it|them)|leave (?:it|them)))$|^(?:不用?了?|不要|算了|取消)$/i.test(said);
+    if (yes || back || no) { const answer = yes || (back && now.about.asking === 'undo') ? 'yes' : 'no';
+      return { sure: true, whole: true, tool: { kind: 'list', do: answer }, reply: heard.zh ? '好的。' : 'OK.' }; }
+  }
   const told = heard.raw.trim(), stoppedNow = now.about?.last?.did === 'stop' || now.about?.last?.did === 'off';
   // "no, keep them" right after a cancel is that cancel taken back
   if (stoppedNow && !now.last?.answered && /^(?:(?:no|oh|wait|actually)[, ]+)*(?:keep (?:it|them|that)|don'?t cancel(?: (?:it|them|that))?)[.!]*$/i.test(told)) return { sure: true, say: 'undo' };
@@ -377,7 +386,7 @@ export function means(heard, now) {
   // only after a sentence that was about a timer: "no, make it two" after a list or an answer is about that
   if (less > 0 && now.last?.timers?.length && (now.about?.timers ?? now.timers ?? []).some((t) => t.left > 0 && less * 60 < t.seconds / 3)) return { sure: true, whole: true, reply: `Nothing was changed. For ${less} ${less === 1 ? 'minute' : 'minutes'}, say: make it ${less} ${less === 1 ? 'minute' : 'minutes'}.` };
   // "Fish is up, kill the fish timer": the news before the order is not part of it
-  const news = /^[^,.!?]{1,30}(?:\b(?:is|are)|'s|'re) (?:up|done|ready|out|cooked)[,.!]+ +((?:please )?(?:kill|stop|cancel|clear|delete|remove|end|turn off)\b.+\btimer\b.*)$/i.exec(heard.raw.trim());
+  const news = /^[^,.!?]{1,30}(?:\b(?:is|are)|'s|'re) (?:up|done|ready|out|cooked)(?:[,.!]+ +(?:(?:so|and|then)[, ]+)?| +(?:so|and|then) +)((?:please )?(?:kill|stop|cancel|clear|delete|remove|end|turn off)\b.+\btimer\b.*)$/i.exec(heard.raw.trim());
   if (news) return { sure: true, say: news[1] };
   const afresh = !heard.zh && heard.raw.trim().match(NEW_AFTER_ALL);
   if (afresh) return { sure: true, reply: `Nothing was changed. Say it in one go, for example: remind me in ${afresh[1]} ${afresh[2]} to feed the cat.` };

@@ -140,6 +140,8 @@ export const QUIZ_RULES = `You write quizzes for a very small display. Write exa
 const QUIZ_SEEN = `${QUIZ_RULES.replace('about well-known facts you are sure of', 'only about what the picture shows')} The user has just taken the picture. If it cannot be read, write no questions.`;
 
 const BULLET = /^\s*(?:[-*•·–—]|\[[ xX]?\]|☐|□|\(?\d{1,2}[.):、]|[a-z][.)])\s*/u;
+/** Lines of a list the model wrote: far more than it is asked for, so that a model that writes too much loses none. */
+const MOST_WRITTEN = 60;
 /** The lines of a list out of the model's reply; [] if there are none to use. */
 /** "I'm sorry, but I can't help with that": a model that declines in words, with no list after it. */
 const DECLINES = /^(?:i['’]?m (?:sorry|not able|unable)|i am (?:sorry|not able|unable)|sorry[,.]|unfortunately,? i |i (?:can['’]?t|cannot|can not|won['’]?t|will not) (?:help|assist|make|create|provide|do|write|comply|list)|as an ai\b|(?:很|非常)?抱歉|对不起|對不起|我(?:无法|無法|不能)(?:帮|幫|协助|協助|提供|列|做|满足|滿足))/iu;
@@ -150,8 +152,9 @@ export function readList(reply) {
   const marked = lines.filter((l) => BULLET.test(l));
   // where the model marks its lines, those without a mark are its introduction and goodbye
   const use = marked.length >= 2 ? marked : lines.filter((l) => !/[:：]$/u.test(l) && [...l].length <= 90);
-  const items = use.map((l) => { let was; do { was = l; l = l.replace(BULLET, ''); } while (l !== was); return short(l.replace(/\*\*/g, '')); });
-  return [...new Set(items.filter((p) => p && !/^(?:um+|uh+|erm?|嗯+|呃+)$/i.test(p)))].slice(0, MOST_ITEMS);
+  const items = use.map((l) => { let was; do { was = l; l = l.replace(BULLET, ''); } while (l !== was); const text = l.replace(/\*\*/g, '');
+    return short(text, /\p{Script=Han}/u.test(text) ? 100 : 200); });   // the display shows the line one is on in full
+  return [...new Set(items.filter((p) => p && !/^(?:um+|uh+|erm?|嗯+|呃+)$/i.test(p)))].slice(0, MOST_WRITTEN);                  // the list scrolls: nothing written is dropped
 }
 
 const SMALL = /\b(?:what|which|who|is|are|was|were|the|an?|of|known|for|having|has|have|does|do|called|named)\b/g;      // "Which planet has the most moons" is "What planet is known for having the most moons"
@@ -210,7 +213,7 @@ export function enough(kind, sofar, not = [], most = QUIZ_QUESTIONS + SPARE) {
     const last = whole.join('\n').split(/^\W*Q/im).at(-1), done = (last.match(/^\W*WRONG/gim)?.length ?? 0) >= 2 || (!/^\W*WRONG/im.test(last) && /[:：]\s*\(?[A-D]\)?\s*$/i.test(last));
     return (done && readQuiz(whole.join('\n'), { not }).length >= most) || whole.length > 60;
   }
-  return readList(whole.join('\n')).length >= 12 || whole.filter((l) => l.trim()).length > 25;
+  return readList(whole.join('\n')).length >= MOST_WRITTEN || whole.filter((l) => l.trim()).length > MOST_WRITTEN + 15;
 }
 
 /** What a change does to the list: "Added: butter. Taken off: milk." */

@@ -174,6 +174,17 @@ export const FEATURES = [
 ];
 
 /** The first feature that wants this question: { feature, asked }, or null. */
+const ORDERS = ['talk', 'basics', 'reminders', 'takeback', 'calledoff', 'assistant'];
+const TEXT_EN = /^(?:(?:please|pls|can you|could you|would you|will you|help me(?: to)?|i need you to|hey|ok(?:ay)?)[, ]+)*(?:write|draft|compose|rewrite|rephrase|reword|proofread|translate|explain|summari[sz]e)\b/i;
+const TEXT_ZH = /^(?:请|請|麻烦|麻煩|帮我|幫我|帮忙|幫忙|给我|給我|你|能不能|可以)*(?:写|寫|起草|撰写|撰寫|翻译|翻譯|解释|解釋|总结|總結|改写|改寫|润色|潤色|概括)/u;
+// still an order: "write milk on my list", "write down: call Sam", "write a shopping list", 写下, 写到清单上
+const STILL_EN = /\bwrite (?:(?:this|that|it) )?down\b|^(?![^,]*\b(?:message|note|e-?mail|letter|apology|reply|poem|story|because|saying|asking|telling)\b)[^,]*\bwrite\b.{0,60}\b(?:on|to|onto|in|into) (?:my|the|our) (?:[\w-]+ )?list(?: please)?[.!]*$|\bwrite (?:(?:me|us) )?(?:a|my|the) (?:[\w-]+ ){0,2}list\b(?! of (?:reasons|ideas))/i;
+const STILL_ZH = /(?:写|寫)(?:下|到|进|進|在|上)|(?:写|寫)(?:一)?(?:个|個|张|張|份)[^，,。]{0,8}(?:清单|清單|单子|單子)/u;
+function asksForText(text) {
+  const s = String(text ?? '').trim();
+  if (TEXT_EN.test(s)) return !STILL_EN.test(s);
+  return TEXT_ZH.test(s) && !STILL_ZH.test(s);
+}
 export async function featureFor(text, ctx, features = FEATURES) {
   ctx.features ??= FEATURES;                                              // talk.mjs asks them again, in plain words
   // Chinese: a question changes nothing, and a length of time only told about starts no timer (chinese-question.mjs)
@@ -183,6 +194,8 @@ export async function featureFor(text, ctx, features = FEATURES) {
   // the one cleaning step, for every way in: from here on every rule sees the bare order
   const bare = cleaned(text);
   if (bare !== text) { text = bare; ctx.text = bare; }
+  // "write a message because I forgot to add Sam to the list" asks for a text: its later words order nothing
+  if (asksForText(text)) features = features.filter((f) => !ORDERS.includes(f.name));
   const here = features.filter((f) => f.onDisplay?.(text, ctx));           // what the wearer looks at comes first
   // Chinese said in many ways (chinese.mjs): a wish it knows is asked for in plain words, else the sentence as it is
   const plain = !here.length && !ctx.maker?.answering?.() && await inPlainChinese(text, ctx);
