@@ -599,7 +599,8 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
     let listed = null;                                                  // the list, when the first request brought it: not asked for twice
     try {
       // asked without a token first: LM Studio only wants one when Require Authentication is on
-      const bare = await fetch(`${nativeBase}/api/v1/models`, { signal: AbortSignal.timeout(5000), redirect: 'manual' });
+      // a company's service is reached through the computer's proxy from the first request on: nothing goes around it
+      const bare = await (cloud ? netFetch : fetch)(`${nativeBase}/api/v1/models`, { signal: AbortSignal.timeout(5000), redirect: 'manual' });
       const said = await bare.json().catch(() => null);
       out.server = true;
       if (bare.ok && Array.isArray(said?.models) && !(apiKey && oddKey(apiKey))) listed = said;
@@ -611,7 +612,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
           out.token = r.status === 401 || r.status === 403 ? 'refused' : 'accepted';
         }
       }
-    } catch { out.problem = (await unreachable()).message; out.code = 'unreachable'; return out; }
+    } catch (e) { out.problem = e.proxyKind ? proxyWords(e.proxyKind, name) : (await unreachable()).message; out.code = 'unreachable'; return out; }
     try {
       const { native, picked } = await chosen(listed);
       out.models = chatModels(native).length;
