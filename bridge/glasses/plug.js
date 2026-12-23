@@ -18,10 +18,10 @@ const WORDS = {
     waitTodos: '等待连接：待办清单', waitCalendar: '等待连接：日历', wait: '等待连接：{n}', keeps: '一个等着连接的问题',
   },
   'zh-Hant': {
-    noTodos: '還沒有待辦清單', noCalendar: '還沒有日曆', connect: '連接 {n}', on: '在電腦上連接。', keep: '你的問題我先記著。',
+    noTodos: '還沒有待辦清單', noCalendar: '還沒有行事曆', connect: '連接 {n}', on: '在電腦上連接。', keep: '你的問題我先記著。',
     ask: '輕點：在電腦上打開   點兩下：以後再說', there: '請看電腦', openThere: '在那裡打開 CanUEven，按鈕已經準備好了。', later: '點兩下：以後再說',
-    done: '{n} 已連接', yourCalendar: '日曆已連接', other: '{n} 已連接', answer: '輕點：回答   點兩下：關閉', close: '點兩下：關閉', again: '請再問一次。',
-    waitTodos: '等待連接：待辦清單', waitCalendar: '等待連接：日曆', wait: '等待連接：{n}', keeps: '一個等著連接的問題',
+    done: '{n} 已連接', yourCalendar: '行事曆已連接', other: '{n} 已連接', answer: '輕點：回答   點兩下：關閉', close: '點兩下：關閉', again: '請再問一次。',
+    waitTodos: '等待連接：待辦清單', waitCalendar: '等待連接：行事曆', wait: '等待連接：{n}', keeps: '一個等著連接的問題',
   },
 };
 

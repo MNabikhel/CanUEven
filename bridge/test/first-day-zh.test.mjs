@@ -80,3 +80,10 @@ test('"Some time today" after an order for the list is no line of it', async () 
   assert.equal(moreThings('Some time today.'), null);
   assert.deepEqual(moreThings('And some eggs too.'), ['eggs']);
 });
+
+test('Traditional screens use Taiwan\'s words, and an app opens by the Taiwan way of writing its name too', async () => {
+  for (const file of ['../glasses/plug.js', '../glasses/sayings.js', '../glasses/voice.js']) assert.doesNotMatch(fs.readFileSync(new URL(file, import.meta.url), 'utf8'), /日曆|兩小時計劃/, file);
+  const { screenConvert } = await import('./make-traditional.mjs');
+  assert.equal(screenConvert('日历 示例 幻灯片 后台 每屏 计划 记事功能'), '行事曆 範例 投影片 背景 每個畫面 計畫 筆記功能');
+  assert.equal((await say('打開兩小時計畫', { trad: true }))?.tool?.app?.id, 'two-hour-plan');
+});
