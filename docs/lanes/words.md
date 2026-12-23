@@ -105,3 +105,15 @@ Faults in code (the page says what happens now; lines in it can go once they are
    `useConnector`).
 4. With checklists off, "add eggs to my list and set a timer for five minutes" got the model's ordinary answer
    (nothing done, and no word that lists are off).
+
+## The front page, second round (December 23, about 01:15 UTC)
+
+- The main chat asked for a better look. Three new layouts (readme/design-e.md to g.md), the same three
+  judges. F won. Pictures: readme/round-two-designs.jpg, and readme/winner-light.jpg and winner-dark.jpg
+  (now the second version).
+- The name and a banner lead; six sentences as pictures that carry their words (two across, one per line on
+  a phone); eight apps; three more things; Windows, Mac and Linux fold out. No QR code in any picture.
+- The pictures show sample screens and Even's simulator with stand-ins. "Best with Claude or ChatGPT" was
+  left out: neither has been tried.
+- On a phone the touch lines inside the glasses screens are still small.
+- Last redraw when everything is joined.
