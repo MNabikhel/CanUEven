@@ -18,7 +18,7 @@ import tls from 'node:tls';
 import zlib from 'node:zlib';
 import { Readable } from 'node:stream';
 
-const HOPS = 10, CONNECT_MS = 15000;
+const HOPS = 10, CONNECT_MS = 15000, IDLE_MS = 300000;   // as long as fetch waits for the next piece
 
 /** What a person reads when the proxy is what stopped it. */
 export const proxyWords = (kind, name) => (kind === 'refused'
@@ -57,17 +57,17 @@ export function readAddress(text) {
 // ---- what Windows or macOS has in its settings (read, never written) ---------------------------
 /** What `reg query` printed for the person's Internet Settings. */
 export function fromWindows(text) {
-  const value = (name) => String(text).match(new RegExp(`^\\s*${name}\\s+REG_\\w+\\s+(.*?)\\s*$`, 'mi'))?.[1] ?? '';
+  const value = (name) => String(text).match(new RegExp(`^\\s*${name}\\s+REG_\\w+[ \\t]*(.*?)\\s*$`, 'mi'))?.[1] ?? '';
   const script = Boolean(value('AutoConfigURL'));
   if (!/^0x0*1$/i.test(value('ProxyEnable'))) return script ? { unsupported: 'script' } : null;
   const server = value('ProxyServer');
   const address = server.includes('=') ? server.match(/(?:^|;)\s*https=([^;]+)/i)?.[1] : server;
-  if (!address) return server ? { unsupported: 'socks' } : null;
+  if (!address) return server ? { unsupported: 'socks' } : script ? { unsupported: 'script' } : null;
   return { address: address.trim(), except: list(value('ProxyOverride')) };
 }
 /** What `scutil --proxy` printed. */
 export function fromMac(text) {
-  const value = (name) => String(text).match(new RegExp(`^\\s*${name}\\s*:\\s*(.*?)\\s*$`, 'm'))?.[1] ?? '';
+  const value = (name) => String(text).match(new RegExp(`^\\s*${name}\\s*:[ \\t]*(.*?)\\s*$`, 'm'))?.[1] ?? '';
   if (value('HTTPSEnable') === '1' && value('HTTPSProxy')) {
     const except = String(text).match(/ExceptionsList\s*:\s*<array>\s*\{([^}]*)\}/)?.[1] ?? '';
     return { address: `${value('HTTPSProxy')}:${value('HTTPSPort') || 80}`, except: list([...except.matchAll(/^\s*\d+\s*:\s*(\S+)/gm)].map((m) => m[1]).join(' ')) };
@@ -149,7 +149,7 @@ function tunnel(proxy, host, port, signal, ca) {
 }
 
 /** One request over that connection, answered as fetch answers it. */
-async function once(url, { method = 'GET', headers, body, signal }, proxy, ca) {
+async function once(url, { method = 'GET', headers, body, signal }, proxy, ca, idle = IDLE_MS) {
   const u = new URL(url), host = u.hostname.replace(/^\[|\]$/g, ''), port = Number(u.port || 443);
   const socket = await tunnel(proxy, host, port, signal, ca);
   const sent = Object.fromEntries(new Headers(headers));
@@ -162,6 +162,11 @@ async function once(url, { method = 'GET', headers, body, signal }, proxy, ca) {
     const stop = () => { res?.destroy(signal.reason); req.destroy(); fail(signal.reason); };
     signal?.addEventListener('abort', stop);
     socket.once('close', () => signal?.removeEventListener('abort', stop));
+    // nothing at all for this long: a stalled download ends. A slow answer that still sends is not touched.
+    socket.setTimeout(idle, () => {
+      const stalled = failed('ETIMEDOUT');
+      res?.destroy(stalled); req.destroy(); fail(stalled);
+    });
     req.on('error', (e) => fail(failed(e.code || 'ECONNRESET')));
     req.on('response', (got) => {
       res = got;
@@ -181,7 +186,7 @@ async function once(url, { method = 'GET', headers, body, signal }, proxy, ca) {
 }
 
 /** fetch, through the computer's proxy where one is set for this address. init.redirect as for fetch.
- *  seams: env, platform and ask for proxyFor, ca for a check's own certificate. */
+ *  seams: env, platform and ask for proxyFor, ca and idle for a check's own certificate and waiting time. */
 export async function netFetch(input, init, seams = {}) {
   const url = typeof input === 'string' || input instanceof URL ? String(input) : input.url;
   let proxy = await proxyFor(url, seams);
@@ -191,7 +196,7 @@ export async function netFetch(input, init, seams = {}) {
   if (body != null && typeof body !== 'string' && !(body instanceof Uint8Array)) throw failed('PROXY_BODY', 'dead');
   let now = url, headers = init?.headers, method = init?.method ?? 'GET', sent = body;
   for (let hop = 0; hop <= HOPS; hop++) {
-    const r = await once(now, { method, headers, body: sent, signal: init?.signal }, proxy, seams.ca);
+    const r = await once(now, { method, headers, body: sent, signal: init?.signal }, proxy, seams.ca, seams.idle);
     if (how === 'manual' || ![301, 302, 303, 307, 308].includes(r.status) || !r.headers.get('location')) return r;
     await r.body?.cancel().catch(() => {});
     if (how === 'error') throw Object.assign(new TypeError('fetch failed', { cause: new Error('unexpected redirect') }));
