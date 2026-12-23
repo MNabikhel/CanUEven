@@ -33,7 +33,10 @@ export function takeDeed() {
   lastDeed = null;
   return was;
 }
-export function noteDeed(tools) { if (tools.some((t) => !['show', 'undo'].includes(t.do))) lastDeed = { at: Date.now() }; }
+export function noteDeed(tools) {
+  const done = tools.filter((t) => !['show', 'undo'].includes(t.do));
+  if (done.length) lastDeed = { at: Date.now(), kinds: [...new Set(done.map((t) => t.kind))] };
+}
 
 /** "undo", "put it back", "撤回", with "no," or "actually" before it. "put the milk back" is an order for a list. */
 function asksBack(text) {
@@ -96,12 +99,17 @@ function reverse(tool, ctx) {
 function match(text, ctx) {
   if (!ctx.tools) return null;
   const said = String(text ?? '').trim(), phrase = said.match(PHRASE)?.[1], scrap = BACK.test(said);
+  // a timer was just changed with a list up, or the other way round: that is what comes back, whatever is on the display
+  const did = ctx.lastDeed?.kinds?.length === 1 && ['timer', 'list'].includes(ctx.lastDeed.kinds[0]) ? ctx.lastDeed.kinds[0] : null;
+  const shown = ['timer', 'list'].includes(ctx.about?.kind) ? ctx.about.kind : ctx.about?.last?.kind;
+  if (did && ['timer', 'list'].includes(shown) && shown !== did && asksBack(said) && ctx.about?.last?.did !== 'rang') return { phrase: said, undo: true, nothing: true, back: did };
   // the sentence before did nothing: no rule, here or elsewhere, takes back something older
   // (not after an app was given a sentence: "never mind" kept it, and "take that back" is still about it)
   if (ctx.lastDeed === null && !(just?.feature === 'hears' || just?.heard) && asksBack(said) && !ctx.maker?.answering?.() && !['builder', 'did'].includes(ctx.about?.kind) && ctx.about?.last?.did !== 'rang') return { phrase: said, undo: true, nothing: true, gone: true };
   // "scrap that" right after a line was added to a list takes it back too, and is not left to the model
   const added = scrap && /\bscrap\b/i.test(said) && Boolean(just?.tools.length && just.tools.every((t) => t.kind === 'list' && t.do !== 'show'));
-  const undo = undoWord(said) || /^撤/u.test(phrase ?? '') || added;
+  // "put it back" right after a note or a reminder is that one's, not the list's or the timer's behind it
+  const undo = undoWord(said) || /^撤/u.test(phrase ?? '') || Boolean(just && Date.now() - just.at <= JUST_NOW_MS && asksBack(said) && !just.tools.some((t) => MINE.includes(t.kind))) || added;
   if (!phrase && !undo && !scrap && !cancelWord(said)) return null;
   if (ctx.about?.kind === 'did') return null;                             // the result card takes itself back (assistant.mjs)
   const about = ctx.about, fresh = just && Date.now() - just.at <= JUST_NOW_MS;
@@ -118,6 +126,8 @@ function match(text, ctx) {
   if (!just && (undo || scrap) && ctx.last?.answered && !ctx.last.ordered && !touched && [undefined, ...MINE].includes(about?.kind)) return { ...asked, nothing: true, none: true };
   // "scrap that" right after a line was added to a list takes it back too, and is not left to the model
   if (scrap && fresh && just.tools.every((t) => t.kind === 'list' && t.do !== 'show')) return { ...asked, undo: true };
+  // the sentence before changed something these words cannot take back (an app's note): nothing older is taken for it
+  if (fresh && asksBack(said) && just.feature !== 'takeback' && !just.tools.some((t) => MINE.includes(t.kind) || t.kind === about?.kind) && !just.tools.every(reversible)) return { phrase: said, undo: true, nothing: true, cannot: true };
   // "take that back", "forget it" and the like: only for the order just given. Anything else has its own meaning for them
   if (!phrase && !(fresh && (just.feature === 'takeback' || (undo ? just.tools.every(reversible) : just.tools.some(offer))))) return null;
   if (fresh && just.feature === 'takeback') return { ...asked, nothing: true };     // said twice: nothing older
@@ -154,7 +164,14 @@ export default {
       return { reply: said(SAY.none) };
     }
     const real = asked.nothing ? [] : just.tools.filter((t) => asked.undo || offer(t)).map((tool) => reverse(tool, ctx));
-    if (asked.gone) return { reply: said(SAY.justNow) };
+    if (asked.back) return { reply: said(SAY.back), tool: { kind: asked.back, do: 'undo' } };
+    if (asked.cannot) return { reply: said(SAY.cannot) };
+    if (asked.gone) {
+      // lines of a list went a little earlier: offered back by a tap, never by itself
+      const last = ctx.about?.last;
+      if (last?.kind === 'list' && ['off', 'change'].includes(last.did) && Date.now() - last.at < 10 * 60000) return { reply: ctx.zh ? '要找回清单里的内容吗？在眼镜上轻点确认。' : 'Bring back what was taken off the list? Tap the glasses for yes.', tool: { kind: 'list', do: 'undo', ask: true } };
+      return { reply: said(SAY.justNow) };
+    }
     const nothing = !real.length;                                           // done already, and only "undo" takes that back
     const [first, ...rest] = real.filter((d) => d.tool);
     // "cancel that" with nothing just ordered: a bare "OK" would sound as if an older timer were gone

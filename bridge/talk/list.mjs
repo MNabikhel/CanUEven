@@ -146,12 +146,19 @@ function listed(said, now) {
   // which list is named: "my shopping list", 我的购物清单
   const phrase = loose.match(zh ? /(?:购物|采购|买菜|行李|打包|待办|任务|检查)(?:清单|单子|列表)/u : /\b(?:shopping|grocery|packing|to-? ?do|check ?-?)\s?list\b/)?.[0], type = listType(phrase);
   if (about && type && listType(about.title) && listType(about.title) !== type && CLEAR.test(loose)) return { sure: true, leave: true, reply: zh ? `什么都没删：这不是${phrase}。请先说“显示${phrase}”。` : `Nothing was deleted: this is your ${about.title.toLowerCase()}. Say "show my ${phrase}" first.` };
-  if (about && CLEAR.test(loose)) { const tool = { kind: 'list', do: 'change', off: lines.map((l) => l.text) }; return lines.length ? { tool, reply: changeText(tool, zh) } : show; }
+  if (about && CLEAR.test(loose)) { const tool = { kind: 'list', do: 'change', off: lines.map((l) => l.text), ...(lines.length > 1 ? { ask: true } : {}) };
+    return lines.length ? { tool, reply: tool.ask ? (zh ? `要删除整个清单吗？共 ${lines.length} 项。在眼镜上轻点确认，滑动则保留。` : `Delete the whole list? ${lines.length} things. Tap the glasses for yes, swipe for no.`) : changeText(tool, zh) } : show; }
   if (has && (shows(loose, zh) || shows(s, zh))) {
     const old = /\b(?:old|previous|earlier)\b|旧|之前的|上一[个份张]/u.test(loose);
     return { ...show, tool: { ...show.tool, ...(type ? { name: type } : {}), ...(old ? { old } : {}) }, sure: true };
   }
   const fresh = zh ? new RegExp(`(?:写|做|列|开|建|新)(?:一|个|份|张|的)*${ZH_LIST}`, 'u').test(s) : /\b(?:new|make|start|write|create|another|do|draw|draft|give|prepare)\b[^.,]*list\b/.test(s);
+  // "make a to do list: call the dentist, pay rent": after the colon every comma is between two lines, whatever word follows it
+  const spelt = /^(?:please )?(?:make|start|create)(?: me)? (?:a|my) ([\w -]{0,20}?) ?list ?: ?(.+?)[.!]*$/i.exec(said.raw.trim());
+  if (spelt) {
+    const items = spelt[2].split(/[,;]+/).map((i) => i.trim().replace(/^and /i, '')).filter(Boolean).slice(0, MOST_ITEMS), title = spelt[1] ? `${capital(spelt[1].trim())} list` : 'List';
+    if (items.length > 1) return { sure: true, whole: true, tool: { kind: 'list', do: 'start', title, items }, reply: [title, ...items.map((i) => `- ${i}`)].join('\n') };
+  }
   // "delete the last one" means the line that is last, not a line of that name
   const nth = about && lines.length && /^(?:please )?(?:delete|remove|cross off|take off|tick(?: off)?|scratch) (?:off )?the (last|first) (?:one|item|line|thing)[.!]*$/i.exec(s);
   if (nth) s = s.replace(/the (?:last|first) \w+[.!]*$/i, lines.at(nth[1].toLowerCase() === 'last' ? -1 : 0).text);

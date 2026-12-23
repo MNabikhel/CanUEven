@@ -439,6 +439,28 @@ export function withdrawReminder(id) {
   return 'gone';
 }
 
+/** "forget the bins": the reminder or timer whose words hold "bins". Asked after all that could mean something else by it. */
+export const calledByName = {
+  name: 'reminders', quiet: true,
+  match(text, ctx) {
+    if (!ctx.tools || ctx.about?.kind === 'list') return null;
+    const word = String(text ?? '').trim().match(/^(?:please )?(?:cancel|forget)(?: about)? (?:the|my) ([\w' -]{2,30}?)(?: (?:timer|reminder))?(?: please)?[.!]*$/i)?.[1].toLowerCase();
+    if (!word || /\b(?:meeting|appointment|order|subscription|booking|flight|list|note|notes|picture|photo|image|answer|conversation|chat|question|all|timers?|reminders?|last|other)\b/.test(word)) return null;
+    const holds = (label) => String(label ?? '').toLowerCase().includes(word);
+    let all = [];
+    try { all = readReminders(ctx.folder); } catch { return null; }
+    const timers = ctx.about?.timers ?? ctx.timers ?? [], found = all.filter((i) => holds(i.label)), today = timers.filter((t) => holds(t.label));
+    // "forget the password" with no timer and no reminder at all is about something else
+    if (!found.length && !today.length && !all.length && !timers.length && /^(?:please )?forget/i.test(String(text).trim())) return null;
+    return { word, found, today };
+  },
+  async run({ word, found, today }, ctx) {
+    if (found.length) return reminders.run({ do: 'cancel', found }, ctx);
+    if (today.length === 1) return { reply: `${today[0].label}: stopped.`, tool: { kind: 'timer', do: 'stop', name: today[0].label } };
+    return { reply: today.length ? `More than one is called ${word}. Say more of its words.` : `No timer or reminder called ${word}.` };
+  },
+};
+
 const reminders = {
   name: 'reminders',
   quiet: true,                             // its sentences stay out of the log, also with LOG_TEXT=1
