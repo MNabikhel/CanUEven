@@ -97,7 +97,8 @@ function match(text, ctx) {
   if (!ctx.tools) return null;
   const said = String(text ?? '').trim(), phrase = said.match(PHRASE)?.[1], scrap = BACK.test(said);
   // the sentence before did nothing: no rule, here or elsewhere, takes back something older
-  if (ctx.lastDeed === null && asksBack(said) && !ctx.maker?.answering?.() && !['builder', 'did'].includes(ctx.about?.kind) && ctx.about?.last?.did !== 'rang') return { phrase: said, undo: true, nothing: true, gone: true };
+  // (not after an app was given a sentence: "never mind" kept it, and "take that back" is still about it)
+  if (ctx.lastDeed === null && !(just?.feature === 'hears' || just?.heard) && asksBack(said) && !ctx.maker?.answering?.() && !['builder', 'did'].includes(ctx.about?.kind) && ctx.about?.last?.did !== 'rang') return { phrase: said, undo: true, nothing: true, gone: true };
   // "scrap that" right after a line was added to a list takes it back too, and is not left to the model
   const added = scrap && /\bscrap\b/i.test(said) && Boolean(just?.tools.length && just.tools.every((t) => t.kind === 'list' && t.do !== 'show'));
   const undo = undoWord(said) || /^撤/u.test(phrase ?? '') || added;
