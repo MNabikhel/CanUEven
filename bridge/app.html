@@ -212,13 +212,13 @@ import { waitForEvenAppBridge, AudioInputSource, OsEventTypeList, StartUpPageCre
 import { makeTools, makeFirst, makeSheet, finished, inTheBox } from './glasses/index.js';
 import { makePictures, mirrorDrawn } from './glasses/display.js';
 import { makeLive } from './glasses/live.js';
-import { linesOf, ROOM_LINES, isChinese, wordsFor, menuFor, menuDoes, menuLabel, splitMark, newCard, cardPages, cardText, cardScreen, oneLine, shortText, TIP_LINES } from './glasses/card.js';
+import { linesOf, ROOM_LINES, isChinese, waitingLang, wordsFor, menuFor, menuDoes, menuLabel, splitMark, newCard, cardPages, cardText, cardScreen, oneLine, shortText, TIP_LINES } from './glasses/card.js';
 import { makeTiles, imageObject, WIDTH, HEIGHT } from './glasses/tiles.js';
 import { mirror } from './glasses/blocks.js';
 import { VOICE, VOICE_TEXT, fewLines, listenShapes, thinkShapes, homePicture, firstPicture, shortPicture, homeKeys, voiceWords } from './glasses/voice.js';
 import { keys } from './glasses/menu.js';
 import { L } from './glasses/lens.js';
-import { cut, parted, timeText, twelve } from './glasses/text.js';
+import { cut, parted, timeText, twelve, seen } from './glasses/text.js';
 import { privacyOnPhone } from './glasses/privacy.js';
 import { pageLanguage, wordsIn } from './glasses/language.js';
 import { ZH, FORMS, paintOn } from './glasses/phone.js';
@@ -332,7 +332,8 @@ function callAsk(route, init, onEvent, timeoutMs = 330000) {
 // measured in simulator 0.9.5), and a refused update leaves the old text on screen.
 const MAX_TEXT_BYTES = 999;
 const utf8 = new TextEncoder();
-const fit = (s) => {
+const fit = (text) => {
+  const s = seen(text);             // signs the glasses show as nothing (glasses/text.js)
   if (utf8.encode(s).length <= MAX_TEXT_BYTES) return s;
   let out = '', n = 0;
   for (const ch of s) {                    // whole code points, so nothing is cut in half
@@ -652,7 +653,7 @@ const homeDrawn = () => {
   if (!paints() || !health?.ok) return null;
   const lang = menuLang, kind = readyKind(), words = homeText();
   if (first.guides) return { home: true, ...firstPicture({ lang, kind, words }) };
-  return { home: true, ...homePicture({ lang, kind, time: timeText(new Date()), notes: tools.notes, nth: Math.floor(Date.now() / 600000), answer: Boolean(card), words }) };
+  return { home: true, ...homePicture({ lang, kind, time: timeText(new Date(), { lang }), notes: tools.notes, nth: Math.floor(Date.now() / 600000), answer: Boolean(card), words }) };
 };
 let homeKey = '';                          // what the first screen shows: drawn again when the minute, a line or the language changes it
 const homeKeyOf = (picture) => (picture ? JSON.stringify(picture) : homeText());
@@ -792,7 +793,7 @@ for (const what of ['up', 'tap', 'down', 'close']) $(`t-${what}`).onclick = () =
  *  comes back as it comes. question: the words, when they are known already (typed). */
 async function ask(route, init, { question = '', again = '', whole = null } = {}) {
   const before = card;
-  const begin = (q, more) => { card = newCard(q, more); };
+  const begin = (q, more) => { card = newCard(q, { lang: waitingLang(q, menuLang, health?.stt?.chinese), ...more }); };   // until the computer says
   // "more" goes on behind what is there, on a page of its own; anything else starts at the top
   const beginAgain = (how) => (how === 'more' && before ? { ...before, note: wordsFor(before.lang).thinking, fresh: '', tip: '', writing: true } : newCard(before?.q ?? '', { lang: before?.lang, turn: before?.turn }));
   const known = () => { if (card === before) begin(question); };

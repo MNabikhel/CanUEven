@@ -6,12 +6,14 @@ import { makeAssistant } from './assistant.mjs';
 import { makeBacks } from './back.mjs';
 import { look, forCloud } from './state.mjs';
 import { caught } from '../panel/caught.js';
+
 import * as OpenCC from 'opencc-js';
+import { inTaiwan } from '../features/taiwan.mjs';
 
 const MOST_LINES = 40, MOST_TEXT = 4000;
 const say = (en, zh) => ({ en, zh });
-// The sentences are written in simplified characters; a traditional page gets them turned. Not with the page's own
-// table (glasses/traditional.js): it only knows the words of the screens.
+// The sentences are written in simplified characters; a traditional page gets them turned, with Taiwan's words
+// (features/taiwan.mjs).
 let turn = null;
 const script = (lang, v) => (lang === 'zh-Hant' && typeof v === 'string' ? (turn ??= OpenCC.Converter({ from: 'cn', to: 'tw' }))(v) : v);
 /** The sentences of design section 3, which the engine holds. */
@@ -67,11 +69,12 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
   const taken = new Map();                  // line id -> { back: id in backs, change }
   const jobs = new Map();                   // the builds this chat started: id -> { page, note, asked }
 
-  const pick = (lang, t, values) => { const v = lang === 'en' ? t.en : t.zh ?? t.en; return script(lang, typeof v === 'function' ? v(values) : v); };
+  const own = (lang, make, values) => (lang === 'zh-Hant' ? inTaiwan(make, values) : typeof make === 'function' ? make(values) : make);
+  const pick = (lang, t, values) => own(lang, lang === 'en' ? t.en : t.zh ?? t.en, values);
   /** An error as a sentence for the person. One that a screen would show is shown as it is. */
   function sentence(e, lang) {
     const made = e?.status || e?.said;
-    if (lang !== 'en' && e?.none) return e.none[lang] ?? script(lang, e.none.zh);
+    if (lang !== 'en' && e?.none) return e.none[lang] ?? own(lang, e.none.zh);
     if (!made || !e.message) return pick(lang, FIXED.failed);
     return lang === 'en' ? e.message : `${pick(lang, FIXED.failed)}\n${script(lang, e.message)}`;
   }
@@ -320,7 +323,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       if (!app) continue;                                                  // stopped
       await job.note?.();                                                  // Take back notices a change made after this one
       const called = name(app.name);
-      add({ said: '', text: pick(lang, say(`${called} is ready.`, `“${called}”做好了。`)), open: { place: 'apps.list' } });
+      add({ said: '', text: pick(lang, say((v) => `${v.name} is ready.`, (v) => `“${v.name}”做好了。`), { name: called }), open: { place: 'apps.list' } });
     }
   }
 

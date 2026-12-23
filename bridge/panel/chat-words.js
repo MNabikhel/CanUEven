@@ -18,8 +18,8 @@ export const WORDS = {
   },
   zh: {
     field: '提问，或者说出你想要的',
-    need: '需要什么？', setup: '询问怎么设置', app: '想要什么应用？', different: '要改什么？', change: '想更改什么？',
-    send: '发送', stop: '停止', back: '撤回', open: '打开', earlier: '之前', close: '关闭',
+    need: '需要什么？', setup: '问问怎么设置', app: '想要什么应用？', different: '要改什么？', change: '想更改什么？',
+    send: '发送', stop: '停止', back: '撤回', open: '打开', earlier: '更早的对话', close: '关闭',
     thinking: '正在思考……', stopped: '已停止。',
     conversation: '这段对话', notSaved: 'CanUEven 不保存这段对话。', forget: '立即忘掉',
     lm: 'LM Studio 是什么？', leave: '有内容会离开这台电脑吗？', company: '这是公司的电脑',

@@ -111,7 +111,7 @@ test('the open list says how much is left on the first screen, and a swipe down 
   g.tools.take({ kind: 'steps', do: 'start', title: 'Tyre', steps: ['Stop', 'Lift'], at: 0, lang: 'en' }); g.tools.close(); assert.match(g.tools.note, /Shopping list/); g.tools.down(); assert.equal(g.tools.open, 'steps');
 });
 test('a timer without a name is not mistaken for a time of day on the first screen', () => {
-  for (const [lang, seconds, want] of [['en', 1200, /^20 min timer: up at \d/], ['zh', 1200, /^20分钟计时：.+到时$/], ['zh-Hant', 1200, /^20分鐘計時：.+到時$/], ['zh', 90, /^1分30秒计时：/], ['en', 20, /^0:20 timer: up at/]]) {
+  for (const [lang, seconds, want] of [['en', 1200, /^20 min timer: up at \d/], ['zh', 1200, /^20分钟计时：.+到点$/], ['zh-Hant', 1200, /^20分鐘計時：.+到點$/], ['zh', 90, /^1分30秒计时：/], ['en', 20, /^0:20 timer: up at/]]) {
     const g = worn(); g.tools.take({ kind: 'timer', do: 'start', seconds, label: '', lang }); g.tools.close(); assert.match(g.tools.note, want);
   }
 });
@@ -144,7 +144,7 @@ test("time's up: the ring blinks as a whole, the name and the words stay, and a 
   const over = worn(); over.tools.take({ ...TIMER, seconds: 60, label: 'tea' }); over.tools.take({ kind: 'list', do: 'start', title: 'Shopping', items: ['milk'], lang: 'en' }); over.pass(61); assert.match(over.shapes(), /bell|Time's up/); over.tools.tap(); assert.match(over.shapes(), /milk/);
 });
 test('the clock is drawn in every language, and says what runs on behind it', () => {
-  for (const lang of LANGS) { const g = worn(); g.tools.take({ kind: 'clock', lang }); fits(g.scene, lang); g.tools.take({ ...TIMER, lang, seconds: 60, label: LONG }); g.tools.take({ kind: 'clock', lang }); fits(g.scene, lang); assert.match(g.text, /up at|到时|到時/); }
+  for (const lang of LANGS) { const g = worn(); g.tools.take({ kind: 'clock', lang }); fits(g.scene, lang); g.tools.take({ ...TIMER, lang, seconds: 60, label: LONG }); g.tools.take({ kind: 'clock', lang }); fits(g.scene, lang); assert.match(g.text, /up at|到点|到點/); }
 });
 test('cards: a letter, a sentence and Chinese are drawn whole; a very long answer is shown in words', () => {
   const g = worn(), deck = (cards, lang = 'en') => g.tools.take({ kind: 'cards', lang, title: 'Words', cards, keep: true });

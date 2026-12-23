@@ -46,5 +46,5 @@ export function nextTime({ h, m, half = '', day = '' }, { zone = '', now = Date.
   }
   return {};
 }
-/** That time as the clock writes it there: "3:00 PM" or "15:00". */
-export const timeIn = (at, { zone, hour12 }) => new Intl.DateTimeFormat(hour12 ? 'en-US' : 'en-GB', { timeZone: zoneName(zone) || undefined, hour: 'numeric', minute: '2-digit', ...(hour12 ? { hour12: true } : { hourCycle: 'h23' }) }).format(at).replace(/\u202f/g, ' ').replace(/^0(?=\d:)/, '');
+/** That time as the clock writes it there: "3:00 PM" or "15:00", and "下午3:00" in a Chinese answer. */
+export const timeIn = (at, { zone, hour12, zh }) => new Intl.DateTimeFormat(hour12 ? (zh ? 'zh-CN' : 'en-US') : 'en-GB', { timeZone: zoneName(zone) || undefined, hour: 'numeric', minute: '2-digit', ...(hour12 ? { hour12: true } : { hourCycle: 'h23' }) }).format(at).replace(/\u202f/g, ' ').replace(/^0(?=\d:)/, '');

@@ -8,6 +8,8 @@ import { cut, wrap, widthOf, inLanguage, LINE_WIDTH, LINES } from './text.js';
 import { keys, touchWords } from './menu.js';
 import { canPaint } from './pick.js';
 import { listenScreen, startScreen, thinkScreen, pairPicture } from './voice.js';
+import { failure } from './phone.js';
+import { labelled } from './language.js';
 
 const MAX_MS = 29000, MAX_BYTES = 32000 * 30;     // a turn is sent by itself after this
 const FORGET_MS = 600000;                        // the last turn is forgotten after this
@@ -26,23 +28,23 @@ const WORDS = {
     buttons: { sheet: 'For the other person', talk: 'Talk', send: 'Translate', turn: 'Turn around', hide: 'Hide', back: 'Show large words', yes: 'Yes, go on', type: 'Or type here', say: 'Say something in {name}' },
   },
   zh: {
-    you: '中文', title: '翻译', both: '{a}和{b}', start: '轻点，然后其中一人说话', phone: '对方的话显示在这里，你的话显示在手机上',
+    you: '中文', title: '翻译', both: '{a}和{b}', start: '轻点后，请一方开口', phone: '对方的话显示在这里，你的话显示在手机上',
     wasMe: '上滑：是我说的', wasThem: '上滑：是对方说的', resend: '上滑：再发一次',
     starting: '请稍等……', listening: '正在听……', tooShort: '按住，说话，再松开。', hearing: '正在识别……', translating: '正在翻译……',
     means: '意思是：', heard: '听到的是：', onPhone: '（文字在手机上。）', checkBack: '正在核对意思……', noBack: '（无法核对意思。）',
     nothing: '没有听到说话。\n请靠近一点说，再轻点一下。', failed: '模型没能翻译这句话。\n请说短一点，或在电脑上换大一点的模型。',
-    noMic: '麦克风没有打开。\n请在 Even 应用里检查麦克风权限。', typeIt: '语音需要眼镜。\n请在手机上打字。', stopped: '麦克风已关闭。\n刚才听到的已丢弃。',
+    noMic: '麦克风没有打开。\n请在 Even 应用里检查麦克风权限。', typeIt: '说话需要眼镜。\n请在手机上打字。', stopped: '麦克风已关闭。\n刚才听到的已丢弃。',
     numbers: '数字：', lost: '请核对：', same: '没有翻译：', ask: '你们说的话会通过网络发送给\n{name}。\n请先问问对方。', yes: '轻点：同意   点两下：不同意',
     which: '哪种语言？', answer: '轻点：听对方回答',
     buttons: { sheet: '给对方看', talk: '说话', send: '翻译', turn: '转过来', hide: '隐藏', back: '显示大字', yes: '同意', type: '也可以打字', say: '用{name}说一句话' },
   },
   'zh-Hant': {
-    you: '中文', title: '翻譯', both: '{a}和{b}', start: '輕點，然後其中一人說話', phone: '對方的話顯示在這裡，你的話顯示在手機上',
+    you: '中文', title: '翻譯', both: '{a}和{b}', start: '輕點後，請一方開口', phone: '對方的話顯示在這裡，你的話顯示在手機上',
     wasMe: '上滑：是我說的', wasThem: '上滑：是對方說的', resend: '上滑：再傳一次',
     starting: '請稍等……', listening: '正在聽……', tooShort: '按住，說話，再放開。', hearing: '正在辨識……', translating: '正在翻譯……',
     means: '意思是：', heard: '聽到的是：', onPhone: '（文字在手機上。）', checkBack: '正在核對意思……', noBack: '（無法核對意思。）',
     nothing: '沒有聽到說話。\n請靠近一點說，再輕點一下。', failed: '模型沒能翻譯這句話。\n請說短一點，或在電腦上換大一點的模型。',
-    noMic: '麥克風沒有打開。\n請在 Even 應用程式裡檢查麥克風權限。', typeIt: '語音需要眼鏡。\n請在手機上打字。', stopped: '麥克風已關閉。\n剛才聽到的已丟棄。',
+    noMic: '麥克風沒有打開。\n請在 Even 應用程式裡檢查麥克風權限。', typeIt: '說話需要眼鏡。\n請在手機上打字。', stopped: '麥克風已關閉。\n剛才聽到的已丟棄。',
     numbers: '數字：', lost: '請核對：', same: '沒有翻譯：', ask: '你們說的話會透過網路傳送給\n{name}。\n請先問問對方。', yes: '輕點：同意   點兩下：不同意',
     which: '哪種語言？', answer: '輕點：聽對方回答',
     buttons: { sheet: '給對方看', talk: '說話', send: '翻譯', turn: '轉過來', hide: '隱藏', back: '顯示大字', yes: '同意', type: '也可以打字', say: '用{name}說一句話' },
@@ -170,7 +172,7 @@ export default {
         if (off()) return;
         if (r.online) return askFirst(r.online, turn.side);
         phase = 'ready';
-        if (!r.text) { turn.failed = true; says = `${w().failed}\n${w().heard} ${turn.heard}`; return show(); }
+        if (!r.text) { turn.failed = true; says = `${w().failed}\n${labelled(w().heard, turn.heard)}`; return show(); }
         if (r.mark) talk.mark = r.mark;                                   // Work IQ was switched on meanwhile
         Object.assign(turn, r); next = turn.side === 'me' ? 'them' : 'me';
         show();
@@ -180,7 +182,7 @@ export default {
         // nobody has to say it twice: a swipe up sends the same again, as the same speaker's
         const words = pcm ? it.heard : '';
         it.retry = () => take({ sound: pcm, role, typed, side: it.side, heard: words });
-        phase = 'ready'; says = `${e.message}${it.heard && !(it.side === 'them' && talk.them.dark) ? `\n${w().heard} ${it.heard}` : ''}`; show();
+        phase = 'ready'; says = `${failure(talk.lang, e.message)}${it.heard && !(it.side === 'them' && talk.them.dark) ? `\n${labelled(w().heard, it.heard)}` : ''}`; show();
       }
     }
     /** What the wearer's sentence means when it is turned back. It never holds up the sentence itself. */
@@ -199,11 +201,11 @@ export default {
       const inPages = (lines, step = 1) => { const n = room - (room % step); for (let i = 0; i < lines.length; i += n) out.push(lines.slice(i, i + n)); };
       const marks = [turn.lost?.length ? cut(t.lost + turn.lost.join(', ')) : '', turn.same?.length ? cut(t.same + turn.same.join(', ')) : '', turn.check?.length && !turn.tried ? cut(t.numbers + turn.check.join('  ')) : '', talk.mark].filter(Boolean);
       if (me) {
-        const back = turn.tried ? wrap(turn.back ? `${t.means} ${turn.back}` : t.noBack, LINE_WIDTH, 40) : [t.checkBack];
+        const back = turn.tried ? wrap(turn.back ? labelled(t.means, turn.back) : t.noBack, LINE_WIDTH, 40) : [t.checkBack];
         const paired = sounds(turn.parts), said = talk.them.dark ? [t.onPhone] : paired ? rows(turn.parts) : wrap(turn.text, LINE_WIDTH, 60);
         // on one page if they fit there together: that is where a mistake is noticed
         // what was heard too: turning it back compares with that, so it cannot show a sentence that was misheard
-        const asHeard = turn.sound && !turn.phrase ? wrap(`${t.heard} ${turn.heard}`, LINE_WIDTH, 40) : [];
+        const asHeard = turn.sound && !turn.phrase ? wrap(labelled(t.heard, turn.heard), LINE_WIDTH, 40) : [];
         if (said.length + asHeard.length + back.length + marks.length < room) out.push([...said, '', ...asHeard, ...back, ...marks]);
         else { inPages(said, paired && !talk.them.dark ? 2 : 1); inPages([...asHeard, ...back, ...marks]); }
       } else inPages([...wrap(turn.text, LINE_WIDTH, 80), ...marks]);

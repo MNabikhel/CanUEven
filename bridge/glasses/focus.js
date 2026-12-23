@@ -59,7 +59,7 @@ export default {
         return () => { if (what === 'stop') it ??= was; else if (it === was && was.phase === 'work') Object.assign(was, { end, pausedAt }); };
       },
       screen() {
-        const t = w(), n = it.round, joined = (...keys) => keys.join('   '), paint = canPaint(), top = { title: t.focus, clock: timeText(now()) };
+        const t = w(), n = it.round, joined = (...keys) => keys.join('   '), paint = canPaint(), top = { title: t.focus, clock: timeText(now(), { lang: it.lang }) };
         if (it.phase === 'ready') {
           const keys = joined(fill(t.next, { n: n + 1 }), t.closeEnd), words = page([fill(t.work, { n }), '', `${blink()}  ${t.ready}`], [keys]);
           return paint ? ringScene({ ...top, share: 1, icon: 'flag', blank: dark(), name: t.readyShort, lines: [fill(t.doneRound, { n })], keys, words, page: 'ready' }) : words;
@@ -71,7 +71,7 @@ export default {
         const minutes = Math.ceil(left() / 60), off = Boolean(it.pausedAt), keys = off ? joined(t.pausedKeys, t.closeEnd) : joined(t.keys, t.hide), title = off ? t.paused : fill(t.work, { n });
         const words = page([title, '', '', minutes > 1 || off ? fill(t.left, { n: minutes }) : t.soon], [keys]);
         // once a minute the ring and the number change, and nothing else does
-        return paint ? ringScene({ ...top, share: minutes / it.work, number: String(minutes), unit: t.min, name: off ? t.stands : fill(t.round, { n }), lines: off ? [] : [fill(t.until, { t: timeText(it.end) })], dim: off, keys, words, page: 'work' }) : words;
+        return paint ? ringScene({ ...top, share: minutes / it.work, number: String(minutes), unit: t.min, name: off ? t.stands : fill(t.round, { n }), lines: off ? [] : [fill(t.until, { t: timeText(it.end, { lang: it.lang }) })], dim: off, keys, words, page: 'work' }) : words;
       },
       words() {
         const t = w(), n = it.round;
@@ -92,7 +92,7 @@ export default {
         const t = w();
         if (it.phase === 'ready') return t.noteReady;
         if (it.pausedAt) return t.paused;
-        return fill(it.phase === 'work' ? t.noteWork : t.noteRest, { t: timeText(it.end) });
+        return fill(it.phase === 'work' ? t.noteWork : t.noteRest, { t: timeText(it.end, { lang: it.lang }) });
       },
       tick() {
         if (it?.owed && takeOver()) it.owed = false;                       // the talk is paused or over: now as a whole

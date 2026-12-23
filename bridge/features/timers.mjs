@@ -22,6 +22,7 @@ import { isChinese } from '../lib.mjs';
 import { lengthOfTime, number, short, tidy, bare, bareZh } from './said.mjs';
 import { HOUR, T, ZH_HOUR, clockOf, zhClockOf, nextTime, timeIn } from './hours.mjs';
 import connect from './connect.mjs';
+import { tableInTaiwan } from './taiwan.mjs';
 import { severalRequest } from './several.mjs';
 import { toolOff, offSaid } from './off.mjs';
 
@@ -279,7 +280,7 @@ const ZH_ACTION = '(?:去|开会|开會|吃(?!的)|喝(?!的)|起床|睡|出发|
 const ZH_REST = '(?:钟|半|整|[一三]刻|[\\d一二三四五六七八九十]{1,3}分|[二三四五]?十)';
 const ZH_NO_TIME = `(?!一点(?!${ZH_REST}|${ZH_ACTION}))(?!(?:\\d{1,2}|[一二两三四五六七八九十]{1,3})点(?:注意|小?事(?!后)|建议|建議|意见|意見|要求|内容|內容|重点|重點|原因|东西|東西|[:：]))`;
 // "Who is it that wakes me at ten?", "the thing that ...", "not a word to remind me"
-const ZH_ASKS = /(?:谁|誰|什么|的(?:人|事|事情|原因|声音|聲音))$|的(?:人)?是|(?:都|也)[没沒]/u;
+const ZH_ASKS = /(?:提醒|叫)我的(?:话|話|时候|時候)|(?:铃声|鈴聲|歌曲?)(?:推荐|推薦)|(?:谁|誰|什么|的(?:人|事|事情|原因|声音|聲音))$|的(?:人)?是|(?:都|也)[没沒]/u;   // the first two: talk about reminding, not an order
 const ZH_CLOCKS = [`^(?:设定|设置?|定|开|来)?(?:一)?(?:个)?${ZH_CLOCK}的?闹钟$`, `^(?:设定|设置?|定|开|来)?(?:一)?(?:个)?闹钟[，, ]*(?:到)?${ZH_CLOCK}$`, `^(?:在)?${ZH_CLOCK}(?:的时候)?[，, ]*(?:提醒|叫醒|叫)我.*$`, `^(?:提醒|叫醒|叫)我(?:在|${ZH_NO_TIME})${ZH_CLOCK}.*$`].map((r) => new RegExp(r, 'u'));
 const ZH_SET = '(?:设定|设置?|定|加|新建|添加)(?:一)?(?:个)?';
 const zhWhich = (words) => (/^(?:所有|全部)/u.test(words) ? { all: true } : /^(?:我|那个|这个)?$/u.test(words) ? {} : which(words.replace(/^(?:我的|那个|这个)/u, '')));
@@ -322,7 +323,7 @@ function zhTimer(text) {
   const gone = s.match(new RegExp(`^(?:忘掉(?!关于|有关)${ZH_WHICH}|(?:忘了|忘记)((?:所有|全部|我|那个|这个)?)的?)${ZH_TIMER}$`, 'du')) ?? s.match(new RegExp(`^把${ZH_WHICH}${ZH_TIMER}(?:都)?(?:忘掉|忘了|忘记)$`, 'du'));
   if (gone) return { kind: 'timer', do: 'stop', ...(gone[1] === undefined ? zhWhich(gone[2]) : meant(gone)) };
   const left = s.match(new RegExp(`^(?:(.{0,12}?)的?${ZH_TIMER})?还[剩有]多(?:久|少时间|长时间)$`, 'du'));
-  if (left) return { kind: 'timer', do: 'show', ...(left[1] ? meant(left) : {}) };
+  if (left && !/[节節年考假]|生日/u.test(left[1] ?? '')) return { kind: 'timer', do: 'show', ...(left[1] ? meant(left) : {}) };
 
   // the lengths of time, with everything else at a known place in the sentence as it was said
   const times = [], parts = [];
@@ -370,7 +371,7 @@ const SAY = {
     passed: (t) => `${t} has already passed today.`, tomorrow: (t) => `${t} tomorrow`, night: (at) => `Lost if CanUEven closes. For tonight, say: remind me at ${at}.` },
   zh: { wake: '眼镜没有声音，叫不醒你。请用手机闹钟。', alarm: '眼镜没有声音，闹钟请用手机。眼镜可以显示提醒，例如：三点提醒我打电话回家。',
     repeat: '提醒不能重复。一次设一个，例如：一小时后提醒我喝水。', before: '不能从刚才说的时间往前推。请直接说时间，例如：两点四十提醒我。',
-    when: '什么时候？例如：三点提醒我打电话回家。', far: '时间太远了：CanUEven 关闭后提醒就没了。', todo: (l) => `可以说：把${l}加到待办清单。`,
+    when: '什么时候？例如：三点提醒我打电话回家。', far: '超过 12 小时的提醒这里设不了：CanUEven 一关闭，提醒就没了。', todo: (l) => `可以说：把${l}加到待办清单。`,
     passed: (t) => `今天的${t}已经过了。`, tomorrow: (t) => `明天${t}`, night: (at) => `CanUEven 关闭后提醒就没了。如果是今晚，可以说：凌晨${at}提醒我。` },
 };
 const NONE = {
@@ -394,14 +395,14 @@ function severalAnswer(asked, ctx, now) {
 }
 /** The answer to what names a time of day or cannot be done (do: 'clock', 'far', 'wake', 'alarm', 'when', 'repeat' or 'before'), or null for the other requests. */
 export function clockAnswer(asked, ctx, now = Date.now()) {
-  const say = ctx.zh ? SAY.zh : SAY.en, hasList = () => !ctx.cfg?.workIq && !connect.lacks(ctx).includes('todos');
+  const say = ctx.lang === 'zh-Hant' ? tableInTaiwan(SAY.zh) : ctx.zh ? SAY.zh : SAY.en, hasList = () => !ctx.cfg?.workIq && !connect.lacks(ctx).includes('todos');
   const far = () => ({ reply: [say.far, ...(asked.label && hasList() ? [say.todo(asked.label)] : [])].join('\n') });
   if (asked.do === 'several' || asked.do === 'unclear') return severalAnswer(asked, ctx, now);
   if (asked.do === 'far') return far();
   if (asked.do !== 'clock') return ['wake', 'alarm', 'when', 'repeat', 'before'].includes(asked.do) ? { reply: say[asked.do] } : null;
   const { at, passed, night } = nextTime(asked, { zone: ctx.zone, now });
   const two = (n) => String(n).padStart(2, '0'), pm = asked.half === 'pm' ? (asked.h % 12) + 12 : asked.half === 'am' ? asked.h % 12 : asked.h;
-  if (passed) return { reply: say.passed(ctx.hour12 ? `${pm % 12 || 12}:${two(asked.m)}${asked.half ? (pm < 12 ? ' AM' : ' PM') : ''}` : `${pm}:${two(asked.m)}`) };
+  if (passed) return { reply: say.passed(ctx.hour12 ? `${ctx.zh && asked.half ? (pm < 12 ? '上午' : '下午') : ''}${pm % 12 || 12}:${two(asked.m)}${!ctx.zh && asked.half ? (pm < 12 ? ' AM' : ' PM') : ''}` : `${pm}:${two(asked.m)}`) };
   if (!at) return far();
   const label = asked.label && /^[a-z]/.test(asked.label) ? asked.label[0].toUpperCase() + asked.label.slice(1) : asked.label;
   // seconds as well: a page from before this knows only those

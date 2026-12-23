@@ -359,7 +359,7 @@ test('a calendar that never answers does not keep anybody waiting', { skip: ELSE
 test('the reply has the day, the date and the time as the phone writes it', async () => {
   const events = [busy(11, '08:00', '18:00'), busy(12, '08:00', '18:00'), busy(13, '08:00', '18:00'), busy(14, '08:00', '13:45'), busy(15, '08:00', '09:45')];
   const en = await ask('Find an hour this week', events); assert.match(en.reply, /^Thursday 14 January,? 2:00 PM\nFriday 15 January,? 10:00 AM(?:\n|$)/); assert.deepEqual([en.tool.slots[0].day, en.tool.slots[0].time], ['Thu', '2:00 PM']); assert.match(en.tool.slots[0].title, /^An hour, (?:between )?9(?::00)?(?: AM)? (?:and|to) 6(?::00)?(?: PM)?$/);
-  const zh = await ask('这周哪里能空出一小时？', events); assert.match(zh.reply, /^1月14日 ?星期四 ?14:00\n1月15日 ?星期五 ?10:00/); assert.deepEqual([zh.tool.slots[0].day, zh.tool.slots[0].time], ['周四', '14:00']); assert.match(zh.tool.slots[0].title, /^一小时，9点到18点$/);
+  const zh = await ask('这周哪里能空出一小时？', events); assert.match(zh.reply, /^1月14日 ?星期四 ?14:00\n1月15日 ?星期五 ?10:00/); assert.deepEqual([zh.tool.slots[0].day, zh.tool.slots[0].time], ['周四', '14:00']); assert.match(zh.tool.slots[0].title, /^一小时空档，9点到18点$/);
   assert.equal((await ask('Find an hour this week', events, { hour12: false })).tool.slots[0].time, '14:00');
 });
 
@@ -381,7 +381,7 @@ test('nobody said an hour: half an hour is offered when no hour is free', async 
   const said = await ask('Find an hour tomorrow', day); assert.equal(said.tool.slots.length, 0); assert.match(said.tool.under, /45 minutes, tomorrow 3 ?:?0?0? ?PM/);
   const none = await ask('Find two hours tomorrow', [busy(12, '08:00', '15:00'), busy(12, '16:45', '19:00')]); assert.equal(none.tool.big, 'No two hours free tomorrow'); assert.match(none.tool.under, /^Longest gap: 1 h 45 min, tomorrow/);
   assert.equal((await ask('Find an hour tomorrow', allWeek('08:00', '19:00'))).tool.under, 'Full from 9 AM to 6 PM.');
-  assert.equal((await ask('我明天什么时候有空？', [busy(12, '08:00', '13:00')], { hour12: true })).tool.slots[0].title, '一小时，上午9点到下午6点');
+  assert.equal((await ask('我明天什么时候有空？', [busy(12, '08:00', '13:00')], { hour12: true })).tool.slots[0].title, '一小时空档，上午9点到下午6点');
 });
 
 test('what else was said while the times are shown', async () => {

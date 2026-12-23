@@ -372,7 +372,7 @@ const leftDay = (n, zh) => { const d = dayOfWeek(n); return d < 0 ? '' : zh ? `�
 const capital = (s) => s.replace(/^./u, (c) => c.toUpperCase());
 function timeOf(minute, { zh, hour12, short = false }) {
   const h = Math.floor(minute / 60), m = minute % 60;
-  if (hour12 && zh && short) return `${h % 24 < 12 ? '上午' : h < 19 ? '下午' : '晚上'}${h % 12 || 12}${m ? `:${two(m)}` : '点'}`;
+  if (hour12 && zh) return `${h % 24 < 12 ? '上午' : h < 19 ? '下午' : '晚上'}${h % 12 || 12}${short ? (m ? `:${two(m)}` : '点') : `:${two(m)}`}`;
   if (hour12) return `${h % 12 || 12}${short && !m ? '' : `:${two(m)}`} ${h % 24 < 12 ? 'AM' : 'PM'}`;
   return short && zh && !m ? `${h}点` : `${h}:${two(m)}`;
 }
@@ -403,10 +403,10 @@ const SAY = {
     silent: (names) => `${names.join(' and ')} did not answer, so check first.`, part: 'Not all of your calendar could be read.', old: (t) => `As of ${t}.`, cut: 'Only two weeks were looked at.', long: 'Four hours is the most it looks for.', yours: 'Only your own calendar was looked at.',
   },
   zh: {
-    title: (len, a, b) => `${len}，${a}到${b}`, sample: '示例', allDay: (t) => `全天：${t}`,
-    noGap: (len, span) => `${span}没有${len}的空档`, longest: (len, day, time) => `最长的空档：${len}，${day} ${time}`, noLongest: '这些时间都排满了。', full: (a, b) => `${a}到${b}都排满了。`, less: '没有一小时的空档，先看半小时。', left: (d) => (d.length ? `不含${d.join('、')}。` : ''),
+    title: (len, a, b) => `${len}空档，${a}到${b}`, sample: '示例', allDay: (t) => `全天：${t}`,
+    noGap: (len, span) => `${span}没有${len}的空档`, longest: (len, day, time) => `最长的空档：${len}，${day} ${time}`, noLongest: '这些时间都排满了。', full: (a, b) => `${a}到${b}都排满了。`, less: '没有一小时的空档，改找半小时的。', left: (d) => (d.length ? `不含${d.join('、')}。` : ''),
     empty: (span) => `${span}日历上没有安排，什么时候都行。`, over: (span) => `${span}没有剩下的工作时间了。`, next: '可以说：那下周呢？',
-    silent: (names) => `${names.map((n) => `“${n}”`).join('和')}没有回应，请先核对。`, part: '日历没有全部读到。', old: (t) => `截至 ${t}。`, cut: '只看了两周。', long: '最多只找四小时。', yours: '只看了你自己的日历。',
+    silent: (names) => `${names.map((n) => `“${n}”`).join('和')}没有回应，请先核对。`, part: '日历没有全部读到。', old: (t) => `截至 ${t}。`, cut: '只查了两周内。', long: '最长只能找四小时的空档。', yours: '只看了你自己的日历。',
   },
 };
 
