@@ -446,3 +446,27 @@ test('no line ends past the right edge: both languages, 12 and 24 hours, long na
   }
   assert.deepEqual([...past].slice(0, 12), []);
 });
+
+test('"Now:" only for what has begun: not while a meeting is in the way', async () => {
+  for (const from of [at(16, 30), at(17, 5)]) {
+    const a = await started({ own: [own('s', 'Budget', 45)], leave: 1140 }, 'en', calendar({ title: 'Sync', start: from, end: at(18), allDay: false }), at(17));
+    assert.doesNotMatch(a.text, /Now:/, a.text);
+  }
+  const b = await started({ own: [own('s', 'Budget', 45)], leave: 1140 }, 'en', calendar(), at(17));
+  assert.match(b.text, /Now: Budget/);
+});
+
+test('12-hour clock: the big time and the lines beside it do not overlap', async () => {
+  for (const lang of ['en', 'zh']) {
+    for (const [h, min] of [[22, 160], [21, 160], [20, 160], [10, 45]]) {
+      const a = open('home-by', { lang, hour12: true, at: new Date(2026, 11, 23, h), use: null, kept: { day: { own: [{ id: 's', name: 'Report', min, guess: false, day: '2026-12-23' }], leave: (h + 1) * 60, leaveDay: '2026-12-23' } } });
+      await a.start();
+      const s = a.screen.shapes, big = s.find((x) => x.size === 112), tail = s.find((x) => x.size === 36 && x.at[0] > big.at[0]);
+      const end = tail && tail.at[1] > 80 ? tail.at[0] + 50 : big.at[0] + 280;
+      for (const side of s.filter((x) => x.align === 'right' && x.at[1] > 60 && x.at[1] < 130)) {
+        const wide = [...side.text].reduce((n, c) => n + (c > '\u2e7f' ? 1 : 0.55), 0) * side.size;
+        assert.ok(side.at[0] - wide >= end - 8, `${lang} ${h}: ${side.text} begins at ${Math.round(side.at[0] - wide)}, the time ends near ${end}`);
+      }
+    }
+  }
+});
