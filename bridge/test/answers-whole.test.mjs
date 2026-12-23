@@ -102,6 +102,7 @@ test('the chat is told what the page holds: how long is left, and "cancel that" 
   const set = await say('remind me at eight tonight to call mum', {});
   assert.equal(set.tool.kind, 'timer');
   const back = await say('cancel that', { around: { about: { kind: 'timer', timers, last: { kind: 'timer', did: 'start', label: 'call mum', at: Date.now() } }, has: ['timer'], timers } });
-  assert.match(back.text, /^Removed: .*call mum/);
-  assert.equal(back.tool.do, 'undo');
+  // "cancel that" removes nothing for now: it says so and how to stop the timer
+  assert.match(back.text, /^Nothing was changed\./);
+  assert.notEqual(back.tool?.do, 'undo');
 });
