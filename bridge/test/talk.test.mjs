@@ -272,3 +272,10 @@ test('subtitles are switched off in Chinese with the word first', async () => {
   const { captionsRequest } = await import('../features/captions.mjs');
   assert.equal(captionsRequest('字幕关掉'), 'stop');
 });
+
+test('where it is not sure, a rule takes nothing: "another one, …", and a sum about a length', async () => {
+  const { meaning } = await import('../features/talk.mjs');
+  const about = { kind: 'timer', timers: [{ seconds: 600, label: 'pasta', left: 300 }] };
+  for (const t of ['another one, eggs, six and a half minutes', "a litre over eight hours, what's that per hour"]) assert.equal(meaning(t, { about, has: ['timer'], apps: [] }), null, t);
+  assert.equal(meaning('another minute', { about, has: ['timer'], apps: [] })?.tool?.do, 'add');
+});

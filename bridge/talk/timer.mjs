@@ -257,6 +257,8 @@ export function means(heard, now) {
   if (/^(?:打开|启动|开启|open|launch)/i.test(said.s) && !rx(`${TIMER}|${ZH_TIMER}`, 'iu').test(said.s)) return null;      // 打开两小时计划 is an app
   if (FOCUS.test(said.s) && !rx(`${TIMER}|${ZH_TIMER}`, 'iu').test(said.s)) return null;
   if (TWO_HERE.test(said.s)) return null;
+  // "another one, eggs, six minutes" may be a new timer or more time: the model's form reads it, nothing is guessed
+  if (/^(?:and |plus )?another one\b(?!,? (?:more )?(?:minutes?|hours?|seconds?|min|sec)\b)/i.test(said.s)) return null;
   // after an answer, "undo" does not take a timer away that was only just started
   if (last?.did === 'start' && now.last?.answered && !now.last.ordered && (said.zh ? ZH_UNDO : UNDO).test(said.s)) return null;
   const each = parts(said.s), only = each.filter((c) => !THIS.test(c));
