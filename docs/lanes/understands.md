@@ -102,6 +102,23 @@ that was not set up (calendar and to-do among them): 17 were told so honestly, 2
 The 34% may be slightly low: that version also swallowed some good answers, repaired since. **Nobody who changes the
 code may see the 200 sentences**, so that they can be run once more on the final version.
 
+## The final number (38e60a3d, 23 December, 08:10 UTC)
+
+The same 200 sentences again, still unseen by anyone who changed the code except five that the main chat was sent
+(left out below, with six more that rules made from them plainly apply to). Qwen3 4B, one run, four new blind readers.
+
+| the 189 | before (4904d01a) | final (38e60a3d) |
+|---|---|---|
+| right | 66 (34.9%) | 65 (34.4%) |
+| wrong answer or thing | 62 | 46 |
+| said "not done" | 52 | 61 |
+| silent | 9 | 15 |
+| claimed done, was not | 0 | 2 |
+| wrong or half-done changes | 8 | 7 |
+
+All 200: 67 right (33.5%). The repairs did not make it right more often on new sentences; it is wrong less often
+and says more often that it did nothing. **About one in three did what was meant the first time.**
+
 ## Not tried
 
 - Real glasses, LM Studio itself, a Mac or Windows PC.
