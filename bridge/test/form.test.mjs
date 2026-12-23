@@ -214,3 +214,8 @@ test('captions are stopped only for words that are about them', async () => {
   assert.equal((await off("keep the screen off, I'm up the ladder")).do, 'unclear');
   assert.equal((await off('you can stop listening now')).do, 'run');
 });
+
+test('no name carries a correction or a second order', async () => {
+  const got = await checkForm([{ do: 'timer', time: 'ten minutes', name: 'eggs and set the oven', text: '', items: [] }], 'ten minutes for eggs and set the oven');
+  assert.equal(got.do, 'unclear');
+});

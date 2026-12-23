@@ -222,6 +222,8 @@ export function plainly(o, low, zh) {
   const values = [has('time') && o.time, has('name') && o.name, has('text') && o.text, ...(has('items') ? o.items : [])].filter(Boolean);
   for (const v of values) if (!saidSo(v, low)) return { fail: 'not-said', value: v };
   if (against(o, low, values)) return { fail: 'against' };
+  // a name or a thing on a list that carries a correction, a "don't" or a second order was read wrong
+  if ([o.name, ...o.items].some((v) => v && MIXED.test(v.toLowerCase()))) return { fail: 'mixed' };
   const asks = low.replace(/\b(?:don't|do not) (?:let me )?forget\b|别(?:让我)?忘[了记]?|不要忘[了记]?/g, ' ');   // that asks for nothing to be forgotten
   if (o.do === 'list_off' && !CUE.test(asks)) return { fail: 'no-cue' };
   if (o.do === 'timer_stop' && !STOPS.test(asks)) return { fail: 'no-cue' };
@@ -292,6 +294,7 @@ export function plainly(o, low, zh) {
 const ASKS_WHETHER = /^(?:(?:so|and|but|um+|uh+|er+|oh|hey|okay|ok)[ ,.]+)*(?:(?:what|when|where|why|how|who|which) )?(?:did|do|does|have|has|had|is|are|was|were|am) (?:i|we|you|it|there|he|she|they|that|this|the|my|our)\b/i;
 const ZH_ASKS_WHETHER = /(?:[吗嗎]|了[没沒](?:有)?)\s*[?？。.]?$/;
 const ZH_REQUEST = /(?:好|行|可以)[吗嗎]|能不能|帮|幫|请|請|提醒|叫我|记一?下|記一?下/;
+const MIXED = /\b(?:don'?t|do not|no,? wait|i mean|scratch that|and (?:then )?(?:set|add|put|remind|start|take|cancel|stop))\b|不要|别|然后/;
 const whether = (low) => (HAN.test(low) ? ZH_ASKS_WHETHER.test(low) && !ZH_REQUEST.test(low) : ASKS_WHETHER.test(low));
 
 /** The whole form. { do: 'run', orders: [...] } | { do: 'confirm', orders } | { do: 'cannot', what } | { do: 'ask' }
