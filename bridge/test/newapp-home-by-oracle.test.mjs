@@ -8,7 +8,7 @@
 // no part of a task that is longer than the gap. A to-do of unknown length is 30 minutes. A started
 // task counts its length less the time since Start, at least 5 minutes. Finished = the later of the
 // last task's end and the last counted meeting's end, rounded up to the minute. A leaving time past
-// midnight (24 * 60 and on) is tonight.
+// midnight (24 * 60 and on) is tonight, also when midnight has gone by.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { open, clocksOf } from './fixtures/glassapp.mjs';
@@ -18,7 +18,7 @@ const minuteOf = (t) => Math.floor(t / MIN) * MIN;
 
 // ---- the second calculation
 const dayName = (t) => { const d = new Date(t); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-'); };
-const leaveOf = (now, m) => { const d = new Date(now); return +new Date(d.getFullYear(), d.getMonth(), d.getDate(), Math.floor(m / 60), m % 60); };
+const leaveOf = (now, m) => { const d = new Date(now); if (m >= 24 * 60 && d.getHours() < 4) m -= 24 * 60; return +new Date(d.getFullYear(), d.getMonth(), d.getDate(), Math.floor(m / 60), m % 60); };
 
 /** The tasks of today in their order, from what is kept and what the to-do list says. */
 function tasksOf(s, now) {
@@ -109,7 +109,7 @@ const onClock = (t) => { const d = new Date(t); return d.getHours() * 60 + d.get
 const TIME = String.raw`\d{1,2}:\d\d(?:\s*[AP]M)?`;
 const minutesOf = (said) => { const h = /(\d+) h/.exec(said), m = /(\d+) min/.exec(said); return (h ? h[1] * 60 : 0) + (m ? Number(m[1]) : 0); };
 /** "1 h 5 min over" -> 65, "20 min to spare" -> -20, "right on time" -> 0. */
-const lateOf = (said) => (/right on time/.test(said) ? 0 : /over/.test(said) ? minutesOf(said) : -minutesOf(said));
+const lateOf = (said) => (/right on time/.test(said) ? 0 : /over|past /.test(said) ? 1 : -1) * minutesOf(said.split(/ (?:past|before) /)[0]) || 0;
 const lateIn = (d, finish) => Math.round((finish - d.leave) / MIN);
 const big = (a) => {
   const s = a.screen.shapes, digits = s.find((x) => x.size === 112);
@@ -118,7 +118,9 @@ const big = (a) => {
   return `${digits.text}${half ? ` ${half.text}` : ''}`;
 };
 const bottomLine = (a) => a.screen.shapes.find((s) => s.size === 20 && s.at?.[0] === 16 && s.at?.[1] === 238)?.text ?? '';
-const meansOf = (a) => a.screen.shapes.find((s) => s.at?.[0] === 560 && /over$|to spare$|right on time$/.test(s.text ?? ''))?.text;
+const asks = (line) => /: done\?$/.test(line);
+// beside the big time it is "25 min past 6:50" or "20 min before 6:50", in one line or two; on a task's screen "over" or "to spare"
+const meansOf = (a) => a.screen.shapes.filter((s) => s.at?.[0] === 560 && /over$|to spare$|right on time$|(?:past|before) \d|^\d+ (?:h|min)(?: \d+ min)?$/.test(s.text ?? '')).map((s) => s.text).join(' ') || undefined;
 const nameOn = (line) => /^(?:Without )?(N\d\d)\b/.exec(line)?.[1];
 
 let compared = 0;
@@ -142,6 +144,7 @@ async function everyPiece(a, s, why, choicesFor) {
   const seen = new Set();
   for (let i = 0; i < 40; i += 1) {
     const line = bottomLine(a), name = nameOn(line);
+    if (name && asks(line)) seen.add(name);                                   // time up: the question stands there instead
     if (name && !seen.has(name)) {
       seen.add(name);
       const rest = tasksOf(s, a.now).filter((t) => t.name !== name), other = walk(a.now, d.leave, s.meetings, rest).finish;
@@ -163,7 +166,7 @@ async function everyPiece(a, s, why, choicesFor) {
           assert.equal(lateOf(meansOf(a)), lateIn(d, after.finish), where(a, d, `${why}: over beside choice ${c} of ${name}`));
           await a.down();
         }
-        for (let c = 0; c < 5; c += 1) await a.down();
+        for (let c = 0; c < 8 && !a.text.includes('> Back'); c += 1) await a.down();   // your own has one choice more
         await a.tap();   // Back
       }
     } else if (!name) {
@@ -254,12 +257,13 @@ async function live(seed, { date, hour12 = seed % 2 === 0, steps = 5, later = 40
     const why = `seed ${seed} step ${step}`;
     const open1 = tasksOf(s, a.now), deed = r.pick(['wait', 'choose', 'choose', 'elsewhere']);
     if (deed === 'choose' && open1.length && !truth(s, a.now).empty) {
-      const name = r.pick(open1).name, c = r.pick([0, 1, 1, 2, 3, 4]);
+      const name = r.pick(open1).name;
+      let c = r.pick([0, 1, 1, 2, 3, 4]);
       let found = false;
       for (let i = 0; i < 45 && !found; i += 1) { found = nameOn(bottomLine(a)) === name; if (!found) await a.down(); }
       assert.ok(found, `${why}: a swipe never reaches ${name}: ${a.text}`);
-      await a.tap();
-      for (let k = 0; k < c; k += 1) await a.down();
+      if (asks(bottomLine(a))) c = 0;                                         // one tap is Done there
+      else { await a.tap(); for (let k = 0; k < c; k += 1) await a.down(); }
       const at = a.now, todos = s.todos;
       s = chosen(s, at, name, c);
       await a.tap();

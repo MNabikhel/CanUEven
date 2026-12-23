@@ -211,6 +211,10 @@ I need twenty minutes for email
 I leave at 6 today
 I leave at half past five today
 Something came up for 30 minutes
+Something came up for half an hour
+I need an hour and a half for slides
+临时有事半小时
+我需要半小时回邮件
 我几点能下班
 预算要花45分钟
 我需要20分钟回邮件

@@ -31,7 +31,7 @@ async function started(w, more = {}) {
 const bigTime = (a) => { const s = a.screen.shapes, i = s.findIndex((x) => x.size === 112); return [s[i].text, ...(s[i + 1].size === 36 ? [s[i + 1].text] : [])].join(' '); };
 const line = (a) => a.screen.shapes.filter((s) => s.size === 20 && s.at?.[1] === 238).map((s) => s.text).join(' | ');
 /** Lets the picture on the way become the new one. */
-const settle = (a) => a.wait(0.02);
+const settle = (a) => a.wait(0.03);
 /** Swipes until the line under the strip begins so. */
 async function choose(a, begins) {
   for (let i = 0; i < 60; i += 1) { if (line(a).startsWith(begins) || line(a).startsWith(`Without ${begins}`)) return; await a.down(); }
@@ -130,7 +130,7 @@ test('nothing connected: a sample day until something of your own is there, and 
   const a = await started(null);
   assert.match(a.text, /a sample day[\s\S]*25 min over[\s\S]*Without Slides[\s\S]*Tap: not today/);
   await a.tap(); await settle(a);                                              // one tap: the slides are not done today, and it fits
-  assert.match(a.text, /20 min to spare\nWithout Slides it fits\nTap: your day   Up: take it back/);
+  assert.match(a.text, /20 min to spare\nSlides is off today\. It fits\nTap: your day   Up: take it back/);
   await a.up(); await settle(a);                                               // taken back
   assert.match(a.text, /25 min over\nWithout Slides:[\s\S]*Tap: not today/);
   await a.tap(); await settle(a);
