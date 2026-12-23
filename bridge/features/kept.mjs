@@ -126,8 +126,8 @@ export const keptWords = {
     if (!ctx.cfg?.provider?.cloud || askAnyway === text || !asksToKeep(text)) return null;
     return { text };
   },
-  run(asked, ctx) {
-    const say = wordsFor(ctx), off = ownOff(ctx, 'own:notes'), company = COMPANY[ctx.cfg.provider.name] ?? 'the AI';
+  async run(asked, ctx) {
+    const say = wordsFor(ctx), off = ownOff(ctx, 'own:notes'), company = COMPANY[String(ctx.cfg.provider.name).toLowerCase()] ?? 'the AI';
     const not = ctx.zh ? `没有发送给 ${company}：这句话像是要记下的内容。` : `Not sent to ${company}: it sounds like something to keep.`;
     if (off) return offSaid(ctx, off);
     let on = false; try { on = readKept(ctx.folder).on; } catch { /* said as switched off */ }

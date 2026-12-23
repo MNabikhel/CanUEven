@@ -1641,7 +1641,7 @@ async function applySettingsNow(input, overtaken) {
   autoLoadFailedAt = 0; loadFailed = false;                               // something changed: the phone's sign of life may try again
   for (const [name, value] of Object.entries(changes)) { if (value) env[name] = value; else unset(env, name); }
   if (wantsWindow) forgetNoWindow(windowNote);                            // asked for again: the next start tries once more
-  if (otherWorkIq && cfg.workIq) noteWorkIq();
+  if (otherWorkIq && (cfg.workIq || fresh.workIq)) noteWorkIq();
   cfg = fresh;
   markPages();
   if (otherWorkIq) { workIqChanged.abort(); workIqChanged = new AbortController(); }

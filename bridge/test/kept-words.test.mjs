@@ -42,7 +42,11 @@ test('through the whole program: none of them reaches the cloud service that ans
   const ask = (text) => fetch(`http://127.0.0.1:${port}/k/${key}/ask-text`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text }) }).then((r) => r.text());
   try {
     for (let i = 0; i < 300 && !(await fetch(`http://127.0.0.1:${port}/k/${key}/health`).catch(() => null))?.ok; i++) await new Promise((r) => { setTimeout(r, 100); });
-    for (const s of KEEP) await ask(s);
+    // each is answered as it should be, not merely not sent: a rule that crashes also sends nothing
+    const wrong = [];
+    for (const s of KEEP) { const got = await ask(s); if (/An answer\.|"type":"error"|is not a function/.test(got) || !/Not sent to ChatGPT|没有发送给 ChatGPT|沒有發送給 ChatGPT|Not kept|Nothing is kept|没有记|沒有記|没有打开|没有记下|沒有記下/.test(got)) wrong.push([s, got.slice(0, 300)]); }
+    assert.deepEqual(wrong, []);
+    assert.match(await ask('private note, the spare key is in the shed'), /Not sent to ChatGPT/, 'the company is named');
     await ask('Why is the sky blue?');
     assert.ok(sent.some((b) => b.includes('sky blue')), 'a question is still asked');
     for (const word of ['Aidan', 'under the mat', 'Gus', 'Priti', 'Sam was crying', 'Raj', '4411', '小王', '李雷']) assert.ok(!sent.some((b) => b.includes(word)), `${word} left the computer`);
