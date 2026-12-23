@@ -442,3 +442,20 @@ test('a plea for help with setting up is answered from the written help, and an 
     ['api kye where', 'api-key'], ['手机连不上啊', 'wrong-wifi'], ['我电脑16G内存能跑多大的模型', 'model-size']]) assert.equal(setupHelp(said), id, said);
   for (const said of ['add lm studio to my list', 'remind me to update the report', '提醒我更新报告', 'what is the capital of France', 'tell me a joke']) assert.equal(setupHelp(said), '', said);
 });
+
+test('typed "undo" takes back the last thing done, and never reaches past it', async () => {
+  const s = standIn();
+  await s.engine.act({ action: 'answers.think', values: { on: 'yes' } });
+  s.world.settings.away = true;
+  await s.engine.act({ action: 'away.off', values: {} });
+  await s.engine.say({ text: 'undo', language: 'en' }, {});
+  assert.deepEqual(s.did.other, ['away off', 'away back']);
+  await s.engine.say({ text: 'undo', language: 'en' }, {});
+  assert.equal(s.world.settings.think, true);
+});
+
+test('praise with an app open changes nothing', async () => {
+  const s = standIn();
+  for (const text of ['great, I love the colors', '太棒了', 'thanks, that is nice']) await s.engine.say({ text, language: 'en', at: { screen: 'apps', app: 'a1' } }, {});
+  assert.deepEqual(s.did.featured.filter(([w]) => w.startsWith('POST')), []);
+});

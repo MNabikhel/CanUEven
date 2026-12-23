@@ -45,6 +45,8 @@ const QUESTION = /[?？]\s*$|^(?:what|why|how|who|when|where|which|is|are|am|do|
 /** A bare answer or thanks says nothing about what to change. */
 /** With an app open, only a sentence that says what to do is a change to it: talk is talk. */
 const CHANGE = /\b(?:make|add|change|remove|delete|use|show|put|turn|let|count|start|stop|fix|rename|give|hide|move|set|double|keep|replace|swap|don'?t|do not|no more|instead|should|bigger|smaller|larger|faster|slower|colou?rs?|more|less)\b|改|加|换|換|去掉|删|刪|让|讓|把|做成|显示|顯示|不要|太|大一点|大一點|小一点|小一點|快一点|慢一点/i;
+/** Praise or thanks alone asks for no change, though "love the colors" names one. */
+const PRAISE = /^(?:(?:that|this|it)(?:'s| is| looks) +)?(?:(?:so|very|really) +)?(?:great|nice|cool|awesome|perfect|good|lovely|amazing|beautiful|wow|well done|thanks|thank you|i (?:really )?(?:love|like)|love)\b(?!.*\b(?:but|however|now|please|can you|could you)\b)|^(?:太棒|太好|真棒|真好|好看|很好|不错|喜欢|完美|谢谢)(?!.*(?:但|不过|帮|请|再))/i;
 /** "Change it back", in words: what the "Take back" button does, for the newest change. */
 const BACK = /^(?:never ?mind[,. ]+)?(?:(?:change|put|set|switch|turn) (?:it|that) back|take (?:it|that) back|undo(?: that| it| the last (?:one|change))?)(?: please)?[\s.!。！]*$|^(?:改回去|撤回|撤销|撤銷|改回来|改回來)[\s.!。！]*$/i;
 
@@ -135,6 +137,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       said, text: pick(language, own ?? out), tool: out.tool, work: out.work, choose: out.choose,
       show: out.tool || !place ? undefined : { place, ...(out.values ? { values: out.values } : {}) },
     });
+    if (out.change || out.tool || action.ask) line.did = true;
     if (out.job) jobs.set(out.job.id, { page: Boolean(out.job.page), note: out.change?.note, language });
     if (out.change) { line.back = true; taken.set(line.id, { back: backs.hold(out.change), change: out.change }); }
     return keep(line);
@@ -185,6 +188,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       const line = newLine({
         said: text, text: script(language, part.text), parts: part.parts?.map((p) => ({ ...p, text: script(language, p.text) })), next: part.next, ...(building ? { work: { id: tool.id }, show: { place: 'apps.building' } } : { tool }),
       });
+      if (part.parts?.length || tool) line.did = true;
       if (part.back) {
         const change = { is: true, read: async () => true, undo: async () => { if (!await assistant.undo(part.undoId)) throw new Error('not undone'); } };
         line.back = true; taken.set(line.id, { back: backs.hold(change), change });
@@ -203,7 +207,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       if (c) return perform(c, context);
     }
 
-    if (at.app && CHANGE.test(text) && !QUESTION.test(text) && !NO_WISH.test(text)) {
+    if (at.app && CHANGE.test(text) && !QUESTION.test(text) && !NO_WISH.test(text) && !PRAISE.test(text)) {
       const c = checked('apps.change', { app: at.app, change: text.slice(0, 600) });
       if (c) return perform(c, context);
     }
@@ -262,8 +266,9 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       }
       const where = { screen: String(at?.screen ?? ''), ...(/^[\w-]{1,64}$/.test(at?.app ?? '') ? { app: at.app } : {}) };
       if (BACK.test(said)) {
-        const newest = [...lines].reverse().find((l) => l.back && taken.has(l.id));
-        if (newest) return await takeBack({ id: newest.id, language });
+        // only the last thing: typed "undo" must not reach an older change and, say, set an address again
+        const newest = [...lines].reverse().find((l) => l.back || l.did);
+        if (newest?.back && taken.has(newest.id)) return await takeBack({ id: newest.id, language });
       }
       try {
         const line = await sentenceOf(said, { language, zone: String(zone ?? '').slice(0, 64), at: where }, { signal, onWords, came });

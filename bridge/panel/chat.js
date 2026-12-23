@@ -306,7 +306,7 @@ export function startChat({ host, go, at, language, tool = () => {}, confirm = a
     let ok = false;
     try { ok = await confirm(entry); } catch { ok = false; }
     version += 1;
-    current = local({ said: offered(entry)[0], text: t(ok ? 'done' : 'failed') }).id;
+    current = local({ said: offered(entry)[0], text: t(ok ? 'done' : entry.kind === 'connect' ? 'unsure' : 'failed') }).id;
     draw();
     announce(find(current).text);
     changed();

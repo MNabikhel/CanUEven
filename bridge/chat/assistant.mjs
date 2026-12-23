@@ -13,8 +13,9 @@ export function makeAssistant(hands) {
       const { reply = '', tool } = await wanted.run();
       const part = { text: reply, usedWorkIq: false };
       if (tool?.kind !== 'did') return tool ? { ...part, tool } : part;
+      // a timer or an app that the order also asked for is started by the card on the screen, so it is shown
       return {
-        ...part, parts: (tool.lines ?? []).map(asPart), next: tool.next, back: Boolean(tool.undo), undoId: tool.id,
+        ...part, ...(tool.also?.length || tool.open ? { tool } : {}), parts: (tool.lines ?? []).map(asPart), next: tool.next, back: Boolean(tool.undo), undoId: tool.id,
       };
     },
     async undo(id) {
