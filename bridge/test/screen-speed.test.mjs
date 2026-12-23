@@ -5,12 +5,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
-import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { cleanEnv, stopped } from './helpers.mjs';
+import { freePort } from './fixtures/port.mjs';
 import { openAiCompatible } from '../providers.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -43,7 +43,7 @@ test('the first look at Settings does not wait for a silent LM Studio, and the l
   let held = true;
   const lm = await standIn(t, (res) => { if (!held) list(res); });          // silent: it takes the request and says nothing
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-screens-'));
-  const port = await new Promise((r) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const { port: p } = s.address(); s.close(() => r(p)); }); });
+  const port = await freePort();
   const child = spawn(process.execPath, ['server.mjs'], { cwd: path.join(here, '..'), stdio: 'ignore', env: cleanEnv({ DATA_DIR: dir, SETTINGS_FILE: path.join(dir, '.env'), PORT: String(port), BRIDGE_TOKEN: 'k'.repeat(32), OPEN_BROWSER: '0', START_LM_STUDIO: '0', LLM_URL: lm.url, STT_CMD: 'echo' }) });
   t.after(async () => { await stopped(child); fs.rmSync(dir, { recursive: true, force: true }); });
   const base = `http://127.0.0.1:${port}/k/${'k'.repeat(32)}/`;

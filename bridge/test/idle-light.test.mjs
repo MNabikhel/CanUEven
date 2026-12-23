@@ -4,12 +4,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
-import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { cleanEnv, stopped } from './helpers.mjs';
+import { freePort } from './fixtures/port.mjs';
 import { makeStore } from '../connectors/store.mjs';
 import { makeGlassStore } from '../glassapps/store.mjs';
 import papers from '../features/papers.mjs';
@@ -94,7 +94,7 @@ test('while LM Studio answers, its screen does not go looking on the disk for wh
   });
   await new Promise((r) => lm.listen(0, '127.0.0.1', r));
   t.after(() => { lm.closeAllConnections(); lm.close(); });
-  const port = await new Promise((r) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const { port: p } = s.address(); s.close(() => r(p)); }); });
+  const port = await freePort();
   // counts every "is this file there?" for a place LM Studio could be in
   const count = `import fs from 'node:fs'; import { syncBuiltinESMExports } from 'node:module';
     const there = fs.existsSync; fs.existsSync = (p) => { if (/lm-?studio|[\\\\/]lms(\\.exe)?$/i.test(String(p))) fs.appendFileSync(${JSON.stringify(looks)}, '.'); return there(p); }; syncBuiltinESMExports();`;
