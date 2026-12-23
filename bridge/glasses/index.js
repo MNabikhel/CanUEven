@@ -23,6 +23,7 @@
 //   picture()         shapes instead of the text of screen(): { shapes, bottom, words } for glasses/paint.js, or null
 //   voice()           the same as CanUEven's own listening screen: { shapes, main, bottom } (voice.js), or null
 //   shown()           what screen() or picture() answered last is on the display now (a page with confirms: true)
+//   asks()            true while a tap says yes to a question: it counts only once the question is on the display
 //   covered(by)       another tool took the display, and the microphone went off with it
 //   words()           what a screen reader on the phone says instead of screen(). For a tool that shows
 //                     what must not stay in the page.
@@ -146,16 +147,20 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
   let under = '';                          // the tool that gets the display back after a question
   let about = null;                        // what the question being asked now is about
   let quiet = false;                       // a tool is taken without a word: nothing is drawn or said
-  // One rule for every screen that asks for a yes: when it is back after something covered it (a timer that rang),
-  // a tap or a double tap right then is still meant for what was there before.
-  let cameAt = -Infinity;
+  // One rule for every screen, so that a new one cannot be forgotten: when it is back after something covered it
+  // (a timer that rang), a tap or a double tap right then is still meant for what was there before.
+  let cameAt = -Infinity, held = '';
   const early = () => { const ago = now() - cameAt; return ago >= 0 && ago < CAME_MS; };      // not after the clock is set back
   { const [d, s] = [draw, say]; draw = (...a) => { if (!quiet) d(...a); }; say = (...a) => { if (!quiet) s(...a); }; }
+  const unseen = () => Boolean(more.confirms && open && there !== last && tools[open].asks?.());   // a question nobody has seen
   const deaf = () => more.deaf?.();
   const waits = () => (under && tools[under].comesBack?.() ? under : (under = ''));   // it can have been closed by the question
   const keyOf = (text, picture) => (picture ? `${text}\n${JSON.stringify(picture)}` : text);
   const show = () => {
-    if (!open) return;
+    if (!open) { held = ''; return; }
+    const rings = open === 'timer' ? tools[open].holds() : '';       // other tools hold too, for other reasons
+    if (rings !== held) cameAt = now();                   // it rings, the next one does, or what it rang over is back
+    held = rings;
     const screen = tools[open].screen(), drawn = screen?.pictures ? screen : null, lines = drawn ? drawn.words : screen;
     const text = shownText = Array.isArray(lines) ? lines.join('\n') : lines, picture = tools[open].picture?.() ?? null, voice = tools[open].voice?.() ?? null, key = keyOf(text, picture ?? voice);
     if (key !== last) { last = key; there = ''; if (picture) draw(text, true, picture); else if (drawn) draw(text, true, null, drawn); else if (voice) draw(text, true, null, null, voice); else draw(text); }
@@ -177,7 +182,7 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     let back = all ? null : covered, passed = !all && tools[open]?.passes?.();
     while (back?.which && tools[back.which].empty?.()) { passed ||= tools[back.which].passes?.(); back = back.then; }   // it ended while something else covered it
     deaf(); open = ''; last = ''; covered = back?.then ?? null;
-    if (back?.which && ASKS.has(back.which)) cameAt = now();
+    if (back?.which) cameAt = now();
     if (back?.which) openUp(back.which); else if (passed && !back && more.before?.()) return true; else if (!all && !back && waits()) openUp(under); else home(back?.text ?? '');
     return true;
   };
@@ -201,9 +206,13 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     takeOver(before = () => {}, { bringBack = true } = {}) {
       if (open !== kind && (tools[open]?.keepsClear?.() || !free(kind))) return false;
       if (open !== kind && tools[open]?.holds?.()) return null;
-      if (open !== kind) covered = open ? { which: open, then: covered } : bringBack ? { text: current() } : null;
+      const fresh = open !== kind;
+      if (fresh) covered = open ? { which: open, then: covered } : bringBack ? { text: current() } : null;
       before();
-      return openUp(kind);
+      openUp(kind);
+      // it rings or asks for a yes, and came by itself: a touch right now was meant for what was there before (early())
+      if (fresh && (tools[kind].holds?.() || ASKS.has(kind))) cameAt = now();
+      return true;
     },
   })]));
   const does = (what) => {
@@ -218,7 +227,7 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
       return Object.values(tools).some((t) => t.back?.());
     }
     const was = open;
-    if (what === 'tap' && early()) return true;
+    if (what === 'tap' && (early() || unseen())) return true;
     if (tools[open][what]?.() === PASS) return false;
     if (open === was) { show(); if (what !== 'close') aloud('new'); }
     return true;
@@ -250,11 +259,13 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     get has() { return Object.keys(tools).filter((kind) => tools[kind].keeps?.()); },
     /** The timers that run, on the display or behind it: their names go with a question too. */
     get timers() { return tools.timer?.about?.()?.timers ?? []; },
+    /** The list this page holds, for the computer's chat to show on its card. */
+    get list() { return tools.list?.about?.() ?? null; },
     get open() { return open; },
     /** The lines of the first screen: what runs on while something else is on the display, two at most. */
     get notes() { return notes(open).map(({ text, opens, ends }) => ({ text, opens, ends })); },
     get note() { return notes(open).map((n) => n.text).join('\n'); },
-    tap() { const was = open, ignored = open && early(), done = does('tap'); tapped = done && !ignored ? was : ''; return done; },
+    tap() { const was = open, ignored = open && (early() || unseen()), done = does('tap'); tapped = done && !ignored ? was : ''; return done; },
     up: () => touch('up'), down: () => touch('down'),
     /** These are the open tool's only when it has a use for them. */
     hold: () => Boolean(meant()?.hold) && touch('hold'), letGo: () => Boolean(meant()?.letGo) && touch('letGo'), talk: () => Boolean(meant()?.talk) && touch('talk'),
@@ -278,6 +289,9 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
       if (tools[open].close?.() !== STAY) return leave();
       if (open) { show(); aloud(); } return true;
     },
+    /** What a tap and a double tap would do on a message of a tool, as does() and close() above carry them out:
+     *  back: to what a question was asked over; forgets: a double tap is taken by a picture in use. */
+    get onMessage() { const back = Boolean(!open && waits() && free()); return { back, forgets: !back && free() && notes().some((n) => n.ends) }; },
     /** Would closing, or a tap, go back to a tool that a question was asked over? */
     get waiting() { return Boolean(!open && waits()); },
     /** A question was called off: the tool it was asked over is back. False when there is none. */

@@ -129,6 +129,9 @@ test('"undo that" stays in an app made at once', async () => {
   const r = await page('ask-text', { text: 'make me an app that counts my squats' }); await page('ask-text', { text: 'goal 30' });
   const u = await page('ask-text', { text: 'undo that' }); assert.deepEqual([u.tool?.do, u.tool?.app.id], ['run', r.tool.app.id], u.reply); assert.match(u.reply, /as it was/);
   assert.equal(r.tool.said, 'counts my squats');
+  await page('ask-text', { text: 'goal 30' }); assert.match((await page('ask-text', { text: 'goal 30' })).reply, /^It is already like that\./);
+  const pc = await page('pc/own-apps-change', { id: r.tool.app.id, request: 'goal 30' });      // on the computer too: nothing is built, and that is said
+  assert.deepEqual([pc.same, pc.made, pc.id], [true, undefined, r.tool.app.id], JSON.stringify(pc));
 });
 
 test('while another app is being made and on the display, nothing said changes or deletes the app under it', async () => {

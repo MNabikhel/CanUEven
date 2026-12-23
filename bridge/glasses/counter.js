@@ -15,7 +15,7 @@ const fill = (s, n) => s.replace('{n}', n);
 
 export default {
   kind: 'counter',
-  create({ now, open, leave, tell }) {
+  create({ now, open, leave, tell, isOpen }) {
     let n = null, lang = 'en', before = null;
     const w = () => inLanguage(WORDS, lang);
     const add = (by) => { n = Math.max(0, Math.min(MOST, (n ?? 0) + by)); };
@@ -41,7 +41,7 @@ export default {
       about: () => (n === null ? null : { kind: 'counter' }),
       empty: () => n === null,
       keeps: () => (n === null ? '' : fill(w().note, n)),
-      forget() { n = before = null; leave(); },
+      forget() { n = before = null; if (isOpen()) leave(); },
       swipes: () => n !== null,
       note: () => (n === null ? '' : fill(w().note, n)),
     };

@@ -112,7 +112,7 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
     if (!wish || wish.length > MAX_REQUEST) return null;
     const was = id ? store.get(id) : null, recipe = was ? recipeChange(id, wish) : recipeFor(wish, lang, new Date(now()));
     if (!recipe) return null;
-    if (recipe.same) { look(id); return { id, name: was.name, change: true }; }       // "goal 20" when it is 20: no model, no new version
+    if (recipe.same) { look(id); return { id, name: was.name, change: true, same: true }; }       // "goal 20" when it is 20: no model, no new version
     const marked = stays === true || builder().workIq === true;           // as it was said: the settings can change below
     const speaks = was?.lang ?? lang, { about, code } = appOf(recipe, speaks);
     const seen = await tryApp({ code, about, lang: speaks, steps: [] }), first = seen.screens[0];      // its first picture; and it is not saved unless it opens
@@ -170,6 +170,14 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
     if (waiting.id === id) waiting = { id: '', until: 0 };
     jobs.get(id)?.stop.abort(); jobs.delete(id); done.delete(id);
     stopped.add(id); if (stopped.size > 50) stopped.delete([...stopped][0]);
+  }
+  /** "Stop", from a person: what really happened. An app that was finished a moment before stays, with its ready
+   *  screen: { finished: true, id, name, change }. */
+  function stop(id) {
+    const d = !busy(jobs.get(id)) && !jobs.has(id) ? done.get(id) : null;
+    if (d) { look(id); return { finished: true, id, name: d.name, change: d.change }; }
+    drop(id);
+    return {};
   }
   /** "Forget everything": what is being made, waits for an answer or did not work goes, with the wish in it, and so do
    *  undone changes. Finished apps stay. A new conversation: what is said next is no answer to a question from before. */
@@ -287,7 +295,7 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
     sketch: sketchOf(job)?.n ?? 0, then: job.then?.text ?? '' });
 
   return {
-    begin, atOnce, recipeChange, answer, expect, answering, look, drop, forget, current: currentApp,
+    begin, atOnce, recipeChange, answer, expect, answering, look, drop, stop, forget, current: currentApp,
     /** Something else was said: "make the text shorter" is not about the app from before any more. */
     passed() { current = { id: '', at: 0 }; under = runner.openNow().at(-1)?.app ?? ''; },
     job: (id) => (jobs.has(id) ? view(jobs.get(id)) : null),

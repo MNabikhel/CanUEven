@@ -37,6 +37,9 @@ export async function look(hands, { language = 'en', now = Date.now() } = {}) {
     quiet(() => hands.feature('GET', 'connect'), {}), quiet(() => hands.feature('GET', 'shortcut'), {}), quiet(() => hands.feature('GET', 'assistant-may'), null),
   ]);
   const where = await quiet(() => hands.where(), 'none');
+  // the papers' names; switched off for the assistant, they are not even read
+  const mayPapers = !(may?.rows ?? []).some((r) => r.id === 'own:papers' && !r.on);
+  const papers = mayPapers ? (await quiet(() => hands.feature('GET', 'papers'), {})).papers ?? [] : [];
   const answers = settings.provider === 'anthropic' ? 'claude' : settings.provider === 'openai' ? 'chatgpt' : where === 'far' ? 'far' : 'here';
   const modelReady = health.llm?.ok === true;
   const phone = phoneOf(pc, now);
@@ -63,6 +66,7 @@ export async function look(hands, { language = 'en', now = Date.now() } = {}) {
       models: (settings.models ?? []).map((m) => String(m.id ?? m).replace(/\p{C}/gu, '')),   // whole: a cut name is no model
     },
     // beside design 7.1, for holds(): never for a cloud model
+    papers: papers.map((p) => ({ id: p.id, name: String(p.name), title: String(p.title ?? '') })),   // never for any model
     away: Boolean(settings.away), assistantMay: Boolean(may),
     off: (may?.rows ?? []).filter((r) => !r.on).map((r) => r.id),          // switched off for the assistant
   };

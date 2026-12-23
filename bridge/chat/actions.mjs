@@ -7,7 +7,7 @@
 //   hearing.language hearing.chinese hearing.better-off hearing.pause hearing.word-add page.language window.own-off
 //   window.shortcut window.shortcut-remove away.off update.check update.forget phone.code phone.way try.simulator apps.list
 //   apps.open apps.build apps.change apps.repair apps.undo apps.redo apps.back apps.builder-local assistant.may connect.list
-//   connect.example connect.encrypted-only connect.cloud-forbid notes.encrypted-only
+//   connect.example connect.encrypted-only connect.cloud-forbid notes.encrypted-only papers.open
 // press: lm.get lm.get-model lm.token answers.cloud answers.key-check answers.key-remove answers.model-cloud work.on work.way
 //   work.server hearing.better hearing.word-remove window.own away.address update.get apps.delete apps.put-away
 //   apps.forget-kept apps.builder notes.delete connect.calendar connect.service connect.again connect.remove
@@ -20,6 +20,7 @@ import { wordsIn } from '../glasses/language.js';
 import { caught } from '../panel/caught.js';
 import { look as lookNow } from './state.mjs';
 import { OFF } from '../features/off.mjs';
+import { papersMeant } from './papers.mjs';
 
 /** With a cloud service that builds apps, these spend money: a press (design 4.4). */
 const SPENDS = new Set(['apps.build', 'apps.change', 'apps.repair']);
@@ -47,6 +48,22 @@ const say = (en, zh, more = {}) => ({ en, zh, ...more });
 const words = (max, optional = false) => ({ words: true, max, ...(optional ? { optional } : {}) });
 const YES_NO = { on: { from: ['yes', 'no'] } };
 const APP = { app: words(60, true) };
+
+// ---- papers ----------------------------------------------------------------------------
+// Opened and marked on My things; way 'text' shows its words there, on this page only. Nothing is deleted here.
+function openPaper(hands, { paper, name, way }) {
+  if (hands.state.off?.includes('own:papers')) return { ...offSaid('Papers', '文件'), place: 'assistant.may' };
+  const found = papersMeant(hands.state.papers, paper ?? name, true);
+  if (!found.length) return say('I do not see a paper by that name. Here are your papers.', '没有找到这个名字的文件。你的文件在这里。');
+  if (found.length > 1) {
+    return say('Which paper do you mean?', '是哪一份文件？', { choose: found.slice(0, 3).map((p) => ({ label: p.name, do: { action: 'papers.open', values: { paper: p.id, ...(way ? { way } : {}) } } })) });
+  }
+  const [p] = found, more = { values: { paper: p.id, ...(way === 'text' ? { text: 'yes' } : {}) } };
+  if (way === 'delete') return say(`Here is "${p.name}". To delete it, press "Delete" beside it, then "Delete it". I never delete from here.`, `这是“${p.name}”。要删除，请按它旁边的“删除”，再按“删掉”。我不会在这里删除。`, more);
+  if (way === 'put-away') return say(`A paper cannot be put away, only deleted. Here is "${p.name}".`, `文件不能收起来，只能删除。这是“${p.name}”。`, more);
+  if (way === 'text') return say(`The text of "${p.name}" is shown under My things. It is not sent anywhere.`, `“${p.name}”的文字显示在“我的内容”里，不会发送到任何地方。`, more);
+  return say(`Here is "${p.name}".`, `这是“${p.name}”。`, more);
+}
 
 // ---- changing a setting, and taking it back --------------------------------------------
 /** Saves body; Take back saves back(before) as long as field(settings) is still what was saved. None without back. */
@@ -79,7 +96,7 @@ export function appsMeant(state, asked, at) {
   return apps.filter((a) => a.name && (a.name.toLowerCase().includes(want) || want.includes(a.name.toLowerCase())));
 }
 /** What is switched off under "What the assistant may use": the answer, with the way to the switch. */
-export const offSaid = (en, zh = en) => say(`Switched off for the assistant: ${en}. You can switch it on in Settings.`, `“${zh}”对助手是关闭的。可以在设置里打开。`);
+export const offSaid = (en, zh = en) => say(`Switched off for the assistant: ${en}. You can switch it on in Settings.`, `“${zh}”对助手已关闭。可以在设置里打开。`);
 /** Runs fn with the one app that is meant; otherwise asks which. */
 async function onApp(hands, id, values, fn) {
   const found = appsMeant(hands.state, values.app, hands.at);
@@ -155,6 +172,13 @@ const GO = { home: 'home.trouble', apps: 'apps.list', things: 'things.notes', co
 const HEARD = { 'en,zh': say('English or Mandarin', '英语或普通话'), en: say('English', '英语'), zh: say('Mandarin', '普通话') };
 
 export const ACTIONS = {
+  // ---- papers -------------------------------------------------------------------------
+  'papers.open': {
+    kind: 'chat', place: 'things.papers', about: 'Open one paper by its name', label: say('Open the paper', '打开文件'),
+    values: { paper: words(40, true), name: words(60, true), way: { from: ['delete', 'put-away', 'text'], optional: true } },
+    run: async (hands, values) => openPaper(hands, values),
+  },
+
   // ---- look ---------------------------------------------------------------------------
   'look.status': look('Check whether everything is working', say('Check everything', '检查一下'), Object.keys(WRONG), say('Everything is working.', '一切正常。')),
   'look.model-trouble': look('Why there is no answer from the model', say('Check the model', '检查模型'), ['no-ai', 'lm-unopened', 'lm-server', 'lm-model', 'lm-too-big'], say('The model is ready.', '模型没有问题。')),
@@ -417,7 +441,8 @@ export const ACTIONS = {
     done: done('It is being changed.', '正在修改。'), holds: (s) => s.building > 0,
     run: (hands, values) => onApp(hands, 'apps.change', values, async (app) => {
       const before = await stamp(hands, app.id);
-      const { id } = await call(hands, 'POST', 'own-apps-change', { id: app.id, request: values.change });
+      const { id, same } = await call(hands, 'POST', 'own-apps-change', { id: app.id, request: values.change });
+      if (same) return say('It is already like that.', '已经是这样了。');
       return { ...BEING_BUILT, work: { id }, job: { id, change: true }, change: id === app.id ? changing(hands, id, before) : undefined };
     }),
   },
@@ -546,9 +571,9 @@ export const ACTIONS = {
   'apps.builder': press('apps.build', 'N2', 'Let a cloud service build the apps', say('Choose who builds apps', '选择谁来做应用'), { holds: (s) => s.builder === 'cloud', done: done('Apps are built by the cloud service now.', '应用现在由云端服务来做。') }),
   'notes.delete': press('things.notes', 'N13', 'Delete notes', say('Delete notes', '删除笔记'), {
     // how many notes there are is not the chat's to read (server.mjs), and "Delete all notes" is there from two on
-    en: 'Each note has a "Delete" button under it. With two or more, "Delete all notes" is below them.', zh: '每条记事下面都有“删除”按钮。有两条以上时，最下面还有“删除全部记事”。',
+    en: 'Press "Delete" under a note, or "Delete all notes" below them. With no notes there is nothing to delete.', zh: '按某条记事下面的“删除”，或最下面的“删除全部记事”。没有记事时，就没有可删的。',
   }),
-  'connect.calendar': press('connect.add', 'N7', 'Connect a calendar', say('Connect a calendar', '连接日历'), { holds: (s) => s.calendar, done: done('Your calendar is connected.', '日历已连接。') }),
+  'connect.calendar': press('connect.calendar', 'N7', 'Connect a calendar', say('Connect a calendar', '连接日历'), { holds: (s) => s.calendar, done: done('Your calendar is connected.', '日历已连接。') }),
   'connect.service': press('connect.add', 'N8', 'Connect a service such as a to-do list', say('Connect a service', '连接服务'), { holds: (s) => s.names.services.length > 0, done: done('It is connected.', '已经连接好。') }),
   'connect.again': press('connect.list', 'N8', 'Sign in to a service again', say('Sign in again', '重新登录'), { tell: NOTHING_CONNECTED }),
   'connect.remove': press('connect.list', 'N12', 'Disconnect a service', say('Disconnect', '断开连接'), { tell: DISCONNECT }),

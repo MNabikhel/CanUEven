@@ -456,14 +456,14 @@ ask: how do i connect my calendar; add my google calendar; show my meetings; out
 问: 怎么连接日历; 连接我的日历; 怎么看我的会议; 苹果日历
 en: On Connectors, copy your calendar's private address from Google, Outlook.com or iCloud and paste it in its field there, never here. CanUEven only reads it.
 zh: 在“连接”页里，从 Google、Outlook.com 或 iCloud 复制日历的私密地址，粘贴到那里的输入框，不要粘贴在这里。CanUEven 只读取。
-place: connect.add
+place: connect.calendar
 
 ## calendar-address
 ask: wrong address for calendar; wrong address; the calendar address does not work; no secret address in google; wrong calendar address; it says that is a web page
 问: 日历地址不对; 找不到私密地址; 日历连不上
 en: In Google it is the Secret address in iCal format. If a work account does not show it, your company does not allow it.
 zh: 在 Google 里要用“iCal 格式的私密地址”。工作账号里看不到，就是公司不允许。
-place: connect.add
+place: connect.calendar
 
 ## calendar-stale
 ask: a meeting is missing; the calendar shows the old time; the calendar did not update; calendar is wrong
