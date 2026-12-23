@@ -1521,7 +1521,7 @@ function heardWiped(wiped = '') {
 }
 /** Work IQ went off: its answers go from the display, from a swipe back, and from the tools, at that moment. */
 function leaveWorkIq() {
-  card = null; lastAsked = { q: '', turn: '' }; tools.forgetAll(); toolButtons();
+  card = null; lastAsked = { q: '', turn: '' }; tools.leaveWorkIq(); toolButtons();
   if (started && !listening && !starting && !closed && !leaving) setTimeout(goHome, 0);   // after this check has drawn the rest
 }
 async function checkHealth() {
