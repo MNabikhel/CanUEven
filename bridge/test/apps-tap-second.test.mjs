@@ -110,3 +110,31 @@ test('what is nested too deep to read is not "nothing saved"', () => {
   setSight(ctx.folder, ctx.cfg, true, 'OpenAI');
   assert.deepEqual(askFirst('What is in my Deep Box app?', ctx), { nothing: true, name: 'Deep Box', long: false });
 });
+
+test('an order about an app that cannot use the AI says why, not "that did not work"', async (t) => {
+  const { far, w } = await on(t);
+  const got = await w.ask('Open my Garden Log app and how do I boil an egg step by step', TOOLS), said = JSON.stringify(got);
+  assert.doesNotMatch(said, /that did not work/i, said);
+  assert.match(said, /sentence of its own/, said);
+  assert.ok(!JSON.stringify(far.asked).includes('Quastelhof'));
+});
+
+test('an order in the same sentence as a question about an app is not dropped in silence', async (t) => {
+  const { far, w, ours } = await on(t);
+  for (const q of ['Add milk to the shopping list and quiz me about my Garden Log app', 'Set a timer for five minutes and what is in my Garden Log app?']) {
+    await w.post('reset');
+    const at = far.asked.length, got = await w.ask(q), line = (await w.post('chat/say', { text: q, language: 'en' }, ours)).text;
+    assert.equal(far.asked.length, at, q);
+    if (got.sight) assert.fail(`${q}: ${got.reply}`);
+    assert.doesNotMatch(line, /Send what your/, line);
+  }
+  const got = await w.ask('Add milk to the shopping list and quiz me about my Garden Log app');
+  assert.match(got.reply ?? '', /Nothing was changed or sent\. Say one thing at a time\./, JSON.stringify(got));
+});
+
+test('after an order about an app, the line speaks of the question, which named none', async (t) => {
+  const { far, w } = await on(t);
+  const at = far.asked.length, got = JSON.stringify(await w.ask('Open my Garden Log app and what goes with fish?', TOOLS));
+  assert.equal(far.asked.length, at, got);
+  assert.match(got, /Your question was not sent: ask it in a sentence of its own\./, got);
+});
