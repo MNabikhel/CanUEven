@@ -11,3 +11,8 @@ editing CanUEven's own files, keeps or turns the switch on; docs/security.md say
 **Read by lane-joined-apps, 07:40: does not hold. It is not in.** When an app's data is damaged or forgotten, the
 earlier answer still goes with a follow-up ("why is that?"). "What is two and two? Keep my Water Log app out of
 it" sends the app: "keep ... out" is not among the no-words.
+
+**Next try (not started), as the main chat put it at 07:40.** A sentence that names an app sends nothing by
+itself. CanUEven asks, with a tap, in the chat, on the phone and on the glasses ("Send what your Water app holds
+to OpenAI?"); only that tap lets out exactly that content with that question, once. The answer is shown and never
+kept in the conversation. "Sent to" is shown only after the request really went out. No word lists, no marks.
