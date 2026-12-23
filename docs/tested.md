@@ -258,6 +258,10 @@ them again by hand.
   chat on the computer sent none of it; an app's own question to the AI did carry what it keeps. Models on
   this computer and on another one (the same machine under another name) read what was found. No real
   cloud service or second computer.
+- **The apps switch and its tap:** stand-ins for OpenAI and Claude that record every request
+  (`bridge/test/apps-tap.test.mjs`), a real browser and Even's simulator. Off, the requests were the
+  same as with no app at all. No real cloud service, no real glasses, and no real model reading what
+  an app saved.
 
 ## Windows paths in answers
 

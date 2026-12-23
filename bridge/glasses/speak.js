@@ -25,7 +25,18 @@ const MOST_MS = 30000, MOST_BYTES = 32000 * 30, START_MS = 8000, HEAR_MS = 90000
  *  note: what to say about the last try, or ''; canRetry: a recording is waiting to be sent again;
  *  words: what the screen says in a state that is not 'ready'. voice(): is there a microphone? Without one the
  *  page's box takes the answer. */
-export function makeSpeaker({ hear, deaf, voice = () => true, post, now, redraw }, got) {
+// While a screen waits for an answer, a new question or an order is not one: it goes where every question goes.
+const ASKED = /^(?:(?:hey|ok|okay|so|please)[\s,]+)*(?:what(?:'s|\s+(?:is|are|do|does|did|can|will|would|should|was|were|time|day|a good|kind of))\b|who(?:'s| is| was)\b|how (?:do|does|can|should|would) (?:i|you|we)\b|how (?:far|tall|old|long) (?:is|does)\b|where (?:is|are|can|do)\b|why (?:is|are|do|does)\b|when (?:is|does|did)\b|(?:(?:can|could|will|would) you )?(?:please )?(?:tell me|give me|show me|define)\b)/i;
+const ORDER = /^(?:(?:hey|ok|okay|so|please)[\s,]+)*(?:(?:(?:can|could|will|would) you )?(?:please )?(?:tell me a joke|set (?:a|an|the|my) |start (?:a |the )?(?:timer|stopwatch)|open \S|remind me\b|turn (?:on|off)\b|translate\b|add .+ (?:to|on) (?:my|the) )|what time is it)/i;
+const ZH_ASKED = /^(?:请|請|那)?(?:告诉我|告訴我|什么是|什麼是|怎么(?!说呢)|怎麼(?!說呢)|为什么|為什麼|谁是|誰是)/u;
+const ZH_ORDER = /^(?:请|請)?(?:(?:给我|給我)?(?:讲|講|说|說)(?:个|個|一个|一個)笑话|(?:给我|給我)?(?:讲|講|说|說)(?:个|個|一个|一個)笑話|现在几点|現在幾點|打开|打開|帮我(?:设|定)|幫我(?:設|定)|(?:设|設|定)(?:个|個|一个|一個)|提醒我|翻译|翻譯)/u;
+/** orders: only what is plainly meant for CanUEven, for a screen where one talks to somebody and asks them things. */
+export function meantElsewhere(text, { orders = false } = {}) {
+  const s = String(text ?? '').replace(/’/g, "'").trim();
+  return ORDER.test(s) || ZH_ORDER.test(s) || (!orders && (ASKED.test(s) || ZH_ASKED.test(s)));
+}
+
+export function makeSpeaker({ hear, deaf, voice = () => true, post, now, redraw, ask, leave }, got, how) {
   let state = 'ready', note = '', chunks = [], bytes = 0, waiting = null, since = 0, turn = 0, lang = 'en', held = 0;   // held: the turn that a hold began
   const w = () => inLanguage(SPEAK, lang);
   const off = () => { turn++; const was = state; state = 'ready'; chunks = []; bytes = 0; if (was === 'starting' || was === 'listening') deaf(); return was; };
@@ -46,6 +57,7 @@ export function makeSpeaker({ hear, deaf, voice = () => true, post, now, redraw 
     if (mine !== turn) return;                                             // the tool was closed meanwhile
     state = 'ready';
     if (problem) note = failure(lang, problem);                                           // the recording waits, to be sent again
+    else if (heard && ask && meantElsewhere(heard, how)) { waiting = null; leave(); ask(heard); return; }
     else { waiting = null; if (heard) got(heard); else note = w().nothing; }
     redraw();
   }

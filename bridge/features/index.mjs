@@ -91,6 +91,7 @@ import { notUsed, inParts } from '../assistant/nothing.mjs';
 import { words } from '../assistant/say.mjs';
 import touch from './touch.mjs';
 import basics from './basics.mjs';
+import reminding from './reminding.mjs';
 import drawn from './drawn.mjs';
 import shape, { aboutShape } from './shape.mjs';
 import captions from './captions.mjs';
@@ -114,6 +115,7 @@ import speech from './speech.mjs';
 import glassapps, { byName } from './glassapps.mjs';
 import shortcut from './shortcut.mjs';
 import { inPlainChinese } from './chinese.mjs';
+import { asMandarin, unsureTime } from './spoken-zh.mjs';
 import { asks, onlyReads, orderFirst, remarked, timesSomething, toldOfEarlier } from './chinese-question.mjs';
 import { sameBreath } from './calledoff.mjs';
 import size from './size.mjs';
@@ -128,6 +130,7 @@ import { stopwatch, counter } from './counting.mjs';
 export const FEATURES = [
   older,                                   // timers and a list kept from before: only their number is known here
   sameBreath,                              // "三点提醒我开会，算了": first of all, before what would set it
+  reminding,                               // "记得叫我二十分钟后关火": a reminder still, never a note, and not two orders
   wholly,                                  // a sentence with several orders and a take-back in it: before anything sees a half of it
   takeback,                                // "never mind" right after an order: that order, and no older one
   partOff,                                 // one part is switched off: the rest is done, and that part named
@@ -182,13 +185,21 @@ const TEXT_ZH = /^(?:请|請|麻烦|麻煩|帮我|幫我|帮忙|幫忙|给我|�
 // still an order: "write milk on my list", "write down: call Sam", "write a shopping list", 写下, 写到清单上
 const STILL_EN = /\bwrite (?:(?:this|that|it) )?down\b|^(?![^,]*\b(?:message|note|e-?mail|letter|apology|reply|poem|story|because|saying|asking|telling)\b)[^,]*\bwrite\b.{0,60}\b(?:on|to|onto|in|into) (?:my|the|our) (?:[\w-]+ )?list(?: please)?[.!]*$|\bwrite (?:(?:me|us) )?(?:a|my|the) (?:[\w-]+ ){0,2}list\b(?! of (?:reasons|ideas))/i;
 const STILL_ZH = /(?:写|寫)(?:下|到|进|進|在|上)|(?:写|寫)(?:一)?(?:个|個|张|張|份)[^，,。]{0,8}(?:清单|清單|单子|單子)/u;
+// "I should make a shopping list later" tells of a list to come: none is made now
+const SOME_TIME = /^(?:(?:later|tomorrow|sometime),? i(?:'ll| will| should| need to| have to)? (?:make|write) [^,:]*\blist|i (?:should|need to|have to|must) (?:make|write) [^,:]*\blist (?:later|tomorrow|sometime))[.!]*$|^(?:晚点|晚點|回头|回頭|待会儿?|等会儿?|改天|下次|有空)我?(?:要|得|想|该)?(?:去)?(?:做|写|寫|列|弄)(?:一)?(?:个|個|份|张|張)?.{0,4}(?:清单|清單|单子)(?:吧|了)?[。.！!]*$/iu;
 function asksForText(text) {
   const s = String(text ?? '').trim();
+  if (SOME_TIME.test(s)) return true;
   if (TEXT_EN.test(s)) return !STILL_EN.test(s);
   return TEXT_ZH.test(s) && !STILL_ZH.test(s);
 }
 export async function featureFor(text, ctx, features = FEATURES) {
   ctx.features ??= FEATURES;                                              // talk.mjs asks them again, in plain words
+  // Cantonese and everyday ways of saying a wish, in the words the rules know (spoken-zh.mjs)
+  const unsure = unsureTime(text);
+  if (unsure) return { feature: { name: 'basics', run: async () => ({ reply: await ctx.script(unsure) }) }, asked: {} };
+  const usual = asMandarin(text);
+  if (usual !== text) { text = usual; ctx.text = usual; }
   // Chinese: a question changes nothing, and a length of time only told about starts no timer (chinese-question.mjs)
   const question = !ctx.maker?.answering?.() && await asks(text), remark = await remarked(text), order = question && await orderFirst(text);
   const earlier = await toldOfEarlier(text);

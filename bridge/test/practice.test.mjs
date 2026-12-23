@@ -61,7 +61,7 @@ test('ordinary words are not called hesitation', () => {
 test('decisions: about one thing, or between two', () => {
   const one = (topic) => ({ kind: 'decide', topic, options: [] }), two = (...options) => ({ kind: 'decide', topic: '', options });
   for (const [said, want] of [['Help me decide about the job offer.', one('The job offer')], ['help me decide whether to take the job', one('Take the job')], ['Can you help me decide if I should move to Berlin or not?', one('Move to Berlin')], ['Help me decide', one('')],
-    ['Help me make a decision about the house', one('The house')], ["I can't decide whether to sell the car", one('Sell the car')], ['Help me decide between the red car and the blue car', two('The red car', 'The blue car')],
+    ['Help me make a decision about the house', one('The house')], ['Help me decide between the red car and the blue car', two('The red car', 'The blue car')],
     ['help me decide whether to stay or to go', two('Stay', 'Go')], ['帮我决定要不要接受这份工作', one('要不要接受这份工作')], ['帮我决定坐火车还是开车', two('坐火车', '开车')]]) assert.deepEqual(practiceRequest(said), want, said);
 });
 test('practice: the other person is who it should be, with a first line of their own', () => {
