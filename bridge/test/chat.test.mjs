@@ -8,6 +8,7 @@ import { ACTIONS, checked, kindOf } from '../chat/actions.mjs';
 import { makeBacks, TAKE_BACK_MS } from '../chat/back.mjs';
 import { look, trouble, forCloud } from '../chat/state.mjs';
 import { watched } from './fixtures/watch.mjs';
+import { setupHelp } from '../chat/setup.mjs';
 
 // ---- stand-ins -----------------------------------------------------------------------
 const PRESS = Object.keys(ACTIONS).filter((id) => ACTIONS[id].kind === 'press');
@@ -434,4 +435,27 @@ test('the made-up calendar is 示例 to a Chinese screen', async () => {
   s.hands.feature = async (m, name, b) => (name === 'connect' ? { list: [{ id: 'example', name: 'Sample', kind: 'example' }] } : feature(m, name, b));
   assert.deepEqual((await look(s.hands, { language: 'zh' })).names.services, [{ id: 'example', name: '示例' }]);
   assert.deepEqual((await look(s.hands, { language: 'en' })).names.services, [{ id: 'example', name: 'Sample' }]);
+});
+
+test('a plea for help with setting up is answered from the written help, and an order is left alone', () => {
+  for (const [said, id] of [['How do I set up LM Studio?', 'lm-setup'], ['Which model should I choose?', 'which-model'], ['What can the assistant do?', 'what-can-you-do'],
+    ['api kye where', 'api-key'], ['手机连不上啊', 'wrong-wifi'], ['我电脑16G内存能跑多大的模型', 'model-size'], ['can claude see what is in my apps?', 'apps-cloud']]) assert.equal(setupHelp(said), id, said);
+  for (const said of ['add lm studio to my list', 'remind me to update the report', '提醒我更新报告', 'what is the capital of France', 'tell me a joke']) assert.equal(setupHelp(said), '', said);
+});
+
+test('typed "undo" takes back the last thing done, and never reaches past it', async () => {
+  const s = standIn();
+  await s.engine.act({ action: 'answers.think', values: { on: 'yes' } });
+  s.world.settings.away = true;
+  await s.engine.act({ action: 'away.off', values: {} });
+  await s.engine.say({ text: 'undo', language: 'en' }, {});
+  assert.deepEqual(s.did.other, ['away off', 'away back']);
+  await s.engine.say({ text: 'undo', language: 'en' }, {});
+  assert.equal(s.world.settings.think, true);
+});
+
+test('praise with an app open changes nothing', async () => {
+  const s = standIn();
+  for (const text of ['great, I love the colors', '太棒了', 'thanks, that is nice']) await s.engine.say({ text, language: 'en', at: { screen: 'apps', app: 'a1' } }, {});
+  assert.deepEqual(s.did.featured.filter(([w]) => w.startsWith('POST')), []);
 });
