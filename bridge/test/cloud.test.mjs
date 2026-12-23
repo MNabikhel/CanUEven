@@ -634,6 +634,10 @@ test('the computer\'s chat: with no credit it says why with "Ask again", and tha
     await ask(b.port, 'hi');
     const none = (await say('what is the capital of France?')).line;
     assert.match(none.text, /^The OpenAI account is out of credit\./);
+    for (const asked of ['how do I change the language?', 'how do I get a new code?', 'why is it so slow?', 'can I use it offline?', 'how do I update?']) {
+      const { text } = (await say(asked)).line;
+      assert.doesNotMatch(text, /^The OpenAI account is out of credit|^No AI is chosen/, asked);   // the written help, as ever
+    }
     assert.deepEqual(none.choose, [{ label: 'Ask again', say: 'what is the capital of France?' }]);
     Object.assign(openai, { status: 200, code: '' });
     assert.match((await say('what is the capital of France?')).line.text, /Paris\./);
