@@ -33,15 +33,15 @@ async function call(route, init = {}) {
 // page is loaded. A wish says since when its fields have been so (CanUEven believes no older word for it).
 let cleanSince = Date.now();
 const WISH = /^(apps(\/\w+\/change)?|pc\/own-apps-(build|change))$/;
-const posted = (route, data) => call(route, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(WISH.test(route) ? { ...data, stays: data?.stays === true, since: cleanSince } : data ?? {}) });
 /** In the day after Work IQ was on, a cloud builder gets the words only after the person has read them and pressed. */
-async function post(route, data) {
+const post = async (route, data) => {
   try { return await posted(route, data); } catch (e) {
     if (!e.look) throw e;
     if (!await readFirst(e.look)) throw new Error('Nothing was sent.');
     return posted(route, { ...data, look: e.look.look });
   }
-}
+};
+const posted = (route, data) => call(route, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(WISH.test(route) ? { ...data, stays: data?.stays === true, since: cleanSince } : data ?? {}) });
 function readFirst({ to, words, until }) {
   return new Promise((done) => {
     const box = document.createElement('dialog'), make = (tag, text, className = '') => Object.assign(document.createElement(tag), { textContent: text, className });

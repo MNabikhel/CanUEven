@@ -209,6 +209,28 @@ try {
     await page.close();
   }
 
+  // Work IQ switched off and ChatGPT chosen in one save: the work answer goes from the phone page at once, and the page says where questions go
+  {
+    await workIq(false);                        // the stand-in has no Work IQ to answer with: asked first, then switched on
+    const page = await browser.newPage({ viewport: { width: 420, height: 900 } });
+    await page.goto(at); await sleep(2500);
+    if (!await page.locator('#q').isVisible()) await page.locator('#to-type').click();
+    await page.locator('#q').fill('what did Uniform21 say'); await page.locator('#s').click();
+    const seen = () => page.evaluate(() => document.body.innerText);
+    for (let i = 0; i < 40 && !(await seen()).includes('NAME: Walk'); i++) await sleep(250);
+    assert.ok((await seen()).includes('NAME: Walk'), await seen());
+    await workIq(true); await sleep(33000);                                 // the page hears that it is on
+    assert.match(await page.title(), /Work IQ/);
+    assert.equal((await post('settings', { workIq: false, provider: 'openai', cloudOk: true })).status, 200);
+    await sleep(6000);
+    for (const key of ['ArrowUp', 'ArrowUp', 'ArrowDown']) await page.keyboard.press(key);
+    await sleep(500);
+    assert.ok(!(await seen()).includes('NAME: Walk'), await seen());
+    assert.match(await page.title(), /cloud AI/);
+    results.push(['the work answer and the page\'s words after switching off', 0, 0]);
+    await page.close();
+  }
+
   for (const [name, got, want] of results) console.log(`${got === want ? 'ok  ' : 'FAIL'} ${name}: ${got} at the cloud service (expected ${want})`);
   assert.deepEqual(results.filter(([, got, want]) => got !== want), []);
 } catch (e) {

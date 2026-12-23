@@ -1506,6 +1506,11 @@ function heardWiped(wiped = '') {
   wipedSeen = wiped;
   if (clear) { card = null; lastAsked = { q: '', turn: '' }; tools.forgetAll(); toolButtons(); }
 }
+/** Work IQ went off: its answers go from the display, from a swipe back, and from the tools, at that moment. */
+function leaveWorkIq() {
+  card = null; lastAsked = { q: '', turn: '' }; tools.forgetAll(); toolButtons();
+  if (started && !listening && !starting && !closed && !leaving) setTimeout(goHome, 0);   // after this check has drawn the rest
+}
 async function checkHealth() {
   const mine = ++healthAsked;
   let now = null, failed = null;
@@ -1519,9 +1524,11 @@ async function checkHealth() {
     health = now;
     // typed while Work IQ was on: not left in the box once it is off, for what is typed there can go to a cloud builder
     seenWorkIqAt ??= health.workIqAt ?? 0;
-    if ((health.workIqAt ?? 0) > seenWorkIqAt && !health.workIq?.on) $('q').value = '';
+    const workIqLeft = (health.workIqAt ?? 0) > seenWorkIqAt && !health.workIq?.on;
+    if (workIqLeft) $('q').value = '';
     if (!health.workIq?.on) seenWorkIqAt = health.workIqAt ?? 0;
     heardWiped(health.wiped);
+    if (workIqLeft) leaveWorkIq();
     const cloud = health.llm.cloud ? health.llm.provider : '', far = cloud || ![undefined, 'here', 'network'].includes(health.llm.at);   // a cloud service instead of LM Studio
     check('c-llm', health.llm.ok, health.llm.ok ? `Model: ${health.llm.model}${cloud ? ` (cloud: ${cloud})` : ''}` : `Model: ${health.llm.error}`);
     const work = Boolean(health.workIq?.on);                               // answers can hold company information
@@ -1561,6 +1568,8 @@ setInterval(async () => {
   await checkHealth();
   await upToDate();
 }, BEAT_MS);
+// while Work IQ is on, its switching off is heard of within seconds, also on a page nobody looks at
+setInterval(() => { if (health?.workIq?.on && !closed) checkHealth().then(upToDate); }, 3000);
 /** After a check: the first screen, and a "not ready" of CanUEven's own that is on the display, say how it
  *  is now, whichever check saw it first. An answer or a problem from a question stays in view. */
 async function upToDate() {
