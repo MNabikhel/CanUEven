@@ -90,9 +90,10 @@
   /* the touchpad is on the glasses: without them there is nothing to touch */
   body:has(#low:is([data-glasses="browser"], [data-glasses="refused"])) #touch { display: none; }
   #checks { display: grid; gap: 4px; }
-  .bad::before { content: "Not ready  "; font-weight: 600; color: var(--stop); }
-  :lang(zh) .bad::before { content: "未就绪  "; }
-  :lang(zh-Hant) .bad::before { content: "未就緒  "; }
+  /* while something is not ready, only that is listed */
+  #checks:has(.bad) .ok { display: none; }
+  /* opened with the phone's camera: the way on to the glasses comes alone */
+  body:has(#next:not([hidden])) :is(#sayings, #more-say) { display: none; }
   .lang { min-height: 48px; min-width: 44px; text-align: left; color: var(--soft); }
 
   /* ---- the buttons, always in view. data-show says which of them (glasses/phone.js) ---- */
@@ -154,13 +155,12 @@
 <main id="middle" tabindex="-1">
 <!-- opened with the phone's camera: the way on to the Even app -->
 <section id="next" aria-labelledby="next-head" hidden>
-  <h2 id="next-head">This phone reaches your computer. Now the glasses:</h2>
+  <h2 id="next-head">Connected. Now the glasses:</h2>
   <ol>
     <li><span>Sign in once at <a href="https://hub.evenrealities.com" target="_blank" rel="noopener noreferrer">hub.evenrealities.com</a> with your Even account.</span></li>
     <li><span>Close the Even app fully and open it again.</span></li>
-    <li><span>In the Even app: Even Hub, Scan QR. Scan the same code.</span></li>
+    <li><span>In the Even app, open Even Hub, tap Scan QR and scan the same code.</span></li>
   </ol>
-  <p class="soft">Then close this page.</p>
 </section>
 <p id="cloud" hidden></p>
 <p id="photo-off" class="small soft" hidden>Pictures work only with LM Studio on your computer.</p>
@@ -190,6 +190,7 @@
         <li id="c-llm">Model: checking...</li>
         <li id="c-stt">Hearing: checking...</li>
         <li id="c-glasses">Glasses: checking...</li>
+        <li id="c-clock" hidden></li>
       </ul></div></details>
     <!-- one word: the other language -->
     <button id="lang-en" class="lang" lang="en" hidden>English</button><button id="lang-zh" class="lang" lang="zh">中文</button>
@@ -282,7 +283,9 @@ async function send(route, init, timeoutMs, read, stop = null) {
 // into text, then up to 240 s for Work IQ), so that the computer's own message gets through.
 function call(route, init = {}, timeoutMs = 330000) {
   return send(route, init, timeoutMs, async (r) => {
-    const body = await r.json().catch(() => ({}));
+    // "all is well" with nothing CanUEven would say: another program answers at its address
+    const body = await r.json().catch(() => null);
+    if (!body) throw new Error(CANT_REACH);
     if (body.error) throw new Error(body.error);
     return body;
   });
@@ -295,8 +298,9 @@ const phoneZone = () => { try { return Intl.DateTimeFormat().resolvedOptions().t
 function callAsk(route, init, onEvent, timeoutMs = 330000) {
   return send(`${route}${route.includes('?') ? '&' : '?'}stream=live&zone=${encodeURIComponent(phoneZone())}`, init, timeoutMs, async (r) => {
     if (!(r.headers.get('content-type') || '').includes('ndjson')) {
-      const body = await r.json().catch(() => ({}));
-      if (body.error) throw new Error(body.error);
+      const body = await r.json().catch(() => null);
+      if (body?.error) throw new Error(body.error);
+      if (!body || !['reply', 'heard', 'resend'].some((k) => k in body)) throw new Error(CANT_REACH);
       return body;
     }
     let rest = '', done = null;
@@ -823,7 +827,7 @@ async function ask(route, init, { question = '', again = '', whole = null } = {}
     if (wrote && (!how || how === 'more')) {
       // the computer keeps what it had written then; before "more", the answer is there in any case
       const stopped = how === 'more' || [STOPPED, LOST, TOO_SLOW].includes(problem.message);
-      Object.assign(card, { parts: [...card.parts, card.fresh], fresh: '', writing: false, turn: stopped ? card.turn : '', note: problem.message === STOPPED ? wordsFor(card.lang).stopped : wordsFor(card.lang).cut });
+      Object.assign(card, { parts: [...card.parts, card.fresh], fresh: '', writing: false, turn: stopped ? card.turn : '', broken: !stopped, note: problem.message === STOPPED ? wordsFor(card.lang).stopped : wordsFor(card.lang).cut });
       menuLang = card.lang; menuChinese = isChinese(card.parts.at(-1));
       if (!closed) await showCard();
       problem.shown = true;
@@ -896,7 +900,7 @@ async function turn(route, init, { question = '', again = '', spoken = false, wh
     }
     if (!closed && !stopped) arrived(e.shown ? LATE_MS : LATE_LONG_MS);      // whoever stopped it has had that tap
     if (spoken && !stopped && ![CANT_REACH, KEY_WRONG].includes(e.message)) report({ asked: 'failed' });
-    if ([CANT_REACH, KEY_WRONG].includes(e.message)) checkHealth();         // nothing on the page says any longer that all is well
+    if (!stopped) checkHealth().then(upToDate);    // what went wrong may last (no credit, no model): a double tap must not say "ready"
     if (!closed) say(e.message);
     st(e.message, stopped ? 'stopped' : errorNote(e.message));
   }
@@ -1252,7 +1256,7 @@ async function change(how) {
   replacing = ''; finishing = null;
   if (tools.open) return notThis();
   endTool();
-  if (!card?.turn) return card ? show(wordsFor(card.lang).gone, { talks: true }) : showShort('noAnswer');
+  if (!card?.turn) return card ? show(wordsFor(card.lang)[card.broken ? 'broken' : 'gone'], { talks: true }) : showShort('noAnswer');
   working(true); st('Asking the model...', 'asking again');
   try {
     await turn('ask-again', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ how, turn: card.turn }) }, { again: how });
@@ -1430,11 +1434,13 @@ let healthAsked = 0, healthSeen = 0;
 async function checkHealth() {
   const mine = ++healthAsked;
   let now = null, failed = null;
+  const asked = Date.now();
   try { now = await call('health', {}, 60000); } catch (e) { failed = e; }
   if (mine < healthSeen) return health;
   healthSeen = mine;
   try {
     if (failed) throw failed;
+    if (!now?.llm || !now?.stt) throw new Error(CANT_REACH);        // another program answers at this address
     health = now;
     const cloud = health.llm.cloud ? health.llm.provider : '', far = cloud || ![undefined, 'here', 'network'].includes(health.llm.at);   // a cloud service instead of LM Studio
     check('c-llm', health.llm.ok, health.llm.ok ? `Model: ${health.llm.model}${cloud ? ` (cloud: ${cloud})` : ''}` : `Model: ${health.llm.error}`);
@@ -1447,8 +1453,14 @@ async function checkHealth() {
     if (goes.join() !== goesTo) $('cloud').replaceChildren(...goes.map((s) => `${s} `));   // a sentence each: that is how phone.js finds their Chinese
     goesTo = goes.join();
     ownLanguage();
+    // a wrong clock makes reminders, "today" on the calendar and secure connections go wrong, and nothing else names it
+    // the computer read its clock between the question and now: a phone that slept in between has not found a wrong one
+    const off = Number.isFinite(health.now) && (health.now < asked - 10 * 60000 || health.now > Date.now() + 10 * 60000);
+    $('c-clock').hidden = !off;
+    if (off) check('c-clock', false, "The date or time differs between the computer and this phone. Set both to set the time automatically, then look again.");
+    else $('c-clock').className = 'ok';       // not shown; "Everything works" asks every line of the list
     check('c-stt', health.stt.ok, health.stt.ok ? 'Hearing: ready' : `Hearing: ${health.stt.error}`);
-  } catch (e) { health = null; check('c-llm', false, `Model: ${e.message}`); check('c-stt', false, 'Hearing: unknown'); }
+  } catch (e) { health = null; check('c-llm', false, e.message); check('c-stt', true, ''); }
   wayOn();
   return health;
 }
@@ -1502,8 +1514,8 @@ if (glasses) check('c-glasses', true, 'Glasses: connected');
 else {
   $('talk-row').hidden = true;
   $('hint').textContent = 'The answer appears here, as it would on the glasses:';
-  if (state === 'refused') check('c-glasses', false, 'Glasses: the Even app is open, but the glasses did not take the page. Check in the Even app that the glasses are connected, then scan the code again.');
-  else $('c-glasses').textContent = 'Glasses: not connected. This is an ordinary browser, which is fine for a test. For the glasses, scan the QR code that the app on the computer shows, with the Even app.';
+  if (state === 'refused') check('c-glasses', false, 'Glasses: not showing CanUEven. Check in the Even app that they are connected, then scan the code again.');
+  else $('c-glasses').textContent = 'Glasses: not connected. To use them, scan the QR code on your computer with the Even app.';
 }
 wayOn();
 

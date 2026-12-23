@@ -1,8 +1,0 @@
-// numbers of a round.js run, by round and group, from its journal; faults in words only for w
-import fs from 'node:fs'; const [j, show, only]=process.argv.slice(2); const by={}; const seenIds={};
-const L=fs.readFileSync(j,'utf8').trim().split('\n').map(JSON.parse);
-const prompts={}; for(const r of L){ const a=r.result?.apps; if(!a) continue; const small=a.length&&fs.existsSync('x')?0:0; const key=r.key??''; (by.all??=[]).push(...a.map(x=>({...x,agent:r.agentId}))); }
-for (const x of by.all??[]) { const f=`${j.replace(/journal\.jsonl$/,'')}agent-${x.agent}.jsonl`; if(!(x.agent in prompts)){const t=fs.readFileSync(f,'utf8').slice(0,20000); prompts[x.agent]=t.match(/Round folder: (\w+)/)?.[1]??'?';} x.round=prompts[x.agent]; }
-const c=(s,k,v)=>s.filter(x=>x[k]===v).length;
-for(const r of [...new Set((by.all??[]).map(x=>x.round))]) for(const g of ['w','h','n','']){ const ids=only?only.split(','):null; const s=by.all.filter(x=>x.round===r&&x.id.startsWith(g)&&(!ids||ids.includes(x.id))&&!['h08','h11'].includes(x.id)); if(!s.length)continue; const F=s.flatMap(x=>x.faults); console.log(r,g||'all',s.length,'good',c(s,'good',true),...['meant','drawn','first','keeps','touches','honest'].map(k=>`${k} ${['yes','partly','no','none'].map(v=>c(s,k,v)).join('/')}`),'major',F.filter(x=>x.severity==='major').length,'minor',F.filter(x=>x.severity==='minor').length,'faultless',s.filter(x=>!x.faults.length).length);}
-if(show) for(const x of (by.all??[]).filter(x=>x.id[0]==='w'&&x.round===show)) for(const f of x.faults) console.log(x.id,x.good?' ':'X',f.severity==='major'?'MAJOR':'minor','-',f.what);

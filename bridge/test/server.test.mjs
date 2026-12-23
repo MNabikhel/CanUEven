@@ -424,11 +424,9 @@ test('opening or reloading a screen by its name in the address leaves the menu i
 
 test("the room kept clear for Settings' Save bar is kept only on Settings, so Try it opens at its top", () => {
   const html = fs.readFileSync(path.join(here, '..', 'panel.html'), 'utf8').replace(/\/\*[^]*?\*\//g, '');
-  const rules = [...html.matchAll(/([^{}]*)\{[^{}]*scroll-padding[\w-]*\s*:/g)].map((m) => m[1].trim().split(/\s*,\s*/));
-  assert.match(html, /scroll-padding-bottom:\s*[1-9]\d*px/, 'Settings keeps a field reached with Tab clear of its Save bar');
-  for (const selectors of rules) {
-    for (const s of selectors) assert.match(s, /^(main|html):has\(#settings:not\(\[hidden\]\)\)$/, s);
-  }
+  assert.match(html, /#settings :is\([^{}]*\{ scroll-margin-bottom: calc\(var\(--chat-h, 0px\) \+ 120px\)/, 'Settings keeps a field reached with Tab clear of its Save bar');
+  // as scroll padding of the whole page it also moved screens that have no Save bar, and the page when the chat's field was used
+  assert.doesNotMatch(html, /scroll-padding/);
 });
 
 test('the screen links to the guides it names and promises only what CanUEven does', () => {
@@ -448,8 +446,8 @@ test('the screen links to the guides it names and promises only what CanUEven do
   // LM Studio's server is started once, at start, or by the button: never again by itself.
   assert.doesNotMatch(js, /starts it by itself/);
   assert.match(html, /id=\"own-window\"[\s\S]{0,500}Used from the next start/);
-  // On the Apps screen "the app" is the one being built, so say what can be used meanwhile.
-  assert.match(js, /Meanwhile you can keep using CanUEven and the glasses\./);
+  // On the Apps screen "the app" is the one being built, so say that the rest can still be used.
+  assert.match(js, /You can keep using CanUEven\./);
 });
 
 test('a typed question goes to the loaded chat model, not the embedding model', async () => {
@@ -630,6 +628,24 @@ test('speech: when the bridge is stopped while the command is still listening, t
     try { process.kill(Number(fs.readFileSync(pidFile, 'utf8'))); } catch { /* gone, as it should be */ }
     fs.rmSync(pidFile, { force: true }); await b.done();
   }
+});
+
+test('speech: a recording whose question was given up while it waited is not listened to', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-given-up-')), ran = path.join(dir, 'ran'), stt = path.join(dir, 'stt.mjs');
+  fs.writeFileSync(stt, `import fs from 'node:fs'; fs.appendFileSync(${JSON.stringify(ran)}, 'x'); await new Promise((r) => setTimeout(r, 1500)); console.log('what is two and two');`);
+  const b = await ownBridge(`"${process.execPath}" "${stt}"`);
+  const runs = () => { try { return fs.readFileSync(ran, 'utf8').length; } catch { return 0; } };
+  const give = () => { const r = http.request({ host: '127.0.0.1', port: b.port, method: 'POST', path: k('ask-audio'), headers: asPhone(b.port) }); r.on('error', () => {}); r.end(testTone()); return r; };
+  try {
+    const first = give();
+    for (let i = 0; i < 100 && !runs(); i++) await new Promise((r) => setTimeout(r, 50));
+    const second = give();                                              // waits for the first
+    await new Promise((r) => setTimeout(r, 300));
+    second.destroy(); first.destroy();
+    const third = await request(b.port, 'POST', k('ask-audio'), { headers: asPhone(b.port), body: testTone() });
+    assert.equal(third.status, 200);
+    assert.equal(runs(), 2, 'the one that was under way, and the one still wanted');
+  } finally { await b.done(); fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
 test('speech: a command that cannot even be started gives a message, and the recording is removed', async () => {

@@ -42,7 +42,7 @@ function webDriver({ connection, saveAuth }) {
   const client = serviceClient(secret.address, {
     name: connection.name,
     async key({ again }) {
-      if (!auth && again) throw plain(`${connection.name} does not accept its key any more. On the computer, under Connectors, disconnect it and connect it again with a new key.`, 'sign-in', 401);
+      if (!auth && again) throw Object.assign(plain(`${connection.name} does not accept its key any more. On the computer, under Connectors, disconnect it and connect it again with a new key.`, 'sign-in', 401), { sent: false });
       if (!auth) return secret.key ?? '';
       if (again || stale(auth.keys)) {
         // one at a time: a service takes back both keys when an old one is used twice
@@ -90,9 +90,14 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS, slow
     catch (e) {
       if (e.code === 'sign-in' && store.find(c.id)?.made === c.made) {
         const o = open.get(c.id); if (o && e.challenge) o.again = e.challenge;
-        if (!c.needs) change(c.id, (x) => { x.needs = 'sign-in'; });
+        // read again: the mark in hand can be one that was taken off a moment ago
+        if (!store.find(c.id).needs) change(c.id, (x) => { x.needs = 'sign-in'; });
       }
       e.message = hider(store.find(c.id))(hider(c)(e.message));
+      // connected once, so the address was right: a web page or a turn elsewhere is something in between, often a network's sign-in
+      if (e.page) e.message = `${c.name} sent a web page instead of an answer. If this network has a sign-in page, sign in there, then ask again. If not, look in its help pages for a new address.`;
+      // what a program printed as it stopped is for whoever wrote it
+      if (c.kind === 'program' && e.gone) e.message = `The program "${c.name}" stopped. Ask again. If it stops again, check on the computer that it is still installed.`;
       // the owner knows it by its name: "Todoist did not answer", not the address behind it
       if (c.kind === 'web' && ['slow', 'unreachable'].includes(e.code) && c.secret?.address) e.message = e.message.replaceAll(new URL(c.secret.address).host, c.name);
       throw e;
@@ -118,11 +123,18 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS, slow
       throw Object.assign(ours(), e.sent === false ? { sent: false } : {});
     } finally { clearTimeout(limit); clearTimeout(slow); }
   }
-  const rawTools = (c, { signal = null, fresh = false, onSlow = null } = {}) => at(c, async (o) => {
-    if (!o.tools || fresh) o.tools = listed(await within(c, signal, onSlow, (s) => o.driver.tools({ signal: s, fresh })));
+  const rawTools = async (c, { signal = null, fresh = false, onSlow = null } = {}) => {
+    const o = driverOf(c);
+    // only a list that was really asked for says that the way is open: not the one kept here, nor a calendar's, which asks nothing
+    if (!o.tools || fresh || o.old) {
+      const again = fresh || Boolean(o.old);
+      const ask = async () => listed(await within(c, signal, onSlow, (s) => o.driver.tools({ signal: s, fresh: again })));
+      o.tools = c.kind === 'calendar' ? await ask() : await at(c, ask);
+      o.old = false;
+    }
     const first = hider(c, false), now = hider(store.find(c.id), false), hide = (s) => now(first(s));
     return o.tools.filter((t) => hide(t.name) === t.name).map((t) => clean(t, hide));
-  });
+  };
   const known = (c, tool) => Object.hasOwn(c.seen, tool.via ?? tool.name);
   /** Only looks: it says so, its name does not say otherwise, and it said so already when the owner connected it. */
   const readsNow = (c, tool) => onlyReads(tool) && c.seen[tool.via ?? tool.name] !== 'changes';
@@ -134,7 +146,7 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS, slow
   });
 
   function count(who) {
-    const t = now(), mine = (used.get(who) ?? []).filter((x) => t - x < 60000);
+    const t = now(), mine = (used.get(who) ?? []).filter((x) => x <= t && t - x < 60000);    // later than now: the clock was set back
     if (mine.length >= PER_MINUTE) throw plain('That asks a connected service too often. Wait a minute.', 'too-many', 429);
     mine.push(t); used.set(who, mine);
     if (used.size > 200) for (const [k, v] of used) if (t - v.at(-1) > 60000) used.delete(k);
@@ -254,6 +266,8 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS, slow
 
     /** Use a tool: { text, data }. See api.md. */
     async call(id, name, args = {}, { by = null, confirm = null, signal = null, encrypted = false, onSlow = null, saw = null } = {}) {
+      let asked = false;
+      try {
       api.mayShow({ encrypted });
       let { c, tool } = await usable(id, name, signal, false, onSlow);
       // before a change the list is asked for again: the service may have changed the tool since the owner was shown it
@@ -271,8 +285,11 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS, slow
       }
       if (signal?.aborted) throw plain('Stopped.', 'stopped');
       let r;
+      asked = true;
       try { r = await at(c, (o) => within(c, signal, onSlow, (s) => o.driver.call(name, sent, { signal: s }))); }
       catch (e) {
+        // the service said no to the request itself: its tools may have changed, so the list is asked for again next time
+        if (e.rpc !== undefined && open.has(c.id)) open.get(c.id).old = true;
         // Asked to change something, and no answer: nobody knows. Say so, and do not try again by yourself.
         if (!reads && (e.unsure || ['slow', 'unreachable', 'too-big'].includes(e.code)) && e.sent !== false) throw plain(`${c.name} gave no proper answer. It may have been done all the same: look in ${c.name} before you ask for it again.`, e.code, 502);
         throw e;
@@ -287,6 +304,8 @@ export function makeConnectors(folder, { now = Date.now, drivers = DRIVERS, slow
       if (r?.failed) throw plain(`${c.name} could not do that. It said: ${whyNot(seenAll(r.data ?? null, secretsIn), text) || 'nothing'}`, 'failed', 502);
       if (reads) remember(c, name, sent, { data: r?.data === undefined ? null : seenAll(r.data, (x) => secretsIn(x)), text });
       return { text: long ? `${text.slice(0, MOST_TEXT)}\n[The rest was cut off.]` : text, data: r?.data === undefined || long ? null : seenAll(r.data, (x) => secretsIn(x)) };
+      // unchanged: nothing can have happened there, and the person may be told so
+      } catch (e) { if (!asked || e.sent === false) e.unchanged = true; throw e; }
     },
 
     /** What a tool that changes something would do, without doing it: the same plan confirm() is given. */

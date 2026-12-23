@@ -12,9 +12,9 @@ export default {
     const all = make('button', { type: 'button', id: 'words-remove-all', className: 'btn', textContent: 'Remove all', hidden: true });
     const sure = make('div', { className: 'ask-first', hidden: true });
     const form = make('form', { id: 'words-form' },
-      make('label', { className: 'small soft over', htmlFor: 'words-word', textContent: 'A name or a word, written the way you want to see it' }), make('div', { className: 'field' }, word, add),
-      make('label', { className: 'small soft over', htmlFor: 'words-heard', textContent: 'What the glasses showed instead (you can leave this empty)' }), make('div', { className: 'field plain' }, heard),
-      make('p', { className: 'small soft', textContent: 'They are used from your next question on. Fill this in for a word that still comes out wrong, for example Siobhan, shown as "shivawn". Put a comma between two or more.' }));
+      make('label', { className: 'small soft over', htmlFor: 'words-word', textContent: 'A name or word, spelled your way' }), make('div', { className: 'field' }, word, add),
+      make('label', { className: 'small soft over', htmlFor: 'words-heard', textContent: 'What the glasses showed instead (optional)' }), make('div', { className: 'field plain' }, heard),
+      make('p', { className: 'small soft', textContent: 'For example: Siobhan, shown as "shivawn". Put a comma between two or more.' }));
     box.append(form, note, list, make('div', {}, all), sure);
 
     const tell = (text, bad) => { note.textContent = text; note.className = bad ? 'note bad' : 'note good'; note.hidden = !text; if (text) page.say(text); };

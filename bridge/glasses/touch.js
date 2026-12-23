@@ -9,9 +9,9 @@ const WORDS = {
   en: {
     help: 'What you can say', like: 'like: {t}',
     hold: 'What CanUEven holds', forget: 'Forgotten', fresh: 'New conversation', here: 'Kept for you: {t}', gone: 'Also gone: {t}',
-    first: ['Your first question:', '', '1. Tap the touchpad once.', '2. Say: Why is the sky blue?', '3. Tap once more to send it.'],
-    listening: ['Listening...', 'Say: Why is the sky blue?', 'Then tap once to send.'],
-    silent: 'Wait for "Listening...", then speak at your normal volume.',
+    first: ['Your first question:', '', '1. Tap the touchpad once.', '2. Say: Why is the sky blue?', '3. Tap again to send.'],
+    listening: ['Listening...', 'Say: Why is the sky blue?', 'Then tap to send.'],
+    silent: 'Wait for "Listening...", then speak normally.',
     tips: { hold: 'Tip: hold to speak, let go to send.', help: 'Tip: ask "What can you do?"', leave: 'Tip: double tap closes an answer.' },
   },
   zh: {

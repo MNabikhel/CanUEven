@@ -7,7 +7,7 @@ import net from 'node:net';
 import os from 'node:os';
 import qrcode from 'qrcode-generator';
 import path from 'node:path';
-import { replaceFile } from './update.mjs';
+import { replaceFile, PROXY } from './update.mjs';
 import { withoutSecrets } from './settings.mjs';            // settings.mjs uses this file too; both only call each other later
 
 /** Split a command line into arguments, honouring "double" and 'single' quotes,
@@ -231,6 +231,14 @@ export function forgetAfterMs(setting) {
   return Number.isFinite(n) && n >= 0 ? Math.round(n * 60000) : 600000;
 }
 
+/** A certificate that is not yet or no longer good: far more often this computer's clock than the other end.
+ *  fetch and the service libraries keep the reason in "cause". */
+export function looksOutOfDate(error) {
+  for (let e = error; e; e = e.cause) if (/^CERT_(HAS_EXPIRED|NOT_YET_VALID)$/.test(e.code ?? '')) return true;
+  return false;
+}
+export const outOfDateWords = (name) => `${name} could not be reached safely: its certificate looks out of date to this computer. Check that the date and time on the computer are right (switch on automatic time), then try again.`;
+
 /** Calls forget once the bridge has been idle for the given time, so a conversation leaves
  *  memory when the time runs out, not only when the next question comes.
  *  busy(): a question has started, so no earlier timer cuts it. idle(ms): it has ended.
@@ -257,15 +265,21 @@ export function withoutPaths(message, instead = 'the speech model could not be o
   return /[\\/]/.test(said.replace(/\bhttps?:\/\/[^\s"'`]+/g, '')) ? instead : said;
 }
 
+/** Is this a web page, where something else was asked for? A hotel or company network answers every address with its
+ *  sign-in page until the person has signed in. No model file and no calendar begins like this. */
+export const isWebPage = (text) => /^\uFEFF?\s*<(?:!doctype\s+html|html\b|head\b|body\b|title\b|script\b|meta\b|\?xml|!--)/i.test(String(text).slice(0, 500));
+
 /** One plain sentence, with what to do next, for a speech model that could not be downloaded.
  *  message: the speech library's own error, such as "fetch failed", which says nothing to a
  *  person. Anything not recognised is kept (on one line), so nothing is lost, unless it names a folder. */
-export function speechModelProblem(message, model, { isDefault = false, mb = 77 } = {}) {
+export function speechModelProblem(message, model, { isDefault = false, mb = 77, proxy = false } = {}) {
   const text = String(message ?? '');
   const full = /ENOSPC|EDQUOT/.test(text);
   const noWay = /fetch failed|ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|ENETUNREACH|EHOSTUNREACH|socket hang up|CERT_|certificate/i.test(text);
   const refused = !noWay && /\b(?:EACCES|EPERM|EROFS)\b/.test(text);          // the folder, or a program that guards it; not a connection a firewall refused
+  const page = /\bweb page\b/.test(text);                                        // see isWebPage
   const reason = full ? 'the disk is full'
+    : page ? 'this network showed a web page instead, as a sign-in page or a block page does'
     : refused ? 'this computer did not let CanUEven save it in its folder'
     : /Forbidden access|Unauthorized access|\b40[13]\b/.test(text) ? 'the download was refused (a company network may block it)'
       : /Could not locate file/.test(text) ? (isDefault ? 'the speech model was not found there' : `the speech model named in STT_MODEL (${model}) was not found there`)
@@ -276,6 +290,8 @@ export function speechModelProblem(message, model, { isDefault = false, mb = 77 
   const next = full ? 'Free some space on the disk, and CanUEven tries again in a few minutes or when you ask a spoken question. '
     : refused ? 'Move the CanUEven folder into your own user folder (not Documents or Desktop), then start CanUEven again. On a company computer, ask IT whether a security tool stopped it. '
     : wrongName ? 'Check the name in STT_MODEL in bridge/.env, or remove that line to use the standard speech model, then start CanUEven again. '
+      : page ? 'Open any website in your browser and sign in if it asks, and CanUEven tries again in a few minutes or when you ask a spoken question. On a company computer, ask IT whether huggingface.co is allowed. '
+    : noWay && proxy ? `${PROXY} On a company computer, ask IT whether this computer may reach huggingface.co without the proxy. CanUEven tries again in a few minutes or when you ask a spoken question. `
       : 'Connect to the internet, and CanUEven tries again in a few minutes or when you ask a spoken question. '
         + 'On a company computer, ask IT whether huggingface.co is allowed. ';
   return `The speech model${isDefault ? ` (about ${mb} MB)` : ''} is downloaded once from huggingface.co, and that did not work: ${reason}. `
@@ -378,7 +394,7 @@ export function retryLater({ waitMs, now = Date.now }) {
     failed(name, error) { failures.set(name, { error, until: now() + waitMs }); },
     blocked(name) {
       const f = failures.get(name);
-      if (f && now() < f.until) return f.error;
+      if (f && now() < f.until && f.until - now() <= waitMs) return f.error;    // further off: the clock was set back
       failures.delete(name);
       return null;
     },
@@ -450,6 +466,9 @@ export function chatModels(native) {
   return (native?.models ?? []).filter((m) => m.type === 'llm')
     .map((m) => ({ id: m.key, name: m.display_name || m.key, loaded: Boolean(m.loaded_instances?.length) }));
 }
+
+/** A computer with no room for even the smallest model that is offered. */
+export const tooSmallForAModel = (memory) => !fitsMemory(SMALLEST_OFFERED, memory);
 
 /** Can a model of this size be loaded on a computer with this much memory? Unknown sizes count
  *  as fitting. A model takes about its file size, and the computer needs the rest for itself. */
@@ -871,7 +890,7 @@ export async function readChatStream(body, onProgress) {
     lines.forEach((l) => line(l.trimEnd()));
   }
   line(buffer.trimEnd());
-  // neither a reason to finish nor the closing line: the reply is not all of it
+  // ended tidily with no end mark at all: the server was stopped in the middle, and half an answer (or half an app) is not the whole
   if (!finish && !ended) throw Object.assign(new Error('The reply ended early.'), { said: '' });
   const asked = calls.filter((c) => c?.name);
   return { content, reasoning_content: reasoning, ...(asked.length ? { tool_calls: asked } : {}), ...(finish === 'length' ? { stopped: 'length' } : {}), ...(declined || finish === 'content_filter' ? { declined: true } : {}), ...(usage ? { usage } : {}) };

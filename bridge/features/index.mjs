@@ -72,6 +72,7 @@
 //                     Answers a function that puts more words in the answer's place while it is still being written
 //                     seen: { id, turn, note } of an answer from a picture (photo.mjs), so that "tell me more" looks again
 //   aside             true when the last thing answered is not in the conversation (a list, a timer)
+//   before            what that was, for "put that on my computer" (deskSaw in desk.mjs), or null
 //   features          FEATURES, for the one that lists what can be said
 //   forget(why), apps()  forget the conversation ('new' or 'everything'); how many apps are under Apps, those being built too
 //   model()           the name of the model that answers now; fails when there is none
@@ -91,6 +92,7 @@ import drawn from './drawn.mjs';
 import shape, { aboutShape } from './shape.mjs';
 import captions from './captions.mjs';
 import steps, { aboutStep } from './steps.mjs';
+import walk from './walk.mjs';
 import stage from './stage.mjs';
 import practice from './practice.mjs';
 import cards from './cards.mjs';
@@ -108,6 +110,7 @@ import speech from './speech.mjs';
 import glassapps, { byName } from './glassapps.mjs';
 import shortcut from './shortcut.mjs';
 import size from './size.mjs';
+import desk from './desk.mjs';
 import talk, { surely } from './talk.mjs';
 import takeback from './takeback.mjs';
 import { stopwatch, counter } from './counting.mjs';
@@ -122,6 +125,8 @@ export const FEATURES = [
   stopwatch, counter,                      // before touch: "start counting again" is not a new conversation
   size,                                    // bigger letters: before the AI, which would say that it did it
   touch,
+  desk,                                    // before the others: "put that on my computer" is a whole sentence of its own
+  walk,                                    // before steps: what stands in the wearer's own papers is shown, not made up
   steps,
   reminders,                               // before basics: a reminder for another day; times within today stay timers
   waitingQuestion,                         // connect-more: only held() and forget(), for a question that waits for a connection

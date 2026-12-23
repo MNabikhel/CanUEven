@@ -7,6 +7,8 @@ import { makeBacks } from './back.mjs';
 import { look, forCloud } from './state.mjs';
 import { caught } from '../panel/caught.js';
 import * as OpenCC from 'opencc-js';
+import { wordsIn } from '../glasses/language.js';
+import { ZH as CHINESE, FORMS as CHINESE_FORMS } from '../panel/words.js';
 
 const MOST_LINES = 40, MOST_TEXT = 4000;
 const say = (en, zh) => ({ en, zh });
@@ -19,6 +21,7 @@ export const FIXED = {
   keySaid: say('A key was pasted', '粘贴了一个密钥'),
   key: say('That was a key. It was not sent or saved. Choose who it is from, then paste it there.', '这是一个密钥，没有发送，也没有保存。请先选好是哪家的，再粘贴到那里。'),
   dontKnow: say("I don't know that, and I won't guess.", '这个我不知道，也不乱猜。'),
+  noAnswer: say('That got no answer.', '没有得到回答。'),
   setUp: say('I can help with setting up now. Other questions need an AI first.', '现在可以帮你设置。其他问题要先有 AI。'),
   stopped: say('Stopped.', '已停止。'),
   changed: say('It changed since then, so I left it.', '之后又改过，所以没有动。'),
@@ -27,7 +30,7 @@ export const FIXED = {
   tooLate: say('That can no longer be taken back.', '这个已经不能撤回了。'),
   meant: say('Do you mean this?', '是要这样做吗？'),
   asks: say('One question before it is built.', '制作前有一个问题。'),
-  answerThere: say('The app builder asked you something. Answer it where the question stands.', '做应用时问了你一个问题，请在问题那里回答。'),
+  answerThere: say('The app builder asked you something. Answer it on the Apps screen.', '做应用时问了你一个问题，请在“应用”页面回答。'),
   notYet: say('That is not built yet.', '这个还没有做好。'),
   notBuilt: say('The app was not made. The Apps screen says why.', '应用没有做成。原因在“应用”页面上。'),
   dropped: say('Forgotten before it was answered.', '回答之前已经忘掉了。'),
@@ -59,6 +62,8 @@ const VALUE = { yes: say('on', '开'), no: say('off', '关'), 'en,zh': say('Engl
 const LETTERS = /^(?:(?:can|could) you )?(?:make (?:the )?(?:letters|text|font|writing) (?:a bit )?(?:bigger|larger|smaller)|(?:bigger|larger|smaller) (?:letters|text|font))(?: please)?[\s.?!]*$|^(?:请|請)?(?:把)?字(?:体|體)?(?:调|調|放|弄|改|变|變)?(?:得)?(?:大|小)(?:一)?(?:点|點|些)[\s。！？?]*$/i;
 
 const NO_WISH = /^(?:yes|yeah|no|nope|ok|okay|sure|thanks|thank you|stop|cancel|never ?mind|help|是的?|不|不要|好的?|谢谢|謝謝|算了|帮助|幫助)[\s.!?。！？]*$/i;
+
+const inChinese = wordsIn('zh', CHINESE, CHINESE_FORMS);        // the reasons the computer's screens have in Chinese
 
 export function makeEngine({ hands, understand, help, now = Date.now }) {          // help: { book, find, words }
   const assistant = makeAssistant(hands), backs = makeBacks({ now });
@@ -228,7 +233,9 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
 
     if (state.ai === 'none') {
       const sure = found(text, state, 3).find((f) => f.sure);
-      return keep(newLine((sure && helpLine(text, sure.id, state, language)) || { said: text, text: pick(language, FIXED.setUp) }));
+      // a company that was set up and cannot answer now (no credit, a key that stopped working): its reason, not "set one up"
+      const why = state.company && state.modelSays ? (language === 'en' ? state.modelSays : `${pick(language, FIXED.noAnswer)}\n${script(language, inChinese(state.modelSays))}`) : '';
+      return keep(newLine((sure && helpLine(text, sure.id, state, language)) || { said: text, text: why || pick(language, FIXED.setUp) }));
     }
 
     const chosen = await modelPick(text, state, signal);

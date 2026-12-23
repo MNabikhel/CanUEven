@@ -128,7 +128,7 @@ async function keys(server, client, fields, { allowed, signal = null, before = n
   const r = await ask(server.token, { allowed, method: 'POST', signal, headers, body: form.toString(), timeoutMs: 30000, most: 200000 }), d = parse(r), access = text(d?.access_token, 20000);
   if (r.status !== 200 || !access || !/^bearer$/i.test(d.token_type ?? '')) {
     // refused for good, or only not working at the moment: a page instead of an answer comes from something in between
-    const why = MOMENT(r.status) || (!d && [200, 403].includes(r.status)) ? 'later' : caseOf(d?.error, d?.error_description);
+    const why = MOMENT(r.status) || (!d && ([200, 403].includes(r.status) || (before && r.status >= 300 && r.status < 400))) ? 'later' : caseOf(d?.error, d?.error_description);
     if (why === 'later') throw before ? plain(`The sign-in to ${name} is not working at the moment. Try again in a few minutes.`, 'unreachable', 502) : plain(...SAY.later);
     if (before) throw why === 'admin' ? plain(`Your company has to allow CanUEven for ${name} again. Ask its administrator, then sign in again under Connectors on the computer.`, 'sign-in') : runOut(name);
     if (r.status >= 300 && r.status < 400) throw plain(unused('The sign-in pointed to another address.'), 'refused');

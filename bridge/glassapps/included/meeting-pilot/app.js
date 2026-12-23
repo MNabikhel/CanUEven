@@ -103,7 +103,7 @@ const picked = (now) => (at === picks.length ? { length: LENGTHS[length] } : pic
 function begin(g, e) {
   const now = ms(g), early = !e.length && e.start > now + MIN;
   const start = e.length || early ? now : e.start, end = e.length ? now + e.length * MIN : early ? now + e.end - e.start : e.end;
-  const ahead = g.load('ahead', null), points = ahead && now - ahead.on < 12 * 60 * MIN ? ahead.points : [];      // said before it, with the app closed
+  const ahead = g.load('ahead', null), points = ahead && now - ahead.on < 4 * 24 * 60 * MIN ? ahead.points : [];      // said before it, with the app closed
   if (ahead) g.save('ahead', null);
   m = { start, end, plan: end, from: now, points, ticks: [], key: e.key ?? '', title: e.title ?? w.meeting, ended: 0, steps: [] };
   screen = (e.length || early) && !points.length ? 'ask' : 'run'; fresh = screen === 'ask'; note = ''; keep(g); remind(g); draw(g);

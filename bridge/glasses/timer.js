@@ -55,6 +55,15 @@ export default {
   kind: 'timer',
   create({ now, open, isOpen, leave, tell, takeOver, waiting, voice = () => false }) {
     let timers = [], nextId = 1, lang = 'en', before = null, silenced = null;   // silenced: { t, when }, one that rang as something else took the display   // before: as they were when one was last tapped
+    let seenAt = 0;                        // the clock when it was last looked at
+    /** The phone's clock was set back: a length of time goes on from where it was. (A time of day stays with the clock.) */
+    function steady() {
+      const by = now() - seenAt;
+      seenAt = now();
+      if (by > -10000) return;
+      for (const t of timers) { if (!t.at || t.pausedAt) t.end += by; if (t.pausedAt) t.pausedAt += by; if (t.rang) t.rang += by; }
+      if (silenced) silenced.when += by;
+    }
     const ranOut = new Set();             // the numbers of those that were up: any other that is gone was taken away before
     let view = { at: 0, one: true };       // at: the id of the timer that is meant; one: shown by itself; pick: what the list is choosing for; said, until: a line over the time for a moment
     // the last change, for "undo" and "no, the other one": { did, how, label, at, was }. was: the timers it touched, by id: { t,
@@ -88,6 +97,14 @@ export default {
 
     /** The computer's idea of summer time can be older than the phone's: the hour on the phone's own clock is the one that was meant. */
     const onThisClock = (at, clock) => { const d = new Date(at), off = d.getHours() * 60 + d.getMinutes() - clock; return Math.abs(off) === 60 ? at - off * 60000 : at; };
+    /** The computer's date can be wrong by days or years: then "at" is nowhere near what it counted from there, and the
+     *  time of day on this phone's clock is what was meant. */
+    function meantAt(at, seconds, clock) {
+      if (!at || Math.abs(at - (now() + seconds * 1000)) < 12 * 3600000) return at && onThisClock(at, clock);
+      const d = new Date(now()); d.setHours(Math.floor(clock / 60), clock % 60, 0, 0);
+      if (d.getTime() <= now()) d.setDate(d.getDate() + 1);
+      return d.getTime();
+    }
     /** at: "remind me at three", the time of day in milliseconds: shown as that, and up when this phone's clock says so. */
     function start(seconds, label = '', detail = '', at = 0) {
       const t = { id: nextId++, label, detail, seconds, from: now(), at: at > now(), end: at > now() ? at : now() + seconds * 1000, pausedAt: 0, rang: 0 };   // from: when it was started, later by as long as it was paused
@@ -183,6 +200,7 @@ export default {
 
     return {
       take(tool) {
+        steady();
         lang = tool.lang ?? lang;
         const t = w(), rang = rangOut && now() - rangOut.at < RANG_MS ? rangOut : null, late = rang?.t ?? null;
         rangOut = null;
@@ -203,7 +221,7 @@ export default {
           const wanted = tool.timers ?? [tool];
           asked = [];
           if (timers.length + wanted.length > MOST) return no(fill(t.tooMany, { n: MOST }));
-          const made = asked = wanted.map(({ seconds, label, at, clock }) => start(seconds, label, '', at && onThisClock(at, clock)));
+          const made = asked = wanted.map(({ seconds, label, at, clock }) => start(seconds, label, '', meantAt(at, seconds, clock)));
           changes('start', made);
           for (const it of done.was.values()) it.as = null;
           view = { at: made[0].id, one: timers.length === 1 || Boolean(made[0].at), first: Boolean(made[0].at) && !once.said };
@@ -372,6 +390,7 @@ export default {
         return cut(fill(all.length > 1 ? t.untilMany : t.until, values), LINE_WIDTH + 4);
       },
       tick() {
+        steady();
         for (const t of timers) if (!t.pausedAt && left(t) <= 0) ranOut.add(t.id);
         const next = ringing() ? null : due(), back = isOpen() ? view : null;
         if (next) takeOver(() => { next.rang = now(); view = { ...view, back }; });

@@ -116,18 +116,18 @@ function changing(hands, id, before) {
     note: now,                                                              // the engine looks when the app is ready, so a later change is noticed
   };
 }
-const BEING_BUILT = say('It is being built. That takes a few minutes, and you can go on.', '正在制作。需要几分钟，你可以接着做别的事。');
+const BEING_BUILT = say('It is being built. That takes a few minutes.', '正在制作，需要几分钟。');
 
 // ---- what is wrong --------------------------------------------------------------------
 export const WRONG = {
   'no-ai': say('There is no AI yet. Choose one on Home.', '还没有 AI。请在首页选择一个。', { place: 'home.choose' }),
-  'lm-unopened': say('LM Studio is installed but has not been opened yet. Open it once.', 'LM Studio 已安装，但还没有打开过。请打开一次。', { place: 'home.choose' }),
+  'lm-unopened': say('LM Studio is installed. Open it once.', 'LM Studio 已安装。请打开一次。', { place: 'home.choose' }),
   'lm-server': say("LM Studio's server is off.", 'LM Studio 的服务器没有打开。', { place: 'home.trouble' }),
   'lm-model': say('No model is ready to answer.', '还没有可以回答的模型。', { place: 'home.model' }),
   'lm-too-big': say('The model is too big for this computer.', '这个模型对这台电脑来说太大了。', { place: 'answers.model' }),
   stt: say('Hearing is not ready.', '语音识别还没有准备好。', { place: 'home.trouble' }),
   firewall: say('No phone has reached this computer yet.', '还没有手机连到这台电脑。', { place: 'home.connect-help' }),   // opens "It does not connect": what to allow is there
-  'old-code': say('A phone came with an old code. Scan the code on Home again.', '有手机用了旧的码。请重新扫描首页上的码。', { place: 'home.connect' }),
+  'old-code': say('A phone used an old code. Scan the code on Home again.', '有手机用了旧的码。请重新扫描首页上的码。', { place: 'home.connect' }),
   'phone-refused': say('A phone was turned away: with Work IQ on, the connection has to be encrypted.', '有手机被拒绝：Work IQ 打开时，连接必须加密。', { place: 'home.connect' }),
   glasses: say('The phone is here, but the glasses do not show the answers.', '手机连上了，但眼镜没有显示回答。', { place: 'home.trouble' }),
 };

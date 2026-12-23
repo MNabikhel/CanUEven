@@ -45,7 +45,8 @@ export function readKept(folder, tries = 0) {
     const at = Number.isFinite(i.at) ? i.at : Date.parse(i.at);
     items.push({ ...i, id: typeof i.id === 'string' && i.id ? i.id : crypto.createHash('sha256').update(`${n} ${i.text}`).digest('hex').slice(0, 16), at: Number.isFinite(at) ? at : saved, kind: i.kind === 'answer' ? 'answer' : 'said', ...(i.question === undefined ? {} : { question: String(i.question) }) });
   });
-  return { on: data.on === true, encryptedOnly: data.encryptedOnly === true, items, strange };
+  const { on, encryptedOnly, items: _, ...more } = data;               // from a newer CanUEven: written back as it was
+  return { on: on === true, encryptedOnly: encryptedOnly === true, items, strange, ...(Object.keys(more).length ? { more } : {}) };
 }
 
 /** Written next to the old file and then put in its place: a full disk or a crash leaves the old one whole. */
@@ -53,7 +54,7 @@ function writeKept(folder, kept) {
   const file = path.join(folder, FILE), fresh = `${file}.${process.pid}.new`;
   try {
     fs.mkdirSync(folder, { recursive: true, mode: 0o700 });
-    fs.writeFileSync(fresh, `${JSON.stringify({ on: kept.on, ...(kept.encryptedOnly ? { encryptedOnly: true } : {}), items: [...kept.items, ...kept.strange] }, null, 2)}\n`, { mode: 0o600, flush: true });
+    fs.writeFileSync(fresh, `${JSON.stringify({ ...kept.more, on: kept.on, ...(kept.encryptedOnly ? { encryptedOnly: true } : {}), items: [...kept.items, ...kept.strange] }, null, 2)}\n`, { mode: 0o600, flush: true });
     replaceFile(fresh, file);                                              // Windows: tries again while a virus scanner holds the file
   } catch (e) {
     try { fs.rmSync(fresh, { force: true }); } catch { /* the first problem is the one to tell */ }
@@ -601,6 +602,13 @@ export default {
       return { ok: true };
     },
     'POST kept-delete': (ctx, { body }) => { change(ctx.folder, (kept) => { kept.items = kept.items.filter((i) => i.id !== body?.id); }); return { ok: true }; },
-    'POST kept-delete-all': (ctx) => { offers.clear(); meant(''); change(ctx.folder, (kept) => { kept.items = []; kept.strange = []; }); return { ok: true }; },
+    /** ids: what the screen showed when the yes was given. What was kept since then stays; left: how many that is. */
+    'POST kept-delete-all': (ctx, { body }) => {
+      const ids = Array.isArray(body?.ids) ? new Set(body.ids) : null;
+      let left = 0;
+      offers.clear(); meant('');
+      change(ctx.folder, (kept) => { kept.items = ids ? kept.items.filter((i) => !ids.has(i.id)) : []; kept.strange = []; delete kept.more; left = kept.items.length; });
+      return { ok: true, left };
+    },
   },
 };
