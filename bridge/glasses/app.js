@@ -275,7 +275,7 @@ export default {
 
     return {
       /** Reminders that are due and not shown yet, as one line each (stage.js). */
-      due: () => reminders.filter((r) => r.text).map((r) => ({ id: `reminder ${r.id}`, text: `${timeText(r.when)} ${r.text.text.replace(/\s+/g, ' ')}` })),
+      due: () => reminders.filter((r) => r.text).map((r) => ({ id: `reminder ${r.id}`, text: `${timeText(r.when, { lang: r.text.lang })} ${r.text.text.replace(/\s+/g, ' ')}` })),
       take(tool) {
         const lang = tool.lang ?? 'en';
         if (tool.do === 'run') return runApp(tool.app, lang, tool.view);

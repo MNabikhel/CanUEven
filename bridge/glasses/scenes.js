@@ -24,8 +24,8 @@ const CLOCK = 84;
 /** Where one is, and on a screen that stays open the time of day, which ends at the right edge. */
 export function topLine(title, clock = '') {
   if (!clock) return [text(L.left, 4, WIDE, [cutDots(title)])];
-  const free = CLOCK - 8 - pixelsOf(clock);
-  return [text(L.left, 4, WIDE - CLOCK - 8, [cutDots(title, WIDE - CLOCK - 16)]), text(L.right - CLOCK + 8, 4, CLOCK, [`${' '.repeat(Math.max(0, Math.round(free / 5)))}${clock}`])];
+  const wide = clock.includes('午') ? Math.max(CLOCK, pixelsOf(clock) + 14) : CLOCK, free = wide - 8 - pixelsOf(clock);   // 下午12:30 is wider
+  return [text(L.left, 4, WIDE - wide - 8, [cutDots(title, WIDE - wide - 16)]), text(L.right - wide + 8, 4, wide, [`${' '.repeat(Math.max(0, Math.round(free / 5)))}${clock}`])];
 }
 /** "Shopping list   1/5": the count is never cut. */
 const counted = (title, count, room) => (count ? `${cutDots(title, room - pixelsOf(`   ${count}`))}   ${count}` : title);

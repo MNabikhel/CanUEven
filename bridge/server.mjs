@@ -56,6 +56,7 @@ import { noMoreOf, pictureAgain, pictureHeld } from './features/photo.mjs';
 import { onStep } from './features/steps.mjs';
 import { whereIs } from './features/said.mjs';
 import { FEATURES, featureFor, featureRoute, forgetFeatures } from './features/index.mjs';
+import { carriedOut } from './features/calledoff.mjs';
 import { wordsToHear as readWords, putRight } from './features/speech.mjs';
 import { MODEL, hearsAll, modelHere, fetchModel, removeDamaged, openModel } from './speech.mjs';
 import { makeListening, finished, steady, soFar } from './listening.mjs';
@@ -1828,6 +1829,7 @@ async function api(req, res, route, query) {
       aside = true;                                                       // unless it goes into the conversation (keepInTalk)
       const { reply, tool, still } = await wanted.feature.run(wanted.asked, ctx).finally(idleFromNow).catch((e) => fromQuestion(Object.assign(e, { unlogged: Boolean(secret) })));
       if (still) aside = ctx.aside;
+      if (tools.tools) carriedOut(tool);                                 // "算了" as the next sentence takes it back
       if (tool?.kind === 'timer' && tool.do === 'start') {
         if (instead) tool.instead = instead;                              // the page takes those away (glasses/timer.js)
         if (lastAsked?.turn === turn) lastAsked.timers = (tool.timers ?? [tool]).map(({ seconds, label }) => ({ seconds, label }));

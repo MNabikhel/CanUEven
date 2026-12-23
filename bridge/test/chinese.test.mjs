@@ -34,3 +34,12 @@ for (const file of fs.readdirSync(dir).filter((f) => f.endsWith('.json')).sort()
     assert.deepEqual(wrong, []);
   });
 }
+
+test('times of the calendar are said the Chinese way on a phone with twelve hours', async () => {
+  for (const [lang, s] of [['zh', '我明天有什么行程'], ['zh-Hant', '我明天有什麼行程'], ['zh', '我什么时候有空'], ['zh', '帮我准备下一个会议'], ['zh', '我的下一个会议是什么']]) {
+    const ctx = { text: s, zh: true, lang, typed: true, tools: true, hour12: true, encrypted: true, folder, appsFolder: path.join(root, 'apps'), script: (t) => t, cfg: { workIq: false }, maker, mark: '', keepInTalk: () => () => {}, talk: () => [], kept: () => false, stay() {}, shows() {} };
+    ctx.later = () => ctx;
+    const got = await featureFor(s, ctx), { reply } = await got.feature.run(got.asked, ctx);
+    assert.doesNotMatch(reply, /\d ?[AP]M\b/, s);
+  }
+});

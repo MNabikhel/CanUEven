@@ -102,12 +102,14 @@ import speech from './speech.mjs';
 import glassapps, { byName } from './glassapps.mjs';
 import shortcut from './shortcut.mjs';
 import { inPlainChinese } from './chinese.mjs';
+import calledOff, { sameBreath } from './calledoff.mjs';
 
 export const FEATURES = [
   builder,                                 // first: it may be waiting for the answer to its question
   byName,                                  // "open Tea Timer" is the app of that name, not the timer
   touch,
   steps,
+  sameBreath,                              // "三点提醒我开会，算了": before what would set it
   connectedTodos,                          // before basics: "add milk to my to-do list" is for the list the owner connected, when there is one
   basics,
   drawn,
@@ -124,6 +126,7 @@ export const FEATURES = [
   connect,                                 // after sure: "what day is tomorrow" is worked out, "what do I have tomorrow" is looked up
   kept,                                    // after the others: a question about something kept is one only when nothing else wants it
   hears,                                   // after kept: only what none of the others wants goes to an app that listens for it
+  calledOff,                               // "算了" right after an order: after all that may be waiting for that word
   lostReminder,                            // after kept, which has "remind me that ..."; before the AI, which would say that it is done
   aboutStep,                               // after all of them: whatever else is asked while a step is on the display
   aboutShape,

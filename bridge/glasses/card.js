@@ -150,6 +150,10 @@ export function splitMark(reply) {
   return m ? { body: reply.slice(0, m.index), mark: m[1] } : { body: String(reply ?? ''), mark: '' };
 }
 
+/** The language of the words around a question until the computer has said which it is: Chinese for a Chinese
+ *  one, in the script of the last one or of the hearing; else English. */
+export const waitingLang = (q, last, script) => (!isChinese(q) ? 'en' : last.startsWith('zh') ? last : script === 'traditional' ? 'zh-Hant' : 'zh');
+
 /** One question and its answer, as it is written and read.
  *    q lang turn       the question, its language, its name on the computer ('' when it cannot be changed)
  *    parts             the answer; each "more" adds a part, which starts on a page of its own

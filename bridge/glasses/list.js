@@ -19,11 +19,19 @@ const WORDS = {
 export default {
   kind: 'list',
   create({ now, open, tell }) {
-    let list = null, before = null;         // before: the line that was tapped last, as it was
+    let list = null, before = null, replaced = null;         // before: the line that was tapped last, as it was
     const lines = (items) => items.map((text) => ({ text, done: false }));
     return {
       take(tool) {
-        if (tool.do === 'start') { list = { mark: tool.mark, title: tool.title, items: lines(tool.items), at: 0 }; }
+        if (tool.do === 'drop') {          // "算了" right after: the lines just added, or the list just made
+          if (tool.was === 'start') list = replaced;
+          else for (const text of tool.items) { const at = list?.items.findLastIndex((i) => i.text === text) ?? -1; if (at >= 0) list.items.splice(at, 1); }
+          if (list && !list.items.length) list = null;
+          if (list) list.at = Math.min(list.at, list.items.length - 1);
+          before = null;
+          return false;                    // the page shows the reply
+        }
+        if (tool.do === 'start') { replaced = list; list = { mark: tool.mark, title: tool.title, items: lines(tool.items), at: 0 }; }
         else if (tool.do === 'add') { list ??= { title: '', items: [], at: 0 }; list.at = list.items.length; list.items.push(...lines(tool.items)); }
         else if (!list) return tell(inLanguage(WORDS, tool.lang).noList);
         list.lang = tool.lang;
@@ -41,7 +49,7 @@ export default {
           return second ? [`${mark}${first}`, `          ${second}`] : [`${mark}${first}`];
         }), list.mark || '', t.listKeys];
         if (!canPaint()) return words;
-        return listScene({ title: list.title || t.list, count: `${done}/${all}`, note: list.mark || (done === all ? t.allDone : ''), clock: timeText(now()), before: list.items[list.at - 1], chosen: list.items[list.at],
+        return listScene({ title: list.title || t.list, count: `${done}/${all}`, note: list.mark || (done === all ? t.allDone : ''), clock: timeText(now(), { lang: list.lang }), before: list.items[list.at - 1], chosen: list.items[list.at],
           after: list.items.slice(list.at + 1), more: (n) => t.more.replace('{n}', n), keys: t.listKeys, words });
       },
       tap() {
@@ -56,7 +64,7 @@ export default {
       note() { if (!list) return ''; const t = inLanguage(WORDS, list.lang), n = list.items.filter((i) => !i.done).length; return (n ? t.left : t.none).replace('{t}', cut(list.title || t.list, 26)).replace('{n}', n); },
       swipes: () => Boolean(list),
       keeps: () => (list ? `${list.title || inLanguage(WORDS, list.lang).list} (${list.items.length})` : ''),
-      forget() { list = null; },
+      forget() { list = replaced = null; },
       up() { list.at = Math.max(0, list.at - 1); },
       down() { list.at = Math.min(list.items.length - 1, list.at + 1); },
     };

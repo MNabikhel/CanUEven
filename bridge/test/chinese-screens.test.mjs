@@ -3,7 +3,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { wrap, wrapDots, pixelsOf, seen, timeText } from '../glasses/text.js';
-import { linesOf, pagesOf, widthOf } from '../glasses/card.js';
+import { linesOf, pagesOf, widthOf, newCard, cardScreen, waitingLang } from '../glasses/card.js';
+import { makeTools } from '../glasses/index.js';
+import { inPlace, wordsIn } from '../glasses/language.js';
 import { linesThatFit } from '../glasses/paint.js';
 import { bars, bigWords } from '../glasses/draw.js';
 
@@ -85,4 +87,48 @@ test('a time of day in Chinese says morning or afternoon in Chinese', () => {
   assert.equal(timeText(at, { hour12: true, lang: 'zh-Hant' }), '下午2:20');
   assert.equal(timeText(at, { hour12: true }), '2:20 PM');
   assert.equal(timeText(at, { hour12: false, lang: 'zh' }), '14:20');
+});
+
+const page = readFileSync(new URL('../app.html', import.meta.url), 'utf8');
+
+test('the words around a typed Chinese question are Chinese before the computer has answered', () => {
+  for (const [last, script, want] of [['en', '', 'zh'], ['en', 'traditional', 'zh-Hant'], ['zh-Hant', '', 'zh-Hant']]) {
+    const lang = waitingLang('法国首都是哪里', last, script), shown = cardScreen(newCard('法国首都是哪里', { lang }));
+    assert.equal(lang, want);
+    assert.doesNotMatch(`${shown.main} ${shown.bottom}`, /Tap|Thinking/);
+  }
+  assert.equal(waitingLang('what is the moon', 'zh', 'traditional'), 'en');
+  assert.match(page, /newCard\(q, \{ lang: waitingLang\(q, menuLang, health\?\.stt\?\.chinese\), \.\.\.more \}\)/);
+});
+
+test('the clock on a Chinese screen of a tool says morning or afternoon in Chinese', () => {
+  const Intl12 = Intl.DateTimeFormat, at = new Date(2026, 11, 22, 12, 30).getTime(), drawn = [];
+  const pen = { canvas: {}, font: '', measureText: (s) => ({ width: [...s].length * 10 }) };
+  globalThis.document = { createElement: () => ({ getContext: () => pen }) };
+  Intl.DateTimeFormat = function (l, o) { const real = new Intl12(l, o); return o?.hour && !o.minute ? { resolvedOptions: () => ({ ...real.resolvedOptions(), hour12: true }) } : real; };
+  try {
+    const tools = makeTools({ draw: (words, full, picture, scene) => scene && drawn.push(scene), say() {}, home() {}, now: () => at });
+    for (const [tool, lang] of [[{ kind: 'timer', do: 'start', seconds: 300, label: '茶' }, 'zh'], [{ kind: 'timer', do: 'start', seconds: 3600, at: at + 3600000, clock: 810, label: '电话' }, 'zh'],
+      [{ kind: 'list', do: 'start', title: '购物', items: ['牛奶'] }, 'zh-Hant'], [{ kind: 'focus', do: 'start', work: 25, rest: 5 }, 'zh']]) {
+      drawn.length = 0;
+      tools.take({ ...tool, lang });
+      const clocks = drawn.at(-1).texts.filter((t) => /12:30/.test(t.text));
+      assert.equal(clocks[0]?.text.trim(), '下午12:30', tool.kind);
+      assert.ok(clocks[0].w >= pixelsOf('下午12:30') + 8, `${tool.kind}: ${clocks[0].w}`);
+    }
+  } finally { Intl.DateTimeFormat = Intl12; delete globalThis.document; }
+  // and the other places that write a time of day: none leaves the language out
+  for (const file of ['app.html', ...['timer', 'list', 'steps', 'focus', 'app'].map((f) => `glasses/${f}.js`)]) {
+    const bare = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8').split('\n').filter((l) => /\btimeText\(/.test(l) && !/timeText\([^\n]*?lang[:\s}]/.test(l));
+    assert.deepEqual(bare, [], file);
+  }
+});
+
+test('a full stop on its own, after a button named in English, becomes the Chinese one', () => {
+  const stop = { nodeType: 3, nodeValue: '.' }, nodes = [{ nodeType: 1, getAttribute: () => null }, stop];
+  const part = { ownerDocument: { createTreeWalker: () => { let i = 0; return { currentNode: nodes[0], nextNode: () => nodes[++i] ?? null }; } } };
+  inPlace(part, wordsIn('zh', { '.': '。' }));
+  assert.equal(stop.nodeValue, '。');
+  inPlace(part, wordsIn('en', { '.': '。' }));
+  assert.equal(stop.nodeValue, '.');
 });

@@ -44,7 +44,7 @@ export function inPlace(part, t, skip = () => false) {
     if (skip(n)) continue;
     if (n.nodeType === 3) {
       const was = first(n, () => n.nodeValue);
-      if (/[A-Za-z]{2}/.test(was)) { const words = t(was.replace(/\s+/g, ' ')); if (n.nodeValue !== words) n.nodeValue = words; }
+      if (/[A-Za-z]{2}|^\s*\.\s*$/.test(was)) { const words = t(was.replace(/\s+/g, ' ')); if (n.nodeValue !== words) n.nodeValue = words; }
     } else {
       // written anew by the page since then (the interpreter's box): that counts, not what stood there first
       const all = first(n, () => ({}));

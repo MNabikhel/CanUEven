@@ -134,7 +134,7 @@ export default {
         const text = wrap(step().text, LINE_WIDTH, LINES - 1 - foot.length);
         const words = page([head, ...(text.length < LINES - 1 - foot.length ? [''] : []), ...text], foot);
         // while the others are still being written nobody knows how many there will be
-        return (canPaint() && stepScene({ at: it.at, of: it.writing ? 0 : many, title: it.title, clock: timeText(now()), step: step().text, foot, words })) || words;
+        return (canPaint() && stepScene({ at: it.at, of: it.writing ? 0 : many, title: it.title, clock: timeText(now(), { lang: it.lang }), step: step().text, foot, words })) || words;
       },
       /** Closed at the end; everywhere else a tap asks. */
       tap() {

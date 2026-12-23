@@ -11,6 +11,7 @@
 //   cut(a, b)  raw.slice(a, b): what a person named (a label, a list line) keeps their own characters. Use the
 //              d flag of a pattern on s and cut(...m.indices[n])
 // The pieces that are the same for all of them (fillers, particles) are taken off here, once.
+import { calledOffOrder } from './calledoff.mjs';
 import * as timers from './chinese/timers.mjs';
 import * as clock from './chinese/clock.mjs';
 import * as lists from './chinese/lists.mjs';
@@ -51,7 +52,7 @@ export async function inPlainChinese(text, ctx, areas = AREAS) {
   const t = String(text ?? '');
   if (!HAN.test(t) || t.length > LONGEST) return null;
   const said = await heard(t);
-  if (!said.raw) return null;
+  if (!said.raw || await calledOffOrder(t, ctx)) return null;   // "…，算了": nothing is asked for in plain words
   for (const area of areas) { const got = area.means(said, ctx); if (got) return got === t ? null : got; }
   return null;
 }
