@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { watched, cloud, fakeModel } from './fixtures/watch.mjs';
-import { untag, untagPartial, untagMessage, offers } from '../assistant/meant.mjs';
+import { untag, untagPartial, untagMessage, offers, isOrder } from '../assistant/meant.mjs';
 import meant from '../glasses/meant.js';
 import { featureFor } from '../features/index.mjs';
 
@@ -34,6 +34,9 @@ test('what is offered is something a feature takes, without the model', async ()
   for (const text of says) assert.ok(await featureFor(text, { text, typed: true, zh: /\p{Script=Han}/u.test(text), lang: 'en', folder: '/nonexistent', has: [], timers: [], cfg: { provider: {} }, script: async (s) => s }), text);
 });
 test('a choice between two things is a question', () => assert.deepEqual(offers('买房好还是租房好'), []));
+test('in doubt it is a question, even when the model calls it an order', () => {
+  for (const text of ['I am feeling anxious tonight', 'my boss was rude to me today', 'two eggs and flour, what now', '帮我想个办法应对面试']) assert.equal(isOrder(text, 'order'), false, text);
+});
 test('what is switched off is not offered', () => assert.deepEqual(offers('we have run out of milk, sort it', (id) => id !== 'own:lists'), []));
 
 test('the tag is taken off however it is written, and an answer is left alone', () => {

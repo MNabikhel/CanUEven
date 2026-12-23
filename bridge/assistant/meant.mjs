@@ -65,12 +65,15 @@ const WORDS_ONLY = /^(?:(?:please|can you|could you|would you|will you|let'?s|i 
 
 const EITHER = /还是.*好|還是.*好|哪个好|哪個好|好不好/u;
 
+// how a person tells about themselves, or asks in the middle of a sentence: in doubt, a question
+const DOUBT = /^(?:i am|i'm|i’m|i feel|i've been|my [a-z]+ (?:is|was))\b|\b(?:what|how|why|which|any)\b|想(?:个|個|一个|一個)?办法|想(?:个|個|一个|一個)?辦法|^我(?:觉得|覺得|感觉|感覺|好|很|有点|有點)/iu;
+
 /** Whether the sentence is an order that is not to be answered in the model's words: clearly one by the rules, or
  *  one by the model's tag (said) that is no question and nothing a model does with words. In doubt: a question. */
 export function isOrder(text, said = '') {
   if (nothingDone(text)) return true;
   const own = cleaned(String(text ?? '').trim());
-  return said === 'order' && !(asks(own) || WRITING.test(own) || WORDS_ONLY.test(own) || EITHER.test(own));
+  return said === 'order' && !(asks(own) || WRITING.test(own) || WORDS_ONLY.test(own) || EITHER.test(own) || DOUBT.test(own));
 }
 
 /** The one or two things to offer for a sentence the model called an order: [{ say }]. may(id): not switched off. */
