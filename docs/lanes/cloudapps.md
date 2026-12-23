@@ -1,6 +1,6 @@
 # The app switch: ask, then a tap. Not in until six readers say it holds
 
-`cloudapps-tap.patch` is for `git am` on claude/lane-joined at 2ab02755. A switch, off by default: a question that
+`cloudapps-tap.patch` is for `git am` on claude/lane-joined at 98db0011. A switch, off by default: a question that
 names an app sends nothing by itself; CanUEven asks, and only a tap on **Send** lets out what that one app holds,
 once. The answer is shown and never kept. The earlier design (word lists and marks) was broken by readers and is gone.
 
