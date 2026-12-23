@@ -9,6 +9,8 @@ import { FEATURES, featureFor } from '../features/index.mjs';
 import { timerRequest } from '../features/timers.mjs';
 import { nothingDone } from '../assistant/nothing.mjs';
 import { forget } from '../assistant/index.mjs';
+import { connectorsFor } from '../connectors/index.mjs';
+import { setUse } from '../assistant/allowed.mjs';
 import { takenBack, onlyAsks } from '../assistant/whole.mjs';
 
 const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'assistant-whole-'));
@@ -81,4 +83,13 @@ test('two lists named are two parts', async () => {
   for (const text of ['put bread on my to-do list and milk on my shopping list', 'add bread to my to-do list, and milk to my shopping list']) assert.deepEqual((await say(text)).did, ['add bread', 'add milk'], text);
   assert.deepEqual((await say('add bread on my to-do list and milk on my shopping list and eggs on my grocery list')).did, ['add bread', 'add milk', 'add eggs']);
   assert.deepEqual((await say('把面包加到待办清单和牛奶加到购物清单')).did, ['add 面包', 'add 牛奶']);
+});
+test('a calendar that is switched off is named, beside the order that is done', async (t) => {
+  await connectorsFor(folder).addExample();
+  setUse(folder, 'service:example', false);
+  t.after(async () => { setUse(folder, 'service:example', true); await connectorsFor(folder).remove('example'); });
+  for (const [text, did, off] of [['Set a ten minute timer for the pasta, and what is on my calendar tomorrow', ['start 600 pasta'], /Switched off for the assistant: Calendar\./],
+    ['设一个十分钟的计时器，明天我的日历上有什么', ['start 600'], /“日历”对助手已关闭/]]) {
+    const r = await say(text); assert.deepEqual(r.did, did, text); assert.match(r.reply, off, text);
+  }
 });
