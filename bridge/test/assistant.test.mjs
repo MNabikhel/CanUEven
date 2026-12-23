@@ -54,7 +54,7 @@ test('"open my push-up app and add ten": the app that was named gets the rest, a
   const back = await say('undo that', { about: { kind: 'did', id: r.tool.id } }); assert.equal(back.reply, 'Taken back.'); assert.deepEqual(store.kept(pushups), {});
 });
 test('an app a model wrote gets no words because a phrase fits, only when it is named or on the display', async () => {
-  assert.equal(await say('add ten'), null); assert.deepEqual(store.kept(pushups), {});
+  assert.equal((await say('add ten')).reply, 'Add ten to what?'); assert.deepEqual(store.kept(pushups), {});
   const r = await say('add ten to Push-ups'); assert.match(r.reply, /10 today/); assert.deepEqual(store.kept(pushups), { n: 10 });
   assistant.seen(r.tool.id); store.forgetKept(pushups); runner.drop(pushups);
 });
