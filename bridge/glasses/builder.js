@@ -285,7 +285,11 @@ export default {
       take(tool) {
         if (tool.do === 'said') { shown = { ...tool, state: 'said' }; return open(); }     // words about the app: no new version
         if (tool.do === 'changed') { shown = { id: tool.id, lang: tool.lang, state: 'ready', name: tool.name, change: true, text: tool.text }; return open(); }
-        if (tool.do === 'offer') { shown = { ...tool, state: 'offer', step: 'ask', at: now() }; return open(); }
+        if (tool.do === 'offer') {
+          shown = { ...tool, state: 'offer', step: 'ask', at: now() };
+          if (tool.page) turn(shown, tool.page);                             // the same card again, a page on: a yes came before it was read
+          return open();
+        }
         if (tool.do === 'ask') {                                           // the question again, as it stood: nothing is being built
           const mine = watched.get(tool.id) ?? { lang: tool.lang, since: now() };
           watched.set(tool.id, { ...mine, told: tool.question, seenAt: now() });
@@ -387,7 +391,7 @@ export default {
       away() { shown = null; stopping = null; },
       /** What is said while it is made or has just become ready can be about it: "stop", "make the text bigger". */
       // also: the card that waits (a spoken yes is for it), and the app that words or a failure were about
-      about: () => (shown?.state === 'offer' && shown.step === 'ask' ? { kind: 'builder', offer: shown.ticket }
+      about: () => (shown?.state === 'offer' && shown.step === 'ask' ? { kind: 'builder', offer: shown.ticket, ...(unseen(shown) ? { unread: true, page: (shown.seen ?? 0) + 1 } : {}) }
         : shown?.id && ['building', 'asking', 'ready', 'said', 'failed'].includes(shown.state) ? { kind: 'builder', id: shown.id } : null),
       note() { const last = [...watched.values()].at(-1)?.last; return last?.state === 'building' ? w(last.lang).note.replace('{t}', `${doing(last)}  ${since(last)}`) : ''; },
       forget() { stopping = null; waiting.length = 0; watched.clear(); shown = null; },

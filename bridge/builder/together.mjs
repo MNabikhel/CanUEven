@@ -28,7 +28,12 @@ export function makeTogether({ now = Date.now } = {}) {
       s.at = now(); s.closedAt = 0; s.away = false;
     },
     /** The tap, or the yes: changes to this app may go to this company, with this key, until the session ends. */
-    allow(id, company, key) { this.start(id); s.consent = { company, key }; },
+    allow(id, company, key) {
+      this.start(id);
+      // what was said for another company or key does not go to this one
+      if (s.consent && (s.consent.company !== company || s.consent.key !== key)) for (const x of s.said) x.shared = false;
+      s.consent = { company, key };
+    },
     allowed: (id, company, key) => Boolean(live() && !s.closedAt && s.id === id && s.consent && s.consent.company === company && s.consent.key === key),
     /** A sentence about the app. shared: it was said under the consent, so it may go to a cloud service later. */
     remember(id, text, { shared = false } = {}) {
