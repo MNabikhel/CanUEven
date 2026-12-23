@@ -358,8 +358,7 @@ else. The box is made so that:
 - **Some apps that come with CanUEven also hear without being opened.** When what you say or type
   fits what one listens for ("I just watered the plants"), that app gets the sentence, before any
   model. It can keep something, set a reminder or leave a line on the first screen. Swipe up on its
-  picture to take it back; a sentence that would take something away waits for a tap. Apps you had
-  built do not.
+  picture to take it back; a sentence that would take something away waits for a tap. An app you had built does so only if CanUEven made it at once from one of its own designs. One whose code an AI wrote gets a sentence only when you name it in that sentence or have it open. A cloud AI is never shown what apps listen for.
 - **The yes is asked by CanUEven, not by the app.** Only a tap counts, and only on the page that
   ends the question. A yes to looking holds for that app and that service until you take it back
   under Apps. An app with a yes for two services can pass things from one to the other; the

@@ -178,3 +178,12 @@ listed 12 of the 22 apps that listen while closed; it lists all 22 now.
 | "Apps that an AI wrote do not take part, and neither does a copy you made with **Make it my own**." | They never get a sentence just because it fits. They can get one when you name the app in it or while it is open. A change can be taken back; taking something away waits for a tap. If you named the app and no sentence of its own fits, an AI on your own computer or network may pick one and fill it in. |
 
 For the team on `docs/security.md`: "Apps you had built do not" is about hearing without being named or open.
+
+## docs/security.md: four more exact sentences (with lane-promises; (2) to (4) are on their branch)
+
+| Old words | New words |
+| --- | --- |
+| Apps you had built do not. | An app you had built does so only if CanUEven made it at once from one of its own designs. One whose code an AI wrote gets a sentence only when you name it in that sentence or have it open. A cloud AI is never shown what apps listen for. |
+| The model is offered only the tool that asks. | The model is offered only the tool that asks, unless you set `WORK_IQ_TOOLS` yourself. |
+| Every address starts with `/k/<bridge key>/`. | Every address starts with `/k/<bridge key>/`, except app pages and the return from a sign-in to a service, which carry a throwaway code of their own. |
+| one question is one look-up, and nothing is called after it. | one question is one look-up (ticking a to-do reads the list once more), and nothing the answer says is called. |
