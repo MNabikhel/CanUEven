@@ -4,7 +4,7 @@
 import { lookFirst } from '../builder/stays.mjs';
 import crypto from 'node:crypto';
 import { SERVICES } from '../settings.mjs';
-import { wishFor, offerFor, changeFor, answerKind, stopFor, stopsNamed, deletes, whereFor } from '../builder/wish.mjs';
+import { wishFor, offerFor, changeFor, answerKind, IN_LIFE, stopFor, stopsNamed, deletes, whereFor } from '../builder/wish.mjs';
 import glassapps, { glassApps } from './glassapps.mjs';
 import { appOff, offSaid } from './off.mjs';
 import { connectorsFor } from '../connectors/index.mjs';
@@ -104,7 +104,7 @@ export default {
     const { id: current, open } = shown?.state === 'building' ? { id: '', open: false } : maker.current(), gone = deletes(text);   // the app under the screen is not meant
     if (gone === 'app') return current ? { do: 'delete', id: current } : { do: 'which' };
     if (gone) return open && !await others() ? { do: 'delete', id: current } : null;
-    const change = changeFor(text, { names, current, open }) ?? (open && maker.recipeChange?.(current, text) ? { id: current, change: text } : null);      // "goal 50"
+    const change = changeFor(text, { names, current, open }) ?? (open && !IN_LIFE.test(text) && maker.recipeChange?.(current, text) ? { id: current, change: text } : null);      // "goal 50"
     // "add butter to the list" said while an app is open is still about the list, "add a meeting" about the calendar
     if (change) return change.told || !await others() ? { do: 'change', ...change } : null;
     const offer = passOn === text ? '' : offerFor(text);

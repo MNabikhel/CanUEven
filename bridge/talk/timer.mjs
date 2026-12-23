@@ -88,7 +88,7 @@ function calledOff(said, timers) {
   const said0 = of ? wordsOf(of[1]) : [];
   const named = of ? timers.filter((t) => t.at && t.label && said0.length && said0.every((w) => wordsOf(t.label).includes(w)))
     : !said.zh && /\b(?:get rid of|stop|cancel|delete|remove|clear|kill) (?:that|the|this|its) timer\b/.test(said.s) ? timers.filter((t) => t.label && rx(`(?:^| )${t.label.toLowerCase().replace(/[^\w' -]/g, '')}(?:'s)?(?=$| |,)`).test(said.s)) : [];
-  if (of && !named.length && timers.some((t) => t.at) && !timers.some((t) => t.label && t.label.toLowerCase() === of[1])) return { sure: true, whole: true, reply: `There is no reminder ${/reminder to /.test(said.s) ? 'to' : 'about'} ${of[1]}. Nothing was changed.` };
+
   if (of && named.length > 1) return { sure: true, whole: true, reply: `Which one? Say: cancel the reminder to ${named.map((t) => t.label).join(', or to ')}.` };
   if (named.length === 1) return { sure: true, tool: { kind: 'timer', do: 'stop', name: named[0].label }, reply: `${named[0].label}: stopped.` };
   const got = !said.zh && said.s.match(CANCEL);

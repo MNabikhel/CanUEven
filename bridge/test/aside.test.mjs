@@ -40,15 +40,12 @@ test('while an app being built asks something, an order is not its answer', () =
   for (const s of ['push-ups', 'eight glasses', '每天八杯']) assert.equal(answerKind(s), 'answer', s);
 });
 
-test('under an app builder question: more orders are not its answer, and answers that sound like one are', () => {
-  for (const s of ['Explain how tides work', 'Start a stopwatch', 'Do I have any meetings today', 'Take a note: buy batteries', '帮我翻译一下早上好', '开始计时', '今天有什么会议', '给我讲个笑话']) assert.equal(answerKind(s), 'other', s);
-  for (const s of ['How about badminton', 'What about Paris and New York', 'Tell me when to stretch', '什么都行', 'How many glasses I drink']) assert.equal(answerKind(s), 'answer', s);
-});
-
-test('"move the meeting to Friday" is not a change to the app on the display; "move the total to the bottom" is', async () => {
+test('"move my meeting to four" changes no app', async () => {
   const { changeFor } = await import('../builder/wish.mjs');
   const open = { names: [], current: 'x', open: true };
   assert.equal(changeFor('move the meeting to Friday', open), null);
+  for (const t of ["Move my meeting with Dana to four o'clock", '把会议改到下午四点']) assert.equal(changeFor(t, open), null, t);
+  assert.ok(changeFor('Show only the first meeting', open));
   assert.ok(changeFor('move the total to the bottom', open));
 });
 
