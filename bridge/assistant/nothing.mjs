@@ -99,13 +99,12 @@ export function nothingDone(text) {
 }
 
 // ---- the model says that it did something -------------------------------------------------
-// It has no tools, so when no feature did anything such a sentence is untrue, and it is not shown.
+// It has no tools, so when no feature did anything such a sentence is untrue. What it says about CanUEven's own timers,
+// reminders and lists, and what it promises, is not shown; any other claim stands under the line that nothing was done.
 const DEED = '(?:cancell?ed|deleted|removed|erased|cleared|added|created|set|started|stopped|paused|resumed|reset|updated|changed|moved|sent|booked|ordered|scheduled|saved|marked|turned (?:on|off))';
 const THING = '(?:timers?|alarms?|reminders?|countdown|interval|list)';
 // about CanUEven's own things: untrue also in the answer to a question
 const OWN = new RegExp(`\\bI(?:'ve|’ve| have)?(?: (?:now|also|already|just|successfully))* ${DEED}\\b[^.!?]*\\b${THING}\\b|\\b(?:your|the|all(?: the| your)?) (?:[\\w-]+ )?${THING} (?:(?:has|have)(?: now| already| successfully)* been|(?:is|are) now) ${DEED}\\b|\\byour (?:[\\w-]+ )?${THING} (?:is|are) ${DEED}\\b|(?:我已经?|我已經|已经?|已經)[^。！？]{0,8}(?:取消|删|刪|清空|添加|加入|加到|设置|設置|设定|設定|启动|啟動|开始|開始|停止)[^。！？]{0,8}(?:计时|計時|定时|定時|闹钟|鬧鐘|提醒|清单|清單)|(?:计时器?|計時器?|定时器|闹钟|鬧鐘|提醒|清单|清單)[^。！？]{0,6}(?:已经?|已經)(?:成功)?(?:取消|删除|刪除|清空|设置|設置|设定|設定|启动|啟動|停止|添加)`, 'i');
-// after an order: any first person, "done", or "it has been ..."
-const ANY = new RegExp(`\\bI(?:'ve|’ve| have)?(?: (?:now|also|already|just|successfully|gone ahead and))* ${DEED}\\b|\\bI(?:'ll|’ll| will| am|'m|’m)(?: now)? (?:cancel|delete|remove|clear|add|set|start|stop|pause|send|book|order|schedule|cancell?ing|deleting|removing|clearing|adding|setting|starting|stopping)\\b|\\b(?:has|have) (?:now |already |just |successfully )*been ${DEED}\\b|^\\W*(?:(?:ok|okay|sure|yes|alright)[\\s,.!]+)?(?:done|all set|cancell?ing|${DEED})\\b|\\b(?:is|are) (?:now )?(?:all )?(?:done|set|cancell?ed)\\b|我(?:已经?|已經)?(?:帮你|幫你|帮您|幫您|为你|为您|替你)?(?:把.{1,20}?)?(?:取消|删|刪|清空|添加|加入|设置|設置|设定|設定|发送|發送|停止)|^[\\s好的，。,!！]*(?:完成了|搞定|(?:已经?|已經)(?:成功|为您|为你|帮你|帮您)?(?:取消|删|刪|清空|添加|加入|设置|設置|设定|設定|发送|發送|停止))`, 'i');
 // and what it promises, or says it has taken down: nothing here will remind, start or keep anything
 const PROMISE = new RegExp(`\\bI(?:'ll|’ll| will| shall|'m going to|’m going to| am going to|'m|’m| am)(?: (?:now|also|then|be sure to|make sure to))* (?:remind(?:ing)? you|tell(?:ing)? you (?:at|when|in|once)\\b|let(?:ting)? you know (?:at|when|in|once)\\b|put(?:ting)? (?:that|it|this) (?:down|on)\\b|mak(?:e|ing) a note|not(?:e|ing) (?:that|it|this)|keep(?:ing)? (?:that|it|this|track)|remember(?:ing)? (?:that|it|this)|add(?:ing)? |set(?:ting)? (?!out\\b)|start(?:ing)? (?!with\\b|by\\b)|cancel|schedul|sav(?:e|ing) |record|log(?:ging)? |wake|alert|notify)|\\bI(?:'ve|’ve| have)?(?: (?:now|also|already|just))* (?:made a note|noted|(?:put|written|jotted) (?:that|it|this) down|logged|recorded)\\b|^\\W*(?:(?:ok|okay|sure|yes|alright|got it|right)[\\s,.!]+)?(?:noted\\b|(?:starting|setting|adding|cancell?ing|noting)\\b[^.!?]*(?:\\bnow\\b|\\b${THING}\\b)|(?:timer|reminder|alarm) (?:set|started)\\b|will do\\b)|我(?:会|會|将|將)[^。！？]{0,12}?(?:提醒|叫你|叫您|告诉你|告訴你|记下|記下|记住|記住|设置|設置|添加)|^[\\s好的，。,!！]*(?:记下了|記下了|记住了|記住了|已记下|已記下|已记录|已記錄)`, 'i');
 const WRITING = /\b(?:write|draft|compose|reply|translate|rephrase|story|letter|e-?mail|message|how (?:do|would) (?:i|you) say)\b|写|寫|翻译|翻譯|回复|回覆|故事/i;
@@ -113,10 +112,9 @@ const WRITING = /\b(?:write|draft|compose|reply|translate|rephrase|story|letter|
 /** { note, reply }: the line to say above the model's answer ('' for none), and the answer without what it claims to have done. */
 export function honest(text, reply) {
   let note = nothingDone(text);
-  const order = Boolean(note);
-  if (!order && WRITING.test(String(text))) return { note, reply };
+  if (!note && WRITING.test(String(text))) return { note, reply };
   const all = String(reply ?? '').split(/(?<=[.!?](?=\s|$)|[。！？\n])/u);
-  const kept = all.filter((s) => !(OWN.test(s.trim()) || PROMISE.test(s.trim()) || (order && ANY.test(s.trim()))));
+  const kept = all.filter((s) => !(OWN.test(s.trim()) || PROMISE.test(s.trim())));
   if (kept.length === all.length) return { note, reply };
   const rest = kept.join('').trim(), zh = /\p{Script=Han}/u.test(String(text));
   if (!note || (!rest && /This is only|下面只是/.test(note))) note = zh ? (rest ? '什么都没有做。下面只是回答。' : '什么都没有做。') : (rest ? 'Nothing was done. This is only an answer.' : 'Nothing was done.');

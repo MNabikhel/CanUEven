@@ -27,17 +27,18 @@ function ring(minutes, [x, y, r], number, [up, down], unit) {
 }
 /** The first screen. minutes: until it begins, or null when that is not within the hour. */
 export function briefShapes({ title, sub, big, under, notes, more, rows, large }, minutes, unit) {
-  const foot = (text, x = LEFT, room = WIDE) => (text ? [{ text, at: [x, 236], size: 20, light: QUIET, room }] : []);
+  // a second line where one is not enough, so that what did not answer is read to the end
+  const foot = (text, x = LEFT, room = WIDE) => (!text ? [] : [wideAt(text, 20) > room ? { text, at: [x, 227], size: 20, light: QUIET, room, lines: 2 } : { text, at: [x, 236], size: 20, light: QUIET, room }]);
   if (big) return [{ text: big, at: [LEFT, 74], size: 36, bold: true, light: NOW, room: WIDE, lines: 3 }, ...(under ? [{ text: under, at: [LEFT, 164], size: 24, light: QUIET, room: WIDE, lines: 2 }] : []), ...(notes ? [{ text: notes, at: [LEFT, 222], size: 20, light: QUIET, room: WIDE, lines: 2 }] : [])];
   if (large) {
     const x = minutes === null ? LEFT : 232, room = RIGHT - x;
-    return [...(minutes === null ? [] : ring(minutes, [108, 138, 88], 60, [10, 34], unit)), { text: title, at: [x, 84], size: 36, bold: true, light: NOW, room, lines: 3 }, { text: sub, at: [x, 180], size: 24, light: NOW, room, lines: 2 }, ...foot(notes, x, room)];
+    return [...(minutes === null ? [] : ring(minutes, [108, 138, 88], 60, [10, 34], unit)), { text: title, at: [x, 84], size: 36, bold: true, light: NOW, room, lines: 3 }, { text: sub, at: [x, notes && wideAt(notes, 20) > room ? 170 : 180], size: 24, light: NOW, room, lines: 2 }, ...foot(notes, x, room)];
   }
   const room = minutes === null ? WIDE : 420, long = wideAt(title, 36) > room;
   return [
     ...(minutes === null ? [] : ring(minutes, [516, 52, 40], 36, [10, 19], unit)),
     { text: title, at: [LEFT, 34], size: long ? 24 : 36, bold: true, light: NOW, room, lines: long ? 2 : 1 }, ...(sub ? [{ text: sub, at: [LEFT, 82], size: 24, light: NOW, room }] : []),
-    ...rows.flatMap((r, i) => [{ icon: r.icon, at: [28, 124 + i * 38], size: 24, light: NOW, width: 3 }, { text: r.line, at: [BESIDE, 124 + i * 38], size: 24, light: NOW, room: RIGHT - BESIDE }]),
+    ...rows.flatMap((r, i) => [{ icon: r.icon, at: [28, 116 + i * 36], size: 24, light: NOW, width: 3 }, { text: r.line, at: [BESIDE, 116 + i * 36], size: 24, light: NOW, room: RIGHT - BESIDE }]),
     ...foot([more, notes].filter(Boolean).join('   ')),
   ];
 }

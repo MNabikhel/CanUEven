@@ -27,15 +27,15 @@ export const SAYINGS = [
   {
     id: 'open', group: 'apps', by: 'app',
     words: {
-      en: { title: 'Open an app', about: 'Say its name. Some come with CanUEven, the others are those you had built.', say: ['Open Time Plan', 'Show my apps'] },
-      zh: { title: '打开应用', about: '说出它的名字。有些是 CanUEven 自带的，其他的是你让它做的。', say: ['打开两小时计划', '我有哪些应用？'] },
-      'zh-Hant': { title: '打開應用', about: '說出它的名字。有些是 CanUEven 自帶的，其他的是你讓它做的。', say: ['打開兩小時計劃', '我有哪些應用？'] },
+      en: { title: 'Open an app', about: 'Say its name.', say: ['Open Time Plan', 'Show my apps'] },
+      zh: { title: '打开应用', about: '说出它的名字。', say: ['打开两小时计划', '我有哪些应用？'] },
+      'zh-Hant': { title: '打開應用', about: '說出它的名字。', say: ['打開兩小時計劃', '我有哪些應用？'] },
     },
   },
   {
     id: 'apps', group: 'apps', by: 'apps',
     words: {
-      en: { title: 'Have an app built', about: 'Say what you wish for. A minute or a few later it is on your glasses. To change it, open it and say how: "change this: bigger numbers".', say: ['Make me an app that tracks my time per project', 'Make me an app that shows my day at a glance', 'Make me an app that picks who pays tonight'] },
+      en: { title: 'Have an app built', about: 'Say what you wish for. In a few minutes it is on your glasses. To change it, open it and say how: "change this: bigger numbers".', say: ['Make me an app that tracks my time per project', 'Make me an app that shows my day at a glance', 'Make me an app that picks who pays tonight'] },
       zh: { title: '做一个应用', about: '说出你想要的，过几分钟它就在眼镜上了。想改的话，打开它再说，例如“改一下：数字大一点”。', say: ['给我做一个记录项目时间的应用', '给我做一个显示今天安排的应用', '给我做一个抽签决定谁请客的应用'] },
       'zh-Hant': { title: '做一個應用', about: '說出你想要的，過幾分鐘它就在眼鏡上了。想改的話，打開它再說，例如「改一下：數字大一點」。', say: ['給我做一個記錄專案時間的應用', '給我做一個顯示今天安排的應用', '給我做一個抽籤決定誰請客的應用'] },
     },
@@ -60,8 +60,8 @@ export const SAYINGS = [
     id: 'free', group: 'mine', by: 'connect', needs: 'no workiq',
     words: {
       en: { title: 'Find a time to meet', about: 'Three free times out of your calendar. Then narrow it: "not on Friday", "only mornings".', say: ['Find an hour this week', 'When am I free tomorrow?', 'When can we meet next week?'] },
-      zh: { title: '找见面的时间', about: '从你的日历里找出三个空档。还可以接着说：“不要周五”“只要上午”。', say: ['这周哪里能空出一小时？', '我明天什么时候有空？', '我们下周什么时候能见面？'] },
-      'zh-Hant': { title: '找見面的時間', about: '從你的日曆裡找出三個空檔。還可以接著說：「不要週五」「只要上午」。', say: ['這週哪裡能空出一小時？', '我明天什麼時候有空？', '我們下週什麼時候能見面？'] },
+      zh: { title: '找见面的时间', about: '从你的日历里找出三个空档。还可以接着说：“不要周五”“只要上午”。', say: ['这周什么时候能空出一小时？', '我明天什么时候有空？', '我们下周什么时候能见面？'] },
+      'zh-Hant': { title: '找見面的時間', about: '從你的日曆裡找出三個空檔。還可以接著說：「不要週五」「只要上午」。', say: ['這週什麼時候能空出一小時？', '我明天什麼時候有空？', '我們下週什麼時候能見面？'] },
     },
   },
   {
@@ -105,6 +105,14 @@ export const SAYINGS = [
     },
   },
   {
+    id: 'desk', group: 'mine', by: 'desk', needs: 'no workiq',
+    words: {
+      en: { title: 'Have a reply written', about: 'Read it here, then copy it on your computer. It is not sent.', say: ['Write a reply to Priya: yes, but only from March', 'Put that on my computer', 'Put on my computer: call the plumber about the kitchen'] },
+      zh: { title: '写一个回复', about: '先在这里看，再到电脑上复制，不会发送。', say: ['给小李写个回复：可以，但要从三月开始', '放到我的电脑上', '放到我的电脑上：给水管工打电话，问厨房的事'] },
+      'zh-Hant': { title: '寫一個回覆', about: '先在這裡看，再到電腦上複製，不會傳送。', say: ['給小李寫個回覆：可以，但要從三月開始', '放到我的電腦上', '放到我的電腦上：給水管工打電話，問廚房的事'] },
+    },
+  },
+  {
     id: 'ask', group: 'ask', by: '',
     words: {
       en: { title: 'Ask anything', about: 'A follow-up can lean on the answer before it.', say: ['Explain inflation in simple words', 'What goes well with roast fennel?', 'Why is that?'] },
@@ -140,8 +148,8 @@ export const SAYINGS = [
     id: 'timer', group: 'time', by: 'basics',
     words: {
       en: { title: 'Time something', about: 'It runs on while you ask other questions, and comes back when time is up.', say: ['Remind me at three to call home', 'Set a timer for ten minutes', 'Remind me in an hour to call home', 'How much time is left on the timer?'] },
-      zh: { title: '计时', about: '问别的问题时它继续走，时间到了会自己出现。', say: ['三点提醒我打电话回家', '十分钟计时', '一小时后提醒我打电话回家', '计时还剩多久'] },
-      'zh-Hant': { title: '計時', about: '問別的問題時它繼續走，時間到了會自己出現。', say: ['三點提醒我打電話回家', '十分鐘計時', '一小時後提醒我打電話回家', '計時還剩多久'] },
+      zh: { title: '计时', about: '问别的问题时照常计时，时间到会提示。', say: ['三点提醒我打电话回家', '十分钟计时', '一小时后提醒我打电话回家', '计时还剩多久'] },
+      'zh-Hant': { title: '計時', about: '問別的問題時照常計時，時間到會提示。', say: ['三點提醒我打電話回家', '十分鐘計時', '一小時後提醒我打電話回家', '計時還剩多久'] },
     },
   },
   {
@@ -204,8 +212,8 @@ export const SAYINGS = [
     id: 'shape', group: 'learn', by: 'shape', needs: 'no workiq',
     words: {
       en: { title: 'See how something works', about: 'A picture that grows: how it works, its stages, its history. The AI writes it and can be wrong.', say: ['How does rain form?', 'What are the stages of buying a house?', 'The life cycle of a butterfly'] },
-      zh: { title: '看懂一件事', about: '一张会长大的图：怎么工作、有哪些阶段、有什么历史。由 AI 编写，可能有错。', say: ['雨是怎么形成的？', '买房有哪些步骤？', '柏林的历史'] },
-      'zh-Hant': { title: '看懂一件事', about: '一張會長大的圖：怎麼工作、有哪些階段、有什麼歷史。由 AI 編寫，可能有錯。', say: ['雨是怎麼形成的？', '買房有哪些步驟？', '柏林的歷史'] },
+      zh: { title: '看懂一件事', about: '一张逐步展开的图：怎么工作、有哪些阶段、有什么历史。由 AI 编写，可能有错。', say: ['雨是怎么形成的？', '买房有哪些步骤？', '柏林的历史'] },
+      'zh-Hant': { title: '看懂一件事', about: '一張逐步展開的圖：怎麼工作、有哪些階段、有什麼歷史。由 AI 編寫，可能有錯。', say: ['雨是怎麼形成的？', '買房有哪些步驟？', '柏林的歷史'] },
     },
   },
   {

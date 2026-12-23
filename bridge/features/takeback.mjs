@@ -1,29 +1,36 @@
-// "Never mind", "cancel that", "scratch that", "不用了", "撤销": said right after an order, they take back that one order and
-// never an older one. After an answer of the AI they are about the answer and change nothing. A timer or a list is put back
-// the way "undo" does it (tool do: 'undo'), and so are a stopwatch and a count that were just started; what still waits for
-// its tap (a note, a reminder for another day) is dropped. server.mjs says what was just ordered: noteOrder.
-// After a sentence an app was given without being opened (hears.mjs), these and "take that back" do what "Up: undo" does.
-// After a question, "take that back" and "undo" remove nothing.
+// One rule for both languages. "算了", "never mind", "cancel that" drop what is not confirmed yet (a note or a reminder for
+// another day that waits for its tap) and change nothing that is done: somebody who says it to themselves loses no list
+// line and no timer. Only clear words ("take that back", "undo", "撤回", "撤销刚才的") take back the order just carried out,
+// and never an older one: a timer or a list is put back the way "undo" does it (tool do: 'undo'), and so are a stopwatch
+// and a count that were just started. After an answer of the AI the words are about the answer. server.mjs says what was
+// just ordered: noteOrder. "…，算了" in one breath is calledoff.mjs.
+// After a sentence an app was given without being opened (hears.mjs), the clear words (and "scrap that") do what
+// "Up: undo" does, and the others drop only what still waits for its tap. After only a question nothing is removed.
 import kept, { noteKept, withdrawNote } from './kept.mjs';
 import { reminderDone, withdrawReminder } from './reminders.mjs';
 import { pictureHeld } from './photo.mjs';
 import { takeHeard } from './hears.mjs';
+import { cancelWord, undoWord } from './calledoff.mjs';
 
-const PHRASE = /^(?:(?:oh|ok|okay|no|nah|yeah|actually|wait|sorry|um+|uh+)[,.!\s]+|(?:哦|啊|哎呀?|嗯)[，,。\s]*)*(never ?mind|cancel that|forget that|scratch that|不用了|取消|撤销|撤銷|撤消|算了)(?: please)?[吧啦了]?[.!?。！？\s]*$/iu;
-const BACK = /^(?:(?:oh|ok|okay|no|nah|yeah|actually|wait|sorry|um+|uh+)[,.!\s]+|(?:哦|啊|哎呀?|嗯)[，,。\s]*)*(take (?:that|it|this) back|scrap (?:that|it|this)|undo(?: (?:that|it|this))?|撤回|(?:撤销|撤銷|撤回|取消)(?:刚才|剛才)的)(?: please)?[吧啦了]?[.!?。！？\s]*$/iu;    // only after an app's addition, or a question
+const PHRASE = /^(?:(?:oh|ok|okay|no|nah|yeah|actually|wait|sorry|um+|uh+)[,.!\s]+|(?:哦|啊|哎呀?|嗯)[，,。\s]*)*(never ?mind|cancel that|forget that|scratch that|不用了|取消|撤回|撤销|撤銷|撤消|算了)(?: please)?[吧啦了]?[.!?。！？\s]*$/iu;
+const BACK = /^(?:(?:oh|ok|okay|no|nah|yeah|actually|wait|sorry|um+|uh+)[,.!\s]+|(?:哦|啊|哎呀?|嗯)[，,。\s]*)*(scrap (?:that|it|this))(?: please)?[.!?。！？\s]*$/iu;    // only after an app's addition, or a question
 const JUST_NOW_MS = 3 * 60000;             // as long as the page holds what a tool did last (glasses/index.js)
 const CLOSES = /^(?:never ?mind|不用了|算了)$/i;          // these may close without a word; the others ask for something to be undone
 const MINE = ['timer', 'list', 'stopwatch', 'counter'];
 const CHANGES = { timer: ['start', 'stop', 'pause', 'resume', 'restart', 'add', 'set', 'name', 'other'], list: ['start', 'add', 'change'] };
 
 let just = null;                           // what the last sentence ordered: { at, feature, tools, before, has }, or null
-let asked;                                 // when the last sentence was a question: the tools' last change as it was then
+let lastAsked;                             // when the last sentence was a question: the tools' last change as it was then
 
 /** After every sentence. done: { feature, tools } of an order, or null for anything that was answered. */
 export function noteOrder(done, ctx) {
-  asked = done ? undefined : ctx?.about?.last?.at;
+  lastAsked = done ? undefined : ctx?.about?.last?.at;
   just = done?.tools.length ? { ...done, at: Date.now(), before: ctx.about?.last?.at, has: ctx.has ?? [] } : null;
 }
+
+// the orders that only a tap makes real: every word that calls something off drops these
+const offer = (t) => t.kind === 'reminders' || t.kind === 'kept';
+const reversible = (t) => MINE.includes(t.kind) || t.kind === 'reminders' || (t.kind === 'kept' && t.do === 'keep');
 
 const SAY = {
   taken: ['Taken back.', '撤销了。'], back: ['Back as it was.', '已恢复。'], notSet: ['Not set.', '没有设置。'], stays: ['Not removed.', '没有删除。'],
@@ -64,33 +71,34 @@ function reverse(tool, ctx) {
 }
 
 function match(text, ctx) {
-  const said = String(text ?? '').trim(), heard = just?.feature === 'hears' || Boolean(just?.heard);
-  const phrase = ctx.tools && (said.match(PHRASE)?.[1] ?? said.match(BACK)?.[1]);
-  if (!phrase) return null;
-  const back = BACK.test(said) || /^撤/u.test(phrase);                   // it asks for a change to be undone
+  if (!ctx.tools) return null;
+  const said = String(text ?? '').trim(), phrase = said.match(PHRASE)?.[1], scrap = BACK.test(said);
+  const undo = undoWord(said) || /^撤/u.test(phrase ?? '');
+  if (!phrase && !undo && !scrap && !cancelWord(said)) return null;
   if (ctx.about?.kind === 'did') return null;                             // the result card takes itself back (assistant.mjs)
-  const about = ctx.about, undo = /^撤/u.test(phrase);
+  const about = ctx.about, fresh = just && Date.now() - just.at <= JUST_NOW_MS;
   // an app's question, and a timer that rings, come first
   if (ctx.maker?.answering?.() || about?.kind === 'builder' || about?.last?.did === 'rang') return null;
   if (just?.tools.some((t) => t.kind === 'reminders' && t.do === 'set' && reminderDone(t.id))) return null;
-  if (just?.feature === 'takeback' && Date.now() - just.at <= JUST_NOW_MS) return { nothing: true, phrase };       // said twice: nothing older
+  const asked = { phrase: phrase ?? said, undo };
   if (just?.feature === 'hears') {
-    if (Date.now() - just.at <= JUST_NOW_MS) return { heard: true };
-    if (!CLOSES.test(phrase)) return { heard: true, late: true };          // too long ago: said, and never a bare "OK"
+    if (fresh) return { ...asked, heard: true, undo: undo || scrap };
+    if (undo || scrap) return { ...asked, heard: true, late: true, undo: true };     // too long ago: said, and never a bare "OK"
   }
   // after only a question, unless a touch changed something since: a list or timer from before it stays
-  const touched = about?.last && about.last.at !== asked;
-  if (!just && back && ctx.last?.answered && !ctx.last.ordered && !touched && [undefined, ...MINE].includes(about?.kind)) return { nothing: true, phrase, none: true };
-  // "undo" and "take that back" are otherwise for the rules that had them
-  if (!heard && !PHRASE.test(said)) return null;
-  if (just && Date.now() - just.at <= JUST_NOW_MS) return just.feature === 'builder' || just.tools.every((tool) => itsOwn(tool, ctx, phrase)) ? null : {};
+  const touched = about?.last && about.last.at !== lastAsked;
+  if (!just && (undo || scrap) && ctx.last?.answered && !ctx.last.ordered && !touched && [undefined, ...MINE].includes(about?.kind)) return { ...asked, nothing: true, none: true };
+  // "take that back", "forget it" and the like: only for the order just given. Anything else has its own meaning for them
+  if (!phrase && !(fresh && (just.feature === 'takeback' || (undo ? just.tools.every(reversible) : just.tools.some(offer))))) return null;
+  if (fresh && just.feature === 'takeback') return { ...asked, nothing: true };     // said twice: nothing older
+  if (fresh) return just.feature === 'builder' || just.tools.every((tool) => itsOwn(tool, ctx, asked.phrase)) ? null : asked;
   // nothing was just ordered
   if (pictureHeld() || kept.claims(text, ctx)) return null;                // "forget that" about a note just shown
-  if (ctx.last?.answered) return ctx.last.ordered && undo ? null : { nothing: true, phrase };       // "撤销" after an order with a question is that order's
+  if (ctx.last?.answered) return ctx.last.ordered && undo ? null : { ...asked, nothing: true };       // "撤销" after an order with a question is that order's
   // "撤销" after a touch that changed something, which is not a new timer or line: the undo of talk/
   if (undo && about?.last && !['start', 'add', 'undo'].includes(about.last.did)) return null;
   const could = [undefined, ...MINE].includes(about?.kind) && (MINE.some((k) => ctx.has?.includes(k)) || MINE.includes(about?.kind) || MINE.includes(about?.last?.kind));
-  return could ? { nothing: true, phrase } : null;                                 // no rule may take an older one for this
+  return could ? { ...asked, nothing: true } : null;                               // no rule may take an older one for this
 }
 
 export default {
@@ -101,23 +109,29 @@ export default {
   async run(asked, ctx) {
     const said = (say) => say[ctx.zh ? 1 : 0];
     if (asked.heard) {
+      // "never mind" and the like keep what the app has done: only what still waits for its tap is dropped
+      if (!asked.undo) {
+        await takeHeard(ctx, true);
+        return CLOSES.test(asked.phrase) ? { reply: said(SAY.ok), leave: true } : { reply: said(SAY.unchanged), leave: true };
+      }
       const got = asked.late ? { ok: false } : await takeHeard(ctx);
-      just = { at: Date.now(), feature: 'takeback', heard: true, tools: [{ kind: 'kept', do: 'show' }], has: [] };
+      just = { at: Date.now(), feature: 'takeback', tools: [{ kind: 'kept', do: 'show' }], has: [] };
       if (!got.ok) return { reply: said(got.nothing ? SAY.unchanged : SAY.notBack) };
       return { reply: said(SAY.taken), tool: { kind: 'app', do: 'visit', app: got.app, view: got.view, changed: true } };
     }
     if (asked.none) {
-      just = { at: Date.now(), feature: 'takeback', heard: true, tools: [{ kind: 'kept', do: 'show' }], has: [] };     // said twice: still nothing
+      just = { at: Date.now(), feature: 'takeback', tools: [{ kind: 'kept', do: 'show' }], has: [] };     // said twice: still nothing
       return { reply: said(SAY.none) };
     }
-    const real = asked.nothing ? [] : just.tools.map((tool) => reverse(tool, ctx));
+    const real = asked.nothing ? [] : just.tools.filter((t) => asked.undo || offer(t)).map((tool) => reverse(tool, ctx));
+    const nothing = !real.length;                                           // done already, and only "undo" takes that back
     const [first, ...rest] = real.filter((d) => d.tool);
     // "cancel that" with nothing just ordered: a bare "OK" would sound as if an older timer were gone
-    if (asked.nothing && !CLOSES.test(asked.phrase)) { return { reply: said((ctx.about?.timers ?? ctx.timers ?? []).length ? SAY.timer : SAY.unchanged) }; }
-    const reply = asked.nothing ? said(SAY.ok) : [...new Set(real.map((d) => said(d.say)))].join(' ');
+    if (nothing && !CLOSES.test(asked.phrase)) { return { reply: said((ctx.about?.timers ?? ctx.timers ?? []).length ? SAY.timer : SAY.unchanged) }; }
+    const reply = nothing ? said(SAY.ok) : [...new Set(real.map((d) => said(d.say)))].join(' ');
     // once taken back, the same words again must not bring it back, nor reach an older one
     just = { at: Date.now(), feature: 'takeback', tools: [{ kind: 'kept', do: 'show' }], has: [] };
-    if (!first) return { reply, ...(asked.nothing || real.every((d) => d.say === SAY.ok) ? { leave: true } : {}) };
+    if (!first) return { reply, ...(nothing || real.every((d) => d.say === SAY.ok) ? { leave: true } : {}) };
     return { reply, tool: first.tool, ...(rest.length ? { also: rest.map((d) => ({ reply, tool: { ...d.tool, lang: ctx.lang } })) } : {}) };
   },
 };

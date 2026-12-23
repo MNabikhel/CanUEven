@@ -17,7 +17,7 @@ const ZH = {
   now: '现在', left: '剩余', until: '到{t}', then: '到{t}，接着：{b}', last: '到{t}，最后一段', done: '都做完了', up: '时间到了', upSay: '这是最后一段。', freeUntil: '{t}之前都有空',
   keysAsk: '轻点：说话', keysAskAgain: '轻点：说话   上滑：再用上次的', keysStart: '轻点：开始   滑动：修改', keysGoOn: '轻点：继续   滑动：修改', keysNow: '轻点：现在做这个', keysFirst: '轻点：先做这个', keysMove: '   滑动：移动', keysAnew: '轻点：重来',
   lastOnly: '最后一段',
-  keysRun: '轻点：做完   上滑：加5分   下滑：计划', keysNew: '轻点：做完   上滑：返回   下滑：计划', keysSoon: '上滑：返回   下滑：计划', keysDone: '轻点：新计划   上滑：返回', keysOver: '上滑：返回',
+  keysRun: '轻点：做完   上滑：加5分钟   下滑：计划', keysNew: '轻点：做完   上滑：返回   下滑：计划', keysSoon: '上滑：返回   下滑：计划', keysDone: '轻点：新计划   上滑：返回', keysOver: '上滑：返回',
   home: '{b}，到{t}', remind: '现在：{b}，{t}', remindDone: '时间到了，这是最后一段', min: '{m}分钟', hour: '{h}小时', both: '{h}小时{m}分', comma: '，', gone: '{b}去掉了',
 };
 const PLAIN = '来两时么“邮钟后写报”个计划结还没开说听轻点试余进继续现着间这话动', FULL = '來兩時麼「郵鐘後寫報」個計畫結還沒開說聽輕點試餘進繼續現著間這話動', HANT = Object.fromEntries(Object.entries(ZH).map(([k, s]) => [k, s.replace(/./gu, (c) => FULL[PLAIN.indexOf(c)] ?? c)]));
@@ -345,19 +345,20 @@ function known(there, title) {
   const all = name ? there.filter((b) => (gap + bare(b.title)).endsWith(gap + name)) : [];
   return all.find((b) => bare(b.title) === name) ?? (all.length === 1 ? all[0] : undefined);
 }
-/** One piece: { what: 'remove', 'set', 'more' or 'less', block, minutes }, or { text } for something new. last: the piece before, its verb still counts.
- * null: meant for a block that is not there. */
-function read(there, piece, last, by = '') {
+/** One piece: { what: 'remove', 'set', 'more', 'less' or 'again', block, minutes }, or { text } for something new. last: the piece before, its verb still counts.
+ * null: meant for a block that is not there. over: the blocks that are behind. More of one of them is a new block of just those minutes. */
+function read(there, piece, last, by = '', over = []) {
   let s = piece.trim().replace(/^(?:(?:and|then|please|can you|could you)\s+|[请請]|[帮幫]我)+/i, '').replace(/\s*(?:\bplease|吧)$/i, '');
   if (!s) return { text: '' };
   if (!/</.test(s)) s = s.replace(new RegExp(`(?<!\\bby)(?:\\s|^)${NUM}(?=(?: (?:longer|shorter|more|less))?$|\\s+to\\s)`, 'i'), (all, n) => (value(n) < 5 ? all : mark(value(n)))).replace(/(?<=[到加多少减減成])\d+$/, mark); // "the report by 5" is a time of day
   s = s.replace(/\s+/g, ' ').trim().replace(/\banother (?=<)/i, 'more ');
   const time = s.match(/ ?<(\d+)> ?/), minutes = Number(time?.[1] ?? 0);
-  let name = s.replace(/ ?<\d+> ?/, ' ').trim(), what = '', block;
+  let name = s.replace(/ ?<\d+> ?/, ' ').trim(), what = '', block, done;
   if (time) {
-    for (let m; !(block = known(there, name)) && (m = name.match(TAIL) ?? name.match(HEAD)); name = name.replace(m[0], '').trim()) what ||= MORE.test(m[0]) ? 'more' : LESS.test(m[0]) ? 'less' : '';
+    for (let m; !(block = known(there, name)) && !(done = known(over, name)) && (m = name.match(TAIL) ?? name.match(HEAD)); name = name.replace(m[0], '').trim()) what ||= MORE.test(m[0]) ? 'more' : LESS.test(m[0]) ? 'less' : '';
     if (/(?:\bto|[到成为為]) ?</.test(s)) what = 'set'; else what ||= (/^<\d+> (?:to|for|off|from)\b/i.test(s) && last?.minutes && last.what) || 'set';
     if (block && !/<.*</.test(s)) return { what, block, minutes };
+    if (done && what === 'more' && !/<.*</.test(s)) return { what: 'again', block: done, minutes };
     return ADD.test(s) && name ? { add: true, text: `${name} <${minutes}>` } : { text: piece };
   }
   const off = s.match(OFF)?.slice(1).find(Boolean), fresh = s.replace(ADD, ''), listed = /^[和、]$/.test(by), goesOn = last?.what === 'remove' && (!last.no || listed) && !/\bthen\b|然[后後]/i.test(by + piece);
@@ -367,15 +368,15 @@ function read(there, piece, last, by = '') {
   return !off && goesOn && !begins(name) && /and|[和、]/i.test(by) ? null : { text: piece };
 }
 /** A correction: { fixes, rest, added }; null: all of it is new. */
-function correction(there, words) {
+function correction(there, words, over) {
   const s = words.replace(/ more (min(?:ute)?s?)\b/i, ' $1 more').replace(/\btake (?!off)(.+) off(?=[.!]?$)/i, 'remove $1').replace(/[把将將]?([^,，。]+?)(?:[去删刪]掉|取消|不要了)(?=$|[,，。])/, '去掉$1');
   const bits = markTimes(s).split(/([,;!?\n，；。！？、]+|\.(?!\d)|\s+(?:and|then)\s+|和|然[后後])/i), fixes = [];
   let last = null, rest = '', added = '', plain = false;
   for (let i = 0, j; i < bits.length; i = j + 2) {
     const by = bits[i - 1]; // "skip the walk, write the report" takes off one, 去掉散步和写报告 both
     let one;
-    for (j = bits.length - 1; j > i && !(one = read(there, bits.slice(i, j + 1).join(''), last, by))?.block; j -= 2); // the longest first: a name can have an "and" in it
-    if (j === i) one = bits[i].trim() ? read(there, bits[i], last, by) : { text: '' };
+    for (j = bits.length - 1; j > i && !(one = read(there, bits.slice(i, j + 1).join(''), last, by, over))?.block; j -= 2); // the longest first: a name can have an "and" in it
+    if (j === i) one = bits[i].trim() ? read(there, bits[i], last, by, over) : { text: '' };
     if (!one) return null;
     const text = (by ?? '') + one.text;
     if (one.block) fixes.push(one); else if (one.add || last?.add) added += text; else rest += text;
@@ -398,8 +399,9 @@ const open = (g) => (['draft', 'run'].includes(phase(g)) ? plan.blocks.slice(pla
 function add(g, words) {
   const there = open(g), running = phase(g) === 'run', now = running ? nowAt(g) : -1, off = new Set();
   const minutes = (b, n) => { b.said = Math.max(1, Math.min(720, n)); if (running && b === plan.blocks[now]) b.min = Math.max(b.said, Math.floor((ms(g) - b.from) / MIN) + 1); };
-  const { fixes, rest, added } = correction(there, words) ?? { fixes: [], rest: words, added: '' }, fresh = [];
-  for (const { what, block, minutes: n } of fixes) if (what === 'remove') off.add(block); else minutes(block, what === 'set' ? n : block.min + (what === 'more' ? n : -n));
+  const over = running ? plan.blocks.slice(0, now) : phase(g) === 'done' ? plan.blocks : [];
+  const { fixes, rest, added } = correction(there, words, over) ?? { fixes: [], rest: words, added: '' }, fresh = [];
+  for (const { what, block, minutes: n } of fixes) if (what === 'again') fresh.push({ title: block.title, said: n, from: 0, min: 0 }); else if (what === 'remove') off.add(block); else minutes(block, what === 'set' ? n : block.min + (what === 'more' ? n : -n));
   const news = understand(rest), count = news.length;
   [...news, ...understand(added)].forEach(({ title, said }, i) => {
     const old = said && i < count && known(there, title); // said again with other minutes: those count

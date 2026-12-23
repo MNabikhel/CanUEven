@@ -6,7 +6,7 @@
 import { L, T, quiet, ring, sign, bar, mark as spot, lineOf, MARK, SIGN, RING } from './lens.js';
 import { cutDots, wrapDots, pixelsOf } from './text.js';
 import { LINE } from './draw.js';
-import { region, linesOfBold, wideOf } from './pick.js';
+import { picture, region, linesOfBold, wideOf } from './pick.js';
 
 const Z = L.size, WIDE = L.right - L.left + 8, BODY = 38;                      // BODY: where the picture begins, under the top line
 const text = (x, y, w, lines, more = {}) => ({ x, y, w, h: lines.length * LINE + 2, text: lines.join('\n'), dim: true, ...more });
@@ -24,8 +24,8 @@ const CLOCK = 84;
 /** Where one is, and on a screen that stays open the time of day, which ends at the right edge. */
 export function topLine(title, clock = '') {
   if (!clock) return [text(L.left, 4, WIDE, [cutDots(title)])];
-  const free = CLOCK - 8 - pixelsOf(clock);
-  return [text(L.left, 4, WIDE - CLOCK - 8, [cutDots(title, WIDE - CLOCK - 16)]), text(L.right - CLOCK + 8, 4, CLOCK, [`${' '.repeat(Math.max(0, Math.round(free / 5)))}${clock}`])];
+  const wide = clock.includes('午') ? Math.max(CLOCK, pixelsOf(clock) + 14) : CLOCK, free = wide - 8 - pixelsOf(clock);   // 下午12:30 is wider
+  return [text(L.left, 4, WIDE - wide - 8, [cutDots(title, WIDE - wide - 16)]), text(L.right - wide + 8, 4, wide, [`${' '.repeat(Math.max(0, Math.round(free / 5)))}${clock}`])];
 }
 /** "Shopping list   1/5": the count is never cut. */
 const counted = (title, count, room) => (count ? `${cutDots(title, room - pixelsOf(`   ${count}`))}   ${count}` : title);
@@ -73,7 +73,7 @@ export function timerScene({ title, clock, time, share, name, up, dim = false, f
 }
 /** A time of day, like the one on the first screen, with what it is under it. */
 export function clockScene({ title, clock = '', time, lines = [], foot, words }) {
-  const [digits, half] = time.split(' '), step = lines.length > 2 ? 28 : 32, y = lines.length > 2 ? 178 : 184;      // "AM" beside it, quiet
+  const zh = /^([上下]午)(.+)$/.exec(time), [digits, half] = zh ? [zh[2], zh[1]] : time.split(' '), step = lines.length > 2 ? 28 : 32, y = lines.length > 2 ? 178 : 184;      // "AM" beside it, quiet
   return scene({ title, clock, words, foot, page: 'clock', under: [L.left, 168, lines.map((l) => cutDots(l.text ?? l))], shapes: [T(digits, L.left - L.ink.hero, 96, Z.hero, { room: 420 }), ...(half ? [quiet(half, L.right, 118, Z.title, { align: 'right' })] : []), ...lines.map((l, i) => (l.lit ? T : quiet)(l.text ?? l, L.left, y + i * step, Z.text, { room: L.wide }))] });
 }
 
@@ -90,7 +90,8 @@ export function listScene({ title, count, clock, before, chosen, after, more, no
 }
 
 /** One step: how far it is in the small ring, its words large where they fit. of: 0 while nobody knows how many there will be. null: too long for this, show the words. */
-export function stepScene({ at, of, title, clock, step, foot, words }) {
+export function stepScene({ at, of, title, clock, step = '', foot, words }) {
+  if (step.includes('\n')) return null;                 // lines of their own (a step out of a paper): the words show them
   const room = L.right - L.sign, end = L.foot - (foot.length - 1) * LINE - 6;
   const sizes = [Z.title, Z.text, Z.small].map((size) => [size, Math.min(size === Z.title ? 3 : 12, Math.floor((end - 70 + lineOf(size) / 2 - size / 2) / lineOf(size)))]).filter(([, n]) => n > 0), now = sizes.length ? fitted(step, room, sizes) : { fits: false };
   if (!now.fits) return null;
@@ -168,11 +169,14 @@ export function yesScene({ icon, title, head, note = '', fields = [], all, foot,
   if (!now.fits || (said && !said.fits)) return null;
   const first = now.rows > 1 ? 72 : L.row, end = first + (now.rows - 1) * lineOf(now.size) + now.size / 2;
   const shapes = [...sign(icon, false, L.on), from(T, head, L.sign, first, now, room, { bold: true }), ...(note ? [quiet(note, L.sign, end + 22, said.size, { room })] : [])];
-  let y = Math.max(L.row + SIGN.r + 14, end + (note ? 50 : 16));
   const bottom = Math.min(L.last, L.foot - (foot.length - 1) * LINE - 4);
-  for (const [name, value] of fields) {
-    const n = fitted(name, L.sign - L.left - 10, [[Z.small, 1]]), v = fitted(value, room, [[Z.small, 9]]);
-    if (!n.fits || !v.fits) return null;
+  const sized = fields.map(([name, value]) => [name, value, fitted(name, L.sign - L.left - 10, [[Z.small, 1]]), fitted(value, room, [[Z.small, 9]])]);
+  if (sized.some(([, , n, v]) => !n.fits || !v.fits)) return null;
+  // the first field's name stays clear of the sign, as far as there is room under the fields for that
+  const high = sized.reduce((sum, [, , , v]) => sum + v.rows * lineOf(Z.small), 0), least = Math.max(L.row + SIGN.r + 14, end + (note ? 50 : 16));
+  const spare = bottom - (least + high - lineOf(Z.small) / 2 - 2);
+  let y = least + Math.max(0, Math.min(L.row + SIGN.r + 24 - least, spare));
+  for (const [name, value, , v] of sized) {
     shapes.push(quiet(name, L.left, y, Z.small, { room: L.sign - L.left - 10 }), from(T, value, L.sign, y, v, room));
     y += v.rows * lineOf(Z.small);
   }
@@ -194,4 +198,27 @@ export function severalScene({ rows, at = -1, keys, words }) {
         ...(r.icon ? [{ icon: r.icon, at: [SIGN.x, y], size: L.icon.mark, width: L.line, light }] : [])];
     }))],
   };
+}
+
+// ---- lane-overheard: askedScene and what only it uses, from here to the end of the file ----------------------
+import { linesThatFit } from './paint.js';
+/** What somebody asked the wearer, in the words that were heard, large, and under it what followed it (captions.js). A
+ *  question that is too long shows its last lines: "..." says so. Every line is broken here, once, for the text and for the
+ *  picture that lies over it. */
+const SUPPORT = L.quiet;                         // the light of supporting words; 5 if that is too dark on real glasses (docs/lanes/design/spec.md)
+const ASKED_WIDE = 544, DOTS = 28, high = (size) => size * 1.22;   // from edge to edge; the room of "..."; from one line to the next
+const linesAt = (words, size, room = ASKED_WIDE) => linesThatFit(words, (t) => linesOfBold(t, size, room) === 1).flatMap((line) => {
+  const out = [''];                        // one word wider than the display (an address on the web) is broken where the line ends
+  if (/[\s\u2e80-\uffef]/.test(line) || (pixelsOf(line) * size) / 17 <= room) return [line];
+  for (const ch of line) { if ((pixelsOf(out.at(-1) + ch) * size) / 17 > room) out.push(''); out[out.length - 1] += ch; }
+  return out;
+});
+const lastOf = (words, size, most) => { const all = linesAt(words, size); if (all.length <= most) return all; const some = linesAt(words, size, ASKED_WIDE - DOTS).slice(-most); return [`...${some[0]}`, ...some.slice(1)]; };
+const firstOf = (words, size, most) => { const all = linesAt(words, size); if (all.length <= most) return all; const some = linesAt(words, size, ASKED_WIDE - DOTS).slice(0, most); return [...some.slice(0, -1), `${some.at(-1)}...`]; };
+export function askedScene({ top, asked, after = '', keys, words }) {
+  const block = (lines, size, y, light, bold) => lines.map((l, i) => ({ text: l, at: [0, y + high(size) * (i + 0.5)], size, light, ...(bold ? { bold } : {}) }));
+  const box = (y, lines, most, dim = false) => text(16, y, 552, [...lines, ...Array(most - lines.length).fill(' ')], { dim }), head = text(16, 4, 552, [cutDots(top)], { dim: false }), foot = text(16, L.foot, 552, [keys]);
+  const large = linesAt(asked, 36), size = large.length <= 3 ? 36 : 24, lines = size === 36 ? large : lastOf(asked, 24, 5), more = after ? firstOf(after, 24, 2) : [];
+  return { words, page: 'asked', texts: [head, box(36, lines, 5), box(180, more, 2, true), foot],
+    pictures: [picture(16, 36, ASKED_WIDE, 214, [...block(lines, size, 0, 15, true), ...block(more, 24, high(size) * lines.length + 8, SUPPORT)])] };
 }

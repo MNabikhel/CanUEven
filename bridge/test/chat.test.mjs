@@ -235,7 +235,7 @@ test('one sentence at a time, Stop says so, and lines are forgotten with the que
   s.world.forgetAfter = 30;
   await s.engine.act({ action: 'look.sayings' });
   await new Promise((r) => setTimeout(r, 80));
-  assert.deepEqual(s.engine.view(), { lines: [], work: [], state: { ai: 'none', company: '', step: 'choose' }, until: 0 });
+  assert.deepEqual(s.engine.view(), { lines: [], work: [], state: { ai: 'none', company: '', step: 'choose' }, until: 0, keepsMs: 30 });
 });
 
 test('news: an app the chat asked for is ready', async () => {
@@ -503,10 +503,31 @@ test('the made-up calendar is 示例 to a Chinese screen', async () => {
   assert.deepEqual((await look(s.hands, { language: 'en' })).names.services, [{ id: 'example', name: 'Sample' }]);
 });
 
+test('an answer that finishes after "new conversation" is not kept, whatever worked it out', async () => {
+  for (const why of ['new', 'everything']) {
+    let go; const gate = new Promise((r) => { go = r; });
+    const { engine } = standIn({ rule: { name: 'basics', run: async () => { await gate; return { reply: 'Done late.' }; } } });
+    const said = engine.say({ text: 'set a timer for five minutes' });
+    await new Promise((r) => setTimeout(r, 20));
+    engine.forget(why);
+    go();
+    await said;
+    assert.deepEqual(engine.view().lines, [], why);
+  }
+});
+
+test('a question that failed leaves the page with the idle time, also when the computer holds nothing', async () => {
+  const { engine } = standIn();
+  assert.equal(engine.view().keepsMs, 600000);
+  assert.match(fs.readFileSync(new URL('../panel/chat.js', import.meta.url), 'utf8'), /madeAt \+ reply\.keepsMs/);
+});
+
 test('a plea for help with setting up is answered from the written help, and an order is left alone', () => {
   for (const [said, id] of [['How do I set up LM Studio?', 'lm-setup'], ['Which model should I choose?', 'which-model'], ['What can the assistant do?', 'what-can-you-do'],
     ['api kye where', 'api-key'], ['手机连不上啊', 'wrong-wifi'], ['我电脑16G内存能跑多大的模型', 'model-size'], ['can claude see what is in my apps?', 'apps-cloud']]) assert.equal(setupHelp(said), id, said);
-  for (const said of ['add lm studio to my list', 'remind me to update the report', '提醒我更新报告', 'what is the capital of France', 'tell me a joke']) assert.equal(setupHelp(said), '', said);
+  for (const said of ['add lm studio to my list', 'remind me to update the report', '提醒我更新报告', 'what is the capital of France', 'tell me a joke',
+    'what colour glasses should a welder wear', 'what is the latest version of python', 'what company makes the tesla', 'what is a neural network', 'what key is this song in',
+    'where can i find the postal code', 'show my list on the glasses', '戴什么眼镜焊接比较好']) assert.equal(setupHelp(said), '', said);
 });
 
 test('typed "undo" takes back the last thing done, and never reaches past it', async () => {
@@ -529,8 +550,8 @@ test('praise with an app open changes nothing', async () => {
 test('an order that nobody took: the model\'s "Done" stands under words that say nothing was done', async () => {
   const { engine } = standIn({ answer: { text: 'Done.', usedWorkIq: false } });
   const seen = [], line = await engine.say({ text: 'delete my meeting with Bob', language: 'en' }, { onWords: (t) => seen.push(t) });
-  assert.equal(line.text, 'Nothing was done.', 'its "Done." is not shown');
-  assert.match((await engine.say({ text: '取消和小王的会议', language: 'zh' })).text, /^什么都没有做/);
+  assert.equal(line.text, 'Nothing was done. This is only an answer.\n\nDone.');
+  assert.match((await engine.say({ text: '取消和小王的会议', language: 'zh' })).text, /^什么都没有做。下面只是回答。\n\n/);
   assert.equal((await engine.say({ text: 'what is two and two', language: 'en' })).text, 'Done.', 'a question is only answered');
 });
 

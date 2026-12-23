@@ -72,6 +72,7 @@
 //                     Answers a function that puts more words in the answer's place while it is still being written
 //                     seen: { id, turn, note } of an answer from a picture (photo.mjs), so that "tell me more" looks again
 //   aside             true when the last thing answered is not in the conversation (a list, a timer)
+//   before            what that was, for "put that on my computer" (deskSaw in desk.mjs), or null
 //   features          FEATURES, for the one that lists what can be said
 //   forget(why), apps()  forget the conversation ('new' or 'everything'); how many apps are under Apps, those being built too
 //   model()           the name of the model that answers now; fails when there is none
@@ -94,6 +95,7 @@ import drawn from './drawn.mjs';
 import shape, { aboutShape } from './shape.mjs';
 import captions from './captions.mjs';
 import steps, { aboutStep } from './steps.mjs';
+import walk from './walk.mjs';
 import stage from './stage.mjs';
 import practice from './practice.mjs';
 import cards from './cards.mjs';
@@ -110,12 +112,16 @@ import photo from './photo.mjs';
 import speech from './speech.mjs';
 import glassapps, { byName } from './glassapps.mjs';
 import shortcut from './shortcut.mjs';
+import { inPlainChinese } from './chinese.mjs';
+import { sameBreath } from './calledoff.mjs';
 import size from './size.mjs';
+import desk from './desk.mjs';
 import talk, { surely } from './talk.mjs';
 import takeback from './takeback.mjs';
 import { stopwatch, counter } from './counting.mjs';
 
 export const FEATURES = [
+  sameBreath,                              // "三点提醒我开会，算了": first of all, before what would set it
   wholly,                                  // a sentence with several orders and a take-back in it: before anything sees a half of it
   takeback,                                // "never mind" right after an order: that order, and no older one
   partOff,                                 // one part is switched off: the rest is done, and that part named
@@ -126,6 +132,8 @@ export const FEATURES = [
   stopwatch, counter,                      // before touch: "start counting again" is not a new conversation
   size,                                    // bigger letters: before the AI, which would say that it did it
   touch,
+  desk,                                    // before the others: "put that on my computer" is a whole sentence of its own
+  walk,                                    // before steps: what stands in the wearer's own papers is shown, not made up
   steps,
   reminders,                               // before basics: a reminder for another day; times within today stay timers
   waitingQuestion,                         // connect-more: only held() and forget(), for a question that waits for a connection
@@ -162,9 +170,18 @@ export async function featureFor(text, ctx, features = FEATURES) {
   // the one cleaning step, for every way in: from here on every rule sees the bare order
   const bare = cleaned(text);
   if (bare !== text) { text = bare; ctx.text = bare; }
-  // "should I add milk and set a timer?" changes nothing: the model answers it
-  if (onlyAsks(text) && !ctx.maker?.answering?.()) return null;
   const here = features.filter((f) => f.onDisplay?.(text, ctx));           // what the wearer looks at comes first
+  // Chinese said in many ways (chinese.mjs): a wish it knows is asked for in plain words, else the sentence as it is
+  const plain = !here.length && !ctx.maker?.answering?.() && await inPlainChinese(text, ctx);
+  // "should I add milk and set a timer?" changes nothing: the model answers it. A wish chinese.mjs knows is one.
+  if (!plain && onlyAsks(text) && !ctx.maker?.answering?.()) return null;
+  if (plain) { const got = await first(plain, { ...ctx, text: plain, typed: true }, here, features); if (got) return got; }
+  const got = await first(text, ctx, here, features);
+  if (got) return got;
+  const off = await offPart(text, ctx);
+  return off ? { feature: switchedOff, asked: off } : null;
+}
+async function first(text, ctx, here, features) {
   for (const feature of here.length ? here : [...features.filter((f) => !f.last), ...features.filter((f) => f.last)]) {
     const asked = await feature.match?.(text, ctx);
     if (asked) {
@@ -174,8 +191,7 @@ export async function featureFor(text, ctx, features = FEATURES) {
       return { feature: whole(off ? withOff(feature, off) : feature, text), asked };
     }
   }
-  const off = await offPart(text, ctx);
-  return off ? { feature: switchedOff, asked: off } : null;
+  return null;
 }
 
 // The one place at the end: a timer or a list was started, and a part of the sentence is in nothing that was done.

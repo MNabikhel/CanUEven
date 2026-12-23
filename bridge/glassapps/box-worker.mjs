@@ -11,7 +11,7 @@ import { parentPort, workerData } from 'node:worker_threads';
 import fs from 'node:fs';
 import { newQuickJSWASMModuleFromVariant } from 'quickjs-emscripten-core';
 import { checkShapes, wordsIn, fewWords } from './picture.mjs';
-import { parts } from './spoken.mjs';
+import { parts, find } from './spoken.mjs';
 import { timeText } from '../glasses/text.js';
 import engine from '@jitl/quickjs-wasmfile-release-sync';
 
@@ -46,8 +46,10 @@ const DRAWS = /\bg\.draw\s*\(/.test(code);
 const NOT_NOW = 'That does not work in said(g, words, found): the app is not open.';
 const OPS = {
   lang: () => ({ value: lang }),
-  time: (ms) => (Number.isFinite(ms) ? { value: timeText(ms, { hour12, short: false }) } : no('g.time needs a moment: g.time(g.now()).', 'failed')),
-  parts: (said) => ({ value: parts(said, real()) }),
+  // a Chinese screen has 上午 and 下午, not AM and PM
+  time: (ms) => (Number.isFinite(ms) ? { value: lang !== 'en' && hour12 ? `${new Date(ms).getHours() < 12 ? '上午' : '下午'}${timeText(ms, { hour12, short: true })}` : timeText(ms, { hour12, short: false }) } : no('g.time needs a moment: g.time(g.now()).', 'failed')),
+  parts: ({ said, past }) => ({ value: parts(said, real(), past) }),
+  find: ({ said, names }) => ({ value: find(said, names) }),
   home(h) {
     if (h === null || !String(h.text).trim()) { asked.push({ t: 'home', none: true }); return { value: true }; }
     const lines = [h, ...(Array.isArray(h.then) ? h.then.slice(0, 12) : [])].map((l) => ({ text: String(l?.text ?? '').trim().slice(0, 200), until: l?.until === null ? 0 : Number(l?.until) }));
@@ -196,7 +198,14 @@ const send = (kind, value) => turn(L.turnMs, () => {
 });
 
 // ---- timers: one real timer for the next one that is due ---------------------------------------
-let ringing = null, notBefore = 0;
+let ringing = null, notBefore = 0, seen = real(), ran = clock();
+/** The computer's clock can be set back: the timers move back with it, or they would stand still for as long as the jump.
+ *  The jump is what the clock did beyond the time that really went by: a quiet while does not hide it. */
+function caughtUp() {
+  const at = real(), t = clock(), by = (at - seen) - (t - ran);
+  seen = at; ran = t;
+  if (by < -2000) for (const each of timers.values()) each.at += by;
+}
 function due(at) {
   const ready = [...timers].filter(([, t]) => t.at <= at).sort((a, b) => a[1].at - b[1].at)[0];
   if (!ready) return false;
@@ -207,14 +216,16 @@ function due(at) {
 }
 function wind() {
   clearTimeout(ringing);
+  caughtUp();
   if (trial || said || !timers.size || paused) return;
   const next = Math.min(...[...timers.values()].map((t) => t.at));
-  ringing = setTimeout(() => { if (due(real())) notBefore = clock() + turnMs * 4; wind(); }, Math.max(1, next - real(), notBefore - clock()));   // busy code rests four times as long as it worked
+  ringing = setTimeout(() => { caughtUp(); if (due(real())) notBefore = clock() + turnMs * 4; wind(); }, Math.max(1, next - real(), notBefore - clock()));   // busy code rests four times as long as it worked
 }
 let paused = false;
 
 // ---- what the rest of CanUEven sends ------------------------------------------------------------
 parentPort.on('message', (m) => {
+  caughtUp();                                                              // before anything new is timed
   if (m.t === 'event') send('event', m.name);
   else if (m.t === 'said') send('said', { words: m.words, found: m.found });
   else if (m.t === 'answer') { if (open.delete(m.id)) send('answer', { id: m.id, value: m.value, error: m.error }); }

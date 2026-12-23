@@ -4,6 +4,7 @@
 import { PASS, cut, wrap, inLanguage, LINE_WIDTH, LINES } from './text.js';
 import { pageLanguage } from './language.js';
 import { keys } from './menu.js';
+import { failure } from './phone.js';
 
 const LONGEST_SIDE = 1536;                 // in pixels: small print on a letter can still be read
 const MOST_CHARS = 1_500_000;              // of the picture written as text; the computer takes 2 MB
@@ -12,17 +13,17 @@ const CHECK_MS = 30000;                    // how often the page asks whether th
 const WORDS = {
   en: {
     sending: 'Sending the picture...', got: 'Got it. Tap and ask.', reading: 'Or wait: reading it for you...', keys: `${keys('en', 'talk')}   Double tap: forget it`,
-    back: 'Tap: back', inUse: 'A picture is in use. Double tap: forget it.', still: 'A picture you sent before is still in use. Your questions are about it.', gotPhone: 'The picture is ready. Ask about it as often as you like.', gone: 'The picture is forgotten.',
+    back: 'Tap: back', inUse: 'A picture is in use. Double tap: forget it.', still: 'A picture you sent before is still in use. Your questions are about it.', gotPhone: 'The picture is ready. Ask about it.', gone: 'The picture is forgotten.',
     cannotOpen: 'This picture could not be opened. Take it again, or choose another one.',
   },
   zh: {
     sending: '正在发送图片……', got: '收到了。轻点提问。', reading: '或者等一下：正在看图……', keys: `${keys('zh', 'talk')}   点两下：忘掉它`,
-    back: '轻点：返回', inUse: '正在使用一张图片。点两下：忘掉它。', still: '之前发送的图片还在使用，你的问题会针对它。', gotPhone: '图片准备好了。可以一直问关于它的问题。', gone: '图片已忘掉。',
+    back: '轻点：返回', inUse: '正在使用一张图片。点两下：忘掉它。', still: '之前发送的图片还在使用，你的问题会针对它。', gotPhone: '图片准备好了。可以提问了。', gone: '图片已忘掉。',
     cannotOpen: '打不开这张图片。请再拍一次，或选另一张。',
   },
   'zh-Hant': {
     sending: '正在傳送圖片……', got: '收到了。輕點提問。', reading: '或者等一下：正在看圖……', keys: `${keys('zh-Hant', 'talk')}   點兩下：忘掉它`,
-    back: '輕點：返回', inUse: '正在使用一張圖片。點兩下：忘掉它。', still: '之前傳送的圖片還在使用，你的問題會針對它。', gotPhone: '圖片準備好了。可以一直問關於它的問題。', gone: '圖片已忘掉。',
+    back: '輕點：返回', inUse: '正在使用一張圖片。點兩下：忘掉它。', still: '之前傳送的圖片還在使用，你的問題會針對它。', gotPhone: '圖片準備好了。可以提問了。', gone: '圖片已忘掉。',
     cannotOpen: '打不開這張圖片。請再拍一次，或選另一張。',
   },
 };
@@ -146,7 +147,7 @@ export default {
         if (state === 'quiet') return [t.got, '', t.keys];
         if (!state) return [t.gone, '', t.back];                           // forgotten while a ringing timer covered it
         if (state === 'read') return [...pages[page], ...(reminder ? [reminder] : []), ...(pages[page].length < LINES - (reminder ? 2 : 1) ? [''] : []), pages.length > 1 ? `${page + 1}/${pages.length}   ${t.keys}` : t.keys];
-        return [...wrap(problem, LINE_WIDTH, LINES - 2), '', t.back];
+        return [...wrap(failure(lang, problem), LINE_WIDTH, LINES - 2), '', t.back];
       },
       tap() {
         if (state === 'problem' || !state) leave();

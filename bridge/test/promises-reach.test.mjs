@@ -19,7 +19,7 @@ const json = { headers: { 'Content-Type': 'application/json' } };
 // All that somebody who has the key can call from another device. An address that is new here is new to them too: what it
 // lets them do has to stand in docs/security.md ("Someone who has the bridge key") before it is added to this list.
 const FOR_THE_PHONE = `POST quiz-more
-GET brief-more GET builder-news POST builder-start POST builder-ask POST builder-asked POST builder-decide
+GET brief-more GET builder-news POST builder-start POST builder-then POST builder-stop POST builder-ask POST builder-asked POST builder-decide
 GET captions POST captions-hear POST captions-missed POST captions-asked
 POST cards-keep POST cards-mark POST connect-yes
 POST did-seen
@@ -29,7 +29,8 @@ GET reminders-due POST reminders-seen POST reminders-yes POST reminders-no
 POST interpret-hear POST interpret-say POST kept-yes POST kept-no POST kept-forget POST kept-seen POST kept-ask
 POST papers-plain GET photo-ready GET photo POST photo GET photo-read POST photo-done
 POST practice-hear POST practice-reply POST practice-end GET stage-talk POST stage-hear GET stage-wait POST stage-got
-GET shape-more POST connect-want GET connect-state POST connect-drop GET steps-more POST touch-hear POST seen`.match(/\S+ \S+/g);
+GET shape-more POST connect-want GET connect-state POST connect-drop GET steps-more POST touch-hear POST seen
+POST desk-write POST desk-put POST desk-off POST desk-drop POST walk-at`.match(/\S+ \S+/g);
 
 const SCREENS = [
   ...['panel', 'panel.js', ...files('panel').map((f) => `panel/${f}`), 'pc', 'qr.svg', 'settings', 'lmstudio', 'apps', 'update'].map((r) => ['GET', r]),
@@ -82,7 +83,7 @@ test('who can reach what: the real bridge, asked by a phone, another device, ano
 
   await t.test('the page for the phone names no script, picture or style from anywhere else', async () => {
     const { text } = await w.get('');
-    const from = [...text.matchAll(/<(?:script|img|iframe|link|source|audio|video)\b[^>]*\s(?:src|href)="([^"]*)"/g)].map((m) => m[1]);
+    const from = [...text.matchAll(/<(?:script|img|iframe|link|source|audio|video)\b[^>]*\s(?:src|href)="([^"]*)"/g)].map((m) => m[1].replace(/^(?:\.\/)?v\/[0-9a-f]{16}\//, ''));   // pages.mjs puts a version in front
     assert.ok(from.includes('glasses/phone.js'));
     assert.deepEqual(from.filter((src) => /^(?:https?:|\/\/)/i.test(src)), []);
     for (const js of [text, ...files('glasses').map((f) => fs.readFileSync(new URL(`../glasses/${f}`, import.meta.url), 'utf8'))]) assert.doesNotMatch(js, /(?:import\s*\(?|from|fetch\(|\.src\s*=|url\()\s*["'`]?(?:https?:)?\/\/\w/);

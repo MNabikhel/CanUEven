@@ -35,7 +35,7 @@ test('a clause with no order of its own belongs to the order beside it', () => {
 test('the model\'s claim of a deed is not shown when nothing was done', () => {
   for (const [text, reply, left, note] of [
     ['cancel everything, the timers I mean', 'I have canceled the timers.', '', 'Nothing was done.'],
-    ['cancel everything, the timers I mean', 'Okay, done. A timer counts down.', 'A timer counts down.', 'Nothing was done. This is only an answer.'],
+    ['cancel everything, the timers I mean', 'Okay, done. A timer counts down.', 'Okay, done. A timer counts down.', 'Nothing was done. This is only an answer.'],
     ['ten minute intervals please', 'I set a 10-minute interval.', '', 'Nothing was done.'],
     ['把计时器都取消了吧，全部', '我已经取消了所有计时器。', '', '什么都没有做。'],
     ['取消全部，我是说计时器', '好的，计时器已取消。', '', '什么都没有做。']]) assert.deepEqual(honest(text, reply), { note, reply: left }, `${text}: ${reply}`);

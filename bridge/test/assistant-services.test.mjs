@@ -232,10 +232,15 @@ test('"her" after a person was named is that person for the calendar too', async
     }
   } finally { await c.remove('example'); }
 });
-test('the switches: new ones are on, a damaged file means nothing may be used, and only the computer has the address', () => {
+test('the switches: new ones are on, a damaged file means nothing may be used, and only the computer has the address', (t) => {
   assert.ok(mayUse(folder)('service:made-later')); setUse(folder, 'own:notes', false); assert.deepEqual(JSON.parse(fs.readFileSync(path.join(folder, FILE), 'utf8')), { off: ['own:notes'] });
   for (const bad of ['{', 'null', '{"off":1}']) { fs.writeFileSync(path.join(folder, FILE), bad); assert.equal(mayUse(folder)('service:x'), false); const v = rows({ folder, apps: [] }); assert.equal(v.damaged, true); assert.ok(v.rows.every((r) => !r.on)); }
   setUse(folder, 'own:papers', false); assert.equal(mayUse(folder)('own:papers'), false); assert.ok(mayUse(folder)('service:x'));
+  const before = fs.readFileSync(path.join(folder, FILE), 'utf8'), real = fs.readFileSync;
+  const held = t.mock.method(fs, 'readFileSync', (file, ...rest) => { if (String(file).endsWith(FILE)) throw Object.assign(new Error('held'), { code: 'EACCES' }); return real(file, ...rest); });
+  assert.equal(mayUse(folder)('service:x'), false);
+  assert.throws(() => setUse(folder, 'own:timers', false), /cannot be opened just now, so nothing was changed/);
+  held.mock.restore(); assert.equal(fs.readFileSync(path.join(folder, FILE), 'utf8'), before, 'what was switched off stays switched off');
   for (const m of ['GET', 'POST']) { assert.equal(featureRoute('phone', m, 'assistant-may'), null); assert.ok(featureRoute('pc', m, 'assistant-may')); }
 });
 

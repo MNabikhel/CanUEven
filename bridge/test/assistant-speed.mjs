@@ -73,7 +73,7 @@ async function measure() {
   const { store, runner } = glassApps(ctxOf('x')), others = FEATURES.filter((f) => f.name !== 'assistant');
   const line = (name, ms) => { const s = [...ms].sort((a, b) => a - b); console.log(`  ${name.padEnd(34)} typical ${s[s.length >> 1].toFixed(2).padStart(6)}   of 100 the 95th ${s[Math.floor(s.length * 0.95)].toFixed(2).padStart(6)}   worst ${s.at(-1).toFixed(2).padStart(6)} ms`); };
   for (const apps of [0, 30]) {
-    for (let i = store.list().filter((a) => !a.included).length; i < apps; i++) store.save('', { name: `Own app ${i}`, stays: false, ...(i % 2 ? { recipe: 'count' } : {}), hears: { en: [`I did {number} exercise${i}`, { say: `how many exercise${i} did I do`, ask: true }], zh: [`我做了{number}个练习${i}`] } }, 'app({ start(g) { g.show("x"); }, said(g) { return false; } });');
+    for (let i = store.list().filter((a) => !a.included).length; i < apps; i++) store.save('', { name: `Own app ${i}`, stays: false, ...(i % 2 ? { recipe: { kind: 'count', fields: {} } } : {}), hears: { en: [`I did {number} exercise${i}`, { say: `how many exercise${i} did I do`, ask: true }], zh: [`我做了{number}个练习${i}`] } }, 'app({ start(g) { g.show("x"); }, said(g) { return false; } });');
     const early = [], late = [], both = [], before = [];
     for (let round = 0; round < 3; round++) for (const text of some) {
       const c = ctxOf(text), a = performance.now(); await assistant.planEarly(text, c);

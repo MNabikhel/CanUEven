@@ -99,7 +99,8 @@ async function itself(text, steps, ctx, may) {
 }
 /** An order of several parts, each of them surely understood; null otherwise. Asked before the features for one order. */
 export async function planEarly(text, ctx) {
-  if (last && last.text === text && !last.seen && last.until > Date.now()) return { again: last.result };
+  // an end further off than it could be: the computer's clock was set back, and the order is not "just done"
+  if (last && last.text === text && !last.seen && last.until > Date.now() && last.until - Date.now() <= AGAIN_MS) return { again: last.result };
   const all = ways(text);
   if (!all.length) return null;
   const may = mayUse(ctx.folder), named = namedBy(text, ctx, may);
@@ -249,13 +250,24 @@ export function seen(id) { if (last?.result.tool?.id === id) last.seen = true; }
 export function undo(id, ctx) {
   const d = done.get(String(id));
   if (!d || d.until < Date.now()) return Promise.resolve({ ok: false });
-  return d.undone ??= (async () => {
-    // all of what was written to apps, or none of it: "that can not be taken back" must not be said of a half that was
-    const tops = new Map();
-    for (const u of d.undos) if (!u.gone?.() && !tops.has(u.app)) tops.set(u.app, u);              // the newest first
-    let ok = !d.undos.some((u) => u.buried?.() && !u.gone());
-    for (const u of tops.values()) if (ok && !await u.stands(ctx)) ok = false;
-    if (ok) for (const u of d.undos) if (!(await u.undo(ctx)).ok) ok = false; if (last?.result.tool?.id === id) last = null; return { ok, ...(d.own ? { own: true } : {}) }; })();
+  return d.undone ??= takeBack(d, String(id), ctx);
+}
+async function takeBack(d, id, ctx) {
+  // all of what was written to apps, or none of it: "that can not be taken back" must not be said of a half that was
+  const tops = new Map();
+  for (const u of d.undos) if (u.stands && !u.gone() && !tops.has(u.app)) tops.set(u.app, u);              // the newest first
+  let fits = !d.undos.some((u) => u.buried?.() && !u.gone());
+  for (const u of tops.values()) if (fits && !await u.stands(ctx)) fits = false;
+  if (!fits) { if (last?.result.tool?.id === id) last = null; return { ok: false, ...(d.own ? { own: true } : {}) }; }
+  const left = [], stuck = new Set(), before = d.undos.length;              // the newest first: what is under one that is stuck waits for it
+  for (const u of d.undos) {
+    if (stuck.has(u.name)) { left.push(u); continue; }
+    try { if (!(await u.undo(ctx)).ok) d.late = true; } catch { left.push(u); stuck.add(u.name); }
+  }
+  d.undos = left;
+  if (left.length < before && last?.result.tool?.id === id) last = null;
+  if (left.length) d.undone = null;
+  return { ok: !left.length && !d.late, ...(d.own ? { own: true } : {}), ...(left.length ? { again: true } : {}) };
 }
 export function forget(why) { if (why === 'idle') return; done.clear(); last = null; }
 export { mayUse, near, isNamed };

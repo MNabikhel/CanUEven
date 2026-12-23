@@ -142,7 +142,7 @@ test('a reminder says when it is, and what cannot be done is said in plain words
   assert.match(say('下午三点提醒我打电话回家', { zh: true, lang: 'zh', hour12: false }).reply, /15:00/);
   assert.match(say('remind me tomorrow to call Sam').reply, /^That is too far ahead for a reminder here: it is lost when CanUEven closes\.$/);
   assert.match(say('remind me tomorrow to call Sam', { folder: dirs.calendar }).reply, /too far ahead[^]*\nSay: add call Sam to my to-do list\.$/, 'a list that is connected keeps it');
-  assert.match(say('明天提醒我给Sam打电话', { zh: true, lang: 'zh', folder: dirs.calendar }).reply, /时间太远了[^]*待办清单/);
+  assert.match(say('明天提醒我给Sam打电话', { zh: true, lang: 'zh', folder: dirs.calendar }).reply, /超过 12 小时的提醒这里设不了[^]*待办清单/);
   assert.match(say('Wake me at 7').reply, /make no sound, so they can't wake you\. Use an alarm on your phone/); assert.match(say('七点叫我起床', { zh: true }).reply, /没有声音，叫不醒你/);
   for (const text of ['Wake me at 7', 'remind me tomorrow to call Sam']) assert.equal(say(text).tool, undefined, `${text}: nothing starts`);
 });
@@ -175,8 +175,8 @@ test('free at three: during, between, back to back, a whole day, and after the l
   assert.match(await say('am I free tomorrow at 1'), /\nNo\. Team lunch until 1:30 PM\./, 'during');
   assert.match(await say('am I free tomorrow at 4 pm'), /No\. Dentist until 4:45 PM, then Review until 5:30 PM\./, 'back to back');
   assert.match(await say('am I free tomorrow at half past five in the afternoon'), /Yes\. Nothing after that/, 'the last one is just over');
-  assert.match(await say('明天下午三点有空吗', { zh: true, hour12: false }), /有空。到16:00，然后是Dentist。/); assert.match(await say('明天下午一点有空吗', { zh: true, hour12: false }), /没空。Team lunch到13:30。/);
-  assert.match(await say('am I free tomorrow from 3 to 4'), /Yes\. Free until 4:00 PM/); assert.match(await say('am I free tomorrow from 3 to 5'), /No\. Dentist until 4:45 PM/, 'free at three, but not until five'); assert.match(await say('明天下午三点到五点有空吗', { zh: true, hour12: false }), /没空。Dentist到16:45。/);
+  assert.match(await say('明天下午三点有空吗', { zh: true, hour12: false }), /有空。16:00之前没有安排，之后是Dentist。/); assert.match(await say('明天下午一点有空吗', { zh: true, hour12: false }), /没空。Team lunch（到13:30）。/);
+  assert.match(await say('am I free tomorrow from 3 to 4'), /Yes\. Free until 4:00 PM/); assert.match(await say('am I free tomorrow from 3 to 5'), /No\. Dentist until 4:45 PM/, 'free at three, but not until five'); assert.match(await say('明天下午三点到五点有空吗', { zh: true, hour12: false }), /没空。Dentist（到16:45）。/);
   const two = new Date(2026, 11, 22, 14).getTime(), hour = (text) => { const x = new Date(askedMoment(calendarRequest(text), two)); return [x.getDate(), x.getHours()]; };
   assert.deepEqual([hour('am I free at 3'), hour('am I free at 1'), hour('am I free at 9 am'), hour('am I free tonight at 8'), hour('am I free at 8 today')], [[22, 15], [23, 13], [23, 9], [22, 20], [22, 20]], 'the next one that comes, and nobody means three in the night');
 });
@@ -188,9 +188,23 @@ test('the offer on the display: a tap builds once, a second quick tap opens no m
   offer(); assert.match(drawn.at(-1), /^Build this as an app\?[^]*Tap: build it {3}Double tap: just answer$/);
   assert.equal(tools.tap(), true); await settle(); assert.deepEqual(posts, [], 'a tap this soon was for what was there before');
   t += 1000; answer = { id: 'j1' }; tools.tap(); tools.tap(); await settle(); assert.deepEqual(posts, ['builder-start'], 'two taps, one app');
-  assert.match(drawn.at(-1), /Say "stop" to cancel$/); assert.equal(tools.tap(), true, 'still the tap for the offer'); t += 1000; assert.equal(tools.tap(), false, 'now it is one to talk');
-  t += 10000; tools.tick(); assert.match(drawn.at(-1), /Double tap: hide$/); tools.close();
+  assert.match(drawn.at(-1), /Tap: stop {3}Double tap: hide$/); assert.equal(tools.tap(), true, 'still the tap for the offer'); assert.doesNotMatch(drawn.at(-1), /Stop building/);
+  t += 20000; tools.tick(); assert.match(drawn.at(-1), /Tap: stop {3}Double tap: hide$/, 'the way to stop stays'); tools.close();
   offer(); answer = { ok: true }; tools.close(); await settle(); assert.deepEqual(asked, ['Build me a habit tracker']);
   offer(); answer = new Error('No connection.'); tools.close(); await settle(); assert.equal(asked.length, 2, 'the question is asked all the same, and says what is wrong');
   offer(); answer = { late: true }; tools.close(); await settle(); assert.equal(asked.length, 2); assert.match(drawn.at(-1), /^That was too long ago\. Say it once more\./);
+});
+
+// A person who does not speak: two taps stop a build, never one.
+test('a build is stopped by touch: a tap asks, a swipe goes on, the second tap stops, a double tap only hides', async () => {
+  let t = 1000000; const drawn = [], posts = [], settle = () => new Promise((done) => setTimeout(done, 5));
+  const tools = makeTools({ draw: (s) => drawn.push([s].flat().join('\n')), now: () => t, sure: async () => true, get: async () => ({ state: 'building', step: 'writing' }), post: async (name, body) => { posts.push([name, body]); return {}; } });
+  const open = async () => { tools.take({ kind: 'builder', do: 'watch', id: 'j1', lang: 'en' }); await settle(); };
+  await open(); tools.tap();
+  assert.match(drawn.at(-1), /^Stop building this app\?\n\nTap: yes {3}Swipe: go on$/);
+  tools.tap(); await settle(); assert.deepEqual(posts, [], 'a second tap at once is not a yes');
+  tools.down(); assert.match(drawn.at(-1), /Tap: stop/, 'a swipe goes on'); 
+  tools.tap(); t += 1000; tools.close(); await settle(); assert.deepEqual(posts, [], 'a double tap hides, the build goes on');
+  await open(); tools.tap(); t += 1000; tools.tap(); await settle();
+  assert.deepEqual(posts, [['builder-stop', { id: 'j1' }]]); assert.equal(drawn.at(-1), 'Stopped. No app is built.');
 });

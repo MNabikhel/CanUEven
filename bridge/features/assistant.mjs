@@ -17,9 +17,7 @@ import { takenBack } from '../assistant/whole.mjs';
 import { glassApps, lasting } from './glassapps.mjs';
 
 const BACK = /^(?:please )?(?:undo|undo (?:that|this|it)|take (?:that|it|this) back|no,? undo that)(?: please)?[.!]*$|^(?:撤销|撤銷|撤回|取消刚才的|取消剛才的)[。！]*$/iu;
-// with a result on the display, these take it back too
-const CALLED_OFF = /^(?:(?:oh|ok|okay|no|actually|wait|sorry)[,.]? )*(?:never ?mind|cancel that|scratch that|forget that|不用了|取消|算了)(?: please)?[.!。！]*$/iu;
-const backs = (text) => BACK.test(text.trim()) || CALLED_OFF.test(text.trim());
+const backs = (text) => BACK.test(text.trim());           // "never mind" takes nothing back (takeback.mjs)
 const list = (ctx) => rows({ folder: ctx.folder, apps: glassApps(ctx).store.list() });
 
 export const several = {
@@ -29,8 +27,9 @@ export const several = {
   match: async (text, ctx) => (ctx.about?.kind === 'did' && backs(text) ? { back: String(ctx.about.id ?? '') } : reminderRequest(text)?.second ? null : await planEarly(text, ctx) ?? planNamed(text, ctx)),     // two reminders, one for another day: reminders.mjs sets neither and says so
   async run(plan, ctx) {
     if (plan.back === undefined) { const { reply, tool } = await run(plan, ctx); return { reply, ...(ctx.tools && tool ? { tool } : {}) }; }
-    const { ok, own } = await undo(plan.back, lasting(ctx, ctx.lang)), say = words(ctx);
-    return { reply: ok ? say.undone : own ? say.partBack : say.tooLate, ...(ctx.tools ? { tool: { kind: 'did', do: 'undone', id: plan.back } } : {}) };
+    const { ok, own, again } = await undo(plan.back, lasting(ctx, ctx.lang)), say = words(ctx);
+    if (again) return { reply: await ctx.script(say.notBack), ...(ctx.tools ? { tool: { kind: 'did', do: 'again', id: plan.back } } : {}) };
+    return { reply: ok ? say.undone : own ? say.partBack : say.tooLate, ...(ctx.tools ? { tool: { kind: 'did', do: 'undone', id: plan.back, ...(ok ? {} : { late: true }) } } : {}) };
   },
   forget,
   phone: {

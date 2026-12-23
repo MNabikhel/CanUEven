@@ -2,7 +2,7 @@
 // with a bar of that day's hours. Large, because the wearer reads them out while looking at somebody.
 // The computer sends finished words; no title of a meeting is among them.
 import { keys } from './menu.js';
-import { cut, LINE_WIDTH, LINES, PASS } from './text.js';
+import { cut, pixelsOf, LINE_WIDTH, LINE_PIXELS, LINES, PASS } from './text.js';
 
 const BACK_MS = 5 * 60000;                 // as long as "not on Friday" is about them
 const ROWS = 3, NOW = 15, QUIET = 4, EMPTY = 1;                            // light: what counts, what supports it, the empty part of a bar
@@ -16,7 +16,8 @@ function bar(slot, y, chosen) {
 }
 export function slotShapes({ slots, at, title, big, under, notes }) {
   if (!slots.length) {
-    return [{ text: big, at: [LEFT, 84], size: 36, bold: true, light: NOW, room: WIDE, lines: 3 }, ...(under ? [{ text: under, at: [LEFT, 172], size: 24, light: NOW, room: WIDE, lines: 2 }] : []), ...(notes ? [{ text: notes, at: [LEFT, 226], size: 20, light: 9, room: WIDE, lines: 2 }] : [])];
+    const long = pixelsOf(notes ?? '') > 1.6 * LINE_PIXELS;                // more than two lines of notes: the rest moves up
+    return [{ text: big, at: [LEFT, long ? 68 : 84], size: 36, bold: true, light: NOW, room: WIDE, lines: long ? 2 : 3 }, ...(under ? [{ text: under, at: [LEFT, long ? 144 : 172], size: 24, light: NOW, room: WIDE, lines: 2 }] : []), ...(notes ? [{ text: notes, at: [LEFT, long ? 210 : 226], size: 20, light: 9, room: WIDE, lines: long ? 3 : 2 }] : [])];
   }
   const first = Math.floor(at / ROWS) * ROWS, rows = slots.slice(first, first + ROWS), chosen = slots[at];
   return [
@@ -35,7 +36,7 @@ export default {
   create({ open, now = Date.now }) {
     let it = null, until = 0;              // until: the times come back after a question for so long. it: { lang, title, slots, at, big, under, notes }
     const view = () => ({ ...it, title: it.slots[it.at]?.title ?? '' });
-    const bottom = () => (it.at < it.slots.length - 1 ? keys(it.lang, 'move', 'talk') : keys(it.lang, 'talk', 'close'));
+    const bottom = () => (it.at < it.slots.length - 1 ? keys(it.lang, 'talk', 'move') : keys(it.lang, 'talk', 'close'));
     const lines = () => {
       if (!it.slots.length) return [it.big, it.under, it.notes].filter(Boolean);
       const first = Math.floor(it.at / ROWS) * ROWS;

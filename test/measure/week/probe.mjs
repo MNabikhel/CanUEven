@@ -1,0 +1,14 @@
+import { standIns, bridge } from './load.mjs';
+const tree = new URL('../../../bridge', import.meta.url).pathname;
+const stand = await standIns(tree);
+const b = await bridge(tree, stand, { dir: new URL('probe-data', import.meta.url).pathname });
+const svc = await stand.fakeService();
+console.log((await b.call('POST', 'pc/connect-service', { address: svc.address, name: 'Tasks' }, { from: 'pc' })).text);
+console.log((await b.call('GET', 'pc/connect', undefined, { from: 'pc' })).text.slice(0, 300));
+console.log((await b.call('POST', 'ask-text', { text: 'why is the sea salty #q1' })).text);
+console.log((await b.call('POST', 'ask-text', { text: 'ask Tasks to find milk' })).text);
+console.log((await b.call('POST', 'ask-text?stream=live', { text: 'In Tasks, add buy milk' }, { headers: { 'x-tools': Buffer.from('{}').toString('base64') } })).text);
+console.log(svc.calls?.length, stand.lm.picks, svc.asked.slice(-5));
+const pc = await b.call('GET', 'pc/glassapps', undefined, { from: 'pc' }); console.log(pc.text.slice(0, 300));
+console.log(JSON.stringify(await b.sample()));
+console.log(b.tail); await b.stop(); stand.close(); process.exit(0);

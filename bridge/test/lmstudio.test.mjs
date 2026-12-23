@@ -394,14 +394,17 @@ test('a model this computer has no room for is not tried again at every sign of 
   assert.equal((await health()).llm.ok, true);
 });
 
-test('a model that a question could not load: the first screen does not stay ready', async () => {
+test('a question that finds the model put away and cannot load it is told so in the screens\' words', async () => {
   const id = suggestModel().id;
   find(id).loaded_instances = [];
   lm.noRoom = true;
   try {
-    assert.notEqual((await ask('Capital of France?')).status, 200);
+    const got = await ask('what is the capital of France');
+    assert.match(got.json.error, /^LM Studio could not load the model\. Choose a smaller one/);
+    assert.doesNotMatch(got.json.error, /insufficient memory/);
+    assert.match(log, /LM Studio could not load the model \(.*insufficient memory.*\)/, 'the reason is in the window');
     const h = await health();
-    assert.deepEqual([h.llm.ok, h.llm.code], [false, 'not loaded']);
+    assert.deepEqual([h.llm.ok, h.llm.code], [false, 'not loaded'], 'the first screen does not say it is ready');
   } finally {
     lm.noRoom = false;
   }

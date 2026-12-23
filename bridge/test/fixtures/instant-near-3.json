@@ -1,0 +1,1502 @@
+[
+ {
+  "say": "count my push-ups and my sit-ups separately",
+  "lang": "en",
+  "why": "two counters"
+ },
+ {
+  "say": "I want to tap once for every glass of water and have it buzz if I haven't had one in an hour",
+  "lang": "en",
+  "why": "reminder"
+ },
+ {
+  "say": "keep a tally of how much money I spend on coffee each day",
+  "lang": "en",
+  "why": "amounts of money"
+ },
+ {
+  "say": "count my steps while I walk the dog",
+  "lang": "en",
+  "why": "needs sensors"
+ },
+ {
+  "say": "a counter for cigarettes that shows me a chart of the last month",
+  "lang": "en",
+  "why": "history graph"
+ },
+ {
+  "say": "count reps automatically when I do squats",
+  "lang": "en",
+  "why": "needs sensors"
+ },
+ {
+  "say": "tap counter for laps, but keep the total across the whole week",
+  "lang": "en",
+  "why": "does not reset daily"
+ },
+ {
+  "say": "I need to count cars passing and trucks passing for a school project",
+  "lang": "en",
+  "why": "two counters"
+ },
+ {
+  "say": "count down from 100 every time I tap",
+  "lang": "en",
+  "why": "counts downward"
+ },
+ {
+  "say": "a water tracker where each tap is 250 millilitres and shows litres",
+  "lang": "en",
+  "why": "units and totals"
+ },
+ {
+  "say": "count by fives each time I tap, I'm doing inventory",
+  "lang": "en",
+  "why": "steps of five"
+ },
+ {
+  "say": "track how many pages I read each day and show my streak",
+  "lang": "en",
+  "why": "history streak and amounts"
+ },
+ {
+  "say": "keep score for our ping pong match, me versus Dave",
+  "lang": "en",
+  "why": "two counters with people"
+ },
+ {
+  "say": "count calories, I'll tell you what I eat",
+  "lang": "en",
+  "why": "amounts"
+ },
+ {
+  "say": "how many push-ups should I be doing at my age",
+  "lang": "en",
+  "why": "question, not an app"
+ },
+ {
+  "say": "count how many times my boss says synergy and make it vibrate at ten",
+  "lang": "en",
+  "why": "vibration alert"
+ },
+ {
+  "say": "a tally counter that never resets, I'm counting days sober taps",
+  "lang": "en",
+  "why": "must not reset daily"
+ },
+ {
+  "say": "count my coffees and warn me after 2pm",
+  "lang": "en",
+  "why": "time of day"
+ },
+ {
+  "say": "tap to count knitting rows but let me undo and keep separate projects",
+  "lang": "en",
+  "why": "several projects"
+ },
+ {
+  "say": "I want a big red counter for my burpees",
+  "lang": "en",
+  "why": "styling"
+ },
+ {
+  "say": "count how many words I say per minute",
+  "lang": "en",
+  "why": "sensors"
+ },
+ {
+  "say": "listen for the word um and count it",
+  "lang": "en",
+  "why": "sensor listening"
+ },
+ {
+  "say": "counter for each kid's chores, Mia and Leo",
+  "lang": "en",
+  "why": "people, several counters"
+ },
+ {
+  "say": "count my medication pills left in the bottle, starting at 90 and going down across days",
+  "lang": "en",
+  "why": "counts down and persists"
+ },
+ {
+  "say": "what's the count of people in this room",
+  "lang": "en",
+  "why": "camera question"
+ },
+ {
+  "say": "I drank three glasses of water already today",
+  "lang": "en",
+  "why": "statement, not a wish for an app"
+ },
+ {
+  "say": "count my golf strokes per hole and give me the total for 18 holes",
+  "lang": "en",
+  "why": "multiple counters and totals"
+ },
+ {
+  "say": "a counter that speaks the number out loud each time",
+  "lang": "en",
+  "why": "sound"
+ },
+ {
+  "say": "track my pull-ups and tell me my personal best",
+  "lang": "en",
+  "why": "history"
+ },
+ {
+  "say": "count the seconds I can hold my breath",
+  "lang": "en",
+  "why": "timer not a tap counter"
+ },
+ {
+  "say": "count my blinks while I work",
+  "lang": "en",
+  "why": "sensors"
+ },
+ {
+  "say": "add up the prices as I shop",
+  "lang": "en",
+  "why": "money totals"
+ },
+ {
+  "say": "a rep counter with a goal of 50 that also starts a rest timer after every 10",
+  "lang": "en",
+  "why": "adds timer"
+ },
+ {
+  "say": "count bird sightings by species",
+  "lang": "en",
+  "why": "several counters"
+ },
+ {
+  "say": "tap counter that shows yesterday's number next to today's",
+  "lang": "en",
+  "why": "history"
+ },
+ {
+  "say": "stop counting my snacks",
+  "lang": "en",
+  "why": "not a request for a new app"
+ },
+ {
+  "say": "count how long I've been sitting",
+  "lang": "en",
+  "why": "time measurement"
+ },
+ {
+  "say": "a weekly goal of three gym visits, count them",
+  "lang": "en",
+  "why": "weekly period"
+ },
+ {
+  "say": "keep a count of the score in tennis, fifteen thirty forty",
+  "lang": "en",
+  "why": "special scoring"
+ },
+ {
+  "say": "count laps and record each lap time",
+  "lang": "en",
+  "why": "lap times"
+ },
+ {
+  "say": "帮我分别记录俯卧撑和深蹲的次数",
+  "lang": "zh",
+  "why": "两个计数器"
+ },
+ {
+  "say": "记录我每天喝了多少毫升水",
+  "lang": "zh",
+  "why": "按毫升累计"
+ },
+ {
+  "say": "数一下我今天走了多少步",
+  "lang": "zh",
+  "why": "需要传感器"
+ },
+ {
+  "say": "做个计数器，数烟的根数，还要看每周趋势图",
+  "lang": "zh",
+  "why": "历史图表"
+ },
+ {
+  "say": "每点一下加十，我要数货",
+  "lang": "zh",
+  "why": "步长为十"
+ },
+ {
+  "say": "记一下我和老王打球的比分",
+  "lang": "zh",
+  "why": "两方计分"
+ },
+ {
+  "say": "喝水打卡，每两个小时提醒我一次",
+  "lang": "zh",
+  "why": "提醒"
+ },
+ {
+  "say": "记账，今天花了多少钱",
+  "lang": "zh",
+  "why": "金额"
+ },
+ {
+  "say": "数我跳绳的次数，不用我点，自动数",
+  "lang": "zh",
+  "why": "需要传感器"
+ },
+ {
+  "say": "计数器从五十开始往下减",
+  "lang": "zh",
+  "why": "倒数"
+ },
+ {
+  "say": "记录孩子们各自做了几道题，小明和小红",
+  "lang": "zh",
+  "why": "多人多计数"
+ },
+ {
+  "say": "帮我记连续打卡了多少天",
+  "lang": "zh",
+  "why": "连续历史"
+ },
+ {
+  "say": "今天喝了几杯水比较合适？",
+  "lang": "zh",
+  "why": "问题，不是应用"
+ },
+ {
+  "say": "数佛珠，一共要跨好几天累计到十万遍",
+  "lang": "zh",
+  "why": "跨天累计不能清零"
+ },
+ {
+  "say": "幫我分別數喝水跟喝咖啡的杯數",
+  "lang": "zh-Hant",
+  "why": "兩個計數器"
+ },
+ {
+  "say": "做一個數伏地挺身的，每做十下嗶一聲",
+  "lang": "zh-Hant",
+  "why": "聲音提示"
+ },
+ {
+  "say": "幫我統計這個月吃了幾次速食",
+  "lang": "zh-Hant",
+  "why": "按月累計"
+ },
+ {
+  "say": "自動偵測我眨眼幾次",
+  "lang": "zh-Hant",
+  "why": "需要感測器"
+ },
+ {
+  "say": "數步數還要換算成公里",
+  "lang": "zh-Hant",
+  "why": "感測器與換算"
+ },
+ {
+  "say": "記錄體重，每天點一下輸入公斤數",
+  "lang": "zh-Hant",
+  "why": "輸入數值"
+ },
+ {
+  "say": "interval timer: 30 seconds sprint, 15 seconds walk, then 45 seconds sprint, repeat",
+  "lang": "en",
+  "why": "unequal rounds"
+ },
+ {
+  "say": "a tabata timer that beeps at every switch",
+  "lang": "en",
+  "why": "sound"
+ },
+ {
+  "say": "pyramid workout, 20 then 30 then 40 then 30 then 20 seconds",
+  "lang": "en",
+  "why": "varying lengths"
+ },
+ {
+  "say": "just a stopwatch please",
+  "lang": "en",
+  "why": "stopwatch, not rounds"
+ },
+ {
+  "say": "set an alarm for 7 in the morning",
+  "lang": "en",
+  "why": "alarm at time of day"
+ },
+ {
+  "say": "pomodoro with a long 15 minute break after every fourth",
+  "lang": "en",
+  "why": "different long break"
+ },
+ {
+  "say": "timer for boiling eggs, then remind me to turn off the stove",
+  "lang": "en",
+  "why": "reminder"
+ },
+ {
+  "say": "circuit timer that tells me which exercise is next: squats, lunges, plank",
+  "lang": "en",
+  "why": "named stations"
+ },
+ {
+  "say": "five rounds of boxing and record how many punches I throw",
+  "lang": "en",
+  "why": "sensors and counting"
+ },
+ {
+  "say": "a timer for my chess game, two clocks for two players",
+  "lang": "en",
+  "why": "two player clocks"
+ },
+ {
+  "say": "interval training that vibrates hard when rest ends",
+  "lang": "en",
+  "why": "vibration alert"
+ },
+ {
+  "say": "a meditation timer with a gong every five minutes",
+  "lang": "en",
+  "why": "sound"
+ },
+ {
+  "say": "how long should I rest between sets",
+  "lang": "en",
+  "why": "question"
+ },
+ {
+  "say": "HIIT timer with a 5 minute warm up and a cool down at the end",
+  "lang": "en",
+  "why": "warm up and cool down"
+ },
+ {
+  "say": "breathing exercise, in for 4, hold for 7, out for 8",
+  "lang": "en",
+  "why": "three phases"
+ },
+ {
+  "say": "EMOM where I do 10 reps and the rest is whatever's left of the minute, and count my total reps",
+  "lang": "en",
+  "why": "adds rep counting"
+ },
+ {
+  "say": "timer that waits for me to tap before starting each next round",
+  "lang": "en",
+  "why": "manual advance"
+ },
+ {
+  "say": "remind me every 20 minutes to look away from the screen",
+  "lang": "en",
+  "why": "reminder"
+ },
+ {
+  "say": "a countdown timer for my presentation with a warning at two minutes left",
+  "lang": "en",
+  "why": "single timer with warning"
+ },
+ {
+  "say": "rounds timer that saves how many workouts I did this month",
+  "lang": "en",
+  "why": "history"
+ },
+ {
+  "say": "work 50 seconds rest 10, but make rest get longer each round",
+  "lang": "en",
+  "why": "changing rest"
+ },
+ {
+  "say": "play my playlist during work and pause during rest",
+  "lang": "en",
+  "why": "music control"
+ },
+ {
+  "say": "heart rate based intervals, rest until my pulse drops below 120",
+  "lang": "en",
+  "why": "sensor"
+ },
+ {
+  "say": "two different timers running at once for pasta and sauce",
+  "lang": "en",
+  "why": "two timers"
+ },
+ {
+  "say": "start my workout at 6pm every day",
+  "lang": "en",
+  "why": "time of day scheduling"
+ },
+ {
+  "say": "timer with a green screen for work and red for rest",
+  "lang": "en",
+  "why": "colors"
+ },
+ {
+  "say": "superset timer where round one is 40 seconds and round two is 60",
+  "lang": "en",
+  "why": "unequal rounds"
+ },
+ {
+  "say": "boxing timer with a ten second clacker before the end",
+  "lang": "en",
+  "why": "sound warning"
+ },
+ {
+  "say": "time how long each round of my puzzle takes",
+  "lang": "en",
+  "why": "measuring, not preset"
+ },
+ {
+  "say": "10 rounds, and each round pick a random exercise for me",
+  "lang": "en",
+  "why": "adds random picking"
+ },
+ {
+  "say": "yoga flow timer with pose names and different hold times",
+  "lang": "en",
+  "why": "named unequal steps"
+ },
+ {
+  "say": "a parking meter timer for 2 hours",
+  "lang": "en",
+  "why": "single countdown with no rounds, expects alert"
+ },
+ {
+  "say": "tell me when the laundry is done",
+  "lang": "en",
+  "why": "alert for an event"
+ },
+ {
+  "say": "intervals by distance, run 400 metres rest 200",
+  "lang": "en",
+  "why": "distance sensor"
+ },
+ {
+  "say": "cooking timer, 12 minutes, ring loudly",
+  "lang": "en",
+  "why": "sound alarm"
+ },
+ {
+  "say": "a speed chess clock",
+  "lang": "en",
+  "why": "two clocks"
+ },
+ {
+  "say": "interval timer for me and my partner, we alternate and it shows whose turn",
+  "lang": "en",
+  "why": "people"
+ },
+ {
+  "say": "rest timer that starts each time I finish a set, however many sets that ends up being",
+  "lang": "en",
+  "why": "open ended manual trigger"
+ },
+ {
+  "say": "the timer is too loud",
+  "lang": "en",
+  "why": "complaint, not a wish"
+ },
+ {
+  "say": "timer that says encouraging things in Spanish between rounds",
+  "lang": "en",
+  "why": "speech and language"
+ },
+ {
+  "say": "做个间歇训练，第一组三十秒，第二组四十五秒，第三组一分钟",
+  "lang": "zh",
+  "why": "各组时长不同"
+ },
+ {
+  "say": "番茄钟，每四个之后长休息二十分钟",
+  "lang": "zh",
+  "why": "长休息不同"
+ },
+ {
+  "say": "定个明天早上六点半的闹钟",
+  "lang": "zh",
+  "why": "闹钟"
+ },
+ {
+  "say": "煮面计时五分钟，到了响铃",
+  "lang": "zh",
+  "why": "响铃"
+ },
+ {
+  "say": "呼吸练习，吸四秒憋七秒呼八秒",
+  "lang": "zh",
+  "why": "三段"
+ },
+ {
+  "say": "训练计时器，每组显示动作名称，深蹲、平板、开合跳",
+  "lang": "zh",
+  "why": "动作名称"
+ },
+ {
+  "say": "每隔一小时提醒我起来活动",
+  "lang": "zh",
+  "why": "提醒"
+ },
+ {
+  "say": "做个秒表",
+  "lang": "zh",
+  "why": "秒表"
+ },
+ {
+  "say": "下棋计时，两个人各十分钟",
+  "lang": "zh",
+  "why": "双人棋钟"
+ },
+ {
+  "say": "八组运动，休息时间一组比一组短",
+  "lang": "zh",
+  "why": "休息时间变化"
+ },
+ {
+  "say": "帮我记录每次训练用了多长时间，存下来",
+  "lang": "zh",
+  "why": "历史记录"
+ },
+ {
+  "say": "高强度训练前面加五分钟热身",
+  "lang": "zh",
+  "why": "热身"
+ },
+ {
+  "say": "間歇跑，快跑四百公尺慢走兩百公尺",
+  "lang": "zh-Hant",
+  "why": "按距離"
+ },
+ {
+  "say": "訓練計時器，換組時要震動加嗶聲",
+  "lang": "zh-Hant",
+  "why": "聲音震動"
+ },
+ {
+  "say": "做一個計時器，工作完要我按一下才開始休息",
+  "lang": "zh-Hant",
+  "why": "手動切換"
+ },
+ {
+  "say": "每天晚上九點開始拉筋計時",
+  "lang": "zh-Hant",
+  "why": "定時啟動"
+ },
+ {
+  "say": "兩個鍋子要分開計時",
+  "lang": "zh-Hant",
+  "why": "兩個計時器"
+ },
+ {
+  "say": "拳擊回合計時，回合之間顯示教練的提示，用日文",
+  "lang": "zh-Hant",
+  "why": "語言與提示"
+ },
+ {
+  "say": "心跳降到一百以下才開始下一組",
+  "lang": "zh-Hant",
+  "why": "感測器"
+ },
+ {
+  "say": "a checklist for Monday, Wednesday and Friday only",
+  "lang": "en",
+  "why": "not every day"
+ },
+ {
+  "say": "my morning routine checklist and a separate evening one",
+  "lang": "en",
+  "why": "two lists"
+ },
+ {
+  "say": "habit tracker that shows my streak for each habit",
+  "lang": "en",
+  "why": "streaks history"
+ },
+ {
+  "say": "to-do list where I can add stuff during the day by voice",
+  "lang": "en",
+  "why": "editable ad hoc list"
+ },
+ {
+  "say": "a shopping list: milk, eggs, bread",
+  "lang": "en",
+  "why": "one-off list, not daily"
+ },
+ {
+  "say": "remind me to take my pills at 8 and at 8",
+  "lang": "en",
+  "why": "reminders at times"
+ },
+ {
+  "say": "packing list for my trip to Japan",
+  "lang": "en",
+  "why": "one-off list"
+ },
+ {
+  "say": "chores checklist for me and my roommate with who did what",
+  "lang": "en",
+  "why": "people"
+ },
+ {
+  "say": "daily vitamins, and tell me how many I have left in the bottle",
+  "lang": "en",
+  "why": "amount tracking"
+ },
+ {
+  "say": "a checklist that only resets on Sunday night",
+  "lang": "en",
+  "why": "weekly"
+ },
+ {
+  "say": "daily routine with a time next to each thing",
+  "lang": "en",
+  "why": "times of day"
+ },
+ {
+  "say": "tick off my habits and graph the completion rate",
+  "lang": "en",
+  "why": "graph"
+ },
+ {
+  "say": "medication list with doses that adds up the milligrams",
+  "lang": "en",
+  "why": "amounts and totals"
+ },
+ {
+  "say": "a checklist where each item has its own timer",
+  "lang": "en",
+  "why": "timers"
+ },
+ {
+  "say": "water the plants every three days",
+  "lang": "en",
+  "why": "not daily interval"
+ },
+ {
+  "say": "help me make a to-do list for today",
+  "lang": "en",
+  "why": "one-off and content unknown"
+ },
+ {
+  "say": "what should be on a good morning checklist",
+  "lang": "en",
+  "why": "question"
+ },
+ {
+  "say": "pre-flight checklist that resets every time I finish it, I do it several times a day",
+  "lang": "en",
+  "why": "resets per use"
+ },
+ {
+  "say": "a list of my goals for the year",
+  "lang": "en",
+  "why": "not daily ticks"
+ },
+ {
+  "say": "daily checklist where unfinished items carry over to tomorrow",
+  "lang": "en",
+  "why": "carry over"
+ },
+ {
+  "say": "checklist with stretch, journal, walk, and record how many minutes each",
+  "lang": "en",
+  "why": "amounts"
+ },
+ {
+  "say": "read me my to-do list out loud every morning",
+  "lang": "en",
+  "why": "sound and time"
+ },
+ {
+  "say": "daily tasks sorted by priority that I can reorder",
+  "lang": "en",
+  "why": "reordering and priority"
+ },
+ {
+  "say": "a meal plan for each day of the week",
+  "lang": "en",
+  "why": "varies by day"
+ },
+ {
+  "say": "track whether the dog got fed, and by whom",
+  "lang": "en",
+  "why": "people"
+ },
+ {
+  "say": "five habits, with an emoji and colour for each",
+  "lang": "en",
+  "why": "styling"
+ },
+ {
+  "say": "bill payment checklist due on the first of each month",
+  "lang": "en",
+  "why": "monthly"
+ },
+ {
+  "say": "a checklist of daily tasks that unlocks a reward picture when all done",
+  "lang": "en",
+  "why": "extra feature"
+ },
+ {
+  "say": "check in with my mood every day, one to five",
+  "lang": "en",
+  "why": "rating input"
+ },
+ {
+  "say": "daily prayer times checklist that follows the sunset",
+  "lang": "en",
+  "why": "time of day, lunar/sun"
+ },
+ {
+  "say": "kids' bedtime routine, one for Ella and one for Sam",
+  "lang": "en",
+  "why": "two people lists"
+ },
+ {
+  "say": "grocery list I can share with my wife",
+  "lang": "en",
+  "why": "sharing"
+ },
+ {
+  "say": "recipe steps I can tick while cooking tonight",
+  "lang": "en",
+  "why": "one-off list"
+ },
+ {
+  "say": "daily lessons, and teach me a new Italian word each day",
+  "lang": "en",
+  "why": "language content"
+ },
+ {
+  "say": "a checklist that pings me if something is still unchecked at night",
+  "lang": "en",
+  "why": "reminder"
+ },
+ {
+  "say": "I forgot to floss yesterday, mark it done for yesterday",
+  "lang": "en",
+  "why": "editing history, not app"
+ },
+ {
+  "say": "a bucket list of places to visit",
+  "lang": "en",
+  "why": "permanent ticks, not daily"
+ },
+ {
+  "say": "a daily journal where I dictate a few lines",
+  "lang": "en",
+  "why": "free text diary"
+ },
+ {
+  "say": "a habit list with skip days that don't break my streak",
+  "lang": "en",
+  "why": "streaks"
+ },
+ {
+  "say": "workout plan that rotates push, pull, legs each day",
+  "lang": "en",
+  "why": "rotating content"
+ },
+ {
+  "say": "做个购物清单，牛奶鸡蛋面包",
+  "lang": "zh",
+  "why": "一次性清单"
+ },
+ {
+  "say": "每周一三五的健身打卡清单",
+  "lang": "zh",
+  "why": "非每天"
+ },
+ {
+  "say": "早上一个清单晚上一个清单",
+  "lang": "zh",
+  "why": "两个清单"
+ },
+ {
+  "say": "每日打卡，还要显示连续天数",
+  "lang": "zh",
+  "why": "连续记录"
+ },
+ {
+  "say": "吃药清单，到时间提醒我",
+  "lang": "zh",
+  "why": "提醒"
+ },
+ {
+  "say": "出差要带的东西列个清单",
+  "lang": "zh",
+  "why": "一次性"
+ },
+ {
+  "say": "每天任务清单，没做完的顺延到明天",
+  "lang": "zh",
+  "why": "顺延"
+ },
+ {
+  "say": "背单词打卡，每天给我十个新单词",
+  "lang": "zh",
+  "why": "语言内容"
+ },
+ {
+  "say": "我和室友轮流做家务的打卡表",
+  "lang": "zh",
+  "why": "多人轮值"
+ },
+ {
+  "say": "每天记录一下心情打几分",
+  "lang": "zh",
+  "why": "评分输入"
+ },
+ {
+  "say": "每个月一号交房租的清单",
+  "lang": "zh",
+  "why": "按月"
+ },
+ {
+  "say": "今天要做什么来着？",
+  "lang": "zh",
+  "why": "问题"
+ },
+ {
+  "say": "每天早中晚各吃一次药，按时间段分开显示",
+  "lang": "zh",
+  "why": "时间段"
+ },
+ {
+  "say": "幫我做今年的目標清單",
+  "lang": "zh-Hant",
+  "why": "非每日"
+ },
+ {
+  "say": "每天打卡並且畫出完成率的圖表",
+  "lang": "zh-Hant",
+  "why": "圖表"
+ },
+ {
+  "say": "餵貓紀錄，要記是誰餵的",
+  "lang": "zh-Hant",
+  "why": "人物"
+ },
+ {
+  "say": "打卡清單，每項完成要記花了幾分鐘",
+  "lang": "zh-Hant",
+  "why": "數量"
+ },
+ {
+  "say": "農曆初一十五要拜拜的清單",
+  "lang": "zh-Hant",
+  "why": "農曆"
+ },
+ {
+  "say": "待辦事項，我隨時用講的新增",
+  "lang": "zh-Hant",
+  "why": "隨時新增"
+ },
+ {
+  "say": "澆花，每三天一次",
+  "lang": "zh-Hant",
+  "why": "非每日"
+ },
+ {
+  "say": "count down to my birthday and also to Christmas",
+  "lang": "en",
+  "why": "two dates"
+ },
+ {
+  "say": "how many days since I quit smoking",
+  "lang": "en",
+  "why": "counts up"
+ },
+ {
+  "say": "countdown to my flight at 6:45 tomorrow with hours and minutes",
+  "lang": "en",
+  "why": "hours and time of day"
+ },
+ {
+  "say": "days until Chinese New Year, work out the lunar date for me",
+  "lang": "en",
+  "why": "lunar date"
+ },
+ {
+  "say": "countdown to payday, which is every other Friday",
+  "lang": "en",
+  "why": "recurring biweekly"
+ },
+ {
+  "say": "remind me a week before our anniversary",
+  "lang": "en",
+  "why": "reminder"
+ },
+ {
+  "say": "how many working days until my retirement",
+  "lang": "en",
+  "why": "working days only"
+ },
+ {
+  "say": "countdown to the launch in weeks and hours",
+  "lang": "en",
+  "why": "hours precision"
+ },
+ {
+  "say": "a 10 second countdown for a photo",
+  "lang": "en",
+  "why": "seconds countdown"
+ },
+ {
+  "say": "countdown from ten to launch my toy rocket",
+  "lang": "en",
+  "why": "seconds countdown"
+ },
+ {
+  "say": "days until the exam and a study checklist for each day",
+  "lang": "en",
+  "why": "adds checklist"
+ },
+ {
+  "say": "when is Easter this year",
+  "lang": "en",
+  "why": "question"
+ },
+ {
+  "say": "countdown until the bus arrives",
+  "lang": "en",
+  "why": "live data"
+ },
+ {
+  "say": "pregnancy tracker showing what week I'm in",
+  "lang": "en",
+  "why": "weeks and counting up"
+ },
+ {
+  "say": "countdown to vacation and how much money I still need to save",
+  "lang": "en",
+  "why": "money"
+ },
+ {
+  "say": "countdown to the wedding with fireworks and sound when it hits zero",
+  "lang": "en",
+  "why": "sound and styling"
+ },
+ {
+  "say": "how long has it been since our first date",
+  "lang": "en",
+  "why": "counts up"
+ },
+ {
+  "say": "days left until the next Olympics, and the one after",
+  "lang": "en",
+  "why": "two dates"
+ },
+ {
+  "say": "countdown to the end of this meeting",
+  "lang": "en",
+  "why": "time of day, minutes"
+ },
+ {
+  "say": "countdown to New Year's Eve midnight with seconds ticking",
+  "lang": "en",
+  "why": "seconds"
+ },
+ {
+  "say": "days until my visa expires and ping me at 30 days",
+  "lang": "en",
+  "why": "reminder"
+ },
+ {
+  "say": "a countdown to someday when we move, I don't have a date yet",
+  "lang": "en",
+  "why": "no date"
+ },
+ {
+  "say": "count the days between March 3 and July 9",
+  "lang": "en",
+  "why": "difference of two dates"
+ },
+ {
+  "say": "timer for 45 seconds",
+  "lang": "en",
+  "why": "short timer"
+ },
+ {
+  "say": "school days left until summer, skipping weekends and holidays",
+  "lang": "en",
+  "why": "excludes days"
+ },
+ {
+  "say": "track my mom's, dad's and sister's birthdays and show the next one",
+  "lang": "en",
+  "why": "several dates and people"
+ },
+ {
+  "say": "countdown to Ramadan",
+  "lang": "en",
+  "why": "lunar calendar"
+ },
+ {
+  "say": "what day of the week is June 5",
+  "lang": "en",
+  "why": "question"
+ },
+ {
+  "say": "days until my loan is paid off based on my balance and payments",
+  "lang": "en",
+  "why": "money calculation"
+ },
+ {
+  "say": "sobriety counter from January 2nd",
+  "lang": "en",
+  "why": "counts up"
+ },
+ {
+  "say": "countdown to the concert and show the weather forecast for that day",
+  "lang": "en",
+  "why": "weather data"
+ },
+ {
+  "say": "how many sleeps until grandma comes, with a picture of her",
+  "lang": "en",
+  "why": "picture"
+ },
+ {
+  "say": "countdown to the game, use the team schedule to find the next one",
+  "lang": "en",
+  "why": "live schedule"
+ },
+ {
+  "say": "weekly countdown to Friday that restarts",
+  "lang": "en",
+  "why": "recurring"
+ },
+ {
+  "say": "days until the deadline and how many pages per day I need to write",
+  "lang": "en",
+  "why": "calculation of amounts"
+ },
+ {
+  "say": "countdown to 100 days after our baby was born, also show days old",
+  "lang": "en",
+  "why": "counts up too"
+ },
+ {
+  "say": "cancel my countdown",
+  "lang": "en",
+  "why": "not a wish for a new app"
+ },
+ {
+  "say": "it's only twelve days until my holiday, can't wait",
+  "lang": "en",
+  "why": "statement"
+ },
+ {
+  "say": "countdown to sunset",
+  "lang": "en",
+  "why": "time of day"
+ },
+ {
+  "say": "put my dentist appointment in my calendar",
+  "lang": "en",
+  "why": "calendar event"
+ },
+ {
+  "say": "距离春节还有几天，按农历算",
+  "lang": "zh",
+  "why": "农历"
+ },
+ {
+  "say": "我戒烟多少天了",
+  "lang": "zh",
+  "why": "正数"
+ },
+ {
+  "say": "高考倒计时，精确到小时和分钟",
+  "lang": "zh",
+  "why": "时分"
+ },
+ {
+  "say": "同时倒数我的生日和结婚纪念日",
+  "lang": "zh",
+  "why": "两个日期"
+ },
+ {
+  "say": "发工资倒计时，每个月十五号循环",
+  "lang": "zh",
+  "why": "重复"
+ },
+ {
+  "say": "距离考试还有几天，每天提醒我一次",
+  "lang": "zh",
+  "why": "提醒"
+ },
+ {
+  "say": "还有多少个工作日放假",
+  "lang": "zh",
+  "why": "只算工作日"
+ },
+ {
+  "say": "十秒倒计时拍照",
+  "lang": "zh",
+  "why": "秒倒计时"
+ },
+ {
+  "say": "中秋节是哪一天？",
+  "lang": "zh",
+  "why": "问题"
+ },
+ {
+  "say": "宝宝出生多少天了",
+  "lang": "zh",
+  "why": "正数"
+ },
+ {
+  "say": "离下班还有多久",
+  "lang": "zh",
+  "why": "当日时间"
+ },
+ {
+  "say": "旅行倒计时，顺便记还差多少钱",
+  "lang": "zh",
+  "why": "金额"
+ },
+ {
+  "say": "幫我倒數到農曆七月七日",
+  "lang": "zh-Hant",
+  "why": "農曆"
+ },
+ {
+  "say": "我們在一起幾天了",
+  "lang": "zh-Hant",
+  "why": "正數"
+ },
+ {
+  "say": "倒數演唱會，剩一天時要響鈴",
+  "lang": "zh-Hant",
+  "why": "鈴聲"
+ },
+ {
+  "say": "倒數三分鐘泡麵",
+  "lang": "zh-Hant",
+  "why": "分鐘計時"
+ },
+ {
+  "say": "爸爸媽媽兩個人的生日都要倒數",
+  "lang": "zh-Hant",
+  "why": "兩個日期"
+ },
+ {
+  "say": "公車還有幾分鐘到",
+  "lang": "zh-Hant",
+  "why": "即時資料"
+ },
+ {
+  "say": "考試倒數，外加每天要複習的章節",
+  "lang": "zh-Hant",
+  "why": "附加清單"
+ },
+ {
+  "say": "pick a random number between 1 and 100",
+  "lang": "en",
+  "why": "number range, not given list"
+ },
+ {
+  "say": "flip a coin and keep score of heads and tails",
+  "lang": "en",
+  "why": "tally"
+ },
+ {
+  "say": "pick who pays, but don't pick the same person twice in a row",
+  "lang": "en",
+  "why": "memory rule"
+ },
+ {
+  "say": "random restaurant near me",
+  "lang": "en",
+  "why": "needs location data"
+ },
+ {
+  "say": "pick from pizza, sushi, tacos, but weight pizza twice as likely — and show the odds",
+  "lang": "en",
+  "why": "weights and odds display"
+ },
+ {
+  "say": "draw names for secret santa so nobody gets themselves",
+  "lang": "en",
+  "why": "assignment pairing"
+ },
+ {
+  "say": "split these eight people into two teams",
+  "lang": "en",
+  "why": "team split"
+ },
+ {
+  "say": "pick three winners from this list at once, no repeats",
+  "lang": "en",
+  "why": "multiple picks"
+ },
+ {
+  "say": "roll two dice and add them up",
+  "lang": "en",
+  "why": "dice sum"
+ },
+ {
+  "say": "what should I eat tonight",
+  "lang": "en",
+  "why": "open question, no list"
+ },
+ {
+  "say": "help me decide whether to take the job",
+  "lang": "en",
+  "why": "advice"
+ },
+ {
+  "say": "pick the best one: the red dress or the blue one",
+  "lang": "en",
+  "why": "wants judgement not random"
+ },
+ {
+  "say": "random chore for each of us, Sam, Jo and Alex",
+  "lang": "en",
+  "why": "assign to each"
+ },
+ {
+  "say": "wheel of fortune with colourful spinning animation and sound",
+  "lang": "en",
+  "why": "styling and sound"
+ },
+ {
+  "say": "pick a random movie and tell me what it's about",
+  "lang": "en",
+  "why": "extra information"
+ },
+ {
+  "say": "pick a card from a deck and don't repeat until it's empty",
+  "lang": "en",
+  "why": "no replacement"
+ },
+ {
+  "say": "shuffle my playlist",
+  "lang": "en",
+  "why": "music control"
+ },
+ {
+  "say": "random order for who presents: Ana, Ben, Cy",
+  "lang": "en",
+  "why": "full ordering"
+ },
+ {
+  "say": "pick someone and remember how often each got picked",
+  "lang": "en",
+  "why": "history"
+ },
+ {
+  "say": "spin to choose a workout then start a timer for it",
+  "lang": "en",
+  "why": "adds timer"
+ },
+ {
+  "say": "pick lottery numbers, six from 49",
+  "lang": "en",
+  "why": "multiple unique numbers"
+ },
+ {
+  "say": "choose lunch based on the day of the week",
+  "lang": "en",
+  "why": "not random"
+ },
+ {
+  "say": "rock paper scissors against me",
+  "lang": "en",
+  "why": "game"
+ },
+ {
+  "say": "give me a random truth or dare question",
+  "lang": "en",
+  "why": "generates content"
+ },
+ {
+  "say": "pick a random spanish word to practise",
+  "lang": "en",
+  "why": "generated content"
+ },
+ {
+  "say": "pick who pays based on who earns more",
+  "lang": "en",
+  "why": "not random, money"
+ },
+ {
+  "say": "randomly assign seats for twelve guests",
+  "lang": "en",
+  "why": "assignment"
+ },
+ {
+  "say": "magic eight ball",
+  "lang": "en",
+  "why": "fixed answers not given by user, custom"
+ },
+ {
+  "say": "pick between gym and nap, but if it's raining choose nap",
+  "lang": "en",
+  "why": "conditional data"
+ },
+ {
+  "say": "heads or tails, best of five",
+  "lang": "en",
+  "why": "series scoring"
+ },
+ {
+  "say": "pick a random date next month for our dinner",
+  "lang": "en",
+  "why": "random date"
+ },
+ {
+  "say": "random picker where the chosen one gets removed from the list",
+  "lang": "en",
+  "why": "removal"
+ },
+ {
+  "say": "pick one of my friends to text",
+  "lang": "en",
+  "why": "contacts and action"
+ },
+ {
+  "say": "who should pay, whoever paid least so far",
+  "lang": "en",
+  "why": "money history"
+ },
+ {
+  "say": "pick a baby name for us, something Irish",
+  "lang": "en",
+  "why": "no list, generation"
+ },
+ {
+  "say": "random decision for each meal: breakfast list, lunch list, dinner list",
+  "lang": "en",
+  "why": "several lists"
+ },
+ {
+  "say": "I picked the salad already",
+  "lang": "en",
+  "why": "statement"
+ },
+ {
+  "say": "pick a chore every morning at 7 and notify me",
+  "lang": "en",
+  "why": "time and reminder"
+ },
+ {
+  "say": "pick from the list and read it out in French",
+  "lang": "en",
+  "why": "speech and language"
+ },
+ {
+  "say": "choose an exercise at random and how many reps to do, between 5 and 20",
+  "lang": "en",
+  "why": "extra random number"
+ },
+ {
+  "say": "随机生成一个一到一百的数字",
+  "lang": "zh",
+  "why": "数字范围"
+ },
+ {
+  "say": "把这十个人随机分成两队",
+  "lang": "zh",
+  "why": "分组"
+ },
+ {
+  "say": "抽奖，一次抽三个，不能重复",
+  "lang": "zh",
+  "why": "多次抽取"
+ },
+ {
+  "say": "今天吃什么好？",
+  "lang": "zh",
+  "why": "没有选项的问题"
+ },
+ {
+  "say": "掷两个骰子算总和",
+  "lang": "zh",
+  "why": "骰子求和"
+ },
+ {
+  "say": "抽过的人就从名单里去掉",
+  "lang": "zh",
+  "why": "移除"
+ },
+ {
+  "say": "随机排一下发言顺序",
+  "lang": "zh",
+  "why": "排序"
+ },
+ {
+  "say": "帮我选附近的餐厅",
+  "lang": "zh",
+  "why": "定位"
+ },
+ {
+  "say": "抽签，张三的概率要大一点，还要显示概率",
+  "lang": "zh",
+  "why": "权重展示"
+ },
+ {
+  "say": "抽一个人买单，并记录每个人请了几次",
+  "lang": "zh",
+  "why": "历史"
+ },
+ {
+  "say": "随机给我出一道脑筋急转弯",
+  "lang": "zh",
+  "why": "生成内容"
+ },
+ {
+  "say": "你觉得我该买苹果还是安卓",
+  "lang": "zh",
+  "why": "要建议"
+ },
+ {
+  "say": "抽交換禮物，不能抽到自己",
+  "lang": "zh-Hant",
+  "why": "配對"
+ },
+ {
+  "say": "隨機挑一首歌播放",
+  "lang": "zh-Hant",
+  "why": "播放音樂"
+ },
+ {
+  "say": "選晚餐，但不要跟昨天一樣",
+  "lang": "zh-Hant",
+  "why": "記憶規則"
+ },
+ {
+  "say": "大樂透幫我選六個號碼",
+  "lang": "zh-Hant",
+  "why": "多個號碼"
+ },
+ {
+  "say": "幫每個人分配一個家事，我、哥哥、妹妹",
+  "lang": "zh-Hant",
+  "why": "逐一分配"
+ },
+ {
+  "say": "抽一張牌，抽完之前不重複",
+  "lang": "zh-Hant",
+  "why": "不放回"
+ },
+ {
+  "say": "猜拳跟我對戰三戰兩勝",
+  "lang": "zh-Hant",
+  "why": "遊戲"
+ },
+ {
+  "say": "幫我記喝水量，用公升計算",
+  "lang": "zh-Hant",
+  "why": "單位與總量"
+ },
+ {
+  "say": "抽籤決定午餐，抽到的要留紀錄",
+  "lang": "zh-Hant",
+  "why": "歷史紀錄"
+ },
+ {
+  "say": "每天檢查清單，沒打完的晚上通知我",
+  "lang": "zh-Hant",
+  "why": "提醒通知"
+ }
+]

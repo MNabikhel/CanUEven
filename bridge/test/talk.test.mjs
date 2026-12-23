@@ -116,6 +116,13 @@ test('lengths and times of day that were read as something else', () => {
   }
 });
 
+test('"别开…" opens nothing: the app named after "don\'t" is not opened', () => {
+  const apps = [{ id: 'score', name: 'Score', zh: { name: '记分板' } }];
+  const there = { about: null, has: [], apps };
+  for (const t of ['别开记分板', '不要打开记分板', '先别打開記分板', '不用打开记分板']) assert.equal(meaning(t, there)?.say, undefined, t);
+  assert.equal(meaning('打开记分板', there)?.say, '打开应用记分板');
+});
+
 test('forget, delete notes, a gate code, and a point that is not a minute', async () => {
   const { touchRequest } = await import('../features/touch.mjs'), { keptRequest } = await import('../features/kept.mjs'), { timerRequest } = await import('../features/timers.mjs');
   assert.equal(touchRequest('Forget everything I told you')?.do, 'forget');
@@ -356,7 +363,7 @@ test('"move it to five" after several reminders in one sentence asks which one',
 // ---- "never mind" right after an order: whole conversations, the real bridge and the page's tools ----------
 const here = path.dirname(fileURLToPath(import.meta.url)), KEY = 'test-key-0123456789abcdefghijklmn';
 
-test('"never mind", "cancel that", "scratch that", "撤销": the order just given is taken back, and nothing older', async (t) => {
+test('"undo", "撤销" take back the order just given and nothing older; "never mind", "算了" only what waits for its tap', async (t) => {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'g2-takeback-'));
   const model = http.createServer((req, res) => {
     req.resume(); req.on('end', () => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(req.url.endsWith('/models') ? { models: [{ type: 'llm', key: 'test/model', loaded_instances: [{ id: 'test/model' }] }] } : { choices: [{ message: { role: 'assistant', content: 'Bananas are rich in potassium.' } }] })); });
@@ -398,7 +405,13 @@ test('"never mind", "cancel that", "scratch that", "撤销": the order just give
   for (const said of ['cancel that', 'scratch that', '取消']) assert.match((await say(said)).reply, /To stop the timer, say: stop the timer|停止计时器/, said);
   await clear();
 
-  for (const said of ['never mind', 'cancel that', 'scratch that', '取消', '撤销', '不用了', '算了']) {
+  for (const said of ['never mind', 'cancel that', 'scratch that', '取消', '不用了', '算了']) {
+    await say('set a pasta timer for ten minutes'); await say('set a rice timer for twenty minutes');
+    const r = await say(said);
+    assert.deepEqual(timers(), ['pasta', 'rice'], `${said} stops no timer: ${JSON.stringify(r)}`);
+    await clear();
+  }
+  for (const said of ['take that back', 'undo', '撤销', '撤回']) {
     await say('set a pasta timer for ten minutes'); await say('set a rice timer for twenty minutes');
     const r = await say(said);
     assert.deepEqual(timers(), ['pasta'], `${said}: ${JSON.stringify(r)}`);
@@ -409,21 +422,21 @@ test('"never mind", "cancel that", "scratch that", "撤销": the order just give
 
   // several at once
   await say('set timers for five minutes and ten minutes');
-  assert.equal(timers().length, 2); await say('scratch that'); assert.deepEqual(timers(), []);
+  assert.equal(timers().length, 2); await say('undo'); assert.deepEqual(timers(), []);
 
   // a timer that was stopped comes back
   await say('set a pasta timer for ten minutes'); await say('stop the timer'); assert.deepEqual(timers(), []);
-  await say('never mind'); assert.deepEqual(timers(), ['pasta']);
+  await say('undo'); assert.deepEqual(timers(), ['pasta']);
   // an order that changed nothing takes nothing back
   await say('make a shopping list with milk and eggs'); await say('take bread off the list');
-  assert.match((await say('cancel that')).reply, /cannot be taken back/i); assert.deepEqual(lines(), ['milk', 'eggs']);
+  assert.match((await say('undo')).reply, /cannot be taken back/i); assert.deepEqual(lines(), ['milk', 'eggs']);
   await clear();
 
   // a list just made, a line just added or ticked
   await say('make a shopping list with milk and eggs');
-  await say('add butter to my list'); await say('never mind'); assert.deepEqual(lines(), ['milk', 'eggs']);
-  await say('make a packing list with a towel'); await say('scratch that'); assert.deepEqual(lines(), ['milk', 'eggs']);
-  await say('tick off milk'); await say('cancel that'); tools.take({ kind: 'list', do: 'show' }); tools.away(); assert.ok(tools.about.items.every((i) => !i.done));
+  await say('add butter to my list'); await say('undo'); assert.deepEqual(lines(), ['milk', 'eggs']);
+  await say('make a packing list with a towel'); await say('undo'); assert.deepEqual(lines(), ['milk', 'eggs']);
+  await say('tick off milk'); await say('undo'); tools.take({ kind: 'list', do: 'show' }); tools.away(); assert.ok(tools.about.items.every((i) => !i.done));
   await clear();
 
   // a note just offered, and a reminder for another day that waits for its tap
@@ -444,12 +457,12 @@ test('"never mind", "cancel that", "scratch that", "撤销": the order just give
   await say('set a pasta timer for ten minutes');
   for (const [order, kind] of [['start a stopwatch', 'stopwatch'], ['count one', 'counter']]) {
     await say(order); assert.ok(tools.has.includes(kind), order);
-    await say('never mind'); assert.ok(!tools.has.includes(kind), `${kind} is gone`); assert.deepEqual(timers(), ['pasta']);
+    await say('undo'); assert.ok(!tools.has.includes(kind), `${kind} is gone`); assert.deepEqual(timers(), ['pasta']);
   }
   await say('count one'); await say('count one');
-  assert.match((await say('cancel that')).reply, /cannot be taken back/i); assert.ok(tools.has.includes('counter'));
+  assert.match((await say('undo')).reply, /cannot be taken back/i); assert.ok(tools.has.includes('counter'));
   // something that cannot be taken back: said so, and nothing else happens
-  assert.match((await say('make the letters bigger')).reply, /./); assert.match((await say('scratch that')).reply, /cannot be taken back/i); assert.deepEqual(timers(), ['pasta']);
+  assert.match((await say('make the letters bigger')).reply, /./); assert.match((await say('撤销')).reply, /没法撤销|cannot be taken back/i); assert.deepEqual(timers(), ['pasta']);
   await clear();
 
   // after only a question there is nothing to take back: a list from before keeps its lines, and one of one line stays
@@ -470,11 +483,17 @@ test('"never mind", "cancel that", "scratch that", "撤销": the order just give
 
   // an app was given a sentence: these do what a swipe up on its picture does
   const keptByApp = async () => (await request('GET', 'pc/glassapps', undefined, '', false)).json.apps.find((a) => a.id === 'last-time').kept;
-  for (const said of ['take that back', 'take it back', 'scrap that', 'undo', 'never mind', 'cancel that', '撤销', '撤销刚才的']) {
+  // words that only call something off keep what the app has done, as they keep a timer
+  for (const said of ['never mind', 'cancel that', '算了']) {
+    await say('I just watered the plants'); const had = await keptByApp(); assert.ok(had, said);
+    assert.doesNotMatch((await say(said)).reply, /Taken back|撤销了/, said); assert.equal(await keptByApp(), had, said);
+    await say('take that back'); assert.equal(await keptByApp(), 0, `${said}, then take that back`);
+  }
+  for (const said of ['take that back', 'take it back', 'scrap that', 'undo', '撤回', '撤销', '撤销刚才的']) {
     const added = await say('I just watered the plants'); assert.equal(added.tool?.do, 'visit', added.reply); assert.ok(await keptByApp(), said);
     const r = await say(said);
     assert.match(r.reply, /Taken back|撤销了/, said); assert.equal(await keptByApp(), 0, said); assert.equal(r.tool?.do, 'visit');
-    if (said !== 'never mind') assert.doesNotMatch((await say(said)).reply, /^(?:OK\.|好的。)$/, `${said} twice`); assert.equal(await keptByApp(), 0);
+    assert.doesNotMatch((await say(said)).reply, /^(?:OK\.|好的。)$/, `${said} twice`); assert.equal(await keptByApp(), 0);
   }
   // only looked at: nothing was changed, and that is said
   await say('when did I last water the plants'); assert.match((await say('take that back')).reply, /Nothing was changed/);
@@ -526,4 +545,16 @@ test('half a minute is a length, and "remind us" in a quotation is no reminder',
   for (const t of ['定一个半分钟的计时器', '半分钟后提醒我关火']) assert.equal(timerRequest(t)?.seconds, 30, t);
   const ctx = { zh: true, lang: 'zh', typed: true, about: null, cfg: {}, script: (t) => t, maker: { answering: () => '', current: () => ({ id: '', open: false }), names: () => [], look() {}, passed() {}, jobs: () => [] } };
   assert.equal(await featureFor('提醒我们要珍惜时间的名言', { ...ctx, text: '提醒我们要珍惜时间的名言' }), null);
+});
+
+test('a new timer put right in one breath, a bare "no wait", and "bin bags" are not taken for something else', async () => {
+  const { meaning } = await import('../features/talk.mjs');
+  const { calledOffOrder } = await import('../features/calledoff.mjs');
+  const about = { kind: 'timer', timers: [{ seconds: 3600, label: 'call Mrs Patel', left: 3000, at: 1, clock: 900 }], last: { kind: 'timer', did: 'start' } };
+  const said = (t, a = about) => meaning(t, { about: a, has: [a.kind], timers: a.timers ?? [], apps: [] });
+  assert.equal(said('set a timer for twenty minutes... no wait, ten')?.say, 'Set a timer for 10 minutes', 'the reminder is not turned into it');
+  assert.equal(said('no wait')?.reply, 'Nothing was changed.', 'and the reminder is not paused');
+  const list = said('add tea, coffee, bin bags, sugar', { kind: 'list', items: [{ text: 'bin bags' }], last: { kind: 'list', did: 'start' } });
+  assert.deepEqual([list?.tool?.off, list?.tool?.add], [undefined, ['tea', 'coffee', 'bin bags', 'sugar']]);
+  assert.equal(await calledOffOrder('add ladder wax, never mind, to the shopping list', {}), true);
 });
