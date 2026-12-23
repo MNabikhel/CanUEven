@@ -6,7 +6,7 @@ import { makeAssistant } from './assistant.mjs';
 import { makeBacks } from './back.mjs';
 import { look, forCloud } from './state.mjs';
 import { caught } from '../panel/caught.js';
-import { nothingDone } from '../assistant/nothing.mjs';
+import { nothingDone, honest } from '../assistant/nothing.mjs';
 import * as OpenCC from 'opencc-js';
 
 const MOST_LINES = 40, MOST_TEXT = 4000;
@@ -255,7 +255,8 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     // an order that nobody took: the model can only answer, so it is said first, in our own words, that nothing was done
     const note = script(language, nothingDone(text)), under = (words) => (note ? `${note}\n\n${words}` : words);
     const got = await hands.ask(text, { signal, onWords: onWords && ((words) => onWords(under(words))), language, came: came.mark });
-    const line = newLine({ said: text, text: under(got.text) });
+    const after = honest(text, got.text);                                    // nor may it say that it did something
+    const line = newLine({ said: text, text: [script(language, after.note), after.reply].filter(Boolean).join('\n\n') });
     return forgets === came.era ? keep(line) : line;                      // forgotten meanwhile: answered, not kept
   }
 

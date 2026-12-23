@@ -2,7 +2,7 @@
 // and what was done is never called "Not done".
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { notUsed } from '../assistant/nothing.mjs';
+import { notUsed, honest } from '../assistant/nothing.mjs';
 
 const timer = (seconds, label = '') => ({ kind: 'timer', do: 'start', seconds, label });
 
@@ -31,4 +31,14 @@ test('a clause with no order of its own belongs to the order beside it', () => {
     ['设一个学习计时器，二十五分钟', { tool: timer(1500) }]]) assert.deepEqual(notUsed(text, result), [], text);
   assert.deepEqual(notUsed('set a timer for ten minutes, set an egg timer', { tool: timer(600) }), ['set an egg timer']);
   assert.deepEqual(notUsed('set a timer for ten minutes, call Sam in ten minutes', { tool: timer(600) }), ['call Sam in ten minutes']);
+});
+test('the model\'s claim of a deed is not shown when nothing was done', () => {
+  for (const [text, reply, left, note] of [
+    ['cancel everything, the timers I mean', 'I have canceled the timers.', '', 'Nothing was done.'],
+    ['cancel everything, the timers I mean', 'Okay, done. A timer counts down.', 'A timer counts down.', 'Nothing was done. This is only an answer.'],
+    ['ten minute intervals please', 'I set a 10-minute interval.', '', 'Nothing was done.'],
+    ['把计时器都取消了吧，全部', '我已经取消了所有计时器。', '', '什么都没有做。'],
+    ['取消全部，我是说计时器', '好的，计时器已取消。', '', '什么都没有做。']]) assert.deepEqual(honest(text, reply), { note, reply: left }, `${text}: ${reply}`);
+  for (const [text, reply] of [['who built the pyramids', 'The Egyptians did. Many stones were moved by sledge.'], ['write a note to Sam that the slides went', 'Hi Sam, I have sent the slides. I added a page to the list.'],
+    ['what did Ada do', 'She added notes three times as long as the paper.']]) assert.deepEqual(honest(text, reply), { note: '', reply }, text);
 });

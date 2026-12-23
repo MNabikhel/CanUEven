@@ -88,12 +88,35 @@ export function nothingDone(text) {
   const said = cleaned(String(text ?? '').trim()), zh = /\p{Script=Han}/u.test(said);
   if (zh) {
     if (/什么|什麼|怎么|怎麼|为什么|為什麼|[吗嗎]\s*[?？]?$|呢\s*[?？]$/u.test(said) || !(ORDER_ZH.test(said.replace(LEAD_ZH, '')) || LATER_ZH.test(said))) return '';
-    return TIMED.test(said) ? '什么都没有设置。可以这样说：九点提醒我给小王打电话。' : '什么都没有做。下面只是回答。';
+    return TIMED.test(said) && !/取消|删|刪|清空|停/.test(said) ? '什么都没有设置。可以这样说：九点提醒我给小王打电话。' : '什么都没有做。下面只是回答。';
   }
   const bare = said.replace(LEAD, '');
   if (/\b(?:meaning|explained|tips|etiquette|vs|versus|first aid|humou?r)\b/i.test(bare)) return '';
   // "open my flying app and add milk to my list": the order can be the second thing said
   const later = /^(?:stop|open|show|set|start|add|put)\b/i.test(bare) && bare.split(/,|\b(?:and|then)\b/i).slice(1).some((p) => ORDER.test(p.replace(LEAD, '').trim()));
   if (!ORDER.test(bare) && !NAMED.test(bare) && !LATER.test(bare) && !later) return '';
-  return TIMED.test(bare) ? 'Nothing was set. Try: remind me at nine to call Sam.' : 'Nothing was done. This is only an answer.';
+  return TIMED.test(bare) && !/^(?:cancel|stop|delete|remove|clear)\b/i.test(bare) ? 'Nothing was set. Try: remind me at nine to call Sam.' : 'Nothing was done. This is only an answer.';
+}
+
+// ---- the model says that it did something -------------------------------------------------
+// It has no tools, so when no feature did anything such a sentence is untrue, and it is not shown.
+const DEED = '(?:cancell?ed|deleted|removed|erased|cleared|added|created|set|started|stopped|paused|resumed|reset|updated|changed|moved|sent|booked|ordered|scheduled|saved|marked|turned (?:on|off))';
+const THING = '(?:timers?|alarms?|reminders?|countdown|interval|list)';
+// about CanUEven's own things: untrue also in the answer to a question
+const OWN = new RegExp(`\\bI(?:'ve|’ve| have)?(?: (?:now|also|already|just|successfully))* ${DEED}\\b[^.!?]*\\b${THING}\\b|\\b(?:your|the|all(?: the| your)?) (?:[\\w-]+ )?${THING} (?:has|have|is|are|was|were)(?: now| already| successfully)*(?: been)? (?:now )?${DEED}\\b|(?:我|已经?|已經)[^。！？]{0,8}(?:取消|删|刪|清空|添加|加入|加到|设置|設置|设定|設定|启动|啟動|开始|開始|停止)[^。！？]{0,8}(?:计时|計時|定时|定時|闹钟|鬧鐘|提醒|清单|清單)|(?:计时器?|計時器?|定时器|闹钟|鬧鐘|提醒|清单|清單)[^。！？]{0,6}(?:已经?|已經)(?:成功)?(?:取消|删除|刪除|清空|设置|設置|设定|設定|启动|啟動|停止|添加)`, 'i');
+// after an order: any first person, "done", or "it has been ..."
+const ANY = new RegExp(`\\bI(?:'ve|’ve| have)?(?: (?:now|also|already|just|successfully|gone ahead and))* ${DEED}\\b|\\bI(?:'ll|’ll| will| am|'m|’m)(?: now)? (?:cancel|delete|remove|clear|add|set|start|stop|pause|send|book|order|schedule|cancell?ing|deleting|removing|clearing|adding|setting|starting|stopping)\\b|\\b(?:has|have) (?:now |already |just |successfully )*been ${DEED}\\b|^\\W*(?:(?:ok|okay|sure|yes|alright)[\\s,.!]+)?(?:done|all set|cancell?ing|${DEED})\\b|\\b(?:is|are) (?:now )?(?:all )?(?:done|set|cancell?ed)\\b|我(?:已经?|已經)?(?:帮你|幫你|帮您|幫您|为你|为您|替你)?(?:把.{1,20}?)?(?:取消|删|刪|清空|添加|加入|设置|設置|设定|設定|发送|發送|停止)|^[\\s好的，。,!！]*(?:完成了|搞定|(?:已经?|已經)(?:成功|为您|为你|帮你|帮您)?(?:取消|删|刪|清空|添加|加入|设置|設置|设定|設定|发送|發送|停止))`, 'i');
+const WRITING = /\b(?:write|draft|compose|reply|translate|rephrase|story|letter|e-?mail|message|how (?:do|would) (?:i|you) say)\b|写|寫|翻译|翻譯|回复|回覆|故事/i;
+
+/** { note, reply }: the line to say above the model's answer ('' for none), and the answer without what it claims to have done. */
+export function honest(text, reply) {
+  let note = nothingDone(text);
+  const order = Boolean(note);
+  if (!order && WRITING.test(String(text))) return { note, reply };
+  const all = String(reply ?? '').split(/(?<=[.!?](?=\s|$)|[。！？\n])/u);
+  const kept = all.filter((s) => !(OWN.test(s.trim()) || (order && ANY.test(s.trim()))));
+  if (kept.length === all.length) return { note, reply };
+  const rest = kept.join('').trim(), zh = /\p{Script=Han}/u.test(String(text));
+  if (!note || (!rest && /This is only|下面只是/.test(note))) note = zh ? (rest ? '什么都没有做。下面只是回答。' : '什么都没有做。') : (rest ? 'Nothing was done. This is only an answer.' : 'Nothing was done.');
+  return { note, reply: rest };
 }

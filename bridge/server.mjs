@@ -67,7 +67,7 @@ import { MODEL, hearsAll, modelHere, fetchModel, removeDamaged, openModel } from
 import { makeListening, finished, steady, soFar } from './listening.mjs';
 import { makeChat } from './chat/index.mjs';   // chat:
 import { AGAIN, askAgain, rightLanguage, nothingNew, nothingText, onlyNew, spokenAgain, correction, straight, opening } from './answers.mjs';
-import { nothingDone } from './assistant/nothing.mjs';
+import { honest } from './assistant/nothing.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const paths = dataPaths(here);
@@ -1954,8 +1954,8 @@ async function api(req, res, route, query) {
       return finish({ heard: text, reply: NEEDS_ENCRYPTION, refused: true });
     }
     log(`${route === 'ask-text' ? `typed ${text.length} chars` : `${how} -> ${text.length} chars`} -> ${model}${usedWorkIq ? ' with Work IQ' : ''} -> ${reply.length} chars, ${Date.now() - t0} ms`, `| "${text}" -> "${reply}"`, cameWith);
-    const note = nothingDone(text);                                        // an order nobody took: the model only answered
-    return finish({ heard: text, reply: note ? `${await ctx.script(note)}\n\n${reply}` : reply, ...(usedWorkIq ? { workIq: true } : {}), ...(answerOf(turn) ? about(text) : {}) });
+    const { note, reply: said } = honest(text, reply);                     // an order nobody took: the model only answered
+    return finish({ heard: text, reply: note ? [await ctx.script(note), said].filter(Boolean).join('\n\n') : said, ...(usedWorkIq ? { workIq: true } : {}), ...(answerOf(turn) ? about(text) : {}) });
   }
   notFound(res);
 }
