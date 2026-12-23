@@ -456,3 +456,16 @@ test('not ready, then ready, then you and the other in turn: no tap leaves a con
     assert.ok(g.posts.every(([n]) => /^interpret-(hear|say)/.test(n)), 'only the interpreter\'s own addresses');
   }
 });
+
+test('after one translation, what the other person says is never asked, also when it is heard in your language', async () => {
+  for (const [lang, mine, words] of [['en', 'en', 'Sorry, we are closed'], ['zh', 'zh', '对不起，我们关门了']]) {
+    const asked = [], g = setUp({ 'interpret-hear': { heard: words, side: 'me' }, 'interpret-say': { text: 'x', parts: [], check: [] } }, { ask: (t) => asked.push(t) });
+    g.tools.take({ kind: 'interpreter', do: 'phrase', mine, them: spanish, online: '', mark: '', lang, asked: 'pharmacy', text: 'farmacia', parts: [] }); await settle();
+    const before = g.posts.length;
+    await g.speak('other');
+    assert.deepEqual(asked, []);
+    assert.ok(g.screen.replace(/\s+/g, '').includes(words.replace(/\s+/g, '').slice(0, 6)), 'their words are shown');
+    assert.deepEqual(g.posts.slice(before).map(([n]) => n.split('?')[0]), ['interpret-hear'], 'nothing is sent on');
+    await g.speak('other'); assert.deepEqual(asked, [], 'and not the time after');
+  }
+});

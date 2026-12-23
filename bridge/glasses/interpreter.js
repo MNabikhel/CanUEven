@@ -171,6 +171,10 @@ export default {
           if (r.online) return askFirst(r.online, side);
           if (!r.heard) { turn = was; phase = 'ready'; says = w().nothing; return show(); }
           if (!side && r.side === 'me' && LEAVE.test(r.heard.trim())) { forget(); return leave(true); }
+          // The glasses say the other person spoke, in your language: their words are shown, never asked.
+          if (talk.once && !side && r.side === 'me' && role === 'other') {
+            talk.once = false; next = 'me'; Object.assign(turn, { heard: r.heard, side: 'them', text: r.heard, parts: [], check: [] }); phase = 'ready'; return show();
+          }
           if (talk.once && !side && r.side === 'me') { forget(); leave(true); return ask(r.heard); }
           turn.heard = r.heard; turn.side = r.side; phase = 'translating'; show();
         }
