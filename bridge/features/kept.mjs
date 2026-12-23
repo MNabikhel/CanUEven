@@ -13,6 +13,7 @@ import { isChinese, plainSaveError, readText } from '../lib.mjs';
 import { replaceFile } from '../update.mjs';
 import { dayOf } from '../glasses/kept.js';
 import { photoRequest, pictureHeld } from './photo.mjs';
+import { correction } from '../answers.mjs';
 
 export const FILE = 'remembered.json';
 export const LONGEST = 1500;               // characters in one thing kept
@@ -60,10 +61,10 @@ function writeKept(folder, kept) {
 function change(folder, how) { const kept = readKept(folder, 5), answer = how(kept); writeKept(folder, kept); return answer; }
 
 const same = (a, b) => a.toLowerCase().replace(/[\s.,!。，！]+/gu, ' ').trim() === b.toLowerCase().replace(/[\s.,!。，！]+/gu, ' ').trim();
-function add(folder, item) {
+function add(folder, item, replaces = []) {
   return change(folder, (kept) => {
     if (kept.items.some((i) => i.id === item.id)) return item;            // the same tap, sent twice
-    const again = kept.items.filter((i) => i.kind === item.kind && same(i.text, item.text) && same(i.question ?? '', item.question ?? ''));
+    const again = kept.items.filter((i) => replaces.includes(i.id) || (i.kind === item.kind && same(i.text, item.text) && same(i.question ?? '', item.question ?? '')));
     kept.items = kept.items.filter((i) => !again.includes(i));             // said again: the new day counts
     if (kept.items.length >= MOST) throw plain(`${MOST} things are kept already. Delete some under My things on the computer first.`, 400);
     kept.items.push(item);
@@ -76,6 +77,7 @@ function add(folder, item) {
 const offers = new Map();                  // id -> { kind, text, question, until }
 const undo = new Map();                    // id -> { again, until }: just kept, and what it took the place of
 let last = null;                           // what "forget that" means: { id, until }
+let fixable = null;                        // the note just offered, for "no, make it ...": { id, text, replaces, until }
 let passOn = '';                           // a question the wearer sends on to the AI: not answered here a second time
 let sweeping = null;
 const fresh = (x) => (x && x.until > Date.now() ? x : null);
@@ -95,6 +97,35 @@ function offer(o) {
   sweep();
   return id;
 }
+
+// ---- "no, make it oat milk", "not Tuesday, Wednesday": the note just made, put right -------
+const NO = "(?:(?:no|nope|sorry|wait|actually)[\\s,.]+)";
+const SAID_AS = new RegExp(`^(?:${NO}+(?:make (?:it|that)|it(?:'s| is| should be)|that should be|i (?:meant|mean|said)|change (?:it|that) to)|i meant) (.+)$`, 'i');
+const NOT_THAT = new RegExp(`^${NO}*(?:i (?:mean|meant|said) )?not (.+?)(?:[,;]\\s*|\\s+but\\s+)(.+)$`, 'i');
+const RATHER = new RegExp(`^(?:${NO}+(?:i (?:mean|meant|said) )?|i (?:mean|meant) )(.+?),? not (.+)$`, 'i');
+const DATES = ['monday|tuesday|wednesday|thursday|friday|saturday|sunday', 'january|february|march|april|june|july|august|september|october|november|december'];
+/** The note with the correction in it, or null when the sentence is none, or it is not clear which words it means. */
+export function corrected(text, was) {
+  const s = String(text ?? '').trim().replace(/[.!?\s]+$/u, '');
+  const swap = (wrong, right) => {
+    const at = new RegExp(`(?<![\\p{L}\\p{N}])${wrong.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'giu'), found = [...was.matchAll(at)];
+    return found.length === 1 ? was.slice(0, found[0].index) + right + was.slice(found[0].index + found[0][0].length) : null;
+  };
+  let m = s.match(NOT_THAT);
+  if (m) return swap(m[1], m[2]);
+  m = s.match(RATHER);
+  if (m) return swap(m[2], m[1]);
+  m = s.match(SAID_AS);
+  if (!m) return new RegExp(`^${NO}`, 'i').test(s) ? correction(text, was) : null;          // "no, Wednesday"
+  const right = m[1], only = (kind) => { const found = was.match(new RegExp(`(?<![\\p{L}\\p{N}])(?:${kind})(?![\\p{L}\\p{N}])`, 'giu')); return found?.length === 1 ? swap(found[0], right) : null; };
+  if (/^\d+$/.test(right)) return only('\\d+');
+  const date = DATES.find((d) => new RegExp(`^(?:${d})$`, 'i').test(right));
+  if (date) return only(date);
+  const last = right.split(' ').at(-1), out = right.split(' ').length > 1 ? swap(last, right) : null;
+  return out === was ? null : out;
+}
+/** Is this sentence about the note just made? Then nothing else is to make something of it (server.mjs). */
+export const fixesNote = (text) => Boolean(fresh(fixable) && corrected(text, fixable.text));
 
 // ---- what was asked for: English ----------------------------------------------------------
 const POLITE = /^(?:(?:hey|hi|never mind|um+|uh+|er+|oh|hmm|ok|okay|alright|all right|right|please|so|well|and|also|now|just|quick|actually|no|yes|let's|let me|help me(?: to)?|can you|could you|would you|will you|i want you to|i'd like you to|i need you to)[\s,]+)*/i;
@@ -126,6 +157,8 @@ function enRequest(said) {
     const statement = (t, strict) => !/^(?:you|your|you're)\b/i.test(t) && !FOR_THE_MODEL.test(t) && !(A_MEMORY.test(t) && !(!strict && /^the /i.test(t) ? VERB : STATES).test(t));
     let m = s.match(/^(?:remember|memori[sz]e|remind me(?= that\b)|save(?= that\b)|keep in mind|keep this in mind|note(?: to self)?|note down|(?:don't|do not)(?: let me)? forget|write (?:this |that )?down|jot (?:this |that )?down|(?:save|keep) (?=this\b)|take note|(?:make|take|keep|save|write|add)(?: me)?(?: down)? a (?:quick |little )?note|(?:a )?new note)(?: for me)?\s*(?:this\s*(?:down\s*)?(?:for (?:me|later)\s*)?[:,.]\s*|[:,.]\s*(?:that\s+)?|that(?: says?| saying)?\s+)(.+)$/is)
       ?? s.match(/^(?:make|take) a note (?:at|says?|saying)\s+(.+)$/is)
+      // a note about somebody, by name, also where the colon was heard as a full stop or not at all
+      ?? s.match(/^(?:(?:[Mm]ake|[Tt]ake) a )?[Nn]ote (for \p{Lu}[\p{L}'-]+(?:\s*[,:.]\s*|\s+(?=.*\b(?:says?|said|is|are|was|were|wants?|needs?)\b)).+)$/su)
       // the comma is often not heard: "take a note buy ink". Not "a note for my boss", nor "a note card"
       ?? s.match(/^(?:(?:make|take|add)(?: me)?(?: down)? a (?:new |quick |little )?note|(?:a )?new note|note down)\s+(?!(?:for|to|on|of|from|in|about|with|by|at|and|or|that|this|it|what|how|why|when|where|who|explaining|telling|saying|thanking|asking|inviting|fields?|generator|cards?|pads?|books?|taking|takers?|tak\w*|apps?|template|please)\b)(.+)$/is);       // "that" is often heard as "at"
     if (m && statement(m[1], false) && !(/^write|^jot/i.test(s) && /^(?:\w+ (?:ideas|ways|tips|reasons|names|examples)|step by step|how|what|why)\b/i.test(m[1]))) return { do: 'keep', text: words(m[1]) };
@@ -368,17 +401,20 @@ export default {
     return n ? { en: `On disk: ${n} ${n === 1 ? 'thing' : 'things'} you asked it to keep. Delete under My things.`, zh: `磁盘上：你让它记住的 ${n} 条。在“我的内容”里删除。`, few: { en: `${n} ${n === 1 ? 'note' : 'notes'}`, zh: `${n} 条记事`, at: 'My things' } } : null;
   },
   /** Another feature took the question: "forget that" no longer means the thing shown before it. */
-  passed() { last = null; passOn = ''; },
+  passed() { last = null; passOn = ''; fixable = null; },
+  /** "no, make it oat milk" right after a note is about the note, also while a list has milk on it. */
+  onDisplay: (text) => fixesNote(text),
   /** The conversation is forgotten: so is what was offered and not kept. Not when only its time ran out: the offer is still
    *  on the glasses, and WAITS_MS ends it. */
-  forget(why) { passOn = ''; if (why === 'idle') return; offers.clear(); undo.clear(); last = null; sweep(); },
+  forget(why) { passOn = ''; if (why === 'idle') return; fixable = null; offers.clear(); undo.clear(); last = null; sweep(); },
 
   /** Only what is meant for this feature. A question becomes one for the things kept only when
    *  something kept answers to all of it, or when it says so in as many words. */
   async match(text, ctx) {
     if (pictureHeld() && photoRequest(text) === 'done') return null;       // "forget the picture" is the one in use, not a note about one
-    const asked = keptRequest(text), before = fresh(last), sentOn = passOn && passOn === text;
-    passOn = '';
+    const note = fresh(fixable), put = note && corrected(text, note.text), sentOn = passOn && passOn === text, before = fresh(last);
+    const asked = put ? { do: 'keep', text: put, replaces: [note.id, ...note.replaces] } : keptRequest(text);
+    passOn = ''; fixable = null;
     if (!asked || !asked.do.startsWith('forget')) meant('');               // "forget that" is about the thing just before it
     if (!asked || sentOn) return null;
     let kept;
@@ -428,7 +464,9 @@ export default {
         what = { kind: 'answer', text: String(talk[at].content).trim(), question: String(talk[at - 1]?.content ?? '').slice(0, 300) };
       }
       if ([...what.text].length > LONGEST) return { reply: say.long, still };
-      return { still, reply: say.offer(what.text), tool: { kind: 'kept', do: 'keep', id: offer(what), text: what.text, ...(asked.task ? { task: true } : {}), ...(what.question ? { question: what.question } : {}) } };
+      const id = offer({ ...what, replaces: asked.replaces });
+      if (what.kind === 'said') fixable = { id, text: what.text, replaces: asked.replaces ?? [], until: until() };
+      return { still, reply: say.offer(what.text), tool: { kind: 'kept', do: 'keep', id, text: what.text, ...(asked.task ? { task: true } : {}), ...(what.question ? { question: what.question } : {}) } };
     }
     if (asked.hidden) return { reply: say.hidden };
     if (!asked.items.length && asked.ask) return { reply: say.none, tool: { kind: 'kept', do: 'show', items: [], ask: asked.ask } };
@@ -447,7 +485,7 @@ export default {
       if (!what) return no('late');
       if (!kept.on) { offers.delete(id); return no('offNow'); }
       if (what.kind === 'answer' && ctx.cfg.workIq) { offers.delete(id); return no('workIq'); }
-      add(ctx.folder, { id, at: Date.now(), kind: what.kind, text: what.text, ...(what.question ? { question: what.question } : {}) });
+      add(ctx.folder, { id, at: Date.now(), kind: what.kind, text: what.text, ...(what.question ? { question: what.question } : {}) }, what.replaces);
       offers.delete(id);
       meant(id);
       return { ok: true };
@@ -456,6 +494,7 @@ export default {
     'POST kept-no': (ctx, { body }) => {
       const id = String(body?.id ?? '');
       offers.delete(id);
+      if (fixable?.id === id) fixable = null;
       const was = fresh(undo.get(id));                                    // only what was kept just now, not any id
       undo.delete(id);
       if (!was && readKept(ctx.folder).items.some((i) => i.id === id)) return { ok: false, en: 'It is still kept: that was too long ago. Say "forget that", or delete it under My things.', zh: ctx.script('还留着：时间太久了。请说“忘掉这个”，或在“我的内容”里删除。') };

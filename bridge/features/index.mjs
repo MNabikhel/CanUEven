@@ -99,19 +99,25 @@ import interpreter from './interpreter.mjs';
 import connect, { connectedTodos } from './connect.mjs';
 import kept from './kept.mjs';
 import hears from './hears.mjs';
+import reminders from './reminders.mjs';
 import { lostReminder } from './timers.mjs';
 import photo from './photo.mjs';
 import speech from './speech.mjs';
 import glassapps, { byName } from './glassapps.mjs';
 import shortcut from './shortcut.mjs';
+import size from './size.mjs';
 import talk, { surely } from './talk.mjs';
+import { stopwatch, counter } from './counting.mjs';
 
 export const FEATURES = [
   surely,                                  // before all: two wishes in one sentence, and what nobody else can mean
   builder,                                 // first: it may be waiting for the answer to its question
   byName,                                  // "open Tea Timer" is the app of that name, not the timer
+  stopwatch, counter,                      // before touch: "start counting again" is not a new conversation
+  size,                                    // bigger letters: before the AI, which would say that it did it
   touch,
   steps,
+  reminders,                               // before basics: a reminder for another day; times within today stay timers
   connectedTodos,                          // before basics: "add milk to my to-do list" is for the list the owner connected, when there is one
   basics,
   drawn,

@@ -106,6 +106,8 @@ export default {
         if (left(t) <= 0) { t.from = t.pausedAt || now(); t.end = t.from + seconds * 1000; }
         return show(t);
       },
+      /** Another name. */
+      name(t, label) { t.label = label; return show(t); },
       show,
     };
     /** What is said of one that is up: its name, the hour or the step it was for, how long ago once that is a while, and whether others wait. */
@@ -217,12 +219,12 @@ export default {
         const same = tool.it && (view.one ? at() : lastDone()?.was.size === 1 && timers.find((each) => done.was.has(each.id)));
         const found = same ? [same] : meant(tool);
         if (!found.length) return showAll({ head: fill(t.noSuch, { n: `"${fill(t.named, { t: tool.length ? clock(tool.length) : tool.name ?? `#${tool.order}` })}"` }) });
-        if (found.length === 1) return act(tool.do, found[0], tool.seconds);
+        if (found.length === 1) return act(tool.do, found[0], tool.do === 'name' ? tool.label : tool.seconds);
         return showAll(tool.do === 'show' ? {} : { pick: tool.do, seconds: tool.seconds });
       },
       about: () => (timers.length ? { kind: 'timer', timers: sorted().map((t) => ({ seconds: t.seconds, label: t.label, left: Math.round(left(t)), paused: Boolean(t.pausedAt), ...(t.at ? { at: true } : {}) })) } : null),
       // asked before away(): what is said while one rings is about that one
-      didLast: () => (ringing() ? { kind: 'timer', did: 'rang', label: ringing().label, at: now() } : lastDone() ? { kind: 'timer', did: done.did, label: done.label, at: done.at } : null),
+      didLast: () => (ringing() ? { kind: 'timer', did: 'rang', label: ringing().label, at: now() } : lastDone() ? { kind: 'timer', did: done.did, label: done.label, at: done.at, ...([...done.was.values()].some((it) => it.t.at) ? { clock: true } : {}) } : null),
       empty: () => !timers.length,
       ringing: () => Boolean(ringing()),
       /** For another tool: a timer that starts behind it; detail is said when it is up. Answers its number,

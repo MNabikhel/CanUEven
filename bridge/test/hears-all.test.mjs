@@ -166,8 +166,7 @@ Whose serve is it?
 };
 const sentences = (id) => (SAID[id] ?? '').split('\n').filter(Boolean);
 /** 'app: sentence': [the feature that has had it all along and keeps it, why]. */
-const TAKEN = {
-  'score: 给我加一分': ['basics', 'it gives the timer that runs another minute, as before; 小明得一分 and 我得一分 are for Score'] };
+const TAKEN = {};
 /** What stands in the gaps when a line is only tried against the other features. */
 const GAPS = { en: { text: 'the plants', name: 'Anna', number: '2' }, zh: { text: '花', name: '小明', number: '两' } };
 /** The line with the first of its choices, and then once more for every other word of each of them. */

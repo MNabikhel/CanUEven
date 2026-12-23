@@ -173,6 +173,8 @@ export function changes(raw, lines, at = 0, lastly = null) {
     const bare = things(b), here = bare && lines && on(b);
     if (here) loose.push(...here); else if (bare) loose.push(...bare); else talk = true;
   }
+  // "no, I meant brown bread": the line that it ends like
+  if (!did && lines && loose.length === 1 && /^(?:no|sorry)\b.*\bi (?:meant|mean|said) /.test(raw)) { const to = loose[0], old = lines.find((l) => ` ${plain(to)}`.endsWith(` ${plain(l.text)}`) && plain(l.text) !== plain(to)); if (old) swap(old.text, to); }
   // nothing but things that everybody buys, and none of them there yet: "butter and jam"
   if (!did && lines && loose.length && loose.every((x) => thing(x) >= 0 && findLine(lines, x) === -1) && (/^(?:oh|and|also|plus|哦|对了)/.test(raw) || !talk || loose.length > 2)) add(loose);
   if (did && last?.does === 'add' && loose.length && loose.every((x) => !lines || findLine(lines, x) === -1)) for (const x of loose) if (thing(x) >= 0 && !out.add.includes(x)) out.add.push(x);

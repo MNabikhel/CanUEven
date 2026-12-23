@@ -188,6 +188,8 @@ function english(whole, workIq) {
   m = asked.match(/^(?:show me )?(?:the )?stroke order (?:of|for) (.+?)(?: in (?:chinese|mandarin))?$/i);
   if (m) return written(m[1], 'chinese');
   m = asked.match(/^(?:how (?:do|would) (?:you|i|we) spell|how to spell|spell)(?: out)?(?: the word| the name)? ([\p{L}'’ -]{2,40})$/iu) ?? asked.match(/^how (?:is|are)(?: the word)? ([\p{L}'’ -]{2,40}) (?:spelled|spelt)$/iu);
+  // "how do you spell, um, Siobhan": the "um" is no part of the name; "spell um" asks for that word itself
+  if (m) m[1] = m[1].replace(/(?<![\p{L}'’-])(?:u+h+m*|u+m+|e+r+m*|e+h+|a+h+|hm+)(?![\p{L}'’-])/giu, ' ').replace(/\s+/g, ' ').trim() || m[1];
   if (m) return wordsOf(m[1]) <= 3 && !/\b(?:in|or|and|my|your|his|her|their|it|that|this|check|checker|checking|bee|casting|book|backwards)\b/i.test(m[1]) ? { kind: 'spell', text: tidy(m[1]) } : null;
 
   const measure = new RegExp(`\\b${MEASURE}\\b`, 'i');
