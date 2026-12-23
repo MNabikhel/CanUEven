@@ -61,6 +61,9 @@ Real Qwen3 4B Q4_K_M, lane-people's sentences and score script, 4 processor core
 | without | 65 (30.7%) | 2 | 7 |
 | with | 77 (36.3%) | 11 | 4 |
 
+A third quarter arrived after the decision (another lane's measurement, commit ed92bf0): 43 of 106 right and no
+unasked changes with the form; its run without the form, on the slightly older 4af61c0, had 29 right.
+
 Every 4th sentence drops the ones before it, so follow-ups often had nothing to follow. Sentences that did not
 ask the form waited no longer. Those that did waited the same to 1.5 seconds longer at the median, a few much
 longer; this was measured with two runs sharing one server, so it is rough.
