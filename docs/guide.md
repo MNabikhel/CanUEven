@@ -212,6 +212,7 @@ is allowed.
 - **If your network uses a proxy.** Three things go through the proxy set on the computer:
   updates (GitHub), the speech model (huggingface.co) and a cloud service you choose. Nothing
   else does: not LM Studio, your home network, the phone, Work IQ or the services you connect.
+  A speech server you set yourself (`STT_URL`) is asked directly, not through the proxy.
   One exception: if `NODE_USE_ENV_PROXY` is set on the computer, Node.js itself sends everything
   through the proxy except what `NO_PROXY` names.
   CanUEven uses `HTTPS_PROXY`, `HTTP_PROXY` or `ALL_PROXY` (and `NO_PROXY`); when none is set,
