@@ -45,6 +45,9 @@ const WAYS = { stronger: 'Use a stronger model', local: 'Load a stronger model i
  *  screen, back(): leave it. play(app, lang, left): run an app on the display that stands there, left() when it was
  *  closed on it; stop(): end it. model(): { ok, canStart } of the model that answers questions. startModel(): starts LM Studio's
  *  server, and answers what is wrong, or ''. spoken(t): called with the language's words when it is chosen. */
+/** Pressed with the keyboard: a click or a tap leaves no focus ring, and needs none moved. */
+const byKeys = (b) => document.activeElement === b && b.matches?.(':focus-visible') !== false;
+
 export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go = () => {}, show: open = () => {}, back = () => {}, play = () => {}, stop = () => {}, model = () => ({ ok: true }), startModel = async () => '', spoken = () => {} }) {
   let apps = [], jobs = [], connectors = [], builder = null, ideas = [], has = [], putAway = 0, loaded = false;
   let watching = '', seen = null, turn = 0, stays = false;     // seen: what is watched, as it stood last. stays: the words in the field are from a time with Work IQ on
@@ -84,8 +87,8 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
     if (!text) { $('app-want').focus(); return; }
     const here = stays;
     const page = async () => { if (await buildPage(text, here)) { stays = false; typed(); } };      // refused: the words are still in the field, and so is what is known about them
-    if (where === 'computer') { if (document.activeElement === $('app-build')) $('app-want').focus(); return page(); }      // the button goes once the field is empty
-    if (document.activeElement === $('app-build-glasses')) $('app-want').focus();                                          // and this one is switched off
+    if (where === 'computer') { if (byKeys($('app-build'))) $('app-want').focus(); return page(); }      // the button goes once the field is empty
+    if (byKeys($('app-build-glasses'))) $('app-want').focus();                                                             // and this one is switched off
     $('app-build-glasses').disabled = true;
     try {
       const r = await post('own-apps-build', { request: text, where, stays: here });

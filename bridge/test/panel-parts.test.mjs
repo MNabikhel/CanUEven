@@ -372,3 +372,18 @@ test('under a finger what can be pressed is 44 high and wide; with a mouse nothi
   for (const what of ['.menu', '.lang', '.where > summary', '.tabs button', '.back', 'details.short > summary', 'button.text', '.buttons > a.text', '#line-workiq p.small > a.text', '.calendar .numbers a.text', '.option']) assert.ok(touch.includes(what), what);
   assert.match(touch, /min-height: 44px; min-width: 44px/);
 });
+
+// Found by the second reader: keyboard help must not move a person who clicks or taps.
+test('Settings, Undo and Build with a click or a tap: the page does not jump and no field takes the keyboard', async () => {
+  const { page, $ } = screenOf({ 'save-bar': ['undo'] }), field = page.createElement('input'), top = page.createElement('h1'), hear = {};
+  const form = { addEventListener: (type, fn) => { hear[type] = fn; }, querySelector: () => null };
+  const listeners = {}; $('undo').addEventListener = (type, fn) => { listeners[type] = fn; };
+  runs(piece('panel.js', 'let lastField = null;', '\n});'), { $, form, dirty: true, note() {}, drawSettings: () => top.focus(), loadSettings() {} });
+  hear.focusin({ target: field }); $('undo').focus(); listeners.click({ detail: 1 });
+  assert.equal(page.activeElement, top, 'nothing but the drawing moved the focus');
+
+  const s = screenOf();
+  const build = runs(`${piece('panel.js', "async function build(request, failedId = ''", '\n}')}\nreturn build;`, { $: s.$, document: s.page, post: async () => ({ id: 'g' }), note() {}, t: (x) => x, watching: '', watchTurn: 0, refreshApps: async () => {} });
+  s.$('app-build').matches = () => false;                      // tapped: no focus ring
+  s.$('app-build').focus(); await build('pong'); assert.notEqual(s.page.activeElement, s.$('app-want'));
+});

@@ -726,7 +726,8 @@ async function build(request, failedId = '', stays = false) {
   const text = request.trim();
   if (!text) { $('app-want').focus(); return; }
   let going = false;
-  if (document.activeElement === $('app-build') || document.activeElement === $('app-build-glasses')) $('app-want').focus();      // the button is switched off, and then goes
+  // pressed with the keyboard: the button is switched off, and then goes. A click or a tap moves nothing, so that no phone opens its keyboard
+  if ([$('app-build'), $('app-build-glasses')].some((b) => document.activeElement === b && b.matches?.(':focus-visible') !== false)) $('app-want').focus();
   $('app-build').disabled = true;
   try {
     if (failedId) await post(`apps/${failedId}/delete`).catch(() => {});
@@ -1153,11 +1154,11 @@ form.addEventListener('input', changed);
 form.addEventListener('change', changed);                      // after the listeners below have drawn what a choice brings with it
 let lastField = null;                                          // where the keyboard was before it went to Save or Undo
 form.addEventListener('focusin', (e) => { if (!$('save-bar').contains(e.target)) lastField = e.target; });
-$('undo').addEventListener('click', () => {
+$('undo').addEventListener('click', (e) => {
   const near = lastField;
   dirty = false; note('saved', ''); drawSettings(); loadSettings();
-  // Undo has just gone: back to what was changed, rather than to the top of the screen
-  (near?.type === 'radio' ? form.querySelector(`[name="${near.name}"]:checked`) : near)?.focus();
+  // Undo has just gone: a keyboard goes back to what was changed, not to the top. A click or a tap stays where it is.
+  if (!e?.detail) (near?.type === 'radio' ? form.querySelector(`[name="${near.name}"]:checked`) : near)?.focus();
 });
 $('settings-build-go').addEventListener('click', () => { go('apps', true); ownApps?.refresh().then(() => ownApps.choose()); });
 $('key-check').addEventListener('click', checkKey);

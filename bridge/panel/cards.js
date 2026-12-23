@@ -5,7 +5,7 @@ export default {
   id: 'cards', name: 'Flash cards', about: 'Practise what you want to know',
   mount(box, { get, post, say, shown, count }) {
     const button = (text, onclick) => press(text, onclick);
-    const list = el('div'), note = el('p', { className: 'note', hidden: true });
+    const list = el('div'), note = el('p', { className: 'note', role: 'status', hidden: true });   // every sentence of it is read out
     const title = el('input', { type: 'text', id: 'cards-title', maxLength: 60, placeholder: 'Spanish words' });
     const text = el('textarea', { id: 'cards-text', rows: 8, placeholder: 'gato = cat\nperro = dog' });
     let editing = '', sets = [], today = '';
@@ -17,7 +17,7 @@ export default {
     const open = (on) => { form.hidden = !on; write.hidden = on; };
     box.append(el('p', { textContent: 'Say "practise my cards" to the glasses: each card comes back on the day it is due, sooner if you missed it.' }), list, note, write, form);
 
-    const tell = (words, bad = false) => { note.replaceChildren(...[words].flat().flatMap((w) => [w, ' '])); note.className = bad ? 'note bad' : 'note good'; note.hidden = !words; say([words].flat()[0]); };
+    const tell = (words, bad = false) => { note.replaceChildren(...[words].flat().flatMap((w) => [w, ' '])); note.className = bad ? 'note bad' : 'note good'; note.hidden = !words; };
     function edit(set) {
       editing = set?.id ?? '';
       heading.textContent = set ? `Change "${set.title}"` : 'Write new cards';

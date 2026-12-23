@@ -285,6 +285,7 @@
     .mine > li { grid-template-columns: minmax(0, 1fr) auto; } .mine .about { grid-column: 1 / -1; grid-row: 2; } .mine .under { grid-column: 1 / -1; }
   }
 
+  @media (max-width: 18em) { summary { grid-template-columns: minmax(0, 1fr); } summary > span:last-child { justify-content: flex-start; text-align: left; } }   /* large text in a narrow window */
   @media (prefers-reduced-motion: reduce) { *, *::before { transition: none !important; animation-duration: 0s !important; } .spin { animation: none; border: 2px dotted var(--ink); } }
   @media (forced-colors: active) { .btn, .care, .lens { border: 1px solid; } .menu::before { background: CanvasText; } .option input:checked { background: Highlight; } canvas { forced-color-adjust: none; } .field:focus-within { outline: 2px solid CanvasText; outline-offset: 2px; } .tabs [aria-pressed="false"] { border-color: Canvas; } .btn[aria-disabled="true"] { color: GrayText; border-color: GrayText; } }
 
