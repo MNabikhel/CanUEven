@@ -277,7 +277,7 @@ function numbersIn(low, counted) {
     if (to > i) { out.push(is(w.slice(i, to).join(' '))); i = to - 1; }
     else if (/^(?:once|twice)$/.test(w[i])) out.push(w[i] === 'once' ? 1 : 2);
     else if (w[i] === 'couple') out.push(2);
-    else if (/^(?:an?|another)$/.test(w[i]) && w[i + 1] && counted.includes(stem(w[i + 1]))) out.push(1);
+    else if (/^(?:an?|another)$/.test(w[i]) && w[i + 1] && counted.includes(stem(w[i + 1])) && !/^(?:timer|alarm|countdown|reminder)s?$/.test(w[i + 1])) out.push(1);       // "a timer" says no number
   }
   return out;
 }

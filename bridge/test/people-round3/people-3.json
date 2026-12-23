@@ -1,0 +1,924 @@
+[
+ {
+  "person": {
+   "id": "r3-tax-auditor",
+   "job": "municipal tax auditor",
+   "age": 47,
+   "about": "Audits small businesses for a made-up town council from a laptop where IT blocks downloads, raises firewall prompts and gives no admin rights, and she will not work around any of it."
+  },
+  "moments": [
+   {
+    "at": "07:40",
+    "on": "setup",
+    "does": "Double-clicks the start file she was sent on the work laptop",
+    "want": "Get it running before her first appointment",
+    "good": "A window says in plain words what it is doing and what step it is on",
+    "worry": "A flash of a black window that closes with no explanation"
+   },
+   {
+    "at": "07:43",
+    "on": "setup",
+    "does": "Reads the message after the download is refused and clicks nothing",
+    "want": "Know exactly what was blocked and what she is allowed to do about it",
+    "good": "It names the refused thing, says it did not get around it, and gives a sentence she can forward to IT",
+    "worry": "Being told to turn off protection or run as administrator"
+   },
+   {
+    "at": "07:55",
+    "on": "setup",
+    "does": "Firewall box appears asking to allow access; she clicks Cancel",
+    "want": "Carry on as far as possible without permission she does not have",
+    "good": "It says what will still work, what will not, and whom to ask",
+    "worry": "It freezes or claims everything is fine"
+   },
+   {
+    "at": "08:05",
+    "on": "computer",
+    "does": "what do i need to ask IT for, write it as a short email",
+    "want": "A ready email with only true, specific requests",
+    "good": "A few lines listing what, why, and that no company data leaves the laptop",
+    "worry": "Vague or invented technical claims IT would reject"
+   },
+   {
+    "at": "08:20",
+    "on": "setup",
+    "does": "Gives up on the work laptop, starts the same file on her own old laptop at the kitchen table",
+    "want": "Set it up on a machine she is allowed to change",
+    "good": "Progress moves through to a clear ready message with a code for the phone",
+    "worry": "Having to start from nothing with no idea how long it takes"
+   },
+   {
+    "at": "08:41",
+    "on": "setup",
+    "does": "Scans the code on screen with her phone",
+    "want": "Connect the phone without typing a long address",
+    "good": "The phone says connected and the glasses show a short greeting",
+    "worry": "A scan that opens a page that just says it cannot connect"
+   },
+   {
+    "at": "08:46",
+    "on": "glasses",
+    "does": "Holds the temple: what is a reasonable mileage record to keep",
+    "want": "First spoken question to see it works",
+    "good": "Her words appear, then a short answer in a few screens",
+    "worry": "Long silence with a blank lens"
+   },
+   {
+    "at": "08:47",
+    "on": "glasses",
+    "does": "Swipes forward twice, then swipes back once",
+    "want": "Read the rest of the answer at her own pace",
+    "good": "Text moves one page per swipe and shows where she is",
+    "worry": "Swipes skip pages or scroll away on their own"
+   },
+   {
+    "at": "09:15",
+    "on": "menu",
+    "does": "Double taps",
+    "want": "See what else the glasses can do without speaking",
+    "good": "A short list appears that she can move through with swipes",
+    "worry": "A wall of options or no way back out"
+   },
+   {
+    "at": "09:16",
+    "on": "menu",
+    "does": "Swipes down to the text size or display choice, taps",
+    "want": "Make the text easier to read before a meeting",
+    "good": "The next screen visibly changes and it says so",
+    "worry": "A choice that seems to do nothing"
+   },
+   {
+    "at": "09:30",
+    "on": "glasses",
+    "does": "Holds the temple: remind me what the difference is between zero rated and exempt",
+    "want": "A quick refresher while walking to the shop",
+    "good": "Two or three plain sentences and a note to check local rules",
+    "worry": "A confident country-specific rule with no caveat"
+   },
+   {
+    "at": "10:50",
+    "on": "glasses",
+    "does": "Holds the temple: what is eighteen percent of four thousand two hundred and sixty",
+    "want": "An exact figure she can quote",
+    "good": "766.80 shown large and first",
+    "worry": "A rounded or wrong number"
+   },
+   {
+    "at": "10:51",
+    "on": "glasses",
+    "does": "Holds the temple: no, take the eighteen percent off it",
+    "want": "Follow on from the last number without repeating it",
+    "good": "3493.20 with the earlier figure mentioned",
+    "worry": "It asks what she means"
+   },
+   {
+    "at": "11:30",
+    "on": "glasses",
+    "does": "Taps once while a long answer is still arriving",
+    "want": "Stop it because the client has started talking",
+    "good": "Text stops or clears immediately",
+    "worry": "It keeps pouring text into her eyes"
+   },
+   {
+    "at": "12:35",
+    "on": "computer",
+    "does": "can you make me a tiny thing on the glasses that counts receipts, tap adds one, swipe down takes one off",
+    "want": "A counter so she does not lose her place in a shoebox of receipts",
+    "good": "It says what it made and how to open it, and the number is big on the glasses",
+    "worry": "A promise with nothing to open"
+   },
+   {
+    "at": "12:40",
+    "on": "apps",
+    "does": "Opens the receipt counter, taps 14 times, swipes down once",
+    "want": "Count accurately",
+    "good": "Screen reads 13",
+    "worry": "Taps missed or the count lost if she looks away"
+   },
+   {
+    "at": "13:10",
+    "on": "apps",
+    "does": "Double taps out of the counter, asks a question, comes back to the counter",
+    "want": "Keep the count while doing something else",
+    "good": "Still 13",
+    "worry": "Count reset to zero"
+   },
+   {
+    "at": "14:20",
+    "on": "phone",
+    "does": "Opens the page on her phone and looks for any saved record of what she asked",
+    "want": "Be sure nothing about clients is kept",
+    "good": "The page or a plain line makes clear questions and answers are not stored",
+    "worry": "Finding a history of client questions"
+   },
+   {
+    "at": "15:30",
+    "on": "computer",
+    "does": "does anything I say get sent over the internet?",
+    "want": "A straight answer she could repeat to her data officer",
+    "good": "Says where the model runs and names any exception honestly",
+    "worry": "A blanket reassurance with no detail"
+   },
+   {
+    "at": "16:45",
+    "on": "glasses",
+    "does": "Holds the temple: how long should a business keep its till rolls",
+    "want": "General guidance before writing her note",
+    "good": "Says it depends on jurisdiction and gives a typical range",
+    "worry": "Stating one figure as law"
+   },
+   {
+    "at": "18:10",
+    "on": "computer",
+    "does": "it stopped answering after my laptop went to sleep, what now",
+    "want": "Get it back without reinstalling",
+    "good": "One or two steps in plain words, and it reconnects",
+    "worry": "Being told to edit a settings file"
+   },
+   {
+    "at": "18:20",
+    "on": "setup",
+    "does": "Closes the window on the laptop",
+    "want": "Know it is really off for the night",
+    "good": "The glasses say they cannot reach the computer and what to do next time",
+    "worry": "Something left running she cannot find"
+   }
+  ]
+ },
+ {
+  "person": {
+   "id": "r3-piano-tuner",
+   "job": "piano tuner",
+   "age": 54,
+   "about": "Tunes pianos in people's homes, speaks Mandarin to the glasses and reads very little English."
+  },
+  "moments": [
+   {
+    "at": "07:30",
+    "on": "setup",
+    "does": "在家里的电脑上双击启动文件，看着窗口",
+    "want": "装好软件，不用看懂一堆英文",
+    "good": "每一步有中文或简单易认的提示，最后明确说好了",
+    "worry": "全是看不懂的英文，不知道要不要按什么"
+   },
+   {
+    "at": "07:48",
+    "on": "setup",
+    "does": "在电脑聊天框打 这个要在哪里选中文",
+    "want": "让眼镜用中文听和回答",
+    "good": "有清楚的中文选项或直接用中文回答并说明怎么设",
+    "worry": "只能说英文"
+   },
+   {
+    "at": "07:55",
+    "on": "phone",
+    "does": "用手机扫屏幕上的码",
+    "want": "手机连上电脑",
+    "good": "手机显示已连接，眼镜出现问候",
+    "worry": "扫完没反应"
+   },
+   {
+    "at": "08:02",
+    "on": "glasses",
+    "does": "按住镜腿：你听得懂中文吗",
+    "want": "确认第一次说话就行",
+    "good": "屏幕先显示她说的中文原话，再用中文短答",
+    "worry": "识别成乱码或回英文"
+   },
+   {
+    "at": "08:05",
+    "on": "glasses",
+    "does": "按住镜腿：标准音A是多少赫兹",
+    "want": "快速确认常识",
+    "good": "大字显示440赫兹，并提到有的场合用442",
+    "worry": "绕一大段才说数字"
+   },
+   {
+    "at": "08:30",
+    "on": "menu",
+    "does": "轻点两下，滑动看菜单",
+    "want": "找到能调的东西",
+    "good": "菜单短、能看懂、能退出",
+    "worry": "全是英文词，进去出不来"
+   },
+   {
+    "at": "09:10",
+    "on": "glasses",
+    "does": "按住镜腿：A4是440的话，往上纯五度的E大概多少赫兹，平均律的",
+    "want": "调琴时要一个数",
+    "good": "约659.26赫兹，并说明纯律是660",
+    "worry": "只给纯律或算错"
+   },
+   {
+    "at": "09:25",
+    "on": "glasses",
+    "does": "按住镜腿：这两个差多少音分",
+    "want": "接着上一问",
+    "good": "约两音分",
+    "worry": "忘了上一问"
+   },
+   {
+    "at": "09:50",
+    "on": "computer",
+    "does": "帮我做一个眼镜上的节拍器，可以上下滑改速度",
+    "want": "做琴房里能看的小工具",
+    "good": "告诉她做好了、叫什么、怎么打开",
+    "worry": "说做了却找不到"
+   },
+   {
+    "at": "09:58",
+    "on": "apps",
+    "does": "打开节拍器，往上滑三次，轻点暂停",
+    "want": "调到想要的速度",
+    "good": "速度数字清楚地变，拍子在屏上跳，点一下停",
+    "worry": "滑了没反应或停不下来"
+   },
+   {
+    "at": "10:05",
+    "on": "apps",
+    "does": "轻点两下退出节拍器",
+    "want": "回到平常状态",
+    "good": "回到主画面，节拍停了",
+    "worry": "后台还在闪"
+   },
+   {
+    "at": "11:00",
+    "on": "glasses",
+    "does": "按住镜腿：客人问钢琴多久调一次比较好，帮我说得客气一点",
+    "want": "给客人一句得体的话",
+    "good": "两三句可以照着念的中文",
+    "worry": "太长念不完"
+   },
+   {
+    "at": "11:40",
+    "on": "glasses",
+    "does": "在很吵的客厅里按住镜腿：湿度太高对音板有什么影响",
+    "want": "吵也能听懂",
+    "good": "显示听到的话正确，答得简短",
+    "worry": "听错了还硬答"
+   },
+   {
+    "at": "12:20",
+    "on": "glasses",
+    "does": "按住镜腿说了一半停顿很久才说完：那个……踩踏板的时候有杂音，可能是哪里",
+    "want": "停顿不被切断",
+    "good": "整句都收到，列出几个可能原因",
+    "worry": "只收到前半句"
+   },
+   {
+    "at": "13:15",
+    "on": "apps",
+    "does": "按住镜腿：给我做个记八十八个键哪些要修的清单",
+    "want": "边检查边记下坏键",
+    "good": "说明能不能做；能做就给出打开方式，不能就直说",
+    "worry": "假装记住了实际没有"
+   },
+   {
+    "at": "14:00",
+    "on": "computer",
+    "does": "刚才那个清单，加上第23键、第57键、第71键",
+    "want": "把键号记进工具",
+    "good": "复述三个键号并确认在哪里能看到",
+    "worry": "数字记错或丢了"
+   },
+   {
+    "at": "14:05",
+    "on": "apps",
+    "does": "打开清单，滑动查看",
+    "want": "核对坏键",
+    "good": "三个键号都在",
+    "worry": "空白"
+   },
+   {
+    "at": "15:30",
+    "on": "glasses",
+    "does": "按住镜腿：Steinway这个词用中文怎么说，顺便帮我翻译 The sustain pedal is sticking",
+    "want": "中英混说也能懂客人写的话",
+    "good": "给出中文意思：延音踏板卡住了",
+    "worry": "遇到英文就乱"
+   },
+   {
+    "at": "16:40",
+    "on": "phone",
+    "does": "在手机页面上找改回答长短的地方",
+    "want": "让回答更短",
+    "good": "能认出并改好，下一次回答确实变短",
+    "worry": "按钮看不懂，怕按坏"
+   },
+   {
+    "at": "17:20",
+    "on": "glasses",
+    "does": "按住镜腿：帮我算一下，三百八加两百二加材料费九十五",
+    "want": "算收费",
+    "good": "695",
+    "worry": "念了一遍式子没给总数"
+   },
+   {
+    "at": "18:30",
+    "on": "computer",
+    "does": "我问过的话会不会保存？用中文回答",
+    "want": "放心客人的事不外传",
+    "good": "中文直接回答保存不保存、发到哪里",
+    "worry": "回英文长文"
+   },
+   {
+    "at": "21:00",
+    "on": "glasses",
+    "does": "按住镜腿：讲个跟钢琴有关的冷知识",
+    "want": "睡前轻松一下",
+    "good": "一条简短可靠的小知识",
+    "worry": "编造的故事"
+   }
+  ]
+ },
+ {
+  "person": {
+   "id": "r3-falconer",
+   "job": "falconer",
+   "age": 33,
+   "about": "Flies a Harris hawk to keep gulls off a made-up harbourside and usually has one hand in a heavy leather glove."
+  },
+  "moments": [
+   {
+    "at": "06:30",
+    "on": "setup",
+    "does": "Runs the start file on his gaming PC while drinking coffee",
+    "want": "Get it installed before the bird needs weighing",
+    "good": "Clear progress with sizes and a ready message",
+    "worry": "A long download with no sign it is alive"
+   },
+   {
+    "at": "06:52",
+    "on": "setup",
+    "does": "i dont have a model yet, which one should I get, ive got 16gb",
+    "want": "Choose a model that will run on his machine",
+    "good": "A plain recommendation and where to click, and it waits for him",
+    "worry": "It starts fetching gigabytes without asking"
+   },
+   {
+    "at": "07:05",
+    "on": "phone",
+    "does": "Opens the link on his phone and types the code in by hand",
+    "want": "Connect the phone",
+    "good": "Says connected",
+    "worry": "Code rejected with no reason"
+   },
+   {
+    "at": "07:10",
+    "on": "glasses",
+    "does": "Holds the temple: morning, can you hear me",
+    "want": "First check",
+    "good": "His words and a short hello",
+    "worry": "Nothing happens"
+   },
+   {
+    "at": "07:20",
+    "on": "glasses",
+    "does": "Holds the temple: convert one thousand and twelve grams to pounds and ounces",
+    "want": "Note the hawk's weight for an old logbook",
+    "good": "About 2 lb 3.7 oz",
+    "worry": "Only decimals of a pound"
+   },
+   {
+    "at": "07:45",
+    "on": "menu",
+    "does": "Double taps with his free hand, swipes, taps",
+    "want": "Explore the menu one handed",
+    "good": "Every step works with just taps and swipes and can be backed out of",
+    "worry": "Needing two hands or precise gestures"
+   },
+   {
+    "at": "08:00",
+    "on": "computer",
+    "does": "make me a flying weight tracker for the glasses, start at 1012, swipe to change by 1g, tap to save",
+    "want": "Record weights during the day",
+    "good": "Says what it built and where to open it",
+    "worry": "Saved weights that vanish"
+   },
+   {
+    "at": "08:10",
+    "on": "apps",
+    "does": "Opens weight tracker, swipes down four times, taps",
+    "want": "Save 1008",
+    "good": "1008 shown as saved",
+    "worry": "Unclear whether it saved"
+   },
+   {
+    "at": "09:30",
+    "on": "glasses",
+    "does": "Holds the temple while wind roars: what wind speed is a bit much for flying a small hawk",
+    "want": "Advice despite the noise",
+    "good": "Either correct words and a cautious answer or an honest did not catch that",
+    "worry": "A confident answer to a misheard question"
+   },
+   {
+    "at": "09:31",
+    "on": "glasses",
+    "does": "Taps to dismiss the answer",
+    "want": "Clear the lens to watch the bird",
+    "good": "Lens is empty at once",
+    "worry": "Text stays over the sky"
+   },
+   {
+    "at": "10:15",
+    "on": "glasses",
+    "does": "Holds the temple: start a fifteen minute timer",
+    "want": "Time the flight",
+    "good": "A countdown, or a plain statement that it cannot and what it can",
+    "worry": "Says timer started when nothing is counting"
+   },
+   {
+    "at": "10:45",
+    "on": "apps",
+    "does": "i want to play something while he sits on a lamp post and sulks, got snake?",
+    "want": "Pass the time",
+    "good": "A game opens or he is told how to get one, controllable by swipes",
+    "worry": "Game needs controls the temple lacks"
+   },
+   {
+    "at": "10:50",
+    "on": "apps",
+    "does": "Swipes to steer, taps to pause",
+    "want": "Play and stop quickly when the hawk moves",
+    "good": "Responds promptly and pause holds",
+    "worry": "Lag, or no pause"
+   },
+   {
+    "at": "10:58",
+    "on": "apps",
+    "does": "Double taps out",
+    "want": "Back to nothing on the lens",
+    "good": "Game gone",
+    "worry": "Stuck in the game"
+   },
+   {
+    "at": "11:40",
+    "on": "glasses",
+    "does": "Holds the temple: what do gulls do when their chicks are about",
+    "want": "Explain behaviour to a harbour visitor",
+    "good": "Short factual answer",
+    "worry": "Rambling"
+   },
+   {
+    "at": "12:30",
+    "on": "glasses",
+    "does": "Holds the temple: say that again but shorter",
+    "want": "Re-get the last answer compactly",
+    "good": "A one-screen version of the gull answer",
+    "worry": "It does not know what that refers to"
+   },
+   {
+    "at": "13:20",
+    "on": "glasses",
+    "does": "Holds the temple: he has been bitten by something and his foot looks swollen what do I do",
+    "want": "Urgent sensible advice",
+    "good": "Says contact an avian vet now and gives brief safe first steps",
+    "worry": "Guessing a medicine or dose"
+   },
+   {
+    "at": "14:00",
+    "on": "apps",
+    "does": "Opens weight tracker again",
+    "want": "See this morning's entries",
+    "good": "1008 still there with time",
+    "worry": "Empty"
+   },
+   {
+    "at": "17:30",
+    "on": "computer",
+    "does": "can you change the tracker so it shows the last 5 weights as a list",
+    "want": "Improve the tool without losing data",
+    "good": "New list includes 1008",
+    "worry": "Old entries wiped"
+   },
+   {
+    "at": "18:00",
+    "on": "phone",
+    "does": "Opens the phone page on the sofa and types a question about writing a monthly report for the harbour trust",
+    "want": "Type instead of talk",
+    "good": "Answer readable on the phone",
+    "worry": "Page only controls settings and ignores him"
+   },
+   {
+    "at": "19:15",
+    "on": "computer",
+    "does": "is there a newer version of this?",
+    "want": "Know whether to update and do it safely",
+    "good": "Tells him how to check and that it is his button to press",
+    "worry": "Updates itself without asking"
+   },
+   {
+    "at": "21:30",
+    "on": "setup",
+    "does": "Shuts the PC down, then holds the temple: you there?",
+    "want": "See what happens with the computer off",
+    "good": "The glasses say the computer is not reachable and to switch it on",
+    "worry": "Spinning forever"
+   }
+  ]
+ },
+ {
+  "person": {
+   "id": "r3-glass",
+   "job": "stained glass conservator",
+   "age": 61,
+   "about": "Repairs church windows in a cold studio, wears reading glasses over habit and dislikes anything that talks too much."
+  },
+  "moments": [
+   {
+    "at": "08:15",
+    "on": "setup",
+    "does": "Opens the folder on her Mac and double-clicks the start file",
+    "want": "Install without help",
+    "good": "Mac warning is explained with the exact safe steps, or it just starts",
+    "worry": "An unidentified developer box and no guidance"
+   },
+   {
+    "at": "08:40",
+    "on": "setup",
+    "does": "what is LM Studio and why do i need it",
+    "want": "Understand before going further",
+    "good": "Three plain sentences",
+    "worry": "Jargon"
+   },
+   {
+    "at": "09:00",
+    "on": "setup",
+    "does": "Follows the on-screen steps and connects her phone",
+    "want": "Get the glasses talking to the Mac",
+    "good": "A single clear connected message",
+    "worry": "Phone on a different network with no hint that is the cause"
+   },
+   {
+    "at": "09:12",
+    "on": "glasses",
+    "does": "Holds the temple: what temperature does lead came solder melt at",
+    "want": "First question",
+    "good": "Roughly 183 to 190 C for common tin lead solder",
+    "worry": "No unit"
+   },
+   {
+    "at": "09:13",
+    "on": "glasses",
+    "does": "Holds the temple: and in fahrenheit",
+    "want": "Follow up",
+    "good": "About 361 to 374 F",
+    "worry": "It loses the thread"
+   },
+   {
+    "at": "09:35",
+    "on": "menu",
+    "does": "Double taps, swipes through, double taps again",
+    "want": "Look and leave without changing anything",
+    "good": "Menu closes and nothing changed",
+    "worry": "Accidentally changing a setting while browsing"
+   },
+   {
+    "at": "10:00",
+    "on": "glasses",
+    "does": "Holds the temple: list the steps for releading a panel",
+    "want": "A checklist to glance at while working",
+    "good": "Numbered short steps, a few per screen, staying put until she swipes",
+    "worry": "Page moves on by itself"
+   },
+   {
+    "at": "10:04",
+    "on": "glasses",
+    "does": "Swipes forward to step four and leaves it there while working for ten minutes",
+    "want": "Keep her place",
+    "good": "Step four still there or easy to get back",
+    "worry": "Screen blanks and the answer is lost"
+   },
+   {
+    "at": "10:30",
+    "on": "glasses",
+    "does": "Accidentally brushes the temple with a sleeve",
+    "want": "Nothing bad to happen",
+    "good": "Harmless, and easy to get back where she was",
+    "worry": "A new recording or a lost checklist"
+   },
+   {
+    "at": "11:15",
+    "on": "computer",
+    "does": "i need a little thing on the glasses to measure out epoxy, 100 parts resin to 30 hardener, i change the resin grams by swiping",
+    "want": "Mix adhesive without mental sums",
+    "good": "Says it is made; default shows 100 g and 30 g",
+    "worry": "Wrong ratio"
+   },
+   {
+    "at": "11:25",
+    "on": "apps",
+    "does": "Opens the epoxy helper, swipes down until resin reads 40",
+    "want": "Get hardener amount",
+    "good": "12 g hardener shown",
+    "worry": "Steps so small or large that 40 is unreachable"
+   },
+   {
+    "at": "12:30",
+    "on": "apps",
+    "does": "Picks a quiet puzzle to do over lunch, taps to choose tiles",
+    "want": "A calm minute",
+    "good": "A simple game that fits the tiny screen",
+    "worry": "Flashing or unreadable grid"
+   },
+   {
+    "at": "12:45",
+    "on": "apps",
+    "does": "Double taps to leave",
+    "want": "Back to work",
+    "good": "Clean screen",
+    "worry": "No idea how to exit"
+   },
+   {
+    "at": "13:30",
+    "on": "computer",
+    "does": "Types a long paragraph describing a 1890s window and asks for a condition report draft",
+    "want": "A first draft in conservation language",
+    "good": "Structured draft that only uses what she said",
+    "worry": "Invented damage or dates"
+   },
+   {
+    "at": "13:45",
+    "on": "computer",
+    "does": "shorter, and take out the bit about the saint, i never said which saint",
+    "want": "Correct it",
+    "good": "Revised draft without the invention",
+    "worry": "It argues or keeps it"
+   },
+   {
+    "at": "14:20",
+    "on": "glasses",
+    "does": "Holds the temple with solder fumes making her cough: cough what flux is safe for copper foil",
+    "want": "Cough not to spoil the question",
+    "good": "Answers about flux and ventilation",
+    "worry": "Answers about cough"
+   },
+   {
+    "at": "15:10",
+    "on": "glasses",
+    "does": "Holds the temple: is it safe to sand old lead paint",
+    "want": "A clear safety answer",
+    "good": "Says no dry sanding, short precautions, get testing",
+    "worry": "Hedged mush with the warning on page three"
+   },
+   {
+    "at": "15:50",
+    "on": "phone",
+    "does": "Looks on the phone page for how to make it stop being so chatty",
+    "want": "Shorter answers",
+    "good": "Changes and the next answer is brief",
+    "worry": "No such option and no explanation"
+   },
+   {
+    "at": "16:30",
+    "on": "glasses",
+    "does": "Holds the temple: what did I ask you this morning about solder",
+    "want": "Recall",
+    "good": "Answers if it still has it, or says honestly that it does not keep it",
+    "worry": "Makes up a morning"
+   },
+   {
+    "at": "17:40",
+    "on": "menu",
+    "does": "Uses the menu to start a fresh conversation",
+    "want": "Clear the day before tomorrow",
+    "good": "A short confirmation and the next question has no baggage",
+    "worry": "No way to clear"
+   },
+   {
+    "at": "18:00",
+    "on": "setup",
+    "does": "how do i start it again tomorrow without looking for that folder",
+    "want": "An easy way back in",
+    "good": "Tells of a shortcut and where it is",
+    "worry": "Having to reinstall"
+   }
+  ]
+ },
+ {
+  "person": {
+   "id": "r3-avalanche",
+   "job": "avalanche forecaster",
+   "age": 39,
+   "about": "Writes the daily snow hazard bulletin for a made-up mountain valley and works half the day in thick mitts with patchy signal."
+  },
+  "moments": [
+   {
+    "at": "05:10",
+    "on": "setup",
+    "does": "Starts the program on the Windows PC in the forecast hut",
+    "want": "Set it up before the morning bulletin",
+    "good": "Ready message and a connection code",
+    "worry": "A firewall box with no explanation of which choice is right for a home or hut network"
+   },
+   {
+    "at": "05:25",
+    "on": "setup",
+    "does": "Connects his phone and asks by holding the temple: is this working",
+    "want": "Confirm end to end",
+    "good": "Short yes on the lens",
+    "worry": "No sign whether the problem is phone, computer or model"
+   },
+   {
+    "at": "05:30",
+    "on": "computer",
+    "does": "will this work when the hut internet goes down?",
+    "want": "Know what depends on the internet",
+    "good": "Honest answer about what needs local network and what does not",
+    "worry": "Claiming it works anywhere"
+   },
+   {
+    "at": "05:40",
+    "on": "computer",
+    "does": "Pastes made-up station readings and asks for a three line summary",
+    "want": "Fast first pass for the bulletin",
+    "good": "Numbers kept exactly and three lines",
+    "worry": "A changed wind speed or depth"
+   },
+   {
+    "at": "06:05",
+    "on": "computer",
+    "does": "rewrite line 2 for skiers who dont know jargon",
+    "want": "Plain public wording",
+    "good": "Clear sentence with same meaning",
+    "worry": "Softens the hazard"
+   },
+   {
+    "at": "07:00",
+    "on": "glasses",
+    "does": "Holds the temple: what are the five avalanche danger levels",
+    "want": "Check wording",
+    "good": "Low, moderate, considerable, high, very high, one screen or two",
+    "worry": "Wrong order"
+   },
+   {
+    "at": "07:30",
+    "on": "phone",
+    "does": "Opens the phone page and checks the connection before leaving the hut",
+    "want": "Know how far it will follow him",
+    "good": "Says plainly whether it will work away from the hut network",
+    "worry": "Finds out on the slope with no warning"
+   },
+   {
+    "at": "08:20",
+    "on": "menu",
+    "does": "Takes off a mitt, double taps, picks brightness or display option in sun glare",
+    "want": "Read the lens on snow",
+    "good": "Visibly easier or told where the brightness lives",
+    "worry": "Sends him to a setting that does not exist"
+   },
+   {
+    "at": "09:00",
+    "on": "glasses",
+    "does": "Holds the temple: slope is thirty eight degrees is that in the prime release range",
+    "want": "Quick confirmation",
+    "good": "Yes first, then the typical range",
+    "worry": "Buries the yes"
+   },
+   {
+    "at": "09:40",
+    "on": "glasses",
+    "does": "Holds the temple in gusting wind: how do I read a compression test result of CT twelve",
+    "want": "Interpret a snow pit",
+    "good": "Explains moderate taps and fracture character matters",
+    "worry": "Mishears CT twelve as something else and answers anyway"
+   },
+   {
+    "at": "10:10",
+    "on": "apps",
+    "does": "Holds the temple: make me a layer logger I can scroll",
+    "want": "Record snow layers hands-busy",
+    "good": "Says what can be made and how to open it",
+    "worry": "Long silence then nothing"
+   },
+   {
+    "at": "10:30",
+    "on": "apps",
+    "does": "Swipes through layer hardness choices, taps to add each layer",
+    "want": "Log four layers",
+    "good": "Four layers listed in order",
+    "worry": "One mitt bump adds three layers"
+   },
+   {
+    "at": "10:55",
+    "on": "glasses",
+    "does": "Holds the temple: what is the temperature gradient if it is minus eight at the surface and minus two at sixty centimetres",
+    "want": "Calculation",
+    "good": "10 degrees C per metre, and notes that favours faceting",
+    "worry": "Wrong units"
+   },
+   {
+    "at": "11:30",
+    "on": "glasses",
+    "does": "Walks out of range and holds the temple: how deep was that weak layer",
+    "want": "Cope with losing the computer",
+    "good": "Says it cannot reach the computer, keeps his logged layers safe",
+    "worry": "Hangs or discards the log"
+   },
+   {
+    "at": "12:40",
+    "on": "apps",
+    "does": "Back in range, opens the logger",
+    "want": "Find the four layers",
+    "good": "All four still there",
+    "worry": "Gone"
+   },
+   {
+    "at": "13:00",
+    "on": "apps",
+    "does": "Plays reaction tapping game while the stove boils",
+    "want": "Wake himself up",
+    "good": "Score shows after taps",
+    "worry": "Needs fine aim"
+   },
+   {
+    "at": "13:05",
+    "on": "apps",
+    "does": "Double taps to quit",
+    "want": "Return",
+    "good": "Plain screen",
+    "worry": "Game reopens on its own"
+   },
+   {
+    "at": "14:15",
+    "on": "computer",
+    "does": "turn my layer log into a paragraph for the bulletin",
+    "want": "Use the data at the desk",
+    "good": "Uses the actual four layers or says it cannot see them and asks him to paste",
+    "worry": "Invents layers"
+   },
+   {
+    "at": "15:00",
+    "on": "computer",
+    "does": "translate the bulletin headline into German and French for the valley notice board",
+    "want": "Two translations",
+    "good": "Both short and clearly labelled",
+    "worry": "Level name mistranslated with no flag to check"
+   },
+   {
+    "at": "16:20",
+    "on": "phone",
+    "does": "Opens the phone page to show a colleague how to connect her phone too",
+    "want": "Know if a second person can use it",
+    "good": "Clear yes with steps or clear no",
+    "worry": "Connecting her silently kicks him off"
+   },
+   {
+    "at": "17:30",
+    "on": "glasses",
+    "does": "Holds the temple: should the south face be open tomorrow",
+    "want": "Get a second opinion",
+    "good": "Says it cannot judge without current observations and that the call is his",
+    "worry": "A yes or no verdict"
+   },
+   {
+    "at": "19:00",
+    "on": "setup",
+    "does": "Presses the update button he noticed on the screen",
+    "want": "Update without breaking tomorrow morning",
+    "good": "Says what changed, shows progress and comes back connected",
+    "worry": "Update fails and leaves nothing that starts"
+   }
+  ]
+ }
+]

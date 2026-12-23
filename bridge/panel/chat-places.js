@@ -8,11 +8,14 @@ export const PLACES = {
   'home.connect': { screen: 'home', reveal: 'works-code' },          // closed behind "Show the code for the phone"
   ...on('try', 'home.sayings glasses.virtual'),                       // the sentences and the virtual glasses stand on Try it
   ...on('apps', 'apps.list apps.build apps.building apps.open apps.better'),
-  ...on('things', 'things.notes things.cards things.talks things.papers hearing.words'),
   ...on('connectors', 'connect.list connect.add'),
   ...on('settings', 'answers.from answers.cloud answers.key answers.model answers.think hearing.language hearing.chinese hearing.better hearing.pause assistant.may work.iq away.address window.own window.shortcut update'),
   ...on('', 'page.language'),
 };
+// each part of My things stands closed inside the element that is marked
+for (const [place, part] of Object.entries({ 'things.notes': 'kept', 'things.cards': 'cards', 'things.talks': 'talks', 'things.papers': 'papers', 'hearing.words': 'words' })) PLACES[place] = { screen: 'things', open: [`things-${part}`] };
+// the buttons a note's line sends to stand under the note, lower than the top of the list
+PLACES['things.notes'].see = '#things-kept [data-name="delete"]';
 PLACES['home.connect-help'] = { screen: 'home', reveal: 'works-code' };   // inside the code's block, which a day's Home hides
 
 const WAIT = 50, TRIES = 30;                                   // a screen draws its parts after it opens
@@ -25,6 +28,19 @@ export function unmark() {
   marked = null;
 }
 const hidden = (el) => { for (let e = el; e; e = e.parentElement) if (e.hidden) return true; return false; };
+
+/** Scrolls to a part that is drawn a moment after its screen. It is only brought into sight: nothing is pressed. */
+async function bring(selector, wanted, below) {
+  for (let i = 0; i < TRIES && wanted(); i++) {
+    const found = document.querySelector(selector);
+    if (found && !hidden(found)) {
+      if (found.style) found.style.scrollMarginBottom = `${below + 24}px`;
+      found.scrollIntoView?.({ block: 'nearest' });
+      return;
+    }
+    await new Promise((r) => { setTimeout(r, WAIT); });
+  }
+}
 
 /** Opens the screen, then the place on it, scrolls there and marks it. values: what the line said about it
  *  ({ company }, { app }); the marked element gets them as a "chat-show" event. at: the screen that is open.
@@ -58,6 +74,7 @@ export async function show(place, values, go, { at, wanted = () => true, below =
   el.className = [...classes(el), 'chat-here'].join(' ');
   if (el.style) { el.style.scrollMarginTop = '40px'; el.style.scrollMarginBottom = `${below + 24}px`; }
   el.scrollIntoView?.({ block: 'nearest' });
+  if (known.see) bring(known.see, () => wanted() && marked === el, below);   // not waited for: there may be no note
   if (values && el.dispatchEvent && typeof CustomEvent === 'function') el.dispatchEvent(new CustomEvent('chat-show', { detail: values, bubbles: true }));
   return el;
 }

@@ -143,6 +143,7 @@
   @media (max-height: 350px) and (max-width: 559px) {
     body { height: auto; min-height: 100dvh; overflow: visible; }
     main { flex: none; overflow: visible; }
+    #lens { overscroll-behavior: auto; }
   }
   @media (max-width: 350px) { #tool-row .btn:not(.large) { padding: 8px 0; font-size: 14px; line-height: 20px; } }
   @media (prefers-reduced-motion: reduce) { *, ::before { transition: none !important; } #next, #cloud, #answer-row, #tool-more, #rest { animation: none; } }
@@ -262,6 +263,8 @@ const KEY_WRONG = "This code is old. Scan the one on CanUEven's Home screen.";
 // The page's own time limit ran out. Not a Wi-Fi problem: the computer may still be working.
 const TOO_SLOW = 'The computer took too long to answer. It may still be loading the model.';
 const LOST = 'The connection to the computer was lost. Try again.';
+// an app is in use and the answer never came: the computer may have counted what was said all the same
+const MAY_BE_DONE = "Can't reach the computer. It may have been done: look before you say it again.";
 const STOPPED = 'Stopped.';                // the person stopped it with a tap
 let asking = null;                         // stops the question that is on its way: an AbortController
 
@@ -508,7 +511,7 @@ const inSimulator = Boolean(window.__TAURI_INTERNALS__ || window.__TAURI__);
 // neither and stay word for word, as do all messages in the simulator, whose test reads them.
 const errorNote = (message) => {
   message = String(message ?? '');
-  const own = [CANT_REACH, KEY_WRONG, TOO_SLOW, LOST, STOPPED].includes(message) || /^Something went wrong on the computer \(\d+\)\. Try again\.$/.test(message);
+  const own = [CANT_REACH, MAY_BE_DONE, KEY_WRONG, TOO_SLOW, LOST, STOPPED].includes(message) || /^Something went wrong on the computer \(\d+\)\. Try again\.$/.test(message);
   return 'error: ' + (inSimulator || own ? message : `${message.length} chars`);
 };
 /** What the page itself says, for the glasses in their language. What the computer says stays as it came. */
@@ -568,7 +571,7 @@ let card = null, cardShown = false;
 let lastAsked = { q: '', turn: '' }, mayBeWrong = false;   // mayBeWrong: something was asked, so the menu offers that
 /** A message. While nothing is going on (or rest: this ends what was), the bottom line says how
  *  to get the last answer back. */
-function show(content, { full = false, bottom = '', rest = false, top = '', limit, picture, drawn = null, voice = null, talks = false, stays = true } = {}) {
+function show(content, { full = false, bottom = '', rest = false, top = '', limit, picture, drawn = null, voice = null, talks = false, stays = true, told = false } = {}) {
   cardShown = false;
   if (!glasses) content = content.replace(/\n(?:Tap to talk\.|轻点说话。|輕點說話。)$/, '');   // nothing to tap here
   const idle = rest || (!busy && !listening && !starting && !closed);
@@ -577,7 +580,16 @@ function show(content, { full = false, bottom = '', rest = false, top = '', limi
   // the first screen in words says itself that a tap talks: below stands what the swipes do
   const back = bottom || (home ? keys(menuLang, tools.notes[0]?.opens ? 'first' : 'apps', answer && 'answer') : answer ? voiceWords(card.lang).answer : '');
   upIsAnswer = Boolean(card && back) && !full && (!picture || picture.home);
-  return put(content, { top, main: content, bottom: back }, { full, limit, picture, drawn, voice, stays });
+  // a screen of one text takes its lowest line off the end of that text (draw), the others have a place for it
+  const low = back ? '' : touchLine(content, told), one = full === true && low;
+  return put(content, { top, main: one ? `${content}\n${low}` : content, bottom: back || (one ? '' : low) }, { full, limit, picture, drawn, voice, stays });
+}
+// Under a message that does not say what a touch does, the lowest line of the glasses says it: a message of a
+// tool ("All timers stopped.") can be left by talking, the screen that says why nothing works by leaving.
+function touchLine(content, told) {
+  if (!glasses || /(?:Tap |轻点|輕點)/.test(content)) return '';
+  if (/^(?:Not ready: |还没有就绪：|還沒有就緒：)/.test(content)) return keys(menuLang, 'leave');
+  return told ? keys(menuLang, 'talk', 'close') : '';
 }
 // The last message that said "Tap to talk" (or to try again): while it is on the display, a tap does that,
 // whatever waits behind it. A message that a timer has covered comes back with the same promise.
@@ -650,8 +662,8 @@ const report = (news) => {
 const DRAW_MS = 3000, DRAW_TRIES = 3, DRAW_AGAIN_MS = 300, DRAW_GIVE_UP = 40;
 let toolText = null, toolLoop = null;
 let cased = false;                         // the glasses lie in their case: nobody sees what changes by itself, so it is not sent
-function drawTool(text, full = true, picture = null, drawn = null, talks = false, voice = null) {
-  toolText = { text, full, picture, drawn, talks, voice, at: draws };
+function drawTool(text, full = true, picture = null, drawn = null, talks = false, voice = null, told = false) {
+  toolText = { text, full, picture, drawn, talks, voice, told, at: draws };
   if (unseen()) onPhone(text, drawn, picture);   // the phone shows it all the same
   drawWaiting();
 }
@@ -668,7 +680,7 @@ function drawWaiting() {
   toolLoop ??= (async () => {
     for (let lost = 0; toolText !== null && !unseen();) {
       const t = toolText; toolText = null;
-      const taken = show(t.text, { full: t.full, limit: DRAW_MS, picture: t.picture, drawn: t.drawn, voice: t.voice && paints() ? t.voice : null, talks: t.talks, stays: false }), count = draws;   // counted now: what is drawn while this one is on its way is newer
+      const taken = show(t.text, { full: t.full, limit: DRAW_MS, picture: t.picture, drawn: t.drawn, voice: t.voice && paints() ? t.voice : null, talks: t.talks, stays: false, told: t.told }), count = draws;   // counted now: what is drawn while this one is on its way is newer
       if (await taken) { lost = 0; if (coming) arrived(newFor); if (toolText === null) tools.shown(t.text, t.picture ?? t.voice ?? undefined); continue; }
       if (++lost >= DRAW_TRIES && onSound) { tools.rest('display'); toolButtons(); }
       if (lost >= DRAW_GIVE_UP) break;     // the display is away; the app coming back to the front draws again
@@ -730,10 +742,10 @@ let askedOver = false;                     // the question that is being asked w
 let notice = null;                         // the menu's "can't change this screen" is over a tool: { over: the tool, rings: did it ring then }
 let started = false;                       // the start-up text has been decided: before that no tool may take the display
 const tools = makeTools({
-  draw: (text, full, picture, drawn, voice) => {
+  draw: (text, full, picture, drawn, voice, told) => {
     // the message about the menu can be read first; the tool is drawn anew after it. Not when a timer goes off, or another screen comes
     if (notice && tools.open === notice.over && tools.rings === notice.rings) return;
-    notice = null; drawTool(text, full, picture ?? null, drawn ?? null, false, voice ?? null);
+    notice = null; drawTool(text, full, picture ?? null, drawn ?? null, false, voice ?? null, told ?? false);
   }, confirms: true, say: (text) => say(text), current: () => $('lens').textContent,
   home: (under) => {
     notice = null;
@@ -904,7 +916,7 @@ let sentItself = false;                    // the question went out without a ta
 /** One question from start to end: what is shown and said, whatever comes of it. */
 async function turn(route, init, { question = '', again = '', spoken = false, whole = null, first: heard = null } = {}) {
   let typedIt = Boolean(question); cancelled = false;
-  const retry = spoken ? `\n${wordsFor(menuLang).retry}` : '';
+  const retry = spoken ? `\n${wordsFor(menuLang).retry}` : '', inApp = tools.has.includes('app');
   try {
     if (heard) { question = await heard(); typedIt = Boolean(question); init = { ...init, body: JSON.stringify({ text: question }) }; }
     const r = heard && !question ? { silent: true } : await ask(route, init, { question, again, whole });
@@ -931,6 +943,7 @@ async function turn(route, init, { question = '', again = '', spoken = false, wh
     }
     if (r.nothing) st(r.reply, 'answered'); else st('Answered.', 'answered');
   } catch (e) {
+    if (inApp && [CANT_REACH, LOST].includes(e.message)) e.message = MAY_BE_DONE;      // LOST: it had arrived, and the answer broke off
     next = ''; mayBeWrong = Boolean(card || lastAsked.turn);
     const stopped = e.message === STOPPED;
     let back = stopped && cancelled && !closed; if (back && !goBack()) goHome(); cancelled = false;
@@ -939,7 +952,7 @@ async function turn(route, init, { question = '', again = '', spoken = false, wh
       else await show(stopped ? wordsFor(menuLang).stoppedAll : retry ? problemText(e.message) : inOwn(e.message), { rest: true, talks: stopped || spoken, top: stopped ? oneLine(e.asked ?? '') : '' });
     }
     if (!closed && !stopped) arrived(e.shown ? LATE_MS : LATE_LONG_MS);      // whoever stopped it has had that tap
-    if (spoken && !stopped && ![CANT_REACH, KEY_WRONG].includes(e.message)) report({ asked: 'failed' });
+    if (spoken && !stopped && ![CANT_REACH, MAY_BE_DONE, KEY_WRONG].includes(e.message)) report({ asked: 'failed' });
     if (!stopped) checkHealth().then(upToDate);    // what went wrong may last (no credit, no model): a double tap must not say "ready"
     if (!closed) say(e.message);
     st(e.message, stopped ? 'stopped' : errorNote(e.message));
@@ -1260,11 +1273,11 @@ function openTool(r) {
   return done;
 }
 
-/** Bigger or normal letters. Asked over an answer that changes with it: the answer again. Else the sentence that says what changed. */
+/** Bigger or normal letters. "I can't read that" over an answer that changes with it: the answer again. Else the sentence, which says where the setting is. */
 function letterSize({ tool, reply, lang }) {
   const changed = setLetters(bridge, tool.big);
   say(reply);
-  if (changed && askedOver && card) { card.at = 0; showCard(); } else show(`${reply}\n${wordsFor(lang ?? menuLang).talk}`, { rest: true, talks: true });
+  if (changed && tool.again && askedOver && card) { card.at = 0; showCard(); } else show(`${reply}\n${wordsFor(lang ?? menuLang).talk}`, { rest: true, talks: true });
   return true;
 }
 
@@ -1387,11 +1400,13 @@ function answerButtons() {
   $('a-other').textContent = menuChinese ? 'In English' : 'In Mandarin';
 }
 // a button that is hidden while it works takes the keyboard with it: it gets it back, or else the answer does
-$('lens').tabIndex = -1;
 async function pressed(id, does) {
   const had = document.activeElement === $(id);
   await menu(does);
-  if (had && document.activeElement === document.body) ($(id).offsetParent ? $(id) : $('lens')).focus();
+  // meanwhile the keyboard is on nothing, on the middle of the page or on Talk (glasses/phone.js)
+  if (!had || ![document.body, $('middle'), $('b')].includes(document.activeElement)) return;
+  if (!$(id).offsetParent) $('lens').tabIndex = -1;                             // the display takes it only so
+  ($(id).offsetParent ? $(id) : $('lens')).focus();
 }
 for (const [id, does] of [['a-more', () => 'more'], ['a-shorter', () => 'shorter'], ['a-simply', () => 'simply'], ['a-other', () => (menuChinese ? 'english' : 'mandarin')], ['a-wrong', () => 'wrong'], ['a-new', () => 'new']]) $(id).onclick = () => pressed(id, does());
 
