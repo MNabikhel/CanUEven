@@ -320,7 +320,7 @@ export default {
           const keys = fill(waiting() ? back(many ? t.backMany : it.pausedAt ? t.backPaused : t.backKeys) : many ? (it.pausedAt ? t.manyPaused : t.manyKeys) : it.pausedAt ? t.pausedKeys : t.timerKeys, { n });
           const time = face(it), end = it.pausedAt ? t.paused : fill(t.upAt, { t: timeText(it.end, { lang }) });
           const head = `${cut(said() || (it.label ? big(it.label) : it.at ? t.reminder : t.timer), LINE_WIDTH - 12)}${it.pausedAt ? `  (${t.paused})` : ''}`;
-          const words = [head, '', ...(minutes(it) ? [time] : bigDigits(time)), keys];               // digits made of text, for glasses that take no picture
+          const words = minutes(it) ? [head, '', time, keys] : inBlocks([head, '', ...bigDigits(time), keys]);               // digits made of text, for glasses that take no picture
           return paint ? timerScene({ title: said() || (it.at ? t.reminder : t.timer), clock: timeText(now(), { lang }), time, share: Math.min(1, shown(it) / it.seconds), name: lasts(it), up: end, dim: Boolean(it.pausedAt), foot: [keys], words }) : words;
         }
         const all = sorted(), here = Math.max(0, all.indexOf(at())), from = Math.max(0, Math.min(here - 2, all.length - ROWS));

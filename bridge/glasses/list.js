@@ -177,6 +177,7 @@ export default {
       /** Read out in place of the screen's signs: the line the wearer is on; after a tap on another line, what was ticked too. */
       words() {
         const t = inLanguage(WORDS, list.lang), item = list.items[list.at], done = list.items.every((i) => i.done);
+        if (!item) return undefined;                          // nothing on it: what the display says is read
         const here = fill(t.said, { item: item.text, state: item.done ? t.done : t.open, at: list.at + 1, all: list.items.length });
         const ticked = came === 'tap' && tapped && tapped !== item && tapped.done ? fill(t.ticked, { item: tapped.text }) : '';
         return [came ? ticked : list.title || t.list, here, done ? t.allDone : ''].filter(Boolean).join(/^zh/.test(list.lang) ? '。' : '. ');

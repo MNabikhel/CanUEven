@@ -554,6 +554,10 @@ function onPhone(content, sent, shapes) {
   $('lens-drawn').hidden = !painted;
   $('lens').className = painted ? 'sr-only' : '';
   markChinese($('lens'), content);
+  // digits made of blocks mean nothing read out: a screen reader gets the words for them instead
+  const plain = plainFor(content);
+  if (plain) $('lens').setAttribute('aria-hidden', 'true'); else $('lens').removeAttribute('aria-hidden');
+  $('lens-says').textContent = plain; markChinese($('lens-says'), plain);
   answerButtons();
 }
 // The answer being read or written (glasses/card.js), kept until the next one takes its place or
