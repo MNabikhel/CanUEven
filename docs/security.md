@@ -605,9 +605,14 @@ ones.
 The yes ends when you close the app or say "that's it", after ten quiet minutes, on "forget
 everything", on a new conversation, when the company or the key changes, when Work IQ is switched on,
 when the app is switched off and when CanUEven closes. After that the next change asks again.
-Rebuilding the app is not closing it. A sentence that sounds private, and one that only might be about
-the app, are still asked about each time. What you say aside, about something else, never goes to the
-builder.
+Rebuilding the app is not closing it. A sentence that CanUEven takes for private, and one that only might
+be about the app, are still asked about each time. What you say aside, about something else, is not meant
+for the builder.
+
+**Do not rely on that to keep something private.** CanUEven goes by the words it hears, and it can be
+wrong: with the yes given, "add my blood pressure numbers" sounds like a change to the app and is sent.
+Whenever a service on the internet builds your apps or answers you, assume that what you say to the
+glasses is not private. If it has to be, choose LM Studio, or close the app first.
 
 The builder may answer in words instead of changing the app ("what else could it do?"), and may offer
 one next idea. Both are only words on the screen: nothing changes until you ask for it. The words are
