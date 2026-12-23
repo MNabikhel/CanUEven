@@ -121,7 +121,9 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
   }
 
   // ---- a sentence -------------------------------------------------------------------------
-  async function modelPick(text, state, signal) {
+  async function modelPick(text, state, signal, mark) {
+    // the AI was changed since the sentence was sent: it is not sorted by the new one (hands.ask says so)
+    if (mark && hands.mark().where !== mark.where) return { none: true };
     const near = state.ai === 'here';
     const passages = found(text, state, 3).map((f) => ({ id: f.id, ...words(f.id, state, 'en') }));
     const actions = Object.entries(ACTIONS).filter(([id]) => kindOf(id, state) !== 'press').map(([id, a]) => ({ id, kind: a.kind, about: a.about, values: a.values }));
@@ -186,7 +188,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       return keep(newLine((sure && helpLine(text, sure.id, state, language)) || { said: text, text: pick(language, FIXED.setUp) }));
     }
 
-    const chosen = await modelPick(text, state, signal);
+    const chosen = await modelPick(text, state, signal, came.mark);
     // "New conversation" while it was being sorted: nothing more is done with it, and it is not kept
     if (forgets !== came.era) return newLine({ said: text, text: pick(language, FIXED.dropped) });
     if (chosen.action) {
