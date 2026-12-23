@@ -51,6 +51,14 @@ test('a removal said before an addition to the same app is made by its tap, and 
   assert.deepEqual(await takeBack(r.tool.id), { ok: true });
   assert.deepEqual(blocks(), ['Walk']);
 });
+test('the same with the addition said first', async () => {
+  await plan();
+  const r = await say('add reading for 10 minutes to my plan and take email off my plan');
+  assert.equal((await tap(r.tool.next[0].id)).ok, true);
+  assert.deepEqual(blocks(), ['Walk', 'Reading']);
+  assert.deepEqual(await takeBack(r.tool.id), { ok: true });
+  assert.deepEqual(blocks(), ['Walk']);
+});
 test('two removals in one sentence: both taps work', async () => {
   await plan(); await say('add reading for 10 minutes to my plan'); assistant.forget('new');
   const r = await say('take email off my plan and take walk off my plan');
