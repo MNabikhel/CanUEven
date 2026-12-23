@@ -67,3 +67,25 @@ Same route and stand-ins as above (sorter `{"none":true}`). This replaces the tw
 - The two "on the glasses" wishes (t3): no pairing help. Both are answered as ordinary questions, so with the stand-in nothing is made and nothing says how to get it made. Whether a real sorter offers to build was not tried.
 - Set-up pleas working: pairing, connecting, QR code, cannot scan, camera will not read, not connecting or not reaching the computer, blank glasses, use or set up on my phone, stopped working today, two phones, Android, both Chinese ones.
 - Now go to the model as ordinary questions: "where do I scan", "how do I get this on my glasses" (before: "I don't know that"), "how do I get it on my iphone" (worked at 948ee814), "my iphone shows a blank page" (worked at 948ee814), "where are the settings for the glasses". A real sorter may still pick a help passage.
+
+## Glasses again, re-talk 638e3f49 (replaces the glasses results above)
+Same rig and stand-ins, sentences held. Made-up data.
+
+### Still there, or half
+- **"erm, wait" still pauses the 3:00 reminder** ("10:12:56, Call Mrs Patel, paused"). Item 1 is otherwise gone.
+- **New: "bin milk" no longer takes milk off.** It goes to the model and milk stays on the list. "bin the milk" and "never mind the milk" work.
+- **Home By open, hold "budget 45 minutes, email 20": HALF.** No timers start now. But the sentence goes to the model, its reply covers Home By, and nothing says it was not added. Home By still says "a sample day".
+- **Hunt 9, "at 11pm" said at 4 AM: HALF.** "今天晚上十点提醒我锁门" and "remind me tonight at eleven to lock the door" are now set. "remind me at 11pm to lock the door" still says it is too far ahead.
+
+### Gone
+- Item 1, bare "no wait": "no wait", "wait", "wait a second", "wait a minute", "hold on", "hang on a minute", "oh hang on", "oh wait wait", "sorry wait wait", "no wait a second", "no no wait a second" all say "Nothing was changed."
+- Item 2, new timer put right in one breath: the exact step and all four other wordings give 2 timers, and the reminder stays.
+- Item 3, "never mind" in a list order: the exact step, with no commas, "rope, ladder wax, never mind" (to or on the list), "scratch that" and "add to the shopping list ladder wax, never mind" all say "OK, nothing was set."
+- Item 4, "bin bags": the exact step, black bin bags, washing powder and kitchen roll, bin liners and bin sacks are all kept.
+- Three timers then "cancel them all": "All timers stopped."
+- A rung timer tapped away while another runs, then "take it back": "That cannot be taken back." The running timer stays.
+- "stop the steak timer" with a tea timer: says there is no "steak timer", lists Tea, stops nothing.
+- Hunt 5, "make it 20" after a sum: the 10 minute timer stays at 10 (the sentence goes to the model).
+- Hunt 6, "remind me before my next meeting": "Nothing set. I can only remind you at a time..." Same for "remind me to get the slides before my meeting".
+- Hunt 7, "路上要四十分钟" and "开会要半小时": no timer, both go to the model.
+- Hunt 8, "我有哪些提醒": answered with and without a reminder set.
