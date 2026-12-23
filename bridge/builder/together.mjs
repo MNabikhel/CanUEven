@@ -61,9 +61,24 @@ export const DISLIKES = /^(?:(?:no,? )?(?:i )?(?:do not|don['’]?t) like (?:it|
 export const HOW_LONG = /^(?:how long(?: (?:will|does|is) (?:it|this)(?: going to)?(?: take)?| left| now)?|is it (?:ready|done)(?: yet)?|还要多久|還要多久|要多久|好了吗|好了嗎)[?.!。！？]?$/i;
 // what only the app on the display can be meant by; lists, timers and the calendar keep their own words
 const ELSEWHERE = /\b(?:lists?|timers?|alarms?|calendar|meetings?|reminders?|remind|shopping|notes?|messages?|e-?mails?)\b|清单|清單|计时|計時|闹钟|鬧鐘|日历|日曆|会议|會議|提醒|笔记|筆記|邮件|郵件/i;
-const SHAPES = /\b(?:(?:on|at|to) (?:the )?(?:top|bottom|left|right)|on the screen|the (?:name|title|numbers?|screen|colou?rs?|buttons?) (?:\w+ )?(?:on|at|to|bigger|smaller|higher|lower|first|last)|(?:make|move|put) (?:the )?(?:name|title|numbers?|buttons?)\b|no,? the other one|bigger|smaller|what (?:else )?(?:could|can|should) (?:we|it) (?:add|do|show)|why is it (?:blank|empty))\b|标题|標題|数字|數字|屏幕|螢幕|大一点|大一點|小一点|小一點|还能加什么|還能加什麼/i;
+const SHAPES = /\b(?:make|move|put|show)\b.{0,30}\b(?:names?|title|numbers?|buttons?)\b|^no,? the other one[.!]?$|\bwhat (?:else )?(?:could|can|should) (?:we|it) (?:add|do|show)\b|\bwhy is it (?:blank|empty)\b|^(?:把)?(?:标题|標題|数字|數字)(?:放|大|小|改)|还能加什么|還能加什麼/i;
 /** Surely about the screen: the builder is asked before the other features. */
 export const shapes = (text) => SHAPES.test(text) && !ELSEWHERE.test(text);
-const MIGHT = /\b(?:(?:make|turn|put|show|add|remove|move|change|hide|use|give|let|keep|count)\b.*\b(?:it|this|that|one|app|screen)|(?:can|could|should|shall|what if|how about|maybe)\b.*\b(?:it|we|this)\b|it (?:should|could|needs?|looks?|is (?:blank|empty|wrong|too))|bigger|smaller|instead)\b|^(?:(?:and|also|now|then)[, ]+)?(?:add|show|hide|remove) |加上|再加|显示|顯示|去掉|改成|换成|換成|它|这个应用|這個應用/i;
-/** Only perhaps about it: one card asks. */
-export const mightShape = (text) => shapes(text) || MIGHT.test(text);
+const ORDER = /^(?:(?:and|also|now|then|please|ok|okay)[, ]+)*(?:(?:can|could|would) you (?:please )?)?(?:make|turn|put|show|add|remove|move|change|hide|use|keep|count)\b/i;
+const OF_IT = /\b(?:it|this|that|one|app|screen|numbers?|title|goal|bigger|smaller|instead)\b/i;
+const WOULD = /\b(?:could|can|should) it\b|\b(?:can|could|should) we (?:add|show|have|make|count|put)\b|\b(?:what if|how about) (?:it|we)\b|^it (?:should|could|needs?|is (?:blank|empty|wrong|too)|looks? (?:wrong|odd|bad))\b/i;
+const ASKS = /^(?:which|is|are|how|what|why|who|where|when|do|does|did)\b/i;
+const ZH_PART = /应用|應用|屏幕上|螢幕上|标题|標題|数字|數字|(?<!其)它/, ZH_DO = /加|放|改|换|換|去掉|删|刪|显示|顯示|大|小/, ZH_ASKS = /什么|什麼|怎么|怎麼|多少|哪|吗|嗎/;
+const ZH_ORDER = /^(?:再)?(?:加上|加一个|加一個|去掉)/;
+/** Only perhaps about it: one card asks. A question, a wish to know how, and everyday talk are not. */
+export function mightShape(text) {
+  const t = String(text).trim();
+  if (shapes(t)) return true;
+  if (ASKS.test(t) || /\bhow to\b/i.test(t)) return false;
+  if (/\p{Script=Han}/u.test(t)) return !ZH_ASKS.test(t) && (ZH_ORDER.test(t) || (ZH_PART.test(t) && ZH_DO.test(t)));
+  return (ORDER.test(t) && OF_IT.test(t)) || /^(?:add|show|hide|remove) \S/i.test(t) || WOULD.test(t);
+}
+// what an app is made of: a change that names one of these clearly speaks of the app
+const PARTS = /\b(?:app|screen|display|numbers?|digits?|title|name|buttons?|colou?rs?|font|text|letters?|goal|score|count(?:er)?|total|picture|icon|lines?|tap|swipe|days?|streak)\b|^(?:please )?make (?:it|that) (?:bigger|smaller)\b|应用|應用|屏幕|螢幕|数字|數字|标题|標題|名字|按钮|按鈕|颜色|顏色|字|目标|目標|分数|分數|次数|次數|总数|總數|图|圖|天数|天數/i;
+/** Does the tap that was made cover this sentence? Only when it clearly speaks of the app; else one card asks again. */
+export const clearly = (text, name = '') => PARTS.test(text) || (Boolean(name) && String(text).toLowerCase().includes(String(name).toLowerCase()));
