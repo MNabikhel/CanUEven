@@ -204,8 +204,10 @@ const glassapps = {
     // closed by the person: it is not the subject any more (a new version opens again at once, and that is no close)
     'POST app-close': async (ctx, { body }) => {
       const { runner: run } = glassApps(ctx), s = need(body).s, app = run.openNow().find((o) => o.session === s)?.app;
-      if (app) together.closed(app);
-      return run.close(s);
+      const answer = await run.close(s);
+      // a new version opens before the old screen is closed: the app is closed only when no screen of it is left
+      if (app && !run.openNow().some((o) => o.app === app)) together.closed(app);
+      return answer;
     },
     'GET app-reminders': async (ctx) => ({ reminders: glassApps(ctx).runner.reminders().map((r) => ({ ...r, in: r.at - Date.now() })), home: await glassApps(ctx).runner.home(ctx) }),
     'POST app-due': async (ctx, { body }) => glassApps(ctx).runner.due(need(body).id, ctx),
