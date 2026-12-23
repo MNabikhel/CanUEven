@@ -470,3 +470,17 @@ test('12-hour clock: the big time and the lines beside it do not overlap', async
     }
   }
 });
+
+test('12-hour Chinese: the big time does not touch the longest spare line', async () => {
+  for (const lang of ['zh', 'zh-Hant']) {
+    const a = open('home-by', { lang, hour12: true, at: new Date(2026, 11, 23, 8), use: null, kept: { day: { own: [{ id: 's', name: '报告', min: 128, guess: false, day: '2026-12-23' }], leave: 1238, leaveDay: '2026-12-23' } } });
+    await a.start();
+    const s = a.screen.shapes, digits = s.find((x) => x.size === 112);
+    const sides = s.filter((x) => x.align === 'right' && x.at[1] > 60 && x.at[1] < 130);
+    const end = digits.at[0] + [...digits.text].reduce((n, c) => n + (c === ':' ? 0.29 : 0.61), 0) * 112;
+    for (const side of sides) {
+      const wide = [...side.text].reduce((n, c) => n + (c > '\u2e7f' ? 1 : /[0-9]/.test(c) ? 0.62 : 0.5), 0) * side.size;
+      assert.ok(side.at[0] - wide >= end, `${lang}: ${side.text} begins at ${Math.round(side.at[0] - wide)}, the time ends at ${Math.round(end)}`);
+    }
+  }
+});
