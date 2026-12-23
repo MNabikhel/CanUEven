@@ -1278,6 +1278,28 @@ test('round eight: a rung timer is snoozed, "unpause" only unpauses, a timer by 
   for (const said of ['I mean two', 'wait, two']) assert.match((await day('set a timer for 20 minutes', 'add five minutes', said)).got.reply, /Nothing was changed/, said);
 });
 
+test('"cancel that" takes back the reminder just set and names it, and nothing after an answer', async (t) => {
+  const { watched } = await import('./fixtures/watch.mjs');
+  const { makeTools } = await import('../glasses/index.js');
+  const kinds = [(await import('../glasses/timer.js')).default];
+  const w = await watched(t, { answer: 'MODEL' });
+  const day = async (...said) => {
+    let got;
+    const tools = makeTools({ draw() {}, kinds, post: async () => ({}) });
+    for (const text of said) {
+      tools.away();
+      got = await w.ask(text, { headers: { 'x-tools': Buffer.from(JSON.stringify({ about: tools.about, has: tools.has, timers: tools.timers })).toString('base64') } });
+      if (got.tool) tools.take(got.tool);
+    }
+    return { reply: got.reply, left: tools.timers.length };
+  };
+  const set = 'set a reminder to call home at 3pm';
+  assert.deepEqual(await day('set a timer for 9 minutes', set, 'cancel that'), { reply: 'Removed: 3:00 pm, call home.', left: 1 });
+  assert.deepEqual(await day(set, 'forget that'), { reply: 'Removed: 3:00 pm, call home.', left: 0 });
+  assert.deepEqual(await day('提醒我下午三点给家里打电话', '取消这个'), { reply: '已取消：15:00，给家里打电话。', left: 0 });
+  assert.equal((await day(set, 'what is the capital of France', 'cancel that')).left, 1);
+});
+
 test('a bare "Stop." just after a second timer says which one went and which run on', async (t) => {
   const { watched } = await import('./fixtures/watch.mjs');
   const { makeTools } = await import('../glasses/index.js');
