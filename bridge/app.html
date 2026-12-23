@@ -1420,8 +1420,8 @@ let healthAsked = 0, healthSeen = 0;
 // The computer's mark of the last "forget everything", as this page last heard it. null: not heard from yet.
 let wipedSeen = null;
 function heardWiped(wiped = '') {
-  const clear = wipedSeen !== null && wiped && wiped !== wipedSeen;
-  wipedSeen = wiped || wipedSeen || '';
+  const clear = wipedSeen !== null && wiped !== wipedSeen;       // also a mark that is gone: then nobody can tell
+  wipedSeen = wiped;
   if (clear) { card = null; lastAsked = { q: '', turn: '' }; tools.forgetAll(); toolButtons(); }
 }
 async function checkHealth() {

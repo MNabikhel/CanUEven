@@ -98,7 +98,8 @@ export function startChat({ host, go, at, language, tool = () => {}, confirm = a
     known.add(line.id);
     return line;
   }
-  const local = (line) => { made += 1; return upsert({ id: `local-${made}`, said: '', local: true, after: lines.filter((l) => !l.local).at(-1)?.id ?? '', ...line }); };
+  const local = (line) => { made += 1; madeAt = Date.now(); return upsert({ id: `local-${made}`, said: '', local: true, after: lines.filter((l) => !l.local).at(-1)?.id ?? '', ...line }); };
+  let madeAt = 0;                                      // when a line was last made here: a question that failed, say
   function clear() {
     version += 1;
     lines = []; current = null; whole = false;
@@ -135,7 +136,9 @@ export function startChat({ host, go, at, language, tool = () => {}, confirm = a
     if (current && !find(current)) current = null;
     loaded = true;
     clearTimeout(forgetting);
-    if (reply.until > 0) forgetting = setTimeout(() => { if (!busy) { clear(); draw(); } }, Math.max(0, reply.until - Date.now()));
+    // what only this page holds goes with the idle time too, also when the computer holds nothing
+    const until = reply.until > 0 ? reply.until : reply.keepsMs > 0 && lines.some((l) => l.local) ? madeAt + reply.keepsMs : 0;
+    if (until > 0) forgetting = setTimeout(() => { if (!busy) { clear(); draw(); } }, Math.max(0, until - Date.now()));
   }
   async function look() {
     if (gone) return;

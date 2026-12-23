@@ -147,7 +147,7 @@ test('a day of use: what is kept, and where', async (t) => {
   });
 
   await t.test('"What do you know about me?" names each kind; "Forget everything" deletes no file, says what stays, and ends the conversation', async () => {
-    const KINDS = [/1 talk/, /1 paper/, /1 note/, /2 sets of flash cards/, /1 name or word/, /what 1 app has kept/, /\b[23] apps/], all = () => Object.fromEntries(filesUnder(w.dir).map((f) => [f, fs.readFileSync(f, 'utf8')]));
+    const KINDS = [/1 talk/, /1 paper/, /1 note/, /2 sets of flash cards/, /1 name or word/, /what 1 app has kept/, /\b[23] apps/], all = () => Object.fromEntries(filesUnder(w.dir).filter((f) => !f.endsWith('forgot-at')).map((f) => [f, fs.readFileSync(f, 'utf8')]));
     await say('Who was Quittenbart?'); await say('and why?'); assert.ok(lm.asked.at(-1).messages.some((m) => /Who was/.test(m.content)), 'until then it was one conversation');
     const known = (await say('What do you know about me?')).reply;
     for (const k of [...KINDS, /Your last \d+ questions and answers are remembered for 10 minutes/, /a text sent to the glasses/]) assert.match(known, k);

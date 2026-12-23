@@ -236,9 +236,16 @@ function goOnTo(when) {
 const forgetIfOld = () => { if (forgetAt && Date.now() > forgetAt) forgetAll('idle'); };
 /** why: 'idle' (the time ran out), 'new' (a new conversation), 'everything' (asked for) or 'settings' (another model, Work IQ). */
 // Another one with each "forget everything". A page that sees it change clears its timers, lists and steps, also one
-// that was asleep when it was said.
+// that was asleep when it was said, or since before a restart: the mark is kept on disk. It holds the time, nothing else.
+const wipedFile = path.join(paths.kept, 'forgot-at');
 let wiped = '';
-function forgetAll(why) { if (why === 'everything') wiped = crypto.randomUUID(); forgetAt = 0; dueThen = 0; heldUntil = 0; history = []; lastAsked = null; workIqError = ''; forgotten++; forgetting.stop(); if (why === 'settings') since = crypto.randomUUID(); forgetFeatures(why); maker.forget(why); helper.forget(why); }   // chat: helper
+try { wiped = fs.readFileSync(wipedFile, 'utf8').replace(/\D/g, '').slice(0, 16); } catch { /* never yet */ }
+function markWiped() {
+  wiped = String(Math.max(Date.now(), Number(wiped) + 1));
+  // not written: after a restart the screens see the mark of before, or none, and clear themselves
+  try { fs.mkdirSync(paths.kept, { recursive: true }); fs.writeFileSync(wipedFile, wiped, { mode: 0o600 }); } catch { /* as said */ }
+}
+function forgetAll(why) { if (why === 'everything') markWiped(); forgetAt = 0; dueThen = 0; heldUntil = 0; history = []; lastAsked = null; workIqError = ''; forgotten++; forgetting.stop(); if (why === 'settings') since = crypto.randomUUID(); forgetFeatures(why); maker.forget(why); helper.forget(why); }   // chat: helper
 
 // Work IQ through Microsoft's own program (WORK_IQ_VIA=program): started when first needed,
 // kept running between questions, and stopped when it is no longer wanted.
@@ -253,6 +260,7 @@ function stopWorkIqProgram() { workIqProgram?.stop(); workIqProgram = null; }
 // Work IQ switched off or changed in Settings: a question that may use it ends at once, at the model too. Stopping
 // the program is not enough: LM Studio looks up by itself, and an answer may be in the making from what was found.
 let workIqChanged = new AbortController();
+let workIqLeftAt = 0;                                                   // when it was last switched off or changed
 /** For one question. cancel: what the model is to be called off by. end(e): the error to show for e. */
 function untilWorkIqChanges(workIq, cancel) {
   const off = workIq ? workIqChanged.signal : null;
@@ -1463,6 +1471,7 @@ async function applySettingsNow(input, overtaken) {
   autoLoadFailedAt = 0; loadFailed = false;                               // something changed: the phone's sign of life may try again
   for (const [name, value] of Object.entries(changes)) { if (value) env[name] = value; else unset(env, name); }
   if (wantsWindow) forgetNoWindow(windowNote);                            // asked for again: the next start tries once more
+  if (otherWorkIq && cfg.workIq) workIqLeftAt = Date.now();
   cfg = fresh;
   markPages();
   if (otherWorkIq) { workIqChanged.abort(); workIqChanged = new AbortController(); }
@@ -1838,6 +1847,9 @@ async function api(req, res, route, query) {
       if (!speech) return heardNothing('no speech');
       text = known || cleanTranscript(await transcribe(body).catch(fromQuestion));
       if (!text) return heardNothing('no words recognised');
+      // Spoken while Work IQ was on, and it has been switched off or changed before the words were there: nothing of
+      // them goes on, so no wish becomes an app without Work IQ's mark and no cloud service gets the question.
+      if (workIqLeftAt > t0 - seconds * 1000) return finish({ heard: '', reply: WORK_IQ_STOPPED, ...(page ? { forget: true } : {}) });
     }
     if (gone.signal.aborted) return res.end();                           // stopped before the words were known: nothing is started
     notElsewhere(cameWith, isChinese(text));

@@ -145,3 +145,25 @@ for (const [how, use] of [['opened', async () => {}], ['tapped', async (runner, 
     assert.equal(store.knowsWork(id), true);
   });
 }
+
+test('a wish spoken while Work IQ was on is not built once it has been switched off meanwhile', async () => {
+  const slow = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'g2-sec-workiq-stt-')), 'slow.mjs');
+  made.push(path.dirname(slow));
+  fs.writeFileSync(slow, `import fs from 'node:fs'; fs.writeFileSync(${JSON.stringify(`${slow}.began`)}, ''); setTimeout(() => console.log('make me an app that counts laps'), 1500);`);
+  const port = await startBridge({ WORK_IQ_VIA: 'lmstudio', STT_CMD: `"${process.execPath}" "${slow}"` });
+  const tone = Buffer.alloc(64000);
+  for (let i = 0; i < 32000; i++) tone.writeInt16LE(Math.floor(i / 8000) % 2 ? 0 : Math.round(Math.sin(i / 5) * 8000), i * 2);
+  const asking = new Promise((resolve, reject) => {
+    const r = http.request({ host: '127.0.0.1', port, method: 'POST', path: `/k/${KEY}/ask-audio`, headers: { Host: `localhost:${port}`, 'Content-Type': 'application/octet-stream' } }, (res) => {
+      const parts = [];
+      res.on('data', (c) => parts.push(c));
+      res.on('end', () => resolve(JSON.parse(Buffer.concat(parts).toString())));
+    });
+    r.on('error', reject);
+    r.end(tone);
+  });
+  await until('the words are being made', () => fs.existsSync(`${slow}.began`));
+  assert.equal((await request(port, 'POST', 'settings', { provider: 'lmstudio', workIq: false })).status, 200);
+  assert.match((await asking).reply, /Work IQ was switched off/);
+  assert.deepEqual((await request(port, 'GET', 'health')).json.workIq.on, false);
+});
