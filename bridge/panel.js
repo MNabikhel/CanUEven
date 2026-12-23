@@ -879,6 +879,7 @@ async function showApp(id) {
   $('player-name').textContent = a.name;
   note('player-note', '');
   $('player-fix-row').hidden = true;
+  $('player-fix-to').hidden = Boolean(a.stays);      // its words go to no company, so none is named
   $('app-change').value = '';
   $('player').hidden = false;
   document.querySelector('main').scrollTop = 0;

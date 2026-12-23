@@ -869,3 +869,32 @@ test('room is made in the model that does the work, not in the one of the settin
   w.builder = () => ({ provider: w.provider, service: 'anthropic', local }); maker.begin('smaller', { id, tapped: true }); await ready(id);
   assert.deepEqual(room.map((p) => p === local), [false, true, true]); assert.equal(w.asked.length, 1);
 });
+
+test('the tap sends to the company the offer named, or to nobody: a service changed in between is offered again', async () => {
+  const feature = (await import('../features/builder.mjs')).default, begun = [];
+  const to = (service) => ({ service, provider: { cloud: Boolean(service) } });
+  const maker = { atOnce: async () => null, begin: (wish, how) => (begun.push([wish, how]), { id: 'j1' }), marked: () => false };
+  for (const [then, now, name] of [['openai', 'anthropic', 'Anthropic'], ['', 'openai', 'OpenAI']]) {
+    const ctx = (service) => ({ maker, lang: 'en', text: 'x', cfg: { builder: to(service) } });
+    const { tool } = await feature.run({ do: 'offer', wish: 'count my laps' }, ctx(then));
+    const got = await feature.phone['POST builder-start'](ctx(now), { body: { ticket: tool.ticket } });
+    assert.deepEqual(begun, [], `offered for "${then}", tapped with "${now}": nothing is sent`); assert.equal(got.again.to, name);
+    await feature.phone['POST builder-start'](ctx(now), { body: { ticket: got.again.ticket } });
+    assert.equal(begun.length, 1); assert.equal(begun[0][1].then.service, now, 'and it waits its turn with that one'); begun.length = 0;
+  }
+});
+
+test('a change to a page on the computer that failed under Work IQ stays here when its words are sent again', async () => {
+  const w = await twoModels(), SECRET = 'Zanzibar merger';
+  const page = async (id) => until(async () => (await w.call('apps')).apps.find((a) => a.id === id && a.state === 'ready'), 20000);
+  let run = await w.start({ PROVIDER: 'lmstudio', BUILD_PROVIDER: 'openai' });
+  try {
+    const p = (await w.call('apps', { request: 'a page about tea' })).id; await page(p); await run.stop();
+    w.lm.says = () => 'no'; run = await w.start({ PROVIDER: 'lmstudio', BUILD_PROVIDER: 'openai', WORK_IQ: '1' });
+    await w.call(`apps/${p}/change`, { request: `say ${SECRET}` }); await until(async () => (await page(p))?.error);
+    await w.call('settings', { workIq: false }); const sofar = w.cloud.sent.length;
+    await w.call(`apps/${p}/change`, { request: `say ${SECRET}` }); await page(p);
+    await w.call(`apps/${p}/change`, { request: 'say it shorter', stays: true }); await page(p);
+    assert.equal(w.cloud.sent.length, sofar, 'neither reaches the cloud service');
+  } finally { await run.stop().catch(() => {}); w.end(); }
+});

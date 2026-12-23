@@ -266,13 +266,15 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
     const job = jobs.get(id);
     if (job?.state !== 'building') throw fail('It is not being built any more.', 409);
     whoBuilds(job, builder());                                             // said while Work IQ is on: marked now
-    job.then = { text: String(text).replace(/\s+/g, ' ').trim().slice(0, MAX_REQUEST), lang };
+    job.then = { text: String(text).replace(/\s+/g, ' ').trim().slice(0, MAX_REQUEST), lang, chosen: builder() };
   }
   /** yes: that change is started now. Otherwise it is forgotten. */
   function goOn(id, yes = true) {
     const d = done.get(id), then = changeOf(d);
     if (!yes) { if (d) d.then = null; return null; }
     if (!then) throw fail('There is no change waiting for this app.', 409);
+    const who = builder();
+    if (!who.workIq && !store.stays(id)) sameBuilder(then.chosen, who);      // never a company chosen since it was said: nothing is sent
     return begin(then.text, { id, lang: then.lang, from: 'glasses', tapped: true });      // the swipe on the ready screen
   }
 
