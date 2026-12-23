@@ -6,6 +6,8 @@ import fs from 'node:fs';
 import { splitReply } from '../lib.mjs';
 import { kindsOf } from './kinds.mjs';
 import { checkHears, hearsOf } from '../glassapps/hears.mjs';
+import { SKETCH_RULE, withSketches, withoutSketch } from './sketch.mjs';
+import { keptForm } from './recipes.mjs';
 
 export const MAX_CODE = 100 * 1024;
 let api = '';
@@ -121,16 +123,17 @@ function hearsIn(lines) {
   return checkHears(out);
 }
 
+// ---- the sketch (lane-instant-apps) ---- SKETCH_RULE before the examples, and withSketches() adds one to each; readReply() reads the app without it: builder/sketch.mjs has the words
 // A wish for something the wearer tells: then the one example of a small model is the app that listens
 const TELLS = /\b(?:says?|tells?|speak|talk|dictate|call out|log|notes?|notebook|write down|jot|lists?|records?|diary|journal|spen[dt]|expenses?|names?|who|remember)\b|[说說讲講记記]|告[诉訴]|清[单單]|花了/i;
 const example = (n) => `# A complete answer\n\nThe wish: ${EXAMPLES.split('\n\nThe wish: ')[n]}`;
 /** short: for a model on this computer, which has less room: one of the examples, the one nearest to the wish. */
 /** A model on this computer is told the names of the choices, so it is not told how to fetch them: it has less room. */
 const ownApi = () => theApi().replace(/^\| `await g\.choices\(.*\n/m, '').replace('`g.use`, `g.choices`, `g.has`', '`g.use`, `g.has`');
-export const instructions = ({ short = false, wish = '' } = {}) => `${RULES}${short ? ownApi() : theApi()}\n\n${HEARS_PART}\n\n${short ? example(TELLS.test(wish) ? 4 : 1) : EXAMPLES}`;
+export const instructions = ({ short = false, wish = '' } = {}) => `${RULES}${short ? ownApi() : theApi()}\n\n${HEARS_PART}\n\n${SKETCH_RULE}\n\n${short ? example(TELLS.test(wish) ? 4 : 1) : EXAMPLES}`;
 
 // All are run by the checks (test/builder.test.mjs), like any app a model writes.
-export const EXAMPLES = ours('./examples.md').trim();
+export const EXAMPLES = withSketches(ours('./examples.md').trim());
 
 const oneLine = (s, most) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return [...t].length > most ? `${[...t].slice(0, most - 3).join('')}...` : t; };
 const words = (s) => new Set(String(s).toLowerCase().match(/[a-z]{3,}|[\u3400-\u9fff]/g) ?? []);
@@ -171,6 +174,7 @@ export function firstMessage({ wish, lang = 'en', connected = [], current = null
       ...current.uses.flatMap((u) => u.tools.map((t) => `USES: ${u.connector} | ${t} | ${u.why}`)), ...declared(current), '```js', current.code.trim(), '```', '',
       `The wearer wants this changed: ${wish}`, '',
       'Change only that and what follows from it, and keep the name unless they ask for another. Keep reading what the app has already saved: the same keys, the same form. Answer with the complete new app in the same form as before.');
+    if (current.recipe) lines.push('', keptForm(current.recipe));            // lane-instant-apps: made without a model, and it has kept something
   } else lines.push(`The wearer's wish: ${wish}`);
   if (asked) {
     lines.push('', asked.answer ? `You asked: ${asked.question}\nThe wearer answered: ${asked.answer}` : `You asked: ${asked.question}\nThe wearer said: you decide.`,
@@ -196,7 +200,7 @@ function unfenced(text) {
  *  is wrong with its form, as a sentence for the model. known: the app as it is, for a change. */
 export function readReply(reply, { wish = '', known = null } = {}) {
   // a thinking model's notes come first; the same marks further on belong to the app's own code
-  const whole = thin(String(reply ?? '')), text = (/^\s*<(?:think|\|channel)/i.test(whole) || (/<\/think>/i.test(whole) && !/<think>/i.test(whole)) ? splitReply(whole, '', { tidy: false }).answer || whole : whole).trim();
+  const whole = thin(withoutSketch(String(reply ?? ''))), text = (/^\s*<(?:think|\|channel)/i.test(whole) || (/<\/think>/i.test(whole) && !/<think>/i.test(whole)) ? splitReply(whole, '', { tidy: false }).answer || whole : whole).trim();
   const fences = [...text.matchAll(/```[ \t]*(?:js|javascript|jsx|mjs)?[ \t]*\n([\s\S]*?)(?:\n```|$)/gi)].map((m) => ({ code: m[1], at: m.index }));
   // more than one block (a small model may repeat about.json): the one that holds the app
   const block = fences.filter((f) => /\bapp\s*\(/.test(f.code)).sort((a, b) => b.code.length - a.code.length)[0] ?? unfenced(text);
