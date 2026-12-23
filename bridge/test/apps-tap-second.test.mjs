@@ -82,3 +82,10 @@ test('"my" and two words is an everyday phrase, not the name of an app', () => {
   assert.equal(appsNamed('Does my Wine Cellar have a red one?', ctxOf(d)).length, 0);
   assert.equal(appsNamed('Does my Wine Cellar app have a red one?', ctxOf(d)).length, 1);
 });
+
+test('what is nested too deep to read is not "nothing saved"', () => {
+  const s = makeGlassStore(path.join(d, 'apps')), id = s.save('', { name: 'Deep Box', stays: false }, CODE), ctx = ctxOf(d);
+  s.keep(id, { a: { b: { c: { d: { e: { f: { g: { h: 'Quastelhof '.repeat(400) } } } } } } } });
+  setSight(ctx.folder, ctx.cfg, true, 'OpenAI');
+  assert.deepEqual(askFirst('What is in my Deep Box app?', ctx), { nothing: true, name: 'Deep Box', long: false });
+});

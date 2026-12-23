@@ -167,7 +167,8 @@ function holds(id, ctx, zh) {
     const how = Object.hasOwn(ORDER, id) ? ORDER[id] : {}, got = newest(store.kept(id), how), name = nameOf(ctx, id, zh);
     if (!name) return null;
     if (got.lines.length) return { name, ...got, long: Boolean(how.unknown && got.cut) };
-    return store.keptAside(id) ? null : { name, empty: true };              // a damaged file is something, and may not go
+    // a damaged file, or what is nested too deep to read, is something: it is not "nothing saved", and may not go
+    return got.part || store.keptAside(id) ? null : { name, empty: true };
   } catch { return null; }                                                 // an app that cannot be read is not sent
 }
 
