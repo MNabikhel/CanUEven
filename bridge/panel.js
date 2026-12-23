@@ -35,7 +35,7 @@ let cleanSince = Date.now();
 const WISH = /^(apps(\/\w+\/change)?|pc\/own-apps-(build|change))$/;
 const post = (route, data) => call(route, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(WISH.test(route) ? { ...data, stays: data?.stays === true, since: cleanSince } : data ?? {}) });
 setInterval(() => {
-  if (!health?.workIq?.on && ![...document.querySelectorAll('#apps input[type=text], #apps textarea, #app-want, #app-change')].some((f) => f.value)) cleanSince = Date.now();
+  if (!health?.workIq?.on && ![...document.querySelectorAll('#glasses input[type=text], #glasses textarea, #apps input[type=text], #apps textarea, #app-want, #app-change')].some((f) => f.value)) cleanSince = Date.now();
 }, 1000);
 
 // ---- the menu -----------------------------------------------------------------------
