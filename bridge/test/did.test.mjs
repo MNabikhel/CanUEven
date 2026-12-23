@@ -199,3 +199,9 @@ test('after "take back" nothing is asked any more: what waited is a no', async (
   const h = await worn(); h.tools.take(card({ undo: true, lines: [line('Water', 'ok')], next: [ask('q2')] })); await soon();
   h.tools.take({ kind: 'did', do: 'undone', id: 'a1' }); await h.pass(8); assert.doesNotMatch(h.text, /Do this/); assert.ok(h.sent.some(([n, id]) => n === 'connect-no' && id === 'q2'));
 });
+test('lines come off the list quietly, one that is not there is said, and Up puts them back', async () => {
+  const g = await worn(); g.tools.take({ kind: 'list', do: 'start', title: 'Shopping', items: ['bread', 'milk', 'eggs'], lang: 'en' }); g.tools.close();
+  g.tools.take(card({ undo: true, also: [{ kind: 'list', do: 'change', off: ['milk', 'tea'] }], lines: [line('Checklists', 'Taken off: milk.')] }));
+  assert.deepEqual(g.text.split('\n').filter(Boolean), ['Off your list: milk', 'Not on your list: tea', 'Tap: talk   Up: take back']);
+  assert.match(g.tools.note, /2 left/); await g.wait(700); g.tools.up(); assert.match(g.tools.note, /3 left/);
+});

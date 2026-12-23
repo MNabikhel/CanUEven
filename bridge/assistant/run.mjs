@@ -15,7 +15,7 @@ import { connectorsFor } from '../connectors/index.mjs';
 export const LOOK_MS = 20000;
 const WRITE_MS = 90000;                    // our own tools: the model may write a quiz, steps or a list. A way can carry its own limit, ms
 /** What the page does without opening the tool. */
-const QUIETLY = { timer: ['start', 'stop', 'pause', 'resume', 'restart', 'add'], focus: ['stop', 'pause', 'resume'], list: ['start', 'add'] };
+const QUIETLY = { timer: ['start', 'stop', 'pause', 'resume', 'restart', 'add'], focus: ['stop', 'pause', 'resume'], list: ['start', 'add', 'change'] };          // change: only lines that come off (own.mjs)
 const AT_ONCE = 3, MOST_LINES = 6, MOST_MATERIAL = 5000;
 export const within = (ms, what, cancel) => { let t; return Promise.race([what, new Promise((_, no) => { if (cancel?.aborted) no(Object.assign(new Error('stopped'), { code: 'stopped' })); t = setTimeout(() => no(Object.assign(new Error('late'), { code: 'late' })), ms); cancel?.addEventListener('abort', () => no(Object.assign(new Error('stopped'), { code: 'stopped' })), { once: true }); })]).finally(() => clearTimeout(t)); };
 const cut = (s, most) => { const all = [...String(s)]; return all.length > most ? `${all.slice(0, most - 3).join('').trimEnd()}...` : String(s); };

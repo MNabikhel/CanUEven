@@ -3,8 +3,8 @@
 // The first is asked early, and only takes a sentence with several orders in it when it surely understands each one.
 // The second is asked last, before the model: for what no feature for one order wanted.
 import { planEarly, planWide, planLate, run, undo, seen, forget } from '../assistant/index.mjs';
-import { planNamed } from '../assistant/services.mjs';
-import { rows, setUse } from '../assistant/allowed.mjs';
+import { planNamed, byService } from '../assistant/services.mjs';
+import { rows, setUse, mayUse } from '../assistant/allowed.mjs';
 import { ways } from '../assistant/split.mjs';
 import { byRule } from '../assistant/own.mjs';
 import { isOff, offSaid, toolOff } from './off.mjs';
@@ -45,10 +45,11 @@ export const wholly = {
   name: 'assistant', quiet: true, talks: true,
   match: (text, ctx) => (ctx.maker?.answering?.() ? null : takenBack(text)),
   async run(plan, ctx) {
-    if (plan.ask) return { reply: await ctx.script(words(ctx).takenBack) };
+    const no = words(ctx)[plan.dont ? 'saidDont' : 'takenBack'];
+    if (plan.ask) return { reply: await ctx.script(no) };
     const its = { ...ctx, text: plan.fixed };
     for (const feature of (ctx.features ?? []).filter((f) => f !== wholly)) { const asked = await feature.match?.(plan.fixed, its); if (asked) return feature.run(asked, its); }
-    return { reply: await ctx.script(words(ctx).takenBack) };
+    return { reply: await ctx.script(no) };
   },
 };
 export const everywhere = { name: 'assistant', quiet: true, talks: true, match: planWide, run: several.run };
@@ -75,9 +76,17 @@ export async function offPart(text, ctx) {
       if (off) return off;
       const got = await byRule(part, { ...ctx, text: part }, () => true, { whole: parts.length === 1 });
       if (got && isOff(ctx, got.of.id)) return { en: got.of.name, zh: got.of.zh || got.of.name };
+      const calendar = await calendarOff(part, ctx);
+      if (calendar) return calendar;
     }
   }
   return null;
+}
+/** "What is on my calendar tomorrow", and the calendar is switched off: there is a step for it only with everything on. */
+async function calendarOff(part, ctx) {
+  if (!/calendar|日历|日曆/iu.test(part)) return null;
+  const its = { ...ctx, text: part }, step = await byService(part, its, () => true);
+  return step && !await byService(part, its, mayUse(ctx.folder)) ? { en: step.of.name, zh: step.of.zh || step.of.name } : null;
 }
 /** What a feature that takes a sentence apart answers, with the switched-off wish said. */
 export function withOff(feature, off) {

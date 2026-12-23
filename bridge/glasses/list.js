@@ -109,6 +109,20 @@ export default {
         };
         return () => { list = without(list); if (done === mine) done = null; else if (done) done.was = without(done.was); };
       },
+      /** For another tool: these lines come off the list without opening it. Answers which were not on it, and a
+       *  function that puts just the others back, or null when none came off. "Undo" does so too. */
+      strike(items) {
+        const was = copy(), mine = list, gone = [], missing = [];
+        for (const name of items) {
+          const at = list ? findLine(list.items, name) : -1;
+          if (at === -1) { missing.push(name); continue; }
+          gone.push({ at, item: list.items.splice(at, 1)[0] }); if (list.at > at) list.at--; within(list);
+        }
+        if (!gone.length) return { missing, undo: null };
+        did('off', gone.map((g) => g.item.text), was);
+        const change = done;
+        return { missing, undo: () => { if (list !== mine) return; for (const g of [...gone].reverse()) list.items.splice(g.at, 0, g.item); if (done === change) done = null; } };
+      },
       didLast: () => (done ? { kind: 'list', did: done.did, label: done.label, at: done.at } : null),
       screen() {
         const t = inLanguage(WORDS, list.lang), done = list.items.filter((i) => i.done).length, all = list.items.length;
