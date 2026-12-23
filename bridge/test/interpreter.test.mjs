@@ -411,3 +411,31 @@ test('a translation with how it is said in brackets is taken, and what is no tra
     assert.equal(looksRight(reply, 'pharmacy', 'en', to), false, reply);
   }
 });
+
+test('after one translation, what the other person says is never asked, also when it is heard in your language', async () => {
+  for (const [lang, mine, words] of [['en', 'en', 'Sorry, we are closed'], ['zh', 'zh', '对不起，我们关门了']]) {
+    const asked = [], g = setUp({ 'interpret-hear': { heard: words, side: 'me' }, 'interpret-say': { text: 'x', parts: [], check: [] } }, { ask: (t) => asked.push(t) });
+    g.tools.take({ kind: 'interpreter', do: 'phrase', mine, them: spanish, online: '', mark: '', lang, asked: 'pharmacy', text: 'farmacia', parts: [] }); await settle();
+    const before = g.posts.length;
+    await g.speak('other');
+    assert.deepEqual(asked, []);
+    assert.ok(g.screen.replace(/\s+/g, '').includes(words.replace(/\s+/g, '').slice(0, 6)), 'their words are shown');
+    assert.deepEqual(g.posts.slice(before).map(([n]) => n.split('?')[0]), ['interpret-hear'], 'nothing is sent on');
+    await g.speak('other'); assert.deepEqual(asked, [], 'and not the time after');
+  }
+});
+
+test('after a shown phrase the other person is translated, not asked: built-in, a speech program and a speech server, with and without the role', async () => {
+  const sound = Buffer.alloc(32000); for (let i = 0; i < sound.length; i += 2) sound.writeInt16LE(Math.floor(i / 6400) % 2 ? Math.round(9000 * Math.sin(i / 9)) : 20, i);
+  for (const sttMode of ['built-in', 'command', 'server']) for (const role of ['unknown', 'other']) {
+    const asked = [], hows = [];
+    // a speech server does not say which language it heard when two are possible
+    const ctx = { cfg: { sttMode, sttModel: 'x', provider: {}, llmUrl: 'http://127.0.0.1:1234/v1' }, zh: false, hear: async (_b, known, how) => { hows.push(how.others === true); return { text: 'Está a la vuelta de la esquina', language: sttMode === 'server' ? (known.length === 1 ? known[0] : null) : 'es', ahead: 3 }; } };
+    let heard;
+    const g = setUp({ 'interpret-hear': (name) => { heard = feature.phone['POST interpret-hear'](ctx, { query: new URLSearchParams(name.split('?')[1]), body: sound }); return heard; }, 'interpret-say': { text: 'It is around the corner', parts: [], check: [] } }, { ask: (t) => asked.push(t) });
+    g.tools.take({ kind: 'interpreter', do: 'phrase', mine: 'en', them: spanish, online: '', mark: '', lang: 'en', asked: 'Where is the station', text: '¿Dónde está la estación?', parts: [] }); await settle();
+    await g.speak(role); await heard; await settle(); await settle();
+    assert.deepEqual(asked, [], `${sttMode} ${role}`); assert.match(g.screen, /around the corner/, `${sttMode} ${role}`);
+    assert.ok(hows.every(Boolean), 'only the built-in way of hearing others');
+  }
+});
