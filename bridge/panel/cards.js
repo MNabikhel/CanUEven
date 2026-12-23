@@ -78,7 +78,7 @@ export default {
       const n = sets.reduce((sum, s) => sum + s.cards.length, 0), due = sets.reduce((sum, s) => sum + (s.due || 0), 0);
       count(due ? `${due} to practise today` : n || '');
       if (!sets.length) list.append(el('p', { className: 'small soft', textContent: 'Say "teach me ten Spanish words" to the glasses and choose "Keep these cards" at the end.' }));
-      if (sets.length > 1) list.append(el('div', {}, deleting('Delete all cards', 'Delete all cards?', async () => { if (await doing(() => post('cards-delete', { all: true }), 'All cards are deleted.')) { if (editing) edit(null); onward(); } })));
+      if (sets.length > 1) list.append(el('div', {}, deleting('Delete all cards', 'Delete all cards?', async () => { let newer = false; const shown = sets.map((s) => s.id); if (await doing(async () => { const got = await post('cards-delete', { ids: shown }); newer = got.sets.length > 0; return { ...got, left: 0 }; }, () => (newer ? 'What you saw is deleted. Something was kept since then, and it is still here.' : 'All cards are deleted.'))) { if (editing) edit(null); onward(); } })));
     }
     edit(null);
     askBeforeLeaving(unsaved);

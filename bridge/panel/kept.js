@@ -10,7 +10,7 @@ export default {
   id: 'kept',
   name: 'Notes', about: 'Things you ask it to remember',
   mount(box, { get, post, say, shown, count }) {
-    let kept = null, find = '', editing = '', draft = '', asking = '', busy = false;   // asking: the id, or 'all', whose Delete waits for a yes
+    let kept = null, find = '', editing = '', draft = '', asking = '', busy = false, began = '';   // asking: the id, or 'all', whose Delete waits for a yes
 
     const tick = make('input', { type: 'checkbox', id: 'kept-on' }), tickText = make('span');
     const onHelp = make('p', { className: 'small soft', id: 'kept-on-help' });
@@ -75,7 +75,7 @@ export default {
         const save = async () => {
           if (busy) return;
           editing = '';
-          if (await act('kept-save', { id: item.id, text: draft }, 'Changed.')) return focusOn(item.id, 'change');
+          if (await act('kept-save', { id: item.id, text: draft, was: began }, 'Changed.')) return focusOn(item.id, 'change');
           if (kept && !kept.items.some((i) => i.id === item.id)) {          // deleted in another window: the words go to the box for new things
             if (!fresh.value.trim()) fresh.value = draft;
             draw(); fresh.focus(); return undefined;
@@ -91,7 +91,7 @@ export default {
         askedIn(buttons, question, 'kept-asked'); escapes(buttons, keep);
         buttons.append(button('Delete', async () => { if (await act('kept-delete', { id: item.id }, 'Deleted.')) elsewhere().focus(); }, `Delete for good: ${short}`), named(button('Keep it', keep), 'keep'));
       } else {
-        const go = () => { editing = item.id; draft = item.text; asking = ''; draw(); focusOn(item.id, 'field'); };
+        const go = () => { editing = item.id; draft = began = item.text; asking = ''; draw(); focusOn(item.id, 'field'); };
         const change = button('Change', () => {
           if (!changedWords()) return go();
           // another one's change would be lost: asked where the buttons were
