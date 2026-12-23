@@ -411,7 +411,7 @@ export function means(heard, now) {
   if (waiting && (waiting[1] || (now.about?.timers ?? now.timers ?? []).some((t) => t.at))) return { reply: said.zh ? '什么都没有改。' : 'Nothing was changed.' };
   // undo belongs to the last sentence: if that one did nothing, nothing older is touched
   // the same after a sentence about a list: "put it back" is not for the timer behind it
-  if (now.last?.text && asksBack && now.about?.last?.kind === 'timer' && (!now.last.ordered || (now.about.last.did === 'start' && /\blist\b|清单/i.test(now.last.text)))) return { reply: said.zh ? '刚才什么都没有改。' : 'Nothing was changed just now.' };
+  if (now.last?.text && asksBack && now.about?.last?.kind === 'timer' && ((now.last.answered && !now.last.ordered) || (now.about.last.did === 'start' && /\blist\b|清单/i.test(now.last.text)))) return { reply: said.zh ? '刚才什么都没有改。' : 'Nothing was changed just now.' };
   if (only.length === 1 && last?.did === 'rang' && (said.zh ? ZH_UNDO : UNDO).test(only[0])) return { reply: said.zh ? '什么都没有改。' : 'Nothing was changed.' };
   if (only.length === 1) {
     const [c] = only, tool = (what, reply) => ({ tool: { kind: 'timer', do: what }, reply });
