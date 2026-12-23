@@ -141,6 +141,8 @@ function creditAware(company, check, ask, isOut, forget = check.forget) {
 }
 
 /** OpenAI lists every kind of model it has. Keep the ones that answer a question in text. */
+/** Has anything gone to a company since the program started? "Forget everything" says so only then. */
+export const sent = { toCompany: false };
 export const isChatModel = (id) => /^(gpt-|chatgpt-|o\d)/i.test(id)
   && !/embed|whisper|tts|audio|realtime|transcribe|image|dall-e|moderation|instruct|search|sora|computer-use/i.test(id)
   // "pro" and "codex" models answer only through OpenAI's other address (v1/responses), never
@@ -339,6 +341,7 @@ export function openAiCompatible({ name, cloud, url, apiKey, wanted, maxTokens, 
   let couldNotLoad = false;                  // the last load did not work, whoever asked for it: the screens do not say it is ready
 
   async function ask({ system, history, onProgress = null, cancel = null, most = 0, timeoutMs = answerMs, workIq = null, lookUp = null, think = true, count = false, needs = 0 }) {
+    if (cloud) sent.toCompany = true;
     const began = Date.now();                                            // a load counts too: the phone's wait has begun
     if (loadingNow) await loadingNow.catch(() => {});
     let id, effort = '', canThinkLess = false;
@@ -752,6 +755,7 @@ export function anthropic({ wanted, maxTokens, apiKey = '', baseURL = '', checkM
   }
 
   async function ask({ system, history, onProgress = null, cancel = null, most = 0, timeoutMs = answerMs, effort = 'low', count = false, needs = 0 }) {
+    sent.toCompany = true;
     await start();
     const end = Date.now() + Math.max(timeoutMs, mostMs);
     return asFits({ history, needs, onProgress, plain: `That is too much for ${name} to read at once. Ask something shorter.` }, async (talk, show) => {

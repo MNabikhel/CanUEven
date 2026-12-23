@@ -160,6 +160,11 @@ cloud services, Microsoft's program and connected services.
   `LOG_TEXT=1` prints questions and answers in CanUEven's window. While Work IQ is on, `LOG_TEXT`
   is ignored. What waits for your tap ("Keep this?", "Do this?"), and steps that are still being
   written, have a short time of their own, ten minutes at most.
+- **With a cloud service chosen, some sentences that ask to keep something are not sent.** They open
+  plainly, for example "remember that ...", "note that ...", "private note, ...", "between us, ...",
+  "... put it in my notes", "记住 ...", "保密 ...". The glasses offer to keep them here or to ask the
+  service. This is a short list and not a filter: **everything else you say goes to the company you
+  chose, as every question does.**
 - **What you ask it to keep stays on your computer.** The table shows every file with something of
   yours in it. None of it is in the log. Git and the updater leave these files alone. On a Mac or Linux only your
   user account can read them; on Windows the rights of the folder apply.
@@ -491,7 +496,9 @@ to copy the words and reload, and nothing is sent.
 | the names and descriptions of what your connected services can do; a cloud service gets how many choices a field has, not their names | their answers, addresses, keys and sign-ins |
 | after a mistake of an app on the glasses: the kind of mistake and the line of code | the words of the error, which could quote your data |
 
-**Apps made with Work IQ on never go to a cloud service.**
+**Apps made with Work IQ on never go to a cloud service.** And for a day after Work IQ was last on, CanUEven sends a cloud service nothing to build
+on its own: only a model on this computer builds then. The one way past is on the computer's screen, after
+it is switched off: it shows the exact words, and sends them once if you press "Send these words".
 
 - While Work IQ is on, only a model on this computer builds. If you switch it on during a build,
   nothing more is sent.

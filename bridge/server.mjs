@@ -50,7 +50,7 @@ import { typedHere } from './features/reminders.mjs';
 import { glassApps } from './features/glassapps.mjs';
 import { connectorsFor } from './connectors/index.mjs';
 import { makeMaker, DECLINED } from './builder/maker.mjs';
-import { whoBuilds, sendToBuild } from './builder/stays.mjs';
+import { whoBuilds, sendToBuild, holdsBack, looksWith, lookFirst, DAY_MS, TODAY } from './builder/stays.mjs';
 import { makeBuilder, buildChanges, chosen as chosenBuilder, builderView, bestOf, nameOf, sameBuilder, chosenModel as chosenBuildModel } from './builder/model.mjs';
 import { wishFor, answerKind, changeFor, whereFor } from './builder/wish.mjs';
 import { mayUse, OWN } from './assistant/allowed.mjs';   // chat: off means off
@@ -288,6 +288,13 @@ function stopWorkIqProgram() { workIqProgram?.stop(); workIqProgram = null; }
 // the program is not enough: LM Studio looks up by itself, and an answer may be in the making from what was found.
 let workIqChanged = new AbortController();
 let workIqLeftAt = 0;                                                   // when it was last switched off or changed
+// The moment Work IQ was last on (a time, nothing else) is kept beside the settings, so that a restart does not forget
+// it. With it on at the start, or a note that cannot be read: now.
+const workIqNote = path.join(paths.local, 'workiq-on-at');
+function noteWorkIq() {
+  workIqLeftAt = Date.now();
+  try { fs.mkdirSync(paths.local, { recursive: true }); fs.writeFileSync(workIqNote, String(workIqLeftAt)); } catch { /* it holds until CanUEven is closed */ }
+}
 /** For one question. cancel: what the model is to be called off by. end(e): the error to show for e. */
 function untilWorkIqChanges(workIq, cancel) {
   const off = workIq ? workIqChanged.signal : null;
@@ -705,10 +712,29 @@ function markPages() {
 }
 const pageStays = (page) => page.stays === true || (page.stays !== false && workIqKnown);
 markPages();
+if (cfg.workIq) noteWorkIq();
+else try { workIqLeftAt = Number(fs.readFileSync(workIqNote, 'utf8')) || Date.now(); } catch (e) {
+  // no note, but Work IQ has been set up here (by a version that wrote none): taken as today, once
+  if (e.code !== 'ENOENT') workIqLeftAt = Date.now();
+  else try { if (/^\s*WORK_IQ\w*=(?!\s*(?:0|false|off|no)?\s*$)/mi.test(fs.readFileSync(paths.settings, 'utf8'))) noteWorkIq(); } catch { /* no settings file yet */ }
+}
+holdsBack(() => Boolean(cfg.workIq) || Date.now() - workIqLeftAt < DAY_MS);
+// In the day after it was switched off, a press on the computer's screen is shown the words first, and only the
+// ticket that came with that question, for those very words, sends them. Once.
+const looks = new Map();                   // ticket -> the hash of the words it was shown with
+looksWith((body, words) => {
+  if (!cfg.builder?.provider.cloud || cfg.workIq || body?.stays === true || Date.now() - workIqLeftAt >= DAY_MS) return false;
+  const text = String(words ?? ''), hash = crypto.createHash('sha256').update(text).digest('hex');
+  if (body?.look && looks.get(body.look) === hash) { looks.delete(body.look); return true; }
+  const look = crypto.randomBytes(12).toString('hex');
+  looks.set(look, hash);
+  if (looks.size > 20) looks.delete(looks.keys().next().value);
+  throw Object.assign(new Error(TODAY), { status: 409, look: { look, words: text, to: decliner(cfg.builder.provider), until: workIqLeftAt + DAY_MS } });
+});
 
 /** Start building an app, or changing the app with this id. Returns at once. */
 const CANNOT_START = 'The new version had a mistake in its code and could not start. Ask again, or ask for something smaller.';
-function startBuild(request, id = '', { stays = false, tapped = false, then = cfg.builder } = {}) {
+function startBuild(request, id = '', { stays = false, tapped = false, looked = false, then = cfg.builder } = {}) {
   const want = String(request ?? '').replace(/\s+/g, ' ').trim();
   if (!want) throw Object.assign(new Error('Describe what to build first.'), { status: 400 });
   if (want.length > MAX_REQUEST) throw Object.assign(new Error(`Keep the description under ${MAX_REQUEST} characters.`), { status: 400 });
@@ -722,7 +748,7 @@ function startBuild(request, id = '', { stays = false, tapped = false, then = cf
   if ([...jobs.values()].filter((j) => j.state === 'building').length >= 3) {
     throw Object.assign(new Error('Three apps are being built already. Wait for one to finish.'), { status: 429 });
   }
-  const job = { id: id || newAppId(), request: want, state: 'building', error: '', written: 0, thinking: 0, waiting: true, startedAt: Date.now(), change: Boolean(id), here: null, tapped, stays: stays === true || stayed.has(mark(want)) || Boolean(before && pageStays(before)) };
+  const job = { id: id || newAppId(), request: want, state: 'building', error: '', written: 0, thinking: 0, waiting: true, startedAt: Date.now(), change: Boolean(id), here: null, tapped, looked, stays: stays === true || stayed.has(mark(want)) || Boolean(before && pageStays(before)) };
   whoBuilds(job, cfg.builder);                                            // refuses when it has to stay here and there is no model here
   jobs.set(job.id, job);
   buildInTurn(async () => {
@@ -1466,6 +1492,7 @@ async function health(quick = false) {
     ok: false, showThinking,
     off: FEATURES.flatMap((f) => (f.ready && !f.ready(featureContext()) ? [f.name] : f.lacks?.(featureContext()) ?? [])),      // features and single examples that cannot be used now, for the examples of what to say (glasses/sayings.js)
     services: servicesNow(),
+    ...(workIqLeftAt ? { workIqAt: workIqLeftAt } : {}),
     workIq: workIq ? { on: true, via: workIq.via, ...(workIq.server ? { server: workIq.server } : {}), ...(workIqError ? { error: workIqError } : {}) } : { on: false },
     llm: { provider: provider.name, cloud: provider.cloud, ...(provider.cloud ? {} : { url: llmUrl, at: whereIs(llmUrl) }), ok: false },
     stt: { mode: sttMode, at: sttMode === 'server' ? whereIs(sttUrl) : 'here', model: sttMode === 'command' ? undefined : sttModel, languages, chinese, sendAfterPause: false, ok: false },
@@ -1634,7 +1661,7 @@ async function applySettingsNow(input, overtaken) {
   autoLoadFailedAt = 0; loadFailed = false;                               // something changed: the phone's sign of life may try again
   for (const [name, value] of Object.entries(changes)) { if (value) env[name] = value; else unset(env, name); }
   if (wantsWindow) forgetNoWindow(windowNote);                            // asked for again: the next start tries once more
-  if (otherWorkIq && cfg.workIq) workIqLeftAt = Date.now();
+  if (otherWorkIq && (cfg.workIq || fresh.workIq)) noteWorkIq();
   cfg = fresh;
   markPages();
   if (otherWorkIq) { workIqChanged.abort(); workIqChanged = new AbortController(); }
@@ -1854,6 +1881,15 @@ function undoPage(id) {
 
 /** What only this PC may see and do: the app's screen, the QR code, the settings, the simulator. */
 async function pcOnly(req, res, route, query, version) {
+  if (req.method === 'POST' && (route === 'ask-audio' || route === 'ask-text' || route === 'ask-again' || route.startsWith('chat/'))) {
+    // In the day after Work IQ, words go to a company only from a page that shows that company as the one answering:
+    // a page that still says "this computer" holds words that were meant for it.
+    if (cfg.provider.cloud && !cfg.workIq && Date.now() - workIqLeftAt < DAY_MS && req.headers['x-canueven-shown'] !== cfg.provider.name) {
+      const who = decliner(cfg.provider);
+      req.resume();
+      return json(res, 409, { error: `Your AI is ${who} now. Ask again to send this there. 现在回答的是 ${who}。请再问一次，才会发过去。` });
+    }
+  }
   if (route === 'chat' || route.startsWith('chat/')) return helper.serve(req, res, route);   // chat:
   if (req.method === 'GET') {
     if (route === 'panel') return page(req, res, 'panel.html', PANEL_RULES);
@@ -1878,9 +1914,9 @@ async function pcOnly(req, res, route, query, version) {
   if (!fromOwnScreen(req)) return send(res, 403, 'text/plain', 'not from this app');
   if (app) {
     const [, id, what] = app;
-    if (!id) { const asked = await readJson(req); newWindow(asked); return json(res, 200, { ok: true, id: startBuild(asked.request, '', { stays: asked.stays === true || stays(asked), tapped: true }).id }); }
+    if (!id) { const asked = await readJson(req); newWindow(asked); return json(res, 200, { ok: true, id: startBuild(asked.request, '', { stays: asked.stays === true || stays(asked), tapped: true, looked: !stays(asked) && lookFirst(asked, asked.request) }).id }); }
     let asked;
-    if (what === 'change') return newWindow(asked = await readJson(req)), json(res, 200, { ok: true, id: startBuild(asked.request, id, { stays: asked.stays === true || stays(asked), tapped: true }).id });
+    if (what === 'change') return newWindow(asked = await readJson(req)), json(res, 200, { ok: true, id: startBuild(asked.request, id, { stays: asked.stays === true || stays(asked), tapped: true, looked: !stays(asked) && lookFirst(asked, asked.request) }).id });
     if (what === 'open') {
       if (jobs.get(id)?.state === 'failed') jobs.delete(id);              // a change that failed has been seen
       return json(res, 200, { ok: true, url: `/t/${ticketFor(id)}/` });
@@ -2262,7 +2298,7 @@ async function handle(req, res) {
     if (res.destroyed) log('a question was stopped before the answer was finished');
     else if (e.question) log(`error: a question could not be answered (code ${e.status || 500}). The reason goes back to where it was asked.`, e.unlogged ? '' : `| ${e.message}`, req.cameWith);
     else log(`error: ${e.message}`);
-    if (!res.headersSent) json(res, e.status || 500, { error: e.message });
+    if (!res.headersSent) json(res, e.status || 500, { error: e.message, ...(e.look ? { look: e.look } : {}) });
     else if (!res.writableEnded) res.end(JSON.stringify({ error: e.message }) + '\n');   // a live reply that failed part-way
   }
 }

@@ -28,6 +28,8 @@ const COUNTER = `app({
 const reply = (name = 'Water Count', code = COUNTER, uses = '') => `NAME: ${name}\nABOUT: Counts glasses of water\n${uses}\`\`\`js\n${code}\n\`\`\``;
 const EVENTS = { id: 'example', name: 'My calendar', tools: [{ name: 'events', title: 'Events', about: 'The events of some days: { events: [{ title, start, end, allDay, place }] }', reads: true, on: true, args: [{ name: 'days', type: 'integer', needed: false, about: '' }] },
   { name: 'add_event', title: 'Add an event', about: 'Adds an event', reads: false, on: true, args: [{ name: 'title', type: 'string', needed: true, about: '' }] }] };
+/** Work IQ was last on more than a day ago: what CanUEven reads of it at its next start. */
+const aDayOn = (dir) => { fs.mkdirSync(path.join(dir, '.local'), { recursive: true }); fs.writeFileSync(path.join(dir, '.local', 'workiq-on-at'), String(Date.now() - 25 * 3600 * 1000)); };
 const until = async (fn, ms = 120000) => { const end = Date.now() + ms; for (;;) { const v = await fn(); if (v) return v; if (Date.now() > end) throw new Error('that did not happen in time'); await new Promise((r) => setTimeout(r, 25)); } };
 
 // ---- what is said ----
@@ -607,6 +609,7 @@ test('Work IQ, the whole program: apps and pages made while it was on never reac
     const old = 'c'.repeat(12); fs.writeFileSync(path.join(w.dir, 'apps', `${old}.json`), JSON.stringify({ name: SECRET, request: SECRET, model: 'x' })); fs.writeFileSync(path.join(w.dir, 'apps', `${old}.html`), `<html><body>${SECRET}</body></html>`);
     await run.stop(); run = await w.start({ PROVIDER: 'lmstudio', WORK_IQ: '1' }); await run.stop();          // started once more while it is on: the page from before is marked
     // off, and a cloud service builds, with LM Studio still there
+    aDayOn(w.dir);                              // within a day nothing at all goes: the marks are what holds after that
     const here = w.lm.sent.length; run = await w.start({ PROVIDER: 'lmstudio', BUILD_PROVIDER: 'openai', LOG_TEXT: '1' });
     await w.call('pc/own-apps-change', { id: a, request: 'bigger' }); await app(a);
     for (const id of [p, old]) { assert.equal((await w.call(`apps/${id}/change`, { request: 'bigger' })).status, 200); await page(id); }
@@ -785,7 +788,7 @@ test('from Work IQ to a cloud service: what a practice talk, steps or a quiz on 
     w.cloud.sent.length = 0;
     const all = async (mark) => {
       const x = { since: mark };
-      const step = await fetch(w.url('ask-text'), { method: 'POST', headers: { 'content-type': 'application/json', 'X-Tools': Buffer.from(JSON.stringify({ about: { ...sends.step, ...x } })).toString('base64') }, body: JSON.stringify({ text: 'how long does this take?' }) }).then((r) => r.json());
+      const step = await fetch(w.url('ask-text'), { method: 'POST', headers: { 'content-type': 'application/json', 'x-canueven-shown': 'OpenAI', 'X-Tools': Buffer.from(JSON.stringify({ about: { ...sends.step, ...x } })).toString('base64') }, body: JSON.stringify({ text: 'how long does this take?' }) }).then((r) => r.json());
       return [step.reply, (await w.call('do/practice-reply', { ...sends.talk, ...x })).over, (await w.call('do/practice-end', { about: OLD, lines: [OLD], lang: 'en', ...x })).over, (await w.call('do/quiz-more', { ...sends.quiz, ...x })).over];
     };
     for (const mark of [since, undefined, '']) for (const said of await all(mark)) assert.match(said ?? '', /settings were changed/, `mark ${mark}`);
@@ -793,7 +796,7 @@ test('from Work IQ to a cloud service: what a practice talk, steps or a quiz on 
     talk.typed('That is all I know.'); await until(() => /settings were changed/.test(on));
     assert.ok(!w.cloud.sent.join().includes('ORCHID'), 'none of it reached the cloud service');
     assert.deepEqual(w.cloud.sent.filter((s) => !/"max_tokens":1,/.test(s)), [], 'only the greeting that tries the service');
-    const now = (await w.call('ask-text', { text: 'Let me practise ordering a coffee' })).tool.since; assert.ok(now && now !== since);
+    const now = (await fetch(w.url('ask-text'), { method: 'POST', headers: { 'content-type': 'application/json', 'x-canueven-shown': 'OpenAI' }, body: JSON.stringify({ text: 'Let me practise ordering a coffee' }) }).then((r) => r.json())).tool.since; assert.ok(now && now !== since);
     assert.ok(!(await w.call('do/practice-reply', { ...sends.talk, about: 'coffee', talk: [{ me: 'Hello' }], since: now })).over, 'a new talk goes on');
   } finally { await run.stop().catch(() => {}); w.end(); }
 });
@@ -911,11 +914,14 @@ test('a change to a page on the computer that failed under Work IQ stays here wh
 
 test('words for a cloud builder are free only with a page\'s own word for it: no mark, or a page older than Work IQ going off, stays here', async () => {
   const w = await twoModels();
-  const run = await w.start({ PROVIDER: 'lmstudio', BUILD_PROVIDER: 'openai', WORK_IQ: '1' });
+  let run = await w.start({ PROVIDER: 'lmstudio', BUILD_PROVIDER: 'openai', WORK_IQ: '1' });
   const settled = () => until(async () => { const s = await w.call('apps'); return !s.apps.some((a) => a.state !== 'ready' && !a.error); }, 20000);
   try {
-    const before = Date.now() - 1000;
+    const before = Date.now() - 26 * 3600 * 1000;
     await w.call('settings', { workIq: false });
+    await w.call('apps', { request: 'a page asked for the same day Wolkenspecht', stays: false, since: Date.now() + 1 }); await settled();
+    assert.equal(w.cloud.sent.length, 0, 'for a day after Work IQ was on, nothing is sent to build');
+    await run.stop(); aDayOn(w.dir); run = await w.start({ PROVIDER: 'lmstudio', BUILD_PROVIDER: 'openai' });
     await w.call('apps', { request: 'a page from an old window Wolkenspecht', since: undefined }); await settled();
     await w.call('apps', { request: 'a page from a field that held words Wolkenspecht', stays: false, since: before }); await settled();
     await w.call('pc/own-apps-build', { request: 'a glasses counter Wolkenspecht', where: 'glasses', since: undefined });

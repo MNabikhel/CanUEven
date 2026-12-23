@@ -77,7 +77,7 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
     return { id, open: Boolean(id) && (Boolean(shown) || now() - current.at <= JUST_NOW) };
   };
 
-  function begin(request, { id = '', lang = 'en', unclear = false, from = 'computer', stays = false, tapped = false, then = builder() } = {}) {
+  function begin(request, { id = '', lang = 'en', unclear = false, from = 'computer', stays = false, tapped = false, looked = false, then = builder() } = {}) {
     const wish = String(request ?? '').replace(/\s+/g, ' ').trim();
     if (!wish) throw fail('Describe what to build first.');
     if (wish.length > MAX_REQUEST) throw fail(`Keep the description under ${MAX_REQUEST} characters.`);
@@ -88,7 +88,7 @@ export function makeMaker({ store, runner, connected = async () => [], looksUp =
     // One that came with CanUEven is not changed: the change becomes an app of the owner's own
     const mine = was && !was.included;
     const job = { id: mine ? id : newId(), base: id, wish, lang, from, change: Boolean(mine), name: was?.name ?? '', state: 'building', step: 'waiting', round: 0, written: 0, thinking: 0,
-      tapped, question: '', asked: null, error: '', cannot: false, startedAt: now(), began: 0, stop: new AbortController(), here: null,
+      tapped, looked, question: '', asked: null, error: '', cannot: false, startedAt: now(), began: 0, stop: new AbortController(), here: null,
       stays: stays === true || (id !== '' && store.stays(id)) };               // it goes to no cloud service (stays.mjs)
     job.chosen = then;                                                        // what was chosen when it was wished (sameBuilder)
     goesTo(job, whoBuilds(job, job.chosen));                                // refuses when it has to stay here and there is no model here
