@@ -79,13 +79,15 @@ export function timerRequest(text) {
   const s = isChinese(String(text ?? '')) ? String(text) : halfPast(asSpoken(String(text ?? '').replace(/^(?:(?:actually|oh|so|and|also)[,. ]+)+(?=remind me\b)/i, '')));
   if (!s.trim() || s.length > 300) return null;
   // "stop all timers and reminders", as the app itself says to: today's reminders are timers
-  if (/^(?:(?:can|could|would) you |please )*(?:stop|cancel|clear|delete|remove)(?: all)?(?: of)?(?: (?:my|the))?(?: all)? (?:timers and (?:(?:all )?(?:my|the) )?reminders|reminders and (?:(?:all )?(?:my|the) )?timers)(?: please| now| for me)*[.!?]*$/i.test(s.trim())) return { kind: 'timer', do: 'stop', all: true };
+  if (/^(?:(?:can|could|would) you |please )*(?:stop|cancel|clear|delete|remove)(?: all)?(?: of)?(?: (?:my|the))?(?: all)? (?:timers and (?:(?:all )?(?:my|the) )?reminders|reminders and (?:(?:all )?(?:my|the) )?timers)(?: please| now| for me)*[.!?]*$/i.test(s.trim())) return { kind: 'timer', do: 'stop', all: true, only: 'both' };
   const many = severalRequest(s, timerRequest);                             // several in one sentence (several.mjs)
   if (many?.timers?.some((t) => t.seconds > LONGEST_TIMER)) return { kind: 'timer', do: 'tooLong' };
   const found = many ?? cannot(s) ?? (isChinese(s) ? zhTimer(s) : enTimer(s));
   // "start captions and a timer for ten minutes" is two orders, not a timer called "captions and a"
   const two = found && !/remind|提醒/i.test(s) && [found, ...(found.timers ?? [])].some((t) => TWO_ORDERS.test(t.label ?? t.name ?? '') || SWALLOWED.test(t.label ?? t.name ?? ''));
   if (two) return null;
+  // "cancel all timers" leaves the reminders; they go only when they are named
+  if (found?.do === 'stop' && found.all) found.only = /\breminders?\b|提醒/i.test(s) ? (/\btimers?\b|计时|計時|定时|定時/i.test(s) ? 'both' : 'reminders') : 'timers';
   // asked for as a reminder and not as a timer: the page counts it in whole minutes until the last one
   const reminded = /\bremind me\b|提醒我/i.test(s) || (/\breminders?\b|\btell me\b|提醒/i.test(s) && !/\btimers?\b|\bcount ?down|计时|計時|定时|定時|倒数|倒數/i.test(s));
   if (found?.do !== 'start' || !reminded) return found;
