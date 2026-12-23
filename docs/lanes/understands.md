@@ -172,7 +172,7 @@ check the weather"), 5 wrong or half-done changes (10 over all 200; none deleted
 One real fault: after "Summarize this, ..." a following "Give me the gist of this, <new text>" shows the first
 summary again; the new text never reaches the model. The tap after a translation now asks the next question.
 
-## Candidate 7 (42d6481d, 23 December, 11:36 UTC): the final figures
+## Candidate 7 (42d6481d, 23 December, 11:32 UTC): the final figures
 
 The same 200 never-seen sentences, Qwen3 4B on this computer, four new blind readers.
 
