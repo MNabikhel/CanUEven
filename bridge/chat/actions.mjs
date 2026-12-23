@@ -18,6 +18,7 @@ import { privacyOf, ZH as PRIVACY_ZH } from '../glasses/privacy.js';
 import { wordsIn } from '../glasses/language.js';
 import { caught } from '../panel/caught.js';
 import { look as lookNow } from './state.mjs';
+import { OFF } from '../features/off.mjs';
 
 /** With a cloud service that builds apps, these spend money: a press (design 4.4). */
 const SPENDS = new Set(['apps.build', 'apps.change', 'apps.repair']);
@@ -83,7 +84,7 @@ async function onApp(hands, id, values, fn) {
   const found = appsMeant(hands.state, values.app, hands.at);
   if (found.length === 1) {
     // off means off: it is not read, opened or changed
-    if (hands.state.off?.has(`app:${found[0].id}`)) return { ...offSaid(found[0].name), place: 'assistant.may' };
+    if (hands.state.off?.includes(`app:${found[0].id}`)) return { ...offSaid(found[0].name), place: 'assistant.may' };
     return fn(found[0]);
   }
   if (!found.length) return say('I do not see which app you mean. Say its name.', '不知道是哪个应用。请说出它的名字。', { place: 'apps.list' });

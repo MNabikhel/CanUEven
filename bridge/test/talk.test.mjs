@@ -106,3 +106,48 @@ test('lengths and times of day that were read as something else', () => {
     assert.deepEqual([got?.h, got?.m, got?.half], [h, m, 'exact'], t);
   }
 });
+
+test('forget, delete notes, a gate code, and a point that is not a minute', async () => {
+  const { touchRequest } = await import('../features/touch.mjs'), { keptRequest } = await import('../features/kept.mjs'), { timerRequest } = await import('../features/timers.mjs');
+  assert.equal(touchRequest('Forget everything I told you')?.do, 'forget');
+  assert.equal(touchRequest('忘掉我告诉你的一切')?.do, 'forget');
+  assert.equal((await import('../answers.mjs')).spokenAgain('Forget what I just said'), 'new');   // after "the last note", which comes first
+  for (const t of ['Delete all my notes', 'delete my notes', '删除所有笔记', '把我的笔记全部删掉']) assert.equal(keptRequest(t)?.do, 'deleteAll', t);
+  for (const t of ['Remember the gate code 4471', 'remember my locker number 112']) assert.equal(keptRequest(t)?.do, 'keep', t);
+  for (const t of ['记住单词的方法有哪些', 'remember the day we met', 'remember the Alamo']) assert.notEqual(keptRequest(t)?.do, 'keep', t);
+  assert.equal(timerRequest('给我加一分'), null);
+  assert.equal(timerRequest('给红队加两分'), null);
+  assert.equal(timerRequest('加一分钟')?.do, 'add');
+  assert.equal(timerRequest('计时器加一分')?.do, 'add');
+});
+
+test('said as people say it: a correction, "um", half two, a remark after, the reason first', async () => {
+  const { timerRequest } = await import('../features/timers.mjs'), { keptRequest } = await import('../features/kept.mjs'), { saidItems } = await import('../features/basics.mjs');
+  const is = (said, want) => { const got = timerRequest(said); for (const [k, v] of Object.entries(want)) assert.equal(got?.[k], v, `${said}: ${k}`); };
+  is('remind me at three, no, four, to ring Gary', { h: 4, label: 'ring Gary' });
+  is('set a timer for ten, um, minutes', { do: 'start', seconds: 600 });
+  is('remind me at twelve thirty I mean twelve fifteen about lunch duty', { h: 12, m: 15, label: 'lunch duty' });
+  is('remind me at half two to ring the school', { h: 2, m: 30 });
+  is('cancel the tablets reminder, he has already had them', { do: 'stop', name: 'tablets' });
+  is('what reminders do I have', { do: 'show' });
+  is('Make the eggs one two more minutes', { do: 'add', seconds: 120, name: 'eggs' });
+  is('add two minutes to the eggs one', { do: 'add', seconds: 120, name: 'eggs' });
+  is('Nut allergy on table four, remind me in ten minutes', { do: 'start', seconds: 600, label: 'Nut allergy on table four' });
+  for (const t of ['note the isolator is off', 'write down his blood pressure was 140 over 90', 'note for the Acme invoice, it is overdue']) assert.equal(keptRequest(t)?.do, 'keep', t);
+  assert.notEqual(keptRequest('note the difference between affect and effect is')?.do, 'keep');
+  assert.deepEqual(saidItems('um, milk, eggs'), ['milk', 'eggs']);
+});
+
+test('timers and lists as a second wearer tried them', async () => {
+  const { makeTools } = await import('../glasses/index.js');
+  let at = 1e12, shown = '';
+  const t = makeTools({ draw: (x) => { shown = x; }, home: (x) => { shown = x || 'home'; }, now: () => at });
+  const start = (seconds, label) => t.take({ kind: 'timer', do: 'start', seconds, label, lang: 'en' }), say = (tool) => { t.away(); t.take({ kind: 'timer', lang: 'en', ...tool }); };
+  const pass = (s) => { for (let i = 0; i < s; i++) { at += 1000; t.tick(); } };
+  start(600, 'rice'); start(60, 'tea'); pass(62);
+  say({ do: 'stop' });
+  assert.match(shown, /Tea: stopped/, '"stop" stops the one that rings');
+  say({ do: 'show' }); assert.match(shown, /^Rice/);
+  say({ do: 'add', seconds: -900 }); pass(2); say({ do: 'undo' });
+  assert.match(shown, /^Back: Rice/, 'taking off too much is taken back');
+});

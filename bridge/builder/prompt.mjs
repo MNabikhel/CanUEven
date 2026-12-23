@@ -124,10 +124,12 @@ function hearsIn(lines) {
 // A wish for something the wearer tells: then the one example of a small model is the app that listens
 const TELLS = /\b(?:says?|tells?|speak|talk|dictate|call out|log|notes?|notebook|write down|jot|lists?|records?|diary|journal|spen[dt]|expenses?|names?|who|remember)\b|[说說讲講记記]|告[诉訴]|清[单單]|花了/i;
 const example = (n) => `# A complete answer\n\nThe wish: ${EXAMPLES.split('\n\nThe wish: ')[n]}`;
+// The table of limits is the longest part a small model can do without: the trial run tells it when an app goes over one.
+const fewLimits = (text) => text.replace(/\n## Limits\n[^]*?(?=\n## )/, '\n## Limits\n\nHalf a second of work for each call (waiting for `await g...` does not count). An app that hangs is stopped.\n');
 /** short: for a model on this computer, which has less room: one of the examples, the one nearest to the wish. */
 /** A model on this computer is told the names of the choices, so it is not told how to fetch them: it has less room. */
-const ownApi = () => theApi().replace(/^\| `await g\.choices\(.*\n/m, '').replace('`g.use`, `g.choices`, `g.has`', '`g.use`, `g.has`');
-export const instructions = ({ short = false, wish = '' } = {}) => `${RULES}${short ? ownApi() : theApi()}\n\n${HEARS_PART}\n\n${short ? example(TELLS.test(wish) ? 4 : 1) : EXAMPLES}`;
+const ownApi = () => theApi().replace(/^\| `await g\.choices\(.*\n/m, '').replace('`g.use`, `g.choices`, `g.has`', '`g.use`, `g.has`').replace(' It asks the wearer nothing: offer what needs it only then.', '');
+export const instructions = ({ short = false, wish = '' } = {}) => `${RULES}${short ? fewLimits(ownApi()) : theApi()}\n\n${HEARS_PART}\n\n${short ? example(TELLS.test(wish) ? 4 : 1) : EXAMPLES}`;
 
 // All are run by the checks (test/builder.test.mjs), like any app a model writes.
 export const EXAMPLES = ours('./examples.md').trim();
