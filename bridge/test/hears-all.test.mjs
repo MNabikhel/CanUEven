@@ -205,6 +205,18 @@ When was the last time I saw Anna?
 我上次见小明是什么时候
 我上次给妈妈打电话是什么时候
 我多久没见妈妈了`,
+  'home-by': `When can I go home
+I need 45 minutes for the budget
+I need twenty minutes for email
+I leave at 6 today
+I leave at half past five today
+Something came up for 30 minutes
+我几点能下班
+预算要花45分钟
+我需要20分钟回邮件
+我什么时候能走
+我今天6点下班
+临时有事30分钟`,
   'habits': `I did my workout
 I read ten pages
 I went for a walk
