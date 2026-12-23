@@ -75,45 +75,40 @@ In "What was tested, and what was not": the memory was checked with stand-ins fo
 glasses or speech.
 
 
-## Where it stands (2026-12-22, late)
+## Where it stands (2026-12-23, about 00:50 UTC)
 
-`claude/lane-assistant` at 9b38dc0 is joined. The full `npm test` passed on the joined code: 2796 checks, 0 failed.
-The development branch at 86bd502 is newer and is **not** joined: trying it conflicts in 18 files, most of them between
-other lanes' work (the new look and the assistant). That join was left to lane-joined, as the main chat said.
+`claude/lane-assistant` with the development branch and the new look is joined (its commits made after this join are not). The full `npm test` passed on the joined code: 3043 checks, 0 failed. The memory screen was looked at
+in Chromium in the new look, English and Chinese, 390 and 1440 wide: no sideways scrolling, no errors in the page.
 
 ### Looked at by helpers who did not build it
 
-- A made-up week as a wearer: thirteen faults, fixed (`test/memory.test.mjs`).
-- lane-promises' checks from outside (`test/promises-memory.test.mjs`): eight faults, fixed.
-- A second privacy check (`test/review-memory.test.mjs`): ten faults, fixed.
+- A made-up week as a wearer: thirteen faults (`test/memory.test.mjs`).
+- lane-promises from outside: eight faults (`test/promises-memory.test.mjs`).
+- A second privacy check: ten (`test/review-memory.test.mjs`).
+- Three fresh readers, told only the promises: seven, five and two (`test/reader-memory`, `reader2-memory`,
+  `reader3-memory`). The third found no private thing getting in or out.
 
-The repairs of the last two have had no second look by someone else.
+All are fixed, each with a check.
 
-### Tried, and not
+### Not tried
 
-Tried with stand-ins for the model, speech and Work IQ. Not tried: a real model, real connected or cloud services, real
-speech, glasses, the simulator, a phone, Windows, a Mac, GitHub's runs. A recalled line holding an order was not tried
-against a model that obeys it.
+A real model, real connected or cloud services, real speech, glasses, the simulator, a phone, Windows, a Mac, GitHub's
+runs. A recalled line holding an order was not tried against a model that obeys it.
 
 ### Known limits
 
-- Secrets are recognised by wording. New ways of saying one will get through.
+- Secrets are recognised by wording. New ways of saying one will get through ("my pin is", then the number as a
+  sentence of its own, is one).
+- "Don't remember what I am about to say" does not stop the next sentence being remembered.
+- "Delete that" right after a timer or a list takes back the remembered sentence, not the timer or the item; the reply
+  names what was deleted.
 - An app that was allowed lines can keep a short piece or a rewording of them.
 - Lines an app shows are not held back on a connection that is not encrypted.
-- The `own:memory` tick under "What the assistant may use" has no screen.
-- The cloud tick for memory is under My things.
+- The `own:memory` tick under "What the assistant may use" has no screen of its own here.
 - With `LOG_TEXT=1`, once a remembered line has been put beside a question, no text of that conversation is printed.
-- Two orders in one sentence are remembered without their answers.
 - A line said into an app while speech is being turned into text can still be written after "delete all".
-- The Home card that asks "Shall I remember what you say?" is lane-firstday's (`panel/memory-ask.js`); without it the
-  switch is only under My things.
+- Two checks of other lanes depend on the time of day (near midnight UTC).
 
 One line outside this lane's files matters to the joiner: `builder/check.mjs` `readProblems` lets an app ask for
-`memory`, which is CanUEven's own and not a connected service.
-
-### Checks that depend on the clock
-
-After "off means off" the full `npm test` was run with `TZ=Asia/Tokyo`: 2795 passed, 2 failed. Those two
-(`showcase.test.mjs`: "Look Up: by day ..." and "The evening of the wearer ...") pass here in UTC. Near midnight UTC,
-`builder.test.mjs` "drawn screens: the four examples ..." and `connectors.test.mjs` "nothing is connected ..." fail
-with or without the memory's changes, and pass in the Tokyo run. None of the four is in the memory's code.
+`memory`, which is CanUEven's own and not a connected service. `memory/find.mjs` builds its word lists at first use,
+because `features/kept.mjs` now loads the apps and so the memory again.
