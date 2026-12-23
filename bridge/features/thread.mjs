@@ -147,7 +147,7 @@ export function follow(text, ctx) {
   if (DONE.test(s)) return onTimer((it) => (zh ? `${it}还有多久` : `how long is left on ${it}`));
   if ((got = STOP.exec(s))) {
     const word = got[1] ?? got[2] ?? got[3] ?? got[4] ?? '';
-    const does = /pause|hold|暂停|暫停/u.test(word) ? ['pause', '暂停'] : /resume|continue|unpause|继续|繼續/u.test(word) ? ['resume', '继续'] : /restart/u.test(word) ? ['restart', '重置'] : ['stop', '停止'];
+    const does = /resume|continue|unpause|继续|繼續/u.test(word) ? ['resume', '继续'] : /pause|hold|暂停|暫停/u.test(word) ? ['pause', '暂停'] : /restart/u.test(word) ? ['restart', '重置'] : ['stop', '停止'];
     if (t.kind === 'timer') return onTimer((it) => (zh ? `${does[1]}${it}` : `${does[0]} ${it}`));
     if (t.kind === 'reminder' && does[0] === 'stop' && t.label) return { say: zh ? `取消提醒${t.label}` : `cancel the reminder about ${t.label}` };   // that asks for its tap
     return t.kind === 'other' || t.kind === 'app' ? null : notThis('timer', (it) => (zh ? `${does[1]}${ref(it, running, zh)}` : `${does[0]} ${ref(it, running, zh)}`));
