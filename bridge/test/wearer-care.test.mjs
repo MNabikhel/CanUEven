@@ -55,8 +55,16 @@ test('a list that made room comes back by its name, and nothing is added to or d
   assert.match(screen, /^Packing list[\s\S]*socks/);
   const there = { about: tools.about ?? { kind: 'list', title: 'Packing list', items: [{ text: 'socks' }] }, has: ['list'], timers: [], last: null, apps: [] };
   const got = meaning('delete the shopping list', there);
-  assert.equal(got.tool, undefined);
-  assert.match(got.reply, /^Nothing was deleted/);
+  // the list that was named, not the one shown, and only after a tap
+  assert.deepEqual(got.tool, { kind: 'list', do: 'change', clear: true, ask: true, name: 'shopping' });
+  say(got.tool);
+  assert.match(screen, /Shopping list[\s\S]*Tap/);
+  assert.doesNotMatch(screen, /Packing/);
+  tools.down();                                                        // not a tap: it is left as it was
+  say({ kind: 'list', ...toolRequest('show my shopping list') });
+  assert.match(screen, /milk[\s\S]*bananas/, 'nothing was deleted');
+  say({ kind: 'list', ...toolRequest('show my packing list') });
+  assert.match(screen, /^Packing list[\s\S]*socks/);
   say({ kind: 'list', do: 'start', title: 'Shopping list', items: ['apples'] });
   say({ kind: 'list', do: 'undo' });
   assert.match(screen, /^Back as it was: Packing list[\s\S]*socks/);
