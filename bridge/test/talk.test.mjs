@@ -495,6 +495,28 @@ test('"undo", "撤销" take back the order just given and nothing older; "never 
     assert.match(r.reply, /Taken back|撤销了/, said); assert.equal(await keptByApp(), 0, said); assert.equal(r.tool?.do, 'visit');
     assert.doesNotMatch((await say(said)).reply, /^(?:OK\.|好的。)$/, `${said} twice`); assert.equal(await keptByApp(), 0);
   }
+  // an add that could not be saved: "take it back" says that nothing was changed, not "OK"
+  await say('I just watered the plants'); const had = await keptByApp();
+  const block = path.join(dataDir, 'apps', 'last-time', `data.json.${bridge.pid}.new`); fs.mkdirSync(block); fs.writeFileSync(path.join(block, 'x'), 'x');
+  assert.match((await say('I just watered the plants')).reply, /not saved/);
+  fs.rmSync(block, { recursive: true });
+  assert.match((await say('take it back')).reply, /Nothing was changed/); assert.equal(await keptByApp(), had);
+  // undo said again and again after only a question never reaches the timer from before
+  await clear(); await say('set a pasta timer for ten minutes');
+  for (const said of ['撤回', 'undo', 'take that back']) {
+    await say('why are bananas good for you');
+    for (const again of [1, 2, 3]) { await say(said); assert.deepEqual(timers(), ['pasta'], `${said} ${again}`); }
+  }
+  await clear();
+  // two times in one Chinese sentence are two reminders, no app takes the second half, and undo takes both
+  for (const [said, back] of [['提醒我下午两点和四点喝水', '撤回'], ['下午两点和四点提醒我喝水', 'take that back']]) {
+    await clear(); const r = await say(said); tools.away();
+    assert.deepEqual(tools.timers.map((x) => x.label), ['喝水', '喝水'], `${said}: ${r.reply}`);
+    assert.match(r.reply, /14:00[\s\S]*16:00/, said);
+    assert.doesNotMatch(r.reply, /泡茶/, said);
+    await say(back); tools.away(); assert.equal(tools.timers.length, 0, back);
+  }
+  await clear();
   // only looked at: nothing was changed, and that is said
   await say('when did I last water the plants'); assert.match((await say('take that back')).reply, /Nothing was changed/);
 });

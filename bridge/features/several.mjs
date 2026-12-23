@@ -106,7 +106,9 @@ const ZH_WHEN = `(?!一点(?![钟半一三去开打给接拿取交买做看回�
 const ZH_BETWEEN = '(?:\\s*[，,、；;。]\\s*(?:(?:然后|还有|另外|并且?|再)[，,]?)*|\\s*(?:然后|还有|另外|并且|和|再))';
 const ZH_REMIND = '(?:(?:再)?(?:提醒|叫)我(?:一下)?)';
 
-function zhReminders(s, one) {
+function zhReminders(said, one) {
+  // "下午两点和四点提醒我喝水": the times before the verb
+  const s = said.replace(new RegExp(`^(${ZH_WHEN}(?:和${ZH_WHEN})+)(${ZH_REMIND})`, 'u'), '$2$1');
   const head = s.match(new RegExp(`^(?:(?:记得|别忘了)[，,]?)?(?:${ZH_REMIND}|(?=${ZH_WHEN}${ZH_REMIND}))[，,:：\\s]*`, 'u'));
   if (!head) return null;
   const rest = s.slice(head[0].length);
@@ -118,6 +120,8 @@ function zhReminders(s, one) {
       return { part: piece, when: got[1], what: tidy(got[2]) };
     });
     for (let i = read.length - 2; i >= 0; i--) read[i].what ||= read[i + 1].what;
+    // "下午两点和四点": both in the afternoon
+    for (let i = 1; i < read.length; i++) if (read[i - 1].when.startsWith('下午') && /^[\d一二两三四五六七八九十]/u.test(read[i].when)) read[i].when = `下午${read[i].when}`;
     return all(read.map((r) => ({ part: r.part, as: `提醒我${r.when}${r.what}` })), one);
   }
   const pieces = rest.split(new RegExp(`(?<=${ZH_AT})${ZH_BETWEEN}`, 'u'));

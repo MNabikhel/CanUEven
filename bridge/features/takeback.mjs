@@ -25,7 +25,8 @@ let lastAsked;                             // when the last sentence was a quest
 /** After every sentence. done: { feature, tools } of an order, or null for anything that was answered. */
 export function noteOrder(done, ctx) {
   lastAsked = done ? undefined : ctx?.about?.last?.at;
-  just = done?.tools.length ? { ...done, at: Date.now(), before: ctx.about?.last?.at, has: ctx.has ?? [] } : null;
+  // a sentence an app was given counts also when nothing came of it (not saved): "take it back" is about that one
+  just = done && (done.tools.length || done.feature === 'hears') ? { ...done, at: Date.now(), before: ctx.about?.last?.at, has: ctx.has ?? [] } : null;
 }
 
 // the orders that only a tap makes real: every word that calls something off drops these
@@ -127,7 +128,11 @@ export default {
     const nothing = !real.length;                                           // done already, and only "undo" takes that back
     const [first, ...rest] = real.filter((d) => d.tool);
     // "cancel that" with nothing just ordered: a bare "OK" would sound as if an older timer were gone
-    if (nothing && !CLOSES.test(asked.phrase)) { return { reply: said((ctx.about?.timers ?? ctx.timers ?? []).length ? SAY.timer : SAY.unchanged) }; }
+    if (nothing && !CLOSES.test(asked.phrase)) {
+      // "undo" said once more after this reaches nothing older either
+      if (asked.undo) just = { at: Date.now(), feature: 'takeback', tools: [{ kind: 'kept', do: 'show' }], has: [] };
+      return { reply: said((ctx.about?.timers ?? ctx.timers ?? []).length ? SAY.timer : SAY.unchanged) };
+    }
     const reply = nothing ? said(SAY.ok) : [...new Set(real.map((d) => said(d.say)))].join(' ');
     // once taken back, the same words again must not bring it back, nor reach an older one
     just = { at: Date.now(), feature: 'takeback', tools: [{ kind: 'kept', do: 'show' }], has: [] };
