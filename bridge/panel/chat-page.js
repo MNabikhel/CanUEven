@@ -94,7 +94,7 @@ export function markPlaces(doc = document) {
 
 /** page: $(id), go(name), openTool(tool), post(route, body), changed(), way(kind), cloudBuild() (do wishes for apps
  *  go to a cloud service?). Answers the chat, or throws: then the page stays as it is without one. */
-export function mountChat({ $, go, openTool, post, changed, way, cloudBuild }) {
+export function mountChat({ $, go, openTool, heldList, post, changed, way, cloudBuild }) {
   const screen = () => ['home', 'try', 'apps', 'things', 'connectors', 'settings'].find((id) => !$(id).hidden) ?? 'home';
   const at = () => {
     markPlaces();
@@ -114,6 +114,7 @@ export function mountChat({ $, go, openTool, post, changed, way, cloudBuild }) {
     host, at, language: pageLanguage,
     go: (name, { app } = {}) => { go(app ? `app-${app}` : name); markPlaces(); },
     tool: (tool) => { go('try'); return openTool(tool); },
+    heldList,
     shows: (words) => Boolean(words) && $('say').textContent.includes(words),
     confirm: async (entry) => {
       const connect = entry.kind === 'connect', lang = pageLanguage();
