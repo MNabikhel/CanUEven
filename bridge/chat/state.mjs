@@ -50,6 +50,7 @@ export async function look(hands, { language = 'en', now = Date.now() } = {}) {
     company: answers === 'claude' ? 'Anthropic' : answers === 'chatgpt' ? 'OpenAI' : '',
     answers, ai: modelReady && where !== 'none' ? answers : 'none',
     modelSays: modelReady ? '' : health.llm?.error ?? '',
+    noCredit: health.llm?.code === 'no credit',
     lm: lmOf(answers, view), modelReady, modelTooBig: Boolean(view.model?.tooBig), workIq: Boolean(settings.workIq?.on),
     step: 'daily', trouble: '',
     hearing: health.stt?.ok ? 'ready' : health.stt?.loading ? 'downloading' : 'trouble',
