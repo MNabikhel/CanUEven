@@ -178,9 +178,9 @@ test('words found anywhere start nothing', async () => {
 
 test('switched off: not asked, not named to a model, not changed, and it is said', async () => {
   setUse(folder, `service:${T}`, false);
-  let r = await say('find the Berlin offer in Notion and in Todoist'); assert.ok(calls().every((x) => x[0] === 'Notion')); assert.match(r.reply, /Todoist is switched off/); assert.doesNotMatch(sentOut(), /\[Todoist\]/);
+  let r = await say('find the Berlin offer in Notion and in Todoist'); assert.ok(calls().every((x) => x[0] === 'Notion')); assert.match(r.reply, /Switched off for the assistant: Todoist/); assert.doesNotMatch(sentOut(), /\[Todoist\]/);
   notion.calls.length = 0; r = await say('What do I have about the Berlin offer?'); assert.equal(calls().length, 1);
-  asked.length = 0; for (const q of ['In Todoist, find the offer', 'In Todoist, add milk']) assert.match((await say(q)).reply, /Todoist is switched off[^]*What the assistant may use/); assert.equal(asked.length, 0); assert.equal(todoist.calls.length, 0);
+  asked.length = 0; for (const q of ['In Todoist, find the offer', 'In Todoist, add milk']) assert.match((await say(q)).reply, /Switched off for the assistant: Todoist[^]*What the assistant may use/); assert.equal(asked.length, 0); assert.equal(todoist.calls.length, 0);
   // switched off between the question and the tap
   const { tool } = await say('In Notion, add milk'); setUse(folder, `service:${N}`, false); assert.equal((await tap(tool.id)).ok, false); assert.equal(calls().length, 1);
   // an app that has a yes for it
@@ -190,7 +190,7 @@ test('switched off: not asked, not named to a model, not changed, and it is said
 test('the calendar and the to-do list obey their switch also when they are asked alone', async () => {
   await c.addExample(); setUse(folder, 'service:example', false);
   try {
-    for (const q of ['What is on my calendar tomorrow?', 'What is on my to-do list?', 'Add milk to my to-do list', 'Am I free at three?']) { const r = await say(q); assert.match(r.reply, /Sample is switched off/, q); assert.equal(r.tool, undefined, q); }
+    for (const q of ['What is on my calendar tomorrow?', 'What is on my to-do list?', 'Add milk to my to-do list', 'Am I free at three?']) { const r = await say(q); assert.match(r.reply, /Switched off for the assistant: Sample/, q); assert.equal(r.tool, undefined, q); }
     assert.match((await say('我明天有什么安排？')).reply, /已关闭/);
     assert.equal(await say('When is my dentist appointment?'), null);
     setUse(folder, 'service:example', true); assert.match((await say('What is on my calendar tomorrow?')).reply, /Dentist/);
