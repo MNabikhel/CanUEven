@@ -240,3 +240,18 @@ test('clocks that agree: the line about the clock does not stand in the way of "
   assert.equal(right.elements['c-clock']?.className, 'ok');
   assert.equal(late.elements['c-clock']?.className, 'ok', 'the phone slept between the question and the answer');
 });
+
+test('a cloud service that could not be reached is asked again after the computer slept, whose other clock stood still', async (t) => {
+  const clock = clockOf(t), passed = performance.now();
+  t.mock.method(performance, 'now', () => passed);
+  let up = false;
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    if (!up) throw new TypeError('fetch failed');
+    return new Response(JSON.stringify(String(url).endsWith('/models') ? { data: [{ id: 'gpt-x' }] } : { id: 'gpt-x' }), { headers: { 'content-type': 'application/json' } });
+  });
+  const ai = openAiCompatible({ name: 'OpenAI', cloud: true, url: 'https://api.openai.example/v1', apiKey: 'sk-made-up', wanted: 'gpt-x', maxTokens: 100 });
+  await assert.rejects(ai.model(), /Can't reach OpenAI/);
+  up = true;
+  clock.set(8 * HOUR);
+  assert.equal((await ai.model()).id, 'gpt-x');
+});
