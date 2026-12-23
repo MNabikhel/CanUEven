@@ -2,6 +2,7 @@
 // only. Nothing here is written to a file, and the log gets "chat: <action id>" and nothing else.
 import { setupHelp, setupNear, TITLES } from './setup.mjs';
 import { here } from './here.mjs';
+import { walkTo } from './walk-to.mjs';
 import { ACTIONS, WRONG, checked, kindOf, offSaid } from './actions.mjs';
 import { makeAssistant } from './assistant.mjs';
 import { makeBacks } from './back.mjs';
@@ -25,6 +26,8 @@ export const FIXED = {
   key: say('That was a key. It was not sent or saved. Choose who it is from, then paste it there.', '这是一个密钥，没有发送，也没有保存。请先选好是哪家的，再粘贴到那里。'),
   dontKnow: say("I don't know that, and I won't guess.", '这个我不知道，也不乱猜。'),
   noAnswer: say('That got no answer.', '没有得到回答。'),
+  there: say('Here it is. Set it on this screen.', '在这里。请在这个页面上设置。'),
+  cannot: say("I can't do that here.", '这件事我在这里做不到。'),
   didYouMean: say('Is this what you meant?', '你问的是这个吗？'),
   setUp: say('I can help with setting up now. Other questions need an AI first.', '现在可以帮你设置。其他问题要先有 AI。'),
   stopped: say('Stopped.', '已停止。'),
@@ -246,6 +249,10 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       const c = checked('apps.change', { app: at.app, change: text.slice(0, 600) });
       if (c) return perform(c, context);
     }
+
+    // a wish about something on a screen: it is opened there, and nothing is changed for the person
+    const to = walkTo(text);
+    if (to) return keep(newLine({ said: text, text: pick(language, to.place ? FIXED.there : FIXED.cannot), ...(to.place ? { show: { place: to.place } } : {}) }));
 
     // set-up help is written down: it needs no model, and no model words it
     const topic = setupHelp(text);
