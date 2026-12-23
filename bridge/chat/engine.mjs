@@ -4,6 +4,7 @@ import { setupHelp, setupNear, TITLES } from './setup.mjs';
 import { here } from './here.mjs';
 import { walkTo } from './walk-to.mjs';
 import { ours, aboutUs } from './ours.mjs';
+import { NAMES } from './names.mjs';
 import { MAP, nearest, entryAt } from './map.mjs';
 import { paperWish } from './papers.mjs';
 import { languageOf } from './language.mjs';
@@ -181,7 +182,7 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     return keep(newLine({ said, text: `${pick(language, on ? FIXED.keepNote : FIXED.notesOff)}\n“${words_}”`,
       choose: [{ label: pick(language, on ? FIXED.keep : FIXED.turnAndKeep), do: { action: 'note.keep', values: { text: words_ } } }] }));
   }
-  const placeButton = (e, language) => ({ label: script(language, language === 'en' ? e.does : e.zh[0]), do: { action: 'map.show', values: { id: e.place } } });
+  const placeButton = (e, language) => ({ label: script(language, NAMES[e.place]?.[language === 'en' ? 0 : 1] ?? e.does), do: { action: 'map.show', values: { id: e.place } } });
   /** A passage that may not be what was meant: asked, with two more to press. */
   function unsure(line, id, text, state, language) {
     const more = found(text, state, 3).map((f) => f.id).concat('first-step', 'what-can-you-do').filter((x) => x !== id && words(x, state, language));

@@ -400,8 +400,8 @@ describe('the routes of the real bridge', () => {
   });
 
   test('a typed timer is answered in one line', async () => {
-    assert.equal((await said('give me ten minutes for the pasta')).line.text, 'Timer 10:00, pasta');
-    assert.equal((await said('计时十分钟', 'zh')).line.text, '计时 10:00');
+    assert.equal((await said('give me ten minutes for the pasta')).line.text, 'Timer 10:00, pasta\nRuns while this page is open.');
+    assert.equal((await said('计时十分钟', 'zh')).line.text, '计时 10:00\n页面打开时才会计时。');
   });
 });
 
@@ -586,7 +586,7 @@ test('a press says which button to press, or that nothing is connected', async (
     assert.deepEqual([line.text, line.press, line.show], [text, undefined, undefined], action);
   }
   let line = await say('notes.delete');
-  assert.deepEqual([line.text, line.press.place], ['Each note has a "Delete" button under it. With two or more, "Delete all notes" is below them.', 'things.notes']);
+  assert.deepEqual([line.text, line.press.place], ['Press "Delete" under a note, or "Delete all notes" below them. With no notes there is nothing to delete.', 'things.notes']);
   assert.match((await say('notes.delete', 'zh')).text, /“删除”.*“删除全部记事”/);
   world.services = [{ id: 's1', name: 'Sample', kind: 'example' }];
   line = await say('connect.remove');

@@ -170,6 +170,7 @@ const little = (text, code) => (text.toLowerCase().match(/[\p{L}'’]+/gu) ?? []
 /** Did a translation come, or nonsense? It has to be in the letters of its language, and not be
  *  the sentence itself given back. (A name or one word can be the same in both.) */
 export function looksRight(text, source, from, to) {
+  if (/<\|/.test(text) || (/^\s*[{\[}\]]/.test(text) && !/^\s*[{\[}\]]/.test(source))) return false;      // a model's own marks, or broken JSON
   text = text.replace(/\S+@\S+|\bhttps?:\S+|\bwww\.\S+|\b(?:wi-?fi|app|email|sms|usb|pdf|gps|atm|km|kg|cm|ml)\b/giu, ' ');     // written the same everywhere
   const all = text.match(/\p{L}/gu) ?? [];
   if (!all.length) return /\d/.test(text) && source.trim().split(/\s+/).length <= 5 || /@|https?:|www\.|\d/.test(source);

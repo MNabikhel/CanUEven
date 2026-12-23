@@ -441,7 +441,8 @@ export const ACTIONS = {
     done: done('It is being changed.', '正在修改。'), holds: (s) => s.building > 0,
     run: (hands, values) => onApp(hands, 'apps.change', values, async (app) => {
       const before = await stamp(hands, app.id);
-      const { id } = await call(hands, 'POST', 'own-apps-change', { id: app.id, request: values.change });
+      const { id, same } = await call(hands, 'POST', 'own-apps-change', { id: app.id, request: values.change });
+      if (same) return say('It is already like that.', '已经是这样了。');
       return { ...BEING_BUILT, work: { id }, job: { id, change: true }, change: id === app.id ? changing(hands, id, before) : undefined };
     }),
   },
@@ -570,7 +571,7 @@ export const ACTIONS = {
   'apps.builder': press('apps.build', 'N2', 'Let a cloud service build the apps', say('Choose who builds apps', '选择谁来做应用'), { holds: (s) => s.builder === 'cloud', done: done('Apps are built by the cloud service now.', '应用现在由云端服务来做。') }),
   'notes.delete': press('things.notes', 'N13', 'Delete notes', say('Delete notes', '删除笔记'), {
     // how many notes there are is not the chat's to read (server.mjs), and "Delete all notes" is there from two on
-    en: 'Each note has a "Delete" button under it. With two or more, "Delete all notes" is below them.', zh: '每条记事下面都有“删除”按钮。有两条以上时，最下面还有“删除全部记事”。',
+    en: 'Press "Delete" under a note, or "Delete all notes" below them. With no notes there is nothing to delete.', zh: '按某条记事下面的“删除”，或最下面的“删除全部记事”。没有记事时，就没有可删的。',
   }),
   'connect.calendar': press('connect.calendar', 'N7', 'Connect a calendar', say('Connect a calendar', '连接日历'), { holds: (s) => s.calendar, done: done('Your calendar is connected.', '日历已连接。') }),
   'connect.service': press('connect.add', 'N8', 'Connect a service such as a to-do list', say('Connect a service', '连接服务'), { holds: (s) => s.names.services.length > 0, done: done('It is connected.', '已经连接好。') }),

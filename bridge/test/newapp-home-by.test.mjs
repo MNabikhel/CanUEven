@@ -266,7 +266,7 @@ test('"leave at six" said at night is the evening, and "6 am" stays the morning'
   const a = await started(world()), { parts } = await import('../glassapps/spoken.mjs');
   const g = { parts: (s) => { const p = parts(s, at(1)); return { ...p, times: p.times.map((t) => new Date(t)) }; } };
   assert.deepEqual(plain(a.inside.takeApart(g, 'leave at six')), [{ leave: 18 * 60 }]);
-  assert.deepEqual(plain(a.inside.takeApart(g, 'leave at 6 am')), [{ leave: 6 * 60 }]);
+  assert.deepEqual(plain(a.inside.takeApart(g, 'leave at 6 am')), [{ leave: 30 * 60 }]);   // said at 01:00 on the fixture's clock: the next 6 am
 });
 
 test('what came up yesterday is gone also when the app was open over midnight', async () => {

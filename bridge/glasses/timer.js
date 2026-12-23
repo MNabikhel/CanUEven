@@ -153,7 +153,7 @@ export default {
       if (!back) return tell(fill(w().tooMany, { n: MOST }));
       const late = due();                                                  // its time has passed meanwhile: it rings now, and says how long ago
       if (late && !ringing()) late.rang = now();
-      if (!timers.length || !back.length) return tell(w().asWas);
+      if (!timers.length || !back.length) return tell(it.did === 'start' && lang !== 'en' ? '已撤回。' : w().asWas);     // a new one is taken back, not restored
       if (back.length > 1) return showAll({ head: w().asWas });
       view = { at: back[0].id, one: true, said: fill(w().back, { n: nameOf(back[0]) }), until: now() + SAID_MS };
       return open();

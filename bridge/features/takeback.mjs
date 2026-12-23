@@ -11,6 +11,7 @@ import { reminderDone, withdrawReminder } from './reminders.mjs';
 import { pictureHeld } from './photo.mjs';
 import { takeHeard } from './hears.mjs';
 import { cancelWord, undoWord } from './calledoff.mjs';
+import { UNDO, ZH_UNDO } from '../talk/timer.mjs';
 
 const PHRASE = /^(?:(?:oh|ok|okay|no|nah|yeah|actually|wait|sorry|um+|uh+)[,.!\s]+|(?:哦|啊|哎呀?|嗯)[，,。\s]*)*(never ?mind|cancel that|forget that|scratch that|不用了|取消|撤回|撤销|撤銷|撤消|算了)(?: please)?[吧啦了]?[.!?。！？\s]*$/iu;
 const BACK = /^(?:(?:oh|ok|okay|no|nah|yeah|actually|wait|sorry|um+|uh+)[,.!\s]+|(?:哦|啊|哎呀?|嗯)[，,。\s]*)*(scrap (?:that|it|this))(?: please)?[.!?。！？\s]*$/iu;    // only after an app's addition, or a question
@@ -21,6 +22,25 @@ const CHANGES = { timer: ['start', 'stop', 'pause', 'resume', 'restart', 'add', 
 
 let just = null;                           // what the last sentence ordered: { at, feature, tools, before, has }, or null
 let lastAsked;                             // when the last sentence was a question: the tools' last change as it was then
+
+/**
+ * The one thing "undo" may take back: what the sentence just before really did. Every sentence that arrives takes it
+ * (and so clears it), whoever answers; only a sentence that changed something puts one back (noteDeed, server.mjs).
+ */
+let lastDeed = null;
+export function takeDeed() {
+  const was = lastDeed && Date.now() - lastDeed.at <= JUST_NOW_MS ? lastDeed : null;
+  lastDeed = null;
+  return was;
+}
+export function noteDeed(tools) { if (tools.some((t) => !['show', 'undo'].includes(t.do))) lastDeed = { at: Date.now() }; }
+
+/** "undo", "put it back", "撤回", with "no," or "actually" before it. "put the milk back" is an order for a list. */
+function asksBack(text) {
+  const s = String(text ?? '').toLowerCase().replace(/[’‘]/g, "'").replace(/[.!?。！？\s]+$/u, '').replace(/^(?:(?:actually|no|nah|wait|oops|sorry|please|just|ok(?:ay)?|oh|um+)(?![\w'])[,.!\s]*|(?:不对|错了|等等|哎呀?)[，,。\s]*)+/u, '');
+  if (/\bthe (?![\w' -]*timer)[\w' -]+ back$/.test(s)) return false;
+  return Boolean(s) && (/^(?:scrap|bin|remove|delete) (?:that|it)$/.test(s) || UNDO.test(s) || ZH_UNDO.test(s) || /^(?:撤销|撤消|撤回)/u.test(s));
+}
 
 /** After every sentence. done: { feature, tools } of an order, or null for anything that was answered. */
 export function noteOrder(done, ctx) {
@@ -37,8 +57,9 @@ const SAY = {
   taken: ['Taken back.', '撤销了。'], back: ['Back as it was.', '已恢复。'], notSet: ['Not set.', '没有设置。'], stays: ['Not removed.', '没有删除。'],
   notKept: ['Not kept.', '没有记下。'], kept: ['It is already kept. To remove it, say "forget that".', '已经记下了。要删除，请说“忘掉这个”。'],
   set: ['That reminder is already set. To remove it, say "cancel the reminder" and what it is about.', '这个提醒已经设好了。要取消，请说“取消提醒”和提醒的内容。'],
+  removed: ['That reminder is removed. To have it again, say the whole reminder.', '这个提醒已经取消了。要恢复，请把提醒再完整说一遍。'],
   cannot: ['That cannot be taken back.', '这个没法撤销。'], ok: ['OK.', '好的。'],
-  unchanged: ['Nothing was changed.', '什么都没有改。'], notBack: ['Not taken back. Open the app to see.', '没有撤回。请打开应用看看。'], none: ['There is nothing to take back.', '没有可以撤销的。'], timer: ['Nothing was changed. To stop the timer, say: stop the timer.', '什么都没有改。要停止计时器，请说“停止计时器”。'],
+  unchanged: ['Nothing was changed.', '什么都没有改。'], notBack: ['Not taken back. Open the app to see.', '没有撤回。请打开应用看看。'], none: ['There is nothing to take back.', '没有可以撤销的。'], justNow: ['Nothing was changed just now.', '刚才什么都没有改。'], timer: ['Nothing was changed. To stop the timer, say: stop the timer.', '什么都没有改。要停止计时器，请说“停止计时器”。'],
 };
 
 /** An order whose own words do it: what is on the display (steps, a focus session, an app) knows what "never mind" is to
@@ -50,7 +71,7 @@ function reverse(tool, ctx) {
   const { kind } = tool, last = ctx.about?.last;
   if (kind === 'reminders') {
     const was = withdrawReminder(tool.id);
-    return { say: was === 'done' ? SAY.set : tool.do === 'set' ? SAY.notSet : SAY.stays };
+    return { say: was === 'done' ? (tool.do === 'set' ? SAY.set : SAY.removed) : tool.do === 'set' ? SAY.notSet : SAY.stays };
   }
   if (kind === 'kept' && tool.do === 'keep') {
     return { say: withdrawNote(ctx, tool.id) === 'gone' ? SAY.notKept : SAY.kept };
@@ -61,7 +82,8 @@ function reverse(tool, ctx) {
     // the page says what it did last: nothing new there means that the order changed nothing
     const changed = CHANGES[kind].includes(tool.do) && last?.kind === kind && last.at !== just.before
       && (tool.do === 'other' || tool.do === 'change' ? last.did !== 'undo' : last.did === tool.do);
-    return changed ? { say: SAY.back, tool: { kind, do: 'undo' } } : { say: SAY.cannot };
+    // a new timer or line is taken back: in Chinese 恢复 would say that it is there again
+    return changed ? { say: last.did === 'start' ? [SAY.back[0], '已撤回。'] : SAY.back, tool: { kind, do: 'undo' } } : { say: SAY.cannot };
   }
   if (kind === 'stopwatch' || kind === 'counter') {
     if (tool.do === 'show') return { say: SAY.ok };
@@ -74,7 +96,12 @@ function reverse(tool, ctx) {
 function match(text, ctx) {
   if (!ctx.tools) return null;
   const said = String(text ?? '').trim(), phrase = said.match(PHRASE)?.[1], scrap = BACK.test(said);
-  const undo = undoWord(said) || /^撤/u.test(phrase ?? '');
+  // the sentence before did nothing: no rule, here or elsewhere, takes back something older
+  // (not after an app was given a sentence: "never mind" kept it, and "take that back" is still about it)
+  if (ctx.lastDeed === null && !(just?.feature === 'hears' || just?.heard) && asksBack(said) && !ctx.maker?.answering?.() && !['builder', 'did'].includes(ctx.about?.kind) && ctx.about?.last?.did !== 'rang') return { phrase: said, undo: true, nothing: true, gone: true };
+  // "scrap that" right after a line was added to a list takes it back too, and is not left to the model
+  const added = scrap && /\bscrap\b/i.test(said) && Boolean(just?.tools.length && just.tools.every((t) => t.kind === 'list' && t.do !== 'show'));
+  const undo = undoWord(said) || /^撤/u.test(phrase ?? '') || added;
   if (!phrase && !undo && !scrap && !cancelWord(said)) return null;
   if (ctx.about?.kind === 'did') return null;                             // the result card takes itself back (assistant.mjs)
   const about = ctx.about, fresh = just && Date.now() - just.at <= JUST_NOW_MS;
@@ -89,6 +116,8 @@ function match(text, ctx) {
   // after only a question, unless a touch changed something since: a list or timer from before it stays
   const touched = about?.last && about.last.at !== lastAsked;
   if (!just && (undo || scrap) && ctx.last?.answered && !ctx.last.ordered && !touched && [undefined, ...MINE].includes(about?.kind)) return { ...asked, nothing: true, none: true };
+  // "scrap that" right after a line was added to a list takes it back too, and is not left to the model
+  if (scrap && fresh && just.tools.every((t) => t.kind === 'list' && t.do !== 'show')) return { ...asked, undo: true };
   // "take that back", "forget it" and the like: only for the order just given. Anything else has its own meaning for them
   if (!phrase && !(fresh && (just.feature === 'takeback' || (undo ? just.tools.every(reversible) : just.tools.some(offer))))) return null;
   if (fresh && just.feature === 'takeback') return { ...asked, nothing: true };     // said twice: nothing older
@@ -125,6 +154,7 @@ export default {
       return { reply: said(SAY.none) };
     }
     const real = asked.nothing ? [] : just.tools.filter((t) => asked.undo || offer(t)).map((tool) => reverse(tool, ctx));
+    if (asked.gone) return { reply: said(SAY.justNow) };
     const nothing = !real.length;                                           // done already, and only "undo" takes that back
     const [first, ...rest] = real.filter((d) => d.tool);
     // "cancel that" with nothing just ordered: a bare "OK" would sound as if an older timer were gone

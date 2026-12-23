@@ -33,7 +33,7 @@ const PLACES = { timer: ['Timers', '计时', '計時'], focus: ['Timers', '计�
 
 /** hands: host, go(screen, { app? }), at() -> { screen, app? }, language(), tool(tool), shows(words) -> the screen says those words itself, confirm(tool) -> boolean or { again: tool },
  *  changed(). Gives back { did, change, look, close }. */
-export function startChat({ host, go, at, language, tool = () => {}, shows = () => false, confirm = async () => false, changed = () => {} }) {
+export function startChat({ host, go, at, language, tool = () => {}, shows = () => false, confirm = async () => false, changed = () => {}, heldList = async () => null }) {
   const t = (key) => {
     const lang = language();
     if (lang === 'en') return WORDS.en[key];
@@ -117,6 +117,14 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
    *  so (this page reloaded, or Stop was pressed and the line came later), and when it could not, it is not done. */
   function checked(line) {
     const tool = line.tool, one = tool?.kind === 'timer';
+    // a list lives only in this page: the card shows all of it, and after a reload says that it is gone
+    if (tool?.kind === 'list') {
+      const list = screened.get(line.id)?.list;
+      if (!screened.has(line.id)) return { ...line, text: t('listGone') };
+      return list ? { ...line, text: [list.title, ...list.items.map((i) => `${i.done ? '✓' : '•'} ${i.text}`), t('listStays')].filter(Boolean).join('\n') } : line;
+    }
+    // reloaded, or another window: a timer that was typed lives only in the page it was set in
+    if (one && tool.until && !screened.has(line.id)) return Date.now() < tool.until ? { ...line, text: t('timerGone') } : line;
     const places = tool?.kind === 'did' ? (tool.also ?? []).flatMap((a) => PLACES[a.kind] ?? []) : [];
     if (!one && !places.length) return line;
     const got = screened.get(line.id), not = (x, why = '') => `${t('notDone').replace('{x}', () => x)}${why}`.trim();
@@ -206,7 +214,7 @@ export function startChat({ host, go, at, language, tool = () => {}, shows = () 
       opening = true;
       try { done = tool(line.tool); } finally { opening = false; }
       screenWas = where();
-      if (await done !== false) screened.set(line.id, { told: line.tool.told, refused: line.tool.refused });
+      if (await done !== false) screened.set(line.id, { told: line.tool.told, refused: line.tool.refused, list: line.tool.kind === 'list' ? await heldList() : null });
       if (gone) return;
     }
     upsert(line);
