@@ -143,6 +143,8 @@ const EN = [
   rule('hearing.better', `hear (?:me )?better|${on('hears better')}|use hears better|(?:download|get) the better speech model`),
   rule('hearing.pause', `(?:(?:dont|do not) send|stop sending)(?: it| the question| my question)? (?:by itself|automatically|on its own|after (?:a )?pause|when i (?:stop|pause)(?: talking| speaking)?)|${off('(?:send(?:ing)? (?:the question )?by itself|send after (?:a )?pause|auto ?send)')}|let me tap to send`, { on: 'no' }),
   rule('hearing.pause', `send(?: it| the question| my question)? (?:(?:when|after|once) i(?:ve)? (?:stop|stopped|finish|finished|pause)(?: talking| speaking)?|by itself|automatically|on its own|after (?:a )?pause)|${on('(?:send(?:ing)? (?:the question )?by itself|send after (?:a )?pause|auto ?send)')}`, { on: 'yes' }),
+  rule('hearing.pause', '(?:stop (?:it )?|(?:dont|do not) )(?:cut(?:ting)? me off|interrupt(?:ing)? me)', { on: 'no' }),
+  rule('answers.think', 'answer (?:me )?(?:faster|quicker|more quickly)', { on: 'no' }),
   // the computer's screen and start
   rule('window.own-off', 'open (?:(?:it|canueven) )?in (?:the|my|a) (?:web )?browser|(?:stop using|turn off|no more) (?:the )?(?:own|separate) window'),
   rule('window.own', '(?:open|show|run) (?:(?:it|canueven) )?in (?:a|its)(?: own| separate) window|(?:open|show|run) (?:(?:it|canueven) )?in a window of its own|use (?:a |its )?(?:own|separate) window'),
@@ -224,6 +226,8 @@ const ZH = [
   rule('answers.show-thinking', `(?:不要|别|不用|停止)显示(?:它的|模型的)?思考(?:过程)?|(?:隐藏|关闭|关掉)(?:它的|模型的)?思考过程`, { on: 'no' }),
   rule('answers.think', '(?:打开|开启|启用)(?:深度)?思考(?:模式|功能)?|回答前(?:先)?(?:多)?想(?:一)?(?:想|会儿)|(?:多|仔细)想(?:一)?(?:想|会儿)再回答|先思考再回答|让模型思考', { on: 'yes' }),
   rule('answers.think', '(?:关闭|关掉|停用|取消|关上)(?:深度)?思考(?:模式|功能)?|把思考(?:模式|功能)?(?:关掉|关闭|关上)|(?:不要|别|不用)(?:再)?思考|别让模型思考', { on: 'no' }),
+  rule('hearing.pause', '(?:不要|别)(?:再)?打断我(?:说话)?', { on: 'no' }),
+  rule('answers.think', '回答(?:得)?快(?:一)?(?:点|些)', { on: 'no' }),
   rule('work.off', `${zh.off}workiq|把workiq(?:关掉|关闭|关上)|(?:不要|别)用workiq`),
   rule('work.on', `(?:打开|开启|启用|使用|用)workiq|把workiq打开`),
   rule('hearing.language', '(?:只|仅)(?:听|识别)(?:懂)?(普通话|中文|国语|汉语|英语|英文)|(?:我)?(?:只|仅)(?:说|讲)(普通话|中文|国语|汉语|英语|英文)|我(?:说|讲)(普通话|中文|国语|汉语|英语|英文)|(?:只|仅)用(普通话|中文|英语|英文)(?:提问|问问题)', (m) => ({ language: ZLANG(m.slice(1).find(Boolean)) })),
