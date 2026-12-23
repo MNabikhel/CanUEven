@@ -70,7 +70,9 @@ export default {
     /** The list that is meant by "my shopping list" (or "my old list") comes forward: 'same', 'brought', or 'none'. */
     function bring(type, old) {
       if (!old && (!type || !list || listType(list.title) === type)) return 'same';
-      const at = older.findLastIndex((o) => o.id !== list?.id && (!type || listType(o.title) === type));
+      let at = older.findLastIndex((o) => o.id !== list?.id && (!type || listType(o.title) === type));
+      // lines added with no list named are what "my shopping list" means, when no list is called that
+      if (at === -1 && type === 'shopping' && list && listType(list.title)) at = older.findLastIndex((o) => o.id !== list.id && !o.title);
       if (at === -1) return old || !listType(list.title) ? 'same' : 'none';
       const [next] = older.splice(at, 1);
       setAside(copy()); list = next; before = null;

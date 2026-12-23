@@ -141,7 +141,7 @@ function match(text, ctx) {
   // "scrap that" right after a line was added to a list takes it back too, and is not left to the model
   if (scrap && fresh && just.tools.every((t) => t.kind === 'list' && t.do !== 'show')) return { ...asked, undo: true };
   // the sentence before changed something these words cannot take back (an app's note): nothing older is taken for it
-  if (fresh && asksBack(said) && just.feature !== 'takeback' && !just.tools.some((t) => MINE.includes(t.kind) || t.kind === about?.kind) && !just.tools.every(reversible)) return { phrase: said, undo: true, nothing: true, cannot: true };
+  if (fresh && ['list', 'timer'].includes(about?.kind) && asksBack(said) && just.feature !== 'takeback' && !just.tools.some((t) => MINE.includes(t.kind) || t.kind === about?.kind) && !just.tools.every(reversible)) return { phrase: said, undo: true, nothing: true, cannot: true };
   // "take that back", "forget it" and the like: only for the order just given. Anything else has its own meaning for them
   if (!phrase && !(fresh && (just.feature === 'takeback' || (undo ? just.tools.every(reversible) : just.tools.some(offer))))) return null;
   // "forget that" after a note was only shown is about that note: kept.mjs asks before it removes it
