@@ -132,6 +132,8 @@ function starts(said, now) {
 // ---- two or more ---------------------------------------------------------------------------
 const TWO = rx(`\\b(?:two|2|three|3|both|couple of|separate)\\b[^~]*\\b${TIMER}\\b|\\b(?:two|three|both) (?:at|of them)|\\btimers\\b|at the same time|\\bone\\b[^~]*~.*\\b(?:other|another|one|second)\\b[^~]*~|~[^~]*\\btimer\\b[^~]*\\b(?:and|plus)\\b[^~]*~(?: long)? one\\b|~.*\\b(?:and|plus) (?:another )?one (?:for|of|with)\\b[^~]*~`);
 const ZH_TWO = /[两2三3二]个?[^~]{0,6}(?:计时|定时|timer|表|闹钟|倒计时|一起|同时)|两个都|同时|(?:一个|第一)[^~]*~.*(?:一个|第二|另)|~[^~]{0,3}一个.*~[^~]{0,3}一个|^[两三]个/iu, ZH_PAIR = rx(`^(?:${ZH_NAME}[，,\\s]*(?:要|得)?~[，,、和\\s]*){2,}$`);
+/** Home By is open and a day's lengths were held to the computer: it has added nothing, and says so. */
+const heldForIt = (said) => (several(said)?.reply ? { reply: said.zh ? '什么也没添加。请在 Home By 里轻点，再说一次。' : 'Nothing added. Tap in Home By, then say it again.' } : null);
 const ASKS_TIMERS = /\b(?:timers?|timing|countdown|count(?:ing)? down|set|start|alarms?|remind|wake|buzz|give|put|need)\b|计时|定时|倒计时|提醒|闹钟|定|设|开始|叫我/i;
 function several(said) {
   const all = measured(said, { bare: true }), { m, text, times } = all, n = times.length;
@@ -314,6 +316,9 @@ const OPENERS = /^(?:(?:ok|okay|um+|uh+|erm?|hey|please|now|right|can you|could 
 const TAKEN_BACK = new RegExp(`\\b(${NUMBER})([ -](?:hours?|minutes?|mins?|seconds?|secs?))(?:\\.{3}|[,.…])? *(?:no,? wait|no|i mean|sorry|actually)[,.]? +(?:make (?:it|that) )?(${NUMBER})([ -](?:hours?|minutes?|mins?|seconds?|secs?))?(?: instead| please)?[.!]*$`, 'i');
 // only where the name would otherwise be lost; the others are settled by the rules for lengths (times.mjs)
 const NAMED_ONE = /\b(?:a|an|another) (?!timer\b|countdown\b)[\w'-]+ (?:timer|countdown)\b/i;
+// “鸡蛋计时二十分钟，不对，十分钟”: the name stays, and the last length takes the first one's place
+const ZH_LENGTH = '(?:[\\d一二两三四五六七八九十]{1,3}|半)个?(?:小时|钟头|分钟|秒钟?)';
+const ZH_BACK = new RegExp(`^(.*?)(${ZH_LENGTH})(的?(?:计时器?|定时器?|倒计时|闹钟)?)[，,。 ]*(?:不对|不是|错了|改成|应该是|我是说|不)[，,。 ]*(${ZH_LENGTH})[。！!]*$`, 'u');
 const SAID_BY_OTHERS = /^(?:(?:the|my|this) )?(?:recipe|packet|box|instructions|label|book|chef|teacher|doctor|video|he|she|they) (?:says?|said|tells? (?:me|us))\b/i;
 const NEEDS_MORE = new RegExp(`^(?:the |my )?([\\w' -]{2,30}?) (?:needs|wants) (?:another )?(${NUMBER}) (?:more )?(minutes?|seconds?)(?: more| longer)?[.!]*$`, 'i');
 // the first group: it began as a putting right ("no", "sorry") or was said twice
@@ -322,6 +327,8 @@ const ZH_WAIT = /^((?:(?:不对|不|哎)[，, ]*)+)?(?:(?:等一?下|等等|等�
 // with nothing but reminders running, "timer for ten minutes" is a new one and never changes a reminder
 const TIMER_FOR = /^(?:(?:ok|okay|hey|please|can you|now) )*(?:set |start |put on )?(?:a |the |another )?(?:timer|countdown) (?:for|of)\b/i;
 export function means(heard, now) {
+  const zhBack = heard.zh ? heard.raw.trim().match(ZH_BACK) : null;
+  if (zhBack && /计时|定时|倒计时/u.test(zhBack[1] + zhBack[3]) && !CHANGES_ONE.test(zhBack[1]) && !/提醒/u.test(zhBack[1])) return { sure: true, say: (zhBack[1] + zhBack[4] + zhBack[3]).replace(/^给(.{1,6}?)(?:定|设|开)(?:一)?个(.+?)的(计时器?|定时器?|倒计时|闹钟)$/u, '定个$2的$1$3') };
   if (!heard.zh) {
     const wish = heard.raw.trim().replace(OPENERS, ''), back = wish.match(TAKEN_BACK);
     if (SAID_BY_OTHERS.test(wish) && !/\b(?:timer|remind|set|start)\b/i.test(wish)) return null;
@@ -365,5 +372,5 @@ export function means(heard, now) {
   // "stop the timer, no wait, pause it": the last word holds, and nothing is ended
   if (runs && PAUSE_AFTER_ALL.test(said.s)) return { sure: true, say: 'Pause the timer' };
   if (runs && /^(?:stop|cancel|clear) everything,? (?:all )?(?:the|my) timers(?:,? i mean)?$/.test(said.s)) return { say: 'Stop all timers' };
-  return calledOff(said, now.about?.timers ?? now.timers ?? []) ?? byName(said, now.about?.timers ?? now.timers ?? []) ?? (runs ? still(said, (now.about?.timers ?? now.timers ?? []).length) : null) ?? (runs && !(A_NEW_ONE.test(said.s.replace(OPENERS, '')) && !CHANGES_ONE.test(said.s)) && !(TIMER_FOR.test(said.s) && (now.about?.timers ?? now.timers ?? []).every((t) => t.at)) ? running(said, now, Boolean(here)) : null) ?? (now.about?.kind === 'app' && !TIMER_WORD.test(said.s) ? null : several(said) ?? starts(said, now));
+  return calledOff(said, now.about?.timers ?? now.timers ?? []) ?? byName(said, now.about?.timers ?? now.timers ?? []) ?? (runs ? still(said, (now.about?.timers ?? now.timers ?? []).length) : null) ?? (runs && !(A_NEW_ONE.test(said.s.replace(OPENERS, '')) && !CHANGES_ONE.test(said.s)) && !(TIMER_FOR.test(said.s) && (now.about?.timers ?? now.timers ?? []).every((t) => t.at)) ? running(said, now, Boolean(here)) : null) ?? (now.about?.kind === 'app' && !TIMER_WORD.test(said.s) ? (now.about.id === 'home-by' ? heldForIt(said) : null) : several(said) ?? starts(said, now));
 }

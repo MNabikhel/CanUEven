@@ -383,12 +383,12 @@ const SAY = {
     repeat: 'A reminder cannot repeat. Set one at a time, for example: remind me in one hour to drink water.',
     before: 'I cannot count back from a time said before. Say the time itself, for example: remind me at 2:40.',
     event: 'Nothing set. I can only remind you at a time, not before or after something. Say the time, for example: remind me at 2:50 to get ready.',
-    when: 'When? Say, for example: remind me at three to call home.', far: 'That is too far ahead for a reminder here: it is lost when CanUEven closes.', todo: (l) => `Say: add ${l} to my to-do list.`,
+    when: 'When? Say, for example: remind me at three to call home.', far: 'That is too far ahead for a reminder here: it is lost when CanUEven closes.', soon: 'For later today, say it with “today” or “tonight”.', todo: (l) => `Say: add ${l} to my to-do list.`,
     passed: (t) => `${t} has already passed today.`, tomorrow: (t) => `${t} tomorrow`, night: (at) => `Lost if CanUEven closes. For tonight, say: remind me at ${at}.` },
   zh: { wake: '眼镜没有声音，叫不醒你。请用手机闹钟。', alarm: '眼镜没有声音，闹钟请用手机。眼镜可以显示提醒，例如：三点提醒我打电话回家。',
     repeat: '提醒不能重复。一次设一个，例如：一小时后提醒我喝水。', before: '不能从刚才说的时间往前推。请直接说时间，例如：两点四十提醒我。',
     event: '没有设置：只能按时间提醒，不能按某件事的前后。请说时间，例如：两点五十提醒我开会。',
-    when: '什么时候？例如：三点提醒我打电话回家。', far: '超过 12 小时的提醒这里设不了：CanUEven 一关闭，提醒就没了。', todo: (l) => `可以说：把${l}加到待办清单。`,
+    when: '什么时候？例如：三点提醒我打电话回家。', far: '超过 12 小时的提醒这里设不了：CanUEven 一关闭，提醒就没了。', soon: '如果是今天晚些时候，请说上“今天”或“今晚”。', todo: (l) => `可以说：把${l}加到待办清单。`,
     passed: (t) => `今天的${t}已经过了。`, tomorrow: (t) => `明天${t}`, night: (at) => `CanUEven 关闭后提醒就没了。如果是今晚，可以说：凌晨${at}提醒我。` },
 };
 const NONE = {
@@ -413,14 +413,14 @@ function severalAnswer(asked, ctx, now) {
 /** The answer to what names a time of day or cannot be done (do: 'clock', 'far', 'wake', 'alarm', 'when', 'repeat', 'before' or 'event'), or null for the other requests. */
 export function clockAnswer(asked, ctx, now = Date.now()) {
   const say = ctx.lang === 'zh-Hant' ? tableInTaiwan(SAY.zh) : ctx.zh ? SAY.zh : SAY.en, hasList = () => !ctx.cfg?.workIq && !connect.lacks(ctx).includes('todos');
-  const far = () => ({ reply: [say.far, ...(asked.label && hasList() ? [say.todo(asked.label)] : [])].join('\n') });
+  const far = (hint) => ({ reply: [say.far, ...(hint ? [hint] : []), ...(asked.label && hasList() ? [say.todo(asked.label)] : [])].join('\n') });
   if (asked.do === 'several' || asked.do === 'unclear') return severalAnswer(asked, ctx, now);
   if (asked.do === 'far') return far();
   if (asked.do !== 'clock') return ['wake', 'alarm', 'when', 'repeat', 'before', 'event'].includes(asked.do) ? { reply: say[asked.do] } : null;
   const { at, passed, night } = nextTime(asked, { zone: ctx.zone, now });
   const two = (n) => String(n).padStart(2, '0'), pm = asked.half === 'pm' ? (asked.h % 12) + 12 : asked.half === 'am' ? asked.h % 12 : asked.h;
   if (passed) return { reply: say.passed(ctx.hour12 ? `${ctx.zh && asked.half ? (pm < 12 ? '上午' : '下午') : ''}${pm % 12 || 12}:${two(asked.m)}${!ctx.zh && asked.half ? (pm < 12 ? ' AM' : ' PM') : ''}` : `${pm}:${two(asked.m)}`) };
-  if (!at) return far();
+  if (!at) return far(asked.day ? '' : say.soon);
   const label = asked.label && /^[a-z]/.test(asked.label) ? asked.label[0].toUpperCase() + asked.label.slice(1) : asked.label;
   // seconds as well: a page from before this knows only those
   // said from noon on, "at three" is tomorrow afternoon's: the answer says so, and how to have the one tonight

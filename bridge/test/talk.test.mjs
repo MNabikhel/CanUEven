@@ -564,7 +564,10 @@ test('a bare number about something else, later, changes no timer; "cancel them 
 test('with an app open, lengths are the app\'s own unless a timer is asked for', async () => {
   const about = { kind: 'app', app: 'home-by', id: 'home-by', name: 'Home By' };
   const of = (text) => featureFor(text, { text, zh: false, typed: true, about, has: ['app'], cfg: {}, script: (t) => t });
-  for (const said of ['budget 45 minutes, email 20', 'slides 45 minutes, email 20 minutes']) assert.equal(await of(said), null, said);
+  for (const said of ['budget 45 minutes, email 20', 'slides 45 minutes, email 20 minutes']) {
+    const got = await of(said), done = await got.feature.run(got.asked, { text: said, zh: false, typed: true, about, has: ['app'], cfg: {}, script: (t) => t });
+    assert.deepEqual([done.tool, /^Nothing added/.test(done.reply)], [undefined, true], said);                 // no timer, and it says so
+  }
   assert.equal((await of('set a timer for 5 minutes'))?.feature.name, 'basics');
 });
 
@@ -609,4 +612,11 @@ test('the correction inside a sentence is settled first, and only then: a new ti
   assert.equal(said('the packet says simmer for twelve minutes'), null);
   assert.equal(said('undo', { kind: 'timer', timers: [], last: { kind: 'timer', did: 'rang', at: Date.now() } })?.tool, undefined);
   for (const t of ['okay, add soap, never mind, to the list', 'could you add jam, never mind']) assert.equal(await calledOffOrder(t, {}), true, t);
+});
+
+test('a name stays after a correction in Chinese, and Home By says it added nothing', () => {
+  assert.equal(meaning('面条计时八分钟，不对，五分钟', { about: null, has: [], apps: [] })?.say, '面条计时五分钟');
+  assert.equal(meaning('给米饭定个二十分钟的计时器，不是，十五分钟', { about: null, has: [], apps: [] })?.say, '定个十五分钟的米饭计时器');
+  const home = { kind: 'app', id: 'home-by', name: 'Home By' };
+  assert.match(meaning('report 30 minutes, calls 15', { about: home, has: ['app'], apps: [] })?.reply ?? '', /^Nothing added/);
 });
