@@ -688,3 +688,10 @@ test('an AI on this computer may name a control, from the list only', async () =
     assert.deepEqual(s.did.saved, []);
   }
 });
+
+test('"yes" while something waits to be kept points at its button', async () => {
+  const s = standIn({ rule: { name: 'kept', run: async () => ({ reply: 'Keep this?', tool: { kind: 'kept', do: 'keep', id: 'k1', text: 'my locker is 112' } }) } });
+  await s.engine.say({ text: 'note: my locker is 112' }, {});
+  s.world.rule = null;
+  for (const word of ['yes', 'ok']) assert.equal((await s.engine.say({ text: word }, {})).text, FIXED.pressKeep.en, word);
+});
