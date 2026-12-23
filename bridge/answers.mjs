@@ -108,11 +108,21 @@ const ZH_SAID = [
   ['new', /^(?:(?:开始|開始|来|來)?(?:一)?(?:个|個)?新(?:的)?(?:对话|對話|话题|話題)|重新开始|重新開始|换个话题|換個話題)$/u],
   ['wrong', /^(?:不[是对對]?[，, ]*)?(?:我(?:说|說|问|問)的不是(?:这个|這個|这|這)|我(?:没|沒)(?:这么|這麼)?(?:说|說)(?:这个|這個)?|(?:你)?(?:听错|聽錯)(?:了)?)$/u],
 ];
+/** "Summarize this: <my own words>" is about those words, not about the last answer: the request, a
+ *  colon or a pause, and at least four words that do not just say how to do it. Nothing else counts. */
+const SUMMARIZE = /^(?:(?:please|can you|could you)\s+)*summari[sz]e (?:this|that|it)\s*(?:[:：,，.…—]|\s-\s)+\s*(\S[\s\S]*)$|^(?:请|請|帮我|幫我)?(?:总结|總結)(?:一下|这段|這段)?\s*[:：,，。…—]+\s*(\S[\s\S]*)$/iu;
+const HOW = /^(?:and|but|also|make|keep|use|with|without|not|no|please|so|in|into|if|as|thank)\b|^(?:但|别|別|不要|不用|再|请(?!问)|請(?!問)|并|並|而且|用|更|然后|然後|谢|謝|麻烦|麻煩)/iu;
+export function summarizesOwn(text) {
+  const m = SUMMARIZE.exec(String(text ?? '').trim()), own = m?.[1] ?? m?.[2] ?? '';
+  if (!own || HOW.test(own)) return false;
+  return (own.match(/\p{Script=Han}/gu) ?? []).length >= 4 || (own.match(/[\p{L}\p{N}'’]+/gu) ?? []).length >= 4;
+}
+
 /** 'shorter', 'simply', 'mandarin', 'english', 'more', 'new' or 'wrong' when a sentence asks
  *  just that about the last answer; null for anything else. */
 export function spokenAgain(text) {
   const s = tidy(text);
-  if (!s || s.length > 60) return null;
+  if (!s || s.length > 60 || summarizesOwn(text)) return null;
   if (isChinese(s)) {
     // "能简单一点说吗" asks for it; "简单吗" (is it simple?) is a question of its own
     const asks = /^(?:请|請|麻烦|麻煩|帮我|幫我|给我|給我|你能|能不能|能|可以)+/u;
