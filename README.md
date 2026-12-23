@@ -1,144 +1,99 @@
-# CanUEven
+<p align="right"><a href="README.zh-CN.md">简体中文</a></p>
+<h1 align="center">Ask your glasses anything.</h1>
 
-**Ask your glasses anything.** CanUEven gives **Even Realities G2** glasses an AI that runs on
-**your own computer**. Tap, speak, tap again, and the answer is in front of your eyes, in English or
-Mandarin.
+<p align="center">CanUEven answers on your <b>Even Realities G2</b> glasses, by default from an AI on <b>your own computer</b>.</p>
 
-> **Nobody has tried it on real glasses yet.** It was tested with Even's own simulator. More under
-> [What was tested](#what-was-tested-and-what-was-not).
+<p align="center"><a href="https://github.com/MNabikhel/CanUEven/archive/HEAD.zip"><b>Download (ZIP)</b></a>
+&nbsp;·&nbsp; <a href="#start">How to start</a>
+&nbsp;·&nbsp; <a href="docs/guide.md">Guide</a></p>
 
-## What you can say
+<p align="center"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/readme/hero-dark.png">
+  <img src="docs/readme/hero-light.png" alt="A question, and its answer on the glasses screen, beside the computer screen. Simulated picture" width="100%">
+</picture></p>
 
-| Say | What happens |
-| --- | --- |
-| "How does rain form?" | The answer grows as a small picture you can swipe through |
-| "Set a timer for ten minutes" | A timer on the glasses |
-| "Make me an app that counts my push-ups" | The AI writes the app, and it draws its own screens |
-| "I just watered the plants", later "When did I last water the plants?" | The app Last Time notes it, with no model |
-| "Start captions", "Interpret Spanish" | What people say, as text, or a talk in two languages. Ask them first |
-| "What is on my calendar today?", "When can we meet?" | After you [connect your calendar](docs/connect.md) |
-| "Brief me on Priya" | The next date, to-dos, notes and papers with that name, word for word, without the AI |
+**Nobody has tried it on real glasses yet.** It was tried with Even's own simulator, and the pictures here are simulated. [What was tested](#what-was-tested-and-what-was-not).
 
-On the computer you can type any of these in the line at the foot of the screen, also when something
-does not work.
+<!-- moving picture -->
 
-Ask **"What can you do?"** for the rest, or read [everything the glasses can do](docs/glasses.md).
-The AI can be wrong, a small model more often. Do not rely on it for medicine, contracts or an emergency.
+## Tap. Speak. Tap.
 
-![Six of the apps on the glasses: Time Plan, My Week, Work Time, Speaking Time, Next Meeting and Focus Tree. Simulated pictures with made-up names](docs/glasses-apps.png)
+<p align="center"><img src="docs/readme/say-1.png" alt="Glasses screen with a question and its answer" width="640"><br>Ask a question, in English or Mandarin.</p>
 
-19 apps come with it ([all of them in pictures](docs/apps.md)). You can also connect your calendar,
-to-dos, notes and home ([how](docs/connect.md)); nothing there is changed without your tap.
+<p align="center"><img src="docs/readme/say-2.png" alt="Glasses screen with a small picture that answers How does rain form" width="640"><br>"How does rain form?" An answer you can swipe through as a picture.</p>
 
-![The screen on the computer: what is running, and the code the phone scans](docs/app-home.png)
+<p align="center"><img src="docs/readme/say-5.png" alt="Glasses screen with free times from a calendar, made-up data" width="640"><br>"When can we meet?" after you <a href="docs/connect.md">connect your calendar</a>.</p>
+
+<details>
+<summary><b>More: a timer, apps, captions</b></summary>
+
+<p align="center"><img src="docs/readme/say-3.png" alt="Glasses screen with a running timer" width="640"><br>"Set a timer for ten minutes"</p>
+
+<p align="center"><img src="docs/readme/say-4.png" alt="Glasses screen with an app" width="640"><br>19 <a href="docs/apps.md">apps</a> come with it. "Make me an app that counts my push-ups" asks the AI to write one; small models often fail at this.</p>
+
+<p align="center"><img src="docs/readme/say-6.png" alt="Glasses screen with what people say, shown as text" width="640"><br>"Start captions" or "Interpret Spanish". Ask the people first.</p>
+
+</details>
+
+Ask **"What can you do?"** for the rest, or read [everything the glasses can do](docs/glasses.md). The AI can be wrong. Do not rely on it for medicine, contracts or an emergency.
 
 ## Start
 
-You need a Mac (Apple silicon, macOS 14 or newer), a Windows PC or a Linux PC, G2 glasses, a phone with
-the Even app, and about 1.5 GB of free space plus room for a model. **On a work computer, read
-[this first](docs/guide.md#on-a-company-computer).**
+You need G2 glasses, a phone with the Even app, a computer, and about 1.5 GB free plus room for an AI model. **Work computer? [Read this first](docs/guide.md#on-a-company-computer).**
 
-**1. Download** [CanUEven (ZIP, 4 MB)](https://github.com/MNabikhel/CanUEven/archive/HEAD.zip) and
-unpack it into your own user folder. Documents and Desktop are often copied to the internet, and your
-keys would go along.
+**Windows**
+1. [Download](https://github.com/MNabikhel/CanUEven/archive/HEAD.zip), then **Extract All** into your own user folder (not Documents or Desktop, which are often copied to the internet).
+2. Double-click `windows-start.bat`. If Windows says it protected your PC: **More info**, **Run anyway**. No such button? See the [guide](docs/guide.md#step-2-start-canueven).
+3. Your web browser opens. Choose who answers and connect the phone.
 
-**2. Double-click the start file.** The first start downloads what it needs and takes a few minutes.
-Your web browser then opens CanUEven. Leave the small start window open. (It uses the computer's
-Node.js 20.17 or newer, or fetches its own copy into the folder.)
+**Mac** (Apple silicon, macOS 14 or newer)
+1. [Download](https://github.com/MNabikhel/CanUEven/archive/HEAD.zip) and unpack into your own user folder (not Documents or Desktop).
+2. Double-click `mac-start.command`. If the Mac refuses: **Done**, then **System Settings**, **Privacy & Security**, **Open Anyway**.
+3. Your web browser opens. Choose who answers and connect the phone.
 
-| Computer | File | If the computer refuses |
-| --- | --- | --- |
-| Windows | `windows-start.bat` (unpack with **Extract All** first) | "Windows protected your PC": **More info**, **Run anyway** |
-| Mac | `mac-start.command` | **Done**, then **System Settings**, **Privacy & Security**, **Open Anyway** |
-| Linux | `linux-start.sh`: right-click, **Run as a Program**, or `bash linux-start.sh` | |
+**Linux**
+1. [Download](https://github.com/MNabikhel/CanUEven/archive/HEAD.zip) and unpack into your own user folder.
+2. Right-click `linux-start.sh`, **Run as a Program** (or type `bash linux-start.sh`).
+3. Your web browser opens. Choose who answers and connect the phone.
 
-If the computer asks whether **Node.js** may accept connections, allow it on your private network:
-that is how the phone reaches CanUEven. More about each system:
-[first start](docs/guide.md#step-2-start-canueven).
+The first start takes a few minutes. Leave the small start window open. CanUEven uses Node.js 20.17 or newer, or fetches its own copy. If asked, let **Node.js** accept connections on your private network.
 
-**3. Choose who answers.** The screen shows both ways:
+**Who answers?** Install [LM Studio](https://lmstudio.ai) (free, with its own terms), open it once, and press the button for the model offered. Or use ChatGPT or Claude with your own API key, charged per question ([OpenAI key](https://platform.openai.com/api-keys), [Claude key](https://platform.claude.com/settings/keys)). A chat subscription is not a key.
 
-- **On your computer:** install [LM Studio](https://lmstudio.ai), open it once, and press the button
-  for the model CanUEven offers.
-- **Or ChatGPT or Claude,** with an API key of your own. A chat subscription is not a key.
+**Connect the phone,** on the same Wi-Fi:
+1. Once: sign in at [hub.evenrealities.com](https://hub.evenrealities.com) with your Even app account, then close the app fully and open it again.
+2. In the Even app: **Even Hub**, **Scan QR**, scan the code on the computer, and allow the microphone.
+3. The glasses show `Local AI ready.` Tap, ask, tap again. A double tap goes back.
 
-**4. Connect the phone.** Same Wi-Fi as the computer.
+Each day: double-click the start file and scan the code. Keep the computer awake, and the phone unlocked with the Even app open.
 
-1. Once: sign in at [hub.evenrealities.com](https://hub.evenrealities.com) with the account your Even app
-   uses, then close the Even app fully and open it again.
-2. In the Even app: **Even Hub**, **Scan QR**, and scan the code on CanUEven's screen. Allow the
-   microphone.
-
-The glasses show `Local AI ready.` Tap the touchpad, ask, and tap again. A double tap goes back.
-Every day after that: double-click the start file and scan the code. The computer must not go to sleep.
+![The computer screen, with what is running and the code the phone scans](docs/app-home.png)
 
 ### From anywhere
+The same Wi-Fi is not encrypted, so use a network you trust. For any internet connection, put [Tailscale](https://tailscale.com) on the computer and the phone, switch it on, and pick **From anywhere, with the VPN on**. Do not use a public tunnel service: it puts CanUEven on the open internet. On work devices, ask IT first. [Steps](docs/guide.md#from-anywhere).
 
-On the same Wi-Fi there is nothing to set up, but the connection there is not encrypted, so use a
-network you trust. To use CanUEven with the phone on any internet connection, put both on a private
-network:
+## Private by default
 
-1. Install [Tailscale](https://tailscale.com) on the computer and on the phone, sign in to the same
-   account on both, and switch it on.
-2. Start CanUEven. Home now also offers **From anywhere, with the VPN on**. Pick it and scan its code.
+- **By default:** your voice becomes text on your computer and an AI there answers. CanUEven does not log or save questions and answers. LM Studio keeps its own logs on your computer.
+- **What leaves:** with ChatGPT or Claude, your questions go to that company. A service you connect, or Work IQ (your work mail and calendar), is asked over the internet once you set it up.
+- **What we cannot promise:** the Even app carries sound and text, and Even does not say what it sends on. Ask IT before company information goes through the glasses. [The full picture](docs/security.md).
 
-A company VPN that the phone can join works the same way. To use an `https://` address of your own
-instead, see [the full guide](docs/guide.md#from-anywhere). Do not use a public tunnel service (ngrok,
-Cloudflare Tunnel, Tailscale Funnel): it puts CanUEven on the open internet. On a company computer or
-phone, ask IT before installing a VPN.
+## What was tested, and what was not
 
-## What it costs
-
-- **CanUEven** and **LM Studio** are free downloads. LM Studio has its own terms; read them, above all at work.
-- **ChatGPT or Claude** are optional. The company charges your account for every question. Keys:
-  [platform.openai.com/api-keys](https://platform.openai.com/api-keys) or
-  [platform.claude.com/settings/keys](https://platform.claude.com/settings/keys).
-- **Glasses and phone** are yours. Tailscale is free for personal use.
-
-## What stays private
-
-[The full description](docs/security.md).
-
-- **By default the model is on your computer,** and your voice is turned into text there. A cloud model,
-  a connected service and Work IQ are off until you set them up.
-- **With ChatGPT or Claude, your questions go to that company** over the internet.
-- **Questions and answers are not logged or saved.** What you ask CanUEven or an app to keep, your
-  papers, your apps and your keys are files in its folder, not encrypted. Some apps note what you say
-  without being opened, such as "I just watered the plants"; swipe up takes it back.
-- **The phone needs the secret in the code** on your screen. Whoever has it can ask your computer
-  questions.
-- **LM Studio keeps its own logs,** with your questions, on your computer.
-- **The Even app carries sound and text** between glasses and computer. Even does not say what it sends
-  to Even Realities. Have IT look at that before company information goes through the glasses.
-- **Work IQ** (your work mail and calendar in Microsoft 365) needs your company's go-ahead:
-  [how it works](docs/work-iq.md).
+Automated checks with stand-ins run on Linux, Windows and macOS. The glasses were tried in Even's simulator on Linux. **Nobody has tried:** real G2 glasses or the Even app on a real phone, CanUEven by hand on a Mac or Windows PC, LM Studio's own window, a real VPN, a paid cloud key, a real calendar or other account, a real Microsoft sign-in, or a deliberate attack on the box that apps run in. No native reader has read the Chinese words. [The details](docs/tested.md).
 
 ## Updating CanUEven
 
-**Settings**, **Updates**, then close CanUEven and start it again. Your things stay.
-[More](docs/guide.md#updating-canueven).
+**Settings**, **Updates**, **Look for an update**, **Download version**, then close CanUEven and start it again. Your things stay. [More](docs/guide.md#updating-canueven).
 
-## If something doesn't work
+## Help and more
 
-The screen on the computer says what is missing, mostly with a button. The most common cases:
-
-| What you see | What to do |
-| --- | --- |
-| The phone can't open the page | Same Wi-Fi? Firewall allowed? Office and guest Wi-Fi often block this: try a home network or the phone's hotspot |
-| "This code is old" | Scan the code on the computer again |
-| The model is not ready | Open LM Studio, or press **Start LM Studio's server** |
-| Answers are slow | Choose a smaller model; leave **Thinking** off |
-
-[Everything else](docs/guide.md#if-something-doesnt-work), and
-[a ten-minute check without glasses](docs/guide.md#check-it-before-the-glasses-ten-minutes).
-
-## Where everything is kept
+[Something does not work](docs/guide.md#if-something-doesnt-work) · [How do I ...?](docs/guide.md#how-do-i-) · [Full guide](docs/guide.md) · [Glasses](docs/glasses.md) · [Apps](docs/apps.md) · [Connectors](docs/connect.md) · [Privacy and security](docs/security.md) · [Work IQ](docs/work-iq.md) · [Other people's work](docs/licences.md) · [What changed](CHANGELOG.md)
 
 <details>
-<summary>Your own things, and how to remove CanUEven</summary>
+<summary>Your files, and how to remove CanUEven</summary>
 
-To remove CanUEven, disconnect your services, press **Remove it** in **Settings** if you made a shortcut,
-and delete the folder. These are your own things in it. [Details](docs/guide.md#where-everything-is-kept).
+To remove CanUEven, disconnect your services, press **Remove it** in **Settings** if you made a shortcut, and delete the folder. These are your own things in it. [Details](docs/guide.md#where-everything-is-kept).
 
 | In the CanUEven folder | What it is |
 | --- | --- |
@@ -154,19 +109,4 @@ and delete the folder. These are your own things in it. [Details](docs/guide.md#
 
 </details>
 
-## What was tested, and what was not
-
-Automated checks with stand-ins run on Linux, Windows and macOS. The glasses were tried in Even's
-simulator on Linux. **Nobody has tried:** real G2 glasses or the Even app on a real phone, a paid cloud
-key, a real calendar or other account, a real Microsoft sign-in, or a deliberate attack on the box that
-apps run in. No native reader has read the Chinese words. The details are in
-[docs/tested.md](docs/tested.md).
-
-## More
-
-[Full guide](docs/guide.md) · [How do I ...?](docs/guide.md#how-do-i-) · [Glasses](docs/glasses.md) · [Apps](docs/apps.md) ·
-[Connectors](docs/connect.md) · [Privacy and security](docs/security.md) ·
-[What was tested](docs/tested.md) · [Other people's work](docs/licences.md) ·
-[What changed](CHANGELOG.md) ·
-[Video tutorial, 4½ minutes](https://raw.githubusercontent.com/MNabikhel/CanUEven/f2bafcb3be7868a8f3f1aea507d980cdfc68318d/CanUEven-Walkthrough.mp4)
-(made with an earlier version)
+[![Checks](https://github.com/MNabikhel/CanUEven/actions/workflows/checks.yml/badge.svg)](https://github.com/MNabikhel/CanUEven/actions/workflows/checks.yml)
