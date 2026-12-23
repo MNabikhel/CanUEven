@@ -13,7 +13,7 @@ import { createRequire } from 'node:module';
 import { BRIDGE, KEY, sleep, median, freePort, alone, table } from './rig.mjs';
 import { cleanEnv } from '../../bridge/test/helpers.mjs';
 
-export const SCREENS = ['home', 'sayings', 'try', 'apps', 'things', 'connectors', 'settings'];
+export const SCREENS = ['home', 'try', 'apps', 'things', 'connectors', 'settings'];
 const hex = () => crypto.randomBytes(6).toString('hex');
 
 /** 60 apps of the computer, 20 of the glasses, 300 things kept, 100 papers, 12 connections. */
@@ -72,8 +72,8 @@ export async function start(mode) {
 
 /** When a screen can be read: what it shows has come. Run in the page. */
 export const READABLE = {
-  home: () => !/^(Checking|Starting)/.test(document.getElementById('headline').textContent) && document.getElementById('headline').textContent !== '',
-  sayings: () => document.querySelector('#sayings li, #sayings button') !== null,
+  // Home: its title says something; "still looking" counts, and finishedMs says when the looking was over
+  home: () => !/^Starting/.test(document.getElementById('headline').textContent) && document.getElementById('headline').textContent !== '',
   try: () => !document.getElementById('ask').disabled && document.getElementById('lens').textContent !== '',
   apps: () => document.querySelectorAll('#app-list li').length >= 60,
   things: () => /Made-up note/.test(document.getElementById('things').textContent) || /300/.test(document.getElementById('things').textContent),
@@ -107,7 +107,7 @@ if (what === 'open') {
   for (const mode of modes) {
     const s = await start(mode), rows = [];
     for (const screen of SCREENS) {
-      const times = [], menus = [];
+      const times = [], menus = [], done = [];
       let requests = 0, bytes = 0;
       for (let run = 0; run < 3; run++) {
         const g = await openPanel(s.base, screen);
@@ -118,10 +118,11 @@ if (what === 'open') {
         const read = await within(g.page.waitForFunction(READABLE[screen], null, { timeout: 30000, polling: 10 }));
         times.push(read ? performance.now() - g.began : Infinity);
         requests = g.asked.length;
+        if (screen === 'home') done.push(await within(g.page.waitForFunction(() => !/^(Starting|Looking|Checking)/.test(document.getElementById('headline').textContent), null, { timeout: 40000, polling: 10 })) ? performance.now() - g.began : Infinity);
         if (g.errors.length) console.log(screen, g.errors);
         await g.close();
       }
-      rows.push({ mode, screen, pressableMs: Math.round(median(menus)), readableMs: Math.round(median(times)), requests, kBytes: Math.round(bytes / 3000) });
+      rows.push({ mode, screen, pressableMs: Math.round(median(menus)), readableMs: Math.round(median(times)), finishedMs: done.length ? Math.round(median(done)) : '', requests, kBytes: Math.round(bytes / 3000) });
     }
     await s.stop();
     table(rows);

@@ -1277,8 +1277,9 @@ function removeLeftHalves(dir) {
 function servicesNow() {
   try { const c = connectorsFor(paths.kept); return { outside: cfg.workIq ? [] : c.outside(), told: c.mayTell(cfg) }; } catch { return { outside: [], told: false }; }   // a damaged file: its screen says so
 }
-// quick: for the first look of this computer's screen, which is not kept waiting for a slow or silent LM Studio.
-// What the settings alone say is in the answer; llm.checking: the model is not known yet, and the screen asks again.
+// quick: for the first look of this computer's screen, which is not kept waiting for a slow or silent LM Studio,
+// nor for a speech model still being opened. What the settings alone say is in the answer; llm.checking,
+// stt.checking: that one is not known yet, and the screen asks again.
 const SOON_MS = 300;
 let stillAsking = null;                  // the question for the model that a quick answer did not wait for: the next look takes it over
 async function health(quick = false) {
@@ -1291,11 +1292,11 @@ async function health(quick = false) {
     llm: { provider: provider.name, cloud: provider.cloud, ...(provider.cloud ? {} : { url: llmUrl, at: whereIs(llmUrl) }), ok: false },
     stt: { mode: sttMode, at: sttMode === 'server' ? whereIs(sttUrl) : 'here', model: sttMode === 'command' ? undefined : sttModel, languages, chinese, sendAfterPause: false, ok: false },
   };
+  let timer;
+  const soon = quick ? new Promise((r) => { timer = setTimeout(r, SOON_MS, null); }) : null;   // one wait for both
   try {
-    let soon;
     const asked = stillAsking?.provider === provider ? stillAsking.asked : provider.model();
-    const m = await (quick ? Promise.race([asked, new Promise((r) => { soon = setTimeout(r, SOON_MS, null); })]) : asked);
-    clearTimeout(soon);
+    const m = await (quick ? Promise.race([asked, soon]) : asked);
     if (!m) {
       out.llm.checking = true;
       const mine = stillAsking = { provider, asked }, over = () => { if (stillAsking === mine) stillAsking = null; };
@@ -1310,7 +1311,10 @@ async function health(quick = false) {
   try {
     if (sttMode === 'built-in') {
       const speech = builtInAsr(sttModel);
-      await Promise.race([speech.catch(() => {}), downloadStarts.get(sttModel)]);   // a load from disk is waited for; a download is not
+      const opened = Promise.race([speech.catch(() => {}), downloadStarts.get(sttModel)]).then(() => true);   // a load from disk is waited for; a download is not
+      // (the pause lets one that is open already be seen as open, also when the wait is over)
+      if (quick && !await Promise.race([opened, soon.then(() => new Promise((r) => { setImmediate(r, null); }))])) { out.stt.checking = true; return out; }
+      await opened;
       const standard = sttModel === MODEL.name && standardHere();         // it does the work meanwhile
       if (downloading.has(sttModel)) {
         const part = downloading.get(sttModel), done = part ? `, ${Math.floor(part * 100)}% done` : '', mb = megabytes(sttModel);
@@ -1335,6 +1339,7 @@ async function health(quick = false) {
     out.stt.ok = true;
     out.stt.sendAfterPause = sendAfterPause && await liveSpeech();        // what the display says while listening
   } catch (e) { out.stt.error = sttMode === 'server' ? `Can't reach the speech-to-text server at ${sttUrl}.` : e.message; }
+  finally { clearTimeout(timer); }
   out.ok = out.llm.ok && out.stt.ok;
   return out;
 }

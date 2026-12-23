@@ -334,7 +334,9 @@ async function refreshHealth() {
   if (!askedHealth) {
     // the first look: a slow or silent LM Studio is not waited for before what is known without it is shown
     const soon = await call('health?quick=1').catch(() => null);
-    if (soon?.llm.checking && !askedHealth) {
+    if ((soon?.llm.checking || soon?.stt?.checking) && !askedHealth) {
+      // the title says what is being waited for, and nothing about how it is: that is not known yet
+      if (soon.llm.checking) news($('headline'), soon.llm.cloud ? `Checking with ${soon.llm.provider}...` : 'Looking for LM Studio...');
       if (pc) drawPrivacy(null, soon);                               // not before it is known whether app wishes go to a company
       try { health = await call('health'); } catch { health = null; }
     } else health = soon;

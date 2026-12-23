@@ -99,6 +99,7 @@ test('everything on Settings has its Chinese words, also what the computer answe
   const answers = refusedIn('settings.mjs', 'update.mjs').filter((x) => !/^(?:UPDATE_TEST_SOURCE|7 has characters|TimeoutError$|The (?:API key|model name|API token|server name|language|address)$)/.test(x)); assert.ok(answers.length > 40, String(answers.length));
   assert.deepEqual(stillEnglish(answers), []);
   assert.equal(wordsIn('zh', screens.ZH, screens.FORMS)('A sentence nobody knows.'), 'A sentence nobody knows.', 'in English rather than not at all');
+  assert.equal(wordsIn('zh', screens.ZH, screens.FORMS)('qwen3-8b (loaded now)'), 'qwen3-8b（已载入）');   // the list of models in Settings
 });
 
 /** What each of these files answers when something cannot be done, as sentences with a made-up value in them. */

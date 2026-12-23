@@ -67,6 +67,27 @@ test('the first look at Settings does not wait for a silent LM Studio, and the l
   assert.deepEqual((await (await fetch(`${base}settings?quick=1`)).json()).models.map((m) => m.id), ['stand-in'], 'a list that comes at once is sent at once');
 });
 
+// a speech model that takes as long to open as it likes: here, for ever
+const NEVER_OPENS = `export async function load(url, context, next) {
+  const got = await next(url, context);
+  if (!url.endsWith('/bridge/speech.mjs')) return got;
+  const source = String(got.source).replace(/export const modelHere = /, 'export const modelHere = () => true; const unused = ').replace(/export async function openModel\\([^)]*\\) \\{/, '$& await new Promise(() => {});');
+  return { ...got, source };
+}`;
+
+test('the first look does not wait for a speech model still being opened, and does not say it is ready', async (t) => {
+  const lm = await standIn(t, list);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-screens-'));
+  const port = await freePort();
+  const hook = `import { register } from 'node:module'; register(${JSON.stringify(`data:text/javascript,${encodeURIComponent(NEVER_OPENS)}`)});`;
+  const child = spawn(process.execPath, ['--import', `data:text/javascript,${encodeURIComponent(hook)}`, 'server.mjs'], { cwd: path.join(here, '..'), stdio: 'ignore', env: cleanEnv({ DATA_DIR: dir, SETTINGS_FILE: path.join(dir, '.env'), PORT: String(port), BRIDGE_TOKEN: 'k'.repeat(32), OPEN_BROWSER: '0', START_LM_STUDIO: '0', LLM_URL: lm.url, BETTER_HEARING: '1' }) });
+  t.after(async () => { await stopped(child); fs.rmSync(dir, { recursive: true, force: true }); });
+  const base = `http://127.0.0.1:${port}/k/${'k'.repeat(32)}/`;
+  for (let i = 0; !await fetch(base).then((r) => r.ok, () => false); i++) { assert.ok(i < 3000 && child.exitCode === null, 'the bridge started'); await sleep(20); }
+  const soon = await (await fetch(`${base}health?quick=1`, { signal: AbortSignal.timeout(30000) })).json();
+  assert.deepEqual([soon.ok, soon.stt.checking, soon.stt.ok, soon.stt.error], [false, true, false, undefined]);
+});
+
 test('the screen draws the settings at once and the list of models when it comes, keeping what is chosen', async () => {
   const pick = { value: 'chosen' }, help = { hidden: false }, drawn = [], asked = [];
   let release;
@@ -140,14 +161,21 @@ test('a page nobody sees stops asking while all is well, asks seldom while somet
   } finally { globalThis.document = was; }
 });
 
-test('Home says where questions go while LM Studio has not answered yet, and says nothing about the model', async () => {
-  const drawn = [], asked = [];
+test('Home says where questions go and what it waits for while LM Studio has not answered yet, and nothing about the model', async () => {
+  const drawn = [], asked = [], said = [];
   const code = part('async function refreshHealth(', '// ---- LM Studio: what CanUEven');
   const soon = { ok: false, llm: { checking: true, ok: false }, stt: { ok: true } };
-  const refresh = new Function('call', 'drawStatus', 'refreshLm', '$', 'drawPrivacy', `let health = null, lm = null, pc = {}, askedHealth = false; ${code}; return refreshHealth;`)(
+  const refresh = new Function('call', 'drawStatus', 'refreshLm', '$', 'drawPrivacy', 'news', `let health = null, lm = null, pc = {}, askedHealth = false; ${code}; return refreshHealth;`)(
     (route) => { asked.push(route); return route === 'health?quick=1' ? Promise.resolve(soon) : new Promise(() => {}); },
-    () => drawn.push('all'), async () => {}, () => ({ hidden: true }), () => drawn.push('privacy'));
+    () => drawn.push('all'), async () => {}, (id) => ({ id, hidden: true }), () => drawn.push('privacy'), (el, text) => said.push([el.id, text]));
   refresh();
   await sleep(0);
   assert.deepEqual([asked, drawn], [['health?quick=1', 'health'], ['privacy']]);
+  assert.deepEqual(said, [['headline', 'Looking for LM Studio...']]);
+  // a company's model: it is the company that is waited for, not LM Studio
+  soon.llm = { checking: true, ok: false, cloud: true, provider: 'Anthropic' }; said.length = 0;
+  new Function('call', 'drawStatus', 'refreshLm', '$', 'drawPrivacy', 'news', `let health = null, lm = null, pc = null, askedHealth = false; ${code}; return refreshHealth;`)(
+    (route) => (route === 'health?quick=1' ? Promise.resolve(soon) : new Promise(() => {})), () => {}, async () => {}, (id) => ({ id }), () => {}, (el, text) => said.push([el.id, text]))();
+  await sleep(0);
+  assert.deepEqual(said, [['headline', 'Checking with Anthropic...']]);
 });
