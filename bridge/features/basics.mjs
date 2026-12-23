@@ -5,6 +5,7 @@
 // The tools themselves are CanUEven's own code (glasses/, on the page). The model only
 // fills in words, such as the lines of a list; nothing it writes is ever run. What is asked for
 // is recognised here by its wording, so a timer starts at once and needs no model at all.
+import { calledByName } from './reminders.mjs';
 import { listType } from '../glasses/list.js';
 import { isChinese } from '../lib.mjs';
 import { lengthOfTime, NUMBER, number, zhNumber, POLITE, ZH_POLITE, tidy, short, settingsChanged } from './said.mjs';
@@ -274,6 +275,35 @@ async function sure(ctx, { ask, choices, right }) {
   return named !== -1 ? named === right : inside.length !== 1 || inside[0] === right;
 }
 const text = (s, most) => [...(typeof s === 'string' ? s : '')].slice(0, most).join('').trim();
+// A sentence that begins with cancel, stop, turn off, 取消 … never starts a timer, whatever stands after it
+const STOPS = /^(?:(?:please|can you|could you|would you|will you|ok|okay)[, ]+)*(?:cancel|stop|delete|remove|turn off|switch off|kill|clear)(?! ?watch)\s+(.+?)(?: please)?$|^(?:请|帮我|麻烦|可以|能不能|能)*(?:取消|关掉|关闭|删掉|删除|停掉|停止)(?:一下)?(.+?)[吧啊]?$|^(?:请|帮我)?把(.+?)(?:给我?)?(?:取消|关掉|删掉|删除|停掉)[了吧]?$/i;
+export const stopped = (text) => { const m = STOPS.exec(String(text ?? '').trim().replace(/[.!?。！？\s]+$/u, '')), rest = m && (m[1] ?? m[2] ?? m[3]); return rest && !/^(?:它|他|这个|那个|這個|那個|it|that|this|them)$/i.test(rest) && !/[,;，；]|\b(?:and|then)\b|然后|再|吗|以后|还能|怎么|会不会/i.test(rest) ? rest : null; };
+const NUMBERS = { one: 1, two: 2, three: 3, five: 5, ten: 10, fifteen: 15, twenty: 20, thirty: 30, 一: 1, 两: 2, 三: 3, 五: 5, 十: 10, 十五: 15, 二十: 20, 三十: 30 };
+/** What is left of such a sentence when nothing else knew it: the one meant is stopped, or it is said that there is none. */
+export const stopsOnly = {
+  name: 'stops', quiet: true,
+  match(text, ctx) {
+    const rest = ctx.tools && ctx.about?.kind !== 'list' && ctx.about?.kind !== 'app' && stopped(text);
+    if (!rest || /\b(?:lists?|app|button|all|every|meeting|appointment)\b|清单|应用|按钮|所有|全部|会议/i.test(rest)) return null;
+    if (!/\b(?:timers?|alarms?|reminders?)\b|计时|闹钟|提醒|定时|\b\d+ ?(?:minutes?|mins?|hours?|seconds?)\b|分钟|小时|秒/i.test(rest) && toolRequest(rest)?.kind !== 'timer' && !/^\d{3,4}$/.test(rest)) return null;
+    const name = rest.replace(/\b(?:the|my|a|an|that|this|for|at|number|of|to|timers?|alarms?|reminders?)\b|计时器|计时|闹钟|提醒我?|定时器?|的|个/gi, ' ').replace(/\s+/g, ' ').trim();
+    if (!name) return null;
+    const timers = ctx.about?.timers ?? ctx.timers ?? [], long = /^(\d+|[a-z]+|[一两三五十二]+)[ -]?(minutes?|mins?|hours?|seconds?|secs?|分钟|小时|秒钟?)$/i.exec(name);
+    const length = long ? (Number(long[1]) || NUMBERS[long[1].toLowerCase()] || 0) * (/^(?:h|小)/i.test(long[2]) ? 3600 : /^(?:s|秒)/i.test(long[2]) ? 1 : 60) : 0;
+    const low = name.toLowerCase(), found = timers.filter((t) => (length ? t.seconds === length : t.label && (String(t.label).toLowerCase().includes(low) || low.includes(String(t.label).toLowerCase()))));
+    return { name, length, count: found.length, label: found[0]?.label ?? '', byTime: /^\d{1,2}(?:[:.]?\d{2})?(?: ?[ap]\.?m\.?)?$|[点點]/i.test(name) && timers.some((t) => t.at) };
+  },
+  async run({ name, length, count, label, byTime }, ctx) {
+    const off = toolOff(ctx, { kind: 'timer', do: 'stop' });
+    if (off) return offSaid(ctx, off);
+    const say = async (en, zh) => ({ reply: ctx.zh ? await ctx.script(zh) : en });
+    if (count === 1) { const tool = { kind: 'timer', do: 'stop', ...(length ? { length } : { name: label }) }; return { reply: toolText(tool, ctx.zh), tool }; }
+    if (count) return say(`More than one is called ${name}. Say more of its words.`, '不止一个，什么都没有改。请多说几个字。');
+    if (byTime) return say('Nothing was changed. Say the words of the reminder, not its time.', '什么都没有改。请说提醒的内容，不要说时间。');
+    return say(`No timer or reminder called ${name}.`, '没有这样的提醒或计时器，什么都没有改。');
+  },
+};
+
 export default {
   name: 'basics',
   phone: {
@@ -289,9 +319,11 @@ export default {
   },
   match(text, ctx) {
     const asked = pictureHeld() ? fromPicture(String(text ?? '')) : toolRequest(text);
+    if (asked?.kind === 'timer' && asked.do === 'start' && stopped(text)) return null;
     // "cancel my alarm for 930" with no timer of that number: "No timer or reminder called …", not "No timer is running"
     const number = ctx?.tools && asked?.kind === 'timer' && asked.do === 'stop' && /^\D{0,2}?(\d{3,4})$/u.exec(asked.name ?? '')?.[1];
-    if (number && !(ctx.about?.timers ?? ctx.timers ?? []).some((t) => String(t.label ?? '').includes(number))) return isChinese(String(text)) ? { kind: 'none' } : null;
+    // what reminders.mjs knows by its words is left to it; the rest is answered here and never sent on ("stop my 930 timer")
+    if (number && !(ctx.about?.timers ?? ctx.timers ?? []).some((t) => String(t.label ?? '').includes(number))) return !isChinese(String(text)) && calledByName.match(text, ctx) ? null : { kind: 'none', number };
     // "budget 45 minutes, email 20" said to an open app is its own: a timer starts there only when a timer is asked for
     if (ctx?.about?.kind === 'app' && asked?.kind === 'timer' && asked.do === 'start' && !TIMER_WORD.test(text)) return null;
     // 提前二十分钟提醒我, with a reminder for a time of day running, moves that one (talk/timer.mjs)
@@ -303,7 +335,7 @@ export default {
     { group: 'learn', en: 'Quiz me on the planets', zh: '考考我行星的知识', command: true, about: { en: 'Five questions. Answer with a tap.', zh: '五道题，轻点回答。' } },
   ],
   async run(wanted, ctx) {
-    if (wanted.kind === 'none') return { reply: await ctx.script('没有这样的提醒或计时器，什么都没有改。') };
+    if (wanted.kind === 'none') return { reply: ctx.zh ? await ctx.script('没有这样的提醒或计时器，什么都没有改。') : `No timer or reminder called ${wanted.number}.` };
     let asked = wanted;
     const off = toolOff(ctx, asked);
     if (off) return offSaid(ctx, off);

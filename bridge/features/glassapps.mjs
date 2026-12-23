@@ -6,6 +6,8 @@ import { makeGlassStore, inWords } from '../glassapps/store.mjs';
 import { makeRunner } from '../glassapps/runner.mjs';
 import { dropHeard } from './hears.mjs';
 import { appOff, offSaid } from './off.mjs';
+import { together } from '../builder/together.mjs';
+import { howTo } from '../builder/howto.mjs';
 import { mayUse } from '../assistant/allowed.mjs';
 import { zoneLine } from './connect.mjs';
 import { digits, namesIn, soundsApart } from '../glassapps/heard-names.mjs';
@@ -157,7 +159,8 @@ const glassapps = {
     if (asked.do === 'open') {
       used(asked.app.id);
       const { app, view } = await run.open(asked.app.id, { lang: ctx.lang, hour12: ctx.hour12, ctx: lasting(ctx, ctx.lang) });
-      return { reply: view.closed ? asked.app.name : view.lines.join('\n'), tool: { kind: 'app', do: 'run', app, view } };
+      const hint = ctx.tools !== false && !view.closed ? howTo(apps, asked.app.id, ctx.lang) : '';
+      return { reply: view.closed ? asked.app.name : view.lines.join('\n'), tool: { kind: 'app', do: 'run', app, view: hint ? { ...view, hint } : view } };
     }
     if (asked.do === 'delete') {
       const ticket = crypto.randomBytes(9).toString('base64url');
@@ -167,6 +170,7 @@ const glassapps = {
     }
     if (asked.do === 'close') {
       for (const s of run.openNow()) if (s.app === asked.app.id) run.close(s.session);
+      if (together.of(asked.app.id)) together.end();           // said, not a new version: it ends at once
       return { reply: zh ? `“${asked.app.name}”已关闭。` : `${asked.app.name} is closed.` };
     }
     if (asked.do === 'several') {
@@ -190,16 +194,30 @@ const glassapps = {
     'POST app-open': async (ctx, { body }) => {
       const { runner: run } = glassApps(ctx), { id, lang, hour12, zone } = need(body), l = langOf(lang);
       used(String(id));
-      return run.open(String(id), { lang: l, hour12, ctx: lasting(Object.assign(ctx, { zone: String(zone ?? '').slice(0, 64) }), l) });
+      together.opened(String(id)); together.back(String(id));
+      const got = await run.open(String(id), { lang: l, hour12, ctx: lasting(Object.assign(ctx, { zone: String(zone ?? '').slice(0, 64) }), l) });
+      const hint = got?.view && !got.view.closed ? howTo(glassApps(ctx).store, String(id), l) : '';
+      return hint ? { ...got, view: { ...got.view, hint } } : got;
     },
-    'GET app-look': async (ctx, { query }) => glassApps(ctx).runner.look(query.get('s'), query.get('n'), lasting(ctx, langOf(query.get('lang'))), ctx.cancel),
-    'POST app-touch': async (ctx, { body }) => { const b = need(body); return glassApps(ctx).runner.touch(b.s, b, lasting(ctx, langOf(b.lang))); },
+    'GET app-look': async (ctx, { query }) => {
+      const { runner: run } = glassApps(ctx), app = run.openNow().find((o) => o.session === query.get('s'))?.app;
+      if (app) together.back(app);                                             // it is on the display
+      return run.look(query.get('s'), query.get('n'), lasting(ctx, langOf(query.get('lang'))), ctx.cancel);
+    },
+    'POST app-touch': async (ctx, { body }) => { const b = need(body); together.back(glassApps(ctx).runner.openNow().find((o) => o.session === b.s)?.app); return glassApps(ctx).runner.touch(b.s, b, lasting(ctx, langOf(b.lang))); },
     'POST app-sound': async (ctx, { body }) => {
       const b = need(body), sound = typeof b.sound === 'string' && b.sound ? Buffer.from(b.sound, 'base64') : null;
       if (sound && sound.length > MOST_SOUND) throw Object.assign(new Error('That recording is longer than 30 seconds.'), { status: 413 });
       return glassApps(ctx).runner.sound(b.s, { hear: b.hear, sound, words: b.words, why: b.why }, lasting(ctx, langOf(b.lang)));
     },
-    'POST app-close': async (ctx, { body }) => glassApps(ctx).runner.close(need(body).s),
+    // closed by the person: it is not the subject any more (a new version opens again at once, and that is no close)
+    'POST app-close': async (ctx, { body }) => {
+      const { runner: run } = glassApps(ctx), s = need(body).s, app = run.openNow().find((o) => o.session === s)?.app;
+      const answer = await run.close(s);
+      // a new version opens before the old screen is closed: the app is closed only when no screen of it is left
+      if (app && !run.openNow().some((o) => o.app === app)) together.closed(app);
+      return answer;
+    },
     'GET app-reminders': async (ctx) => ({ reminders: glassApps(ctx).runner.reminders().map((r) => ({ ...r, in: r.at - Date.now() })), home: await glassApps(ctx).runner.home(ctx) }),
     'POST app-due': async (ctx, { body }) => glassApps(ctx).runner.due(need(body).id, ctx),
     'POST app-forget': async (ctx) => { glassApps(ctx).runner.forgetReminders(); return {}; },         // "forget everything"; what apps keep has its own button

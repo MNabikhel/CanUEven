@@ -48,3 +48,13 @@ test('removing a phone, a password or photos is not answered as a list sentence'
 test('the Try it screen knows "Tap: talk" in both Chinese scripts', () => {
   assert.match(readFileSync(new URL('../panel/look.js', import.meta.url), 'utf8'), /轻点：说话\|輕點：說話/);
 });
+
+test('typed, "add stamps as well" goes to the list that is open', async (t) => {
+  const say = await says(t, NONE);
+  for (const [text, item] of [['Could you add stamps as well please', 'stamps'], ['add jam too', 'jam'], ['Could you add jam as well please', 'jam'], ['add jam', 'jam'], ['加果酱', '果酱']]) {
+    const line = await say(text, { around: { list } });
+    assert.equal(line.tool?.kind, 'list', text);
+    assert.match(JSON.stringify(line.tool), new RegExp(item), text);
+  }
+  for (const text of ['add salt', 'add jam too']) assert.equal((await say(text)).tool, undefined, text);
+});

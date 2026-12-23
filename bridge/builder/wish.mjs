@@ -11,11 +11,11 @@ const bare = (text) => tidy(text).replace(/[.!。！\s]+$/u, '');
 // named, and what it does has to follow: "I need an app" alone could be the start of anything.
 // "Application" alone is also a form to fill in, and a tool or a game is mostly a real one.
 const WANT = /^(?:(?:hey|ok|okay|please)[\s,]+)*(?:i(?:'d| would)? (?:want|need|like)(?: to have)?|give me|i wish (?:i had|there was|for)) (?:an?|another|my own)\s+((?:[\w'-]+\s+){0,5}?(?:app\s+(?:that|which|where|to|for|on my glasses|with|called)\b.+|application\s+(?:that|which|where|on my glasses)\b.+|(?:tool|widget|game)\s+(?:for|on) (?:my|the) glasses\b.*))$/i;
-const FOR_GLASSES = /^(?:(?:hey|ok|okay|please|can you|could you)[\s,]+)*(?:create|make|build)\s+(?:me\s+)?((?:something|a thing|a (?:little |small )?(?:screen|program))\s+(?:(?:for|on) (?:my|the) glasses\s+(?:that|which|to|where)\b.+|(?:that|which) (?:shows|counts|tells|reminds|tracks|keeps track|lists|times|quizzes|remembers)\b.+))$/i;
+const FOR_GLASSES = /^(?:(?:hey|ok|okay|please|can you|could you)[\s,]+)*(?:create|make|build)\s+(?:me\s+)?((?:something|a thing|a (?:little |small )?(?:screen|program))\s+(?:(?:for|on) (?:my|the) glasses\s+(?:that|which|to|where)\b.+|(?:that|which) (?:shows|counts(?! (?:as|for|towards?)\b)|tells|reminds(?! me of\b)|tracks|keeps track|lists|times|quizzes|remembers)\b.+))$/i;
 // "An app that counts my push-ups", "make something to track my water": nobody means a talk about one. Not "an app that I liked", nor something to show to people:
 // "something to show" and "something to list" can be a picture or an answer as well, so they are asked first (OFFER)
 const ONE_THAT = /^(?:(?:hey|ok|okay|please)[\s,]+)*(?:an?|another|my own)\s+((?:[\w'-]+\s+){0,3}?app\s+(?:(?:that|which)\s+(?!(?:i|we|you|he|she|they)\s+(?!can|could)|(?:everyone|everybody|people|nobody|was|were|crashed|keeps crashing|is (?:good|great|best|popular|free|called|like))\b)|(?:to|for)\s+(?!(?:that|this|it|my phone)$)).+)$/i;
-const SOMETHING = /^(?:(?:hey|ok|okay|please|can you|could you|would you|i want you to)[\s,]+)*(?:create|make|build)\s+(?:me\s+)?(something\s+(?:(?:to|that|which)\s+(?:(?:helps?|lets?)\s+me\s+)?(?:(?:keeps?\s+)?tracks?|counts?|reminds?\s+me|times?)|(?:that|which)\s+(?:shows|lists))\s+.+)$/i;
+const SOMETHING = /^(?:(?:hey|ok|okay|please|can you|could you|would you|i want you to)[\s,]+)*(?:create|make|build)\s+(?:me\s+)?(something\s+(?:(?:to|that|which)\s+(?:(?:helps?|lets?)\s+me\s+)?(?:(?:keeps?\s+)?tracks?|counts?(?!\s+(?:as|for|towards?)\b)|reminds?\s+me(?!\s+of\b)|times?)|(?:that|which)\s+(?:shows|lists))\s+.+)$/i;
 const BARE = /^(?:(?:hey|ok|okay|please|can you|could you)[\s,]+)*(?:create|make|build)\s+(?:me\s+)?(?:an?|another|my own|a new)\s+(?:(?:new|small|little|simple|personal|glasses)\s+)*(app|application|tool)(?:\s+(?:for|on)\s+(?:me|(?:my|the) glasses|work|home|the house))?(?:\s+please)?$/i;
 // 开发一个手机应用大概要花多少钱, 做一个应用难吗: about apps, not for one. 做一个应用，告诉我还剩多少天 is for one
 const ZH_ABOUT_APPS = /^[^，,：:]*(?:应用程序|應用程式|应用|應用|小程序|小程式)(?:大概|大约|大約|一般|通常|到底|真的)*(?:(?:要|需要|得|能|会|會|可以)*(?:花|用|学|學|赚|賺)?(?:多少|多久|多长|多長|几|幾|什么|什麼|哪)|(?:很|会|會)?(?:难|難|贵|貴)(?:不|吗|嗎|$))/u;
@@ -25,6 +25,15 @@ const ZH_MAKE = /^(?:请|請|麻烦|麻煩|帮我|幫我|给我|給我|你能|�
 const ZH_ONE_THAT = /^(?:一个|一個|一款)(?!很|非常|好|不错|不錯|最|更|新|旧|舊|老|有名|著名|有趣|免费|免費|流行|常用|[我你他她](?!的)|大家)([^？?，,。]{2,60}的小?(?:应用|應用|小程序|小程式))$/u;
 const ZH_SOMETHING = /^(?:请|請|麻烦|麻煩|你能|能不能)*(?:帮我|幫我|给我|給我)?(?:做|弄)(?:一个|一個|个|個|点|點)?小?(?:东西|東西)(?:来|來)?[，, ]*((?:帮我|幫我|给我|給我|能|可以|用来|用來)*(?:记|記|数|數|提醒|统计|統計).{1,200})$/u;
 const ZH_BARE = /^(?:请|請|帮我|幫我|给我|給我)*(?:做|创建|創建|制作|製作)(?:一个|一個|个|個)?(?:眼镜|眼鏡)?(?:上的)?(?:小)?(?:应用程序|應用程式|应用|應用|小程序|小程式|工具)(?:吧)?$/u;
+
+// Ways to start before anybody knows what it should do: "let's make an app together", "can we make something for my
+// plants?". Only with the word app, or "something" for a thing an app can keep an eye on: not dinner, not a birthday.
+const KEPT = String.raw`(?:plants|garden|workouts?|gym|training|runs|running|exercise|reading|study|studying|homework|habits|chores|practice|routine|mornings|evenings|budget|spending|savings)`;
+const OPEN = new RegExp(String.raw`^(?:(?:hey|ok|okay|so|please)[\s,]+)*(?:let(?:'s| us)|(?:can|could|shall|should) we|help me(?: to)?|(?:can|could|will) you help me(?: to)?|i(?: want| would like|'d like| need) to)\s+(?:make|build|create)\s+`
+  + String.raw`(?:(?:an?|another|my own|a new)\s+(?:(?:new|small|little|simple|personal|glasses)\s+)*app(?:\s+(?:for|on) (?:my|the) glasses)?|something (?:together )?(?:for|to help with) (?:my|our) ${KEPT})(?:\s+together| with me)?[?]?$`, 'i');
+const ZH_OPEN = /^(?:(?:我们|我們|咱们|咱們|咱)(?:来|來)?(?:一起)?|一起|(?:帮|幫)我(?:一起)?|(?:我)?想(?:要)?(?:一起)?|(?:能不能|可以)(?:帮我|幫我)?(?:一起)?)(?:来|來)?(?:做|制作|製作|创建|創建|开发|開發)(?:一下)?(?:一个|一個|个|個|一款)?小?(?:应用程序|應用程式|应用|應用|小程序|小程式)(?:吧|吗|嗎)?[?？]?$/u;
+const ZH_KEPT = '(?:植物|花园|花園|花草|锻炼|鍛煉|运动|運動|健身|读书|讀書|阅读|閱讀|学习|學習|习惯|習慣|家务|家務)';
+const ZH_OPEN_FOR = new RegExp(`^(?:我们|我們|咱们|咱們)(?:一起)?(?:给|給|为|為)(?:我的)?${ZH_KEPT}(?:做|弄)(?:点|點|个|個)?(?:什么|什麼|东西|東西)(?:吧)?$`, 'u');
 
 // ---- where it runs ----
 const ON_COMPUTER = /\b(?:on|for|in) (?:my|the|this) (?:computer|laptop|pc|mac|desktop|browser|big screen|screen of (?:my|the) computer)\b|\b(?:web ?page|web ?site|web app|desktop app|in (?:a|the) browser)\b|(?:电脑|電腦|浏览器|瀏覽器|网页|網頁)/iu;
@@ -63,7 +72,7 @@ export function whereFor(wish) {
 export function wishFor(text) {
   const s = bare(text)?.replace(/\b(app|application|tool) that['’]s\b/i, '$1 that is');
   if (!s || s.length > MAX_REQUEST) return null;
-  if (BARE.test(s) || ZH_BARE.test(s)) return { wish: s, where: 'glasses', unclear: true };
+  if (BARE.test(s) || ZH_BARE.test(s) || OPEN.test(s) || ZH_OPEN.test(s) || ZH_OPEN_FOR.test(s)) return { wish: s, where: 'glasses', unclear: true };
   if (ZH_ABOUT_APPS.test(s)) return null;
   const wish = appRequest(s) ?? (/[?？]$/.test(s) ? null
     : (s.match(WANT) ?? s.match(FOR_GLASSES) ?? s.match(ONE_THAT) ?? s.match(SOMETHING) ?? s.match(ZH_MAKE) ?? s.match(ZH_WANT) ?? s.match(ZH_ONE_THAT) ?? s.match(ZH_SOMETHING))?.[1]?.trim()) ?? null;
@@ -73,11 +82,30 @@ export function wishFor(text) {
 // "Build me a habit tracker": most likely an app, but nobody said the word, and building one can cost money. It is asked first.
 const OFFER = /^(?:(?:hey|ok|okay|please|can you|could you|would you|will you)[\s,]+)*(?:create|make|build)\s+(?:me\s+|us\s+)?((?:an?|my own|another)\s+(?!(?:bigger|smaller|larger|better|shorter|longer)\b)(?:[\w'-]+\s+){0,3}?(?:tracker|counter|calculator|planner|dashboard|scoreboard|logger|picker|countdown)(?:\s+(?:for|to|until|till|that|which|of)\s+.+)?|something\s+to\s+(?:show|list)(?!\s+(?:to\s+)?(?:my|the|our)\s+(?:boss|friends?|kids?|children|family|parents?|mom|mum|dad|wife|husband|partner|colleagues?|team|class|teacher|guests?|clients?|customers?)\b)\s+(?!(?:at|in|on|to|off)\b).+)(?:\s+please)?$/i;
 const ZH_OFFER = /^(?:请|請|麻烦|麻煩|帮我|幫我|给我|給我|你能|能不能|可以)*(?:做|弄|制作|製作)(?:一个|一個|个|個)([^，,。？?]{0,40}(?:记录器|記錄器|计数器|計數器|计算器|計算器|計算機|记分板|記分板|看板|倒计时|倒計時|倒数日|倒數日))(?:吧)?$/u;
+// "I want something for my plants": it may be an app, and it is asked first
+const SOME_FOR = new RegExp(String.raw`^(?:(?:hey|ok|okay|so)[\s,]+)*i(?: want| need| would like|'d like) (something (?:for|to help with) my ${KEPT})$`, 'i');
+const ZH_SOME_FOR = new RegExp(`^(?:我)?(?:想要|需要|要)((?:一个|一個|个|個|点|點)?(?:能)?(?:给|給|为|為|管|帮|幫)?(?:我的)?${ZH_KEPT}(?:用)?的?(?:东西|東西))$`, 'u');
+// Loose orders: "make me a little thing that counts ...", "can you make me something to keep score for cards". What
+// the thing does has to be one an app does (counts, tracks, keeps score, reminds): not a sandwich, a plan or a poem.
+const DOES = String.raw`(?:keeps? (?:track|count|score|a tally)|(?:counts?(?! (?:as|for|on|towards?)\b)|tracks?(?! down\b)|tally|tallies|logs?|scores?)|reminds? me (?:to|about|when|every|if|before))`;
+const LOOSE = new RegExp(String.raw`^(?:(?:hey|ok|okay|so|please|can you|could you|would you|will you)[\s,]+)*(?:create|make|build)\s+(?:me\s+|us\s+)?`
+  + String.raw`((?:something|(?:an?|another) (?:(?:little|small|simple|quick|tiny) )*(?:thing|thingy|gadget|widget|counter|tracker))\s+`
+  + String.raw`(?:(?:to|that|which)\s+(?:(?:helps?|lets?) me\s+)?${DOES}|(?:for|that is for)\s+(?:counting|tracking|logging|scoring|keeping (?:track|count|score|a tally)))(?![\w-]).*?)(?:\s+please)?$`, 'i');
+// "Help me keep track of my push ups": only for things that are counted or noted down, not a talk or a temper
+const COUNTED = String.raw`(?:push[- ]?ups?|sit[- ]?ups?|pull[- ]?ups?|squats|lunges|reps|sets|laps|steps|runs|workouts?|exercise|water|(?:glasses|cups) of (?:water|coffee|tea)|coffees?|drinks|calories|cigarettes|pills|medication|medicine|meds|habits|reading|study(?:ing)? (?:hours|time)|spending|expenses|budget|points|chores|mood|weight|sleep|plants)`;
+const HELP = new RegExp(String.raw`^(?:(?:hey|ok|okay|so|please|can you|could you|would you|will you)[\s,]+)*help me\s+(?:to\s+)?`
+  + String.raw`((?:keep(?:ing)? (?:(?:track|count|a tally) (?:of )?|score)|count |track |log |tally )`
+  + String.raw`(?:(?:(?:my|our|the|how many) )?(?:daily )?${COUNTED}|(?<=score)(?=$| (?:for|at|of|in) ))`
+  + String.raw`(?: (?:today|tonight|this (?:week|month)|(?:each|every) day|daily|at (?:the )?(?:gym|work|home)|i (?:drink|do|take|smoke|read|spend)|(?:for|at|of|in) (?:the |our |my )?(?:cards?|game|match|darts|tennis|golf|chess|scrabble|uno)))*)(?:\s+please)?$`, 'i');
+const ZH_DOES = '(?:(?:打牌|打球|比赛|比賽|下棋|游戏|遊戲)?(?:记分|記分|计分|計分)|记(?!得|者|忆|性|住)|記(?!得|者|憶|性|住)|数(?!学|字)|數(?!學|字)|统计|統計|计(?!划|算)|計(?!劃|算)|跟踪|追踪|打卡|提醒)';
+const ZH_LOOSE = new RegExp(`^(?:请|請|麻烦|麻煩|帮我|幫我|给我|給我|你能|能不能|可以)*(?:做|弄|制作|製作)(?:一个|一個|个|個|点|點)?(小?${ZH_DOES}[^，,。？?]{1,30}?)的?小?(?:东西|東西|玩意儿?|玩意兒?|工具)(?:吧)?$`, 'u');
+const ZH_HELP = new RegExp('^(?:请|請|麻烦|麻煩|你能|能不能)*(?:帮我|幫我)((?:数|數|记录|記錄|统计|統計|计|計|跟踪|追踪)(?:一下)?(?:我的|我)?'
+  + '(?:俯卧撑|俯臥撐|仰卧起坐|仰臥起坐|深蹲|引体向上|引體向上|喝水|喝的水|喝咖啡|步数|步數|跑步|体重|體重|吃药|吃藥|分数|分數|比分|圈数|圈數|个数|個數|开销|開銷|花销|花銷))(?:吧)?$', 'u');
 /** What could be built, when a sentence only sounds like a wish for an app: the words for it, or ''. */
 export function offerFor(text) {
   const whole = bare(text), s = /^(?:can|could|would|will) you\b/i.test(whole) ? whole.replace(/\?$/, '') : whole;
   if (!s || s.length > MAX_REQUEST || wishFor(s)) return '';
-  return (s.match(OFFER) ?? s.match(ZH_OFFER))?.[1]?.trim().replace(/ for (?:me|us)$/i, '') ?? '';
+  return (s.match(OFFER) ?? s.match(ZH_OFFER) ?? s.match(SOME_FOR) ?? s.match(ZH_SOME_FOR) ?? s.match(LOOSE) ?? s.match(HELP) ?? s.match(ZH_LOOSE) ?? s.match(ZH_HELP))?.[1]?.trim().replace(/ for (?:me|us)$/i, '') ?? '';
 }
 
 // ---- the answer to the one question ----

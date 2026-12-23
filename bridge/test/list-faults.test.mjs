@@ -135,3 +135,16 @@ test('"we are out of milk, set a timer for 5 minutes" still sets the timer', asy
 test('加一个任务试试 writes no task', async () => {
   for (const words of ['加一个任务试试', '加一个任务看看', '加个任务试一下']) assert.equal((await say(words))?.tool?.kind, undefined, words);
 });
+
+test('a sentence that begins with cancel or stop never starts a timer', async () => {
+  const timers = [{ label: 'pasta', seconds: 600 }];
+  for (const way of WAYS) {
+    for (const words of ['cancel timer 930', 'stop the timer for 9', 'turn off timer 10 minutes', 'please delete timer 9:30', 'cancel alarm 930', 'can you stop the 10 minutes', '取消计时器930', '把闹钟9点取消', '可以关掉定时930']) {
+      const got = await say(words, { way, more: { timers: [] } });
+      assert.ok(got?.reply && got.tool?.do !== 'start', `${way}: ${words}: ${JSON.stringify(got)}`);
+    }
+    assert.deepEqual((await say('cancel timer 10 minutes', { way, more: { timers } }))?.tool, { kind: 'timer', do: 'stop', length: 600 });
+    assert.deepEqual((await say('cancel timer pasta', { way, more: { timers } }))?.tool, { kind: 'timer', do: 'stop', name: 'pasta' });
+    assert.equal((await say('cancel timer 930', { way, more: { timers } }))?.reply, 'No timer or reminder called 930.');
+  }
+});
