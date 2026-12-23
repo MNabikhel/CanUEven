@@ -30,9 +30,9 @@ Ask in English or Mandarin. **"What can you do?"** tells you the rest, and so do
 
 **28 apps are included.** **Home By** says when you can really go home, with your day as a strip: the meetings, what is left to do, and your leaving time. Others show your week, who talks how long in a meeting, or the planets over your city.
 
-<p align="center"><img src="docs/readme/home-by-day-en.png" width="830" alt="One day in Home By on the glasses: the morning plan said aloud, things ticked off, a meeting, something urgent, and the time you can go home moving with each"></p>
+<p align="center"><img src="docs/readme/home-by-day-en.png" width="830" alt="Home By on the glasses: when you will be done, when you leave and how much time is spare, in the morning, after ticking a task off, after a swipe, and when the day is too full"></p>
 
-*A sample day in Home By, from Even's simulator with made-up tasks ([in Chinese](docs/readme/home-by-day-zh.png)). No real glasses or speech recognition.*
+*Four moments of Home By with made-up tasks ([in Chinese](docs/readme/home-by-day-zh.png)): screens painted by the project's own drawing code, not taken on glasses or in a simulator.*
 
 **Say what you want, get your own app.** Try "Make me an app that counts my push-ups". A small model on your computer often fails at this (3 of 8 simple wishes came out right in our test), and no Claude or ChatGPT has been tried. [All the apps](docs/apps.md)
 
@@ -54,14 +54,14 @@ You need G2 glasses, a phone with the Even app, a computer, and about 1.5 GB fre
 <summary><b>Windows</b></summary>
 
 1. [Download](https://github.com/MNabikhel/CanUEven/archive/HEAD.zip), then **Extract All** into your own user folder (not Documents or Desktop, which are often copied to the internet).
-2. Double-click `windows-start.bat`. If Windows says it protected your PC: **More info**, **Run anyway**. No such button? See the [guide](docs/guide.md#step-2-start-canueven).
+2. Double-click `windows-start.bat`. If Windows says it protected your PC: **More info**, **Run anyway**. On a computer from work: stop here and ask IT first. No such button? See the [guide](docs/guide.md#step-2-start-canueven).
 3. Your web browser opens. Choose who answers and connect the phone.
 </details>
 <details>
 <summary><b>Mac</b> (Apple silicon, macOS 14 or newer): click to open</summary>
 
 1. [Download](https://github.com/MNabikhel/CanUEven/archive/HEAD.zip) and unpack into your own user folder (not Documents or Desktop).
-2. Double-click `mac-start.command`. If the Mac refuses: **Done**, then **System Settings**, **Privacy & Security**, **Open Anyway**.
+2. Double-click `mac-start.command`. If the Mac refuses: **Done**, then **System Settings**, **Privacy & Security**, **Open Anyway**. On a computer from work: stop here and ask IT first.
 3. Your web browser opens. Choose who answers and connect the phone.
 </details>
 <details>
@@ -72,7 +72,7 @@ You need G2 glasses, a phone with the Even app, a computer, and about 1.5 GB fre
 3. Your web browser opens. Choose who answers and connect the phone.
 </details>
 
-The first start takes a few minutes. Leave the small start window open. CanUEven uses Node.js 20.17 or newer, or fetches its own copy. If asked, let **Node.js** accept connections on your private network.
+The first start takes a few minutes. Leave the small start window open. CanUEven uses Node.js 20.17 or newer, or fetches its own copy. If asked, let **Node.js** accept connections on your private network. On a computer from work: stop here and ask IT first.
 
 **Who answers?** Install [LM Studio](https://lmstudio.ai) (free, with its own terms), open it once, and press the button for the model offered. Or use ChatGPT or Claude with your own API key, charged per question ([OpenAI key](https://platform.openai.com/api-keys), [Claude key](https://platform.claude.com/settings/keys)). A chat subscription is not a key.
 
@@ -120,6 +120,7 @@ To remove CanUEven, disconnect your services, press **Remove it** in **Settings*
 | `bridge/.bridge-token` | The secret in the phone's code |
 | `bridge/apps/` | Your apps, and what apps have kept |
 | `bridge/kept/remembered.json` | What you asked it to remember |
+| `bridge/kept/reminders.json` | Reminders for another day |
 | `bridge/kept/papers/` | The text of papers you added |
 | `bridge/kept/talks/` | Your talks |
 | `bridge/kept/cards/` | Flash cards |

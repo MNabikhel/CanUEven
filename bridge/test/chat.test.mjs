@@ -135,8 +135,9 @@ test('1: a key is answered first, and no rule, model, log or line holds it', asy
   assert.ok(!JSON.stringify([line, s.engine.view(), s.did]).includes('Zyxwvutsrq'));
 });
 
-test('4: an action a model chose is a button; pressing it through chat/do runs it, with Take back', async () => {
-  const s = standIn({ reply: '{"action":"answers.think","values":{"on":"yes"}}' });
+test('4: an action a cloud service chose is a button; pressing it through chat/do runs it, with Take back', async () => {
+  const s = standIn({ reply: '{"action":"answers.think","values":{"on":"yes"}}', where: 'claude' });
+  s.world.settings.provider = 'anthropic';
   const line = await s.engine.say({ text: 'ponder harder', language: 'en' }, {});
   assert.deepEqual(line.choose.map((c) => c.do), [{ action: 'answers.think', values: { on: 'yes' } }]);
   assert.deepEqual(s.did.saved, []);
@@ -211,8 +212,8 @@ test('8: what Work IQ answered is in no later call to a model', async () => {
   s.world.settings.provider = 'anthropic';
   s.world.answer = { text: 'Four.' };
   await s.engine.say({ text: 'what comes after three' }, {});
-  assert.ok(s.did.written.length >= 2);
-  assert.ok(!JSON.stringify([s.did.written.slice(1), s.did.asked]).includes(mark));
+  assert.ok(s.did.written.length >= 1);
+  assert.ok(!JSON.stringify([s.did.written, s.did.asked]).includes(mark));
   assert.deepEqual(forCloud({ names: { apps: [{ name: mark }] } }), {});
 });
 
@@ -321,11 +322,9 @@ describe('the routes of the real bridge', () => {
     assert.equal((await post('chat/done', { action: 'work.on' })).status, 409);
   });
 
-  test('4 and 6: a button from the model, then the real save, its line, and Take back', async () => {
+  test('4 and 6: a button of the chat, then the real save, its line, and Take back', async () => {
     const env = path.join(w.dir, '.env'), read = () => (fs.existsSync(env) ? fs.readFileSync(env, 'utf8') : '');
-    const { line } = await said('ponder ponder');
-    assert.equal(line.choose?.[0].do.action, 'answers.think', JSON.stringify(line));
-    assert.doesNotMatch(read(), /THINK/);
+    const line = { choose: [{ do: { action: 'answers.think', values: { on: 'yes' } } }] };
     const done = (await post('chat/do', { ...line.choose[0].do, language: 'en' })).json.line;
     assert.equal(done.back, true);
     assert.match(read(), /^THINK=1$/m);
@@ -446,7 +445,8 @@ test('a bare yes or undo is answered here: no model is asked and nothing is done
 });
 
 test('"Do you mean this?" says what a yes would set', async () => {
-  const s = standIn({ reply: '{"action":"answers.think","values":{"on":"no"}}' });
+  const s = standIn({ reply: '{"action":"answers.think","values":{"on":"no"}}', where: 'claude' });
+  s.world.settings.provider = 'anthropic';
   assert.equal((await s.engine.say({ text: 'quicker please', language: 'en' }, {})).choose[0].label, 'Change thinking: off');
 });
 
@@ -646,8 +646,7 @@ test('papers: an unknown name, two of a name, a question, and the names go to no
   s = withPapers();
   await s.engine.say({ text: 'what does my lease say about pets', language: 'en' }, {});
   await s.engine.say({ text: 'frobnicate it', language: 'en' }, {});
-  assert.ok(s.did.written.length);
-  assert.doesNotMatch(JSON.stringify(s.did.written), /Rental|Tenancy|租房/);
+  assert.doesNotMatch(JSON.stringify([s.did.written, s.did.asked]), /Rental|Tenancy|租房/);
 });
 
 test('the answer is in the language of the sentence', async () => {
@@ -680,14 +679,10 @@ test('no rule and no AI: the nearest controls are buttons, and a press only open
   assert.deepEqual([shown.show, s.did.saved], [{ place: 'answers.think' }, []]);
 });
 
-test('an AI on this computer may name a control, from the list only: under its answer, never instead', async () => {
-  for (const [reply, button] of [['{"place":"answers.think"}', true], ['{"place":"not.there"}', false]]) {
-    const s = standIn({ reply });
-    const line = await s.engine.say({ text: 'it takes ages to reply' }, {});
-    assert.deepEqual([line.text, line.show], ['Four.', undefined], reply);
-    assert.equal(Boolean(line.choose?.some((b) => b.do.action === 'map.show' && b.do.values.id === 'answers.think')), button, reply);
-    assert.deepEqual(s.did.saved, []);
-  }
+test('an AI on this computer is asked to pick nothing: one call, and its answer', async () => {
+  const s = standIn({ reply: '{"place":"answers.think"}' });
+  const line = await s.engine.say({ text: 'it takes ages to reply' }, {});
+  assert.deepEqual([line.text, line.show, s.did.written], ['Four.', undefined, []]);
 });
 
 test('"yes" while something waits to be kept points at its button', async () => {
@@ -737,4 +732,28 @@ test('a look-up is answered by the glasses\' own rules, never by the model', asy
     const line = await s.engine.say({ text: said }, {});
     assert.deepEqual([got, line.text, s.did.asked], [asked, FIXED.onScreen.en, []], said);
   }
+});
+
+test('a free answer of the chat claims nothing, and privacy is not asked of the AI for the version', async () => {
+  const s = standIn({ answer: { text: 'I will remember that. Your dentist can tell you.', usedWorkIq: false } });
+  const line = await s.engine.say({ text: 'my dentist is called Ana, you know', language: 'en' }, {});
+  assert.equal(line.text, `${FIXED.onlyAnswer.en}\n\nYour dentist can tell you.`);
+  const t = standIn();
+  assert.equal((await t.engine.say({ text: 'what version is this', language: 'en' }, {})).text, 'This is CanUEven 1.0.0.');
+  assert.deepEqual(t.did.asked, []);
+});
+
+test('a claim that was all of an answer is not given back, and no button is spoken of where none stands', async () => {
+  const claim = standIn({ answer: { text: 'I will remember that.', usedWorkIq: false } });
+  assert.ok([FIXED.didNot.en, FIXED.hereYouCan.en].includes((await claim.engine.say({ text: 'my dentist is called Ana, you know', language: 'en' }, {})).text));
+  const points = standIn({ answer: { text: 'It is a tree. Look at the buttons below.', usedWorkIq: false } });
+  const line = await points.engine.say({ text: 'what is an oak', language: 'en' }, {});
+  assert.deepEqual([line.text, line.choose], ['It is a tree.', undefined]);
+});
+
+test('the button that removes the key stands only where a sentence asks to take the key away', async () => {
+  const { nearest } = await import('../chat/map.mjs');
+  const offered = (text) => nearest(text).some((e) => e.place === 'answers.key-remove');
+  for (const text of ['delete the counter', 'can you recover a delete file from a USB stick?', 'forget the wifi note']) assert.equal(offered(text), false, text);
+  assert.equal(offered('remove this key'), true);
 });

@@ -206,13 +206,9 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     takeOver(before = () => {}, { bringBack = true } = {}) {
       if (open !== kind && (tools[open]?.keepsClear?.() || !free(kind))) return false;
       if (open !== kind && tools[open]?.holds?.()) return null;
-      const fresh = open !== kind;
-      if (fresh) covered = open ? { which: open, then: covered } : bringBack ? { text: current() } : null;
+      if (open !== kind) covered = open ? { which: open, then: covered } : bringBack ? { text: current() } : null;
       before();
-      openUp(kind);
-      // it rings or asks for a yes, and came by itself: a touch right now was meant for what was there before (early())
-      if (fresh && (tools[kind].holds?.() || ASKS.has(kind))) cameAt = now();
-      return true;
+      return openUp(kind);
     },
   })]));
   const does = (what) => {
@@ -269,6 +265,8 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
     up: () => touch('up'), down: () => touch('down'),
     /** These are the open tool's only when it has a use for them. */
     hold: () => Boolean(meant()?.hold) && touch('hold'), letGo: () => Boolean(meant()?.letGo) && touch('letGo'), talk: () => Boolean(meant()?.talk) && touch('talk'),
+    /** Does holding the touchpad talk here, or has the open tool a use of its own for it? */
+    get holdTalks() { return Boolean(open) && !meant()?.hold; },
     /** Is a timer ringing on the display? */
     get rings() { return Boolean(tools[open]?.holds?.()); },
     /** Would a tap switch the microphone on for a tool? */

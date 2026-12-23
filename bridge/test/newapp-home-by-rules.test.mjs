@@ -19,6 +19,7 @@ async function talk(a, said) {
 }
 /** The pictures of the strip: everything with no words between the big time and the lower line. */
 const picture = (a) => JSON.stringify(a.screen.shapes.filter((s) => s.text === undefined));
+const axis = (a) => JSON.stringify(a.screen.shapes.filter((s) => s.path && (s.line < 15 || s.dash)));   // the line, the leaving time, the house
 async function started(day = {}, lang = 'en', use = null, now = at(15)) {
   const a = open('home-by', { at: new Date(now), lang, use, kept: { day } });
   await a.start();
@@ -26,12 +27,12 @@ async function started(day = {}, lang = 'en', use = null, now = at(15)) {
 }
 const calendar = (todos = [], finished = []) => async (tool, args) => (tool === 'events' ? { events: [{ title: 'Talk', start: at(16), end: at(16, 30) }] } : tool === 'todos' ? { todos } : (finished.push(args.id), {}));
 
-test('the strip steps every five minutes, and at once on a change; figures stay exact to the minute', async () => {
+test('the axis steps every five minutes, the bars end at the big time, and both change at once on a change; figures stay exact to the minute', async () => {
   for (const lang of ['en', 'zh', 'zh-Hant']) {
     const a = await started({ own: [own('s', 'Slides', 90)], leave: 1080 }, lang, calendar(), at(15, 1));
-    const first = picture(a);
+    const first = picture(a), still = axis(a);
     await a.wait(1); await a.wait(2);
-    assert.equal(picture(a), first, `${lang}: moved within a step`);
+    assert.equal(axis(a), still, `${lang}: the axis moved within a step`);
     assert.equal(finish(a), '17:04', lang);                                  // 15:04 and 90, around the talk
     await a.wait(1);
     assert.notEqual(picture(a), first, `${lang}: did not step at five past`);
@@ -81,7 +82,7 @@ test('a clock time already past adds nothing and asks', async () => {
 });
 
 test('no leaving time said: none shown, asked for once; once said it is kept for other days', async () => {
-  for (const [lang, ask, never, say] of [['en', 'When do you want to leave? Say: leave at six', /before|past|\bover\b|spare|6:00|18:00/, 'leave at six'], ['zh', '打算几点走？说：六点下班', /超时|富余|比\d|18:00/, '六点下班'], ['zh-Hant', '打算幾點走？說：六點下班', /超時|富餘|比\d|18:00/, '六點下班']]) {
+  for (const [lang, ask, never, say] of [['en', 'When do you want to leave? Swipe to +, tap', /before|past|\bover\b|spare|6:00|18:00/, 'leave at six'], ['zh', '打算几点走？滑到＋轻点说', /超时|富余|比\d|18:00/, '六点下班'], ['zh-Hant', '打算幾點走？滑到＋輕點說', /超時|富餘|比\d|18:00/, '六點下班']]) {
     const a = await started({ own: [own('s', 'Slides', 30)] }, lang);
     assert.equal(lower(a), ask);
     assert.doesNotMatch(a.text.replace(ask, ''), never, lang);
@@ -371,4 +372,48 @@ test('a leaving time is set only from a plain sentence: anything else around it 
   for (const text of ['leave at six', 'I leave at six', "I'm leaving at six today", '六点下班', '我六点下班', '我们六点下班', '好的六点下班', '今天下午六点下班'])
     assert.deepEqual(await day(text), [true, false, ''], text);
   for (const text of ['budget 45 minutes email 20 leave at six', '预算45分钟邮件20六点下班']) assert.equal((await day(text))[0], true, text);
+});
+
+test('old unfinished tasks leave the saved list, and a new one is never the one dropped', async () => {
+  const at = new Date(2026, 11, 22, 9), old = Array.from({ length: 40 }, (_, i) => ({ id: `o${i}`, name: `Old ${i}`, min: 5, guess: false, day: '2026-12-18' }));
+  for (const list of [old, old.map((x) => ({ ...x, day: '2026-12-22' }))]) {
+    const a = await started({ own: list }, 'en', null, +at);
+    if (list === old) await a.tap();                                       // nothing of today: the sample day, its first tap is its own
+    for (let i = 0; i < 60 && /Tap: change/.test(a.screen.bottom); i += 1) await a.down();   // past the forty pieces
+    await talk(a, 'budget 45 minutes');
+    const names = a.kept.day.own.map((x) => x.name);
+    assert.ok(names.includes('Budget'), names.join());
+    assert.ok(names.length <= 40);
+    if (list === old) assert.deepEqual(names, ['Budget']);
+  }
+});
+
+test('the bars end at the big time, on 200 made-up days, also minutes after the last touch', async () => {
+  let seed = 7;
+  const rnd = (n) => { seed = (seed * 48271) % 2147483647; return seed % n; };
+  const wrong = [];
+  for (let i = 0; i < 200; i += 1) {
+    const at = new Date(2026, 11, 23, 7 + rnd(9), rnd(60));
+    const leaveAt = (at.getHours() + 2 + rnd(6)) * 60;
+    const own = Array.from({ length: 1 + rnd(4) }, (_, k) => ({ id: `s${k}`, name: `T${k}`, min: 10 + rnd(100), guess: false, day: '2026-12-23' }));
+    const a = open('home-by', { lang: 'en', at, use: null, kept: { day: { own, leave: leaveAt, leaveDay: '2026-12-23' } } });
+    await a.start(); await a.wait(1 + rnd(9));
+    const shapes = a.screen.shapes, big = shapes.find((s) => s.size === 112)?.text;
+    const gx = shapes.find((s) => s.path && s.dash?.[0] === 3)?.path[0];
+    if (!big || gx === undefined) continue;
+    const now = shapes.find((s) => s.size === 20 && s.align === 'right' && s.at?.[1] === 18).text;
+    const min = (t) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+    const from = Math.floor(min(now) / 5) * 5, leave = leaveAt;
+    const left = shapes.find((s) => s.text === 'now').at[0];
+    const due = Math.round(left + (min(big) - from) * (gx - left) / (leave - from));
+    const end = Math.max(...shapes.filter((s) => s.box && [22, 24, 32].includes(s.box[3])).map((s) => s.box[0] + s.box[2]));
+    if (Math.abs(due - end) > 5) wrong.push(`${i}: now ${now}, done ${big}, bars end at ${end}, the time is at ${due}`);
+  }
+  assert.deepEqual(wrong, []);
+});
+
+test('a task of 18 hours is planned as 18 hours, not cut without a word', async () => {
+  const a = await started({ own: [own('s', 'Slides', 30)] });
+  await talk(a, 'migration 18 hours');
+  assert.deepEqual(a.kept.day.own.map((t) => t.min), [30, 1080]);
 });

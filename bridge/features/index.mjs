@@ -106,14 +106,14 @@ import interpreter from './interpreter.mjs';
 import connect, { connectedTodos, waitingQuestion } from './connect.mjs';
 import kept, { keptWords } from './kept.mjs';
 import hears from './hears.mjs';
-import reminders from './reminders.mjs';
+import reminders, { calledByName } from './reminders.mjs';
 import { lostReminder } from './timers.mjs';
 import photo from './photo.mjs';
 import speech from './speech.mjs';
 import glassapps, { byName } from './glassapps.mjs';
 import shortcut from './shortcut.mjs';
 import { inPlainChinese } from './chinese.mjs';
-import { asks, onlyReads, orderFirst, remarked, timesSomething } from './chinese-question.mjs';
+import { asks, onlyReads, orderFirst, remarked, timesSomething, toldOfEarlier } from './chinese-question.mjs';
 import { sameBreath } from './calledoff.mjs';
 import size from './size.mjs';
 import desk from './desk.mjs';
@@ -160,6 +160,7 @@ export const FEATURES = [
   talk,                                    // what no feature knows word for word, said the way people talk
   keptWords,                               // near the end: with a cloud service, what asks to be kept is not sent
   lostReminder,                            // after kept, which has "remind me that ..."; before the AI, which would say that it is done
+  calledByName,                            // "forget the bins", when nothing else wants it
   aboutStep,                               // after all of them: whatever else is asked while a step is on the display
   aboutShape,
   assistant,                               // what no feature for one order wanted: another way to say it, or the model picks the steps
@@ -173,7 +174,8 @@ export async function featureFor(text, ctx, features = FEATURES) {
   ctx.features ??= FEATURES;                                              // talk.mjs asks them again, in plain words
   // Chinese: a question changes nothing, and a length of time only told about starts no timer (chinese-question.mjs)
   const question = !ctx.maker?.answering?.() && await asks(text), remark = await remarked(text), order = question && await orderFirst(text);
-  const may = (got) => got.feature === keptWords || !(question && !onlyReads(got) && !(order && (got.asked.two || got.feature.talks))) && !(remark && timesSomething(got));
+  const earlier = await toldOfEarlier(text);
+  const may = (got) => got.feature === keptWords || !(earlier && !onlyReads(got)) && !(question && !onlyReads(got) && !(order && (got.asked.two || got.feature.talks))) && !(remark && timesSomething(got));
   // the one cleaning step, for every way in: from here on every rule sees the bare order
   const bare = cleaned(text);
   if (bare !== text) { text = bare; ctx.text = bare; }

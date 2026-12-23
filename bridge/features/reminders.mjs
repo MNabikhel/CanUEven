@@ -10,7 +10,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { isChinese, plainSaveError, readText } from '../lib.mjs';
+import { isChinese, plainSaveError, readText, othersWait, phonePage } from '../lib.mjs';
 import { replaceFile } from '../update.mjs';
 import { number, zhNumber, bare, bareZh, simplified, tidy, short } from './said.mjs';
 import { T, ZH_HOUR, clockOf, zhClockOf, nextTime, timeIn, halfPast } from './hours.mjs';
@@ -356,7 +356,7 @@ const SAY = {
     vague: 'Which day? Say, for example: remind me on Friday at nine to call Sam.',
     bad: 'There is no such date. Say, for example: remind me on the 3rd of January at two to call Sam.',
     passed: 'That time has already passed.', far: 'A reminder can be at most five years ahead.', full: `There are ${MOST} reminders already. Cancel some first.`,
-    late: 'Not done: that was too long ago. Say it once more.', empty: 'You have no reminders.', what: 'Not set: at what time? Say it all again with the time, for example: remind me on Friday at 6:30 to call Sam.',
+    late: 'Not done: that was too long ago. Say it once more.', unknown: 'Not done. Say it once more.', empty: 'You have no reminders.', what: 'Not set: at what time? Say it all again with the time, for example: remind me on Friday at 6:30 to call Sam.',
     cannot: 'Nothing was changed. Say the whole reminder again, with its day and time.', unset: 'Not set.', stays: 'Not changed. The reminder from before stays.', instead: 'Instead of:',
     second: (p) => `Nothing set. "${p}" sounds like a second reminder. Say each one by itself.`,
     head: 'Your reminders:', none: 'There is no reminder like that.', which: 'More than one reminder is like that. Say more of its words.', nothing: 'Reminder', missed: ' (missed)',
@@ -375,7 +375,7 @@ const SAY = {
     vague: '哪一天？例如：周五九点提醒我给小李打电话。',
     bad: '没有这个日期。例如：1月3日两点提醒我给小李打电话。',
     passed: '这个时间已经过了。', far: '提醒最多可以设在五年以内。', full: `已经有 ${MOST} 个提醒了。请先取消一些。`,
-    late: '没有完成：时间太久了，请再说一次。',
+    late: '没有完成：时间太久了，请再说一次。', unknown: '没有完成，请再说一次。',
     empty: '你没有提醒。', what: '没有设置：几点钟？请连同时间再完整说一遍，例如：周五下午六点半提醒我给Sam打电话。',
     cannot: '什么都没改。请把提醒连同日期和时间再完整说一遍。', unset: '没有设置。', stays: '没有改动。原来的提醒还在。', instead: '替换：',
     second: (p) => `一个也没设。“${p}”像是第二个提醒。请一个一个地说。`,
@@ -424,10 +424,12 @@ export async function typedHere(got, asked, ctx, now = Date.now()) {
 }
 
 const offers = new Map();                  // id -> { item } or { ids }, until: what waits for a tap, in memory only
+// The id tells what was to be done, so that a tap sent again after a restart can be answered from the file:
+// a new reminder is stored under the id of its question, and the id of "Remove?" names the ones to remove.
 function offer(o) {
-  const id = crypto.randomBytes(8).toString('hex');
+  const id = o.item ? o.item.id : `${crypto.randomBytes(8).toString('hex')}-${o.ids.join('.')}`;
   for (const [key, was] of offers) if (was.until < Date.now() || offers.size > 19) offers.delete(key);
-  offers.set(id, { ...o, until: Date.now() + WAITS_MS });
+  offers.set(id, { ...o, until: Date.now() + WAITS_MS, page: phonePage() });
   return id;
 }
 
@@ -438,6 +440,28 @@ export function withdrawReminder(id) {
   offers.delete(id);
   return 'gone';
 }
+
+/** "forget the bins": the reminder or timer whose words hold "bins". Asked after all that could mean something else by it. */
+export const calledByName = {
+  name: 'reminders', quiet: true,
+  match(text, ctx) {
+    if (!ctx.tools || ctx.about?.kind === 'list') return null;
+    const word = String(text ?? '').trim().match(/^(?:(?:no|oh|actually)[, ]+)?(?:please )?(?:cancel|forget)(?: about)? (?:the|my) ([\w' -]{2,30}?)(?: (?:timer|reminder))?(?: please)?[.!]*$/i)?.[1].toLowerCase();
+    if (!word || /\b(?:meeting|appointment|order|subscription|booking|flight|list|note|notes|picture|photo|image|answer|conversation|chat|question|all|timers?|reminders?|last|other)\b/.test(word)) return null;
+    const holds = (label) => String(label ?? '').toLowerCase().includes(word);
+    let all = [];
+    try { all = readReminders(ctx.folder); } catch { return null; }
+    const timers = ctx.about?.timers ?? ctx.timers ?? [], found = all.filter((i) => holds(i.label)), today = timers.filter((t) => holds(t.label));
+    // "forget the password" with no timer and no reminder at all is about something else
+    if (!found.length && !today.length && !all.length && !timers.length && /^(?:(?:no|oh|actually)[, ]+)?(?:please )?forget/i.test(String(text).trim())) return null;
+    return { word, found, today };
+  },
+  async run({ word, found, today }, ctx) {
+    if (found.length) return reminders.run({ do: 'cancel', found }, ctx);
+    if (today.length === 1) return { reply: `${today[0].label}: stopped.`, tool: { kind: 'timer', do: 'stop', name: today[0].label } };
+    return { reply: today.length ? `More than one is called ${word}. Say more of its words.` : `No timer or reminder called ${word}.` };
+  },
+};
 
 const reminders = {
   name: 'reminders',
@@ -538,7 +562,7 @@ const reminders = {
       zh: `磁盘上：${n} 个其他日子的提醒。说“忘掉一切”就会清除。`,
     } : null;
   },
-  forget(why) { latest = null; if (why !== 'idle') offers.clear(); },
+  forget(why) { latest = null; if (why !== 'idle') for (const [id, o] of offers) if (why !== 'new' || !othersWait(o)) offers.delete(id); },
 
   phone: {
     /** What is due now. The page asks every few seconds while it is open. */
@@ -561,8 +585,12 @@ const reminders = {
       const id = String(body?.id ?? ''), what = offers.get(id);
       const words = (say) => (typeof say === 'function' ? say(path.join(ctx.folder, KEPT_FILE)) : say);
       const no = async (why) => ({ ok: false, en: words(SAY.en[why]), zh: await ctx.script(words(SAY.zh[why])) });
-      if (!what || what.until < Date.now()) return no('late');
-      if (what.done) return { ok: true };
+      if (what?.done) return { ok: true };
+      if (!what) {                                                               // a restart forgets what was asked: the file says whether it was done
+        const [, removes] = id.split('-'), there = new Set(readReminders(ctx.folder, 5).map((i) => i.id));
+        return (removes ? !removes.split('.').some((i) => there.has(i)) : there.has(id)) ? { ok: true } : no('unknown');
+      }
+      if (what.until < Date.now()) return no('late');
       const items = readReminders(ctx.folder, 5);
       if (what.ids) write(ctx.folder, items.filter((i) => !what.ids.includes(i.id)));
       else {

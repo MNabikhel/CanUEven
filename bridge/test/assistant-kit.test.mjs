@@ -19,9 +19,9 @@ import { glassApps } from '../features/glassapps.mjs';
 
 const folders = [], runners = [], same = async (t) => t;
 after(() => { for (const r of runners) r.end(); for (const f of folders) fs.rmSync(f, { recursive: true, force: true }); });
-function place(more = {}) {
+function place(more = {}, limits = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kit-')); folders.push(dir);
-  const store = makeGlassStore(dir, more), runner = makeRunner({ store }); runners.push(runner);
+  const store = makeGlassStore(dir, more), runner = makeRunner({ store, limits }); runners.push(runner);
   const say = async (id, text, { lang = 'en', named = false } = {}) => { const f = await whatFits(text, store.get(id), { named, script: same }); return f && runner.say(id, f.words, f.found, { lang, named, hour12: false, ctx: { cfg: {}, script: same, encrypted: true } }); };
   return { dir, store, runner, say };
 }
@@ -130,13 +130,23 @@ test('Ready Together: about the dinner that is planned, and not its business wit
   assert.equal(store.kept(id).plan.eat, eat + 600000); assert.deepEqual(runner.reminders().map((r) => Math.round((r.at - eat) / 60000)), [-65, 2]);
   assert.match((await say(id, '晚饭推迟十分钟', { lang: 'zh' })).said, /开饭。接下来/);
 });
+// What is in the sky depends on the hour: each moment is set, never the one the checks happen to run at.
+const at = (iso) => ({ skew: Date.parse(iso) - Date.now() });
 test('Look Up: the sky from the place it knows, and nothing before it knows one', async () => {
-  const { store, say } = place(), id = 'look-up';
+  const { store, say } = place({}, at('2026-12-22T22:00:00Z')), id = 'look-up';
   assert.equal(await say(id, 'what can I see in the sky tonight?'), null);
   store.keep(id, { city: 'Madrid' });
   const it = await say(id, 'What can I see in the sky tonight?'); assert.ok(it.view.picture.shapes.length > 20); assert.match(it.said, /\bup\b|sky|sun/i); assert.doesNotMatch(it.said, /Swipe/);
   assert.match((await say(id, 'where is Jupiter tonight')).said, /Jupiter/); assert.match((await say(id, '今晚能看到木星吗？', { lang: 'zh' })).said, /木星/);
   assert.equal(await say(id, 'where is Mars'), null); assert.equal(it.changes, false);
+});
+
+test('Look Up by day, at dawn and where it stays light: the sun is spoken of, not an empty sky', async () => {
+  for (const [when, city, words] of [['2026-12-22T12:00:00Z', 'Madrid', /sun is still up\. It sets/i], ['2026-12-22T07:15:00Z', 'Madrid', /sun rises/i], ['2026-06-21T12:00:00Z', 'Reykjavik', /sun|dark/i], ['2026-06-21T23:30:00Z', 'Reykjavik', /sun|dark|light/i]]) {
+    const { store, say } = place({}, at(when)); store.keep('look-up', { city });
+    const it = await say('look-up', 'What can I see in the sky tonight?');
+    assert.match(it.said, words, `${city} ${when}: ${it.said}`); assert.ok(it.view.picture.shapes.length > 5, `${city} ${when}`);
+  }
 });
 
 test('said to CanUEven itself: the right app does it, by name or by its own words', async () => {

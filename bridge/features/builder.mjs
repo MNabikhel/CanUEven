@@ -9,7 +9,7 @@ import glassapps, { glassApps } from './glassapps.mjs';
 import { appOff, offSaid } from './off.mjs';
 import { connectorsFor } from '../connectors/index.mjs';
 import { ideasFor } from '../builder/ideas.mjs';
-import { isChinese } from '../lib.mjs';
+import { isChinese, othersWait, phonePage } from '../lib.mjs';
 
 const WORDS = {
   en: {
@@ -47,7 +47,7 @@ const companyOf = (ctx) => (chosenIn(ctx)?.provider.cloud && !ctx.cfg?.builder?.
 function offered(ctx, wish, id, stays, ask) {
   for (const [t, o] of offers) if (o.until < Date.now()) offers.delete(t);
   const ticket = crypto.randomBytes(9).toString('base64url'), to = companyOf(ctx), asks = to ? words(ctx).offerTo(to) : words(ctx).offer;
-  offers.set(ticket, { wish, id, to, lang: ctx.lang, stays, ask, until: Date.now() + WAITS_MS });
+  offers.set(ticket, { wish, id, to, lang: ctx.lang, stays, ask, until: Date.now() + WAITS_MS, page: phonePage() });
   setTimeout(() => offers.delete(ticket), WAITS_MS).unref?.();             // the wish does not stay when nobody taps
   return { reply: `${asks}\n${wish}`, tool: { kind: 'builder', do: 'offer', ticket, wish, to, ask, lang: ctx.lang } };
 }
@@ -108,7 +108,7 @@ export default {
     const offer = passOn === text ? '' : offerFor(text);
     return offer && !await others() ? { do: 'offer', wish: offer } : null;
   },
-  forget(why) { passOn = ''; if (why !== 'idle') offers.clear(); },
+  forget(why) { passOn = ''; if (why !== 'idle') for (const [t, o] of offers) if (why !== 'new' || !othersWait(o)) offers.delete(t); },
   /** For "what do you know about me?": wishes that are no app yet. "Forget everything" drops them (maker.forget). */
   held({ maker }, why) {
     const jobs = maker?.jobs() ?? [], all = jobs.length, n = (state) => jobs.filter((j) => j.state === state).length, asks = n('asking'), builds = n('building'), failed = n('failed');

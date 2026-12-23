@@ -48,6 +48,7 @@ const WORDS = {
 };
 const SAID_MS = 2000;                      // an app that was wished for a moment ago: so long the wish stands over its first picture
 const QUESTION_MS = 20000;                 // so long a question of the app's own holds a reminder back
+const AGAIN_MS = 5000;                     // a reminder that was covered comes back this much later: what covered it is seen first
 const EARLY_MS = 800;                      // a tap this soon was meant for what was on the display before
 const VISIT_MS = 4000, BACK_MS = 2000;     // how long a visit stays, and its picture after "undo", from when they are seen
 const ASK_MS = 20000;                      // one that asks before it takes something away stays longer; unanswered, nothing is done
@@ -246,6 +247,14 @@ export default {
       if (tellThere) sound(run, done && h.bytes ? { hear: h.id, sound: asText(h.chunks) } : { hear: h.id, why: done ? 'no' : why });
     }
 
+    /** A reminder stays until its OK: one that something covers, or that is left, waits its turn and comes again. */
+    function later() {
+      if (it?.mode !== 'remind') return;
+      reminders.unshift({ id: `again ${now()}`, at: now() + AGAIN_MS, text: it.reminder });
+      it = aside ?? under; aside = under = null; passing = false;
+      if (it) { it.shownAt = now(); if (it.mode === 'run') it.drawn = ''; }
+    }
+
     function remind() {
       // one that has no words yet comes first: a talk that keeps the display clear says them all in its line
       const ready = (r) => r.at <= now() && !r.busy, due = reminders.find((r) => ready(r) && !r.text) ?? reminders.find(ready);
@@ -406,12 +415,12 @@ export default {
         sound(it, { hear: h.id, words: text });
         return true;
       },
-      covered() { if (it?.mode === 'visit') endVisit(); const run = session(); if (run) { run.drawn = ''; if (run.hearing) stopHearing(run, false, true); } },
+      covered() { later(); if (it?.mode === 'visit') endVisit(); const run = session(); if (run) { run.drawn = ''; if (run.hearing) stopHearing(run, false, true); } },
       /** The glasses' own menu, or the phone locked: nothing is recorded there, and the app stays. */
       rest() { if (session()?.hearing) stopHearing(session(), false, true); },
       /** A question over an app: nothing is recorded, and the app is there again after the answer. */
       away() {
-        aside = null;
+        later(); aside = null;
         if (it?.mode === 'visit') endVisit();
         const run = session();
         under = null; passing = false; it = run && !run.over ? run : null;

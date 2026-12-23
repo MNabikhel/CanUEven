@@ -15,14 +15,13 @@ const { fakeService } = await import('./fixtures/connect-servers.mjs');
 const sorting = (asked) => JSON.stringify(asked.messages).includes('The sentence:');
 const json = { from: 'computer', headers: { 'Content-Type': 'application/json' } };
 const until = async (yes, what) => { for (const end = Date.now() + 20000; !(await yes());) { assert.ok(Date.now() < end, what); await new Promise((r) => { setTimeout(r, 20); }); } };
-/** A model whose sorting of a sentence that holds `word` waits for open(). */
+/** A model whose call about a sentence that holds `word` waits for open(). */
 function held(word) {
   const g = { waiting: false };
   const gate = new Promise((r) => { g.open = r; });
   g.answer = async (q, asked) => {
-    if (!sorting(asked)) return 'Four.';
     if (q.includes(word)) { g.waiting = true; await gate; }
-    return '{"none":true}';
+    return sorting(asked) ? '{"none":true}' : 'Four.';
   };
   return g;
 }
