@@ -37,3 +37,25 @@ deletes when the card never reached the glasses.
 
 If it is taken up again: keep only what the person says to remember, on purpose (the notes already do that), and do
 not put remembered words into the model's conversation.
+
+## What notes already give (lane-joined 521d3836, stand-in model, about 30 sentences, 2026-12-23)
+
+| Tried | Result |
+|---|---|
+| Notes off, as they start | does not: "Not kept: notes are switched off" |
+| "Remember that ..." and like wordings, English and Chinese, then a tap | works |
+| "Put in my notes that ...", "hold on to this" | does not |
+| Saying something without asking to remember it | does not (by design) |
+| "Keep that" for an answer | works |
+| Asked later in close words, or by a name | works, with the exact words and date, no model |
+| Asked in other words, or in the other language | does not: the model is not given the note |
+| Another day, and after a restart | works |
+| With calendar and to-dos ("what have I got tomorrow and what did I tell you about Priya") | works; one Chinese wording dropped the note half without saying so |
+| "Plan my day around what I told you", a note put into a to-do | does not |
+| An app for the glasses asks for the notes | does not: there is no permission to give |
+| Other ways to apps or agents (read from code, not run) | none seen |
+
+A local model is given notes in one place only: when search-everywhere words its answer. The comment at the top of
+`bridge/features/kept.mjs` says the model never sees what is kept, which is not so there.
+
+Run with a test bridge: the taps were sent as the phone's requests. No glasses, no real model, no real speech.
