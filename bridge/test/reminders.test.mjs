@@ -267,6 +267,14 @@ test('a timer of the computer\'s page says that it stops with the page', async (
   assert.equal((await request('POST', 'pc/kept-switch', { on: true }, false)).status, 200);
 });
 
+test('the computer\'s chat speaks only of what it knows: a sentence for the glasses is not done here', async () => {
+  const chat = async (text) => (await request('POST', 'chat/say', { text, language: 'en', zone: 'UTC', at: { screen: 'home' } }, false, { Origin: `http://localhost:${port}` })).json.line;
+  const not = await chat('set a 30 minute timer on my glasses to drink water');
+  assert.equal(not.text, 'I cannot reach your glasses from here. Say it there: “set a 30 minute timer to drink water”.');
+  assert.equal(not.tool, undefined);
+  assert.equal((await chat('cancel the rice timer')).text, 'It is on the drawn glasses on this page.', 'never "(Opens on the glasses.)": the page says when it has none');
+});
+
 // Last: it spoils the file of what is kept and puts it back.
 test('a damaged file of what is kept does not switch reminders off', async () => {
   const notes = path.join(dataDir, 'kept', 'remembered.json'), good = fs.readFileSync(notes, 'utf8'), bad = good.slice(0, good.lastIndexOf('}'));
