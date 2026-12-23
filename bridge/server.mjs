@@ -63,7 +63,7 @@ import { fixesNote } from './features/kept.mjs';
 import { FEATURES, featureFor, featureRoute, forgetFeatures } from './features/index.mjs';
 import { material, warm } from './features/memory.mjs';
 import { memoryRequest } from './memory/sentences.mjs';
-import { rememberTurn, misheardTurn, fromFeature, answerIsOwn, remembering } from './memory/note.mjs';
+import { rememberTurn, misheardTurn, fromFeature, answerIsOwn, remembering, mayTellModel } from './memory/note.mjs';
 import { noteOrder } from './features/takeback.mjs';
 import { wordsToHear as readWords, putRight } from './features/speech.mjs';
 import { MODEL, hearsAll, modelHere, fetchModel, removeDamaged, openModel } from './speech.mjs';
@@ -292,6 +292,8 @@ async function answer(text, { onProgress = null, cancel = null, encrypted = fals
   lastUsed = Date.now();
   // cameIn: what forgotten was when the question came in. Forgotten since then, while it waited its
   // turn: it still gets its answer, but it does not become part of the new conversation.
+  // the tick or the permission for remembered words was taken away: the conversation that holds them starts afresh
+  if (toldInTalk && !mayTellModel({ provider, llmUrl: cfg.llmUrl, workIq }, paths.kept)) { history = []; toldInTalk = false; usedInTalk.clear(); helper.unsaid(); }
   const talk = cameIn === forgotten ? history : [];
   const mine = { role: 'user', content: text, turn };
   talk.push(mine);
