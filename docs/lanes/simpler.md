@@ -135,3 +135,7 @@ card shows its length and when it rings ("Rings at 2:24 PM"), not a running cloc
 The page and the glasses keep timers and lists apart, and the chat now says so: with nothing of the
 kind on the page it answers "None on this page. What runs on your glasses is shown there.", and a
 sentence "on my glasses" about a timer or a list is not done, but quoted back to be said there.
+
+Three repairs asked for afterwards: the Work IQ refusal of a draft and the guide now say that switching
+Work IQ off brings drafts back; docs/glasses.md says that a list is gone when its screen is closed;
+"Forget everything" in Help and the guide says it cannot be undone (its answer already names what went).
