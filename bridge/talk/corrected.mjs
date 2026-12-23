@@ -8,7 +8,7 @@ const plain = (s) => s.replace(/\?<\w+>/g, '?:');
 const UNIT = '(?:[ -](?:hours?|hrs?|minutes?|mins?|seconds?|secs?))';
 const WHEN = `(?:(?:${plain(T)})|(?:${NUMBER}))${UNIT}?(?![\\w'])`;
 const DAY = '(?:tomorrow|today|(?:on |next )?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday))';
-const MARK = '(?:(?:no(?: wait)?|nope|wait|sorry|actually|oh|i mean|i meant|or rather|or(?= actually)|never ?mind|not that|make (?:it|that))(?![\\w\'])[,.]?\\s*)+';
+const MARK = '(?:(?:no(?: wait)?|nope|wait|sorry|actually|oh|i mean|i meant|or rather|or(?= actually)|never ?mind|not that|make (?:it|that)|change (?:it|that) to)(?![\\w\'])[,.]?\\s*)+';
 const REMIND = /^(?:(?:don't forget to|remember to|please) )?(?:remind me|(?:set|make|add|create)(?: me)? (?:a |another )?reminder)\b|[,.]? remind me\b/i;
 const rx = (s) => new RegExp(s, 'i');
 const unit = (s) => s.match(rx(`${UNIT}$`))?.[0] ?? '';
@@ -44,7 +44,7 @@ function english(text) {
   if (!tail) return out === unput ? null : { text: out };
   const [, before, word, is] = tail, day = rx(`^${DAY}$`).test(is);
   // "to buy eggs, actually twelve" may be about the eggs: a bare number after "actually" or "sorry" is not taken for a time
-  if (!day && !word && !unit(is) && !half(is) && !/(?<![\w'])(?:no|nope|not that|i mean|i meant|never ?mind|make (?:it|that))(?![\w'])[^,]*(?:,\s*)?[\w:' ]*$/i.test(out.slice(before.length))) return { unsure: true };
+  if (!day && !word && !unit(is) && !half(is) && !/(?<![\w'])(?:no|nope|not that|i mean|i meant|never ?mind|make (?:it|that)|change (?:it|that) to)(?![\w'])[^,]*(?:,\s*)?[\w:' ]*$/i.test(out.slice(before.length))) return { unsure: true };
   const all = [...before.matchAll(new RegExp(day ? `(?<![\\w'])(${DAY})(?![\\w'])` : `(?<![\\w'])(at|by|in) (${WHEN})`, 'gi'))];
   if (all.length !== 1) return { unsure: true };
   const [whole] = all[0], at = all[0].index;

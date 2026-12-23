@@ -106,7 +106,7 @@ import interpreter from './interpreter.mjs';
 import connect, { connectedTodos, waitingQuestion } from './connect.mjs';
 import kept from './kept.mjs';
 import hears from './hears.mjs';
-import reminders from './reminders.mjs';
+import reminders, { calledByName } from './reminders.mjs';
 import { lostReminder } from './timers.mjs';
 import photo from './photo.mjs';
 import speech from './speech.mjs';
@@ -159,6 +159,7 @@ export const FEATURES = [
   hears,                                   // after kept: only what none of the others wants goes to an app that listens for it
   talk,                                    // what no feature knows word for word, said the way people talk
   lostReminder,                            // after kept, which has "remind me that ..."; before the AI, which would say that it is done
+  calledByName,                            // "forget the bins", when nothing else wants it
   aboutStep,                               // after all of them: whatever else is asked while a step is on the display
   aboutShape,
   assistant,                               // what no feature for one order wanted: another way to say it, or the model picks the steps
@@ -184,7 +185,7 @@ export async function featureFor(text, ctx, features = FEATURES) {
     features.find((f) => f.name === 'kept')?.passed?.();                  // "forget that" no longer means the note from before it
     return null;
   }
-  if (plain) { const got = await first(plain, { ...ctx, text: plain, typed: true }, here, features, may); if (got) return got; }
+  if (plain) { const got = await first(plain, { ...ctx, text: plain, typed: true, unplain: text }, here, features, may); if (got) return got; }
   const got = await first(text, ctx, here, features, may);
   if (got) return got;
   const off = await offPart(text, ctx);

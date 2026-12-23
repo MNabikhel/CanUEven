@@ -280,6 +280,8 @@ function asksFor(text) {
   const s = bare(text);
   if (/^(?:(?:what|which) reminders (?:do i have|have i got|are (?:there|set|coming up))(?: (?:set|coming up))?|what are my reminders|(?:show|list|read)(?: me)? (?:my|all(?: my)?|the) reminders|do i have any reminders|my reminders)$/i.test(s)) return { do: 'list' };
   if (/^(?:cancel|delete|remove|clear|forget)(?: all)?(?: of)?(?: (?:my|the))? reminders$/i.test(s)) return { do: 'cancel', all: true };
+  // one day's only: they are listed, for one to be chosen
+  if (/^(?:cancel|delete|remove|clear)(?: all)?(?: of)? (?:tomorrow|today|[a-z]+day)'s reminders$/i.test(s)) return { do: 'list' };
   const verb = '^(?:cancel|delete|remove|stop|clear|forget(?: about)?)';
   const to = s.match(new RegExp(`${verb}(?: (?:the|my|that))? reminder (?:to|about|for|that|called|named) (.+)$`, 'i'));
   if (to) return { do: 'cancel', name: to[1], sure: true };
@@ -289,13 +291,13 @@ function asksFor(text) {
 
 /** What a sentence wants of the reminders for other days, by its wording, or null. */
 const N = '(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\\d{1,2})';
-const UNREAD_TIME = new RegExp(`^(?:after|before|when|once|as soon as)\\b|\\bend of (?:the )?(?:day|week|month)\\b|\\b(?:five|ten|a quarter|quarter|twenty(?:[- ]five)?|half) past\\b|\\bbefore (?:i|we) (?:leave|go|set off)\\b|\\b(?:before|after) (?:lunch|dinner|tea|work|school|breakfast|the (?:train|bus|flight|meeting))\\b|午饭[之以]?[后前]|晚饭[之以]?[后前]|睡觉?前|走之前|\\b(?:at|by|around|about|before|after) (?:about |around )?(?:${N}(?![\\w'-])(?! (?:of|the|pm\\b)\\b)|half\\b|quarter\\b|noon|midnight|midday|lunch ?time|dinner ?time|tea ?time|bed ?time)|\\b(?:half|quarter)[- ](?:past |to )?${N}\\b(?! (?:dozen|hours?|minutes?|of)\\b)|\\b(?:half|quarter) (?:past|to|of) |\\bo'? ?clock\\b|\\bin the (?:morning|afternoon|evening)\\b|\\bat night\\b|\\b\\d{1,2}(?:[:.h]\\d\\d)? ?[ap]\\.? ?m\\b|\\b\\d{1,2}[:h]\\d\\d\\b|\\bat \\d{3,4}\\b|\\bat (?:[a-z]+[- ])?[a-z]+teen hundred\\b|\\bat twenty(?:[- ][a-z]+)? hundred\\b|^(?:after|before) (?:lunch|dinner|tea|work|school|breakfast)\\b|下班[以之]?[后前]|\\b${N}[- ]?ish\\b|^(?:noon|midnight|midday)\\b|[\\d二两三四五六七八九十]+[点點](?![儿心东西])|一[点點](?:钟|半|[一三]刻)|[点點]半|半[点點]|刻钟?|中午|半夜|午夜|凌晨`, 'iu');
+const UNREAD_TIME = new RegExp(`\\bmid[- ]?(?:morning|afternoon|day|week)\\b|\\bfirst thing\\b|下班[之以]?[前后]|^(?:after|before|when|once|as soon as)\\b|\\bend of (?:the )?(?:day|week|month)\\b|\\b(?:five|ten|a quarter|quarter|twenty(?:[- ]five)?|half) past\\b|\\bbefore (?:i|we) (?:leave|go|set off)\\b|\\b(?:before|after) (?:lunch|dinner|tea|work|school|breakfast|the (?:train|bus|flight|meeting))\\b|午饭[之以]?[后前]|晚饭[之以]?[后前]|睡觉?前|走之前|\\b(?:at|by|around|about|before|after) (?:about |around )?(?:${N}(?![\\w'-])(?! (?:of|the|pm\\b)\\b)|half\\b|quarter\\b|noon|midnight|midday|lunch ?time|dinner ?time|tea ?time|bed ?time)|\\b(?:half|quarter)[- ](?:past |to )?${N}\\b(?! (?:dozen|hours?|minutes?|of)\\b)|\\b(?:half|quarter) (?:past|to|of) |\\bo'? ?clock\\b|\\bin the (?:morning|afternoon|evening)\\b|\\bat night\\b|\\b\\d{1,2}(?:[:.h]\\d\\d)? ?[ap]\\.? ?m\\b|\\b\\d{1,2}[:h]\\d\\d\\b|\\bat \\d{3,4}\\b|\\bat (?:[a-z]+[- ])?[a-z]+teen hundred\\b|\\bat twenty(?:[- ][a-z]+)? hundred\\b|^(?:after|before) (?:lunch|dinner|tea|work|school|breakfast)\\b|下班[以之]?[后前]|\\b${N}[- ]?ish\\b|^(?:noon|midnight|midday)\\b|[\\d二两三四五六七八九十]+[点點](?![儿心东西])|一[点點](?:钟|半|[一三]刻)|[点點]半|半[点點]|刻钟?|中午|半夜|午夜|凌晨`, 'iu');
 export function reminderRequest(text) {
   const said = halfPast(String(text ?? '').trim()).replace(/^(?:(?:actually|oh|so|and|also)[,. ]+)+(?=remind me\b)/i, '');
   if (!said || said.length > 300) return null;
   const got = asksFor(said) ?? (isChinese(said) ? zhSet(said) : enSet(said));
   // a time was said that was not read: the usual 9:00 is never put in its place
-  return got?.do === 'set' && !got.time && !got.second && UNREAD_TIME.test(got.label) ? { ...got, unread: true } : got;
+  return got?.do === 'set' && !got.time && !got.second && (UNREAD_TIME.test(got.label) || /下班[之以]?[前后]/u.test(said)) ? { ...got, unread: true } : got;
 }
 
 const flat = (s) => plainZh(String(s).toLowerCase()).replace(/[^\p{L}\p{N}]+/gu, '');
@@ -317,13 +319,17 @@ const ZH_CHANGES = /^(?:(?:不对|不是|不|错了)[，,。 ]*)*(?:改|挪|调|
 /** What a short sentence does to the reminder that was just offered or set, or null when it is about something else. */
 function follow(text, ctx) {
   if (!latest || ctx.last?.turn !== latest.turn || latest.until < Date.now() || ctx.about?.last?.did === 'rang') return null;
-  const zh = isChinese(text), s = (zh ? plainZh(bareZh(text).s) : String(text).trim().replace(/[’‘]/g, "'")).replace(/[.!。！\s]+$/u, '');
+  const zh = isChinese(text), s = (zh ? plainZh(bareZh(text).s) : halfPast(String(text).trim()).replace(/[’‘]/g, "'")).replace(/[.!。！\s]+$/u, '');
   if ((zh ? ZH_BACK : BACK).test(s)) return { do: 'back' };
+  // "sorry, quarter past" says no hour: nothing is guessed
+  if (!zh && /\b(?:quarter|half) (?:past|to)$/i.test(s)) return { do: 'cannot' };
   const { asked } = latest, clock = (t) => t.match(new RegExp(zh ? ZH_HOUR : T, zh ? 'u' : 'i'))?.groups;
   const at = s.match(zh ? ZH_TIME : TIME), time = at && (zh ? zhClockOf(clock(at[3]) ?? {}, '') : clockOf(clock(at[3]) ?? {}));
   const day = !time && s.match(zh ? ZH_DAY : OTHER_DAY)?.[1];
   const other = day ? (zh ? zhWhen(day).day : takeWhen(day).day) : null;
   const name = !zh && !time && !other && s.match(NEW_NAME)?.[1];
+  // a vague time beside the new day is asked, never filled in from the one before
+  if (asked && !time && /\bmid[- ]?(?:morning|afternoon|day)\b|\bfirst thing\b|\bafter lunch\b|\bbefore i (?:leave|go)\b|下班[之以]?[前后]|午饭[之以]?[前后]/iu.test(s)) return { do: 'cannot' };
   if (asked && (time || other || name)) {
     if (time && !time.half && ['am', 'pm'].includes(asked.time?.half)) time.half = asked.time.half;
     return { do: 'set', day: other ?? asked.day, part: time?.half ? '' : asked.part, time: time ?? asked.time, label: name || asked.label, again: true };
@@ -401,12 +407,33 @@ export function withdrawReminder(id) {
   return 'gone';
 }
 
-export default {
+/** "forget the bins": the reminder or timer whose words hold "bins". Asked after all that could mean something else by it. */
+export const calledByName = {
+  name: 'reminders', quiet: true,
+  match(text, ctx) {
+    if (!ctx.tools || ctx.about?.kind === 'list') return null;
+    const word = String(text ?? '').trim().match(/^(?:please )?(?:cancel|forget)(?: about)? (?:the|my) ([\w' -]{2,30}?)(?: (?:timer|reminder))?(?: please)?[.!]*$/i)?.[1].toLowerCase();
+    if (!word || /\b(?:meeting|appointment|order|subscription|booking|flight|list|note|all|timers?|reminders?|last|other)\b/.test(word)) return null;
+    const holds = (label) => String(label ?? '').toLowerCase().includes(word);
+    let kept = [];
+    try { kept = readReminders(ctx.folder).filter((i) => holds(i.label)); } catch { return null; }
+    return { word, found: kept, today: (ctx.about?.timers ?? ctx.timers ?? []).filter((t) => holds(t.label)) };
+  },
+  async run({ word, found, today }, ctx) {
+    if (found.length) return reminders.run({ do: 'cancel', found }, ctx);
+    if (today.length === 1) return { reply: `${today[0].label}: stopped.`, tool: { kind: 'timer', do: 'stop', name: today[0].label } };
+    return { reply: today.length ? `More than one is called ${word}. Say more of its words.` : `No timer or reminder called ${word}.` };
+  },
+};
+
+const reminders = {
   name: 'reminders',
   quiet: true,                             // its sentences stay out of the log, also with LOG_TEXT=1
 
   match(text, ctx) {
-    const asked = follow(text, ctx) ?? reminderRequest(text);
+    let asked = follow(text, ctx) ?? reminderRequest(text);
+    // chinese.mjs leaves "下班前" out of its plain words: a time was said, so it is asked and not made 9:00
+    if (asked?.do === 'set' && !asked.time && !asked.second && /(?:下班|放工|午饭|晚饭)(?:以后|之后|以前|之前|后|前)/u.test(ctx.unplain ?? '')) asked = { ...asked, unread: true };
     if (!asked || ['set', 'back', 'cannot'].includes(asked.do)) return asked;
     let items;
     try { items = readReminders(ctx.folder); } catch (problem) { return { ...asked, problem }; }
@@ -535,3 +562,4 @@ export default {
     'POST reminders-no': (ctx, { body }) => { offers.delete(String(body?.id ?? '')); return { ok: true }; },
   },
 };
+export default reminders;
