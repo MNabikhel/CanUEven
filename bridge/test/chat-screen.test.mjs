@@ -409,3 +409,15 @@ test('the connection lost in the middle: nobody is told that nothing was changed
   await s.say('go');
   await until(() => s.big() === 'CanUEven did not answer, so it is not known whether that was done. Look, before you try it again.', 'the true sentence');
 });
+
+test('a "Do this" that the computer refuses is said as not done, with its reason', async (t) => {
+  const s = await screen(t), offer = { kind: 'connect', id: 'x', connector: 'Tasks', title: 'add a task', lines: ['text: buy milk'] };
+  await s.start();
+  const press = async (name, answer, said) => {
+    computer.says[name] = { line: { id: name, text: 'Do this?', next: [offer] } }; s.yes = answer;
+    await s.say(name); await until(() => s.button('Do this')); s.button('Do this').press(); await until(() => s.big() === said, `${said} | ${s.big()}`);
+  };
+  await press('old', { why: 'Not done: that was too long ago. Say it once more.', unsure: false }, 'Not done. That was too long ago. Say it once more.');
+  await press('off', { why: 'Switched off for the assistant: Tasks.', unsure: false }, 'Not done. Switched off for the assistant: Tasks.');
+  await press('slow', { why: 'Tasks is still working on it. Look there in a moment.', unsure: true }, 'Tasks is still working on it. Look there in a moment.');
+});
