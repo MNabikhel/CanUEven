@@ -359,7 +359,7 @@ test('after one translated sentence, what the wearer says next is asked, not tra
     assert.match(g.screen, zh ? /轻点：说话 {3}点两下：结束/ : /Tap: talk {3}Double tap: end/, 'the screen says how to leave');
     g.tools.tap(); await settle(); assert.match(g.screen, zh ? /就当作新问题/ : /asked as a new question/);
     g.onSound(new Uint8Array(3200), 'self'); g.tools.tap(); await settle(); await settle();
-    assert.match(g.posts.at(-1)[0], /turn=me&role=self$/, 'no side is forced: the language decides');
+    assert.match(g.posts.at(-1)[0], /turn=me&role=self&fallback=1$/, 'no side is forced: the language decides');
     assert.deepEqual(asked, [said]); assert.equal(g.tools.open, ''); assert.equal(g.mic, false); assert.equal(g.sheet, null);
     assert.equal(g.posts.filter(([n]) => n === 'interpret-say').length, 1, 'only the meaning of the first sentence');
   }
@@ -430,4 +430,31 @@ test('a translation with how it is said in brackets is taken, and what is no tra
   for (const [reply, to] of [['I cannot translate that (sorry)', 'ja'], ['Sure! The word is used a lot (very common)', 'ko'], ['As an AI, I can not (pharmacy)', 'zh'], ['(yakkyoku)', 'ja'], ['pharmacy (薬局)', 'ja']]) {
     assert.equal(looksRight(reply, 'pharmacy', 'en', to), false, reply);
   }
+});
+
+test('after one translation a tap is heard the usual way when the built-in recogniser is not ready, English and Chinese', async () => {
+  for (const [lang, mine, said] of [['en', 'en', 'What time is it'], ['zh', 'zh', '现在几点了']]) {
+    const hears = [], handler = feature.phone['POST interpret-hear'];
+    const sound = Buffer.alloc(32000); for (let i = 0; i < sound.length; i += 2) sound.writeInt16LE(Math.floor(i / 6400) % 2 ? Math.round(9000 * Math.sin(i / 9)) : 20, i);   // bursts and quiet
+    const ctx = { cfg: { sttMode: 'command', sttModel: 'x', provider: {}, llmUrl: 'http://127.0.0.1:1234/v1' }, zh: lang === 'zh', hear: async (_b, known, how) => {
+      hears.push(how.others === true); if (how.others) throw new Error('not ready'); return { text: said, language: known[0] };
+    } };
+    const query = new URLSearchParams(`mine=${mine}&them=ja&turn=me&role=`);
+    await assert.rejects(handler(ctx, { query, body: sound }), /not ready/, 'a conversation says so first');
+    query.set('fallback', '1');
+    assert.deepEqual(await handler(ctx, { query, body: sound }), { heard: said, side: 'me', plain: true });
+    assert.deepEqual(hears.slice(-2), [true, false]);
+  }
+});
+
+test('a tap that the built-in recogniser cannot hear goes to the assistant: after one translation, and after "not ready" in a conversation', async () => {
+  const notReady = (name) => (/fallback=1/.test(name) ? { heard: 'what time is it', side: 'me', plain: true } : new Error('not ready'));
+  for (const lang of ['en', 'zh']) {
+    const asked = [], g = setUp({ 'interpret-hear': notReady, 'interpret-say': { text: 'x', parts: [], check: [] } }, { ask: (t) => asked.push(t) });
+    g.tools.take({ kind: 'interpreter', do: 'phrase', mine: lang, them: spanish, online: '', mark: '', lang, asked: 'pharmacy', text: 'farmacia', parts: [] }); await settle();
+    await g.speak(); assert.deepEqual(asked, ['what time is it'], 'after one translation');
+  }
+  const asked = [], g = setUp({ 'interpret-hear': notReady }, { ask: (t) => asked.push(t) });
+  g.tools.take(start); await g.speak(); assert.match(g.screen, /not ready/); assert.deepEqual(asked, []);
+  await g.speak(); assert.deepEqual(asked, ['what time is it'], 'the next tap talks to the assistant');
 });
