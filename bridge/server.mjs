@@ -55,6 +55,7 @@ import { makeBuilder, buildChanges, chosen as chosenBuilder, builderView, bestOf
 import { wishFor, answerKind, changeFor, whereFor } from './builder/wish.mjs';
 import { noMoreOf, pictureAgain, pictureHeld } from './features/photo.mjs';
 import { onStep } from './features/steps.mjs';
+import { deskBefore, deskSaw, onDraft, forDesk } from './features/desk.mjs';
 import { whereIs } from './features/said.mjs';
 import { FEATURES, featureFor, featureRoute, forgetFeatures } from './features/index.mjs';
 import { wordsToHear as readWords, putRight } from './features/speech.mjs';
@@ -404,11 +405,11 @@ let aside = false;
 
 // ---- features: what CanUEven does besides answering ("set a timer for five minutes") -------
 /** What a feature gets to work with: see features/index.mjs. */
-function featureContext({ text = '', typed = true, tools = false, about = null, hour12, encrypted = false, here = false, zone = '', cancel = null, progress = null, turn = '', cameIn = forgotten, cameWith = cfg } = {}) {
+function featureContext({ text = '', typed = true, tools = false, about = null, hour12, encrypted = false, here = false, zone = '', cancel = null, progress = null, turn = '', cameIn = forgotten, cameWith = cfg, before = null } = {}) {
   let kept = false;                                                        // did the feature make its answer part of the conversation
   const now = cfg, zh = isChinese(text), chinese = now.chinese;            // the settings as they are when the question starts
   return {
-    text, zh, typed, tools, about, hour12, encrypted, here, cancel, zone, aside, cfg: now, since, features: FEATURES,
+    text, zh, typed, tools, about, hour12, encrypted, here, cancel, zone, aside, before, cfg: now, since, features: FEATURES,
     lang: zh ? (chinese === 'traditional' ? 'zh-Hant' : 'zh') : 'en',
     mark: now.workIq ? withSource(zh ? '字' : 'x', null, true).split('\n').at(-1) : '',
     script: (t) => inChosenScript(t, chinese),
@@ -1810,11 +1811,13 @@ async function api(req, res, route, query) {
     const tools = fromTools(req.headers['x-tools']);
     for (const f of FEATURES) f.comesNext?.(text ?? '', route === 'ask-again' || misheard ? null : tools.about);   // what still writes for an earlier question makes way
     // "shorter" said to an open app, or "no, about birds" as the answer to its question, is for the app and not for the last answer
-    const forApp = route !== 'ask-again' && ((maker.answering() && answerKind(text) !== 'other') || Boolean(changeFor(text, { names: maker.names(), current: maker.current().id, open: maker.current().open })));
+    const desk = route !== 'ask-again' && forDesk(text, tools.about);     // words for the computer are no answer to an app's question
+    const forApp = !desk && route !== 'ask-again' && ((maker.answering() && answerKind(text) !== 'other') || Boolean(changeFor(text, { names: maker.names(), current: maker.current().id, open: maker.current().open })));
+    const before = deskBefore();                                          // what "put that on my computer" means (features/desk.mjs)
     if (route !== 'ask-again' && !forApp) {
       const last = Date.now() - lastUsed <= cfg.forgetAfterMs ? lastAsked : null;
       let said = spokenAgain(text);
-      if ((onStep(tools.about) || tools.about?.kind === 'shape') && AGAIN.includes(said)) said = null;        // "continue", "shorter": for the step or the picture on the display (aboutStep, aboutShape), not an older answer
+      if ((onStep(tools.about) || onDraft(tools.about) || tools.about?.kind === 'shape') && AGAIN.includes(said)) said = null;        // "continue", "shorter": for the step or the picture on the display (aboutStep, aboutShape, desk), not an older answer
       if (said === 'wrong') {
         if (last) await dropTurn(last.turn);
         const started = last?.timers;                                     // it must not ring for something that was never said
@@ -1837,7 +1840,7 @@ async function api(req, res, route, query) {
       }
       if (said && said !== 'new' && last && answerOf(last.turn)) { again = said; turn = last.turn; }
       else {
-        const meant = correction(text, last?.text);                       // "No, I said Australia"
+        const meant = onDraft(tools.about) ? null : correction(text, last?.text);      // "No, I said Australia" (on a draft it is about the draft)
         if (meant) { instead = last.timers; await dropTurn(last.turn); text = await inChosenScript(meant, cfg.chinese); }
         if (misheard) { if (lastAsked?.turn === misheard) instead = lastAsked.timers; await dropTurn(misheard); }
         lastAsked = { turn, text };
@@ -1854,7 +1857,7 @@ async function api(req, res, route, query) {
     }
     live?.write({ heard: text, ...about(text), ...open() });
     // An app for the glasses is made by features/builder.mjs. One for the computer (a game that moves, for example) is a page here.
-    const answers = maker.answering() && answerKind(text) !== 'other', wish = answers ? null : wishFor(text), want = answers || wish?.where === 'glasses' ? '' : wish?.wish ?? appRequest(text);
+    const answers = !desk && maker.answering() && answerKind(text) !== 'other', wish = answers || desk ? null : wishFor(text), want = desk || answers || wish?.where === 'glasses' ? '' : wish?.wish ?? appRequest(text);
     if (want) {                                                           // "create a ping pong game": build it, don't chat about it
       let reply;
       aside = true;
@@ -1868,13 +1871,14 @@ async function api(req, res, route, query) {
       log(`${route === 'ask-text' ? 'typed' : how} -> asked for an app`, `| "${text}"`, cameWith);
       return finish({ heard: text, reply });
     }
-    const ctx = featureContext({ text, typed: route === 'ask-text', ...tools, encrypted, here: local, cancel: gone.signal, progress, zone: query.get('zone') ?? '', turn, cameIn, cameWith });
+    const ctx = featureContext({ text, typed: route === 'ask-text', ...tools, encrypted, here: local, cancel: gone.signal, progress, zone: query.get('zone') ?? '', turn, cameIn, cameWith, before });
     const wanted = await featureFor(text, ctx).catch(fromQuestion);
     if (wanted) {                                                         // "set a timer for five minutes": a tool on the glasses
       const secret = wanted.feature.quiet || wanted.feature.secret?.(wanted.asked, ctx);
       aside = true;                                                       // unless it goes into the conversation (keepInTalk)
       const { reply, tool, still } = await wanted.feature.run(wanted.asked, ctx).finally(idleFromNow).catch((e) => fromQuestion(Object.assign(e, { unlogged: Boolean(secret) })));
       if (still) aside = ctx.aside;
+      if (!ctx.kept() && cameIn === forgotten) deskSaw({ feature: wanted.feature.name, asked: wanted.asked, reply, tool }, ctx);
       if (tool?.kind === 'timer' && tool.do === 'start') {
         if (instead) tool.instead = instead;                              // the page takes those away (glasses/timer.js)
         if (lastAsked?.turn === turn) lastAsked.timers = (tool.timers ?? [tool]).map(({ seconds, label }) => ({ seconds, label }));

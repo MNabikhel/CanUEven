@@ -97,6 +97,7 @@ import connect from './connect.js';
 import slots from './slots.js';
 import brief from './brief.js';
 import plug from './plug.js';
+import desk from './desk.js';
 import kept from './kept.js';
 import photo from './photo.js';
 import builder from './builder.js';
@@ -113,7 +114,7 @@ import { PASS, STAY } from './text.js';
 export { makeFirst, finished, inTheBox } from './touch.js';
 // The lines of the first screen, in this order. What cannot wait comes first; a list waits for as long as it is there.
 const FIRST = ['timer', 'focus', 'stage', 'steps', 'app', 'list'], MOST_LINES = 2;
-const TOOLS = [timer, list, quiz, steps, focus, breathe, captions, practice, cards, decide, interpreter, connect, plug, slots, brief, kept, photo, touch, stage, papers, app, write, bars, shape, words, face, builder];
+const TOOLS = [timer, list, quiz, steps, focus, breathe, captions, practice, cards, decide, interpreter, connect, desk, plug, slots, brief, kept, photo, touch, stage, papers, app, write, bars, shape, words, face, builder];
 export { PASS, STAY };
 export { makeSheet } from './sheet.js';      // words in large letters over the whole phone
 
@@ -250,7 +251,7 @@ export function makeTools({ draw, say = () => {}, home = () => {}, current = () 
       let from = open, below = covered;
       while (from && tools[from].holds?.() && below?.which) { from = below.which; below = below.then; }
       if (from && tools[from].comesBack?.()) under = from;
-      if (!from || tools[from].holds?.()) from = waits();
+      if (!from || tools[from].holds?.()) { from = waits(); if (tools[from]?.onlyShown) from = ''; }      // a draft behind a newer answer is not meant
       about = (from && tools[from].about?.()) || null;
       if (open) deaf(); open = ''; last = ''; covered = null; for (const t of Object.values(tools)) t.away?.();
     },

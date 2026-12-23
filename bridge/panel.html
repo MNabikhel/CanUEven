@@ -503,6 +503,9 @@
       <p id="no-safe-way" hidden>Add an address under <b>Away from this Wi-Fi</b> in Settings, or switch on Tailscale on this computer. <a class="text" href="https://github.com/MNabikhel/CanUEven/blob/HEAD/README.md#from-anywhere" target="_blank" rel="noopener">The guide</a> explains both. The code appears by itself.</p>
       <p class="buttons" style="margin-top:24px"><button type="button" class="btn" data-go="try">Try it</button><button type="button" class="btn" id="cannot-settings" data-go="settings" hidden>Open Settings</button></p>
     </div>
+    <!-- "From your glasses": texts put on this computer, in every state in which one waits (panel/desk.js fills and shows it;
+         not a section: screens.test.mjs reads Home up to the first closing one) -->
+    <div class="gap" id="desk" hidden></div>
     <!-- the phone is there: what the glasses show, until the first question is answered -->
     <div class="stage" id="home-glass" hidden><div><div class="lens"><canvas id="home-lens" role="img" aria-label="What the glasses show"></canvas></div><p style="margin-top:20px"><button type="button" class="text show-code" aria-expanded="false" aria-controls="connect">Show the code for the phone</button></p></div></div>
     <!-- all is well: a wish for an app, how some look, and what is running -->

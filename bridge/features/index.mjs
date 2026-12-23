@@ -69,6 +69,7 @@
 //                     Answers a function that puts more words in the answer's place while it is still being written
 //                     seen: { id, turn, note } of an answer from a picture (photo.mjs), so that "tell me more" looks again
 //   aside             true when the last thing answered is not in the conversation (a list, a timer)
+//   before            what that was, for "put that on my computer" (deskSaw in desk.mjs), or null
 //   features          FEATURES, for the one that lists what can be said
 //   forget(why), apps()  forget the conversation ('new' or 'everything'); how many apps are under Apps, those being built too
 //   model()           the name of the model that answers now; fails when there is none
@@ -101,11 +102,13 @@ import photo from './photo.mjs';
 import speech from './speech.mjs';
 import glassapps, { byName } from './glassapps.mjs';
 import shortcut from './shortcut.mjs';
+import desk from './desk.mjs';
 
 export const FEATURES = [
   builder,                                 // first: it may be waiting for the answer to its question
   byName,                                  // "open Tea Timer" is the app of that name, not the timer
   touch,
+  desk,                                    // before the others: "put that on my computer" is a whole sentence of its own
   steps,
   waitingQuestion,                         // connect-more: only held() and forget(), for a question that waits for a connection
   connectedTodos,                          // before basics: "add milk to my to-do list" is for the list the owner connected, when there is one
