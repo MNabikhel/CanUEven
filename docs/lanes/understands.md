@@ -162,6 +162,16 @@ The old 60 with no screen closed: the two-language screen no longer traps (0 of 
 13 handled by the app, 2 changed: a "nervous about tomorrow" remark is marked "Nothing was done", and an
 "I can't decide between ... or ..." question is answered only "I did not do that."
 
+## Candidate 6 (3435ac16, 23 December, 11:15 UTC)
+
+The same 200, four new blind readers. On the 189: **73 right (38.6%)**, 39 wrong, 64 said "not done", 10 silent, 3
+claims with no "Nothing was done" line above ("I have done as requested", "I have forgotten the last request", "I will
+check the weather"), 5 wrong or half-done changes (10 over all 200; none deleted or sent anything).
+
+60 new everyday questions: 48 model answers word for word, 9 handled by the app, 3 laid out differently or changed.
+One real fault: after "Summarize this, ..." a following "Give me the gist of this, <new text>" shows the first
+summary again; the new text never reaches the model. The tap after a translation now asks the next question.
+
 ## Not tried
 
 - Real glasses, LM Studio itself, a Mac or Windows PC.
