@@ -85,3 +85,9 @@ test('the chat works on the list shown on this page, and musing is no order', as
   assert.deepEqual(off.tool.off, ['milk']);
   for (const text of ["I can't decide between staying in or going out tonight", "I'm nervous about tomorrow", 'I wonder if it will rain', 'should I send it today']) assert.equal((await say(text)).text, 'Stay in, it is cold.', text);
 });
+
+test('"what next" is the set-up step only as the whole sentence', async () => {
+  const { setupHelp } = await import('../chat/setup.mjs');
+  for (const said of ['what next?', 'what should I do next', 'What should I do now, please', '接下来我该做什么？']) assert.equal(setupHelp(said), 'first-step', said);
+  for (const said of ['what next for the economy?', 'what should I do next about my boss', "what's the next step in photosynthesis", '下一步做什么菜']) assert.notEqual(setupHelp(said), 'first-step', said);
+});
