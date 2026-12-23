@@ -527,7 +527,7 @@ test('a plea for help with setting up is answered from the written help, and an 
     ['api kye where', 'api-key'], ['手机连不上啊', 'wrong-wifi'], ['我电脑16G内存能跑多大的模型', 'model-size'], ['can claude see what is in my apps?', 'apps-cloud']]) assert.equal(setupHelp(said), id, said);
   for (const said of ['add lm studio to my list', 'remind me to update the report', '提醒我更新报告', 'what is the capital of France', 'tell me a joke',
     'what colour glasses should a welder wear', 'what is the latest version of python', 'what company makes the tesla', 'what is a neural network', 'what key is this song in',
-    'where can i find the postal code', 'show my list on the glasses', '戴什么眼镜焊接比较好']) assert.equal(setupHelp(said), '', said);
+    'where can i find the postal code', "why won't my phone charge", 'is it bad to sleep with my phone by my head', 'show my list on the glasses', '戴什么眼镜焊接比较好']) assert.equal(setupHelp(said), '', said);
 });
 
 test('typed "undo" takes back the last thing done, and never reaches past it', async () => {
@@ -558,4 +558,12 @@ test('an order that nobody took: the model\'s "Done" stands under words that say
 test('"no phone has reached this computer" leads to "It does not connect", where Home says what to allow', () => {
   const written = fs.readFileSync(new URL('../chat/actions.mjs', import.meta.url), 'utf8');
   assert.match(written, /firewall: say\('No phone has reached this computer yet\.'[^\n]*place: 'home\.connect-help'/);
+});
+
+test('an ordinary question that names glasses or a phone is answered by the model', async () => {
+  for (const text of ['what colour glasses should a welder wear', 'are blue light glasses worth it', "why won't my phone charge", 'is it bad to sleep with my phone by my head', 'what are the best settings for night photos', '焊接应该戴什么眼镜']) {
+    const s = standIn({ understand: await import('../chat/understand.mjs') });
+    const line = await s.engine.say({ text, language: 'en' }, {});
+    assert.equal(line.text, 'Four.', text);
+  }
 });

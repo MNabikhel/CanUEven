@@ -57,10 +57,10 @@ const TOPICS = [
 /* A common word alone is no plea about CanUEven ("what colour glasses should a welder wear", "a neural
  * network"): the sentence must also say something about this set-up. */
 const NEEDS = {
-  'connect-phone': /canueven|even (?:app|hub)|computer|\bpc\b|\bconne?ct|\bpair|\bscan|hook|phone|fone|iphone|android|\bqr\b|\b(?:the|this|my) code\b|code (?:is|too|wo)|can'?t|cannot|won'?t|\bnot\b|nothing|blank|disconnect|install|手机|扫|二维码|配对|连|电脑|不|没|安卓/u,
+  'connect-phone': /canueven|even (?:app|hub)|computer|\bpc\b|\bconn?e?ct|\bconect|\bfone\b|\bapp\b|square|camera|yesterday|today|昨天|\bpair|\bscan|hook|\bqr\b|\b(?:the|this|my) code\b|code (?:is|too|wo)|glasses|disconnect|install|android|iphone|\b(?:two|both)\b|安卓|苹果|装|两|同时|配对|连|扫|二维码|电脑|眼镜/u,
 };
 /** Words of a general question that a topic word can stand in. */
-const ELSEWHERE = /\b(?:python|java(?:script)?|postal|zip|area|morse|discount|loop|function|song|welder|wear|role model|neural|song|piano|what company (?:makes|owns)|which company (?:makes|owns))\b|邮编|焊/u;
+const ELSEWHERE = /\b(?:python|java(?:script)?|postal|zip|area|morse|discount|loop|function|song|welder|wear|(?:not|won'?t) charge|charging|battery|sleep|充电|睡|role model|neural|song|piano|what company (?:makes|owns)|which company (?:makes|owns))\b|邮编|焊/u;
 
 /** The id of the passage for a sentence that asks for help with setting up, or ''. */
 export function setupHelp(text) {

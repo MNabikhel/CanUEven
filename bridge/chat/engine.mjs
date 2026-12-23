@@ -43,7 +43,8 @@ export const FIXED = {
   notBetter: say('That needs "Hears better" first. Switch it on in Settings.', '要先打开“听得更准”。请在设置里打开。'),
 };
 const FALLBACK = { ...WRONG, 'not-yet': FIXED.notYet, 'not-better': FIXED.notBetter };
-const ABOUT_CANUEVEN = /can ?u ?even|lm ?studio|work ?iq|\bglasses\b|\bsettings?\b|眼镜|眼鏡|设置|設置|設定/i;
+// "glasses" or "settings" alone is any question at all; "my glasses" and "in Settings" are about this program
+const ABOUT_CANUEVEN = /can ?u ?even|lm ?studio|work ?iq|\b(?:my|the|these) glasses\b|\bin (?:the )?settings\b|我的眼[镜鏡]|眼[镜鏡]上|在(?:设置|設置|設定)/i;
 /** Is it a question rather than a wish? With an app open, a wish changes the app. */
 const QUESTION = /[?？]\s*$|^(?:what|why|how|who|when|where|which|is|are|am|do|does|did|can|could|will|would|should)\b|(?:吗|嗎|么|麼)\s*$|^(?:为什么|為什麼|怎么|怎麼|什么|什麼|谁|誰)/i;
 
