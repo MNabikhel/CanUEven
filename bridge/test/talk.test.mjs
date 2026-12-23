@@ -1164,3 +1164,28 @@ test('round seven recheck, with the glasses\' own tools: "make that two" after a
   assert.deepEqual((await after('make a shopping list: rice', 'add milk', 'scratch that', 'undo')).list.items.map((i) => i.text), ['rice']);
   assert.deepEqual((await after('set a timer for 10 minutes for fish', 'set a timer for 20 minutes for lamb', 'right, the fish is up, stop the fish timer')).timers.map((x) => x.label), ['lamb']);
 });
+
+test('a correction after "add five minutes", "take off five" or "stop" never lands on the wrong number', async (t) => {
+  const { watched } = await import('./fixtures/watch.mjs');
+  const { makeTools } = await import('../glasses/index.js');
+  const kinds = [(await import('../glasses/timer.js')).default];
+  const w = await watched(t, { answer: 'MODEL' });
+  const after = async (...texts) => {
+    const tools = makeTools({ draw() {}, kinds, post: async () => ({}) });
+    let got;
+    for (const text of ['thanks', ...texts]) {
+      tools.away();
+      got = await w.ask(text, { headers: { 'x-tools': Buffer.from(JSON.stringify({ about: tools.about, has: ['timer'], timers: tools.timers })).toString('base64') } });
+      if (got.tool) tools.take(got.tool);
+    }
+    return { reply: got.reply, left: tools.timers.map((x) => Math.round(x.left / 60)).join() };
+  };
+  const start = 'set a timer for 20 minutes';
+  for (const [change, kept] of [['add five minutes', '25'], ['take off five minutes', '15']]) {
+    for (const said of ['make that two', 'no, ten', 'no, make that ten', 'i meant ten minutes', '改成十分钟']) assert.equal((await after(start, change, said)).left, kept, `${change}, ${said}`);
+    for (const said of ['undo', 'take that back']) assert.equal((await after(start, change, said)).left, '20', `${change}, ${said}`);
+    assert.equal((await after(start, change, 'no, ten', 'make it 10 minutes')).left, '10', 'the sentence that is advised works');
+  }
+  assert.match((await after(start, 'stop the timer', 'make that two')).reply, /^Nothing was changed/);
+  assert.equal((await after(start, 'stop the timer', 'make that two', 'undo')).left, '20');
+});

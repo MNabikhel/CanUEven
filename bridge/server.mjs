@@ -2131,7 +2131,8 @@ async function api(req, res, route, query) {
       if (said && said !== 'new' && last && answerOf(last.turn)) { again = said; turn = last.turn; }
       else {
         // "no, make it oat milk" after a note or a change to the list is for that note or list, not the sentence before it said again
-        const theirs = fixesNote(text) || (!cameBefore?.answered && tools.about?.last?.kind === 'list');
+        // after "add five minutes" the five is what "no, ten" means: the sentence before is not said again with ten in it
+        const theirs = fixesNote(text) || (!cameBefore?.answered && (tools.about?.last?.kind === 'list' || (tools.about?.last?.kind === 'timer' && tools.about.last.did === 'add')));
         const meant = !theirs && !onDraft(tools.about) && (correction(text, last?.text) || putRightIn(text, cameBefore?.answered ? last.text : ''));          // only a question, never an order: "No, I said Australia"
         if (meant) { corrected = true; instead = last.timers; await dropTurn(last.turn); text = await inChosenScript(meant, cfg.chinese); }
         if (misheard) { if (lastAsked?.turn === misheard) instead = lastAsked.timers; await dropTurn(misheard); }
