@@ -1,14 +1,9 @@
-# The app switch: not finished, not in
+# The app switch: not in until two reading teams say it holds
 
-A switch, off by default, that would let a cloud service see what an app holds when a question names
-the app. `cloudapps.patch` is the work so far, for `git am` on top of commit 3c227526. It was checked
-with stand-in companies only. A second reader found it **not solid**:
+A switch, off by default, that lets a cloud service see what one app holds when a question names it with
+the word "app" ("my Water app"). `cloudapps.patch` is one commit for `git am` on top of claude/lane-joined
+edc8f6fc. Checked with stand-ins only; no full run since its last rule; no second reader since the repairs.
 
-1. The yes is bound to the company's name, not its address: another `OPENAI_BASE_URL` keeps it on.
-2. A file written by hand can turn it on: the key that seals the yes lies in the same file.
-3. After switching off, later answers that repeat an app's words still go with the next questions.
-4. Ordinary sentences send an app ("how can I be more consistent in my habits").
-5. After a retry, "Sent to ..." can be missing although the words were sent.
-
-Also: words an app saved itself go, even if it made a reminder from them; "don't use my Water app"
-still sends it.
+Still sends: a refusal worded as a question ("can you keep my Water app to yourself?"), and "what is the water
+app I should get" when an app is called Water. The "Sent to" line shows it. Copying the whole data folder, or
+editing CanUEven's own files, keeps or turns the switch on; docs/security.md says so.
