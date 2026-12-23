@@ -1,4 +1,3 @@
-// Home By: one big time says when you can go home. All of it is counted here: no AI is asked.
 // Home By: when can you go home? No AI; no calendar or to-do title is kept.
 // A leaving time comes only from takeApart() and nextTime().
 const WORDS = {
@@ -400,10 +399,11 @@ function lower(d, pick) {
  if (!p) return [d.sample && left ? say(d.finish <= d.leave ? w.dropped : w.off, { name: left.name }) : undated() ? say(w.unnamed, { n: undated() }) : ''];
  if (p.kind === 'meeting') return [[short(p.name || w.meeting, 26), ...(p.titles.length > 1 ? [say(w.more, { n: p.titles.length - 1 })] : []), `${clock(p.titles[0].start)} - ${clock(p.end)}`].join(w.comma)];
  const t = d.tasks.find((x) => x.id === pick);
- const other = without(d, pick), rest = [span(t.min * MIN), ...(t.guess ? [w.guess] : []), ...(t.running ? [w.running] : []), ...(calendar || t === d.tasks[0] ? [] : [w.nc])].join(w.comma);
- let most = 24, line;
- do { const name = short(t.name || w.task, most); line = t === d.tasks[0] ? say(w.cur, { name }) : other !== d.finish ? say(w.without, { name, t: clock(other) }) : name; }
- while (D.wide(line, 20) + 14 + D.wide(rest, 20) > 560 && (most -= 2) >= 8);
+ const other = without(d, pick), bits = [span(t.min * MIN), ...(t.running ? [w.running] : []), ...(t.guess ? [w.guess] : []), ...(calendar || t === d.tasks[0] ? [] : [w.nc])];
+ let most = 24, line, rest;
+ const long = () => X + D.wide(line, 20) + 14 + D.wide(rest, 20) > 560;
+ do { const name = short(t.name || w.task, most); line = t === d.tasks[0] ? say(w.cur, { name }) : other !== d.finish ? say(w.without, { name, t: clock(other) }) : name; let k = bits.length; do rest = bits.slice(0, k).join(w.comma); while (long() && --k > +!!t.running); }
+ while (long() && (most -= 2) >= 8);
  return [line, rest];
 }
 function meetingLine(p) {
@@ -470,7 +470,7 @@ function draw(g, moving = null) {
  const [line, rest = ''] = looking ? [meetingLine(looking)] : shownAsk ? [say(w.isDone, { name: short(due.name || w.task, 26) })] : ticked ? beside(say(w.ticked, { name: short(ticked, 26) })) : heardBack ? beside(heardBack) : wanted ? [w.ask2] : lower(d, chosen), kind = d.pieces.find((p) => p.id === chosen)?.kind;
  const keys = looking ? w.keysBack : shownAsk ? w.keysUp : back ? (d.sample ? w.keysUndo : w.keysTake) : d.sample ? (!left && d.tasks.some((t) => t.id === chosen) ? w.keysTalk : w.keysOwn) : chosen === '+' ? w.keysAdd : kind === 'meeting' ? w.keysMeet : w.keys;
  const late = Math.round((d.finish - d.leave) / MIN);
- const was = standing(d);   // the axis stands for 5 minutes; the bars always end at the big time
+ const was = standing(d);
  return put(g, { words: [`${titleOf(d)} ${clock(d.finish)}`, oneLine(howFar(d, late)), looking ? line : short([line, rest].filter(Boolean).join(w.comma), 80)].filter(Boolean).join('\n'), bottom: keys },
  [...head(d, shown), ...strip(d, chosen, moving?.slide, was.at), D.T(line, X, 238, 20, { room: 544 }),
  ...(rest ? [D.T(rest, X + Math.round(D.wide(line, 20)) + 14, 238, 20)] : [])]);

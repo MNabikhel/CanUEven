@@ -417,3 +417,32 @@ test('a task of 18 hours is planned as 18 hours, not cut without a word', async 
   await talk(a, 'migration 18 hours');
   assert.deepEqual(a.kept.day.own.map((t) => t.min), [30, 1080]);
 });
+
+test('no line ends past the right edge: both languages, 12 and 24 hours, long names, with and without a calendar', async () => {
+  const wide = (t, size) => [...String(t)].reduce((n, c) => n + (c > '\u2e7f' ? 1 : /[mwMW%&@…]/.test(c) ? 0.95 : /[ ijlI]/.test(c) ? 0.27 : /[.,;:'!()|trf1-]/.test(c) ? 0.41 : /[A-Z]/.test(c) ? 0.74 : c > '\u024f' ? 0.75 : 0.62), 0) * size;
+  const past = new Set();
+  const look = (a, where) => {
+    for (const s of a.screen.shapes) {
+      if (s.text === undefined || s.lines || s.size > 36) continue;
+      const w = Math.min(wide(s.text, s.size), s.room || Infinity);
+      const end = s.align === 'right' ? s.at[0] : s.at[0] + (s.align === 'center' ? w / 2 : w);
+      if (end > 561) past.add(`${where}: ${s.text} ends at ${Math.round(end)}`);
+    }
+  };
+  for (const lang of ['en', 'zh', 'zh-Hant']) {
+    for (const h12 of [false, true]) {
+      for (const use of [null, calendar()]) {
+        for (const name of ['Report', 'Quarterly reconciliation of the western accounts', 'WWWWWWWWWW MMMMMMMM', '整理西区全部账户的季度对账和报告文件']) {
+          const own_ = [0, 1, 2].map((k) => ({ id: `s${k}`, name: `${name} ${k}`, min: 95 + k * 60, guess: k > 0, day: '2026-12-23' }));
+          for (const leave of [1080, 930, null]) {
+            const a = open('home-by', { lang, at: new Date(at(15, 1)), use, hour12: h12, kept: { day: { own: own_, ...(leave === null ? {} : { leave, leaveDay: '2026-12-23' }) } } });
+            await a.start();
+            for (let i = 0; i < 6; i += 1) { look(a, `${lang} ${h12} ${leave}`); await a.down(); }
+            await a.tap(); look(a, `${lang} task screen`);
+          }
+        }
+      }
+    }
+  }
+  assert.deepEqual([...past].slice(0, 12), []);
+});
