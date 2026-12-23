@@ -40,7 +40,7 @@ async function run(dir, more = {}, { stand = stubs, name = file } = {}) {
   let out = '';
   for (const s of [child.stdout, child.stderr]) s.setEncoding('utf8').on('data', (t) => { out += t; });
   const code = await new Promise((r) => child.once('close', r)), count = (what) => ran(log, what).length;
-  return { code, out: out.replaceAll('\r', ''), curl: count('curl'), npm: count('npm'), launched: count('launched') };
+  return { code, out: out.replaceAll('\r', ''), curl: count('curl'), npm: count('npm install'), launched: count('launched') };
 }
 /** A copy with the start file, the step that fetches the parts, and an app that only says it ran. */
 function copy(name = "José (Work) & it's !x") {

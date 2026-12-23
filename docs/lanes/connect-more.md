@@ -179,6 +179,8 @@ simulator, Chromium). Each repair has a check in `bridge/test/connect-faults.tes
 - After Disconnect, "in Todoist, ..." goes to the AI as an ordinary question, which does not know it was
   disconnected.
 - On "Another service", Enter in the name field does nothing.
+- A question that waits: sayings in "What can I say?" were not added; the words of the question stay on the
+  phone (the computer keeps only that one waits, which is less than the plan asked).
 - A to-do list that code showed can be followed up by place or name; other changes to it (move, rename,
   delete) are refused in plain words.
 
@@ -189,8 +191,22 @@ A change with no answer is said to be unsure, and is never sent again by itself.
 and the other failures are in Chinese. Checks: `bridge/test/connect-slow.test.mjs`, with stand-ins and short
 times; the two times were not watched in the simulator with a real service.
 
-A question that waits until something is connected was built (commit e9dd99e) and taken out again, not
-reviewed, when the main chat dropped it for this release.
+## A question that waits until something is connected
+
+"What is on my to-do list?" with nothing connected now keeps the question (`glasses/plug.js`,
+`features/connect.mjs`). A tap sends the computer's open screen to the button; once it is connected, a tap
+on the glasses asks the question. "Connect my calendar", "Connect Todoist", "连接我的日历" do the same without
+a question. A calendar's address pasted outside a field on Connectors goes into its field. Checks:
+`bridge/test/connect-waiting.test.mjs`, with stand-ins. No real account was tried.
+A review found, and these are repaired (checked with tests only): a tap that was the first half of Even's menu
+acted; the news covered what was in use (it is now a line on the first screen, opened with a swipe down); a
+second request lost the question; the computer's "waiting" line stayed.
+The same reviewer saw the repairs hold (simulator and Chromium). Two limits are left: while a timer runs, a swipe
+down opens the timer, not the news (which is dropped after ten minutes; asking again works); and on the phone
+page without glasses the first screen has no swipe buttons, so the news line cannot be opened there.
+
+The small model's two misses ("delete the newsletter", "what is the email of Dana") are repaired in code and
+checked with stand-ins; no real small model was asked again.
 
 ## Words for README.md and docs/security.md (they are the main chat's to change)
 
@@ -209,6 +225,13 @@ to Friday", also uses one look-up: it finds the number of that thing (or of the 
 by its title. CanUEven's own code compares the titles, no model does. Then you see the title and the change,
 and only your tap sends it." The sentence before it, "one question is one look-up", changes with
 lane-assistant.
+
+docs/security.md, where it lists what waits for a tap: "A question you asked about something not yet
+connected waits for ten minutes: the words stay on the phone, the computer keeps only that one waits, and
+"forget everything" or a new conversation ends it."
+
+README.md, "What was tested": "A question that waits until something is connected: with stand-ins, in the
+simulator and a browser; no real account was tried."
 
 ## Two slips while reading
 

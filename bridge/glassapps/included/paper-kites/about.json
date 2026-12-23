@@ -1,0 +1,32 @@
+{
+  "kind": "glasses",
+  "name": "Paper Kites",
+  "about": "What others owe you, one kite each: the longer you wait, the higher it flies",
+  "zh": {
+    "name": "纸风筝",
+    "about": "别人欠你的，一件一只风筝，等得越久飞得越高"
+  },
+  "uses": [],
+  "hears": {
+    "en": [
+      { "say": "who owes me [anything|something|money]", "ask": true },
+      { "say": "what am I [still] waiting (on|for)", "ask": true },
+      "{name} [still] owes me {text}",
+      "{name} promised me {text}",
+      "{name} (will|is going to) send me {text}",
+      "(I am|I'm) [still] waiting (on|for) {name} (for|to send) {text}",
+      "{name} (sent|gave|brought) me {text}",
+      "I (got|received) {text} from {name}"
+    ],
+    "zh": [
+      { "say": "(谁欠我|谁还欠我)[东西|什么|钱]", "ask": true },
+      { "say": "我[还]在等什么", "ask": true },
+      "{name}[还]欠我{text}",
+      "{name}答应给我{text}",
+      "{name}(会|要)(给|发给|发|寄给|交给)我{text}",
+      "我[还]在等{name}的{text}",
+      "{name}把{text}(给|发给|发|寄给|交给)我了",
+      "收到{name}的{text}了"
+    ]
+  }
+}

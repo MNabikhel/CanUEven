@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs'; import path from 'node:path';
 import { watched } from './fixtures/watch.mjs';
+import { HOLD_ON } from '../assistant/own.mjs';
 import { makeGlassStore } from '../glassapps/store.mjs';
 // [sentence, what the reply has to show, or 'ask' for an ordinary question, and what a good model picks]
 const ORDERS = [
@@ -50,9 +51,15 @@ const ORDERS = [
   ['My list of reasons to travel is long, what would you add?', 'ask'],
   ['Skip the introduction and get to the point', /already short/],
   ['Give me a minute', 'ask'],
+  ['What is my first meeting?', /^(?!Four)[^]+/], ['我的第一个会议是什么？', /^(?!Four)[^]+/],
   // one part is sure and the other is nobody's: the sure one is done, the other is said
   ['Set a timer for ten minutes and add eggs to the pan', /Timer 10:00[^]*Not done: add eggs to the pan\./],
   ['Set a timer for five minutes and send an email to Bob', /Timer 5:00[^]*Not done: send an email to Bob\./],
+  ['Set a timer for ten minutes to email the boss and book a room', /email the boss and book a room/],
+  ['Set a timer for five minutes and email Bob', /Timer 5:00[^]*Not done: email Bob\./],
+  ['Set a timer for five minutes and unlock the door', /Timer 5:00[^]*Not done: unlock the door\./],
+  ['设一个五分钟的计时器，然后订外卖', /计时 5:00[^]*没有做：订外卖/],
+  ['设一个五分钟的计时器然后加鸡蛋', /计时 5:00[^]*加鸡蛋/],
   ['设一个五分钟的计时器，然后给小王发邮件', /计时 5:00[^]*没有做：给小王发邮件。/],
   ['Should I add salt to the water?', 'ask'],
   // Chinese
@@ -123,4 +130,9 @@ test('orders', { timeout: 500000 }, async (t) => {
   }
   if (MODE !== 'good') console.log(rows.join('\n'));
   else assert.deepEqual(rows.filter((r) => r.startsWith('BAD')), []);
+});
+
+test('asking somebody to wait a minute is not a timer', () => {
+  for (const text of ['give me a minute', 'give me a minute please', 'can you give me a minute?', 'give me a sec', '给我一分钟吧']) assert.match(text, HOLD_ON, text);
+  for (const text of ['give me ten minutes', 'give me a minute to stir', '给我一分钟后叫我']) assert.doesNotMatch(text, HOLD_ON, text);
 });

@@ -110,9 +110,11 @@ In an app that draws elsewhere, a few words are drawn large, in the middle.
 | `g.draw({ shapes, bottom, words })` | draws a picture |
 | `g.show({ top, body, bottom })` | shows text |
 | `await g.ask(text)` | asks the AI model on the computer; answers plain text. Takes seconds: show "One moment..." first. The model knows nothing about the app: put all it needs into `text`, and say how short. For JSON: ask for JSON only, `try` around `JSON.parse`. |
-| `await g.listen(hint)` | one spoken answer as text, `''` if nothing was said or the wearer skipped it. `hint` is shown large while listening, up to four lines: what to say, and an example (`'A name, like: Anna'`). When `''` comes back, say so: "I did not hear anything. Tap to try again." The microphone needs the wearer's own tap: call it from `tap`, once per tap, never in a loop (elsewhere, the glasses ask for a tap first). Read it with `g.parts`. |
+| `await g.listen(hint)` | one spoken answer as text, `''` if nothing was said or the wearer skipped it. `hint` is shown large, up to four lines: what to say, and an example (`'A name, like: Anna'`). When `''` comes back, say so and offer a tap. The microphone needs a tap: call it from `tap`, once per tap, never in a loop. Read it with `g.parts`. |
 | `g.parts(said)` | what was said, in English or Chinese, taken apart: `g.parts('Lunch twelve euros fifty')` is `{ words: 'Lunch', numbers: [12.5], units: ['money'], money: 12.5, minutes: null, times: [], instead: false }`. `units`: what each number counts (`'money'`, `'kg'`, `'percent'`, `'reps'`...) or `''`. `money`: the price. `minutes`: a length of time ("an hour and a half" is 90). `times`: times of day, as the next such `Date`; "at 8" is in `numbers` too. `instead`: the wearer corrects ("no, 14"). |
 | `await g.use(connector, tool, args)` | asks a connector for something (a calendar, a to-do list). `args` is always an object: `{ id: 't1' }`. Only the connectors and tools named in `uses`. Answers the tool's data: an object or list when it sends one, otherwise text. |
+| `await g.choices(connector, tool, field)` | the values a field of a tool can take, as a list, for a field whose choices the list of connectors only counts. Behind the same yes as `g.use`. |
+| `await g.has(connector)` | `true` when that connector of `uses` is there. Asks the wearer nothing. |
 | `g.save(key, value)` | keeps a value (anything JSON can hold, and a `Date`) on the computer, for this app only |
 | `g.load(key, otherwise)` | the value kept before; `otherwise` (or `null`) when there is none |
 | `g.now()` | the time now, a `Date`. `g.now() - start` gives milliseconds. |
@@ -161,7 +163,7 @@ There is **no** `window`, `document`, `fetch`, `XMLHttpRequest`, `localStorage`,
 | memory | 16 MB |
 | `g.save` | 64 KB in all, 100 keys |
 | `g.ask` | 3 at a time, answered one after the other, 4,000 characters, 30 in ten minutes |
-| `g.use` | 4 at a time, 120 in ten minutes |
+| `g.use`, `g.choices`, `g.has` | 4 at a time, 120 in ten minutes, each |
 | `g.listen` | one at a time, 30 seconds each |
 | `g.remind` | 10 waiting, at most 30 days ahead, 120 characters. A new one within a minute of another takes its place. |
 | `g.home` | one line for each app, 40 letters, 300 changes while it is open. Forgotten when CanUEven stops. |

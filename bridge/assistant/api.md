@@ -12,7 +12,9 @@ For whoever builds on it (the glasses, the chat on the computer, the screen Sett
 3. Changes in own apps are held back and written together, after a last look whether the person stopped. They can be taken back for ten minutes.
 4. A change in a service, sending, spending and taking something away each need **their own tap** ("Do this?"). They come out as `next`.
 5. Switched off under "What the assistant may use": not looked in, not named to a model, not changed, also not by way of an app that works with it.
-6. A cloud model gets app content and app names only after `cloudApps` was ticked, content of services after `cloudOk`. Notes and papers go only to a model on this
+   That holds for all that is said or typed, a direct order too (`features/off.mjs`: the one sentence that says so).
+   A timer that runs can still be stopped, and what a person opens by hand is not the assistant.
+6. No cloud model gets app content or app names: there is no tick for it. It gets content of services after `cloudOk`. Notes and papers go only to a model on this
    very computer. An app that heard Work IQ is never named to a model elsewhere. While Work IQ is on, connected services take no part.
 7. An app whose code a model wrote gets words only when the person names it in that sentence, or when it is on the display. Never because a phrase fits.
 8. Nothing found enters the conversation, and the sentences stay out of the log.
@@ -45,12 +47,12 @@ The features are in `features/assistant.mjs`: `several` stands early, the other 
 
 ## "What the assistant may use": `allowed.mjs`
 
-Only on this computer (`pc`): `GET pc/assistant-may`, and `POST pc/assistant-may` with `{ id, on }` or `{ cloudApps }`. Both answer the list:
+Only on this computer (`pc`): `GET pc/assistant-may`, and `POST pc/assistant-may` with `{ id, on }`. Both answer the list:
 
-    { damaged, cloud: '' | 'Claude', cloudApps, rows: [{ id: 'app:promises', kind: 'own' | 'service' | 'app', name, zh, on }] }
+    { damaged, rows: [{ id: 'app:promises', kind: 'own' | 'service' | 'app', name, zh, on }] }
 
 For the screen: one switch a row, in this order. Heading "What the assistant may use", under it "All of it is on. Switch off what it should leave alone."
-Only when `cloud` is not empty, a tick, off at first: "{cloud} may read what my apps hold, when I ask about them".
+There is no tick for a cloud service here: what apps hold is told to none.
 Only what is off is kept (`kept/assistant.json`), so a new app or service starts on. When that file cannot be read (`damaged`), nothing may be used until one switch is set.
 Anyone else who uses apps or services for a question asks `mayUse(ctx.folder)(id)`.
 
