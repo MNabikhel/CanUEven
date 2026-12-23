@@ -739,8 +739,9 @@ test('glasses: an old start that says yes after a double tap stopped the new one
   }
 });
 
-test('glasses: while nothing can answer, a tap records nothing and says so, and a double tap goes on as before', async () => {
-  const r = await runPage({ healthBroken: true, steps: async (page) => {
+test('glasses: while nothing can be heard, a tap records nothing and says so, and a double tap goes on as before', async () => {
+  const deaf = { ok: false, llm: { ok: false, error: 'LM Studio is not running.' }, stt: { ok: false, error: 'Made up.' }, workIq: { on: false } };
+  const r = await runPage({ health: [{ say: deaf }, { say: deaf }, { say: deaf }], recheckMs: 60000, steps: async (page) => {
     await page.until('not ready', () => page.drawn().at(-1).startsWith('Not ready: '));
     page.tap(); await page.until('told', () => page.drawn().at(-1).endsWith('Nothing was recorded.'));
     page.doubleTap(); await page.until('the first screen', () => page.drawn().at(-1) === 'Not ready: LM Studio is not running.');

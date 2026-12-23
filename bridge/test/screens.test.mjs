@@ -358,43 +358,43 @@ test('Home offers an app to build and a choice of where answers come from, in pl
 });
 
 /** The part of panel.js about the choice on Home, with a page that only remembers what is written in it. */
-function homeChoice({ post = async () => ({}), lm = {}, health = {} } = {}) {
+function homeChoice({ post = async () => ({}), lm = {}, health = {}, askToLeave = async () => true } = {}) {
   const js = read('panel.js'), cut = (a, b) => { const i = js.indexOf(a), j = js.indexOf(b, i); assert.ok(i >= 0 && j > i, a); return js.slice(i, j); }, els = {}, events = {};
   const el = (id) => ({ id, value: '', textContent: '', hidden: false, checked: false, disabled: false, readOnly: false, className: '', href: '', classes: new Set(), attrs: {}, get classList() { return { toggle: (c, on) => { if (on) this.classes.add(c); else this.classes.delete(c); } }; }, setAttribute(k, v) { this.attrs[k] = v; }, replaceChildren(...x) { this.textContent = x.join(''); }, hasAttribute: () => true, focus() {}, click() { if (!this.disabled) return this.onclick(); } });
-  const page = vm.createContext({ lm, health, settings: null, post, dirty: false, drawn: 0, drawSettings() { page.drawn++; }, drawProviderPart() {}, form: { elements: { provider: {} } }, KEYS_AT: { anthropic: 'https://a.example/', openai: 'https://o.example/' }, refreshHealth() {}, refreshPc() {}, refreshLm() {},
+  const page = vm.createContext({ lm, health, settings: null, post, askToLeave, dirty: false, drawn: 0, drawSettings() { page.drawn++; }, drawProviderPart() {}, form: { elements: { provider: {} } }, KEYS_AT: { anthropic: 'https://a.example/', openai: 'https://o.example/' }, refreshHealth() {}, refreshPc() {}, refreshLm() {},
     typedEnter: (e) => e.key === 'Enter', speechGoes: () => 'Speech is always turned into text on this computer: no audio is sent.', addEventListener: (name, f) => { events[name] = f; }, $: (id) => (els[id] ??= el(id)) });
   const row = { kids: [], get firstElementChild() { return this.kids[0]; }, append(x) { this.kids = [...this.kids.filter((k) => k !== x), x]; } };
   for (const id of ['way-local', 'way-key']) { page.$(id).parentElement = row; row.kids.push(page.$(id)); }
   vm.runInContext(`const SERVICES = { openai: { company: 'OpenAI' }, anthropic: { company: 'Anthropic' } };\n${cut('const wrote =', 'const sleep')}${cut('function note(', 'const lens =')}${cut('// ---- Home: where the answers', "/** Settings, with the part for a key of one's own")}`, page);
-  return { page, els, events, row, run: (code) => vm.runInContext(code, page), type(text) { page.$('home-key').value = text; page.$('home-key').oninput(); }, tick() { page.$('home-key-ok').checked = true; page.$('home-key-ok').onchange(); } };
+  return { page, els, events, row, run: (code) => vm.runInContext(code, page), type(text) { page.$('home-key').value = text; page.$('home-key').oninput(); } };
 }
 
-test('a key on Home: whose it is, a yes for that company only, one request, and nothing left behind', async () => {
-  const sent = []; let answer = async () => ({ provider: 'openai' });
-  const h = homeChoice({ post: (...x) => { sent.push(structuredClone(x)); return answer(); } }), { page, els } = h, t = wordsIn('zh', screens.ZH, screens.FORMS), key = () => page.$('home-key').value, said = () => page.$('home-key-note').textContent;
-  h.type('sk-ant-made-up'); assert.equal(els['home-key-part'].hidden, false); assert.equal(els['home-key-use'].textContent, 'Use Claude'); assert.equal(els['home-key-ok-text'].textContent, 'I understand. Send questions to Anthropic.');
+test('a key on Home: whose it is, the screen before the company, one request, and nothing left behind', async () => {
+  const sent = [], asked = []; let answer = async () => ({ provider: 'openai' }), leave = false;
+  const h = homeChoice({ post: (...x) => { sent.push(structuredClone(x)); return answer(); }, askToLeave: async (to) => { asked.push(to); return leave; } }), { page, els } = h, t = wordsIn('zh', screens.ZH, screens.FORMS), key = () => page.$('home-key').value, said = () => page.$('home-key-note').textContent;
+  h.type('sk-ant-made-up'); assert.equal(els['home-key-part'].hidden, false); assert.equal(els['home-key-use'].textContent, 'Use Claude');
   assert.match(els['home-key-warn'].textContent, /go to Anthropic over the internet, and Anthropic charges[^]*papers never do[^]*confidential[^]*no audio is sent/); assert.match(read('panel.js'), /const \[goes, never, \.\.\.rest\] = cloudWarning\(service\.company\);\s+\$\('cloud-warn-text'\)\.replaceChildren\(\.\.\.\[goes, never, rest\]\.map/, 'the same warning in Settings, all of it');
   const may = () => els['home-key-use'].attrs['aria-disabled'] === 'false', blue = () => ['lm-get', 'home-key-next', 'home-key-use'].filter((id) => els[id]?.classes.has('next') && !els[id].hidden);
-  assert.equal(may(), false, 'not without the tick'); assert.ok(blue().length < 2, 'one next step'); await els['home-key-use'].onclick(); assert.equal(sent.length, 0);
-  h.tick(); assert.equal(may(), true); assert.deepEqual(blue(), ['home-key-use']);
-  h.type('sk-made-up'); assert.equal(els['home-key-ok'].checked, false, 'another key: another yes'); assert.equal(may(), false); assert.equal(els['home-key-use'].textContent, 'Use ChatGPT'); assert.match(els['home-key-warn'].textContent, /go to OpenAI/);
+  assert.equal(may(), true); assert.deepEqual(blue(), ['home-key-use']); await els['home-key-use'].onclick(); assert.deepEqual([sent.length, asked], [0, ['anthropic']], '"Stay": nothing is sent or saved');
+  leave = true;
+  h.type('sk-made-up'); assert.equal(els['home-key-use'].textContent, 'Use ChatGPT'); assert.match(els['home-key-warn'].textContent, /go to OpenAI/);
   h.type('sk-'); h.type('s'); assert.equal(said(), '', 'still being typed');
   h.type('hello'); assert.equal(els['home-key-part'].hidden, true); assert.match(said(), /^CanUEven does not recognise this key\. Check that all of it was copied, or choose the service in Settings\.$/);
   assert.equal(els['use-cloud-line'].hidden, false, 'the sentence names Settings, so the way there stands under it'); h.type('sk-'); assert.equal(els['use-cloud-line'].hidden, true); h.type('hello');
   // refused by the company: its own sentence, and the key stays to be put right
   answer = async () => { throw new Error('OpenAI did not accept the API key. Check it in the settings.'); };
-  h.type(' sk-wrong '); h.tick(); await els['home-key-use'].onclick(); assert.equal(said(), 'OpenAI did not accept the API key. Check it in the settings.'); assert.notEqual(key(), ''); assert.equal(els['home-key'].readOnly, false);
+  h.type(' sk-wrong '); await els['home-key-use'].onclick(); assert.equal(said(), 'OpenAI did not accept the API key. Check it in the settings.'); assert.notEqual(key(), ''); assert.equal(els['home-key'].readOnly, false);
   assert.match(read('panel.js'), /note\('home-key-note', e\.message, 'bad'\);\s+\$\('home-key-use'\)\.scrollIntoView/, 'what went wrong moved the button under the chat');
-  answer = async () => ({ provider: 'openai' }); h.type('sk-right'); h.tick(); const going = els['home-key-use'].onclick(); assert.equal(els['home-key'].readOnly, true); await els['home-key-use'].onclick(); await going;
+  answer = async () => ({ provider: 'openai' }); h.type('sk-right'); const going = els['home-key-use'].onclick(); assert.equal(els['home-key'].readOnly, true); await els['home-key-use'].onclick(); await going;
   assert.deepEqual(sent, [['settings', { provider: 'openai', model: '', apiKey: 'sk-wrong', cloudOk: true }], ['settings', { provider: 'openai', model: '', apiKey: 'sk-right', cloudOk: true }]]);
   assert.equal(key(), ''); assert.equal(els['home-key-part'].hidden, true); assert.equal(said(), ''); assert.equal(page.drawn, 1);
-  for (const leave of [() => h.run('forgetHomeKey()'), () => h.events.pagehide()]) { h.type('sk-ant-left'); h.tick(); leave(); assert.equal(key(), ''); assert.equal(els['home-key-ok'].checked, false); }
+  for (const leave2 of [() => h.run('forgetHomeKey()'), () => h.events.pagehide()]) { h.type('sk-ant-left'); leave2(); assert.equal(key(), ''); }
   assert.match(read('panel.js'), /if \(name !== 'home'\) forgetHomeKey\(\);/, 'when the screen is left');
   assert.doesNotMatch(read('panel.js').replace(/localStorage\.[gs]etItem\('[^']*'/g, ''), /(?:localStorage|sessionStorage)[^\n]*key\b/i);
   // with Work IQ on there is no field, only the way to Settings
   h.type('sk-ant-made-up'); page.lm = { missing: true, get: { can: true, url: '' } }; page.health = { workIq: { on: true } }; h.run('drawWaysToAnswer()'); assert.equal(els['home-key-box'].hidden, true); assert.equal(key(), '');
   assert.ok(screen('home').indexOf('id="home-key-box"') < screen('home').indexOf('id="use-cloud">More choices in Settings')); assert.match(screen('home'), /<\/div>\s*<p[^>]*><button[^>]*id="use-cloud">More choices in Settings/, 'outside the part that goes away');
-  for (const x of [...h.run("['OpenAI', 'Anthropic'].flatMap(cloudWarning)"), 'Checking with OpenAI...', 'I understand. Send questions to Anthropic.', 'Tick the box to confirm that questions may be sent to OpenAI.', 'Anthropic did not accept the API key. Check it in the settings.', 'An API key has no spaces in it. Paste it again.', 'That key has a character in it that no key has, often a quote mark from a chat or a document. Copy it again.',
+  for (const x of [...h.run("['OpenAI', 'Anthropic'].flatMap(cloudWarning)"), 'Checking with OpenAI...', 'Tick the box to confirm that questions may be sent to OpenAI.', 'Anthropic did not accept the API key. Check it in the settings.', 'An API key has no spaces in it. Paste it again.', 'That key has a character in it that no key has, often a quote mark from a chat or a document. Copy it again.',
     'That token has a character in it that no token has, often a quote mark from a chat or a document. Copy it again.', ...['OpenAI', 'Anthropic'].map((c) => `The ${c} account is out of credit. Add credit at ${c}, or choose LM Studio in Settings. After adding credit, ask your question again.`)]) assert.ok(chinese(t(x)), x);
 });
 
@@ -472,7 +472,7 @@ test('the screen shows the app that was just finished, also when an older answer
     assert.match(words($('app-ideas-list')), /“My day”/);
     // another model is chosen and saved: the line under the field names the one that builds from now on
     assert.match($('build-now').textContent, /Built on this computer/);
-    own.choose('cloud'); $('build-key').value = 'sk-ant-made-up'; $('build-ok').checked = true; const env = { BUILD_PROVIDER: 'anthropic', BUILD_MODEL: 'claude-opus-5-6', ANTHROPIC_API_KEY: 'made-up' };
+    own.choose('cloud'); $('build-key').value = 'sk-ant-made-up'; const env = { BUILD_PROVIDER: 'anthropic', BUILD_MODEL: 'claude-opus-5-6', ANTHROPIC_API_KEY: 'made-up' };
     now = builderView(env, makeBuilder(env, { cloud: false })); assert.equal(now.cloud, true);
     await $('build-form').onsubmit();
     assert.match($('build-now').textContent, /Claude Opus 5\.6[\s\S]*sent to Anthropic/);

@@ -1,4 +1,8 @@
 <p align="right"><a href="README.zh-CN.md">简体中文</a></p>
+
+**Top privacy means LM Studio. With ChatGPT, Claude or any other service on the internet, assume that nothing you say is private.**  
+最高级别的隐私只有 LM Studio。使用 ChatGPT、Claude 或任何其他网络服务时，请当作你说的话没有任何隐私。  
+最高等級的隱私只有 LM Studio。使用 ChatGPT、Claude 或任何其他網路服務時，請當作你說的話沒有任何隱私。
 <h1 align="center">CanUEven</h1>
 <h3 align="center">Ask your glasses anything.</h3>
 <p align="center">Answers on your <b>Even Realities G2</b> glasses, by default from an AI on <b>your own computer</b>.</p>

@@ -60,7 +60,7 @@ test('nothing the app already has, in either language', () => {
 });
 
 test('the example of the design, apps as they are made from a wish, and no idea for what is not such an app', () => {
-  assert.equal(nextIdea(made('count', 'Push-Ups', { thing: 'push-ups', goal: 20 }), 'en', []), 'Try saying: goal 30');
+  assert.equal(nextIdea(made('count', 'Push-Ups', { thing: 'push-ups', goal: 20 }), 'en', []), 'Try saying: make the goal 30');
   for (const [wish, lang] of [['counts my push-ups', 'en'], ['8 rounds of 40 seconds work and 20 seconds rest', 'en'], ['Christmas countdown', 'en'], ['俯卧撑计数器，目标一百二', 'zh']]) {
     assert.ok(nextIdea(recipeFor(wish, lang, NOW), lang, []), wish);
   }
