@@ -12,7 +12,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { makeTools } from '../glasses/index.js';
 import { cleanEnv, stopped } from './helpers.mjs';
 import { freePort } from './fixtures/port.mjs';
@@ -336,10 +336,14 @@ test('several reminders or timers in one sentence: all set and listed, or none a
 
   // as the computer takes it: nothing before the timer rules gets there first
   const ctx = { text: '', zh: false, lang: 'en', typed: true, about: null, has: [], apps: [], cfg: { workIq: true }, zone: 'UTC', script: (t) => t, maker: { answering: () => '', current: () => ({ id: '', open: false }), names: () => [], look() {}, passed() {}, jobs: () => [], job: () => null, news: () => ({ state: 'gone' }) } };
-  for (const [text, n] of [['remind me at two to call Sam and at four to lock up', 2], ['timers for pasta nine minutes and eggs six', 2]]) {
-    const got = await featureFor(text, { ...ctx, text }), done = await got.feature.run(got.asked, { ...ctx, text });
-    assert.equal(done.tool.timers.length, n, text);
-  }
+  // in the morning, so that two and four are still to come today: late in the day they are tomorrow's
+  const real = Date.now; Date.now = () => Date.parse('2026-12-22T08:00:00Z');
+  try {
+    for (const [text, n] of [['remind me at two to call Sam and at four to lock up', 2], ['timers for pasta nine minutes and eggs six', 2]]) {
+      const got = await featureFor(text, { ...ctx, text }), done = await got.feature.run(got.asked, { ...ctx, text });
+      assert.equal(done.tool.timers.length, n, text);
+    }
+  } finally { Date.now = real; }
 });
 
 test('a time taken back inside one sentence: one reminder at the time that is meant, or nothing', () => {
@@ -372,7 +376,10 @@ test('"undo", "撤销" take back the order just given and nothing older; "never 
   });
   await new Promise((r) => model.listen(0, '127.0.0.1', r));
   const port = await freePort();
-  const bridge = spawn(process.execPath, [path.join(here, '..', 'server.mjs')], { env: cleanEnv({ SETTINGS_FILE: path.join(dataDir, 'none.env'), DATA_DIR: dataDir, PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_URL: `http://127.0.0.1:${model.address().port}/v1` }) });
+  // a morning, on a clock the check sets: "at five" is then this afternoon, at whatever hour the checks run
+  const MORNING = new Date(2026, 11, 22, 8, 0).getTime(), clockFile = path.join(dataDir, 'clock');
+  fs.writeFileSync(clockFile, String(MORNING));
+  const bridge = spawn(process.execPath, ['--import', pathToFileURL(path.join(here, 'fixtures', 'clock.mjs')).href, path.join(here, '..', 'server.mjs')], { env: cleanEnv({ FAKE_CLOCK_FILE: clockFile, SETTINGS_FILE: path.join(dataDir, 'none.env'), DATA_DIR: dataDir, PORT: String(port), HOST: '127.0.0.1', BRIDGE_TOKEN: KEY, LLM_URL: `http://127.0.0.1:${model.address().port}/v1` }) });
   let log = '';
   for (const out of [bridge.stdout, bridge.stderr]) out.on('data', (d) => { log += d; });
   t.after(async () => { await stopped(bridge); model.close(); fs.rmSync(dataDir, { recursive: true, force: true }); });
@@ -385,7 +392,7 @@ test('"undo", "撤销" take back the order just given and nothing older; "never 
   for (let i = 0; ; i++) { try { if ((await request('GET', 'health')).status === 200) break; } catch { /* not up yet */ } assert.ok(i < 100, `bridge did not start:\n${log}`); await new Promise((r) => setTimeout(r, 100)); }
   assert.equal((await request('POST', 'pc/kept-switch', { on: true }, '', false)).status, 200);
 
-  let clock = Date.now();
+  let clock = MORNING;
   const tools = makeTools({ draw() {}, home() {}, now: () => (clock += 7), post: async () => ({ ok: true }), get: async () => ({ due: [] }) });
   /** What the page on the phone does with a sentence. */
   const say = async (text) => {
@@ -465,6 +472,72 @@ test('"undo", "撤销" take back the order just given and nothing older; "never 
   assert.match((await say('undo')).reply, /cannot be taken back/i); assert.ok(tools.has.includes('counter'));
   // something that cannot be taken back: said so, and nothing else happens
   assert.match((await say('make the letters bigger')).reply, /./); assert.match((await say('撤销')).reply, /没法撤销|cannot be taken back/i); assert.deepEqual(timers(), ['pasta']);
+  await clear();
+
+  // after only a question there is nothing to take back: a list from before keeps its lines, and one of one line stays
+  for (const [make, want] of [['make a shopping list with milk and eggs', ['milk', 'eggs']], ['make a shopping list with soap', ['soap']]]) {
+    for (const said of ['take that back', 'undo', '撤销刚才的']) {
+      await say(make); await say('why are bananas good for you');
+      for (const again of [1, 2]) assert.doesNotMatch((await say(said)).reply, /^(?:OK\.|好的。)$/, `${said} ${again}`);
+      assert.deepEqual(lines(), want, said); await clear(); tools.take({ kind: 'list', do: 'clear' });
+    }
+    await say(make); await say('why are bananas good for you');
+    assert.match((await say('undo')).reply, /nothing to take back|Nothing was changed just now/i); assert.deepEqual(lines(), want); await clear();
+  }
+
+  // a reminder put right, then taken back: the one from before stands again
+  await say('提醒我五点开会'); const five = (tools.away(), tools.timers.map((x) => x.seconds));
+  await say('不对，是六点'); await say('撤回'); tools.away();
+  assert.equal(tools.timers.length, 1, 'the five o\'clock one is back'); assert.ok(Math.abs(tools.timers[0].seconds - five[0]) < 5); await clear();
+
+  // an app was given a sentence: these do what a swipe up on its picture does
+  const keptByApp = async () => (await request('GET', 'pc/glassapps', undefined, '', false)).json.apps.find((a) => a.id === 'last-time').kept;
+  // words that only call something off keep what the app has done, as they keep a timer
+  for (const said of ['never mind', 'cancel that', '算了']) {
+    await say('I just watered the plants'); const had = await keptByApp(); assert.ok(had, said);
+    assert.doesNotMatch((await say(said)).reply, /Taken back|撤销了/, said); assert.equal(await keptByApp(), had, said);
+    await say('take that back'); assert.equal(await keptByApp(), 0, `${said}, then take that back`);
+  }
+  for (const said of ['take that back', 'take it back', 'scrap that', 'undo', '撤回', '撤销', '撤销刚才的']) {
+    const added = await say('I just watered the plants'); assert.equal(added.tool?.do, 'visit', added.reply); assert.ok(await keptByApp(), said);
+    const r = await say(said);
+    assert.match(r.reply, /Taken back|撤销了/, said); assert.equal(await keptByApp(), 0, said); assert.equal(r.tool?.do, 'visit');
+    assert.doesNotMatch((await say(said)).reply, /^(?:OK\.|好的。)$/, `${said} twice`); assert.equal(await keptByApp(), 0);
+  }
+  // an add that could not be saved: "take it back" says that nothing was changed, not "OK"
+  await say('I just watered the plants'); const had = await keptByApp();
+  const block = path.join(dataDir, 'apps', 'last-time', `data.json.${bridge.pid}.new`); fs.mkdirSync(block); fs.writeFileSync(path.join(block, 'x'), 'x');
+  assert.match((await say('I just watered the plants')).reply, /not saved/);
+  fs.rmSync(block, { recursive: true });
+  assert.match((await say('take it back')).reply, /Nothing was changed/); assert.equal(await keptByApp(), had);
+  // undo said again and again after only a question never reaches the timer from before
+  await clear(); await say('set a pasta timer for ten minutes');
+  for (const said of ['撤回', 'undo', 'take that back']) {
+    await say('why are bananas good for you');
+    for (const again of [1, 2, 3]) { await say(said); assert.deepEqual(timers(), ['pasta'], `${said} ${again}`); }
+  }
+  await clear();
+  // the chat on the computer cannot take back what its screen started: it never answers as if it had
+  const typed = async (text) => {
+    const r = await fetch(`http://localhost:${port}/k/${KEY}/chat/say`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: `http://localhost:${port}` }, body: JSON.stringify({ text, language: 'en', at: {} }) });
+    const got = (await r.text()).trim().split('\n').map((l) => JSON.parse(l)).at(-1);
+    assert.ok(got.line, JSON.stringify(got)); return got.line;
+  };
+  for (const [order, said] of [['set a pasta timer for ten minutes', 'take that back'], ['set a rice timer for twenty minutes', 'take it back'], ['set an egg timer for five minutes', 'undo']]) {
+    assert.equal((await typed(order)).tool?.kind, 'timer');
+    for (const again of [1, 2]) assert.match((await typed(said)).text, /^Not taken back\./, `${said} ${again}`);
+  }
+  // two times in one Chinese sentence are two reminders, no app takes the second half, and undo takes both
+  for (const [said, back] of [['提醒我下午两点和四点喝水', '撤回'], ['下午两点和四点提醒我喝水', 'take that back']]) {
+    await clear(); const r = await say(said); tools.away();
+    assert.deepEqual(tools.timers.map((x) => x.label), ['喝水', '喝水'], `${said}: ${r.reply}`);
+    assert.match(r.reply, /14:00[\s\S]*16:00/, said);
+    assert.doesNotMatch(r.reply, /泡茶/, said);
+    await say(back); tools.away(); assert.equal(tools.timers.length, 0, back);
+  }
+  await clear();
+  // only looked at: nothing was changed, and that is said
+  await say('when did I last water the plants'); assert.match((await say('take that back')).reply, /Nothing was changed/);
 });
 
 test('"stop" and "don\'t" end nothing that was not meant, and the last word holds', () => {
@@ -823,11 +896,10 @@ test('through the bridge: "put it back" undoes a stopped timer, and after a note
   const headers = (about) => ({ 'x-tools': Buffer.from(JSON.stringify({ about, has: ['timer', 'list'], timers })).toString('base64') });
   const list = headers({ kind: 'list', title: 'Shopping', items: [{ text: 'bread' }, { text: 'milk' }], last: { kind: 'list', did: 'add', at: 1 } });
   for (const said of ['add milk', 'I just watered the plants']) await w.ask(said, { headers: list });
-  assert.notEqual((await w.ask('put it back', { headers: list })).tool?.kind, 'list');
+  assert.notEqual((await w.ask('put it back', { headers: list })).tool?.kind, 'list');             // the app's own note may come back off; the list is left alone
   const stopped = headers({ kind: 'timer', timers, last: { kind: 'timer', did: 'stop', at: 2 } });
   await w.ask('stop the timer', { headers: stopped });
-  const after = headers({ kind: 'timer', timers, last: { kind: 'timer', did: 'stop', at: 3 } });
-  assert.equal((await w.ask('put it back', { headers: after })).tool?.do, 'undo');
+  assert.equal((await w.ask('put it back', { headers: stopped })).tool?.do, 'undo');
 });
 
 test('a stopped timer comes back also with a list up, and "只要洗澡那个" stops nothing', async () => {
@@ -859,24 +931,13 @@ test('"tomorrow morning at eight" answers "When?"', () => {
   assert.equal(meaning('tomorrow morning at eight', { about: null, has: ['timer'], apps: [], last: { text: 'remind me the bins' } })?.say, 'remind me the bins tomorrow morning at eight');
 });
 
-test('the table: every take-back word after a timer, a reminder and a list line, at once, after a question, after a second order', async (t) => {
+test('through the bridge: "put it back" undoes a timer stopped by a plain order', async (t) => {
   const { watched } = await import('./fixtures/watch.mjs');
-  const w = await watched(t, { answer: 'MODEL' });
-  const T = [{ seconds: 600, label: '', left: 590 }], R = [{ seconds: 1200, label: 'call mum', left: 1190, at: Date.now() + 1200000 }];
-  // the page as it was before the order (at: 1) and after it: the last change has a new time
-  const page = (about, timers, at) => ({ 'x-tools': Buffer.from(JSON.stringify({ about: { ...about, last: { ...about.last, at } }, has: ['timer', 'list', 'reminders'], timers })).toString('base64') });
-  const lines = { kind: 'list', title: 'Shopping list', items: [{ text: 'milk' }, { text: 'eggs' }] };
-  const deeds = [['set a timer for 10 minutes', { kind: 'timer', timers: T, last: { kind: 'timer', did: 'start' } }, T, 'timer', 'add bananas to my shopping list', 'list'],
-    ['remind me in 20 minutes to call mum', { kind: 'timer', timers: R, last: { kind: 'timer', did: 'start' } }, R, 'timer', 'add bananas to my shopping list', 'list'],
-    ['add eggs', { ...lines, last: { kind: 'list', did: 'add' } }, [], 'list', 'set a timer for 5 minutes', 'timer']];
-  for (const [deed, about, timers, kind, second, other] of deeds) for (const word of ['undo', 'take that back', 'put it back', '撤回']) for (const [more, expected] of [[null, kind], ['what time is it', undefined], [second, other]]) {
-    const before = page(about, timers, 1), after = page(about, timers, Date.now());
-    await w.ask('thanks', { headers: before });
-    await w.ask(deed, { headers: before });
-    if (more) await w.ask(more, { headers: after });
-    const got = await w.ask(word, { headers: page(about, timers, Date.now() + 1000) });   // a second order changed the page again
-    assert.deepEqual([got.tool?.kind, got.tool?.do], [expected, expected && 'undo'], `${deed} / ${more ?? 'at once'} / ${word}: ${got.reply}`);
-  }
+  const w = await watched(t, { answer: 'Fine.' });
+  const timers = [{ seconds: 600, label: 'soap', left: 500 }];
+  const headers = { 'x-tools': Buffer.from(JSON.stringify({ about: { kind: 'timer', timers, last: { kind: 'timer', did: 'stop', at: 2 } }, has: ['timer', 'list'], timers })).toString('base64') };
+  await w.ask('stop the timer', { headers });
+  assert.equal((await w.ask('put it back', { headers })).tool?.do, 'undo');
 });
 
 test('fresh readers: "eggs and bread" are two lines; "forget the tea" is not the steak timer', async () => {
@@ -885,20 +946,6 @@ test('fresh readers: "eggs and bread" are two lines; "forget the tea" is not the
   assert.deepEqual((await said('make a shopping list: milk, eggs and bread'))?.tool?.items, ['milk', 'eggs', 'bread']);
   assert.equal((await said('forget the tea', { timers: [{ seconds: 60, label: 'steak', left: 50 }] }))?.tool, undefined);
   assert.equal((await said('forget the bin', { timers: [{ seconds: 60, label: 'bins', left: 50 }] }))?.tool?.do, 'stop');
-});
-
-test('"Fish is up, kill the fish timer" names the fish timer, so no other one is stopped', () => {
-  const lamb = { about: { kind: 'timer', timers: [{ seconds: 1800, label: 'lamb', left: 1700 }] }, has: ['timer'], apps: [] };
-  assert.equal(meaning('Fish is up, kill the fish timer', lamb)?.say, 'kill the fish timer');
-});
-
-test('through the bridge: "put it back" undoes a timer stopped by a plain order', async (t) => {
-  const { watched } = await import('./fixtures/watch.mjs');
-  const w = await watched(t, { answer: 'Fine.' });
-  const timers = [{ seconds: 600, label: 'soap', left: 500 }];
-  const headers = { 'x-tools': Buffer.from(JSON.stringify({ about: { kind: 'timer', timers, last: { kind: 'timer', did: 'stop', at: 2 } }, has: ['timer', 'list'], timers })).toString('base64') };
-  await w.ask('stop the timer', { headers });
-  assert.equal((await w.ask('put it back', { headers })).tool?.do, 'undo');
 });
 
 test('a list that is not there, asked to be emptied: nothing is emptied and there is nothing to take back', async () => {
@@ -943,6 +990,11 @@ test('the table, with the glasses\' own tools: after an order that changed nothi
   }
 });
 
+test('"Fish is up, kill the fish timer" names the fish timer, so no other one is stopped', () => {
+  const lamb = { about: { kind: 'timer', timers: [{ seconds: 1800, label: 'lamb', left: 1700 }] }, has: ['timer'], apps: [] };
+  assert.equal(meaning('Fish is up, kill the fish timer', lamb)?.say, 'kill the fish timer');
+});
+
 test('round five, with the glasses\' own tools: "make that two" is not done unasked; "no, keep them" and "take that back" bring a cancelled timer back', async (t) => {
   const { watched } = await import('./fixtures/watch.mjs');
   const { makeTools } = await import('../glasses/index.js');
@@ -966,4 +1018,26 @@ test('round five, with the glasses\' own tools: "make that two" is not done unas
     for (const text of words) last = await say(text);
     assert.equal(tools.timers.length, 1, `${words.join(' / ')}: ${last.reply}`);
   }
+});
+
+test('third readers, with the glasses\' own tools: "keep that" after a question, other names, "make it two" after a list, a fish timer', async (t) => {
+  const { watched } = await import('./fixtures/watch.mjs');
+  const { makeTools } = await import('../glasses/index.js');
+  const kinds = await Promise.all(['timer', 'list'].map(async (n) => (await import(`../glasses/${n}.js`)).default));
+  const w = await watched(t, { answer: 'MODEL' });
+  const after = async (...texts) => {
+    const tools = makeTools({ draw() {}, kinds, post: async () => ({}) });
+    let got;
+    for (const text of ['thanks', ...texts]) {
+      tools.away();
+      got = await w.ask(text, { headers: { 'x-tools': Buffer.from(JSON.stringify({ about: tools.about, has: ['timer', 'list'], timers: tools.timers })).toString('base64') } });
+      if (got.tool) tools.take(got.tool);
+    }
+    return { got, timers: tools.timers.map((x) => x.label) };
+  };
+  assert.deepEqual((await after('set a timer for 20 minutes', 'stop the timer', 'what time is it', 'keep that')).timers, []);
+  assert.equal((await after('十分钟后提醒我吃药', '今天有什么提醒')).got.tool?.do, 'show');
+  for (const [set, said, name] of [['十分钟后提醒我吃药', '不用提醒我给猫吃药了', '吃药'], ['面十分钟', '把买面包的提醒取消掉', '面'], ['十分钟后提醒我开会', '取消和小王开会的提醒', '开会']]) assert.deepEqual((await after(set, said)).timers, [name], said);
+  assert.doesNotMatch((await after('set a timer for 20 minutes for pasta', 'make a shopping list: milk, eggs', 'no, make it two')).got.reply, /make it 2 minutes/);
+  assert.deepEqual((await after('set a fish timer for eight')).timers, ['fish']);
 });

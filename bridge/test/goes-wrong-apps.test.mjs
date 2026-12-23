@@ -57,7 +57,7 @@ test('one sentence for an app and it cannot be written: said, and saying it agai
 test('what an open app could not save yet is not thrown away by an order that cannot be written either', async () => {
   const dir = folder(), own = makeGlassStore(dir);
   let broken = true;
-  const r = makeRunner({ store: { ...own, keep: (id, data) => { if (broken) throw Object.assign(new Error('The disk is full.'), { status: 500 }); own.keep(id, data); } }, log: () => {} });
+  const r = makeRunner({ store: { ...own, keep: (id, data) => { if (broken) throw Object.assign(new Error('The disk is full.'), { status: 500 }); own.keep(id, data); } }, log: () => {}, limits: { saidMs: 20000 } });
   runners.push(r);
   const id = own.save('', { name: 'Eats', stays: false, hears: { en: ['I ate {text}'] }, recipe: { kind: 'daily', fields: {} } }, `app({ start(g) { g.show('start'); }, tap(g) { g.save('list', g.load('list', []).concat('egg')); g.show('egg'); }, said(g, words, found) { g.save('list', g.load('list', []).concat(found.text)); g.show('Noted'); return true; } });`);
   const c = ctxOf(dir), { view } = await r.open(id, { ctx: c });

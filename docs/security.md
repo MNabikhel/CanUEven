@@ -172,9 +172,10 @@ cloud services, Microsoft's program and connected services.
   written, have a short time of their own, ten minutes at most.
 - **With a cloud service chosen, some sentences that ask to keep something are not sent.** They open
   plainly, for example "remember that ...", "note that ...", "private note, ...", "between us, ...",
-  "... put it in my notes", "记住 ...", "保密 ...". The glasses offer to keep them here or to ask the
-  service. This is a short list and not a filter: **everything else you say goes to the company you
-  chose, as every question does.**
+  "记住 ...", "保密 ...". The glasses and the chat say so and let you ask the service anyway with one
+  tap; with notes switched on, the glasses also offer to keep the words here. Notes are off until
+  you switch them on. This is a short list and not a filter: **everything else you say goes to the
+  company you chose, as every question does.**
 - **What you ask it to keep stays on your computer.** The table shows every file with something of
   yours in it. None of it is in the log. Git and the updater leave these files alone. On a Mac or Linux only your
   user account can read them; on Windows the rights of the folder apply.

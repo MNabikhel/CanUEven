@@ -122,7 +122,7 @@ const sameMeans = (a, d, finish, why) => { if (d.leave === null) assert.equal(me
 const big = (a) => {
   const s = a.screen.shapes, digits = s.find((x) => x.size === 112);
   if (!digits) return null;
-  const half = s.find((x) => x.size === 36 && x.at[1] === 112 && /^[AP]M$/.test(x.text));
+  const half = s.find((x) => x.size === 36 && [112, 52].includes(x.at[1]) && /^[AP]M$/.test(x.text));
   return `${digits.text}${half ? ` ${half.text}` : ''}`;
 };
 const bottomLine = (a) => a.screen.shapes.find((s) => s.size === 20 && s.at?.[0] === 16 && s.at?.[1] === 238)?.text ?? '';

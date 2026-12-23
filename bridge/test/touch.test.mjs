@@ -488,3 +488,10 @@ test('bridge: a phone that comes with an old code is noticed; this computer with
   assert.equal((await call('GET', '', { key: 'x'.repeat(32) })).status, 404); assert.equal((await call('GET', 'pc')).json.phoneOldCodeAt, 0);
   assert.equal((await call('GET', '', { ...phone(), key: 'x'.repeat(32) })).status, 404); assert.ok((await call('GET', 'pc')).json.phoneOldCodeAt > 0);
 });
+test('"forget everything" counts the apps that are there after it, with where to delete them: none, one and three', async () => {
+  for (const [apps, stays] of [[0, null], [1, /Still on the computer: 1 app\. Delete it there: Apps\./], [3, /Still on the computer: 3 apps\. Delete them there: Apps\./]]) {
+    const r = await touch.run({ do: 'forget' }, context('forget everything', { apps }), []);
+    if (stays) assert.match(r.reply, stays); else assert.doesNotMatch(r.reply, /\bapps?\b/);
+    assert.doesNotMatch(r.reply, /gone: the app/);
+  }
+});

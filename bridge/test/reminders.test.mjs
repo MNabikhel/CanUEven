@@ -329,3 +329,27 @@ test('"cancel my last reminder" offers a reminder to remove, and leaves a runnin
   const r = await say('Cancel my last reminder.');
   assert.equal(r.tool?.kind, "reminders", JSON.stringify([r.reply, r.tool])); assert.match(r.reply, /dentist/);
 });
+
+test('"刚才那个不要了" takes back the reminder just set, and with nothing set it changes nothing', async () => {
+  for (const [on, no] of [['周五九点提醒我给小王打电话', '刚才那个不要了'], ['周五九點提醒我給小王打電話', '剛才那個不要了']]) {
+    fs.rmSync(file, { force: true });
+    const p = page();
+    await set(p, on);
+    const r = await say(no);
+    assert.equal(r.tool?.do, 'cancel', `${no}: ${r.reply}`);
+    p.tools.take(r.tool); await p.tap();
+    assert.equal(items().length, 0, no);
+  }
+  await say('what time is it');
+  assert.equal((await say('刚才那个不要了')).tool, undefined);
+});
+
+test('a reminder or timer called off in Chinese by its words or length, and none is said plainly', async () => {
+  fs.rmSync(file, { force: true });
+  const p = page();
+  await set(p, '明天九点提醒我开会');
+  assert.match((await say('我明天有什么提醒')).reply, /开会/);
+  for (const words of ['把明天开会的提醒取消掉', '把明天開會的提醒取消掉']) assert.equal((await say(words)).tool?.do, 'cancel', words);
+  for (const words of ['把洗衣服的取消掉', '不用提醒我喂猫了']) { const r = await say(words); assert.equal(r.tool, undefined, words); assert.match(r.reply, /没有这样|沒有這樣/, words); }
+  assert.equal(items().length, 1, 'nothing before a tap');
+});

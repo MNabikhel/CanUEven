@@ -1,5 +1,4 @@
-// Home By: when can you go home? No AI; no calendar or to-do title is kept.
-// A leaving time comes only from takeApart() and nextTime().
+// Home By: no AI; no calendar or to-do title is kept.
 const WORDS = {
  en: {
  by: 'Home by', about: 'All done about', noCal: 'All done by', sample: 'Home by, a sample day', asOf: 'as of {t}', over: '{t} over', past: 'Leave {l}|{t} too long', before: 'Leave {l}|{t} spare', right: 'Leave {l}|right on time', done: 'Done for today', min: '{n} min', hours: '{h} h {m} min', whole: '{h} h',
@@ -209,12 +208,10 @@ function takeApart(g, said) {
  continue;
  }
  if (!came && !(number > 0) && (UNSURE.test(s) || s.split(/\s+/).length > 8 || (s.match(/\p{Script=Han}/gu)?.length ?? 0) > 16)) { out.lost.push(whole); continue; }
- // no length and a clock time: a task only when it was ordered, or is something you have to do
  if (!came && !(number > 0) && /[点點]|\b(?:at|by) (?:\d|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|noon)/i.test(whole) && !ORDER.test(said)) { out.lost.push(whole); continue; }
  const min = number > 0 ? Math.min(1440, Math.round(number)) : GUESS;
  out.push({ name, min, guess: !(number > 0), came, ...(when === 'tomorrow' ? { day: 'tomorrow' } : {}) });
  }
- // anything left over beside the leaving time makes it a question
  if ((/[?？吧]|\b(?:should|want|like)\b/i.test(said) || out.lost.length || out.some((x) => x.guess && x.name !== undefined)) && out.some((x) => x.leave !== undefined || x.ask !== undefined)) {
  const junk = out.filter((x) => x.guess && x.name !== undefined);
  return Object.assign(out.filter((x) => !junk.includes(x)).map((x) => (x.leave !== undefined ? { ask: x.leave, text: said } : x)), { lost: [...out.lost, ...junk.map((x) => x.name)] });
@@ -393,6 +390,7 @@ function strip(d, pick, slide, at) {
  if (pick === '+') out.push({ icon: 'plus', at: [546, 146], size: 28, width: 3, light: 15 });
  return out;
 }
+const going = (d, t) => d.pieces.some((p) => p.id === t?.id && (t.running || p.start < now + MIN));
 function lower(d, pick) {
  if (pick === '+') return [w.add];
  const p = d.pieces.find((x) => x.id === pick);
@@ -402,7 +400,7 @@ function lower(d, pick) {
  const other = without(d, pick), bits = [span(t.min * MIN), ...(t.running ? [w.running] : []), ...(t.guess ? [w.guess] : []), ...(calendar || t === d.tasks[0] ? [] : [w.nc])];
  let most = 24, line, rest;
  const long = () => X + D.wide(line, 20) + 14 + D.wide(rest, 20) > 560;
- do { const name = short(t.name || w.task, most); line = t === d.tasks[0] ? say(w.cur, { name }) : other !== d.finish ? say(w.without, { name, t: clock(other) }) : name; let k = bits.length; do rest = bits.slice(0, k).join(w.comma); while (long() && --k > +!!t.running); }
+ do { const name = short(t.name || w.task, most); line = t === d.tasks[0] && going(d, t) ? say(w.cur, { name }) : other !== d.finish ? say(w.without, { name, t: clock(other) }) : name; let k = bits.length; do rest = bits.slice(0, k).join(w.comma); while (long() && --k > +!!t.running); }
  while (long() && (most -= 2) >= 8);
  return [line, rest];
 }
@@ -426,9 +424,12 @@ function head(d, shown) {
  if (before) { out.push(D.T(before, x, 112, 36)); x += Math.round(D.wide(before, 36)) + 10; }
  out.push(D.T(digits, x, 86, 112, { bold: true }));
  x += Math.round([...digits].reduce((n, c) => n + (w === WORDS.en ? WIDE[c] ?? 0.334 : WIDE[c] ? 0.61 : 0.29), 0) * 112) + (w === WORDS.en ? 4 : 12);
- if (after) { out.push(D.T(after, x, 112, 36)); x += Math.round(D.wide(after, 36)); }
+ const tail = after && D.T(after, x, 112, 36);
+ if (tail) { out.push(tail); x += Math.round(D.wide(after, 36)); }
  const means = howFar(d, late);
- const lines = means ? means.split('|') : [], size = [24, 20].find((s) => lines.every((l) => 546 - D.wide(l, s) >= x));
+ const lines = means ? means.split('|') : [], fits = () => [24, 20].find((s) => lines.every((l) => 546 - D.wide(l, s) >= x));
+ let size = fits();
+ if (!size && tail) { x -= Math.round(D.wide(after, 36)); tail.at = [x, 52]; size = fits(); }
  lines.forEach((text, i) => out.push(D.T(text, 560, 116 - (lines.length - 1 - i) * 28, size ?? 20, { align: 'right' })));
  return out;
 }
@@ -465,7 +466,7 @@ function draw(g, moving = null) {
  shownFinish = d.finish;
  const today = dayOf(now), wanted = d.leave === null && asking && !d.sample && !looking && !shownAsk && (askedOn.includes(today) || askedOn.length < 2);
  if (wanted && !askedOn.includes(today)) { askedOn.push(today); keep(g); }
- const first = d.tasks[0], cur = first ? say(w.cur, { name: short(first.name || w.task, 20) }) : '';
+ const first = d.tasks[0], cur = going(d, first) ? say(w.cur, { name: short(first.name || w.task, 20) }) : '';
  const beside = (s) => [s, D.wide(s, 20) + D.wide(cur, 20) < 520 ? cur : ''];
  const [line, rest = ''] = looking ? [meetingLine(looking)] : shownAsk ? [say(w.isDone, { name: short(due.name || w.task, 26) })] : ticked ? beside(say(w.ticked, { name: short(ticked, 26) })) : heardBack ? beside(heardBack) : wanted ? [w.ask2] : lower(d, chosen), kind = d.pieces.find((p) => p.id === chosen)?.kind;
  const keys = looking ? w.keysBack : shownAsk ? w.keysUp : back ? (d.sample ? w.keysUndo : w.keysTake) : d.sample ? (!left && d.tasks.some((t) => t.id === chosen) ? w.keysTalk : w.keysOwn) : chosen === '+' ? w.keysAdd : kind === 'meeting' ? w.keysMeet : w.keys;

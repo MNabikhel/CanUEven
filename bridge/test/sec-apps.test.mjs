@@ -13,7 +13,7 @@ test('the question says that things can be passed on, also when a changed app no
   const list = [{ id: 'cal1', made: 1, name: 'Zorbel diary', kind: 'calendar' }, { id: 'list1', made: 2, name: 'Quine list', kind: 'todos' }];
   const find = (name) => list.filter((c) => c.kind === name || c.id === name);
   const connectors = { list: () => list, find, tools: async (id) => [{ name: id === 'cal1' ? 'events' : 'todos', reads: true, on: true }], call: async () => ({ data: 'made up' }), onRemoved() {} };
-  const store = makeGlassStore(dir, { included: fs.mkdtempSync(path.join(dir, 'none-')) }), runner = makeRunner({ store, connectors: () => connectors });
+  const store = makeGlassStore(dir, { included: fs.mkdtempSync(path.join(dir, 'none-')) }), runner = makeRunner({ store, connectors: () => connectors, limits: { saidMs: 20000 } });
   const ctx = { cfg: {}, script: async (x) => x, encrypted: true, mark: '' };
   t.after(() => { runner.end(); fs.rmSync(dir, { recursive: true, force: true }); });
   const app = (kind, tool) => ["app({ async start(g) { g.save('found', await g.use('" + kind + "', '" + tool + "')); g.show('read'); } });",

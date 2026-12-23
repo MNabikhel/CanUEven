@@ -218,7 +218,8 @@ is allowed.
   the proxy typed by hand into Windows or macOS network settings, which it only reads. It does
   not run an automatic proxy script (PAC), does not speak SOCKS and never asks for a proxy
   password. If the proxy says no, it stops there: ask IT. The first start's downloads (Node.js
-  and the parts) do not use the proxy yet. This was tried only with a stand-in proxy, never on a
+  and the parts) are made by other programs, curl and npm: they follow `HTTPS_PROXY` by their own
+  rules, but not a proxy typed into Windows or macOS network settings. This was tried only with a stand-in proxy, never on a
   company network.
 - **The window program (Electron) is not among them.** Earlier versions fetched it at
   the first start, and company computers often blocked it. From 0.5.0 it is fetched

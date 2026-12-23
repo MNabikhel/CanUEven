@@ -16,6 +16,8 @@ import { number, zhNumber, bare, bareZh, simplified, tidy, short } from './said.
 import { T, ZH_HOUR, clockOf, zhClockOf, nextTime, timeIn, halfPast } from './hours.mjs';
 import { TIME, OTHER_DAY, ZH_TIME, ZH_DAY } from '../talk/redo.mjs';
 import { zoneName } from './sure/times.mjs';
+import { simplifiedNow } from './chinese.mjs';
+import { thatOneNotWanted } from './calledoff.mjs';
 import { readKept, find, FILE as KEPT_FILE } from './kept.mjs';
 
 export const FILE = 'reminders.json';
@@ -273,7 +275,7 @@ function zhSet(text) {
 function asksFor(text) {
   if (isChinese(text)) {
     const s = plainZh(bareZh(text).s);
-    if (/^(?:我)?(?:都)?(?:有|设了|定了)?(?:什么|哪些)提醒$|^(?:我)?有没有提醒$|^(?:看看?|显示|查看|打开)(?:一下)?(?:我的?)?(?:所有的?|全部的?)?提醒(?:事项)?$|^我的提醒(?:有哪些|有什么)?$/u.test(s)) return { do: 'list' };
+    if (/^(?:我)?(?:都)?(?:有|设了|定了)?(?:什么|哪些)提醒$|^(?:我)?(?:今天|明天|后天)(?:我)?(?:都)?(?:有|设了|定了)(?:什么|哪些)提醒$|^(?:我)?有没有提醒$|^(?:看看?|显示|查看|打开)(?:一下)?(?:我的?)?(?:所有的?|全部的?)?提醒(?:事项)?$|^我的提醒(?:有哪些|有什么)?$/u.test(s)) return { do: 'list' };
     if (/^(?:取消|删除|删掉|清除|清空)(?:掉)?(?:我的)?(?:所有|全部)(?:的)?提醒$/u.test(s)) return { do: 'cancel', all: true };
     const m = s.match(/^(?:取消|删除|删掉)(?:掉)?(?:我的)?提醒(?:我)?[：:，, ]*(.+)$/u) ?? s.match(/^(?:取消|删除|删掉)(?:掉)?(?:我的|那个|这个)?(?:关于)?(.+?)的提醒$/u);
     return m ? { do: 'cancel', name: m[1], sure: /^(?:取消|删除|删掉)(?:掉)?(?:我的)?提醒/u.test(s) } : null;
@@ -321,7 +323,7 @@ const ZH_CHANGES = /^(?:(?:不对|不是|不|错了)[，,。 ]*)*(?:改|挪|调|
 function follow(text, ctx) {
   if (!latest || ctx.last?.turn !== latest.turn || latest.until < Date.now() || ctx.about?.last?.did === 'rang') return null;
   const zh = isChinese(text), s = (zh ? plainZh(bareZh(text).s) : halfPast(String(text).trim()).replace(/[’‘]/g, "'")).replace(/[.!。！\s]+$/u, '');
-  if ((zh ? ZH_BACK : BACK).test(s)) return { do: 'back' };
+  if ((zh ? ZH_BACK : BACK).test(s) || thatOneNotWanted(text)) return { do: 'back' };
   // "sorry, quarter past" says no hour: nothing is guessed
   if (!zh && /\b(?:quarter|half) (?:past|to)$/i.test(s)) return { do: 'cannot' };
   const { asked } = latest, clock = (t) => t.match(new RegExp(zh ? ZH_HOUR : T, zh ? 'u' : 'i'))?.groups;
@@ -441,11 +443,35 @@ export function withdrawReminder(id) {
   return 'gone';
 }
 
+// "把明天开会的提醒取消掉", "取消五分钟的那个", "不用提醒我吃药了": the one meant, by its words or its length
+const CALL_OFF = '(?:取消|删掉|删除|停掉|关掉)(?:掉|了)?';
+const ZH_CALLED = [
+  `^(?:请|帮我)?(?:把)?(.+?)的(?:提醒|计时器?|那个)?(?:给我|帮我)?${CALL_OFF}[吧啦]?$`,
+  `^(?:请|帮我)?${CALL_OFF}(.+?)的(?:那个|提醒|计时器?)?[吧啦]?$`,
+  '^(?:不用|不要|别)(?:再)?提醒我(.+?)了[吧啦]?$',
+].map((r) => new RegExp(r, 'u'));
+function zhCalled(text, ctx) {
+  const s = simplifiedNow(text).trim().replace(/[.!。！\s]+$/u, '');
+  const name = ZH_CALLED.map((r) => s.match(r)?.[1]).find(Boolean)?.replace(/^(?:那个)?(?:今天|明天|后天)的?/u, '');
+  if (!name || /^(?:这个?|那个?|它|我)$|刚[才刚]|所有|全部|订单|订阅|预约|机票/u.test(name)) return null;
+  const long = name.match(/^([零一二两三四五六七八九十百\d]+)个?(小时|钟头|分钟|分|秒钟?)$/u);
+  const seconds = long ? (/^\d+$/.test(long[1]) ? Number(long[1]) : zhNumber(long[1])) * (/小时|钟头/u.test(long[2]) ? 3600 : long[2].startsWith('分') ? 60 : 1) : 0;
+  const holds = (label) => { const l = simplifiedNow(label); return Boolean(l) && l.includes(name); };
+  let all = [];
+  try { all = readReminders(ctx.folder); } catch { return null; }
+  const found = seconds ? [] : all.filter((i) => holds(i.label)), today = (ctx.about?.timers ?? ctx.timers ?? []).filter((t) => (seconds ? t.seconds === seconds : holds(t.label)));
+  if (ctx.about?.kind === 'list' && !found.length && !today.length) return null;
+  return { zh: true, seconds, found, today };
+}
+
 /** "forget the bins": the reminder or timer whose words hold "bins". Asked after all that could mean something else by it. */
 export const calledByName = {
   name: 'reminders', quiet: true,
   match(text, ctx) {
-    if (!ctx.tools || ctx.about?.kind === 'list') return null;
+    if (!ctx.tools) return null;
+    const zh = zhCalled(text, ctx);
+    if (zh) return zh;
+    if (ctx.about?.kind === 'list') return null;
     const word = String(text ?? '').trim().match(/^(?:(?:no|oh|actually)[, ]+)?(?:please )?(?:cancel|forget)(?: about)? (?:the|my) ([\w' -]{2,30}?)(?: (?:timer|reminder))?(?: please)?[.!]*$/i)?.[1].toLowerCase();
     if (!word || /\b(?:meeting|appointment|order|subscription|booking|flight|list|note|notes|picture|photo|image|answer|conversation|chat|question|all|timers?|reminders?|last|other)\b/.test(word)) return null;
     // whole words only, one or many: "the tea" is not in "steak"
@@ -458,8 +484,12 @@ export const calledByName = {
     if (!found.length && !today.length && !all.length && !timers.length && /^(?:(?:no|oh|actually)[, ]+)?(?:please )?forget/i.test(String(text).trim())) return null;
     return { word, found, today };
   },
-  async run({ word, found, today }, ctx) {
+  async run({ zh, seconds, word, found, today }, ctx) {
     if (found.length) return reminders.run({ do: 'cancel', found }, ctx);
+    if (zh) {
+      if (today.length === 1) return { reply: await ctx.script(`已停止：${today[0].label || '计时器'}。`), tool: { kind: 'timer', do: 'stop', ...(seconds ? { length: seconds } : { name: today[0].label }) } };
+      return { reply: await ctx.script(today.length ? '不止一个，什么都没有改。请多说几个字。' : '没有这样的提醒或计时器，什么都没有改。') };
+    }
     if (today.length === 1) return { reply: `${today[0].label}: stopped.`, tool: { kind: 'timer', do: 'stop', name: today[0].label } };
     return { reply: today.length ? `More than one is called ${word}. Say more of its words.` : `No timer or reminder called ${word}.` };
   },
@@ -477,7 +507,7 @@ const reminders = {
     let items;
     try { items = readReminders(ctx.folder); } catch (problem) { return { ...asked, problem }; }
     // asked for with none at all: said here, so that the model never makes some up
-    if (!items.length) return asked.do === 'list' && (switches(ctx.folder).unread || !(ctx.about?.timers ?? ctx.timers ?? []).length) ? asked : null;       // else timers.mjs answers as before; a damaged file has to be told of
+    if (!items.length) return asked.do === 'list' && (/[明后後]天/u.test(text) || switches(ctx.folder).unread || !(ctx.about?.timers ?? ctx.timers ?? []).length) ? asked : null;       // else timers.mjs answers as before; a damaged file has to be told of
     if (asked.do === 'cancel' && !asked.all) {
       // "my last reminder" is no name: the one set last is offered, and nothing goes without the tap
       const newest = /^(?:last|latest|newest|most recent)$/i.test(asked.name ?? '');

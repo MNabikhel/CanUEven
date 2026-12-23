@@ -42,7 +42,7 @@ test('the first question after a start does not wait for the converter and the r
 
 test('an app that has what it asks for at once opens on that screen, not on a waiting screen that is replaced', async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-speed-apps-'));
-  const runner = makeRunner({ store: makeGlassStore(dir), connectors: () => null, soon: 30000 });   // as long as it takes on a slow computer
+  const runner = makeRunner({ store: makeGlassStore(dir), connectors: () => null, soon: 30000, limits: { saidMs: 20000 } });   // as long as it takes on a slow computer
   t.after(() => { runner.end(); fs.rmSync(dir, { recursive: true, force: true }); });
   const ctx = { cfg: {}, script: async (x) => x, encrypted: true, mark: '' };
   for (const [app, waiting] of [['next-meeting', /Looking at your calendar/], ['my-week', /Looking in your calendar/], ['day-board', /Getting your cards/]]) {

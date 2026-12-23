@@ -16,12 +16,13 @@ import net from 'node:net';
 import path from 'node:path';
 import tls from 'node:tls';
 import zlib from 'node:zlib';
-import { Readable } from 'node:stream';
 
-const HOPS = 10, CONNECT_MS = 15000;
+const HOPS = 10, CONNECT_MS = 15000, IDLE_MS = 300000;   // as long as fetch waits for the next piece
 
 /** What a person reads when the proxy is what stopped it. */
-export const proxyWords = (kind, name) => (kind === 'refused'
+export const proxyWords = (kind, name) => (kind === 'unread'
+  ? `The proxy address set on this computer cannot be read, so ${name} was not reached. Check the proxy setting, or ask IT.`
+  : kind === 'refused'
   ? `The proxy on this network did not let CanUEven reach ${name}, so nothing was sent. CanUEven does not go around it: IT decides.`
   : `The proxy set on this computer did not answer, so ${name} was not reached. Check the proxy setting, or ask IT.`);
 const failed = (code, kind) => Object.assign(new TypeError('fetch failed', { cause: Object.assign(new Error(code), { code }) }), kind ? { proxyKind: kind } : {});
@@ -49,6 +50,8 @@ export function readAddress(text) {
   try {
     const u = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(text) ? text : `http://${text}`);
     if (!['http:', 'https:'].includes(u.protocol) || !u.hostname) return null;
+    // a "#", "?" or "/" in a name or password cuts the address short, and a piece of it would be looked up as a computer
+    if (/[#?/\\].*@/.test(text.replace(/^[a-z][a-z0-9+.-]*:\/\//i, '')) || u.hash || u.search || u.pathname !== '/') return null;
     const auth = u.username ? `Basic ${Buffer.from(`${decodeURIComponent(u.username)}:${decodeURIComponent(u.password)}`).toString('base64')}` : '';
     return { host: u.hostname.replace(/^\[|\]$/g, ''), port: Number(u.port || (u.protocol === 'https:' ? 443 : 80)), tls: u.protocol === 'https:', auth };
   } catch { return null; }
@@ -57,17 +60,17 @@ export function readAddress(text) {
 // ---- what Windows or macOS has in its settings (read, never written) ---------------------------
 /** What `reg query` printed for the person's Internet Settings. */
 export function fromWindows(text) {
-  const value = (name) => String(text).match(new RegExp(`^\\s*${name}\\s+REG_\\w+\\s+(.*?)\\s*$`, 'mi'))?.[1] ?? '';
+  const value = (name) => String(text).match(new RegExp(`^\\s*${name}\\s+REG_\\w+[ \\t]*(.*?)\\s*$`, 'mi'))?.[1] ?? '';
   const script = Boolean(value('AutoConfigURL'));
   if (!/^0x0*1$/i.test(value('ProxyEnable'))) return script ? { unsupported: 'script' } : null;
   const server = value('ProxyServer');
   const address = server.includes('=') ? server.match(/(?:^|;)\s*https=([^;]+)/i)?.[1] : server;
-  if (!address) return server ? { unsupported: 'socks' } : null;
+  if (!address) return server ? { unsupported: 'socks' } : script ? { unsupported: 'script' } : null;
   return { address: address.trim(), except: list(value('ProxyOverride')) };
 }
 /** What `scutil --proxy` printed. */
 export function fromMac(text) {
-  const value = (name) => String(text).match(new RegExp(`^\\s*${name}\\s*:\\s*(.*?)\\s*$`, 'm'))?.[1] ?? '';
+  const value = (name) => String(text).match(new RegExp(`^\\s*${name}\\s*:[ \\t]*(.*?)\\s*$`, 'm'))?.[1] ?? '';
   if (value('HTTPSEnable') === '1' && value('HTTPSProxy')) {
     const except = String(text).match(/ExceptionsList\s*:\s*<array>\s*\{([^}]*)\}/)?.[1] ?? '';
     return { address: `${value('HTTPSProxy')}:${value('HTTPSPort') || 80}`, except: list([...except.matchAll(/^\s*\d+\s*:\s*(\S+)/gm)].map((m) => m[1]).join(' ')) };
@@ -148,8 +151,33 @@ function tunnel(proxy, host, port, signal, ca) {
   });
 }
 
+/** A Node stream as the body of an answer. Our own, not Readable.toWeb: on Node 20 that one can close a body that
+ *  was already given up a second time, which throws where nothing can catch it and ends the whole program. */
+function bodyOf(stream) {
+  let over = false;
+  return new ReadableStream({
+    start(c) {
+      const end = (error) => {
+        if (over) return;
+        over = true;
+        if (error) c.error(error); else c.close();
+      };
+      stream.on('data', (piece) => {
+        if (over) return;
+        c.enqueue(new Uint8Array(piece));
+        if (c.desiredSize <= 0) stream.pause();
+      });
+      stream.on('end', () => end());
+      stream.on('error', end);
+      stream.on('close', () => end(stream.readableEnded ? undefined : new TypeError('terminated')));      // cut short is an error
+    },
+    pull() { stream.resume(); },
+    cancel() { over = true; stream.destroy(); },
+  }, new ByteLengthQueuingStrategy({ highWaterMark: 65536 }));
+}
+
 /** One request over that connection, answered as fetch answers it. */
-async function once(url, { method = 'GET', headers, body, signal }, proxy, ca) {
+async function once(url, { method = 'GET', headers, body, signal }, proxy, ca, idle = IDLE_MS) {
   const u = new URL(url), host = u.hostname.replace(/^\[|\]$/g, ''), port = Number(u.port || 443);
   const socket = await tunnel(proxy, host, port, signal, ca);
   const sent = Object.fromEntries(new Headers(headers));
@@ -162,9 +190,15 @@ async function once(url, { method = 'GET', headers, body, signal }, proxy, ca) {
     const stop = () => { res?.destroy(signal.reason); req.destroy(); fail(signal.reason); };
     signal?.addEventListener('abort', stop);
     socket.once('close', () => signal?.removeEventListener('abort', stop));
+    // nothing at all for this long: a stalled download ends. A slow answer that still sends is not touched.
+    socket.setTimeout(idle, () => {
+      const stalled = failed('ETIMEDOUT');
+      res?.destroy(stalled); req.destroy(); fail(stalled);
+    });
     req.on('error', (e) => fail(failed(e.code || 'ECONNRESET')));
     req.on('response', (got) => {
       res = got;
+      res.on('error', () => {});                    // said by the body, where there is one
       const kind = String(res.headers['content-encoding'] ?? '').toLowerCase();
       const unpack = kind === 'gzip' ? zlib.createGunzip() : kind === 'br' ? zlib.createBrotliDecompress() : kind === 'deflate' ? zlib.createInflate() : null;
       let stream = res;
@@ -173,7 +207,7 @@ async function once(url, { method = 'GET', headers, body, signal }, proxy, ca) {
       if (empty) res.resume();
       const answer = new Headers();
       for (let i = 0; i < res.rawHeaders.length; i += 2) answer.append(res.rawHeaders[i], res.rawHeaders[i + 1]);
-      done(new Response(empty ? null : Readable.toWeb(stream), { status: res.statusCode, headers: answer }));
+      done(new Response(empty ? null : bodyOf(stream), { status: res.statusCode, headers: answer }));
     });
     if (body != null) req.write(body);
     req.end();
@@ -181,17 +215,17 @@ async function once(url, { method = 'GET', headers, body, signal }, proxy, ca) {
 }
 
 /** fetch, through the computer's proxy where one is set for this address. init.redirect as for fetch.
- *  seams: env, platform and ask for proxyFor, ca for a check's own certificate. */
+ *  seams: env, platform and ask for proxyFor, ca and idle for a check's own certificate and waiting time. */
 export async function netFetch(input, init, seams = {}) {
   const url = typeof input === 'string' || input instanceof URL ? String(input) : input.url;
   let proxy = await proxyFor(url, seams);
-  if (proxy?.broken) throw failed('PROXY_ADDRESS', 'dead');
+  if (proxy?.broken) throw failed('PROXY_ADDRESS', 'unread');
   if (!proxy || proxy.unsupported) return init === undefined ? fetch(input) : fetch(input, init);
   const how = init?.redirect ?? 'follow', body = init?.body;
   if (body != null && typeof body !== 'string' && !(body instanceof Uint8Array)) throw failed('PROXY_BODY', 'dead');
   let now = url, headers = init?.headers, method = init?.method ?? 'GET', sent = body;
   for (let hop = 0; hop <= HOPS; hop++) {
-    const r = await once(now, { method, headers, body: sent, signal: init?.signal }, proxy, seams.ca);
+    const r = await once(now, { method, headers, body: sent, signal: init?.signal }, proxy, seams.ca, seams.idle);
     if (how === 'manual' || ![301, 302, 303, 307, 308].includes(r.status) || !r.headers.get('location')) return r;
     await r.body?.cancel().catch(() => {});
     if (how === 'error') throw Object.assign(new TypeError('fetch failed', { cause: new Error('unexpected redirect') }));
@@ -201,7 +235,7 @@ export async function netFetch(input, init, seams = {}) {
     if (r.status === 303 || ((r.status === 301 || r.status === 302) && method === 'POST')) { method = 'GET'; sent = undefined; }
     now = String(next);
     proxy = await proxyFor(now, seams);
-    if (proxy?.broken) throw failed('PROXY_ADDRESS', 'dead');
+    if (proxy?.broken) throw failed('PROXY_ADDRESS', 'unread');
     if (!proxy || proxy.unsupported) return fetch(now, { ...init, method, headers, body: sent });
   }
   throw failed('TOO_MANY_REDIRECTS');
