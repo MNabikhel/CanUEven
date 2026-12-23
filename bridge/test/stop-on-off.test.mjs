@@ -67,3 +67,37 @@ test('Work IQ switched on while a cloud service changes an app: it stops', { tim
     await stops(g, c, /Stopped:\s+Work\s+IQ\s+was\s+switched\s+on,\s+so\s+nothing\s+more\s+goes\s+to\s+OpenAI\./);
   } finally { await g.close(); }
 });
+
+const STOPPED = /Stopped:\s+this\s+app\s+is\s+switched\s+off\s+for\s+the\s+assistant\./;
+for (const [how, say, line] of [['in English', 'Build me an app where a dragon grows each time I practise.', STOPPED], ['in Chinese', '帮我做一个应用，我每练一次小龙就长大一点。', /已停止：这个应用对助手已\s*关闭。/]]) {
+  test(`all own apps switched off while a new app is built, ${how}: it stops`, { timeout: 120000 }, async () => {
+    const g = await together({ cloud: true });
+    try {
+      const release = held(g);
+      await g.say(say); await g.tap();
+      await until(() => g.builds('cloud') === 1);
+      await off(g, 'own:apps');
+      assert.ok(await g.shows(line), `the screen says why: ${g.screen()}`);
+      release(BROKEN);
+      await new Promise((r) => setTimeout(r, 2500)); await g.pass(3);
+      assert.equal(g.builds('cloud'), 1, 'no further request went out');
+      assert.deepEqual((await apps(g)).filter((a) => !a.included), [], 'nothing was saved');
+    } finally { await g.close(); }
+  });
+}
+
+for (const [how, env, press, line] of [['all own apps switched off', {}, (g) => off(g, 'own:apps'), STOPPED],
+  ['Work IQ switched on', workIq, (g) => g.call('settings', { workIq: true, workIqOk: true }), /Stopped:\s+Work\s+IQ\s+was\s+switched\s+on/]]) {
+  test(`${how} while a build waits for its question: it stops, and an answer goes nowhere`, { timeout: 120000 }, async () => {
+    const g = await together({ cloud: true, env });
+    try {
+      g.answers.push('QUESTION: Days or times?');
+      await g.say('Build me an app where a dragon grows each time I practise.'); await g.tap();
+      assert.ok(await g.shows(/Days or times\?/), g.screen());
+      await press(g);
+      assert.ok(await g.shows(line), `the screen says why: ${g.screen()}`);
+      await g.say('Count the days please.'); await g.pass(5);
+      assert.equal(g.builds('cloud'), 1, `no further request went out: ${g.screen()}`);
+    } finally { await g.close(); }
+  });
+}
