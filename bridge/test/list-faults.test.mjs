@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { FEATURES, featureFor } from '../features/index.mjs';
+import { noteThing } from '../features/thread.mjs';
 
 const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'list-faults-'));
 after(() => fs.rmSync(folder, { recursive: true, force: true }));
@@ -29,4 +30,15 @@ test('"we are out of butter" takes nothing off and puts butter on', async () => 
   for (const words of ['we are off to the shops', 'we are out of the house', 'she is out of town', 'we are out of time']) {
     assert.equal((await say(words, { lines: ['we need lemons'] }))?.tool, undefined, words);
   }
+});
+
+test('"oh and we need lemons too" after an order for a list adds lemons, and 还要买面包 adds 面包', async () => {
+  noteThing({ feature: 'basics', tools: [{ kind: 'list', do: 'add', items: ['milk'] }] }, { about: null, has: [] });
+  for (const way of WAYS) for (const [words, item] of [['oh and we need lemons too', 'lemons'], ['and we also need some lemons as well', 'lemons'], ['also we need batteries too', 'batteries'],
+    ['还要买面包', '面包'], ['還要買麵包', '麵包'], ['还有买两盒牛奶', '两盒牛奶']]) {
+    const got = await say(words, { behind: true, way });
+    assert.deepEqual(got?.tool?.items, [item], `${way}: ${words} ${JSON.stringify(got)}`);
+  }
+  // nothing that everybody buys, or nothing to buy at all: left as it was said
+  for (const [words, item] of [['还要买车', '买车'], ['and the oat milk too', 'oat milk']]) assert.deepEqual((await say(words, { behind: true }))?.tool?.items, [item], words);
 });
