@@ -1,4 +1,6 @@
 <p align="right"><a href="README.md">English</a></p>
+
+**最高级别的隐私只有 LM Studio。使用 ChatGPT、Claude 或任何其他网络服务时，请当作你说的话没有任何隐私。**
 <h1 align="center">CanUEven</h1>
 <h3 align="center">对着眼镜问，什么都行。</h3>
 <p align="center">在你的 <b>Even Realities G2</b> 眼镜上回答问题，默认由<b>你自己电脑上</b>的 AI 来答。</p>
