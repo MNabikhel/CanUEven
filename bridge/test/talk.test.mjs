@@ -1385,3 +1385,19 @@ test('words about cancelling that are no order remove nothing: a "don\'t", a que
     tools.take({ kind: 'timer', do: 'stop', all: true });
   }
 });
+
+test('round ten: "oh and we need olive oil too" adds olive oil, "put the eggs back" adds them again', async (t) => {
+  const { watched } = await import('./fixtures/watch.mjs');
+  const { makeTools } = await import('../glasses/index.js');
+  const kinds = [(await import('../glasses/list.js')).default];
+  const w = await watched(t, { answer: 'MODEL' });
+  for (const [said, after] of [[['oh and we need olive oil too'], ['eggs', 'milk', 'olive oil']], [['and we need bread as well'], ['eggs', 'milk', 'bread']], [['take the eggs off', 'put the eggs back'], ['milk', 'eggs']], [['take the eggs off', 'put it back'], ['eggs', 'milk']]]) {
+    const tools = makeTools({ draw() {}, kinds, post: async () => ({}) });
+    for (const text of ['make a shopping list: eggs, milk', ...said]) {
+      tools.away();
+      const got = await w.ask(text, { headers: { 'x-tools': Buffer.from(JSON.stringify({ about: tools.about, has: tools.has, timers: [] })).toString('base64') } });
+      if (got.tool) tools.take(got.tool);
+    }
+    assert.deepEqual(tools.list.items.map((i) => i.text), after, said.join(', '));
+  }
+});

@@ -68,7 +68,7 @@ const READ = /^(?:read (?:it|that)(?: (?:back|out))?(?: to me)?|what(?:'s| is) o
 const AGAIN = /^(?:open (?:it|that)(?: again| back up)?|(?:再|重新)(?:打开|打開|开|開)(?:它)?(?:一下)?)$/u;
 const WHEN = /^(?:when (?:is (?:it|that)(?: again)?|was (?:it|that))|(?:是)?(?:什么时候|什麼時候|几点|幾點)(?:来着|來著)?)$/u;
 // "and bread too", "还要鸡蛋": what is added is said, the list is not
-const AND_TOO = [/^(?:and|oh and|also) (?!(?:.*\b)?(?:good|thank|thanks|bye|love|sorry|luck|me|you|him|her|us|i|it|that|this|them|one|so|then|now|today|tonight|tomorrow|what|how|why|when|is|are)\b)([\p{L}\d' -]{2,30}?),? (?:too|as well)$/u, /^(?:再加|还要|還要|还有|還有)(?!.*(?:别|別|其他|多|就|等|几|幾|谢|謝|吗|嗎|呢|么|麼|什|分|秒|小时|小時|钟|鐘|一[点點下]|它|那|这|這))([\p{Script=Han}\d]{1,8})$/u];
+const AND_TOO = [/^(?:and|oh and|also) (?!(?:.*\b)?(?:good|thank|thanks|bye|love|sorry|luck|me|you|him|her|us|i|it|that|this|them|one|we|we're|we've|they|need|needs|put|get|buy|so|then|now|today|tonight|tomorrow|what|how|why|when|is|are)\b)([\p{L}\d' -]{2,30}?),? (?:too|as well)$/u, /^(?:再加|还要|還要|还有|還有)(?!.*(?:别|別|其他|多|就|等|几|幾|谢|謝|吗|嗎|呢|么|麼|什|分|秒|小时|小時|钟|鐘|一[点點下]|它|那|这|這))([\p{Script=Han}\d]{1,8})$/u];
 const first = (res, s) => { for (const r of res) { const got = r.exec(s); if (got) return got.slice(1).filter((x) => x !== undefined); } return null; };
 
 /** The name of a thing, to ask about it. */
