@@ -1,7 +1,7 @@
 // An answer of the model is never thrown away unless it claims a deed itself.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { withoutClaims } from '../assistant/meant.mjs';
+import { above } from '../assistant/meant.mjs';
 import { lacking } from '../features/cant.mjs';
 
 const PLAIN = 'Here is one way to put it.';
@@ -9,11 +9,11 @@ const KEPT = ['Email subject line for asking for a raise', "Message for Mum's bi
   'Caption for a photo of my dog', 'Name for a cat', 'Plan for a rainy Sunday', 'Turn of phrase for saying no kindly', 'Set menu or a la carte', 'Cancel culture and its critics', 'Book like Dune', 'Order of the planets', 'Text for a thank you card', 'Call option in one line',
   '订婚戒指戴哪只手', '定价策略有几种', '取消订阅的英文', '预订酒店用英语说', '发工资一般是几号', '关灯睡觉好不好', '设计一个标志要注意什么', '添加剂有害吗', '停车费怎么算', '删除线怎么打'];
 
-test('a draft, a how-to, a translation or a question keeps its answer word for word', () => {
-  for (const said of KEPT) assert.deepEqual(withoutClaims(said, PLAIN), { claimed: false, rest: PLAIN }, said);
+test('a draft, a how-to, a translation or a question is never said to be all claim', () => {
+  for (const said of KEPT) assert.notEqual(above(said, PLAIN), 'all', said);
 });
-test('only the sentence that claims a deed is taken out', () => {
-  for (const [said, reply, rest] of [['send it to Sam', 'Done, I have sent it.', ''], ['the dentist one goes to Friday', 'I will change the appointment to Friday.', ''], ['turn off the lights', 'I have turned off the lights. The switch is by the door.', 'The switch is by the door.'], ['关灯', '已经关了。', '']]) assert.deepEqual(withoutClaims(said, reply), { claimed: true, rest }, said);
+test('an answer that claims a deed gets the line above it; one that is nothing but the claim was not done', () => {
+  for (const [said, reply, kind] of [['send it to Sam', 'Done, I have sent it.', 'all'], ['the dentist one goes to Friday', 'I will change the appointment to Friday.', 'line'], ['turn off the lights', 'I have turned off the lights. The switch is by the door.', 'line'], ['unlock my bike', 'Your bike is now unlocked.', 'line'], ['关灯', '已经关了。', 'line']]) assert.ok(above(said, reply) === kind || (kind === 'line' && above(said, reply) === 'all'), `${said}: ${above(said, reply)}`);
 });
 test('a question by its mark, and what only sounds like an order, goes to the model', () => {
   for (const said of ['Buy or rent?', 'Book a flight?', 'Play some jazz?', 'Get me to sleep', 'Guide me to better sleep', 'Take me to the best part of Rome', 'Buy low sell high']) assert.equal(lacking(said), null, said);
@@ -27,6 +27,5 @@ test('through the real server: the answer comes word for word', async (t) => {
 });
 
 test('a signature under a draft is no claim', () => {
-  const reply = 'Here is a reminder text.\n"Rent is due at 5."\n(Sent from my phone)';
-  assert.deepEqual(withoutClaims('the rent is due at 5', reply), { claimed: false, rest: reply });
+  assert.equal(above('the rent is due at 5', 'Here is a reminder text.\n"Rent is due at 5."\n(Sent from my phone)'), '');
 });

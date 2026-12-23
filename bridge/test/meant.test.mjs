@@ -51,7 +51,7 @@ test('one request, the offer instead of the answer, the tag nowhere, and a quest
   let tag = '[order] ';
   const w = await watched(t, { answer: () => `${tag}Fine words.` });
   const got = await w.ask('we have run out of milk, sort it');
-  assert.equal(got.reply, 'Fine words.\n\nNothing was done. Did you mean: “show my list”?');
+  assert.equal(got.reply, 'Nothing was done. This is only an answer:\n\nFine words.\n\nDid you mean: “show my list”?');
   assert.deepEqual(got.tool.offers, [{ say: 'show my list', label: 'show my list' }]);
   assert.equal(w.model.asked.length, 1);
   assert.match(w.model.asked[0].messages[0].content, /\[order\]/);
@@ -61,7 +61,7 @@ test('one request, the offer instead of the answer, the tag nowhere, and a quest
   assert.doesNotMatch(JSON.stringify(w.model.asked[1].messages.slice(1)), NEVER);          // not in the conversation
   tag = '';
   assert.equal((await w.ask('water the tomatoes')).reply, 'Fine words.');                 // no tag: as before
-  assert.equal((await w.ask('unlock my bike')).reply, 'Fine words.');                 // no claim: shown
+  assert.equal((await w.ask('unlock my bike')).reply, 'Nothing was done. This is only an answer:\n\nFine words.');   // an order: said above
   tag = '[order] ';
   assert.equal((await w.ask('why is milk white?')).reply, 'Fine words.');                 // a question stays one
 });
@@ -109,4 +109,11 @@ test('after an order nobody carried out, "I will" and "I can" are claims too; a 
 test('"I have added X to your list of ..." is a claim also after a sentence that only speaks of a list and a thing', () => {
   for (const text of ['my list is missing milk', 'i am short of milk on the list']) assert.equal(claimsDeed(text, 'I have added milk to your list of things to buy.'), true, text);
   assert.equal(claimsDeed('what is on a good packing list', 'I have added socks to your list of ideas.'), false);
+});
+
+test('a message written for the person keeps what they would say in it: nothing is cut out of it', () => {
+  for (const [said, reply] of [['Ask for Friday off', 'Hi Sam,\n\nCould I take Friday off?\nI will finish the report before then.\nThank you.'],
+    ['帮我请周五的假', '王经理您好：\n周五我想请一天假。\n我会提前把报告做完。']]) assert.equal(claimsDeed(said, reply), false, said);
+  assert.equal(claimsDeed('Ask for Friday off', 'I will send it now.'), true);
+  assert.equal(claimsDeed('stop it', 'Hi there,\nI have stopped your timer.'), true);
 });

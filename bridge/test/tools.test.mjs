@@ -54,7 +54,7 @@ test("the lines of a list come out of a model's reply however it marks them", ()
   assert.deepEqual(readList('Towel\nSunscreen\nTowel'), ['Towel', 'Sunscreen']);
   assert.deepEqual(readList('1、毛巾\n2、防晒霜'), ['毛巾', '防晒霜']);
   assert.deepEqual(readList(''), []);
-  assert.equal(readList(Array.from({ length: 50 }, (_, i) => `- thing ${i}`).join('\n')).length, 20);
+  assert.equal(readList(Array.from({ length: 70 }, (_, i) => `- thing ${i}`).join('\n')).length, 60);      // the list scrolls; a model that repeats without end is stopped
 });
 
 const QUIZ = 'Q: Which planet is the largest?\nA: Mars\nB: Jupiter\nC: Venus\nRIGHT: B\n\nQ2. Which is red?\nA) Mars\nB) Earth\nC) Saturn\nAnswer: A';

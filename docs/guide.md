@@ -212,6 +212,7 @@ is allowed.
 - **If your network uses a proxy.** Three things go through the proxy set on the computer:
   updates (GitHub), the speech model (huggingface.co) and a cloud service you choose. Nothing
   else does: not LM Studio, your home network, the phone, Work IQ or the services you connect.
+  A speech server you set yourself (`STT_URL`) is asked directly, not through the proxy.
   One exception: if `NODE_USE_ENV_PROXY` is set on the computer, Node.js itself sends everything
   through the proxy except what `NO_PROXY` names.
   CanUEven uses `HTTPS_PROXY`, `HTTP_PROXY` or `ALL_PROXY` (and `NO_PROXY`); when none is set,
@@ -509,6 +510,9 @@ What CanUEven enforces while it is on:
 - **Encrypted, or not at all.** A phone on plain Wi-Fi gets no answers, only a line
   saying why. Home, `npm run qr` and `npm run url` offer only the encrypted ways in, and
   Home says so when a phone came in over plain Wi-Fi.
+- **No drafts.** While Work IQ is on, CanUEven writes no message drafts ("Write a reply to
+  Priya") and puts no answer on your computer; your own words ("Put on my computer: ...") still go.
+  Switch Work IQ off in **Settings** and both are back.
 - **Marked.** While Work IQ is on, every answer ends with `(from Work IQ)` if it was
   looked up, or `(not from Work IQ)` if the model answered on its own. Only CanUEven
   writes that line.

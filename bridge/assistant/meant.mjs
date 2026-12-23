@@ -87,17 +87,22 @@ export const meantLine = (text, found = []) => (/\p{Script=Han}/u.test(text)
   ? `这件事我没有做。${found.length ? `你是不是想说：${found.map((f) => `“${f.say}”`).join('还是')}？` : ''}`
   : `I did not do that.${found.length ? ` Did you mean: ${found.map((f) => `“${f.say}”`).join(' or ')}?` : ''}`);
 
-/** An answer is never thrown away for the shape of the sentence, only for what it claims itself:
- *  { claimed, rest }: the answer without the sentences that claim a deed ('' when nothing else was said). */
-export function withoutClaims(text, reply) {
-  const whole = String(reply ?? '');
-  if (!claimsDeed(text, whole)) return { claimed: false, rest: whole };
-  const rest = whole.split(/(?<=[.!?](?=\s|$)|[。！？\n])/u).filter((s) => !s.trim() || !claimsDeed(text, s.trim())).join('').trim();
-  return { claimed: true, rest: rest === whole.trim() ? '' : rest };
+// ---- the one rule: an answer arrives whole --------------------------------------------------
+// Nothing is cut out of a model's answer. After an order nobody took, or an answer that claims a deed, one line
+// stands above it, so that it is read first.
+const HANDED = /[:：]\s*\S|^(?:please )?(?:rewrite|rephrase|reword|proofread|(?:make|turn) (?:this|that|it)\b|an excuse|a caption|a way to say)|起草|擬|拟/i;
+const AGREED = /^\W*(?:(?:ok(?:ay)?|sure(?: thing)?|yes|alright|all right|got it|no problem|will do|of course|done|right)\b\W*)+$|^[\s。，,!！]*(?:(?:好的?|行|可以|没问题|沒問題|嗯|收到|完成了)[\s。，,!！]*)+$/i;
+/** '' the answer stands alone; 'line' the line above it; 'all' every sentence claims or agrees: it was not done. */
+export function above(text, reply, said = '') {
+  const own = cleaned(String(text ?? '').trim()), ruled = Boolean(nothingDone(own)) || (said === 'order' && isOrder(text, said));
+  if (HANDED.test(own) || asks(own) || (WRITING.test(own) && !nothingDone(own))) return '';   // "delete the email" is an order
+  const whole = String(reply ?? '').trim(), claimed = claimsDeed(text, whole);
+  if (!ruled && !claimed) return '';
+  const each = whole.split(/(?<=[.!?](?=\s|$)|[。！？\n])/u).map((s) => s.trim()).filter(Boolean);
+  return ruled && each.length && each.every((s) => AGREED.test(s) || claimsDeed(text, s)) ? 'all' : 'line';
 }
-/** The line under an answer that is shown to an order nobody took. */
-export const nothingLine = (text, found = []) => (/\p{Script=Han}/u.test(text) ? '什么都没有做。' : 'Nothing was done.')
-  + (found.length ? (/\p{Script=Han}/u.test(text) ? `你是不是想说：${found.map((f) => `“${f.say}”`).join('还是')}？` : ` Did you mean: ${found.map((f) => `“${f.say}”`).join(' or ')}?`) : '');
+export const lineAbove = (text) => (/\p{Script=Han}/u.test(text) ? '什么都没有做。以下只是回答：' : 'Nothing was done. This is only an answer:');
+export const didYouMean = (text, found = []) => (!found.length ? '' : /\p{Script=Han}/u.test(text) ? `你是不是想说：${found.map((f) => `“${f.say}”`).join('还是')}？` : `Did you mean: ${found.map((f) => `“${f.say}”`).join(' or ')}?`);
 
 // ---- the second net under the tag -----------------------------------------------------------
 // No feature did anything, so an answer that says something was done is untrue, with or without the model's tag.
@@ -123,6 +128,9 @@ const FIRST = /^\W*(?:(?:ok(?:ay)?|sure|done|yes|alright|right|got it)[,.!\s]+)*
 const VOW = /^\W*(?:(?:ok(?:ay)?|sure(?: thing)?|yes|alright|all right|right|got it|no problem|certainly|of course|absolutely)[,.!\s]+)*(?:i(?:'ll|’ll| will| shall|'m going to|’m going to| am going to)|let me)(?: (?:now|also|then|just|quickly|go ahead and|be sure to|make sure to))*(?! (?:not|never|be|need|explain|tell|describe|say|know|help|try|have to)\b) [a-z]+/i;
 const VOW_ZH = /^[\s。，,!！]*(?:(?:好的?|行|嗯|没问题|沒問題)[\s。，,!！]*)*(?:我(?:会|會|来|來|这就|這就|马上|馬上)|马上(?:为您|为你|帮您|帮你)|馬上(?:為您|為你|幫您|幫你))(?!(?:解释|解釋|告诉|告訴|说|說|需要|是))/u;
 
+// a message written for the person begins by greeting somebody: "I will finish the report first" in it is theirs to say
+const LETTER = /^\s*(?:(?:hi|hello|dear)\b[^\n.!?]{0,40},|[^\n。！？]{0,12}(?:您好|你好)[，,：:！!]?)[ \t]*\n/iu;
+
 /** Whether the model's answer to this sentence claims a deed (or promises one). A question, or a sentence that asks
  *  for words only, is never judged: its answer is shown whole. */
 export function claimsDeed(text, reply) {
@@ -134,6 +142,7 @@ export function claimsDeed(text, reply) {
   if (did && /^\W*can (?:it|that|this)\b/i.test(own)) return true;       // "can it go up in halves" asks for a change
   if (/[?？]\s*$/u.test(own) || asks(own) || WRITING.test(own)) return false;
   const whole = String(reply ?? '').trim();
+  if (LETTER.test(whole)) return OWN.test(whole);
   if (!WRITING.test(own) && !WORDS_ONLY.test(own) && whole.split(/(?<=[.!?](?=\s|$)|[。！？\n])/u).some((x) => VOW.test(x.trim()) || VOW_ZH.test(x.trim()))) return true;
   if (/\blist\b/i.test(own) && LISTED.test(whole)) return true;
   if (WORDS_ONLY.test(own) || EITHER.test(own) || DOUBT.test(own)) return false;
