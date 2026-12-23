@@ -97,7 +97,7 @@ test("the person's own words for the computer", () => takes([
   ['放到我的电脑上：明天九点打电话', '明天九点打电话'], ['放到我的電腦上：買牛奶', '買牛奶'], ['把這個放到電腦上：買牛奶', '買牛奶'], ['放到我的电脑上，明天九点打电话', '明天九点打电话'], ['放到我的电脑上明天九点给水管工打电话', '明天九点给水管工打电话'], ['在我的电脑上写：买牛奶', '买牛奶'], ['放到我的电脑上：', ''],
 ].map(([said, text]) => [said, { do: 'own', text }])));
 
-const ctx = (text, about = null) => ({ text, zh: /\p{Script=Han}/u.test(text), lang: 'en', typed: true, about, tools: true, folder: path.join(os.tmpdir(), 'canueven-no-folder-here'), appsFolder: path.join(os.tmpdir(), 'canueven-no-apps-here'), script: (t) => t, talk: () => [], features: FEATURES, cfg: { workIq: null } });
+const ctx = (text, about = null) => ({ text, zh: /\p{Script=Han}/u.test(text), lang: 'en', typed: true, about, tools: true, folder: path.join(os.tmpdir(), 'canueven-no-folder-here'), appsFolder: path.join(os.tmpdir(), 'canueven-no-apps-here'), script: (t) => t, talk: () => [], features: FEATURES, cfg: { workIq: null }, later: (more = {}) => ctx(more.text ?? '') });
 
 test('what only sounds like it stays an ordinary question', async () => {
   assert.ok(EN.length >= 60 && ZH.length >= 30 && EN.length + ZH.length >= 100);

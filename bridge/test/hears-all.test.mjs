@@ -264,7 +264,9 @@ Whose serve is it?
 const sentences = (id) => (SAID[id] ?? '').split('\n').filter(Boolean);
 /** 'app: sentence': [the feature that has had it all along and keeps it, why]. */
 const TAKEN = {
-  'score: 给我加一分': ['basics', 'it gives the timer that runs another minute, as before; 小明得一分 and 我得一分 are for Score'] };
+  'score: 给我加一分': ['basics', 'it gives the timer that runs another minute, as before; 小明得一分 and 我得一分 are for Score'],
+  'far-windows: Can I call Tokyo now': ['sure', 'the computer works out the hours itself and says them; Far Windows still opens by its name'],
+  'far-windows: 现在可以给东京打电话吗': ['sure', 'the same in Chinese'] };
 /** What stands in the gaps when a line is only tried against the other features. */
 const GAPS = { en: { text: 'the plants', name: 'Anna', number: '2' }, zh: { text: '花', name: '小明', number: '两' } };
 /** The line with the first of its choices, and then once more for every other word of each of them. */
@@ -309,7 +311,7 @@ test('with everything written in traditional characters it is the same', async (
   for (const [id, data] of Object.entries(KEPT)) store.keep(id, JSON.parse(convert(JSON.stringify(data()))));
   for (const { id } of listening()) {
     const plain = sentences(id).find((t) => /\p{Script=Han}/u.test(t)), text = convert(plain ?? '');
-    if (plain) assert.ok((await goes(text, inScript(text, plain))).apps.includes(id), `${id}: ${text}`);
+    if (plain && !TAKEN[`${id}: ${plain}`]) assert.ok((await goes(text, inScript(text, plain))).apps.includes(id), `${id}: ${text}`);
   }
 });
 
