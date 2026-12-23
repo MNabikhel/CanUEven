@@ -162,3 +162,22 @@ test('a setting that cannot be read sends nothing, and a program that cannot be 
   assert.equal(await proxyFor('https://service.example', { env: {}, platform: 'win32' }), null);
   for (const host of ['fritz.box', 'nas.fritz.box', 'pc.tail1.ts.net']) assert.ok(isNear(host), host);
 });
+
+test('an empty address in the settings is no proxy, not the next line', () => {
+  const out = '    ProxyEnable    REG_DWORD    0x1\r\n    ProxyServer    REG_SZ    \r\n    ProxyOverride    REG_SZ    <local>\r\n';
+  assert.equal(fromWindows(out), null);
+  assert.equal(fromMac('  HTTPSEnable : 1\n  HTTPSProxy : \n  HTTPSPort : 8080\n'), null);
+});
+
+test('a download that stops sending ends; a slow one that still sends does not', { skip }, async (t) => {
+  const p = await standIn(t, null, (req, res) => {
+    res.writeHead(200);
+    res.write('a');
+    if (req.url === '/stalls') return;
+    let n = 0;
+    const each = setInterval(() => { res.write('a'); if (++n === 8) { clearInterval(each); res.end(); } }, 100);
+  });
+  const seams = { ...p.seams, idle: 500 };
+  await assert.rejects((await netFetch('https://service.example/stalls', undefined, seams)).arrayBuffer());
+  assert.equal(await (await netFetch('https://service.example/slow', undefined, seams)).text(), 'aaaaaaaaa');
+});
