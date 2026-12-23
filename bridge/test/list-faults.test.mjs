@@ -85,3 +85,10 @@ test('"add bread" with no list starts one, and "remove milk" says that there is 
   }
   for (const words of ['add kombucha flavour', 'add them up', 'add bread to the soup', 'remove the splinter', 'take the jacket off', 'remove the key', '加油', '加班', '添加好友']) assert.equal(await say(words), null, words);
 });
+
+test('加一个任务给老板回邮件 puts the task on the to-do list', async () => {
+  for (const way of WAYS) for (const [words, task] of [['加一个任务给老板回邮件', '给老板回邮件'], ['帮我添加一个待办：交房租', '交房租'], ['新增一项任务，订机票', '订机票']]) {
+    assert.deepEqual((await say(words, { way }))?.tool?.items, [task], `${way}: ${words}`);
+  }
+  for (const words of ['加一个任务栏', '加一个任务管理功能', '加一个任务的提醒', '加一个任务', '怎么加一个任务', '加一个任务吗', '加一个任务算了']) assert.equal((await say(words))?.tool?.kind, undefined, words);
+});
