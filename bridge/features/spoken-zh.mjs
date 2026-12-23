@@ -33,12 +33,28 @@ function listed(s) {
   m = s.match(/^(?:记到|記到)(单子|單子|清单|清單|购物清单|購物清單)上?([^，,。]{1,12})$/u);
   if (m) return onList(m[2], m[1]);
   // something to buy is a line of the shopping list
-  m = s.match(/^(?:帮我|幫我)?(?:记一下|記一下|记低|記低|记下|記下)[，,]?\s*要(?:买|買)([^，,。]{1,10})$/u);
+  m = s.match(/^(?:帮我|幫我)?(?:记一下|記一下|记低|記低|记下|記下|写低|寫低|写下|寫下)[，,]?\s*要(?:买|買)([^，,。]{1,10})$/u)
+    ?? s.match(/^(?:记得|記得)要?(?:买|買)([^，,。]{1,10})[，,]\s*(?:帮我|幫我)?(?:列上|加上|写上|寫上|记上|記上)去?$/u);
   if (m && !/什|啥|咩|哪|多少|房|车|車|[吗嗎呢]/u.test(m[1])) return onList(m[1], '购物');
   if (/^(?:购物清单|購物清單|清单|清單|单子|單子)上面?(?:都)?有(?:什么|什麼|啥|咩)(?:呀|啊)?$/u.test(s)) return SHOP.test(s) ? '打开购物清单' : '打开清单';
   if (/^(?:看看|看一下|睇下|睇睇)我要(?:买|買)(?:啥|什么|什麼|咩)(?:呀|啊)?$/u.test(s)) return '打开购物清单';
   if (/^我(?:张|張)list有(?:咩|什么|什麼)(?:呀|啊)?$/u.test(s)) return '打开清单';
   return null;
+}
+
+// "六點九" in Cantonese is 6:45: the number after 點 counts in five minutes. Elsewhere it is not clear what is meant.
+const FIVES = /([一二两兩三四五六七八九十]{1,3}[点點])(十一|[一二三四五六七八九十])(?=$|[，,]|叫|嗌|提|起身|起床|嘅|的)/u;
+const CANTONESE = /[听聽][朝晚日]|[上下][昼晝]|朝早|嗌|起身|瞓|咗|嘅|喺|畀|俾|唔/u;
+const WAKES = /叫|嗌|提|闹钟|鬧鐘/u;
+
+/** A time said this way outside Cantonese wording: what to ask back, or null. */
+export function unsureTime(text) {
+  const s = String(text ?? '').trim().replace(/[。.！!\s]+$/u, '');
+  if (s.length > 60 || ASKED.test(s) || CANTONESE.test(s) || !WAKES.test(s)) return null;
+  const m = s.match(FIVES);
+  if (!m || /^十/u.test(m[2])) return null;                               // "六点十" is ten past everywhere
+  const h = m[1], n = DIGITS[m[2]];
+  return `“${h}${m[2]}”是${h}${n * 5}分，还是${h}${n}分？请把分钟说完整再说一次。`;
 }
 
 export function asMandarin(text) {
@@ -49,6 +65,7 @@ export function asMandarin(text) {
   const known = listed(s) ?? timed(s);
   if (known) return known;
   const was = s;
+  if (CANTONESE.test(was) && WAKES.test(was)) s = s.replace(FIVES, (all, hour, m) => `${hour}${DIGITS[m] * 5}分`);
   s = s.replace(/^(?:写低|寫低|记低|記低)[，,]?\s*/u, '记一下')
     .replace(/^(?:开始记|開始記)(?=.{0,4}(?:清单|清單))/u, '开个');
   if (TIMED.test(s)) {
