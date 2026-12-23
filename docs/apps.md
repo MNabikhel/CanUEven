@@ -1,10 +1,10 @@
 # Apps on your glasses
 
-CanUEven comes with 19 small apps, most of them for work and your day, and the AI can build more. An app draws
+CanUEven comes with 27 small apps, most of them for work and your day, and the AI can build more. An app draws
 its own screens: your week as columns, a ring that empties, one large number.
 
 - [Using an app](#using-an-app)
-- [The 19 apps that are included](#the-19-apps-that-are-included)
+- [The 27 apps that are included](#the-27-apps-that-are-included)
 - [Have your own app built](#have-your-own-app-built)
 - [Which AI should build it?](#which-ai-should-build-it)
 - [What an app can and cannot do](#what-an-app-can-and-cannot-do)
@@ -27,7 +27,7 @@ my apps".
 
 ### Say it without opening the app
 
-Six of the included apps also do what you say while they are closed. You see the app's picture for about four
+22 of the 27 included apps also do what you say while they are closed. You see the app's picture for about four
 seconds, then what was on the display before is back.
 
 | App | Say, for example | In Mandarin | It has to know already |
@@ -38,6 +38,12 @@ seconds, then what was on the display before is back.
 | **Promises** | "I promised Anna the report by Friday", "What did I promise Anna?" | 我答应了安娜什么 | No |
 | **Work Time** | "Start working on the report", "I stopped working", "What am I working on?" | 收工 | The project |
 | **Score** | "Point for us", "What's the score?" | 对方得一分 | A match that is going on |
+| **Money Tank** | "I spent 8 on lunch", "How much money do I have left?" | 我花了8块钱 | A budget |
+| **Fridge Shelf** | "I put the soup in the fridge", "What's in my fridge?" | 我把汤放进冰箱了 | No |
+| **Paper Kites** | "Sam owes me the budget", "Who owes me?" | 小王欠我预算 | No |
+| **Fair Split** | "Ben paid 12 pounds for milk", "Who owes who?" | 谁欠谁钱 | No. For "I paid", someone to share with |
+| **Coffee Round** | "Sam made the tea", "Whose turn is it to make tea?" | 现在该谁泡茶 | The person |
+| **Door Run** | "We leave at quarter past eight" | 八点一刻出发 | No |
 
 | While you see the picture | What it does |
 | --- | --- |
@@ -52,11 +58,12 @@ A question changes nothing. When two apps fit, the glasses ask "Which one?" and 
 taken back", open the app and look. The app gets that one sentence and no other, and no AI is asked. Apps that an AI
 wrote do not take part, and neither does a copy you made with **Make it my own**.
 
-## The 19 apps that are included
+## The 27 apps that are included
 
-![All 19 included apps, one screen each. Simulated pictures with made-up names and dates](glasses-apps-all.png)
+![19 of the 27 included apps, one screen each. Simulated pictures with made-up names and dates](glasses-apps-all.png)
 
-*Simulated pictures, painted from the apps' own drawing code. Not photographs of real glasses.*
+*Simulated pictures, painted from the apps' own drawing code. Not photographs of real glasses. The picture
+shows 19 of the apps: the eight under **Eight that are pictures** are not in it yet.*
 
 **For your day**
 
@@ -91,6 +98,19 @@ wrote do not take part, and neither does a copy you made with **Make it my own**
 | **Mind Reader** | Four party tricks: the weekday of any birthday, a perfect memory, an impossible root, a magic square. Tell people afterwards that your glasses listened. |
 | **Three Cards** | Turn three drawn cards for yesterday, today and tomorrow. The AI makes a short story of them. Just for fun. |
 
+**Eight that are pictures**
+
+| App | What it does |
+| --- | --- |
+| **Far Windows** | See whether someone in another city is up: two skylines, day and night. |
+| **Door Run** | Get out of the door on time: a path, your place on it and a ghost that is on schedule. |
+| **Big Climb** | A pile of essays, emails or boxes as a mountain, one step for each one you finish. |
+| **Money Tank** | What is left of the month's (or week's) money, as water in a tank. |
+| **Paper Kites** | Things you are waiting for from people. Late ones fly crooked. |
+| **Fridge Shelf** | What is in the fridge and what to eat first. Its days are a guess: it never says food is safe. |
+| **Fair Split** | Who paid what among friends, and the fewest payments that settle it. |
+| **Coffee Round** | Whose turn it is to make the drinks, and how each person takes theirs. |
+
 **Outside**
 
 | App | What it does |
@@ -99,10 +119,11 @@ wrote do not take part, and neither does a copy you made with **Make it my own**
 
 Next Meeting, Meeting Pilot and My Week use your calendar, Day Board and Promises your to-do list, if you
 connected one and say yes on the glasses. What the ones for work keep, and for how long, is in
-[security.md](security.md#what-the-apps-for-work-keep). See [connect.md](connect.md). Eighteen of the 19 never ask the AI: what you
-say becomes text, and the app's own code does the rest. Only **Three Cards** has the AI write its
+[security.md](security.md#what-the-apps-for-work-keep). See [connect.md](connect.md). 26 of the 27 never ask the AI: what you
+say to them becomes text, and the app's own code does the rest. Only **Three Cards** has the AI write its
 short story. It sends the three cards and their texts, nothing you said. With a cloud service chosen for
-questions, they go there.
+questions, they go there. What apps have kept can still be read by the AI when you ask what you have about
+something: see [security.md](security.md#what-the-eight-picture-apps-keep).
 
 ## Have your own app built
 

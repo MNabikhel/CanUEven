@@ -140,3 +140,14 @@ Faults in code (the page says what happens now; lines in it can go once they are
   left out: neither has been tried.
 - On a phone the touch lines inside the glasses screens are still small.
 - Last redraw when everything is joined.
+
+## Docs for the eight picture apps (December 23)
+
+- apps.md, security.md, guide.md and tested.md now count 27 apps. glasses.md counts none and is unchanged.
+- apps.md: "Eighteen of the 19 never ask the AI" is now "26 of the 27", with a pointer to the one way kept
+  things still reach a model. "Six of the included apps also do what you say while they are closed" was
+  already out of date: it is 22.
+- security.md has a new part, "What the eight picture apps keep". The gallery lane's sentence "It is not sent
+  to the model or to any service" was not used: "what do I have about ..." reads what apps keep and can give it
+  to the model, and a sentence no app takes goes to the model as a question. No older promise was reworded.
+- docs/glasses-apps-all.png still shows 19 apps: no script that draws it was found. The page says so.

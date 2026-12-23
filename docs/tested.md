@@ -12,7 +12,7 @@ code and looked at. "Helper" means an AI helper, not a person.
 | The rules and every tool | 2,655 automated checks, with stand-ins for everything outside CanUEven |
 | Questions and tools on the glasses | The simulator on Linux, with computer voices, recordings of people and typing |
 | Screens on the computer, the page on the phone | Chromium (a web browser) on Linux |
-| The 19 included apps | Their own checks, random touches, painted pictures; some in the simulator |
+| The 27 included apps | Their own checks, random touches, painted pictures; some in the simulator. The newest eight: see [Apps](#apps) |
 | Building apps | Helpers in the place of a paid model; one real 7B model |
 | Calendars and other services | Stand-ins and a made-up calendar |
 | LM Studio | Its real server on Linux with small models, up to version 0.5.0; later with small models in another program, or stand-ins |
@@ -112,10 +112,16 @@ in wrongly; with a computer voice that happened once.
 
 ## Apps
 
-- **The 19 included apps:** own checks, thousands of random touches, the real locked box, painted
+- **The first 19 included apps:** own checks, thousands of random touches, the real locked box, painted
   pictures. The first seven were used by voice in the simulator, and Spin It and My Week were opened there
   by typing. The other twelve were not. Look Up was compared with an astronomy program at 2,000 moments. A
   real night sky and a dinner in real time were not tried.
+- **The eight picture apps** (Far Windows, Door Run, Big Climb, Money Tank, Paper Kites, Fridge Shelf, Fair
+  Split, Coffee Round): own checks, and a check that what is said to the six that take private words stays in
+  the app's own file and reaches no model at that moment. A helper who built none of them wore them in Even's
+  simulator (real speech recognition on a computer voice, a stand-in model). The last repairs after that were
+  checked by tests only. Real glasses, a real phone, LM Studio, a real voice, a noisy room and use over
+  several days were not tried.
 - **Building apps:** helpers took the place of a paid model. They got what it would get, one attempt each,
   and in the last round of 12 new wishes all 12 passed the check. A real 7B model made 3 of 8 simple wishes
   right, before the drawn screens. The instructions given to the model were rewritten after that, and

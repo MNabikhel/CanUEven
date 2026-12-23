@@ -377,7 +377,7 @@ else. The box is made so that:
 ### What the apps for work keep
 
 Everything an app keeps is in `bridge/apps/`, on this computer. These seven are about your work and can hold
-names. The other apps keep what you told them too.
+names. The other apps keep what you told them too; eight of them have [a table of their own](#what-the-eight-picture-apps-keep).
 
 | App | What it keeps | How long |
 | --- | --- | --- |
@@ -392,6 +392,36 @@ names. The other apps keep what you told them too.
 An app deletes what is too old when you next open it. A meeting you did not finish is deleted then too,
 if it is more than two hours old. To delete everything at once, press **Delete what it kept** on the
 screen Apps.
+
+### What the eight picture apps keep
+
+Each keeps what is in this table in its own file under `bridge/apps/`, on this computer. Several of them
+hold other people's names. **Delete what it kept** on the screen Apps deletes it.
+
+| App | What it keeps | How long |
+| --- | --- | --- |
+| Far Windows | The one city you chose | Until you choose another |
+| Door Run | Which steps you chose, the last time you said you leave, and for a run its leaving time and when you tapped each step | The run: it is over an hour after you are out, or three hours after the leaving time. The rest: until something newer |
+| Big Climb | What the pile is ("essays"), how many, how many are done, the day it is due. The pile before it too | Until newer piles take their places |
+| Money Tank | Your budget, and each thing you spent: the amount, a few words for what, and when | The budget until you change it. A spend: 62 days, deleted the next time the app saves after that. Over 300, the oldest are added together |
+| Paper Kites | For each thing you wait for: the person's name, what it is, since when and by when. 20 at most | Until you say or tap that it arrived, however late |
+| Fridge Shelf | The names of the foods and the last day guessed for each | Until you take it out, or 60 days past that day |
+| Fair Split | Names, who paid how much for what and who shares it, the payments made, and the table as it was before the last change | Costs and payments until all is paid, then still in that one copy until the next change. Names until you remove them |
+| Coffee Round | Names, how each takes their drink, how many rounds each made and when, who is away today, who made the last one | Until you say "remove Sam". The name of who made last stays until somebody else does |
+
+None of the eight asks a model or reaches the internet: their own code works out what they show. That is
+not the same as saying their words never reach a model:
+
+- **When you ask what you have about something** ("what do I have about Sam?"), CanUEven looks through what
+  apps have kept, these eight included. The model that answers can be given what fits: the one on your
+  computer, or in LM Studio on another computer of yours, without a tick; a cloud service only after the
+  tick under **What the assistant may use**. LM Studio may write it to its log files.
+- **A sentence that none of the apps takes** is answered like any other question, so the model gets it. For
+  example "I spent 8 on lunch" before Money Tank has a budget, or "I paid 40" while Fair Split has nobody to
+  share with.
+- **Lines and reminders.** Door Run (the leaving time), Big Climb (how much is left) and Fridge Shelf (the
+  food to use first) can leave a line on the first screen. Door Run and Paper Kites can remind you; a kite's
+  reminder says the person's name and the thing. On plain Wi-Fi these are not encrypted, like every answer.
 
 ### Apps that open on the computer
 
