@@ -292,11 +292,20 @@ test('Work IQ off, a kept list and timer: what is done to them can be undone, an
       const tools = made(), got = await say(tools, text);
       assert.match(got.reply, /Delete the whole list\?|要删除整个清单吗/, text); tools.away(); assert.match(tools.note, /2/, `${text}: nothing is gone before the tap`);
     }
-    for (const [text, left] of [['tick milk', /1 left/], ['check off milk', /1 left/], ['check milk off my list', /1 left/], ['we need bread', /3 left/], ['delete Zulu9 milk from my list', /1 left/]]) {
-      const tools = made(); tools.take({ kind: 'list', do: 'start', title: 'Shopping', items: ['milk', 'Zulu9 milk', 'Zulu9 eggs'].filter((i) => !(/bread|tick|check/.test(text) && i === 'Zulu9 milk')) }); tools.leaveWorkIq();
+    for (const [text, left] of [['tick milk', /1 left/], ['check off milk', /1 left/], ['check milk off my list', /1 left/], ['add bread', /3 left/], ['take milk off', /1 left/], ['tick milk off', /1 left/], ['delete Zulu9 milk from my list', /1 left/]]) {
+      const tools = made(); tools.take({ kind: 'list', do: 'start', title: 'Shopping', items: ['milk', 'Zulu9 milk', 'Zulu9 eggs'].filter((i) => !(/bread|tick|check|take/.test(text) && i === 'Zulu9 milk')) }); tools.leaveWorkIq();
       if (/Zulu9/.test(text)) { tools.take({ kind: 'list', do: 'start', title: 'Shopping', items: ['Zulu9 milk', 'eggs'] }); tools.leaveWorkIq(); }
       await say(tools, text); tools.away(); assert.match(tools.note, left, text);
     }
+    // ordinary talk is not taken for a change of a list whose lines the computer cannot see
+    const taken = [];
+    for (const text of ['no one came', 'no such date', 'No Scan QR button?', '不要散步', '别做了', 'I finished the invoices', 'make a note for my boss', 'Cancel the 13:50 reminder', 'Forget the game', 'Put the plums, the sugar and the water in a big pan and boil them', 'delete the first one', 'we need to talk', 'lose the attitude']) {
+      const tools = made(), got = await say(tools, text);
+      if (got.tool?.kind === 'list' && got.tool.do !== 'show') taken.push(`${text}: ${got.reply}`);
+    }
+    assert.deepEqual(taken, []);
+    // the line named as one of the list is found on the glasses
+    { const tools = made(); tools.take({ kind: 'list', do: 'start', title: '买菜清单', items: ['鸡蛋', '面包'] }); tools.leaveWorkIq(); const got = await say(tools, '删掉清单里的鸡蛋'); tools.away(); assert.match(tools.note, /1/, got.reply); }
     for (const text of ['empty my list', 'remove Zulu9 milk from my list', 'stop the timer', 'pause the timer', '清空清单']) {
       const tools = made(), before = JSON.stringify([tools.note, tools.older]);
       await say(tools, text);

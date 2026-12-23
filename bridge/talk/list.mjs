@@ -171,8 +171,15 @@ function listed(said, now) {
   // "delete the last one" means the line that is last, not a line of that name
   const nth = about && lines.length && /^(?:please )?(?:delete|remove|cross off|take off|tick(?: off)?|scratch) (?:off )?the (last|first) (?:one|item|line|thing)[.!]*$/i.exec(s);
   if (nth) s = s.replace(/the (?:last|first) \w+[.!]*$/i, lines.at(nth[1].toLowerCase() === 'last' ? -1 : 0).text);
+  // of a list kept from before, whose lines are not here: without the word "list" only the plain "add x", "tick x",
+  // "take x off", with it on the display. Anything else could be ordinary talk and is left as it is.
+  const plainly = unseen && /^(?:please )?(?:add (?<add>.{1,40}?)|take (?<off>.{1,40}?) off|(?:tick|check) off (?<tick>.{1,40}?)|(?:tick|check) (?<tick2>.{1,40}?) off|tick (?<tick3>.{1,40}?))[.!]*$/i.exec(s);
+  if (plainly && !/\blist\b/i.test(s)) {
+    const [does, said_] = Object.entries(plainly.groups).find(([, x]) => x !== undefined), named_ = things(said_);
+    if (named_) { const tool = { kind: 'list', do: 'change', [does.replace(/\d$/, '')]: named_.slice(0, MOST_ITEMS).map(back) }; return { sure: true, tool, reply: changeText(tool, zh) }; }
+  }
   if (!fresh && has) {
-    const did = changes(s, about ? lines : null, about?.at, last && ['add', 'swap'].includes(last.did) && lines.some((l) => l.text === last.label) ? last.label : null, unseen);
+    const did = changes(s, about ? lines : null, about?.at, last && ['add', 'swap'].includes(last.did) && lines.some((l) => l.text === last.label) ? last.label : null);
     if (did && !Object.keys(did).length) return show;
     if (did) {
       const own = (x) => (x.from ? { from: back(x.from), to: back(x.to) } : back(x)), tool = { kind: 'list', do: 'change', ...Object.fromEntries(Object.entries(did).map(([k, l]) => [k, l.slice(0, MOST_ITEMS).map(own)])) };
