@@ -609,8 +609,10 @@ export function makeRunner({ store, connectors = () => null, may = () => true, n
         if (out.saves.size) put({ ...before.data, ...Object.fromEntries([...out.saves].map(([k, v]) => [k, JSON.parse(v)])) });
         for (const [what, x] of out.asked) if (what === 'remind') remind(s, x); else leaveLine(s, x);
         after = keptNow(app); letGo(app); until = now() + UNDO_MS;
-        return { ok: true, view: { ...noted, ...news(s) } };
+        return { ok: true, view: { ...noted, ...news(s) }, stands };
       };
+      /** Could it be taken back now? Asked before anything is, so that a sentence is not taken back by halves. */
+      const stands = async (over = ctx) => now() <= until && !await hidden(app, over.encrypted) && sameAs(after);
       const undo = async (over = ctx) => {
         if (!(await done)?.ok || !changes || now() > until || !sameAs(after)) return { ok: false };
         endOpen(app);

@@ -162,7 +162,10 @@ test('"what do I have about ...?" with a note that fits still looks in the apps'
   store.keep(pushups, { note: 'Rome trip: train at ten' });
   assert.ok((await wide('What do I have about the Rome trip?', ctxOf('What do I have about the Rome trip?'))).steps.length);
   const at = (name) => FEATURES.findIndex((f) => f.name === name && f.match?.name === 'planWide'); assert.ok(at('assistant') !== -1 && at('assistant') < FEATURES.findIndex((f) => f.name === 'kept'));
-  store.forgetKept(pushups); assert.equal(await wide('What do I have about the Rome trip?', ctxOf('What do I have about the Rome trip?')), null);
+  store.forgetKept(pushups);
+  // the made-up calendar is connected here, and was asked: that is said, beside the ordinary answer
+  const none = await wide('What do I have about the Rome trip?', ctxOf('What do I have about the Rome trip?'));
+  assert.deepEqual(none.steps.map((s) => s.ways[0].of.id), ['own:answer', 'own:looked']);
 });
 test('taking back by voice: only timers and lines, or the app changed since', async () => {
   const back = (id) => say('undo that', { about: { kind: 'did', id } });

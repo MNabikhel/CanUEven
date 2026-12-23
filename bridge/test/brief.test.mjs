@@ -335,3 +335,14 @@ test('the same on a computer in Los Angeles, Berlin and Shanghai', { skip: ELSEW
     assert.equal(code, 0, `${zone}:\n${out.split('\n').filter((l) => /^\s*not ok|^\s+error:/.test(l)).join('\n')}`);
   }));
 });
+
+test('the line "this is made up" never stands for the wearer\'s own note', async () => {
+  const f = makeBrief({ sources: () => placesOf({ calendar: [], notes: [note('Priya prefers calls to mail')] }).map((p) => (p.id === 'calendar' ? { ...p, read: async () => ({ events: [], sample: true, old: 0, more: false, silent: [] }) } : p)), now: () => NOW });
+  const ctx = ctxOf('Brief me on Priya'), got = await f.run(await f.match(ctx.text, ctx), ctx);
+  assert.match(got.reply, /calls to mail/); assert.doesNotMatch(got.reply, /made up/);
+});
+test('beside a note of one\'s own, the line names what is made up', async () => {
+  const f = makeBrief({ sources: () => placesOf({ calendar: [], notes: [note('Priya prefers calls to mail')] }).map((p) => (p.id === 'calendar' ? { ...p, read: async () => ({ events: [event('Coffee with Priya', at('12', '14:00'))], sample: true, old: 0, more: false, silent: [] }) } : p)), now: () => NOW });
+  const ctx = ctxOf('Brief me on Priya'), got = await f.run(await f.match(ctx.text, ctx), ctx);
+  assert.match(got.reply, /The sample calendar is made up\./); assert.doesNotMatch(got.reply, /Sample: this is made up/);
+});
