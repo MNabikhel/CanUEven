@@ -158,15 +158,15 @@ export function fetchProgram({ dir, local, stuckMs = 60000, env = process.env, o
     const dist = path.join(dir, 'dist');
     const fetched = () => sizeOf(cache) + sizeOf(temp);
     const unpackedAtStart = sizeOf(dist);
-    let last = fetched() + unpackedAtStart, quietSince = Date.now();
+    let last = fetched() + unpackedAtStart, quietSince = performance.now();   // not Date.now: a clock that is set while this runs is not a stuck download
     watch = setInterval(() => {
       const got = fetched(), unpacked = sizeOf(dist), now = got + unpacked;
       if (now !== last) {
-        last = now; quietSince = Date.now();
+        last = now; quietSince = performance.now();
         if (unpacked === unpackedAtStart) onProgress(got);
         else onProgress(got, 'unpacking');
       }
-      else if (Date.now() - quietSince > stuckMs) { stuck = true; child.kill(); }
+      else if (performance.now() - quietSince > stuckMs) { stuck = true; child.kill(); }
     }, Math.min(2000, Math.max(50, stuckMs / 4)));
 
     child.on('error', (e) => done(plainReason(e.message)));

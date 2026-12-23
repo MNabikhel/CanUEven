@@ -23,6 +23,7 @@ export function makeStore(folder) {
     }
     if (!data || !Array.isArray(data.list)) throw plain('The file with your connections is damaged, so nothing was changed. It is kept/connectors.json in CanUEven\'s folder.', 'file', 500);
     return {
+      ...data,                                                             // what a newer CanUEven wrote is written back
       encryptedOnly: data.encryptedOnly === true, cloudOk: typeof data.cloudOk === 'string' ? data.cloudOk : '',
       list: data.list.filter((c) => c && typeof c.id === 'string' && typeof c.kind === 'string').map((c) => ({ ...c, name: String(c.name ?? c.id), off: Array.isArray(c.off) ? c.off : [], seen: { ...c.seen } })),
     };

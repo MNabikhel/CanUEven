@@ -82,6 +82,7 @@ const listening = () => store.list().filter((a) => a.included && hearsOf(a).leng
 const SAID = {
   'far-windows': `Can I call Tokyo now
 Is it too late to call Tokyo
+现在能给伦敦打电话吗
 现在可以给东京打电话吗`,
   'door-run': `When do we have to leave
 Are we on time to leave
@@ -353,6 +354,8 @@ Can I see Jupiter tonight
 const sentences = (id) => (SAID[id] ?? '').split('\n').filter(Boolean);
 /** 'app: sentence': [the feature that has had it all along and keeps it, why]. */
 const TAKEN = {
+  'far-windows: Can I call Tokyo now': ['sure', 'the computer works out the hours itself and says them; Far Windows still opens by its name'],
+  'far-windows: 现在可以给东京打电话吗': ['sure', 'the same in Chinese'],
   ...Object.fromEntries(['start focus tree', 'start a focus tree', 'start the focus tree', 'start my focus tree', '启动专注树'].map((t) => [`focus-tree: ${t}`, ['app', 'it opens Focus Tree, as "start" and a name does with every app']])),
   'two-hour-plan: start my time plan': ['app', 'it opens Time Plan, as "start" and a name does with every app'] };
 /** What stands in the gaps when a line is only tried against the other features. */
@@ -399,7 +402,7 @@ test('with everything written in traditional characters it is the same', async (
   for (const [id, data] of Object.entries(KEPT)) store.keep(id, JSON.parse(convert(JSON.stringify(data()))));
   for (const { id } of listening()) {
     const plain = sentences(id).find((t) => /\p{Script=Han}/u.test(t)), text = convert(plain ?? '');
-    if (plain) assert.ok((await goes(text, inScript(text, plain))).apps.includes(id), `${id}: ${text}`);
+    if (plain && !TAKEN[`${id}: ${plain}`]) assert.ok((await goes(text, inScript(text, plain))).apps.includes(id), `${id}: ${text}`);
   }
 });
 
@@ -617,4 +620,14 @@ test('none of the ordinary questions of fixtures/talk.jsonl gets to an app', { s
     for (const q of fits) { const { who, apps: by } = await goes(q.say); if (who !== 'hears') continue; if (q.held) held += 1; else wrong.push(`"${q.say}" goes to ${by}, with the apps ${full ? 'full' : 'empty'}`); }
   }
   assert.deepEqual({ wrong, held }, { wrong: [], held: 0 });
+});
+
+test('a sentence that two apps know is asked about, never guessed', async () => {
+  fill();
+  store.keep('last-time', { things: [{ name: 'Put milk in the fridge', times: [Date.now() - DAY] }] });
+  store.keep('habits', { habits: [{ n: 'Grade essays', i: 'book', d: [today - 1] }], away: [] });
+  for (const [said, two] of [['I put milk in the fridge', ['fridge-shelf', 'last-time']], ['I spent $12.50 on lunch', ['money-tank', 'fair-split']]]) {
+    const { who, apps } = await goes(said);
+    assert.equal(who, 'hears', said); for (const id of two) assert.ok(apps.includes(id), `${said}: ${apps}`);
+  }
 });

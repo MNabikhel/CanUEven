@@ -14,8 +14,8 @@ export const ZH = {
   'What the glasses show:': '眼镜上显示的内容：', 'The answer appears here, as it would on the glasses:': '答案会显示在这里，和眼镜上一样：',
   'CanUEven (cloud AI)': 'CanUEven（云端 AI）', 'CanUEven (local AI)': 'CanUEven（本地 AI）', 'CanUEven (local AI with Work IQ)': 'CanUEven（本地 AI 加 Work IQ）',
   // the way on from the phone's camera to the Even app
-  'This phone reaches your computer. Now the glasses:': '这部手机能连上你的电脑。接下来是眼镜：', 'Sign in once at': '先在 ', 'with your Even account.': ' 用你的 Even 账号登录一次。',
-  'Close the Even app fully and open it again.': '完全关闭 Even 应用，再重新打开。', 'In the Even app: Even Hub, Scan QR. Scan the same code.': '在 Even 应用里：打开 Even Hub，轻点 Scan QR，扫描同一个二维码。', 'Then close this page.': '然后关闭这个页面。',
+  'Connected. Now the glasses:': '已连上电脑。接下来是眼镜：', 'Sign in once at': '先在 ', 'with your Even account.': ' 用你的 Even 账号登录一次。',
+  'Close the Even app fully and open it again.': '完全关闭 Even 应用，再重新打开。', 'In the Even app, open Even Hub, tap Scan QR and scan the same code.': '在 Even 应用里：打开 Even Hub，轻点 Scan QR，扫描同一个二维码。',
   // the buttons
   'Tell me more': '再多说一点', Shorter: '短一点', 'Explain it simply': '说得简单些', 'In Mandarin': '用中文', 'In English': '用英文', "That's not what I said": '我不是这么说的', 'New conversation': '新对话',
   'The answer': '答案', 'The tool on the glasses': '眼镜上的工具', 'Language of this page': '这个页面的语言',
@@ -28,9 +28,9 @@ export const ZH = {
   'More to say': '还可以说', 'The touchpad': '触控板', 'Talk, then send': '说话，再点一次发送', Hold: '按住', 'Talk until you let go': '按住说话，松开发送', Swipe: '滑动', Move: '移动', 'Tap, then hold': '轻点，再按住', 'The menu': '菜单', Close: '关闭',
   // what is running
   'What is running': '运行情况', 'Everything works': '一切正常', 'What is not ready': '还没有就绪的', 'Model: checking...': '模型：正在检查……', 'Hearing: checking...': '语音识别：正在检查……', 'Glasses: checking...': '眼镜：正在检查……',
-  'Hearing: ready': '语音识别：已就绪', 'Hearing: unknown': '语音识别：不清楚', 'Glasses: connected': '眼镜：已连接',
-  'Glasses: the Even app is open, but the glasses did not take the page. Check in the Even app that the glasses are connected, then scan the code again.': '眼镜：Even 应用开着，但眼镜没有显示这个页面。请在 Even 应用里确认眼镜已连接，再扫一次二维码。',
-  'Glasses: not connected. This is an ordinary browser, which is fine for a test. For the glasses, scan the QR code that the app on the computer shows, with the Even app.': '眼镜：未连接。这是普通浏览器，用来试一试没问题。要用眼镜，请用 Even 应用扫描电脑上显示的二维码。',
+  'Hearing: ready': '语音识别：已就绪', 'Hearing: unknown': '语音识别：不清楚', 'Glasses: connected': '眼镜：已连接', 'The date or time differs between the computer and this phone. Set both to set the time automatically, then look again.': '电脑和这部手机的日期或时间不一致。请把两边都设为自动设置时间，然后再看看。',
+  'Glasses: not showing CanUEven. Check in the Even app that they are connected, then scan the code again.': '眼镜：没有显示 CanUEven。请在 Even 应用里确认眼镜已连接，再扫一次二维码。',
+  'Glasses: not connected. To use them, scan the QR code on your computer with the Even app.': '眼镜：未连接。要用眼镜，请用 Even 应用扫描电脑上的二维码。',
   'Work IQ is on. Answers can hold company information from Microsoft 365. Each one ends with "(from Work IQ)" or "(not from Work IQ)".': 'Work IQ 已打开。答案里可能有来自 Microsoft 365 的公司内容。每个答案的结尾都会注明是否来自 Work IQ。',
   // the line that says how it goes
   'Starting...': '正在启动……', 'Ready.': '已就绪。', 'Listening.': '正在听。', 'Listening. Tap again to send.': '正在听。再轻点一下发送。', 'Listening. Let go to send.': '正在听。松开发送。',
@@ -51,6 +51,12 @@ export const ZH = {
   'Work IQ is on, and this connection is not encrypted. In CanUEven on the computer, open Home and scan the code again.': 'Work IQ 开着，但这个连接没有加密。请在电脑上的 CanUEven 里打开“主页”，再扫一次二维码。',
   'No AI is chosen yet. Open Home and choose where the answers come from.': '还没有选择 AI。请打开“主页”，选择由谁来回答。',
   'That is too much for the model to read at once. Ask something shorter, or give the model a longer context length in LM Studio.': '内容太长，模型一次读不完。请问得短一点，或者在 LM Studio 里调大模型的上下文长度。',
+  'The model server sent something that is not an answer. Try again. If it goes on, restart the model server.': '模型服务器发来的不是回答。请再试一次。如果一直这样，请重新启动模型服务器。',
+  'The model server stopped in the middle of its reply.': '模型服务器回答到一半就停了。',
+  'LM Studio put the model away before the answer was finished. Try again: CanUEven loads it again.': '回答还没写完，LM Studio 就把模型卸下了。请再试一次：CanUEven 会重新载入。',
+  'The model in LM Studio stopped working. Try again. If it happens again, choose a smaller model in Settings.': 'LM Studio 里的模型停止工作了。请再试一次。如果还是这样，请在“设置”里换一个小一点的模型。',
+  'LM Studio is not answering yet. It may be starting or updating. Wait a minute, then try again.': 'LM Studio 还没有回应。它可能正在启动或更新。请等一分钟再试。',
+  'The model server is not answering yet. It may be starting or updating. Wait a minute, then try again.': '模型服务器还没有回应。它可能正在启动或更新。请等一分钟再试。',
   'OpenAI declined to answer that.': 'OpenAI 不愿意回答这个。', 'OpenAI declined to do that. The answer stays as it was.': 'OpenAI 不愿意这样做。原来的回答没有变。',
   'Claude declined to answer that.': 'Claude 不愿意回答这个。', 'Claude declined to do that. The answer stays as it was.': 'Claude 不愿意这样做。原来的回答没有变。',
   "LM Studio's server isn't answering on the computer. Press Start LM Studio's server on CanUEven's Home screen, or open LM Studio and switch the server on in its Developer tab.": '电脑上的 LM Studio 服务器没有回应。请在 CanUEven 的“主页”里按“启动 LM Studio 的服务器”，或者打开 LM Studio，在 Developer 页里打开服务器。',
@@ -72,11 +78,24 @@ export const ZH = {
 export const FORMS = {
   'Not ready: {why}': '还没有就绪：{why}',   // first: a reason that begins with a name ({c} took too long) would take these words for the name
   ...Object.fromEntries(goes.filter(withNames)),
+  'This network sent a web page of its own in place of {c}, as sign-in and block pages do. Open any website in your browser and sign in if it asks. On a company network, ask IT whether that service is allowed.': '这个网络代替 {c} 发来了它自己的网页，登录页面和拦截页面就是这样。请在浏览器里随便打开一个网站，如果要求登录就登录。在公司网络上，请问 IT 是否允许使用这项服务。',
+  '{c} could not prove who it is, so nothing was sent. On hotel Wi-Fi, open any website in your browser and sign in. On a company network, ask IT.': '{c} 不能证明自己的身份，所以什么都没有发送。在酒店 Wi-Fi 上，请在浏览器里随便打开一个网站并登录。在公司网络上，请问 IT。',
+  '{c} could not be reached safely: its certificate looks out of date to this computer. Check that the date and time on the computer are right (switch on automatic time), then try again.': '无法安全地连接 {c}：在这台电脑看来，它的证书已经过期或还没生效。请确认电脑的日期和时间正确（打开自动设置时间），然后再试。',
+  '{c} sent something that is not an answer. Check the internet connection (a guest Wi-Fi may want you to sign in first), then try again.': '{c} 发来的不是回答。请检查网络连接（访客 Wi-Fi 可能要你先登录），然后再试。',
+  '{c} says: too many requests, or the account is out of credit. Try again in a moment. If it goes on, look at your account at {d}.': '{c} 说：请求太多，或者账户余额用完了。请稍后再试。如果一直这样，请到 {d} 查看你的账户。',
+  '{c} had a problem answering (error {d}). Try again in a minute.': '{c} 回答时出了问题（错误 {d}）。请一分钟后再试。',
+  '{c} stopped in the middle of its reply.': '{c} 回答到一半就停了。',
+  'That is too much for this {c} account to take at once. Ask something shorter.': '这个问题对这个 {c} 账户来说太长了。请问得短一些。',
   'That is too much for {c} to read at once. Ask something shorter.': '内容太长，{c} 一次读不完。请问得短一点。',
   'Getting the speech model ready (a one-time download of about {n} MB, {p}% done). Typed questions already work.': '正在准备语音识别模型（只需下载一次，约 {n} MB，已完成 {p}%）。现在已经可以打字提问。',
   'Getting the speech model ready (a one-time download of about {n} MB). Typed questions already work.': '正在准备语音识别模型（只需下载一次，约 {n} MB）。现在已经可以打字提问。',
   "Can't reach the speech-to-text server at {u}.": '连不上语音转文字服务器：{u}。', "Can't reach the model server at {u}. Check that it is running on that computer.": '连不上模型服务器：{u}。请确认它在那台电脑上开着。',
-  "Can't reach {c}. Check this PC's internet connection.": '连不上 {c}。请检查这台电脑的网络连接。', '{c} took too long to answer.': '{c} 太久没有回答。', '{c} did not accept the API key. Check it in the settings.': '{c} 没有接受这个 API 密钥。请在设置里检查。',
+  'This network uses a proxy. CanUEven cannot use it for this yet. To use {c}, ask IT whether this computer may reach it without the proxy, or choose LM Studio in Settings.': '这个网络使用代理服务器。CanUEven 目前还不能通过它完成这件事。要使用 {c}，请问 IT 部门这台电脑能否不经过代理直接连接它，或者在“设置”里选择 LM Studio。',
+  "Can't reach {c}. Check this PC's internet connection.": '连不上 {c}。请检查这台电脑的网络连接。', '{c} took too long to answer.': '{c} 太久没有回答。', '{c} is busy right now. Try again in a minute.': '{c} 现在很忙。请一分钟后再试。', '{c} had a problem answering. Try again in a minute.': '{c} 回答时出了问题。请一分钟后再试。',
+  '{c} says: too many requests right now. Try again in a moment.': '{c} 说：现在请求太多了。请稍后再试。',
+  'The {c} account is out of credit. Add credit at {d}, or choose LM Studio in Settings.': '{c} 账户的余额用完了。请在 {d} 充值，或者在“设置”里选择 LM Studio。',
+  'The {c} account is out of credit. Add credit at {d}, or choose LM Studio in Settings. After adding credit, ask a question, so that CanUEven tries again.': '{c} 账户的余额用完了。请在 {d} 充值，或者在“设置”里选择 LM Studio。充值后请问一个问题，让 CanUEven 再试一次。',
+  '{c} did not accept the API key. Check it in the settings.': '{c} 没有接受这个 API 密钥。请在设置里检查。',
   '{c} has no model called "{m}". Check the model name in the settings.': '{c} 没有名为“{m}”的模型。请在设置里检查模型的名称。', 'LM Studio no longer has the model chosen in Settings ({m}). Choose another one in Settings.': 'LM Studio 里已经没有在“设置”选的模型（{m}）。请在“设置”里另选一个。',
   'Model: {m} (cloud: {c})': '模型：{m}（云端：{c}）', 'Model: {m}': '模型：{m}', 'Hearing: {m}': '语音识别：{m}', 'Something went wrong on the computer ({n}). Try again.': '电脑出错了（{n}）。请再试一次。',
 };
@@ -175,10 +194,16 @@ function start() {
     }
     if (lens.className !== 'sr-only' && lens.scrollHeight > lens.clientHeight + 1) lens.tabIndex = 0; else lens.removeAttribute('tabindex');   // the keyboard can scroll it
   }
-  // one line while all is well. It opens by itself when something is not ready, and closes again after that
+  // nothing while all is well. It opens by itself when something is not ready, and closes again after that. What the
+  // display already says, all of it in view, is not said a second time
   let opened = false, not = false;
   function checks() {
-    const all = [...$('checks').children], bad = all.some((el) => el.className === 'bad'), name = bad ? 'What is not ready' : all.every((el) => el.className === 'ok') ? 'Everything works' : 'What is running';
+    const all = [...$('checks').children], above = lens.className !== 'sr-only' && !(lens.scrollHeight > lens.clientHeight + 1) ? lens.textContent.replace(/\s+/g, ' ') : '';
+    for (const el of all) el.hidden = el.className === 'bad' && above.includes(el.textContent.replace(/^(?:Model|Hearing|模型|语音识别)[:：]\s*/, ''));
+    const bad = all.some((el) => el.className === 'bad' && !el.hidden), name = bad ? 'What is not ready' : 'What is running';
+    const none = all.every((el) => el.className === 'ok' || el.hidden);
+    if (none && $('running').contains(document.activeElement)) middle.focus({ preventScroll: true });   // the keyboard is not left on nothing
+    $('running').hidden = none;
     if ($('running').dataset.says !== name) { $('running').dataset.says = name; $('running-head').textContent = t(name); }
     if (bad !== not) {                     // what is wrong comes first, above the sentences
       const line = $('running'), had = line.contains(document.activeElement) && document.activeElement;
@@ -188,10 +213,10 @@ function start() {
     }
   }
   const watch = (el, does, what) => new MutationObserver(does).observe(el, what);
-  watch(lens, () => { dress(); layout(); status(); }, { childList: true, attributes: true, attributeFilter: ['aria-busy', 'class'] });
+  watch(lens, () => { dress(); layout(); status(); checks(); }, { childList: true, attributes: true, attributeFilter: ['aria-busy', 'class'] });
   for (const id of ['tool-row', 'answer-row', 'talk-row', 'photo-take']) watch($(id), () => { layout(); if (id === 'tool-row') dress(); }, { attributes: true, attributeFilter: ['hidden', 'data-tool'] });
   watch($('b'), layout, { attributes: true, attributeFilter: ['aria-pressed'] }); watch($('typed'), layout, { attributes: true, attributeFilter: ['data-for'] }); watch(low, layout, { attributes: true, attributeFilter: ['data-glasses'] });
-  watch($('checks'), checks, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+  watch($('checks'), checks, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['class'] });
 
   function draw() {
     lang = pageLanguage(); t = wordsIn(lang, ZH, FORMS);
@@ -220,7 +245,7 @@ function start() {
     const covered = seen.scale < 1.05 && innerHeight - seen.height > 80;
     page.style.height = covered ? `${seen.height}px` : ''; if (covered) scrollTo(0, 0);
   });
-  if (globalThis.ResizeObserver) { new ResizeObserver(() => page.style.setProperty('--low', `${low.offsetHeight}px`)).observe(low); new ResizeObserver(dress).observe(lens); }
+  if (globalThis.ResizeObserver) { new ResizeObserver(() => page.style.setProperty('--low', `${low.offsetHeight}px`)).observe(low); new ResizeObserver(() => { dress(); checks(); }).observe(lens); }
   draw(); if (lang !== 'en' && lens.textContent === 'Starting...') lens.textContent = t('Starting...');
 }
 if (globalThis.document?.getElementById('lang-zh')) start();

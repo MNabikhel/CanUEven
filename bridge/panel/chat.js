@@ -214,7 +214,7 @@ export function startChat({ host, go, at, language, tool = () => {}, confirm = a
     draw();
     announce(checked(line).text);
   }
-  const failed = (error, said = '') => arrived(local({ said, text: error?.said ? error.message : t('failed') }), { move: false });
+  const failed = (error, said = '') => arrived(local({ said, text: error?.said ? error.message : t(error?.status ? 'failed' : 'lost') }), { move: false });
 
   // ---- what a person does ----
   function catchKey() {
@@ -281,6 +281,7 @@ export function startChat({ host, go, at, language, tool = () => {}, confirm = a
       await arrived(line);
     } catch (e) { await failed(e); }
     changed();
+    toField();                          // the button that was pressed is gone
     look();
   }
   async function did(action) {

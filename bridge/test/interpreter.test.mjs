@@ -253,7 +253,7 @@ test('when the microphone, the computer or the model does not do it, the display
   g = setUp({}, { voice: () => false }); g.tools.take(start); g.tools.tap(); assert.match(g.screen, /Type on the phone/);
   g = setUp({ 'interpret-hear': new Error("Can't reach the computer.") }); g.tools.take(start); await g.speak(); assert.match(g.screen, /Can't reach the computer\.[\s\S]*Tap: talk/);
   g = setUp({ 'interpret-hear': { heard: '' } }); g.tools.take(start); await g.speak(); assert.match(g.screen, /No words were heard/);
-  g = setUp({ ...conversation, 'interpret-say': { text: '' } }); g.tools.take(start); await g.speak(); assert.match(g.screen, /could not translate[\s\S]*Heard: ¿Dónde[\s\S]*Up: I spoke/);
+  g = setUp({ ...conversation, 'interpret-say': { text: '' } }); g.tools.take(start); await g.speak(); assert.match(g.screen, /Could not translate[\s\S]*Heard: ¿Dónde[\s\S]*Up: I spoke/);
   g.tools.up(); await settle(); assert.match(g.posts.at(-1)[0] + g.posts.at(-2)[0], /side=me/);
 });
 test('a turn that did not get through waits for a swipe up: the same sound, the same speaker, once', async () => {

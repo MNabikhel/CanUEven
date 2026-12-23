@@ -366,7 +366,7 @@ await step('notes and papers', async () => {
 });
 
 await step('an app asked for, built, opened and tapped', async () => {
-  const wish = await ask('Make me an app that counts glasses of water');
+  const wish = await ask('Make me an app that counts glasses of water and draws a wave');
   if (!expect(wish.tool?.id, `asking for an app showed no progress on the glasses: ${JSON.stringify(wish.reply)}`)) return;
   let news;
   for (let i = 0; i < 200; i++) { news = await phone(`do/builder-news?id=${wish.tool.id}`); if (news.state === 'ready' || news.state === 'failed') break; await sleep(100); }

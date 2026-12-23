@@ -143,14 +143,15 @@ export function cardStore(folder, now = Date.now) {
     if (!Array.isArray(set?.cards)) throw problem(`The file with these cards is damaged: ${file(id)}. Nothing was changed in it. Delete it here, or put it right in a text editor.`, 500);
     // the owner can open and change the file: what is not a card is passed over, and put back at the next save (strange)
     const cards = set.cards.filter(isCard)
-      .map((c) => ({ front: c.front, back: c.back, box: Math.max(0, Math.min(DAYS.length, Number(c.box) || 0)), due: /^\d{4}-\d\d-\d\d$/.test(c.due) ? c.due : dayOf(now()) }));
-    return { id, title: cut(set?.title, TITLE) || 'Cards', cards, strange: set.cards.filter((c) => !isCard(c)) };
+      .map((c) => ({ ...c, front: c.front, back: c.back, box: Math.max(0, Math.min(DAYS.length, Number(c.box) || 0)), due: /^\d{4}-\d\d-\d\d$/.test(c.due) ? c.due : dayOf(now()) }));
+    const { title, cards: all, ...more } = set;                           // more: from a newer CanUEven, written back
+    return { id, title: cut(title, TITLE) || 'Cards', cards, strange: all.filter((c) => !isCard(c)), more };
   };
-  const write = (id, { title, cards, strange = [] }) => {
+  const write = (id, { title, cards, strange = [], more }) => {
     const to = file(id), part = `${to}.part`;
     try {
       fs.mkdirSync(dir, { recursive: true });
-      fs.writeFileSync(part, `${JSON.stringify({ title, cards: [...cards, ...strange] }, null, 1)}\n`, { mode: 0o600, flush: true });
+      fs.writeFileSync(part, `${JSON.stringify({ ...more, title, cards: [...cards, ...strange] }, null, 1)}\n`, { mode: 0o600, flush: true });
       replaceFile(part, to);                                               // a full disk never leaves half a file
     } catch (e) { fs.rmSync(part, { force: true }); throw problem(plainSaveError(e, dir), 500); }
     return id;
@@ -168,14 +169,14 @@ export function cardStore(folder, now = Date.now) {
     all, read, due,
     /** Keep a set, new or in the place of an old one: cards that stay keep the day they are due. */
     save({ id = '', title, cards }) {
-      const { cards: before, strange } = id ? read(id, 5) : { cards: [] };
+      const { cards: before, strange, more } = id ? read(id, 5) : { cards: [] };
       if (!id && ids().length >= SETS) throw problem(`${SETS} sets of cards are kept already. Delete one first.`);
       const list = cards.slice(0, IN_A_SET).map(([front, back]) => {
         const old = before.find((c) => c.front === front);
-        return { front, back, box: old?.box ?? 0, due: old?.due ?? dayOf(now()) };
+        return { ...old, front, back, box: old?.box ?? 0, due: old?.due ?? dayOf(now()) };
       });
       if (!list.length) throw problem('Write at least one card, as: word = meaning');
-      return write(id || crypto.randomBytes(6).toString('hex'), { title: cut(title, TITLE) || 'Cards', cards: list, strange });
+      return write(id || crypto.randomBytes(6).toString('hex'), { title: cut(title, TITLE) || 'Cards', cards: list, strange, more });
     },
     /** A card was known or missed. Known on a day it was not due yet changes nothing. */
     mark(id, front, knew) {
@@ -261,6 +262,11 @@ export default {
     'POST cards-save': async (ctx, { body }) => {
       const store = cardStore(ctx.folder);
       const text = String(body?.text ?? ''), list = readCards(text, IN_A_SET);
+      // was: the set as the form got it. Changed since, and not to these very cards: nothing is written over it
+      if (body?.id && body.was) {
+        const now = store.read(body.id), mark = (title, cards) => JSON.stringify([title, cards]), there = mark(now.title, now.cards.map((c) => [c.front, c.back]));
+        if (there !== mark(body.was.title, body.was.cards) && there !== mark(cut(body.title, TITLE) || 'Cards', list)) return { ...summary(store), changed: true };
+      }
       store.save({ id: body?.id || '', title: String(body?.title ?? ''), cards: list });
       return { ...summary(store), left: Math.max(0, cardLines(text).length - list.length) };
     },
