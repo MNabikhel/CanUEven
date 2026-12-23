@@ -131,7 +131,7 @@ test('an app with an ordinary word as its name is named only when the sentence s
   store.remove(today); store.remove(water);
 });
 test('a model\'s pick between two apps that would both take a change does not skip "which one?"', async () => {
-  const ids = ['One', 'Two'].map((name) => store.save('', { name, stays: false, recipe: 'daily', hears: { en: ['I fed {text}'] } }, `app({ start(g) { g.show('x'); }, said(g, words) { g.save('n', words); g.show('noted'); } });`));
+  const ids = ['One', 'Two'].map((name) => store.save('', { name, stays: false, recipe: { kind: 'daily', fields: {} }, hears: { en: ['I fed {text}'] } }, `app({ start(g) { g.show('x'); }, said(g, words) { g.save('n', words); g.show('noted'); } });`));
   model = () => 'USE 1\ntext: the cat'; const r = await say('I just think I fed the cat this morning, mark it'); model = () => 'NONE';
   assert.ok(asked.length); assert.match(r.reply, /Which one/); for (const id of ids) { assert.deepEqual(store.kept(id), {}); store.remove(id); }
 });
@@ -143,7 +143,7 @@ test('the app on the display counts as named, but only when it really is open he
 });
 
 test('taking something away waits for a tap, in an app that came with CanUEven too', async () => {
-  const { byApp, namedApps, usable } = await import('../assistant/apps.mjs'), id = store.save('', { name: 'Shelf', stays: false, recipe: 'daily', hears: { en: ['drop {text}'] } }, `app({ start(g) { g.show('x'); }, said(g) { g.save('l', ['a']); g.show('gone'); } });`);
+  const { byApp, namedApps, usable } = await import('../assistant/apps.mjs'), id = store.save('', { name: 'Shelf', stays: false, recipe: { kind: 'daily', fields: {} }, hears: { en: ['drop {text}'] } }, `app({ start(g) { g.show('x'); }, said(g) { g.save('l', ['a']); g.show('gone'); } });`);
   store.keep(id, { l: ['a', 'b'] });
   const ctx = ctxOf('drop b'), app = { ...usable(ctx, () => true).find((a) => a.id === id), included: true };
   const [way] = await byApp('drop b', ctx, { may: () => true, app, named: namedApps(['open Shelf'], [app]) });

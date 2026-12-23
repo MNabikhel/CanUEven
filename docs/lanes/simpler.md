@@ -95,3 +95,19 @@ keeps every bottom line on the glasses.
 Not tried in this round: a real model, key, phone or glasses; the assistant's list and the memory card were pictured
 with made-up answers. A second reader went through this round with the keyboard and repaired four things
 (a hidden link, a button under the chat box, a box that could not be ticked, one Chinese name).
+
+## Joining this lane to the others (2026-12-23)
+
+Merged `claude/lane-joined-apps` 7338c20 and `claude/lane-assistant` 95b129b (which holds 99a29465,
+and had already solved most of the clashes with `claude/lane-joined`). The unapproved `cloudApps`
+tick is gone from the screen.
+
+Where the assistant met the new apps, the checks found five faults. Fixed:
+
+- "open my papers" offered the app Paper Kites instead of your papers.
+- A question such as 哪个国家的人最爱喝咖啡 was taken by Coffee Round, as if 哪个国家的人 were a name.
+- Three ordinary questions (a sum of money, a caption, a change of tone) went to the step that asks
+  the model which app is meant.
+- Two checks made their test apps in the old form of `recipe`.
+
+Tried with stand-ins only. No model, glasses or phone.
