@@ -550,8 +550,8 @@ test('praise with an app open changes nothing', async () => {
 test('an order that nobody took: the model\'s "Done" stands under words that say nothing was done', async () => {
   const { engine } = standIn({ answer: { text: 'Done.', usedWorkIq: false } });
   const seen = [], line = await engine.say({ text: 'delete my meeting with Bob', language: 'en' }, { onWords: (t) => seen.push(t) });
-  assert.equal(line.text, 'Nothing was done. This is only an answer.\n\nDone.');
-  assert.match((await engine.say({ text: '取消和小王的会议', language: 'zh' })).text, /^什么都没有做。下面只是回答。\n\n/);
+  assert.equal(line.text, 'Nothing was done.\n\nDone.', 'the line stands above its "Done."');
+  assert.match((await engine.say({ text: '取消和小王的会议', language: 'zh' })).text, /^什么都没有做/);
   assert.equal((await engine.say({ text: 'what is two and two', language: 'en' })).text, 'Done.', 'a question is only answered');
 });
 

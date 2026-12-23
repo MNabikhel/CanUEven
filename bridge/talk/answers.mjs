@@ -145,6 +145,8 @@ export function means(said, now) {
   if (/\bfrom (?:my |this |the )?(?:computer|laptop|pc|mac|phone)\b/i.test(said.raw) && !has('accident')) return null;
   // with nothing on the display "forget it" is an ordinary sentence, as it was (features/photo.mjs, kept.mjs)
   if (!about && all.every((p) => /^(?:please |just |oh |ok |okay )?(?:forget(?: about)? (?:it|that|this)|忘[掉了]?它?[吧啦]?)(?: please)?$/u.test(p.s))) return null;
+  // "can you put that down", with nothing on the display, asks for it to be written down: a bare "OK." would sound as if it were
+  if (!about && /\bput (?:that|it|this) down\b/i.test(said.raw)) return null;
   const clear = has('accident') || (has('nothing') && about?.kind !== 'app' && !tale);
   // with a tool on the display the others know what "stop" and "never mind" are for, and so when a timer was only just asked for
   const leave = about || (now?.last?.timers && !now.last.ordered && !has('stop')) ? clear : clear || has('nothing', 'never', 'stop') || (!tale && (has('weak') || (has('thanks') && now?.last?.answered)));
