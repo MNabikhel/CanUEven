@@ -16,18 +16,19 @@
       "I need {number} minutes for {text}",
       "I leave at {text} today",
       "something came up for {number} minutes",
-      "something came up for (half an hour|an hour and a half|a quarter of an hour)",
-      "I need (half an hour|an hour and a half|a quarter of an hour) for {text}"
+      "something came up for (half an hour|an hour and a half|an hour|a quarter of an hour)",
+      "I need (half an hour|an hour and a half|an hour|a quarter of an hour) for {text}",
+      "tomorrow I need {number} minutes for {text}"
     ],
     "zh": [
-      { "say": "[我][今天](几点|什么时候)(能|可以)下班", "ask": true },
-      { "say": "我[今天](几点|什么时候)(能|可以)(回家|走)", "ask": true },
+      { "say": "[我][今天](几点|什么时候)(能|可以)(下班|回家|走)", "ask": true },
       "临时有事[要]{number}分钟",
       "{text}要花{number}分钟",
       "我需要{number}分钟(做|写|回|弄){text}",
       "我今天{text}(下班|走)",
-      "临时有事[要](半小时|半个小时|一个半小时|一刻钟|三刻钟)",
-      "我需要(半小时|半个小时|一个半小时|一刻钟|三刻钟)(做|写|回|弄){text}"
+      "临时有事[要](半小时|半个小时|一个半小时|一刻钟|三刻钟|一小时|一个小时|两个小时|两个半小时)",
+      "我需要(半小时|半个小时|一个半小时|一刻钟|三刻钟|一小时|一个小时|两个小时|两个半小时)(做|写|回|弄){text}",
+      "明天我需要{number}分钟(做|写|回|弄){text}"
     ]
   }
 }

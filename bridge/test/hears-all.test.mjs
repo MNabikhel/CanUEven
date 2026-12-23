@@ -220,6 +220,9 @@ I leave at half past five today
 Something came up for 30 minutes
 Something came up for half an hour
 I need an hour and a half for slides
+Something came up for an hour
+I need an hour for email
+Tomorrow I need 30 minutes for taxes
 临时有事半小时
 我需要半小时回邮件
 我几点能下班
@@ -227,7 +230,10 @@ I need an hour and a half for slides
 我需要20分钟回邮件
 我什么时候能走
 我今天6点下班
-临时有事30分钟`,
+临时有事30分钟
+临时有事一个小时
+我需要两个半小时做方案
+明天我需要30分钟写报告`,
   'habits': `I did my workout
 I read ten pages
 I went for a walk

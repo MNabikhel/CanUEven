@@ -143,3 +143,36 @@ test('closed: tomorrow and other days too', async () => {
     assert.equal(r.text.split('\n')[0], title, said);
   }
 });
+
+test('two and a half hours is 150 minutes, commands add nothing, "do it tomorrow" moves what was just said', async () => {
+  for (const said of ['I need two and a half hours for review', 'review 2 hours and a half']) assert.deepEqual(added(await spoke(said)), ['Review/150 22'], said);
+  for (const [said, lang] of [['take it back', 'en'], ['not today', 'en'], ["I'm done with slides", 'en'], ['move slides to tomorrow', 'en'], ['撤回', 'zh'], ['今天不做了', 'zh']]) assert.deepEqual(added(await spoke(said, lang)), [], said);
+  assert.deepEqual(added(await spoke('报税30分钟，明天做', 'zh')), ['报税/30 23']);
+  assert.deepEqual(added(await spoke('我需要45分钟做方案', 'zh')), ['做方案/45 22']);
+  for (const [said, lang] of [['something came up for an hour'], ['I need an hour for email'], ['tomorrow I need 30 minutes for taxes'], ['临时有事一个小时', 'zh'], ['我需要两个半小时做方案', 'zh'], ['明天我需要30分钟写报告', 'zh']]) {
+    assert.ok((await hears('home-by', said, { at: new Date(NOW), ...(lang ? { lang } : {}) }))?.mine, said);
+  }
+});
+
+test('by hand: kept for tomorrow, it is there after midnight and not before', async () => {
+  const a = await spoke('tomorrow call the bank 20 minutes');
+  await a.tap();                                                             // closes what was said
+  assert.equal(finish(a), '15:30');                                          // today: the slides alone
+  const next = open('home-by', { at: new Date(at(9, 0, 23)), kept: a.kept });
+  await next.start();
+  assert.equal(finish(next), '9:50', next.text);                             // 9:00, the slides left over and the call
+});
+
+test('by hand: "done?" left alone counts five minutes on, by the minute; Delete can be taken back', async () => {
+  const a = await started(running());
+  await a.wait(31);
+  const one = finish(a);                                                     // 15:31, 5 left and 20
+  assert.equal(one, '15:56');
+  await a.wait(30);
+  assert.equal(finish(a), '16:26');                                          // half an hour later, half an hour later home
+  const b = await started({ day: { own: [own('s', 'Slides', 30), own('e', 'Email', 20)], leave: 1080 } });
+  await b.tap(); await b.up(); await b.up(); await b.tap(); await settle(b);
+  assert.equal(finish(b), '15:20');
+  await b.up(); await settle(b);
+  assert.deepEqual([names(b), finish(b)], [['Slides', 'Email'], '15:50']);
+});

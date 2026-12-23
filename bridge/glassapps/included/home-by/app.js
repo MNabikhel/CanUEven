@@ -70,7 +70,7 @@ function plan(now, leave, meetings, tasks, until = new Date(now).setHours(24, 0,
 
 // ---- what was said, taken apart: one sentence can hold the whole day
 const CAME = /\b(?:came up|comes up|urgent)\b|临时|臨時|突然|急事/i, GOES = /\b(?:leav(?:e|ing)|go(?:ing)? home|head(?:ing)? (?:home|out)|off at|be home|home by|(?:done|finished) (?:at|by)|(?:work(?:ing)?|here|stay(?:ing)?|office) (?:until|till)|^(?:until|till))\b|(?:下班|回家)(?![前后後之])|走人|离开|離開|(?:\d:\d\d|[点點](?:半|钟|鐘|[\d一二三四五六七八九十]+分?)?)\s*(?:之?前)?(?:就|我)?(?:要|得)?走(?![查廊访訪])/i;
-const NOT_TASK = /\bnever ?mind\b|\bdelete (?:it|that|everything|all|the last)\b|\bforget (?:it|that)\b|\bwhat time\b|\bwhen can i\b|算了|撤销|撤銷|几点能|幾點能|现在几点|現在幾點|改成|做完了/i;
+const NOT_TASK = /\bnever ?mind\b|\bdelete (?:it|that|everything|all|the last)\b|\bforget (?:it|that)\b|\bwhat time\b|\bwhen can i\b|算了|撤销|撤銷|几点能|幾點能|现在几点|現在幾點|改成|做完了|\btake (?:it|that) back\b|\bundo\b|\bnot today\b|\bi(?:'m| am) done\b|^(?:move|postpone|push|reschedule)\b|撤回|不做了|挪到|改到|推到|推迟|推遲/i;
 const UNDOES = /^\W*(?:no\b|nothing\b|cancel\b|stop\b|remove\b|delete\b)|删掉|刪掉|删除|刪除|取消|不要那|没事|沒事/i;
 // Chinese is often said with no comma: a cut goes before the time of leaving, and after a length that has its name.
 const ZN = '(?:\\d+(?:\\.\\d+)?|[零一二两兩三四五六七八九十百]+)';
@@ -94,8 +94,10 @@ function zhCut(said) {
 const NUM = '(?:\\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty|sixty|ninety)';
 const FIVES = '(?:\\d*[05]|ten|fifteen|twenty(?:[ -]five)?|thirty(?:[ -]five)?|forty(?:[ -]five)?|fifty(?:[ -]five)?|sixty|ninety)';
 const LONG = '(?:minutes?|mins?|hours?(?: and a half)?|half an hour|half hour)';
+const UNITS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+const HALVES = new RegExp(`\\b(\\d{1,2}|${UNITS.join('|')}) and a half hours?\\b|\\b(\\d{1,2}|${UNITS.join('|')}) hours? and a half\\b`, 'gi');
 function enCut(said) {
-  return said.replace(/\b([ap])\.\s?m\b\.?/gi, '$1m')
+  return said.replace(HALVES, (_, a, b) => { const n = a ?? b; return `${(Number(n) || UNITS.indexOf(n.toLowerCase()) + 1) * 60 + 30} minutes`; }).replace(/\b([ap])\.\s?m\b\.?/gi, '$1m')
     .replace(/[,.]?\s*\b(?:um+|uh+|erm?)\b[,.]?/gi, '')
     .replace(/,?\s*\b(?:that|it|which)(?: will|'ll)? (?=takes?\b)/gi, ' ')
     .replace(/\b(?:(?:i|we)(?:'ve| have)? (?:need|have|want|got|should)(?: to)?|(?:i )?gotta|got to|i'd like to|i should|i'll|i will)\s+/gi, '')
@@ -113,7 +115,7 @@ const tidyName = (s) => {
   let t = s.replace(/\s+/g, ' ').trim(), before;
   do {
     before = t;
-    t = t.replace(/^(?:and|also|so|then|um+|uh+|i (?:need|have|want)(?: to)?|(?:i )?need|for|to|the|an?)\s+/i, '').replace(/\s+(?:for|takes?|needs?|about|around|maybe|and)$/i, '').replace(/^(?:还有|還有|还要|還要|我要|我得|要|先|再|和|有个|有個|的)/, '').replace(/^(?:今天|今晚)(?:要做|得做|要|得)?/, '').replace(/^(?:最后|最後|我|就|下班|回家)$/, '').replace(/(?:(?<![纪紀重主摘需必])要|(?<![浇澆种種买買送插赏賞])花|(?<![费費作应應信])用|大概|大约|大約|需要|的)$/, '').trim();
+    t = t.replace(/^(?:and|also|so|then|um+|uh+|i (?:need|have|want)(?: to)?|(?:i )?need|for|to|the|an?)\s+/i, '').replace(/\s+(?:for|takes?|needs?|about|around|maybe|and)$/i, '').replace(/^(?:还有|還有|还要|還要|(?:我)?需要|我要|我得|要|先|再|和|有个|有個|的)/, '').replace(/^(?:今天|今晚)(?:要做|得做|要|得)?/, '').replace(/^(?:最后|最後|我|就|下班|回家)$/, '').replace(/(?:(?<![纪紀重主摘需必])要|(?<![浇澆种種买買送插赏賞])花|(?<![费費作应應信])用|大概|大约|大約|需要|的)$/, '').trim();
   } while (t !== before);
   if ([...t].length > 40) t = `${[...t].slice(0, 37).join('').trim()}...`;
   return t ? t[0].toUpperCase() + t.slice(1) : '';
@@ -141,7 +143,7 @@ function takeApart(g, said) {
   for (const [i, whole] of clauses.entries()) {
     const d = whenOf(whole), s = d.rest, when = d.when ?? sticky;
     if (d.when && d.first) sticky = d.when;
-    if (d.when && /^(?:i|we|and|also|我|还有|還有)?$/i.test(s)) {
+    if (d.when && /^(?:i|we|and|also|我|还有|還有|再?(?:做|弄|写|寫|说|說)|do (?:it|that))?$/i.test(s)) {
       // a day said on its own: for what follows, or at the end for what was just said
       sticky = d.when;
       if (d.when === 'other') out.push({ other: true });
