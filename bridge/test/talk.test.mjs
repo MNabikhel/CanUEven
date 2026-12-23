@@ -678,3 +678,10 @@ test('round two: "leave it" stops nothing, "stop all" keeps the reminders, undo 
   const got = clockAnswer(timerRequest('remind me at five to lock the shed'), { zone: 'UTC', cfg: { workIq: true } }, Date.parse('2026-12-22T23:50:00Z'));
   assert.deepEqual([got.tool, /5 AM or 5 PM/.test(got.reply)], [undefined, true], got.reply);
 });
+
+test('a reminder of today is cancelled by what it is for, and "that timer" after a name is that one', () => {
+  const timers = [{ seconds: 600, label: 'rice', left: 500 }, { seconds: 300, label: 'tea', left: 200 }, { seconds: 3600, label: 'water the basil', left: 3000, at: 1, clock: 900 }];
+  const said = (t) => meaning(t, { about: { kind: 'timer', timers, last: { kind: 'timer', did: 'start', at: Date.now() } }, has: ['timer'], timers, apps: [] })?.tool?.name;
+  assert.equal(said('delete the reminder to water the basil'), 'water the basil');
+  assert.equal(said("the rice is done, get rid of that timer"), 'rice');
+});
