@@ -131,6 +131,17 @@ screen word for word; 14 were handled by the app itself (drafts, translations, s
 One thing to check, seen only in the test harness on af8c8e35: with a translation left on the screen, a following
 question opened the two-language listening screen, and everything after it stayed there.
 
+## Candidate 4 (98db0011, 23 December, 09:35 UTC)
+
+The same 200, four new blind readers. On the 189: **69 right (36.5%)**, 49 wrong, 61 said "not done", 8 silent,
+2 claimed done with no "Nothing was done" line above, 7 wrong or half-done changes (12 over all 200; none deleted or
+sent anything).
+
+The 60 everyday requests, closing the screen only after a translation: 39 model answers word for word, 1 translation
+shown under "Nothing was done. This is only an answer:", 20 handled by the app itself. Two traps, seen in the test
+harness only: tapping on the translation screen listens to the other person ("Tap: hear an answer"), and "I can't
+decide between ... or ..." opens the decision helper, which then takes the next sentences as its answers.
+
 ## Not tried
 
 - Real glasses, LM Studio itself, a Mac or Windows PC.
