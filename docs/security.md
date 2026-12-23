@@ -402,7 +402,7 @@ names. The other apps keep what you told them too; eight of them have [a table o
 | Time Plan | The things you said you want to do, with their times | The plan you are on and the last one, until a newer plan takes its place |
 | Work Time | Your projects, and how long you worked on each, day by day | The times for four weeks. A project stays until you take it off and its times are gone |
 | Speaking Time | The first names of your last meeting, and who talked how long | The names for 15 days. The times until you finish the meeting |
-| Day Board | Of your to-do list only numbers: one for each to-do, where it lies (Now, Later or Not today), and how many you finished. None of its words. Cards you said yourself, with their words | The numbers until the app next looks at your list. A card of your own until you finish or delete it; a finished one goes when you next open the app on another day. How many you finished: about a week |
+| Day Board | Of your to-do list only numbers: one for each to-do, where it lies (Now, Later or Not today), and how many you finished, with the date. None of its words. Cards you said yourself, with their words | The numbers until the app next looks at your list. A card of your own until you finish or delete it; a finished one goes when you next open the app on another day. How many you finished: for the last 7 to 14 days you used the board, however long ago that was |
 | Next Meeting | The lines you said about a meeting, two at most for each name. The name itself only as a number. The start times of up to 40 coming meetings, with a number for each name and no titles. A line you said for your next meeting | Lines: until you say "delete it", or 60 newer names have come. Start times: until the app next looks at your calendar. A line for your next meeting: until the app sees that meeting |
 | Meeting Pilot | Points you said for a meeting. For the meeting you started: its times and when you ticked each point. Its name only as a number | Points said beforehand: until you next start a meeting, and used only if that is within 12 hours. The meeting: until the next one takes its place |
 | My Week | Nothing. It looks in your calendar each time | |
@@ -410,6 +410,16 @@ names. The other apps keep what you told them too; eight of them have [a table o
 An app deletes what is too old when you next open it. A meeting you did not finish is deleted then too,
 if it is more than two hours old. To delete everything at once, press **Delete what it kept** on the
 screen Apps.
+
+My Habits and Last Time keep your words too, and do not delete them because of their age:
+
+| App | What it keeps | How long |
+| --- | --- | --- |
+| My Habits | The names of your habits, as you said them, and the days you did each (the last 400 for each at most) | Until you press **Delete what it kept**. A habit you let go is still kept, so that you can bring it back. Only a very long list of let-go habits loses its oldest |
+| Last Time | The things you did, in your words ("Fed the baby"), and when. 20 things at most | The last 30 times for each, until you remove the thing in the app or press **Delete what it kept** |
+
+"Forget everything" deletes nothing that these apps, or those above, have kept. It says that apps still
+keep something.
 
 ### What the eight picture apps keep
 
@@ -420,8 +430,8 @@ hold other people's names. **Delete what it kept** on the screen Apps deletes it
 | --- | --- | --- |
 | Far Windows | The one city you chose | Until you choose another |
 | Door Run | Which steps you chose, the last time you said you leave, and for a run its leaving time and when you tapped each step | The run: it is over an hour after you are out, or three hours after the leaving time. The rest: until something newer |
-| Big Climb | What the pile is ("essays"), how many, how many are done, the day it is due. The pile before it too | Until newer piles take their places |
-| Money Tank | Your budget, and each thing you spent: the amount, a few words for what, and when | The budget until you change it. A spend: 62 days, deleted the next time the app saves after that. Over 300, the oldest are added together |
+| Big Climb | A few of your words for what the pile is ("essays"), how many, how many are done, when you started and finished, the day it is due. The pile before it too | Until newer piles take their places |
+| Money Tank | Your budget, and each thing you spent: the amount, a few words for what, and when | The budget until you change it. A spend: 62 days, deleted the next time the app saves after that. Over 300, spends too old to count on any screen go first, then the oldest are added together |
 | Paper Kites | For each thing you wait for: the person's name, what it is, since when and by when. 20 at most | Until you say or tap that it arrived, however late |
 | Fridge Shelf | The names of the foods and the last day guessed for each | Until you take it out, or 60 days past that day |
 | Fair Split | Names, who paid how much for what and who shares it, the payments made, and the table as it was before the last change | Costs and payments until all is paid, then still in that one copy until the next change. Names until you remove them |
