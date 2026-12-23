@@ -1,0 +1,14 @@
+{
+  "kind": "glasses",
+  "name": "Door Run",
+  "about": "Race your own ghost to the front door and see the minutes you have to spare",
+  "zh": {
+    "name": "出门赛跑",
+    "about": "和自己的影子赛跑到家门口，还富余几分钟一看就知道"
+  },
+  "uses": [],
+  "hears": {
+    "en": [{ "say": "when do we [have to|need to|to] leave", "ask": true }, { "say": "are we on time (to|for) (leave|leaving)", "ask": true }, "(we|I) [have to|need to|must|to] leave at {text}", "(we're|we are|I'm) leaving at {text}"],
+    "zh": [{ "say": "(我们|我)几点[要|得](出门|出发)", "ask": true }, { "say": "出门还来得及", "ask": true }, "出门时间(是|改成){text}", "{text}出门", "{text}出发"]
+  }
+}

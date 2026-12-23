@@ -128,6 +128,8 @@ export async function likely(text, deeds) {
   for (const d of deeds) {
     if (d.lang !== (zh ? 'zh' : 'en') || (d.of.id === 'own:cards' && OTHER_CARDS.test(low))) continue;
     const p = shapeOf(d), named = Boolean(d.named);   // the person named this app (apps.mjs): only its place on the menu, no permission
+    // an app's count, asked about by nobody: "how many boxes" is not "a caption for my cat in a box", and a sum is not it
+    if (p.kind === 'look' && d.of.kind === 'app' && !named && p.asks === 'many' && (asks !== 'many' || (body.match(/\d+|[二两三四五六七八九十百]+/gu)?.length ?? 0) > 1)) continue;
     if (how.form === 'not' || (how.form === 'ask' && p.kind !== 'look') || (how.form === 'did' && p.kind === 'look')) continue;
     if (how.form === 'order' && (p.kind === 'did' || (p.kind === 'look' && !(zh ? false : TELLS.has(how.verb) && (how.mine || how.told))))) continue;
     if (p.kind !== 'look' && ((p.number && !digits) || p.away !== away || p.stops !== stops)) continue;

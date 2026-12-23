@@ -247,3 +247,8 @@ test('two apps fit: nothing is done before the tap on one of them, and then once
   feature.forget('everything'); assert.match((await pick(ctx, { body })).reply, /too long/);
   for (const id of ids) store.remove(id);
 });
+
+test('an order to be reminded or woken reaches no app, whatever words follow it', async () => {
+  const apps = fs.readdirSync(new URL('../glassapps/included/', import.meta.url)).map((id) => ({ id, ...JSON.parse(fs.readFileSync(new URL(`../glassapps/included/${id}/about.json`, import.meta.url))), included: true })).filter((a) => a.hears);
+  for (const said of ['提醒我喝水', '到时候提醒我出门', '记得要给我回信', '别忘了把书给我了', 'Remind me Anna owes me money', 'Please remind me to add eggs to the fridge', 'Wake me at seven']) for (const app of apps) assert.equal(await whatFits(said, app), null, `${app.id}: ${said}`);
+});
