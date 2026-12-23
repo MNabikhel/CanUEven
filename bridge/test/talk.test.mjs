@@ -620,3 +620,14 @@ test('a name stays after a correction in Chinese, and Home By says it added noth
   const home = { kind: 'app', id: 'home-by', name: 'Home By' };
   assert.match(meaning('report 30 minutes, calls 15', { about: home, has: ['app'], apps: [] })?.reply ?? '', /^Nothing added/);
 });
+
+test('sentences about something else start, change and stop no timer', () => {
+  const run = { kind: 'timer', timers: [{ seconds: 900, label: 'soup', left: 700 }], last: { kind: 'timer', did: 'start', at: Date.now() } };
+  for (const about of [null, run]) for (const said of ['do not start a timer for six minutes', '别开定时', '把电脑的定时关掉', 'stew for an hour, then add the beans', "call the plumber, it's been forty minutes",
+    'we have seven minutes before the guests come', 'an hour should do it', 'Dad asked me to set an alarm for an hour', 'I started a countdown for three minutes before you came', '爸爸说面煮六分钟',
+    '加十分钟的话费', '一会儿节目要延长十分钟', 'just a second', 'give me two minutes', 'never mind the neighbours', '停下车']) {
+    const got = meaning(said, { about, has: about ? ['timer'] : [], timers: about?.timers ?? [], apps: [] });
+    assert.deepEqual([got?.tool, got?.say], [undefined, undefined], `${said}: ${JSON.stringify(got)}`);
+  }
+  assert.equal(meaning('stop the timer', { about: run, has: ['timer'], timers: run.timers, apps: [] })?.say, 'Stop the timer');
+});

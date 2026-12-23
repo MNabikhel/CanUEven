@@ -277,7 +277,7 @@ const SAYS = {
     rx(`^(?:let's not|not) (?:do |have |use |set )?${T}$`), rx(`^(?:turn|switch|shut|take) ${T} (?:off|down|away)(?: now| already| again)*$`), rx(`^${T} (?:(?:is|isn't|not|no|longer|off|done|finished|required|needed|necessary|stop|over|can|go|be|away|stopped|cancelled|canceled) ?)+(?:now|anymore|any more)?$`),
     rx(`^(?:i |we |you )?(?:do not|don't|dont|didn't|no longer|won't)(?: (?:really|actually|even))? (?:need|want|require|bother with|set)(?: to set)? ${T}(?: (?:any ?more|now|after all|already|at all))*$`)],
     here: [rx(`^(?:you (?:may|can|could) |just |and |then |actually |no |nah )*(?:stop|cancel|kill|bin|scrap|ditch|drop|end|finish|close|clear|delete|remove|turn off|switch off|forget|forgett|scratch|leave|skip|allow|abort|get rid of|quit|turn it|switch it|shut it)${IT}$`), /^(?:turn|switch|shut|take) (?:it|that|this|the thing) (?:off|down|away)(?: (?:now|again|already))*$/,
-      /^(?:(?:oh|ah|no|nah|actually|ain't) )*(?:never ?mind|forget it) (?:i'll|i|we|we'll|he|she|my|the|your) [\w' -]{2,60}$/, /^(?:stop|cancel|enough)(?: it| that| please)? (?:i'm|i am|i've|it's|it is|we're|we are|we've|the food is|dinner is|dinner's) (?:(?:all|got it) )?(?:done|finished|ready|cooked|good|fine|here|served|eating)(?: (?:cooking|now|already|it))*$/, /^(?:okay )?enough (?:of|with) (?:it|that|this)$/, /^let's not(?: do (?:it|that|this))?$/, /^stop (?:it )?(?:counting|timing|running|beeping|ringing|now)$/,
+      /^(?:(?:oh|ah|no|nah|actually|ain't) )*(?:never ?mind|forget it) (?:i'll|we'll) [\w' -]{2,60}$/, /^(?:stop|cancel|enough)(?: it| that| please)? (?:i'm|i am|i've|it's|it is|we're|we are|we've|the food is|dinner is|dinner's) (?:(?:all|got it) )?(?:done|finished|ready|cooked|good|fine|here|served|eating)(?: (?:cooking|now|already|it))*$/, /^(?:okay )?enough (?:of|with) (?:it|that|this)$/, /^let's not(?: do (?:it|that|this))?$/, /^stop (?:it )?(?:counting|timing|running|beeping|ringing|now)$/,
       /^(?:(?:oh|ah|no|nah|actually|ain't) )*never ?mind(?: (?:it|that|lah|law|then|about (?:it|that|the timer)))*$/, /^(?:no |it's |that's |is )*(?:no longer (?:needed|required|necessary)|not (?:needed|required|necessary)|no need|unnecessary)(?: (?:any ?more|now|already|for (?:it|that)))*$/,
       /^(?:i |we )?(?:do not|don't|dont|no longer|didn't) (?:need|want|bother|mean)(?: (?:it|that|this|to|do|say|start|set|one|with it))*(?: (?:any ?more|now|after all|already|more))*$/, /^(?:no )?(?:that's|that is|it's|it is|i'm|i am|we're|all|okay|enough|that'll)(?: (?:enough|it|all|done|ready|finished|out|cooked|do|already|now|set))+$/, /^(?:done|enough|no thanks|no thank you|changed my mind|i changed my mind|i've changed my mind|my mistake|by mistake|that was (?:a mistake|an accident|by accident)|wrong button|call it off|done already)$/] },
 };
@@ -286,7 +286,7 @@ const ZH_SAYS = {
   left: { far: [rx(`^(?:现在|我是说|看看|看一下|告诉我|我的|那个|这个|到底|${ZT}|的|\\s)*(?:还|剩)(?:剩|有|下|要|得|差|\\s)*(?:多(?:久|少|长|会儿?)|几分|几秒|好久)(?:时间|分钟|minutes?|钟|\\s|了|呢|啊|嘛|呀)*$`), rx(`^(?:多少|几)(?:分钟|时间)(?:还有|剩|剩下|还剩)$`), rx(`^${ZT}(?:到|走到|现在到)?(?:哪|多少)(?:里|儿)?了?$`), rx(`^(?:看|查|看看|看一下|显示)(?:一下)?(?:我的|那个)?(?:计时器?|倒计时|timer)$`)],
     here: [/^(?!.*(?:电影|比赛|[飞火地汽公]|高铁|[过跨]年|春节|假|会议|[上下]班|[上下]课|天[黑亮]))(?:[^离距到，。]{0,6})(?:还|剩)(?:剩|有|下|要|得|差|需|等|\s)*(?:多(?:久|少|长|会儿?)|几分|几秒|好久)(?:时间|分钟|钟|\s|minutes?|呢|啊|嘛|才?[好完熟到]了?|结束|能好)*$/u, /^(?:现在)?(?:到(?:哪|点)|(?:时间)?(?:快)?(?:到|好)了)(?:里|儿)?[了吗没]*(?:没有|没|吗)$/u, /^(?:现在)?到哪(?:里|儿)?了$/u, /^(?:好了|到了|完了|熟了|到时间了|时间到了|到点了)(?:没有?|吗|没)$/u, /^还没?(?:好|到|完|熟)?(?:吗|啊|呢)?$/u, /^(?:多久|几分钟)了?$/u] },
   pause: { far: [rx(`(?:暂停|停一下|停一会|pause|hold|先停|等一下).{0,5}${ZT}$`), rx(`^(?:先)?(?:把)?(?:那个|这个)?${ZT}(?:先)?(?:暂停|停一下|停一会|pause|hold).{0,3}$`), /^(?:pause|暂停).{0,3}(?:timer|计时).{0,2}$/u],
-    here: [/^(?:先|你|帮我|给我|就|我|\s)*(?:暂停|停一[下会]|pause|hold|停一停|(?:稍|再|你)?等(?:我)?一?[下会等]|等等|停(?=先)|等一哈|莫走|别走|别动|打住|缓一缓|定住|卡住)(?:一?下|儿|哈|先|住|一会|一|\s|哈儿|它|pause)*$/u, /^是?停一?下/u] },
+    here: [/^(?:先|你|帮我|给我|就|我|\s)*(?:暂停|停一[下会]|pause|hold|停一停|(?:稍|再|你)?等(?:我)?一?[下会等]|等等|停(?=先)|等一哈|莫走|别走|别动|打住|缓一缓|定住|卡住)(?:一?下|儿|哈|先|住|一会|一|\s|哈儿|它|pause)*$/u, /^是?停一?下(?:吧|啊|儿|先)?$/u] },
   restart: { far: [rx(`^(?:重新|重)(?:开始|来|启动)?${ZT}$`), rx(`^${ZT}(?:重新|重)(?:开始|来|计).{0,2}$`)], here: [/^(?:重新|从头|重头|从新)(?:再)?(?:开始|来|计时?|算|数|走)?(?:一?[遍次下])?$/u, /^重来(?:一?[遍次])?$/u] },
   resume: { far: [rx(`^(?:继续|恢复|接着)${ZT}$`), rx(`^${ZT}(?:继续|恢复|接着).{0,2}$`)], here: [/^(?:可以|我回来了|好了|接着|\s)*(?:继续|接着|恢复|resume|go on)(?:走|计|计时|数|吧|了|来)*$/iu, /^我回来了$/u, /^(?:开始|走)$/u] },
   stop: { far: [rx(`(?:关|停|取消|不要|不用|别|删|结束|cancel|stop|不需要|用不着|去掉|撤|算了|不想).{0,4}(?:计时器?|定时器?|倒计时|timers?|闹钟)(?:了|器|现在|掉|啦|\\s)*$`, 'iu'), rx(`(?:计时器?|定时器?|倒计时|timers?|tear|闹钟)(?:我|可以|就|也|给我|帮我|都|已经|\\s)*(?:关|停|取消|不要|不用|不需要|删|结束|cancel|stop|off|撤|算了|没用|别).{0,4}$`, 'iu')],
@@ -326,7 +326,19 @@ const WAIT = /^((?:(?:no|oh|sorry|actually|um+|uh+|er+m?)[,. ]+)+|(?=(?:wait|han
 const ZH_WAIT = /^((?:(?:不对|不|哎)[，, ]*)+)?(?:(?:等一?下|等等|等一会儿?)[，, ]*)+[。！…]*$/u;
 // with nothing but reminders running, "timer for ten minutes" is a new one and never changes a reminder
 const TIMER_FOR = /^(?:(?:ok|okay|hey|please|can you|now) )*(?:set |start |put on )?(?:a |the |another )?(?:timer|countdown) (?:for|of)\b/i;
+// Said about something else, or by somebody else: nothing is started, changed or stopped for it
+const NOT_AN_ORDER = [
+  /^(?:(?:please|oh|no),? )?(?:don't|do not|never|there's no need to|no need to) (?:set|start|put on|run)\b/i,
+  /^(?:(?:he|she|they|tom|mum|mom|dad|my [\w-]+|the [\w-]+) (?:told|asked) me to|(?:i|he|she|they) (?:set|started) (?:a|the|my|his|her) (?:[\w-]+ )?(?:timer|alarm|countdown)\b|(?:read|tell) me the part\b|write\b|i (?:love|like|hate)\b|is it possible to\b)/i,
+  /\bit(?:'s| has) been\b[^,]*(?:minutes?|hours?)|\bwe (?:only )?(?:have|'ve got) [\w-]+ (?:minutes?|hours?)\b|(?:minutes?|hours?) (?:is|are|would be) (?:too (?:long|short)|plenty)\b|\bis plenty[.!]*$|(?:minutes?|hours?) should do(?: it)?[.!]*$|\b(?:minutes?|hours?),? then add\b|^(?:stop|quit) (?!the\b|my\b)\w+ing\b.*\bfor (?:a|one) (?:minute|second)\b|^take (?:five|ten)[.!]*$/i,
+  /^(?:请|你)?(?:不要|别|不用)(?:再)?(?:定|设|开)(?!掉)(?![^]*了[。！!]*$)/u,
+  /^(?:他|她|他们|妈妈|爸爸|老板|老师|菜谱|书上|包装上|孩子)们?(?:说|让我|叫我)|我(?:刚才|刚刚|之前)(?:定|设|开)了/u,
+  /(?:空调|电视|电脑|手机|风扇|洗衣机|热水器|音乐)(?:的)?(?:定时|计时|闹钟)|三分钟热度|分钟的(?:油钱|车费|话费|钱)|(?:会议|上课|比赛|节目)[^，,]{0,4}延长|分钟(?:解释|我就走|让我)/u,
+];
+// asks a person to wait: no timer is started for it
+const JUST_WAITING = /^(?:(?:wait|hang on|hold on|oh)[,. ]+)?(?:(?:just |wait )?(?:a|one|two) (?:sec|second|moment|mo)s?|(?:just|wait) (?:a|one) minute|one minute|give me [\w-]+ (?:minutes?|seconds?|mins?|secs?))[.!…]*$/i;
 export function means(heard, now) {
+  if (NOT_AN_ORDER.some((r) => r.test(heard.raw.trim()))) return null;
   const zhBack = heard.zh ? heard.raw.trim().match(ZH_BACK) : null;
   if (zhBack && /计时|定时|倒计时/u.test(zhBack[1] + zhBack[3]) && !CHANGES_ONE.test(zhBack[1]) && !/提醒/u.test(zhBack[1])) return { sure: true, say: (zhBack[1] + zhBack[4] + zhBack[3]).replace(/^给(.{1,6}?)(?:定|设|开)(?:一)?个(.+?)的(计时器?|定时器?|倒计时|闹钟)$/u, '定个$2的$1$3') };
   if (!heard.zh) {
@@ -372,5 +384,5 @@ export function means(heard, now) {
   // "stop the timer, no wait, pause it": the last word holds, and nothing is ended
   if (runs && PAUSE_AFTER_ALL.test(said.s)) return { sure: true, say: 'Pause the timer' };
   if (runs && /^(?:stop|cancel|clear) everything,? (?:all )?(?:the|my) timers(?:,? i mean)?$/.test(said.s)) return { say: 'Stop all timers' };
-  return calledOff(said, now.about?.timers ?? now.timers ?? []) ?? byName(said, now.about?.timers ?? now.timers ?? []) ?? (runs ? still(said, (now.about?.timers ?? now.timers ?? []).length) : null) ?? (runs && !(A_NEW_ONE.test(said.s.replace(OPENERS, '')) && !CHANGES_ONE.test(said.s)) && !(TIMER_FOR.test(said.s) && (now.about?.timers ?? now.timers ?? []).every((t) => t.at)) ? running(said, now, Boolean(here)) : null) ?? (now.about?.kind === 'app' && !TIMER_WORD.test(said.s) ? (now.about.id === 'home-by' ? heldForIt(said) : null) : several(said) ?? starts(said, now));
+  return calledOff(said, now.about?.timers ?? now.timers ?? []) ?? byName(said, now.about?.timers ?? now.timers ?? []) ?? (runs ? still(said, (now.about?.timers ?? now.timers ?? []).length) : null) ?? (runs && !(A_NEW_ONE.test(said.s.replace(OPENERS, '')) && !CHANGES_ONE.test(said.s)) && !(TIMER_FOR.test(said.s) && (now.about?.timers ?? now.timers ?? []).every((t) => t.at)) ? running(said, now, Boolean(here)) : null) ?? (now.about?.kind === 'app' && !TIMER_WORD.test(said.s) ? (now.about.id === 'home-by' ? heldForIt(said) : null) : JUST_WAITING.test(said.raw.trim()) ? null : several(said) ?? starts(said, now));
 }
