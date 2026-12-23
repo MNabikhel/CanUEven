@@ -3,7 +3,7 @@
 import { LOST, loosen } from './words.mjs';
 import { plain, thing } from './things.mjs';
 import { ASKS, FIX, SMALL_TALK, TYPE, ZH, ZH_ASKS, ZH_LIST, changes, clean, things } from './on-list.mjs';
-import { findLine, listType } from '../glasses/list.js';
+import { findLine, listType, otherThanShopping } from '../glasses/list.js';
 import { isOccasion, MOST_ITEMS, changeText, toolText, moreThings, toolRequest } from '../features/basics.mjs';
 
 const capital = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -147,7 +147,7 @@ function listed(said, now) {
   if (swapTick && swapTick.flat().every((x) => findLine(lines, x) !== -1)) { const tool = { kind: 'list', do: 'change', untick: swapTick[0], ...(swapTick[1].length ? { tick: swapTick[1] } : {}) }; return { tool, reply: changeText(tool, zh), sure: true }; }
   // which list is named: "my shopping list", 我的购物清单
   const phrase = loose.match(zh ? /(?:购物|采购|买菜|行李|打包|待办|任务|检查)(?:清单|单子|列表)/u : /\b(?:shopping|grocery|packing|to-? ?do|check ?-?)\s?list\b/)?.[0], type = listType(phrase);
-  if (about && type && listType(about.title) && listType(about.title) !== type && CLEAR.test(loose)) return { sure: true, leave: true, reply: zh ? `什么都没删：这不是${phrase}。请先说“显示${phrase}”。` : `Nothing was deleted: this is your ${about.title.toLowerCase()}. Say "show my ${phrase}" first.` };
+  if (about && type && (type === 'shopping' ? otherThanShopping(about.title) : listType(about.title) && listType(about.title) !== type) && CLEAR.test(loose)) return { sure: true, leave: true, reply: zh ? `什么都没删：这不是${phrase}。请先说“显示${phrase}”。` : `Nothing was deleted: this is your ${about.title.toLowerCase()}. Say "show my ${phrase}" first.` };
   // the list is held but not on the display: the page empties it, as the words of its lines are not here
   if (!about && has && CLEAR.test(loose) && /list\b|清单|单子|列表/u.test(loose)) return { sure: true, tool: { kind: 'list', do: 'change', clear: true, ...(type ? { name: type } : {}) }, reply: type ? (zh ? '请看眼镜。' : 'Look at the glasses.') : zh ? '清单清空了。说“撤回”可以找回来。' : 'The list is emptied. Say "undo" to get it back.' };
   // "幫我把雞蛋劃掉" with the list behind the display: said so plainly that it can only be a line of the list
