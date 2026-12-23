@@ -1549,6 +1549,15 @@ const withCaptions = (steps, more = {}) => runPage({
 });
 const heardBy = (r, route) => r.fetches.filter((f) => f.route.startsWith(route));
 
+test("tools: after another app had the glasses, the phone's own buttons start the microphone again", async () => {
+  const r = await withCaptions(async (page) => {
+    page.foregroundExit(); page.foregroundEnter(); await page.wait(100);
+    document.getElementById('t-tap').onclick();
+    await page.shows('MIC ON');
+  });
+  assert.deepEqual(mic(r), [true]);
+});
+
 test('tools: captions switch the microphone on with a tap, send the sound as it is, and closing switches it off', async () => {
   const r = await withCaptions(async (page) => {
     page.tap(); await page.shows('MIC ON');

@@ -159,6 +159,9 @@ export function yearOf(text) {
   const ago = s.match(/(\d[\d,.]*)\s*(thousand|million|billion|千|万|萬|亿|億)?\s*(?:years? ago|年前(?![后後])|年以前)/iu);
   if (ago) return -Number(ago[1].replace(/,/g, '')) * (TIMES[ago[2]?.toLowerCase()] ?? 1);
   if (/\d\s*(?:thousand|million|billion|years?\b|(?:[千万萬亿億]\s*年)[后後])|(?<!\d)\d{1,2}\s*年[后後]/iu.test(s)) return null;               // a length of time, no date
+  // "27 BC–AD 476" begins before Christ, whatever its end says
+  const from = s.replace(/(\d),(?=\d{3}\b)/g, '$1').match(/(?:(?<!\d)(\d{1,5})\s*B\.?C\.?(?:E\.?)?(?![a-z])|前\s*(\d{1,5})\s*年)\s*(?:[-–—~～]|to\b|until\b|至|到)/iu);
+  if (from) return -Number(from[1] ?? from[2]);
   const decade = s.match(/(\d{1,2})\s*世[纪紀]\s*(\d)0\s*年代/u);
   if (decade) return before * ((Number(decade[1]) - 1) * 100 + Number(decade[2]) * 10);
   const century = s.match(/(\d{1,2})(?:st|nd|rd|th)?(?:\s*[-–—to到至]+\s*\d{1,2}(?:st|nd|rd|th)?)?[\s-]*(?:centur|世纪|世紀|c\.)/iu);
