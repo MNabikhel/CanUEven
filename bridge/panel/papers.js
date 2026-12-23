@@ -7,7 +7,7 @@ const TYPES = '.pdf,.docx,.txt,.md,.markdown,.text,.doc';
 export default {
   id: 'papers',
   name: 'Papers', about: 'Ask about a lease or a manual',
-  mount(box, { get, post, say, shown, count }) {
+  mount(box, { get, post, shown, count }) {
     let list = [], naming = '', typed = '', asking = '', most = 30 * 1024 * 1024, openId = '', busy = false;
     const status = el('div', { role: 'status' }), // several sentences are several pieces, so that each finds its Chinese words
       line = (text, kind) => el('div', { className: `note ${kind}` }, ...[text].flat().flatMap((t) => [t, ' ']));
@@ -140,6 +140,7 @@ export default {
         } else if (asking === p.id) {
           const yes = button('Delete it', () => drop1(p)), no = button('Keep it', () => { asking = ''; draw(p.id); });
           does.append(el('span', { textContent: 'Delete this paper from CanUEven? Your own file stays where it is.' }), yes, no);
+          asks(does, () => { asking = ''; draw(p.id); });
           if (focus === p.id) setTimeout(() => no.focus());
         } else {
           const read = button(openId === p.id ? 'Hide the text' : 'Show the text', () => toggle(p), openId === p.id ? `Hide the text: ${p.name}` : `Show the text: ${p.name}`), del = button('Delete', () => { asking = p.id; draw(p.id); }, `Delete: ${p.name}`);
@@ -162,10 +163,19 @@ export default {
       if (list.length > 1) {
         if (asking === 'all') {
           const no = button('Keep them', () => { asking = ''; draw('all'); });
-          all.append(el('span', { textContent: `Delete all ${list.length} papers from CanUEven? Your own files stay where they are.` }), button('Delete all', clear), no);
+          const group = el('div', { className: 'buttons' }, el('span', { textContent: `Delete all ${list.length} papers from CanUEven? Your own files stay where they are.` }), button('Delete all', clear), no);
+          asks(group, () => { asking = ''; draw('all'); });
+          all.append(group);
           if (focus === 'all') setTimeout(() => no.focus());
         } else { const b = button('Delete all papers', () => { asking = 'all'; draw('all'); }); all.append(b); if (focus === 'all') setTimeout(() => b.focus()); }
       }
+    }
+    /** A question about deleting: heard with its buttons, and Escape is its "Keep". */
+    function asks(group, keep) {
+      const question = group.querySelector('span');
+      question.id = 'papers-asked';
+      group.setAttribute('role', 'group'); group.setAttribute('aria-labelledby', question.id);
+      group.onkeydown = (e) => { if (e.key === 'Escape') { e.preventDefault(); keep(); } };
     }
     let shownText = null;
     async function toggle(p) {
@@ -175,7 +185,7 @@ export default {
     }
     async function gone(what, does) {
       asking = '';
-      try { await does(); note(what, 'good'); say(what); openId = ''; shownText = null; turn++; answer.replaceChildren(); ask.disabled = false; } catch (e) { note(e.message, 'bad'); }
+      try { await does(); note(what, 'good'); openId = ''; shownText = null; turn++; answer.replaceChildren(); ask.disabled = false; } catch (e) { note(e.message, 'bad'); }
       await load();
       pick.focus();
     }

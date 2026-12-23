@@ -26,7 +26,7 @@ export function pageScript() {
   assert.equal(scripts.length, 1, 'app.html should have one <script type="module">');
   let src = scripts[0][1];
   src = replaceOnce(src, "from './sdk.js'", `from ${JSON.stringify(pathToFileURL(sdkFile).href)}`);
-  for (const file of ['index.js', 'card.js', 'display.js', 'blocks.js', 'live.js', 'tiles.js', 'voice.js', 'text.js', 'privacy.js', 'menu.js', 'lens.js', 'language.js', 'phone.js', 'big.js']) src = replaceOnce(src, `from './glasses/${file}'`, `from ${JSON.stringify(pathToFileURL(path.join(here, '..', 'glasses', file)).href)}`);
+  for (const file of ['index.js', 'card.js', 'display.js', 'blocks.js', 'live.js', 'tiles.js', 'voice.js', 'text.js', 'privacy.js', 'menu.js', 'lens.js', 'language.js', 'phone.js', 'timer.js', 'big.js']) src = replaceOnce(src, `from './glasses/${file}'`, `from ${JSON.stringify(pathToFileURL(path.join(here, '..', 'glasses', file)).href)}`);
   // the 30 seconds the microphone may stay on, shortened by the scenario that waits for it
   src = replaceOnce(src, 'const MAX_LISTEN_MS = 30000', 'const MAX_LISTEN_MS = globalThis.testListenMs');
   // how often the page asks again until the computer is ready, shortened in the same way
@@ -96,7 +96,7 @@ if (opts.simulator) window.__TAURI__ = {};                 // Even's simulator i
 const els = record.elements;
 // what the page builds itself: the large letters of the interpreter. How they look is tried in a browser.
 const built = () => ({
-  textContent: '', hidden: false, value: '', style: {}, append() {}, setAttribute() {}, addEventListener() {}, focus() {},
+  textContent: '', hidden: false, value: '', style: {}, children: [], append() {}, setAttribute() {}, hasAttribute: () => false, addEventListener() {}, focus() {},
   classList: { toggle() {}, remove() {}, contains: () => false }, scrollHeight: 0, scrollWidth: 0, clientHeight: 0, clientWidth: 0,
   ...(opts.paints ? { getContext: () => brush() } : {}),
 });
@@ -188,6 +188,8 @@ globalThis.fetch = async (route, init = {}) => {
     }
     if (opts.holdHealth) await healthGate.shut;            // the first answer can take seconds (the speech model loads)
     else if (opts.healthDelayMs) await wait(opts.healthDelayMs);
+    // the speech model is still being downloaded: another percentage each time it is asked
+    if (opts.download) return json({ ok: false, llm: { ok: true, model: 'stand-in', cloud: false }, stt: { ok: false, error: 'Getting the speech model ready (a one-time download of about 480 MB, ' + record.fetches.filter((f) => f.route === 'health').length + '% done). Typed questions already work.' }, workIq: { on: false } });
     if (opts.healthBroken) return json({ ok: false, llm: { ok: false, error: 'LM Studio is not running.' }, stt: { ok: true }, workIq: { on: false } });
     // the computer is still starting LM Studio for the first few asks, and ready after them
     // (or, with startingUntilAsked, until a question has been sent)
