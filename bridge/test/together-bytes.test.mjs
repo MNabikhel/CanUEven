@@ -26,7 +26,12 @@ async function person(more = {}) {
     looked = g.sent.length;
   };
   // the trial run takes real time: wait until the screen no longer says that it is being made
-  const built = async () => { for (let i = 0; i < 100; i++) { await wait(150); await g.pass(1); if (!/Building your app|Changing your app|正在/.test(g.screen())) break; } assert.doesNotMatch(g.screen(), /Building your app|Changing your app/, 'it was made'); await g.pass(2); };
+  const built = async () => {
+    // on a busy computer the card can still stand, or "One moment", when this is first looked at
+    const busy = /Send (?:this )?to OpenAI|发给 OpenAI|One moment|请稍候|Building your app|Changing your app|正在/;
+    for (let i = 0; i < 400; i++) { await wait(150); await g.pass(1); if (!busy.test(g.screen())) break; }
+    assert.doesNotMatch(g.screen(), busy, 'it was made'); await g.pass(2);
+  };
   const say = async (text) => { const r = await g.say(text); await g.pass(2); look(text); return r; };
   const yes = async (spoken, ...marks) => {
     for (const m of marks) may.add(m);
@@ -198,6 +203,25 @@ test('the control for the clock: after nine quiet minutes the yes still holds', 
     assert.equal(p.g.builds('cloud'), before + 1);
     assert.deepEqual(p.wrong, []);
   } finally { await p.g.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+// The app's screen was closed a moment ago (a double tap; on a busy computer also an old version's screen, closing
+// late), then it is switched off and on, and opened again: the glasses say so with "app-open"
+test('the app switched off and on just after its screen was closed, and opened again: the yes is over', { timeout: 180000 }, async () => {
+  const p = await person();
+  try {
+    await shaping(p);
+    const rows = await p.g.call('pc/assistant-may'), id = rows.rows.find((r) => r.name === 'Push-Ups').id.replace(/^app:/, '');
+    await p.g.pass(3); await p.g.doubleTap(); await wait(1000); await p.g.pass(1);
+    await off(p, false); await off(p, true);
+    await p.g.call('do/app-open', { id, lang: 'en' });
+    p.may.clear();
+    const before = p.g.builds('cloud');
+    await p.say('Change Push-Ups so that the Zulu16 numbers are bigger.');
+    if (p.g.builds('cloud') !== before) p.wrong.push('the next change was sent with no card');
+    p.look('after the switch');
+    assert.deepEqual(p.wrong, []);
+  } finally { await p.g.close(); }
 });
 
 // ---- everyday talk with a word an app also has ----
