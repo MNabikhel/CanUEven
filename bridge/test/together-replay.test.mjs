@@ -34,6 +34,8 @@ function happened(r) {
   return t ? `other tool: ${t.kind}` : `words: ${words.replace(/\s+/g, ' ').slice(0, 70)}`;
 }
 const REACHED = /^(?:changed|card|back|said|builder )/;
+/** Until no app is being built or changed any more. */
+const made = (g) => until(async () => !(await g.call('pc/own-apps')).jobs?.some((j) => j.state === 'building'));
 /** An app of the talk on the display, as it is while it is shaped. */
 const onApp = async (g, name) => { if (g.tools.open !== 'app') await g.say(/[\u4e00-\u9fff]/.test(name) ? `打开${name}` : `open ${name}`); };
 const begin = async (g, wish) => {
@@ -61,7 +63,7 @@ test('44 sentences that shape an app, in six talks', { timeout: 300000 }, async 
       if (!name || !REACHED.test(what)) lost.push(`${text} => ${what}`);
       if (/^card/.test(what)) await g.doubleTap();                     // "just answer": the next sentence starts clean
       // a change a model makes is waited for, as a person waits for "is changed"
-      if (what === 'changed') await g.shows(/is ready|is changed|of \d|做好了|改好了|今天/, 4);
+      await made(g);
     }
     await g.close();
   }
