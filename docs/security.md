@@ -478,7 +478,8 @@ to copy the words and reload, and nothing is sent.
 | after a mistake of an app on the glasses: the kind of mistake and the line of code | the words of the error, which could quote your data |
 
 **Apps made with Work IQ on never go to a cloud service.** And for a day after Work IQ was last on, CanUEven sends a cloud service nothing to build
-at all, whatever was typed or pressed: only a model on this computer builds then.
+on its own: only a model on this computer builds then. The one way past is on the computer's screen, after
+it is switched off: it shows the exact words, and sends them once if you press "Send these words".
 
 - While Work IQ is on, only a model on this computer builds. If you switch it on during a build,
   nothing more is sent.

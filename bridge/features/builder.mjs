@@ -1,6 +1,7 @@
 // "Make me an app that ...", "make the text shorter", "undo that": apps for the glasses, asked for by
 // voice. The work is done in builder/maker.mjs, in the background; the tool "builder" on the
 // glasses (glasses/builder.js) asks how it goes and says when the app is ready.
+import { lookFirst } from '../builder/stays.mjs';
 import crypto from 'node:crypto';
 import { SERVICES } from '../settings.mjs';
 import { wishFor, offerFor, changeFor, answerKind, stopFor, stopsNamed, deletes, whereFor } from '../builder/wish.mjs';
@@ -182,13 +183,13 @@ export default {
       if (!body?.where && whereFor(String(body?.request ?? '')) === 'computer') return { computer: true };   // Enter in the field: where such an app belongs
       const made = asked?.unclear ? null : await ctx.maker.atOnce(body?.request, { lang: languageOf(body?.request, ctx), stays: body?.stays === true });
       if (made) return { id: made.id, made: true };
-      return { id: ctx.maker.begin(body?.request, { lang: languageOf(body?.request, ctx), unclear: asked?.unclear, stays: body?.stays === true, tapped: true }).id };      // pressed on the screen
+      return { id: ctx.maker.begin(body?.request, { lang: languageOf(body?.request, ctx), unclear: asked?.unclear, stays: body?.stays === true, tapped: true, looked: lookFirst(body, body?.request) }).id };      // pressed on the screen
     },
     'POST own-apps-change': async (ctx, { body }) => {
       // stays: the words are ones that were asked with Work IQ on, filled in again by the screen after they failed
       const how = { id: String(body?.id), lang: languageOf(body?.request, ctx), stays: body?.stays === true }, made = await ctx.maker.atOnce(body?.request, how);
       if (made?.same) return { id: made.id, name: made.name, same: true };      // "goal 20" when it is 20: nothing was built
-      return made ? { id: made.id, made: true } : { id: ctx.maker.begin(body?.request, { ...how, tapped: true }).id };      // pressed on the screen
+      return made ? { id: made.id, made: true } : { id: ctx.maker.begin(body?.request, { ...how, tapped: true, looked: lookFirst(body, body?.request) }).id };      // pressed on the screen
     },
     'POST own-apps-answer': async (ctx, { body }) => {
       const id = String(body?.id), job = ctx.maker.job(id), made = job?.open ? await ctx.maker.atOnce(body?.text, { lang: languageOf(body?.text, ctx), stays: job.stays }) : null;

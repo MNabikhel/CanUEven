@@ -114,7 +114,8 @@ try {
   await way('restarted: new computer page', { field: '#app-want', press: '#app-build', before: summary, word: 'India9', again: restart });
   await way('restarted: change of an own app', { field: '#own-change', press: 'button[data-act=change-go]', before: openOwn, word: 'Juliet10', again: restart });
   const openPage = async (page) => { await summary(page); await page.locator('#page-apps button', { hasText: 'Open' }).first().click(); await sleep(1000); };
-  assert.ok((await post('apps', { request: 'a clean page', stays: false, since: Date.now() + 1 })).id); await idle();
+  const clear = { request: 'a clean page', stays: false, since: Date.now() + 1 };
+  assert.ok((await post('apps', { ...clear, look: (await post('apps', clear)).look?.look })).id); await idle();
   await way('change of a computer page', { field: '#app-change', press: '#app-change-go', before: openPage, word: 'Kilo11' });
   await way('restarted: change of a computer page', { field: '#app-change', press: '#app-change-go', before: openPage, word: 'Lima12', again: restart });
   // a reload after which the browser fills the field by itself, before the page is shown
@@ -179,6 +180,21 @@ try {
     await page.close();
   }
 
+  // the day after: the screen shows the words and sends them only on "Send these words"
+  {
+    const page = await open();
+    await workIq(true); await sleep(300); await workIq(false); await sleep(12000);
+    for (const [word, button, expect] of [['Sierra19', 'Keep here', 0], ['Tango20', 'Send these words', 1]]) {
+      await page.locator('#app-want').fill(`a counter ${word}`); await page.locator('#app-build-glasses').click();
+      await page.locator('dialog.look').waitFor({ timeout: 8000 });
+      assert.match(await page.locator('dialog.look').innerText(), new RegExp(`Send exactly these words[\\s\\S]*a counter ${word}`));
+      assert.equal(reached(word), 0, 'nothing before the press');
+      if (word === 'Sierra19') await page.screenshot({ path: path.join(os.tmpdir(), 'walk-look.png') });
+      await page.locator('dialog.look button', { hasText: button }).click(); await sleep(1500); await idle();
+      results.push([`the day after, "${button}"`, reached(word) > 0 ? 1 : 0, expect]);
+    }
+    await page.close();
+  }
   // the page on the phone: typed with Work IQ on, "Ask" pressed after it is off
   {
     const page = await browser.newPage({ viewport: { width: 420, height: 900 } });

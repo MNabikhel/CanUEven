@@ -24,17 +24,22 @@ export function whoBuilds(job, b) {
 
 export const NOT_TAPPED = 'Nothing was sent. A cloud service builds only after you press for it, so press Build on the screen Apps on the computer.';
 
-export const TODAY = 'Work IQ was on in the last day, so nothing is sent to a cloud service to build. A model on this computer can build it.';
+export const TODAY = 'Work IQ was on today, so nothing was sent. You can send it on the computer, on the screen Apps, or wait a day.';
 export const DAY_MS = 24 * 60 * 60 * 1000;
 let heldToday = () => false;
 /** server.mjs says whether Work IQ is on, or was at any time in the last day. */
 export const holdsBack = (when) => { heldToday = when; };
+let asksTheScreen = () => false;
+/** server.mjs says how a press on the computer's screen is asked first. */
+export const looksWith = (how) => { asksTheScreen = how; };
+/** true: the person was shown exactly these words that day and pressed Send. Throws the question when not. */
+export const lookFirst = (body, words) => asksTheScreen(body, words);
 
 /** The one place where a request leaves for the model that builds. A cloud service gets it only for a job that was
  *  started by a tap (job.tapped), never from a sentence alone, and never for one that has to stay here. */
 export function sendToBuild(provider, job, request) {
   if (provider.cloud && (job.stays || job.tapped !== true)) throw Object.assign(new Error(job.stays ? NO_LOCAL : NOT_TAPPED), { status: 409, code: job.stays ? 'stays' : 'tap' });
   // behind the marks above, and not from any page: whatever a page remembered or forgot, the words do not leave
-  if (provider.cloud && heldToday()) throw Object.assign(new Error(TODAY), { status: 409, code: 'today' });
+  if (provider.cloud && heldToday() && job.looked !== true) throw Object.assign(new Error(TODAY), { status: 409, code: 'today' });
   return provider.ask(request);
 }

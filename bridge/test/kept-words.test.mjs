@@ -72,11 +72,39 @@ test('for a day after Work IQ was on, nothing at all leaves for a cloud service 
   const { sendToBuild, holdsBack } = await import('../builder/stays.mjs');
   let sent = 0;
   const cloudBuilder = { cloud: true, ask: () => ++sent }, here = { cloud: false, ask: () => ++sent };
-  holdsBack(() => true);
-  assert.throws(() => sendToBuild(cloudBuilder, { tapped: true }, {}), /in the last day/);
+  holdsBack(() => true);                      // no look: nothing leaves
+  assert.throws(() => sendToBuild(cloudBuilder, { tapped: true }, {}), /nothing was sent/);
   assert.equal(sent, 0);
   sendToBuild(here, { tapped: true }, {});
   holdsBack(() => false);
   sendToBuild(cloudBuilder, { tapped: true }, {});
   assert.equal(sent, 2);
+});
+
+test('the day after Work IQ: every way to start a build asks first, and only the ticket for those very words sends them, once', async () => {
+  const sent = [];
+  const cloud = http.createServer(async (req, res) => { let body = ''; for await (const c of req) body += c; if (req.method === 'POST') sent.push(body); res.setHeader('content-type', 'application/json'); res.end(JSON.stringify(req.method === 'GET' ? { data: [{ id: 'gpt-6.3-astra' }] } : { choices: [{ message: { role: 'assistant', content: 'no code' }, finish_reason: 'stop' }] })); });
+  await new Promise((r) => { cloud.listen(0, '127.0.0.1', r); });
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-look-')), port = await freePort(), key = 'try-key-0123456789abcdefgh';
+  fs.mkdirSync(path.join(dir, '.local')); fs.writeFileSync(path.join(dir, '.local', 'workiq-on-at'), String(Date.now() - 3600_000));
+  const child = spawn(process.execPath, [fileURLToPath(new URL('../server.mjs', import.meta.url))], { env: cleanEnv({ DATA_DIR: dir, SETTINGS_FILE: path.join(dir, 'settings.env'), HOST: '127.0.0.1', PORT: String(port), BRIDGE_TOKEN: key, OPEN_BROWSER: '0', STT_CMD: 'x', PROVIDER: 'openai', OPENAI_API_KEY: 'sk-made-up', OPENAI_BASE_URL: `http://127.0.0.1:${cloud.address().port}/v1` }) });
+  const post = async (route, body) => { const r = await fetch(`http://127.0.0.1:${port}/k/${key}/${route}`, { method: 'POST', headers: { 'content-type': 'application/json', origin: `http://127.0.0.1:${port}` }, body: JSON.stringify({ stays: false, since: Date.now() + 1, ...body }) }); return { status: r.status, ...(await r.json().catch(() => ({}))) }; };
+  const calls = async () => { await new Promise((r) => { setTimeout(r, 700); }); return sent.length; };
+  try {
+    for (let i = 0; i < 300 && !(await fetch(`http://127.0.0.1:${port}/k/${key}/health`).catch(() => null))?.ok; i++) await new Promise((r) => { setTimeout(r, 100); });
+    const own = (await (await fetch(`http://127.0.0.1:${port}/k/${key}/pc/own-apps`)).json()).apps[0].id;
+    const ways = [['apps', {}], ['apps/aaaaaaaaaaaa/change', {}], ['pc/own-apps-build', { where: 'glasses' }], ['pc/own-apps-change', { id: own }]];
+    for (const [route, more] of ways) {
+      const no = await post(route, { ...more, request: 'count the Kestrel days', look: 'made-up' });
+      assert.equal(no.status, 409, `${route}: ${JSON.stringify(no)}`); assert.equal(no.look?.words, 'count the Kestrel days', route);
+    }
+    assert.equal(await calls(), 0, 'nothing left without the ticket');
+    for (const [route, more] of [ways[0], ways[2]]) {
+      const words = `a counter for ${route}`, { look } = await post(route, { ...more, request: words });
+      assert.equal((await post(route, { ...more, request: `${words} and more`, look: look.look })).status, 409, 'other words');
+      const before = sent.length, yes = await post(route, { ...more, request: words, look: look.look });
+      assert.equal(yes.status, 200, JSON.stringify(yes)); assert.ok(await calls() > before, `${route}: sent after the press`);
+      assert.equal((await post(route, { ...more, request: words, look: look.look })).status, 409, 'only once');
+    }
+  } finally { await stopped(child); cloud.close(); fs.rmSync(dir, { recursive: true, force: true }); }
 });

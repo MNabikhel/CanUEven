@@ -26,14 +26,35 @@ async function call(route, init = {}) {
   // "all is well" with nothing CanUEven would say: another program answers at its address
   if (!body) away = true;
   if (!body) throw new Error("CanUEven has stopped. Double-click the start file again and leave its window open.");
-  if (!r.ok || body.error) throw Object.assign(new Error(body.error || `Something went wrong (code ${r.status}). Close this page and use the one the start file opens.`), { status: r.status });
+  if (!r.ok || body.error) throw Object.assign(new Error(body.error || `Something went wrong (code ${r.status}). Close this page and use the one the start file opens.`), { status: r.status, look: body.look });
   return body;
 }
 // Words do not cross from the time with Work IQ on: every field is emptied when this page sees it was on, and when the
 // page is loaded. A wish says since when its fields have been so (CanUEven believes no older word for it).
 let cleanSince = Date.now();
 const WISH = /^(apps(\/\w+\/change)?|pc\/own-apps-(build|change))$/;
-const post = (route, data) => call(route, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(WISH.test(route) ? { ...data, stays: data?.stays === true, since: cleanSince } : data ?? {}) });
+const posted = (route, data) => call(route, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(WISH.test(route) ? { ...data, stays: data?.stays === true, since: cleanSince } : data ?? {}) });
+/** In the day after Work IQ was on, a cloud builder gets the words only after the person has read them and pressed. */
+async function post(route, data) {
+  try { return await posted(route, data); } catch (e) {
+    if (!e.look) throw e;
+    if (!await readFirst(e.look)) throw new Error('Nothing was sent.');
+    return posted(route, { ...data, look: e.look.look });
+  }
+}
+function readFirst({ to, words, until }) {
+  return new Promise((done) => {
+    const box = document.createElement('dialog'), make = (tag, text, className = '') => Object.assign(document.createElement(tag), { textContent: text, className });
+    const yes = make('button', t('Send these words'), 'btn'), no = make('button', t('Keep here'), 'btn next'), shown = make('p', words);
+    yes.type = no.type = 'button'; shown.style.cssText = 'white-space:pre-wrap;overflow-wrap:anywhere';
+    box.className = 'look'; box.style.cssText = 'margin:auto;max-width:32rem;padding:24px';
+    box.append(make('h3', t('Work IQ was on today. Send exactly these words to {c}?', { c: to })), shown,
+      make('p', t('Or wait until {n}.', { n: new Date(until).toLocaleString([], { weekday: 'long', hour: 'numeric', minute: '2-digit' }) }), 'small soft'), no, ' ', yes);
+    yes.onclick = () => box.close('send'); no.onclick = () => box.close('');
+    box.onclose = () => { box.remove(); done(box.returnValue === 'send'); };
+    document.body.append(box); box.showModal();
+  });
+}
 // the fields whose words can go to a builder: a new wish, a change, an answer to its question, a question or chat line.
 // Fields that show something saved (notes, names, words to hear) are not here: a Save must never store an emptied one.
 const wishFields = () => [...document.querySelectorAll('#home-want, #q, #app-change, #app-want, input[id^="own-"], .chat-field input')];
