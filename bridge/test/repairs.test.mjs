@@ -107,7 +107,7 @@ const state = (llm, more = {}) => ({ say: { ok: Boolean(llm.ok), llm, stt: zh, w
 const steps = (text) => new Function(`return async (page) => { ${text} }`)();
 
 test('glasses in Chinese: no credit, and a question while LM Studio starts, are said in Chinese', async () => {
-  const none = state({ ok: false, code: 'no credit', error: 'The OpenAI account is out of credit. Add credit at OpenAI, or choose LM Studio in Settings. After adding credit, ask a question, so that CanUEven tries again.' });
+  const none = state({ ok: false, code: 'no credit', error: 'The OpenAI account is out of credit. Add credit at OpenAI, or choose LM Studio in Settings. After adding credit, ask a question under Try it, so that CanUEven tries again.' });
   await runPage({ health: [none], recheckMs: 60000, steps: steps(`await page.until('in Chinese', () => /^还没有就绪：OpenAI 账户没有余额了/.test(page.drawn().at(-1) ?? ''));`) }).then((r) => assert.equal(r.failed, null));
   const asked = 'LM Studio is starting its server on the computer. This can take a minute. Ask again in a moment.';
   const starting = state({ ok: false, code: 'unreachable', starting: true, error: 'LM Studio is starting its server on the computer. This can take a minute, and there is nothing to press.' });

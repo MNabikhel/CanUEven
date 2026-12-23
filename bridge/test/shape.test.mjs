@@ -101,6 +101,17 @@ test('years put themselves in order, and a history without years is a chain', ()
   assert.deepEqual(readShape('New moon | moon | a.\nFull moon | moon | b.\nTides | moon | c.').stations.map((x) => x.icon), ['', '', 'moon']);
   assert.equal(readShape('SHAPE: chain\n1237 | A | a.\n1871 | B | b.\n1900 | C | c.', { guess: 'line' }).kind, 'line');
 });
+test('a long date over its dot keeps its whole number and its BC', () => {
+  const labels = (...years) => years.map((year) => {
+    const s = stationScene({ kind: 'line', title: 'T', stations: [{ year, name: 'A', icon: '', text: 'x.' }], at: 0, writing: false, of: 0, keys: 'k', words: [] });
+    return JSON.parse(s.pictures.at(-1).key).find((x) => x.text)?.text;
+  });
+  assert.deepEqual(labels('300,000 years ago', '70,000 years ago', '4.6 billion years ago', '10,000 BC', '800-500 BC', '27 BC–AD 476', '14 July 1789'), ['300k ago', '70k ago', '4.6B ago', '10,000 BC', '800 BC', '27 BC', '1789']);
+});
+test('a time from BC to AD stands where it begins', () => {
+  for (const [said, want] of [['27 BC–AD 476', -27], ['30 BCE to 476 CE', -30], ['1,200 BC - 500 BC', -1200], ['公元前27年—公元476年', -27], ['前5-3世纪', yearOf('前5世纪')]]) assert.equal(yearOf(said), want, said);
+  assert.deepEqual(readShape('SHAPE: line\n800-500 BC | A | a.\n500-323 BC | B | b.\n323-146 BC | C | c.\n27 BC–AD 476 | D | d.').stations.map((s) => s.name), ['A', 'B', 'C', 'D']);
+});
 test('what is hostile or endless in a reply does no harm', () => {
   const [s] = readShape('TITLE: X\nBad<script>alert(1)</script>\u202e name \u0007🎉 | sun | Look [here](http://x.y/z) now.').stations;
   assert.doesNotMatch(JSON.stringify(s), /<script|\u202e|\u0007|http|🎉/u);

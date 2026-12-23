@@ -32,6 +32,7 @@ const screens = ['home', 'try', 'apps', 'things', 'connectors', 'settings'];
 const whenThings = [];                                        // what the parts of My things do each time it opens
 let whenConnect = () => {}, whenMay = () => {};
 let drawShortcut = () => {}, hasShortcut = () => false;
+let askMemory = () => {};                                       // panel/memory-ask.js
 let chat = null;                                               // panel/chat-page.js, once it is there
 // fromPage: a button on the page itself, which the new screen hides; the keyboard goes to the new screen's heading
 // #app-<id> is the screen of one app, under Apps (panel/builder.js)
@@ -79,6 +80,29 @@ function openMenu(open) { $('menu').classList.toggle('open', open); $('menu-open
 $('menu-open').onclick = () => openMenu(!$('menu').classList.contains('open'));
 $('menu').addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('menu').classList.contains('open')) { openMenu(false); $('menu-open').focus(); } });
 for (const b of document.querySelectorAll('[data-go]')) b.addEventListener('click', () => go(b.dataset.go, b.closest('main') !== null));
+
+// ---- the glasses wait for something to be connected (features/connect.mjs) ----------
+let wantSeen = '';
+const wantLine = document.createElement('p'), wantGo = document.createElement('button');
+wantLine.className = 'warn'; wantLine.id = 'wanted-top'; wantLine.hidden = true; wantLine.setAttribute('role', 'status');
+const wantText = document.createElement('span'); wantGo.type = 'button'; wantGo.className = 'act small';
+wantLine.append(wantText, ' ', wantGo); document.querySelector('main').prepend(wantLine);
+const goToWanted = async (wanted) => { wantLine.hidden = true; if ($('connectors').hidden) go('connectors'); await whenConnect.show(wanted); };
+/** Somebody is in the middle of something here: they are asked, not moved. */
+const inTheMiddle = () => dirty || Boolean(document.querySelector('dialog[open]'))
+  || [...document.querySelectorAll('textarea, input[type=text], input[type=password], input[type=search], input:not([type])')].some((f) => f.offsetParent && f.value && f.value !== f.defaultValue && !f.closest('#settings') && !f.dataset.prefilled);
+async function lookWanted() {
+  if (document.hidden || !whenConnect.wanted) return;
+  const got = await whenConnect.wanted();
+  if (!got.ticket || got.answered) { wantLine.hidden = true; whenConnect.unwanted?.(); return; }
+  const key = `${got.ticket}/${got.tap}`;
+  if (key === wantSeen) return;
+  wantSeen = key;
+  if (!inTheMiddle()) return goToWanted(got);
+  wantText.textContent = inScreen('Your glasses are waiting for this.'); wantGo.textContent = inScreen('Go there'); wantGo.onclick = () => goToWanted(got); wantLine.hidden = false;
+}
+document.addEventListener('visibilitychange', () => { lookWanted().catch(() => {}); });
+setInterval(() => { lookWanted().catch(() => {}); }, 3000);         // only while the page is seen
 
 // ---- Home: one state at a time ----------------------------------------------------------
 let health = null, pc = null, settings = null, setup = null;   // setup: how far the phone got, by its own report
@@ -144,7 +168,7 @@ function drawStatus() {
   // the parts of this state, and nothing else. What a person is typing in is not taken away under their hands
   const parts = HOME_PARTS[state], opens = ['glasses', 'question', 'daily'].includes(state);
   if (state !== shownState) { if (!opens) codeOpen = false; shownState = state; $('home').dataset.state = state; }
-  for (const id of new Set(Object.values(HOME_PARTS).flat())) $(id).hidden = !(parts.includes(id) || (id === 'connect' && opens && codeOpen) || (id !== 'where-from' && !$(id).hidden && using($(id))));
+  for (const id of new Set(Object.values(HOME_PARTS).flat())) $(id).hidden = !(parts.includes(id) || (id === 'connect' && (now.code || (opens && codeOpen))) || (id !== 'where-from' && !$(id).hidden && using($(id))));
   $('connect').classList.toggle('near', opens); $('connect').classList.toggle('gap', !opens);
   for (const b of document.querySelectorAll('.show-code')) { news(b, codeOpen ? 'Hide the code' : 'Show the code for the phone'); b.setAttribute('aria-expanded', String(codeOpen)); }
   $('works-code').hidden = state !== 'daily';
@@ -171,6 +195,7 @@ function drawStatus() {
   drawFacts(state); asNext('home-want', 'home-build-go');
   if (state === 'glasses' || state === 'question') drawGlass();
   drawShortcut(state === 'daily');
+  askMemory(Boolean(h?.llm.ok));                               // only once something answers
   if (h) drawHomeApps();
   drawPrivacy(state);
   drawStopped();
@@ -203,7 +228,7 @@ function drawPrivacy(state, h = health) {
   if ($('privacy-all').textContent !== goes.text) $('privacy-all').textContent = goes.text;
 }
 for (const b of document.querySelectorAll('.show-code')) {
-  b.onclick = () => { codeOpen = !codeOpen; drawStatus(); if (codeOpen) $('connect').scrollIntoView({ block: 'end' }); };
+  b.onclick = () => { codeOpen = !codeOpen; drawStatus(); if (codeOpen) $('connect').querySelector('.code').scrollIntoView({ block: 'center' }); };
 }
 
 // A wish for an app, and how some look: shown once this computer is ready.
@@ -299,7 +324,9 @@ for (const p of ['anthropic', 'openai']) $(`keys-${p}`).href = KEYS_AT[p];
 $('home-key').oninput = () => {
   const key = homeKey();
   $('home-key-ok').checked = false;                            // the yes was for the key and the company that stood there
-  note('home-key-note', whoseKey(key) || 'sk-'.startsWith(key) ? '' : 'CanUEven does not recognise this key. Check that all of it was copied, or choose the service in Settings.', 'bad');
+  const stray = /[^\x00-\x7e]/.test(key);                     // a curly quote from a chat, say: before the key it hides whose it is
+  note('home-key-note', stray ? 'That key has a character in it that no key has, often a quote mark from a chat or a document. Copy it again.'
+    : whoseKey(key) || 'sk-'.startsWith(key) ? '' : 'CanUEven does not recognise this key. Check that all of it was copied, or choose the service in Settings.', 'bad');
   drawHomeKey();
 };
 $('home-key-ok').onchange = drawHomeKey;
@@ -326,7 +353,7 @@ $('use-cloud').onclick = async () => {
   go('settings', true);
   await loadSettings();
   if (!SERVICES[chosen()]) { form.elements.provider.value = 'anthropic'; drawProviderPart(); drawLm(); changed(); }
-  form.elements.provider[2].closest('.box').scrollIntoView({ block: 'start' });
+  form.elements.provider[2].scrollIntoView({ block: 'center' });
   document.querySelector('[name=provider]:checked').focus({ preventScroll: true });
 };
 
@@ -1313,6 +1340,9 @@ await import('./panel/connect.js').then(({ mountConnect }) => {
 }).catch((e) => { const box = $('connect-part'); if (box) box.textContent = `This part did not open: ${e.message}`; });
 await import('./panel/shortcut.js').then(({ mountShortcut }) => {
   ({ draw: drawShortcut, there: hasShortcut } = mountShortcut({ boxes: [$('shortcut-home'), $('shortcut-settings')], get: (name) => call(`pc/${name}`), post: (name, body) => post(`pc/${name}`, body), say: (text) => { $('say').textContent = text; } }));
+}).catch(() => {});
+await import('./panel/memory-ask.js').then(({ mountMemoryAsk }) => {
+  askMemory = mountMemoryAsk({ box: $('memory-ask'), get: (name) => call(`pc/${name}`), post: (name, body) => post(`pc/${name}`, body), say: (text) => { $('say').textContent = text; } });
 }).catch(() => {});
 await import('./panel/may.js').then(({ mountMay }) => {
   whenMay = mountMay({ line: $('line-may'), box: $('assistant-may'), get: (name) => call(`pc/${name}`), post: (name, body) => post(`pc/${name}`, body), say: (text) => { $('say').textContent = text; }, language: pageLanguage });

@@ -149,6 +149,7 @@
   /* the picture brings the white border that scanners need: it lies outside the column, so the code itself stands on its edge */
   #qr { display: block; width: 122.7%; max-width: none; margin: -11.35%; background: #fff; } .bad, .note.bad { color: var(--stop); }
   #shortcut-home .note { font-size: 14px; }
+  #wanted-top, .wanted-line.now { background: var(--care-tint); color: var(--care-ink); border-radius: 12px; padding: 14px 16px; font-size: 14px; }
   @media (prefers-color-scheme: dark) { .code { padding: 24px; border-radius: 12px; overflow: hidden; } }
   /* a thing to know before saying yes */
   .care { background: var(--fill); border-radius: 12px; padding: 16px 20px 12px; }
@@ -269,7 +270,7 @@
     .setup, .pair, .stage { grid-template-columns: minmax(0, 1fr); row-gap: 24px; }
     .setup { row-gap: 32px; }                                                 /* the white border of the code lies outside its column */
     .pair { row-gap: 16px; } .pair > :first-child { padding: 0; }
-    .setup .code { width: 240px; }
+    .setup .code { width: min(240px, calc(100vh - 48px)); }
     .three { gap: 24px 16px; }
     .home-shots .title { flex-wrap: wrap; } .home-shots .title b { font-size: 14px; line-height: 20px; } .home-shots .title small { display: none; }
     .home-shots { gap: 12px; }
@@ -534,7 +535,7 @@
             <summary><span>It does not connect</span><svg class="i turn" viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 8l4.5 4.5L14.5 8"/></svg></summary>
             <div class="in arrive">
               <p id="new-here" hidden>New here? Scan the code with the phone's camera first. The page it opens says what to do next.</p>
-              <p>No <b>Scan QR</b> button? Sign in once at <a class="text" href="https://hub.evenrealities.com" target="_blank" rel="noopener">hub.evenrealities.com</a> with your Even account, then close the Even app fully and open it again.</p>
+              <p>Is there no <b>Scan QR</b> button? Sign in once at <a class="text" href="https://hub.evenrealities.com" target="_blank" rel="noopener">hub.evenrealities.com</a> with your Even account, then close the Even app fully and open it again.</p>
               <p id="fw-note" hidden></p>
               <p id="vpn-note" hidden>A VPN is on here. Some work VPNs keep other devices out. If the phone cannot connect, that may be why: ask IT.</p>
             </div>
@@ -546,6 +547,8 @@
         </div>
       </div>
     </div>
+    <!-- asked once, when something can answer: panel/memory-ask.js -->
+    <div class="gap" id="memory-ask" style="max-width:34em" hidden></div>
   </section>
 
   <!-- ================= Try it: without the glasses; the sentences come from glasses/sayings.js (panel/look.js) ================= -->

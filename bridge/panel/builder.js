@@ -3,6 +3,7 @@
 // tools of Try it (panel/look.js), and there it is changed, undone and put away. Everything from a model, a file or the
 // network is put on the page as text, never as HTML.
 import { paintOn } from './picture.js';
+import { dimmed } from '../glasses/builder.js';
 import { inWords, SHORT } from './words.js';
 import { KEYS_AT } from './keys.js';
 import { pageLanguage, inPlace } from '../glasses/language.js';
@@ -90,7 +91,7 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
       const r = await post('own-apps-build', { request: text, where, stays: here });
       if (r.computer) { await page(); if ($('app-want').value.trim()) return; note(t('This one moves or needs a bigger screen, so it is being built for this computer: under "Games and apps for this computer", below. It opens here when it is done.')); return; }
       watching = r.id; seen = { id: r.id, request: text, stays: here }; turn++; fresh = '';
-      putWish(''); shut(); note(''); say(t('Building: {n}', { n: text }));
+      putWish(''); shut(); note(''); if (!r.made) say(t('Building: {n}', { n: text }));
     } catch (e) { note(t(e.message), 'bad'); return; } finally { $('app-build-glasses').disabled = false; }
     await refresh();
     find('app-now', watching, 'drop')?.focus();
@@ -104,7 +105,7 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
   // ideas: under the empty field, for as long as the keyboard is there
   const showIdeas = () => { $('app-ideas').hidden = Boolean($('app-want').value.trim()) || !ideas.length; };
   $('app-want').addEventListener('focus', showIdeas);
-  $('wish').addEventListener('focusout', () => setTimeout(() => { if (!$('wish').contains(document.activeElement)) $('app-ideas').hidden = true; }, 150));      // a press on one of them comes first
+  $('wish').addEventListener('focusout', () => setTimeout(() => { if (!$('wish').contains(document.activeElement)) { $('app-ideas').hidden = true; document.activeElement?.scrollIntoView?.({ block: 'nearest' }); } }, 150));      // a press on one of them comes first
   $('wish').addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('app-ideas').hidden) { $('app-want').focus(); $('app-ideas').hidden = true; } });
   function drawIdeas() {
     if (!changedSince('ideas', [lang, ideas])) return;
@@ -178,10 +179,28 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
     if (one) { draft = back ? j.request : ''; part = back ? 'ask' : ''; draw(); find(back ? 'app-part' : 'app-end', one, back ? 'change-text' : 'change')?.focus(); } else if (back && !j.change) { putWish(j.request, j.stays); $('app-want').focus(); $('app-ideas').hidden = true; } else if (!j.change) $('app-want').focus();
     return true;
   }
+  // ---- the sketch: the first screen of an app that is still being written, as the glasses show it (builder/sketch.mjs) ----
+  const sketches = new Map();                                  // id -> { n, shapes, box, canvas }: the shapes are asked for only when their number has changed
+  function sketchOf(j) {
+    const s = sketches.get(j.id) ?? { n: 0, shapes: null }; sketches.set(j.id, s);
+    s.canvas = make('canvas', {}); s.canvas.setAttribute('role', 'img'); s.canvas.setAttribute('aria-label', t('Sketch'));
+    s.box = make('div', { className: 'own-shots', hidden: true, style: 'margin-top:12px;max-width:360px' }, make('div', { className: 'lens' }, s.canvas), make('span', { className: 'small soft', textContent: t('Sketch') }));
+    return s.box;
+  }
+  function drawSketches() {
+    for (const [id, s] of sketches) {
+      const j = jobs.find((x) => x.id === id && x.state === 'building');
+      if (!j) { sketches.delete(id); continue; }
+      const show = () => { s.box.hidden = !s.shapes; if (s.shapes) paintOn(s.canvas, { shapes: s.shapes.map((x) => dimmed(x, 7)) }); };
+      if (!j.sketch) { s.n = 0; s.shapes = null; }
+      show();
+      if (j.sketch && j.sketch !== s.n) get(`own-apps-sketch?id=${encodeURIComponent(id)}`).then(({ sketch }) => { if (sketch && sketches.get(id) === s) { s.n = sketch.n; s.shapes = sketch.shapes; show(); } }, () => {});
+    }
+  }
   /** What is being made: how far it is, its one question, or why it was not built. */
   function making(j, later) {
     const id = j.id, name = j.change && !one ? j.name : j.request;
-    if (j.state === 'asking') return field(id, 'answer', { label: j.question, go: t('Answer'), send: async (text) => { draft = ''; if (await act('own-apps-answer', { id, text })) { watching = id; seen = j; } },
+    if (j.state === 'asking') return field(id, 'answer', { label: j.question, go: t('Answer'), send: async (text) => { draft = ''; const r = await act('own-apps-answer', { id, text }); if (r) { watching = r.id ?? id; seen = r.made ? null : j; if (r.made) await refresh(); } },
       under: [make('span', { textContent: j.open ? '' : t('Your wish: {n}', { n: j.request }) }), button(t(j.open ? 'Never mind' : 'You decide'), 'text', id, 'decide', async () => { draft = ''; if (await act('own-apps-answer', { id, text: '' }, j.open ? t('All right. No app is built.') : '') && !j.open) { watching = id; seen = j; } })] });
     if (j.state === 'failed') {
       const f = failure(j), title = t(f.title), ways = {
@@ -202,7 +221,7 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
     const line = make('p', { className: 'small soft', textContent: status(j) }); details_.set(id, line);
     const title = make('h3', { textContent: t(j.change ? 'Changing: {n}' : 'Building: {n}', { n: name }) }), end = button(t('Stop'), 'btn', id, 'drop', () => drop(j), t('Stop building "{n}"', { n: name }));
     if (j.first?.shapes) return stage(pictureOf({ preview: [j.first] }, later, ''), title, line, make('p', { style: 'margin-top:20px' }, end));      // the first picture is there before the app is
-    return make('div', { className: 'job arrive' }, make('span', { className: 'spin' }), make('div', {}, title, line), end);
+    return make('div', { className: 'job arrive' }, make('span', { className: 'spin' }), make('div', {}, title, line, sketchOf(j)), end);
   }
   const ready = (a, later) => stage(pictureOf(a, later, ''), make('h2', { textContent: t('{n} is ready', { n: nameOf(a) }) }), make('p', { className: 'soft', style: 'margin-top:8px', textContent: openSaid(a) }),
     make('p', { style: 'margin:20px 0' }, button(t('Try it'), 'btn next', a.id, 'open', () => open(a.id), t('Try {n} on this computer', { n: nameOf(a) }))),
@@ -298,7 +317,8 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
   /** What there is to know and to take back about one app; nothing for one that was never used. */
   function detailsOf(a) {
     const id = a.id, facts = [], ways = [];
-    if (!a.included && a.model) facts.push(t(a.cost ? 'Built by {m} for {cost}.' : 'Built by {m}.', { m: a.modelName ?? a.model, cost: t(a.cost ?? '') }));
+    if (a.atOnce) facts.push(t('Made at once, without AI.'));
+    else if (!a.included && a.model) facts.push(t(a.cost ? 'Built by {m} for {cost}.' : 'Built by {m}.', { m: a.modelName ?? a.model, cost: t(a.cost ?? '') }));
     if (a.stays) facts.push(t('Only a model on this computer changes it, because it may hold company words from Work IQ.'));
     if (a.kept) facts.push(kept(a.kept));
     for (const u of a.uses ?? []) { const n = connectors.find((c) => c.id === u.connector)?.name ?? u.connector; facts.push((Object.hasOwn(USES, u.connector) ? t(USES[u.connector]) : t('Uses {n}', { n })) + dot()); }
@@ -350,6 +370,7 @@ export function makeOwnApps({ $, get, post, call, say, buildPage, typedEnter, go
     if (!builder) return;
     drawReady(); drawIdeas();
     if (one) drawOne(); else drawAll();
+    drawSketches();
     for (const j of jobs) { const line = details_.get(j.id), text = j.state === 'building' ? status(j) : ''; if (line && text && line.textContent !== text) line.textContent = text; }
   }
 

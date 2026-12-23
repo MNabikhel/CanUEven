@@ -55,7 +55,7 @@ function startBridge() {
     bridge = null;
     if (quitting) return;
     screenUrl = '';
-    problem = lines.findLast((l) => /Refusing to start|already in use|needs Node/.test(l)) || `The bridge stopped${code ? ` (code ${code})` : ''}.`;
+    problem = lines.findLast((l) => /Refusing to start|already in use|needs Node/.test(l)) || `CanUEven stopped${code ? ` (code ${code})` : ''}.`;
     win?.loadFile(path.join(__dirname, 'splash.html'));
   });
 }
