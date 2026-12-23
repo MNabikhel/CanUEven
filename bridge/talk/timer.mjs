@@ -260,6 +260,8 @@ function running(said, now, here) {
     if (timers.length > 1 && (zh ? ZH_ALL : ALL).test(said.s) && timers.some((t) => t.at) && !/remind|提醒/i.test(said.s)) return { reply: zh ? '什么都没有改：这样会把提醒也删掉。要全删，请说“取消所有计时器和提醒”。' : 'Nothing was changed: that would remove your reminders too. To remove everything, say: stop all timers and reminders.' };
     if (timers.length > 1 && (zh ? ZH_ALL : ALL).test(said.s)) return { say: zh ? '取消所有计时器' : 'Stop all timers' };
     // right after a second one was started, it is that one
+    // a bare "stop" or "the first one" does not say which: asked, not the new one taken in silence
+    if (last?.kind === 'timer' && last.did === 'start' && timers.length > 1 && /^(?:(?:please )?stop|(?:please )?(?:stop|cancel|delete|remove) the (?:first|second) (?:one|timer)|停止?|停掉)[.!。！]*$/iu.test(said.raw.trim())) return { tool: { kind: 'timer', do: 'stop' }, reply: zh ? '要停止哪一个？' : 'Which one should stop?' };
     if (last?.kind === 'timer' && last.did === 'start' && timers.length > 1) return to('undo', {}, zh ? '已撤回。' : 'Back as it was.');
     return { say: zh ? '停止计时器' : 'Stop the timer' };
   }
