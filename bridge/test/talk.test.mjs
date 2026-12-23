@@ -940,3 +940,15 @@ test('fresh readers: "eggs and bread" are two lines; "forget the tea" is not the
   assert.equal((await said('forget the tea', { timers: [{ seconds: 60, label: 'steak', left: 50 }] }))?.tool, undefined);
   assert.equal((await said('forget the bin', { timers: [{ seconds: 60, label: 'bins', left: 50 }] }))?.tool?.do, 'stop');
 });
+
+test('a list that is not there, asked to be emptied: nothing is emptied and there is nothing to take back', async () => {
+  const { default: list } = await import('../glasses/list.js');
+  const tool = list.create({ open: () => {}, tell: () => {} });
+  tool.take({ kind: 'list', do: 'start', title: 'Packing list', items: ['passport'], lang: 'en' });
+  const got = meaning('delete my shopping list', { about: null, has: ['list'], apps: [] });
+  assert.equal(got.reply, 'Look at the glasses.');
+  tool.take({ ...got.tool, lang: 'en' });
+  tool.take({ kind: 'list', do: 'undo', lang: 'en' });
+  tool.take({ kind: 'list', do: 'show', name: 'packing', lang: 'en' });
+  assert.deepEqual(tool.about().items.map((i) => i.text), ['passport']);
+});
