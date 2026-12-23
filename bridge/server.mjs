@@ -62,7 +62,7 @@ import { whereIs } from './features/said.mjs';
 import { againIn, putRightIn } from './features/talk.mjs';
 import { fixesNote } from './features/kept.mjs';
 import { FEATURES, featureFor, featureRoute, forgetFeatures } from './features/index.mjs';
-import { noteOrder } from './features/takeback.mjs';
+import { noteDeed, noteOrder, takeDeed } from './features/takeback.mjs';
 import { wordsToHear as readWords, putRight } from './features/speech.mjs';
 import { MODEL, hearsAll, modelHere, fetchModel, removeDamaged, openModel } from './speech.mjs';
 import { makeListening, finished, steady, soFar } from './listening.mjs';
@@ -2010,6 +2010,7 @@ async function api(req, res, route, query) {
     if (gone.signal.aborted) return res.end();                           // stopped before the words were known: nothing is started
     notElsewhere(cameWith, isChinese(text));
     const tools = fromTools(req.headers['x-tools']);
+    const lastDeed = takeDeed();                                          // what "undo" may take back: this sentence clears it
     for (const f of FEATURES) f.comesNext?.(text ?? '', route === 'ask-again' || misheard ? null : tools.about);   // what still writes for an earlier question makes way
     // "shorter" said to an open app, or "no, about birds" as the answer to its question, is for the app and not for the last answer
     const desk = route !== 'ask-again' && forDesk(text, tools.about);     // words for the computer are no answer to an app's question
@@ -2081,6 +2082,7 @@ async function api(req, res, route, query) {
       return finish({ heard: text, reply });
     }
     const ctx = featureContext({ text, typed: route === 'ask-text', ...tools, encrypted, here: local, cancel: gone.signal, progress, zone: query.get('zone') ?? '', turn, cameIn, cameWith, before, last: cameBefore });
+    ctx.lastDeed = lastDeed;
     const wanted = await featureFor(text, ctx).catch(fromQuestion);
     if (wanted) {                                                         // "set a timer for five minutes": a tool on the glasses
       const secret = wanted.feature.quiet || wanted.feature.secret?.(wanted.asked, ctx);
@@ -2091,6 +2093,7 @@ async function api(req, res, route, query) {
       // what "never mind" would take back next; with a question asked along, the words are about its answer
       const done = [tool, ...(tool?.kind === 'did' ? tool.also ?? [] : []), ...(also ?? []).map((a) => a.tool)].filter((t) => t && t.kind !== 'did');
       if (wanted.feature.name !== 'takeback') noteOrder(ask ? null : { feature: (wanted.asked.two?.order ?? wanted.asked).feature?.name ?? wanted.feature.name, tools: done }, ctx);
+      noteDeed(done);
       const started = done.filter((t) => t.kind === 'timer' && t.do === 'start');      // several orders in one sentence too
       // "no, make that twelve" (talk/redo.mjs): the reminder said again takes the old one's place, and can be corrected in turn
       if (wanted.asked.redo && lastAsked?.turn === turn) {

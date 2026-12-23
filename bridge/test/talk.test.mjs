@@ -729,3 +729,24 @@ test('retest again: a word beside "put it back" takes nothing, the sentence the 
   const ctx = { text: '明天下班前提醒我锁门', zh: true, lang: 'zh', typed: true, about: null, has: [], apps: [], cfg: {}, folder: 'none', zone: 'UTC', script: (t) => t };
   assert.equal((await featureFor(ctx.text, ctx))?.asked?.unread, true);
 });
+
+test('"undo" takes back only what the sentence just before did, whoever answered in between', async (t) => {
+  const { watched } = await import('./fixtures/watch.mjs');
+  const w = await watched(t, { answer: 'A squid is an animal.' });
+  const about = { kind: 'timer', timers: [{ seconds: 600, label: 'soap', left: 500 }], last: { kind: 'timer', did: 'start', at: 1 } };
+  const headers = { 'x-tools': Buffer.from(JSON.stringify({ about, has: ['timer'], timers: about.timers })).toString('base64') };
+  for (const between of ['tell me about squid', 'what time is it', 'take the squid off the list']) {
+    assert.equal((await w.ask('set a soap timer for ten minutes', { headers }))?.tool?.do, 'start');
+    await w.ask(between, { headers });
+    for (const said of ['no, put it back', 'undo', '撤回']) {
+      const got = await w.ask(said, { headers });
+      assert.equal(got.tool, undefined, `${between} / ${said}: ${got.reply}`);
+    }
+  }
+  await w.ask('set a soap timer for ten minutes', { headers });
+  // the page says that the start is now the last thing it did
+  const started = { 'x-tools': Buffer.from(JSON.stringify({ about: { ...about, last: { kind: 'timer', did: 'start', at: 2 } }, has: ['timer'], timers: about.timers })).toString('base64') };
+  const back = await w.ask('take that back', { headers: started });
+  assert.equal(back.tool?.do, 'undo', JSON.stringify(back));
+  assert.equal((await w.ask('put it back', { headers: started })).tool, undefined);          // the take-back itself is not taken back by it
+});
