@@ -376,7 +376,9 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     }
     // half sure it is about setting up: the model answers, and the help is one press away
     const near = setupNear(text) || topic || (mine ? '' : found(text, state, 3).find((f) => f.sure)?.id);
-    const under_ = [...(named ? [placeButton(named, language)] : []), ...(near && words(near, state, language) ? [helpButton(near, language)] : [])];
+    // and for what sounds like a wish about a control, the nearest ones: small, under the answer
+    const close_ = [...new Set([named, ...(to ? [entryAt(to.place), ...nearest(text)] : [])].filter(Boolean))].slice(0, 3);
+    const under_ = [...close_.map((e) => placeButton(e, language)), ...(near && words(near, state, language) ? [helpButton(near, language)] : [])];
     const also = under_.length ? { choose: under_, offer: true } : {};
     if (ABOUT_CANUEVEN.test(text)) return add({ said: text, text: pick(language, FIXED.dontKnow), ...also });
 
