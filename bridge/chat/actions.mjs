@@ -441,7 +441,8 @@ export const ACTIONS = {
     done: done('It is being changed.', '正在修改。'), holds: (s) => s.building > 0,
     run: (hands, values) => onApp(hands, 'apps.change', values, async (app) => {
       const before = await stamp(hands, app.id);
-      const { id } = await call(hands, 'POST', 'own-apps-change', { id: app.id, request: values.change });
+      const { id, same } = await call(hands, 'POST', 'own-apps-change', { id: app.id, request: values.change });
+      if (same) return say('It is already like that.', '已经是这样了。');
       return { ...BEING_BUILT, work: { id }, job: { id, change: true }, change: id === app.id ? changing(hands, id, before) : undefined };
     }),
   },

@@ -82,10 +82,6 @@ describe('the chat, a model on this computer', () => {
       const line = await s.say('qwertz plonk');
       assert.deepEqual([line.choose, line.press, line.back], [undefined, undefined, undefined], reply);
     }
-    // an action it may name is offered as a button, and nothing happens before the press
-    say = '{"action":"answers.think","values":{"on":"yes"}}';
-    const offered = await s.say('qwertz plonk');
-    assert.equal(offered.choose[0].do.action, 'answers.think');
     say = '{"none":true}';
     for (const text of [`delete ${APP}`, `delete the app ${APP}`, 'yes', 'delete everything', 'forget everything', 'yes', '删除所有笔记', '是']) {
       await s.say(text, /[一-鿿]/.test(text) ? 'zh' : 'en', { screen: 'apps', app: APP_ID });

@@ -63,7 +63,7 @@ import { whereIs } from './features/said.mjs';
 import { againIn, putRightIn } from './features/talk.mjs';
 import { fixesNote } from './features/kept.mjs';
 import { FEATURES, featureFor, featureRoute, forgetFeatures } from './features/index.mjs';
-import { noteOrder } from './features/takeback.mjs';
+import { noteDeed, noteOrder, takeDeed } from './features/takeback.mjs';
 import { wordsToHear as readWords, putRight } from './features/speech.mjs';
 import { MODEL, hearsAll, modelHere, fetchModel, removeDamaged, openModel } from './speech.mjs';
 import { makeListening, finished, steady, soFar } from './listening.mjs';
@@ -314,10 +314,10 @@ function notElsewhere(then, zh) {
 function chat(text, options = {}) {
   return inTurn(() => answer(text, options));
 }
-async function answer(text, { onProgress = null, cancel = null, encrypted = false, cameIn = forgotten, zone = '', turn = '', cameWith = cfg }) {
+async function answer(text, { onProgress = null, cancel = null, encrypted = false, cameIn = forgotten, zone = '', turn = '', cameWith = cfg, system: own = '' }) {
   if (cancel?.aborted) throw new Error('The question was cancelled.');
   notElsewhere(cameWith, isChinese(text));
-  const { provider, system, nameLanguage, chinese, forgetAfterMs, workIq, think } = cfg;   // the settings as they are when the question starts
+  const { provider, system = '', nameLanguage, chinese, forgetAfterMs, workIq, think } = { ...cfg, ...(own ? { system: own } : {}) };   // the settings as they are when the question starts
   // Work IQ may have been switched on while this question waited its turn: the rule that
   // another device gets answers only over an encrypted connection holds now, too.
   // A caller that does not say how the question came in counts as not encrypted.
@@ -527,6 +527,8 @@ function featureContext({ text = '', typed = true, tools = false, about = null, 
         content = cut ? `${sofar}...` : sofar.slice(0, sofar.lastIndexOf('\n') + 1);           // without the line it was in the middle of
       } finally { endAnswer(); }
       if (stopped === 'length') ranOut?.();                              // the longest length allowed: the end is missing
+      // the line it was in the middle of is no card, row, item or step
+      if (stopped === 'length' && !show && !asIs && content.includes('\n')) content = content.slice(0, content.lastIndexOf('\n') + 1);
       if (whole && stopped === 'length') return '';
       const { answer: said } = splitReply(content, '', { tidy: false });
       return asIs ? said : inChosenScript(said, chinese);
@@ -653,12 +655,14 @@ function chatOff({ feature, asked }) {
   const named = own ? null : asked.app ?? appList().concat(maker.names()).find((a) => a.id === app);
   return own ? { en: own.en, zh: own.zh } : { en: named?.name ?? 'That app', zh: named?.zh?.name ?? named?.name ?? '这个应用' };
 }
+/** For the chat on the computer, not the glasses: an AI told what it cannot do there guesses less. */
+const CHAT_SYSTEM = 'You are the chat inside the app CanUEven on the person\'s computer. You cannot see or change their settings, calendar, lists, notes or what is on their glasses, unless it is given to you here. Never say that you did, will do or remember something. About CanUEven\'s own settings, privacy, price or versions do not guess: say "I am not sure. Look at the buttons below or in the help." Otherwise answer normally and briefly, in plain text, in the language of the question.';
 /** An ordinary question, as one typed on this computer. */
 async function chatAsk(text, { signal = null, onWords, language, came = chatMark() } = {}) {
   // chosen while the sentence was being worked on: what was typed for this computer does not go to a service
   if (came.where !== chatWhere()) throw Object.assign(new Error(language === 'en' ? 'The AI was changed meanwhile. Send it again.' : '这期间换了 AI。请再发一次。'), { status: 409, said: true });
   aside = true;
-  const got = await chat(text, { onProgress: onWords ? (p) => { if (p.answer) onWords(p.answer); } : null, cancel: signal, encrypted: true, cameIn: came.forgotten, turn: newTurn() }).catch((e) => {
+  const got = await chat(text, { system: cfg.system === DEFAULT_SYSTEM ? CHAT_SYSTEM : '', onProgress: onWords ? (p) => { if (p.answer) onWords(p.answer); } : null, cancel: signal, encrypted: true, cameIn: came.forgotten, turn: newTurn() }).catch((e) => {
     if (e.code === 'unreachable' && !cfg.provider.cloud && lmStudioStarting(cfg.llmUrl)) e = Object.assign(new Error(LM_STARTING_ASKED), { code: e.code });
     else if (e.none && language !== 'en') e = Object.assign(new Error(e.none[language] ?? e.none.zh), { code: e.code });
     throw Object.assign(e, { said: true, question: true });
@@ -1676,8 +1680,8 @@ async function cloudChoices(input) {
 // Updates. Nothing here runs by itself: GitHub is contacted only when the owner presses a
 // button on the Settings screen. A downloaded version is installed at the next start.
 const projectDir = path.join(here, '..');
-let fetchingUpdate = false;
-const updateView = () => ({ version: VERSION, checkout: isCheckout(projectDir), busy: fetchingUpdate, ...updateState(paths.local, VERSION) });
+let fetchingUpdate = false, updateCount = null;                              // updateCount: files checked so far, of how many
+const updateView = () => ({ version: VERSION, checkout: isCheckout(projectDir), busy: fetchingUpdate, ...(fetchingUpdate && updateCount ? { count: updateCount } : {}), ...updateState(paths.local, VERSION) });
 async function update(what) {
   const fail = (e, status = 400) => Object.assign(new Error(e.message ?? e), { status });
   if (fetchingUpdate) throw fail('A new version is being downloaded right now.', 409);
@@ -1689,10 +1693,10 @@ async function update(what) {
   if (what === 'forget') { forgetUpdate(paths.local); log('update: the downloaded version was thrown away'); return {}; }
   fetchingUpdate = true;
   try {
-    const got = await downloadUpdate({ current: VERSION, projectDir, localDir: paths.local, source });
+    const got = await downloadUpdate({ current: VERSION, projectDir, localDir: paths.local, source, onProgress: (done, total) => { updateCount = { done, total }; } });
     log(`update: version ${got.version} is downloaded and checked; it is installed at the next start`);
     return {};
-  } catch (e) { log(`update: not downloaded (${e.message})`); throw fail(e); } finally { fetchingUpdate = false; }
+  } catch (e) { log(`update: not downloaded (${e.message})`); throw fail(e); } finally { fetchingUpdate = false; updateCount = null; }
 }
 
 // Even's simulator: virtual glasses on this PC, for trying the app without the real ones.
@@ -2031,6 +2035,7 @@ async function api(req, res, route, query) {
     if (gone.signal.aborted) return res.end();                           // stopped before the words were known: nothing is started
     notElsewhere(cameWith, isChinese(text));
     const tools = fromTools(req.headers['x-tools']);
+    const lastDeed = takeDeed();                                          // what "undo" may take back: this sentence clears it
     for (const f of FEATURES) f.comesNext?.(text ?? '', route === 'ask-again' || misheard ? null : tools.about);   // what still writes for an earlier question makes way
     // "shorter" said to an open app, or "no, about birds" as the answer to its question, is for the app and not for the last answer
     const desk = route !== 'ask-again' && forDesk(text, tools.about);     // words for the computer are no answer to an app's question
@@ -2109,6 +2114,7 @@ async function api(req, res, route, query) {
       return finish({ heard: text, reply });
     }
     const ctx = featureContext({ text, typed: route === 'ask-text', ...tools, encrypted, here: local, cancel: gone.signal, progress, zone: query.get('zone') ?? '', turn, cameIn, cameWith, before, last: cameBefore });
+    ctx.lastDeed = lastDeed;
     const wanted = await featureFor(text, ctx).catch(fromQuestion);
     if (wanted) {                                                         // "set a timer for five minutes": a tool on the glasses
       const secret = wanted.feature.quiet || wanted.feature.secret?.(wanted.asked, ctx);
@@ -2120,6 +2126,7 @@ async function api(req, res, route, query) {
       // what "never mind" would take back next; with a question asked along, the words are about its answer
       const done = [tool, ...(tool?.kind === 'did' ? tool.also ?? [] : []), ...(also ?? []).map((a) => a.tool)].filter((t) => t && t.kind !== 'did');
       if (wanted.feature.name !== 'takeback') noteOrder(ask ? null : { feature: (wanted.asked.two?.order ?? wanted.asked).feature?.name ?? wanted.feature.name, tools: done }, ctx);
+      noteDeed(done);
       const started = done.filter((t) => t.kind === 'timer' && t.do === 'start');      // several orders in one sentence too
       // "no, make that twelve" (talk/redo.mjs): the reminder said again takes the old one's place, and can be corrected in turn
       if (wanted.asked.redo && lastAsked?.turn === turn) {

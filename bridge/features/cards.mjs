@@ -254,7 +254,11 @@ export default {
     'POST cards-keep': async (ctx, { body }) => {
       if (ctx.cfg.workIq) throw problem(NOT_KEPT[/^zh/.test(body?.lang) ? 'zh' : 'en'], 403);
       const cards = (Array.isArray(body?.cards) ? body.cards : []).filter((c) => Array.isArray(c) && c.length === 2 && c.every((s) => typeof s === 'string' && s.trim())).map(([f, b]) => [cut(f, FRONT), cut(b, BACK)]);
-      const store = cardStore(ctx.folder), id = store.save({ title: String(body?.title ?? ''), cards }), missed = new Set(Array.isArray(body?.missed) ? body.missed : []);
+      const store = cardStore(ctx.folder), title = String(body?.title ?? ''), sides = JSON.stringify(cards.slice(0, IN_A_SET));
+      // the answer to the first tap can be lost, and "Keep these cards" tapped again: it is one set
+      const same = store.all().find((s) => s.title === (cut(title, TITLE) || 'Cards') && JSON.stringify(s.cards.map((c) => [c.front, c.back])) === sides);
+      if (same) return { id: same.id };
+      const id = store.save({ title, cards }), missed = new Set(Array.isArray(body?.missed) ? body.missed : []);
       for (const [front] of cards.slice(0, IN_A_SET)) store.mark(id, front, !missed.has(front));
       return { id };
     },

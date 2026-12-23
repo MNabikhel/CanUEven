@@ -41,6 +41,9 @@ computer-light.png  830    The Apps screen on the computer, with three apps show
 computer-dark.png   830    (same, dark)
 
 
+home-by-day-en.png, home-by-day-zh.png (2504x2936), width 830: one day in Home By, eight frames from Even's simulator, with a
+stand-in model and speech-to-text and a faked clock.
+
 Banner markup (tall on a phone):
 <picture><source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/readme/banner-tall-dark.png"><source media="(max-width: 600px)" srcset="docs/readme/banner-tall-light.png"><source media="(prefers-color-scheme: dark)" srcset="docs/readme/banner-dark.png"><img src="docs/readme/banner-light.png" width="830" alt="..."></picture>
 

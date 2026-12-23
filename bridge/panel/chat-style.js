@@ -31,8 +31,9 @@ export const STYLE = `
 .chat-words > span { display: block; }
 .chat-words > span + span { margin-top: 8px; }
 .chat-next-one { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; margin-top: 8px; }
+.chat-actions:has(> .chat-inapp) { justify-content: flex-start; align-items: center; gap: 4px 16px; }
 .chat-inapp { align-self: center; color: var(--c-soft); font-size: .85em; }
-.chat .chat-also { font-size: .85em; }
+.chat .chat-also { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; font-size: .85em; }
 .chat-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; }
 .chat-busy { display: flex; align-items: center; gap: 12px; color: var(--c-soft); }
 .chat-spin { flex: none; width: 16px; height: 16px; border: 2px solid var(--c-fill); border-top-color: var(--c-ink); border-radius: 50%; animation: chat-turn 1s linear infinite; }
