@@ -674,17 +674,18 @@ test('"stop listening" and a bare "turn it off" are answered truthfully, not wit
 test('no rule and no AI: the nearest controls are buttons, and a press only opens one', async () => {
   const s = standIn({ ready: false });
   const line = await s.engine.say({ text: 'it takes ages to reply' }, {});
-  assert.equal(line.text, FIXED.oneOfThese.en);
+  assert.equal(line.text, `${FIXED.noAi.en}\n${FIXED.oneOfThese.en}`);
   assert.ok(line.choose.some((b) => b.do.action === 'map.show' && b.do.values.id === 'answers.think'), JSON.stringify(line.choose));
   const shown = await s.engine.act({ action: 'map.show', values: { id: 'answers.think' } });
   assert.deepEqual([shown.show, s.did.saved], [{ place: 'answers.think' }, []]);
 });
 
-test('an AI on this computer may name a control, from the list only', async () => {
-  for (const [reply, shown] of [['{"place":"answers.think"}', { place: 'answers.think' }], ['{"place":"not.there"}', undefined]]) {
+test('an AI on this computer may name a control, from the list only: under its answer, never instead', async () => {
+  for (const [reply, button] of [['{"place":"answers.think"}', true], ['{"place":"not.there"}', false]]) {
     const s = standIn({ reply });
     const line = await s.engine.say({ text: 'it takes ages to reply' }, {});
-    assert.deepEqual(line.show, shown, reply);
+    assert.deepEqual([line.text, line.show], ['Four.', undefined], reply);
+    assert.equal(Boolean(line.choose?.some((b) => b.do.action === 'map.show' && b.do.values.id === 'answers.think')), button, reply);
     assert.deepEqual(s.did.saved, []);
   }
 });

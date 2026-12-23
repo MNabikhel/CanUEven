@@ -3,7 +3,7 @@
 import { setupHelp, setupNear, TITLES } from './setup.mjs';
 import { here } from './here.mjs';
 import { walkTo } from './walk-to.mjs';
-import { ours } from './ours.mjs';
+import { ours, aboutUs } from './ours.mjs';
 import { MAP, nearest, entryAt } from './map.mjs';
 import { paperWish } from './papers.mjs';
 import { languageOf } from './language.mjs';
@@ -34,6 +34,7 @@ export const FIXED = {
   whatOff: say('I have not turned anything off. Say what: a switch, an app, or close the window to stop CanUEven.', '我没有关掉任何东西。请说要关什么：某个开关、某个应用；要停止 CanUEven，请关掉它的窗口。'),
   there: say('Here it is. Set it on this screen.', '在这里。请在这个页面上设置。'),
   cannot: say("I can't do that here.", '这件事我在这里做不到。'),
+  noAi: say('No AI is chosen, so I can only help with this app.', '还没有选 AI，所以我只能帮你用这个应用。'),
   oneOfThese: say('Is it one of these?', '是下面哪一个？'),
   didYouMean: say('Is this what you meant?', '你问的是这个吗？'),
   setUp: say('I can help with setting up now. Other questions need an AI first.', '现在可以帮你设置。其他问题要先有 AI。'),
@@ -79,6 +80,10 @@ const BARE_OFF = /^(?:please )?(?:(?:turn|switch) (?:it|that|everything) off|(?:
 /** "Change it back", in words: what the "Take back" button does, for the newest change. */
 const BACK = /^(?:(?:never ?mind|no|oh|oops|please|pls|can you|could you)[,. ]+)*(?:(?:change|put|set|switch|turn) (?:it|that|them|things) back|(?:take|change) (?:it|that) back|undo(?: that| it| this| the last (?:one|change|thing))?|revert(?: that| it)?|scrap (?:that|what i (?:just )?(?:did|changed|fiddled with))|go back to how it was)(?: (?:to )?(?:how|the way|as|like) (?:it|things) (?:was|were)(?: before)?| (?:like|as) before)?(?: please)?[\s.!?]*$|^(?:请|帮我)?(?:把它)?(?:改回去|撤回|撤销|撤銷|改回来|改回來|变回去|恢复原样|恢复原来的样子|改回原来的样子)(?:一下)?(?:吧)?[\s.!。！]*$/i;
 
+/** "the lease paper", "my tax file": one of the person's own papers is meant. */
+const OF_MINE = /\b(?:the|my) (?:[\w'-]+ ){1,3}(?:paper|document|file)\b|文件|文档/i;
+/** The person's own words about a computer: a reply that repeats them is left as it is. */
+const AWAY_SAID = /(?:on|at) the computer|open canueven|在电脑/i;
 /** "add to notes …": the words are shown on a card, and kept by its button. */
 const NOTE = /^(?:please )?(?:(?:add|write|put|jot|save) (?:this )?(?:down )?(?:to|in|into) (?:my |the )?notes?|add a note|make a note|new note|note(?: that)?(?=\s*:))\s*[:,，：]?\s+([\s\S]{2,})$|^(?:记到笔记|记一条笔记|添加笔记|加到笔记)[:,，：\s]*([\s\S]{2,})$/i;
 /** Questions about what the glasses hold, asked in the words the glasses' rules know. */
@@ -232,7 +237,9 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
   async function sentenceOf(text, { language, zone, at }, { signal, onWords, came }) {
     const state = await look(hands, { language, now: now() });
     const context = { said: text, state, language, at };
-    const rule = understand.rulesFor(text, state, at) ?? paperWish(text, state);
+    // with an AI ready, "no paper by that name" is said only of a sentence about this program
+    const paper = () => { const p = paperWish(text, state); return p && (p.values.paper || state.ai === 'none' || aboutUs(text) || OF_MINE.test(text)) ? p : null; };
+    const rule = understand.rulesFor(text, state, at) ?? paper();
     if (rule?.action) {
       const c = checked(rule.action, rule.values);
       if (c) return perform(c, context);
@@ -267,7 +274,11 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       const tool = part.tool, building = tool?.kind === 'builder' && tool.do === 'watch';
       if (building) jobs.set(tool.id, { page: false, language });
       // what the rules wrote for the phone or the glasses is read here, at the computer: the screen it names opens
-      const said = [part.text, ...(part.parts ?? []).map((p) => p.text)].map((x) => here(script(language, x)));
+      // only the program's own sentences are reworded: never the person's words, never an AI's answer
+      const own_ = AWAY_SAID.test(text), answered = part.answered ? script(language, part.answered) : '';
+      const reword = (x) => { const all = script(language, x); if (own_) return { text: all }; if (!answered || !all.endsWith(answered)) return here(all);
+        const first = here(all.slice(0, -answered.length)); return { ...first, text: first.text + answered }; };
+      const said = [part.text, ...(part.parts ?? []).map((p) => p.text)].map(reword);
       const place = said.find((x) => x.place)?.place;
       if (['timer', 'list'].includes(part.tool?.kind) && part.tool.do === 'show') said[0] = { text: pick(language, FIXED.onScreen) };
       const line = newLine({
@@ -306,8 +317,8 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     }
 
     // a wish about something on a screen: it is opened there, and nothing is changed for the person
-    const to = walkTo(text);
-    if (to) {
+    const to = walkTo(text), strict = aboutUs(text);
+    if (to && strict) {
       // an order nobody took is said first to be one: opening a screen is not doing it
       const note = script(language, nothingDone(text)), words = pick(language, to.place ? FIXED.there : FIXED.cannot);
       return keep(newLine({ said: text, text: note ? `${note}\n\n${words}` : words, ...(to.place ? { show: { place: to.place } } : {}) }));
@@ -328,11 +339,11 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       const why = state.company && state.modelSays ? (language === 'en' ? state.modelSays : `${pick(language, FIXED.noAnswer)}\n${script(language, inChinese(state.modelSays))}`) : '';
       if (sure) { const line = helpLine(text, sure.id, state, language); if (line) return keep(newLine(mine || why ? line : unsure(line, sure.id, text, state, language))); }
       // the controls whose everyday words are nearest, each a button that opens it
-      const close = why ? [] : nearest(text);
+      const close = why ? [] : [...new Set([entryAt(to?.place), ...nearest(text)].filter(Boolean))].slice(0, 3);
       if (close.length) {
         const help1 = setupNear(text);
         const choose = [...close.map((e) => placeButton(e, language)), ...(help1 && words(help1, state, language) ? [helpButton(help1, language)] : [])];
-        const not = script(language, nothingDone(text)), asks = pick(language, FIXED.oneOfThese);
+        const not = script(language, nothingDone(text)), asks = `${pick(language, FIXED.noAi)}\n${pick(language, FIXED.oneOfThese)}`;
         return keep(newLine({ said: text, text: not ? `${not}\n\n${asks}` : asks, choose, offer: true }));
       }
       // never a bare "set one up first": the nearest help there is, and two more to press
@@ -354,7 +365,8 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
       if (kind === 'chat') return add({ said: text, text: pick(language, FIXED.meant), choose: [{ label: labelled(c.id, c.values, language), do: { action: c.id, values: c.values } }] });
     }
     // a control it named is opened and marked; an id that is not on the list counts as nothing
-    if (chosen.place && entryAt(chosen.place)) return keep(newLine({ said: text, text: pick(language, FIXED.there), show: { place: chosen.place } }));
+    const named = chosen.place ? entryAt(chosen.place) : null;
+    if (named && strict) return keep(newLine({ said: text, text: pick(language, FIXED.there), show: { place: chosen.place } }));
     // a model that names nothing does not lose a question the written help answers for sure
     // only a passage the model was shown: another one may say what is not so here
     const id = !mine ? '' : (chosen.help && found(text, state, 3).some((f) => f.id === chosen.help) ? chosen.help : '') || (chosen.none || chosen.help ? found(text, state, 3).find((f) => f.sure)?.id : '');
@@ -364,7 +376,8 @@ export function makeEngine({ hands, understand, help, now = Date.now }) {       
     }
     // half sure it is about setting up: the model answers, and the help is one press away
     const near = setupNear(text) || topic || (mine ? '' : found(text, state, 3).find((f) => f.sure)?.id);
-    const also = near && words(near, state, language) ? { choose: [helpButton(near, language)], offer: true } : {};
+    const under_ = [...(named ? [placeButton(named, language)] : []), ...(near && words(near, state, language) ? [helpButton(near, language)] : [])];
+    const also = under_.length ? { choose: under_, offer: true } : {};
     if (ABOUT_CANUEVEN.test(text)) return add({ said: text, text: pick(language, FIXED.dontKnow), ...also });
 
     // an ordinary question. What Work IQ found is shown here and given to nothing else: no later step reads a line.
