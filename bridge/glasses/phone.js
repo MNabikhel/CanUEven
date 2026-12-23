@@ -47,7 +47,7 @@ export const ZH = {
   'The glasses are out of reach, so the recording was stopped and thrown away.': '眼镜离得太远，录音已停止并丢弃。', 'The glasses were taken off, so the recording was stopped and thrown away.': '眼镜已摘下，录音已停止并丢弃。',
   // what can be wrong
   [NO_COMPUTER]: '连不上电脑。CanUEven 在电脑上开着吗？电脑没有睡眠吧？手机连的是同一个 Wi-Fi 吗？', "Can't reach the computer.": '连不上电脑。', "This code is old. Scan the one on CanUEven's Home screen.": '这个二维码已失效。请扫描电脑上 CanUEven“主页”里的二维码。',
-  'The computer took too long to answer. It may still be loading the model.': '电脑太久没有回答。它可能还在载入模型。', 'The connection to the computer was lost. Try again.': '和电脑的连接断开了。请再试一次。',
+  'The computer took too long to answer. It may still be loading the model.': '电脑太久没有回答。它可能还在加载模型。', 'The connection to the computer was lost. Try again.': '和电脑的连接断开了。请再试一次。',
   'Work IQ is on, and this connection is not encrypted. In CanUEven on the computer, open Home and scan the code again.': 'Work IQ 开着，但这个连接没有加密。请在电脑上的 CanUEven 里打开“主页”，再扫一次二维码。',
   'No AI is chosen yet. Open Home and choose where the answers come from.': '还没有选择 AI。请打开“主页”，选择由谁来回答。',
   'That is too much for the model to read at once. Ask something shorter, or give the model a longer context length in LM Studio.': '内容太长，模型一次读不完。请问得短一点，或者在 LM Studio 里调大模型的上下文长度。',
@@ -56,10 +56,10 @@ export const ZH = {
   "LM Studio's server isn't answering on the computer. Press Start LM Studio's server on CanUEven's Home screen, or open LM Studio and switch the server on in its Developer tab.": '电脑上的 LM Studio 服务器没有回应。请在 CanUEven 的“主页”里按“启动 LM Studio 的服务器”，或者打开 LM Studio，在 Developer 页里打开服务器。',
   // what a model or a cloud service can fail with
   'The model wrote no answer this time. Try again.': '模型这次没有给出回答，请再试一次。', 'Anthropic is busy right now. Try again in a minute.': 'Anthropic 现在很忙，请过一分钟再试。',
-  "Can't reach Anthropic. Check this PC's internet connection.": '连不上 Anthropic。请检查这台电脑的网络。', 'The model server lists no chat model. Load one in LM Studio.': '没有可用的对话模型。请在 LM Studio 里载入一个。',
+  "Can't reach Anthropic. Check this PC's internet connection.": '连不上 Anthropic。请检查这台电脑的网络。', 'The model server lists no chat model. Load one in LM Studio.': '没有可用的对话模型。请在 LM Studio 里加载一个。',
   // the other reasons the computer gives for not being ready
-  'The model is loading. You can ask already; the first answer takes longer.': '模型正在载入。现在已经可以提问，只是第一个回答要久一点。',
-  'LM Studio could not load the model. Choose a smaller one in CanUEven on the computer, or close some other programs. Then ask again.': 'LM Studio 载入不了这个模型。请在电脑上的 CanUEven 里换一个小一点的模型，或者关掉一些别的程序。然后再问一次。',
+  'The model is loading. You can ask already; the first answer takes longer.': '模型正在加载。现在已经可以提问，只是第一个回答要久一点。',
+  'LM Studio could not load the model. Choose a smaller one in CanUEven on the computer, or close some other programs. Then ask again.': 'LM Studio 加载不了这个模型。请在电脑上的 CanUEven 里换一个小一点的模型，或者关掉一些别的程序。然后再问一次。',
   'The Anthropic account is out of credit. Add credit at Anthropic, or choose LM Studio in Settings.': 'Anthropic 账户没有余额了。请到 Anthropic 充值，或者在“设置”里改用 LM Studio。', 'The Anthropic account is out of credit. Add credit at Anthropic, or choose LM Studio in Settings. After adding credit, ask a question, so that CanUEven tries again.': 'Anthropic 账户没有余额了。请到 Anthropic 充值，或者在“设置”里改用 LM Studio。充值后问一个问题，CanUEven 就会再试。', 'Anthropic stopped in the middle of its reply.': 'Anthropic 回答到一半就停了。', 'The OpenAI account is out of credit. Add credit at OpenAI, or choose LM Studio in Settings.': 'OpenAI 账户没有余额了。请到 OpenAI 充值，或者在“设置”里改用 LM Studio。', 'The OpenAI account is out of credit. Add credit at OpenAI, or choose LM Studio in Settings. After adding credit, ask a question, so that CanUEven tries again.': 'OpenAI 账户没有余额了。请到 OpenAI 充值，或者在“设置”里改用 LM Studio。充值后问一个问题，CanUEven 就会再试。', 'OpenAI stopped in the middle of its reply.': 'OpenAI 回答到一半就停了。', 'The model server stopped in the middle of its reply.': '模型服务器回答到一半就停了。', 'LM Studio is starting its server on the computer. This can take a minute. Ask again in a moment.': 'LM Studio 正在电脑上启动服务器。可能要一分钟。请过一会儿再问。',
   'LM Studio is starting its server on the computer. This can take a minute, and there is nothing to press.': 'LM Studio 正在电脑上启动服务器。可能要一分钟，不用按什么。',
   'LM Studio has no chat model yet. Home offers to download one; any chat model from LM Studio works too.': 'LM Studio 里还没有聊天模型。可以在“主页”页下载一个，也可以用 LM Studio 里的任何聊天模型。',

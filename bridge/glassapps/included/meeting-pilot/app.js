@@ -16,7 +16,7 @@ const ZH = {
   meeting: '会议', wait: '正在找你的会议……',
   min: '分钟', sec: '秒', left: '剩余分钟', leftHours: '剩余', hours: '一共', long: '{h}小时', both: '{h}小时{m}分', begun: '{t} 已经开始', leftSec: '秒', over: '超出分钟', until: '到{t}', soon: '分钟后开始', soonHours: '后开始',
   own: '会议开\n多久？', ownSay: '{t}结束', keysPick: '轻点：开始   上滑：加长   下滑：缩短', keysShortest: '轻点：开始   上滑：加长', keysLongest: '轻点：开始   下滑：缩短', keysMeetings: '轻点：开始   上滑：加长   下滑：看会议', keysNext: '轻点：现在开始   滑动：换一个', keysEarly: '滑动：换一个',
-  ask: '要谈\n哪几点？', askSay: '说出每一点，中间说“下一个”。', keysAsk: '轻点：请说   上滑：返回   下滑：跳过', keysAskAgain: '轻点：重新说   滑动：保留', hint: '中间说“下一个”：预算，下一个，招聘', hintOne: '重新说一遍，或者说“删掉”', fix: '改哪一点？', anew: '全部重新说', back: '都对了', keysFix: '轻点：重新说   滑动：下一点', keysAnew: '轻点：说出来   滑动：下一点', keysBack: '轻点：继续   滑动：下一点', nothing: '没有听到。轻点再试。',
+  ask: '要谈\n哪几点？', askSay: '逐条说出要点，每两条之间说“下一个”。', keysAsk: '轻点：请说   上滑：返回   下滑：跳过', keysAskAgain: '轻点：重新说   滑动：保留', hint: '中间说“下一个”：预算，下一个，招聘', hintOne: '重新说一遍，或者说“删掉”', fix: '改哪一点？', anew: '全部重新说', back: '都对了', keysFix: '轻点：重新说   滑动：下一点', keysAnew: '轻点：说出来   滑动：下一点', keysBack: '轻点：继续   滑动：下一点', nothing: '没有听到。轻点再试。',
   then: '接着：{t}', last: '最后一点', all: '都谈完了', allSay: '可以提前结束。', quiet: '还剩5分钟', wrap: '该收尾了', up: '时间到了', few: '最后一分钟',
   keysTick: '轻点：谈完   上滑：撤回   下滑：更多', keysFirst: '轻点：谈完   上滑：修改   下滑：更多', keysUndo: '轻点：看要点   上滑：撤回   下滑：更多', keysNone: '轻点：加上要点   滑动：更多', keysEnd: '轻点：结束   上滑：撤回   下滑：更多', keysOver: '轻点：结束   滑动：更多',
   more: '接下来？', finish: '轻点：结束会议', add: '下滑：再加5分钟', again: '上滑：返回', keysMore: '轻点：结束   上滑：返回   下滑：加5分钟',

@@ -336,7 +336,7 @@ export async function eventsFrom(c, args, ctx, { id = '', signal = ctx.cancel } 
   // one of several did not answer: what the others say is shown, and that it is not all
   const failed = all.find((r) => r.status === 'rejected')?.reason.message ?? '', missing = failed && problem(ctx, failed);
   // the time as the phone writes it
-  for (const e of events) if (!e.allDay && ctx.hour12) { e.at = phoneTime(e.start, { hour12: true }); e.till = phoneTime(e.end, { hour12: true }); }
+  for (const e of events) if (!e.allDay && ctx.hour12) { e.at = phoneTime(e.start, { hour12: true, lang: ctx.lang }); e.till = phoneTime(e.end, { hour12: true, lang: ctx.lang }); }
   return { events, sample: from[0].kind === 'example', old: Math.max(0, ...good.map((g) => g.old ?? 0)), missing, more: good.reduce((n, g) => n + (g.more ?? 0), 0), silent: from.filter((_, i) => all[i].status === 'rejected').map((x) => x.name) };
 }
 const HOUR = 3600000, cut = (t, most) => { const all = [...String(t)]; return all.length > most ? `${all.slice(0, most - 3).join('').trimEnd()}...` : String(t); };
@@ -376,7 +376,7 @@ async function freeAnswer(c, asked, ctx, tail) {
   const next = timed.find((e) => e.start > at);
   if (!busy.length && next?.start < endMoment(asked.end, at)) busy.push(next);
   const name = (e) => cut(e.title, 60);
-  return [...(day === dayText(now) ? [] : [`${dayName(day, ctx.zh)}${ctx.zh ? ' ' : ', '}${phoneTime(at, { hour12: Boolean(ctx.hour12) })}`]),
+  return [...(day === dayText(now) ? [] : [`${dayName(day, ctx.zh)}${ctx.zh ? ' ' : ', '}${phoneTime(at, { hour12: Boolean(ctx.hour12), lang: ctx.lang })}`]),
     busy.length ? say.isBusy(busy.map((e) => [name(e), e.till ?? e.until])) : next ? say.isFree(next.at ?? next.time, name(next)) : say.restFree,
     ...(whole.length ? [say.wholeDay(whole.map(name).join(', '))] : []), ...tail(got)].join('\n');
 }
@@ -479,7 +479,7 @@ export function datesIn(text, now = Date.now()) {
   }
   return [...out].slice(0, 3).map(([k, v]) => `"${k}" is ${v}`).join(', ');
 }
-const lentTo = (ctx) => ({ say: words(ctx), offer, asTodo, WHEN, daysOf, dayName, dates: datesIn, clock: (m) => (ctx.hour12 ? phoneTime(new Date(`${m.day}T${m.time}`).getTime(), { hour12: true }) : m.time) });
+const lentTo = (ctx) => ({ say: words(ctx), offer, asTodo, WHEN, daysOf, dayName, dates: datesIn, clock: (m) => (ctx.hour12 ? phoneTime(new Date(`${m.day}T${m.time}`).getTime(), { hour12: true, lang: ctx.lang }) : m.time) });
 
 /** A sentence for the screen or the glasses; anything not made for a person is not shown. */
 const told = (e) => (e.status ? e.message : 'That did not work. Try again.');

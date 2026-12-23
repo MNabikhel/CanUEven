@@ -42,7 +42,7 @@ const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 
 export function dayOf(at, now, lang = 'en') {
   const then = new Date(at), today = new Date(now), before = new Date(now), w = inLanguage(WORDS, lang);
   before.setDate(before.getDate() - 1);
-  const time = timeText(at);
+  const time = timeText(at, { lang });
   if (then.toDateString() === today.toDateString()) return w.today.replace('{t}', time);
   if (then.toDateString() === before.toDateString()) return w.yesterday.replace('{t}', time);
   const week = new Date(now); week.setDate(week.getDate() - 6); week.setHours(0, 0, 0, 0);

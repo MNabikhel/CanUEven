@@ -60,8 +60,8 @@ export const SAYINGS = [
     id: 'free', group: 'mine', by: 'connect', needs: 'no workiq',
     words: {
       en: { title: 'Find a time to meet', about: 'Three free times out of your calendar. Then narrow it: "not on Friday", "only mornings".', say: ['Find an hour this week', 'When am I free tomorrow?', 'When can we meet next week?'] },
-      zh: { title: '找见面的时间', about: '从你的日历里找出三个空档。还可以接着说：“不要周五”“只要上午”。', say: ['这周哪里能空出一小时？', '我明天什么时候有空？', '我们下周什么时候能见面？'] },
-      'zh-Hant': { title: '找見面的時間', about: '從你的日曆裡找出三個空檔。還可以接著說：「不要週五」「只要上午」。', say: ['這週哪裡能空出一小時？', '我明天什麼時候有空？', '我們下週什麼時候能見面？'] },
+      zh: { title: '找见面的时间', about: '从你的日历里找出三个空档。还可以接着说：“不要周五”“只要上午”。', say: ['这周什么时候能空出一小时？', '我明天什么时候有空？', '我们下周什么时候能见面？'] },
+      'zh-Hant': { title: '找見面的時間', about: '從你的日曆裡找出三個空檔。還可以接著說：「不要週五」「只要上午」。', say: ['這週什麼時候能空出一小時？', '我明天什麼時候有空？', '我們下週什麼時候能見面？'] },
     },
   },
   {
@@ -188,8 +188,8 @@ export const SAYINGS = [
     id: 'shape', group: 'learn', by: 'shape', needs: 'no workiq',
     words: {
       en: { title: 'See how something works', about: 'A picture that grows: how it works, its stages, its history. The AI writes it and can be wrong.', say: ['How does rain form?', 'What are the stages of buying a house?', 'The life cycle of a butterfly'] },
-      zh: { title: '看懂一件事', about: '一张会长大的图：怎么工作、有哪些阶段、有什么历史。由 AI 编写，可能有错。', say: ['雨是怎么形成的？', '买房有哪些步骤？', '柏林的历史'] },
-      'zh-Hant': { title: '看懂一件事', about: '一張會長大的圖：怎麼工作、有哪些階段、有什麼歷史。由 AI 編寫，可能有錯。', say: ['雨是怎麼形成的？', '買房有哪些步驟？', '柏林的歷史'] },
+      zh: { title: '看懂一件事', about: '一张逐步展开的图：怎么工作、有哪些阶段、有什么历史。由 AI 编写，可能有错。', say: ['雨是怎么形成的？', '买房有哪些步骤？', '柏林的历史'] },
+      'zh-Hant': { title: '看懂一件事', about: '一張逐步展開的圖：怎麼工作、有哪些階段、有什麼歷史。由 AI 編寫，可能有錯。', say: ['雨是怎麼形成的？', '買房有哪些步驟？', '柏林的歷史'] },
     },
   },
   {

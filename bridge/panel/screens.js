@@ -73,7 +73,7 @@ export const ZH = {
   'Speech is always turned into text on this computer: no audio is sent.': '语音总是在这台电脑上转成文字：不会发送声音。', 'Speech is turned into text by the command you set up (STT_CMD).': '语音由你设置的命令（STT_CMD）转成文字。', 'Speech is turned into text on another computer in your network.': '语音在你网络里的另一台电脑上转成文字。',
   'The disk is full. Free some space, then try again.': '磁盘已满。请先腾出一些空间，然后再试。', 'An API key has no spaces in it. Paste it again.': 'API 密钥里没有空格。请重新粘贴。', 'That key has a character in it that no key has, often a quote mark from a chat or a document. Copy it again.': '这个密钥里有密钥不会有的字符，常常是从聊天或文档里带来的引号。请重新复制。', 'That token has a character in it that no token has, often a quote mark from a chat or a document. Copy it again.': '这个令牌里有令牌不会有的字符，常常是从聊天或文档里带来的引号。请重新复制。',
   "The API key has characters that can't be used, or is too long.": 'API 密钥里有不能用的字符，或者太长。',
-  'The settings were saved again from another window while this change was being checked, so this change was not saved. Reload this page to see the settings as they are now (or close it and open CanUEven again), then save again if something is still missing.': '检查这个更改时，另一个窗口又保存了设置，所以这个更改没有保存。请重新载入这个页面，查看现在的设置（或者关闭页面，再打开 CanUEven）。如果还缺什么，请再保存一次。',
+  'The settings were saved again from another window while this change was being checked, so this change was not saved. Reload this page to see the settings as they are now (or close it and open CanUEven again), then save again if something is still missing.': '检查这个更改时，另一个窗口又保存了设置，所以这个更改没有保存。请重新加载这个页面，查看现在的设置（或者关闭页面，再打开 CanUEven）。如果还缺什么，请再保存一次。',
 };
 /** Lines that come with something in them already. */
 export const FORMS = {
@@ -91,10 +91,10 @@ export const FORMS = {
   'I understand. Send questions to {c}.': '我明白。把问题发送给 {c}。', 'Checking with {c}...': '正在向 {c} 核对……', 'Speech goes over the internet to {a} (STT_URL), to be turned into text.': '语音会通过互联网发送到 {a}（STT_URL），在那里转成文字。',
   'From anywhere: {a}': '在任何地方：{a}', 'From anywhere, with the VPN on: {a}': '在任何地方，打开 VPN：{a}', 'Same Wi-Fi: {a}': '同一个 Wi-Fi：{a}',
   'Questions go to {c}': '问题会发送到 {c}', 'Try {n} on this computer': '在这台电脑上试用{n}', 'CanUEven has stopped. {h}': 'CanUEven 已停止。{h}',
-  'LM Studio is downloading {m}: {p}. It is loaded by itself when it is here.': 'LM Studio 正在下载 {m}：{p}。下载好会自动载入。', 'Download {m} ({n} GB)': '下载 {m}（{n} GB）',
+  'LM Studio is downloading {m}: {p}. It is loaded by itself when it is here.': 'LM Studio 正在下载 {m}：{p}。下载好会自动加载。', 'Download {m} ({n} GB)': '下载 {m}（{n} GB）',
   // how far it is ({p} above): the longer ones first
   '{g} of {t} GB, about {n} minutes left': '已下载 {g}，共 {t} GB，大约还要 {n} 分钟', '{g} of {t} GB, about a minute left': '已下载 {g}，共 {t} GB，大约还要 1 分钟', '{g} of {t} GB': '已下载 {g}，共 {t} GB',
-  "A good fit for this computer's {n} GB of memory. LM Studio downloads it from its own catalogue, and CanUEven loads it when it is here. Any other chat model works too: download it in LM Studio's Discover tab.": '适合这台电脑的 {n} GB 内存。LM Studio 会从自己的目录下载，下载好后 CanUEven 会载入它。也可以在 LM Studio 的 Discover 页下载别的聊天模型。',
+  "A good fit for this computer's {n} GB of memory. LM Studio downloads it from its own catalogue, and CanUEven loads it when it is here. Any other chat model works too: download it in LM Studio's Discover tab.": '适合这台电脑的 {n} GB 内存。LM Studio 会从自己的目录下载，下载好后 CanUEven 会加载它。也可以在 LM Studio 的 Discover 页下载别的聊天模型。',
   // 'Ready, ...' of the model and of the hearing, with what comes after it
   'Ready, {w}. {r}': '就绪，{w}。{r}', 'Ready, at {c}, over the internet': '就绪，在 {c}，通过互联网',
   'The last question could not use it. {e}': '上一个问题没有用上它。{e}',
@@ -106,7 +106,7 @@ export const HEARD = { English: '英语', Mandarin: '普通话', 'English or Man
 // The way from the phone's camera to the Even app, and the connections of this computer
 Object.assign(ZH, {
   "New here? Scan the code with the phone's camera first. The page it opens says what to do next.": '第一次用？先用手机的相机扫描二维码。打开的页面会告诉你下一步做什么。',
-  'A VPN is on here. Some work VPNs keep other devices out. If the phone cannot connect, that may be why: ask IT.': '这台电脑开着 VPN。有些公司的 VPN 不让其他设备连进来。如果手机连不上，原因可能就在这里：请问 IT。',
+  'A VPN is on here. Some work VPNs keep other devices out. If the phone cannot connect, that may be why: ask IT.': '这台电脑开着 VPN。有些公司的 VPN 不让其他设备连进来。如果手机连不上，原因可能就在这里：请咨询 IT 部门。',
   "Your phone's browser reached this computer, so the Wi-Fi and the firewall let it through. In the Even app, open Even Hub and scan the code there. On an iPhone, also check Settings, Privacy & Security, Local Network: the Even app must be allowed.": '手机的浏览器连上了这台电脑，所以 Wi-Fi 和防火墙都没有问题。请在 Even 应用里打开 Even Hub，在那里扫描二维码。如果是 iPhone，还要看看“设置”“隐私与安全性”“本地网络”：必须允许 Even 应用。',
   "Your phone's browser reached this computer, so the connection works. In the Even app, open Even Hub and scan the code there.": '手机的浏览器连上了这台电脑，所以连接没有问题。请在 Even 应用里打开 Even Hub，在那里扫描二维码。',
 });

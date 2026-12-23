@@ -20,7 +20,7 @@ export function simplified(text) {
   // and words that differ, not only characters: those the screens have their own for in Taiwan, turned back
   const chars = (t) => [...String(t)].map((c) => back.get(c) ?? c).join('');
   words ??= [['行事曆', '日历'], ['介面', '界面'], ['應用程式', '应用'], ...TAIWAN.toReversed().map(([mainland, taiwan]) => [taiwan, mainland])].map(([from, to]) => [chars(from).toLowerCase(), chars(to)])
-    .filter(([from, to]) => from !== to && from.length > 1 && !/^(?:文件|锁定|方案|相机|终端|通过|授权)/u.test(from));   // those are said in the mainland too
+    .filter(([from, to]) => from !== to && from.length > 1 && !/^(?:文件|锁定|方案|相机|终端|通过|授权|目前|取得)/u.test(from));   // those are said in the mainland too
   return words.reduce((t, [from, to]) => t.split(from).join(to), chars(text ?? ''));
 }
 
