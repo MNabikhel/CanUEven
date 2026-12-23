@@ -199,13 +199,25 @@ test('the calendar and the to-do list obey their switch also when they are asked
 test('a to-do as one of two orders: the same switch and the same question as for that order alone', async () => {
   await c.addExample();
   try {
-    for (const q of ['Add milk to my to-do list and set a timer for three minutes', 'Set a timer for three minutes and add milk to my to-do list', '把牛奶加到我的待办清单，然后计时三分钟']) {
+    for (const q of ['Add milk to my to-do list and set a timer for three minutes', 'Set a timer for three minutes and add milk to my to-do list', 'Put milk on my to-do list and set a timer for three minutes', '把牛奶加到我的待办清单，然后计时三分钟']) {
       const zh = /牛奶/.test(q), alone = await say(zh ? '把牛奶加到我的待办清单' : 'Add milk to my to-do list'), r = await say(q), [one] = r.tool.next, { id, ...was } = alone.tool, { id: other, ...is } = one;
       assert.deepEqual(is, was, q); assert.equal(is.todo.do, 'add');
       setUse(folder, 'service:example', false);
       const off = await say(q);
       assert.match(off.reply, zh ? /Sample[^\n]*已关闭/ : /Switched off for the assistant: Sample/, q); assert.deepEqual(off.tool.also.map((t) => t.kind), ['timer'], `not on a list of our own: ${q}`); assert.deepEqual(off.tool.next, []);
       setUse(folder, 'service:example', true); assistant.forget('new');
+    }
+  } finally { await c.remove('example'); }
+});
+test('"put" on the to-do list beside an order that is not understood: the connected list, as for "add"', async () => {
+  await c.addExample();
+  try {
+    for (const off of [false, true]) {
+      setUse(folder, 'service:example', !off);
+      const r = await say('put bread on my to-do list and set a timer'), t = r.tool;
+      assert.deepEqual(t.also, [], 'not on a list of our own');
+      if (off) assert.match(r.reply, /Switched off for the assistant: Sample/); else assert.equal(t.next[0].todo.text, 'Bread');
+      assistant.forget('new');
     }
   } finally { await c.remove('example'); }
 });

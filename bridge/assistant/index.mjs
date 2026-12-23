@@ -17,6 +17,7 @@ import { words } from './say.mjs';
 import { glassApps } from '../features/glassapps.mjs';
 import { connectorsFor } from '../connectors/index.mjs';
 import { flat } from '../features/connect-service.mjs';
+import { todoRequest } from '../features/connect.mjs';
 import { readKept } from '../features/kept.mjs';
 import { listPapers } from '../features/papers.mjs';
 
@@ -47,7 +48,7 @@ async function waysOf(part, ctx, may, before = {}, how = {}) {
   const named = before.app ? await byApp(part, c, { ...opts, app: before.app }) : [];
   const own = named.length ? null : await byRule(part, c, may, { ...how, it: before.about });
   if (own?.opens) return [own];
-  const app = named.length ? named : await byApp(part, c, opts), service = app.length ? null : await byService(part, c, may);
+  const app = named.length ? named : await byApp(part, c, opts), service = (todoRequest(part) ? !app.some((a) => a.named) : !app.length) ? await byService(part, c, may) : null;
   // "add milk to my to-do list" is for the connected one; an app that listens for the whole sentence comes before a guess of ours
   const all = [...app.filter((a) => a.named), ...(service ? [service] : []), ...(own ? [own] : []), ...app.filter((a) => !a.named)];
   if (all.length) return all;
