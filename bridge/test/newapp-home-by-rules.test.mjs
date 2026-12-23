@@ -82,7 +82,7 @@ test('a clock time already past adds nothing and asks', async () => {
 });
 
 test('no leaving time said: none shown, asked for once; once said it is kept for other days', async () => {
-  for (const [lang, ask, never, say] of [['en', 'When do you want to leave? Say: leave at six', /before|past|\bover\b|spare|6:00|18:00/, 'leave at six'], ['zh', '打算几点走？说：六点下班', /超时|富余|比\d|18:00/, '六点下班'], ['zh-Hant', '打算幾點走？說：六點下班', /超時|富餘|比\d|18:00/, '六點下班']]) {
+  for (const [lang, ask, never, say] of [['en', 'When do you want to leave? Swipe to +, tap', /before|past|\bover\b|spare|6:00|18:00/, 'leave at six'], ['zh', '打算几点走？滑到＋轻点说', /超时|富余|比\d|18:00/, '六点下班'], ['zh-Hant', '打算幾點走？滑到＋輕點說', /超時|富餘|比\d|18:00/, '六點下班']]) {
     const a = await started({ own: [own('s', 'Slides', 30)] }, lang);
     assert.equal(lower(a), ask);
     assert.doesNotMatch(a.text.replace(ask, ''), never, lang);

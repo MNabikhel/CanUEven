@@ -10,7 +10,7 @@ const WORDS = {
  choices: ['Done', 'Start', '15 min longer', '15 min shorter', 'Not today', 'Back'], planned: 'planned {t}', running: 'running', not: 'Not ticked off.', home: '{t} (counted {now})', wait: 'Looking at your day...',
  added: 'Added: {t}', leaves: 'You leave at {t}', see: 'Tap to see your home time', ask: 'When can you go home?',
  del: 'Delete', isDone: '{name}: done?', keysUp: 'Tap: done   Up: 15 min more', tomorrow: 'Not for today: kept for tomorrow', other: 'Home By only plans today and tomorrow', later: 'A leaving time is only for today', heard: 'Heard: “{t}”. Nothing added.',
- ask2: 'When do you want to leave? Say: leave at six', sure: 'Leave at {t}?', onNext: ' tomorrow', keysOther: 'Tap: yes   Swipe: other time', which2: 'Say the time with am or pm: leave at 6 pm', keysSure: 'Tap: yes   Swipe: no, it is a task', notTaken: 'Not taken: {t}', ticked: 'Done: {name}', appt: 'Appointment', passed: '{t} is already past today. Nothing added. When is it?', apptLater: 'A set time is only kept for today. Nothing added.', which: '“{a}” or “{b}”? Say the full name. Nothing ticked off.',
+ ask2: 'When do you want to leave? Swipe to +, tap', sure: 'Leave at {t}?', onNext: ' tomorrow', keysOther: 'Tap: yes   Swipe: other time', which2: 'Say the time with am or pm: leave at 6 pm', keysSure: 'Tap: yes   Swipe: no, it is a task', notTaken: 'Not taken: {t}', ticked: 'Done: {name}', appt: 'Appointment', passed: '{t} is already past today. Nothing added. When is it?', apptLater: 'A set time is only kept for today. Nothing added.', which: '“{a}” or “{b}”? Say the full name. Nothing ticked off.',
  },
  zh: {
  by: '可以下班', about: '大约做完', noCal: '预计做完', sample: '下班时间（示例）', asOf: '{t} 的数据', over: '超时{t}', past: '{l}走|超出{t}', before: '{l}走|富余{t}', right: '{l}走|刚刚好', done: '今天做完了', min: '{n}分钟', hours: '{h}小时{m}分钟', whole: '{h}小时',
@@ -20,7 +20,7 @@ const WORDS = {
  choices: ['做完了', '现在开始', '多15分钟', '少15分钟', '今天不做', '返回'], planned: '安排在 {t}', running: '进行中', not: '没能勾掉。', home: '{t}（{now} 算的）', wait: '正在看今天的安排……',
  added: '已加上：{t}', leaves: '记下了：打算{t}走', see: '轻点看几点能下班', ask: '几点能下班？',
  del: '删除', isDone: '{name}做完了吗？', keysUp: '轻点：做完了   上滑：再给15分钟', tomorrow: '不算今天：已留到明天', other: '几点下班只排今天和明天', later: '下班时间只记今天的', heard: '听到的是“{t}”，什么也没添加。',
- ask2: '打算几点走？说：六点下班', sure: '{t}走吗？', onNext: '（明天）', keysOther: '轻点：是   滑动：换个时间', which2: '说时间时加上上午或下午：下午六点下班', keysSure: '轻点：是   滑动：不，是一件事', notTaken: '没记下：{t}', ticked: '做完了：{name}', appt: '约会', passed: '今天{t}已经过了，什么也没添加。是几点？', apptLater: '定好时间的事只记今天的，什么也没添加。', which: '是“{a}”还是“{b}”？请说全名。什么也没勾掉。',
+ ask2: '打算几点走？滑到＋轻点说', sure: '{t}走吗？', onNext: '（明天）', keysOther: '轻点：是   滑动：换个时间', which2: '说时间时加上上午或下午：下午六点下班', keysSure: '轻点：是   滑动：不，是一件事', notTaken: '没记下：{t}', ticked: '做完了：{name}', appt: '约会', passed: '今天{t}已经过了，什么也没添加。是几点？', apptLater: '定好时间的事只记今天的，什么也没添加。', which: '是“{a}”还是“{b}”？请说全名。什么也没勾掉。',
  },
 };
 const PLAIN = '换时间历据会议务临进连还点计划动说项删选择轻标记过办单听钟预邮长现开没结对认开终设气试应该约数余话确来么几刚户电灯评审独谈报销吗给经请', FULL = '換時間曆據會議務臨進連還點計劃動說項刪選擇輕標記過辦單聽鐘預郵長現開沒結對認開終設氣試應該約數餘話確來麼幾剛戶電燈評審獨談報銷嗎給經請';
@@ -507,9 +507,9 @@ const apptOf = (d, id) => d.meetings.find((m) => m.own === id);
 function appointment(g, d, a) {
  const about = [`${clock(a.start)} - ${clock(a.end)}`, span(a.end - a.start), ...(a.guess ? [w.guess] : [])].join(w.comma), choices = [w.del, w.choices[5]];
  const home = plan(now, d.leave, d.meetings.filter((m) => m !== a), d.tasks).finish;
- return put(g, { words: `${short(a.title, 40)}\n${about}\n> ${choices[at]}\n${w.by} ${clock(at ? d.finish : home)}`, bottom: w.keysPick },
+ return put(g, { words: `${short(a.title, 40)}\n${about}\n> ${choices[at]}\n${w.noCal} ${clock(at ? d.finish : home)}`, bottom: w.keysPick },
  [name(a.title), D.quiet(about, X, 74, 20, { room: 360 }), ...D.choice(choices, at, 102),
- D.quiet(w.by, 560, 108, 20, { align: 'right' }), D.T(clock(at ? d.finish : home), 560, 154, 60, { align: 'right', room: 260 })]);
+ D.quiet(w.noCal, 560, 108, 20, { align: 'right' }), D.T(clock(at ? d.finish : home), 560, 154, 60, { align: 'right', room: 260 })]);
 }
 function task(g, d) {
  const t = d.tasks.find((x) => x.id === open), a = !t && apptOf(d, open);
@@ -517,9 +517,9 @@ function task(g, d) {
  if (!t) { open = null; return draw(g); }
  const first = d.pieces.find((p) => p.id === open), about = [span(t.min * MIN), ...(t.guess ? [w.guess] : []), t.running ? w.running : first ? say(w.planned, { t: clock(first.start) }) : ''].filter(Boolean).join(w.comma);
  const home = after(d, actOf(t, at)), late = Math.round((home - d.leave) / MIN), means = oneLine(howFar(d, late));
- return put(g, { words: `${short(t.name || w.task, 40)}\n${about}\n> ${choicesFor(t)[at]}\n${w.by} ${clock(home)}`, bottom: w.keysPick },
+ return put(g, { words: `${short(t.name || w.task, 40)}\n${about}\n> ${choicesFor(t)[at]}\n${w.noCal} ${clock(home)}`, bottom: w.keysPick },
  [name(t.name || w.task), D.quiet(about, X, 74, 20, { room: 360 }), ...D.choice(choicesFor(t), at, 102),
- D.quiet(w.by, 560, 108, 20, { align: 'right' }), D.T(clock(home), 560, 154, 60, { align: 'right', room: 260 }), ...(means ? [(late > 0 ? D.T : D.quiet)(means, 560, 204, 24, { align: 'right' })] : [])]);
+ D.quiet(w.noCal, 560, 108, 20, { align: 'right' }), D.T(clock(home), 560, 154, 60, { align: 'right', room: 260 }), ...(means ? [(late > 0 ? D.T : D.quiet)(means, 560, 204, 24, { align: 'right' })] : [])]);
 }
 async function choose(g, i, spoken = false) {
  if (apptOf(day(), open)) {
