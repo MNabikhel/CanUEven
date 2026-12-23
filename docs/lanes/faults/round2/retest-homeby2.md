@@ -84,3 +84,34 @@ Test fixture only (not the rig), stand-ins, no glasses.
 - Little: "okay / so / well I leave at six" by tap add a task "Okay" / "So" / "Well" (held does not).
   开会六点下班 and "budget review leave at six" ask (no length).
 - Plain forms: all still set (七点 asks, as before).
+
+## Retest of 81cf310a ("anything left over beside a leaving time is asked")
+
+Test fixture only, stand-ins, no rig, no glasses.
+
+### 40 more new sentences (20 meant, 20 not), tap, 3:00 PM
+
+**Set right 15, asked 10, set wrongly 14, nothing changed 1.**
+
+- Meant: 15 set right, 4 asked ("I knock off at five", "I'm heading off at half six", 五点一刻下班, 我要五点半走),
+  1 wrong ("clocking out at six" becomes a task, the leaving time is not set).
+- Not meant: 13 make a task nobody asked for (ferry, "my daughter finishes at five", library, dinner, match, sun,
+  地铁十一点停运, 我妈六点到家, 客户五点来取狗, 快递六点前到, 会议五点结束, 银行四点半关门; "when does the gym close,
+  six" makes two), 6 ask (Priya, the dog, the van, "I never leave at six", 上周我七点下班, 她八点走), 1 nothing.
+- No unmeant sentence set the leaving time, and held speech wrote nothing wrong.
+
+### Doubts after the time (10:30 PM)
+
+- Gone: possibly, we'll see, inshallah, fingers crossed, or later, I hope; 六点下班，可能 / 也许 / 不一定 / 看情况 /
+  大概吧 / 我猜. All ask, with no task. "if the groom is done" changes nothing.
+- Still set without asking: "I should leave at six", "I want to leave at six", "leave at six?", 六点下班吧(?).
+- By tap, "okay / so I leave at six" now ask (held sets). No "Okay" task any more.
+
+### The four A LOT of homeby-60 (6 January, 1:10 PM)
+
+- #14 我老公七点才下班: gone (asks, no task).
+- #54 小李五点走，我六点走: gone (asks 6:00 PM, no task).
+- #23 "quarter past five, no, quarter to": **half.** No task and nothing set, but it asks about 5:15, the time
+  taken back, not 4:45.
+- #21 "maybe a de-shed, half an hour, or maybe not": **still there, A LOT.** By tap it adds "Maybe a de shed" 30
+  and "Or maybe not" 30 (guess). Held, Home By does not take it.
