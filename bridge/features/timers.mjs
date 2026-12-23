@@ -81,7 +81,9 @@ const DIGITS = String.raw`(0?[1-9]|1\d|2[0-3]|00)([0-5]\d)`;
 const TIME_PLACE = new RegExp(String.raw`(\b(?:remind me (?:(?:today|tonight|tomorrow|on (?:mon|tues|wednes|thurs|fri|satur|sun)day) )?at|(?:alarm|reminder) (?:at|for(?! (?:19|20)\d\d(?! ?[ap]\.? ?m\b)))|wake me (?:up )?at)) ` + DIGITS
   + String.raw`(?=$|[.!?,]*$|,? (?:[ap]\.? ?m\b|to\b|about\b|that\b|and\b|today\b|tonight\b|tomorrow\b|on (?:mon|tues|wednes|thurs|fri|satur|sun)day\b|please\b))`, 'gi');
 const BEFORE_AM = new RegExp(String.raw`(\b(?:at|for)) ` + DIGITS + String.raw`(?=,? ?[ap]\.? ?m\b)`, 'gi');
-export const withColon = (text) => (/\b(?:remind|reminder|alarm|wake me)\b/i.test(String(text ?? '')) ? String(text).replace(TIME_PLACE, '$1 $2:$3').replace(BEFORE_AM, '$1 $2:$3') : text);
+// "cancel my alarm for 930" names one by what it says: nothing in it is rewritten
+const CALLS_OFF = /^\s*(?:(?:ok|okay|please|hey|can you|could you|would you)[,. ]+)*(?:cancel|stop|delete|remove|clear|turn off|switch off)\b/i;
+export const withColon = (text) => (/\b(?:remind|reminder|alarm|wake me)\b/i.test(String(text ?? '')) && !CALLS_OFF.test(String(text)) ? String(text).replace(TIME_PLACE, '$1 $2:$3').replace(BEFORE_AM, '$1 $2:$3') : text);
 
 export function timerRequest(text) {
   text = withColon(text);
@@ -328,7 +330,8 @@ const ZH_NO_TIME = `(?!一点(?!${ZH_REST}|${ZH_ACTION}))(?!(?:\\d{1,2}|[一二�
 const ZH_ASKS = /(?:提醒|叫)我的(?:话|話|时候|時候)|(?:铃声|鈴聲|歌曲?)(?:推荐|推薦)|(?:谁|誰|什么|的(?:人|事|事情|原因|声音|聲音))$|的(?:人)?是|(?:都|也)[没沒]/u;   // the first two: talk about reminding, not an order
 const ZH_CLOCKS = [`^(?:设定|设置?|定|开|来)?(?:一)?(?:个)?${ZH_CLOCK}的?闹钟$`, `^(?:设定|设置?|定|开|来)?(?:一)?(?:个)?闹钟[，, ]*(?:到)?${ZH_CLOCK}$`, `^(?:在)?${ZH_CLOCK}(?:的时候)?[，, ]*(?:提醒|叫醒|叫)我.*$`, `^(?:提醒|叫醒|叫)我(?:在|${ZH_NO_TIME})${ZH_CLOCK}.*$`].map((r) => new RegExp(r, 'u'));
 const ZH_SET = '(?:设定|设置?|定|加|新建|添加)(?:一)?(?:个)?';
-const zhWhich = (words) => (/^(?:所有|全部)/u.test(words) ? { all: true } : /^(?:我|那个|这个)?$/u.test(words) ? {} : which(words.replace(/^(?:我的|那个|这个)/u, '')));
+// "给计时器加五分钟": the word for a timer is no name of one
+const zhWhich = (words) => (/^(?:所有|全部)/u.test(words) ? { all: true } : /^(?:我的|我|那个|这个)?(?:计时器?|定时器?|倒计时|倒数计时|闹钟)?$/u.test(words) ? {} : which(words.replace(/^(?:我的|那个|这个)/u, '')));
 /** The time in a Chinese sentence that has one, what it is for, as it was said, and whether it is an alarm. */
 function zhClock(s, said) {
   if (ZH_ASKS.test(s) || /(?:[为為]什|怎[么麼]|如何|多少|哪|[谁誰]|[吗嗎]$|[过過]我)/u.test(s)) return null;

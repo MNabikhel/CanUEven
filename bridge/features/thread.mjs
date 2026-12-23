@@ -7,6 +7,8 @@
 // Only the person's own words are remembered (the name of a timer, what they put on a list, what a reminder is about),
 // never anything from an answer, from Work IQ or from a connected service, and none of it reaches a model: what is
 // said again in full words is offered to features only.
+import { thing } from '../talk/things.mjs';
+import { things } from '../talk/on-list.mjs';
 import { reminderRequest } from './reminders.mjs';
 import { toolOff, offSaid } from './off.mjs';
 import { glassApps } from './glassapps.mjs';
@@ -69,6 +71,13 @@ const AGAIN = /^(?:open (?:it|that)(?: again| back up)?|(?:再|重新)(?:打开|
 const WHEN = /^(?:when (?:is (?:it|that)(?: again)?|was (?:it|that))|(?:是)?(?:什么时候|什麼時候|几点|幾點)(?:来着|來著)?)$/u;
 // "and bread too", "还要鸡蛋": what is added is said, the list is not
 const AND_TOO = [/^(?:and|oh and|also) (?!(?:.*\b)?(?:good|thank|thanks|bye|love|sorry|luck|me|you|him|her|us|i|it|that|this|them|one|so|then|now|today|tonight|tomorrow|what|how|why|when|is|are)\b)([\p{L}\d' -]{2,30}?),? (?:too|as well)$/u, /^(?:再加|还要|還要|还有|還有)(?!.*(?:别|別|其他|多|就|等|几|幾|谢|謝|吗|嗎|呢|么|麼|什|分|秒|小时|小時|钟|鐘|一[点點下]|它|那|这|這))([\p{Script=Han}\d]{1,8})$/u];
+// "and we need lemons too", 还要买面包: the line is lemons, 面包. What it cannot tell is left as it was said.
+function bare(line) {
+  const en = /^(?:also )?we(?:'ll)? (?:also |still )?need (?:to (?:get|buy|pick up) )?(?:(?:some|an?|the|more) )?(.+)$/.exec(line)?.[1];
+  if (en) return things(en) ? en : line;
+  const zh = /^多?[买買](?:一?[点點]儿?|些)?(.+)$/u.exec(line)?.[1];       // only what everybody buys: 买车 can be the thing to do
+  return zh && thing(zh.replace(/^(?:[一二两兩三四五六七八九十半\d]+)[个個盒瓶包斤袋箱块塊罐条條把]/u, '')) >= 0 ? zh : line;
+}
 const first = (res, s) => { for (const r of res) { const got = r.exec(s); if (got) return got.slice(1).filter((x) => x !== undefined); } return null; };
 
 /** The name of a thing, to ask about it. */
@@ -182,7 +191,7 @@ export function follow(text, ctx) {
     return { ask: which(here, a, b) };
   }
   if (READ.test(s)) return t.kind === 'list' ? { say: zh ? '显示清单' : 'show my list' } : null;
-  if (t.kind === 'list' && (got = first(AND_TOO, s))) return { say: zh ? `把${got[0]}加到清单里` : `add ${got[0]} to my list` };
+  if (t.kind === 'list' && (got = first(AND_TOO, s))) { const line = bare(got[0]); return { say: zh ? `把${line}加到清单里` : `add ${line} to my list` }; }
   if (AGAIN.test(s) && t.kind === 'app') { const name = appName(t, here); return name ? { say: zh ? `打开${name}` : `open ${name}` } : null; }
   if (WHEN.test(s) && t.kind === 'reminder') return { say: zh ? '我有哪些提醒' : 'what are my reminders' };
   return null;
