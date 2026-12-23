@@ -408,7 +408,10 @@ Nothing is connected until you do it, one at a time.
   the assistant may use** you switch off what it should leave alone. That holds for connected
   services, for "Brief me", for "what do I have about ..." when it looks in more than your notes,
   for several orders in one sentence and for what a model picks: what is off is then not looked in
-  and not changed, also not through an app that works with it. **The switches do not yet hold
+  and not changed, also not through an app that works with it. A change to an app that is being
+  made when you switch that app off stops there, and so does a cloud service's work on an app when
+  Work IQ is switched on: nothing more is sent. What was sent before is with that company.
+  **The switches do not yet hold
   everywhere.** One order said on its own on the glasses or the phone still reaches your notes,
   papers, timers and checklists, and still opens an app. An app that is switched off still listens
   for its sentences. An app you open still uses its service.

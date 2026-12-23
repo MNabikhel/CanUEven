@@ -277,7 +277,7 @@ async function sure(ctx, { ask, choices, right }) {
 const text = (s, most) => [...(typeof s === 'string' ? s : '')].slice(0, most).join('').trim();
 // A sentence that begins with cancel, stop, turn off, 取消 … never starts a timer, whatever stands after it
 const STOPS = /^(?:(?:please|can you|could you|would you|will you|ok|okay)[, ]+)*(?:cancel|stop|delete|remove|turn off|switch off|kill|clear)(?! ?watch)\s+(.+?)(?: please)?$|^(?:请|帮我|麻烦|可以|能不能|能)*(?:取消|关掉|关闭|删掉|删除|停掉|停止)(?:一下)?(.+?)[吧啊]?$|^(?:请|帮我)?把(.+?)(?:给我?)?(?:取消|关掉|删掉|删除|停掉)[了吧]?$/i;
-export const stopped = (text) => { const m = STOPS.exec(String(text ?? '').trim().replace(/[.!?。！？\s]+$/u, '')), rest = m && (m[1] ?? m[2] ?? m[3]); return rest && !/[,;，；]|\b(?:and|then)\b|然后|再|吗|以后|还能|怎么|会不会/i.test(rest) ? rest : null; };
+export const stopped = (text) => { const m = STOPS.exec(String(text ?? '').trim().replace(/[.!?。！？\s]+$/u, '')), rest = m && (m[1] ?? m[2] ?? m[3]); return rest && !/^(?:它|他|这个|那个|這個|那個|it|that|this|them)$/i.test(rest) && !/[,;，；]|\b(?:and|then)\b|然后|再|吗|以后|还能|怎么|会不会/i.test(rest) ? rest : null; };
 const NUMBERS = { one: 1, two: 2, three: 3, five: 5, ten: 10, fifteen: 15, twenty: 20, thirty: 30, 一: 1, 两: 2, 三: 3, 五: 5, 十: 10, 十五: 15, 二十: 20, 三十: 30 };
 /** What is left of such a sentence when nothing else knew it: the one meant is stopped, or it is said that there is none. */
 export const stopsOnly = {
