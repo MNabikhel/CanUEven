@@ -126,7 +126,7 @@ export const FEATURES = [
   connect,                                 // after sure: "what day is tomorrow" is worked out, "what do I have tomorrow" is looked up
   kept,                                    // after the others: a question about something kept is one only when nothing else wants it
   hears,                                   // after kept: only what none of the others wants goes to an app that listens for it
-  calledOff,                               // "算了" right after an order: after all that may be waiting for that word
+  calledOff,                               // "算了", "never mind" right after an order: after all that may be waiting for that word
   lostReminder,                            // after kept, which has "remind me that ..."; before the AI, which would say that it is done
   aboutStep,                               // after all of them: whatever else is asked while a step is on the display
   aboutShape,

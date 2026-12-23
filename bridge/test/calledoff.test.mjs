@@ -1,4 +1,4 @@
-// "算了" right after an order takes it back, and at any other time it is a question like any other.
+// "算了" or "never mind" right after an order takes it back, and at any other time it is a question like any other.
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -13,7 +13,7 @@ const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'canueven-calledoff-'));
 after(() => fs.rmSync(folder, { recursive: true, force: true }));
 fs.writeFileSync(path.join(folder, 'remembered.json'), JSON.stringify({ on: true, items: [] }));
 const maker = { answering: () => '', current: () => ({ id: '', open: false }), names: () => [], jobs: () => [], job: () => null, news: () => ({ state: 'gone' }), look() {}, passed() {} };
-const ctxFor = (text, more = {}) => ({ text, zh: true, lang: 'zh', typed: false, tools: true, folder, appsFolder: folder, script: (t) => t, about: null, cfg: { workIq: false }, maker, ...more });
+const ctxFor = (text, more = {}) => ({ text, zh: /[\u3400-\u9fff]/.test(text), lang: /[\u3400-\u9fff]/.test(text) ? 'zh' : 'en', typed: false, tools: true, folder, appsFolder: folder, script: (t) => t, about: null, cfg: { workIq: false }, maker, ...more });
 
 /** As server.mjs does it: every sentence is announced, then asked about, then what it did is noted. */
 async function say(text, more) {
@@ -85,4 +85,34 @@ test('the list on the glasses loses just those lines', () => {
   tool.take({ do: 'start', title: '行李', items: ['护照'], lang: 'zh' });
   tool.take({ do: 'drop', items: ['护照'], was: 'start' });
   assert.equal(count(), '购物 (2)', 'the list it took the place of is back');
+});
+
+test('the same in English', async () => {
+  for (const s of ['never mind', 'Nevermind.', 'cancel that', 'Forget that', 'scratch that', 'oh, never mind', 'actually, cancel that please', 'forget it']) assert.ok(cancelWord(s), s);
+  for (const s of ['never mind?', 'never mind the weather', 'cancel my subscription', 'how do I cancel that', 'forget that I said anything about Tom', 'scratch that itch', 'cancel', 'what does never mind mean', 'forget about the meeting']) assert.ok(!cancelWord(s), s);
+
+  const set = await say('set a timer for five minutes');
+  const got = await say('never mind');
+  assert.equal(got.reply, 'OK, that timer is cancelled.');
+  assert.deepEqual(got.tool.instead, [{ seconds: 300, label: set.tool.label }]);
+  assert.equal((await say('never mind')).who, '', 'only once');
+  await say('add milk to the list');
+  assert.equal((await say('scratch that')).tool.do, 'drop');
+  await say('remember that I parked on level 3');
+  assert.equal((await say('forget that')).reply, 'OK, not kept.');
+  await say('set a timer for five minutes');
+  await say('why is the sky blue');
+  assert.equal((await say('cancel that')).who, '');
+
+  // about a note that was kept and shown, "forget that" keeps its own meaning
+  const offer = await say('remember that my passport is in the drawer');
+  await kept.phone['POST kept-yes'](ctxFor(''), { body: { id: offer.tool.id } });
+  assert.equal((await say('forget that')).who, 'kept');
+
+  for (const s of ['set a timer for five minutes, never mind', 'add milk to the list, scratch that', 'remind me at three to call home, cancel that']) {
+    const none = await say(s);
+    assert.equal(none.who, 'calledoff', s);
+    assert.equal(none.tool, undefined, s);
+  }
+  for (const s of ['it is raining, never mind', 'set a timer for five minutes, never mind?', 'how do I cancel a timer, never mind the alarm']) assert.notEqual((await say(s)).who, 'calledoff', s);
 });
