@@ -78,7 +78,7 @@ export async function together({ cloud = false, nodeArgs = [], env = {} } = {}) 
     async down() { tools.down?.(); await settle(); return g.screen(); },
     pass: settle,
     /** Until the screen says it, asking the computer as the glasses do. */
-    async shows(re, s = 20) { for (let i = 0; i < s && !re.test(g.screen()); i++) await settle(1); return re.test(g.screen()); },
+    async shows(re, ms = 20000) { for (const end = Date.now() + ms; !re.test(g.screen()) && Date.now() < end;) await settle(1); return re.test(g.screen()); },
     /** The computer's program ends and starts again; the page on the glasses stays as it is. */
     async restart() { bridge.kill(); await stopped(bridge).catch(() => {}); run(); await up(); },
     async close() { if (bridge.exitCode === null) { bridge.kill(); await stopped(bridge).catch(() => {}); } model.close(); fs.rmSync(dir, { recursive: true, force: true }); },
