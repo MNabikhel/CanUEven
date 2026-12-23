@@ -115,3 +115,23 @@ test('"clear the shopping list" from home asks before it empties', async () => {
   two.take({ ...got.tool, lang: 'en' });
   assert.match(two.screen().join('\n'), /^Delete Shopping list\? 2 things\./);
 });
+
+test('"we are out of milk, call a plumber" writes no line of the rest', async () => {
+  for (const way of WAYS) for (const words of ['we are out of milk, call a plumber', 'we are out of milk, clear the list', 'we are out of milk, any suggestions?', 'we are out of milk, sadly']) {
+    assert.equal((await say(words, { way, lines: ['eggs'] }))?.tool?.add, undefined, `${way}: ${words}`);
+  }
+  for (const [words, add] of [['oh we are out of milk, thanks', ['milk']], ['we are out of milk, eggs and bread too', ['milk', 'bread']], ['we are out of milk, please', ['milk']]]) {
+    assert.deepEqual((await say(words, { lines: ['jam'] }))?.tool?.add?.includes(add[0]), true, words);
+  }
+});
+
+test('"we are out of milk, set a timer for 5 minutes" still sets the timer', async () => {
+  for (const way of WAYS) {
+    const got = await say('we are out of milk, set a timer for 5 minutes', { way, lines: ['eggs'] });
+    assert.match(JSON.stringify(got), /"seconds":300/, way);
+  }
+});
+
+test('加一个任务试试 writes no task', async () => {
+  for (const words of ['加一个任务试试', '加一个任务看看', '加个任务试一下']) assert.equal((await say(words))?.tool?.kind, undefined, words);
+});
