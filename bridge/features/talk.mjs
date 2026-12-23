@@ -33,6 +33,7 @@ import { orderAndQuestion, twoOrders } from '../talk/two.mjs';
 import { REMARK } from '../talk/answers.mjs';
 import { calendarOpen } from './connect.mjs';
 import { glassApps } from './glassapps.mjs';
+import { toolOff, offSaid } from './off.mjs';
 
 const AREAS = [redo, answers, timer, steps, list, apps, calendar, more];
 const LONGEST = 400;                       // characters: who talks longer than that does not want a timer
@@ -56,7 +57,7 @@ const others = (ctx) => ctx.features.filter((f) => !f.talks && f.name !== 'build
 /** Who does it: { feature, asked, ctx }, or null when no feature knows the plain words either. */
 async function doer(got, ctx) {
   if (got.leave) return { ...got, do: 'leave', reply: `${got.reply}${ctx.maker?.jobs?.().some((j) => j.state === 'building') ? STILL[ctx.zh ? 'zh' : 'en'] : ''}` };
-  if (got.tool || got.say === undefined) return { ...got };                  // nothing to ask a feature: a tool, or only words
+  if (got.tool || got.say === undefined) return { ...got, ctx };                  // nothing to ask a feature: a tool, or only words
   const plain = { ...ctx, text: got.say, typed: true };                   // typed: nothing in it can be misheard any more
   for (const feature of others(ctx)) { const asked = await feature.match?.(got.say, plain); if (asked && !(feature.name === 'steps' && asked.do === 'ask')) return { feature, asked, ctx: plain, ...(got.redo ? { redo: got.say } : {}) }; }      // "ask" about the step: no rule knew it
   return null;
@@ -82,7 +83,7 @@ async function wanted(text, ctx, sure) {
   if (sure && it?.feature && JSON.stringify(await it.feature.match?.(text, ctx)) === JSON.stringify(it.asked)) return null;
   return it;
 }
-const run = async (it) => (it.feature ? it.feature.run(it.asked, it.ctx) : { reply: it.reply ?? '', ...(it.tool ? { tool: it.tool } : {}), ...(it.leave ? { leave: true } : {}) });
+const run = async (it) => (toolOff(it.ctx, it.tool) ? offSaid(it.ctx, toolOff(it.ctx, it.tool)) : it.feature ? it.feature.run(it.asked, it.ctx) : { reply: it.reply ?? '', ...(it.tool ? { tool: it.tool } : {}), ...(it.leave ? { leave: true } : {}) });
 
 // A timer or a list runs on behind what is read, with a few words over the answer: "Timer 10:00", "+ milk, eggs".
 const quiet = ({ tool }) => (tool?.kind === 'timer' && tool.do === 'start') || (tool?.kind === 'list' && ['start', 'add'].includes(tool.do));

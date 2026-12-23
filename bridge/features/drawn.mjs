@@ -293,6 +293,8 @@ function inDigits(part) {
   }
   return `${zh[1]}${total + section + digit * (last > 10 ? last / 10 : 1)}`;           // 一百五 is 150
 }
+/** A name that ends in the first half of an amount: "me 1 hour", "you 5 foot", "我1小时". */
+const HALF_SAID = new RegExp(`(?:\\d|\\b(?:${ONES}|an?)\\s)\\s*(?:(?:h|hrs?|hours?|mins?|minutes?|days?|weeks?|ft|foot|feet|stone|lbs?|pounds?|m|met(?:re|er)s?)$|小时|小時|米$)`, 'i');
 /** "rent 900, food 400 and travel 150" -> rows, when every part has a name and one number, all of the same kind; else null. */
 export function saidNumbers(text) {
   const zh = isChinese(text), parts = [];
@@ -303,7 +305,8 @@ export function saidNumbers(text) {
     const m = p.match(/^(.*?[^\d\s.,$€£¥-].*?|.*?[^\d\s.,$€£¥-])(?:\s+(?:is|are|was|at|with|has))?[\s:：=]*?(?:(?<=\s)(minus|negative)\s+|(?<=\s|[\u3400-\u9fff])(负|負|零下|-))?([$€£¥]?)(\d+(?:\.\d+)?)\s*(thousand|million|billion|mil|bn|k|m|[万萬亿億千])?(?![a-z])\s*(%|[a-z°\u3400-\u9fff]{0,12}(?: [a-z]{1,12})?)$/iu);
     return m && { name: tidy(m[1]), less: Boolean(m[2] || m[3]), money: m[4], n: Number(m[5]), times: m[6]?.toLowerCase() ?? '', unit: m[7].toLowerCase() };
   });
-  if (read.length < 2 || read.length > MOST_BARS || !read.every((r) => r?.name)) return null;
+  // "me 1 hour 30 minutes" is one amount in two units, not 30 for somebody called "me 1 hour"
+  if (read.length < 2 || read.length > MOST_BARS || !read.every((r) => r?.name && !HALF_SAID.test(r.name))) return null;
   // "5 m" is five metres, but next to 800k or after a currency it is five million
   const metres = read.some((r) => r.times === 'm') && !read.some((r) => r.money || /^(?:k|bn|thousand|billion|mil|million)$/.test(r.times));
   const units = new Set(read.map((r) => (metres && r.times === 'm' ? 'm' : `${r.money}${r.unit}`)));
@@ -325,6 +328,20 @@ const turns = (pairs) => pairs.flatMap(([q, a]) => [{ role: 'user', content: q }
 const SAME_UNIT = { meters: 'm', metres: 'm', meter: 'm', metre: 'm', kilometers: 'km', kilometres: 'km', calories: 'kcal', calorie: 'kcal', cal: 'kcal', kilocalories: 'kcal', years: 'y', year: 'y', yrs: 'y', grams: 'g', gram: 'g', milligrams: 'mg', kilograms: 'kg', kph: 'km/h', kmh: 'km/h',
   celsius: '°c', 'degrees celsius': '°c', c: '°c', people: '', inhabitants: '', '千卡': 'kcal', '大卡': 'kcal', '卡路里': 'kcal', '米': 'm', '公里': 'km', '人': '' };
 const sameUnit = (unit) => { const u = unit.toLowerCase().replace(/\.$/, ''); return SAME_UNIT[u] ?? u; };
+// units that measure the same, so one in place of another is a wrong number: 20 g under "Weight (kg)"
+const KINDS_OF_UNIT = [{ mg: ['毫克'], g: ['克'], kg: ['kilos', 'kilo', 'kilogram', '千克', '公斤'], t: ['tonne', 'tonnes', 'ton', 'tons', '吨'], lb: ['lbs', 'pound', 'pounds', '磅'], oz: ['ounce', 'ounces'] },
+  { mm: ['毫米'], cm: ['centimeters', 'centimetres', '厘米'], m: [], km: ['千米'], in: ['inch', 'inches'], ft: ['foot', 'feet'], mi: ['mile', 'miles'] },
+  { s: ['sec', 'seconds', 'second', '秒'], min: ['mins', 'minute', 'minutes', '分钟'], h: ['hr', 'hrs', 'hour', 'hours', '小时'] }];
+const measureOf = (unit) => {
+  const u = sameUnit(unit.trim().split(/\s+/)[0]);
+  for (const [kind, names] of KINDS_OF_UNIT.entries()) for (const [name, others] of Object.entries(names)) if (u === name || others.includes(u)) return { kind, name };
+  return null;
+};
+/** Does a row give its number in another unit than the title names? */
+const against = (title, rows) => {
+  const named = measureOf(title.match(/[(（]([^()（）]+)[)）]\s*$/u)?.[1] ?? title.match(/\bin (\S+)$/i)?.[1] ?? '');
+  return Boolean(named) && rows.some(({ n }) => { const own = measureOf(n.unit); return own?.kind === named.kind && own.name !== named.name; });
+};
 const MULTIPLIED = /\b(?:thousands?|millions?|billions?)\b|[百千]?[万萬亿億]/iu;
 /** Do two names mean the same thing: "Potato" for "potatoes", "米饭" for "白米饭"? */
 const alike = (a, b) => (/[\u3400-\u9fff]/u.test(a + b) ? [...a].some((c) => b.includes(c)) : tidy(a).toLowerCase().split(/\s+/).some((w) => w.length > 1 && b.toLowerCase().includes(w.slice(0, Math.max(3, w.length - 2)))));
@@ -350,7 +367,7 @@ export function readBars(reply, zh = false, about = '') {
   const units = new Set(rows.map(({ n }) => `${n.money}${sameUnit(n.unit)}`));
   units.delete('');
   const mixed = MULTIPLIED.test(title) && new Set(rows.map(({ n }) => n.times > 1)).size > 1;   // 68 under "millions", next to "84 million"
-  const good = rows.length >= 2 && units.size <= 1 && !mixed;
+  const good = rows.length >= 2 && units.size <= 1 && !mixed && !against(title, rows);
   return { title, rows: good ? rows.map(({ n, ...r }) => r) : [], unit: units.size ? rows.find((r) => r.n.unit || r.n.money).n.unit : '' };
 }
 

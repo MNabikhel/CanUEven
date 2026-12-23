@@ -51,12 +51,27 @@ const each = (list, fn, at = [...list]) => Promise.all([1, 2, 3, 4].map(async ()
 const today = (() => { const d = new Date(); return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY); })();
 const person = (name, i) => ({ name, circle: '', since: Date.now() - 90 * DAY, last: Date.now() - (i + 2) * DAY, note: '', x: 60 + i * 45, y: 60 + (i % 3) * 40 });
 const KEPT = {
+  'far-windows': () => ({ city: 'Tokyo' }),
+  'door-run': () => ({ state: { run: { set: 0, leave: Date.now() + HOUR, from: Date.now(), taps: [] } } }),
+  'big-climb': () => ({ climb: { total: 30, done: 2, unit: '篇作文 essays', due: Date.now() + 3 * DAY, start: Date.now() - DAY } }),
+  'money-tank': () => ({ tank: { budget: 3000, per: 'month', cur: '', spends: [] } }),
+  'paper-kites': () => ({ kites: ['Anna', '小明'].map((name) => ({ name, what: name === 'Anna' ? 'slides' : '报告', made: Date.now() - DAY, due: 0 })) }),
+  'fridge-shelf': () => ({ items: ['Yogurt', '酸奶'].map((n) => ({ n, by: today + 3 })) }),
+  'fair-split': () => ({ table: { people: ['Anna', 'Tom', '小明'], costs: [{ p: 'Anna', a: 3000 }] } }),
+  'coffee-round': () => ({ round: { by: '', people: ['Anna', '小明'].map((name) => ({ name, drink: 'tea', milk: 'milk', sugar: 0, made: 0, last: 0, away: '' })) } }),
   'last-time': () => ({ things: ['Watered the plants', 'Took my pill', 'Fed the cat', 'Changed the sheets', 'Called Grandma', '浇了花', '吃了药', '喂了猫', '换了床单'].map((name, i) => ({ name, times: [Date.now() - (i + 1) * DAY] })) }),
   'friend-sky': () => ({ people: ['Anna', 'Tom', 'Mary Ann', 'Mum', '小明', '妈妈', '志伟'].map(person) }),
   habits: () => ({ habits: [['Read ten pages', 'book'], ['Workout', 'weight'], ['Go for a walk', 'shoe'], ['Meditate', 'star'], ['冥想', 'star'], ['读十页书', 'book'], ['锻炼', 'weight']].map(([n, i]) => ({ n, i, d: [today - 1] })), away: [] }),
   promises: () => ({ items: [{ text: 'Call the bank (Anna)', due: '' }, { text: '交报告（小明）', due: '' }] }),
   'work-bars': () => ({ work: { projects: ['Report', 'Mail', 'Website', '方案', '网站'].map((name, i) => ({ id: `p${i + 1}`, name })), sel: 'p1', since: Date.now() - 20 * 60000, seen: Date.now() - 60000, stopped: 0, days: {}, next: 5 } }),
   score: () => ({ sport: 'badminton', match: { sport: 'badminton', first: 0, points: '01', at: Date.now() - 60000 } }),
+  // lane-assistant's apps
+  'day-board': () => ({ own: { day: ((d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`)(new Date()), cards: ['Write the report', '写报告'].map((text, i) => ({ id: String(i), text, pile: 'now' })) } }),
+  'two-hour-plan': () => ({ plan: { blocks: ['Email', 'The report', '邮件'].map((title, i) => ({ title, said: 10, from: Date.now() + i * 600000, min: 10 })), begin: Date.now(), until: Date.now() + 2 * HOUR, at: Date.now(), last: null } }),
+  'fair-talk': () => ({ meeting: { people: ['Anna', '小明', 'You'].map((name, i) => ({ name, no: i + 1, ms: (3 - i) * 60000, then: [] })), order: [0, 1, 2], who: 0, on: false, since: Date.now() - HOUR, seen: Date.now() - 60000, sure: [0, 0, 0] } }),
+  'meeting-pilot': () => ({ meeting: { start: Date.now() - 600000, end: Date.now() + 1200000, plan: Date.now() + 1200000, from: Date.now() - 600000, points: ['Budget', 'Dates'], ticks: [], key: '', ended: 0, steps: [] } }),
+  'ready-together': () => ({ plan: { eat: Date.now() + 90 * 60000, going: true, dishes: [{ name: 'Rice', min: 20 }] } }),
+  'look-up': () => ({ city: 'London' }),
 };
 const fill = () => { for (const [id, data] of Object.entries(KEPT)) store.keep(id, data()); };
 const empty = () => { for (const id of Object.keys(KEPT)) store.keepNothing(id); };
@@ -65,6 +80,95 @@ const empty = () => { for (const id of Object.keys(KEPT)) store.keepNothing(id);
 const listening = () => store.list().filter((a) => a.included && hearsOf(a).length);
 /** What people say to these apps. Each line of about.json needs at least one sentence here that fits it. */
 const SAID = {
+  'far-windows': `Can I call Tokyo now
+Is it too late to call Tokyo
+现在可以给东京打电话吗`,
+  'door-run': `When do we have to leave
+Are we on time to leave
+We have to leave at 8:15
+I'm leaving at nine
+我们几点出门
+出门还来得及
+出门时间改成8点15
+8点出门
+9点出发`,
+  'big-climb': `New climb 40 essays
+I have to grade 30 essays by Friday
+I finished 12 essays
+Another essay done
+How many essays are left to climb
+How is my climb going
+开始爬山三十篇作文
+我要改30篇作文周五交
+周五之前我要改30篇作文
+我又改完了3篇作文
+作文还剩多少篇
+我爬山爬到哪里了`,
+  'money-tank': `I just spent 12 dollars on lunch
+I spent $20
+My weekly budget is 200 dollars
+My budget is 800 a month
+How much money do I have left this month
+How much is left in my budget
+How is my budget looking
+我刚花了35块钱午饭
+我刚花了35块
+我买午饭花了35块
+我的每月预算是3000块
+我的每月预算是三千块
+我还剩多少钱
+预算还剩多少钱
+我刚花了三千块`,
+  'paper-kites': `Who owes me money
+What am I still waiting on
+Anna owes me the slides
+Anna promised me the report
+Tom will send me the invoice
+I'm waiting for Anna to send the slides
+Anna sent me the slides
+I got the slides from Anna
+谁欠我钱
+我还在等什么
+小明还欠我报告
+小明答应给我报告
+小明会发给我报告
+我在等小明的报告
+小明把报告发给我了
+收到小明的报告了`,
+  'fridge-shelf': `I just put milk in the fridge
+Add eggs to the fridge
+I ate the yogurt from the fridge
+What's in the fridge
+What should we use up first
+What should I eat first from the fridge
+我刚把牛奶放进冰箱了
+把鸡蛋放进冰箱
+我刚把冰箱里的酸奶吃了
+冰箱里还有什么
+冰箱里有什么吃的
+冰箱里该先吃什么`,
+  'fair-split': `Anna paid 30 dollars for dinner
+Tom spent 12 on drinks
+Add Priya to the split
+Who owes whom
+小明付了30块钱的晚饭
+小明买晚饭花了30块
+小明付了三千块的房租
+小明买房租花了三千块
+分账里加上小红
+现在谁欠谁钱`,
+  'coffee-round': `Whose turn is it to make the tea
+Who is making the coffee
+Anna made the tea
+Anna takes her tea with milk
+Coffee round Priya likes green tea
+No coffee for Anna today
+今天该谁泡茶了
+轮到谁冲咖啡了
+小明泡了茶
+今天小明不喝咖啡
+小明爱喝绿茶
+轮流泡茶小红喝绿茶`,
   'last-time': `I just watered the plants
 I've fed the cat
 I took my pill
@@ -163,10 +267,94 @@ Whose serve is it?
 现在几比几
 该谁发球
 谁领先`,
+  // lane-assistant's apps
+  'two-hour-plan': `What is left in my plan
+Add email to my plan
+Take email out of my plan
+Skip email
+Give email ten more minutes
+我的计划里现在是什么
+我的计划里有什么
+开始我的计划
+在我的计划里加上邮件
+把邮件从我的计划里去掉
+跳过邮件
+start my time plan
+Plan email ten minutes then the report
+计划回邮件十分钟然后写报告
+把邮件再加五分钟`,
+  'fair-talk': `Who talked the most
+How long did Anna talk
+How long have I talked
+会上谁说得最多
+会上小明说了多久`,
+  'next-meeting': `What did I note for my next meeting
+What are my notes for my next meeting
+Read me my notes for my next meeting
+Note for my next meeting ask about dates
+For my next meeting note that the room changed
+下个会议我记了什么
+我记了什么给下个会议
+给下个会议记一下问日期`,
+  'meeting-pilot': `How much time is left in my meeting
+What's next in my meeting
+My meeting has two points budget and dates
+The points for my meeting are budget and dates
+My meeting points are budget and dates
+这个会议还剩多长时间
+这个会议接下来谈什么
+我的会议要谈两点预算和日期
+我的会议要谈预算和日期`,
+  'day-board': `What is left on my board
+Which cards are left today
+Move the report to this afternoon
+Leave the report for tomorrow
+Do the report first
+我的卡片里还有什么
+把报告移到下午
+报告下午再做
+先做报告`,
+  'focus-tree': `Plant a focus tree for 25 minutes
+Start a 25 minute focus tree
+Plant a focus tree
+How many trees did I grow today
+How many trees did I grow this week
+How is my tree doing
+开始专注树25分钟
+种一棵25分钟的树
+种一棵专注树
+我今天种了几棵树
+我这周种了几棵树
+我的专注树怎么样了`,
+  'ready-together': `Dinner 10 minutes later
+Move dinner 10 minutes later
+Dinner will be 10 minutes late
+We eat 10 minutes later
+When do we eat
+When is dinner ready
+What do I start next
+晚饭推迟十分钟
+把晚饭推迟十分钟
+我们什么时候吃饭
+什么时候开饭
+下一道菜什么时候开始
+接下来做什么菜`,
+  'look-up': `What can I see in the sky tonight
+What is in the sky tonight
+Which planets are out tonight
+Where is Mars tonight
+Where is Mars in the sky
+Can I see Jupiter tonight
+今晚天上能看到什么
+今晚能看到哪些行星
+金星现在在哪里
+今晚能看到金星吗`,
 };
 const sentences = (id) => (SAID[id] ?? '').split('\n').filter(Boolean);
 /** 'app: sentence': [the feature that has had it all along and keeps it, why]. */
-const TAKEN = {};
+const TAKEN = {
+  ...Object.fromEntries(['start focus tree', 'start a focus tree', 'start the focus tree', 'start my focus tree', '启动专注树'].map((t) => [`focus-tree: ${t}`, ['app', 'it opens Focus Tree, as "start" and a name does with every app']])),
+  'two-hour-plan: start my time plan': ['app', 'it opens Time Plan, as "start" and a name does with every app'] };
 /** What stands in the gaps when a line is only tried against the other features. */
 const GAPS = { en: { text: 'the plants', name: 'Anna', number: '2' }, zh: { text: '花', name: '小明', number: '两' } };
 /** The line with the first of its choices, and then once more for every other word of each of them. */
@@ -222,7 +410,6 @@ I saw a film
 I took the wrong train, what now
 I took the wrong train
 I took the wrong train what should I do
-I changed my mind
 I gave up smoking, any tips
 I gave up smoking any tips
 I gave up

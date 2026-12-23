@@ -29,9 +29,11 @@ async function service(t, answer) {
 const choose = async (w, more) => { const r = await w.post('settings', { model: 'made-up/model', cloudOk: true, ...more }, onPc); assert.equal(r.status, 200, r.text); };
 
 test('from LM Studio to a cloud service and through a new start: what stays, stays', async (t) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'leaves-')); t.after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'leaves-')); const running = [];
+  // Windows does not remove a folder that a running app still uses: first the app, then the folder
+  t.after(async () => { for (const b of running) await b.stop(); fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); });
   const MINE = { paper: 'Quittenbart', note: 'Hagelzucker', card: 'Mondfalter', talk: 'Birkenrinde', word: 'Zwetschgenbaum' }, EARLIER = 'Quastelhof', marks = [...Object.values(MINE), EARLIER, 'Schluesselbart'];
-  const far = await service(t), start = () => watched(t, { dir, marks, env: { OPENAI_BASE_URL: far.url }, heard: 'what comes after three' });
+  const far = await service(t), start = async () => { const b = await watched(t, { dir, marks, env: { OPENAI_BASE_URL: far.url }, heard: 'what comes after three' }); running.push(b); return b; };
   const w = await start(), put = async (route, body) => { const r = await w.post(`pc/${route}`, body, onPc); assert.equal(r.status, 200, `${route}: ${r.text}`); };
 
   // before: LM Studio answers; things are kept, a conversation is going on, a picture is held, a practice talk is open

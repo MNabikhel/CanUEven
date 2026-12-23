@@ -50,7 +50,7 @@ const NOTE_MS = 8000;                      // how long the line about what was j
 
 export default {
   kind: 'list',
-  create({ now = Date.now, open, tell }) {
+  create({ open, tell, now = Date.now }) {
     let list = null, before = null;         // before: what untap() goes back to, from just before the last tap
     let done = null;                        // the last change: { did, label, at, was } (was: the list before it), for "undo"
     let line = null;                        // a line at the top instead of the title: { text, at }

@@ -104,7 +104,7 @@ function set({ recipe = 'daily', code = EATS, connectors = () => null, more = {}
   const say = async (text, c = ctx) => { const f = await whatFits(text, store.get(id)); return f && runner.say(id, f.words, f.found, { ctx: c }); };
   return { dir, store, runner, id, ctx, say, file: path.join(dir, id, 'data.json') };
 }
-test('an app whose code a model wrote is not asked, whatever its file says', async () => {
+test('an app whose code a model wrote is not asked unless it is named, whatever its file says', async () => {
   const { store, id, runner, ctx } = set({ recipe: '' });
   assert.ok(store.get(id).hears); assert.equal(mayHear(store.get(id)), false); assert.deepEqual(hearsOf(store.get(id)), []);
   assert.equal(await whatFits('I ate bread', store.get(id)), null);
@@ -115,7 +115,7 @@ test('an app whose code a model wrote is not asked, whatever its file says', asy
   assert.doesNotMatch(fs.readFileSync(new URL('../features/hears.mjs', import.meta.url), 'utf8'), /\bnamed\b/);
   assert.equal(mayHear({ recipe: true }), false); assert.equal(mayHear({ included: true, broken: true }), false);
   const { about } = readReply('NAME: Eats\nABOUT: x\nUSES: none\nHEARS: I ate {text}\nRECIPE: daily\n```js\napp({ start(g) { g.show("x"); }, said() {} });\n```');
-  assert.equal('hears' in about || 'recipe' in about, false);
+  assert.deepEqual(about.hears, { en: ['I ate {text}'] }); assert.equal('recipe' in about, false, 'never from a model'); assert.equal(mayHear(about), false);
 });
 test('a new version written by a model no longer hears, and going back to the old one does', () => {
   const { store, id } = set();
@@ -246,4 +246,9 @@ test('two apps fit: nothing is done before the tap on one of them, and then once
   assert.equal(a, b); assert.equal(a.tool.do, 'visit'); assert.deepEqual(store.kept(one.id), { list: ['bread'] }); assert.deepEqual(store.kept(ids.find((i) => i !== one.id)), {});
   feature.forget('everything'); assert.match((await pick(ctx, { body })).reply, /too long/);
   for (const id of ids) store.remove(id);
+});
+
+test('an order to be reminded or woken reaches no app, whatever words follow it', async () => {
+  const apps = fs.readdirSync(new URL('../glassapps/included/', import.meta.url)).map((id) => ({ id, ...JSON.parse(fs.readFileSync(new URL(`../glassapps/included/${id}/about.json`, import.meta.url))), included: true })).filter((a) => a.hears);
+  for (const said of ['提醒我喝水', '到时候提醒我出门', '记得要给我回信', '别忘了把书给我了', 'Remind me Anna owes me money', 'Please remind me to add eggs to the fridge', 'Wake me at seven']) for (const app of apps) assert.equal(await whatFits(said, app), null, `${app.id}: ${said}`);
 });

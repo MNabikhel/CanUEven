@@ -129,6 +129,8 @@ const EN = [
   // hearing
   rule('hearing.language', `(?:only )?(?:listen (?:for|to|in)|hear|understand)(?: only)? ${LANG}(?: only)?|(?:only )?listen ${LANG}(?: only)?|i (?:only )?(?:speak|talk in)(?: only)? ${LANG}(?: only)?|my questions are (?:only )?in ${LANG}(?: only)?`, (m) => ({ language: heard(m.slice(1).find(Boolean)) })),
   rule('hearing.language', '(?:listen (?:for|to)|hear|understand|i speak|i talk in) (?:both|(?:both )?english and (?:mandarin|chinese)|(?:both )?(?:mandarin|chinese) and english|both languages)', { language: 'en,zh' }),
+  help('what-can-glasses', 'what (?:can|does) (?:my |the )?glasses do|what can i do with (?:my |the |these )?glasses'),
+  help('what-can-you-do', 'what (?:can|do) you do|what are you (?:for|able to do)'),
   help('speak-other', 'i (?:only )?speak (?:german|french|spanish|japanese|korean|italian|portuguese|cantonese)(?: only)?|(?:only )?listen (?:for|to) (?:german|french|spanish|japanese|korean|italian|portuguese|cantonese)(?: only)?'),
   rule('page.language', `(?:show|put|make|switch|change|set|display|i want) (?:this|the|my) (?:page|screen|app|menu|interface|website|display)(?: (?:in|to|into))? (traditional chinese|chinese|english)|(?:show|put|display) (?:this|it|everything) in (traditional chinese|chinese|english) on (?:the )?(?:screen|page)|(?:switch|change) (?:the )?(?:page|screen|menu|interface) language to (traditional chinese|chinese|english)|(traditional chinese|chinese|english) (?:menu|interface|page)|(?:page|menu|screen) in (traditional chinese|chinese|english)`,
     (m) => { const w = m.slice(1).find(Boolean); return { language: w === 'english' ? 'en' : w === 'chinese' ? 'zh' : 'zh-Hant' }; }),
@@ -222,6 +224,8 @@ const ZH = [
   rule('work.on', `(?:打开|开启|启用|使用|用)workiq|把workiq打开`),
   rule('hearing.language', '(?:只|仅)(?:听|识别)(?:懂)?(普通话|中文|国语|汉语|英语|英文)|(?:我)?(?:只|仅)(?:说|讲)(普通话|中文|国语|汉语|英语|英文)|我(?:说|讲)(普通话|中文|国语|汉语|英语|英文)|(?:只|仅)用(普通话|中文|英语|英文)(?:提问|问问题)', (m) => ({ language: ZLANG(m.slice(1).find(Boolean)) })),
   rule('hearing.language', '(?:中英文|中文和英文|英文和中文|英语和普通话|普通话和英语|两种语言)(?:都)(?:听|要听|识别)|(?:听|识别)(?:中英文|中文和英文|英语和普通话|普通话和英语|两种语言)', { language: 'en,zh' }),
+  help('what-can-glasses', '(?:我的)?眼镜(?:能|可以)(?:做|干)(?:什么|些什么)'),
+  help('what-can-you-do', '(?:你(?:能|可以|会)?)?(?:做|干)(?:什么|些什么)'),
   help('speak-other', '(?:我)?(?:只)?(?:说|讲)(?:德语|法语|西班牙语|日语|韩语|意大利语|葡萄牙语|粤语|广东话)'),
   rule('page.language', `(?:把)?(?:页面|界面|屏幕|菜单)(?:改成|改为|换成|切换到|切换成|变成|设成|设为|用)(繁体中文|中文|简体中文|英文|英语)(?:显示|界面)?|(?:切换到|换成|改成)(繁体中文|中文|英文|英语)(?:界面|页面|菜单)|(?:页面|界面)(?:用|要)?(繁体中文|中文|英文)(?:显示)?`,
     (m) => { const w = m.slice(1).find(Boolean); return { language: /英/.test(w) ? 'en' : /繁/.test(w) ? 'zh-Hant' : 'zh' }; }),
@@ -273,7 +277,8 @@ const ZH = [
     (m) => ({ to: /主页|首页/.test(m[1]) ? 'home' : /应用/.test(m[1]) ? 'apps' : /我的/.test(m[1]) ? 'things' : /连接/.test(m[1]) ? 'connectors' : /设置/.test(m[1]) ? 'settings' : 'sayings' })),
 ];
 // Chinese sentences that are questions by their last character: only these may take them
-const ZH_ASKING = new Set(['look.status', 'update.check', 'answers.key-check', 'look.privacy', 'look.kept']);
+/** What a question may do: these only look or show. */
+const ZH_ASKING = new Set(['look.status', 'update.check', 'answers.key-check', 'look.privacy', 'look.kept', 'apps.list', 'connect.list', 'phone.code']);
 
 // ---- values that are words of the sentence ------------------------------------------------------------------
 const WORDS_MOST = { model: 120, word: 40, heard: 80, app: 60 };
@@ -303,8 +308,10 @@ export function rulesFor(text, state, _at) {
   if (!whole || whole.length > 200) return null;
   const inChinese = chinese(whole), said = inChinese ? evenedChinese(whole) : evenedEnglish(whole);
   if (!said) return null;
-  // "关闭了吗？" asks whether it is off: no order
-  const asking = inChinese && /(?:吗|(?<![什怎这那多要])么|嗎|(?<![什怎這那多要])麼|没有|沒有)[\s?？。.!！]*$/u.test(whole) && !/(?:好吗|行吗|可以吗|好嗎|行嗎|可以嗎)[\s?？。.!！]*$/u.test(whole);
+  // a question never changes anything: "thinking on?" and "关闭了吗？" ask how it is. "Can you ...?" is an order.
+  const asking = inChinese
+    ? /(?:[?？]|(?:吗|(?<![什怎这那多要])么|嗎|(?<![什怎這那多要])麼|没有|沒有))[\s?？。.!！]*$/u.test(whole) && !/(?:好吗|行吗|可以吗|好嗎|行嗎|可以嗎)[\s?？。.!！]*$/u.test(whole)
+    : /[?？]\s*$/.test(whole) && !/^(?:(?:can|could|would|will) (?:you|u|we)\b|please\b)|\bplease\s*[?？]/i.test(whole);
   for (const r of inChinese ? ZH : EN) {
     // the Chinese form without its ending too: "有新版本吗" keeps its 吗 only when it is stripped nowhere
     const m = r.re.exec(said);

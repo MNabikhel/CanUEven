@@ -829,14 +829,14 @@ test('the names of the apps that come with CanUEven, as the speech recognition w
 // ---- the phone ------------------------------------------------------------------------------------------------------
 /** The page's tools with the runner behind them, as over the network. */
 function phone(runner, ctx, { mic = true, voice } = {}) {
-  const it = { shown: '', mic: null, clock: 0, online: true };
+  const it = { shown: '', mic: null, clock: 0, online: true, said: [] };
   const route = {
     'app-open': (b) => runner.open(b.id, { lang: 'en', ctx }), 'app-touch': (b) => runner.touch(b.s, b, ctx), 'app-close': async (b) => { runner.close(b.s); return {}; }, 'app-due': async (b) => runner.due(b.id, ctx),
     'app-sound': (b) => runner.sound(b.s, { hear: b.hear, why: b.why, words: b.words, sound: b.sound ? Buffer.from(b.sound, 'base64') : null }, ctx),
   };
   const wire = async (fn) => { if (!it.online) throw new Error("Can't reach the computer."); return structuredClone(await fn()); };
   it.tools = makeTools({
-    draw: (t) => { it.shown = t; }, home: (t) => { it.shown = t || 'HOME'; }, current: () => it.shown, now: () => Date.now() + it.clock, free: () => true,
+    draw: (t) => { it.shown = t; }, say: (t) => { it.said.push(t); }, home: (t) => { it.shown = t || 'HOME'; }, current: () => it.shown, now: () => Date.now() + it.clock, free: () => true,
     get: (name) => wire(() => { const q = new URL(`http://x/${name}`); return q.pathname === '/app-reminders' ? { reminders: runner.reminders() } : runner.look(q.searchParams.get('s'), q.searchParams.get('n'), ctx); }),
     post: (name, body) => wire(() => route[name](body)),
     hear: async (fn) => { if (!mic) return false; it.mic = fn; return true; }, deaf: () => { it.mic = null; }, ...(voice ? { voice } : {}),
@@ -855,6 +855,20 @@ test('on the phone: open, touch, speak, answer a question, close', async () => {
   p.tools.up(); await p.shows(/HOME/); assert.equal(p.tools.open, '');
   p.tools.take({ kind: 'app', do: 'run', ...await runner.open(id, { lang: 'en', ctx }) }); const open = runner.openNow().length;
   p.tools.close(); assert.equal(p.shown, 'HOME'); await until(() => runner.openNow().length === open - 1);
+});
+test('on the phone: a reminder made somewhere else rings on a page that was already open', async () => {
+  const { runner, ctx, id } = await opened(`app({ start(g) { g.show('ok'); }, tap(g) { g.remind(g.now() + 3600000, 'water'); g.show('set'); } });`);
+  const p = phone(runner, ctx); p.tools.tick();                                                   // nothing to come yet
+  const other = await runner.open(id, { lang: 'en', ctx }); await runner.touch(other.view.id, { what: 'tap', n: other.view.n, seen: 5000 }, ctx);
+  await until(() => runner.reminders()[0]);
+  p.wait(61000); p.tools.tick(); await new Promise((r) => setTimeout(r, 50));
+  p.wait(3600000); await until(() => { p.tools.tick(); return /water/.test(p.shown); });
+});
+test('on the phone: a screen reader hears the screen that a tap led to, not the one before it', async () => {
+  const { runner, ctx, id } = await opened(`app({ start(g) { g.show('first'); }, tap(g) { g.show('second'); } });`);
+  const p = phone(runner, ctx); p.tools.take({ kind: 'app', do: 'run', ...await runner.open(id, { lang: 'en', ctx }) });
+  p.said.length = 0; p.tools.tap(); await p.shows(/second/);
+  assert.match(p.said.at(-1) ?? '', /second/); assert.ok(p.said.every((x) => !/first/.test(x)), p.said.join(' | '));
 });
 test('adding a to-do is asked in one sentence, with the words and the day', async () => {
   const connectors = standInConnectors(), uses = [{ connector: 'todos', tools: ['add_todo'] }];
@@ -1078,4 +1092,39 @@ test('the list the computer sends says which apps the person made and which were
     console.log(JSON.stringify([first.filter((a) => a.own).map((a) => a.name), first.filter((a) => a.used).length, then.filter((a) => a.used).sort((a, b) => a.used - b.used).map((a) => a.name), after.filter((a) => a.used).length])); process.exit(0);`;
   const ran = spawnSync(process.execPath, ['--input-type=module', '-e', code], { encoding: 'utf8' });
   assert.equal(ran.stdout.trim().split('\n').at(-1), '[["Probe"],0,["Probe","My Habits","Score"],0]', ran.stderr);
+});
+test('the list on the glasses: the eight picture apps stand in their groups', async () => {
+  const { runner, ctx } = await opened("app({ start(g) { g.show('hi'); } });"), p = phone(runner, ctx);
+  const own = ['far-windows', 'paper-kites', 'big-climb', 'door-run', 'money-tank', 'fridge-shelf'].map((id) => ({ id, name: id, about: 'x' }));
+  const apps = [...own, ...['fair-split', 'coffee-round'].map((id) => ({ id, name: id, about: 'x', fun: true }))];
+  p.tools.take({ kind: 'app', do: 'list', lang: 'en', apps });
+  p.tools.tap(); assert.match(p.shown, /^Your apps: Work[^]*far-windows[^]*paper-kites[^]*big-climb/); assert.doesNotMatch(p.shown, /door-run/); p.tools.close();
+  p.tools.down(); p.tools.tap(); assert.match(p.shown, /^Your apps: Your day[^]*door-run[^]*money-tank[^]*fridge-shelf/); p.tools.close();
+  p.tools.down(); p.tools.tap(); assert.match(p.shown, /fair-split[^]*coffee-round/);
+});
+
+test('a question about a change does not wait for ever: a late tap changes nothing, and says so', async (t) => {
+  // the two minutes, made short
+  const real = globalThis.setTimeout;
+  globalThis.setTimeout = (f, ms, ...more) => real(f, ms === 120000 ? 400 : ms, ...more);
+  t.after(() => { globalThis.setTimeout = real; });
+  const connectors = standInConnectors(), uses = [{ connector: 'example', tools: ['add_todo'], why: 'to add' }];
+  const code = `app({ start(g) { g.show('ready'); }, async tap(g) { try { await g.use('example', 'add_todo', { text: 'Tea' }); g.show('added'); } catch (e) { g.show('no: ' + e.code); } } });`;
+  const { page } = await opened(code, { connectors, uses });
+  await page.touch('tap'); await page.shows(/wants to look|add this|Tap: allow/); await page.touch('tap');
+  await page.shows(/Tap: do it/);
+  const asked = page.view.n;
+  await sleep(600);
+  await page.shows(/waited too long, so nothing was changed/);
+  await page.touch('tap', 5000, asked);                                   // the late tap, meant for the question
+  assert.match(page.text(), /nothing was changed/);
+  assert.equal(connectors.calls.filter((c) => JSON.stringify(c).includes('add_todo')).length, 0);
+});
+
+test('an app gets the real choices of a field when it runs, after the same yes as a look', async () => {
+  const stand = standInConnectors(), tools = await stand.tools();
+  const connectors = { ...stand, tools: async () => tools.map((x) => (x.name === 'events' ? { ...x, args: [{ name: 'which', type: 'string', choices: ['Zwetschgenweg', 'Quastelhof'] }] } : x)) };
+  const code = `app({ async start(g) { try { g.show((await g.choices('example', 'events', 'which')).join(' and ')); } catch (e) { g.show('no: ' + e.code); } } });`;
+  const { page } = await opened(code, { connectors, uses: [{ connector: 'example', tools: ['events'], why: 'x' }] });
+  await page.shows(/wants to look/); await page.touch('tap'); await page.shows(/Zwetschgenweg and Quastelhof/);
 });

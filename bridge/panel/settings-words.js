@@ -4,7 +4,7 @@
 
 // ---- Settings ---------------------------------------------------------------------------------------------------
 export const ZH = {
-  'Where the answers come from': '回答来自哪里', 'LM Studio on this computer': '这台电脑上的 LM Studio', 'Private. Questions and answers never leave this computer.': '私密。问题和回答不会离开这台电脑。',
+  Sample: '示例', 'Where the answers come from': '回答来自哪里', 'LM Studio on this computer': '这台电脑上的 LM Studio', 'Private. Questions and answers never leave this computer.': '私密。问题和回答不会离开这台电脑。',
   'Needs the internet and your own key from OpenAI.': '需要网络，以及你自己在 OpenAI 的密钥。', 'Needs the internet and your own key from Anthropic.': '需要网络，以及你自己在 Anthropic 的密钥。', 'The model that answers': '回答问题的模型',
   'LM Studio is ready.': 'LM Studio 已就绪。', "LM Studio's server": 'LM Studio 的服务器', 'API token': 'API 令牌', 'Model in memory': '载入内存的模型', 'LM Studio API token': 'LM Studio 的 API 令牌',
   'Make one in LM Studio: Developer tab, Server Settings, Manage Tokens. It is saved on this computer only and is never shown again.': '在 LM Studio 里创建：Developer 页，Server Settings，Manage Tokens。它只保存在这台电脑上，以后不会再显示。',
@@ -297,6 +297,12 @@ Object.assign(ZH, {
 // ---- connect-more: a service that does not answer in time
 Object.assign(FORMS, {
   '{h} is slow and did not answer. Try again in a few minutes.': '{h} 回应太慢，没有回答。请几分钟后再试。',
+});
+
+// ---- connect-more: a question on the glasses that waits for a connection
+Object.assign(ZH, {
+  'Your glasses are waiting for this.': '眼镜正在等这个。', 'Go there': '去连接', 'Connected. Look at your glasses.': '已连接。请看眼镜。',
+  'This looks like your Google calendar.': '这看起来是你的 Google 日历。', 'This looks like your Outlook calendar.': '这看起来是你的 Outlook 日历。', 'This looks like your iCloud calendar.': '这看起来是你的 iCloud 日历。', 'This looks like a calendar address.': '这看起来是一个日历地址。',
 });
 
 // ---- connect-more: what a connector says when something cannot be done ------------------------------------------------

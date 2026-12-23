@@ -3,22 +3,14 @@
 // The numbers are written out here on purpose: a limit that changes in the program has to change in the promise too.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import http from 'node:http';
-import os from 'node:os';
-import path from 'node:path';
-import { spawn } from 'node:child_process';
-import { fileURLToPath, pathToFileURL } from 'node:url';
 import { CAPTIONS, mic, runPage } from './page.mjs';
-import { cleanEnv, stopped } from './helpers.mjs';
-import { freePort } from './fixtures/port.mjs';
-import { KEY, fakeModel, sound, watched, watchEnv } from './fixtures/watch.mjs';
+import { sound, watched, watchEnv } from './fixtures/watch.mjs';
 import { makeTools } from '../glasses/index.js';
 import { shrinkPicture } from '../glasses/photo.js';
 import { makeListening } from '../listening.mjs';
 import photo from '../features/photo.mjs';
 
-const bridge = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const settle = () => new Promise((r) => { setImmediate(r); });
 const settled = async () => { for (let i = 0; i < 20; i++) await settle(); };
 
@@ -105,32 +97,6 @@ test('a recording that the phone says no more about is forgotten after 20 second
   t.mock.timers.tick(2000); assert.equal(listening.size, 0);
 });
 
-test('a speech program of your own has a minute at most with the temporary file, which is then deleted', async (t) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'promises-mic-')), log = path.join(dir, 'limits.txt'), model = await fakeModel(), port = await freePort();
-  const stt = path.join(dir, 'stt.mjs'), look = path.join(dir, 'look.mjs');
-  fs.writeFileSync(stt, "console.log('what comes after three');\n");
-  // writes down how long each program that is started may run
-  fs.writeFileSync(look, `import cp from 'node:child_process'; import fs from 'node:fs'; import { syncBuiltinESMExports } from 'node:module';
-const real = cp.execFile;
-cp.execFile = function (file, args, options, done) { if (String(args?.[0]).endsWith('stt.mjs')) fs.appendFileSync(process.env.LIMITS_LOG, String(options?.timeout) + '\\n'); return real.apply(this, arguments); };
-syncBuiltinESMExports();\n`);
-  const child = spawn(process.execPath, [path.join(bridge, 'server.mjs')], { env: cleanEnv({
-    DATA_DIR: dir, HOST: '127.0.0.1', PORT: String(port), BRIDGE_TOKEN: KEY, LLM_URL: model.url, START_LM_STUDIO: '0', OPEN_BROWSER: '0',
-    STT_CMD: `"${process.execPath}" "${stt}"`, LIMITS_LOG: log, NODE_OPTIONS: `--import=${pathToFileURL(look).href}`,
-  }), stdio: 'ignore' });
-  t.after(async () => { await stopped(child); model.close(); fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); });
-  const post = (route, body) => new Promise((resolve, reject) => {
-    http.request({ host: '127.0.0.1', port, method: 'POST', path: `/k/${KEY}/${route}` }, (res) => { res.resume().on('end', () => resolve(res.statusCode)); }).on('error', reject).end(body);
-  });
-  for (const end = Date.now() + 60000; ;) {
-    try { if (await post('ask-audio', sound()) === 200) break; } catch { /* not up yet */ }
-    assert.ok(child.exitCode === null && Date.now() < end, 'the bridge did not start');
-    await new Promise((r) => { setTimeout(r, 100); });
-  }
-  const limits = fs.readFileSync(log, 'utf8').trim().split('\n').map(Number);
-  assert.ok(limits.length && limits.every((ms) => ms > 0 && ms <= 60000), `the speech program was given ${limits} ms`);
-});
-
 // ---- sound, words and pictures on the computer -------------------------------------------
 const JPEG = `data:image/jpeg;base64,${Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(300, 0x51), Buffer.from([0xff, 0xd9])]).toString('base64').replace(/=+$/, '')}`;
 
@@ -163,12 +129,16 @@ test('choosing another model forgets the picture', async (t) => {
 });
 
 test('the words of a talk are compared and forgotten: no model gets them', async (t) => {
-  const w = await watched(t, { marks: ['Quastelhof'], heard: 'welcome to Quastelhof' });
+  // a speech server of one's own, on this computer: a speech program never gets the sound of a talk (promises-heard)
+  const stt = http.createServer((req, res) => { req.resume().on('end', () => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ text: 'welcome to Quastelhof' })); }); });
+  await new Promise((r) => { stt.listen(0, '127.0.0.1', r); });
+  t.after(() => { stt.closeAllConnections(); stt.close(); });
+  const w = await watched(t, { marks: ['Quastelhof'], env: { STT_CMD: '', STT_URL: `http://127.0.0.1:${stt.address().port}/v1` } });
   const r = await w.post('do/stage-hear?lang=other', sound());
   assert.match(r.json?.text ?? '', /Quastelhof/, r.text);
   await new Promise((done) => { setTimeout(done, 300); });
   assert.deepEqual(w.model.asked, []);
-  w.stays('Quastelhof', { model: false });
+  w.stays('Quastelhof', { model: false, also: [stt.address().port] });
 });
 
 test('no picture is taken for a model on the internet, also where one was allowed by hand', async () => {

@@ -83,6 +83,7 @@
 //   hears(pcm)        the words in a recording (16 kHz, 16-bit, mono), '' when there are none
 //   encrypted, cancel did the request come over an encrypted connection; the phone has gone away
 import builder from './builder.mjs';
+import assistant, { several, everywhere } from './assistant.mjs';
 import touch from './touch.mjs';
 import basics from './basics.mjs';
 import drawn from './drawn.mjs';
@@ -96,7 +97,7 @@ import brief from './brief.mjs';
 import papers from './papers.mjs';
 import sure from './sure.mjs';
 import interpreter from './interpreter.mjs';
-import connect, { connectedTodos } from './connect.mjs';
+import connect, { connectedTodos, waitingQuestion } from './connect.mjs';
 import kept from './kept.mjs';
 import hears from './hears.mjs';
 import reminders from './reminders.mjs';
@@ -114,12 +115,14 @@ export const FEATURES = [
   takeback,                                // "never mind" right after an order: that order, and no older one
   surely,                                  // before all: two wishes in one sentence, and what nobody else can mean
   builder,                                 // first: it may be waiting for the answer to its question
+  several,                                 // "... and ...": only when each part is surely an order (assistant/)
   byName,                                  // "open Tea Timer" is the app of that name, not the timer
   stopwatch, counter,                      // before touch: "start counting again" is not a new conversation
   size,                                    // bigger letters: before the AI, which would say that it did it
   touch,
   steps,
   reminders,                               // before basics: a reminder for another day; times within today stay timers
+  waitingQuestion,                         // connect-more: only held() and forget(), for a question that waits for a connection
   connectedTodos,                          // before basics: "add milk to my to-do list" is for the list the owner connected, when there is one
   basics,
   drawn,
@@ -134,12 +137,14 @@ export const FEATURES = [
   brief,                                   // before papers, connect and kept: it looks in all of them for "brief me on Priya"
   papers,                                  // before kept: "in my papers" names the papers
   connect,                                 // after sure: "what day is tomorrow" is worked out, "what do I have tomorrow" is looked up
+  everywhere,                              // before kept: "what do I have about ..." looks in more than the notes
   kept,                                    // after the others: a question about something kept is one only when nothing else wants it
   hears,                                   // after kept: only what none of the others wants goes to an app that listens for it
   talk,                                    // what no feature knows word for word, said the way people talk
   lostReminder,                            // after kept, which has "remind me that ..."; before the AI, which would say that it is done
   aboutStep,                               // after all of them: whatever else is asked while a step is on the display
   aboutShape,
+  assistant,                               // what no feature for one order wanted: another way to say it, or the model picks the steps
   photo,                                   // it says last: true, with a picture held it wants every question
   speech,
   shortcut,                                // no sentences: a button on Home and in Settings

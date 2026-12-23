@@ -5,6 +5,8 @@ import crypto from 'node:crypto';
 import { makeGlassStore, inWords } from '../glassapps/store.mjs';
 import { makeRunner } from '../glassapps/runner.mjs';
 import { dropHeard } from './hears.mjs';
+import { appOff, offSaid } from './off.mjs';
+import { mayUse } from '../assistant/allowed.mjs';
 import { digits, namesIn, soundsApart } from '../glassapps/heard-names.mjs';
 
 const MOST_SOUND = 32000 * 31;             // 30 seconds of 16 kHz 16-bit sound, and one to spare
@@ -16,7 +18,7 @@ export function glassApps(ctx) {
     store = makeGlassStore(ctx.appsFolder);
     // the part connectors/ is looked for once an app wants it; it may not be there
     const bring = () => import('../connectors/index.mjs').then((m) => m.connectorsFor(ctx.folder), (e) => { if (e.code !== 'ERR_MODULE_NOT_FOUND') console.log(`Connectors could not be used: ${e.message}`); return null; });
-    runner = makeRunner({ store, connectors: () => (connectors ??= bring()), log: (line) => console.log(line) });
+    runner = makeRunner({ store, may: (id) => !ctx.folder || mayUse(ctx.folder)(id), connectors: () => (connectors ??= bring()), log: (line) => console.log(line) });
     process.on('exit', () => runner.flush());
     runner.watchSources().catch((e) => console.log(`Connectors could not be used: ${e.message}`));
   }
@@ -88,7 +90,7 @@ export function appWish(text, apps, { heard = false } = {}) {
       if (whole) return found(whole);
       const w = said.match(APP_WORD), inner = w && (w[1] ?? w[2] ?? w[3] ?? w[4])?.trim();
       // "open store", "open dead board": a name heard with one letter or one sound wrong is offered, not opened
-      if (!inner && how.heard && how.sure && !/^(?:显|顯)/.test(s)) { const slip = apps.filter((a) => sounds(a).some((n) => /^[a-z]{5}/.test(n) && apart(n, soundOf(said)) === 1)), close = slip.length ? slip : byEar(apps, said, 1); if (close.length) return { do: 'several', what: 'near', apps: close }; }
+      if (!inner && how.heard && how.sure && !/^(?:显|顯)/.test(s) && !/^(?:my|our) /i.test(said)) { const slip = apps.filter((a) => sounds(a).some((n) => /^[a-z]{5}/.test(n) && apart(n, soundOf(said)) === 1)), close = slip.length ? slip : byEar(apps, said, 1); if (close.length) return { do: 'several', what: 'near', apps: close }; }
       if (!inner) continue;
       const app = named(apps, inner, how);
       if (app) return found(app);
@@ -139,6 +141,13 @@ const glassapps = {
   },
   async run(asked, ctx) {
     const { store: apps, runner: run } = glassApps(ctx), zh = ctx.zh;
+    // switched off for the assistant: saying so neither opens nor deletes it (the list of apps, and a tap there, are by hand)
+    if (asked.app && asked.do !== 'close' && appOff(ctx, asked.app)) return offSaid(ctx, appOff(ctx, asked.app));
+    if (asked.do === 'several') {
+      const on = asked.apps.filter((a) => !appOff(ctx, a));
+      if (!on.length) return offSaid(ctx, appOff(ctx, asked.apps[0]));
+      asked = { ...asked, apps: on };
+    }
     if (asked.app) asked = { ...asked, app: await inWords(asked.app, ctx.lang, ctx.script) };
     if (asked.do === 'open') {
       used(asked.app.id);

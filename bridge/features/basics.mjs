@@ -11,13 +11,14 @@ import { lengthOfTime, NUMBER, number, zhNumber, POLITE, ZH_POLITE, tidy, short,
 import { timerRequest, timerText, clockAnswer } from './timers.mjs';
 import { apart, thing } from '../talk/things.mjs';
 import { pictureHeld, pointsAt, pointsAtPicture, withPicture } from './photo.mjs';
+import { toolOff, offSaid } from './off.mjs';
 export { lengthOfTime, NUMBER, number, zhNumber };
 
 export const MOST_ITEMS = 20;              // lines in a list
 
 // ---- what was asked for ---------------------------------------------------------------
 /** Words that name nothing by themselves: no line for a list. */
-const ONLY_POINTS = /^(?:(?:all (?:of )?)?(?:this|that|it|these|those|them)(?: all)?(?: (?:ones?|things?|items?|stuff|ingredients?))?(?: (?:here|too|as well))?|[这這那它](?:个|個|些|个东西|個東西|些东西|些東西)?|[这這那](?:些|个|個|种|種)?(?:材料|食材|配料)|它们|它們)$/iu;
+export const ONLY_POINTS = /^(?:(?:all (?:of )?)?(?:this|that|it|these|those|them)(?: all)?(?: (?:ones?|things?|items?|stuff|ingredients?))?(?: (?:here|too|as well))?|[这這那它](?:个|個|些|个东西|個東西|些东西|些東西)?|[这這那](?:些|个|個|种|種)?(?:材料|食材|配料)|它们|它們)$/iu;
 /** With a picture held, is a list or a quiz about what is in it ("quiz me on this page")? */
 function aboutPicture({ kind, topic }) {
   const it = kind === 'quiz' ? topic : isChinese(topic) ? topic.replace(/的?(?:购物|購物|采购|採購|行李|待办|待辦|检查|檢查)?(?:清单|清單)$/u, '') : topic.match(/list for (.+)$/i)?.[1] ?? '';
@@ -253,6 +254,8 @@ export default {
     { group: 'learn', en: 'Quiz me on the planets', zh: '考考我太阳系', command: true, about: { en: 'Five questions. Answer with a tap.', zh: '五道题，轻点回答。' } },
   ],
   async run(asked, ctx) {
+    const off = toolOff(ctx, asked);
+    if (off) return offSaid(ctx, off);
     const done = (tool) => ({ reply: toolText(tool, ctx.zh), tool });
     if (asked.do === 'unnamed') return { reply: ctx.zh ? '请说出要加什么，例如“把牛奶加到清单里”。' : 'Name what to add, for example "add milk to the list".' };
     const at = asked.kind === 'timer' && clockAnswer(asked, ctx);           // "remind me at three": the hour is looked up on the phone's clock

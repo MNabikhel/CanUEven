@@ -60,6 +60,7 @@ function reverse(tool, ctx) {
 function match(text, ctx) {
   const phrase = ctx.tools && String(text ?? '').trim().match(PHRASE)?.[1];
   if (!phrase) return null;
+  if (ctx.about?.kind === 'did') return null;                             // the result card takes itself back (assistant.mjs)
   const about = ctx.about, undo = /^撤/u.test(phrase);
   // an app's question, and a timer that rings, come first
   if (ctx.maker?.answering?.() || about?.kind === 'builder' || about?.last?.did === 'rang') return null;

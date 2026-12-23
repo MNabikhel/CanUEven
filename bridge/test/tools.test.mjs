@@ -120,6 +120,16 @@ test('timer: stop and show say so when there is none', () => {
   g.tools.take(five); g.tools.close(); g.tools.take({ kind: 'timer', do: 'stop', lang: 'en' }); assert.match(g.screen, /Pasta: stopped/); assert.equal(g.tools.note, '');
 });
 
+test('timer: what is said over the one that rings is for that one, not for another that runs', () => {
+  const egg = { kind: 'timer', do: 'start', seconds: 3, label: 'egg', lang: 'en' }, order = (more) => ({ kind: 'timer', lang: 'en', ...more });
+  const ring = () => { const g = setUp(); g.tools.take({ ...five, seconds: 2400, label: 'roast' }); g.tools.close(); g.tools.take(egg); g.pass(4); assert.match(g.screen, /Time's up[^]*Egg/); g.tools.away(); return g; };   // holding to talk
+  let g = ring(); g.tools.take(order({ do: 'stop' })); assert.match(g.screen, /Egg: stopped/); g.tools.take(order({ do: 'show' })); assert.match(g.screen, /Roast/);
+  g = ring(); g.tools.take(order({ do: 'add', seconds: 300 })); assert.match(g.screen, /Egg/); assert.equal(g.time, '5:00');
+  g = ring(); g.tools.take(order({ do: 'restart' })); assert.match(g.screen, /Egg/); assert.equal(g.time, '0:03');
+  g = ring(); g.tools.take(order({ do: 'stop', name: 'roast' })); assert.match(g.screen, /Roast: stopped/);
+  g = ring(); g.pass(120); g.tools.take(order({ do: 'stop' })); assert.match(g.screen, /Roast: stopped/, 'two minutes later it is the one that runs');
+});
+
 test('list: swipes move, a tap ticks and goes on, more can be added, and it is still there later', () => {
   const g = setUp();
   g.tools.take({ kind: 'list', do: 'start', title: 'Shopping list', items: ['milk', 'eggs', 'bread'], lang: 'en' });
@@ -202,7 +212,7 @@ test('timer: "remove two minutes from the pasta timer" takes time off it and doe
     ['remove the two minute timer', { kind: 'timer', do: 'stop', length: 120 }], ['delete the pasta timer', { kind: 'timer', do: 'stop', name: 'pasta' }], ['删掉两分钟的计时器', { kind: 'timer', do: 'stop', length: 120 }]]) assert.deepEqual(toolRequest(said), want, said);
   const g = setUp(), say = (said) => { g.tools.away(); g.tools.take({ ...toolRequest(said), lang: 'en' }); };
   g.tools.take(five); say('remove two minutes from the pasta timer'); assert.equal(g.time, '3:00');
-  say('take five minutes off the pasta timer'); assert.equal(g.time, '0:00', 'never below zero'); g.pass(1); assert.match(g.screen, /Time's up/); assert.doesNotMatch(g.screen, /ago/);
+  say('take five minutes off the pasta timer'); assert.equal(g.time, '0:00', 'never below zero'); g.pass(1); assert.match(g.screen, /Time's up/); assert.doesNotMatch(g.screen, / ago/, 'it has only just rung');
 });
 
 test('timer: more time for one that rings, or the same again, though the question has taken it off the display', () => {

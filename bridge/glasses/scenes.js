@@ -179,13 +179,19 @@ export function yesScene({ icon, title, head, note = '', fields = [], all, foot,
   return y - lineOf(Z.small) / 2 - 2 > bottom ? null : scene({ title, words, page, foot, under: [L.left, 36, all], shapes });
 }
 
+const ROW = 48;                       // four rows fit under the top of the display and end above the lowest thing that is painted
 /** The picture of what became of several orders (the `did` card of the assistant): a row for each, at most four,
- *  { words, state: 'done' | 'back' | 'not' | 'asks' | 'asking' | 'opens' }. A tick for done, a cross for not done, a ring for the rest.
- *  at: the row that is chosen, -1 for none. */
+ *  { icon, words, state: 'done' | 'back' | 'not' | 'asks' | 'asking' | 'opens' }. at: the row that is chosen, -1 for none.
+ *  Before a row a tick (done), a cross (not done) or a ring (the rest), then its sign; the words beside them are text. */
 export function severalScene({ rows, at = -1, keys, words }) {
-  const room = L.right - L.mark, mid = (i) => 66 + i * 44;
-  return scene({ words, foot: [keys], under: [L.mark, 52, rows.map((r) => cutDots(r.words, room - 16))], shapes: rows.flatMap((r, i) => {
-    const lit = at < 0 || i === at, light = lit ? L.on : L.quiet, y = mid(i), icon = { done: 'check', not: 'cross' }[r.state];
-    return [icon ? { icon, at: [MARK, y], size: L.icon.mark, width: L.line, light } : spot(y, { lit, full: r.state === 'back' }), (lit ? T : quiet)(r.words, L.mark, y, Z.text, { bold: i === at, room })];
-  }) });
+  const mid = (i) => i * ROW + ROW / 2;
+  return {
+    words,
+    texts: [...rows.map((r, i) => text(L.sign, BODY + mid(i) - 14, 440, [cutDots(r.words, 432)], { dim: at >= 0 && i !== at })), text(L.left, L.foot, WIDE, [keys])],
+    pictures: [region(0, BODY, 96, rows.length * ROW, rows.flatMap((r, i) => {
+      const y = BODY + mid(i), lit = at < 0 || i === at, light = lit && r.state !== 'back' && r.state !== 'not' ? L.on : L.quiet;
+      return [r.state === 'not' ? { icon: 'cross', at: [MARK, y], size: L.icon.mark, width: L.line, light } : spot(y, { done: r.state === 'done', full: i === at, lit }),
+        ...(r.icon ? [{ icon: r.icon, at: [SIGN.x, y], size: L.icon.mark, width: L.line, light }] : [])];
+    }))],
+  };
 }

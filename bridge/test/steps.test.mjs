@@ -107,6 +107,14 @@ test("the steps come out of a model's reply however it marks them", () => {
   assert.deepEqual(readSteps('1. NEED: flour, milk. Mix them.\n2. NEED: butter. Melt it.\n3. NEED: heat'), { need: ['flour', 'milk', 'butter', 'heat'], steps: [{ text: 'Mix them.', seconds: 0 }, { text: 'Melt it.', seconds: 0 }], more: false });
   assert.deepEqual(readSteps('1. 需要大米、水和电。\n2. 洗米。\n3. 煮15分钟。'), { need: ['大米', '水和电'], steps: [{ text: '洗米。', seconds: 0 }, { text: '煮15分钟。', seconds: 900 }], more: false });
   assert.deepEqual(readSteps('NEED: none\n1. Sit.\n2. Stand.').need, []);
+  // a step's text after an empty line is still the step: amounts, waits and warnings are in it
+  assert.deepEqual(texts('1. **Get ready:**\n\n   Get a kettle and descaler.\n\n2. **Fill and soak:**\n\n   Fill it half and wait 20 minutes.\n\n3. Rinse it three times.\n\nWarning: do not drink the first boil.'),
+    ['Get ready: Get a kettle and descaler.', 'Fill and soak: Fill it half and wait 20 minutes.', 'Rinse it three times. Warning: do not drink the first boil.']);
+  assert.deepEqual(texts('1. Weigh:\n\n- 200 g flour\n- 100 g sugar\n\n2. Mix.'), ['Weigh: 200 g flour. 100 g sugar', 'Mix.']);
+  assert.deepEqual(texts('**第一步：准备**\n\n拔掉电源。\n\n**第二步：清洗**\n\n用温水洗。'), ['准备，拔掉电源。', '清洗，用温水洗。']);
+  assert.deepEqual(texts('### Step 1: Prepare the area\n\nPut newspaper down.\n\n### Step 2: Paint\n\nBrush it on.'), ['Prepare the area: Put newspaper down.', 'Paint: Brush it on.']);
+  // the model's goodbye after the last step is no part of it
+  for (const bye of ['Enjoy!', 'I hope this helps!', 'That is it, you are done.', 'Let me know if you have questions.', '祝你好运！', 'Good luck with it.']) assert.deepEqual(texts(`1. Sit.\n2. Stand.\n\n${bye}`), ['Sit.', 'Stand.'], bye);
   assert.deepEqual(texts(''), []); assert.deepEqual(texts('Sorry, I cannot help with that.'), []);
   assert.ok(texts(`1. ${'Do this thing with great care. '.repeat(20)}\n2. Stop.`).every((t) => t.length <= 200), 'a step too long for the display becomes several');
   assert.equal(texts(Array.from({ length: 40 }, (_, i) => `${i + 1}. Step number ${i}`).join('\n')).length, 15);
@@ -561,6 +569,8 @@ test('a misheard timer: the right one takes its place, and "that is not what I s
     assert.equal((await ask("That's not what I said", null)).tool, undefined, 'only once');
   }
   await ask('show my timers', null); assert.equal((await ask("That's not what I said", null)).tool, undefined, 'nothing was started');
+  const both = await ask('put milk on my list and give me 25 minutes for the report', null); assert.equal(both.tool.kind, 'did');
+  assert.deepEqual((await ask("That's not what I said", null)).tool.instead, [{ seconds: 1500, label: 'report' }], 'a timer that was one of several orders');
 });
 
 test('a misheard timer is taken away exactly, whatever else runs', () => {

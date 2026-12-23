@@ -5,6 +5,7 @@ import { openBox } from './box.mjs';
 import { layout, under, underIsCut, seen } from './screen.mjs';
 import { wordsIn } from './picture.mjs';
 import { checkAbout } from './store.mjs';
+import { hearsOf, sentenceOf, whatFits } from './hears.mjs';
 
 const sleep = (ms) => new Promise((r) => { setTimeout(r, ms); });
 const STEPS = ['tap', 'down', 'up', { wait: 3000 }, 'tap', 'tap'];
@@ -46,13 +47,13 @@ async function once({ code, about = { name: 'App' }, lang = 'en', steps = STEPS,
     out.calls.push({ after, op, ...args });
     if (op === 'ask' && EMPTY.test(args.text)) wrong(`g.ask is sent "${nameOf(args.text)}": a value is missing, or an object is not text. Use JSON.stringify(...) for an object.`);
     const use = tidy.uses.find((u) => u.connector === args.connector);
-    if (op === 'use' && !use?.tools.includes(args.tool)) {
-      wrong(`The app calls g.use(${JSON.stringify(args.connector)}, ${JSON.stringify(args.tool)}), but "uses" in about.json does not name that tool. It names: ${tidy.uses.map((u) => `${u.connector} (${u.tools.join(', ')})`).join('; ') || 'nothing'}.`);
+    if ((op === 'use' || op === 'choices') && !use?.tools.includes(args.tool)) {
+      wrong(`The app calls g.${op}(${JSON.stringify(args.connector)}, ${JSON.stringify(args.tool)}), but "uses" in about.json does not name that tool. It names: ${tidy.uses.map((u) => `${u.connector} (${u.tools.join(', ')})`).join('; ') || 'nothing'}.`);
       return box.refuse(id, 'This app may not use that.', 'not-allowed');
     }
     if (op === 'has') return box.answer(id, Boolean(use));
     try {
-      const value = op === 'listen' ? said.shift() ?? answers.listen ?? 'hello' : op === 'ask' ? await (answers.ask?.(args.text) ?? 'A short answer.') : await (answers.use?.(args.connector, args.tool, args.args) ?? {});
+      const value = op === 'choices' ? await (answers.choices?.(args.connector, args.tool, args.field) ?? []) : op === 'listen' ? said.shift() ?? answers.listen ?? 'hello' : op === 'ask' ? await (answers.ask?.(args.text) ?? 'A short answer.') : await (answers.use?.(args.connector, args.tool, args.args) ?? {});
       return box.answer(id, value ?? null);
     } catch (e) { return box.refuse(id, e.message, e.code ?? 'failed'); }
   };
@@ -139,4 +140,43 @@ async function once({ code, about = { name: 'App' }, lang = 'en', steps = STEPS,
   box.end();
   out.ok = !out.error;
   return out;
+}
+
+// ---- the sentences an app hears (api.md, "hears") ----
+const SAID_MS = 1500, MADE_UP = { en: { text: 'apples', name: 'Maria', number: 3 }, zh: { text: '苹果', name: '小明', number: '三' } };
+/** Tries said() with a made-up sentence for each line of about.hears, in a box like that of runner.say. kept: what the app keeps by then.
+ *  -> [{ line, lang, error }], the lines that do not work, each error a sentence for the model. Nothing lasts. */
+export async function trySaid({ code, about, kept = {} }) {
+  const lines = hearsOf(about, { named: true }), out = [];
+  for (let i = 0; i < lines.length; i += 3) {
+    const errors = await Promise.all(lines.slice(i, i + 3).map((l) => sayOne(code, l, kept)));
+    errors.forEach((error, k) => { if (error) out.push({ line: lines[i + k].say, lang: lines[i + k].lang, error }); });
+  }
+  return out;
+}
+async function sayOne(code, l, kept) {
+  const text = sentenceOf(l, MADE_UP[l.lang]), one = { hears: { [l.lang]: [l.ask ? { say: l.say, ask: true } : l.say] } };
+  const fit = await whatFits(text, one, { named: true });
+  if (!fit) return 'No sentence fits this line.';
+  let error = '', answer = '', screen = null, saves = false, notMine = false, isOver, timer;
+  const over = new Promise((r) => { isOver = r; }), wrong = (e) => { error ||= e; isOver(); };
+  const box = openBox({ code, lang: l.lang, kept, said: true, on: {
+    show: (s) => { screen = s; }, save: () => { saves = true; }, notMine: () => { notMine = true; }, sentence: ({ text: t }) => { answer = t.trim(); }, settled: (what) => { if (what === 'said') isOver(); },
+    failed: (e) => wrong(`${e.message}${e.hint ? ` ${e.hint}` : ''}${e.line ? ` (line ${e.line}: ${(code.split('\n')[e.line - 1] ?? '').trim().slice(0, 160)})` : ''}`),
+    late: () => wrong('It works for more than half a second without a pause.'), ended: () => wrong('It does not come back.') } });
+  try {
+    const ready = await box.ready;
+    if (error) return error;
+    if (!ready.has.includes('said')) return 'The code has no said(g, words, found).';
+    timer = setTimeout(() => wrong('It takes longer than a second and a half.'), SAID_MS);
+    await Promise.all([box.said(fit.words, fit.found), over]);
+  } finally { clearTimeout(timer); box.end(); }
+  if (error) return error;
+  // a person or a thing that is not there is not the app's; a number always is
+  if (notMine) return !l.ask && l.gaps.length === 1 && l.gaps[0] === 'number' ? 'It answers false, so nothing happens.' : '';
+  if (!screen && !answer) return 'It answers nothing: return one short sentence that says how things stand now.';
+  if (l.ask && saves) return 'It calls g.save although found.ask is true. Then it may only look.';
+  const words = !screen ? [] : screen.shapes ? [screen.words, ...wordsIn(screen.shapes)] : [screen.top, ...screen.body], seenOn = [answer, ...words].map((x) => x ?? '').join('\n');
+  if (EMPTY.test(seenOn)) return `It says "${nameOf(seenOn)}": in said, this is empty until g.load fills it.`;
+  return screen?.odd?.length ? `g.draw: ${screen.odd[0]}` : '';
 }

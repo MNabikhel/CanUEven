@@ -51,6 +51,9 @@ The microphone stops by itself after 30 seconds. A talk, captions and listening 
 run longer, only after a tap, and the display says so all the while. Taking the glasses off
 stops a recording. The glasses have no speaker, so nothing makes a sound.
 
+When something you ask needs a calendar or a service that is not connected, a plug shows. Tap to have
+the button for it opened on the computer; after connecting, tap again to have your question answered.
+
 ## Reading and changing an answer
 
 Your question appears at the top as soon as it was heard, so you see at once if it was
@@ -156,6 +159,9 @@ tap pauses, so you cannot lose your notes; a second one, a moment later, leaves,
 first screen. Going on is a tap on **Go on (Mic on)** or **Go on (Mic off)**, and only that tap switches the
 microphone on again. **Rehearse** gives a short report at the end. The
 microphone is on for two hours at most, and the display says "Mic on".
+A timer, a reminder or a focus session's change during a talk does not cover your notes: a small line at the
+bottom says it ("Time is up: pasta") until you next tap or swipe, and the whole message comes
+when you pause or end the talk.
 
 **Remember that.** Off until you press **Switch on** beside **Notes** on **My things** and tick **Keep what I ask it to keep**. The
 display shows the words, and only a tap keeps them. "Forget that" removes the last one. It
